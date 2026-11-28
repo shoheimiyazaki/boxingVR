@@ -23,7 +23,7 @@ public sealed class KnockoutPaceProbe
     public void Pace()
     {
         // 組: 意識を全部飛ばす回りの速さ [rad/s] / 脳しんとうが抜ける速さ [/s]（例 "58/0.0125,40/0.0834"）。
-        var spins = (Environment.GetEnvironmentVariable("KO_SPINS") ?? "58/0.0834,58/0.0417,58/0.0208,58/0.0125,45/0.0417,45/0.0208")
+        var spins = (Environment.GetEnvironmentVariable("KO_SPINS") ?? "38/0.0834,38/0.0417,38/0.0208,38/0.0125,34/0.0417,34/0.0208")
             .Split(',').Select(v => v.Split('/')).Select(v => (Spin: float.Parse(v[0], CultureInfo.InvariantCulture),
                 Recovery: v.Length > 1 ? float.Parse(v[1], CultureInfo.InvariantCulture) : FighterTuning.Default.ConcussionRecoveryRate)).ToArray();
         var seedText = Environment.GetEnvironmentVariable("KO_SEEDS") ?? "1-3";
@@ -64,14 +64,12 @@ public sealed class KnockoutPaceProbe
         var wasDown = (Player: false, Cpu: false);
         var limit = rules.TotalSeconds + 60f;
         var fought = 0f;
-        var lastRound = 0;
         for (var t = 0f; t < limit && !game.MatchOver; t += Dt)
         {
             var before = (Player: game.Player.Concussion, Cpu: game.Cpu.Concussion);
             game.Step(default, Dt);
             if (!game.Resting)
             {
-                lastRound = game.Round;
                 fought += Dt;
             }
 
@@ -91,6 +89,6 @@ public sealed class KnockoutPaceProbe
         }
 
         var end = !game.MatchOver ? "unfinished" : game.Decision is null ? "KO" : game.Decision.Contains("DRAW", StringComparison.OrdinalIgnoreCase) ? "draw" : "decision";
-        return new Result(spin, recovery, red + ":" + blue, seed, end, fought, lastRound, downs, spins, onePunch);
+        return new Result(spin, recovery, red + ":" + blue, seed, end, fought, (int)MathF.Ceiling(fought / rules.RoundSeconds), downs, spins, onePunch);
     }
 }
