@@ -48,6 +48,8 @@ public sealed class DownRecoveryTests
         // 作り直された回は、新しいラウンドで意識が 1 に戻ってから立つので、ここで除かれる（種 2・3 がそう）。
         // 2026-11-27（基準の体）: 数え終わって作り直された回を、意識の値でなくワールドの作り直しで除く（種 1 は作り直しの直前に腰が 4 割を越え、意識 0.20 の値が残って数えられていた）。
         // 倒れるときの頭の打ち方で、10 カウントまでに意識が戻る種は 4 つ中 2 つ → 8 つ中 3〜4 つになった（背が高く胴の重い体）ので、種を 8 つに増やす。
+        // 2026-11-28（体の版 108）: 種 6 は膝立ち（3.9 秒）から腰 8 割まで 19.5 秒かかり、20 秒の窓では数え終わり（ワールドの作り直し）の前で切れた。
+        // 種 2・5 と同じく数え終わりの後に立つ回なので、窓を 30 秒にして作り直しまで見る（作り直した回は平均から除く。式は同じ）。
         var rises = new List<float>();
         var wentLimp = 0;
         foreach (var seed in Enumerable.Range(1, 8))
@@ -63,7 +65,7 @@ public sealed class DownRecoveryTests
             var consciousnessWhenStanding = 0f;
             var lowestWhileLimp = 1f;
             var limpSamples = 0;
-            for (var t = 0f; t < 20.14f && standingAt is null; t += Dt)
+            for (var t = 0f; t < 30.21f && standingAt is null; t += Dt)
             {
                 game.Step(default, Dt);
                 rebuilt |= game.Cpu != knockedOut; // 数え終わってワールドが作り直された（新しい体は意識 1 で立っている）

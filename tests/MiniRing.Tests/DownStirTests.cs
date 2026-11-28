@@ -78,7 +78,17 @@ public sealed class DownStirTests
         // 試みの大きさ（体のどこかの部位の、上下の振れ幅のいちばん大きいもの）は意識が深いほど大きい。意識 0 では動かない。
         // 浅い意識では腰はほとんど上がらず、頭や腕がわずかに持ち上がる。
         var levels = new[] { 0f, 0.04f, 0.2f };
-        var swings = levels.Select(BodySwing).ToArray();
+        // 2026-11-28（体の版 108）: 1 つの種（倒れた形 1 つ）では、意識 0 の沈み込み 0.51 cm 対 0.04 の試み 0.98 cm と比 1/2 の縁に来た。倒れ方は種で変わる
+        // 1 つの標本なので、種 1〜5 の倒れ方の中央値で比べる（判定の式・比は同じ）。
+        var seeds = Enumerable.Range(1, 5).ToArray();
+        static float Median(float[] v) => v.Order().ElementAt(v.Length / 2);
+        var all = levels.Select(c => seeds.AsParallel().AsOrdered().Select(seed => BodySwing(c, seed)).ToArray()).ToArray();
+        foreach (var (c, v) in levels.Zip(all))
+        {
+            Console.WriteLine($"consciousness {c:0.00}: swings {string.Join(", ", v.Select(x => $"{x * 100f:0.0}"))} cm");
+        }
+
+        var swings = all.Select(Median).ToArray();
         Console.WriteLine(string.Join(", ", levels.Zip(swings, (c, s) => $"consciousness {c:0.00} → largest part swing {s * 100f:0.0} cm")));
         // 意識 0 の体も倒れた後しばらくは沈み込み・滑りで少し動く（1.6 cm ほど）。起き上がろうとする動き（意識 0.04 で 4.2 cm、0.2 で 25 cm）より小さい。
         // （2026-11-24 まで、意識の戻る深さで倒していたので、起き上がりかけた体が倒れ直す分が両方に入っていた: 0.04 で 14 cm・0 で 0.8〜7.7 cm。
@@ -88,9 +98,9 @@ public sealed class DownStirTests
         Assert.IsGreaterThan(swings[1], swings[2], "more consciousness, bigger attempts");
     }
 
-    private static float BodySwing(float consciousness)
+    private static float BodySwing(float consciousness, int seed)
     {
-        using var game = StillGame();
+        using var game = StillGame(seed);
         var f = game.Cpu;
         Settle(game);
         // まず倒して、意識の戻らない深さ（OutCold と同じ）で寝かせておく。1 のままだと 5 秒の間に意識が戻って起き上がりかけ、意識を決めた直後に
@@ -121,10 +131,10 @@ public sealed class DownStirTests
         return f.AllParts.Max(id => high[id] - low[id]);
     }
 
-    private static BoxingGame StillGame()
+    private static BoxingGame StillGame(int seed = 1)
     {
         var still = BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f };
-        return new BoxingGame(seed: 1, corners: new BoxingCorners("still", s => new BoxerBot(still, s), s => new BoxerBot(still, s)));
+        return new BoxingGame(seed: seed, corners: new BoxingCorners("still", s => new BoxerBot(still, s), s => new BoxerBot(still, s)));
     }
 
     private static void Settle(BoxingGame game)
