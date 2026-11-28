@@ -107,7 +107,9 @@ public sealed class ArmLengthProbe
                         Console.WriteLine($"HIT|{seed}|{step}|{hit}");
                     }
 
-                    if (seed == 1 && step++ % 24 == 0)
+                    var c = game.Cpu; var p = game.Player; var gv = c.GloveVelocity(Hand.Right).Length();
+                    if (seed == 1 && gv > 2f) { Console.WriteLine($"P|{step}|v {gv:0.0}|fist-head {c.GloveCenter(Hand.Right) - p.HeadPosition}|wristTarget-head {c.HandTargetWorld(Hand.Right) - p.HeadPosition}|off {Vector3.Transform(new Vector3(0.05f, 0f, 0f), game.World.GetState(game.GloveOf(c, Hand.Right)!.Body.BodyId).Orientation)}|fore {Vector3.Normalize(c.WristPosition(Hand.Right) - c.ElbowPosition(Hand.Right))}|tgtLocal {c.LastCommand.Right.TargetLocal}"); }
+                    if (seed == 1 && step++ % 24 == 0 && false)
                     {
                         // 赤 = 打つ側（Player）と仮定し、両方の向きを出す
                         var a = game.Player;
