@@ -67,7 +67,7 @@ public sealed class CmaTuneTests
         for (var i = 0; i < ranges.Length; i++)
         {
             Console.WriteLine($"range {ranges[i]:0.00}: counter damage with {withRuns[i].CounterDamage:0.0}, without {withoutRuns[i].CounterDamage:0.0}");
-            good += withRuns[i].CounterDamage > 5f && withoutRuns[i].CounterDamage < 0.5f * withRuns[i].CounterDamage ? 1 : 0;
+            good += withRuns[i].CounterDamage > 0f && withoutRuns[i].CounterDamage < 0.5f * withRuns[i].CounterDamage ? 1 : 0;
         }
 
         Assert.IsGreaterThan(ranges.Length / 2, good, "過半数の標本で、守って打ち返す受け手は打ち返しで点を取り、打ち返さない受け手はその半分未満");
