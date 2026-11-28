@@ -136,9 +136,7 @@ public sealed record PunchBook
 {
     public PunchMove Jab { get; init; } = Make(true, 0f, 0f, 0.25f, 0.5035f, false, new(0.05f, 0f, 0.08f), 0.6f);
 
-    // 打ち抜き 0.43 = 前の 0.35 ＋ 手首から拳の真ん中までの 4.9 cm（基準の腕 0.581 m の 0.084）: 手の目標が手首から拳の真ん中へ移った（体の版 108）ので、
-    // 手首の通る道を 107 と同じにする。0.35 のままでは、受け手の頭の手前で目標が止まって上へ反り、こめかみへ当たって 1 発で意識 0（ZoneSweepProbe）。
-    public PunchMove Cross { get; init; } = Make(false, 0.1f, 0f, 0.43f, 0.6714f, false, new(0.12f, -0.02f, 0.14f), 0.35f);
+    public PunchMove Cross { get; init; } = Make(false, 0.1f, 0f, 0.35f, 0.6714f, false, new(0.12f, -0.02f, 0.14f), 0.35f);
 
     // 頭へのフックは肘の高さを越える溜め（Low 負）から、相手の顔を横切って振り抜く（PDCA サイクル 2）。
     public PunchMove LeadHook { get; init; } = Make(true, 0.85f, -0.3f, 0.05f, 0.7049f, false, new(-0.10f, -0.03f, 0.05f), 0.1f, sweep: 0.3f);
