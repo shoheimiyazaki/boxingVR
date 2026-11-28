@@ -10,6 +10,7 @@ namespace MiniRing.Tests;
 /// ボクサーの作成・保存・読み込み・複数人、戦績と席の更新、減量で体の値・計量の体重・力が同じ式で下がること。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class CampaignTests
 {
     private static string TempDir() => Path.Combine(Path.GetTempPath(), $"miniring-campaign-{Guid.NewGuid():N}");
