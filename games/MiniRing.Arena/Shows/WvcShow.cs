@@ -12,7 +12,7 @@ namespace MiniRing.Arena;
 internal sealed class WvcShow(int width, int height, Organization org) : ITvShow
 {
     /// <summary>顔の窓の一辺（画面の高さに対する割合）。0.27 では大きすぎた（ユーザーの評価）ので 2/3 に。</summary>
-    private const float FaceSize = 0.18f;
+    private const float FaceSize = FaceCam.CompactSizeOfScreenHeight;
 
     /// <summary>顔の窓の下の名札・メーターの余白と、窓と余白のすき間 [px]。</summary>
     private const float FaceGap = 12f;

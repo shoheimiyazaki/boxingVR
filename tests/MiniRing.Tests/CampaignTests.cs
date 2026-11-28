@@ -10,6 +10,7 @@ namespace MiniRing.Tests;
 /// ボクサーの作成・保存・読み込み・複数人、戦績と席の更新、減量で体の値・計量の体重・力が同じ式で下がること。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class CampaignTests
 {
     private static string TempDir() => Path.Combine(Path.GetTempPath(), $"miniring-campaign-{Guid.NewGuid():N}");
@@ -355,5 +356,69 @@ public sealed class CampaignTests
             if (Directory.Exists(legacy)) { Directory.Delete(legacy, recursive: true); }
             if (Directory.Exists(target)) { Directory.Delete(target, recursive: true); }
         }
+    }
+
+    /// <summary>
+    /// 2026-11-28（「ランキングが上がっても相手が強くならない」）: 新人戦 → ランキング戦（席が上がるほど）→ タイトルで、選ばれる相手の強さの目安
+    /// （<see cref="CampaignLadder.StrengthOf"/>: 教育の深さ ＞ 記録の席）が下がらず、新人戦より王者のほうが強い。体・力に見えない倍率は掛けていない
+    /// （強さは相手のキャラの体と、教育の深さ・記録の席から）。
+    /// </summary>
+    [TestMethod]
+    public void OpponentStrength_RisesFromRookieThroughRankingSeatsToTheTitle()
+    {
+        var checkedDivisions = 0;
+        foreach (var org in CampaignEvents.All.Select(e => e.Org).Distinct(StringComparer.Ordinal).Select(Organizations.Get))
+        {
+            var seen = new HashSet<string>();
+            for (var kg = 31; kg <= 159; kg += 4)
+            {
+                var boxer = BoxerOfWeight(kg);
+                var division = org.DivisionOf(boxer.WeightKg);
+                if (!seen.Add(division.Id)) { continue; }
+                var standings = OrgStandings.Of(org);
+                var ranked = standings.For(division).Ranking.Count;
+                CampaignEntry? Enter(string tier, CampaignBoxer b) => CampaignLadder.Check(
+                    CampaignEvents.All.Single(e => e.Org == org.Id && e.Division == division && e.Tier.ToString().Equals(tier, StringComparison.OrdinalIgnoreCase)),
+                    b, CharacterRoster.All).Entry;
+
+                var strengths = new List<(string What, int Strength)>();
+                for (var bouts = 0; bouts < 4; bouts++)
+                {
+                    var rookie = Enter("rookie", WithBouts(boxer, org.Id, division.Id, 0, bouts));
+                    Assert.IsNotNull(rookie, $"{org.Id}/{division.Id}: rookie bout {bouts} has an opponent");
+                    Assert.AreEqual(EducationDepth.Textbook, rookie.Event.Education);
+                    Assert.AreEqual(CharacterEducation.Empty, rookie.Opponent.Education, "a rookie opponent fights by the textbook");
+                    strengths.Add(($"rookie {bouts}", CampaignLadder.StrengthOf(rookie, standings)));
+                }
+
+                var rookieTop = strengths.Max(x => x.Strength);
+                strengths.Clear();
+                var climber = WithBouts(boxer, org.Id, division.Id, 3);
+                for (var guard = 0; guard < 20; guard++)
+                {
+                    var ranking = Enter("ranking", climber);
+                    if (ranking is null) { break; }
+                    strengths.Add(($"ranking seat {CampaignLadder.SeatName(climber.Career.SeatIn(org.Id, division.Id))}", CampaignLadder.StrengthOf(ranking, standings)));
+                    climber = climber with { Career = climber.Career.WithSeat(org.Id, division.Id, CampaignLadder.SeatAfter(CampaignTier.Ranking, climber.Career.SeatIn(org.Id, division.Id), BoutResult.Win, ranked)) };
+                }
+
+                var challenger = climber with { Career = climber.Career.WithSeat(org.Id, division.Id, 1) };
+                var title = Enter("title", challenger);
+                Assert.IsNotNull(title, $"{org.Id}/{division.Id}: the number-one seat gets a title bout");
+                var titleStrength = CampaignLadder.StrengthOf(title!, standings);
+                var all = new List<int> { rookieTop };
+                all.AddRange(strengths.Select(x => x.Strength));
+                all.Add(titleStrength);
+                for (var i = 1; i < all.Count; i++)
+                {
+                    Assert.IsTrue(all[i] >= all[i - 1], $"{org.Id}/{division.Id}: opponent strength must not fall as the boxer climbs ({string.Join(" -> ", all)})");
+                }
+
+                Assert.IsTrue(titleStrength > rookieTop, $"{org.Id}/{division.Id}: the champion is stronger than the rookie opponent");
+                checkedDivisions++;
+            }
+        }
+
+        Assert.IsTrue(checkedDivisions >= 7, "IVF (5 divisions), WVC and VFC are all checked");
     }
 }

@@ -8,6 +8,12 @@ namespace MiniRing.Arena.Campaign;
 /// <summary>大会の格: 相手の選び方と、勝ったときに席がどう動くか（<see cref="CampaignLadder"/>）。</summary>
 internal enum CampaignTier { Rookie, Ranking, Title }
 
+/// <summary>
+/// 相手の教育をどこまで重ねるか（CLAUDE.md §1.8: 教育は技の側で、体の強さではない）。<see cref="Textbook"/> は教科書そのもの（まだ磨いていない新人）、
+/// <see cref="Full"/> は名簿の教育のすべて。強さに見えない倍率は掛けず、相手の「上手さ」だけを段で変える。
+/// </summary>
+internal enum EducationDepth { Textbook, Full }
+
 /// <summary>戦績を数える範囲: プロの通算（全団体）・この団体・この団体のこの階級。</summary>
 internal enum RecordScope { Career, Org, Division }
 
@@ -32,7 +38,9 @@ internal sealed record CareerRequirement(RecordScope Scope, int? MaxBouts, int M
 /// <param name="Record">戦績の条件。</param>
 /// <param name="MaxSeat">出るのに要る席（null = 不問）。</param>
 /// <param name="Note">画面の説明。</param>
-internal sealed record CampaignEvent(string Id, string Name, string Org, OrgDivision Division, CampaignTier Tier, CareerRequirement Record, int? MaxSeat, string Note)
+/// <param name="Education">相手の教育の深さ（新人戦は教科書そのもの、上の段は名簿の教育のすべて）。</param>
+internal sealed record CampaignEvent(string Id, string Name, string Org, OrgDivision Division, CampaignTier Tier, CareerRequirement Record, int? MaxSeat, string Note,
+    EducationDepth Education = EducationDepth.Full)
 {
     /// <summary>この大会の団体。</summary>
     public Organization Organization => Organizations.Get(Org);
@@ -104,7 +112,7 @@ internal static class CampaignEvents
                     var id = org.HasWeightClasses ? $"{t.Id}-{division.Id}" : t.Id;
                     if (events.Any(e => e.Id == id) || templates.Any(x => x.Id == id && !ReferenceEquals(x, t))) { throw new InvalidDataException($"大会の id '{id}' が重なっています。"); }
                     events.Add(new CampaignEvent(id, t.Name.Replace("{division}", division.Name, StringComparison.Ordinal), orgId, division, t.Tier,
-                        t.Record?.ToRequirement() ?? CareerRequirement.None, t.MaxSeat, t.Note));
+                        t.Record?.ToRequirement() ?? CareerRequirement.None, t.MaxSeat, t.Note, t.Education));
                 }
             }
         }
@@ -126,6 +134,7 @@ internal static class CampaignEvents
         public RecordDto? Record { get; init; }
         public int? MaxSeat { get; init; }
         public string Note { get; init; } = "";
+        public EducationDepth Education { get; init; } = EducationDepth.Full;
     }
 
     private sealed class RecordDto
@@ -197,7 +206,27 @@ internal static class CampaignLadder
         if (opponent is null) { return (null, $"{division.Name}に相手がいません。"); }
 
         IReadOnlyList<MiniRing.Weapons.WeaponKind?> weapons = org.Entry.Weapons ? [null, .. CharacterFile.Weapons.Cast<MiniRing.Weapons.WeaponKind?>()] : [null];
-        return (new CampaignEntry(ev, division, opponent, weapons), null);
+        return (new CampaignEntry(ev, division, TrainedTo(ev.Education, opponent), weapons), null);
+    }
+
+    /// <summary>この大会での相手: 教育を深さまでだけ重ねたキャラ（体・武器・教科書はそのまま。教育の浅い相手は技が教科書のまま）。</summary>
+    private static FighterCharacter TrainedTo(EducationDepth depth, FighterCharacter opponent)
+        => depth == EducationDepth.Textbook ? opponent with { Education = CharacterEducation.Empty } : opponent;
+
+    /// <summary>
+    /// 相手の強さの目安（大きいほど強い。画面には出さず、段と席で単調に上がることをテストが見る）: 教育の深さ（教科書 → 全部）を一番上の位に、
+    /// 同じ深さの中ではその階級の記録の席（ランキング外 0 &lt; 最下位 … &lt; 1 位 &lt; 王者）。席の元は実際の総当たりの順位（<see cref="OrgStandings"/>）なので、
+    /// 見えない倍率ではなく勝ち負けの記録から出る。
+    /// </summary>
+    public static int StrengthOf(CampaignEntry entry, OrgStandings standings)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(standings);
+        var stand = standings.For(entry.Division);
+        var id = entry.Opponent.Id;
+        var rank = stand.Ranking.ToList().IndexOf(id);
+        var standing = stand.Champion == id ? stand.Ranking.Count + 1 : rank >= 0 ? stand.Ranking.Count - rank : 0;
+        return (int)entry.Event.Education * 1000 + standing;
     }
 
     /// <summary>
@@ -291,7 +320,7 @@ internal static class CampaignLadder
     };
 
     /// <summary>
-    /// 相手: 新人戦はランキング外の人を試合の数で順に、ランキング戦は一つ上の席の人（ランキング外ならランキングの最下位）、
+    /// 相手: 新人戦はランキング外の人（全員が席にいるなら、最下位の人。教育は教科書のまま）を試合の数で順に、ランキング戦は一つ上の席の人（ランキング外ならランキングの最下位）、
     /// タイトルは王者（自分が王者なら 1 位の挑戦者）。名簿に無い・出られない人は飛ばさず、いなければ null。
     /// </summary>
     private static FighterCharacter? Opponent(CampaignTier tier, Organization org, OrgDivision division, int? seat, OrgStandings standings,
@@ -309,7 +338,9 @@ internal static class CampaignLadder
                 if (stand.Champion is { } champ) { seated.Add(champ); }
                 var pool = OrgBouts.Pool(org, roster)[division.Id];
                 var unranked = pool.Where(c => !seated.Contains(c.Id)).ToList();
-                var candidates = unranked.Count > 0 ? unranked : [.. pool];
+                // 全員が席にいても王者・上位とは組まない（新人戦が王者と当たる穴）。一番弱い席の人を、教科書の教育で（TrainedTo）。
+                var bottom = stand.Ranking.Count > 0 ? Find(stand.Ranking[^1]) : null;
+                var candidates = unranked.Count > 0 ? unranked : bottom is null ? [.. pool] : [bottom];
                 return candidates.Count == 0 ? null : candidates[boutsInDivision % candidates.Count];
             case CampaignTier.Ranking:
                 // 席 k（記録の k 位の前）の一つ上 = 記録の k−1 位。ランキング外なら記録の最下位。
