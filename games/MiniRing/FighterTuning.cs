@@ -739,19 +739,24 @@ public sealed record FighterTuning
     public float MaxStrikeSpeed { get; init; } = 10.07f;
 
     /// <summary>
-    /// 意識を全部飛ばす、頭の回転の速さ [rad/s]（<see cref="Fighter.TwistHead"/>: 脳しんとう = (頭が得た回転の速さ ÷ この値)²）。拳・蹴り・肘・武器・床に頭を打った衝撃で 1 つの値
-    /// （PhysicsVersion 59 まで拳は ω² × 0.0035、床は ω² × 0.000035 と 100 倍違う別の係数だった。docs/plans/EXCHANGE_REGRESSION_2026-11-19.md）。
-    /// 値は測って決めた（人形の単位。人の大きさでは × 0.596 で 40 → 23.83。champion:swarmer・counter:slugger、種 4〜7 × 40 秒）: 30 / 35 / 40 / 50 rad/s で、頭への 1 発の脳しんとうの p90 が 1.09 / 0.72 / 0.99 / 1.26、
-    /// 最大 5.3 / 3.9 / 5.4 / 1.9、ダウン 2.0 / 2.0 / 1.75 / 2.25 回/試合（試合ごとの揺れが大きく、単調には並ばない）。前の拳の係数 0.0035（ConcussionSpin にすると √(1 ÷ 0.0035) = 16.9 rad/s）では
-    /// p90 2.78・最大 10.1。40 で普通の 1 発は 1 前後まで、あご・こめかみを速く振り抜く 1 発（頭が 40 rad/s 以上回る、拳の当たりの 1 % 未満）だけが 1 発で意識を飛ばす。
-    /// 床に頭を打つ衝撃（頭の回転 中央 13・p90 47 rad/s）も同じ値で効く（前の床の係数の 18 倍）。
+    /// 意識を全部飛ばす、頭の回転の速さ [rad/s]（<see cref="Fighter.TwistHead"/>: 脳しんとう = (頭が得た回転の速さ ÷ この値)²。頭の回りは首と胴につながった体として解く:
+    /// <see cref="Fighter.HeadSpinOf"/>）。拳・蹴り・肘・武器・床に頭を打った衝撃で 1 つの値。続けて受けた分は足し合わさり、<see cref="ConcussionRecoveryRate"/> で抜ける。
+    /// 実物の目安（体の版 109、2026-11-29）: 脳しんとう（意識を失わないものが大半）の 50 % の危険が頭の回りの速さ 28.3 rad/s（Rowson ほか 2012、アメフトの 57 件の脳しんとう）、
+    /// 意識を失う脳しんとうの始まりの 50 % が 50 rad/s 付近（Ommaya ほか 1970、霊長類から人へ換算）。28.3 rad/s で張りが抜け始める線（意識 0.75 = 脳しんとう 0.25）、
+    /// 50 rad/s で意識の途切れる線（0.3 = 脳しんとう 0.7）に来るのは、この値が 57〜60 rad/s のとき（実物の人の値 58）。
+    /// ここではその 58 に、この体の拳の速さの実物との比 0.66（打ち出しの最高速 6.04 m/s ÷ オリンピックの選手の平均 9.14 m/s、Walilko ほか 2005）を掛けて 38 にした
+    /// （頭の回りは拳の速さに比例するので、遅い拳のままでも同じ当たり方で同じだけ効く。近道: docs/DEBT.md「意識」。拳が実物の速さになったら 58 へ戻す）。
+    /// 測った値（ボット 4 組・使っていない種 4〜9 × 標準の決まりの試合、抜ける速さ 0.0208）: 頭への 1 発の回りは中央 7.8・p90 18.6・最大 42.5 rad/s、
+    /// 1 発で意識を落とした（脳しんとうが一度に 0.7 以上）のは頭への当たり 392 回中 11 回、K.O. 58 %（決着の中央 88 秒）・ダウン 1.25 回/試合。
+    /// 108 まで（頭を自由な剛体として回し 23.83）は、頭への当たりの 8 割が 1 発で意識を落とし、全試合が K.O.（中央 26 秒）だった。
     /// 無限大にすると脳しんとうは起きない（調べもの・ドリル用）。
     /// </summary>
-    public float ConcussionSpin { get; init; } = 23.83f;
+    public float ConcussionSpin { get; init; } = 38f;
 
     /// <summary>
-    /// 脳しんとうから意識が戻る速さ [意識/秒]（一定）。意識を 0.95 飛ばされると、膝立ちまで戻るのに約 5 秒、立ち上がれるまで約 10 秒、
-    /// はっきりするまで約 17 秒。軽く効いた程度（0.3）なら 7 秒ほどで抜ける。
+    /// 脳しんとうから意識が戻る速さ [意識/秒]（一定）。標準の体（<see cref="Default"/>）は 0.0208: ふらつく程度（0.25）は 12 秒で抜け、1 発で意識を全部飛ばされた体（1.0）は
+    /// 立ち直れる線（0.3）まで 14 秒、はっきりするまで 48 秒（ボクシングの K.O. は数秒〜1 分ほど意識が戻らず、効いた選手はそのラウンドの間ふらつく）。
+    /// 戻りが速いと当たりが重ならない（0.0834 では使っていない種 4〜9 の 24 試合で K.O. 0）。
     /// </summary>
     public float ConcussionRecoveryRate { get; init; } = 0.0417f;
 
@@ -1122,7 +1127,7 @@ public sealed record FighterTuning
     /// <summary>
     /// 標準の体（2026-11-22、ユーザーの指定で分割胴を制式採用）: 胸と腹に分けた胴（<see cref="SplitTorso"/>）。腰は脚と床の代わりに外から強く回し・運び
     /// （床の反力は <c>LimitToSupport</c> の支えのモデルで別に持つ）、腹・胸・腕は体の中の関節の力（反作用つき）で腰を追う。立つのはホバーの近道。
-    /// 出発点はダイナミック版（<see cref="DynamicPunch"/>）に体幹の回旋トルク 360 N·m・意識の戻り 2 倍・足の受け止め許容 2 倍を重ねた値
+    /// 出発点はダイナミック版（<see cref="DynamicPunch"/>）に体幹の回旋トルク 360 N·m・意識の戻り 2 倍（体の版 109 で 0.5 倍の 0.0208 へ）・足の受け止め許容 2 倍を重ねた値
     /// （標準ボット 3 組の面白さ 従来の体 154.6 → 182.9。docs/arena/excitement_generations_2026-11-22.md）。従来の体は <see cref="Legacy"/>。
     /// </summary>
     public static FighterTuning Default { get; } = DynamicPunch with
@@ -1133,7 +1138,7 @@ public sealed record FighterTuning
         WeightShiftShare = 0f,
         PelvisRotatorTorque = 300f * StandardBodyStrength.Trunk,
         TrunkRotatorTorque = 360f * StandardBodyStrength.Trunk,
-        ConcussionRecoveryRate = 0.0834f,
+        ConcussionRecoveryRate = 0.0208f, // 体の版 109: 当たりが重なって倒れる（ConcussionSpin・ConcussionRecoveryRate の説明）
         SupportRecovery = 1.0f,
         SupportVerticalRecovery = 3f,
     };
