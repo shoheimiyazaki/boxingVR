@@ -50,6 +50,30 @@ public sealed class ArmLengthProbe
     }
 
     [TestMethod]
+    public void IdleSpeeds()
+    {
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("guard", _ => new StandGuard(), _ => new StandGuard()));
+        for (var i = 0; i < 160; i++)
+        {
+            game.Step(default, 1f / 60f);
+            foreach (var f in new[] { game.Player, game.Cpu })
+            {
+                foreach (var hand in new[] { Hand.Left, Hand.Right })
+                {
+                    var fs = game.World.GetState(f.GloveBody(hand));
+                    var wristV = fs.LinearVelocity + Vector3.Cross(fs.AngularVelocity, f.WristPosition(hand) - fs.Position);
+                    var v = f.GloveVelocity(hand).Length();
+                    if (v > 1f || wristV.Length() > 1f)
+                    {
+                        var o = f == game.Player ? game.Cpu : game.Player; var dir = Vector3.Normalize(o.HeadPosition - f.GloveCenter(hand)); var cv = game.World.GetState(f.Parts.Chest).LinearVelocity;
+                        Console.WriteLine($"V|{i}|{(f == game.Player ? "P" : "C")}{hand}|fistdrive {Vector3.Dot(f.GloveVelocity(hand) - cv, dir):0.00}|wristdrive {Vector3.Dot(wristV - cv, dir):0.00}|scale {f.Build.Height}");
+                    }
+                }
+            }
+        }
+    }
+
+    [TestMethod]
     public void Counters()
     {
         var style = MiniRing.Bots.DefenseDrill.Defender(MiniRing.Bots.BotCatalog.Champion.Defenses, defend: true, MiniRing.Bots.DefenseDrill.DefaultRange, true);
@@ -58,9 +82,10 @@ public sealed class ArmLengthProbe
             var n = 0;
             var r = MiniRing.Bots.DefenseDrill.Punch("2", MiniRing.Bots.Defense.Slip, style, seed: seed, seconds: 23.5f, cue: 0.06714f, observe: (game, _) =>
             {
-                if (seed == 2 && n++ % 120 == 0)
+                foreach (var h in game.RecentHits) { if (seed == 2) { Console.WriteLine($"H|{n}|{h}|cons {game.Player.Consciousness:0.00}"); } }
+                if (seed == 2 && n++ % 30 == 0 && n < 200)
                 {
-                    Console.WriteLine($"S|{n}|{game.Player.State} {game.Cpu.State}|chest {Vector3.Distance(game.World.GetState(game.Player.Parts.Chest).Position, game.World.GetState(game.Cpu.Parts.Chest).Position):0.00}|P.R {game.Player.GloveCenter(Hand.Right).Y:0.00} C.R {game.Cpu.GloveCenter(Hand.Right).Y:0.00}");
+                    Console.WriteLine($"S|{n}|{game.Player.State} {game.Cpu.State}|chest {Vector3.Distance(game.World.GetState(game.Player.Parts.Chest).Position, game.World.GetState(game.Cpu.Parts.Chest).Position):0.00}|P cons {game.Player.Consciousness:0.00} tone {game.Player.Tone:0.00} stam {game.Player.Stamina:0.00} hits {string.Join(",", game.RecentHits.Select(h => h.Zone + ":" + h.Speed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)))}");
                 }
             });
             Console.WriteLine($"CTR|{seed}|{r}");
