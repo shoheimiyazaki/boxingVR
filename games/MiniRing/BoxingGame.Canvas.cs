@@ -190,7 +190,7 @@ public sealed partial class BoxingGame
             // 脳しんとうが 1.2 → 3.9 に跳ねて 16 秒たっても意識が戻らなかった）。
             var head = _world.GetState(episode.Id);
             var own = MathF.Min(episode.Impulse, _world.GetMass(episode.Id) * episode.Stop);
-            fighter.TwistHead(Vector3.Cross(episode.Point - head.Position, new Vector3(0f, own, 0f)));
+            fighter.TwistHead(HeadBlow.At(head.Position, episode.Point, new Vector3(0f, own, 0f), episode.Stop));
             twist = fighter.LastHeadTwist;
         }
 

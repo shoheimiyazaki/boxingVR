@@ -16,7 +16,12 @@ public sealed class OrganizationMatchTests
         var wvc = Organizations.Get("wvc");
         var baseline = TvShowRules.Rules(3, 33.57f);
         var calibrated = TvShowRules.Rules(3, 33.57f, wvc);
-        Assert.AreEqual(48f, FighterTuning.Default.ConcussionSpin * calibrated.ConcussionSpinScale, 0.001f);
+        // 意識の飛びやすさも体から（体の版 109 で WVC の 2.01 倍を外した。CLAUDE.md §1.7）: どの団体も 1。
+        foreach (var org in Organizations.All.Values)
+        {
+            Assert.AreEqual(1f, org.Match.ConcussionSpinScale, $"{org.Id} scales how easily the lights go out");
+        }
+
         // WVC は休みにほとんど治らない（ユーザーの指定 2026-11-24）: 予算の速さは標準より小さく、0 ではない。
         Assert.IsTrue(calibrated.RegenVoxelsPerSecond > 0f && calibrated.RegenVoxelsPerSecond < 0.05f * baseline.RegenVoxelsPerSecond,
             $"WVC heals {calibrated.RegenVoxelsPerSecond} voxels/s against the standard {baseline.RegenVoxelsPerSecond}");

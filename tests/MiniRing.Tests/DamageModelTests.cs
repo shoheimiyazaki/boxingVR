@@ -14,21 +14,26 @@ public sealed class DamageModelTests
 {
     private const float Dt = 1f / 240f;
 
+    /// <summary>
+    /// 体の版 109 から頭は首と胴につながった体として回る（<see cref="Fighter.HeadSpinOf"/>）: 頭を首の軸のまわりに回すのは、あごを横へ振り抜く当たり（フック）。
+    /// 108 までは頭を自由な剛体として回していたので、正面からあごを押す当たりで倒れていた（今は同じ当たりで頭は 22 rad/s しか回らず、意識 0.67 で立っている）。
+    /// </summary>
     [TestMethod]
     public void HeavyBlowSwungThroughTheChin_KnocksDown_ALightOneDoesNot()
     {
-        Assert.IsTrue(Blow(Chin, mass: 45f, speed: 3.692f).WentDown, "a heavy, fast blow to the chin drops him");
-        Assert.IsFalse(Blow(Chin, mass: 12f, speed: 1.511f).WentDown, "an arm punch to the chin does not");
+        Assert.IsTrue(Blow(Chin, mass: 30f, speed: 3.692f, sideways: true).WentDown, "a heavy, fast blow swung through the chin drops him");
+        Assert.IsFalse(Blow(Chin, mass: 12f, speed: 1.511f, sideways: true).WentDown, "an arm punch to the chin does not");
     }
 
     [TestMethod]
-    public void TheSameBlowThroughTheMiddleOfTheHead_TwistsItFarLess()
+    public void TheSameBlowStraightIntoTheFace_TwistsTheHeadFarLessThanAcrossTheJaw()
     {
-        var chin = Blow(Chin, mass: 45f, speed: 3.692f);
-        var centre = Blow(Centre, mass: 45f, speed: 3.692f);
-        Console.WriteLine($"twist: chin {chin.Twist:0.0} rad/s, through the centre {centre.Twist:0.0} rad/s");
+        var hook = Blow(Chin, mass: 30f, speed: 3.692f, sideways: true);
+        var centre = Blow(Centre, mass: 30f, speed: 3.692f);
+        Console.WriteLine($"twist: across the chin {hook.Twist:0.0} rad/s, straight into the middle of the face {centre.Twist:0.0} rad/s");
 
-        Assert.IsGreaterThan(5f * centre.Twist, chin.Twist, "off the centre of rotation, the head is twisted on the neck");
+        // 正面から押す当たりは頭を首の上でのけぞらせるだけ（首の付け根が受け止める）。横へ振り抜く当たりは首の軸のまわりに頭を回す（測った値 69 対 18 rad/s）。
+        Assert.IsGreaterThan(2.5f * centre.Twist, hook.Twist, "swung across the jaw, the head is twisted on the neck");
         // 真ん中への同じ 1 発は頭をほとんどねじらない。倒れるかは材料（顔の下に何があるか）で決まる。
         // 2026-11-11: 生成の頭は目の高さで皮膚のすぐ下が脳だったので、顔を貫いて脳を 2 割削り（働き 0.23）、崩れていた。
         // 2026-11-15（PhysicsVersion 31）: 直した頭（boxer.vox）は鼻・眉・頬の皮膚の下に骨があり、拳はそこで止まって脳は 4% しか削れず
@@ -72,6 +77,8 @@ public sealed class DamageModelTests
         // 2026-11-27（基準の体）: 多くの種は 1.9〜2.3 秒（master と同じ）だが、種 10 は最初の起き上がりの試みが失敗し、
         // 1.3 秒で Down へ戻ってから立った（3.6 秒。Uprightness -0.25 のまま GettingUp → Down → GettingUp。DEBT「起き上がろうとする試みの拍子」）。
         // 起き上がりの試みの失敗（1.3 秒で Down へ戻る。種 10 は頭の格子の離れたセルを除いた後は 4.2 秒）を許して 1 つ 1 つは 6 秒以内、「たいてい 3 秒以内」は中央値で見る。
+        // 2026-11-29（体の版 109、頭は首と胴につながって回る）: 正面からあごを押す 12 kg の当たりでは頭が 5 rad/s しか回らず倒れない。首の軸のまわりに回す
+        // 横からの当たり（フック）16.5 kg にした（12 種とも倒れ、5〜13 秒で意識が戻って 0.5〜2.6 秒で立つ。18 kg では脳しんとうが深く、戻りの速さ 0.0208/秒で 15〜22 秒かかり 10 種が数え終わる）。
         var risen = 0;
         var detail = new List<string>();
         var getUpSeconds = new List<float>();
@@ -81,7 +88,7 @@ public sealed class DamageModelTests
             var (game, cpu) = NewGame(seed);
             using (game)
             {
-                Hit(game, cpu, Chin(cpu), mass: 12f, speed: 3.692f);
+                Hit(game, cpu, Chin(cpu), mass: 16.5f, speed: 3.692f, direction: -cpu.Frame.Right);
                 var (downAt, clearAt, upAt, outAt) = (-1f, -1f, -1f, -1f);
                 for (var t = 0f; t < 26.85f; t += Dt)
                 {
@@ -153,12 +160,12 @@ public sealed class DamageModelTests
         }
     }
 
-    private static (bool WentDown, float Twist) Blow(Func<Fighter, Vector3> where, float mass, float speed)
+    private static (bool WentDown, float Twist) Blow(Func<Fighter, Vector3> where, float mass, float speed, bool sideways = false)
     {
         var (game, cpu) = NewGame();
         using (game)
         {
-            Hit(game, cpu, where(cpu), mass, speed);
+            Hit(game, cpu, where(cpu), mass, speed, direction: sideways ? -cpu.Frame.Right : null);
             var twist = cpu.LastHeadTwist;
             var down = false;
             for (var t = 0f; t < 3.357f; t += Dt)
@@ -204,9 +211,9 @@ public sealed class DamageModelTests
     internal static Vector3 Centre(Fighter f) => f.HeadPosition + (f.Frame.Forward * f.HalfExtents.Head.Z);
 
     /// <summary>正面から水平に、拳に <paramref name="mass"/> kg が乗った速さ <paramref name="speed"/> の 1 発を当てる。</summary>
-    internal static void Hit(BoxingGame game, Fighter victim, Vector3 point, float mass, float speed, int? part = null, HitZone zone = HitZone.Chin)
+    internal static void Hit(BoxingGame game, Fighter victim, Vector3 point, float mass, float speed, int? part = null, HitZone zone = HitZone.Chin, Vector3? direction = null)
     {
-        var velocity = -victim.Frame.Forward * speed;
+        var velocity = (direction ?? -victim.Frame.Forward) * speed;
         var damage = PunchMechanics.Damage(mass * speed) * PunchMechanics.Sharpness(speed);
         game.ApplyHit(new HitEvent(game.Player, Hand.Right, victim, zone, point, speed, mass, 0.7f, damage), part ?? victim.Parts.Head, velocity);
     }

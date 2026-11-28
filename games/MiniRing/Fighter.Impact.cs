@@ -35,12 +35,50 @@ public sealed partial class Fighter
         }
 
         var n = Vector3.Normalize(direction);
-        var root = RootPartOf(body);
-        if (root is not { } start)
+        if (RootPartOf(body) is not { } start)
         {
             return _world.GetMass(body);
         }
 
+        // 根は自由な体: 点に [0; n] の撃力（点まわりのモーメント 0）。速度の変化の並進の分が点の速度の変化。
+        var rootInertia = FoldedInertia(start, point, closingSpeed);
+        Span<double> dv = stackalloc double[6];
+        rootInertia.Solve([0, 0, 0, n.X, n.Y, n.Z], dv);
+        var along = (dv[3] * n.X) + (dv[4] * n.Y) + (dv[5] * n.Z);
+        return along > 1e-9 ? (float)(1.0 / along) : _world.GetMass(body);
+    }
+
+    /// <summary>
+    /// 頭が撃力 <paramref name="blow"/> を受けたときの、頭の回転の速さの変化 [rad/s]（ワールド）。拳の有効質量（<see cref="ArticulatedMass"/>）と同じ
+    /// 関節で連なった体の慣性（頭を根に畳む）で解く: 頭は首の関節で胴とつながり、打撃の接触の間（<see cref="FighterTuning.ImpactContactSeconds"/>）に
+    /// 首の筋が固めた分（<see cref="Bracing"/>）も胴へ逃げる。首が断たれた頭は自由な剛体として回る（前の式 ω = I⁻¹ (r × J) と同じ）。
+    /// 体の版 108 までは頭を自由な剛体として回していた（首の関節と首の筋が受け止める分を数えず、あご・こめかみへの 1 発で頭の回りを 2 倍ほどに見積もっていた）。
+    /// </summary>
+    internal Vector3 HeadSpinOf(in HeadBlow blow)
+    {
+        var head = Parts.Head;
+        var state = _world.GetState(head);
+        if (RootPartOf(head) is not { } start)
+        {
+            var local = Vector3.Transform(blow.Twist, Quaternion.Conjugate(state.Orientation)) / _world.GetLocalInertiaDiagonal(head);
+            return Vector3.Transform(local, state.Orientation);
+        }
+
+        // 撃力の点まわりの空間の力積 [M; J]（M は頭の重心まわりの回し + 重心から点までのずれの分）。
+        var point = blow.Point;
+        var moment = blow.Twist + Vector3.Cross(state.Position - point, blow.Impulse);
+        var inertia = FoldedInertia(start, point, blow.Speed);
+        Span<double> dv = stackalloc double[6];
+        inertia.Solve([moment.X, moment.Y, moment.Z, blow.Impulse.X, blow.Impulse.Y, blow.Impulse.Z], dv);
+        return new Vector3((float)dv[0], (float)dv[1], (float)dv[2]);
+    }
+
+    /// <summary>
+    /// 部位 <paramref name="start"/> を根にして、いまつながっている関節で結んだ体の木の慣性を、点 <paramref name="point"/> まわりへ葉から根へ畳んだ空間の慣性
+    /// （Featherstone の articulated-body inertia。関節の筋の構えは <see cref="Bracing"/>）。
+    /// </summary>
+    private Spatial FoldedInertia(int start, Vector3 point, float closingSpeed)
+    {
         // 木: 付いている部位どうしを、いまもつながっている関節で結ぶ（折れた・外れた所はつながっていない）。
         // 木の一時置き場は使い回す（呼ぶたびに作ると、武器どうしの接触のたびに割り当てが出る）。並びは前と同じ（挿入の順）。
         var edges = _impactEdges;
@@ -113,11 +151,7 @@ public sealed partial class Fighter
                 : Transmit(inertia[part], joint, point, Bracing(joint, part, point, closingSpeed)));
         }
 
-        // 根は自由な体: 点に [0; n] の撃力（点まわりのモーメント 0）。速度の変化の並進の分が点の速度の変化。
-        Span<double> dv = stackalloc double[6];
-        inertia[start].Solve([0, 0, 0, n.X, n.Y, n.Z], dv);
-        var along = (dv[3] * n.X) + (dv[4] * n.Y) + (dv[5] * n.Z);
-        return along > 1e-9 ? (float)(1.0 / along) : _world.GetMass(body);
+        return inertia[start];
 
         void Add(int a, int b, ImpactJoint j)
         {
