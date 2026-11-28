@@ -12,12 +12,23 @@ public sealed class ZoneOneProbe
         var range = float.Parse(Environment.GetEnvironmentVariable("ZRANGE") ?? "1.15", System.Globalization.CultureInfo.InvariantCulture);
         var step = 0;
         var done = false;
+        var lastWrist = System.Numerics.Vector3.Zero;
+        var lastFist = System.Numerics.Vector3.Zero;
         MiniRing.Bots.DefenseDrill.Punch("2", MiniRing.Bots.Defense.Slip, style, seed: 1, seconds: 3f, range: range, cue: 0.06714f, observe: (game, _) =>
         {
             step++;
             var c = game.Cpu;
             var p = game.Player;
-            if (!done && c.GloveVelocity(Hand.Right).Length() > 2f)
+            var wrist = c.WristPosition(Hand.Right);
+            var fistNow = c.GloveCenter(Hand.Right);
+            if (!done && step > 1)
+            {
+                Console.WriteLine($"V|{step}|fist {c.GloveVelocity(Hand.Right).Length():0.00}|fistFd {(fistNow - lastFist).Length() * 60f:0.00}|wristFd {(wrist - lastWrist).Length() * 60f:0.00}|elbowToFist {(fistNow - c.ElbowPosition(Hand.Right)).Length():0.000}|elbowToWrist {(wrist - c.ElbowPosition(Hand.Right)).Length():0.000}");
+            }
+
+            lastWrist = wrist;
+            lastFist = fistNow;
+            if (step < 0)
             {
                 Console.WriteLine($"Q|{step}|tgt {c.LastCommand.Right.TargetLocal}|wt {c.Frame.WorldToLocal(c.HandTargetWorld(Hand.Right))}|head {c.Frame.WorldToLocal(p.HeadPosition)}|fist {c.Frame.WorldToLocal(c.GloveCenter(Hand.Right))}|elbow {c.Frame.WorldToLocal(c.ElbowPosition(Hand.Right))}|sh {c.Frame.WorldToLocal(c.ShoulderPosition(Hand.Right))}|reach {c.ArmReach:0.000}");
             }
