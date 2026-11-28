@@ -14,9 +14,7 @@ internal readonly record struct AttackObservation(FighterSense Sense, Vector3 Bo
         var natural = spec.ToBody ? Sense.OpponentChest : Sense.OpponentHead;
         var chosen = Sense.OpponentTargets?.Point(goal, selfHead);
         var point = chosen is { } target ? Targeting.Clamp(natural, target, selfHead, reach) : natural;
-        // 足で運ばれるのは床に沿った動きだけ: 上下の速さ（膝の沈み・体の弾み）は床と脚に止められてすぐ向きが変わるので延ばさない
-        // （体の版 108 の右ストレートの調べ: 胴の上下 0.09 m/s を 0.74〜0.87 秒延ばし、狙いが頭の 7 cm 上へずれてこめかみへ当たっていた）。
-        return point + (BodyVelocity with { Y = 0f } * lead);
+        return point + (BodyVelocity * lead);
     }
 }
 
