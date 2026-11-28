@@ -23,10 +23,10 @@ public sealed class KnockoutPaceProbe
     public void Pace()
     {
         // 組: 意識を全部飛ばす回りの速さ [rad/s] / 脳しんとうが抜ける速さ [/s]（例 "58/0.0125,40/0.0834"）。
-        var spins = (Environment.GetEnvironmentVariable("KO_SPINS") ?? "38/0.0834,38/0.0417,38/0.0208,38/0.0125,34/0.0417,34/0.0208")
+        var spins = (Environment.GetEnvironmentVariable("KO_SPINS") ?? "38/0.0208,38/0.0417,34/0.0417")
             .Split(',').Select(v => v.Split('/')).Select(v => (Spin: float.Parse(v[0], CultureInfo.InvariantCulture),
                 Recovery: v.Length > 1 ? float.Parse(v[1], CultureInfo.InvariantCulture) : FighterTuning.Default.ConcussionRecoveryRate)).ToArray();
-        var seedText = Environment.GetEnvironmentVariable("KO_SEEDS") ?? "1-3";
+        var seedText = Environment.GetEnvironmentVariable("KO_SEEDS") ?? "4-9";
         var range = seedText.Split('-').Select(v => int.Parse(v, CultureInfo.InvariantCulture)).ToArray();
         var seeds = Enumerable.Range(range[0], range[^1] - range[0] + 1).ToArray();
         var jobs = (from spin in spins from pair in Pairs from seed in seeds select (spin, pair, seed)).ToList();
@@ -89,6 +89,6 @@ public sealed class KnockoutPaceProbe
         }
 
         var end = !game.MatchOver ? "unfinished" : game.Decision is null ? "KO" : game.Decision.Contains("DRAW", StringComparison.OrdinalIgnoreCase) ? "draw" : "decision";
-        return new Result(spin, recovery, red + ":" + blue, seed, end, fought, (int)MathF.Ceiling(fought / rules.RoundSeconds), downs, spins, onePunch);
+        return new Result(spin, recovery, red + ":" + blue, seed, end, fought, 1 + (int)((fought - 0.01f) / rules.RoundSeconds), downs, spins, onePunch);
     }
 }

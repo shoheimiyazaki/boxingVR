@@ -1,5 +1,4 @@
 using System.Numerics;
-using MiniRing.Bots;
 
 namespace MiniRing.Tests;
 
@@ -62,34 +61,28 @@ public sealed class ConcussionScaleTests
     }
 
     /// <summary>
-    /// 試合のボットの強めの 1 発（7 kg × 3.36 m/s。ボットの拳に乗る質量の p90 は 12 kg、当たる速さの平均 2.85 m/s。人形の単位で測った値を換算）はあごに当たっても意識を全部は飛ばさない（測った値 0.13）。体を乗せて速くあごを振り抜く 1 発（15 kg × 5.04 m/s）は 1 発で飛ばす（4.5）。
+    /// 体格・速さの目安の 1 発（物理の当たりと同じ力積 J = (1 + 反発) × 速さ × 乗った質量、頭は首で胴とつながる）:
+    /// 手打ちのジャブ（5 m/s・1.5 kg）を顔の正面に受けても意識ははっきりしたまま（張りが抜け始める 0.75 より上）。
+    /// オリンピックの選手の平均の 1 発（Walilko ほか 2005: 拳 9.14 m/s・乗った質量 2.9 kg）をあごの横へ振り抜かれると、1 発で意識の途切れる線（0.3）の下へ落ちる。
     /// </summary>
     [TestMethod]
-    [TestCategory("slow")]
-    public void AnOrdinaryHitStaysBelowAKnockout_AFastBodyLoadedShotToTheChinIsOne()
+    public void AJabToTheFaceLeavesHimClear_AFullOlympicPunchToTheJawDropsHim()
     {
-        var ordinary = ChinConcussion(mass: 7f, speed: 3.357f);
-        var big = ChinConcussion(mass: 15f, speed: 5.035f);
-        Console.WriteLine($"ordinary {ordinary:0.00}, big {big:0.00}");
-        Assert.IsLessThan(1f, ordinary, "an ordinary hit leaves him partly conscious");
-        Assert.IsGreaterThanOrEqualTo(1f, big, "a fast, body-loaded shot through the chin is a one-punch knockout");
-    }
-
-    private static float ChinConcussion(float mass, float speed)
-    {
-        var still = BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f };
-        var corners = new BoxingCorners("still", s => new BoxerBot(still, s), s => new BoxerBot(still, s));
-        using var game = new BoxingGame(seed: 1, corners: corners);
-        for (var t = 0f; t < 2.518f; t += Dt)
-        {
-            game.Step(default, Dt);
-        }
-
-        var victim = game.Cpu;
-        var chin = victim.HeadPosition + (victim.Frame.Forward * victim.HalfExtents.Head.Z) - new Vector3(0f, 0.8f * victim.HalfExtents.Head.Y, 0f);
-        var damage = PunchMechanics.Damage(mass * speed) * PunchMechanics.Sharpness(speed);
-        var before = victim.Concussion;
-        game.ApplyHit(new HitEvent(game.Player, Hand.Right, victim, HitZone.Chin, chin, speed, mass, 0.5f, damage), victim.Parts.Head, -victim.Frame.Forward * speed);
-        return victim.Concussion - before;
+        using var game = new BoxingGame(seed: 1);
+        var f = game.Cpu;
+        var tuning = FighterTuning.Default;
+        var head = game.World.GetState(f.Parts.Head);
+        var half = f.HalfExtents.Head;
+        var face = f.HeadPosition + (f.Frame.Forward * half.Z);
+        var jaw = f.HeadPosition + (f.Frame.Forward * (0.6f * half.Z)) + (f.Frame.Right * half.X) - (Vector3.UnitY * (0.8f * half.Y));
+        var jab = HeadBlow.At(head.Position, face, -f.Frame.Forward * ((1f + Aigis.Physics.Voxels.VoxelContact.Restitution) * 5f * 1.5f), 5f);
+        var hook = HeadBlow.At(head.Position, jaw, -f.Frame.Right * ((1f + Aigis.Physics.Voxels.VoxelContact.Restitution) * 9.14f * 2.9f), 9.14f);
+        var jabSpin = f.HeadSpinOf(jab).Length();
+        var hookSpin = f.HeadSpinOf(hook).Length();
+        var jabConcussion = Fighter.ConcussionOf(jabSpin, tuning.ConcussionSpin);
+        var hookConcussion = Fighter.ConcussionOf(hookSpin, tuning.ConcussionSpin);
+        Console.WriteLine($"jab {jabSpin:0.0} rad/s → {jabConcussion:0.00}, hook {hookSpin:0.0} rad/s → {hookConcussion:0.00}");
+        Assert.IsLessThan(1f - tuning.FullToneConsciousness, jabConcussion, "a jab to the face does not daze him");
+        Assert.IsGreaterThan(1f - tuning.KnockoutConsciousness, hookConcussion, "a full punch through the jaw puts him out");
     }
 }
