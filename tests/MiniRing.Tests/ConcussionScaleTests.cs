@@ -14,26 +14,51 @@ public sealed class ConcussionScaleTests
 {
     private const float Dt = 1f / 240f;
 
-    /// <summary>同じ頭の回転の速さは、拳でも床でも同じ脳しんとう（どの軸まわりでも）。ConcussionSpin で回れば意識が全部飛ぶ。</summary>
+    /// <summary>
+    /// 脳しんとう = (頭が得た回転の速さ ÷ ConcussionSpin)²（どの軸まわりでも、拳でも床でも同じ式）。頭の回りは撃力に比例するので、半分の撃力は 4 分の 1 の脳しんとう。
+    /// </summary>
     [TestMethod]
-    public void TheSameHeadSpin_GivesTheSameConcussion_WhateverTurnedTheHead()
+    public void ConcussionIsTheSquareOfTheHeadSpinOverConcussionSpin()
     {
         foreach (var axis in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
         {
             using var game = new BoxingGame(seed: 1);
             var f = game.Cpu;
             var head = game.World.GetState(f.Parts.Head);
-            var inertia = game.World.GetLocalInertiaDiagonal(f.Parts.Head);
-            var spin = FighterTuning.Default.ConcussionSpin;
-            // 頭のローカル軸 axis まわりに ConcussionSpin で回す角運動量（ワールド）。
-            var impulse = Vector3.Transform(axis * (spin * Vector3.Dot(axis, inertia)), head.Orientation);
+            var side = Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitY) + (0.3f * Vector3.UnitZ));
+            var blow = HeadBlow.At(head.Position, head.Position + (0.08f * side), 2f * Vector3.Normalize(Vector3.Cross(side, axis) + (0.1f * Vector3.UnitY)), 6f);
+            var spin = f.HeadSpinOf(blow).Length();
             var before = f.Concussion;
-            f.TwistHead(impulse);
-            Assert.AreEqual(spin, f.LastHeadTwist, 1e-3f * spin, $"axis {axis}");
-            Assert.AreEqual(1f, f.Concussion - before, 1e-3f, $"spinning the head at ConcussionSpin about {axis} knocks the lights out");
-            f.TwistHead(impulse * 0.5f);
-            Assert.AreEqual(1.25f, f.Concussion - before, 1e-3f, "half the spin is a quarter of the concussion");
+            f.TwistHead(blow);
+            Assert.AreEqual(spin, f.LastHeadTwist, 1e-4f * spin, $"axis {axis}");
+            var whole = f.Concussion - before;
+            Assert.AreEqual(Fighter.ConcussionOf(spin, FighterTuning.Default.ConcussionSpin), whole, 1e-4f, $"axis {axis}");
+            f.TwistHead(blow with { Twist = blow.Twist * 0.5f, Impulse = blow.Impulse * 0.5f });
+            Assert.AreEqual(1.25f * whole, f.Concussion - before, 1e-3f * whole, "half the blow is a quarter of the concussion");
         }
+    }
+
+    /// <summary>
+    /// 首は頭の回りを受け止める（体の版 109）: 頭は首の関節で胴とつながり、首の筋が接触の間に固めた分も胴へ逃げるので、同じあごへの撃力でも
+    /// 自由な頭（首を断たれた頭・前の式 ω = I⁻¹ (r × J)）より回りが小さい。速い打撃ほど首の筋は固めきれず（筋の力積の上限）、受け止めは減る。
+    /// </summary>
+    [TestMethod]
+    public void TheNeckTakesPartOfTheSpin_LessSoForAFasterBlow()
+    {
+        using var game = new BoxingGame(seed: 1);
+        var f = game.Cpu;
+        var head = game.World.GetState(f.Parts.Head);
+        var chin = f.HeadPosition + (f.Frame.Forward * f.HalfExtents.Head.Z) - new Vector3(0f, 0.8f * f.HalfExtents.Head.Y, 0f);
+        var impulse = (-f.Frame.Forward + (0.6f * f.Frame.Right)) * 8f;
+        var slow = HeadBlow.At(head.Position, chin, impulse, 1f);
+        var fast = slow with { Speed = 8f };
+        var local = Vector3.Transform(slow.Twist, Quaternion.Conjugate(head.Orientation)) / game.World.GetLocalInertiaDiagonal(f.Parts.Head);
+        var free = local.Length();
+        var neckSlow = f.HeadSpinOf(slow).Length();
+        var neckFast = f.HeadSpinOf(fast).Length();
+        Console.WriteLine($"free head {free:0.0} rad/s, on the neck: slow blow {neckSlow:0.0}, fast blow {neckFast:0.0}");
+        Assert.IsLessThan(free, neckFast, "the neck joint carries part of the blow to the body");
+        Assert.IsLessThan(neckFast, neckSlow, "the neck muscles brace a slow blow better than a fast one");
     }
 
     /// <summary>

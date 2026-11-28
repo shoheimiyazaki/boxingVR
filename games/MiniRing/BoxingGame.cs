@@ -1031,19 +1031,20 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// </list>
     /// 全身を押す速度（破片を流す向き）を返す。
     /// </summary>
-    private Vector3 CarryBody(Fighter attacker, Fighter victim, int victimBody, Vector3 point, Vector3 carried, float contactSpeed, Vector3 alsoTwist)
+    private Vector3 CarryBody(Fighter attacker, Fighter victim, int victimBody, Vector3 point, Vector3 carried, float contactSpeed, HeadBlow alsoTwist)
     {
         var victimMass = victim.AttachedMass;
         var partMass = _world.GetMass(victimBody);
         var strike = ClampLength(carried * StrikeShare(contactSpeed), _tuning.MaxStrikeSpeed * partMass);
         var push = ClampLength((carried - strike) / victimMass, MaxKnockbackSpeed);
         var part = _world.GetState(victimBody);
-        var twist = Vector3.Cross(victim.ClosestPointOnPart(victimBody, point) - part.Position, strike);
+        var struckPoint = victim.ClosestPointOnPart(victimBody, point);
+        var twist = Vector3.Cross(struckPoint - part.Position, strike);
         _world.ApplyLinearImpulse(victimBody, strike);
         _world.ApplyAngularImpulse(victimBody, twist);
         if (victimBody == victim.Parts.Head)
         {
-            victim.TwistHead(twist + alsoTwist); // 頭がねじられた分だけ脳しんとう
+            victim.TwistHead(HeadBlow.At(part.Position, struckPoint, strike, contactSpeed) + alsoTwist); // 頭がねじられた分だけ脳しんとう
         }
 
         victim.Push(push);
@@ -1058,7 +1059,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <param name="alsoTwist">物理の接触が頭を回した分（グローブのボクセルの接触の力積）。</param>
     /// <param name="legacyWornImpact">関節駆動でも、グローブ接触を解いた呼び出しでは従来の運動量を渡す。</param>
     /// <param name="carryBody">体の分の運動量を押し込む近道（CarryBody）を使うか。関節で連なった体の衝突として解いた打撃（ArticulatedPunch）は、力積をもう加えたので false。</param>
-    internal void ApplyHit(HitEvent hit, int victimBody, Vector3 gloveVelocity, bool carve = true, Vector3 alsoTwist = default, bool legacyWornImpact = false, bool carryBody = true)
+    internal void ApplyHit(HitEvent hit, int victimBody, Vector3 gloveVelocity, bool carve = true, HeadBlow alsoTwist = default, bool legacyWornImpact = false, bool carryBody = true)
     {
         if (RoundOver || Resting || Holding)
         {

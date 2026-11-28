@@ -1975,15 +1975,18 @@ public sealed partial class Fighter
     public float LastHeadTwist { get; private set; }
 
     /// <summary>
-    /// 頭が <paramref name="angularImpulse"/>（ワールド [N·m·s]）だけねじられた: 頭が得た回転の速さ ω（角運動量 ÷ 頭の慣性、頭のローカル軸）の、
+    /// 頭が撃力 <paramref name="blow"/> を受けた: 頭が得た回転の速さ ω（首の関節と首の筋で胴とつながった体として解く: <see cref="HeadSpinOf"/>）の、
     /// 意識を全部飛ばす回転の速さ <see cref="FighterTuning.ConcussionSpin"/> に対する比の 2 乗だけ意識が飛ぶ。拳・蹴り・肘・武器・床に頭を打った衝撃で同じ式・同じ値（1 つの頭のモデル）。
-    /// 回転の中心を通る打撃（額の正面）は回さず、外れた所（あご・こめかみ）を体重を乗せて振り抜くほど強く回る。
+    /// 首の付け根から外れた所（あご・こめかみ）を体重を乗せて振り抜くほど強く回る。続けて受ければ足し合わさり、時間とともに抜ける（<see cref="FighterTuning.ConcussionRecoveryRate"/>）。
     /// </summary>
-    internal void TwistHead(Vector3 angularImpulse)
+    internal void TwistHead(in HeadBlow blow)
     {
-        var head = _world.GetState(Parts.Head);
-        var spin = Vector3.Transform(angularImpulse, Quaternion.Conjugate(head.Orientation)) / _world.GetLocalInertiaDiagonal(Parts.Head);
-        LastHeadTwist = spin.Length();
+        if (blow.IsZero)
+        {
+            return;
+        }
+
+        LastHeadTwist = HeadSpinOf(blow).Length();
         Concussion += ConcussionOf(LastHeadTwist, _tuning.ConcussionSpin);
     }
 

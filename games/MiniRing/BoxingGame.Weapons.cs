@@ -1496,12 +1496,7 @@ public sealed partial class BoxingGame
         }
 
         // 物理の接触が頭を回した分（棍棒そのものの運動量）。
-        var contactTwist = Vector3.Zero;
-        if (part.Kind == BodyPartKind.Head && part.FragmentOf is null && hit.ImpulseOnB.LengthSquared() > 0f)
-        {
-            var head = _world.GetState(part.Body.BodyId);
-            contactTwist = Vector3.Cross(hit.Point - head.Position, hit.ImpulseOnB);
-        }
+        var contactTwist = ContactBlow(part, hit, weapon.Body.BodyId);
 
         // 手にはめた物の打撃は拳の打撃（パンチ）: 拳と同じ物差しで数え、体の重さを運ぶ。壊れるのはボクセル同士の接触が壊した分だけ
         // （カタールの刃が斬った所も、メリケンサックの突起が潰した所も、同じ接触が壊した分）。
@@ -1511,7 +1506,7 @@ public sealed partial class BoxingGame
             if (!(part.FragmentOf is null && HolderOf(weapon) is { } puncher && puncher != victim
                 && Punch(puncher, HandOf(weapon), victim, part, hit, contactTwist, UseLegacyWornImpact(puncher, weapon.Kind), pointVelocity)))
             {
-                if (contactTwist != Vector3.Zero && MayStrike(victim))
+                if (!contactTwist.IsZero && MayStrike(victim))
                 {
                     victim.TwistHead(contactTwist);
                 }
@@ -1610,7 +1605,7 @@ public sealed partial class BoxingGame
             NoteContact(hit); // 握った武器が体に当たって何も壊さなかった（刃の腹・止められた棍棒）
         }
 
-        if (!carried && contactTwist != Vector3.Zero)
+        if (!carried && !contactTwist.IsZero)
         {
             victim.TwistHead(contactTwist); // 頭を打たれたら、拳と同じく、頭がねじられた速さで意識が飛ぶ（自分の棍棒でも）
         }
@@ -1831,16 +1826,11 @@ public sealed partial class BoxingGame
         }
 
         _recentCuts.Add(hit);
-        var contactTwist = Vector3.Zero;
-        if (part.Kind == BodyPartKind.Head && part.FragmentOf is null && hit.ImpulseOnB.LengthSquared() > 0f)
-        {
-            var head = _world.GetState(part.Body.BodyId);
-            contactTwist = Vector3.Cross(hit.Point - head.Position, hit.ImpulseOnB);
-        }
+        var contactTwist = ContactBlow(part, hit, kicker.Body.BodyId);
 
         if (!(part.FragmentOf is null && ScoreKick(attacker, side, victim, kicker, part, hit, contactTwist)))
         {
-            if (contactTwist != Vector3.Zero && MayStrike(victim))
+            if (!contactTwist.IsZero && MayStrike(victim))
             {
                 victim.TwistHead(contactTwist);
             }
@@ -1865,7 +1855,7 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>蹴りを打撃（<see cref="HitEvent"/>）として数える: 拳と同じ物差し（速さ・有効質量・部位の倍率）。数えたら true。</summary>
-    private bool ScoreKick(Fighter attacker, Hand side, Fighter victim, VoxelPart kicker, VoxelPart part, VoxelContactResult hit, Vector3 contactTwist)
+    private bool ScoreKick(Fighter attacker, Hand side, Fighter victim, VoxelPart kicker, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist)
     {
         if (RoundOver || Holding || !MayStrike(victim) || _kickCooldown.GetValueOrDefault((attacker, side)) > 0f
             || !_beforeStep.TryGetValue(kicker.Body.BodyId, out var before))
@@ -2019,16 +2009,11 @@ public sealed partial class BoxingGame
         }
 
         _recentCuts.Add(hit);
-        var contactTwist = Vector3.Zero;
-        if (part.Kind == BodyPartKind.Head && part.FragmentOf is null && hit.ImpulseOnB.LengthSquared() > 0f)
-        {
-            var head = _world.GetState(part.Body.BodyId);
-            contactTwist = Vector3.Cross(hit.Point - head.Position, hit.ImpulseOnB);
-        }
+        var contactTwist = ContactBlow(part, hit, striker.Body.BodyId);
 
         if (!(part.FragmentOf is null && ScoreElbow(attacker, side, victim, striker, part, hit, contactTwist)))
         {
-            if (contactTwist != Vector3.Zero && MayStrike(victim))
+            if (!contactTwist.IsZero && MayStrike(victim))
             {
                 victim.TwistHead(contactTwist);
             }
@@ -2053,7 +2038,7 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>肘打ちを打撃（<see cref="HitEvent"/>）として数える: 拳・蹴りと同じ物差し（速さ・有効質量・部位の倍率）。数えたら true。</summary>
-    private bool ScoreElbow(Fighter attacker, Hand side, Fighter victim, VoxelPart striker, VoxelPart part, VoxelContactResult hit, Vector3 contactTwist)
+    private bool ScoreElbow(Fighter attacker, Hand side, Fighter victim, VoxelPart striker, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist)
     {
         if (RoundOver || Holding || !MayStrike(victim) || _elbowCooldown.GetValueOrDefault((attacker, side)) > 0f
             || !_beforeStep.TryGetValue(striker.Body.BodyId, out var before))
@@ -2087,11 +2072,27 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
+    /// 物理の接触（ボクセルの接触の力積）が頭に掛けた撃力。打たれた部位が付いた頭でなければ無し。当たる速さは打つ剛体 <paramref name="strikerBody"/> と
+    /// 打たれた点の相対速度（歩の前。<see cref="PunchMechanics.ClosingSpeed"/>）。
+    /// </summary>
+    private HeadBlow ContactBlow(VoxelPart part, VoxelContactResult hit, int strikerBody)
+    {
+        if (part.Kind != BodyPartKind.Head || part.FragmentOf is not null || hit.ImpulseOnB.LengthSquared() <= 0f)
+        {
+            return default;
+        }
+
+        var head = _world.GetState(part.Body.BodyId);
+        var speed = MathF.Max(0f, PunchMechanics.ClosingSpeed(PreStepVelocityAt(strikerBody, hit.Point), PreStepVelocityAt(part.Body.BodyId, hit.Point), hit.Direction));
+        return HeadBlow.At(head.Position, hit.Point, hit.ImpulseOnB, speed);
+    }
+
+    /// <summary>
     /// グローブが相手の体に当たった: 拳の打撃（<see cref="HitEvent"/>）として数える。拳の速さ（歩の前）の、当たる向きの分が打撃の速さ、
     /// 乗る質量は拳の有効質量（<see cref="Fighter.ImpactMass(Hand, Vector3)"/>）。ダメージが小さすぎる触れ合い・押し合いは数えない（拳の打撃と同じ）。
     /// 体を削るのはボクセル同士の接触が壊した分だけ（エネルギーで掘る近道は使わない）。数えたら true。
     /// </summary>
-    private bool Punch(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, Vector3 contactTwist, bool legacyImpact, Vector3? pointVelocity = null)
+    private bool Punch(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist, bool legacyImpact, Vector3? pointVelocity = null)
     {
         if (RoundOver || Holding || !MayStrike(victim) || _hitCooldown[(attacker, hand)] > 0f)
         {
@@ -2134,7 +2135,7 @@ public sealed partial class BoxingGame
         }
 
         _hitCooldown[(attacker, hand)] = RehitCooldown;
-        if (!legacyImpact && contactTwist != Vector3.Zero)
+        if (!legacyImpact && !contactTwist.IsZero)
         {
             victim.TwistHead(contactTwist);
         }
@@ -2142,7 +2143,7 @@ public sealed partial class BoxingGame
         // 打った面の材質（はめた物の側）: 打撃音を、グローブ・素手・鉄で変える。
         var face = hit.A == part.Body ? hit.FaceB : hit.FaceA;
         ApplyHit(new HitEvent(attacker, hand, victim, zone, hit.Point, speed, impactMass, bodyShare, damage, face),
-            part.Body.BodyId, velocity, carve: false, alsoTwist: contactTwist, legacyWornImpact: legacyImpact);
+            part.Body.BodyId, velocity, carve: false, alsoTwist: legacyImpact ? contactTwist : default, legacyWornImpact: legacyImpact); // 接触の回しは上で数えた（二重に数えない）
         return true;
     }
 
@@ -2152,7 +2153,7 @@ public sealed partial class BoxingGame
     /// ボクセルの接触が 2 つの剛体（グローブと打たれた部位）だけで渡した法線の力積との差を、当たった点に作用・反作用で加える（体への伝わりは関節の拘束が解く）。
     /// 頭なら、点のずれが回した分を接触の回しに足して脳しんとう。得点の運動量は J（乗った質量は J ÷ 速さ）。
     /// </summary>
-    private bool ArticulatedPunch(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, Vector3 contactTwist, Vector3 velocity, float speed)
+    private bool ArticulatedPunch(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist, Vector3 velocity, float speed)
     {
         var glove = hit.A == part.Body ? hit.B : hit.A;
         var direction = hit.Direction.LengthSquared() > 1e-12f ? Vector3.Normalize(hit.Direction) : Vector3.Normalize(velocity);
@@ -2176,13 +2177,14 @@ public sealed partial class BoxingGame
         var struckState = _world.GetState(part.Body.BodyId);
         var gloveState = _world.GetState(glove.BodyId);
         var twist = Vector3.Cross(hit.Point - struckState.Position, extra);
+        var extraBlow = HeadBlow.At(struckState.Position, hit.Point, extra, speed);
         _world.ApplyLinearImpulse(part.Body.BodyId, extra);
         _world.ApplyAngularImpulse(part.Body.BodyId, twist);
         _world.ApplyLinearImpulse(glove.BodyId, -extra);
         _world.ApplyAngularImpulse(glove.BodyId, Vector3.Cross(hit.Point - gloveState.Position, -extra));
         if (part.Body.BodyId == victim.Parts.Head)
         {
-            victim.TwistHead(contactTwist + twist); // 頭がねじられた分だけ脳しんとう（接触の回しと、足した力積の回し）
+            victim.TwistHead(contactTwist + extraBlow); // 頭がねじられた分だけ脳しんとう（接触の回しと、足した力積の回し）
         }
 
         var bodyShare = striker > 1e-3f ? Math.Clamp((striker - attacker.ArmMass(hand)) / striker, 0f, 1f) : 0f;
