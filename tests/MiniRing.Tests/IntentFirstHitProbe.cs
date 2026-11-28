@@ -10,6 +10,17 @@ namespace MiniRing.Tests;
 [TestCategory("Probe")]
 public sealed class IntentFirstHitProbe
 {
+    private static Vector3 HeadSpin(Fighter f) => f.World.GetState(f.Parts.Head).AngularVelocity - f.World.GetState(f.Parts.Chest).AngularVelocity;
+
+    [TestMethod]
+    public void HeadInertia()
+    {
+        using var game = new BoxingGame(seed: 1);
+        var f = game.Cpu;
+        var w = f.World;
+        Console.WriteLine($"HEAD mass {w.GetMass(f.Parts.Head):0.00} kg inertia {w.GetLocalInertiaDiagonal(f.Parts.Head)} head {w.GetState(f.Parts.Head).Position} chest {w.GetState(f.Parts.Chest).Position} attached {f.AttachedMass:0.0}");
+    }
+
     [TestMethod]
     public void FirstHit()
     {
@@ -25,6 +36,9 @@ public sealed class IntentFirstHitProbe
                 var before = 1f;
                 var minAfter = 1f;
                 var at05 = 1f;
+                var spinBefore = Vector3.Zero;
+                var actual = 0f;
+                var maxTwist = 0f;
                 for (var i = 0; i < 600 && (hitStep < 0 || i < hitStep + 120); i++)
                 {
                     var gap = Vector3.Distance(game.Player.HeadPosition with { Y = 0f }, game.Cpu.HeadPosition with { Y = 0f });
@@ -37,13 +51,24 @@ public sealed class IntentFirstHitProbe
                         before = game.Cpu.Consciousness;
                     }
 
+                    var relBefore = HeadSpin(game.Cpu);
                     game.Step(new BoxingInput(control.Read(game.PlayerSense, dt)), dt);
+                    if (hitStep < 0)
+                    {
+                        spinBefore = relBefore;
+                    }
+                    else if (i <= hitStep + 6)
+                    {
+                        actual = MathF.Max(actual, Vector3.Distance(HeadSpin(game.Cpu), spinBefore));
+                        maxTwist = MathF.Max(maxTwist, game.Cpu.LastHeadTwist);
+                    }
+
                     foreach (var h in game.RecentHits)
                     {
                         if (hitStep < 0 && h.Attacker == game.Player && h.Victim == game.Cpu && !h.Kick)
                         {
                             hitStep = i;
-                            line = $"{h.Hand} {h.Zone} {h.Speed:0.0} m/s {h.Energy:0} J mass {h.ImpactMass:0.00}";
+                            line = $"{h.Hand} {h.Zone} {h.Speed:0.0} m/s {h.Energy:0} J mass {h.ImpactMass:0.00} twist {game.Cpu.LastHeadTwist:0.0} rad/s conc {game.Cpu.Concussion:0.00}";
                         }
                     }
 
@@ -57,7 +82,7 @@ public sealed class IntentFirstHitProbe
                     }
                 }
 
-                Console.WriteLine($"FIRST|{(heavy ? "heavy" : "light")}|seed {seed}|t {hitStep * dt:0.00}|{line}|cons before {before:0.00} 0.5s {at05:0.00} min2s {minAfter:0.00}");
+                Console.WriteLine($"FIRST|{(heavy ? "heavy" : "light")}|seed {seed}|t {hitStep * dt:0.00}|{line}|sim head spin change {actual:0.0} est max {maxTwist:0.0}|cons before {before:0.00} 0.5s {at05:0.00} min2s {minAfter:0.00}");
             }
         }
     }
