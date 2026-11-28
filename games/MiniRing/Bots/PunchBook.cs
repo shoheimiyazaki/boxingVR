@@ -134,28 +134,30 @@ public sealed record PunchMove
 [JsonObjectCreationHandling(JsonObjectCreationHandling.Populate)]
 public sealed record PunchBook
 {
-    public PunchMove Jab { get; init; } = Make(true, 0f, 0f, 0.25f, 0.5035f, false, new(0.05f, 0f, 0.08f), 0.6f);
+    // 打ち抜きはどれも体の版 107 の値 + 0.084（手首から拳の真ん中までの 4.9 cm ÷ 基準の腕 0.581 m）: 体の版 108 で手の目標が手首から拳の真ん中へ移ったので、
+    // 手首の通る道を 107 と同じにする（拳の打ち出しの最高速は 107 と同じ 6.0 m/s、ZoneOneProbe。docs/plans/PHYSICS_FOUNDATION_PLAN.md §8.2）。
+    public PunchMove Jab { get; init; } = Make(true, 0f, 0f, 0.334f, 0.5035f, false, new(0.05f, 0f, 0.08f), 0.6f);
 
-    public PunchMove Cross { get; init; } = Make(false, 0.1f, 0f, 0.35f, 0.6714f, false, new(0.12f, -0.02f, 0.14f), 0.35f);
+    public PunchMove Cross { get; init; } = Make(false, 0.1f, 0f, 0.434f, 0.6714f, false, new(0.12f, -0.02f, 0.14f), 0.35f);
 
     // 頭へのフックは肘の高さを越える溜め（Low 負）から、相手の顔を横切って振り抜く（PDCA サイクル 2）。
-    public PunchMove LeadHook { get; init; } = Make(true, 0.85f, -0.3f, 0.05f, 0.7049f, false, new(-0.10f, -0.03f, 0.05f), 0.1f, sweep: 0.3f);
+    public PunchMove LeadHook { get; init; } = Make(true, 0.85f, -0.3f, 0.134f, 0.7049f, false, new(-0.10f, -0.03f, 0.05f), 0.1f, sweep: 0.3f);
 
-    public PunchMove RearHook { get; init; } = Make(false, 0.9f, -0.3f, 0.05f, 0.7721f, false, new(0.12f, -0.03f, 0.06f), 0.1f, sweep: 0.3f);
+    public PunchMove RearHook { get; init; } = Make(false, 0.9f, -0.3f, 0.134f, 0.7721f, false, new(0.12f, -0.03f, 0.06f), 0.1f, sweep: 0.3f);
 
-    public PunchMove LeadUppercut { get; init; } = Make(true, 0.15f, 0.9f, 0.2f, 0.7049f, false, new(-0.04f, -0.15f, 0.06f), 0.15f);
+    public PunchMove LeadUppercut { get; init; } = Make(true, 0.15f, 0.9f, 0.284f, 0.7049f, false, new(-0.04f, -0.15f, 0.06f), 0.15f);
 
-    public PunchMove RearUppercut { get; init; } = Make(false, 0.2f, 1.0f, 0.2f, 0.7721f, false, new(0.06f, -0.15f, 0.06f), 0.15f);
+    public PunchMove RearUppercut { get; init; } = Make(false, 0.2f, 1.0f, 0.284f, 0.7721f, false, new(0.06f, -0.15f, 0.06f), 0.15f);
 
-    public PunchMove BodyJab { get; init; } = Make(true, 0f, 0.3f, 0.25f, 0.5371f, true, new(0.04f, -0.35f, 0.12f), 0.7f);
+    public PunchMove BodyJab { get; init; } = Make(true, 0f, 0.3f, 0.334f, 0.5371f, true, new(0.04f, -0.35f, 0.12f), 0.7f);
 
-    public PunchMove BodyCross { get; init; } = Make(false, 0.1f, 0.3f, 0.3f, 0.7049f, true, new(0.10f, -0.35f, 0.14f), 0.4f);
+    public PunchMove BodyCross { get; init; } = Make(false, 0.1f, 0.3f, 0.384f, 0.7049f, true, new(0.10f, -0.35f, 0.14f), 0.4f);
 
-    public PunchMove LeadBodyHook { get; init; } = Make(true, 0.8f, 0.35f, 0.15f, 0.7385f, true, new(0.10f, -0.3f, 0.06f), 0.15f);
+    public PunchMove LeadBodyHook { get; init; } = Make(true, 0.8f, 0.35f, 0.234f, 0.7385f, true, new(0.10f, -0.3f, 0.06f), 0.15f);
 
-    public PunchMove RearBodyHook { get; init; } = Make(false, 0.85f, 0.35f, 0.15f, 0.8056f, true, new(-0.08f, -0.3f, 0.06f), 0.15f);
+    public PunchMove RearBodyHook { get; init; } = Make(false, 0.85f, 0.35f, 0.234f, 0.8056f, true, new(-0.08f, -0.3f, 0.06f), 0.15f);
 
-    public PunchMove Overhand { get; init; } = Make(false, 0.55f, -0.7f, 0.25f, 0.8392f, false, new(0.15f, -0.08f, 0.2f), 0.3f);
+    public PunchMove Overhand { get; init; } = Make(false, 0.55f, -0.7f, 0.334f, 0.8392f, false, new(0.15f, -0.08f, 0.2f), 0.3f);
 
     public PunchMove Feint { get; init; } = Make(true, 0f, 0f, 0f, 0.3357f, false, new(0.03f, -0.04f, 0.06f), 0.2f, extend: 0.35f);
 

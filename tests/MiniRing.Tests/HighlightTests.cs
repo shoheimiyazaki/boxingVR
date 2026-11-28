@@ -13,7 +13,7 @@ public sealed class HighlightTests
 {
     private const float Dt = 1f / 60f;
 
-    private static BoxingGame Idle(int seed = 1) => new(seed: seed, corners: new BoxingCorners("guard", _ => new StandGuard(), _ => new StandGuard()));
+    private static BoxingGame Idle(int seed = 1, float settle = 0f) => new(seed: seed, corners: new BoxingCorners("guard", _ => new StandGuard(), _ => new StandGuard()) { SettleSeconds = settle });
 
     [TestMethod]
     [TestCategory("slow")] // 試合を 2 回、約 15 秒
@@ -42,7 +42,9 @@ public sealed class HighlightTests
     [TestMethod]
     public void AnIdleMatch_EmitsNothing_AndScoresZero()
     {
-        using var game = Idle();
+        // 構えてから（助走 1 秒）: 生成の T 字から構えへ入る腕の振り（拳 5 m/s・跳ね返り 2.1 m/s）は試合の動きでない。体の版 108 でグローブの拳が
+        // 手首の 5 cm 前へ出て、跳ね返りが打ち出しの速さ 2.085 m/s を越えた（ArmLengthProbe.IdleSpeeds）。
+        using var game = Idle(settle: 1f);
         var h = new MatchHighlights(matchSeconds: 6.714f);
         for (var i = 0; i < 403; i++)
         {

@@ -264,7 +264,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 107; // 基準の体を実物へ（体重と慣性をボクセルの実測から・175 cm の体・筋の置き直し、107、確定、枝 claude/base-body-v2）・釣り合いの傾き（作用点が足の外へ出る分だけ加速度と重力の向きへ傾ける）・腰と胴の筋の減衰を 1 歩で止めきる量まで（106、仮番号）・ガルヴァ: はめた鎌の固めた手首・組織の材質・体を保つ筋に材質の強さ（105）・足の運び（104）: 加速度でずれた床反力の作用点から足の荷重を出し、体重の乗った足・ひねりの軸足を後にして構えへ近づく 1 歩で選ぶ・切り返しで宙の足を計画し直す（104）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 108; // グローブの手首を芯の後ろへ（芯 = 素手の拳の真ん中、108）・基準の体を実物へ（体重と慣性をボクセルの実測から・175 cm の体・筋の置き直し、107、確定、枝 claude/base-body-v2）・釣り合いの傾き（作用点が足の外へ出る分だけ加速度と重力の向きへ傾ける）・腰と胴の筋の減衰を 1 歩で止めきる量まで（106、仮番号）・ガルヴァ: はめた鎌の固めた手首・組織の材質・体を保つ筋に材質の強さ（105）・足の運び（104）: 加速度でずれた床反力の作用点から足の荷重を出し、体重の乗った足・ひねりの軸足を後にして構えへ近づく 1 歩で選ぶ・切り返しで宙の足を計画し直す（104）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1326,7 +1326,18 @@ public sealed partial class Fighter
     /// <summary>その手の側の上腕の剛体（Aigis の Left/Right は本人の左右と逆なので、手から引く）。</summary>
     public int UpperArmId(Hand hand) => _arms[(int)hand].UpperArm;
 
-    public Vector3 GloveCenter(Hand hand) => _arms[(int)hand].GlovePosition(_world);
+    /// <summary>拳の点（ワールド）: はめたグローブは中の拳の真ん中（<see cref="SetFistOffset"/>）、ほかは手首（腕の先が手を握る点）。</summary>
+    public Vector3 GloveCenter(Hand hand)
+    {
+        var arm = _arms[(int)hand];
+        if (_fistOffsets[(int)hand] is { } offset && arm is { Glove: true, Held: { } worn })
+        {
+            var s = _world.GetState(worn.Body);
+            return s.Position + Vector3.Transform(worn.GripLocal + offset, s.Orientation);
+        }
+
+        return arm.GlovePosition(_world);
+    }
 
     /// <summary>グローブが付いている剛体（前腕。前腕が切れたらその破片）。</summary>
     public int GloveBody(Hand hand) => _arms[(int)hand].GloveBody;
@@ -1337,7 +1348,8 @@ public sealed partial class Fighter
     /// <summary>拳の点速度（v + ω×r）。フックのような回転するパンチも正しく測る。</summary>
     public Vector3 GloveVelocity(Hand hand)
     {
-        var f = _world.GetState(_arms[(int)hand].GloveBody);
+        var arm = _arms[(int)hand];
+        var f = _world.GetState(_fistOffsets[(int)hand] is not null && arm is { Glove: true, Held: { } worn } ? worn.Body : arm.GloveBody);
         return f.LinearVelocity + Vector3.Cross(f.AngularVelocity, GloveCenter(hand) - f.Position);
     }
 
@@ -1543,6 +1555,14 @@ public sealed partial class Fighter
     /// 渡すと、入力の拳の目標（<see cref="HandCommand.TargetLocal"/>）は握りの点ではなく「打つ面の点」を運ぶ目標として扱われる。
     /// </summary>
     internal void SetStrikeReach(Hand hand, Func<Vector3, Vector3?>? reach) => _strikeReach[(int)hand] = reach;
+
+    private readonly Vector3?[] _fistOffsets = new Vector3?[2];
+
+    /// <summary>
+    /// はめた物の中の拳の真ん中の、握りの点（手首）からのずれ（はめた物のローカル）を渡す（グローブの芯: <see cref="Weapons.Weapon.FistOffset"/>）。
+    /// 渡すと <see cref="GloveCenter"/> は手首でなく拳の真ん中を返す: 入力の手の目標（拳の所、<see cref="SetStrikeReach"/>）と、体と相手が読む拳の点が同じ点になる。
+    /// </summary>
+    internal void SetFistOffset(Hand hand, Vector3? offset) => _fistOffsets[(int)hand] = offset;
 
     /// <summary>拳の目標の先走り [m]（体の動きから移った運動量。調べもの用）。</summary>
     internal Vector3 HandLead(Hand hand) => _arms[(int)hand].Lead;

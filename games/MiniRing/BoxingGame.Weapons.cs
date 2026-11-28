@@ -161,7 +161,8 @@ public sealed partial class BoxingGame
 
             Track(worn);
             fighter.Wield(hand, worn.Body.BodyId, Weapon.GripOf(kind, mirrored), glove: true, clench: Weapon.ClenchesWrist(kind));
-            fighter.SetStrikeReach(hand, worn.HandState is null ? null : worn.StrikeOffset);
+            fighter.SetStrikeReach(hand, worn.StrikeReach);
+            fighter.SetFistOffset(hand, worn.FistOffset);
             fighter.SetBladeChord(hand, kind == WeaponKind.SickleClaw ? SickleClawShape.Edge(hand) : null);
             _wielders[worn] = fighter;
             _wieldHand[worn] = hand;
@@ -635,6 +636,7 @@ public sealed partial class BoxingGame
         KeepHandLedger(self, hand, worn);
         self.Unwield(hand);
         self.SetStrikeReach(hand, null);
+        self.SetFistOffset(hand, null);
         var id = worn.Body.BodyId;
         _world.MakeKinematic(id);
         _world.SetKinematicPose(id, new Vector3(0f, -RetiredWornDepth, 0f), Quaternion.Identity);

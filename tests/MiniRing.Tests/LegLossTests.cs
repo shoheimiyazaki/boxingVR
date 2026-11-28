@@ -139,17 +139,24 @@ public sealed class LegLossTests
         var unpoweredPeak = UnpoweredPeakAfterCut(game, cpu);
         var highest = 0f;
         var standing = 0;
+        var backUp = 0;
+        var fell = false;
         var steps = 0;
         for (; steps < 1611 && !game.RoundOver; steps++)
         {
             game.Step(default, Dt);
             highest = MathF.Max(highest, cpu.CenterOfMass.Y);
+            fell |= cpu.State != FighterState.Standing;
             standing += cpu.State == FighterState.Standing ? 1 : 0;
+            backUp += fell && cpu.State == FighterState.Standing ? 1 : 0;
         }
 
-        TestContext.WriteLine($"round over {game.RoundOver} after {steps * Dt:F1}s  standing {standing * Dt:F1}s  {game.Message}");
+        TestContext.WriteLine($"round over {game.RoundOver} after {steps * Dt:F1}s  standing {standing * Dt:F1}s  back up {backUp * Dt:F1}s  {game.Message}");
         Assert.IsTrue(game.RoundOver && game.PlayerWins > 0, "counted out on the canvas");
-        Assert.IsLessThan(3.357f, standing * Dt, "never back up for long");
+        // 2026-11-28（体の版 108）: 前は脚を断った後に「立っている」と数えた時間の合計を見ていたが、それは断たれてから最初に倒れるまでの時間
+        // （種 1〜6 で 1.7〜5.1 秒、始めの構えの位相で揺れる）で、主張（起き上がらない）とは別の量だった。どの種でも一度倒れた後に立った時間は 0。
+        // 倒れた後に立っていた時間で見る（上限は前と同じ）。
+        Assert.IsLessThan(3.357f, backUp * Dt, $"never back up for long (standing before the first fall {standing * Dt:F1}s)");
         Assert.IsLessThanOrEqualTo(unpoweredPeak, highest, "the remaining body is not launched above its unpowered peak");
     }
 

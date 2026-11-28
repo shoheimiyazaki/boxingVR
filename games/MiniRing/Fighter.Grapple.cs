@@ -9,7 +9,7 @@ public sealed partial class Fighter
     /// 手首（前腕の拳の側の端、ワールド）: 拳（グローブ）の中心から肘へ <see cref="WristShare"/> だけ寄った点。
     /// 掴むなら、ここ（拳の手前の細い所）が手で握れる所。
     /// </summary>
-    public Vector3 WristPosition(Hand hand) => Vector3.Lerp(GloveCenter(hand), ElbowPosition(hand), WristShare);
+    public Vector3 WristPosition(Hand hand) => Vector3.Lerp(_arms[(int)hand].GlovePosition(_world), ElbowPosition(hand), WristShare); // 前腕の先（拳の点 GloveCenter はグローブでは手首の前）
 
     /// <summary>手首の点の、拳の中心から肘までの割合（前腕の長さに対する、拳の半分 ＋ 手首の幅のおよその比）。</summary>
     public const float WristShare = 0.3f;

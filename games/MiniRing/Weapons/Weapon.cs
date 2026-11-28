@@ -309,6 +309,19 @@ public sealed class Weapon
     }
 
     /// <summary>
+    /// 手の目標へ運ぶ点の、握りの点（手首）からのずれ（物のローカル）を返す関数。手の格子を持つ物は打つ面の点（<see cref="StrikeOffset"/>）、
+    /// グローブは芯（拳の代わり）の中心: 入力の手の目標は「拳の所」で、手首はその後ろに来る（体の版 108 でグローブの拳が手首の前へ出た）。
+    /// どちらも持たない物（鎌）は null（手首を目標へ）。
+    /// </summary>
+    public Func<Vector3, Vector3?>? StrikeReach => HandState is not null ? StrikeOffset : Kind == WeaponKind.Glove ? static _ => GloveFistOffset : null;
+
+    /// <summary>中の拳の真ん中の、握りの点（手首）からのずれ（物のローカル）。グローブだけ（芯の中心）。ほかは null（拳の点は手首のまま）。</summary>
+    public Vector3? FistOffset => Kind == WeaponKind.Glove ? GloveFistOffset : null;
+
+    /// <summary>グローブの芯の中心の、手首（握りの点）からのずれ。</summary>
+    private static Vector3 GloveFistOffset => new(GloveCoreCenter.X - GloveWristAt, 0f, 0f);
+
+    /// <summary>
     /// 親セルを置き直す関節角のずれ [rad]: 指先がセル 1 つぶん動く角度（セル ÷ 中指の長さ）。これより細かいずれは、
     /// セルの置き場が変わらない。
     /// </summary>
@@ -458,7 +471,7 @@ public sealed class Weapon
         WeaponKind.IronSword => new Vector3((GuardFrom + PommelAt) * 0.5f, 0f, 0f),
         WeaponKind.WoodenClub => new Vector3(-ClubHalfLength + 0.04225f, 0f, 0f),
         WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat => TwoHandGripsOf(kind).Top,
-        WeaponKind.Glove => -GloveBounds.Center, // 手首（腕の先）= グローブの座標の原点
+        WeaponKind.Glove => new Vector3(GloveWristAt, 0f, 0f) - GloveBounds.Center, // 手首（腕の先が手を握る点）。拳の代わりの芯は手首の前（GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Grip,
         WeaponKind.Fist => HandSkeleton.Wrist, // 腕の先が手を握る所（手首）
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => HandSkeleton.Wrist - WornBoundsOf(kind, mirrored).Center, // 中の手の手首（腕の先が手を握る点）
@@ -595,7 +608,7 @@ public sealed class Weapon
         WeaponKind.Katana => new Vector3(KatanaHalfLength, KatanaSori, 0f),
         WeaponKind.Longsword => new Vector3(LongHalfLength, 0f, 0f),
         WeaponKind.Staff or WeaponKind.Jo => new Vector3(RodOf(kind).HalfLength - StaffTipInset, 0f, 0f),
-        WeaponKind.Glove => new Vector3(GloveFront, 0f, 0f) - GloveBounds.Center, // 拳頭の前の詰め物の外の面（前の球と同じく、握りの 68 mm 前）
+        WeaponKind.Glove => new Vector3(GloveFront, 0f, 0f) - GloveBounds.Center, // 拳頭の前の詰め物の外の面（手首の約 12 cm 前: GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Tip,
         WeaponKind.Fist => HandSkeleton.SeikenTip,
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => WornTipInHand(kind) - WornBoundsOf(kind).Center, // 手の座標の打つ所を、物の格子の座標へ
@@ -958,7 +971,7 @@ public sealed class Weapon
     // 中に手の格子は持たない（近道: docs/DEBT.md「手の物性を木の値で代用」の「グローブは手のモデルを持たない」）。拳の代わりに、前の球と同じ
     // 骨の芯（密な材質。質量と、詰め物の奥の硬い面）を本体の中に置く。手の格子を入れると、手（約 170 mm）が入る大きさにするしかなく、
     // 前の球の約 2 倍の大きさ・質量になって、体の物理が広く変わった（前の版 56〜58 の作り直しの記録）。
-    // 座標は「グローブの座標」: 原点が手首（腕の先 = 握る点）、+X が拳を突き出す向き、+Y が手の甲、Z が幅。
+    // 座標は「グローブの座標」: 原点は芯の少し後ろ（手首は GloveWristAt、芯の中心から素手の拳の半分だけ後ろ）、+X が拳を突き出す向き、+Y が手の甲、Z が幅。
     private const float GloveCell = 0.01126f;          // 11 mm のセル（前の球と同じ。5.6 mm は接触が重すぎた）。4 mm × 2.8169 = 0.011268 より少し小さく: X のセル数 15.5 が丸めで 16 のまま残るように
     private const float GloveFront = 0.06761f;         // 打つ面: 手首の 68 mm 前（前の球の中心から前の面までと同じ）
     private const float GloveBodyBack = -0.03944f;     // 本体の後ろの端（ここから後ろはカフ）。本体の長さ 107 mm
@@ -976,6 +989,14 @@ public sealed class Weapon
     private static readonly Vector3 GloveThumbHalf = new(0.03803f, 0.02113f, 0.02254f);
     private static readonly Vector3 GloveCoreCenter = new(-0.005634f, 0f, 0f);             // 骨の芯（拳の代わり）。前の球の芯は半径 34 mm
     private static readonly Vector3 GloveCoreHalf = new(0.02817f, 0.02817f, 0.0338f);
+
+    /// <summary>
+    /// 手首（腕の先が手を握る点）のグローブの座標の X。芯（拳の代わり）の中心が、素手の拳の真ん中（手首から正拳の拳頭の前の面
+    /// <see cref="HandSkeleton.SeikenTip"/> までの中点）に来る所。2026-11-28（体の版 108）まで手首は原点（芯の 6 mm 後ろ）で、グローブの本体が
+    /// 手首を挟んで前後に置かれ、拳が素手より約 5 cm 手前にあった（肘→グローブの前の面 0.342 m、素手の拳頭 0.385 m。カフと本体が前腕の先
+    /// 9.5 cm を覆い、前腕が短く見えた）。手首は本体の後ろの端より後ろ（カフの空洞の中）にあり、前腕は詰め物に入らない。
+    /// </summary>
+    private static readonly float GloveWristAt = GloveCoreCenter.X - (0.5f * (HandSkeleton.SeikenTip.X - HandSkeleton.Wrist.X));
 
     /// <summary>グローブの形（グローブの座標）を囲む箱の、中心と半分の大きさ（セルの端が形の端に乗るよう半セル足す）。</summary>
     private static (Vector3 Center, Vector3 Half) GloveBounds { get; } = BoundsOfGlove();

@@ -98,7 +98,8 @@ public sealed class PredictionTests
         // 2026-11-19（PhysicsVersion 59、顔・手の層と関節のつなぎ・滑りの直しのマージ）: 5 つの種では reacting 0.38 に対し predicting 0.35 と差が 0.03 に縮み（直前の枝は 0.61 対 0.38、
         // master は 0.40 対 0.27）落ちた。1 つの種の揺れ（0.21〜0.56）が大きいので、種を 10 に増やして見る（種 1〜10: reacting 0.43・守り 0.03、predicting 0.31・守り 0.87。
         // 差 0.12 で、予測が頭の割合をはっきり減らす形は保たれる。判定の式・下限は変えていない）。
-        var seeds = Enumerable.Range(1, 10).ToArray();
+        // 2026-11-28（LogicVersion 78、打ち抜き +0.084 腕）: 種 1〜10 で reacting 0.22・predicting 0.13（差 0.092）と下限の縁。1 つの種の揺れが大きいので種を 20 に増やした。
+        var seeds = Enumerable.Range(1, 20).ToArray();
         var reactingRuns = new PunchDrillResult[seeds.Length];
         var predictingRuns = new PunchDrillResult[seeds.Length];
         Parallel.For(0, seeds.Length, i =>
