@@ -8,23 +8,24 @@
   //   4. 席（maxSeat）: その階級のランキングの何位までか
   // 体格（身長・体型）では弾かない。どんな体でも、計量のない団体（VFC）の新人戦には出られる（詰まない）。
   //   name   : 大会の名前。{division} は階級の名前（無差別の団体では書かない）
+  //   education: 相手の教育の深さ。textbook = 教科書そのもの（新人戦。技は磨いていない）、full（既定）= 名簿の教育のすべて。体・武器の強さは変えない（§1.7）
   //   tier   : rookie（ランキング外の相手と組む）・ranking（一つ上の席の相手と組み、勝てば席を取る）・title（王者と組み、勝てば王者）
   //   record : { scope: career（プロの通算・全団体）| org（この団体）| division（この団体のこの階級）,
   //              maxBouts: この試合を含めた試合の数の上限（4 = 4 戦目までは出られる）, minWins: 勝ちの数の下限 }
   //   maxSeat: 出るのに要る席（1 = ランキング 1 位か王者）
   "events": [
-    { "id": "ivf-rookie", "name": "IVF {division}新人王戦", "org": "ivf", "tier": "rookie", "record": { "scope": "career", "maxBouts": 4 },
+    { "id": "ivf-rookie", "name": "IVF {division}新人王戦", "org": "ivf", "tier": "rookie", "education": "textbook", "record": { "scope": "career", "maxBouts": 4 },
       "note": "プロ 4 戦目までの新人。前日計量で階級の上限を超えたら失格" },
     { "id": "ivf-ranking", "name": "IVF {division}ランキング戦", "org": "ivf", "tier": "ranking", "record": { "scope": "division", "minWins": 3 },
       "note": "この階級で 3 勝した選手が、一つ上の席の相手に挑む" },
     { "id": "ivf-title", "name": "IVF {division}タイトルマッチ", "org": "ivf", "tier": "title", "maxSeat": 1,
       "note": "この階級のランキング 1 位が王者に挑む（王者は防衛戦）" },
-    { "id": "wvc-rookie", "name": "WVC 新人戦", "org": "wvc", "tier": "rookie", "record": { "scope": "career", "maxBouts": 4 },
+    { "id": "wvc-rookie", "name": "WVC 新人戦", "org": "wvc", "tier": "rookie", "education": "textbook", "record": { "scope": "career", "maxBouts": 4 },
       "note": "無差別級・計量なし。プロ 4 戦目までの新人" },
     { "id": "wvc-ranking", "name": "WVC ランキング戦", "org": "wvc", "tier": "ranking", "record": { "scope": "career", "minWins": 3 },
       "note": "プロ通算 3 勝した選手が、一つ上の席の相手に挑む" },
     { "id": "wvc-title", "name": "WVC 世界タイトルマッチ", "org": "wvc", "tier": "title", "maxSeat": 1, "note": "ランキング 1 位が世界王者に挑む" },
-    { "id": "vfc-rookie", "name": "VFC 新人戦", "org": "vfc", "tier": "rookie",
+    { "id": "vfc-rookie", "name": "VFC 新人戦", "org": "vfc", "tier": "rookie", "education": "textbook",
       "note": "檻の中の何でもあり。計量も戦績の条件もない。誰でも出られる" },
     { "id": "vfc-ranking", "name": "VFC ランキング戦", "org": "vfc", "tier": "ranking", "record": { "scope": "org", "minWins": 1 },
       "note": "VFC で 1 勝した選手が、一つ上の席の相手に挑む" },

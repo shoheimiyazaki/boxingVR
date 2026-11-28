@@ -35,6 +35,23 @@ public sealed record FaceCam
     /// <summary>既定の窓: 画面の左右の端、縦の中ほどより少し下。</summary>
     public static FaceCam Default { get; } = new();
 
+    /// <summary>コンパクトな窓の一辺（画面の高さに対する割合）。テレビ中継の窓（WVC）と同じ。0.27 / 0.3 では画面を塞いで大きすぎた（ユーザーの評価）。</summary>
+    public const float CompactSizeOfScreenHeight = 0.18f;
+
+    /// <summary>コンパクトな窓の下のすき間 [px]: 下の隅の名札・メーターの高さ（58）＋ 窓とのすき間（12）。テレビ中継と同じ置き方。</summary>
+    public const float CompactBottomInsetPixels = 58f + 12f;
+
+    /// <summary>
+    /// テレビ中継の窓と同じ大きさ・置き方（画面の左右の下の隅）にした窓。デスクトップの試合・再生はこれを使う（同じ寸法を二つで書かない）。
+    /// </summary>
+    public static FaceCam Compact { get; } = new() { SizeOfScreenHeight = CompactSizeOfScreenHeight, BottomInsetPixels = CompactBottomInsetPixels };
+
+    /// <summary>
+    /// 窓の下の端を画面の下からこれだけ離して置く [px]（0 より大きいとき、<see cref="CenterOfScreenHeight"/> より優先）。
+    /// 画面の高さが変わっても下の隅の表示との間隔が変わらない。0 なら <see cref="CenterOfScreenHeight"/> で置く。
+    /// </summary>
+    public float BottomInsetPixels { get; init; }
+
     /// <summary>窓の一辺（正方形）の、画面の高さに対する割合。上の得点・下の打撃の表示に掛からない大きさ。</summary>
     public float SizeOfScreenHeight { get; init; } = 0.3f;
 
@@ -80,7 +97,8 @@ public sealed record FaceCam
         var x = side == FaceSide.Left
             ? (int)MathF.Min(MarginPixels, MathF.Max(0f, screenSizePixels.X - size))
             : (int)MathF.Max(0f, screenSizePixels.X - MarginPixels - size);
-        var y = (int)Math.Clamp((screenSizePixels.Y * CenterOfScreenHeight) - (size * 0.5f), 0f, MathF.Max(0f, screenSizePixels.Y - size));
+        var top = BottomInsetPixels > 0f ? screenSizePixels.Y - BottomInsetPixels - size : (screenSizePixels.Y * CenterOfScreenHeight) - (size * 0.5f);
+        var y = (int)Math.Clamp(top, 0f, MathF.Max(0f, screenSizePixels.Y - size));
         return new RenderViewport(x, y, size, size);
     }
 

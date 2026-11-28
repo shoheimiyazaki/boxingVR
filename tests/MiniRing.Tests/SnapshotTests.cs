@@ -97,10 +97,10 @@ public sealed class SnapshotTests
     {
         var outDir = Path.Combine(FindRepoRoot(), ".visualcheck");
         Directory.CreateDirectory(outDir);
-        using var game = new BoxingGame(seed: 3) { FaceCam = FaceCam.Default };
+        using var game = new BoxingGame(seed: 3) { FaceCam = FaceCam.Compact };
         using var renderer = new HeadlessRenderer(Width, Height);
         var screen = new Vector2(Width, Height);
-        var panel = FaceCam.Default.Panel(screen, FaceSide.Left);
+        var panel = FaceCam.Compact.Panel(screen, FaceSide.Left);
         using var paneRenderer = new HeadlessRenderer((uint)panel.WidthPx, (uint)panel.HeightPx);
         const int Big = 480;
         using var bigRenderer = new HeadlessRenderer(Big, Big);
@@ -120,9 +120,9 @@ public sealed class SnapshotTests
             var rgba = renderer.RenderPrimitiveScene(ArenaLook.Background, viewProjection, instances, lines, game.BuildOverlayText(viewProjection, screen),
                 particles: game.BuildParticles(), lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: eye,
                 shapes: game.BuildOverlayShapes(viewProjection, screen), postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
-            foreach (var facePane in FaceCam.Default.Panes(game, screen))
+            foreach (var facePane in FaceCam.Compact.Panes(game, screen))
             {
-                var (faceVp, faceEye) = FaceCam.Default.Camera(game, facePane.Fighter, 1f);
+                var (faceVp, faceEye) = FaceCam.Compact.Camera(game, facePane.Fighter, 1f);
                 var pane = Render(paneRenderer, game, faceVp, faceEye, instances, lines, []);
                 var p = facePane.Panel;
                 for (var y = 0; y < p.HeightPx; y++)

@@ -85,7 +85,7 @@ var options = new GameHost.Options(
     OrbitButton: MouseButton.Middle);
 
 // 画面の両脇に両ボクサーの顔の窓（左が自分・右が CPU）（頭のボクセルの格子に固定したカメラで、リングの上の実際の顔を正面から撮る）。
-var faceCam = args.Contains("--no-facecam") ? null : FaceCam.Default;
+var faceCam = args.Contains("--no-facecam") ? null : FaceCam.Compact; // テレビ中継と同じ大きさ・置き方（画面を塞がない）
 Func<IMatchPresentation, Func<Vector2, IReadOnlyList<Aigis.Render.CameraView>?>> faceViews =
     g => size => g.Views(hostCamera, size);
 
