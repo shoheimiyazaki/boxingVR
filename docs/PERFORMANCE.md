@@ -177,7 +177,7 @@ GPU を正にする案の検討は [plans/GPU_VOXEL_PLAN.md](plans/GPU_VOXEL_PLA
 | 3 空間の箱 | 候補のセルを 16 個ずつの番号の順（長剣では刃に沿った 5 cm の線になり、球が大きくて飛ばせなかった）から 4³ の箱へ。残った箱のセルをビットに立て、番号の順に調べる（触れたセルの並びは前と同じ） | 同じ |
 | G1 つなぎの見た目 | `JointBridge.NearestIn` を近い順のずれで最初に見つかった所で止める（前は辞書順に全部。子の格子が細かいと 1 セルに 729 回引いていた） | 同じ（見た目だけ） |
 | G3 梁 | 曲げを断面の列の 1 次元の梁に（docs/VOXEL_DAMAGE.md「梁は 1 次元の断面の列」）。削れた断面だけを `VoxelGrid.ChangedSince` から作り直す | 丸めの順だけ（材料の版 2）。刃の切れ味の 75 の境目は全部同じ、試合のチェックサムも同じ |
-| SIMD | 掃きのセルの回転を 8 個ずつ（.NET 10 の `Vector3.Transform` と同じ掛け算・足し算の順。`VoxelContact.Rotate`） | 同じ（ビット単位、テスト） |
+| SIMD | 掃きのセルの回転を 8 個ずつ（.NET 10 の `Vector3.Transform` と同じ掛け算・足し算の順。`VoxelContact.Rotate`。2026-11-29 の GPU の本移植 A-1・A-2 で `KMath.RotateAdd` を 1 つずつに替えて削除） | 同じ（ビット単位、テスト） |
 
 答えが同じことの確かめ: `perf` の最終チェックサムが前と同じ（katana cd33631f2d7ca311・vfc2 9ff733ab290b75d9・royale 5779b466e17c811）、`VoxelShortcutTests`（近道なしの参照の道 `VoxelContact.ReferencePath` と刀・長剣の試合がビット単位で同じ、距離場が本当の距離の下限、回転が `Vector3.Transform` とビット単位で同じ、つなぎの探し方が前の全部の走査と同じ）、`BeamModelTests`（削れた断面だけを作り直した梁 = 全部を作った梁）。
 
@@ -237,3 +237,4 @@ tower32（2 × Xeon E5-2697A v4、1 コアは手元より遅い。`tools/remote-
 - 空いた GPU なら往復は 1 歩の予算（4.17 ms）に対して小さく、詰めた形の 1 歩は CPU の 5〜10 倍速い。**GPU が描画している間は、往復の p99 が 6〜9 ms**（描画の時間の割り当ての後ろで待つ）。
 - 回転とセル引きは、ILGPU の PTX の掛け算・足し算を `.rn` 付きに書き換えると CPU とビット単位で一致する（書き換えないと融合積和で 9 割の回転が 1 ULP ずれる）。
 - 2026-11-29 ユーザーの決定「GPU を進めて」で本移植を始めた（plans/GPU_VOXEL_PLAN.md §7）。段 A-1（重なり探しをカーネルの形にして CPU が直接呼ぶ、チェックサム不変）: tower32 の物理の 1 フレームの平均は katana 5.67 → 5.53・vfc2 5.40 → 5.00・royale 21.52 → 22.09 ms（±10 % 以内）。重なり探しそのものは AVX2 の 8 個ずつの回転をやめた分 +5〜9 %。
+- 段 A-2（当たりの面 `PatchKernel`）・A-3（耐える力 `HoldKernel`）も同じ形に（チェックサム不変）。A-1 → A-3 の物理の 1 フレームの平均（tower32、続けて測った組）: katana 6.09 → 5.60・vfc2 5.41 → 4.96・royale 21.20 → 21.81 ms。重い山の RunPatch の最大は vfc2 で 42 → 26 ms（plans/GPU_VOXEL_PLAN.md §7.2b・§7.2c）。

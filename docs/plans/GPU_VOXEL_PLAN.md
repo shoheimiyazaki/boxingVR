@@ -87,7 +87,7 @@ dotnet run --project tools/gpu-probe -c Release -- serial [--iters 200] [--sampl
 
 ### 6.2 段 1-2 ビット一致（ランダムな 200 万組 × 2 格子、境目の前後 ±4 ULP の点 200 万 × 2 格子。境目の点は、セル引きが見る s = fl(v + H) を k·c の前後 ±4 ULP に置いたものと、前の版の v を ±4 ULP 動かしたもの（非正規化数を含む）の 2 回）
 
-回転は §3 の式（`VoxelContact.Rotate` のスカラーの道と同じ順）、セル引きは `VoxelGrid.CellAt` と比べた（CPU の値は `Vector3.Transform` と本物の `VoxelGrid.CellAt`）。
+回転は §3 の式（今は `KMath.RotateAdd`。当時の `VoxelContact.Rotate` のスカラーの道と同じ順）、セル引きは `VoxelGrid.CellAt` と比べた（CPU の値は `Vector3.Transform` と本物の `VoxelGrid.CellAt`）。
 
 | 道 | 回転の違い | セル（割り算そのまま） | セル（倍精度で割って丸める） | セル（境目の表） |
 |---|---|---|---|---|
@@ -153,12 +153,40 @@ vfc2 の残りの山（長剣が胴へ深く入る歩: 1 歩 45 標本 × 候補
 - **GPU**: 同じ `OverlapKernel.Run` を ILGPU で CUDA（RTX 3060 Ti、群 256 スレッド、PTX の `.rn` 書き換え）で回して、41 標本の触れたセル（並び・場のセル・位置の浮動小数）が CPU とビット単位で同じ（`ContactKernelTests.OverlapKernelOnTheGpuGivesTheCpusHits`、テストの区分 `gpu`。CUDA の無い所は Inconclusive）。
 - 速さ（tower32、物理の 1 フレーム [ms]: 平均 / p99 / 最大 / 16.7 ms 超、master → A-1）: katana 5.67 / 17.37 / 22.74 / 1.3% → 5.53 / 17.75 / 23.06 / 1.4%、vfc2 5.40 / 15.52 / 68.21 / 0.8% → 5.00 / 14.60 / 69.61 / 0.6%、royale 21.52 / 46.73 / 110.15 / 66.8% → 22.09 / 47.32 / 102.95 / 68.3%。フレームの平均は −7〜+3 %（±10 % 以内）。重なり探しそのもの（RunScan + RunOverlaps の平均）は +5〜9 %（AVX2 の 8 個ずつの回転をやめた分）。
 
+### 7.2b 段 A-2（済、2026-11-29）: 当たりの面（`FieldFront`・`PatchBins`）
+
+- `PatchKernel`（`src/Aigis.Physics/Voxels/Kernels/PatchKernel.cs`）: `Shape`（場の面の高さ場の範囲と吹きの向きを横切る 2 軸。`KMath.Basis` = 前の `Basis` とビット単位で同じ）・`Fill`（場のセルを番号の順に見て、bin ごとにいちばん手前のセル。群では bin の行を `iu % size` でスレッドに分け、各スレッドがセルを番号の順に全部見て自分の行だけ書く: 同点は番号の若い方、1 スレッドと同じ）・`Patch`（塊の球が場の面の bin にかかるか → 生きたセルの位置（重なり探しと同じ位置の写し `Position`・`PositionStamp`）と bin → 探りの面（bin ごとにいちばん前へ出たセル、同点は番号の若い方。群では 0 番が番号の順に入れる）→ 深さ + 沈みの内の bin を最初に入った順に）。
+- `Heightfield`・`ProbeFront` のクラスは参照の道（`FieldFrontReference`・`PatchBinsReference`）だけが使う。この掃きで壊れたセルの元の材質は、辞書 `_brokenField` の代わりに印 `_brokenStamp` と並べた `_brokenWas`（スレッドごとの配列）でカーネルが読む（辞書と同じく「この掃きで壊れたなら元の材質」を先に見る）。
+- AVX2 の 8 個ずつの回転 `VoxelContact.Rotate` とそのテストを消した（近道の道はもう呼ばない。参照の道は `Vector3.Transform` そのもの）。
+- 足した式: `KMath.Dot`・`Cross`・`Normalize`・`Basis`、`KGrid.Index`・`CellCenter`（`ContactKernelTests.KernelDotCrossAndBasisAreBitForBitTheLibrary` が 20 万組と格子の全セルで比べる）。
+- テスト: 群の大きさ 1・3・8 で高さ場と 41 標本の面が同じ（`PatchKernelGivesTheSamePatchWhateverTheGroupSize`）、CUDA（RTX 3060 Ti、群 256）で CPU とビット単位で同じ（`ContactKernelGpuTests`）。
+
+### 7.2c 段 A-3（済、2026-11-29）: 接触のセルが耐える力（`Give`・`Hold`・`Resistance`・`Area`・`Commonest`・`OutwardNormal`）
+
+- `HoldKernel`（`Kernels/HoldKernel.cs`）: どれも標本の重なり（か面の bin）の短い繰り返しで、浮動小数の足し算の順が要るので 1 スレッド（群では 0 番の仕事）。材質の値は材質ごとの表（`MechanicsTable`: 0 番と範囲外は既定の値）。
+  - `Hold`: 並べ替えの代わりに材質ごとの数。並べた形の `s_i · (n − i) · bin · bin` の最大は、同じ強さの並びの先頭（= その強さ以上の数）で取るので、「強さ s ごとに s · (s 以上の数) · bin · bin」の最大と同じ（同じ掛け算の順）。
+  - `Resistance`・`Area`: `HashSet<(int, int)>` の代わりに、重なりの鍵の箱の上の印（`BinStamp`・`BinAt`、2^16 個。箱が大きすぎれば見つけた bin を探す）。bin ごとにいちばん強い重なりを持てば、「強さ s 以上の重なりの bin の数」は「いちばん強いのが s 以上の bin の数」。
+  - `Commonest`: 材質ごとの数（使った後は 0 に戻す）。`OutwardNormal`: 触れたセルを 1 度ずつ（セルの印 `CellStamp`）、開いた隣の向きの和（整数の和なので順に依らない）。
+- 前のコードは参照の道（`…Reference`）に残した。テスト: `HoldKernelIsTheCodeItReplaced`（前のコードの写し: HashSet・並べ替え・LINQ と、印の道と探す道の両方でビット単位で同じ）、CUDA でも同じ（`ContactKernelGpuTests`）、`VoxelShortcutTests.SweepShortcutsDoNotChangeTheMatch`（参照の道の試合と同じ）。
+
+**チェックサム（A-2・A-3 とも、master c6d839e3 と同じ）**: katana 種 1 `94f0dd0354d674d4`・vfc2 種 1 `70a3458845d71eac`・royale 種 1 `6fcbaec2f30a45f6`（tower32）。全テスト（tower32 12 並び）: A-2 で 1,678 件・A-3 で 1,679 件、どちらも 0 件落ち（実行しない 26 件は前から: 区分の外・GPU の無い所の Inconclusive など）。
+
+速さ（tower32、物理の 1 フレーム [ms]: 平均 / p99 / 最大。A-1 と A-3 を続けて測った組。A-1 の回は他の dotnet が動いていた警告あり）:
+
+| 場面 | A-1（49acb266） | A-3 | 平均の差 | RunPatch の平均 / 最大 |
+|---|---|---|---|---|
+| katana 40 秒 | 6.09 / 20.93 / 42.68 | 5.60 / 17.59 / 23.11 | −8 % | 0.296 / 8.96 → 0.245 / 5.23 |
+| vfc2 90 秒 | 5.41 / 17.63 / 106.12 | 4.96 / 14.02 / 63.79 | −8 % | 0.274 / 42.28 → 0.212 / 25.84 |
+| royale 60 秒 | 21.20 / 46.85 / 105.23 | 21.81 / 50.11 / 115.37 | +3 % | 0.958 / 30.83 → 0.886 / 32.20 |
+
+（tower32 が他の仕事で埋まった回は ±20 % 動いた: 平均は ±10 % の内。重い山の RunPatch は辞書・クラスの間接が無くなった分だけ軽い。）
+
 ### 7.3 残り（次の作業者へ: この順で、各段でチェックサム 3 場面の一致・全テスト・perf ±10 % を確かめてコミット）
 
 | 段 | 何を | 注意 |
 |---|---|---|
-| A-2 | `PatchBins`・`FieldFront`（`Heightfield`）・`ProbeFront` をカーネルの形に | 重いフレームの最大の山（RunPatch）。`Heightfield`・`ProbeFront` はクラス → 平らな配列と `KHeightfield` 構造体。`PatchBin` の組の鍵 `(int, int)` → `int Bu, Bw`。`PatchBins` はまだ AVX2 の `Rotate` を使い、位置の写し（`_position`・`_positionStamp`）をカーネルと共有している（同じビットなので安全。A-2 で `KMath.RotateAdd` に寄せる）。`AxisRange` の `Func<int, float>` は使えない |
-| A-3 | `Give`・`Hold`・`Resistance`・`Area`・`Commonest`・`OutwardNormal` | `Area` の `HashSet<(int, int)>` → 格子の印（番号の印の配列）か、並べて数える（数だけが要る: 順に依らない）。材料の値（`Palette[..].MechanicsOrDefault`）は材質ごとの表（`float[]`）にして渡す |
+| ~~A-2~~ | 済（§7.2b） | |
+| ~~A-3~~ | 済（§7.2c） | |
 | A-4 | `Run` の逐次の部分（エネルギーの引き算・`CutInto`・`Separate`・`PushOutDepth`・`Push`・`CrushBeneath`）を 1 つのカーネルに | `CutInto` の `Grid.Wear` は格子（材質・体力・面・染み・残りの数・変化の記録）を変える: カーネルは材質・体力の配列を直接書き、削ったセルの出来事の列を出す。CPU は戻ってから `VoxelGrid` の残りの数・変化の記録・`RemovedVoxel` の列を出来事から作る（`VoxelGrid` に「出来事から写す」入口を足す）。`Pose(k)` は `Quaternion.CreateFromAxisAngle`（sin・cos は GPU で一致しない）なので、**標本ごとの姿勢の表を CPU で作って渡す**。速度・位置の変更（`Apply`）は体の状態の写しを持ってカーネルの中で変え、最後に CPU が Bepu へ書く。`EffectiveMass`・`BlowMass` の関節の木の有効質量は、前もって CPU で慣性を引いて渡す |
 | A-5 | `Resolve` と `BoxingGame.Weapons.cs` の 1 歩の組の繰り返し | 組ごとに体の状態・質量が変わり、次の組がそれを見る。`UpdateMass`（質量・重心・慣性の当てはめ）は削れるたびに起きるので、カーネルの形（足す順を今と同じに）にする。**脱出口**: 折れ（`Snap`・`Bend`）・体が分かれる・剛体の作り直し・Bepu に触る処理が要る組で止め、そこまでの結果と「どの組で止まったか」を返して CPU が続きを回す |
 | B | 1 歩の全部を 1 回の送信で（`Aigis.Compute`）、切り替え `--gpu-contact`（既定 CPU、GPU が無ければ CPU に落ちてログ） | A-5 まで済んでから。A-1 だけを GPU に回すと標本ごとに往復（30〜80 µs）が要り、CPU より遅い（今の `CudaContact.RunOverlaps` は一致を確かめるテストと測定の道）。§6.3 の詰めた形の見積もりでは重い歩が 3.9 → 0.75 ms |
