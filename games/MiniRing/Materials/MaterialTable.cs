@@ -19,8 +19,9 @@ public static class MaterialTable
     /// 材料の版（L1）。材料の値（この表）か、材料の局所の式（`Aigis.Physics.Voxels` の圧力・曲げ）を変えて試合の結果が変わるなら上げる。
     /// 体の版（L2〜L3）は <c>Fighter.BodyVersion</c>。履歴は docs/VERSIONS.md「MaterialVersion」。
     /// 1: 2026-11-28、体の版 107 のときの表のまま、体の版から分けた。
+    /// 2: 2026-11-29（仮）、曲げ（`VoxelBending`）を断面の列の 1 次元の梁にした（断面ごとの和を double で持ち、削れた断面だけを作り直す。式は同じで、丸めの順が変わる）。
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     // ── 押されたときのふるまい（VoxelContact）: 密度 [kg/m³]・降伏する圧力 [Pa]・たわむ距離 [m]・（武器だけ）折れる曲げ応力とヤング率 [Pa]。
     // 体の値は、人形の単位（〜2026-11）で剣（0.085kg）の刃が 6 m/s では骨で止まり 16 m/s で骨まで断つように合わせた。今（PhysicsVersion 93、

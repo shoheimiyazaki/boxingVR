@@ -231,6 +231,51 @@ public sealed class VoxelGrid
     /// <summary>Revision of cell occupancy and materials, independent of surface wear and stain.</summary>
     public int GeometryVersion { get; private set; }
 
+    /// <summary>
+    /// Bumped whenever an empty cell becomes filled (a cell set, put back or shifted into). Between two equal values the filled
+    /// cells only ever went away, so anything built from an older shape that says "no filled cell nearer than this" stays a safe
+    /// lower bound (the contact sweep's distance field, <c>VoxelDistance</c>).
+    /// </summary>
+    public int GrowthVersion { get; private set; }
+
+    /// <summary>How many cell writes that may change the shape there have been (each cell emptied, filled or changed in material
+    /// counts once; a change of many cells at once counts as more than <see cref="ChangeLogCapacity"/>, so readers rebuild).</summary>
+    public long ChangeCount { get; private set; }
+
+    /// <summary>How many of the latest changed cells <see cref="ChangedSince"/> can still name.</summary>
+    public const int ChangeLogCapacity = 4096;
+
+    private int[]? _changeLog;
+
+    /// <summary>
+    /// 2026-11-29: adds to <paramref name="into"/> the cells changed since <see cref="ChangeCount"/> was <paramref name="since"/> (a cell may
+    /// appear more than once), so what was built from the cells (a beam's sections) is brought up to date where they changed only. False
+    /// (nothing added) if too many changed since to name them: rebuild from all the cells.
+    /// </summary>
+    public bool ChangedSince(long since, ICollection<int> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        if (since > ChangeCount || ChangeCount - since > ChangeLogCapacity || (since < ChangeCount && _changeLog is null))
+        {
+            return false;
+        }
+
+        for (var s = since; s < ChangeCount; s++)
+        {
+            into.Add(_changeLog![(int)(s % ChangeLogCapacity)]);
+        }
+
+        return true;
+    }
+
+    private void LogChange(int index)
+    {
+        (_changeLog ??= new int[ChangeLogCapacity])[(int)(ChangeCount % ChangeLogCapacity)] = index;
+        ChangeCount++;
+    }
+
+    private void LogBulkChange() => ChangeCount += ChangeLogCapacity + 1;
+
     public int CellCount => _cells.Length;
 
     public float TotalHealth => _health.Sum();
@@ -250,7 +295,12 @@ public sealed class VoxelGrid
         {
             _remaining[_cells[index]]--;
         }
+        else if (state.Material != 0)
+        {
+            GrowthVersion++;
+        }
 
+        LogChange(index);
         _cells[index] = state.Material;
         _health[index] = state.Material == 0 ? 0f : state.Health;
         _surface[index] = state.Surface;
@@ -351,6 +401,7 @@ public sealed class VoxelGrid
             _health[i] = Palette[next].Toughness;
         }
 
+        LogBulkChange();
         Version++;
         GeometryVersion++;
     }
@@ -977,6 +1028,8 @@ public sealed class VoxelGrid
         _surface[index] = originalSurface;
         _stain[index] = 0f;
         _remaining[material]++;
+        GrowthVersion++;
+        LogChange(index);
         Version++;
         GeometryVersion++;
         return true;
@@ -1004,7 +1057,12 @@ public sealed class VoxelGrid
         {
             _remaining[_cells[index]]--;
         }
+        else if (material != 0)
+        {
+            GrowthVersion++;
+        }
 
+        LogChange(index);
         _cells[index] = material;
         _health[index] = toughness;
         _surface[index] = material != 0 && originalSurface;
@@ -1058,6 +1116,9 @@ public sealed class VoxelGrid
             return false;
         }
 
+        GrowthVersion++;
+        LogChange(to);
+        LogChange(from);
         _cells[to] = _cells[from];
         _health[to] = _health[from];
         _surface[to] = _surface[from];
@@ -1073,6 +1134,7 @@ public sealed class VoxelGrid
 
     private void Clear(int i)
     {
+        LogChange(i);
         _remaining[_cells[i]]--;
         _cells[i] = 0;
         _health[i] = 0f;

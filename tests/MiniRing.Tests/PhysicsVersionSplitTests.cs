@@ -52,7 +52,7 @@ public sealed class PhysicsVersionSplitTests
         }
 
         v14.Position = 0;
-        Assert.AreEqual(1, ReplayFile.Read(v14).Header.Material);
+        Assert.AreEqual(1, ReplayFile.Read(v14, comparisonMaterialVersion: 1).Header.Material); // 版 14 は材料の版を持たず、最初の表として読む（今の表が 2 以上なら比べもの用に許して読む）
     }
 
     private static byte[] Record(int material)

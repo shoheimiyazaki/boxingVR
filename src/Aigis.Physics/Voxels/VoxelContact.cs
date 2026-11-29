@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 using Aigis.Foundation.Voxels;
 
 namespace Aigis.Physics.Voxels;
@@ -120,6 +121,18 @@ public static class VoxelContact
         get => _sampleSpacingScale.Value ?? DefaultSampleSpacingScale;
         set => _sampleSpacingScale.Value = value;
     }
+
+    /// <summary>
+    /// 2026-11-29: 答えを変えない近道（距離場で塊を飛ばす・場の面に掛からない塊を飛ばす）を使わず、候補のセルを全部調べる参照の道にする（テストが、近道ありと
+    /// なしで同じ試合がビット単位で同じになることを確かめる）。非同期の流れごと（<see cref="SampleSpacingScale"/> と同じ）。
+    /// </summary>
+    public static bool ReferencePath
+    {
+        get => _referencePath.Value;
+        set => _referencePath.Value = value;
+    }
+
+    private static readonly AsyncLocal<bool> _referencePath = new();
 
     /// <summary>既定の標本の間隔（セルの半分。2026-11-25 に 1 セルを試し、刃の切れ味は保ったが、拳・肘・蹴り・踏みつけの 8 つのテストが崩れたので 0.5 のまま: docs/PERFORMANCE.md §7）。</summary>
     private const float DefaultSampleSpacingScale = 0.5f;
@@ -307,6 +320,98 @@ public static class VoxelContact
 
     /// <summary>The beam a blow on <paramref name="body"/> bends: the body itself if it is one, else the grid that owns its rigid body (a companion layer's owner), if that is one.</summary>
     private static VoxelBody? BeamOf(VoxelBody body) => body.BeamAxis is not null ? body : body.Owner is { BeamAxis: not null } owner ? owner : null;
+
+    /// <summary>
+    /// 2026-11-29（性能、答えは同じ）: <c>Vector3.Transform(c, q) + t</c> を 8 セルずつ（<see cref="Vector256{T}"/>）。.NET 10 の四元数の回転は DirectXMath の
+    /// XMVector3Rotate と同じ掛け算・足し算の並び（共役 × (c, 1)、その結果を q で。積は「右 × 左.w」に並べ替えた右 × 左の成分 × 符号を順に足す。融合積和は使わない）で、
+    /// 同じ並びを各レーンで行うので、どのセルもビット単位で同じ値になる（ランダムな 200 万組で 0 件の違い、FMA・AVX を切っても同じ: docs/plans/GPU_VOXEL_PLAN.md §3）。
+    /// テストは近道なしの道（<see cref="ReferencePath"/>: <c>Vector3.Transform</c> そのもの）と試合のチェックサムで比べる。
+    /// </summary>
+    public static void Rotate(Vector3[] centers, int[] slots, int count, Quaternion q, Vector3 t, Vector3[] into)
+    {
+        float a = -q.X, b = -q.Y, c = -q.Z, d = q.W;
+        var j = 0;
+        if (System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated)
+        {
+            Span<float> xs = stackalloc float[8];
+            Span<float> ys = stackalloc float[8];
+            Span<float> zs = stackalloc float[8];
+            var (va, vb, vc, vd) = (System.Runtime.Intrinsics.Vector256.Create(a), System.Runtime.Intrinsics.Vector256.Create(b), System.Runtime.Intrinsics.Vector256.Create(c), System.Runtime.Intrinsics.Vector256.Create(d));
+            var (qx, qy, qz, qw) = (System.Runtime.Intrinsics.Vector256.Create(q.X), System.Runtime.Intrinsics.Vector256.Create(q.Y), System.Runtime.Intrinsics.Vector256.Create(q.Z), System.Runtime.Intrinsics.Vector256.Create(q.W));
+            var (tx, ty, tz) = (System.Runtime.Intrinsics.Vector256.Create(t.X), System.Runtime.Intrinsics.Vector256.Create(t.Y), System.Runtime.Intrinsics.Vector256.Create(t.Z));
+            for (; j + 8 <= count; j += 8)
+            {
+                for (var k = 0; k < 8; k++)
+                {
+                    var v = centers[slots[j + k]];
+                    (xs[k], ys[k], zs[k]) = (v.X, v.Y, v.Z);
+                }
+
+                var vx = System.Runtime.Intrinsics.Vector256.Create<float>(xs);
+                var vy = System.Runtime.Intrinsics.Vector256.Create<float>(ys);
+                var vz = System.Runtime.Intrinsics.Vector256.Create<float>(zs);
+                var t0 = va + (vd * vx);
+                var t1 = vb - (vc * vx);
+                var t2 = vc + (vb * vx);
+                var t3 = vd - (va * vx);
+                t0 += vc * vy;
+                t1 += vd * vy;
+                t2 -= va * vy;
+                t3 -= vb * vy;
+                t0 -= vb * vz;
+                t1 += va * vz;
+                t2 += vd * vz;
+                t3 -= vc * vz;
+                var o0 = t0 * qw;
+                var o1 = t1 * qw;
+                var o2 = t2 * qw;
+                o0 += t3 * qx;
+                o1 -= t2 * qx;
+                o2 += t1 * qx;
+                o0 += t2 * qy;
+                o1 += t3 * qy;
+                o2 -= t0 * qy;
+                o0 -= t1 * qz;
+                o1 += t0 * qz;
+                o2 += t3 * qz;
+                o0 += tx;
+                o1 += ty;
+                o2 += tz;
+                o0.CopyTo(xs);
+                o1.CopyTo(ys);
+                o2.CopyTo(zs);
+                for (var k = 0; k < 8; k++)
+                {
+                    into[slots[j + k]] = new Vector3(xs[k], ys[k], zs[k]);
+                }
+            }
+        }
+
+        for (; j < count; j++)
+        {
+            var v = centers[slots[j]];
+            float t0 = a + (d * v.X), t1 = b - (c * v.X), t2 = c + (b * v.X), t3 = d - (a * v.X);
+            t0 += c * v.Y;
+            t1 += d * v.Y;
+            t2 -= a * v.Y;
+            t3 -= b * v.Y;
+            t0 -= b * v.Z;
+            t1 += a * v.Z;
+            t2 += d * v.Z;
+            t3 -= c * v.Z;
+            float o0 = t0 * q.W, o1 = t1 * q.W, o2 = t2 * q.W;
+            o0 += t3 * q.X;
+            o1 -= t2 * q.X;
+            o2 += t1 * q.X;
+            o0 += t2 * q.Y;
+            o1 += t3 * q.Y;
+            o2 -= t0 * q.Y;
+            o0 -= t1 * q.Z;
+            o1 += t0 * q.Z;
+            o2 += t3 * q.Z;
+            into[slots[j]] = new Vector3(o0, o1, o2) + t;
+        }
+    }
 
     private static float MinCell(VoxelGrid grid) => MathF.Min(grid.CellSize.X, MathF.Min(grid.CellSize.Y, grid.CellSize.Z));
 
@@ -526,6 +631,7 @@ public static class VoxelContact
             _angle = 2f * MathF.Atan2(sinHalf, dq.W);
             _axis = sinHalf > 1e-7f ? new Vector3(dq.X, dq.Y, dq.Z) / sinHalf : Vector3.UnitX;
             _sample = SampleSpacingScale * MathF.Min(MinCell(probe.Grid), MinCell(field.Grid));
+            _shortcuts = !ReferencePath;
             var reach = probe.Grid.HalfExtents.Length();
             var travel = Vector3.Distance(t0, t1) + (_angle * reach);
             _samples = Math.Clamp((int)MathF.Ceiling(travel / _sample), 1, MaxSamples);
@@ -559,8 +665,57 @@ public static class VoxelContact
                 StepProfile.Count(StepProfile.Counter.NearSweeps, 1);
                 StepProfile.Count(StepProfile.Counter.Candidates, _cellCount);
             }
-            (_chunkStart, _chunkCenter, _chunkRadius, _chunkCount) = BuildChunks(_cellCenter, _cellCount, ChunkSize, ChunkScratch);
-            (_, _superCenter, _superRadius, _superCount) = BuildChunks(_cellCenter, _cellCount, ChunkSize * ChunksPerSuper, SuperScratch);
+            if (_cellCount > 0)
+            {
+                (_brickStart, _brickSlots, _brickCenter, _brickRadius, _brickCount) = BuildBricks();
+                (_brickClearAt, _brickClearSpan) = (BrickScratch.ClearAt, BrickScratch.ClearSpan);
+                _fieldDistance = VoxelDistance.Of(field.Grid);
+                _fieldMinCell = MinCell(field.Grid);
+            }
+            else
+            {
+                (_brickStart, _brickSlots, _brickCenter, _brickRadius, _brickCount) = ([], [], [], [], 0);
+                (_fieldDistance, _brickClearAt, _brickClearSpan) = (null, [], []);
+            }
+        }
+
+        /// <summary>
+        /// 2026-11-29（性能、結果を変えない）: 塊（とその上の束）が、標本 <c>ClearAt</c> から <c>ClearSpan</c> 標本の間（前後とも）は、どのセルも埋まった場の
+        /// セルに入れないと分かっている。1 標本で動く量は <see cref="_advance"/> 以下（どのセルも、回りの弧と平行移動の和が travel / samples を超えない）なので、
+        /// 場の埋まったセルまでの下限の距離（<see cref="VoxelDistance"/> と埋まったセルの箱）から塊の半径を引いた残りを、その量で割った数の標本だけ触れない。
+        /// 掃きの間、場のセルは減るだけ（壊れたセルも距離場を作ったときには埋まっていた）なので、下限はずっと保たれる。
+        /// </summary>
+        private readonly int[] _brickClearAt;
+        private readonly int[] _brickClearSpan;
+        private readonly byte[]? _fieldDistance;
+        private readonly float _fieldMinCell;
+
+        /// <summary>Whether the exact shortcuts are on (off on the reference path: <see cref="ReferencePath"/>).</summary>
+        private readonly bool _shortcuts;
+
+        /// <summary>Slack [m] on the clearance: far above the float rounding of a rotated point (about 1e-7 m), far below a cell.</summary>
+        private const float ClearSlack = 1e-4f;
+
+        /// <summary>Whether a chunk's sphere (field frame) at sample <paramref name="k"/> stays clear of every filled field cell this sample and,
+        /// if so, for how many samples either way (<see cref="_brickClearAt"/>).</summary>
+        private bool Clear(Vector3 center, float radius, int k, ref int at, ref int span)
+        {
+            if (!_shortcuts)
+            {
+                return false;
+            }
+
+            var outside = Vector3.Max(Vector3.Max(_occupiedLo - center, center - _occupiedHi), Vector3.Zero).Length();
+            var inside = VoxelDistance.LowerDistance(_field.Grid, _fieldDistance!, center, _fieldMinCell);
+            var gap = MathF.Max(outside, inside) - radius - ClearSlack;
+            if (!(gap > 0f))
+            {
+                return false;
+            }
+
+            at = k;
+            span = _advance > 0f ? (int)MathF.Min(gap / _advance, 1 << 20) : 1 << 20;
+            return true;
         }
 
         /// <summary>Slack [m] on the field's occupied box: far above the float rounding of a sample's position (about 1e-7 m), far below a cell.</summary>
@@ -786,86 +941,163 @@ public static class VoxelContact
             _lazyAll = null;
         }
 
-        /// <summary>Candidate cells per chunk (see <see cref="BuildChunks"/>).</summary>
-        private const int ChunkSize = 16;
+        /// <summary>Probe cells per side of a spatial brick of candidates (see <see cref="BuildBricks"/>).</summary>
+        private const int BrickSide = 4;
 
-        /// <summary>Slack [m] added to a chunk's radius so float rounding of the rotated centre can never skip a chunk that holds a cell inside the field.</summary>
+        /// <summary>Slack [m] added to a brick's radius so float rounding of the rotated centre can never skip a brick that holds a cell inside the field.</summary>
         private const float ChunkSlack = 1e-4f;
 
-        /// <summary>Where each chunk of consecutive candidate cells starts, and the sphere (centre in the probe frame, radius) that holds its cells.</summary>
-        /// <summary>Chunks per super-chunk: a sphere over this many chunks, so a sample first rules out whole runs of them.</summary>
-        private const int ChunksPerSuper = 8;
+        // The candidate cells grouped by place (the first _brickCount entries of arrays reused from sweep to sweep on a thread):
+        // brick b holds the slots _brickSlots[_brickStart[b] .. _brickStart[b + 1]), and its cells' centres lie in the sphere
+        // (_brickCenter[b], probe frame; _brickRadius[b]).
+        private readonly int[] _brickStart;
+        private readonly int[] _brickSlots;
+        private readonly Vector3[] _brickCenter;
+        private readonly float[] _brickRadius;
+        private readonly int _brickCount;
 
-        // The first _superCount / _chunkCount entries of arrays reused from sweep to sweep on a thread (see BuildChunks).
-        private readonly Vector3[] _superCenter;
-        private readonly float[] _superRadius;
-        private readonly int _superCount;
-        private readonly int[] _chunkStart;
-        private readonly Vector3[] _chunkCenter;
-        private readonly float[] _chunkRadius;
-        private readonly int _chunkCount;
-
-        /// <summary>Arrays for one level of chunks, kept on the thread and grown as needed (a sweep is over before the next begins).</summary>
-        private sealed class ChunkBuffers
+        /// <summary>Arrays for the bricks, kept on the thread and grown as needed (a sweep is over before the next begins).</summary>
+        private sealed class BrickBuffers
         {
             public int[] Start = new int[64];
+            public int[] Slots = new int[64];
             public Vector3[] Center = new Vector3[64];
             public float[] Radius = new float[64];
+            public int[] ClearAt = new int[64];
+            public int[] ClearSpan = new int[64];
+            public int[] CountById = new int[64];
+            public int[] IdOfSlot = new int[64];
+            public int[] Used = new int[64];
+            public ulong[] Live = new ulong[16];
         }
 
         [ThreadStatic]
-        private static ChunkBuffers? _chunkScratch;
+        private static BrickBuffers? _brickScratch;
 
-        [ThreadStatic]
-        private static ChunkBuffers? _superScratch;
-
-        private static ChunkBuffers ChunkScratch => _chunkScratch ??= new ChunkBuffers();
-
-        private static ChunkBuffers SuperScratch => _superScratch ??= new ChunkBuffers();
+        private static BrickBuffers BrickScratch => _brickScratch ??= new BrickBuffers();
 
         /// <summary>
-        /// Groups the candidate cells (in cell order) into chunks of <see cref="ChunkSize"/> with a bounding sphere each, so a sample
-        /// can skip a whole chunk whose sphere lies outside the field's grid at once (only a skip of cells that cannot be in the grid:
-        /// the result is the same as testing every cell).
+        /// 2026-11-29（性能、結果を変えない）: 候補のセルを、探りの格子の <see cref="BrickSide"/> 角の箱ごとにまとめる（前は番号の順に 16 個ずつ: 細長い刃では
+        /// 塊が刃に沿った線になり、球が大きくて飛ばせなかった）。標本ごとに箱の球で飛ばし、残った箱のセルを番号の順のビットに立ててから番号の順に調べる
+        /// ので、触れたセルの並びは全部のセルを順に調べたときと同じ。
         /// </summary>
-        private static (int[] Start, Vector3[] Center, float[] Radius, int Count) BuildChunks(Vector3[] cells, int cellCount, int size, ChunkBuffers buffers)
+        private (int[] Start, int[] Slots, Vector3[] Center, float[] Radius, int Count) BuildBricks()
         {
-            var count = (cellCount + size - 1) / size;
-            if (buffers.Start.Length < count + 1)
+            var buffers = BrickScratch;
+            var grid = _probe.Grid;
+            var (nx, ny, nz) = grid.Dimensions;
+            var (bx, by, bz) = ((nx + BrickSide - 1) / BrickSide, (ny + BrickSide - 1) / BrickSide, (nz + BrickSide - 1) / BrickSide);
+            var ids = bx * by * bz;
+            if (buffers.CountById.Length < ids)
             {
-                var length = Math.Max(count + 1, 2 * buffers.Start.Length);
+                buffers.CountById = new int[Math.Max(ids, 2 * buffers.CountById.Length)];
+            }
+
+            if (buffers.IdOfSlot.Length < _cellCount)
+            {
+                var length = Math.Max(_cellCount, 2 * buffers.IdOfSlot.Length);
+                buffers.IdOfSlot = new int[length];
+                buffers.Slots = new int[length];
+            }
+
+            // Count the cells of each brick, and number the bricks in the order they first appear.
+            var used = 0;
+            for (var s = 0; s < _cellCount; s++)
+            {
+                var (x, y, z) = grid.Coordinates(_cellIndex[s]);
+                var id = (x / BrickSide) + (bx * ((y / BrickSide) + (by * (z / BrickSide))));
+                buffers.IdOfSlot[s] = id;
+                if (buffers.CountById[id]++ == 0)
+                {
+                    if (buffers.Used.Length <= used)
+                    {
+                        Array.Resize(ref buffers.Used, 2 * buffers.Used.Length);
+                    }
+
+                    buffers.Used[used++] = id;
+                }
+            }
+
+            if (buffers.Start.Length < used + 1)
+            {
+                var length = Math.Max(used + 1, 2 * buffers.Start.Length);
                 buffers.Start = new int[length];
                 buffers.Center = new Vector3[length];
                 buffers.Radius = new float[length];
+                buffers.ClearAt = new int[length];
+                buffers.ClearSpan = new int[length];
             }
 
-            var (start, center, radius) = (buffers.Start, buffers.Center, buffers.Radius);
-            for (var c = 0; c < count; c++)
+            // Starts in that order; CountById becomes the brick's number (the counts are read back first).
+            var start = 0;
+            for (var b = 0; b < used; b++)
             {
-                var from = c * size;
-                var to = Math.Min(cellCount, from + size);
+                var id = buffers.Used[b];
+                buffers.Start[b] = start;
+                start += buffers.CountById[id];
+                buffers.CountById[id] = b;
+            }
+
+            buffers.Start[used] = start;
+            Span<int> fill = used <= 512 ? stackalloc int[used] : new int[used];
+            fill.Clear();
+            for (var s = 0; s < _cellCount; s++)
+            {
+                var b = buffers.CountById[buffers.IdOfSlot[s]];
+                buffers.Slots[buffers.Start[b] + fill[b]++] = s;
+            }
+
+            for (var b = 0; b < used; b++)
+            {
                 var lo = new Vector3(float.MaxValue);
                 var hi = new Vector3(float.MinValue);
-                for (var i = from; i < to; i++)
+                for (var j = buffers.Start[b]; j < buffers.Start[b + 1]; j++)
                 {
-                    lo = Vector3.Min(lo, cells[i]);
-                    hi = Vector3.Max(hi, cells[i]);
+                    lo = Vector3.Min(lo, _cellCenter[buffers.Slots[j]]);
+                    hi = Vector3.Max(hi, _cellCenter[buffers.Slots[j]]);
                 }
 
                 var mid = (lo + hi) * 0.5f;
                 var far = 0f;
-                for (var i = from; i < to; i++)
+                for (var j = buffers.Start[b]; j < buffers.Start[b + 1]; j++)
                 {
-                    far = MathF.Max(far, Vector3.Distance(cells[i], mid));
+                    far = MathF.Max(far, Vector3.Distance(_cellCenter[buffers.Slots[j]], mid));
                 }
 
-                start[c] = from;
-                center[c] = mid;
-                radius[c] = far + ChunkSlack;
+                buffers.Center[b] = mid;
+                buffers.Radius[b] = far + ChunkSlack;
+                buffers.CountById[buffers.Used[b]] = 0; // back to zero for the next sweep
             }
 
-            start[count] = cellCount;
-            return (start, center, radius, count);
+            Array.Fill(buffers.ClearAt, int.MinValue / 2, 0, used);
+            return (buffers.Start, buffers.Slots, buffers.Center, buffers.Radius, used);
+        }
+
+        /// <summary>The live-cell bits for one sample (slot order), cleared.</summary>
+        private ulong[] LiveBits()
+        {
+            var buffers = BrickScratch;
+            var words = (_cellCount + 63) >> 6;
+            if (buffers.Live.Length < words)
+            {
+                buffers.Live = new ulong[Math.Max(words, 2 * buffers.Live.Length)];
+            }
+            else
+            {
+                Array.Clear(buffers.Live, 0, words);
+            }
+
+            return buffers.Live;
+        }
+
+        /// <summary>Sets the bits of brick <paramref name="b"/>'s slots.</summary>
+        private void MarkBrick(ulong[] live, int b)
+        {
+            for (var j = _brickStart[b]; j < _brickStart[b + 1]; j++)
+            {
+                var s = _brickSlots[j];
+                live[s >> 6] |= 1UL << (s & 63);
+            }
         }
 
         /// <summary>The box (field frame) the candidate probe cells sweep through: only field cells in it can be touched.</summary>
@@ -923,46 +1155,57 @@ public static class VoxelContact
             }
 
             var (q, t) = Pose(k);
+            var stamp = StampFor(k);
             List<(int Slot, int Field, Vector3 At)>? hits = null;
             var grid = _field.Grid;
             var half = grid.HalfExtents;
-            for (var g = 0; g < _superCount; g++)
+            var live = LiveBits();
+            var any = false;
+            for (var b = 0; b < _brickCount; b++)
             {
-                // A run of chunks whose sphere is wholly outside the field's grid holds no cell that is inside it.
-                var around = Vector3.Transform(_superCenter[g], q) + t;
-                var span = _superRadius[g];
-                if (MathF.Abs(around.X) - span > half.X || MathF.Abs(around.Y) - span > half.Y || MathF.Abs(around.Z) - span > half.Z
-                    || OutsideOccupied(around, span))
+                // Known clear of the field's filled cells over a span of samples around this one (see Clear).
+                if (Math.Abs(k - _brickClearAt[b]) <= _brickClearSpan[b])
+                {
+                    StepProfile.Count(StepProfile.Counter.ChunksCleared, 1);
+                    continue;
+                }
+
+                // A brick whose sphere is wholly outside the field's grid (or its filled cells' box) holds no cell that is inside it.
+                var middle = Vector3.Transform(_brickCenter[b], q) + t;
+                var reach = _brickRadius[b];
+                if (MathF.Abs(middle.X) - reach > half.X || MathF.Abs(middle.Y) - reach > half.Y || MathF.Abs(middle.Z) - reach > half.Z
+                    || OutsideOccupied(middle, reach))
                 {
                     continue;
                 }
 
-                for (var c = g * ChunksPerSuper; c < Math.Min(_chunkCount, (g + 1) * ChunksPerSuper); c++)
+                if (Clear(middle, reach, k, ref _brickClearAt[b], ref _brickClearSpan[b]))
                 {
-                    // Likewise a chunk.
-                    var middle = Vector3.Transform(_chunkCenter[c], q) + t;
-                    var reach = _chunkRadius[c];
-                    if (MathF.Abs(middle.X) - reach > half.X || MathF.Abs(middle.Y) - reach > half.Y || MathF.Abs(middle.Z) - reach > half.Z
-                        || OutsideOccupied(middle, reach))
-                    {
-                        continue;
-                    }
+                    StepProfile.Count(StepProfile.Counter.ChunksCleared, 1);
+                    continue;
+                }
 
-                    StepProfile.Count(StepProfile.Counter.ChunksTested, 1);
-                    for (var i = _chunkStart[c]; i < _chunkStart[c + 1]; i++)
-                    {
-                        if (_probe.Grid.MaterialAt(_cellIndex[i]) == 0)
-                        {
-                            continue;
-                        }
+                StepProfile.Count(StepProfile.Counter.ChunksTested, 1);
+                MarkBrick(live, b);
+                any = true;
+            }
 
-                        var p = Vector3.Transform(_cellCenter[i], q) + t + Vector3.Zero;
-                        var f = grid.CellAt(p);
-                        if (f >= 0 && (grid.MaterialAt(f) != 0 || _brokenField.ContainsKey(f)))
-                        {
-                            (hits ??= Lease()).Add((i, f, p));
-                        }
-                    }
+            if (!any)
+            {
+                return NoOverlaps;
+            }
+
+            // In slot order (the order every cell would be tested in without the bricks).
+            var slots = LiveSlots(live, out var count);
+            Positions(slots, count, q, t, stamp);
+            for (var j = 0; j < count; j++)
+            {
+                var i = slots[j];
+                var p = _position[i] + Vector3.Zero;
+                var f = grid.CellAt(p);
+                if (f >= 0 && (grid.MaterialAt(f) != 0 || _brokenField.ContainsKey(f)))
+                {
+                    (hits ??= Lease()).Add((i, f, p));
                 }
             }
 
@@ -1532,6 +1775,73 @@ public static class VoxelContact
             /// <summary>Whether the bin has a field cell.</summary>
             public bool Has(int bu, int bw) => TryGet(bu, bw, out _);
 
+            /// <summary>How many bins the field spans (flat indices 0 .. this − 1).</summary>
+            public int BinCount => _nu * _nw;
+
+            /// <summary>The flat index of the bin if it has a field cell, else −1.</summary>
+            public int IndexOf(int bu, int bw)
+            {
+                var iu = bu - _u0;
+                var iw = bw - _w0;
+                if ((uint)iu < (uint)_nu && (uint)iw < (uint)_nw)
+                {
+                    var i = (iu * _nw) + iw;
+                    return _material[i] != 0 ? i : -1;
+                }
+
+                return -1;
+            }
+
+            /// <summary>The bin's key (<see cref="IndexOf"/> backwards).</summary>
+            public (int, int) KeyOf(int index) => (_u0 + (index / _nw), _w0 + (index % _nw));
+
+            /// <summary>Where the field's face starts in the bin (a bin with a cell).</summary>
+            public float FrontAt(int index) => _front[index];
+
+            /// <summary>The field's material at the bin (a bin with a cell).</summary>
+            public byte MaterialAt(int index) => _material[index];
+
+            [ThreadStatic]
+            private static int[]? _countBuffer;
+
+            private int[]? _counts;
+
+            /// <summary>Whether any bin in the box of keys (inclusive) has a field cell (summed counts, made on the first ask after the field is filled).</summary>
+            public bool AnyIn(int bu0, int bu1, int bw0, int bw1)
+            {
+                var (iu0, iu1) = (Math.Max(bu0 - _u0, 0), Math.Min(bu1 - _u0, _nu - 1));
+                var (iw0, iw1) = (Math.Max(bw0 - _w0, 0), Math.Min(bw1 - _w0, _nw - 1));
+                if (iu0 > iu1 || iw0 > iw1)
+                {
+                    return false;
+                }
+
+                var counts = _counts ??= SumCounts();
+                var stride = _nw + 1;
+                return counts[((iu1 + 1) * stride) + iw1 + 1] - counts[(iu0 * stride) + iw1 + 1] - counts[((iu1 + 1) * stride) + iw0] + counts[(iu0 * stride) + iw0] > 0;
+            }
+
+            private int[] SumCounts()
+            {
+                var stride = _nw + 1;
+                var size = (_nu + 1) * stride;
+                var counts = _countBuffer is { } b && b.Length >= size ? b : (_countBuffer = new int[Math.Max(size, 1024)]);
+                Array.Clear(counts, 0, stride);
+                for (var iu = 0; iu < _nu; iu++)
+                {
+                    var row = (iu + 1) * stride;
+                    counts[row] = 0;
+                    var run = 0;
+                    for (var iw = 0; iw < _nw; iw++)
+                    {
+                        run += _material[(iu * _nw) + iw] != 0 ? 1 : 0;
+                        counts[row + iw + 1] = counts[row - stride + iw + 1] + run;
+                    }
+                }
+
+                return counts;
+            }
+
             /// <summary>The bin's nearest field cell.</summary>
             public bool TryGet(int bu, int bw, out (float Front, byte Material) cell)
             {
@@ -1579,10 +1889,6 @@ public static class VoxelContact
             return (u, Vector3.Cross(along, u));
         }
 
-        /// <summary>Scratch for <see cref="PatchBins"/>, reused from sample to sample and sweep to sweep on a thread (a sweep is over before the next one begins).</summary>
-        [ThreadStatic]
-        private static Dictionary<(int, int), (float Front, byte Material)>? _probeFrontScratch;
-
         /// <summary>The patch <see cref="PatchBins"/> returns: the same list every sample (a caller that keeps it past the next sample copies it).</summary>
         [ThreadStatic]
         private static List<PatchBin>? _patchScratch;
@@ -1596,52 +1902,230 @@ public static class VoxelContact
         private List<PatchBin> PatchBins(int k, Heightfield fieldFront, float give)
         {
             var (q, t) = Pose(k);
+            var stamp = StampFor(k);
             var reach = 0.5f * MaxCell(_probe.Grid);
-            // 掃きの間は使い回す（標本ごとに作ると割り当てが多い。挿入の順に歩くので、毎回作り直したときと同じ並び）。
-            var probeFront = _probeFrontScratch ??= [];
-            probeFront.Clear();
-            for (var i = 0; i < _cellCount; i++)
+            // 2026-11-29（性能、結果を変えない）: 探りの面（bin ごとのいちばん前のセル）を、場の面の bin と同じ平たい配列に持つ（辞書の代わり。bin は場の面に
+            // セルがある所だけ使うので、場の面の範囲に収まる）。並びは最初に入った順（辞書を空にして足すだけのときの列挙の順と同じ）。
+            // 塊の球が場の面のセルのある bin に 1 つもかからなければ、その塊のセルはどれも入らない（場の面の bin の数の累積和で調べる）。
+            var front = ProbeFront.Rent(fieldFront.BinCount);
+            var live = LiveBits();
+            for (var b = 0; b < _brickCount; b++)
             {
-                var material = _probe.Grid.MaterialAt(_cellIndex[i]);
-                if (material == 0)
+                var middle = Vector3.Transform(_brickCenter[b], q) + t;
+                var span = _brickRadius[b];
+                var mu = Vector3.Dot(middle, _u);
+                var mw = Vector3.Dot(middle, _w);
+                if (!_shortcuts || fieldFront.AnyIn((int)MathF.Floor((mu - span) / _bin), (int)MathF.Floor((mu + span) / _bin), (int)MathF.Floor((mw - span) / _bin), (int)MathF.Floor((mw + span) / _bin)))
                 {
-                    continue;
-                }
-
-                var p = Vector3.Transform(_cellCenter[i], q) + t;
-                var key = ((int)MathF.Floor(Vector3.Dot(p, _u) / _bin), (int)MathF.Floor(Vector3.Dot(p, _w) / _bin));
-                if (!fieldFront.Has(key.Item1, key.Item2))
-                {
-                    continue;
-                }
-
-                var lead = Vector3.Dot(p, _along) + reach;
-                if (!probeFront.TryGetValue(key, out var f) || lead > f.Front)
-                {
-                    probeFront[key] = (lead, material);
+                    MarkBrick(live, b);
                 }
             }
 
-            var deepest = float.MaxValue;
-            foreach (var (key, pf) in probeFront)
+            var slots = LiveSlots(live, out var count);
+            Positions(slots, count, q, t, stamp);
+            for (var j = 0; j < count; j++)
             {
-                if (fieldFront.TryGet(key.Item1, key.Item2, out var ff))
+                var i = slots[j];
+                var p = _position[i];
+                var bin = fieldFront.IndexOf((int)MathF.Floor(Vector3.Dot(p, _u) / _bin), (int)MathF.Floor(Vector3.Dot(p, _w) / _bin));
+                if (bin < 0)
                 {
-                    deepest = MathF.Min(deepest, ff.Front - pf.Front);
+                    continue;
                 }
+
+                front.Offer(bin, Vector3.Dot(p, _along) + reach, _probe.Grid.MaterialAt(_cellIndex[i]));
+            }
+
+            var deepest = float.MaxValue;
+            foreach (var bin in front.Order)
+            {
+                deepest = MathF.Min(deepest, fieldFront.FrontAt(bin) - front.Lead[bin]);
             }
 
             var patch = _patchScratch ??= [];
             patch.Clear();
-            foreach (var (key, pf) in probeFront)
+            foreach (var bin in front.Order)
             {
-                if (fieldFront.TryGet(key.Item1, key.Item2, out var ff) && ff.Front - pf.Front <= deepest + give)
+                var ff = fieldFront.FrontAt(bin);
+                if (ff - front.Lead[bin] <= deepest + give)
                 {
-                    patch.Add(new PatchBin(key, ff.Front, pf.Material, ff.Material));
+                    patch.Add(new PatchBin(fieldFront.KeyOf(bin), ff, front.Material[bin], fieldFront.MaterialAt(bin)));
                 }
             }
 
             return patch;
+        }
+
+        /// <summary>The probe's face per bin of the field's height field (see <see cref="PatchBins"/>): one per thread, reused (a sweep is over before the next begins).</summary>
+        private sealed class ProbeFront
+        {
+            [ThreadStatic]
+            private static ProbeFront? _scratch;
+
+            public float[] Lead = new float[256];
+            public byte[] Material = new byte[256];
+            private int[] _stamp = new int[256];
+            private int _current;
+
+            /// <summary>The bins in the order they were first offered a cell.</summary>
+            public List<int> Order { get; } = [];
+
+            public static ProbeFront Rent(int bins)
+            {
+                var f = _scratch ??= new ProbeFront();
+                if (f._stamp.Length < bins)
+                {
+                    var length = Math.Max(bins, 2 * f._stamp.Length);
+                    (f.Lead, f.Material, f._stamp) = (new float[length], new byte[length], new int[length]);
+                    f._current = 0;
+                }
+
+                if (++f._current == int.MaxValue)
+                {
+                    Array.Clear(f._stamp);
+                    f._current = 1;
+                }
+
+                f.Order.Clear();
+                return f;
+            }
+
+            /// <summary>Keeps the cell if the bin has none yet this time or the cell leads further.</summary>
+            public void Offer(int bin, float lead, byte material)
+            {
+                if (_stamp[bin] != _current)
+                {
+                    _stamp[bin] = _current;
+                    Order.Add(bin);
+                }
+                else if (!(lead > Lead[bin]))
+                {
+                    return;
+                }
+
+                Lead[bin] = lead;
+                Material[bin] = material;
+            }
+        }
+
+        // Positions of the candidate cells (field frame) at the sample last asked for: Overlaps and PatchBins rotate the same cells by
+        // the same pose one after the other (the same expression, so the same floats).
+        [ThreadStatic]
+        private static Vector3[]? _positionScratch;
+
+        [ThreadStatic]
+        private static int[]? _positionStampScratch;
+
+        [ThreadStatic]
+        private static int _positionStampCounter;
+
+        private int _stampSample = -1;
+        private int _stampValue;
+        private Vector3[] _position = [];
+        private int[] _positionStamp = [];
+
+        /// <summary>A number for sample <paramref name="k"/> that no other sample of any sweep on this thread has had (the same number while
+        /// the same sample is asked for again in a row).</summary>
+        private int StampFor(int k)
+        {
+            if (k != _stampSample || _stampValue == 0)
+            {
+                if (_position.Length < _cellCount)
+                {
+                    if (_positionScratch is null || _positionScratch.Length < _cellCount)
+                    {
+                        _positionScratch = new Vector3[Math.Max(_cellCount, 1024)];
+                        _positionStampScratch = new int[_positionScratch.Length];
+                    }
+
+                    (_position, _positionStamp) = (_positionScratch, _positionStampScratch!);
+                }
+
+                if (++_positionStampCounter == int.MaxValue)
+                {
+                    Array.Clear(_positionStamp);
+                    _positionStampCounter = 1;
+                }
+
+                (_stampSample, _stampValue) = (k, _positionStampCounter);
+            }
+
+            return _stampValue;
+        }
+
+        [ThreadStatic]
+        private static int[]? _liveSlotScratch;
+
+        [ThreadStatic]
+        private static int[]? _batchScratch;
+
+        /// <summary>The live slots (bits set in <paramref name="live"/>) whose probe cell is still filled, in slot order.</summary>
+        private int[] LiveSlots(ulong[] live, out int count)
+        {
+            var slots = _liveSlotScratch is { } s && s.Length >= _cellCount ? s : (_liveSlotScratch = new int[Math.Max(_cellCount, 1024)]);
+            count = 0;
+            var words = (_cellCount + 63) >> 6;
+            for (var w = 0; w < words; w++)
+            {
+                for (var bits = live[w]; bits != 0; bits &= bits - 1)
+                {
+                    var i = (w << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
+                    if (_probe.Grid.MaterialAt(_cellIndex[i]) != 0)
+                    {
+                        slots[count++] = i;
+                    }
+                }
+            }
+
+            return slots;
+        }
+
+        /// <summary>
+        /// Puts the positions of the first <paramref name="count"/> <paramref name="slots"/> at the sample stamped <paramref name="stamp"/> (those not there
+        /// yet). With the shortcuts, eight at a time (<see cref="Rotate"/>: the same floats as <see cref="Vector3.Transform(Vector3, Quaternion)"/>); on the reference
+        /// path one by one with <see cref="Vector3.Transform(Vector3, Quaternion)"/> itself.
+        /// </summary>
+        private void Positions(int[] slots, int count, Quaternion q, Vector3 t, int stamp)
+        {
+            if (!_shortcuts)
+            {
+                for (var j = 0; j < count; j++)
+                {
+                    _ = Position(slots[j], q, t, stamp);
+                }
+
+                return;
+            }
+
+            var todo = _batchScratch is { } b && b.Length >= count ? b : (_batchScratch = new int[Math.Max(count, 1024)]);
+            var n = 0;
+            for (var j = 0; j < count; j++)
+            {
+                if (_positionStamp[slots[j]] != stamp)
+                {
+                    todo[n++] = slots[j];
+                }
+            }
+
+            Rotate(_cellCenter, todo, n, q, t, _position);
+            for (var j = 0; j < n; j++)
+            {
+                _positionStamp[todo[j]] = stamp;
+            }
+        }
+
+        /// <summary>The candidate cell <paramref name="i"/>'s centre in the field frame at the pose (<paramref name="q"/>, <paramref name="t"/>) of the sample stamped <paramref name="stamp"/>.</summary>
+        private Vector3 Position(int i, Quaternion q, Vector3 t, int stamp)
+        {
+            if (_positionStamp[i] == stamp)
+            {
+                return _position[i];
+            }
+
+            var p = Vector3.Transform(_cellCenter[i], q) + t;
+            _position[i] = p;
+            _positionStamp[i] = stamp;
+            return p;
         }
 
         /// <summary>One bin of the contact patch: its place across the blow, where the field's face starts along it (field frame), and the two materials there.</summary>

@@ -256,6 +256,10 @@ public static class StepProfile
         FilledRebuildCells,
         /// <summary>梁の曲げの形（質量・剛性の表）の作り直しで歩いたセルの数の和（格子が変わったとき）。</summary>
         BeamRebuildCells,
+        /// <summary>接触の掃きの距離場（空のセルから埋まったセルまで）の作り直しで歩いたセルの数の和。</summary>
+        DistanceRebuildCells,
+        /// <summary>Overlaps で、距離場の下限で飛ばした塊の数の和（その標本で調べずに済んだ塊。時間で飛ばした分を含む）。</summary>
+        ChunksCleared,
     }
 
     /// <summary>量を数える。</summary>

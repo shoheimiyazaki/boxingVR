@@ -90,7 +90,7 @@ public sealed class IntentReplayTests
         }
 
         v3.Position = 0;
-        var data = ReplayFile.Read(v3);
+        var data = ReplayFile.Read(v3, comparisonMaterialVersion: 1); // 古い形式は材料の版を持たない（最初の表として読む）
         Assert.HasCount(1, data.Steps);
         Assert.AreEqual(0f, data.Steps[0].Input.Player.TwistBias);
         Assert.AreEqual(0f, data.Steps[0].Input.Player.Left.Spring);
