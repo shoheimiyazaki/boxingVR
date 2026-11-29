@@ -261,7 +261,7 @@ internal static class VulkanLatency
         void main() { data[1] = data[0] + 1u; }
         """;
 
-    public static unsafe string Run(int iters, VkGpu? shared = null, bool computeQueue = false)
+    public static unsafe string Run(int iters, VkGpu? shared = null, bool computeQueue = false, string sharedLabel = "the load's device")
     {
         using var vk = new VkCompute(Touch, 256, 1, 0, shared, computeQueue);
         var times = new double[iters];
@@ -283,7 +283,7 @@ internal static class VulkanLatency
             }
         }
 
-        return Stats.Row($"Vulkan compute ({vk.DeviceName}), {(shared is null ? "own device" : "the load's device")}, {vk.QueueKind}", times);
+        return Stats.Row($"Vulkan compute ({vk.DeviceName}), {(shared is null ? "own device" : sharedLabel)}, {vk.QueueKind}", times);
     }
 }
 

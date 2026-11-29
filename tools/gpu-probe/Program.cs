@@ -1,6 +1,7 @@
 // GPU との往復とビット一致を測る（docs/plans/GPU_VOXEL_PLAN.md §6 段 1）。
 //   dotnet run --project tools/gpu-probe -c Release -- latency [--iters 1000] [--load vulkan|none]
 //   dotnet run --project tools/gpu-probe -c Release -- bits [--count 2000000] [--ptx out.ptx]
+//   dotnet run --project tools/gpu-probe -c Release -- serial [--iters 200] [--samples 45] [--cells 4000]
 using GpuProbe;
 
 var mode = args.Length > 0 ? args[0] : "latency";
@@ -29,7 +30,7 @@ switch (mode)
             Console.WriteLine(VulkanLatency.Run(iters));
             using (var spare = loader is null ? new VkGpu() : null)
             {
-                Console.WriteLine(VulkanLatency.Run(iters, loader?.Gpu ?? spare, computeQueue: true));
+                Console.WriteLine(VulkanLatency.Run(iters, loader?.Gpu ?? spare, computeQueue: true, loader is null ? "a second device" : "the load's device"));
             }
             if (loader is not null)
             {
