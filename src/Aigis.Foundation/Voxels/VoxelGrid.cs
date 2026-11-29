@@ -278,6 +278,10 @@ public sealed class VoxelGrid
 
     public int CellCount => _cells.Length;
 
+    /// <summary>The material of every cell by index (read-only; the same values as <see cref="MaterialAt"/>). For the contact kernels
+    /// (docs/plans/GPU_VOXEL_PLAN.md §7), which read the grid through a flat view instead of a call per cell.</summary>
+    public ReadOnlyMemory<byte> Materials => _cells;
+
     public float TotalHealth => _health.Sum();
 
     public (byte Material, float Health, bool Surface, float Stain) CellState(int index)

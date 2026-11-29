@@ -7,6 +7,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Aigis.Audio/Aigis.Audio.csproj" />
+    <Project Path="src/Aigis.Compute/Aigis.Compute.csproj" />
     <Project Path="src/Aigis.Foundation/Aigis.Foundation.csproj" />
     <Project Path="src/Aigis.Physics/Aigis.Physics.csproj" />
     <Project Path="src/Aigis.Platform/Aigis.Platform.csproj" />
