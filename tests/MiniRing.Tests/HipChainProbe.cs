@@ -280,6 +280,16 @@ public sealed class HipVariantProbe
     }
 
     [TestMethod]
+    public void HeelFalls()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            var runs = Enumerable.Range(10, 18).Select(s => HeelStompTests.Drill(heel: true, s, tuning: Variants[name])).ToList();
+            Console.WriteLine($"HEEL {name}: falls " + string.Join(" ", runs.Select(r => r.AttackerFalls)) + " | peak " + string.Join(" ", runs.Select(r => r.PeakSpeed.ToString("0.0", CultureInfo.InvariantCulture))));
+        }
+    }
+
+    [TestMethod]
     public void Rush()
     {
         foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
