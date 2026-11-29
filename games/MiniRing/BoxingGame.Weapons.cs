@@ -2,6 +2,7 @@ using System.Numerics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics;
 using Aigis.Physics.Voxels;
+using Aigis.Physics.Voxels.Kernels;
 using Aigis.Render.Voxels;
 using MiniRing.Audio;
 using MiniRing.Voxels;
@@ -1065,10 +1066,12 @@ public sealed partial class BoxingGame
         var aNow = _world.GetState(a.BodyId);
         var bNow = _world.GetState(b.BodyId);
         var reach = a.Grid.HalfExtents.Length() + b.Grid.HalfExtents.Length() + a.GridCenterLocal.Length() + b.GridCenterLocal.Length();
-        var moved = Vector3.Distance(aBefore.Position, aNow.Position) + Vector3.Distance(bBefore.Position, bNow.Position) + 0.02817f;
-        var gap = MathF.Min(Vector3.Distance(aBefore.Position, bBefore.Position), Vector3.Distance(aNow.Position, bNow.Position));
-        return gap - moved <= reach;
+        return SetupKernel.MayTouch(KVec3.From(aBefore.Position), KVec3.From(aNow.Position), KVec3.From(bBefore.Position), KVec3.From(bNow.Position),
+            reach, MayTouchSlack);
     }
+
+    /// <summary>MayTouch に足す余裕 [m]（前からの値。球の外れの判定だけで、結果は変わらない: 球が離れていれば格子は触れない）。</summary>
+    private const float MayTouchSlack = 0.02817f;
 
     /// <summary>接触を調べる全ての格子（部位と、その剛体に重ねた層 = 顔の層、と破片）。</summary>
     private static IEnumerable<VoxelPart> VoxelPartsOf(IEnumerable<Fighter> fighters) =>
