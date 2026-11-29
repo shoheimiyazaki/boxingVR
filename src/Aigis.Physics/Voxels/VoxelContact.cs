@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using Aigis.Foundation.Voxels;
+using Aigis.Physics.Voxels.Kernels;
 
 namespace Aigis.Physics.Voxels;
 
@@ -603,6 +604,20 @@ public static class VoxelContact
         /// the step is over: a fine edge crossing a coarse cell pays for the whole crossing, not only the moment it enters.</summary>
         private readonly Dictionary<int, byte> _brokenField = [];
 
+        /// <summary>The same cells as <see cref="_brokenField"/>, as marks the kernels read: a field cell broken during this sweep holds <see cref="_brokenMark"/>.
+        /// One array per thread, reused by every sweep (a sweep is over before the next one begins), so a new sweep needs only a new mark.</summary>
+        private readonly int[] _brokenStamp;
+        private readonly int _brokenMark;
+
+        [ThreadStatic]
+        private static int[]? _brokenStampScratch;
+
+        [ThreadStatic]
+        private static int _brokenStampCounter;
+
+        /// <summary>The overlap kernel's constants for this sweep (<see cref="OverlapKernel"/>).</summary>
+        private readonly OverlapKernel.Sweep _kernelSweep;
+
         public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true)
         {
             _pressBeneath = pressBeneath;
@@ -677,6 +692,33 @@ public static class VoxelContact
                 (_brickStart, _brickSlots, _brickCenter, _brickRadius, _brickCount) = ([], [], [], [], 0);
                 (_fieldDistance, _brickClearAt, _brickClearSpan) = (null, [], []);
             }
+
+            var fieldCells = field.Grid.CellCount;
+            if (_brokenStampScratch is null || _brokenStampScratch.Length < fieldCells)
+            {
+                _brokenStampScratch = new int[Math.Max(fieldCells, 2 * (_brokenStampScratch?.Length ?? 512))];
+                _brokenStampCounter = 0;
+            }
+
+            if (++_brokenStampCounter == int.MaxValue)
+            {
+                Array.Clear(_brokenStampScratch);
+                _brokenStampCounter = 1;
+            }
+
+            (_brokenStamp, _brokenMark) = (_brokenStampScratch, _brokenStampCounter);
+            _kernelSweep = new OverlapKernel.Sweep
+            {
+                Field = KGrid.Of(field.Grid),
+                OccupiedLo = KVec3.From(_occupiedLo),
+                OccupiedHi = KVec3.From(_occupiedHi),
+                Advance = _advance,
+                FieldMinCell = _fieldMinCell,
+                CellCount = _cellCount,
+                BrickCount = _brickCount,
+                Shortcuts = _shortcuts ? 1 : 0,
+                BrokenStamp = _brokenMark,
+            };
         }
 
         /// <summary>
@@ -969,6 +1011,12 @@ public static class VoxelContact
             public int[] IdOfSlot = new int[64];
             public int[] Used = new int[64];
             public ulong[] Live = new ulong[16];
+            public int[] BrickLive = new int[64];
+            public int[] SlotField = new int[64];
+            public int[] HitSlot = new int[64];
+            public int[] HitField = new int[64];
+            public Vector3[] HitAt = new Vector3[64];
+            public int[] GroupCounts = new int[2];
         }
 
         [ThreadStatic]
@@ -1154,6 +1202,77 @@ public static class VoxelContact
                 return NoOverlaps;
             }
 
+            if (!_shortcuts)
+            {
+                return OverlapsReference(k);
+            }
+
+            var (q, t) = Pose(k);
+            var stamp = StampFor(k);
+            var buffers = BrickScratch;
+            var words = (_cellCount + 63) >> 6;
+            if (buffers.Live.Length < words)
+            {
+                buffers.Live = new ulong[Math.Max(words, 2 * buffers.Live.Length)];
+            }
+
+            if (buffers.BrickLive.Length < _brickCount)
+            {
+                buffers.BrickLive = new int[Math.Max(_brickCount, 2 * buffers.BrickLive.Length)];
+            }
+
+            if (buffers.SlotField.Length < _cellCount)
+            {
+                var length = Math.Max(_cellCount, 2 * buffers.SlotField.Length);
+                (buffers.SlotField, buffers.HitSlot, buffers.HitField, buffers.HitAt) = (new int[length], new int[length], new int[length], new Vector3[length]);
+            }
+
+            var views = new OverlapKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>>
+            {
+                BrickStart = new(_brickStart),
+                BrickSlots = new(_brickSlots),
+                BrickClearAt = new(_brickClearAt),
+                BrickClearSpan = new(_brickClearSpan),
+                BrickCenter = new(_brickCenter),
+                BrickRadius = new(_brickRadius),
+                BrickLive = new(buffers.BrickLive),
+                CellIndex = new(_cellIndex),
+                CellCenter = new(_cellCenter),
+                Position = new(_position),
+                PositionStamp = new(_positionStamp),
+                SlotField = new(buffers.SlotField),
+                Live = new(buffers.Live),
+                ProbeMaterial = KView.Of(_probe.Grid.Materials),
+                FieldMaterial = KView.Of(_field.Grid.Materials),
+                FieldDistance = new(_fieldDistance!),
+                BrokenStamp = new(_brokenStamp),
+                GroupCounts = new(buffers.GroupCounts),
+                HitSlot = new(buffers.HitSlot),
+                HitField = new(buffers.HitField),
+                HitAt = new(buffers.HitAt),
+            };
+            var sample = new OverlapKernel.Sample { Q = KQuat.From(q), T = KVec3.From(t), K = k, Stamp = stamp };
+            var found = OverlapKernel.Run(_kernelSweep, sample, ref views, default(CpuGroup));
+            StepProfile.Count(StepProfile.Counter.ChunksCleared, found.Cleared);
+            StepProfile.Count(StepProfile.Counter.ChunksTested, found.Tested);
+            if (found.Count == 0)
+            {
+                return NoOverlaps;
+            }
+
+            var hits = Lease();
+            for (var j = 0; j < found.Count; j++)
+            {
+                hits.Add((buffers.HitSlot[j], buffers.HitField[j], buffers.HitAt[j]));
+            }
+
+            return hits;
+        }
+
+        /// <summary>The same as <see cref="Overlaps"/> on the reference path (<see cref="ReferencePath"/>: no shortcuts, <see cref="Vector3.Transform(Vector3, Quaternion)"/>
+        /// itself): the code the kernel replaced, kept as the oracle the tests compare the kernel against.</summary>
+        private List<(int Slot, int Field, Vector3 At)> OverlapsReference(int k)
+        {
             var (q, t) = Pose(k);
             var stamp = StampFor(k);
             List<(int Slot, int Field, Vector3 At)>? hits = null;
@@ -2248,6 +2367,7 @@ public static class VoxelContact
                 if (fieldYields && material != 0 && fieldCut.Add(fieldCell) && _field.Grid.Wear(fieldCell, fieldShare, removedField))
                 {
                     _brokenField[fieldCell] = material;
+                    _brokenStamp[fieldCell] = _brokenMark;
                 }
             }
         }

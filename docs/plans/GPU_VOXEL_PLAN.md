@@ -55,7 +55,7 @@
 | 3 | 掃きの位置の計算を CPU の SIMD（AVX2 で 8 セルずつ）に。§3 の式なのでビット一致 | 響かない | 未。vfc2 の長剣が胴に深く入る歩（1 歩 45 標本 × 4,000 セル）の残りに効く |
 | 4 | 段 3 の式を GPU の計算シェーダーにして、1 回の掃きの全標本の位置と重なりを 1 回の dispatch で出す（割り算と境目は CPU で確かめる）。GPU の無い所は段 3 の道 | 響かない（一致を確かめるテストを付ける） | 未。段 3 で足りなければ。先に送信とフェンス待ちの時間をこの PC と tower32 で測る |
 | 5 | 格子そのものを GPU を正にする | — | **勧めない**（§2〜4） |
-| G | 1 歩の当たりの組の繰り返しを丸ごと GPU の 1 回の送信で（ILGPU、CPU と同じカーネル） | 響かない（ビット一致が条件） | **段 1 済**（§6: 往復の中央値 33〜80 µs、PTX の書き換えでビット一致）。段 2 は始めていない（§6.4: CPU の道の書き直しと、描画と同時の p99 6〜9 ms の判断が先） |
+| G | 1 歩の当たりの組の繰り返しを丸ごと GPU の 1 回の送信で（ILGPU、CPU と同じカーネル） | 響かない（ビット一致が条件） | **段 1 済**（§6）。2026-11-29 ユーザーの決定「GPU を進めて」で本移植を開始: **段 A-1 済**（§7: 重なり探しをカーネルの形に、CPU はそれを直接呼ぶ。チェックサム不変。同じコードが CUDA でビット一致）。残りは §7.3 |
 
 ## 6. 試作の記録（2026-11-29、ユーザーの決定「1 歩の当たりを丸ごと GPU の 1 回の送信で」「ILGPU を候補に」）
 
@@ -130,3 +130,43 @@ vfc2 の残りの山（長剣が胴へ深く入る歩: 1 歩 45 標本 × 候補
 - **段 3（拳・蹴り・肘も同じ道へ）には進まない**。段 2 を本物でやるかは、ユーザーが (1) 当たりの CPU の道をカーネルの形へ書き直すこと（数セッション、チェックサムを変えない書き直し）と、(2) 描画と同時の p99 6〜9 ms を受け入れるかで決める。受け入れるなら、先にヘッドレス（動画づくり・1 試合の検証）だけで GPU の道を使い、ゲームの描画と同時の道は既定で切る。
 - 先に効く手は CPU のまま: PERFORMANCE.md §9 の (1)（`PatchBins` の投影を 8 個ずつ、重いフレームで −8 ms の見込み）。結果が変わらず、GPU の待ちの裾も無い。
 - 段 2 をやるときの決まり（今回わかったこと）: ILGPU 1.5.3・`MathMode.Default`・PTX の `.rn` 書き換え（`ExactPtx`）・セル引きは割り算そのまま（CUDA）か境目の表（装置に依らない）・逐次の部分は当たりを順を保って詰めてから 1 スレッドで・CPU の道はアクセラレータへ送らずにカーネルの関数を直接呼ぶ・置き場所は `src/Aigis.Physics` に口（Bepu の型を出さない）、ILGPU を参照する実装は別のプロジェクト（例 `src/Aigis.Physics.Gpu`）。CUDA の道は CUDA の開発環境が要らない（ドライバが PTX を読む）。両方の PC（どちらも CUDA の開発環境は入っていない）で動いた。
+
+## 7. 本移植（2026-11-29〜、ユーザーの決定「GPU を進めて」: 描画中の待ちの裾 p99 6〜9 ms を受け入れる）
+
+§1.5 を守るため、当たりは **1 つのカーネルの形のコード**にし、CPU の道もそのコードを直接呼ぶ。GPU は同じコードを ILGPU で回す。
+
+### 7.1 カーネルの形（決まり。段 A-1 で作った土台）
+
+- 置き場所: カーネルのコードは `src/Aigis.Physics/Voxels/Kernels/`（ILGPU を参照しない）。ILGPU で回す実装は `src/Aigis.Compute`（ILGPU 1.5.3 を参照する唯一のプロジェクト。Bepu の型は持たない）。
+- 書き方: 素の struct（`KVec3`・`KQuat`・`KGrid`）と、**添字で読み書きする口 `IKView<T>`**、**作業の群 `IKGroup`**（`Id`・`Size`・`Barrier`）だけ。カーネルの関数は `where TI : struct, IKView<int>` のような**構造体の型引数で総称**にし、CPU は配列の口（`ArrayKView<T>`・`Vector3KView`）と 1 スレッドの群（`CpuGroup`: 障壁は何もしない）で、GPU は `ArrayView` の口（`GpuView<T>`）と `Group` の群（`GpuGroup`）で、**同じ関数**を呼ぶ（JIT / ILGPU がそれぞれ特殊化する。制約つきの呼び出しを ILGPU が CUDA へ訳せることを確かめた）。
+- 使えない物: `List`・`Dictionary`・`HashSet`・record・ラムダ・`System.Numerics` の演算子（.NET 10 はハードウェアの組み込みで、ILGPU が読めない）・`bool` の欄を持つ引数の構造体（ILGPU のカーネルの引数は blittable のみ: `int` で持つ）。`BitOperations.TrailingZeroCount` は ILGPU が訳した。
+- 式: `KMath.RotateAdd` = `Vector3.Transform(v, q) + t`、`KMath.Length` = `Vector3.Length()`、`KGrid.CellAt` = `VoxelGrid.CellAt`。どれもビット単位で同じ（`ContactKernelTests` が 20 万組で比べる）。
+- 群の形: 並べられる所はスレッドに分け（例: 塊ごと・語ごと）、順が要る所は「各スレッドが続きの塊を受け持って数え、数を足し合わせて書く位置を決め、順に書く」（詰める）。1 スレッドでしか書けない所は `if (g.Id == 0)` と障壁。CPU（1 スレッド）では全部がそのまま順に回る。
+- 群の大きさに依らず同じ答えになることを、CPU の本物のスレッド（`System.Threading.Barrier` の群、3・8 スレッド）でも確かめる（`ContactKernelTests.OverlapKernelGivesTheSameHitsWhateverTheGroupSize`: GPU の無い所でも群の道を見る）。
+
+### 7.2 段 A-1（済、2026-11-29）: 重なり探し（`Sweep.Overlaps`）
+
+- `OverlapKernel.Run`: 1 標本の「塊の球で飛ばす（距離場の下限・場の箱）→ 生きた塊のセルを番号の順のビットに → 埋まった（この掃きで壊れた）場のセルに入るセルを番号の順に」を 1 つの関数に。`Sweep.Overlaps` はこれを `CpuGroup` で直接呼ぶ（前の 8 個ずつの AVX2 の回転は使わず、`KMath.RotateAdd` を 1 つずつ）。
+- この掃きで壊れたセルの印: `Dictionary<int, byte> _brokenField` の `ContainsKey` を、スレッドごとの `int[]` の印（掃きごとに番号を進める）に。辞書は壊れる前の材質を引くために残す（`FieldMaterial`）。
+- 参照の道（`VoxelContact.ReferencePath`）は前のコードのまま（`OverlapsReference`）: テストの比べる相手。
+- **チェックサム（今の master b5a01986 と同じ）**: katana 種 1 `94f0dd0354d674d4`・vfc2 種 1 `70a3458845d71eac`・royale 種 1 `6fcbaec2f30a45f6`（手元と tower32 の両方で一致）。`VoxelShortcutTests.SweepShortcutsDoNotChangeTheMatch`（参照の道と比べる）も通る。
+- **GPU**: 同じ `OverlapKernel.Run` を ILGPU で CUDA（RTX 3060 Ti、群 256 スレッド、PTX の `.rn` 書き換え）で回して、41 標本の触れたセル（並び・場のセル・位置の浮動小数）が CPU とビット単位で同じ（`ContactKernelTests.OverlapKernelOnTheGpuGivesTheCpusHits`、テストの区分 `gpu`。CUDA の無い所は Inconclusive）。
+- 速さ（tower32、物理の 1 フレーム [ms]: 平均 / p99 / 最大 / 16.7 ms 超、master → A-1）: katana 5.67 / 17.37 / 22.74 / 1.3% → 5.53 / 17.75 / 23.06 / 1.4%、vfc2 5.40 / 15.52 / 68.21 / 0.8% → 5.00 / 14.60 / 69.61 / 0.6%、royale 21.52 / 46.73 / 110.15 / 66.8% → 22.09 / 47.32 / 102.95 / 68.3%。フレームの平均は −7〜+3 %（±10 % 以内）。重なり探しそのもの（RunScan + RunOverlaps の平均）は +5〜9 %（AVX2 の 8 個ずつの回転をやめた分）。
+
+### 7.3 残り（次の作業者へ: この順で、各段でチェックサム 3 場面の一致・全テスト・perf ±10 % を確かめてコミット）
+
+| 段 | 何を | 注意 |
+|---|---|---|
+| A-2 | `PatchBins`・`FieldFront`（`Heightfield`）・`ProbeFront` をカーネルの形に | 重いフレームの最大の山（RunPatch）。`Heightfield`・`ProbeFront` はクラス → 平らな配列と `KHeightfield` 構造体。`PatchBin` の組の鍵 `(int, int)` → `int Bu, Bw`。`PatchBins` はまだ AVX2 の `Rotate` を使い、位置の写し（`_position`・`_positionStamp`）をカーネルと共有している（同じビットなので安全。A-2 で `KMath.RotateAdd` に寄せる）。`AxisRange` の `Func<int, float>` は使えない |
+| A-3 | `Give`・`Hold`・`Resistance`・`Area`・`Commonest`・`OutwardNormal` | `Area` の `HashSet<(int, int)>` → 格子の印（番号の印の配列）か、並べて数える（数だけが要る: 順に依らない）。材料の値（`Palette[..].MechanicsOrDefault`）は材質ごとの表（`float[]`）にして渡す |
+| A-4 | `Run` の逐次の部分（エネルギーの引き算・`CutInto`・`Separate`・`PushOutDepth`・`Push`・`CrushBeneath`）を 1 つのカーネルに | `CutInto` の `Grid.Wear` は格子（材質・体力・面・染み・残りの数・変化の記録）を変える: カーネルは材質・体力の配列を直接書き、削ったセルの出来事の列を出す。CPU は戻ってから `VoxelGrid` の残りの数・変化の記録・`RemovedVoxel` の列を出来事から作る（`VoxelGrid` に「出来事から写す」入口を足す）。`Pose(k)` は `Quaternion.CreateFromAxisAngle`（sin・cos は GPU で一致しない）なので、**標本ごとの姿勢の表を CPU で作って渡す**。速度・位置の変更（`Apply`）は体の状態の写しを持ってカーネルの中で変え、最後に CPU が Bepu へ書く。`EffectiveMass`・`BlowMass` の関節の木の有効質量は、前もって CPU で慣性を引いて渡す |
+| A-5 | `Resolve` と `BoxingGame.Weapons.cs` の 1 歩の組の繰り返し | 組ごとに体の状態・質量が変わり、次の組がそれを見る。`UpdateMass`（質量・重心・慣性の当てはめ）は削れるたびに起きるので、カーネルの形（足す順を今と同じに）にする。**脱出口**: 折れ（`Snap`・`Bend`）・体が分かれる・剛体の作り直し・Bepu に触る処理が要る組で止め、そこまでの結果と「どの組で止まったか」を返して CPU が続きを回す |
+| B | 1 歩の全部を 1 回の送信で（`Aigis.Compute`）、切り替え `--gpu-contact`（既定 CPU、GPU が無ければ CPU に落ちてログ） | A-5 まで済んでから。A-1 だけを GPU に回すと標本ごとに往復（30〜80 µs）が要り、CPU より遅い（今の `CudaContact.RunOverlaps` は一致を確かめるテストと測定の道）。§6.3 の詰めた形の見積もりでは重い歩が 3.9 → 0.75 ms |
+| C | 拳・蹴り・肘も同じ道へ | はめる物（グローブ）は武器の接触を通るので A-5 で一緒に入る |
+
+### 7.4 GPU の道が CPU とビット一致しなかったとき（2026-11-29、ユーザー「ずれてもパフォーマンスの向上とのバランスでは採用を検討したい」）
+
+- **段 A（CPU の新旧）のビット一致は必須のまま**（CPU の道が試合の定義）。
+- 段 B で GPU と CPU がずれても止めずに続け、採否の材料を出す: (1) 最初にずれる歩・組・量と原因、(2) GPU の道どうしの再現性（同じ GPU で 2 回・手元 3060 Ti と tower32 4060）— 同じ GPU で毎回同じなら「道ごとの決定性」は保てる、(3) 結果の分布が同じか（同じ組み合わせ・種 20 前後で、CPU と GPU の勝敗・KO の割合・削れたセルの量・首や腕が落ちる割合を区間つきで比べる）、(4) 速さ（perf の表）。
+- 採るときの形の案: 記録（.mrrep）に当たりの道（CPU / GPU と装置名）を持たせ、**同じ道でだけ完全再現を保証**する。テストの決定性（`ReplayTests` など）は CPU の道、GPU の道は「同じ GPU で 2 回回して同じ」の再現テスト（GPU の無い所は Inconclusive）。どの形でも §1.6 の例外として docs/DEBT.md に書く。
+- A-1 の時点ではずれは無い（触れたセルがビット単位で同じ）。

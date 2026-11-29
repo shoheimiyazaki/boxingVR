@@ -10,6 +10,7 @@ tests/MiniRing.Tests/     純関数テスト + ヘッドレス物理テスト + 
 
 依存の向き: `MiniRing.Vr / MiniRing.Desktop → MiniRing → Aigis.(Physics, Render, Player) → Aigis.Foundation`。
 Bepu の型は Aigis.Physics の外に出ない（Aigis の規約）。
+`src/Aigis.Compute → Aigis.Physics`: ボクセルの当たりのカーネル（`Aigis.Physics/Voxels/Kernels`、CPU はそれを直接呼ぶ）を ILGPU で CUDA へ回す道。ILGPU を参照するのはここだけ（plans/GPU_VOXEL_PLAN.md §7）。
 
 ## ライブのスレッドと状態の受け渡し
 
