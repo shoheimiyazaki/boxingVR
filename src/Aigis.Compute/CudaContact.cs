@@ -37,6 +37,54 @@ public readonly struct GpuGroup : IKGroup
     }
 
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
+
+    /// <summary>Warp shuffles within each warp, then the warps' sums through shared memory (a group of up to 32 warps).</summary>
+    public int ExclusiveSum(int value, out int total)
+    {
+        var sums = SharedMemory.Allocate<int>(32);
+        var lane = Warp.LaneIdx;
+        var warp = Warp.WarpIdx;
+        var warps = (Group.DimX + Warp.WarpSize - 1) / Warp.WarpSize;
+        var x = value;
+        for (var d = 1; d < Warp.WarpSize; d <<= 1)
+        {
+            var y = Warp.ShuffleUp(x, d);
+            if (lane >= d)
+            {
+                x += y;
+            }
+        }
+
+        if (lane == Warp.WarpSize - 1 || Group.IdxX == Group.DimX - 1)
+        {
+            sums[warp] = x;
+        }
+
+        Group.Barrier();
+        if (warp == 0)
+        {
+            var s = lane < warps ? sums[lane] : 0;
+            for (var d = 1; d < Warp.WarpSize; d <<= 1)
+            {
+                var y = Warp.ShuffleUp(s, d);
+                if (lane >= d)
+                {
+                    s += y;
+                }
+            }
+
+            if (lane < warps)
+            {
+                sums[lane] = s;
+            }
+        }
+
+        Group.Barrier();
+        var before = (warp > 0 ? sums[warp - 1] : 0) + x - value;
+        total = sums[warps - 1];
+        Group.Barrier(); // nobody overwrites the sums before every thread has read them
+        return before;
+    }
 }
 
 /// <summary>

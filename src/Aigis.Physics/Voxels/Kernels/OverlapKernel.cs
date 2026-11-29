@@ -155,8 +155,11 @@ public static class OverlapKernel
 
         g.Barrier();
 
-        // 2. The live bricks' slots into the bitset (one thread).
-        if (id == 0)
+        // 2. The live bricks' slots into the bitset. One thread sets the live bricks' bits straight away; a group marks every slot live or not
+        // brick by brick (a slot belongs to one brick: no two threads write it), then builds each word from its 64 marks (no two threads write a
+        // word). The same bits either way.
+        bool anyLive;
+        if (size == 1)
         {
             var any = 0;
             for (var b = 0; b < s.BrickCount; b++)
@@ -174,12 +177,41 @@ public static class OverlapKernel
                 }
             }
 
-            v.GroupCounts[size] = any;
+            anyLive = any != 0;
+        }
+        else
+        {
+            var any = 0;
+            for (var b = id; b < s.BrickCount; b += size)
+            {
+                var live = v.BrickLive[b];
+                any |= live;
+                for (var j = v.BrickStart[b]; j < v.BrickStart[b + 1]; j++)
+                {
+                    v.SlotField[v.BrickSlots[j]] = live; // the slot's mark (step 3 writes its field cell over it)
+                }
+            }
+
+            g.Barrier();
+            for (var w = id; w < words; w += size)
+            {
+                var bits = 0UL;
+                var end = Math.Min(s.CellCount, (w + 1) << 6);
+                for (var slot = w << 6; slot < end; slot++)
+                {
+                    if (v.SlotField[slot] != 0)
+                    {
+                        bits |= 1UL << (slot & 63);
+                    }
+                }
+
+                v.Live[w] = bits;
+            }
+
+            g.ExclusiveSum(any, out var anyTotal); // (its barriers also order the words' writes before step 3 reads them)
+            anyLive = anyTotal != 0;
         }
 
-        g.Barrier();
-        var anyLive = v.GroupCounts[size] != 0;
-        g.Barrier();
         if (!anyLive)
         {
             return Totals(ref v, g, cleared, tested, 0);
@@ -237,23 +269,8 @@ public static class OverlapKernel
 
         if (size > 1)
         {
-            v.GroupCounts[id] = n;
-            g.Barrier();
-            if (id == 0)
-            {
-                var sum = 0;
-                for (var t = 0; t < size; t++)
-                {
-                    var c = v.GroupCounts[t];
-                    v.GroupCounts[t] = sum;
-                    sum += c;
-                }
-
-                v.GroupCounts[size] = sum;
-            }
-
-            g.Barrier();
-            var at = v.GroupCounts[id];
+            // Each thread writes its hits from where the threads before it end (their counts summed in thread order).
+            var at = g.ExclusiveSum(n, out var total);
             for (var w = from; w < to; w++)
             {
                 for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
@@ -272,8 +289,7 @@ public static class OverlapKernel
             }
 
             g.Barrier();
-            n = v.GroupCounts[size];
-            g.Barrier();
+            n = total;
         }
 
         return Totals(ref v, g, cleared, tested, n);
@@ -293,25 +309,8 @@ public static class OverlapKernel
             return new Result { Count = count, Cleared = cleared, Tested = tested };
         }
 
-        // Two passes over the counts (cleared, then tested) through the group scratch.
-        v.GroupCounts[g.Id] = cleared;
-        g.Barrier();
-        var sumCleared = 0;
-        for (var t = 0; t < g.Size; t++)
-        {
-            sumCleared += v.GroupCounts[t];
-        }
-
-        g.Barrier();
-        v.GroupCounts[g.Id] = tested;
-        g.Barrier();
-        var sumTested = 0;
-        for (var t = 0; t < g.Size; t++)
-        {
-            sumTested += v.GroupCounts[t];
-        }
-
-        g.Barrier();
+        g.ExclusiveSum(cleared, out var sumCleared);
+        g.ExclusiveSum(tested, out var sumTested);
         return new Result { Count = count, Cleared = sumCleared, Tested = sumTested };
     }
 

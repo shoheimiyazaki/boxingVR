@@ -159,6 +159,7 @@ internal static class PerfCommand
         sb.AppendLine(inv, $"種 {string.Join(",", seeds)} × 最大 {seconds:0} 秒、{samples.Count} フレーム（1 フレーム = `Step(1/60)` = 240 Hz の 4 歩）。壁時計 {wallSeconds:0.0} s。物理 {Fighter.PhysicsVersion}・判断 {BoxerBot.LogicVersion}。");
         var plainText = plain.Count > 0 ? $" / 計測なし: {string.Join(" ", plain)}（{(plain.SequenceEqual(sums) ? "一致" : "**不一致**")}）" : string.Empty;
         sb.AppendLine(inv, $"チェックサム（計測あり）: {string.Join(" ", sums)}{plainText}");
+        sb.AppendLine(inv, $"当たりの道: {(Aigis.Physics.Voxels.VoxelContact.Device is { } device ? $"GPU（{device.Name}、--gpu-contact）" : "CPU")}。");
         sb.AppendLine();
         var totals = samples.Select(s => s.Total).Order().ToList();
         double Pct(List<double> v, double p) => v.Count == 0 ? 0 : v[Math.Min(v.Count - 1, (int)(v.Count * p))];

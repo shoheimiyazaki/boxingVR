@@ -271,6 +271,14 @@ public static class SetupKernel
         var lo = new KVec3(float.MaxValue, float.MaxValue, float.MaxValue);
         var hi = new KVec3(float.MinValue, float.MinValue, float.MinValue);
         var widenBow = new KVec3(bow, bow, bow);
+
+        // The met flags by rank (cell order), cleared; each filled cell belongs to one brick, so the bricks' threads set them without racing.
+        for (var r = g.Id; r < c.Cells; r += g.Size)
+        {
+            v.Met[r] = 0;
+        }
+
+        g.Barrier();
         for (var b = g.Id; b < c.Bricks; b += g.Size)
         {
             var centre = v.BrickCenter[b];
@@ -285,109 +293,99 @@ public static class SetupKernel
             }
 
             var slack = (bow - radius) - InsideSlack;
+            var (start, end) = (v.BrickStart[b], v.BrickStart[b] + v.BrickCount[b]);
             if (MathF.Abs(b0.X) <= half.X + slack && MathF.Abs(b0.Y) <= half.Y + slack && MathF.Abs(b0.Z) <= half.Z + slack)
             {
                 v.BrickState[b] = Whole;
+                for (var i = start; i < end; i++)
+                {
+                    v.Met[v.Rank[i]] = 1;
+                }
+
                 continue;
             }
 
-            // Its cells tested one by one; the ranks of those that meet are packed at the front of the brick's own stretch of Met.
-            var (start, end) = (v.BrickStart[b], v.BrickStart[b] + v.BrickCount[b]);
-            var met = 0;
+            // Its cells tested one by one.
             for (var i = start; i < end; i++)
             {
                 var cell = v.Center[i];
                 g.PathBox(c.Path, cell, out _, out var plo, out var phi);
                 if (Meets(half, plo, phi, bow))
                 {
-                    v.Met[start + met++] = v.Rank[i];
+                    v.Met[v.Rank[i]] = 1;
                     lo = KMath.Min(lo, KMath.Sub(plo, widenBow));
                     hi = KMath.Max(hi, KMath.Add(phi, widenBow));
                 }
             }
 
-            v.BrickState[b] = Tested + met;
+            v.BrickState[b] = Tested;
         }
 
+        // The reach box: min and max are a total order on the floats (signed zeros included), so the threads' parts combine in any order (here
+        // pairwise, halving the threads each round).
         v.ThreadLo[g.Id] = lo;
         v.ThreadHi[g.Id] = hi;
         g.Barrier();
-        var result = default(CandidateResult);
-        if (g.Id == 0)
+        for (var stride = 1; stride < g.Size; stride <<= 1)
         {
-            // The reach box: min and max are a total order on the floats (signed zeros included), so the threads' parts combine in any order.
-            lo = new KVec3(float.MaxValue, float.MaxValue, float.MaxValue);
-            hi = new KVec3(float.MinValue, float.MinValue, float.MinValue);
-            for (var t = 0; t < g.Size; t++)
+            if ((g.Id & ((stride << 1) - 1)) == 0 && g.Id + stride < g.Size)
             {
-                lo = KMath.Min(lo, v.ThreadLo[t]);
-                hi = KMath.Max(hi, v.ThreadHi[t]);
+                v.ThreadLo[g.Id] = KMath.Min(v.ThreadLo[g.Id], v.ThreadLo[g.Id + stride]);
+                v.ThreadHi[g.Id] = KMath.Max(v.ThreadHi[g.Id], v.ThreadHi[g.Id + stride]);
             }
 
-            // The cells met, as bits in cell order; the bricks taken whole, in brick order.
-            var words = (c.Cells + 63) >> 6;
-            for (var w = 0; w < words; w++)
+            g.Barrier();
+        }
+
+        // The cells met, in cell order: each thread takes a stretch of ranks and writes its cells from where the stretches before it end.
+        var chunk = (c.Cells + g.Size - 1) / g.Size;
+        var from = Math.Min(c.Cells, g.Id * chunk);
+        var to = Math.Min(c.Cells, from + chunk);
+        var mine = 0;
+        for (var r = from; r < to; r++)
+        {
+            mine += v.Met[r];
+        }
+
+        var at = g.ExclusiveSum(mine, out var found);
+        for (var r = from; r < to; r++)
+        {
+            if (v.Met[r] != 0)
             {
-                v.Found[w] = 0UL;
+                v.CellIndex[at] = v.RankIndex[r];
+                v.CellCenter[at] = v.RankCenter[r];
+                at++;
             }
+        }
 
-            var found = 0;
-            var lazy = 0;
-            for (var b = 0; b < c.Bricks; b++)
+        // The bricks taken whole, in brick order (the same way).
+        var brickChunk = (c.Bricks + g.Size - 1) / g.Size;
+        var brickFrom = Math.Min(c.Bricks, g.Id * brickChunk);
+        var brickTo = Math.Min(c.Bricks, brickFrom + brickChunk);
+        var whole = 0;
+        for (var b = brickFrom; b < brickTo; b++)
+        {
+            whole += v.BrickState[b] == Whole ? 1 : 0;
+        }
+
+        var lazyAt = g.ExclusiveSum(whole, out var lazy);
+        for (var b = brickFrom; b < brickTo; b++)
+        {
+            if (v.BrickState[b] == Whole)
             {
-                var state = v.BrickState[b];
-                var start = v.BrickStart[b];
-                if (state == Whole)
-                {
-                    var count = v.BrickCount[b];
-                    for (var i = start; i < start + count; i++)
-                    {
-                        var r = v.Rank[i];
-                        v.Found[r >> 6] = v.Found[r >> 6] | (1UL << (r & 63));
-                    }
-
-                    found += count;
-                    v.LazyStart[lazy] = start;
-                    v.LazyCount[lazy] = count;
-                    lazy++;
-                }
-                else if (state >= Tested)
-                {
-                    for (var j = start; j < start + state - Tested; j++)
-                    {
-                        var r = v.Met[j];
-                        v.Found[r >> 6] = v.Found[r >> 6] | (1UL << (r & 63));
-                    }
-
-                    found += state - Tested;
-                }
+                v.LazyStart[lazyAt] = v.BrickStart[b];
+                v.LazyCount[lazyAt] = v.BrickCount[b];
+                lazyAt++;
             }
-
-            var n = 0;
-            for (var w = 0; w < words; w++)
-            {
-                for (var bits = v.Found[w]; bits != 0; bits &= bits - 1)
-                {
-                    var r = (w * 64) + System.Numerics.BitOperations.TrailingZeroCount(bits);
-                    v.CellIndex[n] = v.RankIndex[r];
-                    v.CellCenter[n] = v.RankCenter[r];
-                    n++;
-                }
-            }
-
-            // Handed to every thread (they read it after the barrier).
-            v.Shared[0] = found;
-            v.Shared[1] = lazy;
-            v.ThreadLo[0] = lo;
-            v.ThreadHi[0] = hi;
         }
 
         g.Barrier();
-        result.Count = v.Shared[0];
-        result.Lazy = v.Shared[1];
+        var result = default(CandidateResult);
+        result.Count = found;
+        result.Lazy = lazy;
         result.ReachLo = v.ThreadLo[0];
         result.ReachHi = v.ThreadHi[0];
-        g.Barrier(); // nobody writes the shared slots again before every thread has read them
+        g.Barrier(); // nobody writes the reach box's slots again before every thread has read them
         return result;
     }
 

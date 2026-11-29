@@ -1,4 +1,5 @@
 ボット同士の対戦場。
+  （どのコマンドにも --gpu-contact を付けられる: 武器の組の列を GPU（CUDA）で解く。GPU が無ければ CPU で解き、理由を出す。docs/plans/GPU_VOXEL_PLAN.md §7 段 B-2）
   rosterleague [--wear id=glove,...] [--chars a,b,...] [--bouts N] [--seconds S] [--seed X] [--referee on|off] [--parallel N] [--set A=v,B=v [--ab on [--layered id]]] [--gameplan on|off|ab] [--matrix file.csv] [--out file.md]   名簿のキャラの総当たり（体格・距離の帯・打撃の表）
   weighin [--org ivf]   名簿の計量の表（体重・階級・王座とランキングの席。docs/ORGS.md）
   rankings --org ivf [--division id] [--seeds 1,2] [--rounds 5] [--break S] [--crown on|off] [--out standings.json] [--report f.md]   階級ごとの総当たりでランキングを決め直す（組み込みの記録なので、使うにはビルドし直す）

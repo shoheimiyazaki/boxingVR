@@ -32,6 +32,10 @@ if (args.Contains("--control") && Option("--control") is not ("classic" or "inte
 //   --speed <0.5|0.75|1>    最初の速さ（既定 0.75 倍）。遊んでいる間・再生中も 1 / 2 / 3 キーで 0.5 / 0.75 / 1.0 倍に切り替わる
 //   --menu-script <語,...>  メニューを決めた順に操作する（left/right/up/down/enter/back/wait/scroll-up/scroll-down。0.5 秒に 1 つ。画面の確かめ用）
 //   --wear <glove|none|knuckles|katar|gauntlet>  両コーナーが手にはめる物（既定 glove。--quick のときだけ。メニューからの試合は、はめる物・武器をキャラクターが決める）
+//   --gpu-contact           武器の組の列を GPU（CUDA）で解く（docs/plans/GPU_VOXEL_PLAN.md §7 段 B-2。GPU が無ければ CPU で解き、理由を出す）
+
+var gpuArgs = args;
+using var gpuContact = MiniRing.Arena.GpuContact.Take(ref gpuArgs);
 
 if (!HitSoundOption.TryParse(args, out var hitSounds, out var hitError))
 {

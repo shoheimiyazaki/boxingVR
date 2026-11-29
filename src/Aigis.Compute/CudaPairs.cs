@@ -199,7 +199,41 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         }
     }
 
+    private readonly List<ContactPairInput> _nearInputs = [];
+    private readonly List<int> _nearIndex = [];
+
+    /// <summary>The list without its far pairs (they miss before any cell is looked at), run on the device; the found pair's index in the whole list.</summary>
     private ContactDeviceResult RunLocked(IReadOnlyList<ContactPairInput> pairs, float[] poses, int poseFloats)
+    {
+        _nearInputs.Clear();
+        _nearIndex.Clear();
+        for (var i = 0; i < pairs.Count; i++)
+        {
+            if (pairs[i].Pair.Far == 0)
+            {
+                _nearInputs.Add(pairs[i]);
+                _nearIndex.Add(i);
+            }
+        }
+
+        if (_nearInputs.Count == 0)
+        {
+            var none = default(PairKernel.Found);
+            none.Index = -1;
+            return new ContactDeviceResult(none, [], false);
+        }
+
+        var result = RunNear(_nearInputs, poses, poseFloats);
+        var found = result.Found;
+        if (found.Index >= 0)
+        {
+            found.Index = _nearIndex[found.Index];
+        }
+
+        return result with { Found = found };
+    }
+
+    private ContactDeviceResult RunNear(List<ContactPairInput> pairs, float[] poses, int poseFloats)
     {
         var n = pairs.Count;
         if (_hostPairs.Length < n)
@@ -208,6 +242,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
             _hostSlots = new PairSlots[_hostPairs.Length];
         }
 
+        var traceStart = System.Diagnostics.Stopwatch.GetTimestamp();
         _scratch.Ensure(pairs);
         Place(pairs);
         if (_pairs.Length < n)
@@ -248,11 +283,19 @@ public sealed class CudaPairs : IContactDevice, IDisposable
                 Poses = _poses.View,
                 Scratch = _scratch.Views(),
             };
+            var kernelStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            _trace.Prepare += kernelStart - traceStart;
             _kernel(stream, new KernelConfig(1, CudaContact.GroupSize), source, from, _found.View);
             var found = new PairKernel.Found[1];
             _found.View.CopyToCPU(stream, found);
             stream.Synchronize();
             var f = found[0];
+            traceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            _trace.Kernel += traceStart - kernelStart;
+            _trace.Launches++;
+            _trace.Near += f.Near + f.Outcome.Near;
+            _trace.Samples += f.ScanSamples + f.Outcome.Blow.ScanSamples;
+            _trace.Candidates += f.Candidates + f.Outcome.Candidates;
             if (f.Index >= 0 && f.Outcome.Blow.Kind == RunKernel.Grow)
             {
                 // Nothing was written before the heightfield: grow its buffers and go on from that pair (its marks taken again).
@@ -261,12 +304,16 @@ public sealed class CudaPairs : IContactDevice, IDisposable
                 continue;
             }
 
-            return Finish(pairs, f);
+            _trace.Calls++;
+            _trace.Pairs += n;
+            var done = Finish(pairs, f);
+            _trace.Finish += System.Diagnostics.Stopwatch.GetTimestamp() - traceStart;
+            return done;
         }
     }
 
     /// <summary>A touch's aftermath on the device: its edits read back, and the two grids' cells copied back into the CPU's arrays (or, past the buffer of edits, the device's copies of the two grids thrown away).</summary>
-    private ContactDeviceResult Finish(IReadOnlyList<ContactPairInput> pairs, in PairKernel.Found f)
+    private ContactDeviceResult Finish(List<ContactPairInput> pairs, in PairKernel.Found f)
     {
         if (f.Index < 0 || f.Outcome.Blow.Kind is not (RunKernel.Struck or RunKernel.Rested))
         {
@@ -296,7 +343,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
     }
 
     /// <summary>Every near pair's grid data placed in the pools (uploaded where the device's copy is stale); the pools start over when full.</summary>
-    private void Place(IReadOnlyList<ContactPairInput> pairs)
+    private void Place(List<ContactPairInput> pairs)
     {
         for (var attempt = 0; ; attempt++)
         {
@@ -329,7 +376,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
     }
 
     /// <summary>The device's marks and capacities in the pairs from <paramref name="from"/> on (each takes as many marks as the CPU's would).</summary>
-    private void Mark(IReadOnlyList<ContactPairInput> pairs, int from)
+    private void Mark(List<ContactPairInput> pairs, int from)
     {
         for (var i = from; i < pairs.Count; i++)
         {
@@ -357,8 +404,24 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         }
     }
 
+    /// <summary>Where the device's time went (MINIRING_GPU_TRACE=1 prints it when the device is disposed): ticks preparing (sizes, pools, uploads), in the
+    /// kernel (launch to the result read back), finishing (edits and grids read back); calls, launches, pairs, near pairs, scanned samples, candidates.</summary>
+    private struct Trace
+    {
+        public long Prepare, Kernel, Finish, Calls, Launches, Pairs, Near, Samples, Candidates;
+    }
+
+    private Trace _trace;
+
     public void Dispose()
     {
+        if (Environment.GetEnvironmentVariable("MINIRING_GPU_TRACE") is "1")
+        {
+            var ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            var t = _trace;
+            Console.Error.WriteLine(FormattableString.Invariant($"gpu-contact: calls {t.Calls} launches {t.Launches} pairs {t.Pairs} near {t.Near} samples {t.Samples} candidates {t.Candidates}; prepare {t.Prepare * ms:0} ms, kernel {t.Kernel * ms:0} ms, finish {t.Finish * ms:0} ms"));
+        }
+
         _pools.Dispose();
         _scratch.Dispose();
         _found.Dispose();
