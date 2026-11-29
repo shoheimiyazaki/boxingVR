@@ -73,6 +73,8 @@ public sealed class HipVariantProbe
         ["spine45"] = FighterTuning.Default with { ShoulderJointHz = 8.937f },
         ["sh45"] = FighterTuning.Default with { SpineJointHz = 8.937f },
         ["spine60sh60"] = FighterTuning.Default with { SpineJointHz = 60f, ShoulderJointHz = 60f },
+        ["spine20"] = FighterTuning.Default with { SpineJointHz = 20f },
+        ["spine15"] = FighterTuning.Default with { SpineJointHz = 15f },
         ["elbow60"] = FighterTuning.Default with { ElbowHingeHz = 60f },
         ["elbow90"] = FighterTuning.Default with { ElbowHingeHz = 90f },
     };
@@ -167,6 +169,105 @@ public sealed class HipVariantProbe
                 $"PUNCH {name}: outside yaw on pelvis until the hit {blows.Average(b => b.OutsideOnRoot):0.000} N·m·s, above the pelvis {blows.Average(b => b.OutsideAboveRoot):0.0000}"));
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"M1 {name}: lift {lift / (steps / 240f) / (f.TotalMass * 9.81f):P1} torque {torque / steps:0.0} N·m | elbow gap before hit {g.BeforeHit * 1000f:0.0} mm, max {g.Max * 1000f:0.0} mm"));
+        }
+    }
+
+    /// <summary>細い体（太さ 0.6）が構えて立つだけの胸の傾き・骨盤と胸と腹の回る速さ（UprightBalanceTests と同じ測り方）を、背骨・肩の固さごとに。</summary>
+    [TestMethod]
+    public void ThinStand()
+    {
+        foreach (var (spine, shoulder) in new[] { (8.937f, 8.937f), (8.937f, 45f), (20f, 45f), (30f, 45f), (45f, 8.937f), (45f, 45f), (60f, 60f) })
+        {
+            foreach (var muscle in ThinMuscles)
+            {
+                using var world = new Aigis.Physics.PhysicsWorld();
+                world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+                var f = Fighter.Spawn(world, FighterTuning.Default with { Build = new BodyBuild(1f, 1f, 1f, muscle), SpineJointHz = spine, ShoulderJointHz = shoulder }, "f", Vector3.Zero, 0f);
+                var cmd = new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false),
+                    new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
+                var (tilt, pelvis, chest, abdomen, n) = (0f, 0f, 0f, 0f, 0);
+                for (var i = 0; i < 240 * 4; i++)
+                {
+                    f.ApplyControl(cmd, 1f / 240f);
+                    world.Step(1f / 240f);
+                    if (i >= 480)
+                    {
+                        var up = Vector3.Transform(Vector3.UnitY, world.GetState(f.Parts.Chest).Orientation);
+                        tilt += MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * 180f / MathF.PI;
+                        pelvis += world.GetState(f.Parts.Pelvis).AngularVelocity.LengthSquared();
+                        chest += world.GetState(f.Parts.Chest).AngularVelocity.LengthSquared();
+                        abdomen += world.GetState(f.Parts.Abdomen!.Value).AngularVelocity.LengthSquared();
+                        n++;
+                    }
+                }
+
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"THIN spine {spine:0} shoulder {shoulder:0} muscle {muscle}: tilt {tilt / n:0.0} deg, spin pelvis {MathF.Sqrt(pelvis / n):0.00} abdomen {MathF.Sqrt(abdomen / n):0.00} chest {MathF.Sqrt(chest / n):0.00} rad/s, state {f.State}"));
+            }
+        }
+    }
+
+    private static readonly float[] ThinMuscles = [1f, 0.75f, 0.6f];
+
+    [TestMethod]
+    public void ThinKnobs()
+    {
+        var d = FighterTuning.Default;
+        var knobs = new (string Name, FighterTuning Tuning)[]
+        {
+            ("now", d),
+            ("kd1.5", d with { UprightKd = d.UprightKd * 1.5f }),
+            ("kd2", d with { UprightKd = d.UprightKd * 2f }),
+            ("kp0.7", d with { UprightKp = d.UprightKp * 0.7f }),
+            ("trunk0.5", d with { TrunkRotatorTorque = d.TrunkRotatorTorque * 0.5f }),
+            ("accel0.5", d with { MaxUprightAccel = d.MaxUprightAccel * 0.5f }),
+        };
+        foreach (var (name, tuning) in knobs)
+        {
+            using var world = new Aigis.Physics.PhysicsWorld();
+            world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+            var f = Fighter.Spawn(world, tuning with { Build = new BodyBuild(1f, 1f, 1f, 0.6f) }, "f", Vector3.Zero, 0f);
+            var cmd = new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false),
+                new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
+            var (tilt, pelvis, n) = (0f, 0f, 0);
+            for (var i = 0; i < 240 * 4; i++)
+            {
+                f.ApplyControl(cmd, 1f / 240f);
+                world.Step(1f / 240f);
+                if (i >= 480)
+                {
+                    var up = Vector3.Transform(Vector3.UnitY, world.GetState(f.Parts.Chest).Orientation);
+                    tilt += MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * 180f / MathF.PI;
+                    pelvis += world.GetState(f.Parts.Pelvis).AngularVelocity.LengthSquared();
+                    n++;
+                }
+            }
+
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"KNOB {name}: tilt {tilt / n:0.0} pelvis spin {MathF.Sqrt(pelvis / n):0.00}"));
+        }
+    }
+
+    [TestMethod]
+    public void ThinTrace()
+    {
+        using var world = new Aigis.Physics.PhysicsWorld();
+        world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+        var f = Fighter.Spawn(world, FighterTuning.Default with { Build = new BodyBuild(1f, 1f, 1f, 0.6f) }, "f", Vector3.Zero, 0f);
+        var cmd = new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false),
+            new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
+        Console.WriteLine($"inertia pelvis {world.GetLocalInertiaDiagonal(f.Parts.Pelvis)} abdomen {world.GetLocalInertiaDiagonal(f.Parts.Abdomen!.Value)} chest {world.GetLocalInertiaDiagonal(f.Parts.Chest)} masses {world.GetMass(f.Parts.Pelvis):0.00} {world.GetMass(f.Parts.Abdomen!.Value):0.00} {world.GetMass(f.Parts.Chest):0.00}");
+        for (var i = 0; i < 240 * 3; i++)
+        {
+            f.ApplyControl(cmd, 1f / 240f);
+            world.Step(1f / 240f);
+            if (i is (>= 60 and < 140) or (>= 700))
+            {
+                var p = world.GetState(f.Parts.Pelvis).AngularVelocity;
+                var a = world.GetState(f.Parts.Abdomen!.Value).AngularVelocity;
+                var c = world.GetState(f.Parts.Chest).AngularVelocity;
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"TR {i} P ({p.X:0.00},{p.Y:0.00},{p.Z:0.00}) A ({a.X:0.00},{a.Y:0.00},{a.Z:0.00}) C ({c.X:0.00},{c.Y:0.00},{c.Z:0.00}) rootT {f.OutsideTorqueOnRoot.X * 240:0.0},{f.OutsideTorqueOnRoot.Y * 240:0.0},{f.OutsideTorqueOnRoot.Z * 240:0.0}"));
+            }
         }
     }
 
