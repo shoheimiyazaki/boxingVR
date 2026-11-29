@@ -224,6 +224,17 @@ vfc2 の残りの山（長剣が胴へ深く入る歩: 1 歩 45 標本 × 候補
 
 （少し重くなったのは、触れない掃きでもカーネルの前の準備（体の写し・印の予約・口の組み立て・全標本の姿勢の表）を払うようになった分。SweepSetup は変わらない。段 B では準備ごと GPU へ移るので CPU の準備は消える。）
 
+### 7.2f 段 A-5 の 4（済、2026-11-29）: 掃きのセルの準備（`SetupKernel`）と組の列（`ResolveFirst`）
+
+- `SetupKernel`（`Kernels/SetupKernel.cs`）: `Fill`（格子の埋まったセルを 8 角の箱ごとに: 前の `FilledCells`。辞書の代わりに箱の格子の番号表、格子の版が変わったときだけ作り直す）・`Candidates`（掃きで場の箱に近づける探りのセル: 箱の球で飛ばす → 丸ごと取る箱 → セルごとに 4 つの姿勢の箱。セルの判定は群、番号の順のビットへの書き込みと並べ直しは 0 番、到達の箱はスレッドごとの最小・最大を 0 番が合わせる: 最小・最大は符号つきの 0 を含めて全順序なので順に依らない）・`Bricks`（候補を 4 角の箱に: 前の `BuildBricks`）・`MayTouch`（球の振り分け）。丸ごと取った箱は `RunKernel` の遅延の到達の配列へ直接書く（前の `LazyBricks` の写しは無くなった）。
+- **姿勢は CPU のまま**: `Relative`（行列の逆と分解）・回りの角（atan2）・標本の姿勢（sin・cos）・`Far`（3 つの姿勢の箱）は組ごとに数十の浮動小数で、GPU では一致しない関数を使う。段 A-4 の姿勢の表と同じく、CPU が作ってカーネルへ渡す（指示の「`Relative` をカーネルへ」は採らなかった: 組ごとに sin・cos を CPU で出すことは変わらないので、行列の分解だけを写しても往復は減らない）。`VoxelDistance` も格子ごとのキャッシュ（ほとんど作り直さない）なので CPU が作り、段 B では版が変わったときだけ送る。
+- `IKGroup.RotateAdd`: CPU の群はライブラリの `Vector3.Transform`（SIMD）を、GPU と試験の群はスカラーの `KMath.RotateAdd` を使う（ビット単位で同じ: `ContactKernelTests`）。候補・重なり・面の熱い回転に使い、段 A-1 で AVX2 をやめて重くなった分も取り戻した。
+- `VoxelContact.ResolveFirst(List<Pair>, from)`: 組の列を順に解き、最初に触れた組で止まって番号と結果を返す。触れない組は何も書き換えない（`RunKernelPath` の Missed は衝撃・移動を書く前に戻る）ので、`BoxingGame.Weapons.cs` の武器どうしの組と武器 × 部位の組は「列を作る（振り分け・押す力・`MayTouch` を今の状態で）→ 最初の触れまで解く → 後始末（`Clash`・`Cut`）→ 続きを作り直す」に。触れた部位の残りの格子は、その部位を見始めたときの判断（歩の前の姿勢・押した印）のまま続ける。生成時の重なりの印（`_spawnOverlaps`）は前は振り分けの中で消していたので、問い合わせ（`SpawnHeld`）と「その部位まで解き終えたら消す」に分けた（作り直しで 2 度見ても同じ）。今の CPU では `ResolveFirst` の中身は `Resolve` の `for`。関節のつなぎ・蹴り・肘・拳は前のまま `Resolve` を 1 組ずつ。
+- テスト: `SetupKernelTests`（前の `FilledCells`・`Candidates`・`BuildBricks` の写しと、群 1・3・8 で配列・並び・到達の箱がビット単位で同じ、全スレッドが同じ結果を返す。`MayTouch` は 20 万組で前の式と同じ）、`VoxelShortcutTests`（参照の道の試合と同じ）、`ContactKernelGpuTests`（CUDA、RTX 3060 Ti）。
+- **チェックサム（A-5 の 1〜3 と同じ）**: katana 種 1 `94f0dd0354d674d4`・vfc2 種 1 `70a3458845d71eac`・royale 種 1 `6fcbaec2f30a45f6`（手元と tower32）。
+
+PERF_TABLE_HERE
+
 ### 7.3 残り（次の作業者へ: この順で、各段でチェックサム 3 場面の一致・全テスト・perf ±10 % を確かめてコミット）
 
 | 段 | 何を | 注意 |
@@ -232,8 +243,9 @@ vfc2 の残りの山（長剣が胴へ深く入る歩: 1 歩 45 標本 × 候補
 | ~~A-3~~ | 済（§7.2c） | |
 | ~~A-4~~ | 済（§7.2d） | |
 | ~~A-5 の 1〜3~~ | 済（§7.2e） | |
-| A-5 の 4 | `Resolve` と `BoxingGame.Weapons.cs` の 1 歩の組の繰り返し | §7.2e の「残り」を読む。組ごとに体の状態・質量が変わり、次の組がそれを見る。**勧める形**: 触れない組（ほとんど）は副作用が無い（キャッシュと印だけ）ので、1 本の武器の組の列（格子 × 部位）をカーネルで順に回し、**最初に触れた組で止めて CPU に返す**（その組の後始末: `Cut`・`Clash`・`Snap`・`Bend`・`UpdateMass`・Bepu への書き込みは CPU）。CPU は続きの組からカーネルを再開する。これで触れた組の後の挙動は今と同じ順になる。先に要るもの: 掃きの準備（`Sweep` の構築: `Relative` の行列の逆と分解・`Far`・`Candidates`・`BuildBricks`・`FilledCells`・`VoxelDistance`）をカーネルの形へ（今は CPU。重い: SweepSetup は RunCut と同じくらい）。`Relative` は `Matrix4x4.Invert`・`Decompose` を使うので、.NET の式をそのまま写すか、四元数の式に置き換えてビット一致を確かめる。`MayTouch`（球の振り分け）もカーネルへ |
-| B | 1 歩の全部を 1 回の送信で（`Aigis.Compute`）、切り替え `--gpu-contact`（既定 CPU、GPU が無ければ CPU に落ちてログ） | A-5 まで済んでから。A-1 だけを GPU に回すと標本ごとに往復（30〜80 µs）が要り、CPU より遅い（今の `CudaContact.RunOverlaps` は一致を確かめるテストと測定の道）。§6.3 の詰めた形の見積もりでは重い歩が 3.9 → 0.75 ms |
+| ~~A-5 の 4~~ | 済（§7.2f）: 掃きのセルの準備のカーネル（`SetupKernel`）と、組の列を最初の触れまで解く口（`VoxelContact.ResolveFirst`） | 組の列の繰り返しそのものは CPU の `for`（中身は今の `Resolve`）。カーネルの形の繰り返しは段 B の B-1 で、格子の溜め場と一緒に作る |
+| B-1 | 格子の溜め場と、組の列のカーネル | 組ごとに格子（材質・体力・染み・距離場・埋まったセルの箱分け）が違うので、1 回の送信で回すには、全部の格子を GPU の大きな配列に置き、組ごとに先頭の位置で引く口（`OffsetKView<T>`: 配列の口 + 先頭）が要る。格子は形が変わった（版が進んだ）ときだけ送り直す。組ごとの定数（`SetupKernel.CandidateConsts`・`RunKernel.Consts` の姿勢・体の写し・印の基）は CPU が組の列の分だけ並べる（姿勢は CPU: atan2・sin・cos・行列の逆と分解は GPU で一致しない）。カーネルの 1 組の中身は `SetupKernel.Candidates` → `Bricks` → `RunKernel.Blow`（触れたら抜けて、組の番号と結果を返す）。CPU の道は同じカーネルを `CpuGroup` で呼び、チェックサム不変を確かめる |
+| B-2 | `--gpu-contact`（既定 CPU、GPU が無ければ CPU に落ちてログ）で `ResolveFirst` を GPU へ | 触れた組の後始末（格子の書き換えの写し・Bepu への書き込み・`UpdateMass`・`Snap`・`Bend`・`Cut`・`Clash`）は CPU。続きは同じ列の次の組から（`from`）。§6.3 の詰めた形の見積もりでは重い歩が 3.9 → 0.75 ms。ずれたら §7.4 |
 | C | 拳・蹴り・肘も同じ道へ | はめる物（グローブ）は武器の接触を通るので A-5 で一緒に入る |
 
 ### 7.4 GPU の道が CPU とビット一致しなかったとき（2026-11-29、ユーザー「ずれてもパフォーマンスの向上とのバランスでは採用を検討したい」）

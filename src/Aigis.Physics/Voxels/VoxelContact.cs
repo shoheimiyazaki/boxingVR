@@ -1260,14 +1260,17 @@ public static class VoxelContact
             {
                 Half = KVec3.From(_field.Grid.HalfExtents + new Vector3(MaxCell(_field.Grid) + MaxCell(_probe.Grid))),
                 Bow = bow,
-                Q0 = KQuat.From(q0),
-                Q1 = KQuat.From(q1),
-                Q2 = KQuat.From(q2),
-                Q3 = KQuat.From(q3),
-                T0 = KVec3.From(t0),
-                T1 = KVec3.From(t1),
-                T2 = KVec3.From(t2),
-                T3 = KVec3.From(t3),
+                Path = new KPath4
+                {
+                    Q0 = KQuat.From(q0),
+                    Q1 = KQuat.From(q1),
+                    Q2 = KQuat.From(q2),
+                    Q3 = KQuat.From(q3),
+                    T0 = KVec3.From(t0),
+                    T1 = KVec3.From(t1),
+                    T2 = KVec3.From(t2),
+                    T3 = KVec3.From(t3),
+                },
                 Bricks = all.Bricks,
                 Cells = all.Count,
             };

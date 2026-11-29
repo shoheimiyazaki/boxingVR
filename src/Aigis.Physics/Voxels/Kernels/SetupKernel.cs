@@ -209,8 +209,7 @@ public static class SetupKernel
     {
         public KVec3 Half;
         public float Bow;
-        public KQuat Q0, Q1, Q2, Q3;
-        public KVec3 T0, T1, T2, T3;
+        public KPath4 Path;
         public int Bricks, Cells;
     }
 
@@ -226,8 +225,9 @@ public static class SetupKernel
         public TV BrickCenter, Center, RankCenter;
         public TF BrickRadius;
 
-        /// <summary>Scratch: each brick's verdict (0 misses, 1 taken whole, 2 its cells tested), each brick-ordered cell's (1 meets), the cells
-        /// met as bits in cell order, each thread's part of the reach box.</summary>
+        /// <summary>Scratch: each brick's verdict (<see cref="Missed"/>, <see cref="Whole"/>, or <see cref="Tested"/> + how many of its cells met),
+        /// the met cells' ranks packed at the front of each tested brick's stretch (brick order, as long as the filled set), the cells met as bits in
+        /// cell order, each thread's part of the reach box.</summary>
         public TI BrickState, Met;
         public TU Found;
         public TV ThreadLo, ThreadHi;
@@ -240,6 +240,10 @@ public static class SetupKernel
         /// <summary>Scratch (2 ints): thread 0 hands the count and the bricks taken whole to the group (the reach box goes in <see cref="ThreadLo"/>[0], <see cref="ThreadHi"/>[0]).</summary>
         public TI Shared;
     }
+
+    /// <summary>A brick's verdict in <see cref="CandidateViews{TI,TF,TV,TU}.BrickState"/>: its sphere's path misses the box, it is taken whole, or its
+    /// cells were tested (plus how many met).</summary>
+    public const int Missed = -2, Whole = -1, Tested = 0;
 
     /// <summary>What <see cref="Candidates"/> found: how many cells, how many bricks were taken whole, the box (field frame) the tested cells sweep through.</summary>
     public struct CandidateResult
@@ -271,47 +275,38 @@ public static class SetupKernel
         {
             var centre = v.BrickCenter[b];
             var radius = v.BrickRadius[b];
-            var b0 = g.RotateAdd(c.Q0, centre, c.T0);
-            var b1 = g.RotateAdd(c.Q1, centre, c.T1);
-            var b2 = g.RotateAdd(c.Q2, centre, c.T2);
-            var b3 = g.RotateAdd(c.Q3, centre, c.T3);
-            var blo = KMath.Min(KMath.Min(KMath.Min(KMath.Min(new KVec3(float.MaxValue, float.MaxValue, float.MaxValue), b0), b1), b2), b3);
-            var bhi = KMath.Max(KMath.Max(KMath.Max(KMath.Max(new KVec3(float.MinValue, float.MinValue, float.MinValue), b0), b1), b2), b3);
+            // The brick's box: the least and greatest of its four positions (the old running min and max from ±float.MaxValue gives the same
+            // verdicts: min and max only pick, and ±float.MaxValue only differs from an infinite corner, which fails the test either way).
+            g.PathBox(c.Path, centre, out var b0, out var blo, out var bhi);
             if (!Meets(half, blo, bhi, bow + radius))
             {
-                v.BrickState[b] = 0;
+                v.BrickState[b] = Missed;
                 continue;
             }
 
             var slack = (bow - radius) - InsideSlack;
             if (MathF.Abs(b0.X) <= half.X + slack && MathF.Abs(b0.Y) <= half.Y + slack && MathF.Abs(b0.Z) <= half.Z + slack)
             {
-                v.BrickState[b] = 1;
+                v.BrickState[b] = Whole;
                 continue;
             }
 
-            v.BrickState[b] = 2;
-            var end = v.BrickStart[b] + v.BrickCount[b];
-            for (var i = v.BrickStart[b]; i < end; i++)
+            // Its cells tested one by one; the ranks of those that meet are packed at the front of the brick's own stretch of Met.
+            var (start, end) = (v.BrickStart[b], v.BrickStart[b] + v.BrickCount[b]);
+            var met = 0;
+            for (var i = start; i < end; i++)
             {
                 var cell = v.Center[i];
-                var p0 = g.RotateAdd(c.Q0, cell, c.T0);
-                var p1 = g.RotateAdd(c.Q1, cell, c.T1);
-                var p2 = g.RotateAdd(c.Q2, cell, c.T2);
-                var p3 = g.RotateAdd(c.Q3, cell, c.T3);
-                var plo = KMath.Min(KMath.Min(p0, p1), KMath.Min(p2, p3));
-                var phi = KMath.Max(KMath.Max(p0, p1), KMath.Max(p2, p3));
+                g.PathBox(c.Path, cell, out _, out var plo, out var phi);
                 if (Meets(half, plo, phi, bow))
                 {
-                    v.Met[i] = 1;
+                    v.Met[start + met++] = v.Rank[i];
                     lo = KMath.Min(lo, KMath.Sub(plo, widenBow));
                     hi = KMath.Max(hi, KMath.Add(phi, widenBow));
                 }
-                else
-                {
-                    v.Met[i] = 0;
-                }
             }
+
+            v.BrickState[b] = Tested + met;
         }
 
         v.ThreadLo[g.Id] = lo;
@@ -341,27 +336,30 @@ public static class SetupKernel
             for (var b = 0; b < c.Bricks; b++)
             {
                 var state = v.BrickState[b];
-                if (state == 0)
+                var start = v.BrickStart[b];
+                if (state == Whole)
                 {
-                    continue;
-                }
-
-                var (start, end) = (v.BrickStart[b], v.BrickStart[b] + v.BrickCount[b]);
-                for (var i = start; i < end; i++)
-                {
-                    if (state == 1 || v.Met[i] != 0)
+                    var count = v.BrickCount[b];
+                    for (var i = start; i < start + count; i++)
                     {
                         var r = v.Rank[i];
                         v.Found[r >> 6] = v.Found[r >> 6] | (1UL << (r & 63));
-                        found++;
                     }
-                }
 
-                if (state == 1)
-                {
+                    found += count;
                     v.LazyStart[lazy] = start;
-                    v.LazyCount[lazy] = end - start;
+                    v.LazyCount[lazy] = count;
                     lazy++;
+                }
+                else if (state >= Tested)
+                {
+                    for (var j = start; j < start + state - Tested; j++)
+                    {
+                        var r = v.Met[j];
+                        v.Found[r >> 6] = v.Found[r >> 6] | (1UL << (r & 63));
+                    }
+
+                    found += state - Tested;
                 }
             }
 

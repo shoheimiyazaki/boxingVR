@@ -129,7 +129,7 @@ public static class OverlapKernel
                 continue;
             }
 
-            var middle = g.RotateAdd(sample.Q, v.BrickCenter[b], sample.T);
+            var middle = KMath.RotateAdd(sample.Q, v.BrickCenter[b], sample.T);
             var reach = v.BrickRadius[b];
             if (MathF.Abs(middle.X) - reach > field.Hx || MathF.Abs(middle.Y) - reach > field.Hy || MathF.Abs(middle.Z) - reach > field.Hz
                 || OutsideOccupied(s, middle, reach))
@@ -201,7 +201,7 @@ public static class OverlapKernel
                     KVec3 p;
                     if (v.PositionStamp[i] != sample.Stamp)
                     {
-                        p = g.RotateAdd(sample.Q, v.CellCenter[i], sample.T);
+                        p = KMath.RotateAdd(sample.Q, v.CellCenter[i], sample.T);
                         v.Position[i] = p;
                         v.PositionStamp[i] = sample.Stamp;
                     }

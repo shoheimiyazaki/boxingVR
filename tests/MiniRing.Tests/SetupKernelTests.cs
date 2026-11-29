@@ -48,6 +48,37 @@ public sealed class SetupKernelTests
         }
     }
 
+    /// <summary>The CPU group's path box (the library's SIMD calls) is the scalar one the GPU runs (<see cref="KMath.PathBox"/>), bit for bit, and both are
+    /// the four <c>Vector3.Transform</c> + translation and the min / max they replaced.</summary>
+    [TestMethod]
+    public void PathBoxIsTheLibraryOnBothDevices()
+    {
+        var rng = new Random(9);
+        float U() => ((float)rng.NextDouble() - 0.5f) * 3f;
+        Quaternion Q() => Quaternion.Normalize(new Quaternion(U(), U(), U(), U()));
+        for (var n = 0; n < 200_000; n++)
+        {
+            var (q0, q1, q2, q3) = (Q(), Q(), Q(), Q());
+            var (t0, t1, t2, t3) = (new Vector3(U(), U(), U()), new Vector3(U(), U(), U()), new Vector3(U(), U(), U()), new Vector3(U(), U(), U()));
+            var c = new Vector3(U(), U(), n % 7 == 0 ? -0f : U());
+            var path = new KPath4
+            {
+                Q0 = KQuat.From(q0), Q1 = KQuat.From(q1), Q2 = KQuat.From(q2), Q3 = KQuat.From(q3),
+                T0 = KVec3.From(t0), T1 = KVec3.From(t1), T2 = KVec3.From(t2), T3 = KVec3.From(t3),
+            };
+            default(CpuGroup).PathBox(path, KVec3.From(c), out var first, out var lo, out var hi);
+            KMath.PathBox(path, KVec3.From(c), out var sFirst, out var sLo, out var sHi);
+            var (p0, p1, p2, p3) = (Vector3.Transform(c, q0) + t0, Vector3.Transform(c, q1) + t1, Vector3.Transform(c, q2) + t2, Vector3.Transform(c, q3) + t3);
+            var (oLo, oHi) = (Vector3.Min(Vector3.Min(p0, p1), Vector3.Min(p2, p3)), Vector3.Max(Vector3.Max(p0, p1), Vector3.Max(p2, p3)));
+            Assert.AreEqual(Bits(p0), Bits(first));
+            Assert.AreEqual(Bits(oLo), Bits(lo));
+            Assert.AreEqual(Bits(oHi), Bits(hi));
+            Assert.AreEqual(Bits(first), Bits(sFirst));
+            Assert.AreEqual(Bits(lo), Bits(sLo));
+            Assert.AreEqual(Bits(hi), Bits(sHi));
+        }
+    }
+
     /// <summary>The filled set, from the kernel on 1, 3 and 8 threads, is VoxelContact's FilledCells (copied here) array for array, bit for bit.</summary>
     [TestMethod]
     public void FillIsTheFilledSetItReplacedWhateverTheGroupSize()
@@ -176,14 +207,17 @@ public sealed class SetupKernelTests
         {
             Half = KVec3.From(half),
             Bow = bow,
-            Q0 = KQuat.From(poses[0].Q),
-            Q1 = KQuat.From(poses[1].Q),
-            Q2 = KQuat.From(poses[2].Q),
-            Q3 = KQuat.From(poses[3].Q),
-            T0 = KVec3.From(poses[0].T),
-            T1 = KVec3.From(poses[1].T),
-            T2 = KVec3.From(poses[2].T),
-            T3 = KVec3.From(poses[3].T),
+            Path = new KPath4
+            {
+                Q0 = KQuat.From(poses[0].Q),
+                Q1 = KQuat.From(poses[1].Q),
+                Q2 = KQuat.From(poses[2].Q),
+                Q3 = KQuat.From(poses[3].Q),
+                T0 = KVec3.From(poses[0].T),
+                T1 = KVec3.From(poses[1].T),
+                T2 = KVec3.From(poses[2].T),
+                T3 = KVec3.From(poses[3].T),
+            },
             Bricks = all.Bricks,
             Cells = count,
         };
@@ -460,6 +494,6 @@ public sealed class SetupKernelTests
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
 
-        public KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t) => KMath.RotateAdd(q, v, t);
+        public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
     }
 }

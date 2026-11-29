@@ -36,7 +36,7 @@ public readonly struct GpuGroup : IKGroup
         return r;
     }
 
-    public KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t) => KMath.RotateAdd(q, v, t);
+    public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
 }
 
 /// <summary>

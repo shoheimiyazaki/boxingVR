@@ -322,7 +322,7 @@ public static class PatchKernel
         // 1. Bricks: a brick whose sphere reaches no bin of the field's face holds no cell that lands on one.
         for (var b = id; b < c.BrickCount; b += size)
         {
-            var middle = g.RotateAdd(sample.Q, v.BrickCenter[b], sample.T);
+            var middle = KMath.RotateAdd(sample.Q, v.BrickCenter[b], sample.T);
             var span = v.BrickRadius[b];
             var mu = KMath.Dot(middle, f.U);
             var mw = KMath.Dot(middle, f.W);
@@ -376,7 +376,7 @@ public static class PatchKernel
                     KVec3 p;
                     if (v.PositionStamp[i] != sample.Stamp)
                     {
-                        p = g.RotateAdd(sample.Q, v.CellCenter[i], sample.T);
+                        p = KMath.RotateAdd(sample.Q, v.CellCenter[i], sample.T);
                         v.Position[i] = p;
                         v.PositionStamp[i] = sample.Stamp;
                     }
