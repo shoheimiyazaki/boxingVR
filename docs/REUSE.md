@@ -59,11 +59,11 @@ Aigis の CLAUDE.md の規約「別のゲームを作るならリポジトリを
 | `src/Aigis.Render/PixelFont.cs`（新規） | ドットのフォント（TrueType の cmap 4/12・hmtx を読む・字形を 1 ビットで描いてキャッシュ・無い字は OS のフォントで同じ格子に） |
 | `src/Aigis.Render/ScreenText.cs` | `ScreenTextDraw` に任意の `Font`（`TextFont.System` が既定）、`ScreenText.PixelFont`、整数倍・整数の画素に乗せるドットの描き方、`MeasurePixelWidth` の `font`・`RenderedHeight`。既定の経路（OS のフォント）は変えない |
 
-## ILGPU（GPU の試作の道具だけ）
+## ILGPU（GPU の当たりの道）
 
 | 元 | 扱い |
 |---|---|
-| [ILGPU](https://github.com/m4rs-mt/ILGPU) 1.5.3（NuGet `ILGPU`、2025-07-12 公開。C# のカーネルを CUDA の PTX・OpenCL・CPU で回す JIT）。ライセンスは University of Illinois/NCSA Open Source License（MIT・BSD 系: 著作権の表示と免責を残せば、改変・再配布・組み込みは自由）。依存は System.Collections.Immutable などの .NET の標準のパッケージだけ | `tools/gpu-probe`（ソリューションの外の測る道具）だけが参照する。試合・エンジンのプロジェクトには入れていない。PTX の掛け算・足し算に丸めの指定が無く ptxas が融合積和にまとめるので、読み込む前に `.rn` を付ける書き換えをする（`tools/gpu-probe/ExactPtx.cs`、ILGPU 本体は改変しない）。docs/plans/GPU_VOXEL_PLAN.md §6 |
+| [ILGPU](https://github.com/m4rs-mt/ILGPU) 1.5.3（NuGet `ILGPU`、2025-07-12 公開。C# のカーネルを CUDA の PTX・OpenCL・CPU で回す JIT）。ライセンスは University of Illinois/NCSA Open Source License（MIT・BSD 系: 著作権の表示と免責を残せば、改変・再配布・組み込みは自由）。依存は System.Collections.Immutable などの .NET の標準のパッケージだけ | `src/Aigis.Compute`（当たりのカーネル `src/Aigis.Physics/Voxels/Kernels` を CUDA で回す。2026-11-29〜）と `tools/gpu-probe`（測る道具）が参照する。Aigis.Physics・試合のプロジェクトは参照しない（テストは GPU との一致を見るために参照する）。PTX の掛け算・足し算に丸めの指定が無く ptxas が融合積和にまとめるので、読み込む前に `.rn` を付ける書き換えをする（`tools/gpu-probe/ExactPtx.cs`、ILGPU 本体は改変しない）。docs/plans/GPU_VOXEL_PLAN.md §6 |
 
 ## 前回の Unity 版について
 
