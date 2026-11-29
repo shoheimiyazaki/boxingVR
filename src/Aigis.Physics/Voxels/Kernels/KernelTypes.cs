@@ -65,6 +65,14 @@ public interface IKGroup
     /// SetupKernelTests hold the two to the same bits.
     /// </summary>
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi);
+
+    /// <summary>
+    /// The sum of <paramref name="value"/> over the threads before this one (thread order), and over the whole group (<paramref name="total"/>). Every
+    /// thread calls it (a barrier inside). Integer sums: the same in any order, so a group of any size gives the one thread's answer. Where the threads
+    /// write their parts of an ordered list one after another (the compactions), this is where each starts. The GPU sums in its shared memory with
+    /// warp shuffles (a thread 0 walking the group's counts in device memory waited on hundreds of dependent reads per call).
+    /// </summary>
+    public int ExclusiveSum(int value, out int total);
 }
 
 /// <summary>Four poses of a probe (rotation, translation): a path sampled at its start, middle, end and past the end.</summary>
@@ -88,6 +96,13 @@ public readonly struct CpuGroup : IKGroup
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int ExclusiveSum(int value, out int total)
+    {
+        total = value;
+        return 0;
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi)

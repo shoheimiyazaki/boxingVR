@@ -676,6 +676,17 @@ public sealed class ContactKernelTests
 
         public void Barrier() => group?.Barrier();
 
+        public int ExclusiveSum(int value, out int total)
+        {
+            if (group is { } g)
+            {
+                return g.ExclusiveSum(value, out total);
+            }
+
+            total = value;
+            return 0;
+        }
+
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
 
         public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
@@ -688,6 +699,12 @@ public sealed class ContactKernelTests
         public int Size => size;
 
         public void Barrier() => barrier.SignalAndWait();
+
+        public int ExclusiveSum(int value, out int total)
+        {
+            var b = barrier;
+            return GroupScan.ExclusiveSum(b, id, size, value, out total, () => b.SignalAndWait());
+        }
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
 

@@ -33,6 +33,9 @@ if (Environment.GetEnvironmentVariable("MINIRING_HZ") is { Length: > 0 } hzText)
     MiniRing.BoxingGame.DefaultSubstepRate = float.Parse(hzText, System.Globalization.CultureInfo.InvariantCulture);
 }
 
+// 2026-11-29（段 B-2）: --gpu-contact はどのコマンドにも付けられる（武器の組の列を GPU で解く: GpuContact）。
+using var gpuContact = GpuContact.Take(ref argv);
+argv = argv.Length == 0 ? ["league"] : argv;
 var command = argv[0];
 try
 {

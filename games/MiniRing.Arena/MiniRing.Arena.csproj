@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MiniRing\MiniRing.csproj" />
+    <!-- gpu-contact の引数: 武器の組の列を GPU で解く（ILGPU。CUDA を開くのはその引数のときだけ。docs/plans/GPU_VOXEL_PLAN.md §7 段 B-2）。 -->
+    <ProjectReference Include="..\..\src\Aigis.Compute\Aigis.Compute.csproj" />
     <InternalsVisibleTo Include="MiniRing.Tests" />
     <!-- デスクトップのメニューが団体のファイル（出場の条件・階級・試合の決まり）を同じ読み込みで使う（2026-11-26）。 -->
     <InternalsVisibleTo Include="miniring-desktop" />
