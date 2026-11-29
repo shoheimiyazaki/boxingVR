@@ -94,6 +94,48 @@ public sealed class ContactKernelTests
         }
     }
 
+    /// <summary>
+    /// 段 A-5: the contact point in the world (<see cref="Vector3.Transform(Vector3, Matrix4x4)"/> of a grid's frame), the per-component divide,
+    /// min and max (the swept box, the effective mass's inertia floor) are bit for bit System.Numerics's on this CPU.
+    /// </summary>
+    [TestMethod]
+    public void KernelTransformDivideMinMaxAreBitForBitTheLibrary()
+    {
+        var rng = new Random(15);
+        var fused = System.Runtime.Intrinsics.X86.Fma.IsSupported || System.Runtime.Intrinsics.Arm.AdvSimd.IsSupported ? 1 : 0;
+        for (var i = 0; i < 200_000; i++)
+        {
+            var q = Quaternion.Normalize(new Quaternion(Unit(rng), Unit(rng), Unit(rng), Unit(rng)));
+            var frame = Matrix4x4.CreateTranslation(Unit(rng) * 0.1f, Unit(rng), Unit(rng) * 0.1f) * Matrix4x4.CreateFromQuaternion(q)
+                * Matrix4x4.CreateTranslation(Unit(rng) * 6f, Unit(rng) * 2f, Unit(rng) * 6f);
+            var v = new Vector3(Unit(rng), Unit(rng), Unit(rng)) * (i % 5 == 0 ? 1e-3f : 0.4f);
+            var expected = Vector3.Transform(v, frame);
+            var actual = KMath.TransformPoint(KAffine.From(frame), KVec3.From(v), fused, default(CpuGroup));
+            AssertSame(expected.X, actual.X, $"transform x {i}");
+            AssertSame(expected.Y, actual.Y, $"transform y {i}");
+            AssertSame(expected.Z, actual.Z, $"transform z {i}");
+            var count = rng.Next(1, 400);
+            var divided = v / count;
+            var kd = KMath.Divide(KVec3.From(v), count);
+            AssertSame(divided.X, kd.X, $"divide x {i}");
+            AssertSame(divided.Y, kd.Y, $"divide y {i}");
+            AssertSame(divided.Z, kd.Z, $"divide z {i}");
+            // Signed zeros on every tenth pair (the swept box's corners can be exactly 0).
+            var b = i % 10 == 0 ? new Vector3(-0f, 0f, v.Z) : new Vector3(Unit(rng), Unit(rng), Unit(rng));
+            var a = i % 10 == 0 ? new Vector3(0f, -0f, -v.Z) : v;
+            var min = Vector3.Min(a, b);
+            var max = Vector3.Max(a, b);
+            var kmin = KMath.Min(KVec3.From(a), KVec3.From(b));
+            var kmax = KMath.Max(KVec3.From(a), KVec3.From(b));
+            AssertSame(min.X, kmin.X, $"min x {i}");
+            AssertSame(min.Y, kmin.Y, $"min y {i}");
+            AssertSame(min.Z, kmin.Z, $"min z {i}");
+            AssertSame(max.X, kmax.X, $"max x {i}");
+            AssertSame(max.Y, kmax.Y, $"max y {i}");
+            AssertSame(max.Z, kmax.Z, $"max z {i}");
+        }
+    }
+
     [TestMethod]
     public void KernelCellLookupIsTheGridsOwn()
     {
@@ -633,6 +675,8 @@ public sealed class ContactKernelTests
         public int Size => group?.Size ?? 1;
 
         public void Barrier() => group?.Barrier();
+
+        public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
     }
 
     private readonly struct ThreadGroup(int id, int size, Barrier barrier) : IKGroup
@@ -642,6 +686,8 @@ public sealed class ContactKernelTests
         public int Size => size;
 
         public void Barrier() => barrier.SignalAndWait();
+
+        public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
     }
 }
 
@@ -695,7 +741,7 @@ public sealed class ContactKernelGpuTests
         foreach (var (blow, i) in RunKernelTests.CaptureBlows(8, fists: false).Concat(RunKernelTests.CaptureBlows(8, fists: true)).Select((b, i) => (b, i)))
         {
             var cpuViews = RunKernelTests.Clone(blow.Views);
-            var expected = RunKernel.Run(blow.Consts, ref cpuViews, default(CpuGroup));
+            var expected = RunKernel.Blow(blow.Consts, ref cpuViews, default(CpuGroup));
             var gpuViews = RunKernelTests.Clone(blow.Views);
             var actual = cuda.RunBlow(blow.Consts, gpuViews);
             RunKernelTests.AssertSame(expected, actual, cpuViews, gpuViews, $"{cuda.DeviceName}, blow {i}");
