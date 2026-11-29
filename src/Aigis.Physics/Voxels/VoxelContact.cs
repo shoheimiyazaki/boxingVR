@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Runtime.Intrinsics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics.Voxels.Kernels;
 
@@ -322,98 +321,6 @@ public static class VoxelContact
     /// <summary>The beam a blow on <paramref name="body"/> bends: the body itself if it is one, else the grid that owns its rigid body (a companion layer's owner), if that is one.</summary>
     private static VoxelBody? BeamOf(VoxelBody body) => body.BeamAxis is not null ? body : body.Owner is { BeamAxis: not null } owner ? owner : null;
 
-    /// <summary>
-    /// 2026-11-29（性能、答えは同じ）: <c>Vector3.Transform(c, q) + t</c> を 8 セルずつ（<see cref="Vector256{T}"/>）。.NET 10 の四元数の回転は DirectXMath の
-    /// XMVector3Rotate と同じ掛け算・足し算の並び（共役 × (c, 1)、その結果を q で。積は「右 × 左.w」に並べ替えた右 × 左の成分 × 符号を順に足す。融合積和は使わない）で、
-    /// 同じ並びを各レーンで行うので、どのセルもビット単位で同じ値になる（ランダムな 200 万組で 0 件の違い、FMA・AVX を切っても同じ: docs/plans/GPU_VOXEL_PLAN.md §3）。
-    /// テストは近道なしの道（<see cref="ReferencePath"/>: <c>Vector3.Transform</c> そのもの）と試合のチェックサムで比べる。
-    /// </summary>
-    public static void Rotate(Vector3[] centers, int[] slots, int count, Quaternion q, Vector3 t, Vector3[] into)
-    {
-        float a = -q.X, b = -q.Y, c = -q.Z, d = q.W;
-        var j = 0;
-        if (System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated)
-        {
-            Span<float> xs = stackalloc float[8];
-            Span<float> ys = stackalloc float[8];
-            Span<float> zs = stackalloc float[8];
-            var (va, vb, vc, vd) = (System.Runtime.Intrinsics.Vector256.Create(a), System.Runtime.Intrinsics.Vector256.Create(b), System.Runtime.Intrinsics.Vector256.Create(c), System.Runtime.Intrinsics.Vector256.Create(d));
-            var (qx, qy, qz, qw) = (System.Runtime.Intrinsics.Vector256.Create(q.X), System.Runtime.Intrinsics.Vector256.Create(q.Y), System.Runtime.Intrinsics.Vector256.Create(q.Z), System.Runtime.Intrinsics.Vector256.Create(q.W));
-            var (tx, ty, tz) = (System.Runtime.Intrinsics.Vector256.Create(t.X), System.Runtime.Intrinsics.Vector256.Create(t.Y), System.Runtime.Intrinsics.Vector256.Create(t.Z));
-            for (; j + 8 <= count; j += 8)
-            {
-                for (var k = 0; k < 8; k++)
-                {
-                    var v = centers[slots[j + k]];
-                    (xs[k], ys[k], zs[k]) = (v.X, v.Y, v.Z);
-                }
-
-                var vx = System.Runtime.Intrinsics.Vector256.Create<float>(xs);
-                var vy = System.Runtime.Intrinsics.Vector256.Create<float>(ys);
-                var vz = System.Runtime.Intrinsics.Vector256.Create<float>(zs);
-                var t0 = va + (vd * vx);
-                var t1 = vb - (vc * vx);
-                var t2 = vc + (vb * vx);
-                var t3 = vd - (va * vx);
-                t0 += vc * vy;
-                t1 += vd * vy;
-                t2 -= va * vy;
-                t3 -= vb * vy;
-                t0 -= vb * vz;
-                t1 += va * vz;
-                t2 += vd * vz;
-                t3 -= vc * vz;
-                var o0 = t0 * qw;
-                var o1 = t1 * qw;
-                var o2 = t2 * qw;
-                o0 += t3 * qx;
-                o1 -= t2 * qx;
-                o2 += t1 * qx;
-                o0 += t2 * qy;
-                o1 += t3 * qy;
-                o2 -= t0 * qy;
-                o0 -= t1 * qz;
-                o1 += t0 * qz;
-                o2 += t3 * qz;
-                o0 += tx;
-                o1 += ty;
-                o2 += tz;
-                o0.CopyTo(xs);
-                o1.CopyTo(ys);
-                o2.CopyTo(zs);
-                for (var k = 0; k < 8; k++)
-                {
-                    into[slots[j + k]] = new Vector3(xs[k], ys[k], zs[k]);
-                }
-            }
-        }
-
-        for (; j < count; j++)
-        {
-            var v = centers[slots[j]];
-            float t0 = a + (d * v.X), t1 = b - (c * v.X), t2 = c + (b * v.X), t3 = d - (a * v.X);
-            t0 += c * v.Y;
-            t1 += d * v.Y;
-            t2 -= a * v.Y;
-            t3 -= b * v.Y;
-            t0 -= b * v.Z;
-            t1 += a * v.Z;
-            t2 += d * v.Z;
-            t3 -= c * v.Z;
-            float o0 = t0 * q.W, o1 = t1 * q.W, o2 = t2 * q.W;
-            o0 += t3 * q.X;
-            o1 -= t2 * q.X;
-            o2 += t1 * q.X;
-            o0 += t2 * q.Y;
-            o1 += t3 * q.Y;
-            o2 -= t0 * q.Y;
-            o0 -= t1 * q.Z;
-            o1 += t0 * q.Z;
-            o2 += t3 * q.Z;
-            into[slots[j]] = new Vector3(o0, o1, o2) + t;
-        }
-    }
-
     private static float MinCell(VoxelGrid grid) => MathF.Min(grid.CellSize.X, MathF.Min(grid.CellSize.Y, grid.CellSize.Z));
 
     /// <summary>
@@ -609,6 +516,12 @@ public static class VoxelContact
         private readonly int[] _brokenStamp;
         private readonly int _brokenMark;
 
+        /// <summary>What a field cell marked in <see cref="_brokenStamp"/> was (read only where the mark is this sweep's), for the kernels.</summary>
+        private readonly byte[] _brokenWas;
+
+        [ThreadStatic]
+        private static byte[]? _brokenWasScratch;
+
         [ThreadStatic]
         private static int[]? _brokenStampScratch;
 
@@ -697,6 +610,7 @@ public static class VoxelContact
             if (_brokenStampScratch is null || _brokenStampScratch.Length < fieldCells)
             {
                 _brokenStampScratch = new int[Math.Max(fieldCells, 2 * (_brokenStampScratch?.Length ?? 512))];
+                _brokenWasScratch = new byte[_brokenStampScratch.Length];
                 _brokenStampCounter = 0;
             }
 
@@ -706,7 +620,7 @@ public static class VoxelContact
                 _brokenStampCounter = 1;
             }
 
-            (_brokenStamp, _brokenMark) = (_brokenStampScratch, _brokenStampCounter);
+            (_brokenStamp, _brokenMark, _brokenWas) = (_brokenStampScratch, _brokenStampCounter, _brokenWasScratch!);
             _kernelSweep = new OverlapKernel.Sweep
             {
                 Field = KGrid.Of(field.Grid),
@@ -1333,7 +1247,7 @@ public static class VoxelContact
 
         /// <summary>The area [m²] the overlapping probe cells cover across the blow (projected on the plane square to
         /// <paramref name="along"/>, field frame, in probe-cell-sized bins).</summary>
-        private float Area(List<(int Slot, int Field, Vector3 At)> overlaps, Vector3 along) => Area(overlaps, along, null, 0f);
+        private float AreaReference(List<(int Slot, int Field, Vector3 At)> overlaps, Vector3 along) => Area(overlaps, along, null, 0f);
 
         /// <summary>The same, over only the overlaps whose strength (<paramref name="strengths"/>, by index) is at least <paramref name="atLeast"/> (all if null).</summary>
         private float Area(List<(int Slot, int Field, Vector3 At)> overlaps, Vector3 along, float[]? strengths, float atLeast)
@@ -1427,7 +1341,7 @@ public static class VoxelContact
             var fieldToWorld = _field.GridToWorld(_fieldNow);
             var localPoint = touching.Aggregate(Vector3.Zero, (sum, o) => sum + o.At) / touching.Count;
             var point = Vector3.Transform(localPoint, fieldToWorld);
-            var normal = Vector3.Transform(OutwardNormal(_field.Grid, touching), fieldRotation);
+            var normal = Vector3.Transform(Outward(touching), fieldRotation);
             var relative = VelocityAt(_probeNow, point) - VelocityAt(_fieldNow, point);
             var speed = relative.Length();
             var approach = -Vector3.Dot(relative, normal);
@@ -1460,7 +1374,16 @@ public static class VoxelContact
             var drive = MathF.Max(0f, Vector3.Dot(_drive, direction)); // only the push along the blow drives it on
             var left = energy;
             var frontStart = StepProfile.Begin();
-            var fieldFront = FieldFront(localAlong);
+            // The kernel keeps its heightfield in this thread's buffers (_front); the reference path builds the class it always did.
+            Heightfield? fieldFront = null;
+            if (_shortcuts)
+            {
+                FieldFront(localAlong);
+            }
+            else
+            {
+                fieldFront = FieldFrontReference(localAlong);
+            }
             StepProfile.End(StepProfile.Slot.RunFront, frontStart);
             // The contact point riding on the probe: how far it moves along the blow from sample to sample is how far the cut
             // advances (a turning blade's tip moves further than the place it cuts with).
@@ -1490,12 +1413,12 @@ public static class VoxelContact
                 var push = (left / give) + drive;
                 StepProfile.End(StepProfile.Slot.RunHold, holdStart);
                 var patchStart = StepProfile.Begin();
-                var bins = PatchBins(k, fieldFront, give);
+                var bins = fieldFront is null ? PatchBins(k, give) : PatchBinsReference(k, fieldFront, give);
                 StepProfile.End(StepProfile.Slot.RunPatch, patchStart);
 
                 if (k == first && bins.Count > 0)
                 {
-                    (faceProbe, faceField) = (Commonest(bins.Select(b => b.Probe)), Commonest(bins.Select(b => b.Field)));
+                    (faceProbe, faceField) = (CommonestOfPatch(bins, probeSide: true), CommonestOfPatch(bins, probeSide: false));
                 }
 
                 // A patch that missed the field's heightfield (a corner between bins) falls back to the cells overlapping now.
@@ -1608,7 +1531,7 @@ public static class VoxelContact
         private static float Strength(VoxelGrid grid, int cell) => grid.Palette[grid.MaterialAt(cell)].MechanicsOrDefault.Strength;
 
         /// <summary>The commonest material among one side of <paramref name="overlaps"/> (0 if none).</summary>
-        private byte Commonest(List<(int Slot, int Field, Vector3 At)> overlaps, bool probeSide) =>
+        private byte CommonestReference(List<(int Slot, int Field, Vector3 At)> overlaps, bool probeSide) =>
             Commonest(overlaps.Select(o => probeSide ? _probe.Grid.MaterialAt(_cellIndex[o.Slot]) : FieldMaterial(o.Field)));
 
         private static byte Commonest(IEnumerable<byte> materials)
@@ -1749,11 +1672,43 @@ public static class VoxelContact
         private float _bin;
 
         /// <summary>
-        /// The field's face toward the blow, as a heightfield across it: for every bin (probe-cell-sized, on the plane square
-        /// to <paramref name="along"/>, field frame), how far along the blow its nearest cell starts, and that cell's
-        /// material. Cells broken during this sweep still count (they were in the way when the blow arrived).
+        /// The field's face toward the blow, as a heightfield across it (<see cref="PatchKernel.Fill"/>, run here as one thread): for every bin
+        /// (probe-cell-sized, on the plane square to <paramref name="along"/>, field frame), how far along the blow its nearest cell starts, and
+        /// that cell's material. Cells broken during this sweep still count (they were in the way when the blow arrived). Kept in this thread's
+        /// buffers (<see cref="PatchScratch"/>) for <see cref="PatchBins(int, float)"/>.
         /// </summary>
-        private Heightfield FieldFront(Vector3 along)
+        private void FieldFront(Vector3 along)
+        {
+            EnsureReach();
+            var grid = _field.Grid;
+            var shape = PatchKernel.Shape(KGrid.Of(grid), KVec3.From(_reachLo), KVec3.From(_reachHi), KVec3.From(along), MinCell(_probe.Grid));
+            (_bin, _u, _w, _along) = (shape.Bin, shape.U.ToVector3(), shape.W.ToVector3(), along);
+            var buffers = PatchScratch;
+            buffers.EnsureFront(shape);
+            var views = new PatchKernel.FrontViews<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>>
+            {
+                FieldMaterial = KView.Of(grid.Materials),
+                BrokenWas = new(_brokenWas),
+                BrokenStamp = new(_brokenStamp),
+                Front = new(buffers.Front),
+                Material = new(buffers.Material),
+                Counts = new(buffers.Counts),
+            };
+            if (PatchKernel.Fill(shape, KGrid.Of(grid), _brokenMark, _shortcuts ? 1 : 0, ref views, default(CpuGroup)) != 0)
+            {
+                // The bounds cover every bin a cell of the region can reach; reaching past them would silently alias another bin.
+                throw new InvalidOperationException("A field cell's bin lies outside the height field's bounds.");
+            }
+
+            _front = shape;
+        }
+
+        /// <summary>The heightfield <see cref="FieldFront"/> made for this blow (its arrays are <see cref="PatchScratch"/>'s).</summary>
+        private PatchKernel.FrontShape _front;
+
+        /// <summary>The same as <see cref="FieldFront"/> on the reference path (<see cref="ReferencePath"/>): the code the kernel replaced, kept as
+        /// the oracle the tests compare the kernel against.</summary>
+        private Heightfield FieldFrontReference(Vector3 along)
         {
             _bin = MinCell(_probe.Grid);
             (_u, _w) = Basis(along);
@@ -2013,12 +1968,150 @@ public static class VoxelContact
         private static List<PatchBin>? _patchScratch;
 
         /// <summary>
-        /// The contact patch at sample <paramref name="k"/>: the probe's face toward the blow as a heightfield on the same bins,
-        /// and the bins where the two faces come within <paramref name="give"/> of the place they meet deepest — the patch
-        /// they press over once the contact has given way. An edge or a point leaves a thin strip or a dot; a flat face
-        /// against a round limb, the whole chord its curve allows. Each bin keeps the material at either face.
+        /// The contact patch at sample <paramref name="k"/> (<see cref="PatchKernel.Patch"/>, run here as one thread): the probe's face toward the
+        /// blow as a heightfield on the same bins as <see cref="FieldFront"/>'s, and the bins where the two faces come within <paramref name="give"/>
+        /// of the place they meet deepest — the patch they press over once the contact has given way. An edge or a point leaves a thin strip or a
+        /// dot; a flat face against a round limb, the whole chord its curve allows. Each bin keeps the material at either face.
         /// </summary>
-        private List<PatchBin> PatchBins(int k, Heightfield fieldFront, float give)
+        private List<PatchBin> PatchBins(int k, float give)
+        {
+            var (q, t) = Pose(k);
+            var stamp = StampFor(k);
+            var buffers = PatchScratch;
+            var bricks = BrickScratch;
+            var words = (_cellCount + 63) >> 6;
+            if (bricks.Live.Length < words)
+            {
+                bricks.Live = new ulong[Math.Max(words, 2 * bricks.Live.Length)];
+            }
+
+            if (bricks.BrickLive.Length < _brickCount)
+            {
+                bricks.BrickLive = new int[Math.Max(_brickCount, 2 * bricks.BrickLive.Length)];
+            }
+
+            var mark = buffers.NextLeadMark(_front.BinCount, _cellCount);
+            var views = new PatchKernel.PatchViews<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>>
+            {
+                BrickStart = new(_brickStart),
+                BrickSlots = new(_brickSlots),
+                BrickLive = new(bricks.BrickLive),
+                BrickCenter = new(_brickCenter),
+                BrickRadius = new(_brickRadius),
+                Live = new(bricks.Live),
+                CellIndex = new(_cellIndex),
+                PositionStamp = new(_positionStamp),
+                CellCenter = new(_cellCenter),
+                Position = new(_position),
+                ProbeMaterial = KView.Of(_probe.Grid.Materials),
+                Front = new(buffers.Front),
+                FrontMaterial = new(buffers.Material),
+                Counts = new(buffers.Counts),
+                Lead = new(buffers.Lead),
+                LeadMaterial = new(buffers.LeadMaterial),
+                LeadStamp = new(buffers.LeadStamp),
+                Order = new(buffers.Order),
+                SlotBin = new(buffers.SlotBin),
+                SlotLead = new(buffers.SlotLead),
+                GroupCounts = new(bricks.GroupCounts),
+                PatchBu = new(buffers.PatchBu),
+                PatchBw = new(buffers.PatchBw),
+                PatchFront = new(buffers.PatchFront),
+                PatchProbe = new(buffers.PatchProbe),
+                PatchField = new(buffers.PatchField),
+            };
+            var constants = new PatchKernel.PatchConst
+            {
+                Front = _front,
+                Reach = 0.5f * MaxCell(_probe.Grid),
+                CellCount = _cellCount,
+                BrickCount = _brickCount,
+                Shortcuts = _shortcuts ? 1 : 0,
+            };
+            var sample = new PatchKernel.PatchSample { Q = KQuat.From(q), T = KVec3.From(t), Stamp = stamp, Give = give, LeadMark = mark };
+            var count = PatchKernel.Patch(constants, sample, ref views, default(CpuGroup));
+            var patch = _patchScratch ??= [];
+            patch.Clear();
+            for (var j = 0; j < count; j++)
+            {
+                patch.Add(new PatchBin((buffers.PatchBu[j], buffers.PatchBw[j]), buffers.PatchFront[j], buffers.PatchProbe[j], buffers.PatchField[j]));
+            }
+
+            return patch;
+        }
+
+        /// <summary>The heightfields and the patch the kernels fill (one set per thread, reused: a sweep is over before the next begins).</summary>
+        private sealed class PatchBuffers
+        {
+            public float[] Front = new float[256];
+            public byte[] Material = new byte[256];
+            public int[] Counts = new int[1024];
+            public float[] Lead = new float[256];
+            public byte[] LeadMaterial = new byte[256];
+            public int[] LeadStamp = new int[256];
+            public int[] Order = new int[256];
+            public int[] SlotBin = new int[64];
+            public float[] SlotLead = new float[64];
+            public int[] PatchBu = new int[256];
+            public int[] PatchBw = new int[256];
+            public float[] PatchFront = new float[256];
+            public byte[] PatchProbe = new byte[256];
+            public byte[] PatchField = new byte[256];
+            private int _leadMark;
+
+            /// <summary>Makes the field's heightfield arrays hold the shape's bins and its summed counts.</summary>
+            public void EnsureFront(in PatchKernel.FrontShape shape)
+            {
+                var bins = Math.Max(1, shape.BinCount);
+                if (Front.Length < bins)
+                {
+                    var length = Math.Max(bins, 2 * Front.Length);
+                    (Front, Material) = (new float[length], new byte[length]);
+                }
+
+                var counts = (shape.Nu + 1) * (shape.Nw + 1);
+                if (Counts.Length < counts)
+                {
+                    Counts = new int[Math.Max(counts, 2 * Counts.Length)];
+                }
+            }
+
+            /// <summary>Makes the probe-front and patch arrays hold <paramref name="bins"/> bins and the slot scratch <paramref name="cells"/> slots, and
+            /// returns a mark no bin of the probe front holds yet.</summary>
+            public int NextLeadMark(int bins, int cells)
+            {
+                if (LeadStamp.Length < bins)
+                {
+                    var length = Math.Max(bins, 2 * LeadStamp.Length);
+                    (Lead, LeadMaterial, LeadStamp, Order) = (new float[length], new byte[length], new int[length], new int[length]);
+                    (PatchBu, PatchBw, PatchFront, PatchProbe, PatchField) = (new int[length], new int[length], new float[length], new byte[length], new byte[length]);
+                    _leadMark = 0;
+                }
+
+                if (SlotBin.Length < cells)
+                {
+                    var length = Math.Max(cells, 2 * SlotBin.Length);
+                    (SlotBin, SlotLead) = (new int[length], new float[length]);
+                }
+
+                if (++_leadMark == int.MaxValue)
+                {
+                    Array.Clear(LeadStamp);
+                    _leadMark = 1;
+                }
+
+                return _leadMark;
+            }
+        }
+
+        [ThreadStatic]
+        private static PatchBuffers? _patchBuffers;
+
+        private static PatchBuffers PatchScratch => _patchBuffers ??= new PatchBuffers();
+
+        /// <summary>The same as <see cref="PatchBins(int, float)"/> on the reference path (<see cref="ReferencePath"/>): the code the kernel replaced,
+        /// kept as the oracle the tests compare the kernel against.</summary>
+        private List<PatchBin> PatchBinsReference(int k, Heightfield fieldFront, float give)
         {
             var (q, t) = Pose(k);
             var stamp = StampFor(k);
@@ -2175,9 +2268,6 @@ public static class VoxelContact
         [ThreadStatic]
         private static int[]? _liveSlotScratch;
 
-        [ThreadStatic]
-        private static int[]? _batchScratch;
-
         /// <summary>The live slots (bits set in <paramref name="live"/>) whose probe cell is still filled, in slot order.</summary>
         private int[] LiveSlots(ulong[] live, out int count)
         {
@@ -2201,35 +2291,14 @@ public static class VoxelContact
 
         /// <summary>
         /// Puts the positions of the first <paramref name="count"/> <paramref name="slots"/> at the sample stamped <paramref name="stamp"/> (those not there
-        /// yet). With the shortcuts, eight at a time (<see cref="Rotate"/>: the same floats as <see cref="Vector3.Transform(Vector3, Quaternion)"/>); on the reference
-        /// path one by one with <see cref="Vector3.Transform(Vector3, Quaternion)"/> itself.
+        /// yet), one by one with <see cref="Vector3.Transform(Vector3, Quaternion)"/> itself: the reference path's (the kernels rotate with <see cref="KMath.RotateAdd"/>,
+        /// the same floats).
         /// </summary>
         private void Positions(int[] slots, int count, Quaternion q, Vector3 t, int stamp)
         {
-            if (!_shortcuts)
-            {
-                for (var j = 0; j < count; j++)
-                {
-                    _ = Position(slots[j], q, t, stamp);
-                }
-
-                return;
-            }
-
-            var todo = _batchScratch is { } b && b.Length >= count ? b : (_batchScratch = new int[Math.Max(count, 1024)]);
-            var n = 0;
             for (var j = 0; j < count; j++)
             {
-                if (_positionStamp[slots[j]] != stamp)
-                {
-                    todo[n++] = slots[j];
-                }
-            }
-
-            Rotate(_cellCenter, todo, n, q, t, _position);
-            for (var j = 0; j < n; j++)
-            {
-                _positionStamp[todo[j]] = stamp;
+                _ = Position(slots[j], q, t, stamp);
             }
         }
 
@@ -2247,12 +2316,252 @@ public static class VoxelContact
             return p;
         }
 
+        // 段 A-3 (docs/plans/GPU_VOXEL_PLAN.md §7): what the contact cells bear, in kernel form (HoldKernel, run here as one thread). The reference
+        // path (ReferencePath) keeps the code each replaced (…Reference): the oracle the tests compare the kernels against.
+
+        /// <summary>How far the contact gives [m] where the two touch now (<see cref="HoldKernel.Give"/>).</summary>
+        private float Give(List<(int Slot, int Field, Vector3 At)> overlaps)
+        {
+            if (!_shortcuts)
+            {
+                return GiveReference(overlaps);
+            }
+
+            var (c, v) = HoldOn(overlaps);
+            return HoldKernel.Give(c, ref v);
+        }
+
+        /// <summary>The force [N] it takes to push through one side of the <paramref name="patch"/> (<see cref="HoldKernel.Hold"/>; on the kernel path the
+        /// patch is <see cref="PatchBins(int, float)"/>'s, whose materials are still in its buffers).</summary>
+        private float Hold(List<PatchBin> patch, bool probeSide)
+        {
+            if (!_shortcuts)
+            {
+                return HoldReference(patch, probeSide);
+            }
+
+            var (c, v) = HoldOn(null);
+            System.Diagnostics.Debug.Assert(ReferenceEquals(patch, _patchScratch), "the kernel path reads the patch PatchBins just made");
+            var materials = new ArrayKView<byte>(probeSide ? PatchScratch.PatchProbe : PatchScratch.PatchField);
+            return HoldKernel.Hold(c, ref v, ref materials, patch.Count, probeSide);
+        }
+
+        /// <summary>The force [N] it takes to push through one side's cells among <paramref name="overlaps"/> (<see cref="HoldKernel.Resistance"/>).</summary>
+        private float Resistance(List<(int Slot, int Field, Vector3 At)> overlaps, bool probeSide, Vector3 along)
+        {
+            if (!_shortcuts)
+            {
+                return ResistanceReference(overlaps, probeSide, along);
+            }
+
+            var (c, v) = HoldOn(overlaps);
+            return HoldKernel.Resistance(c, ref v, KVec3.From(along), probeSide, HoldScratch.NextBinMark());
+        }
+
+        /// <summary>The area [m²] the overlapping probe cells cover across the blow (<see cref="HoldKernel.Area"/>).</summary>
+        private float Area(List<(int Slot, int Field, Vector3 At)> overlaps, Vector3 along)
+        {
+            if (!_shortcuts)
+            {
+                return AreaReference(overlaps, along);
+            }
+
+            var (c, v) = HoldOn(overlaps);
+            return HoldKernel.Area(c, ref v, KVec3.From(along), HoldScratch.NextBinMark());
+        }
+
+        /// <summary>The commonest material among one side of <paramref name="overlaps"/> (0 if none; <see cref="HoldKernel.CommonestHit"/>).</summary>
+        private byte Commonest(List<(int Slot, int Field, Vector3 At)> overlaps, bool probeSide)
+        {
+            if (!_shortcuts)
+            {
+                return CommonestReference(overlaps, probeSide);
+            }
+
+            var (c, v) = HoldOn(overlaps);
+            return HoldKernel.CommonestHit(c, ref v, probeSide);
+        }
+
+        /// <summary>The commonest material on one side of the <paramref name="patch"/> (<see cref="HoldKernel.CommonestOf"/>).</summary>
+        private byte CommonestOfPatch(List<PatchBin> patch, bool probeSide)
+        {
+            if (!_shortcuts)
+            {
+                return Commonest(patch.Select(b => probeSide ? b.Probe : b.Field));
+            }
+
+            var (_, v) = HoldOn(null);
+            System.Diagnostics.Debug.Assert(ReferenceEquals(patch, _patchScratch), "the kernel path reads the patch PatchBins just made");
+            var materials = new ArrayKView<byte>(probeSide ? PatchScratch.PatchProbe : PatchScratch.PatchField);
+            return HoldKernel.CommonestOf(ref v, ref materials, patch.Count);
+        }
+
+        /// <summary>The outward face of the field where the probe touches it (field grid frame, unit; <see cref="HoldKernel.OutwardNormal"/>).</summary>
+        private Vector3 Outward(List<(int Slot, int Field, Vector3 At)> touching)
+        {
+            if (!_shortcuts)
+            {
+                return OutwardNormal(_field.Grid, touching);
+            }
+
+            var mark = HoldScratch.NextCellMark(_field.Grid.CellCount); // first: it may grow the stamp array the views see
+            var (c, v) = HoldOn(touching);
+            return HoldKernel.OutwardNormal(c, ref v, mark).ToVector3();
+        }
+
+        /// <summary>The kernel's constants and views over <paramref name="overlaps"/> (copied into this thread's buffers; none if null).</summary>
+        private (HoldKernel.Consts C, HoldKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView> V) HoldOn(List<(int Slot, int Field, Vector3 At)>? overlaps)
+        {
+            var b = HoldScratch;
+            var n = overlaps?.Count ?? 0;
+            b.Load(overlaps);
+            var probe = MechanicsTable.Of(_probe.Grid.Palette);
+            var field = MechanicsTable.Of(_field.Grid.Palette);
+            var c = new HoldKernel.Consts
+            {
+                Count = n,
+                BrokenMark = _brokenMark,
+                Bin = MinCell(_probe.Grid),
+                DefaultGive = VoxelMechanics.Default.Give,
+                BinCapacity = b.BinStamp.Length,
+                Field = KGrid.Of(_field.Grid),
+            };
+            var v = new HoldKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView>
+            {
+                HitSlot = new(b.HitSlot),
+                HitField = new(b.HitField),
+                HitAt = new(b.HitAt),
+                CellIndex = new(_cellIndex),
+                BrokenStamp = new(_brokenStamp),
+                ProbeMaterial = KView.Of(_probe.Grid.Materials),
+                FieldMaterial = KView.Of(_field.Grid.Materials),
+                BrokenWas = new(_brokenWas),
+                ProbeStrength = new(probe.Strength),
+                ProbeGive = new(probe.Give),
+                FieldStrength = new(field.Strength),
+                FieldGive = new(field.Give),
+                MaterialCount = new(b.MaterialCount),
+                KeyU = new(b.KeyU),
+                KeyW = new(b.KeyW),
+                BinU = new(b.BinU),
+                BinW = new(b.BinW),
+                HitStrength = new(b.HitStrength),
+                BinStrength = new(b.BinStrength),
+                Distinct = new(b.Distinct),
+                BinStamp = new(b.BinStamp),
+                BinAt = new(b.BinAt),
+                CellStamp = new(b.CellStamp),
+            };
+            return (c, v);
+        }
+
+        /// <summary>The overlaps as flat arrays and the scratch <see cref="HoldKernel"/> uses (one set per thread, reused).</summary>
+        private sealed class HoldBuffers
+        {
+            /// <summary>Bins the stamp covers (the overlaps' key box across the blow; a wider box falls back to searching the bins found).</summary>
+            private const int BinCapacity = 1 << 16;
+
+            public int[] HitSlot = new int[64];
+            public int[] HitField = new int[64];
+            public Vector3[] HitAt = new Vector3[64];
+            public int[] KeyU = new int[64];
+            public int[] KeyW = new int[64];
+            public int[] BinU = new int[64];
+            public int[] BinW = new int[64];
+            public float[] HitStrength = new float[64];
+            public float[] BinStrength = new float[64];
+            public float[] Distinct = new float[64];
+            public readonly int[] MaterialCount = new int[256];
+            public readonly int[] BinStamp = new int[BinCapacity];
+            public readonly int[] BinAt = new int[BinCapacity];
+            public int[] CellStamp = new int[1024];
+            private int _binMark;
+            private int _cellMark;
+
+            /// <summary>Copies the overlaps into the hit arrays (growing them and the per-overlap scratch to hold them).</summary>
+            public void Load(List<(int Slot, int Field, Vector3 At)>? overlaps)
+            {
+                if (overlaps is null)
+                {
+                    return;
+                }
+
+                var n = overlaps.Count;
+                if (HitSlot.Length < n)
+                {
+                    var length = Math.Max(n, 2 * HitSlot.Length);
+                    (HitSlot, HitField, HitAt, KeyU, KeyW, BinU, BinW) = (new int[length], new int[length], new Vector3[length], new int[length], new int[length], new int[length], new int[length]);
+                    (HitStrength, BinStrength, Distinct) = (new float[length], new float[length], new float[length]);
+                }
+
+                for (var i = 0; i < n; i++)
+                {
+                    (HitSlot[i], HitField[i], HitAt[i]) = overlaps[i];
+                }
+            }
+
+            /// <summary>A mark no bin of <see cref="BinStamp"/> holds yet.</summary>
+            public int NextBinMark()
+            {
+                if (++_binMark == int.MaxValue)
+                {
+                    Array.Clear(BinStamp);
+                    _binMark = 1;
+                }
+
+                return _binMark;
+            }
+
+            /// <summary>A mark no field cell of <see cref="CellStamp"/> holds yet (grown to <paramref name="cells"/>).</summary>
+            public int NextCellMark(int cells)
+            {
+                if (CellStamp.Length < cells)
+                {
+                    CellStamp = new int[Math.Max(cells, 2 * CellStamp.Length)];
+                    _cellMark = 0;
+                }
+
+                if (++_cellMark == int.MaxValue)
+                {
+                    Array.Clear(CellStamp);
+                    _cellMark = 1;
+                }
+
+                return _cellMark;
+            }
+        }
+
+        [ThreadStatic]
+        private static HoldBuffers? _holdBuffers;
+
+        private static HoldBuffers HoldScratch => _holdBuffers ??= new HoldBuffers();
+
+        /// <summary>A palette's mechanics as tables by material index (index 0 and past the palette: the default mechanics), for the kernels.</summary>
+        private sealed class MechanicsTable
+        {
+            private static readonly ConditionalWeakTable<VoxelPalette, MechanicsTable> Tables = new();
+
+            public readonly float[] Strength = new float[256];
+            public readonly float[] Give = new float[256];
+
+            private MechanicsTable(VoxelPalette palette)
+            {
+                for (var m = 0; m < 256; m++)
+                {
+                    var k = m == 0 || m >= palette.Count ? VoxelMechanics.Default : palette[(byte)m].MechanicsOrDefault;
+                    (Strength[m], Give[m]) = (k.Strength, k.Give);
+                }
+            }
+
+            public static MechanicsTable Of(VoxelPalette palette) => Tables.GetValue(palette, p => new MechanicsTable(p));
+        }
+
         /// <summary>One bin of the contact patch: its place across the blow, where the field's face starts along it (field frame), and the two materials there.</summary>
         private readonly record struct PatchBin((int, int) Key, float Front, byte Probe, byte Field);
 
         /// <summary>The force [N] it takes to push through one side of the <paramref name="patch"/> (as
         /// <see cref="Resistance"/>, over the patch's bins).</summary>
-        private float Hold(List<PatchBin> patch, bool probeSide)
+        private float HoldReference(List<PatchBin> patch, bool probeSide)
         {
             var grid = probeSide ? _probe.Grid : _field.Grid;
             Span<float> strengths = patch.Count <= 256 ? stackalloc float[patch.Count] : new float[patch.Count];
@@ -2278,7 +2587,7 @@ public static class VoxelContact
         /// side holds until the force passes <c>strength × area</c> for every material (the area of the cells of that
         /// material or stronger, across the blow).
         /// </summary>
-        private float Resistance(List<(int Slot, int Field, Vector3 At)> overlaps, bool probeSide, Vector3 along)
+        private float ResistanceReference(List<(int Slot, int Field, Vector3 At)> overlaps, bool probeSide, Vector3 along)
         {
             var n = overlaps.Count;
             var strengths = _strengthScratch is { } s0 && s0.Length >= n ? s0 : _strengthScratch = new float[Math.Max(n, 64)];
@@ -2312,7 +2621,7 @@ public static class VoxelContact
         /// How far the contact gives [m] where the two touch now: the probe's give there, plus the give of the hardest field material it
         /// touches (what stops a blade is the bone it meets, not the flesh around it).
         /// </summary>
-        private float Give(List<(int Slot, int Field, Vector3 At)> overlaps)
+        private float GiveReference(List<(int Slot, int Field, Vector3 At)> overlaps)
         {
             float probeGive = 0f, hardest = -1f, fieldGive = VoxelMechanics.Default.Give;
             var n = 0;
@@ -2368,6 +2677,7 @@ public static class VoxelContact
                 {
                     _brokenField[fieldCell] = material;
                     _brokenStamp[fieldCell] = _brokenMark;
+                    _brokenWas[fieldCell] = material;
                 }
             }
         }

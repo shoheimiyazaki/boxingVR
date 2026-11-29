@@ -154,6 +154,31 @@ public static class KMath
     /// <summary><c>Vector3.Length()</c>, bit for bit: the square root of <c>(x² + y²) + z²</c>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float Length(float x, float y, float z) => MathF.Sqrt((x * x) + (y * y) + (z * z));
+
+    /// <summary><c>Vector3.Dot(a, b)</c>, bit for bit: <c>(ax bx + ay by) + az bz</c>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static float Dot(KVec3 a, KVec3 b) => (a.X * b.X) + (a.Y * b.Y) + (a.Z * b.Z);
+
+    /// <summary><c>Vector3.Cross(a, b)</c>, bit for bit (each component a product minus a product, no fused multiply-add).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Cross(KVec3 a, KVec3 b) => new((a.Y * b.Z) - (a.Z * b.Y), (a.Z * b.X) - (a.X * b.Z), (a.X * b.Y) - (a.Y * b.X));
+
+    /// <summary><c>Vector3.Normalize(v)</c>, bit for bit: each component over <see cref="Length"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Normalize(KVec3 v)
+    {
+        var length = Length(v.X, v.Y, v.Z);
+        return new KVec3(v.X / length, v.Y / length, v.Z / length);
+    }
+
+    /// <summary>Two unit axes square to the unit <paramref name="along"/> and to each other (VoxelContact's Basis, bit for bit):
+    /// <c>u = Normalize(Cross(along, |along.x| &lt; 0.9 ? X : Y))</c>, <c>w = Cross(along, u)</c>.</summary>
+    public static void Basis(KVec3 along, out KVec3 u, out KVec3 w)
+    {
+        var side = MathF.Abs(along.X) < 0.9f ? new KVec3(1f, 0f, 0f) : new KVec3(0f, 1f, 0f);
+        u = Normalize(Cross(along, side));
+        w = Cross(along, u);
+    }
 }
 
 /// <summary>The shape of a voxel grid (kernel form of the parts of <c>VoxelGrid</c> a lookup needs).</summary>
@@ -175,6 +200,18 @@ public struct KGrid
         Cy = grid.CellSize.Y,
         Cz = grid.CellSize.Z,
     };
+
+    /// <summary><c>VoxelGrid.Index(x, y, z)</c>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly int Index(int x, int y, int z) => x + (Dx * (y + (Dy * z)));
+
+    /// <summary><c>VoxelGrid.CellCenter(x, y, z)</c>, bit for bit: <c>−half + (i + ½) · cell</c> per axis.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly KVec3 CellCenter(int x, int y, int z) => new(CenterOnAxis(x, Hx, Cx), CenterOnAxis(y, Hy, Cy), CenterOnAxis(z, Hz, Cz));
+
+    /// <summary>One axis of <see cref="CellCenter"/>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static float CenterOnAxis(int i, float half, float cell) => -half + ((i + 0.5f) * cell);
 
     /// <summary><c>VoxelGrid.CellAt</c>, bit for bit: the cell index holding the grid-local point, or −1 outside. The divide is the
     /// correctly rounded IEEE divide (CUDA: ILGPU's <c>div.rn.f32</c> with MathMode.Default).</summary>

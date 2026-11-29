@@ -47,13 +47,30 @@ public sealed class CudaContact : IDisposable
     private readonly Action<AcceleratorStream, KernelConfig, OverlapKernel.Sweep, OverlapKernel.Sample,
         OverlapKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>, ArrayView<OverlapKernel.Result>> _overlaps;
 
+    private readonly Action<AcceleratorStream, KernelConfig, PatchKernel.FrontShape, KGrid, int, int,
+        PatchKernel.FrontViews<GpuView<int>, GpuView<float>, GpuView<byte>>, ArrayView<int>> _front;
+
+    private readonly Action<AcceleratorStream, KernelConfig, PatchKernel.PatchConst, PatchKernel.PatchSample,
+        PatchKernel.PatchViews<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>, ArrayView<int>> _patch;
+
+    private readonly Action<AcceleratorStream, KernelConfig, HoldKernel.Consts, HoldKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>>, KVec3, GpuView<byte>, GpuView<byte>, int, int, ArrayView<float>> _hold;
+
     private CudaContact(Context context, Accelerator accelerator)
     {
         (_context, _accelerator) = (context, accelerator);
         _overlaps = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, OverlapKernel.Sweep, OverlapKernel.Sample,
             OverlapKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>, ArrayView<OverlapKernel.Result>>>(
-            accelerator, typeof(CudaContact).GetMethod(nameof(OverlapEntry), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!);
+            accelerator, Entry(nameof(OverlapEntry)));
+        _front = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, PatchKernel.FrontShape, KGrid, int, int,
+            PatchKernel.FrontViews<GpuView<int>, GpuView<float>, GpuView<byte>>, ArrayView<int>>>(accelerator, Entry(nameof(FrontEntry)));
+        _patch = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, PatchKernel.PatchConst, PatchKernel.PatchSample,
+            PatchKernel.PatchViews<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>, ArrayView<int>>>(accelerator, Entry(nameof(PatchEntry)));
+        _hold = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, HoldKernel.Consts, HoldKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>>, KVec3, GpuView<byte>, GpuView<byte>, int, int, ArrayView<float>>>(
+            accelerator, Entry(nameof(HoldEntry)));
     }
+
+    private static System.Reflection.MethodInfo Entry(string name) =>
+        typeof(CudaContact).GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
     /// <summary>The device's name.</summary>
     public string DeviceName => _accelerator.Name;
@@ -107,6 +124,240 @@ public sealed class CudaContact : IDisposable
         {
             result[0] = found;
         }
+    }
+
+    private static void FrontEntry(PatchKernel.FrontShape shape, KGrid field, int brokenMark, int shortcuts,
+        PatchKernel.FrontViews<GpuView<int>, GpuView<float>, GpuView<byte>> views, ArrayView<int> result)
+    {
+        var error = PatchKernel.Fill(shape, field, brokenMark, shortcuts, ref views, default(GpuGroup));
+        if (Group.IdxX == 0)
+        {
+            result[0] = error;
+        }
+    }
+
+    private static void PatchEntry(PatchKernel.PatchConst constants, PatchKernel.PatchSample sample,
+        PatchKernel.PatchViews<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>> views, ArrayView<int> result)
+    {
+        var count = PatchKernel.Patch(constants, sample, ref views, default(GpuGroup));
+        if (Group.IdxX == 0)
+        {
+            result[0] = count;
+        }
+    }
+
+    private static void HoldEntry(HoldKernel.Consts c, HoldKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>> v, KVec3 along, GpuView<byte> patchProbe, GpuView<byte> patchField,
+        int patchCount, int mark, ArrayView<float> result)
+    {
+        if (Group.IdxX != 0)
+        {
+            return; // one thread: the sums run in order
+        }
+
+        WriteHold(c, ref v, along, ref patchProbe, ref patchField, patchCount, mark, new GpuView<float>(result));
+    }
+
+    /// <summary>Every <see cref="HoldKernel"/> call in a fixed order, into <paramref name="result"/> (12 floats; materials as floats). The CPU side of the test calls the same.</summary>
+    public static void WriteHold<TI, TF, TB, TV, TR>(in HoldKernel.Consts c, ref HoldKernel.Views<TI, TF, TB, TV> v, KVec3 along, ref TB patchProbe, ref TB patchField,
+        int patchCount, int mark, TR result)
+        where TI : struct, IKView<int>
+        where TF : struct, IKView<float>
+        where TB : struct, IKView<byte>
+        where TV : struct, IKView<KVec3>
+        where TR : struct, IKView<float>
+    {
+        result[0] = HoldKernel.Give(c, ref v);
+        result[1] = HoldKernel.Resistance(c, ref v, along, probeSide: true, mark);
+        result[2] = HoldKernel.Resistance(c, ref v, along, probeSide: false, mark + 1);
+        result[3] = HoldKernel.Area(c, ref v, along, mark + 2);
+        result[4] = HoldKernel.Hold(c, ref v, ref patchProbe, patchCount, probeSide: true);
+        result[5] = HoldKernel.Hold(c, ref v, ref patchField, patchCount, probeSide: false);
+        result[6] = HoldKernel.CommonestHit(c, ref v, probeSide: true);
+        result[7] = HoldKernel.CommonestHit(c, ref v, probeSide: false);
+        result[8] = HoldKernel.CommonestOf(ref v, ref patchField, patchCount);
+        var normal = HoldKernel.OutwardNormal(c, ref v, mark);
+        result[9] = normal.X;
+        result[10] = normal.Y;
+        result[11] = normal.Z;
+    }
+
+    /// <summary>
+    /// Every <see cref="HoldKernel"/> call (<see cref="WriteHold{TI,TF,TB,TV,TR}"/>) on the device, one thread, over the same arrays the CPU would use
+    /// (copied there and back). A test path. Returns the 12 results.
+    /// </summary>
+    public float[] RunHold(in HoldKernel.Consts c, HoldKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView> v, KVec3 along,
+        byte[] patchProbe, byte[] patchField, int patchCount, int mark)
+    {
+        if (v.MaterialCount.Array.Length < 256 || v.BinStamp.Array.Length < c.BinCapacity || v.BinAt.Array.Length < c.BinCapacity
+            || v.KeyU.Array.Length < c.Count || v.KeyW.Array.Length < c.Count || v.BinU.Array.Length < c.Count || v.BinW.Array.Length < c.Count
+            || v.HitStrength.Array.Length < c.Count || v.BinStrength.Array.Length < c.Count || v.Distinct.Array.Length < c.Count
+            || v.CellStamp.Array.Length < c.Field.Dx * c.Field.Dy * c.Field.Dz || patchProbe.Length < patchCount || patchField.Length < patchCount)
+        {
+            throw new ArgumentException("The scratch arrays must hold the overlaps, the bins' capacity, the field's cells and 256 materials.", nameof(v));
+        }
+
+        using var up = new Uploads(_accelerator);
+        var gpu = new HoldKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>>
+        {
+            HitSlot = up.Up(v.HitSlot.Array, readOnly: true),
+            HitField = up.Up(v.HitField.Array, readOnly: true),
+            HitAt = up.Up(v.HitAt.Array, readOnly: true),
+            CellIndex = up.Up(v.CellIndex.Array, readOnly: true),
+            BrokenStamp = up.Up(v.BrokenStamp.Array, readOnly: true),
+            ProbeMaterial = up.Up(v.ProbeMaterial.Array, readOnly: true),
+            FieldMaterial = up.Up(v.FieldMaterial.Array, readOnly: true),
+            BrokenWas = up.Up(v.BrokenWas.Array, readOnly: true),
+            ProbeStrength = up.Up(v.ProbeStrength.Array, readOnly: true),
+            ProbeGive = up.Up(v.ProbeGive.Array, readOnly: true),
+            FieldStrength = up.Up(v.FieldStrength.Array, readOnly: true),
+            FieldGive = up.Up(v.FieldGive.Array, readOnly: true),
+            MaterialCount = up.Up(v.MaterialCount.Array),
+            KeyU = up.Up(v.KeyU.Array),
+            KeyW = up.Up(v.KeyW.Array),
+            BinU = up.Up(v.BinU.Array),
+            BinW = up.Up(v.BinW.Array),
+            HitStrength = up.Up(v.HitStrength.Array),
+            BinStrength = up.Up(v.BinStrength.Array),
+            Distinct = up.Up(v.Distinct.Array),
+            BinStamp = up.Up(v.BinStamp.Array),
+            BinAt = up.Up(v.BinAt.Array),
+            CellStamp = up.Up(v.CellStamp.Array),
+        };
+        var probe = up.Up(patchProbe, readOnly: true);
+        var field = up.Up(patchField, readOnly: true);
+        using var result = _accelerator.Allocate1D<float>(12);
+        _hold(_accelerator.DefaultStream, new KernelConfig(1, 32), c, gpu, along, probe, field, patchCount, mark, result.View);
+        _accelerator.Synchronize();
+        up.Back();
+        return result.GetAsArray1D();
+    }
+
+    /// <summary>The device copies of one run's arrays: each array copied up, and back (unless read-only) after the run; disposed together.</summary>
+    private sealed class Uploads(Accelerator accelerator) : IDisposable
+    {
+        private readonly List<(MemoryBuffer Buffer, Action? Back)> _buffers = [];
+
+        public GpuView<T> Up<T>(T[] array, bool readOnly = false)
+            where T : unmanaged
+        {
+            var buffer = accelerator.Allocate1D(array);
+            _buffers.Add((buffer, readOnly ? null : () => buffer.CopyToCPU(array)));
+            return new GpuView<T>(buffer.View);
+        }
+
+        public GpuView<KVec3> Up(Vector3[] array, bool readOnly = false)
+        {
+            var cast = MemoryMarshal.Cast<Vector3, KVec3>(array).ToArray();
+            var buffer = accelerator.Allocate1D(cast);
+            _buffers.Add((buffer, readOnly ? null : () =>
+            {
+                buffer.CopyToCPU(cast);
+                MemoryMarshal.Cast<KVec3, Vector3>(cast).CopyTo(array);
+            }));
+            return new GpuView<KVec3>(buffer.View);
+        }
+
+        public void Back()
+        {
+            foreach (var (_, back) in _buffers)
+            {
+                back?.Invoke();
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach (var (buffer, _) in _buffers)
+            {
+                buffer.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Fills the field's heightfield (<see cref="PatchKernel.Fill"/>) on the device over the same arrays the CPU path would use (copied there
+    /// and back, as <see cref="RunOverlaps"/>). <paramref name="views"/>' arrays must hold the shape's bins and summed counts. A test path.
+    /// </summary>
+    public int RunFront(in PatchKernel.FrontShape shape, in KGrid field, int brokenMark, int shortcuts,
+        PatchKernel.FrontViews<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>> views)
+    {
+        var bins = Math.Max(1, shape.BinCount);
+        var cells = field.Dx * field.Dy * field.Dz;
+        if (views.Front.Array.Length < bins || views.Material.Array.Length < bins || views.Counts.Array.Length < (shape.Nu + 1) * (shape.Nw + 1)
+            || views.FieldMaterial.Array.Length < cells || views.BrokenWas.Array.Length < cells || views.BrokenStamp.Array.Length < cells)
+        {
+            throw new ArgumentException("The heightfield arrays must hold the shape's bins and counts, the field arrays its cells.", nameof(views));
+        }
+
+        using var up = new Uploads(_accelerator);
+        var gpu = new PatchKernel.FrontViews<GpuView<int>, GpuView<float>, GpuView<byte>>
+        {
+            FieldMaterial = up.Up(views.FieldMaterial.Array, readOnly: true),
+            BrokenWas = up.Up(views.BrokenWas.Array, readOnly: true),
+            BrokenStamp = up.Up(views.BrokenStamp.Array, readOnly: true),
+            Front = up.Up(views.Front.Array),
+            Material = up.Up(views.Material.Array),
+            Counts = up.Up(views.Counts.Array),
+        };
+        using var result = _accelerator.Allocate1D<int>(1);
+        _front(_accelerator.DefaultStream, new KernelConfig(1, GroupSize), shape, field, brokenMark, shortcuts, gpu, result.View);
+        _accelerator.Synchronize();
+        up.Back();
+        return result.GetAsArray1D()[0];
+    }
+
+    /// <summary>
+    /// One contact patch (<see cref="PatchKernel.Patch"/>) on the device over the same arrays the CPU path would use (copied there and back).
+    /// <paramref name="views"/>' bin arrays must hold the front's bins, the slot arrays the cells, GroupCounts <see cref="GroupSize"/> + 1. A test path.
+    /// </summary>
+    public int RunPatch(in PatchKernel.PatchConst constants, in PatchKernel.PatchSample sample,
+        PatchKernel.PatchViews<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>> views)
+    {
+        var bins = constants.Front.BinCount;
+        if (views.GroupCounts.Array.Length < GroupSize + 1 || views.BrickLive.Array.Length < constants.BrickCount || views.Live.Array.Length < (constants.CellCount + 63) >> 6
+            || views.SlotBin.Array.Length < constants.CellCount || views.SlotLead.Array.Length < constants.CellCount
+            || views.Lead.Array.Length < bins || views.LeadMaterial.Array.Length < bins || views.LeadStamp.Array.Length < bins || views.Order.Array.Length < bins
+            || views.PatchBu.Array.Length < bins || views.PatchBw.Array.Length < bins || views.PatchFront.Array.Length < bins
+            || views.PatchProbe.Array.Length < bins || views.PatchField.Array.Length < bins)
+        {
+            throw new ArgumentException($"The scratch and patch arrays must hold the sweep's cells, bricks and bins, and GroupCounts {GroupSize + 1} entries.", nameof(views));
+        }
+
+        using var up = new Uploads(_accelerator);
+        var gpu = new PatchKernel.PatchViews<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>
+        {
+            BrickStart = up.Up(views.BrickStart.Array, readOnly: true),
+            BrickSlots = up.Up(views.BrickSlots.Array, readOnly: true),
+            BrickLive = up.Up(views.BrickLive.Array),
+            BrickCenter = up.Up(views.BrickCenter.Array, readOnly: true),
+            BrickRadius = up.Up(views.BrickRadius.Array, readOnly: true),
+            Live = up.Up(views.Live.Array),
+            CellIndex = up.Up(views.CellIndex.Array, readOnly: true),
+            PositionStamp = up.Up(views.PositionStamp.Array),
+            CellCenter = up.Up(views.CellCenter.Array, readOnly: true),
+            Position = up.Up(views.Position.Array),
+            ProbeMaterial = up.Up(views.ProbeMaterial.Array, readOnly: true),
+            Front = up.Up(views.Front.Array, readOnly: true),
+            FrontMaterial = up.Up(views.FrontMaterial.Array, readOnly: true),
+            Counts = up.Up(views.Counts.Array, readOnly: true),
+            Lead = up.Up(views.Lead.Array),
+            LeadMaterial = up.Up(views.LeadMaterial.Array),
+            LeadStamp = up.Up(views.LeadStamp.Array),
+            Order = up.Up(views.Order.Array),
+            SlotBin = up.Up(views.SlotBin.Array),
+            SlotLead = up.Up(views.SlotLead.Array),
+            GroupCounts = up.Up(views.GroupCounts.Array),
+            PatchBu = up.Up(views.PatchBu.Array),
+            PatchBw = up.Up(views.PatchBw.Array),
+            PatchFront = up.Up(views.PatchFront.Array),
+            PatchProbe = up.Up(views.PatchProbe.Array),
+            PatchField = up.Up(views.PatchField.Array),
+        };
+        using var result = _accelerator.Allocate1D<int>(1);
+        _patch(_accelerator.DefaultStream, new KernelConfig(1, GroupSize), constants, sample, gpu, result.View);
+        _accelerator.Synchronize();
+        up.Back();
+        return result.GetAsArray1D()[0];
     }
 
     /// <summary>
