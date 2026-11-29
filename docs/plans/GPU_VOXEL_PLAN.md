@@ -203,6 +203,27 @@ vfc2 の残りの山（長剣が胴へ深く入る歩: 1 歩 45 標本 × 候補
 
 （重い山はどれも軽くなった: 当たりの List と HoldOn の写し・辞書が無くなった分。）
 
+### 7.2e 段 A-5 の 1〜3（済、2026-11-29）: 掃きの全部を 1 つのカーネルに（`RunKernel.Blow`）
+
+- `RunKernel.Blow`（`Kernels/RunKernel.cs`）: 走査（`ScanStride` おきに `OverlapKernel`、触れたら戻って最初の標本を探す・最初の標本の当たりを取り直す）→ 0 番が面（`HoldKernel.OutwardNormal`）と最初の標本のいちばん多い材質を状態へ → 全スレッドが接触点（当たりの平均を場の格子の行列で世界へ）・相対速度・有効質量（`EffectiveMass`）→ 寄って来ない触れ（`Rested`: 標本 0 なら面に沿って押し出す量と動かす体）→ 打撃の向き・有効質量・エネルギー → 0 番が掃きの箱（`Candidates` が丸ごと取った塊のセルの分: 前の `EnsureReach`）→ 高さ場（`PatchKernel.Shape`・`Fill`）→ 後半（`Run`、段 A-4）→ 衝撃（両方の体の線と角の衝撃: 前の `Push`）と離す量（軽い方の体: 前の `MoveApart`）。
+- 体の写し `KBody`（`KernelTypes.cs`）: 位置・姿勢・速度・角速度・局所の慣性の対角・質量（動かない体は 0）・後ろの質量。`VelocityAt`・`InverseMass` は前の式とビット単位で同じ。カーネルは物理に書かず、CPU が結果の順（衝撃: 探り → 場、次に移動）で Bepu へ書く。
+- 足した式（`KMath`）: `TransformPoint`（`Vector3.Transform(v, Matrix4x4)`。.NET 10 は `MultiplyAddEstimate` で `fma(z, 行3, fma(y, 行2, x · 行1)) + 行4`。FMA の無い CPU では掛けて足す: `Consts.Fused`）・`Divide`・`Min`・`Max`・`Negate`（`ContactKernelTests.KernelTransformDivideMinMaxAreBitForBitTheLibrary` が 20 万組・符号つきの 0 を含めて比べる）。**ILGPU は `MathF.FusedMultiplyAdd` を訳さない**（外部関数の呼び出しになり PTX の JIT が落ちる）ので、群の口 `IKGroup.FusedMultiplyAdd` を足した（CPU は `MathF.FusedMultiplyAdd`、CUDA はインラインの PTX `fma.rn.f32`）。
+- 高さ場のバッファの大きさ（bin の数）は向きで決まりカーネルを回すまで分からない: カーネルは何も書かないうちに足りないと分かれば `Grow`（要る大きさ）を返し、CPU がバッファを広げて回し直す（スレッドごとのバッファが育つまでの数回だけ）。印・位置の番号は回すたびに取り直す。
+- CPU の前の `OverlapCount`・`ReserveStamps`・`FieldFront`・`MoveApart`・`EnsureFront` は無くなった（参照の道 `RunReference` はそのまま）。
+- 計時: カーネル全体（走査・面・高さ場を含む）が `RunCut` に入る。`RunScan`・`RunFront` は参照の道でだけ出る。`RunSeparate` は Bepu への移動の書き込みだけ（押し出しの量の計算は RunCut の中）。
+- テスト: `RunKernelTests.RunKernelGivesTheSameBlowWhateverTheGroupSize`（本物の試合の掃きを丸ごと写し取り、群 1・3・8 で同じ結果・格子・編集の列）、`ContactKernelGpuTests`（同じ 16 の掃きを CUDA の群 256 で、CPU とビット単位で同じ。RTX 3060 Ti で確かめた）、`VoxelShortcutTests`（参照の道の試合と同じ・走査の間引き 2・3）。
+- **チェックサム（A-4 と同じ）**: katana 種 1 `94f0dd0354d674d4`・vfc2 種 1 `70a3458845d71eac`・royale 種 1 `6fcbaec2f30a45f6`（手元と tower32）。全テスト（tower32 12 並び）: 1,682 件中 0 件落ち（実行しない 26 件は前から）。
+
+速さ（tower32、物理の 1 フレーム [ms]: 平均 / p99 / 最大。A-4 と A-5 を続けて測った組。Weapons の枠の平均も）:
+
+| 場面 | A-4（b2e0ef99） | A-5（0906da07） | 平均の差 | Weapons の平均 |
+|---|---|---|---|---|
+| katana 40 秒 | 5.49 / 16.83 / 22.21 | 5.66 / 17.69 / 22.63 | +3 % | 3.80 → 3.94 |
+| vfc2 90 秒 | 5.01 / 14.06 / 57.36 | 5.06 / 14.31 / 56.89 | +1 % | 3.14 → 3.20 |
+| royale 60 秒 | 20.72 / 43.48 / 88.70 | 20.97 / 44.08 / 90.83 | +1 % | 15.49 → 15.80 |
+
+（少し重くなったのは、触れない掃きでもカーネルの前の準備（体の写し・印の予約・口の組み立て・全標本の姿勢の表）を払うようになった分。SweepSetup は変わらない。段 B では準備ごと GPU へ移るので CPU の準備は消える。）
+
 ### 7.3 残り（次の作業者へ: この順で、各段でチェックサム 3 場面の一致・全テスト・perf ±10 % を確かめてコミット）
 
 | 段 | 何を | 注意 |
@@ -210,7 +231,8 @@ vfc2 の残りの山（長剣が胴へ深く入る歩: 1 歩 45 標本 × 候補
 | ~~A-2~~ | 済（§7.2b） | |
 | ~~A-3~~ | 済（§7.2c） | |
 | ~~A-4~~ | 済（§7.2d） | |
-| A-5 | `Resolve` と `BoxingGame.Weapons.cs` の 1 歩の組の繰り返し | 組ごとに体の状態・質量が変わり、次の組がそれを見る。`UpdateMass`（質量・重心・慣性の当てはめ）は削れるたびに起きるので、カーネルの形（足す順を今と同じに）にする。**脱出口**: 折れ（`Snap`・`Bend`）・体が分かれる・剛体の作り直し・Bepu に触る処理が要る組で止め、そこまでの結果と「どの組で止まったか」を返して CPU が続きを回す。A-5 の始めに: (1) `Run` の前半（走査 `OverlapCount` の繰り返し・接触点と面 `OutwardNormal`・`FieldFront` の `PatchKernel.Fill`）も `RunKernel` へ入れる（今は CPU が順に呼ぶ。どれもカーネルの形なので、走査を群の繰り返しにして結果を状態へ書くだけ）。(2) 有効質量（`EffectiveMass`・`BlowMass`）は今は CPU が Bepu の慣性から計算して定数で渡す: 組の繰り返しをカーネルにするなら、体の質量・慣性の対角・姿勢の写しを口で持ち `InverseMass` をカーネルの形に（`KMath` の式で書けばビット一致する）。(3) `Push`（衝撃）と `MoveApart`（移す体の選び）を体の状態の写しに対して行い、最後に CPU が Bepu へ書く |
+| ~~A-5 の 1〜3~~ | 済（§7.2e） | |
+| A-5 の 4 | `Resolve` と `BoxingGame.Weapons.cs` の 1 歩の組の繰り返し | §7.2e の「残り」を読む。組ごとに体の状態・質量が変わり、次の組がそれを見る。**勧める形**: 触れない組（ほとんど）は副作用が無い（キャッシュと印だけ）ので、1 本の武器の組の列（格子 × 部位）をカーネルで順に回し、**最初に触れた組で止めて CPU に返す**（その組の後始末: `Cut`・`Clash`・`Snap`・`Bend`・`UpdateMass`・Bepu への書き込みは CPU）。CPU は続きの組からカーネルを再開する。これで触れた組の後の挙動は今と同じ順になる。先に要るもの: 掃きの準備（`Sweep` の構築: `Relative` の行列の逆と分解・`Far`・`Candidates`・`BuildBricks`・`FilledCells`・`VoxelDistance`）をカーネルの形へ（今は CPU。重い: SweepSetup は RunCut と同じくらい）。`Relative` は `Matrix4x4.Invert`・`Decompose` を使うので、.NET の式をそのまま写すか、四元数の式に置き換えてビット一致を確かめる。`MayTouch`（球の振り分け）もカーネルへ |
 | B | 1 歩の全部を 1 回の送信で（`Aigis.Compute`）、切り替え `--gpu-contact`（既定 CPU、GPU が無ければ CPU に落ちてログ） | A-5 まで済んでから。A-1 だけを GPU に回すと標本ごとに往復（30〜80 µs）が要り、CPU より遅い（今の `CudaContact.RunOverlaps` は一致を確かめるテストと測定の道）。§6.3 の詰めた形の見積もりでは重い歩が 3.9 → 0.75 ms |
 | C | 拳・蹴り・肘も同じ道へ | はめる物（グローブ）は武器の接触を通るので A-5 で一緒に入る |
 
