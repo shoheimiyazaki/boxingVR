@@ -84,6 +84,38 @@ public readonly struct ArrayKView<T>(T[] array) : IKView<T>
     }
 }
 
+/// <summary>The array behind a <see cref="GrowKView{T}"/> (replaced by a longer one when a write runs past its end).</summary>
+public sealed class GrowBuffer<T>(int capacity)
+    where T : unmanaged
+{
+    public T[] Items { get; set; } = new T[Math.Max(1, capacity)];
+}
+
+/// <summary>A CPU view that grows on a write past its end (an output whose length the kernel cannot bound beforehand: the cell edits of one
+/// blow). The GPU path gives a fixed view instead.</summary>
+public readonly struct GrowKView<T>(GrowBuffer<T> buffer) : IKView<T>
+    where T : unmanaged
+{
+    public GrowBuffer<T> Buffer => buffer;
+
+    public T this[int index]
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => buffer.Items[index];
+        set
+        {
+            if (index >= buffer.Items.Length)
+            {
+                var grown = new T[Math.Max(index + 1, 2 * buffer.Items.Length)];
+                System.Array.Copy(buffer.Items, grown, buffer.Items.Length);
+                buffer.Items = grown;
+            }
+
+            buffer.Items[index] = value;
+        }
+    }
+}
+
 /// <summary>Making kernel views.</summary>
 public static class KView
 {
@@ -128,6 +160,14 @@ public static class KMath
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t)
     {
+        var r = Rotate(q, v);
+        return new KVec3(r.X + t.X, r.Y + t.Y, r.Z + t.Z);
+    }
+
+    /// <summary><c>Vector3.Transform(v, q)</c>, bit for bit (<see cref="RotateAdd"/> without the add).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Rotate(KQuat q, KVec3 v)
+    {
         float a = -q.X, b = -q.Y, c = -q.Z, d = q.W;
         float t0 = a + (d * v.X), t1 = b - (c * v.X), t2 = c + (b * v.X), t3 = d - (a * v.X);
         t0 += c * v.Y;
@@ -148,8 +188,24 @@ public static class KMath
         o0 -= t1 * q.Z;
         o1 += t0 * q.Z;
         o2 += t3 * q.Z;
-        return new KVec3(o0 + t.X, o1 + t.Y, o2 + t.Z);
+        return new KVec3(o0, o1, o2);
     }
+
+    /// <summary><c>Quaternion.Conjugate(q)</c>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KQuat Conjugate(KQuat q) => new(-q.X, -q.Y, -q.Z, q.W);
+
+    /// <summary><c>a − b</c>, per component.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Sub(KVec3 a, KVec3 b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+
+    /// <summary><c>a + b</c>, per component.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Add(KVec3 a, KVec3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+
+    /// <summary><c>v · s</c>, per component.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Scale(KVec3 v, float s) => new(v.X * s, v.Y * s, v.Z * s);
 
     /// <summary><c>Vector3.Length()</c>, bit for bit: the square root of <c>(x² + y²) + z²</c>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

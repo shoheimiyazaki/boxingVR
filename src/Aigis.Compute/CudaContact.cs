@@ -67,7 +67,79 @@ public sealed class CudaContact : IDisposable
             PatchKernel.PatchViews<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>, ArrayView<int>>>(accelerator, Entry(nameof(PatchEntry)));
         _hold = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, HoldKernel.Consts, HoldKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>>, KVec3, GpuView<byte>, GpuView<byte>, int, int, ArrayView<float>>>(
             accelerator, Entry(nameof(HoldEntry)));
+        _run = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, RunKernel.Consts, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>, ArrayView<RunKernel.Result>>>(
+            accelerator, Entry(nameof(RunEntry)));
     }
+
+    private readonly Action<AcceleratorStream, KernelConfig, RunKernel.Consts, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>, ArrayView<RunKernel.Result>> _run;
+
+    private static void RunEntry(RunKernel.Consts c, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>> views, ArrayView<RunKernel.Result> result)
+    {
+        var r = RunKernel.Run(c, ref views, default(GpuGroup));
+        if (Group.IdxX == 0)
+        {
+            result[0] = r;
+        }
+    }
+
+    /// <summary>
+    /// One blow after its first touching sample (<see cref="RunKernel.Run"/>) on the device, a group of <see cref="GroupSize"/>, over the arrays the CPU
+    /// path's <paramref name="views"/> view (each distinct array copied up once, so views that share an array share it on the device too, and copied
+    /// back after). The events go into a fixed view as long as the CPU's grown buffer (<see cref="RunKernel.Consts.EventCapacity"/>). A test path.
+    /// </summary>
+    public RunKernel.Result RunBlow(in RunKernel.Consts consts, RunKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>, GrowKView<int>> views)
+    {
+        var events = views.R.Events.Buffer;
+        if (events.Items.Length < MinEvents * RunKernel.EventSize)
+        {
+            var items = events.Items;
+            Array.Resize(ref items, MinEvents * RunKernel.EventSize);
+            events.Items = items;
+        }
+
+        using var up = new Uploads(_accelerator);
+        var gpu = (RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>)ToDevice(up, views, typeof(RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>));
+        var c = consts;
+        c.EventCapacity = views.R.Events.Buffer.Items.Length / RunKernel.EventSize;
+        using var result = _accelerator.Allocate1D<RunKernel.Result>(1);
+        _run(_accelerator.DefaultStream, new KernelConfig(1, GroupSize), c, gpu, result.View);
+        _accelerator.Synchronize();
+        up.Back();
+        var r = result.GetAsArray1D()[0];
+        return r.EventCount <= c.EventCapacity ? r : throw new InvalidOperationException($"The blow made {r.EventCount} cell edits; the device buffer holds {c.EventCapacity}.");
+    }
+
+    /// <summary>The edits a blow's fixed device buffer holds at least (a blow past it reports running out: <see cref="RunKernel.Consts.EventCapacity"/>).</summary>
+    private const int MinEvents = 1 << 14;
+
+    /// <summary>The device form of a CPU views struct: each view's array uploaded (once per array), nested view structs field for field.</summary>
+    private static object ToDevice(Uploads up, object cpu, Type gpuType)
+    {
+        var gpu = Activator.CreateInstance(gpuType)!;
+        foreach (var field in gpuType.GetFields())
+        {
+            var value = cpu.GetType().GetField(field.Name)!.GetValue(cpu)!;
+            object converted = value switch
+            {
+                ArrayKView<int> a => up.Up(field.Name == "GroupCounts" ? Grown(a.Array, GroupSize + 1) : a.Array),
+                ArrayKView<float> a => up.Up(a.Array),
+                ArrayKView<byte> a => up.Up(a.Array),
+                ArrayKView<ulong> a => up.Up(a.Array),
+                Vector3KView a => up.Up(a.Array),
+                GrowKView<int> a => up.Up(a.Buffer.Items),
+                _ => ToDevice(up, value, field.FieldType),
+            };
+            field.SetValue(gpu, converted);
+        }
+
+        return gpu;
+    }
+
+    /// <summary>The group scratch must hold a slot per thread (and one more): the CPU's holds one thread's.</summary>
+    private static readonly ConditionalWeakTable<int[], int[]> GrownCounts = new();
+
+    private static int[] Grown(int[] array, int length) =>
+        array.Length >= length ? array : GrownCounts.GetValue(array, _ => new int[length]);
 
     private static System.Reflection.MethodInfo Entry(string name) =>
         typeof(CudaContact).GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
@@ -232,21 +304,35 @@ public sealed class CudaContact : IDisposable
         return result.GetAsArray1D();
     }
 
-    /// <summary>The device copies of one run's arrays: each array copied up, and back (unless read-only) after the run; disposed together.</summary>
+    /// <summary>The device copies of one run's arrays: each array copied up (once: a second view of the same array gets the same device copy),
+    /// and back (unless read-only) after the run; disposed together.</summary>
     private sealed class Uploads(Accelerator accelerator) : IDisposable
     {
         private readonly List<(MemoryBuffer Buffer, Action? Back)> _buffers = [];
+        private readonly Dictionary<object, object> _views = new(ReferenceEqualityComparer.Instance);
 
         public GpuView<T> Up<T>(T[] array, bool readOnly = false)
             where T : unmanaged
         {
+            if (_views.TryGetValue(array, out var known))
+            {
+                return (GpuView<T>)known;
+            }
+
             var buffer = accelerator.Allocate1D(array);
             _buffers.Add((buffer, readOnly ? null : () => buffer.CopyToCPU(array)));
-            return new GpuView<T>(buffer.View);
+            var view = new GpuView<T>(buffer.View);
+            _views[array] = view;
+            return view;
         }
 
         public GpuView<KVec3> Up(Vector3[] array, bool readOnly = false)
         {
+            if (_views.TryGetValue(array, out var known))
+            {
+                return (GpuView<KVec3>)known;
+            }
+
             var cast = MemoryMarshal.Cast<Vector3, KVec3>(array).ToArray();
             var buffer = accelerator.Allocate1D(cast);
             _buffers.Add((buffer, readOnly ? null : () =>
@@ -254,7 +340,9 @@ public sealed class CudaContact : IDisposable
                 buffer.CopyToCPU(cast);
                 MemoryMarshal.Cast<KVec3, Vector3>(cast).CopyTo(array);
             }));
-            return new GpuView<KVec3>(buffer.View);
+            var view = new GpuView<KVec3>(buffer.View);
+            _views[array] = view;
+            return view;
         }
 
         public void Back()
