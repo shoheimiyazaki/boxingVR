@@ -192,18 +192,25 @@ public sealed class ElbowContactTests
         }
     }
 
+    private static readonly float[] SlowScales = [1.3f, 1.35f, 1.4f, 1.45f, 1.5f];
+    private static readonly float[] FastScales = [0.7f, 0.75f, 0.8f, 0.85f, 0.9f];
+
     [TestMethod]
     public void AFasterElbow_CarriesMoreEnergyPerImpactMass()
     {
         // 速さを変えると、ガードの当たる場所・関節の姿勢も変わり、有効質量が変わる。
         // 接触ごとに J/kg を比べて、軌跡を速くした効果を有効質量の差から分ける。
-        var slow = Run(ElbowTechnique.Horizontal, durationScale: 1.4f, distanceScale: CloseIn);
-        var fast = Run(ElbowTechnique.Horizontal, durationScale: 0.8f, distanceScale: CloseIn);
-        Console.WriteLine(Describe("slow", slow));
-        Console.WriteLine(Describe("fast", fast));
-        Assert.IsGreaterThan(0, slow.Hits, "the slow elbow lands");
-        Assert.IsGreaterThan(0, fast.Hits, "the fast elbow lands");
-        Assert.IsGreaterThan(slow.MaxElbowSpeed, fast.MaxElbowSpeed, "the fast path moves the elbow faster");
-        Assert.IsGreaterThan(slow.MaxSpecificEnergy, fast.MaxSpecificEnergy, "a faster elbow carries more energy per unit of effective impact mass");
+        // 2026-11-29（体の版 110）: 速さ 1 通りずつの比べから、5 通りずつの最大へ。肘が心臓へ届くかガードの腕に先に当たるかは、同じ速さの近くでも
+        // 1 本ごとに入れ替わる（0.7〜0.9 倍で心臓・ガード・ガード・心臓・心臓、1.3〜1.5 倍でガード・ガード・心臓・心臓・ガード。HipVariantProbe.ElbowSpeeds）。
+        // ガードに当たった肘は 2 m/s・有効質量 8〜13 kg で J/kg が 2 前後、心臓に当たった肘は速いほど大きい（速い 16〜21、遅い 10〜11）。
+        // 1 本ずつだと当たった所の違いを比べてしまう（体の版 110 では遅い 1.4 倍が心臓、速い 0.8 倍がガード）。
+        var slow = SlowScales.Select(s => Run(ElbowTechnique.Horizontal, durationScale: s, distanceScale: CloseIn)).ToList();
+        var fast = FastScales.Select(s => Run(ElbowTechnique.Horizontal, durationScale: s, distanceScale: CloseIn)).ToList();
+        foreach (var r in slow) { Console.WriteLine(Describe("slow", r)); }
+        foreach (var r in fast) { Console.WriteLine(Describe("fast", r)); }
+        Assert.IsTrue(slow.Any(r => r.Hits > 0), "the slow elbow lands");
+        Assert.IsTrue(fast.Any(r => r.Hits > 0), "the fast elbow lands");
+        Assert.IsGreaterThan(slow.Max(r => r.MaxElbowSpeed), fast.Max(r => r.MaxElbowSpeed), "the fast path moves the elbow faster");
+        Assert.IsGreaterThan(slow.Max(r => r.MaxSpecificEnergy), fast.Max(r => r.MaxSpecificEnergy), "a faster elbow carries more energy per unit of effective impact mass");
     }
 }

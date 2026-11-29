@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using MiniRing.Arena;
+using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
 
@@ -216,6 +217,101 @@ public sealed class HipVariantProbe
 
     private static readonly float[] ThinMuscles = [1f, 0.75f, 0.6f];
 
+    /// <summary>SlideGripTests.AHandSlidesToANewPlace と同じ動き: 左手の拳と棒の軸の距離・左手の目標との距離を時刻ごとに。</summary>
+    [TestMethod]
+    public void SlideRegrip()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            var tuning = Variants[name] with { SupportGripReach = 0.0845f };
+            var step = 0;
+            (Vector3 C, Vector3 A)? pin = null;
+            BoxingGame? game = null;
+            Vector3 On(float x)
+            {
+                var staff = game!.WeaponOf(game.Cpu)!;
+                var s = game.World.GetState(staff.Body.BodyId);
+                pin ??= (s.Position, Vector3.Transform(Vector3.UnitX, s.Orientation));
+                return game.Cpu.Frame.WorldToLocal(pin.Value.C + (pin.Value.A * x));
+            }
+
+            var rightX = 0.5f * Weapon.StaffHandSpacing;
+            game = new BoxingGame(tuning, seed: 1, corners: new BoxingCorners("slide",
+                _ => new ScriptedProbe(s =>
+                {
+                    var g = Bots.FormSwordsman.GuardCommand(WeaponKind.Staff, s, Vector3.UnitZ, 1.007f, 0.5f);
+                    if (step < 252) { return g; }
+                    var left = g.Left with { TargetLocal = On(-rightX - 0.338f), Slide = step < 386 };
+                    return g with { Left = left, Right = g.Right with { TargetLocal = On(rightX) } };
+                }),
+                _ => new StandGuard(), CpuWeapon: WeaponKind.Staff, CpuTwoHanded: true));
+            using (game)
+            {
+                var line = new List<string>();
+                for (; step < 620; step++)
+                {
+                    game.Step(default, 1f / 240f);
+                    if (step >= 380 && step % 20 == 0)
+                    {
+                        var staff = game.WeaponOf(game.Cpu)!;
+                        var s = game.World.GetState(staff.Body.BodyId);
+                        var axis = Vector3.Transform(Vector3.UnitX, s.Orientation);
+                        var fist = game.Cpu.GloveCenter(Hand.Left);
+                        var x = Vector3.Dot(fist - s.Position, axis);
+                        var d = Vector3.Distance(fist, s.Position + (axis * x));
+                        var target = game.Cpu.Frame.LocalToWorld(On(-rightX - 0.338f));
+                        line.Add(string.Create(CultureInfo.InvariantCulture, $"{step}:{d * 100f:0.0}/{Vector3.Distance(fist, target) * 100f:0.0}{(game.Cpu.GripX(Hand.Left) is null ? "" : "G")}"));
+                    }
+                }
+
+                Console.WriteLine($"SLIDE {name}: step:axis-cm/target-cm " + string.Join(" ", line));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void ElbowSpeeds()
+    {
+        foreach (var scale in new[] { 0.7f, 0.75f, 0.8f, 0.85f, 0.9f, 1.3f, 1.35f, 1.4f, 1.45f, 1.5f })
+        {
+            var r = ElbowContactTests.Run(Bots.ElbowTechnique.Horizontal, durationScale: scale, distanceScale: ElbowContactTests.CloseIn);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"ELBOW x{scale}: zones {r.Zones} hits {r.Hits} speed {r.MaxSpeed:0.00} mass {r.MaxMass:0.00} J/kg {r.MaxSpecificEnergy:0.00} elbow {r.MaxElbowSpeed:0.00}"));
+        }
+    }
+
+    [TestMethod]
+    public void Rush()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            foreach (var seed in new[] { 3, 4, 5 })
+            {
+                var w = StaminaRushTests.RushWindows(20f, tuning: Variants[name], seed: seed);
+                Console.WriteLine($"RUSH {name} seed {seed}: " + string.Join(" ", w.Select(x => x.ToString("0.00", CultureInfo.InvariantCulture))));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void BladePlan()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            foreach (var (kind, gap) in new[] { (WeaponKind.IronSword, 0.81f), (WeaponKind.SickleClaw, 0.88f) })
+            {
+                var line = new List<string>();
+                var n = 0;
+                var min = BladeCutPlanTests.Play(kind, gap, Variants[name], (t, d, lag) => { if (n++ % 8 == 0) { line.Add(string.Create(CultureInfo.InvariantCulture, $"{t:0.00}:{d:0.00}/{lag:0.00}")); } });
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"BLADE {name} {kind}: min {min:0.000} | {string.Join(" ", line)}"));
+            }
+        }
+    }
+
+    private sealed class ScriptedProbe(Func<FighterSense, FighterCommand> read) : IFighterControl
+    {
+        public FighterCommand Read(in FighterSense sense, float dt) => read(sense);
+    }
+
     [TestMethod]
     public void FistSpikes()
     {
@@ -258,11 +354,15 @@ public sealed class HipVariantProbe
             }
 
             var line = new List<string>();
-            PunchPathTests.PeakFistSpeed(false, 1.03f, Variants[name], (t, glove, fore) =>
+            PunchPathTests.PeakFistSpeed(false, 1.03f, Variants[name], (t, g) =>
             {
+                var me = g.Player;
+                var glove = me.GloveVelocity(Hand.Right);
+                var fore = g.World.GetState(me.Parts.RightForearm);
+                var worn = me.WieldedBody(Hand.Right) is { } b ? g.World.GetState(b).AngularVelocity.Length() : -1f;
                 if (glove.Length() > 8f || line.Count < 3)
                 {
-                    line.Add(string.Create(CultureInfo.InvariantCulture, $"t{t:0.000} glove {glove.Length():0.0} fore {fore.Length():0.0}"));
+                    line.Add(string.Create(CultureInfo.InvariantCulture, $"t{t:0.000} glove {glove.Length():0.0} fore v {fore.LinearVelocity.Length():0.0} w {fore.AngularVelocity.Length():0.0} wornW {worn:0.0} hits {g.RecentHits.Count}"));
                 }
             });
             Console.WriteLine($"TRACE {name}: " + string.Join(" | ", line.Take(12)));

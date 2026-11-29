@@ -91,7 +91,7 @@ public sealed class PunchPathTests
     internal static readonly float[] Ranges = [1.03f, 1.05f, 1.07f, 1.09f, 1.11f, 1.13f];
 
     /// <summary>手を下げて立つ相手へ、<paramref name="range"/> 腕の間合いまで寄ってから右ストレートを 1 本打ち、打ち出しから 0.34 秒の拳の速さの最大 [m/s]。寄れなければ NaN。</summary>
-    internal static float PeakFistSpeed(bool legacy, float range = 1.05f, FighterTuning? tuning = null, Action<float, Vector3, Vector3>? trace = null)
+    internal static float PeakFistSpeed(bool legacy, float range = 1.05f, FighterTuning? tuning = null, Action<float, BoxingGame>? trace = null)
     {
         const float dt = 1f / 240f;
         const float load = 0.1343f;
@@ -139,7 +139,7 @@ public sealed class PunchPathTests
                 if (a.Time is >= 0f and < 0.3357f)
                 {
                     peak = MathF.Max(peak, me.GloveVelocity(Hand.Right).Length());
-                    trace?.Invoke(a.Time, me.GloveVelocity(Hand.Right), game.World.GetState(me.Parts.RightForearm).LinearVelocity);
+                    trace?.Invoke(a.Time, game);
                 }
 
                 if (a.Time > 0.3357f)

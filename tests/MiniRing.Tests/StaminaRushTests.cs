@@ -18,6 +18,19 @@ public sealed class StaminaRushTests
 
     private static readonly int[] RushSeeds = [3, 4, 5];
 
+    /// <summary>
+    /// 拳の中心の速さを前腕の剛体の動きから出す（前腕の速さ ＋ 前腕の角速度 × 前腕から拳の中心まで）。2026-11-29（体の版 110）: 拳の速さを
+    /// <see cref="Fighter.GloveVelocity"/>（はめたグローブの剛体の回り × 半径を含む）で測ると、当たった直後にグローブの剛体だけが手首のまわりで 100〜670 rad/s 回り、
+    /// 拳の速さの山が 13〜20 m/s と出た（前腕は 1〜2 m/s。`HipVariantProbe.CrossPath`、体の版 109 の値でも同じ形: DEBT「当たった直後のグローブの回り」）。
+    /// 全力の 5 秒の山が当たりの跳ねで決まると、割合（落ち方）の主張が測れない。打つ腕の速さは前腕の剛体で見る。
+    /// </summary>
+    internal static Vector3 ForearmFistVelocity(BoxingGame game, Hand hand)
+    {
+        var f = game.Player;
+        var fore = game.World.GetState(hand == Hand.Left ? f.Parts.LeftForearm : f.Parts.RightForearm);
+        return fore.LinearVelocity + Vector3.Cross(fore.AngularVelocity, f.GloveCenter(hand) - fore.Position);
+    }
+
     internal static double[] RushWindows(float seconds, Action<BoxingGame>? setup = null, FighterTuning? tuning = null, int seed = 3)
     {
         var corners = BoxingCorners.Default with { Player = _ => new IntentControl(), Cpu = _ => new IntentControl() };
@@ -52,7 +65,7 @@ public sealed class StaminaRushTests
             second += Dt;
             foreach (var hand in new[] { Hand.Left, Hand.Right })
             {
-                peak = MathF.Max(peak, (game.Player.GloveVelocity(hand) - game.Player.ChestVelocity).Length());
+                peak = MathF.Max(peak, (ForearmFistVelocity(game, hand) - game.Player.ChestVelocity).Length());
             }
 
             if (second >= 0.8333f)

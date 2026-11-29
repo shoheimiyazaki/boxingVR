@@ -60,6 +60,9 @@ public sealed class SlideGripTests
 
         private (Vector3 Center, Vector3 Axis)? _pin;
 
+        /// <summary><see cref="On"/> の基準を、今の棒の姿に置き直す（片手で支えて垂れた棒の上へ、もう一方の手を置き直すとき。VR で見えている棒へ手を伸ばすのと同じ）。</summary>
+        public void Repin() => _pin = (Center(), Axis());
+
         /// <summary>
         /// 最初に呼んだときの棒の上の、ローカル X の点へ拳を置く目標（体フレーム）。VR で手を棒の上に置くのと同じ。
         /// 棒の今の位置ではなく最初の位置を基準にする（今の位置から決めると、棒が垂れるのに目標も付いて下がり、支えが無くなる）。
@@ -189,6 +192,14 @@ public sealed class SlideGripTests
         if (step < 252)
         {
             return g;
+        }
+
+        if (step == 386)
+        {
+            // 握り直す手は、片手で支えて垂れた今の棒の上へ置く（2026-11-29、体の版 110）。前は両手で構えていたときの棒の姿のまま置いていたが、
+            // 肩の関節が開かなくなって（45 Hz）腕が伸びなくなると、垂れた棒の軸から 10 cm 離れた所で拳が止まり、握り直せなかった
+            // （前は肩の 2 点が 3〜9 cm 開いて届いていた。拳と目標は 3 cm、目標が棒の軸から 10 cm）。
+            rig.Repin();
         }
 
         var left = g.Left with { TargetLocal = rig.On(-RightX - back) };
