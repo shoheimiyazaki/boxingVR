@@ -76,6 +76,9 @@ public sealed class HipVariantProbe
         ["spine20"] = FighterTuning.Default with { SpineJointHz = 20f },
         ["neck20"] = FighterTuning.Default with { NeckJointHz = 20f },
         ["neckz1"] = FighterTuning.Default with { NeckDampingRatio = 1f },
+        ["elbow45"] = FighterTuning.Default with { ElbowHingeHz = 45f },
+        ["sh9"] = FighterTuning.Default with { ShoulderJointHz = 8.937f },
+        ["master"] = FighterTuning.Default with { ElbowHingeHz = 45f, ShoulderJointHz = 8.937f, SpineJointHz = 8.937f, NeckDampingRatio = 0.7f },
         ["neckz0.85"] = FighterTuning.Default with { NeckDampingRatio = 0.85f },
         ["neck45"] = FighterTuning.Default with { NeckJointHz = 45f },
         ["spine15"] = FighterTuning.Default with { SpineJointHz = 15f },
@@ -212,6 +215,59 @@ public sealed class HipVariantProbe
     }
 
     private static readonly float[] ThinMuscles = [1f, 0.75f, 0.6f];
+
+    [TestMethod]
+    public void FistSpikes()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            foreach (var range in PunchPathTests.Ranges)
+            {
+                using var bout = new PunchLab.Bout(new(PunchLabPath.Standard, "still", "reach", range, false), 1, 0.13f, Variants[name]);
+                while (bout.PunchTime is null)
+                {
+                    bout.Step();
+                }
+
+                var f = bout.Game.Player;
+                var (peak, peakT, prev) = (0f, 0f, Vector3.Zero);
+                var hitT = float.NaN;
+                while (bout.PunchTime is { } t && t < 0.34f)
+                {
+                    bout.Step();
+                    var fore = bout.Game.World.GetState(f.Parts.RightForearm);
+                    var speed = fore.LinearVelocity.Length();
+                    if (float.IsNaN(hitT) && bout.Game.RecentHits.Any(h => h.Attacker == f)) { hitT = t; }
+                    if (speed > peak) { (peak, peakT) = (speed, t); }
+                }
+
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"SPIKE {name} r{range}: forearm peak {peak:0.00} m/s at {peakT:0.000} (hit {hitT:0.000})"));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void CrossPath()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            foreach (var legacy in new[] { true, false })
+            {
+                var speeds = PunchPathTests.Ranges.Select(r => PunchPathTests.PeakFistSpeed(legacy, r, Variants[name])).ToArray();
+                Console.WriteLine($"CROSS {name} legacy={legacy}: " + string.Join(" ", speeds.Select(s => s.ToString("0.00", CultureInfo.InvariantCulture))));
+            }
+
+            var line = new List<string>();
+            PunchPathTests.PeakFistSpeed(false, 1.03f, Variants[name], (t, glove, fore) =>
+            {
+                if (glove.Length() > 8f || line.Count < 3)
+                {
+                    line.Add(string.Create(CultureInfo.InvariantCulture, $"t{t:0.000} glove {glove.Length():0.0} fore {fore.Length():0.0}"));
+                }
+            });
+            Console.WriteLine($"TRACE {name}: " + string.Join(" | ", line.Take(12)));
+        }
+    }
 
     /// <summary>FighterInjuryPhysicsTests.HitHead と同じ打ち方で、頭の胸に対する横の傾きの山と谷を変種ごとに。</summary>
     [TestMethod]
