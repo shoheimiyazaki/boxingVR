@@ -73,6 +73,8 @@ public sealed class HipVariantProbe
         ["spine45"] = FighterTuning.Default with { ShoulderJointHz = 8.937f },
         ["sh45"] = FighterTuning.Default with { SpineJointHz = 8.937f },
         ["spine60sh60"] = FighterTuning.Default with { SpineJointHz = 60f, ShoulderJointHz = 60f },
+        ["elbow60"] = FighterTuning.Default with { ElbowHingeHz = 60f },
+        ["elbow90"] = FighterTuning.Default with { ElbowHingeHz = 90f },
     };
 
     private static readonly float[] Telegraphs = Environment.GetEnvironmentVariable("HIPFINE") == "1"
@@ -131,6 +133,40 @@ public sealed class HipVariantProbe
             }
 
             Console.WriteLine($"GAP {name}: " + string.Join("  ", kinds.Select((k, i) => string.Create(CultureInfo.InvariantCulture, $"{k} {before[i] * 1000f:0.0}/{after[i] * 1000f:0.0}"))));
+        }
+    }
+
+    /// <summary>M1（構えて立つだけの体の外の力・ねじり、BodySanityTests と同じ測り方）と、肘の隙間（ElbowGapTests と同じ測り方）を変種ごとに。</summary>
+    [TestMethod]
+    public void M1AndElbow()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            var tuning = Variants[name];
+            using var world = new Aigis.Physics.PhysicsWorld();
+            world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+            var f = Fighter.Spawn(world, tuning, "f", Vector3.Zero, 0f);
+            var cmd = new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false),
+                new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
+            var (lift, torque, steps) = (0f, 0f, 0);
+            for (var i = 0; i < 240 * 3; i++)
+            {
+                f.ApplyControl(cmd, 1f / 240f);
+                world.Step(1f / 240f);
+                if (i >= 240)
+                {
+                    lift += f.SupportLift;
+                    torque += f.SupportTorqueWanted.Length();
+                    steps++;
+                }
+            }
+
+            var g = ElbowGapTests.MaxGap(tuning, 1);
+            var blows = Telegraphs.Select(t => HipMomentumTests.RightStraight(tuning, t)).ToList();
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"PUNCH {name}: outside yaw on pelvis until the hit {blows.Average(b => b.OutsideOnRoot):0.000} N·m·s, above the pelvis {blows.Average(b => b.OutsideAboveRoot):0.0000}"));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"M1 {name}: lift {lift / (steps / 240f) / (f.TotalMass * 9.81f):P1} torque {torque / steps:0.0} N·m | elbow gap before hit {g.BeforeHit * 1000f:0.0} mm, max {g.Max * 1000f:0.0} mm"));
         }
     }
 

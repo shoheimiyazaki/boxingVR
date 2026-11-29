@@ -10,7 +10,6 @@ namespace MiniRing.Tests;
 public sealed class ElbowGapTests
 {
     [TestMethod]
-    [Ignore("既知: 段 2 の関節の固さ、PHYSICS_FOUNDATION_PLAN §8.1（体の版 108 でグローブの重心が肘から 5 cm 遠くなり、打つ前の肘の隙間 7.4 mm > 半セル 7.1 mm）")]
     public void Elbow_StaysClosed_WhileThePunchGoesOut()
     {
         var (max, maxT, half, overlap, beforeHit, hitT) = MaxGap(FighterTuning.Default, 1);

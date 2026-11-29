@@ -638,8 +638,10 @@ public sealed record FighterTuning
     /// 最大 32 mm（セル 2 つ強）離れ、肘に隙間が見えた（右ストレート、punchlab。20 Hz で 9.5 mm・30 Hz で 4.8 mm・45 Hz で 2.5 mm）。
     /// 実際の肘は靭帯と関節包で隙間が開かないので、隙間がセルの半分（7 mm）を下回る固さにする。240 Hz の歩みで安定に解ける範囲
     /// （つま先の止め <see cref="ToeStopHz"/> 35.75 Hz・肘の止め <see cref="ElbowStopHz"/> と同じ桁）。
+    /// 体の版 110（段 2a）で 45 → 60 Hz: 体の版 108 でグローブの重心が肘から 5 cm 遠くなり、45 Hz では打つ前の隙間が 8.2 mm（半セル 7.1 mm を越える、
+    /// ElbowGapTests を Ignore にしていた）。60 Hz で 4.8 mm・当たった瞬間を含めて 6.9 mm（90 Hz なら 2.3・3.9 mm）。240 Hz の 1 歩の 1/4 で、安定に解ける。
     /// </summary>
-    public float ElbowHingeHz { get; init; } = 45f;
+    public float ElbowHingeHz { get; init; } = 60f;
 
     /// <summary>
     /// 背骨（骨盤 ↔ 腹 ↔ 胸）の関節の位置の拘束と、傾き・ねじりの止めのバネの固さ [Hz]（体の版 110、物理の土台 段 2a）。物理エンジンの既定 8.94 Hz では、
