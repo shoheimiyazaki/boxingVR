@@ -416,6 +416,201 @@ public sealed class ContactKernelTests
         return (frontBits, patches);
     }
 
+    /// <summary>
+    /// 段 A-3: what the contact cells bear (give, hold, resistance, area, commonest material, outward face) in kernel form against the code it
+    /// replaced (HashSet, sort, LINQ), bit for bit, over random contacts — with few and with many bins across the blow (the stamp and its fallback).
+    /// </summary>
+    [TestMethod]
+    public void HoldKernelIsTheCodeItReplaced()
+    {
+        foreach (var (seed, capacity) in new[] { (21, 1 << 16), (22, 1 << 16), (23, 4) })
+        {
+            var (kernel, oracle) = RunHold(seed, capacity);
+            for (var i = 0; i < oracle.Length; i++)
+            {
+                AssertSame(oracle[i], kernel[i], $"seed {seed}, capacity {capacity}, result {i}");
+            }
+        }
+    }
+
+    private static readonly VoxelPalette MechanicsPalette = new(
+    [
+        new VoxelMaterial("empty", VoxelTissue.Empty, 1f, false, Vector4.Zero, Vector4.Zero),
+        new VoxelMaterial("skin", VoxelTissue.Flesh, 1f, false, Vector4.One, Vector4.One, Mechanics: new VoxelMechanics(1100f, 2e6f, 0.004f)),
+        new VoxelMaterial("muscle", VoxelTissue.Flesh, 1f, false, Vector4.One, Vector4.One, Mechanics: new VoxelMechanics(1060f, 0.6e6f, 0.006f)),
+        new VoxelMaterial("bone", VoxelTissue.Bone, 1f, false, Vector4.One, Vector4.One, Mechanics: new VoxelMechanics(1900f, 120e6f, 0.0005f)),
+        new VoxelMaterial("plain", VoxelTissue.Flesh, 1f, false, Vector4.One, Vector4.One),
+    ]);
+
+    /// <summary>The kernel's 12 results (<see cref="Aigis.Compute.CudaContact.WriteHold{TI,TF,TB,TV,TR}"/>) on the CPU or <paramref name="cuda"/>, and the old code's.</summary>
+    internal static (float[] Kernel, float[] Oracle) RunHold(int seed, int capacity, Aigis.Compute.CudaContact? cuda = null)
+    {
+        var rng = new Random(seed);
+        var field = new VoxelGrid(MechanicsPalette, new Vector3(0.10f, 0.30f, 0.08f), (20, 60, 16), (_, _) => (byte)(rng.NextDouble() < 0.6 ? 1 + rng.Next(4) : 0));
+        const int n = 300;
+        const int cells = 400;
+        var probeMaterial = new byte[cells];
+        var cellIndex = new int[cells];
+        for (var i = 0; i < cells; i++)
+        {
+            (probeMaterial[i], cellIndex[i]) = ((byte)rng.Next(5), i);
+        }
+
+        var brokenStamp = new int[field.CellCount];
+        var brokenWas = new byte[field.CellCount];
+        var hitSlot = new int[n];
+        var hitField = new int[n];
+        var hitAt = new Vector3[n];
+        var spread = seed == 22 ? 0.002f : 0.03f; // 22: a small patch (many hits per bin)
+        for (var i = 0; i < n; i++)
+        {
+            hitSlot[i] = rng.Next(cells);
+            hitField[i] = rng.Next(field.CellCount);
+            if (field.MaterialAt(hitField[i]) == 0)
+            {
+                (brokenStamp[hitField[i]], brokenWas[hitField[i]]) = (7, (byte)(1 + rng.Next(4)));
+            }
+
+            hitAt[i] = new Vector3(Unit(rng), Unit(rng), Unit(rng)) * spread;
+        }
+
+        var patchProbe = Enumerable.Range(0, 80).Select(_ => (byte)(1 + rng.Next(4))).ToArray();
+        var patchField = Enumerable.Range(0, 80).Select(_ => (byte)(1 + rng.Next(4))).ToArray();
+        var along = Vector3.Normalize(new Vector3(Unit(rng), Unit(rng), Unit(rng)));
+        const float bin = 0.004f;
+
+        float[] Table(Func<VoxelMechanics, float> pick) =>
+            [.. Enumerable.Range(0, 256).Select(m => pick(m == 0 || m >= MechanicsPalette.Count ? VoxelMechanics.Default : MechanicsPalette[(byte)m].MechanicsOrDefault))];
+
+        var c = new HoldKernel.Consts { Count = n, BrokenMark = 7, Bin = bin, DefaultGive = VoxelMechanics.Default.Give, BinCapacity = capacity, Field = KGrid.Of(field) };
+        var v = new HoldKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView>
+        {
+            HitSlot = new(hitSlot),
+            HitField = new(hitField),
+            HitAt = new(hitAt),
+            CellIndex = new(cellIndex),
+            BrokenStamp = new(brokenStamp),
+            ProbeMaterial = new(probeMaterial),
+            FieldMaterial = KView.Of(field.Materials),
+            BrokenWas = new(brokenWas),
+            ProbeStrength = new(Table(k => k.Strength)),
+            ProbeGive = new(Table(k => k.Give)),
+            FieldStrength = new(Table(k => k.Strength)),
+            FieldGive = new(Table(k => k.Give)),
+            MaterialCount = new(new int[256]),
+            KeyU = new(new int[n]),
+            KeyW = new(new int[n]),
+            BinU = new(new int[n]),
+            BinW = new(new int[n]),
+            HitStrength = new(new float[n]),
+            BinStrength = new(new float[n]),
+            Distinct = new(new float[n]),
+            BinStamp = new(new int[capacity]),
+            BinAt = new(new int[capacity]),
+            CellStamp = new(new int[field.CellCount]),
+        };
+        float[] kernel;
+        if (cuda is not null)
+        {
+            kernel = cuda.RunHold(c, v, KVec3.From(along), patchProbe, patchField, patchProbe.Length, 1);
+        }
+        else
+        {
+            kernel = new float[12];
+            var (pp, pf) = (new ArrayKView<byte>(patchProbe), new ArrayKView<byte>(patchField));
+            Aigis.Compute.CudaContact.WriteHold(c, ref v, KVec3.From(along), ref pp, ref pf, patchProbe.Length, 1, new ArrayKView<float>(kernel));
+        }
+
+        // The code the kernel replaced (VoxelContact's …Reference).
+        VoxelMechanics K(byte m) => m == 0 ? VoxelMechanics.Default : MechanicsPalette[m].MechanicsOrDefault;
+        byte Probe(int i) => probeMaterial[cellIndex[hitSlot[i]]];
+        byte Field(int i) => brokenStamp[hitField[i]] == 7 ? brokenWas[hitField[i]] : field.MaterialAt(hitField[i]);
+        var u = Vector3.Normalize(Vector3.Cross(along, MathF.Abs(along.X) < 0.9f ? Vector3.UnitX : Vector3.UnitY));
+        var w = Vector3.Cross(along, u);
+        float Area(float[]? strengths, float atLeast) =>
+            Enumerable.Range(0, n).Where(i => strengths is null || strengths[i] >= atLeast)
+                .Select(i => ((int)MathF.Floor(Vector3.Dot(hitAt[i], u) / bin), (int)MathF.Floor(Vector3.Dot(hitAt[i], w) / bin))).Distinct().Count() * bin * bin;
+        float Resistance(Func<int, byte> side)
+        {
+            var strengths = Enumerable.Range(0, n).Select(i => K(side(i)).Strength).ToArray();
+            return strengths.Distinct().Aggregate(0f, (hold, s) => MathF.Max(hold, s * Area(strengths, s)));
+        }
+
+        float Hold(byte[] materials)
+        {
+            var s = materials.Select(m => MechanicsPalette[m].MechanicsOrDefault.Strength).Order().ToArray();
+            var hold = 0f;
+            for (var i = 0; i < s.Length; i++)
+            {
+                hold = MathF.Max(hold, s[i] * (s.Length - i) * bin * bin);
+            }
+
+            return hold;
+        }
+
+        static byte Commonest(IEnumerable<byte> materials)
+        {
+            var counts = new int[256];
+            foreach (var m in materials)
+            {
+                counts[m]++;
+            }
+
+            var best = 0;
+            for (var m = 1; m < 256; m++)
+            {
+                if (counts[m] > 0 && (best == 0 || counts[m] > counts[best]))
+                {
+                    best = m;
+                }
+            }
+
+            return (byte)best;
+        }
+
+        float probeGive = 0f, hardest = -1f, fieldGive = VoxelMechanics.Default.Give;
+        for (var i = 0; i < n; i++)
+        {
+            probeGive += K(Probe(i)).Give;
+            if (K(Field(i)).Strength > hardest)
+            {
+                (hardest, fieldGive) = (K(Field(i)).Strength, K(Field(i)).Give);
+            }
+        }
+
+        var sum = Vector3.Zero;
+        foreach (var f in hitField.Distinct())
+        {
+            var (x, y, z) = field.Coordinates(f);
+            foreach (var (dx, dy, dz) in new[] { (1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1) })
+            {
+                var (ax, ay, az) = (x + dx, y + dy, z + dz);
+                if (ax < 0 || ay < 0 || az < 0 || ax >= 20 || ay >= 60 || az >= 16 || field.At(ax, ay, az) == 0)
+                {
+                    sum += new Vector3(dx, dy, dz);
+                }
+            }
+        }
+
+        var normal = sum.LengthSquared() > 1e-8f ? Vector3.Normalize(sum) : Vector3.UnitY;
+        var oracle = new[]
+        {
+            MathF.Max(1e-5f, (probeGive / n) + fieldGive),
+            Resistance(Probe),
+            Resistance(Field),
+            Area(null, 0f),
+            Hold(patchProbe),
+            Hold(patchField),
+            Commonest(Enumerable.Range(0, n).Select(Probe)),
+            Commonest(Enumerable.Range(0, n).Select(Field)),
+            Commonest(patchField),
+            normal.X,
+            normal.Y,
+            normal.Z,
+        };
+        return (kernel, oracle);
+    }
+
     /// <summary>Runs a kernel on one thread (<see cref="CpuGroup"/>) or as a group of real threads, and returns what every thread returned (they must agree).</summary>
     private static int RunGroup(int size, Func<IKGroupRunner, int> run) => size == 1 ? run(new IKGroupRunner(default)) : RunThreads(size, run);
 
@@ -482,6 +677,17 @@ public sealed class ContactKernelGpuTests
         for (var k = 0; k < patchReference.Patches.Count; k++)
         {
             CollectionAssert.AreEqual(patchReference.Patches[k], patchGpu.Patches[k], $"{cuda.DeviceName}, sample {k}: patch");
+        }
+
+        // 段 A-3: give, hold, resistance, area, commonest material and outward face, bit for bit (the stamp and its fallback).
+        foreach (var (seed, capacity) in new[] { (21, 1 << 16), (22, 1 << 16), (23, 4) })
+        {
+            var cpu = ContactKernelTests.RunHold(seed, capacity).Kernel;
+            var device = ContactKernelTests.RunHold(seed, capacity, cuda).Kernel;
+            for (var i = 0; i < cpu.Length; i++)
+            {
+                Assert.AreEqual(BitConverter.SingleToInt32Bits(cpu[i]), BitConverter.SingleToInt32Bits(device[i]), $"{cuda.DeviceName}, seed {seed}, result {i}: {cpu[i]:R} vs {device[i]:R}");
+            }
         }
     }
 }
