@@ -173,8 +173,10 @@ public sealed record FighterTuning
     /// </summary>
     public float ToeStopHz { get; init; } = 35.75f;
 
-    /// <summary>首のバネの減衰比。殴られて持っていかれた頭が、揺れ返さずに戻る（打たれていないときもぐらつかない）。</summary>
-    public float NeckDampingRatio { get; init; } = 0.7f;
+    /// <summary>首のバネの減衰比。殴られて持っていかれた頭が、揺れ返さずに戻る（打たれていないときもぐらつかない）。体の版 110 で 0.7 → 1（臨界）: 背骨と肩を固くすると、
+    /// 柔らかい背骨が頭の揺れ返しを吸っていた分が無くなり、横から叩いた頭が胸に対して 0.29 rad 振れた後 0.07・0.06 rad 揺れ返した（0.7 の 2 次の系の行き過ぎ 5 % より大きい:
+    /// 胸も一緒に揺れ返す）。「揺れ返さずに戻る」は臨界の減衰で、揺れ返しは 0.01 rad（HipVariantProbe.HeadSnap）。打撃の脳しんとうの式（Bracing）は減衰比を使わない。</summary>
+    public float NeckDampingRatio { get; init; } = 1f;
 
     /// <summary>首のバネが出せる最大トルク（TorqueScale 倍する前）。</summary>
     public float NeckMaxTorque { get; init; } = 60f * StandardBodyStrength.Neck;
@@ -659,6 +661,11 @@ public sealed record FighterTuning
     /// 46〜89 mm（引く側）離れ、胸の回りが腕へ遅れて伝わった。肩も関節包と靭帯で開かないので肘と同じ固さ（開き 3〜7 mm）。
     /// </summary>
     public float ShoulderJointHz { get; init; } = 45f;
+
+    /// <summary>
+    /// 首の関節の位置の拘束と、傾き・ねじりの止めのバネの固さ [Hz]。物理エンジンの既定 8.94 Hz のまま（頭の回りと意識のモデル、体の版 109 の値をこの固さで決めた）。
+    /// </summary>
+    public float NeckJointHz { get; init; } = 8.937f;
 
     /// <summary>
     /// つま先の蝶番（母指球でかかと側とつま先をつなぐ位置の拘束）のバネの固さ [Hz]。肘と同じ現象（関節の位置の拘束が柔らかいと、速く振られた先の部位が離れる）

@@ -74,6 +74,10 @@ public sealed class HipVariantProbe
         ["sh45"] = FighterTuning.Default with { SpineJointHz = 8.937f },
         ["spine60sh60"] = FighterTuning.Default with { SpineJointHz = 60f, ShoulderJointHz = 60f },
         ["spine20"] = FighterTuning.Default with { SpineJointHz = 20f },
+        ["neck20"] = FighterTuning.Default with { NeckJointHz = 20f },
+        ["neckz1"] = FighterTuning.Default with { NeckDampingRatio = 1f },
+        ["neckz0.85"] = FighterTuning.Default with { NeckDampingRatio = 0.85f },
+        ["neck45"] = FighterTuning.Default with { NeckJointHz = 45f },
         ["spine15"] = FighterTuning.Default with { SpineJointHz = 15f },
         ["elbow60"] = FighterTuning.Default with { ElbowHingeHz = 60f },
         ["elbow90"] = FighterTuning.Default with { ElbowHingeHz = 90f },
@@ -208,6 +212,50 @@ public sealed class HipVariantProbe
     }
 
     private static readonly float[] ThinMuscles = [1f, 0.75f, 0.6f];
+
+    /// <summary>FighterInjuryPhysicsTests.HitHead と同じ打ち方で、頭の胸に対する横の傾きの山と谷を変種ごとに。</summary>
+    [TestMethod]
+    public void HeadSnap()
+    {
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            var tuning = Variants[name];
+            using var world = new Aigis.Physics.PhysicsWorld();
+            world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+            var f = Fighter.Spawn(world, tuning, "f", Vector3.Zero, 0f);
+            var cmd = new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false),
+                new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
+            for (var i = 0; i < 240 * 2.5f; i++)
+            {
+                f.ApplyControl(cmd, 1f / 240f);
+                world.Step(1f / 240f);
+            }
+
+            var impulse = new Vector3(1f, 0f, 0f) * (1.007f * tuning.Masses.Head);
+            world.ApplyLinearImpulse(f.Parts.Head, impulse);
+            world.ApplyAngularImpulse(f.Parts.Head, Vector3.Cross(new Vector3(0f, 0.5f * tuning.HalfExtents.Head.Y, 0f), impulse));
+            var line = new List<string>();
+            float Tilt(int part)
+            {
+                var rel = Quaternion.Concatenate(world.GetState(f.Parts.Head).Orientation, Quaternion.Inverse(world.GetState(part).Orientation));
+                var up = Vector3.Transform(Vector3.UnitY, rel);
+                return MathF.Atan2(up.X, up.Y);
+            }
+
+            for (var i = 0; i < 240 * 1.2f; i++)
+            {
+                f.ApplyControl(cmd, 1f / 240f);
+                world.Step(1f / 240f);
+                if (i % 10 == 0)
+                {
+                    var chestUp = Vector3.Transform(Vector3.UnitY, world.GetState(f.Parts.Chest).Orientation);
+                    line.Add(string.Create(CultureInfo.InvariantCulture, $"{Tilt(f.Parts.Chest):0.00}/{MathF.Atan2(chestUp.X, chestUp.Y):0.00}"));
+                }
+            }
+
+            Console.WriteLine($"HEAD {name}: head-chest/chest-world every 42 ms: " + string.Join(" ", line));
+        }
+    }
 
     [TestMethod]
     public void ThinKnobs()

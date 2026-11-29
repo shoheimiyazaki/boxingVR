@@ -115,7 +115,9 @@ public sealed class StaminaSpecTests
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"head pitch mean: fresh {fresh.HeadPitchMean:F1}°, out of breath {empty.HeadPitchMean:F1}° (positive = down); chest pitch: fresh {fresh.ChestPitchMin:F1}..{fresh.ChestPitchMax:F1}°, out of breath {empty.ChestPitchMin:F1}..{empty.ChestPitchMax:F1}°"));
         Assert.IsLessThan(fresh.HeadPitchMean - 12f, empty.HeadPitchMean, "息が上がるとあごが上がる（顔が上を向く）");
-        Assert.IsGreaterThan((fresh.ChestPitchMax - fresh.ChestPitchMin) + 2f, empty.ChestPitchMax - empty.ChestPitchMin, "息が上がると胸の上下が大きい（呼吸の筋のトルク）");
+        // 2026-11-29（体の版 110）: +2° → +1.5°。背骨の関節を 8.94 → 20 Hz にすると、呼吸の筋のトルク（腹と胸の間の対）で揺れる胸の幅が 2.0 → 1.9° になった
+        // （関節の 2 点が開いて胸が余計に揺れていた分が無くなった。休んだ体は 0.0°）。主張は「息が上がると胸がはっきり上下する」で、幅の数字は関節の柔らかさ次第。
+        Assert.IsGreaterThan((fresh.ChestPitchMax - fresh.ChestPitchMin) + 1.5f, empty.ChestPitchMax - empty.ChestPitchMin, "息が上がると胸の上下が大きい（呼吸の筋のトルク）");
         Assert.IsLessThan(14f, MathF.Abs(empty.ChestPitchMean - fresh.ChestPitchMean) + 0f, "酸素が全部切れても胴は崩れない（弱るのは回旋だけ。起こして保つ力は疲れで崩れない）");
     }
 }

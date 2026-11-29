@@ -534,13 +534,13 @@ public static partial class HumanoidRagdoll
     /// quarter of it out behind the elbow). <see cref="JointAnchors"/> and the pose helpers assume the defaults.</remarks>
     public static (Parts Parts, HalfExtents HalfExtents, IReadOnlyList<JointGroup> Joints) BuildDetachable(PhysicsWorld world, Vector3 pelvisPosition, string namePrefix = "", MassDistribution? masses = null, HalfExtents? halfExtents = null, float jointMotorScale = 1f, bool selfCollision = false,
         float overlap = Overlap, float footForwardOffset = FootForwardOffset, float elbowHz = DefaultHingeHz, bool splitTorso = false,
-        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz)
+        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz, float neckHz = DefaultHingeHz)
         => BuildCore(world, pelvisPosition, namePrefix, masses ?? MassDistribution.Default, halfExtents ?? HalfExtents.Default, jointMotorScale, selfCollision, overlap, footForwardOffset, elbowHz, splitTorso,
-            spineHz, shoulderHz);
+            spineHz, shoulderHz, neckHz);
 
     private static (Parts Parts, HalfExtents HalfExtents, IReadOnlyList<JointGroup> Joints) BuildCore(PhysicsWorld world, Vector3 pelvisPosition, string namePrefix, MassDistribution masses, HalfExtents dimensions, float jointMotorScale, bool selfCollision,
         float overlap = Overlap, float footForwardOffset = FootForwardOffset, float elbowHz = DefaultHingeHz, bool splitTorso = false,
-        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz)
+        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz, float neckHz = DefaultHingeHz)
     {
         ArgumentNullException.ThrowIfNull(world);
         if (!float.IsFinite(overlap) || overlap < 0f)
@@ -673,7 +673,7 @@ public static partial class HumanoidRagdoll
         // the anatomically sensible direction and what a caller marking "the torso is the body" wants.
         var spineConstraints = BallJoint(world, RagdollJoint.Spine, pelvis, abdomen ?? chest, pelvisPos + new Vector3(0f, pelvisHalf.Y, 0f), pelvisPos, abdomen is null ? chestPos : abdomenPos, Vector3.UnitY, YAxisTwistBasis, 30f * deg, -30f * deg, 30f * deg, isSpineOrNeck: true, jointMotorScale, spineHz);
         var spine = spineConstraints with { ParentPart = abdomen ?? chest, ChildPart = pelvis };
-        var neck = BallJoint(world, RagdollJoint.Neck, chest, head, chestPos + new Vector3(0f, chestHalf.Y, 0f), chestPos, headPos, Vector3.UnitY, YAxisTwistBasis, 45f * deg, -70f * deg, 70f * deg, isSpineOrNeck: true, jointMotorScale);
+        var neck = BallJoint(world, RagdollJoint.Neck, chest, head, chestPos + new Vector3(0f, chestHalf.Y, 0f), chestPos, headPos, Vector3.UnitY, YAxisTwistBasis, 45f * deg, -70f * deg, 70f * deg, isSpineOrNeck: true, jointMotorScale, neckHz);
 
         // Shoulders (chest-upperarm): ball-and-socket, twist/swing around X (the arm's own length axis).
         var lShoulder = BallJoint(world, RagdollJoint.LeftShoulder, chest, lUpperArm, lUpperArmPos - new Vector3(-1f * (upperArmHalf.X - overlap), 0f, 0f), chestPos, lUpperArmPos, Vector3.UnitX, XAxisTwistBasis, ShoulderSwingLimitDegrees * deg, -ShoulderTwistLimitDegrees * deg, ShoulderTwistLimitDegrees * deg, isSpineOrNeck: false, jointMotorScale, shoulderHz);

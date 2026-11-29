@@ -168,7 +168,13 @@ public sealed class JointBridgeTests
             // 2026-11-27（基準の体 175 cm）: 新しい腕の肘は、まっすぐ（0 度）で 2 セル、-80 度で 3 セル（14 mm のセル）の隙間がつなぎに残る（上腕と前腕の外形の重なりが前の体より少ない）。
             // 足首の 1〜9 セルに比べ小さく、切り口は有っても無くても同じ（次の行）。「隙間が数セル以内」で見る。
             Assert.IsLessThanOrEqualTo(3, with.BridgeCells, $"bend {bend}: the elbow parts overlap, almost nothing to bridge");
-            Assert.AreEqual(without, with, $"bend {bend}: no bridge cells, so the same cut");
+            // 2026-11-29（体の版 110、肘 60 Hz・肩 45 Hz）: 曲げ 40 度で、つなぎの 2 セルに刃が触れて、切り口が 1〜2 セル変わった（NearLost 49 → 51・
+            // 上腕 0 → 1・前腕 269 → 270）。前の体でたまたま触れなかっただけで、つなぎがある以上（BridgeCells 1〜3）その数までは変わりうる。
+            // 主張「つなぎは切り口をほとんど変えない」は、断たれたかが同じで、各部位の削れの差がつなぎのセルの数以内、で見る。
+            Assert.AreEqual(without.Severed, with.Severed, $"bend {bend}: the bridge does not decide whether the joint is severed");
+            Assert.IsLessThanOrEqualTo(with.BridgeCells, Math.Abs(with.NearLost - without.NearLost), $"bend {bend}: near the joint, the cut differs by at most the bridge cells");
+            Assert.IsLessThanOrEqualTo(with.BridgeCells, Math.Abs(with.ParentLost - without.ParentLost), $"bend {bend}: parent cut");
+            Assert.IsLessThanOrEqualTo(with.BridgeCells, Math.Abs(with.ChildLost - without.ChildLost), $"bend {bend}: child cut");
         }
     }
 
