@@ -5,7 +5,7 @@ namespace Aigis.Physics.Voxels.Kernels;
 /// <summary>
 /// One pair of grids swept over a step, and a list of pairs resolved up to the first that touches (docs/plans/GPU_VOXEL_PLAN.md §7 段 B-1):
 /// <see cref="One"/> is a pair's whole contact in kernel form (<see cref="SetupKernel.Candidates"/> → <see cref="SetupKernel.Bricks"/> →
-/// <see cref="RunKernel.Blow"/>), <see cref="Run"/> the list (VoxelContact.ResolveFirst). The CPU calls <see cref="One"/> pair by pair as one thread;
+/// <see cref="RunKernel.Blow"/>), <see cref="Run"/> the list (VoxelContact.ResolveFirst). The CPU runs a pair as one thread: <see cref="Prepare"/>, its pose table (only for a pair with candidates), <see cref="RunKernel.Blow"/> — the steps of <see cref="One"/> (keep the two in step);
 /// the GPU runs <see cref="Run"/> over a whole list in one submission, each pair's views taken from the device's grid pools (<see cref="ISource{TI,TF,TB,TV,TU,TE}"/>).
 /// What only the CPU can make (the probe's poses: the matrix inverse and decomposition, atan2, sin, cos; the bodies' copies; the marks and the
 /// buffers' sizes) comes in per pair (<see cref="Pair"/>).

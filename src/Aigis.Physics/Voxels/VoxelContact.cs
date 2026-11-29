@@ -276,7 +276,32 @@ public static class VoxelContact
         }
 
         var runStart = StepProfile.Begin();
-        var result = device.Run(inputs, poses, poseFloats);
+        ContactDeviceResult result;
+        try
+        {
+            result = device.Run(inputs, poses, poseFloats);
+        }
+#pragma warning disable CA1031 // a device that fails at run time (lost, driver reset) leaves the CPU's grids as they were: this flow goes on on the CPU, with the reason
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            Console.Error.WriteLine($"gpu-contact: the device ({device.Name}) failed, the contact goes on on the CPU: {e.GetType().Name}: {e.Message}");
+            Device = null;
+            StepProfile.End(StepProfile.Slot.SweepRun, runStart);
+            for (var p = 0; p < opened.Count; p++)
+            {
+                var cpuHit = opened[p].Sweep.Run();
+                if (cpuHit is not null)
+                {
+                    return (from + p, Close(opened[p], cpuHit));
+                }
+
+                Close(opened[p], null);
+            }
+
+            return (-1, null);
+        }
+
         StepProfile.End(StepProfile.Slot.SweepRun, runStart);
         var found = result.Found;
         StepProfile.Count(StepProfile.Counter.NearSweeps, found.Near);

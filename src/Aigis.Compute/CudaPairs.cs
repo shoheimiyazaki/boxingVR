@@ -326,6 +326,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         {
             _pools.Forget(input.Probe!);
             _pools.Forget(input.Field!);
+            _scratch.Events.Ensure((long)count * RunKernel.EventSize); // the next blow this long stays on the device
             return new ContactDeviceResult(f, [], true);
         }
 
@@ -415,6 +416,19 @@ public sealed class CudaPairs : IContactDevice, IDisposable
 
     public void Dispose()
     {
+        lock (_gate)
+        {
+            DisposeLocked();
+        }
+    }
+
+    private void DisposeLocked()
+    {
+        if (VoxelContact.Device == this)
+        {
+            VoxelContact.Device = null;
+        }
+
         if (Environment.GetEnvironmentVariable("MINIRING_GPU_TRACE") is "1")
         {
             var ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;

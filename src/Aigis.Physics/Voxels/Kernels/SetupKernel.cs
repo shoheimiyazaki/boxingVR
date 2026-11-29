@@ -225,9 +225,8 @@ public static class SetupKernel
         public TV BrickCenter, Center, RankCenter;
         public TF BrickRadius;
 
-        /// <summary>Scratch: each brick's verdict (<see cref="Missed"/>, <see cref="Whole"/>, or <see cref="Tested"/> + how many of its cells met),
-        /// the met cells' ranks packed at the front of each tested brick's stretch (brick order, as long as the filled set), the cells met as bits in
-        /// cell order, each thread's part of the reach box.</summary>
+        /// <summary>Scratch: each brick's verdict (<see cref="Missed"/>, <see cref="Whole"/>, or <see cref="Tested"/>), the met flags by rank (cell order),
+        /// (as long as the filled set; <see cref="Found"/> is no longer used, kept for the views' shape), each thread's part of the reach box.</summary>
         public TI BrickState, Met;
         public TU Found;
         public TV ThreadLo, ThreadHi;
