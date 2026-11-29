@@ -28,7 +28,7 @@ public sealed class RunKernelTests
         foreach (var (blow, i) in blows.Select((b, i) => (b, i)))
         {
             var one = Clone(blow.Views);
-            var expected = RunKernel.Run(blow.Consts, ref one, default(CpuGroup));
+            var expected = RunKernel.Blow(blow.Consts, ref one, default(CpuGroup));
             foreach (var size in new[] { 3, 8 })
             {
                 var group = Clone(blow.Views);
@@ -41,15 +41,15 @@ public sealed class RunKernelTests
     }
 
     /// <summary>A blow on <paramref name="size"/> real threads sharing <paramref name="views"/>' arrays; thread 0's result.</summary>
-    private static RunKernel.Result RunThreads(int size, RunKernel.Consts consts, CpuViews views)
+    private static RunKernel.BlowResult RunThreads(int size, RunKernel.Consts consts, CpuViews views)
     {
-        var results = new RunKernel.Result[size];
+        var results = new RunKernel.BlowResult[size];
         using var barrier = new Barrier(size);
         using var stop = new CancellationTokenSource(TimeSpan.FromMinutes(1)); // a thread that throws must not leave the others waiting forever
         var threads = Enumerable.Range(0, size).Select(id => new Thread(() =>
         {
             var mine = views;
-            results[id] = RunKernel.Run(consts, ref mine, new ThreadGroup(id, size, barrier, stop.Token));
+            results[id] = RunKernel.Blow(consts, ref mine, new ThreadGroup(id, size, barrier, stop.Token));
         })).ToList();
         threads.ForEach(t => t.Start());
         threads.ForEach(t => t.Join());
@@ -63,6 +63,8 @@ public sealed class RunKernelTests
         public int Size => size;
 
         public void Barrier() => barrier.SignalAndWait(stop);
+
+        public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
     }
 
     /// <summary>One captured blow: its constants, a copy of every array it reads and writes as they were before it ran, and whether it cut.</summary>
@@ -92,9 +94,14 @@ public sealed class RunKernelTests
             }
 
             var trial = Clone(v);
-            var r = RunKernel.Run(c, ref trial, default(CpuGroup));
-            var edit = fists ? r.Crushing != 0 : r.EventCount > 0;
-            if (edit || (r.HasShift != 0 ? shifts++ < 3 : plain++ < 2))
+            var r = RunKernel.Blow(c, ref trial, default(CpuGroup));
+            if (r.Kind is RunKernel.Missed or RunKernel.Grow)
+            {
+                return; // no touch, or the buffers grow and the sweep runs again
+            }
+
+            var edit = fists ? r.Run.Crushing != 0 : r.Run.EventCount > 0;
+            if (edit || (r.MoveProbe != 0 || r.MoveField != 0 ? shifts++ < 3 : plain++ < 2))
             {
                 edits += edit ? 1 : 0;
                 blows.Add(new Blow(c, Clone(v)));
@@ -203,13 +210,13 @@ public sealed class RunKernelTests
     ];
 
     /// <summary>The same result and, bit for bit, the same cells and edits after the blow (<see cref="Outputs"/>).</summary>
-    internal static void AssertSame(RunKernel.Result expected, RunKernel.Result actual, in CpuViews expectedViews, in CpuViews actualViews, string what)
+    internal static void AssertSame(RunKernel.BlowResult expected, RunKernel.BlowResult actual, in CpuViews expectedViews, in CpuViews actualViews, string what)
     {
         var e = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref expected, 1)).ToArray();
         var a = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref actual, 1)).ToArray();
-        CollectionAssert.AreEqual(e, a, $"{what}: result (stopped {expected.StoppedAt} / {actual.StoppedAt}, edits {expected.EventCount} / {actual.EventCount})");
-        var left = Arrays(expectedViews, "v", expected.EventCount).ToList();
-        var right = Arrays(actualViews, "v", actual.EventCount).ToList();
+        CollectionAssert.AreEqual(e, a, $"{what}: result (kind {expected.Kind} / {actual.Kind}, stopped {expected.Run.StoppedAt} / {actual.Run.StoppedAt}, edits {expected.Run.EventCount} / {actual.Run.EventCount})");
+        var left = Arrays(expectedViews, "v", expected.Run.EventCount).ToList();
+        var right = Arrays(actualViews, "v", actual.Run.EventCount).ToList();
         for (var i = 0; i < left.Count; i++)
         {
             if (!Outputs.Contains(left[i].Name))

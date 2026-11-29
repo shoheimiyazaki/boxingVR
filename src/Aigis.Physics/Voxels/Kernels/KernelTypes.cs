@@ -53,6 +53,10 @@ public interface IKGroup
     public int Size { get; }
 
     public void Barrier();
+
+    /// <summary><c>a · b + c</c> rounded once (the device's fused multiply-add: FMA3 on the CPU, <c>fma.rn.f32</c> on CUDA). ILGPU does not translate
+    /// <see cref="MathF.FusedMultiplyAdd"/>, so the group, which knows its device, supplies it.</summary>
+    public float FusedMultiplyAdd(float a, float b, float c);
 }
 
 /// <summary>One thread, the whole group (the CPU path).</summary>
@@ -66,6 +70,9 @@ public readonly struct CpuGroup : IKGroup
     public void Barrier()
     {
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
 }
 
 /// <summary>A .NET array as a kernel view.</summary>
@@ -234,6 +241,96 @@ public static class KMath
         var side = MathF.Abs(along.X) < 0.9f ? new KVec3(1f, 0f, 0f) : new KVec3(0f, 1f, 0f);
         u = Normalize(Cross(along, side));
         w = Cross(along, u);
+    }
+
+    /// <summary><c>−v</c>, per component.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Negate(KVec3 v) => new(-v.X, -v.Y, -v.Z);
+
+    /// <summary><c>v / s</c> (<c>Vector3 / float</c>), bit for bit: each component divided (not multiplied by the reciprocal).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Divide(KVec3 v, float s) => new(v.X / s, v.Y / s, v.Z / s);
+
+    /// <summary><c>a / b</c>, per component.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Divide(KVec3 a, KVec3 b) => new(a.X / b.X, a.Y / b.Y, a.Z / b.Z);
+
+    /// <summary><c>Vector3.Min(a, b)</c>, bit for bit (<see cref="MathF.Min"/> per component: the same −0 and NaN rules on .NET 10).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Min(KVec3 a, KVec3 b) => new(MathF.Min(a.X, b.X), MathF.Min(a.Y, b.Y), MathF.Min(a.Z, b.Z));
+
+    /// <summary><c>Vector3.Max(a, b)</c>, bit for bit (<see cref="MathF.Max"/> per component).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 Max(KVec3 a, KVec3 b) => new(MathF.Max(a.X, b.X), MathF.Max(a.Y, b.Y), MathF.Max(a.Z, b.Z));
+
+    /// <summary>
+    /// <c>Vector3.Transform(v, m)</c> for a matrix <paramref name="m"/> whose last column is (0, 0, 0, 1), bit for bit. .NET 10 sums the rows with
+    /// <c>Vector128.MultiplyAddEstimate</c>: <c>fma(z, row3, fma(y, row2, x · row1)) + row4</c> where the CPU has fused multiply-add
+    /// (<paramref name="fused"/> = 1: x64 with FMA3, Arm64), plain multiplies and adds where it has not (0). The fused multiply-add is the group's
+    /// (<see cref="IKGroup.FusedMultiplyAdd"/>: the GPU computes the CPU's floats when handed the CPU's <paramref name="fused"/>).
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static KVec3 TransformPoint<TG>(in KAffine m, KVec3 v, int fused, TG g)
+        where TG : struct, IKGroup => new(
+        TransformAxis(v, m.Row1.X, m.Row2.X, m.Row3.X, m.Row4.X, fused, g),
+        TransformAxis(v, m.Row1.Y, m.Row2.Y, m.Row3.Y, m.Row4.Y, fused, g),
+        TransformAxis(v, m.Row1.Z, m.Row2.Z, m.Row3.Z, m.Row4.Z, fused, g));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float TransformAxis<TG>(KVec3 v, float m1, float m2, float m3, float m4, int fused, TG g)
+        where TG : struct, IKGroup => fused != 0
+        ? g.FusedMultiplyAdd(v.Z, m3, g.FusedMultiplyAdd(v.Y, m2, v.X * m1)) + m4
+        : (((v.X * m1) + (v.Y * m2)) + (v.Z * m3)) + m4;
+}
+
+/// <summary>An affine transform as the first three columns of a <see cref="Matrix4x4"/>'s rows (row 4 is the translation).</summary>
+public struct KAffine
+{
+    public KVec3 Row1, Row2, Row3, Row4;
+
+    public static KAffine From(in Matrix4x4 m) => new()
+    {
+        Row1 = new KVec3(m.M11, m.M12, m.M13),
+        Row2 = new KVec3(m.M21, m.M22, m.M23),
+        Row3 = new KVec3(m.M31, m.M32, m.M33),
+        Row4 = new KVec3(m.M41, m.M42, m.M43),
+    };
+}
+
+/// <summary>
+/// A rigid body as a contact kernel sees it: its state before the contact's impulses and shifts (a copy; the kernel never writes the physics), its
+/// mass and the diagonal of its local inertia (both 0 for a kinematic body), and the mass joined behind it through joints (VoxelContact's massBehind).
+/// </summary>
+public struct KBody
+{
+    public KVec3 Position, Linear, Angular, Inertia;
+    public KQuat Orientation;
+    public float Mass, Behind;
+
+    /// <summary>1 if the body cannot be moved (a kinematic body), 0 if it can.</summary>
+    public int Kinematic;
+
+    /// <summary>The velocity of the body's material at the world point <paramref name="point"/> (VoxelContact's VelocityAt, bit for bit).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly KVec3 VelocityAt(KVec3 point) => KMath.Add(Linear, KMath.Cross(Angular, KMath.Sub(point, Position)));
+
+    /// <summary>
+    /// How easily a push along the unit <paramref name="direction"/> at the world point <paramref name="point"/> moves the body (1 / its effective
+    /// mass there: its mass and its turning; 0 for a kinematic body). VoxelContact's InverseMass, bit for bit.
+    /// </summary>
+    public readonly float InverseMass(KVec3 point, KVec3 direction)
+    {
+        if (Kinematic != 0)
+        {
+            return 0f;
+        }
+
+        var r = KMath.Sub(point, Position);
+        var torque = KMath.Cross(r, direction);
+        var local = KMath.Rotate(KMath.Conjugate(Orientation), torque);
+        var floor = new KVec3(1e-12f, 1e-12f, 1e-12f);
+        var spin = KMath.Rotate(Orientation, KMath.Divide(local, KMath.Max(Inertia, floor)));
+        return (1f / Mass) + KMath.Dot(KMath.Cross(spin, r), direction);
     }
 }
 

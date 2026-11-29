@@ -5,15 +5,16 @@ namespace Aigis.Physics.Voxels.Kernels;
 #pragma warning disable CA1051 // Kernel structs are plain fields: ILGPU passes them to the GPU by value, field for field.
 
 /// <summary>
-/// The part of one contact after the first touching sample (VoxelContact's Sweep.Run: the energy spent sample by sample, CutInto, the stop
-/// and its push and separation (Push, Separate, PushOutDepth), and the pressure passed on beneath a face that held (CrushBeneath)), in kernel
-/// form (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-4). The overlaps and the patch of each sample are the group's work (<see cref="OverlapKernel"/>,
+/// One contact over a step (VoxelContact's Sweep.Run) in kernel form: <see cref="Blow"/> is the whole sweep (段 A-5: the scan, the contact
+/// point and face, the effective masses from the bodies' copies, the heightfield), <see cref="Run"/> its part after the first touching sample
+/// (段 A-4: the energy spent sample by sample, CutInto, the stop and its push and separation (Push, Separate, PushOutDepth), and the pressure
+/// passed on beneath a face that held (CrushBeneath)); docs/plans/GPU_VOXEL_PLAN.md §7. The overlaps and the patch of each sample are the group's work (<see cref="OverlapKernel"/>,
 /// <see cref="PatchKernel"/>); the rest sums floats in order and edits cells one after another, so it is thread 0's (the others wait at the
 /// barriers and read its decision from <see cref="RunViews{TI,TF,TB,TE}.State"/>).
 /// <para>
 /// What the kernel cannot do itself comes in as inputs: the probe's pose at every sample (<see cref="RunViews{TI,TF,TB,TE}.Pose"/>, made on the
-/// CPU: sin and cos do not match on the GPU), the effective masses (the bodies' inertia), whether the two bodies can be moved at all. What it
-/// cannot do itself goes out as outputs: the impulse and the shift the CPU applies to the bodies, and the cell edits in order
+/// CPU: sin and cos do not match on the GPU), the bodies' state, masses and inertia as copies (<see cref="KBody"/>), the buffers sized and the marks
+/// reserved. What it cannot do itself goes out as outputs: the impulses and the shift the CPU writes to the physics, and the cell edits in order
 /// (<see cref="RunViews{TI,TF,TB,TE}.Events"/>), from which the CPU replays the grids' bookkeeping (removed cells, counts, change logs, versions).
 /// Cells are edited in the grids' own arrays (material, health, stain) exactly as VoxelGrid.Wear, Break and Shift edit them.
 /// </para>
@@ -84,9 +85,39 @@ public static class RunKernel
         /// <summary>How many edits <see cref="RunViews{TI,TF,TB,TE}.Events"/> holds (the CPU's grows: int.MaxValue). Past it the edits are counted but
         /// not written: a result whose <see cref="Result.EventCount"/> exceeds it ran out (the GPU path must then give the blow back to the CPU).</summary>
         public int EventCapacity;
+
+        // 段 A-5 (Blow): the scan and what the CPU worked out before it. Blow sets First, FirstCount, the stamp of the first sample (StampBase is
+        // then sample 0's: sample k's is StampBase + k), Along, ContactOnProbe, FirstRotation, Energy, Drive, BlowEnergy, NormalMass, Approach,
+        // Mass, Speed, Normal, Direction, the faces and Patch.Front itself; Run reads them as above.
+
+        /// <summary>The scan looks at every Stride-th sample, then back for the first that touches (1 = every sample).</summary>
+        public int Stride;
+
+        /// <summary>The field grid's frame in the world now, and whether the CPU's System.Numerics fuses its multiply-adds (<see cref="KMath.TransformPoint"/>).</summary>
+        public KAffine FieldToWorld;
+        public int Fused;
+
+        /// <summary>The two bodies as they are before this contact's impulses (copies: the kernel only reports what to write).</summary>
+        public KBody ProbeBody, FieldBody;
+
+        /// <summary>The steady force still pushing the probe into the field (world; the probe's drive less the field's).</summary>
+        public KVec3 DriveVector;
+
+        /// <summary>The swept box the CPU summed (field frame), and the lazy bricks' part: how many, the four poses they are taken at, the bow.</summary>
+        public KVec3 ReachLo, ReachHi;
+        public int LazyCount;
+        public KQuat LazyQ0, LazyQ1, LazyQ2, LazyQ3;
+        public KVec3 LazyT0, LazyT1, LazyT2, LazyT3;
+        public float LazyBow;
+
+        /// <summary>How many bins the heightfield, probe-front and patch arrays hold, and how many summed counts (a blow that needs more is given back: <see cref="Grow"/>).</summary>
+        public int FrontCapacity, CountCapacity;
+
+        /// <summary>A field-cell mark no cell holds yet (the outward face's).</summary>
+        public int NormalMark;
     }
 
-    /// <summary>The blow's outcome (thread 0's; the CPU applies the impulse and the shift and replays <see cref="EventCount"/> edits).</summary>
+    /// <summary>The blow's outcome after its first touching sample (thread 0's; <see cref="Blow"/> turns the impulse and the shift into what the CPU writes, and the CPU replays <see cref="EventCount"/> edits).</summary>
     public struct Result
     {
         public int StoppedAt, FaceProbe, FaceField, HeldCount, EventCount, HasImpulse, HasShift, Crushing;
@@ -140,10 +171,351 @@ public static class RunKernel
         public PatchKernel.PatchViews<TI, TF, TB, TV, TU> P;
         public HoldKernel.Views<TI, TF, TB, TV> H;
         public RunViews<TI, TF, TB, TE> R;
+        public ReachViews<TI, TV> L;
     }
 
-    // State slots.
-    private const int StateGive = 0, StateStop = 1;
+    /// <summary>The candidate bricks whose cells' part of the swept box is summed only when a blow needs the heightfield (VoxelContact's EnsureReach).</summary>
+    public struct ReachViews<TI, TV>
+        where TI : struct, IKView<int>
+        where TV : struct, IKView<KVec3>
+    {
+        /// <summary>Per lazy brick (<see cref="Consts.LazyCount"/> of them): its first cell and how many, in <see cref="Center"/>.</summary>
+        public TI Start, Count;
+
+        /// <summary>The probe's filled cells' centres (probe frame), brick by brick.</summary>
+        public TV Center;
+    }
+
+    // State slots: thread 0's give and stop, the face and the first sample's commonest materials, the swept box.
+    private const int StateGive = 0, StateStop = 1, StateNormal = 2, StateFaces = 5, StateReach = 7;
+
+    /// <summary>The floats <see cref="RunViews{TI,TF,TB,TE}.State"/> holds at least.</summary>
+    public const int StateSize = 13;
+
+    /// <summary>What <see cref="Blow"/> found: no touch, a touch that does not come together (the bodies only pushed apart), a blow (the rest is
+    /// <see cref="BlowResult.Run"/>), or a blow whose heightfield the buffers cannot hold (nothing written yet: the CPU grows them to
+    /// <see cref="BlowResult.NeedBins"/> and <see cref="BlowResult.NeedCounts"/> and runs it again), or a field cell outside the heightfield (a bug).</summary>
+    public const int Missed = 0, Rested = 1, Struck = 2, Grow = 3, BadBin = 4;
+
+    /// <summary>A whole contact's outcome (thread 0's): what the CPU reports and writes to the physics (the impulses on each body, the shift of the one
+    /// that moves, in this order), and the cell edits (<see cref="Result.EventCount"/> of <see cref="Run"/>) it replays.</summary>
+    public struct BlowResult
+    {
+        public int Kind, First, FaceProbe, FaceField, NeedBins, NeedCounts;
+
+        /// <summary>The scan for the first touching sample: samples looked at, chunks skipped and chunks tested (the step profile's counters).</summary>
+        public int ScanSamples, ScanCleared, ScanTested;
+
+        /// <summary>The contact (world): the point, the field's face, the way the probe moves against the field.</summary>
+        public KVec3 Point, Normal, Direction;
+        public float Approach, Energy, BlowEnergy;
+
+        /// <summary>Which bodies take an impulse (linear and angular, world) and which one moves back, and by how much.</summary>
+        public int PushProbe, PushField, MoveProbe, MoveField;
+        public KVec3 ProbeImpulse, ProbeAngular, FieldImpulse, FieldAngular, ProbeShift, FieldShift;
+
+        /// <summary>The blow after its first touching sample (<see cref="Kind"/> = <see cref="Struck"/>).</summary>
+        public Result Run;
+    }
+
+    /// <summary>
+    /// A whole contact over the step (VoxelContact's Sweep.Run, bit for bit; docs/plans/GPU_VOXEL_PLAN.md §7 段 A-5): the scan for the first sample
+    /// whose probe cells lie inside the field, the contact point and the field's face there, how fast the two come together and their effective
+    /// masses (from the bodies' copies, <see cref="Consts.ProbeBody"/>), the separation of a touch that does not come together, the field's
+    /// heightfield across the blow, then the rest of the blow (<see cref="Run"/>), and the impulses and the shift for the CPU to write to the physics.
+    /// </summary>
+    public static BlowResult Blow<TI, TF, TB, TV, TU, TE, TG>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, TG g)
+        where TI : struct, IKView<int>
+        where TF : struct, IKView<float>
+        where TB : struct, IKView<byte>
+        where TV : struct, IKView<KVec3>
+        where TU : struct, IKView<ulong>
+        where TE : struct, IKView<int>
+        where TG : struct, IKGroup
+    {
+        var b = new BlowResult { Kind = Missed, First = -1 };
+
+        // The scan: every Stride-th sample until one touches, then back for the first that does (VoxelContact's ScanStride).
+        int first = -1, count = 0, previous = -1, hitsSample = -1;
+        for (var k = 0; ; k = Math.Min(c.Samples, k + c.Stride))
+        {
+            count = ScanOverlaps(c, ref v, ref b, k, g);
+            hitsSample = k;
+            if (count > 0)
+            {
+                first = k;
+                for (var back = previous + 1; back < k; back++)
+                {
+                    var earlier = ScanOverlaps(c, ref v, ref b, back, g);
+                    hitsSample = back;
+                    if (earlier > 0)
+                    {
+                        (first, count) = (back, earlier);
+                        break;
+                    }
+                }
+
+                break;
+            }
+
+            if (k == c.Samples)
+            {
+                break;
+            }
+
+            previous = k;
+        }
+
+        b.ScanSamples = first < 0 ? c.Samples + 1 : first + 1;
+        if (first < 0)
+        {
+            return b;
+        }
+
+        if (hitsSample != first)
+        {
+            count = ScanOverlaps(c, ref v, ref b, first, g); // the back search left a later sample's hits in the arrays
+        }
+
+        b.First = first;
+
+        // The field's face where they touch and the commonest materials there (thread 0: marks and counts).
+        var hold = c.Hold;
+        hold.Count = count;
+        if (g.Id == 0)
+        {
+            var outward = HoldKernel.OutwardNormal(hold, ref v.H, c.NormalMark);
+            v.R.State[StateNormal] = outward.X;
+            v.R.State[StateNormal + 1] = outward.Y;
+            v.R.State[StateNormal + 2] = outward.Z;
+            v.R.State[StateFaces] = HoldKernel.CommonestHit(hold, ref v.H, probeSide: true);
+            v.R.State[StateFaces + 1] = HoldKernel.CommonestHit(hold, ref v.H, probeSide: false);
+        }
+
+        g.Barrier();
+        var localNormal = new KVec3(v.R.State[StateNormal], v.R.State[StateNormal + 1], v.R.State[StateNormal + 2]);
+        var faceProbe = (int)v.R.State[StateFaces];
+        var faceField = (int)v.R.State[StateFaces + 1];
+        g.Barrier();
+
+        // The contact in the world and how fast they come together (every thread: reads only).
+        var sum = new KVec3(0f, 0f, 0f);
+        for (var i = 0; i < count; i++)
+        {
+            sum = KMath.Add(sum, v.O.HitAt[i]);
+        }
+
+        var localPoint = KMath.Divide(sum, count);
+        var point = KMath.TransformPoint(c.FieldToWorld, localPoint, c.Fused, g);
+        var normal = KMath.Rotate(c.FieldOrientation, localNormal);
+        var relative = KMath.Sub(c.ProbeBody.VelocityAt(point), c.FieldBody.VelocityAt(point));
+        var speed = KMath.Length(relative.X, relative.Y, relative.Z);
+        var approach = -KMath.Dot(relative, normal);
+        var normalMass = EffectiveMass(c, point, normal);
+        b.Point = point;
+        b.Normal = normal;
+        if (approach <= 1e-5f || speed <= 1e-5f || normalMass <= 0f)
+        {
+            // Touching without coming together: nothing breaks; an overlap left from before the step is pushed apart along the face.
+            b.Kind = Rested;
+            b.Direction = speed > 1e-5f ? KMath.Divide(relative, speed) : KMath.Negate(normal);
+            (b.FaceProbe, b.FaceField) = (faceProbe, faceField);
+            if (first == 0 && c.Separate != 0 && g.Id == 0)
+            {
+                Move(c, ref b, Separation(c, ref v, default, normal, 0));
+            }
+
+            return b;
+        }
+
+        var direction = KMath.Divide(relative, speed);
+        var localAlong = KMath.Rotate(KMath.Conjugate(c.FieldOrientation), direction);
+        var mass = EffectiveMass(c, point, direction);
+        var blowEnergy = 0.5f * BlowMass(c, point, normal) * approach * approach;
+        var energy = 0.5f * mass * speed * speed;
+        var drive = MathF.Max(0f, KMath.Dot(c.DriveVector, direction));
+
+        // The field's face across the blow (the swept box first: thread 0 sums the lazy bricks' cells).
+        if (g.Id == 0)
+        {
+            Reach(c, ref v.L, out var lo, out var hi);
+            v.R.State[StateReach] = lo.X;
+            v.R.State[StateReach + 1] = lo.Y;
+            v.R.State[StateReach + 2] = lo.Z;
+            v.R.State[StateReach + 3] = hi.X;
+            v.R.State[StateReach + 4] = hi.Y;
+            v.R.State[StateReach + 5] = hi.Z;
+        }
+
+        g.Barrier();
+        var reachLo = new KVec3(v.R.State[StateReach], v.R.State[StateReach + 1], v.R.State[StateReach + 2]);
+        var reachHi = new KVec3(v.R.State[StateReach + 3], v.R.State[StateReach + 4], v.R.State[StateReach + 5]);
+        g.Barrier();
+        var shape = PatchKernel.Shape(c.Hold.Field, reachLo, reachHi, localAlong, c.Hold.Bin);
+        var bins = Math.Max(1, shape.BinCount);
+        var counts = (shape.Nu + 1) * (shape.Nw + 1);
+        if (bins > c.FrontCapacity || counts > c.CountCapacity)
+        {
+            (b.Kind, b.NeedBins, b.NeedCounts) = (Grow, bins, counts);
+            return b;
+        }
+
+        var front = new PatchKernel.FrontViews<TI, TF, TB>
+        {
+            FieldMaterial = v.O.FieldMaterial,
+            BrokenWas = v.H.BrokenWas,
+            BrokenStamp = v.O.BrokenStamp,
+            Front = v.P.Front,
+            Material = v.P.FrontMaterial,
+            Counts = v.P.Counts,
+        };
+        if (PatchKernel.Fill(shape, c.Hold.Field, c.Overlap.BrokenStamp, c.Patch.Shortcuts, ref front, g) != 0)
+        {
+            b.Kind = BadBin;
+            return b;
+        }
+
+        // The rest of the blow, from the first touching sample.
+        var qFirst = PoseQ(ref v.R, first);
+        var rc = c;
+        rc.Patch.Front = shape;
+        rc.First = first;
+        rc.FirstCount = count;
+        rc.StampBase = c.StampBase + first;
+        rc.Along = localAlong;
+        rc.ContactOnProbe = KMath.Rotate(KMath.Conjugate(qFirst), KMath.Sub(localPoint, PoseT(ref v.R, first)));
+        rc.FirstRotation = qFirst;
+        rc.Energy = energy;
+        rc.Drive = drive;
+        rc.BlowEnergy = blowEnergy;
+        rc.NormalMass = normalMass;
+        rc.Approach = approach;
+        rc.Mass = mass;
+        rc.Speed = speed;
+        rc.Normal = normal;
+        rc.Direction = direction;
+        rc.FaceProbe = faceProbe;
+        rc.FaceField = faceField;
+        var r = Run(rc, ref v, g);
+        b.Kind = Struck;
+        b.Direction = direction;
+        b.Approach = approach;
+        b.Energy = energy;
+        b.BlowEnergy = blowEnergy;
+        b.Run = r;
+        if (r.HasImpulse != 0)
+        {
+            Push(c, ref b, point, r.Impulse);
+        }
+
+        if (r.HasShift != 0)
+        {
+            Move(c, ref b, r.Shift);
+        }
+
+        return b;
+    }
+
+    /// <summary>The overlaps at scan sample <paramref name="k"/> (the group's), counted into the scan's profile.</summary>
+    private static int ScanOverlaps<TI, TF, TB, TV, TU, TE, TG>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, ref BlowResult b, int k, TG g)
+        where TI : struct, IKView<int>
+        where TF : struct, IKView<float>
+        where TB : struct, IKView<byte>
+        where TV : struct, IKView<KVec3>
+        where TU : struct, IKView<ulong>
+        where TE : struct, IKView<int>
+        where TG : struct, IKGroup
+    {
+        if (c.Overlap.CellCount == 0)
+        {
+            return 0;
+        }
+
+        var sample = new OverlapKernel.Sample { Q = PoseQ(ref v.R, k), T = PoseT(ref v.R, k), K = k, Stamp = c.StampBase + k };
+        var found = OverlapKernel.Run(c.Overlap, sample, ref v.O, g);
+        b.ScanCleared += found.Cleared;
+        b.ScanTested += found.Tested;
+        return found.Count;
+    }
+
+    /// <summary>The two bodies' effective mass for a push along <paramref name="direction"/> at <paramref name="point"/> (0 if neither can move;
+    /// VoxelContact's EffectiveMass).</summary>
+    private static float EffectiveMass(in Consts c, KVec3 point, KVec3 direction)
+    {
+        var inverse = c.ProbeBody.InverseMass(point, direction) + c.FieldBody.InverseMass(point, direction);
+        return inverse > 1e-12f ? 1f / inverse : 0f;
+    }
+
+    /// <summary>As <see cref="EffectiveMass"/>, with the mass joined behind each side added to that side (VoxelContact's BlowMass).</summary>
+    private static float BlowMass(in Consts c, KVec3 point, KVec3 direction)
+    {
+        var inverse = Side(c.ProbeBody.InverseMass(point, direction), c.ProbeBody.Behind) + Side(c.FieldBody.InverseMass(point, direction), c.FieldBody.Behind);
+        return inverse > 1e-12f ? 1f / inverse : 0f;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static float Side(float inverse, float behind) => inverse <= 1e-12f ? 0f : 1f / ((1f / inverse) + behind);
+
+    /// <summary>The impulse on the probe at <paramref name="point"/> and its opposite on the field (VoxelContact's Push; a kinematic body takes none).</summary>
+    private static void Push(in Consts c, ref BlowResult b, KVec3 point, KVec3 impulse)
+    {
+        if (c.ProbeBody.Kinematic == 0)
+        {
+            b.PushProbe = 1;
+            b.ProbeImpulse = impulse;
+            b.ProbeAngular = KMath.Cross(KMath.Sub(point, c.ProbeBody.Position), impulse);
+        }
+
+        if (c.FieldBody.Kinematic == 0)
+        {
+            var opposite = KMath.Negate(impulse);
+            b.PushField = 1;
+            b.FieldImpulse = opposite;
+            b.FieldAngular = KMath.Cross(KMath.Sub(point, c.FieldBody.Position), opposite);
+        }
+    }
+
+    /// <summary>Moves the lighter movable body by <paramref name="shift"/> (the probe; the field by the opposite). VoxelContact's MoveApart.</summary>
+    private static void Move(in Consts c, ref BlowResult b, KVec3 shift)
+    {
+        if (c.ProbeBody.Kinematic == 0 && (c.FieldBody.Kinematic != 0 || c.ProbeBody.Mass <= c.FieldBody.Mass))
+        {
+            b.MoveProbe = 1;
+            b.ProbeShift = shift;
+        }
+        else if (c.FieldBody.Kinematic == 0)
+        {
+            b.MoveField = 1;
+            b.FieldShift = KMath.Negate(shift);
+        }
+    }
+
+    /// <summary>The swept box (field frame): the CPU's part (<see cref="Consts.ReachLo"/>, <see cref="Consts.ReachHi"/>) with the lazy bricks' cells
+    /// added, each over the four poses and widened by the bow (VoxelContact's EnsureReach, the same sums in the same order).</summary>
+    private static void Reach<TI, TV>(in Consts c, ref ReachViews<TI, TV> v, out KVec3 lo, out KVec3 hi)
+        where TI : struct, IKView<int>
+        where TV : struct, IKView<KVec3>
+    {
+        (lo, hi) = (c.ReachLo, c.ReachHi);
+        var bow = new KVec3(c.LazyBow, c.LazyBow, c.LazyBow);
+        for (var j = 0; j < c.LazyCount; j++)
+        {
+            var start = v.Start[j];
+            var end = start + v.Count[j];
+            for (var i = start; i < end; i++)
+            {
+                var centre = v.Center[i];
+                var p0 = KMath.RotateAdd(c.LazyQ0, centre, c.LazyT0);
+                var p1 = KMath.RotateAdd(c.LazyQ1, centre, c.LazyT1);
+                var p2 = KMath.RotateAdd(c.LazyQ2, centre, c.LazyT2);
+                var p3 = KMath.RotateAdd(c.LazyQ3, centre, c.LazyT3);
+                var low = KMath.Min(KMath.Min(p0, p1), KMath.Min(p2, p3));
+                var high = KMath.Max(KMath.Max(p0, p1), KMath.Max(p2, p3));
+                lo = KMath.Min(lo, KMath.Sub(low, bow));
+                hi = KMath.Max(hi, KMath.Add(high, bow));
+            }
+        }
+    }
 
     /// <summary>
     /// The blow from the first touching sample on (VoxelContact's Sweep.Run after its scan, bit for bit): sample by sample, what each side bears,

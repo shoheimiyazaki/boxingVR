@@ -29,6 +29,12 @@ public readonly struct GpuGroup : IKGroup
     public int Size => Group.DimX;
 
     public void Barrier() => Group.Barrier();
+
+    public float FusedMultiplyAdd(float a, float b, float c)
+    {
+        CudaAsm.Emit("fma.rn.f32 %0, %1, %2, %3;", out float r, a, b, c);
+        return r;
+    }
 }
 
 /// <summary>
@@ -67,15 +73,15 @@ public sealed class CudaContact : IDisposable
             PatchKernel.PatchViews<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>, ArrayView<int>>>(accelerator, Entry(nameof(PatchEntry)));
         _hold = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, HoldKernel.Consts, HoldKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>>, KVec3, GpuView<byte>, GpuView<byte>, int, int, ArrayView<float>>>(
             accelerator, Entry(nameof(HoldEntry)));
-        _run = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, RunKernel.Consts, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>, ArrayView<RunKernel.Result>>>(
+        _run = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, RunKernel.Consts, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>, ArrayView<RunKernel.BlowResult>>>(
             accelerator, Entry(nameof(RunEntry)));
     }
 
-    private readonly Action<AcceleratorStream, KernelConfig, RunKernel.Consts, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>, ArrayView<RunKernel.Result>> _run;
+    private readonly Action<AcceleratorStream, KernelConfig, RunKernel.Consts, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>, ArrayView<RunKernel.BlowResult>> _run;
 
-    private static void RunEntry(RunKernel.Consts c, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>> views, ArrayView<RunKernel.Result> result)
+    private static void RunEntry(RunKernel.Consts c, RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>> views, ArrayView<RunKernel.BlowResult> result)
     {
-        var r = RunKernel.Run(c, ref views, default(GpuGroup));
+        var r = RunKernel.Blow(c, ref views, default(GpuGroup));
         if (Group.IdxX == 0)
         {
             result[0] = r;
@@ -83,11 +89,11 @@ public sealed class CudaContact : IDisposable
     }
 
     /// <summary>
-    /// One blow after its first touching sample (<see cref="RunKernel.Run"/>) on the device, a group of <see cref="GroupSize"/>, over the arrays the CPU
+    /// One whole contact (<see cref="RunKernel.Blow"/>: the scan, the contact, the heightfield and the blow) on the device, a group of <see cref="GroupSize"/>, over the arrays the CPU
     /// path's <paramref name="views"/> view (each distinct array copied up once, so views that share an array share it on the device too, and copied
     /// back after). The events go into a fixed view as long as the CPU's grown buffer (<see cref="RunKernel.Consts.EventCapacity"/>). A test path.
     /// </summary>
-    public RunKernel.Result RunBlow(in RunKernel.Consts consts, RunKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>, GrowKView<int>> views)
+    public RunKernel.BlowResult RunBlow(in RunKernel.Consts consts, RunKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>, GrowKView<int>> views)
     {
         var events = views.R.Events.Buffer;
         if (events.Items.Length < MinEvents * RunKernel.EventSize)
@@ -101,12 +107,12 @@ public sealed class CudaContact : IDisposable
         var gpu = (RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>)ToDevice(up, views, typeof(RunKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>>));
         var c = consts;
         c.EventCapacity = views.R.Events.Buffer.Items.Length / RunKernel.EventSize;
-        using var result = _accelerator.Allocate1D<RunKernel.Result>(1);
+        using var result = _accelerator.Allocate1D<RunKernel.BlowResult>(1);
         _run(_accelerator.DefaultStream, new KernelConfig(1, GroupSize), c, gpu, result.View);
         _accelerator.Synchronize();
         up.Back();
         var r = result.GetAsArray1D()[0];
-        return r.EventCount <= c.EventCapacity ? r : throw new InvalidOperationException($"The blow made {r.EventCount} cell edits; the device buffer holds {c.EventCapacity}.");
+        return r.Run.EventCount <= c.EventCapacity ? r : throw new InvalidOperationException($"The blow made {r.Run.EventCount} cell edits; the device buffer holds {c.EventCapacity}.");
     }
 
     /// <summary>The edits a blow's fixed device buffer holds at least (a blow past it reports running out: <see cref="RunKernel.Consts.EventCapacity"/>).</summary>
@@ -180,10 +186,21 @@ public sealed class CudaContact : IDisposable
             reason = "";
             return new CudaContact(context, accelerator);
         }
-        catch
+        catch (Exception e)
         {
-            accelerator.Dispose();
-            context.Dispose();
+            // A kernel that failed to load can leave the accelerator unable to dispose cleanly: report the failure, not the cleanup's.
+            try
+            {
+                accelerator.Dispose();
+                context.Dispose();
+            }
+#pragma warning disable CA1031 // whatever the cleanup throws, the load failure is what is reported
+            catch (Exception cleanup)
+#pragma warning restore CA1031
+            {
+                throw new InvalidOperationException($"The contact kernels did not load ({e.GetType().Name}: {e.Message}); cleaning up failed too: {cleanup.Message}", e);
+            }
+
             throw;
         }
     }
