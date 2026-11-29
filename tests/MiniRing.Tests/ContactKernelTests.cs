@@ -81,27 +81,7 @@ public sealed class ContactKernelTests
         }
     }
 
-    /// <summary>The same samples on a CUDA device (the very kernel code, compiled by ILGPU): the same hits, bit for bit. Inconclusive without a CUDA device.</summary>
-    [TestMethod]
-    [TestCategory("gpu")]
-    public void OverlapKernelOnTheGpuGivesTheCpusHits()
-    {
-        using var cuda = Aigis.Compute.CudaContact.TryCreate(out var reason);
-        if (cuda is null)
-        {
-            Assert.Inconclusive(reason);
-        }
-
-        var reference = RunOverlaps(1);
-        var gpu = RunOverlaps(Aigis.Compute.CudaContact.GroupSize, cuda);
-        for (var k = 0; k < reference.Count; k++)
-        {
-            Assert.AreEqual(reference[k].Result, gpu[k].Result, $"{cuda.DeviceName}, sample {k}: result");
-            CollectionAssert.AreEqual(reference[k].Hits, gpu[k].Hits, $"{cuda.DeviceName}, sample {k}: hits");
-        }
-    }
-
-    private static List<(OverlapKernel.Result Result, List<(int Slot, int Field, int X, int Y, int Z)> Hits)> RunOverlaps(int groupSize, Aigis.Compute.CudaContact? cuda = null)
+    internal static List<(OverlapKernel.Result Result, List<(int Slot, int Field, int X, int Y, int Z)> Hits)> RunOverlaps(int groupSize, Aigis.Compute.CudaContact? cuda = null)
     {
         var rng = new Random(13);
         var field = new VoxelGrid(Palette, new Vector3(0.10f, 0.30f, 0.08f), (20, 60, 16), (_, _) => (byte)(rng.NextDouble() < 0.6 ? 1 : 0));
@@ -242,5 +222,32 @@ public sealed class ContactKernelTests
         public int Size => size;
 
         public void Barrier() => barrier.SignalAndWait();
+    }
+}
+
+/// <summary>The overlap kernel on a CUDA device against the CPU (<see cref="ContactKernelTests"/>). Its own class: ILGPU's compile takes seconds.</summary>
+[TestClass]
+[TestCategory("L1")]
+[TestCategory("slow")]
+[TestCategory("gpu")]
+public sealed class ContactKernelGpuTests
+{
+    /// <summary>The same samples on a CUDA device (the very kernel code, compiled by ILGPU): the same hits, bit for bit. Inconclusive without a CUDA device.</summary>
+    [TestMethod]
+    public void OverlapKernelOnTheGpuGivesTheCpusHits()
+    {
+        using var cuda = Aigis.Compute.CudaContact.TryCreate(out var reason);
+        if (cuda is null)
+        {
+            Assert.Inconclusive(reason);
+        }
+
+        var reference = ContactKernelTests.RunOverlaps(1);
+        var gpu = ContactKernelTests.RunOverlaps(Aigis.Compute.CudaContact.GroupSize, cuda);
+        for (var k = 0; k < reference.Count; k++)
+        {
+            Assert.AreEqual(reference[k].Result, gpu[k].Result, $"{cuda.DeviceName}, sample {k}: result");
+            CollectionAssert.AreEqual(reference[k].Hits, gpu[k].Hits, $"{cuda.DeviceName}, sample {k}: hits");
+        }
     }
 }
