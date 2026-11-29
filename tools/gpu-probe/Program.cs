@@ -27,6 +27,10 @@ switch (mode)
             }
 
             Console.WriteLine(VulkanLatency.Run(iters));
+            using (var spare = loader is null ? new VkGpu() : null)
+            {
+                Console.WriteLine(VulkanLatency.Run(iters, loader?.Gpu ?? spare, computeQueue: true));
+            }
             if (loader is not null)
             {
                 Console.WriteLine($"# load: {loader.Describe()}");
@@ -35,6 +39,9 @@ switch (mode)
             break;
         }
 
+    case "serial":
+        Serial.Run(iters, int.Parse(Arg("--samples", "45")!, System.Globalization.CultureInfo.InvariantCulture), int.Parse(Arg("--cells", "4000")!, System.Globalization.CultureInfo.InvariantCulture));
+        break;
     case "bits":
         Bits.Run(int.Parse(Arg("--count", "2000000")!, System.Globalization.CultureInfo.InvariantCulture), Arg("--ptx"));
         break;

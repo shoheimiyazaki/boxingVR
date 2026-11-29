@@ -22,9 +22,16 @@ internal static partial class ExactPtx
 
     /// <summary>CUDA なら書き換えた PTX で、ほかの装置ならそのまま、自動の群の大きさで流れ付きのカーネルを読む。</summary>
     public static TDelegate Load<TDelegate>(Accelerator accelerator, MethodInfo method)
-        where TDelegate : Delegate
+        where TDelegate : Delegate =>
+        accelerator.LoadAutoGroupedKernel(Compile(accelerator, EntryPointDescription.FromImplicitlyGroupedKernel(method))).CreateLauncherDelegate<TDelegate>();
+
+    /// <summary>群の大きさを決めて回すカーネル（<c>Group.Barrier</c> を使う）を、同じく書き換えた PTX で読む。</summary>
+    public static TDelegate LoadGrouped<TDelegate>(Accelerator accelerator, MethodInfo method)
+        where TDelegate : Delegate =>
+        accelerator.LoadKernel(Compile(accelerator, EntryPointDescription.FromExplicitlyGroupedKernel(method))).CreateLauncherDelegate<TDelegate>();
+
+    private static CompiledKernel Compile(Accelerator accelerator, EntryPointDescription entry)
     {
-        var entry = EntryPointDescription.FromImplicitlyGroupedKernel(method);
         var compiled = accelerator.GetBackend().Compile(entry, default);
         if (compiled is PTXCompiledKernel ptx)
         {
@@ -35,6 +42,6 @@ internal static partial class ExactPtx
             compiled = (CompiledKernel)ctor.Invoke([accelerator.Context, entryPoint, ptx.Info, Patch(ptx.PTXAssembly)]);
         }
 
-        return accelerator.LoadAutoGroupedKernel(compiled).CreateLauncherDelegate<TDelegate>();
+        return compiled;
     }
 }

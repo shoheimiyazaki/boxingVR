@@ -7,14 +7,83 @@ using Buffer = Silk.NET.Vulkan.Buffer;
 
 namespace GpuProbe;
 
+/// <summary>Vulkan の装置 1 つ（ディスクリート GPU）: グラフィックス＋計算の族の列 1 本と、あれば計算だけの族の列 1 本（非同期の計算）。</summary>
+internal sealed unsafe class VkGpu : IDisposable
+{
+    public VkGpu()
+    {
+        var name = (byte*)SilkMarshal.StringToPtr("gpu-probe");
+        var app = new ApplicationInfo { SType = StructureType.ApplicationInfo, PApplicationName = name, ApiVersion = Vk.Version12 };
+        var ici = new InstanceCreateInfo { SType = StructureType.InstanceCreateInfo, PApplicationInfo = &app };
+        VkCompute.Check(Api.CreateInstance(&ici, null, out var instance));
+        Instance = instance;
+        uint count = 0;
+        Api.EnumeratePhysicalDevices(Instance, &count, null);
+        var devices = new PhysicalDevice[count];
+        fixed (PhysicalDevice* p = devices)
+        {
+            Api.EnumeratePhysicalDevices(Instance, &count, p);
+        }
+
+        Physical = devices.FirstOrDefault(d => { Api.GetPhysicalDeviceProperties(d, out var pr); return pr.DeviceType == PhysicalDeviceType.DiscreteGpu; });
+        if (Physical.Handle == 0)
+        {
+            Physical = devices[0];
+        }
+
+        Api.GetPhysicalDeviceProperties(Physical, out var props);
+        DeviceName = SilkMarshal.PtrToString((nint)props.DeviceName)!;
+        uint qc = 0;
+        Api.GetPhysicalDeviceQueueFamilyProperties(Physical, &qc, null);
+        var families = new QueueFamilyProperties[qc];
+        fixed (QueueFamilyProperties* p = families)
+        {
+            Api.GetPhysicalDeviceQueueFamilyProperties(Physical, &qc, p);
+        }
+
+        GraphicsFamily = (uint)Array.FindIndex(families, f => f.QueueFlags.HasFlag(QueueFlags.GraphicsBit) && f.QueueFlags.HasFlag(QueueFlags.ComputeBit));
+        var computeOnly = Array.FindIndex(families, f => !f.QueueFlags.HasFlag(QueueFlags.GraphicsBit) && f.QueueFlags.HasFlag(QueueFlags.ComputeBit));
+        ComputeFamily = computeOnly >= 0 ? (uint)computeOnly : GraphicsFamily;
+        var priority = 1f;
+        var qcis = stackalloc DeviceQueueCreateInfo[2];
+        qcis[0] = new DeviceQueueCreateInfo { SType = StructureType.DeviceQueueCreateInfo, QueueFamilyIndex = GraphicsFamily, QueueCount = 1, PQueuePriorities = &priority };
+        qcis[1] = new DeviceQueueCreateInfo { SType = StructureType.DeviceQueueCreateInfo, QueueFamilyIndex = ComputeFamily, QueueCount = 1, PQueuePriorities = &priority };
+        var dci = new DeviceCreateInfo { SType = StructureType.DeviceCreateInfo, QueueCreateInfoCount = ComputeFamily == GraphicsFamily ? 1u : 2u, PQueueCreateInfos = qcis };
+        VkCompute.Check(Api.CreateDevice(Physical, &dci, null, out var device));
+        Device = device;
+    }
+
+    public Vk Api { get; } = Vk.GetApi();
+
+    public Instance Instance { get; }
+
+    public PhysicalDevice Physical { get; }
+
+    public Device Device { get; }
+
+    public string DeviceName { get; }
+
+    public uint GraphicsFamily { get; }
+
+    public uint ComputeFamily { get; }
+
+    public void Dispose()
+    {
+        Api.DeviceWaitIdle(Device);
+        Api.DestroyDevice(Device, null);
+        Api.DestroyInstance(Instance, null);
+        Api.Dispose();
+    }
+}
+
 /// <summary>
-/// 最小の Vulkan の計算: 装置（独立のディスクリート GPU）・ホストから見える 1 本の記憶バッファ・GLSL の計算シェーダー 1 本・
-/// 1 回だけ記録した命令列。描画の装置と同じ API（Silk.NET 2.23）。
+/// 最小の Vulkan の計算: ホストから見える 1 本の記憶バッファ・GLSL の計算シェーダー 1 本・1 回だけ記録した命令列。描画の装置と同じ API（Silk.NET 2.23）。
 /// </summary>
 internal sealed unsafe class VkCompute : IDisposable
 {
-    private readonly Vk _vk = Vk.GetApi();
-    private readonly Instance _instance;
+    private readonly VkGpu _gpu;
+    private readonly bool _ownsGpu;
+    private readonly Vk _vk;
     private readonly Device _device;
     private readonly Queue _queue;
     private readonly Buffer _buffer;
@@ -27,44 +96,16 @@ internal sealed unsafe class VkCompute : IDisposable
     private readonly CommandBuffer _commands;
     private readonly Fence _fence;
 
-    public VkCompute(string glsl, ulong bufferBytes, uint groups, uint pushWord)
+    public VkCompute(string glsl, ulong bufferBytes, uint groups, uint pushWord, VkGpu? shared = null, bool computeQueue = false)
     {
-        var name = (byte*)SilkMarshal.StringToPtr("gpu-probe");
-        var app = new ApplicationInfo { SType = StructureType.ApplicationInfo, PApplicationName = name, ApiVersion = Vk.Version12 };
-        var ici = new InstanceCreateInfo { SType = StructureType.InstanceCreateInfo, PApplicationInfo = &app };
-        Check(_vk.CreateInstance(&ici, null, out _instance));
-
-        uint count = 0;
-        _vk.EnumeratePhysicalDevices(_instance, &count, null);
-        var devices = new PhysicalDevice[count];
-        fixed (PhysicalDevice* p = devices)
-        {
-            _vk.EnumeratePhysicalDevices(_instance, &count, p);
-        }
-
-        var physical = devices.FirstOrDefault(d => { _vk.GetPhysicalDeviceProperties(d, out var pr); return pr.DeviceType == PhysicalDeviceType.DiscreteGpu; });
-        if (physical.Handle == 0)
-        {
-            physical = devices[0];
-        }
-
-        _vk.GetPhysicalDeviceProperties(physical, out var props);
-        DeviceName = SilkMarshal.PtrToString((nint)props.DeviceName)!;
-
-        uint qc = 0;
-        _vk.GetPhysicalDeviceQueueFamilyProperties(physical, &qc, null);
-        var families = new QueueFamilyProperties[qc];
-        fixed (QueueFamilyProperties* p = families)
-        {
-            _vk.GetPhysicalDeviceQueueFamilyProperties(physical, &qc, p);
-        }
-
-        // 描画と同じ族（グラフィックス＋計算）の列を使う。描画の後ろに並ぶ最悪の場合に近い。
-        var family = (uint)Array.FindIndex(families, f => f.QueueFlags.HasFlag(QueueFlags.GraphicsBit) && f.QueueFlags.HasFlag(QueueFlags.ComputeBit));
-        var priority = 1f;
-        var qci = new DeviceQueueCreateInfo { SType = StructureType.DeviceQueueCreateInfo, QueueFamilyIndex = family, QueueCount = 1, PQueuePriorities = &priority };
-        var dci = new DeviceCreateInfo { SType = StructureType.DeviceCreateInfo, QueueCreateInfoCount = 1, PQueueCreateInfos = &qci };
-        Check(_vk.CreateDevice(physical, &dci, null, out _device));
+        _ownsGpu = shared is null;
+        _gpu = shared ?? new VkGpu();
+        _vk = _gpu.Api;
+        _device = _gpu.Device;
+        var physical = _gpu.Physical;
+        DeviceName = _gpu.DeviceName;
+        var family = computeQueue ? _gpu.ComputeFamily : _gpu.GraphicsFamily;
+        QueueKind = computeQueue && _gpu.ComputeFamily != _gpu.GraphicsFamily ? "compute-only queue" : "graphics queue";
         _vk.GetDeviceQueue(_device, family, 0, out _queue);
 
         var bci = new BufferCreateInfo { SType = StructureType.BufferCreateInfo, Size = bufferBytes, Usage = BufferUsageFlags.StorageBufferBit, SharingMode = SharingMode.Exclusive };
@@ -141,6 +182,8 @@ internal sealed unsafe class VkCompute : IDisposable
 
     public string DeviceName { get; }
 
+    public string QueueKind { get; }
+
     public uint* Mapped { get; }
 
     /// <summary>送って、フェンスを待つ（1 往復）。</summary>
@@ -156,7 +199,7 @@ internal sealed unsafe class VkCompute : IDisposable
 
     public void Dispose()
     {
-        _vk.DeviceWaitIdle(_device);
+        _vk.QueueWaitIdle(_queue);
         _vk.DestroyFence(_device, _fence, null);
         _vk.DestroyCommandPool(_device, _commandPool, null);
         _vk.DestroyDescriptorPool(_device, _pool, null);
@@ -166,9 +209,10 @@ internal sealed unsafe class VkCompute : IDisposable
         _vk.UnmapMemory(_device, _memory);
         _vk.DestroyBuffer(_device, _buffer, null);
         _vk.FreeMemory(_device, _memory, null);
-        _vk.DestroyDevice(_device, null);
-        _vk.DestroyInstance(_instance, null);
-        _vk.Dispose();
+        if (_ownsGpu)
+        {
+            _gpu.Dispose();
+        }
     }
 
     private static uint[] Compile(string glsl)
@@ -197,7 +241,7 @@ internal sealed unsafe class VkCompute : IDisposable
         }
     }
 
-    private static void Check(Result r)
+    public static void Check(Result r)
     {
         if (r != Result.Success)
         {
@@ -217,9 +261,9 @@ internal static class VulkanLatency
         void main() { data[1] = data[0] + 1u; }
         """;
 
-    public static unsafe string Run(int iters)
+    public static unsafe string Run(int iters, VkGpu? shared = null, bool computeQueue = false)
     {
-        using var vk = new VkCompute(Touch, 256, 1, 0);
+        using var vk = new VkCompute(Touch, 256, 1, 0, shared, computeQueue);
         var times = new double[iters];
         for (var i = -50; i < iters; i++)
         {
@@ -239,7 +283,7 @@ internal static class VulkanLatency
             }
         }
 
-        return Stats.Row($"Vulkan compute ({vk.DeviceName}), host-visible", times);
+        return Stats.Row($"Vulkan compute ({vk.DeviceName}), {(shared is null ? "own device" : "the load's device")}, {vk.QueueKind}", times);
     }
 }
 
@@ -270,6 +314,9 @@ internal sealed unsafe class VulkanLoad : IDisposable
 
     public VulkanLoad(double busyMs) => _busyMs = busyMs;
 
+    /// <summary>負荷を送っている装置（同じ装置の計算だけの列で測るため）。</summary>
+    public VkGpu? Gpu { get; private set; }
+
     public void Start()
     {
         // 1 回の時間を目標に合わせる（反復の数を倍々に）。
@@ -293,9 +340,10 @@ internal sealed unsafe class VulkanLoad : IDisposable
         _measuredMs = ms;
         var final = itersPerDispatch;
         using var ready = new ManualResetEventSlim();
+        Gpu = new VkGpu();
         _thread = new Thread(() =>
         {
-            using var vk = new VkCompute(Busy, 4096 * 4, 2048, final);
+            using var vk = new VkCompute(Busy, 4096 * 4, 2048, final, Gpu);
             ready.Set();
             var period = Stopwatch.Frequency / 90;
             var next = Stopwatch.GetTimestamp();
@@ -326,5 +374,6 @@ internal sealed unsafe class VulkanLoad : IDisposable
     {
         _stop = true;
         _thread?.Join();
+        Gpu?.Dispose();
     }
 }
