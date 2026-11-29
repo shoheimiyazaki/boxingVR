@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- docs/plans/GPU_VOXEL_PLAN.md §6 段 1: GPU との往復の待ちと、回転・セル引きのビット一致を測る道具（試合の道には入らない。ソリューションの外）。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Aigis.Foundation\Aigis.Foundation.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ILGPU 1.5.3（2025-07-12、University of Illinois/NCSA Open Source License）: C# のカーネルを CUDA（PTX）と CPU で回す。 -->
+    <PackageReference Include="ILGPU" Version="1.5.3" />
+    <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Shaderc" Version="2.23.0" />
+  </ItemGroup>
+</Project>

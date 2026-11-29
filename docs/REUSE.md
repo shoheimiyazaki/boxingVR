@@ -59,6 +59,12 @@ Aigis の CLAUDE.md の規約「別のゲームを作るならリポジトリを
 | `src/Aigis.Render/PixelFont.cs`（新規） | ドットのフォント（TrueType の cmap 4/12・hmtx を読む・字形を 1 ビットで描いてキャッシュ・無い字は OS のフォントで同じ格子に） |
 | `src/Aigis.Render/ScreenText.cs` | `ScreenTextDraw` に任意の `Font`（`TextFont.System` が既定）、`ScreenText.PixelFont`、整数倍・整数の画素に乗せるドットの描き方、`MeasurePixelWidth` の `font`・`RenderedHeight`。既定の経路（OS のフォント）は変えない |
 
+## ILGPU（GPU の試作の道具だけ）
+
+| 元 | 扱い |
+|---|---|
+| [ILGPU](https://github.com/m4rs-mt/ILGPU) 1.5.3（NuGet `ILGPU`、2025-07-12 公開。C# のカーネルを CUDA の PTX・OpenCL・CPU で回す JIT）。ライセンスは University of Illinois/NCSA Open Source License（MIT・BSD 系: 著作権の表示と免責を残せば、改変・再配布・組み込みは自由）。依存は System.Collections.Immutable などの .NET の標準のパッケージだけ | `tools/gpu-probe`（ソリューションの外の測る道具）だけが参照する。試合・エンジンのプロジェクトには入れていない。PTX の掛け算・足し算に丸めの指定が無く ptxas が融合積和にまとめるので、読み込む前に `.rn` を付ける書き換えをする（`tools/gpu-probe/ExactPtx.cs`、ILGPU 本体は改変しない）。docs/plans/GPU_VOXEL_PLAN.md §6 |
+
 ## 前回の Unity 版について
 
 最初の試作では、参照先を `Nathon-rtgo/iTVision`（旧 Unity 版）と `Game4/Triage`（Unity 版の旧プロトタイプ）と取り違えていました。このとき作った Unity プロジェクトは削除済みです。ただし、制御の考え方（バネ・ダンパでの駆動、体フレームでの写像、ダメージ式）と、その時に受けたレビューの指摘は、このバージョンに引き継いでいます。具体的には、重力補償を常に満額にする、捻りの基準を曲げ平面の法線にする、衝突直前の速度でダメージを判定する、目標速度に上限を設ける、の 4 点です。
