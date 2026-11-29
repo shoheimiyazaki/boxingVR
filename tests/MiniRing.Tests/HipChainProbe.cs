@@ -86,8 +86,8 @@ public sealed class HipVariantProbe
         ["elbow90"] = FighterTuning.Default with { ElbowHingeHz = 90f },
     };
 
-    private static readonly float[] Telegraphs = Environment.GetEnvironmentVariable("HIPFINE") == "1"
-        ? [.. Enumerable.Range(0, 10).Select(i => 0.03f + (0.015f * i))]
+    private static readonly float[] Telegraphs = int.TryParse(Environment.GetEnvironmentVariable("HIPFINE"), out var fine) && fine > 0
+        ? [.. Enumerable.Range(0, 10 * fine).Select(i => 0.03f + (0.015f * i / fine))]
         : [0.03f, 0.06f, 0.09f, 0.12f, 0.15f];
 
     private static readonly int[] Seeds =(Environment.GetEnvironmentVariable("HIPSEEDS") ?? "1").Split(',').Select(int.Parse).ToArray();
@@ -412,8 +412,7 @@ public sealed class HipVariantProbe
                         {
                             hit = h;
                             trunk = new[] { f.Parts.Pelvis, f.Parts.Chest }.Sum(id => HipChainProbe.Spin(world, id));
-                            var com = f.CenterOfMass;
-                            body = f.AllParts.Sum(id => HipChainProbe.YawAboutCom(world, id, com));
+                            body = new[] { f.Parts.Pelvis, f.Parts.Abdomen ?? f.Parts.Pelvis, f.Parts.Chest }.Distinct().Sum(id => HipChainProbe.Spin(world, id));
                             direction = Vector3.Normalize((v.HeadPosition - f.GloveCenter(Hand.Right)) with { Y = 0f });
                             before = previous;
                             break;
@@ -434,8 +433,14 @@ public sealed class HipVariantProbe
                 }
             }
 
+            float Se(Func<(float Pelvis, float Trunk, float Speed, float Mass, float Energy, float Given, float Body), float> pick)
+            {
+                var mean = rows.Average(pick);
+                return MathF.Sqrt(rows.Sum(r => (pick(r) - mean) * (pick(r) - mean)) / (rows.Count - 1) / rows.Count);
+            }
+
             yield return string.Create(CultureInfo.InvariantCulture,
-                $"HIP x{k:0.0}: hits {rows.Count}/5 pelvisMax {rows.Average(r => r.Pelvis):0.00} trunkL {rows.Average(r => r.Trunk):0.00} bodyL {rows.Average(r => r.Body):0.00} v {rows.Average(r => r.Speed):0.00} m {rows.Average(r => r.Mass):0.00} E {rows.Average(r => r.Energy):0.0} given {rows.Average(r => r.Given):0.00} (min {rows.Min(r => r.Given):0.00} max {rows.Max(r => r.Given):0.00})");
+                $"HIP x{k:0.0}: n {rows.Count} pelvisMax {rows.Average(r => r.Pelvis):0.00} trunkL(P+C) {rows.Average(r => r.Trunk):0.00}±{Se(r => r.Trunk):0.00} trunkL(P+A+C) {rows.Average(r => r.Body):0.00}±{Se(r => r.Body):0.00} v {rows.Average(r => r.Speed):0.00} m {rows.Average(r => r.Mass):0.00} E {rows.Average(r => r.Energy):0.0} given {rows.Average(r => r.Given):0.00}±{Se(r => r.Given):0.00}");
         }
     }
 }
