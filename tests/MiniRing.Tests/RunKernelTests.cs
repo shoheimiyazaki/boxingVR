@@ -65,6 +65,8 @@ public sealed class RunKernelTests
         public void Barrier() => barrier.SignalAndWait(stop);
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+        public KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t) => KMath.RotateAdd(q, v, t);
     }
 
     /// <summary>One captured blow: its constants, a copy of every array it reads and writes as they were before it ran, and whether it cut.</summary>

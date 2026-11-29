@@ -1293,6 +1293,7 @@ public sealed partial class BoxingGame
             // 組（格子 × 部位）の列を作って、最初に触れた組まで一度に解く（VoxelContact.ResolveFirst。触れない組は何も変えない）。触れた組の後始末
             // （Cut）をしてから、続きの組を今の状態で作り直す。触れた部位の残りの格子は、その部位を見始めたときの判断（振り分け・歩の前の姿勢）のまま
             // 続ける（前の入れ子の回し方と同じ）。生成時の重なりの印を消すのは、その部位まで解き終えたときだけ（触れた組より後の部位は作り直しで見直す）。
+            // 部位の一覧に同じ体は 2 度出ない（AddContactParts は層と破片を足すだけ）: 出るなら、1 度目で消えた印を 2 度目が見ない違いが出る。
             var pushedBody = -1;
             var (fromPart, fromGrid, resumeBefore, resuming) = (0, 0, default(BodyState), false);
             var pairs = _pairScratch;

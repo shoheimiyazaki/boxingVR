@@ -206,18 +206,17 @@ public sealed class SetupKernelTests
             CellCenter = new(cellCenter),
             LazyStart = new(lazyStart),
             LazyCount = new(lazyCount),
+            Shared = new(new int[2]),
         };
-        SetupKernel.CandidateResult result = default;
+        var results = new SetupKernel.CandidateResult[size];
         RunGroup(size, g =>
         {
-            var r = SetupKernel.Candidates(c, ref v, g);
-            if (g.Id == 0)
-            {
-                result = r;
-            }
-
+            results[g.Id] = SetupKernel.Candidates(c, ref v, g);
             return 0;
         });
+        var result = results[0];
+        Assert.IsTrue(results.All(r => r.Count == result.Count && r.Lazy == result.Lazy && Bits(r.ReachLo) == Bits(result.ReachLo) && Bits(r.ReachHi) == Bits(result.ReachHi)),
+            "every thread of the group returns the same result");
 
         var shape = KGrid.Of(grid);
         var ids = SetupKernel.LatticeSize(shape, SetupKernel.CandidateBrick);
@@ -460,5 +459,7 @@ public sealed class SetupKernelTests
         public void Barrier() => barrier?.SignalAndWait();
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+        public KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t) => KMath.RotateAdd(q, v, t);
     }
 }

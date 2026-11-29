@@ -35,6 +35,8 @@ public readonly struct GpuGroup : IKGroup
         CudaAsm.Emit("fma.rn.f32 %0, %1, %2, %3;", out float r, a, b, c);
         return r;
     }
+
+    public KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t) => KMath.RotateAdd(q, v, t);
 }
 
 /// <summary>

@@ -57,6 +57,10 @@ public interface IKGroup
     /// <summary><c>a · b + c</c> rounded once (the device's fused multiply-add: FMA3 on the CPU, <c>fma.rn.f32</c> on CUDA). ILGPU does not translate
     /// <see cref="MathF.FusedMultiplyAdd"/>, so the group, which knows its device, supplies it.</summary>
     public float FusedMultiplyAdd(float a, float b, float c);
+
+    /// <summary><c>Vector3.Transform(v, q) + t</c>, bit for bit (<see cref="KMath.RotateAdd"/>). The CPU's group calls the library itself (SIMD:
+    /// the hot loops rotate every candidate cell four times), the GPU's the scalar sequence; ContactKernelTests holds the two to the same bits.</summary>
+    public KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t);
 }
 
 /// <summary>One thread, the whole group (the CPU path).</summary>
@@ -73,6 +77,13 @@ public readonly struct CpuGroup : IKGroup
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public KVec3 RotateAdd(KQuat q, KVec3 v, KVec3 t)
+    {
+        var r = Vector3.Transform(new Vector3(v.X, v.Y, v.Z), new Quaternion(q.X, q.Y, q.Z, q.W)) + new Vector3(t.X, t.Y, t.Z);
+        return new KVec3(r.X, r.Y, r.Z);
+    }
 }
 
 /// <summary>A .NET array as a kernel view.</summary>

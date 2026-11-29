@@ -194,7 +194,8 @@ public static class VoxelContact
     /// marks), so the caller does what follows a touch (its own bookkeeping, which may change the bodies, their masses and how the rest of its pairs
     /// are made) and goes on from the next pair; the touches then come in the same order as resolving every pair one by one. The caller sorts out
     /// the pairs whose grids stay apart first (<see cref="MayTouch"/>: it reads only the bodies' states, which no miss changes).
-    /// <para>On the CPU this is the pairs one after another. The GPU path (段 B) runs the same list in one submission and comes back at the first touch.</para>
+    /// <para>On the CPU this is the pairs one after another. The GPU path (段 B) runs the same list in one submission and comes back at the first touch;
+    /// <paramref name="from"/> lets it go on in the same list (today's callers rebuild the rest after a touch and pass 0).</para>
     /// </summary>
     public static (int Index, VoxelContactResult? Result) ResolveFirst(List<Pair> pairs, int from)
     {
@@ -436,7 +437,7 @@ public static class VoxelContact
         List<RemovedVoxel>? CrushedField = null, byte FaceProbe = 0, byte FaceField = 0, float Approach = 0f, float BlowForce = 0f, float BlowEnergy = 0f);
 
     /// <summary>Cells per side of a brick: the filled cells are grouped into bricks so whole bricks far from the field are skipped at once.</summary>
-    private const int BrickSize = 8;
+    private const int BrickSize = SetupKernel.FilledBrick;
 
     /// <summary>A brick of filled cells: the sphere around their centres, and where they sit in the cell arrays.</summary>
     private readonly record struct Brick(Vector3 Center, float Radius, int Start, int Count);
@@ -1012,7 +1013,7 @@ public static class VoxelContact
         }
 
         /// <summary>Slack [m] on the test that a brick lies inside the field's box: far above float rounding, far below a cell.</summary>
-        private const float InsideSlack = 1e-4f;
+        private const float InsideSlack = SetupKernel.InsideSlack;
 
         /// <summary>The bricks Candidates took whole (their cells' part of the reach box not summed yet: <see cref="EnsureReach"/>).
         /// Per thread, cleared by each sweep (a sweep is over before the next one begins).</summary>
@@ -1055,10 +1056,10 @@ public static class VoxelContact
         }
 
         /// <summary>Probe cells per side of a spatial brick of candidates (see <see cref="BuildBricks"/>).</summary>
-        private const int BrickSide = 4;
+        private const int BrickSide = SetupKernel.CandidateBrick;
 
         /// <summary>Slack [m] added to a brick's radius so float rounding of the rotated centre can never skip a brick that holds a cell inside the field.</summary>
-        private const float ChunkSlack = 1e-4f;
+        private const float ChunkSlack = SetupKernel.ChunkSlack;
 
         // The candidate cells grouped by place (the first _brickCount entries of arrays reused from sweep to sweep on a thread):
         // brick b holds the slots _brickSlots[_brickStart[b] .. _brickStart[b + 1]), and its cells' centres lie in the sphere
@@ -1103,6 +1104,7 @@ public static class VoxelContact
             public ulong[] Found = new ulong[16];
             public readonly Vector3[] ThreadLo = new Vector3[1];
             public readonly Vector3[] ThreadHi = new Vector3[1];
+            public readonly int[] Shared = new int[2];
 
             public void Ensure(int cells, int bricks)
             {
@@ -1284,6 +1286,7 @@ public static class VoxelContact
                 Found = new(s.Found),
                 ThreadLo = new(s.ThreadLo),
                 ThreadHi = new(s.ThreadHi),
+                Shared = new(s.Shared),
                 CellIndex = new(indexArray),
                 CellCenter = new(CandidateCenterBuffer!),
                 LazyStart = new(reachBuffers.Start),

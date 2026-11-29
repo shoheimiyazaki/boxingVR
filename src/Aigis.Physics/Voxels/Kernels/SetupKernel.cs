@@ -236,6 +236,9 @@ public static class SetupKernel
         public TI CellIndex;
         public TV CellCenter;
         public TI LazyStart, LazyCount;
+
+        /// <summary>Scratch (2 ints): thread 0 hands the count and the bricks taken whole to the group (the reach box goes in <see cref="ThreadLo"/>[0], <see cref="ThreadHi"/>[0]).</summary>
+        public TI Shared;
     }
 
     /// <summary>What <see cref="Candidates"/> found: how many cells, how many bricks were taken whole, the box (field frame) the tested cells sweep through.</summary>
@@ -268,10 +271,10 @@ public static class SetupKernel
         {
             var centre = v.BrickCenter[b];
             var radius = v.BrickRadius[b];
-            var b0 = KMath.RotateAdd(c.Q0, centre, c.T0);
-            var b1 = KMath.RotateAdd(c.Q1, centre, c.T1);
-            var b2 = KMath.RotateAdd(c.Q2, centre, c.T2);
-            var b3 = KMath.RotateAdd(c.Q3, centre, c.T3);
+            var b0 = g.RotateAdd(c.Q0, centre, c.T0);
+            var b1 = g.RotateAdd(c.Q1, centre, c.T1);
+            var b2 = g.RotateAdd(c.Q2, centre, c.T2);
+            var b3 = g.RotateAdd(c.Q3, centre, c.T3);
             var blo = KMath.Min(KMath.Min(KMath.Min(KMath.Min(new KVec3(float.MaxValue, float.MaxValue, float.MaxValue), b0), b1), b2), b3);
             var bhi = KMath.Max(KMath.Max(KMath.Max(KMath.Max(new KVec3(float.MinValue, float.MinValue, float.MinValue), b0), b1), b2), b3);
             if (!Meets(half, blo, bhi, bow + radius))
@@ -292,10 +295,10 @@ public static class SetupKernel
             for (var i = v.BrickStart[b]; i < end; i++)
             {
                 var cell = v.Center[i];
-                var p0 = KMath.RotateAdd(c.Q0, cell, c.T0);
-                var p1 = KMath.RotateAdd(c.Q1, cell, c.T1);
-                var p2 = KMath.RotateAdd(c.Q2, cell, c.T2);
-                var p3 = KMath.RotateAdd(c.Q3, cell, c.T3);
+                var p0 = g.RotateAdd(c.Q0, cell, c.T0);
+                var p1 = g.RotateAdd(c.Q1, cell, c.T1);
+                var p2 = g.RotateAdd(c.Q2, cell, c.T2);
+                var p3 = g.RotateAdd(c.Q3, cell, c.T3);
                 var plo = KMath.Min(KMath.Min(p0, p1), KMath.Min(p2, p3));
                 var phi = KMath.Max(KMath.Max(p0, p1), KMath.Max(p2, p3));
                 if (Meets(half, plo, phi, bow))
@@ -374,12 +377,19 @@ public static class SetupKernel
                 }
             }
 
-            result.Count = found;
-            result.Lazy = lazy;
-            result.ReachLo = lo;
-            result.ReachHi = hi;
+            // Handed to every thread (they read it after the barrier).
+            v.Shared[0] = found;
+            v.Shared[1] = lazy;
+            v.ThreadLo[0] = lo;
+            v.ThreadHi[0] = hi;
         }
 
+        g.Barrier();
+        result.Count = v.Shared[0];
+        result.Lazy = v.Shared[1];
+        result.ReachLo = v.ThreadLo[0];
+        result.ReachHi = v.ThreadHi[0];
+        g.Barrier(); // nobody writes the shared slots again before every thread has read them
         return result;
     }
 
