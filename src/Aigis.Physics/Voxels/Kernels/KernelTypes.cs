@@ -90,7 +90,7 @@ public static class KView
     /// <summary>The array behind a read-only memory (the grid's materials), viewed whole.</summary>
     public static ArrayKView<T> Of<T>(ReadOnlyMemory<T> memory)
         where T : unmanaged =>
-        System.Runtime.InteropServices.MemoryMarshal.TryGetArray(memory, out var segment) && segment.Offset == 0
+        System.Runtime.InteropServices.MemoryMarshal.TryGetArray(memory, out var segment) && segment.Offset == 0 && segment.Count == segment.Array!.Length
             ? new ArrayKView<T>(segment.Array!)
             : throw new ArgumentException("The memory is not a whole array.", nameof(memory));
 }
@@ -119,7 +119,7 @@ public readonly struct Vector3KView(Vector3[] array) : IKView<KVec3>
 /// The arithmetic the kernels share with every other caller that must give the same floats. Each function is written as the exact
 /// sequence of IEEE single-precision multiplies and adds that the <see cref="System.Numerics"/> call it replaces performs on .NET 10
 /// (no fused multiply-add; the GPU path compiles the same sequence with rounded, uncontracted PTX: tools/gpu-probe ExactPtx). The tests
-/// compare each against its System.Numerics original bit for bit (KernelMathTests).
+/// compare each against its System.Numerics original bit for bit (ContactKernelTests).
 /// </summary>
 public static class KMath
 {

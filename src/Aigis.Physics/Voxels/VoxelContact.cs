@@ -1252,7 +1252,7 @@ public static class VoxelContact
                 HitAt = new(buffers.HitAt),
             };
             var sample = new OverlapKernel.Sample { Q = KQuat.From(q), T = KVec3.From(t), K = k, Stamp = stamp };
-            var found = OverlapKernel.Run(_kernelSweep, sample, views, default(CpuGroup));
+            var found = OverlapKernel.Run(_kernelSweep, sample, ref views, default(CpuGroup));
             StepProfile.Count(StepProfile.Counter.ChunksCleared, found.Cleared);
             StepProfile.Count(StepProfile.Counter.ChunksTested, found.Tested);
             if (found.Count == 0)

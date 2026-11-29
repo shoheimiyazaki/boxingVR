@@ -86,14 +86,23 @@ public sealed class CudaContact : IDisposable
             return null;
         }
 
-        reason = "";
-        return new CudaContact(context, accelerator);
+        try
+        {
+            reason = "";
+            return new CudaContact(context, accelerator);
+        }
+        catch
+        {
+            accelerator.Dispose();
+            context.Dispose();
+            throw;
+        }
     }
 
     private static void OverlapEntry(OverlapKernel.Sweep sweep, OverlapKernel.Sample sample,
         OverlapKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>> views, ArrayView<OverlapKernel.Result> result)
     {
-        var found = OverlapKernel.Run(sweep, sample, views, default(GpuGroup));
+        var found = OverlapKernel.Run(sweep, sample, ref views, default(GpuGroup));
         if (Group.IdxX == 0)
         {
             result[0] = found;
@@ -109,12 +118,20 @@ public sealed class CudaContact : IDisposable
     public OverlapKernel.Result RunOverlaps(in OverlapKernel.Sweep sweep, in OverlapKernel.Sample sample,
         OverlapKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>> views)
     {
-        var buffers = new List<(MemoryBuffer Buffer, Action Back)>();
-        GpuView<T> Up<T>(T[] array)
+        if (views.GroupCounts.Array.Length < GroupSize + 1 || views.HitSlot.Array.Length < sweep.CellCount || views.HitField.Array.Length < sweep.CellCount
+            || views.HitAt.Array.Length < sweep.CellCount || views.SlotField.Array.Length < sweep.CellCount || views.BrickLive.Array.Length < sweep.BrickCount
+            || views.Live.Array.Length < (sweep.CellCount + 63) >> 6)
+        {
+            // The device does not check bounds: a short array would be written past its end silently.
+            throw new ArgumentException($"The scratch and hit arrays must hold the sweep's cells and bricks, and GroupCounts {GroupSize + 1} entries.", nameof(views));
+        }
+
+        var buffers = new List<(MemoryBuffer Buffer, Action? Back)>();
+        GpuView<T> Up<T>(T[] array, bool readOnly = false)
             where T : unmanaged
         {
             var buffer = _accelerator.Allocate1D(array);
-            buffers.Add((buffer, () => buffer.CopyToCPU(array)));
+            buffers.Add((buffer, readOnly ? null : () => buffer.CopyToCPU(array)));
             return new GpuView<T>(buffer.View);
         }
 
@@ -134,23 +151,23 @@ public sealed class CudaContact : IDisposable
         {
             var gpu = new OverlapKernel.Views<GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>>
             {
-                BrickStart = Up(views.BrickStart.Array),
-                BrickSlots = Up(views.BrickSlots.Array),
+                BrickStart = Up(views.BrickStart.Array, readOnly: true),
+                BrickSlots = Up(views.BrickSlots.Array, readOnly: true),
                 BrickClearAt = Up(views.BrickClearAt.Array),
                 BrickClearSpan = Up(views.BrickClearSpan.Array),
                 BrickCenter = UpVec(views.BrickCenter.Array),
-                BrickRadius = Up(views.BrickRadius.Array),
+                BrickRadius = Up(views.BrickRadius.Array, readOnly: true),
                 BrickLive = Up(views.BrickLive.Array),
-                CellIndex = Up(views.CellIndex.Array),
+                CellIndex = Up(views.CellIndex.Array, readOnly: true),
                 CellCenter = UpVec(views.CellCenter.Array),
                 Position = UpVec(views.Position.Array),
                 PositionStamp = Up(views.PositionStamp.Array),
                 SlotField = Up(views.SlotField.Array),
                 Live = Up(views.Live.Array),
-                ProbeMaterial = Up(views.ProbeMaterial.Array),
-                FieldMaterial = Up(views.FieldMaterial.Array),
-                FieldDistance = Up(views.FieldDistance.Array),
-                BrokenStamp = Up(views.BrokenStamp.Array),
+                ProbeMaterial = Up(views.ProbeMaterial.Array, readOnly: true),
+                FieldMaterial = Up(views.FieldMaterial.Array, readOnly: true),
+                FieldDistance = Up(views.FieldDistance.Array, readOnly: true),
+                BrokenStamp = Up(views.BrokenStamp.Array, readOnly: true),
                 GroupCounts = Up(views.GroupCounts.Array),
                 HitSlot = Up(views.HitSlot.Array),
                 HitField = Up(views.HitField.Array),
@@ -161,7 +178,7 @@ public sealed class CudaContact : IDisposable
             _accelerator.Synchronize();
             foreach (var (_, back) in buffers)
             {
-                back();
+                back?.Invoke();
             }
 
             return result.GetAsArray1D()[0];

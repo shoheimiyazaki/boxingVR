@@ -211,14 +211,14 @@ public sealed class ContactKernelTests
             }
             else if (groupSize == 1)
             {
-                result = OverlapKernel.Run(sweep, sample, views, default(CpuGroup));
+                result = OverlapKernel.Run(sweep, sample, ref views, default(CpuGroup));
             }
             else
             {
                 var results = new OverlapKernel.Result[groupSize];
                 using var barrier = new Barrier(groupSize);
                 var threads = Enumerable.Range(0, groupSize)
-                    .Select(id => new Thread(() => results[id] = OverlapKernel.Run(sweep, sample, views, new ThreadGroup(id, groupSize, barrier))))
+                    .Select(id => new Thread(() => results[id] = OverlapKernel.Run(sweep, sample, ref views, new ThreadGroup(id, groupSize, barrier))))
                     .ToList();
                 threads.ForEach(t => t.Start());
                 threads.ForEach(t => t.Join());

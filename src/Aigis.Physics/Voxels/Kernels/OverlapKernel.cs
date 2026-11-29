@@ -101,7 +101,7 @@ public static class OverlapKernel
     }
 
     /// <summary>Runs one sample over the group <paramref name="g"/>. Every thread of the group calls it with the same arguments.</summary>
-    public static Result Run<TI, TF, TB, TV, TU, TG>(in Sweep s, in Sample sample, Views<TI, TF, TB, TV, TU> v, TG g)
+    public static Result Run<TI, TF, TB, TV, TU, TG>(in Sweep s, in Sample sample, ref Views<TI, TF, TB, TV, TU> v, TG g)
         where TI : struct, IKView<int>
         where TF : struct, IKView<float>
         where TB : struct, IKView<byte>
@@ -137,7 +137,7 @@ public static class OverlapKernel
                 continue;
             }
 
-            if (s.Shortcuts != 0 && Clear(s, v, middle, reach, sample.K, b))
+            if (s.Shortcuts != 0 && Clear(s, ref v, middle, reach, sample.K, b))
             {
                 cleared++;
                 continue;
@@ -182,7 +182,7 @@ public static class OverlapKernel
         g.Barrier();
         if (!anyLive)
         {
-            return Totals(v, g, cleared, tested, 0);
+            return Totals(ref v, g, cleared, tested, 0);
         }
 
         // 3. Slots: each thread a run of whole words, in order.
@@ -228,7 +228,10 @@ public static class OverlapKernel
                     }
                 }
 
-                v.SlotField[i] = hit;
+                if (size > 1)
+                {
+                    v.SlotField[i] = hit;
+                }
             }
         }
 
@@ -273,11 +276,11 @@ public static class OverlapKernel
             g.Barrier();
         }
 
-        return Totals(v, g, cleared, tested, n);
+        return Totals(ref v, g, cleared, tested, n);
     }
 
     /// <summary>The group's result (the profile counts summed over the threads).</summary>
-    private static Result Totals<TI, TF, TB, TV, TU, TG>(Views<TI, TF, TB, TV, TU> v, TG g, int cleared, int tested, int count)
+    private static Result Totals<TI, TF, TB, TV, TU, TG>(ref Views<TI, TF, TB, TV, TU> v, TG g, int cleared, int tested, int count)
         where TI : struct, IKView<int>
         where TF : struct, IKView<float>
         where TB : struct, IKView<byte>
@@ -323,7 +326,7 @@ public static class OverlapKernel
     /// Whether brick <paramref name="b"/>'s sphere stays clear of every filled field cell this sample and, if so, for how many samples
     /// either way (VoxelContact's Sweep.Clear: the gap to the filled cells over the most a cell moves per sample).
     /// </summary>
-    private static bool Clear<TI, TF, TB, TV, TU>(in Sweep s, Views<TI, TF, TB, TV, TU> v, KVec3 c, float radius, int k, int b)
+    private static bool Clear<TI, TF, TB, TV, TU>(in Sweep s, ref Views<TI, TF, TB, TV, TU> v, KVec3 c, float radius, int k, int b)
         where TI : struct, IKView<int>
         where TF : struct, IKView<float>
         where TB : struct, IKView<byte>
