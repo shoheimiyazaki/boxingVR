@@ -97,6 +97,13 @@ public sealed class DownCallTests
             {
                 game.Step(default, Dt);
                 down |= f.IsKnockedDown;
+                if (game.RoundOver)
+                {
+                    // 2026-11-29（体の版 110）: 数え終わって負けた体が、試合が作り直される前に立つことがある（種 1: 0.4 秒で倒れ、18.7 秒に立った）。
+                    // それは「数えから立ち直った」ではないので、この種は立てなかった種として次へ。
+                    break;
+                }
+
                 if (down && !recovered && f.State == FighterState.Standing)
                 {
                     recovered = true;

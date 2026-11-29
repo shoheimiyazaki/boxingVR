@@ -142,7 +142,10 @@ public sealed class LegLossTests
         var backUp = 0;
         var fell = false;
         var steps = 0;
-        for (; steps < 1611 && !game.RoundOver; steps++)
+        // 2026-11-29（体の版 110、背骨 20 Hz）: 種 2 は脚を断たれてから最初に倒れるまで 10.8 秒、切り株と骨盤の上で揺れながら持ちこたえた（前の体の種 1〜6 は 1.7〜5.1 秒。
+        // 背骨が開かなくなり、上体の傾きが骨盤の起こす力で戻りやすい）。主張は「一度倒れたら起き上がれずに数え終わる」なので、見る時間を 26.9 → 40 秒に延ばす
+        // （最初に倒れるまで ＋ 10 カウント ＋ 余り）。倒れた後に立った時間の上限（下）は変えない。
+        for (; steps < 2400 && !game.RoundOver; steps++)
         {
             game.Step(default, Dt);
             highest = MathF.Max(highest, cpu.CenterOfMass.Y);
