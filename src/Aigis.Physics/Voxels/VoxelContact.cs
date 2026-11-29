@@ -182,6 +182,55 @@ public static class VoxelContact
     /// (measured: a kesa through the chest cut 6 cells at 16, 17 at 64).</summary>
     private const int MaxPushOut = 64;
 
+    /// <summary>
+    /// One pair for <see cref="ResolveFirst"/>: the arguments of <see cref="Resolve"/>.
+    /// </summary>
+    public readonly record struct Pair(VoxelBody A, BodyState ABefore, VoxelBody B, BodyState BBefore, Vector3 DriveA = default, Vector3 DriveB = default,
+        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true);
+
+    /// <summary>
+    /// Resolves the pairs from <paramref name="from"/> on, in order, and stops at the first that touches (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-5 の 4):
+    /// its index and result, or (−1, null) when none did. A pair that does not touch has no effect (no cell, body or impulse changes: only caches and
+    /// marks), so the caller does what follows a touch (its own bookkeeping, which may change the bodies, their masses and how the rest of its pairs
+    /// are made) and goes on from the next pair; the touches then come in the same order as resolving every pair one by one. The caller sorts out
+    /// the pairs whose grids stay apart first (<see cref="MayTouch"/>: it reads only the bodies' states, which no miss changes).
+    /// <para>On the CPU this is the pairs one after another. The GPU path (段 B) runs the same list in one submission and comes back at the first touch.</para>
+    /// </summary>
+    public static (int Index, VoxelContactResult? Result) ResolveFirst(List<Pair> pairs, int from)
+    {
+        ArgumentNullException.ThrowIfNull(pairs);
+        for (var p = from; p < pairs.Count; p++)
+        {
+            var pair = pairs[p];
+            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath);
+            if (hit.Touched)
+            {
+                return (p, hit);
+            }
+        }
+
+        return (-1, null);
+    }
+
+    /// <summary>
+    /// Whether two bodies' grids can come near each other over the step just taken (the cheap sort before <see cref="Resolve"/>; it changes nothing:
+    /// grids whose spheres stay apart do not touch): the spheres around the grids (half diagonal plus the grid's offset from the body), and the
+    /// nearer of the two gaps between the bodies (before and now) less how far both moved and <paramref name="slack"/> [m] (<see cref="SetupKernel.MayTouch"/>).
+    /// </summary>
+    public static bool MayTouch(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore, float slack)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        var profileStart = StepProfile.Begin();
+        var aNow = a.World.GetState(a.BodyId);
+        var bNow = b.World.GetState(b.BodyId);
+        var reach = a.Grid.HalfExtents.Length() + b.Grid.HalfExtents.Length() + a.GridCenterLocal.Length() + b.GridCenterLocal.Length();
+        var result = SetupKernel.MayTouch(KVec3.From(aBefore.Position), KVec3.From(aNow.Position), KVec3.From(bBefore.Position), KVec3.From(bNow.Position),
+            reach, slack);
+        StepProfile.End(StepProfile.Slot.MayTouch, profileStart);
+        return result;
+    }
+
     /// <summary>Resolves the contact between <paramref name="a"/> and <paramref name="b"/> over the step just taken.</summary>
     /// <param name="a">One body.</param>
     /// <param name="aBefore">Its state before the step.</param>
