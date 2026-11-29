@@ -689,5 +689,16 @@ public sealed class ContactKernelGpuTests
                 Assert.AreEqual(BitConverter.SingleToInt32Bits(cpu[i]), BitConverter.SingleToInt32Bits(device[i]), $"{cuda.DeviceName}, seed {seed}, result {i}: {cpu[i]:R} vs {device[i]:R}");
             }
         }
+
+        // 段 A-4: real blows from a bout, the rest of each after its first touching sample (cuts, stops, crushes), bit for bit: the result, the
+        // grids' cells and every edit in order.
+        foreach (var (blow, i) in RunKernelTests.CaptureBlows(8, fists: false).Concat(RunKernelTests.CaptureBlows(8, fists: true)).Select((b, i) => (b, i)))
+        {
+            var cpuViews = RunKernelTests.Clone(blow.Views);
+            var expected = RunKernel.Run(blow.Consts, ref cpuViews, default(CpuGroup));
+            var gpuViews = RunKernelTests.Clone(blow.Views);
+            var actual = cuda.RunBlow(blow.Consts, gpuViews);
+            RunKernelTests.AssertSame(expected, actual, cpuViews, gpuViews, $"{cuda.DeviceName}, blow {i}");
+        }
     }
 }

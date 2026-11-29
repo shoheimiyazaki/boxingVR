@@ -202,6 +202,38 @@ public sealed class VoxelShortcutTests
         }
     }
 
+    /// <summary>
+    /// 段 A-4: with a thinned scan (every 2nd / 3rd sample, then back to the first touching one) the kernel path still gives the reference path's
+    /// match: the back search leaves another sample's hits in the kernel's arrays, and the kernel path finds the first one's again.
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void ThinnedScanGivesTheReferenceMatch()
+    {
+        var katana = BoxingCorners.Default with
+        {
+            Player = SwordBot.Basic, Cpu = SwordBot.Basic,
+            PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana,
+            PlayerTwoHanded = true, CpuTwoHanded = true,
+        };
+        var before = VoxelContact.ScanStride;
+        try
+        {
+            foreach (var stride in new[] { 2, 3 })
+            {
+                VoxelContact.ScanStride = stride;
+                var (fast, touched) = Run(katana, 1, reference: false);
+                var (reference, _) = Run(katana, 1, reference: true);
+                Assert.IsTrue(touched > 0, "the blades must meet bodies, or the comparison says nothing");
+                Assert.AreEqual(reference, fast, $"stride {stride}");
+            }
+        }
+        finally
+        {
+            VoxelContact.ScanStride = before;
+        }
+    }
+
     private static (ulong Checksum, long Touched) Run(BoxingCorners corners, int seed, bool reference)
     {
         var before = VoxelContact.ReferencePath;

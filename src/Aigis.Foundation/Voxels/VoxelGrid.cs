@@ -1136,6 +1136,47 @@ public sealed class VoxelGrid
         return true;
     }
 
+    /// <summary>
+    /// 2026-11-29 (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-4): the arrays a contact kernel writes directly (material, health and stain per cell),
+    /// as <see cref="Wear"/>, <see cref="Break"/> and <see cref="Shift"/> would. The kernel reports each edit in order, and the caller then
+    /// replays the rest of the grid's bookkeeping (<see cref="ReplayKernelWear"/>, <see cref="ReplayKernelBreak"/>, <see cref="ReplayKernelShift"/>),
+    /// so the grid ends as if the methods themselves had run.
+    /// </summary>
+    public (byte[] Cells, float[] Health, float[] Stain) KernelArrays() => (_cells, _health, _stain);
+
+    /// <summary>The bookkeeping of a <see cref="Wear"/> that a kernel ran and that left the cell standing.</summary>
+    public void ReplayKernelWear() => Version++;
+
+    /// <summary>
+    /// The bookkeeping of a <see cref="Break"/> that a kernel ran on cell <paramref name="index"/> (which held <paramref name="material"/>; the kernel
+    /// has already emptied it and stained its neighbours): the removed cell into <paramref name="removed"/>, the change log, the counts, the
+    /// surface flag and the versions.
+    /// </summary>
+    public void ReplayKernelBreak(int index, byte material, ICollection<RemovedVoxel> removed)
+    {
+        ArgumentNullException.ThrowIfNull(removed);
+        var (x, y, z) = Coordinates(index);
+        removed.Add(new RemovedVoxel(CellCenter(x, y, z), material, _surface[index]));
+        LogChange(index);
+        _remaining[material]--;
+        _surface[index] = false;
+        Version++;
+        GeometryVersion++;
+    }
+
+    /// <summary>The bookkeeping of a <see cref="Shift"/> that a kernel ran (it has already moved the material, health and stain): the
+    /// surface flag, the change log and the versions.</summary>
+    public void ReplayKernelShift(int from, int to)
+    {
+        GrowthVersion++;
+        LogChange(to);
+        LogChange(from);
+        _surface[to] = _surface[from];
+        _surface[from] = false;
+        Version++;
+        GeometryVersion++;
+    }
+
     private void Clear(int i)
     {
         LogChange(i);

@@ -238,3 +238,4 @@ tower32（2 × Xeon E5-2697A v4、1 コアは手元より遅い。`tools/remote-
 - 回転とセル引きは、ILGPU の PTX の掛け算・足し算を `.rn` 付きに書き換えると CPU とビット単位で一致する（書き換えないと融合積和で 9 割の回転が 1 ULP ずれる）。
 - 2026-11-29 ユーザーの決定「GPU を進めて」で本移植を始めた（plans/GPU_VOXEL_PLAN.md §7）。段 A-1（重なり探しをカーネルの形にして CPU が直接呼ぶ、チェックサム不変）: tower32 の物理の 1 フレームの平均は katana 5.67 → 5.53・vfc2 5.40 → 5.00・royale 21.52 → 22.09 ms（±10 % 以内）。重なり探しそのものは AVX2 の 8 個ずつの回転をやめた分 +5〜9 %。
 - 段 A-2（当たりの面 `PatchKernel`）・A-3（耐える力 `HoldKernel`）も同じ形に（チェックサム不変）。A-1 → A-3 の物理の 1 フレームの平均（tower32、続けて測った組）: katana 6.09 → 5.60・vfc2 5.41 → 4.96・royale 21.20 → 21.81 ms。重い山の RunPatch の最大は vfc2 で 42 → 26 ms（plans/GPU_VOXEL_PLAN.md §7.2b・§7.2c）。
+- 段 A-4（最初に触れた標本から後の打撃を 1 つのカーネル `RunKernel` に、チェックサム不変）: A-3 → A-4 の物理の 1 フレームの平均（tower32、続けて測った組）: katana 5.51 → 5.50・vfc2 4.96 → 4.96・royale 20.50 → 20.78 ms、最大は vfc2 64 → 56・royale 96 → 87 ms。**計時の枠が変わった**: 既定の道ではカーネル全体が `RunCut` に入り、`RunOverlaps`・`RunHold`・`RunPatch`・`RunCrush` は参照の道でだけ出る（前の内訳と比べるときは RunCut ≈ それらの和）。
