@@ -194,7 +194,9 @@ public sealed class CudaContact : IDisposable
                 accelerator.Dispose();
                 context.Dispose();
             }
-            catch (CudaException cleanup)
+#pragma warning disable CA1031 // whatever the cleanup throws, the load failure is what is reported
+            catch (Exception cleanup)
+#pragma warning restore CA1031
             {
                 throw new InvalidOperationException($"The contact kernels did not load ({e.GetType().Name}: {e.Message}); cleaning up failed too: {cleanup.Message}", e);
             }

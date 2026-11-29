@@ -134,12 +134,13 @@ public static class VoxelContact
 
     private static readonly AsyncLocal<bool> _referencePath = new();
 
-    /// <summary>What <see cref="KernelCapture"/> is handed: one blow's constants and views just before <see cref="RunKernel.Run"/> runs on them.</summary>
+    /// <summary>What <see cref="KernelCapture"/> is handed: one sweep's constants and views just before <see cref="RunKernel.Blow"/> runs on them.</summary>
     public delegate void RunKernelCapture(in RunKernel.Consts consts,
         in RunKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>, GrowKView<int>> views);
 
     /// <summary>
-    /// 2026-11-29（段 A-4、テストの道）: 掃きの後半のカーネル（<see cref="RunKernel.Run"/>）を CPU で回す直前に、その定数と口を渡す（null なら何もしない）。
+    /// 2026-11-29（段 A-4、テストの道）: 掃きのカーネル（段 A-5 から掃きの全部: <see cref="RunKernel.Blow"/>）を CPU で回す直前に、その定数と口を渡す（null なら何もしない）。
+    /// 触れない掃き（場の格子に候補のセルがある掃きの全部）と、バッファを広げて回し直す前の回（<see cref="RunKernel.Grow"/>）でも呼ばれる。
     /// GPU のテストが本物の試合の打撃を写し取り、同じ入力を CUDA で回して CPU とビット単位で比べる。非同期の流れごと（<see cref="ReferencePath"/> と同じ）。
     /// </summary>
     public static RunKernelCapture? KernelCapture
@@ -1257,12 +1258,12 @@ public static class VoxelContact
             RunKernel.BlowResult r;
             while (true)
             {
-                var c = BlowConsts();
+                var c = BlowConsts(out var holdViews);
                 var views = new RunKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>, GrowKView<int>>
                 {
                     O = OverlapViews(),
                     P = PatchViewsOf(),
-                    H = HoldViews(0).V,
+                    H = holdViews,
                     R = RunViewsOf(poses),
                     L = ReachViewsOf(),
                 };
@@ -1336,17 +1337,16 @@ public static class VoxelContact
         /// <summary>The impulses the kernel worked out (VoxelContact's Push: the probe's, then the field's), written to the physics.</summary>
         private void WriteImpulses(in RunKernel.BlowResult r)
         {
-            var world = _probe.World;
             if (r.PushProbe != 0)
             {
-                world.ApplyLinearImpulse(_probe.BodyId, r.ProbeImpulse.ToVector3());
-                world.ApplyAngularImpulse(_probe.BodyId, r.ProbeAngular.ToVector3());
+                _probe.World.ApplyLinearImpulse(_probe.BodyId, r.ProbeImpulse.ToVector3());
+                _probe.World.ApplyAngularImpulse(_probe.BodyId, r.ProbeAngular.ToVector3());
             }
 
             if (r.PushField != 0)
             {
-                world.ApplyLinearImpulse(_field.BodyId, r.FieldImpulse.ToVector3());
-                world.ApplyAngularImpulse(_field.BodyId, r.FieldAngular.ToVector3());
+                _field.World.ApplyLinearImpulse(_field.BodyId, r.FieldImpulse.ToVector3());
+                _field.World.ApplyAngularImpulse(_field.BodyId, r.FieldAngular.ToVector3());
             }
         }
 
@@ -1393,7 +1393,7 @@ public static class VoxelContact
         /// The whole sweep's constants for <see cref="RunKernel.Blow"/>, with the marks it uses reserved for every sample it might reach and the buffers
         /// sized for every probe cell (the heightfield's for the bins they hold now: a blow that needs more comes back as <see cref="RunKernel.Grow"/>).
         /// </summary>
-        private RunKernel.Consts BlowConsts()
+        private RunKernel.Consts BlowConsts(out HoldKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView> holdViews)
         {
             var probeGrid = _probe.Grid;
             var fieldGrid = _field.Grid;
@@ -1403,6 +1403,8 @@ public static class VoxelContact
             var samples = _samples + 1;
             EnsureOverlapBuffers();
             var normalMark = hold.NextCellMark(fieldGrid.CellCount); // first: it may grow the stamp array the views see
+            var (holdConsts, holdV) = HoldViews(0);
+            holdViews = holdV;
             var frontCapacity = Math.Min(patch.BinCapacity, run.BinOrder.Length);
             var lazy = LazyReach();
             var (q0, t0, q1, t1, q2, t2, q3, t3) = _lazyPoses;
@@ -1410,7 +1412,7 @@ public static class VoxelContact
             {
                 Overlap = _kernelSweep,
                 Patch = new PatchKernel.PatchConst { Reach = 0.5f * MaxCell(probeGrid), CellCount = _cellCount, BrickCount = _brickCount, Shortcuts = 1 },
-                Hold = HoldViews(0).C,
+                Hold = holdConsts,
                 Probe = KGrid.Of(probeGrid),
                 Samples = _samples,
                 StampBase = ReserveSampleStamps(samples),
@@ -1455,7 +1457,7 @@ public static class VoxelContact
             };
         }
 
-        /// <summary>The lazy bricks (<see cref="LazyBricks"/>) as the kernel's arrays (<see cref="ReachScratch"/>); how many (0 if their part was summed or there are none).</summary>
+        /// <summary>The lazy bricks (<see cref="LazyBricks"/>) as the kernel's arrays (<see cref="ReachScratch"/>); how many (0 if there are none, or the reference path already summed their part).</summary>
         private int LazyReach()
         {
             if (_lazyAll is null)
@@ -2502,23 +2504,6 @@ public static class VoxelContact
             public byte[] PatchProbe = new byte[256];
             public byte[] PatchField = new byte[256];
             private int _leadMark;
-
-            /// <summary>Makes the field's heightfield arrays hold the shape's bins and its summed counts.</summary>
-            public void EnsureFront(in PatchKernel.FrontShape shape)
-            {
-                var bins = Math.Max(1, shape.BinCount);
-                if (Front.Length < bins)
-                {
-                    var length = Math.Max(bins, 2 * Front.Length);
-                    (Front, Material) = (new float[length], new byte[length]);
-                }
-
-                var counts = (shape.Nu + 1) * (shape.Nw + 1);
-                if (Counts.Length < counts)
-                {
-                    Counts = new int[Math.Max(counts, 2 * Counts.Length)];
-                }
-            }
 
             /// <summary>How many bins the heightfield, probe-front and patch arrays all hold.</summary>
             public int BinCapacity => Math.Min(Front.Length, LeadStamp.Length);

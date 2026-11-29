@@ -5,15 +5,16 @@ namespace Aigis.Physics.Voxels.Kernels;
 #pragma warning disable CA1051 // Kernel structs are plain fields: ILGPU passes them to the GPU by value, field for field.
 
 /// <summary>
-/// The part of one contact after the first touching sample (VoxelContact's Sweep.Run: the energy spent sample by sample, CutInto, the stop
-/// and its push and separation (Push, Separate, PushOutDepth), and the pressure passed on beneath a face that held (CrushBeneath)), in kernel
-/// form (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-4). The overlaps and the patch of each sample are the group's work (<see cref="OverlapKernel"/>,
+/// One contact over a step (VoxelContact's Sweep.Run) in kernel form: <see cref="Blow"/> is the whole sweep (段 A-5: the scan, the contact
+/// point and face, the effective masses from the bodies' copies, the heightfield), <see cref="Run"/> its part after the first touching sample
+/// (段 A-4: the energy spent sample by sample, CutInto, the stop and its push and separation (Push, Separate, PushOutDepth), and the pressure
+/// passed on beneath a face that held (CrushBeneath)); docs/plans/GPU_VOXEL_PLAN.md §7. The overlaps and the patch of each sample are the group's work (<see cref="OverlapKernel"/>,
 /// <see cref="PatchKernel"/>); the rest sums floats in order and edits cells one after another, so it is thread 0's (the others wait at the
 /// barriers and read its decision from <see cref="RunViews{TI,TF,TB,TE}.State"/>).
 /// <para>
 /// What the kernel cannot do itself comes in as inputs: the probe's pose at every sample (<see cref="RunViews{TI,TF,TB,TE}.Pose"/>, made on the
-/// CPU: sin and cos do not match on the GPU), the effective masses (the bodies' inertia), whether the two bodies can be moved at all. What it
-/// cannot do itself goes out as outputs: the impulse and the shift the CPU applies to the bodies, and the cell edits in order
+/// CPU: sin and cos do not match on the GPU), the bodies' state, masses and inertia as copies (<see cref="KBody"/>), the buffers sized and the marks
+/// reserved. What it cannot do itself goes out as outputs: the impulses and the shift the CPU writes to the physics, and the cell edits in order
 /// (<see cref="RunViews{TI,TF,TB,TE}.Events"/>), from which the CPU replays the grids' bookkeeping (removed cells, counts, change logs, versions).
 /// Cells are edited in the grids' own arrays (material, health, stain) exactly as VoxelGrid.Wear, Break and Shift edit them.
 /// </para>
@@ -116,7 +117,7 @@ public static class RunKernel
         public int NormalMark;
     }
 
-    /// <summary>The blow's outcome (thread 0's; the CPU applies the impulse and the shift and replays <see cref="EventCount"/> edits).</summary>
+    /// <summary>The blow's outcome after its first touching sample (thread 0's; <see cref="Blow"/> turns the impulse and the shift into what the CPU writes, and the CPU replays <see cref="EventCount"/> edits).</summary>
     public struct Result
     {
         public int StoppedAt, FaceProbe, FaceField, HeldCount, EventCount, HasImpulse, HasShift, Crushing;
