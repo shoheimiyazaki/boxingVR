@@ -64,7 +64,7 @@ public sealed class SlideGripTests
         public void Repin() => _pin = (Center(), Axis());
 
         /// <summary>
-        /// 最初に呼んだときの棒の上の、ローカル X の点へ拳を置く目標（体フレーム）。VR で手を棒の上に置くのと同じ。
+        /// 最初に呼んだとき（<see cref="Repin"/> の後はその時）の棒の上の、ローカル X の点へ拳を置く目標（体フレーム）。VR で手を棒の上に置くのと同じ。
         /// 棒の今の位置ではなく最初の位置を基準にする（今の位置から決めると、棒が垂れるのに目標も付いて下がり、支えが無くなる）。
         /// </summary>
         public Vector3 On(float x)

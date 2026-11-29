@@ -51,6 +51,7 @@ public sealed class HipMomentumTests
                     trunk = trunkIds.Sum(id => YawMomentum(world, id));
                     direction = Vector3.Normalize((v.HeadPosition - f.GloveCenter(Hand.Right)) with { Y = 0f });
                     before = previous;
+                    after = previous; // 当たりの後の 50 ms が取れなかったら差は 0（記録だけの量）
                 }
             }
             else
@@ -95,7 +96,7 @@ public sealed class HipMomentumTests
             $"胴の角運動量（当たりの瞬間）: 弱い腰 {lw:0.00} → 強い腰 {ls:0.00} kg·m²/s、相手へ渡った運動量: {gw:0.00} → {gs:0.00} kg·m/s（差の 2 標準誤差 {spread:0.00}）"));
         Assert.IsGreaterThan(lw, ls, "骨盤の回旋筋が強い体ほど、当たりの瞬間の胴の回りが大きい（腰の回りが関節を通って胸へ届く）");
         // 相手へ渡った運動量は確かめない（記録だけ）: 拳は世界の目標へ引く PD と、関節で連なった体の有効質量の式で当たる（段 5 の近道、DEBT「腰の回りが拳に乗らない」）ので、
-        // 胴の回りは拳の速さと当たる線を通してしか届かず、強い腰が同じ経路を目標どおりに回り切ると当たる線が横へずれて減る（溜め 30 通りで 24.1 → 21.0、体の版 109 も 23.5 → 19.6）。
+        // 胴の回りは拳の速さと当たる線を通してしか届かず、強い腰が同じ経路を目標どおりに回り切ると当たる線が横へずれて減る（HipVariantProbe の溜め 30 通りで 24.1 → 21.0、体の版 109 も 23.5 → 19.6。このテストは溜め 10 通り）。
     }
 
     [TestMethod]

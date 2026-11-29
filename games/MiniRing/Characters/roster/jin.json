@@ -134,7 +134,7 @@
       "search": "swordpractice --gens 20 --victims standard,heavy",
       "held": "seeds 11,12,13 x ramon,dmitri: incapacitated 0/6 -> 0/6, score -6.6 -> 2.3, blade 1.9 -> 7.8 m/s",
       "adopted": true,
-      "note": "背骨・肩・肘の関節を固くした体（体の版 110、段 2a）に合わせて練習し直した: 前の教育の面は教科書より刃先が遅くなっていた（SwordOneBlowTests: 教科書 5.1・教育 4.9 m/s）。docs/arena/swordpractice_jin.json"
+      "note": "背骨・肩・肘の関節を固くした体（体の版 110、段 2a）に合わせて練習し直した: 前の教育の面は教科書より刃先が遅くなっていた（SwordOneBlowTests: 教科書 5.1・教育 4.9 m/s）。Follow は探索の下限 -0.5 に当たっている（範囲を広げると先がある）。docs/arena/swordpractice_jin.json"
     },
     {
       "kind": "swordpractice",

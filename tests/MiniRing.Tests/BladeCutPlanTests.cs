@@ -100,7 +100,7 @@ public sealed class BladeCutPlanTests
     [TestMethod]
     [DataRow(WeaponKind.Katana, 0.83f)]
     [DataRow(WeaponKind.Longsword, 0.92f)]
-    public void PlaysThroughThePhysicalGame(WeaponKind kind, float gap) => Play(kind, gap);
+    public void PlaysThroughThePhysicalGame(WeaponKind kind, float gap) => Assert.IsLessThan(0.25f, Play(kind, gap), $"{kind}: the blade point comes within 0.25 m of the target");
 
     /// <summary>
     /// 片手の剣（盾つき）と、はめた鎌。刃の当てる点が目標の 0.25 m 内に来るかは、刃の向きが目標の向きに合うかで決まるが、その向きは
@@ -111,7 +111,7 @@ public sealed class BladeCutPlanTests
     [Ignore("既知: DEBT「鎌の向きと前腕の揺れ」— 刃の向きが計画の目標から 30〜170° 外れる（master でも）。体の版 110 で当たる点が 0.25 m を越えた。PHYSICS_FOUNDATION_PLAN §9.8")]
     [DataRow(WeaponKind.IronSword, 0.81f)]
     [DataRow(WeaponKind.SickleClaw, 0.88f)]
-    public void PlaysThroughThePhysicalGame_OneHandedBlades(WeaponKind kind, float gap) => Play(kind, gap);
+    public void PlaysThroughThePhysicalGame_OneHandedBlades(WeaponKind kind, float gap) => Assert.IsLessThan(0.25f, Play(kind, gap), $"{kind}: the blade point comes within 0.25 m of the target");
 
     /// <summary>切りの計画を物理の試合で 1 本再生し、刃の当てる点が目標に最も近づいた距離 [m] を返す（調べもの用に体の調整値と記録を差し替えられる）。</summary>
     internal static float Play(WeaponKind kind, float gap, FighterTuning? tuning = null, Action<float, float, float>? trace = null)
@@ -183,7 +183,6 @@ public sealed class BladeCutPlanTests
 
         Console.WriteLine($"{kind}: {samples} physical steps; closest blade point {minimumDistance:F3} m from target");
         Assert.IsTrue(samples > 90);
-        Assert.IsTrue(trace is not null || minimumDistance < 0.25f);
         return minimumDistance;
     }
 

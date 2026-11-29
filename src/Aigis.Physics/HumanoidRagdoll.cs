@@ -548,6 +548,14 @@ public static partial class HumanoidRagdoll
             throw new ArgumentOutOfRangeException(nameof(overlap), overlap, "Joint overlap must be finite and non-negative.");
         }
 
+        foreach (var (name, hz) in new[] { (nameof(elbowHz), elbowHz), (nameof(spineHz), spineHz), (nameof(shoulderHz), shoulderHz), (nameof(neckHz), neckHz) })
+        {
+            if (!(hz > 0f) || !float.IsFinite(hz))
+            {
+                throw new ArgumentOutOfRangeException(name, hz, "Joint spring frequency must be positive and finite.");
+            }
+        }
+
         if (!float.IsFinite(footForwardOffset))
         {
             throw new ArgumentOutOfRangeException(nameof(footForwardOffset), footForwardOffset, "The foot offset must be finite.");

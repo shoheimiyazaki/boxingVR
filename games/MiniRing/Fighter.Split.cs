@@ -221,7 +221,8 @@ public sealed partial class Fighter
         if (!_detached.Contains(body))
         {
             _world.ApplyAngularImpulse(body, impulse);
-            // 物差し M1（物理の憲法 §2.3）: 外からのねじりの入口はここだけ。根（骨盤）とそれ以外に分けて数える（段 2a: 胴の駆動は骨盤の外の補助だけ）。
+            // 物差し M1（物理の憲法 §2.3）: BodyTorque を通る外からのねじりを、根（骨盤）とそれ以外に分けて数える（段 2a: 胴の駆動は骨盤の外の補助だけ）。
+            // 蹴りの膝を引く力（腿へのねじり ＋ 骨盤への線形の反作用、ApplyKneeControl）はここを通らない（残り、計画 §9.8）。
             if (body == Parts.Pelvis)
             {
                 OutsideTorqueOnRoot += impulse;

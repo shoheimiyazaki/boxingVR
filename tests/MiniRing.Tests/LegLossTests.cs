@@ -160,6 +160,8 @@ public sealed class LegLossTests
         // （種 1〜6 で 1.7〜5.1 秒、始めの構えの位相で揺れる）で、主張（起き上がらない）とは別の量だった。どの種でも一度倒れた後に立った時間は 0。
         // 倒れた後に立っていた時間で見る（上限は前と同じ）。
         Assert.IsLessThan(3.357f, backUp * Dt, $"never back up for long (standing before the first fall {standing * Dt:F1}s)");
+        // 最初に倒れるまで持ちこたえる時間は、骨盤へ外から掛かる起こす力（段 3 まで残す近道、DEBT「脚を失った体」）の効き方で決まる。延びたら見えるように上限を置く。
+        Assert.IsLessThan(15f, standing * Dt, "the legless body does not balance on its stumps for long before it first falls");
         Assert.IsLessThanOrEqualTo(unpoweredPeak, highest, "the remaining body is not launched above its unpowered peak");
     }
 

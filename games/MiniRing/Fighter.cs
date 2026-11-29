@@ -475,7 +475,7 @@ public sealed partial class Fighter
             RemoveConstraints(joint.AllConstraintIds);
             var f = _world.GetState(link.Fragment);
             var parentLocal = Vector3.Transform(hold - f.Position, Quaternion.Conjugate(f.Orientation));
-            _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, link.Fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale);
+            _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, link.Fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind));
             AddLimbServo(kind, link.Fragment, joint.ChildPart);
             var chain = new List<int> { joint.ChildPart };
             if (KindOf(joint.ChildPart) == BodyPartKind.Shin)
@@ -767,7 +767,7 @@ public sealed partial class Fighter
             _world.SetAngularVelocity(part, parent.AngularVelocity);
         }
 
-        var group = HumanoidRagdoll.AttachJointAt(_world, kind, rest.Parent, child, rest.ParentLocal, rest.ChildLocal, _tuning.TorqueScale);
+        var group = HumanoidRagdoll.AttachJointAt(_world, kind, rest.Parent, child, rest.ParentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind));
         if (index >= 0)
         {
             _joints[index] = group;
@@ -1835,7 +1835,7 @@ public sealed partial class Fighter
         // HumanoidRagdoll は +Z 向き・T ポーズで生成される。足裏高さを測ってから全体を持ち上げ、ヨー回転する。
         var (parts, built, joints) = HumanoidRagdoll.BuildDetachable(world, feetPosition + new Vector3(0f, 1f, 0f), name, tuning.Masses, halfExtents, jointMotorScale: tuning.TorqueScale,
             overlap: tuning.JointOverlap, footForwardOffset: tuning.FootForwardOffset, elbowHz: tuning.ElbowHingeHz, splitTorso: tuning.SplitTorso && !tuning.Build.FourLegged,
-            spineHz: tuning.SpineJointHz, shoulderHz: tuning.ShoulderJointHz, neckHz: tuning.NeckJointHz);
+            spineHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Spine), shoulderHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.RightShoulder), neckHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Neck));
         RemoveNeckDamper(world, joints);
         var footBottom = world.GetState(parts.LeftFoot).Position.Y + FootGeometry.ContactOnHeel(built.Foot, tuning.Build.FourLegged).Y;
         var lift = feetPosition.Y - footBottom + 0.00563f;

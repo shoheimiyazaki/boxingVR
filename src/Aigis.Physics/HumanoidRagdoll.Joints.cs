@@ -193,9 +193,15 @@ public static partial class HumanoidRagdoll
         int treeChildBody,
         Vector3 parentLocal,
         Vector3 childLocal,
-        float jointMotorScale = 1f)
+        float jointMotorScale = 1f,
+        float frequency = DefaultHingeHz)
     {
         ArgumentNullException.ThrowIfNull(world);
+        if (!(frequency > 0f) || !float.IsFinite(frequency))
+        {
+            throw new ArgumentOutOfRangeException(nameof(frequency), frequency, "Joint spring frequency must be positive and finite.");
+        }
+
         if (!(jointMotorScale > 0f) || !float.IsFinite(jointMotorScale))
         {
             throw new ArgumentOutOfRangeException(nameof(jointMotorScale), jointMotorScale,
@@ -213,30 +219,30 @@ public static partial class HumanoidRagdoll
             RagdollJoint.Spine => BallGroup(
                 world, joint, bodyA, bodyB, localA, localB,
                 Vector3.UnitY, YAxisTwistBasis, Radians(30f), Radians(-30f), Radians(30f),
-                isSpineOrNeck: true, jointMotorScale),
+                isSpineOrNeck: true, jointMotorScale, frequency),
             RagdollJoint.Thoracolumbar => BallGroup(world, joint, bodyA, bodyB, localA, localB,
-                Vector3.UnitY, YAxisTwistBasis, Radians(25f), Radians(-30f), Radians(30f), isSpineOrNeck: true, jointMotorScale),
+                Vector3.UnitY, YAxisTwistBasis, Radians(25f), Radians(-30f), Radians(30f), isSpineOrNeck: true, jointMotorScale, frequency),
             RagdollJoint.Neck => BallGroup(
                 world, joint, bodyA, bodyB, localA, localB,
                 Vector3.UnitY, YAxisTwistBasis, Radians(45f), Radians(-70f), Radians(70f),
-                isSpineOrNeck: true, jointMotorScale),
+                isSpineOrNeck: true, jointMotorScale, frequency),
             RagdollJoint.LeftShoulder or RagdollJoint.RightShoulder => BallGroup(
                 world, joint, bodyA, bodyB, localA, localB,
                 Vector3.UnitX, XAxisTwistBasis, Radians(100f), Radians(-80f), Radians(80f),
-                isSpineOrNeck: false, jointMotorScale),
+                isSpineOrNeck: false, jointMotorScale, frequency),
             RagdollJoint.LeftElbow => HingeGroup(
                 world, joint, bodyA, bodyB, localA, localB,
-                Vector3.UnitY, YAxisTwistBasis, Radians(-10f), Radians(145f), jointMotorScale),
+                Vector3.UnitY, YAxisTwistBasis, Radians(-10f), Radians(145f), jointMotorScale, frequency),
             RagdollJoint.RightElbow => HingeGroup(
                 world, joint, bodyA, bodyB, localA, localB,
-                Vector3.UnitY, YAxisTwistBasisMirrored, Radians(-10f), Radians(145f), jointMotorScale),
+                Vector3.UnitY, YAxisTwistBasisMirrored, Radians(-10f), Radians(145f), jointMotorScale, frequency),
             RagdollJoint.LeftHip or RagdollJoint.RightHip => BallGroup(
                 world, joint, bodyA, bodyB, localA, localB,
                 Vector3.UnitY, YAxisTwistBasis, Radians(90f), Radians(-40f), Radians(40f),
-                isSpineOrNeck: false, jointMotorScale),
+                isSpineOrNeck: false, jointMotorScale, frequency),
             RagdollJoint.LeftKnee or RagdollJoint.RightKnee => HingeGroup(
                 world, joint, bodyA, bodyB, localA, localB,
-                Vector3.UnitX, XAxisTwistBasis, Radians(-10f), Radians(140f), jointMotorScale),
+                Vector3.UnitX, XAxisTwistBasis, Radians(-10f), Radians(140f), jointMotorScale, frequency),
             RagdollJoint.LeftAnkle or RagdollJoint.RightAnkle => AnkleGroup(
                 world, joint, bodyA, bodyB, localA, localB, jointMotorScale),
             _ => throw new ArgumentOutOfRangeException(nameof(joint), joint, "Unknown ragdoll joint."),
@@ -255,11 +261,11 @@ public static partial class HumanoidRagdoll
     private static JointGroup BallGroup(
         PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 localA, Vector3 localB,
         Vector3 axis, Quaternion twistBasis, float maxSwingRadians, float minTwistRadians, float maxTwistRadians,
-        bool isSpineOrNeck, float motorScale)
+        bool isSpineOrNeck, float motorScale, float frequency = DefaultHingeHz)
     {
-        var ballSocket = world.AddBallSocket(bodyA, bodyB, localA, localB);
-        var swing = world.AddSwingLimit(bodyA, bodyB, axis, axis, maxSwingRadians);
-        var twist = world.AddTwistLimit(bodyA, bodyB, twistBasis, twistBasis, minTwistRadians, maxTwistRadians);
+        var ballSocket = world.AddBallSocket(bodyA, bodyB, localA, localB, frequency);
+        var swing = world.AddSwingLimit(bodyA, bodyB, axis, axis, maxSwingRadians, frequency);
+        var twist = world.AddTwistLimit(bodyA, bodyB, twistBasis, twistBasis, minTwistRadians, maxTwistRadians, frequency);
         var motor = world.AddAngularMotor(bodyA, bodyB, maximumForce: DefaultJointMotorForce * motorScale);
         return new JointGroup(joint, bodyA, bodyB, ballSocket, swing, [ballSocket, swing, twist, motor], isSpineOrNeck);
     }
@@ -267,9 +273,9 @@ public static partial class HumanoidRagdoll
     /// <summary>The local-anchor twin of <see cref="HingeJoint"/>.</summary>
     private static JointGroup HingeGroup(
         PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 localA, Vector3 localB,
-        Vector3 hingeAxis, Quaternion twistBasis, float minBendRadians, float maxBendRadians, float motorScale)
+        Vector3 hingeAxis, Quaternion twistBasis, float minBendRadians, float maxBendRadians, float motorScale, float frequency = DefaultHingeHz)
     {
-        var hinge = world.AddHinge(bodyA, bodyB, localA, localB, hingeAxis, hingeAxis);
+        var hinge = world.AddHinge(bodyA, bodyB, localA, localB, hingeAxis, hingeAxis, frequency);
         var twist = world.AddTwistLimit(bodyA, bodyB, twistBasis, twistBasis, minBendRadians, maxBendRadians);
         var motor = world.AddAngularMotor(bodyA, bodyB, maximumForce: DefaultJointMotorForce * motorScale);
         return new JointGroup(joint, bodyA, bodyB, hinge, twist, [hinge, twist, motor], false);

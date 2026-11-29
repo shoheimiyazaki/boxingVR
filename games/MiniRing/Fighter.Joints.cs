@@ -5,6 +5,21 @@ namespace MiniRing;
 
 public sealed partial class Fighter
 {
+    /// <summary>
+    /// 関節の位置の拘束と止めのバネの固さ [Hz]（体の版 110）。体を作るときも、折れた骨の先・生え直した手足をつなぎ直すときも同じ値（一つの現象に一つのモデル）。
+    /// 四足の体は背骨と前脚の付け根を段 4（N 本の足運び）で測り直すまで既定のまま。
+    /// </summary>
+    internal static float JointHz(FighterTuning tuning, HumanoidRagdoll.RagdollJoint kind) => kind switch
+    {
+        _ when tuning.Build.FourLegged && kind is not (HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow or HumanoidRagdoll.RagdollJoint.Neck)
+            => HumanoidRagdoll.DefaultHingeHz,
+        HumanoidRagdoll.RagdollJoint.Spine or HumanoidRagdoll.RagdollJoint.Thoracolumbar => tuning.SpineJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftShoulder or HumanoidRagdoll.RagdollJoint.RightShoulder => tuning.ShoulderJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow => tuning.ElbowHingeHz,
+        HumanoidRagdoll.RagdollJoint.Neck => tuning.NeckJointHz,
+        _ => HumanoidRagdoll.DefaultHingeHz,
+    };
+
     private bool IsThoraxWeld(HumanoidRagdoll.JointGroup joint) =>
         Build.FourLegged && joint.Joint == HumanoidRagdoll.RagdollJoint.Spine && joint.ChildPart == Parts.Pelvis;
 
