@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 using Aigis.Foundation.Voxels;
 
 namespace Aigis.Physics.Voxels;
@@ -319,6 +320,98 @@ public static class VoxelContact
 
     /// <summary>The beam a blow on <paramref name="body"/> bends: the body itself if it is one, else the grid that owns its rigid body (a companion layer's owner), if that is one.</summary>
     private static VoxelBody? BeamOf(VoxelBody body) => body.BeamAxis is not null ? body : body.Owner is { BeamAxis: not null } owner ? owner : null;
+
+    /// <summary>
+    /// 2026-11-29（性能、答えは同じ）: <c>Vector3.Transform(c, q) + t</c> を 8 セルずつ（<see cref="Vector256{T}"/>）。.NET 10 の四元数の回転は DirectXMath の
+    /// XMVector3Rotate と同じ掛け算・足し算の並び（共役 × (c, 1)、その結果を q で。積は「右 × 左.w」に並べ替えた右 × 左の成分 × 符号を順に足す。融合積和は使わない）で、
+    /// 同じ並びを各レーンで行うので、どのセルもビット単位で同じ値になる（ランダムな 200 万組で 0 件の違い、FMA・AVX を切っても同じ: docs/plans/GPU_VOXEL_PLAN.md §3）。
+    /// テストは近道なしの道（<see cref="ReferencePath"/>: <c>Vector3.Transform</c> そのもの）と試合のチェックサムで比べる。
+    /// </summary>
+    public static void Rotate(Vector3[] centers, int[] slots, int count, Quaternion q, Vector3 t, Vector3[] into)
+    {
+        float a = -q.X, b = -q.Y, c = -q.Z, d = q.W;
+        var j = 0;
+        if (System.Runtime.Intrinsics.Vector256.IsHardwareAccelerated)
+        {
+            Span<float> xs = stackalloc float[8];
+            Span<float> ys = stackalloc float[8];
+            Span<float> zs = stackalloc float[8];
+            var (va, vb, vc, vd) = (System.Runtime.Intrinsics.Vector256.Create(a), System.Runtime.Intrinsics.Vector256.Create(b), System.Runtime.Intrinsics.Vector256.Create(c), System.Runtime.Intrinsics.Vector256.Create(d));
+            var (qx, qy, qz, qw) = (System.Runtime.Intrinsics.Vector256.Create(q.X), System.Runtime.Intrinsics.Vector256.Create(q.Y), System.Runtime.Intrinsics.Vector256.Create(q.Z), System.Runtime.Intrinsics.Vector256.Create(q.W));
+            var (tx, ty, tz) = (System.Runtime.Intrinsics.Vector256.Create(t.X), System.Runtime.Intrinsics.Vector256.Create(t.Y), System.Runtime.Intrinsics.Vector256.Create(t.Z));
+            for (; j + 8 <= count; j += 8)
+            {
+                for (var k = 0; k < 8; k++)
+                {
+                    var v = centers[slots[j + k]];
+                    (xs[k], ys[k], zs[k]) = (v.X, v.Y, v.Z);
+                }
+
+                var vx = System.Runtime.Intrinsics.Vector256.Create<float>(xs);
+                var vy = System.Runtime.Intrinsics.Vector256.Create<float>(ys);
+                var vz = System.Runtime.Intrinsics.Vector256.Create<float>(zs);
+                var t0 = va + (vd * vx);
+                var t1 = vb - (vc * vx);
+                var t2 = vc + (vb * vx);
+                var t3 = vd - (va * vx);
+                t0 += vc * vy;
+                t1 += vd * vy;
+                t2 -= va * vy;
+                t3 -= vb * vy;
+                t0 -= vb * vz;
+                t1 += va * vz;
+                t2 += vd * vz;
+                t3 -= vc * vz;
+                var o0 = t0 * qw;
+                var o1 = t1 * qw;
+                var o2 = t2 * qw;
+                o0 += t3 * qx;
+                o1 -= t2 * qx;
+                o2 += t1 * qx;
+                o0 += t2 * qy;
+                o1 += t3 * qy;
+                o2 -= t0 * qy;
+                o0 -= t1 * qz;
+                o1 += t0 * qz;
+                o2 += t3 * qz;
+                o0 += tx;
+                o1 += ty;
+                o2 += tz;
+                o0.CopyTo(xs);
+                o1.CopyTo(ys);
+                o2.CopyTo(zs);
+                for (var k = 0; k < 8; k++)
+                {
+                    into[slots[j + k]] = new Vector3(xs[k], ys[k], zs[k]);
+                }
+            }
+        }
+
+        for (; j < count; j++)
+        {
+            var v = centers[slots[j]];
+            float t0 = a + (d * v.X), t1 = b - (c * v.X), t2 = c + (b * v.X), t3 = d - (a * v.X);
+            t0 += c * v.Y;
+            t1 += d * v.Y;
+            t2 -= a * v.Y;
+            t3 -= b * v.Y;
+            t0 -= b * v.Z;
+            t1 += a * v.Z;
+            t2 += d * v.Z;
+            t3 -= c * v.Z;
+            float o0 = t0 * q.W, o1 = t1 * q.W, o2 = t2 * q.W;
+            o0 += t3 * q.X;
+            o1 -= t2 * q.X;
+            o2 += t1 * q.X;
+            o0 += t2 * q.Y;
+            o1 += t3 * q.Y;
+            o2 -= t0 * q.Y;
+            o0 -= t1 * q.Z;
+            o1 += t0 * q.Z;
+            o2 += t3 * q.Z;
+            into[slots[j]] = new Vector3(o0, o1, o2) + t;
+        }
+    }
 
     private static float MinCell(VoxelGrid grid) => MathF.Min(grid.CellSize.X, MathF.Min(grid.CellSize.Y, grid.CellSize.Z));
 
@@ -1103,23 +1196,16 @@ public static class VoxelContact
             }
 
             // In slot order (the order every cell would be tested in without the bricks).
-            var words = (_cellCount + 63) >> 6;
-            for (var w = 0; w < words; w++)
+            var slots = LiveSlots(live, out var count);
+            Positions(slots, count, q, t, stamp);
+            for (var j = 0; j < count; j++)
             {
-                for (var bits = live[w]; bits != 0; bits &= bits - 1)
+                var i = slots[j];
+                var p = _position[i] + Vector3.Zero;
+                var f = grid.CellAt(p);
+                if (f >= 0 && (grid.MaterialAt(f) != 0 || _brokenField.ContainsKey(f)))
                 {
-                    var i = (w << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
-                    if (_probe.Grid.MaterialAt(_cellIndex[i]) == 0)
-                    {
-                        continue;
-                    }
-
-                    var p = Position(i, q, t, stamp) + Vector3.Zero;
-                    var f = grid.CellAt(p);
-                    if (f >= 0 && (grid.MaterialAt(f) != 0 || _brokenField.ContainsKey(f)))
-                    {
-                        (hits ??= Lease()).Add((i, f, p));
-                    }
+                    (hits ??= Lease()).Add((i, f, p));
                 }
             }
 
@@ -1835,27 +1921,19 @@ public static class VoxelContact
                 }
             }
 
-            var words = (_cellCount + 63) >> 6;
-            for (var w = 0; w < words; w++)
+            var slots = LiveSlots(live, out var count);
+            Positions(slots, count, q, t, stamp);
+            for (var j = 0; j < count; j++)
             {
-                for (var bits = live[w]; bits != 0; bits &= bits - 1)
+                var i = slots[j];
+                var p = _position[i];
+                var bin = fieldFront.IndexOf((int)MathF.Floor(Vector3.Dot(p, _u) / _bin), (int)MathF.Floor(Vector3.Dot(p, _w) / _bin));
+                if (bin < 0)
                 {
-                    var i = (w << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
-                    var material = _probe.Grid.MaterialAt(_cellIndex[i]);
-                    if (material == 0)
-                    {
-                        continue;
-                    }
-
-                    var p = Position(i, q, t, stamp);
-                    var bin = fieldFront.IndexOf((int)MathF.Floor(Vector3.Dot(p, _u) / _bin), (int)MathF.Floor(Vector3.Dot(p, _w) / _bin));
-                    if (bin < 0)
-                    {
-                        continue;
-                    }
-
-                    front.Offer(bin, Vector3.Dot(p, _along) + reach, material);
+                    continue;
                 }
+
+                front.Offer(bin, Vector3.Dot(p, _along) + reach, _probe.Grid.MaterialAt(_cellIndex[i]));
             }
 
             var deepest = float.MaxValue;
@@ -1973,6 +2051,67 @@ public static class VoxelContact
             }
 
             return _stampValue;
+        }
+
+        [ThreadStatic]
+        private static int[]? _liveSlotScratch;
+
+        [ThreadStatic]
+        private static int[]? _batchScratch;
+
+        /// <summary>The live slots (bits set in <paramref name="live"/>) whose probe cell is still filled, in slot order.</summary>
+        private int[] LiveSlots(ulong[] live, out int count)
+        {
+            var slots = _liveSlotScratch is { } s && s.Length >= _cellCount ? s : (_liveSlotScratch = new int[Math.Max(_cellCount, 1024)]);
+            count = 0;
+            var words = (_cellCount + 63) >> 6;
+            for (var w = 0; w < words; w++)
+            {
+                for (var bits = live[w]; bits != 0; bits &= bits - 1)
+                {
+                    var i = (w << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
+                    if (_probe.Grid.MaterialAt(_cellIndex[i]) != 0)
+                    {
+                        slots[count++] = i;
+                    }
+                }
+            }
+
+            return slots;
+        }
+
+        /// <summary>
+        /// Puts the positions of the first <paramref name="count"/> <paramref name="slots"/> at the sample stamped <paramref name="stamp"/> (those not there
+        /// yet). With the shortcuts, eight at a time (<see cref="Rotate"/>: the same floats as <see cref="Vector3.Transform(Vector3, Quaternion)"/>); on the reference
+        /// path one by one with <see cref="Vector3.Transform(Vector3, Quaternion)"/> itself.
+        /// </summary>
+        private void Positions(int[] slots, int count, Quaternion q, Vector3 t, int stamp)
+        {
+            if (!_shortcuts)
+            {
+                for (var j = 0; j < count; j++)
+                {
+                    _ = Position(slots[j], q, t, stamp);
+                }
+
+                return;
+            }
+
+            var todo = _batchScratch is { } b && b.Length >= count ? b : (_batchScratch = new int[Math.Max(count, 1024)]);
+            var n = 0;
+            for (var j = 0; j < count; j++)
+            {
+                if (_positionStamp[slots[j]] != stamp)
+                {
+                    todo[n++] = slots[j];
+                }
+            }
+
+            Rotate(_cellCenter, todo, n, q, t, _position);
+            for (var j = 0; j < n; j++)
+            {
+                _positionStamp[todo[j]] = stamp;
+            }
         }
 
         /// <summary>The candidate cell <paramref name="i"/>'s centre in the field frame at the pose (<paramref name="q"/>, <paramref name="t"/>) of the sample stamped <paramref name="stamp"/>.</summary>

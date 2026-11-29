@@ -115,6 +115,35 @@ public sealed class VoxelShortcutTests
         Assert.IsFalse(grid.ChangedSince(since, new List<int>()), "a change of many cells at once makes readers rebuild");
     }
 
+    /// <summary>The sweep's eight-at-a-time rotation gives exactly <see cref="Vector3.Transform(Vector3, Quaternion)"/> + t, cell by cell.</summary>
+    [TestMethod]
+    public void BatchedRotationIsBitForBitTheLibraryTransform()
+    {
+        var rng = new Random(6);
+        const int n = 4099; // not a multiple of 8: the scalar tail too
+        var centers = new Vector3[n];
+        var slots = new int[n];
+        var into = new Vector3[n];
+        for (var i = 0; i < n; i++)
+        {
+            centers[i] = new Vector3((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f) * 1.6f;
+            slots[i] = n - 1 - i;
+        }
+
+        for (var trial = 0; trial < 50; trial++)
+        {
+            var q = Quaternion.Normalize(new Quaternion((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f));
+            var t = new Vector3((float)rng.NextDouble(), (float)rng.NextDouble(), (float)rng.NextDouble()) - new Vector3(0.5f);
+            VoxelContact.Rotate(centers, slots, n, q, t, into);
+            for (var i = 0; i < n; i++)
+            {
+                var expected = Vector3.Transform(centers[i], q) + t;
+                Assert.IsTrue(expected.Equals(into[i]) && BitConverter.SingleToInt32Bits(expected.X) == BitConverter.SingleToInt32Bits(into[i].X),
+                    $"trial {trial}, cell {i}: {expected} vs {into[i]}");
+            }
+        }
+    }
+
     /// <summary>The joint bridge's nearest-filled-cell search (nearest offsets first) against the old full scan in (dx, dy, dz) order.</summary>
     [TestMethod]
     public void BridgeNearestSearchMatchesTheFullScan()

@@ -137,7 +137,10 @@ public static class ReplayFile
         writer.Write(checksum);
     }
 
-    public static ReplayData Read(Stream stream, int? comparisonPhysicsVersion = null)
+    /// <param name="stream">The recording.</param>
+    /// <param name="comparisonPhysicsVersion">An older body version also accepted (for comparisons).</param>
+    /// <param name="comparisonMaterialVersion">An older material version also accepted (for comparisons and for reading old formats, which carry none and count as the first table).</param>
+    public static ReplayData Read(Stream stream, int? comparisonPhysicsVersion = null, int? comparisonMaterialVersion = null)
     {
         ArgumentNullException.ThrowIfNull(stream);
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
@@ -204,7 +207,7 @@ public static class ReplayFile
         }
 
         // 材料の版（L1）が違う記録も再現できない（体の版の比べと同じ。比べもの用の古い体の版で読むときも材料は今の表で回すので同じ断り）。
-        if (recordedMaterial != Materials.MaterialTable.Version)
+        if (recordedMaterial != Materials.MaterialTable.Version && recordedMaterial != comparisonMaterialVersion)
         {
             throw new InvalidDataException(
                 $"Replay was recorded with material table v{recordedMaterial}; this build has v{Materials.MaterialTable.Version} and cannot reproduce it.");
