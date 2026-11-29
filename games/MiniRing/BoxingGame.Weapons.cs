@@ -446,7 +446,7 @@ public sealed partial class BoxingGame
     private readonly Dictionary<Weapon, float> _spawnGrace = [];
 
     /// <summary>
-    /// 構えに追いついた時点で、まだ握った本人の部位に重なっている（近い）（武器 × 部位の格子）の組。一度離れるまで当たらない（<see cref="SpawnOverlapping"/>）。
+    /// 構えに追いついた時点で、まだ握った本人の部位に重なっている（近い）（武器 × 部位の格子）の組。一度離れるまで当たらない（<see cref="SpawnHeld"/>）。
     /// 離れた後は今まで通り自分の体にも当たる。
     /// </summary>
     private readonly HashSet<(Weapon Weapon, VoxelBody Part)> _spawnOverlaps = [];
@@ -472,22 +472,15 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
-    /// 武器 <paramref name="weapon"/> が、生成で重ねて置かれた部位 <paramref name="part"/> にまだ重なっているか。離れたら組を忘れる
-    /// （離れた歩も当てない: 接触は歩の前から後へ掃くので、歩の前の重なった姿勢から掃くと重なりを打撃に数える。次の歩から当たる）。
+    /// 武器 <paramref name="weapon"/> と、生成で重ねて置かれた部位 <paramref name="part"/> の組がまだ当たらない組か（この歩は当てない）。
+    /// <paramref name="separated"/> は、もう離れたので組を忘れてよいか（離れた歩も当てない: 接触は歩の前から後へ掃くので、歩の前の重なった
+    /// 姿勢から掃くと重なりを打撃に数える。次の歩から当たる）。忘れるのは呼ぶ側が、その部位まで解き終えたとき（何も書き換えない問い合わせ）。
     /// </summary>
-    private bool SpawnOverlapping(Weapon weapon, VoxelBody part)
+    private bool SpawnHeld(Weapon weapon, VoxelBody part, out bool separated)
     {
-        if (!_spawnOverlaps.Contains((weapon, part)))
-        {
-            return false;
-        }
-
-        if (!GridBoxesOverlap(weapon, part))
-        {
-            _spawnOverlaps.Remove((weapon, part));
-        }
-
-        return true;
+        var held = _spawnOverlaps.Contains((weapon, part));
+        separated = held && !GridBoxesOverlap(weapon, part);
+        return held;
     }
 
     /// <summary>
@@ -1052,23 +1045,10 @@ public sealed partial class BoxingGame
     /// 2 つのボクセルの体が、この歩の間に近づけるか（格子を囲む球同士の、歩の前と後の近い方の距離から、動いた分を引いて）。遠ければ接触を
     /// 調べない（<see cref="VoxelContact.Resolve"/> の手前の安い振り分け。結果は変わらない: 球が離れていれば格子は触れない）。
     /// </summary>
-    private bool MayTouch(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore)
-    {
-        var profileStart = StepProfile.Begin();
-        var result = MayTouchCore(a, aBefore, b, bBefore);
-        StepProfile.End(StepProfile.Slot.MayTouch, profileStart);
-        return result;
-    }
+    private static bool MayTouch(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore) => VoxelContact.MayTouch(a, aBefore, b, bBefore, MayTouchSlack);
 
-    private bool MayTouchCore(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore)
-    {
-        var aNow = _world.GetState(a.BodyId);
-        var bNow = _world.GetState(b.BodyId);
-        var reach = a.Grid.HalfExtents.Length() + b.Grid.HalfExtents.Length() + a.GridCenterLocal.Length() + b.GridCenterLocal.Length();
-        var moved = Vector3.Distance(aBefore.Position, aNow.Position) + Vector3.Distance(bBefore.Position, bNow.Position) + 0.02817f;
-        var gap = MathF.Min(Vector3.Distance(aBefore.Position, bBefore.Position), Vector3.Distance(aNow.Position, bNow.Position));
-        return gap - moved <= reach;
-    }
+    /// <summary>MayTouch に足す余裕 [m]（前からの値。球の外れの判定だけで、結果は変わらない: 球が離れていれば格子は触れない）。</summary>
+    private const float MayTouchSlack = 0.02817f;
 
     /// <summary>接触を調べる全ての格子（部位と、その剛体に重ねた層 = 顔の層、と破片）。</summary>
     private static IEnumerable<VoxelPart> VoxelPartsOf(IEnumerable<Fighter> fighters) =>
@@ -1152,6 +1132,11 @@ public sealed partial class BoxingGame
     private readonly List<Weapon> _weaponScratch = [];
     private readonly List<VoxelPart> _partScratch = [];
     private readonly HashSet<VoxelPart> _touchedScratch = [];
+
+    /// <summary>VoxelContact.ResolveFirst に渡す組の列と、各組の添字（武器どうし: 格子 A・格子 B、体: 部位・格子）、解き終えたら消す生成時の重なりの印。</summary>
+    private readonly List<VoxelContact.Pair> _pairScratch = [];
+    private readonly List<(int A, int B)> _pairAtScratch = [];
+    private readonly List<(int Part, VoxelBody Body)> _spawnClearedScratch = [];
     /// <summary>物理の 1 歩の後: 武器 × 武器、武器 × 体の部位の接触を解く。</summary>
     private void ResolveWeapons()
     {
@@ -1200,36 +1185,56 @@ public sealed partial class BoxingGame
                     // 同じ人の物どうしでは、握っている拳の格子は打ち合わない（自分の手で自分の盾・もう一方の手を打つことになる）。刃が自分の盾を打つのは今まで通り。
                     var sameOwner = OwnerOf(weapon) is { } owner && OwnerOf(other) == owner;
                     var pushed = false;
-                    // （IReadOnlyList を foreach すると毎歩、列挙子が箱に入って割り当てが出るので、添字で回す。）
-                    for (var ia = 0; ia < weapon.Grids.Count; ia++)
+                    // 組の列を作って、最初に触れた組まで一度に解く（VoxelContact.ResolveFirst。触れない組は何も変えない）。触れた組の後始末をしてから、
+                    // 続きの組を今の状態で作り直す（押す力・姿勢は触れた後に変わる）。触れた組の格子 A は、続きでも同じ物を使う（前の入れ子の回し方と同じ）。
+                    var (fromA, fromB, resumeA) = (0, 0, (VoxelBody?)null);
+                    var pairs = _pairScratch;
+                    var pairAt = _pairAtScratch;
+                    while (true)
                     {
-                        var gridA = weapon.Grids[ia];
-                        for (var ib = 0; ib < other.Grids.Count; ib++)
+                        pairs.Clear();
+                        pairAt.Clear();
+                        // （IReadOnlyList を foreach すると毎歩、列挙子が箱に入って割り当てが出るので、添字で回す。）
+                        for (var ia = fromA; ia < weapon.Grids.Count || (ia == fromA && resumeA is not null); ia++)
                         {
-                            var gridB = other.Grids[ib];
-                            if (sameOwner && (weapon.IsHandGrid(ia) || other.IsHandGrid(ib)))
+                            var gridA = ia == fromA && resumeA is not null ? resumeA : weapon.Grids[ia];
+                            for (var ib = ia == fromA ? fromB : 0; ib < other.Grids.Count; ib++)
                             {
-                                continue;
-                            }
+                                var gridB = other.Grids[ib];
+                                if (sameOwner && (weapon.IsHandGrid(ia) || other.IsHandGrid(ib)))
+                                {
+                                    continue;
+                                }
 
-                            if (!MayTouch(gridA, before, gridB, otherBefore))
-                            {
-                                continue;
-                            }
+                                if (!MayTouch(gridA, before, gridB, otherBefore))
+                                {
+                                    continue;
+                                }
 
-                            // 物どうし（武器・はめる物）は面の下を押さない: どちらが「場」になるかは格子の粗さだけで決まり、詰め物や刃の内側は固い物として扱う。
-                            var pushStart = StepProfile.Begin();
-                            var driveA = pushed || weapon.IsHandGrid(ia) ? default : Drive(weapon);
-                            var driveB = pushed || other.IsHandGrid(ib) ? default : Drive(other);
-                            var behindA = pushed ? 0f : MassBehind(weapon);
-                            var behindB = pushed ? 0f : MassBehind(other);
-                            StepProfile.End(StepProfile.Slot.ClashPush, pushStart);
-                            var clash = VoxelContact.Resolve(gridA, before, gridB, otherBefore, driveA, driveB, behindA, behindB, pressBeneath: false);
-                            var clashAfterStart = StepProfile.Begin();
-                            Clash(weapon, other, gridA, gridB, clash);
-                            StepProfile.End(StepProfile.Slot.ClashAfter, clashAfterStart);
-                            pushed |= clash.Touched;
+                                // 物どうし（武器・はめる物）は面の下を押さない: どちらが「場」になるかは格子の粗さだけで決まり、詰め物や刃の内側は固い物として扱う。
+                                var pushStart = StepProfile.Begin();
+                                var driveA = pushed || weapon.IsHandGrid(ia) ? default : Drive(weapon);
+                                var driveB = pushed || other.IsHandGrid(ib) ? default : Drive(other);
+                                var behindA = pushed ? 0f : MassBehind(weapon);
+                                var behindB = pushed ? 0f : MassBehind(other);
+                                StepProfile.End(StepProfile.Slot.ClashPush, pushStart);
+                                pairs.Add(new VoxelContact.Pair(gridA, before, gridB, otherBefore, driveA, driveB, behindA, behindB, PressBeneath: false));
+                                pairAt.Add((ia, ib));
+                            }
                         }
+
+                        var (touchedAt, clash) = VoxelContact.ResolveFirst(pairs, 0);
+                        if (clash is null)
+                        {
+                            break;
+                        }
+
+                        var pair = pairs[touchedAt];
+                        var clashAfterStart = StepProfile.Begin();
+                        Clash(weapon, other, pair.A, pair.B, clash);
+                        StepProfile.End(StepProfile.Slot.ClashAfter, clashAfterStart);
+                        pushed = true;
+                        (fromA, fromB, resumeA) = (pairAt[touchedAt].A, pairAt[touchedAt].B + 1, pair.A);
                     }
 
                     StepProfile.End(StepProfile.Slot.WeaponClash, clashStart);
@@ -1285,25 +1290,64 @@ public sealed partial class BoxingGame
             parts.Clear();
             fighter.Voxels?.AddContactParts(parts); // 顔の層は頭の格子の直前（同じ剛体: 外の層から先に当たる）
 
+            // 組（格子 × 部位）の列を作って、最初に触れた組まで一度に解く（VoxelContact.ResolveFirst。触れない組は何も変えない）。触れた組の後始末
+            // （Cut）をしてから、続きの組を今の状態で作り直す。触れた部位の残りの格子は、その部位を見始めたときの判断（振り分け・歩の前の姿勢）のまま
+            // 続ける（前の入れ子の回し方と同じ）。生成時の重なりの印を消すのは、その部位まで解き終えたときだけ（触れた組より後の部位は作り直しで見直す）。
+            // 部位の一覧に同じ体は 2 度出ない（AddContactParts は層と破片を足すだけ）: 出るなら、1 度目で消えた印を 2 度目が見ない違いが出る。
             var pushedBody = -1;
-            foreach (var part in parts)
+            var (fromPart, fromGrid, resumeBefore, resuming) = (0, 0, default(BodyState), false);
+            var pairs = _pairScratch;
+            var pairAt = _pairAtScratch;
+            var spawnCleared = _spawnClearedScratch;
+            while (true)
             {
-                if ((holds && IsGripping(fighter, part.Body.BodyId)) || deadHand?.Hand == part.Body.BodyId || (!includeHolder && touched.Contains(part)))
+                pairs.Clear();
+                pairAt.Clear();
+                spawnCleared.Clear();
+                for (var pi = fromPart; pi < parts.Count; pi++)
                 {
-                    continue; // 握りはいつも手の剛体に触れている
-                }
+                    var part = parts[pi];
+                    var resume = resuming && pi == fromPart;
+                    BodyState partBefore;
+                    bool pushed;
+                    if (resume)
+                    {
+                        (partBefore, pushed) = (resumeBefore, true);
+                    }
+                    else
+                    {
+                        if ((holds && IsGripping(fighter, part.Body.BodyId)) || deadHand?.Hand == part.Body.BodyId || (!includeHolder && touched.Contains(part)))
+                        {
+                            continue; // 握りはいつも手の剛体に触れている
+                        }
 
-                if (holds && (_spawnGrace.ContainsKey(weapon) || SpawnOverlapping(weapon, part.Body)))
-                {
-                    continue; // 生成から構えへ移る間と、そのとき重なっていた所は、一度離れるまで当たらない
-                }
+                        if (holds && _spawnGrace.ContainsKey(weapon))
+                        {
+                            continue; // 生成から構えへ移る間は当たらない
+                        }
 
-                if (_beforeStep.TryGetValue(part.Body.BodyId, out var partBefore))
-                {
-                    // 剛体に乗った全ての格子（物 → 手の固定の順）で、同じ部位を調べる。腕の押す力は、最初に触れた格子だけが受ける
-                    // （部位の側も同じ: 同じ剛体の顔の層に触れたら、その下の頭蓋骨には払わない）。
-                    var pushed = part.Body.BodyId == pushedBody;
-                    for (var gi = 0; gi < weapon.Grids.Count; gi++)
+                        if (holds && SpawnHeld(weapon, part.Body, out var separated))
+                        {
+                            // 生成のとき重なっていた所は、一度離れるまで当たらない（離れた印は、この部位まで解き終えたら消す）
+                            if (separated)
+                            {
+                                spawnCleared.Add((pi, part.Body));
+                            }
+
+                            continue;
+                        }
+
+                        if (!_beforeStep.TryGetValue(part.Body.BodyId, out partBefore))
+                        {
+                            continue;
+                        }
+
+                        // 剛体に乗った全ての格子（物 → 手の固定の順）で、同じ部位を調べる。腕の押す力は、最初に触れた格子だけが受ける
+                        // （部位の側も同じ: 同じ剛体の顔の層に触れたら、その下の頭蓋骨には払わない）。
+                        pushed = part.Body.BodyId == pushedBody;
+                    }
+
+                    for (var gi = resume ? fromGrid : 0; gi < weapon.Grids.Count; gi++)
                     {
                         var grid = weapon.Grids[gi];
                         if ((holds || deadHand is not null) && weapon.IsHandGrid(gi))
@@ -1316,17 +1360,32 @@ public sealed partial class BoxingGame
                             continue;
                         }
 
-                        var hit = VoxelContact.Resolve(grid, before, part.Body, partBefore, pushed || weapon.IsHandGrid(gi) ? default : drive, massBehindA: pushed ? 0f : behind);
-                        if (hit.Touched)
-                        {
-                            touched.Add(part);
-                            pushed = true;
-                            pushedBody = hit.Stopped ? part.Body.BodyId : pushedBody; // 顔の層で止まらず潰し抜けた打撃は、下の頭蓋骨にも腕の押す力を運ぶ
-                        }
-
-                        Cut(weapon, grid, fighter, part, hit);
+                        pairs.Add(new VoxelContact.Pair(grid, before, part.Body, partBefore, pushed || weapon.IsHandGrid(gi) ? default : drive, MassBehindA: pushed ? 0f : behind));
+                        pairAt.Add((pi, gi));
                     }
                 }
+
+                var (touchedAt, hit) = VoxelContact.ResolveFirst(pairs, 0);
+                var solvedThrough = hit is null ? int.MaxValue : pairAt[touchedAt].A;
+                foreach (var (pi, body) in spawnCleared)
+                {
+                    if (pi <= solvedThrough)
+                    {
+                        _spawnOverlaps.Remove((weapon, body));
+                    }
+                }
+
+                if (hit is null)
+                {
+                    break;
+                }
+
+                var (touchedPart, touchedGrid) = pairAt[touchedAt];
+                var struck = parts[touchedPart];
+                touched.Add(struck);
+                pushedBody = hit.Stopped ? struck.Body.BodyId : pushedBody; // 顔の層で止まらず潰し抜けた打撃は、下の頭蓋骨にも腕の押す力を運ぶ
+                Cut(weapon, pairs[touchedAt].A, fighter, struck, hit);
+                (fromPart, fromGrid, resumeBefore, resuming) = (touchedPart, touchedGrid + 1, pairs[touchedAt].BBefore, true);
             }
 
             // 関節のつなぎ: 部位の間の隙間を通る刃も、関節の肉・骨に当たる。握った本人の体のつなぎは数えない（自分の体の中で押し合うだけ）。

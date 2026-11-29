@@ -57,6 +57,21 @@ public interface IKGroup
     /// <summary><c>a · b + c</c> rounded once (the device's fused multiply-add: FMA3 on the CPU, <c>fma.rn.f32</c> on CUDA). ILGPU does not translate
     /// <see cref="MathF.FusedMultiplyAdd"/>, so the group, which knows its device, supplies it.</summary>
     public float FusedMultiplyAdd(float a, float b, float c);
+
+    /// <summary>
+    /// The path box of point <paramref name="c"/> over four poses (<see cref="KMath.PathBox"/>, bit for bit): the point at the first pose, and the
+    /// least and greatest corner of the four. The candidate search does it four rotations a cell over thousands of cells; the CPU's group does it in
+    /// the library's SIMD (<c>Vector3.Transform</c>, <c>Vector3.Min</c>, <c>Max</c>), the GPU's in the scalar sequence. ContactKernelTests and
+    /// SetupKernelTests hold the two to the same bits.
+    /// </summary>
+    public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi);
+}
+
+/// <summary>Four poses of a probe (rotation, translation): a path sampled at its start, middle, end and past the end.</summary>
+public struct KPath4
+{
+    public KQuat Q0, Q1, Q2, Q3;
+    public KVec3 T0, T1, T2, T3;
 }
 
 /// <summary>One thread, the whole group (the CPU path).</summary>
@@ -73,6 +88,24 @@ public readonly struct CpuGroup : IKGroup
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi)
+    {
+        // The kernel structs have the library types' layouts (3 and 4 floats), so they are read and written in place, without packing.
+        ref var p = ref Unsafe.AsRef(in path);
+        var v = Unsafe.As<KVec3, Vector3>(ref Unsafe.AsRef(in c));
+        var p0 = Vector3.Transform(v, Unsafe.As<KQuat, Quaternion>(ref p.Q0)) + Unsafe.As<KVec3, Vector3>(ref p.T0);
+        var p1 = Vector3.Transform(v, Unsafe.As<KQuat, Quaternion>(ref p.Q1)) + Unsafe.As<KVec3, Vector3>(ref p.T1);
+        var p2 = Vector3.Transform(v, Unsafe.As<KQuat, Quaternion>(ref p.Q2)) + Unsafe.As<KVec3, Vector3>(ref p.T2);
+        var p3 = Vector3.Transform(v, Unsafe.As<KQuat, Quaternion>(ref p.Q3)) + Unsafe.As<KVec3, Vector3>(ref p.T3);
+        Unsafe.SkipInit(out first);
+        Unsafe.SkipInit(out lo);
+        Unsafe.SkipInit(out hi);
+        Unsafe.As<KVec3, Vector3>(ref first) = p0;
+        Unsafe.As<KVec3, Vector3>(ref lo) = Vector3.Min(Vector3.Min(p0, p1), Vector3.Min(p2, p3));
+        Unsafe.As<KVec3, Vector3>(ref hi) = Vector3.Max(Vector3.Max(p0, p1), Vector3.Max(p2, p3));
+    }
 }
 
 /// <summary>A .NET array as a kernel view.</summary>
@@ -262,6 +295,19 @@ public static class KMath
     /// <summary><c>Vector3.Max(a, b)</c>, bit for bit (<see cref="MathF.Max"/> per component).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static KVec3 Max(KVec3 a, KVec3 b) => new(MathF.Max(a.X, b.X), MathF.Max(a.Y, b.Y), MathF.Max(a.Z, b.Z));
+
+    /// <summary>The point <paramref name="c"/> at the first of four poses, and the least and greatest corner of its four positions
+    /// (<c>Min(Min(p0, p1), Min(p2, p3))</c>, the same for Max): the scalar form of <see cref="IKGroup.PathBox"/>.</summary>
+    public static void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi)
+    {
+        var p0 = RotateAdd(path.Q0, c, path.T0);
+        var p1 = RotateAdd(path.Q1, c, path.T1);
+        var p2 = RotateAdd(path.Q2, c, path.T2);
+        var p3 = RotateAdd(path.Q3, c, path.T3);
+        first = p0;
+        lo = Min(Min(p0, p1), Min(p2, p3));
+        hi = Max(Max(p0, p1), Max(p2, p3));
+    }
 
     /// <summary>
     /// <c>Vector3.Transform(v, m)</c> for a matrix <paramref name="m"/> whose last column is (0, 0, 0, 1), bit for bit. .NET 10 sums the rows with

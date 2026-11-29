@@ -182,6 +182,56 @@ public static class VoxelContact
     /// (measured: a kesa through the chest cut 6 cells at 16, 17 at 64).</summary>
     private const int MaxPushOut = 64;
 
+    /// <summary>
+    /// One pair for <see cref="ResolveFirst"/>: the arguments of <see cref="Resolve"/>.
+    /// </summary>
+    public readonly record struct Pair(VoxelBody A, BodyState ABefore, VoxelBody B, BodyState BBefore, Vector3 DriveA = default, Vector3 DriveB = default,
+        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true);
+
+    /// <summary>
+    /// Resolves the pairs from <paramref name="from"/> on, in order, and stops at the first that touches (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-5 の 4):
+    /// its index and result, or (−1, null) when none did. A pair that does not touch has no effect (no cell, body or impulse changes: only caches and
+    /// marks), so the caller does what follows a touch (its own bookkeeping, which may change the bodies, their masses and how the rest of its pairs
+    /// are made) and goes on from the next pair; the touches then come in the same order as resolving every pair one by one. The caller sorts out
+    /// the pairs whose grids stay apart first (<see cref="MayTouch"/>: it reads only the bodies' states, which no miss changes).
+    /// <para>On the CPU this is the pairs one after another. The GPU path (段 B) runs the same list in one submission and comes back at the first touch;
+    /// <paramref name="from"/> lets it go on in the same list (today's callers rebuild the rest after a touch and pass 0).</para>
+    /// </summary>
+    public static (int Index, VoxelContactResult? Result) ResolveFirst(List<Pair> pairs, int from)
+    {
+        ArgumentNullException.ThrowIfNull(pairs);
+        for (var p = from; p < pairs.Count; p++)
+        {
+            var pair = pairs[p];
+            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath);
+            if (hit.Touched)
+            {
+                return (p, hit);
+            }
+        }
+
+        return (-1, null);
+    }
+
+    /// <summary>
+    /// Whether two bodies' grids can come near each other over the step just taken (the cheap sort before <see cref="Resolve"/>; it changes nothing:
+    /// grids whose spheres stay apart do not touch): the spheres around the grids (half diagonal plus the grid's offset from the body), and the
+    /// nearer of the two gaps between the bodies (before and now) less how far both moved and <paramref name="slack"/> [m] (<see cref="SetupKernel.MayTouch"/>).
+    /// </summary>
+    public static bool MayTouch(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore, float slack)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        var profileStart = StepProfile.Begin();
+        var aNow = a.World.GetState(a.BodyId);
+        var bNow = b.World.GetState(b.BodyId);
+        var reach = a.Grid.HalfExtents.Length() + b.Grid.HalfExtents.Length() + a.GridCenterLocal.Length() + b.GridCenterLocal.Length();
+        var result = SetupKernel.MayTouch(KVec3.From(aBefore.Position), KVec3.From(aNow.Position), KVec3.From(bBefore.Position), KVec3.From(bNow.Position),
+            reach, slack);
+        StepProfile.End(StepProfile.Slot.MayTouch, profileStart);
+        return result;
+    }
+
     /// <summary>Resolves the contact between <paramref name="a"/> and <paramref name="b"/> over the step just taken.</summary>
     /// <param name="a">One body.</param>
     /// <param name="aBefore">Its state before the step.</param>
@@ -387,7 +437,7 @@ public static class VoxelContact
         List<RemovedVoxel>? CrushedField = null, byte FaceProbe = 0, byte FaceField = 0, float Approach = 0f, float BlowForce = 0f, float BlowEnergy = 0f);
 
     /// <summary>Cells per side of a brick: the filled cells are grouped into bricks so whole bricks far from the field are skipped at once.</summary>
-    private const int BrickSize = 8;
+    private const int BrickSize = SetupKernel.FilledBrick;
 
     /// <summary>A brick of filled cells: the sphere around their centres, and where they sit in the cell arrays.</summary>
     private readonly record struct Brick(Vector3 Center, float Radius, int Start, int Count);
@@ -490,6 +540,96 @@ public static class VoxelContact
         }
 
         return box.Value!;
+    }
+
+    /// <summary>
+    /// <see cref="FilledSet"/> on the kernel path (<see cref="SetupKernel.Fill"/>): the same cells, bricks and orders as flat arrays (the bricks'
+    /// first <see cref="Bricks"/> entries).
+    /// </summary>
+    private sealed record KernelFilled(int Version, int Count, int Bricks, int[] Index, Vector3[] Center, int[] BrickStart, int[] BrickCount,
+        Vector3[] BrickCenter, float[] BrickRadius, int[] Rank, int[] RankIndex, Vector3[] RankCenter);
+
+    /// <summary>The kernel path's filled cells of a grid, cached until the grid changes (a grid swept on two threads sees one whole set or the other).</summary>
+    private static readonly ConditionalWeakTable<VoxelGrid, StrongBox<KernelFilled?>> KernelFilledCells = new();
+
+    /// <summary>The scratch of <see cref="SetupKernel.Fill"/> (per thread, grown as needed; the lattice is kept all −1 between grids).</summary>
+    private sealed class FillBuffers
+    {
+        public int[] Lattice = [];
+        public int[] BrickKey = [];
+        public int[] BrickFill = [];
+        public int[] BrickOfCell = [];
+        public Vector3[] BrickLow = [];
+        public Vector3[] BrickHigh = [];
+        public readonly int[] Shared = new int[1];
+
+        public void Ensure(int lattice, int bricks, int cells)
+        {
+            if (Lattice.Length < lattice)
+            {
+                Lattice = new int[Math.Max(lattice, 2 * Lattice.Length)];
+                Array.Fill(Lattice, -1);
+            }
+
+            if (BrickKey.Length < bricks)
+            {
+                var length = Math.Max(bricks, 2 * BrickKey.Length);
+                (BrickKey, BrickFill, BrickLow, BrickHigh) = (new int[length], new int[length], new Vector3[length], new Vector3[length]);
+            }
+
+            if (BrickOfCell.Length < cells)
+            {
+                BrickOfCell = new int[Math.Max(cells, 2 * BrickOfCell.Length)];
+            }
+        }
+    }
+
+    [ThreadStatic]
+    private static FillBuffers? _fillScratch;
+
+    private static KernelFilled FilledCellsKernel(VoxelGrid grid)
+    {
+        var box = KernelFilledCells.GetValue(grid, static _ => new StrongBox<KernelFilled?>(null));
+        if (box.Value is { } cached && cached.Version == grid.GeometryVersion)
+        {
+            return cached;
+        }
+
+        StepProfile.Count(StepProfile.Counter.FilledRebuildCells, grid.CellCount);
+        var version = grid.GeometryVersion;
+        var shape = KGrid.Of(grid);
+        var material = KView.Of(grid.Materials);
+        var count = SetupKernel.CountFilled(shape, material);
+        var lattice = SetupKernel.LatticeSize(shape, SetupKernel.FilledBrick);
+        var most = Math.Min(lattice, count);
+        var scratch = _fillScratch ??= new FillBuffers();
+        scratch.Ensure(lattice, most, count);
+        var (index, center, rank, rankIndex, rankCenter) = (new int[count], new Vector3[count], new int[count], new int[count], new Vector3[count]);
+        var (start, cells, brickCenter, radius) = (new int[most], new int[most], new Vector3[most], new float[most]);
+        var v = new SetupKernel.FillViews<ArrayKView<int>, ArrayKView<byte>, ArrayKView<float>, Vector3KView>
+        {
+            Material = material,
+            Lattice = new(scratch.Lattice),
+            BrickKey = new(scratch.BrickKey),
+            BrickOfCell = new(scratch.BrickOfCell),
+            BrickFill = new(scratch.BrickFill),
+            BrickLow = new(scratch.BrickLow),
+            BrickHigh = new(scratch.BrickHigh),
+            BrickStart = new(start),
+            BrickCount = new(cells),
+            BrickCenter = new(brickCenter),
+            BrickRadius = new(radius),
+            Index = new(index),
+            Rank = new(rank),
+            Center = new(center),
+            RankIndex = new(rankIndex),
+            RankCenter = new(rankCenter),
+        };
+        var shared = new ArrayKView<int>(scratch.Shared);
+        var bricks = SetupKernel.Fill(shape, ref v, ref shared, default(CpuGroup));
+        var built = new KernelFilled(version, count, bricks, index, center, start, cells, brickCenter, radius, rank, rankIndex, rankCenter);
+        box.Value = built;
+        return built;
     }
 
     /// <summary>
@@ -603,7 +743,8 @@ public static class VoxelContact
             StepProfile.End(StepProfile.Slot.SetupFar, farStart);
             var candidatesStart = StepProfile.Begin();
             LazyBricks.Clear();
-            (_cellIndex, _cellCenter, _cellCount) = Far ? ([], [], 0) : Candidates(FilledCells(probe.Grid), reach);
+            (_cellIndex, _cellCenter, _cellCount) = Far ? ([], [], 0)
+                : _shortcuts ? CandidatesKernel(FilledCellsKernel(probe.Grid), reach) : Candidates(FilledCells(probe.Grid), reach);
             StepProfile.End(StepProfile.Slot.SetupCandidates, candidatesStart);
             if (!Far)
             {
@@ -612,7 +753,7 @@ public static class VoxelContact
             }
             if (_cellCount > 0)
             {
-                (_brickStart, _brickSlots, _brickCenter, _brickRadius, _brickCount) = BuildBricks();
+                (_brickStart, _brickSlots, _brickCenter, _brickRadius, _brickCount) = _shortcuts ? BuildBricksKernel() : BuildBricks();
                 (_brickClearAt, _brickClearSpan) = (BrickScratch.ClearAt, BrickScratch.ClearSpan);
                 _fieldDistance = VoxelDistance.Of(field.Grid);
                 _fieldMinCell = MinCell(field.Grid);
@@ -872,7 +1013,7 @@ public static class VoxelContact
         }
 
         /// <summary>Slack [m] on the test that a brick lies inside the field's box: far above float rounding, far below a cell.</summary>
-        private const float InsideSlack = 1e-4f;
+        private const float InsideSlack = SetupKernel.InsideSlack;
 
         /// <summary>The bricks Candidates took whole (their cells' part of the reach box not summed yet: <see cref="EnsureReach"/>).
         /// Per thread, cleared by each sweep (a sweep is over before the next one begins).</summary>
@@ -915,10 +1056,10 @@ public static class VoxelContact
         }
 
         /// <summary>Probe cells per side of a spatial brick of candidates (see <see cref="BuildBricks"/>).</summary>
-        private const int BrickSide = 4;
+        private const int BrickSide = SetupKernel.CandidateBrick;
 
         /// <summary>Slack [m] added to a brick's radius so float rounding of the rotated centre can never skip a brick that holds a cell inside the field.</summary>
-        private const float ChunkSlack = 1e-4f;
+        private const float ChunkSlack = SetupKernel.ChunkSlack;
 
         // The candidate cells grouped by place (the first _brickCount entries of arrays reused from sweep to sweep on a thread):
         // brick b holds the slots _brickSlots[_brickStart[b] .. _brickStart[b + 1]), and its cells' centres lie in the sphere
@@ -948,10 +1089,47 @@ public static class VoxelContact
             public int[] HitField = new int[64];
             public Vector3[] HitAt = new Vector3[64];
             public int[] GroupCounts = new int[2];
+            public int[] Fill = new int[64];
+            public readonly int[] Shared = new int[1];
         }
 
         [ThreadStatic]
         private static BrickBuffers? _brickScratch;
+
+        /// <summary>The candidates kernel's scratch (per thread, reused: a sweep is over before the next begins).</summary>
+        private sealed class SetupBuffers
+        {
+            public int[] BrickState = new int[64];
+            public int[] Met = new int[1024];
+            public ulong[] Found = new ulong[16];
+            public readonly Vector3[] ThreadLo = new Vector3[1];
+            public readonly Vector3[] ThreadHi = new Vector3[1];
+            public readonly int[] Shared = new int[2];
+
+            public void Ensure(int cells, int bricks)
+            {
+                if (BrickState.Length < bricks)
+                {
+                    BrickState = new int[Math.Max(bricks, 2 * BrickState.Length)];
+                }
+
+                if (Met.Length < cells)
+                {
+                    Met = new int[Math.Max(cells, 2 * Met.Length)];
+                }
+
+                var words = (cells + 63) >> 6;
+                if (Found.Length < words)
+                {
+                    Found = new ulong[Math.Max(words, 2 * Found.Length)];
+                }
+            }
+        }
+
+        [ThreadStatic]
+        private static SetupBuffers? _setupScratch;
+
+        private static SetupBuffers SetupScratch => _setupScratch ??= new SetupBuffers();
 
         private static BrickBuffers BrickScratch => _brickScratch ??= new BrickBuffers();
 
@@ -1049,6 +1227,136 @@ public static class VoxelContact
             }
 
             Array.Fill(buffers.ClearAt, int.MinValue / 2, 0, used);
+            return (buffers.Start, buffers.Slots, buffers.Center, buffers.Radius, used);
+        }
+
+        /// <summary>
+        /// <see cref="Candidates"/> on the kernel path (<see cref="SetupKernel.Candidates"/>, one thread): the same cells in the same order, the same
+        /// reach box; the bricks taken whole go straight to the run kernel's lazy arrays (<see cref="ReachScratch"/>).
+        /// </summary>
+        private (int[] Index, Vector3[] Center, int Count) CandidatesKernel(KernelFilled all, float reach)
+        {
+            var bow = (reach * _angle * _angle / 8f) + (0.5f * (_advance * (MaxLookahead + 1)));
+            var (q0, t0) = Pose(0);
+            var (q1, t1) = Pose(_samples / 2);
+            var (q2, t2) = Pose(_samples);
+            var (q3, t3) = Pose(_samples + (_samples / 2) + MaxLookahead);
+            var s = SetupScratch;
+            s.Ensure(all.Count, all.Bricks);
+            var reachBuffers = ReachScratch;
+            if (reachBuffers.Start.Length < all.Bricks)
+            {
+                var length = Math.Max(all.Bricks, 2 * reachBuffers.Start.Length);
+                (reachBuffers.Start, reachBuffers.Count) = (new int[length], new int[length]);
+            }
+
+            if (CandidateIndexBuffer is not { } indexArray || indexArray.Length < all.Count)
+            {
+                indexArray = CandidateIndexBuffer = new int[Math.Max(all.Count, 1024)];
+                CandidateCenterBuffer = new Vector3[indexArray.Length];
+            }
+
+            var c = new SetupKernel.CandidateConsts
+            {
+                Half = KVec3.From(_field.Grid.HalfExtents + new Vector3(MaxCell(_field.Grid) + MaxCell(_probe.Grid))),
+                Bow = bow,
+                Path = new KPath4
+                {
+                    Q0 = KQuat.From(q0),
+                    Q1 = KQuat.From(q1),
+                    Q2 = KQuat.From(q2),
+                    Q3 = KQuat.From(q3),
+                    T0 = KVec3.From(t0),
+                    T1 = KVec3.From(t1),
+                    T2 = KVec3.From(t2),
+                    T3 = KVec3.From(t3),
+                },
+                Bricks = all.Bricks,
+                Cells = all.Count,
+            };
+            var v = new SetupKernel.CandidateViews<ArrayKView<int>, ArrayKView<float>, Vector3KView, ArrayKView<ulong>>
+            {
+                BrickStart = new(all.BrickStart),
+                BrickCount = new(all.BrickCount),
+                Rank = new(all.Rank),
+                RankIndex = new(all.RankIndex),
+                BrickCenter = new(all.BrickCenter),
+                Center = new(all.Center),
+                RankCenter = new(all.RankCenter),
+                BrickRadius = new(all.BrickRadius),
+                BrickState = new(s.BrickState),
+                Met = new(s.Met),
+                Found = new(s.Found),
+                ThreadLo = new(s.ThreadLo),
+                ThreadHi = new(s.ThreadHi),
+                Shared = new(s.Shared),
+                CellIndex = new(indexArray),
+                CellCenter = new(CandidateCenterBuffer!),
+                LazyStart = new(reachBuffers.Start),
+                LazyCount = new(reachBuffers.Count),
+            };
+            var r = SetupKernel.Candidates(c, ref v, default(CpuGroup));
+            (_reachLo, _reachHi) = (r.ReachLo.ToVector3(), r.ReachHi.ToVector3());
+            _lazyKernel = r.Lazy;
+            if (r.Lazy > 0)
+            {
+                (_lazyCentres, _lazyPoses, _lazyBow) = (all.Center, (q0, t0, q1, t1, q2, t2, q3, t3), bow);
+            }
+
+            return (indexArray, CandidateCenterBuffer!, r.Count);
+        }
+
+        /// <summary><see cref="BuildBricks"/> on the kernel path (<see cref="SetupKernel.Bricks"/>, one thread): the same bricks in the same order.</summary>
+        private (int[] Start, int[] Slots, Vector3[] Center, float[] Radius, int Count) BuildBricksKernel()
+        {
+            var buffers = BrickScratch;
+            var probe = KGrid.Of(_probe.Grid);
+            var ids = SetupKernel.LatticeSize(probe, SetupKernel.CandidateBrick);
+            if (buffers.CountById.Length < ids)
+            {
+                buffers.CountById = new int[Math.Max(ids, 2 * buffers.CountById.Length)];
+            }
+
+            if (buffers.IdOfSlot.Length < _cellCount)
+            {
+                var length = Math.Max(_cellCount, 2 * buffers.IdOfSlot.Length);
+                buffers.IdOfSlot = new int[length];
+                buffers.Slots = new int[length];
+            }
+
+            var most = Math.Min(ids, _cellCount);
+            if (buffers.Used.Length < most)
+            {
+                var length = Math.Max(most, 2 * buffers.Used.Length);
+                (buffers.Used, buffers.Fill) = (new int[length], new int[length]);
+            }
+
+            if (buffers.Start.Length < most + 1)
+            {
+                var length = Math.Max(most + 1, 2 * buffers.Start.Length);
+                buffers.Start = new int[length];
+                buffers.Center = new Vector3[length];
+                buffers.Radius = new float[length];
+                buffers.ClearAt = new int[length];
+                buffers.ClearSpan = new int[length];
+            }
+
+            var v = new SetupKernel.BrickViews<ArrayKView<int>, ArrayKView<float>, Vector3KView>
+            {
+                CellIndex = new(_cellIndex),
+                CellCenter = new(_cellCenter),
+                CountById = new(buffers.CountById),
+                IdOfSlot = new(buffers.IdOfSlot),
+                Used = new(buffers.Used),
+                Fill = new(buffers.Fill),
+                Start = new(buffers.Start),
+                Slots = new(buffers.Slots),
+                ClearAt = new(buffers.ClearAt),
+                Center = new(buffers.Center),
+                Radius = new(buffers.Radius),
+            };
+            var shared = new ArrayKView<int>(buffers.Shared);
+            var used = SetupKernel.Bricks(probe, _cellCount, ref v, ref shared, default(CpuGroup));
             return (buffers.Start, buffers.Slots, buffers.Center, buffers.Radius, used);
         }
 
@@ -1457,29 +1765,8 @@ public static class VoxelContact
             };
         }
 
-        /// <summary>The lazy bricks (<see cref="LazyBricks"/>) as the kernel's arrays (<see cref="ReachScratch"/>); how many (0 if there are none, or the reference path already summed their part).</summary>
-        private int LazyReach()
-        {
-            if (_lazyAll is null)
-            {
-                return 0;
-            }
-
-            var bricks = LazyBricks;
-            var scratch = ReachScratch;
-            if (scratch.Start.Length < bricks.Count)
-            {
-                var length = Math.Max(bricks.Count, 2 * scratch.Start.Length);
-                (scratch.Start, scratch.Count) = (new int[length], new int[length]);
-            }
-
-            for (var i = 0; i < bricks.Count; i++)
-            {
-                (scratch.Start[i], scratch.Count[i]) = (bricks[i].Start, bricks[i].Count);
-            }
-
-            return bricks.Count;
-        }
+        /// <summary>How many bricks <see cref="SetupKernel.Candidates"/> took whole (their first cells and counts are in <see cref="ReachScratch"/>).</summary>
+        private int LazyReach() => _lazyKernel;
 
         /// <summary>The kernel's view of the lazy bricks and the probe's filled cells they index.</summary>
         private RunKernel.ReachViews<ArrayKView<int>, Vector3KView> ReachViewsOf()
@@ -1489,9 +1776,13 @@ public static class VoxelContact
             {
                 Start = new(scratch.Start),
                 Count = new(scratch.Count),
-                Center = new(_lazyAll?.Center ?? NoCentres),
+                Center = new(_lazyCentres ?? NoCentres),
             };
         }
+
+        /// <summary>The bricks the kernel path's candidates took whole, and the probe's filled cells (brick order) they index.</summary>
+        private int _lazyKernel;
+        private Vector3[]? _lazyCentres;
 
         private static readonly Vector3[] NoCentres = new Vector3[1];
 

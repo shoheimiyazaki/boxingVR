@@ -677,6 +677,8 @@ public sealed class ContactKernelTests
         public void Barrier() => group?.Barrier();
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+        public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
     }
 
     private readonly struct ThreadGroup(int id, int size, Barrier barrier) : IKGroup
@@ -688,6 +690,8 @@ public sealed class ContactKernelTests
         public void Barrier() => barrier.SignalAndWait();
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+        public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
     }
 }
 

@@ -35,6 +35,8 @@ public readonly struct GpuGroup : IKGroup
         CudaAsm.Emit("fma.rn.f32 %0, %1, %2, %3;", out float r, a, b, c);
         return r;
     }
+
+    public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
 }
 
 /// <summary>
