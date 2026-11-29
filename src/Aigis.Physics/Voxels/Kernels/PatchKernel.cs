@@ -129,11 +129,8 @@ public static class PatchKernel
                 for (var x = s.X0; x < s.X1; x++)
                 {
                     var cell = field.Index(x, y, z);
-                    var material = v.FieldMaterial[cell];
-                    if (material == 0 && v.BrokenStamp[cell] == brokenMark)
-                    {
-                        material = v.BrokenWas[cell];
-                    }
+                    // What the cell was if this sweep broke it, else what it is (VoxelContact's FieldMaterial).
+                    var material = v.BrokenStamp[cell] == brokenMark ? v.BrokenWas[cell] : v.FieldMaterial[cell];
 
                     if (material == 0)
                     {
@@ -370,7 +367,7 @@ public static class PatchKernel
         {
             for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
             {
-                var i = (w << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
+                var i = (w << 6) + TrailingZeros(bits);
                 var material = v.ProbeMaterial[v.CellIndex[i]];
                 var at = -1;
                 var lead = 0f;
@@ -416,7 +413,7 @@ public static class PatchKernel
                 {
                     for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
                     {
-                        var i = (w << 6) + System.Numerics.BitOperations.TrailingZeroCount(bits);
+                        var i = (w << 6) + TrailingZeros(bits);
                         if (v.SlotBin[i] >= 0)
                         {
                             order = Offer(ref v, sample.LeadMark, order, v.SlotBin[i], v.SlotLead[i], v.ProbeMaterial[v.CellIndex[i]]);
@@ -482,6 +479,10 @@ public static class PatchKernel
         v.LeadMaterial[at] = material;
         return order;
     }
+
+    /// <summary>The index of the lowest set bit (bits ≠ 0).</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int TrailingZeros(ulong bits) => System.Numerics.BitOperations.TrailingZeroCount(bits);
 
     /// <summary>A cube's projected half extent on a unit axis: <c>(|ax| hx + |ay| hy) + |az| hz</c>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
