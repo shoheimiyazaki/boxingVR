@@ -548,7 +548,7 @@ internal sealed class JointBridge
     }
 
     /// <summary>格子 <paramref name="grid"/> の点 <paramref name="local"/> から <paramref name="reach"/> 以内にある、いちばん近い埋まったセルと距離の 2 乗（無ければ −1）。</summary>
-    private static (int Cell, float Distance) NearestIn(VoxelGrid grid, Vector3 local, float reach)
+    internal static (int Cell, float Distance) NearestIn(VoxelGrid grid, Vector3 local, float reach)
     {
         var outside = Vector3.Max(Vector3.Abs(local) - grid.HalfExtents, Vector3.Zero);
         var reachSquared = reach * reach;
@@ -557,34 +557,69 @@ internal sealed class JointBridge
             return (-1, float.MaxValue);
         }
 
-        var best = -1;
-        var bestDistance = float.MaxValue;
-        var n = (int)MathF.Ceiling(reach / MathF.Min(grid.CellSize.X, MathF.Min(grid.CellSize.Y, grid.CellSize.Z)));
-        for (var dx = -n; dx <= n; dx++)
+        // 2026-11-29（性能、答えは同じ）: 近い順に並べた格子のずれを順に見て、最初に埋まったセルで止める。前は (dx, dy, dz) の辞書順に全部を見て、
+        // より近いときだけ置き換えていた: 同じ近さなら辞書順で先のものが残る。並べ替えは近さ（同じ式の float）→ 辞書順なので、最初に見つかるのは同じセル。
+        foreach (var (offset, d) in OffsetsByDistance(grid.CellSize, reach))
         {
-            for (var dy = -n; dy <= n; dy++)
+            if (d > reachSquared)
             {
-                for (var dz = -n; dz <= n; dz++)
-                {
-                    var offset = new Vector3(dx * grid.CellSize.X, dy * grid.CellSize.Y, dz * grid.CellSize.Z);
-                    var d = offset.LengthSquared();
-                    if (d >= bestDistance || d > reachSquared)
-                    {
-                        continue;
-                    }
+                break;
+            }
 
-                    var cell = grid.FilledCellAt(local + offset);
-                    if (cell < 0)
-                    {
-                        continue;
-                    }
-
-                    best = cell;
-                    bestDistance = d;
-                }
+            var cell = grid.FilledCellAt(local + offset);
+            if (cell >= 0)
+            {
+                return (cell, d);
             }
         }
 
-        return (best, bestDistance);
+        return (-1, float.MaxValue);
     }
+
+    /// <summary>The cell offsets within <c>ceil(reach / smallest cell)</c> cells each way, nearest first (ties in the (dx, dy, dz) order), with their squared length.</summary>
+    private static (Vector3 Offset, float Distance)[] OffsetsByDistance(Vector3 cellSize, float reach)
+    {
+        if (_lastOffsets is { } last && last.CellSize == cellSize && last.Reach == reach)
+        {
+            return last.Table;
+        }
+
+        var found = OffsetsByDistanceShared(cellSize, reach);
+        _lastOffsets = (cellSize, reach, found);
+        return found;
+    }
+
+    [ThreadStatic]
+    private static (Vector3 CellSize, float Reach, (Vector3 Offset, float Distance)[] Table)? _lastOffsets;
+
+    private static (Vector3 Offset, float Distance)[] OffsetsByDistanceShared(Vector3 cellSize, float reach)
+    {
+        lock (OffsetTables)
+        {
+            if (OffsetTables.TryGetValue((cellSize, reach), out var table))
+            {
+                return table;
+            }
+
+            var n = (int)MathF.Ceiling(reach / MathF.Min(cellSize.X, MathF.Min(cellSize.Y, cellSize.Z)));
+            var list = new List<(Vector3 Offset, float Distance)>();
+            for (var dx = -n; dx <= n; dx++)
+            {
+                for (var dy = -n; dy <= n; dy++)
+                {
+                    for (var dz = -n; dz <= n; dz++)
+                    {
+                        var offset = new Vector3(dx * cellSize.X, dy * cellSize.Y, dz * cellSize.Z);
+                        list.Add((offset, offset.LengthSquared()));
+                    }
+                }
+            }
+
+            table = [.. list.Select((entry, order) => (entry, order)).OrderBy(e => e.entry.Distance).ThenBy(e => e.order).Select(e => e.entry)];
+            OffsetTables[(cellSize, reach)] = table;
+            return table;
+        }
+    }
+
+    private static readonly Dictionary<(Vector3 CellSize, float Reach), (Vector3 Offset, float Distance)[]> OffsetTables = [];
 }

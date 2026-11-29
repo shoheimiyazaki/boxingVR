@@ -212,6 +212,23 @@ internal static class PerfCommand
             sb.AppendLine(inv, $"- 種 {f.Seed} の {f.Index * Dt:F2} s: **{f.Total:F1}**（破片 {f.Fragments}、GC0 {f.Gc0}）: {string.Join("・", parts)}");
         }
 
+        if (render)
+        {
+            sb.AppendLine();
+            sb.AppendLine("描画の詰めの重いフレームの上位 5（ms）:");
+            sb.AppendLine();
+            foreach (var f in samples.OrderByDescending(s => s.Render).Take(5))
+            {
+                sb.AppendLine(inv, $"- 種 {f.Seed} の {f.Index * Dt:F2} s（{f.Index} フレーム目）: **{f.Render:F1}**（ボクセル {f.RenderVoxels:F1}）");
+            }
+
+            var steady = samples.Where(s => s.Index > 0).Select(s => s.Render).Order().ToList();
+            if (steady.Count > 0)
+            {
+                sb.AppendLine(inv, $"- 最初のフレーム（作る・JIT）を除く描画の詰めの最大: **{steady[^1]:F1}**、p99 {Pct(steady, 0.99):F1}");
+            }
+        }
+
         sb.AppendLine();
         return sb.ToString();
     }
