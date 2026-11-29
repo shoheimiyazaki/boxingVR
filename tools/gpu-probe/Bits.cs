@@ -240,20 +240,28 @@ internal static class Bits
         return pairs;
     }
 
-    /// <summary>セルの境目（−H + k·c）の前後数 ULP の点（四元数は単位、平行移動なしで点そのもの）。</summary>
+    /// <summary>セルの境目（s = v + H が k·c の前後 ±4 ULP）の点（四元数は単位、平行移動なしで点そのもの）。</summary>
     private static Pair[] BoundaryPoints(VoxelGrid grid, int count, int seed)
     {
         var random = new Random(seed);
+        // セル引きが見るのは s = fl(v + H) なので、s を境目 k·c の前後 ±4 ULP（s の ULP）に置き、v = s − H が同じ s に戻る点だけを使う。
         float Near(float half, float cell, int dims)
         {
-            var v = (random.Next(0, dims + 1) * cell) - half;
-            var steps = random.Next(-4, 5);
-            for (var s = 0; s < Math.Abs(steps); s++)
+            while (true)
             {
-                v = steps > 0 ? MathF.BitIncrement(v) : MathF.BitDecrement(v);
-            }
+                var s = random.Next(0, dims + 1) * cell;
+                var steps = random.Next(-4, 5);
+                for (var j = 0; j < Math.Abs(steps); j++)
+                {
+                    s = steps > 0 ? MathF.BitIncrement(s) : MathF.BitDecrement(s);
+                }
 
-            return v;
+                var v = s - half;
+                if (v + half == s)
+                {
+                    return v;
+                }
+            }
         }
 
         var pairs = new Pair[count];

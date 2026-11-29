@@ -15,10 +15,10 @@ namespace GpuProbe;
 /// </summary>
 internal static partial class ExactPtx
 {
-    [GeneratedRegex(@"\b(mul|add|sub)\.(f32|f64)\b")]
+    [GeneratedRegex(@"\b(mul|add|sub)((?:\.ftz)?(?:\.sat)?)\.(f32|f64)\b")]
     private static partial Regex Unrounded();
 
-    public static string Patch(string ptx) => Unrounded().Replace(ptx, "$1.rn.$2");
+    public static string Patch(string ptx) => Unrounded().Replace(ptx, "$1.rn$2.$3");
 
     /// <summary>CUDA なら書き換えた PTX で、ほかの装置ならそのまま、自動の群の大きさで流れ付きのカーネルを読む。</summary>
     public static TDelegate Load<TDelegate>(Accelerator accelerator, MethodInfo method)
