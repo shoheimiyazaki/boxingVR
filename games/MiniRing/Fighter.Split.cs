@@ -221,7 +221,28 @@ public sealed partial class Fighter
         if (!_detached.Contains(body))
         {
             _world.ApplyAngularImpulse(body, impulse);
+            // 物差し M1（物理の憲法 §2.3）: 外からのねじりの入口はここだけ。根（骨盤）とそれ以外に分けて数える（段 2a: 胴の駆動は骨盤の外の補助だけ）。
+            if (body == Parts.Pelvis)
+            {
+                OutsideTorqueOnRoot += impulse;
+            }
+            else
+            {
+                OutsideTorqueAboveRoot += impulse;
+            }
         }
+    }
+
+    /// <summary>この歩で外から骨盤（根）へ掛けたねじりの力積 [N·m·s]（M1 の記録。段 3 まで残す立てる補助）。</summary>
+    internal Vector3 OutsideTorqueOnRoot { get; private set; }
+
+    /// <summary>この歩で外から骨盤以外の部位へ掛けたねじりの力積 [N·m·s]（M1 の記録。立っている標準の体では 0 が目標）。</summary>
+    internal Vector3 OutsideTorqueAboveRoot { get; private set; }
+
+    private void BeginOutsideTorque()
+    {
+        OutsideTorqueOnRoot = Vector3.Zero;
+        OutsideTorqueAboveRoot = Vector3.Zero;
     }
 
     /// <summary>剛体 <paramref name="bodies"/> のうち、ワールドの点 <paramref name="world"/> にいちばん近いセルを持つ剛体の id。</summary>

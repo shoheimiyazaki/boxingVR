@@ -1,0 +1,113 @@
+using System.Globalization;
+using System.Numerics;
+using MiniRing.Arena;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 段 2a（物理の土台、PHYSICS_FOUNDATION_PLAN §9）: 別の部位の慣性が関節を通ってつながった部位へ乗る体。腰（骨盤）の回りは、腹・胸の関節の筋と
+/// 背骨・肩の関節の拘束を通って胸・腕へ届く。立っている標準の体の胴の駆動は関節の対の内力で、外からのねじりは根（骨盤）の立てる補助だけ。
+/// 比べるのは同じビルドの中の、骨盤の回旋筋の強い体と弱い体（金型を持たない）。
+/// </summary>
+[TestClass]
+[TestCategory("L2")]
+[TestCategory("slow")]
+public sealed class HipMomentumTests
+{
+    private static readonly float[] Telegraphs = [.. Enumerable.Range(0, 10).Select(i => 0.03f + (0.015f * i))];
+
+    /// <summary>右ストレート 1 本（守らない相手・あごの間合い）の当たりの瞬間の、胴（骨盤＋腹＋胸）の鉛直軸まわりの角運動量 [kg·m²/s] と、相手へ渡った運動量 [kg·m/s]、外からのねじり。</summary>
+    internal readonly record struct Blow(float TrunkMomentum, float Given, float OutsideAboveRoot, float OutsideOnRoot);
+
+    internal static Blow RightStraight(FighterTuning tuning, float telegraph, int seed = 1)
+    {
+        using var bout = new PunchLab.Bout(new(PunchLabPath.Standard, "still", "chin", 0f, false), seed, telegraph, tuning);
+        while (bout.PunchTime is null)
+        {
+            bout.Step();
+        }
+
+        var f = bout.Game.Player;
+        var v = bout.Game.Cpu;
+        var world = bout.Game.World;
+        Vector3 Momentum() => v.AllParts.Aggregate(Vector3.Zero, (sum, id) => sum + (world.GetMass(id) * world.GetState(id).LinearVelocity));
+        var trunkIds = new[] { f.Parts.Pelvis, f.Parts.Abdomen ?? f.Parts.Pelvis, f.Parts.Chest }.Distinct().ToArray();
+        float? trunk = null;
+        var direction = Vector3.Zero;
+        var before = Vector3.Zero;
+        var after = Vector3.Zero;
+        var (above, root) = (0f, 0f);
+        var since = 0;
+        var previous = Momentum();
+        while (bout.PunchTime is { } t && t < 0.5f && since < 12)
+        {
+            bout.Step();
+            if (trunk is null)
+            {
+                above += f.OutsideTorqueAboveRoot.Length();
+                root += MathF.Abs(f.OutsideTorqueOnRoot.Y);
+                if (bout.Game.RecentHits.Any(h => h.Attacker == f && h.Hand == Hand.Right && !h.Kick && !h.Elbow))
+                {
+                    trunk = trunkIds.Sum(id => YawMomentum(world, id));
+                    direction = Vector3.Normalize((v.HeadPosition - f.GloveCenter(Hand.Right)) with { Y = 0f });
+                    before = previous;
+                }
+            }
+            else
+            {
+                since++;
+                after = Momentum();
+            }
+
+            previous = Momentum();
+        }
+
+        Assert.IsNotNull(trunk, "右ストレートが当たらなかった");
+        return new Blow(trunk.Value, Vector3.Dot(after - before, direction), above, root);
+    }
+
+    /// <summary>部位の鉛直軸まわりの自転の角運動量 [kg·m²/s]（ワールドで I ω を数える）。</summary>
+    internal static float YawMomentum(Aigis.Physics.PhysicsWorld world, int id)
+    {
+        var state = world.GetState(id);
+        var local = Vector3.Transform(state.AngularVelocity, Quaternion.Conjugate(state.Orientation));
+        return Vector3.Transform(local * world.GetLocalInertiaDiagonal(id), state.Orientation).Y;
+    }
+
+    private static float Variance(IEnumerable<float> values)
+    {
+        var list = values.ToList();
+        var mean = list.Average();
+        return list.Sum(x => (x - mean) * (x - mean)) / (list.Count - 1);
+    }
+
+    private static FighterTuning Hip(float k) => FighterTuning.Default with { PelvisRotatorTorque = FighterTuning.Default.PelvisRotatorTorque * k };
+
+    [TestMethod]
+    public void AStrongerHip_PutsMoreTrunkSpinIntoTheBlow_AndGivesNoLessMomentum()
+    {
+        var weak = Telegraphs.Select(t => RightStraight(Hip(0.4f), t)).ToList();
+        var strong = Telegraphs.Select(t => RightStraight(Hip(1.6f), t)).ToList();
+        var (lw, ls) = (weak.Average(b => b.TrunkMomentum), strong.Average(b => b.TrunkMomentum));
+        var (gw, gs) = (weak.Average(b => b.Given), strong.Average(b => b.Given));
+        // 渡った運動量は当たりの形（あごのどこへ、どの向きで当たるか）で 1 本ごとに ±3 kg·m/s ほど揺れる（溜めの長さで当たり方が変わる。種では変わらない）。
+        // 「減らない」は 2 つの平均の差が、差の標準誤差の 2 倍より下へ出ないことで見る（体の版 109 の柔らかい関節では 23.5 → 19.7 と、この幅を越えて減った）。
+        var spread = 2f * MathF.Sqrt((Variance(weak.Select(b => b.Given)) + Variance(strong.Select(b => b.Given))) / Telegraphs.Length);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"胴の角運動量（当たりの瞬間）: 弱い腰 {lw:0.00} → 強い腰 {ls:0.00} kg·m²/s、相手へ渡った運動量: {gw:0.00} → {gs:0.00} kg·m/s（差の 2 標準誤差 {spread:0.00}）"));
+        Assert.IsGreaterThan(lw, ls, "骨盤の回旋筋が強い体ほど、当たりの瞬間の胴の回りが大きい（腰の回りが関節を通って胸へ届く）");
+        Assert.IsGreaterThanOrEqualTo(gw - spread, gs, "腰が強い体が、相手へ渡す運動量で負けない（揺れの内）");
+    }
+
+    [TestMethod]
+    public void TheStandingTrunk_IsTurnedByItsJoints_OnlyThePelvisGetsAnOutsideTwist()
+    {
+        // 物理の憲法 P4・§2.3: 胴の駆動は関節の対の内力（腹・胸は親に対する相対の目標を、隣の 2 部位へ等しく逆向きのトルクで追う）。
+        // 外から世界の向きへ引くのは、段 3 まで残す根（骨盤）の立てる補助だけ。
+        var blow = RightStraight(FighterTuning.Default, 0.09f);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"打ち出しから当たりまでの外からのねじりの力積の和: 骨盤以外 {blow.OutsideAboveRoot:0.0000} N·m·s、骨盤の鉛直軸まわり {blow.OutsideOnRoot:0.000} N·m·s"));
+        Assert.AreEqual(0f, blow.OutsideAboveRoot, "立っている標準の体の腹・胸・頭・腕へ外からねじりを掛けない");
+        Assert.IsGreaterThan(0f, blow.OutsideOnRoot, "骨盤の立てる補助（段 3 まで）はまだある（記録の確かめ）");
+    }
+}

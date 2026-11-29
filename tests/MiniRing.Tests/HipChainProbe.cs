@@ -1,0 +1,200 @@
+using System.Globalization;
+using System.Numerics;
+using MiniRing.Arena;
+
+namespace MiniRing.Tests;
+
+/// <summary>調査（2026-11-29、段 2a）: 右ストレート 1 本の間の骨盤・腹・胸の鉛直軸まわりの角速度・角運動量を時系列で並べる。</summary>
+[TestClass]
+[TestCategory("Probe")]
+public sealed class HipChainProbe
+{
+    [TestMethod]
+    public void Trace()
+    {
+        foreach (var k in new[] { 0.4f, 1.6f })
+        {
+            var tuning = FighterTuning.Default with { PelvisRotatorTorque = FighterTuning.Default.PelvisRotatorTorque * k };
+            using var bout = new PunchLab.Bout(new(PunchLabPath.Standard, "still", "chin", 0f, false), 1, 0.09f, tuning);
+            while (bout.PunchTime is null)
+            {
+                bout.Step();
+            }
+
+            var f = bout.Game.Player;
+            var w = bout.Game.World;
+            var ids = new[] { f.Parts.Pelvis, f.Parts.Abdomen ?? f.Parts.Pelvis, f.Parts.Chest };
+            var hit = false;
+            var n = 0;
+            while (bout.PunchTime is { } t && t < 0.4f && !hit)
+            {
+                bout.Step();
+                hit = bout.Game.RecentHits.Any(h => h.Attacker == f && h.Hand == Hand.Right);
+                if (n++ % 6 == 0 || hit)
+                {
+                    var com = f.CenterOfMass;
+                    var body = f.AllParts.Sum(id => YawAboutCom(w, id, com));
+                    Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"k{k:0.0} t {t:0.000} yaw P {Yaw(w, ids[0]):0.0} A {Yaw(w, ids[1]):0.0} C {Yaw(w, ids[2]):0.0} | w P {w.GetState(ids[0]).AngularVelocity.Y:0.00} A {w.GetState(ids[1]).AngularVelocity.Y:0.00} C {w.GetState(ids[2]).AngularVelocity.Y:0.00} | L P {Spin(w, ids[0]):0.000} A {Spin(w, ids[1]):0.000} C {Spin(w, ids[2]):0.000} body {body:0.00}{(hit ? " HIT" : "")}"));
+                }
+            }
+        }
+    }
+
+    private static float Yaw(Aigis.Physics.PhysicsWorld w, int id)
+    {
+        var fwd = Vector3.Transform(Vector3.UnitZ, w.GetState(id).Orientation);
+        return MathF.Atan2(fwd.X, fwd.Z) * 180f / MathF.PI;
+    }
+
+    internal static float Spin(Aigis.Physics.PhysicsWorld w, int id)
+    {
+        var s = w.GetState(id);
+        var local = Vector3.Transform(s.AngularVelocity, Quaternion.Conjugate(s.Orientation));
+        return Vector3.Transform(local * w.GetLocalInertiaDiagonal(id), s.Orientation).Y;
+    }
+
+    internal static float YawAboutCom(Aigis.Physics.PhysicsWorld w, int id, Vector3 com)
+    {
+        var s = w.GetState(id);
+        var r = s.Position - com;
+        return Spin(w, id) + (w.GetMass(id) * Vector3.Cross(r, s.LinearVelocity).Y);
+    }
+}
+
+[TestClass]
+[TestCategory("Probe")]
+public sealed class HipVariantProbe
+{
+    private static readonly Dictionary<string, FighterTuning> Variants = new()
+    {
+        ["base"] = FighterTuning.Default,
+        ["soft"] = FighterTuning.Default with { SpineJointHz = 8.937f, ShoulderJointHz = 8.937f }, // 体の版 109 までの既定
+        ["spine45"] = FighterTuning.Default with { ShoulderJointHz = 8.937f },
+        ["sh45"] = FighterTuning.Default with { SpineJointHz = 8.937f },
+        ["spine60sh60"] = FighterTuning.Default with { SpineJointHz = 60f, ShoulderJointHz = 60f },
+    };
+
+    private static readonly float[] Telegraphs = Environment.GetEnvironmentVariable("HIPFINE") == "1"
+        ? [.. Enumerable.Range(0, 10).Select(i => 0.03f + (0.015f * i))]
+        : [0.03f, 0.06f, 0.09f, 0.12f, 0.15f];
+
+    private static readonly int[] Seeds =(Environment.GetEnvironmentVariable("HIPSEEDS") ?? "1").Split(',').Select(int.Parse).ToArray();
+
+    [TestMethod]
+    public void Sweep()
+    {
+        var names = (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(',');
+        foreach (var name in names)
+        {
+            foreach (var line in HipSweepRows(Variants[name]))
+            {
+                Console.WriteLine($"{name} {line}");
+            }
+        }
+    }
+
+    /// <summary>右ストレート 1 本（あごの間合い・溜め 5 通り）の間の、胴と腕の関節の 2 点の最大の開き [mm]。</summary>
+    [TestMethod]
+    public void Gaps()
+    {
+        var kinds = new[]
+        {
+            Aigis.Physics.HumanoidRagdoll.RagdollJoint.Spine, Aigis.Physics.HumanoidRagdoll.RagdollJoint.Thoracolumbar, Aigis.Physics.HumanoidRagdoll.RagdollJoint.Neck,
+            Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightShoulder, Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftShoulder, Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightElbow,
+            Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightHip, Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftHip,
+        };
+        foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
+        {
+            var before = new float[kinds.Length];
+            var after = new float[kinds.Length];
+            foreach (var telegraph in Telegraphs)
+            {
+                using var bout = new PunchLab.Bout(new(PunchLabPath.Standard, "still", "chin", 0f, false), 1, telegraph, Variants[name]);
+                while (bout.PunchTime is null)
+                {
+                    bout.Step();
+                }
+
+                var f = bout.Game.Player;
+                var hit = false;
+                while (bout.PunchTime is { } t && t < 0.5f)
+                {
+                    bout.Step();
+                    hit |= bout.Game.RecentHits.Any(h => h.Attacker == f);
+                    for (var i = 0; i < kinds.Length; i++)
+                    {
+                        var gap = f.JointGap(kinds[i]) ?? 0f;
+                        if (hit) { after[i] = MathF.Max(after[i], gap); } else { before[i] = MathF.Max(before[i], gap); }
+                    }
+                }
+            }
+
+            Console.WriteLine($"GAP {name}: " + string.Join("  ", kinds.Select((k, i) => string.Create(CultureInfo.InvariantCulture, $"{k} {before[i] * 1000f:0.0}/{after[i] * 1000f:0.0}"))));
+        }
+    }
+
+    internal static IEnumerable<string> HipSweepRows(FighterTuning baseTuning)
+    {
+        foreach (var k in new[] { 0.4f, 0.7f, 1.0f, 1.3f, 1.6f })
+        {
+            var tuning = baseTuning with { PelvisRotatorTorque = baseTuning.PelvisRotatorTorque * k };
+            var rows = new List<(float Pelvis, float Trunk, float Speed, float Mass, float Energy, float Given, float Body)>();
+            foreach (var (telegraph, seed) in Telegraphs.SelectMany(t => Seeds.Select(s => (t, s))))
+            {
+                using var bout = new PunchLab.Bout(new(PunchLabPath.Standard, "still", "chin", 0f, false), seed, telegraph, tuning);
+                while (bout.PunchTime is null)
+                {
+                    bout.Step();
+                }
+
+                var f = bout.Game.Player;
+                var v = bout.Game.Cpu;
+                var world = bout.Game.World;
+                var pelvisMax = 0f;
+                HitEvent? hit = null;
+                var trunk = 0f;
+                var body = 0f;
+                var direction = Vector3.Zero;
+                var before = Vector3.Zero;
+                var after = Vector3.Zero;
+                var since = 0;
+                Vector3 Momentum() => v.AllParts.Aggregate(Vector3.Zero, (sum, id) => sum + (world.GetMass(id) * world.GetState(id).LinearVelocity));
+                var previous = Momentum();
+                while (bout.PunchTime is { } t && t < 0.5f && since < 12)
+                {
+                    bout.Step();
+                    pelvisMax = MathF.Max(pelvisMax, MathF.Abs(world.GetState(f.Parts.Pelvis).AngularVelocity.Y));
+                    if (hit is null)
+                    {
+                        foreach (var h in bout.Game.RecentHits.Where(h => h.Attacker == f && h.Hand == Hand.Right && !h.Kick && !h.Elbow))
+                        {
+                            hit = h;
+                            trunk = new[] { f.Parts.Pelvis, f.Parts.Chest }.Sum(id => HipChainProbe.Spin(world, id));
+                            var com = f.CenterOfMass;
+                            body = f.AllParts.Sum(id => HipChainProbe.YawAboutCom(world, id, com));
+                            direction = Vector3.Normalize((v.HeadPosition - f.GloveCenter(Hand.Right)) with { Y = 0f });
+                            before = previous;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        since++;
+                        after = Momentum();
+                    }
+
+                    previous = Momentum();
+                }
+
+                if (hit is { } got)
+                {
+                    rows.Add((pelvisMax, trunk, got.Speed, got.ImpactMass, got.Energy, Vector3.Dot(after - before, direction), body));
+                }
+            }
+
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"HIP x{k:0.0}: hits {rows.Count}/5 pelvisMax {rows.Average(r => r.Pelvis):0.00} trunkL {rows.Average(r => r.Trunk):0.00} bodyL {rows.Average(r => r.Body):0.00} v {rows.Average(r => r.Speed):0.00} m {rows.Average(r => r.Mass):0.00} E {rows.Average(r => r.Energy):0.0} given {rows.Average(r => r.Given):0.00} (min {rows.Min(r => r.Given):0.00} max {rows.Max(r => r.Given):0.00})");
+        }
+    }
+}
