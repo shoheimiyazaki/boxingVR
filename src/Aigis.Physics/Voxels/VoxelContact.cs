@@ -200,6 +200,11 @@ public static class VoxelContact
     public static (int Index, VoxelContactResult? Result) ResolveFirst(List<Pair> pairs, int from)
     {
         ArgumentNullException.ThrowIfNull(pairs);
+        if (Device is { } device && !ReferencePath && from < pairs.Count)
+        {
+            return ResolveFirstOn(device, pairs, from);
+        }
+
         for (var p = from; p < pairs.Count; p++)
         {
             var pair = pairs[p];
@@ -211,6 +216,90 @@ public static class VoxelContact
         }
 
         return (-1, null);
+    }
+
+    /// <summary>
+    /// 2026-11-29（段 B-2）: <see cref="ResolveFirst"/> の組の列を解く装置（GPU: Aigis.Compute。null なら CPU）。同じカーネル（<see cref="PairKernel"/>）を
+    /// 装置の上で 1 回の送信で回す。非同期の流れごと（<see cref="ReferencePath"/> と同じ。参照の道では使わない）。
+    /// </summary>
+    public static IContactDevice? Device
+    {
+        get => _device.Value;
+        set => _device.Value = value;
+    }
+
+    private static readonly AsyncLocal<IContactDevice?> _device = new();
+
+    [ThreadStatic]
+    private static List<Opened>? _openedScratch;
+
+    [ThreadStatic]
+    private static List<ContactPairInput>? _deviceInputScratch;
+
+    [ThreadStatic]
+    private static float[]? _devicePoses;
+
+    /// <summary>
+    /// <see cref="ResolveFirst"/> on a contact device: every pair's sweep made on the CPU (the poses, the far test), the list run on the device up to the
+    /// first pair that does not miss, and that pair finished on the CPU as <see cref="Resolve"/> finishes it (the grids' bookkeeping from the device's
+    /// cell edits, the impulses, the masses, what snaps and bends). A blow that ran past the device's buffer of edits is resolved again on the CPU
+    /// (the device left the CPU's grids as they were).
+    /// </summary>
+    private static (int Index, VoxelContactResult? Result) ResolveFirstOn(IContactDevice device, List<Pair> pairs, int from)
+    {
+        var opened = _openedScratch ??= [];
+        var inputs = _deviceInputScratch ??= [];
+        var poses = _devicePoses ??= new float[4096];
+        opened.Clear();
+        inputs.Clear();
+        var poseFloats = 0;
+        var near = false;
+        for (var p = from; p < pairs.Count; p++)
+        {
+            var open = Open(pairs[p]);
+            opened.Add(open);
+            var setupStart = StepProfile.Begin();
+            inputs.Add(open.Sweep.DeviceInput(ref poses, ref poseFloats));
+            StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
+            near |= !open.Sweep.Far;
+        }
+
+        _devicePoses = poses;
+        if (!near)
+        {
+            for (var i = 0; i < opened.Count; i++)
+            {
+                StepProfile.CountResolve(false);
+            }
+
+            return (-1, null);
+        }
+
+        var runStart = StepProfile.Begin();
+        var result = device.Run(inputs, poses, poseFloats);
+        StepProfile.End(StepProfile.Slot.SweepRun, runStart);
+        var found = result.Found;
+        StepProfile.Count(StepProfile.Counter.NearSweeps, found.Near);
+        StepProfile.Count(StepProfile.Counter.Candidates, found.Candidates);
+        StepProfile.Count(StepProfile.Counter.ScanSamples, found.ScanSamples);
+        StepProfile.Count(StepProfile.Counter.ChunksCleared, found.ScanCleared);
+        StepProfile.Count(StepProfile.Counter.ChunksTested, found.ScanTested);
+        var misses = found.Index < 0 ? opened.Count : found.Index;
+        for (var i = 0; i < misses; i++)
+        {
+            StepProfile.CountResolve(false);
+        }
+
+        if (found.Index < 0)
+        {
+            return (-1, null);
+        }
+
+        var touched = opened[found.Index];
+        var finishStart = StepProfile.Begin();
+        var hit = result.Overflow ? touched.Sweep.Run() : touched.Sweep.Finish(found.Outcome, result.Events);
+        StepProfile.End(StepProfile.Slot.SweepRun, finishStart);
+        return (from + found.Index, Close(touched, hit));
     }
 
     /// <summary>
@@ -1682,7 +1771,7 @@ public static class VoxelContact
         /// What the CPU does with a pair's outcome (<see cref="RunPair"/>, or the GPU's): the step profile's counts, and for a touch the grids' bookkeeping
         /// replayed from the kernel's cell edits (<paramref name="events"/>), the impulses and the shift written to the physics, the masses.
         /// </summary>
-        private Hit? Finish(in PairKernel.Outcome outcome, int[] events)
+        public Hit? Finish(in PairKernel.Outcome outcome, int[] events)
         {
             (_cellCount, _brickCount) = (outcome.Candidates, outcome.Bricks);
             StepProfile.Count(StepProfile.Counter.NearSweeps, outcome.Near);
@@ -1816,6 +1905,31 @@ public static class VoxelContact
             var (holdConsts, holdV) = HoldViews(0);
             holdViews = holdV;
             var frontCapacity = Math.Min(patch.BinCapacity, run.BinOrder.Length);
+            var marks = new PairMarks
+            {
+                Stamp = ReserveSampleStamps(samples),
+                Lead = patch.ReserveLeadMarks(frontCapacity, _capacityCells, samples),
+                Bin = hold.ReserveBinMarks(5 * samples),
+                Cut = run.Reserve(probeGrid.CellCount, fieldGrid.CellCount, frontCapacity, samples + 1),
+                Normal = normalMark,
+                FrontCapacity = frontCapacity,
+                CountCapacity = patch.Counts.Length,
+                EventCapacity = int.MaxValue,
+            };
+            return PairOf(holdConsts, marks);
+        }
+
+        /// <summary>The marks a pair's blow uses (reserved for every sample it might reach) and the capacities of the buffers it runs in.</summary>
+        private struct PairMarks
+        {
+            public int Stamp, Lead, Bin, Cut, Normal, FrontCapacity, CountCapacity, EventCapacity;
+        }
+
+        /// <summary>The pair kernel's constants with the given hold constants, marks and capacities (the device's: 0, replaced on the device).</summary>
+        private PairKernel.Pair PairOf(in HoldKernel.Consts holdConsts, in PairMarks marks)
+        {
+            var probeGrid = _probe.Grid;
+            var fieldGrid = _field.Grid;
             var path = _candidateConsts.Path;
             var blow = new RunKernel.Consts
             {
@@ -1824,10 +1938,10 @@ public static class VoxelContact
                 Hold = holdConsts,
                 Probe = KGrid.Of(probeGrid),
                 Samples = _samples,
-                StampBase = ReserveSampleStamps(samples),
-                LeadMarkBase = patch.ReserveLeadMarks(frontCapacity, _capacityCells, samples),
-                BinMarkBase = hold.ReserveBinMarks(5 * samples),
-                CutMarkBase = run.Reserve(probeGrid.CellCount, fieldGrid.CellCount, frontCapacity, samples + 1),
+                StampBase = marks.Stamp,
+                LeadMarkBase = marks.Lead,
+                BinMarkBase = marks.Bin,
+                CutMarkBase = marks.Cut,
                 ProbeCell = KVec3.From(probeGrid.CellSize),
                 FieldCell = KVec3.From(fieldGrid.CellSize),
                 Restitution = Restitution,
@@ -1841,7 +1955,7 @@ public static class VoxelContact
                 CrushReach = MaxCell(fieldGrid),
                 CellVolume = fieldGrid.CellSize.X * fieldGrid.CellSize.Y * fieldGrid.CellSize.Z,
                 BruiseStain = BruiseStain,
-                EventCapacity = int.MaxValue,
+                EventCapacity = marks.EventCapacity,
                 Stride = ScanStride,
                 FieldToWorld = KAffine.From(_field.GridToWorld(_fieldNow)),
                 Fused = System.Runtime.Intrinsics.X86.Fma.IsSupported || System.Runtime.Intrinsics.Arm.AdvSimd.IsSupported ? 1 : 0,
@@ -1857,13 +1971,47 @@ public static class VoxelContact
                 LazyT2 = path.T2,
                 LazyT3 = path.T3,
                 LazyBow = _candidateConsts.Bow,
-                FrontCapacity = frontCapacity,
-                CountCapacity = patch.Counts.Length,
-                NormalMark = normalMark,
+                FrontCapacity = marks.FrontCapacity,
+                CountCapacity = marks.CountCapacity,
+                NormalMark = marks.Normal,
             };
             return new PairKernel.Pair { Far = 0, Candidates = _candidateConsts, Blow = blow };
         }
 
+        /// <summary>
+        /// The pair as a contact device takes it (<see cref="IContactDevice"/>): its constants without marks or capacities (the device's own), the grids,
+        /// the probe's filled cells, the field's distance field and the palettes' tables, and its poses written into <paramref name="poses"/> from
+        /// <paramref name="poseFloats"/> on (grown as needed; <paramref name="poseFloats"/> moves past them). A far pair carries only <c>Far = 1</c>.
+        /// </summary>
+        public ContactPairInput DeviceInput(ref float[] poses, ref int poseFloats)
+        {
+            if (Far)
+            {
+                return new ContactPairInput(new PairKernel.Pair { Far = 1 }, null, null, null, null, null, null, 0);
+            }
+
+            var hold = new HoldKernel.Consts
+            {
+                Count = 0,
+                BrokenMark = _brokenMark,
+                Bin = MinCell(_probe.Grid),
+                DefaultGive = VoxelMechanics.Default.Give,
+                BinCapacity = 0,
+                Field = KGrid.Of(_field.Grid),
+            };
+            var pair = PairOf(hold, default);
+            var offset = poseFloats;
+            var length = (_samples + 1) * RunKernel.PoseSize;
+            if (poses.Length < offset + length)
+            {
+                Array.Resize(ref poses, Math.Max(offset + length, 2 * poses.Length));
+            }
+
+            WritePoses(poses, offset);
+            poseFloats = offset + length;
+            return new ContactPairInput(pair, _probe.Grid, _field.Grid, _kernelFilled, _fieldDistance, MechanicsTable.Of(_probe.Grid.Palette),
+                MechanicsTable.Of(_field.Grid.Palette), offset);
+        }
         /// <summary>The kernel's view of the lazy bricks (<see cref="SetupKernel.Candidates"/> writes them to <see cref="ReachScratch"/>) and the probe's filled cells they index.</summary>
         private RunKernel.ReachViews<ArrayKView<int>, Vector3KView> ReachViewsOf()
         {
@@ -1947,16 +2095,20 @@ public static class VoxelContact
                 buffers.Pose = new float[Math.Max(length, 2 * buffers.Pose.Length)];
             }
 
-            var pose = buffers.Pose;
+            WritePoses(buffers.Pose, 0, from);
+            return buffers.Pose;
+        }
+
+        /// <summary>The probe's pose at samples <paramref name="from"/> … the last into <paramref name="pose"/> from <paramref name="offset"/> (sample 0's place).</summary>
+        private void WritePoses(float[] pose, int offset, int from = 0)
+        {
             for (var k = from; k <= _samples; k++)
             {
                 var (q, t) = Pose(k);
-                var o = k * RunKernel.PoseSize;
+                var o = offset + (k * RunKernel.PoseSize);
                 (pose[o], pose[o + 1], pose[o + 2], pose[o + 3]) = (q.X, q.Y, q.Z, q.W);
                 (pose[o + 4], pose[o + 5], pose[o + 6]) = (t.X, t.Y, t.Z);
             }
-
-            return pose;
         }
 
         /// <summary>Replays the grids' bookkeeping for the kernel's <paramref name="count"/> cell edits, in order (see <see cref="VoxelGrid.KernelArrays"/>).</summary>
