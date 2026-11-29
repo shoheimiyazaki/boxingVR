@@ -181,14 +181,36 @@ vfc2 の残りの山（長剣が胴へ深く入る歩: 1 歩 45 標本 × 候補
 
 （tower32 が他の仕事で埋まった回は ±20 % 動いた: 平均は ±10 % の内。重い山の RunPatch は辞書・クラスの間接が無くなった分だけ軽い。）
 
+### 7.2d 段 A-4（済、2026-11-29）: 最初に触れた標本から後の打撃（`RunKernel`）
+
+- `RunKernel.Run`（`Kernels/RunKernel.cs`）: 標本ごとに重なり（`OverlapKernel`、群）→ ずれ（`HoldKernel.Give`、0 番）→ 面（`PatchKernel`、群）→ 0 番の判断（押す力・両側の耐える力・押し通す仕事・エネルギーの引き算・`CutInto`）→ 止まれば抜ける。抜けた後に 0 番が止まりの衝撃・離す量（`Separate` と `PushOutDepth`）・面の下の潰れ（`CrushBeneath`）を出す。0 番の判断は状態の口（`State`）に書き、障壁の後で群が読む。
+- 格子の書き換え: カーネルは格子の配列（材質・体力・染み: `VoxelGrid.KernelArrays`）を `VoxelGrid.Wear`・`Break`・`Shift` と同じ順・同じ式で直接書き、編集の列（`Events`: 種類・どの列・セル・材質か移す先）を出す。CPU は戻ってから列を順に写す（`ReplayKernelWear`・`ReplayKernelBreak`・`ReplayKernelShift`: 取れたセルの列・面の印・残りの数・変化の記録・版）。この掃きで断ったセルの印（`BrokenStamp`・`BrokenWas`）はカーネルが書き、辞書 `_brokenField` は写しで足す（参照の道だけが読む）。
+- CPU が渡す物: 標本ごとの姿勢の表（`Pose`、7 浮動小数 × 標本。`CreateFromAxisAngle` の sin・cos は GPU で一致しない）・有効質量（`EffectiveMass`・`BlowMass`、Bepu の慣性から）・両方の体が動かせないか（`Separate`）・材質ごとの表（強さ・ずれ・靭さ・面の摩耗）・印の番号の予約（位置・面の bin・`HoldKernel` の bin・切り込みと潰れの印。CPU が先に取っておき、カーネルは順に使う）。CPU が受け取る物: 衝撃（`Push`）・離す量（`MoveApart` が軽い方の体を選んで移す）・編集の列・結果（止まった標本・残りのエネルギー・最大の圧と力・面の材質・持ちこたえた面）。
+- `List` の当たりと `HoldOn` の写しは無くなった: 走査は `OverlapCount`（当たりは重なりのカーネルの配列に残る）、`HoldKernel` はその配列を直接読む。前の `Run` は参照の道（`RunReference`、`…Reference`・`CutInto`・`CrushBeneath`・`Separate`・`PushOutDepth`）にそのまま残した。
+- 集合と並べ替えの置き換え: 切り込みの重複は印（プローブのセル・場のセルごと）、潰れの面の集合は印と配列（最後にセルの順に並べる）、深さの辞書は印と項目の表（同じ「浅ければ書き換え」）、深さとセルの順は heap sort（鍵は重ならないので順は 1 つ）。
+- テスト: `RunKernelTests.RunKernelGivesTheSameBlowWhateverTheGroupSize`（本物の試合の打撃を写し取り `VoxelContact.KernelCapture`、刀の切り込み 8 と拳の潰れ 8 を、群 1・3・8 で同じ結果・同じセル・同じ編集の列）、`ContactKernelGpuTests`（同じ 16 打撃を CUDA の群 256 で回して CPU とビット単位で同じ。RTX 3060 Ti で確かめた）、`VoxelShortcutTests.ThinnedScanGivesTheReferenceMatch`（走査の間引き 2・3 でも参照の道と同じ試合: 戻り探しの後に最初の標本の当たりを取り直す道）、`SweepShortcutsDoNotChangeTheMatch`。
+- 計時: カーネル全体は `RunCut` の枠で測る（中の重なり・耐える力・面・潰れは別の枠に出ない。`RunOverlaps`・`RunHold`・`RunPatch`・`RunCrush` は参照の道でだけ出る）。
+- 残した近道: カーネルの編集の列は CPU では伸びる口（`GrowKView`）、GPU では固定の長さ（越えたら数えるだけで書かず、`CudaContact.RunBlow` は例外。段 B では越えたら CPU に戻す）。
+- **チェックサム（master c6d839e3 と同じ）**: katana 種 1 `94f0dd0354d674d4`・vfc2 種 1 `70a3458845d71eac`・royale 種 1 `6fcbaec2f30a45f6`（手元と tower32）。全テスト（tower32 12 並び）: 1,681 件中 0 件落ち（実行しない 26 件は前から）。
+
+速さ（tower32、物理の 1 フレーム [ms]: 平均 / p99 / 最大。A-3 と A-4 を続けて測った組）:
+
+| 場面 | A-3（8f2efbe1） | A-4（b92949d3） | 平均の差 |
+|---|---|---|---|
+| katana 40 秒 | 5.51 / 17.36 / 22.43 | 5.50 / 16.80 / 21.62 | 0 % |
+| vfc2 90 秒 | 4.96 / 14.01 / 64.15 | 4.96 / 13.99 / 55.66 | 0 % |
+| royale 60 秒 | 20.50 / 43.08 / 96.09 | 20.78 / 43.27 / 86.83 | +1 % |
+
+（重い山はどれも軽くなった: 当たりの List と HoldOn の写し・辞書が無くなった分。）
+
 ### 7.3 残り（次の作業者へ: この順で、各段でチェックサム 3 場面の一致・全テスト・perf ±10 % を確かめてコミット）
 
 | 段 | 何を | 注意 |
 |---|---|---|
 | ~~A-2~~ | 済（§7.2b） | |
 | ~~A-3~~ | 済（§7.2c） | |
-| A-4 | `Run` の逐次の部分（エネルギーの引き算・`CutInto`・`Separate`・`PushOutDepth`・`Push`・`CrushBeneath`）を 1 つのカーネルに | `CutInto` の `Grid.Wear` は格子（材質・体力・面・染み・残りの数・変化の記録）を変える: カーネルは材質・体力の配列を直接書き、削ったセルの出来事の列を出す。CPU は戻ってから `VoxelGrid` の残りの数・変化の記録・`RemovedVoxel` の列を出来事から作る（`VoxelGrid` に「出来事から写す」入口を足す）。`Pose(k)` は `Quaternion.CreateFromAxisAngle`（sin・cos は GPU で一致しない）なので、**標本ごとの姿勢の表を CPU で作って渡す**。速度・位置の変更（`Apply`）は体の状態の写しを持ってカーネルの中で変え、最後に CPU が Bepu へ書く。`EffectiveMass`・`BlowMass` の関節の木の有効質量は、前もって CPU で慣性を引いて渡す |
-| A-5 | `Resolve` と `BoxingGame.Weapons.cs` の 1 歩の組の繰り返し | 組ごとに体の状態・質量が変わり、次の組がそれを見る。`UpdateMass`（質量・重心・慣性の当てはめ）は削れるたびに起きるので、カーネルの形（足す順を今と同じに）にする。**脱出口**: 折れ（`Snap`・`Bend`）・体が分かれる・剛体の作り直し・Bepu に触る処理が要る組で止め、そこまでの結果と「どの組で止まったか」を返して CPU が続きを回す |
+| ~~A-4~~ | 済（§7.2d） | |
+| A-5 | `Resolve` と `BoxingGame.Weapons.cs` の 1 歩の組の繰り返し | 組ごとに体の状態・質量が変わり、次の組がそれを見る。`UpdateMass`（質量・重心・慣性の当てはめ）は削れるたびに起きるので、カーネルの形（足す順を今と同じに）にする。**脱出口**: 折れ（`Snap`・`Bend`）・体が分かれる・剛体の作り直し・Bepu に触る処理が要る組で止め、そこまでの結果と「どの組で止まったか」を返して CPU が続きを回す。A-5 の始めに: (1) `Run` の前半（走査 `OverlapCount` の繰り返し・接触点と面 `OutwardNormal`・`FieldFront` の `PatchKernel.Fill`）も `RunKernel` へ入れる（今は CPU が順に呼ぶ。どれもカーネルの形なので、走査を群の繰り返しにして結果を状態へ書くだけ）。(2) 有効質量（`EffectiveMass`・`BlowMass`）は今は CPU が Bepu の慣性から計算して定数で渡す: 組の繰り返しをカーネルにするなら、体の質量・慣性の対角・姿勢の写しを口で持ち `InverseMass` をカーネルの形に（`KMath` の式で書けばビット一致する）。(3) `Push`（衝撃）と `MoveApart`（移す体の選び）を体の状態の写しに対して行い、最後に CPU が Bepu へ書く |
 | B | 1 歩の全部を 1 回の送信で（`Aigis.Compute`）、切り替え `--gpu-contact`（既定 CPU、GPU が無ければ CPU に落ちてログ） | A-5 まで済んでから。A-1 だけを GPU に回すと標本ごとに往復（30〜80 µs）が要り、CPU より遅い（今の `CudaContact.RunOverlaps` は一致を確かめるテストと測定の道）。§6.3 の詰めた形の見積もりでは重い歩が 3.9 → 0.75 ms |
 | C | 拳・蹴り・肘も同じ道へ | はめる物（グローブ）は武器の接触を通るので A-5 で一緒に入る |
 
