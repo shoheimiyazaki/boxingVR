@@ -1223,7 +1223,7 @@ public sealed partial class BoxingGame
                             }
                         }
 
-                        var (touchedAt, clash) = VoxelContact.ResolveFirst(pairs, 0);
+                        var (touchedAt, clash) = ResolveFirstProfiled(pairs, ContactKind.Clash);
                         if (clash is null)
                         {
                             break;
@@ -1365,7 +1365,7 @@ public sealed partial class BoxingGame
                     }
                 }
 
-                var (touchedAt, hit) = VoxelContact.ResolveFirst(pairs, 0);
+                var (touchedAt, hit) = ResolveFirstProfiled(pairs, holds || deadHand is not null ? ContactKind.Self : includeHolder ? ContactKind.Other : ContactKind.Repass);
                 var solvedThrough = hit is null ? int.MaxValue : pairAt[touchedAt].A;
                 foreach (var (pi, body) in spawnCleared)
                 {
@@ -1396,6 +1396,36 @@ public sealed partial class BoxingGame
                 StepProfile.End(StepProfile.Slot.Bridges, bridgesStart);
             }
         }
+    }
+
+    /// <summary>計測のための、組の列の種類（握った本人の体・相手の体の最初の掃き・掃き直し・武器どうし）。結果には響かない。</summary>
+    private enum ContactKind { Self, Other, Repass, Clash }
+
+    /// <summary>
+    /// 2026-12-01（性能の調べ。結果を変えない）: <see cref="VoxelContact.ResolveFirst"/> を、組の種類ごとに時間・呼び出し・近い掃きを数えて呼ぶ。
+    /// 計測を切っていれば、ただの <c>ResolveFirst</c>（docs/plans/WEAPON_FRAME_BUDGET_PLAN.md 案 0）。
+    /// </summary>
+    private static (int Index, VoxelContactResult? Result) ResolveFirstProfiled(List<VoxelContact.Pair> pairs, ContactKind kind)
+    {
+        if (!StepProfile.Enabled)
+        {
+            return VoxelContact.ResolveFirst(pairs, 0);
+        }
+
+        var near = StepProfile.CountOf(StepProfile.Counter.NearSweeps);
+        var start = StepProfile.Begin();
+        var result = VoxelContact.ResolveFirst(pairs, 0);
+        var (slot, nearCounter, callCounter) = kind switch
+        {
+            ContactKind.Self => (StepProfile.Slot.ContactSelf, StepProfile.Counter.NearSweepsSelf, StepProfile.Counter.CallsSelf),
+            ContactKind.Other => (StepProfile.Slot.ContactOther, StepProfile.Counter.NearSweepsOther, StepProfile.Counter.CallsOther),
+            ContactKind.Repass => (StepProfile.Slot.ContactRepass, StepProfile.Counter.NearSweepsRepass, StepProfile.Counter.CallsRepass),
+            _ => (StepProfile.Slot.ContactClash, StepProfile.Counter.NearSweepsClash, StepProfile.Counter.CallsClash),
+        };
+        StepProfile.End(slot, start);
+        StepProfile.Count(nearCounter, StepProfile.CountOf(StepProfile.Counter.NearSweeps) - near);
+        StepProfile.Count(callCounter, 1);
+        return result;
     }
 
     private static bool UsesBladeSweep(WeaponKind kind) => !Weapon.IsWorn(kind) || kind == WeaponKind.SickleClaw;

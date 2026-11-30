@@ -18,7 +18,7 @@ internal static class SimplifyCommand
     private sealed record Variant(string Name, float Hz, float Sample, int Passes, bool Bridges, int Stride = 1, bool Self = true);
 
     private sealed record Result(string Variant, string Scene, int Seed, double MeanMs, double P95Ms, double MaxMs, int Frames, int FistHits, int WeaponHits,
-        int Removed, int Severs, int Breaks, int Deaths, int Eliminations, int Blowups, bool Finished);
+        int Removed, int Severs, int Breaks, int Deaths, int Eliminations, int Blowups, bool Finished, double P99Ms = 0, double OverBudget = 0);
 
     public static int Run(Options o)
     {
@@ -115,8 +115,10 @@ internal static class SimplifyCommand
         }
 
         times.Sort();
+        // 16.7 ms 超の割合 [%]（1 フレーム = Step(1/60)。予算を超えたフレームの割合: docs/plans/WEAPON_FRAME_BUDGET_PLAN.md）。
+        var over = times.Count(t => t > 1000.0 / 60.0) * 100.0 / times.Count;
         return new Result(v.Name, scene, seed, times.Average(), times[(int)(0.95 * (times.Count - 1))], times[^1], times.Count, fist, weapon, removed, severs, breaks,
-            game.AllFighters.Count(f => f.IsDead), game.Eliminations.Count, blowups, game.MatchOver);
+            game.AllFighters.Count(f => f.IsDead), game.Eliminations.Count, blowups, game.MatchOver, times[(int)(0.99 * (times.Count - 1))], over);
     }
 
     private static string Report(List<Result> runs, List<Variant> variants, IReadOnlyList<string> scenes, List<int> seeds, float seconds, int parallel)
@@ -131,8 +133,8 @@ internal static class SimplifyCommand
         {
             sb.AppendLine(inv, $"### {scene}");
             sb.AppendLine();
-            sb.AppendLine("| 案 | hz | 標本 | 掃き直し | つなぎ | 間引き | 自分 | ms/フレーム | p95 | 拳の打撃 | 武器の打撃 | 削れたセル | 切断 | 骨折 | 死 | 脱落 | 暴れ | 決着 |");
-            sb.AppendLine("|---|---:|---:|---:|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+            sb.AppendLine("| 案 | hz | 標本 | 掃き直し | つなぎ | 間引き | 自分 | ms/フレーム | p95 | p99 | 最大 | 16.7 ms 超 [%] | 拳の打撃 | 武器の打撃 | 削れたセル | 切断 | 骨折 | 死 | 脱落 | 暴れ | 決着 |");
+            sb.AppendLine("|---|---:|---:|---:|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
             var baseRuns = runs.Where(r => r.Scene == scene && r.Variant == variants[0].Name).ToList();
             double Mean(IEnumerable<Result> set, Func<Result, double> f) => set.Any() ? set.Average(f) : 0;
             string Cell(List<Result> set, Func<Result, double> f, string format)
@@ -146,7 +148,7 @@ internal static class SimplifyCommand
             foreach (var v in variants)
             {
                 var set = runs.Where(r => r.Scene == scene && r.Variant == v.Name).ToList();
-                sb.AppendLine(inv, $"| {v.Name} | {v.Hz:0} | {v.Sample:0.##} | {v.Passes} | {(v.Bridges ? "あり" : "なし")} | {v.Stride} | {(v.Self ? "あり" : "なし")} | {Cell(set, r => r.MeanMs, "F2")} | {Cell(set, r => r.P95Ms, "F1")} | {Cell(set, r => r.FistHits, "F1")} | {Cell(set, r => r.WeaponHits, "F1")} | {Cell(set, r => r.Removed, "F0")} | {Cell(set, r => r.Severs, "F1")} | {Cell(set, r => r.Breaks, "F1")} | {Mean(set, r => r.Deaths):F1} | {Mean(set, r => r.Eliminations):F1} | {set.Sum(r => r.Blowups)} | {set.Count(r => r.Finished)}/{set.Count} |");
+                sb.AppendLine(inv, $"| {v.Name} | {v.Hz:0} | {v.Sample:0.##} | {v.Passes} | {(v.Bridges ? "あり" : "なし")} | {v.Stride} | {(v.Self ? "あり" : "なし")} | {Cell(set, r => r.MeanMs, "F2")} | {Cell(set, r => r.P95Ms, "F1")} | {Cell(set, r => r.P99Ms, "F1")} | {Cell(set, r => r.MaxMs, "F1")} | {Mean(set, r => r.OverBudget):F1} | {Cell(set, r => r.FistHits, "F1")} | {Cell(set, r => r.WeaponHits, "F1")} | {Cell(set, r => r.Removed, "F0")} | {Cell(set, r => r.Severs, "F1")} | {Cell(set, r => r.Breaks, "F1")} | {Mean(set, r => r.Deaths):F1} | {Mean(set, r => r.Eliminations):F1} | {set.Sum(r => r.Blowups)} | {set.Count(r => r.Finished)}/{set.Count} |");
             }
 
             sb.AppendLine();

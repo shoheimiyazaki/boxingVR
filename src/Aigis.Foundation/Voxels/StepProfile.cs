@@ -143,6 +143,14 @@ public static class StepProfile
         KernelPrepareMiss,
         /// <summary>KernelBlow のうち、触れなかった掃き（外れ）の分。</summary>
         KernelBlowMiss,
+        /// <summary>Weapons のうち、握った本人の体との組の列を解く時間（<c>ResolveFirst</c> の呼び出しの合計。WeaponClash・相手の体・掃き直しとは別）。</summary>
+        ContactSelf,
+        /// <summary>Weapons のうち、相手の体（最初の掃き）との組の列を解く時間。</summary>
+        ContactOther,
+        /// <summary>Weapons のうち、掃き直し（2 回目以降。相手の体だけ）の組の列を解く時間。</summary>
+        ContactRepass,
+        /// <summary>WeaponClash のうち、武器どうしの組の列を解く時間。</summary>
+        ContactClash,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>
@@ -281,6 +289,22 @@ public static class StepProfile
         DistanceRebuildCells,
         /// <summary>Overlaps で、距離場の下限で飛ばした塊の数の和（その標本で調べずに済んだ塊。時間で飛ばした分を含む）。</summary>
         ChunksCleared,
+        /// <summary>NearSweeps のうち、握った本人の体との組の分（<see cref="Slot.ContactSelf"/> の呼び出しで増えた分）。</summary>
+        NearSweepsSelf,
+        /// <summary>NearSweeps のうち、相手の体（最初の掃き）との組の分。</summary>
+        NearSweepsOther,
+        /// <summary>NearSweeps のうち、掃き直し（2 回目以降）の分。</summary>
+        NearSweepsRepass,
+        /// <summary>NearSweeps のうち、武器どうしの組の分。</summary>
+        NearSweepsClash,
+        /// <summary>握った本人の体との組の列を解いた回数（<c>ResolveFirst</c> の呼び出し）。</summary>
+        CallsSelf,
+        /// <summary>相手の体（最初の掃き）との組の列を解いた回数。</summary>
+        CallsOther,
+        /// <summary>掃き直しの組の列を解いた回数。</summary>
+        CallsRepass,
+        /// <summary>武器どうしの組の列を解いた回数。</summary>
+        CallsClash,
     }
 
     /// <summary>量を数える。</summary>

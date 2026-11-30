@@ -1804,7 +1804,7 @@ public static class VoxelContact
             float[]? poses = null;
             while (true)
             {
-                var prepareStart = StepProfile.Begin();
+                var prepareStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var pair = KernelPair(out var holdViews);
                 var (candidateViews, brickViews, brickShared) = SetupViewsOf();
                 var views = new PairKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>, GrowKView<int>>
@@ -1835,7 +1835,7 @@ public static class VoxelContact
                 views.V.R.Pose = new ArrayKView<float>(poses);
                 StepProfile.End(StepProfile.Slot.KernelPose, poseStart);
                 KernelCapture?.Invoke(blow, views.V);
-                var blowStart = StepProfile.Begin();
+                var blowStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 o.Blow = RunKernel.Blow(blow, ref views.V, default(CpuGroup));
                 var blowTicks = blowStart == 0 ? 0 : System.Diagnostics.Stopwatch.GetTimestamp() - blowStart;
                 StepProfile.Add(StepProfile.Slot.KernelBlow, blowTicks);

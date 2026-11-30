@@ -37,6 +37,8 @@ internal static class PerfCommand
         var frames = (int)MathF.Round(seconds / Dt);
         // 参照の道（近道なし。答えはビット単位で同じ。掃きの内訳の枠 RunScan・RunFront・RunOverlaps・RunHold・RunPatch・RunCrush が出る）。
         Aigis.Physics.Voxels.VoxelContact.ReferencePath = o.Get("reference") is "1" or "true";
+        // 2026-12-01: 握った刃が自分の体に当たる判定を切る（`--self 0`。天井の測り用。試合の結果は変わる: docs/PERFORMANCE.md §7）。
+        _hitHolder = o.Get("self") is not ("0" or "false");
 
         // 暖機（JIT）。
         using (var warm = Create(scene, 100))
@@ -143,7 +145,16 @@ internal static class PerfCommand
         return check && !plain.SequenceEqual(sums) ? 1 : 0;
     }
 
-    internal static BoxingGame Create(string scene, int seed) => scene switch
+    private static bool _hitHolder = true;
+
+    internal static BoxingGame Create(string scene, int seed)
+    {
+        var game = CreateScene(scene, seed);
+        game.WeaponsHitHolder = _hitHolder;
+        return game;
+    }
+
+    private static BoxingGame CreateScene(string scene, int seed) => scene switch
     {
         "fist" => new BoxingGame(seed: seed, corners: BoxingCorners.Default with
         {
@@ -197,11 +208,12 @@ internal static class PerfCommand
         sb.AppendLine(inv, $"| 飛んでいる破片の数（描画の粒） | {debris.Average():F0} | {Pct(debris.Select(d => (double)d).ToList(), 0.5):F0} | {Pct(debris.Select(d => (double)d).ToList(), 0.95):F0} | {Pct(debris.Select(d => (double)d).ToList(), 0.99):F0} | {debris[^1]} | | |");
         sb.AppendLine();
         var heavy = samples.OrderByDescending(s => s.Total).Take(Math.Max(1, samples.Count / 100)).ToList();
+        var heavy24 = samples.OrderByDescending(s => s.Total).Take(Math.Min(HeavyTop, samples.Count)).ToList();
         sb.AppendLine("処理ごと（ms/フレーム。字下げは外側の枠に含まれる内訳。「重い 1%」は合計の重い上位 1% のフレームの平均）:");
         sb.AppendLine();
         var alloc = samples.Any(s => s.Allocs.Any(a => a > 0));
-        sb.AppendLine("| 処理 | 平均 | 割合 | 重い 1% の平均 | 最大 |" + (alloc ? " 割り当て [KB/フレーム] |" : string.Empty));
-        sb.AppendLine("|---|---:|---:|---:|---:|" + (alloc ? "---:|" : string.Empty));
+        sb.AppendLine("| 処理 | 平均 | 割合 | 重い 1% の平均 | 重い上位 24 の平均 | 最大 |" + (alloc ? " 割り当て [KB/フレーム] |" : string.Empty));
+        sb.AppendLine("|---|---:|---:|---:|---:|---:|" + (alloc ? "---:|" : string.Empty));
         var mean = totals.Average();
         foreach (var slot in Order(slots))
         {
@@ -215,12 +227,13 @@ internal static class PerfCommand
 
             var indent = TopLevel.Contains(slot) ? string.Empty : "　";
             var allocText = alloc ? string.Create(inv, $" {samples.Average(s => s.Allocs[k]) / 1024.0:F1} |") : string.Empty;
-            sb.AppendLine(inv, $"| {indent}{slot} | {avg:F3} | {avg * 100 / mean:F1}% | {heavy.Average(s => s.Slots[k]):F2} | {max:F2} |{allocText}");
+            sb.AppendLine(inv, $"| {indent}{slot} | {avg:F3} | {avg * 100 / mean:F1}% | {heavy.Average(s => s.Slots[k]):F2} | {heavy24.Average(s => s.Slots[k]):F2} | {max:F2} |{allocText}");
         }
 
         var accounted = samples.Average(s => TopLevel.Sum(t => s.Slots[(int)t]));
-        sb.AppendLine(inv, $"| （枠の外） | {mean - accounted:F3} | {(mean - accounted) * 100 / mean:F1}% | | |");
+        sb.AppendLine(inv, $"| （枠の外） | {mean - accounted:F3} | {(mean - accounted) * 100 / mean:F1}% | | | |");
         sb.AppendLine();
+        sb.AppendLine(ContactKindTable(samples, heavy24));
         sb.AppendLine("数（フレームあたりの平均 / 重い 1% の平均）: " + string.Join("、", Enum.GetValues<StepProfile.Counter>().Select(c =>
             string.Create(inv, $"{c} {samples.Average(s => s.Counts[(int)c]):F0} / {heavy.Average(s => s.Counts[(int)c]):F0}"))));
         sb.AppendLine();
@@ -253,6 +266,42 @@ internal static class PerfCommand
         return sb.ToString();
     }
 
+    /// <summary>重いフレームとして取る数（上位 N。種や秒数が違っても同じ数で比べる）。</summary>
+    private const int HeavyTop = 24;
+
+    /// <summary>
+    /// 組の種類（握った本人の体・相手の体の最初の掃き・掃き直し・武器どうし）ごとの、解いた回数・近い掃きの数・時間
+    /// （全体 = 1 フレームの平均、上位 24 = 重い上位 24 フレームの平均。docs/plans/WEAPON_FRAME_BUDGET_PLAN.md 案 0）。
+    /// </summary>
+    private static string ContactKindTable(List<Frame> samples, List<Frame> heavy24)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var kinds = new (string Name, StepProfile.Slot Slot, StepProfile.Counter Near, StepProfile.Counter Calls)[]
+        {
+            ("握った本人の体（自傷）", StepProfile.Slot.ContactSelf, StepProfile.Counter.NearSweepsSelf, StepProfile.Counter.CallsSelf),
+            ("相手の体（最初の掃き）", StepProfile.Slot.ContactOther, StepProfile.Counter.NearSweepsOther, StepProfile.Counter.CallsOther),
+            ("掃き直し（2 回目以降）", StepProfile.Slot.ContactRepass, StepProfile.Counter.NearSweepsRepass, StepProfile.Counter.CallsRepass),
+            ("武器どうし", StepProfile.Slot.ContactClash, StepProfile.Counter.NearSweepsClash, StepProfile.Counter.CallsClash),
+        };
+        double Avg(List<Frame> f, Func<Frame, double> v) => f.Count == 0 ? 0 : f.Average(v);
+        var sb = new StringBuilder();
+        sb.AppendLine("組の種類ごとの内訳（フレームあたりの平均。列の「全体」は全フレーム、「上位 24」は重い上位 24 フレーム。時間は `ResolveFirst` の呼び出しの合計で、候補セル・走査・削りを含む）:");
+        sb.AppendLine();
+        sb.AppendLine("| 組の種類 | 呼び出し 全体 / 上位 24 | 近い掃き 全体 / 上位 24 | 近い掃きの割合 上位 24 | 時間 [ms] 全体 / 上位 24 | 時間の割合 上位 24 |");
+        sb.AppendLine("|---|---:|---:|---:|---:|---:|");
+        var nearTotal = kinds.Sum(k => Avg(heavy24, f => f.Counts[(int)k.Near]));
+        var msTotal = kinds.Sum(k => Avg(heavy24, f => f.Slots[(int)k.Slot]));
+        foreach (var k in kinds)
+        {
+            var (callsAll, callsHeavy) = (Avg(samples, f => f.Counts[(int)k.Calls]), Avg(heavy24, f => f.Counts[(int)k.Calls]));
+            var (nearAll, nearHeavy) = (Avg(samples, f => f.Counts[(int)k.Near]), Avg(heavy24, f => f.Counts[(int)k.Near]));
+            var (msAll, msHeavy) = (Avg(samples, f => f.Slots[(int)k.Slot]), Avg(heavy24, f => f.Slots[(int)k.Slot]));
+            sb.AppendLine(inv, $"| {k.Name} | {callsAll:F1} / {callsHeavy:F1} | {nearAll:F1} / {nearHeavy:F1} | {(nearTotal > 0 ? nearHeavy * 100 / nearTotal : 0):F0}% | {msAll:F3} / {msHeavy:F2} | {(msTotal > 0 ? msHeavy * 100 / msTotal : 0):F0}% |");
+        }
+
+        return sb.ToString();
+    }
+
     /// <summary>外側の枠の後に、その内訳を並べる（枠の名前の順は StepProfile の宣言順）。</summary>
     private static IEnumerable<StepProfile.Slot> Order(StepProfile.Slot[] slots)
     {
@@ -260,7 +309,7 @@ internal static class PerfCommand
         {
             [StepProfile.Slot.Control] = [StepProfile.Slot.Perception, StepProfile.Slot.BotRead, StepProfile.Slot.BotPerceive, StepProfile.Slot.BotRead2, StepProfile.Slot.BotChoose, StepProfile.Slot.BotExecute, StepProfile.Slot.DriveFighter, StepProfile.Slot.ApplyControl, StepProfile.Slot.FighterStamina, StepProfile.Slot.FighterStanding, StepProfile.Slot.FighterDown, StepProfile.Slot.ControlTail],
             [StepProfile.Slot.PreBepu] = [StepProfile.Slot.Remember],
-            [StepProfile.Slot.Weapons] = [StepProfile.Slot.MayTouch, StepProfile.Slot.SweepSetup, StepProfile.Slot.SetupRelative, StepProfile.Slot.SetupFar, StepProfile.Slot.SetupCandidates, StepProfile.Slot.SweepRun, StepProfile.Slot.RunScan, StepProfile.Slot.RunFront, StepProfile.Slot.RunOverlaps, StepProfile.Slot.RunPatch, StepProfile.Slot.RunHold, StepProfile.Slot.RunCrush, StepProfile.Slot.RunCut, StepProfile.Slot.RunSeparate, StepProfile.Slot.RunMass, StepProfile.Slot.Snap, StepProfile.Slot.SnapStiffness, StepProfile.Slot.SnapFind, StepProfile.Slot.SnapSplit, StepProfile.Slot.Bend, StepProfile.Slot.Cut, StepProfile.Slot.Debris, StepProfile.Slot.WeaponClash, StepProfile.Slot.ClashAfter, StepProfile.Slot.ClashPush, StepProfile.Slot.Bridges, StepProfile.Slot.BridgeRefresh],
+            [StepProfile.Slot.Weapons] = [StepProfile.Slot.MayTouch, StepProfile.Slot.SweepSetup, StepProfile.Slot.SetupRelative, StepProfile.Slot.SetupFar, StepProfile.Slot.SetupCandidates, StepProfile.Slot.SweepRun, StepProfile.Slot.RunScan, StepProfile.Slot.RunFront, StepProfile.Slot.RunOverlaps, StepProfile.Slot.RunPatch, StepProfile.Slot.RunHold, StepProfile.Slot.RunCrush, StepProfile.Slot.RunCut, StepProfile.Slot.RunSeparate, StepProfile.Slot.RunMass, StepProfile.Slot.Snap, StepProfile.Slot.SnapStiffness, StepProfile.Slot.SnapFind, StepProfile.Slot.SnapSplit, StepProfile.Slot.Bend, StepProfile.Slot.Cut, StepProfile.Slot.Debris, StepProfile.Slot.WeaponClash, StepProfile.Slot.ClashAfter, StepProfile.Slot.ClashPush, StepProfile.Slot.ContactSelf, StepProfile.Slot.ContactOther, StepProfile.Slot.ContactRepass, StepProfile.Slot.ContactClash, StepProfile.Slot.Bridges, StepProfile.Slot.BridgeRefresh],
             [StepProfile.Slot.PostStep] = [StepProfile.Slot.PostDebris, StepProfile.Slot.PostWounds, StepProfile.Slot.PostSwings, StepProfile.Slot.PostRound],
         };
         var listed = new HashSet<StepProfile.Slot>();

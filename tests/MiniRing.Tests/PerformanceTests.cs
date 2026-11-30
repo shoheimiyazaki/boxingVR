@@ -176,4 +176,47 @@ public sealed class PerformanceTests
 
         Assert.AreEqual(Run(profile: false), Run(profile: true));
     }
+
+    /// <summary>
+    /// 組の種類ごとの数（自分の体・相手の体・掃き直し・武器どうし。docs/plans/WEAPON_FRAME_BUDGET_PLAN.md 案 0）は、近い掃きの全体を分けたもの:
+    /// 種類ごとの和は全体を超えず（蹴り・肘・つなぎの分は別）、どの種類も呼び出しの数を持つ。
+    /// </summary>
+    [TestMethod]
+    public void ContactKindCounts_PartitionTheNearSweeps()
+    {
+        var corners = BoxingCorners.Default with
+        {
+            Player = SwordBot.Basic, Cpu = SwordBot.Basic,
+            PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana,
+            PlayerTwoHanded = true, CpuTwoHanded = true,
+        };
+        using var game = new BoxingGame(seed: 3, corners: corners);
+        var kindNear = 0L;
+        var near = 0L;
+        var calls = new long[4];
+        StepProfile.Enabled = true;
+        try
+        {
+            for (var i = 0; i < 240; i++)
+            {
+                StepProfile.Reset();
+                game.Step(default, 1f / 60f);
+                near += StepProfile.CountOf(StepProfile.Counter.NearSweeps);
+                kindNear += StepProfile.CountOf(StepProfile.Counter.NearSweepsSelf) + StepProfile.CountOf(StepProfile.Counter.NearSweepsOther)
+                    + StepProfile.CountOf(StepProfile.Counter.NearSweepsRepass) + StepProfile.CountOf(StepProfile.Counter.NearSweepsClash);
+                calls[0] += StepProfile.CountOf(StepProfile.Counter.CallsSelf);
+                calls[1] += StepProfile.CountOf(StepProfile.Counter.CallsOther);
+                calls[2] += StepProfile.CountOf(StepProfile.Counter.CallsRepass);
+                calls[3] += StepProfile.CountOf(StepProfile.Counter.CallsClash);
+            }
+        }
+        finally
+        {
+            StepProfile.Enabled = false;
+        }
+
+        Assert.IsTrue(near > 0, "the katana match has near sweeps");
+        Assert.IsTrue(kindNear <= near, $"the kinds' near sweeps ({kindNear}) never exceed the total ({near})");
+        Assert.IsTrue(calls[0] > 0 && calls[1] > 0 && calls[3] > 0, $"self/other/clash pair lists are solved (calls {string.Join(",", calls)})");
+    }
 }
