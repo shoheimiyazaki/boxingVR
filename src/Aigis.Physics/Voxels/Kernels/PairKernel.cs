@@ -126,6 +126,54 @@ public static class PairKernel
         public void Take(int p, out Pair pair, out Views<TI, TF, TB, TV, TU, TE> views);
     }
 
+    /// <summary>
+    /// Diagnostic only (MINIRING_GPU_TRACE=2): the first <paramref name="upTo"/> pairs' candidate search (mode 1) or candidate search and bricks
+    /// (mode 2), nothing else, to time what the contact's set-up costs on the device apart from the blow. It writes scratch only; the answer is
+    /// returned so the work is not optimised away.
+    /// </summary>
+    public static int Phases<TS, TI, TF, TB, TV, TU, TE, TG>(ref TS source, int mode, int upTo, TG g)
+        where TS : struct, ISource<TI, TF, TB, TV, TU, TE>
+        where TI : struct, IKView<int>
+        where TF : struct, IKView<float>
+        where TB : struct, IKView<byte>
+        where TV : struct, IKView<KVec3>
+        where TU : struct, IKView<ulong>
+        where TE : struct, IKView<int>
+        where TG : struct, IKGroup
+    {
+        var total = 0;
+        var count = Math.Min(source.Count, upTo);
+        for (var p = 0; p < count; p++)
+        {
+            source.Take(p, out var pair, out var views);
+            if (pair.Far != 0 || mode == 0)
+            {
+                continue;
+            }
+
+            if (mode >= 3)
+            {
+                var o = Prepare(pair, ref views, out var blow, g);
+                if (o.Candidates > 0)
+                {
+                    blow.Diag = mode <= 5 ? mode - 2 : mode; // 3: to the scan's end, 4: to the heightfield's, 5: through the first sample's give and patch, 6: through the face's normal, 7: through the reach box
+                    total += RunKernel.Blow(blow, ref views.V, g).First;
+                }
+
+                continue;
+            }
+
+            var found = SetupKernel.Candidates(pair.Candidates, ref views.C, g);
+            total += found.Count;
+            if (mode >= 2 && found.Count > 0)
+            {
+                total += SetupKernel.Bricks(pair.Blow.Probe, found.Count, ref views.B, ref views.BrickShared, g);
+            }
+        }
+
+        return total;
+    }
+
     /// <summary>What <see cref="Run"/> found: the first pair that did not miss (−1: none) and its outcome, and the misses' counts before it (the step
     /// profile's: near pairs, candidates, scanned samples, chunks skipped and tested).</summary>
     public struct Found

@@ -427,15 +427,22 @@ public static class SetupKernel
         where TG : struct, IKGroup
     {
         var (bx, by) = ((probe.Dx + CandidateBrick - 1) / CandidateBrick, (probe.Dy + CandidateBrick - 1) / CandidateBrick);
+
+        // Each slot's lattice brick: independent of the others, so the group does them (the divisions are what thread 0's walk below would wait on).
+        for (var s = g.Id; s < count; s += g.Size)
+        {
+            var (x, y, z) = Coordinates(probe, v.CellIndex[s]);
+            v.IdOfSlot[s] = (x / CandidateBrick) + (bx * ((y / CandidateBrick) + (by * (z / CandidateBrick))));
+        }
+
+        g.Barrier();
         if (g.Id == 0)
         {
             // Count the cells of each brick, and number the bricks in the order they first appear.
             var used = 0;
             for (var s = 0; s < count; s++)
             {
-                var (x, y, z) = Coordinates(probe, v.CellIndex[s]);
-                var id = (x / CandidateBrick) + (bx * ((y / CandidateBrick) + (by * (z / CandidateBrick))));
-                v.IdOfSlot[s] = id;
+                var id = v.IdOfSlot[s];
                 var had = v.CountById[id];
                 v.CountById[id] = had + 1;
                 if (had == 0)

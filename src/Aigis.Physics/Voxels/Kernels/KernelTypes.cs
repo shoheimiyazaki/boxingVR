@@ -39,6 +39,9 @@ public interface IKView<T>
     where T : unmanaged
 {
     public T this[int index] { get; set; }
+
+    /// <summary>The element itself, for an atomic update (<see cref="IKGroup.AtomicMin"/>).</summary>
+    public ref T At(int index);
 }
 
 /// <summary>
@@ -73,6 +76,16 @@ public interface IKGroup
     /// warp shuffles (a thread 0 walking the group's counts in device memory waited on hundreds of dependent reads per call).
     /// </summary>
     public int ExclusiveSum(int value, out int total);
+
+    /// <summary><c>target = min(target, value)</c> as one atomic step: the group's threads may update the same element at once and the result is the
+    /// least of all the values, whatever the order (the GPU's <c>atomicMin</c>; on the CPU's one thread, the plain update).</summary>
+    public void AtomicMin(ref int target, int value);
+
+    /// <summary>The bits of a float (<see cref="BitConverter.SingleToInt32Bits"/>; the kernels' ordered keys are made of them).</summary>
+    public int FloatBits(float value);
+
+    /// <summary>Diagnostic only: the device's cycle counter (0 on the CPU). The trace (MINIRING_GPU_TRACE=2) sums thread 0's differences.</summary>
+    public long Clock();
 }
 
 /// <summary>Four poses of a probe (rotation, translation): a path sampled at its start, middle, end and past the end.</summary>
@@ -103,6 +116,21 @@ public readonly struct CpuGroup : IKGroup
         total = value;
         return 0;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void AtomicMin(ref int target, int value)
+    {
+        if (value < target)
+        {
+            target = value;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int FloatBits(float value) => BitConverter.SingleToInt32Bits(value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public long Clock() => 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi)
@@ -137,6 +165,9 @@ public readonly struct ArrayKView<T>(T[] array) : IKView<T>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set => array[index] = value;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref T At(int index) => ref array[index];
 }
 
 /// <summary>The array behind a <see cref="GrowKView{T}"/> (replaced by a longer one when a write runs past its end).</summary>
@@ -169,6 +200,8 @@ public readonly struct GrowKView<T>(GrowBuffer<T> buffer) : IKView<T>
             buffer.Items[index] = value;
         }
     }
+
+    public ref T At(int index) => ref buffer.Items[index];
 }
 
 /// <summary>Making kernel views.</summary>
@@ -200,6 +233,9 @@ public readonly struct Vector3KView(Vector3[] array) : IKView<KVec3>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set => array[index] = new Vector3(value.X, value.Y, value.Z);
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref KVec3 At(int index) => ref Unsafe.As<Vector3, KVec3>(ref array[index]);
 }
 
 /// <summary>

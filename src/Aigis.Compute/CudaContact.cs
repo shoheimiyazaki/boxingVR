@@ -19,6 +19,9 @@ public readonly struct GpuView<T>(ArrayView<T> view) : IKView<T>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set => view[index] = value;
     }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public ref T At(int index) => ref view[index];
 }
 
 /// <summary>ILGPU's work group as a kernel group.</summary>
@@ -37,6 +40,18 @@ public readonly struct GpuGroup : IKGroup
     }
 
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void AtomicMin(ref int target, int value) => Atomic.Min(ref target, value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int FloatBits(float value) => unchecked((int)Interop.FloatAsInt(value));
+
+    public long Clock()
+    {
+        CudaAsm.Emit("mov.u64 %0, %%clock64;", out long t);
+        return t;
+    }
 
     /// <summary>Warp shuffles within each warp, then the warps' sums through shared memory (a group of up to 32 warps).</summary>
     public int ExclusiveSum(int value, out int total)
@@ -453,6 +468,8 @@ public sealed class CudaContact : IDisposable
             Front = up.Up(views.Front.Array),
             Material = up.Up(views.Material.Array),
             Counts = up.Up(views.Counts.Array),
+            KeyDepth = up.Up(new int[bins]),
+            KeyCell = up.Up(new int[bins]),
         };
         using var result = _accelerator.Allocate1D<int>(1);
         _front(_accelerator.DefaultStream, new KernelConfig(1, GroupSize), shape, field, brokenMark, shortcuts, gpu, result.View);

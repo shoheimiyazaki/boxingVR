@@ -72,6 +72,12 @@ public sealed class RunKernelTests
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
 
+        public void AtomicMin(ref int target, int value) => GroupScan.AtomicMin(ref target, value);
+
+        public int FloatBits(float value) => BitConverter.SingleToInt32Bits(value);
+
+        public long Clock() => 0;
+
         public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
     }
 
@@ -217,9 +223,20 @@ public sealed class RunKernelTests
         "v.R.ProbeHealth", "v.R.ProbeStain", "v.R.FieldHealth", "v.R.FieldStain", "v.R.Events",
     ];
 
+    /// <summary>The result without its cycle counts (the device's clock: a measurement of the run, not of the blow; the CPU's are 0).</summary>
+    private static RunKernel.BlowResult WithoutTiming(RunKernel.BlowResult r)
+    {
+        var run = r.Run;
+        (run.CycOverlap, run.CycGive, run.CycPatch, run.CycStep, run.CycFinish) = (0, 0, 0, 0, 0);
+        r.Run = run;
+        return r;
+    }
+
     /// <summary>The same result and, bit for bit, the same cells and edits after the blow (<see cref="Outputs"/>).</summary>
     internal static void AssertSame(RunKernel.BlowResult expected, RunKernel.BlowResult actual, in CpuViews expectedViews, in CpuViews actualViews, string what)
     {
+        expected = WithoutTiming(expected);
+        actual = WithoutTiming(actual);
         var e = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref expected, 1)).ToArray();
         var a = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref actual, 1)).ToArray();
         CollectionAssert.AreEqual(e, a, $"{what}: result (kind {expected.Kind} / {actual.Kind}, stopped {expected.Run.StoppedAt} / {actual.Run.StoppedAt}, edits {expected.Run.EventCount} / {actual.Run.EventCount})");

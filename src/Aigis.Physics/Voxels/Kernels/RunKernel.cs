@@ -51,6 +51,10 @@ public static class RunKernel
         /// <summary>The first touching sample, the last sample, and how many overlaps the first one has (already in the hit arrays).</summary>
         public int First, Samples, FirstCount;
 
+        /// <summary>Diagnostic only (<see cref="PairKernel.Phases{TS,TI,TF,TB,TV,TU,TE,TG}"/>, MINIRING_GPU_TRACE=2): 0 runs the blow; 1 stops after the scan, 2 after the
+        /// heightfield, 3 after the first sample's give and patch (before anything is cut). Never set on the real path.</summary>
+        public int Diag;
+
         /// <summary>The first unused stamps: positions (the first sample's own), probe-front leads, bin marks (5 per sample), cut and crush marks (one per sample, and 2).</summary>
         public int StampBase, LeadMarkBase, BinMarkBase, CutMarkBase;
 
@@ -123,6 +127,10 @@ public static class RunKernel
         public int StoppedAt, FaceProbe, FaceField, HeldCount, EventCount, HasImpulse, HasShift, Crushing;
         public float Left, PeakPressure, PeakForce, HeldForce;
         public KVec3 Impulse, Shift;
+
+        /// <summary>Diagnostic only (0 on the CPU): thread 0's cycles in the blow's overlaps, give, patch, step and finish, and the samples it ran.</summary>
+        public long CycOverlap, CycGive, CycPatch, CycStep, CycFinish;
+        public int RunSamples;
     }
 
     /// <summary>The views beyond the overlap, patch and hold kernels' own.</summary>
@@ -278,6 +286,10 @@ public static class RunKernel
         }
 
         b.First = first;
+        if (c.Diag == 1)
+        {
+            return b;
+        }
 
         // The field's face where they touch and the commonest materials there (thread 0: marks and counts).
         var hold = c.Hold;
@@ -297,6 +309,10 @@ public static class RunKernel
         var faceProbe = (int)v.R.State[StateFaces];
         var faceField = (int)v.R.State[StateFaces + 1];
         g.Barrier();
+        if (c.Diag == 6)
+        {
+            return b;
+        }
 
         // The contact in the world and how fast they come together (every thread: reads only).
         var sum = new KVec3(0f, 0f, 0f);
@@ -351,6 +367,10 @@ public static class RunKernel
         var reachLo = new KVec3(v.R.State[StateReach], v.R.State[StateReach + 1], v.R.State[StateReach + 2]);
         var reachHi = new KVec3(v.R.State[StateReach + 3], v.R.State[StateReach + 4], v.R.State[StateReach + 5]);
         g.Barrier();
+        if (c.Diag == 7)
+        {
+            return b;
+        }
         var shape = PatchKernel.Shape(c.Hold.Field, reachLo, reachHi, localAlong, c.Hold.Bin);
         var bins = Math.Max(1, shape.BinCount);
         var counts = (shape.Nu + 1) * (shape.Nw + 1);
@@ -368,10 +388,17 @@ public static class RunKernel
             Front = v.P.Front,
             Material = v.P.FrontMaterial,
             Counts = v.P.Counts,
+            KeyDepth = v.P.FrontKeyDepth,
+            KeyCell = v.P.FrontKeyCell,
         };
         if (PatchKernel.Fill(shape, c.Hold.Field, c.Overlap.BrokenStamp, c.Patch.Shortcuts, ref front, g) != 0)
         {
             b.Kind = BadBin;
+            return b;
+        }
+
+        if (c.Diag == 2)
+        {
             return b;
         }
 
@@ -544,7 +571,9 @@ public static class RunKernel
             else
             {
                 var sample = new OverlapKernel.Sample { Q = PoseQ(ref v.R, k), T = PoseT(ref v.R, k), K = k, Stamp = c.StampBase + (k - c.First) };
+                var tOverlap = g.Clock();
                 count = OverlapKernel.Run(c.Overlap, sample, ref v.O, g).Count;
+                r.CycOverlap += g.Clock() - tOverlap;
             }
 
             if (count == 0)
@@ -552,7 +581,9 @@ public static class RunKernel
                 continue;
             }
 
+            r.RunSamples++;
             hold.Count = count;
+            var tGive = g.Clock();
             if (g.Id == 0)
             {
                 v.R.State[StateGive] = HoldKernel.Give(hold, ref v.H);
@@ -561,6 +592,7 @@ public static class RunKernel
             g.Barrier();
             var give = v.R.State[StateGive];
             g.Barrier();
+            r.CycGive += g.Clock() - tGive;
             var patchSample = new PatchKernel.PatchSample
             {
                 Q = PoseQ(ref v.R, k),
@@ -569,7 +601,15 @@ public static class RunKernel
                 Give = give,
                 LeadMark = c.LeadMarkBase + (k - c.First),
             };
+            var tPatch = g.Clock();
             var bins = PatchKernel.Patch(c.Patch, patchSample, ref v.P, g);
+            r.CycPatch += g.Clock() - tPatch;
+            if (c.Diag == 3)
+            {
+                return r;
+            }
+
+            var tStep = g.Clock();
             if (g.Id == 0)
             {
                 var stop = Step(c, ref v, ref r, ref hold, k, count, give, bins, ref binMark, ref cutMark, ref heldGive);
@@ -579,18 +619,21 @@ public static class RunKernel
             g.Barrier();
             var stopped = v.R.State[StateStop] != 0f;
             g.Barrier();
+            r.CycStep += g.Clock() - tStep;
             if (stopped)
             {
                 break;
             }
         }
 
+        var tFinish = g.Clock();
         if (g.Id == 0)
         {
             Finish(c, ref v, ref r, heldGive, cutMark);
         }
 
         g.Barrier();
+        r.CycFinish += g.Clock() - tFinish;
         return r;
     }
 

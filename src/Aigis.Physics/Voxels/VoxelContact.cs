@@ -2223,6 +2223,8 @@ public static class VoxelContact
                 Front = new(buffers.Front),
                 FrontMaterial = new(buffers.Material),
                 Counts = new(buffers.Counts),
+                FrontKeyDepth = new(buffers.FrontKeyDepth),
+                FrontKeyCell = new(buffers.FrontKeyCell),
                 Lead = new(buffers.Lead),
                 LeadMaterial = new(buffers.LeadMaterial),
                 LeadStamp = new(buffers.LeadStamp),
@@ -3050,6 +3052,10 @@ public static class VoxelContact
             public float[] Front = new float[256];
             public byte[] Material = new byte[256];
             public int[] Counts = new int[1024];
+
+            /// <summary>The heightfield's scratch for a group of more than one thread (the tests' groups, the device's: <see cref="PatchKernel.FrontViews{TI,TF,TB}.KeyDepth"/>); the one thread's fill does not touch them.</summary>
+            public int[] FrontKeyDepth = new int[256];
+            public int[] FrontKeyCell = new int[256];
             public float[] Lead = new float[256];
             public byte[] LeadMaterial = new byte[256];
             public int[] LeadStamp = new int[256];
@@ -3073,6 +3079,7 @@ public static class VoxelContact
                 {
                     var length = Math.Max(bins, 2 * Front.Length);
                     (Front, Material) = (new float[length], new byte[length]);
+                    (FrontKeyDepth, FrontKeyCell) = (new int[length], new int[length]);
                 }
 
                 if (Counts.Length < counts)

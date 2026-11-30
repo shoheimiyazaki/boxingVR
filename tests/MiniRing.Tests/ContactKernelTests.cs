@@ -359,6 +359,8 @@ public sealed class ContactKernelTests
             Front = new(front),
             Material = new(frontMaterial),
             Counts = new(counts),
+            KeyDepth = new(new int[Math.Max(1, bins)]),
+            KeyCell = new(new int[Math.Max(1, bins)]),
         };
         var error = cuda is not null
             ? cuda.RunFront(shape, grid, 9, 1, frontViews)
@@ -424,6 +426,8 @@ public sealed class ContactKernelTests
             Front = new(front),
             FrontMaterial = new(frontMaterial),
             Counts = new(counts),
+            FrontKeyDepth = new(new int[Math.Max(1, bins)]),
+            FrontKeyCell = new(new int[Math.Max(1, bins)]),
             Lead = new(new float[bins]),
             LeadMaterial = new(new byte[bins]),
             LeadStamp = new(new int[bins]),
@@ -689,6 +693,12 @@ public sealed class ContactKernelTests
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
 
+        public void AtomicMin(ref int target, int value) => GroupScan.AtomicMin(ref target, value);
+
+        public int FloatBits(float value) => BitConverter.SingleToInt32Bits(value);
+
+        public long Clock() => 0;
+
         public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
     }
 
@@ -707,6 +717,12 @@ public sealed class ContactKernelTests
         }
 
         public float FusedMultiplyAdd(float a, float b, float c) => MathF.FusedMultiplyAdd(a, b, c);
+
+        public void AtomicMin(ref int target, int value) => GroupScan.AtomicMin(ref target, value);
+
+        public int FloatBits(float value) => BitConverter.SingleToInt32Bits(value);
+
+        public long Clock() => 0;
 
         public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
     }

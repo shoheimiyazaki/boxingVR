@@ -57,6 +57,10 @@ public static class PatchKernel
 
         /// <summary>The summed counts of bins with a cell ((Nu + 1) · (Nw + 1); made only with the shortcuts on).</summary>
         public TI Counts;
+
+        /// <summary>Scratch of a group of more than one thread (at least max(1, <see cref="FrontShape.BinCount"/>) each): per bin the least ordered depth of
+        /// its cells, then the least index among the cells that have it. The one thread's fill does not use them.</summary>
+        public TI KeyDepth, KeyCell;
     }
 
     /// <summary>The heightfield's shape for a blow <paramref name="along"/> through the swept box (<paramref name="reachLo"/>, <paramref name="reachHi"/>, field frame).</summary>
@@ -115,6 +119,11 @@ public static class PatchKernel
     {
         var (id, size) = (g.Id, g.Size);
         var bins = Math.Max(1, s.BinCount);
+        if (size > 1)
+        {
+            return FillByGroup(s, field, brokenMark, shortcuts, ref v, g);
+        }
+
         for (var i = id; i < bins; i += size)
         {
             v.Material[i] = 0;
@@ -174,13 +183,127 @@ public static class PatchKernel
         }
 
         g.Barrier();
-        if (shortcuts != 0 && id == 0)
+        if (shortcuts != 0)
         {
-            SumCounts(s, ref v);
+            SumCounts(s, ref v, g);
         }
 
         g.Barrier();
         return error;
+    }
+
+    /// <summary>
+    /// <see cref="Fill"/> for a group of more than one thread, the same heightfield bit for bit: every field cell in the ranges goes to one thread, and
+    /// a bin's face is the cell with the least depth (the cell loop's first, in index order, on a tie), found by integer atomic minima, which come out
+    /// the same in any order. First the least ordered depth of each bin, then (among the cells that have it) the least cell index; the bin's depth
+    /// and material are then made from that cell by the very expressions the one thread's loop uses. (The loop over all cells in every thread, each
+    /// writing only its own rows, cost the group what one thread pays: ~1 ms a blow on the device.)
+    /// </summary>
+    private static int FillByGroup<TI, TF, TB, TG>(in FrontShape s, in KGrid field, int brokenMark, int shortcuts, ref FrontViews<TI, TF, TB> v, TG g)
+        where TI : struct, IKView<int>
+        where TF : struct, IKView<float>
+        where TB : struct, IKView<byte>
+        where TG : struct, IKGroup
+    {
+        var (id, size) = (g.Id, g.Size);
+        var bins = Math.Max(1, s.BinCount);
+        for (var i = id; i < bins; i += size)
+        {
+            v.Material[i] = 0;
+            v.KeyDepth[i] = int.MaxValue;
+            v.KeyCell[i] = int.MaxValue;
+        }
+
+        g.Barrier();
+        int nx = s.X1 - s.X0, ny = s.Y1 - s.Y0, nz = s.Z1 - s.Z0;
+        var cells = Math.Max(0, nx) * Math.Max(0, ny) * Math.Max(0, nz);
+        var error = 0;
+        for (var pass = 0; pass < 2; pass++)
+        {
+            for (var n = id; n < cells; n += size)
+            {
+                var x = s.X0 + (n % nx);
+                var y = s.Y0 + ((n / nx) % ny);
+                var z = s.Z0 + (n / (nx * ny));
+                var cell = field.Index(x, y, z);
+                var material = v.BrokenStamp[cell] == brokenMark ? v.BrokenWas[cell] : v.FieldMaterial[cell];
+                if (material == 0)
+                {
+                    continue;
+                }
+
+                var c = field.CellCenter(x, y, z);
+                var depth = KMath.Dot(c, s.Along) - s.Ra;
+                var cu = KMath.Dot(c, s.U);
+                var cw = KMath.Dot(c, s.W);
+                var bu1 = (int)MathF.Floor((cu + s.Ru) / s.Bin);
+                var bw0 = (int)MathF.Floor((cw - s.Rw) / s.Bin);
+                var bw1 = (int)MathF.Floor((cw + s.Rw) / s.Bin);
+                var key = OrderedKey(depth, g);
+                for (var bu = (int)MathF.Floor((cu - s.Ru) / s.Bin); bu <= bu1; bu++)
+                {
+                    var iu = bu - s.U0;
+                    if ((uint)iu >= (uint)s.Nu || (uint)(bw0 - s.W0) >= (uint)s.Nw || (uint)(bw1 - s.W0) >= (uint)s.Nw)
+                    {
+                        error = 1;
+                        continue;
+                    }
+
+                    for (var bw = bw0; bw <= bw1; bw++)
+                    {
+                        var i = (iu * s.Nw) + bw - s.W0;
+                        if (pass == 0)
+                        {
+                            g.AtomicMin(ref v.KeyDepth.At(i), key);
+                        }
+                        else if (v.KeyDepth[i] == key)
+                        {
+                            g.AtomicMin(ref v.KeyCell.At(i), cell);
+                        }
+                    }
+                }
+            }
+
+            g.Barrier();
+        }
+
+        // A cell's bin outside the shape: a bug (the caller reports it); the threads' flags are summed so every thread returns the same.
+        g.ExclusiveSum(error, out var errors);
+
+        // Each bin's face: the cell that won it.
+        for (var i = id; i < bins; i += size)
+        {
+            var cell = v.KeyCell[i];
+            if (cell == int.MaxValue)
+            {
+                continue;
+            }
+
+            var x = cell % field.Dx;
+            var rest = cell / field.Dx;
+            var y = rest % field.Dy;
+            var z = rest / field.Dy;
+            v.Front[i] = KMath.Dot(field.CellCenter(x, y, z), s.Along) - s.Ra;
+            v.Material[i] = v.BrokenStamp[cell] == brokenMark ? v.BrokenWas[cell] : v.FieldMaterial[cell];
+        }
+
+        g.Barrier();
+        if (shortcuts != 0)
+        {
+            SumCounts(s, ref v, g);
+        }
+
+        g.Barrier();
+        return errors != 0 ? 1 : 0;
+    }
+
+    /// <summary>A depth as an int that orders like it: a smaller depth is a smaller key, equal depths (+0 and −0 too, as the loop's <c>depth &lt; front</c> sees them) equal keys.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int OrderedKey<TG>(float depth, TG g)
+        where TG : struct, IKGroup
+    {
+        var bits = g.FloatBits(depth == 0f ? 0f : depth);
+        return bits ^ ((bits >> 31) & 0x7FFFFFFF);
     }
 
     /// <summary>The flat index of bin (<paramref name="bu"/>, <paramref name="bw"/>) if it has a field cell, else −1.</summary>
@@ -214,18 +337,23 @@ public static class PatchKernel
         return counts[((iu1 + 1) * stride) + iw1 + 1] - counts[(iu0 * stride) + iw1 + 1] - counts[((iu1 + 1) * stride) + iw0] + counts[(iu0 * stride) + iw0] > 0;
     }
 
-    private static void SumCounts<TI, TF, TB>(in FrontShape s, ref FrontViews<TI, TF, TB> v)
+    /// <summary>
+    /// The summed-area table of the bins that have a cell, over the group (every thread calls it; barriers inside): first each row's running count
+    /// (a row to a thread), then down each column (a column to a thread). Integer sums, so any order gives the one thread's table.
+    /// </summary>
+    private static void SumCounts<TI, TF, TB, TG>(in FrontShape s, ref FrontViews<TI, TF, TB> v, TG g)
         where TI : struct, IKView<int>
         where TF : struct, IKView<float>
         where TB : struct, IKView<byte>
+        where TG : struct, IKGroup
     {
         var stride = s.Nw + 1;
-        for (var i = 0; i < stride; i++)
+        for (var i = g.Id; i < stride; i += g.Size)
         {
             v.Counts[i] = 0;
         }
 
-        for (var iu = 0; iu < s.Nu; iu++)
+        for (var iu = g.Id; iu < s.Nu; iu += g.Size)
         {
             var row = (iu + 1) * stride;
             v.Counts[row] = 0;
@@ -233,7 +361,17 @@ public static class PatchKernel
             for (var iw = 0; iw < s.Nw; iw++)
             {
                 run += v.Material[(iu * s.Nw) + iw] != 0 ? 1 : 0;
-                v.Counts[row + iw + 1] = v.Counts[row - stride + iw + 1] + run;
+                v.Counts[row + iw + 1] = run;
+            }
+        }
+
+        g.Barrier();
+        for (var iw = g.Id; iw < s.Nw; iw += g.Size)
+        {
+            for (var iu = 0; iu < s.Nu; iu++)
+            {
+                var at = ((iu + 1) * stride) + iw + 1;
+                v.Counts[at] += v.Counts[at - stride];
             }
         }
     }
@@ -287,6 +425,9 @@ public static class PatchKernel
         public TF Front;
         public TB FrontMaterial;
         public TI Counts;
+
+        /// <summary>The heightfield's scratch for a group of more than one thread (<see cref="FrontViews{TI,TF,TB}.KeyDepth"/>; at least the bin count each).</summary>
+        public TI FrontKeyDepth, FrontKeyCell;
 
         /// <summary>The probe's face per bin (at least the bin count): how far it leads, its material, the mark of the patch that set it, and the bins in the order first reached.</summary>
         public TF Lead;

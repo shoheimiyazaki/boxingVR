@@ -114,6 +114,9 @@ public sealed class CudaPairs : IContactDevice, IDisposable
     private readonly Context _context;
     private readonly Accelerator _accelerator;
     private readonly Action<AcceleratorStream, KernelConfig, DevicePairs, int, ArrayView<PairKernel.Found>> _kernel;
+    private readonly Action<AcceleratorStream, KernelConfig, DevicePairs, int, int, ArrayView<int>> _phases;
+    private readonly MemoryBuffer1D<int, Stride1D.Dense> _phaseOut;
+    private readonly bool _tracePhases = Environment.GetEnvironmentVariable("MINIRING_GPU_TRACE") is "2";
     private readonly object _gate = new();
     private readonly Pools _pools;
     private readonly Scratch _scratch;
@@ -129,6 +132,9 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         (_context, _accelerator) = (context, accelerator);
         _kernel = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, DevicePairs, int, ArrayView<PairKernel.Found>>>(
             accelerator, typeof(CudaPairs).GetMethod(nameof(Entry), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!);
+        _phases = ExactPtx.LoadGrouped<Action<AcceleratorStream, KernelConfig, DevicePairs, int, int, ArrayView<int>>>(
+            accelerator, typeof(CudaPairs).GetMethod(nameof(PhasesEntry), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!);
+        _phaseOut = accelerator.Allocate1D<int>(1);
         _pools = new Pools(accelerator);
         _scratch = new Scratch(accelerator);
         _found = accelerator.Allocate1D<PairKernel.Found>(1);
@@ -143,6 +149,15 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         if (Group.IdxX == 0)
         {
             result[0] = found;
+        }
+    }
+
+    private static void PhasesEntry(DevicePairs pairs, int mode, int upTo, ArrayView<int> result)
+    {
+        var total = PairKernel.Phases<DevicePairs, GpuView<int>, GpuView<float>, GpuView<byte>, GpuView<KVec3>, GpuView<ulong>, GpuView<int>, GpuGroup>(ref pairs, mode, upTo, default(GpuGroup));
+        if (Group.IdxX == 0)
+        {
+            result[0] = total;
         }
     }
 
@@ -293,6 +308,24 @@ public sealed class CudaPairs : IContactDevice, IDisposable
             traceStart = System.Diagnostics.Stopwatch.GetTimestamp();
             _trace.Kernel += traceStart - kernelStart;
             _trace.Launches++;
+            if (_tracePhases)
+            {
+                if (f.Index >= 0 && f.Outcome.Blow.Kind == RunKernel.Struck)
+                {
+                    var run = f.Outcome.Blow.Run;
+                    _trace.CycOverlap += run.CycOverlap;
+                    _trace.CycGive += run.CycGive;
+                    _trace.CycPatch += run.CycPatch;
+                    _trace.CycStep += run.CycStep;
+                    _trace.CycFinish += run.CycFinish;
+                    _trace.RunSamples += run.RunSamples;
+                    _trace.Struck++;
+                }
+
+                TracePhases(stream, source, f.Index >= 0 ? f.Index + 1 : n);
+                traceStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
+
             _trace.Near += f.Near + f.Outcome.Near;
             _trace.Samples += f.ScanSamples + f.Outcome.Blow.ScanSamples;
             _trace.Candidates += f.Candidates + f.Outcome.Candidates;
@@ -310,6 +343,27 @@ public sealed class CudaPairs : IContactDevice, IDisposable
             _trace.Finish += System.Diagnostics.Stopwatch.GetTimestamp() - traceStart;
             return done;
         }
+    }
+
+    /// <summary>MINIRING_GPU_TRACE=2: times the candidate search and the bricks alone over the pairs this call looked at (results thrown away).</summary>
+    private void TracePhases(AcceleratorStream stream, DevicePairs source, int upTo)
+    {
+        long Time(int mode)
+        {
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            _phases(stream, new KernelConfig(1, CudaContact.GroupSize), source, mode, upTo, _phaseOut.View);
+            stream.Synchronize();
+            return System.Diagnostics.Stopwatch.GetTimestamp() - start;
+        }
+
+        _trace.PhaseEmpty += Time(0);
+        _trace.PhaseCandidates += Time(1);
+        _trace.PhaseSetup += Time(2);
+        _trace.PhaseScan += Time(3);
+        _trace.PhaseFront += Time(4);
+        _trace.PhaseFirst += Time(5);
+        _trace.PhaseNormal += Time(6);
+        _trace.PhaseReach += Time(7);
     }
 
     /// <summary>A touch's aftermath on the device: its edits read back, and the two grids' cells copied back into the CPU's arrays (or, past the buffer of edits, the device's copies of the two grids thrown away).</summary>
@@ -409,7 +463,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
     /// kernel (launch to the result read back), finishing (edits and grids read back); calls, launches, pairs, near pairs, scanned samples, candidates.</summary>
     private struct Trace
     {
-        public long Prepare, Kernel, Finish, Calls, Launches, Pairs, Near, Samples, Candidates;
+        public long Prepare, Kernel, Finish, Calls, Launches, Pairs, Near, Samples, Candidates, PhaseEmpty, PhaseCandidates, PhaseSetup, PhaseScan, PhaseFront, PhaseFirst, PhaseNormal, PhaseReach, CycOverlap, CycGive, CycPatch, CycStep, CycFinish, RunSamples, Struck;
     }
 
     private Trace _trace;
@@ -429,16 +483,20 @@ public sealed class CudaPairs : IContactDevice, IDisposable
             VoxelContact.Device = null;
         }
 
-        if (Environment.GetEnvironmentVariable("MINIRING_GPU_TRACE") is "1")
+        if (Environment.GetEnvironmentVariable("MINIRING_GPU_TRACE") is "1" or "2")
         {
             var ms = 1000.0 / System.Diagnostics.Stopwatch.Frequency;
             var t = _trace;
-            Console.Error.WriteLine(FormattableString.Invariant($"gpu-contact: calls {t.Calls} launches {t.Launches} pairs {t.Pairs} near {t.Near} samples {t.Samples} candidates {t.Candidates}; prepare {t.Prepare * ms:0} ms, kernel {t.Kernel * ms:0} ms, finish {t.Finish * ms:0} ms"));
+            Console.Error.WriteLine(FormattableString.Invariant($"gpu-contact: calls {t.Calls} launches {t.Launches} pairs {t.Pairs} near {t.Near} samples {t.Samples} candidates {t.Candidates}; prepare {t.Prepare * ms:0} ms, kernel {t.Kernel * ms:0} ms, finish {t.Finish * ms:0} ms; phases (extra launches): empty {t.PhaseEmpty * ms:0} ms, candidates {t.PhaseCandidates * ms:0} ms, candidates+bricks {t.PhaseSetup * ms:0} ms, +scan {t.PhaseScan * ms:0} ms, +heightfield {t.PhaseFront * ms:0} ms, +first sample's give and patch {t.PhaseFirst * ms:0} ms; normal {t.PhaseNormal * ms:0} ms, reach {t.PhaseReach * ms:0} ms"));
+            var kHz = ((CudaDevice)_accelerator.Device).ClockRate;
+            double Ms(long cycles) => cycles / (double)kHz;
+            Console.Error.WriteLine(FormattableString.Invariant($"gpu-contact blow ({t.Struck} struck, {t.RunSamples} samples run; thread 0, ms at {kHz / 1000} MHz): overlaps {Ms(t.CycOverlap):0}, give {Ms(t.CycGive):0}, patch {Ms(t.CycPatch):0}, step (hold, cut) {Ms(t.CycStep):0}, finish (push-out, crush) {Ms(t.CycFinish):0}"));
         }
 
         _pools.Dispose();
         _scratch.Dispose();
         _found.Dispose();
+        _phaseOut.Dispose();
         _pairs.Dispose();
         _slots.Dispose();
         _poses.Dispose();
@@ -753,7 +811,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         private readonly Grown<int> _brickState, _met, _cellIndex, _lazyStart, _lazyCount, _shared, _countById, _idOfSlot, _used, _fill, _start, _slots, _clearAt,
             _brickShared, _clearSpan, _brickLive, _positionStamp, _slotField, _brokenStamp, _groupCounts, _hitSlot, _hitField, _counts, _leadStamp, _order,
             _slotBin, _patchBu, _patchBw, _materialCount, _keyU, _keyW, _binU, _binW, _binStamp, _binAt, _cellStamp, _probeCutStamp, _fieldCutStamp,
-            _faceStamp, _depthStamp, _depthIndex, _binOrder, _faceCells, _entryCell, _entryOuter, _entryOrder;
+            _faceStamp, _depthStamp, _depthIndex, _binOrder, _faceCells, _entryCell, _entryOuter, _entryOrder, _frontKeyDepth, _frontKeyCell;
 
         private readonly Grown<float> _radius, _front, _lead, _slotLead, _patchFront, _hitStrength, _binStrength, _distinct, _entryDepth, _pushPoints, _state;
         private readonly Grown<byte> _frontMaterial, _leadMaterial, _patchProbe, _patchField, _brokenWas;
@@ -776,6 +834,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
             (_binStamp, _binAt, _cellStamp, _probeCutStamp, _fieldCutStamp) = (I(BinCapacity), I(BinCapacity), I(Field), I(Cells), I(Field));
             (_faceStamp, _depthStamp, _depthIndex, _binOrder, _faceCells) = (I(Field), I(Field), I(Field), I(Bins), I(Field));
             (_entryCell, _entryOuter, _entryOrder) = (I(Field), I(Field), I(Field));
+            (_frontKeyDepth, _frontKeyCell) = (I(Bins), I(Bins));
             Events = I((long)InitialEvents * RunKernel.EventSize);
             (_radius, _front, _lead, _slotLead, _patchFront) = (F(Bricks + 1), F(Bins), F(Bins), F(Cells), F(Bins));
             (_hitStrength, _binStrength, _distinct, _entryDepth, _pushPoints, _state) = (F(Cells), F(Cells), F(Cells), F(Field), F(3 * Cells), F(RunKernel.StateSize));
@@ -796,7 +855,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         public int EventCapacity => (int)(Events.Length / RunKernel.EventSize);
 
         /// <summary>The heightfield's bins (front, probe front, patch, held order) and summed counts the buffers hold.</summary>
-        public int Bins => (int)Math.Min(Math.Min(_front.Length, _leadStamp.Length), _binOrder.Length);
+        public int Bins => (int)Math.Min(Math.Min(Math.Min(_front.Length, _leadStamp.Length), _binOrder.Length), Math.Min(_frontKeyDepth.Length, _frontKeyCell.Length));
 
         public int Counts => (int)_counts.Length;
 
@@ -882,7 +941,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
         /// <summary>Grows the heightfield's buffers to <paramref name="bins"/> bins and <paramref name="counts"/> summed counts.</summary>
         public void EnsureBins(int bins, int counts)
         {
-            foreach (var b in new[] { _leadStamp, _order, _patchBu, _patchBw, _binOrder })
+            foreach (var b in new[] { _leadStamp, _order, _patchBu, _patchBw, _binOrder, _frontKeyDepth, _frontKeyCell })
             {
                 b.Ensure(bins);
             }
@@ -959,6 +1018,8 @@ public sealed class CudaPairs : IContactDevice, IDisposable
             p.Front = _front.View;
             p.FrontMaterial = _frontMaterial.View;
             p.Counts = _counts.View;
+            p.FrontKeyDepth = _frontKeyDepth.View;
+            p.FrontKeyCell = _frontKeyCell.View;
             p.Lead = _lead.View;
             p.LeadMaterial = _leadMaterial.View;
             p.LeadStamp = _leadStamp.View;
