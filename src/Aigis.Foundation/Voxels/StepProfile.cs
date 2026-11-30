@@ -109,6 +109,24 @@ public static class StepProfile
         PostSwings,
         /// <summary>PostStep のうち、ラウンドの更新（<c>UpdateRound</c>）。</summary>
         PostRound,
+        /// <summary>PostRound のうち、ラウンドの作り直し（<c>StartRound</c>）の、前の世界の破棄と新しい世界・リング・部屋の当たり判定。</summary>
+        RoundWorld,
+        /// <summary>PostRound のうち、<c>StartRound</c> の選手の生成（<c>Fighter.Spawn</c>: 剛体・関節）。</summary>
+        RoundSpawn,
+        /// <summary>PostRound のうち、<c>StartRound</c> のボクセルの体（<c>BoxerBody</c>・質量の更新）。</summary>
+        RoundBodies,
+        /// <summary>RoundBodies のうち、部位ごとの格子を作る所（<c>BuildPartGrid</c>・胴の切り出し・顔の層）。</summary>
+        BodyGrid,
+        /// <summary>RoundBodies のうち、格子を剛体にする所（<c>VoxelBody</c>・顔の層の添え物・質量の合わせ）。</summary>
+        BodyRigid,
+        /// <summary>RoundBodies のうち、部位の登録（体積・臓器・脊髄・作ったときの中身 <c>Original</c>・骨の長さ）。</summary>
+        BodyParts,
+        /// <summary>RoundBodies のうち、関節のつなぎと急所の位置。</summary>
+        BodyBridges,
+        /// <summary>PostRound のうち、<c>StartRound</c> の武器・はめる物の生成と、コーナーへの配置。</summary>
+        RoundArm,
+        /// <summary>PostRound のうち、<c>StartRound</c> の入力元（ボット）の生成。</summary>
+        RoundControl,
         /// <summary>SweepRun のうち、刃が進んだぶんのセルを壊す（<c>CutInto</c>）。</summary>
         RunCut,
         /// <summary>SweepRun のうち、重なりを押し戻す（<c>Separate</c>）。</summary>

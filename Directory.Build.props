@@ -20,5 +20,9 @@
          directly or transitively (the tests do, through Game.Triage). Off repo-wide, so the one file
          allowed to use it has to say so — PolicyGateTests.SentryTypes_ConfinedToTheCrashReporter. -->
     <SentryImplicitUsings>false</SentryImplicitUsings>
+    <!-- 2026-12-01: 段階 JIT の PGO 計測（既定でオン）を切る。計算の結果は変わらない（katana・vfc2・royale のチェックサムが同じ）。
+         計測つきの途中のコードが長く走って、ラウンドの切り替え（ボクセルの体の作り直し）が 213 → 100 ms、物理の平均 −3〜5 %・p99 −7〜16 %。
+         docs/PERFORMANCE.md §12.3。 -->
+    <TieredPGO>false</TieredPGO>
   </PropertyGroup>
 </Project>

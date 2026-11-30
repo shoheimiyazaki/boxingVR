@@ -651,6 +651,7 @@ public sealed partial class BoxerBody
             var half = fighter.HalfExtentsOf(id);
             standardShapes ??= tuning.Build != BodyBuild.Standard
                 ? LowPoly.BoxerModel.Build((tuning with { Build = BodyBuild.Standard }).HalfExtents, tuning.ModelSubdivisions) : null;
+            var gridStart = StepProfile.Begin();
             VoxelGrid grid;
             if (p.Abdomen is not null && kind is BodyPartKind.Chest or BodyPartKind.Abdomen)
             {
@@ -664,6 +665,7 @@ public sealed partial class BoxerBody
                 grid = BuildPartGrid(kind, half, tuning, shapes, standardShapes, outfit, overrides, look,
                     ref lookPalette, mirrorX: fighter.OnPlusXSide(id));
             }
+            StepProfile.End(StepProfile.Slot.BodyGrid, gridStart);
             // 腕は長さが X: Aigis の Left 腕は −X 側に付くので体から遠いのは −X、Right 腕は +X。脚は Y で、遠いのは下。
             var (axis, distalHigh) = kind switch
             {
@@ -676,6 +678,7 @@ public sealed partial class BoxerBody
             // 腕・脚は骨で曲げを受ける梁（肉は質量だけ）: 打撃の曲げが骨の強さを超えた所で折れる（VoxelContact が場所を返す）。頭は首の段だけで折れる。
             VoxelGrid? faceGrid = null;
             FaceCellColors? faceColors = null;
+            var faceStart = StepProfile.Begin();
             if (kind == BodyPartKind.Head && !tuning.Build.FourLegged)
             {
                 // 頭: 14 mm の格子は頭蓋骨・脳・首の中だけ。その外は顔の層（7 mm）が持つ（FaceLayer）。剛体の質量と当たりの箱は 2 つの格子の和になる（AddCompanion）。
@@ -684,6 +687,8 @@ public sealed partial class BoxerBody
                 BoxerAnatomy.DropStrayCells(grid); // 顔の層へ出した後に、頭の格子へ 1〜2 セルだけ離れて残った骨・肉は、最初の歩で黙って破片になるので作る時に除く
             }
 
+            StepProfile.End(StepProfile.Slot.BodyGrid, faceStart);
+            var rigidStart = StepProfile.Begin();
             // 質量と慣性はセルの実測（材質の密度 × セルの体積、docs/plans/BASE_BODY_PLAN.md §3）。当たりの箱は生成のまま（削れて変わったときに合わせ直す）。
             var body = new VoxelBody(world, id, grid, materialMass: true, fitNow: false, densityScale: tuning.MassScale)
             {
@@ -703,6 +708,8 @@ public sealed partial class BoxerBody
             }
 
             body.FitMassToCells();
+            StepProfile.End(StepProfile.Slot.BodyRigid, rigidStart);
+            var partsStart = StepProfile.Begin();
             var part = new VoxelPart(kind, body, VoxelVolume.For(grid), axis, distalHigh);
             _parts.Add(part);
             _layers.Add(part);
@@ -722,8 +729,11 @@ public sealed partial class BoxerBody
                     _holdsFarEnd.Add(id); // 肘・膝・足首の関節が、この部位の遠い側の骨の端に付いている
                 }
             }
+
+            StepProfile.End(StepProfile.Slot.BodyParts, partsStart);
         }
 
+        var bridgesStart = StepProfile.Begin();
         // 関節のつなぎ: つながった部位の間の隙間を、刃が通り抜けないように（当たりとダメージだけ。質量も力も持たない）。
         foreach (var (joint, parentId, childId, anchor) in fighter.BridgeJoints())
         {
@@ -738,6 +748,7 @@ public sealed partial class BoxerBody
         }
 
         Landmarks = new BodyLandmarks(_parts, _face);
+        StepProfile.End(StepProfile.Slot.BodyBridges, bridgesStart);
     }
 
     private readonly List<JointBridge> _bridges = [];

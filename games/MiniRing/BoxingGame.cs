@@ -1823,6 +1823,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// </summary>
     private void StartRound()
     {
+        var worldStart = StepProfile.Begin();
         _perception.Clear();
         _perceived.Clear();
         _world?.Dispose();
@@ -1840,6 +1841,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         LivingRoom.AddColliders(_world, Layout);
         _ring = new Ring(_world, Layout, RingSurfaceHeight, LivingRoom.PhysicsStageBase);
         var surface = _ring.SurfaceCenter;
+        StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
+        var spawnStart = StepProfile.Begin();
         // コーナーから始める試合は、赤・青の休むコーナー（四角は手前左・奥右、檻は 240°・60° の頂点の側）の対角線の上で、互いに向き合う（生成の向きは +Z が 0、Y 軸まわり）。
         // ここでは仮に角の近くへ生み、持ち物を持たせてから、体と持ち物の輪郭が縁に触れない所へ移す（PlaceAtCorner）。
         // コーナーから始めない形（ドリル）は、中央で StartGap だけ離れて Z 軸の上で向き合う。
@@ -1883,6 +1886,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _others[k] = Fighter.Spawn(_world, otherTunings[k], $"seat{k + 2}", feet, FacingCenter(feet));
         }
 
+        StepProfile.End(StepProfile.Slot.RoundSpawn, spawnStart);
+        var bodiesStart = StepProfile.Begin();
         var playerModel = Models.GetOrAdd((playerTuning.HalfExtents, _tuning.ModelSubdivisions), key => BoxerModel.Build(key.Item1, key.Item2));
         var cpuModel = Models.GetOrAdd((cpuTuning.HalfExtents, _tuning.ModelSubdivisions), key => BoxerModel.Build(key.Item1, key.Item2));
         PlayerSkin = new BoxerSkin(playerModel, Player, playerTuning);
@@ -1910,6 +1915,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _others[k].RefreshVoxelMass();
             _otherSkins[k] = new BoxerSkin(model, _others[k], otherTunings[k]);
         }
+        StepProfile.End(StepProfile.Slot.RoundBodies, bodiesStart);
         // 破片はリングの上ならリングの面、その外は箱庭の台座・ローテーブルの天板、さらに外は床で止まる。
         _debris.Clear();
         _impacts.Clear();
@@ -1928,6 +1934,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _spawnGrace.Clear();
         _spawnOverlaps.Clear();
         ClearFloating();
+        var armStart = StepProfile.Begin();
         if (_corners.PlayerWeapon is { } playerWeapon)
         {
             if (FloatsFor(Player, playerWeapon))
@@ -1970,6 +1977,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             PlaceAtCorner(_fighters[seat], seat);
         }
 
+        StepProfile.End(StepProfile.Slot.RoundArm, armStart);
+        var controlStart = StepProfile.Begin();
         // 前のラウンドの操作元から、覚えたことを引き継がせる（学ぶボット。IFighterControl.CarryOver）。
         var previousCpu = _round > 1 ? _cpuControl : null;
         var previousPlayer = _playerControl;
@@ -2022,6 +2031,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _otherControls[k] = control;
         }
 
+        StepProfile.End(StepProfile.Slot.RoundControl, controlStart);
         ResetSeats(surface.Y);
         _roundOverTimer = 0f;
         LastHit = null;
