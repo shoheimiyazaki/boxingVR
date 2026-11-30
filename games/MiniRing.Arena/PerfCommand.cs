@@ -25,7 +25,7 @@ internal static class PerfCommand
         StepProfile.Slot.After, StepProfile.Slot.PostStep,
     ];
 
-    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris);
+    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0);
 
     public static int Run(Options o)
     {
@@ -35,6 +35,8 @@ internal static class PerfCommand
         var render = o.Get("render") is "1" or "true";
         var check = o.Get("check") is not ("0" or "false");
         var frames = (int)MathF.Round(seconds / Dt);
+        // 参照の道（近道なし。答えはビット単位で同じ。掃きの内訳の枠 RunScan・RunFront・RunOverlaps・RunHold・RunPatch・RunCrush が出る）。
+        Aigis.Physics.Voxels.VoxelContact.ReferencePath = o.Get("reference") is "1" or "true";
 
         // 暖機（JIT）。
         using (var warm = Create(scene, 100))
@@ -85,6 +87,7 @@ internal static class PerfCommand
                     var slotMs = slots.Select(StepProfile.Milliseconds).ToArray();
                     var counts = Enum.GetValues<StepProfile.Counter>().Select(StepProfile.CountOf).ToArray();
                     var allocs = slots.Select(StepProfile.Allocated).ToArray();
+                    var (resolveCalls, touches) = (StepProfile.ResolveCalls, StepProfile.Touches);
                     var (renderMs, voxelMs) = (0.0, 0.0);
                     if (render)
                     {
@@ -102,7 +105,7 @@ internal static class PerfCommand
                     }
 
                     var fragments = game.AllFighters.Sum(f => f.Voxels?.Fragments.Count ?? 0);
-                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count));
+                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches));
                 }
 
                 sums.Add($"{game.StateChecksum():x}");
@@ -112,6 +115,22 @@ internal static class PerfCommand
         {
             StepProfile.Enabled = false;
             StepProfile.TrackAllocations = false;
+        }
+
+        if (o.Get("frames-csv") is { } csvPath)
+        {
+            // 2026-11-30: フレームごとの生の値（CPU と GPU を同じフレームで比べる。決定的なので同じ番号は同じ場面）。Weapons は武器の当たり全部の枠。
+            var inv = CultureInfo.InvariantCulture;
+            // 全枠と全数量も出す（重いフレームの中身の調べ用）。枠は ms、数量はその歩の和。
+            var slotNames = slots.Select(x => x.ToString().ToLowerInvariant() + "_ms");
+            var countNames = Enum.GetValues<StepProfile.Counter>().Select(x => "n_" + x.ToString().ToLowerInvariant());
+            var csv = new StringBuilder("seed,frame,total_ms,weapons_ms,bepu_ms,resolve_calls,touches,fragments,debris," + string.Join(",", slotNames) + "," + string.Join(",", countNames) + "\n");
+            foreach (var s in samples)
+            {
+                csv.AppendLine(inv, $"{s.Seed},{s.Index},{s.Total:F4},{s.Slots[(int)StepProfile.Slot.Weapons]:F4},{s.Slots[(int)StepProfile.Slot.Bepu]:F4},{s.ResolveCalls},{s.Touches},{s.Fragments},{s.Debris},{string.Join(",", s.Slots.Select(v => v.ToString("F4", inv)))},{string.Join(",", s.Counts)}");
+            }
+
+            File.WriteAllText(csvPath, csv.ToString());
         }
 
         var text = Report(scene, seconds, seeds, samples, slots, sums, plain, render, wall.Elapsed.TotalSeconds);

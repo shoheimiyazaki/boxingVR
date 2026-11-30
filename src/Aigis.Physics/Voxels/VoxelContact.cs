@@ -892,7 +892,7 @@ public static class VoxelContact
             {
                 var slack = new Vector3(OccupiedSlack);
                 (_occupiedLo, _occupiedHi) = (occupied.Center - occupied.HalfExtents - slack, occupied.Center + occupied.HalfExtents + slack);
-                Far = Far || MissesOccupied(probe.Grid.HalfExtents, q0, t0, t1);
+                Far = Far || MissesOccupied(probe.Grid.HalfExtents, q0, t0, t1) || (_shortcuts && MissesOccupiedFine(probe.Grid, q0, t0, t1));
             }
             else
             {
@@ -1035,6 +1035,55 @@ public static class VoxelContact
             lo -= new Vector3(bow);
             hi += new Vector3(bow);
             return lo.X > _occupiedHi.X || hi.X < _occupiedLo.X || lo.Y > _occupiedHi.Y || hi.Y < _occupiedLo.Y || lo.Z > _occupiedHi.Z || hi.Z < _occupiedLo.Z;
+        }
+
+        /// <summary>How many pieces <see cref="MissesOccupiedFine"/> cuts the step into (the bow shrinks with the square of the piece's turn).</summary>
+        private const int MissPieces = 8;
+
+        /// <summary>
+        /// 2026-11-30（性能、結果を変えない）: <see cref="MissesOccupied"/> の細かい版。同じ「十分条件」（確かに触れないときだけ true）だが、(1) 掃きを
+        /// <see cref="MissPieces"/> 個に刻み、それぞれの両端の姿勢の箱の外接箱を、その区間の曲がり（|c| φ² / 8、φ はその区間の回り）だけ広げて調べる
+        /// （3 点の粗い版は、速い振りで箱の和が長く膨らみ、相手のそばを通るだけの掃きを落とせなかった）、(2) 箱を、probe の埋まったセルの箱
+        /// （<see cref="VoxelGrid.OccupiedBounds"/>。掃きの間、probe のセルは減るだけ）にする。すべての箱が相手の埋まった箱の外なら、どの標本も触れない。
+        /// </summary>
+        private bool MissesOccupiedFine(VoxelGrid probeGrid, Quaternion q0, Vector3 t0, Vector3 t1)
+        {
+            if (probeGrid.OccupiedBounds() is not { } own)
+            {
+                return true; // an empty probe: nothing to touch
+            }
+
+            var (c0, h0) = own;
+            var corner = Vector3.Abs(c0) + h0; // the farthest a cell lies from the grid's origin, per axis
+            var bow = (corner.Length() * _angle * _angle / (8f * MissPieces * MissPieces)) + OccupiedSlack;
+            Span<Vector3> lo = stackalloc Vector3[MissPieces + 1];
+            Span<Vector3> hi = stackalloc Vector3[MissPieces + 1];
+            for (var i = 0; i <= MissPieces; i++)
+            {
+                var s = (float)i / MissPieces;
+                var q = _angle > 1e-7f ? Quaternion.CreateFromAxisAngle(_axis, _angle * s) * q0 : q0;
+                var m = Matrix4x4.CreateFromQuaternion(q);
+                var extent = new Vector3(
+                    (MathF.Abs(m.M11) * h0.X) + (MathF.Abs(m.M21) * h0.Y) + (MathF.Abs(m.M31) * h0.Z),
+                    (MathF.Abs(m.M12) * h0.X) + (MathF.Abs(m.M22) * h0.Y) + (MathF.Abs(m.M32) * h0.Z),
+                    (MathF.Abs(m.M13) * h0.X) + (MathF.Abs(m.M23) * h0.Y) + (MathF.Abs(m.M33) * h0.Z));
+                var center = Vector3.Lerp(t0, t1, s) + Vector3.Transform(c0, q);
+                (lo[i], hi[i]) = (center - extent, center + extent);
+            }
+
+            var slack = new Vector3(bow);
+            for (var i = 0; i < MissPieces; i++)
+            {
+                var a = Vector3.Min(lo[i], lo[i + 1]) - slack;
+                var b = Vector3.Max(hi[i], hi[i + 1]) + slack;
+                var outside = a.X > _occupiedHi.X || b.X < _occupiedLo.X || a.Y > _occupiedHi.Y || b.Y < _occupiedLo.Y || a.Z > _occupiedHi.Z || b.Z < _occupiedLo.Z;
+                if (!outside)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>Whether the sphere (field frame) lies wholly outside the field's occupied box.</summary>
@@ -1755,6 +1804,7 @@ public static class VoxelContact
             float[]? poses = null;
             while (true)
             {
+                var prepareStart = StepProfile.Begin();
                 var pair = KernelPair(out var holdViews);
                 var (candidateViews, brickViews, brickShared) = SetupViewsOf();
                 var views = new PairKernel.Views<ArrayKView<int>, ArrayKView<float>, ArrayKView<byte>, Vector3KView, ArrayKView<ulong>, GrowKView<int>>
@@ -1772,15 +1822,29 @@ public static class VoxelContact
                     },
                 };
                 var o = PairKernel.Prepare(pair, ref views, out var blow, default(CpuGroup));
+                var prepareTicks = prepareStart == 0 ? 0 : System.Diagnostics.Stopwatch.GetTimestamp() - prepareStart;
+                StepProfile.Add(StepProfile.Slot.KernelPrepare, prepareTicks);
                 if (o.Candidates == 0)
                 {
+                    StepProfile.Add(StepProfile.Slot.KernelPrepareMiss, prepareTicks);
                     return o;
                 }
 
+                var poseStart = StepProfile.Begin();
                 poses ??= PoseTable(0);
                 views.V.R.Pose = new ArrayKView<float>(poses);
+                StepProfile.End(StepProfile.Slot.KernelPose, poseStart);
                 KernelCapture?.Invoke(blow, views.V);
+                var blowStart = StepProfile.Begin();
                 o.Blow = RunKernel.Blow(blow, ref views.V, default(CpuGroup));
+                var blowTicks = blowStart == 0 ? 0 : System.Diagnostics.Stopwatch.GetTimestamp() - blowStart;
+                StepProfile.Add(StepProfile.Slot.KernelBlow, blowTicks);
+                if (o.Blow.Kind == RunKernel.Missed)
+                {
+                    StepProfile.Add(StepProfile.Slot.KernelPrepareMiss, prepareTicks);
+                    StepProfile.Add(StepProfile.Slot.KernelBlowMiss, blowTicks);
+                }
+
                 if (o.Blow.Kind != RunKernel.Grow)
                 {
                     return o;
@@ -1827,6 +1891,7 @@ public static class VoxelContact
             var removedProbe = new List<RemovedVoxel>();
             var removedField = new List<RemovedVoxel>();
             var crushed = run.Crushing != 0 ? new List<RemovedVoxel>() : null;
+            var replayStart = StepProfile.Begin();
             Replay(events, run.EventCount, removedProbe, removedField, crushed);
             if (run.HasImpulse != 0)
             {
@@ -1835,6 +1900,7 @@ public static class VoxelContact
 
             WriteImpulses(r);
             WriteMoves(r);
+            StepProfile.End(StepProfile.Slot.FinishReplay, replayStart);
             var massStart = StepProfile.Begin();
             if (removedProbe.Count > 0)
             {

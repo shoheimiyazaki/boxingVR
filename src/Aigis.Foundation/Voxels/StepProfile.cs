@@ -131,6 +131,18 @@ public static class StepProfile
         RenderFragments,
         /// <summary>描画の詰め: 関節のつなぎ（<c>JointBridge.View</c>）。</summary>
         RenderBridges,
+        /// <summary>RunCut のうち（カーネルの道）、候補セルとその塊の作り（<c>PairKernel.Prepare</c>）と口の用意。</summary>
+        KernelPrepare,
+        /// <summary>RunCut のうち（カーネルの道）、標本ごとの姿勢の表（sin・cos）。</summary>
+        KernelPose,
+        /// <summary>RunCut のうち（カーネルの道）、掃きの全部（走査・面・高さ場・押し引き・削り: <c>RunKernel.Blow</c>）。</summary>
+        KernelBlow,
+        /// <summary>カーネルの後の CPU 側の後始末のうち、格子の帳簿の再生と衝撃・移動の書き込み（<c>Replay</c>・<c>WriteImpulses</c>・<c>WriteMoves</c>）。</summary>
+        FinishReplay,
+        /// <summary>KernelPrepare のうち、触れなかった掃き（候補なし・外れ）の分。</summary>
+        KernelPrepareMiss,
+        /// <summary>KernelBlow のうち、触れなかった掃き（外れ）の分。</summary>
+        KernelBlowMiss,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>
@@ -212,6 +224,15 @@ public static class StepProfile
 
     /// <summary>枠ごとの割り当て [byte]（入れ子の内側も含む）。<see cref="TrackAllocations"/> のときだけ。</summary>
     public static long Allocated(Slot slot) => AllocBytes[(int)slot];
+
+    /// <summary>測っておいた時間 [tick] を枠に足す（結果を見てから、どの枠に入れるかを選ぶとき）。切っていれば何もしない。</summary>
+    public static void Add(Slot slot, long ticks)
+    {
+        if (Enabled)
+        {
+            Ticks[(int)slot] += ticks;
+        }
+    }
 
     /// <summary>枠の終わり。</summary>
     public static void End(Slot slot, long start)
