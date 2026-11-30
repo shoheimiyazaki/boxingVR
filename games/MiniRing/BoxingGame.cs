@@ -1496,7 +1496,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 {
                     RecentRegrowths.Add(new RegrowthEvent(fighter, part));
                 }
+
+                NoteRegrowthMoved(report);
             }
+        }
+    }
+
+    /// <summary>
+    /// 再生で部位を置き直した（<see cref="Fighter.Rebud"/> が剛体を床から切り株の関節へ跳ばす）なら、武器の当たりの区間をやり直す
+    /// （区間の始めの姿勢が古い床の上のままだと、区間の最後の歩に、跳んだ分を瞬間移動の掃きとして調べてしまう。<see cref="WeaponContactEvery"/>・<see cref="SelfContactEvery"/> が 1 でないとき）。
+    /// </summary>
+    private void NoteRegrowthMoved(Fighter.RegrowReport report)
+    {
+        if (report.Rebudded.Count > 0)
+        {
+            RestartContactIntervals();
         }
     }
 
@@ -1817,8 +1831,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         EndBreakActions(); // 休みの小物・入力元も世界と一緒に捨てる
         _recentCuts.Clear();
         _beforeStep.Clear();
-        _beforeSelf.Clear();
-        (_substepIndex, _selfSweepDue, _selfIntervalClean) = (0, true, true);
+        RestartContactIntervals();
         _resumeHold = 0f;
         _wasCounted.Clear();
         _neutralCorners.Clear();

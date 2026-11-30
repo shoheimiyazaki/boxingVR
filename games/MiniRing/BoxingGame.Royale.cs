@@ -372,6 +372,8 @@ public sealed partial class BoxingGame
         {
             RecentRegrowths.Add(new RegrowthEvent(fighter, part));
         }
+
+        NoteRegrowthMoved(report);
     }
 
     /// <summary>刃・武器がセルを削った（数える打撃でなくても）: とどめの記録だけ更新する。</summary>

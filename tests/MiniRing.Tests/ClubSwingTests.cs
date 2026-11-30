@@ -88,4 +88,47 @@ public sealed class ClubSwingTests
         Assert.IsGreaterThan(0, blows, "the club lands on the opponent");
         Assert.AreEqual(0, game.RecentHits.Count(h => h.Attacker == game.Player && h.Hand == BoxingGame.WeaponHand), "the club hand does not count as a punch");
     }
+
+    [TestMethod]
+    [DataRow(2)]
+    [DataRow(4)]
+    public void TheClub_StillLandsOnTheOpponent_WhenWeaponContactIsCheckedEveryNSteps(int every)
+    {
+        // 武器の当たりを N 歩に 1 度にしても（区間の始めの姿勢から今の姿勢まで続けて掃くので）、縦振りの棍棒は相手の体に当たる（素通りしない）。
+        // 当たりの時刻は、毎歩のときの当たり以降で、1 フレーム（60 Hz。物理の歩 4 つ）以内の遅れ。2 回回して同じ結果（決定的）。
+        // 「以降」は、最初の打撃までは道筋が同じという前提（この場面では棍棒の前に当たる物が無い。場面を変えて前の当たりの時刻がずれるなら、この下限は緩める）。
+        static (float FirstHit, SwingResult Result) Run(int contactEvery)
+        {
+            var previous = BoxingGame.DefaultWeaponContactEvery;
+            BoxingGame.DefaultWeaponContactEvery = contactEvery;
+            try
+            {
+                var first = float.MaxValue;
+                var result = SwingTest.Run(WeaponSwing.Default(SwingFamily.Chop), 0.9577f, (game, t, _) =>
+                {
+                    if (first == float.MaxValue && game.WeaponHits.Any(h => h.Attacker == game.Player))
+                    {
+                        first = t;
+                    }
+
+                    game.Player.Stamina = 1f;
+                    game.Cpu.Stamina = 1f;
+                }, gloves: false);
+                return (first, result);
+            }
+            finally
+            {
+                BoxingGame.DefaultWeaponContactEvery = previous;
+            }
+        }
+
+        var every1 = Run(1);
+        Assert.IsTrue(every1.Result.Landed, "every step: the club lands (the existing scenario)");
+        var everyN = Run(every);
+        Assert.IsTrue(everyN.Result.Landed, $"every {every} steps: the club still lands");
+        Assert.IsGreaterThanOrEqualTo(every1.FirstHit - 1e-4f, everyN.FirstHit, "the hit never comes before the every-step hit (the paths are the same until the first hit)");
+        Assert.IsLessThanOrEqualTo(every1.FirstHit + (1f / 60f) + 1e-4f, everyN.FirstHit, "and the hit is delayed by at most one frame");
+        Assert.IsGreaterThan(FighterTuning.Default.MaxCarve * 0.35f, everyN.Result.Cells, "and it still crushes the flesh it strikes");
+        Assert.AreEqual(everyN.Result.Cells, Run(every).Result.Cells, "deterministic");
+    }
 }

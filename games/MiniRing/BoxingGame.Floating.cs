@@ -108,6 +108,7 @@ public sealed partial class BoxingGame
                 _world.MakeKinematic(id);
                 var (position, orientation) = FloatPose(fighter, weapon.Kind);
                 _world.SetKinematicPose(id, position, orientation);
+                ForgetContactPose(id);
                 _floating[weapon] = fighter;
                 _floatRest[weapon] = 0f;
             }
@@ -154,6 +155,7 @@ public sealed partial class BoxingGame
         }
 
         var id = weapon.Body.BodyId;
+        ForgetContactPose(id);
         _world.MakeDynamic(id);
         _world.SetLinearVelocity(id, Vector3.Zero);
         _world.SetAngularVelocity(id, Vector3.Zero);
