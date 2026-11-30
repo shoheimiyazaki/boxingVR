@@ -457,6 +457,11 @@ public static class PatchKernel
         where TG : struct, IKGroup
     {
         var (id, size) = (g.Id, g.Size);
+        if (size > 1)
+        {
+            return PatchByGroup(c, sample, ref v, g);
+        }
+
         var f = c.Front;
         var bin = f.Bin;
 
@@ -594,6 +599,218 @@ public static class PatchKernel
         var count = v.GroupCounts[size];
         g.Barrier();
         return count;
+    }
+
+    /// <summary>
+    /// <see cref="Patch"/> for a group of more than one thread, the same patch bit for bit. What the one thread does in slot order is turned into
+    /// minima and compactions that come out the same in any order: a bin's first slot (the least slot that falls in it) and its leading cell (the
+    /// greatest lead, the least slot among equals: the one thread's "later only if it leads further") by integer atomic minima over ordered keys;
+    /// the bins in the order their first slots come, and the patch in that order, by chunked prefix sums; the deepest meeting by an atomic minimum
+    /// of the ordered keys. (The one thread's walk of every slot, bin and brick in thread 0 cost the group ~1 ms a blow on the device.)
+    /// </summary>
+    private static int PatchByGroup<TI, TF, TB, TV, TU, TG>(in PatchConst c, in PatchSample sample, ref PatchViews<TI, TF, TB, TV, TU> v, TG g)
+        where TI : struct, IKView<int>
+        where TF : struct, IKView<float>
+        where TB : struct, IKView<byte>
+        where TV : struct, IKView<KVec3>
+        where TU : struct, IKView<ulong>
+        where TG : struct, IKGroup
+    {
+        var (id, size) = (g.Id, g.Size);
+        var f = c.Front;
+        var bin = f.Bin;
+
+        // 1. Bricks live (as the one thread), the live words and the per-bin keys cleared.
+        for (var b = id; b < c.BrickCount; b += size)
+        {
+            var middle = KMath.RotateAdd(sample.Q, v.BrickCenter[b], sample.T);
+            var span = v.BrickRadius[b];
+            var mu = KMath.Dot(middle, f.U);
+            var mw = KMath.Dot(middle, f.W);
+            v.BrickLive[b] = c.Shortcuts == 0
+                || AnyIn(f, ref v.Counts, (int)MathF.Floor((mu - span) / bin), (int)MathF.Floor((mu + span) / bin), (int)MathF.Floor((mw - span) / bin), (int)MathF.Floor((mw + span) / bin))
+                ? 1 : 0;
+        }
+
+        var words = (c.CellCount + 63) >> 6;
+        for (var w = id; w < words; w += size)
+        {
+            v.Live[w] = 0UL;
+        }
+
+        var bins = Math.Max(1, f.BinCount);
+        for (var i = id; i < bins; i += size)
+        {
+            v.FrontKeyDepth[i] = int.MaxValue; // a bin's first slot, then its leading slot
+            v.FrontKeyCell[i] = int.MaxValue;  // a bin's greatest lead, as an inverted ordered key
+        }
+
+        g.Barrier();
+
+        // The live bricks' slots set their bits (each brick's threads OR them in; the bits are the same in any order).
+        for (var b = id; b < c.BrickCount; b += size)
+        {
+            if (v.BrickLive[b] == 0)
+            {
+                continue;
+            }
+
+            for (var j = v.BrickStart[b]; j < v.BrickStart[b + 1]; j++)
+            {
+                var slot = v.BrickSlots[j];
+                g.AtomicOr(ref v.Live.At(slot >> 6), 1UL << (slot & 63));
+            }
+        }
+
+        g.Barrier();
+
+        // 2. Slots (each thread a run of whole words): positions, bins and leads, offered to their bins.
+        var chunk = (words + size - 1) / size;
+        var from = Math.Min(words, id * chunk);
+        var to = Math.Min(words, from + chunk);
+        for (var w = from; w < to; w++)
+        {
+            for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+            {
+                var i = (w << 6) + TrailingZeros(bits);
+                var material = v.ProbeMaterial[v.CellIndex[i]];
+                var at = -1;
+                var lead = 0f;
+                if (material != 0)
+                {
+                    KVec3 p;
+                    if (v.PositionStamp[i] != sample.Stamp)
+                    {
+                        p = KMath.RotateAdd(sample.Q, v.CellCenter[i], sample.T);
+                        v.Position[i] = p;
+                        v.PositionStamp[i] = sample.Stamp;
+                    }
+                    else
+                    {
+                        p = v.Position[i];
+                    }
+
+                    at = IndexOf(f, ref v.FrontMaterial, (int)MathF.Floor(KMath.Dot(p, f.U) / bin), (int)MathF.Floor(KMath.Dot(p, f.W) / bin));
+                    lead = KMath.Dot(p, f.Along) + c.Reach;
+                }
+
+                v.SlotBin[i] = at;
+                v.SlotLead[i] = lead;
+                if (at >= 0)
+                {
+                    g.AtomicMin(ref v.FrontKeyDepth.At(at), i);
+                    g.AtomicMin(ref v.FrontKeyCell.At(at), ~OrderedKey(lead, g));
+                }
+            }
+        }
+
+        g.Barrier();
+
+        // 3. The bins in the order their first slots come: a slot that is its bin's first writes the bin, from where the slots before it end.
+        var firsts = 0;
+        for (var w = from; w < to; w++)
+        {
+            for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+            {
+                var i = (w << 6) + TrailingZeros(bits);
+                var at = v.SlotBin[i];
+                firsts += at >= 0 && v.FrontKeyDepth[at] == i ? 1 : 0;
+            }
+        }
+
+        var place = g.ExclusiveSum(firsts, out var order);
+        for (var w = from; w < to; w++)
+        {
+            for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+            {
+                var i = (w << 6) + TrailingZeros(bits);
+                var at = v.SlotBin[i];
+                if (at >= 0 && v.FrontKeyDepth[at] == i)
+                {
+                    v.Order[place++] = at;
+                }
+            }
+        }
+
+        g.Barrier();
+
+        // 4. Each bin's leading slot: the least slot among those whose lead is the bin's greatest.
+        for (var j = id; j < order; j += size)
+        {
+            v.FrontKeyDepth[v.Order[j]] = int.MaxValue;
+        }
+
+        g.Barrier();
+        for (var w = from; w < to; w++)
+        {
+            for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+            {
+                var i = (w << 6) + TrailingZeros(bits);
+                var at = v.SlotBin[i];
+                if (at >= 0 && ~OrderedKey(v.SlotLead[i], g) == v.FrontKeyCell[at])
+                {
+                    g.AtomicMin(ref v.FrontKeyDepth.At(at), i);
+                }
+            }
+        }
+
+        g.Barrier();
+        for (var j = id; j < order; j += size)
+        {
+            var at = v.Order[j];
+            var slot = v.FrontKeyDepth[at];
+            v.LeadStamp[at] = sample.LeadMark;
+            v.Lead[at] = v.SlotLead[slot];
+            v.LeadMaterial[at] = v.ProbeMaterial[v.CellIndex[slot]];
+        }
+
+        if (id == 0)
+        {
+            v.FrontKeyCell[0] = int.MaxValue; // the deepest meeting's key (the leads' keys are not needed any more)
+        }
+
+        g.Barrier();
+
+        // 5. The deepest meeting of the faces: the least of front − lead over the bins (an atomic minimum of the ordered keys).
+        for (var j = id; j < order; j += size)
+        {
+            var o = v.Order[j];
+            g.AtomicMin(ref v.FrontKeyCell.At(0), OrderedKey(v.Front[o] - v.Lead[o], g));
+        }
+
+        g.Barrier();
+        var deepestKey = v.FrontKeyCell[0];
+        var deepest = order > 0 ? g.BitsFloat(deepestKey ^ ((deepestKey >> 31) & 0x7FFFFFFF)) : float.MaxValue;
+
+        // 6. The bins within the give of it, in the order first reached: each thread a run of the order, from where the runs before it end.
+        var orderChunk = (order + size - 1) / size;
+        var orderFrom = Math.Min(order, id * orderChunk);
+        var orderTo = Math.Min(order, orderFrom + orderChunk);
+        var mine = 0;
+        for (var j = orderFrom; j < orderTo; j++)
+        {
+            var o = v.Order[j];
+            mine += v.Front[o] - v.Lead[o] <= deepest + sample.Give ? 1 : 0;
+        }
+
+        var at0 = g.ExclusiveSum(mine, out var n);
+        for (var j = orderFrom; j < orderTo; j++)
+        {
+            var o = v.Order[j];
+            var ff = v.Front[o];
+            if (ff - v.Lead[o] <= deepest + sample.Give)
+            {
+                v.PatchBu[at0] = f.U0 + (o / f.Nw);
+                v.PatchBw[at0] = f.W0 + (o % f.Nw);
+                v.PatchFront[at0] = ff;
+                v.PatchProbe[at0] = v.LeadMaterial[o];
+                v.PatchField[at0] = v.FrontMaterial[o];
+                at0++;
+            }
+        }
+
+        g.Barrier();
+        return n;
     }
 
     /// <summary>Keeps the probe cell in bin <paramref name="at"/> if the bin has none yet this patch or the cell leads further; returns the new order count.</summary>

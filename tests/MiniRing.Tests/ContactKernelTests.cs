@@ -697,6 +697,10 @@ public sealed class ContactKernelTests
 
         public int FloatBits(float value) => BitConverter.SingleToInt32Bits(value);
 
+        public float BitsFloat(int bits) => BitConverter.Int32BitsToSingle(bits);
+
+        public void AtomicOr(ref ulong target, ulong value) => Interlocked.Or(ref target, value);
+
         public long Clock() => 0;
 
         public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
@@ -721,6 +725,10 @@ public sealed class ContactKernelTests
         public void AtomicMin(ref int target, int value) => GroupScan.AtomicMin(ref target, value);
 
         public int FloatBits(float value) => BitConverter.SingleToInt32Bits(value);
+
+        public float BitsFloat(int bits) => BitConverter.Int32BitsToSingle(bits);
+
+        public void AtomicOr(ref ulong target, ulong value) => Interlocked.Or(ref target, value);
 
         public long Clock() => 0;
 

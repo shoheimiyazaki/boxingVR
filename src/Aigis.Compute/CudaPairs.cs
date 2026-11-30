@@ -318,6 +318,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
                     _trace.CycPatch += run.CycPatch;
                     _trace.CycStep += run.CycStep;
                     _trace.CycFinish += run.CycFinish;
+                    _trace.CycCrush += run.CycCrush;
                     _trace.RunSamples += run.RunSamples;
                     _trace.Struck++;
                 }
@@ -463,7 +464,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
     /// kernel (launch to the result read back), finishing (edits and grids read back); calls, launches, pairs, near pairs, scanned samples, candidates.</summary>
     private struct Trace
     {
-        public long Prepare, Kernel, Finish, Calls, Launches, Pairs, Near, Samples, Candidates, PhaseEmpty, PhaseCandidates, PhaseSetup, PhaseScan, PhaseFront, PhaseFirst, PhaseNormal, PhaseReach, CycOverlap, CycGive, CycPatch, CycStep, CycFinish, RunSamples, Struck;
+        public long Prepare, Kernel, Finish, Calls, Launches, Pairs, Near, Samples, Candidates, PhaseEmpty, PhaseCandidates, PhaseSetup, PhaseScan, PhaseFront, PhaseFirst, PhaseNormal, PhaseReach, CycOverlap, CycGive, CycPatch, CycStep, CycFinish, CycCrush, RunSamples, Struck;
     }
 
     private Trace _trace;
@@ -490,7 +491,7 @@ public sealed class CudaPairs : IContactDevice, IDisposable
             Console.Error.WriteLine(FormattableString.Invariant($"gpu-contact: calls {t.Calls} launches {t.Launches} pairs {t.Pairs} near {t.Near} samples {t.Samples} candidates {t.Candidates}; prepare {t.Prepare * ms:0} ms, kernel {t.Kernel * ms:0} ms, finish {t.Finish * ms:0} ms; phases (extra launches): empty {t.PhaseEmpty * ms:0} ms, candidates {t.PhaseCandidates * ms:0} ms, candidates+bricks {t.PhaseSetup * ms:0} ms, +scan {t.PhaseScan * ms:0} ms, +heightfield {t.PhaseFront * ms:0} ms, +first sample's give and patch {t.PhaseFirst * ms:0} ms; normal {t.PhaseNormal * ms:0} ms, reach {t.PhaseReach * ms:0} ms"));
             var kHz = ((CudaDevice)_accelerator.Device).ClockRate;
             double Ms(long cycles) => cycles / (double)kHz;
-            Console.Error.WriteLine(FormattableString.Invariant($"gpu-contact blow ({t.Struck} struck, {t.RunSamples} samples run; thread 0, ms at {kHz / 1000} MHz): overlaps {Ms(t.CycOverlap):0}, give {Ms(t.CycGive):0}, patch {Ms(t.CycPatch):0}, step (hold, cut) {Ms(t.CycStep):0}, finish (push-out, crush) {Ms(t.CycFinish):0}"));
+            Console.Error.WriteLine(FormattableString.Invariant($"gpu-contact blow ({t.Struck} struck, {t.RunSamples} samples run; thread 0, ms at {kHz / 1000} MHz): overlaps {Ms(t.CycOverlap):0}, give {Ms(t.CycGive):0}, patch {Ms(t.CycPatch):0}, step (hold, cut) {Ms(t.CycStep):0}, finish (impulse, push-out) {Ms(t.CycFinish):0}, crush {Ms(t.CycCrush):0}"));
         }
 
         _pools.Dispose();

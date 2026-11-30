@@ -47,6 +47,12 @@ public readonly struct GpuGroup : IKGroup
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int FloatBits(float value) => unchecked((int)Interop.FloatAsInt(value));
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public float BitsFloat(int bits) => Interop.IntAsFloat(unchecked((uint)bits));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void AtomicOr(ref ulong target, ulong value) => Atomic.Or(ref target, value);
+
     public long Clock()
     {
         CudaAsm.Emit("mov.u64 %0, %%clock64;", out long t);
@@ -512,6 +518,8 @@ public sealed class CudaContact : IDisposable
             Front = up.Up(views.Front.Array, readOnly: true),
             FrontMaterial = up.Up(views.FrontMaterial.Array, readOnly: true),
             Counts = up.Up(views.Counts.Array, readOnly: true),
+            FrontKeyDepth = up.Up(views.FrontKeyDepth.Array),
+            FrontKeyCell = up.Up(views.FrontKeyCell.Array),
             Lead = up.Up(views.Lead.Array),
             LeadMaterial = up.Up(views.LeadMaterial.Array),
             LeadStamp = up.Up(views.LeadStamp.Array),

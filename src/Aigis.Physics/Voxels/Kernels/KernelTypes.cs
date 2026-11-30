@@ -84,6 +84,12 @@ public interface IKGroup
     /// <summary>The bits of a float (<see cref="BitConverter.SingleToInt32Bits"/>; the kernels' ordered keys are made of them).</summary>
     public int FloatBits(float value);
 
+    /// <summary>The float with the bits <paramref name="bits"/> (<see cref="BitConverter.Int32BitsToSingle"/>).</summary>
+    public float BitsFloat(int bits);
+
+    /// <summary><c>target |= value</c> as one atomic step (the threads' bits all end up set, whatever the order).</summary>
+    public void AtomicOr(ref ulong target, ulong value);
+
     /// <summary>Diagnostic only: the device's cycle counter (0 on the CPU). The trace (MINIRING_GPU_TRACE=2) sums thread 0's differences.</summary>
     public long Clock();
 }
@@ -128,6 +134,12 @@ public readonly struct CpuGroup : IKGroup
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int FloatBits(float value) => BitConverter.SingleToInt32Bits(value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public float BitsFloat(int bits) => BitConverter.Int32BitsToSingle(bits);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void AtomicOr(ref ulong target, ulong value) => target |= value;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public long Clock() => 0;

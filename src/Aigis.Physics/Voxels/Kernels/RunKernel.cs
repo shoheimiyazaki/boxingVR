@@ -129,7 +129,7 @@ public static class RunKernel
         public KVec3 Impulse, Shift;
 
         /// <summary>Diagnostic only (0 on the CPU): thread 0's cycles in the blow's overlaps, give, patch, step and finish, and the samples it ran.</summary>
-        public long CycOverlap, CycGive, CycPatch, CycStep, CycFinish;
+        public long CycOverlap, CycGive, CycPatch, CycStep, CycFinish, CycCrush;
         public int RunSamples;
     }
 
@@ -195,10 +195,10 @@ public static class RunKernel
     }
 
     // State slots: thread 0's give and stop, the face and the first sample's commonest materials, the swept box.
-    private const int StateGive = 0, StateStop = 1, StateNormal = 2, StateFaces = 5, StateReach = 7;
+    private const int StateGive = 0, StateStop = 1, StateNormal = 2, StateFaces = 5, StateReach = 7, StateStoppedAt = 13;
 
     /// <summary>The floats <see cref="RunViews{TI,TF,TB,TE}.State"/> holds at least.</summary>
-    public const int StateSize = 13;
+    public const int StateSize = 14;
 
     /// <summary>What <see cref="Blow"/> found: no touch, a touch that does not come together (the bodies only pushed apart), a blow (the rest is
     /// <see cref="BlowResult.Run"/>), or a blow whose heightfield the buffers cannot hold (nothing written yet: the CPU grows them to
@@ -336,9 +336,13 @@ public static class RunKernel
             b.Kind = Rested;
             b.Direction = speed > 1e-5f ? KMath.Divide(relative, speed) : KMath.Negate(normal);
             (b.FaceProbe, b.FaceField) = (faceProbe, faceField);
-            if (first == 0 && c.Separate != 0 && g.Id == 0)
+            if (first == 0 && c.Separate != 0)
             {
-                Move(c, ref b, Separation(c, ref v, default, normal, 0));
+                var pushOut = PushOutDepth(c, ref v, KMath.Rotate(KMath.Conjugate(c.FieldOrientation), normal), g);
+                if (g.Id == 0)
+                {
+                    Move(c, ref b, Separation(c, ref v, default, normal, 0, pushOut));
+                }
             }
 
             return b;
@@ -627,13 +631,36 @@ public static class RunKernel
         }
 
         var tFinish = g.Clock();
+        var pushOut = 0f;
         if (g.Id == 0)
         {
-            Finish(c, ref v, ref r, heldGive, cutMark);
+            v.R.State[StateStoppedAt] = r.StoppedAt; // only thread 0 ran the steps: the others learn where the blow stopped here
+        }
+
+        g.Barrier();
+        var stoppedAt = (int)v.R.State[StateStoppedAt];
+        g.Barrier();
+        if (stoppedAt is >= 0 and <= 1 && c.Separate != 0)
+        {
+            // Stopped at the first sample (or the one before it): the probe is pushed out of the field by whole samples.
+            pushOut = PushOutDepth(c, ref v, KMath.Rotate(KMath.Conjugate(c.FieldOrientation), c.Normal), g);
+        }
+
+        if (g.Id == 0)
+        {
+            Finish(c, ref v, ref r, pushOut);
         }
 
         g.Barrier();
         r.CycFinish += g.Clock() - tFinish;
+        var tCrush = g.Clock();
+        if (g.Id == 0 && r.HeldCount >= 0 && c.PressBeneath != 0)
+        {
+            CrushBeneath(c, ref v, ref r, r.HeldCount, heldGive, r.HeldForce, c.BlowEnergy, cutMark);
+        }
+
+        g.Barrier();
+        r.CycCrush += g.Clock() - tCrush;
         return r;
     }
 
@@ -712,8 +739,8 @@ public static class RunKernel
         return false;
     }
 
-    /// <summary>After the samples (thread 0): the push and separation, then the pressure beneath a held face.</summary>
-    private static void Finish<TI, TF, TB, TV, TU, TE>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, ref Result r, float heldGive, int cutMark)
+    /// <summary>After the samples (thread 0): the push and separation (<paramref name="pushOut"/>: how far the group found the probe must move out, when it stopped at its first sample).</summary>
+    private static void Finish<TI, TF, TB, TV, TU, TE>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, ref Result r, float pushOut)
         where TI : struct, IKView<int>
         where TF : struct, IKView<float>
         where TB : struct, IKView<byte>
@@ -729,7 +756,7 @@ public static class RunKernel
             r.HasImpulse = 1;
             if (c.Separate != 0)
             {
-                r.Shift = Separation(c, ref v, c.ContactOnProbe, c.Normal, Math.Max(0, r.StoppedAt - 1));
+                r.Shift = Separation(c, ref v, c.ContactOnProbe, c.Normal, Math.Max(0, r.StoppedAt - 1), pushOut);
                 r.HasShift = 1;
             }
         }
@@ -742,10 +769,6 @@ public static class RunKernel
             r.HasImpulse = 1;
         }
 
-        if (r.HeldCount >= 0 && c.PressBeneath != 0)
-        {
-            CrushBeneath(c, ref v, ref r, r.HeldCount, heldGive, r.HeldForce, c.BlowEnergy, cutMark);
-        }
     }
 
     /// <summary>The probe's rotation at sample <paramref name="k"/>.</summary>
@@ -992,7 +1015,7 @@ public static class RunKernel
     /// How the lighter body moves back (VoxelContact's Separate, the shift only; the CPU picks the body): so the contact point riding on the
     /// probe sits where it was at sample <paramref name="k"/>, or at sample 0 out along the face by <see cref="PushOutDepth"/>.
     /// </summary>
-    public static KVec3 Separation<TI, TF, TB, TV, TU, TE>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, KVec3 onProbe, KVec3 normal, int k)
+    public static KVec3 Separation<TI, TF, TB, TV, TU, TE>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, KVec3 onProbe, KVec3 normal, int k, float pushOut)
         where TI : struct, IKView<int>
         where TF : struct, IKView<float>
         where TB : struct, IKView<byte>
@@ -1007,50 +1030,58 @@ public static class RunKernel
             return KMath.Rotate(c.FieldOrientation, KMath.Sub(then, end));
         }
 
-        var localNormal = KMath.Rotate(KMath.Conjugate(c.FieldOrientation), normal);
-        return KMath.Scale(normal, PushOutDepth(c, ref v, localNormal));
+        return KMath.Scale(normal, pushOut); // at sample 0 there is no earlier place to go back to: the group's PushOutDepth
     }
 
     /// <summary>
     /// How far [m] the probe, as it is at the last sample, must move out along <paramref name="localNormal"/> (field frame) to touch no filled field
     /// cell (cells broken this sweep still count), in whole samples, up to MaxPushOut (VoxelContact's PushOutDepth).
     /// </summary>
-    public static float PushOutDepth<TI, TF, TB, TV, TU, TE>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, KVec3 localNormal)
+    public static float PushOutDepth<TI, TF, TB, TV, TU, TE, TG>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, KVec3 localNormal, TG g)
         where TI : struct, IKView<int>
         where TF : struct, IKView<float>
         where TB : struct, IKView<byte>
         where TV : struct, IKView<KVec3>
         where TU : struct, IKView<ulong>
         where TE : struct, IKView<int>
+        where TG : struct, IKGroup
     {
+        // The group's: every thread calls it with the same arguments and gets the same depth. Each filled cell's place (by slot, not compacted: which
+        // cell touches does not matter, only whether any does), then for each push the cells that touch, summed over the group.
         var rotation = PoseQ(ref v.R, c.Samples);
         var translation = PoseT(ref v.R, c.Samples);
-        var points = 0;
-        for (var i = 0; i < c.Overlap.CellCount; i++)
+        var cells = c.Overlap.CellCount;
+        for (var i = g.Id; i < cells; i += g.Size)
         {
             if (v.O.ProbeMaterial[v.O.CellIndex[i]] != 0)
             {
                 var p = KMath.RotateAdd(rotation, v.O.CellCenter[i], translation);
-                v.R.PushPoints[3 * points] = p.X;
-                v.R.PushPoints[(3 * points) + 1] = p.Y;
-                v.R.PushPoints[(3 * points) + 2] = p.Z;
-                points++;
+                v.R.PushPoints[3 * i] = p.X;
+                v.R.PushPoints[(3 * i) + 1] = p.Y;
+                v.R.PushPoints[(3 * i) + 2] = p.Z;
             }
         }
 
+        g.Barrier();
         var field = c.Overlap.Field;
         for (var n = 1; n <= c.MaxPushOut; n++)
         {
             var offset = KMath.Scale(localNormal, n * c.SampleSpacing);
-            var touches = false;
-            for (var i = 0; i < points && !touches; i++)
+            var touches = 0;
+            for (var i = g.Id; i < cells && touches == 0; i += g.Size)
             {
+                if (v.O.ProbeMaterial[v.O.CellIndex[i]] == 0)
+                {
+                    continue;
+                }
+
                 var p = new KVec3(v.R.PushPoints[3 * i] + offset.X, v.R.PushPoints[(3 * i) + 1] + offset.Y, v.R.PushPoints[(3 * i) + 2] + offset.Z);
                 var cell = field.CellAt(p);
-                touches = cell >= 0 && (v.O.FieldMaterial[cell] != 0 || v.O.BrokenStamp[cell] == c.Overlap.BrokenStamp);
+                touches = cell >= 0 && (v.O.FieldMaterial[cell] != 0 || v.O.BrokenStamp[cell] == c.Overlap.BrokenStamp) ? 1 : 0;
             }
 
-            if (!touches)
+            g.ExclusiveSum(touches, out var any);
+            if (any == 0)
             {
                 return n * c.SampleSpacing;
             }
