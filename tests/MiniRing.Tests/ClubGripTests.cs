@@ -202,6 +202,58 @@ public sealed class ClubGripTests
         Assert.IsLessThan(before, game.Cpu.Voxels!.Layers.Sum(p => p.Body.Grid.FilledCount), "and crushes some of it");
     }
 
+    /// <summary>
+    /// 自分の体との当たりを N 歩おきに調べる（<see cref="BoxingGame.SelfContactEvery"/>、docs/plans/WEAPON_FRAME_BUDGET_PLAN.md 案 3）: 振り下ろした棍棒は、N 歩分の動きを続けて掃くので
+    /// 自分の頭を<b>素通りせず</b>、当たるのは毎歩のときから最大 N 歩（1/240 秒 × N）遅れるだけ。同じ試合は 2 度回して同じ（決定的）。
+    /// </summary>
+    [TestMethod]
+    [DataRow(2)]
+    [DataRow(4)]
+    public void TheClub_StillHitsItsOwnersHead_WhenSelfContactIsCheckedEveryNSteps(int every)
+    {
+        var up = WeaponSwing.Orientation(MathF.PI, 1.3f);
+
+        (int FirstStep, List<BodyPartKind> Parts, ulong Checksum) Run(int selfEvery)
+        {
+            BoxingGame? game = null;
+            Quaternion AtOwnHead(in FighterSense s)
+            {
+                var me = game!.Cpu;
+                var toHead = me.Frame.InverseRotate(me.HeadPosition + new Vector3(0f, 0.07042f, 0f) - me.GloveCenter(BoxingGame.WeaponHand));
+                return WeaponSwing.Orientation(MathF.Atan2(toHead.X, toHead.Z), MathF.Asin(Math.Clamp(toHead.Y / toHead.Length(), -1f, 1f)));
+            }
+
+            var turn = false;
+            game = Armed(s => new HandCommand(new Vector3(0f, 0.3f, 0.6f) * s.ArmReach, false, Orientation: turn ? AtOwnHead(s) : up));
+            using var owner = game;
+            game.SelfContactEvery = selfEvery;
+            Play(game, 1.678f);
+            turn = true;
+            var parts = new List<BodyPartKind>();
+            var first = -1;
+            for (var i = 0; i < 1.678f * 240f; i++)
+            {
+                game.Step(default, 1f / 240f);
+                if (game.SelfWeaponHits.Count > 0)
+                {
+                    first = first < 0 ? i : first;
+                    parts.AddRange(game.SelfWeaponHits.Select(h => h.Part));
+                }
+            }
+
+            return (first, parts, game.StateChecksum());
+        }
+
+        var every1 = Run(1);
+        var every1Hit = every1.Parts.Contains(BodyPartKind.Head);
+        Assert.IsTrue(every1Hit, "every step: the club strikes its owner's head (the existing scenario)");
+        var every2 = Run(every);
+        CollectionAssert.Contains(every2.Parts, BodyPartKind.Head, $"every {every} steps: the club still strikes the head (hit: {string.Join(",", every2.Parts)})");
+        Assert.IsGreaterThanOrEqualTo(every1.FirstStep, every2.FirstStep, "the hit never comes before the every-step hit (the paths are the same until the first hit)");
+        Assert.IsLessThanOrEqualTo(every1.FirstStep + every + 1, every2.FirstStep, "and the hit is delayed by at most N steps");
+        Assert.AreEqual(every2.Checksum, Run(every).Checksum, "deterministic");
+    }
+
     [TestMethod]
     public void TheWieldingHand_DoesNotPunch_AndTheClubDoesNotHitItsOwner()
     {

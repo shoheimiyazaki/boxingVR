@@ -64,6 +64,59 @@ public sealed partial class BoxingGame
 
     private static readonly System.Threading.AsyncLocal<int?> _defaultMaxContactPasses = new();
 
+    /// <summary>
+    /// 2026-12-01（近道、docs/DEBT.md「自分の体との当たりの刻み」・docs/plans/WEAPON_FRAME_BUDGET_PLAN.md 案 3）: 握った武器が持ち主の体に当たるかを、何歩に 1 度調べるか
+    /// （1 = 毎歩 = 今まで通り）。N 歩に 1 度、N 歩分の動き（区間の始めの姿勢から今の姿勢まで）を続けて掃くので、すり抜けはしないが、自分の刃が自分の体に当たる時刻は
+    /// 最大 (N−1)/240 秒遅れる。相手の体・武器どうしは毎歩のまま。
+    /// </summary>
+    public int SelfContactEvery
+    {
+        get => _selfContactEvery;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            // 区間の刻みが変わったら、区間を始めからやり直す（古い刻みの区間の始めの姿勢で掃かない）。
+            _selfContactEvery = value;
+            _beforeSelf.Clear();
+            (_substepIndex, _selfIntervalClean) = (0, true);
+        }
+    }
+
+    private int _selfContactEvery = DefaultSelfContactEvery;
+
+    /// <summary>
+    /// <see cref="SelfContactEvery"/> の既定（非同期の流れごと: <see cref="DefaultMaxContactPasses"/> と同じ）。
+    /// </summary>
+    public static int DefaultSelfContactEvery
+    {
+        get => _defaultSelfContactEvery.Value ?? 4; // 2026-12-01 に 1 から（4 歩 = 60 Hz。最大 12.5 ms 遅れ。vfc2 の物理 −22%・katana −26%。docs/PERFORMANCE.md §12.1）
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            _defaultSelfContactEvery.Value = value;
+        }
+    }
+
+    private static readonly System.Threading.AsyncLocal<int?> _defaultSelfContactEvery = new();
+
+    /// <summary>
+    /// 自分の体との当たり（<see cref="SelfContactEvery"/> &gt; 1）の区間の始めの姿勢（<see cref="_beforeStep"/> の写し。区間の始めの歩で取り直す）。
+    /// 区間の途中で生まれた物（破片・新しい武器）は無く、次の区間まで自分の体との当たりを調べない。
+    /// </summary>
+    private readonly Dictionary<int, BodyState> _beforeSelf = [];
+
+    /// <summary>物理の歩の通し番号（試合の始め・ラウンドの始めから数える。時計は使わない: 決定的）。</summary>
+    private long _substepIndex;
+
+    /// <summary>この歩が、自分の体との当たりを掃く歩か（区間の最後の歩。<see cref="SelfContactEvery"/> が 1 なら毎歩）。</summary>
+    private bool _selfSweepDue = true;
+
+    /// <summary>
+    /// この区間のあいだ、生成から構えへ移る猶予（<see cref="_spawnGrace"/>）の武器が無かったか。あれば区間の最後の歩は掃かない（猶予の間の姿勢は重なっていることがあり、
+    /// そこから掃くと、猶予が終わった歩に生成時の重なりを打撃として数える。毎歩のときは猶予の最後の歩の次から調べるので起きない）。
+    /// </summary>
+    private bool _selfIntervalClean = true;
+
     /// <summary>武器の打撃の、次の打撃までの間を数える（物理の 1 歩ごと）。</summary>
     private void CoolWeapons(float dt)
     {
@@ -1059,7 +1112,38 @@ public sealed partial class BoxingGame
     {
         var profileStart = StepProfile.Begin();
         RememberBeforeStepCore();
+        RememberSelfInterval();
         StepProfile.End(StepProfile.Slot.Remember, profileStart);
+    }
+
+    /// <summary>
+    /// 自分の体との当たりの区間（<see cref="SelfContactEvery"/> 歩）を進める: 区間の始めの歩で姿勢を取り直し、最後の歩で掃く印（<see cref="_selfSweepDue"/>）を立てる。
+    /// 毎歩（1）のときは何も写さない（<see cref="_beforeStep"/> をそのまま使う）。
+    /// </summary>
+    private void RememberSelfInterval()
+    {
+        var every = _selfContactEvery;
+        if (every <= 1)
+        {
+            _selfSweepDue = true;
+            _substepIndex++;
+            return;
+        }
+
+        if (_substepIndex % every == 0)
+        {
+            _beforeSelf.Clear();
+            foreach (var (body, state) in _beforeStep)
+            {
+                _beforeSelf[body] = state;
+            }
+
+            _selfIntervalClean = true;
+        }
+
+        _selfIntervalClean &= _spawnGrace.Count == 0;
+        _selfSweepDue = (_substepIndex + 1) % every == 0 && _selfIntervalClean;
+        _substepIndex++;
     }
 
     private void RememberBeforeStepCore()
@@ -1285,6 +1369,20 @@ public sealed partial class BoxingGame
                 continue;
             }
 
+            // 自分の体との当たりは SelfContactEvery 歩に 1 度（区間の最後の歩）、区間の始めの姿勢（武器も部位も同じ時刻の）から今の姿勢まで掃く。
+            // それ以外の歩は飛ばす。区間の始めに無かった物（途中で生まれた武器・破片）は、次の区間まで当たらない。
+            var weaponBefore = before;
+            var partsBefore = _beforeStep;
+            if ((holds || deadHand is not null) && _selfContactEvery > 1)
+            {
+                if (!_selfSweepDue || !_beforeSelf.TryGetValue(weapon.Body.BodyId, out weaponBefore))
+                {
+                    continue;
+                }
+
+                partsBefore = _beforeSelf;
+            }
+
             // 部位の一覧の写し（接触で破片が増えても、この歩の分だけを回す）。
             var parts = _partScratch;
             parts.Clear();
@@ -1337,7 +1435,7 @@ public sealed partial class BoxingGame
                             continue;
                         }
 
-                        if (!_beforeStep.TryGetValue(part.Body.BodyId, out partBefore))
+                        if (!partsBefore.TryGetValue(part.Body.BodyId, out partBefore))
                         {
                             continue;
                         }
@@ -1355,12 +1453,12 @@ public sealed partial class BoxingGame
                             continue; // 握っている拳は持ち主の手: 素手の拳と同じく、自分の体は打たない（構えた拳はいつも自分の体に触れている）
                         }
 
-                        if (!MayTouch(grid, before, part.Body, partBefore))
+                        if (!MayTouch(grid, weaponBefore, part.Body, partBefore))
                         {
                             continue;
                         }
 
-                        pairs.Add(new VoxelContact.Pair(grid, before, part.Body, partBefore, pushed || weapon.IsHandGrid(gi) ? default : drive, MassBehindA: pushed ? 0f : behind));
+                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, pushed || weapon.IsHandGrid(gi) ? default : drive, MassBehindA: pushed ? 0f : behind));
                         pairAt.Add((pi, gi));
                     }
                 }

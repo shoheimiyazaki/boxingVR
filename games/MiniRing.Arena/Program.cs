@@ -23,6 +23,11 @@ if (Environment.GetEnvironmentVariable("MINIRING_PASSES") is { Length: > 0 } pas
     MiniRing.BoxingGame.DefaultMaxContactPasses = int.Parse(passesText, System.Globalization.CultureInfo.InvariantCulture);
 }
 
+if (Environment.GetEnvironmentVariable("MINIRING_SELF_EVERY") is { Length: > 0 } selfEveryText)
+{
+    MiniRing.BoxingGame.DefaultSelfContactEvery = int.Parse(selfEveryText, System.Globalization.CultureInfo.InvariantCulture);
+}
+
 if (Environment.GetEnvironmentVariable("MINIRING_BRIDGES") is "0")
 {
     MiniRing.BoxingGame.DefaultJointBridges = false;

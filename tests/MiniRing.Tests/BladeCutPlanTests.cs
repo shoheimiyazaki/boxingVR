@@ -100,7 +100,10 @@ public sealed class BladeCutPlanTests
     [TestMethod]
     [DataRow(WeaponKind.Katana, 0.83f)]
     [DataRow(WeaponKind.Longsword, 0.92f)]
-    public void PlaysThroughThePhysicalGame(WeaponKind kind, float gap) => Assert.IsLessThan(0.25f, Play(kind, gap), $"{kind}: the blade point comes within 0.25 m of the target");
+    // 2026-12-01（PhysicsVersion 111、自分の体との当たりを 4 歩に 1 度）: 長剣の最も近づく距離は、自分の体との当たりの刻み N に対して一定に動かず
+    // （N = 1: 0.201・2: 0.192・3: 0.213・4: 0.255・8: 0.159 m。刀は 0.207 で変わらない）、両手で持った刃が自分の腕・胴に触れて押し戻される歩の違いで ±0.05 m 揺れる。
+    // 見るのは「計画が目標の付近へ届く」ことなので 0.25 → 0.30 m に（外れる計画は 0.5 m 以上: 下の片手の刃のテスト）。
+    public void PlaysThroughThePhysicalGame(WeaponKind kind, float gap) => Assert.IsLessThan(0.30f, Play(kind, gap), $"{kind}: the blade point comes within 0.30 m of the target");
 
     /// <summary>
     /// 片手の剣（盾つき）と、はめた鎌。刃の当てる点が目標の 0.25 m 内に来るかは、刃の向きが目標の向きに合うかで決まるが、その向きは
