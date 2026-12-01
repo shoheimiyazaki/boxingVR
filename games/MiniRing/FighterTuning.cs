@@ -503,6 +503,14 @@ public sealed record FighterTuning
     /// </summary>
     public float HoverGravityShare { get; init; } = 1f;
 
+    /// <summary>
+    /// ホバーの経路（<see cref="JointSupportAssist"/> &gt; 0）で、脚の IK へ立つ高さの骨盤の目標を渡す割合（0〜1）。既定 0 = 今まで通り（渡さない）。
+    /// 渡さないと脚の IK は今の骨盤の位置を基準に膝を決めるので、骨盤が沈めば脚も沈んだ骨盤に合わせて曲がり、高さを保つのは外のホバーだけになる
+    /// （重力の打ち消しを 0 にして補助 0.3 で立つと膝 121°・骨盤は基準の 54%、docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.9）。
+    /// 正の値は、骨盤の高さをホバー自身の目標へ寄せた点を基準に脚を曲げ、脚が高さを保つ役を持つ（段 3: 外のホバーを脚の関節トルクへ移す）。
+    /// </summary>
+    public float HoverLegHeightTarget { get; init; }
+
     /// <summary>関節駆動で、別工程のグローブ接触に従来の打撃処理を使う。</summary>
     public bool JointLegacyGloveImpact { get; init; }
 

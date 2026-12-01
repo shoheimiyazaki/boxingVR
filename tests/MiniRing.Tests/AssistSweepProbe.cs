@@ -17,11 +17,11 @@ public sealed class AssistSweepProbe
 
     private readonly record struct Outcome(float DownAt, float MeanY, float MinUp, float LiftShare, float RootTorque, float Drift, float KneeDeg = 0f, float HipDeg = 0f);
 
-    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt, float share = 1f, float legScale = 1f, float? legHz = null)
+    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt, float share = 1f, float legScale = 1f, float? legHz = null, float legTarget = 0f)
     {
         using var world = new PhysicsWorld(conserveAngularMomentum: true);
         world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
-        var f = Fighter.Spawn(world, Tune(assist, share, legScale, legHz), "f", Vector3.Zero, 0f);
+        var f = Fighter.Spawn(world, Tune(assist, share, legScale, legHz, legTarget), "f", Vector3.Zero, 0f);
         var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
         var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
         var steps = (int)(seconds / Dt);
@@ -64,13 +64,14 @@ public sealed class AssistSweepProbe
             yCount > 0 ? kneeSum / yCount : 0f, yCount > 0 ? hipSum / yCount : 0f);
     }
 
-    private static FighterTuning Tune(float assist, float share, float legScale, float? legHz = null)
+    private static FighterTuning Tune(float assist, float share, float legScale, float? legHz = null, float legTarget = 0f)
     {
         var d = FighterTuning.HybridPunch;
         return d with
         {
             JointSupportAssist = assist,
             HoverGravityShare = share,
+            HoverLegHeightTarget = legTarget,
             HipMaxTorque = d.HipMaxTorque * legScale,
             KneeMaxTorque = d.KneeMaxTorque * legScale,
             AnkleMaxTorque = d.AnkleMaxTorque * legScale,
@@ -129,6 +130,31 @@ public sealed class AssistSweepProbe
                 {
                     var o = Run(a, seconds, push, move, pushAt, 0f, s);
                     Console.WriteLine($"s={s:0} 補助 {a,4:0.00} | {Fmt(o, seconds)} 膝={o.KneeDeg,4:0}° 股={o.HipDeg,4:0}°");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void LegHeightTarget_Sweep()
+    {
+        // 検証: 脚の IK に立つ高さの骨盤目標を渡すと（HoverLegHeightTarget）、打ち消し 0% でも立ち高さ・膝が戻るか。
+        var cal = Run(1f, 6f, _ => Vector3.Zero, _ => Vector3.Zero, 99f, 1f, 1f, null, 1f);
+        Console.WriteLine($"目標 1・打ち消し 100%・補助 1: y={cal.MeanY:0.000} 膝={cal.KneeDeg:0}° 股={cal.HipDeg:0}° 外={cal.LiftShare * 100f:0.0}%");
+        foreach (var (name, seconds, push, move, pushAt) in new (string, float, Func<float, Vector3>, Func<float, Vector3>, float)[]
+        {
+            ("静かに 10 秒", 10f, _ => Vector3.Zero, _ => Vector3.Zero, 99f),
+            ("3 秒で後へ 0.6 m/s", 8f, _ => -Vector3.UnitZ * 0.6f, _ => Vector3.Zero, 3f),
+            ("2 秒立って前へ歩く 6 秒", 8f, _ => Vector3.Zero, t => t < 2f ? Vector3.Zero : Vector3.UnitZ * 0.6f, 99f),
+        })
+        {
+            Console.WriteLine($"== 打ち消し 0%、{name} ==");
+            foreach (var target in new[] { 0f, 0.5f, 1f })
+            {
+                foreach (var a in new[] { 0.05f, 0.1f, 0.2f, 0.3f, 0.5f, 1f })
+                {
+                    var o = Run(a, seconds, push, move, pushAt, 0f, 1f, null, target);
+                    Console.WriteLine($"目標 {target:0.0} 補助 {a,4:0.00} | {Fmt(o, seconds)} 膝={o.KneeDeg,4:0}° 股={o.HipDeg,4:0}°");
                 }
             }
         }

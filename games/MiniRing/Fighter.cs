@@ -2681,7 +2681,7 @@ public sealed partial class Fighter
                 }
 
                 ApplyBodyOverFeet(command, supportScale * legs, dt);
-                ApplyLegs(groundY, dt);
+                ApplyLegs(groundY, dt, HoverLegPelvisTarget(groundY));
             }
         }
         else
@@ -2951,6 +2951,22 @@ public sealed partial class Fighter
     /// 脚の IK: 足の置き方から股・膝・足首・つま先のサーボの目標を決める。骨盤は今の位置と、目標の姿勢にあるとして解く
     /// （今の姿勢から解くと、傾いた骨盤を脚が支え直さず、骨盤が 45° 傾いた）。高さのずれは骨盤の高さの制御が積分で打ち消す。
     /// </summary>
+    /// <summary>
+    /// ホバーの経路（補助 &gt; 0）で脚の IK へ渡す骨盤の目標（<see cref="FighterTuning.HoverLegHeightTarget"/>）。0 なら null（今まで通り、脚は今の骨盤の位置を基準に曲がる）。
+    /// 正の値は、骨盤の高さだけをホバー自身の目標（<see cref="_hoverHeight"/>）へ寄せる（水平は今の位置）。脚が立つ高さを保つ役を持つ。
+    /// </summary>
+    private Vector3? HoverLegPelvisTarget(float groundY)
+    {
+        var share = MathF.Min(1f, _tuning.HoverLegHeightTarget);
+        if (share <= 0f)
+        {
+            return null;
+        }
+
+        var pelvis = PelvisPosition;
+        return pelvis with { Y = Lerp(pelvis.Y, groundY + _hoverHeight, share) };
+    }
+
     private void ApplyLegs(float groundY, float dt, Vector3? pelvisTarget = null, Vector3 ankleAdjustment = default)
     {
         var pelvis = _world.GetState(Parts.Pelvis);
