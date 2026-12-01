@@ -122,6 +122,32 @@ public static class VoxelContact
         set => _sampleSpacingScale.Value = value;
     }
 
+    /// <summary>掃きの標本の間隔を何のセルで決めるか（<see cref="SampleSpacingBase"/>）。</summary>
+    public enum SampleBasis
+    {
+        /// <summary>掃く側（probe）と掃かれる側（field）の細かい方のセル（今まで通り。刃 3.5 mm なら刃のセルの半分 = 1.75 mm 刻み）。</summary>
+        Min,
+
+        /// <summary>
+        /// 掃かれる側（field）のセル。重なりは「probe のセルの中心が field の埋まったセルに入るか」で調べるので、1 標本で動く量が field のセルより小さければ、
+        /// どの field のセルも飛び越せない（刃 3.5 mm を胴 16.4 mm へ掃くなら 8.2 mm 刻み）。顔の層のように細かくても field になる格子があるので、
+        /// 粗い方でなく必ず field のセルで決める。押し戻しの刻み（<c>_sample</c>）は変えない。
+        /// </summary>
+        Field,
+    }
+
+    /// <summary>
+    /// 2026-12-01（docs/plans/WEAPON_FRAME_BUDGET_PLAN.md 案 2）: 標本の数を決める間隔の基準（<see cref="SampleBasis"/>）。既定は <see cref="SampleBasis.Min"/>（今まで通り）。
+    /// 非同期の流れごと（<see cref="SampleSpacingScale"/> と同じ）。
+    /// </summary>
+    public static SampleBasis SampleSpacingBase
+    {
+        get => _sampleSpacingBase.Value ?? SampleBasis.Min;
+        set => _sampleSpacingBase.Value = value;
+    }
+
+    private static readonly AsyncLocal<SampleBasis?> _sampleSpacingBase = new();
+
     /// <summary>
     /// 2026-11-29: 答えを変えない近道（距離場で塊を飛ばす・場の面に掛からない塊を飛ばす）を使わず、候補のセルを全部調べる参照の道にする（テストが、近道ありと
     /// なしで同じ試合がビット単位で同じになることを確かめる）。非同期の流れごと（<see cref="SampleSpacingScale"/> と同じ）。
@@ -875,10 +901,13 @@ public static class VoxelContact
             _angle = 2f * MathF.Atan2(sinHalf, dq.W);
             _axis = sinHalf > 1e-7f ? new Vector3(dq.X, dq.Y, dq.Z) / sinHalf : Vector3.UnitX;
             _sample = SampleSpacingScale * MathF.Min(MinCell(probe.Grid), MinCell(field.Grid));
+            // 標本の数を決める間隔。field のセル基準なら、field が probe より細かいとき（顔の層）は今と同じ（MinCell(field) = 細かい方）、粗いとき（胴）は粗くなる。
+            // 押し戻しの刻み（_sample）は今のまま（細かい方）で、標本の数だけを変える。
+            var sweepSample = SampleSpacingBase == SampleBasis.Field ? SampleSpacingScale * MinCell(field.Grid) : _sample;
             _shortcuts = !ReferencePath;
             var reach = probe.Grid.HalfExtents.Length();
             var travel = Vector3.Distance(t0, t1) + (_angle * reach);
-            _samples = Math.Clamp((int)MathF.Ceiling(travel / _sample), 1, MaxSamples);
+            _samples = Math.Clamp((int)MathF.Ceiling(travel / sweepSample), 1, MaxSamples);
             _advance = travel / _samples;
             // Far apart all step long (the probe's bounding sphere never comes near the field's box): nothing to sample.
             // Then the field's bounding sphere against the probe's box, in the probe's frame (a sword whose sphere reaches

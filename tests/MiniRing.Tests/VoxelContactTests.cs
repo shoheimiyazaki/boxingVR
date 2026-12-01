@@ -348,4 +348,57 @@ public sealed class VoxelContactTests
         Assert.IsGreaterThan(0.03f - 0.005f, bottom, $"the plate is out of the gel, but for less than one gel cell (bottom at {bottom * 1000f:0.0} mm, top of the gel at 30 mm)");
         Assert.IsLessThan(0.03f + 0.005f, bottom, "and not thrown clear of it");
     }
+
+    [TestMethod]
+    [DataRow(5f, true)]
+    [DataRow(20f, true)]
+    [DataRow(50f, true)]
+    [DataRow(5f, false)]
+    [DataRow(50f, false)]
+    public void AFineBlade_StillTouchesAOneCellPlate_WhenTheSamplesFollowTheFieldsCoarseCell(float speed, bool edgeOn)
+    {
+        // 案 2（docs/plans/WEAPON_FRAME_BUDGET_PLAN.md）: 標本の間隔を掃かれる側（field）のセルで決めても、薄い 1 セルの板（16 mm）を、細かい刃（1.25 mm のセル）が
+        // 1 歩で 5〜50 m/s で通るとき、すり抜けない（probe のセルの中心が 1 標本で動く量が field のセルより小さい）。標本の間隔の基準（Min と Field）のどちらでも触れる。
+        foreach (var basis in new[] { VoxelContact.SampleBasis.Min, VoxelContact.SampleBasis.Field })
+        {
+            var saved = VoxelContact.SampleSpacingBase;
+            VoxelContact.SampleSpacingBase = basis;
+            try
+            {
+                using var world = World();
+                // 水平な 1 セル厚の板（厚さ = 16 mm の 1 セル）。細かい刃は 5 cm 上から、1 歩の間に板を通り抜ける速さで落ちる。
+                var slab = Box(world, Gel, new Vector3(0.03f, 0.008f, 0.03f), 0.016f, Vector3.Zero);
+                var blade = Plate(world, edgeOn, speed);
+                var (_, _, results) = Run(world, blade, slab, steps: 2);
+                Assert.IsNotEmpty(results, $"{basis}: the blade ({speed} m/s, edge-on {edgeOn}) touches the one-cell slab instead of stepping over it");
+            }
+            finally
+            {
+                VoxelContact.SampleSpacingBase = saved;
+            }
+        }
+    }
+
+    [TestMethod]
+    public void ACoarseBlock_StillTouchesAFineFaceLayer_ThatPrefersToBeTheField()
+    {
+        // 顔の層（PreferField）は、セルが細かくても field になる。粗い方（probe）が 16 mm のセルで、field が 3.5 mm のセルなら、Field の基準でも標本は field の細かいセルの半分のまま
+        // （粗い方で決めると細かい層を飛び越す）。1 歩で 20 m/s で通り抜ける粗い塊が、細かい 1 セル厚の層に触れる。
+        var saved = VoxelContact.SampleSpacingBase;
+        VoxelContact.SampleSpacingBase = VoxelContact.SampleBasis.Field;
+        try
+        {
+            using var world = World();
+            var face = Box(world, Gel, new Vector3(0.03f, 0.00175f, 0.03f), 0.0035f, Vector3.Zero);
+            face.PreferField = true;
+            var block = Box(world, Wood, new Vector3(0.016f), 0.016f, new Vector3(0f, 0.04f, 0f));
+            world.SetLinearVelocity(block.BodyId, new Vector3(0f, -20f, 0f));
+            var (_, _, results) = Run(world, block, face, steps: 2);
+            Assert.IsNotEmpty(results, "the coarse block touches the thin fine layer instead of stepping over it");
+        }
+        finally
+        {
+            VoxelContact.SampleSpacingBase = saved;
+        }
+    }
 }

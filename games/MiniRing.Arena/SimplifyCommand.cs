@@ -15,7 +15,7 @@ internal static class SimplifyCommand
 {
     private const float Dt = 1f / 60f;
 
-    private sealed record Variant(string Name, float Hz, float Sample, int Passes, bool Bridges, int Stride = 1, bool Self = true, int SelfEvery = 1, int ContactEvery = 1);
+    private sealed record Variant(string Name, float Hz, float Sample, int Passes, bool Bridges, int Stride = 1, bool Self = true, int SelfEvery = 1, int ContactEvery = 1, VoxelContact.SampleBasis Basis = VoxelContact.SampleBasis.Min);
 
     private sealed record Result(string Variant, string Scene, int Seed, double MeanMs, double P95Ms, double MaxMs, int Frames, int FistHits, int WeaponHits,
         int Removed, int Severs, int Breaks, int Deaths, int Eliminations, int Blowups, bool Finished, double P99Ms = 0, double OverBudget = 0);
@@ -57,7 +57,7 @@ internal static class SimplifyCommand
     {
         var colon = spec.IndexOf(':');
         var name = colon < 0 ? spec : spec[..colon];
-        var (hz, sample, passes, bridges, stride, self, selfEvery, contactEvery) = (240f, 0.5f, 3, true, 1, true, BoxingGame.DefaultSelfContactEvery, BoxingGame.DefaultWeaponContactEvery);
+        var (hz, sample, passes, bridges, stride, self, selfEvery, contactEvery, basis) = (240f, 0.5f, 3, true, 1, true, BoxingGame.DefaultSelfContactEvery, BoxingGame.DefaultWeaponContactEvery, VoxelContact.SampleSpacingBase);
         foreach (var pair in (colon < 0 ? string.Empty : spec[(colon + 1)..]).Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
             var kv = pair.Split('=');
@@ -71,11 +71,12 @@ internal static class SimplifyCommand
                 case "self": self = kv[1] != "0"; break;
                 case "selfevery": selfEvery = int.Parse(kv[1], CultureInfo.InvariantCulture); break;
                 case "contactevery": contactEvery = int.Parse(kv[1], CultureInfo.InvariantCulture); break;
-                default: throw new ArgumentException($"案の値が分からない: {pair}（hz・sample・passes・bridges・scan・self・selfevery・contactevery）");
+                case "sbase": basis = Enum.Parse<VoxelContact.SampleBasis>(kv[1], ignoreCase: true); break;
+                default: throw new ArgumentException($"案の値が分からない: {pair}（hz・sample・passes・bridges・scan・self・selfevery・contactevery・sbase）");
             }
         }
 
-        return new Variant(name, hz, sample, passes, bridges, stride, self, selfEvery, contactEvery);
+        return new Variant(name, hz, sample, passes, bridges, stride, self, selfEvery, contactEvery, basis);
     }
 
     private static Result Play(Variant v, string scene, int seed, float seconds)
@@ -85,6 +86,7 @@ internal static class SimplifyCommand
         BoxingGame.DefaultMaxContactPasses = v.Passes;
         BoxingGame.DefaultSelfContactEvery = v.SelfEvery;
         BoxingGame.DefaultWeaponContactEvery = v.ContactEvery;
+        VoxelContact.SampleSpacingBase = v.Basis;
         VoxelContact.SampleSpacingScale = v.Sample;
         VoxelContact.ScanStride = v.Stride;
         using var game = PerfCommand.Create(scene, seed);
@@ -137,8 +139,8 @@ internal static class SimplifyCommand
         {
             sb.AppendLine(inv, $"### {scene}");
             sb.AppendLine();
-            sb.AppendLine("| 案 | hz | 標本 | 掃き直し | つなぎ | 間引き | 自分 | 自分の刻み | 当たりの刻み | ms/フレーム | p95 | p99 | 最大 | 16.7 ms 超 [%] | 拳の打撃 | 武器の打撃 | 削れたセル | 切断 | 骨折 | 死 | 脱落 | 暴れ | 決着 |");
-            sb.AppendLine("|---|---:|---:|---:|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+            sb.AppendLine("| 案 | hz | 標本 | 掃き直し | つなぎ | 間引き | 自分 | 自分の刻み | 当たりの刻み | 標本の基準 | ms/フレーム | p95 | p99 | 最大 | 16.7 ms 超 [%] | 拳の打撃 | 武器の打撃 | 削れたセル | 切断 | 骨折 | 死 | 脱落 | 暴れ | 決着 |");
+            sb.AppendLine("|---|---:|---:|---:|---|---:|---|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
             var baseRuns = runs.Where(r => r.Scene == scene && r.Variant == variants[0].Name).ToList();
             double Mean(IEnumerable<Result> set, Func<Result, double> f) => set.Any() ? set.Average(f) : 0;
             string Cell(List<Result> set, Func<Result, double> f, string format)
@@ -152,7 +154,7 @@ internal static class SimplifyCommand
             foreach (var v in variants)
             {
                 var set = runs.Where(r => r.Scene == scene && r.Variant == v.Name).ToList();
-                sb.AppendLine(inv, $"| {v.Name} | {v.Hz:0} | {v.Sample:0.##} | {v.Passes} | {(v.Bridges ? "あり" : "なし")} | {v.Stride} | {(v.Self ? "あり" : "なし")} | {v.SelfEvery} | {v.ContactEvery} | {Cell(set, r => r.MeanMs, "F2")} | {Cell(set, r => r.P95Ms, "F1")} | {Cell(set, r => r.P99Ms, "F1")} | {Cell(set, r => r.MaxMs, "F1")} | {Mean(set, r => r.OverBudget):F1} | {Cell(set, r => r.FistHits, "F1")} | {Cell(set, r => r.WeaponHits, "F1")} | {Cell(set, r => r.Removed, "F0")} | {Cell(set, r => r.Severs, "F1")} | {Cell(set, r => r.Breaks, "F1")} | {Mean(set, r => r.Deaths):F1} | {Mean(set, r => r.Eliminations):F1} | {set.Sum(r => r.Blowups)} | {set.Count(r => r.Finished)}/{set.Count} |");
+                sb.AppendLine(inv, $"| {v.Name} | {v.Hz:0} | {v.Sample:0.##} | {v.Passes} | {(v.Bridges ? "あり" : "なし")} | {v.Stride} | {(v.Self ? "あり" : "なし")} | {v.SelfEvery} | {v.ContactEvery} | {v.Basis} | {Cell(set, r => r.MeanMs, "F2")} | {Cell(set, r => r.P95Ms, "F1")} | {Cell(set, r => r.P99Ms, "F1")} | {Cell(set, r => r.MaxMs, "F1")} | {Mean(set, r => r.OverBudget):F1} | {Cell(set, r => r.FistHits, "F1")} | {Cell(set, r => r.WeaponHits, "F1")} | {Cell(set, r => r.Removed, "F0")} | {Cell(set, r => r.Severs, "F1")} | {Cell(set, r => r.Breaks, "F1")} | {Mean(set, r => r.Deaths):F1} | {Mean(set, r => r.Eliminations):F1} | {set.Sum(r => r.Blowups)} | {set.Count(r => r.Finished)}/{set.Count} |");
             }
 
             sb.AppendLine();

@@ -28,6 +28,11 @@ if (Environment.GetEnvironmentVariable("MINIRING_SELF_EVERY") is { Length: > 0 }
     MiniRing.BoxingGame.DefaultSelfContactEvery = int.Parse(selfEveryText, System.Globalization.CultureInfo.InvariantCulture);
 }
 
+if (Environment.GetEnvironmentVariable("MINIRING_SAMPLE_BASE") is { Length: > 0 } sampleBaseText)
+{
+    Aigis.Physics.Voxels.VoxelContact.SampleSpacingBase = Enum.Parse<Aigis.Physics.Voxels.VoxelContact.SampleBasis>(sampleBaseText, ignoreCase: true);
+}
+
 if (Environment.GetEnvironmentVariable("MINIRING_CONTACT_EVERY") is { Length: > 0 } contactEveryText)
 {
     MiniRing.BoxingGame.DefaultWeaponContactEvery = int.Parse(contactEveryText, System.Globalization.CultureInfo.InvariantCulture);
