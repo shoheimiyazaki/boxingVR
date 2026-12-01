@@ -72,6 +72,17 @@ public sealed class AssistSweepProbe
     }
 
     [TestMethod]
+    public void UpperBodyShare_VersusLiftShare()
+    {
+        // 仮説: 補助を絞ってもホバーの重力の打ち消し（FighterMath.HoverAccel の ff）は満額で、上向きの補助の力積は上体（脚以外）の重さに近い。
+        using var world = new PhysicsWorld(conserveAngularMomentum: true);
+        world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+        var f = Fighter.Spawn(world, FighterTuning.HybridPunch, "f", Vector3.Zero, 0f);
+        var legMass = (float)typeof(Fighter).GetField("_legMass", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(f)!;
+        Console.WriteLine($"全体の質量 {f.TotalMass:0.0} kg、脚の質量 {legMass:0.0} kg、上体の割合 {(1f - (legMass / f.TotalMass)) * 100f:0.0}%（脚の割合 {legMass / f.TotalMass * 100f:0.0}%）");
+    }
+
+    [TestMethod]
     public void Pushed_Stand()
     {
         foreach (var (name, dir) in new[] { ("前", Vector3.UnitZ), ("後", -Vector3.UnitZ), ("横", Vector3.UnitX) })
