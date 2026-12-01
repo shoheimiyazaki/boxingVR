@@ -8,6 +8,26 @@ namespace MiniRing.Tests;
 public sealed class BladeCutLiteTests
 {
     [TestMethod]
+    public void ClubAtFourteen_BendsTheForearmWhileItStaysAttached()
+    {
+        var scenario = new BladeCutLab.Case(WeaponKind.WoodenClub, BladeCutLab.Target.Forearm, 14f);
+        var hit = BladeCutLab.RunLite(scenario, withBlunt: true);
+        Assert.IsTrue(hit.Bent, hit.Outcome);
+        Assert.IsFalse(hit.Fell);
+    }
+
+    [TestMethod]
+    public void StrongClubImpact_ReachesOrganCellsWhileTheWeakImpactDoesNot()
+    {
+        var scenario = new BladeCutLab.Case(WeaponKind.WoodenClub, BladeCutLab.Target.Torso, 4f);
+        var weak = BladeCutLab.RunLite(scenario, withBlunt: true);
+        var strong = BladeCutLab.RunLite(scenario with { Speed = 30f }, withBlunt: true);
+
+        Assert.AreEqual(0, weak.Organ);
+        Assert.IsGreaterThan(weak.Organ, strong.Organ);
+    }
+
+    [TestMethod]
     public void KatanaAtFourteen_SeparatesTheForearmButStopsInTheTorso()
     {
         var scenario = new BladeCutLab.Case(WeaponKind.Katana, BladeCutLab.Target.Forearm, 14f);

@@ -6,14 +6,16 @@ namespace Aigis.Physics.Voxels.Lite;
 /// <summary>Fixed-point contact line in the target's frame, with profile width in metres and closing drive in newtons.</summary>
 public readonly record struct LiteCutBand(FixVec3 Start, FixVec3 End, Fix ContactWidth, Fix Drive, Fix Restitution);
 
+public readonly record struct LiteStop(int CellIndex, Fix LineLength, long PushRaw);
+
 /// <summary>Energy in Q32.32 J, impulse magnitude in Q32.32 N·s. A negative exit speed means rebound.</summary>
 public sealed record LiteCutResult(IReadOnlyList<LiteDamageEvent> Events, bool Stopped, Fix ExitSpeed, long ImpulseRaw,
-    long KineticRaw, long DriveWorkRaw, long SpentRaw, long ResidualRaw);
+    long KineticRaw, long DriveWorkRaw, long SpentRaw, long ResidualRaw, LiteStop? Stop = null);
 
 /// <summary>Resolve a line contact from the fixed-point input without editing the grid.</summary>
 public static class LiteCut
 {
-    private const long ScaleSquared = (long)Fix.Scale * Fix.Scale;
+    private const long ScaleSquared = LiteMechanical.ScaleSquared;
 
     public static LiteCutResult Resolve(VoxelGrid grid, LiteImpact impact, LiteCutBand band)
     {
@@ -48,11 +50,11 @@ public static class LiteCut
         var cells = Gather(grid, lattice, band.Start, span, impact.RelativeVelocity, speed, length);
         var strengths = new (long Pressure, int Give)[grid.Palette.Count];
         var events = new List<LiteDamageEvent>();
-        var kinetic = Energy(impact.EffectiveMass.Raw, speed.Raw);
+        var kinetic = LiteMechanical.Kinetic(impact.EffectiveMass.Raw, speed.Raw);
         var left = kinetic;
         var usedDrive = 0L;
         var spent = 0L;
-        var stopped = false;
+        LiteStop? stop = null;
 
         foreach (var cell in cells)
         {
@@ -60,20 +62,21 @@ public static class LiteCut
             var (pressure, give) = strengths[id];
             if (give == 0)
             {
-                var material = grid.Palette[id].MechanicsOrDefault;
-                pressure = 1_000_000L * Fix.FromSingle(material.Strength / 1_000_000f).Raw;
-                give = int.Max(1, Fix.FromSingle(material.Give).Raw);
+                var material = grid.Palette[id];
+                pressure = LiteMechanical.Strength(material);
+                give = LiteMechanical.Give(material);
                 strengths[id] = (pressure, give);
             }
 
             // Each cell receives only the portion of the blade line that crosses it.
-            var hold = (Int128)pressure * band.ContactWidth.Raw * cell.Length / Fix.Scale;
+            var hold = LiteMechanical.Hold(pressure, band.ContactWidth.Raw, cell.Length);
             var drive = (long)((Int128)band.Drive.Raw * Fix.Scale * cell.Length / length);
-            var cost = checked((long)(hold * cell.Distance / ScaleSquared));
+            var cost = checked((long)((Int128)hold * cell.Distance / ScaleSquared));
             var work = long.Min(cost, (long)((Int128)drive * cell.Distance / ScaleSquared));
-            if ((Int128)left * Fix.Scale <= (hold - drive) * give || cost - work > left)
+            if ((Int128)left * Fix.Scale <= ((Int128)hold - drive) * give || cost - work > left)
             {
-                stopped = true;
+                var push = (long)Int128.Min((Int128)LiteMechanical.Push(left, give) + drive, long.MaxValue);
+                stop = new LiteStop(cell.Index, new Fix(cell.Length), push);
                 break;
             }
 
@@ -86,13 +89,12 @@ public static class LiteCut
         events.Sort(static (a, b) => a.CellIndex.CompareTo(b.CellIndex));
         var remainderSpeed = left == kinetic ? speed
             : new Fix((int)Fix.IntegerSqrt((ulong)((Int128)left * 2 * Fix.Scale / impact.EffectiveMass.Raw)));
+        var stopped = stop.HasValue;
         var exitSpeed = stopped ? -(remainderSpeed * band.Restitution) : remainderSpeed;
-        var residual = stopped ? left - Energy(impact.EffectiveMass.Raw, exitSpeed.Raw) : 0;
+        var residual = stopped ? left - LiteMechanical.Kinetic(impact.EffectiveMass.Raw, exitSpeed.Raw) : 0;
         var impulse = impact.EffectiveMass.Raw * ((long)speed.Raw - exitSpeed.Raw);
-        return new LiteCutResult(events.AsReadOnly(), stopped, exitSpeed, impulse, kinetic, usedDrive, spent, residual);
+        return new LiteCutResult(events.AsReadOnly(), stopped, exitSpeed, impulse, kinetic, usedDrive, spent, residual, stop);
     }
-
-    private static long Energy(int mass, int speed) => checked((long)((Int128)mass * speed * speed / (2 * Fix.Scale)));
 
     private static List<Cell> Gather(VoxelGrid grid, LiteGridRay lattice, FixVec3 start, FixVec3 span, FixVec3 velocity, Fix speed, int length)
     {

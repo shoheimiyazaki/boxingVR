@@ -9,7 +9,7 @@ namespace MiniRing.Arena;
 
 internal static partial class BladeCutLab
 {
-    internal static Row RunLite(Case c)
+    internal static Row RunLite(Case c, bool withBlunt = false)
     {
         if (c.Mode != Mode.Free)
         {
@@ -58,13 +58,37 @@ internal static partial class BladeCutLab
         var impact = new LiteImpact(0, weapon.BodyId, aim.PartBody, slice, slice, Quantize(near), speed, Fix.FromSingle(mass), default);
         var band = new LiteCutBand(start, end, width, Fix.FromSingle(c.Drive), Fix.FromSingle(VoxelContact.Restitution));
         var cut = LiteCut.Resolve(grid, impact, band);
+        var victim = game.Cpu;
+        var body = victim.Voxels!;
+        var blunt = withBlunt && cut.Stopped ? ResolveBlunt() : null;
         List<RemovedVoxel> removed = [];
         LiteDamage.Apply(grid, aim.PartBody, cut.Events, removed);
-        var victim = game.Cpu;
-        var broken = removed.Count == 0 ? null : victim.Voxels!.BreakIfSevered(aim.PartBody);
+        if (blunt is not null)
+        {
+            LiteDamage.Apply(grid, aim.PartBody, blunt.Events, removed, LiteHealth.Empty);
+        }
+
+        var broken = removed.Count == 0 ? null : body.BreakIfSevered(aim.PartBody);
+        if (broken is null && blunt?.Bend is { } bend)
+        {
+            broken = body.BreakBent(aim.PartBody, bend.ToVoxelBreak());
+        }
+
         if (broken is not null)
         {
-            victim.Break(broken);
+            if (withBlunt)
+            {
+                game.BreakBone(victim, broken, 1f);
+            }
+            else
+            {
+                victim.Break(broken);
+            }
+        }
+
+        if (blunt is not null && !victim.IsDead && body.DeathCause() is { } cause)
+        {
+            victim.Die(cause);
         }
 
         var bone = 0;
@@ -86,10 +110,27 @@ internal static partial class BladeCutLab
         var exit = cut.ExitSpeed.ToSingle();
         return new Row(c, removed.Count > 0 || cut.Stopped, world.GetMass(weapon.BodyId), strikerMass, targetMass, c.Speed,
             ToSingle(cut.KineticRaw), KineticEnergy(world, weapon.BodyId, striker), mass * c.Speed,
-            skin, muscle, bone, organs, 0, depth, aim.Thickness, broken is not null, false,
+            skin, muscle, bone, organs, 0, depth, aim.Thickness, broken is not null, broken?.Bent == true,
             broken?.Fragment is { } fragment && !victim.HangsByFlesh(fragment.Body.BodyId), victim.IsDead, cut.Stopped,
-            exit / c.Speed, ToSingle(cut.SpentRaw - cut.DriveWorkRaw), 0f, 0, victim.Voxels!.PartOf(aim.PartBody)?.Kind.ToString() ?? "",
+            exit / c.Speed, ToSingle(cut.SpentRaw - cut.DriveWorkRaw + (blunt?.SpentRaw ?? 0)), 0f, 0, body.PartOf(aim.PartBody)?.Kind.ToString() ?? "",
             SlabBone: aim.SlabBone, Cell: aim.Cell);
+
+        LiteBluntResult ResolveBlunt()
+        {
+            var part = body.PartOf(aim.PartBody)!;
+            var shape = LiteProfile.Build(grid, Fix.FromSingle(game.Tuning.VoxelSize), part.SeverAxis, boneOnly: true);
+            LiteSupports? supports = null;
+            Fix? stiffness = null;
+            if (part.SeverAxis is { } axis)
+            {
+                var half = Fix.FromSingle(axis == 0 ? grid.HalfExtents.X : axis == 1 ? grid.HalfExtents.Y : grid.HalfExtents.Z);
+                supports = new LiteSupports(-half, half, part.DistalHigh);
+                var spring = VoxelBending.BeamStiffness(grid, normal, axis, loadBearingOnly: true);
+                stiffness = spring is { } k ? Fix.FromSingle(k / 1_000f) : null;
+            }
+
+            return LiteBlunt.Resolve(grid, LiteHealth.Empty, impact, band, cut, shape, supports, stiffness);
+        }
     }
 
     // Clip the active line through the aiming plane laterally to the bounds of both bodies.

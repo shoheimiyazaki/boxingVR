@@ -10,20 +10,53 @@ public static class LiteDamage
     /// <summary>Apply ordered cell removals using the same grid and debris path as other voxel contacts.</summary>
     public static void Apply(VoxelGrid grid, int bodyId, IReadOnlyList<LiteDamageEvent> events, ICollection<RemovedVoxel> removed)
     {
-        ArgumentNullException.ThrowIfNull(grid);
-        ArgumentNullException.ThrowIfNull(events);
-        ArgumentNullException.ThrowIfNull(removed);
-        foreach (var damage in events)
-        {
-            if (damage.BodyId != bodyId || (uint)damage.CellIndex >= (uint)grid.CellCount || damage.HealthRaw != 0)
-            {
-                throw new ArgumentException("Invalid Lite cell removal.", nameof(events));
-            }
-        }
-
+        Validate(grid, bodyId, events, removed, null);
         foreach (var damage in events)
         {
             grid.Break(damage.CellIndex, removed);
         }
+    }
+
+    /// <summary>Apply removals to the grid and return a new ledger for the partial health changes.</summary>
+    public static LiteHealth Apply(VoxelGrid grid, int bodyId, IReadOnlyList<LiteDamageEvent> events, ICollection<RemovedVoxel> removed, LiteHealth health)
+    {
+        ArgumentNullException.ThrowIfNull(health);
+        Validate(grid, bodyId, events, removed, health);
+        foreach (var damage in events)
+        {
+            if (damage.HealthRaw == 0)
+            {
+                grid.Break(damage.CellIndex, removed);
+            }
+
+            health = health.Set(damage.CellIndex, damage.HealthRaw);
+        }
+
+        return health;
+    }
+
+    private static void Validate(VoxelGrid grid, int bodyId, IReadOnlyList<LiteDamageEvent> events,
+        ICollection<RemovedVoxel> removed, LiteHealth? health)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        ArgumentNullException.ThrowIfNull(events);
+        ArgumentNullException.ThrowIfNull(removed);
+        var latest = health is null ? null : new Dictionary<int, int>();
+        foreach (var damage in events)
+        {
+            if (damage.Step < 0 || damage.BodyId != bodyId || (uint)damage.CellIndex >= (uint)grid.CellCount || damage.HealthRaw < 0
+                || (damage.HealthRaw > 0 && (health is null || damage.HealthRaw > Available(damage.CellIndex))))
+            {
+                throw new ArgumentException("Invalid Lite cell damage.", nameof(events));
+            }
+
+            if (latest is not null)
+            {
+                latest[damage.CellIndex] = damage.HealthRaw;
+            }
+        }
+
+        int Available(int index) => latest!.TryGetValue(index, out var prior) ? prior : health!.At(grid, index);
+
     }
 }

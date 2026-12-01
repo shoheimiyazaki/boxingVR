@@ -8,7 +8,7 @@ public readonly record struct LiteFront(Fix Width, int CellIndex, byte Material)
 
 /// <summary>A slab along the object's long axis. Mass and bending moment are Q32.32 kg and N·m.</summary>
 public sealed record LiteSlice(Fix AxialCenter, IReadOnlyList<LiteFront> Fronts, long MassRaw, long BendMomentRaw,
-    IReadOnlyList<int> OrganCells);
+    IReadOnlyList<int> OrganCells, int BendLayer = -1);
 
 /// <summary>Immutable geometry snapshot for Lite contact. Refresh uses the grid's geometry change log.</summary>
 public sealed class LiteProfile
@@ -40,6 +40,68 @@ public sealed class LiteProfile
 
     public int Axis => _layout.Axis;
     public IReadOnlyList<LiteSlice> Slices { get; }
+    internal bool IsCurrent(VoxelGrid grid) => ReferenceEquals(_grid, grid) && _changeCount == grid.ChangeCount;
+    internal bool CanSplit(int layer, bool takeHigh) => takeHigh
+        ? layer >= 0 && layer < _layout.Layers - 1 : layer > 0 && layer < _layout.Layers;
+
+    internal Fix FrontDepth(int direction)
+    {
+        var (u, v) = Directions[direction];
+        return new Fix(checked((int)(((long)int.Abs(u) * _layout.UStep + (long)int.Abs(v) * _layout.VStep) / Fix.Scale)));
+    }
+
+    internal LiteFront FrontWithout(int slice, int direction, IReadOnlySet<int> excluded)
+    {
+        var cells = new List<Cell>();
+        var to = _layout.FirstLayer(slice + 1);
+        for (var layer = _layout.FirstLayer(slice); layer < to; layer++)
+        {
+            for (var v = 0; v < _layout.Depth; v++)
+            {
+                for (var u = 0; u < _layout.Width; u++)
+                {
+                    var index = _layout.GridIndex(_grid, layer, u, v);
+                    var material = _grid.MaterialAt(index);
+                    if (material != 0 && !excluded.Contains(index))
+                    {
+                        cells.Add(new Cell(index, material, (long)u * _layout.UStep, (long)v * _layout.VStep));
+                    }
+                }
+            }
+        }
+
+        return Front(cells, _layout.UStep, _layout.VStep, Directions[direction]);
+    }
+
+    internal IEnumerable<int> FrontCells(int slice, int direction, LiteFront front, IReadOnlySet<int> excluded)
+    {
+        if (front.Material == 0)
+        {
+            yield break;
+        }
+
+        var (u, v) = Directions[direction];
+        var (x, y, z) = _grid.Coordinates(front.CellIndex);
+        var forward = Projection(_layout.Axis == 0 ? y : x, _layout.Axis == 2 ? y : z);
+        var depth = (long)int.Abs(u) * _layout.UStep + (long)int.Abs(v) * _layout.VStep;
+        var to = _layout.FirstLayer(slice + 1);
+        for (var layer = _layout.FirstLayer(slice); layer < to; layer++)
+        {
+            for (var b = 0; b < _layout.Depth; b++)
+            {
+                for (var a = 0; a < _layout.Width; a++)
+                {
+                    var index = _layout.GridIndex(_grid, layer, a, b);
+                    if (forward - Projection(a, b) <= depth && _grid.MaterialAt(index) != 0 && !excluded.Contains(index))
+                    {
+                        yield return index;
+                    }
+                }
+            }
+        }
+
+        long Projection(int a, int b) => (long)a * _layout.UStep * u + (long)b * _layout.VStep * v;
+    }
 
     public static LiteProfile Build(VoxelGrid grid, Fix sliceSize, int? axis = null, bool boneOnly = false)
     {
@@ -114,6 +176,7 @@ public sealed class LiteProfile
         var organs = new List<int>();
         var density = 0L;
         var bend = long.MaxValue;
+        var bendLayer = -1;
         for (var layer = from; layer < to; layer++)
         {
             var section = new LiteBeamSection();
@@ -121,12 +184,7 @@ public sealed class LiteProfile
             {
                 for (var u = 0; u < layout.Width; u++)
                 {
-                    var index = layout.Axis switch
-                    {
-                        0 => grid.Index(layer, u, v),
-                        1 => grid.Index(u, layer, v),
-                        _ => grid.Index(u, v, layer),
-                    };
+                    var index = layout.GridIndex(grid, layer, u, v);
                     var id = grid.MaterialAt(index);
                     if (id == 0)
                     {
@@ -150,7 +208,12 @@ public sealed class LiteProfile
 
             if (section.HasCells)
             {
-                bend = long.Min(bend, section.BendMoment(layout.UStep, layout.VStep));
+                var limit = section.BendMoment(layout.UStep, layout.VStep);
+                if (limit < bend)
+                {
+                    bend = limit;
+                    bendLayer = layer;
+                }
             }
         }
 
@@ -163,7 +226,7 @@ public sealed class LiteProfile
         organs.Sort();
         var mass = (Int128)density * layout.AxialStep * layout.UStep * layout.VStep / ((long)Fix.Scale * Fix.Scale);
         var center = new Fix(checked((int)(((long)from + to - layout.Layers) * layout.AxialStep / 2)));
-        return new LiteSlice(center, Array.AsReadOnly(fronts), checked((long)mass), bend == long.MaxValue ? 0 : bend, organs.AsReadOnly());
+        return new LiteSlice(center, Array.AsReadOnly(fronts), checked((long)mass), bend == long.MaxValue ? 0 : bend, organs.AsReadOnly(), bendLayer);
     }
 
     private static LiteFront Front(List<Cell> cells, int uStep, int vStep, (int U, int V) direction)
@@ -210,6 +273,13 @@ public sealed class LiteProfile
 
     private readonly record struct Layout(int Axis, int Layers, int Width, int Depth, int AxialStep, int UStep, int VStep, int SliceSize)
     {
+        public int GridIndex(VoxelGrid grid, int layer, int u, int v) => Axis switch
+        {
+            0 => grid.Index(layer, u, v),
+            1 => grid.Index(u, layer, v),
+            _ => grid.Index(u, v, layer),
+        };
+
         public static Layout FromGrid(VoxelGrid grid, int sliceSize, int? axis)
         {
             var (nx, ny, nz) = grid.Dimensions;
