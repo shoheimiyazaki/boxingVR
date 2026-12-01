@@ -189,6 +189,25 @@ public sealed partial class BoxingGame
     private static readonly System.Threading.AsyncLocal<int?> _defaultSelfContactEvery = new();
 
     /// <summary>
+    /// 握った刃が持ち主の体に当たる掃きだけ、標本の間隔を何倍にするか（調べもの。<see cref="DefaultSelfSampleFactor"/>: 1 = 今まで通り。大きいほど標本が減って速いが、
+    /// 薄い所をすり抜けやすい。docs/PERFORMANCE.md §12.14）。非同期の流れごと。
+    /// </summary>
+    public static float DefaultSelfSampleFactor
+    {
+        get => _defaultSelfSampleFactor.Value ?? 1f;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1f);
+            _defaultSelfSampleFactor.Value = value;
+        }
+    }
+
+    private static readonly System.Threading.AsyncLocal<float?> _defaultSelfSampleFactor = new();
+
+    /// <summary>この試合の <see cref="DefaultSelfSampleFactor"/>（作った時点の値）。</summary>
+    public float SelfSampleFactor { get; set; } = DefaultSelfSampleFactor;
+
+    /// <summary>
     /// 自分の体との当たり（<see cref="SelfContactEvery"/> &gt; 1）の区間の始めの姿勢（<see cref="_beforeStep"/> の写し。区間の始めの歩で取り直す）。
     /// 区間の途中で生まれた物（破片・新しい武器）は無く、次の区間まで自分の体との当たりを調べない。
     /// </summary>
@@ -1599,7 +1618,7 @@ public sealed partial class BoxingGame
 
                         var selfPair = holds || deadHand is not null;
                         var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && !_holderPushOnSelf);
-                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind));
+                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : 1f));
                         pairAt.Add((pi, gi));
                     }
                 }

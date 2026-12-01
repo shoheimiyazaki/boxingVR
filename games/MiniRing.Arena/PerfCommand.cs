@@ -90,6 +90,7 @@ internal static class PerfCommand
             foreach (var seed in seeds)
             {
                 using var game = Create(scene, seed);
+                long selfTouches = 0, selfCells = 0, selfHits = 0;
                 for (var i = 0; i < frames && !game.MatchOver; i++)
                 {
                     StepProfile.Reset();
@@ -125,8 +126,13 @@ internal static class PerfCommand
 
                     var fragments = game.AllFighters.Sum(f => f.Voxels?.Fragments.Count ?? 0);
                     samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches));
+                    selfTouches += game.SelfTouches.Count;
+                    selfCells += game.SelfTouches.Sum(x => x.Removed);
+                    selfHits += game.SelfWeaponHits.Count;
                 }
 
+                // 自傷の集計（標本の間隔の倍率など、結果が変わる設定で、自傷の量が変わっていないかを見る）。
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"自傷の集計 種 {seed}: {game.Round} ラウンド目、触れた {selfTouches} 回、削れたセル {selfCells}、打撃 {selfHits}"));
                 sums.Add($"{game.StateChecksum():x}");
             }
         }

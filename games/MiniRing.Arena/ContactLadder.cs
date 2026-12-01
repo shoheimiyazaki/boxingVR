@@ -123,6 +123,9 @@ internal static partial class ContactLadder
 
     private const int SettleFrames = 101;
 
+    /// <summary>握った刃が持ち主の体に当たる掃きの、標本の間隔の倍率（<see cref="BoxingGame.SelfSampleFactor"/>。調べもの）。</summary>
+    public static float SelfFactor { get; set; } = 1f;
+
     private sealed class Frame
     {
         public double Total;
@@ -147,6 +150,7 @@ internal static partial class ContactLadder
         var corners = new BoxingCorners("ladder", _ => new StandGuard(BladeCutLab.PostureFor(target)),
             _ => Script(spec.Self?.Pose, arrival.Self / 60f, spec.Self?.Ramp ?? 0.3f, () => clock.Now), PlayerWeapon: spec.Self?.Kind, VoxelGloves: false);
         using var game = new BoxingGame(seed: 1, corners: corners);
+        game.SelfSampleFactor = SelfFactor;
         var steps = (int)MathF.Round(BoxingGame.DefaultSubstepRate / 60f);
         var dt = 1f / BoxingGame.DefaultSubstepRate;
         for (var f = 0; f < SettleFrames; f++)

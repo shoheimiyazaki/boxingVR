@@ -212,7 +212,7 @@ public static class VoxelContact
     /// One pair for <see cref="ResolveFirst"/>: the arguments of <see cref="Resolve"/>.
     /// </summary>
     public readonly record struct Pair(VoxelBody A, BodyState ABefore, VoxelBody B, BodyState BBefore, Vector3 DriveA = default, Vector3 DriveB = default,
-        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true);
+        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true, float SpacingFactor = 1f);
 
     /// <summary>
     /// Resolves the pairs from <paramref name="from"/> on, in order, and stops at the first that touches (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-5 の 4):
@@ -234,7 +234,7 @@ public static class VoxelContact
         for (var p = from; p < pairs.Count; p++)
         {
             var pair = pairs[p];
-            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath);
+            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor);
             if (hit.Touched)
             {
                 return (p, hit);
@@ -397,10 +397,11 @@ public static class VoxelContact
     /// <param name="pressBeneath">Whether a face that held passes the blow on beneath it (crushing and wearing; see the type's
     /// summary). It acts on the field (the coarser grid); a caller whose two bodies are both solid things (two weapons, two gloves:
     /// which of them is the field is only which grid is coarser) passes false.</param>
+    /// <param name="spacingFactor">How many times coarser than usual the sweep's samples are (1 = as always; only the number of samples changes, not the push-out step).</param>
     public static VoxelContactResult Resolve(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore, Vector3 driveA = default, Vector3 driveB = default,
-        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true)
+        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f)
     {
-        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath));
+        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor));
         var runStart = StepProfile.Begin();
         var hit = open.Sweep.Run();
         StepProfile.End(StepProfile.Slot.SweepRun, runStart);
@@ -429,7 +430,7 @@ public static class VoxelContact
         // The sweep moves the probe into the field: what pushes it on is the probe's drive less the field's.
         var setupStart = StepProfile.Begin();
         var sweep = new Sweep(probe, probeBefore, field, fieldBefore, aFiner ? pair.DriveA - pair.DriveB : pair.DriveB - pair.DriveA,
-            aFiner ? pair.MassBehindA : pair.MassBehindB, aFiner ? pair.MassBehindB : pair.MassBehindA, pair.PressBeneath);
+            aFiner ? pair.MassBehindA : pair.MassBehindB, aFiner ? pair.MassBehindB : pair.MassBehindA, pair.PressBeneath, pair.SpacingFactor);
         StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
         return new Opened(pair, sweep, aFiner);
     }
@@ -888,7 +889,7 @@ public static class VoxelContact
         /// <summary>The overlap kernel's constants for this sweep (<see cref="OverlapKernel"/>).</summary>
         private readonly OverlapKernel.Sweep _kernelSweep;
 
-        public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true)
+        public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true, float spacingFactor = 1f)
         {
             _pressBeneath = pressBeneath;
             _drive = drive;
@@ -918,7 +919,8 @@ public static class VoxelContact
             _sample = SampleSpacingScale * MathF.Min(MinCell(probe.Grid), MinCell(field.Grid));
             // 標本の数を決める間隔。field のセル基準なら、field が probe より細かいとき（顔の層）は今と同じ（MinCell(field) = 細かい方）、粗いとき（胴）は粗くなる。
             // 押し戻しの刻み（_sample）は今のまま（細かい方）で、標本の数だけを変える。
-            var sweepSample = SampleSpacingBase == SampleBasis.Field ? SampleSpacingScale * MinCell(field.Grid) : _sample;
+            // spacingFactor: 標本の数だけを粗くする倍率（押し戻しの刻みは変えない。docs/PERFORMANCE.md §12.14）。1 が今まで通り。
+            var sweepSample = (SampleSpacingBase == SampleBasis.Field ? SampleSpacingScale * MinCell(field.Grid) : _sample) * MathF.Max(1f, spacingFactor);
             _shortcuts = !ReferencePath;
             var reach = probe.Grid.HalfExtents.Length();
             var travel = Vector3.Distance(t0, t1) + (_angle * reach);

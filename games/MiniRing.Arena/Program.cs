@@ -33,6 +33,11 @@ if (Environment.GetEnvironmentVariable("MINIRING_HOLDER_PUSH") is "0")
     MiniRing.BoxingGame.DefaultHolderPushOnSelf = false;
 }
 
+if (Environment.GetEnvironmentVariable("MINIRING_SELF_SAMPLE") is { Length: > 0 } selfSampleText)
+{
+    MiniRing.BoxingGame.DefaultSelfSampleFactor = float.Parse(selfSampleText, System.Globalization.CultureInfo.InvariantCulture);
+}
+
 if (Environment.GetEnvironmentVariable("MINIRING_SAMPLE_BASE") is { Length: > 0 } sampleBaseText)
 {
     Aigis.Physics.Voxels.VoxelContact.SampleSpacingBase = Enum.Parse<Aigis.Physics.Voxels.VoxelContact.SampleBasis>(sampleBaseText, ignoreCase: true);
@@ -134,7 +139,7 @@ try
         "intentvideo" => IntentVideo(Options.Parse(argv[1..], "script", "blue", "seed", "seconds", "width", "height", "out", "camera-scale")),
         "royale" => RoyaleCommand.Run(Options.Parse(argv[1..], "fighters", "count", "seed", "seconds", "rounds", "break", "out", "width", "height", "fps", "replay", "verify", "trace", "teams", "team-names", "events")),
         "simplify" => SimplifyCommand.Run(Options.Parse(argv[1..], "variants", "scenes", "seeds", "seconds", "parallel", "out")),
-        "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "out")),
+        "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "selffactor", "out")),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "out")),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
@@ -2026,6 +2031,7 @@ static int LadderCommand(Options o)
             var ids = o.Get("rungs") is null ? null : o.List("rungs", []).ToHashSet();
             var chosen = all.Where(r => ids is null || ids.Contains(r.Id) || r.Id == "base").ToList();
             MiniRing.Arena.ContactLadder.AlignPeak = o.Get("align") == "peak";
+            MiniRing.Arena.ContactLadder.SelfFactor = o.Float("selffactor", 1f, min: 1f);
             text = MiniRing.Arena.ContactLadder.Run(chosen, o.Int("repeats", 5, min: 1), o.Get("series") == "on", Console.Out);
             break;
         }
