@@ -124,7 +124,10 @@ internal static partial class ContactLadder
     private const int SettleFrames = 101;
 
     /// <summary>握った刃が持ち主の体に当たる掃きの、標本の間隔の倍率（<see cref="BoxingGame.SelfSampleFactor"/>。調べもの）。</summary>
-    public static float SelfFactor { get; set; } = 1f;
+    public static float SelfFactor { get; set; } = BoxingGame.DefaultSelfSampleFactor;
+
+    /// <summary>握った刃が相手の体に当たる掃きの、標本の間隔の倍率（<see cref="BoxingGame.OtherSampleFactor"/>。調べもの）。</summary>
+    public static float OtherFactor { get; set; } = BoxingGame.DefaultOtherSampleFactor;
 
     private sealed class Frame
     {
@@ -151,6 +154,7 @@ internal static partial class ContactLadder
             _ => Script(spec.Self?.Pose, arrival.Self / 60f, spec.Self?.Ramp ?? 0.3f, () => clock.Now), PlayerWeapon: spec.Self?.Kind, VoxelGloves: false);
         using var game = new BoxingGame(seed: 1, corners: corners);
         game.SelfSampleFactor = SelfFactor;
+        game.OtherSampleFactor = OtherFactor;
         var steps = (int)MathF.Round(BoxingGame.DefaultSubstepRate / 60f);
         var dt = 1f / BoxingGame.DefaultSubstepRate;
         for (var f = 0; f < SettleFrames; f++)

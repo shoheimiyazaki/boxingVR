@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
 using MiniRing.Weapons;
 
@@ -42,11 +45,80 @@ public static class GameWarmup
         thread.Start();
     }
 
+    /// <summary>
+    /// ゲームと物理エンジンの全部のメソッドを、実行せずに先に JIT する（<see cref="RuntimeHelpers.PrepareMethod(RuntimeMethodHandle)"/>）。
+    /// 試合を回す暖機は、その試合が通ったコードしか温めない。骨が折れる・刃が折れる・体が分かれる・破片が散るなど、試合の途中で初めて通る道は
+    /// 1 フレーム 10〜15 ms の山になる（docs/PERFORMANCE.md §12.15）。総称の型・メソッドは型が決まらないので対象にしない（呼ぶときに作られる）。
+    /// </summary>
+    /// <returns>先に JIT したメソッドの数。</returns>
+    public static int PrepareMethods()
+    {
+        var count = 0;
+        var seen = new HashSet<string>();
+        var queue = new Queue<Assembly>([typeof(BoxingGame).Assembly]);
+        while (queue.Count > 0)
+        {
+            var assembly = queue.Dequeue();
+            if (!seen.Add(assembly.GetName().Name ?? string.Empty))
+            {
+                continue;
+            }
+
+            foreach (var reference in assembly.GetReferencedAssemblies())
+            {
+                if (reference.Name is { } name && name.StartsWith("Aigis", StringComparison.Ordinal))
+                {
+                    queue.Enqueue(Assembly.Load(reference));
+                }
+            }
+
+            Type[] types;
+            try
+            {
+                types = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException exception)
+            {
+                types = [.. exception.Types.OfType<Type>()];
+            }
+
+            foreach (var type in types)
+            {
+                if (type.ContainsGenericParameters)
+                {
+                    continue;
+                }
+
+                const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+                foreach (var method in type.GetConstructors(all).Cast<MethodBase>().Concat(type.GetMethods(all)))
+                {
+                    if (method.IsAbstract || method.ContainsGenericParameters || (method.MethodImplementationFlags & MethodImplAttributes.InternalCall) != 0)
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        RuntimeHelpers.PrepareMethod(method.MethodHandle);
+                        count++;
+                    }
+                    catch (Exception exception) when (exception is ArgumentException or NotSupportedException or TypeLoadException or InvalidProgramException or FileNotFoundException or BadImageFormatException)
+                    {
+                        // JIT できない（総称の入れ子・読み込めない型など）メソッドは飛ばす。先に温めないだけで、呼ぶときに普通に JIT される。
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+
     /// <summary>暖機を今のスレッドで回す（テスト・計測用。<see cref="Start"/> の本体）。</summary>
     public static void Run()
     {
         try
         {
+            PrepareMethods();
             // 刀の試合は種を替えて 2 回（斬る・打ち合う・倒れる・ラウンドの切り替えなど、種ごとに通る道が違う）、素手の試合は 1 回。
             foreach (var seed in KatanaSeeds)
             {
@@ -63,6 +135,8 @@ public static class GameWarmup
             {
                 Play(fist, FistFrames);
             }
+
+            BreakBones();
         }
         catch (Exception exception)
         {
@@ -72,6 +146,53 @@ public static class GameWarmup
         finally
         {
             _done = true;
+        }
+    }
+
+    /// <summary>
+    /// 骨が断たれる・折れてぶら下がる道（<see cref="BoxingGame.BreakBone"/> → <see cref="Fighter.Break"/>: 部位を分ける・関節の付け替え・肉のつなぎ・手の付け替え）を、
+    /// 1 度通しておく。試合の途中で初めて骨が断たれると、この道の初回の費用（総称の型の JIT・物の置き場の確保）が 1 フレーム 15 ms ほどの山になる
+    /// （docs/PERFORMANCE.md §12.15）。2 度目からは同じ道が 1.5 ms 未満。試合の結果には響かない（別のインスタンス）。
+    /// </summary>
+    private static void BreakBones()
+    {
+        using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("warm-up", _ => new StandGuard(), _ => new StandGuard(), CpuWeapon: WeaponKind.WoodenClub, CpuTwoHanded: true));
+        Play(game, 100);
+        var cpu = game.Cpu;
+        // 添えた腕は骨も肉もまるごと断つ（落ちる）。腿は骨だけを断つ（肉がつないでぶら下がる）。反対の腿はまるごと。それぞれの後に数フレーム回す（落ちた先・ぶら下がった先の後始末も通す）。
+        Sever(game, cpu, cpu.UpperArmId(BoxingGame.SupportHand), boneOnly: false);
+        Play(game, 60);
+        Sever(game, cpu, cpu.Parts.LeftThigh, boneOnly: true);
+        Play(game, 60);
+        Sever(game, cpu, cpu.Parts.RightThigh, boneOnly: false);
+        Play(game, 60);
+    }
+
+    /// <summary>部位 <paramref name="part"/> の骨の軸に沿った真ん中のスライスのセルを壊し、骨が断たれたら試合へ伝える（骨の切れ目の測り・テストと同じ道）。</summary>
+    private static void Sever(BoxingGame game, Fighter fighter, int part, bool boneOnly)
+    {
+        if (fighter.Voxels is not { } body || body.PartOf(part) is not { } voxelPart)
+        {
+            return;
+        }
+
+        var grid = voxelPart.Body.Grid;
+        var axis = voxelPart.SeverAxis ?? 0;
+        var slices = axis == 0 ? grid.Dimensions.X : axis == 1 ? grid.Dimensions.Y : grid.Dimensions.Z;
+        var removed = new List<RemovedVoxel>();
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            var (x, y, z) = grid.Coordinates(i);
+            if ((axis == 0 ? x : axis == 1 ? y : z) == slices / 2 && grid.MaterialAt(i) != 0
+                && (!boneOnly || grid.Palette[grid.MaterialAt(i)].Tissue == VoxelTissue.Bone))
+            {
+                grid.Break(i, removed);
+            }
+        }
+
+        if (body.BreakIfSevered(part) is { } broken)
+        {
+            game.BreakBone(fighter, broken, 1f);
         }
     }
 

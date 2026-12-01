@@ -52,6 +52,18 @@ internal static class PerfCommand
         {
             GameWarmup.Run();
         }
+        else if (o.Get("warm") == "prepare")
+        {
+            // 全メソッドを先に JIT する（GameWarmup.PrepareMethods）だけ。試合の暖機は 120 フレームのまま。
+            var prepared = System.Diagnostics.Stopwatch.StartNew();
+            var count = GameWarmup.PrepareMethods();
+            Console.WriteLine($"先に JIT: {count} メソッド、{prepared.Elapsed.TotalSeconds:F1} s");
+            using var warm = Create(scene, 100);
+            for (var i = 0; i < 120; i++)
+            {
+                warm.Step(default, Dt);
+            }
+        }
         else
         {
             using var warm = Create(scene, 100);

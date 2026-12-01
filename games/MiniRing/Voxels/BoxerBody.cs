@@ -1761,14 +1761,17 @@ public sealed partial class BoxerBody
         var cell = grid.CellSize;
         var along = axis == 0 ? cell.X : axis == 1 ? cell.Y : cell.Z;
         var step = (axis == 0 ? Vector3.UnitX : axis == 1 ? Vector3.UnitY : Vector3.UnitZ) * along * (part.DistalHigh ? 1f : -1f);
-        var full = Enumerable.Range(0, grid.CellCount).Count(i =>
+        // 切れ目のスライスのセルだけを見る（格子の全部を走らなくてよい。1 度きりの骨の切れ目が 5〜10 ms の山になっていた: docs/PERFORMANCE.md §12.15）。
+        var full = 0;
+        foreach (var i in SliceCells(grid, axis, slice))
         {
             var c = grid.Coordinates(i);
             var far = grid.CellAt(grid.CellCenter(c.X, c.Y, c.Z) + step);
-            return (axis == 0 ? c.X : axis == 1 ? c.Y : c.Z) == slice && far >= 0 &&
-                grid.Palette[_originals[part].Materials[i]].Tissue == VoxelTissue.Flesh &&
-                grid.Palette[_originals[part].Materials[far]].Tissue == VoxelTissue.Flesh;
-        });
+            if (far >= 0 && grid.Palette[_originals[part].Materials[i]].Tissue == VoxelTissue.Flesh && grid.Palette[_originals[part].Materials[far]].Tissue == VoxelTissue.Flesh)
+            {
+                full++;
+            }
+        }
         var samples = new List<(int Index, Vector3 Far, float Tear, float Bend)>();
         var area = grid.CellVolume / along;
         float tear = 0f, bend = 0f;
@@ -1812,14 +1815,9 @@ public sealed partial class BoxerBody
         // 肉の橋の全部の組（作ったときに切れ目をまたいで肉と肉が向き合っていたセル）: 再生で太く戻る橋を数えるため（FleshBridge.Pairs）。
         var pairs = new List<(int Stub, int Far, float Tear, float Bend)>();
         var parentOriginal = _originals[part];
-        for (var i = 0; i < grid.CellCount; i++)
+        foreach (var i in SliceCells(grid, axis, slice))
         {
             var c = grid.Coordinates(i);
-            if ((axis == 0 ? c.X : axis == 1 ? c.Y : c.Z) != slice)
-            {
-                continue;
-            }
-
             var farIndex = grid.CellAt(grid.CellCenter(c.X, c.Y, c.Z) + step);
             if (farIndex < 0 || grid.Palette[parentOriginal.Materials[i]].Tissue != VoxelTissue.Flesh || grid.Palette[parentOriginal.Materials[farIndex]].Tissue != VoxelTissue.Flesh)
             {
@@ -1880,6 +1878,33 @@ public sealed partial class BoxerBody
             };
         }
         return new BoneBreak(part, fragment, point, hangs ? samples.Count : 0, hangs ? tear : 0f, hangs ? bend : 0f, bent) { Bridge = tracked };
+    }
+
+    /// <summary>
+    /// 格子 <paramref name="grid"/> の、軸 <paramref name="axis"/> のスライス <paramref name="slice"/>（その座標が同じセルの面）のセルの添字を、
+    /// 格子の添字の昇順（全部を走って座標を調べたときと同じ順）で返す。
+    /// </summary>
+    private static IEnumerable<int> SliceCells(VoxelGrid grid, int axis, int slice)
+    {
+        var d = grid.Dimensions;
+        var (x0, x1) = axis == 0 ? (slice, slice + 1) : (0, d.X);
+        var (y0, y1) = axis == 1 ? (slice, slice + 1) : (0, d.Y);
+        var (z0, z1) = axis == 2 ? (slice, slice + 1) : (0, d.Z);
+        if (slice < 0 || x0 >= d.X || y0 >= d.Y || z0 >= d.Z)
+        {
+            yield break;
+        }
+
+        for (var z = z0; z < z1; z++)
+        {
+            for (var y = y0; y < y1; y++)
+            {
+                for (var x = x0; x < x1; x++)
+                {
+                    yield return grid.Index(x, y, z);
+                }
+            }
+        }
     }
 
     /// <summary>格子 <paramref name="grid"/> の骨の、軸 <paramref name="axis"/> に沿った両端のスライス（骨が無ければ null）。</summary>

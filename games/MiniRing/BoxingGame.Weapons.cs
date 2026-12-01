@@ -189,12 +189,12 @@ public sealed partial class BoxingGame
     private static readonly System.Threading.AsyncLocal<int?> _defaultSelfContactEvery = new();
 
     /// <summary>
-    /// 握った刃が持ち主の体に当たる掃きだけ、標本の間隔を何倍にするか（調べもの。<see cref="DefaultSelfSampleFactor"/>: 1 = 今まで通り。大きいほど標本が減って速いが、
-    /// 薄い所をすり抜けやすい。docs/PERFORMANCE.md §12.14）。非同期の流れごと。
+    /// 握った刃が持ち主の体に当たる掃きだけ、標本の間隔を何倍にするか（既定 2 = 1 セル。1 = 倍にしない。大きいほど標本が減って速いが、
+    /// 薄い所をすり抜けやすい: 8 倍は自傷が 3 倍に増える。PhysicsVersion 113、docs/PERFORMANCE.md §12.14）。非同期の流れごと。
     /// </summary>
     public static float DefaultSelfSampleFactor
     {
-        get => _defaultSelfSampleFactor.Value ?? 1f;
+        get => _defaultSelfSampleFactor.Value ?? 2f;
         set
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, 1f);
@@ -206,6 +206,25 @@ public sealed partial class BoxingGame
 
     /// <summary>この試合の <see cref="DefaultSelfSampleFactor"/>（作った時点の値）。</summary>
     public float SelfSampleFactor { get; set; } = DefaultSelfSampleFactor;
+
+    /// <summary>
+    /// 握った刃が相手の体に当たる掃き（掃き直しを含む）の、標本の間隔の倍率（調べもの。1 = 今まで通り。docs/PERFORMANCE.md §12.15）。
+    /// 刃の切れ味に直に響く。非同期の流れごと。
+    /// </summary>
+    public static float DefaultOtherSampleFactor
+    {
+        get => _defaultOtherSampleFactor.Value ?? 1f;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1f);
+            _defaultOtherSampleFactor.Value = value;
+        }
+    }
+
+    private static readonly System.Threading.AsyncLocal<float?> _defaultOtherSampleFactor = new();
+
+    /// <summary>この試合の <see cref="DefaultOtherSampleFactor"/>（作った時点の値）。</summary>
+    public float OtherSampleFactor { get; set; } = DefaultOtherSampleFactor;
 
     /// <summary>
     /// 自分の体との当たり（<see cref="SelfContactEvery"/> &gt; 1）の区間の始めの姿勢（<see cref="_beforeStep"/> の写し。区間の始めの歩で取り直す）。
@@ -1618,7 +1637,7 @@ public sealed partial class BoxingGame
 
                         var selfPair = holds || deadHand is not null;
                         var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && !_holderPushOnSelf);
-                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : 1f));
+                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor));
                         pairAt.Add((pi, gi));
                     }
                 }
