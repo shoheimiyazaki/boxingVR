@@ -10,12 +10,19 @@ namespace MiniRing.Arena;
 
 /// <summary>
 /// 物理の 1 フレーム（<c>game.Step(1/60)</c> = 240 Hz の 4 歩）の時間を処理ごとに測る（docs/PERFORMANCE.md）。
-/// 場面: <c>fist</c>（素手 2 人の基準）・<c>katana</c>（刀どうし、SwordBot）・<c>vfc2</c>（VFC の武器戦 2 人、jin 対 konrad）・<c>royale</c>（6 人のバトルロイヤル）。
+/// 場面: <c>fist</c>（素手 2 人の基準）・<c>katana</c>（刀どうし、SwordBot）・<c>vfc2</c>（VFC の武器戦 2 人、jin 対 konrad）・<c>royale</c>（6 人）・<c>royale16</c>（16 人）。
 /// 測る走りの前に、計測を切った同じ試合を回して最終チェックサムを比べる（計測が結果に響かないこと、§1.6）。<c>--render</c> で描画の CPU の詰め（<c>BoxingRenderer.Fill</c>・<c>FillVoxels</c>）も測る。
 /// </summary>
 internal static class PerfCommand
 {
     private const float Dt = 1f / 60f;
+
+    // L0・L8 の比較で同じ席順を使う。刃物・鈍器・手にはめる武器・素手を含む。
+    private static readonly IReadOnlyList<string> Royale16Fighters =
+    [
+        "jin", "konrad", "sean", "edgar", "joao", "vikram", "daichi", "galva", "tsuyoshi", "akira",
+        "albert", "taeyun", "ren", "narong", "marcus", "ramon",
+    ];
 
     /// <summary>入れ子の外側の枠（1 歩の合計を分ける。内側の枠は外側に含まれる）。</summary>
     private static readonly StepProfile.Slot[] TopLevel =
@@ -232,7 +239,8 @@ internal static class PerfCommand
         }),
         "vfc2" => Vfc(seed, ["jin", "konrad"]),
         "royale" => Vfc(seed, RoyaleCommand.DefaultFighters),
-        _ => throw new ArgumentException($"--scene は fist・katana・vfc2・royale のどれか（{scene}）"),
+        "royale16" => Vfc(seed, Royale16Fighters),
+        _ => throw new ArgumentException($"--scene は fist・katana・vfc2・royale・royale16 のどれか（{scene}）"),
     };
 
     private static BoxingGame Vfc(int seed, IReadOnlyList<string> ids)
