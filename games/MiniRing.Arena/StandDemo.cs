@@ -10,7 +10,7 @@ namespace MiniRing.Arena;
 internal static class StandDemo
 {
     /// <summary>1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。</summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false);
 
     private const float PushAt = 2.5f;
     private const float WalkFrom = 6f;
@@ -61,6 +61,14 @@ internal static class StandDemo
         new("同じ 44 Hz の設定で、3 秒に意識が落ちる", LegsHold(44f), 7f, true),
     ];
 
+    /// <summary>ボット同士の試合（swarmer 対 champion、種 4、コーナー始まり）を、標準と脚が高さを保つ設定で。</summary>
+    public static IReadOnlyList<Scene> BoutScenes() =>
+    [
+        new("試合: 標準の関節駆動（脚サーボ 22 Hz）", Standard, 15f, false, true),
+        new("試合: 脚が高さを保つ・脚サーボ 44 Hz", LegsHold(44f), 15f, false, true),
+        new("試合: 脚が高さを保つ・脚サーボ 66 Hz", LegsHold(66f), 15f, false, true),
+    ];
+
     /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
     public static string Run(IReadOnlyList<Scene> scenes, Action<BoxingGame, float, string?, string?> step)
     {
@@ -69,14 +77,17 @@ internal static class StandDemo
         foreach (var scene in scenes)
         {
             var script = new Script { Walk = !scene.Faint };
-            using var game = new BoxingGame(scene.Tuning, 1, new BoxingCorners("stand", _ => script, _ => new StandGuard()));
+            var corners = scene.Bout
+                ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
+                : new BoxingCorners("stand", _ => script, _ => new StandGuard());
+            using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
             var pushed = false;
             var fainted = false;
             for (var t = 0f; t < scene.Seconds; t += dt)
             {
                 script.Time = t;
                 var cpu = game.Cpu;
-                if (!scene.Faint && !pushed && t >= PushAt)
+                if (!scene.Bout && !scene.Faint && !pushed && t >= PushAt)
                 {
                     var away = cpu.PelvisPosition - game.Player.PelvisPosition;
                     away.Y = 0f;
@@ -92,7 +103,7 @@ internal static class StandDemo
                 }
 
                 game.Step(default, dt);
-                var phase = scene.Faint
+                var phase = scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Faint
                     ? (fainted ? "意識が落ちた" : "立つ")
                     : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "後ろへ下がる";
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
@@ -108,7 +119,7 @@ internal static class StandDemo
     /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から。</summary>
     public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
     {
-        var p = game.Cpu.PelvisPosition;
+        var p = (game.Cpu.PelvisPosition + game.Player.PelvisPosition) * 0.5f;
         // 高さはリング面からの相対（骨盤の高さ基準）。リングは部屋のローテーブルの上にある（BoxingGame.RingSurfaceHeight）。
         return (new Vector3(p.X + 3.6f, BoxingGame.RingSurfaceHeight + 0.55f, p.Z), new Vector3(p.X, BoxingGame.RingSurfaceHeight + 0.55f, p.Z), Vector3.UnitY);
     }

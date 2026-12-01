@@ -15,6 +15,7 @@
   tune --base NAME [--gens G] [--pop P] [--bouts N] [--seconds S] [--gauntlet a,b] [--seed X] [--log file.md] [--out style.json]
                                                                                   スタイルの自動調整（PDCA を世代ごとに記録）
   standdemo [--out file.mp4] [--fps F]                                                  立ち方の見比べの動画（標準・補助だけ下げた・脚が高さを保つ・意識が落ちる。同じ筋書き: 立つ → 後ろへ押される → 歩く。計画 docs/plans/PHYSICS_FOUNDATION_PLAN.md §10）
+  standbout [--out file.mp4] [--fps F]                                                  ボット同士の試合で見る立ち方の動画（標準・脚が高さを保つ 44 Hz・66 Hz。swarmer 対 champion、種 4。計画 docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.14）
   drill [--book f.json] [--bouts N] [--seconds S]                                防御ドリル: 防御技 × 拳の種類の効き目の表
   drilltune [--defense a,b|all] [--book f.json] [--gens G] [--pop P] [--log f.md] [--out book.json]
                                                                                   防御技ごとの最適化（ドリルで PDCA）

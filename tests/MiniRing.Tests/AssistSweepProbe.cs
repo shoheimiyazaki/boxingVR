@@ -450,6 +450,91 @@ public sealed class AssistSweepProbe
     }
 
     [TestMethod]
+    public void Bout_Compare()
+    {
+        // ボット同士の試合（swarmer 対 champion、ボクセルのグローブ、コーナー始まり）を、設定ごとに同じ種 8 通りで 45 秒ずつ。
+        // 見るもの: 当てた数・最初に当たるまで・倒れた回数（立位でなくなった瞬間の数、両者）・立っている間の骨盤の高さ・1 歩の時間。
+        FighterTuning Hold(float hz) => Tune(1f, 0f, 1f, hz, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
+        var configs = new[]
+        {
+            ("標準 22 Hz", FighterTuning.HybridPunch),
+            ("標準 22 Hz・疲れなし", FighterTuning.HybridPunch with { StaminaFatigue = false, PlayerFatigue = false }),
+            ("脚が高さを保つ 44 Hz", Hold(44f)),
+            ("脚が高さを保つ 44 Hz・疲れなし", Hold(44f) with { StaminaFatigue = false, PlayerFatigue = false }),
+            ("脚が高さを保つ 66 Hz・疲れなし", Hold(66f) with { StaminaFatigue = false, PlayerFatigue = false }),
+        };
+        foreach (var (name, tuning) in configs)
+        {
+            int hitsTotal = 0, fallsTotal = 0, boutsWithFall = 0, firstHitN = 0;
+            float firstHitSum = 0f, standY = 0f, ms = 0f;
+            var sliceY = new float[3];
+            var sliceN = new long[3];
+            long standN = 0;
+            var perSeed = new System.Text.StringBuilder();
+            foreach (var seed in Enumerable.Range(1, 8))
+            {
+                var corners = new BoxingCorners("bout", s => MiniRing.Bots.BotCatalog.Create("swarmer", s), s => MiniRing.Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners();
+                using var game = new BoxingGame(tuning, seed, corners);
+                var wasUp = new[] { true, true };
+                var hits = 0;
+                var falls = 0;
+                var first = float.NaN;
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (var i = 1; i <= 60 * 45; i++)
+                {
+                    game.Step(default, 1f / 60f);
+                    hits += game.RecentHits.Count;
+                    if (float.IsNaN(first) && hits > 0)
+                    {
+                        first = i / 60f;
+                    }
+
+                    var fighters = new[] { game.Player, game.Cpu };
+                    for (var k = 0; k < 2; k++)
+                    {
+                        var up = fighters[k].State == FighterState.Standing;
+                        if (wasUp[k] && !up)
+                        {
+                            falls++;
+                        }
+
+                        wasUp[k] = up;
+                        if (up)
+                        {
+                            var rel = fighters[k].PelvisPosition.Y - BoxingGame.RingSurfaceHeight;
+                            var slice = i < 60 * 10 ? 0 : i < 60 * 25 ? 1 : 2;
+                            sliceY[slice] += rel;
+                            sliceN[slice]++;
+                            standY += rel;
+                            standN++;
+                        }
+                    }
+                }
+
+                watch.Stop();
+                ms += (float)watch.Elapsed.TotalMilliseconds / (60 * 45);
+                hitsTotal += hits;
+                fallsTotal += falls;
+                if (falls > 0)
+                {
+                    boutsWithFall++;
+                }
+
+                if (!float.IsNaN(first))
+                {
+                    firstHitSum += first;
+                    firstHitN++;
+                }
+
+                perSeed.Append(FormattableString.Invariant($"{seed}:{hits}/{falls} "));
+            }
+
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name,-22} | 当て {hitsTotal / 8f:0.0}/試合  最初に当たる {(firstHitN > 0 ? firstHitSum / firstHitN : float.NaN):0.0}s ({firstHitN}/8)  倒れ {fallsTotal / 8f:0.0}回/試合 (倒れた試合 {boutsWithFall}/8)  立位の骨盤 {standY / standN:0.00} m（0〜10 秒 {sliceY[0] / Math.Max(1L, sliceN[0]):0.00}・10〜25 秒 {sliceY[1] / Math.Max(1L, sliceN[1]):0.00}・25〜45 秒 {sliceY[2] / Math.Max(1L, sliceN[2]):0.00}）  {ms / 8f:0.00} ms/Step  [種:当て/倒れ {perSeed}]"));
+        }
+    }
+
+    [TestMethod]
     public void Game_Versus_Standalone_StandHeight()
     {
         // 動画（試合の中）と probe（単独の体）で、脚が高さを保つ設定の立ち高さが合うか。試合のリング面は BoxingGame.RingSurfaceHeight。
