@@ -3250,7 +3250,7 @@ public sealed partial class Fighter
         // 体を支える力が弱い（打たれて力が落ちた・脚が削られた）間は積分しない。弱い間に溜めると、力が戻ったときに体が跳ねる。
         _hoverIntegral = walking ? 0f : Math.Clamp(_hoverIntegral + (HoverKi * error * dt * Math.Clamp(hoverScale, 0f, 1f)), -0.3f * -_world.Gravity.Y, 0.3f * -_world.Gravity.Y);
         // 体重を支える力は、張りが FaintTone より抜けると減っていき、0 で無くなる（崩れ落ちる）。張りが残っている間は支える（腰が落ちるだけ）。
-        var support = -_world.Gravity.Y * Math.Clamp(Tone / MathF.Max(1e-3f, _tuning.FaintTone), 0f, 1f);
+        var support = -_world.Gravity.Y * Math.Clamp(Tone / MathF.Max(1e-3f, _tuning.FaintTone), 0f, 1f) * _tuning.HoverGravityShare;
         // 目標が今の腰よりずっと低い（膝を折って腰を落とす）間は、脚が力を抜いて重力に任せ、股・腹が腰を引き下げる。
         // 立っている間だけ（倒れて起き上がる途中の腰は従来どおり）。目標へ近づくほど（error が 0 へ戻るほど）ブレーキが戻って止まる。
         var release = State == FighterState.Standing

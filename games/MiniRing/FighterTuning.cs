@@ -495,6 +495,14 @@ public sealed record FighterTuning
     /// <summary>正の値で従来の接地制限付き補助を使う。姿勢・移動のゲインと脚の補助力上限に掛け、重力補償は既存の式を使う。</summary>
     public float JointSupportAssist { get; init; }
 
+    /// <summary>
+    /// ホバー（<c>Fighter.ApplyHover</c>）が重力を打ち消す項に掛ける割合（0〜1）。既定 1 = 今まで通り（1f の掛け算でビット単位に同じ）。
+    /// 外から体重を支える力（物差し M1 の主要な量。足の運びの間は上体の重さ、この体で約 6 割）を、段 3 で 100 → 0% へ下げるためのつまみ。
+    /// <see cref="JointSupportAssist"/> は PD の補正にしか掛からず、重力の打ち消しは満額のままなので、補助を絞っても外の力は減らない
+    /// （docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.7）。下げた分は脚の関節トルクが受け持つ。
+    /// </summary>
+    public float HoverGravityShare { get; init; } = 1f;
+
     /// <summary>関節駆動で、別工程のグローブ接触に従来の打撃処理を使う。</summary>
     public bool JointLegacyGloveImpact { get; init; }
 

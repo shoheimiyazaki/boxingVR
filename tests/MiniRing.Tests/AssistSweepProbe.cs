@@ -17,11 +17,11 @@ public sealed class AssistSweepProbe
 
     private readonly record struct Outcome(float DownAt, float MeanY, float MinUp, float LiftShare, float RootTorque, float Drift);
 
-    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt)
+    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt, float share = 1f)
     {
         using var world = new PhysicsWorld(conserveAngularMomentum: true);
         world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
-        var f = Fighter.Spawn(world, FighterTuning.HybridPunch with { JointSupportAssist = assist }, "f", Vector3.Zero, 0f);
+        var f = Fighter.Spawn(world, FighterTuning.HybridPunch with { JointSupportAssist = assist, HoverGravityShare = share }, "f", Vector3.Zero, 0f);
         var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
         var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
         var steps = (int)(seconds / Dt);
@@ -80,6 +80,29 @@ public sealed class AssistSweepProbe
         var f = Fighter.Spawn(world, FighterTuning.HybridPunch, "f", Vector3.Zero, 0f);
         var legMass = (float)typeof(Fighter).GetField("_legMass", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(f)!;
         Console.WriteLine($"全体の質量 {f.TotalMass:0.0} kg、脚の質量 {legMass:0.0} kg、上体の割合 {(1f - (legMass / f.TotalMass)) * 100f:0.0}%（脚の割合 {legMass / f.TotalMass * 100f:0.0}%）");
+    }
+
+    [TestMethod]
+    public void GravityShare_Sweep()
+    {
+        // 重力の打ち消し（HoverGravityShare）を 100 → 0% へ 10% 刻み。補助は 0.5（今の HybridPunch）と 1。
+        foreach (var assist in new[] { 0.5f, 1f })
+        {
+            foreach (var (name, seconds, push, move, pushAt) in new (string, float, Func<float, Vector3>, Func<float, Vector3>, float)[]
+            {
+                ("静かに 10 秒", 10f, _ => Vector3.Zero, _ => Vector3.Zero, 99f),
+                ("3 秒で前へ 0.3 m/s", 8f, _ => Vector3.UnitZ * 0.3f, _ => Vector3.Zero, 3f),
+                ("3 秒で後へ 0.6 m/s", 8f, _ => -Vector3.UnitZ * 0.6f, _ => Vector3.Zero, 3f),
+                ("2 秒立って前へ歩く 6 秒", 8f, _ => Vector3.Zero, t => t < 2f ? Vector3.Zero : Vector3.UnitZ * 0.6f, 99f),
+            })
+            {
+                Console.WriteLine($"== 補助 {assist:0.0}、{name} ==");
+                for (var share = 1f; share >= -0.001f; share -= 0.1f)
+                {
+                    Console.WriteLine($"打ち消し {share * 100f,4:0}% | {Fmt(Run(assist, seconds, push, move, pushAt, MathF.Max(0f, share)), seconds)}");
+                }
+            }
+        }
     }
 
     [TestMethod]
