@@ -114,7 +114,7 @@ try
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
         "tunnel" => TunnelCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out", "passes", "hz", "sample")),
-        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds")),
+        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
@@ -1975,6 +1975,25 @@ static int BladeCutCommand(Options o)
             return 0;
         }
 
+        case "perf":
+        {
+            // 胴を 1 本の腕の剣で斬り抜く 1 振りの、物理 1 フレームの時間（docs/PERFORMANCE.md §12.9）。
+            var blades = o.List("weapons", ["katana", "sword"]).Select(BladeCutLab.ParseBlade).ToList();
+            var speeds = o.List("speeds", ["14"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var imposed = o.Get("imposed") != "off" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free;
+            var drive = o.Float("drive", 0f, min: 0f);
+            var cases = blades.SelectMany(w => speeds.Select(v => new BladeCutLab.Case(w, BladeCutLab.ParseTarget(o.Get("target") ?? "torso"), v, drive, 1f, o.Float("fromtip", 0.12f, min: 0f), imposed, o.Float("tilt", 0f)))).ToList();
+            var intervals = o.List("everys", ["1", "2"]).Select(int.Parse).ToList();
+            var text = BladeCutPerf.Run(cases, intervals, o.Int("repeats", 5, min: 1), o.Get("series") == "on", Console.Out);
+            Console.WriteLine(text);
+            if (o.Get("out") is { } outPath)
+            {
+                File.WriteAllText(outPath, text);
+            }
+
+            return 0;
+        }
+
         case "one" or "film":
         {
             var c = new BladeCutLab.Case(BladeCutLab.ParseBlade(o.Get("weapon") ?? "katana"), BladeCutLab.ParseTarget(o.Get("target") ?? "forearm"), o.Float("speed", 10f, min: 0.1f),
@@ -1985,7 +2004,7 @@ static int BladeCutCommand(Options o)
         }
 
         default:
-            throw new ArgumentException("--mode は study / edge / one / film / ingame のどれかにしてください。");
+            throw new ArgumentException("--mode は study / edge / one / film / ingame / perf のどれかにしてください。");
     }
 }
 
