@@ -104,7 +104,7 @@ public sealed partial class BoxingGame
     /// <summary><see cref="WeaponContactEvery"/> の既定（非同期の流れごと）。</summary>
     public static int DefaultWeaponContactEvery
     {
-        get => _defaultWeaponContactEvery.Value ?? 2; // 2026-12-01 に 1 から（手に持つ武器だけ。はめる物は毎歩。docs/PERFORMANCE.md §12.8） // 2 にすると平均は 2 割ほど減るが、全テスト 5 件が崩れる（docs/PERFORMANCE.md §12.2）ので 1 のまま
+        get => _defaultWeaponContactEvery.Value ?? 2; // 2026-12-01 に 1 から（手に持つ武器だけ。はめる物は毎歩。docs/PERFORMANCE.md §12.8。全部を 2 にすると全テスト 5 件が崩れた: §12.2）
         set
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);

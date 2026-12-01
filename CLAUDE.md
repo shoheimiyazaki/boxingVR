@@ -191,6 +191,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 - **エージェントの開発しやすさ**（`claude/agent-dx`、master に入った。枝は 2026-11-19 に片付けた）: `docs/plans/AGENT_DX_PLAN.md`（計画と記録）。進め方は `docs/WORKFLOW.md`。
 - **武器で倒れた相手へのとどめ**（退避中、枝 `shelf/ground-weapon-finish`。本体には無い）: 再開は枝の中の `docs/plans/GROUND_WEAPON_FINISH_SHELVED.md` から。
 - **間の層（攻めの番・守りの番）**（退避中、枝 `shelf/rhythm-layer`。本体には無い）: 再開は `docs/plans/RHYTHM_LAYER_SHELVED.md` から。
+- **武器の重いフレームをなくす**（master に入った、2026-12-01）: katana・vfc2・royale の平均・p99 は目標内。残りは vfc2 の最大（握りの手が胸に付いた振り下ろしで柄が自分の胴に埋まる自傷。剣士の経路 B2）と royale の p99。`docs/plans/WEAPON_FRAME_BUDGET_PLAN.md`・`docs/PERFORMANCE.md` §12.16。
 - **CT から体のボクセルを作る**（`claude/ct-body`）: 段 1（道具と 1 体・動脈）まで。次は段 2（左右の鏡・ゲームへ入れる）。`docs/plans/CT_BODY_PLAN.md`。
 
 ## 8. 軸から外れている所（技術的な負債。直す方向は軸へ寄せること）

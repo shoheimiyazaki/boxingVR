@@ -41,8 +41,14 @@ public static class GameWarmup
             return;
         }
 
+        // 呼んだ側の非同期の流れ（AsyncLocal の既定: GPU の当たりの装置・当たりの刻み・標本の倍率）を引き継がない。引き継ぐと、
+        // `--gpu-contact` のとき暖機の試合が本番と同じ GPU の装置を別のスレッドから使い、本番の当たりが暖機の後ろで待たされる。
+        // 暖機は既定の CPU の試合でよい（JIT とキャッシュの道を温めるだけ）。
         var thread = new Thread(Run) { IsBackground = true, Name = "miniring-warmup", Priority = ThreadPriority.BelowNormal };
-        thread.Start();
+        using (ExecutionContext.SuppressFlow())
+        {
+            thread.Start();
+        }
     }
 
     /// <summary>
