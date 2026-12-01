@@ -117,6 +117,7 @@ try
         "guardspar" => GuardSparCommand(Options.Parse(argv[1..], "trainee", "opponents", "gens", "lambda", "bouts", "seconds", "seed", "start", "best", "out")),
         "awaylab" => AwayLabCommand(Options.Parse(argv[1..], "trainee", "opponents", "gens", "lambda", "bouts", "seconds", "seed", "start", "best", "out")),
         "breakdemo" => BreakDemoCommand(Options.Parse(argv[1..], "out", "seconds", "only", "fps")),
+        "standdemo" => StandDemoCommand(Options.Parse(argv[1..], "out", "fps")),
         "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
         "selfcuts" => SelfCutCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "out", "hitaway", "passes", "clearance", "margin", "tilt", "pacing", "slack", "angle")),
         "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms")),
@@ -2332,6 +2333,17 @@ static int BreakDemoCommand(Options o)
     var only = o.Get("only");
     var scenes = BreakDemo.Scenes().Where(s => only is null || s.Title.Contains(only, StringComparison.Ordinal)).ToList();
     new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeBreakDemo(scenes, o.Float("seconds", 10.07f, min: 2f), video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandDemoCommand(Options o)
+{
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standdemo.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.Scenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("立ち方の見比べ（同じ筋書き: 立つ → 押される → 歩く）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
     Console.WriteLine(video);
     return 0;
 }

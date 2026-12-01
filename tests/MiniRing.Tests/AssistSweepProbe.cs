@@ -166,6 +166,229 @@ public sealed class AssistSweepProbe
         }
     }
 
+    private static Fighter Spawn(PhysicsWorld world, FighterTuning tuning)
+    {
+        world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+        return Fighter.Spawn(world, tuning, "f", Vector3.Zero, 0f);
+    }
+
+    private static readonly System.Reflection.FieldInfo HoverIntegralField = typeof(Fighter).GetField("_hoverIntegral", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+    private static readonly (string Name, FighterTuning Tuning)[] ReviewConfigs =
+    [
+        ("標準の関節駆動（補助 0.5・打ち消し 100%・目標 0）", FighterTuning.HybridPunch),
+        ("目標 1・補助 0.5・打ち消し 0%", Tune(0.5f, 0f, 1f, null, 1f)),
+        ("目標 1・補助 1・打ち消し 0%", Tune(1f, 0f, 1f, null, 1f)),
+        ("H0 C1 U.25 F1・目標 1・打ち消し 0%", Tune(1f, 0f, 1f, null, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f }),
+    ];
+
+    [TestMethod]
+    public void Review_HoverIntegral_And_HeightGap()
+    {
+        // レビュー（中 1・中 2）: 外の上向きの力のうち、ホバーの積分項（_hoverIntegral、上限 ±0.3 g × hoverScale）が上限に張り付いていないか。
+        // 脚へ渡す高さ（HoverHeight）と実際の骨盤の高さ・関節の開き・膝の曲がりの食い違い。静かに立つ 3〜10 秒の平均。
+        const float g = 9.81f;
+        foreach (var (name, tuning) in ReviewConfigs)
+        {
+            using var world = new PhysicsWorld(conserveAngularMomentum: true);
+            var f = Spawn(world, tuning);
+            var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+            var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+            float integralSum = 0f, integralMax = 0f, hoverSum = 0f, ySum = 0f, gapMax = 0f, kneeSum = 0f;
+            var n = 0;
+            for (var i = 0; i < 240 * 10; i++)
+            {
+                f.ApplyControl(new FighterCommand(Vector3.Zero, Vector3.UnitZ, guardL, guardR), Dt);
+                world.Step(Dt);
+                if (i < 240 * 3)
+                {
+                    continue;
+                }
+
+                var integral = (float)HoverIntegralField.GetValue(f)!;
+                integralSum += integral;
+                integralMax = MathF.Max(integralMax, MathF.Abs(integral));
+                hoverSum += f.HoverHeight;
+                ySum += f.PelvisPosition.Y;
+                foreach (var (_, gap) in f.JointGaps())
+                {
+                    gapMax = MathF.Max(gapMax, gap);
+                }
+
+                var (kneeL, _) = LegAngles(world, f.Parts.LeftThigh, f.Parts.LeftShin);
+                var (kneeR, _) = LegAngles(world, f.Parts.RightThigh, f.Parts.RightShin);
+                kneeSum += 0.5f * (kneeL + kneeR);
+                n++;
+            }
+
+            Console.WriteLine($"{name}: 積分の平均 {integralSum / n / g:0.000} g（上限 0.3 g に対し最大 {integralMax / g:0.000} g）、ホバーの目標の高さ {hoverSum / n:0.000} m、骨盤 y {ySum / n:0.000} m、差 {(ySum - hoverSum) / n * 1000f:0.0} mm、関節の開き最大 {gapMax * 1000f:0.0} mm、膝 {kneeSum / n:0}°");
+        }
+    }
+
+    [TestMethod]
+    public void Review_FaintChain()
+    {
+        // レビュー（中 3、有効にする前に必須）: 意識が抜けたら（Concussion を足して Consciousness を 0 へ）張りが抜け、腰が落ちて倒れるか。
+        // 3 秒立たせてから Concussion = 1。以降 6 秒の骨盤 y・張り・状態。
+        foreach (var (name, tuning) in ReviewConfigs)
+        {
+            using var world = new PhysicsWorld(conserveAngularMomentum: true);
+            var f = Spawn(world, tuning);
+            var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+            var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+            var line = new System.Text.StringBuilder($"{name}: ");
+            float downAt = -1f;
+            for (var i = 0; i < 240 * 9; i++)
+            {
+                var t = i * Dt;
+                if (i == 240 * 3)
+                {
+                    f.Concussion = 1f;
+                }
+
+                f.ApplyControl(new FighterCommand(Vector3.Zero, Vector3.UnitZ, guardL, guardR), Dt);
+                world.Step(Dt);
+                if (downAt < 0f && t > 3f && f.State != FighterState.Standing)
+                {
+                    downAt = t - 3f;
+                }
+
+                if (i > 240 * 3 && (i - (240 * 3)) % 240 == 0)
+                {
+                    line.Append(FormattableString.Invariant($"+{(i - (240 * 3)) / 240}s y={f.PelvisPosition.Y:0.00} 張り={f.Tone:0.00} {f.State}; "));
+                }
+            }
+
+            Console.WriteLine($"{line}→ 立位でなくなるまで {(downAt < 0f ? "なし" : $"{downAt:0.00} s")}");
+        }
+    }
+
+    [TestMethod]
+    public void Game_Versus_Standalone_StandHeight()
+    {
+        // 動画（試合の中）と probe（単独の体）で、脚が高さを保つ設定の立ち高さが合うか。試合のリング面は BoxingGame.RingSurfaceHeight。
+        var legsHold = Tune(1f, 0f, 1f, null, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
+        foreach (var (name, tuning) in new[] { ("標準", FighterTuning.HybridPunch), ("脚が高さを保つ", legsHold) })
+        {
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            var line = new System.Text.StringBuilder($"試合 {name}: ");
+            for (var i = 0; i <= 60 * 8; i++)
+            {
+                if (i % 60 == 0 && i > 0)
+                {
+                    line.Append(FormattableString.Invariant($"{i / 60}s 青 {game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00} 赤 {game.Player.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00} {game.Cpu.State}; "));
+                }
+
+                game.Step(default, 1f / 60f);
+            }
+
+            Console.WriteLine(line.ToString());
+            using var world = new PhysicsWorld(conserveAngularMomentum: true);
+            var f = Spawn(world, tuning);
+            var alone = new System.Text.StringBuilder($"単独 {name}: ");
+            var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+            var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+            for (var i = 0; i <= 240 * 8; i++)
+            {
+                if (i % 240 == 0 && i > 0)
+                {
+                    alone.Append(FormattableString.Invariant($"{i / 240}s {f.PelvisPosition.Y:0.00} {f.State}; "));
+                }
+
+                f.ApplyControl(new FighterCommand(Vector3.Zero, Vector3.UnitZ, guardL, guardR), Dt);
+                world.Step(Dt);
+            }
+
+            Console.WriteLine(alone.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void Game_Versus_Standalone_Details()
+    {
+        // 試合と単独で、脚が高さを保つ設定の 3 秒後の内訳: ホバーの目標・骨盤の高さ・膝・脚の酸素の予算・張り・積分。
+        var legsHold = Tune(1f, 0f, 1f, null, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
+        static string Detail(Fighter f, PhysicsWorld w, float ground)
+        {
+            var (kneeL, _) = LegAngles(w, f.Parts.LeftThigh, f.Parts.LeftShin);
+            var (cap, budget) = f.OxygenBudgetOf(MuscleRegion.LeftLeg);
+            return FormattableString.Invariant($"骨盤 {f.PelvisPosition.Y - ground:0.000} 目標 {f.HoverHeight:0.000} 膝 {kneeL:0}° 脚の酸素 {budget:0.0}/{cap:0.0} 張り {f.Tone:0.00} {f.State}");
+        }
+
+        using var game = new BoxingGame(legsHold, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        for (var i = 0; i < 60 * 3; i++)
+        {
+            game.Step(default, 1f / 60f);
+        }
+
+        Console.WriteLine("試合・青: " + Detail(game.Cpu, game.World, BoxingGame.RingSurfaceHeight));
+        using var world = new PhysicsWorld(conserveAngularMomentum: true);
+        var f = Spawn(world, legsHold);
+        var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+        var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+        for (var i = 0; i < 240 * 3; i++)
+        {
+            f.ApplyControl(new FighterCommand(Vector3.Zero, Vector3.UnitZ, guardL, guardR), Dt);
+            world.Step(Dt);
+        }
+
+        Console.WriteLine("単独    : " + Detail(f, world, 0f));
+
+        // 床の高さだけを試合のリング面（2.113 m）に上げた単独の体: 絶対の高さへの依存があるか。
+        const float top = BoxingGame.RingSurfaceHeight;
+        using var highWorld = new PhysicsWorld(conserveAngularMomentum: true);
+        highWorld.AddStaticBox(new Vector3(0f, top - 1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+        var high = Fighter.Spawn(highWorld, legsHold, "f", new Vector3(0f, top, 0f), 0f);
+        var highL = new HandCommand(AiControl.Guard(Hand.Left, high.ArmReach), false);
+        var highR = new HandCommand(AiControl.Guard(Hand.Right, high.ArmReach), false);
+        for (var i = 0; i < 240 * 3; i++)
+        {
+            high.ApplyControl(new FighterCommand(Vector3.Zero, Vector3.UnitZ, highL, highR), Dt);
+            highWorld.Step(Dt);
+        }
+
+        Console.WriteLine("単独（床 2.113 m）: " + Detail(high, highWorld, top));
+    }
+
+    [TestMethod]
+    public void Review_PartialFaint_Sag()
+    {
+        // 張りが部分的に抜ける意識（FaintSag の域）: Concussion を {0.3, 0.5, 0.6, 0.7} にして 3 秒立たせた後の 3 秒間の骨盤 y と張りと状態。
+        foreach (var concussion in new[] { 0.3f, 0.5f, 0.6f, 0.7f })
+        {
+            foreach (var (name, tuning) in ReviewConfigs)
+            {
+                using var world = new PhysicsWorld(conserveAngularMomentum: true);
+                var f = Spawn(world, tuning);
+                var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+                var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+                float yBefore = 0f, yMin = 9f, toneAtEnd = 0f;
+                var state = FighterState.Standing;
+                for (var i = 0; i < 240 * 6; i++)
+                {
+                    if (i == 240 * 3)
+                    {
+                        yBefore = f.PelvisPosition.Y;
+                        f.Concussion = concussion;
+                    }
+
+                    f.ApplyControl(new FighterCommand(Vector3.Zero, Vector3.UnitZ, guardL, guardR), Dt);
+                    world.Step(Dt);
+                    if (i >= 240 * 3)
+                    {
+                        yMin = MathF.Min(yMin, f.PelvisPosition.Y);
+                    }
+
+                    toneAtEnd = f.Tone;
+                    state = f.State;
+                }
+
+                Console.WriteLine(FormattableString.Invariant(
+                    $"脳しんとう {concussion:0.0} | {name,-40} 直前 y={yBefore:0.00} 最小 y={yMin:0.00} 張り={toneAtEnd:0.00} 意識={f.Consciousness:0.00} {state}"));
+            }
+        }
+    }
+
     [TestMethod]
     public void AssistChannels_Combined()
     {
