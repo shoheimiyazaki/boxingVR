@@ -15,18 +15,18 @@ public sealed class AssistSweepProbe
     private const float Dt = 1f / 240f;
     private static readonly float[] Assists = [0f, 0.05f, 0.1f, 0.2f, 0.3f, 0.5f, 0.75f, 1f];
 
-    private readonly record struct Outcome(float DownAt, float MeanY, float MinUp, float LiftShare, float RootTorque, float Drift);
+    private readonly record struct Outcome(float DownAt, float MeanY, float MinUp, float LiftShare, float RootTorque, float Drift, float KneeDeg = 0f, float HipDeg = 0f);
 
-    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt, float share = 1f)
+    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt, float share = 1f, float legScale = 1f, float? legHz = null)
     {
         using var world = new PhysicsWorld(conserveAngularMomentum: true);
         world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
-        var f = Fighter.Spawn(world, FighterTuning.HybridPunch with { JointSupportAssist = assist, HoverGravityShare = share }, "f", Vector3.Zero, 0f);
+        var f = Fighter.Spawn(world, Tune(assist, share, legScale, legHz), "f", Vector3.Zero, 0f);
         var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
         var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
         var steps = (int)(seconds / Dt);
         var pushStep = (int)(pushAt / Dt);
-        float downAt = -1f, minUp = 1f, lift = 0f, torque = 0f, ySum = 0f;
+        float downAt = -1f, minUp = 1f, lift = 0f, torque = 0f, ySum = 0f, kneeSum = 0f, hipSum = 0f;
         var yCount = 0;
         var start = f.PelvisPosition;
         for (var i = 0; i < steps; i++)
@@ -43,6 +43,11 @@ public sealed class AssistSweepProbe
             {
                 ySum += f.PelvisPosition.Y;
                 yCount++;
+                // 膝の曲がり = 腿と脛の長い軸（ローカル Y）のなす角、股の曲がり = 腿の軸と鉛直のなす角（左右の平均）。
+                var (kneeL, hipL) = LegAngles(world, f.Parts.LeftThigh, f.Parts.LeftShin);
+                var (kneeR, hipR) = LegAngles(world, f.Parts.RightThigh, f.Parts.RightShin);
+                kneeSum += 0.5f * (kneeL + kneeR);
+                hipSum += 0.5f * (hipL + hipR);
             }
 
             minUp = MathF.Min(minUp, f.Uprightness);
@@ -55,7 +60,31 @@ public sealed class AssistSweepProbe
         }
 
         var moved = f.PelvisPosition - start;
-        return new Outcome(downAt, yCount > 0 ? ySum / yCount : 0f, minUp, lift / (f.TotalMass * 9.81f * seconds), torque / seconds, new Vector2(moved.X, moved.Z).Length());
+        return new Outcome(downAt, yCount > 0 ? ySum / yCount : 0f, minUp, lift / (f.TotalMass * 9.81f * seconds), torque / seconds, new Vector2(moved.X, moved.Z).Length(),
+            yCount > 0 ? kneeSum / yCount : 0f, yCount > 0 ? hipSum / yCount : 0f);
+    }
+
+    private static FighterTuning Tune(float assist, float share, float legScale, float? legHz = null)
+    {
+        var d = FighterTuning.HybridPunch;
+        return d with
+        {
+            JointSupportAssist = assist,
+            HoverGravityShare = share,
+            HipMaxTorque = d.HipMaxTorque * legScale,
+            KneeMaxTorque = d.KneeMaxTorque * legScale,
+            AnkleMaxTorque = d.AnkleMaxTorque * legScale,
+            LegServoHz = legHz ?? d.LegServoHz,
+        };
+    }
+
+    private static (float Knee, float Hip) LegAngles(PhysicsWorld world, int thigh, int shin)
+    {
+        var a = Vector3.Transform(Vector3.UnitY, world.GetState(thigh).Orientation);
+        var b = Vector3.Transform(Vector3.UnitY, world.GetState(shin).Orientation);
+        var knee = MathF.Acos(Math.Clamp(Vector3.Dot(a, b), -1f, 1f)) * 180f / MathF.PI;
+        var hip = MathF.Acos(Math.Clamp(MathF.Abs(a.Y), 0f, 1f)) * 180f / MathF.PI;
+        return (knee, hip);
     }
 
     private static string Fmt(Outcome o, float seconds)
@@ -80,6 +109,46 @@ public sealed class AssistSweepProbe
         var f = Fighter.Spawn(world, FighterTuning.HybridPunch, "f", Vector3.Zero, 0f);
         var legMass = (float)typeof(Fighter).GetField("_legMass", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(f)!;
         Console.WriteLine($"全体の質量 {f.TotalMass:0.0} kg、脚の質量 {legMass:0.0} kg、上体の割合 {(1f - (legMass / f.TotalMass)) * 100f:0.0}%（脚の割合 {legMass / f.TotalMass * 100f:0.0}%）");
+    }
+
+    [TestMethod]
+    public void NoGravityCancel_AssistAndLegStrength_Sweep()
+    {
+        // 重力の打ち消し 0%: 高さの PD（補助）と脚の筋の上限 s の組。立ち高さ・外から上向きの割合・膝と股の曲がり。
+        foreach (var (name, seconds, push, move, pushAt) in new (string, float, Func<float, Vector3>, Func<float, Vector3>, float)[]
+        {
+            ("静かに 10 秒", 10f, _ => Vector3.Zero, _ => Vector3.Zero, 99f),
+            ("3 秒で後へ 0.6 m/s", 8f, _ => -Vector3.UnitZ * 0.6f, _ => Vector3.Zero, 3f),
+            ("2 秒立って前へ歩く 6 秒", 8f, _ => Vector3.Zero, t => t < 2f ? Vector3.Zero : Vector3.UnitZ * 0.6f, 99f),
+        })
+        {
+            Console.WriteLine($"== 打ち消し 0%、{name} ==");
+            foreach (var s in new[] { 1f, 2f, 4f })
+            {
+                foreach (var a in new[] { 0f, 0.05f, 0.1f, 0.2f, 0.3f, 0.5f })
+                {
+                    var o = Run(a, seconds, push, move, pushAt, 0f, s);
+                    Console.WriteLine($"s={s:0} 補助 {a,4:0.00} | {Fmt(o, seconds)} 膝={o.KneeDeg,4:0}° 股={o.HipDeg,4:0}°");
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void KneeAngle_Calibration_And_ServoHz()
+    {
+        // 較正: 標準（補助 1・打ち消し 100%）で立った姿の膝・股の角度。膝の軸の向きの取り方で 0° が真っすぐか 180° が真っすぐかが決まる。
+        var cal = Run(1f, 6f, _ => Vector3.Zero, _ => Vector3.Zero, 99f);
+        Console.WriteLine($"較正（補助 1・打ち消し 100%）: y={cal.MeanY:0.000} 膝={cal.KneeDeg:0}° 股={cal.HipDeg:0}°");
+        foreach (var a in new[] { 0.3f, 0.5f })
+        {
+            Console.WriteLine($"== 打ち消し 0%、補助 {a}、静かに 10 秒、脚サーボの帯域 ==");
+            foreach (var hz in new[] { 22f, 44f, 88f })
+            {
+                var o = Run(a, 10f, _ => Vector3.Zero, _ => Vector3.Zero, 99f, 0f, 1f, hz);
+                Console.WriteLine($"帯域 {hz,3:0} Hz | {Fmt(o, 10f)} 膝={o.KneeDeg,4:0}° 股={o.HipDeg,4:0}°");
+            }
+        }
     }
 
     [TestMethod]
