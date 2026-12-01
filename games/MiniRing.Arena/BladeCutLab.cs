@@ -20,7 +20,7 @@ namespace MiniRing.Arena;
 /// （<see cref="Mode.Imposed"/>: 腕が無限に強い上限）で斬らせる。押し込む手の力（<see cref="Case.Drive"/>）は試合の
 /// <c>BoxingGame.Drive</c> と同じ入口（<see cref="BoxingGame.FreeDrive"/>）から渡す。物理と判断の振る舞いは変えない。
 /// </summary>
-internal static class BladeCutLab
+internal static partial class BladeCutLab
 {
     /// <summary>1 歩 [s]: 物理の刻み（既定 240 Hz。簡素化の測定では <see cref="BoxingGame.DefaultSubstepRate"/> に合わせて粗くする）。</summary>
     private static float Dt => 1f / BoxingGame.DefaultSubstepRate;
@@ -100,6 +100,7 @@ internal static class BladeCutLab
         WeaponKind.IronSword => "片手剣",
         WeaponKind.Katana => "日本刀",
         WeaponKind.Longsword => "ロングソード",
+        WeaponKind.WoodenClub => "棍棒",
         _ => kind.ToString(),
     };
 
@@ -494,14 +495,14 @@ internal static class BladeCutLab
         => victim.Voxels!.Fragments.Any(f => f.Body == fragment && f.FragmentOf == partBody);
 
     /// <summary>全部の組を並べて走らせる（<paramref name="parallel"/> 本ずつ）。順は入力の順で返す。</summary>
-    public static IReadOnlyList<Row> RunAll(IReadOnlyList<Case> cases, int parallel, TextWriter log)
+    public static IReadOnlyList<Row> RunAll(IReadOnlyList<Case> cases, int parallel, TextWriter log, bool lite = false)
     {
         var rows = new Row[cases.Count];
         var watch = Stopwatch.StartNew();
         var done = 0;
         Parallel.For(0, cases.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel }, i =>
         {
-            rows[i] = Run(cases[i]);
+            rows[i] = lite ? RunLite(cases[i]) : Run(cases[i]);
             var n = Interlocked.Increment(ref done);
             lock (log)
             {
@@ -530,7 +531,7 @@ internal static class BladeCutLab
     /// <summary>
     /// 計測の全部（梯子と、<paramref name="extras"/> なら質量・打つ点・押す手・角速度保持の比べ）を、表（Markdown）と生の CSV にする。
     /// </summary>
-    public static (string Markdown, string Csv) Study(int parallel, TextWriter log, IReadOnlyList<float>? speeds = null, IReadOnlyList<Target>? targets = null, IReadOnlyList<WeaponKind>? blades = null, bool extras = true)
+    public static (string Markdown, string Csv) Study(int parallel, TextWriter log, IReadOnlyList<float>? speeds = null, IReadOnlyList<Target>? targets = null, IReadOnlyList<WeaponKind>? blades = null, bool extras = true, bool lite = false)
     {
         speeds ??= Speeds;
         targets ??= Enum.GetValues<Target>();
@@ -580,8 +581,8 @@ internal static class BladeCutLab
             }
         }
 
-        var rows = RunAll(cases, parallel, log);
-        return (Markdown(rows.Take(ladderCount).ToList(), rows.Skip(ladderCount).ToList()), Csv(rows));
+        var rows = RunAll(cases, parallel, log, lite);
+        return (Markdown(rows.Take(ladderCount).ToList(), rows.Skip(ladderCount).ToList(), lite), Csv(rows, lite));
     }
 
     private static readonly Target[] EdgeTargets = [Target.Forearm, Target.UpperArm, Target.Neck, Target.Thigh];
@@ -652,26 +653,31 @@ internal static class BladeCutLab
         _ => "落ちる",
     };
 
-    public static string Csv(IEnumerable<Row> rows)
+    public static string Csv(IEnumerable<Row> rows, bool lite = false)
     {
         var text = new StringBuilder();
-        text.AppendLine("weapon,target,speed_set,drive_N,mass_scale,from_tip_m,mode,tilt_deg,touched,first_part,sword_mass_kg,meff_sword_kg,meff_part_kg,meff_pair_kg,hit_speed,energy_J,sword_energy_J,momentum_Ns,skin,muscle,bone,organ,other,depth_m,thickness_m,bone_cut,bent,fell,died,stopped,exit_ratio,spent_J,peak_MPa,weapon_lost,other_parts,slab_bone_cells,cell_m,outcome");
+        var exitColumn = lite ? "relative_exit_ratio" : "exit_ratio";
+        text.AppendLine(CultureInfo.InvariantCulture, $"weapon,target,speed_set,drive_N,mass_scale,from_tip_m,mode,tilt_deg,touched,first_part,sword_mass_kg,meff_sword_kg,meff_part_kg,meff_pair_kg,hit_speed,energy_J,sword_energy_J,momentum_Ns,skin,muscle,bone,organ,other,depth_m,thickness_m,bone_cut,bent,fell,died,stopped,{exitColumn},spent_J,peak_MPa,weapon_lost,other_parts,slab_bone_cells,cell_m,outcome");
         foreach (var r in rows)
         {
             var c = r.Case;
+            var peak = lite ? string.Empty : (r.PeakPressure / 1e6f).ToString("0.000", CultureInfo.InvariantCulture);
             text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"{c.Kind},{c.Target},{c.Speed:0.###},{c.Drive:0},{c.MassScale:0.###},{c.FromTip:0.###},{c.Mode},{c.Tilt:0.#},{r.Touched},{r.FirstPart},{r.SwordMass:0.0000},{r.MEffSword:0.0000},{r.MEffPart:0.0000},{r.MEffPair:0.0000},{r.HitSpeed:0.000},{r.Energy:0.000},{r.SwordEnergy:0.000},{r.Momentum:0.000},{r.Skin},{r.Muscle},{r.Bone},{r.Organ},{r.Other},{r.Depth:0.0000},{r.Thickness:0.0000},{r.BoneCut},{r.Bent},{r.Fell},{r.Died},{r.Stopped},{r.ExitRatio:0.000},{r.Spent:0.000},{r.PeakPressure / 1e6f:0.000},{r.WeaponLost},{r.OtherParts},{r.SlabBone},{r.Cell:0.0000},{r.Outcome}"));
+                $"{c.Kind},{c.Target},{c.Speed:0.###},{c.Drive:0},{c.MassScale:0.###},{c.FromTip:0.###},{c.Mode},{c.Tilt:0.#},{r.Touched},{r.FirstPart},{r.SwordMass:0.0000},{r.MEffSword:0.0000},{r.MEffPart:0.0000},{r.MEffPair:0.0000},{r.HitSpeed:0.000},{r.Energy:0.000},{r.SwordEnergy:0.000},{r.Momentum:0.000},{r.Skin},{r.Muscle},{r.Bone},{r.Organ},{r.Other},{r.Depth:0.0000},{r.Thickness:0.0000},{r.BoneCut},{r.Bent},{r.Fell},{r.Died},{r.Stopped},{r.ExitRatio:0.000},{r.Spent:0.000},{peak},{r.WeaponLost},{r.OtherParts},{r.SlabBone},{r.Cell:0.0000},{r.Outcome}"));
         }
 
         return text.ToString();
     }
 
-    private static string Markdown(IReadOnlyList<Row> ladder, IReadOnlyList<Row> extra)
+    private static string Markdown(IReadOnlyList<Row> ladder, IReadOnlyList<Row> extra, bool lite)
     {
         var text = new StringBuilder();
-        text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"# 刃の切れ味の計測（bladecut、PhysicsVersion {Fighter.PhysicsVersion}）"));
+        text.AppendLine(string.Create(CultureInfo.InvariantCulture,
+            $"# 刃の切れ味の計測（bladecut{(lite ? " Lite" : "")}、PhysicsVersion {Fighter.PhysicsVersion}）"));
         text.AppendLine();
-        text.AppendLine("打つ点 = 切っ先から 12 cm の刃。円弧の中心 = 握りから 0.62 m（肩）。当たるまで円弧の角速度を保ち、当たった後は刃だけ（試合と同じ接触の式）。相手は構えて立つ CPU。");
+        text.AppendLine(lite
+            ? "Lite は Full と同じ計測台の格子と狙いを使い、狙った姿勢で有限エネルギーの単発接触を解く。深さは除去セルの投影、終了速度は相対速度（負は反発）。最大圧力は未計測。"
+            : "打つ点 = 切っ先から 12 cm の刃。円弧の中心 = 握りから 0.62 m（肩）。当たるまで円弧の角速度を保ち、当たった後は刃だけ（試合と同じ接触の式）。相手は構えて立つ CPU。");
         text.AppendLine();
         text.AppendLine("## 境目（最初にその段に届いた速さ [m/s]、括弧は接触のエネルギー [J]）");
         text.AppendLine();
@@ -692,17 +698,21 @@ internal static class BladeCutLab
         text.AppendLine();
         text.AppendLine("## 全部の振り");
         text.AppendLine();
-        AppendRows(text, ladder);
-        text.AppendLine();
-        text.AppendLine("## 比べの実験（質量・打つ点・押す手・角速度保持）");
-        text.AppendLine();
-        AppendRows(text, extra);
+        AppendRows(text, ladder, lite);
+        if (!lite)
+        {
+            text.AppendLine();
+            text.AppendLine("## 比べの実験（質量・打つ点・押す手・角速度保持）");
+            text.AppendLine();
+            AppendRows(text, extra);
+        }
         return text.ToString();
     }
 
-    private static void AppendRows(StringBuilder text, IEnumerable<Row> rows)
+    private static void AppendRows(StringBuilder text, IEnumerable<Row> rows, bool lite = false)
     {
-        text.AppendLine("| 振り | 当たった速さ [m/s] | 刃の質量 [kg] | 刃の有効質量 [kg] | 部位の有効質量 [kg] | 換算質量 [kg] | 接触のエネルギー [J] | 刃の運動エネルギー [J] | 運動量 [N·s] | 皮 | 肉 | 骨 | 臓器・脊髄 | 他の部位 | 深さ / 厚さ [cm] | 結果 | 止まった | 抜けた直後の速さの比 | 壊すのに使った [J] | 刃の欠け |");
+        var exitColumn = lite ? "終了時の相対速度の比" : "抜けた直後の速さの比";
+        text.AppendLine(CultureInfo.InvariantCulture, $"| 振り | 当たった速さ [m/s] | 刃の質量 [kg] | 刃の有効質量 [kg] | 部位の有効質量 [kg] | 換算質量 [kg] | 接触のエネルギー [J] | 刃の運動エネルギー [J] | 運動量 [N·s] | 皮 | 肉 | 骨 | 臓器・脊髄 | 他の部位 | 深さ / 厚さ [cm] | 結果 | 止まった | {exitColumn} | 壊すのに使った [J] | 刃の欠け |");
         text.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---:|---:|---:|");
         foreach (var r in rows)
         {
@@ -853,6 +863,7 @@ internal static class BladeCutLab
         "katana" => WeaponKind.Katana,
         "longsword" => WeaponKind.Longsword,
         "claw" or "sickleclaw" => WeaponKind.SickleClaw,
-        _ => throw new ArgumentException($"知らない刃物: {name}（sword, katana, longsword, claw）"),
+        "club" or "woodenclub" => WeaponKind.WoodenClub,
+        _ => throw new ArgumentException($"知らない武器: {name}（sword, katana, longsword, claw, club）"),
     };
 }

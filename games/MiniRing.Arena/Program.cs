@@ -124,7 +124,7 @@ try
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
         "tunnel" => TunnelCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out", "passes", "hz", "sample")),
-        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
+        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series", "voxel-model")),
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
@@ -1946,6 +1946,17 @@ static int SelfCutCommand(Options o)
 static int BladeCutCommand(Options o)
 {
     var mode = o.Get("mode") ?? "study";
+    var lite = o.Get("voxel-model") switch
+    {
+        null or "full" => false,
+        "lite" => true,
+        _ => throw new ArgumentException("--voxel-model は full または lite を指定してください。"),
+    };
+    if (lite && mode is not ("study" or "one"))
+    {
+        throw new ArgumentException("bladecut の Lite 計測は --mode study または one に対応します。");
+    }
+
     var parallel = o.Int("parallel", 4, min: 1);
     switch (mode)
     {
@@ -1954,8 +1965,8 @@ static int BladeCutCommand(Options o)
             var speeds = o.Get("speeds") is null ? null : o.List("speeds", []).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
             var targets = o.Get("targets") is null ? null : o.List("targets", []).Select(BladeCutLab.ParseTarget).ToList();
             var blades = o.Get("weapons") is null ? null : o.List("weapons", []).Select(BladeCutLab.ParseBlade).ToList();
-            var (markdown, csv) = BladeCutLab.Study(parallel, Console.Out, speeds, targets, blades, extras: o.Get("speeds") is null);
-            var output = o.Get("out") ?? "docs/arena/bladecut.md";
+            var (markdown, csv) = BladeCutLab.Study(parallel, Console.Out, speeds, targets, blades, extras: !lite && o.Get("speeds") is null, lite: lite);
+            var output = o.Get("out") ?? (lite ? "docs/arena/bladecut_lite.md" : "docs/arena/bladecut.md");
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
             File.WriteAllText(output, markdown);
             File.WriteAllText(o.Get("csv") ?? Path.ChangeExtension(output, ".csv"), csv);
@@ -2009,8 +2020,10 @@ static int BladeCutCommand(Options o)
         {
             var c = new BladeCutLab.Case(BladeCutLab.ParseBlade(o.Get("weapon") ?? "katana"), BladeCutLab.ParseTarget(o.Get("target") ?? "forearm"), o.Float("speed", 10f, min: 0.1f),
                 o.Float("drive", 0f, min: 0f), o.Float("mass", 1f, min: 0.01f), o.Float("fromtip", 0.12f, min: 0f), o.Get("imposed") == "on" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free, o.Float("tilt", 0f));
-            var row = mode == "film" ? BladeCutLab.Film(c, o.Get("out") ?? "videos/bladecut.mp4", o.Float("slow", 20f, min: 1f)) : BladeCutLab.Run(c);
-            Console.WriteLine(BladeCutLab.Csv([row]));
+            var row = lite ? BladeCutLab.RunLite(c) : mode == "film"
+                ? BladeCutLab.Film(c, o.Get("out") ?? "videos/bladecut.mp4", o.Float("slow", 20f, min: 1f))
+                : BladeCutLab.Run(c);
+            Console.WriteLine(BladeCutLab.Csv([row], lite));
             return 0;
         }
 
