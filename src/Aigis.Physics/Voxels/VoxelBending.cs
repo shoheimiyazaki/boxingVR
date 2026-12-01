@@ -321,6 +321,7 @@ public static class VoxelBending
                 return;
             }
 
+            var cacheStart = StepProfile.Begin();
             _changed.Clear();
             _dirty.Clear();
             var all = _changeCount < 0 || !_grid.ChangedSince(_changeCount, _changed);
@@ -348,6 +349,7 @@ public static class VoxelBending
             _changeCount = _grid.ChangeCount;
             _geometryVersion = _grid.GeometryVersion;
             Combine();
+            StepProfile.End(StepProfile.Slot.CacheBeam, cacheStart);
         }
 
         private void BuildSection(int s)

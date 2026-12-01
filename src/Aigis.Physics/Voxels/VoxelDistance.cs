@@ -35,8 +35,10 @@ public static class VoxelDistance
             }
 
             StepProfile.Count(StepProfile.Counter.DistanceRebuildCells, grid.CellCount);
+            var cacheStart = StepProfile.Begin();
             var built = new Field(grid.GrowthVersion, filled, Build(grid));
             box.Value = built;
+            StepProfile.End(StepProfile.Slot.CacheDistance, cacheStart);
             return built.Distance;
         }
     }
@@ -58,8 +60,164 @@ public static class VoxelDistance
         return d >= 2 ? (d - 1) * minCell : 0f;
     }
 
-    /// <summary>The exact chessboard distance transform (two raster passes over the 26 neighbours), capped at <see cref="Cap"/>.</summary>
-    private static byte[] Build(VoxelGrid grid)
+    /// <summary>
+    /// The exact chessboard distance transform (two raster passes over the 26 neighbours), capped at <see cref="Cap"/>. 2026-12-01（性能、結果を変えない）:
+    /// 行ごとに、前の行・前の層の最小を SIMD でまとめて 1 行に畳み、行の中の左（右）隣だけを順に見る。値は <see cref="BuildReference"/> と同じ。
+    /// </summary>
+    internal static byte[] Build(VoxelGrid grid)
+    {
+        var (nx, ny, nz) = grid.Dimensions;
+        var d = new byte[grid.CellCount];
+        for (var i = 0; i < d.Length; i++)
+        {
+            d[i] = grid.MaterialAt(i) != 0 ? (byte)0 : (byte)Cap;
+        }
+
+        var near = new byte[nx];
+        var spread = new byte[nx];
+        Span<byte> Row(int y, int z) => d.AsSpan(nx * (y + (ny * z)), nx);
+
+        // Forward: the neighbours that come earlier in index order (the rows of the layer before, and the row before), then the cell to the left.
+        for (var z = 0; z < nz; z++)
+        {
+            for (var y = 0; y < ny; y++)
+            {
+                var any = false;
+                near.AsSpan().Fill(Cap);
+                if (z > 0)
+                {
+                    for (var dy = -1; dy <= 1; dy++)
+                    {
+                        if ((uint)(y + dy) < (uint)ny)
+                        {
+                            MinInto(near, Row(y + dy, z - 1));
+                            any = true;
+                        }
+                    }
+                }
+
+                if (y > 0)
+                {
+                    MinInto(near, Row(y - 1, z));
+                    any = true;
+                }
+
+                var row = Row(y, z);
+                if (any)
+                {
+                    Spread(near, spread);
+                    MinInto(row, spread);
+                }
+
+                for (var x = 1; x < nx; x++)
+                {
+                    var left = Math.Min(row[x - 1] + 1, Cap);
+                    if (left < row[x])
+                    {
+                        row[x] = (byte)left;
+                    }
+                }
+            }
+        }
+
+        // Backward: the neighbours that come later in index order, and the cell to the right.
+        for (var z = nz - 1; z >= 0; z--)
+        {
+            for (var y = ny - 1; y >= 0; y--)
+            {
+                var any = false;
+                near.AsSpan().Fill(Cap);
+                if (z < nz - 1)
+                {
+                    for (var dy = -1; dy <= 1; dy++)
+                    {
+                        if ((uint)(y + dy) < (uint)ny)
+                        {
+                            MinInto(near, Row(y + dy, z + 1));
+                            any = true;
+                        }
+                    }
+                }
+
+                if (y < ny - 1)
+                {
+                    MinInto(near, Row(y + 1, z));
+                    any = true;
+                }
+
+                var row = Row(y, z);
+                if (any)
+                {
+                    Spread(near, spread);
+                    MinInto(row, spread);
+                }
+
+                for (var x = nx - 2; x >= 0; x--)
+                {
+                    var right = Math.Min(row[x + 1] + 1, Cap);
+                    if (right < row[x])
+                    {
+                        row[x] = (byte)right;
+                    }
+                }
+            }
+        }
+
+        return d;
+    }
+
+    /// <summary><c>a[i] = min(a[i], b[i])</c>.</summary>
+    private static void MinInto(Span<byte> a, ReadOnlySpan<byte> b)
+    {
+        var i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            for (; i <= a.Length - Vector<byte>.Count; i += Vector<byte>.Count)
+            {
+                Vector.Min(new Vector<byte>(a.Slice(i)), new Vector<byte>(b.Slice(i))).CopyTo(a.Slice(i));
+            }
+        }
+
+        for (; i < a.Length; i++)
+        {
+            a[i] = Math.Min(a[i], b[i]);
+        }
+    }
+
+    /// <summary><c>into[x] = min(near[x - 1], near[x], near[x + 1]) + 1</c> (capped; the ends have one neighbour fewer).</summary>
+    private static void Spread(ReadOnlySpan<byte> near, Span<byte> into)
+    {
+        var n = near.Length;
+        var cap = new Vector<byte>(Cap - 1);
+        var x = 1;
+        if (Vector.IsHardwareAccelerated)
+        {
+            for (; x + Vector<byte>.Count <= n - 1; x += Vector<byte>.Count)
+            {
+                var m = Vector.Min(Vector.Min(new Vector<byte>(near.Slice(x - 1)), new Vector<byte>(near.Slice(x))), new Vector<byte>(near.Slice(x + 1)));
+                (Vector.Min(m, cap) + Vector<byte>.One).CopyTo(into.Slice(x));
+            }
+        }
+
+        for (; x < n - 1; x++)
+        {
+            into[x] = (byte)(Math.Min(Math.Min(near[x - 1], near[x]), near[x + 1]) is var m2 && m2 < Cap ? m2 + 1 : Cap);
+        }
+
+        if (n == 1)
+        {
+            into[0] = (byte)(near[0] < Cap ? near[0] + 1 : Cap);
+            return;
+        }
+
+        var first = Math.Min(near[0], near[1]);
+        into[0] = (byte)(first < Cap ? first + 1 : Cap);
+        var last = Math.Min(near[n - 1], near[n - 2]);
+        into[n - 1] = (byte)(last < Cap ? last + 1 : Cap);
+    }
+
+    /// <summary>The first version of <see cref="Build"/> (a scalar loop over the 26 neighbours of every cell), kept to check <see cref="Build"/> against.</summary>
+    public static byte[] BuildReference(VoxelGrid grid)
     {
         var (nx, ny, nz) = grid.Dimensions;
         var d = new byte[grid.CellCount];

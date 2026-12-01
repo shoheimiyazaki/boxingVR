@@ -169,6 +169,12 @@ public static class StepProfile
         ContactRepass,
         /// <summary>WeaponClash のうち、武器どうしの組の列を解く時間。</summary>
         ContactClash,
+        /// <summary>接触の表のうち、掃く側の埋まったセルの一覧を作り直す時間（<c>FilledCellsKernel</c>。格子が変わったとき）。</summary>
+        CacheFilled,
+        /// <summary>接触の表のうち、距離場を作り直す・更新する時間（<c>VoxelDistance.Of</c>）。</summary>
+        CacheDistance,
+        /// <summary>接触の表のうち、折れの判定の梁の表を作り直す・更新する時間（<c>BeamModel.Sync</c>）。</summary>
+        CacheBeam,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>

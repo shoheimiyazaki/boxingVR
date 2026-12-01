@@ -768,6 +768,7 @@ public static class VoxelContact
         }
 
         StepProfile.Count(StepProfile.Counter.FilledRebuildCells, grid.CellCount);
+        var cacheStart = StepProfile.Begin();
         var version = grid.GeometryVersion;
         var shape = KGrid.Of(grid);
         var material = KView.Of(grid.Materials);
@@ -801,6 +802,7 @@ public static class VoxelContact
         var bricks = SetupKernel.Fill(shape, ref v, ref shared, default(CpuGroup));
         var built = new KernelFilled(version, count, bricks, index, center, start, cells, brickCenter, radius, rank, rankIndex, rankCenter);
         box.Value = built;
+        StepProfile.End(StepProfile.Slot.CacheFilled, cacheStart);
         return built;
     }
 
