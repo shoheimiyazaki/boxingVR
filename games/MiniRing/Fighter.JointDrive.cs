@@ -30,6 +30,9 @@ public sealed partial class Fighter
 
     private bool UsesGroundSupport => !UsesJointDrive || JointSupportAssist > 0f;
 
+    /// <summary>補助の力の種類ごとの強さ: 上書き（<c>JointAssist*</c>）があればその値（0〜1）、無ければ <see cref="JointSupportAssist"/>（今まで通り）。</summary>
+    private float AssistOf(float? channel) => channel is { } c ? Math.Clamp(c, 0f, 1f) : JointSupportAssist;
+
     private void DriveRelativeTorso(int parent, int child, Quaternion parentTarget, Quaternion childTarget, float yawRate, float scale, float dt)
     {
         var a = _world.GetState(parent);

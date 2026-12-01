@@ -511,6 +511,18 @@ public sealed record FighterTuning
     /// </summary>
     public float HoverLegHeightTarget { get; init; }
 
+    /// <summary>補助の種類ごとの上書き（0〜1、既定 null = <see cref="JointSupportAssist"/> と同じ）。ホバーの高さの PD の強さ。</summary>
+    public float? JointAssistHover { get; init; }
+
+    /// <summary>補助の種類ごとの上書き（既定 null）。体を足へ運ぶ力（足の運びの間の移動、<c>ApplyBodyOverFeet</c>・<c>ApplyMovement</c>）の強さ。</summary>
+    public float? JointAssistCarry { get; init; }
+
+    /// <summary>補助の種類ごとの上書き（既定 null）。骨盤・胸の傾きを起こす力（<c>ApplyUprightImpulse</c> の傾き）の強さ。</summary>
+    public float? JointAssistUpright { get; init; }
+
+    /// <summary>補助の種類ごとの上書き（既定 null）。足を目標へ駆動する力（<c>DriveFoot</c> の強さ）。</summary>
+    public float? JointAssistFoot { get; init; }
+
     /// <summary>関節駆動で、別工程のグローブ接触に従来の打撃処理を使う。</summary>
     public bool JointLegacyGloveImpact { get; init; }
 

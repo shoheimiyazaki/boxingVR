@@ -17,11 +17,11 @@ public sealed class AssistSweepProbe
 
     private readonly record struct Outcome(float DownAt, float MeanY, float MinUp, float LiftShare, float RootTorque, float Drift, float KneeDeg = 0f, float HipDeg = 0f);
 
-    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt, float share = 1f, float legScale = 1f, float? legHz = null, float legTarget = 0f)
+    private static Outcome Run(float assist, float seconds, Func<float, Vector3> push, Func<float, Vector3> move, float pushAt, float share = 1f, float legScale = 1f, float? legHz = null, float legTarget = 0f, Func<FighterTuning, FighterTuning>? edit = null)
     {
         using var world = new PhysicsWorld(conserveAngularMomentum: true);
         world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
-        var f = Fighter.Spawn(world, Tune(assist, share, legScale, legHz, legTarget), "f", Vector3.Zero, 0f);
+        var f = Fighter.Spawn(world, edit is null ? Tune(assist, share, legScale, legHz, legTarget) : edit(Tune(assist, share, legScale, legHz, legTarget)), "f", Vector3.Zero, 0f);
         var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
         var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
         var steps = (int)(seconds / Dt);
@@ -131,6 +131,69 @@ public sealed class AssistSweepProbe
                     var o = Run(a, seconds, push, move, pushAt, 0f, s);
                     Console.WriteLine($"s={s:0} 補助 {a,4:0.00} | {Fmt(o, seconds)} 膝={o.KneeDeg,4:0}° 股={o.HipDeg,4:0}°");
                 }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void AssistChannels_Split()
+    {
+        // 打ち消し 0%・脚の目標 1。補助の 4 つの力（ホバーの高さの PD・体を足へ運ぶ力・傾きを起こす力・足の駆動）を 1 つずつ振る（他は 0.5）。
+        static FighterTuning Set(FighterTuning t, float hover, float carry, float upright, float foot)
+            => t with { JointAssistHover = hover, JointAssistCarry = carry, JointAssistUpright = upright, JointAssistFoot = foot };
+        var configs = new List<(string Name, float Hover, float Carry, float Upright, float Foot)> { ("全部 0.5（基準）", 0.5f, 0.5f, 0.5f, 0.5f) };
+        foreach (var v in new[] { 0f, 0.25f, 1f })
+        {
+            configs.Add(($"ホバーの PD {v:0.00}", v, 0.5f, 0.5f, 0.5f));
+            configs.Add(($"運ぶ力 {v:0.00}", 0.5f, v, 0.5f, 0.5f));
+            configs.Add(($"傾きを起こす {v:0.00}", 0.5f, 0.5f, v, 0.5f));
+            configs.Add(($"足の駆動 {v:0.00}", 0.5f, 0.5f, 0.5f, v));
+        }
+
+        foreach (var (name, seconds, push, move, pushAt) in new (string, float, Func<float, Vector3>, Func<float, Vector3>, float)[]
+        {
+            ("静かに 10 秒", 10f, _ => Vector3.Zero, _ => Vector3.Zero, 99f),
+            ("3 秒で後へ 0.6 m/s", 8f, _ => -Vector3.UnitZ * 0.6f, _ => Vector3.Zero, 3f),
+            ("2 秒立って前へ歩く 6 秒", 8f, _ => Vector3.Zero, t => t < 2f ? Vector3.Zero : Vector3.UnitZ * 0.6f, 99f),
+        })
+        {
+            Console.WriteLine($"== 分解: {name} ==");
+            foreach (var c in configs)
+            {
+                var o = Run(1f, seconds, push, move, pushAt, 0f, 1f, null, 1f, t => Set(t, c.Hover, c.Carry, c.Upright, c.Foot));
+                Console.WriteLine($"{c.Name,-16} | {Fmt(o, seconds)} 膝={o.KneeDeg,4:0}° 股={o.HipDeg,4:0}°");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void AssistChannels_Combined()
+    {
+        // 分解の結果から組み合わせる: ホバーの PD を小さく、傾きを起こす力も小さく、運ぶ力と足の駆動は大きく。
+        var configs = new (string Name, float H, float C, float U, float F)[]
+        {
+            ("H.25 C1 U.25 F1", 0.25f, 1f, 0.25f, 1f),
+            ("H.10 C1 U.25 F1", 0.10f, 1f, 0.25f, 1f),
+            ("H0   C1 U.25 F1", 0f, 1f, 0.25f, 1f),
+            ("H.25 C1 U0   F1", 0.25f, 1f, 0f, 1f),
+            ("H.25 C.5 U.25 F.5", 0.25f, 0.5f, 0.25f, 0.5f),
+            ("H1 C1 U1 F1", 1f, 1f, 1f, 1f),
+        };
+        foreach (var (name, seconds, push, move, pushAt) in new (string, float, Func<float, Vector3>, Func<float, Vector3>, float)[]
+        {
+            ("静かに 10 秒", 10f, _ => Vector3.Zero, _ => Vector3.Zero, 99f),
+            ("3 秒で後へ 0.6 m/s", 8f, _ => -Vector3.UnitZ * 0.6f, _ => Vector3.Zero, 3f),
+            ("3 秒で前へ 0.6 m/s", 8f, _ => Vector3.UnitZ * 0.6f, _ => Vector3.Zero, 3f),
+            ("3 秒で横へ 0.6 m/s", 8f, _ => Vector3.UnitX * 0.6f, _ => Vector3.Zero, 3f),
+            ("2 秒立って前へ歩く 6 秒", 8f, _ => Vector3.Zero, t => t < 2f ? Vector3.Zero : Vector3.UnitZ * 0.6f, 99f),
+        })
+        {
+            Console.WriteLine($"== 組み合わせ: {name} ==");
+            foreach (var c in configs)
+            {
+                var o = Run(1f, seconds, push, move, pushAt, 0f, 1f, null, 1f,
+                    t => t with { JointAssistHover = c.H, JointAssistCarry = c.C, JointAssistUpright = c.U, JointAssistFoot = c.F });
+                Console.WriteLine($"{c.Name,-18} | {Fmt(o, seconds)} 膝={o.KneeDeg,4:0}° 股={o.HipDeg,4:0}°");
             }
         }
     }

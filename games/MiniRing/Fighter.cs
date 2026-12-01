@@ -2643,10 +2643,12 @@ public sealed partial class Fighter
         _footworkActive = footwork;
         var groundY = PelvisPosition.Y - height;
         BeginSupportWrench();
-        var supportScale = scale * (UsesJointDrive ? JointSupportAssist : 1f);
+        // 補助は力の種類ごとの上書き（既定は全部 JointSupportAssist と同じ。docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.11）: ホバーの高さの PD / 体を足へ運ぶ力（移動）。
+        var supportScale = scale * (UsesJointDrive ? AssistOf(_tuning.JointAssistCarry) : 1f);
+        var hoverSupportScale = scale * (UsesJointDrive ? AssistOf(_tuning.JointAssistHover) : 1f);
         if (grounded && UsesGroundSupport)
         {
-            ApplyHover(command, height, supportScale * legs, footwork, footwork ? LegsAllowHeight(groundY) : float.PositiveInfinity, dt);
+            ApplyHover(command, height, hoverSupportScale * legs, footwork, footwork ? LegsAllowHeight(groundY) : float.PositiveInfinity, dt);
         }
 
         var drivenHands = Parts.Abdomen is not null ? AdvanceHandWave(command, dt) : command;
@@ -3047,7 +3049,7 @@ public sealed partial class Fighter
             if (UsesGroundSupport && (!UsesJointDrive || stance != 0))
             {
                 DriveFoot(leg, pointTarget, pose.Swinging || kick is not null, pelvisId: Parts.Pelvis, dt,
-                    strength: frontIndex >= 0 ? (UsesJointDrive ? JointSupportAssist : 1f) : RearLegStrength(leg) * ControlScale, point: point);
+                    strength: frontIndex >= 0 ? (UsesJointDrive ? AssistOf(_tuning.JointAssistFoot) : 1f) : RearLegStrength(leg) * ControlScale, point: point);
             }
         }
     }
@@ -3372,7 +3374,7 @@ public sealed partial class Fighter
             // The welded sections share an orientation target instead of twisting against each other.
             var thoraxRate = _tuning.TrunkTwistFeedForward * _twistRate;
             _pelvisTarget = chestTarget;
-            var assist = UsesJointDrive ? (grounded && UsesGroundSupport ? JointSupportAssist : 0f) : 1f;
+            var assist = UsesJointDrive ? (grounded && UsesGroundSupport ? AssistOf(_tuning.JointAssistUpright) : 0f) : 1f;
             ApplyUprightImpulse(Parts.Pelvis, chestTarget, scale * assist, dt, thoraxRate);
             ApplyUprightImpulse(Parts.Chest, chestTarget, scale * assist * 0.9f, dt, thoraxRate);
             return;
@@ -3381,7 +3383,7 @@ public sealed partial class Fighter
         {
             if (grounded && UsesGroundSupport)
             {
-                var assist = scale * JointSupportAssist;
+                var assist = scale * AssistOf(_tuning.JointAssistUpright);
                 ApplyUprightImpulse(Parts.Pelvis, _pelvisTarget, assist, dt, tiltOnly: true);
                 ApplyUprightImpulse(Parts.Chest, chestTarget, assist * 0.9f, dt, tiltOnly: true);
             }
