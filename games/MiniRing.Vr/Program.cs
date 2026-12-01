@@ -85,6 +85,7 @@ if (runtime.Error is not null)
 XrRuntimeSelector.Pin(runtime);
 Console.WriteLine(runtime.Manifest is null ? "[xr] runtime: system default" : $"[xr] runtime: {runtime.Kind} ({runtime.Manifest})");
 
+GameWarmup.Start(); // 背景のスレッドで別の試合を数秒回し、初めて通るコードの JIT を起動の間に済ませる（本番の試合には響かない）
 var quit = false;
 Console.CancelKeyPress += (_, e) =>
 {

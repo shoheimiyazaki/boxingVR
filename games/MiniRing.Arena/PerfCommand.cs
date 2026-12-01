@@ -40,9 +40,21 @@ internal static class PerfCommand
         // 2026-12-01: 握った刃が自分の体に当たる判定を切る（`--self 0`。天井の測り用。試合の結果は変わる: docs/PERFORMANCE.md §7）。
         _hitHolder = o.Get("self") is not ("0" or "false");
 
-        // 暖機（JIT）。
-        using (var warm = Create(scene, 100))
+        // `--trace 種:始め-終わり`（フレーム番号）: その間の毎フレーム、握った武器と持ち主の体の位置関係・自傷・腕の押す力を標準出力へ書く（重いフレームの原因を見る。結果には響かない）。
+        (int Seed, int From, int To)? trace = null;
+        if (o.Get("trace") is { } traceText && traceText.Split(':') is [var traceSeed, var traceRange] && traceRange.Split('-') is [var traceFrom, var traceTo])
         {
+            trace = (int.Parse(traceSeed, CultureInfo.InvariantCulture), int.Parse(traceFrom, CultureInfo.InvariantCulture), int.Parse(traceTo, CultureInfo.InvariantCulture));
+        }
+
+        // 暖機（JIT）。`--warm game` は、ホスト（Desktop・VR）が起動のときに回す暖機（GameWarmup）と同じもの（本番の前に初回の山が消えるかを測る）。
+        if (o.Get("warm") == "game")
+        {
+            GameWarmup.Run();
+        }
+        else
+        {
+            using var warm = Create(scene, 100);
             for (var i = 0; i < 120; i++)
             {
                 warm.Step(default, Dt);
@@ -86,6 +98,11 @@ internal static class PerfCommand
                     var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
                     var total = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    if (trace is { } window && window.Seed == seed && i >= window.From && i <= window.To)
+                    {
+                        TraceSelf(game, seed, i, total);
+                    }
+
                     var slotMs = slots.Select(StepProfile.Milliseconds).ToArray();
                     var counts = Enum.GetValues<StepProfile.Counter>().Select(StepProfile.CountOf).ToArray();
                     var allocs = slots.Select(StepProfile.Allocated).ToArray();
@@ -147,6 +164,33 @@ internal static class PerfCommand
 
     private static bool _hitHolder = true;
 
+    /// <summary>重いフレームの原因を見る記録（<c>--trace</c>）: 各選手の握った武器の刃先と、持ち主の胸・腰との距離、その歩の自傷、握った手の押す力。</summary>
+    private static void TraceSelf(BoxingGame game, int seed, int frame, double totalMs)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        foreach (var fighter in game.AllFighters)
+        {
+            if (game.WeaponOf(fighter) is not { } weapon || weapon.Kind == WeaponKind.Glove)
+            {
+                continue;
+            }
+
+            var state = game.World.GetState(weapon.Body.BodyId);
+            var tip = state.Position + System.Numerics.Vector3.Transform(Weapon.TipOf(weapon.Kind), state.Orientation);
+            var self = game.SelfWeaponHits.Where(h => h.Victim == fighter).ToList();
+            var push = new[] { Hand.Left, Hand.Right }.Select(h => fighter.HandPush(h).Length()).Max();
+            Console.WriteLine(string.Create(inv,
+                $"seed {seed} frame {frame} ({frame / 60.0:F2}s) {totalMs:F1} ms {fighter.Name}: tip→chest {System.Numerics.Vector3.Distance(tip, fighter.ChestPosition) * 1000f:F0} mm, tip→pelvis {System.Numerics.Vector3.Distance(tip, fighter.PelvisPosition) * 1000f:F0} mm, tip speed {(state.LinearVelocity + System.Numerics.Vector3.Cross(state.AngularVelocity, tip - state.Position)).Length():F1} m/s, self hits {self.Count} cells {self.Sum(h => h.Cells)} parts [{string.Join(",", self.Select(h => h.Part))}], self touches [{string.Join(",", game.SelfTouches.Where(t => t.Fighter == fighter).Select(t => $"{t.Part}:{t.Removed}cells@{System.Numerics.Vector3.Distance(t.Point, tip) * 1000f:F0}mm-from-tip"))}], hand push {push:F0} N, grip {Local(fighter, state.Position + System.Numerics.Vector3.Transform(Weapon.GripOf(weapon.Kind), state.Orientation))}, tip {Local(fighter, tip)}, touches at [{string.Join(" ", game.SelfTouches.Where(t => t.Fighter == fighter).Select(t => Local(fighter, t.Point)))}]"));
+        }
+    }
+
+    /// <summary>世界の点を、選手の体の座標（右 X・上 Y・前 Z、胸の中心から）の mm で。</summary>
+    private static string Local(Fighter fighter, System.Numerics.Vector3 world)
+    {
+        var p = fighter.Frame.InverseRotate(world - fighter.ChestPosition) * 1000f;
+        return string.Create(CultureInfo.InvariantCulture, $"({p.X:F0},{p.Y:F0},{p.Z:F0})");
+    }
+
     internal static BoxingGame Create(string scene, int seed)
     {
         var game = CreateScene(scene, seed);
@@ -196,6 +240,15 @@ internal static class PerfCommand
         sb.AppendLine("| フレーム [ms] | 平均 | 中央値 | p95 | p99 | 最大 | 16.7 ms 超の割合 | GC0 / GC2 |");
         sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---|");
         sb.AppendLine(inv, $"| 物理 | {totals.Average():F2} | {Pct(totals, 0.5):F2} | {Pct(totals, 0.95):F2} | {Pct(totals, 0.99):F2} | {totals[^1]:F2} | {totals.Count(t => t > 1000.0 / 60.0) * 100.0 / totals.Count:F1}% | {samples.Sum(s => s.Gc0)} / {samples.Sum(s => s.Gc2)} |");
+        // ラウンドの作り直し（StartRound。BoxingGame.RoundFade の暗転で隠す）のフレームは別に数える: 目標（最大・p99）からは外し、行を残す。
+        var switchSlot = (int)StepProfile.Slot.RoundBodies;
+        var rebuilt = samples.Where(s => s.Slots[switchSlot] > 0).Select(s => s.Total).Order().ToList();
+        if (rebuilt.Count > 0)
+        {
+            var kept = samples.Where(s => s.Slots[switchSlot] <= 0).Select(s => s.Total).Order().ToList();
+            sb.AppendLine(inv, $"| 物理（隠した切り替えを除く） | {kept.Average():F2} | {Pct(kept, 0.5):F2} | {Pct(kept, 0.95):F2} | {Pct(kept, 0.99):F2} | {kept[^1]:F2} | {kept.Count(t => t > 1000.0 / 60.0) * 100.0 / kept.Count:F1}% | |");
+            sb.AppendLine(inv, $"| 隠した切り替え（{rebuilt.Count} 回、暗転の間） | {rebuilt.Average():F2} | | | | {rebuilt[^1]:F2} | | |");
+        }
         if (render)
         {
             var r = samples.Select(s => s.Render).Order().ToList();

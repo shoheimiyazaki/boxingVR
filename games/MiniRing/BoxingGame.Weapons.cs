@@ -117,6 +117,28 @@ public sealed partial class BoxingGame
     /// <summary>自分の体との当たりの実際の区間の長さ: <see cref="SelfContactEvery"/> を <see cref="WeaponContactEvery"/> の倍数に切り上げた値。</summary>
     private int EffectiveSelfEvery => (_selfContactEvery + _weaponContactEvery - 1) / _weaponContactEvery * _weaponContactEvery;
 
+    /// <summary>
+    /// 握った武器が持ち主の体に当たるとき、握った腕の押す力（<c>drive</c>）と腕の後ろの質量（<c>massBehind</c>）を数えるか（既定 true = 今まで通り）。
+    /// false なら、自分の体との当たりは武器そのものの勢いだけで斬り・潰す（相手の体との当たりは今まで通り腕の押す力が効く）。
+    /// 自分に押し付けて斬ることが無くなる近道（docs/DEBT.md、docs/PERFORMANCE.md §12.7）。
+    /// </summary>
+    public bool HolderPushOnSelf
+    {
+        get => _holderPushOnSelf;
+        set => _holderPushOnSelf = value;
+    }
+
+    private bool _holderPushOnSelf = DefaultHolderPushOnSelf;
+
+    /// <summary><see cref="HolderPushOnSelf"/> の既定（非同期の流れごと）。</summary>
+    public static bool DefaultHolderPushOnSelf
+    {
+        get => _defaultHolderPushOnSelf.Value ?? true;
+        set => _defaultHolderPushOnSelf.Value = value;
+    }
+
+    private static readonly System.Threading.AsyncLocal<bool?> _defaultHolderPushOnSelf = new();
+
     /// <summary>区間の刻みが変わったら、区間を始めからやり直す（古い刻みの区間の始めの姿勢で掃かない）。</summary>
     private void RestartContactIntervals()
     {
@@ -1547,7 +1569,9 @@ public sealed partial class BoxingGame
                             continue;
                         }
 
-                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, pushed || weapon.IsHandGrid(gi) ? default : drive, MassBehindA: pushed ? 0f : behind));
+                        var selfPair = holds || deadHand is not null;
+                        var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && !_holderPushOnSelf);
+                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind));
                         pairAt.Add((pi, gi));
                     }
                 }

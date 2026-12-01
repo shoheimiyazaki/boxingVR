@@ -124,6 +124,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     private static readonly System.Threading.AsyncLocal<float?> _defaultSubstepRate = new();
 
     private const float RoundResetDelay = 5.874f;
+
+    /// <summary>
+    /// ラウンドの作り直し（<see cref="StartRound"/>。ボクセルの体の生成で 80 ms ほど物理が止まる）を隠す暗転の長さ [s]: 作り直しの前の最後のこれだけの間に画面が暗くなり、
+    /// 作り直した後のこれだけの間に明ける。止まっている間は最後の写し（ほぼ真っ暗）が描かれるので、止まりが見えない。描画だけで、試合の計算には入らない（<see cref="RoundFade"/>）。
+    /// </summary>
+    public const float RoundFadeSeconds = 0.3f;
     private const float RehitCooldown = 0.3021f;
     private const float MinimumDamage = 1f;
 
@@ -196,6 +202,22 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     private string _roundMessage = "";
     private float _messageTimer;
     private int _round;
+
+    /// <summary>作り直した後の、暗転の明けの残り [s]（<see cref="RoundFade"/>。描画だけの値で、試合の計算にも <see cref="StateChecksum"/> にも入らない）。</summary>
+    private float _roundFadeIn;
+
+    /// <summary>
+    /// ラウンドの作り直しを隠す暗転の濃さ（0 = 透明、1 = 真っ暗）。ラウンドが終わって作り直すまでの最後の <see cref="RoundFadeSeconds"/> で 0 → 1、作り直した後の
+    /// <see cref="RoundFadeSeconds"/> で 1 → 0。最初のラウンドは暗くしない。ホストが画面の上に黒を重ねる（<see cref="FadeHud"/>）。
+    /// </summary>
+    public float RoundFade
+    {
+        get
+        {
+            var fadeOut = RoundOver && _roundOverTimer < RoundFadeSeconds ? 1f - (_roundOverTimer / RoundFadeSeconds) : 0f;
+            return MathF.Max(fadeOut, _roundFadeIn / RoundFadeSeconds);
+        }
+    }
 
     /// <param name="tuning">体の調整値。</param>
     /// <param name="seed">試合の種。</param>
@@ -339,6 +361,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         RecentBell = _startBellPending ? RoundBell.Start : RoundBell.None;
         _startBellPending = false;
+        _roundFadeIn = MathF.Max(0f, _roundFadeIn - dt);
         _recentHits.Clear();
         _recentCuts.Clear();
         WeaponHits.Clear();
@@ -2061,6 +2084,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         MatchOver = false;
         Decision = null;
         FinishReason = null;
+        _roundFadeIn = _round > 1 ? RoundFadeSeconds : 0f; // 作り直した後は暗いところから明ける（最初のラウンドは暗くしない）
     }
 
     /// <summary>
@@ -2293,6 +2317,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             .. DownCountHud.Shapes(this, viewProjection, screenSizePixels),
             .. BlindHud.Shapes(this, screenSizePixels),
             .. FaceCam?.Frames(this, screenSizePixels) ?? [],
+            .. FadeHud.Shapes(this, screenSizePixels),
         ];
 
     /// <summary>名前の下のスタミナのメーターの幅 [px]。</summary>

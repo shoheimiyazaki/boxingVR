@@ -71,6 +71,7 @@ if (Option("--verify") is { } verifyPath)
 
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
+GameWarmup.Start(); // 背景のスレッドで別の試合を数秒回し、初めて通るコードの JIT をメニューの間に済ませる（本番の試合には響かない）
 
 // 自分のファイターの真後ろ・少し上（リング手前に立って見下ろす大人の目線）から見る。
 var camera = new OrbitCamera(initialDistance: 0.9f) { Target = DisplaySpace.Standard.Point(BoxingGame.RingCenter with { Y = BoxingGame.RingSurfaceHeight + 0.563f }) }; // カメラは表示の空間（部屋）にある
