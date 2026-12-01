@@ -259,12 +259,12 @@ internal static partial class ContactLadder
                 sb.AppendLine();
                 sb.AppendLine(inv, $"#### {spec.Id}: {spec.Label}（現れるフレーム 自傷 {arrival.Self}・相手 {arrival.Cut}・武器どうし {arrival.Clash}）");
                 sb.AppendLine();
-                sb.AppendLine("| # | 全体 | 武器 | 自傷 | 相手 | 掃き直し | 武器どうし | RunCut | Snap | 掃き 自傷/相手/直し/刃 | 候補 | 削れ 自傷/相手/刃 | 作り直し 一覧/距離場/梁 [千セル、ms] |");
-                sb.AppendLine("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---|---|");
+                sb.AppendLine("| # | 全体 | 武器 | 自傷 | 相手 | 掃き直し | 武器どうし | RunCut | Snap | 掃き 自傷/相手/直し/刃 | 候補 | 削れ 自傷/相手/刃 | 作り直し 一覧/距離場/梁 [千セル、ms] | 標本 走査/全/重なり後 | 段 重なり/押し/圧力/判断/後始末 [ms] |");
+                sb.AppendLine("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---|---|---|---|");
                 for (var i = 0; i < frames.Count; i++)
                 {
                     var f = frames[i];
-                    sb.AppendLine(inv, $"| {i} | {f.Total:0.00} | {At(f, StepProfile.Slot.Weapons):0.00} | {At(f, StepProfile.Slot.ContactSelf):0.00} | {At(f, StepProfile.Slot.ContactOther):0.00} | {At(f, StepProfile.Slot.ContactRepass):0.00} | {At(f, StepProfile.Slot.ContactClash):0.00} | {At(f, StepProfile.Slot.RunCut):0.00} | {At(f, StepProfile.Slot.Snap):0.00} | {f.NearSelf}/{f.NearOther}/{f.NearRepass}/{f.NearClash} | {f.Candidates} | {f.RemovedSelf}/{f.RemovedOther}/{f.RemovedClash} | {f.Counts[(int)StepProfile.Counter.FilledRebuildCells] / 1000}/{f.Counts[(int)StepProfile.Counter.DistanceRebuildCells] / 1000}/{f.Counts[(int)StepProfile.Counter.BeamRebuildCells] / 1000}、{At(f, StepProfile.Slot.CacheFilled):0.0}/{At(f, StepProfile.Slot.CacheDistance):0.0}/{At(f, StepProfile.Slot.CacheBeam):0.0} ms |");
+                    sb.AppendLine(inv, $"| {i} | {f.Total:0.00} | {At(f, StepProfile.Slot.Weapons):0.00} | {At(f, StepProfile.Slot.ContactSelf):0.00} | {At(f, StepProfile.Slot.ContactOther):0.00} | {At(f, StepProfile.Slot.ContactRepass):0.00} | {At(f, StepProfile.Slot.ContactClash):0.00} | {At(f, StepProfile.Slot.RunCut):0.00} | {At(f, StepProfile.Slot.Snap):0.00} | {f.NearSelf}/{f.NearOther}/{f.NearRepass}/{f.NearClash} | {f.Candidates} | {f.RemovedSelf}/{f.RemovedOther}/{f.RemovedClash} | {f.Counts[(int)StepProfile.Counter.FilledRebuildCells] / 1000}/{f.Counts[(int)StepProfile.Counter.DistanceRebuildCells] / 1000}/{f.Counts[(int)StepProfile.Counter.BeamRebuildCells] / 1000}、{At(f, StepProfile.Slot.CacheFilled):0.0}/{At(f, StepProfile.Slot.CacheDistance):0.0}/{At(f, StepProfile.Slot.CacheBeam):0.0} ms | {f.Counts[(int)StepProfile.Counter.ScanSamples]}/{f.Counts[(int)StepProfile.Counter.SweepSamples]}/{f.Counts[(int)StepProfile.Counter.RunSamples]} | {At(f, StepProfile.Slot.BlowOverlap):0.0}/{At(f, StepProfile.Slot.BlowGive):0.0}/{At(f, StepProfile.Slot.BlowPatch):0.0}/{At(f, StepProfile.Slot.BlowStep):0.0}/{At(f, StepProfile.Slot.BlowFinish):0.0} |");
                 }
             }
         }

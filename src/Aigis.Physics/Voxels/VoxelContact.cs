@@ -1881,6 +1881,17 @@ public static class VoxelContact
                 KernelCapture?.Invoke(blow, views.V);
                 var blowStart = StepProfile.Enabled ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 o.Blow = RunKernel.Blow(blow, ref views.V, default(CpuGroup));
+                StepProfile.Count(StepProfile.Counter.SweepSamples, blow.Samples);
+                StepProfile.Count(StepProfile.Counter.RunSamples, o.Blow.Kind == RunKernel.Struck ? o.Blow.Run.RunSamples : 0);
+                if (StepProfile.Enabled && o.Blow.Kind == RunKernel.Struck)
+                {
+                    var run = o.Blow.Run;
+                    StepProfile.Add(StepProfile.Slot.BlowOverlap, run.CycOverlap);
+                    StepProfile.Add(StepProfile.Slot.BlowGive, run.CycGive);
+                    StepProfile.Add(StepProfile.Slot.BlowPatch, run.CycPatch);
+                    StepProfile.Add(StepProfile.Slot.BlowStep, run.CycStep);
+                    StepProfile.Add(StepProfile.Slot.BlowFinish, run.CycFinish + run.CycCrush);
+                }
                 var blowTicks = blowStart == 0 ? 0 : System.Diagnostics.Stopwatch.GetTimestamp() - blowStart;
                 StepProfile.Add(StepProfile.Slot.KernelBlow, blowTicks);
                 if (o.Blow.Kind == RunKernel.Missed)

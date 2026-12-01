@@ -175,6 +175,16 @@ public static class StepProfile
         CacheDistance,
         /// <summary>接触の表のうち、折れの判定の梁の表を作り直す・更新する時間（<c>BeamModel.Sync</c>）。</summary>
         CacheBeam,
+        /// <summary>KernelBlow のうち、最初の接触の後の標本ごとの重なりの探索（<c>OverlapKernel.Run</c>）。</summary>
+        BlowOverlap,
+        /// <summary>KernelBlow のうち、標本ごとの握りの面の押し・引き（<c>HoldKernel.Give</c>）。</summary>
+        BlowGive,
+        /// <summary>KernelBlow のうち、標本ごとの面の高さ場の圧力（<c>PatchKernel.Patch</c>）。</summary>
+        BlowPatch,
+        /// <summary>KernelBlow のうち、標本ごとの押す・耐える・削る判断（<c>RunKernel.Step</c>）。</summary>
+        BlowStep,
+        /// <summary>KernelBlow のうち、最後の後始末（衝撃・押し出し・面の下の潰し: <c>Finish</c>・<c>CrushBeneath</c>）。</summary>
+        BlowFinish,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>
@@ -329,6 +339,10 @@ public static class StepProfile
         CallsRepass,
         /// <summary>武器どうしの組の列を解いた回数。</summary>
         CallsClash,
+        /// <summary>掃きの標本の総数（カーネルの道。<c>RunKernel.Consts.Samples</c> の和。最初の接触の前の走査と、その後の標本ごとの当たり・圧力・削りの全部）。</summary>
+        SweepSamples,
+        /// <summary>SweepSamples のうち、最初の接触の後に重なりのあった標本（それぞれが重なり・押し・面の高さ場・削りを払う）。</summary>
+        RunSamples,
     }
 
     /// <summary>量を数える。</summary>

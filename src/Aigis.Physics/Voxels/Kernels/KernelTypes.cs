@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using Aigis.Foundation.Voxels;
 
 namespace Aigis.Physics.Voxels.Kernels;
 
@@ -141,8 +143,9 @@ public readonly struct CpuGroup : IKGroup
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void AtomicOr(ref ulong target, ulong value) => target |= value;
 
+    /// <summary>計測を取る間だけ、時計の刻み（<see cref="Stopwatch.GetTimestamp"/>）を返す（掃きの段ごとの時間。結果には使わない）。切っていれば 0。</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public long Clock() => 0;
+    public long Clock() => StepProfile.Enabled ? Stopwatch.GetTimestamp() : 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi)
