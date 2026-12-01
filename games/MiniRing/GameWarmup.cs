@@ -144,6 +144,9 @@ public static class GameWarmup
                 // 先に JIT できなくても、試合の暖機は続ける（温まりが減るだけ）。黙って捨てず、標準エラーに残す。
                 Console.Error.WriteLine($"miniring warm-up: pre-JIT stopped: {exception}");
             }
+            // 骨を断つ場面を先に（軽く、本番の最初の骨の断ちの 15 ms を消すので、暖機が終わる前に試合が始まっても間に合いやすいように）。
+            BreakBones();
+
             // 刀の試合は種を替えて 2 回（斬る・打ち合う・倒れる・ラウンドの切り替えなど、種ごとに通る道が違う）、素手の試合は 1 回。
             foreach (var seed in KatanaSeeds)
             {
@@ -160,8 +163,6 @@ public static class GameWarmup
             {
                 Play(fist, FistFrames);
             }
-
-            BreakBones();
         }
         catch (Exception exception)
         {

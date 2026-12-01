@@ -50,7 +50,9 @@ internal static class PerfCommand
         // 暖機（JIT）。`--warm game` は、ホスト（Desktop・VR）が起動のときに回す暖機（GameWarmup）と同じもの（本番の前に初回の山が消えるかを測る）。
         if (o.Get("warm") == "game")
         {
+            var warmed = System.Diagnostics.Stopwatch.StartNew();
             GameWarmup.Run();
+            Console.WriteLine($"暖機（GameWarmup.Run）: {warmed.Elapsed.TotalSeconds:F1} s");
         }
         else if (o.Get("warm") == "prepare")
         {
