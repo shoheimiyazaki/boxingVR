@@ -511,6 +511,13 @@ public sealed record FighterTuning
     /// </summary>
     public float HoverLegHeightTarget { get; init; }
 
+    /// <summary>
+    /// 立っている間、支える足の脚の関節（股・膝・足首）へ、体重を支えるトルクを先に出す割合（0〜1、既定 0 = 出さない）。重力補償のフィードフォワード
+    /// （床反力の配分 → ヤコビアン転置 → 関節トルク、親子の体へ対で掛ける内力）。サーボは目標からのずれを直す役だけになり、荷重と硬さが切り離される。
+    /// 関節駆動の人型だけ。docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.15。
+    /// </summary>
+    public float JointGravityTorqueShare { get; init; }
+
     /// <summary>補助の種類ごとの上書き（0〜1、既定 null = <see cref="JointSupportAssist"/> と同じ）。ホバーの高さの PD の強さ。</summary>
     public float? JointAssistHover { get; init; }
 

@@ -2684,6 +2684,7 @@ public sealed partial class Fighter
 
                 ApplyBodyOverFeet(command, supportScale * legs, dt);
                 ApplyLegs(groundY, dt, HoverLegPelvisTarget(groundY));
+                ApplyLegGravityTorque(dt);
             }
         }
         else

@@ -39,7 +39,6 @@ internal static class StandDemo
     /// <summary>標準の関節駆動（<see cref="FighterTuning.HybridPunch"/>）。</summary>
     private static FighterTuning Standard => FighterTuning.HybridPunch;
 
-
     /// <summary>外のホバーの上向きの力を 0 にし、脚が立つ高さを保つ設定（計画 §10.11 の H0 C1 U.25 F1）。脚サーボの帯域 <paramref name="legHz"/>。</summary>
     private static FighterTuning LegsHold(float legHz) => FighterTuning.HybridPunch with
     {
@@ -56,18 +55,21 @@ internal static class StandDemo
     public static IReadOnlyList<Scene> Scenes() =>
     [
         new("標準の関節駆動（補助 0.5・重力の打ち消し 100%、外から支える上向き 約 80%）", Standard, 11f, false),
-        new("脚が高さを保つ・脚サーボ 22 Hz（外から支える上向き 0%。ボクセルの体では脚が柔らかすぎる）", LegsHold(22f), 11f, false),
-        new("脚が高さを保つ・脚サーボ 44 Hz（外から支える上向き 0%）", LegsHold(44f), 11f, false),
+        new("脚が高さを保つ・脚サーボ 22 Hz（外から支える上向き 0%、水平・傾きの補助は残る。ボクセルの体では脚が柔らかすぎる）", LegsHold(22f), 11f, false),
+        new("脚が高さを保つ・脚サーボ 44 Hz（外から支える上向き 0%、水平・傾きの補助は残る）", LegsHold(44f), 11f, false),
         new("同じ 44 Hz の設定で、3 秒に意識が落ちる", LegsHold(44f), 7f, true),
     ];
 
     /// <summary>ボット同士の試合（swarmer 対 champion、種 4、コーナー始まり）を、標準と脚が高さを保つ設定で。</summary>
     public static IReadOnlyList<Scene> BoutScenes() =>
     [
-        new("試合: 標準の関節駆動（脚サーボ 22 Hz）", Standard, 15f, false, true),
-        new("試合: 脚が高さを保つ・脚サーボ 44 Hz", LegsHold(44f), 15f, false, true),
-        new("試合: 脚が高さを保つ・脚サーボ 66 Hz", LegsHold(66f), 15f, false, true),
+        new("試合: 標準の関節駆動（重さは外のホバーが約 6 割）", Standard, 15f, false, true),
+        new("試合: 重さの半分を脚の関節トルクへ（s = 0.5、脚サーボ 22 Hz のまま）", Mix(0.5f), 15f, false, true),
+        new("試合: 重さを全部脚の関節トルクへ（s = 1、外の打ち消し 0%）", Mix(1f), 15f, false, true),
     ];
+
+    /// <summary>重さを支える役を、外のホバーの重力の打ち消し（1 − s）から、脚の関節トルクの先出し（s）へ移した設定（脚の高さ目標 1、補助は標準 0.5、脚サーボ 22 Hz）。</summary>
+    private static FighterTuning Mix(float s) => FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 1f - s, JointGravityTorqueShare = s };
 
     /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
     public static string Run(IReadOnlyList<Scene> scenes, Action<BoxingGame, float, string?, string?> step)

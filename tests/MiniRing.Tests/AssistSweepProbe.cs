@@ -449,19 +449,177 @@ public sealed class AssistSweepProbe
         }
     }
 
+    private static FighterTuning HoldFf(float hz, float ff) =>
+        Tune(1f, 0f, 1f, hz, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f, JointGravityTorqueShare = ff };
+
+    [TestMethod]
+    public void GravityTorque_Standalone()
+    {
+        // 重力の関節トルクの先出し（JointGravityTorqueShare）を 0 / 0.5 / 1 に。脚サーボは 22 Hz のまま。箱の体とボクセルの体、静かに 4 秒。
+        foreach (var ff in new[] { 0f, 0.5f, 1f })
+        {
+            foreach (var (variant, voxel) in new[] { ("箱の体", false), ("ボクセルの体", true) })
+            {
+                using var world = new PhysicsWorld(conserveAngularMomentum: true);
+                world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+                var tuning = HoldFf(22f, ff);
+                var f = voxel ? SpawnVoxel(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI, false) : Fighter.Spawn(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI);
+                var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+                var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+                float lift = 0f;
+                for (var i = 0; i < 240 * 4; i++)
+                {
+                    f.ApplyControl(new FighterCommand(Vector3.Zero, new Vector3(0f, 0f, -1f), guardL, guardR), Dt);
+                    world.Step(Dt);
+                    lift += f.SupportLift;
+                }
+
+                var (knee, _) = LegAngles(world, f.Parts.LeftThigh, f.Parts.LeftShin);
+                Console.WriteLine(FormattableString.Invariant($"先出し {ff:0.0} 22 Hz {variant}: 骨盤 {f.PelvisPosition.Y:0.00} 膝 {knee:0}° 外の上向き {lift / (240f * 4f) / (f.TotalMass * 9.81f / 240f) * 100f:0.0}% {f.State}"));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void GravityTorque_InGame()
+    {
+        // 試合の中（BoxingGame）で、22 Hz のまま先出しを振る（§10.13 の表と同じ測り）。
+        foreach (var (name, tuning) in new[] { ("標準 22 Hz", FighterTuning.HybridPunch), ("高さ保持 22 Hz 先出し 0", HoldFf(22f, 0f)), ("高さ保持 22 Hz 先出し 0.5", HoldFf(22f, 0.5f)), ("高さ保持 22 Hz 先出し 1", HoldFf(22f, 1f)), ("高さ保持 44 Hz 先出し 1", HoldFf(44f, 1f)) })
+        {
+            var script = new GameScript();
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => script, _ => new StandGuard()));
+            float quietSum = 0f, minY = 9f, lift = 0f, torque = 0f, downAt = -1f;
+            var quietN = 0;
+            var start = Vector3.Zero;
+            for (var i = 0; i < 60 * 10; i++)
+            {
+                var t = i / 60f;
+                script.Time = t;
+                if (i == 150)
+                {
+                    var away = game.Cpu.PelvisPosition - game.Player.PelvisPosition;
+                    away.Y = 0f;
+                    game.World.ApplyLinearImpulse(game.Cpu.Parts.Chest, Vector3.Normalize(away) * (0.6f * game.Cpu.TotalMass));
+                }
+
+                if (i == 60 * 6)
+                {
+                    start = game.Cpu.PelvisPosition;
+                }
+
+                game.Step(default, 1f / 60f);
+                var rel = game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight;
+                if (t >= 1f && t < 2.4f)
+                {
+                    quietSum += rel;
+                    quietN++;
+                }
+
+                if (t >= 1f)
+                {
+                    minY = MathF.Min(minY, rel);
+                }
+
+                lift += game.Cpu.SupportLift;
+                torque += game.Cpu.OutsideTorqueOnRoot.Length();
+                if (downAt < 0f && game.Cpu.State != FighterState.Standing)
+                {
+                    downAt = t;
+                }
+            }
+
+            var moved = game.Cpu.PelvisPosition - start;
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name,-26} | 静かに 骨盤 {quietSum / quietN:0.00} m  最小 {minY:0.00} m  外の上向き {lift / 600f / (game.Cpu.TotalMass * 9.81f / 240f) * 100f:0.0}%  歩き {new Vector2(moved.X, moved.Z).Length() * 100f:0}cm  {(downAt < 0f ? "倒れず" : $"倒れ {downAt:0.0}s")}  根ねじり {torque / 600f * 240f:0.0}N·m"));
+        }
+    }
+
+    private static (string Name, FighterTuning Tuning)[]? _boutConfigs;
+
+    [TestMethod]
+    public void Bout_ExternalToInternalMix()
+    {
+        // 重さを支える役を、外のホバーの重力の打ち消し（1 − s）から、脚の関節トルクの先出し（s）へ段階的に移す（脚の高さ目標 1、補助は標準 0.5、22 Hz）。
+        var b = FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f };
+        _boutConfigs =
+        [
+            ("標準", FighterTuning.HybridPunch),
+            ("s = 0（外 100% ＋ 目標 1）", b),
+            ("s = 0.25", b with { HoverGravityShare = 0.75f, JointGravityTorqueShare = 0.25f }),
+            ("s = 0.5", b with { HoverGravityShare = 0.5f, JointGravityTorqueShare = 0.5f }),
+            ("s = 0.75", b with { HoverGravityShare = 0.25f, JointGravityTorqueShare = 0.75f }),
+            ("s = 1（外 0%）", b with { HoverGravityShare = 0f, JointGravityTorqueShare = 1f }),
+        ];
+        try
+        {
+            Bout_Compare();
+        }
+        finally
+        {
+            _boutConfigs = null;
+        }
+    }
+
+    [TestMethod]
+    public void Bout_OneKnobAtATime()
+    {
+        // 標準の関節駆動（HybridPunch）から、新しいつまみを 1 つずつ足す。試合の当て数・立位の骨盤がどこで崩れるか。
+        var s = FighterTuning.HybridPunch;
+        _boutConfigs =
+        [
+            ("標準", s),
+            ("＋脚の高さ目標 1", s with { HoverLegHeightTarget = 1f }),
+            ("＋重力の打ち消し 0%", s with { HoverGravityShare = 0f }),
+            ("＋先出し 1", s with { JointGravityTorqueShare = 1f }),
+            ("＋目標 1 ＋打ち消し 0% ＋先出し 1（補助は標準 0.5）", s with { HoverLegHeightTarget = 1f, HoverGravityShare = 0f, JointGravityTorqueShare = 1f }),
+            ("＋先出し 1 ＋目標 1（打ち消しは満額）", s with { HoverLegHeightTarget = 1f, JointGravityTorqueShare = 1f }),
+        ];
+        try
+        {
+            Bout_Compare();
+        }
+        finally
+        {
+            _boutConfigs = null;
+        }
+    }
+
+    [TestMethod]
+    public void Bout_Channels()
+    {
+        // 22 Hz・先出し 1・脚の目標 1・打ち消し 0%。補助の 4 つの力（ホバー H・運ぶ C・傾き U・足 F）を 1 つずつ標準の 0.5 へ戻して、試合の当て数がどこで戻るか。
+        FighterTuning Ch(float h, float c, float u, float f) => HoldFf(22f, 1f) with { JointAssistHover = h, JointAssistCarry = c, JointAssistUpright = u, JointAssistFoot = f };
+        _boutConfigs =
+        [
+            ("標準 22 Hz", FighterTuning.HybridPunch),
+            ("H0 C1 U.25 F1（基準）", Ch(0f, 1f, 0.25f, 1f)),
+            ("H.5 C1 U.25 F1", Ch(0.5f, 1f, 0.25f, 1f)),
+            ("H0 C.5 U.25 F.5", Ch(0f, 0.5f, 0.25f, 0.5f)),
+            ("H0 C1 U.5 F1", Ch(0f, 1f, 0.5f, 1f)),
+            ("H.5 C.5 U.5 F.5", Ch(0.5f, 0.5f, 0.5f, 0.5f)),
+        ];
+        try
+        {
+            Bout_Compare();
+        }
+        finally
+        {
+            _boutConfigs = null;
+        }
+    }
+
     [TestMethod]
     public void Bout_Compare()
     {
         // ボット同士の試合（swarmer 対 champion、ボクセルのグローブ、コーナー始まり）を、設定ごとに同じ種 8 通りで 45 秒ずつ。
         // 見るもの: 当てた数・最初に当たるまで・倒れた回数（立位でなくなった瞬間の数、両者）・立っている間の骨盤の高さ・1 歩の時間。
-        FighterTuning Hold(float hz) => Tune(1f, 0f, 1f, hz, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
-        var configs = new[]
+        var configs = _boutConfigs ?? new[]
         {
             ("標準 22 Hz", FighterTuning.HybridPunch),
-            ("標準 22 Hz・疲れなし", FighterTuning.HybridPunch with { StaminaFatigue = false, PlayerFatigue = false }),
-            ("脚が高さを保つ 44 Hz", Hold(44f)),
-            ("脚が高さを保つ 44 Hz・疲れなし", Hold(44f) with { StaminaFatigue = false, PlayerFatigue = false }),
-            ("脚が高さを保つ 66 Hz・疲れなし", Hold(66f) with { StaminaFatigue = false, PlayerFatigue = false }),
+            ("高さ保持 22 Hz 先出し 0.5", HoldFf(22f, 0.5f)),
+            ("高さ保持 22 Hz 先出し 1", HoldFf(22f, 1f)),
+            ("高さ保持 44 Hz 先出し 1", HoldFf(44f, 1f)),
+            ("高さ保持 22 Hz 先出し 1・疲れなし", HoldFf(22f, 1f) with { StaminaFatigue = false, PlayerFatigue = false }),
         };
         foreach (var (name, tuning) in configs)
         {

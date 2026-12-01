@@ -230,6 +230,90 @@ public sealed partial class Fighter
         }
     }
 
+    /// <summary>
+    /// 立っている間、支える足の脚の関節（股・膝・足首）へ、体重を支えるトルクを先に出す（<see cref="FighterTuning.JointGravityTorqueShare"/>、既定 0 = 出さない）。
+    /// 重力の補償（フィードフォワード）で、位置の誤差を待たない: バネのサーボは目標からのずれを直す役だけになり、硬さ（慣性 × 帯域²）と荷重が切り離される。
+    /// 計算: 体重 W = <c>share × SupportedMass × g</c> を、床に着いた足へ重心の位置（足の間の線上の梃子）で配分し、各足の床反力 F = (0, W_i, 0) を足の中心
+    /// （かかとと母指球の中点）に掛け、関節 j のトルク <c>(足の点 − 関節) × F</c>（ヤコビアン転置）を、親の体へ +、子の体へ − の対で掛ける（<see cref="ApplyMuscleCouple"/>、
+    /// 内力なので外力の物差し M1 は増えない）。上限は関節の筋の上限（脚の強さ・活力を掛けた <c>HipMaxTorque</c> など）。
+    /// 近似（読む人へ）: 脚の部位自身の重さ（腿・すね・足）は入れていない（残りはサーボが直す）。四足・足を失った体は対象外。
+    /// </summary>
+    private void ApplyLegGravityTorque(float dt)
+    {
+        var share = Math.Clamp(_tuning.JointGravityTorqueShare, 0f, 1f);
+        if (share <= 0f || !UsesJointDrive || _rearLegs.Length != 0 || State != FighterState.Standing || dt <= 0f || _world.Gravity.Y >= 0f)
+        {
+            return;
+        }
+
+        var stance = JointStanceContacts();
+        if (stance == 0)
+        {
+            return;
+        }
+
+        var points = new Vector3[_legParts.Length];
+        for (var i = 0; i < _legParts.Length; i++)
+        {
+            var leg = _legParts[i];
+            var heel = _world.GetState(leg.Heel);
+            points[i] = heel.Position + Vector3.Transform(0.5f * (leg.BallOnHeel + leg.HeelOnHeel), heel.Orientation);
+        }
+
+        // 足への配分: 両足が着いていれば、重心の水平の位置を 2 つの足の点を結ぶ線へ落とした梃子の割合（近い足ほど多く持つ）。片足なら全部。
+        var weights = new float[_legParts.Length];
+        if (_legParts.Length == 2 && (stance & 3) == 3)
+        {
+            var axis = new Vector2(points[1].X - points[0].X, points[1].Z - points[0].Z);
+            var com = CenterOfMass;
+            var along = axis.LengthSquared() > 1e-6f ? Vector2.Dot(new Vector2(com.X - points[0].X, com.Z - points[0].Z), axis) / axis.LengthSquared() : 0.5f;
+            along = Math.Clamp(along, 0f, 1f);
+            weights[0] = 1f - along;
+            weights[1] = along;
+        }
+        else
+        {
+            for (var i = 0; i < _legParts.Length; i++)
+            {
+                weights[i] = (stance & (1 << i)) != 0 ? 1f : 0f;
+            }
+        }
+
+        var load = share * SupportedMass * -_world.Gravity.Y;        for (var i = 0; i < _legParts.Length; i++)
+        {
+            var leg = _legParts[i];
+            if (weights[i] <= 0f || !_world.HasConstraint(leg.HipServo))
+            {
+                continue;
+            }
+
+            var force = new Vector3(0f, load * weights[i], 0f);
+            var region = LegRegion(leg);
+            var strength = _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(region);
+            var pelvis = _world.GetState(Parts.Pelvis);
+            var thigh = _world.GetState(leg.Thigh);
+            var shin = _world.GetState(leg.Shin);
+            var foot = _world.GetState(leg.Heel);
+            Couple(Parts.Pelvis, leg.Thigh, pelvis.Position + Vector3.Transform(leg.PivotOnPelvis, pelvis.Orientation), _tuning.HipMaxTorque);
+            Couple(leg.Thigh, leg.Shin, thigh.Position + Vector3.Transform(leg.KneeOnThigh, thigh.Orientation), _tuning.KneeMaxTorque);
+            Couple(leg.Shin, leg.Heel, foot.Position + Vector3.Transform(leg.AnkleOnHeel, foot.Orientation), _tuning.AnkleMaxTorque);
+
+            void Couple(int parent, int child, Vector3 joint, float maxTorque)
+            {
+                // 遠位（子の側）が関節から受けるトルクは −(r × F)（床反力 F が足の点に上向きに掛かるのを釣り合わせる）。ApplyMuscleCouple は子に +、親に −。
+                var torque = Vector3.Cross(points[i] - joint, force);
+                var limit = maxTorque * strength;
+                var length = torque.Length();
+                if (length > limit && length > 0f)
+                {
+                    torque *= limit / length;
+                }
+
+                ApplyMuscleCouple(parent, child, -torque * dt, region, dt, channel: 3);
+            }
+        }
+    }
+
     private void DriveThroughFeet(in FighterCommand command, float height, float groundY, float dt)
     {
         // A step moves the support plan and the leg IK target. The floor supplies the net wrench.
