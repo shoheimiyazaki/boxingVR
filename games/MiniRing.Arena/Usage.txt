@@ -103,6 +103,7 @@
   necklab [--mode geom|slash] [--heights] [--offsets] [--speeds] [--speed] [--dir] [--bridges off] [--tilt] [--arms] [--video] [--height] [--side] [--offset] [--slow] [--out]
   tunnel [--pairs] [--bouts] [--seconds] [--out] [--passes] [--hz] [--sample]
   bladecut [--mode study|edge|one|film|ingame] [--tilt] [--weapon] [--target] [--speed] [--speeds] [--targets] [--weapons] [--drive] [--mass] [--fromtip] [--imposed] [--parallel] [--out] [--csv] [--slow] [--pairs] [--seeds] [--seconds]   刃の切れ味の計測台（1 関節の円弧の振り。docs/BLADE_CUT_STUDY.md）
+  ladder [--mode run|probe] [--weapon longsword] [--speed 14] [--rungs cut,clash,self-through,all] [--repeats 5] [--series on] [--align peak] [--out x.md]   武器の当たりの種類ごとの費用（相手の体・自傷・刃どうしを 1 種類ずつ起こす系と、その組み合わせ。docs/PERFORMANCE.md §12.10）
   bladeprobe [--pairs] [--bouts] [--seconds] [--out]
   versus [--bouts] [--seconds] [--seed] [--out] [--defense] [--video] [--red] [--blue] [--hitaway] [--clearance] [--passes] [--hz] [--sample] [--margin] [--tilt] [--pacing] [--slack] [--angle]
   swordlib [--out] [--best] [--bouts] [--seconds] [--seed] [--fight] [--video] [--red] [--blue]

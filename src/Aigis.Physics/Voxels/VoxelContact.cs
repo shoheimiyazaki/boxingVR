@@ -610,6 +610,19 @@ public static class VoxelContact
     /// <summary>The filled cells of a grid, cached until the grid changes.</summary>
     private static readonly ConditionalWeakTable<VoxelGrid, StrongBox<FilledSet>> Filled = new();
 
+    /// <summary>
+    /// 2026-12-01（性能、結果を変えない）: 武器の格子が最初の接触で作る表（掃く側の埋まったセルの一覧・掃かれる側の距離場・折れの判定の梁の表）を、武器を作るときに
+    /// 先に作っておく（ラウンドの暗転・読み込みの間に払う）。どの表も格子の中身だけから決まるキャッシュなので、作る時刻が変わるだけで答えは同じ。
+    /// 刃どうしの最初の接触は、距離場の作成だけで 14 ms かかっていた（docs/PERFORMANCE.md §12.10）。
+    /// </summary>
+    public static void PrimeCaches(VoxelGrid grid)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        _ = FilledCellsKernel(grid);
+        _ = VoxelDistance.Of(grid);
+        VoxelBending.Prime(grid);
+    }
+
     private static FilledSet FilledCells(VoxelGrid grid)
     {
         var box = Filled.GetValue(grid, static _ => new StrongBox<FilledSet>(new FilledSet(-1, [], [], [], [], [], [])));

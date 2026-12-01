@@ -116,6 +116,20 @@ public static class VoxelBending
         }
     }
 
+    /// <summary>
+    /// 2026-12-01（性能、結果を変えない）: <see cref="BeamStiffness"/> が最初の呼び出しで作る梁の表（その格子の最も長い軸、全部のセルが曲げを担う形）を先に作っておく。
+    /// 表は格子の中身だけから決まるので、作る時刻が変わるだけで、後の答えは同じ（格子が変わったときの更新は <see cref="BeamModel.Sync"/> が同じように行う）。
+    /// </summary>
+    public static void Prime(VoxelGrid grid)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var model = BeamModel.For(grid, AxisOf(grid, null), false);
+        lock (model)
+        {
+            model.Sync();
+        }
+    }
+
     private static int AxisOf(VoxelGrid grid, int? beamAxis)
     {
         var (nx, ny, nz) = grid.Dimensions;

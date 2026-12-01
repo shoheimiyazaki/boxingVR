@@ -1146,8 +1146,17 @@ public sealed partial class BoxingGame
         return weapon;
     }
 
-    private void Track(Weapon weapon)
+    /// <summary>武器を数える。<paramref name="prime"/> なら、最初の接触で作る表（距離場・梁の表など）を先に作る（途中で折れた破片は、折れた歩を重くしないよう先に作らない）。</summary>
+    private void Track(Weapon weapon, bool prime = true)
     {
+        if (prime)
+        {
+            foreach (var grid in weapon.Grids)
+            {
+                VoxelContact.PrimeCaches(grid.Grid);
+            }
+        }
+
         var id = weapon.Body.BodyId;
         if (!Weapon.IsWorn(weapon.Kind))
         {
@@ -2586,7 +2595,7 @@ public sealed partial class BoxingGame
             return;
         }
 
-        Track(Weapon.PieceOf(from.Kind, piece));
+        Track(Weapon.PieceOf(from.Kind, piece), prime: false);
         ShowMessage("SNAP!", 1f);
     }
 
