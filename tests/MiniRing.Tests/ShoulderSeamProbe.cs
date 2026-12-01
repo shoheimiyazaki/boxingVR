@@ -72,7 +72,8 @@ public sealed class ShoulderSeamProbe
 
     /// <summary>
     /// 刃を肩の関節へ押し込み続けて（速さを毎歩与え直す: 腕が押し込む刃と同じ）、歩の終わりに刃のセルの中心が体の部位の埋まったセルの中にあるのに、
-    /// その歩にその部位との接触が何も言わなかった歩（刃が体の中で何も起きない 1 歩）の数。
+    /// その歩にその部位との接触が何も言わなかった歩（刃が体の中で何も起きない 1 歩）の数。武器の当たりを何歩かに 1 度にしているとき
+    /// （<see cref="BoxingGame.WeaponContactEvery"/> &gt; 1）は、掃く歩（区間の最後の歩）だけを数える。
     /// </summary>
     internal static int EmbeddedSteps(int cutIndex, Hand hand, float offset, float speed, int passes)
     {
@@ -112,6 +113,11 @@ public sealed class ShoulderSeamProbe
             game.World.SetLinearVelocity(weapon.Body.BodyId, heading * speed);
             game.World.SetAngularVelocity(weapon.Body.BodyId, Vector3.Zero);
             game.Step(default, 1f / 240f);
+            if (!game.HeldContactSweptThisStep)
+            {
+                continue; // 手に持つ武器の当たりは WeaponContactEvery 歩に 1 度（区間の最後の歩）。掃かない歩は、体の中にあっても接触が無いのが設計（掃く歩に区間の動きを続けて掃く）
+            }
+
             var toWorld = weapon.Body.GridToWorld();
             foreach (var part in fighter.Voxels!.Parts.Where(p => p.Kind == BodyPartKind.Chest || p.Body.BodyId == fighter.UpperArmId(hand)))
             {

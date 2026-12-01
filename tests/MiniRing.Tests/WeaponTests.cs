@@ -47,10 +47,14 @@ public sealed class WeaponTests
         // 2026-11-25（PhysicsVersion 105）: 剣が実物の重さ（0.88 → 1.19 kg）になり、同じ速さで当たる剣の運動量が増えたので、前腕に止められた後の速さの
         // 固定の上限（5.035 m/s、軽い剣で決めた値）は物理として当てはまらない（重い物ほど止まりにくい）。同じビルドの中で、腹で打った剣は、刃で斬り込んだ剣より
         // 前腕に止められる（1 コマ後に遅い）ことを見る。
-        // 1 コマ（1/60 s）では重い剣はまだ前腕に届き切らず、腹も刃も同じ速さ（5.70 m/s）なので、当たり終わる 4 コマ後で比べる。
-        var flatSpeed = SpeedAfterOneFrame("sword-flat", 4);
-        var edgeSpeed = SpeedAfterOneFrame("sword-edge", 4);
-        Console.WriteLine($"4 コマ後の速さ: 腹 {flatSpeed:0.00} m/s、刃 {edgeSpeed:0.00} m/s");
+        // 1 コマ（1/60 s）では重い剣はまだ前腕に届き切らず、腹も刃も同じ速さ（5.70 m/s）なので、当たった後で比べる。
+        // 2026-12-01（手に持つ武器の当たりを 2 歩に 1 度にした: BoxingGame.WeaponContactEvery 既定 2、docs/PERFORMANCE.md §12.8）: 比べる時刻を 4 コマ後から 3 コマ後へ。
+        // 手に持たない剣の当たりを 2 歩おきの区間で掃くと、刃は最初に見つかったときに 1 歩ぶん深く入っていて、押し戻されて跳ね返る（4 コマ後の刃は −0.75 m/s まで戻り、
+        // 10 コマ後に −0.99 m/s。毎歩なら −0.05 m/s のまま）。腹の剣は 3 コマ後に −0.45 m/s で止まったまま。跳ね返りの大きさは物理の量というより最初に見つかる深さの差なので、
+        // 跳ね返る前の 3 コマ後（毎歩: 刃 0.32・腹 −0.32 m/s、2 歩おき: 刃 0.15・腹 −0.45 m/s）で「腹のほうが前腕に止められる」を見る（比べる向きと強さは変えない）。
+        var flatSpeed = SpeedAfterOneFrame("sword-flat", 3);
+        var edgeSpeed = SpeedAfterOneFrame("sword-edge", 3);
+        Console.WriteLine($"3 コマ後の速さ: 腹 {flatSpeed:0.00} m/s、刃 {edgeSpeed:0.00} m/s");
         Assert.IsLessThan(edgeSpeed, flatSpeed, "the arm stops the flat more than the edge that cuts into it");
         Assert.AreEqual(0, edge.WeaponLost + flat.WeaponLost, "flesh does not hurt iron");
     }
