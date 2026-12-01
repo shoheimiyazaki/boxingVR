@@ -127,7 +127,7 @@ internal static class BladeCutLab
     /// <summary>的（<paramref name="target"/> に合わせた姿勢で立つ）と、構えて立つ相手（<see cref="WeaponDrills.StillMatch"/> と同じく 1.68 秒落ち着かせる）。</summary>
     private static BoxingGame Still(Target target)
     {
-        var posture = target == Target.Torso ? Raised : Spread;
+        var posture = PostureFor(target);
         var game = new BoxingGame(seed: 1, corners: new BoxingCorners("stand", _ => new StandGuard(posture), _ => new StandGuard()));
         for (var f = 0; f < 101; f++)
         {
@@ -282,9 +282,16 @@ internal static class BladeCutLab
         public required float RunUpAngle;
     }
 
-    internal static Stage Prepare(Case c)
+    /// <summary>的の姿勢（胴は腕を上げる、ほかは腕を広げる）。</summary>
+    internal static GuardPosture PostureFor(Target target) => target == Target.Torso ? Raised : Spread;
+
+    /// <summary>
+    /// 1 振りの場面を作る。<paramref name="into"/> を渡すと、その試合（的は <c>Cpu</c>。構えて落ち着かせてあること）に刃を足すだけ（梯子 <see cref="ContactLadder"/> が、
+    /// 1 つの試合へ複数の場面を合成するため）。null なら的だけの試合を作る。
+    /// </summary>
+    internal static Stage Prepare(Case c, BoxingGame? into = null)
     {
-        var game = Still(c.Target);
+        var game = into ?? Still(c.Target);
         var aim = Place(game, c.Target);
         var strike = StrikeLocal(c.Kind, c.FromTip);
         var grip = Weapon.GripOf(c.Kind).X;
@@ -317,7 +324,7 @@ internal static class BladeCutLab
     }
 
     /// <summary>今の打つ点の円弧の接線（打つ向き）。</summary>
-    private static Vector3 Tangent(Stage s)
+    internal static Vector3 Tangent(Stage s)
     {
         var state = s.Game.World.GetState(s.Weapon.Body.BodyId);
         var at = state.Position + Vector3.Transform(s.StrikeLocal, state.Orientation);

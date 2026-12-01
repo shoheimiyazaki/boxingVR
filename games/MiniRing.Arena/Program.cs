@@ -134,6 +134,7 @@ try
         "intentvideo" => IntentVideo(Options.Parse(argv[1..], "script", "blue", "seed", "seconds", "width", "height", "out", "camera-scale")),
         "royale" => RoyaleCommand.Run(Options.Parse(argv[1..], "fighters", "count", "seed", "seconds", "rounds", "break", "out", "width", "height", "fps", "replay", "verify", "trace", "teams", "team-names", "events")),
         "simplify" => SimplifyCommand.Run(Options.Parse(argv[1..], "variants", "scenes", "seeds", "seconds", "parallel", "out")),
+        "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "out")),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "out")),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
@@ -2006,6 +2007,40 @@ static int BladeCutCommand(Options o)
         default:
             throw new ArgumentException("--mode は study / edge / one / film / ingame / perf のどれかにしてください。");
     }
+}
+
+static int LadderCommand(Options o)
+{
+    // 武器の当たりの費用を、種類ごとに独立に測る梯子（docs/PERFORMANCE.md §12.10）。
+    var mode = o.Get("mode") ?? "probe";
+    string text;
+    switch (mode)
+    {
+        case "probe":
+            text = MiniRing.Arena.ContactLadder.Probe(BladeCutLab.ParseBlade(o.Get("weapon") ?? "sword"), o.Float("ramp", 0.3f, min: 0.05f), Console.Out);
+            break;
+        case "run":
+        {
+            var blade = BladeCutLab.ParseBlade(o.Get("weapon") ?? "katana");
+            var all = MiniRing.Arena.ContactLadder.Rungs(blade, o.Float("speed", 14f, min: 1f));
+            var ids = o.Get("rungs") is null ? null : o.List("rungs", []).ToHashSet();
+            var chosen = all.Where(r => ids is null || ids.Contains(r.Id) || r.Id == "base").ToList();
+            MiniRing.Arena.ContactLadder.AlignPeak = o.Get("align") == "peak";
+            text = MiniRing.Arena.ContactLadder.Run(chosen, o.Int("repeats", 5, min: 1), o.Get("series") == "on", Console.Out);
+            break;
+        }
+
+        default:
+            throw new ArgumentException("--mode は probe / run のどれかにしてください。");
+    }
+
+    Console.WriteLine(text);
+    if (o.Get("out") is { } path)
+    {
+        File.WriteAllText(path, text);
+    }
+
+    return 0;
 }
 
 static int BladeProbeCommand(Options o)
