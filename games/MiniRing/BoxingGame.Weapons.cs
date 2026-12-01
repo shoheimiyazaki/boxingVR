@@ -189,12 +189,12 @@ public sealed partial class BoxingGame
     private static readonly System.Threading.AsyncLocal<int?> _defaultSelfContactEvery = new();
 
     /// <summary>
-    /// 握った刃が持ち主の体に当たる掃きだけ、標本の間隔を何倍にするか（既定 2 = 1 セル。1 = 倍にしない。大きいほど標本が減って速いが、
-    /// 薄い所をすり抜けやすい: 8 倍は自傷が 3 倍に増える。PhysicsVersion 113、docs/PERFORMANCE.md §12.14）。非同期の流れごと。
+    /// 握った刃が持ち主の体に当たる掃きだけ、標本の間隔を何倍にするか（既定 1 = 倍にしない。2 = 1 セル。大きいほど標本が減って速いが、
+    /// 薄い所をすり抜けて深く食い込み、自傷の削れが増える: 種 20 で 2 倍が +71 %・8 倍が 3 倍。採らなかった: docs/PERFORMANCE.md §12.14・§12.15）。非同期の流れごと。
     /// </summary>
     public static float DefaultSelfSampleFactor
     {
-        get => _defaultSelfSampleFactor.Value ?? 2f;
+        get => _defaultSelfSampleFactor.Value ?? 1f;
         set
         {
             ArgumentOutOfRangeException.ThrowIfLessThan(value, 1f);
