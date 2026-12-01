@@ -122,7 +122,8 @@ public sealed partial class BoxingGame
     {
         _beforeSelf.Clear();
         _beforeContact.Clear();
-        (_substepIndex, _selfIntervalClean, _selfSweepDue, _contactSweepDue) = (0, true, true, true);
+        _selfGraceInInterval.Clear();
+        (_substepIndex, _selfSweepDue, _contactSweepDue) = (0, true, true);
     }
 
     /// <summary>
@@ -175,10 +176,11 @@ public sealed partial class BoxingGame
     private bool _selfSweepDue = true;
 
     /// <summary>
-    /// この区間のあいだ、生成から構えへ移る猶予（<see cref="_spawnGrace"/>）の武器が無かったか。あれば区間の最後の歩は掃かない（猶予の間の姿勢は重なっていることがあり、
-    /// そこから掃くと、猶予が終わった歩に生成時の重なりを打撃として数える。毎歩のときは猶予の最後の歩の次から調べるので起きない）。
+    /// この区間のあいだに、生成から構えへ移る猶予（<see cref="_spawnGrace"/>）にいた武器。その武器の自分の体との当たりは、区間の最後の歩に掃かない（猶予の間の姿勢は
+    /// 重なっていることがあり、そこから掃くと、猶予が終わった歩に生成時の重なりを打撃として数える。毎歩のときは猶予の最後の歩の次から調べるので起きない）。
+    /// 武器ごとの印（誰かの武器が猶予中でも、ほかの人の武器の自傷の判定は止めない）。
     /// </summary>
-    private bool _selfIntervalClean = true;
+    private readonly HashSet<Weapon> _selfGraceInInterval = [];
 
     /// <summary>武器の打撃の、次の打撃までの間を数える（物理の 1 歩ごと）。</summary>
     private void CoolWeapons(float dt)
@@ -1220,11 +1222,15 @@ public sealed partial class BoxingGame
                 _beforeSelf[body] = state;
             }
 
-            _selfIntervalClean = true;
+            _selfGraceInInterval.Clear();
         }
 
-        _selfIntervalClean &= _spawnGrace.Count == 0;
-        _selfSweepDue = (_substepIndex + 1) % every == 0 && _selfIntervalClean;
+        foreach (var graced in _spawnGrace.Keys)
+        {
+            _selfGraceInInterval.Add(graced);
+        }
+
+        _selfSweepDue = (_substepIndex + 1) % every == 0;
         _substepIndex++;
     }
 
@@ -1458,7 +1464,7 @@ public sealed partial class BoxingGame
             var partsBefore = ContactPoses;
             if ((holds || deadHand is not null) && EffectiveSelfEvery > 1)
             {
-                if (!_selfSweepDue || !_beforeSelf.TryGetValue(weapon.Body.BodyId, out weaponBefore))
+                if (!_selfSweepDue || _selfGraceInInterval.Contains(weapon) || !_beforeSelf.TryGetValue(weapon.Body.BodyId, out weaponBefore))
                 {
                     continue;
                 }
