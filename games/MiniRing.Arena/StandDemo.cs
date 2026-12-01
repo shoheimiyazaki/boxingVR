@@ -31,18 +31,17 @@ internal static class StandDemo
             face = face.LengthSquared() > 1e-6f ? Vector3.Normalize(face) : Vector3.UnitZ;
             var left = new HandCommand(AiControl.Guard(Hand.Left, s.ArmReach), false);
             var right = new HandCommand(AiControl.Guard(Hand.Right, s.ArmReach), false);
-            return new FighterCommand(Walk && Time >= WalkFrom ? face * WalkSpeed : Vector3.Zero, face, left, right);
+            // 後ろへ下がる（相手と組み合わずに歩きを横から見られる向き）。
+            return new FighterCommand(Walk && Time >= WalkFrom ? -face * WalkSpeed : Vector3.Zero, face, left, right);
         }
     }
 
     /// <summary>標準の関節駆動（<see cref="FighterTuning.HybridPunch"/>）。</summary>
     private static FighterTuning Standard => FighterTuning.HybridPunch;
 
-    /// <summary>補助だけを 0.3 へ下げて重力の打ち消しも切った設定（脚に高さの目標が無く、深くしゃがむ）。</summary>
-    private static FighterTuning SquatOnly => FighterTuning.HybridPunch with { JointSupportAssist = 0.3f, HoverGravityShare = 0f };
 
-    /// <summary>外のホバーの上向きの力を 0 にし、脚が立つ高さを保つ設定（計画 §10.11 の H0 C1 U.25 F1）。</summary>
-    private static FighterTuning LegsHold => FighterTuning.HybridPunch with
+    /// <summary>外のホバーの上向きの力を 0 にし、脚が立つ高さを保つ設定（計画 §10.11 の H0 C1 U.25 F1）。脚サーボの帯域 <paramref name="legHz"/>。</summary>
+    private static FighterTuning LegsHold(float legHz) => FighterTuning.HybridPunch with
     {
         JointSupportAssist = 1f,
         HoverGravityShare = 0f,
@@ -51,14 +50,15 @@ internal static class StandDemo
         JointAssistCarry = 1f,
         JointAssistUpright = 0.25f,
         JointAssistFoot = 1f,
+        LegServoHz = legHz,
     };
 
     public static IReadOnlyList<Scene> Scenes() =>
     [
-        new("標準の関節駆動（補助 0.5・重力の打ち消し 100%）", Standard, 11f, false),
-        new("補助だけ 0.3 に下げて打ち消しも切る（脚に高さの目標なし）", SquatOnly, 11f, false),
-        new("脚が高さを保つ（ホバーの上向き 0%・脚の目標あり）", LegsHold, 11f, false),
-        new("同じ設定で、3 秒に意識が落ちる", LegsHold, 7f, true),
+        new("標準の関節駆動（補助 0.5・重力の打ち消し 100%、外から支える上向き 約 80%）", Standard, 11f, false),
+        new("脚が高さを保つ・脚サーボ 22 Hz（外から支える上向き 0%。ボクセルの体では脚が柔らかすぎる）", LegsHold(22f), 11f, false),
+        new("脚が高さを保つ・脚サーボ 44 Hz（外から支える上向き 0%）", LegsHold(44f), 11f, false),
+        new("同じ 44 Hz の設定で、3 秒に意識が落ちる", LegsHold(44f), 7f, true),
     ];
 
     /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
@@ -94,7 +94,7 @@ internal static class StandDemo
                 game.Step(default, dt);
                 var phase = scene.Faint
                     ? (fainted ? "意識が落ちた" : "立つ")
-                    : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "前へ歩く";
+                    : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "後ろへ下がる";
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
                 step(game, offset + t, scene.Title, line);
             }

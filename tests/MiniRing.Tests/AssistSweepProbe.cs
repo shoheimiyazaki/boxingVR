@@ -263,6 +263,192 @@ public sealed class AssistSweepProbe
         }
     }
 
+    /// <summary>試合と同じ手順でボクセルの体を付ける（<c>BoxingGame</c> の生成: BoxerBody ＋ RefreshVoxelMass）。</summary>
+    private static Fighter SpawnVoxel(PhysicsWorld world, FighterTuning tuning, string name, Vector3 feet, float yaw, bool red)
+    {
+        var f = Fighter.Spawn(world, tuning, name, feet, yaw);
+        var model = MiniRing.LowPoly.BoxerModel.Build(tuning.HalfExtents, tuning.ModelSubdivisions);
+        var look = MiniRing.Voxels.FaceLook.For(MiniRing.Bots.BotNames.RingNameOf(name)) with { Parts = MiniRing.Voxels.FaceParts.For(name) };
+        f.Voxels = new MiniRing.Voxels.BoxerBody(f, world, tuning, model, red ? MiniRing.Voxels.Outfit.RedCorner : MiniRing.Voxels.Outfit.BlueCorner,
+            MiniRing.Voxels.BoxerVoxelOverrides.Shipped, look, MiniRing.Voxels.FaceSpec.FromLook(look, name), 1f);
+        f.RefreshVoxelMass();
+        return f;
+    }
+
+    [TestMethod]
+    public void Bisect_GameConditions()
+    {
+        // 単独の体を試合の条件へ 1 つずつ近づける（脚が高さを保つ設定と標準の設定、3 秒後と 8 秒後の骨盤の高さ・膝・全質量）。
+        var legsHold = Tune(1f, 0f, 1f, null, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
+        foreach (var (cfgName, tuning) in new[] { ("標準", FighterTuning.HybridPunch), ("脚が高さを保つ", legsHold) })
+        {
+            foreach (var (variant, voxel, opponent) in new[] { ("A 単独・箱の体", false, false), ("B 単独・ボクセルの体", true, false), ("C ボクセルの体 ＋ 相手", true, true) })
+            {
+                using var world = new PhysicsWorld(conserveAngularMomentum: true);
+                world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+                var f = voxel ? SpawnVoxel(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI, false) : Fighter.Spawn(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI);
+                var other = opponent ? SpawnVoxel(world, tuning, "player", new Vector3(0f, 0f, -1.5f), 0f, true) : null;
+                var line = new System.Text.StringBuilder(FormattableString.Invariant($"{cfgName} / {variant}: 質量 {f.TotalMass:0.0} kg  "));
+                for (var i = 1; i <= 240 * 8; i++)
+                {
+                    var towards = other is null ? new Vector3(0f, 0f, -1f) : Vector3.Normalize(other.PelvisPosition - f.PelvisPosition with { Y = other.PelvisPosition.Y });
+                    var cmd = new FighterCommand(Vector3.Zero, towards, new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
+                    f.ApplyControl(cmd, Dt);
+                    if (other is not null)
+                    {
+                        var back = new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(AiControl.Guard(Hand.Left, other.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, other.ArmReach), false));
+                        other.ApplyControl(back, Dt);
+                    }
+
+                    world.Step(Dt);
+                    if (i == 240 * 3 || i == 240 * 8)
+                    {
+                        var (knee, _) = LegAngles(world, f.Parts.LeftThigh, f.Parts.LeftShin);
+                        line.Append(FormattableString.Invariant($"{i / 240}s 骨盤 {f.PelvisPosition.Y:0.00} 目標 {f.HoverHeight:0.00} 膝 {knee:0}° {f.State}; "));
+                    }
+                }
+
+                Console.WriteLine(line.ToString());
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Bisect_VoxelBody_LegStrength()
+    {
+        // ボクセルの体を付けると崩れる原因: 脚の力（LegStrength、残った筋の断面から）か、質量・慣性の置き直しか。
+        // 脚の筋の上限 s を上げて立ち高さが戻るか。LegStrength の値を箱の体と並べる。
+        foreach (var s in new[] { 1f, 2f, 4f, 8f })
+        {
+            var tuning = Tune(1f, 0f, s, null, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
+            foreach (var (variant, voxel) in new[] { ("箱の体", false), ("ボクセルの体", true) })
+            {
+                using var world = new PhysicsWorld(conserveAngularMomentum: true);
+                world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+                var f = voxel ? SpawnVoxel(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI, false) : Fighter.Spawn(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI);
+                var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+                var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+                for (var i = 0; i < 240 * 4; i++)
+                {
+                    f.ApplyControl(new FighterCommand(Vector3.Zero, new Vector3(0f, 0f, -1f), guardL, guardR), Dt);
+                    world.Step(Dt);
+                }
+
+                var (knee, _) = LegAngles(world, f.Parts.LeftThigh, f.Parts.LeftShin);
+                Console.WriteLine(FormattableString.Invariant(
+                    $"s={s:0} {variant}: 骨盤 {f.PelvisPosition.Y:0.00} 膝 {knee:0}° LegStrength 左 {f.LegStrength(true):0.00} 右 {f.LegStrength(false):0.00} {f.State}"));
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Bisect_VoxelBody_InertiaAndHz()
+    {
+        // 仮説: ボクセルの体の脚の部位は慣性が小さく（質量・慣性の置き直し）、サーボのバネ（慣性 × 帯域²）が柔らかくなる。
+        // 脚の部位の質量と慣性（箱 / ボクセル）と、脚サーボの帯域 f を上げたときの立ち高さ。
+        foreach (var voxel in new[] { false, true })
+        {
+            using var world = new PhysicsWorld(conserveAngularMomentum: true);
+            world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+            var tuning = Tune(1f, 0f, 1f, null, 1f);
+            var f = voxel ? SpawnVoxel(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI, false) : Fighter.Spawn(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI);
+            string Part(string n, int id) => FormattableString.Invariant($"{n} {world.GetMass(id):0.00} kg 慣性 {world.GetLocalInertiaDiagonal(id).X:0.000}/{world.GetLocalInertiaDiagonal(id).Y:0.000}/{world.GetLocalInertiaDiagonal(id).Z:0.000}");
+            Console.WriteLine($"{(voxel ? "ボクセル" : "箱")}: {Part("骨盤", f.Parts.Pelvis)} | {Part("腿", f.Parts.LeftThigh)} | {Part("すね", f.Parts.LeftShin)} | {Part("足", f.Parts.LeftFoot)}");
+        }
+
+        foreach (var hz in new[] { 22f, 44f, 88f, 176f })
+        {
+            var tuning = Tune(1f, 0f, 1f, hz, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
+            foreach (var (variant, voxel) in new[] { ("箱の体", false), ("ボクセルの体", true) })
+            {
+                using var world = new PhysicsWorld(conserveAngularMomentum: true);
+                world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+                var f = voxel ? SpawnVoxel(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI, false) : Fighter.Spawn(world, tuning, "cpu", new Vector3(0f, 0f, 1.5f), MathF.PI);
+                var guardL = new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false);
+                var guardR = new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false);
+                for (var i = 0; i < 240 * 4; i++)
+                {
+                    f.ApplyControl(new FighterCommand(Vector3.Zero, new Vector3(0f, 0f, -1f), guardL, guardR), Dt);
+                    world.Step(Dt);
+                }
+
+                var (knee, _) = LegAngles(world, f.Parts.LeftThigh, f.Parts.LeftShin);
+                Console.WriteLine(FormattableString.Invariant($"帯域 {hz:0} Hz {variant}: 骨盤 {f.PelvisPosition.Y:0.00} 膝 {knee:0}° {f.State}"));
+            }
+        }
+    }
+
+    private sealed class GameScript : IFighterControl
+    {
+        public float Time { get; set; }
+
+        public FighterCommand Read(in FighterSense s, float dt)
+        {
+            var face = s.OpponentChest - s.Self.Origin;
+            face.Y = 0f;
+            face = Vector3.Normalize(face);
+            // 横へ歩く（相手と組み合わない向き）。
+            var side = Vector3.Cross(Vector3.UnitY, face);
+            return new FighterCommand(Time >= 6f ? side * 0.6f : Vector3.Zero, face,
+                new HandCommand(AiControl.Guard(Hand.Left, s.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, s.ArmReach), false));
+        }
+    }
+
+    [TestMethod]
+    public void Game_LegsHold_ServoHz()
+    {
+        // 試合の中（BoxingGame）で、脚が高さを保つ設定の脚サーボの帯域を振る。静かに（1〜2.4 秒）・後ろへ 0.6 m/s 押す（2.5 秒）・横へ歩く（6 秒から）。
+        FighterTuning Hold(float hz) => Tune(1f, 0f, 1f, hz, 1f) with { JointAssistHover = 0f, JointAssistCarry = 1f, JointAssistUpright = 0.25f, JointAssistFoot = 1f };
+        foreach (var (name, tuning) in new[] { ("標準 22 Hz", FighterTuning.HybridPunch), ("脚が高さを保つ 22 Hz", Hold(22f)), ("脚が高さを保つ 33 Hz", Hold(33f)), ("脚が高さを保つ 44 Hz", Hold(44f)), ("脚が高さを保つ 66 Hz", Hold(66f)) })
+        {
+            var script = new GameScript();
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => script, _ => new StandGuard()));
+            float quietSum = 0f, minY = 9f, lift = 0f, torque = 0f, downAt = -1f;
+            var quietN = 0;
+            var start = Vector3.Zero;
+            for (var i = 0; i < 60 * 10; i++)
+            {
+                var t = i / 60f;
+                script.Time = t;
+                if (i == 150)
+                {
+                    var away = game.Cpu.PelvisPosition - game.Player.PelvisPosition;
+                    away.Y = 0f;
+                    game.World.ApplyLinearImpulse(game.Cpu.Parts.Chest, Vector3.Normalize(away) * (0.6f * game.Cpu.TotalMass));
+                }
+
+                if (i == 60 * 6)
+                {
+                    start = game.Cpu.PelvisPosition;
+                }
+
+                game.Step(default, 1f / 60f);
+                var rel = game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight;
+                if (t >= 1f && t < 2.4f)
+                {
+                    quietSum += rel;
+                    quietN++;
+                }
+
+                if (t >= 1f)
+                {
+                    minY = MathF.Min(minY, rel);
+                }
+
+                lift += game.Cpu.SupportLift;
+                torque += game.Cpu.OutsideTorqueOnRoot.Length();
+                if (downAt < 0f && game.Cpu.State != FighterState.Standing)
+                {
+                    downAt = t;
+                }
+            }
+
+            var moved = game.Cpu.PelvisPosition - start;
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name,-22} | 静かに 骨盤 {quietSum / quietN:0.00} m  最小 {minY:0.00} m  外の上向き {lift / 600f / (game.Cpu.TotalMass * 9.81f / 240f) * 100f:0.0}%  歩き {new Vector2(moved.X, moved.Z).Length() * 100f:0}cm  {(downAt < 0f ? "倒れず" : $"倒れ {downAt:0.0}s")}  根ねじり {torque / 600f * 240f:0.0}N·m"));
+        }
+    }
+
     [TestMethod]
     public void Game_Versus_Standalone_StandHeight()
     {
