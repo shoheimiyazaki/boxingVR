@@ -68,7 +68,14 @@ public static class GameWarmup
             {
                 if (reference.Name is { } name && name.StartsWith("Aigis", StringComparison.Ordinal))
                 {
-                    queue.Enqueue(Assembly.Load(reference));
+                    try
+                    {
+                        queue.Enqueue(Assembly.Load(reference));
+                    }
+                    catch (Exception exception) when (exception is IOException or BadImageFormatException)
+                    {
+                        // 読み込めない参照は飛ばす（先に温めないだけ）。
+                    }
                 }
             }
 
@@ -90,7 +97,17 @@ public static class GameWarmup
                 }
 
                 const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
-                foreach (var method in type.GetConstructors(all).Cast<MethodBase>().Concat(type.GetMethods(all)))
+                MethodBase[] methods;
+                try
+                {
+                    methods = [.. type.GetConstructors(all), .. type.GetMethods(all)];
+                }
+                catch (Exception exception) when (exception is TypeLoadException or IOException or MemberAccessException or BadImageFormatException)
+                {
+                    continue; // 型の中身を読めない型は飛ばす
+                }
+
+                foreach (var method in methods)
                 {
                     if (method.IsAbstract || method.ContainsGenericParameters || (method.MethodImplementationFlags & MethodImplAttributes.InternalCall) != 0)
                     {
@@ -102,7 +119,7 @@ public static class GameWarmup
                         RuntimeHelpers.PrepareMethod(method.MethodHandle);
                         count++;
                     }
-                    catch (Exception exception) when (exception is ArgumentException or NotSupportedException or TypeLoadException or InvalidProgramException or FileNotFoundException or BadImageFormatException)
+                    catch (Exception exception) when (exception is ArgumentException or NotSupportedException or TypeLoadException or InvalidProgramException or IOException or BadImageFormatException or MemberAccessException or System.Security.VerificationException)
                     {
                         // JIT できない（総称の入れ子・読み込めない型など）メソッドは飛ばす。先に温めないだけで、呼ぶときに普通に JIT される。
                     }
@@ -118,7 +135,15 @@ public static class GameWarmup
     {
         try
         {
-            PrepareMethods();
+            try
+            {
+                PrepareMethods();
+            }
+            catch (Exception exception)
+            {
+                // 先に JIT できなくても、試合の暖機は続ける（温まりが減るだけ）。黙って捨てず、標準エラーに残す。
+                Console.Error.WriteLine($"miniring warm-up: pre-JIT stopped: {exception}");
+            }
             // 刀の試合は種を替えて 2 回（斬る・打ち合う・倒れる・ラウンドの切り替えなど、種ごとに通る道が違う）、素手の試合は 1 回。
             foreach (var seed in KatanaSeeds)
             {
