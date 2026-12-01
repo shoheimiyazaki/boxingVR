@@ -692,6 +692,159 @@ public sealed class AssistSweepProbe
         }
     }
 
+    private static (string Name, FighterTuning Tuning)[]? _approachConfigs;
+
+    [TestMethod]
+    public void Bout_Approach_Ablation()
+    {
+        // s = 1（外の打ち消し 0%・先出し 1）を土台に、前へ進めない原因の候補を 1 つずつ変える（計画 §10.16）。
+        var s1 = FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 0f, JointGravityTorqueShare = 1f };
+        _approachConfigs =
+        [
+            ("標準", FighterTuning.HybridPunch),
+            ("s=1 22Hz", s1),
+            ("s=1 44Hz", s1 with { LegServoHz = 44f }),
+            ("s=1 66Hz", s1 with { LegServoHz = 66f }),
+            ("s=1 足の外力 0", s1 with { JointAssistFoot = 0f }),
+            ("s=1 足の外力 1", s1 with { JointAssistFoot = 1f }),
+            ("s=1 運ぶ力 ×3", s1 with { MoveGain = s1.MoveGain * 3f, MaxMoveAccel = s1.MaxMoveAccel * 3f }),
+            ("s=1 腰の保持 0", s1 with { JointStanceHipShare = 0f }),
+        ];
+        try
+        {
+            Bout_Approach_Diagnostics();
+        }
+        finally
+        {
+            _approachConfigs = null;
+        }
+    }
+
+    [TestMethod]
+    public void Bout_Approach_Diagnostics()
+    {
+        // 脚が重さを持つと前へ進めない原因（計画 §10.16）。ボット同士の試合で、間合いが 1.5 m より離れている間（接近の局面）に、
+        // (a) ボットが前へ歩く指令を出しているか（指令の大きさ・割合）、(b) 出した指令に体が付いているか（指令の向きの骨盤の速さ ÷ 指令の速さ）、
+        // (c) 床の支えの残り Balance / VerticalBalance（体を運ぶ水平の力は 1 − Balance の割合で切られる）、(d) 足の運びの歩数、
+        // (e) 重力の関節トルクの先出しが脚の関節の上限を使う割合、を s ごとに並べる。
+        var b = FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f };
+        var configs = _approachConfigs ?? new (string Name, FighterTuning Tuning)[]
+        {
+            ("標準", FighterTuning.HybridPunch),
+            ("s = 0", b),
+            ("s = 0.5", b with { HoverGravityShare = 0.5f, JointGravityTorqueShare = 0.5f }),
+            ("s = 1", b with { HoverGravityShare = 0f, JointGravityTorqueShare = 1f }),
+        };
+        foreach (var (name, tuning) in configs)
+        {
+            double closeSum = 0, cmdSum = 0, followSum = 0, balSum = 0, vbalSum = 0, marginSum = 0, ffSum = 0, speedSum = 0;
+            double tDistSum = 0, tCutSum = 0, accelSum = 0, desiredSum = 0, heelSum = 0;
+            long tetherOn = 0, accelMax = 0, swingTicks = 0;
+            double lagStanceSum = 0, lagSwingSum = 0, lagStanceMax = 0;
+            long farTicks = 0, cmdTicks = 0, balLow = 0, ffClamp = 0, ffTicks = 0, pairTicks = 0;
+            var stepsTotal = 0;
+            foreach (var seed in Enumerable.Range(1, 8))
+            {
+                var corners = new BoxingCorners("bout", s => MiniRing.Bots.BotCatalog.Create("swarmer", s), s => MiniRing.Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners();
+                using var game = new BoxingGame(tuning, seed, corners);
+                var fighters = new[] { game.Player, game.Cpu };
+                var stepsAtStart = fighters.Sum(f => f.FootworkSteps);
+                var lastDistance = float.NaN;
+                for (var i = 1; i <= 60 * 30; i++)
+                {
+                    game.Step(default, 1f / 60f);
+                    var a = game.World.GetState(game.Player.Parts.Chest).Position;
+                    var c = game.World.GetState(game.Cpu.Parts.Chest).Position;
+                    var distance = new Vector2(a.X - c.X, a.Z - c.Z).Length();
+                    var closing = float.IsNaN(lastDistance) ? 0f : (lastDistance - distance) * 60f;
+                    lastDistance = distance;
+                    if (distance < 1.5f)
+                    {
+                        continue;
+                    }
+
+                    pairTicks++;
+                    closeSum += closing;
+                    foreach (var f in fighters)
+                    {
+                        if (f.State != FighterState.Standing)
+                        {
+                            continue;
+                        }
+
+                        farTicks++;
+                        var cmd = f.LastCommand.ClampedMove;
+                        cmd.Y = 0f;
+                        var cmdLen = cmd.Length();
+                        cmdSum += cmdLen;
+                        balSum += f.Balance;
+                        vbalSum += f.VerticalBalance;
+                        marginSum += float.IsFinite(f.SupportMargin) ? f.SupportMargin : 0f;
+                        if (f.Balance < 0.9f)
+                        {
+                            balLow++;
+                        }
+
+                        var v = game.World.GetState(f.Parts.Pelvis).LinearVelocity;
+                        speedSum += new Vector2(v.X, v.Z).Length();
+                        if (cmdLen > 0.3f)
+                        {
+                            cmdTicks++;
+                            tDistSum += f.DiagTetherDistance;
+                            tCutSum += f.DiagTetherCut;
+                            if (f.DiagTetherCut > 0.5f)
+                            {
+                                tetherOn++;
+                            }
+
+                            accelSum += f.DiagLocomotionAccel;
+                            if (f.DiagLocomotionAccel >= 0.95f * tuning.MaxMoveAccel)
+                            {
+                                accelMax++;
+                            }
+
+                            desiredSum += f.DiagLocomotionDesired;
+                            heelSum += 0.5 * (f.DiagHeelSpeed(0) + f.DiagHeelSpeed(1));
+                            var swinging = f.DiagSwingingFoot;
+                            for (var leg = 0; leg < 2; leg++)
+                            {
+                                var lag = f.DiagFootLag(leg);
+                                if (leg == swinging)
+                                {
+                                    lagSwingSum += lag;
+                                    swingTicks++;
+                                }
+                                else
+                                {
+                                    lagStanceSum += lag;
+                                    lagStanceMax = Math.Max(lagStanceMax, lag);
+                                }
+                            }
+                            followSum += Vector3.Dot(new Vector3(v.X, 0f, v.Z), cmd / cmdLen) / (cmdLen * tuning.WalkSpeed);
+                        }
+
+                        if (tuning.JointGravityTorqueShare > 0f)
+                        {
+                            ffTicks++;
+                            ffSum += f.LegFeedForwardUse;
+                            if (f.LegFeedForwardUse >= 1f)
+                            {
+                                ffClamp++;
+                            }
+                        }
+                    }
+                }
+
+                stepsTotal += fighters.Sum(f => f.FootworkSteps) - stepsAtStart;
+            }
+
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name,-8} | 離れている {pairTicks / 60.0 / 8:0.0}s/試合  間合いの縮む速さ {closeSum / Math.Max(1L, pairTicks):0.00} m/s  指令の大きさ {cmdSum / Math.Max(1L, farTicks):0.00}  指令あり {100.0 * cmdTicks / Math.Max(1L, farTicks):0}%  追従 {followSum / Math.Max(1L, cmdTicks):0.00}  骨盤の水平の速さ {speedSum / Math.Max(1L, farTicks):0.00} m/s  Balance {balSum / Math.Max(1L, farTicks):0.00}（<0.9 が {100.0 * balLow / Math.Max(1L, farTicks):0}%）  VBalance {vbalSum / Math.Max(1L, farTicks):0.00}  支えの余白 {marginSum / Math.Max(1L, farTicks):0.000} m  歩数 {stepsTotal / 8.0 / 2.0 / 30.0:0.00}/秒/人（30 秒全体）  先出しの上限使用 {(ffTicks > 0 ? ffSum / ffTicks : double.NaN):0.00}（上限で切れた {(ffTicks > 0 ? 100.0 * ffClamp / ffTicks : double.NaN):0}%）"));
+            Console.WriteLine(FormattableString.Invariant(
+                $"{"",-8} |   指令あり中: 足からの距離/たるみ {tDistSum / Math.Max(1L, cmdTicks):0.00}  つなぎ止めで切った割合 {100.0 * tCutSum / Math.Max(1L, cmdTicks):0}%（半分超切った {100.0 * tetherOn / Math.Max(1L, cmdTicks):0}%）  求めた水平の速さ {desiredSum / Math.Max(1L, cmdTicks):0.00} m/s  加速 {accelSum / Math.Max(1L, cmdTicks):0.00} m/s²（上限 {tuning.MaxMoveAccel:0.0} の 95% 以上 {100.0 * accelMax / Math.Max(1L, cmdTicks):0}%）  かかとの水平の速さ {heelSum / Math.Max(1L, cmdTicks):0.00} m/s  計画との遅れ: 踏み出す足 {100.0 * lagSwingSum / Math.Max(1L, swingTicks):0.0} cm・支える足 {100.0 * lagStanceSum / Math.Max(1L, 2 * cmdTicks - swingTicks):0.0} cm（最大 {100.0 * lagStanceMax:0} cm）  踏み出している時間 {100.0 * swingTicks / Math.Max(1L, cmdTicks):0}%"));
+        }
+    }
+
     [TestMethod]
     public void Game_Versus_Standalone_StandHeight()
     {

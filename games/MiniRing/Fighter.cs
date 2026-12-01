@@ -2891,6 +2891,8 @@ public sealed partial class Fighter
         var distance = away.Length();
         var legLength = LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength);
         var slack = t.Tether * legLength;
+        DiagTetherDistance = slack > 0f ? distance / slack : 0f;
+        DiagTetherCut = 0f;
         if (distance > 1e-6f)
         {
             var direction = new Vector3(away.X, 0f, away.Y) / distance;
@@ -2898,6 +2900,7 @@ public sealed partial class Fighter
             var allowed = outward * Math.Clamp(1f - ((distance - slack) / slack), 0f, 1f);
             if (outward > allowed)
             {
+                DiagTetherCut = outward > 1e-6f ? (outward - allowed) / outward : 0f;
                 desired -= direction * (outward - allowed);
             }
         }
@@ -2909,6 +2912,8 @@ public sealed partial class Fighter
 
         var maxAccel = UsesHipDrive ? MathF.Max(_tuning.MaxMoveAccel, _tuning.HipDriveAccel) : _tuning.MaxMoveAccel;
         var accel = GlideBrake(FighterMath.MoveAccel(pelvis.LinearVelocity, desired, _tuning.MoveGain, maxAccel), pelvis.LinearVelocity, desired);
+        DiagLocomotionAccel = accel.Length();
+        DiagLocomotionDesired = new Vector2(desired.X, desired.Z).Length();
         ApplyLocomotion(accel * (SupportedMass * scale), dt);
         TrackSpeed(pelvis.LinearVelocity, dt);
     }
