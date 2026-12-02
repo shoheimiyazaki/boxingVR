@@ -121,6 +121,7 @@ try
         "standbout" => StandBoutCommand(Options.Parse(argv[1..], "out", "fps")),
         "standgait" => StandGaitCommand(Options.Parse(argv[1..], "out", "fps")),
         "standfootwork" => StandFootworkCommand(Options.Parse(argv[1..], "out", "fps")),
+        "standpair" => StandPairCommand(Options.Parse(argv[1..], "out", "fps")),
         "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
         "selfcuts" => SelfCutCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "out", "hitaway", "passes", "clearance", "margin", "tilt", "pacing", "slack", "angle")),
         "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms")),
@@ -2350,6 +2351,17 @@ static int StandDemoCommand(Options o)
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var scenes = StandDemo.Scenes();
     new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("立ち方の見比べ（同じ筋書き: 立つ → 押される → 歩く）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandPairCommand(Options o)
+{
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standpair.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.PairScenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("床の力の出し方の見比べ（関節トルク・支えの対。立つ → 押される → 体重を前足へ）",
         step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
     Console.WriteLine(video);
     return 0;

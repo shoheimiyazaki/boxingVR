@@ -1325,6 +1325,18 @@ public sealed record FighterTuning
     };
 
     /// <summary>
+    /// 支えの対で立つ体（docs/plans/SUPPORT_PAIR_PLAN.md S1）: <see cref="LocomotionStand"/> と同じ外の補助 0・同じ目標と配りで、床の力を脚の関節トルクでなく、
+    /// 骨盤と足裏の点の対の力（仮想の剛い脚）で運ぶ。出せる範囲は脚の関節の上限（肢の強さ）と接触の物理（摩擦・足裏の範囲）で縛る。脚の内蔵サーボは切らず、脚の形を保つ。
+    /// 脚のサーボ 11.92 Hz（体の既定。HybridPunch の 22 Hz は脚の形を対の力と別の向きへ引いて、対が体重の 1.25 倍を運び床は 1.0 倍だった。11.92 Hz で 1.08 倍・6 秒立つ。
+    /// 5 Hz は脚が形を保てず 2.8 秒で崩れる。サーボを切って層の姿勢の PD に任せると 1.8 秒で崩れる。SUPPORT_PAIR_PLAN §5 S1）。
+    /// </summary>
+    public static FighterTuning SupportPairStand { get; } = LocomotionStand with
+    {
+        LegServoHz = 11.92f,
+        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false },
+    };
+
+    /// <summary>
     /// 標準の体（2026-11-22、ユーザーの指定で分割胴を制式採用）: 胸と腹に分けた胴（<see cref="SplitTorso"/>）。腰は脚と床の代わりに外から強く回し・運び
     /// （床の反力は <c>LimitToSupport</c> の支えのモデルで別に持つ）、腹・胸・腕は体の中の関節の力（反作用つき）で腰を追う。立つのはホバーの近道。
     /// 出発点はダイナミック版（<see cref="DynamicPunch"/>）に体幹の回旋トルク 360 N·m・意識の戻り 2 倍（体の版 109 で 0.5 倍の 0.0208 へ）・足の受け止め許容 2 倍を重ねた値

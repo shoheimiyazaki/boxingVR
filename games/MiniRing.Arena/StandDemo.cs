@@ -9,8 +9,11 @@ namespace MiniRing.Arena;
 /// </summary>
 internal static class StandDemo
 {
-    /// <summary>1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。</summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false);
+    /// <summary>
+    /// 1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。Push は押す速さ [m/s]（null = <see cref="PushSpeed"/>）、
+    /// ShiftFrom の時刻から重心と足裏の層へ体重の置き場 Shift を渡す（null = 渡さない）。
+    /// </summary>
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, float? Push = null, float? ShiftFrom = null, float Shift = 0f);
 
     private const float PushAt = 2.5f;
     private const float WalkFrom = 6f;
@@ -109,6 +112,16 @@ internal static class StandDemo
     ];
 
     /// <summary>重さを支える役を、外のホバーの重力の打ち消し（1 − s）から、脚の関節トルクの先出し（s）へ移した設定（脚の高さ目標 1、補助は標準 0.5、脚サーボ 22 Hz）。</summary>
+    /// <summary>
+    /// 床の力の出し方の見比べ（docs/plans/SUPPORT_PAIR_PLAN.md）: 外の補助 0 のまま、脚の関節トルクで立つ体（重心と足裏の層 P3a）と、支えの対（仮想の剛い脚）で立つ体。
+    /// 同じ筋書き: 立つ → 2.5 秒に後ろへ押される（0.3 m/s）→ 5 秒から体重を前足へ 85% 寄せる。歩かない（どちらも踏み出しはまだ無い）。
+    /// </summary>
+    public static IReadOnlyList<Scene> PairScenes() =>
+    [
+        new("床の力を脚の関節トルクで（重心と足裏の層 P3a、外の補助 0）", FighterTuning.LocomotionStand, 10f, false, Push: 0.3f, ShiftFrom: 5f, Shift: 0.15f),
+        new("床の力を支えの対で（骨盤と足裏の点の対の力、外の補助 0）", FighterTuning.SupportPairStand, 10f, false, Push: 0.3f, ShiftFrom: 5f, Shift: 0.15f),
+    ];
+
     private static FighterTuning Mix(float s) => FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 1f - s, JointGravityTorqueShare = s };
 
     /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
@@ -119,7 +132,7 @@ internal static class StandDemo
         foreach (var scene in scenes)
         {
             _followSide = scene.Sequence;
-            var script = new Script { Walk = !scene.Faint, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
+            var script = new Script { Walk = !scene.Faint && scene.ShiftFrom is null, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
             var corners = scene.Bout
                 ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
                 : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
@@ -137,8 +150,14 @@ internal static class StandDemo
                     var away = cpu.PelvisPosition - game.Player.PelvisPosition;
                     away.Y = 0f;
                     away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : -Vector3.UnitZ;
-                    game.World.ApplyLinearImpulse(cpu.Parts.Chest, away * (PushSpeed * cpu.TotalMass));
+                    game.World.ApplyLinearImpulse(cpu.Parts.Chest, away * ((scene.Push ?? PushSpeed) * cpu.TotalMass));
                     pushed = true;
+                }
+
+                var shifting = scene.ShiftFrom is { } from && t >= from;
+                if (shifting)
+                {
+                    cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(scene.Shift);
                 }
 
                 if (scene.Faint && !fainted && t >= FaintAt)
@@ -150,7 +169,8 @@ internal static class StandDemo
                 game.Step(default, dt);
                 var phase = scene.Sequence ? (t < 1f ? "構え" : t < 3.2f ? "後退（0.6 m/s の指令）" : t < 3.5f ? "構え" : t < 5.7f ? "前進" : t < 6f ? "構え" : t < 8f ? "左へ回る" : t < 8.3f ? "構え" : t < 10.3f ? "右へ回る" : "構え") : scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
                     ? (fainted ? "意識が落ちた" : "立つ")
-                    : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "後ろへ下がる";
+                    : shifting ? string.Create(CultureInfo.InvariantCulture, $"体重を前足へ {(1f - scene.Shift) * 100f:F0}% 寄せる")
+                    : t < PushAt ? "立つ" : t < WalkFrom || scene.ShiftFrom is not null ? (pushed ? string.Create(CultureInfo.InvariantCulture, $"後ろへ押された（{scene.Push ?? PushSpeed:F1} m/s）") : "立つ") : "後ろへ下がる";
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
                 step(game, offset + t, scene.Title, line);
             }

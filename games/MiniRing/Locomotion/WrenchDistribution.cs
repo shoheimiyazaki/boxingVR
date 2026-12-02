@@ -7,7 +7,8 @@ namespace MiniRing.Locomotion;
 /// <param name="Position">接触点の位置 [m]。</param>
 /// <param name="Normal">床の法線（床から体へ向かう向き）。零ベクトルは不可。</param>
 /// <param name="Mu">この点の有効な摩擦係数 μ_eff。床の摩擦の値から滑らないための余裕を引いた値（根拠は呼び出し側の注釈に）。0 以上。</param>
-public readonly record struct ContactPoint(Vector3 Position, Vector3 Normal, float Mu);
+/// <param name="Group">この点が属する肢の番号（関節の上限 <see cref="JointLimit.Group"/> と合わせる）。負なら、群を持たない上限（<c>Group</c> が負）だけに数える。</param>
+public readonly record struct ContactPoint(Vector3 Position, Vector3 Normal, float Mu, int Group = -1);
 
 /// <summary>床から体へ掛かる力とモーメントの組。モーメントは <see cref="WrenchDistribution.Solve(ReadOnlySpan{ContactPoint}, Vector3, Wrench, ReadOnlySpan{JointLimit}, Span{Vector3}, Span{bool}, Span{float})"/> に渡した基準点まわり。</summary>
 /// <param name="Force">力 [N]。</param>
@@ -22,7 +23,8 @@ public readonly record struct Wrench(Vector3 Force, Vector3 Torque);
 /// <param name="Axis">関節の軸（トルクを測る向き。内部で正規化する）。零ベクトルは不可。</param>
 /// <param name="TauMax">出せるトルクの上限 [N·m]（疲れ・傷・張りで下がった値）。0 以上。</param>
 /// <param name="Bias">床の力以外から関節に掛かるトルク [N·m]（τ の式の定数項）。τ = +Σ(p − 関節)×f + Bias の向きで測るので、先の部位の重さのモーメント Σ(c − 関節)×m g をそのまま足す（計画 §3.8 の τ_on_child = −[…] とは逆向き。上限は |τ| なので対称）。</param>
-public readonly record struct JointLimit(Vector3 Position, Vector3 Axis, float TauMax, float Bias);
+/// <param name="Group">この関節が属する肢の番号。0 以上なら、同じ <see cref="ContactPoint.Group"/> の点の力だけが τ に入る（脚 0 の膝は脚 1 の足裏の力を受けない）。負なら、すべての点（今まで通り）。</param>
+public readonly record struct JointLimit(Vector3 Position, Vector3 Axis, float TauMax, float Bias, int Group = -1);
 
 /// <summary>1 回の配りの結果の要約（点ごとの力・飽和した関節・関節トルクは呼び出し側が渡した書き先に入る）。</summary>
 /// <param name="Achieved">配った力から出た床反力とモーメント。</param>
@@ -386,6 +388,12 @@ public sealed class WrenchDistribution
 
                 for (var j = 0; j < nj; j++)
                 {
+                    if (limits[j].Group >= 0 && limits[j].Group != points[i].Group)
+                    {
+                        _jointCoef[(j * n) + v] = 0.0; // 別の肢の点の力は、この関節を通らない
+                        continue;
+                    }
+
                     var qx = points[i].Position.X - (double)limits[j].Position.X;
                     var qy = points[i].Position.Y - (double)limits[j].Position.Y;
                     var qz = points[i].Position.Z - (double)limits[j].Position.Z;

@@ -66,6 +66,31 @@ public sealed record LocomotionTuning
     /// 倒れているとき・起き上がるときは今まで通り内蔵サーボが働く。立っている / いないで分ける近道ではなく、層が駆動を持つ間の置き換え（DEBT: 層が 2 つのモデルの間）。
     /// </summary>
     public bool SilenceLegServos { get; init; } = true;
+
+    /// <summary>
+    /// 床の力を体へ渡す出し方（docs/plans/SUPPORT_PAIR_PLAN.md）。<see cref="SupportDrive.JointTorques"/>（既定）は脚の関節トルク（自力の脚、親の計画 §3.8）、
+    /// <see cref="SupportDrive.Pair"/> は支えの対（骨盤と足裏の点の、同じ作用線の上の体の中の力。出せる範囲は肢の関節の上限と接触の物理で縛る）。目標と配りは同じ。
+    /// </summary>
+    public SupportDrive Drive { get; init; } = SupportDrive.JointTorques;
+
+    /// <summary>
+    /// 支えの対の体の向きの PD の固有振動数 [Hz]（骨盤の向きを基準へ戻す、重心まわりのモーメント。SUPPORT_PAIR_PLAN §2.3）。関節トルクの出し方では使わない。
+    /// 2 Hz = 倒立振子の発散の速さ ω（約 3.3 /s ≒ 0.5 Hz）より十分速く、明示の力（240 Hz）で安定な範囲。S1 の測りで決め直す。
+    /// </summary>
+    public float AttitudeHz { get; init; } = 2f;
+
+    /// <summary>支えの対の体の向きの PD の減衰比。</summary>
+    public float AttitudeDampingRatio { get; init; } = 1f;
+}
+
+/// <summary>床の力を体へ渡す出し方（<see cref="LocomotionTuning.Drive"/>）。</summary>
+public enum SupportDrive
+{
+    /// <summary>脚の関節トルク（ヤコビアン転置の静力学、自力の脚）。</summary>
+    JointTorques,
+
+    /// <summary>支えの対（仮想の剛い脚: 骨盤と足裏の点の対の力）。</summary>
+    Pair,
 }
 
 /// <summary>

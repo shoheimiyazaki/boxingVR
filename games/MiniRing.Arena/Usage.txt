@@ -17,6 +17,7 @@
   standdemo [--out file.mp4] [--fps F]                                                  立ち方の見比べの動画（標準・補助だけ下げた・脚が高さを保つ・意識が落ちる。同じ筋書き: 立つ → 後ろへ押される → 歩く。計画 docs/plans/PHYSICS_FOUNDATION_PLAN.md §10）
   standgait [--out file.mp4] [--fps F]                                                  足の荷重を感じて運ぶ層の歩きの動画（標準・s=1・足の床反力・荷重の門。計画 docs/plans/PHYSICS_FOUNDATION_PLAN.md §11）
   standfootwork [--out file.mp4] [--fps F]                                              ボクシングのフットワークの動画（後退 → 前進 → 左へ → 右へ。標準・LoadGaitStep・BoxingFootwork。計画 §13）
+  standpair [--out file.mp4] [--fps F]                                                  床の力の出し方の見比べの動画（脚の関節トルクで立つ・支えの対で立つ。立つ → 押される → 体重を前足へ。docs/plans/SUPPORT_PAIR_PLAN.md）
   standbout [--out file.mp4] [--fps F]                                                ボット同士の試合で見る立ち方の動画（標準・脚が高さを保つ 44 Hz・66 Hz。swarmer 対 champion、種 4。計画 docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.14）
   drill [--book f.json] [--bouts N] [--seconds S]                                防御ドリル: 防御技 × 拳の種類の効き目の表
   drilltune [--defense a,b|all] [--book f.json] [--gens G] [--pop P] [--log f.md] [--out book.json]

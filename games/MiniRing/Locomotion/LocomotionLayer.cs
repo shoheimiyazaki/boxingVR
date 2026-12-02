@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace MiniRing.Locomotion;
 
@@ -23,6 +24,9 @@ internal sealed class LocomotionLayer
     private readonly List<ContactPoint> _points = new(16);
     private readonly Dictionary<int, Quaternion> _footRef = [];
     private readonly List<int> _owners = new(16);
+    private readonly List<JointLimit> _limits = new(16);
+    private Quaternion _attitudeRef = Quaternion.Identity;
+    private bool _attitudeCaptured;
     private int _calls;
     private bool _armed;
     private float _heightRef;
@@ -67,13 +71,33 @@ internal sealed class LocomotionLayer
         _posture.Clear();
         _footRef.Clear();
         _armed = false;
+        _attitudeCaptured = false;
+        Demand = default;
         _calls = 0;
     }
+
+    /// <summary>直前の歩で、支えの対が運んだ力の大きさの合計 [N]（診断。関節トルクの出し方では 0）。</summary>
+    public float PairCarried { get; private set; }
+
+    /// <summary>直前の歩で配りへ渡した目標（重心まわりの力とモーメント。診断）。</summary>
+    public Wrench Demand { get; private set; }
+
+    /// <summary>直前の歩で、上限に張り付いた肢の関節の数（診断。支えの対の出し方だけ）。</summary>
+    public int SaturatedJoints { get; private set; }
 
     public void Run(Fighter f, float dt, in LocomotionGoal goal)
     {
         SilencesLegServos = _tuning.SilenceLegServos;
+        var pair = _tuning.Drive == SupportDrive.Pair;
         EnsurePosture(f);
+        if (!_attitudeCaptured)
+        {
+            _attitudeRef = f.World.GetState(f.Parts.Pelvis).Orientation;
+            _attitudeCaptured = true;
+        }
+
+        PairCarried = 0f;
+        SaturatedJoints = 0;
         var state = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
         Grounded = state.GroundedCount;
         var gravity = MathF.Abs(f.World.Gravity.Y);
@@ -89,7 +113,12 @@ internal sealed class LocomotionLayer
         {
             // 着いている足が足りない（宙・倒れかけ）: 床の力は配れない。姿勢の PD だけ（内蔵サーボは切ってある）。
             DistributedTotal = Vector3.Zero;
-            ApplyPosture(f, dt);
+            Demand = default;
+            if (!pair || _tuning.SilenceLegServos)
+            {
+                ApplyPosture(f, dt);
+            }
+
             return;
         }
 
@@ -124,13 +153,21 @@ internal sealed class LocomotionLayer
             moment += (kp * Vector3.Cross(up, Vector3.UnitY)) - (kp * _tuning.TrunkDampingTime * spin);
         }
 
+        if (pair)
+        {
+            moment += AttitudeMoment(f, state);
+        }
+
         _points.Clear();
         _owners.Clear();
+        Span<bool> footGrounded = stackalloc bool[2];
         for (var i = 0; i < state.Points.Count; i++)
         {
-            if (state.Grounded[i])
+            // 支えの対: 体から外れた足（断たれて床に落ちた足）の点は支えにならない（対の力が掛からず、配った分が消える）。配りから外す。
+            if (state.Grounded[i] && (!pair || f.Owns(state.Points[i].Body)))
             {
-                _points.Add(new ContactPoint(state.Points[i].Position, Vector3.UnitY, _tuning.Friction));
+                footGrounded[state.Points[i].Foot] = true;
+                _points.Add(new ContactPoint(state.Points[i].Position, Vector3.UnitY, _tuning.Friction, state.Points[i].Foot));
                 _owners.Add(i);
             }
         }
@@ -142,7 +179,32 @@ internal sealed class LocomotionLayer
 
         var forces = _forces;
         Array.Clear(forces);
-        _distribution.Solve([.. _points], state.Com, new Wrench(force, moment), [], forces, [], []);
+        _limits.Clear();
+        if (pair)
+        {
+            if (_points.Count < 3)
+            {
+                // 体につながった足の点が足りない（片足が断たれ、残りの足も浮いている）: 配れない。
+                DistributedTotal = Vector3.Zero;
+                Demand = default;
+                if (_tuning.SilenceLegServos)
+                {
+                    ApplyPosture(f, dt);
+                }
+
+                return;
+            }
+
+            AddLimbLimits(f, gravity, footGrounded);
+        }
+
+        Demand = new Wrench(force, moment);
+        Span<bool> saturated = stackalloc bool[_limits.Count];
+        _distribution.Solve(CollectionsMarshal.AsSpan(_points), state.Com, Demand, CollectionsMarshal.AsSpan(_limits), forces, saturated, []);
+        foreach (var hit in saturated)
+        {
+            SaturatedJoints += hit ? 1 : 0;
+        }
         var total = Vector3.Zero;
         foreach (var v in forces)
         {
@@ -150,6 +212,30 @@ internal sealed class LocomotionLayer
         }
 
         DistributedTotal = total;
+        if (pair)
+        {
+            // 支えの対（docs/plans/SUPPORT_PAIR_PLAN.md §2.1）: 各点の床の力を、骨盤へ同じ作用線で運ぶ（脚の関節は体重を運ばない。形は脚のサーボが保つ）。
+            for (var k = 0; k < _owners.Count; k++)
+            {
+                var sp = state.Points[_owners[k]];
+                if (!float.IsFinite(forces[k].X + forces[k].Y + forces[k].Z + sp.Position.X + sp.Position.Y + sp.Position.Z))
+                {
+                    NonFiniteSkips++;
+                    continue;
+                }
+
+                f.ApplySupportPair(f.Parts.Pelvis, sp.Body, sp.Position, forces[k], dt);
+                PairCarried += forces[k].Length();
+            }
+
+            if (_tuning.SilenceLegServos)
+            {
+                // 脚の内蔵サーボを切ったときは、層の姿勢の PD が脚の形を保つ（体重は運ばない）。
+                ApplyPosture(f, dt);
+            }
+
+            return;
+        }
 
         // 各点の力を、点の剛体ごとに集める（ワールドの点と力）。
         var byBody = _byBody;
@@ -205,6 +291,78 @@ internal sealed class LocomotionLayer
         ApplyPosture(f, dt);
     }
 
+    /// <summary>
+    /// 体の向きの PD（docs/plans/SUPPORT_PAIR_PLAN.md §2.3）: 骨盤の向きを基準（層を始めたとき・落ち着いたときの向き）へ戻す、重心まわりのモーメント。
+    /// M = I_c · ωn² e − 2ζωn L。I_c は部位を点の質量とみた重心まわりの慣性（I_c·e = Σ m (|r|² e − r (r·e))。部位自身の慣性は入れない近似）、L は重心まわりの全身の角運動量。
+    /// 減衰を骨盤の角速度で取ると、全身の慣性のモーメントが軽い骨盤へ入って 1 歩ごとに符号が返った（S1 の最初の測り: 骨盤 ±15 rad/s）。全身の角運動量で取る。
+    /// 配りで、足裏の範囲・摩擦（ヨー）・肢の強さの中に切られる。
+    /// </summary>
+    private Vector3 AttitudeMoment(Fighter f, LocomotionState state)
+    {
+        var pelvis = f.World.GetState(f.Parts.Pelvis);
+        var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(pelvis.Orientation), _attitudeRef));
+        var wn = 2f * MathF.PI * _tuning.AttitudeHz;
+        var alpha = wn * wn * error;
+        var moment = -2f * _tuning.AttitudeDampingRatio * wn * state.AngularMomentum;
+        var parts = f.AllParts;
+        for (var i = 0; i < parts.Count; i++)
+        {
+            var id = parts[i];
+            if (!f.Owns(id))
+            {
+                continue;
+            }
+
+            var r = f.World.GetState(id).Position - state.Com;
+            moment += f.World.GetMass(id) * ((r.LengthSquared() * alpha) - (r * Vector3.Dot(r, alpha)));
+        }
+
+        return moment;
+    }
+
+    /// <summary>
+    /// 肢の強さ（docs/plans/SUPPORT_PAIR_PLAN.md §2.2）: 脚ごとに、自力の脚ならその床の力に要る関節トルクが上限を超えない、という行。その脚の足裏の点だけに掛かる（<see cref="JointLimit.Group"/>）。
+    /// 股は 3 軸（玉継手）、膝は腿の横軸、足首は脛の横軸（底屈・背屈）とかかとの前後軸（内返し・外返し）。つま先の蝶番は入れない（かかとの点の力は通らないので、群では分けられない。S2）。
+    /// </summary>
+    private void AddLimbLimits(Fighter f, float gravity, ReadOnlySpan<bool> grounded)
+    {
+        var down = new Vector3(0f, -gravity, 0f);
+        for (var foot = 0; foot < 2; foot++)
+        {
+            if (!grounded[foot])
+            {
+                continue; // 浮いた脚の行は床の力の係数がすべて 0（自分の重さの Bias だけ）で、張り付きの数を狂わせる
+            }
+
+            var c = f.GetLegChain(foot);
+            var tau = f.GetLegTorqueLimits(foot);
+            var thigh = f.World.GetState(c.Thigh).Orientation;
+            var shin = f.World.GetState(c.Shin).Orientation;
+            var heel = f.World.GetState(c.Heel).Orientation;
+            Vector3 Weight(Vector3 center, ReadOnlySpan<int> subtree)
+            {
+                var sum = Vector3.Zero;
+                foreach (var body in subtree)
+                {
+                    sum += Vector3.Cross(f.World.GetState(body).Position - center, down * f.World.GetMass(body));
+                }
+
+                return sum;
+            }
+
+            var hipLoad = Weight(c.Hip, [c.Thigh, c.Shin, c.Heel, c.Toe]);
+            var kneeLoad = Weight(c.Knee, [c.Shin, c.Heel, c.Toe]);
+            var ankleLoad = Weight(c.Ankle, [c.Heel, c.Toe]);
+            void Row(Vector3 at, Vector3 axis, float max, Vector3 load) => _limits.Add(new JointLimit(at, axis, max, Vector3.Dot(Vector3.Normalize(axis), load), foot));
+            Row(c.Hip, Vector3.UnitX, tau.Hip, hipLoad);
+            Row(c.Hip, Vector3.UnitY, tau.Hip, hipLoad);
+            Row(c.Hip, Vector3.UnitZ, tau.Hip, hipLoad);
+            Row(c.Knee, Vector3.Transform(Vector3.UnitX, thigh), tau.Knee, kneeLoad);
+            Row(c.Ankle, Vector3.Transform(Vector3.UnitX, shin), tau.Ankle, ankleLoad);
+            Row(c.Ankle, Vector3.Transform(Vector3.UnitZ, heel), tau.AnkleRoll, ankleLoad);
+        }
+    }
+
     /// <summary>関節トルクを掛ける。非有限なら捨てて数える（試合を落とさない: 入口 <see cref="Fighter.ApplyJointTorque"/> は非有限を例外にする）。</summary>
     private void Apply(Fighter f, int parent, int child, Vector3 torque, float dt)
     {
@@ -221,6 +379,7 @@ internal sealed class LocomotionLayer
     private void Arm(Fighter f, LocomotionState state)
     {
         _armed = true;
+        _attitudeRef = f.World.GetState(f.Parts.Pelvis).Orientation;
         // 姿勢の基準も落ち着いたときの姿勢で取り直す（立ち直した最初の歩は膝が曲がった途中の姿勢のことがある）。
         _posture.Clear();
         EnsurePosture(f);

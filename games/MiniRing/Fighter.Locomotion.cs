@@ -93,6 +93,33 @@ public sealed partial class Fighter
         _world.ApplyAngularImpulse(parent, -torque * dt);
     }
 
+    /// <summary>
+    /// 支えの対（docs/plans/SUPPORT_PAIR_PLAN.md §2.1）: 床が接している部位 <paramref name="contact"/> の点 <paramref name="point"/> に出す力 <paramref name="force"/> [N] を、
+    /// 肢の根元 <paramref name="root"/>（脚なら骨盤）へ同じ作用線で +force、接している部位へ −force として <paramref name="dt"/> の間掛ける（仮想の剛い脚）。
+    /// 2 つは同じ作用線の上で等しく逆向きなので、体の運動量も角運動量も変えない（体の中の力。帳簿の外の力は 0、床が押し返して体重を持つ）。
+    /// 足が押し付けられる点が足裏の範囲の外なら足が転がり、摩擦を超えれば滑る（物理が出す）。根元か接している部位が体から外れていれば何もしない（断たれた脚は支えない）。
+    /// </summary>
+    internal void ApplySupportPair(int root, int contact, Vector3 point, Vector3 force, float dt)
+    {
+        if (!float.IsFinite(force.X + force.Y + force.Z) || !float.IsFinite(point.X + point.Y + point.Z) || !float.IsFinite(dt))
+        {
+            throw new ArgumentException("支えの対の力・点・刻みは有限の値。", nameof(force));
+        }
+
+        if (force.LengthSquared() <= 0f || dt <= 0f || root == contact || !Attached(contact, root))
+        {
+            return;
+        }
+
+        var impulse = force * dt;
+        var rootCenter = _world.GetState(root).Position;
+        var contactCenter = _world.GetState(contact).Position;
+        _world.ApplyLinearImpulse(root, impulse);
+        _world.ApplyAngularImpulse(root, Vector3.Cross(point - rootCenter, impulse));
+        _world.ApplyLinearImpulse(contact, -impulse);
+        _world.ApplyAngularImpulse(contact, Vector3.Cross(point - contactCenter, -impulse));
+    }
+
     /// <summary>脚 <paramref name="foot"/> の鎖の剛体と関節の中心（ワールド）。</summary>
     internal LegChainInfo GetLegChain(int foot)
     {
