@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Aigis.Foundation.Fixed;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics;
@@ -15,7 +16,14 @@ public sealed partial class BoxingGame
     private enum LiteAttack { Weapon, Fist, Kick, Elbow }
 
     private readonly record struct LiteActor(LiteShape Shape, LiteAttack Attack, Fighter? Fighter, Hand Hand, Weapon? Weapon, bool GripHand);
-    private readonly record struct LiteTarget(LiteShape Shape, Fighter? Fighter, VoxelPart? Part, Weapon? Weapon, bool GripHand);
+    private readonly struct LiteTarget(LiteShape shape, Fighter? fighter, VoxelPart? part, Weapon? weapon, bool gripHand)
+    {
+        public readonly LiteShape Shape = shape;
+        public readonly Fighter? Fighter = fighter;
+        public readonly VoxelPart? Part = part;
+        public readonly Weapon? Weapon = weapon;
+        public readonly bool GripHand = gripHand;
+    }
     private readonly record struct LiteCandidate(LiteActor Actor, LiteTarget Target, LiteSweep Sweep, LiteContact Contact, int Order,
         LiteOccupiedBox? Occupied = null, int TargetSlice = -1)
     {
@@ -56,10 +64,25 @@ public sealed partial class BoxingGame
 
     private void ResolveLiteContacts()
     {
-        _liteSeparatedSpawns.Clear();
+        var gatherStart = StepProfile.Begin();
         GatherLiteShapes();
+        StepProfile.End(StepProfile.Slot.LiteGather, gatherStart);
+
+        var sweepStart = StepProfile.Begin();
+        GatherLiteCandidates();
+        ReleaseSeparatedLiteSpawns();
+        StepProfile.End(StepProfile.Slot.LiteFindContacts, sweepStart);
+
+        var resolveStart = StepProfile.Begin();
+        ApplyLiteCandidates();
+        StepProfile.End(StepProfile.Slot.LiteApplyContacts, resolveStart);
+    }
+
+    private void GatherLiteCandidates()
+    {
         _liteCandidates.Clear();
-        foreach (var actor in _liteActors)
+        var targets = CollectionsMarshal.AsSpan(_liteTargets);
+        foreach (ref readonly var actor in CollectionsMarshal.AsSpan(_liteActors))
         {
             var source = actor.Shape;
             var profile = LiteProfileOf(source.Body);
@@ -96,9 +119,14 @@ public sealed partial class BoxingGame
             var min = Vector3.Min(Vector3.Min(a, b), Vector3.Min(c, d));
             var max = Vector3.Max(Vector3.Max(a, b), Vector3.Max(c, d));
 
-            foreach (var target in _liteTargets)
+            foreach (ref readonly var target in targets)
             {
-                var shape = target.Shape;
+                ref readonly var shape = ref target.Shape;
+                if (actor.Attack != LiteAttack.Fist && !Overlaps(min, max, shape.Min, shape.Max))
+                {
+                    continue;
+                }
+
                 if (!CanLiteStrike(actor, target))
                 {
                     continue;
@@ -117,11 +145,6 @@ public sealed partial class BoxingGame
                     var entry = Vector3.Clamp(local, -half, half);
                     // DistanceToPart also admits the near side of a sphere already touching the part.
                     _liteCandidates.Add(new LiteCandidate(actor, target, default, new LiteContact(Fixed(entry), default, default, default), _liteCandidates.Count));
-                    continue;
-                }
-
-                if (!Overlaps(min, max, shape.Min, shape.Max))
-                {
                     continue;
                 }
 
@@ -146,12 +169,10 @@ public sealed partial class BoxingGame
                 }
             }
         }
+    }
 
-        foreach (var separated in _liteSeparatedSpawns)
-        {
-            _spawnOverlaps.Remove(separated);
-        }
-
+    private void ApplyLiteCandidates()
+    {
         _liteCandidates.Sort(static (a, b) =>
         {
             var pair = a.Pair.CompareTo(b.Pair);
@@ -276,7 +297,7 @@ public sealed partial class BoxingGame
         return true;
     }
 
-    private bool CanLiteStrike(LiteActor actor, LiteTarget target)
+    private bool CanLiteStrike(in LiteActor actor, in LiteTarget target)
     {
         if (actor.Shape.Body.BodyId == target.Shape.Body.BodyId)
         {
@@ -295,31 +316,70 @@ public sealed partial class BoxingGame
             return !sameOwner || (!actor.GripHand && !target.GripHand && !(Weapon.IsWorn(weapon.Kind) && Weapon.IsWorn(other.Kind)));
         }
 
-        var body = target.Shape.Body;
-        if (target.Fighter is not { } fighter)
+        return target.Fighter is { } fighter && (!actor.GripHand || actor.Fighter != fighter)
+            && LiteWeaponCanTarget(weapon, fighter, target.Shape.Body);
+    }
+
+    private readonly List<(Weapon, VoxelBody)> _liteSeparatedSpawns = [];
+
+    private void ReleaseSeparatedLiteSpawns()
+    {
+        if (_spawnOverlaps.Count == 0)
         {
-            return false;
+            return;
         }
 
-        if (!_spawnGrace.ContainsKey(weapon) && SpawnHeld(weapon, body, out var separated))
+        // Release after collecting all sweeps. The step that began overlapped is still exempt.
+        foreach (var pair in _spawnOverlaps)
         {
-            // All of this weapon's grids must skip the frame that began overlapped.
-            if (separated)
+            var (weapon, part) = pair;
+            if (!_spawnGrace.ContainsKey(weapon) && HasLiteSpawnPair(weapon, part) && !GridBoxesOverlap(weapon, part))
             {
-                _liteSeparatedSpawns.Add((weapon, body));
+                _liteSeparatedSpawns.Add(pair);
             }
         }
 
-        return (!actor.GripHand || actor.Fighter != fighter) && LiteWeaponCanTarget(weapon, fighter, body);
+        foreach (var pair in _liteSeparatedSpawns)
+        {
+            _spawnOverlaps.Remove(pair);
+        }
+
+        _liteSeparatedSpawns.Clear();
     }
 
-    private readonly HashSet<(Weapon, VoxelBody)> _liteSeparatedSpawns = [];
+    private bool HasLiteSpawnPair(Weapon weapon, VoxelBody part)
+    {
+        foreach (ref readonly var actor in CollectionsMarshal.AsSpan(_liteActors))
+        {
+            if (actor.Weapon != weapon || actor.Shape.Body.BodyId == part.BodyId)
+            {
+                continue;
+            }
+
+            foreach (ref readonly var target in CollectionsMarshal.AsSpan(_liteTargets))
+            {
+                if (target.Fighter is not null && target.Shape.Body == part)
+                {
+                    return true;
+                }
+            }
+
+            break;
+        }
+
+        return false;
+    }
 
     private LiteProfile LiteProfileOf(VoxelBody body)
     {
         var grid = body.Grid;
-        var entry = _liteProfiles.GetValue(grid, g => new LiteShapeProfile(LiteProfile.Build(g, Fix.FromSingle(_tuning.VoxelSize),
-            body.BeamAxis, boneOnly: body.BeamAxis.HasValue)));
+        if (!_liteProfiles.TryGetValue(grid, out var entry))
+        {
+            entry = new LiteShapeProfile(LiteProfile.Build(grid, Fix.FromSingle(_tuning.VoxelSize),
+                body.BeamAxis, boneOnly: body.BeamAxis.HasValue));
+            _liteProfiles.Add(grid, entry);
+        }
+
         entry.Profile = entry.Profile.Refresh();
         return entry.Profile;
     }

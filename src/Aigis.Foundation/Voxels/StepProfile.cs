@@ -185,6 +185,12 @@ public static class StepProfile
         BlowStep,
         /// <summary>KernelBlow のうち、最後の後始末（衝撃・押し出し・面の下の潰し: <c>Finish</c>・<c>CrushBeneath</c>）。</summary>
         BlowFinish,
+        /// <summary>Lite の武器・部位の姿勢を集める時間。</summary>
+        LiteGather,
+        /// <summary>Lite の広域判定・掃引で接触候補を集める時間。</summary>
+        LiteFindContacts,
+        /// <summary>Lite の接触候補の整列・解決・反映。</summary>
+        LiteApplyContacts,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>
