@@ -2072,7 +2072,7 @@ public sealed partial class BoxingGame
 
     private void ResolveKicksCore()
     {
-        // （箱どうしの衝突は FilterKickPairs が歩の前に切ってある。）
+        // （箱どうしの衝突は FilterLimbPairs が歩の前に切ってある。）
         foreach (var attacker in Fighters)
         {
             if (attacker.Voxels is not { } own)
@@ -2117,56 +2117,6 @@ public sealed partial class BoxingGame
                         }
                     }
                 }
-            }
-        }
-    }
-
-    /// <summary>いま剛体の箱の衝突を切っている（蹴る脚の骨, 相手の部位）の組。</summary>
-    private readonly HashSet<(int Kicker, int Part)> _kickFiltered = [];
-
-    /// <summary>
-    /// 物理の 1 歩の前: 蹴っている脚の骨と相手の部位は、箱どうしでは当たらないようにする（武器・はめる物と同じ。箱は格子を囲む
-    /// 四角で、ボクセルの丸みより大きい。箱が先に止めると、ボクセルが重ならず接触（圧力のモデル）が起きない）。脚が蹴り終えたら戻す。
-    /// 当たった力は <see cref="VoxelContact.Resolve"/> の力積と <see cref="ApplyHit"/> の運動量の受け渡しが運ぶ。
-    /// </summary>
-    private void FilterKickPairs()
-    {
-        if (_kickFiltered.Count == 0 && !Fighters.Any(f => Hands.Any(f.IsKicking)))
-        {
-            return; // 蹴っている脚が無く、切った組も無い（毎歩の割り当てを避ける）
-        }
-
-        var wanted = new HashSet<(int, int)>();
-        foreach (var attacker in Fighters)
-        {
-            if (attacker.Voxels is not { } own)
-            {
-                continue;
-            }
-
-            foreach (var side in Hands.Where(attacker.IsKicking))
-            {
-                foreach (var kicker in own.Parts.Where(p => attacker.IsKickingBody(side, p.Body.BodyId)))
-                {
-                    foreach (var part in VoxelPartsOf(Fighters.Where(f => f != attacker)))
-                    {
-                        wanted.Add((kicker.Body.BodyId, part.Body.BodyId));
-                    }
-                }
-            }
-        }
-
-        foreach (var pair in _kickFiltered.Where(p => !wanted.Contains(p)).ToList())
-        {
-            _world.SetPairCollisionEnabled(pair.Kicker, pair.Part, true);
-            _kickFiltered.Remove(pair);
-        }
-
-        foreach (var pair in wanted)
-        {
-            if (_kickFiltered.Add(pair))
-            {
-                _world.SetPairCollisionEnabled(pair.Item1, pair.Item2, false);
             }
         }
     }
@@ -2304,52 +2254,6 @@ public sealed partial class BoxingGame
                         }
                     }
                 }
-            }
-        }
-    }
-
-    /// <summary>いま剛体の箱の衝突を切っている（肘を出している腕の骨, 相手の部位）の組。</summary>
-    private readonly HashSet<(int Striker, int Part)> _elbowFiltered = [];
-
-    /// <summary>物理の 1 歩の前: 肘を出している腕の骨と相手の部位は、箱どうしでは当たらないようにする（蹴りと同じ理由: 箱が先に止めるとボクセルの接触が起きない）。</summary>
-    private void FilterElbowPairs()
-    {
-        if (_elbowFiltered.Count == 0 && !AnyoneElbowing())
-        {
-            return;
-        }
-
-        var wanted = new HashSet<(int, int)>();
-        foreach (var attacker in Fighters)
-        {
-            if (attacker.Voxels is not { } own)
-            {
-                continue;
-            }
-
-            foreach (var side in Hands.Where(attacker.IsElbowing))
-            {
-                foreach (var striker in own.Parts.Where(p => attacker.IsElbowingBody(side, p.Body.BodyId)))
-                {
-                    foreach (var part in VoxelPartsOf(Fighters.Where(f => f != attacker)))
-                    {
-                        wanted.Add((striker.Body.BodyId, part.Body.BodyId));
-                    }
-                }
-            }
-        }
-
-        foreach (var pair in _elbowFiltered.Where(p => !wanted.Contains(p)).ToList())
-        {
-            _world.SetPairCollisionEnabled(pair.Striker, pair.Part, true);
-            _elbowFiltered.Remove(pair);
-        }
-
-        foreach (var pair in wanted)
-        {
-            if (_elbowFiltered.Add(pair))
-            {
-                _world.SetPairCollisionEnabled(pair.Item1, pair.Item2, false);
             }
         }
     }

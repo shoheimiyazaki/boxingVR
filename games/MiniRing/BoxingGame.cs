@@ -620,8 +620,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
         }
 
-        FilterKickPairs();
-        FilterElbowPairs();
+        FilterLimbPairs();
         StepProfile.End(StepProfile.Slot.ControlTail, tailStart);
         StepProfile.End(StepProfile.Slot.Control, controlStart);
         var preStart = StepProfile.Begin();
@@ -2081,8 +2080,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _hitCooldown.Clear();
         _kickCooldown.Clear();
         _elbowCooldown.Clear();
-        _elbowFiltered.Clear();
-        _kickFiltered.Clear(); // 世界ごと作り直すので、切った組も消える
+        ResetLimbPairFilters(); // 世界ごと作り直すので、切った組も消える
         // 試合の始め（入場してから最初のゴングまで）の間 IntroSeconds があれば、ゴングはその後（UpdateMatch）。
         InIntro = Rules is { IntroSeconds: > 0f };
         IntroLeft = InIntro ? Rules!.IntroSeconds : 0f;
