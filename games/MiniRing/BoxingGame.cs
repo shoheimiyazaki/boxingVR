@@ -2394,62 +2394,66 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// </summary>
     public ulong StateChecksum()
     {
-        var hash = 14695981039346656037UL;
-        void Add(float value)
-        {
-            var bits = (uint)BitConverter.SingleToInt32Bits(value);
-            for (var i = 0; i < 4; i++)
-            {
-                hash = (hash ^ ((bits >> (8 * i)) & 0xFF)) * 1099511628211UL;
-            }
-        }
+        var hash = new StateHash();
+        VisitState(ref hash);
+        return hash.Value;
+    }
 
+    /// <summary>
+    /// チェックサムに入る値を、順に名前（組・番号・欄）つきで <paramref name="sink"/> へ渡す（<see cref="StateChecksum"/> と statedump が同じ順で読む）。
+    /// 組と欄の名前は <see cref="StateFields"/>。体の番号は剛体の id、選手・顔は <c>_fighters</c> の順、手は武器ごとの通し番号。
+    /// </summary>
+    internal void VisitState<TSink>(ref TSink sink)
+        where TSink : struct, IStateSink
+    {
         foreach (var body in _world.SnapshotDynamics())
         {
-            Add(body.Position.X);
-            Add(body.Position.Y);
-            Add(body.Position.Z);
-            Add(body.Orientation.X);
-            Add(body.Orientation.Y);
-            Add(body.Orientation.Z);
-            Add(body.Orientation.W);
-            Add(body.LinearVelocity.X);
-            Add(body.LinearVelocity.Y);
-            Add(body.LinearVelocity.Z);
+            sink.Add(StateGroup.Body, body.Id, 0, body.Position.X);
+            sink.Add(StateGroup.Body, body.Id, 1, body.Position.Y);
+            sink.Add(StateGroup.Body, body.Id, 2, body.Position.Z);
+            sink.Add(StateGroup.Body, body.Id, 3, body.Orientation.X);
+            sink.Add(StateGroup.Body, body.Id, 4, body.Orientation.Y);
+            sink.Add(StateGroup.Body, body.Id, 5, body.Orientation.Z);
+            sink.Add(StateGroup.Body, body.Id, 6, body.Orientation.W);
+            sink.Add(StateGroup.Body, body.Id, 7, body.LinearVelocity.X);
+            sink.Add(StateGroup.Body, body.Id, 8, body.LinearVelocity.Y);
+            sink.Add(StateGroup.Body, body.Id, 9, body.LinearVelocity.Z);
         }
 
-        foreach (var fighter in _fighters)
+        for (var f = 0; f < _fighters.Length; f++)
         {
-            Add(fighter.Condition.TotalDamage);
-            Add(fighter.Condition.CleanHitsTaken);
-            Add(fighter.IsDead ? 1f : 0f);
-            Add((float)fighter.State);
+            var fighter = _fighters[f];
+            sink.Add(StateGroup.Fighter, f, 0, fighter.Condition.TotalDamage);
+            sink.Add(StateGroup.Fighter, f, 1, fighter.Condition.CleanHitsTaken);
+            sink.Add(StateGroup.Fighter, f, 2, fighter.IsDead ? 1f : 0f);
+            sink.Add(StateGroup.Fighter, f, 3, (float)fighter.State);
         }
 
         // 頭に重ねた顔の層（削れ・へこみ）。
-        foreach (var fighter in _fighters)
+        for (var f = 0; f < _fighters.Length; f++)
         {
-            if (fighter.Voxels?.Face is { } face)
+            if (_fighters[f].Voxels?.Face is { } face)
             {
-                Add(face.Body.Grid.FilledCount);
-                Add(face.Body.Grid.Version);
+                sink.Add(StateGroup.Face, f, 0, face.Body.Grid.FilledCount);
+                sink.Add(StateGroup.Face, f, 1, face.Body.Grid.Version);
             }
         }
 
         // 武器に重ねた手の格子（物 → 手の固定の順）。手が無ければ何も足さない（手の無い試合のチェックサムは変わらない）。
+        var hand = 0;
         foreach (var weapon in _weapons)
         {
             for (var i = 0; i < weapon.Hands.Count; i++)
             {
-                Add(weapon.Hands[i].Body.Grid.FilledCount);
-                Add(weapon.Hands[i].Body.Grid.Version);
+                sink.Add(StateGroup.WeaponHand, hand, 0, weapon.Hands[i].Body.Grid.FilledCount);
+                sink.Add(StateGroup.WeaponHand, hand, 1, weapon.Hands[i].Body.Grid.Version);
+                hand++;
             }
         }
 
-        Add(PlayerWins);
-        Add(CpuWins);
-        Add(_round);
-        return hash;
+        sink.Add(StateGroup.Match, 0, 0, PlayerWins);
+        sink.Add(StateGroup.Match, 0, 1, CpuWins);
+        sink.Add(StateGroup.Match, 0, 2, _round);
     }
 
     public void Dispose() => _world.Dispose();
