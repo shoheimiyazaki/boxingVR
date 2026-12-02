@@ -272,7 +272,7 @@ public sealed class LocomotionBodyTests
 
                 var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
                 var yaw = MathF.Atan2(forward.X, forward.Z);
-                if (t < 1.9f)
+                if (t < 1f)
                 {
                     reference = yaw;
                 }
