@@ -132,6 +132,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | `docs/ORGS.md` | 3 団体（WVC・VFC・IVF）の決まり・出場の条件・階級と計量・王座とランキングの比べと、記録（`Orgs/standings/`）・道具（`weighin`・`rankings`・`title`）。IVF = 階級制のボクシング団体（3 ノックダウン制） |
 | `docs/MEDIA.md` | 動画・リプレイの保管（`media/<世代>/`、git の外）の索引と、世代の区切り方 |
 | `docs/EXCITEMENT.md` | 試合の面白さの測り方: 見どころ（打ち合い・紙一重・カウンター・ダウン・骨折…の物理の定義）・観客の見込みの驚きとはらはら（ドラマ）・慣れのある興奮の曲線（緩急）・テストの床 |
+| `docs/BALANCE_LEDGER.md` | 釣り合いの帳簿（`balance`）: 重心の動きを床（足ごと）・外から足す近道（出どころの名前つき）・当たりに分け、要る作用点と支え・脚の関節のモーメントで、立つ・歩く体の力学のどこを直すかを決める |
 | `docs/MOTION_WORDS.md` | 動きのたとえ（万歳・腰から折る・U 字・軌道面・鉄棒をくぐる…）と測れる量の辞書。motioncard の言葉の説明と同じ定義 |
 | `docs/ROSTER_REPORT.md` | 名簿の総当たり（組ごとの勝率と区間）・技ごとの間合いとダメージ・得意 / 不得意の距離を測り、ゲームの画像入りのレポート（Data 型の Artifact）にする手順・定義・考察の書き方（道具は `tools/roster-report/`） |
 
@@ -154,6 +155,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 7. **目で見る**: 見た目・動きに関わる変更は、visual テスト（`.visualcheck/*.png`）か動画を作って**自分で中身を見てから**完了と言う。PNG があること・動画ができたことは正しさの証明ではない。動画は `py -3 tools/sheet.py <動画.mp4> [out.png] [--count 12] [--times 3.2,4.0]` で時刻入りのコマを格子に並べた 1 枚にして読む。
 8. **文書**: 仕組みを変えたら該当の `docs/*.md`（と `docs/GUIDE.html` の該当節）を直す。ボットや技を磨いたら `docs/BOT_PDCA.md` に、仮説 → 測った結果 → 採否を書き、生の記録を `docs/arena/` に残す。採否の比べ直し（使わなかった種・`PairedEvaluation.Confirm`）の結果は `docs/arena/confirm.jsonl` に 1 行の JSON で残る（新しい比べ直しの道具は `ConfirmLog.Append` を呼ぶ）。
 9. **コードレビュー**: 書いたら別の目（レビュー用のエージェント）で見る。指摘は直すか、直さない理由を言う。
+10. **体の支えと動きの力学を変えるとき**（脚のサーボ・関節の強さ・外から足す近道・釣り合いの傾き・足の運び・関節の限界・IK）: 変える**前と後**に `balance`（と bout なら `motionaudit`）を同じ引数で撮り、`balancecard.py --compare` の表を報告に貼る。手順と症状ごとの道具は diagnose-body スキル（`.claude/skills/diagnose-body/SKILL.md`）。
 
 ## 5. 確かめ方（道具）
 
@@ -169,6 +171,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | ドリル | `attacklab`・`finishlab`・`karatelab`・`drill`・`basics`・`formlab`・`guardlab`（引数は docs/TOOLS.md） |
 | 試合の動画 | `... video --red champion --blue swarmer --seconds 40 --out docs/video/<名前>.mp4`（ffmpeg が要る） |
 | 動きを 1 枚で見る・おかしな瞬間を探す | `... motioncard --scene jab\|sword --form kesa\|kick\|claw\|bout --out media_tmp/motion/<名前>`・`... motionaudit --replay x.mrrep`（3 面の残像と軌跡・時系列・動きの言葉 `docs/MOTION_WORDS.md`・引っかかり / 隙間 / 滑り / 震えの一覧。`docs/plans/MOTION_TOOLS_PLAN.md`） |
+| 立つ・歩く体の力の釣り合い（誰が体重を持つか・足だけで出せる動きか・関節のモーメント） | `... balance --scene stand\|walk\|push\|bout --out media_tmp/balance/<名前>`、絵は `py -3 tools/balancecard.py media_tmp/balance/<名前>.balance.json`（`docs/BALANCE_LEDGER.md`） |
 | 動きの並べ比べ・人の幅 | `... motioncard --scene sword --char jin --form shomen --tune textbook\|trained --card no --out media_tmp/motion/<名前>` を 2〜3 本撮って `py -3 tools/motioncard.py --compare a.motion.json,b.motion.json --labels 教科書,教育`。人の幅は `... motionhuman`。動画（`video`・`imitate`）の左下に撮った物（コマンド・種・版）が焼き込まれる |
 | 動画を 1 枚で見る | `py -3 tools/sheet.py docs/video/<名前>.mp4 --count 12`（`<名前>.sheet.png`。区間は `--from/--to`、決まった時刻は `--times`） |
 

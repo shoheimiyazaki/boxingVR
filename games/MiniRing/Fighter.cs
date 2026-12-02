@@ -3165,6 +3165,9 @@ public sealed partial class Fighter
     /// <summary>腿の体の番号（調べもの・テスト用）。</summary>
     internal int ThighBody(Hand leg) => _legParts[(int)leg].Thigh;
 
+    /// <summary>すねの体の番号（調べもの用: 釣り合いの帳簿が脚の関節を通る力を足から順に数える）。</summary>
+    internal int ShinBody(Hand leg) => _legParts[(int)leg].Shin;
+
     /// <summary>股の中心（腿が回る点）。</summary>
     public Vector3 HipPosition(Hand leg)
     {

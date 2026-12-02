@@ -851,6 +851,12 @@ public sealed partial class PhysicsWorld
         var body = _simulation.Bodies[new BodyHandle(id)];
         body.Pose.Position = position;
         body.Pose.Orientation = Quaternion.Normalize(orientation);
+        if (ImpulseLog is { } log)
+        {
+            // Clearing the velocity is a momentum change (the inertia is taken at the new orientation).
+            log.Add(id, -body.Velocity.Linear * mass, WorldInertiaTimes(body, -body.Velocity.Angular), "SetDynamicPose", StepCount);
+        }
+
         body.Velocity.Linear = Vector3.Zero;
         body.Velocity.Angular = Vector3.Zero;
         body.Awake = true;
@@ -946,6 +952,7 @@ public sealed partial class PhysicsWorld
         }
 
         var body = _simulation.Bodies[new BodyHandle(id)];
+        ImpulseLog?.Add(id, (velocity - body.Velocity.Linear) * mass, Vector3.Zero, "SetLinearVelocity", StepCount);
         body.Velocity.Linear = velocity;
         body.Awake = true;
     }
@@ -970,6 +977,11 @@ public sealed partial class PhysicsWorld
         }
 
         var body = _simulation.Bodies[new BodyHandle(id)];
+        if (ImpulseLog is { } log)
+        {
+            log.Add(id, Vector3.Zero, WorldInertiaTimes(body, angular - body.Velocity.Angular), "SetAngularVelocity", StepCount);
+        }
+
         body.Velocity.Angular = angular;
         body.Awake = true;
     }
@@ -994,6 +1006,7 @@ public sealed partial class PhysicsWorld
         }
 
         var body = _simulation.Bodies[new BodyHandle(id)];
+        ImpulseLog?.Add(id, Vector3.Zero, angularImpulse, "ApplyAngularImpulse", StepCount);
         body.ApplyAngularImpulse(angularImpulse);
         body.Awake = true;
     }
@@ -1019,6 +1032,7 @@ public sealed partial class PhysicsWorld
         }
 
         var body = _simulation.Bodies[new BodyHandle(id)];
+        ImpulseLog?.Add(id, impulse, Vector3.Zero, "ApplyLinearImpulse", StepCount);
         body.ApplyLinearImpulse(impulse);
         body.Awake = true;
     }
