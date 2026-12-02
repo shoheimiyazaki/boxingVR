@@ -212,6 +212,44 @@ public sealed class LocomotionBodyTests
         Assert.IsLessThan(baseline.DiffMean * 0.5f, after.DiffMean, "at least twice as close as without the projection and the force limit");
     }
 
+    /// <summary>
+    /// P3b: 体重を前足へ移して保ち、後ろ足へ移して保ち、前足へ戻す（置き場 0.25 ↔ 0.75、移る 0.5 秒・保つ 1.5 秒）。足ごとの荷重の割合が目標へ向かい、
+    /// 前足から後ろ足への移りまで立っている。足首のロール・前後の剛さ（P3b の 1・3 回目）と、力のずれの修正（2 回目）の合わせ。測りは「荷重の割合」（物理量）。
+    /// 最後の前足へ戻る区間は、姿勢の固さの隣（3 Hz・8 Hz）で 7〜8 秒に倒れるので、見ない。
+    /// </summary>
+    [TestMethod]
+    public void P3b_WeightMovesFromOneFootToTheOtherAndTheBodyKeepsStanding()
+    {
+        static float? Program(float t)
+        {
+            if (t < 2f)
+            {
+                return null;
+            }
+
+            float Between(float a, float b, float start) => a + ((b - a) * Smooth(Math.Clamp((t - start) / 0.5f, 0f, 1f)));
+            return t < 4f ? Between(0.5f, 0.25f, 2f) : t < 6f ? Between(0.25f, 0.75f, 4f) : Between(0.75f, 0.25f, 6f);
+        }
+
+        var samples = new List<(float Time, float Share)>();
+        var outcome = LocomotionLayerHarness.RunStand(FighterTuning.LocomotionStand, 6.4f, shift: Program, observe: (t, cpu, _) =>
+        {
+            if (t > 2f && cpu.State == FighterState.Standing)
+            {
+                var s = MiniRing.Locomotion.LocomotionState.Measure(cpu, BoxingGame.RingSurfaceHeight, MiniRing.Locomotion.LocomotionParameters.Default);
+                var sum = s.FootLoad[0] + s.FootLoad[1];
+                if (sum > 1e-6f)
+                {
+                    samples.Add((t, s.FootLoad[0] / sum));
+                }
+            }
+        });
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), "the body keeps standing through the move to the rear foot");
+        double Mean(float from, float to) => samples.Where(x => x.Time >= from && x.Time < to).Average(x => (double)x.Share);
+        Assert.IsGreaterThan(0.65, Mean(3f, 4f), "weight on the front foot while it is the target (0.75)");
+        Assert.IsLessThan(0.45, Mean(5.2f, 6f), "weight on the rear foot while it is the target (foot 0 share 0.25)");
+    }
+
     private static float Smooth(float x) => x * x * x * (10f + (x * ((6f * x) - 15f)));
 
     /// <summary>

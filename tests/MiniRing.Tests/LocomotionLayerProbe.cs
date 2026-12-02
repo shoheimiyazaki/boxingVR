@@ -20,7 +20,7 @@ public sealed class LocomotionLayerProbe
 
     private static FighterTuning WithPosture(float hz) => FighterTuning.LocomotionStand with
     {
-        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), AnklePitchStiffness = EnvF("LAYER_PITCH", 0f), PostureNullSpace = EnvF("LAYER_NULL", 0f) > 0f, HeightForceLimit = EnvF("LAYER_FMAX", 0f), AnkleRollStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.AnkleRollStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
+        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), AnklePitchStiffness = EnvF("LAYER_PITCH", FighterTuning.LocomotionStand.Locomotion!.AnklePitchStiffness), PostureNullSpace = EnvF("LAYER_NULL", 1f) > 0f, HeightForceLimit = EnvF("LAYER_FMAX", FighterTuning.LocomotionStand.Locomotion!.HeightForceLimit), AnkleRollStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.AnkleRollStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
     };
 
     /// <summary>体重の置き場の目標の時間変化（最小躍度）: 2 秒まで落ち着き、前足へ → 保つ → 後ろ足へ → 保つ → 前足へ。移る時間は <paramref name="move"/> 秒。</summary>
