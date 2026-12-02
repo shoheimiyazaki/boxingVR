@@ -15,7 +15,7 @@ internal static class StateDumpCommand
 {
     private const float Dt = 1f / 240f;
 
-    public static readonly string[] OptionNames = ["scene", "red", "blue", "seed", "seconds", "replay", "every", "full-from", "full-to", "out"];
+    public static readonly string[] OptionNames = ["scene", "red", "blue", "seed", "seconds", "replay", "every", "full-from", "full-to", "out", BalanceStage.OptionName];
 
     public static int Run(Options o)
     {
@@ -66,7 +66,7 @@ internal static class StateDumpCommand
         {
             var red = BotCatalog.Style(o.Get("red") ?? "champion");
             var corners = BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red };
-            return new BoxingGame(seed: seed, corners: corners.StartingAtCorners());
+            return new BoxingGame(seed: seed, corners: BalanceStage.Apply(corners.StartingAtCorners(), o));
         }
 
         return scene is "fist" or "katana" or "vfc2" or "royale"
