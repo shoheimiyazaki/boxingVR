@@ -15,7 +15,7 @@ namespace MiniRing;
 /// <param name="Ball">母指球（つま先の蝶番）。</param>
 public readonly record struct LegChainInfo(int Foot, int Pelvis, int Thigh, int Shin, int Heel, int Toe, Vector3 Hip, Vector3 Knee, Vector3 Ankle, Vector3 Ball);
 
-/// <summary>脚 1 本の関節ごとのトルクの上限 [N·m]（筋の断面 × てこ × 脚の強さ × 活力。傷・疲れ・張りで下がる）。</summary>
+/// <summary>脚 1 本の関節ごとのトルクの上限 [N·m]（筋の断面 × てこ × 脚の強さ × 活力。傷・活力で下がる。張り（Tone）と酸素の予算はまだ入れていない: P3）。</summary>
 /// <param name="Foot">0 = 前足、1 = 後ろ足。</param>
 /// <param name="Hip">股。</param>
 /// <param name="Knee">膝。</param>
@@ -40,6 +40,11 @@ public sealed partial class Fighter
     /// </summary>
     internal void ApplyJointTorque(int parent, int child, Vector3 torque, float dt)
     {
+        if (!float.IsFinite(torque.X + torque.Y + torque.Z) || !float.IsFinite(dt))
+        {
+            throw new ArgumentException("関節トルクと刻みは有限の値。", nameof(torque));
+        }
+
         if (torque.LengthSquared() <= 0f || dt <= 0f || !Attached(child, parent))
         {
             return;

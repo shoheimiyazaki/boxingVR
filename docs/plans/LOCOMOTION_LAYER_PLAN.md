@@ -316,3 +316,14 @@ P1 と P2 は新しいファイルだけで物理を変えないので、P0 と�
 
 結論: **P0b は指定の形では通らない**。ただし失敗の理由は、床の力の伝わり（ソルバー・関節の固さ）でなく、足裏の向きと胴の向きを保つ制御の不足と読める（外の力 0% で約 2.5〜3 秒立ち、床の力は体重に釣り合っている）。P3a は足裏の向きの PD（つま先立ち・かかと浮きを含む）と胴の向きの経路を最初から入れて、その上で P0b の 4 秒を測り直す前提で進める。**P3a へ進む前に、この結果の受け取り方（逃げ道: 反復の数を測る・足裏の向きを先に入れる）を確認したい**。
 
+
+#### 別の目（コードレビュー）の指摘と、残したこと（P0〜P2）
+
+直した: ①`ApplyJointTorque` のテストが、トルクが掛からなくても通る式だった（子の角運動量が `トルク × 時間` 増え、親が同じだけ減ることを確かめる形へ。非有限は境界で弾く）、②`StandingCmp` の許容が期待値より大きく無限大の k でも通った（2% へ）、③`Advance` が `TouchdownCapture` と同じ式で自己比較だった（ルンゲ・クッタの数値積分へ）、④脛の確かめに対照（外さないと脛が荷重を受ける）を足した、⑤`LocomotionBodyTests` に `slow`、⑥配りの速さの判定は 12 並びで揺れるので桁だけ（Release 1 ms・Debug 5 ms。実測は出力）、⑦`WrenchSolution.NnlsConverged` を足して収束を落とさない、⑧注釈: `JointLimit.Bias` の符号（τ = +Σ(p−j)×f + Bias。重さのモーメントはそのまま足す）、`BodyLoad`・`FootLoad` は力積 [N·s]、`HeightTarget` は床基準、足裏の点は人型の二足だけ、トルクの上限に張り（Tone）・酸素の予算はまだ入っていない、⑨`balance --scene march` が往復せず左へ流れていた（`|波|` を符号へ）。
+
+残す（P3 以降）:
+- `ControlHook` は記録に残らない: 層を有効にした試合は、再生でビット単位に再現できない（CLAUDE.md §1.6）。P6 の前に、層の設定を `FighterTuning`（記録の頭に入る）へ移し、`ControlHook` を層の呼び出しに置き換える。新しい調整値 4 つは `ReplayRecorder` が `Tuning` を JSON で記録するので、記録の頭に出る（古い記録は欠けた欄が既定値になるだけで読める。tower32 の `ReplayTests` は通る）。
+- `ShinClearsFloor` は脛だけでなく、床以外の静的な物（ポスト・部屋）も抜ける（`kinematics: false` で上書きしている）。DEBT に追記した。
+- `LocomotionParameters.Default`（0.35 m・8 mm・0.5）と床の法線の閾値 0.5 は `FighterTuning` の外にある（CLAUDE.md §4.2）。P3a で層の設定へ移し、`PhysicsWorld.FloorNormalMinUp`（cos 45°）と揃える。
+- 有効集合の使い回し（配りの速さを 10 µs 未満へ）・`NonNegativeLeastSquares` の入力の有限性の検証・`NearestInside` の時計回りの入力は未対応。
+- `LocomotionState.Measure` の角運動量・速度の単体テスト、三角形や細い凸包の `Inset` のテストは未追加。

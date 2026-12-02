@@ -283,7 +283,7 @@ internal static class BalanceCommand
             forward = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.UnitZ;
             var left = Vector3.Cross(Vector3.UnitY, forward);
             var wave = _time < 1f ? 0f : MathF.Sin(2f * MathF.PI * (_time - 1f) / period);
-            return command with { MoveWorld = left * (amplitude * wave * (sway ? 1f : MathF.Sign(wave))) };
+            return command with { MoveWorld = left * (amplitude * (sway ? wave : MathF.Sign(wave))) };
         }
     }
 
@@ -306,7 +306,7 @@ internal static class BalanceCommand
             }
 
             var leg = sense.SelfLeg(Hand.Right);
-            // 立つときの足首: 股の真下へ、腿とすねの長さぶり。そこから腕の長さの 25% 持ち上げる。
+            // 立つときの足首: 股の真下へ、腿とすねの長さぶり。そこから腕の長さの 70% 持ち上げる。
             var stand = leg.Hip + new Vector3(leg.RestKnee.X, -(leg.Thigh + leg.Shin) * 0.97f, 0f);
             var target = stand + new Vector3(0f, 0.7f * sense.ArmReach, 0f);
             return command with { RightLeg = new LegCommand(target) };

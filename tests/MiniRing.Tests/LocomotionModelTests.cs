@@ -13,25 +13,29 @@ public sealed class LocomotionModelTests
 {
     private const float G = 9.81f;
 
-    /// <summary>線形倒立振子を厳密に 1 歩（dt）進める: p 一定のとき、ξ は p + (ξ − p)e^{ω dt}、c は ċ = ω(ξ − c) の解。</summary>
+    /// <summary>
+    /// 線形倒立振子の捕捉点を、4 次のルンゲ・クッタで数値に進める（p 一定。ξ̇ = ω(ξ − p)）。<see cref="Dcm.TouchdownCapture"/> の閉じた式とは独立な計算（式の確かめに使う）。
+    /// 重心は ċ = ω(ξ − c) を同じ刻みで積分する。
+    /// </summary>
     private static (Vector2 Com, Vector2 Capture) Advance(Vector2 com, Vector2 xi, Vector2 p, float omega, float dt)
     {
-        var xiNext = p + ((xi - p) * MathF.Exp(omega * dt));
-        // c' = ω(ξ − c): ξ(t) = p + (ξ0 − p)e^{ωt} を入れて解くと、c(t) = ξ(t)/2 + p/2 + (c0 − (ξ0 + p)/2) e^{−ωt}（ξ − p の項は e^{ωt}/2）。
-        // 簡単に、細かい刻みで積分する（1 刻み 0.1 ms）。
-        const int sub = 20;
+        const int sub = 40;
         var h = dt / sub;
         var c = com;
         var x = xi;
+        Vector2 Dx(Vector2 v) => omega * (v - p);
         for (var i = 0; i < sub; i++)
         {
-            // 厳密解の半歩の中点で c を更新（c は ξ の滑らかな追従）。
-            var xMid = p + ((x - p) * MathF.Exp(omega * h * 0.5f));
-            c += omega * (xMid - c) * h;
-            x = p + ((x - p) * MathF.Exp(omega * h));
+            var k1 = Dx(x);
+            var k2 = Dx(x + (0.5f * h * k1));
+            var k3 = Dx(x + (0.5f * h * k2));
+            var k4 = Dx(x + (h * k3));
+            var next = x + (h / 6f * (k1 + (2f * k2) + (2f * k3) + k4));
+            c += omega * (0.5f * (x + next) - c) * h;
+            x = next;
         }
 
-        return (c, xiNext);
+        return (c, x);
     }
 
     [TestMethod]
@@ -77,8 +81,8 @@ public sealed class LocomotionModelTests
             (com, xi) = Advance(com, xi, p, omega, dt);
         }
 
-        // 0.5 秒で e^{−k·0.5} = e^{−2.5} ≈ 0.082 へ。積分の離散化の分だけ余裕を持つ。
-        Assert.AreEqual(initial * MathF.Exp(-k * 0.5f), (xi - xiRef).Length(), 0.15f * initial);
+        // 0.5 秒で e^{−k·0.5} = e^{−2.5} ≈ 0.082 へ（CMP は 2 ms ごとに置き直す: 離散化の分だけ 2% の余裕）。
+        Assert.AreEqual(initial * MathF.Exp(-k * 0.5f), (xi - xiRef).Length(), 0.02f * initial);
     }
 
     [TestMethod]

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace MiniRing.Locomotion;
 
 /// <summary>状態の測り（<see cref="LocomotionState.Measure"/>）の名目の定数。値と根拠は <c>FighterTuning</c> へ移すまで、ここに注釈で置く。</summary>
-/// <param name="HeightTarget">重心の高さの目標（足裏から）[m]。null なら、いまの重心の高さ（床から）を使う。ω の名目の高さ z_0 の元（<see cref="LocomotionState.Omega"/>）。</param>
+/// <param name="HeightTarget">重心の高さの目標（床から）[m]。測りは、これから着いている足裏の高さ（荷重で重みをつけた平均）を引いて名目の高さにする。null なら、いまの重心の高さ（床から）を使う。ω の名目の高さ z_0 の元（<see cref="LocomotionState.Omega"/>）。</param>
 /// <param name="MinNominalHeight">名目の高さの下限 [m]（深くしゃがんだとき ω が大きくなりすぎない。脚の長さの割合で決める値を渡す）。</param>
 /// <param name="GroundTolerance">足裏の点が着いていると数える床からの高さ [m]。接触の点の位置の不確かさ（足の箱の角の丸め・食い込み）から決める。</param>
 /// <param name="CopMarginRatio">押せる範囲 = 支えの多角形を、この割合 × 足の箱の幅（半分）だけ内側へ縮めたもの。圧力中心を縁いっぱいに置くと足が転がるので、箱の角の丸めと接触の位置の不確かさだけ余裕を取る。</param>
@@ -50,10 +50,10 @@ public sealed class LocomotionState
     /// <summary>各点が着いているか（高さが <see cref="LocomotionParameters.GroundTolerance"/> 以内で、その体が床の接触を受けている）。</summary>
     public required IReadOnlyList<bool> Grounded { get; init; }
 
-    /// <summary>体（剛体）ごとの、直前の物理の歩で床から受けた垂直抗力 [N]。</summary>
+    /// <summary>体（剛体）ごとの、直前の物理の歩で床から受けた垂直抗力の<b>力積</b> [N·s]（ソルバーの 1 歩ぶん。力は ÷ 刻み。下位ステップ 1 の前提: 下位ステップが 2 以上だと 1 歩の最後の下位ステップの値）。</summary>
     public required IReadOnlyDictionary<int, float> BodyLoad { get; init; }
 
-    /// <summary>足ごとの床からの垂直抗力 [N]（0 = 前足）。</summary>
+    /// <summary>足ごとの床からの垂直抗力の力積 [N·s]（<see cref="BodyLoad"/> と同じ。0 = 前足）。</summary>
     public required float[] FootLoad { get; init; }
 
     /// <summary>支えの多角形（着いている点の凸包。XZ、反時計回り）。</summary>
@@ -68,7 +68,7 @@ public sealed class LocomotionState
     public Vector2 ComXZ => new(Com.X, Com.Z);
 
     /// <summary>
-    /// <paramref name="fighter"/> のいまの状態を測る。<paramref name="floorY"/> は床（静的な面）の高さ。
+    /// <paramref name="fighter"/> のいまの状態を測る（人型の二足の体だけ: 足裏の点はつま先が尖らない足の箱から作る。四足は対象外）。<paramref name="floorY"/> は床（静的な面）の高さ。
     /// 着いている印は、各点の床からの高さ ≤ 許容 かつ、その剛体が直前の歩で床から垂直抗力を受けた、の両方（浮いた角へ力を配ると足が転がるだけ）。
     /// </summary>
     internal static LocomotionState Measure(Fighter fighter, float floorY, in LocomotionParameters parameters)

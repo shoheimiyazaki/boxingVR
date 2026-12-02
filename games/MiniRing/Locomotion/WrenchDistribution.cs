@@ -21,7 +21,7 @@ public readonly record struct Wrench(Vector3 Force, Vector3 Torque);
 /// <param name="Position">関節の位置 [m]。</param>
 /// <param name="Axis">関節の軸（トルクを測る向き。内部で正規化する）。零ベクトルは不可。</param>
 /// <param name="TauMax">出せるトルクの上限 [N·m]（疲れ・傷・張りで下がった値）。0 以上。</param>
-/// <param name="Bias">床の力以外から関節に掛かるトルク [N·m]（τ の式の定数項）。</param>
+/// <param name="Bias">床の力以外から関節に掛かるトルク [N·m]（τ の式の定数項）。τ = +Σ(p − 関節)×f + Bias の向きで測るので、先の部位の重さのモーメント Σ(c − 関節)×m g をそのまま足す（計画 §3.8 の τ_on_child = −[…] とは逆向き。上限は |τ| なので対称）。</param>
 public readonly record struct JointLimit(Vector3 Position, Vector3 Axis, float TauMax, float Bias);
 
 /// <summary>1 回の配りの結果の要約（点ごとの力・飽和した関節・関節トルクは呼び出し側が渡した書き先に入る）。</summary>
@@ -31,7 +31,8 @@ public readonly record struct JointLimit(Vector3 Position, Vector3 Axis, float T
 /// <param name="SaturatedCount">上限に張り付いた（または最後まで超えた）関節の数。</param>
 /// <param name="LimitsSatisfied">最後の答えで、すべての関節が上限を（相対 1e-3 の許容で）守っているか。外側の回数で守りきれなかったら false。</param>
 /// <param name="NnlsIterations">非負最小二乗の外側の反復の合計。</param>
-public readonly record struct WrenchSolution(Wrench Achieved, Wrench Residual, int OuterPasses, int SaturatedCount, bool LimitsSatisfied, int NnlsIterations);
+/// <param name="NnlsConverged">非負最小二乗がすべての解き直しで最適性の条件に達して終わったか（false なら反復の上限で打ち切られた答え。実行可能だが最適とは限らない）。</param>
+public readonly record struct WrenchSolution(Wrench Achieved, Wrench Residual, int OuterPasses, int SaturatedCount, bool LimitsSatisfied, int NnlsIterations, bool NnlsConverged = true);
 
 /// <summary>配りの結果（確保を伴う手軽な版）。</summary>
 /// <param name="Forces">点ごとの力 [N]（入力の点と同じ順）。</param>
@@ -179,6 +180,7 @@ public sealed class WrenchDistribution
         var atb = _nnls.Atb;
         var passes = 0;
         var iterations = 0;
+        var converged = true;
         var w2 = _limitWeight * _limitWeight;
         var x = _x.AsSpan(0, n);
         while (true)
@@ -215,6 +217,7 @@ public sealed class WrenchDistribution
             var outcome = NonNegativeLeastSquares.SolveNormal(ata.AsSpan(0, n * n), atb.AsSpan(0, n), n, x, _nnls);
             passes++;
             iterations += outcome.Iterations;
+            converged &= outcome.Converged;
 
             // 上限の確認: まだ行を足していない関節が超えていたら、超えた側の上限へ引く行を足す。
             var anyNew = false;
@@ -242,7 +245,7 @@ public sealed class WrenchDistribution
             }
         }
 
-        return Finish(points, about, target, limits, forces, saturated, jointTorques, passes, iterations, wl);
+        return Finish(points, about, target, limits, forces, saturated, jointTorques, passes, iterations, wl, converged);
     }
 
     private WrenchSolution Finish(
@@ -255,7 +258,8 @@ public sealed class WrenchDistribution
         Span<float> jointTorques,
         int passes,
         int iterations,
-        double wl)
+        double wl,
+        bool converged)
     {
         var np = points.Length;
         var nj = limits.Length;
@@ -316,7 +320,7 @@ public sealed class WrenchDistribution
             }
         }
 
-        return new WrenchSolution(achieved, residual, passes, saturatedCount, satisfied, iterations);
+        return new WrenchSolution(achieved, residual, passes, saturatedCount, satisfied, iterations, converged);
     }
 
     /// <summary>辺のベクトル・正規化した力とモーメントの列・関節トルクの係数を組む。</summary>

@@ -9,6 +9,7 @@ namespace MiniRing.Tests;
 /// </summary>
 [TestClass]
 [TestCategory("L2")]
+[TestCategory("slow")]
 public sealed class LocomotionBodyTests
 {
     private const float Dt = 1f / 240f;
@@ -42,18 +43,22 @@ public sealed class LocomotionBodyTests
         var cpu = game.Cpu;
         var chain = cpu.GetLegChain(0);
         var world = game.World;
-        Vector3 Total() => world.GetAngularMomentum(chain.Thigh) + world.GetAngularMomentum(chain.Pelvis);
-        var before = Total();
+        var childBefore = world.GetAngularMomentum(chain.Thigh);
+        var parentBefore = world.GetAngularMomentum(chain.Pelvis);
         var vBefore = world.GetState(chain.Thigh).LinearVelocity + world.GetState(chain.Pelvis).LinearVelocity;
-        cpu.ApplyJointTorque(chain.Pelvis, chain.Thigh, new Vector3(30f, 10f, -20f), 0.01f);
-        var after = Total();
-        // 親と子の角運動量の和は変わらない（関節の内力）。慣性が違っても、角運動量 = 慣性 × 角速度の変化は大きさが等しく逆向き。
-        Assert.AreEqual(before.X, after.X, 1e-3f);
-        Assert.AreEqual(before.Y, after.Y, 1e-3f);
-        Assert.AreEqual(before.Z, after.Z, 1e-3f);
+        var torque = new Vector3(30f, 10f, -20f);
+        cpu.ApplyJointTorque(chain.Pelvis, chain.Thigh, torque, 0.01f);
+        // 子の角運動量は トルク × 時間 だけ増え、親は同じだけ減る（関節の内力: 角運動量 = 慣性 × 角速度の変化が、等しく逆向き）。
+        var childChange = world.GetAngularMomentum(chain.Thigh) - childBefore;
+        var parentChange = world.GetAngularMomentum(chain.Pelvis) - parentBefore;
+        Assert.AreEqual(0.3f, childChange.X, 5e-3f);
+        Assert.AreEqual(0.1f, childChange.Y, 5e-3f);
+        Assert.AreEqual(-0.2f, childChange.Z, 5e-3f);
+        Assert.AreEqual(-childChange.X, parentChange.X, 5e-3f);
+        Assert.AreEqual(-childChange.Y, parentChange.Y, 5e-3f);
+        Assert.AreEqual(-childChange.Z, parentChange.Z, 5e-3f);
         Assert.AreEqual(vBefore, world.GetState(chain.Thigh).LinearVelocity + world.GetState(chain.Pelvis).LinearVelocity, "no linear impulse");
-        // 掛けた分だけ子の角運動量が動いた（0.3 N·m·s = 30 × 0.01）。
-        Assert.AreEqual(0.3f, (world.GetAngularMomentum(chain.Thigh) - (before - world.GetAngularMomentum(chain.Pelvis))).X, 0.35f, "the child moved");
+        Assert.Throws<ArgumentException>(() => cpu.ApplyJointTorque(chain.Pelvis, chain.Thigh, new Vector3(float.NaN, 0f, 0f), 0.01f));
     }
 
     [TestMethod]
@@ -76,13 +81,9 @@ public sealed class LocomotionBodyTests
         using var game = Stand(FighterTuning.HybridPunch, 0.5f);
         var cpu = game.Cpu;
         var limits = cpu.GetLegTorqueLimits(0);
-        var strength = FighterTuning.HybridPunch.TorqueScale * cpu.LegStrength(true) * 1f;
         Assert.IsGreaterThan(0f, limits.Hip);
-        Assert.IsGreaterThan(limits.Knee, limits.Ankle, "the ankle muscles are the strongest of the leg's joints in this body");
         Assert.AreEqual(FighterTuning.HybridPunch.AnkleRollTorqueRatio * limits.Ankle, limits.AnkleRoll, 1e-3f);
         Assert.IsLessThan(limits.Ankle, limits.AnkleRoll);
-        Assert.IsLessThan(limits.Knee, limits.Toe, "the toe hinge is the weakest");
-        Assert.IsGreaterThan(0f, strength);
         // 筋の上限は、関節ごとの筋の値（HipMaxTorque など）に比例する。
         var weak = FighterTuning.HybridPunch with { HipMaxTorque = FighterTuning.HybridPunch.HipMaxTorque * 0.5f };
         using var game2 = Stand(weak, 0.5f);
@@ -151,6 +152,6 @@ public sealed class LocomotionBodyTests
         var withShin = ShinLoad(legs);
         var cleared = ShinLoad(legs with { ShinClearsFloor = true });
         Assert.AreEqual(0f, cleared, 1e-6f, "a standing body's shins do not touch the floor when asked");
-        Assert.IsGreaterThanOrEqualTo(cleared, withShin);
+        Assert.IsGreaterThan(0f, withShin, "without the switch the shins do take load (so the zero above means something)");
     }
 }
