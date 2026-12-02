@@ -10,7 +10,8 @@ namespace MiniRing.Arena;
 
 /// <summary>
 /// 物理の 1 フレーム（<c>game.Step(1/60)</c> = 240 Hz の 4 歩）の時間を処理ごとに測る（docs/PERFORMANCE.md）。
-/// 場面: <c>fist</c>（素手 2 人の基準）・<c>katana</c>（刀どうし、SwordBot）・<c>vfc2</c>（VFC の武器戦 2 人、jin 対 konrad）・<c>royale</c>（6 人）・<c>royale16</c>（16 人）。
+/// 場面: <c>fist</c>（素手 2 人の基準）・<c>katana</c>（刀どうし、SwordBot）・<c>vfc2</c>（VFC の武器戦 2 人、jin 対 konrad）・
+/// <c>royale4</c>・<c>royale</c>（6 人）・<c>royale8</c>・<c>royale16</c>。
 /// 測る走りの前に、計測を切った同じ試合を回して最終チェックサムを比べる（計測が結果に響かないこと、§1.6）。<c>--render</c> で描画の CPU の詰め（<c>BoxingRenderer.Fill</c>・<c>FillVoxels</c>）も測る。
 /// </summary>
 internal static class PerfCommand
@@ -238,9 +239,11 @@ internal static class PerfCommand
             PlayerTwoHanded = true, CpuTwoHanded = true,
         }),
         "vfc2" => Vfc(seed, ["jin", "konrad"]),
+        "royale4" => Vfc(seed, [.. Royale16Fighters.Take(4)]),
         "royale" => Vfc(seed, RoyaleCommand.DefaultFighters),
+        "royale8" => Vfc(seed, [.. Royale16Fighters.Take(8)]),
         "royale16" => Vfc(seed, Royale16Fighters),
-        _ => throw new ArgumentException($"--scene は fist・katana・vfc2・royale・royale16 のどれか（{scene}）"),
+        _ => throw new ArgumentException($"--scene は fist・katana・vfc2・royale4・royale・royale8・royale16 のどれか（{scene}）"),
     };
 
     private static BoxingGame Vfc(int seed, IReadOnlyList<string> ids)
