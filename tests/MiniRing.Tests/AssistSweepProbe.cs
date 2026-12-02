@@ -692,6 +692,46 @@ public sealed class AssistSweepProbe
         }
     }
 
+    [TestMethod]
+    public void Ledger_StandAndBout_Configs()
+    {
+        // 釣り合いの帳簿（docs/BALANCE_LEDGER.md）を、標準・s = 0・0.5・1 で、立つ場面と試合（種 4・12 秒）で取って、要約を media_tmp/balance/ へ書く。
+        var b = FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f };
+        var configs = new (string Name, FighterTuning Tuning)[]
+        {
+            ("std", FighterTuning.HybridPunch),
+            ("s0", b),
+            ("s05", b with { HoverGravityShare = 0.5f, JointGravityTorqueShare = 0.5f }),
+            ("s1", b with { HoverGravityShare = 0f, JointGravityTorqueShare = 1f }),
+        };
+        Directory.CreateDirectory("media_tmp/balance");
+        foreach (var scene in new[] { "stand", "bout" })
+        {
+            foreach (var (name, tuning) in configs)
+            {
+                var corners = scene == "stand"
+                    ? new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard())
+                    : new BoxingCorners("bout", s => MiniRing.Bots.BotCatalog.Create("swarmer", s), s => MiniRing.Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners();
+                using var game = new BoxingGame(tuning, scene == "stand" ? 1 : 4, corners);
+                using var ledger = new MiniRing.Diagnostics.BalanceLedger(game, g => g.Player);
+                var frames = new List<MiniRing.Diagnostics.BalanceFrame>();
+                var steps = scene == "stand" ? 240 * 4 : 240 * 12;
+                for (var i = 0; i < steps; i++)
+                {
+                    game.Step(default, 1f / 240f);
+                    if (ledger.Record((i + 1) / 240f, 1f / 240f) is { } frame)
+                    {
+                        frames.Add(frame);
+                    }
+                }
+
+                var summary = MiniRing.Diagnostics.BalanceSummary.Format(frames, 0.5f, float.PositiveInfinity, $"ledger {scene} {name}");
+                File.WriteAllText($"media_tmp/balance/cfg_{scene}_{name}.balance.txt", summary);
+                Console.WriteLine($"=== {scene} {name} ({frames.Count} frames) ===");
+            }
+        }
+    }
+
     private static (string Name, FighterTuning Tuning)[]? _approachConfigs;
 
     [TestMethod]
@@ -702,13 +742,10 @@ public sealed class AssistSweepProbe
         _approachConfigs =
         [
             ("標準", FighterTuning.HybridPunch),
-            ("s=1 22Hz", s1),
-            ("s=1 44Hz", s1 with { LegServoHz = 44f }),
-            ("s=1 66Hz", s1 with { LegServoHz = 66f }),
-            ("s=1 足の外力 0", s1 with { JointAssistFoot = 0f }),
+            ("s=1 土台", s1),
+            ("s=1 ホバー PD 0", s1 with { JointAssistHover = 0f }),
             ("s=1 足の外力 1", s1 with { JointAssistFoot = 1f }),
-            ("s=1 運ぶ力 ×3", s1 with { MoveGain = s1.MoveGain * 3f, MaxMoveAccel = s1.MaxMoveAccel * 3f }),
-            ("s=1 腰の保持 0", s1 with { JointStanceHipShare = 0f }),
+            ("s=1 44Hz", s1 with { LegServoHz = 44f }),
         ];
         try
         {
