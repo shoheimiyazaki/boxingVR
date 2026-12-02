@@ -48,6 +48,21 @@ internal sealed class LocomotionLayer
     /// <summary>非有限のトルク（NaN・∞）を捨てた回数（診断。0 でなければ層の計算に異常がある。試合は止めず、その歩の駆動を飛ばす）。</summary>
     public int NonFiniteSkips { get; private set; }
 
+    /// <summary>直前の歩で足ごとに配った床の力（診断。[0] = 足 0）。</summary>
+    public Vector3[] FootDistributed { get; } = new Vector3[2];
+
+    /// <summary>直前の歩で配った点の数を足ごとに（診断）。</summary>
+    public int[] FootPointCount { get; } = new int[2];
+
+    /// <summary>直前の歩の CMP の指令（床の点、XZ。診断）と、水平の力・縦の力の指令。</summary>
+    public Vector2 CommandedCmp { get; private set; }
+
+    /// <summary>直前の歩の指令の力（診断）。</summary>
+    public Vector3 CommandedForce { get; private set; }
+
+    /// <summary>直前の歩で配りが満たせなかった力の差（配った合計 − 指令。診断）。</summary>
+    public Vector3 DistributionShortfall => DistributedTotal - CommandedForce;
+
     /// <summary>直前の歩で着いていた足裏の点の数（診断）。</summary>
     public int Grounded { get; private set; }
 
@@ -150,6 +165,16 @@ internal sealed class LocomotionLayer
         }
 
         DistributedTotal = total;
+        CommandedCmp = p;
+        CommandedForce = force;
+        FootDistributed[0] = FootDistributed[1] = Vector3.Zero;
+        FootPointCount[0] = FootPointCount[1] = 0;
+        for (var k = 0; k < _owners.Count; k++)
+        {
+            var foot = state.Points[_owners[k]].Foot;
+            FootDistributed[foot] += forces[k];
+            FootPointCount[foot]++;
+        }
 
         // 各点の力を、点の剛体ごとに集める（ワールドの点と力）。
         var byBody = _byBody;

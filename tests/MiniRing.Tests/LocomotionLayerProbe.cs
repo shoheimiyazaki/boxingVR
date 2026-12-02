@@ -87,6 +87,49 @@ public sealed class LocomotionLayerProbe
         }
     }
 
+    /// <summary>
+    /// 体重移動で崩れる瞬間（既定 2.9〜3.3 秒）を 1 歩ずつ測る: 足ごとの床の力（実測と配った力）・圧力中心（実測と指令）・着いた点の数・足の滑り・足の傾き。
+    /// 環境変数: LAYER_FROM・LAYER_TO・LAYER_EVERY（歩）・LAYER_MOVE。力は体重 [%W]、位置は cm。
+    /// </summary>
+    [TestMethod]
+    public void Layer_FailureInstant()
+    {
+        var move = EnvF("LAYER_MOVE", 0.5f);
+        var from = EnvF("LAYER_FROM", 2.9f);
+        var to = EnvF("LAYER_TO", 3.3f);
+        var every = Math.Max(1, (int)EnvF("LAYER_EVERY", 2f));
+        var hold = 1.5f;
+        var total = to + 0.1f;
+        var hz = EnvF("LAYER_POSTURE", 5f);
+        var step = 0;
+        LocomotionLayerHarness.RunStand(WithPosture(hz), total, shift: t => ShiftProgram(t, move, hold), observe: (t, cpu, frame) =>
+        {
+            step++;
+            if (t < from || t > to || step % every != 0 || frame is not { } f || cpu.LocomotionLayer is not { } layer)
+            {
+                return;
+            }
+
+            float Pitch(int body) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(body).Orientation).Z, -1f, 1f)) * 180f / MathF.PI;
+            float Roll(int body) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(body).Orientation).X, -1f, 1f)) * 180f / MathF.PI;
+            var line = new System.Text.StringBuilder(FormattableString.Invariant($"t={t:0.000} 目標 {ShiftProgram(t, move, hold) ?? -1f:0.00} 全体 床Fy {f.Ground.Y / f.Weight * 100:0} 配Fy {layer.DistributedTotal.Y / f.Weight * 100:0} 指令Fy {layer.CommandedForce.Y / f.Weight * 100:0} 床Fxz ({f.Ground.X / f.Weight * 100:0},{f.Ground.Z / f.Weight * 100:0}) 配Fxz ({layer.DistributedTotal.X / f.Weight * 100:0},{layer.DistributedTotal.Z / f.Weight * 100:0}) 他の接触Fy {f.OtherGround.Y / f.Weight * 100:0}"));
+            for (var foot = 0; foot < 2; foot++)
+            {
+                var c = cpu.GetLegChain(foot);
+                var heel = cpu.World.GetState(c.Heel);
+                var fa = f.FootForce[foot];
+                var cop = f.FootCop[foot];
+                var d = layer.FootDistributed[foot];
+                var ratio = fa.Y > 1f ? new Vector2(fa.X, fa.Z).Length() / fa.Y : float.NaN;
+                line.Append(FormattableString.Invariant(
+                    $"\n    足{foot}: 床Fy {fa.Y / f.Weight * 100:0} Fxz ({fa.X / f.Weight * 100:0},{fa.Z / f.Weight * 100:0}) 摩擦比 {ratio:0.00} | 配Fy {d.Y / f.Weight * 100:0} Fxz ({d.X / f.Weight * 100:0},{d.Z / f.Weight * 100:0}) 点 {layer.FootPointCount[foot]} | CoP {(cop is { } cp ? $"({cp.X * 100:0.0},{cp.Z * 100:0.0})" : "なし")} かかと x {heel.Position.X * 100:0.0} z {heel.Position.Z * 100:0.0} y {(heel.Position.Y - BoxingGame.RingSurfaceHeight) * 100:0.0} 速さ ({heel.LinearVelocity.X * 100:0.0},{heel.LinearVelocity.Z * 100:0.0}) cm/s ピッチ かかと {Pitch(c.Heel):0.0}° つま先 {Pitch(c.Toe):0.0}° ロール {Roll(c.Heel):0.0}° 膝角 腿 {Pitch(c.Thigh):0.0}° 脛 {Pitch(c.Shin):0.0}°"));
+            }
+
+            line.Append(FormattableString.Invariant($"\n    指令CMP ({layer.CommandedCmp.X * 100:0.0},{layer.CommandedCmp.Y * 100:0.0}) 実CoP {(f.Cop is { } cc ? $"({cc.X * 100:0.0},{cc.Z * 100:0.0})" : "なし")} 重心 ({f.Com.X * 100:0.0},{f.Com.Z * 100:0.0}) 骨盤ロール {Roll(cpu.Parts.Pelvis):0.0}° ピッチ {Pitch(cpu.Parts.Pelvis):0.0}° 着いた点 {layer.Grounded}"));
+            Console.WriteLine(line.ToString());
+        });
+    }
+
     [TestMethod]
     public void Layer_Stand_PostureSweep()
     {
