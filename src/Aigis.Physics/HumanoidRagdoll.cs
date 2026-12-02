@@ -534,15 +534,20 @@ public static partial class HumanoidRagdoll
     /// quarter of it out behind the elbow). <see cref="JointAnchors"/> and the pose helpers assume the defaults.</remarks>
     public static (Parts Parts, HalfExtents HalfExtents, IReadOnlyList<JointGroup> Joints) BuildDetachable(PhysicsWorld world, Vector3 pelvisPosition, string namePrefix = "", MassDistribution? masses = null, HalfExtents? halfExtents = null, float jointMotorScale = 1f, bool selfCollision = false,
         float overlap = Overlap, float footForwardOffset = FootForwardOffset, float elbowHz = DefaultHingeHz, bool splitTorso = false,
-        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz, float neckHz = DefaultHingeHz, float legHz = 0f)
+        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz, float neckHz = DefaultHingeHz, float legHz = 0f, float ankleLimitHz = 0f)
         => BuildCore(world, pelvisPosition, namePrefix, masses ?? MassDistribution.Default, halfExtents ?? HalfExtents.Default, jointMotorScale, selfCollision, overlap, footForwardOffset, elbowHz, splitTorso,
-            spineHz, shoulderHz, neckHz, legHz);
+            spineHz, shoulderHz, neckHz, legHz, ankleLimitHz);
 
     private static (Parts Parts, HalfExtents HalfExtents, IReadOnlyList<JointGroup> Joints) BuildCore(PhysicsWorld world, Vector3 pelvisPosition, string namePrefix, MassDistribution masses, HalfExtents dimensions, float jointMotorScale, bool selfCollision,
         float overlap = Overlap, float footForwardOffset = FootForwardOffset, float elbowHz = DefaultHingeHz, bool splitTorso = false,
-        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz, float neckHz = DefaultHingeHz, float legHz = 0f)
+        float spineHz = DefaultHingeHz, float shoulderHz = DefaultHingeHz, float neckHz = DefaultHingeHz, float legHz = 0f, float ankleLimitHz = 0f)
     {
         ArgumentNullException.ThrowIfNull(world);
+        if (ankleLimitHz < 0f || !float.IsFinite(ankleLimitHz))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ankleLimitHz), ankleLimitHz, "Ankle limit spring frequency must be finite; 0 keeps the built-in values.");
+        }
+
         if (legHz < 0f || !float.IsFinite(legHz))
         {
             throw new ArgumentOutOfRangeException(nameof(legHz), legHz, "Leg joint spring frequency must be finite; 0 keeps the built-in values.");
@@ -712,8 +717,8 @@ public static partial class HumanoidRagdoll
         // around the shin's long axis, with yaw/twist bounded separately. The AngularMotor is
         // damping only; the existing ankle TwistServo, added by AddLegServos, remains the sole
         // active pitch actuator and does not control the newly-free roll direction.
-        var lAnkle = AnkleJoint(world, RagdollJoint.LeftAnkle, lShin, lFoot, lFootPos + new Vector3(0f, footHalf.Y - overlap, -(footHalf.Z - footForwardOffset)), lShinPos, lFootPos, deg, jointMotorScale, legHz);
-        var rAnkle = AnkleJoint(world, RagdollJoint.RightAnkle, rShin, rFoot, rFootPos + new Vector3(0f, footHalf.Y - overlap, -(footHalf.Z - footForwardOffset)), rShinPos, rFootPos, deg, jointMotorScale, legHz);
+        var lAnkle = AnkleJoint(world, RagdollJoint.LeftAnkle, lShin, lFoot, lFootPos + new Vector3(0f, footHalf.Y - overlap, -(footHalf.Z - footForwardOffset)), lShinPos, lFootPos, deg, jointMotorScale, legHz, ankleLimitHz);
+        var rAnkle = AnkleJoint(world, RagdollJoint.RightAnkle, rShin, rFoot, rFootPos + new Vector3(0f, footHalf.Y - overlap, -(footHalf.Z - footForwardOffset)), rShinPos, rFootPos, deg, jointMotorScale, legHz, ankleLimitHz);
 
         var parts = new Parts(pelvis, chest, head, lUpperArm, rUpperArm, lForearm, rForearm, lThigh, rThigh, lShin, rShin, lFoot, rFoot, group) { Abdomen = abdomen };
         var halfExtents = new HalfExtents(pelvisHalf, chestHalf, headHalf, upperArmHalf, forearmHalf, thighHalf, shinHalf, footHalf);
@@ -870,11 +875,11 @@ public static partial class HumanoidRagdoll
         return new JointGroup(joint, bodyA, bodyB, hinge, twist, [hinge, twist, motor], false);
     }
 
-    private static JointGroup AnkleJoint(PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 anchorWorld, Vector3 posA, Vector3 posB, float radians, float motorScale, float legHz = 0f)
+    private static JointGroup AnkleJoint(PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 anchorWorld, Vector3 posA, Vector3 posB, float radians, float motorScale, float legHz = 0f, float ankleLimitHz = 0f)
     {
         var ball = world.AddBallSocket(bodyA, bodyB, anchorWorld - posA, anchorWorld - posB, frequency: legHz > 0f ? legHz : 10.72f, dampingRatio: 1f);
-        var swing = world.AddSwingLimit(bodyA, bodyB, Vector3.UnitY, Vector3.UnitY, AnkleSwingLimitDegrees * radians, frequency: 4.767f, dampingRatio: 1f);
-        var twist = world.AddTwistLimit(bodyA, bodyB, YAxisTwistBasis, YAxisTwistBasis, -12f * radians, 12f * radians, frequency: 7.150f, dampingRatio: 1f);
+        var swing = world.AddSwingLimit(bodyA, bodyB, Vector3.UnitY, Vector3.UnitY, AnkleSwingLimitDegrees * radians, frequency: ankleLimitHz > 0f ? ankleLimitHz : 4.767f, dampingRatio: 1f);
+        var twist = world.AddTwistLimit(bodyA, bodyB, YAxisTwistBasis, YAxisTwistBasis, -12f * radians, 12f * radians, frequency: ankleLimitHz > 0f ? ankleLimitHz : 7.150f, dampingRatio: 1f);
         var motor = world.AddAngularMotor(bodyA, bodyB, maximumForce: AnkleJointMotorForce * motorScale, softness: 0.03357f);
         return new JointGroup(joint, bodyA, bodyB, ball, swing, [ball, swing, twist, motor], false);
     }

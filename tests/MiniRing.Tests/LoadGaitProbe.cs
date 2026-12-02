@@ -741,6 +741,56 @@ public sealed class LoadGaitProbe
         }
     }
 
+    /// <summary>
+    /// P0b の下調べ: 外の補助を全部絞った体（JointSupportAssist 0・ホバーの重力の打ち消し 0・脚が体重を持つ）が、静かに 4 秒立てるか、
+    /// 残る外の力の出どころ（帳簿の「外から足した力」）と姿勢の時系列を出す。
+    /// </summary>
+    [TestMethod]
+    public void P0b_ExternalAidsOff()
+    {
+        var configs = new (string Name, FighterTuning Tuning)[]
+        {
+            ("標準 HybridPunch", FighterTuning.HybridPunch),
+            ("脚が体重・補助 0.5（s=1）", S1 with { LegJointHz = 30f }),
+            ("補助 0・s=1", S1 with { JointSupportAssist = 0f, LegJointHz = 30f }),
+            ("補助 0・s=1・全部 0", S1 with { JointSupportAssist = 0f, JointAssistHover = 0f, JointAssistCarry = 0f, JointAssistUpright = 0f, JointAssistFoot = 0f, LegJointHz = 30f }),
+        };
+        foreach (var (name, tuning) in configs)
+        {
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            using var ledger = new BalanceLedger(game, g => g.Cpu);
+            var frames = new List<BalanceFrame>();
+            var minHeight = float.MaxValue;
+            var downAt = float.NaN;
+            for (var i = 0; i < 240 * 4; i++)
+            {
+                var t = (i + 1) * Dt;
+                game.Step(default, Dt);
+                if (ledger.Record(t, Dt) is { } frame)
+                {
+                    frames.Add(frame);
+                }
+
+                minHeight = MathF.Min(minHeight, game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight);
+                if (float.IsNaN(downAt) && game.Cpu.State != FighterState.Standing)
+                {
+                    downAt = t;
+                }
+            }
+
+            var window = frames.Where(f => f.Time > 1f).ToList();
+            double Mean(Func<BalanceFrame, float> x) => window.Count == 0 ? double.NaN : window.Average(x);
+            var top = window.SelectMany(f => f.Sources.Select(s => (s.Source, Force: s.Force.Length() / f.Weight, Gross: s.Gross / f.Weight)))
+                .GroupBy(x => x.Source).Select(g => (Source: g.Key, Force: g.Average(x => x.Force), Gross: g.Average(x => x.Gross))).OrderByDescending(x => x.Gross).Take(4);
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name,-22} {(float.IsNaN(downAt) ? "立っている" : $"{downAt:0.0} 秒に倒れた")}  骨盤の最小の高さ {minHeight:0.00} m  床の上向き {Mean(f => f.Ground.Y / f.Weight) * 100:0}%W  外の上向き {Mean(f => f.GhostForce.Y / f.Weight) * 100:0}%W  外の水平 {Mean(f => new Vector2(f.GhostForce.X, f.GhostForce.Z).Length() / f.Weight) * 100:0}%W  外の回り {Mean(f => f.GhostMoment.Length() / f.Weight):0.0} cm  回りの残り {Mean(f => f.ResidualMoment.Length() / f.Weight):0.0} cm"));
+            foreach (var (source, force, gross) in top)
+            {
+                Console.WriteLine(FormattableString.Invariant($"      {source,-34} 合計 {force * 100:0}%W  大きさ {gross * 100:0}%W"));
+            }
+        }
+    }
+
     /// <summary>足を上げる計画（StepLift）と足を引く力・歩く速さを振り、足が実際にどれだけ上がるか（踏み出しごとのかかとの最高点）・歩幅・歩く頻度・進みを測る。</summary>
     [TestMethod]
     public void Lift_Sweep()

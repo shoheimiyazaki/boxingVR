@@ -752,6 +752,27 @@ public sealed record FighterTuning
     public float LegJointHz { get; init; }
 
     /// <summary>
+    /// 足首の可動域の限界（swing・twist）のバネの固さ [Hz]。0 は今まで通り（swing 4.77 Hz・twist 7.15 Hz）。柔らかい限界は、足首が限界を超えて曲がり（足が変な向きに曲がる）、
+    /// 足裏の向きが体重で逃げる。位置の拘束と同じ現象なので <see cref="LegJointHz"/> と同じ考えで固くする（docs/plans/LOCOMOTION_LAYER_PLAN.md §4）。
+    /// </summary>
+    public float AnkleLimitHz { get; init; }
+
+    /// <summary>
+    /// 足首の内返し・外返しの筋の上限が、足首の底屈・背屈の上限（<see cref="AnkleMaxTorque"/>）の何倍か。足首の内返し・外返しは受け身の関節（<c>HumanoidRagdoll.AnkleJoint</c>）で、
+    /// 左右の圧力中心を動かす筋が無かった。人の足首の外返し・内返しの最大のトルクは底屈の 2〜3 割（一般に知られた値の範囲。この体で測り直す）なので 0.25。
+    /// 関節トルクの入口（<see cref="Fighter.ApplyJointTorque"/>）で駆動する。
+    /// </summary>
+    public float AnkleRollTorqueRatio { get; init; } = 0.25f;
+
+    /// <summary>
+    /// 立っている間、脛を床の当たりから外す（既定 偽。docs/plans/LOCOMOTION_LAYER_PLAN.md §4 の 2 行目。実験の結果は PHYSICS_FOUNDATION_PLAN §15）。
+    /// 脛の衝突の箱の下の面は足首の高さ（立って平らな足で床から約 3 cm）にあり、脛が傾くと角が床に届いて体重を受けた（脛 9〜54%）。実際の足首は靴（足）の中で、床に触れるのは足。
+    /// 倒れたとき（立っていないとき）は戻し、脛が床に触れる。<b>今の制御（脛を床の支えにして歩く）では後退が崩れた</b>ので、足裏だけで立つ層の設定の中でだけ入れる。
+    /// 立っている / いないで分ける近道（docs/DEBT.md「脛の当たり」）。直す向きは、脛の衝突の形の下の端を足首の点より上で丸めること。
+    /// </summary>
+    public bool ShinClearsFloor { get; init; }
+
+    /// <summary>
     /// つま先の蝶番（母指球でかかと側とつま先をつなぐ位置の拘束）のバネの固さ [Hz]。肘と同じ現象（関節の位置の拘束が柔らかいと、速く振られた先の部位が離れる）
     /// なので同じ考えで決める。2026-11-25 まで 10.72 Hz（人形の単位の 18 Hz を相似で写した値）で、蹴りで足を振ると、つま先が母指球の点から 9〜44 cm 離れた
     /// （ユーザーの指摘「つま先がかかとから離れる。蹴りで大きな隙間ができる」。ToeGapProbe）。実際の足は靭帯と腱で母指球が開かない。

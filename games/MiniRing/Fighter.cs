@@ -1835,7 +1835,7 @@ public sealed partial class Fighter
         // HumanoidRagdoll は +Z 向き・T ポーズで生成される。足裏高さを測ってから全体を持ち上げ、ヨー回転する。
         var (parts, built, joints) = HumanoidRagdoll.BuildDetachable(world, feetPosition + new Vector3(0f, 1f, 0f), name, tuning.Masses, halfExtents, jointMotorScale: tuning.TorqueScale,
             overlap: tuning.JointOverlap, footForwardOffset: tuning.FootForwardOffset, elbowHz: tuning.ElbowHingeHz, splitTorso: tuning.SplitTorso && !tuning.Build.FourLegged,
-            spineHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Spine), shoulderHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.RightShoulder), neckHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Neck), legHz: tuning.LegJointHz);
+            spineHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Spine), shoulderHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.RightShoulder), neckHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Neck), legHz: tuning.LegJointHz, ankleLimitHz: tuning.AnkleLimitHz);
         RemoveNeckDamper(world, joints);
         var footBottom = world.GetState(parts.LeftFoot).Position.Y + FootGeometry.ContactOnHeel(built.Foot, tuning.Build.FourLegged).Y;
         var lift = feetPosition.Y - footBottom + 0.00563f;
@@ -2604,6 +2604,8 @@ public sealed partial class Fighter
 
     private void DriveBody(in FighterCommand command, float scale, bool grounded, float height, float dt)
     {
+        UpdateShinFloorContact();
+        ControlHook?.Invoke(this, dt);
         // 移動の指令を足の選び方（体重を見る・宙の足の計画し直し）に使うのは、意識が KO の線より上の体だけ（気を失って崩れていく体は足を選ばない）。
         _travelCommanded = command.ClampedMove.LengthSquared() > 0f && Consciousness >= _tuning.KnockoutConsciousness;
         foreach (var side in new[] { Hand.Left, Hand.Right })
