@@ -20,7 +20,7 @@ internal static class DiagnosisLinks
     /// </summary>
     public static string? SameMatch(Options o, string scene, string tool, float from, float to, string output, string? who = null)
     {
-        if (scene is not ("bout" or "replay") || o.Get("red-char") is not null || o.Get("blue-char") is not null || o.Get("char") is not null)
+        if (scene is not ("bout" or "replay") || o.Get("red-char") is not null || o.Get("blue-char") is not null || o.Get("char") is not null || o.Get("tuning") is not null)
         {
             return null;
         }
