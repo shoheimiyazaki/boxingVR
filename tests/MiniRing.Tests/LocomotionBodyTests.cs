@@ -195,6 +195,26 @@ public sealed class LocomotionBodyTests
     }
 
     /// <summary>
+    /// P3b: 層が配った床の力と、実際に床から受けた力が合う。ずれの 2 つの原因（P3b の 2 回目）を直した結果:
+    /// (1) 姿勢の PD のトルクのうち、足先の力として出る成分を除く（<c>PostureNullSpace</c>）、(2) 脚が伸び切った先は出せない縦の力の上積みを指令に含めない（<c>HeightForceLimit</c>）。
+    /// 比べるのは同じビルドの中（直す前の設定: 射影なし・上限なし）。体重移動（0.5 秒で前足へ 75%）を含む 4 秒で、配った合計と床の合計の差の平均（体重の割合）。
+    /// </summary>
+    [TestMethod]
+    public void P3b_DistributedFloorForceMatchesTheFloor()
+    {
+        static float? Shift(float t) => t < 2f ? null : 0.5f - (0.25f * Smooth(Math.Clamp((t - 2f) / 0.5f, 0f, 1f)));
+        var fixedTuning = FighterTuning.LocomotionStand with { Locomotion = FighterTuning.LocomotionStand.Locomotion! with { AnkleRollStiffness = 2f } };
+        var before = FighterTuning.LocomotionStand with { Locomotion = fixedTuning.Locomotion! with { PostureNullSpace = false, HeightForceLimit = 0f } };
+        var after = LocomotionLayerHarness.RunStand(fixedTuning, 4f, shift: Shift);
+        var baseline = LocomotionLayerHarness.RunStand(before, 4f, shift: Shift);
+        Assert.IsTrue(float.IsNaN(after.DownAt), "the body holds the shifted weight for 4 s");
+        Assert.IsLessThan(0.06f, after.DiffMean, "distributed force matches the floor force within 6% of body weight");
+        Assert.IsLessThan(baseline.DiffMean * 0.5f, after.DiffMean, "at least twice as close as without the projection and the force limit");
+    }
+
+    private static float Smooth(float x) => x * x * x * (10f + (x * ((6f * x) - 15f)));
+
+    /// <summary>
     /// P3a: 層の試合は決定的（CLAUDE.md §1.6）。層の設定は <c>FighterTuning</c>（記録の頭に入る）にあり、同じ設定・同じ入力なら全部の部位の位置が同じ。
     /// </summary>
     [TestMethod]

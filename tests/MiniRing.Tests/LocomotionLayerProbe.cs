@@ -20,7 +20,7 @@ public sealed class LocomotionLayerProbe
 
     private static FighterTuning WithPosture(float hz) => FighterTuning.LocomotionStand with
     {
-        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), AnklePitchStiffness = EnvF("LAYER_PITCH", 0f), AnkleRollStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.AnkleRollStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
+        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), AnklePitchStiffness = EnvF("LAYER_PITCH", 0f), PostureNullSpace = EnvF("LAYER_NULL", 0f) > 0f, HeightForceLimit = EnvF("LAYER_FMAX", 0f), AnkleRollStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.AnkleRollStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
     };
 
     /// <summary>体重の置き場の目標の時間変化（最小躍度）: 2 秒まで落ち着き、前足へ → 保つ → 後ろ足へ → 保つ → 前足へ。移る時間は <paramref name="move"/> 秒。</summary>
@@ -112,6 +112,12 @@ public sealed class LocomotionLayerProbe
 
             float Pitch(int body) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(body).Orientation).Z, -1f, 1f)) * 180f / MathF.PI;
             float Roll(int body) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(body).Orientation).X, -1f, 1f)) * 180f / MathF.PI;
+            float KneeFlex(LegChainInfo c)
+            {
+                var rel = Quaternion.Concatenate(cpu.World.GetState(c.Shin).Orientation, Quaternion.Conjugate(cpu.World.GetState(c.Thigh).Orientation));
+                return 2f * MathF.Acos(Math.Clamp(MathF.Abs(rel.W), 0f, 1f)) * 180f / MathF.PI;
+            }
+
             var line = new System.Text.StringBuilder(FormattableString.Invariant($"t={t:0.000} 目標 {ShiftProgram(t, move, hold) ?? -1f:0.00} 全体 床Fy {f.Ground.Y / f.Weight * 100:0} 配Fy {layer.DistributedTotal.Y / f.Weight * 100:0} 指令Fy {layer.CommandedForce.Y / f.Weight * 100:0} 床Fxz ({f.Ground.X / f.Weight * 100:0},{f.Ground.Z / f.Weight * 100:0}) 配Fxz ({layer.DistributedTotal.X / f.Weight * 100:0},{layer.DistributedTotal.Z / f.Weight * 100:0}) 他の接触Fy {f.OtherGround.Y / f.Weight * 100:0}"));
             for (var foot = 0; foot < 2; foot++)
             {
@@ -122,12 +128,26 @@ public sealed class LocomotionLayerProbe
                 var d = layer.FootDistributed[foot];
                 var ratio = fa.Y > 1f ? new Vector2(fa.X, fa.Z).Length() / fa.Y : float.NaN;
                 line.Append(FormattableString.Invariant(
-                    $"\n    足{foot}: 床Fy {fa.Y / f.Weight * 100:0} Fxz ({fa.X / f.Weight * 100:0},{fa.Z / f.Weight * 100:0}) 摩擦比 {ratio:0.00} | 配Fy {d.Y / f.Weight * 100:0} Fxz ({d.X / f.Weight * 100:0},{d.Z / f.Weight * 100:0}) 点 {layer.FootPointCount[foot]} | CoP {(cop is { } cp ? $"({cp.X * 100:0.0},{cp.Z * 100:0.0})" : "なし")} かかと x {heel.Position.X * 100:0.0} z {heel.Position.Z * 100:0.0} y {(heel.Position.Y - BoxingGame.RingSurfaceHeight) * 100:0.0} 速さ ({heel.LinearVelocity.X * 100:0.0},{heel.LinearVelocity.Z * 100:0.0}) cm/s ピッチ かかと {Pitch(c.Heel):0.0}° つま先 {Pitch(c.Toe):0.0}° ロール {Roll(c.Heel):0.0}° 膝角 腿 {Pitch(c.Thigh):0.0}° 脛 {Pitch(c.Shin):0.0}°"));
+                    $"\n    足{foot}: 床Fy {fa.Y / f.Weight * 100:0} Fxz ({fa.X / f.Weight * 100:0},{fa.Z / f.Weight * 100:0}) 摩擦比 {ratio:0.00} | 配Fy {d.Y / f.Weight * 100:0} Fxz ({d.X / f.Weight * 100:0},{d.Z / f.Weight * 100:0}) 点 {layer.FootPointCount[foot]} | CoP {(cop is { } cp ? $"({cp.X * 100:0.0},{cp.Z * 100:0.0})" : "なし")} かかと x {heel.Position.X * 100:0.0} z {heel.Position.Z * 100:0.0} y {(heel.Position.Y - BoxingGame.RingSurfaceHeight) * 100:0.0} 速さ ({heel.LinearVelocity.X * 100:0.0},{heel.LinearVelocity.Z * 100:0.0}) cm/s ピッチ かかと {Pitch(c.Heel):0.0}° つま先 {Pitch(c.Toe):0.0}° ロール {Roll(c.Heel):0.0}° 膝の曲がり {KneeFlex(c):0.0}° 脛の長さ方向の伸び {(c.Hip - c.Ankle).Length() * 100:0.0} cm"));
             }
 
-            line.Append(FormattableString.Invariant($"\n    指令CMP ({layer.CommandedCmp.X * 100:0.0},{layer.CommandedCmp.Y * 100:0.0}) 実CoP {(f.Cop is { } cc ? $"({cc.X * 100:0.0},{cc.Z * 100:0.0})" : "なし")} 重心 ({f.Com.X * 100:0.0},{f.Com.Z * 100:0.0}) 骨盤ロール {Roll(cpu.Parts.Pelvis):0.0}° ピッチ {Pitch(cpu.Parts.Pelvis):0.0}° 着いた点 {layer.Grounded}"));
+            line.Append(FormattableString.Invariant($"\n    重心高 {(f.Com.Y - BoxingGame.RingSurfaceHeight) * 100:0.0} 参照 {layer.HeightReference * 100:0.0} cm 指令CMP ({layer.CommandedCmp.X * 100:0.0},{layer.CommandedCmp.Y * 100:0.0}) 実CoP {(f.Cop is { } cc ? $"({cc.X * 100:0.0},{cc.Z * 100:0.0})" : "なし")} 重心 ({f.Com.X * 100:0.0},{f.Com.Z * 100:0.0}) 骨盤ロール {Roll(cpu.Parts.Pelvis):0.0}° ピッチ {Pitch(cpu.Parts.Pelvis):0.0}° 着いた点 {layer.Grounded}"));
             Console.WriteLine(line.ToString());
         });
+    }
+
+    /// <summary>
+    /// 配った床の力と実際の床の力の一致を、崩れる前（既定 0〜4.2 秒: 前足へ移して保つところまで）だけで測る。条件は環境変数（LAYER_NULL・LAYER_FMAX・LAYER_POSTUREHZ・LAYER_LO・LAYER_FLAT・LAYER_HEIGHTHZ）。
+    /// 差 = |配った合計 − 床の合計| の平均 [%W]、偏り = その平均ベクトル（縦が符号つきで、配った方が大きければ +）。
+    /// </summary>
+    [TestMethod]
+    public void Layer_ForceMatch()
+    {
+        var seconds = EnvF("LAYER_SECONDS", 4.2f);
+        foreach (var hz in (Environment.GetEnvironmentVariable("LAYER_POSTUREHZ") ?? "5").Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)))
+        {
+            Console.WriteLine(FormattableString.Invariant($"一致 姿勢 {hz,3:0.#} Hz: {Describe(LocomotionLayerHarness.RunStand(WithPosture(hz), seconds, shift: t => ShiftProgram(t, 0.5f, 1.5f)))}"));
+        }
     }
 
     [TestMethod]

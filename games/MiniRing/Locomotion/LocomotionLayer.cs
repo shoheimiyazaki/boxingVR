@@ -31,6 +31,15 @@ internal sealed class LocomotionLayer
     private Vector2 _center1;
     private float _defaultShift;
     private Vector2 _perpendicular;
+    private const int JointsPerLeg = 4;
+    private readonly Vector3[] _postureTorque = new Vector3[2 * JointsPerLeg];
+    private readonly Vector3[] _groundCenter = new Vector3[2];
+    private readonly int[] _groundCount = new int[2];
+    private readonly Vector3[] _arm = new Vector3[3];
+    private readonly double[,] _normal = new double[6, 7];
+    private readonly double[] _solution = new double[6];
+    private readonly double[] _rows = new double[18];
+    private readonly double[] _absorbed = new double[3];
 
     public LocomotionLayer(LocomotionTuning tuning, float weight)
     {
@@ -72,6 +81,9 @@ internal sealed class LocomotionLayer
     /// <summary>直前の歩の参照の捕捉点（診断。落ち着くまでは重心の位置）。</summary>
     public Vector2 CaptureReference => _armed ? _captureRef : Vector2.Zero;
 
+    /// <summary>落ち着いたときに取った、重心の高さの参照（床から）。診断。</summary>
+    public float HeightReference => _heightRef;
+
     /// <summary>落ち着いて参照を取ったか。</summary>
     public bool Armed => _armed;
 
@@ -100,6 +112,7 @@ internal sealed class LocomotionLayer
             _distribution = new WrenchDistribution(weight, _tuning.WrenchEpsilon);
         }
 
+        UpdateGroundCenters(state);
         if (state.GroundedCount < 3)
         {
             // 着いている足が足りない（宙・倒れかけ）: 床の力は配れない。姿勢の PD だけ（内蔵サーボは切ってある）。
@@ -125,6 +138,11 @@ internal sealed class LocomotionLayer
         var fz = armed
             ? state.Mass * (gravity + (wn * wn * (_heightRef - z)) - (2f * _tuning.HeightDampingRatio * wn * state.ComVelocity.Y))
             : state.Mass * gravity;
+        if (_tuning.HeightForceLimit > 0f)
+        {
+            fz = MathF.Min(fz, _tuning.HeightForceLimit * state.Mass * gravity);
+        }
+
         var force = new Vector3(horizontal.X, MathF.Max(0f, fz), horizontal.Y);
         // 床の点 p に掛かる力 F の、重心まわりのモーメント。
         var moment = Vector3.Cross(new Vector3(p.X, state.FloorY, p.Y) - state.Com, force);
@@ -230,6 +248,30 @@ internal sealed class LocomotionLayer
         ApplyPosture(f, dt);
     }
 
+    /// <summary>足ごとの、着いた足裏の点の重心と数（姿勢のトルクから足先の力の成分を除くのに使う）。</summary>
+    private void UpdateGroundCenters(LocomotionState state)
+    {
+        _groundCenter[0] = _groundCenter[1] = Vector3.Zero;
+        _groundCount[0] = _groundCount[1] = 0;
+        for (var i = 0; i < state.Points.Count; i++)
+        {
+            if (state.Grounded[i])
+            {
+                var foot = state.Points[i].Foot;
+                _groundCenter[foot] += state.Points[i].Position;
+                _groundCount[foot]++;
+            }
+        }
+
+        for (var foot = 0; foot < 2; foot++)
+        {
+            if (_groundCount[foot] > 0)
+            {
+                _groundCenter[foot] /= _groundCount[foot];
+            }
+        }
+    }
+
     /// <summary>関節トルクを掛ける。非有限なら捨てて数える（試合を落とさない: 入口 <see cref="Fighter.ApplyJointTorque"/> は非有限を例外にする）。</summary>
     private void Apply(Fighter f, int parent, int child, Vector3 torque, float dt)
     {
@@ -305,18 +347,18 @@ internal sealed class LocomotionLayer
         for (var foot = 0; foot < 2; foot++)
         {
             var c = f.GetLegChain(foot);
-            Add(f, c.Pelvis, c.Thigh, foot);
-            Add(f, c.Thigh, c.Shin, foot);
-            Add(f, c.Shin, c.Heel, foot, true);
-            Add(f, c.Heel, c.Toe, foot);
+            Add(f, c.Pelvis, c.Thigh, foot, 0);
+            Add(f, c.Thigh, c.Shin, foot, 1);
+            Add(f, c.Shin, c.Heel, foot, 2, true);
+            Add(f, c.Heel, c.Toe, foot, 3);
         }
     }
 
-    private void Add(Fighter f, int parent, int child, int foot, bool isFoot = false)
+    private void Add(Fighter f, int parent, int child, int foot, int joint, bool isFoot = false)
     {
         var a = f.World.GetState(parent).Orientation;
         var b = f.World.GetState(child).Orientation;
-        _posture.Add(new PostureJoint(parent, child, Quaternion.Concatenate(b, Quaternion.Conjugate(a)), isFoot, foot));
+        _posture.Add(new PostureJoint(parent, child, Quaternion.Concatenate(b, Quaternion.Conjugate(a)), isFoot, foot, joint));
     }
 
     /// <summary>
@@ -335,11 +377,167 @@ internal sealed class LocomotionLayer
             // System.Numerics の Concatenate(q1, q2) は「q1 のあとに q2」= 数学では q2·q1。ワールドの誤差 target·b⁻¹ は Concatenate(b⁻¹, target)。
             var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(b.Orientation), target));
             var inertia = Harmonic(MinInertia(f, j.Parent), MinInertia(f, j.Child));
-            var torque = inertia * ((wn * wn * error) - (damping * (b.AngularVelocity - a.AngularVelocity)));
-            Apply(f, j.Parent, j.Child, torque, dt);
+            _postureTorque[(j.Foot * JointsPerLeg) + j.Joint] = inertia * ((wn * wn * error) - (damping * (b.AngularVelocity - a.AngularVelocity)));
+        }
+
+        if (_tuning.PostureNullSpace)
+        {
+            for (var foot = 0; foot < 2; foot++)
+            {
+                RemoveFootForceComponent(f, foot);
+            }
+        }
+
+        foreach (var j in _posture)
+        {
+            Apply(f, j.Parent, j.Child, _postureTorque[(j.Foot * JointsPerLeg) + j.Joint], dt);
         }
 
         ApplyFootFlat(f, dt);
+    }
+
+    /// <summary>
+    /// 脚の姿勢のトルク（股・膝・足首）から、足裏の着いた点の重心に掛かる力 f とモーメント m が作るトルクの範囲を取り除く。
+    /// 力 f・モーメント m が関節 j（中心 c_j）の子へ作るトルクは (p − c_j) × f + m。姿勢のトルク T_j との差の二乗和が最小になる (f, m) を 6 元の連立（正規方程式）で解き、T_j −= ((p − c_j) × f + m)。
+    /// 残りは足先の力に影響しない成分（床の力を変えない）だけ。着いた点がない脚は何もしない（浮いた脚の姿勢はそのまま保つ）。
+    /// </summary>
+    private void RemoveFootForceComponent(Fighter f, int foot)
+    {
+        if (_groundCount[foot] == 0)
+        {
+            return;
+        }
+
+        var c = f.GetLegChain(foot);
+        _arm[0] = _groundCenter[foot] - c.Hip;
+        _arm[1] = _groundCenter[foot] - c.Knee;
+        _arm[2] = _groundCenter[foot] - c.Ankle;
+        var system = _normal;
+        Array.Clear(system);
+        var rows = _rows;
+        for (var k = 0; k < 3; k++)
+        {
+            var torque = _postureTorque[(foot * JointsPerLeg) + k];
+            FillRows(_arm[k], rows);
+            for (var r = 0; r < 3; r++)
+            {
+                var target = r == 0 ? torque.X : r == 1 ? torque.Y : torque.Z;
+                for (var i = 0; i < 6; i++)
+                {
+                    var mi = rows[(r * 6) + i];
+                    if (mi == 0d)
+                    {
+                        continue;
+                    }
+
+                    for (var j = 0; j < 6; j++)
+                    {
+                        system[i, j] += mi * rows[(r * 6) + j];
+                    }
+
+                    system[i, 6] += mi * target;
+                }
+            }
+        }
+
+        var maxDiagonal = 0d;
+        for (var i = 0; i < 6; i++)
+        {
+            maxDiagonal = Math.Max(maxDiagonal, system[i, i]);
+        }
+
+        for (var i = 0; i < 6; i++)
+        {
+            system[i, i] += 1e-8d * maxDiagonal;
+        }
+
+        if (!SolveLinear(system, _solution))
+        {
+            return;
+        }
+
+        for (var k = 0; k < 3; k++)
+        {
+            FillRows(_arm[k], rows);
+            var absorbed = _absorbed;
+            Array.Clear(absorbed);
+            for (var r = 0; r < 3; r++)
+            {
+                for (var i = 0; i < 6; i++)
+                {
+                    absorbed[r] += rows[(r * 6) + i] * _solution[i];
+                }
+            }
+
+            _postureTorque[(foot * JointsPerLeg) + k] -= new Vector3((float)absorbed[0], (float)absorbed[1], (float)absorbed[2]);
+        }
+    }
+
+    /// <summary>関節から着いた点の重心への腕 r の、(f, m) → r × f + m の 3 × 6 の行列（行優先）。</summary>
+    private static void FillRows(Vector3 r, Span<double> rows)
+    {
+        // r × f = [ 0 −rz ry ; rz 0 −rx ; −ry rx 0 ] f
+        rows.Clear();
+        rows[1] = -r.Z;
+        rows[2] = r.Y;
+        rows[6] = r.Z;
+        rows[8] = -r.X;
+        rows[12] = -r.Y;
+        rows[13] = r.X;
+        rows[3] = 1d;
+        rows[10] = 1d;
+        rows[17] = 1d;
+    }
+
+    /// <summary>6 元の連立（拡大行列 6 × 7）を部分ピボットのガウス消去で解く。特異なら偽。</summary>
+    private static bool SolveLinear(double[,] a, double[] x)
+    {
+        for (var col = 0; col < 6; col++)
+        {
+            var pivot = col;
+            for (var r = col + 1; r < 6; r++)
+            {
+                if (Math.Abs(a[r, col]) > Math.Abs(a[pivot, col]))
+                {
+                    pivot = r;
+                }
+            }
+
+            if (Math.Abs(a[pivot, col]) < 1e-12d)
+            {
+                return false;
+            }
+
+            if (pivot != col)
+            {
+                for (var j = col; j < 7; j++)
+                {
+                    (a[col, j], a[pivot, j]) = (a[pivot, j], a[col, j]);
+                }
+            }
+
+            for (var r = col + 1; r < 6; r++)
+            {
+                var factor = a[r, col] / a[col, col];
+                for (var j = col; j < 7; j++)
+                {
+                    a[r, j] -= factor * a[col, j];
+                }
+            }
+        }
+
+        for (var i = 5; i >= 0; i--)
+        {
+            var sum = a[i, 6];
+            for (var j = i + 1; j < 6; j++)
+            {
+                sum -= a[i, j] * x[j];
+            }
+
+            x[i] = sum / a[i, i];
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -422,5 +620,5 @@ internal sealed class LocomotionLayer
         return s < 1e-6f ? 2f * v : v * (2f * MathF.Atan2(s, q.W) / s);
     }
 
-    private readonly record struct PostureJoint(int Parent, int Child, Quaternion Reference, bool IsFoot, int Foot);
+    private readonly record struct PostureJoint(int Parent, int Child, Quaternion Reference, bool IsFoot, int Foot, int Joint);
 }
