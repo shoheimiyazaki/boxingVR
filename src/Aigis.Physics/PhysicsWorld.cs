@@ -60,6 +60,18 @@ public sealed partial class PhysicsWorld : IDisposable
     /// ordinary scene costs the same as at 64.</summary>
     public const int SolverBatchLimit = 1024;
 
+    /// <summary>
+    /// ソルバーの速度反復の数（既定 8 = 今まで通り）。調べ（P0b: 床の力の伝わりが反復の粗さで崩れるか）のために、世界を作る前に変えられる。
+    /// 非同期の流れごとに持つ（同時に走る別のテストへ漏れない）。
+    /// </summary>
+    public static int DefaultVelocityIterationCount
+    {
+        get => _defaultVelocityIterationCount.Value ?? 8;
+        set => _defaultVelocityIterationCount.Value = value;
+    }
+
+    private static readonly System.Threading.AsyncLocal<int?> _defaultVelocityIterationCount = new();
+
     /// <summary>The most non-static contact pairs one dynamic body takes part in per step; past it, a pair is not
     /// collided that step (<see cref="ContactPairsRefused"/>). Sized against <see cref="SolverBatchLimit"/> with room
     /// left for joints — see <see cref="ContactPairBudget"/> for the arithmetic.</summary>
@@ -220,7 +232,7 @@ public sealed partial class PhysicsWorld : IDisposable
                 PairBudget = _contactPairBudget,
             },
             new PoseIntegratorCallbacks(Gravity, TerminalVelocity, PlanarMotion, conserveAngularMomentum),
-            new SolveDescription(velocityIterationCount: 8, substepCount: 1, fallbackBatchThreshold: SolverBatchLimit));
+            new SolveDescription(velocityIterationCount: DefaultVelocityIterationCount, substepCount: 1, fallbackBatchThreshold: SolverBatchLimit));
         // _bodyDamping is not read by any INarrowPhaseCallbacks/IPoseIntegratorCallbacks struct (G5
         // is applied once per Step, not per-substep -- see Step's comment), so nothing calls its
         // Initialize automatically the way Simulation.Create does for CollisionFilters/BodyFriction

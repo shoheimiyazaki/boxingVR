@@ -1,5 +1,6 @@
 using System.Numerics;
 using Aigis.Physics;
+using MiniRing.Diagnostics;
 
 namespace MiniRing.Tests;
 
@@ -153,5 +154,65 @@ public sealed class LocomotionBodyTests
         var cleared = ShinLoad(legs with { ShinClearsFloor = true });
         Assert.AreEqual(0f, cleared, 1e-6f, "a standing body's shins do not touch the floor when asked");
         Assert.IsGreaterThan(0f, withShin, "without the switch the shins do take load (so the zero above means something)");
+    }
+
+    /// <summary>
+    /// P0b（計画 §7）: 外の補助を全部 0 にした体が、足裏の点へ配った床の力を脚の関節トルク（ヤコビアン転置）で出すだけで立てる。
+    /// 立てる条件は「脚の内蔵サーボ（床の力のトルクとは別に足される内蔵のバネ）が床の力のトルクと喧嘩しない」ことで、既定の 22 Hz では 4 秒以内に崩れる（3・8・12・16 Hz も 20 秒以内に崩れ、立つ幅は 5〜6 Hz だけと狭い）
+    /// （サーボの目標と姿勢のずれが、体重を支えるトルクにそのまま足される）。5 Hz なら 4 秒立つ（20 秒でも確かめた: LocomotionP0bProbe）。
+    /// </summary>
+    [TestMethod]
+    public void P0b_LegsStandOnTheFloorForceAloneWhenTheBuiltInServoDoesNotFightIt()
+    {
+        var (downAt, endHeight, groundShare, ghostShare, maxGap) = RunBench(LocomotionP0bProbe.Bare(legHz: 45f, servoHz: 5f), 4f);
+        Assert.IsTrue(float.IsNaN(downAt), "stays up for 4 s");
+        Assert.IsGreaterThan(0.8f, endHeight, "pelvis stays high (not sitting on its heels)");
+        Assert.IsGreaterThan(0.95f, groundShare, "the floor carries the body's weight (through the soles)");
+        Assert.IsLessThan(0.01f, ghostShare, "no outside force or hover holds the body");
+        Assert.IsLessThan(0.015f, maxGap, "joints stay together (the legs' constraints are stiff enough)");
+
+        var (fallAt, fallHeight, _, _, _) = RunBench(LocomotionP0bProbe.Bare(legHz: 45f, servoHz: FighterTuning.HybridPunch.LegServoHz), 4f);
+        Assert.IsTrue(!float.IsNaN(fallAt) || fallHeight < 0.8f, "with the default built-in leg servo (22 Hz) fighting the floor-force torques, the body gives way within 4 s");
+    }
+
+    private static (float DownAt, float EndHeight, float GroundShare, float GhostShare, float MaxGap) RunBench(FighterTuning tuning, float seconds)
+    {
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        var bench = new LocomotionP0bProbe.StandBench(cpu.TotalMass * 9.81f, 4f, 400f, 2f * MathF.Sqrt(400f) * 0.7f);
+        cpu.ControlHook = bench.Run;
+        using var ledger = new BalanceLedger(game, g => g.Cpu);
+        var downAt = float.NaN;
+        var ground = 0.0;
+        var ghost = 0.0;
+        var n = 0;
+        var maxGap = 0f;
+        var joints = new[]
+        {
+            HumanoidRagdoll.RagdollJoint.LeftHip, HumanoidRagdoll.RagdollJoint.RightHip, HumanoidRagdoll.RagdollJoint.LeftKnee,
+            HumanoidRagdoll.RagdollJoint.RightKnee, HumanoidRagdoll.RagdollJoint.LeftAnkle, HumanoidRagdoll.RagdollJoint.RightAnkle,
+        };
+        for (var i = 0; i < (int)(seconds / Dt); i++)
+        {
+            var t = (i + 1) * Dt;
+            game.Step(default, Dt);
+            if (float.IsNaN(downAt) && (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f))
+            {
+                downAt = t;
+            }
+
+            if (t > 1f && ledger.Record(t, Dt) is { } frame)
+            {
+                ground += frame.Ground.Y / frame.Weight;
+                ghost += (Math.Abs(frame.GhostForce.Y) + new Vector2(frame.GhostForce.X, frame.GhostForce.Z).Length()) / frame.Weight;
+                n++;
+                foreach (var kind in joints)
+                {
+                    maxGap = MathF.Max(maxGap, cpu.JointGap(kind) ?? 0f);
+                }
+            }
+        }
+
+        return (downAt, cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight, (float)(ground / Math.Max(1, n)), (float)(ghost / Math.Max(1, n)), maxGap);
     }
 }
