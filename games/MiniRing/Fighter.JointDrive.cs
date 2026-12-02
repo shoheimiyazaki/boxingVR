@@ -354,6 +354,45 @@ public sealed partial class Fighter
             }
         }
 
+        DiagPushKept = 1f;
+        if (_tuning.LoadGait && _tuning.LoadGaitZmpLimit && push != Vector3.Zero && load > 0f)
+        {
+            // 床反力の作用点（ZMP）= 重心 − 水平の力 × 高さ / 荷重 が、荷重を持つ足（かかと〜母指球）の凸包に収まるまで、水平の力を小さくする。
+            var com = CenterOfMass;
+            var groundHeight = 0f;
+            var count = 0;
+            var hull = new List<Vector2>(4);
+            for (var i = 0; i < _legParts.Length; i++)
+            {
+                if (weights[i] <= 0f)
+                {
+                    continue;
+                }
+
+                var leg = _legParts[i];
+                var heel = _world.GetState(leg.Heel);
+                var ball = heel.Position + Vector3.Transform(leg.BallOnHeel, heel.Orientation);
+                var back = heel.Position + Vector3.Transform(leg.HeelOnHeel, heel.Orientation);
+                hull.Add(new Vector2(ball.X, ball.Z));
+                hull.Add(new Vector2(back.X, back.Z));
+                groundHeight += MathF.Min(ball.Y, back.Y);
+                count++;
+            }
+
+            if (count > 0)
+            {
+                var height = MathF.Max(0.3f, com.Y - (groundHeight / count)); // 0.3 m: 重心が足の高さ近くへ落ちたときの 0 割りの防ぎ
+                var wanted = new Vector2(push.X, push.Z);
+                var zmp = new Vector2(com.X, com.Z) - (wanted * (height / load));
+                var kept = NearestInHull(zmp, hull.ToArray());
+                var limited = (new Vector2(com.X, com.Z) - kept) * (load / height);
+                var wantedLength = wanted.Length();
+                DiagPushKept = wantedLength > 1e-6f ? Math.Clamp(Vector2.Dot(limited, wanted) / (wantedLength * wantedLength), 0f, 1f) : 1f;
+                // 注意: 作用点を足の凸包へ動かすので、求めた力と向きが違う力（重心がすでに倒れている向き、足が線分で横幅が無いときの横の力）になりうる。DiagPushKept は求めた向きの成分の割合で、逆向きは 0 に見える。荷重 N は脚が持つ分（share × 体重）なので、s < 1 では倒立振子の限界の share 倍に限る。実験（§13.4）。
+                push = new Vector3(limited.X, 0f, limited.Y);
+            }
+        }
+
         for (var i = 0; i < _legParts.Length; i++)
         {
             var leg = _legParts[i];

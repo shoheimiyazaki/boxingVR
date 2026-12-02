@@ -155,6 +155,45 @@ public sealed class LoadGaitTests
         Assert.IsGreaterThan(0.1f, MathF.Min(loads.Value.Lead, loads.Value.Rear), "standing in a stance, both feet carry weight");
     }
 
+    /// <summary>
+    /// ボクシングのフットワーク（<see cref="FighterTuning.BoxingFootwork"/>、計画 §13）: 前進・後退・横のどの向きにも、母指球に乗った短く速い踏み出しで、
+    /// 構え（胴が起きたまま、骨盤の上下が小さい）を保って指令（0.6 m/s）に近い速さで動く。足の運びの速さ・足の上がりは、同じビルドの中で
+    /// <see cref="FighterTuning.LoadGaitStep"/>（ゆっくり大きく上げる歩き）と比べる。しきい値は測った値（前進・後退・横の順）に余裕を持たせた:
+    /// 1 歩 108〜132 ms、足の最高点 平均 7.7〜8.2 cm、追従 1.03〜1.09、胴の前傾 1〜5°、骨盤の上下 σ 0.5〜2.7 cm。
+    /// </summary>
+    [TestMethod]
+    public void BoxingFootwork_StepsQuickly_AndFollowsEveryDirection()
+    {
+        var slow = LoadGaitProbe.MeasureFootworkMetrics(FighterTuning.LoadGaitStep, 0, 0.6f);
+        foreach (var (direction, label) in new[] { (0, "forward"), (1, "backward"), (2, "sideways") })
+        {
+            var m = LoadGaitProbe.MeasureFootworkMetrics(FighterTuning.BoxingFootwork, direction, 0.6f);
+            Assert.IsFalse(m.Fell, $"{label}: the body stays up (fell at {m.FellAt:0.0} s)");
+            Assert.IsLessThan(0.20f, m.StepSeconds, $"{label}: one step takes {m.StepSeconds * 1000f:0} ms; boxing footwork is quick");
+            Assert.IsLessThan(0.6f * slow.StepSeconds, m.StepSeconds, $"{label}: steps are clearly faster than the slow, high walk ({slow.StepSeconds * 1000f:0} ms)");
+            Assert.IsGreaterThan(0.03f, m.ApexMean, $"{label}: the foot really leaves the floor (mean apex {m.ApexMean * 100f:0.0} cm), not a shuffle");
+            Assert.IsGreaterThan(0.7f, m.Follow, $"{label}: the body follows the command ({m.Follow:0.00})");
+            Assert.IsLessThan(1.4f, m.Follow, $"{label}: the body does not run away from the command ({m.Follow:0.00})");
+            Assert.IsLessThan(12f, m.LeanMean, $"{label}: the trunk stays upright ({m.LeanMean:0}° mean lean)");
+            Assert.IsLessThan(0.04f, m.HeightSigma, $"{label}: the pelvis does not bob or sag ({m.HeightSigma * 100f:0.0} cm)");
+        }
+    }
+
+    /// <summary>床反力の作用点を足の中へ収める凸包の最近点（<see cref="Fighter.NearestInHull"/>）: 内側はそのまま、外側は最も近い縁、一直線なら線分。</summary>
+    [TestMethod]
+    public void NearestInHull_ClampsToTheFootprint()
+    {
+        System.Numerics.Vector2[] square = [new(0f, 0f), new(2f, 0f), new(2f, 1f), new(0f, 1f)];
+        Assert.AreEqual(new System.Numerics.Vector2(1f, 0.5f), Fighter.NearestInHull(new System.Numerics.Vector2(1f, 0.5f), square), "inside stays");
+        Assert.AreEqual(new System.Numerics.Vector2(2f, 0.5f), Fighter.NearestInHull(new System.Numerics.Vector2(3f, 0.5f), square), "outside goes to the nearest edge");
+        Assert.AreEqual(new System.Numerics.Vector2(2f, 1f), Fighter.NearestInHull(new System.Numerics.Vector2(3f, 2f), square), "outside a corner goes to the corner");
+        System.Numerics.Vector2[] segment = [new(0f, 0f), new(1f, 0f)];
+        Assert.AreEqual(new System.Numerics.Vector2(0.5f, 0f), Fighter.NearestInHull(new System.Numerics.Vector2(0.5f, 3f), segment), "a foot (heel and ball only) is a segment");
+        Assert.AreEqual(new System.Numerics.Vector2(1f, 0f), Fighter.NearestInHull(new System.Numerics.Vector2(4f, 0f), segment), "beyond the end of the segment");
+        System.Numerics.Vector2[] four = [new(0f, 0f), new(1f, 0f), new(3f, 0f), new(3f, 1f), new(0f, 1f)];
+        Assert.AreEqual(new System.Numerics.Vector2(2f, 0.5f), Fighter.NearestInHull(new System.Numerics.Vector2(2f, 0.5f), four), "a point on a non-hull vertex line is still inside");
+    }
+
     [TestMethod]
     public void TheLoadGaitIsOffByDefault_AndMeasuresNothing()
     {

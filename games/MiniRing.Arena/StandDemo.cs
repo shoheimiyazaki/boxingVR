@@ -10,7 +10,7 @@ namespace MiniRing.Arena;
 internal static class StandDemo
 {
     /// <summary>1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。</summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false);
 
     private const float PushAt = 2.5f;
     private const float WalkFrom = 6f;
@@ -27,6 +27,9 @@ internal static class StandDemo
         /// <summary>true なら 1 秒から 6 秒まで、相手の方へ <see cref="WalkSpeed"/> で歩く（足の運びを横から見る）。</summary>
         public bool Forward { get; set; }
 
+        /// <summary>true なら 後退（1〜3.2 秒）→ 前進（3.5〜5.7）→ 左へ回る（6〜8）→ 右へ回る（8.3〜10.3）を、相手を向いたまま（ボクシングのフットワークを横から見る）。1 m の間合いから始める。</summary>
+        public bool Sequence { get; set; }
+
         public FighterCommand Read(in FighterSense s, float dt)
         {
             var face = s.OpponentChest - s.Self.Origin;
@@ -36,6 +39,19 @@ internal static class StandDemo
             var right = new HandCommand(AiControl.Guard(Hand.Right, s.ArmReach), false);
             // 後ろへ下がる（相手と組み合わずに歩きを横から見られる向き）。
             var move = Forward ? (Time is >= 1f and < 6f ? face * WalkSpeed : Vector3.Zero) : (Walk && Time >= WalkFrom ? -face * WalkSpeed : Vector3.Zero);
+            if (Sequence)
+            {
+                var across = Vector3.Cross(Vector3.UnitY, face);
+                move = Time switch
+                {
+                    >= 1f and < 3.2f => -face * WalkSpeed,
+                    >= 3.5f and < 5.7f => face * WalkSpeed,
+                    >= 6f and < 8f => across * WalkSpeed,
+                    >= 8.3f and < 10.3f => -across * WalkSpeed,
+                    _ => Vector3.Zero,
+                };
+            }
+
             return new FighterCommand(move, face, left, right);
         }
     }
@@ -76,6 +92,14 @@ internal static class StandDemo
         ];
     }
 
+    /// <summary>ボクシングのフットワーク: 後退 → 前進 → 左へ回る → 右へ回る（相手を向いたまま、1 m の間合いから）を、標準・足をしっかり上げる歩き（LoadGaitStep）・ボクシングのフットワークで。</summary>
+    public static IReadOnlyList<Scene> FootworkScenes() =>
+    [
+        new("フットワーク: 標準の関節駆動（体は外の力で運ぶ）", Standard, 11f, false, false, true, true),
+        new("フットワーク: 足をしっかり上げる歩き（LoadGaitStep、s=1）", FighterTuning.LoadGaitStep, 11f, false, false, true, true),
+        new("フットワーク: ボクシングのフットワーク（BoxingFootwork、s=0.5、速く短い踏み出し）", FighterTuning.BoxingFootwork, 11f, false, false, true, true),
+    ];
+
     /// <summary>ボット同士の試合（swarmer 対 champion、種 4、コーナー始まり）を、標準と脚が高さを保つ設定で。</summary>
     public static IReadOnlyList<Scene> BoutScenes() =>
     [
@@ -94,9 +118,11 @@ internal static class StandDemo
         var offset = 0f;
         foreach (var scene in scenes)
         {
-            var script = new Script { Walk = !scene.Faint, Forward = scene.Gait };
+            _followSide = scene.Sequence;
+            var script = new Script { Walk = !scene.Faint, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
             var corners = scene.Bout
                 ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
+                : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
             using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
@@ -122,7 +148,7 @@ internal static class StandDemo
                 }
 
                 game.Step(default, dt);
-                var phase = scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
+                var phase = scene.Sequence ? (t < 1f ? "構え" : t < 3.2f ? "後退（0.6 m/s の指令）" : t < 3.5f ? "構え" : t < 5.7f ? "前進" : t < 6f ? "構え" : t < 8f ? "左へ回る" : t < 8.3f ? "構え" : t < 10.3f ? "右へ回る" : "構え") : scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
                     ? (fainted ? "意識が落ちた" : "立つ")
                     : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "後ろへ下がる";
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
@@ -135,9 +161,29 @@ internal static class StandDemo
         return $"{scenes.Count} scenes";
     }
 
+    /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>
+    private static bool _followSide;
+
     /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から。</summary>
     public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
     {
+        if (_followSide)
+        {
+            // 青と相手を結ぶ線に直角に、リングの中心に近い側から 2.2 m、高さ 1.7 m（ロープの上から見下ろす。低い位置から撮るとロープが体を隠す）。青だけを中心に、足の運びを見る。
+            var self = game.Cpu.PelvisPosition;
+            var axis = game.Player.PelvisPosition - self;
+            axis.Y = 0f;
+            axis = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(axis) : Vector3.UnitZ;
+            var side = new Vector3(-axis.Z, 0f, axis.X);
+            if (new Vector2(self.X + side.X, self.Z + side.Z).LengthSquared() > new Vector2(self.X - side.X, self.Z - side.Z).LengthSquared())
+            {
+                side = -side;
+            }
+
+            var eye = self + (side * 2.2f);
+            return (new Vector3(eye.X, BoxingGame.RingSurfaceHeight + 1.7f, eye.Z), new Vector3(self.X, BoxingGame.RingSurfaceHeight + 0.5f, self.Z), Vector3.UnitY);
+        }
+
         // 動かす体（青）を中心に、相手を少し入れる（離れて始める歩きの場面でも、青の足の運びが映る）。
         var p = (game.Cpu.PelvisPosition * 0.75f) + (game.Player.PelvisPosition * 0.25f);
         // 高さはリング面からの相対（骨盤の高さ基準）。リングは部屋のローテーブルの上にある（BoxingGame.RingSurfaceHeight）。

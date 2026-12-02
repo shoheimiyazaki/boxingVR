@@ -551,6 +551,14 @@ public sealed record FighterTuning
     /// </summary>
     public bool LoadGaitMeasuredWeights { get; init; }
 
+    /// <summary>
+    /// <see cref="LoadGait"/> で、体を運ぶ水平の力を、床反力の作用点（ZMP）が着いている足の中（かかと〜母指球、両足が着いていれば足を結んだ範囲）に収まる大きさに限る（既定 偽）。
+    /// 重心の水平の加速は、重心と作用点のずれ × g / 高さ（倒立振子）でしか出せない。それを超える力を掛けると、床反力の線が重心を外れて体が回る（後ろへ下がるとき、
+    /// 前に着いた足は重心のすぐ前にあり、6 m/s² の力を掛けると胴が前へ折れて追従が 0 に落ちた、docs/plans/PHYSICS_FOUNDATION_PLAN.md §13）。
+    /// 限ると、後ろ足で蹴れば（足が重心の後ろ）前へ倒れ込み、足が重心の前なら後ろへ倒れ込む。足を運ぶ先が、速さの決め手になる（捕捉点）。
+    /// </summary>
+    public bool LoadGaitZmpLimit { get; init; }
+
     /// <summary>補助の種類ごとの上書き（0〜1、既定 null = <see cref="JointSupportAssist"/> と同じ）。ホバーの高さの PD の強さ。</summary>
     public float? JointAssistHover { get; init; }
 
@@ -1235,6 +1243,28 @@ public sealed record FighterTuning
             StepTimeMin = HybridPunch.Footwork.StepTimeMin * 1.2f,
             StepTimeMax = HybridPunch.Footwork.StepTimeMax * 1.2f,
             MaxFootForce = HybridPunch.Footwork.MaxFootForce * 4f,
+        },
+    };
+
+    /// <summary>
+    /// ボクシングのフットワーク（実験、docs/plans/PHYSICS_FOUNDATION_PLAN.md §13。試合の設定には入れていない）: 母指球に乗って（かかと 22°）、短く速い踏み出し
+    /// （1 歩 0.11〜0.17 秒、足の最高点 7〜10 cm、構えの幅を保つ）で、前進・後退・横へ指令に近い速さで動く。重さは外のホバーと脚で半々（s = 0.5）。
+    /// 運ぶ力は足の床反力（<see cref="LoadGait"/>）。s = 1（脚が全部）は後退が崩れた（追従 0 前後）ので、外のホバーを半分残してある（§13.2）。
+    /// </summary>
+    public static FighterTuning BoxingFootwork { get; } = HybridPunch with
+    {
+        HoverLegHeightTarget = 1f,
+        HoverGravityShare = 0.5f,
+        JointGravityTorqueShare = 0.5f,
+        LoadGait = true,
+        Footwork = HybridPunch.Footwork with
+        {
+            StepLift = 0.16f,
+            StepTimeMin = HybridPunch.Footwork.StepTimeMin * 0.6f,
+            StepTimeMax = HybridPunch.Footwork.StepTimeMax * 0.6f,
+            MaxFootForce = HybridPunch.Footwork.MaxFootForce * 10f,
+            HeelRaiseDegrees = 22f,
+            StepThreshold = 0.14f,
         },
     };
 
