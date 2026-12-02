@@ -334,7 +334,8 @@ public sealed partial class BoxingGame
     }
 
     private static Fix? Stiffness(VoxelBody body, Vector3 direction, int axis) =>
-        VoxelBending.BeamStiffness(body.Grid, Vector3.Normalize(direction), axis, loadBearingOnly: body.BeamAxis.HasValue) is { } value
+        VoxelBending.BeamStiffness(body.Grid, Vector3.Normalize(direction), axis, loadBearingOnly: body.BeamAxis.HasValue,
+            includeFailureData: false) is { } value
             ? Fix.FromSingle(MathF.Min(short.MaxValue, value / 1_000f)) : null;
 
     private static Vector3 EntryNormal(Vector3 entry, Vector3 half, Vector3 velocity, int joinedAxis)

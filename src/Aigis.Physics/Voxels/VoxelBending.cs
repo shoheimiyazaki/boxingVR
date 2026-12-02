@@ -98,6 +98,10 @@ public static class VoxelBending
     /// <param name="beamAxis">The axis the body runs along as a beam (null: its longest axis).</param>
     /// <param name="loadBearingOnly">Whether only the cells with a stiffness carry the bending (a limb's bone; see <see cref="FindBreak"/>).</param>
     public static float? BeamStiffness(VoxelGrid grid, Vector3 direction, int? beamAxis = null, bool loadBearingOnly = false)
+        => BeamStiffness(grid, direction, beamAxis, loadBearingOnly, includeFailureData: true);
+
+    /// <summary>Returns the same stiffness, optionally skipping the cache data used only by the break calculation.</summary>
+    public static float? BeamStiffness(VoxelGrid grid, Vector3 direction, int? beamAxis, bool loadBearingOnly, bool includeFailureData)
     {
         ArgumentNullException.ThrowIfNull(grid);
         var axis = AxisOf(grid, beamAxis);
@@ -111,13 +115,13 @@ public static class VoxelBending
         var model = BeamModel.For(grid, axis, loadBearingOnly);
         lock (model)
         {
-            model.Sync();
+            model.Sync(includeFailureData);
             return model.Stiffness(Vector3.Normalize(across));
         }
     }
 
     /// <summary>
-    /// 2026-12-01（性能、結果を変えない）: <see cref="BeamStiffness"/> が最初の呼び出しで作る梁の表（その格子の最も長い軸、全部のセルが曲げを担う形）を先に作っておく。
+    /// 2026-12-01（性能、結果を変えない）: <see cref="BeamStiffness(VoxelGrid, Vector3, int?, bool)"/> が最初の呼び出しで作る梁の表（その格子の最も長い軸、全部のセルが曲げを担う形）を先に作っておく。
     /// 表は格子の中身だけから決まるので、作る時刻が変わるだけで、後の答えは同じ（格子が変わったときの更新は <see cref="BeamModel.Sync"/> が同じように行う）。
     /// </summary>
     public static void Prime(VoxelGrid grid)
@@ -220,6 +224,8 @@ public static class VoxelBending
     /// </summary>
     private sealed class Section
     {
+        public bool HasFailureData;
+
         /// <summary>Cells in the slice that count (all filled cells: their mass, and whether there is material on a side).</summary>
         public int Count;
 
@@ -274,6 +280,7 @@ public static class VoxelBending
         private readonly Section[] _sections;
         private long _changeCount = -1;
         private int _geometryVersion = -1;
+        private bool _failureDataComplete;
 
         // The sums over the sections (made again after any section changes).
         private double _total;
@@ -314,9 +321,10 @@ public static class VoxelBending
         }
 
         /// <summary>Makes again the sections whose cells changed since the last time (all of them the first time or when the log cannot name the changes).</summary>
-        public void Sync()
+        public void Sync(bool includeFailureData = true)
         {
-            if (_geometryVersion == _grid.GeometryVersion && _changeCount == _grid.ChangeCount)
+            if (_geometryVersion == _grid.GeometryVersion && _changeCount == _grid.ChangeCount
+                && (!includeFailureData || _failureDataComplete))
             {
                 return;
             }
@@ -329,7 +337,7 @@ public static class VoxelBending
             {
                 for (var s = 0; s < _sections.Length; s++)
                 {
-                    BuildSection(s);
+                    BuildSection(s, includeFailureData);
                 }
             }
             else
@@ -340,19 +348,45 @@ public static class VoxelBending
                     _dirty.Add(_axis == 0 ? x : _axis == 1 ? y : z);
                 }
 
+                if (includeFailureData && !_failureDataComplete)
+                {
+                    for (var s = 0; s < _sections.Length; s++)
+                    {
+                        if (!_sections[s].HasFailureData)
+                        {
+                            _dirty.Add(s);
+                        }
+                    }
+                }
+
                 foreach (var s in _dirty)
                 {
-                    BuildSection(s);
+                    BuildSection(s, includeFailureData);
                 }
             }
 
             _changeCount = _grid.ChangeCount;
             _geometryVersion = _grid.GeometryVersion;
-            Combine();
+            if (includeFailureData)
+            {
+                Combine();
+            }
+            else
+            {
+                _totalCount = 0;
+                _noStiffness = 0;
+                foreach (var section in _sections)
+                {
+                    _totalCount += section.Count;
+                    _noStiffness += section.NoStiffness;
+                }
+            }
+
+            _failureDataComplete = includeFailureData;
             StepProfile.End(StepProfile.Slot.CacheBeam, cacheStart);
         }
 
-        private void BuildSection(int s)
+        private void BuildSection(int s, bool includeFailureData)
         {
             var grid = _grid;
             var (nx, ny, nz) = grid.Dimensions;
@@ -364,8 +398,8 @@ public static class VoxelBending
             double mass = 0;
             var first = default(Vec);
             var second = default(Sym);
-            var carrying = new List<(Vector3 At, float Stiffness, float Tensile)>();
-            var ties = new List<(Vector3 At, float Passive, float Active)>();
+            List<(Vector3 At, float Stiffness, float Tensile)>? carrying = includeFailureData ? [] : null;
+            List<(Vector3 At, float Passive, float Active)>? ties = includeFailureData ? [] : null;
             var stiffCount = 0;
             double stiffModulus = 0;
             var stiffFirst = default(Vec);
@@ -386,10 +420,6 @@ public static class VoxelBending
                     var k = grid.Palette[m].MechanicsOrDefault;
                     var at = grid.CellCenter(x, y, z);
                     count++;
-                    var cellMass = (double)(k.Density * volume);
-                    mass += cellMass;
-                    first += Vec.From(at) * cellMass;
-                    second.Add(at, cellMass);
                     if (k.Stiffness is { } e)
                     {
                         stiffCount++;
@@ -402,6 +432,15 @@ public static class VoxelBending
                         noStiffness++;
                     }
 
+                    if (carrying is null || ties is null)
+                    {
+                        continue;
+                    }
+
+                    var cellMass = (double)(k.Density * volume);
+                    mass += cellMass;
+                    first += Vec.From(at) * cellMass;
+                    second.Add(at, cellMass);
                     if (k.Tensile is { } tensile)
                     {
                         carrying.Add((at, k.Stiffness ?? DefaultStiffness, tensile));
@@ -417,9 +456,16 @@ public static class VoxelBending
                 }
             }
 
-            (section.Count, section.NoTensile, section.NoStiffness) = (count, noTensile, noStiffness);
-            (section.Mass, section.First, section.Second) = (mass, first, second);
+            (section.Count, section.NoStiffness) = (count, noStiffness);
             (section.StiffCount, section.StiffModulus, section.StiffFirst, section.StiffSecond) = (stiffCount, stiffModulus, stiffFirst, stiffSecond);
+            section.HasFailureData = includeFailureData;
+            if (carrying is null || ties is null)
+            {
+                return;
+            }
+
+            section.NoTensile = noTensile;
+            (section.Mass, section.First, section.Second) = (mass, first, second);
             section.Carrying = carrying.Count;
             // The neutral axis passes through the stiffness-weighted centre of the carrying cells (one material: their centroid).
             var weighted = default(Vec);
@@ -671,7 +717,7 @@ public static class VoxelBending
             return worst;
         }
 
-        /// <summary>See <see cref="BeamStiffness"/>; <paramref name="e"/> is the unit push across the length.</summary>
+        /// <summary>See <see cref="BeamStiffness(VoxelGrid, Vector3, int?, bool)"/>; <paramref name="e"/> is the unit push across the length.</summary>
         public float? Stiffness(Vector3 e)
         {
             if ((!_loadBearingOnly && _noStiffness > 0) || _totalCount == 0)

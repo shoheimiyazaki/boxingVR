@@ -85,7 +85,17 @@ public sealed class BeamModelTests
 
         for (var layer = 0; layer < 4; layer++)
         {
-            grid.Break(grid.Index(layer, grid.Dimensions.Y / 2, grid.Dimensions.Z / 2), removed);
+            if (layer == 2)
+            {
+                // A bulk change makes the incremental log unavailable.
+                var replacement = loadBearingOnly ? (byte)3 : (byte)2;
+                grid.Remap((at, material, _) => at.X == layer && at.Y >= grid.Dimensions.Y / 2 ? replacement : material);
+            }
+            else
+            {
+                grid.Break(grid.Index(layer, grid.Dimensions.Y / 2, grid.Dimensions.Z / 2), removed);
+            }
+
             var fresh = Copy(grid);
             var expected = VoxelBending.BeamStiffness(fresh, push, 0, loadBearingOnly);
             Assert.IsNotNull(expected);
@@ -94,8 +104,9 @@ public sealed class BeamModelTests
             if (layer % 2 == 1)
             {
                 var force = push * 2000f;
-                Assert.AreEqual(VoxelBending.WorstBend(fresh, Vector3.Zero, force, 0, loadBearingOnly),
-                    VoxelBending.WorstBend(grid, Vector3.Zero, force, 0, loadBearingOnly));
+                var expectedBend = VoxelBending.WorstBend(fresh, Vector3.Zero, force, 0, loadBearingOnly);
+                Assert.IsNotNull(expectedBend);
+                Assert.AreEqual(expectedBend, VoxelBending.WorstBend(grid, Vector3.Zero, force, 0, loadBearingOnly));
             }
         }
     }
