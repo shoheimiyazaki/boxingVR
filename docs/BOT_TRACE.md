@@ -5,7 +5,9 @@
 ## 軸との関係
 
 - **読むだけ**（CLAUDE.md §1.6）: 付けても外しても、ボットの判断・乱数の消費の順・数値はビット単位で同じ。記録は、すでに求めた値を写すだけで、乱数は引いたあとに写す（`BoxerBot.Draw` は今までと同じ 1 回を引く）。`BotTraceTests` が、付けた試合と付けない試合の `StateChecksum`・胸の位置と速さが一致することを確かめる。版（`LogicVersion`・`PhysicsVersion`）は上げない。
-- 受け口は `BoxerBot.Trace`（`IBotTraceSink`、既定 null）。null のときの追加の仕事は、分岐 1 つだけ。
+- 受け口は `BoxerBot.Trace`（`IBotTraceSink`、既定 null）。null のときの追加の仕事は、記録の口ごとの null の確かめ（と守りの関門で 1 回の名前の文字列）だけ。
+- 時刻は試合の時刻（その歩の終わり。`balance`・`motionaudit`・`hitlog` と同じ）。ボットの中の時計は、ダウンの数え・休み・ラウンドの作り直しで試合の時刻とずれるので、コマンドが歩ごとに試合の時刻を付け直す。
+- 取り込みの前後で `statedump --scene bout` を 3 試合 × 30 秒撮って `statediff` で比べ、全部の歩のチェックサムが一致した（2026-12-02。記録の口を足しても試合は同じ）。
 
 ## 使い方
 

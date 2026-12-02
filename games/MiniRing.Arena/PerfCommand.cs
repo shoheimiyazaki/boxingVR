@@ -171,7 +171,7 @@ internal static class PerfCommand
             var csv = new StringBuilder("seed,frame,time_s,total_ms,weapons_ms,bepu_ms,resolve_calls,touches,fragments,debris," + string.Join(",", slotNames) + "," + string.Join(",", countNames) + ",events\n");
             foreach (var s in samples)
             {
-                csv.AppendLine(inv, $"{s.Seed},{s.Index},{(s.Index + 1) * Dt:F3},{s.Total:F4},{s.Slots[(int)StepProfile.Slot.Weapons]:F4},{s.Slots[(int)StepProfile.Slot.Bepu]:F4},{s.ResolveCalls},{s.Touches},{s.Fragments},{s.Debris},{string.Join(",", s.Slots.Select(v => v.ToString("F4", inv)))},{string.Join(",", s.Counts)},\"{s.Events}\"");
+                csv.AppendLine(inv, $"{s.Seed},{s.Index},{s.Index * Dt:F3},{s.Total:F4},{s.Slots[(int)StepProfile.Slot.Weapons]:F4},{s.Slots[(int)StepProfile.Slot.Bepu]:F4},{s.ResolveCalls},{s.Touches},{s.Fragments},{s.Debris},{string.Join(",", s.Slots.Select(v => v.ToString("F4", inv)))},{string.Join(",", s.Counts)},\"{s.Events}\"");
             }
 
             File.WriteAllText(csvPath, csv.ToString());
@@ -214,9 +214,12 @@ internal static class PerfCommand
         Count("切断", game.RecentSevers.Count);
         Count("落ちた破片", game.RecentLandings.Count);
         var down = game.AllFighters.Count(f => f.State != FighterState.Standing);
-        Count("倒れた", Math.Max(0, down - lastDown));
-        Count("起きた", Math.Max(0, lastDown - down));
-        if (game.Round != lastRound)
+        if (game.Round == lastRound)
+        {
+            Count("倒れた", Math.Max(0, down - lastDown));
+            Count("起きた", Math.Max(0, lastDown - down));
+        }
+        else
         {
             parts.Add($"ラウンド {lastRound}→{game.Round}");
         }
@@ -229,14 +232,14 @@ internal static class PerfCommand
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
-        sb.AppendLine("重い上位のフレームと、その時の試合（出来事が空なら、試合の出来事と結び付かない重さ: 暖機・GC・ラウンドの作り直しの後など）:");
+        sb.AppendLine("重い上位のフレームと、その時の試合（時刻はフレームの始め。出来事が空なら、試合の出来事と結び付かない重さ: 暖機・GC・ラウンドの作り直しの後など）:");
         sb.AppendLine();
         sb.AppendLine("| 種 | フレーム | 時刻 [s] | 合計 [ms] | いちばん重い処理 | GC | 出来事 |");
         sb.AppendLine("|---:|---:|---:|---:|---|---|---|");
         foreach (var f in heavy24)
         {
             var top = TopLevel.MaxBy(s => f.Slots[(int)s]);
-            sb.AppendLine(inv, $"| {f.Seed} | {f.Index} | {(f.Index + 1) * Dt:F2} | {f.Total:F1} | {top} {f.Slots[(int)top]:F1} | {(f.Gc2 > 0 ? "gen2" : f.Gc0 > 0 ? "gen0" : "")} | {f.Events} |");
+            sb.AppendLine(inv, $"| {f.Seed} | {f.Index} | {f.Index * Dt:F2} | {f.Total:F1} | {top} {f.Slots[(int)top]:F1} | {(f.Gc2 > 0 ? "gen2" : f.Gc0 > 0 ? "gen0" : "")} | {f.Events} |");
         }
 
         return sb.ToString();

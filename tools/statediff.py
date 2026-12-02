@@ -37,7 +37,15 @@ def ulps(a, b):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = []
+    skip = False
+    for a in sys.argv[1:]:
+        if skip:
+            skip = False
+        elif a.startswith("--"):
+            skip = True
+        else:
+            args.append(a)
     if len(args) != 2:
         sys.exit(__doc__)
     spread = int(sys.argv[sys.argv.index("--spread") + 1]) if "--spread" in sys.argv else 240
@@ -45,6 +53,8 @@ def main():
     hb, sb, gb, vb = load(args[1])
     print("A:", " | ".join(ha))
     print("B:", " | ".join(hb))
+    if max(sa, default=0) != max(sb, default=0):
+        print(f"注意: 歩の数が違う（A {max(sa, default=0)} 歩、B {max(sb, default=0)} 歩）。同じ長さ・同じ --every で撮る。")
     common = sorted(set(sa) & set(sb))
     if not common:
         sys.exit("同じ歩の記録がありません（--every を合わせる）。")
@@ -71,7 +81,11 @@ def main():
             if ba != bb:
                 print(f"    {name:32} {fa!r:>16} {fb!r:>16} {ulps(ba, bb):>10}")
     else:
-        print(f"  欄の値を見る: 両方を同じ引数に --full-from {max(1, first - 1)} --full-to {first} を足して撮り直し、もう一度比べる。")
+        last_same = before[-1] if before else 0
+        if first - last_same > 1:
+            print(f"  間引いて撮っている: 歩 {last_same + 1}〜{first} のどこかで分かれた。両方を --every 1 --full-from {last_same + 1} --full-to {first} で撮り直して比べる。")
+        else:
+            print(f"  欄の値を見る: 両方を同じ引数に --full-from {first} --full-to {first} を足して撮り直し、もう一度比べる。")
     print("  読み方: 最初にずれた体が、その歩でどの処理に触られたかを考える（ずれが 1 つの体から始まれば、その体に力を足す・当てる処理。全部が同時なら入力・種・設定の違い）。docs/STATE_DIFF.md")
 
 

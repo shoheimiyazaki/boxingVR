@@ -76,7 +76,7 @@ internal static class HitLogCommand
         var command = "hitlog " + string.Join(' ', Environment.GetCommandLineArgs().Skip(1).SkipWhile(a => a != "hitlog").Skip(1));
         var title = $"hitlog: {label}、種 {seed}、{end:0.0} 秒、physics {Fighter.PhysicsVersion} logic {BoxerBot.LogicVersion}\n{command}";
         File.WriteAllText(output + ".hits.csv", Csv(events), Encoding.UTF8);
-        var summary = Summary(events, title);
+        var summary = Summary(events, title, log.Events);
         File.WriteAllText(output + ".hits.txt", summary, Encoding.UTF8);
         Console.WriteLine(summary);
         Console.WriteLine($"書いた: {output}.hits.txt / .csv（{events.Count} 行）");
@@ -221,7 +221,10 @@ internal static class HitLogCommand
         return sb.ToString();
     }
 
-    internal static string Summary(IReadOnlyList<HitLogEvent> events, string title)
+    /// <param name="events">表に載せる出来事（--from・--to・--kinds・--who で絞った物）。</param>
+    /// <param name="title">見出し。</param>
+    /// <param name="context">倒れる前・折れる前を振り返るときに見る全部の出来事（--from・--kinds で絞った後でも、振り返りは絞らない）。</param>
+    internal static string Summary(IReadOnlyList<HitLogEvent> events, string title, IReadOnlyList<HitLogEvent>? context = null)
     {
         var c = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
@@ -264,14 +267,14 @@ internal static class HitLogCommand
         foreach (var d in downs)
         {
             sb.AppendLine("  " + Describe(d) + $" 〔脳しんとう={d.Concussion:0.000} 張り={d.Tone:0.00} スタミナ={d.Stamina:0.00} 総ダメージ={d.TotalDamage:0.0}〕");
-            var before = events.Where(e => e.Victim == d.Victim && e.Time <= d.Time && e.Time >= d.Time - DownLookback && Damaging(e)).ToList();
+            var before = (context ?? events).Where(e => e.Victim == d.Victim && e.Time <= d.Time && e.Time >= d.Time - DownLookback && Damaging(e)).ToList();
             var total = before.GroupBy(e => e.Time).Sum(g => g.First().DConcussion);
             foreach (var e in before)
             {
                 sb.AppendLine("      " + Describe(e));
             }
 
-            sb.AppendLine(c, $"      この間に増えた脳しんとう（歩ごとの変化の合計）: {total:+0.000;-0.000;+0.000}");
+            sb.AppendLine(c, $"      打撃のあった歩の脳しんとうの増えの合計（打撃の無い歩の増減は入らない）: {total:+0.000;-0.000;+0.000}");
         }
 
         sb.AppendLine();
@@ -285,7 +288,7 @@ internal static class HitLogCommand
         foreach (var b in bones)
         {
             sb.AppendLine("  " + Describe(b));
-            var cause = events.Where(e => e.Victim == b.Victim && e.Time <= b.Time && e.Time >= b.Time - 0.1f && e.Kind is HitLogKind.Hit or HitLogKind.WeaponHit or HitLogKind.Cut)
+            var cause = (context ?? events).Where(e => e.Victim == b.Victim && e.Time <= b.Time && e.Time >= b.Time - 0.1f && e.Kind is HitLogKind.Hit or HitLogKind.WeaponHit or HitLogKind.Cut)
                 .OrderByDescending(e => e.Part == b.Part ? 1 : 0).ThenByDescending(e => float.IsNaN(e.PassedForce) ? 0f : e.PassedForce).ThenByDescending(e => float.IsNaN(e.Energy) ? 0f : e.Energy).FirstOrDefault();
             sb.AppendLine(cause is null ? "      原因の打撃は見つからない（骨折の原因を特定できない）" : "      原因の見込み: " + Describe(cause));
         }

@@ -22,9 +22,9 @@ internal static class StateDumpCommand
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "bout");
         var seed = o.Int("seed", 1);
-        var seconds = o.Float("seconds", 10f, min: 0.01f);
+        var seconds = o.Float("seconds", scene == "replay" ? float.MaxValue : 10f, min: 0.01f);
         var every = o.Int("every", 1, min: 1);
-        var fullFrom = o.Int("full-from", -1);
+        var fullFrom = o.Int("full-from", int.MaxValue);
         var fullTo = o.Int("full-to", fullFrom);
         var output = o.Get("out") ?? Path.Combine("media_tmp", "statediff", $"{scene}_{seed}.tsv");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);

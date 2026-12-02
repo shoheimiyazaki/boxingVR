@@ -35,6 +35,7 @@ internal static class BotTraceCommand
             while (!player.Finished && player.Time < seconds)
             {
                 Attach(player.Game, asBlue, recorder);
+                recorder.Now = player.Time + Dt;
                 player.StepOnce();
             }
 
@@ -55,6 +56,7 @@ internal static class BotTraceCommand
             for (var i = 0; i < steps; i++)
             {
                 Attach(game, asBlue, recorder);
+                recorder.Now = (i + 1) * Dt;
                 game.Step(default, Dt);
             }
         }
@@ -97,15 +99,21 @@ internal static class BotTraceCommand
         }
     }
 
+    /// <summary>
+    /// 記録を試合の時刻（その歩の終わり、balance・motionaudit・hitlog と同じ）で受け取る。ボットの中の時計（読まれた dt の和）は、
+    /// ダウンの数え・休み・ラウンドの作り直し（ボットが作り直される）で試合の時刻とずれるので使わない。
+    /// </summary>
     private sealed class Recorder : IBotTraceSink
     {
+        public float Now { get; set; }
+
         public List<BotTraceStep> Steps { get; } = [];
 
         public List<BotTraceChoice> Choices { get; } = [];
 
-        public void Step(in BotTraceStep step) => Steps.Add(step);
+        public void Step(in BotTraceStep step) => Steps.Add(step with { Time = Now });
 
-        public void Choice(in BotTraceChoice choice) => Choices.Add(choice);
+        public void Choice(in BotTraceChoice choice) => Choices.Add(choice with { Time = Now });
     }
 
     private static float Finite(float v) => float.IsFinite(v) ? v : 0f;
