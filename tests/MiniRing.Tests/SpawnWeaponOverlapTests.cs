@@ -64,17 +64,45 @@ public sealed class SpawnWeaponOverlapTests
         }
     }
 
+    [TestMethod]
+    [TestCategory("slow")]
+    public void LiteClearsTheSpawnExemptionWhenTheWeaponMovesAway()
+    {
+        const float frameSeconds = 1f / 60f;
+        var tuning = FighterTuning.Default with { SpawnWeaponSettleSeconds = frameSeconds / 4f };
+        using var game = TvGame("daichi", "sean", seed: 1, voxelModel: VoxelModel.Lite, stage: false, tuning: tuning);
+        Assert.IsGreaterThan(0, game.SpawnOverlapCount);
+
+        // The timer has expired. Any remaining exemptions belong to pairs that still overlap.
+        game.Step(default, frameSeconds);
+        Assert.IsGreaterThan(0, game.SpawnOverlapCount);
+
+        for (var i = 0; i < 1200 && game.SpawnOverlapCount > 0 && !game.MatchOver; i++)
+        {
+            game.Step(default, frameSeconds);
+        }
+
+        Assert.AreEqual(0, game.SpawnOverlapCount);
+        Assert.IsFalse(game.Player.IsDead);
+    }
+
     /// <summary>テレビ中継の下見（tvscout）と同じ作り方の VFC の試合（名簿のキャラ・コーナーから・檻・助走約 1.7 秒）。</summary>
-    private static BoxingGame TvGame(string redId, string blueId, int seed)
+    private static BoxingGame TvGame(string redId, string blueId, int seed, VoxelModel voxelModel = VoxelModel.Full, bool stage = true,
+        FighterTuning? tuning = null)
     {
         var red = CharacterRoster.Get(redId);
         var blue = CharacterRoster.Get(blueId);
         var org = Arena.Organization.Of("vfc");
         var redContender = Arena.RosterLeague.ContenderOf(red, blue.Id, null);
         var blueContender = Arena.RosterLeague.ContenderOf(blue, red.Id, null);
-        var corners = Arena.TvShowRules.Stage(Arena.VideoMaker.WithCharacters(
+        var corners = Arena.VideoMaker.WithCharacters(
             Arena.VideoMaker.Corners(redContender, blueContender, seed, red.Wear, blue.Wear, red.Weapon, blue.Weapon,
-                s => blueContender.Create(s), s => redContender.Create(s), true), red, blue), org);
-        return new BoxingGame(seed: seed, corners: corners, rules: Arena.TvShowRules.Rules(1, 16.78f, org));
+                s => blueContender.Create(s), s => redContender.Create(s), true), red, blue);
+        if (stage)
+        {
+            corners = Arena.TvShowRules.Stage(corners, org);
+        }
+
+        return new BoxingGame(tuning, seed: seed, corners: corners, rules: Arena.TvShowRules.Rules(1, 16.78f, org), voxelModel: voxelModel);
     }
 }
