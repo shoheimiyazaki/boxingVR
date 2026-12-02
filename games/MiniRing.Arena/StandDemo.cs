@@ -1,0 +1,212 @@
+using System.Globalization;
+using System.Numerics;
+
+namespace MiniRing.Arena;
+
+/// <summary>
+/// 立ち方の見比べ（standdemo、docs/plans/PHYSICS_FOUNDATION_PLAN.md §10）: 同じ筋書き（立つ → 後ろへ押される → 前へ歩く）を、立たせる補助の違う設定で撮る。
+/// 動かすのは入力（<see cref="FighterCommand"/>）と、押す 1 回の外乱（胸への力積）だけ。立つ・倒れる・しゃがむ・歩くはすべて物理。
+/// </summary>
+internal static class StandDemo
+{
+    /// <summary>1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。</summary>
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false);
+
+    private const float PushAt = 2.5f;
+    private const float WalkFrom = 6f;
+    private const float FaintAt = 3f;
+    private const float PushSpeed = 0.6f;
+    private const float WalkSpeed = 0.6f;
+
+    private sealed class Script : IFighterControl
+    {
+        public float Time { get; set; }
+
+        public bool Walk { get; set; }
+
+        /// <summary>true なら 1 秒から 6 秒まで、相手の方へ <see cref="WalkSpeed"/> で歩く（足の運びを横から見る）。</summary>
+        public bool Forward { get; set; }
+
+        /// <summary>true なら 後退（1〜3.2 秒）→ 前進（3.5〜5.7）→ 左へ回る（6〜8）→ 右へ回る（8.3〜10.3）を、相手を向いたまま（ボクシングのフットワークを横から見る）。1 m の間合いから始める。</summary>
+        public bool Sequence { get; set; }
+
+        public FighterCommand Read(in FighterSense s, float dt)
+        {
+            var face = s.OpponentChest - s.Self.Origin;
+            face.Y = 0f;
+            face = face.LengthSquared() > 1e-6f ? Vector3.Normalize(face) : Vector3.UnitZ;
+            var left = new HandCommand(AiControl.Guard(Hand.Left, s.ArmReach), false);
+            var right = new HandCommand(AiControl.Guard(Hand.Right, s.ArmReach), false);
+            // 後ろへ下がる（相手と組み合わずに歩きを横から見られる向き）。
+            var move = Forward ? (Time is >= 1f and < 6f ? face * WalkSpeed : Vector3.Zero) : (Walk && Time >= WalkFrom ? -face * WalkSpeed : Vector3.Zero);
+            if (Sequence)
+            {
+                var across = Vector3.Cross(Vector3.UnitY, face);
+                move = Time switch
+                {
+                    >= 1f and < 3.2f => -face * WalkSpeed,
+                    >= 3.5f and < 5.7f => face * WalkSpeed,
+                    >= 6f and < 8f => across * WalkSpeed,
+                    >= 8.3f and < 10.3f => -across * WalkSpeed,
+                    _ => Vector3.Zero,
+                };
+            }
+
+            return new FighterCommand(move, face, left, right);
+        }
+    }
+
+    /// <summary>標準の関節駆動（<see cref="FighterTuning.HybridPunch"/>）。</summary>
+    private static FighterTuning Standard => FighterTuning.HybridPunch;
+
+    /// <summary>外のホバーの上向きの力を 0 にし、脚が立つ高さを保つ設定（計画 §10.11 の H0 C1 U.25 F1）。脚サーボの帯域 <paramref name="legHz"/>。</summary>
+    private static FighterTuning LegsHold(float legHz) => FighterTuning.HybridPunch with
+    {
+        JointSupportAssist = 1f,
+        HoverGravityShare = 0f,
+        HoverLegHeightTarget = 1f,
+        JointAssistHover = 0f,
+        JointAssistCarry = 1f,
+        JointAssistUpright = 0.25f,
+        JointAssistFoot = 1f,
+        LegServoHz = legHz,
+    };
+
+    public static IReadOnlyList<Scene> Scenes() =>
+    [
+        new("標準の関節駆動（補助 0.5・重力の打ち消し 100%、外から支える上向き 約 80%）", Standard, 11f, false),
+        new("脚が高さを保つ・脚サーボ 22 Hz（外から支える上向き 0%、水平・傾きの補助は残る。ボクセルの体では脚が柔らかすぎる）", LegsHold(22f), 11f, false),
+        new("脚が高さを保つ・脚サーボ 44 Hz（外から支える上向き 0%、水平・傾きの補助は残る）", LegsHold(44f), 11f, false),
+        new("同じ 44 Hz の設定で、3 秒に意識が落ちる", LegsHold(44f), 7f, true),
+    ];
+
+    /// <summary>足の荷重を感じて運ぶ層（<see cref="FighterTuning.LoadGait"/>）: 相手の方へ歩く場面を、標準・外から運ぶ s=1・足の床反力で運ぶ s=1 と s=0.5 で。</summary>
+    public static IReadOnlyList<Scene> GaitScenes()
+    {
+        var s1 = FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 0f, JointGravityTorqueShare = 1f };
+        return
+        [
+            new("歩き: 標準の関節駆動（体は外の力で運ぶ）", Standard, 8f, false, false, true),
+            new("歩き: s=1、足の床反力で運ぶ（足は低いすり足）", s1 with { LoadGait = true }, 8f, false, false, true),
+            new("歩き: s=1、足の床反力で運ぶ ＋ 足をしっかり上げる（LoadGaitStep）", FighterTuning.LoadGaitStep, 8f, false, false, true),
+        ];
+    }
+
+    /// <summary>ボクシングのフットワーク: 後退 → 前進 → 左へ回る → 右へ回る（相手を向いたまま、1 m の間合いから）を、標準・足をしっかり上げる歩き（LoadGaitStep）・ボクシングのフットワークで。</summary>
+    public static IReadOnlyList<Scene> FootworkScenes() =>
+    [
+        new("フットワーク: 標準の関節駆動（体は外の力で運ぶ）", Standard, 11f, false, false, true, true),
+        new("フットワーク: 足をしっかり上げる歩き（LoadGaitStep、s=1）", FighterTuning.LoadGaitStep, 11f, false, false, true, true),
+        new("フットワーク: ボクシングのフットワーク（BoxingFootwork、s=0.5、速く短い踏み出し）", FighterTuning.BoxingFootwork, 11f, false, false, true, true),
+    ];
+
+    /// <summary>ボット同士の試合（swarmer 対 champion、種 4、コーナー始まり）を、標準と脚が高さを保つ設定で。</summary>
+    public static IReadOnlyList<Scene> BoutScenes() =>
+    [
+        new("試合: 標準の関節駆動（重さは外のホバーが約 6 割）", Standard, 15f, false, true),
+        new("試合: 重さの半分を脚の関節トルクへ（s = 0.5、脚サーボ 22 Hz のまま）", Mix(0.5f), 15f, false, true),
+        new("試合: 重さを全部脚の関節トルクへ（s = 1、外の打ち消し 0%）", Mix(1f), 15f, false, true),
+    ];
+
+    /// <summary>重さを支える役を、外のホバーの重力の打ち消し（1 − s）から、脚の関節トルクの先出し（s）へ移した設定（脚の高さ目標 1、補助は標準 0.5、脚サーボ 22 Hz）。</summary>
+    private static FighterTuning Mix(float s) => FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 1f - s, JointGravityTorqueShare = s };
+
+    /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
+    public static string Run(IReadOnlyList<Scene> scenes, Action<BoxingGame, float, string?, string?> step)
+    {
+        const float dt = 1f / 60f;
+        var offset = 0f;
+        foreach (var scene in scenes)
+        {
+            _followSide = scene.Sequence;
+            var script = new Script { Walk = !scene.Faint, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
+            var corners = scene.Bout
+                ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
+                : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
+                : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
+                : new BoxingCorners("stand", _ => script, _ => new StandGuard());
+            corners = Stage is { } stage ? corners with { Ring = stage } : corners; // 釣り合いの舞台: コーナーからでなく中央から（舞台の始めの間 3 m）
+            using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
+            var pushed = false;
+            var fainted = false;
+            for (var t = 0f; t < scene.Seconds; t += dt)
+            {
+                script.Time = t;
+                var cpu = game.Cpu;
+                if (!scene.Bout && !scene.Faint && !scene.Gait && !pushed && t >= PushAt)
+                {
+                    var away = cpu.PelvisPosition - game.Player.PelvisPosition;
+                    away.Y = 0f;
+                    away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : -Vector3.UnitZ;
+                    game.World.ApplyLinearImpulse(cpu.Parts.Chest, away * (PushSpeed * cpu.TotalMass));
+                    pushed = true;
+                }
+
+                if (scene.Faint && !fainted && t >= FaintAt)
+                {
+                    cpu.Concussion = 1f;
+                    fainted = true;
+                }
+
+                game.Step(default, dt);
+                var phase = scene.Sequence ? (t < 1f ? "構え" : t < 3.2f ? "後退（0.6 m/s の指令）" : t < 3.5f ? "構え" : t < 5.7f ? "前進" : t < 6f ? "構え" : t < 8f ? "左へ回る" : t < 8.3f ? "構え" : t < 10.3f ? "右へ回る" : "構え") : scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
+                    ? (fainted ? "意識が落ちた" : "立つ")
+                    : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "後ろへ下がる";
+                var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
+                step(game, offset + t, scene.Title, line);
+            }
+
+            offset += scene.Seconds;
+        }
+
+        return $"{scenes.Count} scenes";
+    }
+
+    /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>
+    private static bool _followSide;
+
+    /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から。</summary>
+    /// <summary>
+    /// 釣り合いの舞台（<c>--stage balance</c>、<see cref="BalanceStage"/>）で撮るときの場（null = 今まで通りのリング）。コマンドが 1 度だけ設定する。
+    /// 設定すると、どの場面もこの場で（試合の場面もコーナーからでなく中央から）始め、カメラは青を真横（-X 側）から全身と足元が入るように追う。
+    /// </summary>
+    public static RingLayout? Stage { get; set; }
+
+    /// <summary>釣り合いの舞台のカメラ: 青の骨盤の真横（-X 側）から 3.6 m、目の高さ 0.95 m の水平の視線（縦の画角 45° で、床から約 2.4 m の高さまでが入る: 手を上げた構えの全身と足元の目盛り）。</summary>
+    private static (Vector3 Eye, Vector3 Look, Vector3 Up) StageCamera(BoxingGame game)
+    {
+        var self = game.Cpu.PelvisPosition;
+        var floor = BoxingGame.RingSurfaceHeight;
+        return (new Vector3(self.X - 3.6f, floor + 0.95f, self.Z), new Vector3(self.X, floor + 0.95f, self.Z), Vector3.UnitY);
+    }
+
+    public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
+    {
+        if (Stage is not null)
+        {
+            return StageCamera(game);
+        }
+
+        if (_followSide)
+        {
+            // 青と相手を結ぶ線に直角に、リングの中心に近い側から 2.2 m、高さ 1.7 m（ロープの上から見下ろす。低い位置から撮るとロープが体を隠す）。青だけを中心に、足の運びを見る。
+            var self = game.Cpu.PelvisPosition;
+            var axis = game.Player.PelvisPosition - self;
+            axis.Y = 0f;
+            axis = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(axis) : Vector3.UnitZ;
+            var side = new Vector3(-axis.Z, 0f, axis.X);
+            if (new Vector2(self.X + side.X, self.Z + side.Z).LengthSquared() > new Vector2(self.X - side.X, self.Z - side.Z).LengthSquared())
+            {
+                side = -side;
+            }
+
+            var eye = self + (side * 2.2f);
+            return (new Vector3(eye.X, BoxingGame.RingSurfaceHeight + 1.7f, eye.Z), new Vector3(self.X, BoxingGame.RingSurfaceHeight + 0.5f, self.Z), Vector3.UnitY);
+        }
+
+        // 動かす体（青）を中心に、相手を少し入れる（離れて始める歩きの場面でも、青の足の運びが映る）。
+        var p = (game.Cpu.PelvisPosition * 0.75f) + (game.Player.PelvisPosition * 0.25f);
+        // 高さはリング面からの相対（骨盤の高さ基準）。リングは部屋のローテーブルの上にある（BoxingGame.RingSurfaceHeight）。
+        return (new Vector3(p.X + 2.8f, BoxingGame.RingSurfaceHeight + 0.45f, p.Z), new Vector3(p.X, BoxingGame.RingSurfaceHeight + 0.42f, p.Z), Vector3.UnitY);
+    }
+}

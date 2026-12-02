@@ -117,6 +117,10 @@ try
         "guardspar" => GuardSparCommand(Options.Parse(argv[1..], "trainee", "opponents", "gens", "lambda", "bouts", "seconds", "seed", "start", "best", "out")),
         "awaylab" => AwayLabCommand(Options.Parse(argv[1..], "trainee", "opponents", "gens", "lambda", "bouts", "seconds", "seed", "start", "best", "out")),
         "breakdemo" => BreakDemoCommand(Options.Parse(argv[1..], "out", "seconds", "only", "fps")),
+        "standdemo" => StandDemoCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standbout" => StandBoutCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standgait" => StandGaitCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standfootwork" => StandFootworkCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
         "selfcuts" => SelfCutCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "out", "hitaway", "passes", "clearance", "margin", "tilt", "pacing", "slack", "angle")),
         "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms")),
@@ -2336,6 +2340,54 @@ static int BreakDemoCommand(Options o)
     var only = o.Get("only");
     var scenes = BreakDemo.Scenes().Where(s => only is null || s.Title.Contains(only, StringComparison.Ordinal)).ToList();
     new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeBreakDemo(scenes, o.Float("seconds", 10.07f, min: 2f), video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandDemoCommand(Options o)
+{
+    StandDemo.Stage = BalanceStage.Layout(o);
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standdemo.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.Scenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("立ち方の見比べ（同じ筋書き: 立つ → 押される → 歩く）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandBoutCommand(Options o)
+{
+    StandDemo.Stage = BalanceStage.Layout(o);
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standbout.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.BoutScenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("ボット同士の試合で見る立ち方（標準と、脚が高さを保つ設定）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandGaitCommand(Options o)
+{
+    StandDemo.Stage = BalanceStage.Layout(o);
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standgait.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.GaitScenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("足の荷重を感じて運ぶ（歩く）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandFootworkCommand(Options o)
+{
+    StandDemo.Stage = BalanceStage.Layout(o);
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standfootwork.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.FootworkScenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("ボクシングのフットワーク（前進・後退・横）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
     Console.WriteLine(video);
     return 0;
 }

@@ -30,6 +30,9 @@ public sealed partial class Fighter
 
     private bool UsesGroundSupport => !UsesJointDrive || JointSupportAssist > 0f;
 
+    /// <summary>補助の力の種類ごとの強さ: 上書き（<c>JointAssist*</c>）があればその値（0〜1）、無ければ <see cref="JointSupportAssist"/>（今まで通り）。</summary>
+    private float AssistOf(float? channel) => channel is { } c ? Math.Clamp(c, 0f, 1f) : JointSupportAssist;
+
     private void DriveRelativeTorso(int parent, int child, Quaternion parentTarget, Quaternion childTarget, float yawRate, float scale, float dt)
     {
         var a = _world.GetState(parent);
@@ -192,6 +195,9 @@ public sealed partial class Fighter
         _jointWork.Clear();
     }
 
+    /// <summary>層が切った脚のサーボの力の上限 [N·m]（0 でなく微小値: 0 のときのソルバーの扱いは確かめていない。バネとしては働かない大きさ）。</summary>
+    private const float SilencedServoLimit = 1e-3f;
+
     private void SetJointLegStrength(float scale, float dt)
     {
         foreach (var leg in _legParts)
@@ -214,7 +220,10 @@ public sealed partial class Fighter
                     return;
                 }
 
-                var limit = ReserveServo(region, joint, parent, child, torque * strength, allowance, dt);
+                // 重心と足裏の層が脚のトルクを全部持つ間は、内蔵サーボのバネを切る（床の力のトルクと別のバネとして足されて喧嘩する: LOCOMOTION_LAYER_PLAN §13 P0b の詰め）。
+                // 切ったサーボは酸素の予算を使わない（層のトルクも数えない: DEBT「層のトルクは筋の上限・傷・疲れを通らない」）。
+                var limit = LocomotionSilencesLegs ? SilencedServoLimit : ReserveServo(region, joint, parent, child, torque * strength, allowance, dt);
+
                 if (angular)
                 {
                     SetAngularStrength(joint, _tuning.LegServoHz, limit, speed);
@@ -226,6 +235,217 @@ public sealed partial class Fighter
             }
         }
     }
+
+    /// <summary>診断（試合の結果には響かない）: 直前の歩で、重力の関節トルクの先出しが脚の関節の上限を使った割合の最大（1 を超えれば上限で切れた）。</summary>
+    internal float LegFeedForwardUse { get; private set; }
+
+    /// <summary>診断（試合の結果には響かない）: 体を足へ運ぶ力（<c>ApplyBodyOverFeet</c>）の直前の歩の値。足からの距離 ÷ たるみ・つなぎ止めで切られた割合・求めた加速 [m/s²]・求めた水平の速さ [m/s]。</summary>
+    internal float DiagTetherDistance { get; private set; }
+
+    /// <inheritdoc cref="DiagTetherDistance"/>
+    internal float DiagTetherCut { get; private set; }
+
+    /// <inheritdoc cref="DiagTetherDistance"/>
+    internal float DiagLocomotionAccel { get; private set; }
+
+    /// <inheritdoc cref="DiagTetherDistance"/>
+    internal float DiagLocomotionDesired { get; private set; }
+
+    /// <summary>診断: i 番目の足の、足の運びが計画した母指球の位置と実際の母指球の水平の距離 [m]（物理の足が計画に遅れる量）。</summary>
+    internal float DiagFootLag(int i)
+    {
+        var plan = _footwork.Pose(i).Ball;
+        var leg = _legParts[i];
+        var heel = _world.GetState(leg.Heel);
+        var ball = heel.Position + Vector3.Transform(leg.BallOnHeel, heel.Orientation);
+        return new Vector2(plan.X - ball.X, plan.Z - ball.Z).Length();
+    }
+
+    /// <summary>診断: 荷重の門で待っている足（なければ -1）。</summary>
+    internal int DiagWaitingFoot => _footwork.WaitingFoot;
+
+    /// <summary>診断: i 番目の足のかかとの位置（ワールド）。</summary>
+    internal Vector3 DiagHeelPosition(int i) => _world.GetState(_legParts[i].Heel).Position;
+
+    /// <summary>診断: i 番目の足のかかとの高さ [m]（ワールド）。</summary>
+    internal float DiagHeelHeight(int i) => _world.GetState(_legParts[i].Heel).Position.Y;
+
+    /// <summary>診断: i 番目の足首を置き場所へ引いている外の力の大きさ [N]（<c>DriveFoot</c>。反作用は骨盤）。</summary>
+    internal float DiagFootDriveForce(int i) => _legParts[i].DriveForce.Length();
+
+    /// <summary>診断: 足の運びで今踏み出している足（なければ -1）。</summary>
+    internal int DiagSwingingFoot => _footwork.Swinging;
+
+    /// <summary>診断: i 番目の脚のかかとの体の水平の速さ [m/s]（足が床で滑る・運ばれる量を見る）。</summary>
+    internal float DiagHeelSpeed(int i)
+    {
+        var v = _world.GetState(_legParts[i].Heel).LinearVelocity;
+        return new Vector2(v.X, v.Z).Length();
+    }
+
+    /// <summary>診断: 足の運びで踏み出した歩数（累計）。</summary>
+    internal int FootworkSteps => _footwork.Steps;
+
+    /// <summary>
+    /// 立っている間、支える足の脚の関節（股・膝・足首）へ、体重を支えるトルクを先に出す（<see cref="FighterTuning.JointGravityTorqueShare"/>、既定 0 = 出さない）。
+    /// 重力の補償（フィードフォワード）で、位置の誤差を待たない: バネのサーボは目標からのずれを直す役だけになり、硬さ（慣性 × 帯域²）と荷重が切り離される。
+    /// 計算: 体重 W = <c>share × SupportedMass × g</c> を、床に着いた足へ重心の位置（足の間の線上の梃子）で配分し、各足の床反力 F = (0, W_i, 0) を足の中心
+    /// （かかとと母指球の中点）に掛け、関節 j のトルク <c>(足の点 − 関節) × F</c>（ヤコビアン転置）を、親の体へ +、子の体へ − の対で掛ける（<see cref="ApplyMuscleCouple"/>、
+    /// 内力なので外力の物差し M1 は増えない）。上限は関節の筋の上限（脚の強さ・活力を掛けた <c>HipMaxTorque</c> など）。
+    /// 近似（読む人へ）: 脚の部位自身の重さ（腿・すね・足）は入れていない（残りはサーボが直す）。四足・足を失った体は対象外。
+    /// </summary>
+    private void ApplyLegGravityTorque(float dt)
+    {
+        LegFeedForwardUse = 0f;
+        var share = Math.Clamp(_tuning.JointGravityTorqueShare, 0f, 1f);
+        // 体を運ぶ水平の力（LoadGait）: ApplyBodyOverFeet が置いた分を、足の床反力の水平成分として同じ配分で出す。
+        var push = _footPush;
+        _footPush = Vector3.Zero;
+        if ((share <= 0f && push == Vector3.Zero) || !UsesJointDrive || _rearLegs.Length != 0 || State != FighterState.Standing || dt <= 0f || _world.Gravity.Y >= 0f)
+        {
+            return;
+        }
+
+        var stance = JointStanceContacts();
+        if (stance == 0)
+        {
+            return;
+        }
+
+        var points = new Vector3[_legParts.Length];
+        for (var i = 0; i < _legParts.Length; i++)
+        {
+            var leg = _legParts[i];
+            var heel = _world.GetState(leg.Heel);
+            points[i] = heel.Position + Vector3.Transform(0.5f * (leg.BallOnHeel + leg.HeelOnHeel), heel.Orientation);
+        }
+
+        // 足への配分: 両足が着いていれば、重心の水平の位置を 2 つの足の点を結ぶ線へ落とした梃子の割合（近い足ほど多く持つ）。片足なら全部。
+        // 足の運びが踏み出している足（宙に運ぶ計画の足）には配らない: 体重の乗った足は持ち上がらない（床との摩擦）。踏み出す足が床に触れたままでも、
+        // 重みは着いているもう一方の足が全部受ける（体重を抜いてから足を運ぶ）。
+        var swinging = _footwork.Swinging;
+        var weights = new float[_legParts.Length];
+        if (_legParts.Length == 2 && swinging is 0 or 1 && (stance & (1 << (1 - swinging))) != 0)
+        {
+            weights[1 - swinging] = 1f;
+        }
+        else if (_tuning.LoadGait && _tuning.LoadGaitMeasuredWeights && _legParts.Length == 2 && FootLoadShares is { } measured)
+        {
+            // 足の荷重を感じて運ぶ: 配る体重を、足が実際に受けている荷重（測った割合）にする。
+            weights[0] = measured.Lead;
+            weights[1] = measured.Rear;
+        }
+        else if (_legParts.Length == 2 && (stance & 3) == 3)
+        {
+            var axis = new Vector2(points[1].X - points[0].X, points[1].Z - points[0].Z);
+            var com = CenterOfMass;
+            var along = axis.LengthSquared() > 1e-6f ? Vector2.Dot(new Vector2(com.X - points[0].X, com.Z - points[0].Z), axis) / axis.LengthSquared() : 0.5f;
+            along = Math.Clamp(along, 0f, 1f);
+            weights[0] = 1f - along;
+            weights[1] = along;
+        }
+        else
+        {
+            for (var i = 0; i < _legParts.Length; i++)
+            {
+                weights[i] = (stance & (1 << i)) != 0 ? 1f : 0f;
+            }
+        }
+
+        var load = share * SupportedMass * -_world.Gravity.Y;
+        if (_tuning.LoadGait && _tuning.LoadGaitPushOff > 0f && swinging is 0 or 1 && _tuning.LoadGaitPushOffFraction > 0f)
+        {
+            // 足を踏み出し始めるとき、着いている足が体重より余分に床を押して体をわずかに浮かせ、踏み出す足の荷重を抜く（半波）。
+            var u = _footwork.SwingFraction / _tuning.LoadGaitPushOffFraction;
+            if (u < 1f)
+            {
+                load *= 1f + (_tuning.LoadGaitPushOff * MathF.Sin(MathF.PI * u));
+            }
+        }
+
+        DiagPushKept = 1f;
+        if (_tuning.LoadGait && _tuning.LoadGaitZmpLimit && push != Vector3.Zero && load > 0f)
+        {
+            // 床反力の作用点（ZMP）= 重心 − 水平の力 × 高さ / 荷重 が、荷重を持つ足（かかと〜母指球）の凸包に収まるまで、水平の力を小さくする。
+            var com = CenterOfMass;
+            var groundHeight = 0f;
+            var count = 0;
+            var hull = new List<Vector2>(4);
+            for (var i = 0; i < _legParts.Length; i++)
+            {
+                if (weights[i] <= 0f)
+                {
+                    continue;
+                }
+
+                var leg = _legParts[i];
+                var heel = _world.GetState(leg.Heel);
+                var ball = heel.Position + Vector3.Transform(leg.BallOnHeel, heel.Orientation);
+                var back = heel.Position + Vector3.Transform(leg.HeelOnHeel, heel.Orientation);
+                hull.Add(new Vector2(ball.X, ball.Z));
+                hull.Add(new Vector2(back.X, back.Z));
+                groundHeight += MathF.Min(ball.Y, back.Y);
+                count++;
+            }
+
+            if (count > 0)
+            {
+                var height = MathF.Max(0.3f, com.Y - (groundHeight / count)); // 0.3 m: 重心が足の高さ近くへ落ちたときの 0 割りの防ぎ
+                var wanted = new Vector2(push.X, push.Z);
+                var zmp = new Vector2(com.X, com.Z) - (wanted * (height / load));
+                var kept = NearestInHull(zmp, hull.ToArray());
+                var limited = (new Vector2(com.X, com.Z) - kept) * (load / height);
+                var wantedLength = wanted.Length();
+                DiagPushKept = wantedLength > 1e-6f ? Math.Clamp(Vector2.Dot(limited, wanted) / (wantedLength * wantedLength), 0f, 1f) : 1f;
+                // 注意: 作用点を足の凸包へ動かすので、求めた力と向きが違う力（重心がすでに倒れている向き、足が線分で横幅が無いときの横の力）になりうる。DiagPushKept は求めた向きの成分の割合で、逆向きは 0 に見える。荷重 N は脚が持つ分（share × 体重）なので、s < 1 では倒立振子の限界の share 倍に限る。実験（§13.4）。
+                push = new Vector3(limited.X, 0f, limited.Y);
+            }
+        }
+
+        for (var i = 0; i < _legParts.Length; i++)
+        {
+            var leg = _legParts[i];
+            if (weights[i] <= 0f || !_world.HasConstraint(leg.HipServo))
+            {
+                continue;
+            }
+
+            var force = new Vector3(push.X * weights[i], load * weights[i], push.Z * weights[i]);
+            var region = LegRegion(leg);
+            var strength = _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(region);
+            var pelvis = _world.GetState(Parts.Pelvis);
+            var thigh = _world.GetState(leg.Thigh);
+            var shin = _world.GetState(leg.Shin);
+            var foot = _world.GetState(leg.Heel);
+            Couple(Parts.Pelvis, leg.Thigh, pelvis.Position + Vector3.Transform(leg.PivotOnPelvis, pelvis.Orientation), _tuning.HipMaxTorque);
+            Couple(leg.Thigh, leg.Shin, thigh.Position + Vector3.Transform(leg.KneeOnThigh, thigh.Orientation), _tuning.KneeMaxTorque);
+            Couple(leg.Shin, leg.Heel, foot.Position + Vector3.Transform(leg.AnkleOnHeel, foot.Orientation), _tuning.AnkleMaxTorque);
+
+            void Couple(int parent, int child, Vector3 joint, float maxTorque)
+            {
+                // 遠位（子の側）が関節から受けるトルクは −(r × F)（床反力 F が足の点に上向きに掛かるのを釣り合わせる）。ApplyMuscleCouple は子に +、親に −。
+                var torque = Vector3.Cross(points[i] - joint, force);
+                var limit = maxTorque * strength;
+                var length = torque.Length();
+                LegFeedForwardUse = MathF.Max(LegFeedForwardUse, limit > 0f ? length / limit : float.PositiveInfinity);
+                if (length > limit && length > 0f)
+                {
+                    torque *= limit / length;
+                }
+
+                ApplyMuscleCouple(parent, child, -torque * dt, region, dt, channel: 3);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 足の荷重を感じて運ぶ層（<see cref="FighterTuning.LoadGait"/>）で、体を運ぶ水平の力を足の床反力で出せるか: 関節駆動の人型で、立っていて、足が床に着いている。
+    /// 出せないとき（宙・倒れている・脚を失った・四足）は、今まで通り骨盤へ外から掛ける。
+    /// </summary>
+    private bool CanPushThroughFeet() => _tuning.LoadGait && UsesJointDrive && _rearLegs.Length == 0 && State == FighterState.Standing && !LegSevered && JointStanceContacts() != 0;
+
+    /// <summary>体を運ぶ水平の力 [N]（<c>ApplyBodyOverFeet</c> が求め、<see cref="ApplyLegGravityTorque"/> が足の床反力として出す）。</summary>
+    private Vector3 _footPush;
 
     private void DriveThroughFeet(in FighterCommand command, float height, float groundY, float dt)
     {

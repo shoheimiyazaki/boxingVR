@@ -45,6 +45,13 @@ public sealed record FootworkTuning
     /// <summary>1 歩踏んでからこの時間 [s] までに両足とも置き直しが要れば、もう一方の足から踏む（交互に運ぶ）。</summary>
     public float FollowTime { get; init; } = 0.671f;
 
+    /// <summary>
+    /// 踏み出しの拍（テンポ）: 1 歩を踏み出してから、次の足を踏み出すまでの最短の間隔 [s]（0 = 拍なし、足が空いたらすぐ次を踏む）。倒れていくとき（捕捉点が支えの外）は待たない。
+    /// 足を運ぶ速さを決めるのは足が空いた時刻でなく、拍: 拍が速すぎると足先だけが細かく動き（周波数解析で、歩数 8〜9/秒・足の高さの 6 Hz 超の力が大きい、docs/plans/PHYSICS_FOUNDATION_PLAN.md §14）、
+    /// 腰や胴は付いていかない。人の歩き・ステップは 2〜3 歩/秒（拍 0.33〜0.5 秒）で、脚の振り子（長さ L の脚の固有の半周期 π√(L/g)・L = 0.9 m で 0.95 秒、その半分が 1 歩の拍の目安 0.5 秒）に近い。
+    /// </summary>
+    public float StepPeriod { get; init; }
+
     /// <summary>踏み出す足を持ち上げる高さ（すり足に近く、低い）。</summary>
     public float StepLift { get; init; } = 0.05f;
 
@@ -217,10 +224,14 @@ public readonly record struct FootPose(Vector3 Ball, float Yaw, float HeelRaise,
 /// <param name="ComVelocity">全身の重心の水平速度（null なら骨盤の速度）。</param>
 /// <param name="ComAcceleration">移動の指令が重心に求める水平の加速度。床反力の作用点（ZMP）は重心から加速度 / ω² だけ逆へずれる（前へ加速するなら後ろ）。</param>
 /// <param name="Travel">移動の指令（方向キー・ボットの移動）が出ている。体重を見た足の選び方と宙の足の計画し直しはこの間だけ（拳の踏み込み・釣り合いの意図では使わない）。</param>
+/// <param name="LeadLoadShare">測った前足の荷重の割合（両足の垂直抗力に対する割合 0..1）。null なら荷重を測っていない（荷重の門は使わない）。</param>
+/// <param name="RearLoadShare">測った後ろ足の荷重の割合。</param>
+/// <param name="UnloadedShare">足が「荷重が抜けた」と数える荷重の割合。踏み出す足がこれより重ければ（倒れていく間を除き）踏み出さずに待つ（<see cref="Footwork.WaitingFoot"/>）。0 なら門なし。</param>
 /// <param name="LegHeld">どちらかの脚を膝の制御の指令（<see cref="LegCommand.IsKneeControl"/>）が動かしている。その間は新しい 1 歩を踏み出さない（残る足が軸足）。</param>
 public readonly record struct FootworkInput(float FacingYaw, Vector2 Body, Vector2 BodyVelocity, float Omega, Vector2 Intent, float Twist, float Weight, float LegLength,
     bool LeadOverreach = false, bool RearOverreach = false, Vector2? LeadBall = null, Vector2? RearBall = null, float Reach = 0f, float HipOffset = 0f, bool LeadFree = false, bool RearFree = false,
-    Vector2? Com = null, Vector2? ComVelocity = null, bool LegHeld = false, Vector2 ComAcceleration = default, bool Travel = true);
+    Vector2? Com = null, Vector2? ComVelocity = null, bool LegHeld = false, Vector2 ComAcceleration = default, bool Travel = true,
+    float? LeadLoadShare = null, float? RearLoadShare = null, float UnloadedShare = 0f);
 
 /// <summary>
 /// 足の置き場所を決めるモデル（倒立振子 + 構え）。ボクサーは左足が常に前（オーソドックス）。
@@ -268,6 +279,17 @@ public sealed class Footwork
 
     /// <summary>踏み出している足（<see cref="Lead"/> / <see cref="Rear"/>）。両足が着いていれば −1。</summary>
     public int Swinging => _swinging;
+
+    /// <summary>踏み出している足の経過（0 = 踏み出し始め、1 = 着く）。踏み出していなければ 1。</summary>
+    internal float SwingFraction => _swinging >= 0 && _swingDuration > 0f ? Math.Clamp(_swingTime / _swingDuration, 0f, 1f) : 1f;
+
+    /// <summary>
+    /// 踏み出したいが、その足にまだ荷重が乗っていて待っている足（なければ -1）。体はもう一方の足の上へ重心を移して荷重を抜く（<see cref="FighterTuning.LoadGait"/>）。
+    /// </summary>
+    public int WaitingFoot { get; private set; } = -1;
+
+    /// <summary>踏み出している足の着地点（母指球、水平）。踏み出していなければ現在の支えの中心。</summary>
+    public Vector2 SwingTarget => _swinging >= 0 ? _to : SupportCenter;
 
     /// <summary>踏み出している足の着地する所（母指球、水平面）と向き。踏み出していなければ null。</summary>
     public (Vector2 Ball, float Yaw)? Landing => _swinging < 0 ? null : (_to, _toYaw);
@@ -404,6 +426,7 @@ public sealed class Footwork
             var relax = _tuning.HoldRelax <= 0f ? 1f : 1f - MathF.Exp(-dt / _tuning.HoldRelax);
             _ball[Lead] = input.LeadBall is { } leadActual ? Vector2.Lerp(_ball[Lead], leadActual, input.LeadFree ? 1f : relax) : _ball[Lead];
             _ball[Rear] = input.RearBall is { } rearActual ? Vector2.Lerp(_ball[Rear], rearActual, input.RearFree ? 1f : relax) : _ball[Rear];
+            WaitingFoot = -1;
             if (allowStep)
             {
                 PlanStep(input, canShiftLoad);
@@ -519,6 +542,12 @@ public sealed class Footwork
             return;
         }
 
+        // 拍: 前の 1 歩を踏み出してから StepPeriod が経つまで、次の足は踏み出さない（倒れていくときは待たない）。
+        if (t.StepPeriod > 0f && !falling && _sinceStep < t.StepPeriod)
+        {
+            return;
+        }
+
         // 行く向き（足を置き直す向き）の側の足から出る: 前へは前足、後ろへは後ろ足、左へは左足、右へは右足。
         var travel = (home[Lead] - _ball[Lead]) + (home[Rear] - _ball[Rear]);
         if (falling)
@@ -601,6 +630,13 @@ public sealed class Footwork
                     targetYaw = otherYaw;
                 }
             }
+        }
+
+        // 荷重の門: 体重の乗った足は持ち上がらない（床との摩擦）。測った荷重が抜けるまで踏み出さずに待ち、体をもう一方の足の上へ寄せる。倒れていく間は待てない。
+        if (!falling && input.UnloadedShare > 0f && (foot0 == Lead ? input.LeadLoadShare : input.RearLoadShare) is { } footLoad && footLoad > input.UnloadedShare)
+        {
+            WaitingFoot = foot0;
+            return;
         }
 
         var distance = Vector2.Distance(target, _ball[foot0]);

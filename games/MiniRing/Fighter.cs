@@ -1835,7 +1835,7 @@ public sealed partial class Fighter
         // HumanoidRagdoll は +Z 向き・T ポーズで生成される。足裏高さを測ってから全体を持ち上げ、ヨー回転する。
         var (parts, built, joints) = HumanoidRagdoll.BuildDetachable(world, feetPosition + new Vector3(0f, 1f, 0f), name, tuning.Masses, halfExtents, jointMotorScale: tuning.TorqueScale,
             overlap: tuning.JointOverlap, footForwardOffset: tuning.FootForwardOffset, elbowHz: tuning.ElbowHingeHz, splitTorso: tuning.SplitTorso && !tuning.Build.FourLegged,
-            spineHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Spine), shoulderHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.RightShoulder), neckHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Neck));
+            spineHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Spine), shoulderHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.RightShoulder), neckHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Neck), legHz: tuning.LegJointHz, ankleLimitHz: tuning.AnkleLimitHz);
         RemoveNeckDamper(world, joints);
         var footBottom = world.GetState(parts.LeftFoot).Position.Y + FootGeometry.ContactOnHeel(built.Foot, tuning.Build.FourLegged).Y;
         var lift = feetPosition.Y - footBottom + 0.00563f;
@@ -2604,6 +2604,9 @@ public sealed partial class Fighter
 
     private void DriveBody(in FighterCommand command, float scale, bool grounded, float height, float dt)
     {
+        UpdateShinFloorContact();
+        RunLocomotionLayer(dt);
+        ControlHook?.Invoke(this, dt);
         // 移動の指令を足の選び方（体重を見る・宙の足の計画し直し）に使うのは、意識が KO の線より上の体だけ（気を失って崩れていく体は足を選ばない）。
         _travelCommanded = command.ClampedMove.LengthSquared() > 0f && Consciousness >= _tuning.KnockoutConsciousness;
         foreach (var side in new[] { Hand.Left, Hand.Right })
@@ -2643,10 +2646,12 @@ public sealed partial class Fighter
         _footworkActive = footwork;
         var groundY = PelvisPosition.Y - height;
         BeginSupportWrench();
-        var supportScale = scale * (UsesJointDrive ? JointSupportAssist : 1f);
+        // 補助は力の種類ごとの上書き（既定は全部 JointSupportAssist と同じ。docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.11）: ホバーの高さの PD / 体を足へ運ぶ力（移動）。
+        var supportScale = scale * (UsesJointDrive ? AssistOf(_tuning.JointAssistCarry) : 1f);
+        var hoverSupportScale = scale * (UsesJointDrive ? AssistOf(_tuning.JointAssistHover) : 1f);
         if (grounded && UsesGroundSupport)
         {
-            ApplyHover(command, height, supportScale * legs, footwork, footwork ? LegsAllowHeight(groundY) : float.PositiveInfinity, dt);
+            ApplyHover(command, height, hoverSupportScale * legs, footwork, footwork ? LegsAllowHeight(groundY) : float.PositiveInfinity, dt);
         }
 
         var drivenHands = Parts.Abdomen is not null ? AdvanceHandWave(command, dt) : command;
@@ -2681,7 +2686,8 @@ public sealed partial class Fighter
                 }
 
                 ApplyBodyOverFeet(command, supportScale * legs, dt);
-                ApplyLegs(groundY, dt);
+                ApplyLegs(groundY, dt, HoverLegPelvisTarget(groundY));
+                ApplyLegGravityTorque(dt);
             }
         }
         else
@@ -2791,6 +2797,11 @@ public sealed partial class Fighter
             input = input with { Com = new Vector2(com.X, com.Z), ComVelocity = new Vector2(comVelocity.X, comVelocity.Z), ComAcceleration = IntendedAcceleration(intent, comVelocity) };
         }
 
+        if (_tuning.LoadGait && UsesJointDrive && _rearFootwork is null && MeasureFootLoads() is { } loads)
+        {
+            input = input with { LeadLoadShare = loads.Lead, RearLoadShare = loads.Rear, UnloadedShare = _tuning.LoadGaitUnloadedShare };
+        }
+
         var canShiftLoad = LegShortfall <= 1e-3f && lead.Command is null && _legParts[Footwork.Rear].Command is null;
         if (_rearFootwork is null)
         {
@@ -2867,6 +2878,17 @@ public sealed partial class Fighter
         var leadKick = _legParts[0].Command is not null;
         var rearKick = _legParts[1].Command is not null;
         var support = leadKick != rearKick ? new Vector2(_footwork.Pose(leadKick ? 1 : 0).Ball.X, _footwork.Pose(leadKick ? 1 : 0).Ball.Z) : _footwork.SupportCenter;
+        if (_tuning.LoadGait && _rearFootwork is null && (_footwork.Swinging >= 0 || _footwork.WaitingFoot >= 0))
+        {
+            // 足の荷重を感じて運ぶ: 踏み出したい足には体重を乗せない。待っている間は、重心を着いているもう一方の足の上へ寄せて荷重を抜く。
+            // 踏み出している間は、重心を着いている足と着地点の中間へ寄せる（着地点の側へ倒れ込み、降りた足が受け止める。支える足の上へ引き戻さない）。
+            var planted = 1 - (_footwork.Swinging >= 0 ? _footwork.Swinging : _footwork.WaitingFoot);
+            support = new Vector2(_footwork.Pose(planted).Ball.X, _footwork.Pose(planted).Ball.Z);
+            if (_footwork.Swinging >= 0)
+            {
+                support = Vector2.Lerp(support, _footwork.SwingTarget, 0.5f);
+            }
+        }
         // 腰から打つ体の体重移動: 前へ打ち込む拳の度合い（_wavePush）だけ、腰の行き先を支えの中心から前へ運ぶ（脚で床を蹴る代わりに腰から）。
         // 置き換えた脚のバネの踏み込みと同じく、前へ打つ割合（ForwardPunchShare）を掛ける。
         var shift = HipShift;
@@ -2882,12 +2904,16 @@ public sealed partial class Fighter
             centering *= t.MaxCentering / centering.Length();
         }
 
-        var desired = (_laggedMove * (_tuning.WalkSpeed * LegsVigor)) + new Vector3(centering.X, 0f, centering.Y);
+        // 足の荷重を感じて運ぶ: 踏み出したい足の荷重を抜く間は、歩く成分で重心を押さない（支える足の上へ重心を移すのが先。押すと荷重が抜けずに止まった）。
+        var walkVelocity = _laggedMove * (_tuning.WalkSpeed * LegsVigor * (_tuning.LoadGait && _footwork.WaitingFoot >= 0 ? Math.Clamp(_tuning.LoadGaitWaitingWalkShare, 0f, 1f) : 1f));
+        var desired = walkVelocity + new Vector3(centering.X, 0f, centering.Y);
         // 体は足より先へは行けない: 支えの点から離れるほど、離れる向きの速さを抑える（足が追いつくのを待つ）。
         var away = -toSupport;
         var distance = away.Length();
         var legLength = LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength);
         var slack = t.Tether * legLength;
+        DiagTetherDistance = slack > 0f ? distance / slack : 0f;
+        DiagTetherCut = 0f;
         if (distance > 1e-6f)
         {
             var direction = new Vector3(away.X, 0f, away.Y) / distance;
@@ -2895,6 +2921,7 @@ public sealed partial class Fighter
             var allowed = outward * Math.Clamp(1f - ((distance - slack) / slack), 0f, 1f);
             if (outward > allowed)
             {
+                DiagTetherCut = outward > 1e-6f ? (outward - allowed) / outward : 0f;
                 desired -= direction * (outward - allowed);
             }
         }
@@ -2906,7 +2933,18 @@ public sealed partial class Fighter
 
         var maxAccel = UsesHipDrive ? MathF.Max(_tuning.MaxMoveAccel, _tuning.HipDriveAccel) : _tuning.MaxMoveAccel;
         var accel = GlideBrake(FighterMath.MoveAccel(pelvis.LinearVelocity, desired, _tuning.MoveGain, maxAccel), pelvis.LinearVelocity, desired);
-        ApplyLocomotion(accel * (SupportedMass * scale), dt);
+        DiagLocomotionAccel = accel.Length();
+        DiagLocomotionDesired = new Vector2(desired.X, desired.Z).Length();
+        if (CanPushThroughFeet())
+        {
+            // 足の荷重を感じて運ぶ: 骨盤へ外から掛けず、足が床を押す反力（水平成分）として出す（ApplyLegGravityTorque）。
+            _footPush = accel * (SupportedMass * scale);
+        }
+        else
+        {
+            ApplyLocomotion(accel * (SupportedMass * scale), dt);
+        }
+
         TrackSpeed(pelvis.LinearVelocity, dt);
     }
 
@@ -2948,12 +2986,31 @@ public sealed partial class Fighter
     }
 
     /// <summary>
+    /// ホバーの経路（足の運びの間にホバーが骨盤を支える体。関節駆動で補助 &gt; 0 の体と、関節駆動でない標準の体の両方）で脚の IK へ渡す骨盤の目標
+    /// （<see cref="FighterTuning.HoverLegHeightTarget"/>）。0 なら null（今まで通り、脚は今の骨盤の位置を基準に曲がる）。
+    /// 正の値は、骨盤の高さだけをホバー自身の目標（<see cref="_hoverHeight"/>）へ寄せる（水平は今の位置）。脚が立つ高さを保つ役を持つ。
+    /// <see cref="_hoverHeight"/> は <c>ApplyHover</c> が呼ばれる歩（接地している間）に更新され、足の運びは接地を含むので、古い値は使わない。
+    /// </summary>
+    private Vector3? HoverLegPelvisTarget(float groundY)
+    {
+        var share = MathF.Min(1f, _tuning.HoverLegHeightTarget);
+        if (share <= 0f)
+        {
+            return null;
+        }
+
+        var pelvis = PelvisPosition;
+        return pelvis with { Y = Lerp(pelvis.Y, groundY + _hoverHeight, share) };
+    }
+
+    /// <summary>
     /// 脚の IK: 足の置き方から股・膝・足首・つま先のサーボの目標を決める。骨盤は今の位置と、目標の姿勢にあるとして解く
     /// （今の姿勢から解くと、傾いた骨盤を脚が支え直さず、骨盤が 45° 傾いた）。高さのずれは骨盤の高さの制御が積分で打ち消す。
     /// </summary>
     private void ApplyLegs(float groundY, float dt, Vector3? pelvisTarget = null, Vector3 ankleAdjustment = default)
     {
         var pelvis = _world.GetState(Parts.Pelvis);
+        var actualPelvisPosition = pelvis.Position;
         pelvis = pelvis with { Orientation = _pelvisTarget, Position = pelvisTarget ?? pelvis.Position };
 
         var inverse = Quaternion.Conjugate(pelvis.Orientation);
@@ -2992,7 +3049,9 @@ public sealed partial class Fighter
             {
                 (ankle, foot, point, pointTarget) = RequestedFoot(leg, requested);
             }
-            var pivot = LegPivot(leg, pelvis);
+            // 足の荷重を感じて運ぶ: 踏み出す足は、実際の骨盤を基準に IK を解く（ホバーの目標の高さを基準にすると、骨盤が目標より沈んだぶん、計画した上げ幅が
+            // 床へ押し付けられて足が上がらず、すり足になる。立つ足は目標の高さを基準に、体の高さを保つ）。
+            var pivot = LegPivot(leg, _tuning.LoadGait && pose.Swinging && kick is null ? pelvis with { Position = actualPelvisPosition } : pelvis);
             var toes = kick?.KneeTargetLocal is { } kneeGoal ? Frame.LocalToWorld(kneeGoal) - pivot : new Vector3(MathF.Sin(pose.Yaw), 0f, MathF.Cos(pose.Yaw));
             if (_rearFootwork is not null && kick is null)
             {
@@ -3031,7 +3090,7 @@ public sealed partial class Fighter
             if (UsesGroundSupport && (!UsesJointDrive || stance != 0))
             {
                 DriveFoot(leg, pointTarget, pose.Swinging || kick is not null, pelvisId: Parts.Pelvis, dt,
-                    strength: frontIndex >= 0 ? (UsesJointDrive ? JointSupportAssist : 1f) : RearLegStrength(leg) * ControlScale, point: point);
+                    strength: frontIndex >= 0 ? (UsesJointDrive ? AssistOf(_tuning.JointAssistFoot) : 1f) : RearLegStrength(leg) * ControlScale, point: point);
             }
         }
     }
@@ -3253,7 +3312,7 @@ public sealed partial class Fighter
         // 体を支える力が弱い（打たれて力が落ちた・脚が削られた）間は積分しない。弱い間に溜めると、力が戻ったときに体が跳ねる。
         _hoverIntegral = walking ? 0f : Math.Clamp(_hoverIntegral + (HoverKi * error * dt * Math.Clamp(hoverScale, 0f, 1f)), -0.3f * -_world.Gravity.Y, 0.3f * -_world.Gravity.Y);
         // 体重を支える力は、張りが FaintTone より抜けると減っていき、0 で無くなる（崩れ落ちる）。張りが残っている間は支える（腰が落ちるだけ）。
-        var support = -_world.Gravity.Y * Math.Clamp(Tone / MathF.Max(1e-3f, _tuning.FaintTone), 0f, 1f);
+        var support = -_world.Gravity.Y * Math.Clamp(Tone / MathF.Max(1e-3f, _tuning.FaintTone), 0f, 1f) * _tuning.HoverGravityShare;
         // 目標が今の腰よりずっと低い（膝を折って腰を落とす）間は、脚が力を抜いて重力に任せ、股・腹が腰を引き下げる。
         // 立っている間だけ（倒れて起き上がる途中の腰は従来どおり）。目標へ近づくほど（error が 0 へ戻るほど）ブレーキが戻って止まる。
         var release = State == FighterState.Standing
@@ -3359,7 +3418,7 @@ public sealed partial class Fighter
             // The welded sections share an orientation target instead of twisting against each other.
             var thoraxRate = _tuning.TrunkTwistFeedForward * _twistRate;
             _pelvisTarget = chestTarget;
-            var assist = UsesJointDrive ? (grounded && UsesGroundSupport ? JointSupportAssist : 0f) : 1f;
+            var assist = UsesJointDrive ? (grounded && UsesGroundSupport ? AssistOf(_tuning.JointAssistUpright) : 0f) : 1f;
             ApplyUprightImpulse(Parts.Pelvis, chestTarget, scale * assist, dt, thoraxRate);
             ApplyUprightImpulse(Parts.Chest, chestTarget, scale * assist * 0.9f, dt, thoraxRate);
             return;
@@ -3368,7 +3427,7 @@ public sealed partial class Fighter
         {
             if (grounded && UsesGroundSupport)
             {
-                var assist = scale * JointSupportAssist;
+                var assist = scale * AssistOf(_tuning.JointAssistUpright);
                 ApplyUprightImpulse(Parts.Pelvis, _pelvisTarget, assist, dt, tiltOnly: true);
                 ApplyUprightImpulse(Parts.Chest, chestTarget, assist * 0.9f, dt, tiltOnly: true);
             }

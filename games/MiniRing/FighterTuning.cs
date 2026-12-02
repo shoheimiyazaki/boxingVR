@@ -495,6 +495,82 @@ public sealed record FighterTuning
     /// <summary>正の値で従来の接地制限付き補助を使う。姿勢・移動のゲインと脚の補助力上限に掛け、重力補償は既存の式を使う。</summary>
     public float JointSupportAssist { get; init; }
 
+    /// <summary>
+    /// ホバー（<c>Fighter.ApplyHover</c>）が重力を打ち消す項に掛ける割合（0〜1）。既定 1 = 今まで通り（1f の掛け算でビット単位に同じ）。
+    /// 外から体重を支える力（物差し M1 の主要な量。足の運びの間は上体の重さ、この体で約 6 割）を、段 3 で 100 → 0% へ下げるためのつまみ。
+    /// <see cref="JointSupportAssist"/> は PD の補正にしか掛からず、重力の打ち消しは満額のままなので、補助を絞っても外の力は減らない
+    /// （docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.7）。下げた分は脚の関節トルクが受け持つ。
+    /// </summary>
+    public float HoverGravityShare { get; init; } = 1f;
+
+    /// <summary>
+    /// ホバーの経路（足の運びの間にホバーが骨盤を支える体。関節駆動で <see cref="JointSupportAssist"/> &gt; 0 の体と、関節駆動でない標準の体の両方に効く）で、脚の IK へ立つ高さの骨盤の目標を渡す割合（0〜1）。既定 0 = 今まで通り（渡さない）。
+    /// 渡さないと脚の IK は今の骨盤の位置を基準に膝を決めるので、骨盤が沈めば脚も沈んだ骨盤に合わせて曲がり、高さを保つのは外のホバーだけになる
+    /// （重力の打ち消しを 0 にして補助 0.3 で立つと膝 121°・骨盤は基準の 54%、docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.9）。
+    /// 正の値は、骨盤の高さをホバー自身の目標へ寄せた点を基準に脚を曲げ、脚が高さを保つ役を持つ（段 3: 外のホバーを脚の関節トルクへ移す）。
+    /// </summary>
+    public float HoverLegHeightTarget { get; init; }
+
+    /// <summary>
+    /// 立っている間、支える足の脚の関節（股・膝・足首）へ、体重を支えるトルクを先に出す割合（0〜1、既定 0 = 出さない）。重力補償のフィードフォワード
+    /// （床反力の配分 → ヤコビアン転置 → 関節トルク、親子の体へ対で掛ける内力）。サーボは目標からのずれを直す役だけになり、荷重と硬さが切り離される。
+    /// 関節駆動の人型だけ。docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.15。
+    /// </summary>
+    public float JointGravityTorqueShare { get; init; }
+
+    /// <summary>
+    /// 足の荷重を感じて運ぶ低い層（既定 false）。体を運ぶ水平の力（<c>ApplyBodyOverFeet</c> が骨盤へ外から掛けていた力）を、床に着いた足への床反力の水平成分として出す:
+    /// 各足の床反力 F = (水平の力 × 荷重の割合, 体重 × 荷重の割合) を足の中心に掛け、足 → 根の関節トルク（ヤコビアン転置）で出す。足が床を押す反作用（摩擦）で体が前へ出る。
+    /// 荷重が抜けた足だけが踏み出す（<see cref="LoadGaitUnloadedShare"/>）。関節駆動の人型だけ。docs/plans/PHYSICS_FOUNDATION_PLAN.md §11。
+    /// </summary>
+    public bool LoadGait { get; init; }
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、足が「荷重が抜けた」と数える測った荷重の割合（足が受ける垂直抗力 ÷ 両足の合計。既定 0.15）。踏み出す足がこれより重ければ、
+    /// 体を支える足の側へ重心を移して荷重を抜いてから踏み出す。0 なら荷重を待たない。
+    /// </summary>
+    public float LoadGaitUnloadedShare { get; init; }
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、足を踏み出し始めるとき、着いている足が体重よりどれだけ余分に床を押すか（体重に対する割合、既定 0）。後ろ足で蹴って体をわずかに浮かせ、
+    /// 踏み出す足の荷重を抜く（荷重が乗った足は持ち上がらず、すり足になる: §11）。踏み出しの経過の前半（<see cref="LoadGaitPushOffFraction"/>）に半波の形で出す。
+    /// </summary>
+    public float LoadGaitPushOff { get; init; }
+
+    /// <summary>余分に押す長さ（踏み出しの経過 0〜1 のうちの割合、既定 0.5）。</summary>
+    public float LoadGaitPushOffFraction { get; init; } = 0.5f;
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、踏み出したい足の荷重を抜く間に残す、歩く指令の速さの割合（0〜1、既定 0）。0 なら荷重を抜く間は歩く成分で重心を押さない。
+    /// </summary>
+    public float LoadGaitWaitingWalkShare { get; init; }
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、脚の関節トルクの先出しが足へ配る体重を、重心の梃子の推定でなく、測った足の荷重（<c>Fighter.FootLoadShares</c>）にする（既定 false）。
+    /// 力を出す相手（足）が実際に受けている荷重と、出すトルクがそろう。
+    /// </summary>
+    public bool LoadGaitMeasuredWeights { get; init; }
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、体を運ぶ水平の力を、床反力の作用点（ZMP）が着いている足の中（かかと〜母指球、両足が着いていれば足を結んだ範囲）に収まる大きさに限る（既定 偽）。
+    /// 重心の水平の加速は、重心と作用点のずれ × g / 高さ（倒立振子）でしか出せない。それを超える力を掛けると、床反力の線が重心を外れて体が回る（後ろへ下がるとき、
+    /// 前に着いた足は重心のすぐ前にあり、6 m/s² の力を掛けると胴が前へ折れて追従が 0 に落ちた、docs/plans/PHYSICS_FOUNDATION_PLAN.md §13）。
+    /// 限ると、後ろ足で蹴れば（足が重心の後ろ）前へ倒れ込み、足が重心の前なら後ろへ倒れ込む。足を運ぶ先が、速さの決め手になる（捕捉点）。
+    /// </summary>
+    public bool LoadGaitZmpLimit { get; init; }
+
+    /// <summary>補助の種類ごとの上書き（0〜1、既定 null = <see cref="JointSupportAssist"/> と同じ）。ホバーの高さの PD の強さ。</summary>
+    public float? JointAssistHover { get; init; }
+
+    /// <summary>補助の種類ごとの上書き（既定 null）。体を足へ運ぶ力（足の運びの間の移動、<c>ApplyBodyOverFeet</c>・<c>ApplyMovement</c>）の強さ。</summary>
+    public float? JointAssistCarry { get; init; }
+
+    /// <summary>補助の種類ごとの上書き（既定 null）。骨盤・胸の傾きを起こす力（<c>ApplyUprightImpulse</c> の傾き）の強さ。</summary>
+    public float? JointAssistUpright { get; init; }
+
+    /// <summary>補助の種類ごとの上書き（既定 null）。足を目標へ駆動する力（<c>DriveFoot</c> の強さ）。</summary>
+    public float? JointAssistFoot { get; init; }
+
     /// <summary>関節駆動で、別工程のグローブ接触に従来の打撃処理を使う。</summary>
     public bool JointLegacyGloveImpact { get; init; }
 
@@ -666,6 +742,42 @@ public sealed record FighterTuning
     /// 首の関節の位置の拘束と、傾き・ねじりの止めのバネの固さ [Hz]。物理エンジンの既定 8.94 Hz のまま（頭の回りと意識のモデル、体の版 109 の値をこの固さで決めた）。
     /// </summary>
     public float NeckJointHz { get; init; } = 8.937f;
+
+    /// <summary>
+    /// 脚（股・膝・足首）の関節の位置の拘束の固さ [Hz]。0 は今まで通り（股・膝 8.94 Hz、足首 10.72 Hz）。脚が体重を持つ（<see cref="JointGravityTorqueShare"/> が大きい）と、
+    /// 重さが柔らかい拘束を通って関節が開く: s = 1 の LoadGaitStep は立っているだけで膝・足首が 3〜7 cm 開き、動き出しで 7〜8 cm（ユーザーの指摘「脚がせん断するように
+    /// 関節からずれて離れる」、docs/plans/PHYSICS_FOUNDATION_PLAN.md §14）。つま先・肘・肩・背骨と同じ現象（<see cref="ToeHingeHz"/> の注釈）なので同じ考えで固くする。
+    /// 固くすると立つ・歩く・起き上がるが変わる（TOE_GAP_STUDY）ので、既定は 0 のまま、測って採った設定だけが上げる。
+    /// </summary>
+    public float LegJointHz { get; init; }
+
+    /// <summary>
+    /// 足首の可動域の限界（swing・twist）のバネの固さ [Hz]。0 は今まで通り（swing 4.77 Hz・twist 7.15 Hz）。柔らかい限界は、足首が限界を超えて曲がり（足が変な向きに曲がる）、
+    /// 足裏の向きが体重で逃げる。位置の拘束と同じ現象なので <see cref="LegJointHz"/> と同じ考えで固くする（docs/plans/LOCOMOTION_LAYER_PLAN.md §4）。
+    /// </summary>
+    public float AnkleLimitHz { get; init; }
+
+    /// <summary>
+    /// 足首の内返し・外返しの筋の上限が、足首の底屈・背屈の上限（<see cref="AnkleMaxTorque"/>）の何倍か。足首の内返し・外返しは受け身の関節（<c>HumanoidRagdoll.AnkleJoint</c>）で、
+    /// 左右の圧力中心を動かす筋が無かった。人の足首の外返し・内返しの最大のトルクは底屈の 2〜3 割（一般に知られた値の範囲。この体で測り直す）なので 0.25。
+    /// 関節トルクの入口（<see cref="Fighter.ApplyJointTorque"/>）で駆動する。
+    /// </summary>
+    public float AnkleRollTorqueRatio { get; init; } = 0.25f;
+
+    /// <summary>
+    /// 立っている間、脛を床の当たりから外す（既定 偽。docs/plans/LOCOMOTION_LAYER_PLAN.md §4 の 2 行目。実験の結果は PHYSICS_FOUNDATION_PLAN §15）。
+    /// 脛の衝突の箱の下の面は足首の高さ（立って平らな足で床から約 3 cm）にあり、脛が傾くと角が床に届いて体重を受けた（脛 9〜54%）。実際の足首は靴（足）の中で、床に触れるのは足。
+    /// 倒れたとき（立っていないとき）は戻し、脛が床に触れる。<b>今の制御（脛を床の支えにして歩く）では後退が崩れた</b>ので、足裏だけで立つ層の設定の中でだけ入れる。
+    /// 立っている / いないで分ける近道（docs/DEBT.md「脛の当たり」）。直す向きは、脛の衝突の形の下の端を足首の点より上で丸めること。
+    /// </summary>
+    public bool ShinClearsFloor { get; init; }
+
+    /// <summary>
+    /// 重心と足裏の層（docs/plans/LOCOMOTION_LAYER_PLAN.md）の設定。null = 層なし（既定。今までの立ち方）。あれば、立っている間、層が足裏の点へ配った床の力と姿勢の PD を
+    /// 脚の関節トルクで掛ける（外の補助は使わない設定と組んで使う: <see cref="LocomotionStand"/>）。設定は記録の頭（<c>Tuning</c> の JSON）に入るので、試合を再現できる。
+    /// </summary>
+    public Locomotion.LocomotionTuning? Locomotion { get; init; }
+
 
     /// <summary>
     /// つま先の蝶番（母指球でかかと側とつま先をつなぐ位置の拘束）のバネの固さ [Hz]。肘と同じ現象（関節の位置の拘束が柔らかいと、速く振られた先の部位が離れる）
@@ -1148,6 +1260,68 @@ public sealed record FighterTuning
     {
         JointSupportAssist = 0.5f,
         JointLegacyGloveImpact = true,
+    };
+
+    /// <summary>
+    /// 足の荷重を感じて運び、足をしっかり上げて歩く設定（実験、docs/plans/PHYSICS_FOUNDATION_PLAN.md §11・§12。試合の設定には入れていない）:
+    /// 脚が体重を持ち（外のホバーの重力の打ち消し 0・脚の関節トルクの先出し 1）、体を運ぶ力は足の床反力（<see cref="LoadGait"/>）。足を上げる計画 0.20（脚の長さに対する割合）、
+    /// 足を引く力 4 倍、1 歩の時間 1.2 倍で、踏み出す足の最高点が平均 11 cm（今までは 0.6 cm のすり足）、歩数 3.7 回/秒。
+    /// </summary>
+    public static FighterTuning LoadGaitStep { get; } = HybridPunch with
+    {
+        HoverLegHeightTarget = 1f,
+        HoverGravityShare = 0f,
+        JointGravityTorqueShare = 1f,
+        LoadGait = true,
+        Footwork = HybridPunch.Footwork with
+        {
+            StepLift = 0.20f,
+            StepTimeMin = HybridPunch.Footwork.StepTimeMin * 1.2f,
+            StepTimeMax = HybridPunch.Footwork.StepTimeMax * 1.2f,
+            MaxFootForce = HybridPunch.Footwork.MaxFootForce * 4f,
+        },
+    };
+
+    /// <summary>
+    /// ボクシングのフットワーク（実験、docs/plans/PHYSICS_FOUNDATION_PLAN.md §13・§14。試合の設定には入れていない）: 母指球に乗って（かかと 22°）、短く速い踏み出し
+    /// （1 歩 0.16〜0.18 秒、足の最高点 7〜10 cm）を、拍 0.20 秒（歩数 5/秒、足の左右の交代 2.5 Hz。人のボクシングのステップ 2.5〜3.5 歩/秒の範囲に近い）で刻み、
+    /// 前進・後退・横へ動く。重さは外のホバーと脚で半々（s = 0.5）。運ぶ力は足の床反力（<see cref="LoadGait"/>）。s = 1（脚が全部）は後退が崩れた（追従 0 前後）ので、
+    /// 外のホバーを半分残してある（§13.2）。脚の関節の固さ 30 Hz は、膝・足首が 4〜5 cm 開く（脚がせん断するように外れて見える、§14）のを 2 cm 前後（標準の体と同じ）に抑える値
+    /// （固くするほど後退の追従は落ちる: 0.88 → 0.63、§14.4）。
+    /// </summary>
+    public static FighterTuning BoxingFootwork { get; } = HybridPunch with
+    {
+        HoverLegHeightTarget = 1f,
+        HoverGravityShare = 0.5f,
+        JointGravityTorqueShare = 0.5f,
+        LoadGait = true,
+        LegJointHz = 30f,
+        Footwork = HybridPunch.Footwork with
+        {
+            StepLift = 0.16f,
+            StepTimeMin = HybridPunch.Footwork.StepTimeMin * 0.8f,
+            StepTimeMax = HybridPunch.Footwork.StepTimeMax * 0.8f,
+            MaxFootForce = HybridPunch.Footwork.MaxFootForce * 10f,
+            HeelRaiseDegrees = 22f,
+            StepThreshold = 0.14f,
+            StepPeriod = 0.20f,
+        },
+    };
+
+    /// <summary>
+    /// 重心と足裏の層で立つ設定（docs/plans/LOCOMOTION_LAYER_PLAN.md P3a の検査台・動画用）。外の補助は全部 0（ホバー・起こす回り・足を引く対・体を足へ運ぶ力）、
+    /// 足の運びは踏み出さない、脚の関節の位置の拘束は 45 Hz（隙間 ≤ 1.5 cm、P0b）、脛は立っている間は床から外す。層の値は <see cref="Locomotion.LocomotionTuning"/> の既定。
+    /// </summary>
+    public static FighterTuning LocomotionStand { get; } = HybridPunch with
+    {
+        JointSupportAssist = 0f,
+        HoverGravityShare = 0f,
+        JointGravityTorqueShare = 0f,
+        HoverLegHeightTarget = 0f,
+        LegJointHz = 45f,
+        ShinClearsFloor = true,
+        Footwork = HybridPunch.Footwork with { StepThreshold = 100f, CaptureMargin = 100f, YawThresholdDegrees = 1000f, HeelRaiseDegrees = 0f, PivotHeelRaiseDegrees = 0f },
+        Locomotion = new Locomotion.LocomotionTuning(),
     };
 
     /// <summary>

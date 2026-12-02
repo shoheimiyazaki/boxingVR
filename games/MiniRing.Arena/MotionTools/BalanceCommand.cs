@@ -18,14 +18,14 @@ internal static class BalanceCommand
 {
     private const float Dt = 1f / 240f;
 
-    public static readonly string[] OptionNames = ["scene", "style", "red", "blue", "who", "seed", "seconds", "push", "push-at", "push-dir", "replay", "from", "to", "every", "out", "tuning", BalanceStage.OptionName];
+    public static readonly string[] OptionNames = ["scene", "style", "red", "blue", "who", "seed", "seconds", "push", "push-at", "push-dir", "replay", "from", "to", "every", "out", "tuning", "speed", "rhythm", BalanceStage.OptionName];
 
     public static int Run(Options o)
     {
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "stand");
         var seed = o.Int("seed", 1);
-        var seconds = o.Float("seconds", scene == "bout" ? 12f : scene == "walk" ? 8f : scene == "replay" ? float.MaxValue : 4f, min: 0.1f);
+        var seconds = o.Float("seconds", scene == "bout" ? 12f : scene == "walk" ? 8f : scene == "walk8" ? 16f : scene is "march" or "sway" ? 6f : scene == "replay" ? float.MaxValue : 4f, min: 0.1f);
         var asBlue = o.Get("who") == "blue";
         Fighter Subject(BoxingGame g) => asBlue ? g.Cpu : g.Player;
         var frames = new List<BalanceFrame>();
@@ -88,6 +88,11 @@ internal static class BalanceCommand
                     Shove(Subject(game), o);
                     pushed = true;
                 }
+                else if (scene == "lean" && !pushed && time >= pushAt)
+                {
+                    LeanChest(game, Subject(game), o);
+                    pushed = true;
+                }
 
                 if (ledger.Record(time, Dt) is { } frame)
                 {
@@ -105,7 +110,7 @@ internal static class BalanceCommand
         var summary = BalanceSummary.Format(frames, from, o.Float("to", float.MaxValue), title);
         File.WriteAllText(output + ".balance.txt", summary, Encoding.UTF8);
         WriteCsv(output + ".balance.csv", frames);
-        WriteJson(output + ".balance.json", frames, o.Int("every", 4, min: 1), title, scene == "push" ? pushAt : null);
+        WriteJson(output + ".balance.json", frames, o.Int("every", 4, min: 1), title, scene is "push" or "lean" ? pushAt : null);
         Console.WriteLine(summary);
         Console.WriteLine($"書いた: {output}.balance.txt / .csv / .json");
         Console.WriteLine(NextSteps(o, scene, output, frames, from));
@@ -170,9 +175,13 @@ internal static class BalanceCommand
         var style = BotCatalog.Style(o.Get("style") ?? "champion");
         ControlFactory player = scene switch
         {
-            "stand" or "push" => _ => new StandGuard(),
+            "stand" or "push" or "lean" => _ => new StandGuard(),
             "walk" => _ => new WalkPattern(),
-            _ => throw new ArgumentException($"--scene は stand / walk / push / bout / replay のどれかです（{scene}）。"),
+            "walk8" => _ => new WalkPattern(8, o.Float("speed", 0.6f, min: 0f)),
+            "march" => _ => new MarchPattern(o.Float("rhythm", 0.6f, min: 0.1f), o.Float("speed", 0.3f, min: 0f), sway: false),
+            "sway" => _ => new MarchPattern(o.Float("rhythm", 2f, min: 0.1f), o.Float("speed", 0.15f, min: 0f), sway: true),
+            "onefoot" => _ => new OneFootPattern(),
+            _ => throw new ArgumentException($"--scene は stand / walk / walk8 / push / lean / march / sway / onefoot / bout / replay のどれかです（{scene}）。"),
         };
         return (new BoxingCorners("stand", _ => new StandGuard(), player, PlayerBody: style.Build, PlayerFace: style.Face), $"{scene} {style.Name}");
     }
@@ -193,8 +202,82 @@ internal static class BalanceCommand
         me.Push(direction * speed);
     }
 
-    /// <summary>歩く場面の入力: 構えたまま、前・止まる・後ろ・止まる・左・止まる・右・止まる（各 1 秒）。相手の方を向く。</summary>
+    /// <summary>
+    /// 胸だけへ速さ <c>--push</c>（m/s、体の質量でなく胸の質量に掛ける衝撃）を与える（<c>lean</c> 場面: 上体だけが押されて、体が傾く）。向きは <c>--push-dir</c>。
+    /// 物理の歩の後に与えるので、帳簿は「乱れ」として近道と分ける。
+    /// </summary>
+    private static void LeanChest(BoxingGame game, Fighter me, Options o)
+    {
+        var speed = o.Float("push", 0.8f, min: 0f);
+        var forward = me.Frame.Forward;
+        var left = Vector3.Cross(Vector3.UnitY, forward);
+        var direction = (o.Get("push-dir") ?? "back") switch
+        {
+            "front" => forward,
+            "left" => left,
+            "right" => -left,
+            _ => -forward,
+        };
+        game.World.ApplyLinearImpulse(me.Parts.Chest, direction * (speed * game.World.GetMass(me.Parts.Chest)));
+    }
+
+    /// <summary>
+    /// 歩く場面の入力: 構えたまま、方向 <c>directions</c> 個（4: 前・後ろ・左・右の順に飛ばして 8 を等分した向き）を 1 秒動いて 1 秒止まる。相手の方を向く。
+    /// 4 方向（既定）は前・止まる・後ろ・止まる・左・止まる・右・止まる。8 方向は前から始めて 45° ずつ（前・前左・左・後ろ左・後ろ・後ろ右・右・前右）。
+    /// </summary>
     private sealed class WalkPattern : IFighterControl
+    {
+        private readonly StandGuard _guard = new();
+        private readonly int _directions;
+        private readonly float _speed;
+        private float _time;
+
+        public WalkPattern(int directions = 4, float speed = 1f)
+        {
+            _directions = directions;
+            _speed = speed;
+        }
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            _time += dt;
+            var command = _guard.Read(sense, dt);
+            var forward = command.FaceDirection with { Y = 0f };
+            forward = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.UnitZ;
+            var left = Vector3.Cross(Vector3.UnitY, forward);
+            var slot = (int)MathF.Floor(_time);
+            var move = Vector3.Zero;
+            if (_directions == 8)
+            {
+                if (slot % 2 == 0)
+                {
+                    // 前から 45° ずつ左回り: 前・前左・左・後ろ左・後ろ・後ろ右・右・前右。
+                    var angle = (slot / 2 % 8) * MathF.PI / 4f;
+                    move = ((forward * MathF.Cos(angle)) + (left * MathF.Sin(angle))) * _speed;
+                }
+            }
+            else
+            {
+                move = (slot % 8) switch
+                {
+                    0 => forward,
+                    2 => -forward,
+                    4 => left,
+                    6 => -left,
+                    _ => Vector3.Zero,
+                } * _speed;
+            }
+
+            return command with { MoveWorld = move };
+        }
+    }
+
+    /// <summary>
+    /// その場の足踏み・体重移動の場面の入力: 構えたまま、左右へゆっくり往復する指令（正弦、周期 <c>rhythm</c> 秒、速さの振幅 <c>speed</c> m/s）。
+    /// <c>sway = false</c>（march）は速い拍の足踏み（足を置き直し続ける）、<c>true</c>（sway）はゆっくりの体重の左右の移し。
+    /// 層（Locomotion）ができたら、<c>LocomotionGoal</c> の <c>Rhythm</c>・<c>WeightShift</c> へ置き換える（同じ場面で今の体の値が撮れる）。
+    /// </summary>
+    private sealed class MarchPattern(float period, float amplitude, bool sway) : IFighterControl
     {
         private readonly StandGuard _guard = new();
         private float _time;
@@ -206,16 +289,34 @@ internal static class BalanceCommand
             var forward = command.FaceDirection with { Y = 0f };
             forward = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.UnitZ;
             var left = Vector3.Cross(Vector3.UnitY, forward);
-            var phase = (int)MathF.Floor(_time) % 8;
-            var move = phase switch
+            var wave = _time < 1f ? 0f : MathF.Sin(2f * MathF.PI * (_time - 1f) / period);
+            return command with { MoveWorld = left * (amplitude * (sway ? wave : MathF.Sign(wave))) };
+        }
+    }
+
+    /// <summary>
+    /// 片足立ちの場面の入力: 構えたまま、1 秒から後ろの脚を足首の目標で持ち上げる（立つときの足首の位置から、腕の長さの 70% 上（かかとが床から約 20 cm。25% では 1 cm も上がらなかった））。
+    /// 軸足は体重を全部受ける。足の目標の座標系は肩中心の体フレーム（<see cref="LegCommand"/>）。
+    /// </summary>
+    private sealed class OneFootPattern : IFighterControl
+    {
+        private readonly StandGuard _guard = new();
+        private float _time;
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            _time += dt;
+            var command = _guard.Read(sense, dt);
+            if (_time < 1f)
             {
-                0 => forward,
-                2 => -forward,
-                4 => left,
-                6 => -left,
-                _ => Vector3.Zero,
-            };
-            return command with { MoveWorld = move };
+                return command;
+            }
+
+            var leg = sense.SelfLeg(Hand.Right);
+            // 立つときの足首: 股の真下へ、腿とすねの長さぶり。そこから腕の長さの 70% 持ち上げる。
+            var stand = leg.Hip + new Vector3(leg.RestKnee.X, -(leg.Thigh + leg.Shin) * 0.97f, 0f);
+            var target = stand + new Vector3(0f, 0.7f * sense.ArmReach, 0f);
+            return command with { RightLeg = new LegCommand(target) };
         }
     }
 
