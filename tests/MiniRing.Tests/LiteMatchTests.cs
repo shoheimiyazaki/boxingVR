@@ -124,6 +124,25 @@ public sealed class LiteMatchTests
 public sealed class LiteMatchStabilityTests
 {
     [TestMethod]
+    public void InitialJinExchangesDoNotSnapAWholeBlade()
+    {
+        using var game = LiteSwordProbe.Create(VoxelModel.Lite);
+        var blades = game.Weapons.Where(w => w.Kind == WeaponKind.Katana).Select(w => w.Body).ToHashSet();
+        var length = blades.First().Grid.OccupiedBounds()!.Value.HalfExtents.X;
+        for (var i = 0; i < 6 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+            Assert.IsFalse(game.RecentCuts.Any(hit => (blades.Contains(hit.A) && hit.SnappedA is not null)
+                || (blades.Contains(hit.B) && hit.SnappedB is not null)), $"Blade bent past its limit at {(i + 1) / 60f:F2} s.");
+            foreach (var piece in game.Weapons.Where(w => w.IsPiece && w.Kind == WeaponKind.Katana))
+            {
+                var pieceLength = piece.Body.Grid.OccupiedBounds()?.HalfExtents.X ?? 0f;
+                Assert.IsLessThan(length / 2f, pieceLength, $"Blade broke off at {(i + 1) / 60f:F2} s.");
+            }
+        }
+    }
+
+    [TestMethod]
     public void KickAndElbowReachTheirExistingScorePaths()
     {
         var kick = KickContactTests.Run(KickTechnique.Front, voxelModel: VoxelModel.Lite);

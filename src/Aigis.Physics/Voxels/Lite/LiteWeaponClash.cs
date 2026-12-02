@@ -5,15 +5,13 @@ namespace Aigis.Physics.Voxels.Lite;
 
 /// <summary>One contacted cross-section, with the closing direction in the object's transverse profile.</summary>
 public readonly record struct LiteWeaponFace(int BodyId, VoxelGrid Grid, LiteProfile Profile, int Slice, int Direction,
-    Fix ContactLength, LiteSupports? Supports, Fix? StiffnessKiloNewtons);
+    Fix ContactLength, LiteSupports? Supports, Fix? StiffnessKiloNewtons, FixVec3? PushDirection = null);
 
 public sealed record LiteWeaponClashResult(IReadOnlyList<LiteDamageEvent> Events, LiteBendFailure? BendA, LiteBendFailure? BendB,
     long KineticRaw, long SharedForceRaw, long SpentRaw);
 
 public static class LiteWeaponClash
 {
-    private static readonly Fix FlowMargin = Fix.FromSingle(VoxelContact.FlowMargin);
-
     /// <summary>Test whether a held contact can chip the striking face with the energy still available.</summary>
     public static (IReadOnlyList<LiteDamageEvent> Events, long SpentRaw) ChipFace(int step, LiteWeaponFace face, long pushRaw, long energyRaw)
     {
@@ -23,7 +21,7 @@ public static class LiteWeaponClash
         }
 
         var surface = Contact(face);
-        var force = (long)Int128.Min(pushRaw, (Int128)surface.Hold * FlowMargin.Raw / Fix.Scale);
+        var force = (long)Int128.Min(pushRaw, (Int128)surface.Hold * LiteMechanical.FlowMargin.Raw / Fix.Scale);
         var cost = ChipCost(face, surface.Hold, force);
         return cost <= 0 || cost > energyRaw ? ([], 0)
             : ([.. face.Profile.FrontCells(face.Slice, face.Direction, surface.Front, new HashSet<int>())
@@ -93,7 +91,8 @@ public static class LiteWeaponClash
         }
 
         LiteBendFailure? Bend(LiteWeaponFace face) => face.Supports is { } support
-            ? LiteBend.Find(face.Profile, face.Profile.Slices[face.Slice].AxialCenter, force, beamEnergy, support, face.StiffnessKiloNewtons) : null;
+            ? LiteBend.Find(face.Profile, face.Profile.Slices[face.Slice].AxialCenter, force, beamEnergy, support, face.StiffnessKiloNewtons,
+                pushDirection: face.PushDirection) : null;
     }
 
     private static Surface Contact(LiteWeaponFace face)
@@ -116,7 +115,7 @@ public static class LiteWeaponClash
 
     private static long SharedForce(Surface first, Surface second, long energy) =>
         (long)Int128.Min(LiteMechanical.Push(energy, checked(first.Give + second.Give)),
-            (Int128)long.Min(first.Hold, second.Hold) * FlowMargin.Raw / Fix.Scale);
+            (Int128)long.Min(first.Hold, second.Hold) * LiteMechanical.FlowMargin.Raw / Fix.Scale);
 
     private static long ChipCost(LiteWeaponFace face, long hold, long force) => force <= hold ? 0
         : long.Max(1, checked((long)((Int128)hold * (2L * face.Profile.FrontDepth(face.Direction).Raw) / Fix.Scale)));

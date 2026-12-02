@@ -143,7 +143,7 @@ public static class VoxelBending
     private static float Square(float v) => v * v;
 
     /// <summary>The Young's modulus a cell without one counts as when it carries a section (only the ratio between materials matters).</summary>
-    private const float DefaultStiffness = 12.60e9f; // 段 2（相似の換算）: 材料のヤング率が ×1.26 になるので、比を保つために同じ倍率
+    internal const float DefaultStiffness = 12.60e9f; // 段 2（相似の換算）: 材料のヤング率が ×1.26 になるので、比を保つために同じ倍率
 
     /// <summary>A symmetric 3×3 sum (Σ w r rᵀ), in doubles.</summary>
     private struct Sym

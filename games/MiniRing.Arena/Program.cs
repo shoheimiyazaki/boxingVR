@@ -176,7 +176,7 @@ try
         _ => Usage($"知らないコマンド: {command}"),
     };
 }
-catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or System.Text.Json.JsonException or FormatException or OverflowException)
+catch (Exception e) when (e is ArgumentException or IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException or FormatException or OverflowException)
 {
     Console.Error.WriteLine($"error: {e.Message}");
     return 2;

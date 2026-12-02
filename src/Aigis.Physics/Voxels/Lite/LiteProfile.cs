@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Aigis.Foundation.Fixed;
 using Aigis.Foundation.Voxels;
 
@@ -6,9 +7,14 @@ namespace Aigis.Physics.Voxels.Lite;
 /// <summary>The outer voxel and its projected contact width in one of the 16 directions.</summary>
 public readonly record struct LiteFront(Fix Width, int CellIndex, byte Material);
 
+public readonly record struct LiteSectionLimit(long MomentRaw, int GridLayer);
+
+public readonly record struct LiteOccupiedBox(FixVec3 Center, FixVec3 Half);
+
 /// <summary>A slab along the object's long axis. Mass and bending moment are Q32.32 kg and N·m.</summary>
 public sealed record LiteSlice(Fix AxialCenter, IReadOnlyList<LiteFront> Fronts, long MassRaw, long BendMomentRaw,
-    IReadOnlyList<int> OrganCells, int BendLayer = -1);
+    IReadOnlyList<int> OrganCells, int BendLayer = -1, LiteSectionLimit BendU = default, LiteSectionLimit BendV = default,
+    LiteOccupiedBox? Occupied = null);
 
 /// <summary>Immutable geometry snapshot for Lite contact. Refresh uses the grid's geometry change log.</summary>
 public sealed class LiteProfile
@@ -40,6 +46,89 @@ public sealed class LiteProfile
 
     public int Axis => _layout.Axis;
     public IReadOnlyList<LiteSlice> Slices { get; }
+
+    internal Fix OccupiedLength()
+    {
+        var low = int.MaxValue;
+        var high = int.MinValue;
+        foreach (var slice in Slices)
+        {
+            if (slice.Occupied is { } box)
+            {
+                var center = Axial(box.Center).Raw;
+                var half = Axial(box.Half).Raw;
+                low = int.Min(low, center - half);
+                high = int.Max(high, center + half);
+            }
+        }
+
+        return high > low ? new Fix((int)long.Min(int.MaxValue, (long)high - low)) : default;
+    }
+
+    /// <summary>Clip the swept line to the occupied box of each slab, omitting empty slabs and empty margins.</summary>
+    public bool TryIntersectOccupied(LiteSweep sweep, out LiteContact contact, out LiteOccupiedBox box, out int slice)
+    {
+        contact = default;
+        box = default;
+        slice = -1;
+        for (var i = 0; i < Slices.Count; i++)
+        {
+            if (Slices[i].Occupied is not { } candidate)
+            {
+                continue;
+            }
+
+            var center = candidate.Center;
+            var relative = new LiteSweep(sweep.BeforeStart - center, sweep.BeforeEnd - center, sweep.AfterStart - center, sweep.AfterEnd - center);
+            if (relative.TryIntersect(candidate.Half, out var hit) && (slice < 0 || hit.Time < contact.Time))
+            {
+                var entry = hit.Entry + center;
+                var (u, v) = Across(hit.Entry);
+                var (halfU, halfV) = Across(candidate.Half);
+                if (hit.Time.Raw > 0 && halfU.Raw - int.Abs(u.Raw) > 1 && halfV.Raw - int.Abs(v.Raw) > 1 && IsSlabJoin(i, entry))
+                {
+                    continue;
+                }
+
+                contact = hit with { Entry = entry };
+                box = candidate;
+                slice = i;
+            }
+        }
+
+        return slice >= 0;
+    }
+
+    /// <summary>Whether the nearest axial face is covered by an adjacent slab at this transverse position.</summary>
+    public bool IsSlabJoin(int slice, FixVec3 entry)
+    {
+        if (Slices[slice].Occupied is not { } box)
+        {
+            return false;
+        }
+
+        var delta = Axial(entry).Raw - Axial(box.Center).Raw;
+        var half = Axial(box.Half).Raw;
+        var sign = delta >= 0 ? 1 : -1;
+        for (var i = slice + sign; (uint)i < (uint)Slices.Count; i += sign)
+        {
+            if (Slices[i].Occupied is not { } neighbor)
+            {
+                continue;
+            }
+
+            var face = (long)Axial(box.Center).Raw + sign * half;
+            var otherFace = (long)Axial(neighbor.Center).Raw - sign * Axial(neighbor.Half).Raw;
+            var (u, v) = Across(entry - neighbor.Center);
+            var (halfU, halfV) = Across(neighbor.Half);
+            return long.Abs(face - otherFace) <= 2 && int.Abs(u.Raw) <= halfU.Raw && int.Abs(v.Raw) <= halfV.Raw;
+        }
+
+        return false;
+    }
+
+    private Fix Axial(FixVec3 point) => Axis == 0 ? point.X : Axis == 1 ? point.Y : point.Z;
+    private (Fix U, Fix V) Across(FixVec3 point) => (Axis == 0 ? point.Y : point.X, Axis == 2 ? point.Y : point.Z);
 
     public int DirectionFor(FixVec3 local)
     {
@@ -140,6 +229,7 @@ public sealed class LiteProfile
             materials[i] = new Material(Fix.FromSingle(mechanics.Density).Raw,
                 (!boneOnly || voxel.Tissue == VoxelTissue.Bone) && mechanics.Tensile is { } tensile
                     ? Fix.FromSingle(tensile / 1_000_000f).Raw : 0,
+                int.Max(1, Fix.FromSingle((mechanics.Stiffness ?? VoxelBending.DefaultStiffness) / 1_000_000_000f).Raw),
                 voxel.Tissue == VoxelTissue.Organ);
         }
 
@@ -197,11 +287,14 @@ public sealed class LiteProfile
         var cells = new List<Cell>();
         var organs = new List<int>();
         var density = 0L;
-        var bend = long.MaxValue;
-        var bendLayer = -1;
+        LiteSectionLimit bendU = default;
+        LiteSectionLimit bendV = default;
+        var beam = new List<LiteBeamCell>();
+        var min = (Axial: to, U: layout.Width, V: layout.Depth);
+        var max = (Axial: -1, U: -1, V: -1);
         for (var layer = from; layer < to; layer++)
         {
-            var section = new LiteBeamSection();
+            beam.Clear();
             for (var v = 0; v < layout.Depth; v++)
             {
                 for (var u = 0; u < layout.Width; u++)
@@ -215,6 +308,8 @@ public sealed class LiteProfile
 
                     var material = materials[id];
                     cells.Add(new Cell(index, id, (long)u * layout.UStep, (long)v * layout.VStep));
+                    min = (int.Min(min.Axial, layer), int.Min(min.U, u), int.Min(min.V, v));
+                    max = (int.Max(max.Axial, layer), int.Max(max.U, u), int.Max(max.V, v));
                     density += material.Density;
                     if (material.Organ)
                     {
@@ -223,19 +318,16 @@ public sealed class LiteProfile
 
                     if (material.Tensile > 0)
                     {
-                        section.Add(u, v, material.Tensile);
+                        beam.Add(new LiteBeamCell(u, v, material.Stiffness, material.Tensile));
                     }
                 }
             }
 
-            if (section.HasCells)
+            if (beam.Count > 0)
             {
-                var limit = section.BendMoment(layout.UStep, layout.VStep);
-                if (limit < bend)
-                {
-                    bend = limit;
-                    bendLayer = layer;
-                }
+                var limits = LiteBeamSection.Limits(CollectionsMarshal.AsSpan(beam), layout.UStep, layout.VStep);
+                bendU = Weakest(bendU, limits.U, layer);
+                bendV = Weakest(bendV, limits.V, layer);
             }
         }
 
@@ -248,7 +340,30 @@ public sealed class LiteProfile
         organs.Sort();
         var mass = (Int128)density * layout.AxialStep * layout.UStep * layout.VStep / ((long)Fix.Scale * Fix.Scale);
         var center = new Fix(checked((int)(((long)from + to - layout.Layers) * layout.AxialStep / 2)));
-        return new LiteSlice(center, Array.AsReadOnly(fronts), checked((long)mass), bend == long.MaxValue ? 0 : bend, organs.AsReadOnly(), bendLayer);
+        var weak = bendU.MomentRaw <= bendV.MomentRaw ? bendU : bendV;
+        return new LiteSlice(center, Array.AsReadOnly(fronts), checked((long)mass), weak.MomentRaw, organs.AsReadOnly(),
+            weak.MomentRaw == 0 ? -1 : weak.GridLayer, bendU, bendV, cells.Count == 0 ? null : Bounds());
+
+        static LiteSectionLimit Weakest(LiteSectionLimit previous, long limit, int layer) =>
+            previous.MomentRaw == 0 || limit < previous.MomentRaw ? new LiteSectionLimit(limit, layer) : previous;
+
+        LiteOccupiedBox Bounds()
+        {
+            var axial = Extent(min.Axial, max.Axial, layout.Layers, layout.AxialStep);
+            var u = Extent(min.U, max.U, layout.Width, layout.UStep);
+            var v = Extent(min.V, max.V, layout.Depth, layout.VStep);
+            return new LiteOccupiedBox(Axes(axial.Center, u.Center, v.Center), Axes(axial.Half, u.Half, v.Half));
+        }
+
+        FixVec3 Axes(Fix axial, Fix u, Fix v) => layout.Axis switch
+        {
+            0 => new FixVec3(axial, u, v),
+            1 => new FixVec3(u, axial, v),
+            _ => new FixVec3(u, v, axial),
+        };
+
+        static (Fix Center, Fix Half) Extent(int low, int high, int count, int step)
+            => (new Fix((int)(((long)low + high + 1 - count) * step / 2)), new Fix((int)((((long)high - low + 1) * step + 1) / 2)));
     }
 
     private static LiteFront Front(List<Cell> cells, int uStep, int vStep, (int U, int V) direction)
@@ -290,7 +405,7 @@ public sealed class LiteProfile
         return new LiteFront(new Fix(checked((int)((max - min + footprint) / Fix.Scale))), tip.Index, tip.Material);
     }
 
-    private readonly record struct Material(int Density, int Tensile, bool Organ);
+    private readonly record struct Material(int Density, int Tensile, int Stiffness, bool Organ);
     private readonly record struct Cell(int Index, byte Material, long U, long V);
 
     private readonly record struct Layout(int Axis, int Layers, int Width, int Depth, int AxialStep, int UStep, int VStep, int SliceSize)

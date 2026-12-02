@@ -6,6 +6,7 @@ namespace Aigis.Physics.Voxels.Lite;
 internal static class LiteMechanical
 {
     public const long ScaleSquared = (long)Fix.Scale * Fix.Scale;
+    public static readonly Fix FlowMargin = Fix.FromSingle(VoxelContact.FlowMargin);
 
     public static long Strength(VoxelMaterial material) =>
         1_000_000L * Fix.FromSingle(material.MechanicsOrDefault.Strength / 1_000_000f).Raw;

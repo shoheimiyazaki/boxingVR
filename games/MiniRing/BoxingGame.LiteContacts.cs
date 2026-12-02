@@ -16,7 +16,8 @@ public sealed partial class BoxingGame
 
     private readonly record struct LiteActor(LiteShape Shape, LiteAttack Attack, Fighter? Fighter, Hand Hand, Weapon? Weapon, bool GripHand);
     private readonly record struct LiteTarget(LiteShape Shape, Fighter? Fighter, VoxelPart? Part, Weapon? Weapon, bool GripHand);
-    private readonly record struct LiteCandidate(LiteActor Actor, LiteTarget Target, LiteSweep Sweep, LiteContact Contact, int Order)
+    private readonly record struct LiteCandidate(LiteActor Actor, LiteTarget Target, LiteSweep Sweep, LiteContact Contact, int Order,
+        LiteOccupiedBox? Occupied = null, int TargetSlice = -1)
     {
         public (int, int) Pair
         {
@@ -131,7 +132,17 @@ public sealed partial class BoxingGame
                     Fixed(Vector3.Transform(d - shape.CenterAfter, shape.InverseAfter)));
                 if (sweep.TryIntersect(shape.Half, out var contact))
                 {
-                    _liteCandidates.Add(new LiteCandidate(actor, target, sweep, contact, _liteCandidates.Count));
+                    if (actor.Weapon is not null && target.Weapon is not null)
+                    {
+                        if (LiteProfileOf(shape.Body).TryIntersectOccupied(sweep, out contact, out var box, out var slice))
+                        {
+                            _liteCandidates.Add(new LiteCandidate(actor, target, sweep, contact, _liteCandidates.Count, box, slice));
+                        }
+                    }
+                    else
+                    {
+                        _liteCandidates.Add(new LiteCandidate(actor, target, sweep, contact, _liteCandidates.Count));
+                    }
                 }
             }
         }

@@ -15,7 +15,7 @@ public sealed partial class BoxingGame
 
     private bool ResolveLiteContact(LiteCandidate candidate)
     {
-        var (actor, target, sweep, contact, _) = candidate;
+        var (actor, target, sweep, contact, _, occupied, targetSlice) = candidate;
         var a = actor.Shape.Body;
         var b = target.Shape.Body;
         if ((contact.Time.Raw == 0 && _litePreviousContacts.Contains(candidate.Pair))
@@ -61,16 +61,23 @@ public sealed partial class BoxingGame
         }
 
         var localVelocity = Float(impact.RelativeVelocity);
-        var entry = Float(contact.Entry);
-        var half = Float(target.Shape.Half);
+        var entry = Float(contact.Entry - (occupied?.Center ?? default));
+        var half = Float(occupied?.Half ?? target.Shape.Half);
         var fromSurface = half - Vector3.Abs(entry);
         var slack = b.Grid.CellSize * 0.5f;
+        var joinedAxis = -1;
+        if (occupied.HasValue && LiteProfileOf(b) is { } targetProfile && targetProfile.IsSlabJoin(targetSlice, contact.Entry))
+        {
+            joinedAxis = targetProfile.Axis;
+            fromSurface[joinedAxis] = float.PositiveInfinity;
+        }
+
         if (!fist && contact.Time.Raw == 0 && fromSurface.X > slack.X && fromSurface.Y > slack.Y && fromSurface.Z > slack.Z)
         {
             return false;
         }
 
-        var localNormal = EntryNormal(entry, half, localVelocity);
+        var localNormal = EntryNormal(entry, half, localVelocity, joinedAxis);
         var approach = -Vector3.Dot(localVelocity, localNormal);
         if (approach <= 0.02f)
         {
@@ -142,14 +149,28 @@ public sealed partial class BoxingGame
             supports.HasValue ? Stiffness(b, localVelocity, geometry.Axis) : null, b.BeamSlices, Fix.FromSingle(b.BeamTensileScale), share);
         var left = (cut.ResidualRaw - blunt.SpentRaw) / (share ? 2 : 1);
         var pressure = cut.Stop?.PushRaw ?? 0;
+        var returned = cut.Stop?.ReturnForceRaw ?? 0;
         var contactLength = new Fix(int.Max(cut.Stop?.LineLength.Raw ?? 0, span.Length().Raw));
         var (chips, chipWork) = chipSource && contactLength.Raw > 0
-            ? LiteWeaponClash.ChipFace(step, new LiteWeaponFace(a.BodyId, a.Grid, profile, slice, sourceDirection, contactLength, null, null), pressure, left)
+            ? LiteWeaponClash.ChipFace(step, new LiteWeaponFace(a.BodyId, a.Grid, profile, slice, sourceDirection, contactLength, null, null), returned, left)
             : (Array.Empty<LiteDamageEvent>(), 0L);
-        var sourceBend = sourceSupports is { } anchors && pressure > 0
-            ? LiteBend.Find(profile, profile.Slices[slice].AxialCenter,
-                (long)((Int128)pressure * Fixed(aLocal - Along(profile.Axis, aLocal[profile.Axis])).Length().Raw / Fix.Scale), left - chipWork, anchors,
-                Stiffness(a, aLocal, profile.Axis), a.BeamSlices, Fix.FromSingle(a.BeamTensileScale)) : null;
+        LiteBendFailure? sourceBend = null;
+        if (sourceSupports is { } anchors && returned > 0 && left > chipWork)
+        {
+            // The cut can spend tangential motion. The load returning from a held face comes from normal closing motion.
+            var normalSpeed = Fix.FromSingle(approach);
+            var speed = impact.RelativeVelocity.Length();
+            var bendForce = (long)((Int128)returned * int.Min(normalSpeed.Raw, speed.Raw) / speed.Raw);
+            var mass = LiteEffectiveMass(aNow, bNow, point, normal);
+            var normalEnergy = (Int128)mass.Raw * normalSpeed.Raw * normalSpeed.Raw / (2 * Fix.Scale);
+            var bendDirection = Vector3.Transform(normal, Quaternion.Conjugate(sourceRotation));
+            var load = profile.Slices[slice].AxialCenter;
+            var stiffness = Stiffness(a, bendDirection, profile.Axis);
+            sourceBend = LiteBend.Find(profile, load,
+                bendForce, (long)Int128.Min(left - chipWork, normalEnergy), anchors,
+                actor.Weapon is not null ? LiteBend.GripStiffness(stiffness, profile, load, anchors) : stiffness,
+                a.BeamSlices, Fix.FromSingle(a.BeamTensileScale), Fixed(bendDirection));
+        }
         var impulse = fist ? Vector3.Zero : direction * FromWide(cut.ImpulseRaw);
         if (!fist)
         {
@@ -169,11 +190,11 @@ public sealed partial class BoxingGame
         }
 
         var snapped = SnapLite(a, actor.Weapon is not null ? sourceBend : null, removedA.Count);
-        var force = FromWide(pressure);
+        var force = FromWide(returned);
         var response = new VoxelContactResult(true, a, b, removedA, sliced, point, normal, direction, 0f, force,
             FromWide(cut.SpentRaw - cut.DriveWorkRaw + blunt.SpentRaw + chipWork), cut.Stopped, snapped, null, impulse,
             CrushedB: crushed, FaceA: front.Material, FaceB: face, ApproachSpeed: approach,
-            BentA: actor.Weapon is null ? sourceBend?.ToVoxelBreak() : null, BentB: blunt.Bend?.ToVoxelBreak(), PassedForce: force);
+            BentA: actor.Weapon is null ? sourceBend?.ToVoxelBreak() : null, BentB: blunt.Bend?.ToVoxelBreak(), PassedForce: FromWide(pressure));
         if (actor.Weapon is { } striker)
         {
             Cut(striker, a, victim, part, response);
@@ -211,7 +232,7 @@ public sealed partial class BoxingGame
         var b = candidate.Target.Shape.Body;
         var target = LiteProfileOf(b);
         var targetDirection = target.DirectionFor(default(FixVec3) - impact.RelativeVelocity);
-        var targetSlice = NearestLiteSlice(target, impact.Entry, targetDirection);
+        var targetSlice = candidate.TargetSlice;
         var faceA = profile.Slices[slice].Fronts[sourceDirection];
         var faceB = target.Slices[targetSlice].Fronts[targetDirection];
         if (faceB.Material == 0)
@@ -222,12 +243,14 @@ public sealed partial class BoxingGame
         var width = new Fix(int.Min(faceA.Width.Raw, faceB.Width.Raw));
         var aSupports = GripSupports(weapon, a, profile.Axis);
         var bSupports = GripSupports(other, b, target.Axis);
-        var aDirection = Vector3.Transform(direction, candidate.Actor.Shape.InverseAfter);
-        var bDirection = Float(impact.RelativeVelocity);
+        var aDirection = Vector3.Transform(normal, candidate.Actor.Shape.InverseAfter);
+        var bDirection = Vector3.Transform(-normal, candidate.Target.Shape.InverseAfter);
         var contactA = new LiteWeaponFace(a.BodyId, a.Grid, profile, slice, sourceDirection, width, aSupports,
-            aSupports.HasValue ? Stiffness(a, aDirection, profile.Axis) : null);
+            aSupports is { } sa ? LiteBend.GripStiffness(Stiffness(a, aDirection, profile.Axis), profile, profile.Slices[slice].AxialCenter, sa) : null,
+            Fixed(aDirection));
         var contactB = new LiteWeaponFace(b.BodyId, b.Grid, target, targetSlice, targetDirection, width, bSupports,
-            bSupports.HasValue ? Stiffness(b, bDirection, target.Axis) : null);
+            bSupports is { } sb ? LiteBend.GripStiffness(Stiffness(b, bDirection, target.Axis), target, target.Slices[targetSlice].AxialCenter, sb) : null,
+            Fixed(bDirection));
         // Resolve the normal component here. Weapon faces can slide past one another.
         var speed = Fix.FromSingle(approach);
         var mass = LiteEffectiveMass(_world.GetState(a.BodyId), _world.GetState(b.BodyId), point, normal);
@@ -294,7 +317,7 @@ public sealed partial class BoxingGame
         var side = HandOf(weapon);
         var center = body.GridCenterLocal;
         var grip = (holder.WieldedGrip(side) ?? Weapon.GripOf(weapon.Kind)) - center;
-        var support = holder.BladeSupportGripOf(side);
+        var support = holder.SupportOf(side).HasValue ? holder.BladeSupportGripOf(side) : null;
         return new LiteSupports(Fix.FromSingle(grip[axis]), support is { } s ? Fix.FromSingle(grip[axis] + s.Offset[axis]) : null,
             KeepAnchor: true);
     }
@@ -314,28 +337,14 @@ public sealed partial class BoxingGame
         VoxelBending.BeamStiffness(body.Grid, Vector3.Normalize(direction), axis, loadBearingOnly: body.BeamAxis.HasValue) is { } value
             ? Fix.FromSingle(MathF.Min(short.MaxValue, value / 1_000f)) : null;
 
-    private static int NearestLiteSlice(LiteProfile profile, FixVec3 point, int direction)
-    {
-        var at = profile.Axis == 0 ? point.X : profile.Axis == 1 ? point.Y : point.Z;
-        var distance = long.MaxValue;
-        var result = 0;
-        for (var i = 0; i < profile.Slices.Count; i++)
-        {
-            var slice = profile.Slices[i];
-            var delta = long.Abs((long)slice.AxialCenter.Raw - at.Raw);
-            if (slice.Fronts[direction].Material != 0 && delta < distance)
-            {
-                distance = delta;
-                result = i;
-            }
-        }
-
-        return result;
-    }
-
-    private static Vector3 EntryNormal(Vector3 entry, Vector3 half, Vector3 velocity)
+    private static Vector3 EntryNormal(Vector3 entry, Vector3 half, Vector3 velocity, int joinedAxis)
     {
         var signed = Vector3.Abs(entry) - half;
+        if (joinedAxis >= 0)
+        {
+            signed[joinedAxis] = float.NegativeInfinity;
+        }
+
         var axis = signed.X >= signed.Y && signed.X >= signed.Z ? 0 : signed.Y >= signed.Z ? 1 : 2;
         var side = entry[axis] == 0f ? -MathF.Sign(velocity[axis]) : MathF.Sign(entry[axis]);
         return Along(axis, side);

@@ -6,7 +6,11 @@ namespace Aigis.Physics.Voxels.Lite;
 /// <summary>Fixed-point contact line in the target's frame, with profile width in metres and closing drive in newtons.</summary>
 public readonly record struct LiteCutBand(FixVec3 Start, FixVec3 End, Fix ContactWidth, Fix Drive, Fix Restitution);
 
-public readonly record struct LiteStop(int CellIndex, Fix LineLength, long PushRaw);
+public readonly record struct LiteStop(int CellIndex, Fix LineLength, long PushRaw, long HoldRaw)
+{
+    /// <summary>Force the stopped row can return to the striker, limited by the yield of that row.</summary>
+    public long ReturnForceRaw => (long)Int128.Min(PushRaw, (Int128)HoldRaw * LiteMechanical.FlowMargin.Raw / Fix.Scale);
+}
 
 /// <summary>Energy in Q32.32 J, impulse magnitude in Q32.32 N·s. A negative exit speed means rebound.</summary>
 public sealed record LiteCutResult(IReadOnlyList<LiteDamageEvent> Events, bool Stopped, Fix ExitSpeed, long ImpulseRaw,
@@ -76,7 +80,7 @@ public static class LiteCut
             if ((Int128)left * Fix.Scale <= ((Int128)hold - drive) * give || cost - work > left)
             {
                 var push = (long)Int128.Min((Int128)LiteMechanical.Push(left, give) + drive, long.MaxValue);
-                stop = new LiteStop(cell.Index, new Fix(cell.Length), push);
+                stop = new LiteStop(cell.Index, new Fix(cell.Length), push, hold);
                 break;
             }
 

@@ -83,6 +83,74 @@ public sealed class LiteWeaponDamageTests
         Assert.IsGreaterThan(0, fragment.Grid.CellCount);
     }
 
+    [TestMethod]
+    public void NarrowBeamHasDifferentEdgewiseAndFlatwiseLimits()
+    {
+        var grid = new VoxelGrid(BoxerAnatomy.Palette, new Vector3(0.08f, 0.02f, 0.004f), (16, 10, 2), (_, _) => BoxerAnatomy.Iron);
+        var profile = LiteProfile.Build(grid, Slice, axis: 0);
+        var limit = profile.Slices[2].BendV.MomentRaw;
+        Assert.IsGreaterThan(2 * limit, profile.Slices[2].BendU.MomentRaw);
+        var grip = new LiteSupports(Fix.FromSingle(-0.07f), null, KeepAnchor: true);
+        var load = Fix.FromSingle(0.07f);
+        var push = 2 * limit * Fix.Scale / (load - grip.Anchor).Raw;
+        var energy = 10L * Fix.Scale * Fix.Scale;
+        var unit = Fix.FromInt32(1);
+        Assert.IsNotNull(LiteBend.Find(profile, load, push, energy, grip, null, pushDirection: new FixVec3(default, default, unit)));
+        Assert.IsNull(LiteBend.Find(profile, load, push, energy, grip, null, pushDirection: new FixVec3(default, unit, default)));
+        Assert.IsNull(LiteBend.Find(profile, load, push, energy, grip, null, pushDirection: new FixVec3(unit, default, default)));
+    }
+
+    [TestMethod]
+    public void SteelCoreCarriesBendingLoadInAWoodenSection()
+    {
+        var wood = Grip((_, _) => BoxerAnatomy.Wood);
+        var mixed = Grip((p, _) => MathF.Abs(p.Z) <= 0.004f ? BoxerAnatomy.Iron : BoxerAnatomy.Wood);
+        var steel = Grip((_, _) => BoxerAnatomy.Iron);
+        Assert.IsGreaterThan(wood, mixed);
+        Assert.IsGreaterThan(mixed, steel);
+
+        static long Grip(Func<Vector3, Vector3, byte> material)
+        {
+            var grid = new VoxelGrid(BoxerAnatomy.Palette, new Vector3(0.08f, 0.016f, 0.008f), (16, 8, 4), material);
+            return LiteProfile.Build(grid, Slice, axis: 0).Slices[2].BendU.MomentRaw;
+        }
+    }
+
+    [TestMethod]
+    public void GuardWidthDoesNotMakeTheThinBladeReachEmptySpace()
+    {
+        var grid = new VoxelGrid(BoxerAnatomy.Palette, new Vector3(0.12f, 0.024f, 0.024f), (24, 12, 12),
+            (p, _) => p.X < -0.08f || MathF.Abs(p.Z) < 0.0041f ? BoxerAnatomy.Iron : (byte)0);
+        var profile = LiteProfile.Build(grid, Slice, axis: 0);
+        var outside = Sweep(0.016f);
+        Assert.IsTrue(outside.TryIntersect(Point(0.12f, 0.024f, 0.024f), out _));
+        Assert.IsFalse(profile.TryIntersectOccupied(outside, out _, out _, out _));
+        Assert.IsTrue(profile.TryIntersectOccupied(Sweep(0f), out var hit, out _, out _));
+        Assert.IsGreaterThan(0, hit.Time.Raw);
+        var inner = profile.Slices[10].Occupied!.Value;
+        var tip = profile.Slices[^1].Occupied!.Value;
+        Assert.IsTrue(profile.IsSlabJoin(10, inner.Center + new FixVec3(inner.Half.X, default, default)));
+        Assert.IsFalse(profile.IsSlabJoin(profile.Slices.Count - 1, tip.Center + new FixVec3(tip.Half.X, default, default)));
+
+        static LiteSweep Sweep(float z) => new(Point(0.02f, -0.04f, z), Point(0.05f, -0.04f, z),
+            Point(0.02f, 0f, z), Point(0.05f, 0f, z));
+        static FixVec3 Point(float x, float y, float z) => new(Fix.FromSingle(x), Fix.FromSingle(y), Fix.FromSingle(z));
+    }
+
+    [TestMethod]
+    public void GripStiffnessUsesTheActualSupportPosition()
+    {
+        var grid = new VoxelGrid(BoxerAnatomy.Palette, new Vector3(0.5f, 0.02f, 0.02f), (16, 2, 2), (_, _) => BoxerAnatomy.Iron);
+        var profile = LiteProfile.Build(grid, Slice, axis: 0);
+        var left = Fix.FromSingle(-0.5f);
+        var right = Fix.FromSingle(0.5f);
+        var centered = Fix.FromInt32(16);
+        Assert.AreEqual(centered, LiteBend.GripStiffness(centered, profile, default, new LiteSupports(left, right))!.Value);
+        Assert.AreEqual(Fix.FromInt32(1), LiteBend.GripStiffness(centered, profile, right, new LiteSupports(left, null))!.Value);
+        Assert.IsGreaterThan(Fix.Scale,
+            LiteBend.GripStiffness(centered, profile, right, new LiteSupports(left, Fix.FromSingle(-0.25f)))!.Value.Raw);
+    }
+
     private static VoxelGrid Bar(byte material) => new(BoxerAnatomy.Palette, new Vector3(0.12f, 0.015f, 0.015f), (24, 6, 6), (_, _) => material);
 
     private static LiteWeaponFace Face(int id, VoxelGrid grid, int direction)
