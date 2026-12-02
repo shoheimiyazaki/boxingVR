@@ -2845,12 +2845,16 @@ public sealed partial class Fighter
         return new Vector2(ball.X, ball.Z);
     }
 
-    private Vector3 LegPivot(Leg leg, BodyState pelvis)
+    /// <param name="leg">股の位置を求める脚。</param>
+    /// <param name="pelvis">骨盤の状態（基節の無い脚は、この位置と向きから股を出す）。</param>
+    /// <param name="pelvisShift">骨盤を目標の位置にあるとして解くときの、実際の骨盤からのずれ。基節の脚の股は基節の実際の位置から出るので、同じだけ動かす
+    /// （動かさないと、骨盤の高さの目標 <see cref="FighterTuning.HoverLegHeightTarget"/> が基節の脚（四足・多足）に効かない）。</param>
+    private Vector3 LegPivot(Leg leg, BodyState pelvis, Vector3 pelvisShift = default)
     {
         if (leg.Coxa is int coxa)
         {
             var root = _world.GetState(coxa);
-            return root.Position + Vector3.Transform(leg.PivotOnCoxa, root.Orientation);
+            return root.Position + pelvisShift + Vector3.Transform(leg.PivotOnCoxa, root.Orientation);
         }
 
         return pelvis.Position + Vector3.Transform(leg.PivotOnPelvis, pelvis.Orientation);
@@ -3061,7 +3065,9 @@ public sealed partial class Fighter
             }
             // 足の荷重を感じて運ぶ: 踏み出す足は、実際の骨盤を基準に IK を解く（ホバーの目標の高さを基準にすると、骨盤が目標より沈んだぶん、計画した上げ幅が
             // 床へ押し付けられて足が上がらず、すり足になる。立つ足は目標の高さを基準に、体の高さを保つ）。
-            var pivot = LegPivot(leg, _tuning.LoadGait && pose.Swinging && kick is null ? pelvis with { Position = actualPelvisPosition } : pelvis);
+            var usesActualPelvis = _tuning.LoadGait && pose.Swinging && kick is null;
+            var pivot = LegPivot(leg, usesActualPelvis ? pelvis with { Position = actualPelvisPosition } : pelvis,
+                usesActualPelvis ? Vector3.Zero : pelvis.Position - actualPelvisPosition);
             var toes = kick?.KneeTargetLocal is { } kneeGoal ? Frame.LocalToWorld(kneeGoal) - pivot : new Vector3(MathF.Sin(pose.Yaw), 0f, MathF.Cos(pose.Yaw));
             if (_rearFootwork is not null && kick is null)
             {

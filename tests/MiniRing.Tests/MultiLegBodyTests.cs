@@ -165,6 +165,43 @@ public sealed class MultiLegBodyTests
         Assert.IsFalse(f.Cpg.Active, "落ち着いたら止まる");
     }
 
+    /// <summary>
+    /// 外のホバーの重力の打ち消しを 0 にしたとき、脚が高さを持つ（<see cref="FighterTuning.HoverLegHeightTarget"/>）なら、基節の脚（多足）も
+    /// 骨盤の目標の高さを基準に曲がり、腰が高く保たれて、外から持ち上げる力が減る。基節の脚の股は基節の実際の位置から出るので、
+    /// 骨盤の目標のずれを足さないと、この調整値が多足に効かなかった。
+    /// </summary>
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    public void LegHeightTarget_RaisesTheBodyAndUnloadsTheHoverOnCoxaLegs(int extra)
+    {
+        var (heightWithout, liftWithout) = StandWithoutGravityHover(extra, legHeightTarget: 0f);
+        var (heightWith, liftWith) = StandWithoutGravityHover(extra, legHeightTarget: 1f);
+        Console.WriteLine($"extra={extra} height {heightWithout:0.000} -> {heightWith:0.000} m, external lift {liftWithout:0.00} -> {liftWith:0.00} W");
+        Assert.IsGreaterThan(heightWithout + 0.05f, heightWith, "脚が高さを持てば腰が高い");
+        Assert.IsLessThan(liftWithout - 0.2f, liftWith, "外から持ち上げる力（体重比）が減る");
+    }
+
+    private static (float Height, float Lift) StandWithoutGravityHover(int extra, float legHeightTarget)
+    {
+        using var game = CreateGame(extra, FighterTuning.Default with { HoverGravityShare = 0f, HoverLegHeightTarget = legHeightTarget });
+        var f = game.Player;
+        for (var i = 0; i < 240 * 2; i++)
+        {
+            Step(game, Guard(f));
+        }
+
+        var weightImpulse = f.TotalMass * 9.81f * Dt;
+        var lift = 0f;
+        for (var i = 0; i < 240; i++)
+        {
+            Step(game, Guard(f));
+            lift += f.SupportLift / weightImpulse;
+        }
+
+        return (f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight, lift / 240f);
+    }
+
     private static BoxingGame CreateGame(int extra, FighterTuning? tuning = null)
     {
         var c = CharacterRoster.Get("galva");
