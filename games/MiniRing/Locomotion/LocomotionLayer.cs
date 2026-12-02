@@ -280,18 +280,18 @@ internal sealed class LocomotionLayer
         for (var foot = 0; foot < 2; foot++)
         {
             var c = f.GetLegChain(foot);
-            Add(f, c.Pelvis, c.Thigh);
-            Add(f, c.Thigh, c.Shin);
-            Add(f, c.Shin, c.Heel, true);
-            Add(f, c.Heel, c.Toe);
+            Add(f, c.Pelvis, c.Thigh, foot);
+            Add(f, c.Thigh, c.Shin, foot);
+            Add(f, c.Shin, c.Heel, foot, true);
+            Add(f, c.Heel, c.Toe, foot);
         }
     }
 
-    private void Add(Fighter f, int parent, int child, bool isFoot = false)
+    private void Add(Fighter f, int parent, int child, int foot, bool isFoot = false)
     {
         var a = f.World.GetState(parent).Orientation;
         var b = f.World.GetState(child).Orientation;
-        _posture.Add(new PostureJoint(parent, child, Quaternion.Concatenate(b, Quaternion.Conjugate(a)), isFoot));
+        _posture.Add(new PostureJoint(parent, child, Quaternion.Concatenate(b, Quaternion.Conjugate(a)), isFoot, foot));
     }
 
     /// <summary>
@@ -318,40 +318,62 @@ internal sealed class LocomotionLayer
     }
 
     /// <summary>
-    /// 足の向きを、落ち着いたときの向き（床に平らに立った足）に保つ（かかとの箱だけ。つま先は床に押さえられて向きが合わず、効かせると悪化した。世界の向きで）。足裏の点へ配った床の力は、圧力中心が足の縁へ寄る（片足へ体重を乗せ切る）と、
-    /// 足が少し転がっただけで接地の点が縁だけになり、配った力のモーメントの前提（足裏が床に平ら）が崩れて転がりが増える。この PD は、その転がりへ戻す剛さ。
+    /// 足（かかとの箱だけ。つま先は床に押さえられて向きが合わず、効かせると悪化した）の向きを、落ち着いたときの向きに保つ。世界の向きの誤差を、足の前向きの軸（内返し・外返し）と
+    /// 足の横向きの軸（底屈・背屈）へ分けて、軸ごとの剛さで戻す（<see cref="LocomotionTuning.AnkleRollStiffness"/>・<see cref="LocomotionTuning.AnklePitchStiffness"/>）。
+    /// 足裏の点へ配った床の力は、圧力中心が足の縁へ寄る（片足へ体重を乗せ切る）と、足が少し転がっただけで接地の点が縁だけになり、モーメントの前提（足裏が床に平ら）が崩れて転がりが増える。
     /// </summary>
     private void ApplyFootFlat(Fighter f, float dt)
     {
-        if (_tuning.FootFlatStiffness <= 0f)
+        if (_tuning.AnkleRollStiffness <= 0f && _tuning.AnklePitchStiffness <= 0f)
         {
             return;
         }
 
-        var stiffness = _tuning.FootFlatStiffness * _weight;
         foreach (var j in _posture)
         {
             // 足首（親 = すね、子 = かかと）だけ。
-            if (!j.IsFoot)
+            if (!j.IsFoot || !_footRef.TryGetValue(j.Child, out var reference))
             {
                 continue;
             }
 
-            if (!_footRef.TryGetValue(j.Child, out var reference))
+            var forward = Vector3.Transform(Vector3.UnitZ, reference);
+            forward = new Vector3(forward.X, 0f, forward.Z);
+            if (forward.LengthSquared() < Epsilon)
             {
                 continue;
             }
 
-            var b = f.World.GetState(j.Child);
-            // 世界の向きの誤差（落ち着いたときの足の向きへ。足は立ち姿の中で少し傾いているので、鉛直ではなくその向きを保つ）。
-            var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(b.Orientation), reference));
+            forward = Vector3.Normalize(forward);
+            var right = Vector3.Cross(Vector3.UnitY, forward);
+            var body = f.World.GetState(j.Child);
+            var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(body.Orientation), reference));
             var inertia = MinInertia(f, j.Child);
-            var damping = 2f * _tuning.FootFlatDampingRatio * MathF.Sqrt(stiffness * inertia);
-            // 暗黙の PD: 次の歩の角速度 ω' = (ω + dt K e / I) / (1 + dt D / I + dt² K / I)（e' = e − dt ω'）。トルク = I (ω' − ω) / dt。
-            var denominator = 1f + (dt * damping / inertia) + (dt * dt * stiffness / inertia);
-            var next = (b.AngularVelocity + (dt * stiffness / inertia * error)) / denominator;
-            Apply(f, j.Parent, j.Child, inertia * (next - b.AngularVelocity) / dt, dt);
+            var torque = Vector3.Zero;
+            if (_tuning.AnkleRollStiffness > 0f)
+            {
+                torque += forward * ImplicitTorque(Vector3.Dot(error, forward), Vector3.Dot(body.AngularVelocity, forward), inertia, _tuning.AnkleRollStiffness * _weight, dt);
+            }
+
+            if (_tuning.AnklePitchStiffness > 0f)
+            {
+                torque += right * ImplicitTorque(Vector3.Dot(error, right), Vector3.Dot(body.AngularVelocity, right), inertia, _tuning.AnklePitchStiffness * _weight, dt);
+            }
+
+            Apply(f, j.Parent, j.Child, torque, dt);
         }
+    }
+
+    /// <summary>
+    /// 暗黙の PD（ソルバーの柔らかい拘束と同じ式: 高い剛さでも発散しない）: 次の歩の角速度 ω' = (ω + dt K e / I) / (1 + dt D / I + dt² K / I)（e' = e − dt ω'、D = 2ζ√(K I)）。
+    /// トルク = I (ω' − ω) / dt。
+    /// </summary>
+    private float ImplicitTorque(float error, float spin, float inertia, float stiffness, float dt)
+    {
+        var damping = 2f * _tuning.AnkleRollDampingRatio * MathF.Sqrt(stiffness * inertia);
+        var denominator = 1f + (dt * damping / inertia) + (dt * dt * stiffness / inertia);
+        var next = (spin + (dt * stiffness / inertia * error)) / denominator;
+        return inertia * (next - spin) / dt;
     }
 
     private static float MinInertia(Fighter f, int body)
@@ -375,5 +397,5 @@ internal sealed class LocomotionLayer
         return s < 1e-6f ? 2f * v : v * (2f * MathF.Atan2(s, q.W) / s);
     }
 
-    private readonly record struct PostureJoint(int Parent, int Child, Quaternion Reference, bool IsFoot);
+    private readonly record struct PostureJoint(int Parent, int Child, Quaternion Reference, bool IsFoot, int Foot);
 }

@@ -39,15 +39,18 @@ public sealed record LocomotionTuning
     public float PostureDampingRatio { get; init; } = 1f;
 
     /// <summary>
-    /// 足の向きを保つ剛さ [m/rad]（0 で無し）: 剛さ K = 体重 [N] × この値 [N·m/rad]。足が 1 rad 傾くと体重 × この値のモーメントで戻す。足の半幅が 5 cm なら、
+    /// 足首の内返し・外返し（足の前向きの軸まわり）を、落ち着いたときの向きに保つ剛さ [m/rad]（0 で無し）: K = 体重 [N] × この値 [N·m/rad]。足の半幅が 5 cm なら、
     /// 0.5 m/rad は 0.1 rad の傾きで圧力中心を縁いっぱいへ動かすモーメント。片足へ体重を乗せ切ると圧力中心が足の縁へ寄り、足の向きに剛さが無いと（足首の内返しの限界 40° まで）
     /// 転がって倒れた（P3a の体重移動で足が −41° まで転がった）。足は軽く、明示積分の PD では 1 歩の安定の限界（K &lt; I/dt²）を超えるので、暗黙の PD（ソルバーの
     /// 柔らかい拘束と同じ式: 高い剛さでも発散しない）で出す。
     /// </summary>
-    public float FootFlatStiffness { get; init; } // 既定 0: 試した結果、K = 体重 × 0.02 m/rad までは立てたが、0.08 以上は静かな立ち（6 秒）が崩れた（足の向きの剛さがモーメントの先出しと二重になる）。LOCOMOTION_LAYER_PLAN §13 P3a
+    public float AnkleRollStiffness { get; init; } // 既定 0（比べるため）。測り: 0.1〜2 m/rad で静かな立ちは崩れない。体重移動では荷重のかかった足のロールが −27° → −5° に収まったが、倒れる時刻は延びなかった（別の原因が前に出る）。LOCOMOTION_LAYER_PLAN §13 P3b
+
+    /// <summary>足首の前後の傾き（底屈・背屈）を保つ剛さ [m/rad]（0 で無し）。既定 0: 0.05 でも静かな立ちが 4.5 秒で崩れる（前後の圧力中心を動かす底屈・背屈のトルクの先出しと喧嘩する）。</summary>
+    public float AnklePitchStiffness { get; init; }
 
     /// <summary>足裏を平らに保つ PD の減衰比。</summary>
-    public float FootFlatDampingRatio { get; init; } = 1f;
+    public float AnkleRollDampingRatio { get; init; } = 1f;
 
     /// <summary>
     /// 骨盤の向きを鉛直へ起こす剛さが、倒立振子の倒れる剛さ m g z（z = 重心の高さ）の何倍か（0 で無し）。床のモーメントの目標へ足す（体全体が床のモーメントで起き上がる向き）。

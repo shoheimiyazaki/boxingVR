@@ -20,7 +20,7 @@ public sealed class LocomotionLayerProbe
 
     private static FighterTuning WithPosture(float hz) => FighterTuning.LocomotionStand with
     {
-        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), FootFlatStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.FootFlatStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
+        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), AnklePitchStiffness = EnvF("LAYER_PITCH", 0f), AnkleRollStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.AnkleRollStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
     };
 
     /// <summary>体重の置き場の目標の時間変化（最小躍度）: 2 秒まで落ち着き、前足へ → 保つ → 後ろ足へ → 保つ → 前足へ。移る時間は <paramref name="move"/> 秒。</summary>
@@ -61,11 +61,12 @@ public sealed class LocomotionLayerProbe
                     if (Environment.GetEnvironmentVariable("LAYER_TIMELINE") == "1" && (int)Math.Round(t / Dt) % 24 == 0)
                     {
                         float Roll(int body) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(body).Orientation).X, -1f, 1f)) * 180f / MathF.PI;
+                        float Pitch(int body) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(body).Orientation).Z, -1f, 1f)) * 180f / MathF.PI;
                         var c0 = cpu.GetLegChain(0);
                         var c1 = cpu.GetLegChain(1);
                         var sumLoad = s.FootLoad[0] + s.FootLoad[1];
                         Console.WriteLine(FormattableString.Invariant(
-                            $"    t={t:0.00} 目標 {ShiftProgram(t, 0.5f, 1.5f) ?? -1f:0.00} 足0の割合 {(sumLoad > 1e-6f ? s.FootLoad[0] / sumLoad : float.NaN):0.00} 着いた点 {s.GroundedCount} 重心x {s.Com.X * 100:0.0} z {s.Com.Z * 100:0.0} 足0中心 x {(c0.Ankle.X) * 100:0.0} z {c0.Ankle.Z * 100:0.0} 足1 x {c1.Ankle.X * 100:0.0} z {c1.Ankle.Z * 100:0.0} cm 捕捉点誤差 {(cpu.LocomotionLayer?.CaptureError.Length() ?? 0) * 100:0.0} cm 足0のロール かかと {Roll(c0.Heel):0.0}° 脛 {Roll(c0.Shin):0.0}° 腿 {Roll(c0.Thigh):0.0}° 足1 かかと {Roll(c1.Heel):0.0}° 骨盤 {Roll(cpu.Parts.Pelvis):0.0}° 骨盤高 {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00}"));
+                            $"    t={t:0.00} 目標 {ShiftProgram(t, 0.5f, 1.5f) ?? -1f:0.00} 足0の割合 {(sumLoad > 1e-6f ? s.FootLoad[0] / sumLoad : float.NaN):0.00} 着いた点 {s.GroundedCount} 重心x {s.Com.X * 100:0.0} z {s.Com.Z * 100:0.0} 足0中心 x {(c0.Ankle.X) * 100:0.0} z {c0.Ankle.Z * 100:0.0} 足1 x {c1.Ankle.X * 100:0.0} z {c1.Ankle.Z * 100:0.0} cm 捕捉点誤差 {(cpu.LocomotionLayer?.CaptureError.Length() ?? 0) * 100:0.0} cm 足0 ピッチ かかと {Pitch(c0.Heel):0.0}° つま先 {Pitch(c0.Toe):0.0}° ロール かかと {Roll(c0.Heel):0.0}° 脛 {Roll(c0.Shin):0.0}° 腿 {Roll(c0.Thigh):0.0}° 足1 かかと {Roll(c1.Heel):0.0}° 骨盤 {Roll(cpu.Parts.Pelvis):0.0}° 骨盤高 {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00}"));
                     }
 
                     var sum = s.FootLoad[0] + s.FootLoad[1];
