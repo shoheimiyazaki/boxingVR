@@ -90,15 +90,17 @@ internal static class HitLogCommand
         var from = o.Float("from", 0f);
         var to = o.Float("to", float.MaxValue);
         var kinds = o.List("kinds", ["hits", "cuts", "bones", "ko"]).Select(k => k.ToLowerInvariant()).ToHashSet();
-        bool Wanted(HitLogKind k) => k switch
+        // 何も壊さない接触（構えたグローブどうしが触れ続ける・刃が当たって弾かれただけ）は "touches"。既定では入れない（素手の 20 秒で千行を超える）。
+        static bool Damaged(HitLogEvent e) => e.RemovedVictim.Length > 0 || e.RemovedTool.Length > 0 || e.Crushed.Length > 0 || e.BentRatio > 0f;
+        bool Wanted(HitLogEvent e) => e.Kind switch
         {
             HitLogKind.Hit or HitLogKind.WeaponHit or HitLogKind.SelfWeaponHit => kinds.Contains("hits"),
-            HitLogKind.Cut => kinds.Contains("cuts"),
+            HitLogKind.Cut => Damaged(e) ? kinds.Contains("cuts") : kinds.Contains("touches"),
             HitLogKind.Bone or HitLogKind.Sever => kinds.Contains("bones"),
             _ => kinds.Contains("ko"),
         };
 
-        return log.Events.Where(e => e.Time >= from && e.Time <= to && Wanted(e.Kind) && (who == "both" || e.Victim == who || e.Attacker == who)).ToList();
+        return log.Events.Where(e => e.Time >= from && e.Time <= to && Wanted(e) && (who == "both" || e.Victim == who || e.Attacker == who)).ToList();
     }
 
     private static (BoxingCorners Corners, string Label) Corners(Options o, string scene)
@@ -334,7 +336,14 @@ internal static class HitLogCommand
             lines.Add("  （目立つ出来事が無い）");
         }
 
-        lines.Add("  この試合の動きの不自然さ: DiagnosisLinks 参照（motionaudit。bout・replay の場面だけ別の道具へつながる）");
+        if (scene is "fist" or "katana" && picks.Count > 0)
+        {
+            // perf と同じ試合: その時刻の前後のフレーム（1/60 s）の握った刃と体の位置・重さ。
+            var frame = (int)(picks.Min(p => p.Time) * 60f);
+            lines.Add($"  同じ試合の重さと握った刃の位置: dotnet run --project games/MiniRing.Arena -c Release -- perf --scene {scene} --seeds {o.Int("seed", 1)} --seconds {MathF.Ceiling(picks.Max(p => p.Time) + 1f).ToString("0", c)} --trace {o.Int("seed", 1)}:{Math.Max(0, frame - 20)}-{frame + 20}");
+        }
+
+        lines.Add("  その瞬間の前後を細かく: 同じ引数に --from <t-0.5> --to <t+0.5> --kinds hits,cuts,bones,ko,touches（何も壊さない接触も入れる）");
         return string.Join(Environment.NewLine, lines);
     }
 }

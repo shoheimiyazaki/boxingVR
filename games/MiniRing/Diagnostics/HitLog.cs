@@ -248,11 +248,23 @@ public sealed class HitLog
             {
                 map[p.Body] = (f, p.Kind.ToString(), false);
             }
+
+            // 頭に重ねた顔の層（髪・皮膚・目）も体。
+            if (body.Face is { } face)
+            {
+                map[face.Body] = (f, "Face", false);
+            }
         }
 
         foreach (var w in _game.Weapons)
         {
-            map[w.Body] = (HolderOf(w), w.Kind.ToString(), true);
+            var holder = HolderOf(w);
+            map[w.Body] = (holder, w.Kind.ToString(), true);
+            // 武器に重ねた握る手の格子は、持ち主の手（体）。
+            foreach (var hand in w.Hands)
+            {
+                map[hand.Body] = (holder, "Hand", false);
+            }
         }
 
         return map;
