@@ -414,7 +414,7 @@ public sealed class BalanceLedger : IDisposable
         }
 
         var feet = new HashSet<int>();
-        for (var i = 0; i < 2 && me.RearLegCount == 0; i++)
+        for (var i = 0; i < 2; i++) // 下の footForce と同じ足（足以外の内訳が OtherGround と合う）
         {
             feet.Add(me.HeelId(i));
             feet.Add(me.ToeId(i));

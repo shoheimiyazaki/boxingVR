@@ -12,7 +12,7 @@ namespace MiniRing.Arena.MotionTools;
 /// balance（docs/BALANCE_LEDGER.md）: 場面を 1 つ回して、1 人のファイターの釣り合いの帳簿（<see cref="BalanceLedger"/>）を物理の 1 歩ごとに取り、
 /// 要約（<c>.balance.txt</c>）・全部の歩の数（<c>.balance.csv</c>）・絵のための点（<c>.balance.json</c>、tools/balancecard.py が 1 枚にする）を書く。
 /// 場面: stand（構えて立つ）・walk（前・止まる・後ろ・止まる・横・止まる）・push（立って、決まった時刻に体全体を押す）・bout（ボット同士の試合）・
-/// replay（記録 .mrrep をなぞる。VR・デスクトップで遊んだ記録も同じ帳簿で読める）。終わりに、見つけた時刻を別の道具で見るコマンドを出す（<see cref="DiagnosisLinks"/>）。
+/// replay（記録 .mrrep をなぞる。VR・デスクトップで遊んだ記録も同じ帳簿で読める）。--tuning で体の設定（実験の設定）を替える。終わりに、見つけた時刻を別の道具で見るコマンドを出す（<see cref="DiagnosisLinks"/>）。
 /// </summary>
 internal static class BalanceCommand
 {
@@ -34,6 +34,11 @@ internal static class BalanceCommand
         if (scene == "replay")
         {
             var path = o.Get("replay") ?? throw new ArgumentException("--replay <x.mrrep> を渡してください。");
+            if (o.Get("tuning") is not null)
+            {
+                throw new ArgumentException("--tuning は replay に使えません（記録は撮ったときの体の設定でなぞる）。設定を替えて比べるなら stand / walk / push / bout で。");
+            }
+
             using var player = new ReplayPlayer(ReplayFile.Read(path));
             using var ledger = new BalanceLedger(player.Game, Subject);
             label = $"replay {Path.GetFileName(path)}";
