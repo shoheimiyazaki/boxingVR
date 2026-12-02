@@ -21,6 +21,11 @@ internal static class StateDumpCommand
     {
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "bout");
+        if (BalanceStage.Layout(o) is not null && scene != "bout")
+        {
+            throw new ArgumentException($"--stage balance は bout の場面だけに使えます（{scene} は記録・perf と同じ試合の場を作る）。");
+        }
+
         var seed = o.Int("seed", 1);
         var seconds = o.Float("seconds", scene == "replay" ? float.MaxValue : 10f, min: 0.01f);
         var every = o.Int("every", 1, min: 1);
