@@ -114,12 +114,13 @@ internal static class StandDemo
     /// <summary>重さを支える役を、外のホバーの重力の打ち消し（1 − s）から、脚の関節トルクの先出し（s）へ移した設定（脚の高さ目標 1、補助は標準 0.5、脚サーボ 22 Hz）。</summary>
     /// <summary>
     /// 床の力の出し方の見比べ（docs/plans/SUPPORT_PAIR_PLAN.md）: 外の補助 0 のまま、脚の関節トルクで立つ体（重心と足裏の層 P3a）と、支えの対（仮想の剛い脚）で立つ体。
-    /// 同じ筋書き: 立つ → 2.5 秒に後ろへ押される（0.3 m/s）→ 5 秒から体重を前足へ 85% 寄せる。歩かない（どちらも踏み出しはまだ無い）。
+    /// 同じ筋書き: 立つ → 2.5 秒に後ろへ押される（体の重心の速さが 0.15 m/s 変わる力積。0.24 m/s 以上は踏み出さないと倒れる）→ 5 秒から体重を前足へ 85% 寄せる。歩かない（どちらも踏み出しはまだ無い）。
     /// </summary>
     public static IReadOnlyList<Scene> PairScenes() =>
     [
-        new("床の力を脚の関節トルクで（重心と足裏の層 P3a、外の補助 0）", FighterTuning.LocomotionStand, 10f, false, Push: 0.3f, ShiftFrom: 5f, Shift: 0.15f),
-        new("床の力を支えの対で（骨盤と足裏の点の対の力、外の補助 0）", FighterTuning.SupportPairStand, 10f, false, Push: 0.3f, ShiftFrom: 5f, Shift: 0.15f),
+        new("床の力を脚の関節トルクで（重心と足裏の層 P3a、外の補助 0）", FighterTuning.LocomotionStand, 10f, false, Push: 0.15f, ShiftFrom: 5f, Shift: 0.15f),
+        new("床の力を支えの対で（骨盤と足裏の点の対の力、外の補助 0）", FighterTuning.SupportPairStand, 10f, false, Push: 0.15f, ShiftFrom: 5f, Shift: 0.15f),
+        new("支えの対で、体重を前足へ 100% 寄せる（足の向きを保つ PD あり）", FighterTuning.SupportPairStand, 10f, false, Push: 0.15f, ShiftFrom: 5f, Shift: 0f),
     ];
 
     private static FighterTuning Mix(float s) => FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 1f - s, JointGravityTorqueShare = s };
@@ -132,6 +133,7 @@ internal static class StandDemo
         foreach (var scene in scenes)
         {
             _followSide = scene.Sequence;
+            _followBehind = scene.ShiftFrom is not null;
             var script = new Script { Walk = !scene.Faint && scene.ShiftFrom is null, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
             var corners = scene.Bout
                 ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
@@ -184,9 +186,23 @@ internal static class StandDemo
     /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>
     private static bool _followSide;
 
+    /// <summary>体重移動の場面を撮っている間は真、カメラが青の真後ろ（相手と反対側）の高い所から、左右の足と荷重の移りを見る（横からはロープが足を隠して、どちらの足が出ているか分からない）。</summary>
+    private static bool _followBehind;
+
     /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から。</summary>
     public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
     {
+        if (_followBehind)
+        {
+            // 青と相手を結ぶ線の、青の後ろ 2.4 m・高さ 1.9 m から青の足元へ（足が左右に並んで見える）。
+            var self = game.Cpu.PelvisPosition;
+            var axis = game.Player.PelvisPosition - self;
+            axis.Y = 0f;
+            axis = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(axis) : Vector3.UnitZ;
+            var eye = self - (axis * 2.4f);
+            return (new Vector3(eye.X, BoxingGame.RingSurfaceHeight + 1.9f, eye.Z), new Vector3(self.X, BoxingGame.RingSurfaceHeight + 0.3f, self.Z), Vector3.UnitY);
+        }
+
         if (_followSide)
         {
             // 青と相手を結ぶ線に直角に、リングの中心に近い側から 2.2 m、高さ 1.7 m（ロープの上から見下ろす。低い位置から撮るとロープが体を隠す）。青だけを中心に、足の運びを見る。

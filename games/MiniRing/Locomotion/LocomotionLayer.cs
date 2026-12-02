@@ -24,8 +24,11 @@ internal sealed class LocomotionLayer
     private readonly List<ContactPoint> _points = new(16);
     private readonly Dictionary<int, Quaternion> _footRef = [];
     private readonly List<int> _owners = new(16);
+    private readonly List<Vector3> _pairPoints = new(16);
     private readonly List<JointLimit> _limits = new(16);
     private Quaternion _attitudeRef = Quaternion.Identity;
+    private Quaternion _attitudeSettled = Quaternion.Identity;
+    private float _yawSettled;
     private bool _attitudeCaptured;
     private int _calls;
     private bool _armed;
@@ -74,6 +77,18 @@ internal sealed class LocomotionLayer
         _attitudeCaptured = false;
         Demand = default;
         _calls = 0;
+        ClearDiagnostics();
+    }
+
+    /// <summary>配れない歩・層が駆動を持たない歩で、前の歩の診断値（足ごとの力・圧力中心・モーメントの内訳）を残さない。</summary>
+    private void ClearDiagnostics()
+    {
+        DistributedTotal = Vector3.Zero;
+        DistributedFootForces = default;
+        DistributedCops = default;
+        CaptureMoment = Vector3.Zero;
+        AttitudeMomentDiag = Vector3.Zero;
+        CmpCommandDiag = Vector2.Zero;
     }
 
     /// <summary>直前の歩で、支えの対が運んだ力の大きさの合計 [N]（診断。関節トルクの出し方では 0）。</summary>
@@ -81,6 +96,21 @@ internal sealed class LocomotionLayer
 
     /// <summary>直前の歩で配りへ渡した目標（重心まわりの力とモーメント。診断）。</summary>
     public Wrench Demand { get; private set; }
+
+    /// <summary>直前の歩の、捕捉点の帰還が出した床のモーメント（重心まわり。診断）。</summary>
+    public Vector3 CaptureMoment { get; private set; }
+
+    /// <summary>直前の歩の、体の向きの PD が出した床のモーメント（重心まわり。診断）。</summary>
+    public Vector3 AttitudeMomentDiag { get; private set; }
+
+    /// <summary>直前の歩で、配りが各足に狙った床の力の作用点（圧力中心）の水平の位置（足 0・足 1。荷重が無ければ 0。診断）。</summary>
+    public (Vector2 Foot0, Vector2 Foot1) DistributedCops { get; private set; }
+
+    /// <summary>直前の歩で、配りが各足へ出した床の力の合計（足 0・足 1。診断）。</summary>
+    public (Vector3 Foot0, Vector3 Foot1) DistributedFootForces { get; private set; }
+
+    /// <summary>直前の歩の、CMP の指令（床の上の水平の位置。診断）。</summary>
+    public Vector2 CmpCommandDiag { get; private set; }
 
     /// <summary>直前の歩で、上限に張り付いた肢の関節の数（診断。支えの対の出し方だけ）。</summary>
     public int SaturatedJoints { get; private set; }
@@ -93,6 +123,8 @@ internal sealed class LocomotionLayer
         if (!_attitudeCaptured)
         {
             _attitudeRef = f.World.GetState(f.Parts.Pelvis).Orientation;
+            _attitudeSettled = _attitudeRef;
+            _yawSettled = HeadingYaw(_attitudeRef);
             _attitudeCaptured = true;
         }
 
@@ -112,7 +144,7 @@ internal sealed class LocomotionLayer
         if (state.GroundedCount < 3)
         {
             // 着いている足が足りない（宙・倒れかけ）: 床の力は配れない。姿勢の PD だけ（内蔵サーボは切ってある）。
-            DistributedTotal = Vector3.Zero;
+            ClearDiagnostics();
             Demand = default;
             if (!pair || _tuning.SilenceLegServos)
             {
@@ -142,6 +174,9 @@ internal sealed class LocomotionLayer
         var force = new Vector3(horizontal.X, MathF.Max(0f, fz), horizontal.Y);
         // 床の点 p に掛かる力 F の、重心まわりのモーメント。
         var moment = Vector3.Cross(new Vector3(p.X, state.FloorY, p.Y) - state.Com, force);
+        CaptureMoment = moment;
+        CmpCommandDiag = p;
+        AttitudeMomentDiag = Vector3.Zero;
         if (armed && _tuning.TrunkStiffnessRatio != 0f)
         {
             // 骨盤の向き（上向きを鉛直へ）を、重心まわりの床のモーメントへ足す（体全体が床のモーメントで起き上がる向き。符号: 上向きを鉛直へ回すトルク = 上 × 鉛直）。
@@ -155,11 +190,13 @@ internal sealed class LocomotionLayer
 
         if (pair)
         {
-            moment += AttitudeMoment(f, state);
+            AttitudeMomentDiag = AttitudeMoment(f, state, goal);
+            moment += AttitudeMomentDiag;
         }
 
         _points.Clear();
         _owners.Clear();
+        _pairPoints.Clear();
         Span<bool> footGrounded = stackalloc bool[2];
         for (var i = 0; i < state.Points.Count; i++)
         {
@@ -177,6 +214,11 @@ internal sealed class LocomotionLayer
             _forces = new Vector3[_points.Count];
         }
 
+        if (pair && _tuning.SoleMargin > 0f)
+        {
+            ExpandSole(f, state);
+        }
+
         var forces = _forces;
         Array.Clear(forces);
         _limits.Clear();
@@ -185,7 +227,7 @@ internal sealed class LocomotionLayer
             if (_points.Count < 3)
             {
                 // 体につながった足の点が足りない（片足が断たれ、残りの足も浮いている）: 配れない。
-                DistributedTotal = Vector3.Zero;
+                ClearDiagnostics();
                 Demand = default;
                 if (_tuning.SilenceLegServos)
                 {
@@ -212,6 +254,20 @@ internal sealed class LocomotionLayer
         }
 
         DistributedTotal = total;
+        {
+            Span<Vector3> acc = stackalloc Vector3[2];
+            Span<Vector3> sum = stackalloc Vector3[2];
+            for (var k = 0; k < _owners.Count; k++)
+            {
+                var foot = state.Points[_owners[k]].Foot;
+                sum[foot] += forces[k];
+                acc[foot] += new Vector3(_points[k].Position.X * forces[k].Y, _points[k].Position.Z * forces[k].Y, forces[k].Y);
+            }
+
+            DistributedFootForces = (sum[0], sum[1]);
+            DistributedCops = (acc[0].Z > 1e-3f ? new Vector2(acc[0].X, acc[0].Y) / acc[0].Z : Vector2.Zero, acc[1].Z > 1e-3f ? new Vector2(acc[1].X, acc[1].Y) / acc[1].Z : Vector2.Zero);
+        }
+
         if (pair)
         {
             // 支えの対（docs/plans/SUPPORT_PAIR_PLAN.md §2.1）: 各点の床の力を、骨盤へ同じ作用線で運ぶ（脚の関節は体重を運ばない。形は脚のサーボが保つ）。
@@ -224,7 +280,7 @@ internal sealed class LocomotionLayer
                     continue;
                 }
 
-                f.ApplySupportPair(f.Parts.Pelvis, sp.Body, sp.Position, forces[k], dt);
+                f.ApplySupportPair(f.Parts.Pelvis, sp.Body, _pairPoints.Count == _owners.Count ? _pairPoints[k] : sp.Position, forces[k], dt);
                 PairCarried += forces[k].Length();
             }
 
@@ -232,6 +288,11 @@ internal sealed class LocomotionLayer
             {
                 // 脚の内蔵サーボを切ったときは、層の姿勢の PD が脚の形を保つ（体重は運ばない）。
                 ApplyPosture(f, dt);
+            }
+            else
+            {
+                // 内蔵サーボは足首の内返し・外返しを保たない: 足が縁で転がると圧力中心を足の外へ動かせず、重心が流れる（S2 の測り）。足を平らに保つ PD だけを足す（体の中の力）。
+                ApplyFootFlat(f, dt);
             }
 
             return;
@@ -292,14 +353,75 @@ internal sealed class LocomotionLayer
     }
 
     /// <summary>
+    /// 仮想の足裏（<see cref="LocomotionTuning.SoleMargin"/>）: 足ごとに、着いている足裏の点を足の向き（かかとの向きのヨー）の前後・左右へ、足の点の中心から外へマージンだけずらす
+    /// （中心線の上の点（|ずれ| &lt; 5 mm）はその軸へはずらさない）。配りの作用点と、対を足へ掛ける点は同じ（広げた点）。高さは測った点のまま。
+    /// </summary>
+    private void ExpandSole(Fighter f, LocomotionState state)
+    {
+        Span<Vector2> center = stackalloc Vector2[2];
+        Span<int> count = stackalloc int[2];
+        // 足の中心は、足の全ての足裏の点（浮いている点も）の平均: 足が縁で転がって外縁の点だけが接地しても、中心が縁へ寄らない（広げる向きが飛ばない）。
+        for (var i = 0; i < state.Points.Count; i++)
+        {
+            var sp = state.Points[i];
+            center[sp.Foot] += new Vector2(sp.Position.X, sp.Position.Z);
+            count[sp.Foot]++;
+        }
+
+        for (var k = 0; k < _owners.Count; k++)
+        {
+            var sp = state.Points[_owners[k]];
+            var c = center[sp.Foot] / Math.Max(1, count[sp.Foot]);
+            var chain = f.GetLegChain(sp.Foot);
+            var heel = f.World.GetState(chain.Heel).Orientation;
+            // 足の前（ローカル +Z）の水平な向き。かかとの向きのヨー。
+            var forward = Vector3.Transform(Vector3.UnitZ, heel);
+            var yaw = MathF.Atan2(forward.X, forward.Z);
+            var shifted = ExpandedPoint(new Vector2(sp.Position.X, sp.Position.Z), c, yaw, _tuning.SoleMargin);
+            var moved = new Vector3(shifted.X, sp.Position.Y, shifted.Y);
+            _pairPoints.Add(moved);
+            _points[k] = _points[k] with { Position = moved };
+        }
+    }
+
+    /// <summary>仮想の足裏の広げ量が 0 から margin へ立ち上がる、中心からの距離 [m]（足裏の隅は中心から 3〜10 cm なので、隅はちょうど margin）。</summary>
+    internal const float SoleRamp = 0.01f;
+
+    /// <summary>
+    /// 仮想の足裏の 1 点: 足の中心 <paramref name="center"/>（水平）から見て、足の向き（<paramref name="yaw"/>、前 = (sin, cos)）の前後・左右のそれぞれで中心から離れている点を、
+    /// その軸の外向きへずらす。ずらす量は margin × clamp(中心からの距離 / <see cref="SoleRamp"/>, −1, 1): 中心から <see cref="SoleRamp"/> 以上離れた点はちょうど margin、
+    /// 中心線の近くの点は連続に小さくなる（足裏の点が足の隅にあれば隅は margin。場合分けの閾値ではなく、中心線の近くで向きが飛ばないための傾き）。向きに依らない（足を回せば広げた点も同じだけ回る）。
+    /// </summary>
+    internal static Vector2 ExpandedPoint(Vector2 point, Vector2 center, float yaw, float margin)
+    {
+        var (sin, cos) = MathF.SinCos(yaw);
+        var d = point - center;
+        // 足のローカル（x = 横、z = 前）の座標。
+        var local = new Vector2((d.X * cos) - (d.Y * sin), (d.X * sin) + (d.Y * cos));
+        var push = new Vector2(Math.Clamp(local.X / SoleRamp, -1f, 1f), Math.Clamp(local.Y / SoleRamp, -1f, 1f)) * margin;
+        return point + new Vector2((push.X * cos) + (push.Y * sin), (-push.X * sin) + (push.Y * cos));
+    }
+
+    /// <summary>
     /// 体の向きの PD（docs/plans/SUPPORT_PAIR_PLAN.md §2.3）: 骨盤の向きを基準（層を始めたとき・落ち着いたときの向き）へ戻す、重心まわりのモーメント。
     /// M = I_c · ωn² e − 2ζωn L。I_c は部位を点の質量とみた重心まわりの慣性（I_c·e = Σ m (|r|² e − r (r·e))。部位自身の慣性は入れない近似）、L は重心まわりの全身の角運動量。
     /// 減衰を骨盤の角速度で取ると、全身の慣性のモーメントが軽い骨盤へ入って 1 歩ごとに符号が返った（S1 の最初の測り: 骨盤 ±15 rad/s）。全身の角運動量で取る。
     /// 配りで、足裏の範囲・摩擦（ヨー）・肢の強さの中に切られる。
     /// </summary>
-    private Vector3 AttitudeMoment(Fighter f, LocomotionState state)
+    private Vector3 AttitudeMoment(Fighter f, LocomotionState state, in LocomotionGoal goal)
     {
         var pelvis = f.World.GetState(f.Parts.Pelvis);
+        if (goal.Yaw is { } yaw && float.IsFinite(yaw))
+        {
+            // 向きの目標: 落ち着いたときの向き（傾きを含む）を、ワールドの鉛直軸まわりに、目標のヨーとの差だけ回した向きが基準（最短の回り）。
+            var delta = MathF.IEEERemainder(yaw - _yawSettled, 2f * MathF.PI);
+            _attitudeRef = Quaternion.Concatenate(_attitudeSettled, Quaternion.CreateFromAxisAngle(Vector3.UnitY, delta));
+        }
+        else
+        {
+            _attitudeRef = _attitudeSettled;
+        }
+
         var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(pelvis.Orientation), _attitudeRef));
         var wn = 2f * MathF.PI * _tuning.AttitudeHz;
         var alpha = wn * wn * error;
@@ -380,6 +502,8 @@ internal sealed class LocomotionLayer
     {
         _armed = true;
         _attitudeRef = f.World.GetState(f.Parts.Pelvis).Orientation;
+        _attitudeSettled = _attitudeRef;
+        _yawSettled = HeadingYaw(_attitudeRef);
         // 姿勢の基準も落ち着いたときの姿勢で取り直す（立ち直した最初の歩は膝が曲がった途中の姿勢のことがある）。
         _posture.Clear();
         EnsurePosture(f);
@@ -502,8 +626,10 @@ internal sealed class LocomotionLayer
             }
 
             var b = f.World.GetState(j.Child);
-            // 世界の向きの誤差（落ち着いたときの足の向きへ。足は立ち姿の中で少し傾いているので、鉛直ではなくその向きを保つ）。
+            // 世界の向きの誤差（落ち着いたときの足の向きへ。足は立ち姿の中で少し傾いているので、鉛直ではなくその向きを保つ）。鉛直軸まわり（ヨー）の成分は除く: 足を平らに保つのは傾き
+            // （内返し・外返し・前後の傾き）で、体を回す向きの目標（LocomotionGoal.Yaw）に足のヨーが逆らわない。
             var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(b.Orientation), reference));
+            error.Y = 0f;
             var inertia = MinInertia(f, j.Child);
             var damping = 2f * _tuning.FootFlatDampingRatio * MathF.Sqrt(stiffness * inertia);
             // 暗黙の PD: 次の歩の角速度 ω' = (ω + dt K e / I) / (1 + dt D / I + dt² K / I)（e' = e − dt ω'）。トルク = I (ω' − ω) / dt。
@@ -511,6 +637,13 @@ internal sealed class LocomotionLayer
             var next = (b.AngularVelocity + (dt * stiffness / inertia * error)) / denominator;
             Apply(f, j.Parent, j.Child, inertia * (next - b.AngularVelocity) / dt, dt);
         }
+    }
+
+    /// <summary>骨盤の前（ローカル +Z）の向きのワールドのヨー [rad]（<c>atan2(前.X, 前.Z)</c>）。</summary>
+    private static float HeadingYaw(Quaternion orientation)
+    {
+        var forward = Vector3.Transform(Vector3.UnitZ, orientation);
+        return MathF.Atan2(forward.X, forward.Z);
     }
 
     private static float MinInertia(Fighter f, int body)

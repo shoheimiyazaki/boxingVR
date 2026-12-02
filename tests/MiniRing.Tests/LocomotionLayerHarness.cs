@@ -13,7 +13,7 @@ internal static class LocomotionLayerHarness
     internal readonly record struct Outcome(float DownAt, float EndHeight, float GroundShare, float GhostShare, float MaxGap, float PushEnd, float DiffMean, float DiffBias, Vector3 BiasVector = default);
 
     /// <summary>層の設定で立たせ、(秒) 走らせる。<paramref name="pushAt"/> 秒に胸へ <paramref name="push"/> [m/s]（水平）を与える。</summary>
-    internal static Outcome RunStand(FighterTuning tuning, float seconds, Vector3 push = default, float pushAt = 3f, Func<float, float?>? shift = null, Action<float, Fighter, BalanceFrame?>? observe = null)
+    internal static Outcome RunStand(FighterTuning tuning, float seconds, Vector3 push = default, float pushAt = 3f, Func<float, float?>? shift = null, Action<float, Fighter, BalanceFrame?>? observe = null, Vector2? bodyPush = null, Func<float, float?>? yaw = null, bool pushByTotalMass = false)
     {
         using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
         var cpu = game.Cpu;
@@ -32,14 +32,29 @@ internal static class LocomotionLayerHarness
         for (var i = 0; i < steps; i++)
         {
             var t = (i + 1) * Dt;
-            if (shift is not null)
+            if (shift is not null || yaw is not null)
             {
-                cpu.LocomotionGoal = new LocomotionGoal(shift(t));
+                cpu.LocomotionGoal = new LocomotionGoal(shift?.Invoke(t), yaw?.Invoke(t));
             }
 
-            if (i == (int)(pushAt / Dt) && push != Vector3.Zero)
+            if (i == (int)(pushAt / Dt))
             {
-                game.World.ApplyLinearImpulse(cpu.Parts.Chest, push * game.World.GetMass(cpu.Parts.Chest));
+                var pushNow = push;
+                if (bodyPush is { } body)
+                {
+                    // 体の前後左右（骨盤の前 = ローカル +Z、左 = 上 × 前）で押す: 青はコーナーから斜めに向いているので、ワールドの軸と 45° ずれる。
+                    var forward = Vector3.Transform(Vector3.UnitZ, game.World.GetState(cpu.Parts.Pelvis).Orientation);
+                    forward.Y = 0f;
+                    forward = Vector3.Normalize(forward);
+                    pushNow = (forward * body.X) + (Vector3.Cross(Vector3.UnitY, forward) * body.Y);
+                }
+
+                if (pushNow != Vector3.Zero)
+                {
+                    // 既定は胸の質量 × 速さ（P3a からの記録と同じ。体の重心では約 1/5 の速さ）。pushByTotalMass は総質量 × 速さ（重心の速さがそのまま変わる。動画 standpair の押しと同じ）。
+                    var mass = pushByTotalMass ? cpu.TotalMass : game.World.GetMass(cpu.Parts.Chest);
+                    game.World.ApplyLinearImpulse(cpu.Parts.Chest, pushNow * mass);
+                }
             }
 
             game.Step(default, Dt);

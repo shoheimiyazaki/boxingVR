@@ -5,6 +5,7 @@ namespace MiniRing.Tests;
 
 /// <summary>
 /// 支えの対（docs/plans/SUPPORT_PAIR_PLAN.md）の調べ: 立たせて時系列を出す。環境変数 PAIR_SECONDS・PAIR_ATTHZ（姿勢の Hz）・PAIR_SERVOHZ（脚の内蔵サーボ）・
+/// PAIR_FOOTFLAT・PAIR_CAPRATE・PAIR_FRICTION・PAIR_MARGIN（仮想の足裏の広げ量 m）・PAIR_TOTAL（S2_Table: 1 = 押しを重心の速さで）・PAIR_SCENES（S2_Table の絞り込み）・PAIR_PUSHSPEED・PAIR_SHIFTFROM・PAIR_SHIFTTO（Demo_Replica）・
 /// PAIR_SILENCE（1 = 脚の内蔵サーボを切る）・PAIR_PUSH（x,z m/s を 3 秒に胸へ）・PAIR_SHIFT（体重の置き場 0..1 を 2 秒から）・PAIR_EVERY（出力の間隔の歩）。
 /// </summary>
 [TestClass]
@@ -16,6 +17,139 @@ public sealed class SupportPairProbe
     private static float Env(string name, float fallback) =>
         float.TryParse(Environment.GetEnvironmentVariable(name), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : fallback;
 
+    /// <summary>足 foot のかかとの横の傾き [度]（上向きの世界の X 成分。+ は +x 側へ上が傾く）。</summary>
+    private static float Roll(Fighter f, int foot)
+    {
+        var up = Vector3.Transform(Vector3.UnitY, f.World.GetState(f.GetLegChain(foot).Heel).Orientation);
+        return MathF.Asin(Math.Clamp(up.X, -1f, 1f)) * 180f / MathF.PI;
+    }
+
+    /// <summary>
+    /// S2 の表: 場面ごとに 1 行（PAIR_ATTHZ・PAIR_CAPRATE・PAIR_FOOTFLAT・PAIR_MARGIN は Stand_Timeline と同じ。PAIR_SCENES = 場面の絞り込み（部分一致の文字列）。
+    /// 押しは体の前後左右（前 +、左 +）の速さ。
+    /// </summary>
+    [TestMethod]
+    public void S2_Table()
+    {
+        var baseTuning = FighterTuning.SupportPairStand;
+        var layer = baseTuning.Locomotion! with
+        {
+            AttitudeHz = Env("PAIR_ATTHZ", baseTuning.Locomotion!.AttitudeHz),
+            CaptureRate = Env("PAIR_CAPRATE", baseTuning.Locomotion!.CaptureRate),
+            Friction = Env("PAIR_FRICTION", baseTuning.Locomotion!.Friction),
+            FootFlatStiffness = Env("PAIR_FOOTFLAT", baseTuning.Locomotion!.FootFlatStiffness),
+            SoleMargin = Env("PAIR_MARGIN", baseTuning.Locomotion!.SoleMargin),
+            SilenceLegServos = false,
+        };
+        var tuning = baseTuning with { Locomotion = layer };
+        var filter = Environment.GetEnvironmentVariable("PAIR_SCENES") ?? "";
+        var seconds = Env("PAIR_SECONDS", 12f);
+        var scenes = new List<(string Name, Vector2? Push, float? Shift)>();
+        foreach (var share in new[] { 0.75f, 0.85f, 0.9f, 1f })
+        {
+            scenes.Add(($"shift {share * 100:F0}%", null, 1f - share));
+        }
+
+        var byTotal = Env("PAIR_TOTAL", 1f) > 0.5f;
+        foreach (var speed in byTotal ? new[] { 0.1f, 0.2f, 0.3f } : new[] { 0.3f, 0.8f })
+        {
+            scenes.Add(($"push front {speed}", new Vector2(speed, 0f), null));
+            scenes.Add(($"push back {speed}", new Vector2(-speed, 0f), null));
+            scenes.Add(($"push left {speed}", new Vector2(0f, speed), null));
+            scenes.Add(($"push right {speed}", new Vector2(0f, -speed), null));
+        }
+
+        foreach (var (name, push, shift) in scenes)
+        {
+            if (!name.Contains(filter, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var maxShare = 0f;
+            var endShare = 0f;
+            var satSteps = 0;
+            var steps = 0;
+            var maxTilt = 0f;
+            var outcome = LocomotionLayerHarness.RunStand(tuning, seconds, observe: (t, f, frame) =>
+            {
+                if (t < 3f || f.LocomotionLayer is not { } l || frame is null)
+                {
+                    return;
+                }
+
+                var w = f.TotalMass * 9.81f;
+                var big = MathF.Max(frame.FootForce[0].Y, frame.FootForce[1].Y) / w;
+                maxShare = MathF.Max(maxShare, big);
+                endShare = big;
+                satSteps += l.SaturatedJoints > 0 ? 1 : 0;
+                steps++;
+                var up = Vector3.Transform(Vector3.UnitY, f.World.GetState(f.Parts.Pelvis).Orientation);
+                maxTilt = MathF.Max(maxTilt, MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * 180f / MathF.PI);
+            }, shift: shift is { } s ? t => t > 2f ? s : null : null, bodyPush: push, pushByTotalMass: byTotal);
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {name} | {(float.IsNaN(outcome.DownAt) ? $"stands {seconds:F0} s" : $"down {outcome.DownAt:F1} s")} | {maxShare * 100:F0}% / {endShare * 100:F0}% | {(steps > 0 ? satSteps * 100f / steps : 0):F0}% | {maxTilt:F1}° | {outcome.EndHeight:F2} |"));
+        }
+    }
+
+    private sealed class DemoControl : IFighterControl
+    {
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            var face = sense.OpponentChest - sense.Self.Origin;
+            face.Y = 0f;
+            face = face.LengthSquared() > 1e-6f ? Vector3.Normalize(face) : Vector3.UnitZ;
+            return new FighterCommand(Vector3.Zero, face, new HandCommand(AiControl.Guard(Hand.Left, sense.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, sense.ArmReach), false));
+        }
+    }
+
+    /// <summary>動画 standpair の筋書きの再現（Arena の StandDemo と同じ: 手の構え = AiControl.Guard、1/60 s の歩、2.5 秒に後ろへ PAIR_PUSHSPEED m/s、PAIR_SHIFT 秒から体重を PAIR_SHIFTTO へ）。</summary>
+    [TestMethod]
+    public void Demo_Replica()
+    {
+        var baseTuning = FighterTuning.SupportPairStand;
+        var layer = baseTuning.Locomotion! with
+        {
+            FootFlatStiffness = Env("PAIR_FOOTFLAT", baseTuning.Locomotion!.FootFlatStiffness),
+            CaptureRate = Env("PAIR_CAPRATE", baseTuning.Locomotion!.CaptureRate),
+            AttitudeHz = Env("PAIR_ATTHZ", baseTuning.Locomotion!.AttitudeHz),
+        };
+        var tuning = baseTuning with { Locomotion = layer };
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new DemoControl(), _ => new StandGuard()));
+        const float dt = 1f / 60f;
+        var pushed = false;
+        var seconds = Env("PAIR_SECONDS", 10f);
+        var speed = Env("PAIR_PUSHSPEED", 0.3f);
+        var shiftFrom = Env("PAIR_SHIFTFROM", 5f);
+        var shiftTo = Env("PAIR_SHIFTTO", 0.15f);
+        var n = 0;
+        for (var t = 0f; t < seconds; t += dt)
+        {
+            var cpu = game.Cpu;
+            if (!pushed && t >= 2.5f)
+            {
+                var away = cpu.PelvisPosition - game.Player.PelvisPosition;
+                away.Y = 0f;
+                away = Vector3.Normalize(away);
+                game.World.ApplyLinearImpulse(cpu.Parts.Chest, away * (speed * cpu.TotalMass));
+                pushed = true;
+            }
+
+            if (t >= shiftFrom)
+            {
+                cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(shiftTo);
+            }
+
+            game.Step(default, dt);
+            if (n++ % 15 == 0 && cpu.LocomotionLayer is { } l)
+            {
+                var up = Vector3.Transform(Vector3.UnitY, game.World.GetState(cpu.Parts.Pelvis).Orientation);
+                TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"t={t:F2} h={cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F3} tilt={MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * 180f / MathF.PI:F1} state={cpu.State} pts={l.Grounded} cap={l.CaptureError.X * 100:F1},{l.CaptureError.Y * 100:F1}cm armed={l.Armed} com={cpu.CenterOfMass.X:F3},{cpu.CenterOfMass.Z:F3} roll=({Roll(cpu, 0):F1},{Roll(cpu, 1):F1}) heels=({cpu.World.GetState(cpu.GetLegChain(0).Heel).Position.X:F3},{cpu.World.GetState(cpu.GetLegChain(0).Heel).Position.Z:F3})/({cpu.World.GetState(cpu.GetLegChain(1).Heel).Position.X:F3},{cpu.World.GetState(cpu.GetLegChain(1).Heel).Position.Z:F3})"));
+            }
+        }
+    }
+
     [TestMethod]
     public void Stand_Timeline()
     {
@@ -23,6 +157,10 @@ public sealed class SupportPairProbe
         var layer = baseTuning.Locomotion! with
         {
             AttitudeHz = Env("PAIR_ATTHZ", baseTuning.Locomotion!.AttitudeHz),
+            FootFlatStiffness = Env("PAIR_FOOTFLAT", baseTuning.Locomotion!.FootFlatStiffness),
+            CaptureRate = Env("PAIR_CAPRATE", baseTuning.Locomotion!.CaptureRate),
+            Friction = Env("PAIR_FRICTION", baseTuning.Locomotion!.Friction),
+            SoleMargin = Env("PAIR_MARGIN", baseTuning.Locomotion!.SoleMargin),
             SilenceLegServos = Env("PAIR_SILENCE", 0f) > 0.5f,
         };
         var tuning = baseTuning with { Locomotion = layer, LegServoHz = Env("PAIR_SERVOHZ", baseTuning.LegServoHz) };
@@ -49,7 +187,7 @@ public sealed class SupportPairProbe
             var w = f.TotalMass * 9.81f;
             var foot = frame is { } fr ? string.Join("/", fr.FootForce.Select(v => (v.Y / w).ToString("F2", CultureInfo.InvariantCulture))) : "-";
             TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"t={t:F2} h={pelvis.Position.Y - BoxingGame.RingSurfaceHeight:F3} tilt={tilt:F1} pts={l.Grounded} carried={l.PairCarried / w:F2} sat={l.SaturatedJoints} dist={l.DistributedTotal.Y / w:F2} feet={foot} cap={l.CaptureError.Length() * 100f:F1}cm state={f.State} F={l.Demand.Force / w} M={l.Demand.Torque} w={pelvis.AngularVelocity} q={pelvis.Orientation}"));
+                $"t={t:F2} h={pelvis.Position.Y - BoxingGame.RingSurfaceHeight:F3} tilt={tilt:F1} pts={l.Grounded} carried={l.PairCarried / w:F2} sat={l.SaturatedJoints} dist={l.DistributedTotal.Y / w:F2} feet={foot} cap={l.CaptureError.Length() * 100f:F1}cm state={f.State} vx={f.CenterOfMassVelocity.X:F3} pf1=({l.DistributedFootForces.Foot1 / w}) pf0=({l.DistributedFootForces.Foot0 / w}) f1v={f.World.GetState(f.GetLegChain(1).Heel).LinearVelocity.X:F2} dcop=({l.DistributedCops.Foot0.X:F3},{l.DistributedCops.Foot1.X:F3}) roll=({Roll(f, 0):F1},{Roll(f, 1):F1}) fx=({f.World.GetState(f.GetLegChain(0).Heel).Position.X:F3},{f.World.GetState(f.GetLegChain(1).Heel).Position.X:F3}) grd={(frame is { } g ? g.Ground / w : Vector3.Zero)} com=({f.CenterOfMass.X:F3},{f.CenterOfMass.Z:F3}) cop={(frame is { Cop: { } c } ? $"({c.X:F3},{c.Z:F3})" : "-")} ref={l.CaptureReference.X:F3},{l.CaptureReference.Y:F3} cmp={l.CmpCommandDiag.X:F3},{l.CmpCommandDiag.Y:F3} Mcap={l.CaptureMoment} Matt={l.AttitudeMomentDiag} F={l.Demand.Force / w} M={l.Demand.Torque} w={pelvis.AngularVelocity} q={pelvis.Orientation}"));
         });
         TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"down={outcome.DownAt:F2} end={outcome.EndHeight:F3} ground={outcome.GroundShare:F2} ghost={outcome.GhostShare:F3} gap={outcome.MaxGap * 100f:F1}cm diff={outcome.DiffMean:F3} bias={outcome.DiffBias:F3}"));

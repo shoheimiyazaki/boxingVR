@@ -1333,7 +1333,9 @@ public sealed record FighterTuning
     public static FighterTuning SupportPairStand { get; } = LocomotionStand with
     {
         LegServoHz = 11.92f,
-        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false },
+        // 足の向きを保つ PD（足首の内返し・外返しを保つ）0.1 m/rad: 内蔵サーボは足の横の傾きを保たず、片足へ体重を乗せ切ると足が縁で転がって 4.5 秒で崩れた（0 → 6.5 秒に倒れる、
+        // 0.02〜0.4 はすべて 12 秒立つ）。捕捉点の帰還 8 /s: 4 では荷重が 80% で止まる（向きの PD との取り合い）、8 で 86〜93%（SUPPORT_PAIR_PLAN §5 S2）。
+        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false, FootFlatStiffness = 0.1f, CaptureRate = 8f },
     };
 
     /// <summary>

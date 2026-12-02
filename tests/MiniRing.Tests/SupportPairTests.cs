@@ -97,6 +97,112 @@ public sealed class SupportPairTests
         Assert.IsGreaterThan(0.8f, carried / Math.Max(1, samples), "the pair carries the weight");
     }
 
+    /// <summary>
+    /// S2: 体重を片足へ乗せ切っても倒れない（足の向きを保つ PD が無いと、足が縁で転がって約 4.5 秒に倒れた）。荷重がその足へ寄る（捕捉点の帰還が圧力中心を動かす）。
+    /// </summary>
+    [TestMethod]
+    public void S2_ShiftingAllWeightToOneFootDoesNotTopple()
+    {
+        var best = 0f;
+        var outcome = LocomotionLayerHarness.RunStand(FighterTuning.SupportPairStand, 9f, shift: t => t > 2f ? 0f : null, observe: (t, f, frame) =>
+        {
+            if (t > 3f && frame is not null)
+            {
+                best = MathF.Max(best, MathF.Max(frame.FootForce[0].Y, frame.FootForce[1].Y) / (f.TotalMass * 9.81f));
+            }
+        });
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands 9 s after shifting (down at {outcome.DownAt})");
+        Assert.IsGreaterThan(0.75f, best, "most of the weight reaches the one foot");
+        Assert.IsLessThan(0.01f, outcome.GhostShare, "no outside force");
+    }
+
+    /// <summary>S2: 向きの目標（ヨー）を渡すと、骨盤の向きがその向きへ回る（足裏の摩擦が出せるヨーのモーメントの範囲）。立ったまま。</summary>
+    [TestMethod]
+    public void S2_TheHeadingGoalTurnsThePelvis()
+    {
+        const float turn = 0.5f;
+        // 目標のヨー = 落ち着いたときの向き + delta（delta = null なら目標なし = 対照）。向きは delta の符号の側へ回り、目標なしでは回らない。
+        float Turned(float? delta)
+        {
+            var yaw0 = float.NaN;
+            var yawEnd = 0f;
+            var outcome = LocomotionLayerHarness.RunStand(FighterTuning.SupportPairStand, 9f, yaw: t => t > 2f && delta is { } d && !float.IsNaN(yaw0) ? yaw0 + d : null, observe: (t, f, _) =>
+            {
+                var heading = Heading(f);
+                if (float.IsNaN(yaw0) && t > 1.5f)
+                {
+                    yaw0 = heading;
+                }
+
+                yawEnd = heading;
+            });
+            Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands while turning (delta {delta}, down at {outcome.DownAt})");
+            return MathF.IEEERemainder(yawEnd - yaw0, 2f * MathF.PI);
+        }
+
+        var toward = Turned(turn);
+        var away = Turned(-turn);
+        var control = Turned(null);
+        Assert.IsGreaterThan(0.7f * turn, toward, $"the pelvis turned {toward:F2} rad toward the goal {turn} rad");
+        Assert.IsLessThan(-0.7f * turn, away, $"the pelvis turned {away:F2} rad toward the goal {-turn} rad");
+        Assert.IsLessThan(0.25f * turn, MathF.Abs(control), $"without a goal the heading stays ({control:F2} rad)");
+
+        static float Heading(Fighter f)
+        {
+            var forward = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, f.World.GetState(f.Parts.Pelvis).Orientation);
+            return MathF.Atan2(forward.X, forward.Z);
+        }
+    }
+
+    /// <summary>仮想の足裏: 足の向きの前後・左右へ中心から外向きにマージンだけ広がる（軸ごと。中心線の上の軸はずらさない）。足を回せば広げた点も同じだけ回る。</summary>
+    [TestMethod]
+    public void TheVirtualSoleGrowsAlongTheFootAxes_AndFollowsTheFootYaw()
+    {
+        var center = new Vector2(0.3f, -0.2f);
+        var corner = center + new Vector2(0.04f, 0.09f); // 足のローカルで右前の角（向き 0: x = 横、z = 前）
+        var grown = LocomotionLayer.ExpandedPoint(corner, center, 0f, 0.02f);
+        Assert.AreEqual(0.06f, grown.X - center.X, 1e-5f, "sideways by the margin");
+        Assert.AreEqual(0.11f, grown.Y - center.Y, 1e-5f, "forward by the margin");
+
+        // 中心線の上の点（横のずれ 0）は横へはずらさない。近い点（横 2.5 mm）は連続に小さく（傾き 0.25）ずらす。
+        var near = LocomotionLayer.ExpandedPoint(center + new Vector2(0.0025f, 0.09f), center, 0f, 0.02f);
+        Assert.AreEqual(0.0025f + (0.02f * 0.25f), near.X - center.X, 1e-5f);
+        var onAxis = LocomotionLayer.ExpandedPoint(center + new Vector2(0f, 0.09f), center, 0f, 0.02f);
+        Assert.AreEqual(0f, onAxis.X - center.X, 1e-5f);
+        Assert.AreEqual(0.11f, onAxis.Y - center.Y, 1e-5f);
+
+        // 足を 0.7 rad 回す: 中心まわりに点も回せば、広げた点も同じに回る。
+        const float yaw = 0.7f;
+        var (sin, cos) = MathF.SinCos(yaw);
+        Vector2 Rotate(Vector2 v) => new((v.X * cos) + (v.Y * sin), (-v.X * sin) + (v.Y * cos));
+        var turnedCorner = center + Rotate(corner - center);
+        var turnedGrown = LocomotionLayer.ExpandedPoint(turnedCorner, center, yaw, 0.02f);
+        var expected = center + Rotate(grown - center);
+        Assert.AreEqual(expected.X, turnedGrown.X, 1e-5f);
+        Assert.AreEqual(expected.Y, turnedGrown.Y, 1e-5f);
+
+        Assert.AreEqual(corner, LocomotionLayer.ExpandedPoint(corner, center, 0f, 0f), "margin 0 leaves the point");
+    }
+
+    /// <summary>仮想の足裏（広げ量 2 cm）を通る道（<c>ExpandSole</c>）: 外の力 0 のまま、体重を片足へ寄せても立つ。配りの作用点は足ごとに外へずれる（足の点より外）。</summary>
+    [TestMethod]
+    public void S2_AVirtualSoleStillStandsAndMovesTheApplicationPoints()
+    {
+        var tuning = FighterTuning.SupportPairStand with { Locomotion = FighterTuning.SupportPairStand.Locomotion! with { SoleMargin = 0.02f } };
+        var spread = 0f;
+        var outcome = LocomotionLayerHarness.RunStand(tuning, 7f, shift: t => t > 2f ? 0.15f : null, observe: (t, f, _) =>
+        {
+            if (t > 1.5f && f.LocomotionLayer is { Armed: true } layer)
+            {
+                var chain = f.GetLegChain(0);
+                spread = MathF.Max(spread, MathF.Abs(layer.DistributedCops.Foot0.X - f.World.GetState(chain.Heel).Position.X));
+            }
+        });
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands with a virtual sole (down at {outcome.DownAt})");
+        Assert.IsLessThan(0.01f, outcome.GhostShare, "no outside force");
+        Assert.IsGreaterThan(0f, spread, "the distribution's application points are computed (finite, nonzero spread)");
+    }
+
     [TestMethod]
     public void S1_PairRunIsDeterministic()
     {

@@ -44,7 +44,7 @@ public sealed record LocomotionTuning
     /// 転がって倒れた（P3a の体重移動で足が −41° まで転がった）。足は軽く、明示積分の PD では 1 歩の安定の限界（K &lt; I/dt²）を超えるので、暗黙の PD（ソルバーの
     /// 柔らかい拘束と同じ式: 高い剛さでも発散しない）で出す。
     /// </summary>
-    public float FootFlatStiffness { get; init; } // 既定 0: 試した結果、K = 体重 × 0.02 m/rad までは立てたが、0.08 以上は静かな立ち（6 秒）が崩れた（足の向きの剛さがモーメントの先出しと二重になる）。LOCOMOTION_LAYER_PLAN §13 P3a
+    public float FootFlatStiffness { get; init; } // 関節トルクの道の測り。支えの対の道は床の力が足首を通らないので 0.1 でも 12 秒立つ（FighterTuning.SupportPairStand、SUPPORT_PAIR_PLAN §5 S2）。 既定 0: 試した結果、K = 体重 × 0.02 m/rad までは立てたが、0.08 以上は静かな立ち（6 秒）が崩れた（足の向きの剛さがモーメントの先出しと二重になる）。LOCOMOTION_LAYER_PLAN §13 P3a
 
     /// <summary>足裏を平らに保つ PD の減衰比。</summary>
     public float FootFlatDampingRatio { get; init; } = 1f;
@@ -79,6 +79,14 @@ public sealed record LocomotionTuning
     /// </summary>
     public float AttitudeHz { get; init; } = 2f;
 
+    /// <summary>
+    /// 仮想の足裏の広げ量 [m]（支えの対だけ。0 で無し）: 足ごとに、床の力の作用点（足裏の点）を足の向きの前後・左右へ、足の中心から外へこの量だけずらした仮想の足裏へ配る。
+    /// 重心に対して床の力の作用線を取れる範囲（圧力中心の置き場所）が、足の縁よりこの量だけ外まで広がる（片足へ体重を乗せ切るときの余裕）。
+    /// 力の対は広げた点で足に掛かる（体の中の力のまま）ので、実際の足裏の外へ広げすぎると足が縁で転がる（物理が出す）。足裏の範囲を超えた分は「足が耐えられる範囲」ではなく、
+    /// 足首・足の向きの PD が受け止められる範囲。広げ量は調整値で、測って決める（SUPPORT_PAIR_PLAN §5 S2）。
+    /// </summary>
+    public float SoleMargin { get; init; }
+
     /// <summary>支えの対の体の向きの PD の減衰比。</summary>
     public float AttitudeDampingRatio { get; init; } = 1f;
 }
@@ -97,5 +105,6 @@ public enum SupportDrive
 /// 層への目標（P3a は体重の置き場だけ。拡張: 高さ・胴の向き・速さ）。入力元（検査台・ボット・コントローラ・VR）が出す値で、位置や姿勢は書き換えない
 /// （<see cref="FighterCommand"/> との写しは P6）。
 /// </summary>
+/// <param name="Yaw">体の向きの目標（骨盤の前の向きのワールドのヨー [rad]。<c>atan2(前.X, 前.Z)</c>）。null なら、立ち姿が落ち着いたときの向きのまま。支えの対だけが使う（体の向きの PD の基準をこの向きへ回す。回すモーメントは足裏の摩擦が出せる範囲）。</param>
 /// <param name="WeightShift">体重の置き場: 0 = 前足（足 0）の足裏の中心の上、1 = 後ろ足の上（0〜1 の途中は 2 つの中心の間の線上）。null なら、立ち姿が落ち着いたときの重心の置き場所のまま。</param>
-public readonly record struct LocomotionGoal(float? WeightShift);
+public readonly record struct LocomotionGoal(float? WeightShift, float? Yaw = null);
