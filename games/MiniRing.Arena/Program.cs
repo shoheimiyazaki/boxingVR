@@ -153,6 +153,7 @@ try
         "balance" => MiniRing.Arena.MotionTools.BalanceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BalanceCommand.OptionNames)),
         "motionhuman" => MiniRing.Arena.MotionTools.MotionHuman.Run(Options.Parse(argv[1..], "dir", "out", "export", "trace")),
         "recordbout" => RecordBoutCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seed", "tv", "out")),
+        "bottrace" => MiniRing.Arena.MotionTools.BotTraceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BotTraceCommand.OptionNames)),
         "version" => Print(MiniRing.PhysicsVersions.Label),
         "tvdraft" => TvDraftCommand(Options.Parse(argv[1..], "events", "out", "org")),
         "tvmerge" => TvMergeCommand(Options.Parse(argv[1..], "draft", "extras", "out")),

@@ -134,6 +134,35 @@ public sealed class BoxerBot : IFighterControl
 
     private float _lastDesired;
 
+    /// <summary>
+    /// 判断の記録の受け口（bottrace、docs/BOT_TRACE.md）。null（既定）なら何もしない。付けても外しても判断・乱数の消費・数値は変わらない:
+    /// 記録は、すでに求めた値を写すだけで、乱数は引いた後に写す。
+    /// </summary>
+    internal IBotTraceSink? Trace { get; set; }
+
+    private int _traceIndex;
+    private float _traceTime;
+
+    /// <summary>確率の関門の乱数を引く（引くのは今までと同じ 1 回）。記録があれば、確率と引いた値を渡す（結果は呼ぶ側が <c>draw &lt; p</c> で決める）。</summary>
+    private float Draw(string kind, float probability, string context = "")
+    {
+        var draw = _random.NextSingle();
+        if (Trace is { } sink)
+        {
+            sink.Choice(new BotTraceChoice($"gate:{kind}", _traceTime, context, probability, draw, [], [], draw < probability ? "pass" : "fail"));
+        }
+
+        return draw;
+    }
+
+    /// <summary>重みつきの選択を記録して、選んだ結果をそのまま返す（記録が無ければ呼ばない。呼ぶ側が <see cref="Trace"/> を確かめる）。</summary>
+    private T TraceWeighted<T>(string kind, string context, IEnumerable<(string Name, float Weight)> candidates, float draw, T chosen)
+    {
+        var list = candidates.ToList();
+        Trace?.Choice(new BotTraceChoice(kind, _traceTime, context, float.NaN, draw, [.. list.Select(c => c.Name)], [.. list.Select(c => c.Weight)], chosen?.ToString() ?? "none"));
+        return chosen;
+    }
+
     /// <summary>調べもの用: 打ちに行って、打つ間合いに入れないまま諦めた回数。</summary>
     internal int ApproachGiveUps { get; private set; }
 
@@ -265,6 +294,23 @@ public sealed class BoxerBot : IFighterControl
     }
 
     public FighterCommand Read(in FighterSense sense, float dt)
+    {
+        if (Trace is not { } sink)
+        {
+            return ReadCore(sense, dt);
+        }
+
+        _traceTime += dt;
+        var command = ReadCore(sense, dt);
+        var forecast = _read.Predict(); // 読むだけ（状態も乱数も変えない）
+        sink.Step(new BotTraceStep(
+            _traceIndex++, _traceTime, ReachGap.ToOpponent(sense), sense.ArmReach, _lastDesired, RestNeed, _range.Danger, _hurt.Opening, _plan,
+            _defense != Defense.None, _wantAttack || _combo is not null || AnyPunchActive, _defense, _combo?.Name, _comboIndex,
+            _kick, _elbow, _wantAttack, _cooldown, _stamina, _faintness, forecast));
+        return command;
+    }
+
+    private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
         var fourLegged = sense.SelfBuild?.FourLegged == true;
 
@@ -563,7 +609,7 @@ public sealed class BoxerBot : IFighterControl
             if (!track.Decided && track.Time >= Style.ReactionTime && _defense == Defense.None && !Grappling && !OutOfReach(sense, head))
             {
                 track = track with { Decided = true };
-                if (_random.NextSingle() < Style.DefenseRate)
+                if (Draw("defense-rate", Style.DefenseRate) < Style.DefenseRate)
                 {
                     var kind = Classify(sense.Self.InverseRotate(glove.Velocity), toBody);
                     var gloveLocal = sense.Self.WorldToLocal(glove.Position);
@@ -714,10 +760,11 @@ public sealed class BoxerBot : IFighterControl
 
         if (total <= 0f)
         {
-            return Defense.None;
+            return TraceDefense(techniques, weights, kind, float.NaN, Defense.None);
         }
 
-        var pick = _random.NextSingle() * total;
+        var draw = _random.NextSingle();
+        var pick = draw * total;
         var last = Defense.None;
         for (var i = 0; i < techniques.Count; i++)
         {
@@ -730,11 +777,28 @@ public sealed class BoxerBot : IFighterControl
             pick -= weights[i];
             if (pick <= 0f)
             {
-                return techniques[i];
+                return TraceDefense(techniques, weights, kind, draw, techniques[i]);
             }
         }
 
-        return last;
+        return TraceDefense(techniques, weights, kind, draw, last);
+    }
+
+    /// <summary>守りの選択を記録して、選んだ守りをそのまま返す（記録が無ければ何もしない）。</summary>
+    private Defense TraceDefense(IReadOnlyList<Defense> techniques, ReadOnlySpan<float> weights, PunchKind kind, float draw, Defense chosen)
+    {
+        if (Trace is not null)
+        {
+            var candidates = new (string, float)[techniques.Count];
+            for (var i = 0; i < candidates.Length; i++)
+            {
+                candidates[i] = (techniques[i].ToString(), weights[i]);
+            }
+
+            TraceWeighted("defense", kind.ToString(), candidates, draw, chosen);
+        }
+
+        return chosen;
     }
 
     /// <summary>
@@ -863,7 +927,7 @@ public sealed class BoxerBot : IFighterControl
         // 打ち返すかは守りを始めたときに決める（回避しながら打つ技は、守り終えるのを待たない）。
         _counterLaunched = false;
         _plannedCounter = null;
-        if (_random.NextSingle() < Style.CounterRate)
+        if (Draw("counter-rate", Style.CounterRate, defense.ToString()) < Style.CounterRate)
         {
             var plan = _defenseMove.CounterFor(kind);
             _plannedCounter = plan is { } p ? Combo.Named(p.Combo) : CounterFor(defense);
@@ -1053,22 +1117,24 @@ public sealed class BoxerBot : IFighterControl
         }
 
         var total = ordered.Sum(Weight);
-        if (_random.NextSingle() >= Style.ElbowRate * total / baseTotal)
+        var elbowP = Style.ElbowRate * total / baseTotal;
+        if (Draw("elbow-rate", elbowP) >= elbowP)
         {
             return null;
         }
 
-        var value = _random.NextSingle() * total;
+        var draw = _random.NextSingle();
+        var value = draw * total;
         foreach (var pair in ordered)
         {
             value -= Weight(pair);
             if (value < 0f)
             {
-                return pair.Key;
+                return Trace is null ? pair.Key : TraceWeighted("elbow", "", ordered.Select(p => (p.Key.ToString(), Weight(p))), draw, pair.Key);
             }
         }
 
-        return ordered[^1].Key;
+        return Trace is null ? ordered[^1].Key : TraceWeighted("elbow", "", ordered.Select(p => (p.Key.ToString(), Weight(p))), draw, ordered[^1].Key);
     }
 
     /// <summary>
@@ -1090,13 +1156,14 @@ public sealed class BoxerBot : IFighterControl
 
         var ordered = Style.KickWeights.OrderBy(p => p.Key).ToList();
         var total = Style.KickRangeFit <= 0f ? Style.KickWeights.Values.Sum() : ordered.Sum(Weight); // 0 のときは従来と同じ足し順（乱数の判定を変えない）
-        var value = _random.NextSingle() * total;
+        var draw = _random.NextSingle();
+        var value = draw * total;
         foreach (var pair in ordered)
         {
             value -= Weight(pair);
             if (value < 0f)
             {
-                return pair.Key;
+                return Trace is null ? pair.Key : TraceWeighted("kick", "", ordered.Select(p => (p.Key.ToString(), Weight(p))), draw, pair.Key);
             }
         }
         throw new InvalidOperationException("Kick selection requires positive weights.");
@@ -1125,7 +1192,7 @@ public sealed class BoxerBot : IFighterControl
             if (distance <= AttackRangeNow * reach * 1.15f)
             {
                 _wantAttack = false;
-                if (distance < 0.909f * reach && _random.NextSingle() < Style.ThrowRate)
+                if (distance < 0.909f * reach && Draw("throw-rate", Style.ThrowRate) < Style.ThrowRate)
                 {
                     StartThrow();
                 }
@@ -1135,7 +1202,7 @@ public sealed class BoxerBot : IFighterControl
                 }
                 else
                 {
-                    if (Style.KickRate <= 0f || _random.NextSingle() >= Style.KickRate || Style.KickWeights.Values.Sum() <= 0f)
+                    if (Style.KickRate <= 0f || Draw("kick-rate", Style.KickRate) >= Style.KickRate || Style.KickWeights.Values.Sum() <= 0f)
                     {
                         StartCombo(PickCombo(), counter: false);
                     }
@@ -1164,7 +1231,7 @@ public sealed class BoxerBot : IFighterControl
         if (_recentDamage > ClinchDamage && distance < 1.054f * reach)
         {
             _recentDamage = 0f;
-            if (_random.NextSingle() < Style.ClinchRate)
+            if (Draw("clinch-rate", Style.ClinchRate) < Style.ClinchRate)
             {
                 _clinchTime = 0f;
                 Stats.Clinched();
@@ -1195,7 +1262,7 @@ public sealed class BoxerBot : IFighterControl
         if (_opponentClosing > 0.8937f * reach && distance < Style.NeutralRange * _build.StandOff(Style) * reach && distance > 0.763f * reach)
         {
             _stopJabCooldown = 1.007f;
-            if (_random.NextSingle() < Style.StopJab)
+            if (Draw("stop-jab", Style.StopJab) < Style.StopJab)
             {
                 StartCombo(StopJabCombo, counter: false);
             }
@@ -1207,22 +1274,42 @@ public sealed class BoxerBot : IFighterControl
     private Combo PickCombo()
     {
         // フィニッシュの表: 開きに比例した割合でこの表から選ぶ（表が空なら乱数を引かない: 教育の無いキャラの判断は従来のまま）。
-        var table = _finishTable.Length > 0 && _random.NextSingle() < FinishShare ? _finishTable : _comboTable;
+        var table = _finishTable.Length > 0 && Draw("finish-table", FinishShare) < FinishShare ? _finishTable : _comboTable;
         if (table.Length == 0)
         {
             return Combo.Named("1");
         }
 
-        var pick = _random.NextSingle() * table[^1].Cumulative;
+        var draw = _random.NextSingle();
+        var pick = draw * table[^1].Cumulative;
         foreach (var (combo, cumulative) in table)
         {
             if (pick < cumulative)
             {
-                return combo;
+                return TraceCombo(table, draw, combo);
             }
         }
 
-        return table[^1].Combo;
+        return TraceCombo(table, draw, table[^1].Combo);
+    }
+
+    /// <summary>連打の選択を記録して、選んだ連打をそのまま返す（累積の表を重みに戻す。記録が無ければ何もしない）。</summary>
+    private Combo TraceCombo((Combo Combo, float Cumulative)[] table, float draw, Combo chosen)
+    {
+        if (Trace is not null)
+        {
+            var candidates = new (string, float)[table.Length];
+            var before = 0f;
+            for (var i = 0; i < table.Length; i++)
+            {
+                candidates[i] = (table[i].Combo.Name, table[i].Cumulative - before);
+                before = table[i].Cumulative;
+            }
+
+            TraceWeighted("combo", ReferenceEquals(table, _finishTable) ? "finish-table" : "table", candidates, draw, chosen.Name);
+        }
+
+        return chosen;
     }
 
     private void StartCombo(Combo combo, bool counter)
@@ -1725,7 +1812,8 @@ public sealed class BoxerBot : IFighterControl
             return;
         }
 
-        if (_random.NextSingle() >= 1f - MathF.Exp(-rate * dt))
+        var guessP = 1f - MathF.Exp(-rate * dt);
+        if (Draw("range-guess", guessP) >= guessP)
         {
             return;
         }
