@@ -694,6 +694,53 @@ public sealed class LoadGaitProbe
         }
     }
 
+    /// <summary>片足立ちの入力（balance の onefoot 場面と同じ）で、本当に片足が上がるか: 両足のかかとの高さ（床から）と、足ごとの荷重を 0.5 秒ごとに出す。</summary>
+    [TestMethod]
+    public void OneFoot_Check()
+    {
+        foreach (var hand in new[] { Hand.Left, Hand.Right })
+        {
+            var control = new OneFootControl(hand);
+            using var game = new BoxingGame(FighterTuning.HybridPunch, 1, new BoxingCorners("stand", _ => control, _ => new StandGuard()));
+            var cpu = game.Cpu;
+            Console.WriteLine($"  脚 {hand}:");
+            for (var i = 0; i < 240 * 4; i++)
+            {
+                game.Step(default, Dt);
+                if (i % 120 == 119)
+                {
+                    var s = LocomotionStateForProbe(cpu);
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"    t={(i + 1) * Dt:0.0} かかとの高さ 前 {(cpu.DiagHeelHeight(0) - BoxingGame.RingSurfaceHeight) * 100f:0.0} 後 {(cpu.DiagHeelHeight(1) - BoxingGame.RingSurfaceHeight) * 100f:0.0} cm  荷重 前 {s.FootLoad[0]:0} 後 {s.FootLoad[1]:0}"));
+                }
+            }
+        }
+    }
+
+    private static MiniRing.Locomotion.LocomotionState LocomotionStateForProbe(Fighter f) => MiniRing.Locomotion.LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, MiniRing.Locomotion.LocomotionParameters.Default);
+
+    private sealed class OneFootControl(Hand leg) : IFighterControl
+    {
+        private readonly StandGuard _guard = new();
+        private float _time;
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            _time += dt;
+            var command = _guard.Read(sense, dt);
+            if (_time < 1f)
+            {
+                return command;
+            }
+
+            var body = sense.SelfLeg(leg);
+            var stand = body.Hip + new Vector3(body.RestKnee.X, -(body.Thigh + body.Shin) * 0.97f, 0f);
+            var target = stand + new Vector3(0f, (float.TryParse(Environment.GetEnvironmentVariable("ONEFOOT_LIFT"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var lf) ? lf : 0.7f) * sense.ArmReach, 0f);
+            var lift = new LegCommand(target);
+            return leg == Hand.Left ? command with { LeftLeg = lift } : command with { RightLeg = lift };
+        }
+    }
+
     /// <summary>足を上げる計画（StepLift）と足を引く力・歩く速さを振り、足が実際にどれだけ上がるか（踏み出しごとのかかとの最高点）・歩幅・歩く頻度・進みを測る。</summary>
     [TestMethod]
     public void Lift_Sweep()
