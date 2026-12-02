@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Aigis.Physics;
 
@@ -70,6 +71,12 @@ public sealed class BalanceFrame
 
     /// <summary>足以外（手・膝・尻・胴…）が床から受けた力 [N]。</summary>
     public required Vector3 OtherGround { get; init; }
+
+    /// <summary>
+    /// <see cref="OtherGround"/> の上向きの内訳 [N]: 床に触れた足以外の体の名前（世界の名前、例 <c>player.l_shin</c>）ごと。歩く・立つ体で大きければ、
+    /// 足でなくその体が体重を床へ渡している（例: 脛の下の端が床に着いて、足首と足を通らずに立つ）。
+    /// </summary>
+    public required IReadOnlyDictionary<string, float> OtherGroundBy { get; init; }
 
     /// <summary>床から力を受けている点の凸包（XZ、反時計回り）。測った支えの多角形。</summary>
     public required IReadOnlyList<Vector2> Hull { get; init; }
@@ -406,6 +413,13 @@ public sealed class BalanceLedger : IDisposable
             capture = new Vector3(com.X + (momentum.X / mass / omega), floor, com.Z + (momentum.Z / mass / omega));
         }
 
+        var feet = new HashSet<int>();
+        for (var i = 0; i < 2; i++) // 下の footForce と同じ足（足以外の内訳が OtherGround と合う）
+        {
+            feet.Add(me.HeelId(i));
+            feet.Add(me.ToeId(i));
+        }
+
         var footForce = new Vector3[2];
         var footCop = new Vector3?[2];
         var legs = new IReadOnlyList<JointLoad>[2];
@@ -461,6 +475,9 @@ public sealed class BalanceLedger : IDisposable
             FootForce = footForce,
             FootCop = footCop,
             OtherGround = ground - footForce[0] - footForce[1],
+            OtherGroundBy = groundPushes.Where(p => !feet.Contains(p.Body))
+                .GroupBy(p => world.TryGetName(p.Body) ?? $"body#{p.Body.ToString(CultureInfo.InvariantCulture)}")
+                .ToDictionary(g => g.Key, g => g.Sum(p => p.Force.Y)),
             Hull = hull,
             Opponent = Sum(Kind.Opponent),
             Walls = Sum(Kind.Wall),

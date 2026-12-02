@@ -25,7 +25,7 @@ internal static class PerfCommand
         StepProfile.Slot.After, StepProfile.Slot.PostStep,
     ];
 
-    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0);
+    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0, string Events = "");
 
     public static int Run(Options o)
     {
@@ -105,6 +105,8 @@ internal static class PerfCommand
             {
                 using var game = Create(scene, seed);
                 long selfTouches = 0, selfCells = 0, selfHits = 0;
+                var lastRound = game.Round;
+                var lastDown = game.AllFighters.Count(f => f.State != FighterState.Standing);
                 for (var i = 0; i < frames && !game.MatchOver; i++)
                 {
                     StepProfile.Reset();
@@ -139,7 +141,10 @@ internal static class PerfCommand
                     }
 
                     var fragments = game.AllFighters.Sum(f => f.Voxels?.Fragments.Count ?? 0);
-                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches));
+                    var events = EventsOf(game, lastRound, lastDown);
+                    lastRound = game.Round;
+                    lastDown = game.AllFighters.Count(f => f.State != FighterState.Standing);
+                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches, events));
                     selfTouches += game.SelfTouches.Count;
                     selfCells += game.SelfTouches.Sum(x => x.Removed);
                     selfHits += game.SelfWeaponHits.Count;
@@ -163,10 +168,10 @@ internal static class PerfCommand
             // 全枠と全数量も出す（重いフレームの中身の調べ用）。枠は ms、数量はその歩の和。
             var slotNames = slots.Select(x => x.ToString().ToLowerInvariant() + "_ms");
             var countNames = Enum.GetValues<StepProfile.Counter>().Select(x => "n_" + x.ToString().ToLowerInvariant());
-            var csv = new StringBuilder("seed,frame,total_ms,weapons_ms,bepu_ms,resolve_calls,touches,fragments,debris," + string.Join(",", slotNames) + "," + string.Join(",", countNames) + "\n");
+            var csv = new StringBuilder("seed,frame,time_s,total_ms,weapons_ms,bepu_ms,resolve_calls,touches,fragments,debris," + string.Join(",", slotNames) + "," + string.Join(",", countNames) + ",events\n");
             foreach (var s in samples)
             {
-                csv.AppendLine(inv, $"{s.Seed},{s.Index},{s.Total:F4},{s.Slots[(int)StepProfile.Slot.Weapons]:F4},{s.Slots[(int)StepProfile.Slot.Bepu]:F4},{s.ResolveCalls},{s.Touches},{s.Fragments},{s.Debris},{string.Join(",", s.Slots.Select(v => v.ToString("F4", inv)))},{string.Join(",", s.Counts)}");
+                csv.AppendLine(inv, $"{s.Seed},{s.Index},{s.Index * Dt:F3},{s.Total:F4},{s.Slots[(int)StepProfile.Slot.Weapons]:F4},{s.Slots[(int)StepProfile.Slot.Bepu]:F4},{s.ResolveCalls},{s.Touches},{s.Fragments},{s.Debris},{string.Join(",", s.Slots.Select(v => v.ToString("F4", inv)))},{string.Join(",", s.Counts)},\"{s.Events}\"");
             }
 
             File.WriteAllText(csvPath, csv.ToString());
@@ -183,6 +188,62 @@ internal static class PerfCommand
     }
 
     private static bool _hitHolder = true;
+
+    /// <summary>
+    /// そのフレーム（<see cref="BoxingGame.Step"/> 1 回）に試合で起きたこと: 拳の当たり・武器の当たり・削った接触とセル数・自傷・骨折・切断・
+    /// 落ちた破片・ラウンドの切り替え・倒れた / 起きた（読むだけ。重いフレームを試合の出来事に結び付ける）。
+    /// </summary>
+    private static string EventsOf(BoxingGame game, int lastRound, int lastDown)
+    {
+        var parts = new List<string>();
+        void Count(string name, int n)
+        {
+            if (n > 0)
+            {
+                parts.Add($"{name} {n}");
+            }
+        }
+
+        Count("拳", game.RecentHits.Count);
+        Count("武器", game.WeaponHits.Count);
+        var cut = game.RecentCuts.Where(c => !c.BrokeNothing).ToList();
+        Count("削り", cut.Count);
+        Count("セル", cut.Sum(c => c.RemovedA.Count + c.RemovedB.Count));
+        Count("自傷", game.SelfTouches.Count + game.SelfWeaponHits.Count);
+        Count("骨折", game.BrokenBones.Count);
+        Count("切断", game.RecentSevers.Count);
+        Count("落ちた破片", game.RecentLandings.Count);
+        var down = game.AllFighters.Count(f => f.State != FighterState.Standing);
+        if (game.Round == lastRound)
+        {
+            Count("倒れた", Math.Max(0, down - lastDown));
+            Count("起きた", Math.Max(0, lastDown - down));
+        }
+        else
+        {
+            parts.Add($"ラウンド {lastRound}→{game.Round}");
+        }
+
+        return string.Join(" ・ ", parts);
+    }
+
+    /// <summary>重いフレームの上位と、その時の試合の出来事（時刻はフレームの終わり。動画で見るなら video の --from で同じ時刻）。</summary>
+    private static string HeavyFrameEvents(List<Frame> heavy24)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        sb.AppendLine("重い上位のフレームと、その時の試合（時刻はフレームの始め。出来事が空なら、試合の出来事と結び付かない重さ: 暖機・GC・ラウンドの作り直しの後など）:");
+        sb.AppendLine();
+        sb.AppendLine("| 種 | フレーム | 時刻 [s] | 合計 [ms] | いちばん重い処理 | GC | 出来事 |");
+        sb.AppendLine("|---:|---:|---:|---:|---|---|---|");
+        foreach (var f in heavy24)
+        {
+            var top = TopLevel.MaxBy(s => f.Slots[(int)s]);
+            sb.AppendLine(inv, $"| {f.Seed} | {f.Index} | {f.Index * Dt:F2} | {f.Total:F1} | {top} {f.Slots[(int)top]:F1} | {(f.Gc2 > 0 ? "gen2" : f.Gc0 > 0 ? "gen0" : "")} | {f.Events} |");
+        }
+
+        return sb.ToString();
+    }
 
     /// <summary>重いフレームの原因を見る記録（<c>--trace</c>）: 各選手の握った武器の刃先と、持ち主の胸・腰との距離、その歩の自傷、握った手の押す力。</summary>
     private static void TraceSelf(BoxingGame game, int seed, int frame, double totalMs)
@@ -307,6 +368,7 @@ internal static class PerfCommand
         sb.AppendLine(inv, $"| （枠の外） | {mean - accounted:F3} | {(mean - accounted) * 100 / mean:F1}% | | | |");
         sb.AppendLine();
         sb.AppendLine(ContactKindTable(samples, heavy24));
+        sb.AppendLine(HeavyFrameEvents(heavy24));
         sb.AppendLine("数（フレームあたりの平均 / 重い 1% の平均）: " + string.Join("、", Enum.GetValues<StepProfile.Counter>().Select(c =>
             string.Create(inv, $"{c} {samples.Average(s => s.Counts[(int)c]):F0} / {heavy.Average(s => s.Counts[(int)c]):F0}"))));
         sb.AppendLine();

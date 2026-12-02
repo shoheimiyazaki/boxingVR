@@ -14,6 +14,7 @@ description: 立つ・歩く・踏み出す・押されて立ち直る・倒れ�
 |---|---|---|
 | 体重を誰が持っているか・沈む・浮く・立つ高さ・脚が支えているか | `... balance --scene stand --out media_tmp/balance/<名前>` | 目立つ時刻を `py -3 tools/balancecard.py <名前>.balance.json --times …` |
 | 歩くと遅れる・前のめり・足の置き場所 | `... balance --scene walk` | 同上 |
+| 枝の実験の体の設定（`FighterTuning` の静的な設定）で立つ・歩く | `... balance --scene walk --tuning <設定の名前>`（既定と同じ引数で撮って `balancecard.py --compare`） | 要約の「足以外の内訳」に脛が出たら、脛が床に着いて立っている |
 | 押されて倒れる / 倒れない・立ち直り | `... balance --scene push [--push 0.6 --push-dir back]` | 同上 |
 | 試合の中の足の滑り・引っかかり・関節の隙間・震え・支えの外の重心・浮き | `... motionaudit --scene bout [--red --blue --seed]` | 所見があれば、同じ試合の同じ区間の `balance` のコマンドが出る（同じ種・引数なら同じ試合） |
 | ユーザーが見た試合・VR の記録の瞬間 | `... recordbout …` で記録 → `... motionaudit --replay x.mrrep` と `... balance --scene replay --replay x.mrrep` | 同上 |
@@ -22,6 +23,7 @@ description: 立つ・歩く・踏み出す・押されて立ち直る・倒れ�
 | 姿勢のモデルどうしを比べる・揺さぶり | `... balancelab` / `... swaylab` | |
 | 型・蹴りが目標を追えているか | `motioncard`（tracking の帯）・`bash tools/remote-test.sh probe:FormFidelityProbe` | |
 | 遅い（体の物理の時間） | `... perf --scene fist`（docs/PERFORMANCE.md） | |
+| 崩れた・倒れた原因が体でなく入力（ボットが無理な間合い・打ち方を選んだ）か当たりか | 同じ試合の `... bottrace`（diagnose-bot）・`... hitlog`（diagnose-hits） | |
 
 読み方は `docs/BALANCE_LEDGER.md` §2・§3（「見えたこと → 変える所」の表）と `docs/plans/MOTION_TOOLS_PLAN.md`。
 

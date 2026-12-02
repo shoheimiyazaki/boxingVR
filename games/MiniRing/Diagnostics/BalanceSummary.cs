@@ -92,6 +92,17 @@ public static class BalanceSummary
         sb.AppendLine("■ 誰が体を支え、運んでいるか（上向き・水平、体重 W に対して）");
         sb.AppendLine(C, $"  床（足と足以外）        上 {Pct(frames, f => f.Ground.Y / f.Weight)}  水平 {Pct(frames, f => Horizontal(f.Ground) / f.Weight)}");
         sb.AppendLine(C, $"    左足 {Pct(frames, f => f.FootForce[0].Y / f.Weight)}  右足 {Pct(frames, f => f.FootForce[1].Y / f.Weight)}  足以外 {Pct(frames, f => f.OtherGround.Y / f.Weight)}");
+        var others = frames.SelectMany(f => f.OtherGroundBy.Select(kv => (kv.Key, Share: kv.Value / f.Weight)))
+            .GroupBy(x => x.Key)
+            .Select(g => (Name: g.Key, Mean: g.Sum(x => x.Share) / frames.Count))
+            .Where(x => x.Mean >= 0.005f)
+            .OrderByDescending(x => x.Mean)
+            .Take(5)
+            .ToList();
+        if (others.Count > 0)
+        {
+            sb.AppendLine(C, $"    足以外の内訳（上向きの平均）: {string.Join("、", others.Select(x => string.Create(C, $"{x.Name} {100f * x.Mean:0}%")))}");
+        }
         sb.AppendLine(C, $"  外から足す力（床を通らない）上 {Pct(frames, f => f.GhostForce.Y / f.Weight)}  水平 {Pct(frames, f => Horizontal(f.GhostForce) / f.Weight)}  倒す回り {Stat(frames, f => 100f * TipLength(f, f.GhostMoment))} cm");
         sb.AppendLine(C, $"  減衰                     {Pct(frames, f => f.DampingForce.Length() / f.Weight)}  倒す回り {Stat(frames, f => 100f * TipLength(f, f.DampingMoment))} cm");
         sb.AppendLine(C, $"  相手の当たり・押しの代わりに足した力 {Pct(frames, f => f.Disturbance.Length() / f.Weight)}");
