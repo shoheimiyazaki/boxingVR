@@ -84,6 +84,26 @@ internal sealed class LocomotionLayer
     /// <summary>落ち着いたときに取った、重心の高さの参照（床から）。診断。</summary>
     public float HeightReference => _heightRef;
 
+    /// <summary>骨盤のヨーの、落ち着いたときの向きからのずれ [rad]（診断。<see cref="LocomotionTuning.YawHoldHz"/> が 0 より大きいときだけ更新）。</summary>
+    public float YawError { get; private set; }
+
+    private float _yawRef;
+
+    private static float WrapAngle(float a)
+    {
+        while (a > MathF.PI)
+        {
+            a -= 2f * MathF.PI;
+        }
+
+        while (a < -MathF.PI)
+        {
+            a += 2f * MathF.PI;
+        }
+
+        return a;
+    }
+
     /// <summary>落ち着いて参照を取ったか。</summary>
     public bool Armed => _armed;
 
@@ -155,6 +175,27 @@ internal sealed class LocomotionLayer
             var kp = _tuning.TrunkStiffnessRatio * state.Mass * gravity * z;
             var spin = new Vector3(pelvis.AngularVelocity.X, 0f, pelvis.AngularVelocity.Z);
             moment += (kp * Vector3.Cross(up, Vector3.UnitY)) - (kp * _tuning.TrunkDampingTime * spin);
+        }
+
+        if (armed && _tuning.YawHoldHz > 0f)
+        {
+            // 鉛直まわりの向き（ヨー）を保つ床のモーメント: M_y = −I_c ωn² 誤差 − 2ζ ωn I_c ω_体 のうち、速さの項は重心まわりの全身の角運動量 L_y で取る
+            // （骨盤の角速度で取ると 1 歩ごとに符号を返して崩れた: support-pair S1）。I_c = 部位の質量 × 重心からの水平距離² の和（部位自身の慣性は小さいので除く）。
+            var inertiaY = 0f;
+            foreach (var id in f.AllParts)
+            {
+                if (f.Owns(id))
+                {
+                    var r = f.World.GetState(id).Position - state.Com;
+                    inertiaY += f.World.GetMass(id) * ((r.X * r.X) + (r.Z * r.Z));
+                }
+            }
+
+            var yawWn = 2f * MathF.PI * _tuning.YawHoldHz;
+            var forward = Vector3.Transform(Vector3.UnitZ, f.World.GetState(f.Parts.Pelvis).Orientation);
+            var yaw = MathF.Atan2(forward.X, forward.Z);
+            YawError = WrapAngle(yaw - _yawRef);
+            moment.Y += -(inertiaY * yawWn * yawWn * YawError) - (2f * _tuning.YawHoldDampingRatio * yawWn * state.AngularMomentum.Y);
         }
 
         _points.Clear();
@@ -300,6 +341,8 @@ internal sealed class LocomotionLayer
             }
         }
 
+        var pelvisForward = Vector3.Transform(Vector3.UnitZ, f.World.GetState(f.Parts.Pelvis).Orientation);
+        _yawRef = MathF.Atan2(pelvisForward.X, pelvisForward.Z);
         _heightRef = state.Com.Y - state.FloorY;
         _captureRef = state.Capture;
         _center0 = FootCenter(state, 0);

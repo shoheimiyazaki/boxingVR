@@ -20,7 +20,7 @@ public sealed class LocomotionLayerProbe
 
     private static FighterTuning WithPosture(float hz) => FighterTuning.LocomotionStand with
     {
-        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), AnklePitchStiffness = EnvF("LAYER_PITCH", FighterTuning.LocomotionStand.Locomotion!.AnklePitchStiffness), PostureNullSpace = EnvF("LAYER_NULL", 1f) > 0f, HeightForceLimit = EnvF("LAYER_FMAX", FighterTuning.LocomotionStand.Locomotion!.HeightForceLimit), AnkleRollStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.AnkleRollStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
+        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), AnklePitchStiffness = EnvF("LAYER_PITCH", FighterTuning.LocomotionStand.Locomotion!.AnklePitchStiffness), PostureNullSpace = EnvF("LAYER_NULL", 1f) > 0f, YawHoldHz = EnvF("LAYER_YAW", FighterTuning.LocomotionStand.Locomotion!.YawHoldHz), YawHoldDampingRatio = EnvF("LAYER_YAWZ", 1f), HeightForceLimit = EnvF("LAYER_FMAX", FighterTuning.LocomotionStand.Locomotion!.HeightForceLimit), AnkleRollStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.AnkleRollStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
     };
 
     /// <summary>体重の置き場の目標の時間変化（最小躍度）: 2 秒まで落ち着き、前足へ → 保つ → 後ろ足へ → 保つ → 前足へ。移る時間は <paramref name="move"/> 秒。</summary>
@@ -132,6 +132,71 @@ public sealed class LocomotionLayerProbe
             }
 
             line.Append(FormattableString.Invariant($"\n    重心高 {(f.Com.Y - BoxingGame.RingSurfaceHeight) * 100:0.0} 参照 {layer.HeightReference * 100:0.0} cm 指令CMP ({layer.CommandedCmp.X * 100:0.0},{layer.CommandedCmp.Y * 100:0.0}) 実CoP {(f.Cop is { } cc ? $"({cc.X * 100:0.0},{cc.Z * 100:0.0})" : "なし")} 重心 ({f.Com.X * 100:0.0},{f.Com.Z * 100:0.0}) 骨盤ロール {Roll(cpu.Parts.Pelvis):0.0}° ピッチ {Pitch(cpu.Parts.Pelvis):0.0}° 着いた点 {layer.Grounded}"));
+            Console.WriteLine(line.ToString());
+        });
+    }
+
+    /// <summary>
+    /// 荷重が抜けた足（体重移動で浮く足）の足裏の点を 1 点ずつ測る（P3b の 6 回目 (a)）: 点の床からの高さ・着いた印・体（かかと / つま先）ごとの荷重・足の体の向き（ピッチ・ロール・ヨー）・膝と股。
+    /// 環境変数: LAYER_FROM・LAYER_TO・LAYER_EVERY（歩）・LAYER_MOVE・LAYER_LO・LAYER_POSTURE。力は体重 [%W]、高さは mm。
+    /// </summary>
+    [TestMethod]
+    public void Layer_HoverFoot()
+    {
+        var move = EnvF("LAYER_MOVE", 0.5f);
+        var from = EnvF("LAYER_FROM", 3.5f);
+        var to = EnvF("LAYER_TO", 5.0f);
+        var every = Math.Max(1, (int)EnvF("LAYER_EVERY", 24f));
+        var hold = 1.5f;
+        var hz = EnvF("LAYER_POSTURE", 5f);
+        var step = 0;
+        LocomotionLayerHarness.RunStand(WithPosture(hz), to + 0.05f, shift: t => ShiftProgram(t, move, hold), observe: (t, cpu, frame) =>
+        {
+            step++;
+            if (t < from || t > to || step % every != 0 || frame is not { } f || cpu.LocomotionLayer is not { } layer)
+            {
+                return;
+            }
+
+            var s = LocomotionState.Measure(cpu, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+            var sum = s.FootLoad[0] + s.FootLoad[1];
+            var weak = s.FootLoad[0] <= s.FootLoad[1] ? 0 : 1;
+            var c = cpu.GetLegChain(weak);
+            string Tilt(int body)
+            {
+                var q = cpu.World.GetState(body).Orientation;
+                var up = Vector3.Transform(Vector3.UnitY, q);
+                var fwd = Vector3.Transform(Vector3.UnitZ, q);
+                var pitch = MathF.Asin(Math.Clamp(fwd.Y, -1f, 1f)) * 180f / MathF.PI;
+                var roll = MathF.Asin(Math.Clamp(up.X, -1f, 1f)) * 180f / MathF.PI;
+                var yaw = MathF.Atan2(fwd.X, fwd.Z) * 180f / MathF.PI;
+                return FormattableString.Invariant($"ピッチ {pitch:0.0}° ロール {roll:0.0}° ヨー {yaw:0.0}°");
+            }
+
+            float Load(int body) => s.BodyLoad.TryGetValue(body, out var l) ? l / (Dt * f.Weight) * 100f : 0f;
+            var heel = cpu.World.GetState(c.Heel);
+            var toe = cpu.World.GetState(c.Toe);
+            float KneeFlex()
+            {
+                var rel = Quaternion.Concatenate(cpu.World.GetState(c.Shin).Orientation, Quaternion.Conjugate(cpu.World.GetState(c.Thigh).Orientation));
+                return 2f * MathF.Acos(Math.Clamp(MathF.Abs(rel.W), 0f, 1f)) * 180f / MathF.PI;
+            }
+
+            var line = new System.Text.StringBuilder(FormattableString.Invariant(
+                $"t={t:0.000} 目標 {ShiftProgram(t, move, hold) ?? -1f:0.00} 抜けた足 {weak} 割合 {(sum > 1e-6f ? s.FootLoad[weak] / sum : float.NaN):0.00} 荷重 かかと {Load(c.Heel):0.0}%W つま先 {Load(c.Toe):0.0}%W 配Fy {layer.FootDistributed[weak].Y / f.Weight * 100:0}%W 点 {layer.FootPointCount[weak]}"));
+            line.Append(FormattableString.Invariant($"\n    かかと 中心高 {(heel.Position.Y - BoxingGame.RingSurfaceHeight) * 1000:0.0} mm {Tilt(c.Heel)} | つま先 中心高 {(toe.Position.Y - BoxingGame.RingSurfaceHeight) * 1000:0.0} mm {Tilt(c.Toe)} | 脛 {Tilt(c.Shin)} | 腿 {Tilt(c.Thigh)} | 膝の曲がり {KneeFlex():0.0}° | 骨盤 {Tilt(cpu.Parts.Pelvis)} | 他方のかかと {Tilt(cpu.GetLegChain(1 - weak).Heel)} | 他方の腿 {Tilt(cpu.GetLegChain(1 - weak).Thigh)}"));
+            line.Append("\n    点の高さ[mm](着:*) ");
+            for (var i = 0; i < s.Points.Count; i++)
+            {
+                var p = s.Points[i];
+                if (p.Foot != weak)
+                {
+                    continue;
+                }
+
+                line.Append(FormattableString.Invariant($"{(p.Body == c.Heel ? 'H' : 'T')}{(p.Position.Y - BoxingGame.RingSurfaceHeight) * 1000:0.0}{(s.Grounded[i] ? "*" : "")} "));
+            }
+
             Console.WriteLine(line.ToString());
         });
     }

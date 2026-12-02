@@ -250,6 +250,47 @@ public sealed class LocomotionBodyTests
         Assert.IsLessThan(0.45, Mean(5.2f, 6f), "weight on the rear foot while it is the target (foot 0 share 0.25)");
     }
 
+    /// <summary>
+    /// P3b の 6 回目: 体重を片足へほぼ乗せ切る（置き場 0.1）間、体が立っている足を軸にヨー（鉛直まわり）で回り出さない。ヨーの保持が無いと、床のモーメントの目標にヨーの項がなく、
+    /// 骨盤が 1 秒で約 70° 回る（測り: 3.7 秒の 176° が 5.0 秒に 105°）。測りは骨盤の前向きの、落ち着いた時の向きからの水平の角度のずれ（物理量）。
+    /// </summary>
+    [TestMethod]
+    public void P3b_YawHoldKeepsTheBodyFromSpinningAboutTheStanceFoot()
+    {
+        static float? Program(float t) => t < 2f ? null : 0.5f - (0.4f * Smooth(Math.Clamp((t - 2f) / 0.5f, 0f, 1f)));
+
+        static float MaxYawDriftDegrees(FighterTuning tuning)
+        {
+            var reference = float.NaN;
+            var maxDrift = 0f;
+            LocomotionLayerHarness.RunStand(tuning, 5f, shift: Program, observe: (t, cpu, _) =>
+            {
+                if (cpu.State != FighterState.Standing)
+                {
+                    return;
+                }
+
+                var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+                var yaw = MathF.Atan2(forward.X, forward.Z);
+                if (t < 1.9f)
+                {
+                    reference = yaw;
+                }
+                else if (!float.IsNaN(reference))
+                {
+                    var drift = MathF.Abs(MathF.IEEERemainder(yaw - reference, 2f * MathF.PI));
+                    maxDrift = MathF.Max(maxDrift, drift * 180f / MathF.PI);
+                }
+            });
+            return maxDrift;
+        }
+
+        var held = MaxYawDriftDegrees(FighterTuning.LocomotionStand);
+        var free = MaxYawDriftDegrees(FighterTuning.LocomotionStand with { Locomotion = FighterTuning.LocomotionStand.Locomotion! with { YawHoldHz = 0f } });
+        Assert.IsLessThan(15f, held, "with the yaw hold the pelvis stays facing the same way");
+        Assert.IsGreaterThan(3f * held, free, "without the hold the body spins about the stance foot");
+    }
+
     private static float Smooth(float x) => x * x * x * (10f + (x * ((6f * x) - 15f)));
 
     /// <summary>

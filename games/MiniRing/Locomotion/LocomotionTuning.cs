@@ -73,6 +73,16 @@ public sealed record LocomotionTuning
     /// </summary>
     public float TrunkStiffnessRatio { get; init; } // 既定 0: 試した結果、1.5 倍は体重移動が悪化（2.5 秒）、0.3 倍は少し延びた（4.6 秒）だけ、負の符号は 1.5 秒で崩れた。符号は正が正しいが、効かせ方（足首の戦略との取り合い）は P3b で作り直す
 
+    /// <summary>
+    /// 鉛直まわりの向き（骨盤のヨー）を落ち着いたときの向きに保つ、床のモーメントの固有振動数 [Hz]（0 で無し）。
+    /// 体重を片足へ寄せて残りの足が抜けると、体全体が立っている足を軸にヨーで回り出し（P3b の 6 回目: 骨盤が 1 秒で約 70°）、降ろす足の向きがずれて崩れる。
+    /// 床のモーメントの目標にヨーの項がなかったので、ヨーは何も戻さない中立の動きだった。
+    /// </summary>
+    public float YawHoldHz { get; init; } = 2f; // 置き場 0.1 で骨盤のヨーのずれ: 0 Hz は 5.0 秒に約 70°、4 Hz で ±3°（倒れる時刻は 6.13 秒 → 5.75〜6.06 秒でほぼ変わらない）。2 Hz は静かな立ちを変えない
+
+    /// <summary>ヨーを保つ床のモーメントの減衰比（速さは全身の角運動量 L_y で取る）。</summary>
+    public float YawHoldDampingRatio { get; init; } = 1f;
+
     /// <summary>骨盤の向きの PD の減衰の時間 [秒]（減衰 = 剛さ × この時間 × 角速度）。</summary>
     public float TrunkDampingTime { get; init; } = 0.07f;
 
