@@ -22,17 +22,17 @@ public sealed class Ring
     /// <param name="surfaceHeight">キャンバスの高さ（床から）。</param>
     /// <param name="baseHeight">リングの台が立つ高さ（テーブルに置いた台座の上面）。</param>
     public Ring(PhysicsWorld world, Vector3 center, float size, float surfaceHeight, float baseHeight)
-        : this(world, center, size, surfaceHeight, baseHeight, null)
+        : this(world, center, size, surfaceHeight, baseHeight, null, false)
     {
     }
 
     /// <summary>場の形（<see cref="RingLayout.Shape"/>）で作る: 四角いリングは上と同じ、檻は六角形の金網（<see cref="HexCage"/>）。</summary>
     public Ring(PhysicsWorld world, RingLayout layout, float surfaceHeight, float baseHeight)
-        : this(world, layout?.Center ?? throw new ArgumentNullException(nameof(layout)), layout.Size, surfaceHeight, baseHeight, layout.IsCage ? layout : null)
+        : this(world, layout?.Center ?? throw new ArgumentNullException(nameof(layout)), layout.Size, surfaceHeight, baseHeight, layout.IsCage ? layout : null, layout.IsOpenFloor)
     {
     }
 
-    private Ring(PhysicsWorld world, Vector3 center, float size, float surfaceHeight, float baseHeight, RingLayout? cage)
+    private Ring(PhysicsWorld world, Vector3 center, float size, float surfaceHeight, float baseHeight, RingLayout? cage, bool openFloor)
     {
         ArgumentNullException.ThrowIfNull(world);
         if (!(baseHeight >= 0f && baseHeight < surfaceHeight - 0.169f))
@@ -56,6 +56,13 @@ public sealed class Ring
         Box(world, new Vector3(center.X, surfaceHeight - 0.08451f, center.Z), new Vector3(half + 0.05634f, 0.08451f, half + 0.05634f), new Vector4(0.15f, 0.25f, 0.6f, 1f), solid: true);
         Box(world, new Vector3(center.X, surfaceHeight - 0.00845f, center.Z), new Vector3(half, 0.01127f, half), new Vector4(0.64f, 0.63f, 0.61f, 1f), solid: false);
 
+        if (openFloor)
+        {
+            // 釣り合いの撮影用の床（RingLayout.BalanceStage）: ここまでが床。ポストもロープも置かない。見た目だけの目盛りの線を引く。
+            AddGrid(center, half, surfaceHeight);
+            return;
+        }
+
         const float postHeight = 1.014f;
         foreach (var x in new[] { -1f, 1f })
         {
@@ -76,6 +83,36 @@ public sealed class Ring
                 Rope(world, new Vector3(center.X, y, center.Z + (sign * half)), new Vector3(half, RopeThickness, RopeThickness), ropeColors[level]);
                 Rope(world, new Vector3(center.X + (sign * half), y, center.Z), new Vector3(RopeThickness, RopeThickness, half), ropeColors[level]);
             }
+        }
+    }
+
+    /// <summary>目盛りの線の間隔 [m]（10 cm。足の滑りと歩幅を絵から読む）。</summary>
+    private const float GridMinor = 0.1f;
+
+    /// <summary>太い目盛りの線を引く間隔（5 本ごと = 50 cm）。</summary>
+    private const int GridMajorEvery = 5;
+
+    /// <summary>目盛りの線の太さ [m]（細い 1.2 cm、太い 2.4 cm）。足の幅（≈ 10 cm）より十分細く、横から撮っても読める。</summary>
+    private const float GridMinorWidth = 0.012f;
+
+    /// <summary>
+    /// 床の目盛り（描画だけ。当たりは置かない）。キャンバスの面（上面は <c>surfaceHeight + 0.0028</c>）に薄い箱を浮かせて重ねる（深度の競合を避ける 1 mm）。
+    /// 線は床の中心から 10 cm ごと、5 本ごとが 50 cm の太い線。キャンバスの色（灰色）より少し暗く、目立ちすぎない。
+    /// </summary>
+    private void AddGrid(Vector3 center, float half, float surfaceHeight)
+    {
+        var minor = new Vector4(0.50f, 0.50f, 0.50f, 1f);
+        var major = new Vector4(0.27f, 0.29f, 0.32f, 1f);
+        var y = surfaceHeight + 0.00282f + 0.001f;
+        const float thickness = 0.0005f; // 箱の半分の厚み [m]
+        var count = (int)MathF.Floor(half / GridMinor);
+        for (var k = -count; k <= count; k++)
+        {
+            var isMajor = k % GridMajorEvery == 0;
+            var width = (isMajor ? 2f : 1f) * GridMinorWidth * 0.5f;
+            var color = isMajor ? major : minor;
+            _visuals.Add(Cube(new Vector3(center.X + (k * GridMinor), y, center.Z), new Vector3(width, thickness, half), color)); // Z 方向へ走る線
+            _visuals.Add(Cube(new Vector3(center.X, y, center.Z + (k * GridMinor)), new Vector3(half, thickness, width), color)); // X 方向へ走る線
         }
     }
 

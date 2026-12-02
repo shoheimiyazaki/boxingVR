@@ -10,6 +10,12 @@ public enum ArenaShape
 
     /// <summary>六角形の金網の檻（VFC）。向かい合う辺は ±Z 方向（2 人が始めに向き合う方向）の平らな面で、頂点は ±X 軸上。</summary>
     HexCage,
+
+    /// <summary>
+    /// 体の釣り合い（立つ・歩く）を調べる撮影用の床（<see cref="RingLayout.BalanceStage"/>）: 面の高さと材質は四角いリングと同じ平らな床で、ロープ・コーナーポスト・金網は無い。
+    /// 面の縁（四角）が場の縁。試合の道具（縁へ追い詰められない足の運び・コーナー）は四角と同じ式で縁を縁として扱う。
+    /// </summary>
+    OpenFloor,
 }
 
 /// <summary>
@@ -73,8 +79,20 @@ public sealed record RingLayout(float Size, float StartGap, ArenaShape Shape = A
     /// </summary>
     public static RingLayout WeaponsCage { get; } = new(7.324f, 2.817f, ArenaShape.HexCage);
 
+    /// <summary>
+    /// 釣り合いの撮影用の床（2026-12-03）: 面の高さは今までのリングと同じ（<see cref="BoxingGame.RingSurfaceHeight"/>）で、ロープ・ポスト・金網が無い（脚と足が全部見える）。
+    /// 1 辺 8 m: 始めの位置（中央から Z 方向へ 1.5 m ずつ）から縁までは 2.5 m（X 方向は 4 m）あり、歩く場面（前・止まる・後ろ…を 1 秒ずつ、1 歩 0.7 m）や押す場面
+    /// （0.6 m/s の速さの変化を与えて数秒流れる ≈ 1〜2 m）が縁へ着かずに収まる。標準のリング（5.3 m、始めの位置から縁まで 1.2 m）では 2 歩で縁へ着く。
+    /// 始めの間は 3 m: 拳（腕 + 肩 ≈ 0.85 m）・蹴りの間合いの外で、相手（構えて立つ的）が動く体の邪魔をしない
+    /// （武器の試合の始めの間 2.82 m と同じ遠間）。ドリルと同じく中央から始める（<see cref="FromCorners"/> は偽）。
+    /// </summary>
+    public static RingLayout BalanceStage { get; } = new(8f, 3f, ArenaShape.OpenFloor);
+
     /// <summary>檻か。</summary>
     public bool IsCage => Shape == ArenaShape.HexCage;
+
+    /// <summary>ロープ・ポスト・金網の無い撮影用の床か（<see cref="ArenaShape.OpenFloor"/>）。</summary>
+    public bool IsOpenFloor => Shape == ArenaShape.OpenFloor;
 
     /// <summary>リングの半分の幅 [m]（檻は向かい合う辺までの距離 = 内接円の半径）。</summary>
     public float Half => Size * 0.5f;
@@ -139,8 +157,9 @@ public sealed record RingLayout(float Size, float StartGap, ArenaShape Shape = A
     /// <summary>
     /// 場の縁の当たりの面が、縁（<see cref="Half"/>）から内側へ出ている厚み [m]: 四角いリングはロープの当たりの箱の半分の厚み（<see cref="Ring.RopeCollisionHalf"/>）、
     /// 檻は金網の内側の面がちょうど縁（<see cref="HexCage"/>: 壁の箱は縁の外側に置く）なので 0。
+    /// 撮影用の床は縁の当たりが無い（ただの床の端）ので 0。
     /// </summary>
-    public float BoundaryInset => IsCage ? 0f : Ring.RopeCollisionHalf;
+    public float BoundaryInset => IsCage || IsOpenFloor ? 0f : Ring.RopeCollisionHalf;
 
     /// <summary>
     /// 休むコーナー（床の上の、骨盤の立つ所）: 四角は赤が (−X, −Z)・青が (+X, +Z) の角、檻は赤が 240°・青が 60° の頂点（X 軸から Z 軸の向きへ測る）の側。

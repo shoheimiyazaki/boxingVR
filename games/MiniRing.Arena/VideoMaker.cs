@@ -51,9 +51,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// <summary>倒れた選手がいても俯瞰へ上げず、横の低い角度のまま見る（足の上げ下げを横から見るドリルの動画）。</summary>
     public bool SideView { get; init; }
 
+    /// <summary>
+    /// 釣り合いの撮影の舞台（<c>--stage balance</c>）で撮るか。真なら試合の絵のカメラは <see cref="BalanceStageCamera"/>（被写体の全身を真横から水平に。
+    /// 被写体は青、<c>--camera-focus red</c> なら赤）。場は <c>--ring</c> の代わりに <see cref="RingLayout.BalanceStage"/> を渡す（<see cref="BalanceStage.Layout"/>）。
+    /// </summary>
+    public bool BalanceView { get; init; }
+
+    private BalanceStageCamera? _balanceCamera;
+
     /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。</summary>
     private BoxingCorners Staged(BoxingCorners corners) =>
-        TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org);
+        TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring.IsOpenFloor ? ring : ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org); // 釣り合いの撮影の床は中央から（コーナーに合わせない）
 
     private readonly bool _off = live is not null && !render
         ? throw new ArgumentException("--live と --render off は一緒に使えません（生配信は描かないと流せません）。")
@@ -1149,6 +1157,14 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     private (Matrix4x4 ViewProjection, Vector3 Eye) CameraAt(BoxingGame game, float orbit, int frame)
     {
+        if (BalanceView)
+        {
+            // 釣り合いの舞台: 被写体の全身を真横から水平に（ロープの無い床）。コマが続いていなければその場へ置く。
+            _balanceCamera = frame == _mainFrame + 1 ? _balanceCamera : null;
+            _mainFrame = frame;
+            return (_balanceCamera ??= new BalanceStageCamera((float)width / height)).View(focusRed ? game.Player : game.Cpu, game.Ring.SurfaceHeight, 1f / fps);
+        }
+
         var axis = game.Cpu.ChestPosition - game.Player.ChestPosition;
         axis.Y = 0f;
         // 赤（プレイヤー側）が画面の左、青が右に映る側から見る（字幕の左右と合わせる）。

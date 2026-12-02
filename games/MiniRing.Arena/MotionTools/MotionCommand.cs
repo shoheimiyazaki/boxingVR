@@ -20,7 +20,7 @@ internal static class MotionCommand
     public static readonly string[] OptionNames =
     [
         "scene", "style", "weapon", "form", "kick", "body", "victim", "rear", "opponent", "aim", "hand", "red", "blue", "red-char", "blue-char",
-        "gap", "who", "seed", "seconds", "replay", "char", "tune", "from", "to", "hit", "out", "card", "audit-cards", "every",
+        "gap", "who", "seed", "seconds", "replay", "char", "tune", "from", "to", "hit", "out", "card", "audit-cards", "every", BalanceStage.OptionName,
     ];
 
     public static int Run(Options o, bool audit)
@@ -193,7 +193,7 @@ internal static class MotionCommand
             }
         }
 
-        using var game = new BoxingGame(seed: seed, corners: corners);
+        using var game = new BoxingGame(seed: seed, corners: BalanceStage.Apply(corners, o));
         var asBlue = o.Get("who") == "blue";
         var me = asBlue ? game.Cpu : game.Player;
         var trace = new MotionTrace(label, me == game.Player ? "red" : "blue", seed, me.LegLength, me.ArmReach, o.Int("every", 2, min: 1));
