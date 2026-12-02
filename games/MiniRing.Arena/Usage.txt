@@ -80,6 +80,7 @@
                                                                                   背負い投げの経路の探索と比べもの
   swaylab [--hz 0,1,2] [--ki 0,3] [--cycles 3] [--push 0.25] [--bouts] [--seconds] [--seed] [--log]
                                                                                   周波数ごとに揺さぶってから支え釣り込み足（docs/GRAPPLING.md §9）
+  bottrace [--red champion] [--blue swarmer] [--who red|blue] [--seed] [--seconds] [--replay x.mrrep] [--from] [--to] [--out]   ボットの判断の記録: 1 歩ごとの材料（間合い・目指す間合い・休む度合い・危険度・開き・戦略・相手の読み）と、乱数で選んだ所（候補と重み・引いた乱数・結果）。読むだけ（docs/BOT_TRACE.md。絵は tools/bottrace.py）
   balancelab [--only old,cop,soft-poly,soft-disk,softcop] [--seed] [--log]
                                                                                   姿勢のモデルを比べる: 立つ・引く・歩く・蹴る・投げ・試合で倒れた回数・浮いた時間
   throwlab [--only sasae-tsurikomi-ashi] [--victims stand,champion] [--bouts] [--seconds] [--seed] [--log] [--trace yes] [--video] [--speed] [--width] [--height]
