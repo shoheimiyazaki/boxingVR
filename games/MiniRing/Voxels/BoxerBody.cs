@@ -935,9 +935,15 @@ public sealed partial class BoxerBody
             var passes = Math.Max(1, (int)MathF.Ceiling(layers));
             var chance = layers / passes;
             var before = restored;
+            int? candidatesVersion = null;
             for (var pass = 0; pass < passes; pass++)
             {
-                CollectRegrowth(grid, original.Materials, _regrowCandidates, limit);
+                if (candidatesVersion != grid.Version)
+                {
+                    CollectRegrowth(grid, original.Materials, _regrowCandidates, limit);
+                    candidatesVersion = grid.Version;
+                }
+
                 if (_regrowCandidates.Count == 0)
                 {
                     break;
@@ -954,14 +960,20 @@ public sealed partial class BoxerBody
 
             if (restored > before)
             {
+                var massStart = StepProfile.Begin();
                 part.Body.UpdateMass();
+                StepProfile.End(StepProfile.Slot.RegrowthMass, massStart);
                 if (limit is null && part.FragmentOf is null && AdvanceCut(part))
                 {
                     (reconnected ??= []).Add(part);
                 }
             }
 
-            CollectRegrowth(grid, original.Materials, _regrowCandidates, limit);
+            if (candidatesVersion != grid.Version)
+            {
+                CollectRegrowth(grid, original.Materials, _regrowCandidates, limit);
+            }
+
             if (_regrowCandidates.Count == 0)
             {
                 _grownAt[part] = grid.Version; // 戻す所が無い（新しく傷つくまで飛ばす）
@@ -976,9 +988,20 @@ public sealed partial class BoxerBody
     /// </summary>
     private static void CollectRegrowth(VoxelGrid grid, byte[] original, List<int> candidates, (int Axis, int Cut, bool DistalHigh)? limit = null)
     {
+        var candidateStart = StepProfile.Begin();
         candidates.Clear();
         var (nx, ny, nz) = grid.Dimensions;
+        var sheet = nx * ny;
         var palette = grid.Palette;
+        var materials = grid.Materials.Span;
+        var baseHealth = grid.KernelArrays().Health;
+        var hasFixedHealth = grid.HasFixedHealth;
+        Span<float> toughness = stackalloc float[palette.Count];
+        for (var material = 1; material < toughness.Length; material++)
+        {
+            toughness[material] = palette[(byte)material].Toughness;
+        }
+
         for (var i = 0; i < original.Length; i++)
         {
             var was = original[i];
@@ -987,35 +1010,32 @@ public sealed partial class BoxerBody
                 continue;
             }
 
+            var sameMaterial = materials[i] == was;
+            if (sameMaterial && !((hasFixedHealth ? grid.HealthAt(i) : baseHealth[i]) < toughness[was]))
+            {
+                continue;
+            }
+
+            var (x, y, z) = !sameMaterial || limit.HasValue ? grid.Coordinates(i) : default;
             if (limit is { } l)
             {
-                var c = grid.Coordinates(i);
-                var s = l.Axis == 0 ? c.X : l.Axis == 1 ? c.Y : c.Z;
+                var s = l.Axis == 0 ? x : l.Axis == 1 ? y : z;
                 if (l.DistalHigh ? s > l.Cut : s < l.Cut)
                 {
                     continue; // 切れ目の先は破片の側
                 }
             }
 
-            var now = grid.AtIndex(i);
-            if (now == was)
-            {
-                if (grid.HealthAt(i) < palette[was].Toughness)
-                {
-                    candidates.Add(i);
-                }
-
-                continue;
-            }
-
-            var (x, y, z) = grid.Coordinates(i);
-            if ((x > 0 && grid.AtIndex(i - 1) != 0) || (x < nx - 1 && grid.AtIndex(i + 1) != 0)
-                || (y > 0 && grid.AtIndex(i - nx) != 0) || (y < ny - 1 && grid.AtIndex(i + nx) != 0)
-                || (z > 0 && grid.AtIndex(i - (nx * ny)) != 0) || (z < nz - 1 && grid.AtIndex(i + (nx * ny)) != 0))
+            if (sameMaterial
+                || (x > 0 && materials[i - 1] != 0) || (x < nx - 1 && materials[i + 1] != 0)
+                || (y > 0 && materials[i - nx] != 0) || (y < ny - 1 && materials[i + nx] != 0)
+                || (z > 0 && materials[i - sheet] != 0) || (z < nz - 1 && materials[i + sheet] != 0))
             {
                 candidates.Add(i);
             }
         }
+
+        StepProfile.End(StepProfile.Slot.RegrowthCandidates, candidateStart);
     }
 
     /// <summary>

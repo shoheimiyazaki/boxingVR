@@ -191,6 +191,10 @@ public static class StepProfile
         LiteFindContacts,
         /// <summary>Lite の接触候補の整列・解決・反映。</summary>
         LiteApplyContacts,
+        /// <summary>再生の抽選候補となるボクセルを集める時間。</summary>
+        RegrowthCandidates,
+        /// <summary>再生した部位の剛体の質量・慣性・箱を更新する時間。</summary>
+        RegrowthMass,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>

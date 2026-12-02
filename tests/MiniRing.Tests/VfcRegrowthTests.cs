@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Foundation.Fixed;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics.Voxels;
 using MiniRing.Voxels;
@@ -221,6 +222,26 @@ public sealed class VfcRegrowthTests
         }
 
         Assert.IsGreaterThan(0, restored);
+    }
+
+    [TestMethod]
+    public void RegrowthRestoresPartialLiteHealthWithoutAddingOrRemovingCells()
+    {
+        using var game = StillGame();
+        var fighter = game.Cpu;
+        var grid = fighter.Voxels!.PartOf(fighter.ForearmId(Hand.Right))!.Body.Grid;
+        var index = Enumerable.Range(0, grid.CellCount).First(i => grid.MaterialAt(i) != 0);
+        var toughness = grid.Palette[grid.MaterialAt(index)].Toughness;
+        var filled = grid.FilledCount;
+        grid.SetFixedHealth(index, Fix.FromSingle(toughness).Raw / 2);
+        Assert.IsLessThan(toughness, grid.HealthAt(index));
+
+        var cell = grid.CellSize;
+        fighter.Regrow(new Random(3), (cell.X + cell.Y + cell.Z) / 3f);
+
+        Assert.AreEqual(toughness, grid.HealthAt(index));
+        Assert.AreEqual(0, grid.FixedHealthAt(index));
+        Assert.AreEqual(filled, grid.FilledCount);
     }
 
     [TestMethod]

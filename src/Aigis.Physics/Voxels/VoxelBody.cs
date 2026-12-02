@@ -101,28 +101,45 @@ public sealed class VoxelBody
     {
         var mass = 0f;
         var inertia = Vector3.Zero;
+        Span<float> materialMasses = stackalloc float[byte.MaxValue + 1];
         for (var k = -1; k < _companions.Count; k++)
         {
             var body = k < 0 ? this : _companions[k];
             var grid = body.Grid;
             var cell = grid.CellSize;
             var volume = cell.X * cell.Y * cell.Z;
+            var palette = grid.Palette;
+            var masses = materialMasses[..palette.Count];
+            for (var i = 1; i < masses.Length; i++)
+            {
+                masses[i] = palette[(byte)i].MechanicsOrDefault.Density * _densityScale * volume;
+            }
+
             // 1 つのセル（直方体）の自分の重心まわりの慣性: m (b² + c²) / 12。
             var own = new Vector3((cell.Y * cell.Y) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Y * cell.Y)) / 12f;
-            for (var i = 0; i < grid.CellCount; i++)
+            var (nx, ny, nz) = grid.Dimensions;
+            var materials = grid.Materials.Span;
+            var index = 0;
+            // Keep the original flat-index accumulation order (x first).
+            for (var z = 0; z < nz; z++)
             {
-                var material = grid.MaterialAt(i);
-                if (material == 0)
+                for (var y = 0; y < ny; y++)
                 {
-                    continue;
-                }
+                    for (var x = 0; x < nx; x++, index++)
+                    {
+                        var material = materials[index];
+                        if (material == 0)
+                        {
+                            continue;
+                        }
 
-                var m = grid.Palette[material].MechanicsOrDefault.Density * _densityScale * volume;
-                var (x, y, z) = grid.Coordinates(i);
-                var p = body.GridCenterLocal + ((new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * cell) - grid.HalfExtents);
-                var sq = p * p;
-                inertia += m * (own + new Vector3(sq.Y + sq.Z, sq.X + sq.Z, sq.X + sq.Y));
-                mass += m;
+                        var m = masses[material];
+                        var p = body.GridCenterLocal + ((new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * cell) - grid.HalfExtents);
+                        var sq = p * p;
+                        inertia += m * (own + new Vector3(sq.Y + sq.Z, sq.X + sq.Z, sq.X + sq.Y));
+                        mass += m;
+                    }
+                }
             }
         }
 
