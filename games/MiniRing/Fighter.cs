@@ -2605,6 +2605,7 @@ public sealed partial class Fighter
     private void DriveBody(in FighterCommand command, float scale, bool grounded, float height, float dt)
     {
         UpdateShinFloorContact();
+        RunLocomotionLayer(dt);
         ControlHook?.Invoke(this, dt);
         // 移動の指令を足の選び方（体重を見る・宙の足の計画し直し）に使うのは、意識が KO の線より上の体だけ（気を失って崩れていく体は足を選ばない）。
         _travelCommanded = command.ClampedMove.LengthSquared() > 0f && Consciousness >= _tuning.KnockoutConsciousness;

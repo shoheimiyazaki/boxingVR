@@ -218,6 +218,12 @@ public sealed partial class Fighter
                 }
 
                 var limit = ReserveServo(region, joint, parent, child, torque * strength, allowance, dt);
+                if (LocomotionSilencesLegs)
+                {
+                    // 重心と足裏の層が脚のトルクを全部持つ間は、内蔵サーボのバネを切る（床の力のトルクと別のバネとして足されて喧嘩する: LOCOMOTION_LAYER_PLAN §13 P0b の詰め）。
+                    limit = 1e-3f;
+                }
+
                 if (angular)
                 {
                     SetAngularStrength(joint, _tuning.LegServoHz, limit, speed);

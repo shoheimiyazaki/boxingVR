@@ -175,6 +175,53 @@ public sealed class LocomotionBodyTests
         Assert.IsTrue(!float.IsNaN(fallAt) || fallHeight < 0.8f, "with the default built-in leg servo (22 Hz) fighting the floor-force torques, the body gives way within 4 s");
     }
 
+    /// <summary>
+    /// P3a: 重心と足裏の層（<see cref="FighterTuning.LocomotionStand"/>）そのものが、外の補助 0 で 4 秒立つ（検査台でなく、設定の層）。内蔵サーボは立っている間切れ、
+    /// 層が足裏の点へ配った床の力と姿勢の PD だけが脚を駆動する。足裏が着いている・外の力が 0・関節がつながっている・骨盤が高い。
+    /// 層を切った同じ設定（<c>Locomotion = null</c>）は、外の補助 0 では立てない（層が体重を持っている確かめ）。
+    /// </summary>
+    [TestMethod]
+    public void P3a_TheLayerStandsTheBodyOnTheSolesAlone()
+    {
+        var withLayer = LocomotionLayerProbe.RunStand(FighterTuning.LocomotionStand, 4f);
+        Assert.IsTrue(float.IsNaN(withLayer.DownAt), "the layer keeps the body up for 4 s");
+        Assert.IsGreaterThan(0.85f, withLayer.EndHeight);
+        Assert.IsGreaterThan(0.95f, withLayer.GroundShare);
+        Assert.IsLessThan(0.01f, withLayer.GhostShare, "no outside force");
+        Assert.IsLessThan(0.015f, withLayer.MaxGap);
+
+        var without = LocomotionLayerProbe.RunStand(FighterTuning.LocomotionStand with { Locomotion = null }, 4f);
+        Assert.IsFalse(float.IsNaN(without.DownAt), "without the layer, an outside-aid-free body does not stand");
+    }
+
+    /// <summary>
+    /// P3a: 層の試合は決定的（CLAUDE.md §1.6）。層の設定は <c>FighterTuning</c>（記録の頭に入る）にあり、同じ設定・同じ入力なら全部の部位の位置が同じ。
+    /// </summary>
+    [TestMethod]
+    public void P3a_LayerRunIsDeterministic()
+    {
+        string Checksum()
+        {
+            using var game = new BoxingGame(FighterTuning.LocomotionStand, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            for (var i = 0; i < 240 * 3; i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            var hash = new System.HashCode();
+            foreach (var id in game.Cpu.AllParts)
+            {
+                var s = game.World.GetState(id);
+                hash.Add(s.Position);
+                hash.Add(s.Orientation);
+            }
+
+            return hash.ToHashCode().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        Assert.AreEqual(Checksum(), Checksum());
+    }
+
     private static (float DownAt, float EndHeight, float GroundShare, float GhostShare, float MaxGap) RunBench(FighterTuning tuning, float seconds)
     {
         using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));

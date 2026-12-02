@@ -32,6 +32,39 @@ public sealed partial class Fighter
     /// </summary>
     internal Action<Fighter, float>? ControlHook { get; set; }
 
+    private Locomotion.LocomotionLayer? _locomotion;
+
+    /// <summary>重心と足裏の層への目標（体重の置き場）。入力元（検査台・ボット・コントローラ）が毎歩でも変えられる。層が無ければ使われない。</summary>
+    internal Locomotion.LocomotionGoal LocomotionGoal { get; set; }
+
+    /// <summary>重心と足裏の層（<see cref="FighterTuning.Locomotion"/> があって、立っている間に作られる。診断・検査台が読む）。</summary>
+    internal Locomotion.LocomotionLayer? LocomotionLayer => _locomotion;
+
+    /// <summary>層が脚の内蔵サーボを切っているか（直前の歩で層が駆動を持っていた）。</summary>
+    private bool LocomotionSilencesLegs => _locomotion is { SilencesLegServos: true };
+
+    /// <summary>
+    /// 層を 1 歩進める（<c>DriveBody</c> の頭）。立っている間（<see cref="FighterState.Standing"/>）だけ駆動を持ち、倒れたら今まで通りの内蔵サーボに戻す。
+    /// 層が無い設定では何もしない。
+    /// </summary>
+    private void RunLocomotionLayer(float dt)
+    {
+        if (_tuning.Locomotion is not { } settings)
+        {
+            return;
+        }
+
+        _locomotion ??= new Locomotion.LocomotionLayer(settings, TotalMass * MathF.Abs(_world.Gravity.Y));
+        if (State == FighterState.Standing && !IsDead)
+        {
+            _locomotion.Run(this, dt, LocomotionGoal);
+        }
+        else
+        {
+            _locomotion.Release();
+        }
+    }
+
     /// <summary>
     /// 関節トルクの入口: 子の部位へ <paramref name="torque"/> [N·m]、親の部位へ −<paramref name="torque"/> を <paramref name="dt"/> の間掛ける（体の中の力: 関節の 2 部位に等しく逆向き。
     /// 帳簿の外の力は 0 に近い）。<b>疲れの倍率を後から掛けない</b>（<see cref="ApplyMuscleCouple"/> は渡したトルクを酸素の予算で縮める。配りの後で関節ごとに違う倍率が掛かると、

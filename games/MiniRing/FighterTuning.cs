@@ -773,6 +773,13 @@ public sealed record FighterTuning
     public bool ShinClearsFloor { get; init; }
 
     /// <summary>
+    /// 重心と足裏の層（docs/plans/LOCOMOTION_LAYER_PLAN.md）の設定。null = 層なし（既定。今までの立ち方）。あれば、立っている間、層が足裏の点へ配った床の力と姿勢の PD を
+    /// 脚の関節トルクで掛ける（外の補助は使わない設定と組んで使う: <see cref="LocomotionStand"/>）。設定は記録の頭（<c>Tuning</c> の JSON）に入るので、試合を再現できる。
+    /// </summary>
+    public Locomotion.LocomotionTuning? Locomotion { get; init; }
+
+
+    /// <summary>
     /// つま先の蝶番（母指球でかかと側とつま先をつなぐ位置の拘束）のバネの固さ [Hz]。肘と同じ現象（関節の位置の拘束が柔らかいと、速く振られた先の部位が離れる）
     /// なので同じ考えで決める。2026-11-25 まで 10.72 Hz（人形の単位の 18 Hz を相似で写した値）で、蹴りで足を振ると、つま先が母指球の点から 9〜44 cm 離れた
     /// （ユーザーの指摘「つま先がかかとから離れる。蹴りで大きな隙間ができる」。ToeGapProbe）。実際の足は靭帯と腱で母指球が開かない。
@@ -1299,6 +1306,22 @@ public sealed record FighterTuning
             StepThreshold = 0.14f,
             StepPeriod = 0.20f,
         },
+    };
+
+    /// <summary>
+    /// 重心と足裏の層で立つ設定（docs/plans/LOCOMOTION_LAYER_PLAN.md P3a の検査台・動画用）。外の補助は全部 0（ホバー・起こす回り・足を引く対・体を足へ運ぶ力）、
+    /// 足の運びは踏み出さない、脚の関節の位置の拘束は 45 Hz（隙間 ≤ 1.5 cm、P0b）、脛は立っている間は床から外す。層の値は <see cref="Locomotion.LocomotionTuning"/> の既定。
+    /// </summary>
+    public static FighterTuning LocomotionStand { get; } = HybridPunch with
+    {
+        JointSupportAssist = 0f,
+        HoverGravityShare = 0f,
+        JointGravityTorqueShare = 0f,
+        HoverLegHeightTarget = 0f,
+        LegJointHz = 45f,
+        ShinClearsFloor = true,
+        Footwork = HybridPunch.Footwork with { StepThreshold = 100f, CaptureMargin = 100f, YawThresholdDegrees = 1000f, HeelRaiseDegrees = 0f, PivotHeelRaiseDegrees = 0f },
+        Locomotion = new Locomotion.LocomotionTuning(),
     };
 
     /// <summary>
