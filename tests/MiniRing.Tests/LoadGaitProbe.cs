@@ -573,6 +573,60 @@ public sealed class LoadGaitProbe
         }
     }
 
+    /// <summary>
+    /// 床から受ける垂直抗力を、足（かかと・つま先）と脛に分けて測る（別セッションのレビュー: 脛の下の端が床に着いて体重を受けている、の確かめ）。
+    /// 筋書きは standfootwork と同じ（後退 → 前進 → 左 → 右）。体重に対する割合の平均（1 秒以降）。
+    /// </summary>
+    [TestMethod]
+    public void Shin_Load()
+    {
+        foreach (var (name, tuning) in FootworkConfigs())
+        {
+            var script = new Sequence();
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => script, _ => new StandGuard()));
+            var cpu = game.Cpu;
+            var foot = new List<int> { cpu.HeelId(0), cpu.ToeId(0), cpu.HeelId(1), cpu.ToeId(1) };
+            var shin = new List<int> { cpu.Parts.LeftShin, cpu.Parts.RightShin };
+            var all = foot.Concat(shin).ToList();
+            double footSum = 0;
+            double shinSum = 0;
+            var ticks = 0;
+            var weight = cpu.TotalMass * 9.81f;
+            for (var t = 0f; t < 9f; t += Dt)
+            {
+                script.Time = t;
+                game.Step(default, Dt);
+                if (t < 1f)
+                {
+                    continue;
+                }
+
+                foreach (var contact in game.World.ContactForcesOn(all))
+                {
+                    if (!contact.StaticB || contact.Normal.Y < 0.5f)
+                    {
+                        continue;
+                    }
+
+                    var n = MathF.Max(0f, Vector3.Dot(contact.Impulse, contact.Normal)) / Dt;
+                    if (shin.Contains(contact.A))
+                    {
+                        shinSum += n;
+                    }
+                    else if (foot.Contains(contact.A))
+                    {
+                        footSum += n;
+                    }
+                }
+
+                ticks++;
+            }
+
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name,-16} 床から受ける垂直抗力（体重比、1〜9 秒の平均）: 足 {footSum / ticks / weight * 100:0}%  脛 {shinSum / ticks / weight * 100:0}%"));
+        }
+    }
+
     /// <summary>足を上げる計画（StepLift）と足を引く力・歩く速さを振り、足が実際にどれだけ上がるか（踏み出しごとのかかとの最高点）・歩幅・歩く頻度・進みを測る。</summary>
     [TestMethod]
     public void Lift_Sweep()
