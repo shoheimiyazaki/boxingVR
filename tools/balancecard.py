@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""釣り合いの帳簿（miniring-arena balance の .balance.json）を 1 枚の絵にする（docs/BALANCE_LEDGER.md）。
+
+上: 時系列（誰が体重を支えたか・床だけで動きを出せるか・外から足す力の出どころ・脚の関節のモーメント）。
+下: 目立つ瞬間の力の図（横から = 前後、後ろから = 左右）。体の棒・重心（黒丸）・圧力中心（▲）・要る作用点（×）・CMP（◆）・
+    捕捉点（緑の○）・床の力の矢印（圧力中心から）・外から足す力の矢印（重心から、紫）・重心から (g − a) の向きの線（灰の破線: 動きと重力を合わせた
+    向き。床と交わる点が、回りを考えないときに作用点が要る所）・支えの幅（床の太い灰）。
+
+使い方: py -3 tools/balancecard.py media_tmp/balance/stand.balance.json [out.png] [--times 1.2,2.0]
+"""
+
+import json
+import sys
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+
+plt.rcParams["font.family"] = ["Yu Gothic", "Meiryo", "MS Gothic", "sans-serif"]
+plt.rcParams["axes.unicode_minus"] = False
+
+ARROW_PER_WEIGHT = 0.6  # 体重 1 つ分の力を 0.6 m の矢印で描く
+GRAVITY = 9.81  # JSON の "gravity" で上書きする
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def series(data, name):
+    i = data["columns"].index(name)
+    return np.array([np.nan if fr["values"][i] is None else fr["values"][i] for fr in data["frames"]], dtype=float)
+
+
+def v3(a):
+    return np.array(a, dtype=float)
+
+
+def project(frame, p, view):
+    """床の上の重心の真下を原点に、横（前・上）か後ろ（右・上）の 2 次元へ。"""
+    com = v3(frame["com"])
+    origin = np.array([com[0], frame["floor"], com[2]])
+    d = v3(p) - origin
+    axis = v3(frame["forward"]) if view == "side" else -v3(frame["left"])
+    return np.array([float(np.dot(d, axis)), float(d[1])])
+
+
+def direction(frame, v, view):
+    axis = v3(frame["forward"]) if view == "side" else -v3(frame["left"])
+    return np.array([float(np.dot(v3(v), axis)), float(v3(v)[1])])
+
+
+def draw_body(ax, frame, view):
+    pts = frame["points"]
+
+    def line(names, color, lw=2.0):
+        xy = [project(frame, pts[n], view) for n in names if n in pts]
+        if len(xy) >= 2:
+            xy = np.array(xy)
+            ax.plot(xy[:, 0], xy[:, 1], color=color, lw=lw, solid_capstyle="round")
+
+    line(["head", "chest", "pelvis"], "#444444", 3.0)
+    line(["shoulderL", "handL"], "#7aa6d8", 1.5)
+    line(["shoulderR", "handR"], "#d88a7a", 1.5)
+    line(["pelvis", "hipL", "kneeL", "ankleL", "heelL", "toeL", "ankleL"], "#2f6fb5")
+    line(["pelvis", "hipR", "kneeR", "ankleR", "heelR", "toeR", "ankleR"], "#b5452f")
+
+
+def draw_forces(ax, frame, view):
+    w = frame["weight"]
+    com = project(frame, frame["com"], view)
+    # 支えの幅（凸包を軸へ写した範囲）
+    hull = frame["hull"]
+    if hull:
+        xs = [project(frame, [h[0], frame["floor"], h[1]], view)[0] for h in hull]
+        ax.plot([min(xs), max(xs)], [0, 0], color="#999999", lw=7, alpha=0.6, solid_capstyle="butt")
+    ax.axhline(0, color="#cccccc", lw=0.8)
+    # 重力と動きを合わせた向き g − a の線（重心から床まで）
+    g = np.array([0.0, -GRAVITY, 0.0])
+    ga = g - v3(frame["accel"])
+    d = direction(frame, ga, view)
+    if d[1] < -1e-3:
+        s = -com[1] / d[1]
+        hit = com + d * s
+        ax.plot([com[0], hit[0]], [com[1], hit[1]], ls="--", color="#888888", lw=1)
+    # 床の力（足ごと、圧力中心から）
+    for key, cop_key, color in (("footL", "copL", "#2f6fb5"), ("footR", "copR", "#b5452f")):
+        if frame.get(cop_key):
+            c = project(frame, frame[cop_key], view)
+            f = direction(frame, frame[key], view) / w * ARROW_PER_WEIGHT
+            if np.hypot(*f) > 0.01:
+                ax.annotate("", xy=c + f, xytext=c, arrowprops=dict(arrowstyle="->", color=color, lw=1.5))
+    if frame.get("cop"):
+        c = project(frame, frame["cop"], view)
+        f = direction(frame, frame["ground"], view) / w * ARROW_PER_WEIGHT
+        ax.annotate("", xy=c + f, xytext=c, arrowprops=dict(arrowstyle="-|>", color="black", lw=2))
+        ax.plot(*c, marker="^", color="black", ms=8)
+    if frame.get("cmp"):
+        ax.plot(*project(frame, frame["cmp"], view), marker="D", color="#e0a000", ms=6)
+    if frame.get("neededPoint"):
+        ax.plot(*project(frame, frame["neededPoint"], view), marker="x", color="#e05000", ms=10, mew=2.5)
+    if frame.get("capture"):
+        ax.plot(*project(frame, frame["capture"], view), marker="o", mfc="none", color="#1a9a3a", ms=9, mew=2)
+    # 外から足す力（重心から）
+    f = direction(frame, frame["ghost"], view) / w * ARROW_PER_WEIGHT
+    if np.hypot(*f) > 0.01:
+        ax.annotate("", xy=com + f, xytext=com, arrowprops=dict(arrowstyle="-|>", color="#8a2be2", lw=2.5))
+    ax.plot(*com, marker="o", color="black", ms=7)
+
+
+def pick_times(data, extra):
+    frames = data["frames"]
+    t = np.array([fr["t"] for fr in frames])
+    chosen = list(extra)
+    start = t[0] + min(0.5, 0.25 * (t[-1] - t[0]))
+    mask = t >= start
+    if not mask.any():
+        mask = np.ones_like(t, dtype=bool)
+    for name in ("neededOutsideCm", "ghostTipCm", "captureOutsideCm"):
+        s = series(data, name)
+        s = np.where(mask, s, np.nan)
+        if np.isfinite(s).any():
+            chosen.append(float(t[int(np.nanargmax(s))]))
+    if "pushAt" in data:
+        chosen += [data["pushAt"] + 0.05, data["pushAt"] + 0.3]
+    while len(chosen) < 4 and len(t[mask]) > 0:
+        chosen.append(float(t[mask][len(t[mask]) * len(chosen) // 4]))
+    unique = []
+    for c in chosen:
+        if all(abs(c - u) > 0.02 for u in unique):
+            unique.append(c)
+    return sorted(unique[:5])
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    extra = []
+    if "--times" in sys.argv:
+        extra = [float(x) for x in sys.argv[sys.argv.index("--times") + 1].split(",")]
+        args = [a for a in args if a != sys.argv[sys.argv.index("--times") + 1]]
+    path = args[0]
+    out = args[1] if len(args) > 1 else path.replace(".balance.json", "") + ".balance.png"
+    data = load(path)
+    global GRAVITY
+    GRAVITY = data.get("gravity", GRAVITY)
+    # 床の無い歩（落ちている間）は力の図を描かない（時系列は描く）
+    for fr in data["frames"]:
+        if fr["floor"] is None:
+            fr["floor"] = float("nan")
+    frames = data["frames"]
+    if not frames:
+        sys.exit("歩がありません")
+    t = np.array([fr["t"] for fr in frames])
+    times = pick_times(data, extra)
+
+    fig = plt.figure(figsize=(16, 15))
+    grid = fig.add_gridspec(6, len(times), height_ratios=[1, 1, 1, 1, 1.6, 1.6], hspace=0.45, wspace=0.25)
+
+    def mark(ax):
+        for x in times:
+            ax.axvline(x, color="#dddddd", lw=1, zorder=0)
+        if "pushAt" in data:
+            ax.axvline(data["pushAt"], color="#ff9999", lw=1.5, zorder=0)
+        ax.grid(alpha=0.25)
+
+    ax = fig.add_subplot(grid[0, :])
+    ax.plot(t, series(data, "footL") * 100, label="左足", color="#2f6fb5")
+    ax.plot(t, series(data, "footR") * 100, label="右足", color="#b5452f")
+    ax.plot(t, series(data, "otherGround") * 100, label="足以外の床", color="#777777")
+    ax.plot(t, series(data, "ghostLift") * 100, label="外から足す上向き", color="#8a2be2", lw=2)
+    ax.plot(t, series(data, "legsCarry") * 100, label="脚が上体を支えた分（上体の重さに対して）", color="#1a9a3a", ls="--")
+    ax.set_ylabel("体重に対する %")
+    ax.set_title("誰が体重を支えたか")
+    ax.legend(loc="upper right", fontsize=8, ncol=5)
+    mark(ax)
+
+    ax = fig.add_subplot(grid[1, :])
+    ax.plot(t, series(data, "neededOutsideCm"), label="要る作用点のはみ出し（+ = 足の外）", color="#e05000", lw=2)
+    ax.plot(t, series(data, "captureOutsideCm"), label="捕捉点のはみ出し", color="#1a9a3a")
+    ax.plot(t, series(data, "copCmpCm"), label="圧力中心と CMP のずれ", color="#e0a000", alpha=0.7)
+    ax.plot(t, series(data, "ghostTipCm"), label="外から足す倒す回り（W で割った長さ）", color="#8a2be2", alpha=0.8)
+    ax.axhline(0, color="black", lw=0.8)
+    ax.set_ylim(-30, 60)
+    ax.set_ylabel("cm")
+    ax.set_title("床だけで今の動きを出せるか")
+    ax.legend(loc="upper right", fontsize=8, ncol=2)
+    mark(ax)
+
+    ax = fig.add_subplot(grid[2, :])
+    totals = {}
+    for fr in frames:
+        for s in fr["sources"]:
+            totals[s["name"]] = totals.get(s["name"], 0.0) + abs(s["force"][1]) / fr["weight"] + np.hypot(s["force"][0], s["force"][2]) / fr["weight"]
+    top = [k for k, _ in sorted(totals.items(), key=lambda kv: -kv[1])[:6]]
+    for name in top:
+        up = []
+        side = []
+        for fr in frames:
+            s = next((s for s in fr["sources"] if s["name"] == name), None)
+            up.append(np.nan if s is None else s["force"][1] / fr["weight"] * 100)
+            side.append(np.nan if s is None else np.dot(s["force"], fr["forward"]) / fr["weight"] * 100)
+        line, = ax.plot(t, up, label=f"{name} 上")
+        ax.plot(t, side, ls=":", color=line.get_color(), label=f"{name} 前")
+    ax.set_ylabel("体重に対する %")
+    ax.set_ylim(-60, 140)  # 当たりの瞬間は体重の数倍になるので切る（数は CSV と要約で読む）
+    ax.set_title("外から足す力の出どころ（実線 = 上、点線 = 前。(Disturbance) は当たりの代わり）")
+    ax.legend(loc="upper right", fontsize=7, ncol=3)
+    mark(ax)
+
+    ax = fig.add_subplot(grid[3, :])
+    for joint, ls in (("ankle", ":"), ("knee", "-"), ("hip", "--")):
+        for side, color in (("L", "#2f6fb5"), ("R", "#b5452f")):
+            name = f"{joint}{side}PitchCm"
+            if name in data["columns"]:
+                ax.plot(t, series(data, name), ls=ls, color=color, label=f"{joint} {side}")
+    ax.axhline(0, color="black", lw=0.8)
+    ax.set_ylabel("cm（モーメント / W）")
+    ax.set_title("脚の関節が足の側へ伝えた、前へ倒す向きのモーメント")
+    ax.legend(loc="upper right", fontsize=8, ncol=6)
+    ax.set_xlabel("時刻 [s]")
+    mark(ax)
+
+    for col, when in enumerate(times):
+        drawable = [fr for fr in frames if np.isfinite(fr["floor"])] or frames
+        frame = min(drawable, key=lambda fr: abs(fr["t"] - when))
+        for row, view in ((4, "side"), (5, "front")):
+            ax = fig.add_subplot(grid[row, col])
+            draw_body(ax, frame, view)
+            draw_forces(ax, frame, view)
+            ax.set_aspect("equal")
+            ax.set_xlim(-0.9, 0.9)
+            ax.set_ylim(-0.1, 2.0)
+            ax.tick_params(labelsize=7)
+            if row == 4:
+                ax.set_title(f"t = {frame['t']:.2f} s 横（右が前）", fontsize=9)
+                vals = dict(zip(data["columns"], frame["values"]))
+
+                def fmt(name, scale=1.0, unit=""):
+                    v = vals.get(name)
+                    return "—" if v is None else f"{v * scale:.0f}{unit}"
+
+                ax.text(0.02, 0.98,
+                        f"床 {fmt('ground', 100, '%')} 外 {fmt('ghostLift', 100, '%')}\n"
+                        f"要る点 {fmt('neededOutsideCm', 1, 'cm')} 捕捉 {fmt('captureOutsideCm', 1, 'cm')}\n"
+                        f"外の回り {fmt('ghostTipCm', 1, 'cm')}",
+                        transform=ax.transAxes, fontsize=7, va="top", family=plt.rcParams["font.family"])
+            else:
+                ax.set_title("後ろから（右が右）", fontsize=9)
+
+    fig.suptitle(data["title"].split("\n")[0] + "\n黒▲ 圧力中心と床の力 ／ × 要る作用点 ／ ◆ CMP ／ 緑○ 捕捉点 ／ 紫 外から足す力 ／ 破線 g−a ／ 灰の帯 支えの幅", fontsize=11)
+    fig.savefig(out, dpi=80)
+    print(out)
+
+
+if __name__ == "__main__":
+    main()

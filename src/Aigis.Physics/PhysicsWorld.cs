@@ -68,6 +68,12 @@ public sealed partial class PhysicsWorld : IDisposable
     /// <summary>Contact pairs refused since construction because a body was at <see cref="ContactPairsPerBody"/>.</summary>
     public long ContactPairsRefused => _contactPairBudget.Refused;
 
+    /// <summary>
+    /// Debugging record of momentum changes made from outside the solver (applied impulses, velocity overwrites, drag), or
+    /// null (the default) to record nothing. Read-only with respect to the simulation: attaching one never changes a result.
+    /// </summary>
+    public ImpulseLog? ImpulseLog { get; set; }
+
     /// <summary>Number of fixed steps advanced since construction.</summary>
     public int StepCount { get; private set; }
 
@@ -904,9 +910,12 @@ public sealed partial class PhysicsWorld : IDisposable
             // frame does not change an angular velocity at all. Subtracting anything here would be
             // wrong rather than merely unnecessary.
             var linear = 1f / (1f + (linearDamping * dt));
+            var before = body.Velocity;
             body.Velocity.Linear = damping.FrameVelocity
                 + ((body.Velocity.Linear - damping.FrameVelocity) * linear);
             body.Velocity.Angular *= 1f / (1f + (angularDamping * dt));
+            ImpulseLog?.Add(handle.Value, (body.Velocity.Linear - before.Linear) * mass,
+                WorldInertiaTimes(body, body.Velocity.Angular - before.Angular), Physics.ImpulseLog.DampingSource, StepCount);
         }
     }
 

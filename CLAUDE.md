@@ -132,6 +132,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | `docs/ORGS.md` | 3 団体（WVC・VFC・IVF）の決まり・出場の条件・階級と計量・王座とランキングの比べと、記録（`Orgs/standings/`）・道具（`weighin`・`rankings`・`title`）。IVF = 階級制のボクシング団体（3 ノックダウン制） |
 | `docs/MEDIA.md` | 動画・リプレイの保管（`media/<世代>/`、git の外）の索引と、世代の区切り方 |
 | `docs/EXCITEMENT.md` | 試合の面白さの測り方: 見どころ（打ち合い・紙一重・カウンター・ダウン・骨折…の物理の定義）・観客の見込みの驚きとはらはら（ドラマ）・慣れのある興奮の曲線（緩急）・テストの床 |
+| `docs/BALANCE_LEDGER.md` | 釣り合いの帳簿（`balance`）: 重心の動きを床（足ごと）・外から足す近道（出どころの名前つき）・当たりに分け、要る作用点と支え・脚の関節のモーメントで、立つ・歩く体の力学のどこを直すかを決める |
 | `docs/MOTION_WORDS.md` | 動きのたとえ（万歳・腰から折る・U 字・軌道面・鉄棒をくぐる…）と測れる量の辞書。motioncard の言葉の説明と同じ定義 |
 | `docs/ROSTER_REPORT.md` | 名簿の総当たり（組ごとの勝率と区間）・技ごとの間合いとダメージ・得意 / 不得意の距離を測り、ゲームの画像入りのレポート（Data 型の Artifact）にする手順・定義・考察の書き方（道具は `tools/roster-report/`） |
 
@@ -169,6 +170,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | ドリル | `attacklab`・`finishlab`・`karatelab`・`drill`・`basics`・`formlab`・`guardlab`（引数は docs/TOOLS.md） |
 | 試合の動画 | `... video --red champion --blue swarmer --seconds 40 --out docs/video/<名前>.mp4`（ffmpeg が要る） |
 | 動きを 1 枚で見る・おかしな瞬間を探す | `... motioncard --scene jab\|sword --form kesa\|kick\|claw\|bout --out media_tmp/motion/<名前>`・`... motionaudit --replay x.mrrep`（3 面の残像と軌跡・時系列・動きの言葉 `docs/MOTION_WORDS.md`・引っかかり / 隙間 / 滑り / 震えの一覧。`docs/plans/MOTION_TOOLS_PLAN.md`） |
+| 立つ・歩く体の力の釣り合い（誰が体重を持つか・足だけで出せる動きか・関節のモーメント） | `... balance --scene stand\|walk\|push\|bout --out media_tmp/balance/<名前>`、絵は `py -3 tools/balancecard.py media_tmp/balance/<名前>.balance.json`（`docs/BALANCE_LEDGER.md`） |
 | 動きの並べ比べ・人の幅 | `... motioncard --scene sword --char jin --form shomen --tune textbook\|trained --card no --out media_tmp/motion/<名前>` を 2〜3 本撮って `py -3 tools/motioncard.py --compare a.motion.json,b.motion.json --labels 教科書,教育`。人の幅は `... motionhuman`。動画（`video`・`imitate`）の左下に撮った物（コマンド・種・版）が焼き込まれる |
 | 動画を 1 枚で見る | `py -3 tools/sheet.py docs/video/<名前>.mp4 --count 12`（`<名前>.sheet.png`。区間は `--from/--to`、決まった時刻は `--times`） |
 
