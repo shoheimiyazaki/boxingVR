@@ -33,10 +33,11 @@ public sealed class KickContactTests
 
     private static float ApproachOf(KickTechnique kind) => KickSpec.Of(kind).Standoff;
 
-    internal static KickResult Run(KickTechnique kind, Hand side = Hand.Right, float durationScale = 1f, float closeIn = 0f, FighterTuning? tuning = null)
+    internal static KickResult Run(KickTechnique kind, Hand side = Hand.Right, float durationScale = 1f, float closeIn = 0f, FighterTuning? tuning = null,
+        VoxelModel voxelModel = VoxelModel.Full)
     {
         // 蹴られる側は立って構えるだけ。蹴る側（赤）は台本の指令で歩いて詰め、止まって蹴る。
-        using var game = new BoxingGame(tuning, seed: 3, corners: new BoxingCorners("still", _ => new StandGuard()));
+        using var game = new BoxingGame(tuning, seed: 3, corners: new BoxingCorners("still", _ => new StandGuard()), voxelModel: voxelModel);
         var attacker = game.Player;
         var victim = game.Cpu;
         for (var i = 0; i < 2417; i++)

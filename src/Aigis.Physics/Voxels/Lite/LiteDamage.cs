@@ -35,6 +35,23 @@ public static class LiteDamage
         return health;
     }
 
+    /// <summary>Apply health changes to a live grid so they follow cells through splits and shifts.</summary>
+    public static void ApplyPersistent(VoxelGrid grid, int bodyId, IReadOnlyList<LiteDamageEvent> events, ICollection<RemovedVoxel> removed)
+    {
+        Validate(grid, bodyId, events, removed, LiteHealth.Empty);
+        foreach (var damage in events)
+        {
+            if (damage.HealthRaw == 0)
+            {
+                grid.Break(damage.CellIndex, removed);
+            }
+            else
+            {
+                grid.SetFixedHealth(damage.CellIndex, damage.HealthRaw);
+            }
+        }
+    }
+
     private static void Validate(VoxelGrid grid, int bodyId, IReadOnlyList<LiteDamageEvent> events,
         ICollection<RemovedVoxel> removed, LiteHealth? health)
     {

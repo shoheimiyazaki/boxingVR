@@ -42,7 +42,7 @@ public sealed class ReplayRecorder : IDisposable
         // determinism-ok: the recording date is header metadata only; replay never reads it into the match.
         ReplayFile.WriteHeader(_writer, new ReplayHeader(game.Seed, JsonSerializer.Serialize(game.Tuning), host, AppVersion, DateTime.UtcNow,
             game.CpuName, game.CpuStyleJson ?? "", game.CpuStyleJson is null && game.InitialCorners.RedBotStyle is null ? 0 : Bots.BoxerBot.LogicVersion,
-            MatchSettings: ReplayMatchSettings.From(game.InitialCorners, game.Rules)));
+            MatchSettings: ReplayMatchSettings.From(game.InitialCorners, game.Rules, game.VoxelModel)));
         _writer.Flush();
     }
 

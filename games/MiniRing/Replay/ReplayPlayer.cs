@@ -18,7 +18,8 @@ public sealed class ReplayPlayer : IDisposable
     {
         ArgumentNullException.ThrowIfNull(data);
         _data = data;
-        Game = new BoxingGame(data.Header.Tuning, data.Header.Seed, data.Header.Corners, data.Header.MatchSettings?.Rules);
+        var model = data.Header.VoxelModel;
+        Game = new BoxingGame(data.Header.Tuning, data.Header.Seed, data.Header.Corners, data.Header.MatchSettings?.Rules, voxelModel: model);
     }
 
     public BoxingGame Game { get; }

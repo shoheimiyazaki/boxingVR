@@ -42,9 +42,10 @@ public sealed class ElbowContactTests
     /// <summary>
     /// 立って構えるだけの相手へ、止まったまま台本の指令で肘を打つ。<paramref name="distanceScale"/> は胸と胸の距離（その肘の Standoff の倍率）。
     /// </summary>
-    internal static ElbowResult Run(ElbowTechnique kind, Hand side = Hand.Right, float durationScale = 1f, float distanceScale = 1f)
+    internal static ElbowResult Run(ElbowTechnique kind, Hand side = Hand.Right, float durationScale = 1f, float distanceScale = 1f,
+        VoxelModel voxelModel = VoxelModel.Full)
     {
-        using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("still", _ => new StandGuard()));
+        using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("still", _ => new StandGuard()), voxelModel: voxelModel);
         var attacker = game.Player;
         var victim = game.Cpu;
         var spec = ElbowSpec.Of(kind);
@@ -120,9 +121,11 @@ public sealed class ElbowContactTests
         $"{name}: zones [{r.Zones}] d0 {r.StartDistance:F2}, hits {r.Hits}, speed {r.MaxSpeed:F2} m/s, mass {r.MaxMass:F2} kg, energy {r.MaxEnergy:F3} J (sum {r.TotalEnergy:F3}), victim cells lost {r.VictimCellsLost}, elbow top speed {r.MaxElbowSpeed:F2} m/s, closest to aim {r.MinElbowToAim:F3} m");
 
     /// <summary>同じ台本の枠で、右のストレートを打つ（肘との比較の基準）。</summary>
-    internal static ElbowResult RunPunch(Technique technique, float standoff, float duration)
+    internal static ElbowResult RunPunch(Technique technique, float standoff, float duration,
+        VoxelModel voxelModel = VoxelModel.Full, bool voxelGloves = true)
     {
-        using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("still", _ => new StandGuard()));
+        using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("still", _ => new StandGuard(), VoxelGloves: voxelGloves),
+            voxelModel: voxelModel);
         var attacker = game.Player;
         var victim = game.Cpu;
         for (var i = 0; i < 2417; i++)

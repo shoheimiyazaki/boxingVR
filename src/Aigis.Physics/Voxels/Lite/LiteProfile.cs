@@ -40,9 +40,31 @@ public sealed class LiteProfile
 
     public int Axis => _layout.Axis;
     public IReadOnlyList<LiteSlice> Slices { get; }
+
+    public int DirectionFor(FixVec3 local)
+    {
+        var u = Axis == 0 ? local.Y.Raw : local.X.Raw;
+        var v = Axis == 2 ? local.Y.Raw : local.Z.Raw;
+        var best = long.MinValue;
+        var index = 0;
+        for (var i = 0; i < Directions.Length; i++)
+        {
+            var (a, b) = Directions[i];
+            var dot = (long)u * a + (long)v * b;
+            if (dot > best)
+            {
+                best = dot;
+                index = i;
+            }
+        }
+
+        return index;
+    }
     internal bool IsCurrent(VoxelGrid grid) => ReferenceEquals(_grid, grid) && _changeCount == grid.ChangeCount;
     internal bool CanSplit(int layer, bool takeHigh) => takeHigh
         ? layer >= 0 && layer < _layout.Layers - 1 : layer > 0 && layer < _layout.Layers;
+
+    internal Fix LayerCenter(int layer) => new((int)((2L * layer + 1 - _layout.Layers) * _layout.AxialStep / 2));
 
     internal Fix FrontDepth(int direction)
     {

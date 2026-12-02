@@ -17,7 +17,13 @@ public sealed class LiteHealth
     {
         ArgumentNullException.ThrowIfNull(grid);
         var material = grid.MaterialAt(index);
-        return material == 0 ? 0 : _wounds.TryGetValue(index, out var health) ? health
+        if (material == 0)
+        {
+            return 0;
+        }
+
+        return _wounds.TryGetValue(index, out var health) ? health
+            : grid.FixedHealthAt(index) is > 0 and var saved ? saved
             : int.Max(1, Fix.FromSingle(grid.Palette[material].Toughness).Raw);
     }
 

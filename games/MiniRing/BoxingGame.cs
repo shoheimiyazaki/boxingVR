@@ -224,8 +224,16 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <param name="corners">両コーナーの操作元。</param>
     /// <param name="rules">テレビ中継の試合の決まり（<see cref="MatchRules"/>）。null なら従来どおり。</param>
     /// <param name="mood">会場の雰囲気（照明と画面の仕上げ。描画だけで試合に響かない）。null なら今の明るい部屋。</param>
-    public BoxingGame(FighterTuning? tuning = null, int seed = 1, BoxingCorners? corners = null, MatchRules? rules = null, ArenaMood? mood = null)
+    /// <param name="voxelModel">接触モデル。null ならホスト指定、指定がなければ Full。</param>
+    public BoxingGame(FighterTuning? tuning = null, int seed = 1, BoxingCorners? corners = null, MatchRules? rules = null,
+        ArenaMood? mood = null, VoxelModel? voxelModel = null)
     {
+        VoxelModel = voxelModel ?? VoxelModelSelection.Current;
+        if (!Enum.IsDefined(VoxelModel))
+        {
+            throw new ArgumentOutOfRangeException(nameof(voxelModel));
+        }
+
         if (rules is not null && (!float.IsFinite(rules.ConcussionSpinScale) || rules.ConcussionSpinScale <= 0f
             || !float.IsFinite(rules.LimbBendStrengthScale) || rules.LimbBendStrengthScale <= 0f))
         {
@@ -634,15 +642,25 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var canvasStart = StepProfile.Begin();
         DetectCanvasImpacts(dt);
         StepProfile.End(StepProfile.Slot.CanvasImpacts, canvasStart);
-        var hitsStart = StepProfile.Begin();
-        DetectHits();
-        StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
-        ResolveWeapons();
-        SplitDisconnectedWeapons();
-        ResolveKicks();
-        var elbowStart = StepProfile.Begin();
-        ResolveElbows();
-        StepProfile.End(StepProfile.Slot.Elbows, elbowStart);
+        if (VoxelModel == VoxelModel.Lite)
+        {
+            var liteStart = StepProfile.Begin();
+            ResolveLiteContacts();
+            StepProfile.End(StepProfile.Slot.Weapons, liteStart);
+            SplitDisconnectedWeapons();
+        }
+        else
+        {
+            var hitsStart = StepProfile.Begin();
+            DetectHits();
+            StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
+            ResolveWeapons();
+            SplitDisconnectedWeapons();
+            ResolveKicks();
+            var elbowStart = StepProfile.Begin();
+            ResolveElbows();
+            StepProfile.End(StepProfile.Slot.Elbows, elbowStart);
+        }
         var splitStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {
@@ -2388,6 +2406,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
     private static string Percent(float value) => (value * 100f).ToString("0", CultureInfo.InvariantCulture) + "%";
 
+    public VoxelModel VoxelModel { get; }
+
     /// <summary>
     /// 試合の状態のチェックサム（FNV-1a 64）: 全剛体の位置・姿勢・速度、両者の受けたダメージ、勝敗。
     /// リプレイが記録と同じ動きをしているかを、ビット単位で照合するのに使う。
@@ -2395,9 +2415,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public ulong StateChecksum()
     {
         var hash = 14695981039346656037UL;
-        void Add(float value)
+        void Add(float value) => AddBits(BitConverter.SingleToInt32Bits(value));
+
+        void AddBits(int value)
         {
-            var bits = (uint)BitConverter.SingleToInt32Bits(value);
+            var bits = (uint)value;
             for (var i = 0; i < 4; i++)
             {
                 hash = (hash ^ ((bits >> (8 * i)) & 0xFF)) * 1099511628211UL;
@@ -2449,6 +2471,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         Add(PlayerWins);
         Add(CpuWins);
         Add(_round);
+        if (VoxelModel == VoxelModel.Lite)
+        {
+            AddLiteChecksum(AddBits);
+        }
+
         return hash;
     }
 

@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+using Aigis.Physics.Voxels.Lite;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -18,18 +21,29 @@ public sealed record ReplayMatchSettings(
     MatchRules? Rules, bool ExternalBlue = false, string? RedBotStyleJson = null, bool UseWeaponBots = false,
     FaceLook? PlayerLook = null, FaceLook? CpuLook = null, string? PlayerLabel = null, string? CpuLabel = null, bool Referee = true,
     string? PlayerStyleJson = null, string? PlayerWeaponStyleJson = null, string? CpuWeaponStyleJson = null, float SettleSeconds = 0f,
-    FaceSpec? PlayerFaceSpec = null, FaceSpec? CpuFaceSpec = null, IReadOnlyList<ReplayEntrant>? Others = null, bool BreakActions = true, IReadOnlyList<int>? Teams = null)
+    FaceSpec? PlayerFaceSpec = null, FaceSpec? CpuFaceSpec = null, IReadOnlyList<ReplayEntrant>? Others = null, bool BreakActions = true, IReadOnlyList<int>? Teams = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] VoxelModel? Model = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? LiteVersion = null)
 {
     /// <summary>記録できるバトルロイヤルの追加の席の上限（壊れた記録で何百人も作らない）。</summary>
     public const int MaxOthers = 14;
 
-    public static ReplayMatchSettings From(BoxingCorners corners, MatchRules? rules) => new(
+    public static ReplayMatchSettings From(BoxingCorners corners, MatchRules? rules, VoxelModel model = VoxelModel.Full) => new(
         corners.CpuWeapon, corners.PlayerWeapon, corners.CpuTwoHanded, corners.PlayerTwoHanded,
         corners.VoxelGloves, corners.PlayerWear, corners.CpuWear, corners.PlayerName, corners.Ring,
         corners.PlayerBody, corners.CpuBody, corners.PlayerFace, corners.CpuFace, rules, corners.ExternalBlue, corners.RedBotStyle?.ToJson(), corners.UseWeaponBots,
         corners.PlayerLook, corners.CpuLook, corners.PlayerLabel, corners.CpuLabel, corners.Referee, corners.PlayerStyle?.ToJson(),
         corners.PlayerWeaponStyle?.ToJson(), corners.CpuWeaponStyle?.ToJson(), corners.SettleSeconds, corners.PlayerFaceSpec, corners.CpuFaceSpec,
-        corners.Others is { Count: > 0 } others ? [.. others.Select(ReplayEntrant.From)] : null, corners.BreakActions, corners.Teams);
+        corners.Others is { Count: > 0 } others ? [.. others.Select(ReplayEntrant.From)] : null, corners.BreakActions, corners.Teams,
+        model, model == VoxelModel.Lite ? LiteVoxel.Version : null);
+
+    internal VoxelModel ResolveModel() => (Model, LiteVersion) switch
+    {
+        (null or VoxelModel.Full, null) => VoxelModel.Full,
+        (VoxelModel.Lite, LiteVoxel.Version) => VoxelModel.Lite,
+        (VoxelModel.Lite, _) => throw new InvalidDataException($"Replay Lite version {LiteVersion?.ToString(CultureInfo.InvariantCulture) ?? "(missing)"} is incompatible with v{LiteVoxel.Version}."),
+        _ => throw new InvalidDataException("Invalid voxel model in replay settings."),
+    };
 
     /// <summary>画面の名前の検証: あるなら空でなく、32 文字まで、制御文字なし（壊れた記録を画面に出さない）。</summary>
     private static void ValidateLabel(string? label, string field)

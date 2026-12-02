@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Foundation.Fixed;
 
 namespace Aigis.Foundation.Voxels;
 
@@ -129,6 +130,7 @@ public sealed class VoxelGrid
 {
     private readonly byte[] _cells;
     private readonly float[] _health;
+    private Dictionary<int, int>? _fixedHealth;
     private readonly bool[] _surface;
     private readonly float[] _stain;
     private readonly int[] _remaining;
@@ -307,6 +309,7 @@ public sealed class VoxelGrid
         LogChange(index);
         _cells[index] = state.Material;
         _health[index] = state.Material == 0 ? 0f : state.Health;
+        _fixedHealth?.Remove(index);
         _surface[index] = state.Surface;
         _stain[index] = state.Stain;
         if (state.Material != 0)
@@ -403,6 +406,7 @@ public sealed class VoxelGrid
             _initial[next]++;
             _cells[i] = next;
             _health[i] = Palette[next].Toughness;
+            _fixedHealth?.Remove(i);
         }
 
         LogBulkChange();
@@ -519,7 +523,36 @@ public sealed class VoxelGrid
     public byte MaterialAt(int index) => _cells[index];
 
     /// <summary>Remaining tissue health in a cell (zero after removal).</summary>
-    public float HealthAt(int index) => _health[index];
+    public float HealthAt(int index) => FixedHealthAt(index) is > 0 and var saved
+        ? MathF.Min(new Fix(saved).ToSingle(), _health[index]) : _health[index];
+
+    /// <summary>Q16.16 partial health. Zero means the cell uses its default health.</summary>
+    public int FixedHealthAt(int index) => _fixedHealth?.GetValueOrDefault(index) ?? 0;
+    public bool HasFixedHealth => _fixedHealth is { Count: > 0 };
+
+    public void SetFixedHealth(int index, int health)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(health);
+        if (FixedHealthAt(index) == health)
+        {
+            return;
+        }
+
+        if (health == 0)
+        {
+            _fixedHealth?.Remove(index);
+            Version++;
+            return;
+        }
+
+        if (_cells[index] == 0)
+        {
+            throw new ArgumentException("Partial health needs an occupied cell.", nameof(index));
+        }
+
+        (_fixedHealth ??= [])[index] = health;
+        Version++;
+    }
 
     /// <summary>
     /// Breaks one filled cell away whole (crushed or cut by a contact, not worn down like <see cref="Carve"/>), adds it to
@@ -776,6 +809,7 @@ public sealed class VoxelGrid
                     var m = _cells[i];
                     piece._cells[j] = m;
                     piece._health[j] = _health[i];
+                    piece.SetFixedHealth(j, FixedHealthAt(i));
                     piece._surface[j] = _surface[i];
                     piece._stain[j] = _stain[i];
                     piece._remaining[m] += m == 0 ? 0 : 1;
@@ -942,6 +976,7 @@ public sealed class VoxelGrid
             var m = _cells[i];
             piece._cells[j] = m;
             piece._health[j] = _health[i];
+            piece.SetFixedHealth(j, FixedHealthAt(i));
             piece._surface[j] = _surface[i];
             piece._stain[j] = _stain[i];
             piece._remaining[m]++;
@@ -1052,7 +1087,8 @@ public sealed class VoxelGrid
         }
 
         var toughness = material == 0 ? 0f : Palette[material].Toughness;
-        if (_cells[index] == material && _surface[index] == originalSurface && _stain[index] == 0f && _health[index] >= toughness)
+        if (_cells[index] == material && _surface[index] == originalSurface && _stain[index] == 0f && _health[index] >= toughness
+            && FixedHealthAt(index) == 0)
         {
             return false;
         }
@@ -1069,6 +1105,7 @@ public sealed class VoxelGrid
         LogChange(index);
         _cells[index] = material;
         _health[index] = toughness;
+        _fixedHealth?.Remove(index);
         _surface[index] = material != 0 && originalSurface;
         _stain[index] = 0f;
         if (material != 0)
@@ -1125,6 +1162,10 @@ public sealed class VoxelGrid
         LogChange(from);
         _cells[to] = _cells[from];
         _health[to] = _health[from];
+        if (_fixedHealth?.Remove(from, out var fixedHealth) == true)
+        {
+            _fixedHealth[to] = fixedHealth;
+        }
         _surface[to] = _surface[from];
         _stain[to] = _stain[from];
         _cells[from] = 0;
@@ -1183,6 +1224,7 @@ public sealed class VoxelGrid
         _remaining[_cells[i]]--;
         _cells[i] = 0;
         _health[i] = 0f;
+        _fixedHealth?.Remove(i);
         _surface[i] = false;
         _stain[i] = 0f;
     }

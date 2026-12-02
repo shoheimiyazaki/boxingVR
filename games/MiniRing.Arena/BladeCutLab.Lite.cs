@@ -16,7 +16,7 @@ internal static partial class BladeCutLab
             throw new ArgumentException("Lite study uses one finite-energy impact.", nameof(c));
         }
 
-        var stage = Prepare(c);
+        var stage = Prepare(c, model: VoxelModel.Full);
         using var game = stage.Game;
         var aim = stage.Aim;
         var weapon = stage.Weapon.Body;

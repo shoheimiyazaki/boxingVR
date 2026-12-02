@@ -23,6 +23,7 @@ public sealed record ReplayHeader(int Seed, string TuningJson, string Host, stri
     }
 
     public FighterTuning Tuning => JsonSerializer.Deserialize<FighterTuning>(TuningJson) ?? FighterTuning.Default;
+    public VoxelModel VoxelModel => MatchSettings?.ResolveModel() ?? VoxelModel.Full;
 }
 
 /// <summary>1 ステップ分の記録: ホストが <see cref="BoxingGame.Step"/> に渡した入力と時間刻み。</summary>
@@ -46,6 +47,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 ///                | v5: 左右の手形 int32 | 左右の脚指令（有無、目標、膝目標・向きの有無と値、Spring）
 ///   0x02 Checksum: int32 step（そのステップを終えた直後）| uint64 BoxingGame.StateChecksum()
 /// </code>
+/// 版 16: matchSettings に接触モデルと Lite の版を記録する。版 15 までの試合は Full。
 /// 版 15: 見出しの最後（matchSettings の後）に int32 material（材料の版、L1: <see cref="Materials.MaterialTable.Version"/>）。physics の欄は体の版（L2〜L3: <see cref="Fighter.BodyVersion"/>）。
 /// 版 14 までの記録は材料の版 1 として読む（分ける前の表と同じ値。体の版が合えば再生できる）。
 /// 版 14: 脚指令の最後に足の点（int32。<see cref="LegCommand.Point"/>: 0 = 足首・1 = かかと。版 13 までの記録は足首）。
@@ -60,7 +62,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 15;
+    public const int Version = 16;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>
@@ -176,6 +178,12 @@ public static class ReplayFile
             }
             // 版 15 から材料の版（L1）を持つ。版 14 までの記録は材料の版を分ける前（体の版 ≤ 107）の表で記録したもので、その表は材料の版 1 と同じ値。
             recordedMaterial = version >= 15 ? reader.ReadInt32() : FirstMaterialVersion;
+            if (version < 16 && header.MatchSettings is ({ Model: not null } or { LiteVersion: not null }))
+            {
+                throw new InvalidDataException("Replay voxel model requires format version 16.");
+            }
+
+            _ = header.VoxelModel;
             if (header.CpuStyleJson.Length == 0 && header.CpuName != Bots.BotCatalog.Legacy)
             {
                 throw new InvalidDataException($"Replay CPU '{header.CpuName}' has no recorded style.");

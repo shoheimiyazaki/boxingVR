@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using MiniRing;
 using MiniRing.Arena;
 using MiniRing.Bots;
 
@@ -69,6 +70,9 @@ argv = argv.Length == 0 ? ["league"] : argv;
 var command = argv[0];
 try
 {
+    VoxelModelSelection.Take(ref argv);
+    argv = argv.Length == 0 ? ["league"] : argv;
+    command = argv[0];
     return command switch
     {
         "help" or "--help" or "-h" => Help(argv.Length > 1 ? argv[1] : null),
@@ -124,7 +128,7 @@ try
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
         "tunnel" => TunnelCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out", "passes", "hz", "sample")),
-        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series", "voxel-model")),
+        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
@@ -1946,17 +1950,7 @@ static int SelfCutCommand(Options o)
 static int BladeCutCommand(Options o)
 {
     var mode = o.Get("mode") ?? "study";
-    var lite = o.Get("voxel-model") switch
-    {
-        null or "full" => false,
-        "lite" => true,
-        _ => throw new ArgumentException("--voxel-model は full または lite を指定してください。"),
-    };
-    if (lite && mode is not ("study" or "one"))
-    {
-        throw new ArgumentException("bladecut の Lite 計測は --mode study または one に対応します。");
-    }
-
+    var lite = VoxelModelSelection.Current == VoxelModel.Lite;
     var parallel = o.Int("parallel", 4, min: 1);
     switch (mode)
     {
@@ -1977,7 +1971,7 @@ static int BladeCutCommand(Options o)
         case "edge":
         {
             var (markdown, csv) = BladeCutLab.EdgeStudy(parallel, Console.Out);
-            var output = o.Get("out") ?? "docs/arena/bladecut_edge.md";
+            var output = o.Get("out") ?? (lite ? "docs/arena/bladecut_edge_lite.md" : "docs/arena/bladecut_edge.md");
             File.WriteAllText(output, markdown);
             File.WriteAllText(o.Get("csv") ?? Path.ChangeExtension(output, ".csv"), csv);
             Console.WriteLine(output);
@@ -2005,7 +1999,11 @@ static int BladeCutCommand(Options o)
             var imposed = o.Get("imposed") != "off" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free;
             var drive = o.Float("drive", 0f, min: 0f);
             var cases = blades.SelectMany(w => speeds.Select(v => new BladeCutLab.Case(w, BladeCutLab.ParseTarget(o.Get("target") ?? "torso"), v, drive, 1f, o.Float("fromtip", 0.12f, min: 0f), imposed, o.Float("tilt", 0f)))).ToList();
-            var intervals = o.List("everys", ["1", "2"]).Select(int.Parse).ToList();
+            var intervals = o.List("everys", lite ? ["1"] : ["1", "2"]).Select(int.Parse).ToList();
+            if (lite && intervals.Any(i => i != 1))
+            {
+                throw new ArgumentException("Lite は毎歩解くため、--everys は 1 を指定してください。");
+            }
             var text = BladeCutPerf.Run(cases, intervals, o.Int("repeats", 5, min: 1), o.Get("series") == "on", Console.Out);
             Console.WriteLine(text);
             if (o.Get("out") is { } outPath)
@@ -2020,9 +2018,9 @@ static int BladeCutCommand(Options o)
         {
             var c = new BladeCutLab.Case(BladeCutLab.ParseBlade(o.Get("weapon") ?? "katana"), BladeCutLab.ParseTarget(o.Get("target") ?? "forearm"), o.Float("speed", 10f, min: 0.1f),
                 o.Float("drive", 0f, min: 0f), o.Float("mass", 1f, min: 0.01f), o.Float("fromtip", 0.12f, min: 0f), o.Get("imposed") == "on" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free, o.Float("tilt", 0f));
-            var row = lite ? BladeCutLab.RunLite(c) : mode == "film"
+            var row = mode == "film"
                 ? BladeCutLab.Film(c, o.Get("out") ?? "videos/bladecut.mp4", o.Float("slow", 20f, min: 1f))
-                : BladeCutLab.Run(c);
+                : lite ? BladeCutLab.RunLite(c) : BladeCutLab.Run(c);
             Console.WriteLine(BladeCutLab.Csv([row], lite));
             return 0;
         }

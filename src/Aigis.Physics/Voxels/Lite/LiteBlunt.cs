@@ -9,7 +9,8 @@ public sealed record LiteBluntResult(IReadOnlyList<LiteDamageEvent> Events, Lite
 public static class LiteBlunt
 {
     public static LiteBluntResult Resolve(VoxelGrid grid, LiteHealth health, LiteImpact impact, LiteCutBand band, LiteCutResult cut,
-        LiteProfile profile, LiteSupports? supports = null, Fix? stiffnessKiloNewtons = null)
+        LiteProfile profile, LiteSupports? supports = null, Fix? stiffnessKiloNewtons = null,
+        (int Low, int High)? bendLayers = null, Fix? tensileScale = null, bool shareBendEnergy = false)
     {
         ArgumentNullException.ThrowIfNull(grid);
         ArgumentNullException.ThrowIfNull(health);
@@ -113,7 +114,8 @@ public static class LiteBlunt
             var transverse = profile.Axis == 0 ? direction with { X = default }
                 : profile.Axis == 1 ? direction with { Y = default } : direction with { Z = default };
             var bendingForce = (long)((Int128)force * transverse.Length().Raw / Fix.Scale);
-            bend = LiteBend.Find(profile, load, bendingForce, cut.ResidualRaw - spent, anchors, stiffnessKiloNewtons);
+            var bendingEnergy = (cut.ResidualRaw - spent) / (shareBendEnergy ? 2 : 1);
+            bend = LiteBend.Find(profile, load, bendingForce, bendingEnergy, anchors, stiffnessKiloNewtons, bendLayers, tensileScale);
         }
 
         return new LiteBluntResult(events.AsReadOnly(), bend, spent);

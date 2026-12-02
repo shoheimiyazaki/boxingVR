@@ -25,6 +25,17 @@ using MiniRing.Vr;
 //   --record-motion      起動から終了まで VR の動きを motions/<日時>_<武器>.vrmotion に記録（B/Y ボタンでも開始・停止。docs/VR_MOTION.md）
 //   --training <katana|longsword|jo|woodenclub|ironsword|...>  お手本づくりの稽古: 正眼に構えて動かない相手へ切り込む動きを型ごとに常に記録（右スティック 左右 = 型、上下 = 相手（構えて動かない・無防備・同じ武器・素手の各スタイル）、A+B+X+Y 同時 = 作り直す、X・Y = 蹴り、A 単独 = 身長の合わせ。docs/VR_MOTION.md §5）  --shield  左手に盾（片手剣）
 
+//   --voxel-model <full|lite>  ボクセル接触モデル（既定 full）
+try
+{
+    VoxelModelSelection.Take(ref args);
+}
+catch (ArgumentException e)
+{
+    Console.Error.WriteLine(e.Message);
+    return 1;
+}
+
 if (args.Contains("--selftest"))
 {
     return SelfTest.Run(Path.Combine(Environment.CurrentDirectory, ".visualcheck"));

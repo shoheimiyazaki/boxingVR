@@ -14,6 +14,22 @@ public static class LiteWeaponClash
 {
     private static readonly Fix FlowMargin = Fix.FromSingle(VoxelContact.FlowMargin);
 
+    /// <summary>Test whether a held contact can chip the striking face with the energy still available.</summary>
+    public static (IReadOnlyList<LiteDamageEvent> Events, long SpentRaw) ChipFace(int step, LiteWeaponFace face, long pushRaw, long energyRaw)
+    {
+        if (pushRaw <= 0 || energyRaw <= 0)
+        {
+            return ([], 0);
+        }
+
+        var surface = Contact(face);
+        var force = (long)Int128.Min(pushRaw, (Int128)surface.Hold * FlowMargin.Raw / Fix.Scale);
+        var cost = ChipCost(face, surface.Hold, force);
+        return cost <= 0 || cost > energyRaw ? ([], 0)
+            : ([.. face.Profile.FrontCells(face.Slice, face.Direction, surface.Front, new HashSet<int>())
+                .Order().Select(i => new LiteDamageEvent(step, face.BodyId, i, 0))], cost);
+    }
+
     /// <summary>Both faces see one force, with the same material flow margin as the Full contact.</summary>
     public static LiteWeaponClashResult Resolve(int step, LiteWeaponFace a, LiteWeaponFace b, Fix speed, Fix effectiveMass)
     {

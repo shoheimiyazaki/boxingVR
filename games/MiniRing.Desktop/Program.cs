@@ -34,6 +34,17 @@ if (args.Contains("--control") && Option("--control") is not ("classic" or "inte
 //   --wear <glove|none|knuckles|katar|gauntlet>  両コーナーが手にはめる物（既定 glove。--quick のときだけ。メニューからの試合は、はめる物・武器をキャラクターが決める）
 //   --gpu-contact           武器の組の列を GPU（CUDA）で解く（docs/plans/GPU_VOXEL_PLAN.md §7 段 B-2。GPU が無ければ CPU で解き、理由を出す）
 
+//   --voxel-model <full|lite>  ボクセル接触モデル（既定 full）
+try
+{
+    VoxelModelSelection.Take(ref args);
+}
+catch (ArgumentException e)
+{
+    Console.Error.WriteLine(e.Message);
+    return 1;
+}
+
 var gpuArgs = args;
 using var gpuContact = MiniRing.Arena.GpuContact.Take(ref gpuArgs);
 

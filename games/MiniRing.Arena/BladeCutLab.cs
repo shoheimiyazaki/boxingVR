@@ -126,10 +126,11 @@ internal static partial class BladeCutLab
     private static readonly GuardPosture Raised = new("腕を上げる", Vector3.Zero, new Vector3(0.45f, 0.75f, 0.05f));
 
     /// <summary>的（<paramref name="target"/> に合わせた姿勢で立つ）と、構えて立つ相手（<see cref="WeaponDrills.StillMatch"/> と同じく 1.68 秒落ち着かせる）。</summary>
-    private static BoxingGame Still(Target target)
+    private static BoxingGame Still(Target target, VoxelModel? model)
     {
         var posture = PostureFor(target);
-        var game = new BoxingGame(seed: 1, corners: new BoxingCorners("stand", _ => new StandGuard(posture), _ => new StandGuard()));
+        var game = new BoxingGame(seed: 1, corners: new BoxingCorners("stand", _ => new StandGuard(posture), _ => new StandGuard()),
+            voxelModel: model);
         for (var f = 0; f < 101; f++)
         {
             game.Step(default, 1f / 60f);
@@ -290,9 +291,9 @@ internal static partial class BladeCutLab
     /// 1 振りの場面を作る。<paramref name="into"/> を渡すと、その試合（的は <c>Cpu</c>。構えて落ち着かせてあること）に刃を足すだけ（梯子 <see cref="ContactLadder"/> が、
     /// 1 つの試合へ複数の場面を合成するため）。null なら的だけの試合を作る。
     /// </summary>
-    internal static Stage Prepare(Case c, BoxingGame? into = null)
+    internal static Stage Prepare(Case c, BoxingGame? into = null, VoxelModel? model = null)
     {
-        var game = into ?? Still(c.Target);
+        var game = into ?? Still(c.Target, model);
         var aim = Place(game, c.Target);
         var strike = StrikeLocal(c.Kind, c.FromTip);
         var grip = Weapon.GripOf(c.Kind).X;

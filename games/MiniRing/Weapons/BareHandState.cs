@@ -1,4 +1,5 @@
 ﻿using System.Numerics;
+using Aigis.Foundation.Fixed;
 using Aigis.Foundation.Voxels;
 using MiniRing.Voxels;
 
@@ -15,15 +16,18 @@ public sealed class BareHandState
     public const int FingerCount = 5;
 
     private readonly (byte Material, float Health, bool Surface, float Stain)[] _cells;
+    private readonly int[]? _fixedHealth;
     private readonly int[]? _placement;
 
     public BareHandState() : this(Fresh(), HandShape.Seiken, HandSkeleton.PoseOf(HandShape.Seiken), null)
     {
     }
 
-    private BareHandState((byte Material, float Health, bool Surface, float Stain)[] cells, HandShape shape, HandPose pose, int[]? placement)
+    private BareHandState((byte Material, float Health, bool Surface, float Stain)[] cells, HandShape shape, HandPose pose, int[]? placement,
+        int[]? fixedHealth = null)
     {
         _cells = cells;
+        _fixedHealth = fixedHealth;
         Shape = shape;
         Pose = pose;
         _placement = placement;
@@ -72,7 +76,8 @@ public sealed class BareHandState
             }
 
             var full = BoxerAnatomy.Palette[parent.Material].Toughness;
-            var left = _cells[i].Material == 0 ? 0f : Math.Clamp(_cells[i].Health, 0f, full);
+            var health = _fixedHealth?[i] is > 0 and var saved ? new Fix(saved).ToSingle() : _cells[i].Health;
+            var left = _cells[i].Material == 0 ? 0f : Math.Clamp(health, 0f, full);
             if (parent.Material == BoxerAnatomy.HandBone)
             {
                 bone += left;
@@ -104,7 +109,8 @@ public sealed class BareHandState
             throw new InvalidOperationException("格子へ置いたことのない手の台帳は読み直せません。");
         }
 
-        return new([.. _placement.Select(grid.CellState)], Shape, Pose, _placement);
+        var fixedHealth = grid.HasFixedHealth ? _placement.Select(grid.FixedHealthAt).ToArray() : null;
+        return new([.. _placement.Select(grid.CellState)], Shape, Pose, _placement, fixedHealth);
     }
 
     /// <summary>同じ台帳・同じ置き場で、指令された手形だけ変える。</summary>
@@ -115,7 +121,7 @@ public sealed class BareHandState
             throw new ArgumentOutOfRangeException(nameof(shape));
         }
 
-        return new([.. _cells], shape, Pose, _placement);
+        return new([.. _cells], shape, Pose, _placement, _fixedHealth);
     }
 
     /// <summary>
@@ -165,11 +171,15 @@ public sealed class BareHandState
             if (_cells[i].Material != 0)
             {
                 result.SetCellState(placement[i], _cells[i]);
+                if (_fixedHealth is not null)
+                {
+                    result.SetFixedHealth(placement[i], _fixedHealth[i]);
+                }
             }
         }
 
         grid = result;
-        return new BareHandState([.. _cells], Shape, pose, placement);
+        return new BareHandState([.. _cells], Shape, pose, placement, _fixedHealth);
     }
 
     /// <summary>

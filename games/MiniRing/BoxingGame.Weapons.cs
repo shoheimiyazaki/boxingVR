@@ -146,6 +146,7 @@ public sealed partial class BoxingGame
         _beforeContact.Clear();
         _selfGraceInInterval.Clear();
         (_substepIndex, _selfSweepDue, _contactSweepDue) = (0, true, true);
+        _litePreviousContacts.Clear();
     }
 
     /// <summary>
@@ -1309,7 +1310,7 @@ public sealed partial class BoxingGame
     private void RememberBeforeStepCore()
     {
         _beforeStep.Clear();
-        if (_weapons.Count == 0 && !AnyoneKicking() && !AnyoneElbowing())
+        if (VoxelModel == VoxelModel.Full && _weapons.Count == 0 && !AnyoneKicking() && !AnyoneElbowing())
         {
             return;
         }
@@ -1923,7 +1924,7 @@ public sealed partial class BoxingGame
                 // 打撲: 刃の無い硬い武器が運んだ運動エネルギーで、当たった所を拳と同じく潰して掘る（グローブの詰め物が無い分、深く）。
                 // 刃のある武器は、刃が当たった所をボクセル同士の接触そのもので斬る（潰しはしない）。
                 var crushed = 0;
-                if (Weapon.IsBlunt(weapon.Kind))
+                if (VoxelModel == VoxelModel.Full && Weapon.IsBlunt(weapon.Kind))
                 {
                     Strike(victim, part.Body.BodyId, hit.Point, hit.Direction, strength, swinger, push, BluntCarve(delivered, contactSpeed));
                     crushed = _chips.Count + _chunks.Sum(c => c.Cells.Count); // 潰れて飛んだセル（切り落とされた先は数えない）
@@ -1955,7 +1956,7 @@ public sealed partial class BoxingGame
                 var damage = strength * ZoneDamage.Multiplier(zone);
                 victim.Condition.ApplyHit(zone, damage);
                 var crushed = 0;
-                if (Weapon.IsBlunt(weapon.Kind))
+                if (VoxelModel == VoxelModel.Full && Weapon.IsBlunt(weapon.Kind))
                 {
                     Strike(victim, part.Body.BodyId, hit.Point, hit.Direction, strength, victim, Vector3.Zero, BluntCarve(delivered, contactSpeed));
                     crushed = _chips.Count + _chunks.Sum(c => c.Cells.Count);
@@ -2475,7 +2476,7 @@ public sealed partial class BoxingGame
             return false;
         }
 
-        if (attacker.UsesArticulatedImpact)
+        if (VoxelModel == VoxelModel.Full && attacker.UsesArticulatedImpact)
         {
             return ArticulatedPunch(attacker, hand, victim, part, hit, contactTwist, velocity, speed);
         }
