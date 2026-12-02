@@ -518,6 +518,30 @@ public sealed record FighterTuning
     /// </summary>
     public float JointGravityTorqueShare { get; init; }
 
+    /// <summary>
+    /// 足の荷重を感じて運ぶ低い層（既定 false）。体を運ぶ水平の力（<c>ApplyBodyOverFeet</c> が骨盤へ外から掛けていた力）を、床に着いた足への床反力の水平成分として出す:
+    /// 各足の床反力 F = (水平の力 × 荷重の割合, 体重 × 荷重の割合) を足の中心に掛け、足 → 根の関節トルク（ヤコビアン転置）で出す。足が床を押す反作用（摩擦）で体が前へ出る。
+    /// 荷重が抜けた足だけが踏み出す（<see cref="LoadGaitUnloadedShare"/>）。関節駆動の人型だけ。docs/plans/PHYSICS_FOUNDATION_PLAN.md §11。
+    /// </summary>
+    public bool LoadGait { get; init; }
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、足が「荷重が抜けた」と数える測った荷重の割合（足が受ける垂直抗力 ÷ 両足の合計。既定 0.15）。踏み出す足がこれより重ければ、
+    /// 体を支える足の側へ重心を移して荷重を抜いてから踏み出す。0 なら荷重を待たない。
+    /// </summary>
+    public float LoadGaitUnloadedShare { get; init; }
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、踏み出したい足の荷重を抜く間に残す、歩く指令の速さの割合（0〜1、既定 0）。0 なら荷重を抜く間は歩く成分で重心を押さない。
+    /// </summary>
+    public float LoadGaitWaitingWalkShare { get; init; }
+
+    /// <summary>
+    /// <see cref="LoadGait"/> で、脚の関節トルクの先出しが足へ配る体重を、重心の梃子の推定でなく、測った足の荷重（<c>Fighter.FootLoadShares</c>）にする（既定 false）。
+    /// 力を出す相手（足）が実際に受けている荷重と、出すトルクがそろう。
+    /// </summary>
+    public bool LoadGaitMeasuredWeights { get; init; }
+
     /// <summary>補助の種類ごとの上書き（0〜1、既定 null = <see cref="JointSupportAssist"/> と同じ）。ホバーの高さの PD の強さ。</summary>
     public float? JointAssistHover { get; init; }
 

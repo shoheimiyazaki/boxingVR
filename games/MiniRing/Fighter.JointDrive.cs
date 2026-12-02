@@ -255,6 +255,15 @@ public sealed partial class Fighter
         return new Vector2(plan.X - ball.X, plan.Z - ball.Z).Length();
     }
 
+    /// <summary>診断: 荷重の門で待っている足（なければ -1）。</summary>
+    internal int DiagWaitingFoot => _footwork.WaitingFoot;
+
+    /// <summary>診断: i 番目の足のかかとの位置（ワールド）。</summary>
+    internal Vector3 DiagHeelPosition(int i) => _world.GetState(_legParts[i].Heel).Position;
+
+    /// <summary>診断: i 番目の足のかかとの高さ [m]（ワールド）。</summary>
+    internal float DiagHeelHeight(int i) => _world.GetState(_legParts[i].Heel).Position.Y;
+
     /// <summary>診断: 足の運びで今踏み出している足（なければ -1）。</summary>
     internal int DiagSwingingFoot => _footwork.Swinging;
 
@@ -280,7 +289,10 @@ public sealed partial class Fighter
     {
         LegFeedForwardUse = 0f;
         var share = Math.Clamp(_tuning.JointGravityTorqueShare, 0f, 1f);
-        if (share <= 0f || !UsesJointDrive || _rearLegs.Length != 0 || State != FighterState.Standing || dt <= 0f || _world.Gravity.Y >= 0f)
+        // 体を運ぶ水平の力（LoadGait）: ApplyBodyOverFeet が置いた分を、足の床反力の水平成分として同じ配分で出す。
+        var push = _footPush;
+        _footPush = Vector3.Zero;
+        if ((share <= 0f && push == Vector3.Zero) || !UsesJointDrive || _rearLegs.Length != 0 || State != FighterState.Standing || dt <= 0f || _world.Gravity.Y >= 0f)
         {
             return;
         }
@@ -308,6 +320,12 @@ public sealed partial class Fighter
         {
             weights[1 - swinging] = 1f;
         }
+        else if (_tuning.LoadGait && _tuning.LoadGaitMeasuredWeights && _legParts.Length == 2 && FootLoadShares is { } measured)
+        {
+            // 足の荷重を感じて運ぶ: 配る体重を、足が実際に受けている荷重（測った割合）にする。
+            weights[0] = measured.Lead;
+            weights[1] = measured.Rear;
+        }
         else if (_legParts.Length == 2 && (stance & 3) == 3)
         {
             var axis = new Vector2(points[1].X - points[0].X, points[1].Z - points[0].Z);
@@ -334,7 +352,7 @@ public sealed partial class Fighter
                 continue;
             }
 
-            var force = new Vector3(0f, load * weights[i], 0f);
+            var force = new Vector3(push.X * weights[i], load * weights[i], push.Z * weights[i]);
             var region = LegRegion(leg);
             var strength = _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(region);
             var pelvis = _world.GetState(Parts.Pelvis);
@@ -361,6 +379,15 @@ public sealed partial class Fighter
             }
         }
     }
+
+    /// <summary>
+    /// 足の荷重を感じて運ぶ層（<see cref="FighterTuning.LoadGait"/>）で、体を運ぶ水平の力を足の床反力で出せるか: 関節駆動の人型で、立っていて、足が床に着いている。
+    /// 出せないとき（宙・倒れている・脚を失った・四足）は、今まで通り骨盤へ外から掛ける。
+    /// </summary>
+    private bool CanPushThroughFeet() => _tuning.LoadGait && UsesJointDrive && _rearLegs.Length == 0 && State == FighterState.Standing && !LegSevered && JointStanceContacts() != 0;
+
+    /// <summary>体を運ぶ水平の力 [N]（<c>ApplyBodyOverFeet</c> が求め、<see cref="ApplyLegGravityTorque"/> が足の床反力として出す）。</summary>
+    private Vector3 _footPush;
 
     private void DriveThroughFeet(in FighterCommand command, float height, float groundY, float dt)
     {

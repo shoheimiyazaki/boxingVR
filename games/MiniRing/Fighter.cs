@@ -2794,6 +2794,11 @@ public sealed partial class Fighter
             input = input with { Com = new Vector2(com.X, com.Z), ComVelocity = new Vector2(comVelocity.X, comVelocity.Z), ComAcceleration = IntendedAcceleration(intent, comVelocity) };
         }
 
+        if (_tuning.LoadGait && UsesJointDrive && _rearFootwork is null && MeasureFootLoads() is { } loads)
+        {
+            input = input with { LeadLoadShare = loads.Lead, RearLoadShare = loads.Rear, UnloadedShare = _tuning.LoadGaitUnloadedShare };
+        }
+
         var canShiftLoad = LegShortfall <= 1e-3f && lead.Command is null && _legParts[Footwork.Rear].Command is null;
         if (_rearFootwork is null)
         {
@@ -2870,6 +2875,17 @@ public sealed partial class Fighter
         var leadKick = _legParts[0].Command is not null;
         var rearKick = _legParts[1].Command is not null;
         var support = leadKick != rearKick ? new Vector2(_footwork.Pose(leadKick ? 1 : 0).Ball.X, _footwork.Pose(leadKick ? 1 : 0).Ball.Z) : _footwork.SupportCenter;
+        if (_tuning.LoadGait && _rearFootwork is null && (_footwork.Swinging >= 0 || _footwork.WaitingFoot >= 0))
+        {
+            // 足の荷重を感じて運ぶ: 踏み出したい足には体重を乗せない。待っている間は、重心を着いているもう一方の足の上へ寄せて荷重を抜く。
+            // 踏み出している間は、重心を着いている足と着地点の中間へ寄せる（着地点の側へ倒れ込み、降りた足が受け止める。支える足の上へ引き戻さない）。
+            var planted = 1 - (_footwork.Swinging >= 0 ? _footwork.Swinging : _footwork.WaitingFoot);
+            support = new Vector2(_footwork.Pose(planted).Ball.X, _footwork.Pose(planted).Ball.Z);
+            if (_footwork.Swinging >= 0)
+            {
+                support = Vector2.Lerp(support, _footwork.SwingTarget, 0.5f);
+            }
+        }
         // 腰から打つ体の体重移動: 前へ打ち込む拳の度合い（_wavePush）だけ、腰の行き先を支えの中心から前へ運ぶ（脚で床を蹴る代わりに腰から）。
         // 置き換えた脚のバネの踏み込みと同じく、前へ打つ割合（ForwardPunchShare）を掛ける。
         var shift = HipShift;
@@ -2885,7 +2901,9 @@ public sealed partial class Fighter
             centering *= t.MaxCentering / centering.Length();
         }
 
-        var desired = (_laggedMove * (_tuning.WalkSpeed * LegsVigor)) + new Vector3(centering.X, 0f, centering.Y);
+        // 足の荷重を感じて運ぶ: 踏み出したい足の荷重を抜く間は、歩く成分で重心を押さない（支える足の上へ重心を移すのが先。押すと荷重が抜けずに止まった）。
+        var walkVelocity = _laggedMove * (_tuning.WalkSpeed * LegsVigor * (_tuning.LoadGait && _footwork.WaitingFoot >= 0 ? Math.Clamp(_tuning.LoadGaitWaitingWalkShare, 0f, 1f) : 1f));
+        var desired = walkVelocity + new Vector3(centering.X, 0f, centering.Y);
         // 体は足より先へは行けない: 支えの点から離れるほど、離れる向きの速さを抑える（足が追いつくのを待つ）。
         var away = -toSupport;
         var distance = away.Length();
@@ -2914,7 +2932,16 @@ public sealed partial class Fighter
         var accel = GlideBrake(FighterMath.MoveAccel(pelvis.LinearVelocity, desired, _tuning.MoveGain, maxAccel), pelvis.LinearVelocity, desired);
         DiagLocomotionAccel = accel.Length();
         DiagLocomotionDesired = new Vector2(desired.X, desired.Z).Length();
-        ApplyLocomotion(accel * (SupportedMass * scale), dt);
+        if (CanPushThroughFeet())
+        {
+            // 足の荷重を感じて運ぶ: 骨盤へ外から掛けず、足が床を押す反力（水平成分）として出す（ApplyLegGravityTorque）。
+            _footPush = accel * (SupportedMass * scale);
+        }
+        else
+        {
+            ApplyLocomotion(accel * (SupportedMass * scale), dt);
+        }
+
         TrackSpeed(pelvis.LinearVelocity, dt);
     }
 

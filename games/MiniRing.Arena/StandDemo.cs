@@ -10,7 +10,7 @@ namespace MiniRing.Arena;
 internal static class StandDemo
 {
     /// <summary>1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。</summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false);
 
     private const float PushAt = 2.5f;
     private const float WalkFrom = 6f;
@@ -24,6 +24,9 @@ internal static class StandDemo
 
         public bool Walk { get; set; }
 
+        /// <summary>true なら 1 秒から 6 秒まで、相手の方へ <see cref="WalkSpeed"/> で歩く（足の運びを横から見る）。</summary>
+        public bool Forward { get; set; }
+
         public FighterCommand Read(in FighterSense s, float dt)
         {
             var face = s.OpponentChest - s.Self.Origin;
@@ -32,7 +35,8 @@ internal static class StandDemo
             var left = new HandCommand(AiControl.Guard(Hand.Left, s.ArmReach), false);
             var right = new HandCommand(AiControl.Guard(Hand.Right, s.ArmReach), false);
             // 後ろへ下がる（相手と組み合わずに歩きを横から見られる向き）。
-            return new FighterCommand(Walk && Time >= WalkFrom ? -face * WalkSpeed : Vector3.Zero, face, left, right);
+            var move = Forward ? (Time is >= 1f and < 6f ? face * WalkSpeed : Vector3.Zero) : (Walk && Time >= WalkFrom ? -face * WalkSpeed : Vector3.Zero);
+            return new FighterCommand(move, face, left, right);
         }
     }
 
@@ -60,6 +64,19 @@ internal static class StandDemo
         new("同じ 44 Hz の設定で、3 秒に意識が落ちる", LegsHold(44f), 7f, true),
     ];
 
+    /// <summary>足の荷重を感じて運ぶ層（<see cref="FighterTuning.LoadGait"/>）: 相手の方へ歩く場面を、標準・外から運ぶ s=1・足の床反力で運ぶ s=1 と s=0.5 で。</summary>
+    public static IReadOnlyList<Scene> GaitScenes()
+    {
+        var s1 = FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 0f, JointGravityTorqueShare = 1f };
+        return
+        [
+            new("歩き: 標準の関節駆動（体は外の力で運ぶ）", Standard, 8f, false, false, true),
+            new("歩き: 脚が体重を持つ s=1、体は外の力で運ぶ", s1, 8f, false, false, true),
+            new("歩き: s=1、体は足の床反力で運ぶ（足の荷重を感じて運ぶ層）", s1 with { LoadGait = true }, 8f, false, false, true),
+            new("歩き: s=0.5（重さの半分を脚へ）、体は足の床反力で運ぶ", FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 0.5f, JointGravityTorqueShare = 0.5f, LoadGait = true }, 8f, false, false, true),
+        ];
+    }
+
     /// <summary>ボット同士の試合（swarmer 対 champion、種 4、コーナー始まり）を、標準と脚が高さを保つ設定で。</summary>
     public static IReadOnlyList<Scene> BoutScenes() =>
     [
@@ -78,9 +95,10 @@ internal static class StandDemo
         var offset = 0f;
         foreach (var scene in scenes)
         {
-            var script = new Script { Walk = !scene.Faint };
+            var script = new Script { Walk = !scene.Faint, Forward = scene.Gait };
             var corners = scene.Bout
                 ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
+                : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
             using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
             var pushed = false;
@@ -89,7 +107,7 @@ internal static class StandDemo
             {
                 script.Time = t;
                 var cpu = game.Cpu;
-                if (!scene.Bout && !scene.Faint && !pushed && t >= PushAt)
+                if (!scene.Bout && !scene.Faint && !scene.Gait && !pushed && t >= PushAt)
                 {
                     var away = cpu.PelvisPosition - game.Player.PelvisPosition;
                     away.Y = 0f;
@@ -105,7 +123,7 @@ internal static class StandDemo
                 }
 
                 game.Step(default, dt);
-                var phase = scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Faint
+                var phase = scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
                     ? (fainted ? "意識が落ちた" : "立つ")
                     : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "後ろへ下がる";
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
@@ -121,7 +139,8 @@ internal static class StandDemo
     /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から。</summary>
     public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
     {
-        var p = (game.Cpu.PelvisPosition + game.Player.PelvisPosition) * 0.5f;
+        // 動かす体（青）を中心に、相手を少し入れる（離れて始める歩きの場面でも、青の足の運びが映る）。
+        var p = (game.Cpu.PelvisPosition * 0.75f) + (game.Player.PelvisPosition * 0.25f);
         // 高さはリング面からの相対（骨盤の高さ基準）。リングは部屋のローテーブルの上にある（BoxingGame.RingSurfaceHeight）。
         return (new Vector3(p.X + 3.6f, BoxingGame.RingSurfaceHeight + 0.55f, p.Z), new Vector3(p.X, BoxingGame.RingSurfaceHeight + 0.55f, p.Z), Vector3.UnitY);
     }
