@@ -264,6 +264,9 @@ public sealed partial class Fighter
     /// <summary>診断: i 番目の足のかかとの高さ [m]（ワールド）。</summary>
     internal float DiagHeelHeight(int i) => _world.GetState(_legParts[i].Heel).Position.Y;
 
+    /// <summary>診断: i 番目の足首を置き場所へ引いている外の力の大きさ [N]（<c>DriveFoot</c>。反作用は骨盤）。</summary>
+    internal float DiagFootDriveForce(int i) => _legParts[i].DriveForce.Length();
+
     /// <summary>診断: 足の運びで今踏み出している足（なければ -1）。</summary>
     internal int DiagSwingingFoot => _footwork.Swinging;
 

@@ -91,12 +91,13 @@ public sealed class LoadGaitProbe
     internal static (string Name, FighterTuning Tuning)[] FootworkConfigs()
     {
         // 足の運びの調整値の組。LoadGaitStep を基にして、1 歩の時間・上げる高さ・足を引く力・かかとを上げる角度・踏み直しの閾値・歩幅などを振る。
-        static FighterTuning Make(float time = 1f, float lift = 0.20f, float force = 4f, float heel = 14f, float threshold = 0.09f, float stride = 0.8f, float follow = 0.671f, float kp = 1f, float look = 0.503f, bool zmp = false, float s = 1f)
+        static FighterTuning Make(float time = 1f, float lift = 0.20f, float force = 4f, float heel = 14f, float threshold = 0.09f, float stride = 0.8f, float follow = 0.671f, float kp = 1f, float look = 0.503f, bool zmp = false, float s = 1f, float leg = 0f, float period = 0f)
         {
             var b = FighterTuning.HybridPunch.Footwork;
             return FighterTuning.LoadGaitStep with
             {
                 LoadGaitZmpLimit = zmp,
+                LegJointHz = leg,
                 HoverGravityShare = 1f - s,
                 JointGravityTorqueShare = s,
                 Footwork = b with
@@ -112,16 +113,40 @@ public sealed class LoadGaitProbe
                     FootKp = b.FootKp * kp,
                     FootKd = b.FootKd * MathF.Sqrt(kp),
                     Lookahead = look,
+                    StepPeriod = period,
                 },
             };
         }
 
-        return
+        (string Name, FighterTuning Tuning)[] main =
         [
             ("標準", FighterTuning.HybridPunch),
             ("LoadGaitStep", FighterTuning.LoadGaitStep),
             ("BoxingFootwork", FighterTuning.BoxingFootwork),
-            ("同じで s=1", Make(0.6f, 0.16f, 10f, 22f, 0.14f, s: 1f)),
+            ("D4 旧（拍なし・時間.6・脚 既定）", Make(0.6f, 0.16f, 10f, 22f, 0.14f, s: 0.5f)),
+        ];
+        if (Environment.GetEnvironmentVariable("FOOTWORK_SWEEP") != "1")
+        {
+            return main;
+        }
+
+        return
+        [
+            .. main,
+            ("T1 拍.20 時間.8", Make(0.8f, 0.16f, 10f, 22f, 0.14f, s: 0.5f, period: 0.20f)),
+            ("T2 拍.25 時間.8", Make(0.8f, 0.16f, 10f, 22f, 0.14f, s: 0.5f, period: 0.25f)),
+            ("T3 拍.25 時間.8 先読.3", Make(0.8f, 0.16f, 10f, 22f, 0.14f, look: 0.3f, s: 0.5f, period: 0.25f)),
+            ("T4 拍.22 時間1", Make(1f, 0.16f, 10f, 22f, 0.14f, s: 0.5f, period: 0.22f)),
+            ("T5 拍.25 時間.8 先読.3 歩幅.5", Make(0.8f, 0.16f, 10f, 22f, 0.14f, 0.5f, look: 0.3f, s: 0.5f, period: 0.25f)),
+            ("T6 拍.30 時間.8 閾.2 先読.3", Make(0.8f, 0.16f, 10f, 22f, 0.2f, look: 0.3f, s: 0.5f, period: 0.30f)),
+            ("T5L T5+脚45Hz", Make(0.8f, 0.16f, 10f, 22f, 0.14f, 0.5f, look: 0.3f, s: 0.5f, period: 0.25f, leg: 45f)),
+            ("T5f4 T5 力4", Make(0.8f, 0.16f, 4f, 22f, 0.14f, 0.5f, look: 0.3f, s: 0.5f, period: 0.25f)),
+            ("T5f6 T5 力6", Make(0.8f, 0.16f, 6f, 22f, 0.14f, 0.5f, look: 0.3f, s: 0.5f, period: 0.25f)),
+            ("U1a T1+脚20Hz", Make(0.8f, 0.16f, 10f, 22f, 0.14f, s: 0.5f, period: 0.20f, leg: 20f)),
+            ("U1b T1+脚30Hz", Make(0.8f, 0.16f, 10f, 22f, 0.14f, s: 0.5f, period: 0.20f, leg: 30f)),
+            ("U5a T5+脚20Hz", Make(0.8f, 0.16f, 10f, 22f, 0.14f, 0.5f, look: 0.3f, s: 0.5f, period: 0.25f, leg: 20f)),
+            ("U5b T5+脚30Hz", Make(0.8f, 0.16f, 10f, 22f, 0.14f, 0.5f, look: 0.3f, s: 0.5f, period: 0.25f, leg: 30f)),
+            ("T1L T1+脚45Hz", Make(0.8f, 0.16f, 10f, 22f, 0.14f, s: 0.5f, period: 0.20f, leg: 45f)),
         ];
     }
 
@@ -130,13 +155,13 @@ public sealed class LoadGaitProbe
         var m = MeasureFootworkMetrics(tuning, direction, speed);
         var label = direction switch { 1 => "後退", 2 => "横", _ => "前進" };
         return FormattableString.Invariant(
-            $"{name,-13} {label} | 踏み出し {m.StepSeconds * 1000f:0} ms  足の最高点 {m.ApexMean * 100f:0.0}/{m.ApexMax * 100f:0.0} cm  歩数 {m.StepsPerSecond:0.0}/秒  着地の構え 前後 {m.LandingLength * 100f:0} 左右 {m.LandingWidth * 100f:0} cm  胴の前傾 {m.LeanMean:0}° (最大 {m.LeanMax:0}°)  骨盤 立ち {m.StandHeight:0.00} → 平均 {m.HeightMean:0.00} 最小 {m.HeightMin:0.00} 上下のぶれ σ {m.HeightSigma * 100f:0.0} cm  進んだ {m.Moved * 100f:0} cm  追従 {m.Follow:0.00}  {(m.Fell ? $"倒れた {m.FellAt:0.0}s" : "倒れず")}");
+            $"{name,-13} {label} | 踏み出し {m.StepSeconds * 1000f:0} ms  足の最高点 {m.ApexMean * 100f:0.0}/{m.ApexMax * 100f:0.0} cm  歩数 {m.StepsPerSecond:0.0}/秒  着地の構え 前後 {m.LandingLength * 100f:0} 左右 {m.LandingWidth * 100f:0} cm  胴の前傾 {m.LeanMean:0}° (最大 {m.LeanMax:0}°)  骨盤 立ち {m.StandHeight:0.00} → 平均 {m.HeightMean:0.00} 最小 {m.HeightMin:0.00} 上下のぶれ σ {m.HeightSigma * 100f:0.0} cm  進んだ {m.Moved * 100f:0} cm  追従 {m.Follow:0.00}  脚の関節の隙間 最大 {m.MaxLegGap * 100f:0.0} cm  {(m.Fell ? $"倒れた {m.FellAt:0.0}s" : "倒れず")}");
     }
 
     /// <summary>ボクシングのフットワークの測り（<see cref="MeasureFootworkMetrics"/>）の結果。長さは m、時間は秒。</summary>
     internal sealed record FootworkMetrics(
         float StepSeconds, float ApexMean, float ApexMax, float StepsPerSecond, float LandingLength, float LandingWidth,
-        float LeanMean, float LeanMax, float StandHeight, float HeightMean, float HeightMin, float HeightSigma, float Moved, float Follow, bool Fell, float FellAt);
+        float LeanMean, float LeanMax, float StandHeight, float HeightMean, float HeightMin, float HeightSigma, float Moved, float Follow, bool Fell, float FellAt, float MaxLegGap);
 
     /// <summary>
     /// 相手の方（0）・相手から離れる（1）・相手に対して左（2）へ、<paramref name="speed"/> m/s の指令を出し、踏み出し・足の高さ・構え・胴の前傾・骨盤の高さ・追従を測る。
@@ -162,6 +187,7 @@ public sealed class LoadGaitProbe
         var leans = new List<float>();
         var down = false;
         var downTime = 0f;
+        var maxLegGap = 0f;
         var follow = 0.0;
         var followTicks = 0;
         var start = cpu.PelvisPosition;
@@ -234,6 +260,11 @@ public sealed class LoadGaitProbe
                 downTime = t;
             }
 
+            foreach (var (kind, _) in LegJoints)
+            {
+                maxLegGap = MathF.Max(maxLegGap, cpu.JointGap(kind) ?? 0f);
+            }
+
             down |= cpu.State != FighterState.Standing;
             if (t > (direction == 1 ? 4.4f : 1.5f) && t < script.To)
             {
@@ -257,7 +288,289 @@ public sealed class LoadGaitProbe
         return new FootworkMetrics(
             Avg(durations), Avg(apexes), apexes.Count > 0 ? apexes.Max() : 0f, steps / (script.To - 0.9f), Avg(lengths), Avg(widths),
             Avg(leans), leans.Count > 0 ? leans.Max() : 0f, standHeight, Avg(heights), heights.Count > 0 ? heights.Min() : 0f, Sigma(heights),
-            new Vector2(moved.X, moved.Z).Length(), (float)(follow / Math.Max(1, followTicks)), down, downTime);
+            new Vector2(moved.X, moved.Z).Length(), (float)(follow / Math.Max(1, followTicks)), down, downTime, maxLegGap);
+    }
+
+    private static readonly (Aigis.Physics.HumanoidRagdoll.RagdollJoint Kind, string Name)[] LegJoints =
+    [
+        (Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftHip, "左股"), (Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightHip, "右股"),
+        (Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftKnee, "左膝"), (Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightKnee, "右膝"),
+        (Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftAnkle, "左足首"), (Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightAnkle, "右足首"),
+    ];
+
+    /// <summary>後退（1〜3.2 秒）→ 前進（3.5〜5.7）→ 左（6〜8）→ 右（8.3〜10.3）を相手を向いたまま（standfootwork の筋書き）。</summary>
+    private sealed class Sequence : IFighterControl
+    {
+        public float Time { get; set; }
+
+        public FighterCommand Read(in FighterSense s, float dt)
+        {
+            var face = s.OpponentChest - s.Self.Origin;
+            face.Y = 0f;
+            face = face.LengthSquared() > 1e-6f ? Vector3.Normalize(face) : Vector3.UnitZ;
+            var across = Vector3.Cross(Vector3.UnitY, face);
+            var way = Time switch
+            {
+                >= 1f and < 3.2f => -face,
+                >= 3.5f and < 5.7f => face,
+                >= 6f and < 8f => across,
+                >= 8.3f and < 10.3f => -across,
+                _ => Vector3.Zero,
+            };
+            var left = new HandCommand(AiControl.Guard(Hand.Left, s.ArmReach), false);
+            var right = new HandCommand(AiControl.Guard(Hand.Right, s.ArmReach), false);
+            return new FighterCommand(way * 0.6f, face, left, right);
+        }
+    }
+
+    /// <summary>
+    /// 脚が関節から外れる（骨が断たれる、<c>LegSevered</c>）場面を探す: standfootwork の筋書きを、設定ごとに回し、最初に脚が断たれた時刻・その前後の足の荷重・加速・骨盤の速さ・
+    /// 相手との間合いを出す。環境変数 SEVER_ONLY で設定名を絞る。
+    /// </summary>
+    [TestMethod]
+    public void Sever_Hunt()
+    {
+        var only = Environment.GetEnvironmentVariable("SEVER_ONLY");
+        foreach (var (name, tuning) in FootworkConfigs())
+        {
+            if (!string.IsNullOrEmpty(only) && !name.Contains(only, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var script = new Sequence();
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => script, _ => new StandGuard()));
+            var cpu = game.Cpu;
+            var trail = new Queue<string>();
+            string? found = null;
+            var maxGap = 0f;
+            var maxGapAt = 0f;
+            var maxGapJoint = "";
+            var firstBig = -1f;
+            // 動画（standfootwork）と同じ刻み: ホストの 1/60 秒を 4 つの物理の歩に割る（SEVER_HZ=240 なら 1 歩ずつ）。
+            var hz = float.TryParse(Environment.GetEnvironmentVariable("SEVER_HZ"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 60f;
+            var hostDt = 1f / hz;
+            for (var t = 0f; t < 11f && found is null; t += hostDt)
+            {
+                script.Time = t;
+                game.Step(default, hostDt);
+                var v = game.World.GetState(cpu.Parts.Pelvis).LinearVelocity;
+                var gap = Vector3.Distance(cpu.ChestPosition, game.Player.ChestPosition);
+                var shares = cpu.FootLoadShares ?? (0f, 0f);
+                var line = FormattableString.Invariant(
+                    $"  t={t:0.000} 踏み出し足 {cpu.DiagSwingingFoot,2} 荷重 {shares.Lead:0.00}/{shares.Rear:0.00} 加速 {cpu.DiagLocomotionAccel:0.0} 骨盤の速さ {new Vector2(v.X, v.Z).Length():0.00} 骨盤高 {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00} 間合い(胸と胸) {gap:0.00} 前足かかと {cpu.DiagHeelHeight(0) - BoxingGame.RingSurfaceHeight:0.000} 後ろ足かかと {cpu.DiagHeelHeight(1) - BoxingGame.RingSurfaceHeight:0.000}");
+                foreach (var (kind, joint) in LegJoints)
+                {
+                    var g = t < 1f ? 0f : cpu.JointGap(kind) ?? 0f;
+                    if (g > maxGap)
+                    {
+                        (maxGap, maxGapAt, maxGapJoint) = (g, t, joint);
+                    }
+
+                    if (g > 0.02f && firstBig < 0f)
+                    {
+                        firstBig = t;
+                        found = $"{name}: 関節 {joint} の隙間が 2 cm を超えた t={t:0.000} s ({g * 100f:0.0} cm)";
+                    }
+                }
+
+                if (Environment.GetEnvironmentVariable("SEVER_GAPS") == "1" && t is >= 0.95f and < 1.25f)
+                {
+                    var gaps = string.Join(" ", LegJoints.Select(j => $"{j.Name} {(cpu.JointGap(j.Kind) ?? 0f) * 100f:0.0}"));
+                    Console.WriteLine(FormattableString.Invariant($"  gap t={t:0.000} 隙間cm[{gaps}] 足を引く力 前 {cpu.DiagFootDriveForce(0):0} 後 {cpu.DiagFootDriveForce(1):0} N 踏み出し足 {cpu.DiagSwingingFoot}"));
+                }
+
+                trail.Enqueue(line);
+                if (trail.Count > 40)
+                {
+                    trail.Dequeue();
+                }
+
+                if (cpu.LegSevered)
+                {
+                    found = $"{name}: 脚が断たれた t={t:0.000} s";
+                }
+            }
+
+            Console.WriteLine(found ?? $"{name}: 11 秒の間、脚は断たれず・関節の隙間は 2 cm 以内");
+            Console.WriteLine(FormattableString.Invariant($"  脚の関節の隙間の最大 {maxGap * 100f:0.00} cm（{maxGapJoint}、t={maxGapAt:0.00} s）"));
+            if (found is not null)
+            {
+                foreach (var line in trail)
+                {
+                    Console.WriteLine(line);
+                }
+            }
+        }
+    }
+
+    /// <summary>歩きの時系列（240 Hz）の周波数解析の結果。周波数は Hz、割合は 0〜1。</summary>
+    internal sealed record GaitSpectrum(
+        float StepsPerSecond, float FootHeightPeakHz, float FootHeightCentroidHz, float FootHeightAbove6Hz, float FootSwingAbove6Hz,
+        float PelvisHeightPeakHz, float PelvisHeightSigma, float PelvisSpeedPeakHz, float PelvisSpeedAbove4Hz, float FootToPelvisFlutter);
+
+    /// <summary>
+    /// 前進（<paramref name="direction"/> 0）・横（2）を 0.6 m/s の指令で歩かせ、定常の 2〜5 秒（240 Hz）の時系列から、足の高さ・骨盤の高さ・骨盤の前後の速さ・足の前後の動きを周波数解析する。
+    /// 人の歩き・ステップの目安（一般に知られた値。歩行の運動学の教科書の範囲）: 歩数 1.8〜2.2/秒（歩く）〜 2.5〜3.5/秒（ボクシングのステップ）、足の高さのパワーの大半（9 割以上）が 6 Hz 以下、
+    /// 骨盤の上下は歩数と同じ周波数で 2〜5 cm、骨盤の前後の速さは歩数の周波数で ±0.1〜0.2 m/s。
+    /// </summary>
+    internal static GaitSpectrum AnalyzeGait(FighterTuning tuning, int direction, float speed)
+    {
+        var script = new Approach { Direction = direction, Speed = speed, From = 1f, To = 6f };
+        var corners = new BoxingCorners("stand", _ => script, _ => new StandGuard());
+        using var game = new BoxingGame(tuning, 1, direction == 2 ? corners : corners.StartingAtCorners());
+        var cpu = game.Cpu;
+        var footHeight = new List<float>();
+        var footSwing = new List<float>();
+        var pelvisHeight = new List<float>();
+        var pelvisSpeed = new List<float>();
+        var flutter = new List<float>();
+        var steps0 = 0;
+        var steps1 = 0;
+        for (var i = 0; i < 240 * 6; i++)
+        {
+            var t = (i + 1) * Dt;
+            script.Time = t;
+            game.Step(default, Dt);
+            if (Math.Abs(t - 2f) < Dt / 2f)
+            {
+                steps0 = cpu.FootworkSteps;
+            }
+
+            if (Math.Abs(t - 5f) < Dt / 2f)
+            {
+                steps1 = cpu.FootworkSteps;
+            }
+
+            if (t is < 2f or >= 5f)
+            {
+                continue;
+            }
+
+            var face = game.Player.PelvisPosition - cpu.PelvisPosition;
+            face.Y = 0f;
+            face = face.LengthSquared() > 1e-6f ? Vector3.Normalize(face) : Vector3.UnitZ;
+            var along = direction == 2 ? Vector3.Cross(Vector3.UnitY, face) : face;
+            var v = game.World.GetState(cpu.Parts.Pelvis).LinearVelocity;
+            // 前足の高さと、両足の高さの差（足を交互に上げる動き）。
+            footHeight.Add(cpu.DiagHeelHeight(0) - cpu.DiagHeelHeight(1));
+            footSwing.Add(Vector3.Dot(cpu.DiagHeelPosition(0) - cpu.DiagHeelPosition(1), face));
+            pelvisHeight.Add(cpu.PelvisPosition.Y);
+            pelvisSpeed.Add(Vector3.Dot(v, along));
+            // 足先だけの細かい動き: 骨盤を基準にした足首の前後の位置の、ゆっくりした成分（0.1 秒の移動平均）を引いた残り。
+            flutter.Add(Vector3.Dot(cpu.DiagHeelPosition(0) - cpu.PelvisPosition, face));
+        }
+
+        float[] Detrend(List<float> x, int window)
+        {
+            var y = new float[x.Count];
+            for (var i = 0; i < x.Count; i++)
+            {
+                var lo = Math.Max(0, i - window);
+                var hi = Math.Min(x.Count - 1, i + window);
+                var sum = 0f;
+                for (var k = lo; k <= hi; k++)
+                {
+                    sum += x[k];
+                }
+
+                y[i] = x[i] - (sum / (hi - lo + 1));
+            }
+
+            return y;
+        }
+
+        var flutterHigh = Detrend(flutter, 12); // 0.1 秒の移動平均を引く（約 5 Hz より遅い動きを除く）
+        var flutterRms = MathF.Sqrt(flutterHigh.Sum(v => v * v) / Math.Max(1, flutterHigh.Length));
+        var (footPeak, footCentroid, footAbove6) = Spectrum(footHeight, 0.5f, 12f);
+        var (_, _, swingAbove6) = Spectrum(footSwing, 0.5f, 12f);
+        var (pelvisPeak, _, _) = Spectrum(pelvisHeight, 0.5f, 12f);
+        var (speedPeak, _, speedAbove4) = Spectrum(pelvisSpeed, 0.5f, 12f, 4f);
+        var mean = pelvisHeight.Average();
+        var sigma = MathF.Sqrt(pelvisHeight.Sum(v => (v - mean) * (v - mean)) / pelvisHeight.Count);
+        return new GaitSpectrum((steps1 - steps0) / 3f, footPeak, footCentroid, footAbove6, swingAbove6, pelvisPeak, sigma, speedPeak, speedAbove4, flutterRms);
+    }
+
+    /// <summary>
+    /// 時系列 <paramref name="x"/>（240 Hz）の平均を引き、ハン窓をかけて離散フーリエ変換し、<paramref name="low"/>〜<paramref name="high"/> Hz の
+    /// ピークの周波数・パワー重心の周波数・<paramref name="split"/> Hz（既定 6）より上のパワーの割合（<paramref name="low"/>〜30 Hz に対して）を返す。
+    /// </summary>
+    internal static (float PeakHz, float CentroidHz, float AboveShare) Spectrum(IReadOnlyList<float> x, float low, float high, float split = 6f)
+    {
+        var n = x.Count;
+        if (n < 16)
+        {
+            return (0f, 0f, 0f);
+        }
+
+        var mean = x.Average();
+        var windowed = new double[n];
+        for (var i = 0; i < n; i++)
+        {
+            windowed[i] = (x[i] - mean) * (0.5 - (0.5 * Math.Cos(2 * Math.PI * i / (n - 1))));
+        }
+
+        double peak = 0;
+        var peakHz = 0f;
+        double total = 0;
+        double weighted = 0;
+        double above = 0;
+        double inBand = 0;
+        for (var f = low; f <= 30f; f += 0.25f)
+        {
+            double re = 0;
+            double im = 0;
+            for (var i = 0; i < n; i++)
+            {
+                var angle = 2 * Math.PI * f * i * Dt;
+                re += windowed[i] * Math.Cos(angle);
+                im -= windowed[i] * Math.Sin(angle);
+            }
+
+            var power = (re * re) + (im * im);
+            inBand += power;
+            if (f > split)
+            {
+                above += power;
+            }
+
+            if (f <= high)
+            {
+                total += power;
+                weighted += power * f;
+                if (power > peak)
+                {
+                    (peak, peakHz) = (power, f);
+                }
+            }
+        }
+
+        return (peakHz, total > 0 ? (float)(weighted / total) : 0f, inBand > 0 ? (float)(above / inBand) : 0f);
+    }
+
+    /// <summary>
+    /// 歩きの周波数解析（足の高さ・骨盤の上下・骨盤の前後の速さ・足先の細かい動き）を、設定ごとに前進・横で出す。人の目安は <see cref="AnalyzeGait"/> の注釈。
+    /// 環境変数 FOOTWORK_ONLY で設定名を絞る。
+    /// </summary>
+    [TestMethod]
+    public void Gait_Spectrum()
+    {
+        Console.WriteLine("人の目安: 歩数 1.8〜2.2/秒（歩く）〜 2.5〜3.5/秒（ボクシングのステップ）、足の高さのパワーの 9 割以上が 6 Hz 以下、骨盤の上下は歩数と同じ周波数で 2〜5 cm");
+        var only = Environment.GetEnvironmentVariable("FOOTWORK_ONLY");
+        foreach (var (name, tuning) in FootworkConfigs())
+        {
+            if (!string.IsNullOrEmpty(only) && !name.Contains(only, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            foreach (var direction in new[] { 0, 2 })
+            {
+                var s = AnalyzeGait(tuning, direction, 0.6f);
+                Console.WriteLine(FormattableString.Invariant(
+                    $"{name,-16} {(direction == 0 ? "前進" : "横")} | 歩数 {s.StepsPerSecond:0.0}/秒  足の高さ: ピーク {s.FootHeightPeakHz:0.00} Hz 重心 {s.FootHeightCentroidHz:0.0} Hz 6Hz超 {s.FootHeightAbove6Hz * 100f:0}%  足の前後 6Hz超 {s.FootSwingAbove6Hz * 100f:0}%  骨盤の上下: ピーク {s.PelvisHeightPeakHz:0.00} Hz σ {s.PelvisHeightSigma * 100f:0.0} cm  骨盤の前後の速さ: ピーク {s.PelvisSpeedPeakHz:0.00} Hz 4Hz超 {s.PelvisSpeedAbove4Hz * 100f:0}%  足先の細かい動き RMS {s.FootToPelvisFlutter * 100f:0.0} cm"));
+            }
+        }
     }
 
     /// <summary>足を上げる計画（StepLift）と足を引く力・歩く速さを振り、足が実際にどれだけ上がるか（踏み出しごとのかかとの最高点）・歩幅・歩く頻度・進みを測る。</summary>

@@ -156,27 +156,47 @@ public sealed class LoadGaitTests
     }
 
     /// <summary>
-    /// ボクシングのフットワーク（<see cref="FighterTuning.BoxingFootwork"/>、計画 §13）: 前進・後退・横のどの向きにも、母指球に乗った短く速い踏み出しで、
-    /// 構え（胴が起きたまま、骨盤の上下が小さい）を保って指令（0.6 m/s）に近い速さで動く。足の運びの速さ・足の上がりは、同じビルドの中で
-    /// <see cref="FighterTuning.LoadGaitStep"/>（ゆっくり大きく上げる歩き）と比べる。しきい値は測った値（前進・後退・横の順）に余裕を持たせた:
-    /// 1 歩 108〜132 ms、足の最高点 平均 7.7〜8.2 cm、追従 1.03〜1.09、胴の前傾 1〜5°、骨盤の上下 σ 0.5〜2.7 cm。
+    /// ボクシングのフットワーク（<see cref="FighterTuning.BoxingFootwork"/>、計画 §13・§14）: 前進・後退・横のどの向きにも、母指球に乗った短く速い踏み出しを、
+    /// 拍（<see cref="FootworkTuning.StepPeriod"/>）に合わせて刻み、構え（胴が起きたまま、骨盤の上下が小さい、脚の関節が開かない）を保って指令（0.6 m/s）に近い速さで動く。
+    /// 足の運びの速さ・脚の関節の開きは、同じビルドの中で <see cref="FighterTuning.LoadGaitStep"/>（ゆっくり大きく上げる歩き）と比べる。しきい値は測った値（前進・後退・横の順）に余裕を持たせた:
+    /// 1 歩 162〜169 ms、足の最高点 平均 7.0〜7.6 cm、歩数 4.9〜5.2/秒、追従 1.12 / 0.63 / 1.03、胴の前傾 2〜5°、骨盤の上下 σ 0.8〜2.2 cm、脚の関節の隙間の最大 1.9〜2.4 cm
+    /// （LoadGaitStep は 17〜23 cm）。
     /// </summary>
     [TestMethod]
-    public void BoxingFootwork_StepsQuickly_AndFollowsEveryDirection()
+    public void BoxingFootwork_KeepsTheBeat_AndFollowsEveryDirection()
     {
         var slow = LoadGaitProbe.MeasureFootworkMetrics(FighterTuning.LoadGaitStep, 0, 0.6f);
+        var period = FighterTuning.BoxingFootwork.Footwork.StepPeriod;
+        Assert.IsGreaterThan(0f, period, "the preset keeps a step beat");
         foreach (var (direction, label) in new[] { (0, "forward"), (1, "backward"), (2, "sideways") })
         {
             var m = LoadGaitProbe.MeasureFootworkMetrics(FighterTuning.BoxingFootwork, direction, 0.6f);
             Assert.IsFalse(m.Fell, $"{label}: the body stays up (fell at {m.FellAt:0.0} s)");
-            Assert.IsLessThan(0.20f, m.StepSeconds, $"{label}: one step takes {m.StepSeconds * 1000f:0} ms; boxing footwork is quick");
-            Assert.IsLessThan(0.6f * slow.StepSeconds, m.StepSeconds, $"{label}: steps are clearly faster than the slow, high walk ({slow.StepSeconds * 1000f:0} ms)");
+            Assert.IsLessThan(0.22f, m.StepSeconds, $"{label}: one step takes {m.StepSeconds * 1000f:0} ms; boxing footwork is quick");
+            Assert.IsLessThan(0.75f * slow.StepSeconds, m.StepSeconds, $"{label}: steps are clearly faster than the slow, high walk ({slow.StepSeconds * 1000f:0} ms)");
+            Assert.IsLessThan(1.15f / period, m.StepsPerSecond, $"{label}: the beat ({period:0.00} s) bounds the cadence ({m.StepsPerSecond:0.0}/s), no fidgeting of the feet");
+            Assert.IsGreaterThan(3f, m.StepsPerSecond, $"{label}: and the feet really keep stepping ({m.StepsPerSecond:0.0}/s)");
             Assert.IsGreaterThan(0.03f, m.ApexMean, $"{label}: the foot really leaves the floor (mean apex {m.ApexMean * 100f:0.0} cm), not a shuffle");
-            Assert.IsGreaterThan(0.7f, m.Follow, $"{label}: the body follows the command ({m.Follow:0.00})");
-            Assert.IsLessThan(1.4f, m.Follow, $"{label}: the body does not run away from the command ({m.Follow:0.00})");
+            Assert.IsGreaterThan(0.5f, m.Follow, $"{label}: the body follows the command ({m.Follow:0.00})");
+            Assert.IsLessThan(1.5f, m.Follow, $"{label}: the body does not run away from the command ({m.Follow:0.00})");
             Assert.IsLessThan(12f, m.LeanMean, $"{label}: the trunk stays upright ({m.LeanMean:0}° mean lean)");
             Assert.IsLessThan(0.04f, m.HeightSigma, $"{label}: the pelvis does not bob or sag ({m.HeightSigma * 100f:0.0} cm)");
+            Assert.IsLessThan(0.035f, m.MaxLegGap, $"{label}: no leg joint shears apart (max gap {m.MaxLegGap * 100f:0.0} cm; the slow walk opens {slow.MaxLegGap * 100f:0} cm)");
         }
+    }
+
+    /// <summary>
+    /// 周波数解析（<see cref="LoadGaitProbe.AnalyzeGait"/>）: 足の上げ下げの周波数が、拍（歩数の半分: 左右の交代）にそろい、足の高さのパワーのほとんどが 6 Hz 以下
+    /// （足先だけの細かい動きが無い）。拍を入れる前の設定（時間 0.6 倍、拍なし）は歩数 9/秒（足の交代 4.5 Hz）だった。
+    /// </summary>
+    [TestMethod]
+    public void BoxingFootwork_FootRhythmSitsOnTheBeat()
+    {
+        var s = LoadGaitProbe.AnalyzeGait(FighterTuning.BoxingFootwork, 0, 0.6f);
+        Assert.AreEqual(s.StepsPerSecond * 0.5f, s.FootHeightPeakHz, 0.5f, "the feet alternate at half the step rate");
+        Assert.IsLessThan(3.5f, s.FootHeightPeakHz, $"the feet alternate at {s.FootHeightPeakHz:0.00} Hz (no 4.5 Hz fidget; humans step-alternate at 1.3 to 1.7 Hz)");
+        Assert.IsLessThan(0.1f, s.FootHeightAbove6Hz, "almost no power of the foot height lies above 6 Hz");
+        Assert.IsLessThan(0.03f, s.PelvisHeightSigma, "the pelvis stays at one height");
     }
 
     /// <summary>床反力の作用点を足の中へ収める凸包の最近点（<see cref="Fighter.NearestInHull"/>）: 内側はそのまま、外側は最も近い縁、一直線なら線分。</summary>

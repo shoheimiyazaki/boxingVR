@@ -45,6 +45,13 @@ public sealed record FootworkTuning
     /// <summary>1 歩踏んでからこの時間 [s] までに両足とも置き直しが要れば、もう一方の足から踏む（交互に運ぶ）。</summary>
     public float FollowTime { get; init; } = 0.671f;
 
+    /// <summary>
+    /// 踏み出しの拍（テンポ）: 1 歩を踏み出してから、次の足を踏み出すまでの最短の間隔 [s]（0 = 拍なし、足が空いたらすぐ次を踏む）。倒れていくとき（捕捉点が支えの外）は待たない。
+    /// 足を運ぶ速さを決めるのは足が空いた時刻でなく、拍: 拍が速すぎると足先だけが細かく動き（周波数解析で、歩数 8〜9/秒・足の高さの 6 Hz 超の力が大きい、docs/plans/PHYSICS_FOUNDATION_PLAN.md §14）、
+    /// 腰や胴は付いていかない。人の歩き・ステップは 2〜3 歩/秒（拍 0.33〜0.5 秒）で、脚の振り子（長さ L の脚の固有の半周期 π√(L/g)・L = 0.9 m で 0.95 秒、その半分が 1 歩の拍の目安 0.5 秒）に近い。
+    /// </summary>
+    public float StepPeriod { get; init; }
+
     /// <summary>踏み出す足を持ち上げる高さ（すり足に近く、低い）。</summary>
     public float StepLift { get; init; } = 0.05f;
 
@@ -531,6 +538,12 @@ public sealed class Footwork
             return;
         }
         if (!need[Lead] && !need[Rear] && !falling)
+        {
+            return;
+        }
+
+        // 拍: 前の 1 歩を踏み出してから StepPeriod が経つまで、次の足は踏み出さない（倒れていくときは待たない）。
+        if (t.StepPeriod > 0f && !falling && _sinceStep < t.StepPeriod)
         {
             return;
         }

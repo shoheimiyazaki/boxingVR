@@ -744,6 +744,14 @@ public sealed record FighterTuning
     public float NeckJointHz { get; init; } = 8.937f;
 
     /// <summary>
+    /// 脚（股・膝・足首）の関節の位置の拘束の固さ [Hz]。0 は今まで通り（股・膝 8.94 Hz、足首 10.72 Hz）。脚が体重を持つ（<see cref="JointGravityTorqueShare"/> が大きい）と、
+    /// 重さが柔らかい拘束を通って関節が開く: s = 1 の LoadGaitStep は立っているだけで膝・足首が 3〜7 cm 開き、動き出しで 7〜8 cm（ユーザーの指摘「脚がせん断するように
+    /// 関節からずれて離れる」、docs/plans/PHYSICS_FOUNDATION_PLAN.md §14）。つま先・肘・肩・背骨と同じ現象（<see cref="ToeHingeHz"/> の注釈）なので同じ考えで固くする。
+    /// 固くすると立つ・歩く・起き上がるが変わる（TOE_GAP_STUDY）ので、既定は 0 のまま、測って採った設定だけが上げる。
+    /// </summary>
+    public float LegJointHz { get; init; }
+
+    /// <summary>
     /// つま先の蝶番（母指球でかかと側とつま先をつなぐ位置の拘束）のバネの固さ [Hz]。肘と同じ現象（関節の位置の拘束が柔らかいと、速く振られた先の部位が離れる）
     /// なので同じ考えで決める。2026-11-25 まで 10.72 Hz（人形の単位の 18 Hz を相似で写した値）で、蹴りで足を振ると、つま先が母指球の点から 9〜44 cm 離れた
     /// （ユーザーの指摘「つま先がかかとから離れる。蹴りで大きな隙間ができる」。ToeGapProbe）。実際の足は靭帯と腱で母指球が開かない。
@@ -1247,9 +1255,11 @@ public sealed record FighterTuning
     };
 
     /// <summary>
-    /// ボクシングのフットワーク（実験、docs/plans/PHYSICS_FOUNDATION_PLAN.md §13。試合の設定には入れていない）: 母指球に乗って（かかと 22°）、短く速い踏み出し
-    /// （1 歩 0.11〜0.17 秒、足の最高点 7〜10 cm、構えの幅を保つ）で、前進・後退・横へ指令に近い速さで動く。重さは外のホバーと脚で半々（s = 0.5）。
-    /// 運ぶ力は足の床反力（<see cref="LoadGait"/>）。s = 1（脚が全部）は後退が崩れた（追従 0 前後）ので、外のホバーを半分残してある（§13.2）。
+    /// ボクシングのフットワーク（実験、docs/plans/PHYSICS_FOUNDATION_PLAN.md §13・§14。試合の設定には入れていない）: 母指球に乗って（かかと 22°）、短く速い踏み出し
+    /// （1 歩 0.16〜0.18 秒、足の最高点 7〜10 cm）を、拍 0.20 秒（歩数 5/秒、足の左右の交代 2.5 Hz。人のボクシングのステップ 2.5〜3.5 歩/秒の範囲に近い）で刻み、
+    /// 前進・後退・横へ動く。重さは外のホバーと脚で半々（s = 0.5）。運ぶ力は足の床反力（<see cref="LoadGait"/>）。s = 1（脚が全部）は後退が崩れた（追従 0 前後）ので、
+    /// 外のホバーを半分残してある（§13.2）。脚の関節の固さ 30 Hz は、膝・足首が 4〜5 cm 開く（脚がせん断するように外れて見える、§14）のを 2 cm 前後（標準の体と同じ）に抑える値
+    /// （固くするほど後退の追従は落ちる: 0.88 → 0.63、§14.4）。
     /// </summary>
     public static FighterTuning BoxingFootwork { get; } = HybridPunch with
     {
@@ -1257,14 +1267,16 @@ public sealed record FighterTuning
         HoverGravityShare = 0.5f,
         JointGravityTorqueShare = 0.5f,
         LoadGait = true,
+        LegJointHz = 30f,
         Footwork = HybridPunch.Footwork with
         {
             StepLift = 0.16f,
-            StepTimeMin = HybridPunch.Footwork.StepTimeMin * 0.6f,
-            StepTimeMax = HybridPunch.Footwork.StepTimeMax * 0.6f,
+            StepTimeMin = HybridPunch.Footwork.StepTimeMin * 0.8f,
+            StepTimeMax = HybridPunch.Footwork.StepTimeMax * 0.8f,
             MaxFootForce = HybridPunch.Footwork.MaxFootForce * 10f,
             HeelRaiseDegrees = 22f,
             StepThreshold = 0.14f,
+            StepPeriod = 0.20f,
         },
     };
 

@@ -17,6 +17,8 @@ public sealed partial class Fighter
         HumanoidRagdoll.RagdollJoint.LeftShoulder or HumanoidRagdoll.RagdollJoint.RightShoulder => tuning.ShoulderJointHz,
         HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow => tuning.ElbowHingeHz,
         HumanoidRagdoll.RagdollJoint.Neck => tuning.NeckJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftHip or HumanoidRagdoll.RagdollJoint.RightHip or HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee
+            or HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle when tuning.LegJointHz > 0f => tuning.LegJointHz,
         _ => HumanoidRagdoll.DefaultHingeHz,
     };
 
