@@ -150,6 +150,17 @@ public sealed class LocomotionLayerProbe
         }
     }
 
+    /// <summary>検査台の押し（胸の質量 × 速さの力積）が、体の重心の速さへ換算するといくつになるか。</summary>
+    [TestMethod]
+    public void Layer_PushScale()
+    {
+        using var game = new BoxingGame(FighterTuning.LocomotionStand, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        var chest = game.World.GetMass(cpu.Parts.Chest);
+        var total = cpu.AllParts.Sum(id => game.World.GetMass(id));
+        Console.WriteLine(FormattableString.Invariant($"押しの尺度: 胸 {chest:0.0} kg / 全体 {total:0.0} kg = {chest / total:0.000}（検査台の押し 1 m/s は重心の速さ {chest / total:0.000} m/s）"));
+    }
+
     [TestMethod]
     public void Layer_Stand_PostureSweep()
     {
