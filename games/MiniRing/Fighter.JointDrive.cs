@@ -195,6 +195,9 @@ public sealed partial class Fighter
         _jointWork.Clear();
     }
 
+    /// <summary>層が切った脚のサーボの力の上限 [N·m]（0 でなく微小値: 0 のときのソルバーの扱いは確かめていない。バネとしては働かない大きさ）。</summary>
+    private const float SilencedServoLimit = 1e-3f;
+
     private void SetJointLegStrength(float scale, float dt)
     {
         foreach (var leg in _legParts)
@@ -217,12 +220,9 @@ public sealed partial class Fighter
                     return;
                 }
 
-                var limit = ReserveServo(region, joint, parent, child, torque * strength, allowance, dt);
-                if (LocomotionSilencesLegs)
-                {
-                    // 重心と足裏の層が脚のトルクを全部持つ間は、内蔵サーボのバネを切る（床の力のトルクと別のバネとして足されて喧嘩する: LOCOMOTION_LAYER_PLAN §13 P0b の詰め）。
-                    limit = 1e-3f;
-                }
+                // 重心と足裏の層が脚のトルクを全部持つ間は、内蔵サーボのバネを切る（床の力のトルクと別のバネとして足されて喧嘩する: LOCOMOTION_LAYER_PLAN §13 P0b の詰め）。
+                // 切ったサーボは酸素の予算を使わない（層のトルクも数えない: DEBT「層のトルクは筋の上限・傷・疲れを通らない」）。
+                var limit = LocomotionSilencesLegs ? SilencedServoLimit : ReserveServo(region, joint, parent, child, torque * strength, allowance, dt);
 
                 if (angular)
                 {

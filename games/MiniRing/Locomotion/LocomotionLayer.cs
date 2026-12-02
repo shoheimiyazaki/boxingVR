@@ -15,8 +15,10 @@ internal sealed class LocomotionLayer
     private const float Epsilon = 1e-4f;
 
     private readonly LocomotionTuning _tuning;
-    private readonly float _weight;
-    private readonly WrenchDistribution _distribution;
+    private float _weight;
+    private WrenchDistribution _distribution;
+    private Vector3[] _forces = [];
+    private readonly Dictionary<int, List<(Vector3 Point, Vector3 Force)>> _byBody = [];
     private readonly List<PostureJoint> _posture = [];
     private readonly List<ContactPoint> _points = new(16);
     private readonly Dictionary<int, Quaternion> _footRef = [];
@@ -42,6 +44,9 @@ internal sealed class LocomotionLayer
 
     /// <summary>直前の歩で配った床の力の合計（診断）。</summary>
     public Vector3 DistributedTotal { get; private set; }
+
+    /// <summary>非有限のトルク（NaN・∞）を捨てた回数（診断。0 でなければ層の計算に異常がある。試合は止めず、その歩の駆動を飛ばす）。</summary>
+    public int NonFiniteSkips { get; private set; }
 
     /// <summary>直前の歩で着いていた足裏の点の数（診断）。</summary>
     public int Grounded { get; private set; }
@@ -72,6 +77,14 @@ internal sealed class LocomotionLayer
         var state = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
         Grounded = state.GroundedCount;
         var gravity = MathF.Abs(f.World.Gravity.Y);
+        // 体の質量は部位が切り落とされると変わる（LocomotionState.Mass はいまの体）。配りの正規化とモーメントの尺度を毎歩合わせる。
+        var weight = state.Mass * gravity;
+        if (MathF.Abs(weight - _weight) > 1e-3f * _weight)
+        {
+            _weight = weight;
+            _distribution = new WrenchDistribution(weight, _tuning.WrenchEpsilon);
+        }
+
         if (state.GroundedCount < 3)
         {
             // 着いている足が足りない（宙・倒れかけ）: 床の力は配れない。姿勢の PD だけ（内蔵サーボは切ってある）。
@@ -122,7 +135,13 @@ internal sealed class LocomotionLayer
             }
         }
 
-        var forces = new Vector3[_points.Count];
+        if (_forces.Length != _points.Count)
+        {
+            _forces = new Vector3[_points.Count];
+        }
+
+        var forces = _forces;
+        Array.Clear(forces);
         _distribution.Solve([.. _points], state.Com, new Wrench(force, moment), [], forces, [], []);
         var total = Vector3.Zero;
         foreach (var v in forces)
@@ -133,7 +152,12 @@ internal sealed class LocomotionLayer
         DistributedTotal = total;
 
         // 各点の力を、点の剛体ごとに集める（ワールドの点と力）。
-        var byBody = new Dictionary<int, List<(Vector3 Point, Vector3 Force)>>();
+        var byBody = _byBody;
+        foreach (var pooled in byBody.Values)
+        {
+            pooled.Clear();
+        }
+
         for (var k = 0; k < _owners.Count; k++)
         {
             var sp = state.Points[_owners[k]];
@@ -174,17 +198,32 @@ internal sealed class LocomotionLayer
                     }
                 }
 
-                f.ApplyJointTorque(parent, child, -sum, dt);
+                Apply(f, parent, child, -sum, dt);
             }
         }
 
         ApplyPosture(f, dt);
     }
 
+    /// <summary>関節トルクを掛ける。非有限なら捨てて数える（試合を落とさない: 入口 <see cref="Fighter.ApplyJointTorque"/> は非有限を例外にする）。</summary>
+    private void Apply(Fighter f, int parent, int child, Vector3 torque, float dt)
+    {
+        if (!float.IsFinite(torque.X + torque.Y + torque.Z))
+        {
+            NonFiniteSkips++;
+            return;
+        }
+
+        f.ApplyJointTorque(parent, child, torque, dt);
+    }
+
     /// <summary>落ち着いたときの高さ・捕捉点・足ごとの足裏の中心を参照として取る。</summary>
     private void Arm(Fighter f, LocomotionState state)
     {
         _armed = true;
+        // 姿勢の基準も落ち着いたときの姿勢で取り直す（立ち直した最初の歩は膝が曲がった途中の姿勢のことがある）。
+        _posture.Clear();
+        EnsurePosture(f);
         _footRef.Clear();
         foreach (var j in _posture)
         {
@@ -230,7 +269,7 @@ internal sealed class LocomotionLayer
         return Vector2.Lerp(_center0, _center1, Math.Clamp(w, 0f, 1f)) + _perpendicular;
     }
 
-    /// <summary>姿勢の基準（股・膝・足首・つま先の、親から見た子の向き）を、層を始めた歩の姿勢で取る。</summary>
+    /// <summary>姿勢の基準（股・膝・足首・つま先の、親から見た子の向き）を、いまの姿勢で取る（層を始めた歩と、落ち着いたとき: <see cref="Arm"/>）。</summary>
     private void EnsurePosture(Fighter f)
     {
         if (_posture.Count != 0)
@@ -272,14 +311,14 @@ internal sealed class LocomotionLayer
             var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(b.Orientation), target));
             var inertia = Harmonic(MinInertia(f, j.Parent), MinInertia(f, j.Child));
             var torque = inertia * ((wn * wn * error) - (damping * (b.AngularVelocity - a.AngularVelocity)));
-            f.ApplyJointTorque(j.Parent, j.Child, torque, dt);
+            Apply(f, j.Parent, j.Child, torque, dt);
         }
 
         ApplyFootFlat(f, dt);
     }
 
     /// <summary>
-    /// 足の向きを、落ち着いたときの向き（床に平らに立った足）に保つ（かかと・つま先の箱。世界の向きで）。足裏の点へ配った床の力は、圧力中心が足の縁へ寄る（片足へ体重を乗せ切る）と、
+    /// 足の向きを、落ち着いたときの向き（床に平らに立った足）に保つ（かかとの箱だけ。つま先は床に押さえられて向きが合わず、効かせると悪化した。世界の向きで）。足裏の点へ配った床の力は、圧力中心が足の縁へ寄る（片足へ体重を乗せ切る）と、
     /// 足が少し転がっただけで接地の点が縁だけになり、配った力のモーメントの前提（足裏が床に平ら）が崩れて転がりが増える。この PD は、その転がりへ戻す剛さ。
     /// </summary>
     private void ApplyFootFlat(Fighter f, float dt)
@@ -292,7 +331,7 @@ internal sealed class LocomotionLayer
         var stiffness = _tuning.FootFlatStiffness * _weight;
         foreach (var j in _posture)
         {
-            // 足首（親 = すね、子 = かかと）と母指球（親 = かかと、子 = つま先）の子だけ: 子の向きの上向きが鉛直から外れた分。
+            // 足首（親 = すね、子 = かかと）だけ。
             if (!j.IsFoot)
             {
                 continue;
@@ -311,7 +350,7 @@ internal sealed class LocomotionLayer
             // 暗黙の PD: 次の歩の角速度 ω' = (ω + dt K e / I) / (1 + dt D / I + dt² K / I)（e' = e − dt ω'）。トルク = I (ω' − ω) / dt。
             var denominator = 1f + (dt * damping / inertia) + (dt * dt * stiffness / inertia);
             var next = (b.AngularVelocity + (dt * stiffness / inertia * error)) / denominator;
-            f.ApplyJointTorque(j.Parent, j.Child, inertia * (next - b.AngularVelocity) / dt, dt);
+            Apply(f, j.Parent, j.Child, inertia * (next - b.AngularVelocity) / dt, dt);
         }
     }
 

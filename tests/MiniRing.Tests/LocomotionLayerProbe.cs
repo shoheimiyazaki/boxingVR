@@ -1,6 +1,4 @@
 using System.Numerics;
-using Aigis.Physics;
-using MiniRing.Diagnostics;
 using MiniRing.Locomotion;
 
 namespace MiniRing.Tests;
@@ -15,79 +13,14 @@ public sealed class LocomotionLayerProbe
 {
     private const float Dt = 1f / 240f;
 
-    internal readonly record struct Outcome(float DownAt, float EndHeight, float GroundShare, float GhostShare, float MaxGap, float PushEnd, float DiffMean, float DiffBias);
-
-    /// <summary>層の設定で立たせ、(秒) 走らせる。<paramref name="pushAt"/> 秒に胸へ <paramref name="push"/> [m/s]（水平）を与える。</summary>
-    internal static Outcome RunStand(FighterTuning tuning, float seconds, Vector3 push = default, float pushAt = 3f, Func<float, float?>? shift = null, Action<float, Fighter, BalanceFrame?>? observe = null)
-    {
-        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
-        var cpu = game.Cpu;
-        using var ledger = new BalanceLedger(game, g => g.Cpu);
-        var downAt = float.NaN;
-        double ground = 0, ghost = 0, diff = 0;
-        var bias = Vector3.Zero;
-        var n = 0;
-        var maxGap = 0f;
-        var joints = new[]
-        {
-            HumanoidRagdoll.RagdollJoint.LeftHip, HumanoidRagdoll.RagdollJoint.RightHip, HumanoidRagdoll.RagdollJoint.LeftKnee,
-            HumanoidRagdoll.RagdollJoint.RightKnee, HumanoidRagdoll.RagdollJoint.LeftAnkle, HumanoidRagdoll.RagdollJoint.RightAnkle,
-        };
-        var steps = (int)(seconds / Dt);
-        for (var i = 0; i < steps; i++)
-        {
-            var t = (i + 1) * Dt;
-            if (shift is not null)
-            {
-                cpu.LocomotionGoal = new LocomotionGoal(shift(t));
-            }
-
-            if (i == (int)(pushAt / Dt) && push != Vector3.Zero)
-            {
-                game.World.ApplyLinearImpulse(cpu.Parts.Chest, push * game.World.GetMass(cpu.Parts.Chest));
-            }
-
-            game.Step(default, Dt);
-            var frame = ledger.Record(t, Dt);
-            observe?.Invoke(t, cpu, frame);
-            if (float.IsNaN(downAt) && (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f))
-            {
-                downAt = t;
-            }
-
-            if (t > 1f && frame is { } f)
-            {
-                ground += f.Ground.Y / f.Weight;
-                ghost += (Math.Abs(f.GhostForce.Y) + new Vector2(f.GhostForce.X, f.GhostForce.Z).Length()) / f.Weight;
-                if (cpu.LocomotionLayer is { } layer)
-                {
-                    var d = (layer.DistributedTotal - f.Ground) / f.Weight;
-                    diff += d.Length();
-                    bias += d;
-                }
-
-                n++;
-                foreach (var kind in joints)
-                {
-                    maxGap = MathF.Max(maxGap, cpu.JointGap(kind) ?? 0f);
-                }
-            }
-        }
-
-        var layerEnd = cpu.LocomotionLayer;
-        var pushEnd = layerEnd is { Armed: true } ? layerEnd.CaptureError.Length() : float.NaN;
-        var m = Math.Max(1, n);
-        return new Outcome(downAt, cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight, (float)(ground / m), (float)(ghost / m), maxGap, pushEnd, (float)(diff / m), (bias / m).Length());
-    }
-
-    private static string Describe(Outcome o) => FormattableString.Invariant(
-        $"{(float.IsNaN(o.DownAt) ? "立っている" : $"{o.DownAt:0.00} 秒に倒れた")} 終わりの骨盤高 {o.EndHeight:0.00} m 床の上向き {o.GroundShare * 100:0}%W 外の力 {o.GhostShare * 100:0.0}%W 隙間 最大 {o.MaxGap * 100:0.0} cm 捕捉点の誤差(終) {o.PushEnd * 100:0.0} cm 配った力と床の差 {o.DiffMean * 100:0.0}%W（偏り {o.DiffBias * 100:0.0}）");
+    private static string Describe(LocomotionLayerHarness.Outcome o) => FormattableString.Invariant(
+        $"{(float.IsNaN(o.DownAt) ? "立っている" : $"{o.DownAt:0.00} 秒に倒れた")} 終わりの骨盤高 {o.EndHeight:0.00} m 床の上向き {o.GroundShare * 100:0}%W 外の力 {o.GhostShare * 100:0.0}%W 隙間 最大 {o.MaxGap * 100:0.0} cm 捕捉点の誤差(終) {o.PushEnd * 100:0.0} cm 配った力と床の差 {o.DiffMean * 100:0.0}%W（偏り {o.DiffBias * 100:0.0} = x {o.BiasVector.X * 100:0.0} y {o.BiasVector.Y * 100:0.0} z {o.BiasVector.Z * 100:0.0}）");
 
     private static float EnvF(string name, float fallback) => float.TryParse(Environment.GetEnvironmentVariable(name), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : fallback;
 
     private static FighterTuning WithPosture(float hz) => FighterTuning.LocomotionStand with
     {
-        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), FootFlatStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.FootFlatStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate) },
+        Locomotion = FighterTuning.LocomotionStand.Locomotion! with { PostureHz = hz, TrunkStiffnessRatio = EnvF("LAYER_TRUNK", 0f), FootFlatStiffness = EnvF("LAYER_FLAT", FighterTuning.LocomotionStand.Locomotion!.FootFlatStiffness), CaptureRate = EnvF("LAYER_K", FighterTuning.LocomotionStand.Locomotion!.CaptureRate), HeightHz = EnvF("LAYER_HEIGHTHZ", FighterTuning.LocomotionStand.Locomotion!.HeightHz) },
     };
 
     /// <summary>体重の置き場の目標の時間変化（最小躍度）: 2 秒まで落ち着き、前足へ → 保つ → 後ろ足へ → 保つ → 前足へ。移る時間は <paramref name="move"/> 秒。</summary>
@@ -120,7 +53,7 @@ public sealed class LocomotionLayerProbe
         foreach (var hz in (Environment.GetEnvironmentVariable("LAYER_POSTUREHZ") ?? "3,5,8").Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)))
         {
             var samples = new List<(float Time, float Share, float Target)>();
-            var outcome = RunStand(WithPosture(hz), total, shift: t => ShiftProgram(t, move, hold), observe: (t, cpu, frame) =>
+            var outcome = LocomotionLayerHarness.RunStand(WithPosture(hz), total, shift: t => ShiftProgram(t, move, hold), observe: (t, cpu, frame) =>
             {
                 if (t > 2f && cpu.State == FighterState.Standing)
                 {
@@ -162,7 +95,7 @@ public sealed class LocomotionLayerProbe
             ? new Vector3(float.Parse(px, System.Globalization.CultureInfo.InvariantCulture), 0f, float.Parse(pz, System.Globalization.CultureInfo.InvariantCulture)) : Vector3.Zero;
         foreach (var hz in hzList)
         {
-            Console.WriteLine(FormattableString.Invariant($"姿勢 {hz,4:0.#} Hz: {Describe(RunStand(WithPosture(hz), seconds, push))}"));
+            Console.WriteLine(FormattableString.Invariant($"姿勢 {hz,4:0.#} Hz: {Describe(LocomotionLayerHarness.RunStand(WithPosture(hz), seconds, push))}"));
         }
     }
 }

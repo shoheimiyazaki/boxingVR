@@ -183,14 +183,14 @@ public sealed class LocomotionBodyTests
     [TestMethod]
     public void P3a_TheLayerStandsTheBodyOnTheSolesAlone()
     {
-        var withLayer = LocomotionLayerProbe.RunStand(FighterTuning.LocomotionStand, 4f);
+        var withLayer = LocomotionLayerHarness.RunStand(FighterTuning.LocomotionStand, 4f);
         Assert.IsTrue(float.IsNaN(withLayer.DownAt), "the layer keeps the body up for 4 s");
         Assert.IsGreaterThan(0.85f, withLayer.EndHeight);
         Assert.IsGreaterThan(0.95f, withLayer.GroundShare);
         Assert.IsLessThan(0.01f, withLayer.GhostShare, "no outside force");
         Assert.IsLessThan(0.015f, withLayer.MaxGap);
 
-        var without = LocomotionLayerProbe.RunStand(FighterTuning.LocomotionStand with { Locomotion = null }, 4f);
+        var without = LocomotionLayerHarness.RunStand(FighterTuning.LocomotionStand with { Locomotion = null }, 4f);
         Assert.IsFalse(float.IsNaN(without.DownAt), "without the layer, an outside-aid-free body does not stand");
     }
 
@@ -208,6 +208,8 @@ public sealed class LocomotionBodyTests
                 game.Step(default, Dt);
             }
 
+            Assert.IsTrue(game.Cpu.LocomotionLayer is { Armed: true, Grounded: >= 3 }, "the layer ran and settled (so the checksum covers its torques)");
+            Assert.AreEqual(0, game.Cpu.LocomotionLayer!.NonFiniteSkips);
             var hash = new System.HashCode();
             foreach (var id in game.Cpu.AllParts)
             {
@@ -220,6 +222,29 @@ public sealed class LocomotionBodyTests
         }
 
         Assert.AreEqual(Checksum(), Checksum());
+    }
+
+    /// <summary>
+    /// 層が脚の内蔵サーボを切るのは立っている間だけ。倒れた（死んだ・ダウンした）ら、層の旗が残らず、サーボが戻る
+    /// （<c>TickDown</c> の早期 return は <c>DriveBody</c> を通らないので、旗でなく状態で見る）。
+    /// </summary>
+    [TestMethod]
+    public void P3a_LegServosComeBackWhenTheBodyIsNoLongerStanding()
+    {
+        using var game = new BoxingGame(FighterTuning.LocomotionStand, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        for (var i = 0; i < 480; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        Assert.IsTrue(game.Cpu.LocomotionSilencesLegs, "standing under the layer: the built-in servos are silent");
+        game.Cpu.Die("test");
+        for (var i = 0; i < 60; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        Assert.IsFalse(game.Cpu.LocomotionSilencesLegs, "no longer standing: the servos are back");
     }
 
     private static (float DownAt, float EndHeight, float GroundShare, float GhostShare, float MaxGap) RunBench(FighterTuning tuning, float seconds)

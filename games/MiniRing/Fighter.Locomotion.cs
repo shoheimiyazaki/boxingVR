@@ -41,7 +41,7 @@ public sealed partial class Fighter
     internal Locomotion.LocomotionLayer? LocomotionLayer => _locomotion;
 
     /// <summary>層が脚の内蔵サーボを切っているか（直前の歩で層が駆動を持っていた）。</summary>
-    private bool LocomotionSilencesLegs => _locomotion is { SilencesLegServos: true };
+    internal bool LocomotionSilencesLegs => State == FighterState.Standing && !IsDead && _locomotion is { SilencesLegServos: true };
 
     /// <summary>
     /// 層を 1 歩進める（<c>DriveBody</c> の頭）。立っている間（<see cref="FighterState.Standing"/>）だけ駆動を持ち、倒れたら今まで通りの内蔵サーボに戻す。
@@ -50,6 +50,12 @@ public sealed partial class Fighter
     private void RunLocomotionLayer(float dt)
     {
         if (_tuning.Locomotion is not { } settings)
+        {
+            return;
+        }
+
+        // 層は 2 脚の人型の体だけ（脚の数の違う体・四足は対象外: docs/DEBT.md「立つ・歩くが 2 つのモデル」。計画 §5）。
+        if (_legParts.Length != 2 || _rearLegs.Length != 0)
         {
             return;
         }
