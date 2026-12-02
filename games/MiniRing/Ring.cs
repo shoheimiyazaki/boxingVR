@@ -103,16 +103,20 @@ public sealed class Ring
     {
         var minor = new Vector4(0.50f, 0.50f, 0.50f, 1f);
         var major = new Vector4(0.27f, 0.29f, 0.32f, 1f);
-        var y = surfaceHeight + 0.00282f + 0.001f;
         const float thickness = 0.0005f; // 箱の半分の厚み [m]
-        var count = (int)MathF.Floor(half / GridMinor);
+        // 太い線は細い線より 0.5 mm 上（交わる所で同じ高さの面が重なってちらつかない）。線の長さは床の縁まで（縁からはみ出さない）。
+        var y = surfaceHeight + 0.00282f + 0.001f;
+        var count = (int)MathF.Round(half / GridMinor); // 浮動小数の割り算の丸めで縁の線が抜けない（8 m の床で ±40 本目が縁）
+        var reach = half - (GridMinorWidth * 0.5f);
         for (var k = -count; k <= count; k++)
         {
             var isMajor = k % GridMajorEvery == 0;
             var width = (isMajor ? 2f : 1f) * GridMinorWidth * 0.5f;
             var color = isMajor ? major : minor;
-            _visuals.Add(Cube(new Vector3(center.X + (k * GridMinor), y, center.Z), new Vector3(width, thickness, half), color)); // Z 方向へ走る線
-            _visuals.Add(Cube(new Vector3(center.X, y, center.Z + (k * GridMinor)), new Vector3(half, thickness, width), color)); // X 方向へ走る線
+            var lineY = y + (isMajor ? 0.0005f : 0f);
+            var offset = Math.Clamp(k * GridMinor, -reach, reach);
+            _visuals.Add(Cube(new Vector3(center.X + offset, lineY, center.Z), new Vector3(width, thickness, half), color)); // Z 方向へ走る線
+            _visuals.Add(Cube(new Vector3(center.X, lineY, center.Z + offset), new Vector3(half, thickness, width), color)); // X 方向へ走る線
         }
     }
 

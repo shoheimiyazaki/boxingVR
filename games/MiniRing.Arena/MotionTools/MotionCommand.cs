@@ -27,6 +27,11 @@ internal static class MotionCommand
     {
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "jab");
+        if (BalanceStage.Layout(o) is not null && scene is not ("jab" or "punch" or "bout"))
+        {
+            throw new ArgumentException($"--stage balance は jab・bout の場面だけに使えます（{scene} は自分の場を作る）。");
+        }
+
         var seed = o.Int("seed", 1);
         var trace = scene switch
         {

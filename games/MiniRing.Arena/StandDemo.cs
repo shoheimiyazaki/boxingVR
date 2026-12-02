@@ -190,7 +190,6 @@ internal static class StandDemo
     /// <summary>体重移動の場面を撮っている間は真、カメラが青の真後ろ（相手と反対側）の高い所から、左右の足と荷重の移りを見る（横からはロープが足を隠して、どちらの足が出ているか分からない）。</summary>
     private static bool _followBehind;
 
-    /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から。</summary>
     /// <summary>
     /// 釣り合いの舞台（<c>--stage balance</c>、<see cref="BalanceStage"/>）で撮るときの場（null = 今まで通りのリング）。コマンドが 1 度だけ設定する。
     /// 設定すると、どの場面もこの場で（試合の場面もコーナーからでなく中央から）始め、カメラは青を真横（-X 側）から全身と足元が入るように追う。
@@ -205,6 +204,7 @@ internal static class StandDemo
         return (new Vector3(self.X - 3.6f, floor + 0.95f, self.Z), new Vector3(self.X, floor + 0.95f, self.Z), Vector3.UnitY);
     }
 
+    /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から（釣り合いの舞台では <see cref="StageCamera"/>）。</summary>
     public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
     {
         if (Stage is not null && !_followBehind)
