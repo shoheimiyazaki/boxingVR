@@ -212,6 +212,7 @@ public sealed partial class Fighter
         _footwork = new Footwork(stance) { MaxTwist = tuning.MaxTorsoTwistRadians };
         _rearLegs = rear is null ? [] : CreateRearLegs(world, tuning, halfExtents, rear);
         _rearFootwork = rear is null ? null : new Footwork(stance) { MaxTwist = tuning.MaxTorsoTwistRadians };
+        _cpg = CreateCpgGait(tuning);
         _legBodies = [parts.LeftThigh, parts.RightThigh, parts.LeftShin, parts.RightShin, parts.LeftFoot, parts.RightFoot, toes.AigisLeft, toes.AigisRight, .. (rear?.Bodies ?? [])];
         // 生え直す部位（肘から先・膝から先・足首から先・つま先）の、作ったときの関節の所（両方の剛体のローカル）と向きの差。生え直すときは、
         // 親の今の姿勢からこの休みの形へ置き直して、同じ関節を作り直す（Rebud）。生成の直後に読むだけ（試合の計算は変えない）。
@@ -2733,6 +2734,11 @@ public sealed partial class Fighter
         var lead = OnGround(_legParts[Footwork.Lead]);
         var rear = OnGround(_legParts[Footwork.Rear]);
         _footwork.Reset(lead.Ball, lead.Yaw, rear.Ball, rear.Yaw);
+        if (_cpg is not null)
+        {
+            ResetCpgGait(BallOnGround);
+        }
+
         if (_rearFootwork is { } hind)
         {
             var a = OnGround(_rearLegs[0]);
@@ -2803,7 +2809,11 @@ public sealed partial class Fighter
         }
 
         var canShiftLoad = LegShortfall <= 1e-3f && lead.Command is null && _legParts[Footwork.Rear].Command is null;
-        if (_rearFootwork is null)
+        if (_cpg is not null)
+        {
+            UpdateCpgGait(input, dt);
+        }
+        else if (_rearFootwork is null)
         {
             _footwork.Update(input, dt, twistLimit, canShiftLoad);
         }
@@ -3056,7 +3066,7 @@ public sealed partial class Fighter
             if (_rearFootwork is not null && kick is null)
             {
                 var outward = Frame.Rotate(leg.AigisLeft ? -Vector3.UnitX : Vector3.UnitX);
-                toes = (toes * (i < _legParts.Length ? 0.65f : -0.30f)) + outward;
+                toes = (toes * KneeForwardBias(i)) + outward;
             }
             var (thigh, knee, reach) = LegIk.Solve(Vector3.Transform(ankle - pivot, inverse), leg.ThighToKnee, leg.ShinLength, Vector3.Transform(toes, inverse));
             leg.ReachRatio = reach;

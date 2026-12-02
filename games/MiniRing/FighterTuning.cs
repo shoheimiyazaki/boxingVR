@@ -162,6 +162,9 @@ public sealed record FighterTuning
     /// <summary>足の運び（足の置き場所のモデル。<see cref="MiniRing.Footwork"/>）。</summary>
     public FootworkTuning Footwork { get; init; } = new();
 
+    /// <summary>多足（六足・八足: <see cref="BodyBuild.ExtraLegPairs"/> が 1 以上）の足の運び（結合した位相振動子。<see cref="CpgGait"/>）。足の運び <see cref="Footwork"/> の代わりに使う。</summary>
+    public CpgGaitTuning Cpg { get; init; } = new();
+
     /// <summary>つま先の蝶番のサーボの強さ（TorqueScale 倍する前）。</summary>
     public float ToeMaxTorque { get; init; } = 20f * StandardBodyStrength.Toe;
 
