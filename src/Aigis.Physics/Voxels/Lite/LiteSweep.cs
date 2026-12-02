@@ -14,9 +14,15 @@ public readonly record struct LiteSweep(FixVec3 BeforeStart, FixVec3 BeforeEnd, 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(half.Y.Raw, nameof(half));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(half.Z.Raw, nameof(half));
         contact = default;
-        if (!BoundsOverlap(half))
+        if (!TryGetClipPlanes(half, out var planes))
         {
             return false;
+        }
+
+        if (planes == 0)
+        {
+            contact = new LiteContact(BeforeStart, default, default, new Fix(Fix.Scale));
+            return true;
         }
 
         // A quadrilateral from rotating endpoints can be non-planar. Its two triangles share a fixed diagonal.
@@ -25,8 +31,8 @@ public readonly record struct LiteSweep(FixVec3 BeforeStart, FixVec3 BeforeEnd, 
         var c = new Vertex(AfterEnd, Fix.Scale, Fix.Scale);
         var d = new Vertex(AfterStart, 0, Fix.Scale);
         var best = new Intersection();
-        Clip(a, b, c, half, ref best);
-        Clip(a, c, d, half, ref best);
+        Clip(a, b, c, half, planes, ref best);
+        Clip(a, c, d, half, planes, ref best);
         if (!best.Found)
         {
             return false;
@@ -36,8 +42,9 @@ public readonly record struct LiteSweep(FixVec3 BeforeStart, FixVec3 BeforeEnd, 
         return true;
     }
 
-    private bool BoundsOverlap(FixVec3 half)
+    private bool TryGetClipPlanes(FixVec3 half, out int planes)
     {
+        planes = 0;
         for (var axis = 0; axis < 3; axis++)
         {
             var a = Raw(BeforeStart, axis);
@@ -45,16 +52,30 @@ public readonly record struct LiteSweep(FixVec3 BeforeStart, FixVec3 BeforeEnd, 
             var c = Raw(AfterStart, axis);
             var d = Raw(AfterEnd, axis);
             var limit = Raw(half, axis);
-            if (int.Min(int.Min(a, b), int.Min(c, d)) > limit || int.Max(int.Max(a, b), int.Max(c, d)) < -limit)
+            var min = int.Min(int.Min(a, b), int.Min(c, d));
+            var max = int.Max(int.Max(a, b), int.Max(c, d));
+            if (min > limit || max < -limit)
             {
                 return false;
+            }
+
+            // Intersections rounded to raw integer coordinates still lie between the endpoints.
+            // A plane enclosing all four endpoints cannot affect either triangle.
+            if (max > limit)
+            {
+                planes |= 1 << (2 * axis);
+            }
+
+            if (min < -limit)
+            {
+                planes |= 2 << (2 * axis);
             }
         }
 
         return true;
     }
 
-    private static void Clip(Vertex a, Vertex b, Vertex c, FixVec3 half, ref Intersection best)
+    private static void Clip(Vertex a, Vertex b, Vertex c, FixVec3 half, int planes, ref Intersection best)
     {
         // Each plane emits at most floor(1.5n) vertices. Allow for rounding at grazing edges.
         Span<Vertex> vertices = stackalloc Vertex[28];
@@ -63,11 +84,24 @@ public readonly record struct LiteSweep(FixVec3 BeforeStart, FixVec3 BeforeEnd, 
         vertices[1] = b;
         vertices[2] = c;
         var count = 3;
-        for (var axis = 0; axis < 3 && count > 0; axis++)
+        for (var axis = 0; planes != 0 && count > 0; axis++, planes >>= 2)
         {
             var extent = Raw(half, axis);
-            var middle = ClipPlane(vertices[..count], output, axis, extent, upper: true);
-            count = ClipPlane(output[..middle], vertices, axis, -extent, upper: false);
+            if ((planes & 1) != 0)
+            {
+                count = ClipPlane(vertices[..count], output, axis, extent, upper: true);
+                var next = vertices;
+                vertices = output;
+                output = next;
+            }
+
+            if ((planes & 2) != 0)
+            {
+                count = ClipPlane(vertices[..count], output, axis, -extent, upper: false);
+                var next = vertices;
+                vertices = output;
+                output = next;
+            }
         }
 
         foreach (var vertex in vertices[..count])
@@ -118,8 +152,11 @@ public readonly record struct LiteSweep(FixVec3 BeforeStart, FixVec3 BeforeEnd, 
     {
         public static Vertex Lerp(Vertex from, Vertex to, long numerator, long denominator)
         {
+            // The distances straddle the plane. The two weights have the same sign, and their
+            // absolute sum is the distance between int coordinates (at most uint.MaxValue).
+            // The weighted int coordinates therefore fit in a long before division.
             // Round the absolute coordinate so both triangles agree on the shared diagonal.
-            int At(int a, int b) => (int)(((Int128)a * (denominator - numerator) + (Int128)b * numerator) / denominator);
+            int At(int a, int b) => (int)(((a * (denominator - numerator)) + (b * numerator)) / denominator);
 
             return new Vertex(new FixVec3(new Fix(At(from.Point.X.Raw, to.Point.X.Raw)),
                 new Fix(At(from.Point.Y.Raw, to.Point.Y.Raw)), new Fix(At(from.Point.Z.Raw, to.Point.Z.Raw))),

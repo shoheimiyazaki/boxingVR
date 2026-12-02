@@ -55,6 +55,19 @@ public sealed class LiteSweepTests
     }
 
     [TestMethod]
+    public void ClippingAcrossTheFixedPointRangePreservesTheEntry()
+    {
+        var before = RawPoint(int.MinValue, -int.MaxValue, int.MaxValue);
+        var after = RawPoint(int.MaxValue, -int.MaxValue, int.MaxValue);
+        var half = RawPoint(64, int.MaxValue, int.MaxValue);
+        Assert.IsTrue(new LiteSweep(before, before, after, after).TryIntersect(half, out var contact));
+        Assert.AreEqual(RawPoint(-64, -int.MaxValue, int.MaxValue), contact.Entry);
+        Assert.AreEqual(Fix.Scale / 2 - 1, contact.Time.Raw);
+        Assert.AreEqual(0, contact.FirstAlong.Raw);
+        Assert.AreEqual(Fix.Scale, contact.LastAlong.Raw);
+    }
+
+    [TestMethod]
     public void SharedDiagonal_UsesTheSameRoundingInBothTriangles()
     {
         var sweep = new LiteSweep(RawPoint(6, -4, -4), RawPoint(-7, -2, -8),
