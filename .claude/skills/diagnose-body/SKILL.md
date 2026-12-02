@@ -22,6 +22,7 @@ description: 立つ・歩く・踏み出す・押されて立ち直る・倒れ�
 | 姿勢のモデルどうしを比べる・揺さぶり | `... balancelab` / `... swaylab` | |
 | 型・蹴りが目標を追えているか | `motioncard`（tracking の帯）・`bash tools/remote-test.sh probe:FormFidelityProbe` | |
 | 遅い（体の物理の時間） | `... perf --scene fist`（docs/PERFORMANCE.md） | |
+| 崩れた・倒れた原因が体でなく入力（ボットが無理な間合い・打ち方を選んだ）か当たりか | 同じ試合の `... bottrace`（diagnose-bot）・`... hitlog`（diagnose-hits） | |
 
 読み方は `docs/BALANCE_LEDGER.md` §2・§3（「見えたこと → 変える所」の表）と `docs/plans/MOTION_TOOLS_PLAN.md`。
 

@@ -159,6 +159,9 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 
 ## 5. 確かめ方（道具）
 
+**症状から道具を選ぶ（調べる前に該当のスキルを読む）**: 体の支え・立つ・歩く・脚 → diagnose-body ／ ボットの判断・技・教育 → diagnose-bot ／ 当たり・武器・壊れ方・K.O. → diagnose-hits ／ 速さ・重いフレーム → diagnose-perf ／ 試合・チェックサムが思わぬ所で変わった → diagnose-divergence ／ 見た目 → verify-visual。
+どの道具も試合を変えない（読むだけ）。同じ場面・種・引数なら同じ試合なので、1 つの道具で見つけた時刻を別の道具でそのまま見られる（道具が「次に見る」コマンドを出す）。
+
 よく使う物だけ。全部（剣・棒・蹴り・中継・生配信・CMA-ES など）は [docs/TOOLS.md](docs/TOOLS.md)。Arena は `dotnet run --project games/MiniRing.Arena -c Release -- <コマンド>`（以下 `...`）。
 
 | 目的 | コマンド（リポジトリの根で） |
@@ -170,6 +173,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | 総当たり | `... league --bouts 4 --seconds 60 --out docs/arena/<名前>.md`（名簿のキャラどうしは `rosterleague`） |
 | ドリル | `attacklab`・`finishlab`・`karatelab`・`drill`・`basics`・`formlab`・`guardlab`（引数は docs/TOOLS.md） |
 | 試合の動画 | `... video --red champion --blue swarmer --seconds 40 --out docs/video/<名前>.mp4`（ffmpeg が要る） |
+| ある瞬間に何が起きたか（ボットの判断・当たり・試合のずれ） | `... bottrace`（docs/BOT_TRACE.md）・`... hitlog`（docs/HIT_LOG.md）・`... statedump` を 2 本 → `py -3 tools/statediff.py a.tsv b.tsv`（docs/STATE_DIFF.md） |
 | 動きを 1 枚で見る・おかしな瞬間を探す | `... motioncard --scene jab\|sword --form kesa\|kick\|claw\|bout --out media_tmp/motion/<名前>`・`... motionaudit --replay x.mrrep`（3 面の残像と軌跡・時系列・動きの言葉 `docs/MOTION_WORDS.md`・引っかかり / 隙間 / 滑り / 震えの一覧。`docs/plans/MOTION_TOOLS_PLAN.md`） |
 | 立つ・歩く体の力の釣り合い（誰が体重を持つか・足だけで出せる動きか・関節のモーメント） | `... balance --scene stand\|walk\|push\|bout --out media_tmp/balance/<名前>`、絵は `py -3 tools/balancecard.py media_tmp/balance/<名前>.balance.json`（`docs/BALANCE_LEDGER.md`） |
 | 動きの並べ比べ・人の幅 | `... motioncard --scene sword --char jin --form shomen --tune textbook\|trained --card no --out media_tmp/motion/<名前>` を 2〜3 本撮って `py -3 tools/motioncard.py --compare a.motion.json,b.motion.json --labels 教科書,教育`。人の幅は `... motionhuman`。動画（`video`・`imitate`）の左下に撮った物（コマンド・種・版）が焼き込まれる |

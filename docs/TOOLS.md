@@ -1,6 +1,19 @@
 # 確かめ方の道具（全部）
 
-CLAUDE.md §5 にはよく使う物だけを置き、ここに全部を書く。Arena のコマンドの一覧と引数は `games/MiniRing.Arena/Program.cs` の先頭のコメントにもある。
+CLAUDE.md §5 にはよく使う物だけを置き、ここに全部を書く。
+
+**症状から道具を選ぶ（調べる前に該当のスキルを読む）**: 体の支え・立つ・歩く・脚 → diagnose-body ／ ボットの判断・技・教育 → diagnose-bot ／ 当たり・武器・壊れ方・K.O. → diagnose-hits ／ 速さ・重いフレーム → diagnose-perf ／ 試合・チェックサムが思わぬ所で変わった → diagnose-divergence ／ 見た目 → verify-visual。
+どの道具も試合を変えない（読むだけ）。同じ場面・種・引数なら同じ試合なので、1 つの道具で見つけた時刻を別の道具でそのまま見られる（道具が「次に見る」コマンドを出す）。
+
+| 分野 | スキル | 中心の道具 |
+|---|---|---|
+| 体の支えと動き | diagnose-body | `balance`・`motionaudit`・`motioncard`・`balancecard.py --compare` |
+| ボットと技 | diagnose-bot | `bottrace`・ドリル（`attacklab`・`drill`・`basics`…）・`league`・`rosterleague` |
+| 当たりと壊れ方 | diagnose-hits | `hitlog`・`bladecut`・`selfcuts`・`jointlab`・Probe |
+| 速さ | diagnose-perf | `perf`（重いフレームと出来事）・`remote-perf.sh`・`ladder` |
+| 試合のずれ | diagnose-divergence | `statedump`・`statediff.py`・`CharacterSamenessProbe`・`run.cmd verify` |
+| 見た目 | verify-visual | `video`・`sheet.py`・visual テスト |
+Arena のコマンドの一覧と引数は `games/MiniRing.Arena/Program.cs` の先頭のコメントにもある。
 
 2026-11-17 に CLAUDE.md §5 から移した（文は元のまま）。
 

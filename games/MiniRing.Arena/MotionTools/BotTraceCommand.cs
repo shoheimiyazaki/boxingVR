@@ -261,7 +261,7 @@ internal static class BotTraceCommand
         sb.AppendLine("間合い（腕の長さ倍）:");
         sb.AppendLine(string.Create(c, $"  実際の距離  平均 {Mean(dist):0.00}  p95 {P95(dist):0.00}"));
         sb.AppendLine(string.Create(c, $"  目指した距離  平均 {Mean(steps.Select(s => s.Desired).ToList()):0.00}"));
-        sb.AppendLine(string.Create(c, $"  実際 − 目指した  平均 {Mean(gap):+0.00;-0.00}  |差| p95 {P95(gap.Select(MathF.Abs).ToList()):0.00}（正 = 目指すより遠い）"));
+        sb.AppendLine(string.Create(c, $"  実際 − 目指した  平均 {(Mean(gap) >= 0f ? "+" : "")}{Mean(gap):0.00}  |差| p95 {P95(gap.Select(MathF.Abs).ToList()):0.00}（正 = 目指すより遠い）"));
         sb.AppendLine();
         sb.AppendLine("時間の使い方:");
         sb.AppendLine(string.Create(c, $"  守り {Share(steps, s => s.Defending):P0}  攻め {Share(steps, s => s.Attacking):P0}  近づいている {Share(steps, s => s.WantAttack):P0}  蹴り {Share(steps, s => s.Kick is not null):P0}  肘 {Share(steps, s => s.Elbow is not null):P0}"));
