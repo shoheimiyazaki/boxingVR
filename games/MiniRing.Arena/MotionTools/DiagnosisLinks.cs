@@ -18,7 +18,7 @@ internal static class DiagnosisLinks
     /// 同じ試合の区間 [from, to] を、もう一方の道具（"balance" か "motionaudit"）で見るコマンド。場面が通じなければ null
     /// （bout・replay 以外の場面と、名簿のキャラ（--red-char など）の試合: balance はキャラを持たないので、記録して replay で）。
     /// </summary>
-    public static string? SameMatch(Options o, string scene, string tool, float from, float to, string output)
+    public static string? SameMatch(Options o, string scene, string tool, float from, float to, string output, string? who = null)
     {
         if (scene is not ("bout" or "replay") || o.Get("red-char") is not null || o.Get("blue-char") is not null || o.Get("char") is not null)
         {
@@ -29,7 +29,8 @@ internal static class DiagnosisLinks
         var args = new List<string> { tool, "--scene", scene };
         foreach (var name in Shared)
         {
-            if (o.Get(name) is { } value)
+            // who: 呼び出し側が見たい選手を指定できる。hitlog の "both"（両方）は、一人を見る道具には渡さない。
+            if ((name == "who" ? who ?? o.Get(name) : o.Get(name)) is { } value && !(name == "who" && value == "both"))
             {
                 args.Add("--" + name);
                 args.Add(value.Contains(' ', StringComparison.Ordinal) ? $"\"{value}\"" : value);
