@@ -155,6 +155,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 7. **目で見る**: 見た目・動きに関わる変更は、visual テスト（`.visualcheck/*.png`）か動画を作って**自分で中身を見てから**完了と言う。PNG があること・動画ができたことは正しさの証明ではない。動画は `py -3 tools/sheet.py <動画.mp4> [out.png] [--count 12] [--times 3.2,4.0]` で時刻入りのコマを格子に並べた 1 枚にして読む。
 8. **文書**: 仕組みを変えたら該当の `docs/*.md`（と `docs/GUIDE.html` の該当節）を直す。ボットや技を磨いたら `docs/BOT_PDCA.md` に、仮説 → 測った結果 → 採否を書き、生の記録を `docs/arena/` に残す。採否の比べ直し（使わなかった種・`PairedEvaluation.Confirm`）の結果は `docs/arena/confirm.jsonl` に 1 行の JSON で残る（新しい比べ直しの道具は `ConfirmLog.Append` を呼ぶ）。
 9. **コードレビュー**: 書いたら別の目（レビュー用のエージェント）で見る。指摘は直すか、直さない理由を言う。
+10. **体の支えと動きの力学を変えるとき**（脚のサーボ・関節の強さ・外から足す近道・釣り合いの傾き・足の運び・関節の限界・IK）: 変える**前と後**に `balance`（と bout なら `motionaudit`）を同じ引数で撮り、`balancecard.py --compare` の表を報告に貼る。手順と症状ごとの道具は diagnose-body スキル（`.claude/skills/diagnose-body/SKILL.md`）。
 
 ## 5. 確かめ方（道具）
 

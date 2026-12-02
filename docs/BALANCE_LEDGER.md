@@ -86,6 +86,15 @@
   歩く間（`walk`）も同じで、前後の運びは `Fighter.ApplyBodyOverFeet`（水平 12%）。要る作用点が足の外に出ている時間は立つ間 1 割、歩く間 8 割弱。
   試合（`bout`）では `ApplyBodyOverFeet` の水平が 21%、`ApplyUprightImpulse` の倒す回りが 11.6 cm、`DriveFoot` の対の回りが 7.7 cm（作用線のずれた対）。
 
+## 7. ほかの道具とのつなぎ（diagnose-body スキル）
+
+- 順番は 数 → 絵 → 動画。`balance`（力の釣り合い）と `motionaudit`（動きの不自然さの一覧）は、同じ場面・種・引数なら同じ試合を回す（決定的）。
+  `balance` は終わりに、目立つ時刻の `balancecard.py --times` と、同じ試合の同じ区間の `motionaudit` のコマンドを出す（bout・replay）。
+  `motionaudit` は、支え・脚の所見（支えの外の重心・引っかかり・浮き・関節の隙間・急な加速・滑り）があると、同じ区間の `balance` のコマンドを出す。
+- 記録（`recordbout`・VR やデスクトップで遊んだ `.mrrep`）は `--scene replay --replay x.mrrep` で両方の道具に通る。
+- 変更の前後: 同じ引数で前と後を撮り、`py -3 tools/balancecard.py --compare 前.balance.json,後.balance.json --labels 前,後`（主な数の平均と p95 の表と、重ね描き）。
+- 体の力学を変える作業は、この前後の比べを報告に貼る（CLAUDE.md §4.10）。最後の見た目は verify-visual。
+
 ## 6. 限り
 
 - 1 回の `Record` に物理の歩がちょうど 1 つのときだけ帳簿を作る（`game.Step` を 1/240 s より長い dt で呼ぶと、その歩は null）。

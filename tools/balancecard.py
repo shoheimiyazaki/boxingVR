@@ -7,6 +7,8 @@
     向き。床と交わる点が、回りを考えないときに作用点が要る所）・支えの幅（床の太い灰）。
 
 使い方: py -3 tools/balancecard.py media_tmp/balance/stand.balance.json [out.png] [--times 1.2,2.0]
+前後の比べ: py -3 tools/balancecard.py --compare 前.balance.json,後.balance.json [--labels 前,後] [--from 0.5] [--out x.compare.png]
+    主な数（平均と大きさの p95）の表を標準出力に、時系列の重ね描きを png に。体の力学を変える作業の報告に貼る。
 """
 
 import json
@@ -135,7 +137,85 @@ def pick_times(data, extra):
     return sorted(unique[:5])
 
 
+COMPARE_ROWS = [
+    # (列, 表の名前, 掛ける数, 単位)
+    ("ground", "床の上向き", 100, "% W"),
+    ("ghostLift", "外から足す上向き", 100, "% W"),
+    ("ghostPush", "外から足す水平", 100, "% W"),
+    ("ghostTipCm", "外から足す倒す回り", 1, "cm"),
+    ("legsCarry", "脚が上体を支えた分", 100, "% 上体"),
+    ("neededOutsideCm", "要る作用点のはみ出し", 1, "cm"),
+    ("captureOutsideCm", "捕捉点のはみ出し", 1, "cm"),
+    ("neededFriction", "要る摩擦係数", 1, ""),
+    ("copCmpCm", "圧力中心と CMP のずれ", 1, "cm"),
+    ("kneeLPitchCm", "左膝のモーメント（前）", 1, "cm"),
+    ("kneeRPitchCm", "右膝のモーメント（前）", 1, "cm"),
+    ("hipLPitchCm", "左股のモーメント（前）", 1, "cm"),
+    ("hipRPitchCm", "右股のモーメント（前）", 1, "cm"),
+    ("residual", "帳簿の残り", 100, "% W"),
+]
+
+
+def compare(paths, labels, start, out):
+    datas = [load(p) for p in paths]
+    stats = []
+    for data in datas:
+        t = np.array([fr["t"] for fr in data["frames"]])
+        mask = t >= start
+        row = {}
+        for name, _, scale, _ in COMPARE_ROWS:
+            if name not in data["columns"]:
+                row[name] = (np.nan, np.nan)
+                continue
+            s = series(data, name)[mask] * scale
+            s = s[np.isfinite(s)]
+            row[name] = (float(np.mean(s)), float(np.percentile(np.abs(s), 95))) if len(s) else (np.nan, np.nan)
+        stats.append(row)
+    print(f"区間 {start:.2f} s から（平均 / 大きさの p95）")
+    print(f"{'':24}" + "".join(f"{lab:>22}" for lab in labels))
+    for name, title, _, unit in COMPARE_ROWS:
+        cells = "".join(f"{s[name][0]:>11.1f} /{s[name][1]:>8.1f}  " for s in stats)
+        print(f"{title + (' [' + unit + ']' if unit else ''):24}{cells}")
+    fig, axes = plt.subplots(4, 1, figsize=(14, 12), sharex=True)
+    panels = [("ghostLift", "外から足す上向き [% W]", 100), ("ground", "床の上向き [% W]", 100),
+              ("neededOutsideCm", "要る作用点のはみ出し [cm]（+ = 足の外）", 1), ("legsCarry", "脚が上体を支えた分 [% 上体]", 100)]
+    for ax, (name, title, scale) in zip(axes, panels):
+        for data, lab in zip(datas, labels):
+            t = np.array([fr["t"] for fr in data["frames"]])
+            ax.plot(t, series(data, name) * scale, label=lab)
+        ax.axhline(0, color="black", lw=0.8)
+        ax.set_title(title)
+        ax.grid(alpha=0.25)
+        ax.legend(loc="upper right", fontsize=8)
+    axes[2].set_ylim(-30, 60)
+    axes[-1].set_xlabel("時刻 [s]")
+    fig.suptitle(" ／ ".join(f"{lab}: {d['title'].splitlines()[0]}" for lab, d in zip(labels, datas)), fontsize=9)
+    fig.tight_layout()
+    fig.savefig(out, dpi=80)
+    print(out)
+
+
 def main():
+    if "--compare" in sys.argv:
+        usage = "使い方: py -3 tools/balancecard.py --compare 前.balance.json,後.balance.json [--labels 前,後] [--from 0.5] [--out x.png]"
+
+        def opt(name, default):
+            if name not in sys.argv:
+                return default
+            i = sys.argv.index(name) + 1
+            if i >= len(sys.argv) or sys.argv[i].startswith("--"):
+                sys.exit(f"{name} に値がありません。\n{usage}")
+            return sys.argv[i]
+
+        paths = [p for p in opt("--compare", "").split(",") if p]
+        if len(paths) < 2:
+            sys.exit(f"比べる .balance.json を 2 つ以上、コンマで区切って渡してください。\n{usage}")
+        labels = opt("--labels", ",".join(f"#{i + 1}" for i in range(len(paths)))).split(",")
+        if len(labels) != len(paths):
+            sys.exit(f"--labels の数（{len(labels)}）と --compare の数（{len(paths)}）が違います。\n{usage}")
+        out = opt("--out", paths[-1].replace(".balance.json", "") + ".compare.png")
+        compare(paths, labels, float(opt("--from", "0.5")), out)
+        return
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     extra = []
     if "--times" in sys.argv:

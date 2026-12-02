@@ -60,12 +60,40 @@ internal static class MotionCommand
         Console.WriteLine(natural.Format());
         Console.WriteLine(MotionAudit.Format(findings));
         Console.WriteLine(output);
+        if (audit)
+        {
+            Console.WriteLine(BodyNextSteps(o, scene, findings, output, from, to));
+        }
+
         if (o.Get("card") is not ("no" or "0" or "off"))
         {
             Card(output, audit ? o.Int("audit-cards", 6, min: 0) : 0);
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// 体の支え・脚に関わる不自然さ（支えの外の重心・足の引っかかり・浮き・関節の隙間・急な加速・滑り）が見つかったら、その原因を力の釣り合いで見る
+    /// コマンド（balance、同じ試合の同じ区間）を出す（docs/BALANCE_LEDGER.md §7）。見つからなければ空。
+    /// </summary>
+    private static string BodyNextSteps(Options o, string scene, IReadOnlyList<MotionFinding> findings, string output, float from, float to)
+    {
+        // 見ている区間の中の所見だけ（区間の外の所見は、その区間を見るときに案内する）。
+        var body = findings.Where(f => f.Kind is "balance" or "snag" or "airborne" or "gap" or "spike" or "slide" && f.To >= from && f.From <= to).ToList();
+        if (body.Count == 0)
+        {
+            return "";
+        }
+
+        var c = CultureInfo.InvariantCulture;
+        var name = Path.GetFileName(output).Replace(".motion.json", "", StringComparison.OrdinalIgnoreCase);
+        var link = DiagnosisLinks.SameMatch(o, scene, "balance", body.Min(f => f.From), body.Max(f => f.To), "media_tmp/balance/" + name);
+        var times = string.Join(',', body.OrderByDescending(f => f.To - f.From).Take(4).Select(f => (0.5f * (f.From + f.To)).ToString("0.00", c)).Order());
+        return "次に見る: 体の支え・脚の不自然さの原因を力の釣り合いで（誰が体重を持つか・足だけで出せる動きか・関節のモーメント、docs/BALANCE_LEDGER.md）:"
+            + Environment.NewLine + "  " + (link is null
+                ? "この場面（名簿のキャラの試合・剣・蹴り・鎌）は balance に無い。試合を記録して（recordbout など）両方の道具を --scene replay --replay x.mrrep で、または近い動きを balance --scene stand|walk|push で"
+                : link + Environment.NewLine + $"  その瞬間の力の図: py -3 tools/balancecard.py media_tmp/balance/{name}.balance.json --times {times}");
     }
 
     /// <summary>
