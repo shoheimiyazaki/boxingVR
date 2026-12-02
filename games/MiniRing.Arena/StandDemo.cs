@@ -71,9 +71,8 @@ internal static class StandDemo
         return
         [
             new("歩き: 標準の関節駆動（体は外の力で運ぶ）", Standard, 8f, false, false, true),
-            new("歩き: 脚が体重を持つ s=1、体は外の力で運ぶ", s1, 8f, false, false, true),
-            new("歩き: s=1、体は足の床反力で運ぶ（足の荷重を感じて運ぶ層）", s1 with { LoadGait = true }, 8f, false, false, true),
-            new("歩き: s=0.5（重さの半分を脚へ）、体は足の床反力で運ぶ", FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 0.5f, JointGravityTorqueShare = 0.5f, LoadGait = true }, 8f, false, false, true),
+            new("歩き: s=1、足の床反力で運ぶ（足は低いすり足）", s1 with { LoadGait = true }, 8f, false, false, true),
+            new("歩き: s=1、足の床反力で運ぶ ＋ 足をしっかり上げる（LoadGaitStep）", FighterTuning.LoadGaitStep, 8f, false, false, true),
         ];
     }
 
@@ -142,6 +141,6 @@ internal static class StandDemo
         // 動かす体（青）を中心に、相手を少し入れる（離れて始める歩きの場面でも、青の足の運びが映る）。
         var p = (game.Cpu.PelvisPosition * 0.75f) + (game.Player.PelvisPosition * 0.25f);
         // 高さはリング面からの相対（骨盤の高さ基準）。リングは部屋のローテーブルの上にある（BoxingGame.RingSurfaceHeight）。
-        return (new Vector3(p.X + 3.6f, BoxingGame.RingSurfaceHeight + 0.55f, p.Z), new Vector3(p.X, BoxingGame.RingSurfaceHeight + 0.55f, p.Z), Vector3.UnitY);
+        return (new Vector3(p.X + 2.8f, BoxingGame.RingSurfaceHeight + 0.45f, p.Z), new Vector3(p.X, BoxingGame.RingSurfaceHeight + 0.42f, p.Z), Vector3.UnitY);
     }
 }

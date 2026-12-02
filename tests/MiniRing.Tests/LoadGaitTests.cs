@@ -77,6 +77,68 @@ public sealed class LoadGaitTests
         Assert.IsGreaterThan(outside.Moved * 1.5f, feet.Moved, $"carrying through the feet moves the body further than pushing it (feet {feet.Moved:0.00} m, outside {outside.Moved:0.00} m)");
     }
 
+    /// <summary>相手の方へ 6 秒歩かせ、踏み出しごとのかかとの最高点（立っているときのかかとの高さから）の平均 [m]・動いた距離 [m]・立ったままか。</summary>
+    private static (float Apex, float Moved, bool Stayed) Lift(FighterTuning tuning)
+    {
+        var script = new Approach();
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners());
+        var cpu = game.Cpu;
+        var baseline = new float[2];
+        var apex = new float[2];
+        var previous = new[] { -1, -1 };
+        var apexes = new List<float>();
+        var stayed = true;
+        var start = cpu.PelvisPosition;
+        for (var i = 0; i < 240 * 6; i++)
+        {
+            var t = (i + 1) * Dt;
+            script.Time = t;
+            game.Step(default, Dt);
+            if (i == 240 - 1)
+            {
+                baseline[0] = cpu.DiagHeelHeight(0);
+                baseline[1] = cpu.DiagHeelHeight(1);
+            }
+
+            if (t < 1.1f)
+            {
+                continue;
+            }
+
+            for (var f = 0; f < 2; f++)
+            {
+                var swinging = cpu.DiagSwingingFoot == f;
+                if (swinging)
+                {
+                    apex[f] = previous[f] != f ? 0f : apex[f];
+                    apex[f] = MathF.Max(apex[f], cpu.DiagHeelHeight(f) - baseline[f]);
+                }
+                else if (previous[f] == f)
+                {
+                    apexes.Add(apex[f]);
+                }
+
+                previous[f] = swinging ? f : -1;
+            }
+
+            stayed &= cpu.State == FighterState.Standing;
+        }
+
+        var moved = cpu.PelvisPosition - start;
+        return (apexes.Count > 0 ? apexes.Average() : 0f, new Vector2(moved.X, moved.Z).Length(), stayed);
+    }
+
+    [TestMethod]
+    public void LoadGaitStep_RaisesTheSwingFoot_WhileStillWalking()
+    {
+        var shuffle = Lift(LegsCarry with { LoadGait = true });
+        var step = Lift(FighterTuning.LoadGaitStep);
+        Assert.IsTrue(step.Stayed, "the body stays standing");
+        Assert.IsGreaterThan(0.05f, step.Apex, $"the swing foot rises clearly (mean apex {step.Apex * 100f:0.0} cm)");
+        Assert.IsGreaterThan(shuffle.Apex * 3f, step.Apex, $"much higher than the low shuffle ({shuffle.Apex * 100f:0.0} cm)");
+        Assert.IsGreaterThan(2.5f, step.Moved, $"it still walks toward the opponent ({step.Moved:0.00} m in 6 s)");
+    }
+
     [TestMethod]
     public void FootLoads_AreMeasuredFromTheContacts_AndAddUpToOne()
     {

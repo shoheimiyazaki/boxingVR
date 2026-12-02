@@ -3007,6 +3007,7 @@ public sealed partial class Fighter
     private void ApplyLegs(float groundY, float dt, Vector3? pelvisTarget = null, Vector3 ankleAdjustment = default)
     {
         var pelvis = _world.GetState(Parts.Pelvis);
+        var actualPelvisPosition = pelvis.Position;
         pelvis = pelvis with { Orientation = _pelvisTarget, Position = pelvisTarget ?? pelvis.Position };
 
         var inverse = Quaternion.Conjugate(pelvis.Orientation);
@@ -3045,7 +3046,9 @@ public sealed partial class Fighter
             {
                 (ankle, foot, point, pointTarget) = RequestedFoot(leg, requested);
             }
-            var pivot = LegPivot(leg, pelvis);
+            // 足の荷重を感じて運ぶ: 踏み出す足は、実際の骨盤を基準に IK を解く（ホバーの目標の高さを基準にすると、骨盤が目標より沈んだぶん、計画した上げ幅が
+            // 床へ押し付けられて足が上がらず、すり足になる。立つ足は目標の高さを基準に、体の高さを保つ）。
+            var pivot = LegPivot(leg, _tuning.LoadGait && pose.Swinging && kick is null ? pelvis with { Position = actualPelvisPosition } : pelvis);
             var toes = kick?.KneeTargetLocal is { } kneeGoal ? Frame.LocalToWorld(kneeGoal) - pivot : new Vector3(MathF.Sin(pose.Yaw), 0f, MathF.Cos(pose.Yaw));
             if (_rearFootwork is not null && kick is null)
             {

@@ -273,6 +273,9 @@ public sealed class Footwork
     /// <summary>踏み出している足（<see cref="Lead"/> / <see cref="Rear"/>）。両足が着いていれば −1。</summary>
     public int Swinging => _swinging;
 
+    /// <summary>踏み出している足の経過（0 = 踏み出し始め、1 = 着く）。踏み出していなければ 1。</summary>
+    internal float SwingFraction => _swinging >= 0 && _swingDuration > 0f ? Math.Clamp(_swingTime / _swingDuration, 0f, 1f) : 1f;
+
     /// <summary>
     /// 踏み出したいが、その足にまだ荷重が乗っていて待っている足（なければ -1）。体はもう一方の足の上へ重心を移して荷重を抜く（<see cref="FighterTuning.LoadGait"/>）。
     /// </summary>

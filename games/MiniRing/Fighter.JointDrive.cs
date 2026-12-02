@@ -344,6 +344,16 @@ public sealed partial class Fighter
         }
 
         var load = share * SupportedMass * -_world.Gravity.Y;
+        if (_tuning.LoadGait && _tuning.LoadGaitPushOff > 0f && swinging is 0 or 1 && _tuning.LoadGaitPushOffFraction > 0f)
+        {
+            // 足を踏み出し始めるとき、着いている足が体重より余分に床を押して体をわずかに浮かせ、踏み出す足の荷重を抜く（半波）。
+            var u = _footwork.SwingFraction / _tuning.LoadGaitPushOffFraction;
+            if (u < 1f)
+            {
+                load *= 1f + (_tuning.LoadGaitPushOff * MathF.Sin(MathF.PI * u));
+            }
+        }
+
         for (var i = 0; i < _legParts.Length; i++)
         {
             var leg = _legParts[i];

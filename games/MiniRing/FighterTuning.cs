@@ -532,6 +532,15 @@ public sealed record FighterTuning
     public float LoadGaitUnloadedShare { get; init; }
 
     /// <summary>
+    /// <see cref="LoadGait"/> で、足を踏み出し始めるとき、着いている足が体重よりどれだけ余分に床を押すか（体重に対する割合、既定 0）。後ろ足で蹴って体をわずかに浮かせ、
+    /// 踏み出す足の荷重を抜く（荷重が乗った足は持ち上がらず、すり足になる: §11）。踏み出しの経過の前半（<see cref="LoadGaitPushOffFraction"/>）に半波の形で出す。
+    /// </summary>
+    public float LoadGaitPushOff { get; init; }
+
+    /// <summary>余分に押す長さ（踏み出しの経過 0〜1 のうちの割合、既定 0.5）。</summary>
+    public float LoadGaitPushOffFraction { get; init; } = 0.5f;
+
+    /// <summary>
     /// <see cref="LoadGait"/> で、踏み出したい足の荷重を抜く間に残す、歩く指令の速さの割合（0〜1、既定 0）。0 なら荷重を抜く間は歩く成分で重心を押さない。
     /// </summary>
     public float LoadGaitWaitingWalkShare { get; init; }
@@ -1207,6 +1216,26 @@ public sealed record FighterTuning
     {
         JointSupportAssist = 0.5f,
         JointLegacyGloveImpact = true,
+    };
+
+    /// <summary>
+    /// 足の荷重を感じて運び、足をしっかり上げて歩く設定（実験、docs/plans/PHYSICS_FOUNDATION_PLAN.md §11・§12。試合の設定には入れていない）:
+    /// 脚が体重を持ち（外のホバーの重力の打ち消し 0・脚の関節トルクの先出し 1）、体を運ぶ力は足の床反力（<see cref="LoadGait"/>）。足を上げる計画 0.20（脚の長さに対する割合）、
+    /// 足を引く力 4 倍、1 歩の時間 1.2 倍で、踏み出す足の最高点が平均 11 cm（今までは 0.6 cm のすり足）、歩数 3.7 回/秒。
+    /// </summary>
+    public static FighterTuning LoadGaitStep { get; } = HybridPunch with
+    {
+        HoverLegHeightTarget = 1f,
+        HoverGravityShare = 0f,
+        JointGravityTorqueShare = 1f,
+        LoadGait = true,
+        Footwork = HybridPunch.Footwork with
+        {
+            StepLift = 0.20f,
+            StepTimeMin = HybridPunch.Footwork.StepTimeMin * 1.2f,
+            StepTimeMax = HybridPunch.Footwork.StepTimeMax * 1.2f,
+            MaxFootForce = HybridPunch.Footwork.MaxFootForce * 4f,
+        },
     };
 
     /// <summary>
