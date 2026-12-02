@@ -18,7 +18,7 @@ internal static class BalanceCommand
 {
     private const float Dt = 1f / 240f;
 
-    public static readonly string[] OptionNames = ["scene", "style", "red", "blue", "who", "seed", "seconds", "push", "push-at", "push-dir", "replay", "from", "to", "every", "out", "tuning", "speed", "rhythm"];
+    public static readonly string[] OptionNames = ["scene", "style", "red", "blue", "who", "seed", "seconds", "push", "push-at", "push-dir", "replay", "from", "to", "every", "out", "tuning", "speed", "rhythm", BalanceStage.OptionName];
 
     public static int Run(Options o)
     {
@@ -34,6 +34,11 @@ internal static class BalanceCommand
         if (scene == "replay")
         {
             var path = o.Get("replay") ?? throw new ArgumentException("--replay <x.mrrep> を渡してください。");
+            if (BalanceStage.Layout(o) is not null)
+            {
+                throw new ArgumentException("--stage は replay に使えません（記録は撮ったときの場でなぞる）。");
+            }
+
             if (o.Get("tuning") is not null)
             {
                 throw new ArgumentException("--tuning は replay に使えません（記録は撮ったときの体の設定でなぞる）。設定を替えて比べるなら stand / walk / push / bout で。");
@@ -61,6 +66,8 @@ internal static class BalanceCommand
         else
         {
             (var corners, label) = Corners(o, scene);
+            corners = BalanceStage.Apply(corners, o);
+            label += BalanceStage.Layout(o) is null ? "" : "、釣り合いの舞台（--stage balance）";
             var tuning = TuningByName(o.Get("tuning"));
             if (o.Get("tuning") is { } tuningName)
             {

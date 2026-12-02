@@ -125,6 +125,7 @@ internal static class StandDemo
                 : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
+            corners = Stage is { } stage ? corners with { Ring = stage } : corners; // 釣り合いの舞台: コーナーからでなく中央から（舞台の始めの間 3 m）
             using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
             var pushed = false;
             var fainted = false;
@@ -164,9 +165,28 @@ internal static class StandDemo
     /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>
     private static bool _followSide;
 
-    /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から。</summary>
+    /// <summary>
+    /// 釣り合いの舞台（<c>--stage balance</c>、<see cref="BalanceStage"/>）で撮るときの場（null = 今まで通りのリング）。コマンドが 1 度だけ設定する。
+    /// 設定すると、どの場面もこの場で（試合の場面もコーナーからでなく中央から）始め、カメラは青を真横（-X 側）から全身と足元が入るように追う。
+    /// </summary>
+    public static RingLayout? Stage { get; set; }
+
+    /// <summary>釣り合いの舞台のカメラ: 青の骨盤の真横（-X 側）から 3.6 m、目の高さ 0.95 m の水平の視線（縦の画角 45° で、床から約 2.4 m の高さまでが入る: 手を上げた構えの全身と足元の目盛り）。</summary>
+    private static (Vector3 Eye, Vector3 Look, Vector3 Up) StageCamera(BoxingGame game)
+    {
+        var self = game.Cpu.PelvisPosition;
+        var floor = BoxingGame.RingSurfaceHeight;
+        return (new Vector3(self.X - 3.6f, floor + 0.95f, self.Z), new Vector3(self.X, floor + 0.95f, self.Z), Vector3.UnitY);
+    }
+
+    /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から（釣り合いの舞台では <see cref="StageCamera"/>）。</summary>
     public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
     {
+        if (Stage is not null)
+        {
+            return StageCamera(game);
+        }
+
         if (_followSide)
         {
             // 青と相手を結ぶ線に直角に、リングの中心に近い側から 2.2 m、高さ 1.7 m（ロープの上から見下ろす。低い位置から撮るとロープが体を隠す）。青だけを中心に、足の運びを見る。

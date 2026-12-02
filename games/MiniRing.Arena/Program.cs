@@ -117,10 +117,10 @@ try
         "guardspar" => GuardSparCommand(Options.Parse(argv[1..], "trainee", "opponents", "gens", "lambda", "bouts", "seconds", "seed", "start", "best", "out")),
         "awaylab" => AwayLabCommand(Options.Parse(argv[1..], "trainee", "opponents", "gens", "lambda", "bouts", "seconds", "seed", "start", "best", "out")),
         "breakdemo" => BreakDemoCommand(Options.Parse(argv[1..], "out", "seconds", "only", "fps")),
-        "standdemo" => StandDemoCommand(Options.Parse(argv[1..], "out", "fps")),
-        "standbout" => StandBoutCommand(Options.Parse(argv[1..], "out", "fps")),
-        "standgait" => StandGaitCommand(Options.Parse(argv[1..], "out", "fps")),
-        "standfootwork" => StandFootworkCommand(Options.Parse(argv[1..], "out", "fps")),
+        "standdemo" => StandDemoCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standbout" => StandBoutCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standgait" => StandGaitCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standfootwork" => StandFootworkCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
         "selfcuts" => SelfCutCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "out", "hitaway", "passes", "clearance", "margin", "tilt", "pacing", "slack", "angle")),
         "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms")),
@@ -168,7 +168,7 @@ try
         "title" => TitleCommand(Options.Parse(argv[1..], "org", "winner", "loser", "out")),
         "circuit" => MiniRing.Arena.Circuit.CircuitCommand.Run(argv[1..]),
         "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org")),
-        "video" => Video(Options.Parse(argv[1..], "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings")),
+        "video" => Video(Options.Parse(argv[1..], "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", BalanceStage.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
         "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster")),
         "portraits" => Portraits(Options.Parse(argv[1..], "out", "scale")),
@@ -2346,6 +2346,7 @@ static int BreakDemoCommand(Options o)
 
 static int StandDemoCommand(Options o)
 {
+    StandDemo.Stage = BalanceStage.Layout(o);
     var video = Path.GetFullPath(o.Get("out") ?? "videos/standdemo.mp4");
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var scenes = StandDemo.Scenes();
@@ -2357,6 +2358,7 @@ static int StandDemoCommand(Options o)
 
 static int StandBoutCommand(Options o)
 {
+    StandDemo.Stage = BalanceStage.Layout(o);
     var video = Path.GetFullPath(o.Get("out") ?? "videos/standbout.mp4");
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var scenes = StandDemo.BoutScenes();
@@ -2368,6 +2370,7 @@ static int StandBoutCommand(Options o)
 
 static int StandGaitCommand(Options o)
 {
+    StandDemo.Stage = BalanceStage.Layout(o);
     var video = Path.GetFullPath(o.Get("out") ?? "videos/standgait.mp4");
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var scenes = StandDemo.GaitScenes();
@@ -2379,6 +2382,7 @@ static int StandGaitCommand(Options o)
 
 static int StandFootworkCommand(Options o)
 {
+    StandDemo.Stage = BalanceStage.Layout(o);
     var video = Path.GetFullPath(o.Get("out") ?? "videos/standfootwork.mp4");
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var scenes = StandDemo.FootworkScenes();
@@ -2467,7 +2471,7 @@ static int Video(Options o)
     TvLocale.Set(o.Get("lang")); // 画面の言葉の言語（既定 ja）。名簿・団体の読み込みより前に決める（locales が本体に重なる）
     if (o.Get("drill") is { } punch)
     {
-        return DrillVideo(o, punch);
+        return o.Get(BalanceStage.OptionName) is null ? DrillVideo(o, punch) : throw new ArgumentException("--stage は --drill の動画には使えません。");
     }
 
     // 名簿のキャラクター（--red-char / --blue-char <id>。games/MiniRing/Characters/roster/<id>.json）: ボットのスタイル・武器・はめる物・体格・顔・表示名をそのキャラクターの値にする。
@@ -2536,8 +2540,9 @@ static int Video(Options o)
         tvBreak: o.Float("break", MiniRing.MatchRules.Tv.BreakSeconds, min: 1f), render: render, live: live,
         tvProgram: o.Get("program") is { } programPath ? TvProgram.FromJson(File.ReadAllText(programPath), TvProgram.RosterName) : null,
         org: OrgOption(o), belt: (o.Get("belt") ?? "off") switch { "on" => true, "off" => false, _ => throw new ArgumentException("--belt は on か off にしてください。") },
-        ring: RingOption(o.Get("ring")),
+        ring: BalanceStage.Layout(o) is { } stage ? (o.Get("ring") is null ? stage : throw new ArgumentException("--stage と --ring は一緒に使えません。")) : RingOption(o.Get("ring")),
         cameraScale: o.Float("camera-scale", 1f, min: 0.3f), focusRed: (o.Get("camera-focus") ?? "both") switch { "both" => false, "red" => true, _ => throw new ArgumentException("--camera-focus は both か red にしてください。") })
+        { BalanceView = BalanceStage.Layout(o) is not null }
         .Make(red, blue, o.Int("seed", 4), o.Float("seconds", 45f, min: 1f), output, Console.Out, untilKo: (o.Get("until-ko") ?? "no") switch { "yes" => true, "no" => false, _ => throw new ArgumentException("--until-ko は yes か no にしてください。") },
             redWear: o.Get("red-wear") is { } rwear ? MiniRing.Weapons.HandWears.Parse(rwear) : redCharacter?.Wear ?? MiniRing.Weapons.HandWear.Glove,
             blueWear: o.Get("blue-wear") is { } bwear ? MiniRing.Weapons.HandWears.Parse(bwear) : blueCharacter?.Wear ?? MiniRing.Weapons.HandWear.Glove,

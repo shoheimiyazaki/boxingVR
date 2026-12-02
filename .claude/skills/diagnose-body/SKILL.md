@@ -40,6 +40,7 @@ description: 立つ・歩く・踏み出す・押されて立ち直る・倒れ�
 
 ## 3. 気をつけること
 
+- 立つ・歩く体の絵・動画は `--stage balance` の舞台で撮る（ロープ・ポストが脚を隠さない、10 cm / 50 cm の床の目盛り、全身を真横から水平に追うカメラ）: `... video --stage balance --red <A> --blue <B> --out media_tmp/stage/<名前>.mp4`（`motioncard`・`balance`・`statedump` も同じ引数。docs/TOOLS.md）。
 - 道具はどれも読むだけ（試合の結果を変えない）。決定的なので、同じ場面・種・引数で撮り直せば同じ試合になる。
 - master の構えの立ち姿は、体重の約 9 割を `Fighter.ApplyHover`（外から足す近道）が持つ（2026-12-02）。「床が支えていない」のは今の作りで、壊れた印ではない。段 3（`docs/plans/PHYSICS_FOUNDATION_PLAN.md`）がそれを脚へ移す作業。
 - 帳簿の近道・当たりの区別は段（物理の歩の前か後か）で決まる。名前（"型.メソッド"）で確かめる。
