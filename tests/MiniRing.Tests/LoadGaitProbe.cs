@@ -627,6 +627,73 @@ public sealed class LoadGaitProbe
         }
     }
 
+    /// <summary>
+    /// 脛が床に届く原因を探る: 前進（コーナーから、0.6 m/s）の 2〜5 秒で、脛が床から受けた力の大きい歩（体重の 5% 超）の、接触の点（脛のローカル）・脛の傾き・
+    /// 足首（脛の下の端）の高さ・その足が踏み出しているか・両足の荷重を集計する。
+    /// </summary>
+    [TestMethod]
+    public void Shin_Cause()
+    {
+        foreach (var (name, tuning) in FootworkConfigs())
+        {
+            var script = new Approach { Direction = 0, Speed = 0.6f, From = 1f, To = 6f };
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners());
+            var cpu = game.Cpu;
+            var weight = cpu.TotalMass * 9.81f;
+            var shinIds = new[] { cpu.Parts.LeftShin, cpu.Parts.RightShin };
+            var ticks = 0;
+            var hits = 0;
+            var swingingHits = 0;
+            double sumLocalY = 0;
+            double sumLocalZ = 0;
+            double sumTilt = 0;
+            double sumBottom = 0;
+            double sumForce = 0;
+            var shinHalf = cpu.HalfExtents.Shin;
+            for (var t = 0f; t < 5f; t += Dt)
+            {
+                script.Time = t;
+                game.Step(default, Dt);
+                if (t < 2f)
+                {
+                    continue;
+                }
+
+                ticks++;
+                foreach (var contact in game.World.ContactForcesOn(shinIds))
+                {
+                    if (!contact.StaticB || contact.Normal.Y < 0.5f || !shinIds.Contains(contact.A))
+                    {
+                        continue;
+                    }
+
+                    var n = MathF.Max(0f, Vector3.Dot(contact.Impulse, contact.Normal)) / Dt;
+                    if (n < 0.05f * weight)
+                    {
+                        continue;
+                    }
+
+                    var s = game.World.GetState(contact.A);
+                    var local = Vector3.Transform(contact.Point - s.Position, Quaternion.Conjugate(s.Orientation));
+                    var up = Vector3.Transform(Vector3.UnitY, s.Orientation);
+                    hits++;
+                    var foot = contact.A == cpu.Parts.LeftShin ? 0 : 1;
+                    swingingHits += cpu.DiagSwingingFoot == foot ? 1 : 0;
+                    sumLocalY += local.Y;
+                    sumLocalZ += local.Z;
+                    sumTilt += MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * 180f / MathF.PI;
+                    // 脛の下の面の中心の床からの高さ。
+                    var bottom = s.Position + Vector3.Transform(new Vector3(0f, -shinHalf.Y, 0f), s.Orientation);
+                    sumBottom += bottom.Y - BoxingGame.RingSurfaceHeight;
+                    sumForce += n / weight;
+                }
+            }
+
+            Console.WriteLine(FormattableString.Invariant(
+                $"{name,-16} 脛が床を押した歩（体重の 5% 超）{hits * 100f / Math.Max(1, ticks):0}%（2 脛合わせて）  踏み出し中の足の脛 {swingingHits * 100f / Math.Max(1, hits):0}%  接触の点（脛のローカル）Y {sumLocalY / Math.Max(1, hits) * 100:0.0} Z {sumLocalZ / Math.Max(1, hits) * 100:0.0} cm（脛の箱の半分の高さ {shinHalf.Y * 100:0.0} cm）  脛の傾き {sumTilt / Math.Max(1, hits):0}°  脛の下の面の中心の高さ {sumBottom / Math.Max(1, hits) * 100:0.0} cm  1 歩あたりの力 体重の {sumForce / Math.Max(1, hits) * 100:0}%"));
+        }
+    }
+
     /// <summary>足を上げる計画（StepLift）と足を引く力・歩く速さを振り、足が実際にどれだけ上がるか（踏み出しごとのかかとの最高点）・歩幅・歩く頻度・進みを測る。</summary>
     [TestMethod]
     public void Lift_Sweep()
