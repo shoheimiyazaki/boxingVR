@@ -24,7 +24,7 @@ plt.rcParams["font.family"] = ["Yu Gothic", "Meiryo", "MS Gothic", "sans-serif"]
 plt.rcParams["axes.unicode_minus"] = False
 
 ARROW_PER_WEIGHT = 0.6  # 体重 1 つ分の力を 0.6 m の矢印で描く
-PENETRATION_WARN_MM = 5  # これ以上の沈み込みは赤で出す（Bepu の接触の柔らかさで普通に出る量は数 mm 未満。足が沈んで床と壁が相殺する歪みは cm の桁）
+PENETRATION_WARN_MM = 20  # これ以上の沈み込みは赤で出す。立った体でも接触のばねで足が沈む（両足で約 8 mm、片足 100% で約 13 mm。LOWER_BODY_COMPONENTS_PLAN の F0 の合格線は 15 mm 以下）。それを超える 2 cm からを、床と壁が相殺する歪みの疑いとして出す
 GRAVITY = 9.81  # JSON の "gravity" で上書きする
 
 
