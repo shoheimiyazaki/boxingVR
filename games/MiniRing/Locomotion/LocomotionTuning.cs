@@ -159,8 +159,20 @@ public sealed record LocomotionTuning
     /// <summary>着地のあと、重心の置き場を、着地した足の上（真）にするか、2 つの足の真ん中（偽）にするか。</summary>
     public bool StepLandOnLanded { get; init; }
 
-    /// <summary>着地のあと、取り残された足（立っていた足）を、着地した足の横へ運ぶ（2 歩目）か。偽なら取り残された足は姿勢の PD に任せる。</summary>
+    /// <summary>着地のあと、取り残された足（立っていた足）を、着地した足の横へ低く滑らせて揃える（2 歩目）か。偽なら取り残された足は姿勢の PD に任せる。</summary>
     public bool StepJoin { get; init; }
+
+    /// <summary>揃える足を滑らせ始める、着地した足の荷重の割合（足の荷重 ÷ 両足の荷重）。</summary>
+    public float StepJoinLoad { get; init; } = 0.7f;
+
+    /// <summary>着地のあと、荷重が <see cref="StepJoinLoad"/> に届かなくても揃え始める待ち時間 [s]。</summary>
+    public float StepJoinWait { get; init; } = 0.3f;
+
+    /// <summary>揃える足を運ぶ時間 [s]。</summary>
+    public float StepJoinSeconds { get; init; } = 0.5f;
+
+    /// <summary>揃える足の持ち上げ [m]（低く滑らせる）。</summary>
+    public float StepJoinLift { get; init; } = 0.02f;
 
     /// <summary>踏み出す足を、捕捉点に近い足（偽）でなく、いま荷重の軽い足（真）にする。</summary>
     public bool StepLightFoot { get; init; } = true; // 測り: 近い足は 右 0.43、軽い足は 右 1.0 m/s（横の押しでは、近い足が押しの向きの荷重を受けて持ち上げられない）
