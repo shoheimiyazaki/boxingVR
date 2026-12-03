@@ -195,6 +195,105 @@ public sealed class LocomotionBodyTests
     }
 
     /// <summary>
+    /// P3b: 層が配った床の力と、実際に床から受けた力が合う。ずれの 2 つの原因（P3b の 2 回目）を直した結果:
+    /// (1) 姿勢の PD のトルクのうち、足先の力として出る成分を除く（<c>PostureNullSpace</c>）、(2) 脚が伸び切った先は出せない縦の力の上積みを指令に含めない（<c>HeightForceLimit</c>）。
+    /// 比べるのは同じビルドの中（直す前の設定: 射影なし・上限なし）。体重移動（0.5 秒で前足へ 75%）を含む 4 秒で、配った合計と床の合計の差の平均（体重の割合）。
+    /// </summary>
+    [TestMethod]
+    public void P3b_DistributedFloorForceMatchesTheFloor()
+    {
+        static float? Shift(float t) => t < 2f ? null : 0.5f - (0.25f * Smooth(Math.Clamp((t - 2f) / 0.5f, 0f, 1f)));
+        var fixedTuning = FighterTuning.LocomotionStand with { Locomotion = FighterTuning.LocomotionStand.Locomotion! with { AnkleRollStiffness = 2f } };
+        var before = FighterTuning.LocomotionStand with { Locomotion = fixedTuning.Locomotion! with { PostureNullSpace = false, HeightForceLimit = 0f } };
+        var after = LocomotionLayerHarness.RunStand(fixedTuning, 4f, shift: Shift);
+        var baseline = LocomotionLayerHarness.RunStand(before, 4f, shift: Shift);
+        Assert.IsTrue(float.IsNaN(after.DownAt), "the body holds the shifted weight for 4 s");
+        Assert.IsLessThan(0.06f, after.DiffMean, "distributed force matches the floor force within 6% of body weight");
+        Assert.IsLessThan(baseline.DiffMean * 0.5f, after.DiffMean, "at least twice as close as without the projection and the force limit");
+    }
+
+    /// <summary>
+    /// P3b: 体重を前足へ移して保ち、後ろ足へ移して保ち、前足へ戻す（置き場 0.25 ↔ 0.75、移る 0.5 秒・保つ 1.5 秒）。足ごとの荷重の割合が目標へ向かい、
+    /// 前足から後ろ足への移りまで立っている。足首のロール・前後の剛さ（P3b の 1・3 回目）と、力のずれの修正（2 回目）の合わせ。測りは「荷重の割合」（物理量）。
+    /// 最後の前足へ戻る区間は、姿勢の固さの隣（3 Hz・8 Hz）で 7〜8 秒に倒れるので、見ない。
+    /// </summary>
+    [TestMethod]
+    public void P3b_WeightMovesFromOneFootToTheOtherAndTheBodyKeepsStanding()
+    {
+        static float? Program(float t)
+        {
+            if (t < 2f)
+            {
+                return null;
+            }
+
+            float Between(float a, float b, float start) => a + ((b - a) * Smooth(Math.Clamp((t - start) / 0.5f, 0f, 1f)));
+            return t < 4f ? Between(0.5f, 0.25f, 2f) : t < 6f ? Between(0.25f, 0.75f, 4f) : Between(0.75f, 0.25f, 6f);
+        }
+
+        var samples = new List<(float Time, float Share)>();
+        var outcome = LocomotionLayerHarness.RunStand(FighterTuning.LocomotionStand, 6.4f, shift: Program, observe: (t, cpu, _) =>
+        {
+            if (t > 2f && cpu.State == FighterState.Standing)
+            {
+                var s = MiniRing.Locomotion.LocomotionState.Measure(cpu, BoxingGame.RingSurfaceHeight, MiniRing.Locomotion.LocomotionParameters.Default);
+                var sum = s.FootLoad[0] + s.FootLoad[1];
+                if (sum > 1e-6f)
+                {
+                    samples.Add((t, s.FootLoad[0] / sum));
+                }
+            }
+        });
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), "the body keeps standing through the move to the rear foot");
+        double Mean(float from, float to) => samples.Where(x => x.Time >= from && x.Time < to).Average(x => (double)x.Share);
+        Assert.IsGreaterThan(0.65, Mean(3f, 4f), "weight on the front foot while it is the target (0.75)");
+        Assert.IsLessThan(0.45, Mean(5.2f, 6f), "weight on the rear foot while it is the target (foot 0 share 0.25)");
+    }
+
+    /// <summary>
+    /// P3b の 6 回目: 体重を片足へほぼ乗せ切る（置き場 0.1）間、体が立っている足を軸にヨー（鉛直まわり）で回り出さない。ヨーの保持が無いと、床のモーメントの目標にヨーの項がなく、
+    /// 骨盤が 1 秒で約 70° 回る（測り: 3.7 秒の 176° が 5.0 秒に 105°）。測りは骨盤の前向きの、落ち着いた時の向きからの水平の角度のずれ（物理量）。
+    /// </summary>
+    [TestMethod]
+    public void P3b_YawHoldKeepsTheBodyFromSpinningAboutTheStanceFoot()
+    {
+        static float? Program(float t) => t < 2f ? null : 0.5f - (0.4f * Smooth(Math.Clamp((t - 2f) / 0.5f, 0f, 1f)));
+
+        static float MaxYawDriftDegrees(FighterTuning tuning)
+        {
+            var reference = float.NaN;
+            var maxDrift = 0f;
+            LocomotionLayerHarness.RunStand(tuning, 5f, shift: Program, observe: (t, cpu, _) =>
+            {
+                if (cpu.State != FighterState.Standing)
+                {
+                    return;
+                }
+
+                var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+                var yaw = MathF.Atan2(forward.X, forward.Z);
+                if (t < 1f)
+                {
+                    reference = yaw;
+                }
+                else if (!float.IsNaN(reference))
+                {
+                    var drift = MathF.Abs(MathF.IEEERemainder(yaw - reference, 2f * MathF.PI));
+                    maxDrift = MathF.Max(maxDrift, drift * 180f / MathF.PI);
+                }
+            });
+            return maxDrift;
+        }
+
+        var held = MaxYawDriftDegrees(FighterTuning.LocomotionStand);
+        var free = MaxYawDriftDegrees(FighterTuning.LocomotionStand with { Locomotion = FighterTuning.LocomotionStand.Locomotion! with { YawHoldHz = 0f } });
+        Assert.IsLessThan(15f, held, "with the yaw hold the pelvis stays facing the same way");
+        Assert.IsGreaterThan(3f * held, free, "without the hold the body spins about the stance foot");
+    }
+
+    private static float Smooth(float x) => x * x * x * (10f + (x * ((6f * x) - 15f)));
+
+    /// <summary>
     /// P3a: 層の試合は決定的（CLAUDE.md §1.6）。層の設定は <c>FighterTuning</c>（記録の頭に入る）にあり、同じ設定・同じ入力なら全部の部位の位置が同じ。
     /// </summary>
     [TestMethod]

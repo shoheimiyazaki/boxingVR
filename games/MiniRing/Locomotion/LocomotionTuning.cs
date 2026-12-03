@@ -39,21 +39,143 @@ public sealed record LocomotionTuning
     public float PostureDampingRatio { get; init; } = 1f;
 
     /// <summary>
-    /// 足の向きを保つ剛さ [m/rad]（0 で無し）: 剛さ K = 体重 [N] × この値 [N·m/rad]。足が 1 rad 傾くと体重 × この値のモーメントで戻す。足の半幅が 5 cm なら、
+    /// 足首の内返し・外返し（足の前向きの軸まわり）を、落ち着いたときの向きに保つ剛さ [m/rad]（0 で無し）: K = 体重 [N] × この値 [N·m/rad]。足の半幅が 5 cm なら、
     /// 0.5 m/rad は 0.1 rad の傾きで圧力中心を縁いっぱいへ動かすモーメント。片足へ体重を乗せ切ると圧力中心が足の縁へ寄り、足の向きに剛さが無いと（足首の内返しの限界 40° まで）
     /// 転がって倒れた（P3a の体重移動で足が −41° まで転がった）。足は軽く、明示積分の PD では 1 歩の安定の限界（K &lt; I/dt²）を超えるので、暗黙の PD（ソルバーの
     /// 柔らかい拘束と同じ式: 高い剛さでも発散しない）で出す。
     /// </summary>
-    public float FootFlatStiffness { get; init; } // 既定 0: 試した結果、K = 体重 × 0.02 m/rad までは立てたが、0.08 以上は静かな立ち（6 秒）が崩れた（足の向きの剛さがモーメントの先出しと二重になる）。LOCOMOTION_LAYER_PLAN §13 P3a
+    public float AnkleRollStiffness { get; init; } = 2f; // 測り: 0.1〜2 m/rad で静かな立ちは崩れない。体重移動では荷重のかかった足のロールが −27° → −5° に収まる。0 で無し（比べるため）。LOCOMOTION_LAYER_PLAN §13 P3b
+
+    /// <summary>足首の前後の傾き（底屈・背屈）を保つ剛さ [m/rad]（0 で無し。K = 体重 × この値）。力のずれ（姿勢の PD・縦の力の積み増し）を直した後の測り: 0.02〜0.1 で体重移動（置き場 0.25）の倒れる時刻が 4.1 → 7.2〜9 秒以上、0.15 以上は静かな立ちが崩れる（足の前後の傾きの PD が、足首のトルクで圧力中心を動かす先出しと喧嘩する）。置き場 0.1 以下（ほぼ片足に乗り切る）は 4〜6 秒で倒れ、浮いた足を降ろす・踏み替える戦略（P3b/P4）が要る。</summary>
+    public float AnklePitchStiffness { get; init; } = 0.05f;
+
+    /// <summary>
+    /// 姿勢の PD のトルクのうち、足先の力（床の力）として出る成分を取り除き、足先の力を変えない成分だけを掛ける（偽で従来: そのまま掛ける）。
+    /// 姿勢の PD は脚の伸び（縦の力）を打ち消し、層が配った床の力と実際の床の力がずれて（体重移動で配った 165%W に対し床 100%W）、
+    /// 配った力の前提で計算した関節トルクの反作用が骨盤へ過大に入る（P3b の 2 回目の測り）。足に掛かる力 f・モーメント m（足裏の着いた点の重心まわり）が
+    /// 股・膝・足首に作るトルクの範囲を最小二乗で当てて取り除く（脚ごと、着いた点がある脚だけ）。
+    /// </summary>
+    public bool PostureNullSpace { get; init; } = true;
+
+    /// <summary>
+    /// 足の箱（かかと・つま先）と床の接触のばねの固さ [Hz]（0 で世界の値 17.87 Hz のまま）。足裏の部品の近道（docs/plans/LOWER_BODY_COMPONENTS_PLAN.md F0）:
+    /// 世界の接触のばねは質量によらない固さなので、体重を関節越しに受ける軽い足の箱は、荷重/足の質量/ω² だけ床へ沈む（体重の半分で 46 mm、100%W で約 95 mm、足の傾き 9°）。
+    /// 実物の足裏（かかとの肉）は荷重で数 mm 縮む程度。40 Hz で沈みは (17.87/40)² = 0.2 倍（46 → 9 mm）、かかとの傾きは 9° → 1.4°。
+    /// 足の箱だけ（床以外の相手との接触にも効く）。物理の量ではなく設定の近道（DEBT）。
+    /// </summary>
+    public float FootContactHz { get; init; } = 40f;
+
+    /// <summary>
+    /// 足の作用が足を平らに保つ剛さ（体重 × この値 [m/rad]。ロールとピッチ。0 で無し）。圧力中心が傾き 1 rad あたりこの距離ずれる量（傾き 0 で指令の圧力中心が出る）。
+    /// 支えの対（S2）の値 0.1 から。足裏の接触のばね（傾き ↔ 圧力中心）だけだと、圧力中心の目標が足の外のとき、足が前へ転がり始めて支え（着いた点の凸包）が縮み、転がり続ける。
+    /// </summary>
+    public float FootFlatStiffness { get; init; } = 0.1f;
+
+    /// <summary>
+    /// 脚の姿勢（骨盤に対する腿、腿に対するすねの向き）を基準へ戻す固さ [Hz]（0 で無し）。床の力と取り合う成分は除き、足の着いていない脚はそのまま保つ（脚の部品 F3）。
+    /// </summary>
+    public float LegPostureHz { get; init; } = 5f;
+
+    /// <summary>
+    /// 遊脚（浮いている脚、<see cref="SwingLeg"/>）の足首の位置の追従の固さ [Hz]（PD の固有振動数、減衰比は <see cref="PostureDampingRatio"/>）: 仮想の力 = 脚の有効質量 × (ωn² 位置の誤差 + 2ζωn 速度の誤差 + 目標の加速度)。
+    /// 高いほど目標に張り付くが、足首の力が荒くなる（脚の慣性・関節の位相の遅れで 12 Hz を超えると不安定になりうる。測った値は docs/plans/LOWER_BODY_COMPONENTS_PLAN.md §5.2）。
+    /// </summary>
+    public float SwingLegHz { get; init; } = 6f;
+
+    /// <summary>
+    /// 縦の力の指令の上限（体重の何倍か。0 で上限なし）。脚が伸び切る（膝が 2〜3° まで伸び、腰から足首までが最大の 84.6 cm に近づく）と、それ以上の押しは床へ出ず（関節の限界が受けると読む。限界の値は未確認）、
+    /// 高さの PD の指令だけが積み増しになる（P3b の 2 回目: 体重移動で膝が 2〜3° に伸び切り、配った 166〜218%W に対し床 100%W）。
+    /// 出せない力を指令に含めると、各関節のトルク（配った力の前提）が過大になり骨盤へ過大な反作用が入る。出せる力の上限を与える。1.05 では高さの PD は実質「押し下げる」だけ（上へ押す余裕は体重の 5%）で、高さは姿勢の PD の基準が決める（DEBT: 層の高さの制御が弱い）。
+    /// </summary>
+    public float HeightForceLimit { get; init; } = 1.05f; // 0〜4.2 秒の体重移動で、配った力と床の差の平均は 上限なし 21〜53%W、1.3 で 17%W、1.15 で 11%W、1.05 で 3.5%W（姿勢の射影あり）
 
     /// <summary>足裏を平らに保つ PD の減衰比。</summary>
-    public float FootFlatDampingRatio { get; init; } = 1f;
+    public float AnkleRollDampingRatio { get; init; } = 1f;
 
     /// <summary>
     /// 骨盤の向きを鉛直へ起こす剛さが、倒立振子の倒れる剛さ m g z（z = 重心の高さ）の何倍か（0 で無し）。床のモーメントの目標へ足す（体全体が床のモーメントで起き上がる向き）。
     /// P0b の測りでは、重心まわりのモーメントに固定の大きさ（1500 N·m/rad・4000）を足し、強いほど崩れた。倒立振子の剛さの倍率で与えると体の大きさに依らない。
     /// </summary>
     public float TrunkStiffnessRatio { get; init; } // 既定 0: 試した結果、1.5 倍は体重移動が悪化（2.5 秒）、0.3 倍は少し延びた（4.6 秒）だけ、負の符号は 1.5 秒で崩れた。符号は正が正しいが、効かせ方（足首の戦略との取り合い）は P3b で作り直す
+
+    /// <summary>
+    /// 鉛直まわりの向き（骨盤のヨー）を落ち着いたときの向きに保つ、床のモーメントの固有振動数 [Hz]（0 で無し）。
+    /// 体重を片足へ寄せて残りの足が抜けると、体全体が立っている足を軸にヨーで回り出し（P3b の 6 回目: 骨盤が 1 秒で約 70°）、降ろす足の向きがずれて崩れる。
+    /// 床のモーメントの目標にヨーの項がなかったので、ヨーは何も戻さない中立の動きだった。
+    /// </summary>
+    public float YawHoldHz { get; init; } = 2f; // 置き場 0.1 で骨盤のヨーのずれ: 0 Hz は 5.0 秒に約 70°、4 Hz で ±3°（倒れる時刻は 6.13 秒 → 5.75〜6.06 秒でほぼ変わらない）。2 Hz は静かな立ちを変えない
+
+    /// <summary>ヨーを保つ床のモーメントの減衰比（速さは全身の角運動量 L_y で取る）。</summary>
+    public float YawHoldDampingRatio { get; init; } = 1f;
+
+    /// <summary>
+    /// 部品を積んだ制御（<see cref="StandController"/>: F6 → F4 → F5 → F3 → F2、docs/plans/LOWER_BODY_COMPONENTS_PLAN.md）を使うか（偽で一枚岩の層 <see cref="LocomotionLayer"/>）。
+    /// 層を使う体だけの設定で、既定の体・チェックサムは変わらない。
+    /// </summary>
+    public bool Components { get; init; }
+
+    /// <summary>骨盤の傾き（ロール・ピッチ）を鉛直へ戻す床のモーメントの固有振動数 [Hz]（0 で無し。F4 の <see cref="TrunkOrientation"/>）。モーメント = 重心まわりの慣性 × ωn² 傾き − 2ζωn 角運動量。</summary>
+    public float TrunkTiltHz { get; init; } = 3f; // 測り（ComponentStandTests）: 2.5 Hz 未満は骨盤が前へ倒れて 3 秒以内に崩れる、3 Hz で骨盤の傾き 0.1°（0 で 14°）。部品を積んだ制御（Components）だけが読む。
+
+    /// <summary>
+    /// 踏み出し（F7、<see cref="Stepper"/>）を始める、捕捉点が <see cref="LocomotionState.Pushable"/>（足裏の点の凸包を <see cref="LocomotionParameters.CopMarginRatio"/> 0.5 で縮めた範囲。
+    /// 足の作用が実際に使う <see cref="FootCopMarginRatio"/> の範囲より狭い）の外へ出た距離 [m]（0 で踏み出さない）。部品を積んだ制御だけが読む。
+    /// </summary>
+    public float StepTriggerDeficit { get; init; }
+
+    /// <summary>踏み出す足を運ぶ時間 [s]（人の 1 歩の遊脚期 0.3〜0.4 秒）。</summary>
+    public float StepSeconds { get; init; } = 0.35f;
+
+    /// <summary>踏み出す足を持ち上げる高さ [m]。</summary>
+    public float StepLift { get; init; } = 0.05f;
+
+    /// <summary>1 歩の長さの上限 [m]（足の中心から着地の中心まで。脚の長さ 0.84 m の半分ほど）。</summary>
+    public float StepMaxLength { get; init; } = 0.5f;
+
+    /// <summary>着地した足に荷重を戻して落ち着くまでの時間 [s]。</summary>
+    public float StepLandSeconds { get; init; } = 0.4f;
+
+    /// <summary>着地点を決める捕捉点の外挿に足す、着地後に荷重が乗るまでの時間の割合（<see cref="StepLandSeconds"/> のこの倍）。外挿は e^{ω T} 倍なので、大きいと小さい不足でも歩幅が上限に張り付く。</summary>
+    public float StepLandShare { get; init; } = 0.5f;
+
+    /// <summary>体重を立つ足へ移すのを待つ最大の時間 [s]。</summary>
+    public float StepTransferSeconds { get; init; } = 0.3f;
+
+    /// <summary>踏み出す足を持ち上げてよい荷重の割合（足の荷重 ÷ 両足の荷重）。</summary>
+    public float StepLiftLoad { get; init; } = 0.15f;
+
+    /// <summary>部品を積んだ制御（<see cref="Components"/>）の下の段: 足ごとの床の力・圧力中心をどう出すか（<see cref="FootDriveKind"/>）。既定は関節の道。</summary>
+    public FootDriveKind FootDrive { get; init; } = FootDriveKind.Joint;
+
+    /// <summary>
+    /// 部品を積んだ制御の高さの参照が、今の高さへゆっくり寄る時間 [s]（0 で落ち着いた高さに固定）。伸び切りに近い膝は骨が体重を支え、固定の参照だと高さの誤差が残り続けて、
+    /// 指令の縦の力が体重から外れる（指令 0.74W で床 1.0W。足ごとの荷重の割合が指令からずれる）。
+    /// </summary>
+    public float HeightReferenceSeconds { get; init; }
+
+    /// <summary>
+    /// 部品を積んだ制御の捕捉点の参照が、落ち着いた捕捉点（1）か、足裏の中心（0）か。立ち姿は重心が足裏の中心より後ろへ 10 cm ほどずれて落ち着き、そこを参照にすると
+    /// 後ろへ押せる余裕が減る（支えの対 S2 の `SettledOffsetShare` と同じ考え）。
+    /// </summary>
+    public float SettledOffsetShare { get; init; } = 0.5f; // 測り（胸の速さの押し、ComponentStandProbe）: 1 は後ろ 0.12・前 0.4・横 0.4 m/s まで、0.5 は前後・横とも 0.8 m/s まで（1.2 で横も）、0.25 は前 0.8 で倒れ、0 は横 0.4 で倒れる
+
+    /// <summary>
+    /// 足の作用（<see cref="FootActuator"/>）が圧力中心を置いてよい範囲の余裕: 足裏の点の凸包を、足の短い方の半幅のこの倍だけ縮める（縁いっぱいに置くと足が縁を軸に転がる）。
+    /// 既定 0.5 は F2 の合格線（つま先が折れない: 圧力中心が母指球を越えない）を守る値。立ち姿の重心が足裏の中心より後ろ寄りなので、余裕が大きいと後ろへ押せる範囲が足りない
+    /// （測り: 後ろへの押し 0.25 m/s を、0.5 で倒れ、0.1 以下で立ち直る。体は −Z を向いて生成され、+Z への押しが後ろ）。部品を積んだ制御（<see cref="Components"/>）は 0.1 にすると後ろへの押しが強い（呼ぶ側が設定する。<c>Components</c> を真にしても自動では変わらない。試験は <c>ComponentStandTests.Stack</c>）。
+    /// 0.1 は圧力中心が母指球を越えてつま先が折れるのを許す（F2 の試験 A1 は 0.1 でつま先の折れが 15° を超える）。DEBT: 足裏の後ろ寄りに立つ体と F2 の余裕が合わない。
+    /// </summary>
+    public float FootCopMarginRatio { get; init; } = 0.5f;
+
+    /// <summary>
+    /// 前後の傾き（ピッチ、X まわり）の固有振動数 [Hz]。負（既定）なら <see cref="TrunkTiltHz"/> と同じ。0 なら前後は戻さない。
+    /// 3 Hz で骨盤は直立する（傾き 0.1°、0 Hz は 14° 傾く）。代わりに後ろへ押されたときに立ち直れる速さが 0.25 → 0.12 m/s へ下がる（骨盤を直す床のモーメントが、
+    /// 捕捉点の制御と、足の前後の圧力中心の動く幅を取り合う）。2.5 Hz 未満の中途半端な固さは、立っていても倒れる。
+    /// </summary>
+    public float TrunkPitchHz { get; init; } = -1f;
+
+    /// <summary>骨盤の傾きを戻す床のモーメントの減衰比（速さは重心まわりの全身の角運動量で取る）。</summary>
+    public float TrunkDampingRatio { get; init; } = 1f;
 
     /// <summary>骨盤の向きの PD の減衰の時間 [秒]（減衰 = 剛さ × この時間 × 角速度）。</summary>
     public float TrunkDampingTime { get; init; } = 0.07f;
