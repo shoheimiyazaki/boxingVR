@@ -281,10 +281,9 @@ internal static class PerfCommand
 
     private static BoxingGame CreateScene(string scene, int seed) => scene switch
     {
-        "fist" => new BoxingGame(seed: seed, corners: BoxingCorners.Default with
-        {
-            CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s),
-        }),
+        "fist" => Fist(seed, FighterTuning.Default),
+        // 対の道の標準の比べ（2026-12-04）: fist と同じ組・同じ種で、体の物理だけ SupportPairFight（足の裏から床を押す力を体から出す）。
+        "fistpair" => Fist(seed, FighterTuning.SupportPairFight),
         "katana" => new BoxingGame(seed: seed, corners: BoxingCorners.Default with
         {
             Player = SwordBot.Basic, Cpu = SwordBot.Basic,
@@ -293,8 +292,13 @@ internal static class PerfCommand
         }),
         "vfc2" => Vfc(seed, ["jin", "konrad"]),
         "royale" => Vfc(seed, RoyaleCommand.DefaultFighters),
-        _ => throw new ArgumentException($"--scene は fist・katana・vfc2・royale のどれか（{scene}）"),
+        _ => throw new ArgumentException($"--scene は fist・fistpair・katana・vfc2・royale のどれか（{scene}）"),
     };
+
+    private static BoxingGame Fist(int seed, FighterTuning tuning) => new(tuning, seed, BoxingCorners.Default with
+    {
+        CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s),
+    });
 
     private static BoxingGame Vfc(int seed, IReadOnlyList<string> ids)
     {
