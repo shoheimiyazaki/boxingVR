@@ -328,6 +328,8 @@ public sealed class ComponentStandTests
         var fight = FighterTuning.SupportPairFight;
         var off = fight with { Locomotion = fight.Locomotion! with { SettledOffsetWalkSpeed = 0f } };
         Assert.AreEqual(Still(off), Still(fight), "止まっていれば、参照の寄せ方は変わらない（有効にしても同じ）");
+        var noReplan = fight with { Locomotion = fight.Locomotion! with { StepReplanRate = 0f, StepLandShare = 0.2f } };
+        Assert.AreEqual(Still(noReplan), Still(fight), "止まっていれば踏み出さないので、着地点の取り直し・外挿の割合は結果を変えない");
         foreach (var sign in new[] { 1f, -1f })
         {
             var moved = Walked(fight, sign, out var stood);
