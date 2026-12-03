@@ -116,6 +116,49 @@ public sealed class SupportPairTests
         Assert.IsLessThan(0.01f, outcome.GhostShare, "no outside force");
     }
 
+    /// <summary>
+    /// S2 の続き: 脚の重さを骨盤が持つ（<c>LegSelfWeight</c>）と、荷重が抜けた足が立っている足の方へ滑らない。持たないと（対照）、脚の重さを内蔵サーボが関節で受け止め、
+    /// その上向きの力が傾いた脚の分だけ足を横へ押して、摩擦の円錐を超えて足が 10 cm 以上滑る。
+    /// </summary>
+    [TestMethod]
+    public void S2_CarryingTheLegWeightKeepsTheUnloadedFootFromSliding()
+    {
+        float Slide(float legWeight)
+        {
+            var tuning = FighterTuning.SupportPairStand with { Locomotion = FighterTuning.SupportPairStand.Locomotion! with { LegSelfWeight = legWeight } };
+            var origin = new System.Numerics.Vector3[2];
+            var captured = false;
+            var most = 0f;
+            var outcome = LocomotionLayerHarness.RunStand(tuning, 6f, shift: t => t > 2f ? 0f : null, observe: (t, f, _) =>
+            {
+                if (t < 2f)
+                {
+                    return;
+                }
+
+                for (var foot = 0; foot < 2; foot++)
+                {
+                    var heel = f.World.GetState(f.GetLegChain(foot).Heel).Position;
+                    if (!captured && foot == 0)
+                    {
+                        origin[0] = heel;
+                        origin[1] = f.World.GetState(f.GetLegChain(1).Heel).Position;
+                        captured = true;
+                    }
+
+                    most = MathF.Max(most, (heel - origin[foot]).Length());
+                }
+            });
+            Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands (leg weight {legWeight}, down at {outcome.DownAt})");
+            return most;
+        }
+
+        var carried = Slide(FighterTuning.SupportPairStand.Locomotion!.LegSelfWeight);
+        var control = Slide(0f);
+        Assert.IsLessThan(0.08f, carried, "the unloaded foot stays (travel in m)");
+        Assert.IsGreaterThan(0.10f, control, "without it the foot slides toward the standing foot");
+    }
+
     /// <summary>S2: 向きの目標（ヨー）を渡すと、骨盤の向きがその向きへ回る（足裏の摩擦が出せるヨーのモーメントの範囲）。立ったまま。</summary>
     [TestMethod]
     public void S2_TheHeadingGoalTurnsThePelvis()

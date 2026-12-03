@@ -284,6 +284,11 @@ internal sealed class LocomotionLayer
                 PairCarried += forces[k].Length();
             }
 
+            if (_tuning.LegSelfWeight > 0f)
+            {
+                CarryLegWeight(f, gravity, dt);
+            }
+
             if (_tuning.SilenceLegServos)
             {
                 // 脚の内蔵サーボを切ったときは、層の姿勢の PD が脚の形を保つ（体重は運ばない）。
@@ -598,6 +603,29 @@ internal sealed class LocomotionLayer
         }
 
         ApplyFootFlat(f, dt);
+    }
+
+    /// <summary>
+    /// 脚の部位（腿・すね・かかと・つま先）の重さを骨盤が持つ（<see cref="LocomotionTuning.LegSelfWeight"/>）: 各部位の重心へ上向きの m g × 割合、同じ作用線で骨盤へ反作用（体の中の力）。
+    /// 支えの対は全身の重さを骨盤へ運ぶので、脚の部位の重さは骨盤が持つのが釣り合いに合う（足から床へ直に落とすと、差を脚の関節が受け止めて、サーボと対が喧嘩する）。
+    /// </summary>
+    private void CarryLegWeight(Fighter f, float gravity, float dt)
+    {
+        for (var foot = 0; foot < 2; foot++)
+        {
+            var chain = f.GetLegChain(foot);
+            foreach (var body in (ReadOnlySpan<int>)[chain.Thigh, chain.Shin, chain.Heel, chain.Toe])
+            {
+                if (!f.Owns(body))
+                {
+                    continue;
+                }
+
+                var share = Math.Clamp(_tuning.LegSelfWeight, 0f, 1f) * f.World.GetMass(body) * gravity;
+                // ApplySupportPair(root, contact, point, force): root へ +force、contact へ −force。部位へ上向き（+m g）なので force は下向き。
+                f.ApplySupportPair(f.Parts.Pelvis, body, f.World.GetState(body).Position, new Vector3(0f, -share, 0f), dt);
+            }
+        }
     }
 
     /// <summary>

@@ -89,6 +89,13 @@ public sealed record LocomotionTuning
 
     /// <summary>支えの対の体の向きの PD の減衰比。</summary>
     public float AttitudeDampingRatio { get; init; } = 1f;
+
+    /// <summary>
+    /// 脚の部位（腿・すね・足）の自分の重さのうち、骨盤が持つ割合（支えの対だけ。0 で無し、1 で全部）。0 のとき脚の重さは足から床へ直に落ち、
+    /// 床の力の配り（全身の重さを骨盤へ運ぶ）との差を脚の内蔵サーボが関節で受け止める（サーボと対の喧嘩）。1 にすると各部位へ上向きの力 m g を掛け、同じ作用線で骨盤へ −m g を返す
+    /// （体の中の力。運動量・角運動量は変えない）: 脚の重さは骨盤が持つことになり、配りの総量（全身の重さ）と骨盤が受ける力が合って、サーボは形を保つだけでよい。
+    /// </summary>
+    public float LegSelfWeight { get; init; }
 }
 
 /// <summary>床の力を体へ渡す出し方（<see cref="LocomotionTuning.Drive"/>）。</summary>

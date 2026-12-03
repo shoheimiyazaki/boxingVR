@@ -1335,7 +1335,10 @@ public sealed record FighterTuning
         LegServoHz = 11.92f,
         // 足の向きを保つ PD（足首の内返し・外返しを保つ）0.1 m/rad: 内蔵サーボは足の横の傾きを保たず、片足へ体重を乗せ切ると足が縁で転がって 4.5 秒で崩れた（0 → 6.5 秒に倒れる、
         // 0.02〜0.4 はすべて 12 秒立つ）。捕捉点の帰還 8 /s: 4 では荷重が 80% で止まる（向きの PD との取り合い）、8 で 86〜93%（SUPPORT_PAIR_PLAN §5 S2）。
-        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false, FootFlatStiffness = 0.1f, CaptureRate = 8f },
+        // 脚の部位の重さのうち骨盤が持つ割合 0.75: 0 では脚の重さを内蔵サーボが関節で受け止め（片脚で 0.11 体重ぶん）、その上向きの力が傾いた脚の分だけ荷重の抜けた足を横へ押して、足が立っている足の下まで 20 cm 滑った。
+        // 0.5 で 4 cm、0.75 で 2.4 cm、1 で 2.1 cm（滑らない）。押しの限界（重心の速さ、前・後ろ・左右 m/s）: 0 → 0.12・0.22・0.18、0.5 → 0.15・0.18・0.22、0.75 → 0.18・0.15・0.25 以上、1 → 0.18・0.12・0.25 以上。
+        // 後ろの押しは増やすほど弱くなる（足が踵に乗って足首が戻れない）ので、動画の押し 0.15 が立つ最大の 0.75 に（SUPPORT_PAIR_PLAN §5 S2 の続き）。
+        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false, FootFlatStiffness = 0.1f, CaptureRate = 8f, LegSelfWeight = 0.75f },
     };
 
     /// <summary>
