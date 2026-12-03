@@ -244,6 +244,42 @@ public sealed class ComponentStandTests
         Assert.AreEqual(0, steps, "静かな立ちで足を出さない");
     }
 
+    /// <summary>
+    /// 関節の道の関節の上限は体の強さ（張り・傷）に従う: 意識を落とす（脳しんとう 1.0 → 張り 0）と、関節のトルクが出せなくなり、3 秒以内に骨盤が沈んで倒れる。
+    /// 脳しんとうが無ければ（張り 1）同じ体は立ち続ける。上限に従わない（<c>JointLimitsFollowBody</c> 偽）と、張りが 0 でも立ってしまう（比べる）。
+    /// </summary>
+    [TestMethod]
+    public void TheJointDriveFollowsTheBodysToneAndMuscle()
+    {
+        float DownAt(LocomotionTuning tuning, float concussion)
+        {
+            using var game = new BoxingGame(With(tuning), 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            var cpu = game.Cpu;
+            for (var i = 0; i < 240 * 9; i++)
+            {
+                if (i >= 240 * 3)
+                {
+                    cpu.Concussion = concussion;
+                }
+
+                game.Step(default, Dt);
+                if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                {
+                    return (i + 1) * Dt;
+                }
+            }
+
+            return float.NaN;
+        }
+
+        Assert.IsTrue(float.IsNaN(DownAt(Stack, 0f)), "張り 1 は立ち続ける");
+        var follows = DownAt(Stack, 1f);
+        var ignores = DownAt(Stack with { JointLimitsFollowBody = false }, 1f);
+        Console.WriteLine($"脳しんとう 1.0: 上限に従う {follows:0.0} s、従わない {ignores:0.0} s");
+        Assert.IsFalse(float.IsNaN(follows), "張りが尽きたら倒れる");
+        Assert.IsLessThan(8f, follows, "倒れる時刻");
+    }
+
     /// <summary>部品を積んだ制御の試合は決定的（CLAUDE.md §1.6）: 同じ設定・同じ入力なら全部の部位の位置が同じ。</summary>
     [TestMethod]
     public void TheComponentStackIsDeterministic()

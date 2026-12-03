@@ -73,6 +73,9 @@ internal sealed class StandController
     /// <summary>足の作用が圧力中心を内側へ寄せた（目標が足の外）か、足ごと（診断）。</summary>
     internal bool[] FootSaturated { get; private set; } = new bool[2];
 
+    /// <summary>関節ごとの、上限に対する要るトルクの最大の比（診断。関節の道のとき）。</summary>
+    internal float[]? JointLimitUse => (_drive as JointFootDrive)?.LimitUse;
+
     /// <summary>踏み出し（F7）の相と回数（診断）。</summary>
     internal StepPhase StepPhase => _stepper.Phase;
 
