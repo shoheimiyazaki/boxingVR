@@ -20,6 +20,8 @@ internal sealed class StandController
     private int _calls;
     private bool _armed;
     private float _heightReference;
+    private Vector2 _commandVelocity;
+    private Vector2 _referenceOffset;
     private float _dt = 1f / 240f;
     private Vector2 _captureReference;
     private float _defaultShift;
@@ -103,6 +105,8 @@ internal sealed class StandController
         _legsCaptured = false;
         _lastPhase = StepPhase.Stand;
         _stepper.Reset();
+        _commandVelocity = Vector2.Zero;
+        _referenceOffset = Vector2.Zero;
         _trunk.Release();
         Share = new float[_legCount];
         Array.Clear(FootForce);
@@ -126,10 +130,13 @@ internal sealed class StandController
     private StepCommand StepUpdate(Fighter f, LocomotionState state, float dt)
     {
         var loadSum = MathF.Max(1e-6f, state.FootLoad[0] + state.FootLoad[1]);
-        var step = _stepper.Update(f, state, dt, [FootCenter(state, 0), FootCenter(state, 1)], [state.FootLoad[0] / loadSum, state.FootLoad[1] / loadSum]);
+        var step = _stepper.Update(f, state, dt, [FootCenter(state, 0), FootCenter(state, 1)], [state.FootLoad[0] / loadSum, state.FootLoad[1] / loadSum], _commandVelocity);
         if (_lastPhase == StepPhase.Land && step.Phase == StepPhase.Stand)
         {
+            var before = _captureReference + _referenceOffset;
             _captureReference = Vector2.Lerp(FootCenter(state, 0), FootCenter(state, 1), _defaultShift) + _perpendicular;
+            // 動く指令があるあいだは参照の道を続ける（足の位置へ引き戻さない）。止まっていれば、足の位置へ戻す。
+            _referenceOffset = _commandVelocity.LengthSquared() > 1e-4f ? before - _captureReference : Vector2.Zero;
         }
 
         _lastPhase = step.Phase;
@@ -235,11 +242,21 @@ internal sealed class StandController
             _heightReference += (z - _heightReference) * MathF.Min(1f, _dt / _tuning.HeightReferenceSeconds);
         }
 
-        var reference = armed ? ReferenceCapture(state, goal) : state.ComXZ;
+        // 足の運び（B5）: 指令の速さへ加速度の上限で寄せ、捕捉点の参照を動かす（参照 = 足裏の置き場 + 動いた分 + 速さ / ω、その変化 = 速さ）。止まる指令は速さを 0 へ戻す同じ経路。
+        if (armed)
+        {
+            var wanted = goal.Velocity ?? Vector2.Zero;
+            var delta = wanted - _commandVelocity;
+            var limit = _tuning.WalkAcceleration * _dt;
+            _commandVelocity += delta.Length() > limit ? delta * (limit / delta.Length()) : delta;
+            _referenceOffset += _commandVelocity * _dt;
+        }
+
+        var reference = armed ? ReferenceCapture(state, goal) + _referenceOffset + (_commandVelocity / state.Omega) : state.ComXZ;
 
         CaptureError = armed ? state.Capture - reference : Vector2.Zero;
         var cmp = armed && _tuning.CaptureRate > 0f
-            ? Dcm.CmpCommand(state.Capture, Vector2.Zero, reference, state.Omega, _tuning.CaptureRate)
+            ? Dcm.CmpCommand(state.Capture, _commandVelocity, reference, state.Omega, _tuning.CaptureRate)
             : state.ComXZ;
         var horizontal = Dcm.HorizontalForce(state.Mass, state.ComXZ, cmp, state.Omega);
         var wn = 2f * MathF.PI * _tuning.HeightHz;
@@ -266,6 +283,8 @@ internal sealed class StandController
         CaptureLegs(f);
         _trunk.Capture(f);
         _heightReference = state.Com.Y - state.FloorY;
+        _commandVelocity = Vector2.Zero;
+        _referenceOffset = Vector2.Zero;
         if (!Steps2)
         {
             // 多足: 落ち着いた捕捉点（= 立った所の重心）を参照にして、その場に保つ。二足のように足裏の中心の方へ寄せる（SettledOffsetShare）と、

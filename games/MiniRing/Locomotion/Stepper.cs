@@ -74,7 +74,7 @@ internal sealed class Stepper
     /// <summary>
     /// 1 歩進める。<paramref name="state"/> は今の測り、<paramref name="footCenters"/> は足ごとの足裏の中心（XZ）、<paramref name="loadShare"/> は足ごとの荷重の割合（足 0・足 1 の合計 1）。
     /// </summary>
-    internal StepCommand Update(Fighter fighter, LocomotionState state, float dt, ReadOnlySpan<Vector2> footCenters, ReadOnlySpan<float> loadShare)
+    internal StepCommand Update(Fighter fighter, LocomotionState state, float dt, ReadOnlySpan<Vector2> footCenters, ReadOnlySpan<float> loadShare, Vector2 commandVelocity = default)
     {
         if (_tuning.StepTriggerDeficit <= 0f)
         {
@@ -98,7 +98,7 @@ internal sealed class Stepper
             case StepPhase.Transfer:
                 if (loadShare[_swing] < _tuning.StepLiftLoad || _phaseTime > _tuning.StepTransferSeconds)
                 {
-                    BeginSwing(fighter, state, footCenters);
+                    BeginSwing(fighter, state, footCenters, commandVelocity);
                     Enter(StepPhase.Swing);
                 }
 
@@ -159,7 +159,7 @@ internal sealed class Stepper
     }
 
     /// <summary>着地の足首の位置を決める: 立つ足を支点にして、着地の時刻の捕捉点へ足の中心を置く（足首は足の中心からのずれを保つ）。</summary>
-    private void BeginSwing(Fighter fighter, LocomotionState state, ReadOnlySpan<Vector2> footCenters)
+    private void BeginSwing(Fighter fighter, LocomotionState state, ReadOnlySpan<Vector2> footCenters, Vector2 commandVelocity)
     {
         var chain = fighter.GetLegChain(_swing);
         _ankleStart = chain.Ankle;
@@ -168,7 +168,15 @@ internal sealed class Stepper
         var other = fighter.GetLegChain(stance).Ankle;
         _standOffset = new Vector3(other.X - _ankleStart.X, 0f, other.Z - _ankleStart.Z);
         // 残り時間: 運ぶ時間 + 着地して荷重が乗るまでの余裕。立つ足の中心を CMP とみなす（立つ足の上に圧力中心を置く）。
-        var touchdown = Dcm.TouchdownCapture(state.Capture, footCenters[stance], state.Omega, _tuning.StepSeconds + (_tuning.StepLandShare * _tuning.StepLandSeconds));
+        var period = _tuning.StepSeconds + (_tuning.StepLandShare * _tuning.StepLandSeconds);
+        var touchdown = Dcm.TouchdownCapture(state.Capture, footCenters[stance], state.Omega, period);
+        var speed = commandVelocity.Length();
+        if (speed > 1e-3f)
+        {
+            // 指令の速さで進むあいだは、定常の歩の置きずれ b（Dcm.ForwardOffset: 歩幅 = 速さ × 拍）だけ、着地の時刻の捕捉点の手前に置く（捕捉点そのものへ置くと、足が前へ出すぎる）。
+            touchdown -= commandVelocity / speed * Dcm.ForwardOffset(speed * period, state.Omega, period);
+        }
+
         var current = footCenters[_swing];
         var move = touchdown - current;
         var length = move.Length();

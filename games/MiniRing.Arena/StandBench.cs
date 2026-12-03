@@ -17,7 +17,7 @@ namespace MiniRing.Arena;
 /// </summary>
 internal static class StandBench
 {
-    internal static readonly string[] OptionNames = ["tuning", "drive", "seconds", "out", "video", "stage", "iterations", "max", "jobs", "only", "set", "skip-quiet", "skip-robust", "video-dv"];
+    internal static readonly string[] OptionNames = ["tuning", "drive", "seconds", "out", "video", "stage", "iterations", "max", "jobs", "only", "set", "skip-quiet", "skip-robust", "video-dv", "walk", "walk-speed", "walk-seconds"];
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, IncludeFields = true };
 
@@ -197,6 +197,49 @@ internal static class StandBench
         }
 
         return best;
+    }
+
+    internal sealed record WalkResult(bool Stood, float Moved, float Lateral, float FinalSpeed);
+
+    /// <summary>
+    /// 歩く（B5a）: 3 秒立ち、<paramref name="driveSeconds"/> 秒のあいだ重心の速さの目標（体の向き基準の方向 × <paramref name="speed"/>）を出し、その後 4 秒止まる指令。
+    /// 倒れなかったか、骨盤の水平の動き（指令の向きに沿った分 = 移動、直角の分 = 横ずれ）、最後の水平の速さ（止まったか）を返す。
+    /// </summary>
+    internal static WalkResult Walk(FighterTuning tuning, int direction, float speed, float driveSeconds)
+    {
+        using var game = NewGame(tuning, null);
+        var cpu = game.Cpu;
+        var (forward, left) = BodyAxes(cpu);
+        var (f, l) = Axis(direction);
+        var dir = (forward * f) + (left * l);
+        var velocity = new Vector2(dir.X, dir.Z) * speed;
+        var total = (int)MathF.Round((3f + driveSeconds + 4f) / Dt);
+        var start = Vector3.Zero;
+        var previous = Vector3.Zero;
+        var finalSpeed = 0f;
+        for (var i = 0; i < total; i++)
+        {
+            var t = (i + 1) * Dt;
+            cpu.LocomotionGoal = new LocomotionGoal(null, null, t is >= 3f && t < 3f + driveSeconds ? velocity : null);
+            game.Step(default, Dt);
+            if (IsDown(cpu))
+            {
+                return new WalkResult(false, float.NaN, float.NaN, float.NaN);
+            }
+
+            if (i == (int)MathF.Round(3f / Dt))
+            {
+                start = cpu.PelvisPosition;
+            }
+
+            finalSpeed = ((cpu.PelvisPosition - previous) / Dt).Length();
+            previous = cpu.PelvisPosition;
+        }
+
+        var delta = cpu.PelvisPosition - start;
+        var moved = Vector3.Dot(delta, dir);
+        var lateral = (delta - (dir * moved)).Length();
+        return new WalkResult(true, moved, lateral, finalSpeed);
     }
 
     internal sealed record ShiftResult(float StoodSeconds, float Share);
@@ -382,6 +425,22 @@ internal static class StandBench
         foreach (var subject in subjects)
         {
             rows.AddRange(Run(subject, shiftSeconds, quietSeconds, max, iterations, jobs, o.Get("skip-quiet") is not null, o.Get("skip-robust") is not null, Console.Out));
+        }
+
+        if (o.Get("walk") is not null)
+        {
+            var speed = o.Float("walk-speed", 0.35f, min: 0.05f);
+            var seconds = o.Float("walk-seconds", 3f, min: 0.5f);
+            Console.WriteLine($"歩く: 指令の速さ {speed:0.00} m/s を {seconds:0.0} 秒（その後 4 秒止まる）。期待の移動 ≈ {(speed * seconds) - (speed * speed / 1f):0.00} m（加速度 1 m/s²）");
+            foreach (var subject in subjects)
+            {
+                foreach (var (label, tuning) in new[] { ("切る", subject.Tuning), ("入れる", subject.WithSteps ?? subject.Tuning) })
+                {
+                    var results = new WalkResult[4];
+                    Parallel.For(0, 4, new ParallelOptions { MaxDegreeOfParallelism = 4 }, d => results[d] = Walk(tuning, d, speed, seconds));
+                    Console.WriteLine($"{subject.Name} 踏み出し{label}: " + string.Join("、", results.Select((r, d) => string.Create(CultureInfo.InvariantCulture, $"{Directions[d]} {(r.Stood ? $"移動 {r.Moved:0.00} m 横ずれ {r.Lateral:0.00} m 最後の速さ {r.FinalSpeed:0.00} m/s" : "倒れた")}"))));
+                }
+            }
         }
 
         File.WriteAllText(outBase + ".bench.json", JsonSerializer.Serialize(rows, JsonOptions));

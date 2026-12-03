@@ -168,6 +168,9 @@ public sealed record LocomotionTuning
     /// </summary>
     public float LegPostureBlendLoad { get; init; } = 0.1f;
 
+    /// <summary>重心の速さの目標（<see cref="LocomotionGoal.Velocity"/>）へ寄せる加速度の上限 [m/s²]（指令の速さを最小躍度でなく一定の加速度で滑らかにする。B5a）。</summary>
+    public float WalkAcceleration { get; init; } = 1f;
+
     /// <summary>着地のあと、重心の置き場を、着地した足の上（真）にするか、2 つの足の真ん中（偽）にするか。</summary>
     public bool StepLandOnLanded { get; init; }
 
@@ -309,4 +312,5 @@ public enum SupportDrive
 /// </summary>
 /// <param name="Yaw">体の向きの目標（骨盤の前の向きのワールドのヨー [rad]。<c>atan2(前.X, 前.Z)</c>）。null なら、立ち姿が落ち着いたときの向きのまま。支えの対だけが使う（体の向きの PD の基準をこの向きへ回す。回すモーメントは足裏の摩擦が出せる範囲）。</param>
 /// <param name="WeightShift">体重の置き場: 0 = 前足（足 0）の足裏の中心の上、1 = 後ろ足の上（0〜1 の途中は 2 つの中心の間の線上）。null なら、立ち姿が落ち着いたときの重心の置き場所のまま。</param>
-public readonly record struct LocomotionGoal(float? WeightShift, float? Yaw = null);
+/// <param name="Velocity">重心の水平の速さの目標（ワールドの X, Z [m/s]）。null なら止まる（0）。<see cref="LocomotionTuning.WalkAcceleration"/> の加速度で目標へ寄せた速さで、捕捉点の参照を動かす（足の運びの入力。B5）。</param>
+public readonly record struct LocomotionGoal(float? WeightShift, float? Yaw = null, System.Numerics.Vector2? Velocity = null);
