@@ -494,4 +494,44 @@ public sealed class SupportPairTests
         Assert.IsFalse(collapsed[0] || collapsed[1], "a blow that leaves some tone does not drop the fighter");
         Assert.IsTrue(collapsed[3], "a blow that takes all of the consciousness drops the fighter: the pair body follows the tone");
     }
+
+    /// <summary>
+    /// 張りが落ちると、対の道の脚は関節の上限が足りなくなった分だけ折れて沈む（ダウンの規則より先に、体の力から連続に）: 張り 0.5 → 0 を 3 秒で下げる間、
+    /// 張りが半分でもまだ深く沈まず（骨盤 0.85 m 以上）、張りが尽きると膝が曲がっていって（脚の向きの開きが増える）、立っている状態のまま骨盤が 0.6 m を切る。
+    /// 脚の重さを骨盤が持てる割合（<c>CarryCapacity</c>）と床の力の行が、同じ上限で 2 つの不足として効く。関節の道は張りを無視して立ち続ける（DEBT）ので、ここでは対の道だけを見る。
+    /// </summary>
+    [TestMethod]
+    public void AsTheToneRunsOutTheLegsFoldAndTheHipsSinkFromTheLimbLimits()
+    {
+        var tuning = FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { StepTriggerDeficit = 0f } };
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        var halfToneHeight = float.NaN;
+        var sunkWhileStanding = false;
+        var kneeAtSink = 0f;
+        for (var i = 0; i < 240 * 7; i++)
+        {
+            var t = (i + 1) / 240f;
+            cpu.Concussion = t < 3f ? 0f : 0.7f + (0.3f * Math.Clamp((t - 3f) / 3f, 0f, 1f));
+            game.Step(default, Dt);
+            var height = cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight;
+            if (float.IsNaN(halfToneHeight) && cpu.Tone <= 0.5f)
+            {
+                halfToneHeight = height;
+            }
+
+            if (!sunkWhileStanding && height < 0.6f && cpu.State == FighterState.Standing)
+            {
+                sunkWhileStanding = true;
+                var chain = cpu.GetLegChain(0);
+                var up = Vector3.Normalize(Vector3.Transform(-Vector3.UnitY, game.World.GetState(chain.Thigh).Orientation));
+                var low = Vector3.Normalize(Vector3.Transform(-Vector3.UnitY, game.World.GetState(chain.Shin).Orientation));
+                kneeAtSink = MathF.Acos(Math.Clamp(Vector3.Dot(up, low), -1f, 1f)) * 180f / MathF.PI;
+            }
+        }
+
+        Assert.IsGreaterThan(0.85f, halfToneHeight, "at half the tone the fighter still stands tall");
+        Assert.IsTrue(sunkWhileStanding, "the hips sink below 0.6 m while the state is still Standing: the legs gave out from the limits, the Down rule did not take the body");
+        Assert.IsGreaterThan(90f, kneeAtSink, "the knee is folded well past the standing stance when the hips are down");
+    }
 }

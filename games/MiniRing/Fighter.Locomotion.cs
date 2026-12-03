@@ -20,7 +20,7 @@ namespace MiniRing;
 public readonly record struct LegChainInfo(int Foot, int Pelvis, int Thigh, int Shin, int Heel, int Toe, Vector3 Hip, Vector3 Knee, Vector3 Ankle, Vector3 Ball,
     int Root = -1, Vector3 CoxaPivot = default, Vector3 CoxaAxis = default);
 
-/// <summary>脚 1 本の関節ごとのトルクの上限 [N·m]（筋の断面 × てこ × 脚の強さ × 活力。傷・活力で下がる。張り（Tone）と酸素の予算はまだ入れていない: P3）。</summary>
+/// <summary>脚 1 本の関節ごとのトルクの上限 [N·m]（筋の断面 × てこ × 脚の強さ × 活力。傷・活力・張り（<see cref="Fighter.ControlScale"/>）で下がる。酸素の予算はまだ入れていない: P3）。</summary>
 /// <param name="Foot">0 = 前足、1 = 後ろ足。</param>
 /// <param name="Hip">股。</param>
 /// <param name="Knee">膝。</param>

@@ -123,6 +123,7 @@ try
         "standfootwork" => StandFootworkCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standpair" => StandPairCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standfight" => StandFightCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standtone" => StandToneCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standcompare" => StandCompareCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
         "standbench" => StandBench.Command(Options.Parse(argv[1..], StandBench.OptionNames)),
         "standhexa" => StandHexaCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
@@ -2444,6 +2445,18 @@ static int StandFightCommand(Options o)
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var scenes = StandDemo.FightScenes();
     new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("対の道の打ち合い（足を動かさず、外の補助 0。効く打撃で崩れる）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandToneCommand(Options o)
+{
+    StandDemo.Stage = BalanceStage.Layout(o);
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standtone.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.ToneScenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("張りを下げる（対の道は膝が折れて沈む。関節の道は張りを無視する）",
         step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
     Console.WriteLine(video);
     return 0;
