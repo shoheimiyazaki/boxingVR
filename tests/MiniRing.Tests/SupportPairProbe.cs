@@ -395,6 +395,7 @@ public sealed class SupportPairProbe
             SettledOffsetShare = Env("PAIR_OFFSET", pair ? 0f : 0.5f),
             StepTriggerDeficit = Env("PAIR_STEP", 0f),
             Friction = Env("PAIR_FRICTION", 0.5f),
+            WrenchEpsilon = Env("PAIR_EPS", 0.2f),
         };
         var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
         var dirs = (Environment.GetEnvironmentVariable("PAIR_DIRS") ?? "2,3").Split(',').Select(int.Parse).ToArray();
@@ -527,6 +528,56 @@ public sealed class SupportPairProbe
                 var capture = cpu.LocomotionLayer?.Components is { } comp ? comp.CaptureError : default;
                 TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"{t:F2} | {Side(f.Com - com0) * 100f:F1} h0 {Side(game.World.GetState(cpu.HeelId(0)).Position - heel00) * 100f:F1} h1 {Side(game.World.GetState(cpu.HeelId(1)).Position - heel10) * 100f:F1} | {f.FootForce[0].Y / weight:F2}/{Side(f.FootForce[0]) / weight:F2} | {f.FootForce[1].Y / weight:F2}/{Side(f.FootForce[1]) / weight:F2} | {cop0:F1} {cop1:F1} | {capture.Length() * 100f:F1} | {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} | {cpu.State}"));
+            }
+        }
+    }
+
+    /// <summary>
+    /// 片足へ寄せる（体重の置き場 PAIR_TO 既定 0 = 足 0 へ 100%、2 秒から）の時系列: 0.5 秒ごとに足ごとの荷重・足 0 と足 1 の中心を基準にした重心の横（足 0→足 1 の向き、cm）・足ごとの圧力中心（足の中心から、同じ向き、cm）・捕捉誤差。
+    /// PAIR_DRIVE・PAIR_OFFSET・PAIR_CAPRATE は Stack_Uniform と同じ。
+    /// </summary>
+    [TestMethod]
+    public void Stack_ShiftTimeline()
+    {
+        var pair = Env("PAIR_DRIVE", 1f) > 0.5f;
+        var layer = new LocomotionTuning
+        {
+            Components = true,
+            FootDrive = pair ? FootDriveKind.Pair : FootDriveKind.Joint,
+            SilenceLegServos = !pair,
+            LegSelfWeight = pair ? 1f : 0f,
+            FootFlatStiffness = Env("PAIR_FLAT", 0.1f),
+            FootCopMarginRatio = Env("PAIR_MARGINRATIO", pair ? 0f : 0.1f),
+            CaptureRate = Env("PAIR_CAPRATE", pair ? 8f : 4f),
+            SettledOffsetShare = Env("PAIR_OFFSET", pair ? 0f : 0.5f),
+            WrenchEpsilon = Env("PAIR_EPS", 0.2f),
+        };
+        var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+        var to = Env("PAIR_TO", 0f);
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        using var ledger = new MiniRing.Diagnostics.BalanceLedger(game, g => g.Cpu);
+        var cpu = game.Cpu;
+        TestContext.WriteLine("t | load0 load1 [W] | com-c0 com-c1 (axis c0->c1, cm) | cop0 cop1 (from own centre, cm) | capErr [cm] | feet separation [cm]");
+        for (var i = 0; i < 240 * 10; i++)
+        {
+            var t = (i + 1) / 240f;
+            cpu.LocomotionGoal = new LocomotionGoal(t > 2f ? to : null);
+            game.Step(default, 1f / 240f);
+            var frame = ledger.Record(t, 1f / 240f);
+            if (i % 120 == 119 && frame is { } f)
+            {
+                var c0 = game.World.GetState(cpu.HeelId(0)).Position + (game.World.GetState(cpu.ToeId(0)).Position - game.World.GetState(cpu.HeelId(0)).Position) * 0.5f;
+                var c1 = game.World.GetState(cpu.HeelId(1)).Position + (game.World.GetState(cpu.ToeId(1)).Position - game.World.GetState(cpu.HeelId(1)).Position) * 0.5f;
+                var axis = c1 - c0;
+                axis.Y = 0f;
+                var sep = axis.Length();
+                axis = sep > 1e-4f ? axis / sep : Vector3.UnitX;
+                float Along(Vector3 v) => Vector3.Dot(v, axis);
+                var cop0 = f.FootCop[0] is { } p0 ? Along(p0 - c0) * 100f : float.NaN;
+                var cop1 = f.FootCop[1] is { } p1 ? Along(p1 - c1) * 100f : float.NaN;
+                var capture = cpu.LocomotionLayer?.Components is { } comp ? comp.CaptureError : default;
+                TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{t:F1} | {f.FootForce[0].Y / f.Weight:F2} {f.FootForce[1].Y / f.Weight:F2} | {Along(f.Com - c0) * 100f:F1} {Along(f.Com - c1) * 100f:F1} | {cop0:F1} {cop1:F1} | {capture.Length() * 100f:F1} | {sep * 100f:F1}"));
             }
         }
     }
