@@ -565,3 +565,7 @@ balance の前後（`--scene stand --tuning SupportPairStand --seconds 8`、区�
 - 重い 1 %（立っている間）は 3.6〜3.7 ms/フレーム（0.45 ms/体・歩）。ばらつきは小さい。
 - **最適化は入れていない**: 重い所の大半は層の部品（`StanceSplit`＝層のセッションの持ち物）の 64 変数の倍精度の有効集合法で、すでに作業領域の使い回し・1 行ずつのコレスキー・`AggressiveOptimization` を使っている。結果をビット単位で変えずに速くする余地は、確保（`[.. _points]` など）の削減ぐらいで、全体の 1 % に満たない。大きく縮めるには、点の数を減らす（足裏の点を凸包の頂点だけに）・1 歩前の答えを初期値にする、といった結果が変わる手が要る（統括・層の判断）。
 - 道具: `perf --scene fistpair`、`StepProfile` の枠 `Locomotion`・`PairLimbRows`・`PairSolve`・`DownBearing`（計測だけ）。
+
+### 速さを縮めた（2026-12-04、統括の許可: `StanceSplit` に触ってよい）
+- 追加は +0.36 → **+0.115 ms/体・歩**（tower32、`standpair`）。目標 0.3 以下。前の歩の答えの受動集合から有効集合法を始める（`WarmStartDistribution`、`SupportPairFight` だけ）。足裏の点を凸包の頂点だけにする案は、速さは −40 % だが頑健な表（踏み出しあり 左右）が 0.1 下がるので採っていない（コードも外した）。
+- 詳細・表は `docs/PERFORMANCE.md` §13。頑健な表（80 %）は全 8 マス基準と同じ。
