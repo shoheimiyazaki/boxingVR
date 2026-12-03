@@ -13,7 +13,7 @@ internal static class StandDemo
     /// 1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。Push は押す速さ [m/s]（null = <see cref="PushSpeed"/>）、
     /// ShiftFrom の時刻から重心と足裏の層へ体重の置き場 Shift を渡す（null = 渡さない）。Stack は部品を積んだ制御の筋書き。
     /// </summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null, (float Start, float Seconds, float From, float To)? ConcussionRamp = null, IReadOnlyList<(float At, float Seconds, float Left)>? Walks = null, float WalkSpeed = 0.35f);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null, (float Start, float Seconds, float From, float To)? ConcussionRamp = null, IReadOnlyList<(float At, float Seconds, float Left)>? Walks = null, float WalkSpeed = 0.35f, (string Red, string Blue)? Pair = null, int? Seed = null, bool Overview = false);
     // Walks（左 +1 / 右 −1 の区間 [s]）と WalkSpeed [m/s] は Stack の場面でだけ働く（部品を積んだ層の重心の速さの目標。Stack が無い場面に付けても何も起きない）。
 
 
@@ -160,6 +160,12 @@ internal static class StandDemo
         new("対の道の打ち合い: 足を動かさず打ち合う（外の補助 0）。あごへ効く打撃で崩れる", FighterTuning.SupportPairFight, 24f, false, Bout: true, Stay: true, Gap: 1.1f, Blows: [(6f, 0.6f), (12f, 0.7f), (18f, 0.8f)], Phase: "打ち合い"),
     ];
 
+    /// <summary>足を使う試合の動画（<c>standfoot</c>）の場面: 対の道の体で、ボット同士（<paramref name="red"/> 対 <paramref name="blue"/>）が普通のリングで 1 試合（移動の指令は重心の速さの目標へ写る）。</summary>
+    public static IReadOnlyList<Scene> FootFightScenes(string red, string blue, int seed, float seconds) =>
+    [
+        new($"対の道の試合: {red} 対 {blue}（種 {seed}。足を使う。外の補助 0。普通のリング）", FighterTuning.SupportPairFight, seconds, false, Bout: true, Pair: (red, blue), Seed: seed, Overview: true, Phase: "試合（足を使う）"),
+    ];
+
     /// <summary>
     /// 節目の動画（<c>standmilestone</c>）: 対の道（部品を積んだ層 + 踏み出し、<see cref="FighterTuning.SupportPairFight"/>）で、(a) 足を動かさずに 20 秒打ち合う（倒れない）、(b) 左へ 3 秒・右へ 3 秒歩く。
     /// 歩きは打ち合いと同じ設定で、速さの指令 0.25 m/s（歩く指令のあるときだけ参照が足裏の中心へ連続に寄る SettledOffsetWalkSpeed。standbench の左右の歩きが通る限界の近く。計画 §5.6）。
@@ -185,17 +191,18 @@ internal static class StandDemo
             _followSide = scene.Sequence;
             _followBehind = scene.ShiftFrom is not null;
             _walkView = scene.Walks is not null;
+            _overview = scene.Overview;
             var script = new Script { Walk = !scene.Faint && scene.Stack is null && scene.ShiftFrom is null, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
             var corners = scene.Stack is not null
                 ? new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) // 試験（ComponentStandTests）と同じ構えて立つだけの入力
                 : scene.Bout
-                ? new BoxingCorners("bout", s => Fight("swarmer", s, scene.Stay), s => Fight("champion", s, scene.Stay), VoxelGloves: true).StartingAtCorners()
+                ? new BoxingCorners("bout", s => Fight(scene.Pair?.Red ?? "swarmer", s, scene.Stay), s => Fight(scene.Pair?.Blue ?? "champion", s, scene.Stay), VoxelGloves: true).StartingAtCorners()
                 : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
             corners = Stage is { } stage ? corners with { Ring = stage } : corners; // 釣り合いの舞台: コーナーからでなく中央から（舞台の始めの間 3 m）
             corners = scene.Gap is { } gap ? corners with { Ring = (corners.Ring ?? RingLayout.Boxing) with { StartGap = gap, FromCorners = false } } : corners; // 足を動かさない打ち合い: 拳の届く間合いから
-            using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
+            using var game = new BoxingGame(scene.Tuning, scene.Seed ?? (scene.Bout ? 4 : 1), corners);
             var pushed = false;
             var fainted = false;
             var blown = 0;
@@ -424,6 +431,9 @@ internal static class StandDemo
     /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>
     private static bool _followSide;
 
+    /// <summary>true の間、カメラは二人の中間を、リングの中心に近い側から（ロープの上から見下ろして）撮る（足を使う試合の動画）。</summary>
+    private static bool _overview;
+
     /// <summary>体重移動の場面を撮っている間は真、カメラが青の真後ろ（相手と反対側）の高い所から、左右の足と荷重の移りを見る（横からはロープが足を隠して、どちらの足が出ているか分からない）。</summary>
     private static bool _followBehind;
     private static bool _walkView;
@@ -469,6 +479,23 @@ internal static class StandDemo
             axis = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(axis) : Vector3.UnitZ;
             var eye = self - (axis * 2.4f);
             return (new Vector3(eye.X, BoxingGame.RingSurfaceHeight + 1.9f, eye.Z), new Vector3(self.X, BoxingGame.RingSurfaceHeight + 0.3f, self.Z), Vector3.UnitY);
+        }
+
+        if (_overview)
+        {
+            // 二人の中間を、二人を結ぶ線に直角に、リングの中心に近い側から 2.6 m・高さ 1.55 m（ロープの上から）。足を使う試合（二人とも動く）が画面に収まる。
+            var mid = (game.Cpu.PelvisPosition + game.Player.PelvisPosition) * 0.5f;
+            var axis = game.Player.PelvisPosition - game.Cpu.PelvisPosition;
+            axis.Y = 0f;
+            axis = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(axis) : Vector3.UnitZ;
+            var side = new Vector3(-axis.Z, 0f, axis.X);
+            if (new Vector2(mid.X + side.X, mid.Z + side.Z).LengthSquared() > new Vector2(mid.X - side.X, mid.Z - side.Z).LengthSquared())
+            {
+                side = -side;
+            }
+
+            var eye = mid + (side * 2.6f);
+            return (new Vector3(eye.X, BoxingGame.RingSurfaceHeight + 1.55f, eye.Z), new Vector3(mid.X, BoxingGame.RingSurfaceHeight + 0.65f, mid.Z), Vector3.UnitY);
         }
 
         if (_followSide)

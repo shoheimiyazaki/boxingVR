@@ -52,7 +52,7 @@ public sealed partial class Fighter
     /// 層を 1 歩進める（<c>DriveBody</c> の頭）。立っている間（<see cref="FighterState.Standing"/>）だけ駆動を持ち、倒れたら今まで通りの内蔵サーボに戻す。
     /// 層が無い設定では何もしない。
     /// </summary>
-    private void RunLocomotionLayer(float dt)
+    private void RunLocomotionLayer(in FighterCommand command, float dt)
     {
         if (_tuning.Locomotion is not { } settings)
         {
@@ -70,7 +70,19 @@ public sealed partial class Fighter
         if (State == FighterState.Standing && !IsDead)
         {
             var layerStart = Aigis.Foundation.Voxels.StepProfile.Begin();
-            _locomotion.Run(this, dt, LocomotionGoal);
+            // 入力元の移動の指令を重心の速さの目標へ写す（<see cref="Locomotion.LocomotionTuning.CommandVelocityMax"/>）。位置も姿勢も書かない: 速さの目標から層が捕捉点の参照を動かし、足の運びが追う。
+            // 指令が 0 のあいだは目標を変えない（検査台などが LocomotionGoal に直接入れた速さの目標はそのまま働く。入力元が指令を出していれば、その指令が目標になる）。
+            var goal = LocomotionGoal;
+            if (settings.CommandVelocityMax > 0f)
+            {
+                var move = command.ClampedMove;
+                if (move.LengthSquared() > 0f)
+                {
+                    goal = goal with { Velocity = new Vector2(move.X, move.Z) * settings.CommandVelocityMax };
+                }
+            }
+
+            _locomotion.Run(this, dt, goal);
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.Locomotion, layerStart);
         }
         else

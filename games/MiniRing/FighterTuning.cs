@@ -1381,6 +1381,10 @@ public sealed record FighterTuning
             // 遊脚の着地点を運んでいるあいだ取り直す（上限 4 m/s。0.5 以上は同じ結果 = 上限には当たらない）。前へ 0.2・0.25・0.3 m/s が 0/3 → 3/3 立つ（champion の体・既定のリング。左右は 0.2〜0.3 が 6/6 立つまま、
             // 後ろは 1/4 → 2/4 でまちまち、0.35 m/s は全向き倒れたまま）。打ち合いの不意の転倒は種 1〜6 の 20 秒で 0 件のまま。LOWER_BODY_COMPONENTS_PLAN §5.7。
             StepReplanRate = 4f,
+            // 入力元の移動の指令（長さ 1 以下）→ 重心の速さの目標 = 指令 × 0.3 m/s（層が今歩ける前後左右の限界 0.2〜0.3 m/s で頭打ち。0.35 以上は全向きが倒れる）。
+            // ボット同士の 60 秒（champion 対 swarmer・champion 対 champion、種 1〜6）で、足を使う（動く距離 1 人 1 試合 約 7〜8 m、旧い一枚岩は 0.6〜0.9 m で拳が届かず当たり 0）。
+            // 上限 0.15 / 0.2 / 0.3 で打たれずに倒れる数は 14 / 20 / 20（12 人・試合 × 2 組）で、速さにはほぼ依らない（原因は踏み出しの失敗: docs/plans/SUPPORT_PAIR_PLAN.md B7 の準備）。
+            CommandVelocityMax = 0.3f,
             WarmStartDistribution = true,
         },
         DownBearingShare = 0.3f,
