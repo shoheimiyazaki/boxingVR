@@ -47,6 +47,46 @@ public sealed class MultiLegStandTests
         Assert.IsLessThan(0.02f, outcome.GhostShare, "外から足す力が要る");
     }
 
+    /// <summary>全身の各体へ同じ速さの変化 <paramref name="dv"/> [m/s]（重心の速さの変化がその値: standbench の押しと同じ）を足した後、<paramref name="seconds"/> 秒立っているか。</summary>
+    private static bool SurvivesUniformPush(Vector3 dv, float seconds = 4f)
+    {
+        Aigis.Physics.PhysicsWorld.DefaultVelocityIterationCount = VelocityIterations;
+        using var game = new BoxingGame(Hexapod(), 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        const float Dt = 1f / 240f;
+        for (var i = 0; i < (int)((2f + seconds) / Dt); i++)
+        {
+            if (i == (int)(2f / Dt))
+            {
+                foreach (var id in cpu.AllParts.Where(cpu.Owns))
+                {
+                    game.World.ApplyLinearImpulse(id, dv * game.World.GetMass(id));
+                }
+            }
+
+            game.Step(default, Dt);
+            if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// 全身の速さを 0.03 m/s 変える押し（前・後ろ・+X）には耐える（-X は 0.03 でも倒れる: 左右が非対称な不安定。DEBT）。耐えられる限界はここまでで低い（0.05〜0.2 m/s は向きによって倒れる。向きごとに耐えたり倒れたりするので、限界というより不安定の縁）:
+    /// 骨盤の傾きの保持が無く、踏み出しも無いため（docs/plans/GAIT_SPIKE.md §13.4）。
+    /// </summary>
+    [TestMethod]
+    public void TheHexapodSurvivesATinyWholeBodyPush()
+    {
+        foreach (var dv in new[] { new Vector3(0f, 0f, 0.03f), new Vector3(0f, 0f, -0.03f), new Vector3(0.03f, 0f, 0f) })
+        {
+            Assert.IsTrue(SurvivesUniformPush(dv), $"全身 {dv} m/s の押しで倒れた");
+        }
+    }
+
     [TestMethod]
     public void TheBipedPathIsUnchangedByTheMultiLegProfile()
     {
