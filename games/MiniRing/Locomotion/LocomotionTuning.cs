@@ -158,15 +158,6 @@ public sealed record LocomotionTuning
     public bool WarmStartDistribution { get; init; }
 
     /// <summary>
-    /// 立脚の配り（<see cref="StanceSplit"/>）に、脚の関節のトルクの上限を条件として入れる（<see cref="LegLimitRows"/>: 足の点の力が股・膝・足首に作るトルクが
-    /// 体の強さ <see cref="Fighter.GetLegTorqueLimits"/> を超えない）。出せない力は初めから配らない。上限を超える分は、配りの最小二乗で減らす（重い重みの行。<see cref="WrenchDistribution"/>）ので、
-    /// 足りない分は床の合力が欲しい値に届かず、体が傾く（倒れ始める）という結果になる。
-    /// 関節の道（<see cref="FootDriveKind.Joint"/>）だけに意味がある: 対の道は床の力が骨盤と足の間の体の中の力で、脚の関節を通らず、足ごとの配りが自分の上限の行を持つ。
-    /// 偽（既定）なら上限を入れない（関節の道は <see cref="JointLimitScale"/> で後から切る）。部品を積んだ制御（Components）だけが読む。
-    /// </summary>
-    public bool SplitJointLimits { get; init; }
-
-    /// <summary>
     /// 遊脚の着地点を、運んでいるあいだ取り直す速さの上限 [m/s]（0 = 踏み出しの始めに 1 回だけ決める）。遊脚の 0.25 秒のあいだに重心は動き、始めに決めた着地点の予測（<see cref="Dcm.TouchdownCapture"/>）は
     /// 外れる（前へ 0.25 m/s: 捕捉誤差が踏み出しの始めの +16 cm から、着地のころ −26 cm へ反転して先へ出すぎ、続く歩が追いつけず倒れる。LOWER_BODY_COMPONENTS_PLAN §5.7）。
     /// 残り時間での予測へ着地点を寄せる（経路は始点から着地点への最小躍度の曲線なので、着地点を動かすと足首の目標が飛ぶ。1 ステップに動かす量をこの速さで抑える）。
@@ -180,6 +171,15 @@ public sealed record LocomotionTuning
     /// 体重の置き場・向きの目標（<see cref="LocomotionGoal.WeightShift"/>・<see cref="LocomotionGoal.Yaw"/>）は <see cref="Fighter.LocomotionGoal"/> のまま。部品を積んだ制御（Components）が読む。
     /// </summary>
     public float CommandVelocityMax { get; init; }
+
+    /// <summary>
+    /// 立脚の配り（<see cref="StanceSplit"/>）に、脚の関節のトルクの上限を条件として入れる（<see cref="LegLimitRows"/>: 足の点の力が股・膝・足首に作るトルクが
+    /// 体の強さ <see cref="Fighter.GetLegTorqueLimits"/> を超えない）。出せない力は初めから配らない。上限を超える分は、配りの最小二乗で減らす（重い重みの行。<see cref="WrenchDistribution"/>）ので、
+    /// 足りない分は床の合力が欲しい値に届かず、体が傾く（倒れ始める）という結果になる。
+    /// 関節の道（<see cref="FootDriveKind.Joint"/>）だけに意味がある: 対の道は床の力が骨盤と足の間の体の中の力で、脚の関節を通らず、足ごとの配りが自分の上限の行を持つ。
+    /// 真（既定）。偽なら上限を入れない（関節の道は <see cref="JointLimitScale"/> を 12 などに上げて後から切る古い道。比べ用）。部品を積んだ制御（Components）だけが読む。
+    /// </summary>
+    public bool SplitJointLimits { get; init; } = true;
 
     /// <summary>踏み出す足を運ぶ時間 [s]（人の 1 歩の遊脚期 0.3〜0.4 秒）。</summary>
     public float StepSeconds { get; init; } = 0.25f; // 測り（standbench の掃引）: 0.35 秒は後ろ 0.35〜0.43、0.25 秒＋軽い足＋短い外挿は 0.7、0.2 秒は悪化
@@ -240,11 +240,11 @@ public sealed record LocomotionTuning
     public bool JointLimitsFollowBody { get; init; } = true;
 
     /// <summary>
-    /// 関節の道が股・膝のトルクを切る上限の倍率（<see cref="JointLimitsFollowBody"/> のとき）。体の強さの上限（張り 1・無傷）に対して、関節の道が片足へ寄せるときに要る股・膝のトルクは
-    /// 2.15 倍・1.80 倍（関節の道は筋の上限を考えずに床の力のトルクを出している）なので、上限そのままだと張り 1 でも切れて結果が変わる。倍率 12 は、張りが 0.15 付近を切るまで切れない値
-    /// （対の道の「沈み始めは張り 0.1 付近」と同じ形: 要るトルクは上限の約 10%）。数値の選び方であって物理の値ではない（DEBT）。
+    /// 関節の道が股・膝のトルクを切る上限の倍率（<see cref="JointLimitsFollowBody"/> のとき）。1 = 体の強さの上限そのまま（物理の値）。
+    /// 立脚の配りが上限を条件に入れる（<see cref="SplitJointLimits"/> 真、既定）と、片足へ寄せるときに要るトルクの比は股 1.03・膝 0.99 で上限の中に収まり、1 で張り 1 の結果が変わらない。
+    /// 配りが上限を知らなかったとき（<see cref="SplitJointLimits"/> 偽）は、要るトルクが上限の 2.15 倍・1.80 倍で張り 1 でも切れたので、12 倍を掛けて切っていた（数値の選び方。2026-12-04 に外した）。
     /// </summary>
-    public float JointLimitScale { get; init; } = 12f;
+    public float JointLimitScale { get; init; } = 1f;
 
     /// <summary>踏み出す足を、捕捉点に近い足（偽）でなく、いま荷重の軽い足（真）にする。</summary>
     public bool StepLightFoot { get; init; } = true; // 測り: 近い足は 右 0.43、軽い足は 右 1.0 m/s（横の押しでは、近い足が押しの向きの荷重を受けて持ち上げられない）

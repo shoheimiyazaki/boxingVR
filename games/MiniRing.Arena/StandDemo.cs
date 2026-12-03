@@ -13,8 +13,8 @@ internal static class StandDemo
     /// 1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。Push は押す速さ [m/s]（null = <see cref="PushSpeed"/>）、
     /// ShiftFrom の時刻から重心と足裏の層へ体重の置き場 Shift を渡す（null = 渡さない）。Stack は部品を積んだ制御の筋書き。
     /// </summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null, (float Start, float Seconds, float From, float To)? ConcussionRamp = null, IReadOnlyList<(float At, float Seconds, float Left)>? Walks = null, float WalkSpeed = 0.35f, (string Red, string Blue)? Pair = null, int? Seed = null, bool Overview = false);
-    // Walks（左 +1 / 右 −1 の区間 [s]）と WalkSpeed [m/s] は Stack の場面でだけ働く（部品を積んだ層の重心の速さの目標。Stack が無い場面に付けても何も起きない）。
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null, (float Start, float Seconds, float From, float To)? ConcussionRamp = null, IReadOnlyList<(float At, float Seconds, float Left, float Forward)>? Walks = null, float WalkSpeed = 0.35f, (string Red, string Blue)? Pair = null, int? Seed = null, bool Overview = false);
+    // Walks（区間 [s] と、体の向き基準の左 +1 / 右 −1・前 +1 / 後ろ −1）と WalkSpeed [m/s] は Stack の場面でだけ働く（部品を積んだ層の重心の速さの目標。Stack が無い場面に付けても何も起きない）。
 
 
     /// <summary>
@@ -176,7 +176,7 @@ internal static class StandDemo
         return
         [
             new("対の道の打ち合い: 足を動かさず 20 秒（外の補助 0、体重の置き場 0.5）", FighterTuning.SupportPairFight, 20f, false, Bout: true, Stay: true, Gap: 1.1f, Phase: "打ち合い"),
-            new("対の道で左右へ歩く: 左へ 3 秒 → 止まる → 右へ 3 秒（外の補助 0）", walk, 14f, false, Stack: new StackScript(0f, 0f, Label: "歩く"), Walks: [(3f, 3f, 1f), (8f, 3f, -1f)], WalkSpeed: 0.25f, Gap: 1.3f), // 間合い 1.3 m: 3.0 m では帰りの右の歩きを止めた後に倒れる（Probe_WalkGap。間合いに単調には依らず、限界の近くで揺らぐ）
+            new("対の道で前後左右へ歩く: 前 → 後ろ → 左 → 右へ各 3 秒、そのたび止まって立つ（外の補助 0）", walk, 25f, false, Stack: new StackScript(0f, 0f, Label: "歩く"), Walks: [(3f, 3f, 0f, 1f), (8f, 3f, 0f, -1f), (13f, 3f, 1f, 0f), (18f, 3f, -1f, 0f)], WalkSpeed: 0.25f, Gap: 1.3f), // 間合い 1.3 m: 3.0 m では帰りの右の歩きを止めた後に倒れる（Probe_WalkGap。間合いに単調には依らず、限界の近くで揺らぐ）
         ];
     }
 
@@ -206,7 +206,8 @@ internal static class StandDemo
             var pushed = false;
             var fainted = false;
             var blown = 0;
-            var walkDirection = 0f;
+            var walkLeft = 0f;
+            var walkForward = 0f;
             _walkOrigin = game.Cpu.PelvisPosition;
             // 部品を積んだ制御の場面: 押す向きは、始めの骨盤の前向き・左向き。
             var forward = Vector3.Transform(Vector3.UnitZ, game.Cpu.World.GetState(game.Cpu.Parts.Pelvis).Orientation);
@@ -260,10 +261,11 @@ internal static class StandDemo
 
                     if (scene.Walks is { } walks)
                     {
-                        // 重心の速さの目標（体の向き基準、左 +1 / 右 -1）を、指令の区間のあいだだけ出す。
-                        var active = walks.Where(w => t >= w.At && t < w.At + w.Seconds).Select(w => (float?)w.Left).FirstOrDefault();
-                        walkDirection = active ?? 0f;
-                        var heading = leftDirection * walkDirection;
+                        // 重心の速さの目標（体の向き基準、左 +1 / 右 -1、前 +1 / 後ろ -1）を、指令の区間のあいだだけ出す。
+                        var active = walks.Where(w => t >= w.At && t < w.At + w.Seconds).Select(w => ((float Left, float Forward)?)(w.Left, w.Forward)).FirstOrDefault();
+                        walkLeft = active?.Left ?? 0f;
+                        walkForward = active?.Forward ?? 0f;
+                        var heading = (leftDirection * walkLeft) + (forward * walkForward);
                         cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(null, null, active is null ? null : new Vector2(heading.X, heading.Z) * scene.WalkSpeed);
                     }
 
@@ -304,7 +306,9 @@ internal static class StandDemo
                 if (scene.Walks is not null)
                 {
                     var steps = cpu.LocomotionLayer?.Components?.Steps ?? 0;
-                    phase = string.Create(CultureInfo.InvariantCulture, $"{(walkDirection > 0f ? "左へ歩く" : walkDirection < 0f ? "右へ歩く" : "立つ")}（重心の速さの指令 {(walkDirection == 0f ? 0f : scene.WalkSpeed):F2} m/s）  踏み出し {steps} 歩");
+                    var walking = walkLeft != 0f || walkForward != 0f;
+                    var name = walkForward > 0f ? "前へ歩く" : walkForward < 0f ? "後ろへ歩く" : walkLeft > 0f ? "左へ歩く" : walkLeft < 0f ? "右へ歩く" : "立つ";
+                    phase = string.Create(CultureInfo.InvariantCulture, $"{name}（重心の速さの指令 {(walking ? scene.WalkSpeed : 0f):F2} m/s）  踏み出し {steps} 歩");
                 }
 
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
@@ -459,11 +463,11 @@ internal static class StandDemo
     {
         if (Stage is not null && _walkView)
         {
-            // 左右へ歩く場面: 横から見ると歩く向きが視線の向きになるので、青の真後ろ（相手と反対側）から 3.6 m で撮る。
-            // 位置は動かさない（骨盤を追うと、横へ動いた量が見えない）。始めの位置の少し斜め後ろから、動く範囲の真ん中を見る。
+            // 前後左右へ歩く場面: 真横からだと前後が、真後ろからだと前後（視線の向き）が見えないので、斜め後ろ（相手と反対側・体の右側）から 3.4 m で撮る。
+            // 位置は動かさない（骨盤を追うと、動いた量が見えない）。始めの位置の斜め後ろから、動く範囲の真ん中を見る。
             var floor = BoxingGame.RingSurfaceHeight;
             var origin = _walkOrigin;
-            return (new Vector3(origin.X + 0.9f, floor + 1.0f, origin.Z + 3.4f), new Vector3(origin.X, floor + 0.85f, origin.Z), Vector3.UnitY);
+            return (new Vector3(origin.X + 2.4f, floor + 1.3f, origin.Z + 2.4f), new Vector3(origin.X, floor + 0.85f, origin.Z), Vector3.UnitY);
         }
 
         if (Stage is not null && !_followBehind)

@@ -79,10 +79,12 @@ internal static class StandBench
     {
         "monolith" => new Subject("monolith", FighterTuning.LocomotionStand, null),
         "supportpair" => new Subject("supportpair-s2", FighterTuning.SupportPairStand, null),
+        // 打ち合いの設定（踏み出しあり。歩きの動画・standmilestone と同じ体）。--set は層の値の上書き。
+        "supportpairfight" => new Subject("supportpair-fight", FighterTuning.SupportPairFight with { Locomotion = Override(FighterTuning.SupportPairFight.Locomotion!, overrides) }, null),
         "stack" => new Subject($"stack-{drive.ToString().ToLowerInvariant()}",
             StackBody(drive) with { Locomotion = Override(Stack(drive, overrides), ["StepTriggerDeficit=0"]) }, // 踏み出しを切った変種（--set で踏み出しの値を渡しても切る）
             StackBody(drive) with { Locomotion = Override(Stack(drive, overrides), overrides.Any(o => o.StartsWith("StepTriggerDeficit", StringComparison.Ordinal)) ? [] : [$"StepTriggerDeficit={StepDeficit.ToString(CultureInfo.InvariantCulture)}"]) }),
-        _ => throw new ArgumentException($"--tuning は monolith・stack・supportpair（{name}）。"),
+        _ => throw new ArgumentException($"--tuning は monolith・stack・supportpair・supportpairfight（{name}）。"),
     };
 
     private static BoxingGame NewGame(FighterTuning tuning, RingLayout? ring)

@@ -327,11 +327,12 @@ public sealed class ComponentStandProbe
         var gaps = (Environment.GetEnvironmentVariable("WALKD_GAPS") ?? "-").Split(',');
         var seconds = float.Parse(Environment.GetEnvironmentVariable("WALKD_SECONDS") ?? "10", CultureInfo.InvariantCulture);
         var tuning = FighterTuning.SupportPairFight with { Locomotion = WithOverrides(FighterTuning.SupportPairFight.Locomotion!, Environment.GetEnvironmentVariable("WALKD_SET")) };
-        var jobs = (from d in dirs from s in speeds from g in gaps select (d, s, g)).ToArray();
+        var seeds = (Environment.GetEnvironmentVariable("WALKD_SEEDS") ?? "1").Split(',').Select(int.Parse).ToArray();
+        var jobs = (from d in dirs from s in speeds from g in gaps from e in seeds select (d, s, g, e)).ToArray();
         var lines = new string[jobs.Length];
         Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = 3 }, k =>
         {
-            var (dir, speed, gap) = jobs[k];
+            var (dir, speed, gap, seed) = jobs[k];
             var style = MiniRing.Bots.BotCatalog.Style("champion");
             var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard(), PlayerBody: style.Build, PlayerFace: style.Face);
             if (gap != "-")
@@ -339,7 +340,7 @@ public sealed class ComponentStandProbe
                 corners = corners with { Ring = RingLayout.Boxing with { StartGap = float.Parse(gap, CultureInfo.InvariantCulture), FromCorners = false } };
             }
 
-            using var game = new BoxingGame(tuning, 1, corners);
+            using var game = new BoxingGame(tuning, seed, corners);
             var cpu = game.Cpu;
             var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
             forward.Y = 0f;
@@ -364,7 +365,7 @@ public sealed class ComponentStandProbe
                 walked = Vector3.Dot(cpu.PelvisPosition - start, direction) * 100f;
             }
 
-            lines[k] = FormattableString.Invariant($"{dir} {speed:0.00} 間合い {gap}: {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")} 歩 {walked:0}cm");
+            lines[k] = FormattableString.Invariant($"{dir} {speed:0.00} 間合い {gap} 種 {seed}: {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")} 歩 {walked:0}cm");
         });
         Console.WriteLine("WALKD [" + (Environment.GetEnvironmentVariable("WALKD_SET") ?? "既定") + "]\n" + string.Join("\n", lines));
     }

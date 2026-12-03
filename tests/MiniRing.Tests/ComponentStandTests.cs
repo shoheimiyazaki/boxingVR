@@ -307,7 +307,7 @@ public sealed class ComponentStandTests
         }
 
         var rows = Stack with { JointLimitScale = 1f, SplitJointLimits = true };
-        var without = Use(Stack with { JointLimitScale = 1f }, out var withoutDown);
+        var without = Use(Stack with { JointLimitScale = 1f, SplitJointLimits = false }, out var withoutDown);
         var with = Use(rows, out var withDown);
         Console.WriteLine($"片足へ寄せる 8 秒、上限の倍率 1: 行なし 股 {without[0]:0.00} 膝 {without[1]:0.00}（downAt {withoutDown}）、行あり 股 {with[0]:0.00} 膝 {with[1]:0.00}（downAt {withDown}）");
         Assert.IsTrue(float.IsNaN(withDown), "張り 1 の片足寄せは立ち続ける");
@@ -387,6 +387,8 @@ public sealed class ComponentStandTests
         var fight = FighterTuning.SupportPairFight;
         var off = fight with { Locomotion = fight.Locomotion! with { SettledOffsetWalkSpeed = 0f } };
         Assert.AreEqual(Still(off), Still(fight), "止まっていれば、参照の寄せ方は変わらない（有効にしても同じ）");
+        var noReplan = fight with { Locomotion = fight.Locomotion! with { StepReplanRate = 0f, StepLandShare = 0.2f } };
+        Assert.AreEqual(Still(noReplan), Still(fight), "止まっていれば踏み出さないので、着地点の取り直し・外挿の割合は結果を変えない");
         foreach (var sign in new[] { 1f, -1f })
         {
             var moved = Walked(fight, sign, out var stood);
