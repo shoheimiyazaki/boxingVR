@@ -9,6 +9,7 @@ PNG・動画が「できた」ことは正しさの証明ではない。中身�
 
 1. **撮る**（短く。必要な場面だけ）。Arena は `dotnet run --project games/MiniRing.Arena -c Release -- <コマンド>`。
    - 試合: `video --red <A> --blue <B> --seconds 20 --out docs/video/<名前>.mp4`（キャラは `--red-char`、K.O. まで `--until-ko yes`）
+   - 立つ・歩く・足の運び（体の釣り合い）: `video --stage balance --red <A> --blue <B> --seconds 8 --out media_tmp/stage/<名前>.mp4`（ロープ・ポストの無い床・10 cm / 50 cm の目盛り・全身を真横から撮るカメラ。足の滑りと歩幅を目盛りで読む）
    - 技・型: `kickvideo`・`imitate --weapon staff --only tsuki`・`guardlab --video`・`intentvideo --script <台本>`（引数は docs/TOOLS.md）
    - 撮る前に、相手の技表・カウンターの有無など「撮りたい場面が本当に起きる設定か」を確かめる（受け手が既定の技表のまま撮られていた失敗がある）。
 2. **1 枚にする**: `py -3 tools/sheet.py docs/video/<名前>.mp4 --count 12`（全体）→ 気になる所を `--from 4 --to 6 --count 8` で細かく。打撃の瞬間は `*.events.json` の時刻を `--times` に渡す。

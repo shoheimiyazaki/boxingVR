@@ -15,12 +15,17 @@ internal static class StateDumpCommand
 {
     private const float Dt = 1f / 240f;
 
-    public static readonly string[] OptionNames = ["scene", "red", "blue", "seed", "seconds", "replay", "every", "full-from", "full-to", "out"];
+    public static readonly string[] OptionNames = ["scene", "red", "blue", "seed", "seconds", "replay", "every", "full-from", "full-to", "out", BalanceStage.OptionName];
 
     public static int Run(Options o)
     {
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "bout");
+        if (BalanceStage.Layout(o) is not null && scene != "bout")
+        {
+            throw new ArgumentException($"--stage balance は bout の場面だけに使えます（{scene} は記録・perf と同じ試合の場を作る）。");
+        }
+
         var seed = o.Int("seed", 1);
         var seconds = o.Float("seconds", scene == "replay" ? float.MaxValue : 10f, min: 0.01f);
         var every = o.Int("every", 1, min: 1);
@@ -66,7 +71,7 @@ internal static class StateDumpCommand
         {
             var red = BotCatalog.Style(o.Get("red") ?? "champion");
             var corners = BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red };
-            return new BoxingGame(seed: seed, corners: corners.StartingAtCorners());
+            return new BoxingGame(seed: seed, corners: BalanceStage.Apply(corners.StartingAtCorners(), o));
         }
 
         return scene is "fist" or "katana" or "vfc2" or "royale"

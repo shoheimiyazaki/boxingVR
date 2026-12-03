@@ -20,13 +20,18 @@ internal static class MotionCommand
     public static readonly string[] OptionNames =
     [
         "scene", "style", "weapon", "form", "kick", "body", "victim", "rear", "opponent", "aim", "hand", "red", "blue", "red-char", "blue-char",
-        "gap", "who", "seed", "seconds", "replay", "char", "tune", "from", "to", "hit", "out", "card", "audit-cards", "every",
+        "gap", "who", "seed", "seconds", "replay", "char", "tune", "from", "to", "hit", "out", "card", "audit-cards", "every", BalanceStage.OptionName,
     ];
 
     public static int Run(Options o, bool audit)
     {
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "jab");
+        if (BalanceStage.Layout(o) is not null && scene is not ("jab" or "punch" or "bout"))
+        {
+            throw new ArgumentException($"--stage balance は jab・bout の場面だけに使えます（{scene} は自分の場を作る）。");
+        }
+
         var seed = o.Int("seed", 1);
         var trace = scene switch
         {
@@ -193,7 +198,7 @@ internal static class MotionCommand
             }
         }
 
-        using var game = new BoxingGame(seed: seed, corners: corners);
+        using var game = new BoxingGame(seed: seed, corners: BalanceStage.Apply(corners, o));
         var asBlue = o.Get("who") == "blue";
         var me = asBlue ? game.Cpu : game.Player;
         var trace = new MotionTrace(label, me == game.Player ? "red" : "blue", seed, me.LegLength, me.ArmReach, o.Int("every", 2, min: 1));
