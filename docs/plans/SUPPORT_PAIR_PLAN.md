@@ -395,4 +395,4 @@ balance の前後（`--scene stand --tuning SupportPairStand --seconds 8`、区�
 - 左右が弱いのは未調査（足の幅の方向は足裏の圧力中心の範囲が狭い。対の道は縁の余裕 0・肢の股のトルクの上限の行が効いている疑い）。
 - 設定は `CaptureRate` 8・縁の余裕 0・基準 足裏の中心（`SettledOffsetShare` 0）・`LegSelfWeight` 1。`SupportPairProbe.Stack_Table` の変種（胸だけへの押し）で選んだ。胸だけを押すと体幹が先に振られるので、全身の押し（standbench）とは順位が違う（胸の押しでは対が左右も強く見えた）。全身の押しで選び直すと左右が伸びる余地がある。
 - **前の押しの限界について**（統括の問い）: 旧い対（`SupportPairStand`）の前は「0.32 以上」（探索の上限）のままで、下がったのは別の数字（マージ前の「後ろ」0.12 → 0.25 は上がった）。取り込みの記録の前の押しは 0.32 → 0.32、`standbench` の旧い対の前は 0.50。
-- 試験: `Stack_PairDriveHoldsPushesTheJointDriveCannot`（胸だけへの押しで、対は 3 方向 0.3 で立つ・関節は横 0.4 で倒れる。全身の押しでは左右は関節の道が強い点に注意）。動画: `standcompare --stage balance`。
+- 試験: `Stack_PairDriveHoldsChestPushes`（胸だけへの押しで、対は 3 方向 0.3 で立つ・関節は横 0.4 で倒れる。全身の押しでは左右は関節の道が強い点に注意）。動画: `standcompare --stage balance`。

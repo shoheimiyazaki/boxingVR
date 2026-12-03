@@ -273,7 +273,7 @@ internal static class StandDemo
 
     /// <summary>
     /// 足の駆動の見比べ（<c>standcompare</c>、docs/plans/SUPPORT_PAIR_PLAN.md B2）: 部品を積んだ制御（足首の戦略、踏み出し無し）で、足の駆動だけを関節の道と対の道に変えて、同じ押しを順に。
-    /// 押しは重心の速さの変化 [m/s]（全身の質量 × 速さ）。各道の設定は測って選んだもの（試験の Stack_PairDriveHoldsPushesTheJointDriveCannot と同じ）。
+    /// 押しは standbench と同じ（全身の各体へ同じ Δv = 重心の速さの変化 [m/s]）。限界は standbench の表（関節: 前 0.31・後 0.37・左 0.45、対: 前 0.45・後 0.52・左 0.38）の間に取り、片方だけが立つ押しを順に見る。
     /// </summary>
     public static IReadOnlyList<Scene> CompareScenes()
     {
@@ -284,9 +284,9 @@ internal static class StandDemo
         var scenes = new List<Scene>();
         foreach (var (kind, tuning) in new[] { ("関節の道", jointTuning), ("対の道", pairTuning) })
         {
-            foreach (var (name, forward, left) in new[] { ("後ろ", -0.3f, 0f), ("横（左）", 0f, 0.3f), ("前", 0.3f, 0f) })
+            foreach (var (name, forward, left) in new[] { ("前", 0.40f, 0f), ("後ろ", -0.45f, 0f), ("横（左）", 0f, 0.42f) })
             {
-                var label = string.Create(CultureInfo.InvariantCulture, $"{kind}: {name}へ 重心 Δv {Math.Abs(forward + left):F1} m/s");
+                var label = string.Create(CultureInfo.InvariantCulture, $"{kind}: {name}へ 重心 Δv {Math.Abs(forward + left):F2} m/s");
                 scenes.Add(new Scene(label, tuning, 6f, false, Stack: new StackScript(forward, left, Label: label, Uniform: true)));
             }
 

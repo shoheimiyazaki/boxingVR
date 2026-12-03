@@ -292,12 +292,12 @@ public sealed class SupportPairTests
     }
 
     /// <summary>
-    /// 部品の積み重ね（StandController）の足の駆動を対の道（FootDriveKind.Pair）にすると、関節の道より大きな押しに耐える（押しは総質量 × 速さ = 重心の Δv）。
-    /// 測った限界（止まった立ちの 10 秒、踏み出し無し）: 対 0.30 / 0.30 / 0.35 / 0.40（前・後・左・右）、関節 0.20 / 0.20 / 0.25 / 0.25。
-    /// 対の道が支えを骨盤へ直に渡し、脚の関節が体重を運ばない分、足裏の圧力中心の範囲まで使えるため。限界の際は結果が割れるので、対は限界より下（0.30）、関節は限界より十分上（0.40）で比べる。
+    /// 部品の積み重ね（StandController）の足の駆動を対の道（FootDriveKind.Pair）にすると、胸だけへの押し（総質量 × 速さの力積を胸へ。体幹が先に振られる）に、関節の道より強い（止まった立ちの 10 秒、踏み出し無し）:
+    /// 対 0.30 / 0.30 / 0.35 / 0.40（前・後・左・右）、関節 0.20 / 0.20 / 0.25 / 0.25。全身へ同じ Δv を足す standbench では前後だけが対の道の勝ちで左右は関節の道が強い（docs/plans/SUPPORT_PAIR_PLAN.md B2）ので、この試験が守るのは「胸への押しで対が立つ」ことだけ。
+    /// 限界の際は結果が割れるので、対は限界より下（0.30）、関節は限界より十分上（0.40）で比べる。
     /// </summary>
     [TestMethod]
-    public void Stack_PairDriveHoldsPushesTheJointDriveCannot()
+    public void Stack_PairDriveHoldsChestPushes()
     {
         bool Stands(FootDriveKind kind, Vector2 push)
         {
