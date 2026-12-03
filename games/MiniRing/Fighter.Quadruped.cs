@@ -506,13 +506,15 @@ public sealed partial class Fighter
 
     private void TuneRearLegs(float scale)
     {
+        // 重心と足裏の層が脚のトルクを全部持つ間は、内蔵サーボのバネを切る（前の脚の <c>SetJointLegStrength</c> と同じ）。
+        var silenced = LocomotionSilencesLegs;
         foreach (var leg in _rearLegs)
         {
             var strength = _tuning.TorqueScale * MathF.Max(0.01f, scale * RearLegStrength(leg));
-            SetAngularStrength(leg.HipServo, _tuning.LegServoHz, _tuning.HipMaxTorque * strength, LegServoSpeed);
-            SetTwistStrength(leg.KneeServo, _tuning.LegServoHz, _tuning.KneeMaxTorque * strength);
-            SetTwistStrength(leg.AnkleServo, _tuning.LegServoHz, _tuning.AnkleMaxTorque * strength);
-            SetTwistStrength(leg.ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * strength);
+            SetAngularStrength(leg.HipServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.HipMaxTorque * strength, LegServoSpeed);
+            SetTwistStrength(leg.KneeServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.KneeMaxTorque * strength);
+            SetTwistStrength(leg.AnkleServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.AnkleMaxTorque * strength);
+            SetTwistStrength(leg.ToeServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.ToeMaxTorque * strength);
         }
     }
 }

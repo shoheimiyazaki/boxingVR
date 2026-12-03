@@ -59,8 +59,9 @@ public sealed partial class Fighter
             return;
         }
 
-        // 層は 2 脚の人型の体だけ（脚の数の違う体・四足は対象外: docs/DEBT.md「立つ・歩くが 2 つのモデル」。計画 §5）。
-        if (_legParts.Length != 2 || _rearLegs.Length != 0)
+        // 一枚岩の層は 2 脚の人型の体だけ（docs/DEBT.md「立つ・歩くが 2 つのモデル」。計画 §5）。部品を積んだ制御（Components）は脚の数を問わない（四足・六足・八足。
+        // docs/plans/GAIT_SPIKE.md §13）。
+        if (_legParts.Length != 2 || (_rearLegs.Length != 0 && !settings.Components))
         {
             return;
         }

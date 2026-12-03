@@ -296,6 +296,24 @@ internal static class StandDemo
         return scenes;
     }
 
+    /// <summary>
+    /// 六足を部品を積んだ立つ制御で立たせる場面（<c>standhexa</c>、docs/plans/GAIT_SPIKE.md §13）: 立つ → 前へ押される。外から足す力なし。
+    /// 反復 16 が要る（呼ぶ側が <c>PhysicsWorld.DefaultVelocityIterationCount</c> を設定する）。
+    /// </summary>
+    public static IReadOnlyList<Scene> HexapodScenes()
+    {
+        var hexapod = FighterTuning.LocomotionStand with
+        {
+            Build = Characters.CharacterRoster.Get("galva").Build with { ExtraLegPairs = 1 },
+            Locomotion = new MiniRing.Locomotion.LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f }.ForMultiLeg(),
+        };
+        return
+        [
+            new("六足: 立つ（外から足す力なし）", hexapod, 6f, false, Stack: new StackScript(0f, 0f)),
+            new("六足: 前へ 0.3 m/s の押し（胸の速さ）", hexapod, 7f, false, Stack: new StackScript(0.3f, 0f, Label: "前へ 胸に 0.3 m/s の押し")),
+        ];
+    }
+
     /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>
     private static bool _followSide;
 

@@ -94,7 +94,7 @@ public static class FootSole
         var reading = Summarize(contacts, [heel, toe], dt, weight, forward, left);
 
         // 足裏の最も低い点（箱の角）の高さ。
-        var points = SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation);
+        var points = SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation, fighter.Build.FourLegged);
         var lowest = float.MaxValue;
         foreach (var p in points)
         {
