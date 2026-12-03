@@ -16,7 +16,7 @@ internal static class StandDemo
     /// 部品を積んだ立つ制御（<see cref="MiniRing.Locomotion.StandController"/>）の場面の筋書き: 胸への押し（体の向きを基準に、前 <paramref name="Forward"/>・左 <paramref name="Left"/> [m/s]。0 なら押さない）を
     /// <see cref="StackPushAt"/> 秒に 1 回、<paramref name="Shift"/> が真なら体重の置き場を <see cref="StackShiftAt"/> 秒から片足（0.1）へ。
     /// </summary>
-    internal sealed record StackScript(float Forward, float Left, bool Shift = false, string? Label = null);
+    internal sealed record StackScript(float Forward, float Left, bool Shift = false, string? Label = null, bool Uniform = false, float ShiftTarget = 0.1f);
 
     private const float StackPushAt = 3f;
     private const float StackShiftAt = 3f;
@@ -163,13 +163,29 @@ internal static class StandDemo
                 {
                     if (!pushed && t >= StackPushAt && (stack.Forward != 0f || stack.Left != 0f))
                     {
-                        game.World.ApplyLinearImpulse(cpu.Parts.Chest, ((forward * stack.Forward) + (leftDirection * stack.Left)) * game.World.GetMass(cpu.Parts.Chest)); // 胸の速さの変化 [m/s]（試験の押しと同じ。全身の質量を掛けると約 5 倍強い）
+                        var velocity = (forward * stack.Forward) + (leftDirection * stack.Left);
+                        if (stack.Uniform)
+                        {
+                            // 全身の各体へ同じ速さの変化（重心の速さの変化がちょうどその値になる。standbench の押しと同じ）。
+                            foreach (var id in cpu.AllParts)
+                            {
+                                if (cpu.Owns(id))
+                                {
+                                    game.World.ApplyLinearImpulse(id, velocity * game.World.GetMass(id));
+                                }
+                            }
+                        }
+                        else
+                        {
+                            game.World.ApplyLinearImpulse(cpu.Parts.Chest, velocity * game.World.GetMass(cpu.Parts.Chest)); // 胸の速さの変化 [m/s]（試験の押しと同じ。全身の質量を掛けると約 5 倍強い）
+                        }
+
                         pushed = true;
                     }
 
                     if (stack.Shift)
                     {
-                        cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(t < StackShiftAt ? null : 0.5f - (0.4f * Math.Clamp((t - StackShiftAt) / 0.5f, 0f, 1f)));
+                        cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(t < StackShiftAt ? null : 0.5f - ((0.5f - stack.ShiftTarget) * Math.Clamp((t - StackShiftAt) / 0.5f, 0f, 1f)));
                     }
                 }
 
@@ -207,6 +223,14 @@ internal static class StandDemo
     /// 部品を積んだ立つ制御の見比べ（<c>standstack</c>）: 立つ → 押される・体重を片足へ。全部、外から足す力なし（足裏の力と関節のトルクだけ）。押しは胸の速さの変化 [m/s]
     /// （重心の速さの変化は約 1/5）。足首の戦略で立ち直る 0.8、踏み出しで立ち直る 1.2（後ろへ）、踏み出しても倒れる 1.6（限界）、旧い一枚岩の層との比べ。
     /// </summary>
+    /// <summary>standbench の動画の場面（同じ全身 Δv の押しの限界と、その 1.3 倍）を作る。</summary>
+    internal static Scene PushScene(string title, FighterTuning tuning, float forward, float left, float seconds = 7f) =>
+        new(title, tuning, seconds, false, Stack: new StackScript(forward, left, Label: string.Create(CultureInfo.InvariantCulture, $"重心の速さ Δv {MathF.Sqrt((forward * forward) + (left * left)):0.00} m/s の押し"), Uniform: true));
+
+    /// <summary>standbench の動画の、片足へ寄せる場面。</summary>
+    internal static Scene ShiftScene(string title, FighterTuning tuning, float seconds = 10f) =>
+        new(title, tuning, seconds, false, Stack: new StackScript(0f, 0f, Shift: true, ShiftTarget: 0f));
+
     public static IReadOnlyList<Scene> StackScenes()
     {
         var stack = new MiniRing.Locomotion.LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f };
