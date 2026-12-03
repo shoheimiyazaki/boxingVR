@@ -168,6 +168,13 @@ public sealed record LocomotionTuning
     /// </summary>
     public float LegPostureBlendLoad { get; init; } = 0.1f;
 
+    /// <summary>
+    /// 歩く速さの指令がこの速さ [m/s] 以上のとき、捕捉点の参照を落ち着いた位置へ寄せる割合（<see cref="SettledOffsetShare"/>）を 0（足裏の中心）にする（0 = 無効 = 常に <see cref="SettledOffsetShare"/>）。
+    /// 割合 = <see cref="SettledOffsetShare"/> × max(0, 1 − 指令の速さ / この値) で、止まっていれば今まで通り、歩くほど足裏の中心へ連続に寄る（場合分けではない）。
+    /// 打ち合いは 0.5（0 は打たれていないのに倒れる）、左右の歩きは 0（0.5 は左が倒れる）が要る競合の仮説 H1（LOWER_BODY_COMPONENTS_PLAN §5.6）。
+    /// </summary>
+    public float SettledOffsetWalkSpeed { get; init; }
+
     /// <summary>重心の速さの目標（<see cref="LocomotionGoal.Velocity"/>）へ寄せる加速度の上限 [m/s²]（指令の速さを最小躍度でなく一定の加速度で滑らかにする。B5a）。</summary>
     public float WalkAcceleration { get; init; } = 1f;
 

@@ -280,6 +280,62 @@ public sealed class ComponentStandTests
         Assert.IsLessThan(8f, follows, "倒れる時刻");
     }
 
+    /// <summary>
+    /// 捕捉点の参照を足裏の中心へ寄せる割合が歩く速さの指令の大きさの連続な関数（<see cref="LocomotionTuning.SettledOffsetWalkSpeed"/>）であること:
+    /// 止まっているときは割合が変わらないので、有効にしても無効と全部の部位の位置が同じ。歩く指令（0.25 m/s）があると、打ち合いの設定（割合 0.5）のままでも左右へ歩いて立っている。
+    /// </summary>
+    [TestMethod]
+    public void TheWalkSpeedReferenceLeavesStillnessUnchangedAndLetsTheFightSettingWalkSideways()
+    {
+        static float Walked(FighterTuning tuning, float sign, out bool stood)
+        {
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            var cpu = game.Cpu;
+            var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            var left = Vector3.Cross(Vector3.UnitY, Vector3.Normalize(forward));
+            var start = Vector3.Zero;
+            stood = true;
+            for (var i = 0; i < 240 * 10; i++)
+            {
+                var t = (i + 1) * Dt;
+                var velocity = t is >= 3f and < 6f ? left * (sign * 0.25f) : Vector3.Zero;
+                cpu.LocomotionGoal = new LocomotionGoal(null, null, velocity == Vector3.Zero ? null : new Vector2(velocity.X, velocity.Z));
+                game.Step(default, Dt);
+                if (i == 240 * 3)
+                {
+                    start = cpu.PelvisPosition;
+                }
+
+                stood &= cpu.State == FighterState.Standing && cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight > 0.5f;
+            }
+
+            return Vector3.Dot(cpu.PelvisPosition - start, left) * sign;
+        }
+
+        string Still(FighterTuning tuning)
+        {
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            for (var i = 0; i < 240 * 5; i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            var p = game.Cpu.PelvisPosition;
+            return $"{p.X:R},{p.Y:R},{p.Z:R}";
+        }
+
+        var fight = FighterTuning.SupportPairFight;
+        var off = fight with { Locomotion = fight.Locomotion! with { SettledOffsetWalkSpeed = 0f } };
+        Assert.AreEqual(Still(off), Still(fight), "止まっていれば、参照の寄せ方は変わらない（有効にしても同じ）");
+        foreach (var sign in new[] { 1f, -1f })
+        {
+            var moved = Walked(fight, sign, out var stood);
+            Assert.IsTrue(stood, $"歩いて立っている（向き {sign}）");
+            Assert.IsGreaterThan(0.4f, moved, $"指令の向きへ動く（向き {sign}）");
+        }
+    }
+
     /// <summary>部品を積んだ制御の試合は決定的（CLAUDE.md §1.6）: 同じ設定・同じ入力なら全部の部位の位置が同じ。</summary>
     [TestMethod]
     public void TheComponentStackIsDeterministic()

@@ -13,7 +13,8 @@ internal static class StandDemo
     /// 1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。Push は押す速さ [m/s]（null = <see cref="PushSpeed"/>）、
     /// ShiftFrom の時刻から重心と足裏の層へ体重の置き場 Shift を渡す（null = 渡さない）。Stack は部品を積んだ制御の筋書き。
     /// </summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null, (float Start, float Seconds, float From, float To)? ConcussionRamp = null);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null, (float Start, float Seconds, float From, float To)? ConcussionRamp = null, IReadOnlyList<(float At, float Seconds, float Left)>? Walks = null, float WalkSpeed = 0.35f);
+    // Walks（左 +1 / 右 −1 の区間 [s]）と WalkSpeed [m/s] は Stack の場面でだけ働く（部品を積んだ層の重心の速さの目標。Stack が無い場面に付けても何も起きない）。
 
 
     /// <summary>
@@ -159,6 +160,20 @@ internal static class StandDemo
         new("対の道の打ち合い: 足を動かさず打ち合う（外の補助 0）。あごへ効く打撃で崩れる", FighterTuning.SupportPairFight, 24f, false, Bout: true, Stay: true, Gap: 1.1f, Blows: [(6f, 0.6f), (12f, 0.7f), (18f, 0.8f)], Phase: "打ち合い"),
     ];
 
+    /// <summary>
+    /// 節目の動画（<c>standmilestone</c>）: 対の道（部品を積んだ層 + 踏み出し、<see cref="FighterTuning.SupportPairFight"/>）で、(a) 足を動かさずに 20 秒打ち合う（倒れない）、(b) 左へ 3 秒・右へ 3 秒歩く。
+    /// 歩きは打ち合いと同じ設定で、速さの指令 0.25 m/s（歩く指令のあるときだけ参照が足裏の中心へ連続に寄る SettledOffsetWalkSpeed。standbench の左右の歩きが通る限界の近く。計画 §5.6）。
+    /// </summary>
+    public static IReadOnlyList<Scene> MilestoneScenes()
+    {
+        var walk = FighterTuning.SupportPairFight; // 打ち合いと同じ設定（歩く指令のあるときだけ、参照の寄せ方が足裏の中心へ連続に寄る: SettledOffsetWalkSpeed）
+        return
+        [
+            new("対の道の打ち合い: 足を動かさず 20 秒（外の補助 0、体重の置き場 0.5）", FighterTuning.SupportPairFight, 20f, false, Bout: true, Stay: true, Gap: 1.1f, Phase: "打ち合い"),
+            new("対の道で左右へ歩く: 左へ 3 秒 → 止まる → 右へ 3 秒（外の補助 0）", walk, 14f, false, Stack: new StackScript(0f, 0f, Label: "歩く"), Walks: [(3f, 3f, 1f), (8f, 3f, -1f)], WalkSpeed: 0.25f, Gap: 1.3f), // 間合い 1.3 m: 3.0 m では帰りの右の歩きを止めた後に倒れる（Probe_WalkGap。間合いに単調には依らず、限界の近くで揺らぐ）
+        ];
+    }
+
     private static FighterTuning Mix(float s) => FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 1f - s, JointGravityTorqueShare = s };
 
     /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
@@ -169,6 +184,7 @@ internal static class StandDemo
         {
             _followSide = scene.Sequence;
             _followBehind = scene.ShiftFrom is not null;
+            _walkView = scene.Walks is not null;
             var script = new Script { Walk = !scene.Faint && scene.Stack is null && scene.ShiftFrom is null, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
             var corners = scene.Stack is not null
                 ? new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) // 試験（ComponentStandTests）と同じ構えて立つだけの入力
@@ -183,6 +199,8 @@ internal static class StandDemo
             var pushed = false;
             var fainted = false;
             var blown = 0;
+            var walkDirection = 0f;
+            _walkOrigin = game.Cpu.PelvisPosition;
             // 部品を積んだ制御の場面: 押す向きは、始めの骨盤の前向き・左向き。
             var forward = Vector3.Transform(Vector3.UnitZ, game.Cpu.World.GetState(game.Cpu.Parts.Pelvis).Orientation);
             forward.Y = 0f;
@@ -233,6 +251,15 @@ internal static class StandDemo
                         pushed = true;
                     }
 
+                    if (scene.Walks is { } walks)
+                    {
+                        // 重心の速さの目標（体の向き基準、左 +1 / 右 -1）を、指令の区間のあいだだけ出す。
+                        var active = walks.Where(w => t >= w.At && t < w.At + w.Seconds).Select(w => (float?)w.Left).FirstOrDefault();
+                        walkDirection = active ?? 0f;
+                        var heading = leftDirection * walkDirection;
+                        cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(null, null, active is null ? null : new Vector2(heading.X, heading.Z) * scene.WalkSpeed);
+                    }
+
                     if (stack.Shift)
                     {
                         cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(t < StackShiftAt ? null : 0.5f - ((0.5f - stack.ShiftTarget) * Math.Clamp((t - StackShiftAt) / 0.5f, 0f, 1f)));
@@ -264,6 +291,12 @@ internal static class StandDemo
                 if (scene.Phase is { } label)
                 {
                     phase = string.Create(CultureInfo.InvariantCulture, $"{label}  意識 {cpu.Consciousness:F2}  張り {cpu.Tone:F2}");
+                }
+
+                if (scene.Walks is not null)
+                {
+                    var steps = cpu.LocomotionLayer?.Components?.Steps ?? 0;
+                    phase = string.Create(CultureInfo.InvariantCulture, $"{(walkDirection > 0f ? "左へ歩く" : walkDirection < 0f ? "右へ歩く" : "立つ")}（重心の速さの指令 {(walkDirection == 0f ? 0f : scene.WalkSpeed):F2} m/s）  踏み出し {steps} 歩");
                 }
 
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
@@ -393,6 +426,8 @@ internal static class StandDemo
 
     /// <summary>体重移動の場面を撮っている間は真、カメラが青の真後ろ（相手と反対側）の高い所から、左右の足と荷重の移りを見る（横からはロープが足を隠して、どちらの足が出ているか分からない）。</summary>
     private static bool _followBehind;
+    private static bool _walkView;
+    private static Vector3 _walkOrigin;
 
     /// <summary>
     /// 釣り合いの舞台（<c>--stage balance</c>、<see cref="BalanceStage"/>）で撮るときの場（null = 今まで通りのリング）。コマンドが 1 度だけ設定する。
@@ -411,6 +446,15 @@ internal static class StandDemo
     /// <summary>カメラ: 動かす体（青）の骨盤を、真横（X 軸の側）から（釣り合いの舞台では <see cref="StageCamera"/>）。</summary>
     public static (Vector3 Eye, Vector3 Look, Vector3 Up) Camera(BoxingGame game)
     {
+        if (Stage is not null && _walkView)
+        {
+            // 左右へ歩く場面: 横から見ると歩く向きが視線の向きになるので、青の真後ろ（相手と反対側）から 3.6 m で撮る。
+            // 位置は動かさない（骨盤を追うと、横へ動いた量が見えない）。始めの位置の少し斜め後ろから、動く範囲の真ん中を見る。
+            var floor = BoxingGame.RingSurfaceHeight;
+            var origin = _walkOrigin;
+            return (new Vector3(origin.X + 0.9f, floor + 1.0f, origin.Z + 3.4f), new Vector3(origin.X, floor + 0.85f, origin.Z), Vector3.UnitY);
+        }
+
         if (Stage is not null && !_followBehind)
         {
             return StageCamera(game);
