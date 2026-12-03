@@ -569,3 +569,19 @@ balance の前後（`--scene stand --tuning SupportPairStand --seconds 8`、区�
 ### 速さを縮めた（2026-12-04、統括の許可: `StanceSplit` に触ってよい）
 - 追加は +0.36 → **+0.115 ms/体・歩**（tower32、`standpair`）。目標 0.3 以下。前の歩の答えの受動集合から有効集合法を始める（`WarmStartDistribution`、`SupportPairFight` だけ）。足裏の点を凸包の頂点だけにする案は、速さは −40 % だが頑健な表（踏み出しあり 左右）が 0.1 下がるので採っていない（コードも外した）。
 - 詳細・表は `docs/PERFORMANCE.md` §13。頑健な表（80 %）は全 8 マス基準と同じ。
+
+### H: 床の力の配りに脚の関節トルクの上限を入れる（2026-12-04、統括の仮説。関節の道 `StanceSplit`）
+- 実装: `LocomotionTuning.SplitJointLimits`（既定 false）。真のとき `StanceSplit.Distribute` が、着いている脚ごとに `LegLimitRows`（股の世界 3 軸・膝・足首・足首の内返し。上限 = `Fighter.GetLegTorqueLimits`、定数項 = その関節から先の重さのモーメント）の行を `WrenchDistribution` に渡す（点は足ごとの群）。行の組み立ては対の道の足ごとの配り（`PairFootDrive.BuildLimbRows`）と同じ関数を共有した（同じ現象は同じモデル。対の道の結果はビット単位で同じ: `fistpair`・`standpair` のチェックサムが前後で一致、速さも同じ）。
+- 上限を超える分（解が無いとき）の扱い: `WrenchDistribution` が持つ、重い重みの行（重み 100、二乗に反比例する近似の上限）の最小二乗。出せない分は床の合力が欲しい値に届かず、体が傾く。新しい仕組みは入れていない。
+- 測り: 片足へ寄せる 8 秒、上限の倍率 `JointLimitScale` 1 で、要る股・膝のトルクの上限に対する最大の比は **行なし 2.15・1.80 → 行あり 1.03・0.99**（立ち続ける）。脳しんとう 1.0（張り 0）は 3.8 秒で倒れる。`ComponentStandTests.TheJointLimitRowsInTheSplitKeepTheLegTorquesWithinTheBodysStrength`。
+- 関節の道の頑健な表（standbench `--tuning stack --drive joint`、80 % の値、前 / 後ろ / 左 / 右）:
+
+| | 踏み出しなし | 踏み出しあり | 体重移動 |
+|---|---|---|---|
+| 倍率 12（今の既定） | 0.3 / 0.3 / 0.4 / 0.4 | 0.3 / 0.5 / 0.5 / 0.6 | 10 s、荷重 0.87 |
+| 倍率 1、行なし | 0.3 / 0.3 / 0.4 / 0.4 | **0.3 / 0.3 / 0.4 / 0.4**（下がる） | 10 s、0.85 |
+| 倍率 1、行あり | 0.3 / 0.3 / 0.4 / 0.4 | 0.3 / 0.5 / 0.5 / 0.5 | 10 s、0.87 |
+| 倍率 12、行あり | 0.3 / 0.3 / 0.4 / 0.4 | 0.3 / 0.5 / 0.4 / 0.4 | 10 s、0.86 |
+
+  行ありの倍率 1 は、行なしの倍率 1 の落ち込み（後ろ 0.5 → 0.3 など）を戻す。倍率 12 との差は右 0.6 → 0.5 の 0.1 だが、**倍率を ±0.001 動かすだけで踏み出しありの左右が 0.1 動く**（0.999: 0.3 / 0.5 / 0.4 / 0.5、1.001: 0.3 / 0.5 / 0.5 / 0.5）ので、格子の粒（6 回の 80 %）の範囲。踏み出しなしは全部同じ。
+- 既定は変えていない（`SplitJointLimits` 偽・`JointLimitScale` 12）。採るなら層の側で `SplitJointLimits = true` と `JointLimitScale = 1` を一緒に入れる（片方だけだと、倍率 1 で行なしは落ちる）。`JointLimitScale` の DEBT は、これで消せる。

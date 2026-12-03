@@ -22,6 +22,8 @@ internal sealed class StanceSplit
     private float _weight;
     private readonly float _wrenchEpsilon;
     private readonly bool _warm;
+    private readonly bool _jointLimits;
+    private readonly List<JointLimit> _limits = new(12);
     private readonly List<ContactPoint> _points = new(16);
     private readonly List<int> _owners = new(16);
     private Vector3[] _forces = [];
@@ -32,6 +34,7 @@ internal sealed class StanceSplit
         _wrenchEpsilon = tuning.WrenchEpsilon;
         _friction = tuning.Friction;
         _warm = tuning.WarmStartDistribution;
+        _jointLimits = tuning.SplitJointLimits;
         _distribution = new WrenchDistribution(weight, _wrenchEpsilon) { WarmStart = _warm };
     }
 
@@ -51,7 +54,7 @@ internal sealed class StanceSplit
     /// <summary>
     /// <paramref name="force"/> と、重心（<paramref name="state"/> の重心）まわりのモーメント <paramref name="moment"/> を、着いた足裏の点（<paramref name="state"/>）へ配る。
     /// </summary>
-    internal StanceSplitResult Distribute(LocomotionState state, Vector3 force, Vector3 moment)
+    internal StanceSplitResult Distribute(LocomotionState state, Vector3 force, Vector3 moment, Fighter? fighter = null)
     {
         _points.Clear();
         _owners.Clear();
@@ -59,7 +62,7 @@ internal sealed class StanceSplit
         {
             if (state.Grounded[i])
             {
-                _points.Add(new ContactPoint(state.Points[i].Position, Vector3.UnitY, _friction));
+                _points.Add(new ContactPoint(state.Points[i].Position, Vector3.UnitY, _friction, state.Points[i].Foot));
                 _owners.Add(i);
             }
         }
@@ -70,7 +73,24 @@ internal sealed class StanceSplit
         }
 
         Array.Clear(_forces);
-        _distribution.Solve([.. _points], state.Com, new Wrench(force, moment), [], _forces, [], []);
+        _limits.Clear();
+        if (_jointLimits && fighter is not null)
+        {
+            // 点を持つ（着いている）脚だけ。宙の脚は床の力を受けないので行は要らない。
+            var gravity = MathF.Abs(fighter.World.Gravity.Y);
+            var last = -1;
+            foreach (var owner in _owners)
+            {
+                var foot = state.Points[owner].Foot;
+                if (foot > last)
+                {
+                    LegLimitRows.Append(fighter, foot, gravity, _limits, foot);
+                    last = foot;
+                }
+            }
+        }
+
+        _distribution.Solve([.. _points], state.Com, new Wrench(force, moment), System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_limits), _forces, [], []);
 
         var legCount = state.FootLoad.Length;
         var feet = new FootCommand[legCount];

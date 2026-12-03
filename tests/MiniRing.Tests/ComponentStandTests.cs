@@ -281,6 +281,65 @@ public sealed class ComponentStandTests
     }
 
     /// <summary>
+    /// 関節の道の配りに脚の関節のトルクの上限を条件として入れる（<see cref="LocomotionTuning.SplitJointLimits"/>）と、出せない力は初めから配られない。
+    /// 上限の倍率を 1（体の強さそのもの）に戻しても: 張り 1 では片足へ寄せても立ち続け、要る股・膝のトルクは上限の近くに収まり（入れないと 1.8〜2.2 倍）、
+    /// 張りが尽きる（脳しんとう 1.0）と倒れる。
+    /// </summary>
+    [TestMethod]
+    public void TheJointLimitRowsInTheSplitKeepTheLegTorquesWithinTheBodysStrength()
+    {
+        static float? Program(float t) => t < 3f ? null : 0.5f - (0.5f * Smooth((t - 3f) / 0.5f));
+        float[] Use(LocomotionTuning tuning, out float downAt)
+        {
+            var use = new float[4];
+            var (outcome, _) = RunShift(With(tuning), 8f, Program, (_, cpu) =>
+            {
+                if (cpu.LocomotionLayer?.Components?.JointLimitUse is { } u)
+                {
+                    for (var k = 0; k < 4; k++)
+                    {
+                        use[k] = MathF.Max(use[k], u[k]);
+                    }
+                }
+            });
+            downAt = outcome.DownAt;
+            return use;
+        }
+
+        var rows = Stack with { JointLimitScale = 1f, SplitJointLimits = true };
+        var without = Use(Stack with { JointLimitScale = 1f, SplitJointLimits = false }, out var withoutDown);
+        var with = Use(rows, out var withDown);
+        Console.WriteLine($"片足へ寄せる 8 秒、上限の倍率 1: 行なし 股 {without[0]:0.00} 膝 {without[1]:0.00}（downAt {withoutDown}）、行あり 股 {with[0]:0.00} 膝 {with[1]:0.00}（downAt {withDown}）");
+        Assert.IsTrue(float.IsNaN(withDown), "張り 1 の片足寄せは立ち続ける");
+        Assert.IsGreaterThan(1.5f, without[0], "行が無いと、股は上限を大きく超えるトルクを求める（この測りが効いている）");
+        Assert.IsGreaterThan(1.5f, without[1], "行が無いと、膝は上限を大きく超えるトルクを求める");
+        Assert.IsLessThan(1.15f, with[0], "股: 行を入れると要るトルクは上限の近くに収まる");
+        Assert.IsLessThan(1.15f, with[1], "膝: 行を入れると要るトルクは上限の近くに収まる");
+
+        // 張りが尽きる（脳しんとう 1.0）と、行を入れても倒れる（上限の行は出せる力を切るので、体が支えを失う）。
+        using var game = new BoxingGame(With(rows), 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        var collapsedAt = float.NaN;
+        for (var i = 0; i < 240 * 9 && float.IsNaN(collapsedAt); i++)
+        {
+            if (i >= 240 * 3)
+            {
+                cpu.Concussion = 1f;
+            }
+
+            game.Step(default, Dt);
+            if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+            {
+                collapsedAt = (i + 1) * Dt;
+            }
+        }
+
+        Console.WriteLine($"脳しんとう 1.0（行あり、倍率 1）: 倒れた時刻 {collapsedAt:0.0} s");
+        Assert.IsFalse(float.IsNaN(collapsedAt), "張りが尽きたら倒れる");
+        Assert.IsLessThan(8f, collapsedAt, "倒れる時刻");
+    }
+
+    /// <summary>
     /// 捕捉点の参照を足裏の中心へ寄せる割合が歩く速さの指令の大きさの連続な関数（<see cref="LocomotionTuning.SettledOffsetWalkSpeed"/>）であること:
     /// 止まっているときは割合が変わらないので、有効にしても無効と全部の部位の位置が同じ。歩く指令（0.25 m/s）があると、打ち合いの設定（割合 0.5）のままでも左右へ歩いて立っている。
     /// </summary>

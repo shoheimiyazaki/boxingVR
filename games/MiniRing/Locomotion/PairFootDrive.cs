@@ -191,33 +191,7 @@ internal sealed class PairFootDrive : IFootDrive
     private void BuildLimbRows(Fighter f, int foot, float gravity)
     {
         _limits.Clear();
-        var down = new Vector3(0f, -gravity, 0f);
-        var c = f.GetLegChain(foot);
-        var tau = f.GetLegTorqueLimits(foot);
-        var thigh = f.World.GetState(c.Thigh).Orientation;
-        var shin = f.World.GetState(c.Shin).Orientation;
-        var heel = f.World.GetState(c.Heel).Orientation;
-        Vector3 Weight(Vector3 center, ReadOnlySpan<int> subtree)
-        {
-            var sum = Vector3.Zero;
-            foreach (var body in subtree)
-            {
-                sum += Vector3.Cross(f.World.GetState(body).Position - center, down * f.World.GetMass(body));
-            }
-
-            return sum;
-        }
-
-        var hipLoad = Weight(c.Hip, [c.Thigh, c.Shin, c.Heel, c.Toe]);
-        var kneeLoad = Weight(c.Knee, [c.Shin, c.Heel, c.Toe]);
-        var ankleLoad = Weight(c.Ankle, [c.Heel, c.Toe]);
-        void Row(Vector3 at, Vector3 axis, float max, Vector3 load) => _limits.Add(new JointLimit(at, axis, max, Vector3.Dot(Vector3.Normalize(axis), load), 0));
-        Row(c.Hip, Vector3.UnitX, tau.Hip, hipLoad);
-        Row(c.Hip, Vector3.UnitY, tau.Hip, hipLoad);
-        Row(c.Hip, Vector3.UnitZ, tau.Hip, hipLoad);
-        Row(c.Knee, Vector3.Transform(Vector3.UnitX, thigh), tau.Knee, kneeLoad);
-        Row(c.Ankle, Vector3.Transform(Vector3.UnitX, shin), tau.Ankle, ankleLoad);
-        Row(c.Ankle, Vector3.Transform(Vector3.UnitZ, heel), tau.AnkleRoll, ankleLoad);
+        LegLimitRows.Append(f, foot, gravity, _limits, 0);
     }
 
     /// <summary>
