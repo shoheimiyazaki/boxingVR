@@ -69,7 +69,7 @@ internal sealed class PairFootDrive : IFootDrive
 
         _points.Clear();
         _owners.Clear();
-        foreach (var p in SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation))
+        foreach (var p in SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation, fighter.Build.FourLegged))
         {
             // 体から外れた足（断たれて床に落ちた足）の点は支えにならない。
             if (p.Position.Y - floorY <= GroundTolerance && fighter.Owns(p.Body))
