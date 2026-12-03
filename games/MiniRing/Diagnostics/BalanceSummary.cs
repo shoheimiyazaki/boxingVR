@@ -37,6 +37,9 @@ public static class BalanceSummary
         ("heightCm", f => 100f * f.Height),
         ("residual", f => f.ResidualForce.Length() / f.Weight),
         ("residualCm", f => 100f * f.ResidualMoment.Length() / f.Weight),
+        ("wallsLift", f => (f.Walls.Y + f.Objects.Y) / f.Weight),
+        ("penetrationCm", f => 100f * f.MaxPenetration),
+        ("floorWallCancel", f => f.FloorWallCancel ? 1f : 0f),
         .. Joints(),
     ];
 
@@ -107,6 +110,13 @@ public static class BalanceSummary
         sb.AppendLine(C, $"  減衰                     {Pct(frames, f => f.DampingForce.Length() / f.Weight)}  倒す回り {Stat(frames, f => 100f * TipLength(f, f.DampingMoment))} cm");
         sb.AppendLine(C, $"  相手の当たり・押しの代わりに足した力 {Pct(frames, f => f.Disturbance.Length() / f.Weight)}");
         sb.AppendLine(C, $"  相手 {Pct(frames, f => f.Opponent.Length() / f.Weight)}  ロープ・壁 {Pct(frames, f => f.Walls.Length() / f.Weight)}  物 {Pct(frames, f => f.Objects.Length() / f.Weight)}");
+        sb.AppendLine(C, $"  壁・物の上向き {Pct(frames, f => (f.Walls.Y + f.Objects.Y) / f.Weight)}");
+        var cancelled = frames.Where(f => f.FloorWallCancel).ToList();
+        sb.AppendLine(C, $"  床と壁・物の打ち消し（壁・物が下へ引き、床が体重より多く支える。合計が 1 W に見えても中身が歪んでいる）: {cancelled.Count} / {frames.Count} 歩{(cancelled.Count > 0 ? $"、最初 {cancelled[0].Time:0.000} s" : "")}");
+        var deepest = frames.Where(f => float.IsFinite(f.MaxPenetration)).MaxBy(f => f.MaxPenetration);
+        sb.AppendLine(deepest is null
+            ? "  床への沈み込み: （床の無い歩だけ）"
+            : string.Create(C, $"  床への沈み込み（当たり形の角が床の面より下）: 最大 {1000f * deepest.MaxPenetration:0.0} mm @ {deepest.Time:0.000} s {deepest.MaxPenetrationBody}"));
         sb.AppendLine(C, $"  上体の重さのうち、脚（股の関節）が支えた分 {Pct(frames, f => f.LegsToTrunk.Y / (f.TrunkMass * -f.Gravity.Y))}、上体へ直接足した外の力 {Pct(frames, f => f.GhostOnTrunk.Y / (f.TrunkMass * -f.Gravity.Y))}");
         sb.AppendLine();
         sb.AppendLine("■ 外から足した力の出どころ（平均。[当たり] = 物理の歩の後に足した相手の当たり・押しの代わり、[減衰]、ほか = 体の制御が足した近道。上 / 水平は W に対して、回りは W で割った長さ、対は部位ごとの大きさの合計 = 体の中の筋の代わり）");

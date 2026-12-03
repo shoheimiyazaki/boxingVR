@@ -24,6 +24,7 @@ plt.rcParams["font.family"] = ["Yu Gothic", "Meiryo", "MS Gothic", "sans-serif"]
 plt.rcParams["axes.unicode_minus"] = False
 
 ARROW_PER_WEIGHT = 0.6  # 体重 1 つ分の力を 0.6 m の矢印で描く
+PENETRATION_WARN_MM = 20  # これ以上の沈み込みは赤で出す。立った体でも接触のばねで足が沈む（両足で約 8 mm、片足 100% で約 13 mm。LOWER_BODY_COMPONENTS_PLAN の F0 の合格線は 15 mm 以下）。それを超える 2 cm からを、床と壁が相殺する歪みの疑いとして出す
 GRAVITY = 9.81  # JSON の "gravity" で上書きする
 
 
@@ -252,6 +253,8 @@ def main():
     ax.plot(t, series(data, "otherGround") * 100, label="足以外の床", color="#777777")
     ax.plot(t, series(data, "ghostLift") * 100, label="外から足す上向き", color="#8a2be2", lw=2)
     ax.plot(t, series(data, "legsCarry") * 100, label="脚が上体を支えた分（上体の重さに対して）", color="#1a9a3a", ls="--")
+    if "wallsLift" in data["columns"]:
+        ax.plot(t, series(data, "wallsLift") * 100, label="壁・物の上向き", color="#cc0000", ls="-.")
     ax.set_ylabel("体重に対する %")
     ax.set_title("誰が体重を支えたか")
     ax.legend(loc="upper right", fontsize=8, ncol=5)
@@ -325,12 +328,28 @@ def main():
                 ax.text(0.02, 0.98,
                         f"床 {fmt('ground', 100, '%')} 外 {fmt('ghostLift', 100, '%')}\n"
                         f"要る点 {fmt('neededOutsideCm', 1, 'cm')} 捕捉 {fmt('captureOutsideCm', 1, 'cm')}\n"
-                        f"外の回り {fmt('ghostTipCm', 1, 'cm')}",
+                        f"外の回り {fmt('ghostTipCm', 1, 'cm')}\n"
+                        f"沈み {fmt('penetrationCm', 10, 'mm')} 壁・物 {fmt('wallsLift', 100, '%')}"
+                        + ("\n!! 床と壁が相殺" if frame.get("cancel") else ""),
                         transform=ax.transAxes, fontsize=7, va="top", family=plt.rcParams["font.family"])
             else:
                 ax.set_title("後ろから（右が右）", fontsize=9)
 
     fig.suptitle(data["title"].split("\n")[0] + "\n黒▲ 圧力中心と床の力 ／ × 要る作用点 ／ ◆ CMP ／ 緑○ 捕捉点 ／ 紫 外から足す力 ／ 破線 g−a ／ 灰の帯 支えの幅", fontsize=11)
+    # 警告: 床と壁の打ち消し（合計が 1 W に見えても中身が歪む）と、足の箱の沈み込み
+    flagged = [fr for fr in frames if fr.get("cancel")]
+    if flagged:
+        warn = f"!! 警告: 床と壁・物が打ち消し合った歩 {len(flagged)} / {len(frames)}（最初 {flagged[0]['t']:.2f} s）"
+        print(warn)
+        fig.text(0.5, 0.925, warn, ha="center", color="#cc0000", fontsize=11, family=plt.rcParams["font.family"])
+    if "penetrationCm" in data["columns"]:
+        pen = series(data, "penetrationCm")
+        if np.isfinite(pen).any():
+            k = int(np.nanargmax(pen))
+            body = frames[k].get("penetrationBody") or "—"
+            print(f"最深の沈み込み {pen[k] * 10:.1f} mm @ {frames[k]['t']:.2f} s ({body})")
+            fig.text(0.5, 0.905, f"最深の沈み込み {pen[k] * 10:.1f} mm @ {frames[k]['t']:.2f} s（{body}）", ha="center", fontsize=9,
+                     color="#cc0000" if pen[k] * 10 > PENETRATION_WARN_MM else "#444444", family=plt.rcParams["font.family"])
     fig.savefig(out, dpi=80)
     print(out)
 

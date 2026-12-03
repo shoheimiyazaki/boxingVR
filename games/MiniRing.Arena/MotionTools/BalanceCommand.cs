@@ -375,6 +375,16 @@ internal static class BalanceCommand
                 json.WriteNull("floor"); // 床の無い歩（落ちている）: 絵は描かない
             }
 
+            json.WriteBoolean("cancel", f.FloorWallCancel);
+            if (f.MaxPenetrationBody is { } deepBody)
+            {
+                json.WriteString("penetrationBody", deepBody);
+            }
+            else
+            {
+                json.WriteNull("penetrationBody");
+            }
+
             Vec(json, "forward", f.Forward);
             Vec(json, "left", f.Left);
             Vec(json, "com", f.Com);
