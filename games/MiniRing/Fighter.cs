@@ -263,6 +263,8 @@ public sealed partial class Fighter
             {
                 StiffenCoxaServos(stack.CoxaServoHz);
             }
+
+            CrouchLegs(stack.StandKneeFlexDegrees * (MathF.PI / 180f));
         }
     }
 
@@ -4241,11 +4243,13 @@ public sealed partial class Fighter
         var t = _tuning.TorqueScale * s;
         if (Build.FourLegged)
         {
+            // 足の部品を積んだ層の体は、基節のサーボの固さを毎歩ここで戻さない（軽い基節は既定の周波数では体重のモーメントを受けられない: StiffenCoxaServos）。
+            var coxaHz = _tuning.Locomotion is { CoxaServoHz: > 0f } stack ? stack.CoxaServoHz : _tuning.LegServoHz;
             foreach (var leg in AllLegs())
             {
                 if (leg.Coxa is int root && leg.CoxaServo is int servo)
                 {
-                    SetTwistStrength(servo, _tuning.LegServoHz, _tuning.HipMaxTorque * t * MathF.Max(0.01f, Strength(root)));
+                    SetTwistStrength(servo, coxaHz, _tuning.HipMaxTorque * t * MathF.Max(0.01f, Strength(root)));
                 }
             }
         }

@@ -7,10 +7,11 @@ namespace MiniRing.Locomotion;
 internal sealed class JointFootDrive : IFootDrive
 {
     private readonly LocomotionTuning _tuning;
-    private readonly StanceLeg _stance;
-    private readonly SwingLeg _swing;
+    private StanceLeg _stance;
+    private SwingLeg _swing;
     private FootActuator _foot;
     private float _weight;
+    private int _stanceLegCount = 2;
 
     internal JointFootDrive(LocomotionTuning tuning, float weight)
     {
@@ -23,7 +24,15 @@ internal sealed class JointFootDrive : IFootDrive
 
     public void CapturePosture(Fighter fighter)
     {
-        for (var foot = 0; foot < 2; foot++)
+        // 脚の数は体が決める（二足 2、四足 4、六足 6…）。基準の姿勢の配列は足ごと。
+        if (fighter.LegCount != _stanceLegCount)
+        {
+            _stanceLegCount = fighter.LegCount;
+            _stance = new StanceLeg(_tuning, _stanceLegCount);
+            _swing = new SwingLeg(_tuning, _stanceLegCount);
+        }
+
+        for (var foot = 0; foot < _stanceLegCount; foot++)
         {
             _stance.Capture(fighter, foot);
             _swing.Capture(fighter, foot);
@@ -42,6 +51,12 @@ internal sealed class JointFootDrive : IFootDrive
         var legs = swing is { } target ? _swing.Compute(fighter, foot, target, dt) : _stance.Compute(fighter, foot, actuation, dt, _weight);
         var chain = fighter.GetLegChain(foot);
         var skips = 0;
+        if (chain.Root >= 0)
+        {
+            // 基節の脚: 骨盤 → 基節の蝶番のトルク（股の親は基節）。
+            skips += Apply(fighter, chain.Root, chain.Pelvis, legs.Coxa, dt);
+        }
+
         skips += Apply(fighter, chain.Pelvis, chain.Thigh, legs.Hip, dt);
         skips += Apply(fighter, chain.Thigh, chain.Shin, legs.Knee, dt);
         skips += Apply(fighter, chain.Shin, chain.Heel, actuation.AnkleTorque, dt);

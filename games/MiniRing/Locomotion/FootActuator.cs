@@ -89,7 +89,7 @@ internal sealed class FootActuator
         // 着いている足裏の点（床からの高さ ≤ 許容）。
         _points.Clear();
         _owners.Clear();
-        foreach (var p in SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation))
+        foreach (var p in SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation, fighter.Build.FourLegged))
         {
             if (p.Position.Y - floorY <= GroundTolerance)
             {

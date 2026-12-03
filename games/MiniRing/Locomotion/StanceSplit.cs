@@ -70,9 +70,10 @@ internal sealed class StanceSplit
         Array.Clear(_forces);
         _distribution.Solve([.. _points], state.Com, new Wrench(force, moment), [], _forces, [], []);
 
-        var feet = new FootCommand[2];
-        var sum = new Vector3[2];
-        var weighted = new Vector2[2];
+        var legCount = state.FootLoad.Length;
+        var feet = new FootCommand[legCount];
+        var sum = new Vector3[legCount];
+        var weighted = new Vector2[legCount];
         var total = Vector3.Zero;
         for (var k = 0; k < _owners.Count; k++)
         {
@@ -84,9 +85,15 @@ internal sealed class StanceSplit
             weighted[point.Foot] += new Vector2(point.Position.X, point.Position.Z) * fy;
         }
 
-        var share = new float[2];
-        var vertical = MathF.Max(1e-6f, sum[0].Y + sum[1].Y);
-        for (var foot = 0; foot < 2; foot++)
+        var share = new float[legCount];
+        var verticalSum = 0f;
+        foreach (var s in sum)
+        {
+            verticalSum += s.Y;
+        }
+
+        var vertical = MathF.Max(1e-6f, verticalSum);
+        for (var foot = 0; foot < legCount; foot++)
         {
             var fy = MathF.Max(0f, sum[foot].Y);
             // 縦の力で重みをつけた点の位置 = 足が受ける圧力中心。力が 0 の足は、足裏の中心（着いた点の平均）へ。

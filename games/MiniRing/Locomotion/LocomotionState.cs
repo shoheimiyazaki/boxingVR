@@ -44,7 +44,7 @@ public sealed class LocomotionState
     /// <summary>捕捉点 ξ = c + ċ / ω（水平。XZ を (X, Y) で持つ）。</summary>
     public required Vector2 Capture { get; init; }
 
-    /// <summary>足裏の点（足ごと 8 点、前足から）。</summary>
+    /// <summary>足裏の点（足ごと 8 点、足の番号の順。足の番号は <see cref="Fighter.LegAt"/> と同じ）。</summary>
     public required IReadOnlyList<SolePoint> Points { get; init; }
 
     /// <summary>各点が着いているか（高さが <see cref="LocomotionParameters.GroundTolerance"/> 以内で、その体が床の接触を受けている）。</summary>
@@ -53,7 +53,7 @@ public sealed class LocomotionState
     /// <summary>体（剛体）ごとの、直前の物理の歩で床から受けた垂直抗力の<b>力積</b> [N·s]（ソルバーの 1 歩ぶん。力は ÷ 刻み。下位ステップ 1 の前提: 下位ステップが 2 以上だと 1 歩の最後の下位ステップの値）。</summary>
     public required IReadOnlyDictionary<int, float> BodyLoad { get; init; }
 
-    /// <summary>足ごとの床からの垂直抗力の力積 [N·s]（<see cref="BodyLoad"/> と同じ。0 = 前足）。</summary>
+    /// <summary>足ごとの床からの垂直抗力の力積 [N·s]（<see cref="BodyLoad"/> と同じ。0 = 前足。長さは足の数）。</summary>
     public required float[] FootLoad { get; init; }
 
     /// <summary>支えの多角形（着いている点の凸包。XZ、反時計回り）。</summary>
@@ -112,13 +112,14 @@ public sealed class LocomotionState
         var half = fighter.HalfExtents.Foot;
         var points = new List<SolePoint>(16);
         var bodies = new List<int>(4);
-        for (var foot = 0; foot < 2; foot++)
+        var legCount = fighter.LegCount;
+        for (var foot = 0; foot < legCount; foot++)
         {
             var heel = fighter.HeelId(foot);
             var toe = fighter.ToeId(foot);
             var h = world.GetState(heel);
             var t = world.GetState(toe);
-            points.AddRange(SoleGeometry.FootPoints(foot, heel, h.Position, h.Orientation, half, toe, t.Position, t.Orientation));
+            points.AddRange(SoleGeometry.FootPoints(foot, heel, h.Position, h.Orientation, half, toe, t.Position, t.Orientation, fighter.Build.FourLegged));
             bodies.Add(heel);
             bodies.Add(toe);
         }
@@ -136,8 +137,8 @@ public sealed class LocomotionState
             load[contact.A] = (load.TryGetValue(contact.A, out var sum) ? sum : 0f) + n;
         }
 
-        var footLoad = new float[2];
-        for (var foot = 0; foot < 2; foot++)
+        var footLoad = new float[legCount];
+        for (var foot = 0; foot < legCount; foot++)
         {
             footLoad[foot] = (load.TryGetValue(fighter.HeelId(foot), out var a) ? a : 0f) + (load.TryGetValue(fighter.ToeId(foot), out var b) ? b : 0f);
         }

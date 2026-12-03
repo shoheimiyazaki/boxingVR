@@ -116,6 +116,43 @@ public sealed class ComponentStandProbe
         return sb.ToString();
     }
 
+    /// <summary>前へ歩く指令（B5a）の時系列: 相・歩数・捕捉点の誤差・骨盤の前方の位置と速さ・荷重・傾き。</summary>
+    [TestMethod]
+    public void Probe_WalkTrace()
+    {
+        var tuning = ComponentStandTests.With(ComponentStandTests.Stack with { StepTriggerDeficit = 0.025f });
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+        forward.Y = 0f;
+        forward = Vector3.Normalize(forward);
+        var velocity = new Vector2(forward.X, forward.Z) * 0.35f;
+        var start = Vector3.Zero;
+        for (var i = 0; i < 240 * 9; i++)
+        {
+            var t = (i + 1) * Dt;
+            cpu.LocomotionGoal = new LocomotionGoal(null, null, t is >= 3f and < 6f ? velocity : null);
+            game.Step(default, Dt);
+            if (i == 240 * 3)
+            {
+                start = cpu.PelvisPosition;
+            }
+
+            if (i >= 240 * 3 - 12 && i % 24 == 0 && cpu.LocomotionLayer?.Components is { } c)
+            {
+                var state = LocomotionState.Measure(cpu, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+                var sum = Math.Max(1e-6f, state.FootLoad[0] + state.FootLoad[1]);
+                var ahead = (Vector3 p) => Vector3.Dot(p - start, forward);
+                Console.WriteLine(FormattableString.Invariant($"t={t - 3f:0.0} 相 {c.StepPhase} 歩 {c.Steps} 足{c.SwingFoot} 捕捉点の誤差 ({c.CaptureError.X:0.00},{c.CaptureError.Y:0.00}) 重心の前方 {ahead(new Vector3(state.Com.X, start.Y, state.Com.Z)):0.00} 速さ {Vector3.Dot(state.ComVelocity, forward):0.00} 足首0 {ahead(new Vector3(cpu.GetLegChain(0).Ankle.X, start.Y, cpu.GetLegChain(0).Ankle.Z)):0.00} 足首1 {ahead(new Vector3(cpu.GetLegChain(1).Ankle.X, start.Y, cpu.GetLegChain(1).Ankle.Z)):0.00} 荷重 {state.FootLoad[0] / sum:0.00}/{state.FootLoad[1] / sum:0.00} 傾き {ComponentStandTests.PelvisTiltDegrees(cpu):0.0}° {cpu.State}"));
+            }
+
+            if (cpu.State != FighterState.Standing)
+            {
+                break;
+            }
+        }
+    }
+
     /// <summary>釣り合いの舞台（動画の場）で、押さずに立たせたときの様子（試験の場との違いを見る）。</summary>
     [TestMethod]
     public void Probe_StageStand()
