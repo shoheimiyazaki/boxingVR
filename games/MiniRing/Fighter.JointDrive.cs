@@ -273,6 +273,9 @@ public sealed partial class Fighter
     /// <summary>診断: i 番目の足首を置き場所へ引いている外の力の大きさ [N]（<c>DriveFoot</c>。反作用は骨盤）。</summary>
     internal float DiagFootDriveForce(int i) => _legParts[i].DriveForce.Length();
 
+    /// <summary>診断: i 番目の足を置き場所へ引く外の力のベクトル [N]（ワールド。<c>DriveFoot</c>）と、目標と足首のずれ（<c>LastError</c>）。</summary>
+    internal (Vector3 Force, Vector3 Error) DiagFootDrive(int i) => (_legParts[i].DriveForce, _legParts[i].LastError);
+
     /// <summary>診断: 足の運びで今踏み出している足（なければ -1）。</summary>
     internal int DiagSwingingFoot => _footwork.Swinging;
 

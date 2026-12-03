@@ -1,0 +1,328 @@
+using System.Numerics;
+using MiniRing.Locomotion;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 支えの対（docs/plans/SUPPORT_PAIR_PLAN.md）: 骨盤と足裏の点の対の力は体の運動量・角運動量を変えない、肢の上限は自分の肢の点だけに掛かる（弱い肢の分を他の肢が持つ）、
+/// 支えの対で外の力 0 のまま足裏で立つ、決定的。
+/// </summary>
+[TestClass]
+[TestCategory("L2")]
+[TestCategory("slow")]
+public sealed class SupportPairTests
+{
+    private const float Dt = 1f / 240f;
+
+    /// <summary>対の力は同じ作用線の上で等しく逆向き: 体全体の運動量と、重心まわりの角運動量を変えない（体の中の力）。根元と足は動かされる。</summary>
+    [TestMethod]
+    public void ThePairIsAnInternalForce_MomentumAndAngularMomentumAreUnchanged()
+    {
+        using var game = new BoxingGame(FighterTuning.SupportPairStand, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        game.Step(default, Dt);
+        var f = game.Cpu;
+        var before = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+        var chain = f.GetLegChain(0);
+        var heel0 = game.World.GetState(chain.Heel).LinearVelocity;
+        // 足裏の前寄りの点に、斜めの大きな力（体重級）を掛ける: 骨盤の重心から大きく外れた作用線なので、骨盤へ大きなモーメントも入る。
+        var point = chain.Ball + new Vector3(0.03f, -0.02f, 0f);
+        f.ApplySupportPair(f.Parts.Pelvis, chain.Heel, point, new Vector3(120f, 700f, -80f), Dt);
+        var after = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+
+        var momentum = (after.ComVelocity - before.ComVelocity) * after.Mass;
+        Assert.IsLessThan(1e-3f, momentum.Length(), $"linear momentum change {momentum}");
+        var spin = after.AngularMomentum - before.AngularMomentum;
+        Assert.IsLessThan(1e-3f, spin.Length(), $"angular momentum change about the center of mass {spin}");
+        Assert.IsGreaterThan(0.1f, (game.World.GetState(chain.Heel).LinearVelocity - heel0).Length(), "the foot is pushed (the pair acted)");
+    }
+
+    /// <summary>
+    /// 肢の上限の群（<see cref="JointLimit.Group"/>）: 弱い膝（脚 0）の上限は脚 0 の点だけに掛かり、脚 0 が持てない分を脚 1 が持つ。群を持たない（−1）上限は今まで通りすべての点に掛かる。
+    /// </summary>
+    [TestMethod]
+    public void ALimbLimitBindsOnlyItsOwnPoints_TheOtherLimbTakesTheLoad()
+    {
+        const float weight = 700f;
+        ContactPoint[] points =
+        [
+            new(new Vector3(-0.15f, 0f, 0.05f), Vector3.UnitY, 0f, 0),
+            new(new Vector3(-0.15f, 0f, -0.05f), Vector3.UnitY, 0f, 0),
+            new(new Vector3(0.15f, 0f, 0.05f), Vector3.UnitY, 0f, 1),
+            new(new Vector3(0.15f, 0f, -0.05f), Vector3.UnitY, 0f, 1),
+        ];
+        var com = new Vector3(0f, 0.9f, 0f);
+        var target = new Wrench(new Vector3(0f, weight, 0f), Vector3.Zero);
+        var distribution = new WrenchDistribution(weight, 0.25f);
+        float Share(WrenchDistributionResult r, int group) => r.Forces.Where((_, i) => points[i].Group == group).Sum(v => v.Y) / weight;
+
+        var free = distribution.Solve(points, com, target);
+        Assert.AreEqual(0.5f, Share(free, 0), 0.02f, "without limits the two legs share the weight");
+
+        // 脚 0 の「膝」: 足裏の横 0.2 m の所の軸 Z。縦の力 F は τ = 0.2 F 程度。上限 30 N·m なら脚 0 は 150 N ほどしか持てない。
+        var knee = new Vector3(-0.35f, 0.45f, 0f);
+        JointLimit[] weak = [new(knee, Vector3.UnitZ, 30f, 0f, 0)];
+        var limited = distribution.Solve(points, com, target, weak);
+        Assert.IsTrue(limited.Summary.LimitsSatisfied);
+        Assert.IsLessThan(0.3f, Share(limited, 0), "the weak leg carries less");
+        // 目標のモーメント 0（重心は 2 つの足の真ん中の上）は、荷重を片脚へ寄せると守れないので、配りは「脚 1 へ寄せる」と「モーメント 0」の間で妥協する。
+        // 確かめるのは、脚 1 が脚 0 よりはっきり多く持つこと（弱い脚の分が他の脚へ回る向き）。
+        Assert.IsGreaterThan(Share(limited, 0) + 0.2f, Share(limited, 1), "the other leg takes more of the load");
+
+        // 同じ位置・同じ強さの上限を脚 1 の群に付けると、脚 1 の点だけで数える: 今度は脚 1 が弱く、脚 0 が多く持つ（群で、どちらの脚の上限かが入れ替わる）。
+        JointLimit[] onOther = [new(knee, Vector3.UnitZ, 30f, 0f, 1)];
+        var other = distribution.Solve(points, com, target, onOther);
+        Assert.IsTrue(other.Summary.LimitsSatisfied);
+        Assert.IsGreaterThan(Share(other, 1) + 0.2f, Share(other, 0), "a weak limit on leg 1 shifts the load to leg 0");
+    }
+
+    /// <summary>S1: 支えの対で、外の力 0（ホバー・直立・足を引く力なし）のまま足裏で 20 秒立つ（計画の合格の線）。床が体重を持ち、対の力が体重を運ぶ。</summary>
+    [TestMethod]
+    public void S1_ThePairStandsTheBodyOnTheSoles()
+    {
+        var carried = 0f;
+        var samples = 0;
+        var outcome = LocomotionLayerHarness.RunStand(FighterTuning.SupportPairStand, 20f, observe: (t, f, _) =>
+        {
+            if (t > 2f && f.LocomotionLayer is { } layer)
+            {
+                carried += layer.PairCarried / (f.TotalMass * 9.81f);
+                samples++;
+            }
+        });
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands 20 s (down at {outcome.DownAt})");
+        Assert.IsGreaterThan(0.85f, outcome.EndHeight);
+        Assert.IsGreaterThan(0.95f, outcome.GroundShare, "the floor carries the weight");
+        Assert.IsLessThan(0.01f, outcome.GhostShare, "no outside force (the pair is internal)");
+        Assert.IsLessThan(0.015f, outcome.MaxGap);
+        Assert.IsGreaterThan(0.8f, carried / Math.Max(1, samples), "the pair carries the weight");
+    }
+
+    /// <summary>
+    /// S2: 体重を片足へ乗せ切っても倒れない（足の向きを保つ PD が無いと、足が縁で転がって約 4.5 秒に倒れた）。荷重がその足へ寄る（捕捉点の帰還が圧力中心を動かす）。
+    /// </summary>
+    [TestMethod]
+    public void S2_ShiftingAllWeightToOneFootDoesNotTopple()
+    {
+        var best = 0f;
+        var outcome = LocomotionLayerHarness.RunStand(FighterTuning.SupportPairStand, 9f, shift: t => t > 2f ? 0f : null, observe: (t, f, frame) =>
+        {
+            if (t > 3f && frame is not null)
+            {
+                best = MathF.Max(best, MathF.Max(frame.FootForce[0].Y, frame.FootForce[1].Y) / (f.TotalMass * 9.81f));
+            }
+        });
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands 9 s after shifting (down at {outcome.DownAt})");
+        Assert.IsGreaterThan(0.75f, best, "most of the weight reaches the one foot");
+        Assert.IsLessThan(0.01f, outcome.GhostShare, "no outside force");
+    }
+
+    /// <summary>
+    /// S2 の続き: 脚の重さを骨盤が持つ（<c>LegSelfWeight</c>）と、荷重が抜けた足が立っている足の方へ滑らない。持たないと（対照）、脚の重さを内蔵サーボが関節で受け止め、
+    /// その上向きの力が傾いた脚の分だけ足を横へ押して、足が数倍滑る（足の箱 17.87 Hz では 21 cm、40 Hz で 11 cm）。
+    /// </summary>
+    [TestMethod]
+    public void S2_CarryingTheLegWeightKeepsTheUnloadedFootFromSliding()
+    {
+        float Slide(float legWeight)
+        {
+            var tuning = FighterTuning.SupportPairStand with { Locomotion = FighterTuning.SupportPairStand.Locomotion! with { LegSelfWeight = legWeight } };
+            var origin = new System.Numerics.Vector3[2];
+            var captured = false;
+            var most = 0f;
+            var outcome = LocomotionLayerHarness.RunStand(tuning, 6f, shift: t => t > 2f ? 0f : null, observe: (t, f, _) =>
+            {
+                if (t < 2f)
+                {
+                    return;
+                }
+
+                for (var foot = 0; foot < 2; foot++)
+                {
+                    var heel = f.World.GetState(f.GetLegChain(foot).Heel).Position;
+                    if (!captured && foot == 0)
+                    {
+                        origin[0] = heel;
+                        origin[1] = f.World.GetState(f.GetLegChain(1).Heel).Position;
+                        captured = true;
+                    }
+
+                    most = MathF.Max(most, (heel - origin[foot]).Length());
+                }
+            });
+            Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands (leg weight {legWeight}, down at {outcome.DownAt})");
+            return most;
+        }
+
+        var carried = Slide(FighterTuning.SupportPairStand.Locomotion!.LegSelfWeight);
+        var control = Slide(0f);
+        Assert.IsLessThan(0.05f, carried, "the unloaded foot stays (travel in m)");
+        Assert.IsGreaterThan(3f * carried, control, "without it the foot slides toward the standing foot (several times the carried slide)");
+    }
+
+    /// <summary>S2: 向きの目標（ヨー）を渡すと、骨盤の向きがその向きへ回る（足裏の摩擦が出せるヨーのモーメントの範囲）。立ったまま。</summary>
+    [TestMethod]
+    public void S2_TheHeadingGoalTurnsThePelvis()
+    {
+        const float turn = 0.5f;
+        // 目標のヨー = 落ち着いたときの向き + delta（delta = null なら目標なし = 対照）。向きは delta の符号の側へ回り、目標なしでは回らない。
+        float Turned(float? delta)
+        {
+            var yaw0 = float.NaN;
+            var yawEnd = 0f;
+            var outcome = LocomotionLayerHarness.RunStand(FighterTuning.SupportPairStand, 9f, yaw: t => t > 2f && delta is { } d && !float.IsNaN(yaw0) ? yaw0 + d : null, observe: (t, f, _) =>
+            {
+                var heading = Heading(f);
+                if (float.IsNaN(yaw0) && t > 1.5f)
+                {
+                    yaw0 = heading;
+                }
+
+                yawEnd = heading;
+            });
+            Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands while turning (delta {delta}, down at {outcome.DownAt})");
+            return MathF.IEEERemainder(yawEnd - yaw0, 2f * MathF.PI);
+        }
+
+        var toward = Turned(turn);
+        var away = Turned(-turn);
+        var control = Turned(null);
+        Assert.IsGreaterThan(0.7f * turn, toward, $"the pelvis turned {toward:F2} rad toward the goal {turn} rad");
+        Assert.IsLessThan(-0.7f * turn, away, $"the pelvis turned {away:F2} rad toward the goal {-turn} rad");
+        Assert.IsLessThan(0.25f * turn, MathF.Abs(control), $"without a goal the heading stays ({control:F2} rad)");
+
+        static float Heading(Fighter f)
+        {
+            var forward = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, f.World.GetState(f.Parts.Pelvis).Orientation);
+            return MathF.Atan2(forward.X, forward.Z);
+        }
+    }
+
+    /// <summary>仮想の足裏: 足の向きの前後・左右へ中心から外向きにマージンだけ広がる（軸ごと。中心線の上の軸はずらさない）。足を回せば広げた点も同じだけ回る。</summary>
+    [TestMethod]
+    public void TheVirtualSoleGrowsAlongTheFootAxes_AndFollowsTheFootYaw()
+    {
+        var center = new Vector2(0.3f, -0.2f);
+        var corner = center + new Vector2(0.04f, 0.09f); // 足のローカルで右前の角（向き 0: x = 横、z = 前）
+        var grown = LocomotionLayer.ExpandedPoint(corner, center, 0f, 0.02f);
+        Assert.AreEqual(0.06f, grown.X - center.X, 1e-5f, "sideways by the margin");
+        Assert.AreEqual(0.11f, grown.Y - center.Y, 1e-5f, "forward by the margin");
+
+        // 中心線の上の点（横のずれ 0）は横へはずらさない。近い点（横 2.5 mm）は連続に小さく（傾き 0.25）ずらす。
+        var near = LocomotionLayer.ExpandedPoint(center + new Vector2(0.0025f, 0.09f), center, 0f, 0.02f);
+        Assert.AreEqual(0.0025f + (0.02f * 0.25f), near.X - center.X, 1e-5f);
+        var onAxis = LocomotionLayer.ExpandedPoint(center + new Vector2(0f, 0.09f), center, 0f, 0.02f);
+        Assert.AreEqual(0f, onAxis.X - center.X, 1e-5f);
+        Assert.AreEqual(0.11f, onAxis.Y - center.Y, 1e-5f);
+
+        // 足を 0.7 rad 回す: 中心まわりに点も回せば、広げた点も同じに回る。
+        const float yaw = 0.7f;
+        var (sin, cos) = MathF.SinCos(yaw);
+        Vector2 Rotate(Vector2 v) => new((v.X * cos) + (v.Y * sin), (-v.X * sin) + (v.Y * cos));
+        var turnedCorner = center + Rotate(corner - center);
+        var turnedGrown = LocomotionLayer.ExpandedPoint(turnedCorner, center, yaw, 0.02f);
+        var expected = center + Rotate(grown - center);
+        Assert.AreEqual(expected.X, turnedGrown.X, 1e-5f);
+        Assert.AreEqual(expected.Y, turnedGrown.Y, 1e-5f);
+
+        Assert.AreEqual(corner, LocomotionLayer.ExpandedPoint(corner, center, 0f, 0f), "margin 0 leaves the point");
+    }
+
+    /// <summary>仮想の足裏（広げ量 2 cm）を通る道（<c>ExpandSole</c>）: 外の力 0 のまま、体重を片足へ寄せても立つ。配りの作用点は足ごとに外へずれる（足の点より外）。</summary>
+    [TestMethod]
+    public void S2_AVirtualSoleStillStandsAndMovesTheApplicationPoints()
+    {
+        var tuning = FighterTuning.SupportPairStand with { Locomotion = FighterTuning.SupportPairStand.Locomotion! with { SoleMargin = 0.02f } };
+        var spread = 0f;
+        var outcome = LocomotionLayerHarness.RunStand(tuning, 7f, shift: t => t > 2f ? 0.15f : null, observe: (t, f, _) =>
+        {
+            if (t > 1.5f && f.LocomotionLayer is { Armed: true } layer)
+            {
+                var chain = f.GetLegChain(0);
+                spread = MathF.Max(spread, MathF.Abs(layer.DistributedCops.Foot0.X - f.World.GetState(chain.Heel).Position.X));
+            }
+        });
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), $"stands with a virtual sole (down at {outcome.DownAt})");
+        Assert.IsLessThan(0.01f, outcome.GhostShare, "no outside force");
+        Assert.IsGreaterThan(0f, spread, "the distribution's application points are computed (finite, nonzero spread)");
+    }
+
+    [TestMethod]
+    public void S1_PairRunIsDeterministic()
+    {
+        string Checksum()
+        {
+            using var game = new BoxingGame(FighterTuning.SupportPairStand, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            for (var i = 0; i < 240 * 3; i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            Assert.IsTrue(game.Cpu.LocomotionLayer is { Armed: true, Grounded: >= 3 }, "the layer ran and settled");
+            var hash = new HashCode();
+            foreach (var id in game.Cpu.AllParts)
+            {
+                var s = game.World.GetState(id);
+                hash.Add(s.Position);
+                hash.Add(s.Orientation);
+            }
+
+            return hash.ToHashCode().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        Assert.AreEqual(Checksum(), Checksum());
+    }
+
+    /// <summary>
+    /// S2 の続き 2: 重心の基準を足裏の中心を結ぶ線の上に置く（<c>SettledOffsetShare</c> 0）と、脚の重さを全部骨盤が持っても（LegSelfWeight 1）後ろの押しが立つ。
+    /// 落ち着いた位置のままだと（対照）、重心が足裏の中心の後ろ 5 cm に落ち着き、後ろの余裕が足りず同じ押しで倒れる。押しは重心の速さ（全質量 × 速さ）。
+    /// 測った限界（足の箱 40 Hz、LegSelfWeight 1）: 基準 足裏の中心 → 0.25 m/s まで立つ、落ち着いた位置 → 0.16 立つ・0.2 倒れる。押し 0.2 は両者の間。
+    /// </summary>
+    [TestMethod]
+    public void S2_ReferenceOverTheSolesKeepsTheBackPushWithFullLegWeight()
+    {
+        bool Stands(float offsetShare)
+        {
+            var tuning = FighterTuning.SupportPairStand with { Locomotion = FighterTuning.SupportPairStand.Locomotion! with { LegSelfWeight = 1f, SettledOffsetShare = offsetShare } };
+            var outcome = LocomotionLayerHarness.RunStand(tuning, 8f, bodyPush: new System.Numerics.Vector2(-0.2f, 0f), pushByTotalMass: true);
+            return float.IsNaN(outcome.DownAt);
+        }
+
+        Assert.IsTrue(Stands(FighterTuning.SupportPairStand.Locomotion!.SettledOffsetShare), "reference over the sole centres: stands the back push");
+        Assert.IsFalse(Stands(1f), "reference where it settled (control): the back margin is gone and the push topples it");
+    }
+
+    /// <summary>
+    /// 部品の積み重ね（StandController）の足の駆動を対の道（FootDriveKind.Pair）にすると、胸だけへの押し（総質量 × 速さの力積を胸へ。体幹が先に振られる）に、関節の道より強い（止まった立ちの 10 秒、踏み出し無し）:
+    /// 対 0.30 / 0.30 / 0.35 / 0.40（前・後・左・右）、関節 0.20 / 0.20 / 0.25 / 0.25。全身へ同じ Δv を足す standbench では前後だけが対の道の勝ちで左右は関節の道が強い（docs/plans/SUPPORT_PAIR_PLAN.md B2）ので、この試験が守るのは「胸への押しで対が立つ」ことだけ。
+    /// 限界の際は結果が割れるので、対は限界より下（0.30）、関節は限界より十分上（0.40）で比べる。
+    /// </summary>
+    [TestMethod]
+    public void Stack_PairDriveHoldsChestPushes()
+    {
+        bool Stands(FootDriveKind kind, Vector2 push)
+        {
+            var pair = kind == FootDriveKind.Pair;
+            var layer = new LocomotionTuning
+            {
+                Components = true,
+                FootDrive = kind,
+                SilenceLegServos = !pair,
+                LegSelfWeight = pair ? 1f : 0f,
+                FootFlatStiffness = 0.1f,
+                FootCopMarginRatio = pair ? 0f : 0.1f,
+                CaptureRate = pair ? 8f : 4f,
+                SettledOffsetShare = pair ? 0f : 0.5f,
+            };
+            var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+            var outcome = LocomotionLayerHarness.RunStand(tuning, 8f, bodyPush: push, pushByTotalMass: true);
+            return float.IsNaN(outcome.DownAt);
+        }
+
+        foreach (var (name, push) in new[] { ("front", new Vector2(0.3f, 0f)), ("back", new Vector2(-0.3f, 0f)), ("left", new Vector2(0f, 0.3f)) })
+        {
+            Assert.IsTrue(Stands(FootDriveKind.Pair, push), $"pair drive stands a {name} push of 0.3 m/s (centre of mass)");
+        }
+
+        Assert.IsFalse(Stands(FootDriveKind.Joint, new Vector2(0f, 0.4f)), "joint drive (control) cannot hold 0.4 m/s sideways without stepping");
+    }
+}

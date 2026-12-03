@@ -1,0 +1,214 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Aigis.Physics;
+
+namespace MiniRing.Locomotion;
+
+/// <summary>
+/// 対の道の足の駆動（<see cref="FootDriveKind.Pair"/>、docs/plans/SUPPORT_PAIR_PLAN.md §2）: F5 が決めた足ごとの指令（床が足へかける力・圧力中心）を、
+/// 足裏の着いた点へ配り（<see cref="FootActuator"/> と同じ配りと圧力中心の範囲）、点ごとの力を「支えの対」（<see cref="Fighter.ApplySupportPair"/>:
+/// 骨盤へ +力、足の部位へ −力、同じ作用線の上の体の中の力）で出す。脚の関節は体重を運ばず、形は脚の内蔵サーボが保つ（<see cref="LocomotionTuning.SilenceLegServos"/> = 偽が前提）。
+/// 出せる範囲は、その脚の関節トルクの上限（<see cref="Fighter.GetLegTorqueLimits"/>、股 3 軸・膝・足首 2 軸の行）と接触の物理（摩擦・足裏の範囲）で縛る。
+/// この実装が持つもの: 足を平らに保つ PD（<see cref="LocomotionTuning.FootFlatStiffness"/>。足首の内返し・外返しは内蔵サーボが保たない）と、
+/// 脚の部位の重さを骨盤が持つ形（<see cref="LocomotionTuning.LegSelfWeight"/>。0 では脚の重さを内蔵サーボが関節で受け止め、傾いた脚が荷重の抜けた足を横へ押して滑る）。
+/// 遊脚（振り出す足）は関節の道（<see cref="JointFootDrive"/>）の遊脚をそのまま使う（内蔵サーボと取り合う: 対の道の踏み出しは未検証）。決定的。
+/// </summary>
+internal sealed class PairFootDrive : IFootDrive
+{
+    /// <summary>着いている足裏の点と数える床からの高さ [m]（<see cref="FootActuator"/> と同じ）。</summary>
+    private const float GroundTolerance = 0.008f;
+
+    private readonly LocomotionTuning _tuning;
+    private readonly JointFootDrive _swing;
+    private readonly List<ContactPoint> _points = new(8);
+    private readonly List<SolePoint> _owners = new(8);
+    private readonly List<JointLimit> _limits = new(8);
+    private WrenchDistribution _distribution;
+    private float _weight;
+
+    internal PairFootDrive(LocomotionTuning tuning, float weight)
+    {
+        _tuning = tuning;
+        _weight = weight;
+        _swing = new JointFootDrive(tuning, weight);
+        _distribution = new WrenchDistribution(weight, tuning.WrenchEpsilon);
+    }
+
+    public void CapturePosture(Fighter fighter) => _swing.CapturePosture(fighter);
+
+    public void SetWeight(float weight)
+    {
+        _weight = weight;
+        _swing.SetWeight(weight);
+        _distribution = new WrenchDistribution(weight, _tuning.WrenchEpsilon);
+    }
+
+    public FootDriveResult Drive(Fighter fighter, int foot, in FootCommand command, SwingTarget? swing, float floorY, float dt)
+    {
+        if (swing is not null)
+        {
+            // 遊脚も脚の部位の重さは骨盤が持つ（立脚との切り替えで持ち方がステップしない）。振り出しの股・膝・足首は関節の道の遊脚。
+            var result = _swing.Drive(fighter, foot, command, swing, floorY, dt);
+            if (_tuning.LegSelfWeight > 0f)
+            {
+                CarryLegWeight(fighter, fighter.GetLegChain(foot), MathF.Abs(fighter.World.Gravity.Y), dt);
+            }
+
+            return result;
+        }
+
+        var world = fighter.World;
+        var gravity = MathF.Abs(world.Gravity.Y);
+        var chain = fighter.GetLegChain(foot);
+        var heel = fighter.HeelId(foot);
+        var toe = fighter.ToeId(foot);
+        var heelState = world.GetState(heel);
+        var toeState = world.GetState(toe);
+        var skips = 0;
+        var saturated = false;
+
+        _points.Clear();
+        _owners.Clear();
+        foreach (var p in SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation))
+        {
+            // 体から外れた足（断たれて床に落ちた足）の点は支えにならない。
+            if (p.Position.Y - floorY <= GroundTolerance && fighter.Owns(p.Body))
+            {
+                _points.Add(new ContactPoint(p.Position, Vector3.UnitY, _tuning.Friction, 0));
+                _owners.Add(p);
+            }
+        }
+
+        var force = new Vector3(command.Force.X, MathF.Max(0f, command.Force.Y), command.Force.Z);
+        // 非有限の指令（力や圧力中心が NaN）は力を掛けず数える（NearestInside は NaN で足の角を返す）。力 0 の足の圧力中心は使わないので問わない。
+        var finite = float.IsFinite(force.X + force.Y + force.Z) && (force.Y <= 0f || float.IsFinite(command.CopTarget.X + command.CopTarget.Y));
+        if (!finite)
+        {
+            skips++;
+        }
+
+        if (finite && _points.Count > 0 && force.Y > 0f)
+        {
+            var xz = new Vector2[_points.Count];
+            for (var i = 0; i < xz.Length; i++)
+            {
+                xz[i] = new Vector2(_owners[i].Position.X, _owners[i].Position.Z);
+            }
+
+            var half = fighter.HalfExtents.Foot;
+            var hull = SoleGeometry.ConvexHull(xz);
+            var inside = SoleGeometry.NearestInside(command.CopTarget, SoleGeometry.Inset(hull, _tuning.FootCopMarginRatio * MathF.Min(half.X, half.Z)));
+            saturated = Vector2.DistanceSquared(inside, command.CopTarget) > 1e-8f;
+            AddLimbLimits(fighter, foot, gravity);
+            var forces = new Vector3[_points.Count];
+            var hit = new bool[_limits.Count];
+            _distribution.Solve(CollectionsMarshal.AsSpan(_points), new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), CollectionsMarshal.AsSpan(_limits), forces, hit, []);
+            for (var k = 0; k < forces.Length; k++)
+            {
+                var sp = _owners[k];
+                if (!float.IsFinite(forces[k].X + forces[k].Y + forces[k].Z + sp.Position.X + sp.Position.Y + sp.Position.Z))
+                {
+                    skips++;
+                    continue;
+                }
+
+                fighter.ApplySupportPair(fighter.Parts.Pelvis, sp.Body, sp.Position, forces[k], dt);
+            }
+        }
+
+        if (_tuning.LegSelfWeight > 0f)
+        {
+            CarryLegWeight(fighter, chain, gravity, dt);
+        }
+
+        skips += HoldFootFlat(fighter, chain, heel, heelState, dt);
+        return new FootDriveResult(saturated, skips);
+    }
+
+    /// <summary>
+    /// 肢の強さ: その脚の床の力に要る関節トルクが上限を超えない、という行（自力の脚ならこの力を出せる範囲）。股は 3 軸（玉継手）、膝は腿の横軸、足首は脛の横軸（底屈・背屈）と
+    /// かかとの前後軸（内返し・外返し）。つま先の蝶番は入れない（かかとの点の力を足首が受け止める扱い）。
+    /// </summary>
+    private void AddLimbLimits(Fighter f, int foot, float gravity)
+    {
+        _limits.Clear();
+        var down = new Vector3(0f, -gravity, 0f);
+        var c = f.GetLegChain(foot);
+        var tau = f.GetLegTorqueLimits(foot);
+        var thigh = f.World.GetState(c.Thigh).Orientation;
+        var shin = f.World.GetState(c.Shin).Orientation;
+        var heel = f.World.GetState(c.Heel).Orientation;
+        Vector3 Weight(Vector3 center, ReadOnlySpan<int> subtree)
+        {
+            var sum = Vector3.Zero;
+            foreach (var body in subtree)
+            {
+                sum += Vector3.Cross(f.World.GetState(body).Position - center, down * f.World.GetMass(body));
+            }
+
+            return sum;
+        }
+
+        var hipLoad = Weight(c.Hip, [c.Thigh, c.Shin, c.Heel, c.Toe]);
+        var kneeLoad = Weight(c.Knee, [c.Shin, c.Heel, c.Toe]);
+        var ankleLoad = Weight(c.Ankle, [c.Heel, c.Toe]);
+        void Row(Vector3 at, Vector3 axis, float max, Vector3 load) => _limits.Add(new JointLimit(at, axis, max, Vector3.Dot(Vector3.Normalize(axis), load), 0));
+        Row(c.Hip, Vector3.UnitX, tau.Hip, hipLoad);
+        Row(c.Hip, Vector3.UnitY, tau.Hip, hipLoad);
+        Row(c.Hip, Vector3.UnitZ, tau.Hip, hipLoad);
+        Row(c.Knee, Vector3.Transform(Vector3.UnitX, thigh), tau.Knee, kneeLoad);
+        Row(c.Ankle, Vector3.Transform(Vector3.UnitX, shin), tau.Ankle, ankleLoad);
+        Row(c.Ankle, Vector3.Transform(Vector3.UnitZ, heel), tau.AnkleRoll, ankleLoad);
+    }
+
+    /// <summary>
+    /// 脚の部位（腿・すね・かかと・つま先）の重さを骨盤が持つ: 各部位の重心へ上向きの m g × 割合、骨盤へ同じ作用線の反作用（体の中の力）。
+    /// 配りは全身の重さを骨盤へ運ぶので、脚の部位の重さは骨盤が持つのが釣り合いに合う（足から床へ直に落とすと、差を脚の関節が受け止めて対と喧嘩する）。
+    /// </summary>
+    private void CarryLegWeight(Fighter f, LegChainInfo chain, float gravity, float dt)
+    {
+        foreach (var body in (ReadOnlySpan<int>)[chain.Thigh, chain.Shin, chain.Heel, chain.Toe])
+        {
+            if (!f.Owns(body))
+            {
+                continue;
+            }
+
+            var share = Math.Clamp(_tuning.LegSelfWeight, 0f, 1f) * f.World.GetMass(body) * gravity;
+            // ApplySupportPair(root, contact, point, force): root へ +force、contact へ −force。部位へ上向き（+m g）なので force は下向き。
+            f.ApplySupportPair(f.Parts.Pelvis, body, f.World.GetState(body).Position, new Vector3(0f, -share, 0f), dt);
+        }
+    }
+
+    /// <summary>
+    /// 足（かかとの箱）を平ら（今の向きのまま、傾きだけ 0）に保つ暗黙の PD（ロールとピッチ。ヨーは触らない）。足が少し転がっただけで接地の点が縁だけになり、
+    /// 配った力のモーメントの前提（足裏が床に平ら）が崩れるので、足首の内返し・外返し（内蔵サーボが保たない）を戻す。
+    /// </summary>
+    // state は呼びの初めの状態（床の力の対・脚の重さの力積より前）を使う。力積の後の角速度で読み直すと（2026-12-04 に試した）静かな立ちが 2 秒で倒れる:
+    // 点の力が起こすかかとの回りを PD が減衰させ、接地の反力のモーメントと取り合うため。
+    private int HoldFootFlat(Fighter f, LegChainInfo chain, int heel, in BodyState state, float dt)
+    {
+        if (_tuning.FootFlatStiffness <= 0f)
+        {
+            return 0;
+        }
+
+        // 状態は今読み直す: 床の力の対と脚の重さの力積が、かかとの角速度をもう変えている（呼びの初めの状態では PD の減衰が遅れる）。
+        var (forward, _) = FootSole.FootFrame(state.Orientation);
+        var flat = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(forward.X, forward.Z));
+        var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(state.Orientation), flat));
+        var inertia = JointMath.MinInertia(f.World, heel);
+        var k = _tuning.FootFlatStiffness * _weight;
+        var torque = new Vector3(
+            JointMath.ImplicitTorque(error.X, state.AngularVelocity.X, inertia, k, dt),
+            0f,
+            JointMath.ImplicitTorque(error.Z, state.AngularVelocity.Z, inertia, k, dt));
+        if (!float.IsFinite(torque.X + torque.Z))
+        {
+            return 1;
+        }
+
+        f.ApplyJointTorque(chain.Shin, chain.Heel, torque, dt);
+        return 0;
+    }
+}

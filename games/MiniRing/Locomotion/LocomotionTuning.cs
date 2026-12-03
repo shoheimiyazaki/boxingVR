@@ -185,7 +185,9 @@ public sealed record LocomotionTuning
 
     /// <summary>
     /// 部品を積んだ制御の捕捉点の参照が、落ち着いた捕捉点（1）か、足裏の中心（0）か。立ち姿は重心が足裏の中心より後ろへ 10 cm ほどずれて落ち着き、そこを参照にすると
-    /// 後ろへ押せる余裕が減る（支えの対 S2 の `SettledOffsetShare` と同じ考え）。
+    /// 後ろへ押せる余裕が減る。支えの対（<see cref="Drive"/> = Pair）の層も同じ欄を使う（`SupportPairStand` は 0 = 足裏の中心を結ぶ線の上。落ち着いた位置は脚の重さの運び方で足裏の中心の後ろ 0.4 → 5.4 cm と動き、
+    /// 後ろ押しの限界が 0.12 → 0.25 m/s と変わった。SUPPORT_PAIR_PLAN §S2 の続き 2）。関節トルクの道の層（Drive = JointTorques、Components でない）は使わず、落ち着いた位置のまま。
+    /// 線に垂直な向き（足を左右に開いた立ちでは前後）のずれを、この割合だけ残す。
     /// </summary>
     public float SettledOffsetShare { get; init; } = 0.5f; // 測り（胸の速さの押し、ComponentStandProbe）: 1 は後ろ 0.12・前 0.4・横 0.4 m/s まで、0.5 は前後・横とも 0.8 m/s まで（1.2 で横も）、0.25 は前 0.8 で倒れ、0 は横 0.4 で倒れる
 
@@ -218,11 +220,52 @@ public sealed record LocomotionTuning
     /// 倒れているとき・起き上がるときは今まで通り内蔵サーボが働く。立っている / いないで分ける近道ではなく、層が駆動を持つ間の置き換え（DEBT: 層が 2 つのモデルの間）。
     /// </summary>
     public bool SilenceLegServos { get; init; } = true;
+
+    /// <summary>
+    /// 床の力を体へ渡す出し方（docs/plans/SUPPORT_PAIR_PLAN.md）。<see cref="SupportDrive.JointTorques"/>（既定）は脚の関節トルク（自力の脚、親の計画 §3.8）、
+    /// <see cref="SupportDrive.Pair"/> は支えの対（骨盤と足裏の点の、同じ作用線の上の体の中の力。出せる範囲は肢の関節の上限と接触の物理で縛る）。目標と配りは同じ。
+    /// </summary>
+    public SupportDrive Drive { get; init; } = SupportDrive.JointTorques;
+
+    /// <summary>
+    /// 支えの対の体の向きの PD の固有振動数 [Hz]（骨盤の向きを基準へ戻す、重心まわりのモーメント。SUPPORT_PAIR_PLAN §2.3）。関節トルクの出し方では使わない。
+    /// 2 Hz = 倒立振子の発散の速さ ω（約 3.3 /s ≒ 0.5 Hz）より十分速く、明示の力（240 Hz）で安定な範囲。S1 の測りで決め直す。
+    /// </summary>
+    public float AttitudeHz { get; init; } = 2f;
+
+    /// <summary>
+    /// 仮想の足裏の広げ量 [m]（支えの対だけ。0 で無し）: 足ごとに、床の力の作用点（足裏の点）を足の向きの前後・左右へ、足の中心から外へこの量だけずらした仮想の足裏へ配る。
+    /// 重心に対して床の力の作用線を取れる範囲（圧力中心の置き場所）が、足の縁よりこの量だけ外まで広がる（片足へ体重を乗せ切るときの余裕）。
+    /// 力の対は広げた点で足に掛かる（体の中の力のまま）ので、実際の足裏の外へ広げすぎると足が縁で転がる（物理が出す）。足裏の範囲を超えた分は「足が耐えられる範囲」ではなく、
+    /// 足首・足の向きの PD が受け止められる範囲。広げ量は調整値で、測って決める（SUPPORT_PAIR_PLAN §5 S2）。
+    /// </summary>
+    public float SoleMargin { get; init; }
+
+    /// <summary>支えの対の体の向きの PD の減衰比。</summary>
+    public float AttitudeDampingRatio { get; init; } = 1f;
+
+    /// <summary>
+    /// 脚の部位（腿・すね・足）の自分の重さのうち、骨盤が持つ割合（支えの対だけ。0 で無し、1 で全部）。0 のとき脚の重さは足から床へ直に落ち、
+    /// 床の力の配り（全身の重さを骨盤へ運ぶ）との差を脚の内蔵サーボが関節で受け止める（サーボと対の喧嘩）。1 にすると各部位へ上向きの力 m g を掛け、同じ作用線で骨盤へ −m g を返す
+    /// （体の中の力。運動量・角運動量は変えない）: 脚の重さは骨盤が持つことになり、配りの総量（全身の重さ）と骨盤が受ける力が合って、サーボは形を保つだけでよい。
+    /// </summary>
+    public float LegSelfWeight { get; init; }
+}
+
+/// <summary>床の力を体へ渡す出し方（<see cref="LocomotionTuning.Drive"/>）。</summary>
+public enum SupportDrive
+{
+    /// <summary>脚の関節トルク（ヤコビアン転置の静力学、自力の脚）。</summary>
+    JointTorques,
+
+    /// <summary>支えの対（仮想の剛い脚: 骨盤と足裏の点の対の力）。</summary>
+    Pair,
 }
 
 /// <summary>
 /// 層への目標（P3a は体重の置き場だけ。拡張: 高さ・胴の向き・速さ）。入力元（検査台・ボット・コントローラ・VR）が出す値で、位置や姿勢は書き換えない
 /// （<see cref="FighterCommand"/> との写しは P6）。
 /// </summary>
+/// <param name="Yaw">体の向きの目標（骨盤の前の向きのワールドのヨー [rad]。<c>atan2(前.X, 前.Z)</c>）。null なら、立ち姿が落ち着いたときの向きのまま。支えの対だけが使う（体の向きの PD の基準をこの向きへ回す。回すモーメントは足裏の摩擦が出せる範囲）。</param>
 /// <param name="WeightShift">体重の置き場: 0 = 前足（足 0）の足裏の中心の上、1 = 後ろ足の上（0〜1 の途中は 2 つの中心の間の線上）。null なら、立ち姿が落ち着いたときの重心の置き場所のまま。</param>
-public readonly record struct LocomotionGoal(float? WeightShift);
+public readonly record struct LocomotionGoal(float? WeightShift, float? Yaw = null);

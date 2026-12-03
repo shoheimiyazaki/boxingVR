@@ -39,11 +39,19 @@ internal static class StandBench
         _ => (0f, -1f),
     };
 
+    /// <summary>
+    /// 積み重ねの設定。対の道（docs/plans/SUPPORT_PAIR_PLAN.md B2）は、脚の内蔵サーボを残し（関節トルクで体重を運ばない）、脚の部位の重さを骨盤が持ち（1 = 物理の値）、
+    /// 足裏の縁の余裕 0・捕捉の速さ 8・基準は足裏の中心（測って選んだ。SupportPairProbe.Stack_Table）。<paramref name="overrides"/> は "名前=値" の上書き（<see cref="Override"/>）。
+    /// </summary>
     private static LocomotionTuning Stack(FootDriveKind drive, IReadOnlyList<string> overrides)
     {
-        var tuning = new LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f, FootDrive = drive };
+        var tuning = drive == FootDriveKind.Pair
+            ? new LocomotionTuning { Components = true, FootDrive = drive, SilenceLegServos = false, LegSelfWeight = 1f, FootFlatStiffness = 0.1f, FootCopMarginRatio = 0f, CaptureRate = 8f, SettledOffsetShare = 0f }
+            : new LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f, FootDrive = drive };
         return Override(tuning, overrides);
     }
+
+    private static FighterTuning StackBody(FootDriveKind drive) => drive == FootDriveKind.Pair ? FighterTuning.SupportPairStand : FighterTuning.LocomotionStand;
 
     /// <summary>"名前=値" の列で <see cref="LocomotionTuning"/> の値を上書きした写しを返す（調整値の掃引用: <c>--set StepSeconds=0.25,StepTransferSeconds=0.15</c>）。</summary>
     internal static LocomotionTuning Override(LocomotionTuning tuning, IReadOnlyList<string> overrides)
@@ -66,14 +74,15 @@ internal static class StandBench
         return copy;
     }
 
-    /// <summary>名前（"monolith"・"stack"）から立つ制御を作る。stack は <paramref name="drive"/> の足の駆動を使い、踏み出しを入れた変種を持つ（<paramref name="overrides"/> は stack の調整値の上書き）。</summary>
+    /// <summary>名前（"monolith"・"stack"・"supportpair"）から立つ制御を作る。stack は <paramref name="drive"/> の足の駆動を使い、踏み出しを入れた変種を持つ（<paramref name="overrides"/> は stack の調整値の上書き）。supportpair は S2 の今の対（旧い一枚岩の層に対の道、<see cref="FighterTuning.SupportPairStand"/>）。</summary>
     internal static Subject Create(string name, FootDriveKind drive, IReadOnlyList<string> overrides) => name switch
     {
         "monolith" => new Subject("monolith", FighterTuning.LocomotionStand, null),
+        "supportpair" => new Subject("supportpair-s2", FighterTuning.SupportPairStand, null),
         "stack" => new Subject($"stack-{drive.ToString().ToLowerInvariant()}",
-            FighterTuning.LocomotionStand with { Locomotion = Override(Stack(drive, overrides), ["StepTriggerDeficit=0"]) }, // 踏み出しを切った変種（--set で踏み出しの値を渡しても切る）
-            FighterTuning.LocomotionStand with { Locomotion = Override(Stack(drive, overrides), overrides.Any(o => o.StartsWith("StepTriggerDeficit", StringComparison.Ordinal)) ? [] : [$"StepTriggerDeficit={StepDeficit.ToString(CultureInfo.InvariantCulture)}"]) }),
-        _ => throw new ArgumentException($"--tuning は monolith・stack（{name}）。"),
+            StackBody(drive) with { Locomotion = Override(Stack(drive, overrides), ["StepTriggerDeficit=0"]) }, // 踏み出しを切った変種（--set で踏み出しの値を渡しても切る）
+            StackBody(drive) with { Locomotion = Override(Stack(drive, overrides), overrides.Any(o => o.StartsWith("StepTriggerDeficit", StringComparison.Ordinal)) ? [] : [$"StepTriggerDeficit={StepDeficit.ToString(CultureInfo.InvariantCulture)}"]) }),
+        _ => throw new ArgumentException($"--tuning は monolith・stack・supportpair（{name}）。"),
     };
 
     private static BoxingGame NewGame(FighterTuning tuning, RingLayout? ring)

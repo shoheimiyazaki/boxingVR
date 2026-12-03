@@ -1328,6 +1328,24 @@ public sealed record FighterTuning
     };
 
     /// <summary>
+    /// 支えの対で立つ体（docs/plans/SUPPORT_PAIR_PLAN.md S1）: <see cref="LocomotionStand"/> と同じ外の補助 0・同じ目標と配りで、床の力を脚の関節トルクでなく、
+    /// 骨盤と足裏の点の対の力（仮想の剛い脚）で運ぶ。出せる範囲は脚の関節の上限（肢の強さ）と接触の物理（摩擦・足裏の範囲）で縛る。脚の内蔵サーボは切らず、脚の形を保つ。
+    /// 脚のサーボ 11.92 Hz（体の既定。HybridPunch の 22 Hz は脚の形を対の力と別の向きへ引いて、対が体重の 1.25 倍を運び床は 1.0 倍だった。11.92 Hz で 1.08 倍・6 秒立つ。
+    /// 5 Hz は脚が形を保てず 2.8 秒で崩れる。サーボを切って層の姿勢の PD に任せると 1.8 秒で崩れる。SUPPORT_PAIR_PLAN §5 S1）。
+    /// </summary>
+    public static FighterTuning SupportPairStand { get; } = LocomotionStand with
+    {
+        LegServoHz = 11.92f,
+        // 足の向きを保つ PD（足首の内返し・外返しを保つ）0.1 m/rad: 内蔵サーボは足の横の傾きを保たず、片足へ体重を乗せ切ると足が縁で転がって 4.5 秒で崩れた（0 → 6.5 秒に倒れる、
+        // 0.02〜0.4 はすべて 12 秒立つ）。捕捉点の帰還 8 /s: 4 では荷重が 80% で止まる（向きの PD との取り合い）、8 で 86〜93%（SUPPORT_PAIR_PLAN §5 S2）。
+        // 脚の部位の重さのうち骨盤が持つ割合 1（物理の値: 脚の重さは骨盤が持つ）: 0 では脚の重さを内蔵サーボが関節で受け止め（片脚で 0.11 体重ぶん）、その上向きの力が傾いた脚の分だけ荷重の抜けた足を横へ押して、足が立っている足の下まで 21 cm 滑った
+        // （足の箱 40 Hz・重心を足裏の中心の上に置くと 1 で 1.9 cm）。以前は 1 にすると後ろの押しの限界が下がったので 0.75 にしていた（DEBT）。原因は重心の落ち着く位置が足裏の中心の後ろ 5 cm へずれて後ろの余裕が減ったこと（腿の重さを運ぶとき）で、
+        // 重心の基準を足裏の中心を結ぶ線の上に置く（SettledOffsetShare 0）と、1 でも後ろの限界は 0.24〜0.28 m/s（重心の速さ。前 0.32 以上、左右 0.2〜0.24、体重移動は 100% まで立つ）。
+        // 足の箱の接触を 40 Hz（FootContactHz。体重を受ける軽い足の箱の沈みを 46 → 9 mm）: 前の限界 0.16 → 0.32 以上、後ろ 0.12 → 0.16〜0.2、滑り 2.4 → 0.8 cm（SUPPORT_PAIR_PLAN §S2 の続き 2）。
+        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false, FootFlatStiffness = 0.1f, CaptureRate = 8f, LegSelfWeight = 1f, SettledOffsetShare = 0f },
+    };
+
+    /// <summary>
     /// 標準の体（2026-11-22、ユーザーの指定で分割胴を制式採用）: 胸と腹に分けた胴（<see cref="SplitTorso"/>）。腰は脚と床の代わりに外から強く回し・運び
     /// （床の反力は <c>LimitToSupport</c> の支えのモデルで別に持つ）、腹・胸・腕は体の中の関節の力（反作用つき）で腰を追う。立つのはホバーの近道。
     /// 出発点はダイナミック版（<see cref="DynamicPunch"/>）に体幹の回旋トルク 360 N·m・意識の戻り 2 倍（体の版 109 で 0.5 倍の 0.0208 へ）・足の受け止め許容 2 倍を重ねた値
