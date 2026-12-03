@@ -189,6 +189,12 @@ public sealed record LocomotionTuning
     /// <summary>揃える足の持ち上げ [m]（低く滑らせる）。</summary>
     public float StepJoinLift { get; init; } = 0.02f;
 
+    /// <summary>
+    /// 踏み出しの引き金の「押せる範囲」を、足の作用が実際に使う余裕（<see cref="FootCopMarginRatio"/>）で測る（真）か、測りの <see cref="LocomotionState.Pushable"/>（余裕 0.5 固定）で測る（偽）か。
+    /// 余裕の小さい足の駆動（対の道は 0）で、足首の戦略で戻せるのに踏み出して崩れるのを避ける。
+    /// </summary>
+    public bool StepTriggerUsesActuatorMargin { get; init; } = true;
+
     /// <summary>踏み出す足を、捕捉点に近い足（偽）でなく、いま荷重の軽い足（真）にする。</summary>
     public bool StepLightFoot { get; init; } = true; // 測り: 近い足は 右 0.43、軽い足は 右 1.0 m/s（横の押しでは、近い足が押しの向きの荷重を受けて持ち上げられない）
 

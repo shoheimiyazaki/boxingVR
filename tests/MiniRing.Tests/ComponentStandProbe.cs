@@ -153,6 +153,93 @@ public sealed class ComponentStandProbe
         }
     }
 
+    /// <summary>
+    /// 打たれていないのに倒れる（統括の最優先、S2 の B7）の時系列: 足を動かさない打ち合い（swarmer 対 champion、間合い 1.0 m、種 1）の赤（<c>game.Player</c>）の、層の内側
+    /// （高さの参照と実際の高さ、縦の力の指令と配った力、荷重、捕捉点の誤差、踏み出しの相、圧力中心の飽和、骨盤の傾き）。
+    /// </summary>
+    [TestMethod]
+    public void Probe_StumbleTrace()
+    {
+        var corners = new BoxingCorners("bout", s => new StationaryControl(MiniRing.Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(MiniRing.Bots.BotCatalog.Create("champion", s)), VoxelGloves: true)
+            with { Ring = RingLayout.BalanceStage with { StartGap = 1.0f } };
+        using var game = new BoxingGame(FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { StepTriggerDeficit = float.Parse(Environment.GetEnvironmentVariable("STUMBLE_STEP") ?? "0.025", System.Globalization.CultureInfo.InvariantCulture), HeightForceLimit = float.Parse(Environment.GetEnvironmentVariable("STUMBLE_HFL") ?? "1.05", System.Globalization.CultureInfo.InvariantCulture) } }, 1, corners);
+        var red = game.Player;
+        for (var i = 0; i < 240 * 7; i++)
+        {
+            game.Step(default, Dt);
+            var t = (i + 1) * Dt;
+            if (t >= 4.3f && t <= 5.9f && i % 12 == 0 && red.LocomotionLayer?.Components is { } c)
+            {
+                var state = LocomotionState.Measure(red, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+                var w = state.Mass * 9.81f;
+                var sum = Math.Max(1e-6f, state.FootLoad[0] + state.FootLoad[1]);
+                Console.WriteLine(FormattableString.Invariant($"t={t:0.00} 骨盤 {red.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00} 重心の高さ {state.Com.Y - state.FloorY:0.000} 参照 {c.HeightReference:0.000} 指令Y {c.CommandedForce.Y / w:0.00}W 配った {c.Achieved.Y / w:0.00}W 荷重 {state.FootLoad[0] / sum:0.00}/{state.FootLoad[1] / sum:0.00} 捕捉点の誤差 ({c.CaptureError.X:0.00},{c.CaptureError.Y:0.00}) 相 {c.StepPhase} 歩 {c.Steps} 飽和 {c.FootSaturated[0]}/{c.FootSaturated[1]} 接地 {c.Grounded} 傾き {ComponentStandTests.PelvisTiltDegrees(red):0.0}° 頭 {red.LastCommand.HeadOffset.Y:0.00}"));
+            }
+        }
+    }
+
+    /// <summary>"名前=値" の組（カンマ区切り）で <see cref="LocomotionTuning"/> を上書きした写し。</summary>
+    private static LocomotionTuning WithOverrides(LocomotionTuning tuning, string? overrides)
+    {
+        if (string.IsNullOrWhiteSpace(overrides))
+        {
+            return tuning;
+        }
+
+        var copy = (LocomotionTuning)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(tuning, null)!;
+        foreach (var item in overrides.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var parts = item.Split('=', 2);
+            var property = typeof(LocomotionTuning).GetProperty(parts[0].Trim())!;
+            var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+            property.SetValue(copy, type.IsEnum ? Enum.Parse(type, parts[1], true) : Convert.ChangeType(parts[1], type, CultureInfo.InvariantCulture));
+        }
+
+        return copy;
+    }
+
+    /// <summary>
+    /// 打たれていないのに倒れる数（足を動かさない打ち合い、種 1〜6、<c>STUMBLE_SECONDS</c> 秒（既定 20）、赤・青の合計）を、調整値の上書き（<c>STUMBLE_SET</c> = "名前=値,..."）ごとに数える。
+    /// 倒れた時の意識が 0.9 以上のものだけ数える（ノックアウトは除く）。
+    /// </summary>
+    [TestMethod]
+    public void Probe_StumbleCount()
+    {
+        var overrides = Environment.GetEnvironmentVariable("STUMBLE_SET");
+        var seconds = float.Parse(Environment.GetEnvironmentVariable("STUMBLE_SECONDS") ?? "20", CultureInfo.InvariantCulture);
+        var seeds = (Environment.GetEnvironmentVariable("STUMBLE_SEEDS") ?? "1,2,3,4,5,6").Split(',').Select(int.Parse).ToArray();
+        var perSeed = new string[seeds.Length];
+        Parallel.For(0, seeds.Length, new ParallelOptions { MaxDegreeOfParallelism = 3 }, k =>
+        {
+            var seed = seeds[k];
+            var corners = new BoxingCorners("bout", s => new StationaryControl(MiniRing.Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(MiniRing.Bots.BotCatalog.Create("champion", s)), VoxelGloves: true)
+                with { Ring = RingLayout.BalanceStage with { StartGap = 1.0f } };
+            var tuning = FighterTuning.SupportPairFight with { Locomotion = WithOverrides(FighterTuning.SupportPairFight.Locomotion!, overrides) };
+            using var game = new BoxingGame(tuning, seed, corners);
+            var falls = new List<string>();
+            var wasDown = new bool[2];
+            var fighters = new[] { game.Player, game.Cpu };
+            for (var i = 0; i < (int)(240 * seconds); i++)
+            {
+                game.Step(default, Dt);
+                for (var who = 0; who < 2; who++)
+                {
+                    var f = fighters[who];
+                    var down = f.State != FighterState.Standing || f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f;
+                    if (down && !wasDown[who] && f.Consciousness >= 0.9f)
+                    {
+                        falls.Add(FormattableString.Invariant($"{(who == 0 ? "赤" : "青")}@{(i + 1) * Dt:0.0}"));
+                    }
+
+                    wasDown[who] = down;
+                }
+            }
+
+            perSeed[k] = $"種 {seed}: {falls.Count} {string.Join(" ", falls)}";
+        });
+        Console.WriteLine($"設定 [{overrides ?? "既定"}] 秒 {seconds}: " + string.Join(" | ", perSeed));
+    }
+
     /// <summary>釣り合いの舞台（動画の場）で、押さずに立たせたときの様子（試験の場との違いを見る）。</summary>
     [TestMethod]
     public void Probe_StageStand()

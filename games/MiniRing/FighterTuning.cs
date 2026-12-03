@@ -1362,7 +1362,9 @@ public sealed record FighterTuning
             FootFlatStiffness = 0.1f,
             FootCopMarginRatio = 0f,
             CaptureRate = 8f,
-            SettledOffsetShare = 0f,
+            // 捕捉点の参照は、足裏の中心と落ち着いた位置の中間（0.5）。0（足裏の中心の上）は、足を動かさない打ち合い（swarmer 対 champion、種 1〜6）の 20 秒で、打たれていないのに倒れる
+            // （上体の動きで重心が横へ寄り、参照が遠くて戻せない）のが 6 件、0.5 で 60 秒 × 6 種とも 0 件（SUPPORT_PAIR_PLAN B7、LOWER_BODY_COMPONENTS_PLAN §5.6）。押しの限界は後ろだけ下がる。
+            SettledOffsetShare = 0.5f,
             StepTriggerDeficit = 0.025f,
         },
     };
