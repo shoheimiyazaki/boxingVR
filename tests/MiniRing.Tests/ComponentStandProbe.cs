@@ -178,6 +178,27 @@ public sealed class ComponentStandProbe
         }
     }
 
+    /// <summary>関節の上限（張り 1・無傷）に対する、立つ・片足へ寄せる・押される間の要るトルクの最大の比（1 を超えると切られて、張り 1 でも結果が変わる）。</summary>
+    [TestMethod]
+    public void Probe_LimitUse()
+    {
+        static float? Program(float t) => t < 3f ? null : 0.5f - (0.5f * ComponentStandTests.Smooth((t - 3f) / 0.5f));
+        var use = new float[4];
+        ComponentStandTests.RunShift(ComponentStandTests.With(ComponentStandTests.Stack), 8f, Program, (_, cpu) =>
+        {
+            if (cpu.LocomotionLayer?.Components?.JointLimitUse is { } u)
+            {
+                for (var k = 0; k < 4; k++)
+                {
+                    use[k] = MathF.Max(use[k], u[k]);
+                }
+            }
+        });
+        var limits = ComponentStandTests.With(ComponentStandTests.Stack);
+        Console.WriteLine($"片足へ寄せる 8 秒: 上限に対する最大の比 股 {use[0]:0.00} 膝 {use[1]:0.00} 足首 {use[2]:0.00} つま先 {use[3]:0.00}");
+        _ = limits;
+    }
+
     /// <summary>"名前=値" の組（カンマ区切り）で <see cref="LocomotionTuning"/> を上書きした写し。</summary>
     private static LocomotionTuning WithOverrides(LocomotionTuning tuning, string? overrides)
     {

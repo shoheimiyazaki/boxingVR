@@ -193,7 +193,20 @@ public sealed record LocomotionTuning
     /// 踏み出しの引き金の「押せる範囲」を、足の作用が実際に使う余裕（<see cref="FootCopMarginRatio"/>）で測る（真）か、測りの <see cref="LocomotionState.Pushable"/>（余裕 0.5 固定）で測る（偽）か。
     /// 余裕の小さい足の駆動（対の道は 0）で、足首の戦略で戻せるのに踏み出して崩れるのを避ける。
     /// </summary>
-    public bool StepTriggerUsesActuatorMargin { get; init; } = true;
+    public bool StepTriggerUsesActuatorMargin { get; init; }
+
+    /// <summary>
+    /// 関節の道（<see cref="JointFootDrive"/>）が、関節のトルクを体の強さの上限（<see cref="Fighter.GetLegTorqueLimits"/>: 体格 × 筋肉の残り × 張り × 活力）で切るか。
+    /// 偽だと張りも傷も無視して立つ（張り 0.17・意識 0 でも 9.7 秒立った）。張り 1・無傷では上限が静かな立ちのトルクより大きく、真でも結果は変わらない。
+    /// </summary>
+    public bool JointLimitsFollowBody { get; init; } = true;
+
+    /// <summary>
+    /// 関節の道が股・膝のトルクを切る上限の倍率（<see cref="JointLimitsFollowBody"/> のとき）。体の強さの上限（張り 1・無傷）に対して、関節の道が片足へ寄せるときに要る股・膝のトルクは
+    /// 2.15 倍・1.80 倍（関節の道は筋の上限を考えずに床の力のトルクを出している）なので、上限そのままだと張り 1 でも切れて結果が変わる。倍率 12 は、張りが 0.15 付近を切るまで切れない値
+    /// （対の道の「沈み始めは張り 0.1 付近」と同じ形: 要るトルクは上限の約 10%）。数値の選び方であって物理の値ではない（DEBT）。
+    /// </summary>
+    public float JointLimitScale { get; init; } = 12f;
 
     /// <summary>踏み出す足を、捕捉点に近い足（偽）でなく、いま荷重の軽い足（真）にする。</summary>
     public bool StepLightFoot { get; init; } = true; // 測り: 近い足は 右 0.43、軽い足は 右 1.0 m/s（横の押しでは、近い足が押しの向きの荷重を受けて持ち上げられない）
