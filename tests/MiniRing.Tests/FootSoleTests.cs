@@ -154,6 +154,45 @@ public sealed class FootSoleTests
         Assert.AreEqual(predicted, stiff / world, 0.1f, "沈みの比 ≈ (17.87/40)² = 0.2");
     }
 
+    /// <summary>
+    /// 足裏の柔らかさ（接触のばね）: 関節を増やさず、足の箱が荷重の下で傾くぶんだけ圧力中心が足裏の中を動く（圧力中心 ∝ 傾き）。
+    /// 傾きは ω² に反比例する（同じ圧力中心の移動に要る傾き ∝ 1/f²）。線形（圧力中心 25% → 50% で傾きが 2 倍）で、40 Hz なら足の長さの半分まで圧力中心を動かして傾きは約 1°。
+    /// </summary>
+    [TestMethod]
+    public void FootPad_CopShiftIsLinearInTilt_AndTiltFallsWithFrequencySquared()
+    {
+        static (float Cop, float TiltDegrees) Settle(float hz, float copFraction)
+        {
+            var half = FighterTuning.StandardHalfExtents.Foot;
+            using var world = new PhysicsWorld();
+            world.AddStaticBox(new Vector3(0f, -0.5f, 0f), new Vector3(5f, 0.5f, 5f));
+            var box = world.AddDynamicBox(new Vector3(0f, half.Y + 0.001f, 0f), half, 1.5f);
+            world.SetContactFrequency(box, hz);
+            const float Load = 380f;
+            var moment = Load * copFraction * half.Z;
+            for (var i = 0; i < 480; i++)
+            {
+                world.ApplyLinearImpulse(box, new Vector3(0f, -Load * Dt, 0f));
+                world.ApplyAngularImpulse(box, new Vector3(moment * Dt, 0f, 0f));
+                world.Step(Dt);
+            }
+
+            var s = world.GetState(box);
+            var r = FootSole.Summarize(world.ContactForcesOn([box]), [box], Dt, 700f, Vector3.UnitZ, Vector3.UnitX);
+            var tilt = MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitZ, s.Orientation).Y, -1f, 1f)) * 180f / MathF.PI;
+            return (r.Cop!.Value.Y - s.Position.Z, MathF.Abs(tilt));
+        }
+
+        var half50 = Settle(40f, 0.5f);
+        var half25 = Settle(40f, 0.25f);
+        var soft50 = Settle(PhysicsWorld.ContactFrequencyHz, 0.5f);
+        Assert.AreEqual(0.5f * FighterTuning.StandardHalfExtents.Foot.Z, half50.Cop, 0.006f, "圧力中心は指令どおり（足の長さの半分の半分）に動く");
+        Assert.AreEqual(2f, half50.TiltDegrees / half25.TiltDegrees, 0.1f, "圧力中心が 2 倍動くには傾きも 2 倍（線形）");
+        Assert.IsLessThan(2f, half50.TiltDegrees, "40 Hz: 圧力中心を半分まで動かしても傾きは 2° 未満");
+        var predicted = (40f / PhysicsWorld.ContactFrequencyHz) * (40f / PhysicsWorld.ContactFrequencyHz);
+        Assert.AreEqual(predicted, soft50.TiltDegrees / half50.TiltDegrees, 0.3f, "傾き ∝ 1/f²");
+    }
+
     /// <summary>接触のばねの上書きは、有限で 0 以上の値と、既知の体だけを受け付ける。</summary>
     [TestMethod]
     public void SetContactFrequency_RejectsBadInput()
