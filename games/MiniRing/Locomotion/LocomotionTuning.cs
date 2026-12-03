@@ -139,7 +139,7 @@ public sealed record LocomotionTuning
     public float StepTriggerDeficit { get; init; }
 
     /// <summary>踏み出す足を運ぶ時間 [s]（人の 1 歩の遊脚期 0.3〜0.4 秒）。</summary>
-    public float StepSeconds { get; init; } = 0.35f;
+    public float StepSeconds { get; init; } = 0.25f; // 測り（standbench の掃引）: 0.35 秒は後ろ 0.35〜0.43、0.25 秒＋軽い足＋短い外挿は 0.7、0.2 秒は悪化
 
     /// <summary>踏み出す足を持ち上げる高さ [m]。</summary>
     public float StepLift { get; init; } = 0.05f;
@@ -150,14 +150,29 @@ public sealed record LocomotionTuning
     /// <summary>着地した足に荷重を戻して落ち着くまでの時間 [s]。</summary>
     public float StepLandSeconds { get; init; } = 0.4f;
 
+    /// <summary>
+    /// 立脚の姿勢のトルクの範囲の投影が全部かかる荷重（体重の割合）。これ未満では、荷重に比例して弱め、除かれなかった姿勢のトルク（膝の曲がりを基準へ戻す）が残る
+    /// （<see cref="StanceLeg"/>。部品を積んだ制御が重みを渡したとき）。大きくすると、荷重の軽い脚の膝が曲がりを保つ。
+    /// </summary>
+    public float LegPostureBlendLoad { get; init; } = 0.1f;
+
+    /// <summary>着地のあと、重心の置き場を、着地した足の上（真）にするか、2 つの足の真ん中（偽）にするか。</summary>
+    public bool StepLandOnLanded { get; init; }
+
+    /// <summary>着地のあと、取り残された足（立っていた足）を、着地した足の横へ運ぶ（2 歩目）か。偽なら取り残された足は姿勢の PD に任せる。</summary>
+    public bool StepJoin { get; init; }
+
+    /// <summary>踏み出す足を、捕捉点に近い足（偽）でなく、いま荷重の軽い足（真）にする。</summary>
+    public bool StepLightFoot { get; init; } = true; // 測り: 近い足は 右 0.43、軽い足は 右 1.0 m/s（横の押しでは、近い足が押しの向きの荷重を受けて持ち上げられない）
+
     /// <summary>着地点を決める捕捉点の外挿に足す、着地後に荷重が乗るまでの時間の割合（<see cref="StepLandSeconds"/> のこの倍）。外挿は e^{ω T} 倍なので、大きいと小さい不足でも歩幅が上限に張り付く。</summary>
-    public float StepLandShare { get; init; } = 0.5f;
+    public float StepLandShare { get; init; } = 0.2f; // 測り: 0.5 は後ろ 0.43、0.2 は 0.53（0 は悪化）
 
     /// <summary>体重を立つ足へ移すのを待つ最大の時間 [s]。</summary>
-    public float StepTransferSeconds { get; init; } = 0.3f;
+    public float StepTransferSeconds { get; init; } = 0.15f; // 測り: 0.3 は後ろ 0.43、0.15 は 0.5
 
     /// <summary>踏み出す足を持ち上げてよい荷重の割合（足の荷重 ÷ 両足の荷重）。</summary>
-    public float StepLiftLoad { get; init; } = 0.15f;
+    public float StepLiftLoad { get; init; } = 0.4f; // 測り: 軽い足を選ぶので、荷重が 4 割まで下がれば持ち上げてよい
 
     /// <summary>部品を積んだ制御（<see cref="Components"/>）の下の段: 足ごとの床の力・圧力中心をどう出すか（<see cref="FootDriveKind"/>）。既定は関節の道。</summary>
     public FootDriveKind FootDrive { get; init; } = FootDriveKind.Joint;

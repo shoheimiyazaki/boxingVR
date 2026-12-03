@@ -72,6 +72,12 @@ internal sealed class StandController
 
     internal int Steps => _stepper.Steps;
 
+    /// <summary>踏み出す足（診断）。</summary>
+    internal int SwingFoot => _stepper.SwingFoot;
+
+    /// <summary>直前に決めた着地の足首の位置（診断）。</summary>
+    internal System.Numerics.Vector3 StepLanding => _stepper.Landing;
+
     /// <summary>高さの参照（床から、診断）。</summary>
     internal float HeightReference => _heightReference;
 
@@ -179,7 +185,7 @@ internal sealed class StandController
 
         for (var foot = 0; foot < 2; foot++)
         {
-            var swinging = step.Phase == StepPhase.Swing && step.SwingFoot == foot && step.Target is not null;
+            var swinging = step.Target is not null && step.SwingFoot == foot; // 踏み出す足（Swing）と、着地のあと取り残された足を揃える足（Land）
             if (swinging)
             {
                 // 浮いた足: 床の力は 0（足の作用は足を平らに保つだけ）、股・膝は足首を経路へ運ぶ。

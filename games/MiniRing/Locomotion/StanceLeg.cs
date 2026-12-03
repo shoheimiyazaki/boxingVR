@@ -16,9 +16,6 @@ public readonly record struct LegTorques(Vector3 Hip, Vector3 Knee, Vector3 Coxa
 /// </summary>
 internal sealed class StanceLeg
 {
-    /// <summary>姿勢のトルクの範囲の投影が全部かかる荷重（体重の割合）。これ未満では、荷重に比例して弱める（<see cref="Compute"/> の weight を渡したとき）。</summary>
-    private const float LoadBlendShare = 0.1f;
-
     private readonly LocomotionTuning _tuning;
     private readonly ForceRangeProjector _projector = new();
     private readonly Quaternion[] _hipReference;
@@ -79,7 +76,7 @@ internal sealed class StanceLeg
                 {
                     // 荷重の割合で投影を連続に入れる: 荷重が体重の 10% 以上で全部（範囲を除く）、0 に近づくと除かない姿勢のトルクへ連続につながる
                     // （「荷重 0⁺ で全部除き、0 ちょうどで全部かかる」段差を作らない）。
-                    var s = Math.Clamp(floor.Y / (LoadBlendShare * weight), 0f, 1f);
+                    var s = Math.Clamp(floor.Y / (_tuning.LegPostureBlendLoad * weight), 0f, 1f);
                     _posture[0] = free0 + (s * (_posture[0] - free0));
                     _posture[1] = free1 + (s * (_posture[1] - free1));
                 }
