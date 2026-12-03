@@ -15,15 +15,20 @@ internal sealed class SwingLeg
 {
     private readonly LocomotionTuning _tuning;
     private readonly ForceRangeProjector _projector = new();
-    private readonly Quaternion[] _hipReference = new Quaternion[2];
-    private readonly Quaternion[] _kneeReference = new Quaternion[2];
-    private readonly bool[] _captured = new bool[2];
-    private readonly Vector3[] _posture = new Vector3[2];
+    private readonly Quaternion[] _hipReference;
+    private readonly Quaternion[] _kneeReference;
+    private readonly bool[] _captured;
+    private readonly Vector3[] _posture = new Vector3[2]; // 股・膝（足ごとではなく関節ごと）
     private readonly Vector3[] _arms = new Vector3[2];
 
-    internal SwingLeg(LocomotionTuning tuning)
+    /// <param name="tuning">層の調整値。</param>
+    /// <param name="legCount">脚の数（足の番号は 0 から legCount − 1。既定 2 = 二足）。</param>
+    internal SwingLeg(LocomotionTuning tuning, int legCount = 2)
     {
         _tuning = tuning;
+        _hipReference = new Quaternion[legCount];
+        _kneeReference = new Quaternion[legCount];
+        _captured = new bool[legCount];
     }
 
     /// <summary>脚 <paramref name="foot"/> の今の姿勢を基準に取る（立っているときに 1 度。立脚の部品と同じ基準）。</summary>
@@ -81,7 +86,7 @@ internal sealed class SwingLeg
             _arms[0] = c.Ankle - c.Hip;
             _arms[1] = c.Ankle - c.Knee;
             _projector.Project(_posture, _arms, includeMoment: false);
-            torques = new LegTorques(torques.Hip + _posture[0], torques.Knee + _posture[1]);
+            torques = torques with { Hip = torques.Hip + _posture[0], Knee = torques.Knee + _posture[1] };
         }
 
         return torques;

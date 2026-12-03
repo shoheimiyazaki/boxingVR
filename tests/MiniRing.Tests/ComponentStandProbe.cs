@@ -79,28 +79,41 @@ public sealed class ComponentStandProbe
     {
         static float? Program(float t) => t < 3f ? null : 0.5f - (0.5f * ComponentStandTests.Smooth((t - 3f) / 0.5f));
         var rows = new List<string>();
-        ComponentStandTests.RunShift(ComponentStandTests.With(ComponentStandTests.Stack with { HeightHz = 0.05f }), 8f, Program, (t, cpu) =>
+        foreach (var blend in new[] { 0.1f, 0.3f, 0.6f, 1.0f })
         {
-            if (t >= 2.5f && t % 0.5f < Dt && cpu.LocomotionLayer?.Components is { } c)
+            rows.Add($"--- 姿勢の投影が全部かかる荷重 {blend} W ---");
+            var settled = new List<string>();
+            var (outcome, _) = ComponentStandTests.RunShift(ComponentStandTests.With(ComponentStandTests.Stack with { LegPostureBlendLoad = blend }), 8f, Program, (t, cpu) =>
             {
-                var w = cpu.TotalMass * 9.81f;
-                var sb = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"t={t:0.0} 総 {c.CommandedForce.Y / w:0.00}W"));
-                for (var foot = 0; foot < 2; foot++)
+                if (t >= 7f && t % 0.5f < Dt && cpu.LocomotionLayer?.Components is { } c)
                 {
-                    var r = FootSole.Read(cpu, foot, Dt, BoxingGame.RingSurfaceHeight, w);
-                    var chain = cpu.GetLegChain(foot);
-                    var rel = Quaternion.Concatenate(cpu.World.GetState(chain.Shin).Orientation, Quaternion.Conjugate(cpu.World.GetState(chain.Thigh).Orientation));
-                    var knee = 2f * MathF.Acos(Math.Clamp(MathF.Abs(rel.W), 0f, 1f)) * Degrees;
-                    sb.Append(CultureInfo.InvariantCulture, $" | 足{foot} 指令 {c.FootForce[foot].Y / w:0.00}W 実際 {r.Force.Y / w:0.00}W 水平 ({r.Force.X / w:0.00},{r.Force.Z / w:0.00}) 膝 {knee:0}° 傾き {r.HeelTilt * Degrees:0.0}° 圧力中心 {(r.Cop is { } cop ? $"({cop.X:0.000},{cop.Y:0.000})" : "なし")}");
+                    settled.Add(Describe(cpu, c, t));
                 }
+            });
+            rows.Add($"downAt={outcome.DownAt}");
+            rows.AddRange(settled.Take(1));
+        }
 
-                rows.Add(sb.ToString());
-            }
-        });
         foreach (var row in rows)
         {
             Console.WriteLine(row);
         }
+    }
+
+    private static string Describe(Fighter cpu, StandController c, float t)
+    {
+        var w = cpu.TotalMass * 9.81f;
+        var sb = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"t={t:0.0} 総 {c.CommandedForce.Y / w:0.00}W"));
+        for (var foot = 0; foot < 2; foot++)
+        {
+            var r = FootSole.Read(cpu, foot, Dt, BoxingGame.RingSurfaceHeight, w);
+            var chain = cpu.GetLegChain(foot);
+            var rel = Quaternion.Concatenate(cpu.World.GetState(chain.Shin).Orientation, Quaternion.Conjugate(cpu.World.GetState(chain.Thigh).Orientation));
+            var knee = 2f * MathF.Acos(Math.Clamp(MathF.Abs(rel.W), 0f, 1f)) * Degrees;
+            sb.Append(CultureInfo.InvariantCulture, $" | 足{foot} 指令 {c.FootForce[foot].Y / w:0.00}W 実際 {r.Force.Y / w:0.00}W 膝 {knee:0}°");
+        }
+
+        return sb.ToString();
     }
 
     /// <summary>釣り合いの舞台（動画の場）で、押さずに立たせたときの様子（試験の場との違いを見る）。</summary>

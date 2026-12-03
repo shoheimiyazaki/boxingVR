@@ -17,7 +17,7 @@ namespace MiniRing.Arena;
 /// </summary>
 internal static class StandBench
 {
-    internal static readonly string[] OptionNames = ["tuning", "drive", "seconds", "out", "video", "stage", "iterations", "max", "jobs", "only"];
+    internal static readonly string[] OptionNames = ["tuning", "drive", "seconds", "out", "video", "stage", "iterations", "max", "jobs", "only", "set", "skip-quiet"];
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, IncludeFields = true };
 
@@ -41,21 +41,47 @@ internal static class StandBench
 
     /// <summary>
     /// 積み重ねの設定。対の道（docs/plans/SUPPORT_PAIR_PLAN.md B2）は、脚の内蔵サーボを残し（関節トルクで体重を運ばない）、脚の部位の重さを骨盤が持ち（1 = 物理の値）、
-    /// 足裏の縁の余裕 0・捕捉の速さ 8・基準は足裏の中心（測って選んだ。SupportPairProbe.Stack_Table）。
+    /// 足裏の縁の余裕 0・捕捉の速さ 8・基準は足裏の中心（測って選んだ。SupportPairProbe.Stack_Table）。<paramref name="overrides"/> は "名前=値" の上書き（<see cref="Override"/>）。
     /// </summary>
-    private static LocomotionTuning Stack(FootDriveKind drive) => drive == FootDriveKind.Pair
-        ? new() { Components = true, FootDrive = drive, SilenceLegServos = false, LegSelfWeight = 1f, FootFlatStiffness = 0.1f, FootCopMarginRatio = 0f, CaptureRate = 8f, SettledOffsetShare = 0f }
-        : new() { Components = true, FootCopMarginRatio = 0.1f, FootDrive = drive };
+    private static LocomotionTuning Stack(FootDriveKind drive, IReadOnlyList<string> overrides)
+    {
+        var tuning = drive == FootDriveKind.Pair
+            ? new LocomotionTuning { Components = true, FootDrive = drive, SilenceLegServos = false, LegSelfWeight = 1f, FootFlatStiffness = 0.1f, FootCopMarginRatio = 0f, CaptureRate = 8f, SettledOffsetShare = 0f }
+            : new LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f, FootDrive = drive };
+        return Override(tuning, overrides);
+    }
 
     private static FighterTuning StackBody(FootDriveKind drive) => drive == FootDriveKind.Pair ? FighterTuning.SupportPairStand : FighterTuning.LocomotionStand;
 
-    /// <summary>名前（"monolith"・"stack"・"supportpair"）から立つ制御を作る。stack は <paramref name="drive"/> の足の駆動を使い、踏み出しを入れた変種を持つ。supportpair は S2 の今の対（旧い一枚岩の層に対の道、<see cref="FighterTuning.SupportPairStand"/>）。</summary>
-    internal static Subject Create(string name, FootDriveKind drive) => name switch
+    /// <summary>"名前=値" の列で <see cref="LocomotionTuning"/> の値を上書きした写しを返す（調整値の掃引用: <c>--set StepSeconds=0.25,StepTransferSeconds=0.15</c>）。</summary>
+    internal static LocomotionTuning Override(LocomotionTuning tuning, IReadOnlyList<string> overrides)
+    {
+        if (overrides.Count == 0)
+        {
+            return tuning;
+        }
+
+        var copy = (LocomotionTuning)typeof(object).GetMethod("MemberwiseClone", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(tuning, null)!;
+        foreach (var item in overrides)
+        {
+            var parts = item.Split('=', 2);
+            var property = typeof(LocomotionTuning).GetProperty(parts[0].Trim()) ?? throw new ArgumentException($"--set: LocomotionTuning に {parts[0]} が無い。");
+            var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
+            var value = type.IsEnum ? Enum.Parse(type, parts[1], ignoreCase: true) : Convert.ChangeType(parts[1], type, CultureInfo.InvariantCulture);
+            property.SetValue(copy, value);
+        }
+
+        return copy;
+    }
+
+    /// <summary>名前（"monolith"・"stack"・"supportpair"）から立つ制御を作る。stack は <paramref name="drive"/> の足の駆動を使い、踏み出しを入れた変種を持つ（<paramref name="overrides"/> は stack の調整値の上書き）。supportpair は S2 の今の対（旧い一枚岩の層に対の道、<see cref="FighterTuning.SupportPairStand"/>）。</summary>
+    internal static Subject Create(string name, FootDriveKind drive, IReadOnlyList<string> overrides) => name switch
     {
         "monolith" => new Subject("monolith", FighterTuning.LocomotionStand, null),
         "supportpair" => new Subject("supportpair-s2", FighterTuning.SupportPairStand, null),
-        "stack" => new Subject($"stack-{drive.ToString().ToLowerInvariant()}", StackBody(drive) with { Locomotion = Stack(drive) },
-            StackBody(drive) with { Locomotion = Stack(drive) with { StepTriggerDeficit = StepDeficit } }),
+        "stack" => new Subject($"stack-{drive.ToString().ToLowerInvariant()}",
+            StackBody(drive) with { Locomotion = Override(Stack(drive, overrides), ["StepTriggerDeficit=0"]) }, // 踏み出しを切った変種（--set で踏み出しの値を渡しても切る）
+            StackBody(drive) with { Locomotion = Override(Stack(drive, overrides), overrides.Any(o => o.StartsWith("StepTriggerDeficit", StringComparison.Ordinal)) ? [] : [$"StepTriggerDeficit={StepDeficit.ToString(CultureInfo.InvariantCulture)}"]) }),
         _ => throw new ArgumentException($"--tuning は monolith・stack・supportpair（{name}）。"),
     };
 
@@ -172,7 +198,7 @@ internal static class StandBench
         return new ShiftResult(stood, tail.Count > 0 ? tail.Average() : float.NaN);
     }
 
-    internal sealed record QuietResult(float GhostShare, float GroundShare, float MaxGapCm, float MaxTiltDegrees, float StepMilliseconds, bool Stood);
+    internal sealed record QuietResult(float GhostShare, float GroundShare, float MaxGapCm, float MaxTiltDegrees, float StepMilliseconds, bool Stood, float MaxTiltAfter3Degrees = float.NaN, float SteadyTiltDegrees = float.NaN);
 
     /// <summary>押さずに <paramref name="seconds"/> 秒立つ。外から足す力（体重の割合）・床が持つ体重の割合・関節の隙間の最大・骨盤の傾きの最大・1 歩あたりの時間。</summary>
     internal static QuietResult Quiet(FighterTuning tuning, float seconds)
@@ -189,6 +215,8 @@ internal static class StandBench
         var n = 0;
         var maxGap = 0f;
         var maxTilt = 0f;
+        var maxTiltAfter3 = 0f;
+        var tailTilts = new List<float>();
         var stood = true;
         var watch = new Stopwatch();
         var steps = (int)MathF.Round(seconds / Dt);
@@ -220,18 +248,28 @@ internal static class StandBench
                 }
 
                 var up = Vector3.Transform(Vector3.UnitY, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
-                maxTilt = MathF.Max(maxTilt, MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * 180f / MathF.PI);
+                var tilt = MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * 180f / MathF.PI;
+                maxTilt = MathF.Max(maxTilt, tilt);
+                if (t > 3f)
+                {
+                    maxTiltAfter3 = MathF.Max(maxTiltAfter3, tilt);
+                }
+
+                if (t > seconds - 2f)
+                {
+                    tailTilts.Add(tilt);
+                }
             }
         }
 
         var m = Math.Max(1, n);
-        return new QuietResult((float)(ghost / m), (float)(ground / m), maxGap * 100f, maxTilt, (float)(watch.Elapsed.TotalMilliseconds / Math.Max(1, steps)), stood);
+        return new QuietResult((float)(ghost / m), (float)(ground / m), maxGap * 100f, maxTilt, (float)(watch.Elapsed.TotalMilliseconds / Math.Max(1, steps)), stood, maxTiltAfter3, tailTilts.Count > 0 ? tailTilts.Average() : float.NaN);
     }
 
     internal sealed record Row(string Subject, bool Steps, float[] MaxPush, bool[] AtLimit, ShiftResult Shift, QuietResult Quiet);
 
     /// <summary>1 つの立つ制御の表の行（踏み出しを切ったもの、あれば入れたもの）。押しの探索は方向ごとに並べて走らせる。</summary>
-    internal static List<Row> Run(Subject subject, float shiftSeconds, float quietSeconds, float max, int iterations, int jobs, TextWriter log)
+    internal static List<Row> Run(Subject subject, float shiftSeconds, float quietSeconds, float max, int iterations, int jobs, bool quick, TextWriter log)
     {
         var variants = new List<(bool Steps, FighterTuning Tuning)> { (false, subject.Tuning) };
         if (subject.WithSteps is { } withSteps)
@@ -244,8 +282,8 @@ internal static class StandBench
         {
             var push = new float[4];
             Parallel.For(0, 4, new ParallelOptions { MaxDegreeOfParallelism = jobs }, d => push[d] = MaxPush(tuning, d, max, iterations));
-            var shift = WeightShift(tuning, shiftSeconds);
-            var quiet = Quiet(tuning, quietSeconds);
+            var shift = quick ? new ShiftResult(float.NaN, float.NaN) : WeightShift(tuning, shiftSeconds);
+            var quiet = quick ? new QuietResult(float.NaN, float.NaN, float.NaN, float.NaN, float.NaN, true) : Quiet(tuning, quietSeconds);
             rows.Add(new Row(subject.Name, steps, push, push.Select(p => p >= max).ToArray(), shift, quiet));
             log.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"{subject.Name}{(steps ? " +踏み出し" : "")}: 押しの限界 前 {push[0]:0.000} 後ろ {push[1]:0.000} 左 {push[2]:0.000} 右 {push[3]:0.000} m/s、体重移動 {shift.StoodSeconds:0.0} s 荷重 {shift.Share:0.00}、静かな立ち {(quiet.Stood ? "立つ" : "倒れた")}"));
@@ -262,13 +300,13 @@ internal static class StandBench
         sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"押し: 全身の各体へ同じ Δv（= 重心の速さの変化）を 3 秒に足し、4 秒立つ最大の Δv [m/s]（二分探索 {iterations} 回、上限 {max:0.0}。上限に達したものは「≥」）。体重移動: 片足（足 0）へ 100% 寄せて {shiftSeconds:0} 秒。静かな立ち: {quietSeconds:0} 秒。"));
         sb.AppendLine();
-        sb.AppendLine("| 立つ制御 | 踏み出し | 前 | 後ろ | 左 | 右 | 体重移動で立った秒 | 達した荷重（足 0） | 外から足す力 [W] | 床が持つ体重 | 関節の隙間 [cm] | 骨盤の傾き最大 [°] | 1 歩 [ms] |");
-        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        sb.AppendLine("| 立つ制御 | 踏み出し | 前 | 後ろ | 左 | 右 | 体重移動で立った秒 | 達した荷重（足 0） | 外から足す力 [W] | 床が持つ体重 | 関節の隙間 [cm] | 骨盤の傾き 1 秒以降の最大 [°] | 3 秒以降の最大 [°] | 定常（最後の 2 秒の平均）[°] | 1 歩 [ms] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var r in rows)
         {
             string P(int d) => string.Create(CultureInfo.InvariantCulture, $"{(r.AtLimit[d] ? "≥ " : "")}{r.MaxPush[d]:0.00}");
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"| {r.Subject} | {(r.Steps ? "入れる" : "切る")} | {P(0)} | {P(1)} | {P(2)} | {P(3)} | {r.Shift.StoodSeconds:0.0} | {r.Shift.Share:0.00} | {r.Quiet.GhostShare:0.000} | {r.Quiet.GroundShare:0.000} | {r.Quiet.MaxGapCm:0.0} | {r.Quiet.MaxTiltDegrees:0.0} | {r.Quiet.StepMilliseconds:0.00} |"));
+                $"| {r.Subject} | {(r.Steps ? "入れる" : "切る")} | {P(0)} | {P(1)} | {P(2)} | {P(3)} | {r.Shift.StoodSeconds:0.0} | {r.Shift.Share:0.00} | {r.Quiet.GhostShare:0.000} | {r.Quiet.GroundShare:0.000} | {r.Quiet.MaxGapCm:0.0} | {r.Quiet.MaxTiltDegrees:0.0} | {r.Quiet.MaxTiltAfter3Degrees:0.0} | {r.Quiet.SteadyTiltDegrees:0.0} | {r.Quiet.StepMilliseconds:0.00} |"));
         }
 
         return sb.ToString();
@@ -286,11 +324,11 @@ internal static class StandBench
         var stage = BalanceStage.Layout(o);
         var outBase = o.Get("out") ?? Path.Combine("media_tmp", "bench", "standbench");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outBase))!);
-        var subjects = names.Select(n => Create(n, drive)).ToList();
+        var subjects = names.Select(n => Create(n, drive, o.List("set", []))).ToList();
         var rows = new List<Row>();
         foreach (var subject in subjects)
         {
-            rows.AddRange(Run(subject, shiftSeconds, quietSeconds, max, iterations, jobs, Console.Out));
+            rows.AddRange(Run(subject, shiftSeconds, quietSeconds, max, iterations, jobs, o.Get("skip-quiet") is not null, Console.Out));
         }
 
         File.WriteAllText(outBase + ".bench.json", JsonSerializer.Serialize(rows, JsonOptions));

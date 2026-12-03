@@ -27,7 +27,10 @@ internal static class LegStatics
             return -sum;
         }
 
-        return new LegTorques(About(c.Hip, [c.Thigh, c.Shin, c.Heel, c.Toe]), About(c.Knee, [c.Shin, c.Heel, c.Toe]));
+        // 基節の蝶番（骨盤 → 基節）: 蝶番から先（基節・腿・すね・足）の重さと床の力のモーメントを、蝶番の軸の向きだけ受ける
+        // （軸の向き以外のモーメントは蝶番の拘束が受ける。股・膝のトルクは脚の内部の力で、蝶番から先の合計には現れない）。
+        var coxa = c.Root >= 0 ? Vector3.Dot(About(c.CoxaPivot, [c.Pelvis, c.Thigh, c.Shin, c.Heel, c.Toe]), c.CoxaAxis) * c.CoxaAxis : Vector3.Zero;
+        return new LegTorques(About(c.Hip, [c.Thigh, c.Shin, c.Heel, c.Toe]), About(c.Knee, [c.Shin, c.Heel, c.Toe]), coxa);
     }
 
     /// <summary>親から見た子の向き（子 = 親 × 結果）。</summary>

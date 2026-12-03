@@ -2,8 +2,11 @@ using System.Numerics;
 
 namespace MiniRing.Locomotion;
 
-/// <summary>脚の関節トルク（子へ +、親へ −: 股は 骨盤 → 腿、膝は 腿 → すね）[N·m]。</summary>
-public readonly record struct LegTorques(Vector3 Hip, Vector3 Knee);
+/// <summary>脚の関節トルク（子へ +、親へ −: 股は 骨盤 → 腿、膝は 腿 → すね）[N·m]。基節（coxa）を持つ脚の股は 基節 → 腿 で、基節の蝶番（骨盤 → 基節）のトルクが <paramref name="Coxa"/>。</summary>
+/// <param name="Hip">股のトルク。</param>
+/// <param name="Knee">膝のトルク。</param>
+/// <param name="Coxa">基節の蝶番のトルク（蝶番の軸の向きだけ。基節の無い脚は 0）。</param>
+public readonly record struct LegTorques(Vector3 Hip, Vector3 Knee, Vector3 Coxa = default);
 
 /// <summary>
 /// 脚の部品（立脚、docs/plans/LOWER_BODY_COMPONENTS_PLAN.md の F3）: 足の作用（<see cref="FootActuation"/>）が決めた床の力と作用点を、股・膝のトルクで受け止める
@@ -13,20 +16,22 @@ public readonly record struct LegTorques(Vector3 Hip, Vector3 Knee);
 /// </summary>
 internal sealed class StanceLeg
 {
-    /// <summary>姿勢のトルクの範囲の投影が全部かかる荷重（体重の割合）。これ未満では、荷重に比例して弱める（<see cref="Compute"/> の weight を渡したとき）。</summary>
-    private const float LoadBlendShare = 0.1f;
-
     private readonly LocomotionTuning _tuning;
     private readonly ForceRangeProjector _projector = new();
-    private readonly Quaternion[] _hipReference = new Quaternion[2];
-    private readonly Quaternion[] _kneeReference = new Quaternion[2];
-    private readonly bool[] _captured = new bool[2];
-    private readonly Vector3[] _posture = new Vector3[2];
+    private readonly Quaternion[] _hipReference;
+    private readonly Quaternion[] _kneeReference;
+    private readonly bool[] _captured;
+    private readonly Vector3[] _posture = new Vector3[2]; // 股・膝（足ごとではなく関節ごと）
     private readonly Vector3[] _arms = new Vector3[2];
 
-    internal StanceLeg(LocomotionTuning tuning)
+    /// <param name="tuning">層の調整値。</param>
+    /// <param name="legCount">脚の数（足の番号は 0 から legCount − 1。既定 2 = 二足）。</param>
+    internal StanceLeg(LocomotionTuning tuning, int legCount = 2)
     {
         _tuning = tuning;
+        _hipReference = new Quaternion[legCount];
+        _kneeReference = new Quaternion[legCount];
+        _captured = new bool[legCount];
     }
 
     /// <summary>脚 <paramref name="foot"/> の今の姿勢（骨盤に対する腿、腿に対するすねの向き）を基準に取る（立っているときに 1 度）。</summary>
@@ -71,13 +76,13 @@ internal sealed class StanceLeg
                 {
                     // 荷重の割合で投影を連続に入れる: 荷重が体重の 10% 以上で全部（範囲を除く）、0 に近づくと除かない姿勢のトルクへ連続につながる
                     // （「荷重 0⁺ で全部除き、0 ちょうどで全部かかる」段差を作らない）。
-                    var s = Math.Clamp(floor.Y / (LoadBlendShare * weight), 0f, 1f);
+                    var s = Math.Clamp(floor.Y / (_tuning.LegPostureBlendLoad * weight), 0f, 1f);
                     _posture[0] = free0 + (s * (_posture[0] - free0));
                     _posture[1] = free1 + (s * (_posture[1] - free1));
                 }
             }
 
-            torques = new LegTorques(torques.Hip + _posture[0], torques.Knee + _posture[1]);
+            torques = torques with { Hip = torques.Hip + _posture[0], Knee = torques.Knee + _posture[1] };
         }
 
         return torques;
