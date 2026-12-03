@@ -263,7 +263,7 @@ internal static class StandDemo
                     : t < PushAt ? "立つ" : t < WalkFrom || scene.ShiftFrom is not null ? (pushed ? string.Create(CultureInfo.InvariantCulture, $"後ろへ押された（{scene.Push ?? PushSpeed:F1} m/s）") : "立つ") : "後ろへ下がる";
                 if (scene.Phase is { } label)
                 {
-                    phase = string.Create(CultureInfo.InvariantCulture, $"{label}  意識 {cpu.Consciousness:F2}  張り {cpu.Tone:F2}");
+                    phase = string.Create(CultureInfo.InvariantCulture, $"{label}  意識 {cpu.Consciousness:F2}  張り {cpu.Tone:F2}  足以外が持つ体重 {cpu.NonFootBearing * 100f:F0}%");
                 }
 
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");

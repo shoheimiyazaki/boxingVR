@@ -534,4 +534,95 @@ public sealed class SupportPairTests
         Assert.IsTrue(sunkWhileStanding, "the hips sink below 0.6 m while the state is still Standing: the legs gave out from the limits, the Down rule did not take the body");
         Assert.IsGreaterThan(90f, kneeAtSink, "the knee is folded well past the standing stance when the hips are down");
     }
+
+    /// <summary>
+    /// 対の道の戦う体のダウンは、体の着き方から決まる（足の裏以外が体重の <c>DownBearingShare</c> 以上を床から受けたら）。
+    /// 静かに立つ・押されて踏み出す間は足の裏以外が体重を持たず倒れない。張りが尽きて座り込んだとき、撃力で倒れたとき、押しが限界を超えて倒れたときは、
+    /// 足の裏以外（腿・すね）が体重を持った歩で倒れ、時間の規則（意識が 0.3 を切って 4 秒）を待たない。既定の体（<c>DownBearingShare</c> 0）は測りも判定もしない。
+    /// </summary>
+    [TestMethod]
+    public void DownComesFromWhatCarriesTheWeight_NotFromTheClock()
+    {
+        Assert.AreEqual(0f, FighterTuning.HybridPunch.DownBearingShare, "the default fight keeps the old Down rule");
+        using (var normal = new BoxingGame(FighterTuning.HybridPunch, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard())))
+        {
+            for (var i = 0; i < 240; i++)
+            {
+                normal.Step(default, Dt);
+            }
+
+            Assert.AreEqual(0f, normal.Cpu.NonFootBearing, "the default fight does not even measure it");
+        }
+
+        (float MaxStanding, float DownAt, FighterState State, string? Cause, float Height) Run(Action<BoxingGame, float> act)
+        {
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } };
+            using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, corners);
+            var max = 0f;
+            var downAt = float.NaN;
+            for (var i = 0; i < 240 * 7; i++)
+            {
+                var t = (i + 1) / 240f;
+                act(game, t);
+                game.Step(default, Dt);
+                if (game.Cpu.State == FighterState.Standing)
+                {
+                    max = MathF.Max(max, game.Cpu.NonFootBearing);
+                }
+                else if (float.IsNaN(downAt))
+                {
+                    downAt = t;
+                }
+            }
+
+            return (max, downAt, game.Cpu.State, game.Cpu.LastFallCause, game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight);
+        }
+
+        var share = FighterTuning.SupportPairFight.DownBearingShare;
+        var quiet = Run((_, _) => { });
+        Assert.IsTrue(float.IsNaN(quiet.DownAt) && quiet.MaxStanding == 0f, "quiet standing: nothing but the soles carries the weight");
+
+        var pushed = Run((g, t) =>
+        {
+            if (t >= 3f && t < 3f + Dt)
+            {
+                var cpu = g.Cpu;
+                var forward = Vector3.Transform(Vector3.UnitZ, g.World.GetState(cpu.Parts.Pelvis).Orientation);
+                forward.Y = 0f;
+                forward = Vector3.Normalize(forward);
+                foreach (var id in cpu.AllParts)
+                {
+                    if (cpu.Owns(id))
+                    {
+                        g.World.ApplyLinearImpulse(id, -0.6f * forward * g.World.GetMass(id));
+                    }
+                }
+            }
+        });
+        Assert.IsTrue(float.IsNaN(pushed.DownAt), "a push the fighter steps out of is not a knockdown");
+        Assert.IsLessThan(share, pushed.MaxStanding, "while stepping nothing but the feet carries the weight");
+
+        var tone = Run((g, t) =>
+        {
+            if (t >= 3f)
+            {
+                g.Cpu.Concussion = 0.7f + (0.3f * Math.Clamp((t - 3f) / 3f, 0f, 1f));
+            }
+        });
+        var blow = Run((g, t) =>
+        {
+            if (t >= 3f && t < 3f + Dt)
+            {
+                MiniRing.Arena.StandDemo.HeadStrike(g, 0.5f, FighterTuning.SupportPairFight.ConcussionSpin, momentum: true);
+            }
+        });
+        foreach (var (name, run) in new[] { ("tone ran out", tone), ("hit on the chin", blow) })
+        {
+            Assert.IsFalse(float.IsNaN(run.DownAt), $"{name}: the fighter is down");
+            Assert.AreEqual("足の裏以外が体重を持った", run.Cause, $"{name}: the cause is the body's contact, not the clock");
+            Assert.IsLessThan(0.5f, run.Height, $"{name}: the hips are on the floor");
+            Assert.IsLessThan(3f + 3f, run.DownAt, $"{name}: down within a couple of seconds of the collapse, far before the 4 s faint rule could act");
+            Assert.IsLessThan(share, run.MaxStanding, $"{name}: before the fall nothing but the feet carried the weight");
+        }
+    }
 }

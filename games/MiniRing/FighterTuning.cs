@@ -1114,6 +1114,15 @@ public sealed record FighterTuning
     public float DownFaintTime { get; init; } = 6.713f;
 
     /// <summary>
+    /// 足の裏以外（膝・すね・腿・尻・背中・手・頭…）が床から受ける垂直抗力の、体重に対する割合（<see cref="Fighter.NonFootBearing"/>）がこの値以上になったら、倒れたことにする
+    /// （ボクシングの規則のノックダウン: 足の裏以外がキャンバスに着いて体重を持った）。0 = 使わない（今までのダウンの規則: マットに着いた・倒れた・意識が <see cref="KnockoutConsciousness"/> を
+    /// 切って <see cref="DownFaintTime"/> 待つ。既定の試合はこちら）。使うときは時間の規則（<see cref="DownFaintTime"/>）・マットに着いた形（<see cref="CanvasTouch"/>）・足が浮いた・傾いた時間は使わず、
+    /// 体が実際に足の裏以外へ体重を預けたかどうかだけで決める（立っている間・踏み出しの最中は 0。手が床をかすっても、体重を持たなければ倒れない）。
+    /// 値の根拠は <see cref="Fighter.NonFootBearing"/> の測り（docs/plans/SUPPORT_PAIR_PLAN.md B7 のダウン）。
+    /// </summary>
+    public float DownBearingShare { get; init; }
+
+    /// <summary>
     /// マットに「着いた」とみなす、体の部位の下端とマットの間 [m]（3.4 cm: 体のボクセル 2 つ半ほど）。
     /// 腰・上体・腕・拳がこれより低ければダウン（尻もち・倒れ込み・手を突いた）。
     /// </summary>
@@ -1365,6 +1374,7 @@ public sealed record FighterTuning
             SettledOffsetShare = 0f,
             StepTriggerDeficit = 0.025f,
         },
+        DownBearingShare = 0.3f,
     };
 
     /// <summary>
