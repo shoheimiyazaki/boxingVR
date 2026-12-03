@@ -21,6 +21,7 @@
   standbench [--tuning monolith,stack,supportpair] [--drive joint,pair] [--seconds 10] [--max 2] [--iterations 8] [--jobs 3] [--out base] [--video out.mp4] [--only 題の一部] [--set 名前=値,...] [--skip-quiet yes] [--skip-robust yes] [--video-dv 0.6] [--stage balance]   立つ制御の共通の試験（全身 Δv の押しの 4 方向の限界を二分探索・体重移動・静かな立ち。表 base.bench.md / .bench.json。計画 docs/plans/LOWER_BODY_COMPONENTS_PLAN.md §5.3）
   standbout [--out file.mp4] [--fps F] [--stage balance]                                                ボット同士の試合で見る立ち方の動画（標準・脚が高さを保つ 44 Hz・66 Hz。swarmer 対 champion、種 4。計画 docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.14）
   standpair [--out file.mp4] [--fps F] [--stage balance]                                                  床の力の出し方の見比べの動画（脚の関節トルクで立つ・支えの対で立つ。立つ → 押される → 体重を前足へ。docs/plans/SUPPORT_PAIR_PLAN.md）
+  standhexa [--out file.mp4] [--fps F] [--stage balance]                                                  六足を部品を積んだ立つ制御で立たせる動画（立つ → 前へ 0.3 m/s の押し。多足、docs/plans/GAIT_SPIKE.md §13。反復 16 が要る）
   standcompare [--out file.mp4] [--fps F] [--only 題の一部] [--stage balance]                              足の駆動の見比べの動画（部品を積んだ制御で、関節の道・対の道に同じ全身の押し（前 0.40・後ろ 0.45・左 0.42 m/s）と片足 100% を順に。docs/plans/SUPPORT_PAIR_PLAN.md B2）
   drill [--book f.json] [--bouts N] [--seconds S]                                防御ドリル: 防御技 × 拳の種類の効き目の表
   drilltune [--defense a,b|all] [--book f.json] [--gens G] [--pop P] [--log f.md] [--out book.json]
