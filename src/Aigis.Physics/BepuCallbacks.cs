@@ -66,6 +66,11 @@ internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
     /// instead of the world's own values.</summary>
     public CollidableProperty<bool> SoftContact;
 
+    /// <summary>Per-body contact-spring frequency override in Hz (owned by <see cref="PhysicsWorld"/>, see
+    /// <see cref="PhysicsWorld.SetContactFrequency"/>), 0 for none: a (non-soft) pair uses the higher of the two
+    /// sides' overrides in place of the world's <c>ContactSpringiness</c> frequency (same damping ratio).</summary>
+    public CollidableProperty<float> ContactFrequency;
+
     /// <summary>The contact spring of a soft pair: a low stiffness, over-damped so it cannot ring.</summary>
     public static readonly SpringSettings SoftContactSpringiness = new(PhysicsWorld.SoftContactFrequencyHz, PhysicsWorld.SoftContactDampingRatio);
 
@@ -102,6 +107,7 @@ internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
         BodyFriction.Initialize(simulation);
         ContactGrip.Initialize(simulation);
         SoftContact.Initialize(simulation);
+        ContactFrequency.Initialize(simulation);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -222,7 +228,8 @@ internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
             MathF.Max(GripOf(pair.A), GripOf(pair.B)));
         var soft = IsSoft(pair.A) || IsSoft(pair.B);
         pairMaterial.MaximumRecoveryVelocity = soft ? SoftContactMaximumRecoveryVelocity : MaximumRecoveryVelocity;
-        pairMaterial.SpringSettings = soft ? SoftContactSpringiness : ContactSpringiness;
+        var frequency = MathF.Max(FrequencyOf(pair.A), FrequencyOf(pair.B));
+        pairMaterial.SpringSettings = soft ? SoftContactSpringiness : frequency > 0f ? new SpringSettings(frequency, ContactSpringiness.TwiceDampingRatio * 0.5f) : ContactSpringiness;
 
         if (Contacts is not null && manifold.Count > 0)
         {
@@ -278,6 +285,10 @@ internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
     private readonly float GripOf(CollidableReference collidable)
         => collidable.Mobility == CollidableMobility.Static ? 0f : ContactGrip[collidable.BodyHandle];
 
+    /// <summary>A body's contact-spring frequency override (0 for a static, or a body with none).</summary>
+    private readonly float FrequencyOf(CollidableReference collidable)
+        => collidable.Mobility == CollidableMobility.Static ? 0f : ContactFrequency[collidable.BodyHandle];
+
     private readonly bool IsSoft(CollidableReference collidable)
         => collidable.Mobility != CollidableMobility.Static && SoftContact[collidable.BodyHandle];
 
@@ -293,6 +304,7 @@ internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
         BodyFriction.Dispose();
         ContactGrip.Dispose();
         SoftContact.Dispose();
+        ContactFrequency.Dispose();
     }
 }
 

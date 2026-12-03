@@ -27,6 +27,7 @@ public sealed partial class PhysicsWorld : IDisposable
     private readonly CollidableProperty<float> _bodyFriction;
     private readonly CollidableProperty<float> _contactGrip;
     private readonly CollidableProperty<bool> _softContact;
+    private readonly CollidableProperty<float> _contactFrequency;
     private readonly CollidableProperty<BodyDamping> _bodyDamping;
     private readonly List<BodyHandle> _bodies = new();
 
@@ -213,6 +214,7 @@ public sealed partial class PhysicsWorld : IDisposable
         _bodyFriction = new CollidableProperty<float>();
         _contactGrip = new CollidableProperty<float>();
         _softContact = new CollidableProperty<bool>();
+        _contactFrequency = new CollidableProperty<float>();
         _bodyDamping = new CollidableProperty<BodyDamping>();
         _simulation = Simulation.Create(
             _pool,
@@ -224,6 +226,7 @@ public sealed partial class PhysicsWorld : IDisposable
                 BodyFriction = _bodyFriction,
                 ContactGrip = _contactGrip,
                 SoftContact = _softContact,
+                ContactFrequency = _contactFrequency,
                 ContactSpringiness = new SpringSettings(ContactFrequencyHz, 1),
                 MaximumRecoveryVelocity = ContactMaximumRecoveryVelocity,
                 FrictionCoefficient = frictionCoefficient,
@@ -756,6 +759,30 @@ public sealed partial class PhysicsWorld : IDisposable
         _softContact[new BodyHandle(id)] = soft;
     }
 
+    /// <summary>
+    /// Overrides the contact-spring frequency (Hz) of every contact this body takes part in (0 = the world's own,
+    /// <see cref="ContactFrequencyHz"/>; the default). A pair uses the HIGHER of its two sides' overrides, with the world's damping ratio, so
+    /// stiffening a light body that carries a heavy load through a joint is enough. Why: Bepu's contact spring is mass-independent —
+    /// a box that carries a heavy body's weight through a joint sinks by <c>(load / its own mass) / ω²</c>
+    /// (a 1.5 kg foot under 360 N: ≈ 40 mm at the world's 17.87 Hz); the stiffer spring cuts that by (17.87 / hz)².
+    /// Same id caveat as <see cref="SetFriction"/>: never a static's handle.
+    /// </summary>
+    public void SetContactFrequency(int id, float hz)
+    {
+        ThrowIfDisposed();
+        if (!_masses.ContainsKey(id))
+        {
+            throw new ArgumentException("Unknown body id.", nameof(id));
+        }
+
+        if (!(hz >= 0f) || !float.IsFinite(hz))
+        {
+            throw new ArgumentOutOfRangeException(nameof(hz), hz, "Contact frequency must be a finite value >= 0.");
+        }
+
+        _contactFrequency[new BodyHandle(id)] = hz;
+    }
+
     /// <summary>Sets a dynamic body's linear/angular drag (G5): each is applied once per
     /// <see cref="Step(float)"/> as <c>v *= 1/(1 + damping*dt)</c> (Unity's own once-per-FixedUpdate
     /// formulation). Every body defaults to zero damping (a no-op) until this is called.</summary>
@@ -1092,6 +1119,7 @@ public sealed partial class PhysicsWorld : IDisposable
         _bodyFriction.Allocate(handle) = _frictionCoefficient;
         _contactGrip.Allocate(handle) = 0f;
         _softContact.Allocate(handle) = false;
+        _contactFrequency.Allocate(handle) = 0f;
         _bodyDamping.Allocate(handle) = default;
         _bodies.Add(handle);
         if (PlanarMotion)
