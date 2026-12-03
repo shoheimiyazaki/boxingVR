@@ -17,7 +17,11 @@ internal static partial class BoutStat
     private const int RingSize = 1024;
 
     private readonly record struct Sample(float T, Vector2 Cmd, int Phase, int Swing, int Grounded, Vector2 CapErr, float Share0, float Share1, float Fy0, float Fy1, Vector2 Cop, bool HasCop,
-        float CaptureOutside, float Ghost, float Opponent, Vector2 ComV, float Heel0, float Heel1, float ChestTilt, float PelvisHeight, Vector2 GroundH, Vector2 CmpRel, Vector2 CaptureRel, Vector2 TrunkH, float TrunkV, float W, float Proj0, float Proj1, float CapDist);
+        float CaptureOutside, float Ghost, float Opponent, Vector2 ComV, float Heel0, float Heel1, float ChestTilt, float PelvisHeight, Vector2 GroundH, Vector2 CmpRel, Vector2 CaptureRel, Vector2 TrunkH, float TrunkV, float W, float Proj0, float Proj1, float CapDist, Ext X);
+
+    /// <summary>水平の力（世界の X, Z [N]）と基準の点の記録（型 1 の流れの出どころを調べる）。</summary>
+    private readonly record struct Ext(Vector2 Ground, Vector2 Foot0, Vector2 Foot1, Vector2 Other, Vector2 Needed, Vector2 CmdForce, Vector2 Achieved, Vector2 CmdFoot0, Vector2 CmdFoot1, Vector2 Ghost, Vector2 Opp,
+        Vector2 CapRel, Vector2 RefRel, float Slip0, float Slip1, int Sat0, int Sat1, Vector3 Spin, Vector2 Cop0, Vector2 Cop1, float ComH, Vector2 PelvisV, Vector2 ChestV, Vector2 HeadV, Vector2 ChestRel, Vector2 HeadRel, Vector2 MomUpper, Vector2 MomPelvis, Vector2 MomLegs, float MassTotal, Vector3 HeadOffset, float HandsX, float HandsZ);
 
     /// <summary>打たれずに倒れた 1 件の特徴と型。</summary>
     private sealed record FallDiag(string Who, float Time, string Type, string Detail, string File);
@@ -39,6 +43,60 @@ internal static partial class BoutStat
         Vector2 groundH = Vector2.Zero, cmpRel = Vector2.Zero, capRel = Vector2.Zero, trunkH = Vector2.Zero;
         var trunkV = 0f;
         float proj0 = 0f, proj1 = 0f, capDist = 0f;
+        var ext = default(Ext);
+        if (fr is not null)
+        {
+            static Vector2 H(Vector3 v) => new(v.X, v.Z);
+            var capRelW = fr.CapturePoint is { } cw ? new Vector2(cw.X - fr.Com.X, cw.Z - fr.Com.Z) : Vector2.Zero;
+            var err = c is null ? Vector2.Zero : c.CaptureError;
+            float Slip(int k)
+            {
+                var v = f.World.GetState(f.GetLegChain(k).Heel).LinearVelocity;
+                return new Vector2(v.X, v.Z).Length();
+            }
+
+            // 水平の運動量を、上体（頭・胴・腕・はめた物）・骨盤・脚（腿・すね・足）に分けて足す [kg·m/s]。重心の速さ = 合計 / 質量。
+            Vector2 mu = Vector2.Zero, mp = Vector2.Zero, ml = Vector2.Zero;
+            var mt = 0f;
+            var legIds = new HashSet<int> { f.Parts.LeftThigh, f.Parts.RightThigh, f.Parts.LeftShin, f.Parts.RightShin, f.Parts.LeftFoot, f.Parts.RightFoot };
+            foreach (var id in f.AllParts.Where(f.Owns))
+            {
+                var m = f.World.GetMass(id);
+                if (m <= 0f)
+                {
+                    continue;
+                }
+
+                var v = f.World.GetState(id).LinearVelocity;
+                var p = new Vector2(v.X, v.Z) * m;
+                mt += m;
+                if (id == f.Parts.Pelvis)
+                {
+                    mp += p;
+                }
+                else if (legIds.Contains(id))
+                {
+                    ml += p;
+                }
+                else
+                {
+                    mu += p;
+                }
+            }
+
+            ext = new Ext(H(fr.Ground), fr.FootForce.Length > 0 ? H(fr.FootForce[0]) : Vector2.Zero, fr.FootForce.Length > 1 ? H(fr.FootForce[1]) : Vector2.Zero, H(fr.OtherGround), H(fr.NeededGround),
+                c is null ? Vector2.Zero : H(c.CommandedForce), c is null ? Vector2.Zero : H(c.Achieved), c is null ? Vector2.Zero : H(c.FootForce[0]), c is null ? Vector2.Zero : H(c.FootForce[1]),
+                H(fr.GhostForce), H(fr.Opponent), capRelW, capRelW - err, Slip(0), Slip(1), c is not null && c.FootSaturated[0] ? 1 : 0, c is not null && c.FootSaturated[1] ? 1 : 0,
+                fr.SpinRate, CopRel(0), CopRel(1), fr.Com.Y - BoxingGame.RingSurfaceHeight,
+                PartV(f.Parts.Pelvis), PartV(f.Parts.Chest), PartV(f.Parts.Head), PartRel(f.Parts.Chest), PartRel(f.Parts.Head), mu, mp, ml, mt, f.LastCommand.HeadOffset, f.LastCommand.Left.TargetLocal.Length(), f.LastCommand.Right.TargetLocal.Length());
+
+
+            Vector2 PartV(int id) { var v = f.World.GetState(id).LinearVelocity; return new Vector2(v.X, v.Z); }
+            Vector2 PartRel(int id) { var a = f.World.GetState(id).Position; var b = f.World.GetState(f.Parts.Pelvis).Position; return new Vector2(a.X - b.X, a.Z - b.Z); }
+
+            Vector2 CopRel(int k) => fr.FootCop.Length > k && fr.FootCop[k] is { } p ? new Vector2(p.X - fr.Com.X, p.Z - fr.Com.Z) : new Vector2(float.NaN, float.NaN);
+        }
+
         if (fr is not null)
         {
             if (fr.CapturePoint is { } capW)
@@ -90,7 +148,7 @@ internal static partial class BoutStat
         }
 
         return new Sample(t, new Vector2(mv.X, mv.Z), c is null ? 0 : (int)c.StepPhase, c?.SwingFoot ?? -1, c?.Grounded ?? 0, c is null ? Vector2.Zero : c.CaptureError,
-            c is null ? 0f : c.Share[0], c is null ? 0f : c.Share[1], fy0, fy1, cop, hasCop, outside, ghost, opp, new Vector2(cv.X, cv.Z), Heel(0), Heel(1), tilt, f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight, groundH, cmpRel, capRel, trunkH, trunkV, fr?.Weight ?? 0f, proj0, proj1, capDist);
+            c is null ? 0f : c.Share[0], c is null ? 0f : c.Share[1], fy0, fy1, cop, hasCop, outside, ghost, opp, new Vector2(cv.X, cv.Z), Heel(0), Heel(1), tilt, f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight, groundH, cmpRel, capRel, trunkH, trunkV, fr?.Weight ?? 0f, proj0, proj1, capDist, ext);
     }
 
     /// <summary>踏み出し 1 歩の記録（Transfer の始めから Swing の終わりまで）。倒れたか = その Swing の始めから 1.2 秒以内に、その選手が倒れた。</summary>
@@ -297,14 +355,22 @@ internal static partial class BoutStat
             Directory.CreateDirectory(dir);
             file = Path.Combine(dir, $"{body}_{pair.Replace(':', '-')}_s{seed}_{who}_{t.ToString("0.0", CultureInfo.InvariantCulture)}s_{type.Replace(' ', '_')}.tsv");
             var sb = new StringBuilder();
-            sb.AppendLine("t\tcmdX\tcmdZ\tphase\tswing\tgrounded\tcapErrX\tcapErrY\tshare0\tshare1\tFy0\tFy1\tcopFwd\tcopLeft\tcaptureOutside\tghostN\topponentN\tcomVx\tcomVz\theel0\theel1\tchestTilt\tpelvisH\tgroundF\tgroundL\tcmpF\tcmpL\tcapF\tcapL\ttrunkF\ttrunkL\ttrunkV");
+            sb.AppendLine("t\tcmdX\tcmdZ\tphase\tswing\tgrounded\tcapErrX\tcapErrY\tshare0\tshare1\tFy0\tFy1\tcopFwd\tcopLeft\tcaptureOutside\tghostN\topponentN\tcomVx\tcomVz\theel0\theel1\tchestTilt\tpelvisH\tgroundF\tgroundL\tcmpF\tcmpL\tcapF\tcapL\ttrunkF\ttrunkL\ttrunkV\tgrdX\tgrdZ\tf0X\tf0Z\tf1X\tf1Z\tothX\tothZ\tneedX\tneedZ\tcmdFX\tcmdFZ\tachX\tachZ\tcf0X\tcf0Z\tcf1X\tcf1Z\tghX\tghZ\topX\topZ\tcapRX\tcapRZ\trefRX\trefRZ\tslip0\tslip1\tsat0\tsat1\tspinX\tspinY\tspinZ\tcop0X\tcop0Z\tcop1X\tcop1Z\tcomH\tpelvVX\tpelvVZ\tchestVX\tchestVZ\theadVX\theadVZ\tchestRX\tchestRZ\theadRX\theadRZ\tmomUX\tmomUZ\tmomPX\tmomPZ\tmomLX\tmomLZ\tmass\theadOffX\theadOffY\theadOffZ\thandL\thandR");
             for (var back = Math.Min(count - 1, 720); back >= 0; back -= 5)
             {
                 var s = At(back);
                 sb.AppendLine(string.Join('\t', Fmt(s.T), Fmt(s.Cmd.X, "0.00"), Fmt(s.Cmd.Y, "0.00"), ((Locomotion.StepPhase)s.Phase).ToString(), s.Swing.ToString(CultureInfo.InvariantCulture),
                     s.Grounded.ToString(CultureInfo.InvariantCulture), Fmt(s.CapErr.X), Fmt(s.CapErr.Y), Fmt(s.Share0, "0.00"), Fmt(s.Share1, "0.00"), Fmt(s.Fy0, "0"), Fmt(s.Fy1, "0"),
                     s.HasCop ? Fmt(s.Cop.X) : "-", s.HasCop ? Fmt(s.Cop.Y) : "-", Fmt(s.CaptureOutside), Fmt(s.Ghost, "0.0"), Fmt(s.Opponent, "0.0"), Fmt(s.ComV.X, "0.00"), Fmt(s.ComV.Y, "0.00"),
-                    Fmt(s.Heel0, "0.00"), Fmt(s.Heel1, "0.00"), Fmt(s.ChestTilt, "0.0"), Fmt(s.PelvisHeight, "0.00"), Fmt(s.GroundH.X, "0.00"), Fmt(s.GroundH.Y, "0.00"), Fmt(s.CmpRel.X), Fmt(s.CmpRel.Y), Fmt(s.CaptureRel.X), Fmt(s.CaptureRel.Y), Fmt(s.TrunkH.X, "0.00"), Fmt(s.TrunkH.Y, "0.00"), Fmt(s.TrunkV, "0.00")));
+                    Fmt(s.Heel0, "0.00"), Fmt(s.Heel1, "0.00"), Fmt(s.ChestTilt, "0.0"), Fmt(s.PelvisHeight, "0.00"), Fmt(s.GroundH.X, "0.00"), Fmt(s.GroundH.Y, "0.00"), Fmt(s.CmpRel.X), Fmt(s.CmpRel.Y), Fmt(s.CaptureRel.X), Fmt(s.CaptureRel.Y), Fmt(s.TrunkH.X, "0.00"), Fmt(s.TrunkH.Y, "0.00"), Fmt(s.TrunkV, "0.00"),
+                    Fmt(s.X.Ground.X, "0"), Fmt(s.X.Ground.Y, "0"), Fmt(s.X.Foot0.X, "0"), Fmt(s.X.Foot0.Y, "0"), Fmt(s.X.Foot1.X, "0"), Fmt(s.X.Foot1.Y, "0"), Fmt(s.X.Other.X, "0"), Fmt(s.X.Other.Y, "0"),
+                    Fmt(s.X.Needed.X, "0"), Fmt(s.X.Needed.Y, "0"), Fmt(s.X.CmdForce.X, "0"), Fmt(s.X.CmdForce.Y, "0"), Fmt(s.X.Achieved.X, "0"), Fmt(s.X.Achieved.Y, "0"),
+                    Fmt(s.X.CmdFoot0.X, "0"), Fmt(s.X.CmdFoot0.Y, "0"), Fmt(s.X.CmdFoot1.X, "0"), Fmt(s.X.CmdFoot1.Y, "0"), Fmt(s.X.Ghost.X, "0"), Fmt(s.X.Ghost.Y, "0"), Fmt(s.X.Opp.X, "0"), Fmt(s.X.Opp.Y, "0"),
+                    Fmt(s.X.CapRel.X), Fmt(s.X.CapRel.Y), Fmt(s.X.RefRel.X), Fmt(s.X.RefRel.Y), Fmt(s.X.Slip0, "0.00"), Fmt(s.X.Slip1, "0.00"), s.X.Sat0.ToString(CultureInfo.InvariantCulture), s.X.Sat1.ToString(CultureInfo.InvariantCulture),
+                    Fmt(s.X.Spin.X, "0"), Fmt(s.X.Spin.Y, "0"), Fmt(s.X.Spin.Z, "0"), Fmt(s.X.Cop0.X), Fmt(s.X.Cop0.Y), Fmt(s.X.Cop1.X), Fmt(s.X.Cop1.Y), Fmt(s.X.ComH, "0.00"),
+                    Fmt(s.X.PelvisV.X, "0.00"), Fmt(s.X.PelvisV.Y, "0.00"), Fmt(s.X.ChestV.X, "0.00"), Fmt(s.X.ChestV.Y, "0.00"), Fmt(s.X.HeadV.X, "0.00"), Fmt(s.X.HeadV.Y, "0.00"), Fmt(s.X.ChestRel.X, "0.00"), Fmt(s.X.ChestRel.Y, "0.00"), Fmt(s.X.HeadRel.X, "0.00"), Fmt(s.X.HeadRel.Y, "0.00"),
+                    Fmt(s.X.MomUpper.X, "0.0"), Fmt(s.X.MomUpper.Y, "0.0"), Fmt(s.X.MomPelvis.X, "0.0"), Fmt(s.X.MomPelvis.Y, "0.0"), Fmt(s.X.MomLegs.X, "0.0"), Fmt(s.X.MomLegs.Y, "0.0"), Fmt(s.X.MassTotal, "0.0"),
+                    Fmt(s.X.HeadOffset.X, "0.00"), Fmt(s.X.HeadOffset.Y, "0.00"), Fmt(s.X.HeadOffset.Z, "0.00"), Fmt(s.X.HandsX, "0.00"), Fmt(s.X.HandsZ, "0.00")));
             }
 
             File.WriteAllText(file, sb.ToString());
