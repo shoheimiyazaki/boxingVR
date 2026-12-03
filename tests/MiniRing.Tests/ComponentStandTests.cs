@@ -339,6 +339,7 @@ public sealed class ComponentStandTests
         Assert.IsLessThan(8f, collapsedAt, "倒れる時刻");
     }
 
+    /// <summary>
     /// 捕捉点の参照を足裏の中心へ寄せる割合が歩く速さの指令の大きさの連続な関数（<see cref="LocomotionTuning.SettledOffsetWalkSpeed"/>）であること:
     /// 止まっているときは割合が変わらないので、有効にしても無効と全部の部位の位置が同じ。歩く指令（0.25 m/s）があると、打ち合いの設定（割合 0.5）のままでも左右へ歩いて立っている。
     /// </summary>
