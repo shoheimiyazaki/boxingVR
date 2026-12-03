@@ -36,10 +36,7 @@ internal sealed class LocomotionLayer
     private readonly Vector3[] _groundCenter = new Vector3[2];
     private readonly int[] _groundCount = new int[2];
     private readonly Vector3[] _arm = new Vector3[3];
-    private readonly double[,] _normal = new double[6, 7];
-    private readonly double[] _solution = new double[6];
-    private readonly double[] _rows = new double[18];
-    private readonly double[] _absorbed = new double[3];
+    private readonly ForceRangeProjector _projector = new();
 
     public LocomotionLayer(LocomotionTuning tuning, float weight)
     {
@@ -455,132 +452,7 @@ internal sealed class LocomotionLayer
         _arm[0] = _groundCenter[foot] - c.Hip;
         _arm[1] = _groundCenter[foot] - c.Knee;
         _arm[2] = _groundCenter[foot] - c.Ankle;
-        var system = _normal;
-        Array.Clear(system);
-        var rows = _rows;
-        for (var k = 0; k < 3; k++)
-        {
-            var torque = _postureTorque[(foot * JointsPerLeg) + k];
-            FillRows(_arm[k], rows);
-            for (var r = 0; r < 3; r++)
-            {
-                var target = r == 0 ? torque.X : r == 1 ? torque.Y : torque.Z;
-                for (var i = 0; i < 6; i++)
-                {
-                    var mi = rows[(r * 6) + i];
-                    if (mi == 0d)
-                    {
-                        continue;
-                    }
-
-                    for (var j = 0; j < 6; j++)
-                    {
-                        system[i, j] += mi * rows[(r * 6) + j];
-                    }
-
-                    system[i, 6] += mi * target;
-                }
-            }
-        }
-
-        var maxDiagonal = 0d;
-        for (var i = 0; i < 6; i++)
-        {
-            maxDiagonal = Math.Max(maxDiagonal, system[i, i]);
-        }
-
-        for (var i = 0; i < 6; i++)
-        {
-            system[i, i] += 1e-8d * maxDiagonal;
-        }
-
-        if (!SolveLinear(system, _solution))
-        {
-            return;
-        }
-
-        for (var k = 0; k < 3; k++)
-        {
-            FillRows(_arm[k], rows);
-            var absorbed = _absorbed;
-            Array.Clear(absorbed);
-            for (var r = 0; r < 3; r++)
-            {
-                for (var i = 0; i < 6; i++)
-                {
-                    absorbed[r] += rows[(r * 6) + i] * _solution[i];
-                }
-            }
-
-            _postureTorque[(foot * JointsPerLeg) + k] -= new Vector3((float)absorbed[0], (float)absorbed[1], (float)absorbed[2]);
-        }
-    }
-
-    /// <summary>関節から着いた点の重心への腕 r の、(f, m) → r × f + m の 3 × 6 の行列（行優先）。</summary>
-    private static void FillRows(Vector3 r, Span<double> rows)
-    {
-        // r × f = [ 0 −rz ry ; rz 0 −rx ; −ry rx 0 ] f
-        rows.Clear();
-        rows[1] = -r.Z;
-        rows[2] = r.Y;
-        rows[6] = r.Z;
-        rows[8] = -r.X;
-        rows[12] = -r.Y;
-        rows[13] = r.X;
-        rows[3] = 1d;
-        rows[10] = 1d;
-        rows[17] = 1d;
-    }
-
-    /// <summary>6 元の連立（拡大行列 6 × 7）を部分ピボットのガウス消去で解く。特異なら偽。</summary>
-    private static bool SolveLinear(double[,] a, double[] x)
-    {
-        for (var col = 0; col < 6; col++)
-        {
-            var pivot = col;
-            for (var r = col + 1; r < 6; r++)
-            {
-                if (Math.Abs(a[r, col]) > Math.Abs(a[pivot, col]))
-                {
-                    pivot = r;
-                }
-            }
-
-            if (Math.Abs(a[pivot, col]) < 1e-12d)
-            {
-                return false;
-            }
-
-            if (pivot != col)
-            {
-                for (var j = col; j < 7; j++)
-                {
-                    (a[col, j], a[pivot, j]) = (a[pivot, j], a[col, j]);
-                }
-            }
-
-            for (var r = col + 1; r < 6; r++)
-            {
-                var factor = a[r, col] / a[col, col];
-                for (var j = col; j < 7; j++)
-                {
-                    a[r, j] -= factor * a[col, j];
-                }
-            }
-        }
-
-        for (var i = 5; i >= 0; i--)
-        {
-            var sum = a[i, 6];
-            for (var j = i + 1; j < 6; j++)
-            {
-                sum -= a[i, j] * x[j];
-            }
-
-            x[i] = sum / a[i, i];
-        }
-
-        return true;
+        _projector.Project(_postureTorque.AsSpan(foot * JointsPerLeg, 3), _arm);
     }
 
     /// <summary>

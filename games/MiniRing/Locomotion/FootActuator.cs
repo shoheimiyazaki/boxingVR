@@ -19,7 +19,9 @@ public readonly record struct FootCommand(Vector3 Force, Vector2 CopTarget);
 /// <param name="Cop">実際に狙った圧力中心（支えの内側へ射影した後。着いた点が無ければ null）。</param>
 /// <param name="Saturated">指令の圧力中心が支えの外（縁の余裕の外）で、内側へ寄せた。</param>
 /// <param name="Points">力を配った着いた足裏の点の数。</param>
-public readonly record struct FootActuation(Vector3 AnkleTorque, Vector3 ToeTorque, Vector3 AnkleForce, Vector2? Cop, bool Saturated, int Points);
+/// <param name="FloorForce">足裏の点へ配った床の力の合計 [N]（ワールド）。脚の部品が股・膝のトルクを出すのに使う。</param>
+/// <param name="CopPoint">床の力の作用点（ワールド、床の高さ）。着いた点が無ければ足首の点。</param>
+public readonly record struct FootActuation(Vector3 AnkleTorque, Vector3 ToeTorque, Vector3 AnkleForce, Vector2? Cop, bool Saturated, int Points, Vector3 FloorForce, Vector3 CopPoint);
 
 /// <summary>
 /// 足の作用の部品（docs/plans/LOWER_BODY_COMPONENTS_PLAN.md の F2）: 欲しい床の力と圧力中心から、足裏の着いた点へ力を配り、足首・つま先の関節トルクを足の静力学（足の部位の重さ込み）で出す。
@@ -62,36 +64,13 @@ internal sealed class FootActuator
 
         var (forward, _) = FootSole.FootFrame(state.Orientation);
         var flat = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(forward.X, forward.Z));
-        var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(state.Orientation), flat));
-        var d = fighter.World.GetLocalInertiaDiagonal(heel);
-        var inertia = MathF.Min(d.X, MathF.Min(d.Y, d.Z));
+        var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(state.Orientation), flat));
+        var inertia = JointMath.MinInertia(fighter.World, heel);
         var k = _flatStiffness * _weight;
         return new Vector3(
-            ImplicitTorque(error.X, state.AngularVelocity.X, inertia, k, dt),
+            JointMath.ImplicitTorque(error.X, state.AngularVelocity.X, inertia, k, dt),
             0f,
-            ImplicitTorque(error.Z, state.AngularVelocity.Z, inertia, k, dt));
-    }
-
-    /// <summary>暗黙の PD（ソルバーの柔らかい拘束と同じ式）: 次の歩の角速度 ω' = (ω + dt K e / I) / (1 + dt D / I + dt² K / I)、D = 2 √(K I)（減衰比 1）、トルク = I (ω' − ω) / dt。</summary>
-    private static float ImplicitTorque(float error, float spin, float inertia, float stiffness, float dt)
-    {
-        var damping = 2f * MathF.Sqrt(stiffness * inertia);
-        var denominator = 1f + (dt * damping / inertia) + (dt * dt * stiffness / inertia);
-        var next = (spin + (dt * stiffness / inertia * error)) / denominator;
-        return inertia * (next - spin) / dt;
-    }
-
-    /// <summary>回転を軸 × 角度（最短）で。</summary>
-    private static Vector3 RotationVector(Quaternion q)
-    {
-        if (q.W < 0f)
-        {
-            q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
-        }
-
-        var v = new Vector3(q.X, q.Y, q.Z);
-        var length = v.Length();
-        return length < 1e-6f ? 2f * v : v * (2f * MathF.Atan2(length, q.W) / length);
+            JointMath.ImplicitTorque(error.Z, state.AngularVelocity.Z, inertia, k, dt));
     }
 
     /// <summary>足 <paramref name="foot"/> の今の状態と指令から、足首・つま先のトルクと、脚が出すべき足首の力を出す。<paramref name="floorY"/> は床の高さ。</summary>
@@ -170,6 +149,7 @@ internal sealed class FootActuator
         }
 
         var footMass = world.GetMass(heel) + world.GetMass(toe);
-        return new FootActuation(ankleTorque, toeTorque, -floorForce - (down * footMass), cop, saturated, _points.Count);
+        var copPoint = cop is { } c ? new Vector3(c.X, floorY, c.Y) : chain.Ankle;
+        return new FootActuation(ankleTorque, toeTorque, -floorForce - (down * footMass), cop, saturated, _points.Count, floorForce, copPoint);
     }
 }
