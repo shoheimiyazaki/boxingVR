@@ -23,6 +23,28 @@ public sealed class BalanceLedgerTests
     }
 
     [TestMethod]
+    public void AStandingFighterDoesNotSinkIntoTheFloor_AndFloorAndWallsDoNotCancel()
+    {
+        using var game = Standing();
+        using var ledger = new BalanceLedger(game, g => g.Player);
+        var frames = new List<BalanceFrame>();
+        for (var i = 0; i < 480; i++)
+        {
+            game.Step(default, Dt);
+            if (ledger.Record((i + 1) * Dt, Dt) is { } f)
+            {
+                frames.Add(f);
+            }
+        }
+
+        Assert.IsGreaterThan(470, frames.Count);
+        var still = frames.Where(f => f.Time > 0.75f).ToList();
+        var deepest = still.MaxBy(f => f.MaxPenetration)!;
+        Assert.IsLessThan(0.01f, deepest.MaxPenetration, $"{deepest.MaxPenetrationBody} sank {1000f * deepest.MaxPenetration:0.0} mm at {deepest.Time:0.000} s");
+        Assert.IsFalse(still.Any(f => f.FloorWallCancel), "standing on the floor, nothing pulls down through the walls");
+    }
+
+    [TestMethod]
     public void TheBooksClose_WhileStandingAndWhenPushed()
     {
         using var game = Standing();

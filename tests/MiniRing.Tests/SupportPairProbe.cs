@@ -686,8 +686,87 @@ public sealed class SupportPairProbe
                 var knee = MathF.Acos(Math.Clamp(Vector3.Dot(up, low), -1f, 1f)) * 180f / MathF.PI;
                 var d = DriveOf(cpu)?.Last[0];
                 TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                    $"  t {t:F1} conc {cpu.Concussion:F2} tone {cpu.Tone:F2} h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} knee {knee:F0} deg | usage {d?.WorstUsage:F2} sat {d?.SaturatedRows} cmdY {d?.CommandedY:F0} appliedY {d?.AppliedY:F0} | {cpu.State}"));
+                    $"  t {t:F1} conc {cpu.Concussion:F2} tone {cpu.Tone:F2} h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} knee {knee:F0} deg | usage {d?.WorstUsage:F2} sat {d?.SaturatedRows} cmdY {d?.CommandedY:F0} appliedY {d?.AppliedY:F0} | bearing {cpu.NonFootBearing:F2} {cpu.State} {cpu.LastFallCause}"));
             }
+        }
+    }
+
+    /// <summary>
+    /// 足の裏以外が体重を持ったら倒れる規則（<c>DownBearingShare</c>）の見え方（B7 のダウン）: 場面ごとに、立っている間の <see cref="Fighter.NonFootBearing"/> の最大、倒れた時刻と原因、倒れた時の値を出す。
+    /// 場面: quiet = 静かに立つ、pushF/pushB/pushL = 全身 Δv の押し（PAIR_PUSH [m/s]、前・後ろ・左）、blow = あごの撃力（運動量つき、PAIR_RATIO 倍）、tone = 張りを 3 秒で 0.5 → 0。
+    /// </summary>
+    [TestMethod]
+    public void Down_Bearing()
+    {
+        var scenes = (Environment.GetEnvironmentVariable("PAIR_SCENES") ?? "quiet,pushF,pushB,pushL,blow,tone").Split(',');
+        var push = Env("PAIR_PUSH", 0.6f);
+        var ratio = Env("PAIR_RATIO", 0.5f);
+        foreach (var scene in scenes)
+        {
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } };
+            using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, corners);
+            var cpu = game.Cpu;
+            var forward = Vector3.Transform(Vector3.UnitZ, game.World.GetState(cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            forward = Vector3.Normalize(forward);
+            var left = Vector3.Cross(Vector3.UnitY, forward);
+            var maxStanding = 0f;
+            var downAt = float.NaN;
+            var atDown = 0f;
+            var parts = "";
+            for (var i = 0; i < 240 * 10; i++)
+            {
+                var t = (i + 1) / 240f;
+                if (i == 240 * 3)
+                {
+                    var v = scene switch { "pushF" => forward * push, "pushB" => -forward * push, "pushL" => left * push, _ => Vector3.Zero };
+                    if (v != Vector3.Zero)
+                    {
+                        foreach (var id in cpu.AllParts)
+                        {
+                            if (cpu.Owns(id))
+                            {
+                                game.World.ApplyLinearImpulse(id, v * game.World.GetMass(id));
+                            }
+                        }
+                    }
+
+                    if (scene == "blow")
+                    {
+                        MiniRing.Arena.StandDemo.HeadStrike(game, ratio, FighterTuning.SupportPairFight.ConcussionSpin, momentum: true);
+                    }
+                }
+
+                if (scene == "tone" && t >= 3f)
+                {
+                    cpu.Concussion = 0.7f + (0.3f * Math.Clamp((t - 3f) / 3f, 0f, 1f));
+                }
+
+                game.Step(default, 1f / 240f);
+                if (cpu.State == FighterState.Standing)
+                {
+                    maxStanding = MathF.Max(maxStanding, cpu.NonFootBearing);
+                }
+                else if (float.IsNaN(downAt))
+                {
+                    downAt = t;
+                    atDown = cpu.NonFootBearing;
+                    var byPart = new SortedDictionary<string, float>();
+                    foreach (var c in game.World.ContactForcesOn(cpu.AllParts.Where(cpu.Owns).ToList()))
+                    {
+                        if (c.StaticB && c.Normal.Y >= 0.5f)
+                        {
+                            var name = cpu.KindOf(c.A).ToString();
+                            byPart[name] = byPart.GetValueOrDefault(name) + (MathF.Max(0f, Vector3.Dot(c.Impulse, c.Normal)) * 240f / (cpu.TotalMass * 9.81f));
+                        }
+                    }
+
+                    parts = string.Join(" ", byPart.Select(kv => string.Create(CultureInfo.InvariantCulture, $"{kv.Key}:{kv.Value:F2}")));
+                }
+            }
+
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {scene} | max bearing while standing {maxStanding:F3} | down at {downAt:F2} s | bearing at down {atDown:F2} | cause {cpu.LastFallCause} | end state {cpu.State} h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} | at down by part (share of weight): {parts} |"));
         }
     }
 

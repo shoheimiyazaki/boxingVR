@@ -2390,6 +2390,23 @@ public sealed partial class Fighter
             return;
         }
 
+        if (_tuning.DownBearingShare > 0f)
+        {
+            // 体から判定するダウン: 足の裏以外が体重の一定の割合を持った。時間の規則・マットに着いた形は使わない（FighterTuning.DownBearingShare）。
+            var bearingStart = StepProfile.Begin();
+            var bearing = MeasureNonFootBearing(dt);
+            StepProfile.End(StepProfile.Slot.DownBearing, bearingStart);
+            if (bearing >= _tuning.DownBearingShare)
+            {
+                LastFallCause = "足の裏以外が体重を持った";
+                Enter(FighterState.Down);
+                return;
+            }
+
+            DriveBody(command, (IsGrabbed ? _tuning.GrabbedDriveScale : 1f) * Tone, grounded, height, dt);
+            return;
+        }
+
         // 腰・上体・手がマットに着いた、または倒れた（足が浮いた・大きく傾いた）: すぐダウン。
         var touchedCanvas = grounded && TouchesCanvas(PelvisPosition.Y - height);
         if (touchedCanvas || _noGroundTime > _tuning.NoGroundFallTime || _tiltTime > _tuning.FallGrace)
@@ -2410,6 +2427,39 @@ public sealed partial class Fighter
 
         var scale = IsGrabbed ? _tuning.GrabbedDriveScale : 1f;
         DriveBody(command, scale * Tone, grounded, height, dt);
+    }
+
+    /// <summary>
+    /// 足の裏以外が床から受けた垂直抗力の、体重（質量 × 重力）に対する割合（直前の物理の歩）。立つ・踏み出す間は 0 に近く、膝・尻・背中が着いて体重を預けると大きくなる。
+    /// 床 = 動かない当たりで、法線が上向き（0.5 以上）の接触。足の部位（かかと・つま先）は数えない。相手の体の上に乗った分も数えない（床ではない）。
+    /// </summary>
+    internal float NonFootBearing { get; private set; }
+
+    private float MeasureNonFootBearing(float dt)
+    {
+        var weight = TotalMass * MathF.Abs(_world.Gravity.Y);
+        var total = 0f;
+        if (weight > 1e-6f && dt > 0f)
+        {
+            var nonFeet = new List<int>(_all.Length);
+            foreach (var id in _all)
+            {
+                if (Owns(id) && KindOf(id) is not (BodyPartKind.Foot or BodyPartKind.Toe) && !IsToe(id))
+                {
+                    nonFeet.Add(id);
+                }
+            }
+
+            foreach (var contact in _world.ContactForcesOn(nonFeet))
+            {
+                if (contact.StaticB && contact.Normal.Y >= 0.5f && nonFeet.Contains(contact.A))
+                {
+                    total += MathF.Max(0f, Vector3.Dot(contact.Impulse, contact.Normal)) / dt;
+                }
+            }
+        }
+
+        return NonFootBearing = total / MathF.Max(weight, 1e-6f);
     }
 
     /// <summary>両手（<see cref="TouchesCanvas"/> が毎歩回すので、配列を作り直さない）。</summary>

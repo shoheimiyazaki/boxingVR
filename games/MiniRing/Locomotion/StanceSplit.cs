@@ -21,6 +21,7 @@ internal sealed class StanceSplit
     private WrenchDistribution _distribution;
     private float _weight;
     private readonly float _wrenchEpsilon;
+    private readonly bool _warm;
     private readonly List<ContactPoint> _points = new(16);
     private readonly List<int> _owners = new(16);
     private Vector3[] _forces = [];
@@ -30,7 +31,8 @@ internal sealed class StanceSplit
         _weight = weight;
         _wrenchEpsilon = tuning.WrenchEpsilon;
         _friction = tuning.Friction;
-        _distribution = new WrenchDistribution(weight, _wrenchEpsilon);
+        _warm = tuning.WarmStartDistribution;
+        _distribution = new WrenchDistribution(weight, _wrenchEpsilon) { WarmStart = _warm };
     }
 
     /// <summary>体重（体の質量は部位が切り落とされると変わる）。配りの正規化とモーメントの尺度を合わせる。</summary>
@@ -39,7 +41,7 @@ internal sealed class StanceSplit
         if (MathF.Abs(weight - _weight) > 1e-3f * _weight)
         {
             _weight = weight;
-            _distribution = new WrenchDistribution(weight, _wrenchEpsilon);
+            _distribution = new WrenchDistribution(weight, _wrenchEpsilon) { WarmStart = _warm };
         }
     }
 

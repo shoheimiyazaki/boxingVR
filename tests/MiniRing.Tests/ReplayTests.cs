@@ -103,6 +103,33 @@ public sealed class ReplayTests
         Assert.AreEqual(1, result.ChecksumsMatched);
     }
 
+    /// <summary>
+    /// 対の道（<see cref="FighterTuning.SupportPairFight"/>: 床を押す力を体から出す・体の着き方でダウンを判定する）の試合も、記録 → 再生で全チェックサムがビット単位で一致する。
+    /// 見出しの調整値（<c>Locomotion</c>・<c>DownBearingShare</c>）が往復して、再生が同じ道を通ることも見る。
+    /// </summary>
+    [TestMethod]
+    public void SupportPairFight_BotVersusBot_ReplaysMatch()
+    {
+        var tuning = FighterTuning.SupportPairFight;
+        var corners = Bots.BotCatalog.Corners("boxer") with { RedBotStyle = Bots.BotCatalog.Swarmer };
+        using var game = new BoxingGame(tuning, 1, corners);
+        using var stream = new MemoryStream();
+        using (var recorder = new ReplayRecorder(stream, game, "test"))
+        {
+            for (var i = 0; i < ReplayRecorder.ChecksumInterval * 12; i++)
+            {
+                recorder.Step(game, default, 1f / 60f);
+            }
+        }
+
+        var data = ReplayFile.Read(new MemoryStream(stream.ToArray()));
+        Assert.AreEqual(tuning.DownBearingShare, data.Header.Tuning.DownBearingShare);
+        Assert.AreEqual(tuning.Locomotion, data.Header.Tuning.Locomotion);
+        var result = ReplayPlayer.Verify(data);
+        Assert.IsTrue(result.Reproduced, $"first divergence: {result.FirstDivergence}");
+        Assert.IsGreaterThan(5, result.ChecksumsMatched);
+    }
+
     [TestMethod]
     public void NoReferee_MatchReplaysAndKeepsTheSetting()
     {

@@ -150,6 +150,118 @@ public sealed class WrenchDistributionTests
         }
     }
 
+    /// <summary>
+    /// 受動集合の推定から始めても、空から始めたのと同じ最適値・同じ合力に着く（床反力の問題は行が少なく列が多く、正則化 ε の効く向きは平らなので、
+    /// 変数ごとの値は許容（勾配 1e-11）の範囲でわずかに違ってよい。合わせるのは目的の値と A x）。
+    /// 少しずらした問題を前の解の受動集合から始めると反復が減る。でたらめな推定（実行可能でない集合）は捨てて、同じ値に着く。
+    /// </summary>
+    [TestMethod]
+    public void Nnls_WarmStart_ReachesTheSameSolutionWithFewerIterations_AndDropsABadHint()
+    {
+        const int N = 32;
+        const int M = 6;
+        var rng = new Random(2468);
+        var a = new double[M * N];
+        for (var i = 0; i < a.Length; i++)
+        {
+            a[i] = (rng.NextDouble() * 2) - 1;
+        }
+
+        var b = new double[M];
+        for (var r = 0; r < M; r++)
+        {
+            b[r] = (rng.NextDouble() * 4) - 1;
+        }
+
+        double[] Normal(double[] rhs, out double[] atb)
+        {
+            var ata = new double[N * N];
+            atb = new double[N];
+            for (var i = 0; i < N; i++)
+            {
+                for (var j = 0; j < N; j++)
+                {
+                    var sum = i == j ? 1e-8 : 0.0;
+                    for (var r = 0; r < M; r++)
+                    {
+                        sum += a[(r * N) + i] * a[(r * N) + j];
+                    }
+
+                    ata[(i * N) + j] = sum;
+                }
+
+                for (var r = 0; r < M; r++)
+                {
+                    atb[i] += a[(r * N) + i] * rhs[r];
+                }
+            }
+
+            return ata;
+        }
+
+        double Objective(double[] x, double[] rhs, out double[] ax)
+        {
+            ax = new double[M];
+            var sum = 0.0;
+            for (var r = 0; r < M; r++)
+            {
+                for (var j = 0; j < N; j++)
+                {
+                    ax[r] += a[(r * N) + j] * x[j];
+                }
+
+                sum += (ax[r] - rhs[r]) * (ax[r] - rhs[r]);
+            }
+
+            foreach (var v in x)
+            {
+                sum += 1e-8 * v * v;
+            }
+
+            return sum;
+        }
+
+        var ws = new NonNegativeLeastSquares.Workspace(N);
+        var ata0 = Normal(b, out var atb0);
+        var x0 = new double[N];
+        var first = NonNegativeLeastSquares.SolveNormal(ata0, atb0, N, x0, ws);
+        var hint = new int[N];
+        var hintCount = NonNegativeLeastSquares.CopyPassiveSet(ws, N, hint);
+        Assert.IsGreaterThan(0, hintCount);
+
+        // 少しずらした問題（毎歩ほぼ同じ配りを解く場面）。
+        var b1 = new double[M];
+        for (var r = 0; r < M; r++)
+        {
+            b1[r] = b[r] * (1.0 + (0.01 * (r + 1)));
+        }
+
+        var ata1 = Normal(b1, out var atb1);
+        var cold = new double[N];
+        var coldOutcome = NonNegativeLeastSquares.SolveNormal(ata1, atb1, N, cold, new NonNegativeLeastSquares.Workspace(N));
+        var warm = new double[N];
+        var warmOutcome = NonNegativeLeastSquares.SolveNormal(ata1, atb1, N, warm, new NonNegativeLeastSquares.Workspace(N), hint.AsSpan(0, hintCount));
+        Assert.IsTrue(warmOutcome.Converged);
+        Assert.IsLessThan(coldOutcome.Iterations, warmOutcome.Iterations, $"cold {coldOutcome.Iterations}, warm {warmOutcome.Iterations}, first {first.Iterations}");
+        var coldValue = Objective(cold, b1, out var coldAx);
+        var warmValue = Objective(warm, b1, out var warmAx);
+        Assert.AreEqual(coldValue, warmValue, 1e-9);
+        for (var r = 0; r < M; r++)
+        {
+            Assert.AreEqual(coldAx[r], warmAx[r], 1e-5, $"row {r}");
+        }
+
+        // 実行可能でない推定（全部の変数）は捨てられて、空から解いたのと同じになる。
+        var all = Enumerable.Range(0, N).ToArray();
+        var bad = new double[N];
+        var badOutcome = NonNegativeLeastSquares.SolveNormal(ata1, atb1, N, bad, new NonNegativeLeastSquares.Workspace(N), all);
+        Assert.IsTrue(badOutcome.Converged);
+        for (var j = 0; j < N; j++)
+        {
+            Assert.AreEqual(cold[j], bad[j], 0.0, $"variable {j} (bad hint: same path as cold)");
+        }
+    }
+
     [TestMethod]
     public void Nnls_ZeroRightHandSide_ReturnsZeroWithoutIterating()
     {
@@ -387,6 +499,48 @@ public sealed class WrenchDistributionTests
         AssertBitIdentical(a.Forces, c.Forces);
         Assert.AreEqual(BitConverter.SingleToInt32Bits(a.Residual.Torque.Z), BitConverter.SingleToInt32Bits(c.Residual.Torque.Z));
         CollectionAssert.AreEqual(a.Saturated, c.Saturated);
+    }
+
+    /// <summary>
+    /// 前の解の受動集合から始める配り（<see cref="WrenchDistribution.WarmStart"/>）: 毎歩少しずつ動く目標に対し、空から解いたのと同じ合力・同じモーメント（点ごとの力は ε の平らな向きでわずかに違ってよい）で、
+    /// 摩擦の錐を守り、非負最小二乗の反復が減る。同じ順に呼べば、ビット単位で同じ。
+    /// </summary>
+    [TestMethod]
+    public void Distribute_WarmStart_FollowsASlowlyMovingTargetWithTheSameForcesAndFewerIterations_Deterministically()
+    {
+        var points = TwoFeet(0.3f);
+        var about = new Vector3(0.02f, 0.95f, -0.01f);
+        JointLimit[] limits = [new(new Vector3(0.1f, 0.4f, 0f), Vector3.UnitZ, 30f, 5f)];
+        var cold = Distributor();
+        var warm = new WrenchDistribution(Weight, Length, 1e-8f) { WarmStart = true };
+        var again = new WrenchDistribution(Weight, Length, 1e-8f) { WarmStart = true };
+        var coldIterations = 0;
+        var warmIterations = 0;
+        var forcesCold = new Vector3[points.Length];
+        var forcesWarm = new Vector3[points.Length];
+        var forcesAgain = new Vector3[points.Length];
+        for (var step = 0; step < 60; step++)
+        {
+            var t = step * 0.02f;
+            var target = new Wrench(new Vector3(60f * MathF.Sin(t), Weight, -30f * MathF.Cos(t)), new Vector3(8f * MathF.Sin(t * 1.3f), 3f, -10f * MathF.Cos(t)));
+            var c = cold.Solve(points, about, target, limits, forcesCold, [], []);
+            var w = warm.Solve(points, about, target, limits, forcesWarm, [], []);
+            _ = again.Solve(points, about, target, limits, forcesAgain, [], []);
+            coldIterations += c.NnlsIterations;
+            warmIterations += w.NnlsIterations;
+            Assert.IsTrue(w.NnlsConverged, $"step {step}");
+            Assert.AreEqual(c.Achieved.Force.X, w.Achieved.Force.X, Weight * 1e-4f, $"step {step}");
+            Assert.AreEqual(c.Achieved.Force.Y, w.Achieved.Force.Y, Weight * 1e-4f, $"step {step}");
+            Assert.AreEqual(c.Achieved.Force.Z, w.Achieved.Force.Z, Weight * 1e-4f, $"step {step}");
+            Assert.AreEqual(c.Achieved.Torque.X, w.Achieved.Torque.X, Weight * Length * 1e-4f, $"step {step}");
+            Assert.AreEqual(c.Achieved.Torque.Y, w.Achieved.Torque.Y, Weight * Length * 1e-4f, $"step {step}");
+            Assert.AreEqual(c.Achieved.Torque.Z, w.Achieved.Torque.Z, Weight * Length * 1e-4f, $"step {step}");
+            AssertCones(points, forcesWarm);
+
+            AssertBitIdentical(forcesWarm, forcesAgain);
+        }
+
+        Assert.IsLessThan(coldIterations / 2, warmIterations, $"cold {coldIterations}, warm {warmIterations}");
     }
 
     [TestMethod]
