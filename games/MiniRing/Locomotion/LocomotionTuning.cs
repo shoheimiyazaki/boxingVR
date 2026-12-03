@@ -157,6 +157,15 @@ public sealed record LocomotionTuning
     /// </summary>
     public bool WarmStartDistribution { get; init; }
 
+    /// <summary>
+    /// 立脚の配り（<see cref="StanceSplit"/>）に、脚の関節のトルクの上限を条件として入れる（<see cref="LegLimitRows"/>: 足の点の力が股・膝・足首に作るトルクが
+    /// 体の強さ <see cref="Fighter.GetLegTorqueLimits"/> を超えない）。出せない力は初めから配らない。上限を超える分は、配りの最小二乗で減らす（重い重みの行。<see cref="WrenchDistribution"/>）ので、
+    /// 足りない分は床の合力が欲しい値に届かず、体が傾く（倒れ始める）という結果になる。
+    /// 関節の道（<see cref="FootDriveKind.Joint"/>）だけに意味がある: 対の道は床の力が骨盤と足の間の体の中の力で、脚の関節を通らず、足ごとの配りが自分の上限の行を持つ。
+    /// 偽（既定）なら上限を入れない（関節の道は <see cref="JointLimitScale"/> で後から切る）。部品を積んだ制御（Components）だけが読む。
+    /// </summary>
+    public bool SplitJointLimits { get; init; }
+
     /// <summary>踏み出す足を運ぶ時間 [s]（人の 1 歩の遊脚期 0.3〜0.4 秒）。</summary>
     public float StepSeconds { get; init; } = 0.25f; // 測り（standbench の掃引）: 0.35 秒は後ろ 0.35〜0.43、0.25 秒＋軽い足＋短い外挿は 0.7、0.2 秒は悪化
 

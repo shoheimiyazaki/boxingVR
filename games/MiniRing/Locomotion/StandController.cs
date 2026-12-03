@@ -192,7 +192,7 @@ internal sealed class StandController
             var wrench = CenterOfMass(state, armed, effective, gravity);
             var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) : Vector3.Zero;
             CommandedMoment = wrench.Torque + extra;
-            var split = _split.Distribute(state, wrench.Force, wrench.Torque + extra);
+            var split = _split.Distribute(state, wrench.Force, wrench.Torque + extra, f);
             command = split.Feet;
             Achieved = split.Achieved;
             Share = split.Share;
