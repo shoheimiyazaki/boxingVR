@@ -198,8 +198,8 @@ public sealed partial class Fighter
         _arms[(int)Hand.Left] = Arm.Create(world, tuning, parts, halfExtents, Hand.Left);
         _arms[(int)Hand.Right] = Arm.Create(world, tuning, parts, halfExtents, Hand.Right);
         // Aigis の "Right" の脚は +X 側 = 本人の左 = 前足（オーソドックス）。
-        _legParts[Footwork.Lead] = Leg.Create(world, parts, joints, halfExtents, aigisLeft: false, toes.AigisRight, toes.AigisRightServo, _legs.RightHip, _legs.RightKnee, _legs.RightAnkle, rear?.ForeCoxae.Right);
-        _legParts[Footwork.Rear] = Leg.Create(world, parts, joints, halfExtents, aigisLeft: true, toes.AigisLeft, toes.AigisLeftServo, _legs.LeftHip, _legs.LeftKnee, _legs.LeftAnkle, rear?.ForeCoxae.Left);
+        _legParts[Footwork.Lead] = Leg.Create(world, parts, joints, halfExtents, aigisLeft: false, toes.AigisRight, toes.AigisRightServo, _legs.RightHip, _legs.RightKnee, _legs.RightAnkle, rear?.ForeCoxae.Right, toes.AigisRightHinge);
+        _legParts[Footwork.Rear] = Leg.Create(world, parts, joints, halfExtents, aigisLeft: true, toes.AigisLeft, toes.AigisLeftServo, _legs.LeftHip, _legs.LeftKnee, _legs.LeftAnkle, rear?.ForeCoxae.Left, toes.AigisLeftHinge);
         _legFull = _standHeight + _legParts[Footwork.Lead].PivotOnPelvis.Y; // 股の中心は骨盤の中心より下（Y < 0）
         _legSupport[0] = _legSupport[1] = _legFull;
         var stance = rear is null ? tuning.Footwork : tuning.Footwork with
@@ -242,9 +242,26 @@ public sealed partial class Fighter
             {
                 var heelHalf = halfExtents.Foot;
                 var toeHalf = FootGeometry.ToeHalf(heelHalf, leg.Coxa.HasValue);
-                var ratio = (world.GetMass(leg.Heel) / world.GetMass(leg.Toe)) * (toeHalf.X * toeHalf.Z / (heelHalf.X * heelHalf.Z));
+                // 尖った足（基節の脚）は、尖端（つま先の柱）が足の荷重を全部受ける（かかとの箱は床に着かない）ので、面積ではなく力の固さをかかとと同じにする
+                // （面積比で換算すると 0.4 倍の固さになり、体重の 1/6 で約 60 mm 沈んで、足の部品が指令した床の力を出せない: docs/plans/GAIT_SPIKE.md §12）。
+                var areaRatio = leg.Coxa.HasValue ? 1f : toeHalf.X * toeHalf.Z / (heelHalf.X * heelHalf.Z);
+                var ratio = (world.GetMass(leg.Heel) / world.GetMass(leg.Toe)) * areaRatio;
                 world.SetContactFrequency(leg.Heel, layer.FootContactHz);
                 world.SetContactFrequency(leg.Toe, layer.FootContactHz * MathF.Sqrt(ratio));
+            }
+        }
+
+        if (_tuning.Locomotion is { } stack)
+        {
+            // 基節を持つ脚（六足・八足）を層で駆動する体にだけ: 荷重の鎖と基節の蝶番を固くする（二足と基節の無い体は何もしない）。
+            if (stack.MultiLegChainHz > 0f)
+            {
+                StiffenLegChains(stack.MultiLegChainHz);
+            }
+
+            if (stack.CoxaServoHz > 0f)
+            {
+                StiffenCoxaServos(stack.CoxaServoHz);
             }
         }
     }
@@ -262,17 +279,17 @@ public sealed partial class Fighter
     public Footwork Footwork => _footwork;
 
     /// <summary>つま先の剛体（<see cref="Footwork.Lead"/> / <see cref="Footwork.Rear"/>）。</summary>
-    public int ToeId(int foot) => _legParts[foot].Toe;
+    public int ToeId(int foot) => LegAt(foot).Toe;
 
     /// <summary>関節 <paramref name="kind"/> の位置の拘束がつなぐ 2 点の今の距離 [m]（関節の隙間。調べもの・テスト用）。無ければ null。</summary>
     internal float? JointGap(HumanoidRagdoll.RagdollJoint kind)
         => _joints.FirstOrDefault(j => j.Joint == kind) is { } joint && _world.GetJointAnchors(joint.PrimaryConstraintId) is { } a ? Vector3.Distance(a.AnchorA, a.AnchorB) : null;
 
     /// <summary>かかと側の足の剛体（<see cref="Footwork.Lead"/> / <see cref="Footwork.Rear"/>）。</summary>
-    public int HeelId(int foot) => _legParts[foot].Heel;
+    public int HeelId(int foot) => LegAt(foot).Heel;
 
     /// <summary>足の運びの番号の脚のすねの剛体（調べもの用）。</summary>
-    internal int ShinIdOf(int foot) => _legParts[foot].Shin;
+    internal int ShinIdOf(int foot) => LegAt(foot).Shin;
 
     /// <summary>
     /// 体の版（物理の憲法の L2〜L3: つながった物・生理・運動制御・感覚）。足の運び・関節の位置・非線形のダメージ（意識と崩れ落ち）のように、
@@ -1875,14 +1892,14 @@ public sealed partial class Fighter
         var heel = half.Foot;
         var pointed = tuning.Build.FourLegged;
         var toeHalf = FootGeometry.ToeHalf(heel, pointed);
-        (int Toe, int Servo) Add(int foot, string side)
+        (int Toe, int Servo, int Hinge) Add(int foot, string side)
         {
             var s = world.GetState(foot);
             var center = s.Position + Vector3.Transform(FootGeometry.ToeCenterOnHeel(heel, pointed), s.Orientation);
             var mass = tuning.ToeMass;
             var toe = world.AddDynamicBox(center, s.Orientation, toeHalf, mass);
             world.SetName(toe, name + "_" + side + "_toe");
-            world.AddHinge(foot, toe, FootGeometry.BallOnHeel(heel, pointed), FootGeometry.BallOnToe(heel, pointed), Vector3.UnitX, Vector3.UnitX, frequency: tuning.ToeHingeHz);
+            var hinge = world.AddHinge(foot, toe, FootGeometry.BallOnHeel(heel, pointed), FootGeometry.BallOnToe(heel, pointed), Vector3.UnitX, Vector3.UnitX, frequency: tuning.ToeHingeHz);
             var deg = MathF.PI / 180f;
             world.AddTwistLimit(foot, toe, HumanoidRagdoll.XAxisTwistBasis, HumanoidRagdoll.XAxisTwistBasis, -60f * deg, 25f * deg, frequency: tuning.ToeStopHz);
             var servo = world.AddTwistServo(foot, toe, HumanoidRagdoll.XAxisTwistBasis, HumanoidRagdoll.XAxisTwistBasis, 0f,
@@ -1893,13 +1910,13 @@ public sealed partial class Fighter
                 world.SetPairCollisionEnabled(toe, id, false);
             }
 
-            return (toe, servo);
+            return (toe, servo, hinge);
         }
 
         var left = Add(parts.LeftFoot, "l");
         var right = Add(parts.RightFoot, "r");
         world.SetPairCollisionEnabled(left.Toe, right.Toe, false);
-        return new ToeParts(left.Toe, right.Toe, left.Servo, right.Servo);
+        return new ToeParts(left.Toe, right.Toe, left.Servo, right.Servo, left.Hinge, right.Hinge);
     }
 
     /// <summary>1 サブステップ分の制御を力積で与える（物理ステップの直前に呼ぶ）。指令は遅れなくそのまま体へ届く。</summary>
@@ -5004,7 +5021,7 @@ public sealed partial class Fighter
     }
 
     /// <summary>つま先の剛体と、母指球の蝶番のサーボ（Aigis の Left = 本人の右 / Right = 本人の左）。</summary>
-    private readonly record struct ToeParts(int AigisLeft, int AigisRight, int AigisLeftServo, int AigisRightServo);
+    private readonly record struct ToeParts(int AigisLeft, int AigisRight, int AigisLeftServo, int AigisRightServo, int AigisLeftHinge = -1, int AigisRightHinge = -1);
 
     /// <summary>
     /// 1 本の脚（腿・すね・かかと側の足・つま先）と、IK に使う立った形の寸法（関節の位置から測る）。
@@ -5023,6 +5040,19 @@ public sealed partial class Fighter
         public int ToeServo { get; private init; }
         public int? Coxa { get; private init; }
         public int? CoxaServo { get; private init; }
+
+        /// <summary>かかと側の足 ↔ つま先の蝶番（母指球の位置の拘束）の拘束 ID（<see cref="FighterTuning.ToeHingeHz"/> のバネ）。</summary>
+        public int ToeHinge { get; private init; } = -1;
+
+        /// <summary>股・膝・足首の位置の拘束（<see cref="HumanoidRagdoll.JointGroup.PrimaryConstraintId"/>）。</summary>
+        public int HipConstraint { get; private init; } = -1;
+
+        public int KneeConstraint { get; private init; } = -1;
+
+        public int AnkleConstraint { get; private init; } = -1;
+
+        /// <summary>骨盤 ↔ 基節の蝶番（骨盤の Z 軸まわり）の拘束 ID。基節を持たない脚では null。</summary>
+        public int? CoxaHinge { get; private init; }
         public Vector3 DriveForce { get; set; }
         public Vector3 PivotOnCoxa { get; private init; }
 
@@ -5070,7 +5100,7 @@ public sealed partial class Fighter
         public Vector3 KneeOnThigh { get; private init; }
 
         public static Leg Create(PhysicsWorld world, HumanoidRagdoll.Parts parts, IReadOnlyList<HumanoidRagdoll.JointGroup> joints, HumanoidRagdoll.HalfExtents half,
-            bool aigisLeft, int toe, int toeServo, int hipServo, int kneeServo, int ankleServo, CoxaRig? coxa = null)
+            bool aigisLeft, int toe, int toeServo, int hipServo, int kneeServo, int ankleServo, CoxaRig? coxa = null, int toeHinge = -1)
         {
             Vector3 Anchor(HumanoidRagdoll.RagdollJoint kind, int childId)
             {
@@ -5078,6 +5108,8 @@ public sealed partial class Fighter
                 return world.GetJointAnchors(joint.PrimaryConstraintId)?.AnchorA
                     ?? throw new InvalidOperationException($"HumanoidRagdoll's {kind} joint has no anchor.");
             }
+
+            int Constraint(HumanoidRagdoll.RagdollJoint kind, int childId) => joints.Single(j => j.Joint == kind && j.ChildPart == childId).PrimaryConstraintId;
 
             var thighId = aigisLeft ? parts.LeftThigh : parts.RightThigh;
             var shinId = aigisLeft ? parts.LeftShin : parts.RightShin;
@@ -5102,8 +5134,13 @@ public sealed partial class Fighter
                 KneeServo = kneeServo,
                 AnkleServo = ankleServo,
                 ToeServo = toeServo,
+                ToeHinge = toeHinge,
+                HipConstraint = Constraint(aigisLeft ? HumanoidRagdoll.RagdollJoint.LeftHip : HumanoidRagdoll.RagdollJoint.RightHip, thighId),
+                KneeConstraint = Constraint(aigisLeft ? HumanoidRagdoll.RagdollJoint.LeftKnee : HumanoidRagdoll.RagdollJoint.RightKnee, shinId),
+                AnkleConstraint = Constraint(aigisLeft ? HumanoidRagdoll.RagdollJoint.LeftAnkle : HumanoidRagdoll.RagdollJoint.RightAnkle, heelId),
                 Coxa = coxa?.Body,
                 CoxaServo = coxa?.Servo,
+                CoxaHinge = coxa?.Hinge,
                 PivotOnCoxa = Vector3.Transform(pivot - hipParent.Position, Quaternion.Conjugate(hipParent.Orientation)),
                 PivotOnPelvis = Vector3.Transform(pivot - pelvis.Position, inverse),
                 ThighToKnee = Vector3.Transform(knee - pivot, inverse),

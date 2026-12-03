@@ -5,7 +5,7 @@ namespace MiniRing;
 
 public sealed partial class Fighter
 {
-    private readonly record struct CoxaRig(int Body, int Servo);
+    private readonly record struct CoxaRig(int Body, int Servo, int Hinge);
     private readonly record struct Coxae(CoxaRig Left, CoxaRig Right);
 
     /// <summary>前の対と同じ寸法で足した脚の 1 対（後ろの対・足した中の対）: 腿・すね・かかと側の足・つま先と、骨盤とのあいだの基節。</summary>
@@ -91,6 +91,15 @@ public sealed partial class Fighter
         var rear = _rearLegs.First(r => r.AigisLeft == _legParts[leg].AigisLeft);
         return (rear.Thigh, rear.Shin, rear.Heel, rear.Toe);
     }
+
+    /// <summary>
+    /// 足の番号の脚。0・1 は前の対（<see cref="Footwork.Lead"/> / <see cref="Footwork.Rear"/>）、2 以降は後ろの対と足した対（四足・多足）。
+    /// 脚が 2 本の体では <c>_legParts[foot]</c> と同じ（足の番号を取る部品が、脚の数に依らず同じ口を通る）。
+    /// </summary>
+    private Leg LegAt(int foot) => foot < _legParts.Length ? _legParts[foot] : _rearLegs[foot - _legParts.Length];
+
+    /// <summary>脚の数（前の対 + 後ろの対 + 足した対）。足の番号は 0 から <c>LegCount - 1</c>。</summary>
+    internal int LegCount => _legParts.Length + _rearLegs.Length;
 
     private IEnumerable<Leg> AllLegs()
     {
@@ -266,7 +275,7 @@ public sealed partial class Fighter
             var spring = world.AddTwistServo(parts.Pelvis, id, Quaternion.Identity, Quaternion.Identity, 0f,
                 tuning.LegServoHz, 1f, 11.92f, 0f, tuning.HipMaxTorque * tuning.TorqueScale);
             coxaJoints.Add(new HumanoidRagdoll.JointGroup(kind, parts.Pelvis, id, hinge, limit, [hinge, limit, spring], false));
-            return new CoxaRig(id, spring);
+            return new CoxaRig(id, spring, hinge);
         }
 
         int Copy(int source, Vector3 size, string label, Vector3 translation, string tag = "hind")
@@ -418,8 +427,8 @@ public sealed partial class Fighter
             var s = HumanoidRagdoll.AddLegServos(world, pair.Parts, tuning.LegServoHz,
                 anklePitchMaxForce: tuning.AnkleMaxTorque * tuning.TorqueScale, kneeMaxForce: tuning.KneeMaxTorque * tuning.TorqueScale,
                 leftHipParent: pair.Coxae.Left.Body, rightHipParent: pair.Coxae.Right.Body);
-            legs.Add(Leg.Create(world, pair.Parts, pair.Joints, half, false, pair.Toes.AigisRight, pair.Toes.AigisRightServo, s.RightHip, s.RightKnee, s.RightAnkle, pair.Coxae.Right));
-            legs.Add(Leg.Create(world, pair.Parts, pair.Joints, half, true, pair.Toes.AigisLeft, pair.Toes.AigisLeftServo, s.LeftHip, s.LeftKnee, s.LeftAnkle, pair.Coxae.Left));
+            legs.Add(Leg.Create(world, pair.Parts, pair.Joints, half, false, pair.Toes.AigisRight, pair.Toes.AigisRightServo, s.RightHip, s.RightKnee, s.RightAnkle, pair.Coxae.Right, pair.Toes.AigisRightHinge));
+            legs.Add(Leg.Create(world, pair.Parts, pair.Joints, half, true, pair.Toes.AigisLeft, pair.Toes.AigisLeftServo, s.LeftHip, s.LeftKnee, s.LeftAnkle, pair.Coxae.Left, pair.Toes.AigisLeftHinge));
         }
 
         return [.. legs];
