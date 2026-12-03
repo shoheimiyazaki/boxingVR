@@ -161,6 +161,21 @@ public sealed class BalanceFrame
     /// <summary>絵のための点（頭・胸・骨盤・肩・手・股・膝・足首・かかと・つま先、名前つき）。</summary>
     public required IReadOnlyDictionary<string, Vector3> Points { get; init; }
 
+    /// <summary>
+    /// 体の当たり形（箱の角）の、床の面より下へ潜った一番深い量 [m]（潜っていなければ 0。床が無ければ NaN）。
+    /// 足の箱が床に沈むと、床の力が体重より大きく、壁・物の力が負になって合計だけ 1 W に見える。その手がかり。
+    /// </summary>
+    public required float MaxPenetration { get; init; }
+
+    /// <summary>一番深く潜った部位の名前（世界の名前。潜っていなければ null）。</summary>
+    public required string? MaxPenetrationBody { get; init; }
+
+    /// <summary>
+    /// 床と壁・物が打ち消し合っている: 壁・物から受けた上向きの力が負（下へ引く）で、床は体重より多く支えている。
+    /// 足が床にめり込んで壁（ロープ・柱）や物に引かれる、帳簿の合計だけが正しく見える歪み。
+    /// </summary>
+    public required bool FloorWallCancel { get; init; }
+
     /// <summary>重心の床からの高さ [m]。</summary>
     public float Height => float.IsFinite(Floor) ? Com.Y - Floor : float.NaN;
 
@@ -186,6 +201,12 @@ public sealed class BalanceLedger : IDisposable
 {
     /// <summary>力を足す道具の中継ぎ（呼び出し元の名前を探すとき飛ばす）。</summary>
     public static readonly string[] Helpers = ["BodyImpulse", "BodyTorque", "ApplySharedImpulse", "ApplyLocomotion", "Push"];
+
+    /// <summary>
+    /// 打ち消し合いの印（<see cref="BalanceFrame.FloorWallCancel"/>）の許し幅（体重に対する割合）。2%: 帳簿の閉じの許し（0.02、BalanceLedgerTests）と同じ桁で、
+    /// それより小さい差は数値の揺らぎとして印を付けない。
+    /// </summary>
+    public const float CancelTolerance = 0.02f;
 
     private readonly BoxingGame _game;
     private readonly Func<BoxingGame, Fighter> _subject;
@@ -413,6 +434,26 @@ public sealed class BalanceLedger : IDisposable
             capture = new Vector3(com.X + (momentum.X / mass / omega), floor, com.Z + (momentum.Z / mass / omega));
         }
 
+        // 沈み込み: 体の各部位の当たり形の角のうち、床の面より下へ一番深い点（床は重心の真下の静的な面なので、斜面では目安）。
+        var depth = float.IsFinite(floor) ? 0f : float.NaN;
+        string? depthBody = null;
+        if (float.IsFinite(floor))
+        {
+            foreach (var id in set.Keys)
+            {
+                var d = floor - world.LowestPoint(id);
+                if (d > depth)
+                {
+                    depth = d;
+                    depthBody = world.TryGetName(id) ?? $"body#{id.ToString(CultureInfo.InvariantCulture)}";
+                }
+            }
+        }
+
+        var weight = mass * -g.Y;
+        var pull = Sum(Kind.Wall).Y + Sum(Kind.Object).Y;
+        var cancel = pull < -CancelTolerance * weight && ground.Y > weight * (1f + CancelTolerance);
+
         var feet = new HashSet<int>();
         for (var i = 0; i < 2; i++) // 下の footForce と同じ足（足以外の内訳が OtherGround と合う）
         {
@@ -467,6 +508,9 @@ public sealed class BalanceLedger : IDisposable
             ComVelocity = momentum / mass,
             ComAccel = accel,
             Floor = floor,
+            MaxPenetration = depth,
+            MaxPenetrationBody = depthBody,
+            FloorWallCancel = cancel,
             Forward = forward,
             Left = left,
             Gravity = g,
