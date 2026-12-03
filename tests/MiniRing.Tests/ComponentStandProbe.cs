@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Numerics;
+using System.Text;
 using MiniRing.Locomotion;
 
 namespace MiniRing.Tests;
@@ -71,6 +73,36 @@ public sealed class ComponentStandProbe
         });
     }
 
+    /// <summary>片足へ寄せた立ちで、足ごとの指令の縦の力と、足裏の測り（F1）が読む実際の縦の力・水平の力・かかとの傾き・膝（B3: 荷重の割合がずれる所）。</summary>
+    [TestMethod]
+    public void Probe_FootForceTracking()
+    {
+        static float? Program(float t) => t < 3f ? null : 0.5f - (0.5f * ComponentStandTests.Smooth((t - 3f) / 0.5f));
+        var rows = new List<string>();
+        ComponentStandTests.RunShift(ComponentStandTests.With(ComponentStandTests.Stack with { HeightHz = 0.05f }), 8f, Program, (t, cpu) =>
+        {
+            if (t >= 2.5f && t % 0.5f < Dt && cpu.LocomotionLayer?.Components is { } c)
+            {
+                var w = cpu.TotalMass * 9.81f;
+                var sb = new StringBuilder(string.Create(CultureInfo.InvariantCulture, $"t={t:0.0} 総 {c.CommandedForce.Y / w:0.00}W"));
+                for (var foot = 0; foot < 2; foot++)
+                {
+                    var r = FootSole.Read(cpu, foot, Dt, BoxingGame.RingSurfaceHeight, w);
+                    var chain = cpu.GetLegChain(foot);
+                    var rel = Quaternion.Concatenate(cpu.World.GetState(chain.Shin).Orientation, Quaternion.Conjugate(cpu.World.GetState(chain.Thigh).Orientation));
+                    var knee = 2f * MathF.Acos(Math.Clamp(MathF.Abs(rel.W), 0f, 1f)) * Degrees;
+                    sb.Append(CultureInfo.InvariantCulture, $" | 足{foot} 指令 {c.FootForce[foot].Y / w:0.00}W 実際 {r.Force.Y / w:0.00}W 水平 ({r.Force.X / w:0.00},{r.Force.Z / w:0.00}) 膝 {knee:0}° 傾き {r.HeelTilt * Degrees:0.0}° 圧力中心 {(r.Cop is { } cop ? $"({cop.X:0.000},{cop.Y:0.000})" : "なし")}");
+                }
+
+                rows.Add(sb.ToString());
+            }
+        });
+        foreach (var row in rows)
+        {
+            Console.WriteLine(row);
+        }
+    }
+
     /// <summary>釣り合いの舞台（動画の場）で、押さずに立たせたときの様子（試験の場との違いを見る）。</summary>
     [TestMethod]
     public void Probe_StageStand()
@@ -109,9 +141,7 @@ public sealed class ComponentStandProbe
         foreach (var (label, tuning) in new (string, FighterTuning)[]
         {
             ("旧い層", FighterTuning.LocomotionStand),
-            ("部品 高さ固定", ComponentStandTests.With(ComponentStandTests.Stack)),
-            ("部品 高さ洗い出し 1 s", ComponentStandTests.With(ComponentStandTests.Stack with { HeightReferenceSeconds = 1f })),
-            ("部品 高さ洗い出し 3 s", ComponentStandTests.With(ComponentStandTests.Stack with { HeightReferenceSeconds = 3f })),
+            ("部品", ComponentStandTests.With(ComponentStandTests.Stack)),
         })
         {
             var commanded = new List<float>();
