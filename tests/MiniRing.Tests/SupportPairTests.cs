@@ -325,4 +325,57 @@ public sealed class SupportPairTests
 
         Assert.IsFalse(Stands(FootDriveKind.Joint, new Vector2(0f, 0.4f)), "joint drive (control) cannot hold 0.4 m/s sideways without stepping");
     }
+
+    /// <summary>
+    /// 対の道の積み重ねで、足の箱（かかと・つま先）が自分の重さを床へ掛けると（<see cref="LocomotionTuning.FootSelfWeight"/> 0、既定）、全身へ同じ Δv を足す横の押し（standbench と同じ）に耐える。
+    /// 足の箱の重さまで骨盤が持つ（1）と、荷重の抜けた足は垂直抗力が 0 で摩擦が効かず、押された速さのまま横へ滑って（0.45 m/s で 20 cm）支えを失う。
+    /// 測った限界（左 / 右）: 既定 0.46 / 0.45、足の箱の重さも骨盤が持つ場合 0.37 / 0.36。限界の際は割れるので、既定の限界より下（0.42）で比べる。
+    /// </summary>
+    [TestMethod]
+    public void Stack_PairDriveFootKeepsItsOwnWeightOnTheFloor_SoTheUnloadedFootDoesNotSlideAway()
+    {
+        bool Stands(float footSelfWeight, Vector2 direction)
+        {
+            var layer = FighterTuning.SupportPairStand.Locomotion! with
+            {
+                Components = true,
+                FootDrive = FootDriveKind.Pair,
+                FootCopMarginRatio = 0f,
+                CaptureRate = 8f,
+                SettledOffsetShare = 0f,
+                FootSelfWeight = footSelfWeight,
+            };
+            using var game = new BoxingGame(FighterTuning.SupportPairStand with { Locomotion = layer }, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            var cpu = game.Cpu;
+            var forward = Vector3.Transform(Vector3.UnitZ, game.World.GetState(cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            forward = Vector3.Normalize(forward);
+            var velocity = ((forward * direction.X) + (Vector3.Cross(Vector3.UnitY, forward) * direction.Y)) * 0.42f;
+            for (var i = 0; i < 240 * 7; i++)
+            {
+                if (i == 240 * 3)
+                {
+                    foreach (var id in cpu.AllParts)
+                    {
+                        if (cpu.Owns(id))
+                        {
+                            game.World.ApplyLinearImpulse(id, velocity * game.World.GetMass(id));
+                        }
+                    }
+                }
+
+                game.Step(default, 1f / 240f);
+                if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        Assert.IsTrue(Stands(0f, new Vector2(0f, 1f)), "left push 0.42 (centre of mass): the foot keeps its own weight on the floor");
+        Assert.IsTrue(Stands(0f, new Vector2(0f, -1f)), "right push 0.42");
+        Assert.IsFalse(Stands(1f, new Vector2(0f, 1f)), "control: the pelvis carries the foot's weight too, so the unloaded foot has no friction and slides away");
+    }
 }

@@ -220,6 +220,12 @@ public sealed record LocomotionTuning
     /// （体の中の力。運動量・角運動量は変えない）: 脚の重さは骨盤が持つことになり、配りの総量（全身の重さ）と骨盤が受ける力が合って、サーボは形を保つだけでよい。
     /// </summary>
     public float LegSelfWeight { get; init; }
+
+    /// <summary>
+    /// 足の箱（かかと・つま先）の自分の重さのうち、骨盤が持つ割合（対の道の足の駆動 <see cref="FootDriveKind.Pair"/> だけ。<see cref="LegSelfWeight"/> に掛かる）。既定 0 = 足の箱は自分の重さを床へ掛ける（腿とすねだけ骨盤が持つ）。
+    /// 足の重さが床へ掛かれば、荷重の抜けた足にも垂直抗力があり摩擦が効く。1 にすると荷重 0 の足は床との摩擦が無く、押された速さのまま横へ滑る（全身の押し 0.45 m/s で 20 cm）。測り: SUPPORT_PAIR_PLAN B2 の続き。
+    /// </summary>
+    public float FootSelfWeight { get; init; }
 }
 
 /// <summary>床の力を体へ渡す出し方（<see cref="LocomotionTuning.Drive"/>）。</summary>

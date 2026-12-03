@@ -162,19 +162,23 @@ internal sealed class PairFootDrive : IFootDrive
     }
 
     /// <summary>
-    /// 脚の部位（腿・すね・かかと・つま先）の重さを骨盤が持つ: 各部位の重心へ上向きの m g × 割合、骨盤へ同じ作用線の反作用（体の中の力）。
-    /// 配りは全身の重さを骨盤へ運ぶので、脚の部位の重さは骨盤が持つのが釣り合いに合う（足から床へ直に落とすと、差を脚の関節が受け止めて対と喧嘩する）。
+    /// 脚の部位の重さを骨盤が持つ: 各部位の重心へ上向きの m g × 割合、骨盤へ同じ作用線の反作用（体の中の力）。腿・すねは <see cref="LocomotionTuning.LegSelfWeight"/>、
+    /// 足の箱（かかと・つま先）はさらに <see cref="LocomotionTuning.FootSelfWeight"/>（既定 0: 足の箱は自分の重さを床へ掛ける）。
+    /// 配りは全身の重さを骨盤へ運ぶので、腿・すねの重さは骨盤が持つのが釣り合いに合う（足から床へ直に落とすと、差を脚の関節が受け止めて対と喧嘩する）。
+    /// 足の箱まで持つと、荷重の抜けた足の垂直抗力が 0 になって摩擦が効かず、押されたとき押された速さのまま横へ滑る。
     /// </summary>
     private void CarryLegWeight(Fighter f, LegChainInfo chain, float gravity, float dt)
     {
-        foreach (var body in (ReadOnlySpan<int>)[chain.Thigh, chain.Shin, chain.Heel, chain.Toe])
+        for (var part = 0; part < 4; part++)
         {
+            var body = part switch { 0 => chain.Thigh, 1 => chain.Shin, 2 => chain.Heel, _ => chain.Toe };
             if (!f.Owns(body))
             {
                 continue;
             }
 
-            var share = Math.Clamp(_tuning.LegSelfWeight, 0f, 1f) * f.World.GetMass(body) * gravity;
+            var carried = Math.Clamp(_tuning.LegSelfWeight, 0f, 1f) * (part < 2 ? 1f : Math.Clamp(_tuning.FootSelfWeight, 0f, 1f));
+            var share = carried * f.World.GetMass(body) * gravity;
             // ApplySupportPair(root, contact, point, force): root へ +force、contact へ −force。部位へ上向き（+m g）なので force は下向き。
             f.ApplySupportPair(f.Parts.Pelvis, body, f.World.GetState(body).Position, new Vector3(0f, -share, 0f), dt);
         }

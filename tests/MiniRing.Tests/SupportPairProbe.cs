@@ -374,4 +374,160 @@ public sealed class SupportPairProbe
                 $"| {(pair ? "pair" : "joint")} | {name} | {(float.IsNaN(outcome.DownAt) ? $"stands {seconds:F0} s" : $"down {outcome.DownAt:F1} s")} | steps {steps} | max load {maxLoad * 100:F0}% | h {outcome.EndHeight:F2} | external {outcome.GhostShare * 100:F1}% |"));
         }
     }
+
+    /// <summary>
+    /// 積み重ねで、全身の各体へ同じ Δv を足す押し（standbench と同じ）の限界を、環境変数で変えた設定ごとに出す（左右が弱い原因の調べ、SUPPORT_PAIR_PLAN B2 の続き）。
+    /// PAIR_DRIVE（1 = 対、0 = 関節）・PAIR_DIRS（"0,1,2,3" = 前・後ろ・左・右）・PAIR_FLAT（足を平らに保つ剛さ）・PAIR_MARGINRATIO・PAIR_CAPRATE・PAIR_OFFSET・PAIR_FRICTION・PAIR_STEP・PAIR_ITER（二分探索の回数、既定 6）。
+    /// </summary>
+    [TestMethod]
+    public void Stack_Uniform()
+    {
+        var pair = Env("PAIR_DRIVE", 1f) > 0.5f;
+        var layer = new LocomotionTuning
+        {
+            Components = true,
+            FootDrive = pair ? FootDriveKind.Pair : FootDriveKind.Joint,
+            SilenceLegServos = !pair,
+            LegSelfWeight = pair ? 1f : 0f,
+            FootFlatStiffness = Env("PAIR_FLAT", 0.1f),
+            FootCopMarginRatio = Env("PAIR_MARGINRATIO", pair ? 0f : 0.1f),
+            CaptureRate = Env("PAIR_CAPRATE", pair ? 8f : 4f),
+            SettledOffsetShare = Env("PAIR_OFFSET", pair ? 0f : 0.5f),
+            StepTriggerDeficit = Env("PAIR_STEP", 0f),
+            Friction = Env("PAIR_FRICTION", 0.5f),
+        };
+        var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+        var dirs = (Environment.GetEnvironmentVariable("PAIR_DIRS") ?? "2,3").Split(',').Select(int.Parse).ToArray();
+        var iterations = (int)Env("PAIR_ITER", 6f);
+        var label = Environment.GetEnvironmentVariable("PAIR_LABEL") ?? "";
+        var names = new[] { "front", "back", "left", "right" };
+        var axes = new (float F, float L)[] { (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f) };
+        foreach (var dir in dirs)
+        {
+            bool Survives(float dv)
+            {
+                using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+                var cpu = game.Cpu;
+                var forward = Vector3.Transform(Vector3.UnitZ, game.World.GetState(cpu.Parts.Pelvis).Orientation);
+                forward.Y = 0f;
+                forward = Vector3.Normalize(forward);
+                var left = Vector3.Cross(Vector3.UnitY, forward);
+                var velocity = ((forward * axes[dir].F) + (left * axes[dir].L)) * dv;
+                for (var i = 0; i < 240 * 7; i++)
+                {
+                    if (i == 240 * 3)
+                    {
+                        foreach (var id in cpu.AllParts)
+                        {
+                            if (cpu.Owns(id))
+                            {
+                                game.World.ApplyLinearImpulse(id, velocity * game.World.GetMass(id));
+                            }
+                        }
+                    }
+
+                    game.Step(default, 1f / 240f);
+                    if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            var lo = 0.1f;
+            var hi = 0.9f;
+            for (var i = 0; i < iterations; i++)
+            {
+                var mid = 0.5f * (lo + hi);
+                if (Survives(mid))
+                {
+                    lo = mid;
+                }
+                else
+                {
+                    hi = mid;
+                }
+            }
+
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {label} | {names[dir]} | {lo:F3} |"));
+        }
+    }
+
+    /// <summary>
+    /// 左押し（全身の Δv、PAIR_DV 既定 0.45）の時系列: 3 秒から 0.05 秒ごとに、重心と足の横の位置（体の左向き）・足ごとの床の力（上向き・横）・足ごとの圧力中心の横・捕捉誤差の横・体の状態。
+    /// PAIR_DRIVE・PAIR_DIR（0..3）は Stack_Uniform と同じ。
+    /// </summary>
+    [TestMethod]
+    public void Stack_LeftTimeline()
+    {
+        var pair = Env("PAIR_DRIVE", 1f) > 0.5f;
+        var layer = new LocomotionTuning
+        {
+            Components = true,
+            FootDrive = pair ? FootDriveKind.Pair : FootDriveKind.Joint,
+            SilenceLegServos = !pair,
+            LegSelfWeight = pair ? 1f : 0f,
+            FootFlatStiffness = 0.1f,
+            FootCopMarginRatio = pair ? 0f : 0.1f,
+            CaptureRate = pair ? 8f : 4f,
+            SettledOffsetShare = pair ? 0f : 0.5f,
+        };
+        var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+        var dir = (int)Env("PAIR_DIR", 2f);
+        var axes = new (float F, float L)[] { (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f) };
+        var dv = Env("PAIR_DV", 0.45f);
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        using var ledger = new MiniRing.Diagnostics.BalanceLedger(game, g => g.Cpu);
+        var cpu = game.Cpu;
+        var forward = Vector3.Transform(Vector3.UnitZ, game.World.GetState(cpu.Parts.Pelvis).Orientation);
+        forward.Y = 0f;
+        forward = Vector3.Normalize(forward);
+        var left = Vector3.Cross(Vector3.UnitY, forward);
+        var velocity = ((forward * axes[dir].F) + (left * axes[dir].L)) * dv;
+        var along = axes[dir].L != 0f ? left * axes[dir].L : forward * axes[dir].F; // 押す向き（以降の「横」はこの向きの成分）
+        var heel00 = game.World.GetState(cpu.HeelId(0)).Position;
+        var heel10 = game.World.GetState(cpu.HeelId(1)).Position;
+        var com0 = Vector3.Zero;
+        TestContext.WriteLine("t  | com-footmid [cm] | footForce0 up/side [W] | footForce1 up/side [W] | cop0 cop1 side-footmid [cm] | capErr [cm] | pelvisY | state");
+        for (var i = 0; i < 240 * 6; i++)
+        {
+            var t = (i + 1) / 240f;
+            if (i == 240 * 3)
+            {
+                foreach (var id in cpu.AllParts)
+                {
+                    if (cpu.Owns(id))
+                    {
+                        game.World.ApplyLinearImpulse(id, velocity * game.World.GetMass(id));
+                    }
+                }
+            }
+
+            game.Step(default, 1f / 240f);
+            var frame = ledger.Record(t, 1f / 240f);
+            if (i == 0 && frame is { } fz)
+            {
+                com0 = fz.Com;
+            }
+
+            if (i == (240 * 3) + 1 && frame is { } f0)
+            {
+                TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"push dv {dv} along=({along.X:F2},{along.Z:F2}) comV·along={Vector3.Dot(f0.ComVelocity, along):F2} pelvisFwd=({forward.X:F2},{forward.Z:F2})"));
+            }
+
+            if (i % 12 == 0 && t >= 2.9f && frame is { } f)
+            {
+                var weight = f.Weight;
+                float Side(Vector3 v) => Vector3.Dot(v, along);
+                var footMid = 0.5f * (game.World.GetState(cpu.HeelId(0)).Position + game.World.GetState(cpu.HeelId(1)).Position);
+                var cop0 = f.FootCop[0] is { } c0 ? Side(c0 - footMid) * 100f : float.NaN;
+                var cop1 = f.FootCop[1] is { } c1 ? Side(c1 - footMid) * 100f : float.NaN;
+                var capture = cpu.LocomotionLayer?.Components is { } comp ? comp.CaptureError : default;
+                TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"{t:F2} | {Side(f.Com - com0) * 100f:F1} h0 {Side(game.World.GetState(cpu.HeelId(0)).Position - heel00) * 100f:F1} h1 {Side(game.World.GetState(cpu.HeelId(1)).Position - heel10) * 100f:F1} | {f.FootForce[0].Y / weight:F2}/{Side(f.FootForce[0]) / weight:F2} | {f.FootForce[1].Y / weight:F2}/{Side(f.FootForce[1]) / weight:F2} | {cop0:F1} {cop1:F1} | {capture.Length() * 100f:F1} | {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} | {cpu.State}"));
+            }
+        }
+    }
 }
