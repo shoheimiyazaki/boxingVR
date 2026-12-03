@@ -8,7 +8,8 @@ namespace MiniRing.Locomotion;
 /// </summary>
 /// <param name="Force">床から足へかける力 [N]（ワールド。縦は上向きが正）。</param>
 /// <param name="CopTarget">圧力中心の目標（ワールドの水平 XZ。X, Y に XZ を持つ）。足裏の支えの内側へ射影される。</param>
-public readonly record struct FootCommand(Vector3 Force, Vector2 CopTarget);
+/// <param name="Heading">足の向き（ワールドのヨー [rad]、null = 今の向きのまま）。足の部品（F2）はまだ使わない（今の向きのまま）。足の駆動の継ぎ目（<see cref="IFootDrive"/>）が、別の実装へ向きを渡すための口。</param>
+public readonly record struct FootCommand(Vector3 Force, Vector2 CopTarget, float? Heading = null);
 
 /// <summary>
 /// 足の作用の結果。足首・つま先のトルクは、足の部品が出すもの（関節トルク: 子へ +、親へ −。親 = すね / かかと）。足首の力は、脚（すね）が足首で足へ出すべき力（F3 が受け取る）。
