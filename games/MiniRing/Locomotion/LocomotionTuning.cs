@@ -166,6 +166,13 @@ public sealed record LocomotionTuning
     /// </summary>
     public bool SplitJointLimits { get; init; }
 
+    /// <summary>
+    /// 遊脚の着地点を、運んでいるあいだ取り直す速さの上限 [m/s]（0 = 踏み出しの始めに 1 回だけ決める）。遊脚の 0.25 秒のあいだに重心は動き、始めに決めた着地点の予測（<see cref="Dcm.TouchdownCapture"/>）は
+    /// 外れる（前へ 0.25 m/s: 捕捉誤差が踏み出しの始めの +16 cm から、着地のころ −26 cm へ反転して先へ出すぎ、続く歩が追いつけず倒れる。LOWER_BODY_COMPONENTS_PLAN §5.7）。
+    /// 残り時間での予測へ着地点を寄せる（経路は始点から着地点への最小躍度の曲線なので、着地点を動かすと足首の目標が飛ぶ。1 ステップに動かす量をこの速さで抑える）。
+    /// </summary>
+    public float StepReplanRate { get; init; }
+
     /// <summary>踏み出す足を運ぶ時間 [s]（人の 1 歩の遊脚期 0.3〜0.4 秒）。</summary>
     public float StepSeconds { get; init; } = 0.25f; // 測り（standbench の掃引）: 0.35 秒は後ろ 0.35〜0.43、0.25 秒＋軽い足＋短い外挿は 0.7、0.2 秒は悪化
 

@@ -18,14 +18,14 @@ internal static class BalanceCommand
 {
     private const float Dt = 1f / 240f;
 
-    public static readonly string[] OptionNames = ["scene", "style", "red", "blue", "who", "seed", "seconds", "push", "push-at", "push-dir", "replay", "from", "to", "every", "out", "tuning", "speed", "rhythm", BalanceStage.OptionName];
+    public static readonly string[] OptionNames = ["scene", "style", "red", "blue", "who", "seed", "seconds", "push", "push-at", "push-dir", "replay", "from", "to", "every", "out", "tuning", "speed", "rhythm", "vel-dir", "vel-speed", "vel-from", "vel-seconds", BalanceStage.OptionName];
 
     public static int Run(Options o)
     {
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "stand");
         var seed = o.Int("seed", 1);
-        var seconds = o.Float("seconds", scene == "bout" ? 12f : scene == "walk" ? 8f : scene == "walk8" ? 16f : scene is "march" or "sway" ? 6f : scene == "replay" ? float.MaxValue : 4f, min: 0.1f);
+        var seconds = o.Float("seconds", scene == "bout" ? 12f : scene == "walk" ? 8f : scene == "walk8" ? 16f : scene == "velwalk" ? 10f : scene is "march" or "sway" ? 6f : scene == "replay" ? float.MaxValue : 4f, min: 0.1f);
         var asBlue = o.Get("who") == "blue";
         Fighter Subject(BoxingGame g) => asBlue ? g.Cpu : g.Player;
         var frames = new List<BalanceFrame>();
@@ -81,6 +81,11 @@ internal static class BalanceCommand
             for (var i = 0; i < steps; i++)
             {
                 var time = (i + 1) * Dt;
+                if (scene == "velwalk")
+                {
+                    Subject(game).LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(null, null, VelocityGoal(Subject(game), o, time));
+                }
+
                 game.Step(default, Dt);
                 // 押しは物理の歩の後に（試合の当たりの処理と同じ段）: 帳簿が「乱れ」として近道と分ける。
                 if (scene == "push" && !pushed && time >= pushAt)
@@ -175,7 +180,7 @@ internal static class BalanceCommand
         var style = BotCatalog.Style(o.Get("style") ?? "champion");
         ControlFactory player = scene switch
         {
-            "stand" or "push" or "lean" => _ => new StandGuard(),
+            "stand" or "push" or "lean" or "velwalk" => _ => new StandGuard(),
             "walk" => _ => new WalkPattern(),
             "walk8" => _ => new WalkPattern(8, o.Float("speed", 0.6f, min: 0f)),
             "march" => _ => new MarchPattern(o.Float("rhythm", 0.6f, min: 0.1f), o.Float("speed", 0.3f, min: 0f), sway: false),
@@ -184,6 +189,33 @@ internal static class BalanceCommand
             _ => throw new ArgumentException($"--scene は stand / walk / walk8 / push / lean / march / sway / onefoot / bout / replay のどれかです（{scene}）。"),
         };
         return (new BoxingCorners("stand", _ => new StandGuard(), player, PlayerBody: style.Build, PlayerFace: style.Face), $"{scene} {style.Name}");
+    }
+
+    /// <summary>
+    /// 速さの目標で歩く場面（<c>velwalk</c>、部品を積んだ層 <c>LocomotionGoal.Velocity</c>。<c>--tuning SupportPairFight --who blue</c> が standbench の歩きと同じ体）の目標: <c>--vel-from</c> 秒（既定 3）から <c>--vel-seconds</c> 秒（既定 3）のあいだ、
+    /// <c>--vel-speed</c> m/s（既定 0.25）を <c>--vel-dir</c>（front / back / left / right。standbench の前・後ろ・左・右と同じ向き: 前 = 骨盤の +Z 軸を水平にした向き）へ。
+    /// </summary>
+    private static System.Numerics.Vector2? VelocityGoal(Fighter me, Options o, float time)
+    {
+        var from = o.Float("vel-from", 3f);
+        if (time < from || time >= from + o.Float("vel-seconds", 3f))
+        {
+            return null;
+        }
+
+        var forward = Vector3.Transform(Vector3.UnitZ, me.World.GetState(me.Parts.Pelvis).Orientation);
+        forward.Y = 0f;
+        forward = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.UnitZ;
+        var left = Vector3.Cross(Vector3.UnitY, forward);
+        var direction = (o.Get("vel-dir") ?? "front") switch
+        {
+            "back" => -forward,
+            "left" => left,
+            "right" => -left,
+            _ => forward,
+        };
+        var velocity = direction * o.Float("vel-speed", 0.25f, min: 0f);
+        return new System.Numerics.Vector2(velocity.X, velocity.Z);
     }
 
     /// <summary>体全体へ同じ速さの変化を与える（<see cref="Fighter.Push"/>。向きは顔の向きの座標系で back / front / left / right）。</summary>
