@@ -5,6 +5,9 @@ public enum FootDriveKind
 {
     /// <summary>関節の道: 足の作用（F2）+ 脚（F3）が、足首・つま先・股・膝のトルクで足ごとの床の力・圧力中心を出す（<see cref="JointFootDrive"/>）。</summary>
     Joint,
+
+    /// <summary>対の道: 足ごとの床の力を、足裏の点を通る支えの対（骨盤と足の部位の同じ作用線の体の中の力）で出す。脚の関節は体重を運ばず、内蔵サーボが形を保つ（<see cref="PairFootDrive"/>。<c>SilenceLegServos</c> は偽）。</summary>
+    Pair,
 }
 
 /// <summary>足の駆動の結果（診断）。</summary>
@@ -36,6 +39,7 @@ internal static class FootDrives
     internal static IFootDrive Create(LocomotionTuning tuning, float weight) => tuning.FootDrive switch
     {
         FootDriveKind.Joint => new JointFootDrive(tuning, weight),
+        FootDriveKind.Pair => new PairFootDrive(tuning, weight),
         _ => throw new ArgumentOutOfRangeException(nameof(tuning), tuning.FootDrive, "知らない足の駆動の種類。"),
     };
 }

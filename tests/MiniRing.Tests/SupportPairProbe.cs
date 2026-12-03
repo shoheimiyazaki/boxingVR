@@ -313,4 +313,64 @@ public sealed class SupportPairProbe
         TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"down={outcome.DownAt:F2} end={outcome.EndHeight:F3} ground={outcome.GroundShare:F2} ghost={outcome.GhostShare:F3} gap={outcome.MaxGap * 100f:F1}cm diff={outcome.DiffMean:F3} bias={outcome.DiffBias:F3}"));
     }
+
+    /// <summary>
+    /// 部品を積んだ制御（LOWER_BODY_COMPONENTS_PLAN の F4〜F7）の下の足の駆動を、関節の道（PAIR_DRIVE=0）と対の道（1）で比べる表: 押しの最大の速さ（重心の速さ = 全質量 × 速さ、前後左右）と体重移動。
+    /// PAIR_SCENES・PAIR_SPEEDS は S2_Table と同じ。PAIR_MARGINRATIO（足の圧力中心の縁の余裕）・PAIR_CAPRATE・PAIR_OFFSET（SettledOffsetShare）・PAIR_STEP（踏み出しの閾値。0 で踏み出さない）。
+    /// </summary>
+    [TestMethod]
+    public void Stack_Table()
+    {
+        var pair = Env("PAIR_DRIVE", 1f) > 0.5f;
+        var baseTuning = FighterTuning.SupportPairStand;
+        var layer = new LocomotionTuning
+        {
+            Components = true,
+            FootDrive = pair ? FootDriveKind.Pair : FootDriveKind.Joint,
+            SilenceLegServos = !pair,
+            LegSelfWeight = pair ? 1f : 0f,
+            FootFlatStiffness = 0.1f,
+            FootCopMarginRatio = Env("PAIR_MARGINRATIO", pair ? 0f : 0.1f),
+            CaptureRate = Env("PAIR_CAPRATE", pair ? 8f : 4f),
+            SettledOffsetShare = Env("PAIR_OFFSET", pair ? 0f : 0.5f),
+            StepTriggerDeficit = Env("PAIR_STEP", 0f),
+        };
+        var tuning = pair ? baseTuning with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+        var filter = Environment.GetEnvironmentVariable("PAIR_SCENES") ?? "";
+        var seconds = Env("PAIR_SECONDS", 10f);
+        var scenes = new List<(string Name, Vector2? Push, float? Shift)>();
+        foreach (var share in new[] { 0.75f, 0.9f, 1f })
+        {
+            scenes.Add(($"shift {share * 100:F0}%", null, 1f - share));
+        }
+
+        foreach (var speed in Speeds(true))
+        {
+            scenes.Add(($"push front {speed}", new Vector2(speed, 0f), null));
+            scenes.Add(($"push back {speed}", new Vector2(-speed, 0f), null));
+            scenes.Add(($"push left {speed}", new Vector2(0f, speed), null));
+            scenes.Add(($"push right {speed}", new Vector2(0f, -speed), null));
+        }
+
+        foreach (var (name, push, shift) in scenes)
+        {
+            if (!name.Contains(filter, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var steps = 0;
+            var maxLoad = 0f;
+            var outcome = LocomotionLayerHarness.RunStand(tuning, seconds, observe: (t, f, frame) =>
+            {
+                steps = f.LocomotionLayer?.Components?.Steps ?? steps;
+                if (t > 3f && frame is not null)
+                {
+                    maxLoad = MathF.Max(maxLoad, MathF.Max(frame.FootForce[0].Y, frame.FootForce[1].Y) / (f.TotalMass * 9.81f));
+                }
+            }, shift: shift is { } s ? t => t > 2f ? s : null : null, bodyPush: push, pushByTotalMass: true);
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {(pair ? "pair" : "joint")} | {name} | {(float.IsNaN(outcome.DownAt) ? $"stands {seconds:F0} s" : $"down {outcome.DownAt:F1} s")} | steps {steps} | max load {maxLoad * 100:F0}% | h {outcome.EndHeight:F2} |"));
+        }
+    }
 }
