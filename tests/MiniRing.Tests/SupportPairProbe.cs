@@ -631,10 +631,13 @@ public sealed class SupportPairProbe
                 }
 
                 game.Step(default, 1f / 240f);
-                if (Environment.GetEnvironmentVariable("PAIR_TRACE") == "1" && i % 24 == 0 && i >= 240 * 3 && i < 240 * 6)
+                if (Environment.GetEnvironmentVariable("PAIR_TRACE") == "1" && i % 12 == 0 && i >= 240 * 3 && i < 240 * 5)
                 {
                     var lim = cpu.GetLegTorqueLimits(0);
-                    TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  t {(i + 1) / 240f:F2} h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F3} scale {cpu.ControlScale:F3} kneeLimit {lim.Knee:F1} hipLimit {lim.Hip:F1} {cpu.State}"));
+                    var d = DriveOf(cpu);
+                    var d0 = d?.Last[0];
+                    var d1 = d?.Last[1];
+                    TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  t {(i + 1) / 240f:F2} h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F3} tone {cpu.Tone:F2} scale {cpu.ControlScale:F3} kneeLimit {lim.Knee:F1} hipLimit {lim.Hip:F1} {cpu.State} | foot0 cmdY {d0?.CommandedY:F0} appliedY {d0?.AppliedY:F0} sat {d0?.SaturatedRows} usage {d0?.WorstUsage:F2} kneeTau {d0?.KneeTorque:F1}/{d0?.KneeLimit:F1} | foot1 cmdY {d1?.CommandedY:F0} appliedY {d1?.AppliedY:F0} sat {d1?.SaturatedRows} usage {d1?.WorstUsage:F2}"));
                 }
 
                 if (i >= 240 * 3)
@@ -652,6 +655,47 @@ public sealed class SupportPairProbe
             TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"| {(pair ? "pair" : "joint")} | conc {c:F2} | tone {tone:F2} | h end {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} min {minHeight:F2} | state {cpu.State} | not-standing at {downAt:F1} |"));
         }
+    }
+
+    /// <summary>
+    /// 張りをゆっくり下げる掃引（B7 の続き）: 3 秒から PAIR_RAMPSECONDS（既定 24）秒かけて、脳しんとうを PAIR_C0（既定 0.6）から PAIR_C1（既定 0.95）へ直線で上げる（張りは連続に下がる）。
+    /// 0.5 秒ごとに、張り・骨盤の高さ・膝の曲がり（前の脚、度）・上限の使い切り・指令と配った縦の力・状態を出す。PAIR_DRIVE: 1 = 対の道（既定）、0 = 関節の道。
+    /// </summary>
+    [TestMethod]
+    public void Stack_ToneRamp()
+    {
+        var pair = Env("PAIR_DRIVE", 1f) > 0.5f;
+        var tuning = pair ? FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { StepTriggerDeficit = 0f } } : FighterTuning.LocomotionStand with { Locomotion = new LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f } };
+        var ramp = Env("PAIR_RAMPSECONDS", 24f);
+        var c0 = Env("PAIR_C0", 0.6f);
+        var c1 = Env("PAIR_C1", 0.95f);
+        using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        for (var i = 0; i < 240 * (3 + (int)ramp + 4); i++)
+        {
+            var t = (i + 1) / 240f;
+            cpu.Concussion = t < 3f ? 0f : c0 + ((c1 - c0) * Math.Clamp((t - 3f) / ramp, 0f, 1f));
+            game.Step(default, 1f / 240f);
+            if (i % Math.Max(1, (int)Env("PAIR_EVERY", 120f)) == 0 && t >= 3f)
+            {
+                var chain = cpu.GetLegChain(0);
+                var thigh = cpu.World.GetState(chain.Thigh);
+                var shin = cpu.World.GetState(chain.Shin);
+                var up = Vector3.Normalize(Vector3.Transform(-Vector3.UnitY, thigh.Orientation));
+                var low = Vector3.Normalize(Vector3.Transform(-Vector3.UnitY, shin.Orientation));
+                var knee = MathF.Acos(Math.Clamp(Vector3.Dot(up, low), -1f, 1f)) * 180f / MathF.PI;
+                var d = DriveOf(cpu)?.Last[0];
+                TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"  t {t:F1} conc {cpu.Concussion:F2} tone {cpu.Tone:F2} h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} knee {knee:F0} deg | usage {d?.WorstUsage:F2} sat {d?.SaturatedRows} cmdY {d?.CommandedY:F0} appliedY {d?.AppliedY:F0} | {cpu.State}"));
+            }
+        }
+    }
+
+    /// <summary>対の道の足の駆動（診断の読み出し用。層の中の足の駆動を反射で取る。対の道でなければ null）。</summary>
+    internal static PairFootDrive? DriveOf(Fighter fighter)
+    {
+        var components = fighter.LocomotionLayer?.Components;
+        return components?.GetType().GetField("_drive", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(components) as PairFootDrive;
     }
 
     /// <summary>脚の部位の肉（筋肉の組織）を、決まった並びで割合 <paramref name="fraction"/> だけ削る（残りが一様に近い）。</summary>
@@ -818,6 +862,8 @@ public sealed class SupportPairProbe
             var lastHitAt = new float[2] { -9f, -9f };
             var hitCount = new int[2];
             var minCons = new float[2] { 1f, 1f };
+            var maxTwist = new float[2];
+            var maxTwistHit = new string[2] { "-", "-" };
             var minTone = new float[2] { 1f, 1f };
             var traceEnv = Environment.GetEnvironmentVariable("PAIR_TRACE"); // "who:from:to"
             (int who, float from, float to)? trace = traceEnv is null ? null : (int.Parse(traceEnv.Split(':')[0], CultureInfo.InvariantCulture), float.Parse(traceEnv.Split(':')[1], CultureInfo.InvariantCulture), float.Parse(traceEnv.Split(':')[2], CultureInfo.InvariantCulture));
@@ -855,6 +901,12 @@ public sealed class SupportPairProbe
                 for (var k = 0; k < 2; k++)
                 {
                     var f = fighters[k];
+                    if (f.LastHeadTwist > maxTwist[k])
+                    {
+                        maxTwist[k] = f.LastHeadTwist;
+                        maxTwistHit[k] = string.Create(CultureInfo.InvariantCulture, $"@{t:F1}s {(lastHit[k] is null ? "none" : $"{t - lastHitAt[k]:F2}s after {lastHit[k]}")}");
+                    }
+
                     minCons[k] = MathF.Min(minCons[k], f.Consciousness);
                     minTone[k] = MathF.Min(minTone[k], f.Tone);
                     var down = f.State != FighterState.Standing || f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f;
@@ -869,7 +921,7 @@ public sealed class SupportPairProbe
             }
 
             TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"| {name} | seed {seed} | external force {ghost / Math.Max(1, n):F4} W | hits red {hitCount[0]} blue {hitCount[1]} | min cons/tone red {minCons[0]:F2}/{minTone[0]:F2} blue {minCons[1]:F2}/{minTone[1]:F2} | falls {falls.Count}: {string.Join("; ", falls)} |"));
+                $"| {name} | seed {seed} | external force {ghost / Math.Max(1, n):F4} W | hits red {hitCount[0]} blue {hitCount[1]} | min cons/tone red {minCons[0]:F2}/{minTone[0]:F2} blue {minCons[1]:F2}/{minTone[1]:F2} | max head twist red {maxTwist[0]:F1} blue {maxTwist[1]:F1} rad/s (knockout {tuning.ConcussionSpin:F0}) [{maxTwistHit[0]} / {maxTwistHit[1]}] | falls {falls.Count}: {string.Join("; ", falls)} |"));
         }
     }
 }

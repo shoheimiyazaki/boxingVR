@@ -13,7 +13,7 @@ internal static class StandDemo
     /// 1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。Push は押す速さ [m/s]（null = <see cref="PushSpeed"/>）、
     /// ShiftFrom の時刻から重心と足裏の層へ体重の置き場 Shift を渡す（null = 渡さない）。Stack は部品を積んだ制御の筋書き。
     /// </summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null, (float Start, float Seconds, float From, float To)? ConcussionRamp = null);
 
 
     /// <summary>
@@ -134,6 +134,22 @@ internal static class StandDemo
     ];
 
     /// <summary>
+    /// 張りを下げる見比べ（<c>standtone</c>、docs/plans/SUPPORT_PAIR_PLAN.md B7 の続き）: 構えて立つ体の意識（脳しんとう 0.7 → 1.0、張り 0.5 → 0）を 3 秒で下げる。
+    /// 対の道は、脚の関節の上限が張りに比例して下がり、床の力と脚の重さを支えられなくなった分だけ膝が折れて沈む。関節の道は張りを無視して立ち続ける（DEBT）。
+    /// </summary>
+    public static IReadOnlyList<Scene> ToneScenes()
+    {
+        var pair = FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { StepTriggerDeficit = 0f } };
+        var joint = FighterTuning.LocomotionStand with { Locomotion = new MiniRing.Locomotion.LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f } };
+        const string Label = "張りを下げる";
+        return
+        [
+            new("対の道: 張りを 0.5 → 0 へ 3 秒で下げる（膝が折れて沈む）", pair, 9f, false, Stack: new StackScript(0f, 0f), Phase: Label, ConcussionRamp: (3f, 3f, 0.7f, 1f)),
+            new("関節の道: 同じ（張りを無視して立ち続ける）", joint, 9f, false, Stack: new StackScript(0f, 0f), Phase: Label, ConcussionRamp: (3f, 3f, 0.7f, 1f)),
+        ];
+    }
+
+    /// <summary>
     /// 対の道（部品を積んだ層 + 踏み出し）の打ち合い（<c>standfight</c>、docs/plans/SUPPORT_PAIR_PLAN.md B7）: swarmer 対 champion を足を動かさずに 1.1 m の間合いから（外から足す力 0）。
     /// 青のあごへ、頭のねじられる速さが意識を全部飛ばす速さの 0.6 倍（脳しんとう 0.36）、0.7 倍、0.8 倍の撃力を 6 秒おきに差し込む（脳しんとうは足し合わさり、ゆっくり抜ける。意識だけを落とし、頭への運動量は入れない: 24〜80 N·s は本物の拳の 2〜5 倍で、体をそのまま押し倒してしまうため）。
     /// 崩れ方は連続の物理（意識 → 張り → 脚の関節の上限 → 支えられる床の力）で、場合分けは無い。
@@ -229,6 +245,11 @@ internal static class StandDemo
                     blown++;
                 }
 
+                if (scene.ConcussionRamp is { } ramp && t >= ramp.Start)
+                {
+                    cpu.Concussion = ramp.From + ((ramp.To - ramp.From) * Math.Clamp((t - ramp.Start) / ramp.Seconds, 0f, 1f)); // 張り（意識）を直線で下げる
+                }
+
                 if (scene.Faint && !fainted && t >= FaintAt)
                 {
                     cpu.Concussion = 1f;
@@ -242,7 +263,7 @@ internal static class StandDemo
                     : t < PushAt ? "立つ" : t < WalkFrom || scene.ShiftFrom is not null ? (pushed ? string.Create(CultureInfo.InvariantCulture, $"後ろへ押された（{scene.Push ?? PushSpeed:F1} m/s）") : "立つ") : "後ろへ下がる";
                 if (scene.Phase is { } label)
                 {
-                    phase = string.Create(CultureInfo.InvariantCulture, $"{label}  頭を打たれた {blown} 回  意識 {cpu.Consciousness:F2}  張り {cpu.Tone:F2}");
+                    phase = string.Create(CultureInfo.InvariantCulture, $"{label}  意識 {cpu.Consciousness:F2}  張り {cpu.Tone:F2}");
                 }
 
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");

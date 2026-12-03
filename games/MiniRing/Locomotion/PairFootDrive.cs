@@ -26,6 +26,9 @@ internal sealed class PairFootDrive : IFootDrive
     private WrenchDistribution _distribution;
     private float _weight;
 
+    /// <summary>足ごとの直近の配りの診断（調べ・試験用。体には効かない）。</summary>
+    internal PairDiagnostics[] Last { get; } = new PairDiagnostics[2];
+
     internal PairFootDrive(LocomotionTuning tuning, float weight)
     {
         _tuning = tuning;
@@ -51,7 +54,7 @@ internal sealed class PairFootDrive : IFootDrive
             var result = _swing.Drive(fighter, foot, command, swing, floorY, dt);
             if (_tuning.LegSelfWeight > 0f)
             {
-                CarryLegWeight(fighter, fighter.GetLegChain(foot), MathF.Abs(fighter.World.Gravity.Y), dt);
+                CarryLegWeight(fighter, foot, fighter.GetLegChain(foot), MathF.Abs(fighter.World.Gravity.Y), dt);
             }
 
             return result;
@@ -102,7 +105,26 @@ internal sealed class PairFootDrive : IFootDrive
             AddLimbLimits(fighter, foot, gravity);
             var forces = new Vector3[_points.Count];
             var hit = new bool[_limits.Count];
-            _distribution.Solve(CollectionsMarshal.AsSpan(_points), new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), CollectionsMarshal.AsSpan(_limits), forces, hit, []);
+            var taus = new float[_limits.Count];
+            _distribution.Solve(CollectionsMarshal.AsSpan(_points), new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), CollectionsMarshal.AsSpan(_limits), forces, hit, taus);
+            if ((uint)foot < (uint)Last.Length)
+            {
+                var applied = Vector3.Zero;
+                foreach (var v in forces)
+                {
+                    applied += v;
+                }
+
+                var rows = 0;
+                var worst = 0f;
+                for (var j = 0; j < hit.Length; j++)
+                {
+                    rows += hit[j] ? 1 : 0;
+                    worst = MathF.Max(worst, _limits[j].TauMax > 0f ? MathF.Abs(taus[j]) / _limits[j].TauMax : float.PositiveInfinity);
+                }
+
+                Last[foot] = new PairDiagnostics(force.Y, applied.Y, rows, worst, taus.Length > 3 ? taus[3] : 0f, _limits.Count > 3 ? _limits[3].TauMax : 0f);
+            }
             for (var k = 0; k < forces.Length; k++)
             {
                 var sp = _owners[k];
@@ -118,7 +140,7 @@ internal sealed class PairFootDrive : IFootDrive
 
         if (_tuning.LegSelfWeight > 0f)
         {
-            CarryLegWeight(fighter, chain, gravity, dt);
+            CarryLegWeight(fighter, foot, chain, gravity, dt);
         }
 
         skips += HoldFootFlat(fighter, chain, heel, heelState, dt);
@@ -129,7 +151,30 @@ internal sealed class PairFootDrive : IFootDrive
     /// 肢の強さ: その脚の床の力に要る関節トルクが上限を超えない、という行（自力の脚ならこの力を出せる範囲）。股は 3 軸（玉継手）、膝は腿の横軸、足首は脛の横軸（底屈・背屈）と
     /// かかとの前後軸（内返し・外返し）。つま先の蝶番は入れない（かかとの点の力を足首が受け止める扱い）。
     /// </summary>
-    private void AddLimbLimits(Fighter f, int foot, float gravity)
+    private void AddLimbLimits(Fighter f, int foot, float gravity) => BuildLimbRows(f, foot, gravity);
+
+    /// <summary>
+    /// 脚の重さを骨盤が持てる割合（0..1）: 脚の部位の重さが関節にかける曲げのモーメント（行の定数項 <see cref="JointLimit.Bias"/>）を、その関節の出せるトルクの上限が超えるなら、
+    /// 超えた分だけ骨盤は持たない（関節が保てない分の脚はぶら下がる）。張りが十分なら 1（掛け算は何も変えない）、張りが 0 に近づくと連続に 0 へ落ち、脚は自分の重さで折れていく。
+    /// 床の力の行（<see cref="AddLimbLimits"/>）が出せる床の力を切るのと同じ上限で、同じ現象の 2 つの現れ（支える力の不足と、脚の重さを支えられない不足）。
+    /// </summary>
+    private float CarryCapacity(Fighter f, int foot, float gravity)
+    {
+        BuildLimbRows(f, foot, gravity);
+        var capacity = 1f;
+        foreach (var row in _limits)
+        {
+            var load = MathF.Abs(row.Bias);
+            if (load > 1e-3f)
+            {
+                capacity = MathF.Min(capacity, row.TauMax / load);
+            }
+        }
+
+        return Math.Clamp(capacity, 0f, 1f);
+    }
+
+    private void BuildLimbRows(Fighter f, int foot, float gravity)
     {
         _limits.Clear();
         var down = new Vector3(0f, -gravity, 0f);
@@ -167,8 +212,9 @@ internal sealed class PairFootDrive : IFootDrive
     /// 配りは全身の重さを骨盤へ運ぶので、腿・すねの重さは骨盤が持つのが釣り合いに合う（足から床へ直に落とすと、差を脚の関節が受け止めて対と喧嘩する）。
     /// 足の箱まで持つと、荷重の抜けた足の垂直抗力が 0 になって摩擦が効かず、押されたとき押された速さのまま横へ滑る。
     /// </summary>
-    private void CarryLegWeight(Fighter f, LegChainInfo chain, float gravity, float dt)
+    private void CarryLegWeight(Fighter f, int foot, LegChainInfo chain, float gravity, float dt)
     {
+        var capacity = CarryCapacity(f, foot, gravity);
         for (var part = 0; part < 4; part++)
         {
             var body = part switch { 0 => chain.Thigh, 1 => chain.Shin, 2 => chain.Heel, _ => chain.Toe };
@@ -177,7 +223,7 @@ internal sealed class PairFootDrive : IFootDrive
                 continue;
             }
 
-            var carried = Math.Clamp(_tuning.LegSelfWeight, 0f, 1f) * (part < 2 ? 1f : Math.Clamp(_tuning.FootSelfWeight, 0f, 1f));
+            var carried = Math.Clamp(_tuning.LegSelfWeight, 0f, 1f) * (part < 2 ? 1f : Math.Clamp(_tuning.FootSelfWeight, 0f, 1f)) * capacity;
             var share = carried * f.World.GetMass(body) * gravity;
             // ApplySupportPair(root, contact, point, force): root へ +force、contact へ −force。部位へ上向き（+m g）なので force は下向き。
             f.ApplySupportPair(f.Parts.Pelvis, body, f.World.GetState(body).Position, new Vector3(0f, -share, 0f), dt);
@@ -216,3 +262,6 @@ internal sealed class PairFootDrive : IFootDrive
         return 0;
     }
 }
+
+/// <summary>対の道の 1 回の配りの診断: 指令の縦の力・配った縦の力の合計 [N]、上限に張り付いた関節の行の数、行ごとの τ/上限の最大、膝の τ と上限 [N·m]。</summary>
+internal readonly record struct PairDiagnostics(float CommandedY, float AppliedY, int SaturatedRows, float WorstUsage, float KneeTorque, float KneeLimit);
