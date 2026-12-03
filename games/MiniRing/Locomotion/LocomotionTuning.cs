@@ -144,6 +144,9 @@ public sealed record LocomotionTuning
     /// <summary>踏み出す足を持ち上げてよい荷重の割合（足の荷重 ÷ 両足の荷重）。</summary>
     public float StepLiftLoad { get; init; } = 0.15f;
 
+    /// <summary>部品を積んだ制御（<see cref="Components"/>）の下の段: 足ごとの床の力・圧力中心をどう出すか（<see cref="FootDriveKind"/>）。既定は関節の道。</summary>
+    public FootDriveKind FootDrive { get; init; } = FootDriveKind.Joint;
+
     /// <summary>
     /// 部品を積んだ制御の高さの参照が、今の高さへゆっくり寄る時間 [s]（0 で落ち着いた高さに固定）。伸び切りに近い膝は骨が体重を支え、固定の参照だと高さの誤差が残り続けて、
     /// 指令の縦の力が体重から外れる（指令 0.74W で床 1.0W。足ごとの荷重の割合が指令からずれる）。

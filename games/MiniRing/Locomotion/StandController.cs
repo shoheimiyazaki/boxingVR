@@ -12,12 +12,10 @@ namespace MiniRing.Locomotion;
 internal sealed class StandController
 {
     private readonly LocomotionTuning _tuning;
-    private readonly StanceLeg _stance;
-    private readonly SwingLeg _swing;
+    private readonly IFootDrive _drive;
     private readonly Stepper _stepper;
     private readonly TrunkOrientation _trunk;
     private readonly StanceSplit _split;
-    private FootActuator _foot;
     private float _weight;
     private int _calls;
     private bool _armed;
@@ -33,12 +31,10 @@ internal sealed class StandController
     {
         _tuning = tuning;
         _weight = weight;
-        _stance = new StanceLeg(tuning);
-        _swing = new SwingLeg(tuning);
+        _drive = FootDrives.Create(tuning, weight);
         _stepper = new Stepper(tuning);
         _trunk = new TrunkOrientation(tuning);
         _split = new StanceSplit(weight, tuning);
-        _foot = new FootActuator(weight, tuning);
     }
 
     /// <summary>落ち着いて参照を取ったか。</summary>
@@ -102,17 +98,6 @@ internal sealed class StandController
         FootForce[0] = FootForce[1] = Vector3.Zero;
     }
 
-    private void Apply(Fighter f, int parent, int child, Vector3 torque, float dt)
-    {
-        if (!float.IsFinite(torque.X + torque.Y + torque.Z))
-        {
-            NonFiniteSkips++;
-            return;
-        }
-
-        f.ApplyJointTorque(parent, child, torque, dt);
-    }
-
     /// <summary>踏み出し（F7）を 1 歩進める。着地して落ち着いたら、捕捉点の参照を新しい足の位置の上へ取り直す（取り直さないと、足を出した分だけ後ろの世界の点へ引き戻されて、また踏み出す）。</summary>
     private StepCommand StepUpdate(Fighter f, LocomotionState state, float dt)
     {
@@ -129,12 +114,7 @@ internal sealed class StandController
 
     private void CaptureLegs(Fighter f)
     {
-        for (var foot = 0; foot < 2; foot++)
-        {
-            _stance.Capture(f, foot);
-            _swing.Capture(f, foot);
-        }
-
+        _drive.CapturePosture(f);
         _legsCaptured = true;
     }
 
@@ -154,7 +134,7 @@ internal sealed class StandController
         {
             _weight = weight;
             _split.SetWeight(weight);
-            _foot = new FootActuator(weight, _tuning);
+            _drive.SetWeight(weight);
         }
 
         var command = new FootCommand[2];
@@ -207,14 +187,9 @@ internal sealed class StandController
             }
 
             FootForce[foot] = command[foot].Force;
-            var actuation = _foot.Compute(f, foot, command[foot], state.FloorY, dt);
-            FootSaturated[foot] = actuation.Saturated;
-            var legs = swinging ? _swing.Compute(f, foot, step.Target!.Value, dt) : _stance.Compute(f, foot, actuation, dt, _weight);
-            var chain = f.GetLegChain(foot);
-            Apply(f, chain.Pelvis, chain.Thigh, legs.Hip, dt);
-            Apply(f, chain.Thigh, chain.Shin, legs.Knee, dt);
-            Apply(f, chain.Shin, chain.Heel, actuation.AnkleTorque, dt);
-            Apply(f, chain.Heel, chain.Toe, actuation.ToeTorque, dt);
+            var driven = _drive.Drive(f, foot, command[foot], swinging ? step.Target : null, state.FloorY, dt);
+            FootSaturated[foot] = driven.Saturated;
+            NonFiniteSkips += driven.NonFiniteSkips;
         }
     }
 
