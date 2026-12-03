@@ -339,6 +339,7 @@ public sealed class SupportPairProbe
         var filter = Environment.GetEnvironmentVariable("PAIR_SCENES") ?? "";
         var seconds = Env("PAIR_SECONDS", 10f);
         var scenes = new List<(string Name, Vector2? Push, float? Shift)>();
+        scenes.Add(("quiet", null, null));
         foreach (var share in new[] { 0.75f, 0.9f, 1f })
         {
             scenes.Add(($"shift {share * 100:F0}%", null, 1f - share));
@@ -370,7 +371,7 @@ public sealed class SupportPairProbe
                 }
             }, shift: shift is { } s ? t => t > 2f ? s : null : null, bodyPush: push, pushByTotalMass: true);
             TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"| {(pair ? "pair" : "joint")} | {name} | {(float.IsNaN(outcome.DownAt) ? $"stands {seconds:F0} s" : $"down {outcome.DownAt:F1} s")} | steps {steps} | max load {maxLoad * 100:F0}% | h {outcome.EndHeight:F2} |"));
+                $"| {(pair ? "pair" : "joint")} | {name} | {(float.IsNaN(outcome.DownAt) ? $"stands {seconds:F0} s" : $"down {outcome.DownAt:F1} s")} | steps {steps} | max load {maxLoad * 100:F0}% | h {outcome.EndHeight:F2} | external {outcome.GhostShare * 100:F1}% |"));
         }
     }
 }

@@ -290,4 +290,39 @@ public sealed class SupportPairTests
         Assert.IsTrue(Stands(FighterTuning.SupportPairStand.Locomotion!.SettledOffsetShare), "reference over the sole centres: stands the back push");
         Assert.IsFalse(Stands(1f), "reference where it settled (control): the back margin is gone and the push topples it");
     }
+
+    /// <summary>
+    /// 部品の積み重ね（StandController）の足の駆動を対の道（FootDriveKind.Pair）にすると、関節の道より大きな押しに耐える（押しは総質量 × 速さ = 重心の Δv）。
+    /// 測った限界（止まった立ちの 10 秒、踏み出し無し）: 対 0.30 / 0.30 / 0.35 / 0.40（前・後・左・右）、関節 0.20 / 0.20 / 0.25 / 0.25。
+    /// 対の道が支えを骨盤へ直に渡し、脚の関節が体重を運ばない分、足裏の圧力中心の範囲まで使えるため。限界の際は結果が割れるので、対は限界より下（0.30）、関節は限界より十分上（0.40）で比べる。
+    /// </summary>
+    [TestMethod]
+    public void Stack_PairDriveHoldsPushesTheJointDriveCannot()
+    {
+        bool Stands(FootDriveKind kind, Vector2 push)
+        {
+            var pair = kind == FootDriveKind.Pair;
+            var layer = new LocomotionTuning
+            {
+                Components = true,
+                FootDrive = kind,
+                SilenceLegServos = !pair,
+                LegSelfWeight = pair ? 1f : 0f,
+                FootFlatStiffness = 0.1f,
+                FootCopMarginRatio = pair ? 0f : 0.1f,
+                CaptureRate = pair ? 8f : 4f,
+                SettledOffsetShare = pair ? 0f : 0.5f,
+            };
+            var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+            var outcome = LocomotionLayerHarness.RunStand(tuning, 8f, bodyPush: push, pushByTotalMass: true);
+            return float.IsNaN(outcome.DownAt);
+        }
+
+        foreach (var (name, push) in new[] { ("front", new Vector2(0.3f, 0f)), ("back", new Vector2(-0.3f, 0f)), ("left", new Vector2(0f, 0.3f)) })
+        {
+            Assert.IsTrue(Stands(FootDriveKind.Pair, push), $"pair drive stands a {name} push of 0.3 m/s (centre of mass)");
+        }
+
+        Assert.IsFalse(Stands(FootDriveKind.Joint, new Vector2(0f, 0.4f)), "joint drive (control) cannot hold 0.4 m/s sideways without stepping");
+    }
 }
