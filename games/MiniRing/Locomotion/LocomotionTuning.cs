@@ -135,6 +135,9 @@ public sealed record LocomotionTuning
     /// <summary>着地した足に荷重を戻して落ち着くまでの時間 [s]。</summary>
     public float StepLandSeconds { get; init; } = 0.4f;
 
+    /// <summary>着地点を決める捕捉点の外挿に足す、着地後に荷重が乗るまでの時間の割合（<see cref="StepLandSeconds"/> のこの倍）。外挿は e^{ω T} 倍なので、大きいと小さい不足でも歩幅が上限に張り付く。</summary>
+    public float StepLandShare { get; init; } = 0.5f;
+
     /// <summary>体重を立つ足へ移すのを待つ最大の時間 [s]。</summary>
     public float StepTransferSeconds { get; init; } = 0.3f;
 
@@ -142,17 +145,29 @@ public sealed record LocomotionTuning
     public float StepLiftLoad { get; init; } = 0.15f;
 
     /// <summary>
+    /// 部品を積んだ制御の高さの参照が、今の高さへゆっくり寄る時間 [s]（0 で落ち着いた高さに固定）。伸び切りに近い膝は骨が体重を支え、固定の参照だと高さの誤差が残り続けて、
+    /// 指令の縦の力が体重から外れる（指令 0.74W で床 1.0W。足ごとの荷重の割合が指令からずれる）。
+    /// </summary>
+    public float HeightReferenceSeconds { get; init; }
+
+    /// <summary>
+    /// 部品を積んだ制御の捕捉点の参照が、落ち着いた捕捉点（1）か、足裏の中心（0）か。立ち姿は重心が足裏の中心より後ろへ 10 cm ほどずれて落ち着き、そこを参照にすると
+    /// 後ろへ押せる余裕が減る（支えの対 S2 の `SettledOffsetShare` と同じ考え）。
+    /// </summary>
+    public float SettledOffsetShare { get; init; } = 0.5f; // 測り（胸の速さの押し、ComponentStandProbe）: 1 は後ろ 0.12・前 0.4・横 0.4 m/s まで、0.5 は前後・横とも 0.8 m/s まで（1.2 で横も）、0.25 は前 0.8 で倒れ、0 は横 0.4 で倒れる
+
+    /// <summary>
     /// 足の作用（<see cref="FootActuator"/>）が圧力中心を置いてよい範囲の余裕: 足裏の点の凸包を、足の短い方の半幅のこの倍だけ縮める（縁いっぱいに置くと足が縁を軸に転がる）。
-    /// 既定 0.5 は F2 の合格線（つま先が折れない: 圧力中心が母指球を越えない）を守る値。立ち姿の重心が足の前寄りなので、余裕が大きいと前へ押せる範囲が足りない
-    /// （測り: 前への押し 0.25 m/s を、0.5 で倒れ、0.1 以下で立ち直る）。部品を積んだ制御（<see cref="Components"/>）は 0.1 にすると前への押しが強い（呼ぶ側が設定する。<c>Components</c> を真にしても自動では変わらない。試験は <c>ComponentStandTests.Stack</c>）。
-    /// 0.1 は圧力中心が母指球を越えてつま先が折れるのを許す（F2 の試験 A1 は 0.1 でつま先の折れが 15° を超える）。DEBT: 足の前寄りに立つ体と F2 の余裕が合わない。
+    /// 既定 0.5 は F2 の合格線（つま先が折れない: 圧力中心が母指球を越えない）を守る値。立ち姿の重心が足裏の中心より後ろ寄りなので、余裕が大きいと後ろへ押せる範囲が足りない
+    /// （測り: 後ろへの押し 0.25 m/s を、0.5 で倒れ、0.1 以下で立ち直る。体は −Z を向いて生成され、+Z への押しが後ろ）。部品を積んだ制御（<see cref="Components"/>）は 0.1 にすると後ろへの押しが強い（呼ぶ側が設定する。<c>Components</c> を真にしても自動では変わらない。試験は <c>ComponentStandTests.Stack</c>）。
+    /// 0.1 は圧力中心が母指球を越えてつま先が折れるのを許す（F2 の試験 A1 は 0.1 でつま先の折れが 15° を超える）。DEBT: 足裏の後ろ寄りに立つ体と F2 の余裕が合わない。
     /// </summary>
     public float FootCopMarginRatio { get; init; } = 0.5f;
 
     /// <summary>
     /// 前後の傾き（ピッチ、X まわり）の固有振動数 [Hz]。負（既定）なら <see cref="TrunkTiltHz"/> と同じ。0 なら前後は戻さない。
-    /// 3 Hz で骨盤は直立する（傾き 0.1°、0 Hz は前傾 14°）。代わりに前へ押されたときに立ち直れる速さが 0.25 → 0.12 m/s へ下がる（骨盤を直す床のモーメントが、
-    /// 捕捉点の制御と、足の前後の圧力中心の動く幅を取り合う）。2.5 Hz 未満の中途半端な固さは、立っていても前へ倒れる。
+    /// 3 Hz で骨盤は直立する（傾き 0.1°、0 Hz は 14° 傾く）。代わりに後ろへ押されたときに立ち直れる速さが 0.25 → 0.12 m/s へ下がる（骨盤を直す床のモーメントが、
+    /// 捕捉点の制御と、足の前後の圧力中心の動く幅を取り合う）。2.5 Hz 未満の中途半端な固さは、立っていても倒れる。
     /// </summary>
     public float TrunkPitchHz { get; init; } = -1f;
 

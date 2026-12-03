@@ -10,7 +10,16 @@ namespace MiniRing.Arena;
 internal static class StandDemo
 {
     /// <summary>1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。</summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null);
+
+    /// <summary>
+    /// 部品を積んだ立つ制御（<see cref="MiniRing.Locomotion.StandController"/>）の場面の筋書き: 胸への押し（体の向きを基準に、前 <paramref name="Forward"/>・左 <paramref name="Left"/> [m/s]。0 なら押さない）を
+    /// <see cref="StackPushAt"/> 秒に 1 回、<paramref name="Shift"/> が真なら体重の置き場を <see cref="StackShiftAt"/> 秒から片足（0.1）へ。
+    /// </summary>
+    internal sealed record StackScript(float Forward, float Left, bool Shift = false, string? Label = null);
+
+    private const float StackPushAt = 3f;
+    private const float StackShiftAt = 3f;
 
     private const float PushAt = 2.5f;
     private const float WalkFrom = 6f;
@@ -114,14 +123,15 @@ internal static class StandDemo
     /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
     public static string Run(IReadOnlyList<Scene> scenes, Action<BoxingGame, float, string?, string?> step)
     {
-        const float dt = 1f / 60f;
         var offset = 0f;
         foreach (var scene in scenes)
         {
             _followSide = scene.Sequence;
-            var script = new Script { Walk = !scene.Faint, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
-            var corners = scene.Bout
-                ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
+            var script = new Script { Walk = !scene.Faint && scene.Stack is null, Forward = scene.Gait && !scene.Sequence, Sequence = scene.Sequence };
+            var corners = scene.Stack is not null
+                ? new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) // 試験（ComponentStandTests）と同じ構えて立つだけの入力
+                : scene.Bout
+                ?new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
                 : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
@@ -129,17 +139,38 @@ internal static class StandDemo
             using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
             var pushed = false;
             var fainted = false;
+            // 部品を積んだ制御の場面: 押す向きは、始めの骨盤の前向き・左向き。
+            var forward = Vector3.Transform(Vector3.UnitZ, game.Cpu.World.GetState(game.Cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            forward = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.UnitZ;
+            var leftDirection = Vector3.Cross(Vector3.UnitY, forward);
+            // 部品を積んだ制御は物理の固定の歩（240 Hz）で呼ぶ（試験と同じ。1/60 で渡すと層が 1/60 の歩で駆動する）。
+            var dt = scene.Stack is null ? 1f / 60f : 1f / 240f;
             for (var t = 0f; t < scene.Seconds; t += dt)
             {
                 script.Time = t;
                 var cpu = game.Cpu;
-                if (!scene.Bout && !scene.Faint && !scene.Gait && !pushed && t >= PushAt)
+                if (!scene.Bout && !scene.Faint && !scene.Gait && scene.Stack is null && !pushed && t >= PushAt)
                 {
                     var away = cpu.PelvisPosition - game.Player.PelvisPosition;
                     away.Y = 0f;
                     away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : -Vector3.UnitZ;
                     game.World.ApplyLinearImpulse(cpu.Parts.Chest, away * (PushSpeed * cpu.TotalMass));
                     pushed = true;
+                }
+
+                if (scene.Stack is { } stack)
+                {
+                    if (!pushed && t >= StackPushAt && (stack.Forward != 0f || stack.Left != 0f))
+                    {
+                        game.World.ApplyLinearImpulse(cpu.Parts.Chest, ((forward * stack.Forward) + (leftDirection * stack.Left)) * game.World.GetMass(cpu.Parts.Chest)); // 胸の速さの変化 [m/s]（試験の押しと同じ。全身の質量を掛けると約 5 倍強い）
+                        pushed = true;
+                    }
+
+                    if (stack.Shift)
+                    {
+                        cpu.LocomotionGoal = new MiniRing.Locomotion.LocomotionGoal(t < StackShiftAt ? null : 0.5f - (0.4f * Math.Clamp((t - StackShiftAt) / 0.5f, 0f, 1f)));
+                    }
                 }
 
                 if (scene.Faint && !fainted && t >= FaintAt)
@@ -149,7 +180,7 @@ internal static class StandDemo
                 }
 
                 game.Step(default, dt);
-                var phase = scene.Sequence ? (t < 1f ? "構え" : t < 3.2f ? "後退（0.6 m/s の指令）" : t < 3.5f ? "構え" : t < 5.7f ? "前進" : t < 6f ? "構え" : t < 8f ? "左へ回る" : t < 8.3f ? "構え" : t < 10.3f ? "右へ回る" : "構え") : scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
+                var phase = scene.Stack is { } sk ? StackPhase(sk, cpu, t) : scene.Sequence ? (t < 1f ? "構え" : t < 3.2f ? "後退（0.6 m/s の指令）" : t < 3.5f ? "構え" : t < 5.7f ? "前進" : t < 6f ? "構え" : t < 8f ? "左へ回る" : t < 8.3f ? "構え" : t < 10.3f ? "右へ回る" : "構え") : scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
                     ? (fainted ? "意識が落ちた" : "立つ")
                     : t < PushAt ? "立つ" : t < WalkFrom ? (pushed ? "後ろへ押された（0.6 m/s）" : "立つ") : "後ろへ下がる";
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
@@ -160,6 +191,37 @@ internal static class StandDemo
         }
 
         return $"{scenes.Count} scenes";
+    }
+
+    /// <summary>部品を積んだ制御の場面の画面の 2 行目: 押し・体重移動と、踏み出しの相。</summary>
+    private static string StackPhase(StackScript script, Fighter cpu, float t)
+    {
+        var what = script.Label ?? (script.Shift ? "体重を片足へ" : "押し");
+        var components = cpu.LocomotionLayer?.Components;
+        var phase = components?.StepPhase ?? MiniRing.Locomotion.StepPhase.Stand;
+        var step = phase == MiniRing.Locomotion.StepPhase.Stand ? "" : $"  踏み出し: {phase}（{components!.Steps} 歩）";
+        return string.Create(CultureInfo.InvariantCulture, $"{(t < StackPushAt ? "立つ" : what)}{step}");
+    }
+
+    /// <summary>
+    /// 部品を積んだ立つ制御の見比べ（<c>standstack</c>）: 立つ → 押される・体重を片足へ。全部、外から足す力なし（足裏の力と関節のトルクだけ）。押しは胸の速さの変化 [m/s]
+    /// （重心の速さの変化は約 1/5）。足首の戦略で立ち直る 0.8、踏み出しで立ち直る 1.2（後ろへ）、踏み出しても倒れる 1.6（限界）、旧い一枚岩の層との比べ。
+    /// </summary>
+    public static IReadOnlyList<Scene> StackScenes()
+    {
+        var stack = new MiniRing.Locomotion.LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f };
+        var step = stack with { StepTriggerDeficit = 0.025f };
+        static FighterTuning With(MiniRing.Locomotion.LocomotionTuning tuning) => FighterTuning.LocomotionStand with { Locomotion = tuning };
+        return
+        [
+            new("部品を積んだ制御: 後ろへ 0.8 m/s の押し（足首の戦略で立ち直る）", With(stack), 7f, false, Stack: new StackScript(-0.8f, 0f, Label: "後ろへ 0.8 m/s の押し")),
+            new("部品を積んだ制御: 前へ 0.8 m/s の押し（足首の戦略で立ち直る）", With(stack), 7f, false, Stack: new StackScript(0.8f, 0f, Label: "前へ 0.8 m/s の押し")),
+            new("部品を積んだ制御: 横へ 0.8 m/s の押し（足首の戦略で立ち直る）", With(stack), 7f, false, Stack: new StackScript(0f, 0.8f, Label: "横へ 0.8 m/s の押し")),
+            new("部品を積んだ制御: 後ろへ 1.2 m/s の押し（踏み出しで立ち直る）", With(step), 8f, false, Stack: new StackScript(-1.2f, 0f, Label: "後ろへ 1.2 m/s の押し")),
+            new("部品を積んだ制御: 後ろへ 1.6 m/s の押し（限界: 踏み出しても倒れる）", With(step), 8f, false, Stack: new StackScript(-1.6f, 0f, Label: "後ろへ 1.6 m/s の押し")),
+            new("部品を積んだ制御: 体重を片足へ（置き場 0.1）", With(stack), 9f, false, Stack: new StackScript(0f, 0f, Shift: true)),
+            new("旧い一枚岩の層: 後ろへ 0.8 m/s の押し（比べ）", FighterTuning.LocomotionStand, 7f, false, Stack: new StackScript(-0.8f, 0f, Label: "後ろへ 0.8 m/s の押し")),
+        ];
     }
 
     /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>

@@ -138,7 +138,7 @@ internal sealed class Stepper
         _ankleStart = chain.Ankle;
         var stance = 1 - _swing;
         // 残り時間: 運ぶ時間 + 着地して荷重が乗るまでの余裕。立つ足の中心を CMP とみなす（立つ足の上に圧力中心を置く）。
-        var touchdown = Dcm.TouchdownCapture(state.Capture, footCenters[stance], state.Omega, _tuning.StepSeconds + (0.5f * _tuning.StepLandSeconds));
+        var touchdown = Dcm.TouchdownCapture(state.Capture, footCenters[stance], state.Omega, _tuning.StepSeconds + (_tuning.StepLandShare * _tuning.StepLandSeconds));
         var current = footCenters[_swing];
         var move = touchdown - current;
         var length = move.Length();

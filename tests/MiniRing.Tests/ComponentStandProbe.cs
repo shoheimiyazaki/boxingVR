@@ -17,14 +17,14 @@ public sealed class ComponentStandProbe
     {
         foreach (var (label, tuning) in new (string, FighterTuning)[]
         {
-            ("部品", ComponentStandTests.With(ComponentStandTests.Stack)),
-            ("部品 ピッチ 3 Hz", ComponentStandTests.With(ComponentStandTests.Stack with { TrunkPitchHz = 3f })),
-            ("部品 ピッチ 3 Hz 踏み出し", ComponentStandTests.With(ComponentStandTests.Stack with { TrunkPitchHz = 3f, StepTriggerDeficit = 0.025f })),
+            ("踏み出し 外挿 0.5", ComponentStandTests.With(ComponentStandTests.Stack with { StepTriggerDeficit = 0.025f })),
+            ("踏み出し 外挿 0", ComponentStandTests.With(ComponentStandTests.Stack with { StepTriggerDeficit = 0.025f, StepLandShare = 0f })),
+            ("踏み出し 外挿 0 閾値 0.04", ComponentStandTests.With(ComponentStandTests.Stack with { StepTriggerDeficit = 0.04f, StepLandShare = 0f })),
         })
         {
-            foreach (var (name, direction) in new (string, Vector3)[] { ("前", Vector3.UnitZ), ("後", -Vector3.UnitZ), ("横", Vector3.UnitX) })
+            foreach (var (name, direction) in new (string, Vector3)[] { ("後ろへ", Vector3.UnitZ), ("前へ", -Vector3.UnitZ), ("横へ", Vector3.UnitX) })
             {
-                foreach (var speed in new[] { 0.12f, 0.25f, 0.4f })
+                foreach (var speed in new[] { 1.2f, 1.6f, 2.0f })
                 {
                     var steps = 0;
                     var o = LocomotionLayerHarness.RunStand(tuning, 7f, direction * speed, pushAt: 3f, observe: (_, cpu, _) => steps = cpu.LocomotionLayer?.Components?.Steps ?? steps);
@@ -52,7 +52,7 @@ public sealed class ComponentStandProbe
         }
     }
 
-    /// <summary>踏み出しの時系列（前へ 0.4 m/s の押し）: 相・捕捉点・足首・荷重・骨盤の傾き。</summary>
+    /// <summary>踏み出しの時系列（後ろへ 0.4 m/s の押し。体は −Z を向く）: 相・捕捉点・足首・荷重・骨盤の傾き。</summary>
     [TestMethod]
     public void Probe_StepTrace()
     {
@@ -71,16 +71,59 @@ public sealed class ComponentStandProbe
         });
     }
 
+    /// <summary>釣り合いの舞台（動画の場）で、押さずに立たせたときの様子（試験の場との違いを見る）。</summary>
+    [TestMethod]
+    public void Probe_StageStand()
+    {
+        foreach (var (label, ring) in new (string, RingLayout?)[] { ("既定のリング", null), ("釣り合いの舞台", RingLayout.BalanceStage) })
+        {
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard());
+            if (ring is { } r)
+            {
+                corners = corners with { Ring = r };
+            }
+
+            using var game = new BoxingGame(ComponentStandTests.With(ComponentStandTests.Stack with { StepTriggerDeficit = 0.025f }), 1, corners);
+            for (var i = 0; i < 240 * 8; i++)
+            {
+                if (i == 240 * 3)
+                {
+                    game.World.ApplyLinearImpulse(game.Cpu.Parts.Chest, Vector3.UnitZ * 1.2f * game.World.GetMass(game.Cpu.Parts.Chest));
+                }
+
+                game.Step(default, Dt);
+                if (i % 120 == 0 && i >= 240 * 3 && game.Cpu.LocomotionLayer?.Components is { } c)
+                {
+                    var forward = Vector3.Transform(Vector3.UnitZ, game.Cpu.World.GetState(game.Cpu.Parts.Pelvis).Orientation);
+                    Console.WriteLine(FormattableString.Invariant($"{label} t={i * Dt:0.0} 状態 {game.Cpu.State} 接地 {c.Grounded} 骨盤の高さ {game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.000} 前向き ({forward.X:0.00},{forward.Z:0.00}) 骨盤の位置 {game.Cpu.PelvisPosition} 傾き {ComponentStandTests.PelvisTiltDegrees(game.Cpu):0.0}°"));
+                }
+            }
+        }
+    }
+
     /// <summary>体重の置き場（0.1）を片足へ寄せたときの荷重の割合（旧い層との比べ）。</summary>
     [TestMethod]
     public void Probe_WeightShift()
     {
         static float? Program(float t) => t < 3f ? null : 0.5f - (0.4f * ComponentStandTests.Smooth((t - 3f) / 0.5f));
-        foreach (var (label, tuning) in new (string, FighterTuning)[] { ("旧い層", FighterTuning.LocomotionStand), ("部品", ComponentStandTests.With(ComponentStandTests.Stack)) })
+        foreach (var (label, tuning) in new (string, FighterTuning)[]
         {
-            var (outcome, shares) = ComponentStandTests.RunShift(tuning, 9f, Program);
+            ("旧い層", FighterTuning.LocomotionStand),
+            ("部品 高さ固定", ComponentStandTests.With(ComponentStandTests.Stack)),
+            ("部品 高さ洗い出し 1 s", ComponentStandTests.With(ComponentStandTests.Stack with { HeightReferenceSeconds = 1f })),
+            ("部品 高さ洗い出し 3 s", ComponentStandTests.With(ComponentStandTests.Stack with { HeightReferenceSeconds = 3f })),
+        })
+        {
+            var commanded = new List<float>();
+            var (outcome, shares) = ComponentStandTests.RunShift(tuning, 9f, Program, (t, cpu) =>
+            {
+                if (t > 6f && cpu.LocomotionLayer?.Components is { } c && c.Grounded >= 3)
+                {
+                    commanded.Add(c.Share[0]);
+                }
+            });
             double Mean(float from, float to) => shares.Where(x => x.Time >= from && x.Time < to).Select(x => (double)x.Share).DefaultIfEmpty(double.NaN).Average();
-            Console.WriteLine($"{label} 置き場 0.1: downAt={outcome.DownAt} 荷重の割合(足 0) 3 秒前 {Mean(2f, 3f):0.00} 5〜6 秒 {Mean(5f, 6f):0.00} 8〜9 秒 {Mean(8f, 9f):0.00} 高さ {outcome.EndHeight:0.000} 配りと床の差 {outcome.DiffMean:0.000}");
+            Console.WriteLine($"{label} 置き場 0.1: downAt={outcome.DownAt} 荷重の割合(足 0) 3 秒前 {Mean(2f, 3f):0.00} 5〜6 秒 {Mean(5f, 6f):0.00} 8〜9 秒 {Mean(8f, 9f):0.00}（指令 {(commanded.Count > 0 ? commanded.Average() : double.NaN):0.00}） 高さ {outcome.EndHeight:0.000} 配りと床の差 {outcome.DiffMean:0.000}");
         }
     }
 }

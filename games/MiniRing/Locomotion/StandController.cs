@@ -22,6 +22,7 @@ internal sealed class StandController
     private int _calls;
     private bool _armed;
     private float _heightReference;
+    private float _dt = 1f / 240f;
     private Vector2 _captureReference;
     private float _defaultShift;
     private StepPhase _lastPhase = StepPhase.Stand;
@@ -144,6 +145,7 @@ internal sealed class StandController
             CaptureLegs(f);
         }
 
+        _dt = dt;
         var state = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
         Grounded = state.GroundedCount;
         var gravity = MathF.Abs(f.World.Gravity.Y);
@@ -223,6 +225,13 @@ internal sealed class StandController
     private Wrench CenterOfMass(LocomotionState state, bool armed, in LocomotionGoal goal, float gravity)
     {
         var z = state.Com.Y - state.FloorY;
+        if (armed && _tuning.HeightReferenceSeconds > 0f)
+        {
+            // 高さの参照を、ゆっくり今の高さへ追わせる（洗い出し）: 伸び切りに近い膝は骨が体重を支え、高さの誤差が残り続けて、指令の縦の力が体重から外れる
+            //（指令 0.74W で床 1.0W）。ゆっくりの変化（数秒）では指令が体重へ戻り、押し・体重移動の速い変化にだけ高さの PD が効く。
+            _heightReference += (z - _heightReference) * MathF.Min(1f, _dt / _tuning.HeightReferenceSeconds);
+        }
+
         var reference = armed ? ReferenceCapture(state, goal) : state.ComXZ;
 
         CaptureError = armed ? state.Capture - reference : Vector2.Zero;
@@ -254,9 +263,12 @@ internal sealed class StandController
         CaptureLegs(f);
         _trunk.Capture(f);
         _heightReference = state.Com.Y - state.FloorY;
-        _captureReference = state.Capture;
         var center0 = FootCenter(state, 0);
         var center1 = FootCenter(state, 1);
+        // 捕捉点の参照: 落ち着いた捕捉点と、足裏の中心（2 つの足の真ん中）の間。落ち着いた位置は足裏の中心から後ろへ 10 cm ほどずれていて、
+        // そこを基準にすると後ろへ押せる余裕が減る（支えの対 S2 の測り）。1 で落ち着いた位置のまま、0 で足裏の中心の上。
+        var soleCentre = 0.5f * (center0 + center1);
+        _captureReference = soleCentre + (_tuning.SettledOffsetShare * (state.Capture - soleCentre));
         var axis = center1 - center0;
         var length2 = axis.LengthSquared();
         _defaultShift = length2 > 1e-4f ? Vector2.Dot(_captureReference - center0, axis) / length2 : 0f;

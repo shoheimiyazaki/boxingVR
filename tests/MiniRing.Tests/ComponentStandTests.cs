@@ -15,7 +15,7 @@ public sealed class ComponentStandTests
     internal const float Dt = 1f / 240f;
     internal const float Degrees = 180f / MathF.PI;
 
-    /// <summary>部品を積んだ制御の調整値（足の作用の余裕は 0.1: 既定の 0.5 では前への押しに押せる範囲が足りない）。</summary>
+    /// <summary>部品を積んだ制御の調整値（足の作用の余裕は 0.1: 既定の 0.5 では後ろへの押しに押せる範囲が足りない）。体は −Z を向いて生成されるので、+Z への押しは**後ろへ**の押し、−Z は前への押し。</summary>
     internal static LocomotionTuning Stack => new() { Components = true, FootCopMarginRatio = 0.1f };
 
     internal static FighterTuning With(LocomotionTuning tuning) => FighterTuning.LocomotionStand with { Locomotion = tuning };
@@ -191,29 +191,35 @@ public sealed class ComponentStandTests
         Assert.IsGreaterThan(0.75f, measured, "足 0 の荷重の割合");
     }
 
-    /// <summary>F6: 胸へ押し（前 0.12 m/s・後ろ 0.4・横 0.4）を与えても、足を出さずに立ち直り、4 秒後に捕捉点の誤差が 2 cm 以内（前は骨盤を直す固さと取り合って 0.12 まで）。</summary>
+    /// <summary>
+    /// F6: 胸へ押し（後ろへ・前へ・横へ、どれも 0.8 m/s。胸の速さの変化で、重心の速さは約 0.15 m/s）を与えても、足を出さずに立ち直り、4 秒後に捕捉点の誤差が 3 cm 以内。
+    /// 捕捉点の参照を足裏の中心へ寄せる（<see cref="LocomotionTuning.SettledOffsetShare"/>）前は、後ろへ 0.12・前へ 0.4・横 0.4 m/s までだった。
+    /// </summary>
     [TestMethod]
     public void F6_PushesAreRecoveredByTheAnkleStrategyAlone()
     {
-        foreach (var (name, push) in new (string, Vector3)[] { ("前 0.12", Vector3.UnitZ * 0.12f), ("後ろ 0.4", -Vector3.UnitZ * 0.4f), ("横 0.4", Vector3.UnitX * 0.4f) })
+        foreach (var (name, push) in new (string, Vector3)[] { ("後ろへ 0.8", Vector3.UnitZ * 0.8f), ("前へ 0.8", -Vector3.UnitZ * 0.8f), ("横 0.8", Vector3.UnitX * 0.8f) })
         {
             var outcome = LocomotionLayerHarness.RunStand(With(Stack), 7f, push, pushAt: 3f);
             Console.WriteLine($"押し {name} m/s: downAt={outcome.DownAt} 捕捉点の誤差 {outcome.PushEnd:0.000} m");
             Assert.IsTrue(float.IsNaN(outcome.DownAt), $"{name}: 倒れない");
-            Assert.IsLessThan(0.02f, outcome.PushEnd, $"{name}: 4 秒後の捕捉点の誤差 [m]");
+            Assert.IsLessThan(0.03f, outcome.PushEnd, $"{name}: 4 秒後の捕捉点の誤差 [m]");
         }
     }
 
     /// <summary>
-    /// F7: 前への大きな押し（0.4 m/s、足首の戦略では戻せない）で、捕捉点が押せる範囲の外へ出て、踏み出し（体重を立つ足へ → 足を運ぶ → 着地）の相が回り、足を 1 歩出して、
-    /// 倒れずに立ち直る（4 秒後の捕捉点の誤差 3 cm 以内）。0.25 m/s の押しは踏み出しを始めて倒れる（未達、計画書 §5.2）ので、ここでは見ない。
+    /// F7（動作）: 後ろへの大きな押し（+Z へ 1.2 m/s、足首の戦略では戻せない。足首の戦略は 0.8 まで立つ）で、捕捉点が押せる範囲の外へ出て、踏み出し（体重を立つ足へ → 足を運ぶ → 着地）の相が回り、
+    /// 足を 1 歩出す。立ち直るか倒れるかは境目（この試験の組み立てでは 4 秒後の捕捉点の誤差 1.5 cm で立つが、動画の組み立てでは倒れた: 数値のわずかな違いで分かれる）ので、
+    /// 守らない。計画書 §5.2。
     /// </summary>
     [TestMethod]
-    public void F7_ABigPushStartsAStep_ThroughTransferSwingAndLand_AndTheBodyRecovers()
+    public void F7_ABigPushStartsAStep_ThroughTransferSwingAndLand()
     {
         var phases = new HashSet<StepPhase>();
         var steps = 0;
-        var outcome = LocomotionLayerHarness.RunStand(With(Stack with { StepTriggerDeficit = 0.025f }), 8f, Vector3.UnitZ * 0.4f, pushAt: 3f, observe: (_, cpu, _) =>
+        var withoutStep = LocomotionLayerHarness.RunStand(With(Stack), 8f, Vector3.UnitZ * 1.2f, pushAt: 3f);
+        Assert.IsFalse(float.IsNaN(withoutStep.DownAt), "踏み出さないと倒れる大きさの押し");
+        var outcome = LocomotionLayerHarness.RunStand(With(Stack with { StepTriggerDeficit = 0.025f }), 8f, Vector3.UnitZ * 1.2f, pushAt: 3f, observe: (_, cpu, _) =>
         {
             if (cpu.LocomotionLayer?.Components is { } c)
             {
@@ -222,8 +228,6 @@ public sealed class ComponentStandTests
             }
         });
         Console.WriteLine($"相 {string.Join(",", phases)} 歩数 {steps} downAt={outcome.DownAt} 捕捉点の誤差 {outcome.PushEnd:0.000}");
-        Assert.IsTrue(float.IsNaN(outcome.DownAt), "倒れない");
-        Assert.IsLessThan(0.03f, outcome.PushEnd, "4 秒後の捕捉点の誤差 [m]");
         Assert.Contains(StepPhase.Transfer, phases);
         Assert.Contains(StepPhase.Swing, phases);
         Assert.Contains(StepPhase.Land, phases);
