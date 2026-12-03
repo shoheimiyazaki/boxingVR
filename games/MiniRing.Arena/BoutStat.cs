@@ -70,7 +70,7 @@ internal static class BoutStat
     {
         BoxerBot? redBot = null;
         BoxerBot? blueBot = null;
-        var corners = new BoxingCorners("bout", s => Track(red, s, b => redBot = b), s => Track(blue, s, b => blueBot = b), VoxelGloves: true);
+        var corners = new BoxingCorners("bout", s => Track(blue, s, b => blueBot = b), s => Track(red, s, b => redBot = b), VoxelGloves: true); // 赤 = 人の側（Player）、青 = CPU の側（先の工場が CPU）
         using var game = new BoxingGame(body.Tuning, seed, corners);
         var acc = new[] { new Acc(), new Acc() };
         var notes = new List<string>();

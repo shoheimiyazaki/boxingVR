@@ -196,7 +196,7 @@ internal static class StandDemo
             var corners = scene.Stack is not null
                 ? new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) // 試験（ComponentStandTests）と同じ構えて立つだけの入力
                 : scene.Bout
-                ? new BoxingCorners("bout", s => Fight(scene.Pair?.Red ?? "swarmer", s, scene.Stay), s => Fight(scene.Pair?.Blue ?? "champion", s, scene.Stay), VoxelGloves: true).StartingAtCorners()
+                ? new BoxingCorners("bout", s => Fight(scene.Pair?.Blue ?? "swarmer", s, scene.Stay), s => Fight(scene.Pair?.Red ?? "champion", s, scene.Stay), VoxelGloves: true).StartingAtCorners()
                 : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
@@ -291,6 +291,7 @@ internal static class StandDemo
                 }
 
                 game.Step(default, dt);
+                cpu = game.Cpu; // ラウンドが変わるとワールドごと作り直す（選手も新しい）
                 var phase = scene.Stack is { } sk ? StackPhase(sk, cpu, t) : scene.Sequence ? (t < 1f ? "構え" : t < 3.2f ? "後退（0.6 m/s の指令）" : t < 3.5f ? "構え" : t < 5.7f ? "前進" : t < 6f ? "構え" : t < 8f ? "左へ回る" : t < 8.3f ? "構え" : t < 10.3f ? "右へ回る" : "構え") : scene.Bout ? "試合（ボット同士、swarmer 対 champion）" : scene.Gait ? "相手の方へ歩く（0.6 m/s の指令）" : scene.Faint
                     ? (fainted ? "意識が落ちた" : "立つ")
                     : shifting ? string.Create(CultureInfo.InvariantCulture, $"体重を前足へ {(1f - scene.Shift) * 100f:F0}% 寄せる")
@@ -485,17 +486,18 @@ internal static class StandDemo
         {
             // 二人の中間を、二人を結ぶ線に直角に、リングの中心に近い側から 2.6 m・高さ 1.55 m（ロープの上から）。足を使う試合（二人とも動く）が画面に収まる。
             var mid = (game.Cpu.PelvisPosition + game.Player.PelvisPosition) * 0.5f;
-            var axis = game.Player.PelvisPosition - game.Cpu.PelvisPosition;
-            axis.Y = 0f;
-            axis = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(axis) : Vector3.UnitZ;
+            var axisLength = game.Player.PelvisPosition - game.Cpu.PelvisPosition;
+            axisLength.Y = 0f;
+            var axis = axisLength.LengthSquared() > 1e-6f ? Vector3.Normalize(axisLength) : Vector3.UnitZ;
             var side = new Vector3(-axis.Z, 0f, axis.X);
             if (new Vector2(mid.X + side.X, mid.Z + side.Z).LengthSquared() > new Vector2(mid.X - side.X, mid.Z - side.Z).LengthSquared())
             {
                 side = -side;
             }
 
-            var eye = mid + (side * 2.6f);
-            return (new Vector3(eye.X, BoxingGame.RingSurfaceHeight + 1.55f, eye.Z), new Vector3(mid.X, BoxingGame.RingSurfaceHeight + 0.65f, mid.Z), Vector3.UnitY);
+            var apart = new Vector2(axisLength.X, axisLength.Z).Length();
+            var eye = mid + (side * (2.2f + (0.75f * apart))); // 二人が離れるほど引く（始めの間合いは 3 m 前後）
+            return (new Vector3(eye.X, BoxingGame.RingSurfaceHeight + 1.45f + (0.15f * apart), eye.Z), new Vector3(mid.X, BoxingGame.RingSurfaceHeight + 0.65f, mid.Z), Vector3.UnitY);
         }
 
         if (_followSide)
