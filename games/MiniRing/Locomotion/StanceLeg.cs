@@ -7,7 +7,7 @@ public readonly record struct LegTorques(Vector3 Hip, Vector3 Knee);
 
 /// <summary>
 /// 脚の部品（立脚、docs/plans/LOWER_BODY_COMPONENTS_PLAN.md の F3）: 足の作用（<see cref="FootActuation"/>）が決めた床の力と作用点を、股・膝のトルクで受け止める
-/// （腿・すね・足の重さ込みの静力学）。足の作用が足首・つま先のトルクを出し、この部品が股・膝のトルクを出して、脚の鎖全体が「床が足へかける力」を保つ。
+/// （腿・すね・足の重さ込みの静力学。<see cref="LegStatics"/>）。足の作用が足首・つま先のトルクを出し、この部品が股・膝のトルクを出して、脚の鎖全体が「床が足へかける力」を保つ。
 /// 脚の姿勢（骨盤に対する腿、腿に対するすねの向き）は、床の力と取り合わない成分だけ基準へ戻す（床の力が作る股・膝のトルクの範囲を除いた残り。足が着いていない脚はそのまま保つ）。
 /// 脚の重さは、脚の関節（股・膝）が受け止める（静力学の重さの項）。
 /// </summary>
@@ -31,13 +31,10 @@ internal sealed class StanceLeg
     {
         var c = fighter.GetLegChain(foot);
         var world = fighter.World;
-        _hipReference[foot] = Relative(world.GetState(c.Pelvis).Orientation, world.GetState(c.Thigh).Orientation);
-        _kneeReference[foot] = Relative(world.GetState(c.Thigh).Orientation, world.GetState(c.Shin).Orientation);
+        _hipReference[foot] = LegStatics.Relative(world.GetState(c.Pelvis).Orientation, world.GetState(c.Thigh).Orientation);
+        _kneeReference[foot] = LegStatics.Relative(world.GetState(c.Thigh).Orientation, world.GetState(c.Shin).Orientation);
         _captured[foot] = true;
     }
-
-    /// <summary>親から見た子の向き（子 = 親 × 結果）。</summary>
-    private static Quaternion Relative(Quaternion parent, Quaternion child) => Quaternion.Concatenate(child, Quaternion.Conjugate(parent));
 
     /// <summary>
     /// 脚 <paramref name="foot"/> の股・膝のトルクを出す。<paramref name="foot"/> の足の作用の結果 <paramref name="actuation"/>（床の力と作用点）を、
@@ -47,54 +44,29 @@ internal sealed class StanceLeg
     {
         var world = fighter.World;
         var c = fighter.GetLegChain(foot);
-        var down = new Vector3(0f, -MathF.Abs(world.Gravity.Y), 0f);
         var floor = actuation.FloorForce;
         var point = actuation.CopPoint;
-
-        // 静力学: 関節の子から先の部位の重さと、床が足へかける力（作用点 P）を受け止めるトルク。
-        Vector3 Statics(Vector3 center, ReadOnlySpan<int> subtree)
-        {
-            var sum = Vector3.Cross(point - center, floor);
-            foreach (var body in subtree)
-            {
-                sum += Vector3.Cross(world.GetState(body).Position - center, down * world.GetMass(body));
-            }
-
-            return -sum;
-        }
-
-        var hip = Statics(c.Hip, [c.Thigh, c.Shin, c.Heel, c.Toe]);
-        var knee = Statics(c.Knee, [c.Shin, c.Heel, c.Toe]);
+        var torques = LegStatics.Torques(world, c, floor, point);
 
         if (_captured[foot] && _tuning.LegPostureHz > 0f)
         {
             var wn = 2f * MathF.PI * _tuning.LegPostureHz;
             var damping = 2f * _tuning.PostureDampingRatio * wn;
-            _posture[0] = PostureTorque(world, c.Pelvis, c.Thigh, _hipReference[foot], wn, damping);
-            _posture[1] = PostureTorque(world, c.Thigh, c.Shin, _kneeReference[foot], wn, damping);
+            _posture[0] = LegStatics.PostureTorque(world, c.Pelvis, c.Thigh, _hipReference[foot], wn, damping);
+            _posture[1] = LegStatics.PostureTorque(world, c.Thigh, c.Shin, _kneeReference[foot], wn, damping);
             if (actuation.Points > 0 && floor.Y > 0f)
             {
                 // 床の力が作る股・膝のトルクの範囲を除く（残りは足先の力を変えない成分だけ）。
                 _arms[0] = point - c.Hip;
                 _arms[1] = point - c.Knee;
+                // モーメントも範囲に入れる（既定）: 股・膝の 6 成分がすべて範囲に入り、着いた脚の姿勢のトルクは 0 になる（床の力と関節の形は、足の作用と静力学が決める）。
+                // 力だけの範囲にして姿勢のトルクを残すと、姿勢の目標が静力学のつり合いと取り合い、床の力が 44%W に落ちた（指令 50%W、StanceLegTests の測り）。
                 _projector.Project(_posture, _arms);
             }
 
-            hip += _posture[0];
-            knee += _posture[1];
+            torques = new LegTorques(torques.Hip + _posture[0], torques.Knee + _posture[1]);
         }
 
-        return new LegTorques(hip, knee);
-    }
-
-    /// <summary>子の向きを、親の向き × 基準の相対の向きへ戻す PD（トルク = 慣性 × (ωn² 誤差 − 2ζωn 相対の角速度)）。</summary>
-    private static Vector3 PostureTorque(Aigis.Physics.PhysicsWorld world, int parent, int child, Quaternion reference, float wn, float damping)
-    {
-        var a = world.GetState(parent);
-        var b = world.GetState(child);
-        var target = Quaternion.Concatenate(reference, a.Orientation);
-        var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(b.Orientation), target));
-        var inertia = JointMath.Harmonic(JointMath.MinInertia(world, parent), JointMath.MinInertia(world, child));
-        return inertia * ((wn * wn * error) - (damping * (b.AngularVelocity - a.AngularVelocity)));
+        return torques;
     }
 }

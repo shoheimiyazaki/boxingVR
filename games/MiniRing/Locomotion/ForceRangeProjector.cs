@@ -16,9 +16,11 @@ internal sealed class ForceRangeProjector
 
     /// <summary>
     /// <paramref name="torques"/>（関節ごとのトルク、長さ 3）から範囲を取り除く（その場で書き換える）。<paramref name="arms"/> は関節の中心から足裏の着いた点の重心への腕（同じ長さ）。
-    /// 連立が特異（腕がすべて 0 など）なら何もせず偽を返す。
+    /// 連立が特異（腕がすべて 0 など）なら何もせず偽を返す。<paramref name="includeMoment"/> を偽にすると、モーメント m を 0 に固定して力 f だけの範囲を除く
+    /// （足首より上の関節（股・膝）だけを渡すとき: 足首のモーメントは足の部品の仕事で、股・膝が作るのは力だけ。モーメントも自由にすると 2 関節の 6 成分がすべて範囲に入って、姿勢のトルクが 0 になる。
+    /// 力だけなら残るのは 6 − 3 = 3 成分で、力の範囲と直交するだけ（足先が完全に動かない保証ではない）。連立の対角の 1e-8 倍の正則化は、範囲が縮退する方向（膝が伸び切った脚の軸方向、モーメント固定の列）を 0 に落ち着かせる）。
     /// </summary>
-    public bool Project(Span<Vector3> torques, ReadOnlySpan<Vector3> arms)
+    public bool Project(Span<Vector3> torques, ReadOnlySpan<Vector3> arms, bool includeMoment = true)
     {
         if (torques.Length != arms.Length || torques.Length > 3)
         {
@@ -31,7 +33,7 @@ internal sealed class ForceRangeProjector
         for (var k = 0; k < torques.Length; k++)
         {
             var torque = torques[k];
-            FillRows(arms[k], rows);
+            FillRows(arms[k], rows, includeMoment);
             for (var r = 0; r < 3; r++)
             {
                 var target = r == 0 ? torque.X : r == 1 ? torque.Y : torque.Z;
@@ -71,7 +73,7 @@ internal sealed class ForceRangeProjector
 
         for (var k = 0; k < torques.Length; k++)
         {
-            FillRows(arms[k], rows);
+            FillRows(arms[k], rows, includeMoment);
             var absorbed = _absorbed;
             Array.Clear(absorbed);
             for (var r = 0; r < 3; r++)
@@ -89,7 +91,7 @@ internal sealed class ForceRangeProjector
     }
 
     /// <summary>関節から着いた点の重心への腕 r の、(f, m) → r × f + m の 3 × 6 の行列（行優先）。</summary>
-    private static void FillRows(Vector3 r, Span<double> rows)
+    private static void FillRows(Vector3 r, Span<double> rows, bool includeMoment)
     {
         // r × f = [ 0 −rz ry ; rz 0 −rx ; −ry rx 0 ] f
         rows.Clear();
@@ -99,9 +101,12 @@ internal sealed class ForceRangeProjector
         rows[8] = -r.X;
         rows[12] = -r.Y;
         rows[13] = r.X;
-        rows[3] = 1d;
-        rows[10] = 1d;
-        rows[17] = 1d;
+        if (includeMoment)
+        {
+            rows[3] = 1d;
+            rows[10] = 1d;
+            rows[17] = 1d;
+        }
     }
 
     /// <summary>6 元の連立（拡大行列 6 × 7）を部分ピボットのガウス消去で解く。特異なら偽。</summary>
