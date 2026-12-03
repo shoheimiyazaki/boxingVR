@@ -336,6 +336,41 @@ public sealed class ComponentStandTests
         }
     }
 
+    /// <summary>
+    /// 遊脚の着地点を運んでいるあいだ取り直す（<see cref="LocomotionTuning.StepReplanRate"/>）と、前へ歩いても止まったあとに立っている（動画の場: champion の体、既定のリング、3〜6 秒に 0.2・0.25・0.3 m/s）。
+    /// 取り直さない（始めに 1 回だけ決める）と、止まった直後の踏み出しの着地が先へ出すぎ、続く歩が追いつけず倒れていた（帳簿 §5.7）。
+    /// </summary>
+    [TestMethod]
+    public void ReplanningTheLandingLetsTheBodyWalkForwardAndStop()
+    {
+        var style = MiniRing.Bots.BotCatalog.Style("champion");
+        foreach (var speed in new[] { 0.2f, 0.25f, 0.3f })
+        {
+            using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard(), PlayerBody: style.Build, PlayerFace: style.Face));
+            var cpu = game.Cpu;
+            var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            forward = Vector3.Normalize(forward);
+            var start = Vector3.Zero;
+            var stood = true;
+            for (var i = 0; i < 240 * 10; i++)
+            {
+                var t = (i + 1) * Dt;
+                cpu.LocomotionGoal = new LocomotionGoal(null, null, t is >= 3f and < 6f ? new Vector2(forward.X, forward.Z) * speed : null);
+                game.Step(default, Dt);
+                if (i == 240 * 3)
+                {
+                    start = cpu.PelvisPosition;
+                }
+
+                stood &= cpu.State == FighterState.Standing && cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight > 0.5f;
+            }
+
+            Assert.IsTrue(stood, $"前へ {speed} m/s で歩いて止まるまで立っている");
+            Assert.IsGreaterThan(0.4f, Vector3.Dot(cpu.PelvisPosition - start, forward), $"指令の向きへ動く（{speed} m/s）");
+        }
+    }
+
     /// <summary>部品を積んだ制御の試合は決定的（CLAUDE.md §1.6）: 同じ設定・同じ入力なら全部の部位の位置が同じ。</summary>
     [TestMethod]
     public void TheComponentStackIsDeterministic()

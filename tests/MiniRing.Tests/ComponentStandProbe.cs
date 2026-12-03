@@ -315,6 +315,112 @@ public sealed class ComponentStandProbe
         Console.WriteLine("左右の歩き（速さ " + speed.ToString("0.00", CultureInfo.InvariantCulture) + " m/s）\n" + string.Join("\n", lines));
     }
 
+    /// <summary>
+    /// 速さの目標で 3〜6 秒歩く（Probe_WalkLedger と同じ場）を、向き（WALKD_DIRS、既定 front,back,left,right）× 速さ（WALKD_SPEEDS、既定 0.25）× 始めの間合い（WALKD_GAPS、既定 は既定のリング）で。
+    /// 層の上書きは WALKD_SET。10 秒（WALKD_SECONDS）までに倒れた時刻（無ければ「立」）と、止まったあとに歩いた量（命令の向きへ [cm]）。
+    /// </summary>
+    [TestMethod]
+    public void Probe_WalkDirs()
+    {
+        var dirs = (Environment.GetEnvironmentVariable("WALKD_DIRS") ?? "front,back,left,right").Split(',');
+        var speeds = (Environment.GetEnvironmentVariable("WALKD_SPEEDS") ?? "0.25").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+        var gaps = (Environment.GetEnvironmentVariable("WALKD_GAPS") ?? "-").Split(',');
+        var seconds = float.Parse(Environment.GetEnvironmentVariable("WALKD_SECONDS") ?? "10", CultureInfo.InvariantCulture);
+        var tuning = FighterTuning.SupportPairFight with { Locomotion = WithOverrides(FighterTuning.SupportPairFight.Locomotion!, Environment.GetEnvironmentVariable("WALKD_SET")) };
+        var jobs = (from d in dirs from s in speeds from g in gaps select (d, s, g)).ToArray();
+        var lines = new string[jobs.Length];
+        Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = 3 }, k =>
+        {
+            var (dir, speed, gap) = jobs[k];
+            var style = MiniRing.Bots.BotCatalog.Style("champion");
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard(), PlayerBody: style.Build, PlayerFace: style.Face);
+            if (gap != "-")
+            {
+                corners = corners with { Ring = RingLayout.Boxing with { StartGap = float.Parse(gap, CultureInfo.InvariantCulture), FromCorners = false } };
+            }
+
+            using var game = new BoxingGame(tuning, 1, corners);
+            var cpu = game.Cpu;
+            var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            forward = Vector3.Normalize(forward);
+            var left = Vector3.Cross(Vector3.UnitY, forward);
+            var direction = dir switch { "back" => -forward, "left" => left, "right" => -left, _ => forward };
+            var heading = direction * speed;
+            var start = cpu.PelvisPosition;
+            var fell = float.NaN;
+            var walked = 0f;
+            for (var i = 0; i < (int)(240 * seconds); i++)
+            {
+                var t = (i + 1) * Dt;
+                cpu.LocomotionGoal = new LocomotionGoal(null, null, t is >= 3f and < 6f ? new Vector2(heading.X, heading.Z) : null);
+                game.Step(default, Dt);
+                if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.6f)
+                {
+                    fell = t;
+                    break;
+                }
+
+                walked = Vector3.Dot(cpu.PelvisPosition - start, direction) * 100f;
+            }
+
+            lines[k] = FormattableString.Invariant($"{dir} {speed:0.00} 間合い {gap}: {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")} 歩 {walked:0}cm");
+        });
+        Console.WriteLine("WALKD [" + (Environment.GetEnvironmentVariable("WALKD_SET") ?? "既定") + "]\n" + string.Join("\n", lines));
+    }
+
+    /// <summary>
+    /// 速さの目標で歩く（`balance --scene velwalk` と同じ場: champion の体の赤、青を見る、既定のリング、3〜6 秒に 0.25 m/s）の、層の内側の時系列（D1）: 踏み出しの相・遊脚、捕捉点の誤差、足ごとの荷重、
+    /// 対の道の配りの上限（張り付いた行の数・τ/上限の最大）、圧力中心が足の縁へ飽和したか、骨盤の傾き。環境変数 WALKL_DIR（front/back/left/right）・WALKL_SPEED・WALKL_FROM・WALKL_TO・WALKL_GAP（始めの間合い、無ければ既定）。
+    /// </summary>
+    [TestMethod]
+    public void Probe_WalkLedger()
+    {
+        var dir = Environment.GetEnvironmentVariable("WALKL_DIR") ?? "front";
+        var speed = float.Parse(Environment.GetEnvironmentVariable("WALKL_SPEED") ?? "0.25", CultureInfo.InvariantCulture);
+        var from = float.Parse(Environment.GetEnvironmentVariable("WALKL_FROM") ?? "5.8", CultureInfo.InvariantCulture);
+        var to = float.Parse(Environment.GetEnvironmentVariable("WALKL_TO") ?? "7.2", CultureInfo.InvariantCulture);
+        var style = MiniRing.Bots.BotCatalog.Style("champion");
+        var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard(), PlayerBody: style.Build, PlayerFace: style.Face);
+        if (Environment.GetEnvironmentVariable("WALKL_GAP") is { } gap)
+        {
+            corners = corners with { Ring = RingLayout.Boxing with { StartGap = float.Parse(gap, CultureInfo.InvariantCulture), FromCorners = false } };
+        }
+
+        var tuning = FighterTuning.SupportPairFight with { Locomotion = WithOverrides(FighterTuning.SupportPairFight.Locomotion!, Environment.GetEnvironmentVariable("WALKL_SET")) };
+        using var game = new BoxingGame(tuning, 1, corners);
+        var cpu = game.Cpu;
+        var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+        forward.Y = 0f;
+        forward = Vector3.Normalize(forward);
+        var left = Vector3.Cross(Vector3.UnitY, forward);
+        var heading = dir switch { "back" => -forward, "left" => left, "right" => -left, _ => forward } * speed;
+        Console.WriteLine($"方向 {dir} 速さ {speed:0.00} m/s（3〜6 秒）");
+        Console.WriteLine("t | 相 歩 遊脚 | 捕捉誤差(x,z) cm | 荷重 L/R | 行 L/R (張付) | τ/上限 L/R | COP 飽和 L/R | 傾き° | 高さ cm | 状態");
+        var last = -1f;
+        for (var i = 0; i < 240 * (int)(to + 1f); i++)
+        {
+            var t = (i + 1) * Dt;
+            cpu.LocomotionGoal = new LocomotionGoal(null, null, t is >= 3f and < 6f ? new Vector2(heading.X, heading.Z) : null);
+            game.Step(default, Dt);
+            if (t >= from && t <= to && t - last >= 0.05f && cpu.LocomotionLayer?.Components is { } c)
+            {
+                last = t;
+                var d = SupportPairProbe.DriveOf(cpu);
+                var state = LocomotionState.Measure(cpu, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+                var sum = Math.Max(1e-6f, state.FootLoad[0] + state.FootLoad[1]);
+                var d0 = d?.Last[0];
+                var d1 = d?.Last[1];
+                Console.WriteLine(FormattableString.Invariant($"{t:0.00} | {c.StepPhase} {c.Steps} 足{c.SwingFoot} | ({c.CaptureError.X * 100f:0.0},{c.CaptureError.Y * 100f:0.0}) | {state.FootLoad[0] / sum:0.00}/{state.FootLoad[1] / sum:0.00} | {d0?.SaturatedRows}/{d1?.SaturatedRows} | {d0?.WorstUsage:0.00}/{d1?.WorstUsage:0.00} | {(c.FootSaturated[0] ? 1 : 0)}/{(c.FootSaturated[1] ? 1 : 0)} | {ComponentStandTests.PelvisTiltDegrees(cpu):0.0} | {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:0} | {cpu.State}"));
+            }
+
+            if (cpu.State != FighterState.Standing)
+            {
+                break;
+            }
+        }
+    }
+
     /// <summary>釣り合いの舞台（動画の場）で、押さずに立たせたときの様子（試験の場との違いを見る）。</summary>
     [TestMethod]
     public void Probe_StageStand()

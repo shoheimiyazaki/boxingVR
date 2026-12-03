@@ -1378,6 +1378,9 @@ public sealed record FighterTuning
             // 0.5 のままだと左右の歩きは 0.2 m/s でも左が倒れ、0 なら 0.25 m/s 前後だけ通る。0.1 で 0.2・0.25・0.3 m/s の左右が 0.7〜0.9 m 歩いて止まる（0.05 は 0.2 左・0.25 右が倒れる。LOWER_BODY_COMPONENTS_PLAN §5.6 H1）。
             SettledOffsetWalkSpeed = 0.1f,
             StepTriggerDeficit = 0.025f,
+            // 遊脚の着地点を運んでいるあいだ取り直す（上限 4 m/s。0.5 以上は同じ結果 = 上限には当たらない）。前へ 0.2・0.25・0.3 m/s が 0/3 → 3/3 立つ（champion の体・既定のリング。左右は 0.2〜0.3 が 6/6 立つまま、
+            // 後ろは 1/4 → 2/4 でまちまち、0.35 m/s は全向き倒れたまま）。打ち合いの不意の転倒は種 1〜6 の 20 秒で 0 件のまま。LOWER_BODY_COMPONENTS_PLAN §5.7。
+            StepReplanRate = 4f,
             WarmStartDistribution = true,
         },
         DownBearingShare = 0.3f,

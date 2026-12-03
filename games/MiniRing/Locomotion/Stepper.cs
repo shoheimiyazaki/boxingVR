@@ -40,6 +40,7 @@ internal sealed class Stepper
     private float _phaseTime;
     private Vector3 _ankleStart;
     private Vector3 _ankleLanding;
+    private Vector2 _swingStartCenter;
     private Vector3 _standOffset;
     private Vector3 _otherStart;
     private Vector3 _otherTarget;
@@ -110,6 +111,10 @@ internal sealed class Stepper
                     BeginJoin(fighter);
                     Enter(StepPhase.Land);
                 }
+                else if (_tuning.StepReplanRate > 0f)
+                {
+                    Replan(state, footCenters, commandVelocity, dt);
+                }
 
                 break;
             case StepPhase.Land:
@@ -172,12 +177,20 @@ internal sealed class Stepper
     {
         var chain = fighter.GetLegChain(_swing);
         _ankleStart = chain.Ankle;
+        _swingStartCenter = footCenters[_swing];
         var stance = 1 - _swing;
         // 着地のあと取り残される足（立っていた足）を揃える先: 今の足の幅（ふたつの足首の水平の差）を保つ。
         var other = fighter.GetLegChain(stance).Ankle;
         _standOffset = new Vector3(other.X - _ankleStart.X, 0f, other.Z - _ankleStart.Z);
         // 残り時間: 運ぶ時間 + 着地して荷重が乗るまでの余裕。立つ足の中心を CMP とみなす（立つ足の上に圧力中心を置く）。
-        var period = _tuning.StepSeconds + (_tuning.StepLandShare * _tuning.StepLandSeconds);
+        _ankleLanding = LandingFor(state, footCenters, commandVelocity, _tuning.StepSeconds);
+    }
+
+    /// <summary>残り時間 <paramref name="swingLeft"/> で着地する足首の位置（足の中心の移動は <see cref="LocomotionTuning.StepMaxLength"/> まで、始点は踏み出しの始めの足の中心）。</summary>
+    private Vector3 LandingFor(LocomotionState state, ReadOnlySpan<Vector2> footCenters, Vector2 commandVelocity, float swingLeft)
+    {
+        var stance = 1 - _swing;
+        var period = swingLeft + (_tuning.StepLandShare * _tuning.StepLandSeconds);
         var touchdown = Dcm.TouchdownCapture(state.Capture, footCenters[stance], state.Omega, period);
         var speed = commandVelocity.Length();
         if (speed > 1e-3f)
@@ -186,16 +199,31 @@ internal sealed class Stepper
             touchdown -= commandVelocity / speed * Dcm.ForwardOffset(speed * period, state.Omega, period);
         }
 
-        var current = footCenters[_swing];
-        var move = touchdown - current;
+        var move = touchdown - _swingStartCenter;
         var length = move.Length();
         if (length > _tuning.StepMaxLength)
         {
             move *= _tuning.StepMaxLength / length;
         }
 
-        var landing = current + move;
-        _ankleLanding = new Vector3(_ankleStart.X + (landing.X - current.X), _ankleStart.Y, _ankleStart.Z + (landing.Y - current.Y));
+        return new Vector3(_ankleStart.X + move.X, _ankleStart.Y, _ankleStart.Z + move.Y);
+    }
+
+    /// <summary>運んでいるあいだ、残り時間での予測へ着地点を寄せる（<see cref="LocomotionTuning.StepReplanRate"/>）。</summary>
+    private void Replan(LocomotionState state, ReadOnlySpan<Vector2> footCenters, Vector2 commandVelocity, float dt)
+    {
+        var left = MathF.Max(_tuning.StepSeconds - _phaseTime, 0f);
+        var wanted = LandingFor(state, footCenters, commandVelocity, left);
+        var delta = wanted - _ankleLanding;
+        delta.Y = 0f;
+        var limit = _tuning.StepReplanRate * dt;
+        var length = delta.Length();
+        if (length > limit)
+        {
+            delta *= limit / length;
+        }
+
+        _ankleLanding += delta;
     }
 
     /// <summary>
