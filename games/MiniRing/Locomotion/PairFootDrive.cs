@@ -102,11 +102,15 @@ internal sealed class PairFootDrive : IFootDrive
             var hull = SoleGeometry.ConvexHull(xz);
             var inside = SoleGeometry.NearestInside(command.CopTarget, SoleGeometry.Inset(hull, _tuning.FootCopMarginRatio * MathF.Min(half.X, half.Z)));
             saturated = Vector2.DistanceSquared(inside, command.CopTarget) > 1e-8f;
+            var rowsStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             AddLimbLimits(fighter, foot, gravity);
+            Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.PairLimbRows, rowsStart);
             var forces = new Vector3[_points.Count];
             var hit = new bool[_limits.Count];
             var taus = new float[_limits.Count];
+            var solveStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             _distribution.Solve(CollectionsMarshal.AsSpan(_points), new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), CollectionsMarshal.AsSpan(_limits), forces, hit, taus);
+            Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.PairSolve, solveStart);
             if ((uint)foot < (uint)Last.Length)
             {
                 var applied = Vector3.Zero;

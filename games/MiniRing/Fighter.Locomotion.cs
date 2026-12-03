@@ -69,7 +69,9 @@ public sealed partial class Fighter
         _locomotion ??= new Locomotion.LocomotionLayer(settings, TotalMass * MathF.Abs(_world.Gravity.Y));
         if (State == FighterState.Standing && !IsDead)
         {
+            var layerStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             _locomotion.Run(this, dt, LocomotionGoal);
+            Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.Locomotion, layerStart);
         }
         else
         {

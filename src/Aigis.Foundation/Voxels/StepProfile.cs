@@ -185,6 +185,14 @@ public static class StepProfile
         BlowStep,
         /// <summary>KernelBlow のうち、最後の後始末（衝撃・押し出し・面の下の潰し: <c>Finish</c>・<c>CrushBeneath</c>）。</summary>
         BlowFinish,
+        /// <summary>FighterStanding のうち、立つ・歩く層の 1 歩（<c>RunLocomotionLayer</c>: 重心・床の力の配り・足の運び）。対の道・部品の道の体だけ。</summary>
+        Locomotion,
+        /// <summary>Locomotion のうち、対の道の足ごとの肢の上限の行の組み立て（<c>PairFootDrive.AddLimbLimits</c>）。</summary>
+        PairLimbRows,
+        /// <summary>Locomotion のうち、対の道の足ごとの床の力の配り（<c>WrenchDistribution.Solve</c>）。</summary>
+        PairSolve,
+        /// <summary>FighterStanding のうち、足の裏以外が持つ体重の測り（<c>MeasureNonFootBearing</c>。<c>DownBearingShare</c> を使う体だけ）。</summary>
+        DownBearing,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>

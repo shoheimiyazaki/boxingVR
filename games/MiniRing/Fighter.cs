@@ -2393,7 +2393,10 @@ public sealed partial class Fighter
         if (_tuning.DownBearingShare > 0f)
         {
             // 体から判定するダウン: 足の裏以外が体重の一定の割合を持った。時間の規則・マットに着いた形は使わない（FighterTuning.DownBearingShare）。
-            if (MeasureNonFootBearing(dt) >= _tuning.DownBearingShare)
+            var bearingStart = StepProfile.Begin();
+            var bearing = MeasureNonFootBearing(dt);
+            StepProfile.End(StepProfile.Slot.DownBearing, bearingStart);
+            if (bearing >= _tuning.DownBearingShare)
             {
                 LastFallCause = "足の裏以外が体重を持った";
                 Enter(FighterState.Down);
