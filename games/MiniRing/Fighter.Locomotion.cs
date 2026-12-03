@@ -95,7 +95,7 @@ public sealed partial class Fighter
     }
 
     /// <summary>
-    /// 試験台用: 脚 <paramref name="foot"/> の足首の関節（位置の拘束・限界・サーボのすべて）を外し、かかと + つま先を自由な足にする
+    /// 試験台用: 脚 <paramref name="foot"/> の足首の関節（位置の拘束・限界・足首のサーボ）を外し、かかと + つま先を自由な足にする
     /// （足の部品 <see cref="Locomotion.FootActuator"/> の単体の試験: すねから先は要らない）。外した後は戻せない。試合では呼ばない。
     /// </summary>
     internal void ReleaseAnkle(int foot)
@@ -106,6 +106,29 @@ public sealed partial class Fighter
             foreach (var id in joint.AllConstraintIds)
             {
                 _world.RemoveConstraint(id);
+            }
+
+            RemoveServosBetween(joint.ParentPart, joint.ChildPart);
+        }
+    }
+
+    /// <summary>
+    /// 試験台用: 脚 <paramref name="foot"/> の内蔵サーボ（股・膝・足首・つま先）の力の上限を、バネとして働かない微小値にする（足・脚の部品を、外から掛けるトルクだけで単体で試す）。
+    /// 試合では層が <see cref="LocomotionSilencesLegs"/> で毎歩やる。試験台は <see cref="ApplyControl"/> を呼ばない（骨盤を運動学にできない）ので、これを 1 度呼ぶ。
+    /// </summary>
+    internal void SilenceLegServos(int foot)
+    {
+        var leg = _legParts[foot];
+        if (_world.HasConstraint(leg.HipServo))
+        {
+            _world.SetAngularServoSettings(leg.HipServo, _tuning.LegServoHz, SilencedServoLimit);
+        }
+
+        foreach (var servo in new[] { leg.KneeServo, leg.AnkleServo, leg.ToeServo })
+        {
+            if (_world.HasConstraint(servo))
+            {
+                _world.SetTwistServoSettings(servo, _tuning.LegServoHz, SilencedServoLimit);
             }
         }
     }

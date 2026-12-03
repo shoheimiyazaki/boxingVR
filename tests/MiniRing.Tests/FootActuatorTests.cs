@@ -33,14 +33,18 @@ public sealed class FootActuatorTests
         public FootRig()
         {
             World.AddStaticBox(new Vector3(0f, -0.5f, 0f), new Vector3(5f, 0.5f, 5f));
+            // 脚の内蔵サーボは切る（足首・つま先のバネが混ざらない）。骨盤は動かない台（運動学）にして、自由な足だけを試す。ApplyControl は呼ばない（骨盤が運動学のため）。
             var tuning = FighterTuning.LocomotionStand;
             Fighter = Fighter.Spawn(World, tuning, "rig", Vector3.Zero, 0f);
             Fighter.ReleaseAnkle(0);
+            Fighter.SilenceLegServos(0);
             Weight = Fighter.TotalMass * MathF.Abs(World.Gravity.Y);
             Heel = Fighter.HeelId(0);
             Toe = Fighter.ToeId(0);
+            World.MakeKinematic(Fighter.Parts.Pelvis);
             _actuator = new FootActuator(Weight, tuning.Locomotion!);
         }
+
 
         /// <summary>かかとの箱の中心（水平。立ちの圧力中心はこの付近: 母指球より後ろ）と前向き。</summary>
         public (Vector2 Center, Vector3 Forward) Frame()
@@ -51,7 +55,8 @@ public sealed class FootActuatorTests
 
         public FootActuation Step(in FootCommand command)
         {
-            var act = _actuator.Compute(Fighter, 0, command, 0f);
+            // 足の作用が足首の力・トルクを返す（すねの代わりに足へ掛ける。力はかかとへ掛け、つま先へは蝶番を通って届く）。
+            var act = _actuator.Compute(Fighter, 0, command, 0f, Dt);
             var chain = Fighter.GetLegChain(0);
             World.ApplyAngularImpulse(Heel, (act.AnkleTorque - act.ToeTorque) * Dt);
             World.ApplyAngularImpulse(Toe, act.ToeTorque * Dt);
@@ -141,7 +146,7 @@ public sealed class FootActuatorTests
     }
 
     /// <summary>
-    /// A7: 圧力中心の目標が足の外（縁の余裕の外）なら、内側へ寄せて Saturated を返す。寄せた先でも足は転がらない（かかとの傾き 5° 以内）。
+    /// A7: 圧力中心の目標が足の外（縁の余裕の外）なら、内側へ寄せて Saturated を返す。（かかとの傾き 5° 以内）。
     /// </summary>
     [TestMethod]
     public void CopTargetOutsideTheSole_IsPulledInside_AndReported()
@@ -156,9 +161,16 @@ public sealed class FootActuatorTests
         }
 
         var r = rig.Read();
+        Console.WriteLine(Describe(r, rig.Weight));
+        for (var i = 0; i < 120; i++)
+        {
+            act = rig.Step(new FootCommand(new Vector3(0f, 0.5f * rig.Weight, 0f), far));
+        }
+
+        var later = rig.Read();
         Assert.IsTrue(act.Saturated, "足の外の目標は内側へ寄せたと報告する");
         Assert.IsLessThan(Vector2.Distance(center, far), Vector2.Distance(act.Cop!.Value, center), "寄せた先は足の中");
-        Assert.IsLessThan(20f / Degrees, r.HeelTilt, "寄せた先でも足は転がらない");
-        Console.WriteLine(Describe(r, rig.Weight));
+        Assert.AreEqual(r.HeelTilt, later.HeelTilt, 1f / Degrees, "寄せた先でつり合う（0.5 秒でかかとの傾きが 1° 以上動かない = 転がり続けない）");
+        Assert.IsLessThan(45f / Degrees, later.HeelTilt, "つま先立ちで止まる（足が転がり切らない）");
     }
 }

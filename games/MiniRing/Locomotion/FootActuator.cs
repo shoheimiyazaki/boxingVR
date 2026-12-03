@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Physics;
 
 namespace MiniRing.Locomotion;
 
@@ -36,15 +37,65 @@ internal sealed class FootActuator
     private readonly List<ContactPoint> _points = new(8);
     private readonly List<SolePoint> _owners = new(8);
 
+    private readonly float _weight;
+    private readonly float _flatStiffness;
+
     internal FootActuator(float weight, LocomotionTuning tuning)
     {
+        _weight = weight;
+        _flatStiffness = tuning.FootFlatStiffness;
         _distribution = new WrenchDistribution(weight, tuning.WrenchEpsilon);
         _friction = tuning.Friction;
         _copMarginRatio = LocomotionParameters.Default.CopMarginRatio;
     }
 
+    /// <summary>
+    /// 足（かかとの箱）を平ら（今の向きのまま、傾きだけ 0）に戻すトルク（ロールとピッチ。ヨーは足を付ける脚の部品の仕事）。剛さは 体重 × <see cref="LocomotionTuning.FootFlatStiffness"/> [m/rad]
+    /// （圧力中心が傾きに比例してずれる量。足裏の接触のばね（足裏の傾き ↔ 圧力中心）だけでは、足が縁へ転がり始めると支えが縮んで転がり続ける）。暗黙の PD（高い剛さでも発散しない）。
+    /// </summary>
+    private Vector3 FlatTorque(Fighter fighter, int heel, in BodyState state, float dt)
+    {
+        if (_flatStiffness <= 0f)
+        {
+            return Vector3.Zero;
+        }
+
+        var (forward, _) = FootSole.FootFrame(state.Orientation);
+        var flat = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(forward.X, forward.Z));
+        var error = RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(state.Orientation), flat));
+        var d = fighter.World.GetLocalInertiaDiagonal(heel);
+        var inertia = MathF.Min(d.X, MathF.Min(d.Y, d.Z));
+        var k = _flatStiffness * _weight;
+        return new Vector3(
+            ImplicitTorque(error.X, state.AngularVelocity.X, inertia, k, dt),
+            0f,
+            ImplicitTorque(error.Z, state.AngularVelocity.Z, inertia, k, dt));
+    }
+
+    /// <summary>暗黙の PD（ソルバーの柔らかい拘束と同じ式）: 次の歩の角速度 ω' = (ω + dt K e / I) / (1 + dt D / I + dt² K / I)、D = 2 √(K I)（減衰比 1）、トルク = I (ω' − ω) / dt。</summary>
+    private static float ImplicitTorque(float error, float spin, float inertia, float stiffness, float dt)
+    {
+        var damping = 2f * MathF.Sqrt(stiffness * inertia);
+        var denominator = 1f + (dt * damping / inertia) + (dt * dt * stiffness / inertia);
+        var next = (spin + (dt * stiffness / inertia * error)) / denominator;
+        return inertia * (next - spin) / dt;
+    }
+
+    /// <summary>回転を軸 × 角度（最短）で。</summary>
+    private static Vector3 RotationVector(Quaternion q)
+    {
+        if (q.W < 0f)
+        {
+            q = new Quaternion(-q.X, -q.Y, -q.Z, -q.W);
+        }
+
+        var v = new Vector3(q.X, q.Y, q.Z);
+        var length = v.Length();
+        return length < 1e-6f ? 2f * v : v * (2f * MathF.Atan2(length, q.W) / length);
+    }
+
     /// <summary>足 <paramref name="foot"/> の今の状態と指令から、足首・つま先のトルクと、脚が出すべき足首の力を出す。<paramref name="floorY"/> は床の高さ。</summary>
-    internal FootActuation Compute(Fighter fighter, int foot, in FootCommand command, float floorY)
+    internal FootActuation Compute(Fighter fighter, int foot, in FootCommand command, float floorY, float dt)
     {
         var world = fighter.World;
         var gravity = MathF.Abs(world.Gravity.Y);
@@ -110,7 +161,7 @@ internal sealed class FootActuator
             return -sum;
         }
 
-        var ankleTorque = TorqueAbout(chain.Ankle, [heel, toe]);
+        var ankleTorque = TorqueAbout(chain.Ankle, [heel, toe]) + FlatTorque(fighter, heel, heelState, dt);
         var toeTorque = TorqueAbout(chain.Ball, [toe]);
         var floorForce = Vector3.Zero;
         foreach (var v in forces)
