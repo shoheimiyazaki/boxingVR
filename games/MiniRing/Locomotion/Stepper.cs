@@ -40,6 +40,9 @@ internal sealed class Stepper
     private float _phaseTime;
     private Vector3 _ankleStart;
     private Vector3 _ankleLanding;
+    private Vector3 _standOffset;
+    private Vector3 _otherStart;
+    private Vector3 _otherTarget;
 
     internal Stepper(LocomotionTuning tuning)
     {
@@ -48,6 +51,9 @@ internal sealed class Stepper
 
     /// <summary>いまの相（診断）。</summary>
     internal StepPhase Phase => _phase;
+
+    /// <summary>踏み出す足（立っているときは -1。診断）。</summary>
+    internal int SwingFoot => _swing;
 
     /// <summary>踏み出した回数（診断）。</summary>
     internal int Steps { get; private set; }
@@ -79,8 +85,10 @@ internal sealed class Stepper
             case StepPhase.Stand:
                 if (Deficit(state) > _tuning.StepTriggerDeficit && state.Pushable.Length > 0)
                 {
-                    // 捕捉点に近い足で踏み出す。
-                    _swing = Vector2.DistanceSquared(footCenters[0], state.Capture) <= Vector2.DistanceSquared(footCenters[1], state.Capture) ? 0 : 1;
+                    // 踏み出す足: 既定は捕捉点に近い足。StepLightFoot なら、いま荷重の軽い足（押しで荷重が動いた足。重い足を持ち上げると骨盤が傾く）。
+                    _swing = _tuning.StepLightFoot
+                        ? (loadShare[0] <= loadShare[1] ? 0 : 1)
+                        : (Vector2.DistanceSquared(footCenters[0], state.Capture) <= Vector2.DistanceSquared(footCenters[1], state.Capture) ? 0 : 1);
                     Enter(StepPhase.Transfer);
                 }
 
@@ -97,6 +105,7 @@ internal sealed class Stepper
                 if (_phaseTime >= _tuning.StepSeconds)
                 {
                     Steps++;
+                    BeginJoin(fighter);
                     Enter(StepPhase.Land);
                 }
 
@@ -137,6 +146,9 @@ internal sealed class Stepper
         var chain = fighter.GetLegChain(_swing);
         _ankleStart = chain.Ankle;
         var stance = 1 - _swing;
+        // 着地のあと取り残される足（立っていた足）を揃える先: 今の足の幅（ふたつの足首の水平の差）を保つ。
+        var other = fighter.GetLegChain(stance).Ankle;
+        _standOffset = new Vector3(other.X - _ankleStart.X, 0f, other.Z - _ankleStart.Z);
         // 残り時間: 運ぶ時間 + 着地して荷重が乗るまでの余裕。立つ足の中心を CMP とみなす（立つ足の上に圧力中心を置く）。
         var touchdown = Dcm.TouchdownCapture(state.Capture, footCenters[stance], state.Omega, _tuning.StepSeconds + (_tuning.StepLandShare * _tuning.StepLandSeconds));
         var current = footCenters[_swing];
@@ -151,6 +163,17 @@ internal sealed class Stepper
         _ankleLanding = new Vector3(_ankleStart.X + (landing.X - current.X), _ankleStart.Y, _ankleStart.Z + (landing.Y - current.Y));
     }
 
+    /// <summary>
+    /// 着地のあと、取り残された足（立っていた足）を、着地した足の横へ運ぶ（2 歩目）。運ばないと、骨盤が先へ行ったあと取り残された足が、姿勢の PD で後ろへ引きずられて持ち上がり、崩れた。
+    /// 目標は、着地した足首の位置 + 踏み出す前の足の幅（<see cref="_standOffset"/>）、高さは踏み出す前の足首の高さ。
+    /// </summary>
+    private void BeginJoin(Fighter fighter)
+    {
+        var landed = fighter.GetLegChain(_swing).Ankle;
+        _otherStart = fighter.GetLegChain(1 - _swing).Ankle;
+        _otherTarget = new Vector3(landed.X + _standOffset.X, _ankleStart.Y, landed.Z + _standOffset.Z);
+    }
+
     private StepCommand Command(ReadOnlySpan<Vector2> footCenters)
     {
         switch (_phase)
@@ -161,7 +184,9 @@ internal sealed class Stepper
                 var s = Math.Clamp(_phaseTime / _tuning.StepSeconds, 0f, 1f);
                 return new StepCommand(_phase, _swing, _swing == 0 ? 1f : 0f, PathTarget(s));
             case StepPhase.Land:
-                return new StepCommand(_phase, _swing, 0.5f, null);
+                // 重心の置き場は着地した足の上、取り残された足を 2 歩目で揃える（遊脚）。
+                var joined = Math.Clamp(_phaseTime / _tuning.StepLandSeconds, 0f, 1f);
+                return new StepCommand(_phase, 1 - _swing, _tuning.StepLandOnLanded ? (_swing == 0 ? 0f : 1f) : 0.5f, _tuning.StepJoin ? JoinTarget(joined) : null);
             default:
                 return new StepCommand(StepPhase.Stand, -1, null, null);
         }
@@ -171,17 +196,20 @@ internal sealed class Stepper
     /// 足首の経路（0 → 1 の正規化した時刻 s）の位置・速度・加速度（解析的な微分）: 水平は最小躍度の曲線 m(s) = 10s³ − 15s⁴ + 6s⁵ で始点から着地へ、持ち上げは半周期の山 sin(πs) で
     /// <see cref="LocomotionTuning.StepLift"/> まで。始まり（s = 0）と終わり（s = 1）で速度・加速度は 0（水平）。
     /// </summary>
-    private SwingTarget PathTarget(float s)
+    private SwingTarget PathTarget(float s) => PathTarget(s, _ankleStart, _ankleLanding, _tuning.StepSeconds);
+
+    private SwingTarget JoinTarget(float s) => PathTarget(s, _otherStart, _otherTarget, _tuning.StepLandSeconds);
+
+    private SwingTarget PathTarget(float s, Vector3 start, Vector3 end, float t)
     {
-        var t = _tuning.StepSeconds;
         var m = s * s * s * (10f + (s * ((6f * s) - 15f)));
         var dm = 30f * s * s * (1f - s) * (1f - s);
         var ddm = 60f * s * (1f - (3f * s) + (2f * s * s));
         var lift = _tuning.StepLift;
-        var delta = _ankleLanding - _ankleStart;
-        var position = new Vector3(_ankleStart.X + (delta.X * m), _ankleStart.Y + (lift * MathF.Sin(MathF.PI * s)), _ankleStart.Z + (delta.Z * m));
-        var velocity = new Vector3(delta.X * dm, lift * MathF.PI * MathF.Cos(MathF.PI * s), delta.Z * dm) / t;
-        var acceleration = new Vector3(delta.X * ddm, -lift * MathF.PI * MathF.PI * MathF.Sin(MathF.PI * s), delta.Z * ddm) / (t * t);
+        var delta = end - start;
+        var position = new Vector3(start.X + (delta.X * m), start.Y + (lift * MathF.Sin(MathF.PI * s)) + (delta.Y * m), start.Z + (delta.Z * m));
+        var velocity = new Vector3(delta.X * dm, (lift * MathF.PI * MathF.Cos(MathF.PI * s)) + (delta.Y * dm), delta.Z * dm) / t;
+        var acceleration = new Vector3(delta.X * ddm, (-lift * MathF.PI * MathF.PI * MathF.Sin(MathF.PI * s)) + (delta.Y * ddm), delta.Z * ddm) / (t * t);
         return new SwingTarget(position, velocity, acceleration);
     }
 }
