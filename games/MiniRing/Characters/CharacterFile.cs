@@ -151,6 +151,10 @@ public static partial class CharacterFile
         if (build.FourLegged)
         {
             node["fourLegged"] = true;
+            if (build.ExtraLegPairs > 0)
+            {
+                node["extraLegPairs"] = build.ExtraLegPairs;
+            }
         }
 
         return node;

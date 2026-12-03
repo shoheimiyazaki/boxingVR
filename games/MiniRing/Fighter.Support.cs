@@ -484,9 +484,9 @@ public sealed partial class Fighter
                 _region.Add(hull[i]);
             }
 
-            if (State == FighterState.Standing && _footworkActive && LandingFoot is { } landing)
+            if (State == FighterState.Standing && _footworkActive)
             {
-                AddLandingSupport(_region, landing);
+                AddLandingSupports(_region);
             }
 
             _region.Build();
@@ -532,11 +532,7 @@ public sealed partial class Fighter
             _catchable.Add(hull[i]);
         }
 
-        if (LandingFoot is { } landing)
-        {
-            AddLandingSupport(_catchable, landing);
-        }
-
+        AddLandingSupports(_catchable);
         _catchable.Build();
         var c = CenterOfMass;
         var h = MathF.Max(0.141f, c.Y - (PelvisPosition.Y - _hoverHeight));

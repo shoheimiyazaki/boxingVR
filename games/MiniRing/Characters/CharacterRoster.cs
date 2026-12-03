@@ -415,11 +415,13 @@ public static class CharacterRoster
 
         public bool FourLegged { get; init; }
 
+        public int ExtraLegPairs { get; init; }
+
         public BodyBuild ToBuild()
         {
             try
             {
-                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged).Validate();
+                return new BodyBuild(Height, Arms, Legs, Muscle, FourLegged, ExtraLegPairs).Validate();
             }
             catch (ArgumentOutOfRangeException ex)
             {

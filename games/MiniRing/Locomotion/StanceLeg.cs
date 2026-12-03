@@ -2,8 +2,11 @@ using System.Numerics;
 
 namespace MiniRing.Locomotion;
 
-/// <summary>脚の関節トルク（子へ +、親へ −: 股は 骨盤 → 腿、膝は 腿 → すね）[N·m]。</summary>
-public readonly record struct LegTorques(Vector3 Hip, Vector3 Knee);
+/// <summary>脚の関節トルク（子へ +、親へ −: 股は 骨盤 → 腿、膝は 腿 → すね）[N·m]。基節（coxa）を持つ脚の股は 基節 → 腿 で、基節の蝶番（骨盤 → 基節）のトルクが <paramref name="Coxa"/>。</summary>
+/// <param name="Hip">股のトルク。</param>
+/// <param name="Knee">膝のトルク。</param>
+/// <param name="Coxa">基節の蝶番のトルク（蝶番の軸の向きだけ。基節の無い脚は 0）。</param>
+public readonly record struct LegTorques(Vector3 Hip, Vector3 Knee, Vector3 Coxa = default);
 
 /// <summary>
 /// 脚の部品（立脚、docs/plans/LOWER_BODY_COMPONENTS_PLAN.md の F3）: 足の作用（<see cref="FootActuation"/>）が決めた床の力と作用点を、股・膝のトルクで受け止める
@@ -15,15 +18,20 @@ internal sealed class StanceLeg
 {
     private readonly LocomotionTuning _tuning;
     private readonly ForceRangeProjector _projector = new();
-    private readonly Quaternion[] _hipReference = new Quaternion[2];
-    private readonly Quaternion[] _kneeReference = new Quaternion[2];
-    private readonly bool[] _captured = new bool[2];
-    private readonly Vector3[] _posture = new Vector3[2];
+    private readonly Quaternion[] _hipReference;
+    private readonly Quaternion[] _kneeReference;
+    private readonly bool[] _captured;
+    private readonly Vector3[] _posture = new Vector3[2]; // 股・膝（足ごとではなく関節ごと）
     private readonly Vector3[] _arms = new Vector3[2];
 
-    internal StanceLeg(LocomotionTuning tuning)
+    /// <param name="tuning">層の調整値。</param>
+    /// <param name="legCount">脚の数（足の番号は 0 から legCount − 1。既定 2 = 二足）。</param>
+    internal StanceLeg(LocomotionTuning tuning, int legCount = 2)
     {
         _tuning = tuning;
+        _hipReference = new Quaternion[legCount];
+        _kneeReference = new Quaternion[legCount];
+        _captured = new bool[legCount];
     }
 
     /// <summary>脚 <paramref name="foot"/> の今の姿勢（骨盤に対する腿、腿に対するすねの向き）を基準に取る（立っているときに 1 度）。</summary>
@@ -74,7 +82,7 @@ internal sealed class StanceLeg
                 }
             }
 
-            torques = new LegTorques(torques.Hip + _posture[0], torques.Knee + _posture[1]);
+            torques = torques with { Hip = torques.Hip + _posture[0], Knee = torques.Knee + _posture[1] };
         }
 
         return torques;

@@ -14,7 +14,11 @@ namespace MiniRing;
 /// <param name="Knee">膝。</param>
 /// <param name="Ankle">足首。</param>
 /// <param name="Ball">母指球（つま先の蝶番）。</param>
-public readonly record struct LegChainInfo(int Foot, int Pelvis, int Thigh, int Shin, int Heel, int Toe, Vector3 Hip, Vector3 Knee, Vector3 Ankle, Vector3 Ball);
+/// <param name="Root">基節（coxa）を持つ脚（四足・多足）の、基節の親（骨盤）の剛体。基節の無い脚は −1（このとき <paramref name="Pelvis"/> が骨盤）。</param>
+/// <param name="CoxaPivot">基節の蝶番の位置（ワールド。<paramref name="Root"/> が −1 でなければ有効）。</param>
+/// <param name="CoxaAxis">基節の蝶番の軸（ワールドの単位ベクトル。<paramref name="Root"/> が −1 でなければ有効）。</param>
+public readonly record struct LegChainInfo(int Foot, int Pelvis, int Thigh, int Shin, int Heel, int Toe, Vector3 Hip, Vector3 Knee, Vector3 Ankle, Vector3 Ball,
+    int Root = -1, Vector3 CoxaPivot = default, Vector3 CoxaAxis = default);
 
 /// <summary>脚 1 本の関節ごとのトルクの上限 [N·m]（筋の断面 × てこ × 脚の強さ × 活力。傷・活力で下がる。張り（Tone）と酸素の予算はまだ入れていない: P3）。</summary>
 /// <param name="Foot">0 = 前足、1 = 後ろ足。</param>
@@ -118,7 +122,7 @@ public sealed partial class Fighter
     /// </summary>
     internal void SilenceLegServos(int foot)
     {
-        var leg = _legParts[foot];
+        var leg = LegAt(foot);
         if (_world.HasConstraint(leg.HipServo))
         {
             _world.SetAngularServoSettings(leg.HipServo, _tuning.LegServoHz, SilencedServoLimit);
@@ -133,19 +137,77 @@ public sealed partial class Fighter
         }
     }
 
-    /// <summary>脚 <paramref name="foot"/> の鎖の剛体と関節の中心（ワールド）。</summary>
+    /// <summary>
+    /// 基節（coxa）の蝶番（骨盤 ↔ 基節）の内蔵のバネ（ツイストのサーボ）の固さを <paramref name="hz"/> にする（力の上限は今のまま）。周波数で決まる固さは換算の慣性に比例し、
+    /// 基節は軽い（0.4 kg）ので既定（<see cref="FighterTuning.LegServoHz"/>）では体重のモーメントを受けられず、基節が可動域の外まで回って脚が沈んだ
+    /// （docs/plans/GAIT_SPIKE.md §12）。足の部品が脚の重さを関節トルクで持つ体（層）が、基節を固くする。基節の無い体では何もしない。近道: docs/DEBT.md「基節の固さ」。
+    /// </summary>
+    internal void StiffenCoxaServos(float hz)
+    {
+        foreach (var leg in AllLegs())
+        {
+            if (leg.CoxaServo is int servo && _world.HasConstraint(servo))
+            {
+                _world.SetTwistServoSettings(servo, hz, _tuning.HipMaxTorque * _tuning.TorqueScale);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 基節の脚の、荷重を床へ伝える鎖（つま先の蝶番・足首・膝・股・基節の蝶番）の位置の拘束のバネを <paramref name="hz"/> にする。バネの固さは換算の質量に比例する（軽い剛体の間の関節は
+    /// 周波数が高く見えても N では柔らかい: <see cref="PhysicsWorld.SetJointSpring"/> の注釈）。先端の柱は 0.015 kg なので既定のつま先の蝶番（<see cref="FighterTuning.ToeHingeHz"/> 45 Hz）は
+    /// 約 1 kN/m、足首はかかとの 0.26 kg に比例した固さで、体重の 1/6（約 140 N）を鎖が支えると足首が 23 mm 縮み、膝が伸び切って床の力が 17 N しか出なかった
+    /// （docs/plans/GAIT_SPIKE.md §12）。基節の無い脚（二足）には何もしない。近道: docs/DEBT.md「基節の脚の関節の固さ」。
+    /// </summary>
+    internal void StiffenLegChains(float hz)
+    {
+        foreach (var leg in AllLegs())
+        {
+            if (!leg.Coxa.HasValue)
+            {
+                continue;
+            }
+
+            foreach (var id in (ReadOnlySpan<int>)[leg.ToeHinge, leg.AnkleConstraint, leg.KneeConstraint, leg.HipConstraint, leg.CoxaHinge ?? -1])
+            {
+                if (id >= 0)
+                {
+                    _world.SetJointSpring(id, hz, 1f);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 脚 <paramref name="foot"/> の鎖の剛体と関節の中心（ワールド）。足の番号は <see cref="LegAt"/> と同じ（二足は 0・1）。
+    /// 基節（coxa）を持つ脚（四足・多足）は、股の関節の親が骨盤でなく基節なので、<see cref="LegChainInfo.Pelvis"/> に基節の剛体を入れる
+    /// （股の静力学・姿勢の PD・関節トルクの反作用は、股の関節の親の剛体を基準にする）。基節の関節（骨盤 ↔ 基節の蝶番）は、親（骨盤）を
+    /// <see cref="LegChainInfo.Root"/>、位置と軸を <see cref="LegChainInfo.CoxaPivot"/>・<see cref="LegChainInfo.CoxaAxis"/> に入れる（蝶番の内蔵のバネは、
+    /// 基節が軽いので周波数で決まる固さが低く、体重のモーメントを受けられない。重さは先出しのトルクで持つ）。
+    /// </summary>
     internal LegChainInfo GetLegChain(int foot)
     {
-        var leg = _legParts[foot];
+        var leg = LegAt(foot);
         var pelvis = _world.GetState(Parts.Pelvis);
         var thigh = _world.GetState(leg.Thigh);
         var heel = _world.GetState(leg.Heel);
+        var root = -1;
+        var coxaPivot = Vector3.Zero;
+        var coxaAxis = Vector3.Zero;
+        if (leg.Coxa is not null && leg.CoxaHinge is int hinge && _world.GetJointAnchors(hinge) is { } anchors)
+        {
+            root = Parts.Pelvis;
+            coxaPivot = anchors.AnchorA;
+            coxaAxis = Vector3.Transform(Vector3.UnitZ, pelvis.Orientation);
+        }
+
         return new LegChainInfo(
-            foot, Parts.Pelvis, leg.Thigh, leg.Shin, leg.Heel, leg.Toe,
+            foot, leg.Coxa ?? Parts.Pelvis, leg.Thigh, leg.Shin, leg.Heel, leg.Toe,
             LegPivot(leg, pelvis),
             thigh.Position + Vector3.Transform(leg.KneeOnThigh, thigh.Orientation),
             heel.Position + Vector3.Transform(leg.AnkleOnHeel, heel.Orientation),
-            heel.Position + Vector3.Transform(leg.BallOnHeel, heel.Orientation));
+            heel.Position + Vector3.Transform(leg.BallOnHeel, heel.Orientation),
+            root, coxaPivot, coxaAxis);
     }
 
     /// <summary>
@@ -154,7 +216,7 @@ public sealed partial class Fighter
     /// </summary>
     internal LegTorqueLimits GetLegTorqueLimits(int foot)
     {
-        var leg = _legParts[foot];
+        var leg = LegAt(foot);
         var strength = _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg));
         var ankle = _tuning.AnkleMaxTorque * strength;
         return new LegTorqueLimits(foot, _tuning.HipMaxTorque * strength, _tuning.KneeMaxTorque * strength, ankle, _tuning.AnkleRollTorqueRatio * ankle, _tuning.ToeMaxTorque * strength);

@@ -3,8 +3,20 @@ using System.Numerics;
 namespace MiniRing;
 
 /// <summary>基準体格に対する寸法。太さは長さと独立、筋力は断面積から求める。</summary>
-public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 1f, float Muscle = 1f, bool FourLegged = false)
+/// <param name="Height">身長の比（基準体格で 1）。</param>
+/// <param name="Arms">腕の長さの比。</param>
+/// <param name="Legs">脚の長さの比。</param>
+/// <param name="Muscle">筋肉の太さの比。</param>
+/// <param name="FourLegged">四足の体（前後 2 対の脚）。</param>
+/// <param name="ExtraLegPairs">
+/// 四足の体（<see cref="FourLegged"/>）の前後の対のあいだに足す脚の対の数（0 = 四足、1 = 六足、2 = 八足）。足した対は前の対と同じ寸法の脚
+/// （<c>Fighter.AddRearRig</c> が胴の前後の間へ等間隔に置く）。歩き方は <see cref="CpgGait"/>（足の運び <see cref="Footwork"/> は脚の対が 2 つまで）。
+/// </param>
+public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 1f, float Muscle = 1f, bool FourLegged = false, int ExtraLegPairs = 0)
 {
+    /// <summary>足せる脚の対の数の上限（八足まで: 胴の長さに脚が収まり、<see cref="CpgGait"/> を確かめた範囲）。</summary>
+    public const int MaxExtraLegPairs = 2;
+
     public static BodyBuild Standard { get; } = new();
 
     internal static Vector3 CoxaHalf(Vector3 pelvisHalf) => pelvisHalf * new Vector3(0.45f, 0.50f, 0.10f);
@@ -18,6 +30,12 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
                 throw new ArgumentOutOfRangeException(nameof(BodyBuild), "体格は基準の0.6〜1.5倍の有限値で指定してください。");
             }
         }
+
+        if (ExtraLegPairs is < 0 or > MaxExtraLegPairs || (ExtraLegPairs > 0 && !FourLegged))
+        {
+            throw new ArgumentOutOfRangeException(nameof(BodyBuild), $"足す脚の対は四足の体だけ、0〜{MaxExtraLegPairs} 対にしてください。");
+        }
+
         return this;
     }
 
@@ -53,6 +71,6 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
     /// <summary>脚の関節トルクの比: 断面積の比 × 脚の長さの比（てこの腕）。基準体格で 1。</summary>
     public float LegTorqueRatio => SectionRatio * Height * Legs;
 
-    /// <summary>脚の対の数（人は前の 1 対、四足は前後の 2 対。後ろの対は前の対と同じ寸法の脚: <c>Fighter.AddRearRig</c>）。</summary>
-    public int LegPairs => FourLegged ? 2 : 1;
+    /// <summary>脚の対の数（人は前の 1 対、四足は前後の 2 対、足した対があればその分。後ろの対・足した対は前の対と同じ寸法の脚: <c>Fighter.AddRearRig</c>）。</summary>
+    public int LegPairs => FourLegged ? 2 + ExtraLegPairs : 1;
 }
