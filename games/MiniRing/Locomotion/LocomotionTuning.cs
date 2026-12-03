@@ -81,6 +81,18 @@ public sealed record LocomotionTuning
     public float CoxaServoHz { get; init; } = 300f;
 
     /// <summary>
+    /// 生成の直後の膝の曲がり [度]（0 で今まで通り伸びた脚）。関節トルクで床の力を出す層は、伸び切った脚だと膝のてこが 0 で、骨が体重を支え、揺れると曲がり込む。
+    /// 多足の体を層で立たせるときの設定（<c>Fighter.CrouchLegs</c>）。二足の既定は 0。
+    /// </summary>
+    public float StandKneeFlexDegrees { get; init; }
+
+    /// <summary>
+    /// 落ち着くまで（<see cref="SettleSeconds"/>）の縦の力に足す、重心の縦の速さへのダンピングの割合（0 で今まで通り体重だけ。1 で高さの PD のダンピング項 2ζωn·Vy と同じ強さ）。
+    /// 体重だけを支える間は、着地の下向きの速さを止めるものが無く、膝を曲げた体はそのまま沈み続けて潰れる（伸びた脚は骨が止める）。多足を膝を曲げて立たせるときの設定。二足の既定は 0。
+    /// </summary>
+    public float SettleHeightDamping { get; init; }
+
+    /// <summary>
     /// 足の作用が足を平らに保つ剛さ（体重 × この値 [m/rad]。ロールとピッチ。0 で無し）。圧力中心が傾き 1 rad あたりこの距離ずれる量（傾き 0 で指令の圧力中心が出る）。
     /// 支えの対（S2）の値 0.1 から。足裏の接触のばね（傾き ↔ 圧力中心）だけだと、圧力中心の目標が足の外のとき、足が前へ転がり始めて支え（着いた点の凸包）が縮み、転がり続ける。
     /// </summary>
@@ -218,6 +230,23 @@ public sealed record LocomotionTuning
     /// 倒れているとき・起き上がるときは今まで通り内蔵サーボが働く。立っている / いないで分ける近道ではなく、層が駆動を持つ間の置き換え（DEBT: 層が 2 つのモデルの間）。
     /// </summary>
     public bool SilenceLegServos { get; init; } = true;
+
+    /// <summary>
+    /// 多足（四足以上の脚を持つ体: 六足・八足）を層で立たせる設定（docs/plans/GAIT_SPIKE.md §13）。二足の既定には何も足さない（この関数を呼んだ設定だけが変わる）:
+    /// 膝を 30° 曲げて始める（<see cref="StandKneeFlexDegrees"/>: 伸びた脚は膝のてこが 0）、着地の沈みを止める縦のダンピング（<see cref="SettleHeightDamping"/> 1）と
+    /// その分を許す縦の力の上限 1.6 倍（<see cref="HeightForceLimit"/>）、すぐ重心の制御へ入る（<see cref="SettleSeconds"/> 0.15 秒: 体重だけを支える間は水平の誤差を戻すものが無く、
+    /// 足が 0.7 秒で 17 cm 滑って膝が伸び切る）、骨盤の傾きを戻す床のモーメントを切る（<see cref="TrunkTiltHz"/> 0。3 Hz は 0.5 秒、0.3 Hz は 1.8 秒で倒れた。
+    /// 足の尖端の小さな点の力でモーメントを出す分け方が荒く、足が浮いて崩れる: DEBT「多足の骨盤の傾きの保持」）。
+    /// 脚の鎖の固さ（<see cref="MultiLegChainHz"/>）と基節のサーボ（<see cref="CoxaServoHz"/>）は、基節を持つ脚にだけ効く既定のまま。
+    /// </summary>
+    public LocomotionTuning ForMultiLeg() => this with
+    {
+        StandKneeFlexDegrees = 30f,
+        SettleHeightDamping = 1f,
+        HeightForceLimit = 1.6f,
+        SettleSeconds = 0.15f,
+        TrunkTiltHz = 0f,
+    };
 }
 
 /// <summary>

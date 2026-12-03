@@ -26,6 +26,7 @@ internal sealed class StandController
     private StepPhase _lastPhase = StepPhase.Stand;
     private Vector2 _perpendicular;
     private bool _legsCaptured;
+    private int _legCount = 2;
 
     internal StandController(LocomotionTuning tuning, float weight)
     {
@@ -61,11 +62,14 @@ internal sealed class StandController
     /// <summary>足ごとの荷重の割合（診断。F5 の結果）。</summary>
     internal float[] Share { get; private set; } = new float[2];
 
+    /// <summary>踏み出し（F7）は二足の部品（踏み出す足ともう一方の足の 2 本）で、足の数が 2 のときだけ動かす。多足は立つだけ（拍で踏み出す入力は別: docs/plans/GAIT_SPIKE.md §11.3 の 4）。</summary>
+    private bool Steps2 => _legCount == 2;
+
     /// <summary>足ごとの指令の床の力（診断。F5 の結果）。</summary>
-    internal Vector3[] FootForce { get; } = new Vector3[2];
+    internal Vector3[] FootForce { get; private set; } = new Vector3[2];
 
     /// <summary>足の作用が圧力中心を内側へ寄せた（目標が足の外）か、足ごと（診断）。</summary>
-    internal bool[] FootSaturated { get; } = new bool[2];
+    internal bool[] FootSaturated { get; private set; } = new bool[2];
 
     /// <summary>踏み出し（F7）の相と回数（診断）。</summary>
     internal StepPhase StepPhase => _stepper.Phase;
@@ -100,8 +104,22 @@ internal sealed class StandController
         _lastPhase = StepPhase.Stand;
         _stepper.Reset();
         _trunk.Release();
-        Share = new float[2];
-        FootForce[0] = FootForce[1] = Vector3.Zero;
+        Share = new float[_legCount];
+        Array.Clear(FootForce);
+    }
+
+    /// <summary>足ごとの配列を体の脚の数に合わせる（二足 2、四足 4、六足 6…。初回と脚の数が変わったときだけ作り直す）。</summary>
+    private void EnsureLegs(Fighter f)
+    {
+        if (f.LegCount == _legCount)
+        {
+            return;
+        }
+
+        _legCount = f.LegCount;
+        Share = new float[_legCount];
+        FootForce = new Vector3[_legCount];
+        FootSaturated = new bool[_legCount];
     }
 
     /// <summary>踏み出し（F7）を 1 歩進める。着地して落ち着いたら、捕捉点の参照を新しい足の位置の上へ取り直す（取り直さないと、足を出した分だけ後ろの世界の点へ引き戻されて、また踏み出す）。</summary>
@@ -126,6 +144,7 @@ internal sealed class StandController
 
     internal void Run(Fighter f, float dt, in LocomotionGoal goal)
     {
+        EnsureLegs(f);
         if (!_legsCaptured)
         {
             CaptureLegs(f);
@@ -143,7 +162,7 @@ internal sealed class StandController
             _drive.SetWeight(weight);
         }
 
-        var command = new FootCommand[2];
+        var command = new FootCommand[_legCount];
         var armed = false;
         var step = new StepCommand(StepPhase.Stand, -1, null, null);
         if (state.GroundedCount >= 3)
@@ -154,7 +173,7 @@ internal sealed class StandController
                 Arm(f, state);
             }
 
-            if (armed)
+            if (armed && Steps2)
             {
                 step = StepUpdate(f, state, dt);
             }
@@ -173,17 +192,20 @@ internal sealed class StandController
             // 着いている足が足りない（宙・倒れかけ）: 床の力は配れない。足は平らに、脚は姿勢を保つだけ。
             Achieved = Vector3.Zero;
             // 踏み出しの途中で接地が足りなくなっても（立つ足が縁へ転がる）、相は進める（止めると経路が古くなる。取りやめて遊脚を立脚にすると崩れた）。
-            if (_armed)
+            if (_armed && Steps2)
             {
                 step = StepUpdate(f, state, dt);
             }
 
-            command[0] = new FootCommand(Vector3.Zero, Vector2.Zero);
-            command[1] = new FootCommand(Vector3.Zero, Vector2.Zero);
-            Share = new float[2];
+            for (var foot = 0; foot < _legCount; foot++)
+            {
+                command[foot] = new FootCommand(Vector3.Zero, Vector2.Zero);
+            }
+
+            Share = new float[_legCount];
         }
 
-        for (var foot = 0; foot < 2; foot++)
+        for (var foot = 0; foot < _legCount; foot++)
         {
             var swinging = step.Target is not null && step.SwingFoot == foot; // 踏み出す足（Swing）と、着地のあと取り残された足を揃える足（Land）
             if (swinging)
@@ -223,7 +245,7 @@ internal sealed class StandController
         var wn = 2f * MathF.PI * _tuning.HeightHz;
         var fz = armed
             ? state.Mass * (gravity + (wn * wn * (_heightReference - z)) - (2f * _tuning.HeightDampingRatio * wn * state.ComVelocity.Y))
-            : state.Mass * gravity;
+            : state.Mass * (gravity - (_tuning.SettleHeightDamping * 2f * _tuning.HeightDampingRatio * wn * state.ComVelocity.Y));
         if (_tuning.HeightForceLimit > 0f)
         {
             fz = MathF.Min(fz, _tuning.HeightForceLimit * state.Mass * gravity);
@@ -244,6 +266,16 @@ internal sealed class StandController
         CaptureLegs(f);
         _trunk.Capture(f);
         _heightReference = state.Com.Y - state.FloorY;
+        if (!Steps2)
+        {
+            // 多足: 落ち着いた捕捉点（= 立った所の重心）を参照にして、その場に保つ。二足のように足裏の中心の方へ寄せる（SettledOffsetShare）と、
+            // 重心の位置と足裏の配置が対称でない体（六足）は、寄せる向きへ水平の力が出続けて足が滑る。体重移動・踏み出しは無い。
+            _captureReference = state.Capture;
+            _defaultShift = 0f;
+            _perpendicular = Vector2.Zero;
+            return;
+        }
+
         var center0 = FootCenter(state, 0);
         var center1 = FootCenter(state, 1);
         // 捕捉点の参照: 落ち着いた捕捉点と、足裏の中心（2 つの足の真ん中）の間。落ち着いた位置は足裏の中心から後ろへ 10 cm ほどずれていて、
@@ -274,7 +306,7 @@ internal sealed class StandController
 
     private Vector2 ReferenceCapture(LocomotionState state, in LocomotionGoal goal)
     {
-        if (goal.WeightShift is not { } w)
+        if (goal.WeightShift is not { } w || !Steps2)
         {
             return _captureReference;
         }

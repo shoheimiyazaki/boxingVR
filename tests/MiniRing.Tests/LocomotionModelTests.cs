@@ -246,6 +246,27 @@ public sealed class LocomotionModelTests
         }
     }
 
+    /// <summary>尖った足先（四足・六足）の足裏の点は、尖端の柱（<see cref="FootGeometry.ToeHalf"/> の尖った寸法）の底の 4 隅。平らな足の寸法で作ると 7 mm 低い所に点ができ、接地の判定が実際の接触とずれる。</summary>
+    [TestMethod]
+    public void FootPoints_OfAPointedToe_UseThePillarsBottom()
+    {
+        var heel = new Vector3(0.03f, 0.05f, 0.027f);
+        var toeCenter = new Vector3(0f, 0.0275f, 0f);
+        var flat = SoleGeometry.FootPoints(0, 1, new Vector3(0f, 0.11f, 0f), Quaternion.Identity, heel, 2, toeCenter, Quaternion.Identity);
+        var pointed = SoleGeometry.FootPoints(0, 1, new Vector3(0f, 0.11f, 0f), Quaternion.Identity, heel, 2, toeCenter, Quaternion.Identity, pointedToe: true);
+        var pillar = FootGeometry.ToeHalf(heel, true);
+        var flatToe = FootGeometry.ToeHalf(heel);
+        foreach (var p in pointed.Where(p => p.Body == 2))
+        {
+            Assert.AreEqual(toeCenter.Y - pillar.Y, p.Position.Y, 1e-6f);
+            Assert.AreEqual(pillar.X, MathF.Abs(p.Position.X), 1e-6f);
+            Assert.AreEqual(pillar.Z, MathF.Abs(p.Position.Z), 1e-6f);
+        }
+
+        Assert.IsLessThan(pointed.Where(p => p.Body == 2).Min(p => p.Position.Y), flat.Where(p => p.Body == 2).Min(p => p.Position.Y), "平らな足の寸法の底は尖端の柱の底より低い（取り違えると点が床の中にできる）");
+        Assert.IsGreaterThan(pillar.Y, flatToe.Y);
+    }
+
     /// <summary>いまの体（構えて静かに立つ）の状態の測り: 質量・重心・足裏の点・着いている点・支えの多角形・押せる範囲・ω・捕捉点。</summary>
     [TestMethod]
     public void Measure_ReadsTheStandingBody()
