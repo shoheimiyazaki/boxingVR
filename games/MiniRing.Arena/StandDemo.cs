@@ -162,7 +162,7 @@ internal static class StandDemo
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
             corners = Stage is { } stage ? corners with { Ring = stage } : corners; // 釣り合いの舞台: コーナーからでなく中央から（舞台の始めの間 3 m）
-            corners = scene.Gap is { } gap ? corners with { Ring = (corners.Ring ?? RingLayout.Boxing) with { StartGap = gap } } : corners; // 足を動かさない打ち合い: 拳の届く間合いから
+            corners = scene.Gap is { } gap ? corners with { Ring = (corners.Ring ?? RingLayout.Boxing) with { StartGap = gap, FromCorners = false } } : corners; // 足を動かさない打ち合い: 拳の届く間合いから
             using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
             var pushed = false;
             var fainted = false;
