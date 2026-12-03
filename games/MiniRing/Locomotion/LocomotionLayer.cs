@@ -108,15 +108,40 @@ internal sealed class LocomotionLayer
     public void Release()
     {
         SilencesLegServos = false;
+        _components?.Release();
         _posture.Clear();
         _footRef.Clear();
         _armed = false;
         _calls = 0;
     }
 
+    private StandController? _components;
+
+    /// <summary>部品を積んだ制御（<see cref="LocomotionTuning.Components"/>）を使っているとき、その本体（診断・試験用）。</summary>
+    internal StandController? Components => _components;
+
     public void Run(Fighter f, float dt, in LocomotionGoal goal)
     {
         SilencesLegServos = _tuning.SilenceLegServos;
+        if (_tuning.Components)
+        {
+            _components ??= new StandController(_tuning, _weight);
+            _components.Run(f, dt, goal);
+            Grounded = _components.Grounded;
+            DistributedTotal = _components.Achieved;
+            CommandedForce = _components.CommandedForce;
+            CommandedCmp = _components.CommandedCmp;
+            CaptureError = _components.CaptureError;
+            YawError = _components.YawError;
+            NonFiniteSkips = _components.NonFiniteSkips;
+            _armed = _components.Armed;
+            _heightRef = _components.HeightReference;
+            _captureRef = _components.CaptureReferencePoint;
+            FootDistributed[0] = _components.FootForce[0];
+            FootDistributed[1] = _components.FootForce[1];
+            return;
+        }
+
         EnsurePosture(f);
         var state = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
         Grounded = state.GroundedCount;

@@ -108,6 +108,57 @@ public sealed record LocomotionTuning
     /// <summary>ヨーを保つ床のモーメントの減衰比（速さは全身の角運動量 L_y で取る）。</summary>
     public float YawHoldDampingRatio { get; init; } = 1f;
 
+    /// <summary>
+    /// 部品を積んだ制御（<see cref="StandController"/>: F6 → F4 → F5 → F3 → F2、docs/plans/LOWER_BODY_COMPONENTS_PLAN.md）を使うか（偽で一枚岩の層 <see cref="LocomotionLayer"/>）。
+    /// 層を使う体だけの設定で、既定の体・チェックサムは変わらない。
+    /// </summary>
+    public bool Components { get; init; }
+
+    /// <summary>骨盤の傾き（ロール・ピッチ）を鉛直へ戻す床のモーメントの固有振動数 [Hz]（0 で無し。F4 の <see cref="TrunkOrientation"/>）。モーメント = 重心まわりの慣性 × ωn² 傾き − 2ζωn 角運動量。</summary>
+    public float TrunkTiltHz { get; init; } = 3f; // 測り（ComponentStandTests）: 2.5 Hz 未満は骨盤が前へ倒れて 3 秒以内に崩れる、3 Hz で骨盤の傾き 0.1°（0 で 14°）。部品を積んだ制御（Components）だけが読む。
+
+    /// <summary>
+    /// 踏み出し（F7、<see cref="Stepper"/>）を始める、捕捉点が <see cref="LocomotionState.Pushable"/>（足裏の点の凸包を <see cref="LocomotionParameters.CopMarginRatio"/> 0.5 で縮めた範囲。
+    /// 足の作用が実際に使う <see cref="FootCopMarginRatio"/> の範囲より狭い）の外へ出た距離 [m]（0 で踏み出さない）。部品を積んだ制御だけが読む。
+    /// </summary>
+    public float StepTriggerDeficit { get; init; }
+
+    /// <summary>踏み出す足を運ぶ時間 [s]（人の 1 歩の遊脚期 0.3〜0.4 秒）。</summary>
+    public float StepSeconds { get; init; } = 0.35f;
+
+    /// <summary>踏み出す足を持ち上げる高さ [m]。</summary>
+    public float StepLift { get; init; } = 0.05f;
+
+    /// <summary>1 歩の長さの上限 [m]（足の中心から着地の中心まで。脚の長さ 0.84 m の半分ほど）。</summary>
+    public float StepMaxLength { get; init; } = 0.5f;
+
+    /// <summary>着地した足に荷重を戻して落ち着くまでの時間 [s]。</summary>
+    public float StepLandSeconds { get; init; } = 0.4f;
+
+    /// <summary>体重を立つ足へ移すのを待つ最大の時間 [s]。</summary>
+    public float StepTransferSeconds { get; init; } = 0.3f;
+
+    /// <summary>踏み出す足を持ち上げてよい荷重の割合（足の荷重 ÷ 両足の荷重）。</summary>
+    public float StepLiftLoad { get; init; } = 0.15f;
+
+    /// <summary>
+    /// 足の作用（<see cref="FootActuator"/>）が圧力中心を置いてよい範囲の余裕: 足裏の点の凸包を、足の短い方の半幅のこの倍だけ縮める（縁いっぱいに置くと足が縁を軸に転がる）。
+    /// 既定 0.5 は F2 の合格線（つま先が折れない: 圧力中心が母指球を越えない）を守る値。立ち姿の重心が足の前寄りなので、余裕が大きいと前へ押せる範囲が足りない
+    /// （測り: 前への押し 0.25 m/s を、0.5 で倒れ、0.1 以下で立ち直る）。部品を積んだ制御（<see cref="Components"/>）は 0.1 にすると前への押しが強い（呼ぶ側が設定する。<c>Components</c> を真にしても自動では変わらない。試験は <c>ComponentStandTests.Stack</c>）。
+    /// 0.1 は圧力中心が母指球を越えてつま先が折れるのを許す（F2 の試験 A1 は 0.1 でつま先の折れが 15° を超える）。DEBT: 足の前寄りに立つ体と F2 の余裕が合わない。
+    /// </summary>
+    public float FootCopMarginRatio { get; init; } = 0.5f;
+
+    /// <summary>
+    /// 前後の傾き（ピッチ、X まわり）の固有振動数 [Hz]。負（既定）なら <see cref="TrunkTiltHz"/> と同じ。0 なら前後は戻さない。
+    /// 3 Hz で骨盤は直立する（傾き 0.1°、0 Hz は前傾 14°）。代わりに前へ押されたときに立ち直れる速さが 0.25 → 0.12 m/s へ下がる（骨盤を直す床のモーメントが、
+    /// 捕捉点の制御と、足の前後の圧力中心の動く幅を取り合う）。2.5 Hz 未満の中途半端な固さは、立っていても前へ倒れる。
+    /// </summary>
+    public float TrunkPitchHz { get; init; } = -1f;
+
+    /// <summary>骨盤の傾きを戻す床のモーメントの減衰比（速さは重心まわりの全身の角運動量で取る）。</summary>
+    public float TrunkDampingRatio { get; init; } = 1f;
+
     /// <summary>骨盤の向きの PD の減衰の時間 [秒]（減衰 = 剛さ × この時間 × 角速度）。</summary>
     public float TrunkDampingTime { get; init; } = 0.07f;
 

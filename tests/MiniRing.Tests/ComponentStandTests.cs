@@ -1,0 +1,270 @@
+using System.Numerics;
+using MiniRing.Locomotion;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 部品を積んだ立つ制御（StandController: F6 重心 → F4 骨盤の向き → F5 立脚の配り → F3 脚 → F2 足、docs/plans/LOWER_BODY_COMPONENTS_PLAN.md §5.2）を、本物の体全体で測る。
+/// 合格線は計画書の各部品の行。満たせていないもの（F4 の前後の傾き・F5 の荷重の割合 ±3%・F7 の踏み出しでの立ち直り）は、計画書に数字つきで書き、ここでは
+/// 「実際に起きていること」（部品が動く・立ち続ける・床の合力が指令と合う）だけを守る。
+/// </summary>
+[TestClass]
+[TestCategory("slow")]
+public sealed class ComponentStandTests
+{
+    internal const float Dt = 1f / 240f;
+    internal const float Degrees = 180f / MathF.PI;
+
+    /// <summary>部品を積んだ制御の調整値（足の作用の余裕は 0.1: 既定の 0.5 では前への押しに押せる範囲が足りない）。</summary>
+    internal static LocomotionTuning Stack => new() { Components = true, FootCopMarginRatio = 0.1f };
+
+    internal static FighterTuning With(LocomotionTuning tuning) => FighterTuning.LocomotionStand with { Locomotion = tuning };
+
+    internal static float Smooth(float x)
+    {
+        x = Math.Clamp(x, 0f, 1f);
+        return x * x * x * (10f + (x * ((6f * x) - 15f)));
+    }
+
+    internal static float PelvisTiltDegrees(Fighter cpu)
+    {
+        var up = Vector3.Transform(Vector3.UnitY, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+        return MathF.Acos(Math.Clamp(up.Y, -1f, 1f)) * Degrees;
+    }
+
+    internal static float RollDegrees(Fighter cpu) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(cpu.Parts.Pelvis).Orientation).X, -1f, 1f)) * Degrees;
+
+    internal static float PitchDegrees(Fighter cpu) => MathF.Asin(Math.Clamp(Vector3.Transform(Vector3.UnitY, cpu.World.GetState(cpu.Parts.Pelvis).Orientation).Z, -1f, 1f)) * Degrees;
+
+    /// <summary>骨盤へ 3 秒の時点から 0.2 秒、軸 <paramref name="axis"/> まわりに <paramref name="torque"/> [N·m] を掛けて 6 秒まで。傾きは、横（ロール）と前後（ピッチ）に分けて見る（前後は戻さない設定だと前傾 14° のまま）。返すのは、乱れの後の最大と 1 秒後（ロール・ピッチは前からのずれ）。</summary>
+    internal static (float DownAt, float PeakRoll, float RollAfter1s, float PeakPitch, float PitchAfter1s, float PeakYaw, float YawAfter1s) Disturb(FighterTuning tuning, Vector3 axis, float torque)
+    {
+        var yawBefore = float.NaN;
+        var rollBefore = 0f;
+        var pitchBefore = 0f;
+        var peakRoll = 0f;
+        var peakPitch = 0f;
+        var peakYaw = 0f;
+        var rollAfter = float.NaN;
+        var pitchAfter = float.NaN;
+        var yawAfter = float.NaN;
+        var outcome = LocomotionLayerHarness.RunStand(tuning, 6f, observe: (t, cpu, _) =>
+        {
+            if (cpu.State != FighterState.Standing)
+            {
+                return;
+            }
+
+            var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+            var yaw = MathF.Atan2(forward.X, forward.Z) * Degrees;
+            if (t < 3f)
+            {
+                yawBefore = yaw;
+                rollBefore = RollDegrees(cpu);
+                pitchBefore = PitchDegrees(cpu);
+            }
+
+            if (t >= 3f && t < 3.2f)
+            {
+                cpu.World.ApplyAngularImpulse(cpu.Parts.Pelvis, axis * (torque * Dt));
+            }
+
+            if (t >= 3f && !float.IsNaN(yawBefore))
+            {
+                var drift = MathF.Abs(MathF.IEEERemainder(yaw - yawBefore, 360f));
+                var roll = MathF.Abs(RollDegrees(cpu) - rollBefore);
+                var pitch = MathF.Abs(PitchDegrees(cpu) - pitchBefore);
+                peakRoll = MathF.Max(peakRoll, roll);
+                peakPitch = MathF.Max(peakPitch, pitch);
+                peakYaw = MathF.Max(peakYaw, drift);
+                if (MathF.Abs(t - 4.2f) < 0.5f * Dt)
+                {
+                    rollAfter = roll;
+                    pitchAfter = pitch;
+                    yawAfter = drift;
+                }
+            }
+        });
+        return (outcome.DownAt, peakRoll, rollAfter, peakPitch, pitchAfter, peakYaw, yawAfter);
+    }
+
+    /// <summary>荷重の割合（足 0）の時系列を取りながら、体重の置き場を <paramref name="program"/> で動かす。</summary>
+    internal static (LocomotionLayerHarness.Outcome Outcome, List<(float Time, float Share)> Shares) RunShift(FighterTuning tuning, float seconds, Func<float, float?> program, Action<float, Fighter>? observe = null)
+    {
+        var shares = new List<(float, float)>();
+        var outcome = LocomotionLayerHarness.RunStand(tuning, seconds, shift: program, observe: (t, cpu, _) =>
+        {
+            observe?.Invoke(t, cpu);
+            if (cpu.State == FighterState.Standing)
+            {
+                var s = LocomotionState.Measure(cpu, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+                var sum = s.FootLoad[0] + s.FootLoad[1];
+                if (sum > 1e-6f)
+                {
+                    shares.Add((t, s.FootLoad[0] / sum));
+                }
+            }
+        });
+        return (outcome, shares);
+    }
+
+    /// <summary>立つだけ: 4 秒立ち、足裏が体重を持つ、外の力は 0（F6 → F5 → F2 → F3 の通し）。</summary>
+    [TestMethod]
+    public void TheComponentStackStandsTheBody()
+    {
+        var outcome = LocomotionLayerHarness.RunStand(With(Stack), 4f);
+        Console.WriteLine($"downAt={outcome.DownAt} height={outcome.EndHeight:0.000} ground={outcome.GroundShare:0.000} ghost={outcome.GhostShare:0.000} gap={outcome.MaxGap:0.000}");
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), "立ち続ける");
+        Assert.IsGreaterThan(0.85f, outcome.EndHeight);
+        Assert.IsGreaterThan(0.95f, outcome.GroundShare);
+        Assert.IsLessThan(0.01f, outcome.GhostShare, "外の力なし");
+        Assert.IsLessThan(0.025f, outcome.MaxGap, "関節の隙間 [m]（骨盤を直す床のモーメントが入ると、脚の関節は 1.8 cm 開く。45 Hz の拘束の柔らかさ）");
+    }
+
+    /// <summary>
+    /// F4: 骨盤へ 10 N·m を 0.2 秒、3 軸（前後・横・鉛直）それぞれに掛けても倒れず、1 秒後に傾き（ロール・ピッチ、乱れの前から）が 2° 以内、前向き（ヨー）が 2° 以内へ戻り、
+    /// ヨーは最大でも 15° 以内（回り続けない）。
+    /// </summary>
+    [TestMethod]
+    public void F4_AnyTenNewtonMeterDisturbanceOnThePelvisIsRemovedWithinOneSecond()
+    {
+        foreach (var (name, axis) in new (string, Vector3)[] { ("ピッチ", Vector3.UnitX), ("ロール", Vector3.UnitZ), ("ヨー", Vector3.UnitY) })
+        {
+            var r = Disturb(With(Stack), axis, 10f);
+            Console.WriteLine($"{name} 10 N·m: downAt={r.DownAt} 横 最大 {r.PeakRoll:0.0}° 1 秒後 {r.RollAfter1s:0.0}° 前後 最大 {r.PeakPitch:0.0}° 1 秒後 {r.PitchAfter1s:0.0}° ヨー 最大 {r.PeakYaw:0.0}° 1 秒後 {r.YawAfter1s:0.0}°");
+            Assert.IsTrue(float.IsNaN(r.DownAt), $"{name}: 倒れない");
+            Assert.IsLessThan(2f, r.RollAfter1s, $"{name}: 1 秒後の横の傾き [°]");
+            Assert.IsLessThan(2f, r.PitchAfter1s, $"{name}: 1 秒後の前後の傾き [°]");
+            Assert.IsLessThan(2f, r.YawAfter1s, $"{name}: 1 秒後のヨーのずれ [°]");
+            Assert.IsLessThan(15f, r.PeakYaw, $"{name}: 最大のヨーのずれ [°]");
+        }
+    }
+
+    /// <summary>
+    /// F4（前後の傾き）: 前後の固さ（既定 3 Hz）を入れると骨盤が直立する（傾き 2° 以内）。切ると前傾 14° のまま（入れた方が直立に近い）。
+    /// </summary>
+    [TestMethod]
+    public void F4_PitchStiffnessUprightsThePelvis()
+    {
+        float Tilt(LocomotionTuning tuning)
+        {
+            var tilts = new List<float>();
+            LocomotionLayerHarness.RunStand(With(tuning), 5f, observe: (t, cpu, _) =>
+            {
+                if (t > 4f)
+                {
+                    tilts.Add(PelvisTiltDegrees(cpu));
+                }
+            });
+            return tilts.Count > 0 ? tilts.Average() : float.NaN;
+        }
+
+        var off = Tilt(Stack with { TrunkPitchHz = 0f });
+        var on = Tilt(Stack);
+        Console.WriteLine($"骨盤の傾き 前後を戻さない {off:0.0}° 戻す(3 Hz) {on:0.0}°");
+        Assert.IsLessThan(2f, on, "前後の固さを入れた骨盤の傾き [°]");
+        Assert.IsLessThan(off, on, "入れない骨盤より直立に近い");
+    }
+
+    /// <summary>
+    /// F5: 体重の置き場を片足へ（0.1）寄せて 6 秒保つ。立ち続け、配った床の合力が指令と合い（差は体重の 2% 以内）、荷重が片足へ偏る（その足 0.75 以上）。
+    /// 荷重の割合の指令と実測のずれ（5%）は計画書に記録（合格線 ±3% は未達）。
+    /// </summary>
+    [TestMethod]
+    public void F5_WeightShiftedToOneFootIsHeldAndTheWrenchIsDelivered()
+    {
+        static float? Program(float t) => t < 2f ? null : 0.5f - (0.4f * Smooth((t - 2f) / 0.5f));
+        var residual = new List<float>();
+        var commanded = new List<float>();
+        var (outcome, shares) = RunShift(With(Stack), 8f, Program, (t, cpu) =>
+        {
+            if (t > 4f && cpu.LocomotionLayer?.Components is { } c && c.Grounded >= 3)
+            {
+                residual.Add((c.CommandedForce - c.Achieved).Length() / (cpu.TotalMass * 9.81f));
+                commanded.Add(c.Share[0]);
+            }
+        });
+        var measured = shares.Where(x => x.Time is >= 6f and < 8f).Select(x => x.Share).Average();
+        Console.WriteLine($"downAt={outcome.DownAt} 合力の差 {residual.Average():0.000}W 荷重の割合(足 0) 指令 {commanded.Average():0.00} 実測 {measured:0.00}");
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), "立ち続ける");
+        Assert.IsLessThan(0.02f, residual.Average(), "配った合力と指令の差 [W]");
+        Assert.IsGreaterThan(0.75f, measured, "足 0 の荷重の割合");
+    }
+
+    /// <summary>F6: 胸へ押し（前 0.12 m/s・後ろ 0.4・横 0.4）を与えても、足を出さずに立ち直り、4 秒後に捕捉点の誤差が 2 cm 以内（前は骨盤を直す固さと取り合って 0.12 まで）。</summary>
+    [TestMethod]
+    public void F6_PushesAreRecoveredByTheAnkleStrategyAlone()
+    {
+        foreach (var (name, push) in new (string, Vector3)[] { ("前 0.12", Vector3.UnitZ * 0.12f), ("後ろ 0.4", -Vector3.UnitZ * 0.4f), ("横 0.4", Vector3.UnitX * 0.4f) })
+        {
+            var outcome = LocomotionLayerHarness.RunStand(With(Stack), 7f, push, pushAt: 3f);
+            Console.WriteLine($"押し {name} m/s: downAt={outcome.DownAt} 捕捉点の誤差 {outcome.PushEnd:0.000} m");
+            Assert.IsTrue(float.IsNaN(outcome.DownAt), $"{name}: 倒れない");
+            Assert.IsLessThan(0.02f, outcome.PushEnd, $"{name}: 4 秒後の捕捉点の誤差 [m]");
+        }
+    }
+
+    /// <summary>
+    /// F7: 前への大きな押し（0.4 m/s、足首の戦略では戻せない）で、捕捉点が押せる範囲の外へ出て、踏み出し（体重を立つ足へ → 足を運ぶ → 着地）の相が回り、足を 1 歩出して、
+    /// 倒れずに立ち直る（4 秒後の捕捉点の誤差 3 cm 以内）。0.25 m/s の押しは踏み出しを始めて倒れる（未達、計画書 §5.2）ので、ここでは見ない。
+    /// </summary>
+    [TestMethod]
+    public void F7_ABigPushStartsAStep_ThroughTransferSwingAndLand_AndTheBodyRecovers()
+    {
+        var phases = new HashSet<StepPhase>();
+        var steps = 0;
+        var outcome = LocomotionLayerHarness.RunStand(With(Stack with { StepTriggerDeficit = 0.025f }), 8f, Vector3.UnitZ * 0.4f, pushAt: 3f, observe: (_, cpu, _) =>
+        {
+            if (cpu.LocomotionLayer?.Components is { } c)
+            {
+                phases.Add(c.StepPhase);
+                steps = c.Steps;
+            }
+        });
+        Console.WriteLine($"相 {string.Join(",", phases)} 歩数 {steps} downAt={outcome.DownAt} 捕捉点の誤差 {outcome.PushEnd:0.000}");
+        Assert.IsTrue(float.IsNaN(outcome.DownAt), "倒れない");
+        Assert.IsLessThan(0.03f, outcome.PushEnd, "4 秒後の捕捉点の誤差 [m]");
+        Assert.Contains(StepPhase.Transfer, phases);
+        Assert.Contains(StepPhase.Swing, phases);
+        Assert.Contains(StepPhase.Land, phases);
+        Assert.IsGreaterThanOrEqualTo(1, steps, "足を 1 歩出した");
+    }
+
+    /// <summary>踏み出しの切だけでは、押されない立ち（押しが無い）で足を出さない（誤って踏み出さない）。</summary>
+    [TestMethod]
+    public void F7_NoStepWhileStandingStill()
+    {
+        var steps = 0;
+        var outcome = LocomotionLayerHarness.RunStand(With(Stack with { StepTriggerDeficit = 0.025f }), 5f, observe: (_, cpu, _) => steps = cpu.LocomotionLayer?.Components?.Steps ?? steps);
+        Assert.IsTrue(float.IsNaN(outcome.DownAt));
+        Assert.AreEqual(0, steps, "静かな立ちで足を出さない");
+    }
+
+    /// <summary>部品を積んだ制御の試合は決定的（CLAUDE.md §1.6）: 同じ設定・同じ入力なら全部の部位の位置が同じ。</summary>
+    [TestMethod]
+    public void TheComponentStackIsDeterministic()
+    {
+        string Checksum()
+        {
+            using var game = new BoxingGame(With(Stack with { StepTriggerDeficit = 0.025f }), 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            for (var i = 0; i < 240 * 3; i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            Assert.IsTrue(game.Cpu.LocomotionLayer is { Armed: true, Grounded: >= 3 }, "層が動いて落ち着いた");
+            Assert.AreEqual(0, game.Cpu.LocomotionLayer!.NonFiniteSkips);
+            var hash = new System.HashCode();
+            foreach (var id in game.Cpu.AllParts)
+            {
+                var s = game.World.GetState(id);
+                hash.Add(s.Position);
+                hash.Add(s.Orientation);
+            }
+
+            return hash.ToHashCode().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        Assert.AreEqual(Checksum(), Checksum());
+    }
+}

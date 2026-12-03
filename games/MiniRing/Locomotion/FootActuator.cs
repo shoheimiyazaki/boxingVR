@@ -48,7 +48,7 @@ internal sealed class FootActuator
         _flatStiffness = tuning.FootFlatStiffness;
         _distribution = new WrenchDistribution(weight, tuning.WrenchEpsilon);
         _friction = tuning.Friction;
-        _copMarginRatio = LocomotionParameters.Default.CopMarginRatio;
+        _copMarginRatio = tuning.FootCopMarginRatio;
     }
 
     /// <summary>
