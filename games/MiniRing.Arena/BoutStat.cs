@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using MiniRing.Bots;
+using MiniRing.Diagnostics;
 
 namespace MiniRing.Arena;
 
@@ -10,7 +11,7 @@ namespace MiniRing.Arena;
 /// 倒れ方（打たれていないのに倒れた数・倒れた数）・当たった拳（頭・胴）・出した拳・動いた距離を数える。試合を変えない（読むだけ）。
 /// 打たれていないのに倒れた = 倒れた時刻の前 <see cref="ProvokedWindow"/> 秒に、その選手への当たりが 1 つも無い（自分の動きだけで体勢を失った）。
 /// </summary>
-internal static class BoutStat
+internal static partial class BoutStat
 {
     /// <summary>直前にこの秒数のうちに当たりがあれば「打たれて倒れた」。意識の落ちる遅れと、倒れ込む時間を見込む長さ。</summary>
     private const float ProvokedWindow = 3f;
@@ -22,11 +23,14 @@ internal static class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag"];
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
-    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes);
+    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw)
+    {
+        public IEnumerable<StepRec> Steps => StepsRaw.Cast<StepRec>();
+    }
 
     /// <summary>1 人の数え。Name は動かしたボット。</summary>
     private sealed record Side(string Name, int Unprovoked, int Falls, int HitsTaken, int HeadTaken, int TorsoTaken, int Thrown, double Distance, float MinPelvis);
@@ -47,6 +51,7 @@ internal static class BoutStat
         var seeds = o.List("seeds", ["1", "2", "3", "4", "5", "6"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
         var seconds = o.Float("seconds", 60f, min: 1f);
         var jobs = o.Int("jobs", 4, min: 1);
+        _diagDir = o.Get("diag");
         var work = bodies.SelectMany(b => pairs.SelectMany(p => seeds.Select(s => (Body: b, Pair: p, Seed: s)))).ToList();
         var rows = new Row?[work.Count];
         Parallel.For(0, work.Count, new ParallelOptions { MaxDegreeOfParallelism = jobs }, i =>
@@ -74,6 +79,14 @@ internal static class BoutStat
         using var game = new BoxingGame(body.Tuning, seed, corners);
         var acc = new[] { new Acc(), new Acc() };
         var notes = new List<string>();
+        var diags = new List<FallDiag>();
+        var rings = new[] { new Sample[RingSize], new Sample[RingSize] };
+        var counts = new int[2];
+        var trackers = new[] { new StepTracker(0), new StepTracker(1) };
+        var fallTimes = new List<float>[] { [], [] };
+        using var ledgerRed = _diagDir is null ? null : new BalanceLedger(game, g => g.Player);
+        using var ledgerBlue = _diagDir is null ? null : new BalanceLedger(game, g => g.Cpu);
+        var ledgers = ledgerRed is null ? null : new[] { ledgerRed, ledgerBlue! };
         var steps = (int)MathF.Round(seconds / Dt);
         Vector3? lastRed = null;
         Vector3? lastBlue = null;
@@ -82,6 +95,18 @@ internal static class BoutStat
             var t = (i + 1) * Dt;
             game.Step(default, Dt);
             var fighters = new[] { game.Player, game.Cpu };
+            if (ledgers is not null)
+            {
+                for (var k = 0; k < 2; k++)
+                {
+                    var fr = ledgers[k].Record(t, Dt);
+                    var sample = TakeSample(t, fighters[k], fr);
+                    rings[k][counts[k] % RingSize] = sample;
+                    counts[k]++;
+                    trackers[k].Update(sample, acc[k].LastHitAt);
+                }
+            }
+
             foreach (var h in game.RecentHits)
             {
                 var v = ReferenceEquals(h.Victim, game.Player) ? 0 : 1;
@@ -105,10 +130,15 @@ internal static class BoutStat
                 if (down && !acc[k].WasDown)
                 {
                     acc[k].Falls++;
+                    fallTimes[k].Add(t);
                     var unprovoked = t - acc[k].LastHitAt > ProvokedWindow;
                     if (unprovoked)
                     {
                         acc[k].Unprovoked++;
+                        if (ledgers is not null)
+                        {
+                            diags.Add(Classify(k == 0 ? "赤" : "青", t, rings[k], counts[k], body.Name, $"{red}:{blue}", seed));
+                        }
                     }
 
                     var mv = f.LastCommand.ClampedMove;
@@ -148,7 +178,7 @@ internal static class BoutStat
 
         Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,
             bot is null ? 0 : bot.Stats.Techniques.Values.Sum(c => c.Thrown), a.Distance, a.MinPelvis);
-        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes);
+        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })]);
     }
 
     private static string Stack(Fighter f)
@@ -217,6 +247,7 @@ internal static class BoutStat
             sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {g.Count()} | {sides.Sum(s => s.Unprovoked)} | {sides.Sum(s => s.Falls)} | {sides.Sum(s => s.HeadTaken)} | {sides.Sum(s => s.TorsoTaken)} | {sides.Sum(s => s.HitsTaken)} | {sides.Sum(s => s.Thrown)} | {sides.Average(s => s.Distance):0.00} | {sides.Min(s => s.MinPelvis):0.00} |");
         }
 
+        AppendDiags(sb, rows);
         sb.AppendLine();
         sb.AppendLine("### 倒れた時の様子");
         foreach (var r in rows.Where(r => r.FallNotes.Count > 0))
