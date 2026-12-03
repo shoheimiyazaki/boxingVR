@@ -378,4 +378,60 @@ public sealed class SupportPairTests
         Assert.IsTrue(Stands(0f, new Vector2(0f, -1f)), "right push 0.42");
         Assert.IsFalse(Stands(1f, new Vector2(0f, 1f)), "control: the pelvis carries the foot's weight too, so the unloaded foot has no friction and slides away");
     }
+
+    /// <summary>
+    /// 対の道の上限は体の強さから出る（固定の値ではない）: 脚の関節トルクの上限 = 関節の最大トルク × 体格 × 脚の筋肉の残り × 活力 × 張り（<see cref="Fighter.ControlScale"/>）。
+    /// 張りを下げれば張りに比例し、脚の肉を削れば脚の強さに比例して、連続に下がる。無傷・張り 1 では今までの値と同じ（ControlScale 1 の掛け算は何も変えない）。
+    /// </summary>
+    [TestMethod]
+    public void TheLimbLimitsOfThePairFollowToneAndTheMuscleLeft()
+    {
+        using var game = new BoxingGame(FighterTuning.SupportPairStand, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        for (var i = 0; i < 240; i++)
+        {
+            game.Step(default, 1f / 240f);
+        }
+
+        var full = cpu.GetLegTorqueLimits(0);
+        Assert.AreEqual(1f, cpu.ControlScale, 1e-6f, "an unhurt, fully toned body drives at scale 1");
+        Assert.IsGreaterThan(0f, full.Knee);
+
+        // 張り: 意識を連続に下げると、上限が ControlScale に比例して連続に下がる（段が無い）。
+        var previous = full.Knee;
+        foreach (var concussion in new[] { 0.45f, 0.55f, 0.65f, 0.75f })
+        {
+            cpu.Concussion = concussion;
+            game.Step(default, 1f / 240f);
+            var limits = cpu.GetLegTorqueLimits(0);
+            Assert.AreEqual(full.Knee * cpu.ControlScale, limits.Knee, 1e-3f * full.Knee, $"knee limit follows the tone at concussion {concussion}");
+            Assert.AreEqual(full.Hip * cpu.ControlScale, limits.Hip, 1e-3f * full.Hip, "hip limit follows the tone");
+            Assert.IsLessThan(previous, limits.Knee, "a lower tone gives a lower limit");
+            previous = limits.Knee;
+        }
+
+        // 脚の肉: 削った量に応じて、その脚の上限だけが下がる（もう一方の脚は変わらない）。
+        cpu.Concussion = 0f;
+        for (var i = 0; i < 240; i++)
+        {
+            game.Step(default, 1f / 240f);
+        }
+
+        var other = cpu.GetLegTorqueLimits(1);
+        var chain = cpu.GetLegChain(0);
+        var before = cpu.GetLegTorqueLimits(0).Knee;
+        var last = before;
+        foreach (var fraction in new[] { 0.2f, 0.4f })
+        {
+            SupportPairProbe.ErodeFlesh(cpu, chain.Thigh, fraction);
+            SupportPairProbe.ErodeFlesh(cpu, chain.Shin, fraction);
+            game.Step(default, 1f / 240f);
+            var knee = cpu.GetLegTorqueLimits(0).Knee;
+            Assert.IsLessThan(last, knee, $"eroding {fraction:P0} of the leg muscle lowers the limit");
+            last = knee;
+        }
+
+        Assert.IsLessThan(0.7f * before, last, "a 40% erosion takes a clear share of the leg's torque");
+        Assert.AreEqual(other.Knee, cpu.GetLegTorqueLimits(1).Knee, 1e-3f * other.Knee, "the other leg keeps its strength");
+    }
 }

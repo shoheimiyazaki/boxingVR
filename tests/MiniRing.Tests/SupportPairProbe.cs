@@ -401,6 +401,7 @@ public sealed class SupportPairProbe
         var dirs = (Environment.GetEnvironmentVariable("PAIR_DIRS") ?? "2,3").Split(',').Select(int.Parse).ToArray();
         var iterations = (int)Env("PAIR_ITER", 6f);
         var label = Environment.GetEnvironmentVariable("PAIR_LABEL") ?? "";
+        var holdConcussion = Env("PAIR_CONC", 0f);
         var names = new[] { "front", "back", "left", "right" };
         var axes = new (float F, float L)[] { (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f) };
         foreach (var dir in dirs)
@@ -409,6 +410,13 @@ public sealed class SupportPairProbe
             {
                 using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
                 var cpu = game.Cpu;
+                if (Env("PAIR_ERODE", 0f) > 0f)
+                {
+                    var erodeChain = cpu.GetLegChain((int)Env("PAIR_FOOT", 0f));
+                    ErodeFlesh(cpu, erodeChain.Thigh, Env("PAIR_ERODE", 0f));
+                    ErodeFlesh(cpu, erodeChain.Shin, Env("PAIR_ERODE", 0f));
+                }
+
                 var forward = Vector3.Transform(Vector3.UnitZ, game.World.GetState(cpu.Parts.Pelvis).Orientation);
                 forward.Y = 0f;
                 forward = Vector3.Normalize(forward);
@@ -425,6 +433,11 @@ public sealed class SupportPairProbe
                                 game.World.ApplyLinearImpulse(id, velocity * game.World.GetMass(id));
                             }
                         }
+                    }
+
+                    if (holdConcussion > 0f && i >= 240 * 2)
+                    {
+                        cpu.Concussion = holdConcussion;
                     }
 
                     game.Step(default, 1f / 240f);
@@ -579,6 +592,137 @@ public sealed class SupportPairProbe
                 TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
                     $"{t:F1} | {f.FootForce[0].Y / f.Weight:F2} {f.FootForce[1].Y / f.Weight:F2} | {Along(f.Com - c0) * 100f:F1} {Along(f.Com - c1) * 100f:F1} | {cop0:F1} {cop1:F1} | {capture.Length() * 100f:F1} | {sep * 100f:F1}"));
             }
+        }
+    }
+
+    /// <summary>
+    /// 張りの掃引: 3 秒に立たせてから、Concussion を PAIR_CONC に保つ（毎歩入れ直す = 張りを一定に）。9 秒までの骨盤の高さと状態。
+    /// PAIR_DRIVE（1 = 対の道、0 = 関節の道）。PAIR_CONCS = "0,0.3,..." のカンマ区切りの値ごとに 1 行。
+    /// </summary>
+    [TestMethod]
+    public void Stack_ToneSweep()
+    {
+        var pair = Env("PAIR_DRIVE", 1f) > 0.5f;
+        var layer = new LocomotionTuning
+        {
+            Components = true,
+            FootDrive = pair ? FootDriveKind.Pair : FootDriveKind.Joint,
+            SilenceLegServos = !pair,
+            LegSelfWeight = pair ? 1f : 0f,
+            FootFlatStiffness = 0.1f,
+            FootCopMarginRatio = pair ? 0f : 0.1f,
+            CaptureRate = pair ? 8f : 4f,
+            SettledOffsetShare = pair ? 0f : 0.5f,
+        };
+        var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+        var values = (Environment.GetEnvironmentVariable("PAIR_CONCS") ?? "0,0.2,0.4,0.5,0.6,0.7,0.8").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+        foreach (var c in values)
+        {
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(Environment.GetEnvironmentVariable("PAIR_CROUCH") == "1" ? GuardPosture.Crouched : null), _ => new StandGuard()));
+            var cpu = game.Cpu;
+            var minHeight = 9f;
+            var downAt = float.NaN;
+            var tone = 1f;
+            for (var i = 0; i < 240 * 9; i++)
+            {
+                if (i >= 240 * 3)
+                {
+                    cpu.Concussion = c;
+                }
+
+                game.Step(default, 1f / 240f);
+                if (Environment.GetEnvironmentVariable("PAIR_TRACE") == "1" && i % 24 == 0 && i >= 240 * 3 && i < 240 * 6)
+                {
+                    var lim = cpu.GetLegTorqueLimits(0);
+                    TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  t {(i + 1) / 240f:F2} h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F3} scale {cpu.ControlScale:F3} kneeLimit {lim.Knee:F1} hipLimit {lim.Hip:F1} {cpu.State}"));
+                }
+
+                if (i >= 240 * 3)
+                {
+                    minHeight = MathF.Min(minHeight, cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight);
+                    tone = cpu.Tone;
+                }
+
+                if (float.IsNaN(downAt) && cpu.State != FighterState.Standing)
+                {
+                    downAt = (i + 1) / 240f;
+                }
+            }
+
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {(pair ? "pair" : "joint")} | conc {c:F2} | tone {tone:F2} | h end {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} min {minHeight:F2} | state {cpu.State} | not-standing at {downAt:F1} |"));
+        }
+    }
+
+    /// <summary>脚の部位の肉（筋肉の組織）を、決まった並びで割合 <paramref name="fraction"/> だけ削る（残りが一様に近い）。</summary>
+    internal static void ErodeFlesh(Fighter fighter, int body, float fraction)
+    {
+        var grid = fighter.Voxels!.PartOf(body)!.Body.Grid;
+        var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            var material = grid.MaterialAt(i);
+            if (material == 0 || grid.Palette[material].Tissue != Aigis.Foundation.Voxels.VoxelTissue.Flesh)
+            {
+                continue;
+            }
+
+            var hash = (uint)(i * 2654435761u) / (float)uint.MaxValue;
+            if (hash < fraction)
+            {
+                grid.Break(i, removed);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 片脚の肉を削り（PAIR_ERODES = "0,0.2,..."、足 PAIR_FOOT 既定 0 の腿とすね）、3 秒に体重をその足へ 100% 寄せて 10 秒（PAIR_SHIFTSECONDS）。
+    /// 立っていた秒、その脚の股・膝の上限、脚の状態（残った筋の強さ）を 1 行ずつ。
+    /// </summary>
+    [TestMethod]
+    public void Stack_Erode()
+    {
+        var pair = Env("PAIR_DRIVE", 1f) > 0.5f;
+        var foot = (int)Env("PAIR_FOOT", 0f);
+        var layer = new LocomotionTuning
+        {
+            Components = true,
+            FootDrive = pair ? FootDriveKind.Pair : FootDriveKind.Joint,
+            SilenceLegServos = !pair,
+            LegSelfWeight = pair ? 1f : 0f,
+            FootFlatStiffness = 0.1f,
+            FootCopMarginRatio = pair ? 0f : 0.1f,
+            CaptureRate = pair ? 8f : 4f,
+            SettledOffsetShare = pair ? 0f : 0.5f,
+        };
+        var tuning = pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+        var values = (Environment.GetEnvironmentVariable("PAIR_ERODES") ?? "0,0.2,0.4,0.6,0.8").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+        var seconds = Env("PAIR_SHIFTSECONDS", 10f);
+        foreach (var p in values)
+        {
+            using var game = new BoxingGame(tuning, 1, new BoxingCorners("stand", _ => new StandGuard(Environment.GetEnvironmentVariable("PAIR_CROUCH") == "1" ? GuardPosture.Crouched : null), _ => new StandGuard()));
+            var cpu = game.Cpu;
+            var chain = cpu.GetLegChain(foot);
+            ErodeFlesh(cpu, chain.Thigh, p);
+            ErodeFlesh(cpu, chain.Shin, p);
+            var condition = cpu.LegCondition(chain.Thigh == cpu.Parts.LeftThigh);
+            var downAt = float.NaN;
+            var minHeight = 9f;
+            for (var i = 0; i < (int)(240 * (3 + seconds)); i++)
+            {
+                var t = (i + 1) / 240f;
+                cpu.LocomotionGoal = new LocomotionGoal(t > 3f ? (foot == 0 ? 0f : 1f) : null);
+                game.Step(default, 1f / 240f);
+                minHeight = MathF.Min(minHeight, cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight);
+                if (float.IsNaN(downAt) && (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f))
+                {
+                    downAt = t;
+                }
+            }
+
+            var lim = cpu.GetLegTorqueLimits(foot);
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {(pair ? "pair" : "joint")} | erode {p:F2} | leg condition {condition:F2} strength {cpu.LegStrength(chain.Thigh == cpu.Parts.LeftThigh):F2} | knee limit {lim.Knee:F1} hip {lim.Hip:F1} | down at {downAt:F1} | min h {minHeight:F2} | end h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} |"));
         }
     }
 }

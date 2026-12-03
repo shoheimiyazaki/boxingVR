@@ -238,13 +238,14 @@ public sealed partial class Fighter
     }
 
     /// <summary>
-    /// 脚 <paramref name="foot"/> の関節ごとのトルクの上限（<c>HipMaxTorque</c> などの値 × <c>TorqueScale</c> × 脚の強さ × 活力、<see cref="ApplyLegGravityTorque"/> と同じ式）。
+    /// 脚 <paramref name="foot"/> の関節ごとのトルクの上限（<c>HipMaxTorque</c> などの値 × <c>TorqueScale</c> × 脚の強さ × 活力、<see cref="ApplyLegGravityTorque"/> と同じ式）に、体の張り・疲れなどの駆動の強さ（<see cref="ControlScale"/>、内蔵サーボの上限と同じ値）を掛ける:
+    /// 張りが抜けると出せる力が連続に落ち、対の道（<c>FootDriveKind.Pair</c>）では支えられる床の力が落ちて膝が折れ、崩れる。ControlScale が 1（無傷で張りが満ちた体）ではこの掛け算は何も変えない。
     /// 足首の内返し・外返しは底屈の上限の <see cref="FighterTuning.AnkleRollTorqueRatio"/> 倍、つま先は <c>ToeMaxTorque</c>。
     /// </summary>
     internal LegTorqueLimits GetLegTorqueLimits(int foot)
     {
         var leg = LegAt(foot);
-        var strength = _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg));
+        var strength = ControlScale * _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg));
         var ankle = _tuning.AnkleMaxTorque * strength;
         return new LegTorqueLimits(foot, _tuning.HipMaxTorque * strength, _tuning.KneeMaxTorque * strength, ankle, _tuning.AnkleRollTorqueRatio * ankle, _tuning.ToeMaxTorque * strength);
     }
