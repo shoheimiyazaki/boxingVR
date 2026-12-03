@@ -540,3 +540,28 @@ balance の前後（`--scene stand --tuning SupportPairStand --seconds 8`、区�
 - 手が床をかすめる場面は作れていない（構えの手は床に届かない）。測りの上では、足の裏以外はどの部位でも一歩だけの接触の衝撃が 0.3 を超えれば倒れとして数える（時間のならしは入れていない）。
 - 動画 `standtone`（`--stage balance`）: 膝が折れて座り込む瞬間（約 5.0 秒）に状態が Down になる（HUD の「足以外が持つ体重」）。コマ表で確認。
 - DEBT「ダウンの判定」: 対の道のプリセットについては直ったと書き換えた。既定の試合は時間の規則のまま。
+
+## ゲームに入れられるかの確かめ（2026-12-04、統括の依頼。`SupportPairFight`）
+
+### 取り込み
+- 層の枝 `worktree-torque-stand-spike`（N 本化 `6a13516e`・B5a の wip を含む先頭 `25b45573`）と、帳簿の枝 `claude/balance-stage`（`25f27cff`）を、この枝へマージした（衝突なし）。
+- マージ後に `ReplayTests`・`SupportPairTests`・`ComponentStandTests`・`MultiLegStandTests`・`BalanceLedgerTests`・`BalanceDiagnosticsTests` を回した: 63 件すべて合格（頑健な表の対の行を見る `SupportPairTests`・`ComponentStandTests` は変わらず通る）。
+
+### 決定性
+- `ReplayTests.SupportPairFight_BotVersusBot_ReplaysMatch` を足した（swarmer 対 boxer、12 秒、チェックサム 12 個以上がすべて一致。見出しの `Locomotion`・`DownBearingShare` が往復することも見る）。合格。
+- `perf` の「計測を切った同じ試合の最終チェックサム」も、`fistpair` で 3 種すべて一致した（計測が結果に響かない）。
+
+### 速さ（tower32、Release、`perf --scene fist|fistpair --seconds 40`、種 1〜3。表 `docs/perf/pair_fight_2026-12-04.md`・`pair_fight_slots_2026-12-04.md`）
+`fistpair` = `fist`（champion 対 swarmer）と同じ組・同じ種で、体の物理だけ `SupportPairFight`。1 フレーム = 4 歩 × 2 体 = 8 体・歩。
+
+| | fist | fistpair（両方が立っている種 2） | fistpair（途中で倒れる種 1・3 の平均） |
+|---|---|---|---|
+| 物理 1 フレーム [ms] 平均 | 3.5〜3.7 | 4.5 | 3.3〜3.4 |
+| `FighterStanding` [ms/フレーム] | 0.34 | 3.26 | 1.3〜2.0 |
+| 追加 [ms/体・歩] | — | **+0.36** | 立っている間はこの値（倒れている間は 0） |
+
+- **目標 0.3 ms/体・歩に対し、立っている間は +0.36 ms で 20 % 超過**（tower32 の値。この PC では +0.22）。1 フレームの物理は 4.5 ms で、16.7 ms の予算の 27 %。素手の試合は拳の当たり（`Weapons`）が減るぶん、全体は fist と同じ程度になる。
+- 内訳（`Locomotion` の枠 3.0 ms/フレーム。この PC で一時的に枠を入れて測った割合）: **`StanceSplit.Distribute`（2 足の全点への 1 回目の非負最小二乗）が約 60 %**、足ごとの駆動（`PairFootDrive`）が約 25 %（うち床の力の配り `PairSolve` 0.75 ms・肢の上限の行の組み立て 0.02 ms）、状態の測り・歩の更新・体幹は数 %。ダウンの測り（`DownBearing`）は 0.04 ms/フレーム（体・歩あたり 0.005 ms）で無視できる。
+- 重い 1 %（立っている間）は 3.6〜3.7 ms/フレーム（0.45 ms/体・歩）。ばらつきは小さい。
+- **最適化は入れていない**: 重い所の大半は層の部品（`StanceSplit`＝層のセッションの持ち物）の 64 変数の倍精度の有効集合法で、すでに作業領域の使い回し・1 行ずつのコレスキー・`AggressiveOptimization` を使っている。結果をビット単位で変えずに速くする余地は、確保（`[.. _points]` など）の削減ぐらいで、全体の 1 % に満たない。大きく縮めるには、点の数を減らす（足裏の点を凸包の頂点だけに）・1 歩前の答えを初期値にする、といった結果が変わる手が要る（統括・層の判断）。
+- 道具: `perf --scene fistpair`、`StepProfile` の枠 `Locomotion`・`PairLimbRows`・`PairSolve`・`DownBearing`（計測だけ）。
