@@ -185,6 +185,10 @@ public static partial class HumanoidRagdoll
     /// its anchors where <see cref="JointAnchors"/> (the default <see cref="Overlap"/>) puts them; the
     /// caller reads them off the joint it built (<see cref="PhysicsWorld.GetJointAnchors"/>) instead and
     /// passes them here. Same constraints, limits and motor as <see cref="AttachJoint"/>.
+    /// <para>The ankle keeps its own built-in springs (ball 10.72 Hz, limits 4.77 / 7.15 Hz) and ignores <paramref name="frequency"/>
+    /// unless <paramref name="ankleBallHz"/> / <paramref name="ankleLimitHz"/> are given (&gt; 0) -- the same pair <see cref="Build"/>'s
+    /// <c>legHz</c> / <c>ankleLimitHz</c> set on a whole ragdoll (2026-12-04, Mini Ring's simplified walker). 0 keeps the built-in values,
+    /// so every earlier caller builds the same ankle.</para>
     /// </summary>
     public static JointGroup AttachJointAt(
         PhysicsWorld world,
@@ -194,9 +198,16 @@ public static partial class HumanoidRagdoll
         Vector3 parentLocal,
         Vector3 childLocal,
         float jointMotorScale = 1f,
-        float frequency = DefaultHingeHz)
+        float frequency = DefaultHingeHz,
+        float ankleBallHz = 0f,
+        float ankleLimitHz = 0f)
     {
         ArgumentNullException.ThrowIfNull(world);
+        if (ankleBallHz < 0f || !float.IsFinite(ankleBallHz) || ankleLimitHz < 0f || !float.IsFinite(ankleLimitHz))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ankleBallHz), "Ankle spring frequencies must be finite and not negative; 0 keeps the built-in values.");
+        }
+
         if (!(frequency > 0f) || !float.IsFinite(frequency))
         {
             throw new ArgumentOutOfRangeException(nameof(frequency), frequency, "Joint spring frequency must be positive and finite.");
@@ -244,7 +255,7 @@ public static partial class HumanoidRagdoll
                 world, joint, bodyA, bodyB, localA, localB,
                 Vector3.UnitX, XAxisTwistBasis, Radians(-10f), Radians(140f), jointMotorScale, frequency),
             RagdollJoint.LeftAnkle or RagdollJoint.RightAnkle => AnkleGroup(
-                world, joint, bodyA, bodyB, localA, localB, jointMotorScale),
+                world, joint, bodyA, bodyB, localA, localB, jointMotorScale, ankleBallHz, ankleLimitHz),
             _ => throw new ArgumentOutOfRangeException(nameof(joint), joint, "Unknown ragdoll joint."),
         };
 
@@ -284,12 +295,12 @@ public static partial class HumanoidRagdoll
     /// <summary>The local-anchor twin of <see cref="AnkleJoint"/>, including its own softer
     /// frequencies and its reduced motor force.</summary>
     private static JointGroup AnkleGroup(
-        PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 localA, Vector3 localB, float motorScale)
+        PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 localA, Vector3 localB, float motorScale, float ballHz = 0f, float limitHz = 0f)
     {
         var deg = MathF.PI / 180f;
-        var ball = world.AddBallSocket(bodyA, bodyB, localA, localB, frequency: 10.72f, dampingRatio: 1f);
-        var swing = world.AddSwingLimit(bodyA, bodyB, Vector3.UnitY, Vector3.UnitY, 40f * deg, frequency: 4.767f, dampingRatio: 1f);
-        var twist = world.AddTwistLimit(bodyA, bodyB, YAxisTwistBasis, YAxisTwistBasis, -12f * deg, 12f * deg, frequency: 7.150f, dampingRatio: 1f);
+        var ball = world.AddBallSocket(bodyA, bodyB, localA, localB, frequency: ballHz > 0f ? ballHz : 10.72f, dampingRatio: 1f);
+        var swing = world.AddSwingLimit(bodyA, bodyB, Vector3.UnitY, Vector3.UnitY, 40f * deg, frequency: limitHz > 0f ? limitHz : 4.767f, dampingRatio: 1f);
+        var twist = world.AddTwistLimit(bodyA, bodyB, YAxisTwistBasis, YAxisTwistBasis, -12f * deg, 12f * deg, frequency: limitHz > 0f ? limitHz : 7.150f, dampingRatio: 1f);
         var motor = world.AddAngularMotor(bodyA, bodyB, maximumForce: AnkleJointMotorForce * motorScale, softness: 0.03357f);
         return new JointGroup(joint, bodyA, bodyB, ball, swing, [ball, swing, twist, motor], false);
     }

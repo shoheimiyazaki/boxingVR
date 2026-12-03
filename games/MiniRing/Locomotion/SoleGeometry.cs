@@ -204,6 +204,49 @@ public static class SoleGeometry
     }
 
     /// <summary>
+    /// 点 <paramref name="p"/> を向き <paramref name="direction"/> の直線に沿ってだけ動かして凸多角形（反時計回り、<see cref="ConvexHull"/> の形）の中へ入れた点
+    /// （動かす量が最も小さい点）。直線が多角形を通らなければ <see cref="NearestInside"/>。圧力中心の 2 つの成分に優先を付けるとき（左右を保ち、前後だけを諦める）に使う。
+    /// </summary>
+    public static Vector2 ClampAlong(Vector2 p, Vector2 direction, ReadOnlySpan<Vector2> polygon)
+    {
+        if (polygon.Length < 3 || Area(polygon) <= 1e-12f || direction.LengthSquared() < 1e-18f)
+        {
+            return NearestInside(p, polygon);
+        }
+
+        var low = float.NegativeInfinity;
+        var high = float.PositiveInfinity;
+        for (var i = 0; i < polygon.Length; i++)
+        {
+            var a = polygon[i];
+            var edge = polygon[(i + 1) % polygon.Length] - a;
+            var offset = (edge.X * (p.Y - a.Y)) - (edge.Y * (p.X - a.X));
+            var rate = (edge.X * direction.Y) - (edge.Y * direction.X);
+            if (MathF.Abs(rate) < 1e-12f)
+            {
+                if (offset < -1e-9f)
+                {
+                    return NearestInside(p, polygon);
+                }
+
+                continue;
+            }
+
+            var t = -offset / rate;
+            if (rate > 0f)
+            {
+                low = MathF.Max(low, t);
+            }
+            else
+            {
+                high = MathF.Min(high, t);
+            }
+        }
+
+        return low <= high ? p + (direction * Math.Clamp(0f, low, high)) : NearestInside(p, polygon);
+    }
+
+    /// <summary>
     /// 点 <paramref name="p"/> に最も近い、凸多角形（点・線分を含む）の中の点。内側ならそのまま（圧力中心を押せる範囲へ射影する。§3.4 の 2）。
     /// </summary>
     public static Vector2 NearestInside(Vector2 p, ReadOnlySpan<Vector2> polygon)

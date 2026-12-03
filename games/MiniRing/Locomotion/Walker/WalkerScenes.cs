@@ -1,0 +1,84 @@
+namespace MiniRing.Locomotion.Walker;
+
+/// <summary>
+/// 歩行の制御の確かめの場面（計画書 §6 の段階 1〜4）。試験と記録の道具（Arena の <c>walker</c>）が同じ入力を使う。入力は「前進 / 停止」だけで、
+/// その時の場（<see cref="WalkerSim"/>）を見て決めてよい（「1 歩着いたら離す」「振り出しの途中で離す」）。
+/// </summary>
+public static class WalkerScenes
+{
+    /// <summary>場面の名前の一覧。</summary>
+    public static IReadOnlyList<string> Names { get; } = ["stand", "step", "walk", "startstop"];
+
+    /// <summary>
+    /// 場面 <paramref name="name"/> の長さ [s] と入力。
+    /// <list type="bullet">
+    /// <item>stand: 入力なしで 3 秒（段階 1）。</item>
+    /// <item>step: 1 秒立ってから前進を入れ、最初の着地（左足）を見たら離す。4 秒（段階 2）。</item>
+    /// <item>walk: 1 秒立ってから 7 秒前進を入れ、離して 3 秒（段階 3: 10 歩以上の交互）。</item>
+    /// <item>startstop: 前進と停止を 3 回: 立って止まっている間に離す・振り出しの途中で離す・両脚支持の間に離す（段階 4）。</item>
+    /// </list>
+    /// </summary>
+    public static (float Seconds, Func<WalkerSim, bool> Forward) Get(string name) => name switch
+    {
+        "stand" => (3f, _ => false),
+        "step" => (4f, sim => sim.Time >= 1f && sim.Controller.Steps == 0),
+        "walk" => (11f, sim => sim.Time >= 1f && sim.Time < 8f),
+        "startstop" => (14f, StartStop()),
+        _ => throw new ArgumentException($"場面は {string.Join(" / ", Names)} のどれか: {name}", nameof(name)),
+    };
+
+    /// <summary>
+    /// 前進と停止の 3 回（段階 4）。1 回目: 1 秒から 2 歩、止まっている（Stopped）のを見てから次へ。2 回目: 振り出しの途中で離す。3 回目: 両脚支持の間に離す。
+    /// どの回も、止まって（Stopped）0.5 秒たってから次の前進を入れる。
+    /// </summary>
+    private static Func<WalkerSim, bool> StartStop()
+    {
+        var round = 0;
+        var startSteps = 0;
+        var pressed = false;
+        var stoppedSince = 0f;
+        return sim =>
+        {
+            var c = sim.Controller;
+            if (round >= 3)
+            {
+                return false;
+            }
+
+            if (!pressed)
+            {
+                if (c.State != WalkState.Stopped)
+                {
+                    stoppedSince = sim.Time;
+                    return false;
+                }
+
+                if (sim.Time < 1f || sim.Time - stoppedSince < 0.5f)
+                {
+                    return false;
+                }
+
+                pressed = true;
+                startSteps = c.Steps;
+                return true;
+            }
+
+            var taken = c.Steps - startSteps;
+            var release = round switch
+            {
+                0 => taken >= 2 && c.State == WalkState.DoubleSupport, // 2 歩の後の両脚支持（ふつうの止め）
+                1 => taken >= 1 && c.State == WalkState.Swing, // 振り出しの途中
+                _ => taken >= 2 && c.State == WalkState.DoubleSupport && c.Elapsed < 0.03f, // 着地の直後の両脚支持
+            };
+            if (release)
+            {
+                pressed = false;
+                stoppedSince = sim.Time;
+                round++;
+                return false;
+            }
+
+            return true;
+        };
+    }
+}
