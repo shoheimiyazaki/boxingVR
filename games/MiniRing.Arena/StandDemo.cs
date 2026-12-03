@@ -20,7 +20,7 @@ internal static class StandDemo
     /// 部品を積んだ立つ制御（<see cref="MiniRing.Locomotion.StandController"/>）の場面の筋書き: 胸への押し（体の向きを基準に、前 <paramref name="Forward"/>・左 <paramref name="Left"/> [m/s]。0 なら押さない）を
     /// <see cref="StackPushAt"/> 秒に 1 回、<paramref name="Shift"/> が真なら体重の置き場を <see cref="StackShiftAt"/> 秒から片足（0.1）へ。
     /// </summary>
-    internal sealed record StackScript(float Forward, float Left, bool Shift = false, string? Label = null);
+    internal sealed record StackScript(float Forward, float Left, bool Shift = false, string? Label = null, bool TotalMass = false);
 
     private const float StackPushAt = 3f;
     private const float StackShiftAt = 3f;
@@ -185,7 +185,9 @@ internal static class StandDemo
                 {
                     if (!pushed && t >= StackPushAt && (stack.Forward != 0f || stack.Left != 0f))
                     {
-                        game.World.ApplyLinearImpulse(cpu.Parts.Chest, ((forward * stack.Forward) + (leftDirection * stack.Left)) * game.World.GetMass(cpu.Parts.Chest)); // 胸の速さの変化 [m/s]（試験の押しと同じ。全身の質量を掛けると約 5 倍強い）
+                        // 既定は胸の速さの変化 [m/s]（旧い試験の押しと同じ。全身の質量を掛けると約 5 倍強い）。TotalMass は全身の質量 × 速さ = 重心の速さの変化（対の道の試験・standpair の押しと同じ）。
+                        var pushMass = stack.TotalMass ? cpu.TotalMass : game.World.GetMass(cpu.Parts.Chest);
+                        game.World.ApplyLinearImpulse(cpu.Parts.Chest, ((forward * stack.Forward) + (leftDirection * stack.Left)) * pushMass);
                         pushed = true;
                     }
 
@@ -245,6 +247,31 @@ internal static class StandDemo
             new("部品を積んだ制御: 体重を片足へ（置き場 0.1）", With(stack), 9f, false, Stack: new StackScript(0f, 0f, Shift: true)),
             new("旧い一枚岩の層: 後ろへ 0.8 m/s の押し（比べ）", FighterTuning.LocomotionStand, 7f, false, Stack: new StackScript(-0.8f, 0f, Label: "後ろへ 0.8 m/s の押し")),
         ];
+    }
+
+    /// <summary>
+    /// 足の駆動の見比べ（<c>standcompare</c>、docs/plans/SUPPORT_PAIR_PLAN.md B2）: 部品を積んだ制御（足首の戦略、踏み出し無し）で、足の駆動だけを関節の道と対の道に変えて、同じ押しを順に。
+    /// 押しは重心の速さの変化 [m/s]（全身の質量 × 速さ）。各道の設定は測って選んだもの（試験の Stack_PairDriveHoldsPushesTheJointDriveCannot と同じ）。
+    /// </summary>
+    public static IReadOnlyList<Scene> CompareScenes()
+    {
+        var joint = new MiniRing.Locomotion.LocomotionTuning { Components = true, FootDrive = MiniRing.Locomotion.FootDriveKind.Joint, SilenceLegServos = true, LegSelfWeight = 0f, FootFlatStiffness = 0.1f, FootCopMarginRatio = 0.1f, CaptureRate = 4f, SettledOffsetShare = 0.5f };
+        var pair = joint with { FootDrive = MiniRing.Locomotion.FootDriveKind.Pair, SilenceLegServos = false, LegSelfWeight = 1f, FootCopMarginRatio = 0f, CaptureRate = 8f, SettledOffsetShare = 0f };
+        var jointTuning = FighterTuning.LocomotionStand with { Locomotion = joint };
+        var pairTuning = FighterTuning.SupportPairStand with { Locomotion = pair };
+        var scenes = new List<Scene>();
+        foreach (var (kind, tuning) in new[] { ("関節の道", jointTuning), ("対の道", pairTuning) })
+        {
+            foreach (var (name, forward, left) in new[] { ("後ろ", -0.3f, 0f), ("横（左）", 0f, 0.3f), ("前", 0.3f, 0f) })
+            {
+                var label = string.Create(CultureInfo.InvariantCulture, $"{kind}: {name}へ 重心 Δv {Math.Abs(forward + left):F1} m/s");
+                scenes.Add(new Scene(label, tuning, 6f, false, Stack: new StackScript(forward, left, Label: label, TotalMass: true)));
+            }
+
+            scenes.Add(new Scene($"{kind}: 体重を片足へ 100%", tuning, 8f, false, Stack: new StackScript(0f, 0f, Shift: true, Label: $"{kind}: 体重を片足へ 100%")));
+        }
+
+        return scenes;
     }
 
     /// <summary>フットワークの場面を撮っている間は真、カメラが青の動きに付いて横から（相手との線に直角に）寄る。</summary>
