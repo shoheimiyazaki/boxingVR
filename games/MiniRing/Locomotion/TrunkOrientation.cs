@@ -60,23 +60,6 @@ internal sealed class TrunkOrientation
     }
 
     /// <summary>
-    /// 遊脚の加速の反作用（前向きの項）: 遊脚の重さ（腿・すね・足）× 足首の加速 の力は、股で骨盤へ逆向きに掛かる。その重心まわりのモーメント r × (−m a) を、
-    /// <see cref="LocomotionTuning.TrunkSwingReaction"/> 倍だけ打ち消す床のモーメント（= r × m a の倍）を返す（傾きの誤差を待たない）。遊脚でなければ 0。
-    /// </summary>
-    internal Vector3 SwingReactionMoment(Fighter fighter, Vector3 com, int swingFoot, SwingTarget? target)
-    {
-        if (_tuning.TrunkSwingReaction <= 0f || swingFoot < 0 || target is not { } t)
-        {
-            return Vector3.Zero;
-        }
-
-        var chain = fighter.GetLegChain(swingFoot);
-        var world = fighter.World;
-        var mass = world.GetMass(chain.Thigh) + world.GetMass(chain.Shin) + world.GetMass(chain.Heel) + world.GetMass(chain.Toe);
-        return _tuning.TrunkSwingReaction * Vector3.Cross(chain.Hip - com, mass * t.Acceleration);
-    }
-
-    /// <summary>
     /// 重心まわりの床のモーメント（ワールド）を出す。<paramref name="com"/> は重心、<paramref name="angularMomentum"/> は重心まわりの全身の角運動量。
     /// 目標を取っていないとき（落ち着く前）は 0。
     /// </summary>

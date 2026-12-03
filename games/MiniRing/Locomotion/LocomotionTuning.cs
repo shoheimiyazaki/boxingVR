@@ -293,12 +293,6 @@ public sealed record LocomotionTuning
     /// <summary>骨盤の傾きを戻す床のモーメントの減衰比（速さは重心まわりの全身の角運動量で取る）。</summary>
     public float TrunkDampingRatio { get; init; } = 1f;
 
-    /// <summary>
-    /// 遊脚の加速の反作用を打ち消す、前向きの床のモーメントの係数（0 で無し。<see cref="TrunkOrientation.SwingReactionMoment"/>）。遊脚の重さ × 足首の加速 の力が股へ逆向きに掛かる、その重心まわりのモーメントを、
-    /// この倍だけ逆向きに床のモーメントへ足す。傾きの誤差を待たずに（フィードバックの前に）入れる。
-    /// </summary>
-    public float TrunkSwingReaction { get; init; }
-
     /// <summary>骨盤の向きの PD の減衰の時間 [秒]（減衰 = 剛さ × この時間 × 角速度）。</summary>
     public float TrunkDampingTime { get; init; } = 0.07f;
 

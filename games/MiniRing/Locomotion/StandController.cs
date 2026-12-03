@@ -194,7 +194,7 @@ internal sealed class StandController
             // 元の指令を保つ（goal with { WeightShift = shift }）と、歩きは 4 方向とも倒れた（B5a の着地の置きずれはこの減衰を前提に調整されている。LOWER_BODY_COMPONENTS_PLAN §5.6）。
             var effective = step.WeightShift is { } shift ? new LocomotionGoal(shift) : goal;
             var wrench = CenterOfMass(state, armed, effective, gravity);
-            var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) + _trunk.SwingReactionMoment(f, state.Com, step.SwingFoot, step.Target) : Vector3.Zero;
+            var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) : Vector3.Zero;
             CommandedMoment = wrench.Torque + extra;
             var split = _split.Distribute(state, wrench.Force, wrench.Torque + extra, f);
             command = split.Feet;
