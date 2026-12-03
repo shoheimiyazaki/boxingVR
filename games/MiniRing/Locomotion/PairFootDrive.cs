@@ -23,7 +23,7 @@ internal sealed class PairFootDrive : IFootDrive
     private readonly List<ContactPoint> _points = new(8);
     private readonly List<SolePoint> _owners = new(8);
     private readonly List<JointLimit> _limits = new(8);
-    private WrenchDistribution _distribution;
+    private WrenchDistribution[] _distributions = [];
     private float _weight;
 
     /// <summary>足ごとの直近の配りの診断（調べ・試験用。体には効かない）。</summary>
@@ -34,7 +34,17 @@ internal sealed class PairFootDrive : IFootDrive
         _tuning = tuning;
         _weight = weight;
         _swing = new JointFootDrive(tuning, weight);
-        _distribution = new WrenchDistribution(weight, tuning.WrenchEpsilon);
+    }
+
+    /// <summary>足ごとの配りの解き手（足ごとに別のインスタンス: 前の歩の答えから始める推定が足ごとに当たる。<see cref="LocomotionTuning.WarmStartDistribution"/>）。</summary>
+    private WrenchDistribution DistributionOf(int foot)
+    {
+        if (foot >= _distributions.Length)
+        {
+            Array.Resize(ref _distributions, foot + 1);
+        }
+
+        return _distributions[foot] ??= new WrenchDistribution(_weight, _tuning.WrenchEpsilon) { WarmStart = _tuning.WarmStartDistribution };
     }
 
     public void CapturePosture(Fighter fighter) => _swing.CapturePosture(fighter);
@@ -43,7 +53,7 @@ internal sealed class PairFootDrive : IFootDrive
     {
         _weight = weight;
         _swing.SetWeight(weight);
-        _distribution = new WrenchDistribution(weight, _tuning.WrenchEpsilon);
+        _distributions = [];
     }
 
     public FootDriveResult Drive(Fighter fighter, int foot, in FootCommand command, SwingTarget? swing, float floorY, float dt)
@@ -109,7 +119,7 @@ internal sealed class PairFootDrive : IFootDrive
             var hit = new bool[_limits.Count];
             var taus = new float[_limits.Count];
             var solveStart = Aigis.Foundation.Voxels.StepProfile.Begin();
-            _distribution.Solve(CollectionsMarshal.AsSpan(_points), new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), CollectionsMarshal.AsSpan(_limits), forces, hit, taus);
+            DistributionOf(foot).Solve(CollectionsMarshal.AsSpan(_points), new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), CollectionsMarshal.AsSpan(_limits), forces, hit, taus);
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.PairSolve, solveStart);
             if ((uint)foot < (uint)Last.Length)
             {

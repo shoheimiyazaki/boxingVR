@@ -104,6 +104,9 @@ public sealed class WrenchDistribution
     private double[] _activeSign = [];
     private bool[] _active = [];
     private double[] _jointAxis = [];  // 3 × nj、正規化した関節の軸
+    private int[] _hint = [];          // 直前の解の受動集合（次の解の推定）
+    private int _hintCount;
+    private int _hintN = -1;
 
     /// <summary>
     /// 作る。
@@ -123,6 +126,13 @@ public sealed class WrenchDistribution
         _regularization = regularization;
         _limitWeight = limitWeight;
     }
+
+    /// <summary>
+    /// true なら、解くたびに、直前の解の受動集合（変数の数が同じとき）から有効集合法を始める。
+    /// 解は一意なので答えは丸めの差しか変わらず、反復が大きく減る（毎歩ほぼ同じ配りを解く立つ制御のため）。ただし結果が前回の呼び出しに依る（同じ順に呼べば同じ。ビット単位の再現は保つ）。
+    /// 既定は false（結果は前回の呼び出しに依らない）。1 つのインスタンスを違う問題（足ごとなど）に使い回すと推定が当たらないので、問題ごとにインスタンスを分ける。
+    /// </summary>
+    public bool WarmStart { get; init; }
 
     /// <summary>確保を伴う手軽な版。上限なしなら <paramref name="limits"/> を省く。</summary>
     public WrenchDistributionResult Solve(ReadOnlySpan<ContactPoint> points, Vector3 about, Wrench target, ReadOnlySpan<JointLimit> limits = default)
@@ -216,7 +226,19 @@ public sealed class WrenchDistribution
                 }
             }
 
-            var outcome = NonNegativeLeastSquares.SolveNormal(ata.AsSpan(0, n * n), atb.AsSpan(0, n), n, x, _nnls);
+            var warm = WarmStart && _hintN == n ? _hint.AsSpan(0, _hintCount) : default;
+            var outcome = NonNegativeLeastSquares.SolveNormal(ata.AsSpan(0, n * n), atb.AsSpan(0, n), n, x, _nnls, warm);
+            if (WarmStart)
+            {
+                if (_hint.Length < n)
+                {
+                    _hint = new int[n];
+                }
+
+                _hintCount = NonNegativeLeastSquares.CopyPassiveSet(_nnls, n, _hint);
+                _hintN = n;
+            }
+
             passes++;
             iterations += outcome.Iterations;
             converged &= outcome.Converged;

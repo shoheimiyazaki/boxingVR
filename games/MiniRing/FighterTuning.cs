@@ -1373,6 +1373,7 @@ public sealed record FighterTuning
             CaptureRate = 8f,
             SettledOffsetShare = 0f,
             StepTriggerDeficit = 0.025f,
+            WarmStartDistribution = true,
         },
         DownBearingShare = 0.3f,
     };

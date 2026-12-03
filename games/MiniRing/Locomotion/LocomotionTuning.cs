@@ -150,6 +150,13 @@ public sealed record LocomotionTuning
     /// </summary>
     public float StepTriggerDeficit { get; init; }
 
+    /// <summary>
+    /// 床の力の配り（立脚の配り <see cref="StanceSplit"/> と、対の道の足ごとの配り <see cref="PairFootDrive"/>）で、前の歩の答えの受動集合から有効集合法を始める
+    /// （<see cref="WrenchDistribution.WarmStart"/>）。毎歩ほぼ同じ配りなので反復が減る。解は一意なので答えは丸めの差しか変わらない。false なら毎回空から（今まで通り）。
+    /// 部品を積んだ制御（Components）だけが読む。
+    /// </summary>
+    public bool WarmStartDistribution { get; init; }
+
     /// <summary>踏み出す足を運ぶ時間 [s]（人の 1 歩の遊脚期 0.3〜0.4 秒）。</summary>
     public float StepSeconds { get; init; } = 0.25f; // 測り（standbench の掃引）: 0.35 秒は後ろ 0.35〜0.43、0.25 秒＋軽い足＋短い外挿は 0.7、0.2 秒は悪化
 

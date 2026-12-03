@@ -100,7 +100,7 @@ public static class NonNegativeLeastSquares
     }
 
     /// <summary>
-    /// 行列 A（m 行 n 列、行優先）と b から解く。正規方程式を作業領域の中で組み立てて <see cref="SolveNormal"/> を呼ぶ。
+    /// 行列 A（m 行 n 列、行優先）と b から解く。正規方程式を作業領域の中で組み立てて <see cref="SolveNormal(ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double}, Workspace)"/> を呼ぶ。
     /// </summary>
     public static Outcome Solve(ReadOnlySpan<double> a, ReadOnlySpan<double> b, int m, int n, Span<double> x, Workspace workspace)
     {
@@ -157,6 +157,21 @@ public static class NonNegativeLeastSquares
     /// <param name="workspace">作業領域。</param>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public static Outcome SolveNormal(ReadOnlySpan<double> ata, ReadOnlySpan<double> atb, int n, Span<double> x, Workspace workspace)
+        => SolveNormal(ata, atb, n, x, workspace, default);
+
+    /// <summary>
+    /// <see cref="SolveNormal(ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double}, Workspace)"/> に、受動集合の初めの推定 <paramref name="warm"/>（変数の番号。昇順）を渡す版。
+    /// 推定の集合で最小二乗を解き、全部が正（実行可能）なら、そこから Lawson–Hanson を続ける（勾配が許容以下なら 1 回の勾配の計算で終わる）。
+    /// 1 つでも 0 以下なら推定を捨てて、空の受動集合から始める（今までと同じ道）。AᵀA の対角で正則化してあれば解は一意なので、どこから始めても同じ解に着く（丸めの差だけ）。
+    /// </summary>
+    /// <param name="ata">AᵀA（n × n、行優先）。</param>
+    /// <param name="atb">Aᵀb（長さ n）。</param>
+    /// <param name="n">変数の数。</param>
+    /// <param name="x">答えの書き先（長さ n 以上。先頭 n 個を書く。すべて 0 以上）。</param>
+    /// <param name="workspace">作業領域。</param>
+    /// <param name="warm">受動集合の推定（直前の解の受動集合など）。空なら今まで通り。範囲外・重複の番号は読み飛ばす。</param>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    public static Outcome SolveNormal(ReadOnlySpan<double> ata, ReadOnlySpan<double> atb, int n, Span<double> x, Workspace workspace, ReadOnlySpan<int> warm)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         if (n < 0)
@@ -200,6 +215,11 @@ public static class NonNegativeLeastSquares
         var maxIter = IterationFactor * n;
         var iter = 0;
         var converged = false;
+        if (!warm.IsEmpty && TryWarmStart(ata, atb, n, x, workspace, warm))
+        {
+            UpdateGradient(ata, atb, n, x, workspace, w);
+        }
+
         while (iter < maxIter)
         {
             // 勾配が最大の変数（同値なら番号の小さい方）。受動集合の外・一時的に除外されていないものから。
@@ -233,30 +253,96 @@ public static class NonNegativeLeastSquares
                 workspace.Blocked[t] = true;
             }
 
-            // 勾配の更新: 受動集合の外の変数だけ（中の変数の勾配は 0）。x の非 0 は受動集合の中だけなので、その列だけを引く。
-            var order = workspace.Order;
-            var p = workspace.Count;
-            for (var j = 0; j < n; j++)
-            {
-                if (workspace.InP[j])
-                {
-                    w[j] = 0.0;
-                    continue;
-                }
-
-                var sum = atb[j];
-                var row = ata.Slice(j * n, n);
-                for (var q = 0; q < p; q++)
-                {
-                    var k = order[q];
-                    sum -= row[k] * x[k];
-                }
-
-                w[j] = sum;
-            }
+            UpdateGradient(ata, atb, n, x, workspace, w);
         }
 
         return new Outcome(iter, converged);
+    }
+
+    /// <summary>勾配の更新: 受動集合の外の変数だけ（中の変数の勾配は 0）。x の非 0 は受動集合の中だけなので、その列だけを引く。</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void UpdateGradient(ReadOnlySpan<double> ata, ReadOnlySpan<double> atb, int n, Span<double> x, Workspace workspace, double[] w)
+    {
+        var order = workspace.Order;
+        var p = workspace.Count;
+        for (var j = 0; j < n; j++)
+        {
+            if (workspace.InP[j])
+            {
+                w[j] = 0.0;
+                continue;
+            }
+
+            var sum = atb[j];
+            var row = ata.Slice(j * n, n);
+            for (var q = 0; q < p; q++)
+            {
+                var k = order[q];
+                sum -= row[k] * x[k];
+            }
+
+            w[j] = sum;
+        }
+    }
+
+    /// <summary>
+    /// 推定の受動集合を 1 行ずつ分解に足し、その最小二乗解が全部正なら x にして true。そうでなければ何も残さず false（空の受動集合のまま）。
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static bool TryWarmStart(ReadOnlySpan<double> ata, ReadOnlySpan<double> atb, int n, Span<double> x, Workspace ws, ReadOnlySpan<int> warm)
+    {
+        foreach (var j in warm)
+        {
+            if ((uint)j < (uint)n && !ws.InP[j] && AppendRow(ata, n, ws, j))
+            {
+                ws.InP[j] = true;
+            }
+        }
+
+        var p = ws.Count;
+        var feasible = p > 0;
+        if (feasible)
+        {
+            SolveFactored(atb, n, ws);
+            for (var i = 0; i < p; i++)
+            {
+                if (!(ws.S[i] > 0.0))
+                {
+                    feasible = false;
+                    break;
+                }
+            }
+        }
+
+        if (!feasible)
+        {
+            Array.Clear(ws.InP, 0, n);
+            ws.Count = 0;
+            return false;
+        }
+
+        for (var i = 0; i < p; i++)
+        {
+            x[ws.Order[i]] = ws.S[i];
+        }
+
+        return true;
+    }
+
+    /// <summary>直前の <see cref="SolveNormal(ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double}, Workspace)"/> の受動集合（x &gt; 0 の変数の番号）を昇順で <paramref name="into"/> に入れ、個数を返す。次の解の推定に使う。</summary>
+    public static int CopyPassiveSet(Workspace workspace, int n, Span<int> into)
+    {
+        ArgumentNullException.ThrowIfNull(workspace);
+        var count = 0;
+        for (var j = 0; j < n && count < into.Length; j++)
+        {
+            if (workspace.InP[j])
+            {
+                into[count++] = j;
+            }
+        }
+
+        return count;
     }
 
     /// <summary>

@@ -39,6 +39,8 @@ internal static class PerfCommand
         Aigis.Physics.Voxels.VoxelContact.ReferencePath = o.Get("reference") is "1" or "true";
         // 2026-12-01: 握った刃が自分の体に当たる判定を切る（`--self 0`。天井の測り用。試合の結果は変わる: docs/PERFORMANCE.md §7）。
         _hitHolder = o.Get("self") is not ("0" or "false");
+        // 2026-12-04: 立つ層の調整値を上書きする（`--set SplitHullVerticesOnly=false`。fistpair・standpair だけが読む。同じビルドで前後を比べる）。
+        _locomotionSet = o.Get("set") is { Length: > 0 } setText ? [.. setText.Split(',', StringSplitOptions.RemoveEmptyEntries)] : [];
 
         // `--trace 種:始め-終わり`（フレーム番号）: その間の毎フレーム、握った武器と持ち主の体の位置関係・自傷・腕の押す力を標準出力へ書く（重いフレームの原因を見る。結果には響かない）。
         (int Seed, int From, int To)? trace = null;
@@ -188,6 +190,10 @@ internal static class PerfCommand
     }
 
     private static bool _hitHolder = true;
+    private static IReadOnlyList<string> _locomotionSet = [];
+
+    /// <summary>対の道の試合の調整値（<see cref="FighterTuning.SupportPairFight"/> の立つ層を <c>--set</c> で上書きしたもの）。</summary>
+    private static FighterTuning PairTuning() => FighterTuning.SupportPairFight with { Locomotion = StandBench.Override(FighterTuning.SupportPairFight.Locomotion!, _locomotionSet) };
 
     /// <summary>
     /// そのフレーム（<see cref="BoxingGame.Step"/> 1 回）に試合で起きたこと: 拳の当たり・武器の当たり・削った接触とセル数・自傷・骨折・切断・
@@ -283,7 +289,9 @@ internal static class PerfCommand
     {
         "fist" => Fist(seed, FighterTuning.Default),
         // 対の道の標準の比べ（2026-12-04）: fist と同じ組・同じ種で、体の物理だけ SupportPairFight（足の裏から床を押す力を体から出す）。
-        "fistpair" => Fist(seed, FighterTuning.SupportPairFight),
+        "fistpair" => Fist(seed, PairTuning()),
+        // 立っているだけの 2 人（StandGuard、均衡の舞台、間 1.1 m）。立つ層の費用だけを同じ場面で比べる（倒れる・打ち合う違いが混ざらない）。
+        "standpair" => new BoxingGame(PairTuning(), seed, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } }),
         "katana" => new BoxingGame(seed: seed, corners: BoxingCorners.Default with
         {
             Player = SwordBot.Basic, Cpu = SwordBot.Basic,
@@ -292,7 +300,7 @@ internal static class PerfCommand
         }),
         "vfc2" => Vfc(seed, ["jin", "konrad"]),
         "royale" => Vfc(seed, RoyaleCommand.DefaultFighters),
-        _ => throw new ArgumentException($"--scene は fist・fistpair・katana・vfc2・royale のどれか（{scene}）"),
+        _ => throw new ArgumentException($"--scene は fist・fistpair・standpair・katana・vfc2・royale のどれか（{scene}）"),
     };
 
     private static BoxingGame Fist(int seed, FighterTuning tuning) => new(tuning, seed, BoxingCorners.Default with
