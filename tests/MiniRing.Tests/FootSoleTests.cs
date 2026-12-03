@@ -15,7 +15,7 @@ public sealed class FootSoleTests
     private const int Heel = 1;
     private const int Toe = 2;
     private static readonly Vector3 Forward = Vector3.UnitZ;
-    private static readonly Vector3 Right = Vector3.UnitX;
+    private static readonly Vector3 Left = Vector3.UnitX;
 
     private static ContactForce At(float x, float z, float load, int body = Heel, int other = -1, Vector3? normal = null, Vector3? tangent = null)
     {
@@ -24,7 +24,7 @@ public sealed class FootSoleTests
     }
 
     private static SoleReading Summarize(params ContactForce[] contacts) =>
-        FootSole.Summarize(contacts, [Heel, Toe], Dt, weight: 700f, Forward, Right);
+        FootSole.Summarize(contacts, [Heel, Toe], Dt, weight: 700f, Forward, Left);
 
     /// <summary>足の箱の四隅（幅 ±0.04、長さ 0〜0.2）に等しい荷重: 圧力中心は真ん中、縁までの余裕は 荷重 × 縁までの距離。</summary>
     [TestMethod]
@@ -37,8 +37,8 @@ public sealed class FootSoleTests
         Assert.AreEqual(0.1f, r.Cop!.Value.Y, 1e-5f);
         Assert.AreEqual(300f * 0.1f, r.Margins.Forward, 1e-2f);
         Assert.AreEqual(300f * 0.1f, r.Margins.Backward, 1e-2f);
-        Assert.AreEqual(300f * 0.04f, r.Margins.Right, 1e-2f);
         Assert.AreEqual(300f * 0.04f, r.Margins.Left, 1e-2f);
+        Assert.AreEqual(300f * 0.04f, r.Margins.Right, 1e-2f);
         Assert.AreEqual(4, r.LoadedContacts);
     }
 
@@ -63,8 +63,20 @@ public sealed class FootSoleTests
         Assert.AreEqual(0f, r.Cop!.Value.X, 1e-5f);
         Assert.AreEqual(0f, r.Margins.Forward, 1e-6f);
         Assert.AreEqual(0f, r.Margins.Backward, 1e-6f);
-        Assert.AreEqual(200f * 0.04f, r.Margins.Right, 1e-2f);
         Assert.AreEqual(200f * 0.04f, r.Margins.Left, 1e-2f);
+        Assert.AreEqual(200f * 0.04f, r.Margins.Right, 1e-2f);
+    }
+
+    /// <summary>世界の座標が大きい（床の上 3 m 先）でも、縁の上の圧力中心から縁に沿う向きの余裕が出る（float の刻みで縁の外と判定されない）。左は 上 × 前（+X）。</summary>
+    [TestMethod]
+    public void FarFromTheOrigin_TheEdgeMarginAlongTheEdgeSurvives()
+    {
+        const float Z0 = 3.2860f;
+        const float X0 = -0.1123f;
+        var r = Summarize(At(X0 - 0.04f, Z0, 100f), At(X0 + 0.04f, Z0, 100f), At(X0, Z0 + 0.2f, 0.4f, Toe));
+        Assert.AreEqual(Z0, r.Cop!.Value.Y, 1e-3f);
+        Assert.IsGreaterThan(0f, r.Margins.Left, "縁（線）に沿う向きは余裕が残る");
+        Assert.IsGreaterThan(0f, r.Margins.Right);
     }
 
     /// <summary>1 点だけで立つ: 余裕は全部 0。圧力中心はその点。</summary>
@@ -73,7 +85,7 @@ public sealed class FootSoleTests
     {
         var r = Summarize(At(0.01f, 0.05f, 200f));
         Assert.AreEqual(0.05f, r.Cop!.Value.Y, 1e-6f);
-        Assert.AreEqual(0f, r.Margins.Forward + r.Margins.Backward + r.Margins.Right + r.Margins.Left, 1e-6f);
+        Assert.AreEqual(0f, r.Margins.Forward + r.Margins.Backward + r.Margins.Left + r.Margins.Right, 1e-6f);
     }
 
     /// <summary>荷重が体重の閾値未満・接触が無い: 圧力中心は無し。足の側面・他の体との接触・つま先とかかと以外の体の接触は数えない。</summary>
@@ -183,12 +195,12 @@ public sealed class FootSoleTests
             Assert.IsNotNull(r.Cop, "体重を受けている足には圧力中心がある");
             Assert.IsGreaterThanOrEqualTo(0f, r.Margins.Forward);
             Assert.IsGreaterThanOrEqualTo(0f, r.Margins.Backward);
-            Assert.IsGreaterThanOrEqualTo(0f, r.Margins.Right);
             Assert.IsGreaterThanOrEqualTo(0f, r.Margins.Left);
+            Assert.IsGreaterThanOrEqualTo(0f, r.Margins.Right);
             Assert.IsGreaterThan(2, r.Patch.Length, "支えは面（点・線ではない）");
             Assert.IsLessThan(15f * MathF.PI / 180f, MathF.Abs(r.ToeFold), "立っているときのつま先の折れは小さい");
             Console.WriteLine(FormattableString.Invariant(
-                $"足裏の測り: 荷重 {r.Load / weight * 100:0}%W 圧力中心 ({r.Cop!.Value.X * 100:0.0},{r.Cop!.Value.Y * 100:0.0}) cm 接触 {r.LoadedContacts} 点 余裕 前 {r.Margins.Forward:0.0} 後 {r.Margins.Backward:0.0} 右 {r.Margins.Right:0.0} 左 {r.Margins.Left:0.0} N·m 摩擦の使用率 {r.TangentialRatio:0.00} 沈み {r.Sink * 1000:0.0} mm かかとの傾き {r.HeelTilt * 180f / MathF.PI:0.0}° つま先の折れ {r.ToeFold * 180f / MathF.PI:0.0}°"));
+                $"足裏の測り: 荷重 {r.Load / weight * 100:0}%W 圧力中心 ({r.Cop!.Value.X * 100:0.0},{r.Cop!.Value.Y * 100:0.0}) cm 接触 {r.LoadedContacts} 点 余裕 前 {r.Margins.Forward:0.0} 後 {r.Margins.Backward:0.0} 左 {r.Margins.Left:0.0} 右 {r.Margins.Right:0.0} N·m 摩擦の使用率 {r.TangentialRatio:0.00} 沈み {r.Sink * 1000:0.0} mm かかとの傾き {r.HeelTilt * 180f / MathF.PI:0.0}° つま先の折れ {r.ToeFold * 180f / MathF.PI:0.0}°"));
         }
     }
 }

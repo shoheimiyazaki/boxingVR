@@ -6,9 +6,9 @@ namespace MiniRing.Locomotion;
 /// <summary>
 /// 圧力中心を、足の前・後ろ・右・左へそれぞれ縁まで動かせる距離 × 荷重 = その向きへ足首のモーメントを足せる余裕 [N·m]。
 /// 人が足裏の圧力の位置を「あとどれだけ傾けても耐えられるか」の感覚として使うものに当たる。0 なら、その向きへ傾けると足が縁を軸に転がる。
-/// 向きは足の向き（かかとの箱の前向きを水平へ落とした向き）で決め、右は 上 × 前（<see cref="FootSole.FootFrame"/>）。
+/// 向きは足の向き（かかとの箱の前向きを水平へ落とした向き）で決め、左は 上 × 前（この体の左 = ローカル +X 側、<see cref="FootSole.FootFrame"/>。コードベースの左右の呼び方に合わせる）。
 /// </summary>
-public readonly record struct SoleMargins(float Forward, float Backward, float Right, float Left)
+public readonly record struct SoleMargins(float Forward, float Backward, float Left, float Right)
 {
     public static SoleMargins None { get; } = new(0f, 0f, 0f, 0f);
 }
@@ -67,9 +67,9 @@ public static class FootSole
     private const float MinNormalY = 0.5f;
 
     /// <summary>
-    /// 足の向き（かかとの箱の前向きを水平へ落とした単位ベクトル）と、右（上 × 前）。前向きが鉛直（足が立った）なら前 = +Z を返す（退化の保険）。
+    /// 足の向き（かかとの箱の前向きを水平へ落とした単位ベクトル）と、左（上 × 前。コードベースでは Cross(UnitY, 前) を体の左と呼ぶ）。前向きが鉛直（足が立った）なら前 = +Z を返す（退化の保険）。
     /// </summary>
-    public static (Vector3 Forward, Vector3 Right) FootFrame(Quaternion heelOrientation)
+    public static (Vector3 Forward, Vector3 Left) FootFrame(Quaternion heelOrientation)
     {
         var forward = Vector3.Transform(Vector3.UnitZ, heelOrientation);
         forward = new Vector3(forward.X, 0f, forward.Z);
@@ -88,10 +88,10 @@ public static class FootSole
         var toe = fighter.ToeId(foot);
         var heelState = world.GetState(heel);
         var toeState = world.GetState(toe);
-        var (forward, right) = FootFrame(heelState.Orientation);
+        var (forward, left) = FootFrame(heelState.Orientation);
 
         var contacts = world.ContactForcesOn([heel, toe]);
-        var reading = Summarize(contacts, [heel, toe], dt, weight, forward, right);
+        var reading = Summarize(contacts, [heel, toe], dt, weight, forward, left);
 
         // 足裏の最も低い点（箱の角）の高さ。
         var points = SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation);
@@ -125,9 +125,9 @@ public static class FootSole
 
     /// <summary>
     /// 接触の一覧（エンジンが解いた接触点・法線・力積）から、力・荷重・圧力中心・支えの多角形・縁までの余裕を出す純粋な関数（試験台なしで試せる）。
-    /// <paramref name="bodies"/> は足の体（かかと・つま先）。<paramref name="forward"/>・<paramref name="right"/> は足の向き（水平、単位）。
+    /// <paramref name="bodies"/> は足の体（かかと・つま先）。<paramref name="forward"/>・<paramref name="left"/> は足の向き（水平、単位）。
     /// </summary>
-    internal static SoleReading Summarize(IReadOnlyList<ContactForce> contacts, ReadOnlySpan<int> bodies, float dt, float weight, Vector3 forward, Vector3 right)
+    internal static SoleReading Summarize(IReadOnlyList<ContactForce> contacts, ReadOnlySpan<int> bodies, float dt, float weight, Vector3 forward, Vector3 left)
     {
         if (!(dt > 0f) || !float.IsFinite(dt))
         {
@@ -138,6 +138,8 @@ public static class FootSole
         var load = 0f;
         var copSum = Vector2.Zero;
         var loaded = new List<Vector2>(contacts.Count);
+        // 世界の座標は数 m まで大きく、float の刻み（2.6 m で 2.4e-7）が縁の判定の許容より粗くなる。最初の荷重のある接触点を原点に、相対で幾何を解き、最後に戻す。
+        Vector2? origin = null;
         foreach (var contact in contacts)
         {
             if (!contact.StaticB || contact.Normal.Y < MinNormalY || !bodies.Contains(contact.A))
@@ -155,8 +157,11 @@ public static class FootSole
             force += impulse / dt;
             var n = normalImpulse / dt;
             load += n;
-            copSum += n * new Vector2(contact.Point.X, contact.Point.Z);
-            loaded.Add(new Vector2(contact.Point.X, contact.Point.Z));
+            var point = new Vector2(contact.Point.X, contact.Point.Z);
+            origin ??= point;
+            var relative = point - origin.Value;
+            copSum += n * relative;
+            loaded.Add(relative);
         }
 
         var tangent = new Vector2(force.X, force.Z).Length();
@@ -168,19 +173,26 @@ public static class FootSole
 
         var patch = SoleGeometry.ConvexHull([.. loaded]);
         var cop = copSum / load;
+        var shift = origin!.Value;
+        var worldPatch = new Vector2[patch.Length];
+        for (var i = 0; i < patch.Length; i++)
+        {
+            worldPatch[i] = patch[i] + shift;
+        }
+
         return new SoleReading
         {
             Force = force,
             Load = load,
-            Cop = cop,
-            Patch = patch,
+            Cop = cop + shift,
+            Patch = worldPatch,
             LoadedContacts = loaded.Count,
             TangentialRatio = ratio,
             Margins = new SoleMargins(
                 load * ReachToEdge(cop, new Vector2(forward.X, forward.Z), patch),
                 load * ReachToEdge(cop, new Vector2(-forward.X, -forward.Z), patch),
-                load * ReachToEdge(cop, new Vector2(right.X, right.Z), patch),
-                load * ReachToEdge(cop, new Vector2(-right.X, -right.Z), patch)),
+                load * ReachToEdge(cop, new Vector2(left.X, left.Z), patch),
+                load * ReachToEdge(cop, new Vector2(-left.X, -left.Z), patch)),
         };
     }
 
