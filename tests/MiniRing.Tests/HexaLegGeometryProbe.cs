@@ -17,7 +17,7 @@ public sealed class HexaLegGeometryProbe
         var galva = CharacterRoster.Get("galva");
         var f = Fighter.Spawn(world, FighterTuning.LocomotionStand with { Build = galva.Build with { ExtraLegPairs = 1 } }, "p", Vector3.Zero, 0f);
         var pelvis = world.GetState(f.Parts.Pelvis);
-        Console.WriteLine($"pelvis y={pelvis.Position.Y:0.000} mass={f.TotalMass:0.0}");
+        Console.WriteLine($"pelvis y={pelvis.Position.Y:0.000} mass={f.TotalMass:0.0} footHalf={f.HalfExtents.Foot} toeHalf={FootGeometry.ToeHalf(f.HalfExtents.Foot, true)} thighHalf={f.HalfExtents.Thigh} shinHalf={f.HalfExtents.Shin}");
         for (var l = 0; l < f.LegCount; l++)
         {
             var c = f.GetLegChain(l);
