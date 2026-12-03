@@ -1346,6 +1346,28 @@ public sealed record FighterTuning
     };
 
     /// <summary>
+    /// 支えの対で立ち、踏み出しも対の道で行う体（docs/plans/SUPPORT_PAIR_PLAN.md B7）: <see cref="SupportPairStand"/> の体に、部品を積んだ層（<c>Components</c>）の対の道と踏み出し（<c>StepTriggerDeficit</c>）を足したもの。
+    /// 外から足す力は 0（立つのも踏み出すのも足裏の力と関節のトルクだけ）。肢の関節の上限は体の強さ（体格 × 残った筋肉 × 張り × 活力）から出る。足の運び（歩き）は層の側が持つ。
+    /// 打ち合い（足を動かさない間合い）の試験・動画用。既定の試合には入らない（既定は <see cref="HybridPunch"/>）。
+    /// 値は SupportPairStand の層（ドライブ・脚サーボ・足の向きの PD・捕捉点の帰還 8 /s・重心の基準）に、踏み出しの引き金 0.025（踏み出しを切ると打ち合いで 6 試合中 6 試合に自分の動きだけで倒れる。入れると 3〜4 試合）。
+    /// </summary>
+    public static FighterTuning SupportPairFight { get; } = SupportPairStand with
+    {
+        Locomotion = new MiniRing.Locomotion.LocomotionTuning
+        {
+            Components = true,
+            FootDrive = MiniRing.Locomotion.FootDriveKind.Pair,
+            SilenceLegServos = false,
+            LegSelfWeight = 1f,
+            FootFlatStiffness = 0.1f,
+            FootCopMarginRatio = 0f,
+            CaptureRate = 8f,
+            SettledOffsetShare = 0f,
+            StepTriggerDeficit = 0.025f,
+        },
+    };
+
+    /// <summary>
     /// 標準の体（2026-11-22、ユーザーの指定で分割胴を制式採用）: 胸と腹に分けた胴（<see cref="SplitTorso"/>）。腰は脚と床の代わりに外から強く回し・運び
     /// （床の反力は <c>LimitToSupport</c> の支えのモデルで別に持つ）、腹・胸・腕は体の中の関節の力（反作用つき）で腰を追う。立つのはホバーの近道。
     /// 出発点はダイナミック版（<see cref="DynamicPunch"/>）に体幹の回旋トルク 360 N·m・意識の戻り 2 倍（体の版 109 で 0.5 倍の 0.0208 へ）・足の受け止め許容 2 倍を重ねた値

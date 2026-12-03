@@ -434,4 +434,64 @@ public sealed class SupportPairTests
         Assert.IsLessThan(0.7f * before, last, "a 40% erosion takes a clear share of the leg's torque");
         Assert.AreEqual(other.Knee, cpu.GetLegTorqueLimits(1).Knee, 1e-3f * other.Knee, "the other leg keeps its strength");
     }
+
+    /// <summary>足を動かさない操作元は、歩く向きと踏み出しの目標だけを 0 にし、手・顔・頭・ひねりはそのまま通す（入力は目標のまま。体の物理は変えない）。</summary>
+    [TestMethod]
+    public void TheStationaryControlOnlyZeroesTheWalkAndTheStep()
+    {
+        var hand = new HandCommand(new Vector3(0.1f, 0.2f, 0.4f), false);
+        var inner = new ExternalControl
+        {
+            Command = new FighterCommand(new Vector3(0.7f, 0f, 0.3f), Vector3.UnitZ, hand, hand, new Vector3(0f, -0.1f, 0.05f), 0.4f, Step: new Vector3(0.2f, 0f, 0.1f)),
+        };
+        var read = new StationaryControl(inner).Read(default(FighterSense), Dt);
+        Assert.AreEqual(Vector3.Zero, read.MoveWorld);
+        Assert.AreEqual(Vector3.Zero, read.Step);
+        Assert.AreEqual(inner.Command.FaceDirection, read.FaceDirection);
+        Assert.AreEqual(inner.Command.Left, read.Left);
+        Assert.AreEqual(inner.Command.HeadOffset, read.HeadOffset);
+        Assert.AreEqual(inner.Command.TwistBias, read.TwistBias);
+    }
+
+    /// <summary>
+    /// 効く打撃（あごを振り抜いて頭をねじる撃力: 意識を全部飛ばす回転の速さの <c>ratio</c> 倍）が入ると、対の道の体は、意識 → 張り → 肢の上限の順に連続に弱り、最後に崩れる。
+    /// 弱い撃力では張りは変わらず立ち、撃力を上げるほど張りの最低が単調に下がる（段差の切り替えでなく、意識に連続につながる）。回転の速さ ω の 2 乗の脳しんとうが全部になる撃力で、立っていられず倒れる。
+    /// 頭への運動量は入れない（意識だけを落とす。実際の拳の運動量は別に体を押す）。
+    /// </summary>
+    [TestMethod]
+    public void AnEffectiveBlowToTheChinLowersTheToneContinuouslyAndTheFightingPairBodyCollapses()
+    {
+        var tones = new List<float>();
+        var collapsed = new List<bool>();
+        foreach (var ratio in new[] { 0.3f, 0.6f, 0.8f, 1.0f })
+        {
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } };
+            using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, corners);
+            var minTone = 1f;
+            var down = false;
+            for (var i = 0; i < 240 * 6; i++)
+            {
+                if (i == 240 * 3)
+                {
+                    MiniRing.Arena.StandDemo.HeadStrike(game, ratio, FighterTuning.SupportPairFight.ConcussionSpin, momentum: false);
+                }
+
+                game.Step(default, Dt);
+                minTone = MathF.Min(minTone, game.Cpu.Tone);
+                down |= game.Cpu.State != FighterState.Standing || game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f;
+            }
+
+            tones.Add(minTone);
+            collapsed.Add(down);
+        }
+
+        Assert.IsGreaterThan(0.95f, tones[0], "a light blow leaves the tone");
+        for (var k = 1; k < tones.Count; k++)
+        {
+            Assert.IsLessThan(tones[k - 1], tones[k], $"the stronger the blow, the lower the lowest tone ({string.Join(", ", tones)})");
+        }
+
+        Assert.IsFalse(collapsed[0] || collapsed[1], "a blow that leaves some tone does not drop the fighter");
+        Assert.IsTrue(collapsed[3], "a blow that takes all of the consciousness drops the fighter: the pair body follows the tone");
+    }
 }

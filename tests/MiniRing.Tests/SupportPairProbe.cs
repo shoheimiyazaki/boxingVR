@@ -725,4 +725,151 @@ public sealed class SupportPairProbe
                 $"| {(pair ? "pair" : "joint")} | erode {p:F2} | leg condition {condition:F2} strength {cpu.LegStrength(chain.Thigh == cpu.Parts.LeftThigh):F2} | knee limit {lim.Knee:F1} hip {lim.Hip:F1} | down at {downAt:F1} | min h {minHeight:F2} | end h {cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} |"));
         }
     }
+
+    /// <summary>
+    /// あごへの撃力の強さの掃引（B7）: 構えて立つ 2 人（足を動かさない）の青へ、3 秒に頭のねじられる速さが意識を全部飛ばす速さの PAIR_RATIOS 倍の撃力（<c>StandDemo.HeadStrike</c> と同じ）を 1 回。
+    /// 撃力の大きさと、意識・張り・倒れるまでの時間・骨盤の高さの最低が連続につながるか（段差が無いか）を見る。PAIR_DRIVE: 1 = 対の道（既定）、0 = 関節の道。PAIR_TORQUEMASS: 頭の力積だけ（意識は変えない）を 0 にして力学だけの影響を見る。
+    /// </summary>
+    [TestMethod]
+    public void Blow_Sweep()
+    {
+        var ratios = (Environment.GetEnvironmentVariable("PAIR_RATIOS") ?? "0.2,0.4,0.6,0.8,1.0").Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        var tuning = Env("PAIR_DRIVE", 1f) == 1f ? FighterTuning.SupportPairFight : FighterTuning.LocomotionStand with { Locomotion = new LocomotionTuning { Components = true, FootCopMarginRatio = 0.1f, StepTriggerDeficit = 0.025f } };
+        foreach (var ratio in ratios)
+        {
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } };
+            using var game = new BoxingGame(tuning, 1, corners);
+            var downAt = float.NaN;
+            var minTone = 1f;
+            var minCons = 1f;
+            var minHeight = 9f;
+            var impulse = 0f;
+            for (var i = 0; i < 240 * 12; i++)
+            {
+                var t = (i + 1) / 240f;
+                if (i == 240 * 3)
+                {
+                    impulse = MiniRing.Arena.StandDemo.HeadStrike(game, ratio, tuning.ConcussionSpin, Environment.GetEnvironmentVariable("PAIR_TWISTONLY") != "1");
+                }
+
+                game.Step(default, 1f / 240f);
+                var cpu = game.Cpu;
+                minTone = MathF.Min(minTone, cpu.Tone);
+                minCons = MathF.Min(minCons, cpu.Consciousness);
+                var h = cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight;
+                minHeight = MathF.Min(minHeight, h);
+                if (float.IsNaN(downAt) && (cpu.State != FighterState.Standing || h < 0.5f))
+                {
+                    downAt = t;
+                }
+            }
+
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"| ratio {ratio:F2} | head impulse {impulse:F1} N·s | concussion {ratio * ratio:F2} | min cons {minCons:F2} tone {minTone:F2} | min pelvis h {minHeight:F2} | down at {downAt:F1} s |"));
+        }
+    }
+
+    /// <summary>
+    /// 打ち合いの調べ（B7 の下準備）: 標準のボット同士（swarmer 対 champion）を、足の運びなし・近い間合い（PAIR_GAP 既定 1.1 m）で PAIR_BOUTSECONDS（既定 60）秒、PAIR_SEEDS（既定 "4"）の種ごとに回し、
+    /// 倒れた（立っている → 立っていない、または骨盤が 0.5 m 未満）瞬間の意識と張りを出す（意識が高いまま倒れたら、打撃で意識が飛んだのでなく釣り合いを失った倒れ）。
+    /// PAIR_DRIVE: 1 = 対の道、0 = 関節の道の積み重ね、2 = 標準の試合の体（HybridPunch、層なし）。PAIR_STEP: 踏み出しの引き金（0 = 切る、既定 0.025）。
+    /// </summary>
+    [TestMethod]
+    public void Bout_Pair()
+    {
+        var mode = (int)Env("PAIR_DRIVE", 1f);
+        var pair = mode == 1;
+        var layer = new LocomotionTuning
+        {
+            Components = true,
+            FootDrive = pair ? FootDriveKind.Pair : FootDriveKind.Joint,
+            SilenceLegServos = !pair,
+            LegSelfWeight = pair ? 1f : 0f,
+            FootFlatStiffness = 0.1f,
+            FootCopMarginRatio = pair ? 0f : 0.1f,
+            CaptureRate = pair ? 8f : 4f,
+            SettledOffsetShare = pair ? 0f : 0.5f,
+            StepTriggerDeficit = Env("PAIR_STEP", 0.025f),
+            HeightForceLimit = Env("PAIR_HFL", 1.05f),
+            HeightReferenceSeconds = Env("PAIR_HREF", 0f),
+        };
+        var tuning = mode == 2 ? FighterTuning.HybridPunch : pair ? FighterTuning.SupportPairStand with { Locomotion = layer } : FighterTuning.LocomotionStand with { Locomotion = layer };
+        var tq = Env("PAIR_TORQUE", 1f);
+        tuning = tuning with { HipMaxTorque = tuning.HipMaxTorque * tq, KneeMaxTorque = tuning.KneeMaxTorque * tq, AnkleMaxTorque = tuning.AnkleMaxTorque * tq };
+        var seconds = (int)Env("PAIR_BOUTSECONDS", 60f);
+        var seeds = (Environment.GetEnvironmentVariable("PAIR_SEEDS") ?? "4").Split(',').Select(int.Parse).ToArray();
+        var name = mode == 2 ? "standard" : pair ? "pair" : "joint";
+        foreach (var seed in seeds)
+        {
+            var stay = Environment.GetEnvironmentVariable("PAIR_STAY") == "1"; // 足を動かさない打ち合い（歩く指令を 0 にする）
+            IFighterControl Make(string bot, int s) => stay ? new StationaryControl(MiniRing.Bots.BotCatalog.Create(bot, s)) : MiniRing.Bots.BotCatalog.Create(bot, s);
+            var corners = new BoxingCorners("bout", s => Make(Environment.GetEnvironmentVariable("PAIR_RED") ?? "swarmer", s), s => Make(Environment.GetEnvironmentVariable("PAIR_BLUE") ?? "champion", s), VoxelGloves: true)
+                with { Ring = RingLayout.BalanceStage with { StartGap = Env("PAIR_GAP", 1.1f) } };
+            using var game = new BoxingGame(tuning, seed, corners);
+            using var ledgerRed = new MiniRing.Diagnostics.BalanceLedger(game, g => g.Player);
+            using var ledgerBlue = new MiniRing.Diagnostics.BalanceLedger(game, g => g.Cpu);
+            double ghost = 0;
+            var n = 0;
+            var wasDown = new bool[2];
+            var falls = new List<string>();
+            var colours = new[] { "red", "blue" };
+            var recentCons = new float[2] { 1f, 1f };
+            var lastHit = new string?[2];
+            var lastHitAt = new float[2] { -9f, -9f };
+            var hitCount = new int[2];
+            var minCons = new float[2] { 1f, 1f };
+            var minTone = new float[2] { 1f, 1f };
+            var traceEnv = Environment.GetEnvironmentVariable("PAIR_TRACE"); // "who:from:to"
+            (int who, float from, float to)? trace = traceEnv is null ? null : (int.Parse(traceEnv.Split(':')[0], CultureInfo.InvariantCulture), float.Parse(traceEnv.Split(':')[1], CultureInfo.InvariantCulture), float.Parse(traceEnv.Split(':')[2], CultureInfo.InvariantCulture));
+            for (var i = 0; i < 240 * seconds; i++)
+            {
+                var t = (i + 1) / 240f;
+                game.Step(default, 1f / 240f);
+                foreach (var h in game.RecentHits)
+                {
+                    var v = ReferenceEquals(h.Victim, game.Player) ? 0 : 1;
+                    hitCount[v]++;
+                    lastHitAt[v] = t;
+                    lastHit[v] = string.Create(CultureInfo.InvariantCulture, $"{h.Zone} {h.Energy:F1} J v {h.Speed:F1}");
+                }
+                foreach (var (ledger, k) in new[] { (ledgerRed, 0), (ledgerBlue, 1) })
+                {
+                    if (ledger.Record(t, 1f / 240f) is { } fr)
+                    {
+                        ghost += (Math.Abs(fr.GhostForce.Y) + new Vector2(fr.GhostForce.X, fr.GhostForce.Z).Length()) / fr.Weight;
+                        n++;
+                    }
+                }
+
+                var fighters = new[] { game.Player, game.Cpu };
+                if (trace is { } tr && t >= tr.from && t <= tr.to && i % 12 == 0)
+                {
+                    var f = fighters[tr.who];
+                    var v = f.CenterOfMassVelocity;
+                    var mv = f.LastCommand.ClampedMove;
+                    TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"  t {t:F2} {colours[tr.who]} {f.State} pelvisY {f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:F2} comV ({v.X:F2},{v.Z:F2}) |{new Vector2(v.X, v.Z).Length():F2}| move ({mv.X:F2},{mv.Z:F2}) tone {f.Tone:F2} stamina {f.Stamina:F2} head ({f.LastCommand.HeadOffset.X:F2},{f.LastCommand.HeadOffset.Y:F2},{f.LastCommand.HeadOffset.Z:F2}) ctrlScale {f.ControlScale:F2} kneeLim {f.GetLegTorqueLimits(0).Knee:F0}/{f.GetLegTorqueLimits(1).Knee:F0} lastHit {(lastHit[tr.who] is null ? "none" : $"{t - lastHitAt[tr.who]:F2}s ago {lastHit[tr.who]}")}"));
+                }
+
+                // // ラウンドが変わるとワールドごと作り直す（選手も新しい）
+                for (var k = 0; k < 2; k++)
+                {
+                    var f = fighters[k];
+                    minCons[k] = MathF.Min(minCons[k], f.Consciousness);
+                    minTone[k] = MathF.Min(minTone[k], f.Tone);
+                    var down = f.State != FighterState.Standing || f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f;
+                    recentCons[k] = (0.99f * recentCons[k]) + (0.01f * f.Consciousness); // 約 0.4 秒の平均（倒れた瞬間は意識がもう落ちていることがある）
+                    if (down && !wasDown[k])
+                    {
+                        falls.Add(string.Create(CultureInfo.InvariantCulture, $"{colours[k]}@{t:F1}s cons {f.Consciousness:F2} tone {f.Tone:F2} {(f.Consciousness >= 0.9f ? "BALANCE-LOSS" : "knocked-out")} lastHit {(lastHit[k] is null ? "none" : $"{t - lastHitAt[k]:F2}s ago {lastHit[k]}")}"));
+                    }
+
+                    wasDown[k] = down;
+                }
+            }
+
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {name} | seed {seed} | external force {ghost / Math.Max(1, n):F4} W | hits red {hitCount[0]} blue {hitCount[1]} | min cons/tone red {minCons[0]:F2}/{minTone[0]:F2} blue {minCons[1]:F2}/{minTone[1]:F2} | falls {falls.Count}: {string.Join("; ", falls)} |"));
+        }
+    }
 }
