@@ -47,7 +47,14 @@ internal sealed class PairFootDrive : IFootDrive
     {
         if (swing is not null)
         {
-            return _swing.Drive(fighter, foot, command, swing, floorY, dt);
+            // 遊脚も脚の部位の重さは骨盤が持つ（立脚との切り替えで持ち方がステップしない）。振り出しの股・膝・足首は関節の道の遊脚。
+            var result = _swing.Drive(fighter, foot, command, swing, floorY, dt);
+            if (_tuning.LegSelfWeight > 0f)
+            {
+                CarryLegWeight(fighter, fighter.GetLegChain(foot), MathF.Abs(fighter.World.Gravity.Y), dt);
+            }
+
+            return result;
         }
 
         var world = fighter.World;
@@ -73,7 +80,14 @@ internal sealed class PairFootDrive : IFootDrive
         }
 
         var force = new Vector3(command.Force.X, MathF.Max(0f, command.Force.Y), command.Force.Z);
-        if (_points.Count > 0 && force.Y > 0f)
+        // 非有限の指令（力や圧力中心が NaN）は力を掛けず数える（NearestInside は NaN で足の角を返す）。力 0 の足の圧力中心は使わないので問わない。
+        var finite = float.IsFinite(force.X + force.Y + force.Z) && (force.Y <= 0f || float.IsFinite(command.CopTarget.X + command.CopTarget.Y));
+        if (!finite)
+        {
+            skips++;
+        }
+
+        if (finite && _points.Count > 0 && force.Y > 0f)
         {
             var xz = new Vector2[_points.Count];
             for (var i = 0; i < xz.Length; i++)
@@ -170,6 +184,8 @@ internal sealed class PairFootDrive : IFootDrive
     /// 足（かかとの箱）を平ら（今の向きのまま、傾きだけ 0）に保つ暗黙の PD（ロールとピッチ。ヨーは触らない）。足が少し転がっただけで接地の点が縁だけになり、
     /// 配った力のモーメントの前提（足裏が床に平ら）が崩れるので、足首の内返し・外返し（内蔵サーボが保たない）を戻す。
     /// </summary>
+    // state は呼びの初めの状態（床の力の対・脚の重さの力積より前）を使う。力積の後の角速度で読み直すと（2026-12-04 に試した）静かな立ちが 2 秒で倒れる:
+    // 点の力が起こすかかとの回りを PD が減衰させ、接地の反力のモーメントと取り合うため。
     private int HoldFootFlat(Fighter f, LegChainInfo chain, int heel, in BodyState state, float dt)
     {
         if (_tuning.FootFlatStiffness <= 0f)
@@ -177,6 +193,7 @@ internal sealed class PairFootDrive : IFootDrive
             return 0;
         }
 
+        // 状態は今読み直す: 床の力の対と脚の重さの力積が、かかとの角速度をもう変えている（呼びの初めの状態では PD の減衰が遅れる）。
         var (forward, _) = FootSole.FootFrame(state.Orientation);
         var flat = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(forward.X, forward.Z));
         var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(state.Orientation), flat));
