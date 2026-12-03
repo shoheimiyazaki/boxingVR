@@ -1374,6 +1374,9 @@ public sealed record FighterTuning
             // 捕捉点の参照は、足裏の中心と落ち着いた位置の中間（0.5）。0（足裏の中心の上）は、足を動かさない打ち合い（swarmer 対 champion、種 1〜6）の 20 秒で、打たれていないのに倒れる
             // （上体の動きで重心が横へ寄り、参照が遠くて戻せない）のが 6 件、0.5 で 60 秒 × 6 種とも 0 件（SUPPORT_PAIR_PLAN B7、LOWER_BODY_COMPONENTS_PLAN §5.6）。押しの限界は後ろだけ下がる。
             SettledOffsetShare = 0.5f,
+            // 歩く速さの指令があるほど参照を足裏の中心へ寄せる（割合 = 0.5 × max(0, 1 − 指令の速さ / 0.1)。止まっていれば 0.5 のまま = 打ち合いは変わらない）。
+            // 0.5 のままだと左右の歩きは 0.2 m/s でも左が倒れ、0 なら 0.25 m/s 前後だけ通る。0.1 で 0.2・0.25・0.3 m/s の左右が 0.7〜0.9 m 歩いて止まる（0.05 は 0.2 左・0.25 右が倒れる。LOWER_BODY_COMPONENTS_PLAN §5.6 H1）。
+            SettledOffsetWalkSpeed = 0.1f,
             StepTriggerDeficit = 0.025f,
             WarmStartDistribution = true,
         },

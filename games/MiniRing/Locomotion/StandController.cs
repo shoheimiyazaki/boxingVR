@@ -24,6 +24,8 @@ internal sealed class StandController
     private Vector2 _referenceOffset;
     private float _dt = 1f / 240f;
     private Vector2 _captureReference;
+    private Vector2 _settledOffset; // 立った所の捕捉点（落ち着いた位置）の、足裏の中心からのずれ（参照に入れる割合の元）
+    private float _shareApplied;    // 今の参照に入っているずれの割合（SettledOffsetWalkSpeed が有効なとき、指令の速さで変わる）
     private float _defaultShift;
     private StepPhase _lastPhase = StepPhase.Stand;
     private Vector2 _perpendicular;
@@ -188,6 +190,8 @@ internal sealed class StandController
                 step = StepUpdate(f, state, dt);
             }
 
+            // 踏み出しの間は目標を踏み出しの体重の置き場だけにする（歩く速さの指令は届かず、指令の速さは踏み出しのあいだ WalkAcceleration で 0 へ戻る）。
+            // 元の指令を保つ（goal with { WeightShift = shift }）と、歩きは 4 方向とも倒れた（B5a の着地の置きずれはこの減衰を前提に調整されている。LOWER_BODY_COMPONENTS_PLAN §5.6）。
             var effective = step.WeightShift is { } shift ? new LocomotionGoal(shift) : goal;
             var wrench = CenterOfMass(state, armed, effective, gravity);
             var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) : Vector3.Zero;
@@ -253,6 +257,16 @@ internal sealed class StandController
             var limit = _tuning.WalkAcceleration * _dt;
             _commandVelocity += delta.Length() > limit ? delta * (limit / delta.Length()) : delta;
             _referenceOffset += _commandVelocity * _dt;
+            if (_tuning.SettledOffsetWalkSpeed > 0f && Steps2)
+            {
+                // 落ち着いた位置へ寄せる割合を、指令の速さの大きさの連続な関数にする: 止まっていれば SettledOffsetShare、速さが SettledOffsetWalkSpeed 以上なら 0（足裏の中心）。
+                // 足の分解（_perpendicular）に足すので、足を出して参照を取り直しても割合が保たれる。
+                var share = _tuning.SettledOffsetShare * Math.Clamp(1f - (_commandVelocity.Length() / _tuning.SettledOffsetWalkSpeed), 0f, 1f);
+                var change = (share - _shareApplied) * _settledOffset;
+                _captureReference += change;
+                _perpendicular += change;
+                _shareApplied = share;
+            }
         }
 
         var reference = armed ? ReferenceCapture(state, goal) + _referenceOffset + (_commandVelocity / state.Omega) : state.ComXZ;
@@ -303,7 +317,9 @@ internal sealed class StandController
         // 捕捉点の参照: 落ち着いた捕捉点と、足裏の中心（2 つの足の真ん中）の間。落ち着いた位置は足裏の中心から後ろへ 10 cm ほどずれていて、
         // そこを基準にすると後ろへ押せる余裕が減る（支えの対 S2 の測り）。1 で落ち着いた位置のまま、0 で足裏の中心の上。
         var soleCentre = 0.5f * (center0 + center1);
-        _captureReference = soleCentre + (_tuning.SettledOffsetShare * (state.Capture - soleCentre));
+        _settledOffset = state.Capture - soleCentre;
+        _shareApplied = _tuning.SettledOffsetShare;
+        _captureReference = soleCentre + (_tuning.SettledOffsetShare * _settledOffset);
         var axis = center1 - center0;
         var length2 = axis.LengthSquared();
         _defaultShift = length2 > 1e-4f ? Vector2.Dot(_captureReference - center0, axis) / length2 : 0f;

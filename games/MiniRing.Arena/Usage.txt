@@ -23,6 +23,7 @@
   standpair [--out file.mp4] [--fps F] [--stage balance]                                                  床の力の出し方の見比べの動画（脚の関節トルクで立つ・支えの対で立つ。立つ → 押される → 体重を前足へ。docs/plans/SUPPORT_PAIR_PLAN.md）
   standhexa [--out file.mp4] [--fps F] [--stage balance]                                                  六足を部品を積んだ立つ制御で立たせる動画（立つ → 前へ 0.3 m/s の押し。多足、docs/plans/GAIT_SPIKE.md §13。反復 16 が要る）
   standcompare [--out file.mp4] [--fps F] [--only 題の一部] [--stage balance]                              足の駆動の見比べの動画（部品を積んだ制御で、関節の道・対の道に同じ全身の押し（前 0.40・後ろ 0.45・左 0.42 m/s）と片足 100% を順に。docs/plans/SUPPORT_PAIR_PLAN.md B2）
+  standmilestone [--out file.mp4] [--fps F] [--only 題の一部] [--stage balance]                           節目の動画（対の道: 足を動かさず 20 秒打ち合う・左右へ 3 秒ずつ歩く。外から足す力なし。計画 docs/plans/LOWER_BODY_COMPONENTS_PLAN.md §5.6）
   standfight [--out file.mp4] [--fps F] [--stage balance]                                                 対の道の打ち合いの動画（足を動かさず swarmer 対 champion、外の補助 0。青のあごへ効く打撃を差し込み、崩れ方を見る。計画 docs/plans/SUPPORT_PAIR_PLAN.md B7）
   standtone [--out file.mp4] [--fps F] [--stage balance]                                                  張りを下げる動画（構えて立つ体の意識を 3 秒で下げ、対の道は膝が折れて沈み、関節の道は張りを無視して立つ。計画 docs/plans/SUPPORT_PAIR_PLAN.md B7）
   drill [--book f.json] [--bouts N] [--seconds S]                                防御ドリル: 防御技 × 拳の種類の効き目の表

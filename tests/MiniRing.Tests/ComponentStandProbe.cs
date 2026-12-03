@@ -239,10 +239,17 @@ public sealed class ComponentStandProbe
             using var game = new BoxingGame(tuning, seed, corners);
             var falls = new List<string>();
             var wasDown = new bool[2];
-            var fighters = new[] { game.Player, game.Cpu };
             for (var i = 0; i < (int)(240 * seconds); i++)
             {
                 game.Step(default, Dt);
+                if (game.RoundOver || game.InBreak || game.MatchOver)
+                {
+                    // ラウンドが終わった（ノックダウン・死・時間切れ）: 世界が作り直される前に打ち切って記録する。
+                    falls.Add(FormattableString.Invariant($"ラウンド終了@{(i + 1) * Dt:0.0}"));
+                    break;
+                }
+
+                var fighters = new[] { game.Player, game.Cpu };
                 for (var who = 0; who < 2; who++)
                 {
                     var f = fighters[who];
@@ -259,6 +266,53 @@ public sealed class ComponentStandProbe
             perSeed[k] = $"種 {seed}: {falls.Count} {string.Join(" ", falls)}";
         });
         Console.WriteLine($"設定 [{overrides ?? "既定"}] 秒 {seconds}: " + string.Join(" | ", perSeed));
+    }
+
+    /// <summary>
+    /// 左右の歩きの連続（動画 standmilestone の歩きの場面と同じ: 3〜6 秒左へ、8〜11 秒右へ、14 秒まで）を、相手との始めの間合い（舞台の StartGap）を変えて。
+    /// 環境変数 WALK_GAPS（カンマ区切り、既定 1.0,1.3,2.0,3.0）・WALK_SPEED（既定 0.25）・WALK_SET（"名前=値,..." の層の上書き）。倒れた時刻（無ければ立った）と、歩いた量。
+    /// </summary>
+    [TestMethod]
+    public void Probe_WalkGap()
+    {
+        var gaps = (Environment.GetEnvironmentVariable("WALK_GAPS") ?? "1.0,1.3,2.0,3.0").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+        var speed = float.Parse(Environment.GetEnvironmentVariable("WALK_SPEED") ?? "0.25", CultureInfo.InvariantCulture);
+        var tuning = FighterTuning.SupportPairFight with { Locomotion = WithOverrides(FighterTuning.SupportPairFight.Locomotion!, Environment.GetEnvironmentVariable("WALK_SET")) };
+        var lines = new string[gaps.Length];
+        Parallel.For(0, gaps.Length, new ParallelOptions { MaxDegreeOfParallelism = 3 }, k =>
+        {
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = gaps[k] } };
+            using var game = new BoxingGame(tuning, 1, corners);
+            var cpu = game.Cpu;
+            var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            forward = Vector3.Normalize(forward);
+            var left = Vector3.Cross(Vector3.UnitY, forward);
+            var start = cpu.PelvisPosition;
+            var downAt = float.NaN;
+            var atLeftEnd = 0f;
+            for (var i = 0; i < 240 * 14; i++)
+            {
+                var t = (i + 1) * Dt;
+                var sign = t is >= 3f and < 6f ? 1f : t is >= 8f and < 11f ? -1f : 0f;
+                var heading = left * sign * speed;
+                cpu.LocomotionGoal = new LocomotionGoal(null, null, sign == 0f ? null : new Vector2(heading.X, heading.Z));
+                game.Step(default, Dt);
+                if (i == (int)(7f / Dt))
+                {
+                    atLeftEnd = Vector3.Dot(cpu.PelvisPosition - start, left);
+                }
+
+                if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                {
+                    downAt = t;
+                    break;
+                }
+            }
+
+            lines[k] = FormattableString.Invariant($"間合い {gaps[k]:0.0} m: {(float.IsNaN(downAt) ? "立った" : $"倒れた {downAt:0.0} s")}  左へ {atLeftEnd:0.00} m  最後の左右の位置 {Vector3.Dot(cpu.PelvisPosition - start, left):0.00} m");
+        });
+        Console.WriteLine("左右の歩き（速さ " + speed.ToString("0.00", CultureInfo.InvariantCulture) + " m/s）\n" + string.Join("\n", lines));
     }
 
     /// <summary>釣り合いの舞台（動画の場）で、押さずに立たせたときの様子（試験の場との違いを見る）。</summary>

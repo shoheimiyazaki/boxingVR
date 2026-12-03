@@ -594,7 +594,8 @@ public sealed class SupportPairTests
                 {
                     if (cpu.Owns(id))
                     {
-                        g.World.ApplyLinearImpulse(id, -0.6f * forward * g.World.GetMass(id));
+                        // 全身 Δv 0.4 m/s（-forward は世界の -Z 向き = 体の向き）: 踏み出して立ち直る大きさ。戦う体の捕捉点の参照を 0.5（SettledOffsetShare）にしたら、以前の 0.6 では倒れた（0 のときは限界内。この場の押しの限界は standbench の表より低い）。
+                        g.World.ApplyLinearImpulse(id, -0.4f * forward * g.World.GetMass(id));
                     }
                 }
             }
