@@ -118,7 +118,7 @@ public sealed class SupportPairTests
 
     /// <summary>
     /// S2 の続き: 脚の重さを骨盤が持つ（<c>LegSelfWeight</c>）と、荷重が抜けた足が立っている足の方へ滑らない。持たないと（対照）、脚の重さを内蔵サーボが関節で受け止め、
-    /// その上向きの力が傾いた脚の分だけ足を横へ押して、摩擦の円錐を超えて足が 10 cm 以上滑る。
+    /// その上向きの力が傾いた脚の分だけ足を横へ押して、足が数倍滑る（足の箱 17.87 Hz では 21 cm、40 Hz で 11 cm）。
     /// </summary>
     [TestMethod]
     public void S2_CarryingTheLegWeightKeepsTheUnloadedFootFromSliding()
@@ -155,8 +155,8 @@ public sealed class SupportPairTests
 
         var carried = Slide(FighterTuning.SupportPairStand.Locomotion!.LegSelfWeight);
         var control = Slide(0f);
-        Assert.IsLessThan(0.08f, carried, "the unloaded foot stays (travel in m)");
-        Assert.IsGreaterThan(0.10f, control, "without it the foot slides toward the standing foot");
+        Assert.IsLessThan(0.05f, carried, "the unloaded foot stays (travel in m)");
+        Assert.IsGreaterThan(3f * carried, control, "without it the foot slides toward the standing foot (several times the carried slide)");
     }
 
     /// <summary>S2: 向きの目標（ヨー）を渡すと、骨盤の向きがその向きへ回る（足裏の摩擦が出せるヨーのモーメントの範囲）。立ったまま。</summary>
@@ -270,5 +270,24 @@ public sealed class SupportPairTests
         }
 
         Assert.AreEqual(Checksum(), Checksum());
+    }
+
+    /// <summary>
+    /// S2 の続き 2: 重心の基準を足裏の中心を結ぶ線の上に置く（<c>SettledOffsetShare</c> 0）と、脚の重さを全部骨盤が持っても（LegSelfWeight 1）後ろの押しが立つ。
+    /// 落ち着いた位置のままだと（対照）、重心が足裏の中心の後ろ 5 cm に落ち着き、後ろの余裕が足りず同じ押しで倒れる。押しは重心の速さ（全質量 × 速さ）。
+    /// 測った限界（足の箱 40 Hz、LegSelfWeight 1）: 基準 足裏の中心 → 0.25 m/s まで立つ、落ち着いた位置 → 0.16 立つ・0.2 倒れる。押し 0.2 は両者の間。
+    /// </summary>
+    [TestMethod]
+    public void S2_ReferenceOverTheSolesKeepsTheBackPushWithFullLegWeight()
+    {
+        bool Stands(float offsetShare)
+        {
+            var tuning = FighterTuning.SupportPairStand with { Locomotion = FighterTuning.SupportPairStand.Locomotion! with { LegSelfWeight = 1f, SettledOffsetShare = offsetShare } };
+            var outcome = LocomotionLayerHarness.RunStand(tuning, 8f, bodyPush: new System.Numerics.Vector2(-0.2f, 0f), pushByTotalMass: true);
+            return float.IsNaN(outcome.DownAt);
+        }
+
+        Assert.IsTrue(Stands(FighterTuning.SupportPairStand.Locomotion!.SettledOffsetShare), "reference over the sole centres: stands the back push");
+        Assert.IsFalse(Stands(1f), "reference where it settled (control): the back margin is gone and the push topples it");
     }
 }

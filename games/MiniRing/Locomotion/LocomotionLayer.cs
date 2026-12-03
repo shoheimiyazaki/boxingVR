@@ -529,6 +529,26 @@ internal sealed class LocomotionLayer
         var length2 = axis.LengthSquared();
         _defaultShift = length2 > Epsilon ? Vector2.Dot(_captureRef - _center0, axis) / length2 : 0f;
         _perpendicular = _captureRef - Vector2.Lerp(_center0, _center1, _defaultShift);
+        if (_tuning.SettledOffsetShare != 1f && FootHasPoints(state, 0) && FootHasPoints(state, 1))
+        {
+            // 重心の置き場の、足裏の中心を結ぶ線に垂直な向き（足を左右に開いた立ちでは前後）は、落ち着いたときの位置（脚のサーボのたわみで決まる偶然）でなく、その線へ寄せる
+            // （足裏の余裕を両側に取る）。足裏の点が無い足があると中心が原点になるので、そのときは寄せない。
+            _perpendicular *= _tuning.SettledOffsetShare;
+            _captureRef = Vector2.Lerp(_center0, _center1, _defaultShift) + _perpendicular;
+        }
+    }
+
+    private static bool FootHasPoints(LocomotionState state, int foot)
+    {
+        for (var i = 0; i < state.Points.Count; i++)
+        {
+            if (state.Points[i].Foot == foot)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static Vector2 FootCenter(LocomotionState state, int foot)

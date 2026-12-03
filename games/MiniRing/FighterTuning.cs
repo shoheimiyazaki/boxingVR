@@ -1335,10 +1335,11 @@ public sealed record FighterTuning
         LegServoHz = 11.92f,
         // 足の向きを保つ PD（足首の内返し・外返しを保つ）0.1 m/rad: 内蔵サーボは足の横の傾きを保たず、片足へ体重を乗せ切ると足が縁で転がって 4.5 秒で崩れた（0 → 6.5 秒に倒れる、
         // 0.02〜0.4 はすべて 12 秒立つ）。捕捉点の帰還 8 /s: 4 では荷重が 80% で止まる（向きの PD との取り合い）、8 で 86〜93%（SUPPORT_PAIR_PLAN §5 S2）。
-        // 脚の部位の重さのうち骨盤が持つ割合 0.75: 0 では脚の重さを内蔵サーボが関節で受け止め（片脚で 0.11 体重ぶん）、その上向きの力が傾いた脚の分だけ荷重の抜けた足を横へ押して、足が立っている足の下まで 20 cm 滑った。
-        // 0.5 で 4 cm、0.75 で 2.4 cm、1 で 2.1 cm（滑らない）。押しの限界（重心の速さ、前・後ろ・左右 m/s）: 0 → 0.12・0.22・0.18、0.5 → 0.15・0.18・0.22、0.75 → 0.18・0.15・0.25 以上、1 → 0.18・0.12・0.25 以上。
-        // 後ろの押しは増やすほど弱くなる（足が踵に乗って足首が戻れない）ので、動画の押し 0.15 が立つ最大の 0.75 に（SUPPORT_PAIR_PLAN §5 S2 の続き）。
-        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false, FootFlatStiffness = 0.1f, CaptureRate = 8f, LegSelfWeight = 0.75f },
+        // 脚の部位の重さのうち骨盤が持つ割合 1（物理の値: 脚の重さは骨盤が持つ）: 0 では脚の重さを内蔵サーボが関節で受け止め（片脚で 0.11 体重ぶん）、その上向きの力が傾いた脚の分だけ荷重の抜けた足を横へ押して、足が立っている足の下まで 21 cm 滑った
+        // （足の箱 40 Hz・重心を足裏の中心の上に置くと 1 で 1.9 cm）。以前は 1 にすると後ろの押しの限界が下がったので 0.75 にしていた（DEBT）。原因は重心の落ち着く位置が足裏の中心の後ろ 5 cm へずれて後ろの余裕が減ったこと（腿の重さを運ぶとき）で、
+        // 重心の基準を足裏の中心を結ぶ線の上に置く（SettledOffsetShare 0）と、1 でも後ろの限界は 0.24〜0.28 m/s（重心の速さ。前 0.32 以上、左右 0.2〜0.24、体重移動は 100% まで立つ）。
+        // 足の箱の接触を 40 Hz（FootContactHz。体重を受ける軽い足の箱の沈みを 46 → 9 mm）: 前の限界 0.16 → 0.32 以上、後ろ 0.12 → 0.16〜0.2、滑り 2.4 → 0.8 cm（SUPPORT_PAIR_PLAN §S2 の続き 2）。
+        Locomotion = new MiniRing.Locomotion.LocomotionTuning { Drive = MiniRing.Locomotion.SupportDrive.Pair, SilenceLegServos = false, FootFlatStiffness = 0.1f, CaptureRate = 8f, LegSelfWeight = 1f, SettledOffsetShare = 0f },
     };
 
     /// <summary>

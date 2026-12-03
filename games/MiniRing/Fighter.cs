@@ -232,6 +232,15 @@ public sealed partial class Fighter
             _rest[leg.Toe] = RestJoint.Of(world, null, leg.Heel, leg.Toe, ball, ball);
         }
         _legMass = _legBodies.Sum(world.GetMass);
+        if (_tuning.Locomotion is { FootContactHz: > 0f } layer)
+        {
+            // 足裏の部品の近道（<see cref="Locomotion.LocomotionTuning.FootContactHz"/>）: 体重を受ける軽い足の箱の沈みを足の裏の肉の厚み程度にする。層を使う体にだけ入れる（既定の体は変えない）。
+            foreach (var leg in AllLegs())
+            {
+                world.SetContactFrequency(leg.Heel, layer.FootContactHz);
+                world.SetContactFrequency(leg.Toe, layer.FootContactHz);
+            }
+        }
     }
 
     /// <summary>体の剛体すべて（Aigis の 13 部位 + つま先 2 つ）。</summary>

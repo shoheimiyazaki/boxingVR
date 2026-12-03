@@ -6,7 +6,7 @@ namespace MiniRing.Tests;
 
 /// <summary>
 /// 支えの対（docs/plans/SUPPORT_PAIR_PLAN.md）の調べ: 立たせて時系列を出す。環境変数 PAIR_SECONDS・PAIR_ATTHZ（姿勢の Hz）・PAIR_SERVOHZ（脚の内蔵サーボ）・
-/// PAIR_FOOTFLAT・PAIR_CAPRATE・PAIR_FRICTION・PAIR_MARGIN（仮想の足裏の広げ量 m）・PAIR_TOTAL（S2_Table: 1 = 押しを重心の速さで）・PAIR_SCENES（S2_Table の絞り込み）・PAIR_PUSHSPEED・PAIR_SHIFTFROM・PAIR_SHIFTTO（Demo_Replica）・
+/// PAIR_FOOTFLAT・PAIR_CAPRATE・PAIR_FRICTION・PAIR_MARGIN（仮想の足裏の広げ量 m）・PAIR_CONTACTHZ（足の箱の接触のばね Hz。0 = 世界の値）・PAIR_TOTAL（S2_Table: 1 = 押しを重心の速さで）・PAIR_SCENES（S2_Table の絞り込み）・PAIR_PUSHSPEED・PAIR_SHIFTFROM・PAIR_SHIFTTO（Demo_Replica）・
 /// PAIR_SILENCE（1 = 脚の内蔵サーボを切る）・PAIR_PUSH（x,z m/s を 3 秒に胸へ）・PAIR_SHIFT（体重の置き場 0..1 を 2 秒から）・PAIR_EVERY（出力の間隔の歩）。
 /// </summary>
 [TestClass]
@@ -41,6 +41,8 @@ public sealed class SupportPairProbe
             FootFlatStiffness = Env("PAIR_FOOTFLAT", baseTuning.Locomotion!.FootFlatStiffness),
             SoleMargin = Env("PAIR_MARGIN", baseTuning.Locomotion!.SoleMargin),
             LegSelfWeight = Env("PAIR_LEGWEIGHT", baseTuning.Locomotion!.LegSelfWeight),
+            FootContactHz = Env("PAIR_CONTACTHZ", baseTuning.Locomotion!.FootContactHz),
+            SettledOffsetShare = Env("PAIR_PERP", baseTuning.Locomotion!.SettledOffsetShare),
             SilenceLegServos = false,
         };
         var tuning = baseTuning with { Locomotion = layer };
@@ -173,6 +175,8 @@ public sealed class SupportPairProbe
             CaptureRate = Env("PAIR_CAPRATE", baseTuning.Locomotion!.CaptureRate),
             Friction = Env("PAIR_FRICTION", baseTuning.Locomotion!.Friction),
             LegSelfWeight = Env("PAIR_LEGWEIGHT", baseTuning.Locomotion!.LegSelfWeight),
+            FootContactHz = Env("PAIR_CONTACTHZ", baseTuning.Locomotion!.FootContactHz),
+            SettledOffsetShare = Env("PAIR_PERP", baseTuning.Locomotion!.SettledOffsetShare),
         };
         var tuning = baseTuning with { Locomotion = layer, LegServoHz = Env("PAIR_SERVOHZ", baseTuning.LegServoHz) };
         var shift = Env("PAIR_SHIFT", 0f);
@@ -255,7 +259,7 @@ public sealed class SupportPairProbe
                 var actual = frame is { } fr ? fr.FootForce[foot] / w : Vector3.Zero;
                 var dist = foot == 0 ? l.DistributedFootForces.Foot0 / w : l.DistributedFootForces.Foot1 / w;
                 text.Append(string.Create(CultureInfo.InvariantCulture,
-                    $" | F{foot} pts={mask} hMin={heelMin * 100f:F1}/{toeMin * 100f:F1}cm roll={roll:F1} pitch={pitch:F1} d=({d.X * 100f:F1},{d.Z * 100f:F1})cm v=({heelState.LinearVelocity.X:F2},{heelState.LinearVelocity.Z:F2}) y={heelState.Position.Y * 100f:F1} real=({actual.X:F2},{actual.Y:F2},{actual.Z:F2}) pair=({dist.X:F2},{dist.Y:F2},{dist.Z:F2}) knee={f.KneeBend((Hand)foot) * 57.3f:F0} yaw={footYaw:F1} toe={toeBend:F1} hip=({hip.X:F1},{hip.Y:F1},{hip.Z:F1}) drv=({f.DiagFootDrive(foot).Force.X / w:F3},{f.DiagFootDrive(foot).Force.Z / w:F3}) err=({f.DiagFootDrive(foot).Error.X * 100f:F1},{f.DiagFootDrive(foot).Error.Z * 100f:F1})cm hx={heelState.Position.X:F3} px={f.World.GetState(f.Parts.Pelvis).Position.X:F3}"));
+                    $" | F{foot} pts={mask} hMin={heelMin * 100f:F1}/{toeMin * 100f:F1}cm roll={roll:F1} pitch={pitch:F1} d=({d.X * 100f:F1},{d.Z * 100f:F1})cm v=({heelState.LinearVelocity.X:F2},{heelState.LinearVelocity.Z:F2}) y={heelState.Position.Y * 100f:F1} real=({actual.X:F2},{actual.Y:F2},{actual.Z:F2}) pair=({dist.X:F2},{dist.Y:F2},{dist.Z:F2}) knee={f.KneeBend((Hand)foot) * 57.3f:F0} yaw={footYaw:F1} toe={toeBend:F1} hip=({hip.X:F1},{hip.Y:F1},{hip.Z:F1}) drv=({f.DiagFootDrive(foot).Force.X / w:F3},{f.DiagFootDrive(foot).Force.Z / w:F3}) err=({f.DiagFootDrive(foot).Error.X * 100f:F1},{f.DiagFootDrive(foot).Error.Z * 100f:F1})cm hx={heelState.Position.X:F3} hz={heelState.Position.Z:F3} toez={f.World.GetState(f.GetLegChain(foot).Toe).Position.Z:F3} px={f.World.GetState(f.Parts.Pelvis).Position.X:F3}"));
             }
 
             TestContext.WriteLine(text.ToString());
@@ -276,6 +280,8 @@ public sealed class SupportPairProbe
             Friction = Env("PAIR_FRICTION", baseTuning.Locomotion!.Friction),
             SoleMargin = Env("PAIR_MARGIN", baseTuning.Locomotion!.SoleMargin),
             LegSelfWeight = Env("PAIR_LEGWEIGHT", baseTuning.Locomotion!.LegSelfWeight),
+            FootContactHz = Env("PAIR_CONTACTHZ", baseTuning.Locomotion!.FootContactHz),
+            SettledOffsetShare = Env("PAIR_PERP", baseTuning.Locomotion!.SettledOffsetShare),
             SilenceLegServos = Env("PAIR_SILENCE", 0f) > 0.5f,
         };
         var tuning = baseTuning with { Locomotion = layer, LegServoHz = Env("PAIR_SERVOHZ", baseTuning.LegServoHz) };

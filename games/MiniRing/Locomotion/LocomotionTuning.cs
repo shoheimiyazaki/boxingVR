@@ -74,6 +74,14 @@ public sealed record LocomotionTuning
     public SupportDrive Drive { get; init; } = SupportDrive.JointTorques;
 
     /// <summary>
+    /// 足の箱（かかと・つま先）と床の接触のばねの固さ [Hz]（0 で世界の値 17.87 Hz のまま）。足裏の部品の近道（docs/plans/LOWER_BODY_COMPONENTS_PLAN.md F0）:
+    /// 世界の接触のばねは質量によらない固さなので、体重を関節越しに受ける軽い足の箱は、荷重/足の質量/ω² だけ床へ沈む（体重の半分で 46 mm、100%W で約 95 mm、足の傾き 9°）。
+    /// 実物の足裏（かかとの肉）は荷重で数 mm 縮む程度。40 Hz で沈みは (17.87/40)² = 0.2 倍（46 → 9 mm）、かかとの傾きは 9° → 1.4°。
+    /// 足の箱だけ（床以外の相手との接触にも効く）。物理の量ではなく設定の近道（DEBT）。
+    /// </summary>
+    public float FootContactHz { get; init; } = 40f;
+
+    /// <summary>
     /// 支えの対の体の向きの PD の固有振動数 [Hz]（骨盤の向きを基準へ戻す、重心まわりのモーメント。SUPPORT_PAIR_PLAN §2.3）。関節トルクの出し方では使わない。
     /// 2 Hz = 倒立振子の発散の速さ ω（約 3.3 /s ≒ 0.5 Hz）より十分速く、明示の力（240 Hz）で安定な範囲。S1 の測りで決め直す。
     /// </summary>
@@ -86,6 +94,14 @@ public sealed record LocomotionTuning
     /// 足首・足の向きの PD が受け止められる範囲。広げ量は調整値で、測って決める（SUPPORT_PAIR_PLAN §5 S2）。
     /// </summary>
     public float SoleMargin { get; init; }
+
+    /// <summary>
+    /// 落ち着いたときの重心の、両足の足裏の中心を結ぶ線からのずれ（線に垂直な向き。足を左右に開いた立ちでは前後）のうち、重心の基準に残す割合。1 = 落ち着いた位置のまま（既定。層の P0〜P3 の測りはこれ）、
+    /// 0 = 足裏の中心を結ぶ線の上（前後とも足裏の余裕が最大）。落ち着いた位置は脚のサーボのたわみ・脚の重さの運び方で数 cm 動く
+    /// （支えの対で、脚の重さを骨盤が持つ割合 0 → 1 で、重心は足裏の中心の後ろ 0.4 cm → 5.4 cm に落ち着き、後ろの押しの限界が 0.22 → 0.12 m/s に落ちた（足の箱 17.87 Hz のとき）。SUPPORT_PAIR_PLAN §S2 の続き 2）。
+    /// 基準は重心の置き場であって位置の書き込みではない（重心はこの基準へ捕捉点の帰還で戻る）。
+    /// </summary>
+    public float SettledOffsetShare { get; init; } = 1f;
 
     /// <summary>支えの対の体の向きの PD の減衰比。</summary>
     public float AttitudeDampingRatio { get; init; } = 1f;
