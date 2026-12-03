@@ -235,10 +235,15 @@ public sealed partial class Fighter
         if (_tuning.Locomotion is { FootContactHz: > 0f } layer)
         {
             // 足裏の部品の近道（<see cref="Locomotion.LocomotionTuning.FootContactHz"/>）: 体重を受ける軽い足の箱の沈みを足の裏の肉の厚み程度にする。層を使う体にだけ入れる（既定の体は変えない）。
+            // 接触のばねは質量によらない固さ（= 質量 × ω² の力の固さ）なので、軽いつま先の箱は同じ Hz だと同じ荷重でずっと深く沈む。足裏の固さ（面積あたりの力の固さ）を
+            // かかとと同じにするため、つま先の Hz は √(かかとの質量 / つま先の質量 × つま先の面積 / かかとの面積) 倍（かかとの Hz = FootContactHz）。
             foreach (var leg in AllLegs())
             {
+                var heelHalf = halfExtents.Foot;
+                var toeHalf = FootGeometry.ToeHalf(heelHalf, leg.Coxa.HasValue);
+                var ratio = (world.GetMass(leg.Heel) / world.GetMass(leg.Toe)) * (toeHalf.X * toeHalf.Z / (heelHalf.X * heelHalf.Z));
                 world.SetContactFrequency(leg.Heel, layer.FootContactHz);
-                world.SetContactFrequency(leg.Toe, layer.FootContactHz);
+                world.SetContactFrequency(leg.Toe, layer.FootContactHz * MathF.Sqrt(ratio));
             }
         }
     }

@@ -1,0 +1,124 @@
+using System.Numerics;
+
+namespace MiniRing.Locomotion;
+
+/// <summary>
+/// 足の作用への指令（F2 の API）: 床が足へかける力と、その圧力中心。上の部品は、足のどの角が着いているか・足首とつま先のトルクをいくつにするかを知らずに、これだけを言う。
+/// </summary>
+/// <param name="Force">床から足へかける力 [N]（ワールド。縦は上向きが正）。</param>
+/// <param name="CopTarget">圧力中心の目標（ワールドの水平 XZ。X, Y に XZ を持つ）。足裏の支えの内側へ射影される。</param>
+public readonly record struct FootCommand(Vector3 Force, Vector2 CopTarget);
+
+/// <summary>
+/// 足の作用の結果。足首・つま先のトルクは、足の部品が出すもの（関節トルク: 子へ +、親へ −。親 = すね / かかと）。足首の力は、脚（すね）が足首で足へ出すべき力（F3 が受け取る）。
+/// </summary>
+/// <param name="AnkleTorque">足首の関節トルク（すね → かかと、足首の点まわり）[N·m]。</param>
+/// <param name="ToeTorque">母指球の関節トルク（かかと → つま先、母指球の点まわり）[N·m]。</param>
+/// <param name="AnkleForce">脚が足首で足（かかと + つま先）へ出すべき力 [N]（足の力のつり合い: −床の力 − 足の重さ）。</param>
+/// <param name="Cop">実際に狙った圧力中心（支えの内側へ射影した後。着いた点が無ければ null）。</param>
+/// <param name="Saturated">指令の圧力中心が支えの外（縁の余裕の外）で、内側へ寄せた。</param>
+/// <param name="Points">力を配った着いた足裏の点の数。</param>
+public readonly record struct FootActuation(Vector3 AnkleTorque, Vector3 ToeTorque, Vector3 AnkleForce, Vector2? Cop, bool Saturated, int Points);
+
+/// <summary>
+/// 足の作用の部品（docs/plans/LOWER_BODY_COMPONENTS_PLAN.md の F2）: 欲しい床の力と圧力中心から、足裏の着いた点へ力を配り、足首・つま先の関節トルクを足の静力学（足の部位の重さ込み）で出す。
+/// 圧力中心は支えの多角形を余裕だけ縮めた内側へ寄せる（縁いっぱいに置くと足が縁を軸に転がる）。足裏の柔らかさ（接触のばね）が、足の傾きと圧力中心を線形につなぐ（FootPad）。
+/// 読み書きしない（トルクを返すだけ。掛けるのは呼ぶ側 = 脚の部品か試験台）。決定的。
+/// </summary>
+internal sealed class FootActuator
+{
+    /// <summary>着いている足裏の点と数える床からの高さ [m]（<see cref="LocomotionParameters.Default"/> と同じ。接触のばねの沈み 9 mm は負の高さなので入る）。</summary>
+    private const float GroundTolerance = 0.008f;
+
+    private readonly WrenchDistribution _distribution;
+    private readonly float _friction;
+    private readonly float _copMarginRatio;
+    private readonly List<ContactPoint> _points = new(8);
+    private readonly List<SolePoint> _owners = new(8);
+
+    internal FootActuator(float weight, LocomotionTuning tuning)
+    {
+        _distribution = new WrenchDistribution(weight, tuning.WrenchEpsilon);
+        _friction = tuning.Friction;
+        _copMarginRatio = LocomotionParameters.Default.CopMarginRatio;
+    }
+
+    /// <summary>足 <paramref name="foot"/> の今の状態と指令から、足首・つま先のトルクと、脚が出すべき足首の力を出す。<paramref name="floorY"/> は床の高さ。</summary>
+    internal FootActuation Compute(Fighter fighter, int foot, in FootCommand command, float floorY)
+    {
+        var world = fighter.World;
+        var gravity = MathF.Abs(world.Gravity.Y);
+        var down = new Vector3(0f, -gravity, 0f);
+        var chain = fighter.GetLegChain(foot);
+        var heel = fighter.HeelId(foot);
+        var toe = fighter.ToeId(foot);
+        var heelState = world.GetState(heel);
+        var toeState = world.GetState(toe);
+
+        // 着いている足裏の点（床からの高さ ≤ 許容）。
+        _points.Clear();
+        _owners.Clear();
+        foreach (var p in SoleGeometry.FootPoints(foot, heel, heelState.Position, heelState.Orientation, fighter.HalfExtents.Foot, toe, toeState.Position, toeState.Orientation))
+        {
+            if (p.Position.Y - floorY <= GroundTolerance)
+            {
+                _points.Add(new ContactPoint(p.Position, Vector3.UnitY, _friction));
+                _owners.Add(p);
+            }
+        }
+
+        var forces = new Vector3[_points.Count];
+        Vector2? cop = null;
+        var saturated = false;
+        if (_points.Count > 0)
+        {
+            var xz = new List<Vector2>(_points.Count);
+            foreach (var p in _owners)
+            {
+                xz.Add(new Vector2(p.Position.X, p.Position.Z));
+            }
+
+            var hull = SoleGeometry.ConvexHull([.. xz]);
+            var half = fighter.HalfExtents.Foot;
+            var inside = SoleGeometry.NearestInside(command.CopTarget, SoleGeometry.Inset(hull, _copMarginRatio * MathF.Min(half.X, half.Z)));
+            saturated = Vector2.DistanceSquared(inside, command.CopTarget) > 1e-8f;
+            cop = inside;
+            var force = new Vector3(command.Force.X, MathF.Max(0f, command.Force.Y), command.Force.Z);
+            if (force.Y > 0f)
+            {
+                // 力が圧力中心を通る（モーメント 0 の基準を圧力中心にする）ように、着いた点へ配る。
+                _distribution.Solve([.. _points], new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), [], forces, [], []);
+            }
+        }
+
+        // 足の静力学: 関節の子から先の部位の重さと、その部位に付いた床の点の力を受け止めるトルク（足の部位だけ）。
+        Vector3 TorqueAbout(Vector3 center, ReadOnlySpan<int> subtree)
+        {
+            var sum = Vector3.Zero;
+            foreach (var body in subtree)
+            {
+                sum += Vector3.Cross(world.GetState(body).Position - center, down * world.GetMass(body));
+                for (var k = 0; k < _owners.Count; k++)
+                {
+                    if (_owners[k].Body == body)
+                    {
+                        sum += Vector3.Cross(_owners[k].Position - center, forces[k]);
+                    }
+                }
+            }
+
+            return -sum;
+        }
+
+        var ankleTorque = TorqueAbout(chain.Ankle, [heel, toe]);
+        var toeTorque = TorqueAbout(chain.Ball, [toe]);
+        var floorForce = Vector3.Zero;
+        foreach (var v in forces)
+        {
+            floorForce += v;
+        }
+
+        var footMass = world.GetMass(heel) + world.GetMass(toe);
+        return new FootActuation(ankleTorque, toeTorque, -floorForce - (down * footMass), cop, saturated, _points.Count);
+    }
+}

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Physics;
 
 namespace MiniRing;
 
@@ -91,6 +92,22 @@ public sealed partial class Fighter
 
         _world.ApplyAngularImpulse(child, torque * dt);
         _world.ApplyAngularImpulse(parent, -torque * dt);
+    }
+
+    /// <summary>
+    /// 試験台用: 脚 <paramref name="foot"/> の足首の関節（位置の拘束・限界・サーボのすべて）を外し、かかと + つま先を自由な足にする
+    /// （足の部品 <see cref="Locomotion.FootActuator"/> の単体の試験: すねから先は要らない）。外した後は戻せない。試合では呼ばない。
+    /// </summary>
+    internal void ReleaseAnkle(int foot)
+    {
+        var heel = _legParts[foot].Heel;
+        foreach (var joint in _joints.Where(j => j.ChildPart == heel && j.Joint is HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle).ToArray())
+        {
+            foreach (var id in joint.AllConstraintIds)
+            {
+                _world.RemoveConstraint(id);
+            }
+        }
     }
 
     /// <summary>脚 <paramref name="foot"/> の鎖の剛体と関節の中心（ワールド）。</summary>
