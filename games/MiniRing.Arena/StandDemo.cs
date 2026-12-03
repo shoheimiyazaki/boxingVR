@@ -13,7 +13,7 @@ internal static class StandDemo
     /// 1 つの場面: 題、体の調整値、長さ [s]、途中で意識を落とすか。Push は押す速さ [m/s]（null = <see cref="PushSpeed"/>）、
     /// ShiftFrom の時刻から重心と足裏の層へ体重の置き場 Shift を渡す（null = 渡さない）。Stack は部品を積んだ制御の筋書き。
     /// </summary>
-    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f);
+    internal sealed record Scene(string Title, FighterTuning Tuning, float Seconds, bool Faint, bool Bout = false, bool Gait = false, bool Sequence = false, StackScript? Stack = null, float? Push = null, float? ShiftFrom = null, float Shift = 0f, bool Stay = false, float? Gap = null, IReadOnlyList<(float At, float Ratio)>? Blows = null, string? Phase = null);
 
 
     /// <summary>
@@ -133,6 +133,16 @@ internal static class StandDemo
         new("支えの対で、体重を前足へ 100% 寄せる（足の向きを保つ PD あり）", FighterTuning.SupportPairStand, 10f, false, Push: 0.15f, ShiftFrom: 5f, Shift: 0f),
     ];
 
+    /// <summary>
+    /// 対の道（部品を積んだ層 + 踏み出し）の打ち合い（<c>standfight</c>、docs/plans/SUPPORT_PAIR_PLAN.md B7）: swarmer 対 champion を足を動かさずに 1.1 m の間合いから（外から足す力 0）。
+    /// 青のあごへ、頭のねじられる速さが意識を全部飛ばす速さの 0.6 倍（脳しんとう 0.36）、0.7 倍、0.8 倍の撃力を 6 秒おきに差し込む（脳しんとうは足し合わさり、ゆっくり抜ける。意識だけを落とし、頭への運動量は入れない: 24〜80 N·s は本物の拳の 2〜5 倍で、体をそのまま押し倒してしまうため）。
+    /// 崩れ方は連続の物理（意識 → 張り → 脚の関節の上限 → 支えられる床の力）で、場合分けは無い。
+    /// </summary>
+    public static IReadOnlyList<Scene> FightScenes() =>
+    [
+        new("対の道の打ち合い: 足を動かさず打ち合う（外の補助 0）。あごへ効く打撃で崩れる", FighterTuning.SupportPairFight, 24f, false, Bout: true, Stay: true, Gap: 1.1f, Blows: [(6f, 0.6f), (12f, 0.7f), (18f, 0.8f)], Phase: "打ち合い"),
+    ];
+
     private static FighterTuning Mix(float s) => FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 1f - s, JointGravityTorqueShare = s };
 
     /// <summary>場面を順に進める。画面の 2 行目に、その時の局面と骨盤の高さ・状態。</summary>
@@ -147,14 +157,16 @@ internal static class StandDemo
             var corners = scene.Stack is not null
                 ? new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) // 試験（ComponentStandTests）と同じ構えて立つだけの入力
                 : scene.Bout
-                ? new BoxingCorners("bout", s => Bots.BotCatalog.Create("swarmer", s), s => Bots.BotCatalog.Create("champion", s), VoxelGloves: true).StartingAtCorners()
+                ? new BoxingCorners("bout", s => Fight("swarmer", s, scene.Stay), s => Fight("champion", s, scene.Stay), VoxelGloves: true).StartingAtCorners()
                 : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
             corners = Stage is { } stage ? corners with { Ring = stage } : corners; // 釣り合いの舞台: コーナーからでなく中央から（舞台の始めの間 3 m）
+            corners = scene.Gap is { } gap ? corners with { Ring = (corners.Ring ?? RingLayout.Boxing) with { StartGap = gap, FromCorners = false } } : corners; // 足を動かさない打ち合い: 拳の届く間合いから
             using var game = new BoxingGame(scene.Tuning, scene.Bout ? 4 : 1, corners);
             var pushed = false;
             var fainted = false;
+            var blown = 0;
             // 部品を積んだ制御の場面: 押す向きは、始めの骨盤の前向き・左向き。
             var forward = Vector3.Transform(Vector3.UnitZ, game.Cpu.World.GetState(game.Cpu.Parts.Pelvis).Orientation);
             forward.Y = 0f;
@@ -211,6 +223,12 @@ internal static class StandDemo
                     }
                 }
 
+                if (scene.Blows is { } blows && blown < blows.Count && t >= blows[blown].At)
+                {
+                    HeadStrike(game, blows[blown].Ratio, scene.Tuning.ConcussionSpin, momentum: false);
+                    blown++;
+                }
+
                 if (scene.Faint && !fainted && t >= FaintAt)
                 {
                     cpu.Concussion = 1f;
@@ -222,6 +240,11 @@ internal static class StandDemo
                     ? (fainted ? "意識が落ちた" : "立つ")
                     : shifting ? string.Create(CultureInfo.InvariantCulture, $"体重を前足へ {(1f - scene.Shift) * 100f:F0}% 寄せる")
                     : t < PushAt ? "立つ" : t < WalkFrom || scene.ShiftFrom is not null ? (pushed ? string.Create(CultureInfo.InvariantCulture, $"後ろへ押された（{scene.Push ?? PushSpeed:F1} m/s）") : "立つ") : "後ろへ下がる";
+                if (scene.Phase is { } label)
+                {
+                    phase = string.Create(CultureInfo.InvariantCulture, $"{label}  頭を打たれた {blown} 回  意識 {cpu.Consciousness:F2}  張り {cpu.Tone:F2}");
+                }
+
                 var line = string.Create(CultureInfo.InvariantCulture, $"{phase}   骨盤の高さ {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:F0} cm（リング面から）  {cpu.State}");
                 step(game, offset + t, scene.Title, line);
             }
@@ -230,6 +253,36 @@ internal static class StandDemo
         }
 
         return $"{scenes.Count} scenes";
+    }
+
+    /// <summary>試合のボット。<paramref name="stay"/> なら足を動かさない（歩く指令・踏み出しの目標を 0 にする: <see cref="StationaryControl"/>）。</summary>
+    private static IFighterControl Fight(string name, int seed, bool stay) => stay ? new StationaryControl(Bots.BotCatalog.Create(name, seed)) : Bots.BotCatalog.Create(name, seed);
+
+    /// <summary>
+    /// 青（CPU）のあごの横を、赤の方から殴る撃力: 頭が首の上でねじられる速さ ω が <c>ConcussionSpin</c> の <paramref name="ratio"/> 倍になる大きさの力積（同じ撃力が脳しんとう (ω/ConcussionSpin)² と頭の動きの両方に入る。
+    /// 実際の打撃と同じ <see cref="Fighter.TwistHead"/>）。<paramref name="momentum"/> が偽なら頭へ運動量を入れず意識だけを落とす。戻り値は頭への力積の大きさ [N·s]。自然な打撃は 60 秒の打ち合いで意識を落とさなかったので（SUPPORT_PAIR_PLAN B7）、効く打撃が入った後の体の崩れ方を見るために差し込む。
+    /// </summary>
+    internal static float HeadStrike(BoxingGame game, float ratio, float concussionSpin, bool momentum = true)
+    {
+        var victim = game.Cpu;
+        var head = game.World.GetState(victim.Parts.Head);
+        var toward = head.Position - game.Player.World.GetState(game.Player.Parts.Head).Position;
+        toward.Y = 0f;
+        toward = toward.LengthSquared() > 1e-6f ? Vector3.Normalize(toward) : Vector3.UnitZ;
+        var side = Vector3.Cross(Vector3.UnitY, toward);
+        var point = head.Position + (0.08f * side);
+        var unit = HeadBlow.At(head.Position, point, toward, 0f);
+        var spin = victim.HeadSpinOf(unit).Length();
+        var scale = ratio * concussionSpin / MathF.Max(spin, 1e-6f); // 回る速さは撃力に比例する
+        var blow = HeadBlow.At(head.Position, point, toward * scale, 0f);
+        if (momentum)
+        {
+            game.World.ApplyLinearImpulse(victim.Parts.Head, blow.Impulse);
+            game.World.ApplyAngularImpulse(victim.Parts.Head, blow.Twist);
+        }
+
+        victim.TwistHead(blow);
+        return blow.Impulse.Length();
     }
 
     /// <summary>部品を積んだ制御の場面の画面の 2 行目: 押し・体重移動と、踏み出しの相。</summary>

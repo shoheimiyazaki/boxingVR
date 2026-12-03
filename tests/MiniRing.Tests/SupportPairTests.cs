@@ -325,4 +325,173 @@ public sealed class SupportPairTests
 
         Assert.IsFalse(Stands(FootDriveKind.Joint, new Vector2(0f, 0.4f)), "joint drive (control) cannot hold 0.4 m/s sideways without stepping");
     }
+
+    /// <summary>
+    /// 対の道の積み重ねで、足の箱（かかと・つま先）が自分の重さを床へ掛けると（<see cref="LocomotionTuning.FootSelfWeight"/> 0、既定）、全身へ同じ Δv を足す横の押し（standbench と同じ）に耐える。
+    /// 足の箱の重さまで骨盤が持つ（1）と、荷重の抜けた足は垂直抗力が 0 で摩擦が効かず、押された速さのまま横へ滑って（0.45 m/s で 20 cm）支えを失う。
+    /// 測った限界（左 / 右）: 既定 0.46 / 0.45、足の箱の重さも骨盤が持つ場合 0.37 / 0.36。限界の際は割れるので、既定の限界より下（0.42）で比べる。
+    /// </summary>
+    [TestMethod]
+    public void Stack_PairDriveFootKeepsItsOwnWeightOnTheFloor_SoTheUnloadedFootDoesNotSlideAway()
+    {
+        bool Stands(float footSelfWeight, Vector2 direction)
+        {
+            var layer = FighterTuning.SupportPairStand.Locomotion! with
+            {
+                Components = true,
+                FootDrive = FootDriveKind.Pair,
+                FootCopMarginRatio = 0f,
+                CaptureRate = 8f,
+                SettledOffsetShare = 0f,
+                FootSelfWeight = footSelfWeight,
+            };
+            using var game = new BoxingGame(FighterTuning.SupportPairStand with { Locomotion = layer }, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+            var cpu = game.Cpu;
+            var forward = Vector3.Transform(Vector3.UnitZ, game.World.GetState(cpu.Parts.Pelvis).Orientation);
+            forward.Y = 0f;
+            forward = Vector3.Normalize(forward);
+            var velocity = ((forward * direction.X) + (Vector3.Cross(Vector3.UnitY, forward) * direction.Y)) * 0.42f;
+            for (var i = 0; i < 240 * 7; i++)
+            {
+                if (i == 240 * 3)
+                {
+                    foreach (var id in cpu.AllParts)
+                    {
+                        if (cpu.Owns(id))
+                        {
+                            game.World.ApplyLinearImpulse(id, velocity * game.World.GetMass(id));
+                        }
+                    }
+                }
+
+                game.Step(default, 1f / 240f);
+                if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        Assert.IsTrue(Stands(0f, new Vector2(0f, 1f)), "left push 0.42 (centre of mass): the foot keeps its own weight on the floor");
+        Assert.IsTrue(Stands(0f, new Vector2(0f, -1f)), "right push 0.42");
+        Assert.IsFalse(Stands(1f, new Vector2(0f, 1f)), "control: the pelvis carries the foot's weight too, so the unloaded foot has no friction and slides away");
+    }
+
+    /// <summary>
+    /// 対の道の上限は体の強さから出る（固定の値ではない）: 脚の関節トルクの上限 = 関節の最大トルク × 体格 × 脚の筋肉の残り × 活力 × 張り（<see cref="Fighter.ControlScale"/>）。
+    /// 張りを下げれば張りに比例し、脚の肉を削れば脚の強さに比例して、連続に下がる。無傷・張り 1 では今までの値と同じ（ControlScale 1 の掛け算は何も変えない）。
+    /// </summary>
+    [TestMethod]
+    public void TheLimbLimitsOfThePairFollowToneAndTheMuscleLeft()
+    {
+        using var game = new BoxingGame(FighterTuning.SupportPairStand, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()));
+        var cpu = game.Cpu;
+        for (var i = 0; i < 240; i++)
+        {
+            game.Step(default, 1f / 240f);
+        }
+
+        var full = cpu.GetLegTorqueLimits(0);
+        Assert.AreEqual(1f, cpu.ControlScale, 1e-6f, "an unhurt, fully toned body drives at scale 1");
+        Assert.IsGreaterThan(0f, full.Knee);
+
+        // 張り: 意識を連続に下げると、上限が ControlScale に比例して連続に下がる（段が無い）。
+        var previous = full.Knee;
+        foreach (var concussion in new[] { 0.45f, 0.55f, 0.65f, 0.75f })
+        {
+            cpu.Concussion = concussion;
+            game.Step(default, 1f / 240f);
+            var limits = cpu.GetLegTorqueLimits(0);
+            Assert.AreEqual(full.Knee * cpu.ControlScale, limits.Knee, 1e-3f * full.Knee, $"knee limit follows the tone at concussion {concussion}");
+            Assert.AreEqual(full.Hip * cpu.ControlScale, limits.Hip, 1e-3f * full.Hip, "hip limit follows the tone");
+            Assert.IsLessThan(previous, limits.Knee, "a lower tone gives a lower limit");
+            previous = limits.Knee;
+        }
+
+        // 脚の肉: 削った量に応じて、その脚の上限だけが下がる（もう一方の脚は変わらない）。
+        cpu.Concussion = 0f;
+        for (var i = 0; i < 240; i++)
+        {
+            game.Step(default, 1f / 240f);
+        }
+
+        var other = cpu.GetLegTorqueLimits(1);
+        var chain = cpu.GetLegChain(0);
+        var before = cpu.GetLegTorqueLimits(0).Knee;
+        var last = before;
+        foreach (var fraction in new[] { 0.2f, 0.4f })
+        {
+            SupportPairProbe.ErodeFlesh(cpu, chain.Thigh, fraction);
+            SupportPairProbe.ErodeFlesh(cpu, chain.Shin, fraction);
+            game.Step(default, 1f / 240f);
+            var knee = cpu.GetLegTorqueLimits(0).Knee;
+            Assert.IsLessThan(last, knee, $"eroding {fraction:P0} of the leg muscle lowers the limit");
+            last = knee;
+        }
+
+        Assert.IsLessThan(0.7f * before, last, "a 40% erosion takes a clear share of the leg's torque");
+        Assert.AreEqual(other.Knee, cpu.GetLegTorqueLimits(1).Knee, 1e-3f * other.Knee, "the other leg keeps its strength");
+    }
+
+    /// <summary>足を動かさない操作元は、歩く向きと踏み出しの目標だけを 0 にし、手・顔・頭・ひねりはそのまま通す（入力は目標のまま。体の物理は変えない）。</summary>
+    [TestMethod]
+    public void TheStationaryControlOnlyZeroesTheWalkAndTheStep()
+    {
+        var hand = new HandCommand(new Vector3(0.1f, 0.2f, 0.4f), false);
+        var inner = new ExternalControl
+        {
+            Command = new FighterCommand(new Vector3(0.7f, 0f, 0.3f), Vector3.UnitZ, hand, hand, new Vector3(0f, -0.1f, 0.05f), 0.4f, Step: new Vector3(0.2f, 0f, 0.1f)),
+        };
+        var read = new StationaryControl(inner).Read(default(FighterSense), Dt);
+        Assert.AreEqual(Vector3.Zero, read.MoveWorld);
+        Assert.AreEqual(Vector3.Zero, read.Step);
+        Assert.AreEqual(inner.Command.FaceDirection, read.FaceDirection);
+        Assert.AreEqual(inner.Command.Left, read.Left);
+        Assert.AreEqual(inner.Command.HeadOffset, read.HeadOffset);
+        Assert.AreEqual(inner.Command.TwistBias, read.TwistBias);
+    }
+
+    /// <summary>
+    /// 効く打撃（あごを振り抜いて頭をねじる撃力: 意識を全部飛ばす回転の速さの <c>ratio</c> 倍）が入ると、対の道の体は、意識 → 張り → 肢の上限の順に連続に弱り、最後に崩れる。
+    /// 弱い撃力では張りは変わらず立ち、撃力を上げるほど張りの最低が単調に下がる（段差の切り替えでなく、意識に連続につながる）。回転の速さ ω の 2 乗の脳しんとうが全部になる撃力で、立っていられず倒れる。
+    /// 頭への運動量は入れない（意識だけを落とす。実際の拳の運動量は別に体を押す）。
+    /// </summary>
+    [TestMethod]
+    public void AnEffectiveBlowToTheChinLowersTheToneContinuouslyAndTheFightingPairBodyCollapses()
+    {
+        var tones = new List<float>();
+        var collapsed = new List<bool>();
+        foreach (var ratio in new[] { 0.3f, 0.6f, 0.8f, 1.0f })
+        {
+            var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 1.1f } };
+            using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, corners);
+            var minTone = 1f;
+            var down = false;
+            for (var i = 0; i < 240 * 6; i++)
+            {
+                if (i == 240 * 3)
+                {
+                    MiniRing.Arena.StandDemo.HeadStrike(game, ratio, FighterTuning.SupportPairFight.ConcussionSpin, momentum: false);
+                }
+
+                game.Step(default, Dt);
+                minTone = MathF.Min(minTone, game.Cpu.Tone);
+                down |= game.Cpu.State != FighterState.Standing || game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f;
+            }
+
+            tones.Add(minTone);
+            collapsed.Add(down);
+        }
+
+        Assert.IsGreaterThan(0.95f, tones[0], "a light blow leaves the tone");
+        for (var k = 1; k < tones.Count; k++)
+        {
+            Assert.IsLessThan(tones[k - 1], tones[k], $"the stronger the blow, the lower the lowest tone ({string.Join(", ", tones)})");
+        }
+
+        Assert.IsFalse(collapsed[0] || collapsed[1], "a blow that leaves some tone does not drop the fighter");
+        Assert.IsTrue(collapsed[3], "a blow that takes all of the consciousness drops the fighter: the pair body follows the tone");
+    }
 }

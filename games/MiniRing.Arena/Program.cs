@@ -122,6 +122,7 @@ try
         "standgait" => StandGaitCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standfootwork" => StandFootworkCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standpair" => StandPairCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
+        "standfight" => StandFightCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standcompare" => StandCompareCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
         "standbench" => StandBench.Command(Options.Parse(argv[1..], StandBench.OptionNames)),
         "standhexa" => StandHexaCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
@@ -2431,6 +2432,18 @@ static int StandCompareCommand(Options o)
     var only = o.Get("only");
     var scenes = StandDemo.CompareScenes().Where(s => only is null || s.Title.Contains(only, StringComparison.Ordinal)).ToList();
     new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("足の駆動の見比べ（関節の道・対の道。同じ押しを順に、重心の Δv）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandFightCommand(Options o)
+{
+    StandDemo.Stage = BalanceStage.Layout(o);
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standfight.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var scenes = StandDemo.FightScenes();
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("対の道の打ち合い（足を動かさず、外の補助 0。効く打撃で崩れる）",
         step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
     Console.WriteLine(video);
     return 0;
