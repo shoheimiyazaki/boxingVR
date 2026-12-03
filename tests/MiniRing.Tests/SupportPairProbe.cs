@@ -243,10 +243,16 @@ public sealed class SupportPairProbe
                     n++;
                 }
 
+                var footYaw = (MathF.Atan2(fwd.X, fwd.Z) - MathF.Atan2(Vector3.Transform(Vector3.UnitZ, f.World.GetState(f.Parts.Pelvis).Orientation).X, Vector3.Transform(Vector3.UnitZ, f.World.GetState(f.Parts.Pelvis).Orientation).Z)) * 57.3f;
+                // 股: 骨盤に対する腿の回転ベクトル [度]（X = 前後の振り、Y = ひねり、Z = 開き）。
+                var rel = Quaternion.Concatenate(f.World.GetState(f.GetLegChain(foot).Thigh).Orientation, Quaternion.Conjugate(f.World.GetState(f.Parts.Pelvis).Orientation));
+                var relAngle = 2f * MathF.Acos(Math.Clamp(MathF.Abs(rel.W), 0f, 1f));
+                var relAxis = rel.W < 0f ? -new Vector3(rel.X, rel.Y, rel.Z) : new Vector3(rel.X, rel.Y, rel.Z);
+                var hip = relAxis.LengthSquared() > 1e-12f ? Vector3.Normalize(relAxis) * relAngle * 57.3f : Vector3.Zero;
                 var actual = frame is { } fr ? fr.FootForce[foot] / w : Vector3.Zero;
                 var dist = foot == 0 ? l.DistributedFootForces.Foot0 / w : l.DistributedFootForces.Foot1 / w;
                 text.Append(string.Create(CultureInfo.InvariantCulture,
-                    $" | F{foot} pts={mask} hMin={heelMin * 100f:F1}/{toeMin * 100f:F1}cm roll={roll:F1} pitch={pitch:F1} d=({d.X * 100f:F1},{d.Z * 100f:F1})cm v=({heelState.LinearVelocity.X:F2},{heelState.LinearVelocity.Z:F2}) y={heelState.Position.Y * 100f:F1} real=({actual.X:F2},{actual.Y:F2},{actual.Z:F2}) pair=({dist.X:F2},{dist.Y:F2},{dist.Z:F2}) knee={f.KneeBend((Hand)foot) * 57.3f:F0} drv=({f.DiagFootDrive(foot).Force.X / w:F3},{f.DiagFootDrive(foot).Force.Z / w:F3}) err=({f.DiagFootDrive(foot).Error.X * 100f:F1},{f.DiagFootDrive(foot).Error.Z * 100f:F1})cm hx={heelState.Position.X:F3} px={f.World.GetState(f.Parts.Pelvis).Position.X:F3}"));
+                    $" | F{foot} pts={mask} hMin={heelMin * 100f:F1}/{toeMin * 100f:F1}cm roll={roll:F1} pitch={pitch:F1} d=({d.X * 100f:F1},{d.Z * 100f:F1})cm v=({heelState.LinearVelocity.X:F2},{heelState.LinearVelocity.Z:F2}) y={heelState.Position.Y * 100f:F1} real=({actual.X:F2},{actual.Y:F2},{actual.Z:F2}) pair=({dist.X:F2},{dist.Y:F2},{dist.Z:F2}) knee={f.KneeBend((Hand)foot) * 57.3f:F0} yaw={footYaw:F1} hip=({hip.X:F1},{hip.Y:F1},{hip.Z:F1}) drv=({f.DiagFootDrive(foot).Force.X / w:F3},{f.DiagFootDrive(foot).Force.Z / w:F3}) err=({f.DiagFootDrive(foot).Error.X * 100f:F1},{f.DiagFootDrive(foot).Error.Z * 100f:F1})cm hx={heelState.Position.X:F3} px={f.World.GetState(f.Parts.Pelvis).Position.X:F3}"));
             }
 
             TestContext.WriteLine(text.ToString());
