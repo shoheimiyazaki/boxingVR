@@ -33,7 +33,8 @@ public readonly record struct StepPlan(int SwingLeg, Vector3 Landing, float Swin
 /// <param name="ForwardSpeed">胴体の前進の目標速度 [m/s]（向きに沿って）。</param>
 /// <param name="Hold">止まる点（捕捉点をここへ戻す）。null なら前後は速さを追い、左右は一歩の予定に合わせる。</param>
 /// <param name="Plan">一歩の予定（無ければ左右も止まる点か支えの中心へ戻す）。</param>
-public readonly record struct SupportCommand(FootGoal Left, FootGoal Right, float Heading, float ForwardSpeed, Vector2? Hold, StepPlan? Plan)
+/// <param name="PelvisHeight">骨盤の剛体の原点の高さの目標（世界の Y）。null = 立つ高さ <see cref="WalkerSupport.StandHeight"/>。</param>
+public readonly record struct SupportCommand(FootGoal Left, FootGoal Right, float Heading, float ForwardSpeed, Vector2? Hold, StepPlan? Plan, float? PelvisHeight = null)
 {
     /// <summary>足 <paramref name="leg"/> の指令。</summary>
     public FootGoal Foot(int leg) => leg == 0 ? Left : Right;
@@ -184,11 +185,28 @@ public sealed class WalkerSupport
         return LateralReady(plan, r);
     }
 
+    /// <summary>足 <paramref name="leg"/> の押せる範囲（縁の余裕を除く）で、点 <paramref name="point"/> に最も近い圧力中心。</summary>
+    public Vector2 CopToward(int leg, Vector2 point) => SoleGeometry.NearestInside(point, StancePolygon(leg));
+
+    /// <summary>今の支持（床に着いている足）の押せる範囲で、点 <paramref name="point"/> に最も近い点（範囲が無ければ点のまま）。</summary>
+    public Vector2 HoldPoint(Vector2 point)
+    {
+        var polygon = SupportPolygon(Supporting());
+        return polygon.Length > 0 ? SoleGeometry.NearestInside(point, polygon) : point;
+    }
+
     /// <summary>
     /// 今の支持のまま捕捉点 <paramref name="dcm"/> を止められるか: 床に着いている支持足の押せる範囲（縁の余裕を除いた凸包）の内に捕捉点がある。
     /// 外なら、圧力中心をどこへ置いても捕捉点は足の外へ離れていく（止まるには足を捕捉点の所へ出すしかない）。
     /// </summary>
     public bool Holds(Vector2 dcm)
+    {
+        var polygon = SupportPolygon(Supporting());
+        return polygon.Length >= 3 && Vector2.DistanceSquared(SoleGeometry.NearestInside(dcm, polygon), dcm) < 1e-8f;
+    }
+
+    /// <summary>足ごとの、床に着いているか（荷重がある・足裏の角が床に着いている。直前の測り）。</summary>
+    private bool[] Supporting()
     {
         var supporting = new bool[2];
         for (var leg = 0; leg < 2; leg++)
@@ -196,8 +214,7 @@ public sealed class WalkerSupport
             supporting[leg] = Report.Contact[leg] || Report.GroundedPoints[leg] > 0;
         }
 
-        var polygon = SupportPolygon(supporting);
-        return polygon.Length >= 3 && Vector2.DistanceSquared(SoleGeometry.NearestInside(dcm, polygon), dcm) < 1e-8f;
+        return supporting;
     }
 
     /// <summary>
@@ -281,9 +298,15 @@ public sealed class WalkerSupport
 
         // ---- (2) 体全体の床の力 ----
         var pelvis = world.GetState(_body.Pelvis);
-        var errorY = StandHeight - pelvis.Position.Y;
+        var errorY = (command.PelvisHeight ?? StandHeight) - pelvis.Position.Y;
         var wz = 2f * MathF.PI * _tuning.HeightHz;
-        var vertical = mass * (g + (wz * wz * errorY) - (2f * _tuning.HeightDamping * wz * pelvis.LinearVelocity.Y));
+        var lift = (wz * wz * errorY) - (2f * _tuning.HeightDamping * wz * pelvis.LinearVelocity.Y);
+        if (_tuning.MaxLiftShare > 0f)
+        {
+            lift = Math.Clamp(lift, -_tuning.MaxLiftShare * g, _tuning.MaxLiftShare * g);
+        }
+
+        var vertical = mass * (g + lift);
         vertical = MathF.Max(0f, vertical);
 
         var forward = Forward(command.Heading);
@@ -295,7 +318,7 @@ public sealed class WalkerSupport
         var cmp = xi + ((k / omega) * (xi - xiRef)) - (feedForward / omega);
 
         // 一歩の最中は、左右だけ「着地の時刻に捕捉点が決まった所へ着く」圧力中心にする（前後は上の速さの式のまま）。
-        if (command.Plan is { TimeLeft: { } timeLeft } swingPlan && supporting[1 - swingPlan.SwingLeg] && !supporting[swingPlan.SwingLeg])
+        if (command.Hold is null && command.Plan is { TimeLeft: { } timeLeft } swingPlan && supporting[1 - swingPlan.SwingLeg] && !supporting[swingPlan.SwingLeg])
         {
             var lateral = LateralCopForStep(swingPlan, xi, omega, MathF.Max(MinTimeLeft, timeLeft), StancePolygon(1 - swingPlan.SwingLeg));
             cmp += right * Vector2.Dot(lateral - cmp, right);
@@ -320,12 +343,15 @@ public sealed class WalkerSupport
         var moment = WorldInertia(_body.Pelvis, pelvis.Orientation, (wa * wa * error) - (2f * _tuning.AttitudeDamping * wa * pelvis.AngularVelocity));
         moment += swingHipTorque; // 遊脚の股が骨盤を逆へ回す分を、床から打ち消す
 
-        // 傾きのモーメントは、両足で支える間は圧力中心のずれ δ（CMP から）で出す: M_x = −δz F_y、M_z = δx F_y。片足の間は圧力中心を CMP のまま
-        // （捕捉点の制御だけに使う）にして、傾きは全部を支持の股から骨盤へ掛ける（下の lost）。片足の幅は狭く、ずらすと足の縁に寄って足が転がり始め、
-        // 捕捉点の左右の制御の余地も食う（測り: 振り出しの間、圧力中心が足の外の縁に張り付き、骨盤が 5° 傾いたまま戻らなかった）。
+        // 傾きのモーメントは圧力中心のずれ δ（CMP から）で出す: M_x = −δz F_y、M_z = δx F_y。捕捉点の誤差は次の着地で受ける（歩行の一歩は着地点を
+        // 捕捉点から決める）。ただし捕捉の一歩（止める点がある片足の支え）の間だけは、圧力中心を CMP のまま（捕捉点を止めるのに使い切る）にし、傾きは
+        // 支持の股から骨盤へ掛ける（下の lost）: 押された体は捕捉点の離れ方がそのまま届くかどうかを決める（測り: 片足の間も傾きを圧力中心で出すと、
+        // 前・後ろへ 0.6 m/s の押しで着地が捕捉点に届かず倒れた）。歩行の片足の間に傾きを圧力中心で出さないと、遊脚の反動を受けられず骨盤が後ろへ 20° 傾き、
+        // 止まった所からの歩き出しで後ろへ倒れた。
         var cop = cmp;
         var single = (supporting[0] ? 1 : 0) + (supporting[1] ? 1 : 0) == 1;
-        if (vertical > 1e-3f && !single)
+        var capturing = single && command.Hold is not null;
+        if (vertical > 1e-3f && !capturing)
         {
             cop += new Vector2(moment.Z / vertical, -moment.X / vertical);
         }
@@ -360,7 +386,7 @@ public sealed class WalkerSupport
             report.FootForce[leg] = f;
             report.FootCop[leg] = copPerFoot[leg];
             var yaw = moment.Y * share[leg];
-            StanceLeg(leg, f, point, yaw, -lost * share[leg], command.Heading, dt, ref saturated);
+            StanceLeg(leg, f, point, yaw, -lost * share[leg], capturing ? _tuning.UnheldHipShare : 0f, command.Heading, dt, ref saturated);
         }
 
         report.Saturated = saturated;
@@ -383,6 +409,13 @@ public sealed class WalkerSupport
         // 前後: 速さを追う（ξ_ref = x + v_des/ω を体と一緒に動かす: p = x + (1 + k/ω)(v − v_des)/ω）。
         var reference = x + (forward * (command.ForwardSpeed / omega));
         feedForward = forward * command.ForwardSpeed;
+        if (command.Plan is { TimeLeft: null } lift && Vector2.Dot(xi, forward) < BackEdge(1 - lift.SwingLeg, forward) + _tuning.LiftBackMargin)
+        {
+            // 捕捉点が残す足の押せる範囲の後ろの縁より後ろなら、離地の前に捕捉点を残す足の上（押せる範囲の重心）へ運ぶ（後ろにあるまま上げると、片足の圧力中心は
+            // 捕捉点より前にしか置けず、捕捉点が後ろへ離れていく: 測り: 前後に開いて止まった所から後ろの足を出し、体が後ろへ 21° 傾いて倒れた）。前後だけを
+            // 寄せると、前後に開いた両足の多角形の斜めの縁に捕捉点が張り付き、左右が動かなくなった。
+            return SoleGeometry.Centroid(StancePolygon(1 - lift.SwingLeg));
+        }
 
         // 左右: 次の一歩の離地の時刻に、捕捉点が「残す足の中心に圧力中心を置けば着地の時刻に決まった所へ着く」位置にあるように。
         var lateral = Vector2.Dot(SupportCenter(supporting), right);
@@ -418,6 +451,18 @@ public sealed class WalkerSupport
         return center + (right * (lateral - Vector2.Dot(center, right)));
     }
 
+    /// <summary>足 <paramref name="leg"/> の押せる範囲の、向き <paramref name="forward"/> の後ろの縁（座標）。</summary>
+    private float BackEdge(int leg, Vector2 forward)
+    {
+        var back = float.PositiveInfinity;
+        foreach (var corner in StancePolygon(leg))
+        {
+            back = MathF.Min(back, Vector2.Dot(corner, forward));
+        }
+
+        return back;
+    }
+
     /// <summary>直前の指令の向き（一歩の左右の計算の座標）。</summary>
     private float _heading;
 
@@ -428,7 +473,8 @@ public sealed class WalkerSupport
         var total = MathF.Max(1e-3f, report.Load[0] + report.Load[1]);
         for (var leg = 0; leg < 2; leg++)
         {
-            var unloading = command.Plan is { TimeLeft: null } plan && plan.SwingLeg == leg && LateralReady(plan, report);
+            // 止める点がある（走る両足の支え）なら、左右の用意を待たずに抜く: 次の一歩の着地点は捕捉点から決め直すので、離地の時刻の左右の位置は問わない。
+            var unloading = command.Plan is { TimeLeft: null } plan && plan.SwingLeg == leg && (command.Hold is not null || LateralReady(plan, report));
             _cap[leg] = unloading
                 ? MathF.Max(0f, MathF.Min(_cap[leg], report.Load[leg] / total) - (_tuning.UnloadRate * dt))
                 : MathF.Min(1f, _cap[leg] + (_tuning.LoadRate * dt));
@@ -445,6 +491,11 @@ public sealed class WalkerSupport
         }
 
         var polygon = StancePolygon(stance);
+        if (Vector2.Dot(report.Dcm, Forward(_heading)) < BackEdge(stance, Forward(_heading)) + _tuning.LiftBackMargin)
+        {
+            return false;
+        }
+
         var p = LateralCopForStep(plan, report.Dcm, report.Omega, plan.SwingTime, polygon);
         var right = Right(_heading);
         var lateral = MathF.Abs(Vector2.Dot(p - SoleGeometry.Centroid(polygon), right));
@@ -519,7 +570,7 @@ public sealed class WalkerSupport
     /// 支持の脚: 床の力 <paramref name="force"/>（圧力中心 <paramref name="point"/>、鉛直まわりのモーメント <paramref name="yaw"/>）を受ける股・膝・足首のトルク。
     /// <paramref name="hipExtra"/> は股へ足すトルク（腿へ。骨盤は逆を受ける）: 圧力中心で出せなかった骨盤の傾きの分。
     /// </summary>
-    private void StanceLeg(int leg, Vector3 force, Vector3 point, float yaw, Vector3 hipExtra, float heading, float dt, ref int saturated)
+    private void StanceLeg(int leg, Vector3 force, Vector3 point, float yaw, Vector3 hipExtra, float unheldShare, float heading, float dt, ref int saturated)
     {
         var world = _body.World;
         var c = _body.Chain(leg);
@@ -552,6 +603,7 @@ public sealed class WalkerSupport
         // 測り: 遊脚の股の反作用を打ち消す 100 N·m を股だけに掛けると、0.15 秒で支持の足の荷重が 0 になった）。床が受けられるのは、足首のトルクが示す圧力中心が
         // 足裏の押せる範囲に入る分まで（床の垂直の力は直前の測り）。越える分は掛けず、骨盤の傾きとして残す（両脚支持で圧力中心のずれで戻す）。
         hipExtra = new Vector3(hipExtra.X, 0f, hipExtra.Z);
+        var wantedExtra = hipExtra;
         if (hipExtra.LengthSquared() > 0f && measured > 1e-3f)
         {
             var total = ankle + hipExtra;
@@ -566,7 +618,10 @@ public sealed class WalkerSupport
             hipExtra = Vector3.Zero;
         }
 
-        hip += hipExtra;
+        // 床が受けられない分を股から掛けるのは、支持の足が床に乗っている割合（scale）の分だけ。指令の垂直の力が 0 の間（腰を落とし始める瞬間: 高さの PD が
+        // −g より下を指令する）は scale = 1 のまま全部を掛ける: 0 にすると、踏み込みの始めに骨盤が倒れ、前へ 1 m/s の押しが耐えなくなった
+        // （押しの掃き 48 → 42/80、前は 0.3 まで）。
+        hip += hipExtra + ((wantedExtra - hipExtra) * (unheldShare * MathF.Pow(scale, _tuning.UnheldLoadPower)));
         knee += hipExtra;
         ankle += hipExtra;
 

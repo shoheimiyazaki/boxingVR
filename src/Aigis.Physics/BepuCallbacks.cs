@@ -33,6 +33,16 @@ internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
     /// body's initial value in <see cref="BodyFriction"/>.</summary>
     public float FrictionCoefficient;
 
+    /// <summary>
+    /// Treat the combined friction coefficient as the whole manifold's: Bepu 2.4 limits a convex manifold's friction to the
+    /// coefficient times the <em>average</em> of its contacts' normal impulses, so a box resting flat on a floor (4 contacts)
+    /// slides at a quarter of the coefficient (measured: a 10 kg box under a horizontal force of 0.26 × its weight slides
+    /// with coefficient 1; a lying capsule, 2 contacts, at 0.5). When set, a convex manifold's coefficient is multiplied by
+    /// its contact count so the friction limit is the coefficient times the total normal impulse (Coulomb's law). Off by
+    /// default: existing worlds keep their behavior.
+    /// </summary>
+    public bool TotalFriction;
+
     /// <summary>Per-body collision filters (owned by <see cref="PhysicsWorld"/>); every non-static body has one.</summary>
     public CollidableProperty<SubgroupCollisionFilter> CollisionFilters;
     /// <summary>Per-body contact-generation switches (owned by <see cref="PhysicsWorld"/>).</summary>
@@ -226,6 +236,11 @@ internal struct NarrowPhaseCallbacks : INarrowPhaseCallbacks
         pairMaterial.FrictionCoefficient = MathF.Max(
             MathF.Min(FrictionOf(pair.A), FrictionOf(pair.B)),
             MathF.Max(GripOf(pair.A), GripOf(pair.B)));
+        if (TotalFriction && typeof(TManifold) == typeof(ConvexContactManifold) && manifold.Count > 1)
+        {
+            pairMaterial.FrictionCoefficient *= manifold.Count;
+        }
+
         var soft = IsSoft(pair.A) || IsSoft(pair.B);
         pairMaterial.MaximumRecoveryVelocity = soft ? SoftContactMaximumRecoveryVelocity : MaximumRecoveryVelocity;
         var frequency = MathF.Max(FrequencyOf(pair.A), FrequencyOf(pair.B));

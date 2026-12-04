@@ -23,6 +23,12 @@ public sealed record WalkerTuning
     /// </summary>
     public float WalkAcceleration { get; init; } = 0.8f;
 
+    /// <summary>
+    /// 走る速さ [m/s]（<see cref="WalkController.Running"/>）。歩行（<see cref="WalkSpeed"/>）の 4 倍を超え、人の早歩きから走り出しの境（1.2〜2 m/s）の入口。
+    /// 上げ方は歩行と同じ <see cref="WalkAcceleration"/>。研究中（docs/plans/WALKING_CONTROLLER_PLAN.md §6.4）: 実際の速さは 0.78 m/s 止まり。
+    /// </summary>
+    public float RunSpeed { get; init; } = 1.2f;
+
     /// <summary>振り出しの時間 [s]（計画書 §4、0.32）。</summary>
     public float SwingTime { get; init; } = 0.32f;
 
@@ -91,6 +97,63 @@ public sealed record WalkerTuning
     /// 伸び切り（1）の手前で、膝が浅い所の力の取り出しにくさを残す（下半身の部品化の計画の F3: 膝が 5° 未満へ伸びる力を指令しない）。
     /// </summary>
     public float MaxReach { get; init; } = 0.97f;
+
+    /// <summary>
+    /// 捕捉の一歩で腰を落とせる深さ: 股から足首までの高さの下限 ÷ 脚の長さ。腿とすねが同じ長さなら 0.75 で膝の曲げ 83°（深い踏み込み）。立つ高さ（0.92）
+    /// のままでは脚が水平に 27 cm しか届かない。
+    /// </summary>
+    public float LungeLegShare { get; init; } = 0.75f;
+
+    /// <summary>
+    /// 両足で止まるとき、止める点（捕捉点を戻す先）を、止め始めの捕捉点から両足の中点へ寄せる速さ [m/s]。捕捉点の戻りを圧力中心の余裕の内に収める
+    /// （捕捉点が e^{−kt} で止める点を追い、圧力中心は捕捉点から (速さ / ω) 程度だけずれる: 0.15 / 3.4 ≈ 4 cm、足の幅の半分ほど）。
+    /// </summary>
+    public float RecenterSpeed { get; init; } = 0.05f;
+
+    /// <summary>
+    /// 捕捉の一歩で、着地の時刻の捕捉点より進む向き（残す足の圧力中心から捕捉点へ）へ足を先に置く分 [m]（足の中で圧力中心が捕捉点を押し戻せる余裕）。
+    /// 押しの掃き（4 向き × 5 段 × 押す時刻 4 つ）と歩行の 3 場面で 0.09 / 0.10 / 0.11（と 0.13 / 0.16）を比べ、0.09〜0.11 のどれでも場面が通る範囲の中ほど
+    /// （0.13・0.16 は止め・再開で中断した）。
+    /// </summary>
+    public float CaptureMargin { get; init; } = 0.1f;
+
+    /// <summary>
+    /// 捕捉の一歩の片足の支えで、床が受けられない骨盤の傾きのトルク（足首の示す圧力中心が足の押せる範囲を越える分）を、それでも支持の股から骨盤へ掛ける割合。
+    /// 反作用は支持の腿が受け、脚の形が少し崩れる（膝・足首へは渡さない: 渡すと足が縁で転がり、押しの掃きで止まった本数が 46 → 13）。0 では押された体の骨盤が
+    /// 前後・横へ 24〜34° 傾き、後ろへの押しは 0.3 m/s までしか耐えなかった（1 で 0.6 m/s、傾き 5〜7°）。歩行の一歩では掛けない（遊脚の反動で支持の足の荷重が
+    /// 抜け、跳ねて前へ 23° 傾いた）。
+    /// </summary>
+    public float UnheldHipShare { get; init; } = 1f;
+
+    /// <summary>
+    /// 床が受けられない股のトルク（<see cref="UnheldHipShare"/>）を、支持の足が今受けている荷重の割合（測った荷重 ÷ 指令の垂直の力）の何乗で弱めるか。
+    /// 反作用で支持の脚が伸びて足の荷重が抜けると、股のトルクも抜ける（足が床を離れた脚は股で骨盤を立てられない）。0（弱めない）では止める一歩で体が跳ね、
+    /// 支えの足が 5 cm 転がった。0 / 0.5 / 1 を、離地の前の深さ 0.03〜0.05・先へ置く分 0.09〜0.11 と掛け合わせて比べ、0.5 は離地の前の深さ 0.03 で
+    /// 先へ置く分のどれでも止め・再開の 3 回がそろい、支えの足のずれ 3 mm（1 は 0.09 で 2 回）。
+    /// </summary>
+    public float UnheldLoadPower { get; init; } = 0.5f;
+
+    /// <summary>
+    /// 離地の前に、捕捉点を残す足の押せる範囲の後ろの縁より前へ入れる深さ [m]。縁ぎりぎりで上げると、遊脚の反動を受ける圧力中心の余地が後ろに無く、
+    /// 骨盤が後ろへ傾いて捕捉点が支えの後ろへ出た（測り: 前後に開いて止まった所から歩き出し、骨盤が 19° 後ろへ）。0.03 / 0.04 / 0.05 を比べ（上の
+    /// <see cref="UnheldLoadPower"/> の掃き）、0.03 で止め・再開の 3 回がそろう範囲が最も広い（0.05 以上は捕捉点が届かず歩き出せないことがある）。
+    /// </summary>
+    public float LiftBackMargin { get; init; } = 0.03f;
+
+    /// <summary>
+    /// 捕捉の一歩で、脚（股 → 足首）を横へ倒せる角 [rad]。足首の可動域（円錐 40°）の半分: 足首の内返し・外返しの筋は底屈の 1/4 の強さしかなく、
+    /// 可動域の端まで使うと足を平らに保てない。
+    /// </summary>
+    public float MaxLegRoll { get; init; } = 20f * MathF.PI / 180f;
+
+    /// <summary>
+    /// 捕捉の一歩で、振り出す足を残す足の外側へ置くときの、足の幅に足す隙間 [m]（足の中心どうしの左右の間隔の下限 = 足の幅 + これ）。足の箱どうしは
+    /// 重ねない（脚どうしは当たらないので、交差の一歩はできる: WalkController.Recovery）。足の幅（10 cm）の 3 割。
+    /// </summary>
+    public float FootClearance { get; init; } = 0.03f;
+
+    /// <summary>捕捉の一歩で着地点を決め直すときの、残りの時間の下限 [s]（着地の直前に e^{ω·0} = 1 で見積もりが縮み、足を急に動かさない: 240 Hz の 12 歩）。</summary>
+    public float MinReplanTime { get; init; } = 0.05f;
 
     /// <summary>候補を手前へ縮めるときの刻み [m]（計画書 §4 の 2: 前へ出しすぎた候補を縮めて確かめ直す）。</summary>
     public float ShrinkStep { get; init; } = 0.02f;
@@ -166,4 +229,17 @@ public sealed record WalkerTuning
     /// 抜く速さ（<see cref="UnloadRate"/>）と同じ 5 では、着いた足が 0.2 秒のあいだ荷重を受けられず、圧力中心が古い足に残って捕捉点が新しい足の外まで流れた。
     /// </summary>
     public float LoadRate { get; init; } = 20f;
+
+    /// <summary>
+    /// 高さの PD が出す上下の加速度の上限 [g の割合]。0 は切らない（既定）。走り（研究中、docs/plans/WALKING_CONTROLLER_PLAN.md §6.4）では、着地のたびに
+    /// 沈んだ骨盤を戻す上向きの力が大きく、体が跳ねて支えの足が浮いた。0.5 で走りは 21〜22 歩続いて止まれたが、押しの掃きの耐えた本数が 48 → 36/80 に減った
+    /// （押された直後に腰を落とす・戻すのが遅れる）ので、既定では切らない。
+    /// </summary>
+    public float MaxLiftShare { get; init; }
+
+    /// <summary>
+    /// 走るときの股の高さの上限 [脚の長さの割合]（足首から股まで）。立つ高さ（0.92）より下げ、脚に曲げの余裕を残す（着地の衝撃を膝で受ける）。
+    /// 測り（MaxLiftShare 0.5 の走り）: 0.85 で 18〜22 歩、0.8 で 8 歩、0.9 で 10 歩。
+    /// </summary>
+    public float RunLegShare { get; init; } = 0.85f;
 }

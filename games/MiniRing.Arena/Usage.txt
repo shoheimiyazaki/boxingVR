@@ -19,7 +19,8 @@
   standfootwork [--out file.mp4] [--fps F] [--stage balance]                                              ボクシングのフットワークの動画（後退 → 前進 → 左へ → 右へ。標準・LoadGaitStep・BoxingFootwork。計画 §13）
   standstack [--out file.mp4] [--fps F] [--only 題の一部] [--stage balance]                                部品を積んだ立つ制御（F4〜F7、LocomotionTuning.Components）の動画（後ろ・前・横 0.8 m/s の押し・後ろへ 1.2・1.6 の踏み出し・体重を片足へ・旧い一枚岩の層との比べ。押しは胸の速さ。計画 docs/plans/LOWER_BODY_COMPONENTS_PLAN.md §5.2）
   standbout [--out file.mp4] [--fps F] [--stage balance]                                                ボット同士の試合で見る立ち方の動画（標準・脚が高さを保つ 44 Hz・66 Hz。swarmer 対 champion、種 4。計画 docs/plans/PHYSICS_FOUNDATION_PLAN.md §10.14）
-  walker --scene stand|step|walk|startstop [--seconds S] [--every N] --out <名前>                          簡略の二足（下半身だけ・上半身は質点）の 3 状態の歩行。<名前>.walker.json と要約、動画は py -3 tools/walkcard.py（計画 docs/plans/WALKING_CONTROLLER_PLAN.md）
+  walker --scene stand|step|walk|startstop|push|run [--seconds S] [--every N] [--push V --push-dir D --push-at T] [--tune 名前=値,...] --out <名前>  （--sweep 1 で押しの耐えの表）
+                           簡略の二足（下半身だけ・上半身は質点）の 3 状態の歩行。<名前>.walker.json と要約、動画は py -3 tools/walkcard.py（計画 docs/plans/WALKING_CONTROLLER_PLAN.md）
   drill [--book f.json] [--bouts N] [--seconds S]                                防御ドリル: 防御技 × 拳の種類の効き目の表
   drilltune [--defense a,b|all] [--book f.json] [--gens G] [--pop P] [--log f.md] [--out book.json]
                                                                                   防御技ごとの最適化（ドリルで PDCA）

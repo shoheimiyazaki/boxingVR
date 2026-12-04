@@ -41,6 +41,7 @@ Aigis の CLAUDE.md の規約「別のゲームを作るならリポジトリを
 | `src/Aigis.Render/Voxels/VoxelSnapshot.cs` | `VoxelSnapshot.Blend`（同じボクセルの体の 2 枚の間の置き場所を補間。色は近い方）。リプレイが貯めた場面の間を描く（docs/REPLAY.md） |
 | `src/Aigis.Physics/PhysicsWorld.Joints.cs`（2026-11-17） | `SetTwistLimitRange`（動いている TwistLimit の角度の範囲を変える: 靭帯が伸び・切れた肘）、`SetTwistLimitSpring`（TwistLimit のばねの固さ: 肘の止まり）、`GetTwistAngle`（関節が測るのと同じねじれ角）。`docs/GRAPPLING.md` §6 |
 
+- `PhysicsWorld` に任意の `totalFriction`（`BepuCallbacks.TotalFriction`、2026-12-04）: 凸の接触の摩擦の上限を、接触の点の数で割らずに μ × 接触全体の垂直の力にする（Bepu 2.4 は点ごとに μ / 点の数で効かせ、平らに置いた箱は重さ × μ の 1/4 で滑り出す: `TotalFrictionTests`）。既定は false で今まで通り（試合・`PhysicsVersion` に響かない）。使うのは簡略の二足の世界だけ（足が 4 点で着いても係数どおりに止まる。`docs/plans/WALKING_CONTROLLER_PLAN.md` §6）。
 - `HumanoidRagdoll.AttachJointAt` に任意の `ankleBallHz` / `ankleLimitHz`（足首の球の拘束と限界のばねの固さ）を足した（2026-12-04。簡略の二足の歩行が、`Build` の `legHz` / `ankleLimitHz` と同じ固さの足首を 1 関節ずつ作るため。0 なら今まで通りの組み込みの値: 既存の呼び出しは同じ足首を作る）。
 - `PhysicsWorld.SetAngularServoSettings` / `SetTwistServoSettings` に任意の `maxSpeed`（サーボの最大の速さ）を足した（2026-11-17。MiniRing が膝の制御で蹴る脚のサーボの速さの上限だけを上げるため。渡さなければ今まで通り速さの上限は変えない）。
 既存の呼び出しの挙動は変わりません（既定の経路は従来どおり）。

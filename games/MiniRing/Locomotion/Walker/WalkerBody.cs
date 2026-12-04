@@ -137,9 +137,28 @@ public sealed class WalkerBody
         var boxCenter = new Vector3(0f, -lift, 0f);
         var upperOnPelvis = new Vector3(0f, upperY - lift, 0f);
         var p = half.Pelvis;
-        var boxInertia = (masses.Pelvis / 3f) * new Vector3((p.Y * p.Y) + (p.Z * p.Z), (p.X * p.X) + (p.Z * p.Z), (p.X * p.X) + (p.Y * p.Y));
-        var tilt = (masses.Pelvis * lift * lift) + (upperMass * upperOnPelvis.Y * upperOnPelvis.Y);
-        var inertia = boxInertia + new Vector3(tilt, 0f, tilt);
+
+        // 骨盤の剛体の慣性: 骨盤・胸・頭・下ろした両腕（上腕・前腕）の箱を、骨盤に固めた形で合わせる（各箱の慣性 + 合わせた重心からの平行軸）。
+        // 上半身を重心の近くの 1 点にすると、前後・左右に回る慣性は 0.6 kg·m² しかなく（本物の胴・頭・腕の 1/4）、骨盤の向きの PD の床のモーメントが
+        // 弱く、押された・脚を振った反作用で骨盤が 15〜25° 傾いた（測り: 後ろへ 0.6 m/s の押し、股のトルクは上限の 1/5 のまま）。腕は肩の横に下がる。
+        var armX = half.Chest.X + half.UpperArm.Y;
+        (float Mass, Vector3 Center, Vector3 Half)[] parts =
+        [
+            (masses.Pelvis, Vector3.Zero, p),
+            (masses.Chest, new Vector3(0f, chestY, 0f), half.Chest),
+            (masses.Head, new Vector3(0f, headY, 0f), half.Head),
+            (masses.UpperArm, new Vector3(-armX, upperArmY, 0f), Hanging(half.UpperArm)),
+            (masses.UpperArm, new Vector3(armX, upperArmY, 0f), Hanging(half.UpperArm)),
+            (masses.Forearm, new Vector3(-armX, forearmY, 0f), Hanging(half.Forearm)),
+            (masses.Forearm, new Vector3(armX, forearmY, 0f), Hanging(half.Forearm)),
+        ];
+        var inertia = Vector3.Zero;
+        foreach (var (m, center, h) in parts)
+        {
+            var r = center - new Vector3(0f, lift, 0f); // 合わせた重心（骨盤の箱の中心から lift だけ上）から
+            var own = (m / 3f) * new Vector3((h.Y * h.Y) + (h.Z * h.Z), (h.X * h.X) + (h.Z * h.Z), (h.X * h.X) + (h.Y * h.Y));
+            inertia += own + (m * new Vector3((r.Y * r.Y) + (r.Z * r.Z), (r.X * r.X) + (r.Z * r.Z), (r.X * r.X) + (r.Y * r.Y)));
+        }
 
         // 脚の長さ: 股（骨盤の箱の底の中心。ファイターの脚はここを軸に回る）から足裏まで。
         var thighHalf = half.Thigh;
@@ -363,6 +382,9 @@ public sealed class WalkerBody
 
     /// <summary>足裏の中心（押せる範囲の角 <see cref="PressCorners"/> の平均、世界）。足のアンカー・着地点・止まる点はこの点で言う。</summary>
     public Vector3 SoleCenter(int leg) => Average(PressPoints(leg));
+
+    /// <summary>腕の箱（ファイターの組み立てでは長い軸が X = 横へ広げた形）を下ろした形の半分の寸法（長い軸を Y へ）。</summary>
+    private static Vector3 Hanging(Vector3 half) => new(half.Y, half.X, half.Z);
 
     private static Vector3 Average(ReadOnlySpan<Vector3> points)
     {

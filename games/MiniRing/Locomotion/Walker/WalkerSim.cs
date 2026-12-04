@@ -27,7 +27,9 @@ public sealed class WalkerSim : IDisposable
     {
         Tuning = tuning ?? new WalkerTuning();
         var body = fighter ?? FighterTuning.LocomotionStand;
-        World = new PhysicsWorld(conserveAngularMomentum: body.JointDrive);
+        // 摩擦は接触の面全体の係数（totalFriction）: Bepu 2.4 の凸の接触は係数を接触の点の数で割って効かせ、平らに着いた足（4 点）は係数 1 でも重さの 0.25 倍の
+        // 水平の力で滑った（測り: 前へ 1 m/s の押しの踏み込みの後、前の足が体重を受けたまま 30 cm 前へ滑り 45° 回った。WalkerProbe.BoxFriction）。
+        World = new PhysicsWorld(conserveAngularMomentum: body.JointDrive, totalFriction: true);
         World.AddStaticBox(new Vector3(0f, FloorY - 0.5f, 0f), new Vector3(20f, 0.5f, 20f));
         Body = WalkerBody.Build(World, body, (contact ?? new LocomotionTuning()).FootContactHz, new Vector3(0f, FloorY, 0f), Tuning.StandLegShare);
         Support = new WalkerSupport(Body, Tuning, FloorY);
@@ -89,8 +91,17 @@ public sealed class WalkerSim : IDisposable
         }
     }
 
-    /// <summary>骨盤（上半身の質点を含む）の速さを <paramref name="deltaVelocity"/> だけ変える押し（試験用: 骨盤（上半身の質点を含む）の質量 × 速さの変化の力積を骨盤に。体全体の重心の速さの変化はこれより小さい）。</summary>
-    public void Push(Vector3 deltaVelocity) => World.ApplyLinearImpulse(Body.Pelvis, deltaVelocity * World.GetMass(Body.Pelvis));
+    /// <summary>
+    /// 押し（試験用）: 体の全部の部位の速さを同じ <paramref name="deltaVelocity"/> だけ変える（体全体の重心の速さの変化 = これ。部位どうしの相対の動きは変えない）。
+    /// 押しの強さを重心の速さの変化で言う: 0.3 m/s ≈ 肩を押される、1 m/s ≈ 強い蹴り（体重 75 kg に 75 N·s）。
+    /// </summary>
+    public void Push(Vector3 deltaVelocity)
+    {
+        foreach (var id in Body.AllBodies)
+        {
+            World.ApplyLinearImpulse(id, deltaVelocity * World.GetMass(id));
+        }
+    }
 
     public void Dispose() => World.Dispose();
 }
