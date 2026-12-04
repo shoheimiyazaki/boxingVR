@@ -576,11 +576,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             live = true;
             EndBreakActions();
             var readStart = StepProfile.Begin();
+            // UpdatePerception captured every opponent after ChooseRivals. All controllers read that same
+            // physics state before any Drive call. Healthy eyes already have the unfiltered sense.
             // バトルロイヤルで脱落した人（死んだ体）は入力元を読まず、その場で構える指令（体は物理のまま）。2 人の試合は今までどおり読む。
             var cpuCommand = IsRoyale && !InPlay(Cpu) ? HoldCommand(Cpu, TargetOf(Cpu))
-                : _corners.ExternalBlue ? blue.GetValueOrDefault() : _cpuControl.Read(ArmedSense(Cpu, TargetOf(Cpu)), dt);
+                : _corners.ExternalBlue ? blue.GetValueOrDefault() : _cpuControl.Read(_perceived[Cpu], dt);
             var playerRead = IsRoyale && !InPlay(Player) ? HoldCommand(Player, TargetOf(Player))
-                : _playerControl?.Read(ArmedSense(Player, TargetOf(Player)), dt) ?? playerCommand;
+                : _playerControl?.Read(_perceived[Player], dt) ?? playerCommand;
             if (_otherCommands.Length != _others.Length)
             {
                 _otherCommands = new FighterCommand[_others.Length];
@@ -590,7 +592,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             {
                 var other = _others[k];
                 _otherCommands[k] = InPlay(other) && _otherControls[k] is { } control
-                    ? control.Read(ArmedSense(other, TargetOf(other)), dt)
+                    ? control.Read(_perceived[other], dt)
                     : HoldCommand(other, TargetOf(other));
             }
 
