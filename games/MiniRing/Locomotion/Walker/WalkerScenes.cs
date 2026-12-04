@@ -9,7 +9,7 @@ namespace MiniRing.Locomotion.Walker;
 public static class WalkerScenes
 {
     /// <summary>場面の名前の一覧。</summary>
-    public static IReadOnlyList<string> Names { get; } = ["stand", "step", "walk", "startstop", "push", "run", "jump"];
+    public static IReadOnlyList<string> Names { get; } = ["stand", "step", "walk", "startstop", "push", "run", "jump", "footwork"];
 
     /// <summary>押しの向きの名前（体は +Z を向き、左が +X）。</summary>
     public static IReadOnlyDictionary<string, Vector3> PushDirections { get; } = new Dictionary<string, Vector3>
@@ -49,6 +49,7 @@ public static class WalkerScenes
     /// <item>push: 立って 1.5 秒に後ろへ 0.6 m/s の押し（向き・強さは <see cref="Push"/>）。</item>
     /// <item>jump: 1 秒立ってからその場で跳ぶ（<see cref="WalkController.Jump"/>）、4 秒見る。</item>
     /// <item>run: 1 秒立ってから 7 秒、走る入力（<see cref="WalkController.Running"/>）で前進を入れ、離して 4 秒。</item>
+    /// <item>footwork: ボクシングの足運び（<see cref="WalkController.Footwork"/>）。1 秒で構え、前後のリズム・左右のリズム・前・後ろ・左・右の送り足、構えを解いて止まる。</item>
     /// </list>
     /// </summary>
     public static (float Seconds, Func<WalkerSim, bool> Forward) Get(string name) => name switch
@@ -64,8 +65,49 @@ public static class WalkerScenes
             sim.Controller.Running = true;
             return sim.Time >= 1f && sim.Time < 8f;
         }),
+        "footwork" => (FootworkSeconds, Footwork()),
         _ => throw new ArgumentException($"場面は {string.Join(" / ", Names)} のどれか: {name}", nameof(name)),
     };
+
+    private const float FootworkSeconds = 31f;
+
+    /// <summary>
+    /// 足運びの台本（時刻 [s] から次の行の時刻までの入力）: 構えて 2.5 秒待つ → 前後のリズム 3 秒 → 左右のリズム 3 秒 → 前・後ろ・左・右へ送り足（0.3 秒だけ押して 1 回ずつ、4 秒おき: 一歩ごとに荷重を移し終えるまで 1.5〜2.5 秒かかる）
+    /// → 構えを解く。前進の入力は入れない。
+    /// </summary>
+    private static Func<WalkerSim, bool> Footwork()
+    {
+        (float From, FootworkInput Input)[] script =
+        [
+            (0f, default),
+            (1f, new FootworkInput(true, FootworkRhythm.None, Vector2.Zero)),
+            (3.5f, new FootworkInput(true, FootworkRhythm.FrontBack, Vector2.Zero)),
+            (6.5f, new FootworkInput(true, FootworkRhythm.SideToSide, Vector2.Zero)),
+            (9.5f, new FootworkInput(true, FootworkRhythm.None, new Vector2(1f, 0f))),
+            (9.8f, new FootworkInput(true, FootworkRhythm.None, Vector2.Zero)),
+            (13.5f, new FootworkInput(true, FootworkRhythm.None, new Vector2(-1f, 0f))),
+            (13.8f, new FootworkInput(true, FootworkRhythm.None, Vector2.Zero)),
+            (17.5f, new FootworkInput(true, FootworkRhythm.None, new Vector2(0f, -1f))),
+            (17.8f, new FootworkInput(true, FootworkRhythm.None, Vector2.Zero)),
+            (21.5f, new FootworkInput(true, FootworkRhythm.None, new Vector2(0f, 1f))),
+            (21.8f, new FootworkInput(true, FootworkRhythm.None, Vector2.Zero)),
+            (25.5f, new FootworkInput(false, FootworkRhythm.None, Vector2.Zero)),
+        ];
+        return sim =>
+        {
+            var input = script[0].Input;
+            foreach (var (from, value) in script)
+            {
+                if (sim.Time >= from)
+                {
+                    input = value;
+                }
+            }
+
+            sim.Controller.Footwork = input;
+            return false;
+        };
+    }
 
     /// <summary>1 秒に 1 度だけ跳ぶ（前進の入力は入れない）。</summary>
     private static Func<WalkerSim, bool> JumpOnce()

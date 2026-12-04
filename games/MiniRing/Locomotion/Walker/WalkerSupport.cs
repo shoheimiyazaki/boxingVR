@@ -38,8 +38,9 @@ public readonly record struct StepPlan(int SwingLeg, Vector3 Landing, float Swin
 /// 重心の上向きの加速度の指令 [m/s²]（重力の打ち消しに足す分）。null = 骨盤の高さの PD。蹴り出し（跳ぶ・走る）と着地の受け止めで、高さの PD の代わりに使う
 /// （床の縦の力 = 質量 × (g + これ)。床は引けないので 0 より下へは出さない）。
 /// </param>
+/// <param name="HoldVelocity">止める点の動く速さ [m/s]（止める点を経路で動かすときの先送り。null = 止まった点）。</param>
 public readonly record struct SupportCommand(FootGoal Left, FootGoal Right, float Heading, float ForwardSpeed, Vector2? Hold, StepPlan? Plan, float? PelvisHeight = null,
-    float? LiftAcceleration = null)
+    float? LiftAcceleration = null, Vector2? HoldVelocity = null)
 {
     /// <summary>足 <paramref name="leg"/> の指令。</summary>
     public FootGoal Foot(int leg) => leg == 0 ? Left : Right;
@@ -373,7 +374,11 @@ public sealed class WalkerSupport
         // 捕捉点が新しい足の外へ流れた）。
         if (support.Length > 0)
         {
-            cmp = SoleGeometry.ClampAlong(cmp, forward, support);
+            // 止める点を経路で動かす（HoldVelocity がある: 足運びの荷重の移し・リズム）間は、捕捉点から CMP への向きを保って支えの中へ縮める。前後を諦める
+            // 切り方では、前後に開いた両足の斜めの帯の中で、横へ運ぶ分が足の幅で切られ、前後へ運ぶ分だけが残って捕捉点が弧を描き帯の外へ出た
+            // （測り: 前の足へ荷重を移す間に捕捉点が前へ流れ、捕捉の一歩が出た）。止まる・押しを耐える間は従来の切り方（向きを保つ切り方を使うと
+            // 押しの掃きで前へ 0.3 m/s の押しに耐えられなくなった）。
+            cmp = command.HoldVelocity is not null ? ClampToward(xi, cmp, support) ?? SoleGeometry.ClampAlong(cmp, forward, support) : SoleGeometry.ClampAlong(cmp, forward, support);
         }
 
         // 水平の力は捕捉点の式が仮定する倒立振子の ω² = g / h のまま: m g (x − CMP) / h。縦の加速度（跳ぶ蹴り出し・着地の受け止め）で縦の力が体重の
@@ -433,6 +438,19 @@ public sealed class WalkerSupport
         // 片脚の支えでは足の幅が狭く、捕捉点の左右の制御で圧力中心が縁へ寄ると、傾きを戻す余地が残らない（測り: 振り出しの間に骨盤が 9° 後ろへ傾いた）。
         var realized = new Vector3(-(cop.Y - cmp.Y) * vertical, 0f, (cop.X - cmp.X) * vertical);
         var lost = new Vector3(moment.X, 0f, moment.Z) - realized;
+        if (_bounding && vertical > 1e-3f)
+        {
+            // 跳ぶ相では、出せなかった傾きのモーメントを床の水平の力で出す（重心の高さ h の下で水平の力 F を足すと、重心まわりに h F のモーメント）。
+            // Raibert の跳ぶ機械が支えの間に股のトルクで胴の傾きを直すのと同じ（股のトルクの反作用は脚を回し、足が床の摩擦で受ける）。片足の支えは足の幅が狭く、
+            // 圧力中心では傾きを戻す分がほとんど残らない（測り: 走りの支えで骨盤の向きの PD が前へ約 200 N·m を求め、圧力中心で出せたのは約 60 N·m）。
+            // 足す水平の力は、床の摩擦が持てる分（水平 ≤ μ × 縦、<see cref="WalkerTuning.Friction"/>）までで切る（切らないと蹴る足が床の上を滑った: 測り:
+            // 横へ 1 m/s 押されて跳び直す蹴り出しで、蹴る足が 0.12 m 内へ滑り、もう一方の足と 3 mm 交差した）。
+            var added = new Vector2(lost.Z / height, -lost.X / height) * _tuning.BoundTiltByForce;
+            var used = _tuning.BoundTiltByForce * WithinFriction(new Vector2(force.X, force.Z), added, _tuning.Friction * vertical);
+            force += new Vector3(added.X, 0f, added.Y) * (used / MathF.Max(_tuning.BoundTiltByForce, 1e-6f));
+            report.Force = force;
+            lost *= 1f - used;
+        }
 
         // ---- (3) 足ごとへ配る ----
         UpdateCaps(command, report, dt);
@@ -466,6 +484,7 @@ public sealed class WalkerSupport
         feedForward = Vector2.Zero;
         if (command.Hold is { } hold)
         {
+            feedForward = command.HoldVelocity ?? Vector2.Zero;
             return hold;
         }
 
@@ -982,6 +1001,62 @@ public sealed class WalkerSupport
         }
 
         return n == 0 ? Flat(_body.Com()) : sum / n;
+    }
+
+    /// <summary>
+    /// 捕捉点 <paramref name="xi"/>（支えの中）から CMP <paramref name="cmp"/> への線の上で、支えの中に残る最も遠い点（向きを保って縮める）。捕捉点が支えの外なら null。
+    /// </summary>
+    private static Vector2? ClampToward(Vector2 xi, Vector2 cmp, Vector2[] polygon)
+    {
+        static bool Inside(Vector2 p, Vector2[] polygon) => Vector2.DistanceSquared(SoleGeometry.NearestInside(p, polygon), p) < 1e-10f;
+        if (Inside(cmp, polygon))
+        {
+            return cmp;
+        }
+
+        if (!Inside(xi, polygon))
+        {
+            return null;
+        }
+
+        float lo = 0f, hi = 1f;
+        for (var i = 0; i < 24; i++)
+        {
+            var mid = 0.5f * (lo + hi);
+            if (Inside(xi + ((cmp - xi) * mid), polygon))
+            {
+                lo = mid;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        return xi + ((cmp - xi) * lo);
+    }
+
+    /// <summary>
+    /// 水平の力 <paramref name="baseForce"/> に <paramref name="added"/> の何割（0〜1）を足すと、和の大きさが <paramref name="limit"/> に収まるか（収まる最大の割合）。
+    /// もとの力がすでに上限を越えていれば 0。
+    /// </summary>
+    private static float WithinFriction(Vector2 baseForce, Vector2 added, float limit)
+    {
+        if ((baseForce + added).Length() <= limit)
+        {
+            return 1f;
+        }
+
+        if (baseForce.Length() >= limit)
+        {
+            return 0f;
+        }
+
+        // |b + s a|² = limit² の正の根: (a·a) s² + 2 (a·b) s + (b·b − limit²) = 0。
+        var a2 = Vector2.Dot(added, added);
+        var ab = Vector2.Dot(added, baseForce);
+        var c = Vector2.Dot(baseForce, baseForce) - (limit * limit);
+        return Math.Clamp((-ab + MathF.Sqrt(MathF.Max(0f, (ab * ab) - (a2 * c)))) / a2, 0f, 1f);
     }
 
     private Vector3 WorldInertia(int body, Quaternion orientation, Vector3 vector)

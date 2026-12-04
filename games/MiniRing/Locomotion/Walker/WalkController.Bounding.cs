@@ -109,6 +109,8 @@ public sealed partial class WalkController
     /// <summary>止まった所から跳ぶ: 両足で、反動の沈み込みから。着地の足の形は今の両足の形（重心からの水平のずれ）。</summary>
     private void BeginJump()
     {
+        DropFootworkPlan();
+        _footworkStep = false;
         _jumpPending = false;
         var com = Horizontal(_support.Report.Com);
         for (var leg = 0; leg < 2; leg++)
@@ -240,6 +242,8 @@ public sealed partial class WalkController
     /// </summary>
     private void BeginHop(HopStep hop, bool rebound)
     {
+        DropFootworkPlan();
+        _footworkStep = false;
         var y = _body.World.GetState(_body.Pelvis).Position.Y;
         BeginThrust(Bound.Hop, hop.Push == 0, hop.Push == 1, _tuning.HopSpeed, y - _tuning.HopDepth, y, crouch: !rebound);
         NextSwing = hop.Push; // 空中へ出て先に着くのは蹴った足
@@ -253,6 +257,8 @@ public sealed partial class WalkController
     /// </summary>
     private void BeginRunFromStand()
     {
+        DropFootworkPlan();
+        _footworkStep = false;
         var y = _body.World.GetState(_body.Pelvis).Position.Y;
         var push = 1 - NextSwing;
         var top = PelvisAtLegShare(_tuning.RunLegShare);
