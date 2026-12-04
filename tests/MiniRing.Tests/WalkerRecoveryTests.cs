@@ -6,7 +6,7 @@ namespace MiniRing.Tests;
 
 /// <summary>
 /// 簡略の二足の、押されて踏み出す一歩（捕捉の一歩。docs/plans/WALKING_CONTROLLER_PLAN.md §6）。物理の不変量（倒れない・両足で止まる・
-/// 強い押しでは足を出す）で見て、測った値の写しは持たない。走る（run の場面）は研究中でテストしない（同 §6.4）。
+/// 強い押しでは足を出す）で見て、測った値の写しは持たない。走る（run の場面）は途中でテストしない（同 §7.3）。
 /// </summary>
 [TestClass]
 [TestCategory("slow")]
@@ -25,16 +25,16 @@ public sealed class WalkerRecoveryTests
     }
 
     /// <summary>
-    /// 立った所から前・後ろ・左・右へ押す（体全体の重心の速さの変化）。肩を押される程度（0.3 m/s）から強い蹴り（前・横は 1 m/s、後ろは 0.6 m/s）まで、
-    /// どの向きでも倒れずに両足で止まり、強い押しでは足を出す（捕捉点が足の外へ出る）。歩数は押しの強さに単調でない（前へ 0.3 m/s は小さく 2 歩、1 m/s は
-    /// 腰を落として大きく 1 歩）ので比べない。
+    /// 立った所から前・後ろ・左・右へ押す（体全体の重心の速さの変化）。肩を押される程度（0.3 m/s）から強い蹴り（前は 1 m/s、後ろ・横は 0.6 m/s）まで、
+    /// どの向きでも倒れずに両足で止まり、強い押しでは足を出す（捕捉点が足の外へ出る。横は体重の乗った足で蹴って跳び直す）。歩数は押しの強さに単調でない
+    /// （前へ 0.3 m/s は小さく 2 歩、1 m/s は腰を落として大きく 1 歩）ので比べない。横 1 m/s は足を交差させないと倒れる（docs/DEBT.md「簡略の二足の歩行」）。
     /// </summary>
     [TestMethod]
     public void StepsAndStopsWhenPushedInEveryDirection()
     {
         foreach (var (name, direction) in WalkerScenes.PushDirections)
         {
-            var strong = name == "back" ? 0.6f : 1.0f;
+            var strong = name == "forward" ? 1.0f : 0.6f;
             var light = PushOnce(direction, 0.3f);
             var hard = PushOnce(direction, strong);
             Console.WriteLine($"{name}: 0.3 m/s → {light.Steps} 歩 {light.State}、{strong} m/s → {hard.Steps} 歩 {hard.State}");

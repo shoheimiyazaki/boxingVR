@@ -327,6 +327,21 @@ public sealed class WalkerBody
         return sum / TotalMass;
     }
 
+    /// <summary>体全体の重心まわりの角運動量（世界）: 各部位の自転 I ω と、重心に対する並進の r × m v の和。</summary>
+    public Vector3 AngularMomentum()
+    {
+        var com = Com();
+        var velocity = ComVelocity();
+        var sum = Vector3.Zero;
+        foreach (var id in _all)
+        {
+            var s = World.GetState(id);
+            sum += World.GetAngularMomentum(id) + Vector3.Cross(s.Position - com, (s.LinearVelocity - velocity) * World.GetMass(id));
+        }
+
+        return sum;
+    }
+
     /// <summary>脚 <paramref name="leg"/> の鎖（剛体と関節の点、世界）。<see cref="LegStatics"/> がこの形で受け取る。</summary>
     public LegChainInfo Chain(int leg)
     {

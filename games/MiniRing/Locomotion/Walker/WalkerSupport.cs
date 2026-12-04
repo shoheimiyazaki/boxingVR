@@ -34,7 +34,12 @@ public readonly record struct StepPlan(int SwingLeg, Vector3 Landing, float Swin
 /// <param name="Hold">止まる点（捕捉点をここへ戻す）。null なら前後は速さを追い、左右は一歩の予定に合わせる。</param>
 /// <param name="Plan">一歩の予定（無ければ左右も止まる点か支えの中心へ戻す）。</param>
 /// <param name="PelvisHeight">骨盤の剛体の原点の高さの目標（世界の Y）。null = 立つ高さ <see cref="WalkerSupport.StandHeight"/>。</param>
-public readonly record struct SupportCommand(FootGoal Left, FootGoal Right, float Heading, float ForwardSpeed, Vector2? Hold, StepPlan? Plan, float? PelvisHeight = null)
+/// <param name="LiftAcceleration">
+/// 重心の上向きの加速度の指令 [m/s²]（重力の打ち消しに足す分）。null = 骨盤の高さの PD。蹴り出し（跳ぶ・走る）と着地の受け止めで、高さの PD の代わりに使う
+/// （床の縦の力 = 質量 × (g + これ)。床は引けないので 0 より下へは出さない）。
+/// </param>
+public readonly record struct SupportCommand(FootGoal Left, FootGoal Right, float Heading, float ForwardSpeed, Vector2? Hold, StepPlan? Plan, float? PelvisHeight = null,
+    float? LiftAcceleration = null)
 {
     /// <summary>足 <paramref name="leg"/> の指令。</summary>
     public FootGoal Foot(int leg) => leg == 0 ? Left : Right;
@@ -188,6 +193,27 @@ public sealed class WalkerSupport
     /// <summary>足 <paramref name="leg"/> の押せる範囲（縁の余裕を除く）で、点 <paramref name="point"/> に最も近い圧力中心。</summary>
     public Vector2 CopToward(int leg, Vector2 point) => SoleGeometry.NearestInside(point, StancePolygon(leg));
 
+    /// <summary>
+    /// 今の支持の押せる範囲（凸包）の中央: 範囲の頂点の平均。足裏の点の平均（<see cref="WalkerBody.SoleCenter"/>）はつま先の側の点が多く、範囲の中央より
+    /// 2.7 cm 前にある（測り: 範囲 [−0.030, 0.092] に対して足裏の点の平均 0.058）。
+    /// </summary>
+    public Vector2 SupportMiddle()
+    {
+        var polygon = SupportPolygon(Supporting());
+        if (polygon.Length == 0)
+        {
+            return Flat(_body.Com());
+        }
+
+        var sum = Vector2.Zero;
+        foreach (var point in polygon)
+        {
+            sum += point;
+        }
+
+        return sum / polygon.Length;
+    }
+
     /// <summary>今の支持（床に着いている足）の押せる範囲で、点 <paramref name="point"/> に最も近い点（範囲が無ければ点のまま）。</summary>
     public Vector2 HoldPoint(Vector2 point)
     {
@@ -203,6 +229,23 @@ public sealed class WalkerSupport
     {
         var polygon = SupportPolygon(Supporting());
         return polygon.Length >= 3 && Vector2.DistanceSquared(SoleGeometry.NearestInside(dcm, polygon), dcm) < 1e-8f;
+    }
+
+    /// <summary>
+    /// 跳ぶ仕組み（蹴り出し・空中・着地の受け止め: 縦の加速度を指令する <see cref="SupportCommand.LiftAcceleration"/>）の間。この間だけ、水平の力を倒立振子の ω のまま
+    /// にし、体全体の角運動量を戻し、空中の脚の重さを打ち消さない。歩く・押しを耐える間は従来の式のまま（docs/DEBT.md「簡略の二足の歩行」(12):
+    /// 歩く間にも使うと押しの掃きで 1〜7 本減った）。
+    /// </summary>
+    private bool _bounding;
+
+    /// <summary>どの足も床に着いていない（直前の測り）: 体に外から掛かるのは重力だけ。</summary>
+    private bool FreeFall
+    {
+        get
+        {
+            var supporting = Supporting();
+            return !supporting[0] && !supporting[1];
+        }
     }
 
     /// <summary>足ごとの、床に着いているか（荷重がある・足裏の角が床に着いている。直前の測り）。</summary>
@@ -281,6 +324,7 @@ public sealed class WalkerSupport
 
         var saturated = 0;
         var swingHipTorque = Vector3.Zero;
+        _bounding = command.LiftAcceleration is not null;
 
         // ---- (1) 遊脚（と浮いた支持の足） ----
         for (var leg = 0; leg < 2; leg++)
@@ -300,8 +344,8 @@ public sealed class WalkerSupport
         var pelvis = world.GetState(_body.Pelvis);
         var errorY = (command.PelvisHeight ?? StandHeight) - pelvis.Position.Y;
         var wz = 2f * MathF.PI * _tuning.HeightHz;
-        var lift = (wz * wz * errorY) - (2f * _tuning.HeightDamping * wz * pelvis.LinearVelocity.Y);
-        if (_tuning.MaxLiftShare > 0f)
+        var lift = command.LiftAcceleration ?? ((wz * wz * errorY) - (2f * _tuning.HeightDamping * wz * pelvis.LinearVelocity.Y));
+        if (_tuning.MaxLiftShare > 0f && command.LiftAcceleration is null)
         {
             lift = Math.Clamp(lift, -_tuning.MaxLiftShare * g, _tuning.MaxLiftShare * g);
         }
@@ -332,7 +376,20 @@ public sealed class WalkerSupport
             cmp = SoleGeometry.ClampAlong(cmp, forward, support);
         }
 
+        // 水平の力は捕捉点の式が仮定する倒立振子の ω² = g / h のまま: m g (x − CMP) / h。縦の加速度（跳ぶ蹴り出し・着地の受け止め）で縦の力が体重の
+        // 何倍にもなっても水平の力を同じ倍にしない（倍にすると捕捉点の制御の利得が縦の力と同じだけ上がり、着地の 0.03 秒で前へ 0.25 m/s 流れた）。
+        // 圧力中心は下でこの水平の力と縦の力から決まる（CMP = x − 水平 h / 縦）。
+        if (_bounding && vertical > 1e-3f)
+        {
+            cmp = x - ((mass * g / vertical) * (x - cmp));
+            if (support.Length > 0)
+            {
+                cmp = SoleGeometry.ClampAlong(cmp, forward, support);
+            }
+        }
+
         var horizontal = vertical * (x - cmp) / height;
+
         var force = new Vector3(horizontal.X, vertical, horizontal.Y);
         report.Force = force;
 
@@ -341,6 +398,15 @@ public sealed class WalkerSupport
         var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(pelvis.Orientation), target));
         var wa = 2f * MathF.PI * _tuning.AttitudeHz;
         var moment = WorldInertia(_body.Pelvis, pelvis.Orientation, (wa * wa * error) - (2f * _tuning.AttitudeDamping * wa * pelvis.AngularVelocity));
+        if (_bounding)
+        {
+            // 体全体の角運動量 H を 0 へ戻す（傾きの 2 軸）: −H / τ。骨盤の傾きの PD は骨盤だけを見るので、脚を伸ばす間に床の力の線が重心から外れて
+            // 体全体に溜まる回転を見ない。空中では H を消せないので、蹴り出しの間に 0 へ寄せておく（測り: 骨盤の PD だけの跳びは離地で H = 15 kg·m²/s、
+            // 空中で骨盤か脚のどちらかが 0.1 秒に数度ずつ回り続け、着地で倒れた）。
+            var h = _body.AngularMomentum();
+            moment -= new Vector3(h.X, 0f, h.Z) * (_tuning.MomentumRate * vertical / (mass * g));
+        }
+
         moment += swingHipTorque; // 遊脚の股が骨盤を逆へ回す分を、床から打ち消す
 
         // 傾きのモーメントは圧力中心のずれ δ（CMP から）で出す: M_x = −δz F_y、M_z = δx F_y。捕捉点の誤差は次の着地で受ける（歩行の一歩は着地点を
@@ -768,7 +834,10 @@ public sealed class WalkerSupport
         Report.SwingError[leg] = ankleTarget - c.Ankle;
         var ws = 2f * MathF.PI * _tuning.SwingHz;
         var push = effective * ((ws * ws * (ankleTarget - c.Ankle)) + (2f * _tuning.SwingDamping * ws * (goal.Velocity - ankleVelocity)) + goal.Acceleration);
-        var torques = LegStatics.Torques(world, c, -push, c.Ankle);
+        // 体が自由落下している（どの足も床に着いていない: 外から掛かるのは重力だけ）間は、股から見て脚の重さは無い: 脚の重さを打ち消さない
+        // （打ち消すと脚を持ち上げるトルクになり、反作用で骨盤が回る: 測り: その場の跳び上がりの空中 0.12 秒で骨盤が前へ 2 rad/s まで回った）。
+        var share = _bounding && FreeFall ? 0f : 1f;
+        var torques = LegStatics.Torques(world, c, -push, c.Ankle, share);
 
         // 足: 平らに・前へ（足の慣性で）+ 足の重さ。
         var target = Quaternion.CreateFromAxisAngle(Vector3.UnitY, heading);
@@ -778,7 +847,7 @@ public sealed class WalkerSupport
         var wf = 2f * MathF.PI * _tuning.SwingFootHz;
         var footInertia = MinInertia(l.Heel);
         var stiffness = footInertia * wf * wf;
-        var gravity = new Vector3(0f, world.Gravity.Y, 0f);
+        var gravity = new Vector3(0f, world.Gravity.Y * share, 0f);
         var footTurn = new Vector3(
             JointMath.ImplicitTorque(error.X, heel.AngularVelocity.X, footInertia, stiffness, dt, _tuning.SwingDamping),
             JointMath.ImplicitTorque(error.Y, heel.AngularVelocity.Y, footInertia, stiffness, dt, _tuning.SwingDamping),

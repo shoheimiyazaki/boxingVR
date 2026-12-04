@@ -14,6 +14,9 @@ public enum WalkState
     /// <summary>両脚支持: 両足を固定し、新しく着いた足へ荷重を移す。</summary>
     DoubleSupport,
 
+    /// <summary>空中: 両足が床を離れている（跳ぶ・走る・跳び直す）。両脚を遊脚にして着地点へ運び、着いた足から支えに戻す。</summary>
+    Flight,
+
     /// <summary>中断: 歩行を止め、両足を今の位置で支えに戻す（新しい一歩は出さない）。両足が着いて止まればアンカーを取り直して停止へ。</summary>
     Aborted,
 }
@@ -53,7 +56,7 @@ public readonly record struct WalkFrame(
 /// 着地点の左右は歩き始めの両足の中点から ±足の間隔/2 の 2 本の平行線に置く。
 /// </para>
 /// </summary>
-public sealed class WalkController
+public sealed partial class WalkController
 {
     private readonly WalkerBody _body;
     private readonly WalkerSupport _support;
@@ -69,32 +72,12 @@ public sealed class WalkController
 
     /// <summary>骨盤の高さの目標（世界の Y）。null = 立つ高さ。捕捉の一歩で腰を落とすときに置き、止まる・歩き出すときに戻す。</summary>
     private float? _pelvisHeight;
-    // 今の振り出しが走る一歩なら、離地の時の手前へのずれ [m]（入力を離しても、振り出しの途中の一歩は走る一歩のまま終える）。止める一歩・捕捉の一歩は 0。
-    private float _strideLead;
 
     /// <summary>捕捉の一歩の最中か、その後に両足で止まるところ（<see cref="Recovery"/> が腰の高さを置いてから、止まる・歩き出すまで）。</summary>
     private bool Capturing => _pelvisHeight is not null;
 
-    /// <summary>前進の入力で走る（<see cref="WalkerTuning.RunSpeed"/> まで上げ、捕捉の一歩を続けて運ぶ）か、歩く（<see cref="WalkerTuning.WalkSpeed"/>、計画書の歩行）か。</summary>
+    /// <summary>前進の入力で走る（<see cref="WalkerTuning.RunSpeed"/> まで上げ、片足で蹴って跳ぶ一歩を続ける: 計画 §7.3）か、歩く（<see cref="WalkerTuning.WalkSpeed"/>、計画書の歩行）か。</summary>
     public bool Running { get; set; }
-
-    /// <summary>
-    /// 走る間の骨盤の高さ: 望む高さ <paramref name="wanted"/>（null = 立つ高さ）を、股から床までが脚の長さの <see cref="WalkerTuning.RunLegShare"/> 倍の高さで抑える
-    /// （膝を曲げて走る: 両脚支持で脚を開いた分だけ下げ、片足で立つ高さへ戻す、を毎歩くり返すと骨盤が 9 cm 上下し、戻すたびに支える脚が伸びて体が跳ねた）。
-    /// 歩く・止まる間はそのまま。
-    /// </summary>
-    private float RunHeight(float? wanted)
-    {
-        var height = wanted ?? _support.StandHeight;
-        if (!Running)
-        {
-            return height;
-        }
-
-        var hipOnPelvis = _body.Legs[0].HipOnPelvis.Y;
-        var ankle = _support.AnkleFor(0, new Vector3(0f, _support.FloorY, 0f), _heading).Y;
-        return MathF.Min(height, ankle + (_tuning.RunLegShare * _body.LegLength) - hipOnPelvis);
-    }
 
     /// <summary>前進の入力で目指す速さ [m/s]。</summary>
     private float Cruise => Running ? _tuning.RunSpeed : _tuning.WalkSpeed;
@@ -144,6 +127,7 @@ public sealed class WalkController
         var report = _support.Report;
         _event = null;
         Elapsed += dt;
+        _clock += dt;
         var start = State;
         for (var leg = 0; leg < 2; leg++)
         {
@@ -153,6 +137,18 @@ public sealed class WalkController
         if (Fallen(report) && State != WalkState.Aborted)
         {
             Abort("転倒");
+        }
+        else if (start == WalkState.Flight)
+        {
+            UpdateFlight(forward, report);
+        }
+        else if (Thrusting)
+        {
+            UpdateThrust(forward, report);
+        }
+        else if (_jumpPending && start == WalkState.Stopped && ReadyToJump(report))
+        {
+            BeginJump();
         }
         else if (start is WalkState.Stopped or WalkState.DoubleSupport)
         {
@@ -218,26 +214,27 @@ public sealed class WalkController
         // （測り: 前後に開いて止まった所から歩き出し、後ろの足を前の足の横へ出した後、両足の後ろへ捕捉点が出て、両脚支持のまま後ろへ倒れた）。
         var escape = report.Dcm - _support.HoldPoint(report.Dcm);
         var behind = Vector2.Dot(escape, WalkerSupport.Forward(_heading)) < 0f;
-        if ((!forward || behind) && timeReady && !_support.Holds(report.Dcm) && Recovery(report, null, _tuning.SwingTime, 0f) is { } recovery)
+        if ((!forward || behind) && timeReady && !_support.Holds(report.Dcm))
         {
-            StartCapture(recovery, recovery.Leg == 0 ? "左で踏み出す" : "右で踏み出す");
-            return;
-        }
-
-        if (forward && Running)
-        {
-            // 走る: 捕捉点が支えの外へ出るたびに、次の番の脚を捕捉の一歩と同じ式で出す。着地点は着地の時刻の捕捉点より RunLead だけ手前（捕捉点が新しい足の
-            // 先に残り、体は前へ倒れ続ける = 重心が支えより前にある）。荷重を移し終えるのを待たない（歩行の CanLift は、足の押せる範囲が中心から前へ 3〜4 cm
-            // しか無いこの体では、0.5 m/s で両脚支持のまま待ち続けて倒れた）。
-            // 上げるのは、その足の荷重が抜けてから（片足の支えの割合 SingleSupportLoadShare を残す足が受けた: 荷重の残った足を振り出すと、股のトルクが上限に
-            // 張り付いて体が跳ねた: 測り: 体重の 0.34 倍が残った後ろの足を上げ、両足が床を離れて倒れた）。
-            var unloaded = report.Load[NextSwing] <= (1f - _tuning.SingleSupportLoadShare) * (report.Load[0] + report.Load[1]);
-            if (timeReady && (unloaded || State == WalkState.Stopped) && !_support.Holds(report.Dcm)
-                && Recovery(report, NextSwing, _tuning.SwingTime, RunLead(report.Omega)) is { } stride)
+            // 一歩と跳び直し（ホップ）を同じ外れの式で比べる: 跳び直しは、一歩の外れより足の幅の半分（足の中で圧力中心が受けられる外れ）以上よいときだけ
+            // （外れが同じほどなら一歩: 跳び直しの外れの見積もりは蹴り出しと空中の足の運びを仮定で置くので、足の中で受けられる分は一歩に譲る）。
+            var step = Recovery(report, null, _tuning.SwingTime);
+            if (HopPlan(report) is { } hop && (step is null || hop.Miss < step.Value.Miss - _body.HeelHalf.X))
             {
-                StartCapture(stride, stride.Leg == 0 ? "左で駆ける" : "右で駆ける", stride: true);
+                BeginHop(hop, rebound: false);
+                return;
             }
 
+            if (step is { } recovery)
+            {
+                StartCapture(recovery, recovery.Leg == 0 ? "左で踏み出す" : "右で踏み出す");
+                return;
+            }
+        }
+
+        if (forward && Running && timeReady)
+        {
+            BeginRunFromStand();
             return;
         }
 
@@ -276,27 +273,15 @@ public sealed class WalkController
         }
     }
 
-    /// <summary>捕捉の一歩（止める・走る）を始める: 荷重の移しを待たずに上げる（押された体の捕捉点は e^{ωt} で離れていき、移し終える 0.2 秒の間に届かない所へ出る）。</summary>
-    private void StartCapture((int Leg, Vector3 Landing, float PelvisHeight) step, string reason, bool stride = false)
+    /// <summary>捕捉の一歩（押された・止める・片足で着いた後）を始める: 荷重の移しを待たずに上げる（押された体の捕捉点は e^{ωt} で離れていき、移し終える 0.2 秒の間に届かない所へ出る）。</summary>
+    private void StartCapture(CaptureStep step, string reason)
     {
         NextSwing = step.Leg;
         _liftOff = _body.SoleCenter(step.Leg) with { Y = _support.FloorY };
         _landing = step.Landing;
-        _pelvisHeight = RunHeight(step.PelvisHeight);
-        _strideLead = stride ? RunLead(_support.Report.Omega) : 0f;
+        _pelvisHeight = step.PelvisHeight;
         _liftOffObserved = false;
         Enter(WalkState.Swing, reason);
-    }
-
-    /// <summary>
-    /// 走る一歩で、着地の時刻の捕捉点より手前に足を置く分 [m]: 周期の歩行（1 歩の時間 T = 振り出し + 最短の両脚支持、歩幅 L = v T）で、着地の時刻の捕捉点が
-    /// 新しい足の先 b = L / (e^{ωT} − 1) にあると、次の着地の時刻に捕捉点はちょうど次の足の先 b に来る（計画書 §4 の b と同じ式）。v は今の速さの指令。
-    /// </summary>
-    private float RunLead(float omega)
-    {
-        var period = _tuning.SwingTime + _tuning.MinDoubleSupportTime;
-        var growth = MathF.Exp(omega * period) - 1f;
-        return growth > 1e-4f ? _speed * period / growth : 0f;
     }
 
     private void UpdateSwing(bool forward, SupportReport report)
@@ -305,18 +290,10 @@ public sealed class WalkController
         // 捕捉の一歩は、振り出しの間も毎歩、今の捕捉点と残りの時間で着地点を決め直す: 離地の時に決めた着地点のままでは、振り出しの遅れ・遊脚の反動の分だけ
         // 捕捉点が見積もりより数 cm 先へ出て、足の前の縁（中心から 3〜4 cm）を越え、止める一歩の後にもう一歩、と歩き続けた（測り: 0.5 m/s から止めて 6 cm 先）。
         // 予定の振り出しの時間を過ぎて接地を探る間（猶予）は決め直さない（足を床の上で横へ動かさない）。
-        // 走る一歩は、入力を離しても走る一歩のまま着く: 振り出しの途中で止める一歩（捕捉点の先 CaptureMargin）へ切り替えると、足が捕捉点より先に着いて
-        // 捕捉点が新しい足の後ろに残り、後ろの足を振り出す間に後ろへ流れて倒れた（測り: 0.8 m/s で走って離した 0.6 秒後）。止めるのは次の一歩から。
-        if (_strideLead > 0f && forward)
-        {
-            _strideLead = RunLead(report.Omega);
-        }
-
-        var lead = _strideLead;
-        if (Capturing && Elapsed < _tuning.SwingTime && Recovery(report, swing, MathF.Max(_tuning.SwingTime - Elapsed, _tuning.MinReplanTime), lead) is { } again)
+        if (Capturing && Elapsed < _tuning.SwingTime && Recovery(report, swing, MathF.Max(_tuning.SwingTime - Elapsed, _tuning.MinReplanTime)) is { } again)
         {
             _landing = again.Landing;
-            _pelvisHeight = RunHeight(again.PelvisHeight);
+            _pelvisHeight = again.PelvisHeight;
         }
 
         var weight = _body.Weight;
@@ -353,6 +330,22 @@ public sealed class WalkController
     }
 
     private SupportCommand Command(bool forward, SupportReport report, float dt)
+    {
+        if (State == WalkState.Flight)
+        {
+            return FlightCommand();
+        }
+
+        if (Thrusting)
+        {
+            return ThrustCommand(forward, report, dt);
+        }
+
+        var command = WalkCommand(forward, report, dt);
+        return AbsorbLift(command.PelvisHeight ?? _support.StandHeight) is { } absorb ? command with { LiftAcceleration = absorb } : command;
+    }
+
+    private SupportCommand WalkCommand(bool forward, SupportReport report, float dt)
     {
         if (forward || State is WalkState.Swing or WalkState.Aborted)
         {
@@ -392,20 +385,7 @@ public sealed class WalkController
                 var left = new FootGoal(FootRole.Stance, _anchor[0]);
                 var right = new FootGoal(FootRole.Stance, _anchor[1]);
                 // 止まる所は、今の両足の中点（アンカーでなく実際の足: 引きずられた足のアンカーの中点は足の外になり、体を支えの外へ引いて後ろへ倒した）。
-                var middle = Horizontal(0.5f * (_body.SoleCenter(0) + _body.SoleCenter(1)));
-                if (forward && Running)
-                {
-                    // 走る間の両足の支え: 速さを追う（捕捉点の参照 = 重心 + v/ω を前へ運ぶ）。捕捉点が支えの外へ出たら次の一歩（UpdateSupported）。
-                    if (State == WalkState.DoubleSupport)
-                    {
-                        // 着いた足へ荷重を移す: 止める点 = 今の捕捉点（圧力中心を捕捉点に近い所へ）と、次に振り出す足を抜く（StepPlan の離地の前）。
-                        var plan = new StepPlan(NextSwing, _body.SoleCenter(NextSwing) with { Y = _support.FloorY }, _tuning.SwingTime, null);
-                        return new SupportCommand(left, right, _heading, Ramp(Cruise, dt), report.Dcm, plan, ReachableHeight(RunHeight(_pelvisHeight)));
-                    }
-
-                    return new SupportCommand(left, right, _heading, Ramp(Cruise, dt), null, null, ReachableHeight(RunHeight(_pelvisHeight)));
-                }
-
+                var middle = _jumpPending ? _support.SupportMiddle() : Horizontal(0.5f * (_body.SoleCenter(0) + _body.SoleCenter(1)));
                 if (forward && Candidate(report, forward) is { } landing)
                 {
                     // 次の支持足へ荷重を移す。両脚支持（歩行中）は前進を続け、停止からの歩き始めは速さ 0 のまま移す: 両足を着いたまま前進の速さを追うと、
@@ -535,12 +515,12 @@ public sealed class WalkController
     /// <summary>
     /// 捕捉の一歩（押された・止まる）: どちらの足で・どこへ出すか。足ごとに、残す足の押せる範囲で捕捉点に最も近い所に圧力中心を置いたまま振り出しの時間が
     /// 過ぎたときの捕捉点 ξ_td = p + (ξ − p) e^{ωT}（p = その圧力中心）を求め、その近く（進む向きへ余裕、残す足の側へ周期の歩行のずれ）へ足の中心を置く。
-    /// 脚の届く所まで（着地の時刻の腰から）・脚を横へ倒せる角まで切り、最後に足どうしを重ねない（残す足から左右に足の幅 + 隙間
-    /// <see cref="WalkerTuning.FootClearance"/> 以上。ξ_td が残す足の向こう側なら脚を交差させてその側へ: 交差の一歩）。重ねない押し出しは届く所の切りの後なので、
-    /// 交差の一歩は届く所を少し越えることがある（足の幅 + 隙間の分まで）。2 本のうち、切った後の着地点が ξ_td に近い方（同じほどなら交互の番、さらに同じなら
-    /// 足の動く距離が短い方）を選ぶ。種類で分けず、どちらも同じ式の値の比べ。
+    /// 脚の届く所まで（着地の時刻の腰から）・脚を横へ倒せる角まで切り、最後に足どうしを重ねない（残す足から、脚の側へ足の幅 + 隙間
+    /// <see cref="WalkerTuning.FootClearance"/> 以上）。脚は交差させない: 捕捉点が残す足の向こう側（体重の乗った足の外）へ出たら、もう一方の足はその足の横まで
+    /// しか寄れず、外れが大きく残る。それを埋めるのは軸足で蹴って空中で両足を置き直す跳び（<see cref="HopPlan"/>、同じ外れで比べる）。2 本のうち、切った後の
+    /// 着地点が ξ_td に近い方（同じほどなら交互の番、さらに同じなら足の動く距離が短い方）を選ぶ。種類で分けず、どちらも同じ式の値の比べ。
     /// </summary>
-    private (int Leg, Vector3 Landing, float PelvisHeight)? Recovery(SupportReport report, int? onlyLeg, float time, float lead)
+    private CaptureStep? Recovery(SupportReport report, int? onlyLeg, float time)
     {
         var omega = report.Omega;
         if (omega <= 1e-3f)
@@ -554,7 +534,7 @@ public sealed class WalkController
         var gap = (2f * _body.HeelHalf.X) + _tuning.FootClearance;
         var reach = _tuning.MaxReach * _body.LegLength;
         var lowest = _tuning.LungeLegShare * _body.LegLength;
-        (int Leg, Vector3 Landing, float PelvisHeight, float Miss, float Travel)? best = null;
+        (CaptureStep Step, float Travel)? best = null;
         for (var leg = 0; leg < 2; leg++)
         {
             if (onlyLeg is { } only && leg != only)
@@ -569,23 +549,15 @@ public sealed class WalkController
             // 足は、着地の時刻の捕捉点が新しい足の内側（残す足の側）へ周期の歩行と同じずれだけ入る所へ置く: 捕捉点を足の中心や外の縁に着けると、
             // 両足を着いた後も体が新しい足の外へ流れ続け、もう一方の足は交差できないので戻せない（測り: 前へ 0.3 m/s の押しで、捕捉点が着いた足の外の縁に
             // 残り、骨盤が 25° 傾いて倒れた）。左右の捕捉点は、振り出しの間に支えの層が同じずれへ運ぶ（WalkerSupport.LateralCopForStep）。
-            // 足を置く側: 着地の時刻の捕捉点が残す足のどちら側にあるか（同じなら脚の側）。捕捉点が残す足の向こう側なら、脚を交差させて置く（交差の一歩:
-            // 横へ押されて捕捉点が押された側の足の外へ出たら、押された側の足を上げると残す足から捕捉点が遠く、振り出しの間に e^{ωT} 倍に離れて届かない
-            // （測り: 横へ 0.6 m/s の押しで、押された側の足の着地点は 0.65 m 外、脚を横へ倒せる角では 0.42 m までしか届かなかった）。反対の足を交差させれば、
-            // 残す足の外の縁が捕捉点の近くにあり、離れ方が小さい。脚どうしは当たらない（WalkerBody）。通り道は残す足の前を回る（SwingTarget）。
+            // 足を置く側は脚の側（交差させない）。
             var stanceFlat = Horizontal(_body.SoleCenter(stance));
             var across = Vector2.Dot(touchdown - stanceFlat, right);
-            // 走る一歩（lead > 0）は、脚の側へ、決まった足の間隔（StanceWidth）の周期の歩行のずれで置く: 着地の時刻の捕捉点から新しい足までの左右が毎歩同じになり、
-            // 1 歩で周期の歩き方へ戻る。今の左右の離れ（across）で決めると、走り出しの 1 歩目が横へ 25 cm 出た後、足が交差し合って体が横へ流れた。
-            var running = lead > 0f;
-            var side = running ? _body.Legs[leg].Side : MathF.Abs(across) > 1e-4f ? MathF.Sign(across) : _body.Legs[leg].Side;
-            var inward = Dcm.LateralOffset(running ? StanceWidth : MathF.Abs(across), omega, _tuning.SwingTime + _tuning.MinDoubleSupportTime);
+            var side = _body.Legs[leg].Side;
+            var inward = Dcm.LateralOffset(MathF.Abs(across), omega, _tuning.SwingTime + _tuning.MinDoubleSupportTime);
             // 進む向き（捕捉点が残す足から離れていく向き）にも、足の中で押し戻せる余裕 CaptureMargin だけ先へ置く（着地の時刻の捕捉点が足の後ろ寄りに来る。
             // 捕捉点を足の中心に着けると、前の縁は中心から 3〜4 cm しか無く、止めきれずに次の一歩、と歩き続けて速くなった）。
-            // 走る一歩（lead > 0）は逆に、着地の時刻の捕捉点より lead だけ手前（進む向きの逆）へ置き、捕捉点を足の先に残す。
             var away = touchdown - cop;
-            var ahead = lead > 0f ? WalkerSupport.Forward(_heading) * -lead
-                : away.LengthSquared() > 1e-8f ? Vector2.Normalize(away) * _tuning.CaptureMargin : Vector2.Zero;
+            var ahead = away.LengthSquared() > 1e-8f ? Vector2.Normalize(away) * _tuning.CaptureMargin : Vector2.Zero;
             var target = touchdown + ahead + (right * (side * inward));
             var wanted = target;
 
@@ -631,13 +603,13 @@ public sealed class WalkController
             // 外れの比べでは、次の番の脚（交互）を、足の幅の半分（足の中で圧力中心が受けられる外れ）だけ有利にする: 外れが同じほどなら交互に踏む。
             var miss = Vector2.Distance(target, wanted) - (leg == NextSwing ? _body.HeelHalf.X : 0f);
             var travel = Vector2.Distance(target, Horizontal(_body.SoleCenter(leg)));
-            if (best is not { } b || miss < b.Miss - 1e-3f || (MathF.Abs(miss - b.Miss) <= 1e-3f && travel < b.Travel))
+            if (best is not { } b || miss < b.Step.Miss - 1e-3f || (MathF.Abs(miss - b.Step.Miss) <= 1e-3f && travel < b.Travel))
             {
-                best = (leg, new Vector3(target.X, floor, target.Y), hipHeight - hipOnPelvis, miss, travel);
+                best = (new CaptureStep(leg, new Vector3(target.X, floor, target.Y), hipHeight - hipOnPelvis, miss), travel);
             }
         }
 
-        return best is { } chosen ? (chosen.Leg, chosen.Landing, chosen.PelvisHeight) : null;
+        return best?.Step;
     }
 
     /// <summary>地面照会: 水平の点の真上から下へ光線を当て、床（動かない当たり）の高さを返す。床が無ければ null。</summary>
@@ -685,6 +657,12 @@ public sealed class WalkController
 
     private void Abort(string reason)
     {
+        // 跳ぶ仕組みの途中で倒れたら、蹴り出し・受け止めをやめる（残すと中断の後も蹴り出しの指令が続き、離地で空中へ入り直した）。
+        _takeoffSpeed = 0f;
+        _crouch = false;
+        _absorbing = false;
+        _rising = false;
+        _jumpPending = false;
         Enter(WalkState.Aborted, "中断: " + reason);
     }
 

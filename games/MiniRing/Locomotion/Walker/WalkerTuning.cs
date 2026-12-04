@@ -25,7 +25,7 @@ public sealed record WalkerTuning
 
     /// <summary>
     /// 走る速さ [m/s]（<see cref="WalkController.Running"/>）。歩行（<see cref="WalkSpeed"/>）の 4 倍を超え、人の早歩きから走り出しの境（1.2〜2 m/s）の入口。
-    /// 上げ方は歩行と同じ <see cref="WalkAcceleration"/>。研究中（docs/plans/WALKING_CONTROLLER_PLAN.md §6.4）: 実際の速さは 0.78 m/s 止まり。
+    /// 上げ方は <see cref="RunAcceleration"/>。途中（docs/plans/WALKING_CONTROLLER_PLAN.md §7.3）: 1.2 m/s 前後で 8〜10 歩走って倒れる。
     /// </summary>
     public float RunSpeed { get; init; } = 1.2f;
 
@@ -238,8 +238,105 @@ public sealed record WalkerTuning
     public float MaxLiftShare { get; init; }
 
     /// <summary>
-    /// 走るときの股の高さの上限 [脚の長さの割合]（足首から股まで）。立つ高さ（0.92）より下げ、脚に曲げの余裕を残す（着地の衝撃を膝で受ける）。
-    /// 測り（MaxLiftShare 0.5 の走り）: 0.85 で 18〜22 歩、0.8 で 8 歩、0.9 で 10 歩。
+    /// 走るときの離地の股の高さの上限 [脚の長さの割合]（足首から股まで）。立つ高さ（0.92）より下げ、脚に曲げの余裕を残す（着地の衝撃を膝で受ける）。
+    /// 測り（計画 §7.3 の走り）: 0.85 で 6〜8 歩、0.88 で 3〜4 歩、0.92 で 1〜2 歩。
     /// </summary>
     public float RunLegShare { get; init; } = 0.85f;
+
+    // ---- 跳ぶ・走る（蹴り出し → 空中 → 着地、docs/plans/WALKING_CONTROLLER_PLAN.md §7） ----
+
+    /// <summary>
+    /// その場の跳び上がりの離地の上向きの速さ [m/s]（放物線の空中 2v/g = 0.35 秒。脚を伸ばし切る前に離れ、足が床から離れているのは 0.26 秒）。
+    /// 測り: 1.4〜1.8 で跳んで止まる、それより上は着地で倒れる。
+    /// </summary>
+    public float JumpSpeed { get; init; } = 1.7f;
+
+    /// <summary>跳ぶ前の沈み込み（反動）の深さ: 股から足首の高さの下限 ÷ 脚の長さ。測り: 0.8〜0.82 で止まる。0.7 は空中で脚が伸び切り骨盤が回った。</summary>
+    public float CrouchLegShare { get; init; } = 0.8f;
+
+    /// <summary>沈み込み（反動）の前半に下へ落とす加速度 [g の割合]。後半は同じ大きさで止める（沈む深さの中点で切り替える）。</summary>
+    public float CrouchAcceleration { get; init; } = 0.5f;
+
+    /// <summary>蹴り出しの終わり（離地）の脚の伸び: 股から足首の高さ ÷ 脚の長さ（立つ高さと同じ）。測り: 0.91〜0.92 で止まる。足が床を離れるまで蹴ると空中 0.03 秒。</summary>
+    public float TakeoffLegShare { get; init; } = 0.92f;
+
+    /// <summary>
+    /// 跳び直し（押されて、体重の乗った足で蹴って空中で足を置き直す）の離地の上向きの速さ [m/s]（空中 2v/g = 0.16 秒）。測り（横の押しの掃き、
+    /// HopTravel 0.25）: 0.8 で横 0.6 m/s を 4/4、0.6 は空中が短く足が届かず 0/4、1.0 は 3〜4/4 だが骨盤の傾き 33〜70°、1.2 は 0/4（高く跳ぶほど
+    /// 蹴り出しで体全体が回る）。
+    /// </summary>
+    public float HopSpeed { get; init; } = 0.8f;
+
+    /// <summary>跳び直しの反動の沈み込みの深さ [m]（骨盤の高さ）。測り: 0.03 は押し上げの距離が足りず横 0.6 m/s が 0/4。</summary>
+    public float HopDepth { get; init; } = 0.05f;
+
+    /// <summary>
+    /// 跳び直しの見積もり（<c>HopPlan</c>）が置く、蹴り出しを始めてから離地までの時間 [s]。測り: 立った所から HopDepth 0.05・HopSpeed 0.8 で 0.26 秒
+    /// （横へ 0.6・1.0 m/s の押し）。この間、捕捉点は蹴る足から e^{ωT} で離れていく。
+    /// </summary>
+    public float HopThrustTime { get; init; } = 0.26f;
+
+    /// <summary>
+    /// 跳び直しの空中で、着く足を股に対して運べる距離 [m]（空中の時間に比例して減らす）。脚を股に対して振ると、空中では体全体の角運動量が変わらないので
+    /// 骨盤が逆へ回る（上げた脚を逆へ振って打ち消すが、着く脚の方が速く動く）。測り（横の押しの掃き）: 0.25 で横 0.6 m/s を 4/4（傾き 16°）、
+    /// 0.15 は 3/4（30〜57°）、0.1 は 0/4（届かない）、0.35 で前 0.3 m/s が 3/4 に落ちた。
+    /// </summary>
+    public float HopTravel { get; init; } = 0.25f;
+
+    /// <summary>空中で着く足を床から上げておく隙間 [m]（着地の <see cref="FlightClearanceTime"/> 前から 0 へ下ろす）。測りは WalkController.UpdateFlightTargets。</summary>
+    public float FlightClearance { get; init; } = 0.03f;
+
+    /// <summary>空中の足の隙間を 0 へ下ろす時間 [s]（着地の時刻に足が床に着く）。その場の跳び（空中 0.26 秒）の空中の時間・着地は隙間 0 と同じ（0.27 秒）。</summary>
+    public float FlightClearanceTime { get; init; } = 0.1f;
+
+    /// <summary>
+    /// 跳ぶ構え: 捕捉点が両足の押せる範囲の中央からこれ以内に着いたら沈み込みを始める [m]。立った重心は足の前の縁から 2.4 cm しかなく、前の縁で押し上げると
+    /// 体全体の前回りを戻せないまま跳んだ（離地で H = 8〜12 kg·m²/s）。1 cm は足の押せる範囲（前後 ±4 cm）の 1/4。
+    /// </summary>
+    public float JumpReadyDistance { get; init; } = 0.01f;
+
+    /// <summary>
+    /// 跳ぶ相（蹴り出し・着地）の間、体全体の角運動量 H を 0 へ戻す速さ [1/s]（モーメント −H × これ × 縦の力 / 体重）。空中では H を消せないので、蹴り出しの間に
+    /// 寄せておく。測り（その場の跳び）: 0 で離地の H = 15 kg·m²/s、空中で骨盤が回り着地で倒れた。10 で離地の H が 1 未満、骨盤の傾きの最大 5°。走りでは 0〜20 の
+    /// どれでも 7〜10 歩で倒れる（計画 §7.3）。
+    /// </summary>
+    public float MomentumRate { get; init; } = 10f;
+
+    /// <summary>
+    /// 着地の受け止めの後、立つ高さへ戻す縦の加速度の上限 [g の割合]（上げる・止めるの両方）。1 未満なら止める側で床の力が 0 にならない（床は引けない）。
+    /// </summary>
+    public float LandingRiseShare { get; init; } = 0.5f;
+
+    /// <summary>着地の受け止めで腰を沈める深さ [m]（下向きの速さをこの深さで止める: 加速度 v² / 2d）。</summary>
+    public float LandingDepth { get; init; } = 0.1f;
+
+    /// <summary>蹴り出し・受け止めで出す上向きの加速度の上限 [g の割合]（脚のトルクの上限より手前）。</summary>
+    public float MaxThrust { get; init; } = 2.5f;
+
+    /// <summary>蹴り出し・受け止めの加速度の式 v² / 2d の d の下限 [m]（終わりの近くで割り算が跳ねない）。</summary>
+    public float ThrustMinDepth { get; init; } = 0.01f;
+
+    /// <summary>空中の時間の上限 [s]（これを過ぎても着かなければ中断）。</summary>
+    public float FlightTimeout { get; init; } = 1f;
+
+    /// <summary>走るときの空中の時間 [s]（離地の上向きの速さ g T / 2）。</summary>
+    public float RunFlightTime { get; init; } = 0.12f;
+
+    /// <summary>走るときの片足の支えで沈める深さ [m]（着地の下向きの速さを止め、同じ深さで蹴り返す）。</summary>
+    public float RunCompression { get; init; } = 0.04f;
+
+    /// <summary>走る一歩の支えの時間の初めの見積もり [s]（次からは測った支えの時間）。</summary>
+    public float RunStanceTime { get; init; } = 0.2f;
+
+    /// <summary>走る一歩の着地点の速さの帰還 [s]（Raibert の足の置き方: 中立の点 v T_s / 2 から K (v − v_des) だけ先へ）。</summary>
+    public float RunPlacementGain { get; init; } = 0.08f;
+
+    /// <summary>走るときの足の左右の間隔 [m]（重心の線から ± これの半分）。</summary>
+    public float RunStepWidth { get; init; } = 0.12f;
+
+    /// <summary>走る間、着かない方の脚の足を床から上げる高さ [m]。</summary>
+    public float RunTuck { get; init; } = 0.15f;
+
+    /// <summary>走り出し・止めの速さの指令の変え方の上限 [m/s²]。</summary>
+    public float RunAcceleration { get; init; } = 2f;
 }

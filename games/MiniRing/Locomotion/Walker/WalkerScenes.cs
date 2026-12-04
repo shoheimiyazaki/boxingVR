@@ -9,7 +9,7 @@ namespace MiniRing.Locomotion.Walker;
 public static class WalkerScenes
 {
     /// <summary>場面の名前の一覧。</summary>
-    public static IReadOnlyList<string> Names { get; } = ["stand", "step", "walk", "startstop", "push", "run"];
+    public static IReadOnlyList<string> Names { get; } = ["stand", "step", "walk", "startstop", "push", "run", "jump"];
 
     /// <summary>押しの向きの名前（体は +Z を向き、左が +X）。</summary>
     public static IReadOnlyDictionary<string, Vector3> PushDirections { get; } = new Dictionary<string, Vector3>
@@ -47,6 +47,7 @@ public static class WalkerScenes
     /// <item>walk: 1 秒立ってから 7 秒前進を入れ、離して 3 秒（段階 3: 10 歩以上の交互）。</item>
     /// <item>startstop: 前進と停止を 3 回: 立って止まっている間に離す・振り出しの途中で離す・両脚支持の間に離す（段階 4）。</item>
     /// <item>push: 立って 1.5 秒に後ろへ 0.6 m/s の押し（向き・強さは <see cref="Push"/>）。</item>
+    /// <item>jump: 1 秒立ってからその場で跳ぶ（<see cref="WalkController.Jump"/>）、4 秒見る。</item>
     /// <item>run: 1 秒立ってから 7 秒、走る入力（<see cref="WalkController.Running"/>）で前進を入れ、離して 4 秒。</item>
     /// </list>
     /// </summary>
@@ -57,6 +58,7 @@ public static class WalkerScenes
         "walk" => (11f, sim => sim.Time >= 1f && sim.Time < 8f),
         "startstop" => (14f, StartStop()),
         "push" => Push(-Vector3.UnitZ * 0.6f),
+        "jump" => (5f, JumpOnce()),
         "run" => (12f, sim =>
         {
             sim.Controller.Running = true;
@@ -64,6 +66,22 @@ public static class WalkerScenes
         }),
         _ => throw new ArgumentException($"場面は {string.Join(" / ", Names)} のどれか: {name}", nameof(name)),
     };
+
+    /// <summary>1 秒に 1 度だけ跳ぶ（前進の入力は入れない）。</summary>
+    private static Func<WalkerSim, bool> JumpOnce()
+    {
+        var jumped = false;
+        return sim =>
+        {
+            if (!jumped && sim.Time >= 1f)
+            {
+                sim.Controller.Jump();
+                jumped = true;
+            }
+
+            return false;
+        };
+    }
 
     /// <summary>
     /// 前進と停止の 3 回（段階 4）。1 回目: 1 秒から 2 歩、止まっている（Stopped）のを見てから次へ。2 回目: 振り出しの途中で離す。3 回目: 両脚支持の間に離す。

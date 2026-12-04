@@ -11,10 +11,12 @@ internal static class LegStatics
     /// <summary>
     /// 股・膝のトルク（子へ +、親へ −）: 腿・すね・足の重さと、足の点 <paramref name="point"/> に掛かる力 <paramref name="force"/>（立脚では床が足へかける力、遊脚では足首を目標へ加速する仮想の力）を、
     /// つり合わせる（静力学。各関節の子から先の部位だけを数える。足首・つま先のトルクは脚の内部の力で、ここに現れない）。
+    /// <paramref name="gravityShare"/> は打ち消す重さの割合: 股が支えられている（体が床に乗っている）なら 1、体全体が自由落下している（どの足も床に
+    /// 着いていない）なら 0（股も脚も同じ g で落ちるので、股から見て脚の重さは無い。打ち消すと脚を持ち上げるトルクになり、反作用で骨盤が回る）。
     /// </summary>
-    internal static LegTorques Torques(PhysicsWorld world, in LegChainInfo c, Vector3 force, Vector3 point)
+    internal static LegTorques Torques(PhysicsWorld world, in LegChainInfo c, Vector3 force, Vector3 point, float gravityShare = 1f)
     {
-        var down = new Vector3(0f, -MathF.Abs(world.Gravity.Y), 0f);
+        var down = new Vector3(0f, -MathF.Abs(world.Gravity.Y) * gravityShare, 0f);
 
         Vector3 About(Vector3 center, ReadOnlySpan<int> subtree)
         {
