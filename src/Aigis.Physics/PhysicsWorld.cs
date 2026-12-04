@@ -174,13 +174,17 @@ public sealed partial class PhysicsWorld : IDisposable
     /// <param name="maxDamping">Optional ceiling on every body's damping; see <see cref="MaxDamping"/>.
     /// <c>null</c> (the default) leaves each body's own value alone.</param>
     /// <param name="conserveAngularMomentum">Use angular integration that conserves angular momentum in free rotation.</param>
+    /// <param name="totalFriction">Make a flat contact's friction limit the coefficient times its whole normal force (Bepu 2.4
+    /// otherwise divides it by the contact count of a convex manifold: a box flat on a floor slides at a quarter of the
+    /// coefficient). <see langword="false"/> (the default) keeps the existing behavior.</param>
     public PhysicsWorld(
         Vector3? gravity = null,
         float frictionCoefficient = 1f,
         float? terminalVelocity = null,
         bool planarMotion = false,
         float? maxDamping = null,
-        bool conserveAngularMomentum = false)
+        bool conserveAngularMomentum = false,
+        bool totalFriction = false)
     {
         // transform-auditor finding (TASK-180 re-review): an unvalidated non-positive/non-finite
         // value here silently inverts gravity for every dynamic body. IntegrateVelocity clamps to
@@ -230,6 +234,7 @@ public sealed partial class PhysicsWorld : IDisposable
                 ContactSpringiness = new SpringSettings(ContactFrequencyHz, 1),
                 MaximumRecoveryVelocity = ContactMaximumRecoveryVelocity,
                 FrictionCoefficient = frictionCoefficient,
+                TotalFriction = totalFriction,
                 Contacts = _contactCollector,
                 ExcludedPairs = _excludedPairs,
                 PairBudget = _contactPairBudget,

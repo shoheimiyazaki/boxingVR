@@ -284,11 +284,11 @@ internal static partial class BoutStat
         var inv = CultureInfo.InvariantCulture;
         sb.AppendLine(inv, $"## boutstat（{seconds:0} 秒）");
         sb.AppendLine();
-        sb.AppendLine("| 体 | 組（赤:青） | 種 | 赤 打たれず倒れた/倒れた | 青 打たれず倒れた/倒れた | 当たり 赤が受けた 頭/胴/計 | 当たり 青が受けた 頭/胴/計 | 出した拳 赤/青 | 動いた距離 赤/青 [m] |");
-        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        sb.AppendLine("| 体 | 組（赤:青） | 種 | 赤 打たれず倒れた/倒れた | 青 打たれず倒れた/倒れた | 当たり 赤が受けた 頭/胴/計 | 当たり 青が受けた 頭/胴/計 | 出した拳 赤/青 | 動いた距離 赤/青 [m] | 最も低い骨盤 赤/青 [m] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
         foreach (var r in rows)
         {
-            sb.AppendLine(inv, $"| {r.Body} | {r.Pair} | {r.Seed} | {r.Red.Unprovoked}/{r.Red.Falls} | {r.Blue.Unprovoked}/{r.Blue.Falls} | {r.Red.HeadTaken}/{r.Red.TorsoTaken}/{r.Red.HitsTaken} | {r.Blue.HeadTaken}/{r.Blue.TorsoTaken}/{r.Blue.HitsTaken} | {r.Red.Thrown}/{r.Blue.Thrown} | {r.Red.Distance:0.0}/{r.Blue.Distance:0.0} |");
+            sb.AppendLine(inv, $"| {r.Body} | {r.Pair} | {r.Seed} | {r.Red.Unprovoked}/{r.Red.Falls} | {r.Blue.Unprovoked}/{r.Blue.Falls} | {r.Red.HeadTaken}/{r.Red.TorsoTaken}/{r.Red.HitsTaken} | {r.Blue.HeadTaken}/{r.Blue.TorsoTaken}/{r.Blue.HitsTaken} | {r.Red.Thrown}/{r.Blue.Thrown} | {r.Red.Distance:0.0}/{r.Blue.Distance:0.0} | {r.Red.MinPelvis:0.00}/{r.Blue.MinPelvis:0.00} |");
         }
 
         sb.AppendLine();
