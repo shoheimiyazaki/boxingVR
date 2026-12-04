@@ -14,6 +14,9 @@ internal static partial class BoutStat
     /// <summary>出力先の directory（null = 診断なし）。</summary>
     private static string? _diagDir;
 
+    /// <summary>試合ごと・側ごとの、層へ渡る速さの目標（t, vx, vz）と倒れた時刻を書く先（<c>--cmdlog</c>。空のリングで指令だけを再生する検査台の入力）。</summary>
+    private static string? _cmdLogDir;
+
     private const int RingSize = 1024;
 
     private readonly record struct Sample(float T, Vector2 Cmd, int Phase, int Swing, int Grounded, Vector2 CapErr, float Share0, float Share1, float Fy0, float Fy1, Vector2 Cop, bool HasCop,

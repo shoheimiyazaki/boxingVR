@@ -23,7 +23,7 @@ internal static partial class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog"];
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
@@ -52,6 +52,7 @@ internal static partial class BoutStat
         var seconds = o.Float("seconds", 60f, min: 1f);
         var jobs = o.Int("jobs", 4, min: 1);
         _diagDir = o.Get("diag");
+        _cmdLogDir = o.Get("cmdlog");
         var work = bodies.SelectMany(b => pairs.SelectMany(p => seeds.Select(s => (Body: b, Pair: p, Seed: s)))).ToList();
         var rows = new Row?[work.Count];
         Parallel.For(0, work.Count, new ParallelOptions { MaxDegreeOfParallelism = jobs }, i =>
@@ -88,6 +89,7 @@ internal static partial class BoutStat
         using var ledgerBlue = _diagDir is null ? null : new BalanceLedger(game, g => g.Cpu);
         var ledgers = ledgerRed is null ? null : new[] { ledgerRed, ledgerBlue! };
         var steps = (int)MathF.Round(seconds / Dt);
+        var cmdLines = new[] { new List<string>(), new List<string>() };
         Vector3? lastRed = null;
         Vector3? lastBlue = null;
         for (var i = 0; i < steps; i++)
@@ -95,6 +97,16 @@ internal static partial class BoutStat
             var t = (i + 1) * Dt;
             game.Step(default, Dt);
             var fighters = new[] { game.Player, game.Cpu };
+            if (_cmdLogDir is not null)
+            {
+                for (var k = 0; k < 2; k++)
+                {
+                    // 層へ渡る速さの目標（Fighter.RunLocomotionLayer と同じ: 指令が 0 のあいだは目標なし）。
+                    var move = fighters[k].LastCommand.ClampedMove * (body.Tuning.Locomotion?.CommandVelocityMax ?? 0f);
+                    cmdLines[k].Add(string.Create(CultureInfo.InvariantCulture, $"{t:0.0000}\t{move.X:0.0000}\t{move.Z:0.0000}"));
+                }
+            }
+
             if (ledgers is not null)
             {
                 for (var k = 0; k < 2; k++)
@@ -174,6 +186,16 @@ internal static partial class BoutStat
             }
 
             (lastRed, lastBlue) = (pr, pb);
+        }
+
+        if (_cmdLogDir is not null)
+        {
+            Directory.CreateDirectory(_cmdLogDir);
+            for (var k = 0; k < 2; k++)
+            {
+                File.WriteAllLines(Path.Combine(_cmdLogDir, $"{red}-{blue}_s{seed}_{(k == 0 ? "R" : "B")}.cmd.tsv"), cmdLines[k]);
+                File.WriteAllLines(Path.Combine(_cmdLogDir, $"{red}-{blue}_s{seed}_{(k == 0 ? "R" : "B")}.falls.txt"), fallTimes[k].Select(ft => ft.ToString("0.00", CultureInfo.InvariantCulture)));
+            }
         }
 
         Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,

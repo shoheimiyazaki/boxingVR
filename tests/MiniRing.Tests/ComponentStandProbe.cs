@@ -348,7 +348,8 @@ public sealed class ComponentStandProbe
             forward.Y = 0f;
             forward = Vector3.Normalize(forward);
             var left = Vector3.Cross(Vector3.UnitY, forward);
-            var direction = dir switch { "back" => -forward, "left" => left, "right" => -left, _ => forward };
+            // 向き: front・back・left・right、または a<度>（前から左へ回した角度。a45 = 左前、a-45 = 右前、a135 = 左後ろ）。
+            var direction = dir switch { "back" => -forward, "left" => left, "right" => -left, _ when dir.StartsWith('a') => (MathF.Cos(float.Parse(dir[1..], CultureInfo.InvariantCulture) * MathF.PI / 180f) * forward) + (MathF.Sin(float.Parse(dir[1..], CultureInfo.InvariantCulture) * MathF.PI / 180f) * left), _ => forward };
             var start = cpu.PelvisPosition;
             var fell = float.NaN;
             var walked = 0f;
@@ -372,6 +373,60 @@ public sealed class ComponentStandProbe
             lines[k] = FormattableString.Invariant($"{dir} {speed:0.00} 間合い {gap} 種 {seed}: {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")} 歩 {walked:0}cm 比 {walked / (speed * 100f * (alt > 0f ? 1f : hold)):0.00}");
         });
         Console.WriteLine("WALKD [" + (Environment.GetEnvironmentVariable("WALKD_SET") ?? "既定") + "]\n" + string.Join("\n", lines));
+    }
+
+    /// <summary>
+    /// 試合（`boutstat --cmdlog DIR`）で層へ渡った速さの目標の列（*.cmd.tsv: t, vx, vz。0 の刻みは目標なし）を、空のリング（両者 StandGuard）で再生する。
+    /// 試合の倒れが指令の列だけで再現するか（再現するなら、腕・相手・当たりに依らない歩きの問題で、この検査台で速く直せる）、試合特有の要因かを分ける。
+    /// CMD_DIR（記録のあるフォルダ）、CMD_SET（層の上書き）、CMD_ONLY（ファイル名に含む文字。省略で全部）。出力: ファイルごとの試合の倒れた時刻と、再生の倒れた時刻。
+    /// </summary>
+    [TestMethod]
+    public void Probe_CommandReplay()
+    {
+        var dir = Environment.GetEnvironmentVariable("CMD_DIR");
+        if (string.IsNullOrEmpty(dir))
+        {
+            Assert.Inconclusive("CMD_DIR が無い");
+            return;
+        }
+
+        var only = Environment.GetEnvironmentVariable("CMD_ONLY");
+        var tuning = FighterTuning.SupportPairFight with { Locomotion = WithOverrides(FighterTuning.SupportPairFight.Locomotion!, Environment.GetEnvironmentVariable("CMD_SET")) };
+        var files = Directory.GetFiles(dir, "*.cmd.tsv").Where(f => string.IsNullOrEmpty(only) || Path.GetFileName(f).Contains(only, StringComparison.Ordinal)).Order().ToArray();
+        var lines = new string[files.Length];
+        Parallel.For(0, files.Length, new ParallelOptions { MaxDegreeOfParallelism = 3 }, k =>
+        {
+            var name = Path.GetFileName(files[k]);
+            var seed = int.Parse(name[(name.IndexOf("_s", StringComparison.Ordinal) + 2)..name.IndexOf('_', name.IndexOf("_s", StringComparison.Ordinal) + 2)], CultureInfo.InvariantCulture);
+            var red = name.Contains("_R.", StringComparison.Ordinal);
+            var rows = File.ReadAllLines(files[k]).Select(l => l.Split('\t')).Select(p => new Vector2(float.Parse(p[1], CultureInfo.InvariantCulture), float.Parse(p[2], CultureInfo.InvariantCulture))).ToArray();
+            var original = File.ReadAllLines(files[k].Replace(".cmd.tsv", ".falls.txt")).Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
+            var corners = new BoxingCorners("bout", _ => new StandGuard(), _ => new StandGuard(), VoxelGloves: true);
+            using var game = new BoxingGame(tuning, seed, corners);
+            var fighter = red ? game.Player : game.Cpu;
+            var fell = float.NaN;
+            var path = 0f;
+            var commanded = 0f;
+            var last = fighter.PelvisPosition;
+            for (var i = 0; i < rows.Length; i++)
+            {
+                var t = (i + 1) * Dt;
+                fighter.LocomotionGoal = new LocomotionGoal(null, null, rows[i].LengthSquared() > 0f ? rows[i] : null);
+                game.Step(default, Dt);
+                var now = fighter.PelvisPosition;
+                path += MathF.Sqrt(((now.X - last.X) * (now.X - last.X)) + ((now.Z - last.Z) * (now.Z - last.Z)));
+                commanded += rows[i].Length() * Dt;
+                last = now;
+                if (fighter.State != FighterState.Standing || fighter.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                {
+                    fell = t;
+                    break;
+                }
+            }
+
+            lines[k] = FormattableString.Invariant($"{name}: 試合の倒れ [{string.Join(' ', original)}]  再生 {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")}  歩いた道 {path:0.0} m / 指令の道 {commanded:0.0} m = {(commanded > 0f ? path / commanded : 0f):0.00}");
+        });
+        Console.WriteLine("CMDREPLAY [" + (Environment.GetEnvironmentVariable("CMD_SET") ?? "既定") + "]\n" + string.Join("\n", lines));
     }
 
     /// <summary>
