@@ -161,9 +161,9 @@ internal static class StandDemo
     ];
 
     /// <summary>足を使う試合の動画（<c>standfoot</c>）の場面: 対の道の体で、ボット同士（<paramref name="red"/> 対 <paramref name="blue"/>）が普通のリングで 1 試合（移動の指令は重心の速さの目標へ写る）。</summary>
-    public static IReadOnlyList<Scene> FootFightScenes(string red, string blue, int seed, float seconds) =>
+    public static IReadOnlyList<Scene> FootFightScenes(string red, string blue, int seed, float seconds, FighterTuning? tuning = null) =>
     [
-        new($"対の道の試合: {red} 対 {blue}（種 {seed}。足を使う。外の補助 0。普通のリング）", FighterTuning.SupportPairFight, seconds, false, Bout: true, Pair: (red, blue), Seed: seed, Overview: true, Phase: "試合（足を使う）"),
+        new($"対の道の試合: {red} 対 {blue}（種 {seed}。足を使う。外の補助 0。普通のリング）", tuning ?? FighterTuning.SupportPairFight, seconds, false, Bout: true, Pair: (red, blue), Seed: seed, Overview: true, Phase: "試合（足を使う）"),
     ];
 
     /// <summary>
@@ -196,7 +196,7 @@ internal static class StandDemo
             var corners = scene.Stack is not null
                 ? new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard()) // 試験（ComponentStandTests）と同じ構えて立つだけの入力
                 : scene.Bout
-                ? new BoxingCorners("bout", s => Fight(scene.Pair?.Blue ?? "swarmer", s, scene.Stay), s => Fight(scene.Pair?.Red ?? "champion", s, scene.Stay), VoxelGloves: true).StartingAtCorners()
+                ? new BoxingCorners("bout", s => Fight(scene.Pair?.Blue ?? "swarmer", s, scene.Stay), s => Fight(scene.Pair?.Red ?? "champion", s, scene.Stay), VoxelGloves: true) is var boutCorners && StartAtCenter ? boutCorners : boutCorners.StartingAtCorners()
                 : scene.Sequence ? new BoxingCorners("stand", _ => script, _ => new StandGuard())
                 : scene.Gait ? new BoxingCorners("stand", _ => script, _ => new StandGuard()).StartingAtCorners()
                 : new BoxingCorners("stand", _ => script, _ => new StandGuard());
@@ -449,6 +449,9 @@ internal static class StandDemo
     /// 設定すると、どの場面もこの場で（試合の場面もコーナーからでなく中央から）始め、カメラは青を真横（-X 側）から全身と足元が入るように追う。
     /// </summary>
     public static RingLayout? Stage { get; set; }
+
+    /// <summary>試合の場面を、コーナーからでなく標準の始め（<c>boutstat</c> と同じ。中央から）で始める（<c>standfoot --start center</c>。boutstat の記録の試合をそのまま撮る）。</summary>
+    public static bool StartAtCenter { get; set; }
 
     /// <summary>釣り合いの舞台のカメラ: 青の骨盤の真横（-X 側）から 3.6 m、目の高さ 0.95 m の水平の視線（縦の画角 45° で、床から約 2.4 m の高さまでが入る: 手を上げた構えの全身と足元の目盛り）。</summary>
     private static (Vector3 Eye, Vector3 Look, Vector3 Up) StageCamera(BoxingGame game)

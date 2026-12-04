@@ -127,7 +127,7 @@ try
         "standtone" => StandToneCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standcompare" => StandCompareCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
         "standbench" => StandBench.Command(Options.Parse(argv[1..], StandBench.OptionNames)),
-        "standfoot" => StandFootCommand(Options.Parse(argv[1..], "out", "fps", "red", "blue", "seed", "seconds")),
+        "standfoot" => StandFootCommand(Options.Parse(argv[1..], "out", "fps", "red", "blue", "seed", "seconds", "set", "start")),
         "boutstat" => BoutStat.Command(Options.Parse(argv[1..], BoutStat.OptionNames)),
         "standhexa" => StandHexaCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standstack" => StandStackCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
@@ -2469,11 +2469,15 @@ static int StandFightCommand(Options o)
 static int StandFootCommand(Options o)
 {
     StandDemo.Stage = null; // 普通のリング（--stage は使わない）
+    StandDemo.StartAtCenter = (o.Get("start") ?? "corners") switch { "center" => true, "corners" => false, _ => throw new ArgumentException("--start は corners か center にしてください。") };
     var video = Path.GetFullPath(o.Get("out") ?? "videos/standfoot.mp4");
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var red = Check(o.Get("red") ?? "champion");
     var blue = Check(o.Get("blue") ?? "swarmer");
-    var scenes = StandDemo.FootFightScenes(red, blue, o.Int("seed", 1, min: 0), o.Float("seconds", 30f, min: 1f));
+    // --set Name=値,...: 層（LocomotionTuning）の値を上書きする（比べる設定の動画用。既定は SupportPairFight のまま）。
+    var setList = o.List("set", []);
+    var tuning = setList.Count == 0 ? null : MiniRing.FighterTuning.SupportPairFight with { Locomotion = StandBench.Override(MiniRing.FighterTuning.SupportPairFight.Locomotion!, setList) };
+    var scenes = StandDemo.FootFightScenes(red, blue, o.Int("seed", 1, min: 0), o.Float("seconds", 30f, min: 1f), tuning);
     new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("対の道の試合（足を使う。外の補助 0、普通のリング）",
         step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
     Console.WriteLine(video);
