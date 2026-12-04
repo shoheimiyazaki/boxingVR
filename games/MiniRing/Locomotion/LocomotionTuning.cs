@@ -105,12 +105,6 @@ public sealed record LocomotionTuning
     /// <summary>予測の引き金を、今までの引き金（捕捉点・参照が範囲を出る）に足す（二つの大きいほうで引く）。偽なら予測だけで引く（歩く指令で参照が範囲を出ても引かれず、歩けない）。</summary>
     public bool StepPredictAddsToOld { get; init; }
 
-    /// <summary>
-    /// 世界の摩擦をクーロンの法則（係数 × 垂直の力の合計）にする（<c>PhysicsWorld(totalFriction)</c>）。Bepu 2.4 の凸の接触は摩擦の上限を係数 × 接点の垂直の力積の「平均」にするので、
-    /// 平らに着いた箱の足（4 点）は重さ × μ の 1/4 で滑り出す。世界ごとの設定（床・リング・全部の凸の接触に効く）。既定は偽（今までの世界のまま）。
-    /// </summary>
-    public bool TotalFriction { get; init; }
-
     /// <summary>踏み出しの相（移動・振り・着地）の間も、歩く速さの指令を保つ（偽なら目標が体重の置き場だけになり、指令の速さが <see cref="WalkAcceleration"/> で 0 へ戻る）。</summary>
     public bool StepKeepsVelocity { get; init; }
 

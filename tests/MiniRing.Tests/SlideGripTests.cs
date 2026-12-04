@@ -89,7 +89,13 @@ public sealed class SlideGripTests
     private const float RightX = 0.5f * Weapon.StaffHandSpacing;
 
     /// <summary>前の手の目標を握りの間隔より広げる量 [m]（<see cref="WhenTheHandTargetsAreFurtherApartThanTheGrips_TheHandNearerTheMiddleSlides_TheOuterOneStays"/>）。</summary>
-    private const float Stretch = 0.169f;
+    private const float Stretch = 0.11f;
+
+    /// <summary>
+    /// 左手を滑らせて棒の上へ置き直す所 [m]（右手の握りより後ろへ）: 握りの間隔が 0.31 m だったときと同じ棒の上の点（右手から 0.493 m 後ろ）。
+    /// 間隔を肩幅 0.40 m へ広げた分だけ下げる量を減らす（同じ下げる量だと両手の目標の開きが腕の届く幅を越える）。
+    /// </summary>
+    private const float RegripBack = 0.338f - (Weapon.StaffHandSpacing - 0.3099f);
 
     [TestMethod]
     public void ASlidingHand_DoesNotPushTheStaff()
@@ -215,7 +221,12 @@ public sealed class SlideGripTests
     [TestMethod]
     public void AHandSlidesToANewPlace_AndTakesHoldThere()
     {
-        const float Back = 0.338f;
+        // 左手を置き直す所: 2026-12-04（体の版 116、クーロン摩擦）。前は 0.338 m（右手から 0.74 m 後ろ）。この距離は両手の目標の開きが腕の届く幅の端で、
+        // 拳は目標の 10 cm 手前の腕の限りで止まり、棒の面から握りの許し（拳の半径 + 棒の半径 = 8.45 cm）にちょうど入る所だった。足が床に正しい摩擦で付くと
+        // 体の立ち姿が 3〜5 cm ずれ（骨盤 4 cm 後ろ・5 cm 低い）、同じ距離だと拳は軸から 8.65 cm で止まり 2 mm 届かない（握り直しは棒の軸との距離だけで決まる）。
+        // 握りは摩擦でなく玉継手と指令で決まるので仕組みは変わっていない。腕の届く幅の端でなく、もう一方のテストと同じ点（0.248 m）に置く
+        // （0.338 / 0.31 / 0.28 / 0.248 / 0.20 m で確かめた: 0.31 m 以下は握り直す。0.248 m は右手の握りも 0.0845 m 以内に収まる）。
+        const float Back = RegripBack;
         using var rig = new Rig(LeftMovedBack(Back));
         rig.Run(252);
         Assert.AreEqual(-RightX, rig.Cpu.GripX(Hand.Left)!.Value, 2.817e-3f);
@@ -233,11 +244,15 @@ public sealed class SlideGripTests
     {
         // 左手の握り直す所は、握りの間隔が 0.31 m だったときと同じ棒の上の点（右手から 0.493 m 後ろ）。間隔を肩幅 0.40 m へ広げた分だけ下げる量を減らす
         // （同じ下げる量だと両手の目標の開きが腕の届く幅を越え、外の手まで滑った）。
-        var back = 0.338f - (Weapon.StaffHandSpacing - 0.3099f);
+        var back = RegripBack;
         using var rig = new Rig(LeftMovedBack(back, (step, g, r) =>
             // 前の手の目標を棒に沿って 17 cm 前へ: 目標の距離が握りの間隔より 17 cm 広い。2026-11-27（基準の体）: 28 → 17 cm。基準の体の肩（胸 40 cm 幅）では、28 cm 広げると
             // 外の手（左）まで 5 cm 滑った（-0.413 → -0.465）。両手の目標の開きが腕の届く幅を越える境は 22 cm で外の手が 2 cm、17 cm 以下では 0（17・12・6 cm で確かめた）。
             // 境の下では外の手は動かず、前の手が目標の分だけ滑る（0.235 → 0.405）。
+            // 2026-12-04（体の版 116、クーロン摩擦）: 17 → 11 cm。立ち姿が 3〜5 cm ずれて、左手が握り直す所が -0.411 → -0.394 と中心に寄った（腕の届く限り）。
+            // 前の手は滑って外の手の中心からの距離（0.394）に並ぶと、役割が入れ替わって元の外の手が詰める側になる。前の手の行き先 = 握りの間隔の指令 − 0.394 が
+            // 外の手の 0.394 を超えない境は 14 cm（旧摩擦では 17 cm）。17 cm はその境の上で外の手が 1.4 cm 滑った（15 cm で 0.5 cm、13 cm 以下で 0）。
+            // 境から 3 cm 下の 11 cm にする（前の手が 0.254 → 0.364 と目標の分だけ滑ることは変わらない）。
             step < 554 ? g : g with { Right = g.Right with { TargetLocal = r.On(RightX + Stretch) } }));
         rig.Run(553);
         var leftBefore = rig.Cpu.GripX(Hand.Left);

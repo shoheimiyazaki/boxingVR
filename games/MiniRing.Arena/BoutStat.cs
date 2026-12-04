@@ -23,7 +23,7 @@ internal static partial class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen", "legacyfriction"];
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
@@ -57,7 +57,9 @@ internal static partial class BoutStat
     {
         _stanceWidth = o.Get("stance") is { } stw ? float.Parse(stw, CultureInfo.InvariantCulture) : null;
         _stanceLength = o.Get("stancelen") is { } stl ? float.Parse(stl, CultureInfo.InvariantCulture) : null;
-        var bodies = o.List("bodies", ["pair", "monolith"]).Select(b => BodyOf(b, o.List("set", []))).ToList();
+        // --legacyfriction yes: 115 までの世界の摩擦（接点の数で割る Bepu の既定）で撮る（TotalFriction の比べ用）。
+        var legacyFriction = o.Get("legacyfriction") is "yes";
+        var bodies = o.List("bodies", ["pair", "monolith"]).Select(b => BodyOf(b, o.List("set", []))).Select(b => legacyFriction ? new Body(b.Name + "[旧摩擦]", b.Tuning with { TotalFriction = false }) : b).ToList();
         var pairs = o.List("pairs", ["champion:swarmer", "champion:champion"]).Select(p => p.Split(':') is [var a, var b] ? (a, b) : throw new ArgumentException($"--pairs は 赤:青 の形（{p}）。")).ToList();
         var seeds = o.List("seeds", ["1", "2", "3", "4", "5", "6"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
         var seconds = o.Float("seconds", 60f, min: 1f);

@@ -495,6 +495,13 @@ public sealed record FighterTuning
     /// <summary>試験用。親子関節のトルクと床・相手との接触で駆動する。</summary>
     public bool JointDrive { get; init; }
 
+    /// <summary>
+    /// 試合の世界の摩擦をクーロンの法則（係数 × 垂直の力の合計）にする（<c>PhysicsWorld(totalFriction)</c>。BodyVersion 116 から既定）。Bepu 2.4 の凸の接触は摩擦の上限を
+    /// 係数 × 接点の垂直の力積の「平均」にするので、平らに着いた足（4 点）は重さ × μ の 1/4 で滑り出し、押しを逃がして歩けない・打てない作り物の強さになっていた。
+    /// 偽は 115 までの世界（比べ用: <c>boutstat --legacyfriction yes</c>）。
+    /// </summary>
+    public bool TotalFriction { get; init; } = true;
+
     /// <summary>正の値で従来の接地制限付き補助を使う。姿勢・移動のゲインと脚の補助力上限に掛け、重力補償は既存の式を使う。</summary>
     public float JointSupportAssist { get; init; }
 

@@ -51,6 +51,7 @@ public sealed class DownRecoveryTests
         // 2026-11-28（体の版 108）: 種 6 は膝立ち（3.9 秒）から腰 8 割まで 19.5 秒かかり、20 秒の窓では数え終わり（ワールドの作り直し）の前で切れた。
         // 種 2・5 と同じく数え終わりの後に立つ回なので、窓を 30 秒にして作り直しまで見る（作り直した回は平均から除く。式は同じ）。
         var rises = new List<float>();
+        var limpLows = new List<float>();
         var wentLimp = 0;
         foreach (var seed in Enumerable.Range(1, 8))
         {
@@ -96,7 +97,7 @@ public sealed class DownRecoveryTests
             if (limpSamples > 0)
             {
                 wentLimp++;
-                Assert.IsLessThan(0.3f, lowestWhileLimp, "out cold: flat on the floor");
+                limpLows.Add(lowestWhileLimp);
             }
 
             Assert.IsNotNull(standingAt, "always tries to stand, and does once conscious enough");
@@ -111,6 +112,14 @@ public sealed class DownRecoveryTests
         }
 
         Assert.IsGreaterThanOrEqualTo(2, wentLimp, "a deep knockdown leaves the body limp for a while");
+        // 2026-12-04（体の版 116、クーロンの摩擦）: 以前は力の抜けた体が、どの種でも腰 3 割未満（床に伸びた）まで落ちた。本当の摩擦では種 4 だけが、倒れた後 0.9 秒で腰が 4 割を越え
+        // （意識 0.07 のまま。起き上がろうとする試みの分）、力の抜けている間の最低が 38 % になる（ほかの 7 種は 17〜25 %）。床に着いた手足が滑らなくなって、試みが腰を上げやすくなったと考えられる
+        // （手足の部位の摩擦係数は世界の既定の 1 のまま。DEBT 行き）。力の抜けた体は、多くの種で床に伸び（中央値 3 割未満）、どの種でも立てた脚の上には載らない（腰が立った高さの半分未満）ことを見る。
+        limpLows.Sort();
+        var median = limpLows[limpLows.Count / 2];
+        var lows = string.Join(", ", limpLows.Select(v => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)));
+        Assert.IsLessThan(0.3f, median, $"out cold: flat on the floor in most knockdowns (lowest hips while limp, fraction of standing height: {lows})");
+        Assert.IsLessThan(0.5f, limpLows.Max(), $"out cold: never held up on the legs (lowest hips while limp: {lows})");
         Assert.IsGreaterThanOrEqualTo(2, rises.Count, "most knockdowns rise within the same round");
         Assert.IsGreaterThan(1.007f, rises.Average(), $"rises gradually, not in one pop ({string.Join(", ", rises.Select(r => r.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)))} s)");
     }

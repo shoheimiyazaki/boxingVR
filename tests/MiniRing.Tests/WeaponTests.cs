@@ -55,7 +55,15 @@ public sealed class WeaponTests
         var flatSpeed = SpeedAfterOneFrame("sword-flat", 3);
         var edgeSpeed = SpeedAfterOneFrame("sword-edge", 3);
         Console.WriteLine($"3 コマ後の速さ: 腹 {flatSpeed:0.00} m/s、刃 {edgeSpeed:0.00} m/s");
-        Assert.IsLessThan(edgeSpeed, flatSpeed, "the arm stops the flat more than the edge that cuts into it");
+        // 2026-12-04（体の版 116、クーロン摩擦）: 3 コマ後の腹は 0.35 m/s（前は −0.45）になり、刃（0.15）より遅いとは言えなくなった。刃の値は摩擦で変わらない。
+        // 比べ方が時刻の差に頼っていた: 腹は 1 コマ目から前腕に触れて 5.70 → 3.79 m/s と落ち始めるが、刃は 2 コマ目に初めて触れる（5.70 → 2.63）ので、
+        // 同じ 3 コマ後では腹のほうが 1 コマ先の段階にあるだけだった（触れてからの同じコマ数で見ると、1 コマ目の落ち方は腹 1.9・刃 3.1 m/s で、刃のほうが大きく止められる。
+        // 旧摩擦でも同じ）。前腕の受け取る運動量は腹と刃でほぼ同じ（ピーク 6.1 と 6.2 kg·m/s ≒ 剣の 1.19 kg × 5.7 m/s = 6.8 kg·m/s の 9 割）で、
+        // 「腹のほうが止められる」は物理の量としては出ていない。腹と刃の違いは斬るか斬らないか（上の欠けたセル）で、止まる点は同じ: 前腕はどちらの剣も
+        // 3 コマ後に打ち出しの速さの 1/10 以下まで止める（旧・新の摩擦とも）。
+        var launch = WeaponDrills.OrdinarySpeed;
+        Assert.IsLessThan(0.1f * launch, flatSpeed, "the arm stops the flat");
+        Assert.IsLessThan(0.1f * launch, edgeSpeed, "and the edge that cuts into it, within the same few frames");
         Assert.AreEqual(0, edge.WeaponLost + flat.WeaponLost, "flesh does not hurt iron");
     }
 

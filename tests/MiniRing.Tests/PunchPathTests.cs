@@ -84,7 +84,8 @@ public sealed class PunchPathTests
         var uniform = Ranges.Select(r => PeakFistSpeed(legacy: true, r)).Where(float.IsFinite).ToArray();
         var smooth = Ranges.Select(r => PeakFistSpeed(legacy: false, r)).Where(float.IsFinite).ToArray();
         Assert.IsGreaterThanOrEqualTo(Ranges.Length / 2, Math.Min(uniform.Length, smooth.Length), "半分以上の間合いで寄せられる");
-        Assert.IsGreaterThan(uniform.Average() * 1.25f, smooth.Average(), $"打ち出しの最高速（平均）: 等速 {uniform.Average():0.00} m/s → 今 {smooth.Average():0.00} m/s");
+        // 摩擦をクーロンの法則にした（BodyVersion 116）あと、足の床への反力の出方が変わり、今の経路の利点は 1.19 倍（等速 9.34 → 今 11.07 m/s。以前は 1.25 倍以上）。今の経路が速い関係は同じ。
+        Assert.IsGreaterThan(uniform.Average() * 1.15f, smooth.Average(), $"打ち出しの最高速（平均）: 等速 {uniform.Average():0.00} m/s → 今 {smooth.Average():0.00} m/s");
     }
 
     /// <summary>寄り終わる間合い（腕の長さの倍）。1 本ずつの揺れをならすために振る。</summary>

@@ -157,6 +157,14 @@ internal static class BalanceCommand
     /// </summary>
     internal static FighterTuning TuningByName(string? name)
     {
+        // 名前の後ろに +legacyfriction: 115 までの世界の摩擦（TotalFriction を偽にする。BodyVersion 116 の前後を比べる）。
+        const string legacySuffix = "+legacyfriction";
+        if (name is not null && name.EndsWith(legacySuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            var baseName = name[..^legacySuffix.Length];
+            return TuningByName(baseName.Length == 0 ? null : baseName) with { TotalFriction = false };
+        }
+
         if (name is null)
         {
             return FighterTuning.Default;

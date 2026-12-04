@@ -1860,7 +1860,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _wasCounted.Clear();
         _neutralCorners.Clear();
         _round++;
-        _world = new PhysicsWorld(conserveAngularMomentum: _tuning.JointDrive, totalFriction: _tuning.Locomotion?.TotalFriction == true);
+        _world = new PhysicsWorld(conserveAngularMomentum: _tuning.JointDrive, totalFriction: _tuning.TotalFriction);
         LivingRoom.AddColliders(_world, Layout);
         _ring = new Ring(_world, Layout, RingSurfaceHeight, LivingRoom.PhysicsStageBase);
         var surface = _ring.SurfaceCenter;

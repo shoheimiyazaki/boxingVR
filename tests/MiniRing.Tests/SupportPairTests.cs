@@ -118,14 +118,18 @@ public sealed class SupportPairTests
 
     /// <summary>
     /// S2 の続き: 脚の重さを骨盤が持つ（<c>LegSelfWeight</c>）と、荷重が抜けた足が立っている足の方へ滑らない。持たないと（対照）、脚の重さを内蔵サーボが関節で受け止め、
-    /// その上向きの力が傾いた脚の分だけ足を横へ押して、足が数倍滑る（足の箱 17.87 Hz では 21 cm、40 Hz で 11 cm）。
+    /// その上向きの力が傾いた脚の分だけ足を横へ押す。その横の力で足が滑るかは床の摩擦の限界（係数 × 垂直の力）との比べで決まる。
+    /// 2026-12-04（体の版 116、クーロンの摩擦）: 平らに着いた足の摩擦の上限が Bepu 2.4 の「接点の垂直の力積の平均」（本当の 1/4）から係数 × 垂直の力の合計に戻り、
+    /// 荷重の抜けた足でも横の力が上限の内に収まって、持たない対照も 0.65 cm しか滑らなくなった（持つ 0.52 cm。前の世界は 9.3 cm 対 1.1 cm）。
+    /// 「持たないと数倍滑る」は摩擦が足りない床での関係なので、本当の摩擦では「持っても悪くならない・どちらも小さい」を見て、
+    /// 数倍の差は前の摩擦の世界（<c>TotalFriction = false</c>、滑りやすい床の代わり）で見る。
     /// </summary>
     [TestMethod]
     public void S2_CarryingTheLegWeightKeepsTheUnloadedFootFromSliding()
     {
-        float Slide(float legWeight)
+        float Slide(float legWeight, bool totalFriction = true)
         {
-            var tuning = FighterTuning.SupportPairStand with { Locomotion = FighterTuning.SupportPairStand.Locomotion! with { LegSelfWeight = legWeight } };
+            var tuning = FighterTuning.SupportPairStand with { TotalFriction = totalFriction, Locomotion = FighterTuning.SupportPairStand.Locomotion! with { LegSelfWeight = legWeight } };
             var origin = new System.Numerics.Vector3[2];
             var captured = false;
             var most = 0f;
@@ -156,7 +160,13 @@ public sealed class SupportPairTests
         var carried = Slide(FighterTuning.SupportPairStand.Locomotion!.LegSelfWeight);
         var control = Slide(0f);
         Assert.IsLessThan(0.05f, carried, "the unloaded foot stays (travel in m)");
-        Assert.IsGreaterThan(3f * carried, control, "without it the foot slides toward the standing foot (several times the carried slide)");
+        // 本当の摩擦では、持たない対照もほとんど滑らない（上限の内）。持つ方が悪くならないこと（2 mm は測りの揺れ）。
+        Assert.IsLessThan(control + 0.002f, carried, $"carrying the leg weight does not make the foot slide more ({carried * 100f:0.00} cm vs {control * 100f:0.00} cm without)");
+
+        // 摩擦が足りない床（前の世界）では、持たないと足が数倍滑る。
+        var slipperyCarried = Slide(FighterTuning.SupportPairStand.Locomotion!.LegSelfWeight, totalFriction: false);
+        var slipperyControl = Slide(0f, totalFriction: false);
+        Assert.IsGreaterThan(3f * slipperyCarried, slipperyControl, "on a floor with too little friction, without it the foot slides toward the standing foot (several times the carried slide)");
     }
 
     /// <summary>S2: 向きの目標（ヨー）を渡すと、骨盤の向きがその向きへ回る（足裏の摩擦が出せるヨーのモーメントの範囲）。立ったまま。</summary>
@@ -614,7 +624,10 @@ public sealed class SupportPairTests
         {
             if (t >= 3f && t < 3f + Dt)
             {
-                MiniRing.Arena.StandDemo.HeadStrike(g, 0.5f, FighterTuning.SupportPairFight.ConcussionSpin, momentum: true);
+                // 2026-12-04（体の版 116、クーロンの摩擦）: 撃力の大きさを ConcussionSpin の 0.5 倍から 1 倍（意識が 0 になる大きさ）へ。0.5 倍は意識 0.75 の軽い脳しんとうで、
+                // 頭へ入る運動量で押された体が足を滑らせて倒れていた（前の世界: 4.2 秒に倒れ、意識は 0.8 のまま）。本当の摩擦では踏ん張れて、立ったままでいる（意識が戻っていく）。
+                // 倒れないのが物理として正しいので、「あごを打たれて倒れる」は、意識を落とす大きさの撃力（頭の運動量つき）で見る。
+                MiniRing.Arena.StandDemo.HeadStrike(g, 1f, FighterTuning.SupportPairFight.ConcussionSpin, momentum: true);
             }
         });
         foreach (var (name, run) in new[] { ("tone ran out", tone), ("hit on the chin", blow) })
