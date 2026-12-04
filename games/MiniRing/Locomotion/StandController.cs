@@ -228,7 +228,7 @@ internal sealed class StandController
 
             // 踏み出しの間は目標を踏み出しの体重の置き場だけにする（歩く速さの指令は届かず、指令の速さは踏み出しのあいだ WalkAcceleration で 0 へ戻る）。
             // 元の指令を保つ（goal with { WeightShift = shift }）と、歩きは 4 方向とも倒れた（B5a の着地の置きずれはこの減衰を前提に調整されている。LOWER_BODY_COMPONENTS_PLAN §5.6）。
-            var effective = step.WeightShift is { } shift ? new LocomotionGoal(shift) : goal;
+            var effective = step.WeightShift is { } shift ? new LocomotionGoal(shift, null, _tuning.StepKeepsVelocity ? goal.Velocity : null) : goal;
             // 床の力を配る点から、浮かせる足（踏み出す足、着地のあと揃える足）の点を外す。浮かせる足は床の力を出さない（下の Drive）ので、配りの中に残すと、まだ床に触れている間の足へ力が配られて消える。
             var floating = _tuning.SplitExcludesSwingFoot && step.Target is not null && step.SwingFoot >= 0;
             var splitState = floating ? state.WithoutFoot(step.SwingFoot) : state;

@@ -105,6 +105,9 @@ public sealed record LocomotionTuning
     /// <summary>予測の引き金を、今までの引き金（捕捉点・参照が範囲を出る）に足す（二つの大きいほうで引く）。偽なら予測だけで引く（歩く指令で参照が範囲を出ても引かれず、歩けない）。</summary>
     public bool StepPredictAddsToOld { get; init; }
 
+    /// <summary>踏み出しの相（移動・振り・着地）の間も、歩く速さの指令を保つ（偽なら目標が体重の置き場だけになり、指令の速さが <see cref="WalkAcceleration"/> で 0 へ戻る）。</summary>
+    public bool StepKeepsVelocity { get; init; }
+
     /// <summary>予測の捕捉点を、参照の捕捉点の道（指令の速さで進む）からのずれで測る（<see cref="StepTriggerPredicted"/> のとき。<see cref="StepTriggerOnReference"/> と同じ考え）。</summary>
     public bool StepPredictRelative { get; init; }
 
