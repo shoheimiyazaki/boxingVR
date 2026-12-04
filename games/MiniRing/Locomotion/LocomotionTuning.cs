@@ -87,6 +87,31 @@ public sealed record LocomotionTuning
     public float StandKneeFlexDegrees { get; init; }
 
     /// <summary>
+    /// 捕捉点の戻しが求めた CMP を、足が圧力中心を置ける範囲（配りに使う着いた足裏の凸包）へ射影してから水平の床の力を求める。偽（既定）は射影しない（今まで通り。
+    /// 範囲の外へ 20 cm 超指令する窓が拳のある窓の 9 割: LOWER_BODY_COMPONENTS_PLAN §5.12）。実験の間だけの近道の候補。
+    /// </summary>
+    public bool CmpProjection { get; init; }
+
+    /// <summary>
+    /// 踏み出しの引き金を「今の制御のまま待つと捕捉できないか」にする: 今の制御が出す CMP を足の範囲へ射影し、踏み出しの時間 T（<see cref="StepSeconds"/> + 着地の分）が過ぎたときの
+    /// 捕捉点 ξ(T) = p + (ξ − p) e^{ωT} が足の押せる範囲の外へ出る距離が <see cref="StepTriggerDeficit"/> を超えたら踏み出す（偽 = 今まで通り、今の捕捉点の不足）。
+    /// 実験の間だけの近道の候補（LOWER_BODY_COMPONENTS_PLAN §5.12）。
+    /// </summary>
+    public bool StepTriggerPredicted { get; init; }
+
+    /// <summary>予測の引き金（<see cref="StepTriggerPredicted"/>）の閾値 [m]（止まっているとき）。0 なら <see cref="StepTriggerDeficit"/> と同じ。歩く指令があるほど今まで通りの閾値へ連続につなぐ。</summary>
+    public float StepTriggerPredictedDeficit { get; init; }
+
+    /// <summary>予測の引き金を、今までの引き金（捕捉点・参照が範囲を出る）に足す（二つの大きいほうで引く）。偽なら予測だけで引く（歩く指令で参照が範囲を出ても引かれず、歩けない）。</summary>
+    public bool StepPredictAddsToOld { get; init; }
+
+    /// <summary>予測の捕捉点を、参照の捕捉点の道（指令の速さで進む）からのずれで測る（<see cref="StepTriggerPredicted"/> のとき。<see cref="StepTriggerOnReference"/> と同じ考え）。</summary>
+    public bool StepPredictRelative { get; init; }
+
+    /// <summary>参照の道の進みを、入力元が求める速さ（目標）で測る（<see cref="StepPredictRelative"/> のとき。偽なら加速の上限で追っている途中の指令の速さ）。</summary>
+    public bool StepPredictWantedVelocity { get; init; }
+
+    /// <summary>
     /// 落ち着くまで（<see cref="SettleSeconds"/>）の縦の力に足す、重心の縦の速さへのダンピングの割合（0 で今まで通り体重だけ。1 で高さの PD のダンピング項 2ζωn·Vy と同じ強さ）。
     /// 体重だけを支える間は、着地の下向きの速さを止めるものが無く、膝を曲げた体はそのまま沈み続けて潰れる（伸びた脚は骨が止める）。多足を膝を曲げて立たせるときの設定。二足の既定は 0。
     /// </summary>

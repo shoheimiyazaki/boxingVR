@@ -75,7 +75,7 @@ internal sealed class Stepper
     /// <summary>
     /// 1 歩進める。<paramref name="state"/> は今の測り、<paramref name="footCenters"/> は足ごとの足裏の中心（XZ）、<paramref name="loadShare"/> は足ごとの荷重の割合（足 0・足 1 の合計 1）。
     /// </summary>
-    internal StepCommand Update(Fighter fighter, LocomotionState state, float dt, ReadOnlySpan<Vector2> footCenters, ReadOnlySpan<float> loadShare, Vector2 commandVelocity = default, Vector2? reference = null)
+    internal StepCommand Update(Fighter fighter, LocomotionState state, float dt, ReadOnlySpan<Vector2> footCenters, ReadOnlySpan<float> loadShare, Vector2 commandVelocity = default, Vector2? reference = null, Vector2 wantedVelocity = default)
     {
         if (_tuning.StepTriggerDeficit <= 0f)
         {
@@ -86,7 +86,7 @@ internal sealed class Stepper
         switch (_phase)
         {
             case StepPhase.Stand:
-                if (Deficit(fighter, state, reference) > _tuning.StepTriggerDeficit)
+                if (Deficit(fighter, state, reference, commandVelocity, wantedVelocity) > _tuning.StepTriggerDeficit)
                 {
                     // 踏み出す足: 既定は捕捉点に近い足。StepLightFoot なら、いま荷重の軽い足（押しで荷重が動いた足。重い足を持ち上げると骨盤が傾く）。
                     _swing = _tuning.StepLightFoot
@@ -153,7 +153,37 @@ internal sealed class Stepper
     }
 
     /// <summary>捕捉点が、足の押せる範囲の外へ出ている距離 [m]。</summary>
-    private float Deficit(Fighter fighter, LocomotionState state, Vector2? reference)
+    private float Deficit(Fighter fighter, LocomotionState state, Vector2? reference, Vector2 commandVelocity, Vector2 wantedVelocity)
+    {
+        if (_tuning.StepTriggerPredicted && reference is { } wanted && state.Support.Length >= 3)
+        {
+            // 捕捉できるか: 今の制御が出す CMP（足の範囲へ射影したもの）のまま踏み出しの時間 T が過ぎたとき、捕捉点 ξ(T) = p + (ξ − p) e^{ωT} が足の押せる範囲の外へ出るか（出る距離）。
+            // 出るなら、足首の戦略では間に合わない（今の制御のまま待つと捕捉できない）ので、足を置いて範囲を広げる。範囲の外へ指令した CMP は足が出せないので射影する。
+            var half = fighter.HalfExtents.Foot;
+            var region = SoleGeometry.Inset(state.Support, _tuning.FootCopMarginRatio * MathF.Min(half.X, half.Z));
+            var command = Dcm.CmpCommand(state.Capture, commandVelocity, wanted, state.Omega, _tuning.CaptureRate);
+            var projected = SoleGeometry.NearestInside(command, region);
+            var horizon = _tuning.StepSeconds + (_tuning.StepLandShare * _tuning.StepLandSeconds);
+            var predicted = Dcm.TouchdownCapture(state.Capture, projected, state.Omega, horizon);
+            if (_tuning.StepPredictRelative)
+            {
+                // 参照の道からのずれで測る: 参照の捕捉点は指令の速さで T 先へ進む（ξ_ref(T) = ξ_ref + v T）ので、予測 ξ(T) からその進みを引く（ξ(T) − ξ_ref(T) を、今の参照の位置に足したもの）。
+                // 止まっていれば 0 で絶対の予測と同じ。歩いていれば、重心が支えを先へ出ていくのは参照どおりなので、引き金にならない。
+                // 参照の速さは、いま追っている指令の速さでなく入力元が求める速さ（StepPredictWantedVelocity。指令の速さは加速の上限で追う途中は小さく、始めの数歩で歩きが引き金になる）。
+                predicted -= (_tuning.StepPredictWantedVelocity ? wantedVelocity : commandVelocity) * horizon;
+            }
+
+            var distance = Vector2.Distance(SoleGeometry.NearestInside(predicted, region), predicted);
+            // 予測の閾値 StepTriggerPredictedDeficit を、今までの閾値 StepTriggerDeficit に直した比で返す（呼び側は StepTriggerDeficit と比べる）。
+            var predictedDeficit = _tuning.StepTriggerPredictedDeficit > 0f ? distance * (_tuning.StepTriggerDeficit / _tuning.StepTriggerPredictedDeficit) : distance;
+            // 今までの引き金に足す形（StepPredictAddsToOld）: 参照が範囲を出て歩く足は今まで通り引き、参照からの予測のずれがあるときだけ足す。
+            return _tuning.StepPredictAddsToOld ? MathF.Max(predictedDeficit, OldDeficit(fighter, state, reference)) : predictedDeficit;
+        }
+
+        return OldDeficit(fighter, state, reference);
+    }
+
+    private float OldDeficit(Fighter fighter, LocomotionState state, Vector2? reference)
     {
         var deficit = DeficitOf(fighter, state, state.Capture);
         return _tuning.StepTriggerOnReference && reference is { } point ? MathF.Max(deficit, DeficitOf(fighter, state, point)) : deficit;

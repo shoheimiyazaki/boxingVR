@@ -101,6 +101,18 @@ internal sealed class StandController
     /// <summary>足が出した床の力の作用点（足ごとの圧力中心を縦の力で重みづけ）から、配りに使った着いた足裏の凸包の縁までの距離 [m]（診断。内側が正、外が負。凸包が無ければ NaN）。圧力中心の余裕。</summary>
     internal float CmpMargin { get; private set; } = float.NaN;
 
+    /// <summary>指令の CMP（配りの前の、捕捉点の戻しが求めた点）から、配りに使った着いた足裏の凸包の縁までの距離 [m]（診断。内側が正、外が負 = 足が出せる範囲の外へ指令している距離。凸包が無ければ NaN）。</summary>
+    internal float CmdMargin { get; private set; } = float.NaN;
+
+    /// <summary>配る合力（捕捉点の戻しの床の力 + 胴の傾きの戻し F4 のモーメント）の作用点から、着いた足裏の凸包の縁までの距離 [m]（診断。外が負。<see cref="CmdMargin"/> は F4 を含まない CMP）。</summary>
+    internal float EffMargin { get; private set; } = float.NaN;
+
+    /// <summary>F4 のモーメントが作用点をずらす大きさ [m]（診断。|M_F4 の水平成分| / 縦の力）。</summary>
+    internal float TrunkTerm { get; private set; }
+
+    /// <summary>指令の CMP と重心の水平の差 p − c の 3 つの項の大きさ [m]（診断）: 重心の位置の誤差の項 (k/ω)(c − ξ_ref)・重心の速さの項 (1 + k/ω)(ξ − c)・参照の速さの項 ξ̇_ref/ω。</summary>
+    internal (float Position, float Velocity, float Reference) CmpTerms { get; private set; }
+
     /// <summary>圧力中心に最も近い凸包の縁の、外向きの単位法線（世界の水平。診断。<see cref="CmpMargin"/> と同じ刻みで更新。凸包が無ければ 0）。縁に張り付くとき、どの向きの縁か（前・後ろ・横）を見る。</summary>
     internal Vector2 CmpEdgeNormal { get; private set; }
 
@@ -146,11 +158,14 @@ internal sealed class StandController
         FootSaturated = new bool[_legCount];
     }
 
+    /// <summary>入力元が今求めている重心の速さ（目標。実際の指令の速さ <see cref="CommandVelocityNow"/> は加速の上限で追い、踏み出しのあいだ 0 へ戻る）。</summary>
+    private Vector2 _wantedVelocity;
+
     /// <summary>踏み出し（F7）を 1 歩進める。着地して落ち着いたら、捕捉点の参照を新しい足の位置の上へ取り直す（取り直さないと、足を出した分だけ後ろの世界の点へ引き戻されて、また踏み出す）。</summary>
     private StepCommand StepUpdate(Fighter f, LocomotionState state, float dt)
     {
         var loadSum = MathF.Max(1e-6f, state.FootLoad[0] + state.FootLoad[1]);
-        var step = _stepper.Update(f, state, dt, [FootCenter(state, 0), FootCenter(state, 1)], [state.FootLoad[0] / loadSum, state.FootLoad[1] / loadSum], _commandVelocity, _captureReference + _referenceOffset + (_commandVelocity / state.Omega));
+        var step = _stepper.Update(f, state, dt, [FootCenter(state, 0), FootCenter(state, 1)], [state.FootLoad[0] / loadSum, state.FootLoad[1] / loadSum], _commandVelocity, _captureReference + _referenceOffset + (_commandVelocity / state.Omega), _wantedVelocity);
         if (_lastPhase == StepPhase.Land && step.Phase == StepPhase.Stand)
         {
             var before = _captureReference + _referenceOffset;
@@ -178,9 +193,13 @@ internal sealed class StandController
         }
 
         _dt = dt;
+        _wantedVelocity = goal.Velocity ?? Vector2.Zero;
         CmpMargin = float.NaN;
         CmpEdgeNormal = Vector2.Zero;
-        var state =LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+        CmdMargin = float.NaN;
+        EffMargin = float.NaN;
+        TrunkTerm = 0f;
+        var state = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
         Grounded = state.GroundedCount;
         var gravity = MathF.Abs(f.World.Gravity.Y);
         var weight = state.Mass * gravity;
@@ -210,12 +229,12 @@ internal sealed class StandController
             // 踏み出しの間は目標を踏み出しの体重の置き場だけにする（歩く速さの指令は届かず、指令の速さは踏み出しのあいだ WalkAcceleration で 0 へ戻る）。
             // 元の指令を保つ（goal with { WeightShift = shift }）と、歩きは 4 方向とも倒れた（B5a の着地の置きずれはこの減衰を前提に調整されている。LOWER_BODY_COMPONENTS_PLAN §5.6）。
             var effective = step.WeightShift is { } shift ? new LocomotionGoal(shift) : goal;
-            var wrench = CenterOfMass(state, armed, effective, gravity);
-            var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) : Vector3.Zero;
-            CommandedMoment = wrench.Torque + extra;
             // 床の力を配る点から、浮かせる足（踏み出す足、着地のあと揃える足）の点を外す。浮かせる足は床の力を出さない（下の Drive）ので、配りの中に残すと、まだ床に触れている間の足へ力が配られて消える。
             var floating = _tuning.SplitExcludesSwingFoot && step.Target is not null && step.SwingFoot >= 0;
             var splitState = floating ? state.WithoutFoot(step.SwingFoot) : state;
+            var wrench = CenterOfMass(state, armed, effective, gravity, splitState.Support);
+            var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) : Vector3.Zero;
+            CommandedMoment = wrench.Torque + extra;
             var split = _split.Distribute(splitState, wrench.Force, wrench.Torque + extra, f);
             command = split.Feet;
             var copSum = Vector2.Zero;
@@ -226,6 +245,16 @@ internal sealed class StandController
                 loadTotal += feetCommand.Force.Y;
             }
 
+            CmdMargin = SupportMargin(CommandedCmp, splitState.Support, out _);
+            // 配る合力（床の力 + 胴のモーメント F4）が床のどの点に掛かる力と等しいか（作用点 = 重心から (M × F) を縦の力で割った所）。足が出すべき圧力中心。
+            if (wrench.Force.Y > 1e-3f)
+            {
+                var m = wrench.Torque + extra;
+                var ry = state.FloorY - state.Com.Y;
+                var effectiveCmp = state.ComXZ + new Vector2((m.Z + (ry * wrench.Force.X)) / wrench.Force.Y, ((ry * wrench.Force.Z) - m.X) / wrench.Force.Y);
+                EffMargin = SupportMargin(effectiveCmp, splitState.Support, out _);
+                TrunkTerm = new Vector2(extra.Z, -extra.X).Length() / wrench.Force.Y;
+            }
             if (loadTotal > 1e-3f)
             {
                 CmpMargin = SupportMargin(copSum / loadTotal, splitState.Support, out var edgeNormal);
@@ -272,7 +301,7 @@ internal sealed class StandController
     /// F6 重心: 捕捉点を参照へ戻す CMP の指令（<see cref="Dcm.CmpCommand"/>）と、高さの PD の縦の力から、床の合力（重心まわりのモーメント込み）を出す。
     /// 落ち着くまでは CMP = 重心の真下で、体重だけを支える。
     /// </summary>
-    private Wrench CenterOfMass(LocomotionState state, bool armed, in LocomotionGoal goal, float gravity)
+    private Wrench CenterOfMass(LocomotionState state, bool armed, in LocomotionGoal goal, float gravity, Vector2[] support)
     {
         var z = state.Com.Y - state.FloorY;
         if (armed && _tuning.HeightReferenceSeconds > 0f)
@@ -311,8 +340,18 @@ internal sealed class StandController
         var cmp = armed && _tuning.CaptureRate > 0f
             ? Dcm.CmpCommand(state.Capture, _commandVelocity, reference, state.Omega, _tuning.CaptureRate)
             : state.ComXZ;
+        CmpTerms = armed && _tuning.CaptureRate > 0f
+            ? ((_tuning.CaptureRate / state.Omega * (state.ComXZ - reference)).Length(), ((1f + (_tuning.CaptureRate / state.Omega)) * (state.Capture - state.ComXZ)).Length(), (_commandVelocity / state.Omega).Length())
+            : default;
+        CommandedCmp = cmp;
+        if (armed && _tuning.CmpProjection && support.Length >= 3)
+        {
+            // 足が圧力中心を置ける範囲（配りに使う着いた足裏の凸包）へ射影してから水平の力を求める（範囲の外へ指令した力は足の配りで届かず、力とモーメントが食い違う）。
+            cmp = SoleGeometry.NearestInside(cmp, support);
+        }
+
         var horizontal = Dcm.HorizontalForce(state.Mass, state.ComXZ, cmp, state.Omega);
-        var wn = 2f * MathF.PI * _tuning.HeightHz;
+        var wn =2f * MathF.PI * _tuning.HeightHz;
         var fz = armed
             ? state.Mass * (gravity + (wn * wn * (_heightReference - z)) - (2f * _tuning.HeightDampingRatio * wn * state.ComVelocity.Y))
             : state.Mass * (gravity - (_tuning.SettleHeightDamping * 2f * _tuning.HeightDampingRatio * wn * state.ComVelocity.Y));
@@ -323,7 +362,6 @@ internal sealed class StandController
 
         var force = new Vector3(horizontal.X, MathF.Max(0f, fz), horizontal.Y);
         CommandedForce = force;
-        CommandedCmp = cmp;
         // 床の点 CMP に掛かる力 F の、重心まわりのモーメント。
         var moment = Vector3.Cross(new Vector3(cmp.X, state.FloorY, cmp.Y) - state.Com, force);
         return new Wrench(force, moment);
