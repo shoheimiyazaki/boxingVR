@@ -78,7 +78,6 @@ public sealed class PredictionTests
     }
 
     [TestMethod]
-    [Ignore("摩擦をクーロンの法則にした（BodyVersion 116）あと、グローブ・前腕の摩擦が未調整の世界の既定 1.0 のままなので、反応する側の被弾が減って差が縮む（前腕の摩擦 0.3 なら 0.435 対 0.194 で通る）。docs/DEBT.md「グローブ・前腕の摩擦が未調整」。")]
     public void PredictedInsideSlip_AvoidsALoadedRightCross_ThatReactionCannot()
     {
         // 反応だけ（予測なし）では、溜めがあっても右ストレートはほぼ全部頭に当たる（拳は 0.25 秒足らずで届く）。

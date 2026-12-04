@@ -20,8 +20,32 @@ public static class MaterialTable
     /// 体の版（L2〜L3）は <c>Fighter.BodyVersion</c>。履歴は docs/VERSIONS.md「MaterialVersion」。
     /// 1: 2026-11-28、体の版 107 のときの表のまま、体の版から分けた。
     /// 2: 2026-11-29（仮）、曲げ（`VoxelBending`）を断面の列の 1 次元の梁にした（断面ごとの和を double で持ち、削れた断面だけを作り直す。式は同じで、丸めの順が変わる）。
+    /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 2;
+    public const int Version = 3;
+
+    // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
+    // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
+    // 値は実物の範囲の中から、体の動きの測定（docs/plans/LOWER_BODY_COMPONENTS_PLAN.md §5.14）で選んだ。
+
+    /// <summary>
+    /// 皮膚（髪・唇も）: 汗で濡れた皮膚と革・皮膚 0.2〜0.4（乾いた皮膚は 0.4〜0.6）。試合中の選手は汗をかいているので濡れた側の下ぎわを採る。
+    /// 測定: グローブと前腕の接触が 0.3 以上だと立って手を下げた相手へのストレートがガードにこすれて止まり頭へ届かず、0.2 以下で届く（`EvasionBasicsTests`・`PredictionTests` が確かめる）。
+    /// 0.25 は届く側で、実物の範囲の中。掴む・組む技（柔術・投げ）は皮膚と皮膚の摩擦で組むので、低すぎると効きが落ちる（全テストの組み技の試験で確かめる。接触の握り <c>SetContactGrip</c> はまだ誰も使っていない）。
+    /// </summary>
+    public const float SkinFriction = 0.25f;
+
+    /// <summary>布（トランクス・帯）: 綿と皮膚 0.4〜0.6 の中央。</summary>
+    public const float ClothFriction = 0.5f;
+
+    /// <summary>靴（甲の革と底のゴムの平均。床との接触は底が支配する）: ゴム底とキャンバス・木の床 0.6〜0.9 の中ほど。</summary>
+    public const float ShoeFriction = 0.7f;
+
+    /// <summary>グローブの革: 乾いた革どうし 0.3〜0.5 の中央（皮膚との接触も、低いほうの 0.4）。</summary>
+    public const float GloveFriction = 0.4f;
+
+    /// <summary>武器の鋼・樫: 乾いた皮膚・革に 0.3〜0.6 の中ほど。</summary>
+    public const float WeaponFriction = 0.45f;
 
     // ── 押されたときのふるまい（VoxelContact）: 密度 [kg/m³]・降伏する圧力 [Pa]・たわむ距離 [m]・（武器だけ）折れる曲げ応力とヤング率 [Pa]。
     // 体の値は、人形の単位（〜2026-11）で剣（0.085kg）の刃が 6 m/s では骨で止まり 16 m/s で骨まで断つように合わせた。今（PhysicsVersion 93、
@@ -87,7 +111,7 @@ public static class MaterialTable
     // ── 人の値（相似の倍率を掛ける前）。試験片のテストが実物の範囲と比べる。静的な初期化は書いた順なので、試合の値より先に置く。
 
     /// <summary>皮膚（人の値）。</summary>
-    public static VoxelMechanics HumanSkin { get; } = new(1100f, 1.2e6f, 0.005f, Wear: SkinWear, PassiveTie: SoftTissuePassiveTie);
+    public static VoxelMechanics HumanSkin { get; } = new(1100f, 1.2e6f, 0.005f, Wear: SkinWear, PassiveTie: SoftTissuePassiveTie, Friction: SkinFriction);
 
     /// <summary>骨格筋（人の値）。</summary>
     public static VoxelMechanics HumanMuscle { get; } = new(1060f, 0.3e6f, 0.005f, PassiveTie: SoftTissuePassiveTie, ActiveTie: MuscleActiveTie);
@@ -111,22 +135,22 @@ public static class MaterialTable
     public static VoxelMechanics HumanBrain { get; } = new(1040f, 0.12e6f, 0.005f);
 
     /// <summary>布（トランクス・帯。人の値の扱い）。</summary>
-    public static VoxelMechanics HumanCloth { get; } = new(1100f, 1.2e6f, 0.005f);
+    public static VoxelMechanics HumanCloth { get; } = new(1100f, 1.2e6f, 0.005f, Friction: ClothFriction);
 
     /// <summary>革（靴。人の値の扱い）。</summary>
-    public static VoxelMechanics HumanLeather { get; } = new(1100f, 2.0e6f, 0.004f);
+    public static VoxelMechanics HumanLeather { get; } = new(1100f, 2.0e6f, 0.004f, Friction: ShoeFriction);
 
     /// <summary>グローブの革（密度は近道: <see cref="GloveLeather"/>）。</summary>
-    public static VoxelMechanics HumanGloveLeather { get; } = new(492f, 2.0e6f, 0.004f);
+    public static VoxelMechanics HumanGloveLeather { get; } = new(492f, 2.0e6f, 0.004f, Friction: GloveFriction);
 
     /// <summary>グローブの詰め物（発泡材。密度は近道: <see cref="Padding"/>）。</summary>
     public static VoxelMechanics HumanPadding { get; } = new(53.7f, 0.15e6f, 0.008f);
 
     /// <summary>焼き入れした鋼（人の値）: 降伏 600MPa、引張 1.5GPa、ヤング率 200GPa、密度 7800 kg/m³。</summary>
-    public static VoxelMechanics HumanIron { get; } = new(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f);
+    public static VoxelMechanics HumanIron { get; } = new(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f, Friction: WeaponFriction);
 
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
-    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f);
+    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction);
 
     /// <summary>手の組織（2026-11-25 までの木の値。近道: <see cref="Hand"/>）。</summary>
     public static VoxelMechanics HumanHand { get; } = new(313f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f);

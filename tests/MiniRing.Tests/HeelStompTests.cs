@@ -86,11 +86,6 @@ public sealed class HeelStompTests
             }
 
             game.Step(default, Dt);
-            if (game.Player != victim)
-            {
-                break; // 数え終わってワールドが作り直された（ラウンドが変わった）: 受け手の体は捨てられたので、そこまでで数える
-            }
-
             var ground = (game.CpuControl as GroundStriker)?.Ground;
             if (ground is { Started: > 0 } && victim.State != FighterState.Standing)
             {
@@ -139,33 +134,25 @@ public sealed class HeelStompTests
     [TestMethod]
     public void HeelBarrage_StompsTheDownedHeadFasterAndMoreOften_ThanTheSoleStomp_WithoutFalling()
     {
-        // 2026-12-04（体の版 116、クーロンの摩擦）: 3 つの種のうち 1〜2 つで、攻め手が倒れた相手の横の立つ所へ歩き着けず（歩きの速さ 0.1 m/s 前後で、立つ所まで腕の長さ 1.5 倍のまま）
-        // ラウンドの終わり（25 秒）まで足の攻めを始めなかった（種 2 の踵の連打・種 3 の足の裏の踏みつけ。前の世界は 6 つとも 4.6〜6.3 秒に始まった）。
-        // 歩き着けない原因は倒れた体の手足の摩擦（世界の既定の 1 のまま。DEBT 行き）: 受け手の部位の摩擦を 0.3 にすると 12 練習のすべてが 3.0〜5.2 秒に始まる。
-        // 始めなかった練習は比べる材料が無いので、種を 6 つに増やし、両方の攻めが始まった種だけで比べる（始まらない練習が半分を超えたら、歩き着けないことを失敗にする）。
-        // 以前はその練習で、捨てられたワールドの受け手（ラウンドの作り直しの後）の頭の位置を読んで ObjectDisposedException になっていた（Drill が作り直しで止めるように直した）。
-        var seeds = Enumerable.Range(1, 6).ToArray();
-        var soleAll = seeds.Select(s => Drill(heel: false, s)).ToArray();
-        var heelAll = seeds.Select(s => Drill(heel: true, s)).ToArray();
-        foreach (var (s, h) in soleAll.Zip(heelAll))
+        var seeds = new[] { 1, 2, 3 };
+        var sole = seeds.Select(s => Drill(heel: false, s)).ToArray();
+        var heel = seeds.Select(s => Drill(heel: true, s)).ToArray();
+        foreach (var (s, h) in sole.Zip(heel))
         {
             Console.WriteLine(Line("sole stomp", s));
             Console.WriteLine(Line("heel barrage", h));
         }
 
-        var started = seeds.Select((_, i) => i).Where(i => soleAll[i].Seconds > 0f && heelAll[i].Seconds > 0f).ToArray();
-        Assert.IsGreaterThanOrEqualTo(seeds.Length / 2, started.Length, $"the attacker walks up to the downed opponent and starts both stomps in most drills ({started.Length} of {seeds.Length})");
-        var sole = started.Select(i => soleAll[i]).ToArray();
-        var heel = started.Select(i => heelAll[i]).ToArray();
+        Assert.IsTrue(heel.All(r => r.Seconds > 0f), "the heel barrage starts on the downed opponent");
         Assert.IsGreaterThan(sole.Sum(r => r.FootHits), heel.Sum(r => r.FootHits), "more foot strikes land in the same time");
         // 2026-11-26（PhysicsVersion 103、つま先の蝶番を固くした）: 前は「頭・首に当たる数も足の裏の踏みつけより多い」を見ていた（種 1〜6 で踵 17 対 足の裏 7）。
         // つま先が母指球で外れなくなると、足の裏の踏みつけは足が 1 枚の板として床と相手に当たり、当たる数が倍（種 1〜6 で 23 → 49）、頭・首にも 7 → 22 当たる
         // （ToeRegressionProbe.HeelStomp）。前の差は、つま先が折れて足の裏が逃げていた分だった。踵の連打の利点は、当たる数と速さ（下の 2 つ）で見て、頭・首へは
-        // 練習の合計で練習の数以上（平均で 1 回の練習に 1 回以上）届くことを見る。
-        Assert.IsGreaterThanOrEqualTo(heel.Length, heel.Sum(r => r.HeadHits), "the heel barrage reaches the head or neck");
+        // 3 回の練習の合計で練習の数以上（平均で 1 回の練習に 1 回以上）届くことを見る。
+        Assert.IsGreaterThanOrEqualTo(seeds.Length, heel.Sum(r => r.HeadHits), "the heel barrage reaches the head or neck");
         Assert.IsGreaterThan(sole.Max(r => r.PeakSpeed), heel.Max(r => r.PeakSpeed), "the heel comes down faster than the sole stomp");
         // 2026-11-29（体の版 110、肩 45 Hz）: 種 1 の踵の連打（刃先ならぬ踵 9.6 m/s・3286 J の重い 1 発）で軸足の体が 1 回倒れた。種 1〜27 で倒れたのは
-        // この 1 回だけ（HipVariantProbe.HeelFalls、肩 8.94 Hz では種 1〜9 で 0）。まれな転倒で、「軸足で釣り合いを保つ」の主張は多くても 1 回で見る。
+        // この 1 回だけ（HipVariantProbe.HeelFalls、肩 8.94 Hz では種 1〜9 で 0）。まれな転倒で、「軸足で釣り合いを保つ」の主張は 3 本で多くても 1 回で見る。
         Assert.IsLessThanOrEqualTo(1, heel.Sum(r => r.AttackerFalls), "the attacker keeps its balance on the standing leg (a rare fall at most)");
         Assert.IsTrue(heel.All(r => r.Lift is > 0.15f and < 0.5f), "the heel is raised about 30 cm above the head between strokes");
     }

@@ -45,8 +45,12 @@ public enum VoxelTissue : byte
 /// it never snaps the beam. Null = none.</param>
 /// <param name="ActiveTie">2026-11-20: the further tensile stress [Pa] a contractile cell (a muscle) takes as a tie at full
 /// activation; it scales with the beam's activation (0 = slack: a fainted or dead body). Null = none.</param>
+/// <param name="Friction">2026-12-04: the material's surface friction coefficient (dry, against a typical partner: skin, leather, canvas).
+/// A body's friction is the mean over the cells of its original outer surface that state one (<c>VoxelBody</c>, material mode); two
+/// bodies in contact take the lower of their two (the world's combine rule). Null = states none (a body with no such cell keeps the
+/// world's friction).</param>
 public sealed record VoxelMechanics(float Density, float Strength, float Give, float? Tensile = null, float? Stiffness = null, float? Wear = null,
-    float? PassiveTie = null, float? ActiveTie = null)
+    float? PassiveTie = null, float? ActiveTie = null, float? Friction = null)
 {
     /// <summary>Soft default for a material that states none (yields easily, never snaps). MiniRing real-scale stage 2: the old doll-world default (1000 kg/m³, 0.5 MPa, 4 mm) scaled by the similarity factors (density ×0.4474, stress ×1.260, length ×2.817).</summary>
     public static VoxelMechanics Default { get; } = new(447.4f, 0.6301e6f, 0.01127f);
@@ -349,6 +353,9 @@ public sealed class VoxelGrid
 
     /// <summary>Whether the cell is still part of the original outer surface (skin) — drawn in its surface colour.</summary>
     public bool IsOriginalSurface(int x, int y, int z) => _surface[Index(x, y, z)];
+
+    /// <summary>Whether the cell at flat <paramref name="index"/> is part of the original outer surface (see <see cref="IsOriginalSurface"/>).</summary>
+    public bool IsOriginalSurfaceAt(int index) => _surface[index];
 
     /// <summary>How much the cell is stained by the blows around it (0 = clean … 1 = soaked). For drawing (blood, scorch).</summary>
     public float Stain(int x, int y, int z) => _stain[Index(x, y, z)];

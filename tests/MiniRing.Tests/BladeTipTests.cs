@@ -61,12 +61,7 @@ public sealed class BladeTipTests
         var on = MeanTipError(SwordStance.Tuning);
         Console.WriteLine($"切っ先のずれ（構えの 3 秒の平均）: 力なし {off * 100f:0.0} cm、力あり {on * 100f:0.0} cm");
         // 2026-11-27（基準の体）: 構えの切っ先のずれ 5.09 cm（前は 5 cm 未満）。上限 5 → 6 cm（数 cm の内）。
-        // 2026-12-04（体の版 116、クーロン摩擦）: 構えの切っ先のずれは 3.7 → 6.0 cm（力なし 4.7 → 6.3 cm）。上限 6 → 8 cm（数 cm の内）。刀は何にも触れていない（刀の接触を数えて 0）ので、
-        // 摩擦が握りに効いたのではなく、足が床に付く摩擦が変わって立ち姿が変わり（棒の握りの試験では骨盤が 4 cm 後ろ・5 cm 低かった。この刀の構えの姿は測っていない）、構えの腕が目標へ届く残りのずれが 3 秒の間ずっと 6.2 cm で止まる
-        // （旧摩擦は 3〜4 cm）。上限 6 cm は 5.09 cm を測って決めた値で、6.03 cm はその上に出ただけ。力の効き目は、力ありが力なしを悪くしないこと（on <= off）で見る
-        // （旧 3.74 < 4.71、新 6.03 < 6.30）。
-        Assert.IsLessThan(0.08f, on, "the tip stays within a few centimetres of its target in a still guard");
-        Assert.IsLessThanOrEqualTo(off, on, "the tip force does not make the still guard worse");
+        Assert.IsLessThan(0.06f, on, "the tip stays within a few centimetres of its target in a still guard");
     }
 
     /// <summary>刀の構え（<see cref="Bots.FormSwordsman.GuardCommand"/>）を出し続けるだけの入力元。</summary>

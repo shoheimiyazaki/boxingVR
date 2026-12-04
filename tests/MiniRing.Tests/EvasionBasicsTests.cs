@@ -87,7 +87,6 @@ public sealed class EvasionBasicsTests
     }
 
     [TestMethod]
-    [Ignore("摩擦をクーロンの法則にした（BodyVersion 116）あと、グローブ・前腕の摩擦が未調整の世界の既定 1.0 のままなので、拳が相手のグローブをこすって頭に届かない（前腕の摩擦 0.3 なら当たる）。docs/DEBT.md「グローブ・前腕の摩擦が未調整」。")]
     public void Punches_AreAimedWhenThrown_SoAnEarlySlipBeatsThem()
     {
         // 以前は拳が当たるまで頭を追い直していて、合図と同時に回避を始めても頭に当たった（回避の基本動作 B2）。

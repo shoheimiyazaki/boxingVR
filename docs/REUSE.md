@@ -39,6 +39,7 @@ Aigis の CLAUDE.md の規約「別のゲームを作るならリポジトリを
 | `src/Aigis.Render/Camera.cs` | `OffCenterViewProjection(Matrix4x4 view, …)` オーバーロードを追加（トラッキング姿勢から投影を作る）。既存のオーバーロードはこれに委譲 |
 | 一部の doc コメント | オーバーロード追加で曖昧になった `cref` を明示 |
 | `src/Aigis.Physics/BepuCallbacks.cs`・`PhysicsWorld.cs`（2026-12-04、枝 `claude/ragdoll-walking-model-6425d0` の dffa73ab から） | `PhysicsWorld(totalFriction: true)`: 凸の接触の係数に接点の数を掛け、摩擦の上限をクーロンの法則（係数 × 垂直の力の合計）に戻す（Bepu 2.4 は接点の垂直の力積の平均）。既定は偽（既存の世界は変わらない）。MiniRing の試合の世界は BodyVersion 116 から真（`FighterTuning.TotalFriction`） |
+| `src/Aigis.Foundation/Voxels/VoxelGrid.cs`・`src/Aigis.Physics/Voxels/VoxelBody.cs`（2026-12-04、体の版 117） | `VoxelMechanics.Friction`（材質の表面の摩擦係数）と `VoxelGrid.IsOriginalSurfaceAt`。`VoxelBody` が、もとの外側の面のセルの摩擦の平均を `PhysicsWorld.SetFriction` で体へ入れる（質量を数える体は `MassAndInertia`、数えない体は生成と `UpdateMass`）。言う材質を持たない体は世界の既定のまま |
 | `src/Aigis.Render/Voxels/VoxelSnapshot.cs` | `VoxelSnapshot.Blend`（同じボクセルの体の 2 枚の間の置き場所を補間。色は近い方）。リプレイが貯めた場面の間を描く（docs/REPLAY.md） |
 | `src/Aigis.Physics/PhysicsWorld.Joints.cs`（2026-11-17） | `SetTwistLimitRange`（動いている TwistLimit の角度の範囲を変える: 靭帯が伸び・切れた肘）、`SetTwistLimitSpring`（TwistLimit のばねの固さ: 肘の止まり）、`GetTwistAngle`（関節が測るのと同じねじれ角）。`docs/GRAPPLING.md` §6 |
 

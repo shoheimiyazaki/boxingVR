@@ -77,6 +77,10 @@ public sealed class VoxelBody
         {
             UpdateMass();
         }
+        else if (!materialMass && SurfaceFrictionOfCells() is { } surfaceFriction)
+        {
+            ApplySurfaceFriction(surfaceFriction); // 質量を数えない体（はめる物・武器）は生成の時点から外側の面の材質で摩擦が決まる
+        }
     }
 
     /// <summary>
@@ -101,6 +105,8 @@ public sealed class VoxelBody
     {
         var mass = 0f;
         var inertia = Vector3.Zero;
+        var frictionSum = 0f;
+        var frictionCount = 0;
         for (var k = -1; k < _companions.Count; k++)
         {
             var body = k < 0 ? this : _companions[k];
@@ -117,7 +123,15 @@ public sealed class VoxelBody
                     continue;
                 }
 
-                var m = grid.Palette[material].MechanicsOrDefault.Density * _densityScale * volume;
+                var mechanics = grid.Palette[material].MechanicsOrDefault;
+                if (mechanics.Friction is { } friction && grid.IsOriginalSurfaceAt(i))
+                {
+                    // 体の摩擦は、もとの外側の面（皮膚・布・革・グローブ・鋼・木）のセルが言う値の平均（面積に比例）。
+                    frictionSum += friction;
+                    frictionCount++;
+                }
+
+                var m = mechanics.Density * _densityScale * volume;
                 var (x, y, z) = grid.Coordinates(i);
                 var p = body.GridCenterLocal + ((new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * cell) - grid.HalfExtents);
                 var sq = p * p;
@@ -127,10 +141,51 @@ public sealed class VoxelBody
         }
 
         mass = MathF.Max(1e-4f, mass);
+        // 外側の面が摩擦の値を言うセルが 1 つも無い体（言う材質を持たない体）は、世界の摩擦のまま（触らない）。
+        if (frictionCount > 0)
+        {
+            ApplySurfaceFriction(frictionSum / frictionCount);
+        }
+
         // 空になった格子でも正の慣性（小さな箱 1 つぶん）を保つ。
         var floor = mass * 1e-6f;
         return (mass, Vector3.Max(inertia, new Vector3(floor)));
     }
+
+    /// <summary>この格子と相乗りの格子の、もとの外側の面のセルが言う摩擦の平均（言うセルが無ければ null）。質量を数える体は <see cref="MassAndInertia"/> が同じ数を出す。</summary>
+    private float? SurfaceFrictionOfCells()
+    {
+        var sum = 0f;
+        var count = 0;
+        for (var k = -1; k < _companions.Count; k++)
+        {
+            var grid = (k < 0 ? this : _companions[k]).Grid;
+            for (var i = 0; i < grid.CellCount; i++)
+            {
+                var material = grid.MaterialAt(i);
+                if (material != 0 && grid.IsOriginalSurfaceAt(i) && grid.Palette[material].MechanicsOrDefault.Friction is { } friction)
+                {
+                    sum += friction;
+                    count++;
+                }
+            }
+        }
+
+        return count > 0 ? sum / count : null;
+    }
+
+    private float _appliedFriction = float.NaN;
+
+    /// <summary>この剛体の摩擦を、外側の面の材質の平均へ合わせる（<see cref="VoxelMechanics.Friction"/>）。変わったときだけ世界へ書く。</summary>
+    private void ApplySurfaceFriction(float friction)
+    {
+        if (!float.IsNaN(_appliedFriction) && MathF.Abs(friction - _appliedFriction) < 1e-4f)
+        {
+            return;
+        }
+
+        _world.SetFriction(BodyId, friction);
+        _appliedFriction = friction;    }
 
     private VoxelBody(PhysicsWorld world, int bodyId, VoxelGrid grid, Vector3 gridCenterLocal, float massPerCell, bool materialMass)
         : this(world, bodyId, grid, massPerCell, materialMass)
@@ -686,6 +741,10 @@ public sealed class VoxelBody
         {
             (mass, var counted) = MassAndInertia();
             inertia = counted;
+        }
+        else if (SurfaceFrictionOfCells() is { } surfaceFriction)
+        {
+            ApplySurfaceFriction(surfaceFriction); // 質量を数えない体（はめる物・武器）も、外側の面の材質で摩擦が決まる
         }
 
         // Only rebuild the collider when it actually changes (the rebuild is not free): a crater that does not move the
