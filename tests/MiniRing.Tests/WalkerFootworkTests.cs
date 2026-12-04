@@ -126,6 +126,38 @@ public sealed class WalkerFootworkTests
     }
 
     /// <summary>
+    /// 動的な送り足: 押してから両足が着き終わるまで 2 秒以内（重心を残す足の上へ移し終えてから上げると約 3 秒かかった）。先の足を上げる時、捕捉点は
+    /// まだ残す足の外にある（移し終えるのを待たない）。
+    /// </summary>
+    [TestMethod]
+    [DataRow(9.5f, "前")]
+    [DataRow(13.5f, "後ろ")]
+    [DataRow(17.5f, "左")]
+    [DataRow(21.5f, "右")]
+    public void StepDragIsDynamic(float at, string name)
+    {
+        var (sim, _) = FootworkScene.Value;
+        var frames = sim.Frames.Where(f => f.Time >= at && f.Time < at + 3.9f).ToList();
+        var landings = new List<float>();
+        for (var i = 1; i < frames.Count; i++)
+        {
+            if (frames[i - 1].State == WalkState.Swing && frames[i].State == WalkState.DoubleSupport)
+            {
+                landings.Add(frames[i].Time);
+            }
+        }
+
+        var lift = frames.Skip(1).Zip(frames).First(p => p.First.State == WalkState.Swing && p.Second.State != WalkState.Swing).First;
+        var stance = 1 - lift.NextSwing;
+        var stanceSole = stance == 0 ? lift.LeftSole : lift.RightSole;
+        var dcmToStance = Vector2.Distance(lift.Dcm, Flat(stanceSole));
+        Console.WriteLine($"{name}への送り足: 両足が着き終わるまで {(landings.Count >= 2 ? landings[1] - at : float.NaN):0.00} 秒、上げた時の捕捉点から残す足の中心まで {dcmToStance:0.000} m");
+        Assert.IsTrue(landings.Count >= 2, $"{name}への送り足で両足が着かない");
+        Assert.IsTrue(landings[1] - at <= 2f, $"{name}への送り足が遅い: {landings[1] - at:0.00} 秒");
+        Assert.IsTrue(dcmToStance > sim.Body.HeelHalf.X, $"{name}への送り足で、捕捉点を残す足の上へ移し終えてから上げた（動的でない）: {dcmToStance:0.000} m");
+    }
+
+    /// <summary>
     /// 走り: 既定の走りで、両足が床から離れる相（Flight の状態で両足の荷重が体重の 1% 未満）が 10 回以上ある。倒れるまでの歩ごとに空中の相が挟まる
     /// （跳ぶ相の数 ≥ 片足で着いて蹴った数 − 1）。
     /// </summary>

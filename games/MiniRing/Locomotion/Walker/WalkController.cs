@@ -315,11 +315,12 @@ public sealed partial class WalkController
         }
 
         var descending = Elapsed >= 0.5f * StepTime;
-        // 受け入れの範囲は一歩の長さの割合でも切る（短い一歩では、離地の所の近くまで範囲に入り、半分運んだ所で床に触れた足を着地とした: 測り: 構えの 15 cm の
-        // 一歩が 7〜8 cm で止まり、構えの前後の開きが 0.30 m の目標に 0.15 m）。
-        var span = Vector2.Distance(WalkerSupport.Flat(_landing), WalkerSupport.Flat(_liftOff));
-        var radius = MathF.Min(_tuning.TouchdownRadius, _tuning.TouchdownSpanShare * span);
-        var near = Vector2.Distance(WalkerSupport.Flat(sole), WalkerSupport.Flat(_landing)) <= radius;
+        // 一歩の向きに運び終えた割合も見る（短い一歩では、離地の所の近くまで受け入れの範囲に入り、半分運んだ所で床に触れた足を着地とした: 測り: 構えの 15 cm の
+        // 一歩が 7〜8 cm で止まり、構えの前後の開きが目標の半分。範囲を一歩の長さの割合で切ると、8 cm の一歩で 2 cm になり、足が少し回って着くだけで外れた）。
+        var span = WalkerSupport.Flat(_landing) - WalkerSupport.Flat(_liftOff);
+        var progress = span.LengthSquared() < 1e-6f ? 1f : Vector2.Dot(WalkerSupport.Flat(sole) - WalkerSupport.Flat(_liftOff), span) / span.LengthSquared();
+        var near = Vector2.Distance(WalkerSupport.Flat(sole), WalkerSupport.Flat(_landing)) <= _tuning.TouchdownRadius
+            && progress >= 1f - _tuning.TouchdownSpanShare;
         // 接地 = 支えの層の「床に着いている」（荷重が足の重さを超えたか、足裏が平らに床へ着いた: SupportReport.Contact）。遊脚の足は床の高さを目標にするので、
         // 床へ押し付けず、平らに乗っても荷重が足の重さほどしか出ないことがある（測り: 足裏の 8 点が床に着いたまま荷重 0 で、接地が返らず中断した）。
         if (_liftOffObserved && descending && report.Contact[swing] && near)
@@ -381,13 +382,21 @@ public sealed partial class WalkController
                 var plan = new StepPlan(swing, _landing, StepTime, MathF.Max(0f, StepTime - Elapsed));
                 // 捕捉の一歩の間は、圧力中心を捕捉点に最も近い支持足の点へ（止める点 = 今の捕捉点）: 着地点の見積もり（Recovery）と同じ仮定。歩行の参照のまま
                 // にすると、左右の圧力中心が足の中心に残り、捕捉点が見積もりの倍ほど横へ流れた（測り: 後ろへ 0.6 m/s の押しで 0.15 m の見積もりに 0.32 m）。
-                // 足運びの一歩は、振り出しの間も重心を残す足の上に置く（荷重を移し終えてから上げた足を、重心を動かさずに運ぶ）。
-                Vector2? hold = Capturing ? report.Dcm : _footworkStep ? ShiftTarget(1 - swing, _landing) : null;
+                // 足運びの一歩は、振り出しの間、着いた後の両足の中点へ捕捉点を着ける一定の圧力中心 p を毎歩の残りの時間で置き直す（上げる条件 LiftReady と同じ式）:
+                // 止める点 = 今の捕捉点、先送り = ω (ξ − p) で、支えの層の CMP が p になる。止める点を中点にして追わせると、追う式の圧力中心が見積もりと違い、
+                // 着いた時に捕捉点が中点から 4 cm 外れて、構えの斜めの帯の縁に止まった。
+                Vector2? hold = Capturing ? report.Dcm : _footworkStep ? report.Dcm : null;
+                Vector2? holdVelocity = null;
+                if (_footworkStep)
+                {
+                    var remaining = MathF.Max(StepTime - Elapsed, _tuning.MinReplanTime);
+                    holdVelocity = report.Omega * (report.Dcm - _support.SteerCop(LandingMiddle(swing, _landing), remaining));
+                }
                 // 足運びの一歩は、運ぶ足が着地点に届く高さまで腰を落とす（重心を残す足の上に置いたまま運ぶので、遠くへ運ぶほど腰が下がる）。
                 var height = _pelvisHeight ?? (_footworkStep ? ReachableHeight(GuardHeight ?? _support.StandHeight, swing) : _inGuard ? GuardHeight : null);
                 return swing == 0
-                    ? new SupportCommand(target, stance, _heading, speed, hold, plan, height)
-                    : new SupportCommand(stance, target, _heading, speed, hold, plan, height);
+                    ? new SupportCommand(target, stance, _heading, speed, hold, plan, height, HoldVelocity: holdVelocity)
+                    : new SupportCommand(stance, target, _heading, speed, hold, plan, height, HoldVelocity: holdVelocity);
             }
 
             case WalkState.Aborted:

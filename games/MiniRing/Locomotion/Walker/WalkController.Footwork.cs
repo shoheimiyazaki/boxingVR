@@ -124,7 +124,7 @@ public sealed partial class WalkController
 
         var (leg, landing) = NextFootworkStep();
         NextSwing = leg;
-        if (!timeReady || !Crouched || !WeightOn(1 - leg, report))
+        if (!timeReady || !Crouched || !LiftReady(leg, landing, report))
         {
             return true;
         }
@@ -214,19 +214,19 @@ public sealed partial class WalkController
     }
 
     /// <summary>
-    /// 足 <paramref name="stance"/> の上へ荷重を移し終えたか: 足裏が平らに着き（3 点以上）、両足の荷重の <see cref="WalkerTuning.SingleSupportLoadShare"/> 以上を受け、
-    /// 捕捉点がその足の押せる範囲の中にある（上げても止まっていられる）。
+    /// 足 <paramref name="swing"/> を上げてよいか（動的な送り足）: 両足に体重の半分以上が乗り（両足が床にある）、振り出しの時間で捕捉点を着いた後の両足の中点
+    /// （<see cref="LandingMiddle"/>）へ運ぶ圧力中心が、残す足の中に置ける（<see cref="WalkerSupport.CanSteerTo"/>）。重心を残す足の上へ移し終えるのを待たない
+    /// （待つと送り足 1 回に約 2.5 秒かかった）。着いた時に捕捉点が両足の範囲の内にあるだけを条件にすると、前後に開いた構えの斜めの細い支えの縁に着き、
+    /// 縁の外へ出た捕捉点は両足でも戻せず捕捉の一歩が出た（測り: 前へ送る一歩の後、捕捉点が支えの帯の中心の線から 7 cm）。
     /// </summary>
-    private bool WeightOn(int stance, SupportReport report)
+    private bool LiftReady(int swing, Vector3 landing, SupportReport report)
     {
         var total = report.Load[0] + report.Load[1];
-        if (report.GroundedPoints[stance] < 3 || total < 0.5f * _body.Weight || report.Load[stance] < _tuning.SingleSupportLoadShare * total)
-        {
-            return false;
-        }
-
-        return Vector2.Distance(_support.CopToward(stance, report.Dcm), report.Dcm) <= 1e-3f;
+        return total >= 0.5f * _body.Weight && _support.CanSteerTo(swing, LandingMiddle(swing, landing), _tuning.FootworkSwingTime);
     }
+
+    /// <summary>足 <paramref name="swing"/> が <paramref name="landing"/> に着いた後の両足の中点（足裏の中心の中点。振り出しの間の止める点）。</summary>
+    private Vector2 LandingMiddle(int swing, Vector3 landing) => 0.5f * (Horizontal(_anchor[1 - swing]) + Horizontal(landing));
 
     /// <summary>
     /// 足運びの指令（停止・両脚支持の間）: 予定の一歩があれば、残す足の中心へ荷重を移す。構えていれば両足の中点へ戻し、止まっていてリズムの入力があれば
@@ -244,8 +244,9 @@ public sealed partial class WalkController
             var (leg, landing) = NextFootworkStep();
             var (shift, velocity, _) = ShiftToward(Crouched ? ShiftTarget(1 - leg, landing) : Horizontal(0.5f * (_anchor[0] + _anchor[1])), report, dt);
             _rhythmClock = 0f;
-            // 止める点が着いて動かない間は先送りを渡さない（支えの層は止まった止める点では、圧力中心を前後の向きで切る: 押しを受ける切り方）。
-            return new SupportCommand(left, right, _heading, Ramp(0f, dt), shift, null, GuardHeight, HoldVelocity: velocity == Vector2.Zero ? null : velocity);
+            // 止める点が着いて動かない間も先送り（0）を渡し、支えの層に圧力中心を捕捉点からの線の上で切らせる（前後の向きで切ると、構えの斜めの細い支えで
+            // 圧力中心が捕捉点の内側へ寄り、捕捉点を帯の外へ押した: 測り: 後ろへ送る一歩の後、両脚支持の 0.6 秒で捕捉点が帯の縁へ流れ、捕捉の一歩が出た）。
+            return new SupportCommand(left, right, _heading, Ramp(0f, dt), shift, null, GuardHeight, HoldVelocity: velocity);
         }
 
         if (!_inGuard)
@@ -285,8 +286,7 @@ public sealed partial class WalkController
             _rhythmClock = 0f;
         }
 
-        return new SupportCommand(left, right, _heading, Ramp(0f, dt), hold, null, GuardHeight - depth,
-            HoldVelocity: rhythm || holdVelocity != Vector2.Zero ? holdVelocity : null);
+        return new SupportCommand(left, right, _heading, Ramp(0f, dt), hold, null, GuardHeight - depth, HoldVelocity: holdVelocity);
     }
 
     /// <summary>

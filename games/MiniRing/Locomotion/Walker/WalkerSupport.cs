@@ -191,6 +191,35 @@ public sealed class WalkerSupport
         return LateralReady(plan, r);
     }
 
+    /// <summary>
+    /// 足 <paramref name="swing"/> を上げて <paramref name="time"/> 秒後に捕捉点を <paramref name="target"/> へ着けるには、振り出しの間ずっと残す足の中に置く圧力中心 p が
+    /// どこに要るか: 倒立振子の捕捉点は ξ(T) = p + (ξ₀ − p) e^{ωT} なので、p = (e^{ωT} ξ₀ − 目標) / (e^{ωT} − 1)。その p が残す足の押せる範囲の内にあれば
+    /// true（上げてよい）。捕捉点が目標にあって残す足の中にあれば p = 捕捉点（準静的に上げる条件はこの特別な場合）。直前の歩の測りで答える。
+    /// </summary>
+    public bool CanSteerTo(int swing, Vector2 target, float time)
+    {
+        var r = Report;
+        var stance = 1 - swing;
+        if (r.GroundedPoints[stance] < 3)
+        {
+            return false;
+        }
+
+        var cop = SteerCop(target, time);
+        return Vector2.DistanceSquared(SoleGeometry.NearestInside(cop, StancePolygon(stance)), cop) < 1e-8f;
+    }
+
+    /// <summary>
+    /// 一定の圧力中心で、<paramref name="time"/> 秒後に捕捉点を <paramref name="target"/> へ着ける圧力中心 p = (e^{ωT} ξ − 目標) / (e^{ωT} − 1)（直前の歩の測り）。
+    /// 止める点を今の捕捉点にし、先送り（<see cref="SupportCommand.HoldVelocity"/>）を ω (ξ − p) にすると、支えの層の CMP が p になる。
+    /// </summary>
+    public Vector2 SteerCop(Vector2 target, float time)
+    {
+        var r = Report;
+        var growth = MathF.Exp(r.Omega * time);
+        return ((growth * r.Dcm) - target) / (growth - 1f);
+    }
+
     /// <summary>足 <paramref name="leg"/> の押せる範囲（縁の余裕を除く）で、点 <paramref name="point"/> に最も近い圧力中心。</summary>
     public Vector2 CopToward(int leg, Vector2 point) => SoleGeometry.NearestInside(point, StancePolygon(leg));
 
@@ -374,7 +403,7 @@ public sealed class WalkerSupport
         // 捕捉点が新しい足の外へ流れた）。
         if (support.Length > 0)
         {
-            // 止める点を経路で動かす（HoldVelocity がある: 足運びの荷重の移し・リズム）間は、捕捉点から CMP への向きを保って支えの中へ縮める。前後を諦める
+            // 足運び（HoldVelocity がある。0 なら止まった止める点: 構えの荷重の移し・リズム・構えて止まる）の間は、捕捉点から CMP への向きを保って支えの中へ縮める。前後を諦める
             // 切り方では、前後に開いた両足の斜めの帯の中で、横へ運ぶ分が足の幅で切られ、前後へ運ぶ分だけが残って捕捉点が弧を描き帯の外へ出た
             // （測り: 前の足へ荷重を移す間に捕捉点が前へ流れ、捕捉の一歩が出た）。止まる・押しを耐える間は従来の切り方（向きを保つ切り方を使うと
             // 押しの掃きで前へ 0.3 m/s の押しに耐えられなくなった）。
