@@ -47,7 +47,8 @@ public sealed partial class Fighter
         }
 
         var g = -_world.Gravity.Y;
-        var (com, velocity) = CenterOfMassMotion();
+        var com = CenterOfMass;
+        var velocity = CenterOfMassVelocity;
         var omega = MathF.Max(1e-3f, MathF.Sqrt(MathF.Max(0f, g) / MathF.Max(0.0563f, com.Y - groundY)));
         var intent = command.ClampedMove * (_tuning.WalkSpeed * LegsVigor);
         var planned = new Vector2(intent.X + shiftVelocity.X, intent.Z + shiftVelocity.Z);

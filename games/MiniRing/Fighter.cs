@@ -1293,8 +1293,28 @@ public sealed partial class Fighter
     public Vector3 PelvisPosition => _world.GetState(Parts.Pelvis).Position;
     public Quaternion TorsoOrientation => _world.GetState(Parts.Chest).Orientation;
 
-    /// <summary>削られて軽くなった分と、切り落とされた部位を除いた、今の体の重心。</summary>
-    public Vector3 CenterOfMass => CenterOfMassMotion(position: true, velocity: false).Position;
+    public Vector3 CenterOfMass
+    {
+        get
+        {
+            // 削られて軽くなった分と、切り落とされた部位を除いた、今の体の重心。
+            var sum = Vector3.Zero;
+            var mass = 0f;
+            foreach (var id in _all)
+            {
+                if (_detached.Contains(id))
+                {
+                    continue;
+                }
+
+                var m = _world.GetMass(id);
+                sum += _world.GetState(id).Position * m;
+                mass += m;
+            }
+
+            return sum / MathF.Max(1e-6f, mass);
+        }
+    }
 
     public float Uprightness => MathF.Min(UpOf(Parts.Chest).Y, UpOf(Parts.Pelvis).Y);
 
@@ -2586,7 +2606,7 @@ public sealed partial class Fighter
     {
         // 移動の指令を足の選び方（体重を見る・宙の足の計画し直し）に使うのは、意識が KO の線より上の体だけ（気を失って崩れていく体は足を選ばない）。
         _travelCommanded = command.ClampedMove.LengthSquared() > 0f && Consciousness >= _tuning.KnockoutConsciousness;
-        foreach (var side in BothHands)
+        foreach (var side in new[] { Hand.Left, Hand.Right })
         {
             var leg = _legParts[(int)side];
             var input = command.LegFor(side);
@@ -2766,7 +2786,8 @@ public sealed partial class Fighter
         if (_tuning.SupportFromGround)
         {
             // 支えが床から出る体では、倒れていくのは上体の傾きを含む全身の重心: 捕捉点を重心から出す（Fighter.Support.cs）。
-            var (com, comVelocity) = CenterOfMassMotion();
+            var com = CenterOfMass;
+            var comVelocity = CenterOfMassVelocity;
             input = input with { Com = new Vector2(com.X, com.Z), ComVelocity = new Vector2(comVelocity.X, comVelocity.Z), ComAcceleration = IntendedAcceleration(intent, comVelocity) };
         }
 

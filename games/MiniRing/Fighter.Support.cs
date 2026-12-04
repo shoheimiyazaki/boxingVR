@@ -220,19 +220,7 @@ public sealed partial class Fighter
 
     internal int FeetHullCount => _feet.Hull.Count;
 
-    internal float FeetDistance
-    {
-        get
-        {
-            if (_feet.IsEmpty)
-            {
-                return float.NaN;
-            }
-
-            var center = CenterOfMass;
-            return _feet.SignedDistance(new Vector2(center.X, center.Z));
-        }
-    }
+    internal float FeetDistance => _feet.IsEmpty ? float.NaN : _feet.SignedDistance(new Vector2(CenterOfMass.X, CenterOfMass.Z));
 
     /// <summary>膝・すね・足のどれかが床に着いているか。</summary>
     private bool _legsTouch;

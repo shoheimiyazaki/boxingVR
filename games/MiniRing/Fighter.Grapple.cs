@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace MiniRing;
 
@@ -22,39 +21,26 @@ public sealed partial class Fighter
     internal bool IsDetachedPart(int id) => _detached.Contains(id);
 
     /// <summary>今の体の重心の速度（削られて軽くなった分・切り落とされた部位を除く）。</summary>
-    public Vector3 CenterOfMassVelocity => CenterOfMassMotion(position: false, velocity: true).Velocity;
-
-    /// <summary>同じ姿勢から重心と速度を読む。切り離された部位はどちらにも含めない。</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal (Vector3 Position, Vector3 Velocity) CenterOfMassMotion(bool position = true, bool velocity = true)
+    public Vector3 CenterOfMassVelocity
     {
-        var positionSum = Vector3.Zero;
-        var velocitySum = Vector3.Zero;
-        var mass = 0f;
-        foreach (var id in _all)
+        get
         {
-            if (_detached.Contains(id))
+            var sum = Vector3.Zero;
+            var mass = 0f;
+            foreach (var id in _all)
             {
-                continue;
+                if (_detached.Contains(id))
+                {
+                    continue;
+                }
+
+                var m = _world.GetMass(id);
+                sum += _world.GetState(id).LinearVelocity * m;
+                mass += m;
             }
 
-            var m = _world.GetMass(id);
-            var state = _world.GetState(id);
-            if (position)
-            {
-                positionSum += state.Position * m;
-            }
-
-            if (velocity)
-            {
-                velocitySum += state.LinearVelocity * m;
-            }
-
-            mass += m;
+            return sum / MathF.Max(1e-6f, mass);
         }
-
-        var divisor = MathF.Max(1e-6f, mass);
-        return (position ? positionSum / divisor : default, velocity ? velocitySum / divisor : default);
     }
 
     /// <summary>この歩で、掴んだ手と相手をつなぐ拘束が伝えた力 [N]（掴んでいなければ 0）。引き・押しの物差し。</summary>
