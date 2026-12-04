@@ -18,7 +18,9 @@ public readonly record struct UpperBodyRequest(Vector3 Lean, Vector3 Moment);
 /// 重さを支える分は脚が床の力で受け（静力学）、残りの回す分を床のモーメントで打ち消すと、上半身を振っても骨盤は回らない。
 /// </param>
 /// <param name="Granted"><see cref="UpperBodyRequest.Moment"/> のうち引き受けた分 [N·m]（腰の可動域の残りで止められる速さまで）。</param>
-public readonly record struct UpperBodyResponse(Vector3 Torque, Vector3 MomentumRate, Vector3 Granted);
+/// <param name="LeanRate">骨盤に対する傾きの目標の角速度 φ̇（世界の向きで言う）[rad/s]。</param>
+/// <param name="LeanAcceleration">骨盤に対する傾きの目標の角加速度 φ̈（世界の向きで言う）[rad/s²]。全身の逆動力学（<see cref="WalkerDynamics"/>）が上半身の加速の目標に使う。</param>
+public readonly record struct UpperBodyResponse(Vector3 Torque, Vector3 MomentumRate, Vector3 Granted, Vector3 LeanRate = default, Vector3 LeanAcceleration = default);
 
 /// <summary>上半身の測り。</summary>
 /// <param name="Mass">質量 [kg]。</param>
@@ -198,7 +200,8 @@ public sealed class UpperBody
         // 端で外への速さを 1 歩で止めた分は、腰の筋の強さを超える分をサーボが出せない（飽和する）ので、返す速さも重さを支えた残りの強さまでにする。
         var rate = Vector3.Transform(Clamp(inertia * actual, spare * inertia), pelvis.Orientation);
         LastRequest = request;
-        Last = new UpperBodyResponse(holdWeight + rate, rate, Vector3.Transform(inertia * grantedNow, pelvis.Orientation));
+        Last = new UpperBodyResponse(holdWeight + rate, rate, Vector3.Transform(inertia * grantedNow, pelvis.Orientation),
+            Vector3.Transform(_leanRate, pelvis.Orientation), Vector3.Transform(Clamp(actual, spare), pelvis.Orientation));
         return Last;
     }
 

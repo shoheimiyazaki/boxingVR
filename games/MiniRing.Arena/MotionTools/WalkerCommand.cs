@@ -134,7 +134,7 @@ internal static class WalkerCommand
         .DefaultIfEmpty(0f).Max();
 
     /// <summary>
-    /// 調整値（<c>--tune 名前=値,名前=値</c>: <see cref="WalkerTuning"/> の float の値を差し替えて比べる。調べるための道具で、採る値は WalkerTuning の既定へ書く）。
+    /// 調整値（<c>--tune 名前=値,名前=値</c>: <see cref="WalkerTuning"/> の float・bool の値を差し替えて比べる。調べるための道具で、採る値は WalkerTuning の既定へ書く）。
     /// </summary>
     private static WalkerTuning TuningOf(Options o)
     {
@@ -148,12 +148,12 @@ internal static class WalkerCommand
         {
             var parts = pair.Split('=');
             var property = parts.Length == 2 ? typeof(WalkerTuning).GetProperty(parts[0].Trim()) : null;
-            if (property is null || (property.PropertyType != typeof(float) && property.PropertyType != typeof(float?)))
+            if (property is null || (property.PropertyType != typeof(float) && property.PropertyType != typeof(float?) && property.PropertyType != typeof(bool)))
             {
-                throw new ArgumentException($"--tune は WalkerTuning の float の値を 名前=値 で: {pair}");
+                throw new ArgumentException($"--tune は WalkerTuning の float か bool の値を 名前=値 で: {pair}");
             }
 
-            property.SetValue(tuning, float.Parse(parts[1], CultureInfo.InvariantCulture));
+            property.SetValue(tuning, property.PropertyType == typeof(bool) ? bool.Parse(parts[1]) : float.Parse(parts[1], CultureInfo.InvariantCulture));
         }
 
         return tuning;

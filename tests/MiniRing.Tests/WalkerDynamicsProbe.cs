@@ -58,7 +58,8 @@ public sealed class WalkerDynamicsProbe
         }
 
         var rows = new StringBuilder();
-        rows.AppendLine("t\tpelvisPitch\tupperPitch\tupperRel\tleanTarget\tservoT\testT\tgrantedX\taskX\tLupper\tLpelvis\tLlegs\tLtotal\tLswing\tcomZ\tcomVz\tcopZ\tfootZ\thipT0\thipT1\tthigh0\tthigh1\tpelvisWx\tsat\tstate\tcmdFz\tcmdFy\tcopCmdZ\tdcmZ\tpelvisVz\tupperVz\tcomY\tL0\tL1\tload0\tload1");
+        rows.AppendLine("t\tpelvisPitch\tupperPitch\tupperRel\tleanTarget\tservoT\testT\tgrantedX\taskX\tLupper\tLpelvis\tLlegs\tLtotal\tLswing\tcomZ\tcomVz\tcopZ\tfootZ\thipT0\thipT1\tthigh0\tthigh1\tpelvisWx\tsat\tstate\tcmdFz\tcmdFy\tcopCmdZ\tdcmZ\tpelvisVz\tupperVz\tcomY\tL0\tL1\tload0\tload1\tidLumbar\tcopCmd2\tidMomPlan\tidMomMeas\tpPelAz\taPelAz\tpPelAy\taPelAy\tpUpAz\taUpAz\tpTh1Wx\taTh1Wx\tpTh0Wx\taTh0Wx\tmPel\tmUp\tmL0\tmL1\tpPel\tpUp\tpL0\tpL1\tpUpAy\tpUpWx\tpPelWx\tupRelZ\tupRelY");
+        var last = body.AllBodies.ToDictionary(id => id, id => (world.GetState(id).LinearVelocity, world.GetState(id).AngularVelocity));
         sim.Run(seconds, forward, _ =>
         {
             var com = body.Com();
@@ -70,6 +71,11 @@ public sealed class WalkerDynamicsProbe
             }
 
             var pelvis = world.GetState(body.Pelvis);
+            var dyn = sim.Support.Dynamics;
+            var now = body.AllBodies.ToDictionary(id => id, id => (world.GetState(id).LinearVelocity, world.GetState(id).AngularVelocity));
+            float Part(bool measured, int id) => dyn.BodyMomentRate(id, measured ? Acc(id) : dyn.Planned(id)).X;
+            float Leg(bool measured, int leg) => Part(measured, body.Legs[leg].Thigh) + Part(measured, body.Legs[leg].Shin) + Part(measured, body.Legs[leg].Heel) + Part(measured, body.Legs[leg].Toe);
+            BodyAcceleration Acc(int id) => new((now[id].LinearVelocity - last[id].LinearVelocity) / dt, (now[id].AngularVelocity - last[id].AngularVelocity) / dt);
             var upper = world.GetState(body.Upper);
             var servo = world.GetAngularServoImpulse(body.UpperServo, pelvis.Orientation, upper.Orientation) / dt;
             var legs = body.Legs.Sum(l => L(l.Thigh) + L(l.Shin) + L(l.Heel) + L(l.Toe));
@@ -90,8 +96,17 @@ public sealed class WalkerDynamicsProbe
                 report.Force.Z, report.Force.Y, report.CopCommand.Y, report.Dcm.Y, pelvis.LinearVelocity.Z, upper.LinearVelocity.Z, com.Y,
                 L(body.Legs[0].Thigh) + L(body.Legs[0].Shin) + L(body.Legs[0].Heel) + L(body.Legs[0].Toe),
                 L(body.Legs[1].Thigh) + L(body.Legs[1].Shin) + L(body.Legs[1].Heel) + L(body.Legs[1].Toe),
-                report.Load[0], report.Load[1],
+                report.Load[0], report.Load[1], sim.Support.Dynamics.LumbarTorque().X, report.CopCommand.Y,
+                sim.Support.Dynamics.MomentRate().X, sim.Support.Dynamics.MeasuredMomentRate().X,
+                dyn.Planned(body.Pelvis).Linear.Z, Acc(body.Pelvis).Linear.Z, dyn.Planned(body.Pelvis).Linear.Y, Acc(body.Pelvis).Linear.Y,
+                dyn.Planned(body.Upper).Linear.Z, Acc(body.Upper).Linear.Z, dyn.Planned(body.Legs[1].Thigh).Angular.X, Acc(body.Legs[1].Thigh).Angular.X,
+                dyn.Planned(body.Legs[0].Thigh).Angular.X, Acc(body.Legs[0].Thigh).Angular.X,
+                Part(true, body.Pelvis), Part(true, body.Upper), Leg(true, 0), Leg(true, 1),
+                Part(false, body.Pelvis), Part(false, body.Upper), Leg(false, 0), Leg(false, 1),
+                dyn.Planned(body.Upper).Linear.Y, dyn.Planned(body.Upper).Angular.X, dyn.Planned(body.Pelvis).Angular.X,
+                upper.Position.Z - dyn.Com.Z, upper.Position.Y - dyn.Com.Y,
             }.Select(o => o is float f ? f.ToString("0.###", CultureInfo.InvariantCulture) : Convert.ToString(o, CultureInfo.InvariantCulture))));
+            last = now;
         });
 
         File.WriteAllText(outPath, head.ToString() + rows);

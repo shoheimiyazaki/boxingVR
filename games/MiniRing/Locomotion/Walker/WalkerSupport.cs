@@ -142,6 +142,7 @@ public sealed class WalkerSupport
     private const float MinTimeLeft = 0.06f;
     private readonly WalkerBody _body;
     private readonly UpperBody _upper;
+    private readonly WalkerDynamics _dynamics;
     private readonly WalkerTuning _tuning;
     private readonly Vector3[] _ankleOnSole = new Vector3[2];
     private readonly float _ankleHeight;
@@ -153,6 +154,7 @@ public sealed class WalkerSupport
         _body = body ?? throw new ArgumentNullException(nameof(body));
         _upper = upper ?? throw new ArgumentNullException(nameof(upper));
         _tuning = tuning ?? throw new ArgumentNullException(nameof(tuning));
+        _dynamics = new WalkerDynamics(body, tuning);
         FloorY = floorY;
         for (var leg = 0; leg < 2; leg++)
         {
@@ -173,6 +175,9 @@ public sealed class WalkerSupport
 
     /// <summary>直前の歩の結果。</summary>
     public SupportReport Report { get; private set; } = new();
+
+    /// <summary>全身の逆動力学のモデル（測りのため毎歩、加速の目標を組む。制御には使わない）。</summary>
+    public WalkerDynamics Dynamics => _dynamics;
 
     /// <summary>足裏の中心 <paramref name="sole"/>（床の上）に、向き <paramref name="heading"/> の平らな足を置いたときの足首の点。</summary>
     public Vector3 AnkleFor(int leg, Vector3 sole, float heading)
@@ -368,6 +373,7 @@ public sealed class WalkerSupport
         var saturated = 0;
         var swingHipTorque = Vector3.Zero;
         _bounding = command.LiftAcceleration is not null;
+        _dynamics.Read(dt);
 
         // ---- (1) 遊脚（と浮いた支持の足） ----
         for (var leg = 0; leg < 2; leg++)
@@ -508,7 +514,11 @@ public sealed class WalkerSupport
         }
 
         var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(pelvis.Orientation), target));
-        var moment = PelvisAttitude(pelvis, error);
+        var moment = PelvisAttitude(pelvis, error, out var pelvisAlpha);
+        // 全身の逆動力学のモデルは、制御には使わず測りのためだけに毎歩組む（WalkerDynamicsProbe が計画と実際を比べる）。今の層（骨盤の向きの PD × 骨盤と上半身の
+        // 慣性 + 遊脚の股のトルク + 上半身の I φ̈、支持の脚は静力学）に全身の慣性を差し込むと、どの場面も倒れた（docs/plans/WALKER_WHOLE_BODY_DYNAMICS.md §7）。
+        _dynamics.Plan(force, pelvisAlpha, upper, supporting);
+
         if (_bounding)
         {
             // 体全体の角運動量 H を 0 へ戻す（傾きの 2 軸）: −H / τ。骨盤の傾きの PD は骨盤だけを見るので、脚を伸ばす間に床の力の線が重心から外れて
@@ -1180,7 +1190,7 @@ public sealed class WalkerSupport
     /// 18° 傾いて倒れた。骨盤の剛体のまわりに上半身の質量 × 距離² を足した慣性に骨盤の角速度で掛けると、一体の重心より 0.25 m 下の骨盤の点のまわりの慣性
     /// （一体の重心まわりより大きい）で、立つだけで骨盤が揺れ続けて倒れた（測り: 押しの掃き 0〜14/80）。
     /// </summary>
-    private Vector3 PelvisAttitude(in Aigis.Physics.BodyState pelvis, Vector3 error)
+    private Vector3 PelvisAttitude(in Aigis.Physics.BodyState pelvis, Vector3 error, out Vector3 alpha)
     {
         var world = _body.World;
         var upper = world.GetState(_body.Upper);
@@ -1195,7 +1205,8 @@ public sealed class WalkerSupport
             + Vector3.Cross(upper.Position - center, (upper.LinearVelocity - velocity) * mu);
         var spin = Matrix4x4.Invert(inertia + ZeroW(), out var inverse) ? Vector3.TransformNormal(momentum, inverse) : pelvis.AngularVelocity;
         var wa = 2f * MathF.PI * _tuning.AttitudeHz;
-        return Vector3.TransformNormal((wa * wa * error) - (2f * _tuning.AttitudeDamping * wa * spin), inertia);
+        alpha = (wa * wa * error) - (2f * _tuning.AttitudeDamping * wa * spin);
+        return Vector3.TransformNormal(alpha, inertia);
     }
 
     /// <summary>剛体 <paramref name="body"/> の自分の重心まわりの慣性（世界の 3×3、Matrix4x4 の左上）。</summary>
