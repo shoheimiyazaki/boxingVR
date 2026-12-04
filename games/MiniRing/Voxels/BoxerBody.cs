@@ -887,6 +887,7 @@ public sealed partial class BoxerBody
 
     /// <summary><see cref="Regrow"/> の候補の置き場（毎回の割り当てを避ける）。</summary>
     private readonly List<int> _regrowCandidates = [];
+    private float[] _regrowHealth = [];
 
     /// <summary>
     /// 傷の前線の再生（VFC、2026-11-18 ユーザーの指定）: 体に付いている部位（<paramref name="attached"/> が真の剛体。破片は対象外）の格子で、
@@ -986,7 +987,7 @@ public sealed partial class BoxerBody
     /// <summary>
     /// 前線の再生の候補（<see cref="Regrow"/>）: 作ったときに材質があり、今の材質が違って 6 近傍に生きているセルがあるか、材質は同じで HP が減ったセル。
     /// </summary>
-    private static void CollectRegrowth(VoxelGrid grid, byte[] original, List<int> candidates, (int Axis, int Cut, bool DistalHigh)? limit = null)
+    private void CollectRegrowth(VoxelGrid grid, byte[] original, List<int> candidates, (int Axis, int Cut, bool DistalHigh)? limit = null)
     {
         var candidateStart = StepProfile.Begin();
         candidates.Clear();
@@ -994,8 +995,12 @@ public sealed partial class BoxerBody
         var sheet = nx * ny;
         var palette = grid.Palette;
         var materials = grid.Materials.Span;
-        var baseHealth = grid.KernelArrays().Health;
-        var hasFixedHealth = grid.HasFixedHealth;
+        if (grid.HasFixedHealth && _regrowHealth.Length < grid.CellCount)
+        {
+            _regrowHealth = new float[grid.CellCount];
+        }
+
+        var health = grid.HealthForScan(_regrowHealth);
         Span<float> toughness = stackalloc float[palette.Count];
         for (var material = 1; material < toughness.Length; material++)
         {
@@ -1011,7 +1016,7 @@ public sealed partial class BoxerBody
             }
 
             var sameMaterial = materials[i] == was;
-            if (sameMaterial && !((hasFixedHealth ? grid.HealthAt(i) : baseHealth[i]) < toughness[was]))
+            if (sameMaterial && !(health[i] < toughness[was]))
             {
                 continue;
             }

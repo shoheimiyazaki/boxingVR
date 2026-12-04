@@ -195,6 +195,8 @@ public static class StepProfile
         RegrowthCandidates,
         /// <summary>再生した部位の剛体の質量・慣性・箱を更新する時間。</summary>
         RegrowthMass,
+        /// <summary>ラウンド間の武器補給を調べ、必要な武器を作る時間。</summary>
+        WeaponResupply,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>

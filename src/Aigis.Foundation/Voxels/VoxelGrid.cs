@@ -526,6 +526,24 @@ public sealed class VoxelGrid
     public float HealthAt(int index) => FixedHealthAt(index) is > 0 and var saved
         ? MathF.Min(new Fix(saved).ToSingle(), _health[index]) : _health[index];
 
+    /// <summary>Effective health for a whole-grid scan. With fixed-point health present, writes the merged values into a buffer of at least <see cref="CellCount"/> elements.</summary>
+    public ReadOnlySpan<float> HealthForScan(Span<float> buffer)
+    {
+        if (_fixedHealth is not { Count: > 0 } fixedHealth)
+        {
+            return _health;
+        }
+
+        var health = buffer[.._health.Length];
+        _health.AsSpan().CopyTo(health);
+        foreach (var (index, saved) in fixedHealth)
+        {
+            health[index] = MathF.Min(new Fix(saved).ToSingle(), health[index]);
+        }
+
+        return health;
+    }
+
     /// <summary>Q16.16 partial health. Zero means the cell uses its default health.</summary>
     public int FixedHealthAt(int index) => _fixedHealth?.GetValueOrDefault(index) ?? 0;
     public bool HasFixedHealth => _fixedHealth is { Count: > 0 };

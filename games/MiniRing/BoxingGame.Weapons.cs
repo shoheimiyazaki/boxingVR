@@ -1185,10 +1185,10 @@ public sealed partial class BoxingGame
         return weapon;
     }
 
-    /// <summary>武器を数える。<paramref name="prime"/> なら、最初の接触で作る表（距離場・梁の表など）を先に作る（途中で折れた破片は、折れた歩を重くしないよう先に作らない）。</summary>
+    /// <summary>武器を数える。Full では <paramref name="prime"/> のとき接触用の表を先に作る（途中で折れた破片は先に作らない）。</summary>
     private void Track(Weapon weapon, bool prime = true)
     {
-        if (prime)
+        if (prime && VoxelModel == VoxelModel.Full)
         {
             foreach (var grid in weapon.Grids)
             {

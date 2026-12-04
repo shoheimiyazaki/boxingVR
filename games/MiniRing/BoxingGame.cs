@@ -1649,7 +1649,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             RegrowBodies(rules, dt, 1f);
             if (rules.ResupplyWeapons)
             {
+                var resupplyStart = StepProfile.Begin();
                 ResupplyWeapons();
+                StepProfile.End(StepProfile.Slot.WeaponResupply, resupplyStart);
             }
 
             if (BreakLeft <= 0f)

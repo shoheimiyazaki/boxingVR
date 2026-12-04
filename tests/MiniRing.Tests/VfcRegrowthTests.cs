@@ -235,12 +235,18 @@ public sealed class VfcRegrowthTests
         var filled = grid.FilledCount;
         grid.SetFixedHealth(index, Fix.FromSingle(toughness).Raw / 2);
         Assert.IsLessThan(toughness, grid.HealthAt(index));
+        var health = grid.HealthForScan(new float[grid.CellCount]);
+        for (var i = 0; i < health.Length; i++)
+        {
+            Assert.AreEqual(grid.HealthAt(i), health[i]);
+        }
 
         var cell = grid.CellSize;
         fighter.Regrow(new Random(3), (cell.X + cell.Y + cell.Z) / 3f);
 
         Assert.AreEqual(toughness, grid.HealthAt(index));
         Assert.AreEqual(0, grid.FixedHealthAt(index));
+        Assert.AreEqual(toughness, grid.HealthForScan(Span<float>.Empty)[index]);
         Assert.AreEqual(filled, grid.FilledCount);
     }
 
