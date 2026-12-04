@@ -89,6 +89,7 @@ public sealed partial class BoxingGame
         if (RoundOver || Resting || Holding)
         {
             _episodes.Clear();
+            ClearPairLifts();
             return;
         }
 
@@ -142,6 +143,8 @@ public sealed partial class BoxingGame
             }
         }
 
+        ClearPairLifts();
+
         // この歩で止まらなかった部位の衝撃を締めて、体へ効かせる。
         _finished.Clear();
         foreach (var (id, episode) in _episodes)
@@ -161,6 +164,14 @@ public sealed partial class BoxingGame
             var episode = _episodes[id];
             _episodes.Remove(id);
             Land(episode);
+        }
+    }
+
+    private void ClearPairLifts()
+    {
+        foreach (var fighter in Fighters)
+        {
+            fighter.ClearPairLift();
         }
     }
 

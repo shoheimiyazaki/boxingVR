@@ -132,6 +132,7 @@ public sealed partial class Fighter
         }
 
         var impulse = force * dt;
+        _pairLift += MathF.Max(0f, impulse.Y);
         var rootCenter = _world.GetState(root).Position;
         var contactCenter = _world.GetState(contact).Position;
         _world.ApplyLinearImpulse(root, impulse);

@@ -41,7 +41,15 @@ public sealed partial class Fighter
     internal Vector3 CarriedCenter { get; set; }
 
     /// <summary>この歩で、近似の立たせる力が体へ与えた上向きの力積 [N·s]（床の衝撃を測るとき、床が出した分と分けるため）。</summary>
-    internal float SupportLift => MathF.Max(0f, _supportForce.Y);
+    internal float SupportLift => MathF.Max(0f, _supportForce.Y) + _pairLift;
+
+    /// <summary>
+    /// この歩で、手足の支えの対（<see cref="ApplySupportPair"/>）が接している部位を床へ押した上向きの力積 [N·s]。対は体の中の力で、床が押し返して体を持ち上げる（起き上がる）ので、
+    /// その持ち上げは床の衝撃ではない: <see cref="SupportLift"/> に足して、床の衝撃を測るときに引く。BoxingGame が衝撃を測ったあとに <see cref="ClearPairLift"/> で戻す。試合には対が無く 0。
+    /// </summary>
+    private float _pairLift;
+
+    internal void ClearPairLift() => _pairLift = 0f;
 
     /// <summary>この歩で、体を立たせる力（ホバー・起こすねじり・移動）が求めた力積を数え直す。</summary>
     private void BeginSupportWrench()

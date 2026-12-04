@@ -282,4 +282,30 @@ public sealed class CanvasImpactTests
         Assert.IsGreaterThan(0.1f * kinetic, total, $"total {total:0.0} J, body kinetic energy {kinetic:0.0} J");
         Assert.IsLessThan(1.5f * kinetic, total, $"total {total:0.0} J, body kinetic energy {kinetic:0.0} J");
     }
+
+    /// <summary>
+    /// 対の道の体（<see cref="FighterTuning.SupportPairFight"/>）が試合で立っている間は、床の衝撃を受けない。立つ足の対（体の中の力）が体を持ち上げる分は床の衝撃ではない
+    /// （<see cref="Fighter.SupportLift"/> に入り、衝撃の測りで引かれる）。直す前は、立っている間のすねに床の衝撃が 5〜17 回/60 秒 出て、すねの筋が削れていた。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void APairBodyStandingInABout_TakesNoFloorImpact()
+    {
+        var corners = (MiniRing.Bots.BotCatalog.Corners("swarmer") with { RedBotStyle = MiniRing.Bots.BotCatalog.Style("champion") }).StartingAtCorners();
+        using var game = new BoxingGame(FighterTuning.SupportPairFight, 3, corners);
+        var whileStanding = new List<string>();
+        game.Landed += i =>
+        {
+            if (i.Fighter.State == FighterState.Standing)
+            {
+                whileStanding.Add($"{i.Part} {i.Energy:0.0} J");
+            }
+        };
+        for (var t = 0f; t < 10f; t += 1f / 240f)
+        {
+            game.Step(default, 1f / 240f);
+        }
+
+        Assert.IsEmpty(whileStanding, "立っている間の床の衝撃: " + string.Join(", ", whileStanding));
+    }
 }
