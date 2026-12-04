@@ -273,5 +273,13 @@ public sealed class CanvasImpactTests
 
         Assert.IsNotEmpty(impacts, "a body dropped onto the canvas takes an impact");
         Assert.IsGreaterThan(2.817f, impacts.Max(i => i.Energy), $"energy {impacts.Max(i => i.Energy):0.000} J");
+
+        // 床の衝撃の総エネルギーは、失った運動エネルギー（投げ上げた速さで落ちてきた全身の ½ M v²）と同じ桁: 数歩かけて止まる着地が 1/n に小さく出ず、
+        // 1 つの衝突が何歩にまたがっても同じ。上は、全身の運動エネルギーを超えない。
+        var mass = f.TotalMass;
+        var kinetic = 0.5f * mass * 4.196f * 4.196f;
+        var total = impacts.Sum(i => i.Energy);
+        Assert.IsGreaterThan(0.1f * kinetic, total, $"total {total:0.0} J, body kinetic energy {kinetic:0.0} J");
+        Assert.IsLessThan(1.5f * kinetic, total, $"total {total:0.0} J, body kinetic energy {kinetic:0.0} J");
     }
 }

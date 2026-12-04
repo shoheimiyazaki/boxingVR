@@ -13,7 +13,7 @@ public sealed partial class BoxingGame
 {
     private readonly Dictionary<int, Vector3> _canvasBefore = [];
     private readonly Dictionary<Fighter, Vector3> _comBefore = [];
-    private readonly List<(int Id, float Stop, Vector3 Point, float Weight)> _landing = [];
+    private readonly List<(int Id, float Stop, Vector3 Point, float Weight, float MeanSpeed)> _landing = [];
 
     /// <summary>この歩で床に落ちた衝撃（観戦・ドリル用）。</summary>
     public IReadOnlyList<CanvasImpact> CanvasImpacts => _canvasImpacts;
@@ -118,7 +118,7 @@ public sealed partial class BoxingGame
                 }
 
                 var weight = _world.GetMass(id) * stop;
-                _landing.Add((id, stop, lowest, weight));
+                _landing.Add((id, stop, lowest, weight, -before.Y - (0.5f * stop)));
                 weights += weight;
             }
 
@@ -130,12 +130,15 @@ public sealed partial class BoxingGame
             // 床の衝撃の力積 = 全身の上向きの運動量の変化 − 近似の支えの分。床に乗っている体の重さを支える分（M g dt）は衝撃ではないので数えない。
             var total = MathF.Max(0f, (fighter.SupportedMass * (fighter.CenterOfMassVelocity.Y - comBefore.Y)) - fighter.SupportLift);
             _ = dt;
-            foreach (var (id, stop, point, weight) in _landing)
+            foreach (var (id, stop, point, weight, meanSpeed) in _landing)
             {
                 // 柔らかい接触は数歩かけて止める: 止まり始めてから止まり終わるまでの力積と速さの変化を 1 回の衝撃として足していく。
+                // エネルギーは 1 歩ごとの仕事（失った運動エネルギー: 力積 × その歩の前後の速さの平均）の和: 1 回の本当の衝突は 1 歩でも数歩でも同じ ½ m v² になる。
+                // 全体の ½ ΣJ × ΣΔv だと、手や膝を床に置いて微小に跳ね続けるとエピソードが閉じず、ΣΔv が 60〜88 m/s まで積み上がって積が長さの 2 乗で増え、
+                // 上腕が断たれた（起き上がりの試験台、docs/plans/GAIT_SPIKE.md §16.2）。跳ねの速さはほぼ 0 なので、この式ではほぼ 0 しか積もらない。
                 var share = total * weight / weights;
                 var episode = _episodes.TryGetValue(id, out var e) ? e : new CanvasEpisode(fighter, id, point, 0f, 0f, true);
-                _episodes[id] = episode with { Impulse = episode.Impulse + share, Stop = episode.Stop + stop, Point = point, Touched = true };
+                _episodes[id] = episode with { Impulse = episode.Impulse + share, Stop = episode.Stop + stop, Point = point, Touched = true, Energy = episode.Energy + (share * meanSpeed) };
             }
         }
 
@@ -164,9 +167,9 @@ public sealed partial class BoxingGame
     private readonly Dictionary<int, CanvasEpisode> _episodes = [];
     private readonly List<int> _finished = [];
 
-    private readonly record struct CanvasEpisode(Fighter Fighter, int Id, Vector3 Point, float Impulse, float Stop, bool Touched);
+    private readonly record struct CanvasEpisode(Fighter Fighter, int Id, Vector3 Point, float Impulse, float Stop, bool Touched, float Energy = 0f);
 
-    /// <summary>1 回の床の衝撃を体へ効かせる: エネルギー ½ J Δv、頭なら当たった点のずれで頭がねじられる。</summary>
+    /// <summary>1 回の床の衝撃を体へ効かせる: エネルギー Σ J × 平均の速さ（1 歩ごとの仕事）、頭なら当たった点のずれで頭がねじられる。</summary>
     private void Land(CanvasEpisode episode)
     {
         var fighter = episode.Fighter;
@@ -175,7 +178,7 @@ public sealed partial class BoxingGame
             return; // ラウンドが替わって作り直された前の体
         }
 
-        var energy = 0.5f * episode.Impulse * episode.Stop;
+        var energy = episode.Energy;
         var carve = MathF.Min(_tuning.MaxCarve, energy * _tuning.CarvePerJoule * _tuning.CanvasCarveShare);
         if (carve < _tuning.CanvasMinCarve || fighter.IsDetachedPart(episode.Id))
         {
