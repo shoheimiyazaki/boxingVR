@@ -233,8 +233,9 @@ public sealed partial class Fighter
         var intent = ClampLength(command.ClampedMove + command.ClampedStep, 1f);
         StepFeet(command with { MoveWorld = intent }, height, dt);
         var pelvis = PelvisPosition;
-        var center = CenterOfMass with { Y = 0f };
-        var velocity = CenterOfMassVelocity with { Y = 0f };
+        var (com, comVelocity) = CenterOfMassMotion();
+        var center = com with { Y = 0f };
+        var velocity = comVelocity with { Y = 0f };
         var lead = _footwork.Pose(Footwork.Lead);
         var rear = _footwork.Pose(Footwork.Rear);
         var support = lead.Swinging ? rear.Ball : rear.Swinging ? lead.Ball : (lead.Ball + rear.Ball) * 0.5f;
@@ -248,7 +249,7 @@ public sealed partial class Fighter
         var ankleAdjustment = Vector3.Zero;
         if (_tuning.JointStanceAnkleGain != 0f && _world.Gravity.Y < 0f)
         {
-            var comHeight = MathF.Max(HalfExtents.Pelvis.Y, CenterOfMass.Y - groundY);
+            var comHeight = MathF.Max(HalfExtents.Pelvis.Y, com.Y - groundY);
             var captureTime = MathF.Sqrt(comHeight / -_world.Gravity.Y);
             // Apply the correction only as a target angle for a planted ankle.
             ankleAdjustment = (center + velocity * captureTime - _jointStanceTarget.Value)

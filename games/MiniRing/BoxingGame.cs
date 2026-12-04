@@ -2235,7 +2235,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         ArgumentNullException.ThrowIfNull(self);
         ArgumentNullException.ThrowIfNull(opponent);
         float Load(Fighter f, Hand h) => f.ElbowLockTorque(h) / MathF.Max(1e-6f, f.ElbowLigamentYield);
-        return new GrappleSense(opponent.CenterOfMass, opponent.CenterOfMassVelocity, opponent.SupportMargin,
+        var (com, velocity) = opponent.CenterOfMassMotion();
+        return new GrappleSense(com, velocity, opponent.SupportMargin,
             opponent.ElbowPosition(Hand.Left), opponent.ElbowPosition(Hand.Right), opponent.WristPosition(Hand.Left), opponent.WristPosition(Hand.Right),
             opponent.AnklePosition(Hand.Left), opponent.AnklePosition(Hand.Right),
             self.IsHolding(Hand.Left), self.IsHolding(Hand.Right), self.IsGrabbed, Load(self, Hand.Left), Load(self, Hand.Right),
