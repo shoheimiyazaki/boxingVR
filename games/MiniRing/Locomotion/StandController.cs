@@ -95,6 +95,12 @@ internal sealed class StandController
     /// <summary>今の捕捉点の参照（落ち着く前は 0。診断）。</summary>
     internal Vector2 CaptureReferencePoint => _armed ? _captureReference : Vector2.Zero;
 
+    /// <summary>今の捕捉点の目標（基準点 + 指令の分、診断）。</summary>
+    internal Vector2 ReferenceNow { get; private set; }
+
+    /// <summary>目標の速さに追いつく途中の指令速度（診断）。</summary>
+    internal Vector2 CommandVelocityNow => _commandVelocity;
+
     internal float YawError => _trunk.YawError;
 
     internal float TiltError => _trunk.TiltError;
@@ -273,6 +279,7 @@ internal sealed class StandController
 
         var reference = armed ? ReferenceCapture(state, goal) + _referenceOffset + (_commandVelocity / state.Omega) : state.ComXZ;
 
+        ReferenceNow = reference;
         CaptureError = armed ? state.Capture - reference : Vector2.Zero;
         var cmp = armed && _tuning.CaptureRate > 0f
             ? Dcm.CmpCommand(state.Capture, _commandVelocity, reference, state.Omega, _tuning.CaptureRate)

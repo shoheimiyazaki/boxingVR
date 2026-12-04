@@ -23,11 +23,11 @@ internal static partial class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav"];
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
-    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw)
+    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw, BehavRec? Behav = null)
     {
         public IEnumerable<StepRec> Steps => StepsRaw.Cast<StepRec>();
     }
@@ -53,6 +53,8 @@ internal static partial class BoutStat
         var jobs = o.Int("jobs", 4, min: 1);
         _diagDir = o.Get("diag");
         _cmdLogDir = o.Get("cmdlog");
+        _behav = o.Get("behav") is not null;
+        _behavLag = o.Get("behav") is { } bv ? (int)MathF.Round(float.Parse(bv, CultureInfo.InvariantCulture) * 240f) : 0;
         var work = bodies.SelectMany(b => pairs.SelectMany(p => seeds.Select(s => (Body: b, Pair: p, Seed: s)))).ToList();
         var rows = new Row?[work.Count];
         Parallel.For(0, work.Count, new ParallelOptions { MaxDegreeOfParallelism = jobs }, i =>
@@ -90,6 +92,8 @@ internal static partial class BoutStat
         var ledgers = ledgerRed is null ? null : new[] { ledgerRed, ledgerBlue! };
         var steps = (int)MathF.Round(seconds / Dt);
         var cmdLines = new[] { new List<string>(), new List<string>() };
+        var behavRec = _behav ? new BehavRec() : null;
+        BehavTracker[]? behav = behavRec is null ? null : [new BehavTracker("赤", body.Tuning.Locomotion?.CommandVelocityMax ?? 0f), new BehavTracker("青", body.Tuning.Locomotion?.CommandVelocityMax ?? 0f)];
         Vector3? lastRed = null;
         Vector3? lastBlue = null;
         for (var i = 0; i < steps; i++)
@@ -104,6 +108,19 @@ internal static partial class BoutStat
                     // 層へ渡る速さの目標（Fighter.RunLocomotionLayer と同じ: 指令が 0 のあいだは目標なし）。
                     var move = fighters[k].LastCommand.ClampedMove * (body.Tuning.Locomotion?.CommandVelocityMax ?? 0f);
                     cmdLines[k].Add(string.Create(CultureInfo.InvariantCulture, $"{t:0.0000}\t{move.X:0.0000}\t{move.Z:0.0000}"));
+                }
+            }
+
+            if (behav is not null)
+            {
+                for (var k = 0; k < 2; k++)
+                {
+                    var standing = fighters[k].State == FighterState.Standing && fighters[k].PelvisPosition.Y - BoxingGame.RingSurfaceHeight >= 0.5f;
+                    behav[k].Update(Dt, fighters[k], k == 0 ? redBot : blueBot, fighters[1 - k], standing, behavRec!);
+                    if (i % BehavWindow == 0 && standing && t - acc[k].LastHitAt > ProvokedWindow && behav[k].Window(t, Dt, t - acc[1 - k].LastHitAt <= 1f) is { } rest)
+                    {
+                        behavRec!.Rest.Add(rest);
+                    }
                 }
             }
 
@@ -147,6 +164,11 @@ internal static partial class BoutStat
                     if (unprovoked)
                     {
                         acc[k].Unprovoked++;
+                        if (behav is not null && behav[k].Window(t, Dt, t - acc[1 - k].LastHitAt <= 1f) is { } fallWindow)
+                        {
+                            behavRec!.Falls.Add(fallWindow);
+                        }
+
                         if (ledgers is not null)
                         {
                             diags.Add(Classify(k == 0 ? "赤" : "青", t, rings[k], counts[k], body.Name, $"{red}:{blue}", seed));
@@ -200,7 +222,7 @@ internal static partial class BoutStat
 
         Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,
             bot is null ? 0 : bot.Stats.Techniques.Values.Sum(c => c.Thrown), a.Distance, a.MinPelvis);
-        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })]);
+        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })], behavRec);
     }
 
     private static string Stack(Fighter f)
@@ -270,6 +292,7 @@ internal static partial class BoutStat
         }
 
         AppendDiags(sb, rows);
+        AppendBehav(sb, rows);
         sb.AppendLine();
         sb.AppendLine("### 倒れた時の様子");
         foreach (var r in rows.Where(r => r.FallNotes.Count > 0))
