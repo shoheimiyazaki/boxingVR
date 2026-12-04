@@ -135,7 +135,7 @@ internal sealed class StandController
     private StepCommand StepUpdate(Fighter f, LocomotionState state, float dt)
     {
         var loadSum = MathF.Max(1e-6f, state.FootLoad[0] + state.FootLoad[1]);
-        var step = _stepper.Update(f, state, dt, [FootCenter(state, 0), FootCenter(state, 1)], [state.FootLoad[0] / loadSum, state.FootLoad[1] / loadSum], _commandVelocity);
+        var step = _stepper.Update(f, state, dt, [FootCenter(state, 0), FootCenter(state, 1)], [state.FootLoad[0] / loadSum, state.FootLoad[1] / loadSum], _commandVelocity, _captureReference + _referenceOffset + (_commandVelocity / state.Omega));
         if (_lastPhase == StepPhase.Land && step.Phase == StepPhase.Stand)
         {
             var before = _captureReference + _referenceOffset;
@@ -196,7 +196,9 @@ internal sealed class StandController
             var wrench = CenterOfMass(state, armed, effective, gravity);
             var extra = armed ? _trunk.Moment(f, state.Com, state.AngularMomentum) : Vector3.Zero;
             CommandedMoment = wrench.Torque + extra;
-            var split = _split.Distribute(state, wrench.Force, wrench.Torque + extra, f);
+            // 床の力を配る点から、浮かせる足（踏み出す足、着地のあと揃える足）の点を外す。浮かせる足は床の力を出さない（下の Drive）ので、配りの中に残すと、まだ床に触れている間の足へ力が配られて消える。
+            var floating = _tuning.SplitExcludesSwingFoot && step.Target is not null && step.SwingFoot >= 0;
+            var split = _split.Distribute(floating ? state.WithoutFoot(step.SwingFoot) : state, wrench.Force, wrench.Torque + extra, f);
             command = split.Feet;
             Achieved = split.Achieved;
             Share = split.Share;

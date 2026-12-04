@@ -75,7 +75,7 @@ internal sealed class Stepper
     /// <summary>
     /// 1 歩進める。<paramref name="state"/> は今の測り、<paramref name="footCenters"/> は足ごとの足裏の中心（XZ）、<paramref name="loadShare"/> は足ごとの荷重の割合（足 0・足 1 の合計 1）。
     /// </summary>
-    internal StepCommand Update(Fighter fighter, LocomotionState state, float dt, ReadOnlySpan<Vector2> footCenters, ReadOnlySpan<float> loadShare, Vector2 commandVelocity = default)
+    internal StepCommand Update(Fighter fighter, LocomotionState state, float dt, ReadOnlySpan<Vector2> footCenters, ReadOnlySpan<float> loadShare, Vector2 commandVelocity = default, Vector2? reference = null)
     {
         if (_tuning.StepTriggerDeficit <= 0f)
         {
@@ -86,7 +86,7 @@ internal sealed class Stepper
         switch (_phase)
         {
             case StepPhase.Stand:
-                if (Deficit(fighter, state) > _tuning.StepTriggerDeficit)
+                if (Deficit(fighter, state, reference) > _tuning.StepTriggerDeficit)
                 {
                     // 踏み出す足: 既定は捕捉点に近い足。StepLightFoot なら、いま荷重の軽い足（押しで荷重が動いた足。重い足を持ち上げると骨盤が傾く）。
                     _swing = _tuning.StepLightFoot
@@ -153,13 +153,19 @@ internal sealed class Stepper
     }
 
     /// <summary>捕捉点が、足の押せる範囲の外へ出ている距離 [m]。</summary>
-    private float Deficit(Fighter fighter, LocomotionState state)
+    private float Deficit(Fighter fighter, LocomotionState state, Vector2? reference)
+    {
+        var deficit = DeficitOf(fighter, state, state.Capture);
+        return _tuning.StepTriggerOnReference && reference is { } point ? MathF.Max(deficit, DeficitOf(fighter, state, point)) : deficit;
+    }
+
+    private float DeficitOf(Fighter fighter, LocomotionState state, Vector2 point)
     {
         // 押せる範囲は、足の作用が実際に圧力中心を置ける範囲（足裏の点の凸包を FootCopMarginRatio で縮めたもの）。測りの Pushable（余裕 0.5 固定）で測ると、
         // 余裕の小さい足の駆動（対の道は 0）で、足首の戦略で戻せるのに踏み出してしまう（打たれていないのに倒れる: S2 の B7）。
         if (!_tuning.StepTriggerUsesActuatorMargin)
         {
-            return state.Pushable.Length == 0 ? 0f : Vector2.Distance(SoleGeometry.NearestInside(state.Capture, state.Pushable), state.Capture);
+            return state.Pushable.Length == 0 ? 0f : Vector2.Distance(SoleGeometry.NearestInside(point, state.Pushable), point);
         }
 
         if (state.Support.Length == 0)
@@ -169,7 +175,7 @@ internal sealed class Stepper
 
         var half = fighter.HalfExtents.Foot;
         var region = SoleGeometry.Inset(state.Support, _tuning.FootCopMarginRatio * MathF.Min(half.X, half.Z));
-        return Vector2.Distance(SoleGeometry.NearestInside(state.Capture, region), state.Capture);
+        return Vector2.Distance(SoleGeometry.NearestInside(point, region), point);
     }
 
     /// <summary>着地の足首の位置を決める: 立つ足を支点にして、着地の時刻の捕捉点へ足の中心を置く（足首は足の中心からのずれを保つ）。</summary>

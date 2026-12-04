@@ -48,7 +48,30 @@ public sealed class LocomotionState
     public required IReadOnlyList<SolePoint> Points { get; init; }
 
     /// <summary>各点が着いているか（高さが <see cref="LocomotionParameters.GroundTolerance"/> 以内で、その体が床の接触を受けている）。</summary>
-    public required IReadOnlyList<bool> Grounded { get; init; }
+    public required IReadOnlyList<bool> Grounded
+    {
+        get => _grounded;
+        init => _grounded = value;
+    }
+
+    private IReadOnlyList<bool> _grounded = [];
+
+    /// <summary>
+    /// 足 <paramref name="foot"/> の点を「着いていない」ことにした写し（床の力を配る側が、その足へ配らないようにする）。浮かせる足（踏み出す足、着地のあと揃える足）は
+    /// 脚の関節の道が運ぶだけで床の力を出さないので、まだ床に触れている間に配りの中へ入れると、力がその足へ配られて消える（体重を受ける足が 0 になって落ちる）。
+    /// </summary>
+    internal LocomotionState WithoutFoot(int foot)
+    {
+        var copy = (LocomotionState)MemberwiseClone();
+        var masked = new bool[Grounded.Count];
+        for (var i = 0; i < masked.Length; i++)
+        {
+            masked[i] = Grounded[i] && Points[i].Foot != foot;
+        }
+
+        copy._grounded = masked;
+        return copy;
+    }
 
     /// <summary>体（剛体）ごとの、直前の物理の歩で床から受けた垂直抗力の<b>力積</b> [N·s]（ソルバーの 1 歩ぶん。力は ÷ 刻み。下位ステップ 1 の前提: 下位ステップが 2 以上だと 1 歩の最後の下位ステップの値）。</summary>
     public required IReadOnlyDictionary<int, float> BodyLoad { get; init; }

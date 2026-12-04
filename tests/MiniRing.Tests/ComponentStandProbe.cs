@@ -327,6 +327,8 @@ public sealed class ComponentStandProbe
         var gaps = (Environment.GetEnvironmentVariable("WALKD_GAPS") ?? "-").Split(',');
         var seconds = float.Parse(Environment.GetEnvironmentVariable("WALKD_SECONDS") ?? "10", CultureInfo.InvariantCulture);
         var tuning = FighterTuning.SupportPairFight with { Locomotion = WithOverrides(FighterTuning.SupportPairFight.Locomotion!, Environment.GetEnvironmentVariable("WALKD_SET")) };
+        var hold = float.Parse(Environment.GetEnvironmentVariable("WALKD_HOLD") ?? "3", CultureInfo.InvariantCulture);
+        var alt = float.Parse(Environment.GetEnvironmentVariable("WALKD_ALT") ?? "0", CultureInfo.InvariantCulture);
         var seeds = (Environment.GetEnvironmentVariable("WALKD_SEEDS") ?? "1").Split(',').Select(int.Parse).ToArray();
         var jobs = (from d in dirs from s in speeds from g in gaps from e in seeds select (d, s, g, e)).ToArray();
         var lines = new string[jobs.Length];
@@ -347,14 +349,16 @@ public sealed class ComponentStandProbe
             forward = Vector3.Normalize(forward);
             var left = Vector3.Cross(Vector3.UnitY, forward);
             var direction = dir switch { "back" => -forward, "left" => left, "right" => -left, _ => forward };
-            var heading = direction * speed;
             var start = cpu.PelvisPosition;
             var fell = float.NaN;
             var walked = 0f;
+            var cycle = new[] { forward, left, -forward, -left };
             for (var i = 0; i < (int)(240 * seconds); i++)
             {
                 var t = (i + 1) * Dt;
-                cpu.LocomotionGoal = new LocomotionGoal(null, null, t is >= 3f and < 6f ? new Vector2(heading.X, heading.Z) : null);
+                // 指令は 3 秒から hold 秒（既定 3）。alt > 0 なら向きを alt 秒ごとに 前 → 左 → 後ろ → 右 と変える。
+                var heading = (alt > 0f ? cycle[(int)(MathF.Max(0f, t - 3f) / alt) % 4] : direction) * speed;
+                cpu.LocomotionGoal = new LocomotionGoal(null, null, t >= 3f && t < 3f + hold ? new Vector2(heading.X, heading.Z) : null);
                 game.Step(default, Dt);
                 if (cpu.State != FighterState.Standing || cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.6f)
                 {
@@ -365,7 +369,7 @@ public sealed class ComponentStandProbe
                 walked = Vector3.Dot(cpu.PelvisPosition - start, direction) * 100f;
             }
 
-            lines[k] = FormattableString.Invariant($"{dir} {speed:0.00} 間合い {gap} 種 {seed}: {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")} 歩 {walked:0}cm");
+            lines[k] = FormattableString.Invariant($"{dir} {speed:0.00} 間合い {gap} 種 {seed}: {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")} 歩 {walked:0}cm 比 {walked / (speed * 100f * (alt > 0f ? 1f : hold)):0.00}");
         });
         Console.WriteLine("WALKD [" + (Environment.GetEnvironmentVariable("WALKD_SET") ?? "既定") + "]\n" + string.Join("\n", lines));
     }
@@ -380,6 +384,8 @@ public sealed class ComponentStandProbe
         var dir = Environment.GetEnvironmentVariable("WALKL_DIR") ?? "front";
         var speed = float.Parse(Environment.GetEnvironmentVariable("WALKL_SPEED") ?? "0.25", CultureInfo.InvariantCulture);
         var from = float.Parse(Environment.GetEnvironmentVariable("WALKL_FROM") ?? "5.8", CultureInfo.InvariantCulture);
+        var holdSeconds = float.Parse(Environment.GetEnvironmentVariable("WALKL_HOLD") ?? "3", CultureInfo.InvariantCulture);
+        var ledgerInterval = float.Parse(Environment.GetEnvironmentVariable("WALKL_INTERVAL") ?? "0.05", CultureInfo.InvariantCulture);
         var to = float.Parse(Environment.GetEnvironmentVariable("WALKL_TO") ?? "7.2", CultureInfo.InvariantCulture);
         var style = MiniRing.Bots.BotCatalog.Style("champion");
         var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard(), PlayerBody: style.Build, PlayerFace: style.Face);
@@ -402,9 +408,9 @@ public sealed class ComponentStandProbe
         for (var i = 0; i < 240 * (int)(to + 1f); i++)
         {
             var t = (i + 1) * Dt;
-            cpu.LocomotionGoal = new LocomotionGoal(null, null, t is >= 3f and < 6f ? new Vector2(heading.X, heading.Z) : null);
+            cpu.LocomotionGoal = new LocomotionGoal(null, null, t >= 3f && t < 3f + holdSeconds ? new Vector2(heading.X, heading.Z) : null);
             game.Step(default, Dt);
-            if (t >= from && t <= to && t - last >= 0.05f && cpu.LocomotionLayer?.Components is { } c)
+            if (t >= from && t <= to && t - last >= ledgerInterval && cpu.LocomotionLayer?.Components is { } c)
             {
                 last = t;
                 var d = SupportPairProbe.DriveOf(cpu);
@@ -412,7 +418,7 @@ public sealed class ComponentStandProbe
                 var sum = Math.Max(1e-6f, state.FootLoad[0] + state.FootLoad[1]);
                 var d0 = d?.Last[0];
                 var d1 = d?.Last[1];
-                Console.WriteLine(FormattableString.Invariant($"{t:0.00} | {c.StepPhase} {c.Steps} 足{c.SwingFoot} | ({c.CaptureError.X * 100f:0.0},{c.CaptureError.Y * 100f:0.0}) | {state.FootLoad[0] / sum:0.00}/{state.FootLoad[1] / sum:0.00} | {d0?.SaturatedRows}/{d1?.SaturatedRows} | {d0?.WorstUsage:0.00}/{d1?.WorstUsage:0.00} | {(c.FootSaturated[0] ? 1 : 0)}/{(c.FootSaturated[1] ? 1 : 0)} | {ComponentStandTests.PelvisTiltDegrees(cpu):0.0} | {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:0} | {cpu.State}"));
+                Console.WriteLine(FormattableString.Invariant($"{t:0.00} | {c.StepPhase} {c.Steps} 足{c.SwingFoot} | ({c.CaptureError.X * 100f:0.0},{c.CaptureError.Y * 100f:0.0}) | {state.FootLoad[0] / sum:0.00}/{state.FootLoad[1] / sum:0.00} | {d0?.SaturatedRows}/{d1?.SaturatedRows} 配 {c.Share[0]:0.00}/{c.Share[1]:0.00} 力Y {c.FootForce[0].Y:0}/{c.FootForce[1].Y:0} 指令Fy {c.CommandedForce.Y:0} Y指令 {d0?.CommandedY:0.00}/{d1?.CommandedY:0.00} 実 {d0?.AppliedY:0.00}/{d1?.AppliedY:0.00} 膝τ {d0?.KneeTorque:0}/{d1?.KneeTorque:0}（上限 {d0?.KneeLimit:0}/{d1?.KneeLimit:0}） | {d0?.WorstUsage:0.00}/{d1?.WorstUsage:0.00} | {(c.FootSaturated[0] ? 1 : 0)}/{(c.FootSaturated[1] ? 1 : 0)} | {ComponentStandTests.PelvisTiltDegrees(cpu):0.0} | {(cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight) * 100f:0} | {cpu.State}"));
             }
 
             if (cpu.State != FighterState.Standing)

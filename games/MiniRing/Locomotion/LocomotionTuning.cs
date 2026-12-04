@@ -165,6 +165,19 @@ public sealed record LocomotionTuning
     public float StepReplanRate { get; init; }
 
     /// <summary>
+    /// 床の力の配り（<see cref="StanceSplit"/>）から、浮かせる足（踏み出す足・着地のあと揃える足）の点を外す。偽だと、浮かせ始めでまだ床に触れている足にも力が配られ、その足は床の力を出さない（脚の関節の道が運ぶだけ）ので
+    /// 力が消え、体重を受ける足の割合が 0 になって落ちる（続けた歩きの 3 歩目: 配り 1.00/0.00 で床の縦の力 0、骨盤が自由落下。計画 §5.7）。
+    /// </summary>
+    public bool SplitExcludesSwingFoot { get; init; }
+
+    /// <summary>
+    /// 踏み出しを始める条件に、測った捕捉点だけでなく、捕捉点の参照（指令の速さで先へ動く）が支えの外へ出たことも使う（捕捉点の外れと参照の外れの大きい方）。
+    /// 偽だと、ゆっくりの歩きの指令で参照だけが先へ走り、測った捕捉点が足の外へ出るまで（20 cm の誤差がたまるまで）踏み出さず、そのあとの 1 歩が激しい（続けた歩きの帳簿、計画 §5.7）。
+    /// 止まっていれば参照は支えの中なので、止まっている間の結果は変わらない。
+    /// </summary>
+    public bool StepTriggerOnReference { get; init; }
+
+    /// <summary>
     /// 立脚の配り（<see cref="StanceSplit"/>）に、脚の関節のトルクの上限を条件として入れる（<see cref="LegLimitRows"/>: 足の点の力が股・膝・足首に作るトルクが
     /// 体の強さ <see cref="Fighter.GetLegTorqueLimits"/> を超えない）。出せない力は初めから配らない。上限を超える分は、配りの最小二乗で減らす（重い重みの行。<see cref="WrenchDistribution"/>）ので、
     /// 足りない分は床の合力が欲しい値に届かず、体が傾く（倒れ始める）という結果になる。

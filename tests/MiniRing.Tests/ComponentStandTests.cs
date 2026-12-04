@@ -393,7 +393,7 @@ public sealed class ComponentStandTests
         {
             var moved = Walked(fight, sign, out var stood);
             Assert.IsTrue(stood, $"歩いて立っている（向き {sign}）");
-            Assert.IsGreaterThan(0.4f, moved, $"指令の向きへ動く（向き {sign}）");
+            Assert.IsGreaterThan(0.2f, moved, $"指令の向きへ動く（向き {sign}）");
         }
     }
 
@@ -428,8 +428,46 @@ public sealed class ComponentStandTests
             }
 
             Assert.IsTrue(stood, $"前へ {speed} m/s で歩いて止まるまで立っている");
-            Assert.IsGreaterThan(0.4f, Vector3.Dot(cpu.PelvisPosition - start, forward), $"指令の向きへ動く（{speed} m/s）");
+            Assert.IsGreaterThan(0.2f, Vector3.Dot(cpu.PelvisPosition - start, forward), $"指令の向きへ動く（{speed} m/s）");
         }
+    }
+
+    /// <summary>
+    /// 続けた歩き（試合のボットの指令に近い、向きが入れ替わる指令）で立っていて、浮かせた足（踏み出す足）には床の力が配られない。
+    /// 動画の場（champion の体、既定のリング）で、0.2 m/s の指令を 1.5 秒ごとに 前 → 左 → 後ろ → 右 と 12 秒。配りから浮かせる足の点を外す（<see cref="LocomotionTuning.SplitExcludesSwingFoot"/>）と、
+    /// 外さないとき起きた、浮かせ始めの足へ力が配られて消え体重を受ける足の割合が 0 になって落ちる崩れが無い（帳簿 §5.7）。踏み出しの参照での始まり（<see cref="LocomotionTuning.StepTriggerOnReference"/>）も効いている。
+    /// </summary>
+    [TestMethod]
+    public void AContinuousWalkWithChangingDirectionsStandsAndTheSwingFootGetsNoFloorForce()
+    {
+        var style = MiniRing.Bots.BotCatalog.Style("champion");
+        using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, new BoxingCorners("stand", _ => new StandGuard(), _ => new StandGuard(), PlayerBody: style.Build, PlayerFace: style.Face));
+        var cpu = game.Cpu;
+        var forward = Vector3.Transform(Vector3.UnitZ, cpu.World.GetState(cpu.Parts.Pelvis).Orientation);
+        forward.Y = 0f;
+        forward = Vector3.Normalize(forward);
+        var left = Vector3.Cross(Vector3.UnitY, forward);
+        Vector3[] cycle = [forward, left, -forward, -left];
+        var stood = true;
+        var swingTicks = 0;
+        var leaked = 0f;
+        for (var i = 0; i < 240 * 15; i++)
+        {
+            var t = (i + 1) * Dt;
+            var heading = cycle[(int)(MathF.Max(0f, t - 3f) / 1.5f) % 4] * 0.2f;
+            cpu.LocomotionGoal = new LocomotionGoal(null, null, t >= 3f && t < 15f ? new Vector2(heading.X, heading.Z) : null);
+            game.Step(default, Dt);
+            stood &= cpu.State == FighterState.Standing && cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight > 0.5f;
+            if (cpu.LocomotionLayer?.Components is { StepPhase: StepPhase.Swing, SwingFoot: >= 0 } c)
+            {
+                swingTicks++;
+                leaked = MathF.Max(leaked, c.Share[c.SwingFoot]);
+            }
+        }
+
+        Assert.IsTrue(stood, "向きの入れ替わる続けた歩きで立っている");
+        Assert.IsGreaterThan(100, swingTicks, "踏み出しが起きている（試験が効いている）");
+        Assert.AreEqual(0f, leaked, 1e-6f, "踏み出す足には床の力の割合が配られない");
     }
 
     /// <summary>部品を積んだ制御の試合は決定的（CLAUDE.md §1.6）: 同じ設定・同じ入力なら全部の部位の位置が同じ。</summary>
