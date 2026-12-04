@@ -23,7 +23,7 @@ internal static partial class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen"];
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
@@ -37,7 +37,16 @@ internal static partial class BoutStat
 
     private static Body BodyOf(string name, IReadOnlyList<string> set) => name switch
     {
-        "pair" => new Body(set.Count == 0 ? "pair" : $"pair[{string.Join(',', set)}]", FighterTuning.SupportPairFight with { Locomotion = StandBench.Override(FighterTuning.SupportPairFight.Locomotion!, set) }),
+        "pair" => new Body(set.Count == 0 && _stanceWidth is null && _stanceLength is null ? "pair" : $"pair[{string.Join(',', set)}{(_stanceWidth is { } sw ? $" 構えの幅 {sw}" : "")}{(_stanceLength is { } sl ? $" 構えの前後 {sl}" : "")}]",
+            FighterTuning.SupportPairFight with
+            {
+                Locomotion = StandBench.Override(FighterTuning.SupportPairFight.Locomotion!, set),
+                Footwork = FighterTuning.SupportPairFight.Footwork with
+                {
+                    StanceWidth = _stanceWidth ?? FighterTuning.SupportPairFight.Footwork.StanceWidth,
+                    StanceLength = _stanceLength ?? FighterTuning.SupportPairFight.Footwork.StanceLength,
+                },
+            }),
         "pairstay" => new Body("pairstay", FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { CommandVelocityMax = 0f } }),
         "monolith" => new Body("monolith", FighterTuning.LocomotionStand),
         "standard" => new Body("standard", FighterTuning.HybridPunch),
@@ -46,6 +55,8 @@ internal static partial class BoutStat
 
     internal static int Command(Options o)
     {
+        _stanceWidth = o.Get("stance") is { } stw ? float.Parse(stw, CultureInfo.InvariantCulture) : null;
+        _stanceLength = o.Get("stancelen") is { } stl ? float.Parse(stl, CultureInfo.InvariantCulture) : null;
         var bodies = o.List("bodies", ["pair", "monolith"]).Select(b => BodyOf(b, o.List("set", []))).ToList();
         var pairs = o.List("pairs", ["champion:swarmer", "champion:champion"]).Select(p => p.Split(':') is [var a, var b] ? (a, b) : throw new ArgumentException($"--pairs は 赤:青 の形（{p}）。")).ToList();
         var seeds = o.List("seeds", ["1", "2", "3", "4", "5", "6"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();

@@ -98,6 +98,12 @@ internal sealed class StandController
     /// <summary>今の捕捉点の目標（基準点 + 指令の分、診断）。</summary>
     internal Vector2 ReferenceNow { get; private set; }
 
+    /// <summary>足が出した床の力の作用点（足ごとの圧力中心を縦の力で重みづけ）から、配りに使った着いた足裏の凸包の縁までの距離 [m]（診断。内側が正、外が負。凸包が無ければ NaN）。圧力中心の余裕。</summary>
+    internal float CmpMargin { get; private set; } = float.NaN;
+
+    /// <summary>基準点の 3 つの項（診断）: 置き場（立つ姿勢の基準 / 踏み出し中の足裏の中心の間）・指令の積分（offset）・速さの項（v/ω）。</summary>
+    internal (Vector2 Shift, Vector2 Offset, Vector2 Velocity) ReferenceParts { get; private set; }
+
     /// <summary>目標の速さに追いつく途中の指令速度（診断）。</summary>
     internal Vector2 CommandVelocityNow => _commandVelocity;
 
@@ -169,6 +175,7 @@ internal sealed class StandController
         }
 
         _dt = dt;
+        CmpMargin = float.NaN;
         var state = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
         Grounded = state.GroundedCount;
         var gravity = MathF.Abs(f.World.Gravity.Y);
@@ -204,8 +211,18 @@ internal sealed class StandController
             CommandedMoment = wrench.Torque + extra;
             // 床の力を配る点から、浮かせる足（踏み出す足、着地のあと揃える足）の点を外す。浮かせる足は床の力を出さない（下の Drive）ので、配りの中に残すと、まだ床に触れている間の足へ力が配られて消える。
             var floating = _tuning.SplitExcludesSwingFoot && step.Target is not null && step.SwingFoot >= 0;
-            var split = _split.Distribute(floating ? state.WithoutFoot(step.SwingFoot) : state, wrench.Force, wrench.Torque + extra, f);
+            var splitState = floating ? state.WithoutFoot(step.SwingFoot) : state;
+            var split = _split.Distribute(splitState, wrench.Force, wrench.Torque + extra, f);
             command = split.Feet;
+            var copSum = Vector2.Zero;
+            var loadTotal = 0f;
+            foreach (var feetCommand in split.Feet)
+            {
+                copSum += feetCommand.CopTarget * feetCommand.Force.Y;
+                loadTotal += feetCommand.Force.Y;
+            }
+
+            CmpMargin = loadTotal > 1e-3f ? SupportMargin(copSum / loadTotal, splitState.Support) : float.NaN;
             Achieved = split.Achieved;
             Share = split.Share;
         }
@@ -277,7 +294,9 @@ internal sealed class StandController
             }
         }
 
-        var reference = armed ? ReferenceCapture(state, goal) + _referenceOffset + (_commandVelocity / state.Omega) : state.ComXZ;
+        var referenceShift = armed ? ReferenceCapture(state, goal) : Vector2.Zero;
+        var reference = armed ? referenceShift + _referenceOffset + (_commandVelocity / state.Omega) : state.ComXZ;
+        ReferenceParts = armed ? (referenceShift, _referenceOffset, _commandVelocity / state.Omega) : default;
 
         ReferenceNow = reference;
         CaptureError = armed ? state.Capture - reference : Vector2.Zero;
@@ -300,6 +319,28 @@ internal sealed class StandController
         // 床の点 CMP に掛かる力 F の、重心まわりのモーメント。
         var moment = Vector3.Cross(new Vector3(cmp.X, state.FloorY, cmp.Y) - state.Com, force);
         return new Wrench(force, moment);
+    }
+
+    /// <summary>点から凸多角形の縁までの距離（内側が正、外が負）。多角形が 3 点未満なら NaN。</summary>
+    private static float SupportMargin(Vector2 p, Vector2[] hull)
+    {
+        if (hull.Length < 3)
+        {
+            return float.NaN;
+        }
+
+        var nearest = float.MaxValue;
+        for (var i = 0; i < hull.Length; i++)
+        {
+            var a = hull[i];
+            var b = hull[(i + 1) % hull.Length];
+            var ab = b - a;
+            var t = ab.LengthSquared() > 1e-12f ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
+            nearest = MathF.Min(nearest, (p - (a + (ab * t))).Length());
+        }
+
+        var inside = Vector2.Distance(SoleGeometry.NearestInside(p, hull), p) < 1e-6f;
+        return inside ? nearest : -nearest;
     }
 
     private void Arm(Fighter f, LocomotionState state)
