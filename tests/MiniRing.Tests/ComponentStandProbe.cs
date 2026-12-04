@@ -408,11 +408,20 @@ public sealed class ComponentStandProbe
             var path = 0f;
             var commanded = 0f;
             var last = fighter.PelvisPosition;
+            var note = "";
             for (var i = 0; i < rows.Length; i++)
             {
                 var t = (i + 1) * Dt;
                 fighter.LocomotionGoal = new LocomotionGoal(null, null, rows[i].LengthSquared() > 0f ? rows[i] : null);
                 game.Step(default, Dt);
+                var other = red ? game.Cpu : game.Player;
+                if (!ReferenceEquals(red ? game.Player : game.Cpu, fighter) || other.State != FighterState.Standing)
+                {
+                    // 動かさない側（StandGuard）が倒れた、または世界が作り直された（ダウンのカウント）。再生を打ち切り、倒れた数には数えない。
+                    note = FormattableString.Invariant($" 他方が倒れて打ち切り {t:0.0}s");
+                    break;
+                }
+
                 var now = fighter.PelvisPosition;
                 path += MathF.Sqrt(((now.X - last.X) * (now.X - last.X)) + ((now.Z - last.Z) * (now.Z - last.Z)));
                 commanded += rows[i].Length() * Dt;
@@ -424,7 +433,7 @@ public sealed class ComponentStandProbe
                 }
             }
 
-            lines[k] = FormattableString.Invariant($"{name}: 試合の倒れ [{string.Join(' ', original)}]  再生 {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")}  歩いた道 {path:0.0} m / 指令の道 {commanded:0.0} m = {(commanded > 0f ? path / commanded : 0f):0.00}");
+            lines[k] = FormattableString.Invariant($"{name}: 試合の倒れ [{string.Join(' ', original)}]  再生 {(float.IsNaN(fell) ? "立" : $"倒{fell:0.0}s")}  {note} 歩いた道 {path:0.0} m / 指令の道 {commanded:0.0} m = {(commanded > 0f ? path / commanded : 0f):0.00}");
         });
         Console.WriteLine("CMDREPLAY [" + (Environment.GetEnvironmentVariable("CMD_SET") ?? "既定") + "]\n" + string.Join("\n", lines));
     }
