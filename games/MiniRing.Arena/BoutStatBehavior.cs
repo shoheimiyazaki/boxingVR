@@ -30,7 +30,7 @@ internal static partial class BoutStat
     /// <summary>拳の間合いのしきい値（骨盤どうしの水平の距離 [m]）。</summary>
     private static readonly float[] RangeThresholds = [0.9f, 1.1f, 1.3f];
 
-    private readonly record struct BSample(Vector2 Cmd, Vector2 Ref, Vector2 Com, Vector2 CapErr, int Phase, int Steps, int Active, Vector2 ArmP, float Reach, bool Armed, Vector2 RefShift, Vector2 RefOffset, Vector2 RefVel, float Margin);
+    private readonly record struct BSample(Vector2 Cmd, Vector2 Ref, Vector2 Com, Vector2 CapErr, int Phase, int Steps, int Active, Vector2 ArmP, float Reach, bool Armed, Vector2 RefShift, Vector2 RefOffset, Vector2 RefVel, float Margin, Vector2 EdgeN, Vector2 Fwd);
 
     private sealed record WindowStats(
         string Who,
@@ -60,7 +60,11 @@ internal static partial class BoutStat
         float PathJump,
         float[] PathByPhase,
         float MarginMin,
-        float EdgeFraction);
+        float EdgeFraction,
+        float EdgeFront,
+        float EdgeBack,
+        float EdgeSide,
+        float EdgeTowardFall);
 
     private sealed class BehavRec
     {
@@ -162,7 +166,7 @@ internal static partial class BoutStat
                 reach = MathF.Max(reach, new Vector2(rel.X, rel.Z).Length());
             }
 
-            _ring[_count % BehavRing] = new BSample(cmd, reference, com, c is null ? Vector2.Zero : c.CaptureError, c is null ? 0 : (int)c.StepPhase, c?.Steps ?? 0, active, armP, reach, c?.Armed ?? false, c?.ReferenceParts.Shift ?? Vector2.Zero, c?.ReferenceParts.Offset ?? Vector2.Zero, c?.ReferenceParts.Velocity ?? Vector2.Zero, c?.CmpMargin ?? float.NaN);
+            _ring[_count % BehavRing] = new BSample(cmd, reference, com, c is null ? Vector2.Zero : c.CaptureError, c is null ? 0 : (int)c.StepPhase, c?.Steps ?? 0, active, armP, reach, c?.Armed ?? false, c?.ReferenceParts.Shift ?? Vector2.Zero, c?.ReferenceParts.Offset ?? Vector2.Zero, c?.ReferenceParts.Velocity ?? Vector2.Zero, c?.CmpMargin ?? float.NaN, c?.CmpEdgeNormal ?? Vector2.Zero, Toward(f, opponent));
             _count++;
 
             if (standing)
@@ -205,6 +209,13 @@ internal static partial class BoutStat
             _haveLast = true;
         }
 
+        /// <summary>体の前（水平の単位ベクトル。相手のほうへ。ボクサーは相手に向き合うので、体の向きの代わりに使う）。</summary>
+        private static Vector2 Toward(Fighter a, Fighter b)
+        {
+            var d = new Vector2(b.PelvisPosition.X - a.PelvisPosition.X, b.PelvisPosition.Z - a.PelvisPosition.Z);
+            return d.LengthSquared() > 1e-8f ? Vector2.Normalize(d) : Vector2.Zero;
+        }
+
         private static float Distance(Fighter a, Fighter b) => new Vector2(a.PelvisPosition.X - b.PelvisPosition.X, a.PelvisPosition.Z - b.PelvisPosition.Z).Length();
 
         public WindowStats? Window(float t, float dt, bool hitDealt)
@@ -228,6 +239,10 @@ internal static partial class BoutStat
             var marginMin = float.MaxValue;
             var edgeTicks = 0;
             var marginTicks = 0;
+            int edgeFront = 0, edgeBack = 0, edgeSide = 0, edgeToward = 0;
+            // 窓の終わりから検出の時刻までの重心の動き（倒れ込みの向き。基準の窓では「次の 0.5 秒の動き」で、ほぼ 0）。
+            var after = _ring[(_count - 1) % BehavRing].Com - At(0).Com;
+            var afterDir = after.Length() > 0.03f ? Vector2.Normalize(after) : Vector2.Zero;
             var maxReaction = 0f;
             var maxAlign = 0f;
             var comEnd = At(0).Com;
@@ -261,6 +276,32 @@ internal static partial class BoutStat
                     if (s.Margin < 0.003f)
                     {
                         edgeTicks++;
+                        if (s.EdgeN != Vector2.Zero && s.Fwd != Vector2.Zero)
+                        {
+                            // 縁の外向きの法線を体の座標へ: 前後の成分と横の成分の大きいほう。
+                            var along = Vector2.Dot(s.EdgeN, s.Fwd);
+                            var across = (s.EdgeN.X * s.Fwd.Y) - (s.EdgeN.Y * s.Fwd.X);
+                            if (MathF.Abs(along) >= MathF.Abs(across))
+                            {
+                                if (along > 0f)
+                                {
+                                    edgeFront++;
+                                }
+                                else
+                                {
+                                    edgeBack++;
+                                }
+                            }
+                            else
+                            {
+                                edgeSide++;
+                            }
+
+                            if (afterDir != Vector2.Zero && Vector2.Dot(s.EdgeN, afterDir) > 0.5f)
+                            {
+                                edgeToward++;
+                            }
+                        }
                     }
                 }
 
@@ -332,7 +373,9 @@ internal static partial class BoutStat
 
             var phaseName = last.Phase switch { 0 => "立ち", 1 => "移し", 2 => "遊び", 3 => "着地", _ => "?" };
             return new WindowStats(_who, t, nz / (float)BehavWindow, cls, activeTicks / (float)BehavWindow, started, punchEnd, hitDealt, maxReaction, maxAlign, phaseName, last.Steps - steps0,
-                lastStart < 0 ? 9f : lastStart * dt, refComMax, (last.Ref - last.Com).Length(), capMax, cmdNet.Length(), (last.Ref - first.Ref).Length(), (last.Com - first.Com).Length(), refPath, comPath, pathShift, pathOffset, pathVel, pathJump, byPhase, marginMin == float.MaxValue ? float.NaN : marginMin, marginTicks == 0 ? float.NaN : edgeTicks / (float)marginTicks);
+                lastStart < 0 ? 9f : lastStart * dt, refComMax, (last.Ref - last.Com).Length(), capMax, cmdNet.Length(), (last.Ref - first.Ref).Length(), (last.Com - first.Com).Length(), refPath, comPath, pathShift, pathOffset, pathVel, pathJump, byPhase, marginMin == float.MaxValue ? float.NaN : marginMin, marginTicks == 0 ? float.NaN : edgeTicks / (float)marginTicks,
+                edgeTicks == 0 ? float.NaN : edgeFront / (float)edgeTicks, edgeTicks == 0 ? float.NaN : edgeBack / (float)edgeTicks, edgeTicks == 0 ? float.NaN : edgeSide / (float)edgeTicks,
+                edgeTicks == 0 || afterDir == Vector2.Zero ? float.NaN : edgeToward / (float)edgeTicks);
         }
 
         private static float Angle(Vector2 a, Vector2 b) => MathF.Acos(Math.Clamp(Vector2.Dot(Vector2.Normalize(a), Vector2.Normalize(b)), -1f, 1f)) * 180f / MathF.PI;
@@ -407,6 +450,22 @@ internal static partial class BoutStat
             sb.AppendLine(inv, $"| 〃 拳ありの窓 | {MeanMargin(falls.Where(w => w.PunchActive > 0f))} | {MeanMargin(rest.Where(w => w.PunchActive > 0f))} |");
             sb.AppendLine(inv, $"| 圧力中心が縁（3 mm 以内）にあった刻みの割合、拳なしの窓 | {MeanEdge(falls.Where(w => w.PunchActive <= 0f))} | {MeanEdge(rest.Where(w => w.PunchActive <= 0f))} |");
             sb.AppendLine(inv, $"| 〃 拳ありの窓 | {MeanEdge(falls.Where(w => w.PunchActive > 0f))} | {MeanEdge(rest.Where(w => w.PunchActive > 0f))} |");
+            // 縁に張り付いた刻みの内訳（縁の外向きの法線を相手のほうを前とする体の座標へ）。窓ごとの割合の平均。
+            static string MeanOf(IEnumerable<WindowStats> ws, Func<WindowStats, float> f)
+            {
+                var vs = ws.Select(f).Where(x => !float.IsNaN(x)).ToList();
+                return vs.Count == 0 ? "-" : vs.Average().ToString("P0", CultureInfo.InvariantCulture);
+            }
+
+            foreach (var (label, punch) in new[] { ("拳なしの窓", false), ("拳ありの窓", true) })
+            {
+                IEnumerable<WindowStats> Sel(List<WindowStats> ws) => ws.Where(w => (w.PunchActive > 0f) == punch);
+                sb.AppendLine(inv, $"| 縁の向き（縁にいた刻みのうち）前の縁、{label} | {MeanOf(Sel(falls), w => w.EdgeFront)} | {MeanOf(Sel(rest), w => w.EdgeFront)} |");
+                sb.AppendLine(inv, $"| 〃 後ろの縁、{label} | {MeanOf(Sel(falls), w => w.EdgeBack)} | {MeanOf(Sel(rest), w => w.EdgeBack)} |");
+                sb.AppendLine(inv, $"| 〃 横の縁（左右）、{label} | {MeanOf(Sel(falls), w => w.EdgeSide)} | {MeanOf(Sel(rest), w => w.EdgeSide)} |");
+                sb.AppendLine(inv, $"| 〃 倒れ込みの向きを向いた縁（法線と重心の動きの余弦 > 0.5。基準の窓は次の 0.5 秒の動きで、動きが小さい窓は数えない）、{label} | {MeanOf(Sel(falls), w => w.EdgeTowardFall)} | {MeanOf(Sel(rest), w => w.EdgeTowardFall)} |");
+            }
+
             sb.AppendLine(inv, $"| 重心の道のり | {Mean(falls, w => w.ComPath)} | {Mean(rest, w => w.ComPath)} |");
             sb.AppendLine(inv, $"| 基準点の道のりの内訳: 置き場の項（足裏の中心の間 / 立つ基準）の動き | {Mean(falls, w => w.PathShift)} | {Mean(rest, w => w.PathShift)} |");
             sb.AppendLine(inv, $"| 〃 指令の積分（offset）の動き（着地の取り直しの跳びを含む） | {Mean(falls, w => w.PathOffset)} | {Mean(rest, w => w.PathOffset)} |");

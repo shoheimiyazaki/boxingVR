@@ -101,6 +101,9 @@ internal sealed class StandController
     /// <summary>足が出した床の力の作用点（足ごとの圧力中心を縦の力で重みづけ）から、配りに使った着いた足裏の凸包の縁までの距離 [m]（診断。内側が正、外が負。凸包が無ければ NaN）。圧力中心の余裕。</summary>
     internal float CmpMargin { get; private set; } = float.NaN;
 
+    /// <summary>圧力中心に最も近い凸包の縁の、外向きの単位法線（世界の水平。診断。<see cref="CmpMargin"/> と同じ刻みで更新。凸包が無ければ 0）。縁に張り付くとき、どの向きの縁か（前・後ろ・横）を見る。</summary>
+    internal Vector2 CmpEdgeNormal { get; private set; }
+
     /// <summary>基準点の 3 つの項（診断）: 置き場（立つ姿勢の基準 / 踏み出し中の足裏の中心の間）・指令の積分（offset）・速さの項（v/ω）。</summary>
     internal (Vector2 Shift, Vector2 Offset, Vector2 Velocity) ReferenceParts { get; private set; }
 
@@ -176,7 +179,8 @@ internal sealed class StandController
 
         _dt = dt;
         CmpMargin = float.NaN;
-        var state = LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
+        CmpEdgeNormal = Vector2.Zero;
+        var state =LocomotionState.Measure(f, BoxingGame.RingSurfaceHeight, LocomotionParameters.Default);
         Grounded = state.GroundedCount;
         var gravity = MathF.Abs(f.World.Gravity.Y);
         var weight = state.Mass * gravity;
@@ -222,7 +226,11 @@ internal sealed class StandController
                 loadTotal += feetCommand.Force.Y;
             }
 
-            CmpMargin = loadTotal > 1e-3f ? SupportMargin(copSum / loadTotal, splitState.Support) : float.NaN;
+            if (loadTotal > 1e-3f)
+            {
+                CmpMargin = SupportMargin(copSum / loadTotal, splitState.Support, out var edgeNormal);
+                CmpEdgeNormal = edgeNormal;
+            }
             Achieved = split.Achieved;
             Share = split.Share;
         }
@@ -321,14 +329,22 @@ internal sealed class StandController
         return new Wrench(force, moment);
     }
 
-    /// <summary>点から凸多角形の縁までの距離（内側が正、外が負）。多角形が 3 点未満なら NaN。</summary>
-    private static float SupportMargin(Vector2 p, Vector2[] hull)
+    /// <summary>点から凸多角形の縁までの距離（内側が正、外が負）と、最も近い縁の外向きの単位法線（多角形の重心から離れる側）。多角形が 3 点未満なら NaN。</summary>
+    private static float SupportMargin(Vector2 p, Vector2[] hull, out Vector2 edgeNormal)
     {
+        edgeNormal = Vector2.Zero;
         if (hull.Length < 3)
         {
             return float.NaN;
         }
 
+        var centroid = Vector2.Zero;
+        foreach (var v in hull)
+        {
+            centroid += v;
+        }
+
+        centroid /= hull.Length;
         var nearest = float.MaxValue;
         for (var i = 0; i < hull.Length; i++)
         {
@@ -336,7 +352,17 @@ internal sealed class StandController
             var b = hull[(i + 1) % hull.Length];
             var ab = b - a;
             var t = ab.LengthSquared() > 1e-12f ? Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0f, 1f) : 0f;
-            nearest = MathF.Min(nearest, (p - (a + (ab * t))).Length());
+            var distance = (p - (a + (ab * t))).Length();
+            if (distance < nearest)
+            {
+                nearest = distance;
+                var perpendicular = new Vector2(ab.Y, -ab.X);
+                if (perpendicular.LengthSquared() > 1e-12f)
+                {
+                    perpendicular = Vector2.Normalize(perpendicular);
+                    edgeNormal = Vector2.Dot(perpendicular, (a + b) * 0.5f - centroid) >= 0f ? perpendicular : -perpendicular;
+                }
+            }
         }
 
         var inside = Vector2.Distance(SoleGeometry.NearestInside(p, hull), p) < 1e-6f;
