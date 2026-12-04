@@ -119,6 +119,12 @@ public sealed class SupportReport
 
     /// <summary>関節トルクが上限に張り付いた数（この歩）。</summary>
     public int Saturated { get; internal set; }
+
+    /// <summary>上半身に頼んだモーメント（腰の戦略、<see cref="UpperBodyRequest.Moment"/>）[N·m]。</summary>
+    public Vector3 UpperAsked { get; internal set; }
+
+    /// <summary>上半身の返事（腰のトルク・角運動量の変化の速さ・引き受けた分）。</summary>
+    public UpperBodyResponse Upper { get; internal set; }
 }
 
 /// <summary>
@@ -135,15 +141,17 @@ public sealed class WalkerSupport
 {
     private const float MinTimeLeft = 0.06f;
     private readonly WalkerBody _body;
+    private readonly UpperBody _upper;
     private readonly WalkerTuning _tuning;
     private readonly Vector3[] _ankleOnSole = new Vector3[2];
     private readonly float _ankleHeight;
     private readonly float[] _cap = [1f, 1f];
 
     /// <summary>作る（体を生成した直後、足が平らな立ち姿で呼ぶ: 足首と足裏の中心の位置の関係と、立つ高さ = 生成の骨盤の高さをここで測る）。</summary>
-    public WalkerSupport(WalkerBody body, WalkerTuning tuning, float floorY)
+    public WalkerSupport(WalkerBody body, UpperBody upper, WalkerTuning tuning, float floorY)
     {
         _body = body ?? throw new ArgumentNullException(nameof(body));
+        _upper = upper ?? throw new ArgumentNullException(nameof(upper));
         _tuning = tuning ?? throw new ArgumentNullException(nameof(tuning));
         FloorY = floorY;
         for (var leg = 0; leg < 2; leg++)
@@ -438,6 +446,54 @@ public sealed class WalkerSupport
             }
         }
 
+        // 上半身（計画 §10）: 傾きの目標と、腰の戦略のモーメントを頼む。捕捉点が支えの外へ出ている間だけ、捕捉点を支えの縁へ戻す
+        // CMP（ξ + k/ω (ξ − 支えの最も近い点)）のうち足の外の分 d を頼む: 圧力中心は足の縁のまま CMP を d 外へ出すと、重心まわりに (d_z F_y, 0, −d_x F_y) の
+        // モーメントが要る。捕捉点が支えの内にある間は頼まない（止める点へ戻す強い利得の CMP を上半身に頼むと、上半身が可動域の端まで反ったまま残った）。
+        // 水平の力は床の摩擦の内まで（|x − CMP| ≤ μ h）。跳ぶ相と、力の線を指令する走りの蹴り出しは頼まない（縦の力が体重から離れ、上の式の CMP と違う）。
+        var lean = Vector3.Zero; // 上半身は骨盤に対して真上（走りの体の傾きは骨盤の向きの目標が持ち、上半身は骨盤に付いて傾く）
+        var ask = Vector3.Zero;
+        var hipStrategy = !_bounding && command.ForceLean is null && support.Length > 0 && vertical > 1e-3f;
+        // 頼むのは止める点がある間（立つ・押しを耐える・捕捉の一歩）だけ: 歩く片足の間は捕捉点が次の足へ向かって支えの外にあるのが普通で、そこで頼むと
+        // 上半身が毎歩振れて歩きが崩れた（測り: 歩行が 2 歩で中断）。
+        // 捕捉の一歩の最中は、支えに着地点を足した凸包で見る（一歩で届かない分だけを頼む）: 支えだけで見ると、一歩で受け止める分まで上半身で受け、上半身が
+        // 27° 斜めに倒れたまま着地し、戻す反動で止まった後に跳び直して倒れた（測り: 前へ 0.3 m/s の押し）。採らなかった見方（押しの掃き、計画 §10）: 着地の足の
+        // 形を足した凸包は 39/80（後ろへ 1.0 m/s を耐えられない）、着地の時刻の捕捉点の予測 ξ_T = CMP + (ξ − CMP) e^{ωT} が着地の足の外へ出る分は 33/80
+        // （着地点を捕捉点へ合わせ直す一歩の中で、予測が大きく外へ出て頼みすぎる）、一歩の間は頼まないは 38/80。
+        if (hipStrategy && _tuning.HipStrategyShare > 0f && command.Hold is not null)
+        {
+            var reachable = command.Plan is { } stepPlan && !supporting[stepPlan.SwingLeg]
+                ? SoleGeometry.ConvexHull([.. support, Flat(stepPlan.Landing)])
+                : support;
+
+            // 捕捉点を支えの縁へ戻す CMP（ξ + k/ω (ξ − 支えの最も近い点)、水平の力は床の摩擦の内 |x − CMP| ≤ μ h まで）のうち、いまの CMP より外の分。
+            var outside = xi - SoleGeometry.NearestInside(xi, reachable);
+            if (outside.LengthSquared() > 1e-8f)
+            {
+                var reach = x - (xi + ((k / omega) * outside));
+                var limit = _tuning.Friction * height;
+                if (reach.Length() > limit)
+                {
+                    reach *= limit / reach.Length();
+                }
+
+                var toward = Vector2.Normalize(outside);
+                var deficit = toward * MathF.Max(0f, Vector2.Dot(x - reach - cmp, toward));
+                ask = new Vector3(deficit.Y * vertical, 0f, -deficit.X * vertical) * _tuning.HipStrategyShare;
+            }
+        }
+
+        var upper = _upper.Run(new UpperBodyRequest(lean, ask), dt);
+        report.UpperAsked = ask;
+        report.Upper = upper;
+
+        // 上半身の角運動量の変化（腰の戦略で引き受けた分・傾きを戻す分）は、床の水平の力で出す: 圧力中心はそのままで、CMP を (−Ṙ_z, Ṙ_x) / F_y ずらす
+        // （腰が骨盤へ返す反作用を床が受け、骨盤は回らない）。圧力中心は足の縁に張り付いていることが多く（押された時）、圧力中心で受けると縁で切られ、
+        // 受けられなかった分で骨盤が後ろへ 45° 回った（測り: 後ろへ 0.3 m/s の押しで上半身を止める間）。重心はこの水平の力で動き、捕捉点の制御が次の歩で受ける。
+        // ずらすのは引き受けた分（Granted）だけ。可動域の中へ戻す分は圧力中心で出す（傾きのモーメントに足す）: 戻す分も CMP で出すと、着地の後に上半身を
+        // 戻す反動で重心が押し返され、余分な一歩が続いた（測り: 後ろへ 0.6 m/s の押しで 3 歩、止まった後に流れて 0/4）。
+        var upperShift = hipStrategy ? new Vector2(-upper.Granted.Z, upper.Granted.X) / vertical : Vector2.Zero;
+        cmp += upperShift;
+
         var horizontal = vertical * (x - cmp) / height;
 
         var force = new Vector3(horizontal.X, vertical, horizontal.Y);
@@ -452,8 +508,7 @@ public sealed class WalkerSupport
         }
 
         var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(pelvis.Orientation), target));
-        var wa = 2f * MathF.PI * _tuning.AttitudeHz;
-        var moment = WorldInertia(_body.Pelvis, pelvis.Orientation, (wa * wa * error) - (2f * _tuning.AttitudeDamping * wa * pelvis.AngularVelocity));
+        var moment = PelvisAttitude(pelvis, error);
         if (_bounding)
         {
             // 体全体の角運動量 H を 0 へ戻す（傾きの 2 軸）: −H / τ。骨盤の傾きの PD は骨盤だけを見るので、脚を伸ばす間に床の力の線が重心から外れて
@@ -464,18 +519,22 @@ public sealed class WalkerSupport
         }
 
         moment += swingHipTorque; // 遊脚の股が骨盤を逆へ回す分を、床から打ち消す
+        if (hipStrategy)
+        {
+            moment += upper.MomentumRate; // 腰が骨盤を逆へ回す分（上半身を回す分。重さを支える分は脚の静力学が受ける）を、床から打ち消す（CMP のずれと合わせて圧力中心は動かない）
+        }
 
         // 傾きのモーメントは圧力中心のずれ δ（CMP から）で出す: M_x = −δz F_y、M_z = δx F_y。捕捉点の誤差は次の着地で受ける（歩行の一歩は着地点を
         // 捕捉点から決める）。ただし捕捉の一歩（止める点がある片足の支え）の間だけは、圧力中心を CMP のまま（捕捉点を止めるのに使い切る）にし、傾きは
         // 支持の股から骨盤へ掛ける（下の lost）: 押された体は捕捉点の離れ方がそのまま届くかどうかを決める（測り: 片足の間も傾きを圧力中心で出すと、
         // 前・後ろへ 0.6 m/s の押しで着地が捕捉点に届かず倒れた）。歩行の片足の間に傾きを圧力中心で出さないと、遊脚の反動を受けられず骨盤が後ろへ 20° 傾き、
         // 止まった所からの歩き出しで後ろへ倒れた。
-        var cop = cmp;
+        var cop = cmp - upperShift; // 上半身の分は圧力中心を動かさない（下で傾きのモーメントに足した Ṙ が打ち消すか、捕捉の一歩では出した分として lost から引かれる）
         var single = (supporting[0] ? 1 : 0) + (supporting[1] ? 1 : 0) == 1;
         var capturing = single && command.Hold is not null;
         if (vertical > 1e-3f && !capturing)
         {
-            cop += new Vector2(moment.Z / vertical, -moment.X / vertical);
+            cop += new Vector2(moment.Z / vertical, -moment.X / vertical) + upperShift;
         }
 
         if (support.Length > 0)
@@ -503,6 +562,11 @@ public sealed class WalkerSupport
             lost *= 1f - used;
         }
 
+        // 床が受けられない傾きのモーメント（lost）を支持の股から掛けるのは、捕捉の一歩と、歩く両脚支持（止める点なし、跳ぶ・走るの着地と踏み切りは除く: そこでは lost を床の水平の力で先に使う BoundTiltByForce）の間（歩行の片足の間は掛けない:
+        // UnheldHipShare の説明。足運びの両脚支持（止める点あり）で掛けると、送り足の荷重の移しが崩れて送り足が半分も進まなかった）。
+        // 両脚支持で掛けないと、止まった所からの歩き出しの 1 歩目の着地の後、圧力中心が両足の後ろの縁に張り付いて捕捉点を止めるのに使い切られ、骨盤と上半身が
+        // 後ろへ 36° 傾いた（測り: 止め / 再開の 2 回目。上半身を質点に分けた体）。
+
         // ---- (3) 足ごとへ配る ----
         UpdateCaps(command, report, dt);
         var share = Split(supporting, cop, report, out var copPerFoot);
@@ -521,7 +585,7 @@ public sealed class WalkerSupport
             report.FootForce[leg] = f;
             report.FootCop[leg] = copPerFoot[leg];
             var yaw = moment.Y * share[leg];
-            StanceLeg(leg, f, point, yaw, -lost * share[leg], capturing ? _tuning.UnheldHipShare : 0f, command.Heading, dt, ref saturated);
+            StanceLeg(leg, f, point, yaw, -lost * share[leg], capturing || (!single && command.Hold is null && !_bounding) ? _tuning.UnheldHipShare : 0f, command.Heading, dt, ref saturated);
         }
 
         report.Saturated = saturated;
@@ -1109,6 +1173,53 @@ public sealed class WalkerSupport
         var c = Vector2.Dot(baseForce, baseForce) - (limit * limit);
         return Math.Clamp((-ab + MathF.Sqrt(MathF.Max(0f, (ab * ab) - (a2 * c)))) / a2, 0f, 1f);
     }
+
+    /// <summary>
+    /// 骨盤の向きの PD のモーメント（世界）: 骨盤と上半身の質点を合わせた一体の、重心まわりの慣性 I × (ω² 誤差 − 2ζω ω_一体)。ω_一体 = I⁻¹ × 一体の角運動量。
+    /// 腰の筋のサーボが固ければ、上半身を骨盤に固めていた頃と同じ式（骨盤の剛体 = 骨盤 + 上半身）。骨盤だけの慣性（約 0.05 kg·m²）では弱く、振り出しの反動で骨盤が
+    /// 18° 傾いて倒れた。骨盤の剛体のまわりに上半身の質量 × 距離² を足した慣性に骨盤の角速度で掛けると、一体の重心より 0.25 m 下の骨盤の点のまわりの慣性
+    /// （一体の重心まわりより大きい）で、立つだけで骨盤が揺れ続けて倒れた（測り: 押しの掃き 0〜14/80）。
+    /// </summary>
+    private Vector3 PelvisAttitude(in Aigis.Physics.BodyState pelvis, Vector3 error)
+    {
+        var world = _body.World;
+        var upper = world.GetState(_body.Upper);
+        var mp = world.GetMass(_body.Pelvis);
+        var mu = world.GetMass(_body.Upper);
+        var center = ((pelvis.Position * mp) + (upper.Position * mu)) / (mp + mu);
+        var velocity = ((pelvis.LinearVelocity * mp) + (upper.LinearVelocity * mu)) / (mp + mu);
+        var inertia = WorldTensor(_body.Pelvis, pelvis.Orientation) + WorldTensor(_body.Upper, upper.Orientation)
+            + PointTensor(mp, pelvis.Position - center) + PointTensor(mu, upper.Position - center);
+        var momentum = world.GetAngularMomentum(_body.Pelvis) + world.GetAngularMomentum(_body.Upper)
+            + Vector3.Cross(pelvis.Position - center, (pelvis.LinearVelocity - velocity) * mp)
+            + Vector3.Cross(upper.Position - center, (upper.LinearVelocity - velocity) * mu);
+        var spin = Matrix4x4.Invert(inertia + ZeroW(), out var inverse) ? Vector3.TransformNormal(momentum, inverse) : pelvis.AngularVelocity;
+        var wa = 2f * MathF.PI * _tuning.AttitudeHz;
+        return Vector3.TransformNormal((wa * wa * error) - (2f * _tuning.AttitudeDamping * wa * spin), inertia);
+    }
+
+    /// <summary>剛体 <paramref name="body"/> の自分の重心まわりの慣性（世界の 3×3、Matrix4x4 の左上）。</summary>
+    private Matrix4x4 WorldTensor(int body, Quaternion orientation)
+    {
+        var d = _body.World.GetLocalInertiaDiagonal(body);
+        var r = Matrix4x4.CreateFromQuaternion(orientation);
+        var local = Matrix4x4.CreateScale(d);
+        return Matrix4x4.Transpose(r) * local * r - ZeroW();
+    }
+
+    /// <summary>質点 <paramref name="mass"/> の、<paramref name="d"/> だけ離れた点のまわりの慣性（m (|d|² 1 − d dᵀ)）。</summary>
+    private static Matrix4x4 PointTensor(float mass, Vector3 d)
+    {
+        var dd = Vector3.Dot(d, d);
+        return new Matrix4x4(
+            mass * (dd - (d.X * d.X)), -mass * d.X * d.Y, -mass * d.X * d.Z, 0f,
+            -mass * d.Y * d.X, mass * (dd - (d.Y * d.Y)), -mass * d.Y * d.Z, 0f,
+            -mass * d.Z * d.X, -mass * d.Z * d.Y, mass * (dd - (d.Z * d.Z)), 0f,
+            0f, 0f, 0f, 0f);
+    }
+
+    /// <summary>右下の 1（Matrix4x4 の w の成分）を消す。</summary>
+    private static Matrix4x4 ZeroW() => new(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 1f);
 
     private Vector3 WorldInertia(int body, Quaternion orientation, Vector3 vector)
     {

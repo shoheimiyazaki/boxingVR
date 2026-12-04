@@ -447,8 +447,11 @@ public sealed partial class WalkController
                     // 次の支持足へ荷重を移す。両脚支持（歩行中）は前進を続け、停止からの歩き始めは速さ 0 のまま移す: 両足を着いたまま前進の速さを追うと、
                     // 荷重を移し終える前に重心が前へ出て、圧力中心が足の前の縁に張り付き、左右へ移せなくなる（測り: 1 歩も出ずに 1.2 秒で前へ倒れた）。
                     // 前へ進む勢いは最初の振り出しの間に付ける（前進の速さの指令は振り出しから）。
+                    // 骨盤の高さは両足が届く高さまで（止まった間と同じ）: 前後に広く開いた両足（上半身を質点に分けた体は止める一歩が 0.4 m）で立つ高さを求めると、
+                    // 脚が伸び切って縦の力の指令が体重の 1.3 倍に張り付き、指令した圧力中心が出ず荷重を移せないまま止まった（測り: 止め / 再開の 2 回目が出ない）。
                     var speed = Ramp(State == WalkState.DoubleSupport ? _tuning.WalkSpeed : 0f, dt);
-                    return new SupportCommand(left, right, _heading, speed, null, new StepPlan(NextSwing, landing, _tuning.SwingTime, null));
+                    var startHeight = State == WalkState.Stopped ? ReachableHeight(_pelvisHeight ?? GuardHeight ?? _support.StandHeight) : (float?)null;
+                    return new SupportCommand(left, right, _heading, speed, null, new StepPlan(NextSwing, landing, _tuning.SwingTime, null), startHeight);
                 }
 
                 // 止まる・次の一歩を始められない: 支持足を保持して減速し、両足の間に戻る。止める点は今の捕捉点（支えの中へ寄せた所）から始め、両足の中点へ

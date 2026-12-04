@@ -31,8 +31,10 @@ public sealed class WalkerSim : IDisposable
         // 水平の力で滑った（測り: 前へ 1 m/s の押しの踏み込みの後、前の足が体重を受けたまま 30 cm 前へ滑り 45° 回った。WalkerProbe.BoxFriction）。
         World = new PhysicsWorld(conserveAngularMomentum: body.JointDrive, totalFriction: true);
         World.AddStaticBox(new Vector3(0f, FloorY - 0.5f, 0f), new Vector3(20f, 0.5f, 20f));
-        Body = WalkerBody.Build(World, body, (contact ?? new LocomotionTuning()).FootContactHz, new Vector3(0f, FloorY, 0f), Tuning.StandLegShare);
-        Support = new WalkerSupport(Body, Tuning, FloorY);
+        Body = WalkerBody.Build(World, body, (contact ?? new LocomotionTuning()).FootContactHz, new Vector3(0f, FloorY, 0f), Tuning.StandLegShare,
+            Tuning.UpperRadius, Tuning.UpperSwingLimit, Tuning.UpperServoHz);
+        Upper = new UpperBody(Body, Tuning);
+        Support = new WalkerSupport(Body, Upper, Tuning, FloorY);
         Controller = new WalkController(Body, Support, Tuning);
         Support.Measure(Dt);
     }
@@ -45,6 +47,9 @@ public sealed class WalkerSim : IDisposable
 
     /// <summary>体。</summary>
     public WalkerBody Body { get; }
+
+    /// <summary>上半身の質点の制御（支えの層が毎歩、頼みを渡して呼ぶ）。</summary>
+    public UpperBody Upper { get; }
 
     /// <summary>支えの層。</summary>
     public WalkerSupport Support { get; }

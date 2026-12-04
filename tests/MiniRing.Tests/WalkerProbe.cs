@@ -18,7 +18,7 @@ public sealed class WalkerProbe
     {
         using var sim = new WalkerSim();
         var b = sim.Body;
-        Console.WriteLine($"mass={b.TotalMass:0.00} upper={b.UpperMass:0.00} upperOnPelvis={b.UpperOnPelvis} legLength={b.LegLength:0.000} limits={b.Limits} stand={sim.Support.StandHeight:0.000}");
+        Console.WriteLine($"mass={b.TotalMass:0.00} upper={b.UpperMass:0.00} upperArm={b.UpperArm} legLength={b.LegLength:0.000} limits={b.Limits} stand={sim.Support.StandHeight:0.000}");
         foreach (var id in b.AllBodies)
         {
             Console.WriteLine($"{sim.World.TryGetName(id)} m={sim.World.GetMass(id):0.00} p={sim.World.GetState(id).Position} I={sim.World.GetLocalInertiaDiagonal(id)}");

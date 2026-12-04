@@ -4,7 +4,8 @@
     py -3 tools/walkcard.py media_tmp/walker/walk.walker.json [--out walk.mp4] [--fps 30] [--slow 1]
 
 絵の中身:
-    箱 = 剛体の当たりの箱（骨盤は上半身の質点を含む剛体の箱。質点は ● で描く）。左脚は青、右脚は赤。
+    箱 = 剛体の当たりの箱。左脚は青、右脚は赤。上半身の質点（walker.upper）は小さな箱と、腰の点（骨盤の箱の上の面の中心）から
+    質点への線（茶）で描く（腰の戦略で上半身の重心が骨盤の外へ出るのが見える）。
     × = 接地アンカー、○ = 振り出しの着地点、▲ = 指令の圧力中心（体全体）、◆ = 捕捉点（DCM、上の図）、● = 重心。
     左上の文字 = 時刻・状態・前進の入力・着地の歩数・足ごとの荷重（体重の割合）。左下に撮ったコマンドを焼き込む。
 動画ができたら `py -3 tools/sheet.py <動画> --count 12` で 1 枚にして読む。
@@ -89,8 +90,19 @@ VIEWS = [
 ]
 
 
+def rotate(q, v):
+    x, y, z, w = q
+    tx, ty, tz = 2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])
+    return (v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx)
+
+
+def add(a, b):
+    return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+
+
 def draw(fig, axes, doc, frame, follow):
     bodies = doc["bodies"]
+    upper = next((i for i, b in enumerate(bodies) if b["name"] == "walker.upper"), None)
     for ax, (title, h, v, hn, vn, _) in zip(axes, VIEWS):
         ax.clear()
         ax.set_title(title, fontsize=9)
@@ -115,6 +127,13 @@ def draw(fig, axes, doc, frame, follow):
             pts = [(c[h], c[v]) for c in corners(frame["poses"][i], b["center"], b["half"])]
             poly = Polygon(hull(pts), closed=True, facecolor=color_of(b["name"]), edgecolor="black", lw=0.6, alpha=0.55)
             ax.add_patch(poly)
+        # 上半身の質点: 腰の点から質点への線
+        if upper is not None:
+            pelvis = frame["poses"][0]
+            lumbar = add(pelvis[:3], rotate(pelvis[3:7], (0.0, bodies[0]["half"][1], 0.0)))
+            mass = frame["poses"][upper][:3]
+            ax.plot([lumbar[h], mass[h]], [lumbar[v], mass[v]], "-", color="#8b4513", lw=3)
+            ax.plot(mass[h], mass[v], "o", color="#8b4513", ms=9)
         # 重心
         ax.plot(frame["com"][h], frame["com"][v], "o", color="black", ms=5)
         if v == 1:

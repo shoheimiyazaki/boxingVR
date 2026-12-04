@@ -81,7 +81,10 @@ internal static class WalkerCommand
                 force = new[] { Arr(sim.LastRun!.FootForce[0]), Arr(sim.LastRun!.FootForce[1]) },
                 hip = new[] { Arr(sim.LastRun!.HipTorque[0]), Arr(sim.LastRun!.HipTorque[1]) },
                 ankle = new[] { Arr(sim.LastRun!.AnkleTorque[0]), Arr(sim.LastRun!.AnkleTorque[1]) },
+                upper = new { torque = Arr(sim.LastRun!.Upper.Torque), rate = Arr(sim.LastRun!.Upper.MomentumRate), granted = Arr(sim.LastRun!.Upper.Granted), asked = Arr(sim.LastRun!.UpperAsked) },
                 speed = f.ForwardSpeedCommand,
+                height = sim.LastCommand.PelvisHeight,
+                lift = sim.LastCommand.LiftAcceleration,
                 landing = sim.Controller.State == WalkState.Swing ? Arr(sim.Controller.Landing) : null,
             });
         });
@@ -91,6 +94,7 @@ internal static class WalkerCommand
         File.WriteAllText(path, JsonSerializer.Serialize(document));
         var last = sim.Frames[^1];
         Console.WriteLine($"{scene}: {seconds:0.0} 秒、着地 {sim.Controller.Steps} 歩、終わりの状態 {sim.Controller.State}、重心 ({last.Com.X:0.000}, {last.Com.Y:0.000}, {last.Com.Z:0.000})");
+        Console.WriteLine($"  体: 全質量 {body.TotalMass:0.0} kg、骨盤 {world.GetMass(body.Pelvis):0.0} kg、上半身の質点 {body.UpperMass:0.0} kg（腰から {body.UpperArm:0.000} m、腰のまわりの慣性 {sim.Upper.PivotInertia:0.00} kg·m²、腰のトルクの上限 {body.UpperTorque:0} N·m）");
         Console.WriteLine($"  止まった {Stops(sim.Frames)} 回、同じ足を続けて振り出した {Repeats(sim.Frames)} 回、振り出しの間の支えの足のずれの最大 {WorstStanceSlip(sim.Frames):0.000} m");
         foreach (var e in sim.Frames.Where(f => f.Event is not null))
         {

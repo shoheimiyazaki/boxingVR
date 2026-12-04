@@ -24,7 +24,9 @@ public readonly record struct WalkerTorqueLimits(float Hip, float Knee, float An
 /// <summary>
 /// 下半身だけを作り込んだ簡略の二足の体（ユーザーの指示 2026-12-04）。脚（腿・すね・かかと・つま先）は試合のファイターと同じ寸法・質量・関節（股の球関節・膝の蝶番・
 /// 足首の 2 自由度・つま先の蝶番、可動域と減衰のモーターも同じ組み立て <see cref="HumanoidRagdoll.AttachJointAt"/>）・足裏の接触の固さで作る。
-/// 上半身（胸・腹・頭・両腕）は、腕を下ろした立ち姿の重心の位置に置いた<b>質点</b>として骨盤の剛体に固定する（骨盤の剛体の質量・重心・慣性に足し込む。上半身の自分の回りの慣性は 0）。
+/// 上半身（胸・腹・頭・両腕）は、腕を下ろした立ち姿の重心の位置に置いた<b>質点</b>の剛体 <see cref="Upper"/> で、骨盤の上の面の中心（腰の点 <see cref="LumbarOnPelvis"/>）に
+/// 球関節でつなぐ（2026-12-04 の 7 つめの依頼。前は骨盤の剛体に固めていた）。質点は腰の筋のサーボ（骨盤に対する向きを目標へ、上限は胴の筋のトルク）だけで
+/// 腰のまわりに振れ、上半身の重心を骨盤の外へ動かせる。目標は <see cref="UpperBody"/> が動かす。剛体は小さな箱（半辺 <c>upperRadius</c>）だが、自分の重心まわりの慣性は胸・頭・下ろした両腕の箱から合わせた本物の胴の値を持つ（制御は質点として扱う）。
 /// 体は +Z を向いて生成する（右 = −X）。関節は内蔵のサーボを持たず（つま先だけファイターと同じサーボ）、支えの層が関節トルクの入口 <see cref="ApplyJointTorque"/> から駆動する。
 /// </summary>
 public sealed class WalkerBody
@@ -33,7 +35,8 @@ public sealed class WalkerBody
     private readonly Dictionary<int, (Vector3 Center, Vector3 Half)> _boxes;
 
     private WalkerBody(PhysicsWorld world, int pelvis, WalkerLeg[] legs, Vector3 pelvisHalf, Vector3 pelvisBoxCenter, Vector3 heelHalf,
-        WalkerTorqueLimits limits, float upperMass, Vector3 upperOnPelvis, float legLength, float hipWidth, Dictionary<int, (Vector3 Center, Vector3 Half)> boxes)
+        WalkerTorqueLimits limits, int upper, int upperServo, Vector3 lumbarOnPelvis, Vector3 lumbarOnUpper, float upperTorque, float legLength, float hipWidth,
+        Dictionary<int, (Vector3 Center, Vector3 Half)> boxes)
     {
         _boxes = boxes;
         LegLength = legLength;
@@ -45,16 +48,20 @@ public sealed class WalkerBody
         PelvisBoxCenter = pelvisBoxCenter;
         HeelHalf = heelHalf;
         Limits = limits;
-        UpperMass = upperMass;
-        UpperOnPelvis = upperOnPelvis;
-        _all = [pelvis, .. legs.SelectMany(l => new[] { l.Thigh, l.Shin, l.Heel, l.Toe })];
+        Upper = upper;
+        UpperServo = upperServo;
+        UpperMass = world.GetMass(upper);
+        LumbarOnPelvis = lumbarOnPelvis;
+        LumbarOnUpper = lumbarOnUpper;
+        UpperTorque = upperTorque;
+        _all = [pelvis, .. legs.SelectMany(l => new[] { l.Thigh, l.Shin, l.Heel, l.Toe }), upper];
         TotalMass = _all.Sum(world.GetMass);
     }
 
     /// <summary>物理の世界。</summary>
     public PhysicsWorld World { get; }
 
-    /// <summary>骨盤（上半身の質点を含む剛体。原点 = 骨盤と質点を合わせた重心）。</summary>
+    /// <summary>骨盤（骨盤の箱だけの剛体。原点 = 箱の中心）。</summary>
     public int Pelvis { get; }
 
     /// <summary>左（0）・右（1）の脚。</summary>
@@ -63,7 +70,7 @@ public sealed class WalkerBody
     /// <summary>骨盤の箱の半分の寸法。</summary>
     public Vector3 PelvisHalf { get; }
 
-    /// <summary>骨盤の箱の中心（骨盤の剛体のローカル。原点が上の質点の側へ寄ったぶん下にある）。</summary>
+    /// <summary>骨盤の箱の中心（骨盤の剛体のローカル。上半身を分けたので原点と同じ 0）。</summary>
     public Vector3 PelvisBoxCenter { get; }
 
     /// <summary>かかと側の足の箱の半分の寸法。</summary>
@@ -72,11 +79,26 @@ public sealed class WalkerBody
     /// <summary>関節トルクの上限。</summary>
     public WalkerTorqueLimits Limits { get; }
 
+    /// <summary>上半身の質点の剛体（胸・腹・頭・下ろした両腕の質量を、その重心の 1 点に集めたもの）。</summary>
+    public int Upper { get; }
+
+    /// <summary>腰の筋のサーボ（骨盤に対する上半身の向きを目標へ: <see cref="UpperBody"/> が目標を動かす）。</summary>
+    public int UpperServo { get; }
+
     /// <summary>上半身の質点の質量 [kg]。</summary>
     public float UpperMass { get; }
 
-    /// <summary>上半身の質点の位置（骨盤の剛体のローカル）。</summary>
-    public Vector3 UpperOnPelvis { get; }
+    /// <summary>腰の点（骨盤と上半身の球関節。骨盤の剛体のローカル: 骨盤の箱の上の面の中心）。</summary>
+    public Vector3 LumbarOnPelvis { get; }
+
+    /// <summary>腰の点（上半身の質点の剛体のローカル: 質点から真下へ腰までの長さ）。</summary>
+    public Vector3 LumbarOnUpper { get; }
+
+    /// <summary>腰（上半身を骨盤のまわりに振る筋）のトルクの上限 [N·m]（ファイターの胴の筋の上限 × <see cref="FighterTuning.TorqueScale"/>）。</summary>
+    public float UpperTorque { get; }
+
+    /// <summary>腰から上半身の質点までの長さ [m]。</summary>
+    public float UpperArm => LumbarOnUpper.Length();
 
     /// <summary>体の全質量 [kg]。</summary>
     public float TotalMass { get; }
@@ -87,7 +109,7 @@ public sealed class WalkerBody
     /// <summary>剛体 <paramref name="body"/> の当たりの箱（剛体ローカルの中心と半分の寸法。記録・絵の道具用）。</summary>
     public (Vector3 Center, Vector3 Half) BoxOf(int body) => _boxes[body];
 
-    /// <summary>体の剛体すべて（骨盤・腿・すね・かかと・つま先）。</summary>
+    /// <summary>体の剛体すべて（骨盤・腿・すね・かかと・つま先・上半身の質点）。</summary>
     public IReadOnlyList<int> AllBodies => _all;
 
     /// <summary>
@@ -101,7 +123,11 @@ public sealed class WalkerBody
     /// <param name="footContactHz">足（かかと）の接触のばねの固さ [Hz]（下半身の部品化の計画 F0。つま先はかかとと足裏の固さがそろう値）。</param>
     /// <param name="feetCenter">足裏の中点（床の上の点）。</param>
     /// <param name="legShare">股から足首までの距離の、伸び切った長さに対する割合（(0, 1]。1 ならまっすぐ）。</param>
-    public static WalkerBody Build(PhysicsWorld world, FighterTuning fighter, float footContactHz, Vector3 feetCenter, float legShare = 1f)
+    /// <param name="upperRadius">上半身の質点の剛体の箱の半辺 [m]（当たりと絵の印の大きさだけに効く。慣性は胴の部位から）。</param>
+    /// <param name="upperSwing">腰の球関節の、骨盤の上の軸から上半身が傾ける角の上限 [rad]（関節の止め）。</param>
+    /// <param name="upperServoHz">腰の筋のサーボの固さ [Hz]（骨盤に対する上半身の向きを目標へ。ソルバーが骨盤と上半身を一緒に解く）。</param>
+    public static WalkerBody Build(PhysicsWorld world, FighterTuning fighter, float footContactHz, Vector3 feetCenter, float legShare = 1f,
+        float upperRadius = 0.1f, float upperSwing = 1.2f, float upperServoHz = 30f)
     {
         if (!(legShare > 0f && legShare <= 1f))
         {
@@ -131,20 +157,12 @@ public sealed class WalkerBody
         var upperMass = masses.Chest + masses.Head + (2f * (masses.UpperArm + masses.Forearm));
         var upperY = ((masses.Chest * chestY) + (masses.Head * headY) + (2f * ((masses.UpperArm * upperArmY) + (masses.Forearm * forearmY)))) / upperMass;
 
-        // 骨盤の剛体 = 骨盤の箱 + 上半身の質点。剛体の原点（重心）は合わせた重心へ上がり、箱はその分だけ下にずれる。
-        var pelvisMass = masses.Pelvis + upperMass;
-        var lift = upperMass * upperY / pelvisMass;
-        var boxCenter = new Vector3(0f, -lift, 0f);
-        var upperOnPelvis = new Vector3(0f, upperY - lift, 0f);
-        var p = half.Pelvis;
-
-        // 骨盤の剛体の慣性: 骨盤・胸・頭・下ろした両腕（上腕・前腕）の箱を、骨盤に固めた形で合わせる（各箱の慣性 + 合わせた重心からの平行軸）。
-        // 上半身を重心の近くの 1 点にすると、前後・左右に回る慣性は 0.6 kg·m² しかなく（本物の胴・頭・腕の 1/4）、骨盤の向きの PD の床のモーメントが
-        // 弱く、押された・脚を振った反作用で骨盤が 15〜25° 傾いた（測り: 後ろへ 0.6 m/s の押し、股のトルクは上限の 1/5 のまま）。腕は肩の横に下がる。
+        // 上半身の自分の重心まわりの慣性: 胸・頭・下ろした両腕の箱の慣性 + 上半身の重心からの平行軸。制御（UpperBody）は質点として扱うが、剛体には本物の
+        // 胴の回りにくさを持たせる: 小さな球（半径 0.1 m、0.14 kg·m²）では、走りの空中で遊脚の股のトルクの反作用に骨盤と上半身が 10〜40° 回り、8 歩で倒れた
+        // （球の半径 0.2 m = 0.57 kg·m² から 27 歩走れた）。
         var armX = half.Chest.X + half.UpperArm.Y;
-        (float Mass, Vector3 Center, Vector3 Half)[] parts =
+        (float Mass, Vector3 Center, Vector3 Half)[] upperParts =
         [
-            (masses.Pelvis, Vector3.Zero, p),
             (masses.Chest, new Vector3(0f, chestY, 0f), half.Chest),
             (masses.Head, new Vector3(0f, headY, 0f), half.Head),
             (masses.UpperArm, new Vector3(-armX, upperArmY, 0f), Hanging(half.UpperArm)),
@@ -152,13 +170,17 @@ public sealed class WalkerBody
             (masses.Forearm, new Vector3(-armX, forearmY, 0f), Hanging(half.Forearm)),
             (masses.Forearm, new Vector3(armX, forearmY, 0f), Hanging(half.Forearm)),
         ];
-        var inertia = Vector3.Zero;
-        foreach (var (m, center, h) in parts)
+        var upperInertia = Vector3.Zero;
+        foreach (var (m, center, h) in upperParts)
         {
-            var r = center - new Vector3(0f, lift, 0f); // 合わせた重心（骨盤の箱の中心から lift だけ上）から
+            var r = center - new Vector3(0f, upperY, 0f);
             var own = (m / 3f) * new Vector3((h.Y * h.Y) + (h.Z * h.Z), (h.X * h.X) + (h.Z * h.Z), (h.X * h.X) + (h.Y * h.Y));
-            inertia += own + (m * new Vector3((r.Y * r.Y) + (r.Z * r.Z), (r.X * r.X) + (r.Z * r.Z), (r.X * r.X) + (r.Y * r.Y)));
+            upperInertia += own + (m * new Vector3((r.Y * r.Y) + (r.Z * r.Z), (r.X * r.X) + (r.Z * r.Z), (r.X * r.X) + (r.Y * r.Y)));
         }
+
+        // 骨盤の剛体は骨盤の箱だけ（原点 = 箱の中心）。上半身は質点の剛体に分ける（下の Upper）。
+        var boxCenter = Vector3.Zero;
+        var p = half.Pelvis;
 
         // 脚の長さ: 股（骨盤の箱の底の中心。ファイターの脚はここを軸に回る）から足裏まで。
         var thighHalf = half.Thigh;
@@ -169,9 +191,39 @@ public sealed class WalkerBody
         var origin = pelvisBox - boxCenter;
         var hipX = HumanoidRagdoll.HipPivotOffsetX(half);
         var hipWorld = pelvisBox - new Vector3(0f, p.Y, 0f);
-        var pose = StandPose(fighter, legShare);
-        var pelvis = world.AddDynamicBox(origin + pose.Shift, p, pelvisMass, group, 0);
-        world.ReshapeDynamicBox(pelvis, boxCenter, p, pelvisMass, inertia);
+        // 生成の形: 体全体の重心が足裏の押せる範囲の中心の真上に来るように、股を足裏の中心からずらす量 lead を決める（重心の前後のずれ分だけ戻す。3 回の
+        // 固定点の繰り返しで 0.1 mm 以下）。股を足裏の中心の真上に置くだけだと、曲げた膝・足の前の質量で重心が 2 cm 前にあり、押せる範囲の前の縁まで 1.4 cm しか
+        // 残らず、生成の直後の荷重の立ち上がりの揺れで捕捉点が縁を越えて一歩が出た（測り: 上半身を質点に分けた体で、立つだけの場面が 0.1 秒で踏み出した）。
+        var soleZ = 0f;
+        var lead = 0f;
+        var pose = StandPose(fighter, legShare, lead);
+        for (var iteration = 0; iteration < 3; iteration++)
+        {
+            var com = (masses.Pelvis + upperMass) * (pelvisBox.Z + pose.Shift.Z);
+            for (var leg = 0; leg < 2; leg++)
+            {
+                var thighAt = pelvisBox + new Vector3(0f, -p.Y - thighHalf.Y + overlap, 0f);
+                var shinAt = thighAt + new Vector3(0f, -(thighHalf.Y + shinHalf.Y - overlap), 0f);
+                var heelAt = shinAt + new Vector3(0f, -(shinHalf.Y + heelHalf.Y - overlap), heelHalf.Z - footForward);
+                var kneeAt = shinAt + new Vector3(0f, shinHalf.Y - overlap, 0f);
+                var ankleAt = heelAt + new Vector3(0f, heelHalf.Y - overlap, -(heelHalf.Z - footForward));
+                var kneeP = hipWorld + Vector3.Transform(kneeAt - hipWorld, pose.Thigh);
+                var ankleP = kneeP + Vector3.Transform(ankleAt - kneeAt, pose.Shin);
+                var heelP = ankleP + (heelAt - ankleAt);
+                com += masses.Thigh * (hipWorld + Vector3.Transform(thighAt - hipWorld, pose.Thigh)).Z;
+                com += masses.Shin * (kneeP + Vector3.Transform(shinAt - kneeAt, pose.Shin)).Z;
+                com += masses.Foot * heelP.Z;
+                com += fighter.ToeMass * (heelP + FootGeometry.ToeCenterOnHeel(heelHalf)).Z;
+                com += (masses.Thigh + masses.Shin + masses.Foot + fighter.ToeMass) * pose.Shift.Z;
+                soleZ = ankleAt.Z + pose.Sole; // 足裏の押せる範囲の中心（足は形によらず同じ所に着く）
+            }
+
+            var total = masses.Pelvis + upperMass + (2f * (masses.Thigh + masses.Shin + masses.Foot + fighter.ToeMass));
+            lead -= (com / total) - soleZ;
+            pose = StandPose(fighter, legShare, lead);
+        }
+
+        var pelvis = world.AddDynamicBox(origin + pose.Shift, p, masses.Pelvis, group, 0);
         world.SetName(pelvis, "walker.pelvis");
 
         var right = -Vector3.UnitX; // +Z を向く体の右（前 × 上）
@@ -243,6 +295,24 @@ public sealed class WalkerBody
             legLength = Vector3.Distance(hipWorld, ankleWorld);
         }
 
+        // 上半身の質点: 骨盤の箱の中心から upperY 上（腕を下ろした立ち姿の上半身の重心）。腰の点（骨盤の箱の上の面の中心）に球関節でつなぎ、関節の止めは
+        // 骨盤の上の軸からの傾きの円錐（ねじれは腰のトルクが骨盤の向きにそろえる）。関節の位置の拘束の固さは脚の関節と同じ。
+        var lumbarWorld = pelvisBox + new Vector3(0f, p.Y, 0f) + pose.Shift;
+        var upperWorld = pelvisBox + new Vector3(0f, upperY, 0f) + pose.Shift;
+        var upperHalf = new Vector3(upperRadius);
+        var upper = world.AddDynamicBox(upperWorld, upperHalf, upperMass, group, 9);
+        world.ReshapeDynamicBox(upper, Vector3.Zero, upperHalf, upperMass, upperInertia);
+        world.SetName(upper, "walker.upper");
+        var lumbarOnPelvis = new Vector3(0f, p.Y, 0f);
+        var lumbarOnUpper = lumbarWorld - upperWorld;
+        var spineHz = fighter.LegJointHz > 0f ? fighter.LegJointHz : HumanoidRagdoll.DefaultHingeHz;
+        world.AddBallSocket(pelvis, upper, lumbarOnPelvis, lumbarOnUpper, frequency: spineHz);
+        world.AddSwingLimit(pelvis, upper, Vector3.UnitY, Vector3.UnitY, upperSwing, frequency: spineHz);
+        var trunk = fighter.TrunkRotatorTorque * torqueScale;
+        var upperServo = world.AddAngularServo(pelvis, upper, Quaternion.Identity, upperServoHz, 1f, maxSpeed: 100f, baseSpeed: 0f, maxForce: trunk);
+        bodies.Add(upper);
+        boxes[upper] = (Vector3.Zero, upperHalf);
+
         // 自分の体どうしはぶつけない（ファイターの既定と同じ）。
         for (var i = 0; i < bodies.Count; i++)
         {
@@ -254,18 +324,19 @@ public sealed class WalkerBody
 
         var ankle = fighter.AnkleMaxTorque * torqueScale;
         var limits = new WalkerTorqueLimits(fighter.HipMaxTorque * torqueScale, fighter.KneeMaxTorque * torqueScale, ankle, fighter.AnkleRollTorqueRatio * ankle);
-        return new WalkerBody(world, pelvis, legs, p, boxCenter, heelHalf, limits, upperMass, upperOnPelvis, legLength, 2f * hipX, boxes);
+        return new WalkerBody(world, pelvis, legs, p, boxCenter, heelHalf, limits, upper, upperServo, lumbarOnPelvis, lumbarOnUpper, trunk, legLength, 2f * hipX, boxes);
     }
 
     /// <summary>生成の立ち姿: 腿・すねの向き（世界）と、まっすぐの形から全体を動かす量。</summary>
-    private readonly record struct LegPose(Quaternion Thigh, Quaternion Shin, Vector3 Shift);
+    /// <summary>生成の脚の形: 腿・すねの回り、全体のずらし、足首から足裏の押せる範囲の中心までの前後 [m]。</summary>
+    private readonly record struct LegPose(Quaternion Thigh, Quaternion Shin, Vector3 Shift, float Sole);
 
     /// <summary>
     /// 股から足首までの距離を伸び切った長さの <paramref name="legShare"/> にし、足首を股の真下から足裏の中心の前後のずれ δ だけ後ろへ置く、矢状面の膝の曲げ。
     /// 腿（股 → 膝の長さ a）・すね（膝 → 足首の長さ b）・股 → 足首（矢状面の長さ D）の三角形から、膝の角 κ（cos κ = (D² − a² − b²)/(2ab)）と、腿が股 → 足首の線から前へ開く角
     /// α（sin α = b sin κ / D）を出す。股 → 足首の線は後ろへ φ = atan(δ / 高さ) 傾くので、腿は鉛直から前へ α − φ、すねは後ろへ κ − α + φ。
     /// </summary>
-    private static LegPose StandPose(FighterTuning fighter, float legShare)
+    private static LegPose StandPose(FighterTuning fighter, float legShare, float lead)
     {
         var half = fighter.HalfExtents;
         var overlap = fighter.JointOverlap;
@@ -287,8 +358,8 @@ public sealed class WalkerBody
             press[i] = sole[PressCorners[i]].Position;
         }
 
-        var delta = Average(press).Z;
-        delta = Math.Clamp(delta, 0f, 0.5f * sagittal);
+        var pressCenter = Average(press).Z;
+        var delta = Math.Clamp(pressCenter + lead, 0f, 0.5f * sagittal);
 
         var height = MathF.Sqrt((sagittal * sagittal) - (delta * delta));
         var kappa = MathF.Acos(Math.Clamp(((sagittal * sagittal) - (a * a) - (b * b)) / (2f * a * b), -1f, 1f));
@@ -300,7 +371,7 @@ public sealed class WalkerBody
 
         // 足首をまっすぐの形の位置へ戻す動き: まっすぐの形の足首は股の真下 a + b、曲げた形は股から (下へ height、後ろへ delta)。
         var shift = new Vector3(0f, height - (a + b), delta);
-        return new LegPose(thigh, shin, shift);
+        return new LegPose(thigh, shin, shift, pressCenter);
     }
 
     /// <summary>体の重心（世界）。</summary>

@@ -340,15 +340,20 @@ public sealed partial class WalkController
             _rising = true;
         }
 
-        if (State is WalkState.Swing or WalkState.Stopped)
+        var wz = 2f * MathF.PI * _tuning.HeightHz;
+        var lift = (wz * wz * (height - pelvis.Position.Y)) - (2f * _tuning.HeightDamping * wz * vy);
+        var cap = _tuning.LandingRiseShare * g;
+
+        // 次の一歩（捕捉・歩き出し）からは支えの層の高さの PD へ（跳ぶ相の支えの式を立っている間に残さない）。止まった所では、高さの PD の加速度が切る上限の内へ
+        // 収まってから渡す（続けてつながる）: 受け止めの沈みがゆっくり続いたまま止まると、止まった所で切らない PD へ渡った瞬間に沈んだ 13 cm を 4 g で押し上げ、
+        // 体が浮いて一歩が出た（測り: その場の跳びの着地の 1.1 秒後）。
+        if (State is WalkState.Swing || (State is WalkState.Stopped && MathF.Abs(lift) <= cap))
         {
-            _rising = false; // 次の一歩（捕捉・歩き出し）か止まった所からは支えの層の高さの PD へ（跳ぶ相の支えの式を立っている間に残さない）
+            _rising = false;
             return null;
         }
 
-        var wz = 2f * MathF.PI * _tuning.HeightHz;
-        var lift = (wz * wz * (height - pelvis.Position.Y)) - (2f * _tuning.HeightDamping * wz * vy);
-        return Math.Clamp(lift, -_tuning.LandingRiseShare * g, _tuning.LandingRiseShare * g);
+        return Math.Clamp(lift, -cap, cap);
     }
 
     /// <summary>蹴り出しの間の更新: 沈み込みの切り替え・離地。走る支えで前進の入力が離されたら、蹴らずに捕捉の一歩へ。</summary>
