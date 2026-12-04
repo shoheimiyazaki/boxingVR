@@ -12,7 +12,7 @@ internal readonly record struct HopStep(int Push, float Miss);
 /// 跳ぶ・走る・跳び直す（docs/plans/WALKING_CONTROLLER_PLAN.md §7）: どれも同じ 3 つの段で書く。
 /// <list type="number">
 /// <item>蹴り出し: 支えの脚で、重心を上向きの決まった速さまで押し上げる（縦の加速度 = (v_to² − v²) / 2d、d は離地の高さまでの残り。下向きに動いている間は
-/// v² / 2d で決まった深さに止めてから押す）。体を上げるのは床の力だけ（支えの層が脚の静力学で関節トルクにする）。</item>
+/// v² / 2d で決まった深さに止める加速度と、下限から離地の高さまでで離地の速さになる加速度の大きい方）。体を上げるのは床の力だけ（支えの層が脚の静力学で関節トルクにする）。</item>
 /// <item>空中: 支えが無いので重心は放物線（水平は等速）。両脚を遊脚にし、着地の時刻の重心の位置から決めた着地点へ足を運ぶ（足は着地の時の脚の長さに保ち、
 /// 体が下りるにつれて床へ着く）。</item>
 /// <item>着地: 着いた足から支えに戻し、下向きの速さを決まった深さで止める。</item>
@@ -27,7 +27,7 @@ public sealed partial class WalkController
         /// <summary>その場で跳び上がり、同じ足の形で両足で着く。</summary>
         Jump,
 
-        /// <summary>走る: 片足で蹴り、反対の足で着く（Raibert の足の置き方で速さを追う）。</summary>
+        /// <summary>走る: 片足で蹴り、反対の足で着く（体の傾きで速さを追う: <see cref="RunLean"/>）。</summary>
         Run,
 
         /// <summary>押されて跳び直す: 荷重の乗った足で蹴り、空中で両足を捕捉点へ運んで両足で着く。</summary>
@@ -40,6 +40,9 @@ public sealed partial class WalkController
     /// <summary>蹴り出しの離地の上向きの速さ [m/s]。0 = 蹴り出していない。</summary>
     private float _takeoffSpeed;
     private float _takeoffHeight;
+
+    /// <summary>蹴る脚がこの長さ（股から足首）まで伸びたら、骨盤が離地の高さに届かなくても離地する [m]。null = 骨盤の高さだけで決める。</summary>
+    private float? _takeoffExtension;
     private float _lowHeight;
     private float _crouchTurn;
     private bool _crouch;
@@ -61,6 +64,18 @@ public sealed partial class WalkController
 
     /// <summary>離地の時の足の床からの高さ（空中で着地の直前まで保つ隙間の下限）。</summary>
     private readonly float[] _takeoffClearance = new float[2];
+
+    /// <summary>走りで、脚を振り戻し始めた時刻（その脚の離地。走り出しの最初の一歩は蹴り出しの始め）。</summary>
+    private readonly float[] _recoveryStart = new float[2];
+
+    /// <summary>振り戻しの始めの、股から足への水平のずれ。</summary>
+    private readonly Vector2[] _recoveryFrom = new Vector2[2];
+
+    /// <summary>振り戻しの始めの、足の床からの高さ [m]。</summary>
+    private readonly float[] _recoveryHeight = new float[2];
+
+    /// <summary>振り戻しの始めの骨盤の高さ [m]（体が上がった分だけ足も上げ、脚を伸ばして床を押し続けない）。</summary>
+    private readonly float[] _recoveryPelvis = new float[2];
 
     /// <summary>蹴り出しの間に捕捉点を止める点（走りは null: 速さを追う）。</summary>
     private Vector2? _thrustHold;
@@ -89,8 +104,9 @@ public sealed partial class WalkController
     }
 
     /// <summary>蹴り出しを始める。<paramref name="pushLeft"/>・<paramref name="pushRight"/> は蹴る脚、<paramref name="low"/> は沈める下限、<paramref name="crouch"/> は反動の沈み込みから始めるか。</summary>
-    private void BeginThrust(Bound bound, bool pushLeft, bool pushRight, float speed, float low, float takeoff, bool crouch)
+    private void BeginThrust(Bound bound, bool pushLeft, bool pushRight, float speed, float low, float takeoff, bool crouch, float? extension = null)
     {
+        _takeoffExtension = extension;
         _bound = bound;
         _push[0] = pushLeft;
         _push[1] = pushRight;
@@ -261,8 +277,10 @@ public sealed partial class WalkController
         _footworkStep = false;
         var y = _body.World.GetState(_body.Pelvis).Position.Y;
         var push = 1 - NextSwing;
+        _stanceTime = 0f; // 支えの時間は走りの中の歩から測り直す（前の走り・跳び直しの支えの時間を持ち越さない。最初の歩は既定の RunStanceTime）
         var top = PelvisAtLegShare(_tuning.RunLegShare);
-        BeginThrust(Bound.Run, push == 0, push == 1, RunTakeoffSpeed, MathF.Min(y, top) - _tuning.HopDepth, top, crouch: true);
+        BeginThrust(Bound.Run, push == 0, push == 1, RunTakeoffSpeed, MathF.Min(y, top) - _tuning.HopDepth, top, crouch: true, _tuning.RunLegShare * _body.LegLength);
+        StartRecovery(NextSwing);
         _event = "走り出す";
     }
 
@@ -270,7 +288,8 @@ public sealed partial class WalkController
     private float RunTakeoffSpeed => 0.5f * MathF.Abs(_body.World.Gravity.Y) * _tuning.RunFlightTime;
 
     /// <summary>
-    /// 蹴り出しの縦の加速度: 下向きに動いている間は <see cref="_lowHeight"/> で止まる v² / 2d、上向きなら離地の高さで離地の速さになる (v_to² − v²) / 2d。
+    /// 蹴り出しの縦の加速度: 下向きに動いている間は <see cref="_lowHeight"/> で止まる v² / 2d と、下限から離地の高さまでで離地の速さになる v_to² / 2Δ の大きい方、
+    /// 上向きなら離地の高さで離地の速さになる (v_to² − v²) / 2d。
     /// 反動の沈み込みの前半は下へ落とす。
     /// </summary>
     private float ThrustLift(float y, float vy)
@@ -283,9 +302,13 @@ public sealed partial class WalkController
 
         // 押し上げ: 離地の高さで離地の速さになる一定の加速度。下向きに動いている間は、下限で止まる加速度と、止まった所から押し上げる加速度の大きい方
         // （止めるだけだと、下限の近くで止める加速度が 0 へ縮み、ゆっくり沈み続けて押し上げに移らなかった: 測り: 3 cm/s で 0.8 秒沈み続けた）。
+        // 下向きに動いている間の押し上げは、下限から離地の高さまでで離地の速さになる加速度（今の高さからの (v_to² + v²) / 2Δ にすると、離地の高さで着く走りの一歩
+        // では Δ ≈ 0 で最大の押しになり、沈まずに 0.03 秒で蹴り終えた: 測り: 1 秒に 8 歩の小刻みな走りで、蹴る間の上下が 1.4 cm。等加速度の (v_to² − v²) / 2Δ は、
+        // 走りの速さが指令から 1〜2 割ずれ、1.4 m/s 以上の走り出しで倒れた）。跳ぶ・跳び直すも同じ式: 前の (v_to² + v²) / 2Δ と比べて、その場の跳びの頂点の重心
+        // 1.016 → 1.010 m・沈みの底 0.837 → 0.831 m、押しの総当たり（§7.1）の止まった本数 40 → 41/80。
         var push = ((_takeoffSpeed * _takeoffSpeed) - (vy * MathF.Abs(vy))) / (2f * MathF.Max(_takeoffHeight - y, _tuning.ThrustMinDepth));
         var a = vy < 0f
-            ? MathF.Max(vy * vy / (2f * MathF.Max(y - _lowHeight, _tuning.ThrustMinDepth)), push)
+            ? MathF.Max(vy * vy / (2f * MathF.Max(y - _lowHeight, _tuning.ThrustMinDepth)), _takeoffSpeed * _takeoffSpeed / (2f * MathF.Max(_takeoffHeight - _lowHeight, _tuning.ThrustMinDepth)))
             : push;
         return Math.Clamp(a, -g, _tuning.MaxThrust * g);
     }
@@ -339,28 +362,35 @@ public sealed partial class WalkController
             _crouch = false;
         }
 
-        if (_bound == Bound.Run && !forward && State == WalkState.Swing && vy >= 0f)
+        if (_bound == Bound.Run && !forward && State == WalkState.Swing && vy >= 0f && RunStop(report, NextSwing) is { } stop)
         {
-            // 止める: 蹴らずに、空中の足を捕捉の一歩で着く。
+            // 止める: 蹴らずに、上げている足を捕捉の一歩で着く。
             _takeoffSpeed = 0f;
-            var other = NextSwing;
-            if (Recovery(report, other, _tuning.SwingTime) is { } stop)
-            {
-                StartCapture(stop, other == 0 ? "左で止める" : "右で止める");
-            }
-
+            StartCapture(stop, NextSwing == 0 ? "左で止める" : "右で止める");
             return;
         }
 
         var pushing = false;
+        var extended = false;
+        var com = Horizontal(report.Com);
         for (var leg = 0; leg < 2; leg++)
         {
             pushing |= _push[leg] && !Lost(leg);
+            // 重心が蹴る足を越えた後に脚がその長さまで伸びた: 斜めの脚では骨盤が離地の高さへ届く前に伸び切る（測り: 1.5 m/s の走り出しの 2 歩目で、重心が足より
+            // 30 cm 前へ出ても骨盤が離地の高さに届かず、0.69 秒蹴り続けて脚が伸び切ったまま前へ倒れた）。
+            // 脚が伸びている間だけ（沈む間に、立った長さの脚を「伸び切った」としない）。骨盤が上へ動いている間だけ（速い支えでは重心が前へ出るだけで脚が伸び、
+            // 下向きのまま離地すると空中の時間が 0 で着地点が今の重心になる）。
+            var chain = _body.Chain(leg);
+            var axis = chain.Hip - chain.Ankle;
+            var extending = Vector3.Dot(pelvis.LinearVelocity, axis) > 0f;
+            var travel = Horizontal(report.ComVelocity);
+            var past = Vector2.Dot(com - Horizontal(_anchor[leg]), travel) / MathF.Max(travel.Length(), 1e-3f);
+            extended |= _push[leg] && vy > 0f && extending && _takeoffExtension is { } reach && past > 0f && axis.Length() >= reach;
         }
 
         // 離地: 骨盤が離地の高さに着いた（脚を伸ばし切る前に遊脚へ移し、足を体と一緒に持ち上げる）か、蹴る足が床から離れた。足が離れるまで蹴り続けると、
         // 足首で蹴る（踵を上げる）脚の伸びが無いので、伸び切った脚が足を床に残したまま重力で体が減速し、離れたのは頂点の近くだった（測り: 空中 0.03 秒）。
-        if (!_crouch && vy > 0f && (y >= _takeoffHeight || !pushing))
+        if (!_crouch && ((vy > 0f && (y >= _takeoffHeight || !pushing)) || extended))
         {
             TakeOff(report);
             return;
@@ -394,6 +424,10 @@ public sealed partial class WalkController
             _takeoffReach[leg] = Horizontal(_body.SoleCenter(leg)) - Horizontal(_body.Chain(leg).Hip);
             _takeoffClearance[leg] = MathF.Max(0f, _body.SoleCenter(leg).Y - _support.FloorY);
             _lands[leg] = _bound == Bound.Jump || leg == NextSwing;
+            if (_bound == Bound.Run && _push[leg])
+            {
+                StartRecovery(leg);
+            }
         }
 
         Enter(WalkState.Flight, "跳んだ");
@@ -496,7 +530,7 @@ public sealed partial class WalkController
         var stance = landed[0] ? 0 : 1;
         var other = 1 - stance;
         NextSwing = other;
-        if (_bound == Bound.Run && forward && Running)
+        if (_bound == Bound.Run && Running && (forward || RunStop(_support.Report, other) is null))
         {
             // 次の一歩: 着いた足で沈んで蹴り返す（沈む深さ RunCompression、離地は走る高さ RunLegShare）。離地を着地の高さにすると、着地は離地より低い所で
             // 起きるので、歩ごとに腰が沈んでいった（測り: 5 歩で骨盤が 14 cm 下がり、脚が曲がり切って潰れた）。
@@ -505,7 +539,7 @@ public sealed partial class WalkController
             _liftOffObserved = true;
             Enter(WalkState.Swing, stance == 0 ? "左で着いて蹴る" : "右で着いて蹴る");
             var top = PelvisAtLegShare(_tuning.RunLegShare);
-            BeginThrust(Bound.Run, stance == 0, stance == 1, RunTakeoffSpeed, MathF.Min(pelvisY, top) - _tuning.RunCompression, MathF.Min(pelvisY, top), crouch: false);
+            BeginThrust(Bound.Run, stance == 0, stance == 1, RunTakeoffSpeed, MathF.Min(pelvisY, top) - _tuning.RunCompression, MathF.Min(pelvisY, top), crouch: false, _tuning.RunLegShare * _body.LegLength);
             return;
         }
 
@@ -542,7 +576,7 @@ public sealed partial class WalkController
         // 床からの隙間: 離地の時の足の高さ（少なくとも FlightClearance）を保ち、着地の FlightClearanceTime 前から 0 へ下ろす（着地の時刻に床へ着く）。
         // 骨盤が離地の高さにあるうちに跳び立つ跳び直しでは、隙間が無いと足の目標が床の高さのままで、空中で外へ運ぶ足が床を擦り、その摩擦が体全体の
         // 角運動量を足した（測り: 横へ 1 m/s の跳び直しで、離地から 0.06 秒に前後の軸まわりの角運動量が 7 → 21 kg·m²/s、骨盤が 40° 傾いた。3 cm の
-        // 隙間で 7 → 12）。走りでは、後ろから振り出した足（床から RunTuck 上げてある）を空中の初めに床の近くへ下ろすと、前へ運ぶ間につま先が床に掛かり、
+        // 隙間で 7 → 12）。走りでは、後ろから振り出した足（床から上げてある: 今は振り戻しの経路で RunKneeLift）を空中の初めに床の近くへ下ろすと、前へ運ぶ間につま先が床に掛かり、
         // 足が後ろに残って前へ倒れた（測り: 7 歩目）。
         var fade = Math.Clamp(t / _tuning.FlightClearanceTime, 0f, 1f);
         // 目標の速さ（減衰が追う速さ）: 着地の時刻の重心 x_L は放物線の間は動かないので水平は 0、高さは骨盤が着地の高さより上にある間は骨盤と同じ速さで動く。
@@ -563,7 +597,7 @@ public sealed partial class WalkController
             Vector2 flat;
             if (_bound == Bound.Run)
             {
-                flat = landingCom + RunPlacement(leg, velocity);
+                flat = landingCom + RunPlacement(leg, velocity, report.Com.Y - _support.FloorY - MathF.Max(0f, drop));
             }
             else if (_bound == Bound.Hop)
             {
@@ -597,6 +631,15 @@ public sealed partial class WalkController
             // 着かない脚: 床から上げ、離地の形から、着く脚を振る量の逆へ振る（空中では体全体の角運動量が変わらないので、脚を股に対して振ると、その反動で
             // 骨盤が逆へ回る: 測り: 横へ 1 m/s の跳び直しで、着く右足を外へ、上げた左足を股の真下へ、と両足を同じ向きへ振り、空中で骨盤が 0.2 秒に 43° 回った）。
             // 両脚の慣性は同じなので、逆へ同じだけ振れば打ち消す。交差はさせない（Tuck）。
+            if (_bound == Bound.Run)
+            {
+                // 走り: 蹴り終えた脚は、着地の脚の振りに関わらず振り戻しの経路で前へ（両脚は空中で逆へ振れ、反動は打ち消し合う）。
+                var recovery = RecoveryGoal(leg);
+                _flightTarget[leg] = recovery.Sole;
+                _flightVelocity[leg] = recovery.Velocity;
+                continue;
+            }
+
             var tuck = Tuck(leg, _takeoffReach[leg] - (swing ?? Vector2.Zero));
             _flightTarget[leg] = tuck;
             _flightVelocity[leg] = hipVelocity;
@@ -604,25 +647,49 @@ public sealed partial class WalkController
     }
 
     /// <summary>
-    /// 走る一歩の着地点（着地の時刻の重心から）: Raibert の足の置き方。前後は中立の点 v T_s / 2（支えの間に重心が足の上を対称に渡る）から、速さの誤差
-    /// K (v − v_des) だけ先、左右は脚の側へ間隔の半分と、横の速さの中立の点と帰還（横の速さの目標は 0）。
+    /// 走りを止める捕捉の一歩（足 <paramref name="leg"/> で）: 速さが <see cref="WalkerTuning.RunStopSpeed"/> 以下で、一歩で捕捉点に届く（外れが足の幅の半分以内）なら、
+    /// その一歩。そうでなければ null で、走り続けて
+    /// 速さの指令 0 の傾き（後ろへ倒す）で速さを落とす（入力を離した瞬間に 1.2 m/s のまま捕捉の一歩へ移ると、高く上げた脚を前の捕捉点まで下ろしきれず倒れた）。
     /// </summary>
-    private Vector2 RunPlacement(int leg, Vector2 velocity)
+    private CaptureStep? RunStop(SupportReport report, int leg) =>
+        Horizontal(report.ComVelocity).Length() <= _tuning.RunStopSpeed && Recovery(report, leg, _tuning.SwingTime) is { } stop && stop.Miss <= _body.HeelHalf.X ? stop : null;
+
+    /// <summary>
+    /// 走りの体の傾き [rad]（前が正）: 速さの誤差から望む加速度 a = <see cref="WalkerTuning.RunLeanGain"/> (v_des − v) を決め、それを重心を通る床の力で出す
+    /// 傾き θ = atan(a / g)（±<see cref="WalkerTuning.RunMaxLean"/>）。重心を通る力の線が鉛直から θ 傾くと、水平の力 = 縦の力 × tan θ で、支えの間の縦の力の
+    /// 平均は体重なので、歩をならした加速度が a になる。速さは傾きで決まる: 走り出しは大きく前へ倒れ、速さに着くにつれて起き、止めるときは後ろへ倒れる。
+    /// 一定の速さで傾きが 0 になるのは、空気の抵抗の無い床の上で、速さを保つのに要る水平の力が 0 だから。
+    /// </summary>
+    private float RunLean(SupportReport report, Vector2 direction, float target)
+    {
+        var g = MathF.Abs(_body.World.Gravity.Y);
+        var v = Vector2.Dot(Horizontal(report.ComVelocity), direction);
+        return Math.Clamp(MathF.Atan(_tuning.RunLeanGain * (target - v) / g), -_tuning.RunMaxLean, _tuning.RunMaxLean);
+    }
+
+    /// <summary>
+    /// 走る一歩の着地点（着地の時刻の重心から、<paramref name="height"/> は着地の時刻の重心の床からの高さ）: 支えの間の力の線の傾きの平均が、傾きの指令
+    /// <see cref="RunLean"/> になる所。支えの間に重心は足の上を v T_s 渡るので、足を中立の点 v T_s / 2（力の線の傾きの平均が 0）から h tan θ だけ手前に着くと、
+    /// 平均で θ だけ前へ傾いた力の線で押す（Raibert の足の置き方の帰還 K (v − v_des) と同じ形で、K = h × <see cref="WalkerTuning.RunLeanGain"/> / g）。
+    /// 左右も同じ式で、横の速さの目標は 0。脚の側へ間隔の半分を足す。
+    /// </summary>
+    private Vector2 RunPlacement(int leg, Vector2 velocity, float height)
     {
         var forward = WalkerSupport.Forward(_heading);
         var right = WalkerSupport.Right(_heading);
         var stanceTime = _stanceTime > 0f ? _stanceTime : _tuning.RunStanceTime;
         var vf = Vector2.Dot(velocity, forward);
         var vr = Vector2.Dot(velocity, right);
-        var k = _tuning.RunPlacementGain;
-        var along = (0.5f * vf * stanceTime) + (k * (vf - _speed));
-        var across = (_body.Legs[leg].Side * 0.5f * _tuning.RunStepWidth) + (0.5f * vr * stanceTime) + (k * vr);
+        var report = _support.Report;
+        var along = (0.5f * vf * stanceTime) - (height * MathF.Tan(RunLean(report, forward, _speed)));
+        var across = (_body.Legs[leg].Side * 0.5f * _tuning.RunStepWidth) + (0.5f * vr * stanceTime) - (height * MathF.Tan(RunLean(report, right, 0f)));
         return (forward * along) + (right * across);
     }
 
-    /// <summary>空中の指令: 両脚を遊脚にして着地点へ。床の力は無い（支えの層は遊脚だけを動かす）。</summary>
-    private SupportCommand FlightCommand()
+    /// <summary>空中の指令: 両脚を遊脚にして着地点へ。床の力は無い（支えの層は遊脚だけを動かす）。走りの速さの指令は空中でも入力から取り直す（離した歩から後ろへ傾ける）。</summary>
+    private SupportCommand FlightCommand(bool forward)
     {
+        _speed = _bound == Bound.Run && forward ? _tuning.RunSpeed : 0f;
         var goals = new FootGoal[2];
         for (var leg = 0; leg < 2; leg++)
         {
@@ -631,30 +698,32 @@ public sealed partial class WalkController
 
         // 先に着いた足があれば受け止める（AbsorbLift）。着いていなければ床の力は無い。
         var lift = AbsorbLift(_support.StandHeight) ?? 0f;
-        return new SupportCommand(goals[0], goals[1], _heading, _speed, null, null, null, lift);
+        var lean = _bound == Bound.Run ? RunLean(_support.Report, WalkerSupport.Forward(_heading), _speed) : 0f;
+        return new SupportCommand(goals[0], goals[1], _heading, _speed, null, null, null, lift, Lean: lean);
     }
 
     /// <summary>
     /// 蹴り出しの間の指令: 蹴る脚は支え、蹴らない脚は床から上げる。縦は <see cref="ThrustLift"/>。水平は、走るなら速さを追い（捕捉点の参照を前へ運ぶ）、
     /// その場の跳び上がりなら構えで決めた点（両足の押せる範囲の中央）に捕捉点を止める。
     /// </summary>
-    private SupportCommand ThrustCommand(bool forward, SupportReport report, float dt)
+    private SupportCommand ThrustCommand(bool forward, SupportReport report)
     {
         var pelvis = _body.World.GetState(_body.Pelvis);
         var lift = ThrustLift(pelvis.Position.Y, pelvis.LinearVelocity.Y);
-        // 蹴らない足: 床から上げる。走りでは、支えの間に重心が足の上を渡る距離の半分（v T_s / 2）だけ股より前へ振り出しておく（空中では下ろすだけにする:
-        // 股の真下に残すと、空中の 0.13 秒で前の着地点まで運びきれず、つま先が床に掛かった）。
-        var stanceTime = _stanceTime > 0f ? _stanceTime : _tuning.RunStanceTime;
-        var lead = _bound == Bound.Run ? WalkerSupport.Forward(_heading) * (0.5f * _speed * stanceTime) : Vector2.Zero;
+        // 蹴らない足: 走りでは膝を畳んで前へ振る経路（RecoveryGoal）、跳ぶ・跳び直すでは股の真下で床から上げる。
         var goals = new FootGoal[2];
         for (var leg = 0; leg < 2; leg++)
         {
             goals[leg] = _push[leg]
                 ? new FootGoal(FootRole.Stance, _anchor[leg])
-                : new FootGoal(FootRole.Swing, Tuck(leg, lead));
+                : _bound == Bound.Run
+                    ? RecoveryGoal(leg)
+                    : new FootGoal(FootRole.Swing, Tuck(leg, Vector2.Zero));
         }
 
-        var speed = RampBy(_bound == Bound.Run && forward ? _tuning.RunSpeed : 0f, _tuning.RunAcceleration, dt);
+        // 速さの指令は走るなら走る速さ、跳ぶなら 0（跳ぶ・跳び直すは止める点を追うので使わない）。どれだけ速く着くかは傾きの上限が決める。
+        _speed = _bound == Bound.Run && forward ? _tuning.RunSpeed : 0f;
+        var lean = _bound == Bound.Run ? RunLean(report, WalkerSupport.Forward(_heading), _speed) : 0f;
         // 走りは速さを追い、跳び直しは止める点 = 今の捕捉点（捕捉の一歩と同じ: 圧力中心を捕捉点に最も近い蹴る足の点へ、離れていくのを遅らせる）、
         // その場の跳びは構えで決めた点。
         var hold = _bound switch
@@ -663,14 +732,20 @@ public sealed partial class WalkController
             Bound.Hop => report.Dcm,
             _ => _thrustHold,
         };
-        return new SupportCommand(goals[0], goals[1], _heading, speed, hold, null, null, lift);
+        // 走りは蹴る向き（床の力の線）と体（骨盤）を同じ傾きにそろえる。
+        return _bound == Bound.Run
+            ? new SupportCommand(goals[0], goals[1], _heading, _speed, hold, null, null, lift, Lean: lean, ForceLean: lean)
+            : new SupportCommand(goals[0], goals[1], _heading, _speed, hold, null, null, lift);
     }
 
     /// <summary>
     /// 床から上げておく足の目標: 股の真下（から <paramref name="offset"/>）で床から <see cref="WalkerTuning.RunTuck"/>。もう一方の足から脚の側へ足の幅 + 隙間より内へは寄せない（交差させない:
     /// 横へ押されて体が蹴る足の上へ流れると、股の真下は蹴る足の向こう側になり、上げた足が蹴る足を越えた）。
     /// </summary>
-    private Vector3 Tuck(int leg, Vector2 offset)
+    private Vector3 Tuck(int leg, Vector2 offset) => Tuck(leg, offset, _tuning.RunTuck);
+
+    /// <summary><see cref="Tuck(int, Vector2)"/> の、床からの高さ <paramref name="height"/> [m] を選ぶ形。</summary>
+    private Vector3 Tuck(int leg, Vector2 offset, float height)
     {
         var right = WalkerSupport.Right(_heading);
         var side = _body.Legs[leg].Side;
@@ -683,14 +758,51 @@ public sealed partial class WalkController
             flat += right * ((side * gap) - lateral);
         }
 
-        return new Vector3(flat.X, _support.FloorY + _tuning.RunTuck, flat.Y);
+        return new Vector3(flat.X, _support.FloorY + height, flat.Y);
     }
 
-    /// <summary>速さの指令を、上げ下げとも <paramref name="rate"/> [m/s²] までで <paramref name="target"/> へ。</summary>
-    private float RampBy(float target, float rate, float dt)
+    /// <summary>脚 <paramref name="leg"/> の振り戻しを今から始める（今の足の位置から）。</summary>
+    private void StartRecovery(int leg)
     {
-        var step = rate * dt;
-        _speed = MathF.Abs(target - _speed) <= step ? target : _speed + (MathF.Sign(target - _speed) * step);
-        return _speed;
+        _recoveryStart[leg] = _clock;
+        _recoveryFrom[leg] = Horizontal(_body.SoleCenter(leg)) - Horizontal(_body.Chain(leg).Hip);
+        _recoveryHeight[leg] = MathF.Max(0f, _body.SoleCenter(leg).Y - _support.FloorY);
+        _recoveryPelvis[leg] = _body.World.GetState(_body.Pelvis).Position.Y;
+    }
+
+    /// <summary>
+    /// 走りの脚の振り戻し（蹴り終えた離地から、もう一方の脚の支えの終わりまで）: かかとを先に引き上げ（振り戻しの時間の前半 <see cref="WalkerTuning.RunHeelPhase"/>
+    /// で足を床から <see cref="WalkerTuning.RunKneeLift"/> へ。股の真下より後ろにある足を上げるので膝が深く畳まれ、脚の股まわりの慣性が小さくなる）、
+    /// 続けて足を股の前 <see cref="WalkerTuning.RunKneeReach"/> へ運ぶ（高いまま前へ出すので腿が前へ上がる: 膝を高く振り上げる形）。経路は滑らかな 3 次
+    /// （始めと終わりの速さ 0）で、目標の速さ（遊脚の減衰が追う）は体の速さ + 経路の速さ: 減衰が脚の持つ運動量を止めない（世界に対して 0 にすると、走る体に
+    /// 引かれる脚を後ろへ引き、その反作用で骨盤が後ろへ反った）。着く番の空中で、この高い所から着地点へ下ろす（<see cref="UpdateFlightTargets"/>）。
+    /// </summary>
+    private FootGoal RecoveryGoal(int leg)
+    {
+        var stanceTime = _stanceTime > 0f ? _stanceTime : _tuning.RunStanceTime;
+        var period = _tuning.RunFlightTime + stanceTime;
+        var elapsed = _clock - _recoveryStart[leg];
+        var forward = WalkerSupport.Forward(_heading);
+        var from = _recoveryFrom[leg];
+        var to = from + (forward * (_tuning.RunKneeReach - Vector2.Dot(from, forward)));
+        var (along, alongRate) = SmoothStep(elapsed, period);
+        var (rise, riseRate) = SmoothStep(elapsed, _tuning.RunHeelPhase * period);
+        // 骨盤が振り戻しの始めより上にある間は、その分だけ足も上げる（脚の長さを伸ばさない: 床の高さの目標のままだと、蹴り終えて昇る体に合わせて脚を伸ばし、
+        // 離地の後も 0.025 秒、体重の 2 倍で床を押し続けた）。
+        var pelvisState = _body.World.GetState(_body.Pelvis);
+        var raised = pelvisState.Position.Y - _recoveryPelvis[leg];
+        var height = _recoveryHeight[leg] + ((_tuning.RunKneeLift - _recoveryHeight[leg]) * rise) + MathF.Max(0f, raised);
+        var sole = Tuck(leg, from + ((to - from) * along), height);
+        var pelvis = pelvisState.LinearVelocity;
+        var path = (to - from) * alongRate;
+        var velocity = new Vector3(pelvis.X + path.X, ((_tuning.RunKneeLift - _recoveryHeight[leg]) * riseRate) + (raised > 0f ? pelvis.Y : 0f), pelvis.Z + path.Y);
+        return new FootGoal(FootRole.Swing, sole, velocity);
+    }
+
+    /// <summary>時刻 <paramref name="time"/> の、長さ <paramref name="duration"/> の滑らかな 3 次 u²(3 − 2u)（0 → 1）とその時間の変化。</summary>
+    private static (float Value, float Rate) SmoothStep(float time, float duration)
+    {
+        var u = Math.Clamp(time / MathF.Max(duration, 1e-3f), 0f, 1f);
+        return (u * u * (3f - (2f * u)), u < 1f ? 6f * u * (1f - u) / MathF.Max(duration, 1e-3f) : 0f);
     }
 }

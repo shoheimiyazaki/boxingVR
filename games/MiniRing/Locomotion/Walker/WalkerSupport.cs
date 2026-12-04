@@ -39,8 +39,13 @@ public readonly record struct StepPlan(int SwingLeg, Vector3 Landing, float Swin
 /// （床の縦の力 = 質量 × (g + これ)。床は引けないので 0 より下へは出さない）。
 /// </param>
 /// <param name="HoldVelocity">止める点の動く速さ [m/s]（止める点を経路で動かすときの先送り。null = 止まった点）。</param>
+/// <param name="Lean">骨盤（上半身の質点ごと）の前への傾きの目標 [rad]（向きに沿って前へ倒す向きが正。0 = 直立）。</param>
+/// <param name="ForceLean">
+/// 床の力の線の前への傾き [rad]（水平の前後の力 = 縦の力 × tan、力の線は重心を通す）。null = 前後は速さ（<paramref name="ForwardSpeed"/>）か止める点を追う。
+/// 走りの蹴り出しで、蹴る向きを体の傾きにそろえるのに使う。
+/// </param>
 public readonly record struct SupportCommand(FootGoal Left, FootGoal Right, float Heading, float ForwardSpeed, Vector2? Hold, StepPlan? Plan, float? PelvisHeight = null,
-    float? LiftAcceleration = null, Vector2? HoldVelocity = null)
+    float? LiftAcceleration = null, Vector2? HoldVelocity = null, float Lean = 0f, float? ForceLean = null)
 {
     /// <summary>足 <paramref name="leg"/> の指令。</summary>
     public FootGoal Foot(int leg) => leg == 0 ? Left : Right;
@@ -422,6 +427,17 @@ public sealed class WalkerSupport
             }
         }
 
+        if (command.ForceLean is { } forceLean)
+        {
+            // 力の線の向きを指令で決める（前後だけ。左右は上の捕捉点の式のまま）: 重心の真下から h tan θ 後ろの点を通る力は、水平 = 縦 × tan θ。
+            // 支えの中へ切る（足の外の点は力の線が重心を通らないので、出せる分まで）。
+            cmp += forward * (Vector2.Dot(x, forward) - (height * MathF.Tan(forceLean)) - Vector2.Dot(cmp, forward));
+            if (support.Length > 0)
+            {
+                cmp = SoleGeometry.ClampAlong(cmp, forward, support);
+            }
+        }
+
         var horizontal = vertical * (x - cmp) / height;
 
         var force = new Vector3(horizontal.X, vertical, horizontal.Y);
@@ -429,6 +445,12 @@ public sealed class WalkerSupport
 
         // 骨盤（上半身の質点ごと）の向き: 傾きを戻し、ヨーを向きへ。
         var target = Quaternion.CreateFromAxisAngle(Vector3.UnitY, command.Heading);
+        if (command.Lean != 0f)
+        {
+            // 前へ倒す: 向きの左の軸（上 × 前）まわりに正へ回すと、上の軸が前へ倒れる。
+            target = Quaternion.Concatenate(target, Quaternion.CreateFromAxisAngle(Vector3.Cross(Vector3.UnitY, new Vector3(forward.X, 0f, forward.Y)), command.Lean));
+        }
+
         var error = JointMath.RotationVector(Quaternion.Concatenate(Quaternion.Conjugate(pelvis.Orientation), target));
         var wa = 2f * MathF.PI * _tuning.AttitudeHz;
         var moment = WorldInertia(_body.Pelvis, pelvis.Orientation, (wa * wa * error) - (2f * _tuning.AttitudeDamping * wa * pelvis.AngularVelocity));

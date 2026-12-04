@@ -46,7 +46,12 @@ public readonly record struct WalkFrame(
     float ForwardSpeedCommand,
     float PelvisTilt,
     int Saturated,
-    string? Event);
+    string? Event,
+    float PelvisPitch = 0f,
+    float LeftKnee = 0f,
+    float RightKnee = 0f,
+    float Lean = 0f,
+    Vector3 Force = default);
 
 /// <summary>
 /// 歩行の制御（docs/plans/WALKING_CONTROLLER_PLAN.md）: どの足を・いつ・どこへ運ぶかを決める。物理・体の駆動・足の追従・接触と支持は支えの層（<see cref="WalkerSupport"/>）を使い、
@@ -192,7 +197,25 @@ public sealed partial class WalkController
         var r = _support.Report;
         return new WalkFrame(time, forward, State, NextSwing, _anchor[0], _anchor[1], command.Left.Role, command.Right.Role,
             command.Left.Sole, command.Right.Sole, _body.SoleCenter(0), _body.SoleCenter(1), r.Load[0], r.Load[1], r.Contact[0], r.Contact[1],
-            r.Com, r.ComVelocity, r.Dcm, commanded.CopCommand, command.ForwardSpeed, r.PelvisTilt, commanded.Saturated, _event);
+            r.Com, r.ComVelocity, r.Dcm, commanded.CopCommand, command.ForwardSpeed, r.PelvisTilt, commanded.Saturated, _event,
+            PelvisPitch(), KneeBend(0), KneeBend(1), command.Lean, commanded.Force);
+    }
+
+    /// <summary>骨盤の前への傾き [rad]（向きに沿って前へ倒れているのが正）。</summary>
+    private float PelvisPitch()
+    {
+        var up = Vector3.Transform(Vector3.UnitY, _body.World.GetState(_body.Pelvis).Orientation);
+        var forward = WalkerSupport.Forward(_heading);
+        return MathF.Atan2((up.X * forward.X) + (up.Z * forward.Y), up.Y);
+    }
+
+    /// <summary>脚 <paramref name="leg"/> の膝の曲がり [rad]（腿とすねの長軸のなす角。伸び切りで 0）。</summary>
+    private float KneeBend(int leg)
+    {
+        var l = _body.Legs[leg];
+        var thigh = Vector3.Transform(Vector3.UnitY, _body.World.GetState(l.Thigh).Orientation);
+        var shin = Vector3.Transform(Vector3.UnitY, _body.World.GetState(l.Shin).Orientation);
+        return MathF.Acos(Math.Clamp(Vector3.Dot(thigh, shin), -1f, 1f));
     }
 
     private void UpdateSupported(bool forward, SupportReport report)
@@ -350,12 +373,12 @@ public sealed partial class WalkController
     {
         if (State == WalkState.Flight)
         {
-            return FlightCommand();
+            return FlightCommand(forward);
         }
 
         if (Thrusting)
         {
-            return ThrustCommand(forward, report, dt);
+            return ThrustCommand(forward, report);
         }
 
         var command = WalkCommand(forward, report, dt);

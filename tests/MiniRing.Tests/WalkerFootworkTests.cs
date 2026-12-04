@@ -4,8 +4,8 @@ using MiniRing.Locomotion.Walker;
 namespace MiniRing.Tests;
 
 /// <summary>
-/// 簡略の二足の、ボクシングの足運び（構え・重心の踏みかえのリズム・送り足、<see cref="WalkController.Footwork"/>）と、空中の相のある走り
-/// （docs/plans/WALKING_CONTROLLER_PLAN.md §7）。物理の不変量（足の前後・左右の並び、荷重の入れ替わり、体の進んだ向き、倒れない、両足が床から離れる相）で見て、
+/// 簡略の二足の、ボクシングの足運び（構え・重心の踏みかえのリズム・送り足、<see cref="WalkController.Footwork"/>、docs/plans/WALKING_CONTROLLER_PLAN.md §7）。
+/// 走りは <see cref="WalkerRunTests"/>。物理の不変量（足の前後・左右の並び、荷重の入れ替わり、体の進んだ向き、倒れない）で見て、
 /// 測った値の写しは持たない。体は +Z を向いて立ち、左は +X。
 /// </summary>
 [TestClass]
@@ -155,54 +155,5 @@ public sealed class WalkerFootworkTests
         Assert.IsTrue(landings.Count >= 2, $"{name}への送り足で両足が着かない");
         Assert.IsTrue(landings[1] - at <= 2f, $"{name}への送り足が遅い: {landings[1] - at:0.00} 秒");
         Assert.IsTrue(dcmToStance > sim.Body.HeelHalf.X, $"{name}への送り足で、捕捉点を残す足の上へ移し終えてから上げた（動的でない）: {dcmToStance:0.000} m");
-    }
-
-    /// <summary>
-    /// 走り: 既定の走りで、両足が床から離れる相（Flight の状態で両足の荷重が体重の 1% 未満）が 10 回以上ある。倒れるまでの歩ごとに空中の相が挟まる
-    /// （跳ぶ相の数 ≥ 片足で着いて蹴った数 − 1）。
-    /// </summary>
-    [TestMethod]
-    public void RunHasAFlightPhaseEveryStride()
-    {
-        var (seconds, forward) = WalkerScenes.Get("run");
-        using var sim = new WalkerSim();
-        var weight = sim.Body.Weight;
-        sim.Run(seconds, forward);
-
-        var flights = 0;
-        var stances = 0;
-        var inFlight = false;
-        var airborne = false;
-        var previous = WalkState.Stopped;
-        foreach (var f in sim.Frames)
-        {
-            if (f.State == WalkState.Aborted)
-            {
-                break;
-            }
-
-            if (f.State == WalkState.Flight)
-            {
-                inFlight = true;
-                airborne |= f.LeftLoad < 0.01f * weight && f.RightLoad < 0.01f * weight;
-            }
-            else if (inFlight)
-            {
-                flights += airborne ? 1 : 0;
-                inFlight = false;
-                airborne = false;
-            }
-
-            if (f.State == WalkState.Swing && previous == WalkState.Flight)
-            {
-                stances++;
-            }
-
-            previous = f.State;
-        }
-
-        Console.WriteLine($"空中の相 {flights} 回、空中から片足で着いた {stances} 回、終わりの状態 {sim.Controller.State}");
-        Assert.IsTrue(flights >= 10, $"空中の相が少ない: {flights} 回");
-        Assert.IsTrue(flights >= stances - 1, $"空中の相の無い歩がある: 空中 {flights} 回、着地 {stances} 回");
     }
 }

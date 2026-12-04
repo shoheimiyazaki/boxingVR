@@ -25,7 +25,7 @@ public sealed record WalkerTuning
 
     /// <summary>
     /// 走る速さ [m/s]（<see cref="WalkController.Running"/>）。歩行（<see cref="WalkSpeed"/>）の 4 倍を超え、人の早歩きから走り出しの境（1.2〜2 m/s）の入口。
-    /// 上げ方は <see cref="RunAcceleration"/>。途中（docs/plans/WALKING_CONTROLLER_PLAN.md §7.3）: 1.2 m/s 前後で 8〜10 歩走って倒れる。
+    /// 上げ方・落とし方は体の傾き（<see cref="RunLeanGain"/>）。測り（docs/plans/WALKING_CONTROLLER_PLAN.md §9）: 1.0〜1.7 m/s で走って止まり、2.0 m/s は速さが行き過ぎて倒れる。
     /// </summary>
     public float RunSpeed { get; init; } = 1.2f;
 
@@ -246,10 +246,11 @@ public sealed record WalkerTuning
     public float MaxLiftShare { get; init; }
 
     /// <summary>
-    /// 走るときの離地の股の高さの上限 [脚の長さの割合]（足首から股まで）。立つ高さ（0.92）より下げ、脚に曲げの余裕を残す（着地の衝撃を膝で受ける）。
-    /// 測り（計画 §7.3 の走り）: 0.85 で 6〜8 歩、0.88 で 3〜4 歩、0.92 で 1〜2 歩。
+    /// 走るときの離地の脚の伸び [脚の長さの割合]（股から足首まで。骨盤がこの高さに着くか、重心が足を越えた後に脚がこの長さまで伸びたら離地）。
+    /// 測り（計画 §9、速さ 1.0〜1.7 m/s）: 0.85〜0.94 のどれでも走って止まる。立つ高さ・跳ぶ離地（<see cref="TakeoffLegShare"/>）と同じ 0.92 にした
+    /// （0.85 は支えの膝が平均 67° 曲がる腰の低い走り、0.9 で 60°）。前の走り（沈まずに蹴り終えていた頃）は 0.85 で 6〜8 歩、0.92 で 1〜2 歩だった。
     /// </summary>
-    public float RunLegShare { get; init; } = 0.85f;
+    public float RunLegShare { get; init; } = 0.92f;
 
     // ---- 跳ぶ・走る（蹴り出し → 空中 → 着地、docs/plans/WALKING_CONTROLLER_PLAN.md §7） ----
 
@@ -335,8 +336,12 @@ public sealed record WalkerTuning
     /// <summary>空中の時間の上限 [s]（これを過ぎても着かなければ中断）。</summary>
     public float FlightTimeout { get; init; } = 1f;
 
-    /// <summary>走るときの空中の時間 [s]（離地の上向きの速さ g T / 2）。</summary>
-    public float RunFlightTime { get; init; } = 0.12f;
+    /// <summary>
+    /// 走るときの空中の時間 [s]（離地の上向きの速さ g T / 2）。速く走るほど一歩が長く要る（人の走りも速さとともに空中が延びる）。測り（走り出し → 7 秒走る →
+    /// 止める、速さ 1.0 / 1.2 / 1.4 / 1.5 / 1.7 / 2.0 m/s と脚の伸び 0.8・支えの見積もり 0.25 の変種）: 0.12 は 1.4 m/s 以上が走り出しの 3〜6 秒で倒れた。
+    /// 0.14〜0.16 で 2.0 m/s のほかは全部が走って止まり、0.18 は支えの見積もり 0.25 の変種が止めで倒れた。2.0 m/s はどれも速さが 2.8 m/s まで上がって止めで倒れる。
+    /// </summary>
+    public float RunFlightTime { get; init; } = 0.16f;
 
     /// <summary>走るときの片足の支えで沈める深さ [m]（着地の下向きの速さを止め、同じ深さで蹴り返す）。</summary>
     public float RunCompression { get; init; } = 0.04f;
@@ -344,17 +349,37 @@ public sealed record WalkerTuning
     /// <summary>走る一歩の支えの時間の初めの見積もり [s]（次からは測った支えの時間）。</summary>
     public float RunStanceTime { get; init; } = 0.2f;
 
-    /// <summary>走る一歩の着地点の速さの帰還 [s]（Raibert の足の置き方: 中立の点 v T_s / 2 から K (v − v_des) だけ先へ）。</summary>
-    public float RunPlacementGain { get; init; } = 0.08f;
+    /// <summary>
+    /// 走りの速さの帰還 [1/s]: 望む加速度 = これ × (v_des − v)。体の傾き atan(a / g) にして、蹴る向き・骨盤の傾き・着地点をそろえる
+    /// （<see cref="WalkController"/> の RunLean）。前の Raibert の足の置き方の帰還 0.08 s は、重心の高さ 0.88 m で 0.08 × 9.8 / 0.88 ≈ 0.9 /s に当たる。
+    /// </summary>
+    public float RunLeanGain { get; init; } = 1.5f;
+
+    /// <summary>
+    /// 走りから捕捉の一歩で止まりに移る速さの上限 [m/s]（それまでは速さの指令 0 の傾きで落とす）。捕捉の一歩が受けられる押しの速さ（前へ 1.0、後ろへ 0.6 m/s）の内。
+    /// </summary>
+    public float RunStopSpeed { get; init; } = 0.6f;
+
+    /// <summary>
+    /// 走りの体の傾きの上限 [rad]（走り出し・止めで倒す角の上限、約 17°）。tan 0.3 ≈ 0.31 は足の摩擦の上限 <see cref="Friction"/> 0.5 の内（縦の力が体重を
+    /// 越える支えの山でも滑らない側）。測り（§9 の 6 つの条件）: 0.2・0.3・0.4 で走れる条件・速さは同じ（2.0 m/s の倒れる時刻だけ 3.4・3.2・3.1 秒）。
+    /// </summary>
+    public float RunMaxLean { get; init; } = 0.3f;
 
     /// <summary>走るときの足の左右の間隔 [m]（重心の線から ± これの半分）。</summary>
     public float RunStepWidth { get; init; } = 0.12f;
 
-    /// <summary>走る間、着かない方の脚の足を床から上げる高さ [m]。</summary>
+    /// <summary>跳び直しの間、着かない方の脚の足を床から上げる高さ [m]（走りは振り戻しの経路 <see cref="RunKneeLift"/>）。</summary>
     public float RunTuck { get; init; } = 0.15f;
 
-    /// <summary>走り出し・止めの速さの指令の変え方の上限 [m/s²]。</summary>
-    public float RunAcceleration { get; init; } = 2f;
+    /// <summary>走りの振り戻しで足を上げる高さ [m]（足裏の中心の床からの高さ。かかとを引き上げ、そのまま膝を前へ上げる）。</summary>
+    public float RunKneeLift { get; init; } = 0.22f;
+
+    /// <summary>走りの振り戻しの終わりに足を置く、股より前の距離 [m]（高い所で前へ出し、膝が前へ上がる）。</summary>
+    public float RunKneeReach { get; init; } = 0.1f;
+
+    /// <summary>走りの振り戻しで、足を上げ切るまでの時間の割合（振り戻しの時間 = 空中 + 支え）。前に出すより先に上げ、かかとを尻へ引き寄せる。</summary>
+    public float RunHeelPhase { get; init; } = 0.5f;
 
     /// <summary>ボクシングの構えで前に出す足（0 = 左: オーソドックス、1 = 右: サウスポー）。右利きの構えを既定にした（測りでなく選び）。</summary>
     public int FootworkLead { get; init; }
