@@ -626,4 +626,57 @@ public sealed class SupportPairTests
             Assert.IsLessThan(share, run.MaxStanding, $"{name}: before the fall nothing but the feet carried the weight");
         }
     }
+
+    /// <summary>相手の方へ一定の量の移動の指令を出すだけの入力（構えは <see cref="StandGuard"/>）。</summary>
+    private sealed class Advance(float amount) : IFighterControl
+    {
+        private readonly StandGuard _guard = new();
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            var command = _guard.Read(sense, dt);
+            return command with { MoveWorld = command.FaceDirection * amount };
+        }
+    }
+
+    /// <summary>
+    /// 入力元の移動の指令は、重心の速さの目標（<see cref="LocomotionTuning.CommandVelocityMax"/> × 指令の量）として層に渡り、体は足を運んでそれを追う。
+    /// 量が 0 なら動かず、量が増えるほど速く（連続に）、速さは上限（0.3 m/s）を超えない。位置を書き換えない（倒れず、足が運ぶ）。
+    /// </summary>
+    [TestMethod]
+    public void TheMoveCommandBecomesAVelocityGoal_ProportionalAndCapped()
+    {
+        float Speed(float amount, out bool fell)
+        {
+            var corners = new BoxingCorners("side", _ => new Advance(amount), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 3f } };
+            using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, corners);
+            var start = Vector3.Zero;
+            fell = false;
+            for (var i = 0; i < 240 * 6; i++)
+            {
+                game.Step(default, Dt);
+                if (i == 240 * 2)
+                {
+                    start = game.Cpu.CenterOfMass;
+                }
+
+                fell |= game.Cpu.State != FighterState.Standing || game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f;
+            }
+
+            var moved = game.Cpu.CenterOfMass - start;
+            moved.Y = 0f;
+            return moved.Length() / 4f;
+        }
+
+        var still = Speed(0f, out var fellStill);
+        var half = Speed(0.3f, out var fellHalf);
+        var full = Speed(0.6f, out var fellFull);
+        Console.WriteLine($"倒れた: 0 → {fellStill}, 0.3 → {fellHalf}, 0.6 → {fellFull}"); Console.WriteLine($"平均の速さ [m/s]: 指令 0 → {still:0.000}、0.3 → {half:0.000}、0.6 → {full:0.000}（上限 {FighterTuning.SupportPairFight.Locomotion!.CommandVelocityMax}）");
+        Assert.IsFalse(fellStill || fellHalf || fellFull, "歩く指令でも倒れない");
+        Assert.IsLessThan(0.02f, still, "指令 0 なら動かない");
+        Assert.IsGreaterThan(still + 0.04f, half, "量が増えると速くなる");
+        Assert.IsGreaterThan(half + 0.005f, full, "量が増えると速い（足は 1 歩ずつ出るので、増え方は階段状）");
+        Assert.IsGreaterThan(0.6f * FighterTuning.SupportPairFight.Locomotion!.CommandVelocityMax * 0.6f, full, "速さは指令の量 × 上限に近い");
+        Assert.IsLessThan(0.6f * FighterTuning.SupportPairFight.Locomotion!.CommandVelocityMax * 1.15f, full, "速さは指令の量 × 上限を超えない（追いつく遅れの分だけ）");
+    }
 }

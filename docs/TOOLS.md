@@ -142,3 +142,9 @@ blender --background Galva-Analytic-Target-Study.blend --python-exit-code 1 --py
 稽古では `Windup`、`Contact`、`FollowThrough` を個別の目標として使える。`Sample` は途中の握りの位置と武器の向きを返す。`ToCommand` はその姿勢を利き手と添え手の目標にする。実戦入力には `BladeCutPlayback.TryStart` と `TryRead` を使うと、現在の握りから計画し、計画開始時の座標を毎歩の体フレームへ変換する。
 
 計画では、開始時の肩と腕長から円弧の両端と距離の極値を調べる。必要なら助走と振り抜きを短くする。通過姿勢で速さが最大になる時間配分を目標経路に与える。実測の速度と到達位置は、物理サーボ、姿勢の変化、武器の重さや接触に依存する。
+
+## 対の道（`SupportPairFight`）の足を使う試合（2026-12-04）
+
+- `boutstat [--bodies pair,monolith,pairstay,standard] [--pairs champion:swarmer,champion:champion] [--seeds 1,2,3,4,5,6] [--seconds 60] [--jobs 4] [--set 名前=値] [--out file.md] [--diag dir]`: ボット同士を体ごと・種ごとに回し、打たれずに倒れた数（前 3 秒に当たりが無い転倒）・倒れた数・当たり（頭・胴）・出した拳・動いた距離・倒れた時の様子（時刻・意識・張り・指令・重心の速さ）の表を出す。`--set` は対の道の層の調整値の上書き。環境変数 `BOUT_TRACE=誰(0 赤・1 青):始め:終わり` で、その選手の経過（骨盤の高さ・縁・相手までの距離・重心の速さ・指令・足の位置と荷重・踏み出しの位相）を 0.1 秒ごとに標準エラーへ出す。`--diag dir` は打たれずに倒れた件ごとに倒れる前 3 秒の帳簿つき記録（TSV）と、踏み出し 1 歩ごとの記録（`dir_steps.tsv`）・捕捉誤差などの区間ごとの倒れた割合の表を出す。試合は変えない。60 秒 × 36 試合で約 5 分（4 並び）。結果の読み方と記録: `docs/plans/SUPPORT_PAIR_PLAN.md`「B7 の準備」。
+- `standfoot [--red champion] [--blue swarmer] [--seed 1] [--seconds 30] [--out file.mp4]`: 対の道の体で足を使うボット同士の試合の動画（普通のリング。赤 = 人の側）。
+- 指令の量と向きの掃引: `dotnet test tests/MiniRing.Tests --filter "FullyQualifiedName~SupportPairProbe.CommandSpeedSweep" --logger "console;verbosity=detailed"`（`PAIR_SECONDS` で秒数）。

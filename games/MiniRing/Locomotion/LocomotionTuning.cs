@@ -178,6 +178,14 @@ public sealed record LocomotionTuning
     public bool StepTriggerOnReference { get; init; }
 
     /// <summary>
+    /// 入力元の移動の指令（<see cref="FighterCommand.MoveWorld"/>、水平・長さ 1 以下）を、重心の速さの目標（<see cref="LocomotionGoal.Velocity"/>）へ写すときの、指令の量 1 の速さ [m/s]（0 = 写さない）。
+    /// 速さの目標 = 移動の指令（長さ 1 以下に切った向きと量）× この値。指令が 0 のあいだは目標を変えない（検査台などが <see cref="Fighter.LocomotionGoal"/> に直接入れた目標はそのまま働く。何も入れていなければ止まる）。
+    /// 上限は、層が今歩ける速さ（前後左右へ 0.2〜0.3 m/s: <c>LocomotionGoal.Velocity</c> の歩行の記録）で頭打ちにする値。ボットの移動の量は連続なので、量が半分なら速さも半分。
+    /// 体重の置き場・向きの目標（<see cref="LocomotionGoal.WeightShift"/>・<see cref="LocomotionGoal.Yaw"/>）は <see cref="Fighter.LocomotionGoal"/> のまま。部品を積んだ制御（Components）が読む。
+    /// </summary>
+    public float CommandVelocityMax { get; init; }
+
+    /// <summary>
     /// 立脚の配り（<see cref="StanceSplit"/>）に、脚の関節のトルクの上限を条件として入れる（<see cref="LegLimitRows"/>: 足の点の力が股・膝・足首に作るトルクが
     /// 体の強さ <see cref="Fighter.GetLegTorqueLimits"/> を超えない）。出せない力は初めから配らない。上限を超える分は、配りの最小二乗で減らす（重い重みの行。<see cref="WrenchDistribution"/>）ので、
     /// 足りない分は床の合力が欲しい値に届かず、体が傾く（倒れ始める）という結果になる。

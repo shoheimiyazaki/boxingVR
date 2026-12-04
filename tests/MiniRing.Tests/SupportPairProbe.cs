@@ -1003,4 +1003,147 @@ public sealed class SupportPairProbe
                 $"| {name} | seed {seed} | external force {ghost / Math.Max(1, n):F4} W | hits red {hitCount[0]} blue {hitCount[1]} | min cons/tone red {minCons[0]:F2}/{minTone[0]:F2} blue {minCons[1]:F2}/{minTone[1]:F2} | max head twist red {maxTwist[0]:F1} blue {maxTwist[1]:F1} rad/s (knockout {tuning.ConcussionSpin:F0}) [{maxTwistHit[0]} / {maxTwistHit[1]}] | falls {falls.Count}: {string.Join("; ", falls)} |"));
         }
     }
+
+    private sealed class SideStepProbe(float amount, float angle) : IFighterControl
+    {
+        private readonly StandGuard _guard = new();
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            var c = _guard.Read(sense, dt);
+            var left = Vector3.Cross(Vector3.UnitY, c.FaceDirection);
+            var dir = (left * MathF.Cos(angle)) + (c.FaceDirection * MathF.Sin(angle));
+            return c with { MoveWorld = dir * amount };
+        }
+    }
+
+    /// <summary>移動の指令の量（0.1〜1）を横・前・後ろへ一定に出し続けたときの、倒れるまでの時間と平均の速さ（B7 の準備: 指令→速さの目標の写しの安定域）。PAIR_SECONDS（既定 12）。</summary>
+    [TestMethod]
+    public void CommandSpeedSweep()
+    {
+        var seconds = (int)Env("PAIR_SECONDS", 12f);
+        foreach (var (label, angle) in new[] { ("left", 0f), ("forward", MathF.PI / 2f), ("back", -MathF.PI / 2f) })
+        {
+            foreach (var amount in new[] { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f, 0.6f, 0.8f, 1f })
+            {
+                var results = new List<string>();
+                foreach (var gap in new[] { 1.3f, 3.0f })
+                {
+                    var corners = new BoxingCorners("side", _ => new SideStepProbe(amount, angle), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = gap } };
+                    using var game = new BoxingGame(FighterTuning.SupportPairFight, 1, corners);
+                    var downAt = float.NaN;
+                    var start = Vector3.Zero;
+                    for (var i = 0; i < 240 * seconds && float.IsNaN(downAt); i++)
+                    {
+                        game.Step(default, 1f / 240f);
+                        if (i == 240 * 2)
+                        {
+                            start = game.Cpu.CenterOfMass;
+                        }
+
+                        if (game.Cpu.State != FighterState.Standing || game.Cpu.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                        {
+                            downAt = (i + 1) / 240f;
+                        }
+                    }
+
+                    var moved = game.Cpu.CenterOfMass - start;
+                    moved.Y = 0f;
+                    results.Add(string.Create(CultureInfo.InvariantCulture, $"gap {gap:0.0}: {(float.IsNaN(downAt) ? "stood" : $"DOWN {downAt:0.0}s")} speed {moved.Length() / Math.Max(0.1f, (float.IsNaN(downAt) ? seconds : downAt) - 2f):0.000}"));
+                }
+
+                TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"| {label} | amount {amount:0.0} ({amount * 0.3f:0.00} m/s) | {string.Join(" | ", results)} |"));
+            }
+        }
+    }
+
+    /// <summary>歩いて止まる指令（forward 秒だけ前へ、その後 0）。</summary>
+    private sealed class WalkStopProbe(float amount, float walkSeconds) : IFighterControl
+    {
+        private readonly StandGuard _guard = new();
+        private float _t;
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            _t += dt;
+            var c = _guard.Read(sense, dt);
+            return c with { MoveWorld = _t < walkSeconds ? c.FaceDirection * amount : Vector3.Zero };
+        }
+    }
+
+    /// <summary>
+    /// 遊脚の反作用で胴が前後に振れるのを、指令の無い手（構えのまま）で測る（B5b の前向きの項・胴の姿勢の係数の物差し）。
+    /// 前へ 3 秒歩いて止まる（指令 0.5 = 0.15 m/s）を 10 秒、骨盤・胸の傾き（度）の、歩き始めから 1 秒後以降の振れ（最大 − 最小）と、踏み出しの数・倒れた時刻を出す。
+    /// 変える値: PAIR_TS = 名前=値,名前=値（LocomotionTuning の数値）。
+    /// </summary>
+    [TestMethod]
+    public void TrunkSwingProbe()
+    {
+        var variants = new List<(string Label, FighterTuning Tuning)>();
+        var baseLoc = FighterTuning.SupportPairFight.Locomotion!;
+        foreach (var spec in (Environment.GetEnvironmentVariable("PAIR_TS") ?? "base").Split(';'))
+        {
+            var loc = baseLoc with { };
+            var body = FighterTuning.SupportPairFight with { Locomotion = loc };
+            if (spec != "base")
+            {
+                foreach (var pair in spec.Split(','))
+                {
+                    var kv = pair.Split('=');
+                    var fighter = kv[0].StartsWith("F.", StringComparison.Ordinal);
+                    var name = fighter ? kv[0][2..] : kv[0];
+                    var target = fighter ? (object)body : loc;
+                    var prop = target.GetType().GetProperty(name) ?? throw new ArgumentException(kv[0]);
+                    prop.SetValue(target, Convert.ChangeType(kv[1], prop.PropertyType, CultureInfo.InvariantCulture));
+                }
+            }
+
+            variants.Add((spec, body));
+        }
+
+        foreach (var (label, body) in variants)
+        {
+            var results = new List<string>();
+            foreach (var (name, amount, walk) in new[] { ("fwd0.5/8s", 0.5f, 8f), ("fwd0.33/3s", 0.33f, 3f), ("still", 0f, 0f) })
+            {
+                var corners = new BoxingCorners("ws", _ => new WalkStopProbe(amount, walk), _ => new StandGuard()) with { Ring = RingLayout.BalanceStage with { StartGap = 3f } };
+                using var game = new BoxingGame(body, 1, corners);
+                float chestMin = 999f, chestMax = -999f, pelvMin = 999f, pelvMax = -999f;
+                var steps = 0;
+                var last = StepPhase.Stand;
+                var downAt = float.NaN;
+                for (var i = 0; i < 240 * 10 && float.IsNaN(downAt); i++)
+                {
+                    game.Step(default, 1f / 240f);
+                    var f = game.Cpu;
+                    var phase = f.LocomotionLayer?.Components?.StepPhase ?? StepPhase.Stand;
+                    if (phase == StepPhase.Swing && last != StepPhase.Swing)
+                    {
+                        steps++;
+                    }
+
+                    last = phase;
+                    if (i > 240)
+                    {
+                        float Tilt(int id) => MathF.Acos(Math.Clamp(Vector3.Transform(Vector3.UnitY, f.World.GetState(id).Orientation).Y, -1f, 1f)) * 180f / MathF.PI;
+                        var c = Tilt(f.Parts.Chest);
+                        var pv = Tilt(f.Parts.Pelvis);
+                        chestMin = MathF.Min(chestMin, c);
+                        chestMax = MathF.Max(chestMax, c);
+                        pelvMin = MathF.Min(pelvMin, pv);
+                        pelvMax = MathF.Max(pelvMax, pv);
+                    }
+
+                    if (f.State != FighterState.Standing || f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f)
+                    {
+                        downAt = (i + 1) / 240f;
+                    }
+                }
+
+                results.Add(string.Create(CultureInfo.InvariantCulture, $"{name}: steps {steps} chest {chestMax - chestMin:0.0}° pelvis {pelvMax - pelvMin:0.0}° {(float.IsNaN(downAt) ? "stood" : $"DOWN {downAt:0.0}s")}"));
+            }
+
+            TestContext.WriteLine($"| {label} | {string.Join(" | ", results)} |");
+        }
+    }
 }

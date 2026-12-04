@@ -1,0 +1,265 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using MiniRing.Bots;
+using MiniRing.Diagnostics;
+
+namespace MiniRing.Arena;
+
+/// <summary>
+/// 足を使う試合の統計（<c>boutstat</c>、docs/plans/SUPPORT_PAIR_PLAN.md B7 の準備）: ボット同士を、体の設定（対の道・旧い一枚岩・標準）ごとに、種 × 時間で回し、
+/// 倒れ方（打たれていないのに倒れた数・倒れた数）・当たった拳（頭・胴）・出した拳・動いた距離を数える。試合を変えない（読むだけ）。
+/// 打たれていないのに倒れた = 倒れた時刻の前 <see cref="ProvokedWindow"/> 秒に、その選手への当たりが 1 つも無い（自分の動きだけで体勢を失った）。
+/// </summary>
+internal static partial class BoutStat
+{
+    /// <summary>直前にこの秒数のうちに当たりがあれば「打たれて倒れた」。意識の落ちる遅れと、倒れ込む時間を見込む長さ。</summary>
+    private const float ProvokedWindow = 3f;
+
+    private const float Dt = 1f / 240f;
+
+    /// <summary>環境変数 BOUT_TRACE=誰(0 赤・1 青):始め:終わり [s] で、その選手の経過を 0.1 秒ごとに標準エラーへ出す（調査用）。</summary>
+    private static readonly (int Who, float From, float To)? Trace = Environment.GetEnvironmentVariable("BOUT_TRACE") is { } text && text.Split(':') is [var w, var a, var b]
+        ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
+        : null;
+
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag"];
+
+    private sealed record Body(string Name, FighterTuning Tuning);
+
+    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw)
+    {
+        public IEnumerable<StepRec> Steps => StepsRaw.Cast<StepRec>();
+    }
+
+    /// <summary>1 人の数え。Name は動かしたボット。</summary>
+    private sealed record Side(string Name, int Unprovoked, int Falls, int HitsTaken, int HeadTaken, int TorsoTaken, int Thrown, double Distance, float MinPelvis);
+
+    private static Body BodyOf(string name, IReadOnlyList<string> set) => name switch
+    {
+        "pair" => new Body(set.Count == 0 ? "pair" : $"pair[{string.Join(',', set)}]", FighterTuning.SupportPairFight with { Locomotion = StandBench.Override(FighterTuning.SupportPairFight.Locomotion!, set) }),
+        "pairstay" => new Body("pairstay", FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { CommandVelocityMax = 0f } }),
+        "monolith" => new Body("monolith", FighterTuning.LocomotionStand),
+        "standard" => new Body("standard", FighterTuning.HybridPunch),
+        _ => throw new ArgumentException($"--bodies は pair・pairstay・monolith・standard のどれか（{name}）。"),
+    };
+
+    internal static int Command(Options o)
+    {
+        var bodies = o.List("bodies", ["pair", "monolith"]).Select(b => BodyOf(b, o.List("set", []))).ToList();
+        var pairs = o.List("pairs", ["champion:swarmer", "champion:champion"]).Select(p => p.Split(':') is [var a, var b] ? (a, b) : throw new ArgumentException($"--pairs は 赤:青 の形（{p}）。")).ToList();
+        var seeds = o.List("seeds", ["1", "2", "3", "4", "5", "6"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
+        var seconds = o.Float("seconds", 60f, min: 1f);
+        var jobs = o.Int("jobs", 4, min: 1);
+        _diagDir = o.Get("diag");
+        var work = bodies.SelectMany(b => pairs.SelectMany(p => seeds.Select(s => (Body: b, Pair: p, Seed: s)))).ToList();
+        var rows = new Row?[work.Count];
+        Parallel.For(0, work.Count, new ParallelOptions { MaxDegreeOfParallelism = jobs }, i =>
+        {
+            var (body, pair, seed) = work[i];
+            rows[i] = Run(body, pair.a, pair.b, seed, seconds);
+            Console.Error.WriteLine($"done {body.Name} {pair.a}:{pair.b} seed {seed}");
+        });
+        var text = Format([.. rows.Select(r => r!)], seconds);
+        Console.WriteLine(text);
+        if (o.Get("out") is { } path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            File.WriteAllText(path, text);
+        }
+
+        return 0;
+    }
+
+    private static Row Run(Body body, string red, string blue, int seed, float seconds)
+    {
+        BoxerBot? redBot = null;
+        BoxerBot? blueBot = null;
+        var corners = new BoxingCorners("bout", s => Track(blue, s, b => blueBot = b), s => Track(red, s, b => redBot = b), VoxelGloves: true); // 赤 = 人の側（Player）、青 = CPU の側（先の工場が CPU）
+        using var game = new BoxingGame(body.Tuning, seed, corners);
+        var acc = new[] { new Acc(), new Acc() };
+        var notes = new List<string>();
+        var diags = new List<FallDiag>();
+        var rings = new[] { new Sample[RingSize], new Sample[RingSize] };
+        var counts = new int[2];
+        var trackers = new[] { new StepTracker(0), new StepTracker(1) };
+        var fallTimes = new List<float>[] { [], [] };
+        using var ledgerRed = _diagDir is null ? null : new BalanceLedger(game, g => g.Player);
+        using var ledgerBlue = _diagDir is null ? null : new BalanceLedger(game, g => g.Cpu);
+        var ledgers = ledgerRed is null ? null : new[] { ledgerRed, ledgerBlue! };
+        var steps = (int)MathF.Round(seconds / Dt);
+        Vector3? lastRed = null;
+        Vector3? lastBlue = null;
+        for (var i = 0; i < steps; i++)
+        {
+            var t = (i + 1) * Dt;
+            game.Step(default, Dt);
+            var fighters = new[] { game.Player, game.Cpu };
+            if (ledgers is not null)
+            {
+                for (var k = 0; k < 2; k++)
+                {
+                    var fr = ledgers[k].Record(t, Dt);
+                    var sample = TakeSample(t, fighters[k], fr);
+                    rings[k][counts[k] % RingSize] = sample;
+                    counts[k]++;
+                    trackers[k].Update(sample, acc[k].LastHitAt);
+                }
+            }
+
+            foreach (var h in game.RecentHits)
+            {
+                var v = ReferenceEquals(h.Victim, game.Player) ? 0 : 1;
+                acc[v].Hits++;
+                acc[v].LastHitAt = t;
+                switch (h.Zone)
+                {
+                    case HitZone.Chin or HitZone.Temple or HitZone.Head or HitZone.Neck:
+                        acc[v].Head++;
+                        break;
+                    case HitZone.Heart or HitZone.Liver or HitZone.SolarPlexus or HitZone.Body:
+                        acc[v].Torso++;
+                        break;
+                }
+            }
+
+            for (var k = 0; k < 2; k++)
+            {
+                var f = fighters[k];
+                var down = f.State != FighterState.Standing || f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight < 0.5f;
+                if (down && !acc[k].WasDown)
+                {
+                    acc[k].Falls++;
+                    fallTimes[k].Add(t);
+                    var unprovoked = t - acc[k].LastHitAt > ProvokedWindow;
+                    if (unprovoked)
+                    {
+                        acc[k].Unprovoked++;
+                        if (ledgers is not null)
+                        {
+                            diags.Add(Classify(k == 0 ? "赤" : "青", t, rings[k], counts[k], body.Name, $"{red}:{blue}", seed));
+                        }
+                    }
+
+                    var mv = f.LastCommand.ClampedMove;
+                    var cv = f.CenterOfMassVelocity;
+                    notes.Add(string.Create(CultureInfo.InvariantCulture,
+                        $"{(k == 0 ? "赤" : "青")} @{t:0.0}s {(unprovoked ? "打たれず" : "打たれた後")} 最後の当たり {(acc[k].LastHitAt < 0f ? "なし" : $"{t - acc[k].LastHitAt:0.0}s 前")} 意識 {f.Consciousness:0.00} 張り {f.Tone:0.00} 指令 {mv.Length():0.00} 重心の速さ {new Vector2(cv.X, cv.Z).Length():0.00}"));
+                }
+
+                acc[k].WasDown = down;
+                acc[k].MinPelvis = MathF.Min(acc[k].MinPelvis, f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight);
+            }
+
+            var pr = game.Player.PelvisPosition;
+            var pb = game.Cpu.PelvisPosition;
+            if (Trace is { } tr && t >= tr.From && t <= tr.To && i % 24 == 0)
+            {
+                var f = fighters[tr.Who];
+                var o2 = fighters[1 - tr.Who];
+                var cv = f.CenterOfMassVelocity;
+                var mv = f.LastCommand.ClampedMove;
+                Console.Error.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                    $"  t {t:0.00} {(tr.Who == 0 ? "赤" : "青")} {f.State} 骨盤 {f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00} 縁まで {game.Layout.EdgeDistance(f.PelvisPosition):0.00} 相手まで {Vector2.Distance(new Vector2(f.PelvisPosition.X, f.PelvisPosition.Z), new Vector2(o2.PelvisPosition.X, o2.PelvisPosition.Z)):0.00} 重心の速さ ({cv.X:0.00},{cv.Z:0.00}) 指令 ({mv.X:0.00},{mv.Z:0.00}) 張り {f.Tone:0.00} 遊脚 {f.LocomotionLayer?.Components?.SwingFoot} {Stack(f)}"));
+            }
+
+            if (lastRed is { } lr)
+            {
+                acc[0].Distance += new Vector2(pr.X - lr.X, pr.Z - lr.Z).Length();
+            }
+
+            if (lastBlue is { } lb)
+            {
+                acc[1].Distance += new Vector2(pb.X - lb.X, pb.Z - lb.Z).Length();
+            }
+
+            (lastRed, lastBlue) = (pr, pb);
+        }
+
+        Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,
+            bot is null ? 0 : bot.Stats.Techniques.Values.Sum(c => c.Thrown), a.Distance, a.MinPelvis);
+        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })]);
+    }
+
+    private static string Stack(Fighter f)
+    {
+        if (f.LocomotionLayer?.Components is not { } c)
+        {
+            return "";
+        }
+
+        string Foot(int k)
+        {
+            var chain = f.GetLegChain(k);
+            var heel = f.World.GetState(chain.Heel).Position;
+            var com = f.CenterOfMass;
+            return string.Create(CultureInfo.InvariantCulture, $"足{k}({heel.X - com.X:0.00},{heel.Z - com.Z:0.00} 高{heel.Y - BoxingGame.RingSurfaceHeight:0.00} 荷重{c.Share[k]:0.00}{(c.FootSaturated[k] ? "飽和" : "")})");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"接地 {c.Grounded} 捕捉誤差 ({c.CaptureError.X:0.00},{c.CaptureError.Y:0.00}) 位相 {c.StepPhase} {Foot(0)} {Foot(1)}");
+    }
+
+    private static IFighterControl Track(string name, int seed, Action<BoxerBot> remember)
+    {
+        var control = BotCatalog.Create(name, seed);
+        if (control is BoxerBot bot)
+        {
+            remember(bot);
+        }
+
+        return control;
+    }
+
+    private sealed class Acc
+    {
+        public int Unprovoked;
+        public int Falls;
+        public int Hits;
+        public int Head;
+        public int Torso;
+        public double Distance;
+        public float MinPelvis = float.MaxValue;
+        public float LastHitAt = -99f;
+        public bool WasDown;
+    }
+
+    private static string Format(IReadOnlyList<Row> rows, float seconds)
+    {
+        var sb = new StringBuilder();
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine(inv, $"## boutstat（{seconds:0} 秒）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組（赤:青） | 種 | 赤 打たれず倒れた/倒れた | 青 打たれず倒れた/倒れた | 当たり 赤が受けた 頭/胴/計 | 当たり 青が受けた 頭/胴/計 | 出した拳 赤/青 | 動いた距離 赤/青 [m] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        foreach (var r in rows)
+        {
+            sb.AppendLine(inv, $"| {r.Body} | {r.Pair} | {r.Seed} | {r.Red.Unprovoked}/{r.Red.Falls} | {r.Blue.Unprovoked}/{r.Blue.Falls} | {r.Red.HeadTaken}/{r.Red.TorsoTaken}/{r.Red.HitsTaken} | {r.Blue.HeadTaken}/{r.Blue.TorsoTaken}/{r.Blue.HitsTaken} | {r.Red.Thrown}/{r.Blue.Thrown} | {r.Red.Distance:0.0}/{r.Blue.Distance:0.0} |");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### 合計（組ごと、赤と青を足す）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 試合数 | 打たれず倒れた | 倒れた | 当たり 頭 | 当たり 胴 | 当たり 計 | 出した拳 | 動いた距離 [m]（1 人 1 試合の平均） | 最も低い骨盤 [m] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var sides = g.SelectMany(r => new[] { r.Red, r.Blue }).ToList();
+            sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {g.Count()} | {sides.Sum(s => s.Unprovoked)} | {sides.Sum(s => s.Falls)} | {sides.Sum(s => s.HeadTaken)} | {sides.Sum(s => s.TorsoTaken)} | {sides.Sum(s => s.HitsTaken)} | {sides.Sum(s => s.Thrown)} | {sides.Average(s => s.Distance):0.00} | {sides.Min(s => s.MinPelvis):0.00} |");
+        }
+
+        AppendDiags(sb, rows);
+        sb.AppendLine();
+        sb.AppendLine("### 倒れた時の様子");
+        foreach (var r in rows.Where(r => r.FallNotes.Count > 0))
+        {
+            sb.AppendLine();
+            sb.AppendLine(inv, $"- {r.Body} {r.Pair} 種 {r.Seed}");
+            foreach (var n in r.FallNotes)
+            {
+                sb.AppendLine(inv, $"  - {n}");
+            }
+        }
+
+        return sb.ToString();
+    }
+}

@@ -127,6 +127,8 @@ try
         "standtone" => StandToneCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standcompare" => StandCompareCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
         "standbench" => StandBench.Command(Options.Parse(argv[1..], StandBench.OptionNames)),
+        "standfoot" => StandFootCommand(Options.Parse(argv[1..], "out", "fps", "red", "blue", "seed", "seconds")),
+        "boutstat" => BoutStat.Command(Options.Parse(argv[1..], BoutStat.OptionNames)),
         "standhexa" => StandHexaCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standstack" => StandStackCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
         "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
@@ -2459,6 +2461,20 @@ static int StandFightCommand(Options o)
     Directory.CreateDirectory(Path.GetDirectoryName(video)!);
     var scenes = StandDemo.FightScenes();
     new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("対の道の打ち合い（足を動かさず、外の補助 0。効く打撃で崩れる）",
+        step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
+    Console.WriteLine(video);
+    return 0;
+}
+
+static int StandFootCommand(Options o)
+{
+    StandDemo.Stage = null; // 普通のリング（--stage は使わない）
+    var video = Path.GetFullPath(o.Get("out") ?? "videos/standfoot.mp4");
+    Directory.CreateDirectory(Path.GetDirectoryName(video)!);
+    var red = Check(o.Get("red") ?? "champion");
+    var blue = Check(o.Get("blue") ?? "swarmer");
+    var scenes = StandDemo.FootFightScenes(red, blue, o.Int("seed", 1, min: 0), o.Float("seconds", 30f, min: 1f));
+    new SparVideo(1280, 720, o.Int("fps", 30, min: 10)).MakeCustom("対の道の試合（足を使う。外の補助 0、普通のリング）",
         step => StandDemo.Run(scenes, step), StandDemo.Camera, video, Console.Out);
     Console.WriteLine(video);
     return 0;
