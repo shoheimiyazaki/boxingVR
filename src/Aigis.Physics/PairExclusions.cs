@@ -23,11 +23,11 @@ namespace Aigis.Physics;
 /// </summary>
 internal sealed class PairExclusions
 {
-    private readonly HashSet<long> _pairs = [];
+    // Pair handles usually occupy a small shared range. Packing both into a long gives an XOR
+    // hash with many collisions in that range. The tuple mixes both handles before bucketing.
+    private readonly HashSet<(int Low, int High)> _pairs = [];
 
-    /// <summary>Whether anything has been excluded at all — the fast path for the common case of a
-    /// world that never uses this (every non-Triage game), so the narrow phase pays one bool check
-    /// rather than a hash lookup per pair.</summary>
+    /// <summary>Whether anything has been excluded at all. An empty set skips pair lookups in the narrow phase.</summary>
     public bool IsEmpty => _pairs.Count == 0;
 
     public void Set(int bodyA, int bodyB, bool collides)
@@ -46,10 +46,6 @@ internal sealed class PairExclusions
     public bool Excluded(int bodyA, int bodyB) => _pairs.Contains(Key(bodyA, bodyB));
 
     /// <summary>Order-independent key: a pair is a pair whichever way round it is asked about.</summary>
-    private static long Key(int bodyA, int bodyB)
-    {
-        var low = Math.Min(bodyA, bodyB);
-        var high = Math.Max(bodyA, bodyB);
-        return ((long)high << 32) | (uint)low;
-    }
+    private static (int Low, int High) Key(int bodyA, int bodyB)
+        => bodyA <= bodyB ? (bodyA, bodyB) : (bodyB, bodyA);
 }

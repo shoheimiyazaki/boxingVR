@@ -1176,6 +1176,12 @@ public sealed partial class BoxingGame
         Track(weapon);
         if (!Weapon.IsWorn(kind))
         {
+            if (!_weaponMass.ContainsKey(kind))
+            {
+                // The new rigid body's mass came from the same pristine grid used by Resupply.
+                _weaponMass.Add(kind, _world.GetMass(weapon.Body.BodyId));
+            }
+
             foreach (var fighter in Fighters)
             {
                 fighter.RegisterBladeTip(weapon.Body.BodyId, Weapon.TipOf(kind)); // 切っ先の目標・揺れを抑える力（Fighter.DriveBladeTip）

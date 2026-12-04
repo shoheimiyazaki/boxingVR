@@ -30,6 +30,7 @@ public sealed class LimbPairFilterTests
             foreach (var id in ids)
             {
                 Assert.AreEqual(enabled, game.World.IsPairCollisionEnabled(id, target));
+                Assert.AreEqual(enabled, game.World.IsPairCollisionEnabled(target, id));
             }
         }
 
