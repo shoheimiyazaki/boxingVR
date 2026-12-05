@@ -9,6 +9,7 @@ namespace MiniRing.Tests;
 /// 検査は物理の不変量だけで、測った値の写しは持たない。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class BodyGraphTests
 {
     private static BoxingGame Create(string id)
