@@ -63,7 +63,7 @@ public static class BoxerShapes
         new Vector3(0f, -1f, 0f));
 
     /// <summary>
-    /// 部位の正規化形状。腕は長さ方向がローカル X、脚は Y、足は Z（<see cref="Aigis.Physics.HumanoidRagdoll"/> の箱と同じ）。
+    /// 部位の正規化形状。腕は長さ方向がローカル X、脚は Y、足は Z（<see cref="MiniRing.Body.HumanoidRagdoll"/> の箱と同じ）。
     /// 腕は左右で向きが逆になるので、長さ方向に対称な形にしておく。
     /// </summary>
     public static LowPolyMesh For(BodyPartKind kind) => kind switch

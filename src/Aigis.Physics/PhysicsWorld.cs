@@ -464,7 +464,7 @@ public sealed partial class PhysicsWorld : IDisposable
     /// <para>
     /// <b>Precision caveat, inherited from the bitmask representation.</b> Filtering is per-subgroup-BIT,
     /// not per-pair, so this is exact only when each body owns a distinct bit — i.e. when both were
-    /// created with an explicit <c>subgroup</c> (<see cref="HumanoidRagdoll"/> does: one bit per part).
+    /// created with an explicit <c>subgroup</c> (a humanoid body generator does: one bit per part).
     /// If two bodies share a bit, re-enabling one pair also re-enables every pair that shares it. Callers
     /// wanting per-pair precision must allocate distinct subgroups, which is bounded at 16 per group.
     /// </para></summary>

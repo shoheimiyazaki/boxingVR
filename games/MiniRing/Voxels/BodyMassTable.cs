@@ -1,7 +1,7 @@
+using MiniRing.Body;
 using System.Collections.Concurrent;
 using System.Numerics;
 using Aigis.Foundation.Voxels;
-using Aigis.Physics;
 
 namespace MiniRing.Voxels;
 

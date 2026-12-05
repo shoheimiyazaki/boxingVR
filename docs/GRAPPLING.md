@@ -26,7 +26,7 @@
 | 入力 | `VrPlayerControl`（グリップボタン、ヒステリシス 0.55 / 0.35）・`AiControl`・`BoxerBot`（クリンチ・投げ） | `FighterCommand` の `Grip` で掴む |
 | 体同士の接触 | Bepu の接触（`BoxingGame.DetectHits` が拾う） | 体同士はぶつかる。押す・腰を当てる・足を掛けることは、接触としてはもう起きる |
 | 捕捉点で踏み直す | `Footwork.PlanStep` | 重心の捕捉点（位置 + 速度 / ω）が両足を結ぶ線から `CaptureMargin` 以上外れると「倒れる」と見て足を踏み出す。崩しへの立ち直りは、これがそのまま使える |
-| 関節の制限 | `Aigis.Physics.HumanoidRagdoll`（スイング・ねじれの制限） | 関節が曲がりすぎない拘束がある |
+| 関節の制限 | `MiniRing.Body.HumanoidRagdoll`（スイング・ねじれの制限） | 関節が曲がりすぎない拘束がある |
 | 拘束の力の読み出し | `PhysicsWorld.GetConstraintImpulseMagnitude` | 拘束にかかった力積が読める（関節技で靭帯・骨にかかる力に使える） |
 | テスト | `FighterPhysicsTests.Grab_HoldsOpponentAndReleases` | 掴んで離せることだけを確かめている |
 

@@ -291,11 +291,11 @@ public sealed class LoadGaitProbe
             new Vector2(moved.X, moved.Z).Length(), (float)(follow / Math.Max(1, followTicks)), down, downTime, maxLegGap);
     }
 
-    private static readonly (Aigis.Physics.HumanoidRagdoll.RagdollJoint Kind, string Name)[] LegJoints =
+    private static readonly (MiniRing.Body.HumanoidRagdoll.RagdollJoint Kind, string Name)[] LegJoints =
     [
-        (Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftHip, "左股"), (Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightHip, "右股"),
-        (Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftKnee, "左膝"), (Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightKnee, "右膝"),
-        (Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftAnkle, "左足首"), (Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightAnkle, "右足首"),
+        (MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftHip, "左股"), (MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightHip, "右股"),
+        (MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftKnee, "左膝"), (MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightKnee, "右膝"),
+        (MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftAnkle, "左足首"), (MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightAnkle, "右足首"),
     ];
 
     /// <summary>後退（1〜3.2 秒）→ 前進（3.5〜5.7）→ 左（6〜8）→ 右（8.3〜10.3）を相手を向いたまま（standfootwork の筋書き）。</summary>

@@ -1,6 +1,8 @@
 using System.Numerics;
 
-namespace Aigis.Physics;
+using Aigis.Physics;
+
+namespace MiniRing.Body;
 
 /// <summary>
 /// One-shot pose authoring for <see cref="HumanoidRagdoll"/>: compute every part's world

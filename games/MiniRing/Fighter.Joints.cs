@@ -1,5 +1,5 @@
+using MiniRing.Body;
 using System.Numerics;
-using Aigis.Physics;
 
 namespace MiniRing;
 

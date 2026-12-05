@@ -1,6 +1,6 @@
+using MiniRing.Body;
 using System.Collections.Immutable;
 using System.Numerics;
-using Aigis.Physics;
 using Aigis.Render;
 
 namespace MiniRing.LowPoly;

@@ -1,6 +1,8 @@
 using System.Numerics;
 
-namespace Aigis.Physics;
+using Aigis.Physics;
+
+namespace MiniRing.Body;
 
 /// <summary>
 /// Assembles a full 13-part humanoid ragdoll — pelvis/chest/head, two arms (upper+fore),
@@ -8,7 +10,7 @@ namespace Aigis.Physics;
 /// <see cref="PhysicsWorld"/> surface (no Bepu types), with anatomically-limited joints
 /// (ball-and-socket with swing/twist cones for shoulders/hips/spine/neck/ankles; 1-DOF hinges with
 /// a bend-angle limit for elbows/knees). Independent of, and unrelated to,
-/// <see cref="Ragdoll"/> (the older 5-part capsule/sphere ragdoll used by the agent-
+/// the older 5-part ragdoll (removed in S2-2; it was used by the agent-
 /// perception golden tests) — this type exists for a box-only look and a full leg set (the
 /// parts a future walking controller needs), not to replace it.
 /// </summary>

@@ -1,6 +1,8 @@
 using System.Numerics;
 
-namespace Aigis.Physics;
+using Aigis.Physics;
+
+namespace MiniRing.Body;
 
 /// <summary>
 /// Re-creating ONE anatomical joint on a ragdoll that has already been built — the inverse of the

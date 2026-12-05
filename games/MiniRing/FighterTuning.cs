@@ -1,6 +1,6 @@
+using MiniRing.Body;
 using System.Numerics;
 using System.Text.Json.Serialization;
-using Aigis.Physics;
 
 namespace MiniRing;
 
