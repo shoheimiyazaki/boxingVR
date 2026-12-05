@@ -398,6 +398,21 @@ public sealed record LocomotionTuning
     /// 足の重さが床へ掛かれば、荷重の抜けた足にも垂直抗力があり摩擦が効く。1 にすると荷重 0 の足は床との摩擦が無く、押された速さのまま横へ滑る（全身の押し 0.45 m/s で 20 cm）。測り: SUPPORT_PAIR_PLAN B2 の続き。
     /// </summary>
     public float FootSelfWeight { get; init; }
+
+    /// <summary>
+    /// 仮想の足裏の広げ量 [m]（外から足す近道。0 で無し）: 足裏の凸包をこの量だけ外へ広げた足裏の上なら、床の力が掛かってよい、と扱う。
+    /// 指令した力の作用点（<see cref="StandController"/> の effectiveCmp）が実際の足裏の外へ出たとき、外へ出た距離（この量が上限）× 床の縦の力 ÷ 重心の高さの水平の力を、
+    /// 足裏の側（作用点から足裏へ向かう向き）へ体の中心に掛ける（足裏が広ければ床が出したはずの、足裏の外の分の復元の力。倒立振り子で、作用点が d ずれた分の水平の力 = 縦の力 × d ÷ 高さ）。
+    /// 体重の 5 % ほどの水平の力（広げ量 0.05 m・高さ 1 m）。物理の床の力ではなく外から足す力（<c>Fighter.ApplyBalanceAssist</c>、帳簿の近道に名前が出る）。
+    /// </summary>
+    public float AssistSoleMargin { get; init; }
+
+    /// <summary>
+    /// 歩く指令があるあいだ、仮想の足裏の広げ（<see cref="AssistSoleMargin"/>）の力のうち、指令の向きに逆らう（進むのを止める）成分を、指令の速さ ÷ この値（上限 1）の割合で除く [m/s]。0 で除かない。
+    /// 歩くときの作用点は意図して支えの前へ出る（倒れ込みながら足を出す）ので、その分を止める力は歩く意図に逆らう（指令 0.6 で平均 0.07 m/s、補助なしは 0.11 以上）。
+    /// 意図した動きでない（押された・崩れた）ときの復元は残る。速さの連続な重みで、場合分けではない。
+    /// </summary>
+    public float AssistWalkSpeed { get; init; }
 }
 
 /// <summary>床の力を体へ渡す出し方（<see cref="LocomotionTuning.Drive"/>）。</summary>

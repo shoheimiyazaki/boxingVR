@@ -114,6 +114,20 @@ public sealed partial class Fighter
     }
 
     /// <summary>
+    /// 仮想の足裏の広げ（<see cref="Locomotion.LocomotionTuning.AssistSoleMargin"/>）: 体の中心へ水平の力 <paramref name="force"/> [N] を <paramref name="dt"/> の間掛ける。
+    /// 外から足す近道（床を通らない）。帳簿の近道にこのメソッドの名前で出る。DEBT「仮想の足裏の広げ」。
+    /// </summary>
+    internal void ApplyBalanceAssist(Vector2 force, float dt)
+    {
+        if (!float.IsFinite(force.X + force.Y) || !float.IsFinite(dt) || dt <= 0f || force.LengthSquared() <= 0f)
+        {
+            return;
+        }
+
+        ApplySharedImpulse(new Vector3(force.X, 0f, force.Y) * dt);
+    }
+
+    /// <summary>
     /// 支えの対（docs/plans/SUPPORT_PAIR_PLAN.md §2.1）: 床が接している部位 <paramref name="contact"/> の点 <paramref name="point"/> に出す力 <paramref name="force"/> [N] を、
     /// 肢の根元 <paramref name="root"/>（脚なら骨盤）へ同じ作用線で +force、接している部位へ −force として <paramref name="dt"/> の間掛ける（仮想の剛い脚）。
     /// 2 つは同じ作用線の上で等しく逆向きなので、体の運動量も角運動量も変えない（体の中の力。帳簿の外の力は 0、床が押し返して体重を持つ）。

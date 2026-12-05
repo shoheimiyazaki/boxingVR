@@ -27,6 +27,50 @@ internal static partial class BoutStat
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
+    /// <summary>仮想の足裏の広げ（<c>AssistSoleMargin</c>）で掛けた水平の力の、体重に対する割合の集計（全試合・全歩）。</summary>
+    private sealed class AssistTally
+    {
+        private readonly object _lock = new();
+        private long _steps;
+        private long _active;
+        private double _sum;
+        private float _max;
+        private readonly long[] _buckets = new long[6]; // 0 超〜1・2・3・5・10 %、10 % 超
+
+        internal void Add(float share)
+        {
+            lock (_lock)
+            {
+                _steps++;
+                if (share > 0f)
+                {
+                    _active++;
+                    _sum += share;
+                    _max = MathF.Max(_max, share);
+                    var b = share <= 0.01f ? 0 : share <= 0.02f ? 1 : share <= 0.03f ? 2 : share <= 0.05f ? 3 : share <= 0.10f ? 4 : 5;
+                    _buckets[b]++;
+                }
+            }
+        }
+
+        internal string? Summary()
+        {
+            lock (_lock)
+            {
+                if (_steps == 0)
+                {
+                    return null;
+                }
+
+                var active = Math.Max(1, _active);
+                return string.Create(CultureInfo.InvariantCulture,
+                    $"仮想の足裏の広げの水平の力（体重比）: 歩の {100.0 * _active / _steps:0.0}% で掛かる、掛かった歩の平均 {100.0 * _sum / active:0.00}% 最大 {100f * _max:0.0}%、全歩の平均 {100.0 * _sum / _steps:0.000}%、掛かった歩の分布 〜1% {100.0 * _buckets[0] / active:0}%・〜2% {100.0 * _buckets[1] / active:0}%・〜3% {100.0 * _buckets[2] / active:0}%・〜5% {100.0 * _buckets[3] / active:0}%・〜10% {100.0 * _buckets[4] / active:0}%・10% 超 {100.0 * _buckets[5] / active:0}%");
+            }
+        }
+    }
+
+    private static readonly AssistTally AssistStats = new();
+
     private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw, BehavRec? Behav = null)
     {
         public IEnumerable<StepRec> Steps => StepsRaw.Cast<StepRec>();
@@ -77,6 +121,11 @@ internal static partial class BoutStat
             Console.Error.WriteLine($"done {body.Name} {pair.a}:{pair.b} seed {seed}");
         });
         var text = Format([.. rows.Select(r => r!)], seconds);
+        if (AssistStats.Summary() is { } assistLine)
+        {
+            text += Environment.NewLine + assistLine + Environment.NewLine;
+        }
+
         Console.WriteLine(text);
         if (o.Get("out") is { } path)
         {
@@ -114,6 +163,19 @@ internal static partial class BoutStat
             var t = (i + 1) * Dt;
             game.Step(default, Dt);
             var fighters = new[] { game.Player, game.Cpu };
+            if (body.Tuning.Locomotion is { AssistSoleMargin: > 0f })
+            {
+                // 仮想の足裏の広げ（外から足す水平の力）の大きさ: 体重の何割か（立っている間の平均・最大を最後に 1 行で出す）。
+                foreach (var fighter in fighters)
+                {
+                    if (fighter.LocomotionLayer?.Components is { } components)
+                    {
+                        var share = components.AssistForce.Length() / (fighter.TotalMass * MathF.Abs(fighter.World.Gravity.Y));
+                        AssistStats.Add(share);
+                    }
+                }
+            }
+
             if (_cmdLogDir is not null)
             {
                 for (var k = 0; k < 2; k++)

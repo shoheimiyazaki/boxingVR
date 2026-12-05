@@ -254,6 +254,7 @@ internal sealed class StandController
                 var effectiveCmp = state.ComXZ + new Vector2((m.Z + (ry * wrench.Force.X)) / wrench.Force.Y, ((ry * wrench.Force.Z) - m.X) / wrench.Force.Y);
                 EffMargin = SupportMargin(effectiveCmp, splitState.Support, out _);
                 TrunkTerm = new Vector2(extra.Z, -extra.X).Length() / wrench.Force.Y;
+                AssistForce = armed && _tuning.AssistSoleMargin > 0f ? VirtualSoleAssist(f, state, splitState.Support, effectiveCmp, wrench.Force.Y) : Vector2.Zero;
             }
             if (loadTotal > 1e-3f)
             {
@@ -365,6 +366,47 @@ internal sealed class StandController
         // 床の点 CMP に掛かる力 F の、重心まわりのモーメント。
         var moment = Vector3.Cross(new Vector3(cmp.X, state.FloorY, cmp.Y) - state.Com, force);
         return new Wrench(force, moment);
+    }
+
+    /// <summary>仮想の足裏の広げで掛けた水平の力 [N]（診断。<see cref="LocomotionTuning.AssistSoleMargin"/>）。</summary>
+    internal Vector2 AssistForce { get; private set; }
+
+    /// <summary>
+    /// 仮想の足裏の広げ（<see cref="LocomotionTuning.AssistSoleMargin"/>）: 指令の作用点 <paramref name="cmp"/> が足裏の凸包 <paramref name="support"/> の外へ出た距離（広げ量が上限）× 縦の力 ÷ 重心の高さの
+    /// 水平の力を、足裏の側へ掛ける。掛けた力 [N] を返す。
+    /// </summary>
+    private Vector2 VirtualSoleAssist(Fighter f, LocomotionState state, Vector2[] support, Vector2 cmp, float verticalForce)
+    {
+        if (support.Length == 0 || !float.IsFinite(cmp.X + cmp.Y))
+        {
+            return Vector2.Zero;
+        }
+
+        var inside = SoleGeometry.NearestInside(cmp, support);
+        var outward = cmp - inside;
+        var length = outward.Length();
+        if (length < 1e-5f)
+        {
+            return Vector2.Zero;
+        }
+
+        var height = MathF.Max(0.2f, state.Com.Y - state.FloorY);
+        var force = -outward / length * (MathF.Min(length, _tuning.AssistSoleMargin) * verticalForce / height);
+        var wanted = _wantedVelocity;
+        var speed = wanted.Length();
+        if (_tuning.AssistWalkSpeed > 0f && speed > 1e-4f)
+        {
+            // 歩く意図に逆らう成分（進むのを止める向き）を、指令の速さに応じて除く。
+            var direction = wanted / speed;
+            var along = Vector2.Dot(force, direction);
+            if (along < 0f)
+            {
+                force -= direction * (along * MathF.Min(1f, speed / _tuning.AssistWalkSpeed));
+            }
+        }
+
+        f.ApplyBalanceAssist(force, _dt);
+        return force;
     }
 
     /// <summary>点から凸多角形の縁までの距離（内側が正、外が負）と、最も近い縁の外向きの単位法線（多角形の重心から離れる側）。多角形が 3 点未満なら NaN。</summary>

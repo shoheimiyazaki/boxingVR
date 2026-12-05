@@ -161,10 +161,16 @@ internal static class StandDemo
     ];
 
     /// <summary>足を使う試合の動画（<c>standfoot</c>）の場面: 対の道の体で、ボット同士（<paramref name="red"/> 対 <paramref name="blue"/>）が普通のリングで 1 試合（移動の指令は重心の速さの目標へ写る）。</summary>
-    public static IReadOnlyList<Scene> FootFightScenes(string red, string blue, int seed, float seconds, FighterTuning? tuning = null) =>
-    [
-        new($"対の道の試合: {red} 対 {blue}（種 {seed}。足を使う。外の補助 0。普通のリング）", tuning ?? FighterTuning.SupportPairFight, seconds, false, Bout: true, Pair: (red, blue), Seed: seed, Overview: true, Phase: "試合（足を使う）"),
-    ];
+    public static IReadOnlyList<Scene> FootFightScenes(string red, string blue, int seed, float seconds, FighterTuning? tuning = null)
+    {
+        var body = tuning ?? FighterTuning.SupportPairFight;
+        var margin = body.Locomotion?.AssistSoleMargin ?? 0f;
+        var aid = margin > 0f ? $"外の補助: 仮想の足裏の広げ {margin * 100f:0} cm" : "外の補助 0";
+        return
+        [
+            new($"対の道の試合: {red} 対 {blue}（種 {seed}。足を使う。{aid}。普通のリング）", body, seconds, false, Bout: true, Pair: (red, blue), Seed: seed, Overview: true, Phase: "試合（足を使う）"),
+        ];
+    }
 
     /// <summary>
     /// 節目の動画（<c>standmilestone</c>）: 対の道（部品を積んだ層 + 踏み出し、<see cref="FighterTuning.SupportPairFight"/>）で、(a) 足を動かさずに 20 秒打ち合う（倒れない）、(b) 左へ 3 秒・右へ 3 秒歩く。
