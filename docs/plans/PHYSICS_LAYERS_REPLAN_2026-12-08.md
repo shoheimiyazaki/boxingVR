@@ -1,0 +1,46 @@
+# 物理レイヤーの整理 — 立て直した計画（2026-12-08、master fc59a151・体の版 118・材料の版 3 の上、枝 `claude/physics-layers`）
+
+ユーザーの指示（2026-12-08）: 「歩くブランチは撤廃した計画を新しく立てなおして、sonnet で物理レイヤーを整理するタスクを再開させて」。
+上位の考え方は [憲法](../PHYSICS_CONSTITUTION.md)・[PHYSICS_LAYERS_MAP.md](PHYSICS_LAYERS_MAP.md)（V1〜V14 の違反の表）・[PHYSICS_FOUNDATION_PLAN.md](PHYSICS_FOUNDATION_PLAN.md)（段）。この文書はそれらの §5（順 1〜11）を、**立つ・歩くを外して**並べ直したもの。食い違えばこの文書が優先する。
+
+---
+
+## 0. 前提（何が変わったか）
+
+- **立つ・歩く（支えの関節トルク化）はこの計画から外した**。本体の釣り合いの枝は凍結した（`docs/archive/balance_2026-12/`・判定 `docs/arena/balance_judge_2026-12-08.md`）。部品式に立つ体の研究は、ユーザーが将来のために枝 `claude/layers-boxing-1e2e27` で並行して続ける（**この計画とその枝は混ぜない**。この枝のコードを取り込まない・その枝のファイルを触らない）。動きの研究はラボ（RagdollBalanceVGV）。
+- **試合の体はホバーで立つ体（`FighterTuning.Default`）のまま**。V1（外の力: ホバー・起こすねじり・体を運ぶ力）・V9（反作用の無い腕の力）・V13（起き上がりの近似の力）は DEBT の近道として**残す**。この計画では消さない。
+- 済み（master）: 順 1〜3（物差し・L1 の試験片・材料の表の分離）、段 1 の一部（体重と慣性をボクセルの実測から、175 cm の基準の体、107）、段 2a（背骨 20 Hz・肩 45 Hz・肘 60 Hz の関節、110）。
+- 済み（この枝、`claude/layers-boxing-1e2e27` から写した 3 コミット）: S2-1 体のグラフ（`games/MiniRing/Body/BodyGraph.cs`・`BodyGraphTests`、読むだけ）、S2-2 の移動（`HumanoidRagdoll` を `Aigis.Physics` から `games/MiniRing/Body/` へ。生成の順と数値は不変、古い `Ragdoll` を削除）。立つ体の試験（`BoxingOnStandingBodyTests`）と旧い計画書は写していない。
+
+## 1. 順と完了の条件（上から。前が済むまで次へ進まない。各段は 1 つの区切り = 1 つのコミットの束）
+
+| 順 | 段 | 中身 | 完了の条件 | 版 |
+|---|---|---|---|---|
+| P0 | 土台の確認 | この枝で速いテスト・全テスト（tower32）を回し、写した 3 コミットで何も変わっていないことを確かめる。`ReplayTests`・`FixedSimulationTests` 一致、`perf` の 1 フレームが ±20%。`ArchitectureRulesTests.KnownEngineBodyNames`（V3）の今の一覧を本書 §4 に書く | 全テストが master と同じ件数で通る。物理・チェックサム不変 | 不変 |
+| P1 | S2-2 の残り（V3） | `Aigis.Physics` に残る人体の知識（`HumanoidRagdoll*` の残り・`ArmChain`・`LegChain`・`AddLegServos`・`ChestFrontPanel*` など、`KnownEngineBodyNames` が挙げる物）を `games/MiniRing/Body/` の「人型の作り方」へ移す。`Aigis.Physics` には剛体・関節・トルクの入口（`ArticulatedBody` 相当）だけ残す | `KnownEngineBodyNames` が空。`BodyGraph.Signature()` が移す前後で一致（同じビルドで比べる。固定値を写さない）。`ReplayTests` 一致 | 不変（崩れたら +1） |
+| P2 | S2-3 `FourLegged` を生成から消す（V2 の生成側） | `BodyBuild`・`BodyMassTable`・`BodySizing`・生成（`Fighter.cs`・`Fighter.Joints.cs`）・`CharacterFile`/`CharacterMaker` の `FourLegged` の寸法の分岐を、体の記述の**寸法の値**へ。生成は体の記述から作る。`Fighter.Quadruped.cs`・`Footwork`（V8）・ボットの `FourLegged` は**残す**（足運びは立つ・歩くの側なので、この計画では触らない） | 生成の側に `FourLegged` が 0。ガルヴァ（四足）・人型・多肢（`AlienTests`）の既存テストが全部通る | +1 の見込み（119） |
+| P3 | S2-4 関節を硬く（V11、DEBT「関節のつなぎ」） | 股・膝・足首・首の位置の拘束を段 2a と同じやり方で（`FighterTuning` の Hz・解法の反復・下位ステップ）。`perf` で決める | `LegJointGapTests` の開きの上限を今の 1/2 に締めて通る。`perf` ±20%。名簿の主なドリル（`attacklab`・`guardlab`）が崩れない | +1 |
+| P4 | 段 1 の残り（V12） | 部位の重心をボクセルの重心へ（関節の付け根・当たりの箱もずらす。P1 で生成を持ち直した後なので安い）、慣性の非対角、手の質量（素手 0.16 kg の近道 → 実物 ≈0.45 kg。材料の版に響くなら材料の版も上げる） | 部位の質量・重心・慣性がボクセルの積分と一致する試験（`BodyGraph` の上で、体の種類の if 無し）。試合・ドリルの崩れを測って記録 | +1 |
+| P5 | 打撃の一本化（V4） | 拳の重さを `PunchMechanics.ImpactMass`・`Fighter.ImpactMass` の有効質量の式でなく、接触の解の力積から出す。武器も同じ道 | 同じ現象に式が 1 つ（`ImpactMass` の消去）。右ストレートの渡った運動量が、腰の回り・踏み込みで物理として増える試験。名簿の総当たりで威力の分布を前後で比べて記録 | +1 |
+| P6 | 層の口（V7・V5・V10） | (a) 感覚の出口（L3c）: 相手の位置・手・刃の位置を目の残りに応じて遅らせ・ぶらす（ユーザーの決定 B。傷み・体格・死角は真の値のまま、種付き）、(b) 団体の再生を L3a の生理の値として渡す口に（L6 は値を渡すだけ）、(c) `Fighter.cs`・`BoxingGame.cs` を層ごとのファイル・クラスへ分ける（振る舞い不変の移動から） | `ArchitectureRulesTests` に L5 が真の値を読まない・L6 が体へ書かない検査が足され、既知の一覧が空。`BoxerBot.LogicVersion` +1（感覚が変わる） | (a) 判断 +1、(b)(c) 不変 |
+| P7 | 相似の倍率を消す（V6、DEBT 9） | `BoxerAnatomy.Doll` の倍率を外し、実物の材料の値で試験片と試合が成り立つかを測る | 試験片が実物の範囲、試合の壊れ方が崩れない（崩れたら記録して戻す） | 材料の版 +1 |
+
+**入れない物**: 計画の旧い順 6（支えの関節トルク化）・7（N 本の足運び）・9（倒れる・起き上がる）。足運び（`Footwork`・`Fighter.Quadruped.cs`）・立つ制御（`StandController` ほか `Locomotion/`）・`SupportPairFight` 系の設定は触らない（壊さないことだけ確かめる）。
+
+## 2. 進め方の決まり
+
+- 実装は Sonnet のセッション（この枝 `claude/physics-layers`、ワークツリー `.claude/worktrees/physics-layers`）。判断・採否・結果の確かめは Opus（統括）。
+- 1 つの段の中で 2 つ以上を同時に変えない（CLAUDE.md §6）。振る舞いを変えない移動と、物理を変える変更は別のコミットにする。
+- 各段の終わりに: 速いテスト → 全テスト（`bash tools/remote-test.sh`、tower32）→ 本書 §4 に記録（何を・測った数・崩れたテストとその扱い）。テストの期待値を直すのは物理として間違っていたときだけで、理由を書く。
+- 版: 体を変えたら `Fighter.BodyVersion`、材料なら `MaterialTable.Version`、判断なら `BoxerBot.LogicVersion` を仮の番号で上げ、`docs/VERSIONS.md` に「仮・physics-layers」と書く（確定は統合役）。
+- 見た目に関わる段（P3・P4・P5）は、`video --red champion --blue swarmer --seed 1 --seconds 30` を前後で撮って `py -3 tools/sheet.py` で見る。
+- 書いたら別のレビュー用エージェントで見て、指摘は直すか理由を書く。
+- master へのマージ・プッシュはしない（統合役がする）。段ごとに「出せる」と報告する。
+
+## 3. 区切りの報告
+
+P0・P1 が済んだら 1 回報告する（V3 が空になった区切り）。以後は段ごと。報告: やったこと・全テストの結果・版・崩れたテストと扱い・残り。
+
+## 4. 記録（作業しながら足す）
+
+（P0 から順に書く）
