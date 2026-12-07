@@ -101,6 +101,8 @@ public sealed class ArchitectureRulesTests
     /// 体の生成（寸法・質量・関節・ボクセル）は体の種類を尋ねず、体の記述（<c>BodyBuild.Plan</c>: <c>BodyPlan</c>）の値だけを読む（地図 V2・P2、2026-12-08）。
     /// <c>FourLegged</c> を読んでよいのは、(a) 体の記述を選ぶ入力の境界（キャラクターのファイル・キャラメイク・体格の解き）と、
     /// (b) 足の運び・歩き方・ボットの判断・操作・描画など生成の外（立つ・歩くはこの計画の外で、DEBT として残す）だけ。新しい生成のコードが読んだら落ちる。
+    /// 限界: 見るのはファイル単位。一覧にある <c>Fighter.cs</c> には生成（<c>BuildDetachable</c>・<c>AddToes</c>・<c>AddRearRig</c>）と制御が同居し、
+    /// 残る読み（2806・3386・3494・3516・4248・5861 行付近）は制御・IK で、生成の側の新しい読みはこのテストでは拾えない（P6(c) で層ごとにファイルを分けると拾える）。
     /// </summary>
     private static readonly HashSet<string> KnownFourLeggedReaders =
     [
