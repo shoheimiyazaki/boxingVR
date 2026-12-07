@@ -54,5 +54,6 @@ P0・P1 が済んだら 1 回報告する（V3 が空になった区切り）。
 
 - 計画の想定（`HumanoidRagdoll*` の残りを移す）は、移動の 3 コミットで済んでいた。残りは `StepProfile.Slot.Elbows`（肘の接触の計測枠）の名前だけだったので、`LimbContacts` に改名した（`BoxingGame.cs`・`PerfCommand.cs`・`StepProfile.cs`。意味は `ResolveElbows` を囲む枠のまま）。`KnownEngineBodyNames` を空に（`ArchitectureRulesTests`）。DEBT「L0 が人体を知る」の項目を消し、CLAUDE.md §8 の項目名からも外した。
 - 版: 変更なし（`BodyVersion`・`MaterialTable.Version`・`LogicVersion` とも不変。改名は計測の枠名だけ）。`perf` のチェックサム `96558cd36b54cca8`（計測あり・なし一致）は前後で同じ。`BodyGraph.Signature()` は生成に触れていないので不変（`BodyGraphTests` 通る）。`perf` 平均 2.55 ms（誤差内）。
+- レビュー（別のエージェント）: 移動 e8917fe5 は名前空間・using・コメント 1 行以外の差が無く、振る舞いは同じ。`Elbows` の旧名に頼るスクリプトは無い（旧い `docs/perf/*.md` の表に残るだけ）。指摘 1 件を**直さず記録**: `StepProfile`（`Aigis.Foundation`）には `FistHits`・`Kicks` の枠名と `Fighter`・`BoxerBody` を挙げるコメントも残り、`KnownEngineBodyNames` の正規表現（Humanoid|Elbow|Knee|Pelvis|Shoulder|Forearm）には見えない。つまり「V3 が空」はこの狭い正規表現の下での話で、`StepProfile` は実質ゲーム側の計測の道具が L0 にある形。直すなら `StepProfile` を `games/MiniRing` へ移す（`Aigis.Foundation` の他の計測が使っていないか要確認）別の整理で、P2 以降の対象ではない。地図の V3 の場所の列の古いパスは直した。
 - テスト: `ArchitectureRulesTests`・`BodyGraphTests` 37 件合格。全テストは P1 の終わりに再実行して下に書く。
 
