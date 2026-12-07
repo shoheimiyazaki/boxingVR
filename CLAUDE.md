@@ -200,6 +200,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 - **間の層（攻めの番・守りの番）**（退避中、枝 `shelf/rhythm-layer`。本体には無い）: 再開は `docs/plans/RHYTHM_LAYER_SHELVED.md` から。
 - **武器の重いフレームをなくす**（master に入った、2026-12-01）: katana・vfc2・royale の平均・p99 は目標内。残りは vfc2 の最大（握りの手が胸に付いた振り下ろしで柄が自分の胴に埋まる自傷。剣士の経路 B2）と royale の p99。`docs/plans/WEAPON_FRAME_BUDGET_PLAN.md`・`docs/PERFORMANCE.md` §12.16。
 - **CT から体のボクセルを作る**（`claude/ct-body`）: 段 1（道具と 1 体・動脈）まで。次は段 2（左右の鏡・ゲームへ入れる）。`docs/plans/CT_BODY_PLAN.md`。
+- **関節トルクだけで立つ・歩く**（凍結、2026-12-08）: 試合の既定はホバーの体のまま（判定 `docs/arena/balance_judge_2026-12-08.md`）。枝は `media/balance_1208/frozen_balance_branches_2026-12-08.zip`、記録は `docs/archive/balance_2026-12/`。続けるのは枝 `claude/layers-boxing-1e2e27`（物理レイヤー整理。master へは入れない）と、動きの研究のラボ `E:/repos/ClaudeProjects/RagdollBalanceVGV` だけ。
 
 ## 8. 軸から外れている所（技術的な負債。直す方向は軸へ寄せること）
 

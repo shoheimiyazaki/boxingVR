@@ -35,6 +35,7 @@
 | `gen16_1118_kicks-break-tang` | 2026-11-18 04:51 | ムエタイの肘打ち（PhysicsVersion 43）・剣の柄の鉄の芯（44）・休みの動作と小物・回し蹴りを高さで 3 つに・前蹴りの手本・平たい靴の足（45）・傷のカメラの中継（wvc-*_v1） | 1538 | 4,138 MiB |
 | `gen17_1118_swords-vfc-grapple` | 2026-11-18 09:00 | 剣の型・連続の守り・内側の技・バット（LogicVersion 43〜48）・VFC（檻・団体の中継）・投げと関節技・床からの支え・軸足に乗る蹴り・倒れた相手を立って打つ（PhysicsVersion 46・LogicVersion 50）・CLAUDE.md の整理・名簿の総当たりのレポート | 1713 | 4,983 MiB |
 | `worktrees_1119` | 2026-11-19 19:00 | 片付けたワークツリー 11 個（wound-cam・vfc・rush-physics・grappling-fix・evo-p0b（CMA-ES のコマ）・throwing-grappling-mechanics（とどめと棒人形の media_tmp）と兄弟のディレクトリ vitals・face-f2・tvfix・tvfix2・video）に残っていた git の外の動画・声・events/extras。中は `<ワークツリーの名前>/<元の相対の道>`。世代へ振り分けていない（docs/WORKFLOW.md §5） | 807 | 5.6 GiB |
+| `balance_1208` | 2026-12-08（凍結） | 関節トルクだけで立つ・歩く作業（2026-12-01〜06）の凍結: `frozen_balance_branches_2026-12-08.zip`（枝 9 本の git bundle と未コミットの差分）と、`worktrees/<ワークツリー>/media_tmp/`（balance-stage・gait-spike・ragdoll-walking-model-6425d0・support-pair-s2-4ba5a2・bout-judge の動画・コマの 1 枚・測りの生データ。bout-judge は区切りの判定の動画 `judge/default_s1.mp4`・`pair_s1.mp4`）。記録は `docs/archive/balance_2026-12/` | 2,895 | 2.6 GiB |
 
 ## gen01_1107_vr-poc
 

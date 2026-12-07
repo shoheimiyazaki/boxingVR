@@ -1,0 +1,14 @@
+diff --git a/docs/VERSIONS.md b/docs/VERSIONS.md
+index 2795864a..f27961d8 100644
+--- a/docs/VERSIONS.md
++++ b/docs/VERSIONS.md
+@@ -21,6 +21,9 @@
+ 
+ ## PhysicsVersion = 体の版（`Fighter.BodyVersion`）
+ 
++- **114（仮番号、枝 `claude/ragdoll-walking-model-6425d0`）**: 全身の逆動力学で片足支持を作り、捕捉の一歩を駆動する実験設定を追加。[本体導入計画](plans/FIGHTER_WHOLE_BODY_INTEGRATION.md)。
++- **113（仮番号、同じ枝）**: 全身の逆動力学からボクセル体の静止立位の脚を駆動する実験設定を追加。[本体導入計画](plans/FIGHTER_WHOLE_BODY_INTEGRATION.md)。
++
+ 体の物理・当たり・静的な形（リング・部屋の当たり判定を含む）を変えたら上げる（材料だけの変更は材料の版）。22 以前は git の履歴を見る。
+ 
+ - **112**（2026-12-01、枝 `claude/wfb-a`。ユーザーの指定「目標に届くまで犠牲を増やしてよい」、docs/plans/WEAPON_FRAME_BUDGET_PLAN.md 段 C1）: 手に持つ武器（刃・棍棒。`Weapon.IsWorn` でない物）の当たり（相手の体・武器どうし・関節のつなぎ・掃き直し）を、毎歩でなく 2 歩に 1 度（`BoxingGame.WeaponContactEvery` = 2）、区間の始めの姿勢から今の姿勢まで続けて掃く。手にはめた物（グローブなど）と、それが絡む武器どうしの組は毎歩のまま。最大 4.2 ms 遅れる（すり抜けはしない）。docs/DEBT.md「武器の当たりの刻み」。

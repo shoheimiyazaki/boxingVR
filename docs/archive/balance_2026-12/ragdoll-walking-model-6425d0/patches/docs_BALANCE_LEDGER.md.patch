@@ -1,0 +1,14 @@
+diff --git a/docs/BALANCE_LEDGER.md b/docs/BALANCE_LEDGER.md
+index 017e30e7..c48582b9 100644
+--- a/docs/BALANCE_LEDGER.md
++++ b/docs/BALANCE_LEDGER.md
+@@ -110,3 +110,9 @@
+ - 接触の点は物理の歩の始めの位置（1 歩で体が動いた数 mm ずれる）。凸の多様体の摩擦は、法線の力の割合で点へ分ける（重心まわりの回りにはほぼ響かない）。
+ - 角運動量は `I ω`（Bepu の回転の積分は角運動量を保たない設定なので、何も回していない体でも I の向きが変わるぶん小さく残る）。
+ - 四足の体は脚の関節の列を出さない（前の脚だけを見ても系が閉じないため）。
++
++## 8. ゲームの体で全身制御を試算する
++
++`balance --scene stand --whole-body-preview yes` または `balance --scene push --push-dir back --push 0.30 --whole-body-preview yes` で、通常の出力に `<out>.whole-body.json` が加わる。各ステップの `Requested` は希望反力、`Distributed` は足裏の候補点へ配れた反力、`Planned` は選んだ加速度から計算した反力。力とモーメントの基準点は重心で、各関節の `LimitRatio` は実際の体の上限に対する候補の比（上限を評価していない軸は null）。候補トルクは体へ掛けない。対象と計測結果は [本体への全身制御の計画](plans/FIGHTER_WHOLE_BODY_INTEGRATION.md)。
++
++`--tuning WholeBodyStandTrial` を選ぶと、整定した無入力の両脚支持で全身制御が脚を駆動する。`WholeBodyCaptureTrial` は捕捉の一歩も試す。`--whole-body-preview yes` を併用すると、`Drive` に駆動判断、`DrivePlan` に判定に使った計画が出る。`Phase` と `SwingFoot` は駆動側が試みた相と足なので、離地と着地は帳簿の実測荷重で確認する。`Plan` は別に取った立位参照を使う観測用の試算。

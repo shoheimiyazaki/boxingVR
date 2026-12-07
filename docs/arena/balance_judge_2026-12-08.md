@@ -10,7 +10,7 @@ master d5cfd982（BodyVersion 118）に `boutstat --bodies default`（FighterTun
 
 pair の仮想の足裏の広げ（外の補助）は、歩の 53.4% で掛かり、掛かった歩の平均は体重の 6.55%、最大 38.2%（全歩の平均 3.5%）。
 
-動画（種 1、champion 対 swarmer、30 秒、media_tmp/judge/）: default は打ち合い・ダウン・ロープ際の崩れがある。pair は 5 m を詰めるのに約 11 秒かかり、詰めた後は膝を伸ばした硬い立ち方のまま近い間合いで打ち合うだけで、倒れない。
+動画（種 1、champion 対 swarmer、30 秒、media/balance_1208/worktrees/bout-judge/media_tmp/judge/）: default は打ち合い・ダウン・ロープ際の崩れがある。pair は 5 m を詰めるのに約 11 秒かかり、詰めた後は膝を伸ばした硬い立ち方のまま近い間合いで打ち合うだけで、倒れない。
 
 ## 判定
 
