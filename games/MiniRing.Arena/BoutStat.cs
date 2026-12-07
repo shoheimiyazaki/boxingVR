@@ -94,7 +94,9 @@ internal static partial class BoutStat
         "pairstay" => new Body("pairstay", FighterTuning.SupportPairFight with { Locomotion = FighterTuning.SupportPairFight.Locomotion! with { CommandVelocityMax = 0f } }),
         "monolith" => new Body("monolith", FighterTuning.LocomotionStand),
         "standard" => new Body("standard", FighterTuning.HybridPunch),
-        _ => throw new ArgumentException($"--bodies は pair・pairstay・monolith・standard のどれか（{name}）。"),
+        // 試合の既定の体（BoxingGame が tuning 無しで使う FighterTuning.Default: ホバーで立つ）。対の道を既定にできるかの比べの基準。
+        "default" => new Body("default", FighterTuning.Default),
+        _ => throw new ArgumentException($"--bodies は pair・pairstay・monolith・standard・default のどれか（{name}）。"),
     };
 
     internal static int Command(Options o)
