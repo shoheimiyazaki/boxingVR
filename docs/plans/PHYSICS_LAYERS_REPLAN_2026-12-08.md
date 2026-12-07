@@ -43,4 +43,16 @@ P0・P1 が済んだら 1 回報告する（V3 が空になった区切り）。
 
 ## 4. 記録（作業しながら足す）
 
-（P0 から順に書く）
+### P0 土台の確認（2026-12-08、枝 `claude/physics-layers` 065b2581）
+
+- 速いテスト（ローカル `dotnet test --filter "TestCategory!=slow&TestCategory!=visual&TestCategory!=Probe"`）: 973 件合格・0 失敗・2 スキップ。
+- 全テスト（`bash tools/remote-test.sh`、tower32、12 並び、6.1 分）: 実行 1884・合格 1884・失敗 0・未実行 29（合計 1913）。`ReplayTests`（24 件）・`FixedSimulationTests` を含め全部通る。README の「1883 件」は 2026-12-06 の古い数字で、master fc59a151 との差で枝が足したテストは `BodyGraphTests` の 2 件だけ（`git diff fc59a151 HEAD -- tests`。他は移動に伴う using の直し）。
+- `perf --scene fist --seconds 20 --seeds 1`（ローカル、移動後・P1 の前）: チェックサム `96558cd36b54cca8`（計測あり・なし一致）、物理 1 フレーム平均 2.66 ms・p99 6.82 ms。master のビルドとの直接比較は撮っていない（移動は生成の順・数値を変えず、`ReplayTests` が一致しているので、固定値でなく同じビルドの前後で比べる方針）。
+- `KnownEngineBodyNames` の P0 時点の一覧: **`src/Aigis.Foundation/Voxels/StepProfile.cs` の 1 件だけ**（計測の欄の名前 `Elbows`）。`HumanoidRagdoll`・`ArmChain`・`LegChain`・`AddLegServos`・`ChestFrontPanel*` は S2-2 の移動（e8917fe5）で `games/MiniRing/Body/` に出ており、`Aigis.Physics` には人体の名前が 0 件（`(Humanoid|Elbow|Knee|Pelvis|Shoulder|Forearm)` とコメント外の部位語を grep して確認。残るのは例示のコメントだけ）。
+
+### P1 S2-2 の残り（V3）
+
+- 計画の想定（`HumanoidRagdoll*` の残りを移す）は、移動の 3 コミットで済んでいた。残りは `StepProfile.Slot.Elbows`（肘の接触の計測枠）の名前だけだったので、`LimbContacts` に改名した（`BoxingGame.cs`・`PerfCommand.cs`・`StepProfile.cs`。意味は `ResolveElbows` を囲む枠のまま）。`KnownEngineBodyNames` を空に（`ArchitectureRulesTests`）。DEBT「L0 が人体を知る」の項目を消し、CLAUDE.md §8 の項目名からも外した。
+- 版: 変更なし（`BodyVersion`・`MaterialTable.Version`・`LogicVersion` とも不変。改名は計測の枠名だけ）。`perf` のチェックサム `96558cd36b54cca8`（計測あり・なし一致）は前後で同じ。`BodyGraph.Signature()` は生成に触れていないので不変（`BodyGraphTests` 通る）。`perf` 平均 2.55 ms（誤差内）。
+- テスト: `ArchitectureRulesTests`・`BodyGraphTests` 37 件合格。全テストは P1 の終わりに再実行して下に書く。
+
