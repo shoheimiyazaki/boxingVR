@@ -21,7 +21,7 @@ internal static class PerfCommand
     private static readonly StepProfile.Slot[] TopLevel =
     [
         StepProfile.Slot.Control, StepProfile.Slot.PreBepu, StepProfile.Slot.Bepu, StepProfile.Slot.CanvasImpacts, StepProfile.Slot.FistHits,
-        StepProfile.Slot.Weapons, StepProfile.Slot.Disconnect, StepProfile.Slot.Kicks, StepProfile.Slot.Elbows, StepProfile.Slot.FighterSplit,
+        StepProfile.Slot.Weapons, StepProfile.Slot.Disconnect, StepProfile.Slot.Kicks, StepProfile.Slot.LimbContacts, StepProfile.Slot.FighterSplit,
         StepProfile.Slot.After, StepProfile.Slot.PostStep,
     ];
 

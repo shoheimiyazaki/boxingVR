@@ -643,7 +643,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
-        StepProfile.End(StepProfile.Slot.Elbows, elbowStart);
+        StepProfile.End(StepProfile.Slot.LimbContacts, elbowStart);
         var splitStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {

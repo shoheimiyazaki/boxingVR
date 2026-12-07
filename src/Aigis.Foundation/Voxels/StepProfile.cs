@@ -97,8 +97,8 @@ public static class StepProfile
         PreBepu,
         /// <summary>キャンバス（床）への衝突の検出（<c>DetectCanvasImpacts</c>）。</summary>
         CanvasImpacts,
-        /// <summary>肘の接触（<c>ResolveElbows</c>）。</summary>
-        Elbows,
+        /// <summary>肘など四肢の先以外の接触（BoxingGame の <c>ResolveElbows</c>。欄の名前は人体を知らない: 憲法 §1 L0）。</summary>
+        LimbContacts,
         /// <summary>体のつながりで分ける（全員の <c>Fighter.SplitDisconnected</c>。剛体の作り直しを含む）。</summary>
         FighterSplit,
         /// <summary>PostStep のうち、破片の更新（<c>Debris.Step</c>）。</summary>

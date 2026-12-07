@@ -85,11 +85,8 @@ public sealed class ArchitectureRulesTests
     // ── 依存の向き（物理の憲法 §2.1・地図 V14、2026-11-28）: 下の層は上の層の型・名前を知らない。今守れている所は 0 件で固め、
     // 破っている所は「既知」の一覧に書く（直したら一覧から消す。一覧の外が増えたら落ちる。一覧の物が直ったのに残っていても落ちる）。
 
-    /// <summary>L0（数値の土台・解き手）と L1 の局所の式が人体の部位の名前を持つファイル。V3（HumanoidRagdoll は S2-2 で games/MiniRing/Body へ移した）。</summary>
-    private static readonly HashSet<string> KnownEngineBodyNames =
-    [
-        "src/Aigis.Foundation/Voxels/StepProfile.cs", // StepProfile: 計測の欄の名前（Elbows）だけ
-    ];
+    /// <summary>L0（数値の土台・解き手）と L1 の局所の式が人体の部位の名前を持つファイル。V3（HumanoidRagdoll は S2-2 で games/MiniRing/Body へ移し、StepProfile の欄名 Elbows は LimbContacts にして、一覧は空: 2026-12-08 physics-layers P1）。</summary>
+    private static readonly HashSet<string> KnownEngineBodyNames = [];
 
     private static readonly Regex BodyPartName = new(@"\b(Humanoid|Elbow|Knee|Pelvis|Shoulder|Forearm)");
 
