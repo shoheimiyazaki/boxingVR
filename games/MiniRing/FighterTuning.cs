@@ -65,7 +65,7 @@ public sealed record FighterTuning
 
     /// <summary>足首から足の中心までの前へのずれを決める値 [m]（Aigis の既定 5cm は 1.7m の体用。そのままでは、かかとが足首から後ろへ 5cm 飛び出していた）。</summary>
     [JsonIgnore]
-    public float FootForwardOffset => Build.FourLegged ? HalfExtents.Foot.Z : HumanoidRagdoll.FootForwardOffset * Scale;
+    public float FootForwardOffset => Build.Plan.FootPivotAtFootLength ? HalfExtents.Foot.Z : HumanoidRagdoll.FootForwardOffset * Scale;
 
     internal Vector3 CoxaHalf => BodyBuild.CoxaHalf(HalfExtents.Pelvis);
 
@@ -1228,7 +1228,7 @@ public sealed record FighterTuning
 
     /// <summary>つま先 1 つの質量 [kg]（ボクセルの実測、<see cref="Masses"/> と同じ）。</summary>
     [JsonIgnore]
-    public float ToeMass => Voxels.BodyMassTable.MassOf(this, BodyPartKind.Toe, FootGeometry.ToeHalf(HalfExtents.Foot, Build.FourLegged)) * MassScale;
+    public float ToeMass => Voxels.BodyMassTable.MassOf(this, BodyPartKind.Toe, FootGeometry.ToeHalf(HalfExtents.Foot, Build.Plan.PointedFeet)) * MassScale;
 
     /// <summary>従来の体（一体の胴・腕と体を世界から直接動かす）。比べもの・古い記録の再生用。標準は <see cref="Default"/>（分割胴、2026-11-22 に制式採用）。</summary>
     public static FighterTuning Legacy { get; } = new();

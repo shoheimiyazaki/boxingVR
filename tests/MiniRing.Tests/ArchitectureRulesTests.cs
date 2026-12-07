@@ -97,6 +97,30 @@ public sealed class ArchitectureRulesTests
         AssertKnown(found, KnownEngineBodyNames, "L0/L1（Aigis）が人体の部位の名前を持つ（物理の憲法 §1 L0「持たない」・DEBT「L0 が人体を知る」）");
     }
 
+    /// <summary>
+    /// 体の生成（寸法・質量・関節・ボクセル）は体の種類を尋ねず、体の記述（<c>BodyBuild.Plan</c>: <c>BodyPlan</c>）の値だけを読む（地図 V2・P2、2026-12-08）。
+    /// <c>FourLegged</c> を読んでよいのは、(a) 体の記述を選ぶ入力の境界（キャラクターのファイル・キャラメイク・体格の解き）と、
+    /// (b) 足の運び・歩き方・ボットの判断・操作・描画など生成の外（立つ・歩くはこの計画の外で、DEBT として残す）だけ。新しい生成のコードが読んだら落ちる。
+    /// </summary>
+    private static readonly HashSet<string> KnownFourLeggedReaders =
+    [
+        // (a) 入力の境界: 体の記述を選ぶ印を読み書きする
+        "games/MiniRing/Characters/CharacterFile.cs", "games/MiniRing/Characters/CharacterMaker.cs", "games/MiniRing/Characters/CharacterRoster.cs",
+        // (b) 生成の外: 足の運び・歩き方・立つ制御（DEBT。この計画では触らない）
+        "games/MiniRing/Fighter.cs", "games/MiniRing/Fighter.Support.cs", "games/MiniRing/Fighter.Balance.cs", "games/MiniRing/Fighter.Crouch.cs",
+        "games/MiniRing/Locomotion/FootActuator.cs", "games/MiniRing/Locomotion/FootSole.cs", "games/MiniRing/Locomotion/LocomotionState.cs", "games/MiniRing/Locomotion/PairFootDrive.cs",
+        // (b) 生成の外: ボットの判断・操作・武器の持ち方・分類（見える体の特徴を読む）
+        "games/MiniRing/Bots/BoxerBot.cs", "games/MiniRing/FrontLegStrike.cs", "games/MiniRing/BoxingGame.Weapons.cs", "games/MiniRing/Motion/VrPlayerMapper.cs",
+        "games/MiniRing/Characters/FighterCategory.cs", "games/MiniRing.Desktop/DesktopFighterControl.cs", "games/MiniRing.Desktop/KeyboardControl.cs",
+    ];
+
+    [TestMethod]
+    public void BodyGeneration_ReadsThePlan_NotTheSpeciesFlag()
+    {
+        var found = FilesMatching(["games"], new Regex(@"FourLegged")).Where(f => !f.StartsWith("games/MiniRing/BodyBuild.cs", StringComparison.Ordinal)).ToHashSet();
+        AssertKnown(found, KnownFourLeggedReaders, "体の生成が体の種類の印 FourLegged を読んだ（BodyBuild.Plan の値を読む。足す種類はここではなく BodyPlan の値で）");
+    }
+
     /// <summary>L1 の材料の表（games/MiniRing/Materials）は体・試合・判断・キャラを知らない。</summary>
     [TestMethod]
     public void TheMaterialTable_KnowsNothingAboveIt()

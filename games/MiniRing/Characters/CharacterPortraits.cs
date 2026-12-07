@@ -110,7 +110,7 @@ public static class CharacterPortraits
 
             if (id == fighter.Parts.Head)
             {
-                if (character.Build.FourLegged)
+                if (!character.Build.Plan.Anatomy.HasFaceLayer)
                 {
                     var alien = new Placed(grid, position, orientation, half);
                     parts.Add(alien);

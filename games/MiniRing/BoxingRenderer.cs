@@ -177,7 +177,7 @@ public static class BoxingRenderer
             // 目: 相手（バトルロイヤルでは狙っている相手）を見る黒目とまばたき（見た目だけ）。
             var other = game.TargetOf(fighter);
             // The angled eye pairs carry their pupils in their own voxel sockets.
-            MiniRing.Voxels.EyePose? eyes = fighter.Build.FourLegged
+            MiniRing.Voxels.EyePose? eyes = !fighter.Build.Plan.Anatomy.HasFaceLayer
                 ? null
                 : new MiniRing.Voxels.EyePose(fighter.Eyes.Closure, MiniRing.Voxels.EyeGaze.TargetOf(fighter, other));
             var partsStart = Aigis.Foundation.Voxels.StepProfile.Begin();

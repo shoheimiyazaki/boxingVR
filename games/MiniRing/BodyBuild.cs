@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
+using MiniRing.Body;
 
 namespace MiniRing;
 
@@ -7,7 +9,7 @@ namespace MiniRing;
 /// <param name="Arms">腕の長さの比。</param>
 /// <param name="Legs">脚の長さの比。</param>
 /// <param name="Muscle">筋肉の太さの比。</param>
-/// <param name="FourLegged">四足の体（前後 2 対の脚）。</param>
+/// <param name="FourLegged">四足の体（前後 2 対の脚）。体の記述（<see cref="Plan"/>）を選ぶ入力の境界の印で、生成はこの値でなく <see cref="Plan"/> の値を読む。</param>
 /// <param name="ExtraLegPairs">
 /// 四足の体（<see cref="FourLegged"/>）の前後の対のあいだに足す脚の対の数（0 = 四足、1 = 六足、2 = 八足）。足した対は前の対と同じ寸法の脚
 /// （<c>Fighter.AddRearRig</c> が胴の前後の間へ等間隔に置く）。歩き方は <see cref="CpgGait"/>（足の運び <see cref="Footwork"/> は脚の対が 2 つまで）。
@@ -31,7 +33,7 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
             }
         }
 
-        if (ExtraLegPairs is < 0 or > MaxExtraLegPairs || (ExtraLegPairs > 0 && !FourLegged))
+        if (ExtraLegPairs is < 0 or > MaxExtraLegPairs || (ExtraLegPairs > 0 && !Plan.AcceptsExtraLegPairs))
         {
             throw new ArgumentOutOfRangeException(nameof(BodyBuild), $"足す脚の対は四足の体だけ、0〜{MaxExtraLegPairs} 対にしてください。");
         }
@@ -39,25 +41,33 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
         return this;
     }
 
-    public Vector3 ScaleOf(BodyPartKind kind) => kind switch
+    /// <summary>
+    /// この体の記述（<see cref="BodyPlan"/>）。体の種類の違いは値としてここに集まり、生成（寸法・質量・関節・ボクセル）はここだけを読む。
+    /// 記述を選ぶのは入力の境界の印 <see cref="FourLegged"/> だけ（足の運び・歩き方は <see cref="FourLegged"/> を直接読む: DEBT）。
+    /// </summary>
+    [JsonIgnore]
+    public BodyPlan Plan => FourLegged ? BodyPlan.Quadruped : BodyPlan.Humanoid;
+
+    /// <summary>体の記述 <paramref name="plan"/> の基準の体格の体（<see cref="Plan"/> の逆引き）。</summary>
+    public static BodyBuild ForPlan(BodyPlan plan)
     {
-        // 四足の体の形の比は、基準の人の体の箱に対する比。2026-11-27 に基準の人の体を 175 cm の実物の比へ移したとき、四足の体の寸法が変わらないよう
-        // 前の基準の箱 / 今の基準の箱を掛けて書き直した（前の比: 腕 0.87・0.92、脚 0.72・0.94・0.76、頭 1.22・0.97・1.96、骨盤 0.80・0.88・3.2、
-        // 胴 0.61・1・0.95、足 0.46・1.12・0.32。四足の体は人の基準とは別の生き物で、人の基準の移し替えで大きさが変わる理由が無い）。
-        BodyPartKind.UpperArm when FourLegged => new(0.862f * Height * Arms, 0.911f * Height * Muscle, 0.964f * Height * Muscle),
-        BodyPartKind.Forearm when FourLegged => new(0.994f * Height * Arms, 0.87f * Height * Muscle, 0.92f * Height * Muscle),
-        BodyPartKind.UpperArm or BodyPartKind.Forearm => new(Height * Arms, Height * Muscle, Height * Muscle),
-        BodyPartKind.Thigh when FourLegged => new(0.566f * Height * Muscle, 0.817f * Height * Legs, 0.629f * Height * Muscle),
-        BodyPartKind.Shin when FourLegged => new(0.732f * Height * Muscle, 0.794f * Height * Legs, 0.80f * Height * Muscle),
-        BodyPartKind.Thigh or BodyPartKind.Shin => new(Height * Muscle, Height * Legs, Height * Muscle),
-        BodyPartKind.Head when FourLegged => new(1.098f * Height, 0.819f * Height, 1.411f * Height),
-        BodyPartKind.Head => new(Height),
-        BodyPartKind.Pelvis when FourLegged => new(0.651f * Height * Muscle, 0.792f * Height, 2.617f * Height * Muscle),
-        BodyPartKind.Chest when FourLegged => new(0.4575f * Height * Muscle, 0.746f * Height, 0.777f * Height * Muscle),
-        BodyPartKind.Foot when FourLegged => new(0.552f * Height * Muscle, 1.26f * Height, 0.308f * Height * Muscle),
-        // 人の足（かかと・つま先）は骨格の大きさ: 太さ（筋肉・脂肪の厚み）で長さも幅も変えない（細い人の足が短くならない。2026-11-27）。
-        BodyPartKind.Foot or BodyPartKind.Toe => new(Height),
-        _ => new(Height * Muscle, Height, Height * Muscle),
+        ArgumentNullException.ThrowIfNull(plan);
+        return new BodyBuild(FourLegged: plan == BodyPlan.Quadruped);
+    }
+
+    /// <summary>部位の箱の半分の大きさの比 = 体の記述の基準（<see cref="BodyPlan.DimensionOf"/>）× この体格の比。</summary>
+    public Vector3 ScaleOf(BodyPartKind kind)
+    {
+        var d = Plan.DimensionOf(kind);
+        return new Vector3(d.Coefficient.X * Height * Ratio(d.X), d.Coefficient.Y * Height * Ratio(d.Y), d.Coefficient.Z * Height * Ratio(d.Z));
+    }
+
+    private float Ratio(DimensionBasis basis) => basis switch
+    {
+        DimensionBasis.Arms => Arms,
+        DimensionBasis.Legs => Legs,
+        DimensionBasis.Muscle => Muscle,
+        _ => 1f,
     };
 
     public float SectionRatio => Height * Height * Muscle * Muscle;
@@ -72,5 +82,5 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
     public float LegTorqueRatio => SectionRatio * Height * Legs;
 
     /// <summary>脚の対の数（人は前の 1 対、四足は前後の 2 対、足した対があればその分。後ろの対・足した対は前の対と同じ寸法の脚: <c>Fighter.AddRearRig</c>）。</summary>
-    public int LegPairs => FourLegged ? 2 + ExtraLegPairs : 1;
+    public int LegPairs => Plan.BaseLegPairs + (Plan.AcceptsExtraLegPairs ? ExtraLegPairs : 0);
 }

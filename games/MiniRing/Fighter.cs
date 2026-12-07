@@ -176,7 +176,7 @@ public sealed partial class Fighter
 
         var pelvisY = world.GetState(parts.Pelvis).Position.Y;
         var footBottom = MathF.Min(world.GetState(parts.LeftFoot).Position.Y, world.GetState(parts.RightFoot).Position.Y)
-            + FootGeometry.ContactOnHeel(halfExtents.Foot, tuning.Build.FourLegged).Y;
+            + FootGeometry.ContactOnHeel(halfExtents.Foot, tuning.Build.Plan.PointedFeet).Y;
         _standHeight = pelvisY - footBottom;
         _restTorso = MathF.Max(0.141f, world.GetState(parts.Head).Position.Y - pelvisY);
         var height = world.GetState(parts.Head).Position.Y + halfExtents.Head.Y - footBottom;
@@ -1869,13 +1869,13 @@ public sealed partial class Fighter
 
         // HumanoidRagdoll は +Z 向き・T ポーズで生成される。足裏高さを測ってから全体を持ち上げ、ヨー回転する。
         var (parts, built, joints) = HumanoidRagdoll.BuildDetachable(world, feetPosition + new Vector3(0f, 1f, 0f), name, tuning.Masses, halfExtents, jointMotorScale: tuning.TorqueScale,
-            overlap: tuning.JointOverlap, footForwardOffset: tuning.FootForwardOffset, elbowHz: tuning.ElbowHingeHz, splitTorso: tuning.SplitTorso && !tuning.Build.FourLegged,
+            overlap: tuning.JointOverlap, footForwardOffset: tuning.FootForwardOffset, elbowHz: tuning.ElbowHingeHz, splitTorso: tuning.SplitTorso && tuning.Build.Plan.CanSplitTorso,
             spineHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Spine), shoulderHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.RightShoulder), neckHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Neck), legHz: tuning.LegJointHz, ankleLimitHz: tuning.AnkleLimitHz);
         RemoveNeckDamper(world, joints);
-        var footBottom = world.GetState(parts.LeftFoot).Position.Y + FootGeometry.ContactOnHeel(built.Foot, tuning.Build.FourLegged).Y;
+        var footBottom = world.GetState(parts.LeftFoot).Position.Y + FootGeometry.ContactOnHeel(built.Foot, tuning.Build.Plan.PointedFeet).Y;
         var lift = feetPosition.Y - footBottom + 0.00563f;
         var toes = AddToes(world, tuning, name, parts, built);
-        var rear = tuning.Build.FourLegged ? AddRearRig(world, tuning, name, parts, built, toes, ref joints) : null;
+        var rear = tuning.Build.Plan.HasRearLegs ? AddRearRig(world, tuning, name, parts, built, toes, ref joints) : null;
         var pivot = world.GetState(parts.Pelvis).Position;
         var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yawRadians);
         foreach (var id in (int[])[.. parts.All, toes.AigisLeft, toes.AigisRight, .. (rear?.Bodies ?? [])])
@@ -1893,7 +1893,7 @@ public sealed partial class Fighter
     private static ToeParts AddToes(PhysicsWorld world, FighterTuning tuning, string name, HumanoidRagdoll.Parts parts, HumanoidRagdoll.HalfExtents half)
     {
         var heel = half.Foot;
-        var pointed = tuning.Build.FourLegged;
+        var pointed = tuning.Build.Plan.PointedFeet;
         var toeHalf = FootGeometry.ToeHalf(heel, pointed);
         (int Toe, int Servo, int Hinge) Add(int foot, string side)
         {
@@ -2373,7 +2373,7 @@ public sealed partial class Fighter
             : part == p.LeftShin || part == p.RightShin ? h.Shin
             : RearKindOf(part) == BodyPartKind.Thigh ? h.Thigh
             : RearKindOf(part) == BodyPartKind.Shin ? h.Shin
-            : IsToe(part) ? FootGeometry.ToeHalf(h.Foot, Build.FourLegged)
+            : IsToe(part) ? FootGeometry.ToeHalf(h.Foot, Build.Plan.PointedFeet)
             : KindOf(part) == BodyPartKind.Coxa ? _tuning.CoxaHalf
             : h.Foot;
     }

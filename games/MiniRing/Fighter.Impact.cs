@@ -97,7 +97,7 @@ public sealed partial class Fighter
                 continue;
             }
 
-            var rigid = Build.FourLegged && joint.Joint == HumanoidRagdoll.RagdollJoint.Spine
+            var rigid = Build.Plan.RigidThorax && joint.Joint == HumanoidRagdoll.RagdollJoint.Spine
                 && joint.ParentPart == Parts.Chest && joint.ChildPart == Parts.Pelvis
                 && _world.HasConstraint(joint.PrimaryConstraintId);
             var anchor = _world.GetJointAnchors(joint.PrimaryConstraintId)?.AnchorA;
