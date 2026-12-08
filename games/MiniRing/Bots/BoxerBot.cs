@@ -176,6 +176,8 @@ public sealed class BoxerBot : IFighterControl
     private float _comboClock;
     private bool _comboIsCounter;
     private bool _wantAttack;
+    /// <summary>攻めに入るとき先に決めた蹴り（<see cref="BotStyle.KickPlan"/>）。その蹴りの始めの間合いまで近づいて蹴る。</summary>
+    private (KickTechnique Kick, bool Lead)? _plannedKick;
     private float _approachTime;
     private float _cooldown = 1.678f; // 最初の攻めまでの間 [s]
     private float _exitTimer;
@@ -896,6 +898,10 @@ public sealed class BoxerBot : IFighterControl
     private BuildRead _build;
 
     /// <summary>打ちに入る間合い（胸と胸、腕の長さ倍）: 腕が相手より短いほど相手の腕の内側へ深く入る（<see cref="BotStyle.BuildInside"/>）。</summary>
+    /// <summary>先に決めた蹴りの始めの間合い（腕の長さの倍数）。</summary>
+    private float StartRangeOf((KickTechnique Kick, bool Lead) plan)
+        => KickSpec.Of(plan.Kick).StandoffFor(plan.Lead ? Style.Lead : (Style.Lead == Hand.Left ? Hand.Right : Hand.Left), Style.Lead);
+
     private float AttackRangeNow => Style.AttackRange * _build.Inside(Style);
 
     /// <summary>拳が守りを始めた時の頭（胴）の所まで「届いた」とみなす、拳の中心からの距離 [腕の長さ]（頭の半径 + 拳の半径 ≈ 19 cm、腕の長さ 0.53 m）。</summary>
@@ -984,7 +990,7 @@ public sealed class BoxerBot : IFighterControl
 
         _combo = null; // 守るときは連打を打ち切る（出ている拳はそのまま戻す）
         _comboLunged = false;
-        _wantAttack = false;
+        _wantAttack = false; _plannedKick = null;
         foreach (var hand in Hands)
         {
             // 溜めの途中の拳（まだ構えにある）は取りやめる。ブロックは両手で覆うので、出ている拳も引く（レビュー指摘: 回避の最中に溜めの拳が出ていた）。
@@ -1247,9 +1253,18 @@ public sealed class BoxerBot : IFighterControl
         if (_wantAttack)
         {
             _approachTime += dt;
-            if (distance <= AttackRangeNow * reach * 1.15f)
+            var planned = _plannedKick;
+            if (planned is { } plan && distance <= StartRangeOf(plan) * 1.05f * reach)
             {
                 _wantAttack = false;
+                _plannedKick = null;
+                _kick = plan.Kick;
+                _kickLead = plan.Lead;
+                _kickTime = -Style.KickShift;
+            }
+            else if (planned is null && distance <= AttackRangeNow * reach * 1.15f)
+            {
+                _wantAttack = false; _plannedKick = null;
                 if (distance < 0.909f * reach && Draw("throw-rate", Style.ThrowRate) < Style.ThrowRate)
                 {
                     StartThrow();
@@ -1260,7 +1275,7 @@ public sealed class BoxerBot : IFighterControl
                 }
                 else
                 {
-                    if (Style.KickRate <= 0f || Draw("kick-rate", Style.KickRate) >= Style.KickRate || Style.KickWeights.Values.Sum() + Style.LeadKickWeights.Values.Sum() <= 0f)
+                    if (Style.KickPlan || Style.KickRate <= 0f || Draw("kick-rate", Style.KickRate) >= Style.KickRate || Style.KickWeights.Values.Sum() + Style.LeadKickWeights.Values.Sum() <= 0f)
                     {
                         StartCombo(PickCombo(), counter: false);
                     }
@@ -1275,14 +1290,14 @@ public sealed class BoxerBot : IFighterControl
             else if (Style.LungeRange > 0f && distance <= (AttackRangeNow * 1.15f + Style.LungeRange) * reach)
             {
                 // 飛び込み: 拳の届く間合いの少し外から、脚のバネを前へ放って詰めながら打ち始める（LungeRange。どれだけ詰まるかは体が決める）。
-                _wantAttack = false;
+                _wantAttack = false; _plannedKick = null;
                 Lunge(LungeShare(distance, reach), 0f);
                 StartCombo(PickCombo(), counter: false);
                 _comboLunged = true;
             }
             else if (_approachTime > ApproachTimeout || distance > EngageRange * reach * 1.3f)
             {
-                _wantAttack = false;
+                _wantAttack = false; _plannedKick = null;
                 _cooldown = 0.5035f;
                 ApproachGiveUps++;
             }
@@ -1308,6 +1323,8 @@ public sealed class BoxerBot : IFighterControl
 
         _wantAttack = true;
         _approachTime = 0f;
+        _plannedKick = Style.KickPlan && Style.KickRate > 0f && Style.KickWeights.Values.Sum() + Style.LeadKickWeights.Values.Sum() > 0f && Draw("kick-rate", Style.KickRate) < Style.KickRate
+            ? PickKick(distance, reach) : null;
     }
 
     /// <summary>
@@ -1627,7 +1644,7 @@ public sealed class BoxerBot : IFighterControl
         // 弱った相手を詰める層: 相手が開いているほど、普段の立ち位置を打つ間合いへ寄せる（離れて待たず、詰めて打ち続ける。FinishPress）。
         var press = Press;
         neutral += (AttackRangeNow - neutral) * press;
-        var desired = _wantAttack || _combo is not null ? AttackRangeNow
+        var desired = _wantAttack && _plannedKick is { } plannedKick ? StartRangeOf(plannedKick) : _wantAttack || _combo is not null ? AttackRangeNow
             : _exitTimer > 0f ? neutral + (0.3f * (1f - press))
             : neutral;
         // 疲れたときは相手の拳・武器の届く範囲の外へ。遠くへ逃げ続けず、届かない所で止まって息を整える。
@@ -1866,7 +1883,7 @@ public sealed class BoxerBot : IFighterControl
     private void ResetActions()
     {
         _combo = null;
-        _wantAttack = false;
+        _wantAttack = false; _plannedKick = null;
         _lungeTime = 0f;
         _comboLunged = false;
         if (_defense != Defense.None)
