@@ -112,9 +112,9 @@ public sealed class HipVariantProbe
     {
         var kinds = new[]
         {
-            Aigis.Physics.HumanoidRagdoll.RagdollJoint.Spine, Aigis.Physics.HumanoidRagdoll.RagdollJoint.Thoracolumbar, Aigis.Physics.HumanoidRagdoll.RagdollJoint.Neck,
-            Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightShoulder, Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftShoulder, Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightElbow,
-            Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightHip, Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftHip,
+            MiniRing.Body.HumanoidRagdoll.RagdollJoint.Spine, MiniRing.Body.HumanoidRagdoll.RagdollJoint.Thoracolumbar, MiniRing.Body.HumanoidRagdoll.RagdollJoint.Neck,
+            MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightShoulder, MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftShoulder, MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightElbow,
+            MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightHip, MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftHip,
         };
         foreach (var name in (Environment.GetEnvironmentVariable("HIPVARIANTS") ?? "base").Split(','))
         {

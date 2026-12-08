@@ -303,9 +303,9 @@ public sealed class LocomotionP0bProbe
                 {
                     foreach (var kind in new[]
                     {
-                        Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftHip, Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightHip,
-                        Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftKnee, Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightKnee,
-                        Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftAnkle, Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightAnkle,
+                        MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftHip, MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightHip,
+                        MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftKnee, MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightKnee,
+                        MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftAnkle, MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightAnkle,
                     })
                     {
                         maxGap = MathF.Max(maxGap, cpu.JointGap(kind) ?? 0f);

@@ -1,7 +1,7 @@
+using MiniRing.Body;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
-using Aigis.Physics;
 using MiniRing.Motion;
 using MiniRing.Voxels;
 using MiniRing.Weapons;

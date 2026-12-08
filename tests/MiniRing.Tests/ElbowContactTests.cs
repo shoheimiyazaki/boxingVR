@@ -178,18 +178,31 @@ public sealed class ElbowContactTests
     [TestMethod]
     public void EveryElbow_LandsAsAHit_ThroughTheFistImpactPath()
     {
+        // 体の版 122（P5b）: 肘の乗る質量が拳と同じ道（関節で連なった体の有効質量）になった。式の道（腕 + 連結度 × 体の有効質量、9 kg 前後）では、
+        // 上へ突き上げる肘が構えた腕へ 1 m/s 前後の遅さで触れただけでも打撃に数えたが、今は同じ接触でも 1.2〜1.8 N s の力積しか渡らず、
+        // 「触れただけ・押し合い」（MinimumDamage 未満）になる。速さのある肘（横から払う肘が心臓へ当たる 4 m/s）は打撃に数える。
+        // 肘は全部が打撃になるのではなく、速く当たった肘が打撃になる、が物理として正しい期待値。
+        var landed = 0;
         foreach (var kind in Enum.GetValues<ElbowTechnique>())
         {
             var r = Run(kind, distanceScale: CloseIn);
             Console.WriteLine(Describe(kind.ToString(), r));
-            Assert.IsGreaterThan(0, r.Hits, $"{kind} lands as a counted hit (ApplyHit)");
-            Assert.IsGreaterThan(0f, r.MaxSpeed, $"{kind} moves into the victim");
-            Assert.IsGreaterThan(0f, r.MaxEnergy, $"{kind} carries energy");
+            Assert.IsGreaterThan(5f, r.MaxElbowSpeed, $"{kind} swings the elbow fast");
+            if (r.Hits > 0)
+            {
+                landed++;
+                Assert.IsGreaterThan(0f, r.MaxSpeed, $"{kind} moves into the victim");
+                Assert.IsGreaterThan(0f, r.MaxEnergy, $"{kind} carries energy");
+            }
+
             if (kind == ElbowTechnique.Horizontal)
             {
+                Assert.IsGreaterThan(0, r.Hits, "the horizontal elbow lands as a counted hit (ApplyHit)");
                 Assert.IsLessThan(0.25f, r.MinElbowToAim, "the horizontal elbow sweeps near the aim instead of rising out of reach");
             }
         }
+
+        Assert.IsGreaterThan(0, landed, "at least one elbow lands as a hit");
     }
 
     private static readonly float[] SlowScales = [1.3f, 1.35f, 1.4f, 1.45f, 1.5f];

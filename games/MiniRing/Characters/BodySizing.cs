@@ -113,7 +113,7 @@ public static class BodySizing
         var masses = tuning.Masses;
         var leg = masses.Thigh + masses.Shin + masses.Foot + tuning.ToeMass;
         // 四足は脚ごとに骨盤と腿の間の基節（coxa、Fighter.AddRearRig）を 1 つ持つ。
-        var coxae = build.FourLegged ? 2f * build.LegPairs * tuning.CoxaMass : 0f;
+        var coxae = build.Plan.HasRearLegs ? 2f * build.LegPairs * tuning.CoxaMass : 0f;
         var trunkAndArms = masses.Total - (2f * (masses.Thigh + masses.Shin + masses.Foot));
         return trunkAndArms + (2f * build.LegPairs * leg) + coxae;
     }

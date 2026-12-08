@@ -1,6 +1,6 @@
+using MiniRing.Body;
 using System.Numerics;
 using System.Text.Json.Serialization;
-using Aigis.Physics;
 
 namespace MiniRing;
 
@@ -65,7 +65,7 @@ public sealed record FighterTuning
 
     /// <summary>足首から足の中心までの前へのずれを決める値 [m]（Aigis の既定 5cm は 1.7m の体用。そのままでは、かかとが足首から後ろへ 5cm 飛び出していた）。</summary>
     [JsonIgnore]
-    public float FootForwardOffset => Build.FourLegged ? HalfExtents.Foot.Z : HumanoidRagdoll.FootForwardOffset * Scale;
+    public float FootForwardOffset => Build.Plan.FootPivotAtFootLength ? HalfExtents.Foot.Z : HumanoidRagdoll.FootForwardOffset * Scale;
 
     internal Vector3 CoxaHalf => BodyBuild.CoxaHalf(HalfExtents.Pelvis);
 
@@ -456,14 +456,6 @@ public sealed record FighterTuning
     public bool HipDrive { get; init; }
 
     /// <summary>
-    /// 当たりを、関節で連なった両者の体の有効質量（<see cref="Fighter.ArticulatedMass"/>）の衝突として解く（2026-11-22、ユーザーの指定: 拳に乗る体重を物理から）。
-    /// 力積 J = (1 + 反発) × 近づく速さ ÷ (1/m打つ側 + 1/m打たれる側)。ボクセルの接触が 2 つの剛体だけで渡した分との差を、当たった点に作用・反作用で加え、
-    /// 体への伝わりは物理の関節に任せる（式の有効質量 <c>PunchMechanics.ImpactMass</c> と、体の分の運動量を足す押し込み <c>CarryBody</c> は使わない）。
-    /// 手にはめた物（グローブ）の打撃に効く。
-    /// </summary>
-    public bool ArticulatedImpact { get; init; }
-
-    /// <summary>
     /// 打撃の接触が続く時間 [s]（<see cref="Fighter.ArticulatedMass"/> の関節の筋の構え）。この間に関節の筋（サーボ）がばね k・減衰 b で出せる受け止めを、
     /// 関節の回りに足す慣性 D = k T²/π² + b T とみなす（半周期の正弦の接触）。筋の力の上限で頭打ち（D ≤ τ_max T r / v: 関節が出せる角の力積 ÷ 必要な回りの速さ）。
     /// 12 ms: グローブの打撃の接触の長さの目安（10〜20 ms、Walilko ほか 2005 の打撃の力の時間の幅）。
@@ -760,6 +752,15 @@ public sealed record FighterTuning
     /// 固くすると立つ・歩く・起き上がるが変わる（TOE_GAP_STUDY）ので、既定は 0 のまま、測って採った設定だけが上げる。
     /// </summary>
     public float LegJointHz { get; init; }
+
+    /// <summary>股の位置の拘束の固さ [Hz]。0 は <see cref="LegJointHz"/>（それも 0 なら 8.94 Hz）。関節ごとに 1 つずつ固くして効きを測るための口（地図 V11・P3）。</summary>
+    public float HipJointHz { get; init; }
+
+    /// <summary>膝の位置の拘束の固さ [Hz]。0 は <see cref="LegJointHz"/>（それも 0 なら 8.94 Hz）。</summary>
+    public float KneeJointHz { get; init; }
+
+    /// <summary>足首の位置の拘束の固さ [Hz]。0 は <see cref="LegJointHz"/>（それも 0 なら 10.72 Hz）。</summary>
+    public float AnkleJointHz { get; init; }
 
     /// <summary>
     /// 足首の可動域の限界（swing・twist）のバネの固さ [Hz]。0 は今まで通り（swing 4.77 Hz・twist 7.15 Hz）。柔らかい限界は、足首が限界を超えて曲がり（足が変な向きに曲がる）、
@@ -1228,7 +1229,7 @@ public sealed record FighterTuning
 
     /// <summary>つま先 1 つの質量 [kg]（ボクセルの実測、<see cref="Masses"/> と同じ）。</summary>
     [JsonIgnore]
-    public float ToeMass => Voxels.BodyMassTable.MassOf(this, BodyPartKind.Toe, FootGeometry.ToeHalf(HalfExtents.Foot, Build.FourLegged)) * MassScale;
+    public float ToeMass => Voxels.BodyMassTable.MassOf(this, BodyPartKind.Toe, FootGeometry.ToeHalf(HalfExtents.Foot, Build.Plan.PointedFeet)) * MassScale;
 
     /// <summary>従来の体（一体の胴・腕と体を世界から直接動かす）。比べもの・古い記録の再生用。標準は <see cref="Default"/>（分割胴、2026-11-22 に制式採用）。</summary>
     public static FighterTuning Legacy { get; } = new();
@@ -1421,8 +1422,12 @@ public sealed record FighterTuning
     /// </summary>
     public static FighterTuning Default { get; } = DynamicPunch with
     {
+        // 体の版 119（仮・physics-layers、P3）: 股・膝・足首の位置の拘束を 8.94 / 10.72 Hz → 20 Hz（背骨と同じ。蹴りの振りで膝 68 → 16 mm・足首 63 → 21 mm、
+        // 試合の 99 パーセンタイルで股 55 → 14 mm。boutstat 48 種 × 2 組で打たれず倒れ 55 → 50 は誤差内。30 Hz なら開きは半セル未満だが、倒れが 401 → 280・打たれず倒れ 55 → 27 と試合が変わる。docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md §4 P3）。首は据え置き（同 §4）。
+        HipJointHz = 20f,
+        KneeJointHz = 20f,
+        AnkleJointHz = 20f,
         HipDrive = true,
-        ArticulatedImpact = true,
         HandReactionShare = 1f,
         WeightShiftShare = 0f,
         PelvisRotatorTorque = 300f * StandardBodyStrength.Trunk,

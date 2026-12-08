@@ -1,6 +1,8 @@
 using System.Numerics;
 
-namespace Aigis.Physics;
+using Aigis.Physics;
+
+namespace MiniRing.Body;
 
 /// <summary>
 /// Re-creating ONE anatomical joint on a ragdoll that has already been built — the inverse of the
@@ -194,7 +196,8 @@ public static partial class HumanoidRagdoll
         Vector3 parentLocal,
         Vector3 childLocal,
         float jointMotorScale = 1f,
-        float frequency = DefaultHingeHz)
+        float frequency = DefaultHingeHz,
+        float ankleFrequency = DefaultAnkleHz)
     {
         ArgumentNullException.ThrowIfNull(world);
         if (!(frequency > 0f) || !float.IsFinite(frequency))
@@ -244,7 +247,7 @@ public static partial class HumanoidRagdoll
                 world, joint, bodyA, bodyB, localA, localB,
                 Vector3.UnitX, XAxisTwistBasis, Radians(-10f), Radians(140f), jointMotorScale, frequency),
             RagdollJoint.LeftAnkle or RagdollJoint.RightAnkle => AnkleGroup(
-                world, joint, bodyA, bodyB, localA, localB, jointMotorScale),
+                world, joint, bodyA, bodyB, localA, localB, jointMotorScale, ankleFrequency),
             _ => throw new ArgumentOutOfRangeException(nameof(joint), joint, "Unknown ragdoll joint."),
         };
 
@@ -284,10 +287,10 @@ public static partial class HumanoidRagdoll
     /// <summary>The local-anchor twin of <see cref="AnkleJoint"/>, including its own softer
     /// frequencies and its reduced motor force.</summary>
     private static JointGroup AnkleGroup(
-        PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 localA, Vector3 localB, float motorScale)
+        PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 localA, Vector3 localB, float motorScale, float frequency = DefaultAnkleHz)
     {
         var deg = MathF.PI / 180f;
-        var ball = world.AddBallSocket(bodyA, bodyB, localA, localB, frequency: 10.72f, dampingRatio: 1f);
+        var ball = world.AddBallSocket(bodyA, bodyB, localA, localB, frequency: frequency, dampingRatio: 1f);
         var swing = world.AddSwingLimit(bodyA, bodyB, Vector3.UnitY, Vector3.UnitY, 40f * deg, frequency: 4.767f, dampingRatio: 1f);
         var twist = world.AddTwistLimit(bodyA, bodyB, YAxisTwistBasis, YAxisTwistBasis, -12f * deg, 12f * deg, frequency: 7.150f, dampingRatio: 1f);
         var motor = world.AddAngularMotor(bodyA, bodyB, maximumForce: AnkleJointMotorForce * motorScale, softness: 0.03357f);

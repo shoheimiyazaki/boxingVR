@@ -26,7 +26,7 @@
 |---|---|---|---|
 | V1 | 外の力（P4・§2.3）: 骨盤のホバー・起こすねじり・体を運ぶ力・体を足の上へ | `Fighter.ApplyHover`（Fighter.cs:3202）・`ApplyUprightImpulse`（3460）・`ApplyFacingAndUpright`（3247）・`ApplyBodyOverFeet`（2828）・`ApplyMovement`（3562）、`FighterTuning.HybridPunch`・`HipDrive` | **大** |
 | V2 | 体の種類の分岐（P3）: `FourLegged` が 20 ファイル・約 60 か所（`Fighter.cs` 12・`BodyBuild` 10・`BodyMassTable` 6・`BoxerBody` 5・`CharacterMaker` 5・`BoxerBot` 2・`VrPlayerMapper` 1…）、`Fighter.Quadruped.cs` | 全層に散る | **大** |
-| V3 | L0 が人体を知る（§2.1）: `HumanoidRagdoll`（`ArmChain`・`LegChain`・`AddLegServos`・`HipPivotOffsetX`・`ChestFrontPanel*`）が `Aigis.Physics` に | `src/Aigis.Physics/HumanoidRagdoll*.cs` | **大** |
+| V3 | L0 が人体を知る（§2.1）: `HumanoidRagdoll`（`ArmChain`・`LegChain`・`AddLegServos`・`HipPivotOffsetX`・`ChestFrontPanel*`）が `Aigis.Physics` に | `src/Aigis.Physics/HumanoidRagdoll*.cs`（今は `games/MiniRing/Body/`） | **大**（済み: S2-2 と P1、2026-12-08。`KnownEngineBodyNames` は空） |
 | V4 | 一つの現象に二つの式（P6）: 拳の重さを `PunchMechanics.ImpactMass`・`Fighter.ImpactMass` の有効質量の式で出し、接触の解の力積と別 | `PunchMechanics.cs`・`Fighter.Impact.cs` | **大** |
 | V5 | L6 が体を直接書き換える（§2.2）: 休みの再生が `fighter.Voxels?.Regenerate` を団体の値 `RegenVoxelsPerSecond` で直接呼ぶ | `BoxingGame.cs:1574-1581`・`MatchRules` | 中 |
 | V6 | 見えない倍率（P1）: 材料に相似の倍率 `BoxerAnatomy.Doll`（応力 × 0.4033 …）。材料の表がゲームの解剖のファイルに | `Voxels/BoxerAnatomy.cs:111-123`、DEBT 9 | 中 |

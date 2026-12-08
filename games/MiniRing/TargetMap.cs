@@ -94,9 +94,9 @@ public sealed class TargetMap(Fighter target)
             case AimGoal.Chin:
                 return marks?.Chin();
             case AimGoal.NeckSeam:
-                return target.StructuralAim(Aigis.Physics.HumanoidRagdoll.RagdollJoint.Neck);
+                return target.StructuralAim(MiniRing.Body.HumanoidRagdoll.RagdollJoint.Neck);
             case AimGoal.TorsoSeam:
-                return target.StructuralAim(Aigis.Physics.HumanoidRagdoll.RagdollJoint.Spine);
+                return target.StructuralAim(MiniRing.Body.HumanoidRagdoll.RagdollJoint.Spine);
             case AimGoal.Temple:
                 var left = marks?.Temple(true);
                 var right = marks?.Temple(false);

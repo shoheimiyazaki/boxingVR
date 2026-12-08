@@ -519,7 +519,7 @@ public sealed partial class BoxerBody
     private readonly HashSet<int> _holdsFarEnd = [];
 
     /// <summary>この体格の体を作る材質の表（四足の体はエイリアンの材質: <see cref="AlienAnatomy.Palette"/>）。働きの値は <see cref="TissuePhysiology.Of"/>。</summary>
-    public static VoxelPalette PaletteFor(BodyBuild build) => build.FourLegged ? AlienAnatomy.Palette : BoxerAnatomy.Palette;
+    public static VoxelPalette PaletteFor(BodyBuild build) => build.Plan.Anatomy.Palette;
 
     /// <summary>
     /// 部位 <paramref name="kind"/>（箱の半分の大きさ <paramref name="half"/>）のボクセルの格子を、試合の体と同じ手順で作る
@@ -532,21 +532,15 @@ public sealed partial class BoxerBody
     internal static VoxelGrid BuildPartGrid(BodyPartKind kind, Vector3 half, FighterTuning tuning, LowPoly.BoxerModel? shapes,
         LowPoly.BoxerModel? standardShapes, Outfit? outfit, BoxerVoxelOverrides? overrides, FaceLook? look, ref VoxelPalette? lookPalette, bool mirrorX = false)
     {
-        if (tuning.Build.FourLegged)
+        var style = tuning.Build.Plan.Anatomy;
+        if (!style.WearsOutfit)
         {
             outfit = null;
-            lookPalette ??= look?.Palette(AlienAnatomy.Palette) ?? AlienAnatomy.Palette;
-            if (kind == BodyPartKind.Head)
-            {
-                var head = AlienAnatomy.Head(half, lookPalette);
-                BoxerSpine.Place(kind, head);
-                return head;
-            }
+        }
 
-            if (kind is BodyPartKind.Coxa or BodyPartKind.Foot or BodyPartKind.Toe)
-            {
-                return AlienAnatomy.LegSegment(kind, half, lookPalette);
-            }
+        if (style.OwnPartGrid(kind, half, look, ref lookPalette) is { } own)
+        {
+            return own;
         }
 
         var sourceHalf = half / tuning.Build.ScaleOf(kind);
@@ -576,10 +570,7 @@ public sealed partial class BoxerBody
             grid = look.Restyle(kind, grid, lookPalette);
         }
 
-        if (tuning.Build.FourLegged)
-        {
-            grid = AlienAnatomy.Plate(kind, grid, lookPalette!, mirrorX);
-        }
+        grid = style.Finish(kind, grid, lookPalette, mirrorX);
 
         BoxerSpine.Place(kind, grid); // 頸椎・脊髄は外見のセルに触れず、中の材質だけ（顔の彫り直しの後に置いて位置を保つ）
         return grid;
@@ -632,7 +623,7 @@ public sealed partial class BoxerBody
         _deathFraction = tuning.OrganDeathFraction;
         _contactSlack = tuning.JointContactSlack;
         _looseCellLimit = tuning.LooseCellLimit;
-        if (tuning.Build.FourLegged)
+        if (!tuning.Build.Plan.Anatomy.WearsOutfit)
         {
             outfit = null;
         }
@@ -679,7 +670,7 @@ public sealed partial class BoxerBody
             VoxelGrid? faceGrid = null;
             FaceCellColors? faceColors = null;
             var faceStart = StepProfile.Begin();
-            if (kind == BodyPartKind.Head && !tuning.Build.FourLegged)
+            if (kind == BodyPartKind.Head && tuning.Build.Plan.Anatomy.HasFaceLayer)
             {
                 // 頭: 14 mm の格子は頭蓋骨・脳・首の中だけ。その外は顔の層（7 mm）が持つ（FaceLayer）。剛体の質量と当たりの箱は 2 つの格子の和になる（AddCompanion）。
                 var spec = face ?? (look is not null ? FaceSpec.FromLook(look, "face") : FaceSpec.For("standard"));

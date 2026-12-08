@@ -2362,6 +2362,11 @@ public sealed partial class BoxingGame
             return 0f;
         }
 
+        if (attacker.UsesArticulatedImpact)
+        {
+            return MathF.Max(0f, attacker.ArticulatedMass(striker.Body.BodyId, before.Position, before.LinearVelocity / speed, speed) - _world.GetMass(striker.Body.BodyId));
+        }
+
         var factor = BodyFactor(attacker, before.LinearVelocity, before.Position, attacker.ShoulderPosition(side), attacker.Parts.Chest, PreStepBodyVelocity(OpponentOf(attacker)), before.LinearVelocity);
         var total = attacker.ElbowImpactMass(side, before.Position, before.LinearVelocity / speed, out _, factor);
         return MathF.Max(0f, total - _world.GetMass(striker.Body.BodyId));
@@ -2419,6 +2424,11 @@ public sealed partial class BoxingGame
         if (speed <= 0f)
         {
             return false;
+        }
+
+        if (attacker.UsesArticulatedImpact)
+        {
+            return ArticulatedStrike(attacker, side, victim, part, hit, contactTwist, velocity, speed, striker.Body.BodyId, attacker.ArmMass(side), _elbowCooldown, elbow: true);
         }
 
         var drive = BodyFactor(attacker, velocity, hit.Point, attacker.ShoulderPosition(side), attacker.Parts.Chest, struck, hit.Direction);
@@ -2514,7 +2524,7 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
-    /// グローブの打撃を、関節で連なった両者の体の衝突として解く（<see cref="FighterTuning.ArticulatedImpact"/>）。
+    /// グローブの打撃を、関節で連なった両者の体の衝突として解く（関節駆動でない体は全部）。
     /// 力積 J = (1 + 反発) × 近づく速さ × 換算質量（1/m打つ側 + 1/m打たれる側 の逆数）。m は当たった点・当たる向きの <see cref="Fighter.ArticulatedMass"/>。
     /// ボクセルの接触が 2 つの剛体（グローブと打たれた部位）だけで渡した法線の力積との差を、当たった点に作用・反作用で加える（体への伝わりは関節の拘束が解く）。
     /// 頭なら、点のずれが回した分を接触の回しに足して脳しんとう。得点の運動量は J（乗った質量は J ÷ 速さ）。
@@ -2522,8 +2532,19 @@ public sealed partial class BoxingGame
     private bool ArticulatedPunch(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist, Vector3 velocity, float speed)
     {
         var glove = hit.A == part.Body ? hit.B : hit.A;
+        return ArticulatedStrike(attacker, hand, victim, part, hit, contactTwist, velocity, speed, glove.BodyId, attacker.ArmMass(hand), _hitCooldown);
+    }
+
+    /// <summary>
+    /// 拳・肘・蹴りの打撃を、関節で連なった両者の体の衝突として解く（拳の <see cref="ArticulatedPunch"/> を一般にしたもの。同じ現象に式は 1 つ）。
+    /// <paramref name="strikerBody"/> は打った側の剛体（グローブ・肘の骨・蹴る骨）、<paramref name="ownMass"/> はその道具そのものの質量（腕・脚。体の分の見積もりの引き算）、
+    /// <paramref name="cooldown"/> は同じ道具の連続した当たりを数えない間隔の表。
+    /// </summary>
+    private bool ArticulatedStrike(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist, Vector3 velocity, float speed,
+        int strikerBody, float ownMass, Dictionary<(Fighter, Hand), float> cooldown, bool elbow = false, bool kick = false, KickPart kickerPart = KickPart.None)
+    {
         var direction = hit.Direction.LengthSquared() > 1e-12f ? Vector3.Normalize(hit.Direction) : Vector3.Normalize(velocity);
-        var striker = attacker.ArticulatedMass(glove.BodyId, hit.Point, direction, speed);
+        var striker = attacker.ArticulatedMass(strikerBody, hit.Point, direction, speed);
         var struckMass = victim.ArticulatedMass(part.Body.BodyId, hit.Point, direction, speed);
         var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, struckMass)));
         var impulse = (1f + VoxelContact.Restitution) * speed * reduced;
@@ -2536,26 +2557,26 @@ public sealed partial class BoxingGame
             return false;
         }
 
-        _hitCooldown[(attacker, hand)] = RehitCooldown;
+        cooldown[(attacker, hand)] = RehitCooldown;
         // 接触が 2 つの剛体だけで渡した分との差を、当たった点に作用・反作用で加える。
         var given = MathF.Abs(Vector3.Dot(hit.ImpulseOnB, hit.Normal));
         var extra = direction * MathF.Max(0f, impulse - given);
         var struckState = _world.GetState(part.Body.BodyId);
-        var gloveState = _world.GetState(glove.BodyId);
+        var strikerState = _world.GetState(strikerBody);
         var twist = Vector3.Cross(hit.Point - struckState.Position, extra);
         var extraBlow = HeadBlow.At(struckState.Position, hit.Point, extra, speed);
         _world.ApplyLinearImpulse(part.Body.BodyId, extra);
         _world.ApplyAngularImpulse(part.Body.BodyId, twist);
-        _world.ApplyLinearImpulse(glove.BodyId, -extra);
-        _world.ApplyAngularImpulse(glove.BodyId, Vector3.Cross(hit.Point - gloveState.Position, -extra));
+        _world.ApplyLinearImpulse(strikerBody, -extra);
+        _world.ApplyAngularImpulse(strikerBody, Vector3.Cross(hit.Point - strikerState.Position, -extra));
         if (part.Body.BodyId == victim.Parts.Head)
         {
             victim.TwistHead(contactTwist + extraBlow); // 頭がねじられた分だけ脳しんとう（接触の回しと、足した力積の回し）
         }
 
-        var bodyShare = striker > 1e-3f ? Math.Clamp((striker - attacker.ArmMass(hand)) / striker, 0f, 1f) : 0f;
+        var bodyShare = striker > 1e-3f ? Math.Clamp((striker - ownMass) / striker, 0f, 1f) : 0f;
         var face = hit.A == part.Body ? hit.FaceB : hit.FaceA;
-        ApplyHit(new HitEvent(attacker, hand, victim, zone, hit.Point, speed, impactMass, bodyShare, damage, face),
+        ApplyHit(new HitEvent(attacker, hand, victim, zone, hit.Point, speed, impactMass, bodyShare, damage, face, Kick: kick, KickerPart: kickerPart, Elbow: elbow),
             part.Body.BodyId, velocity, carve: false, alsoTwist: contactTwist, carryBody: false);
         return true;
     }

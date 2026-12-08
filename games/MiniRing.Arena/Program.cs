@@ -1932,7 +1932,7 @@ static int JointLabCommand(Options o)
 
     var joints = o.Get("joints") is { } named
         ? [.. named.Split(',').Select(JointLab.Parse)]
-        : Enum.GetValues<Aigis.Physics.HumanoidRagdoll.RagdollJoint>().ToArray();
+        : Enum.GetValues<MiniRing.Body.HumanoidRagdoll.RagdollJoint>().ToArray();
     var report = JointLab.Table(joints,
         [.. o.List("offsets", ["-0.0282", "-0.0141", "0", "0.0141", "0.0282"]).Select(s => float.Parse(s, CultureInfo.InvariantCulture))],
         [.. o.List("speeds", ["15.11"]).Select(s => float.Parse(s, CultureInfo.InvariantCulture))],

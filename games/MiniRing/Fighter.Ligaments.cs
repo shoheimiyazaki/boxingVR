@@ -106,7 +106,7 @@ public sealed partial class Fighter
         for (var i = 0; i < _joints.Count; i++)
         {
             var j = _joints[i];
-            if (j.ChildPart == forearm && j.Joint is Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftElbow or Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightElbow
+            if (j.ChildPart == forearm && j.Joint is MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftElbow or MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightElbow
                 && _world.HasConstraint(j.TorqueConstraintId))
             {
                 found = j.TorqueConstraintId;

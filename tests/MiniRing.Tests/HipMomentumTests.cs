@@ -115,8 +115,8 @@ public sealed class HipMomentumTests
         while (bout.PunchTime is { } t && t < 0.5f)
         {
             bout.Step();
-            spine = MathF.Max(spine, MathF.Max(f.JointGap(Aigis.Physics.HumanoidRagdoll.RagdollJoint.Spine) ?? 0f, f.JointGap(Aigis.Physics.HumanoidRagdoll.RagdollJoint.Thoracolumbar) ?? 0f));
-            shoulder = MathF.Max(shoulder, MathF.Max(f.JointGap(Aigis.Physics.HumanoidRagdoll.RagdollJoint.RightShoulder) ?? 0f, f.JointGap(Aigis.Physics.HumanoidRagdoll.RagdollJoint.LeftShoulder) ?? 0f));
+            spine = MathF.Max(spine, MathF.Max(f.JointGap(MiniRing.Body.HumanoidRagdoll.RagdollJoint.Spine) ?? 0f, f.JointGap(MiniRing.Body.HumanoidRagdoll.RagdollJoint.Thoracolumbar) ?? 0f));
+            shoulder = MathF.Max(shoulder, MathF.Max(f.JointGap(MiniRing.Body.HumanoidRagdoll.RagdollJoint.RightShoulder) ?? 0f, f.JointGap(MiniRing.Body.HumanoidRagdoll.RagdollJoint.LeftShoulder) ?? 0f));
         }
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"関節の 2 点の最大の開き: 背骨 {spine * 1000f:0.0} mm、肩 {shoulder * 1000f:0.0} mm"));

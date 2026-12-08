@@ -355,7 +355,7 @@ public sealed class StickBody
 /// <summary>ラグドール（Aigis の HumanoidRagdoll）の関節の範囲のうち、定数で公開されている物 [rad]。</summary>
 internal static class HumanoidRagdollLimits
 {
-    public const float ShoulderSwing = Aigis.Physics.HumanoidRagdoll.ShoulderSwingLimitDegrees * MathF.PI / 180f;
-    public const float ShoulderTwist = Aigis.Physics.HumanoidRagdoll.ShoulderTwistLimitDegrees * MathF.PI / 180f;
-    public const float AnkleSwing = Aigis.Physics.HumanoidRagdoll.AnkleSwingLimitDegrees * MathF.PI / 180f;
+    public const float ShoulderSwing = MiniRing.Body.HumanoidRagdoll.ShoulderSwingLimitDegrees * MathF.PI / 180f;
+    public const float ShoulderTwist = MiniRing.Body.HumanoidRagdoll.ShoulderTwistLimitDegrees * MathF.PI / 180f;
+    public const float AnkleSwing = MiniRing.Body.HumanoidRagdoll.AnkleSwingLimitDegrees * MathF.PI / 180f;
 }
