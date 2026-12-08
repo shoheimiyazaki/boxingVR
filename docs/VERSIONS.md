@@ -25,6 +25,7 @@
 
 体の物理・当たり・静的な形（リング・部屋の当たり判定を含む）を変えたら上げる（材料だけの変更は材料の版）。22 以前は git の履歴を見る。
 
+- **122**（仮・physics-layers、P5b）: 肘打ちの乗る質量を式（`ElbowImpactMass` + `CarryBody`）から有効質量の力積（拳と同じ `ArticulatedStrike`: 打った骨を根にした `ArticulatedMass`）へ。拳・グローブの試合は変わらない（champion 組の boutstat の表が一致）。肘の前後は `docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md` P5b。
 - **121**（仮・physics-layers、物理レイヤー整理 P5a）: 打撃の一本化の第 1 段。`FighterTuning.ArticulatedImpact`（設定）を消し、関節駆動でない体は全部、グローブ・素手・はめた物・手が覆われていない腕の打撃を関節で連なった体の有効質量（`Fighter.ArticulatedMass`）の力積で解く（標準の体はもともとこの道で、試合は 1 ビットも変わらない: `boutstat --bodies default` 24 種 × 2 組の表が前後で一致）。`Legacy`・`CompactPunch`・`DynamicPunch`・`AdaptivePunch` の体は式（`ImpactMass` + `CarryBody`）から有効質量の道へ変わった。関節駆動の体（`MomentumPunch` 系・`HybridPunch` 系・`LocomotionStand`・`SupportPairStand`）は変えない。
 - **120**（仮・physics-layers、物理レイヤー整理 P4）: 手の組織の密度を実物へ（MaterialVersion 4）。素手の拳の質量 0.16 → 0.61 kg（素手のみ。武器を握る手は 0.16 kg のまま: 実物にすると剣・棒・棍棒のテストが 6 つ変わるので型の測り直しまで保留、DEBT）。グローブの試合は変わらない（グローブは骨を元から骨の密度で持つ）。副作用: 手の慣性が約 3.9 倍になり、指・手首が曲げに逆らう力（`HandSkeleton.Stiffness` = 慣性 × ω²。落ち着く時間は同じ）も約 3.9 倍。
 - **119**（仮・physics-layers、物理レイヤー整理 P3）: 試合の体（`FighterTuning.Default`）の股・膝・足首の位置の拘束を 8.94 / 10.72 Hz → 20 Hz（`HipJointHz`・`KneeJointHz`・`AnkleJointHz`。背骨 20 Hz と同じ。立つ・歩くの設定（`LocomotionStand`・`SupportPairFight`・`BoxingFootwork`）は `LegJointHz` のままで変わらない）。首（`NeckJointHz`）は意識のモデル（109）の値を決めた固さなので据え置き。蹴りの振りの開き（`LegJointGapTests`）は膝 68 → 16 mm・足首 63 → 21 mm、試合の 99 パーセンタイルは股 55 → 14 mm・膝 43 → 11 mm・足首 62 → 21 mm（`JointGapProbe`）。`TunedLimbJoints` が偽の体（四足）は変わらない。確定は統合役。

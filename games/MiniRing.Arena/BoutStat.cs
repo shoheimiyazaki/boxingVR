@@ -389,6 +389,27 @@ internal static partial class BoutStat
         }
     }
 
+    /// <summary>打撃を道具（拳・肘・蹴り）ごとに分けた表: 当たった数・速さ・乗った質量・運動量・エネルギー（統合した道の前後を比べる）。</summary>
+    private static void AppendHitsByTool(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine();
+        sb.AppendLine("### 打撃の中身（道具ごと）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 道具 | 打撃 数 | 速さ 平均 [m/s] | 乗った質量 平均 [kg] | 運動量 平均 [kg m/s] | エネルギー 平均 [J] | 同 p90 [J] | 脳しんとうが増えた打撃 数 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var hits = g.SelectMany(r => r.Bones ?? []).Where(e => e.Kind == HitLogKind.Hit).ToList();
+            double Mass(HitLogEvent e) => double.TryParse(e.Note.Split("mass=")[1].Split("kg")[0], NumberStyles.Float, inv, out var m) ? m : 0.0;
+            foreach (var t in hits.GroupBy(e => e.Tool.Split(':')[0]).OrderBy(t => t.Key, StringComparer.Ordinal))
+            {
+                var energy = t.Select(e => (double)e.Energy).OrderBy(x => x).ToList();
+                sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {t.Key} | {t.Count()} | {t.Average(e => e.Speed):0.00} | {t.Average(Mass):0.00} | {t.Average(e => Mass(e) * e.Speed):0.00} | {energy.Average():0.0} | {energy[(int)(0.9 * (energy.Count - 1))]:0.0} | {t.Count(e => !float.IsNaN(e.DConcussion) && e.DConcussion > 1e-6f)} |");
+            }
+        }
+    }
+
     private static string Format(IReadOnlyList<Row> rows, float seconds)
     {
         var sb = new StringBuilder();
@@ -415,6 +436,7 @@ internal static partial class BoutStat
 
         AppendBones(sb, rows);
         AppendHits(sb, rows);
+        AppendHitsByTool(sb, rows);
         AppendDiags(sb, rows);
         AppendBehav(sb, rows);
         sb.AppendLine();
