@@ -312,7 +312,6 @@
   "GuardWidth": 0.25,
   "GuardReach": 0.6,
   "Telegraph": 0.1343,
-  "Hikite": 1,
   "PunchDrive": 0.5,
   "Prediction": 0.6,
   "EdgeRange": 0
