@@ -12,7 +12,7 @@ public sealed class KickInBoutProbe
     [TestMethod]
     public void Hits()
     {
-        var sb = new System.Text.StringBuilder(); var ends = new System.Text.StringBuilder(); var hitKeys = new HashSet<(int, Hand)>(); var trig = new Dictionary<int, float>(); var wasKick = new bool[2];
+        var sb = new System.Text.StringBuilder(); var ends = new System.Text.StringBuilder(); var trigs = new System.Text.StringBuilder(); var hitKeys = new HashSet<(int, Hand)>(); var trig = new Dictionary<int, float>(); var wasKick = new bool[2];
         sb.AppendLine("| 組 | 種 | 蹴る側 | 脚 | 当たった部位 | 当たりの足の速さ m/s | その蹴りの足首の山 m/s | 比 | 蹴り始めから s | 山の時刻 s | 蹴り始めの間合い（腕比） | 当たりの間合い（腕比） | 相手の胸の速さ m/s | 当たりのエネルギー J | 技 | 目標の山 m/s |");
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         const float dt = 1f / 60f;
@@ -65,7 +65,7 @@ public sealed class KickInBoutProbe
                     for (var q = 0; q < 2; q++)
                     {
                         var now = ((q == 0 ? c0 : c1) as BoxerBot)?.CurrentKick is not null;
-                        if (now && !wasKick[q]) { trig[q] = Vector3.Distance(fighters[q].ChestPosition with { Y = 0 }, fighters[1 - q].ChestPosition with { Y = 0 }) / fighters[q].ArmReach; }
+                        if (now && !wasKick[q]) { trigs.AppendLine($"{red}:{blue}|{seed}|{q}|{((q == 0 ? c0 : c1) as BoxerBot)?.CurrentKick}|{Vector3.Distance(fighters[q].ChestPosition with { Y = 0 }, fighters[1 - q].ChestPosition with { Y = 0 }) / fighters[q].ArmReach:F2}|{t:F2}"); trig[q] = Vector3.Distance(fighters[q].ChestPosition with { Y = 0 }, fighters[1 - q].ChestPosition with { Y = 0 }) / fighters[q].ArmReach; }
                         wasKick[q] = now;
                     }
                     foreach (var h in game.RecentHits.Where(h => h.Kick))
@@ -83,5 +83,6 @@ public sealed class KickInBoutProbe
         }
         File.WriteAllText(Environment.GetEnvironmentVariable("KB_OUT") ?? "kb.md", sb.ToString());
         File.WriteAllText((Environment.GetEnvironmentVariable("KB_OUT") ?? "kb.md") + ".ends.txt", ends.ToString());
+        File.WriteAllText((Environment.GetEnvironmentVariable("KB_OUT") ?? "kb.md") + ".trig.txt", trigs.ToString());
     }
 }
