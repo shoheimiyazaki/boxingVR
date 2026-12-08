@@ -238,3 +238,30 @@ P0・P1 が済んだら 1 回報告する（V3 が空になった区切り）。
 - **V10（移動だけ）**: `Fighter.cs` 5951 → 約 4100 行（`Fighter.LegControl.cs` 745・`Fighter.ArmControl.cs` 692・`Fighter.FleshLinks.cs` 412 行を移動）、`BoxingGame.cs` 2645 → 約 2320 行（`BoxingGame.View.cs` 146・`BoxingGame.Effects.cs` 159 行）。メソッドの移動だけで、フィールドの宣言は動かしていない（宣言の順の影響を避けるため）。移動は `tools/move_lines.py`。`ApplyControl` は `TickCondition`（L3a）・`TickVitalSigns`（息・拍・あごの反射・まばたき）・残りの駆動に分けた（呼ぶ順は同じ）。
 - **ビット同一の確かめ方**: 休みを通る 2 本の試合（TV・VFC の規則、種 5、3 ラウンド、60 Hz で 45 秒、各 2 回の休み）の `StateChecksum` を 1 秒ごとに全部並べ、`3ab54bd5` と今の木で `cmp` が一致（92 行）。`ReplayTests`・`FixedSimulationTests`・`BotExecutionBaselineTests`・`ArchitectureRulesTests` 合格。全件は tower32 で確認する（下の報告）。
 - **残し（意味が変わるか、機械的でない）**: ①`StartRound`（約 250 行）を「世界を作る」と「規則の初期化」に割る: 局所変数が多く、手で割る段なので別の指示で。②共有の private（`_stayDown`・`_counted`・`_onFloorTime`・`_rise`・`_legsGaveOut` が L3a・L3b・L6 の 3 方向）の持ち主を決める: 読み書きの経路を変えるので、チェックサムが変わらないと確かめながら 1 つずつ。③フィールド宣言の層ごとの移動（初期化の順がファイルの並びで決まるものがないか調べてから）。
+
+### P7 相似の倍率を消す（V6、2026-12-08）— 棚卸しと試し、**採らずに手前で止めた**（統括の判断待ち）
+**棚卸し（物理に掛かっているもの）**: `MaterialTable.Doll`（`MaterialTable.cs:102`）が、全部の材料（皮膚・筋肉・骨・脊髄・臓器・脳・布・革・グローブ革・パッド・鉄・木・手: `Skin`…`Hand`）の ①強さ `Strength`・引張 `Tensile`・ヤング率 `Stiffness`・紐の応力 `PassiveTie`/`ActiveTie` に `StressSimilitude` = 0.32 × 1.2602 = **0.4033**（人の値の 4 割）、②たわむ距離 `Give` に `GiveSimilitude` = **2.8169** を掛ける。密度は 2026-11-27 から実物のまま。表示だけの物ではなく、物理（削れ・折れ・潰れ）へ直接効く。ほかの相似: `Similitude`（0.32）を使うのは `Weapon.cs`・`WeaponDrills.cs`（振りの速さ × 0.9494）・`SwordLibraryLab` の文言。部屋の当たり判定の拡大（÷ 0.355）・試合の決まりの時間・まばたき・剣の型の速さ（DEBT 11 の (2)〜(4)）は別物で、ここでは触らない。試験片の期待値（`MaterialSpecimenTests`・`SubsurfaceCrushTests` の値の写し・`BoneBreakTests`）が倍率に依存。
+**試し**（`StressSimilitude = 1`・`GiveSimilitude = 1` にした 1 点の変更、パッチ `media_tmp/p7/doll_factor_removal.patch`、コードは戻した）:
+- **グローブの試合**（`boutstat --bodies default --pairs champion:swarmer,champion:champion --seeds 1..48 --seconds 60`、96 試合、`media_tmp/p7/base_glove.log`・`exp_glove.md`）: 倒れ 357 → 360・打たれず倒れ 50 → 49・当たり 3644 → 3923・脳しんとう同程度。**骨の曲がり・折れ 47 → 8**（前腕 18 → 3・上腕 29 → 4）、部位の離れ 6 → 7。つまり運動量で決まる倒れ・当たりは動かず、**材料の強さで決まる骨折・前腕の曲がりだけが 1/6 に減る**。
+- **素手の試合**（`--wear none`、`base_bare.md`・`exp_bare.md`）: 倒れ 337 → 352・打たれず倒れ 50 → 40（差は誤差内、対の検定 p = 0.29）、前腕の曲がりが 18 → 1 に。
+- **全件テスト**（tower32）: 1896 件中 **13 件が落ちた**: `HandWearTests.PaddedGlove_ReducesSubsurfaceCrushing`・`SubsurfaceCrushTests.APaddedFist_CannotBreakSkin…`・`WeaponTests`（剣の刃が前腕に切れ込む・鉄の刃がこんぼうに刻む）・`ShieldTests`・`DebrisLookTests`・`NeckMuscleTests` 3 件・`StaminaRushTests`・`WvcSlipTests`・`ContactKernelGpuTests`・`RunKernelTests`（後ろの 2 つの GPU 系は材料の値が変わると核の入力が変わるため、同じ変更の影響か別かを未確認）。試験片の写し（`SubsurfaceCrushTests` の値）は倍率込みなので書き換えが要る。
+**止めた理由**（統括の指示「実物大の換算で調整してきた値が一斉に動くものが見つかったら、その手前で止めて報告」）: 倍率を外すと、(1) 骨折・前腕の曲がり・剣の刃の切れ込みといった「壊れ方」が一斉に変わり（骨折 1/6）、(2) 武器の試験・教育・勝率が動く（打撃の先の速さが実物より遅い問題 P9 が根にあり、倍率 0.4 は遅い打撃で実物並みに壊れるよう逆に補っていた、とも読める）。実物の強さへ寄せるなら、先に P9（技の先の速さ）で打撃のエネルギーを実物へ寄せてから倍率を外すのが筋（さもないと骨が折れない試合になる）。
+**案**: ①採らない: 倍率は DEBT 11(1) のまま P9 の後に外す（推奨）。②採る: 材料の版 +1（5）で外し、骨折が減った分は材料の値でなく打撃（P9）で取り戻す。試験 13 件は 1 件ずつ期待値を判断。
+
+### P0〜P7 のまとめ（2026-12-08、枝 `claude/physics-layers`）
+| 段 | 結論 | 版（仮） |
+|---|---|---|
+| P0 | 土台の確認（全テスト通る） | — |
+| P1 V3 | `Aigis.Physics` の人体の知識を整理（`KnownEngineBodyNames`） | — |
+| P2 V2 | 生成が `FourLegged` でなく `BodyPlan` の値を読む（チェックサム同一） | なし |
+| P3 V11 | 股・膝・足首の位置の拘束 20 Hz（試合の体のみ。蹴りの振りの開きが 1/2 以下、前腕の折れは減る方向） | 体 119 |
+| P4 V12 | 素手の拳を実物の組織密度へ（0.16 → 0.61 kg）。握る手は据え置き（P8）。重心のずれは小さく見送り | 体 120・材料 4 |
+| P5a | 関節駆動でない体は全部、有効質量の力積の道（標準の体はビット同一） | 体 121 |
+| P5b | 肘も有効質量の道（採用。ナロンの勝ち比 34 → 25 %） | 体 122 |
+| P5c | 蹴りは**見送り**（運動量 −65 %）。`33d967d8` に下書き | 戻した |
+| P5d | 握った武器は**見送り**（鈍器が弱すぎる）。`573585f7` に下書き（体 123 は戻した） | 戻した |
+| P5e | 保留（`ForceMultiplier`・`BodyDrive`。蹴りの決着の後） | — |
+| P6 | 感覚の分類・出口 1 か所・再生を体へ・partial 分割・`ApplyControl` 分割（すべてビット同一） | なし |
+| P7 | **採らず止めた**（上） | なし |
+| P9 | 新しく追加（先の速さ → 蹴り・武器の有効質量化）。着手していない | — |
+**DEBT に回したもの**: 手の物性の代用の続き・素手の拳を重くした後の当たりの増え（仮説）・打撃の道が 3 つ残る・蹴りの質量近道・武器の質量・潰しの目盛りの近道・感覚を通らない真の値（P6 追記）・centroid の数字。**P6 の残り**: `StartRound` の分割は局所変数が多く機械的に割れない（手で作る段）、共有状態（`_stayDown` 系）の持ち主は読み書きの経路が変わりチェックサムが動きうる、フィールド宣言の移動は初期化の順を調べてから。
