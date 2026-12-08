@@ -42,6 +42,7 @@ public sealed class LeadKickProbe
                         }
 
                         energy += hit.Energy;
+                        if (seed == 1 && style.Name == "lead") { Console.WriteLine($"  t {i / 60f:0.00} {hit.Zone} {hit.Energy:0} J"); }
                         zones[hit.Zone] = zones.GetValueOrDefault(hit.Zone) + 1;
                     }
                 }
