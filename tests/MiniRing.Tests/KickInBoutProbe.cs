@@ -12,7 +12,7 @@ public sealed class KickInBoutProbe
     [TestMethod]
     public void Hits()
     {
-        var sb = new System.Text.StringBuilder(); var ends = new System.Text.StringBuilder(); var hitKeys = new HashSet<(int, Hand)>();
+        var sb = new System.Text.StringBuilder(); var ends = new System.Text.StringBuilder(); var hitKeys = new HashSet<(int, Hand)>(); var trig = new Dictionary<int, float>(); var wasKick = new bool[2];
         sb.AppendLine("| 組 | 種 | 蹴る側 | 脚 | 当たった部位 | 当たりの足の速さ m/s | その蹴りの足首の山 m/s | 比 | 蹴り始めから s | 山の時刻 s | 蹴り始めの間合い（腕比） | 当たりの間合い（腕比） | 相手の胸の速さ m/s | 当たりのエネルギー J | 技 | 目標の山 m/s |");
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         const float dt = 1f / 60f;
@@ -62,6 +62,12 @@ public sealed class KickInBoutProbe
                             prev[key] = ankle;
                         }
                     }
+                    for (var q = 0; q < 2; q++)
+                    {
+                        var now = ((q == 0 ? c0 : c1) as BoxerBot)?.CurrentKick is not null;
+                        if (now && !wasKick[q]) { trig[q] = Vector3.Distance(fighters[q].ChestPosition with { Y = 0 }, fighters[1 - q].ChestPosition with { Y = 0 }) / fighters[q].ArmReach; }
+                        wasKick[q] = now;
+                    }
                     foreach (var h in game.RecentHits.Where(h => h.Kick))
                     {
                         var i = h.Attacker == game.Player ? 0 : 1;
@@ -70,7 +76,7 @@ public sealed class KickInBoutProbe
                         hitKeys.Add(key);
                         var a = h.Attacker; var o = h.Victim;
                         var dist = Vector3.Distance(a.ChestPosition with { Y = 0 }, o.ChestPosition with { Y = 0 }) / a.ArmReach;
-                        sb.AppendLine($"| {red}:{blue} | {seed} | {(i == 0 ? "赤" : "青")} | {h.Hand} | {h.KickerPart} | {h.Speed:F1} | {st.Peak:F1} | {(st.Peak > 0 ? h.Speed / st.Peak : 0):F2} | {t - st.Start:F2} | {st.PeakAt - st.Start:F2} | {st.Dist:F2} | {dist:F2} | {o.ChestVelocity.Length():F1} | {h.Damage:F1} | {((i == 0 ? c0 : c1) as BoxerBot)?.CurrentKick} | {goalPeak.GetValueOrDefault(key):F1} |");
+                        sb.AppendLine($"| {red}:{blue} | {seed} | {(i == 0 ? "赤" : "青")} | {h.Hand} | {h.KickerPart} | {h.Speed:F1} | {st.Peak:F1} | {(st.Peak > 0 ? h.Speed / st.Peak : 0):F2} | {t - st.Start:F2} | {st.PeakAt - st.Start:F2} | {st.Dist:F2} | {dist:F2} | {o.ChestVelocity.Length():F1} | {h.Damage:F1} | {((i == 0 ? c0 : c1) as BoxerBot)?.CurrentKick} | {goalPeak.GetValueOrDefault(key):F1} | {trig.GetValueOrDefault(i):F2} |");
                     }
                 }
             }
