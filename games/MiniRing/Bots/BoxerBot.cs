@@ -248,7 +248,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 80; // ラボのボクサーの見本の構えのリズム（頭の前後・左右の揺らしと沈み: BotStyle.Rhythm*、既定 0）（80 仮）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 81; // 飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81 仮）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -338,6 +338,8 @@ public sealed class BoxerBot : IFighterControl
         // 拳の間合いは両肩から相手のあごまでで測る（ReachGap。スタイルの間合いの値の単位）。
         var distance = ReachGap.ToOpponent(sense);
         _reachPerChest = flat > 1e-3f ? distance / flat : 1f;
+        _lungeDistance = distance;
+        _lungeReach = reach;
         var headLocal = sense.SelfHead == default ? new Vector3(0f, 0.3f * reach, 0f) : self.WorldToLocal(sense.SelfHead);
 
         _recentDamage *= MathF.Exp(-dt / 1.678f); // 時定数 1.678 s（人形の単位の 1 s を相似で換算）
@@ -950,6 +952,12 @@ public sealed class BoxerBot : IFighterControl
         _defenseSeenKind = null;
         _defenseMove = Style.Defenses.Of(defense);
         _defenseDuration = _defenseMove.Duration;
+        // 前へ外す守り（守りの前後の足が下がらない）で、相手が拳の届く外にいれば、守りと一緒に前へ飛び込む（LungeCounter）。打ち返しが届く所まで入る。
+        if (Style.LungeCounter > 0f && _defenseMove.Move >= 0f && _lungeDistance > AttackRangeNow * 1.15f * _lungeReach
+            && Draw("lunge-counter", Style.LungeCounter, defense.ToString()) < Style.LungeCounter)
+        {
+            Lunge(1f, 0f);
+        }
         // 打ち返すかは守りを始めたときに決める（回避しながら打つ技は、守り終えるのを待たない）。
         _counterLaunched = false;
         _plannedCounter = null;
@@ -962,6 +970,7 @@ public sealed class BoxerBot : IFighterControl
         }
 
         _combo = null; // 守るときは連打を打ち切る（出ている拳はそのまま戻す）
+        _comboLunged = false;
         _wantAttack = false;
         foreach (var hand in Hands)
         {
@@ -1250,6 +1259,14 @@ public sealed class BoxerBot : IFighterControl
                     }
                 }
             }
+            else if (Style.LungeRange > 0f && distance <= (AttackRangeNow * 1.15f + Style.LungeRange) * reach)
+            {
+                // 飛び込み: 拳の届く間合いの少し外から、脚のバネを前へ放って詰めながら打ち始める（LungeRange。どれだけ詰まるかは体が決める）。
+                _wantAttack = false;
+                Lunge(1f, 0f);
+                StartCombo(PickCombo(), counter: false);
+                _comboLunged = true;
+            }
             else if (_approachTime > ApproachTimeout || distance > EngageRange * reach * 1.3f)
             {
                 _wantAttack = false;
@@ -1356,6 +1373,7 @@ public sealed class BoxerBot : IFighterControl
         _comboIndex = 0;
         _comboClock = 0f;
         _comboIsCounter = counter;
+        _comboLunged = false;
         if (_claws is null)
         {
             Stats.ComboStarted(combo.Name);
@@ -1445,6 +1463,15 @@ public sealed class BoxerBot : IFighterControl
             {
                 _exitTimer = load + duration + 0.8392f;
             }
+
+            // 飛び込んで打った後は、最後の拳を打ち終えてから脚のバネを後ろへ放って出る（LungeExit）。
+            if (_comboLunged && Style.LungeExit > 0f && Draw("lunge-exit", Style.LungeExit) < Style.LungeExit)
+            {
+                Lunge(-1f, load + duration);
+                _exitTimer = MathF.Max(_exitTimer, load + duration + 0.8392f);
+            }
+
+            _comboLunged = false;
 
             if (_random.NextSingle() < Style.PivotAfterCombo * (1f - FinishShare))
             {
@@ -1656,8 +1683,37 @@ public sealed class BoxerBot : IFighterControl
         // ステップ: 詰めたい・離れたい量が足運びの指令を振り切っているほど、その向きへ脚のバネを放つ（どれだけ進むかは体が決める）。
         var push = Math.Clamp((MathF.Abs(approach) - StepFrom) / (1f - StepFrom), 0f, 1f) * Style.StepUse;
         _step = dir * (MathF.Sign(approach) * push);
+        _lungeWait -= dt;
+        if (_lungeWait <= 0f && _lungeTime > 0f)
+        {
+            // 飛び込み（Lunge）: 決めた向きへ、脚のバネを放つ指令を全部で出す（コントローラのステップと同じ長さ）。
+            _step = dir * _lungeSign;
+            _lungeTime -= dt;
+        }
+
         return move + StayInside(self.Origin, reach, ring);
     }
+
+    /// <summary>飛び込みを予約する: <paramref name="wait"/> 秒後から <see cref="TechniqueExecution.LungePulseSeconds"/> の間、相手の向き × <paramref name="sign"/>（+1 = 前、−1 = 後ろ）へ脚のバネを放つ。</summary>
+    private void Lunge(float sign, float wait)
+    {
+        _lungeSign = sign;
+        _lungeWait = wait;
+        _lungeTime = TechniqueExecution.LungePulseSeconds;
+        Stats.Lunged(sign > 0f);
+    }
+
+    /// <summary>飛び込みの向き（+1 前、−1 後ろ）・始まるまでの残り [s]・放つ指令の残り [s]。</summary>
+    private float _lungeSign;
+    private float _lungeWait;
+    private float _lungeTime;
+
+    /// <summary>今の連打を飛び込みで始めた（打ち終えたら出る: <see cref="BotStyle.LungeExit"/>）。</summary>
+    private bool _comboLunged;
+
+    /// <summary>この歩の届く間合い [m] と腕の長さ [m]（守りを始めるときの飛び込みの判断に使う）。</summary>
+    private float _lungeDistance;
+    private float _lungeReach;
 
     /// <summary>ステップを使い始める、足運びの前後の指令の大きさ（行きたい間合いから腕の長さの 1/3 × これ以上ずれている）。</summary>
     internal const float StepFrom = 0.8f;

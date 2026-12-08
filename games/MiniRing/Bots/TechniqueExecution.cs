@@ -151,6 +151,10 @@ internal static class TechniqueExecution
     internal static Vector3 Hikite(Vector3 guard, Vector3 chinGuard, float share)
         => share > 0f ? Vector3.Lerp(guard, chinGuard, Math.Clamp(share, 0f, 1f)) : guard;
 
+    /// <summary>飛び込み・コントローラのステップで、脚のバネを放つ指令を出し続ける長さ [s]（<see cref="IntentTuning.StepPulseSeconds"/> の既定と同じ。体はバネを
+    /// <see cref="FootworkTuning.StepPushTime"/> の時定数で放つので、これより長く出しても進みは変わらない）。</summary>
+    public const float LungePulseSeconds = 0.1343f;
+
     /// <summary>
     /// 構えのリズム（2026-12-08、ラボの見本 rhythm の場面）: 頭のずれ（体フレーム [m]）を、位相 <paramref name="phase"/> [rad] で
     /// 横へ <c>side·sin φ</c>・前後へ <c>frontBack·sin(φ − 2π·lag)</c> 揺らし、横・前後のずれが大きい所（重心が片足に乗る所）で

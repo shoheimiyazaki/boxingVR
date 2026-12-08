@@ -54,7 +54,7 @@ public sealed record IntentTuning
     /// ステップを押した瞬間から、脚のバネを放つ指令を出し続ける長さ [s]。体はバネを時定数 <see cref="FootworkTuning.StepPushTime"/> で放つので、
     /// その 2 倍ほどあれば貯めた分はほぼ出きる。長く押しても 1 回のステップ（押し直せば次）。
     /// </summary>
-    public float StepPulseSeconds { get; init; } = 0.1343f;
+    public float StepPulseSeconds { get; init; } = TechniqueExecution.LungePulseSeconds;
 
     internal IntentTuning Validated()
     {
@@ -239,6 +239,7 @@ public sealed class IntentControl : IFighterControl
 
         UpdateCharge(dt);
         UpdateQueue(sense, dt);
+        step = _clock <= _stepUntil ? _stepDirection : Vector3.Zero; // 打ち始め・回避の始めの飛び込み（LungeIfOutOfRange）をこの歩から
 
         var left = Guard(Hand.Left, reach, headLocal, sense.SelfFaintness);
         var right = Guard(Hand.Right, reach, headLocal, sense.SelfFaintness);
@@ -458,7 +459,36 @@ public sealed class IntentControl : IFighterControl
         CurrentTechnique = request.Technique;
         _started.Add(request.Technique);
         AttacksStarted++;
+        LungeIfOutOfRange(sense, _style.LungeRange > 0f);
     }
+
+    /// <summary>
+    /// 飛び込み（ボットと同じ <see cref="BotStyle.LungeRange"/>）: 打ち始め・前へ外す回避の始めに、相手が拳の届く間合い（<see cref="BotStyle.AttackRange"/>）の外で、
+    /// そこから腕の長さ × <see cref="BotStyle.LungeRange"/> の内にいれば、相手へ向けてステップを出す（自分でステップを押しているときは足さない）。
+    /// </summary>
+    private void LungeIfOutOfRange(in FighterSense sense, bool wanted)
+    {
+        if (!wanted || _clock <= _stepUntil)
+        {
+            return;
+        }
+
+        var reach = sense.ArmReach;
+        var distance = ReachGap.ToOpponent(sense);
+        var inside = _style.AttackRange * 1.15f * reach;
+        var toward = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
+        if (distance <= inside || distance > inside + (_style.LungeRange * reach) || toward.LengthSquared() < 1e-6f)
+        {
+            return;
+        }
+
+        _stepDirection = Vector3.Normalize(toward);
+        _stepUntil = _clock + _tuning.StepPulseSeconds;
+        Lunges++;
+    }
+
+    /// <summary>飛び込んだ回数（<see cref="LungeIfOutOfRange"/>）。</summary>
+    public int Lunges { get; private set; }
 
     /// <summary>連打の末尾が、名前のある型（<see cref="Combo.All"/>）のどれと一致するか（最も長いもの）。</summary>
     private string? NameOfChain()
@@ -563,6 +593,7 @@ public sealed class IntentControl : IFighterControl
             CurrentDefense = DefenseBook.Evasions.Where(d => d is Defense.Slip or Defense.Duck or Defense.Weave)
                 .OrderByDescending(d => _style.Defenses.Of(d).Against(_kind))
                 .ThenBy(d => _kind == PunchKind.Hook && d == Defense.Weave ? 0 : 1).First();
+            LungeIfOutOfRange(sense, _style.LungeRange > 0f && _style.LungeCounter > 0f); // 前＋回避: 外の相手へは、外しながら飛び込む
         }
 
         _lastDefense = CurrentDefense;

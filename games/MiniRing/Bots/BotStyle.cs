@@ -277,6 +277,25 @@ public sealed record BotStyle
     /// </summary>
     public float StepUse { get; init; }
 
+    /// <summary>
+    /// 飛び込み（2026-12-08、ラボの lunge-step から）: 攻めたいときに、拳の届く間合いの外でも、この長さ（腕の長さ × これ）だけ遠くまでなら、
+    /// 歩いて詰めずに脚のバネを前へ放ち（<see cref="FighterCommand.Step"/> を <see cref="TechniqueExecution.LungePulseSeconds"/> の間）、同時に打ち始める。
+    /// どれだけ詰まるかは体（バネの貯まり具合・脚の力）が決める。既定 0（飛び込まない）。0..<see cref="MaxLungeRange"/>。
+    /// </summary>
+    public float LungeRange { get; init; }
+
+    /// <summary>飛び込んで打った連打の後に、脚のバネを後ろへ放って出る割合（0..1。既定 0）。出る間は普段の間合いより遠くを保つ（<see cref="ExitAfterCombo"/> と同じ）。</summary>
+    public float LungeExit { get; init; }
+
+    /// <summary>
+    /// 前へ外す守り（スリップ・ダッキング・ウィービング: 守りの前後の足 <see cref="DefenseMove.Move"/> が 0 以上）を始めるとき、相手が拳の届く間合いの外にいれば、
+    /// 守りと一緒に前へ飛び込む割合（0..1。既定 0）。打ち返し（<see cref="CounterRate"/>）が届く所まで入る。
+    /// </summary>
+    public float LungeCounter { get; init; }
+
+    /// <summary><see cref="LungeRange"/> の上限（腕の長さ）。本体のステップが詰められるのは腕の長さの 1 倍ほどまで（LAB_BOXER_MOVES_PLAN §8）。</summary>
+    public const float MaxLungeRange = 1f;
+
     /// <summary>何もしていないときの頭の振り（ボブ・ウィーブ）の大きさ（0..1）。</summary>
     public float HeadMovement { get; init; } = 0.4f;
 
@@ -655,6 +674,9 @@ public sealed record BotStyle
             ThrowRate = Unit(ThrowRate),
             Circling = Unit(Circling),
             StepUse = Unit(StepUse),
+            LungeRange = Range(LungeRange, 0f, MaxLungeRange, 0f),
+            LungeExit = Unit(LungeExit),
+            LungeCounter = Unit(LungeCounter),
             RopeEscape = Unit(RopeEscape),
             HeadMovement = Unit(HeadMovement),
             GuardHeight = Range(GuardHeight, 0f, MaxGuardHeight, 0.5f),
