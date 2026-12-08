@@ -25,6 +25,7 @@
 
 体の物理・当たり・静的な形（リング・部屋の当たり判定を含む）を変えたら上げる（材料だけの変更は材料の版）。22 以前は git の履歴を見る。
 
+- **123**（仮・physics-layers、P9）: 蹴りの膝の点を引く力の上限を、歩く足の上限 × 4（`KickKneeForceGain`、外から足した値）から、股の筋のトルク（`HipMaxTorque` × `KickLegTorqueGain`）÷ 腿の長さへ（`KickKneeForceGain` は消した）。回し蹴り上の前脚の体の足首の山 6.5 → 12.1 m/s（目標 11.8）。あわせて手作りの蹴り 7 種（`KickSpec.Of` の Low・Middle・High・Knee・Side・Back・Axe）の長さを 1.26〜1.88 s → 0.70〜0.90 s（人の手本の帯）へ（判断の側の値だが、蹴りの物理の版に含める）。
 - **122**（2026-12-08、枝 claude/physics-layers、P5b）: 肘打ちの乗る質量を式（`ElbowImpactMass` + `CarryBody`）から有効質量の力積（拳と同じ `ArticulatedStrike`: 打った骨を根にした `ArticulatedMass`）へ。拳・グローブの試合は変わらない（champion 組の boutstat の表が一致）。肘の前後は `docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md` P5b。
 - **121**（2026-12-08、枝 claude/physics-layers、物理レイヤー整理 P5a）: 打撃の一本化の第 1 段。`FighterTuning.ArticulatedImpact`（設定）を消し、関節駆動でない体は全部、グローブ・素手・はめた物・手が覆われていない腕の打撃を関節で連なった体の有効質量（`Fighter.ArticulatedMass`）の力積で解く（標準の体はもともとこの道で、試合は 1 ビットも変わらない: `boutstat --bodies default` 24 種 × 2 組の表が前後で一致）。`Legacy`・`CompactPunch`・`DynamicPunch`・`AdaptivePunch` の体は式（`ImpactMass` + `CarryBody`）から有効質量の道へ変わった。関節駆動の体（`MomentumPunch` 系・`HybridPunch` 系・`LocomotionStand`・`SupportPairStand`）は変えない。
 - **120**（2026-12-08、枝 claude/physics-layers、物理レイヤー整理 P4）: 手の組織の密度を実物へ（MaterialVersion 4）。素手の拳の質量 0.16 → 0.61 kg（素手のみ。武器を握る手は 0.16 kg のまま: 実物にすると剣・棒・棍棒のテストが 6 つ変わるので型の測り直しまで保留、DEBT）。グローブの試合は変わらない（グローブは骨を元から骨の密度で持つ）。副作用: 手の慣性が約 3.9 倍になり、指・手首が曲げに逆らう力（`HandSkeleton.Stiffness` = 慣性 × ω²。落ち着く時間は同じ）も約 3.9 倍。
