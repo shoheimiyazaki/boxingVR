@@ -142,14 +142,14 @@
 
 ### 6.2 足したもの
 
-- `TechniqueExecution.RhythmHead` / `RhythmAdvance`（ボットと意図操作で共有）: 頭のずれ = (横 `RhythmSide`·sin φ, −`RhythmBob`·n, 前後 `RhythmFrontBack`·sin(φ − 2π·`RhythmLag`))·腕の長さ。n = (x² + z²)/(横² + 前後²)（片方だけなら sin²: ラボの沈み）。前後と横の両方を入れると、`RhythmLag` 0.25 で頭が楕円を描く（ラボの 2 つの型の連続なつなぎ。種類で分けない）。
-- 相手の拳の読みとの関係: 間合いの層の危険度（`RangeHeadMove` × 危険度、今の `HeadMovement` と同じ割合）で振れ幅と速さを大きくする。
+- `TechniqueExecution.RhythmHead` / `RhythmAdvance`（ボットと意図操作で共有）: 頭のずれ = (横 `RhythmSide`·sin φ, −`RhythmBob`·n, 前後 `RhythmFrontBack`·sin(φ − 2π·`RhythmLag`))·腕の長さ。n = (x² + z²)/(横² + 前後²)（片方だけなら sin²: ラボの沈み）。前後と横の両方を入れると、`RhythmLag` 0.25 で頭が楕円を描く（ラボの 2 つの型の連続なつなぎ。種類で分けない）。円にすると n が一定になり、沈みは上下しない（沈みの量だけ低く構える）。
+- 相手の拳の読みとの関係: 間合いの層の危険度（`RangeHeadMove` × 危険度、今の `HeadMovement` と同じ割合）で振れ幅と速さを大きくする（振れ幅は `MaxRhythm` で切る）。
 - 守りの間は守りの頭の経路が置き換える（位相は進み続ける）。`HeadMovement` の飛び飛びの振りには足す。
 - 値は `BotStyle.RhythmHz`（既定 1）・`RhythmSide`・`RhythmFrontBack`・`RhythmBob`（既定 0、上限 `MaxRhythm` 0.3 腕）・`RhythmLag`（既定 0.25）。全部 0 なら今までと同じ。`LogicVersion` 80（仮）。
-- 測りの道具 `rhythmlab`: 守る側の教科書のリズムだけを変えた組を同じ相手・種・コーナーで戦わせ、相手の拳（フェイントを除く）が頭へきれいに当たった割合・頭以外・ガード・外れ・勝ち・頭の揺れ（骨盤から見た頭の位置の標準偏差）を数える。
+- 測りの道具 `rhythmhits`（`rhythmlab` は退避中の枝 `shelf/rhythm-layer` の名前なので避けた）: 守る側の教科書のリズムだけを変えた組を同じ相手・種・コーナーで戦わせ、相手の拳（フェイントを除く）が頭へきれいに当たった割合・頭以外・ガード・外れ・勝ち・頭の揺れ（骨盤から見た頭の位置の標準偏差）を数える。
 
 ### 6.3 測ること（master の新しい物理を取り込んでから。統合の前に測った数は使わない）
 
-1. `rhythmlab --style champion`、相手 6 人（champion・swarmer・slugger・boxer・outboxer・counter）、off と候補（横だけ・前後だけ・楕円 × 振れ幅 2 段）で、頭へきれいに当たる割合と勝ち。
+1. `rhythmhits --style champion`、相手 6 人（champion・swarmer・slugger・boxer・outboxer・counter）、off と候補（横だけ・前後だけ・楕円 × 振れ幅 2 段）で、頭へきれいに当たる割合と勝ち。
 2. 良い候補を教科書へ入れ、`league --bouts 4` を使っていない種で master と比べる。名簿（`rosterleague`）も種 2 つ。
 3. 動画の寄りのコマで「頭を振っている」と見えるか。

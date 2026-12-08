@@ -155,11 +155,15 @@ internal static class TechniqueExecution
     /// 構えのリズム（2026-12-08、ラボの見本 rhythm の場面）: 頭のずれ（体フレーム [m]）を、位相 <paramref name="phase"/> [rad] で
     /// 横へ <c>side·sin φ</c>・前後へ <c>frontBack·sin(φ − 2π·lag)</c> 揺らし、横・前後のずれが大きい所（重心が片足に乗る所）で
     /// <c>bob·n</c> だけ沈む（n = (x² + z²) / (side² + frontBack²)、0..1。片方の向きだけなら sin²: ラボの骨盤の沈み）。どれも腕の長さ単位で、
-    /// <paramref name="scale"/>（危険度で大きくする倍率）を掛ける。<paramref name="side"/>・<paramref name="frontBack"/>・<paramref name="bob"/> が 0 なら 0
+    /// <paramref name="scale"/>（危険度で大きくする倍率）を掛けて <see cref="BotStyle.MaxRhythm"/> で切る。横と前後を同じ大きさで楕円（lag 0.25）にすると n は一定（沈みは上下しない、円を描くだけ）。<paramref name="side"/>・<paramref name="frontBack"/>・<paramref name="bob"/> が 0 なら 0
     /// （頭のずれは体の軸の向きの目標: 体が追う。姿勢は書かない）。
     /// </summary>
     internal static Vector3 RhythmHead(float phase, float side, float frontBack, float bob, float lag, float reach, float scale = 1f)
     {
+        // 危険度で大きくしても、振れ幅は上限（BotStyle.MaxRhythm: 頭が体の軸の外へ出て構えが崩れない範囲）まで。
+        side = MathF.Min(side * scale, BotStyle.MaxRhythm);
+        frontBack = MathF.Min(frontBack * scale, BotStyle.MaxRhythm);
+        bob = MathF.Min(bob * scale, BotStyle.MaxRhythm);
         var amplitude2 = (side * side) + (frontBack * frontBack);
         if (amplitude2 <= 0f && bob <= 0f)
         {
@@ -169,7 +173,7 @@ internal static class TechniqueExecution
         var x = side * MathF.Sin(phase);
         var z = frontBack * MathF.Sin(phase - (2f * MathF.PI * lag));
         var n = amplitude2 > 0f ? ((x * x) + (z * z)) / amplitude2 : MathF.Sin(phase) * MathF.Sin(phase);
-        return new Vector3(x, -bob * n, z) * (reach * scale);
+        return new Vector3(x, -bob * n, z) * reach;
     }
 
     /// <summary>リズムの位相を 1 ステップ進める（<paramref name="hz"/> × <paramref name="rate"/> [往復/s]。<paramref name="rate"/> は危険度で速める倍率）。2π で折り返す。</summary>

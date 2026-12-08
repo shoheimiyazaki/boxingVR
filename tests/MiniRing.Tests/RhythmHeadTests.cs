@@ -65,6 +65,15 @@ public sealed class RhythmHeadTests
     }
 
     [TestMethod]
+    public void DangerScale_DoesNotPushTheSwayPastTheCap()
+    {
+        var end = TechniqueExecution.RhythmHead(MathF.PI / 2f, BotStyle.MaxRhythm, 0f, 0f, 0.25f, Reach, scale: 2f);
+        Assert.AreEqual(BotStyle.MaxRhythm * Reach, end.X, 1e-5f, "危険度で大きくしても上限まで");
+        var small = TechniqueExecution.RhythmHead(MathF.PI / 2f, 0.1f, 0f, 0f, 0.25f, Reach, scale: 1.5f);
+        Assert.AreEqual(0.15f * Reach, small.X, 1e-5f, "上限の内なら倍率どおり");
+    }
+
+    [TestMethod]
     public void Validated_ClampsTheRhythmToItsRange()
     {
         var style = (new BotStyle() with { RhythmSide = 2f, RhythmFrontBack = float.NaN, RhythmBob = -1f, RhythmHz = 50f, RhythmLag = 3f }).Validated();
