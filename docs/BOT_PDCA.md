@@ -1863,6 +1863,7 @@ CLAUDE.md §1.8 の「教科書」のうち、剣士（刀・ロングソード�
 | 11 | 46 % | 42 % | 5-0-1 | 62 % | 71 % | 1-1-4 |
 | 12 | 43 % | 42 % | 6-0-0 | — | — | — |
 
-- **ムエタイの教科書に採った**。テコンドーは採らない。名簿（narong）の比べ直しは下に足す。
+- **ムエタイの教科書に採った**。テコンドーは採らない。
+- 名簿の比べ直し（`rosterleague --chars narong,akira,albert,daichi,dmitri,jin,marcus,taeyun,ren,andre-bishop --bouts 4 --seconds 40 --seed 13`、使っていない種。採る前 05a9a0ac / 採った後 ad0a14ab）: narong 17-1-18（49 %）→ 16-1-19（46 %）。36 試合で 1 試合の差で、揺らぎの内（良くも悪くもならない）。蹴りの当たりの表は 4/7 → 2/8 と 1/2 → 0/4（数が少ない）。教科書の総当たりの勝ちは名簿のキャラ（narong の体格・教育）では出なかった。採ったまま、narong の教育で前の足の重みを合わせ込む余地として残す（[roster_leadkick_05a9a0ac_s13.md](arena/labmoves/roster_leadkick_05a9a0ac_s13.md)・[roster_leadkick_ad0a14ab_s13.md](arena/labmoves/roster_leadkick_ad0a14ab_s13.md)）。
 - 見た目: 動画 `media_tmp/labmoves/mt_leadprobe.mp4`（前の足だけで蹴る muaythai 対 boxer、種 1）の 8.3〜9.4 秒のコマで、近い間合いから前の足（左）の膝が上がり、相手の脚の所に当たりの光が出る。きれいな蹴りの形には見えにくい（組み合いの距離で、体に隠れる）。
 - `kicklab --side` は構えの前後を持たない（蹴り手は左右の脚を替えるだけ）ので、前の足・後ろの足の比べには使えなかった。
