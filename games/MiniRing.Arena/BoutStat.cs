@@ -306,7 +306,7 @@ internal static partial class BoutStat
         Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,
             bot is null ? 0 : bot.Stats.Techniques.Values.Sum(c => c.Thrown), a.Distance, a.MinPelvis);
         return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })], behavRec,
-            [.. hitLog.Events.Where(e => e.Kind is HitLogKind.Bone or HitLogKind.Sever || e.Kind == HitLogKind.Cut && e.Part == "Forearm" && !float.IsNaN(e.BentRatio) || e.Kind == HitLogKind.Hit && e.Zone == nameof(HitZone.Guard))]);
+            [.. hitLog.Events.Where(e => e.Kind is HitLogKind.Bone or HitLogKind.Sever || e.Kind == HitLogKind.Cut && e.Part == "Forearm" && !float.IsNaN(e.BentRatio) || e.Kind == HitLogKind.Hit)]);
     }
 
     private static string Stack(Fighter f)
@@ -366,8 +366,26 @@ internal static partial class BoutStat
             string Count(HitLogKind k) => string.Join(" ", ev.Where(e => e.Kind == k).GroupBy(e => e.Part.Length > 0 ? e.Part : "?").OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}×{x.Count()}"));
             var forearm = ev.Where(e => e.Kind == HitLogKind.Cut).ToList();
             var bends = forearm.Where(e => e.BentRatio > 0f).Select(e => e.BentRatio).OrderBy(x => x).ToList();
-            var guard = ev.Where(e => e.Kind == HitLogKind.Hit).ToList();
+            var guard = ev.Where(e => e.Kind == HitLogKind.Hit && e.Zone == nameof(HitZone.Guard)).ToList();
             sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {Count(HitLogKind.Bone)} | {Count(HitLogKind.Sever)} | {forearm.Count} | {bends.Count} | {(bends.Count == 0 ? 0 : bends.Average()):0.00} | {(bends.Count == 0 ? 0 : bends[(int)(0.9 * (bends.Count - 1))]):0.00} | {(bends.Count == 0 ? 0 : bends[^1]):0.00} | {guard.Count} | {(guard.Count == 0 ? 0 : guard.Average(e => e.Energy)):0.0} |");
+        }
+    }
+
+    /// <summary>打撃（拳・蹴り・肘）の中身: 数・平均の速さ・平均の乗った質量・エネルギー・脳しんとうの増えの合計（受けた側）。重い拳・脳しんとうの効きを見る。</summary>
+    private static void AppendHits(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine();
+        sb.AppendLine("### 打撃の中身（打つ側・受けた側の全部）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 打撃 数 | 速さ 平均 [m/s] | 乗った質量 平均 [kg] | エネルギー 平均 [J] | 同 p90 [J] | 脳しんとうの増え 合計 | 脳しんとうが増えた打撃 数 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var hits = g.SelectMany(r => r.Bones ?? []).Where(e => e.Kind == HitLogKind.Hit).ToList();
+            double Mass(HitLogEvent e) => double.TryParse(e.Note.Split("mass=")[1].Split("kg")[0], NumberStyles.Float, inv, out var m) ? m : 0.0;
+            var energy = hits.Select(e => (double)e.Energy).OrderBy(x => x).ToList();
+            sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {hits.Count} | {(hits.Count == 0 ? 0 : hits.Average(e => e.Speed)):0.00} | {(hits.Count == 0 ? 0 : hits.Average(Mass)):0.00} | {(hits.Count == 0 ? 0 : energy.Average()):0.0} | {(hits.Count == 0 ? 0 : energy[(int)(0.9 * (energy.Count - 1))]):0.0} | {hits.Sum(e => float.IsNaN(e.DConcussion) ? 0f : MathF.Max(0f, e.DConcussion)):0.00} | {hits.Count(e => !float.IsNaN(e.DConcussion) && e.DConcussion > 1e-6f)} |");
         }
     }
 
@@ -396,6 +414,7 @@ internal static partial class BoutStat
         }
 
         AppendBones(sb, rows);
+        AppendHits(sb, rows);
         AppendDiags(sb, rows);
         AppendBehav(sb, rows);
         sb.AppendLine();
