@@ -64,7 +64,7 @@ internal sealed class ComboLab(int bouts, float seconds, int seed, Action<string
     private static Row Summarize(string variant, string combo, int index, List<Punch> punches)
     {
         var hits = punches.Where(p => p.Hit).ToList();
-        float Mean(IEnumerable<float> values) => values.DefaultIfEmpty(float.NaN).Average();
+        float Mean(IEnumerable<float> values) => values.Where(float.IsFinite).DefaultIfEmpty(float.NaN).Average();
         return new Row(variant, combo, index, punches[0].Technique, punches.Count, hits.Count,
             Mean(punches.Select(p => p.Legs)), Mean(punches.Select(p => p.Hip)), Mean(punches.Select(p => p.Chest)), Mean(punches.Select(p => p.Fist)),
             Mean(punches.Select(p => p.HipRate)), Mean(punches.Select(p => p.ChestRate)), Mean(punches.Select(p => p.FistSpeed)),
@@ -99,7 +99,6 @@ internal sealed class ComboLab(int bouts, float seconds, int seed, Action<string
             var tracks = new Track?[2];
             var last = new PunchAction[2];
             var index = new int[2];
-            var comboStep = 0;
             for (var t = 0f; t < seconds; t += Dt)
             {
                 var fighter = game.Cpu;
@@ -119,8 +118,7 @@ internal sealed class ComboLab(int bouts, float seconds, int seed, Action<string
                     {
                         Close(tracks[h], punches, combo);
                         var technique = action.Technique!.Value;
-                        var position = Array.IndexOf(steps.ToArray(), technique, comboStep);
-                        comboStep = position < 0 ? 0 : (position + 1) % steps.Count;
+                        var position = bot.LastComboStep < steps.Count && steps[bot.LastComboStep] == technique ? bot.LastComboStep : -1; // ボットが数えた連打の何発目か
                         tracks[h] = new Track(position < 0 ? -1 : position, technique, action.Loaded, t - action.Time);
                     }
 
@@ -142,7 +140,7 @@ internal sealed class ComboLab(int bouts, float seconds, int seed, Action<string
                 }
 
                 game.Step(default, Dt);
-                foreach (var hit in game.RecentHits.Where(x => x.Attacker == game.Cpu))
+                foreach (var hit in game.RecentHits.Where(x => x.Attacker == game.Cpu && !x.Kick && !x.Elbow))
                 {
                     if (tracks[(int)hit.Hand] is { } track && track.Hit is null)
                     {

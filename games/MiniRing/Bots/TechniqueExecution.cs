@@ -94,7 +94,10 @@ internal static class TechniqueExecution
     /// </summary>
     internal static PunchAction HandPhase(in PunchAction action, float bodyLead) => BodyFirst(HandPhase(action), BodyLead(action, bodyLead));
 
-    /// <summary>拳の時計を <paramref name="lead"/> 秒遅らせ、残りの時間に経路を詰める（技の時間は同じ）。溜めの間（時刻が負）と 0 秒はそのまま。</summary>
+    /// <summary>
+    /// 拳の時計を <paramref name="lead"/> 秒遅らせ、残りの時間に経路を詰める（技の時間は同じ）。溜めの間（時刻が負）と 0 秒はそのまま。
+    /// 遅らせている間は放つ直前（時刻 −0）に留める: 溜めた拳は引いたまま、溜めない拳は構えのまま待つ（負の時刻をそのまま渡すと、溜めた拳が溜めを巻き戻してから引き直した。レビュー指摘）。
+    /// </summary>
     internal static PunchAction BodyFirst(in PunchAction handAction, float lead)
     {
         if (lead <= 0f || handAction.Time < 0f)
@@ -103,8 +106,12 @@ internal static class TechniqueExecution
         }
 
         var remaining = MathF.Max(1e-3f, handAction.Duration - lead);
-        return handAction with { Time = (handAction.Time - lead) * (handAction.Duration / remaining) };
+        var time = (handAction.Time - lead) * (handAction.Duration / remaining);
+        return handAction with { Time = time < 0f ? -HoldBeforeRelease : time };
     }
+
+    /// <summary>体を先に動かす間、拳の時計を留める放つ直前の時刻 [s]（溜めの引きの量は (時刻 + 溜め) で決まるので、溜めた量はほぼそのまま）。</summary>
+    private const float HoldBeforeRelease = 1e-4f;
 
     /// <summary>体が拳より先に動く時間 [s]: スタイルの値 × 溜めていない割合（溜めた分は溜めの間に体が先に動いている）。</summary>
     internal static float BodyLead(in PunchAction action, float bodyLead)
@@ -122,8 +129,9 @@ internal static class TechniqueExecution
             return 0f;
         }
 
-        var rise = BodyLead(action, bodyLead) + (action.Duration * PunchSpec.ArrivalShare);
-        var outbound = action.Duration * PunchSpec.OutboundShare;
+        var lead = BodyLead(action, bodyLead);
+        var rise = lead + ((action.Duration - lead) * PunchSpec.ArrivalShare);
+        var outbound = lead + ((action.Duration - lead) * PunchSpec.OutboundShare); // 拳の経路は lead の後の残りに詰めてあるので、戻り始めもそれに合わせる
         var up = PunchPath.MinimumJerk(action.Time / MathF.Max(1e-3f, rise));
         var down = PunchPath.MinimumJerk((action.Time - outbound) / MathF.Max(1e-3f, action.Duration - outbound));
         return up * (1f - down);

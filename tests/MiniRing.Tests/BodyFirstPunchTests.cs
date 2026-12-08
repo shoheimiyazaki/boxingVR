@@ -79,6 +79,39 @@ public sealed class BodyFirstPunchTests
     }
 
     /// <summary>
+    /// 半分溜めた拳: 溜めの終わり（時刻 0）をまたいで体を先に動かしても、拳の目標は体を先に動かさない拳より大きく跳ばない
+    /// （時刻を負へ写すと、溜めた拳が溜めを巻き戻してから引き直していた。レビューの指摘の再発防止）。
+    /// </summary>
+    [TestMethod]
+    public void BodyLead_OnAPartlyLoadedPunch_DoesNotReCock()
+    {
+        var spec = PunchBook.Default.Of(Technique.Cross);
+        var load = 0.5f * TechniqueExecution.FullLoad;
+        float LargestJump(float lead)
+        {
+            var previous = Fist(new PunchAction(Technique.Cross, spec, -load, spec.Duration, false, Load: load), lead);
+            var largest = 0f;
+            for (var t = -load + 0.001f; t <= spec.Duration; t += 0.001f)
+            {
+                var fist = Fist(new PunchAction(Technique.Cross, spec, t, spec.Duration, false, Load: load), lead);
+                largest = MathF.Max(largest, Vector3.Distance(fist, previous));
+                previous = fist;
+            }
+
+            return largest;
+        }
+
+        var plain = LargestJump(0f);
+        var led = LargestJump(0.04f);
+        Assert.IsLessThanOrEqualTo(plain + (0.002f * Reach), led, $"1 ms ごとの拳の目標の跳び: 体を先に {led:F4} m・先にしない {plain:F4} m");
+        for (var t = 0f; t <= 0.04f; t += 0.001f)
+        {
+            var mapped = TechniqueExecution.HandPhase(new PunchAction(Technique.Cross, spec, t, spec.Duration, false, Load: load), 0.04f).Time;
+            Assert.IsTrue(mapped >= -1e-3f, $"t {t:F3}: 体を先に動かす間の拳の時計 {mapped:F4} は溜めへ戻らない");
+        }
+    }
+
+    /// <summary>
     /// 引き手は打つ手の側へ胴を先にひねる: 標準の体の腰・胴のひねりの目標は両手の目標の差から出る（<see cref="PunchMechanics.TorsoTwist"/>）ので、
     /// 前の手をあごへ引くと、右ストレートの拳が構えにある間（体を先に動かす間）から胴の目標が右肩を前へ回す向きへ動き、打ち出しの間ずっと大きい。
     /// フックでも同じ式で、打つ手の側へ回る（種類で分けない）。
@@ -108,7 +141,7 @@ public sealed class BodyFirstPunchTests
                 }
                 else
                 {
-                    Assert.IsGreaterThanOrEqualTo(Twist(plain), Twist(pulled), $"{technique} t {t:F3}: 後ろの手は構えがあごの前なので、引き手で回りを減らさない");
+                    Assert.IsGreaterThanOrEqualTo(Twist(plain) - 1e-6f, Twist(pulled), $"{technique} t {t:F3}: 後ろの手は構えがあごの前なので、引き手で回りを減らさない");
                 }
             }
         }

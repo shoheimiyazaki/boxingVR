@@ -278,6 +278,9 @@ public sealed class BoxerBot : IFighterControl
     /// <summary>今の片手の拳の技の状態（読むだけ。ドリル combolab が拳ごとの体の動きの時刻を測るため）。</summary>
     internal PunchAction HandAction(Hand hand) => _hands[(int)hand];
 
+    /// <summary>最後に出した拳が、その連打の何発目か（0 始まり。読むだけ: combolab が拳を型の順に分けるため）。</summary>
+    internal int LastComboStep { get; private set; }
+
     /// <summary>いまの守りの側（体フレームの X の符号、調査用）と、予測で始めた守りか。</summary>
     internal (float Side, bool Predicted) DefenseSide => (_defenseSide, _predicted);
 
@@ -1418,6 +1421,7 @@ public sealed class BoxerBot : IFighterControl
         var aim = observation.Aim(spec, goal, selfHead, _reach, lead);
         _hands[(int)puncher] = new PunchAction(technique, spec, -load, duration, _comboIsCounter, aimOffset, AimWorld: aim, Load: load, Goal: goal);
         Stats.Thrown(technique, _comboIsCounter);
+        LastComboStep = _comboIndex;
         _comboIndex++;
         _comboClock = load + (duration * combo.Gap * (1f - (Style.FinishGap * _hurt.Opening))); // 開きに応じて詰める（FinishGap）。 次の拳は、この拳が出てから数える（溜めを含めないと 1-2 がほぼ同時に出た。レビュー指摘）
         if (_comboIndex >= combo.Steps.Count)
