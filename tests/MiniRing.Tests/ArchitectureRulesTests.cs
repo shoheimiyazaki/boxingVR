@@ -109,7 +109,7 @@ public sealed class ArchitectureRulesTests
         // (a) 入力の境界: 体の記述を選ぶ印を読み書きする
         "games/MiniRing/Characters/CharacterFile.cs", "games/MiniRing/Characters/CharacterMaker.cs", "games/MiniRing/Characters/CharacterRoster.cs",
         // (b) 生成の外: 足の運び・歩き方・立つ制御（DEBT。この計画では触らない）
-        "games/MiniRing/Fighter.cs", "games/MiniRing/Fighter.Support.cs", "games/MiniRing/Fighter.Balance.cs", "games/MiniRing/Fighter.Crouch.cs",
+        "games/MiniRing/Fighter.cs", "games/MiniRing/Fighter.ArmControl.cs", "games/MiniRing/Fighter.LegControl.cs", "games/MiniRing/Fighter.Support.cs", "games/MiniRing/Fighter.Balance.cs", "games/MiniRing/Fighter.Crouch.cs",
         "games/MiniRing/Locomotion/FootActuator.cs", "games/MiniRing/Locomotion/FootSole.cs", "games/MiniRing/Locomotion/LocomotionState.cs", "games/MiniRing/Locomotion/PairFootDrive.cs",
         // (b) 生成の外: ボットの判断・操作・武器の持ち方・分類（見える体の特徴を読む）
         "games/MiniRing/Bots/BoxerBot.cs", "games/MiniRing/FrontLegStrike.cs", "games/MiniRing/BoxingGame.Weapons.cs", "games/MiniRing/Motion/VrPlayerMapper.cs",
@@ -148,17 +148,14 @@ public sealed class ArchitectureRulesTests
         AssertKnown(FilesMatching(["games/MiniRing/Bots"], below), KnownBotReachesDown, "L5 が感覚の出口の外（剛体・ボクセル・体・試合）を読んだ");
     }
 
-    /// <summary>L6（試合・団体）が体の状態を直接書く所（V5: 休みの再生を団体の値で直接呼ぶ）。L3a の治る式へ環境の値を渡す口にする段で消える。</summary>
-    private static readonly HashSet<string> KnownMatchWritesBody =
-    [
-        "games/MiniRing/BoxingGame.cs",
-    ];
+    /// <summary>L6（試合・団体）が体の状態を直接書く所（V5 は 2026-12-08 に直した: 休みの再生は <c>Fighter.RegenerateDuringBreak</c> が行い、試合は環境の値を渡すだけ。今は無い）。</summary>
+    private static readonly HashSet<string> KnownMatchWritesBody = [];
 
-    [TestMethod]
+        [TestMethod]
     public void TheMatch_DoesNotHealTheBodyDirectly_ExceptTheKnownFiles()
     {
         var heal = new Regex(@"\.Regenerate\s*\(");
-        var found = FilesMatching(["games/MiniRing"], heal).Where(f => !f.StartsWith("games/MiniRing/Voxels/", StringComparison.Ordinal)).ToHashSet();
+        var found = FilesMatching(["games/MiniRing"], heal).Where(f => !f.StartsWith("games/MiniRing/Voxels/", StringComparison.Ordinal) && !f.StartsWith("games/MiniRing/Fighter.", StringComparison.Ordinal)).ToHashSet(); // 体の側（Fighter の partial）が治すのは正しい持ち主
         AssertKnown(found, KnownMatchWritesBody, "L6 が体（ボクセル）を直接治した（物理の憲法 §2.2: L6 → 下は環境の値と時間だけ）");
     }
 
@@ -194,14 +191,14 @@ public sealed class ArchitectureRulesTests
     }
 
     /// <summary>
-    /// 感覚の出口 <see cref="FighterSense"/> を組み立てるのは <c>BoxingGame.Sense</c> の 1 か所（と、VR の人形の動きの合成が自分用に作る見え方の写し）だけ。
+    /// 感覚の出口 <see cref="FighterSense"/> を組み立てるのは <c>BoxingGame.Sense</c> の 1 か所（と、VR の人形の動きの合成・Arena の棒人間の調べもの 2 つが自分用に作る見え方）だけ。
     /// 組み立ての所が増えると、目の状態を通らない道（V7）が増える。
     /// </summary>
     [TestMethod]
     public void FighterSense_IsBuiltInOnePlace()
     {
         var found = FilesMatching(["games"], new Regex(@"new FighterSense\("));
-        AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs" }, "FighterSense の組み立て");
+        AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs", "games/MiniRing.Arena/StickGround.cs", "games/MiniRing.Arena/StickKick.cs" }, "FighterSense の組み立て");
     }
 
     private static HashSet<string> FilesMatching(string[] dirs, Regex pattern)
