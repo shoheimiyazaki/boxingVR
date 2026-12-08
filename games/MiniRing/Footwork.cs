@@ -104,12 +104,11 @@ public sealed record FootworkTuning
     public float KickFootForceGain { get; init; } = 4f;
 
     /// <summary>
-    /// 膝の制御（蹴り、<see cref="LegCommand.KneeLocal"/>）の膝の点を目標へ引くバネと減衰 [1/s², 1/s]（拳・足首と同じ PD）と、力の上限が歩く足の上限の何倍か。
-    /// 足首 1 点だった蹴りの力（<see cref="KickFootForceGain"/>）の考え方を膝へ移した値（調べ方は docs/TAEKWONDO.md）。
+    /// 膝の制御（蹴り、<see cref="LegCommand.KneeLocal"/>）の膝の点を目標へ引くバネと減衰 [1/s², 1/s]（拳・足首と同じ PD）。力の上限は股の筋のトルク（
+    /// <c>HipMaxTorque</c> × <see cref="KickLegTorqueGain"/>）÷ 腿の長さ（P9、体の版 123。以前は歩く足の上限の 4 倍という外から足した値）。
     /// </summary>
     public float KneeKp { get; init; } = 319.5f;
     public float KneeKd { get; init; } = 29.79f;
-    public float KickKneeForceGain { get; init; } = 4f;
 
     /// <summary>
     /// 膝の制御で蹴っている脚の、股と膝のサーボが出せるトルクの倍率（歩く足の値に対して）。歩く足のトルクは床へ足を置く強さで決めた値で、

@@ -31,13 +31,10 @@ public sealed class KickLimitProbe
             ("基準", baseT),
             ("サーボの速さ ×2", baseT with { Footwork = fw with { KickLegServoSpeed = fw.KickLegServoSpeed * 2f } }),
             ("脚のトルク ×2", baseT with { Footwork = fw with { KickLegTorqueGain = fw.KickLegTorqueGain * 2f } }),
-            ("足・膝の力 ×2", baseT with { Footwork = fw with { KickFootForceGain = fw.KickFootForceGain * 2f, KickKneeForceGain = fw.KickKneeForceGain * 2f, MaxFootForce = fw.MaxFootForce * 2f } }),
             ("足首の力の係数 ×2", baseT with { Footwork = fw with { KickFootForceGain = fw.KickFootForceGain * 2f } }),
-            ("膝の力の係数 ×2", baseT with { Footwork = fw with { KickKneeForceGain = fw.KickKneeForceGain * 2f } }),
             ("足の力の上限 ×2", baseT with { Footwork = fw with { MaxFootForce = fw.MaxFootForce * 2f } }),
-            ("全部 ×2", baseT with { Footwork = fw with { KickLegServoSpeed = fw.KickLegServoSpeed * 2f, KickLegTorqueGain = fw.KickLegTorqueGain * 2f, KickFootForceGain = fw.KickFootForceGain * 2f, KickKneeForceGain = fw.KickKneeForceGain * 2f, MaxFootForce = fw.MaxFootForce * 2f } }),
         };
-        foreach (var tech in new[] { KickTechnique.RoundhouseHigh })
+        foreach (var tech in new[] { KickTechnique.RoundhouseHigh, KickTechnique.Roundhouse })
         {
             foreach (var rear in new[] { false, true })
             {
