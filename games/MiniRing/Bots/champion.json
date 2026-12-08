@@ -1,8 +1,5 @@
 {
   "Name": "champion",
-  "LungeRange": 0.6,
-  "LungeExit": 0.5,
-  "LungeCounter": 0.3,
   "RangePress": 1,
   "RangeGuard": 0.6,
   "Southpaw": false,
