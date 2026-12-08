@@ -85,6 +85,64 @@ internal static class TechniqueExecution
 
     internal static PunchAction HandPhase(in PunchAction action) => Shift(action, PunchHandAdvanceSeconds);
 
+    /// <summary>
+    /// 拳の時計（体を先に動かす版、2026-12-08、ラボの見本 <c>docs/plans/LAB_BOXER_MOVES_PLAN.md</c>）。人のボクサーは、溜めの無い拳（連打の 2 発目以降・回避からの返し）でも
+    /// 後ろ足の蹴り → 腰 → 胴 → 拳の順にピークが遅れる。拳の目標を <paramref name="bodyLead"/> 秒だけ遅らせて構えに置いたまま、その間に体の目標
+    /// （踏み込みの蹴り <see cref="GroundDrive"/>・引き手 <see cref="HikiteShare"/>・頭のずれ）を先に動かす。拳の経路はその分を詰めた残りの時間で同じ形に走り、技の時間（次の拳までの間）は変えない。
+    /// 溜めた拳は溜めの間に体が先に巻いてあるので、遅らせる量は溜めの割合だけ減る（全部溜めれば 0: 今までの拳の時計 <see cref="HandPhase(in PunchAction)"/> と同じ）。
+    /// <paramref name="bodyLead"/> が 0 なら今までと同じ値（ビット単位）。
+    /// </summary>
+    internal static PunchAction HandPhase(in PunchAction action, float bodyLead) => BodyFirst(HandPhase(action), BodyLead(action, bodyLead));
+
+    /// <summary>拳の時計を <paramref name="lead"/> 秒遅らせ、残りの時間に経路を詰める（技の時間は同じ）。溜めの間（時刻が負）と 0 秒はそのまま。</summary>
+    internal static PunchAction BodyFirst(in PunchAction handAction, float lead)
+    {
+        if (lead <= 0f || handAction.Time < 0f)
+        {
+            return handAction;
+        }
+
+        var remaining = MathF.Max(1e-3f, handAction.Duration - lead);
+        return handAction with { Time = (handAction.Time - lead) * (handAction.Duration / remaining) };
+    }
+
+    /// <summary>体が拳より先に動く時間 [s]: スタイルの値 × 溜めていない割合（溜めた分は溜めの間に体が先に動いている）。</summary>
+    internal static float BodyLead(in PunchAction action, float bodyLead)
+        => MathF.Max(0f, bodyLead) * (1f - Math.Clamp(action.Load / FullLoad, 0f, 1f));
+
+    /// <summary>
+    /// 引き手の割合（0..1）: 拳を出す間、出していない方の手を、あごを守る構え（<see cref="ChinGuard"/>）へ引き寄せる度合い。体を先に動かす間と拳が着くまでに満ち、
+    /// 打ち抜いて構えへ戻る間に抜ける。引き手は手の目標の前後の差を大きくして胴を打つ手の側へ先にひねる（<c>PunchMechanics.TorsoTwist</c>: 体が手の目標の差から回る）。
+    /// 打ち抜かない拳（フェイント）は引かない。
+    /// </summary>
+    internal static float HikiteShare(in PunchAction action, float bodyLead)
+    {
+        if (!action.Active || action.Time < 0f || action.Spec.Extend < 1f)
+        {
+            return 0f;
+        }
+
+        var rise = BodyLead(action, bodyLead) + (action.Duration * PunchSpec.ArrivalShare);
+        var outbound = action.Duration * PunchSpec.OutboundShare;
+        var up = PunchPath.MinimumJerk(action.Time / MathF.Max(1e-3f, rise));
+        var down = PunchPath.MinimumJerk((action.Time - outbound) / MathF.Max(1e-3f, action.Duration - outbound));
+        return up * (1f - down);
+    }
+
+    /// <summary>
+    /// あごを守る構え: 後ろの手の構えの位置（あごの前）を、その手の側へ写した点。引き手の行き先（ラボの見本の「あごへ戻す手」）。後ろの手ではもとの構えそのもの。
+    /// </summary>
+    internal static Vector3 ChinGuard(Hand hand, Hand leadHand, float reach, Vector3 headLocal, float height, float width, float extension, float faintness, float tiredDrop = 0f)
+    {
+        var rear = leadHand == Hand.Left ? Hand.Right : Hand.Left;
+        var g = Guard(rear, leadHand, reach, headLocal, height, width, extension, faintness, tiredDrop);
+        return g with { X = hand.LocalSide() * MathF.Abs(g.X) };
+    }
+
+    /// <summary>引き手を掛けた、出していない手の目標（<paramref name="share"/> = スタイルの引き手 × <see cref="HikiteShare"/>）。0 なら構えのまま。</summary>
+    internal static Vector3 Hikite(Vector3 guard, Vector3 chinGuard, float share)
+        => share > 0f ? Vector3.Lerp(guard, chinGuard, Math.Clamp(share, 0f, 1f)) : guard;
+
     internal static PunchAction Shift(in PunchAction action, float seconds)
     {
         var loadShare = Math.Clamp(action.Load / FullLoad, 0f, 1f);
@@ -92,9 +150,15 @@ internal static class TechniqueExecution
         return action with { Time = time };
     }
 
-    internal static Vector3 GroundDrive(in PunchAction action, Vector3 forward, float lead, float strength)
+    /// <summary>
+    /// 拳の打ち出しに合わせて脚のバネを前へ放つ指令（<see cref="FighterCommand.Step"/>、後ろ足の蹴り）: 打ち出しから 80 ms の山。強さは溜めの割合か、
+    /// 溜めの無い拳の蹴りの割合 <paramref name="drive"/>（スタイルの値 <see cref="BotStyle.PunchDrive"/>、2026-12-08）の大きい方。蹴りで出せる量は
+    /// 脚のバネの残り（体が決める）までで、続けて打てば弱くなる。打ち抜かない拳（フェイント）は溜めた分だけ蹴る。<paramref name="drive"/> が 0 なら今までと同じ。
+    /// </summary>
+    internal static Vector3 GroundDrive(in PunchAction action, Vector3 forward, float lead, float strength, float drive = 0f)
     {
-        if (!action.Active || !action.Loaded)
+        var share = MathF.Max(Math.Clamp(action.Load / FullLoad, 0f, 1f), action.Spec.Extend >= 1f ? Math.Clamp(drive, 0f, 1f) : 0f);
+        if (!action.Active || share <= 0f)
         {
             return Vector3.Zero;
         }
@@ -102,7 +166,7 @@ internal static class TechniqueExecution
         const float pushSeconds = 0.080f;
         var time = Shift(action, lead).Time;
         var phase = Math.Clamp(time / pushSeconds, 0f, 1f);
-        return forward * (strength * Math.Clamp(action.Load / FullLoad, 0f, 1f) * 4f * phase * (1f - phase));
+        return forward * (strength * share * 4f * phase * (1f - phase));
     }
 
     internal static float Twist(in PunchAction action, Hand hand)

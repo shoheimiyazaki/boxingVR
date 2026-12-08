@@ -275,6 +275,9 @@ public sealed class BoxerBot : IFighterControl
     /// <summary>相手の読み（覚えた拳の数・打ち始めの間合い。観戦・調査用）。</summary>
     internal OpponentRead Opponent => _read;
 
+    /// <summary>今の片手の拳の技の状態（読むだけ。ドリル combolab が拳ごとの体の動きの時刻を測るため）。</summary>
+    internal PunchAction HandAction(Hand hand) => _hands[(int)hand];
+
     /// <summary>いまの守りの側（体フレームの X の符号、調査用）と、予測で始めた守りか。</summary>
     internal (float Side, bool Predicted) DefenseSide => (_defenseSide, _predicted);
 
@@ -415,9 +418,20 @@ public sealed class BoxerBot : IFighterControl
             if (action.Active)
             {
                 var aim = self.WorldToLocal(action.AimWorld) + action.AimOffset;
-                var target = TechniqueExecution.Punch(TechniqueExecution.HandPhase(action), hand, Style.Lead, Guard(hand, reach, headLocal), aim, reach);
+                var target = TechniqueExecution.Punch(TechniqueExecution.HandPhase(action, Style.BodyLead), hand, Style.Lead, Guard(hand, reach, headLocal), aim, reach);
 
                 Set(hand, ref left, ref right, target);
+            }
+        }
+
+        // 引き手: 拳を出している間、出していない手をあごを守る構えへ引き寄せる（BotStyle.Hikite。体は手の目標の差から打つ手の側へ先にひねる）。
+        foreach (var hand in Hands)
+        {
+            var other = Opposite(hand);
+            var share = Style.Hikite * TechniqueExecution.HikiteShare(_hands[(int)hand], Style.BodyLead);
+            if (share > 0f && !_hands[(int)other].Active)
+            {
+                Set(other, ref left, ref right, TechniqueExecution.Hikite(Guard(other, reach, headLocal), ChinGuard(other, reach, headLocal), share));
             }
         }
 
@@ -490,8 +504,8 @@ public sealed class BoxerBot : IFighterControl
 
         StepProfile.End(StepProfile.Slot.BotExecute, executeStart);
         var command = new FighterCommand(move, kickFace, leftHand, rightHand, head, LoadTwist() + kickTwist + elbowTwist, LeftLeg: _kickSide == Hand.Left ? leg : null, RightLeg: _kickSide == Hand.Right ? leg : null,
-            Step: _kick is null && _clinchTime < 0f && _throwTime < 0f ? _step + TechniqueExecution.GroundDrive(_hands[(int)Hand.Left], kickFace, 0f, TechniqueExecution.PunchGroundDrive)
-                + TechniqueExecution.GroundDrive(_hands[(int)Hand.Right], kickFace, 0f, TechniqueExecution.PunchGroundDrive) : Vector3.Zero);
+            Step: _kick is null && _clinchTime < 0f && _throwTime < 0f ? _step + TechniqueExecution.GroundDrive(_hands[(int)Hand.Left], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive)
+                + TechniqueExecution.GroundDrive(_hands[(int)Hand.Right], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive) : Vector3.Zero);
         return _claws?.Read(command, sense, dt, Style) ?? command;
     }
 
@@ -499,7 +513,7 @@ public sealed class BoxerBot : IFighterControl
     /// 体の動きとタメを拳へ移すか（<see cref="HandCommand.Spring"/>）: 拳を出していく間。溜め（引いて縮めた体のバネ）・回避・前の拳で
     /// 動いた体の運動量が拳に乗る。溜めの無い拳・止まった体から出す拳には、渡すものがほとんど無い（場合分けしない）。
     /// </summary>
-    private float Spring(Hand hand) => TechniqueExecution.Spring(TechniqueExecution.HandPhase(_hands[(int)hand]));
+    private float Spring(Hand hand) => TechniqueExecution.Spring(TechniqueExecution.HandPhase(_hands[(int)hand], Style.BodyLead));
 
     public void OnPunchLanded(Hand hand, float damage)
     {
@@ -567,6 +581,13 @@ public sealed class BoxerBot : IFighterControl
     {
         var height = Style.GuardHeight + ((BotStyle.MaxGuardHeight - Style.GuardHeight) * Style.RangeGuard * _range.Danger);
         return TechniqueExecution.Guard(hand, Style.Lead, reach, headLocal, height, Style.GuardWidth, Style.GuardReach, _faintness, Style.TiredGuardDrop * TechniqueExecution.Tiredness(_stamina));
+    }
+
+    /// <summary>引き手の行き先（あごを守る構え）。構えと同じ高さ・疲れの下げを使う。</summary>
+    private Vector3 ChinGuard(Hand hand, float reach, Vector3 headLocal)
+    {
+        var height = Style.GuardHeight + ((BotStyle.MaxGuardHeight - Style.GuardHeight) * Style.RangeGuard * _range.Danger);
+        return TechniqueExecution.ChinGuard(hand, Style.Lead, reach, headLocal, height, Style.GuardWidth, Style.GuardReach, _faintness, Style.TiredGuardDrop * TechniqueExecution.Tiredness(_stamina));
     }
 
     // ── 守り ──
