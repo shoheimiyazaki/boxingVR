@@ -224,6 +224,8 @@ internal static partial class BoutStat
                 var v = ReferenceEquals(h.Victim, game.Player) ? 0 : 1;
                 acc[v].Hits++;
                 acc[v].LastHitAt = t;
+                acc[v].LastHitKick = h.Kick;
+                acc[v].LastHitZone = h.Zone.ToString();
                 switch (h.Zone)
                 {
                     case HitZone.Chin or HitZone.Temple or HitZone.Head or HitZone.Neck:
@@ -261,7 +263,7 @@ internal static partial class BoutStat
                     var mv = f.LastCommand.ClampedMove;
                     var cv = f.CenterOfMassVelocity;
                     notes.Add(string.Create(CultureInfo.InvariantCulture,
-                        $"{(k == 0 ? "赤" : "青")} @{t:0.0}s {(unprovoked ? "打たれず" : "打たれた後")} 最後の当たり {(acc[k].LastHitAt < 0f ? "なし" : $"{t - acc[k].LastHitAt:0.0}s 前")} 意識 {f.Consciousness:0.00} 張り {f.Tone:0.00} 指令 {mv.Length():0.00} 重心の速さ {new Vector2(cv.X, cv.Z).Length():0.00}"));
+                        $"{(k == 0 ? "赤" : "青")} @{t:0.0}s {(unprovoked ? "打たれず" : "打たれた後")} 最後の当たり {(acc[k].LastHitAt < 0f ? "なし" : $"{t - acc[k].LastHitAt:0.0}s 前")} 意識 {f.Consciousness:0.00} 張り {f.Tone:0.00} 指令 {mv.Length():0.00} 重心の速さ {new Vector2(cv.X, cv.Z).Length():0.00} 受けた当たり {(acc[k].LastHitAt < 0f ? "-" : acc[k].LastHitKick ? "蹴り" : "拳等")}/{acc[k].LastHitZone} 自分の蹴り {(f.LastCommand.LeftLeg is not null || f.LastCommand.RightLeg is not null ? "中" : "無")}"));
                 }
 
                 acc[k].WasDown = down;
@@ -341,6 +343,8 @@ internal static partial class BoutStat
     private sealed class Acc
     {
         public int Unprovoked;
+        public bool LastHitKick;
+        public string LastHitZone = "";
         public int Falls;
         public int Hits;
         public int Head;
