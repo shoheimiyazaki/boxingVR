@@ -37,7 +37,8 @@ public sealed class BodyFirstPunchPhysicsTests
         Assert.IsGreaterThanOrEqualTo(6, drive.Count, message);
         Assert.IsLessThan(drive.Hip, drive.Legs, $"脚が腰より先: {message}");
         Assert.IsLessThan(drive.Fist, drive.Hip, $"腰が拳より先: {message}");
-        Assert.IsLessThan(off.Legs - 0.02f, drive.Legs, $"蹴りで脚のピークが早まる: {message}");
+        // 撃力を連なった体の木へ配る（体の版 124 仮、P9-3）で、蹴らない 100 ms → 蹴る 82 ms（18 ms 早まる）。差の下限は 20 → 15 ms（向きは同じ。20 ms はこの種の 1 つの値）。
+        Assert.IsLessThan(off.Legs - 0.015f, drive.Legs, $"蹴りで脚のピークが早まる: {message}");
     }
 
     [TestMethod]

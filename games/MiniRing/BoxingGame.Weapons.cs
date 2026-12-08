@@ -2562,13 +2562,9 @@ public sealed partial class BoxingGame
         var given = MathF.Abs(Vector3.Dot(hit.ImpulseOnB, hit.Normal));
         var extra = direction * MathF.Max(0f, impulse - given);
         var struckState = _world.GetState(part.Body.BodyId);
-        var strikerState = _world.GetState(strikerBody);
-        var twist = Vector3.Cross(hit.Point - struckState.Position, extra);
         var extraBlow = HeadBlow.At(struckState.Position, hit.Point, extra, speed);
-        _world.ApplyLinearImpulse(part.Body.BodyId, extra);
-        _world.ApplyAngularImpulse(part.Body.BodyId, twist);
-        _world.ApplyLinearImpulse(strikerBody, -extra);
-        _world.ApplyAngularImpulse(strikerBody, Vector3.Cross(hit.Point - strikerState.Position, -extra));
+        victim.SpreadImpulse(part.Body.BodyId, hit.Point, extra, struckMass); // 当たった部位は質量 × J / M_eff、残りは連なった体の木へ（軽い部位 1 つへ集めない: P9-3）
+        attacker.SpreadImpulse(strikerBody, hit.Point, -extra, striker);
         if (part.Body.BodyId == victim.Parts.Head)
         {
             victim.TwistHead(contactTwist + extraBlow); // 頭がねじられた分だけ脳しんとう（接触の回しと、足した力積の回し）

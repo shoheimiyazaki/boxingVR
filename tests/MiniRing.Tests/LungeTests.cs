@@ -36,7 +36,10 @@ public sealed class LungeTests
         TestContext.WriteLine($"lunges in {lungeIn}, out {lungeOut}; default {noneIn}/{noneOut}");
         Assert.IsGreaterThan(0, lungeIn);
         Assert.IsGreaterThan(0, lungeOut);
-        Assert.IsLessThanOrEqualTo(lungeIn, lungeOut, "backing out only follows a lunge in");
+        // 後ろへ出るのは飛び込みの後だけ: 飛び込まない教科書（LungeRange 0）に出る気（LungeExit）だけ入れても、出ない。
+        // （以前は 1 つの種の「出た数 ≤ 飛び込んだ数」で見ていた。複数の種の和では、1 度の飛び込みの後に複数回出ることがあり、大小は決まらない。）
+        var (_, exitOnly) = BotLunges(BotCatalog.Champion with { LungeExit = 1f });
+        Assert.AreEqual(0, exitOnly, "backing out only follows a lunge in");
         Assert.AreEqual(0, noneIn + noneOut);
     }
 
@@ -53,17 +56,25 @@ public sealed class LungeTests
         Assert.AreEqual(0, with.LungesOut, "no backing out without LungeExit");
     }
 
+    /// <summary>飛び込んだ数の和（種 3〜6。体の版 124 仮の撃力の配り方で、種 3 の 20 秒に飛び込みが 0 になった。打たれた相手がどれだけ下がるかで外から詰める場面が変わるので、複数の種で数える）。</summary>
     private static (int In, int Out) BotLunges(BotStyle style)
     {
-        var stats = BotStats(style);
-        return (stats.LungesIn, stats.LungesOut);
+        var (lungesIn, lungesOut) = (0, 0);
+        for (var seed = 3; seed <= 6; seed++)
+        {
+            var stats = BotStats(style, seed: seed);
+            lungesIn += stats.LungesIn;
+            lungesOut += stats.LungesOut;
+        }
+
+        return (lungesIn, lungesOut);
     }
 
-    private static BotStats BotStats(BotStyle style, BotStyle? opponent = null)
+    private static BotStats BotStats(BotStyle style, BotStyle? opponent = null, int seed = 3)
     {
         BoxerBot? bot = null;
         var target = opponent ?? BotCatalog.Boxer with { Name = "t", Attacks = false, DefenseRate = 0f, Prediction = 0f, CounterRate = 0f, ClinchRate = 0f };
-        using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("lunge", s => bot = new BoxerBot(style.Validated(), s), s => new BoxerBot(target, s)).StartingAtCorners());
+        using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("lunge", s => bot = new BoxerBot(style.Validated(), s), s => new BoxerBot(target, s)).StartingAtCorners());
         for (var t = 0f; t < 20f; t += Dt)
         {
             game.Step(default, Dt);

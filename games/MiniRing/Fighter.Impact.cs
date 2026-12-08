@@ -50,6 +50,51 @@ public sealed partial class Fighter
     }
 
     /// <summary>
+    /// 撃力 <paramref name="impulse"/> を点 <paramref name="point"/> に受けた（または与えた）ときの動きを、部位 <paramref name="body"/> と、それがつながっている体の木へ配る（P9-3）。
+    /// 連なった体の有効質量 <paramref name="effectiveMass"/>（<see cref="ArticulatedMass"/>）で解いた、点の速度の変化 J / M_eff を当たった部位が受け（部位の質量 × J / M_eff の力積）、
+    /// 残りの運動量（J − その分）は木のほかの部位が同じ速度の変化で受ける。運動量は撃力のとおりに保存する。以前は撃力を当たった部位 1 つへそのまま作用させていて、
+    /// 軽い部位（上腕・肩・前腕、2〜3 kg）が 1 歩で 10 m/s を超えて弾かれ、関節の拘束が受けきれずに体が飛ぶことがあった（蹴りの試し、種 115）。
+    /// 当たった部位が体の部位でなければ（手にはめた物・握った物）、その剛体も 1 つの部位として数える。木につながっていない剛体は、その 1 つだけが受ける。
+    /// </summary>
+    public void SpreadImpulse(int body, Vector3 point, Vector3 impulse, float effectiveMass)
+    {
+        var state = _world.GetState(body);
+        var own = _world.GetMass(body);
+        var local = effectiveMass > own ? impulse * (own / effectiveMass) : impulse; // 当たった部位の分: 質量 × (J / M_eff)（有効質量が部位より軽いことは無い）
+        _world.ApplyLinearImpulse(body, local);
+        _world.ApplyAngularImpulse(body, Vector3.Cross(point - state.Position, local));
+        var rest = impulse - local;
+        if (rest.LengthSquared() < 1e-12f || RootPartOf(body) is not { } start)
+        {
+            return;
+        }
+
+        FoldedInertia(start, point, 0f); // 木の部位を _impactOrder に並べる
+        var others = 0.0;
+        foreach (var (part, _, _) in _impactOrder)
+        {
+            if (part != body)
+            {
+                others += _world.GetMass(part);
+            }
+        }
+
+        if (others < 1e-6)
+        {
+            return;
+        }
+
+        var dv = rest / (float)others;
+        foreach (var (part, _, _) in _impactOrder)
+        {
+            if (part != body)
+            {
+                _world.ApplyLinearImpulse(part, dv * _world.GetMass(part));
+            }
+        }
+    }
+
+    /// <summary>
     /// 頭が撃力 <paramref name="blow"/> を受けたときの、頭の回転の速さの変化 [rad/s]（ワールド）。拳の有効質量（<see cref="ArticulatedMass"/>）と同じ
     /// 関節で連なった体の慣性（頭を根に畳む）で解く: 頭は首の関節で胴とつながり、打撃の接触の間（<see cref="FighterTuning.ImpactContactSeconds"/>）に
     /// 首の筋が固めた分（<see cref="Bracing"/>）も胴へ逃げる。首が断たれた頭は自由な剛体として回る（前の式 ω = I⁻¹ (r × J) と同じ）。
