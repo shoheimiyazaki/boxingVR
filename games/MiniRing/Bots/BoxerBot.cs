@@ -214,6 +214,7 @@ public sealed class BoxerBot : IFighterControl
     private float _circleTimer;
     private Vector3 _headIdle;
     private float _headIdleTimer;
+    private float _rhythmPhase; // 構えのリズムの位相 [rad]（BotStyle.RhythmHz。時計は試合の時間だけ: 決定的）
     private Vector3 _head;
     private bool _opponentHighGuard;
     private float _reach;
@@ -247,7 +248,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 79; // ラボのボクサーの見本: 溜めの無い拳の後ろ足の蹴り（PunchDrive）・引き手（Hikite）・体を先に（BodyLead、既定 0）と 3〜4 発の型 9 本を教科書（champion・swarmer）へ（79 仮）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 80; // ラボのボクサーの見本の構えのリズム（頭の前後・左右の揺らしと沈み: BotStyle.Rhythm*、既定 0）（80 仮）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -1700,6 +1701,9 @@ public sealed class BoxerBot : IFighterControl
     private Vector3 HeadTarget(float reach, float dt)
     {
         var lead = Style.Lead.LocalSide();
+        // 危ない所にいる間は、頭を大きく・細かく動かす（的を絞らせない。間合いの層）: 動かす度合いを足し、動かす間隔を縮める。リズムも同じ割合で大きく・速く。
+        var restless = Style.RangeHeadMove * _range.Danger;
+        _rhythmPhase = TechniqueExecution.RhythmAdvance(_rhythmPhase, Style.RhythmHz, 1f + restless, dt);
         if (_defense != Defense.None)
         {
             return DefenseHead(_defenseMove, _defenseSide, _defenseProgress) * reach;
@@ -1715,8 +1719,6 @@ public sealed class BoxerBot : IFighterControl
             }
         }
 
-        // 危ない所にいる間は、頭を大きく・細かく動かす（的を絞らせない。間合いの層）: 動かす度合いを足し、動かす間隔を縮める。
-        var restless = Style.RangeHeadMove * _range.Danger;
         _headIdleTimer -= dt * (1f + (2f * restless));
         if (_headIdleTimer <= 0f)
         {
@@ -1727,7 +1729,8 @@ public sealed class BoxerBot : IFighterControl
                 : new Vector3(Range(-0.32f, 0.32f), Range(-0.15f, 0.02f), Range(-0.08f, 0.2f)) * (reach * a); // 上下は浅く（構えたまま沈み込まない）
         }
 
-        return _headIdle + shift + KickLean(lead, reach);
+        var rhythm = TechniqueExecution.RhythmHead(_rhythmPhase, Style.RhythmSide, Style.RhythmFrontBack, Style.RhythmBob, Style.RhythmLag, reach, 1f + restless);
+        return _headIdle + rhythm + shift + KickLean(lead, reach);
     }
 
     /// <summary>

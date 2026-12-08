@@ -100,6 +100,7 @@ public sealed class IntentControl : IFighterControl
     private Hand _lastHand;
     private float _held;
     private float _clock;
+    private float _rhythmPhase; // 構えのリズムの位相 [rad]（ボットと同じ BotStyle.RhythmHz の経路）
     private float _defenseClock;
     private float _counterUntil = float.NegativeInfinity;
     private float _defenseSide = 1f;
@@ -163,6 +164,7 @@ public sealed class IntentControl : IFighterControl
         }
 
         _clock += dt;
+        _rhythmPhase = TechniqueExecution.RhythmAdvance(_rhythmPhase, _style.RhythmHz, 1f, dt);
         var reach = sense.ArmReach;
         var self = sense.Self;
         var headLocal = sense.SelfHead == default ? new Vector3(0f, 0.3f * reach, 0f) : self.WorldToLocal(sense.SelfHead);
@@ -240,7 +242,8 @@ public sealed class IntentControl : IFighterControl
 
         var left = Guard(Hand.Left, reach, headLocal, sense.SelfFaintness);
         var right = Guard(Hand.Right, reach, headLocal, sense.SelfFaintness);
-        var head = Vector3.Zero;
+        // 構えのリズム（ボットと同じ経路。守りの間は守りの頭の経路が置き換える）。
+        var head = TechniqueExecution.RhythmHead(_rhythmPhase, _style.RhythmSide, _style.RhythmFrontBack, _style.RhythmBob, _style.RhythmLag, reach);
         foreach (var hand in new[] { Hand.Left, Hand.Right })
         {
             var action = Action(hand);

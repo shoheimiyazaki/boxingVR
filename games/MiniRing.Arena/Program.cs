@@ -86,6 +86,7 @@ try
         "drilltune" => DrillTune(Options.Parse(argv[1..], "defense", "book", "gens", "pop", "bouts", "seconds", "seed", "log", "out", "ranges", "counters", "combos")),
         "finishlab" => FinishLabCommand(Options.Parse(argv[1..], "attackers", "victims", "levels", "bouts", "seconds", "set", "log", "aim", "victim-set")),
         "combolab" => ComboLabCommand(Options.Parse(argv[1..], "combos", "style", "variants", "telegraph", "range", "bouts", "seconds", "seed", "log", "out")),
+        "rhythmlab" => RhythmLabCommand(Options.Parse(argv[1..], "style", "variants", "opponents", "bouts", "seconds", "seed", "parallel", "out")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),
         "fistmatch" => FistMatchCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "referee", "parallel", "out", "compare", "labels", "log", "confirm")),
         "hipcompare" => HipCompare.Run(argv.Length > 1 ? argv[1] : "build", argv.Length > 2 ? argv[2] : "media_tmp/hipcompare", argv.Length > 3 ? argv[3] : "1.05"),
@@ -1487,6 +1488,27 @@ static int ComboLabCommand(Options o)
 
     new ComboLab(o.Int("bouts", 3, min: 1), o.Float("seconds", 20f, min: 1f), o.Int("seed", 1), Log, o.Float("telegraph", 0f, min: 0f), o.Float("range", 1.05f, min: 0.5f), style)
         .Run(o.List("combos", ["1-2", "1-2-3", "2-3-2", "1-2-5", "3-2-3"]), variants);
+    return 0;
+}
+
+static int RhythmLabCommand(Options o)
+{
+    // 構えのリズムの組: 名前=横/前後/沈み[/速さ[/遅れ]]（腕の長さ・往復/s・周期）。style は教科書の値のまま。
+    var style = LoadStyle(o.Get("style") ?? "champion");
+    var variants = (o.Get("variants") ?? "off=0/0/0;side=0.15/0/0.03").Split(';', StringSplitOptions.RemoveEmptyEntries)
+        .Select(v => v == "style" ? RhythmLab.Variant.Of(style) : RhythmLab.Variant.Parse(v)).ToList();
+    var logPath = o.Get("out");
+    void Log(string line)
+    {
+        Console.WriteLine(line);
+        if (logPath is not null)
+        {
+            File.AppendAllText(logPath, line + "\n");
+        }
+    }
+
+    new RhythmLab(o.Int("bouts", 8, min: 1), o.Float("seconds", 60f, min: 1f), o.Int("seed", 1), Log, o.Get("parallel") is null ? null : o.Int("parallel", 4, min: 1))
+        .Run(style, variants, o.List("opponents", ["champion", "swarmer", "slugger", "boxer", "outboxer", "counter"]));
     return 0;
 }
 

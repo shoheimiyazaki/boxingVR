@@ -280,6 +280,27 @@ public sealed record BotStyle
     /// <summary>何もしていないときの頭の振り（ボブ・ウィーブ）の大きさ（0..1）。</summary>
     public float HeadMovement { get; init; } = 0.4f;
 
+    // ── 構えのリズム（2026-12-08、ラボの見本 rhythm: 重心を前後・左右の足の間で踏みかえ、荷重の乗る所で膝を曲げて沈む。TechniqueExecution.RhythmHead）──
+    // 頭のずれの目標の時間変化（体が追う）。HeadMovement の飛び飛びの振りに足す。危険度で大きく・速くなる割合は RangeHeadMove と同じ。全部 0 なら今までと同じ。
+
+    /// <summary>リズムの速さ [往復/s]（ラボの見本は 1: ボクサーの構えの揺れ 1 秒に 1〜2 回の遅い側）。</summary>
+    public float RhythmHz { get; init; } = 1f;
+
+    /// <summary>リズムの横の振れ幅 [腕の長さ]（0 = 揺らさない）。左右の足の間で重心を踏みかえる向き。</summary>
+    public float RhythmSide { get; init; }
+
+    /// <summary>リズムの前後の振れ幅 [腕の長さ]（0 = 揺らさない）。前の足と後ろの足の間で重心を踏みかえる向き。</summary>
+    public float RhythmFrontBack { get; init; }
+
+    /// <summary>リズムで重心が片足に乗る所の沈み [腕の長さ]（荷重の乗った膝で受ける。ラボの見本は 2 cm）。</summary>
+    public float RhythmBob { get; init; }
+
+    /// <summary>前後の揺れの、横の揺れからの遅れ [周期の割合]（0 = 斜めの線、0.25 = 楕円で頭を回す）。片方だけなら効かない。</summary>
+    public float RhythmLag { get; init; } = 0.25f;
+
+    /// <summary>リズムの振れ幅の上限 [腕の長さ]（頭が体の軸の外へ出て構えが崩れない範囲。スリップの横の振れ 約 0.3 の手前）。</summary>
+    public const float MaxRhythm = 0.3f;
+
     /// <summary>構えの高さ（0 = 低い構え（胸）… 1 = あご … <see cref="MaxGuardHeight"/> = 目の高さで顔を覆う）。</summary>
     public float GuardHeight { get; init; } = 0.5f;
 
@@ -586,6 +607,11 @@ public sealed record BotStyle
             BodyLead = Range(BodyLead, 0f, MaxBodyLead, 0f),
             Hikite = Unit(Hikite),
             PunchDrive = Unit(PunchDrive),
+            RhythmHz = Range(RhythmHz, 0.25f, 3f, 1f),
+            RhythmSide = Range(RhythmSide, 0f, MaxRhythm, 0f),
+            RhythmFrontBack = Range(RhythmFrontBack, 0f, MaxRhythm, 0f),
+            RhythmBob = Range(RhythmBob, 0f, MaxRhythm, 0f),
+            RhythmLag = Range(RhythmLag, 0f, 1f, 0.25f),
             RangeThreat = Range(RangeThreat, 0.436f, 2.412f, 1.128f),
             RangeGuard = Unit(RangeGuard),
             TiredGuardDrop = Range(TiredGuardDrop, 0f, 1f, 0.25f),
