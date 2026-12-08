@@ -290,6 +290,8 @@ public sealed record BotStyle
     /// <summary>
     /// 前へ外す守り（スリップ・ダッキング・ウィービング: 守りの前後の足 <see cref="DefenseMove.Move"/> が 0 以上）を始めるとき、相手が拳の届く間合いの外にいれば、
     /// 守りと一緒に前へ飛び込む割合（0..1。既定 0）。打ち返し（<see cref="CounterRate"/>）が届く所まで入る。
+    /// 放つバネの割合は <see cref="LungeRange"/> の幅で決める（<see cref="LungeRange"/> が 0 なら飛び込まない）。頭が拳の通り道から外れない守り（ブロック・パリー）では飛び込まない。コントローラは割合でなく、0 より大きければ前＋回避で必ず飛び込む（押した人の意図が決める）。
+    /// コントローラの間合いは体格の補正（ボットの <c>AttackRangeNow</c>）を掛けない <see cref="AttackRange"/> で見る。
     /// </summary>
     public float LungeCounter { get; init; }
 

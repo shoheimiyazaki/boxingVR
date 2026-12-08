@@ -482,7 +482,7 @@ public sealed class IntentControl : IFighterControl
             return;
         }
 
-        _stepDirection = Vector3.Normalize(toward);
+        _stepDirection = Vector3.Normalize(toward) * TechniqueExecution.LungeShare(distance, inside, _style.LungeRange * reach); // 外へ出ている分だけ放つ
         _stepUntil = _clock + _tuning.StepPulseSeconds;
         Lunges++;
     }

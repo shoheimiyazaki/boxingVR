@@ -19,7 +19,7 @@ public sealed class LungeTests
     [TestMethod]
     public void IntentAttackFromJustOutsideRange_LungesIn_AndClosesMoreGround()
     {
-        var with = PressFromOutside(BotCatalog.Champion with { LungeRange = 0.8f }, out var lunges);
+        var with = PressFromOutside(BotCatalog.Champion with { LungeRange = 0.4f }, out var lunges); // 押す所は外へ 0.33 腕: 幅 0.4 の 8 割ほどのバネを放つ
         var without = PressFromOutside(BotCatalog.Champion, out var none);
         TestContext.WriteLine($"closed {with:0.000} m with the lunge ({lunges}), {without:0.000} m without ({none})");
         Assert.AreEqual(1, lunges, "one press, one lunge");
@@ -36,20 +36,40 @@ public sealed class LungeTests
         TestContext.WriteLine($"lunges in {lungeIn}, out {lungeOut}; default {noneIn}/{noneOut}");
         Assert.IsGreaterThan(0, lungeIn);
         Assert.IsGreaterThan(0, lungeOut);
+        Assert.IsLessThanOrEqualTo(lungeIn, lungeOut, "backing out only follows a lunge in");
         Assert.AreEqual(0, noneIn + noneOut);
+    }
+
+    /// <summary>ボット: 前へ外す守りと一緒の飛び込み（LungeCounter を入れたときだけ）。外から飛び込んでくる相手に、守りの始めで飛び込む。</summary>
+    [TestMethod]
+    public void Bot_LungesInWithAForwardEvasion()
+    {
+        var target = BotCatalog.Champion with { Name = "t", LungeRange = 0.8f }; // 外から飛び込んで打ってくる相手（守りを始める時に、相手はまだ拳の届く外にいる）
+        var with = BotStats(BotCatalog.Champion with { LungeRange = 0.8f, LungeCounter = 1f, DefenseRate = 1f }, target); // 守りの数を増やす（教科書の守りの率では 20 秒に 2 回ほど）
+        var without = BotStats(BotCatalog.Champion with { LungeRange = 0.8f, DefenseRate = 1f }, target);
+        TestContext.WriteLine($"lunges with an evasion {with.LungesEvading} of {with.LungesIn}; without LungeCounter {without.LungesEvading} of {without.LungesIn}");
+        Assert.IsGreaterThan(0, with.LungesEvading);
+        Assert.AreEqual(0, without.LungesEvading);
+        Assert.AreEqual(0, with.LungesOut, "no backing out without LungeExit");
     }
 
     private static (int In, int Out) BotLunges(BotStyle style)
     {
+        var stats = BotStats(style);
+        return (stats.LungesIn, stats.LungesOut);
+    }
+
+    private static BotStats BotStats(BotStyle style, BotStyle? opponent = null)
+    {
         BoxerBot? bot = null;
-        var target = BotCatalog.Boxer with { Name = "t", Attacks = false, DefenseRate = 0f, Prediction = 0f, CounterRate = 0f, ClinchRate = 0f };
+        var target = opponent ?? BotCatalog.Boxer with { Name = "t", Attacks = false, DefenseRate = 0f, Prediction = 0f, CounterRate = 0f, ClinchRate = 0f };
         using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("lunge", s => bot = new BoxerBot(style.Validated(), s), s => new BoxerBot(target, s)).StartingAtCorners());
         for (var t = 0f; t < 20f; t += Dt)
         {
             game.Step(default, Dt);
         }
 
-        return (bot!.Stats.LungesIn, bot.Stats.LungesOut);
+        return bot!.Stats;
     }
 
     /// <summary>前へ歩いて、届く間合いが拳の届く所から腕の長さ × 0.65 外まで来たら止まり（惰性で少し進む）、弱攻撃を押す。押してから 0.6 秒で詰めた距離 [m]。</summary>

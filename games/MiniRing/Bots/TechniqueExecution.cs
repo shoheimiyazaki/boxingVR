@@ -156,6 +156,14 @@ internal static class TechniqueExecution
     public const float LungePulseSeconds = 0.1343f;
 
     /// <summary>
+    /// 飛び込みで放つ脚のバネの割合（0..1、<see cref="FighterCommand.Step"/> の長さ）: 届く間合い <paramref name="distance"/> が拳の届く所 <paramref name="inside"/> から外へ出ている分を、
+    /// 飛び込む幅 <paramref name="span"/> で割る。幅いっぱいなら全部を放ち、少し外なら少しだけ放つ（詰めすぎて胸がぶつからない）。どれだけ進むかは体のバネが決める。
+    /// </summary>
+    internal static float LungeShare(float distance, float inside, float span)
+        => span > 1e-6f ? Math.Clamp((distance - inside) / span, 0f, 1f) : 0f;
+
+
+    /// <summary>
     /// 構えのリズム（2026-12-08、ラボの見本 rhythm の場面）: 頭のずれ（体フレーム [m]）を、位相 <paramref name="phase"/> [rad] で
     /// 横へ <c>side·sin φ</c>・前後へ <c>frontBack·sin(φ − 2π·lag)</c> 揺らし、横・前後のずれが大きい所（重心が片足に乗る所）で
     /// <c>bob·n</c> だけ沈む（n = (x² + z²) / (side² + frontBack²)、0..1。片方の向きだけなら sin²: ラボの骨盤の沈み）。どれも腕の長さ単位で、

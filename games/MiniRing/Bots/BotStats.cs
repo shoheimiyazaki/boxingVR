@@ -21,6 +21,8 @@ public sealed class BotStats
     /// <summary>飛び込んだ回数（前へ: 攻めの外から・守りと一緒に）と、打った後に後ろへ出た回数（BotStyle.Lunge*）。</summary>
     public int LungesIn { get; private set; }
     public int LungesOut { get; private set; }
+    /// <summary>そのうち、前へ外す守りと一緒に飛び込んだ回数（BotStyle.LungeCounter）。</summary>
+    public int LungesEvading { get; private set; }
 
     /// <summary>予測で（拳が出る前に）始めた守りの数・そのうち打たれた数・拳が来なかった（空振りの）数。</summary>
     public int Predictions { get; private set; }
@@ -83,11 +85,12 @@ public sealed class BotStats
         CountersLanded += counter ? 1 : 0;
     }
 
-    internal void Lunged(bool forward)
+    internal void Lunged(bool forward, bool evading)
     {
         if (forward)
         {
             LungesIn++;
+            LungesEvading += evading ? 1 : 0;
         }
         else
         {
@@ -162,6 +165,7 @@ public sealed class BotStats
         Pivots += other.Pivots;
         LungesIn += other.LungesIn;
         LungesOut += other.LungesOut;
+        LungesEvading += other.LungesEvading;
         HitsTakenOpen += other.HitsTakenOpen;
         Predictions += other.Predictions;
         PredictionsHit += other.PredictionsHit;
