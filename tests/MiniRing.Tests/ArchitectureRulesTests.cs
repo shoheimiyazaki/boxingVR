@@ -201,7 +201,7 @@ public sealed class ArchitectureRulesTests
     public void FighterSense_IsBuiltInOnePlace()
     {
         var found = FilesMatching(["games"], new Regex(@"new FighterSense\("));
-        AssertKnown(found, ["games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs"].ToHashSet(), "FighterSense の組み立て");
+        AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs" }, "FighterSense の組み立て");
     }
 
     private static HashSet<string> FilesMatching(string[] dirs, Regex pattern)

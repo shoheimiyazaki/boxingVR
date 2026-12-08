@@ -1485,8 +1485,6 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>休んでいる（ラウンドの間・試合の後）: 入力元を読まず、コーナーへ戻って休む（K.O. の後も打ち続けない）。</summary>
     public bool Resting => InBreak || MatchOver || InIntro;
 
-    private readonly Dictionary<Fighter, float> _regenBudget = [];
-
     /// <summary>傷の前線の再生の抽選の乱数（試合の種から作った専用の流れ。ほかの乱数の流れを動かさない: CLAUDE.md §1.6）。</summary>
     private Random? _regrowRandom;
 
@@ -1625,21 +1623,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             BreakLeft -= dt;
             foreach (var fighter in Fighters)
             {
-                // 削れた体は一定の速さで治る（RegenVoxelsPerSecond 個/秒）。打撲・スタミナ・脳しんとうはそれぞれの速さで戻る。
-                if (rules.RegenVoxelsPerSecond > 0f)
-                {
-                    var budget = _regenBudget.GetValueOrDefault(fighter) + (rules.RegenVoxelsPerSecond * dt);
-                    var whole = (int)budget;
-                    if (whole > 0)
-                    {
-                        fighter.Voxels?.Regenerate(whole);
-                    }
-
-                    _regenBudget[fighter] = budget - whole;
-                }
-
-                // 皮膚のあざも休みの間だけ少しずつ引く（見た目だけ。ラウンド中は引かない）。
-                fighter.Voxels?.FadeSkinBruises(dt, rules.BruiseHalfLifeSeconds);
+                // 削れた体は一定の速さで治る（RegenVoxelsPerSecond 個/秒）。皮膚のあざも休みの間だけ少しずつ引く（見た目だけ）。
+                // 規則は速さを環境の値として渡すだけで、材料の更新は体の側（Fighter.RegenerateDuringBreak）が行う。
+                fighter.RegenerateDuringBreak(rules.RegenVoxelsPerSecond, rules.BruiseHalfLifeSeconds, dt);
             }
 
             // 傷の前線の再生（休みの間は倍率 1）と、失った武器の支給。
@@ -2086,7 +2072,6 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         IntroLeft = InIntro ? Rules!.IntroSeconds : 0f;
         ShowMessage(InIntro ? string.Empty : Rules is null ? "FIGHT!" : "ROUND 1", InIntro ? 0f : 1.5f);
         _startBellPending = !InIntro;
-        _regenBudget.Clear();
         _suppliedAfterRound.Clear();
         _supplies.Clear();
         _regrowClock = 0f;
