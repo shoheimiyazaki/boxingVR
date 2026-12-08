@@ -20,6 +20,7 @@ public static class MaterialTable
     /// 体の版（L2〜L3）は <c>Fighter.BodyVersion</c>。履歴は docs/VERSIONS.md「MaterialVersion」。
     /// 1: 2026-11-28、体の版 107 のときの表のまま、体の版から分けた。
     /// 2: 2026-11-29（仮）、曲げ（`VoxelBending`）を断面の列の 1 次元の梁にした（断面ごとの和を double で持ち、削れた断面だけを作り直す。式は同じで、丸めの順が変わる）。
+    /// 4: 2026-12-08（仮・physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
     public const int Version = 4;
@@ -218,8 +219,8 @@ public static class MaterialTable
     /// <summary>
     /// 手の組織（<c>HandSkin</c>・<c>HandMuscle</c>・<c>HandBone</c>）の物性: 強さは 2026-11-25 までの木の値（曲げ強さ 60 MPa・ヤング率 10 GPa）のまま。
     /// 人の手の値ではない近道（docs/DEBT.md「手の物性を木の値で代用」）。武器の木を実物の樫へ直したとき、拳の当たり・削れ方を変えないよう分けた。
-    /// 密度 313 kg/m³（2026-11-27 までの木の 700 × 相似の 0.4474 と同じ値）も近道: 手の格子はグローブの中を埋めた形で実物の手の 2〜3 倍の体積があり、
-    /// 手の組織の密度（≈ 1100）にすると手＋グローブが 1.1 kg（実物は手 0.45 kg ＋ 10 oz のグローブ 0.28 kg）になる（GloveShapeTests）。手の形を実物へ直すまで質量を前のまま保つ。
+    /// 密度は拳の質量に使わない（2026-12-08 から <see cref="HandSkin"/>・<see cref="HandMuscle"/>・<see cref="HandBone"/> が組織の密度で上書きする）。ここの 313 kg/m³ は
+    /// 前の相似の値が残っているだけで、強さの値（<see cref="HumanHand"/>）の一部。手の格子（0.51 L）は実物の手（0.4 L ほど）より 25 % 大きく、拳が実物より重い近道が残る（docs/DEBT.md）。
     /// </summary>
     public static VoxelMechanics Hand { get; } = Doll(HumanHand);
 
