@@ -761,6 +761,15 @@ public sealed record FighterTuning
     /// </summary>
     public float LegJointHz { get; init; }
 
+    /// <summary>股の位置の拘束の固さ [Hz]。0 は <see cref="LegJointHz"/>（それも 0 なら 8.94 Hz）。関節ごとに 1 つずつ固くして効きを測るための口（地図 V11・P3）。</summary>
+    public float HipJointHz { get; init; }
+
+    /// <summary>膝の位置の拘束の固さ [Hz]。0 は <see cref="LegJointHz"/>（それも 0 なら 8.94 Hz）。</summary>
+    public float KneeJointHz { get; init; }
+
+    /// <summary>足首の位置の拘束の固さ [Hz]。0 は <see cref="LegJointHz"/>（それも 0 なら 10.72 Hz）。</summary>
+    public float AnkleJointHz { get; init; }
+
     /// <summary>
     /// 足首の可動域の限界（swing・twist）のバネの固さ [Hz]。0 は今まで通り（swing 4.77 Hz・twist 7.15 Hz）。柔らかい限界は、足首が限界を超えて曲がり（足が変な向きに曲がる）、
     /// 足裏の向きが体重で逃げる。位置の拘束と同じ現象なので <see cref="LegJointHz"/> と同じ考えで固くする（docs/plans/LOCOMOTION_LAYER_PLAN.md §4）。

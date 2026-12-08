@@ -16,7 +16,7 @@ namespace MiniRing.Tests;
 [TestCategory("slow")]
 public sealed class LegJointGapTests
 {
-    private static (float Toe, float Ankle, float Knee) SwingGaps(FighterTuning tuning, KickShin.Height h, bool rear)
+    internal static (float Toe, float Ankle, float Knee) SwingGaps(FighterTuning tuning, KickShin.Height h, bool rear)
     {
         var tunes = KickTunes.Load(h.File);
         var tune = rear ? tunes.Rear : tunes.Front;
@@ -27,7 +27,7 @@ public sealed class LegJointGapTests
         var touched = false;
         KickMocap.Doll(BodyBuild.Standard, spec, rear ? Hand.Right : Hand.Left, tune.Standoff, tune.Seconds, 1, (game, _, time) =>
         {
-            touched |= game.RecentHits.Any(x => x.Kick) || game.RecentCuts.Count > 0;
+            touched |= game.RecentHits.Any(x => x.Kick); // RecentCuts は最初の歩から空でなく、足したままでは何も測れていなかった（2026-12-08、P3 で直した）
             if (touched || time > tune.Seconds)
             {
                 return;
