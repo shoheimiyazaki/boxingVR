@@ -58,5 +58,9 @@ public sealed class LegJointGapTests
         var now = SwingGaps(FighterTuning.Default, mid, rear: true);
         Console.WriteLine($"振りの間の最大の開き（中段・後ろの足）: つま先 {now.Toe * 1000f:0} mm・足首 {now.Ankle * 1000f:0} mm・膝 {now.Knee * 1000f:0} mm");
         Assert.IsLessThan(0.03f, now.Toe, "the toe stays on its hinge at the ball of the foot");
+        // 体の版 119（P3）: 股・膝・足首の位置の拘束を 20 Hz に。8.94 / 10.72 Hz の体では、蹴りの振りで膝 68 mm・足首 63 mm 開いた（測り直して判明: 以前の測り方は
+        // 最初の歩で測りを止めていて 0 mm と出ていた）。上限はその半分。
+        Assert.IsLessThan(0.034f, now.Knee, "the knee stays at most half as open as with the built-in 8.94 Hz spring (68 mm)");
+        Assert.IsLessThan(0.032f, now.Ankle, "the ankle stays at most half as open as with the built-in 10.72 Hz spring (63 mm)");
     }
 }
