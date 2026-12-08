@@ -153,3 +153,10 @@
 1. `rhythmhits --style champion`、相手 6 人（champion・swarmer・slugger・boxer・outboxer・counter）、off と候補（横だけ・前後だけ・楕円 × 振れ幅 2 段）で、頭へきれいに当たる割合と勝ち。
 2. 良い候補を教科書へ入れ、`league --bouts 4` を使っていない種で master と比べる。名簿（`rosterleague`）も種 2 つ。
 3. 動画の寄りのコマで「頭を振っている」と見えるか。
+
+### 6.4 結果（BOT_PDCA.md 2026-12-08 の構えのリズム）
+
+- 頭への当たりは減らない（種 11・12 で off 10.9・10.7 % に対し各組 10.9〜13.0 %）。実際の頭の横の揺れは 0.2 腕の目標で +1 cm だけ。
+- 総当たり（種 9）で champ_rhythm 60 % 対 champion 70 %。教科書には入れない（既定 0、仕組みは残す）。
+- 動画のコマ（`media_tmp/labmoves/rh_side_guard.sheet.png`・`rh_off_guard.sheet.png`）で胴の左右の傾きが交互に見える。
+- 新しい物理での champion（蹴り 0.5 ＋ 型）: 種 7・8・9 で 69・68・70 % 対 前の champion 67・66・74 %、直接 14-0-4。combolab の運動量は drive で −9 %（有効質量 −19 %）。
