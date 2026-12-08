@@ -148,6 +148,58 @@ public sealed class ArchitectureRulesTests
         AssertKnown(FilesMatching(["games/MiniRing/Bots"], below), KnownBotReachesDown, "L5 が感覚の出口の外（剛体・ボクセル・体・試合）を読んだ");
     }
 
+    /// <summary>
+    /// L3（体: Fighter の partial・FighterTuning・FighterCommand・FighterMath）は上の層（L5 ボット・L6 試合・団体）の型を読まない（物理の憲法 §2.1: 下は上を知らない）。
+    /// 既知（コードの行だけを見る。注釈は数えない）:
+    /// <list type="bullet">
+    /// <item>Fighter.Crouch.cs: <c>BoxingGame.RingSurfaceHeight</c>（多足の体を生成の直後に床へ降ろす高さ）。直し方: リングの床の高さを L6 から環境の値（<c>Fighter.Spawn</c> の引数）で渡す。</item>
+    /// </list>
+    /// </summary>
+    private static readonly HashSet<string> KnownBodyReachesUp = ["games/MiniRing/Fighter.Crouch.cs"];
+
+    [TestMethod]
+    public void TheBody_DoesNotKnowTheMatchOrTheBots_ExceptTheKnownFiles()
+    {
+        var above = new Regex(@"\b(BoxingGame|MatchRules|Organization|BoxerBot|BotStyle|CharacterFile)\b|MiniRing\.(Bots|Characters)");
+        var found = FilesMatching(["games/MiniRing"], above, relative => IsBodyFile(relative));
+        AssertKnown(found, KnownBodyReachesUp, "L3（体）が上の層（ボット・試合・団体・キャラ）を参照した（体は入力の契約 FighterCommand と環境の値だけを受け取る。物理の憲法 §2.1）");
+    }
+
+    private static bool IsBodyFile(string relative) =>
+        relative.StartsWith("games/MiniRing/Fighter", StringComparison.Ordinal) && relative.IndexOf('/', "games/MiniRing/".Length) < 0
+        && !relative.StartsWith("games/MiniRing/FighterSense", StringComparison.Ordinal);
+
+    /// <summary>
+    /// L2（体の記述と剛体の表: Voxels/・Body/）は L3（<c>Fighter</c>）を読まない: L2 は体の記述・剛体の表だけを受け取る形にする（逆向きの参照）。
+    /// 既知（今は 4 つ。直し方はどれも「<c>Fighter</c> を渡す」を「必要な値（記述・剛体の表・寸法）を渡す」に変える。DEBT「層の混ざり」）:
+    /// <list type="bullet">
+    /// <item>BoxerBody.cs: コンストラクタが <c>Fighter</c> を受け取る → 部位の剛体の表と体の寸法を受け取る。</item>
+    /// <item>BoxerVoxelModel.cs: <c>Fighter.Spawn</c> を呼んで見本の体を作る → 見本の体の生成は L3 側（呼ぶ側）へ移し、L2 は結果の表を受け取る。</item>
+    /// <item>EyeLook.cs: <c>TargetOf(Fighter, Fighter)</c> → 目と相手の位置の値を受け取る。</item>
+    /// <item>BodyGraph.cs: <c>From(Fighter)</c> → 体の記述（<c>BodyPlan</c>）と剛体の表から作る。</item>
+    /// </list>
+    /// </summary>
+    private static readonly HashSet<string> KnownVoxelsReachUp =
+    [
+        "games/MiniRing/Voxels/BoxerBody.cs", "games/MiniRing/Voxels/BoxerVoxelModel.cs", "games/MiniRing/Voxels/EyeLook.cs", "games/MiniRing/Body/BodyGraph.cs",
+    ];
+
+    [TestMethod]
+    public void TheBodyDescription_DoesNotKnowTheFighter_ExceptTheKnownFiles()
+    {
+        var found = FilesMatching(["games/MiniRing/Voxels", "games/MiniRing/Body"], new Regex(@"\bFighter\b"));
+        AssertKnown(found, KnownVoxelsReachUp, "L2（体の記述・剛体の表）が L3（Fighter）を参照した（逆向き。体の記述の値だけを受け取る）");
+    }
+
+    /// <summary>L2・L3 は L5（ボット）・L6（試合・団体・キャラクターのファイル）の型を読まない（Fighter.Crouch.cs の既知の 1 つは上の <see cref="KnownBodyReachesUp"/>）。</summary>
+    [TestMethod]
+    public void TheBodyAndItsDescription_DoNotKnowBotsMatchOrCharacters()
+    {
+        var above = new Regex(@"\b(BoxingGame|MatchRules|Organization|BoxerBot|BotStyle|CharacterFile)\b|MiniRing\.(Bots|Characters)");
+        var found = FilesMatching(["games/MiniRing/Voxels", "games/MiniRing/Body"], above);
+        AssertKnown(found, [], "L2（体の記述）が上の層（ボット・試合・団体・キャラ）を参照した");
+    }
+
     /// <summary>L6（試合・団体）が体の状態を直接書く所（V5 は 2026-12-08 に直した: 休みの再生は <c>Fighter.RegenerateDuringBreak</c> が行い、試合は環境の値を渡すだけ。今は無い）。</summary>
     private static readonly HashSet<string> KnownMatchWritesBody = [];
 
@@ -201,7 +253,7 @@ public sealed class ArchitectureRulesTests
         AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs", "games/MiniRing.Arena/StickGround.cs", "games/MiniRing.Arena/StickKick.cs" }, "FighterSense の組み立て");
     }
 
-    private static HashSet<string> FilesMatching(string[] dirs, Regex pattern)
+    private static HashSet<string> FilesMatching(string[] dirs, Regex pattern, Func<string, bool>? include = null)
     {
         var root = RepoRoot();
         var found = new HashSet<string>();
@@ -215,9 +267,10 @@ public sealed class ArchitectureRulesTests
 
             foreach (var (path, lines) in Sources(full))
             {
-                if (lines.Any(l => pattern.IsMatch(StripComment(l))))
+                var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
+                if ((include is null || include(relative)) && lines.Any(l => pattern.IsMatch(StripComment(l))))
                 {
-                    found.Add(Path.GetRelativePath(root, path).Replace('\\', '/'));
+                    found.Add(relative);
                 }
             }
         }
