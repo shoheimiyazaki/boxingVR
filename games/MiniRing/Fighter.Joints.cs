@@ -11,6 +11,7 @@ public sealed partial class Fighter
     /// </summary>
     internal static float JointHz(FighterTuning tuning, HumanoidRagdoll.RagdollJoint kind) => kind switch
     {
+        HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle when !tuning.Build.Plan.TunedLimbJoints => HumanoidRagdoll.DefaultAnkleHz,
         _ when !tuning.Build.Plan.TunedLimbJoints && kind is not (HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow or HumanoidRagdoll.RagdollJoint.Neck)
             => HumanoidRagdoll.DefaultHingeHz,
         HumanoidRagdoll.RagdollJoint.Spine or HumanoidRagdoll.RagdollJoint.Thoracolumbar => tuning.SpineJointHz,
@@ -22,6 +23,7 @@ public sealed partial class Fighter
         HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle when tuning.AnkleJointHz > 0f => tuning.AnkleJointHz,
         HumanoidRagdoll.RagdollJoint.LeftHip or HumanoidRagdoll.RagdollJoint.RightHip or HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee
             or HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle when tuning.LegJointHz > 0f => tuning.LegJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle => HumanoidRagdoll.DefaultAnkleHz,
         _ => HumanoidRagdoll.DefaultHingeHz,
     };
 

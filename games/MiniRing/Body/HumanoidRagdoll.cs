@@ -364,6 +364,9 @@ public static partial class HumanoidRagdoll
     /// <summary>Default hinge position-constraint spring (Hz), same as <see cref="PhysicsWorld.AddHinge"/>.</summary>
     public const float DefaultHingeHz = 8.937f;
 
+    /// <summary>Default ankle position-constraint spring (Hz): softer than the other leg joints (a passive 2-DOF joint).</summary>
+    public const float DefaultAnkleHz = 10.72f;
+
     /// <summary>How far the foot's center sits forward of the ankle. See <see cref="Overlap"/>
     /// for why this is public.</summary>
     public const float FootForwardOffset = 0.05f;
@@ -552,9 +555,12 @@ public static partial class HumanoidRagdoll
             throw new ArgumentOutOfRangeException(nameof(ankleLimitHz), ankleLimitHz, "Ankle limit spring frequency must be finite; 0 keeps the built-in values.");
         }
 
-        if (legHz < 0f || !float.IsFinite(legHz))
+        foreach (var (name, hz) in new[] { (nameof(legHz), legHz), (nameof(hipHz), hipHz), (nameof(kneeHz), kneeHz), (nameof(ankleHz), ankleHz) })
         {
-            throw new ArgumentOutOfRangeException(nameof(legHz), legHz, "Leg joint spring frequency must be finite; 0 keeps the built-in values.");
+            if (hz < 0f || !float.IsFinite(hz))
+            {
+                throw new ArgumentOutOfRangeException(name, hz, "Leg joint spring frequency must be finite and non-negative; 0 keeps the built-in values.");
+            }
         }
 
         if (!float.IsFinite(overlap) || overlap < 0f)
@@ -884,7 +890,7 @@ public static partial class HumanoidRagdoll
 
     private static JointGroup AnkleJoint(PhysicsWorld world, RagdollJoint joint, int bodyA, int bodyB, Vector3 anchorWorld, Vector3 posA, Vector3 posB, float radians, float motorScale, float legHz = 0f, float ankleLimitHz = 0f)
     {
-        var ball = world.AddBallSocket(bodyA, bodyB, anchorWorld - posA, anchorWorld - posB, frequency: legHz > 0f ? legHz : 10.72f, dampingRatio: 1f);
+        var ball = world.AddBallSocket(bodyA, bodyB, anchorWorld - posA, anchorWorld - posB, frequency: legHz > 0f ? legHz : DefaultAnkleHz, dampingRatio: 1f);
         var swing = world.AddSwingLimit(bodyA, bodyB, Vector3.UnitY, Vector3.UnitY, AnkleSwingLimitDegrees * radians, frequency: ankleLimitHz > 0f ? ankleLimitHz : 4.767f, dampingRatio: 1f);
         var twist = world.AddTwistLimit(bodyA, bodyB, YAxisTwistBasis, YAxisTwistBasis, -12f * radians, 12f * radians, frequency: ankleLimitHz > 0f ? ankleLimitHz : 7.150f, dampingRatio: 1f);
         var motor = world.AddAngularMotor(bodyA, bodyB, maximumForce: AnkleJointMotorForce * motorScale, softness: 0.03357f);

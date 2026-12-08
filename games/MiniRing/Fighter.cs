@@ -299,7 +299,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 119; // 股・膝・足首の位置の拘束を 20 Hz に（`FighterTuning.Default` の `HipJointHz` ほか。蹴りの振りの開き 膝 68 → 16 mm・足首 63 → 24 mm。119、仮・physics-layers）・支えの対の試合の体に仮想の足裏の広げ（外から足す水平の力。`LocomotionTuning.AssistSoleMargin` 0.10 m。118、仮）・体・グローブ・靴の摩擦を、外側の面の材質の値から（`VoxelMechanics.Friction`、MaterialVersion 3。117、仮）・試合の世界の摩擦をクーロンの法則に（接点の数で割る Bepu 2.4 の上限を戻す。116、仮）・手足の支えの対（対の道）の持ち上げを床の衝撃から引く（立っている間のすねが削れていた。115、仮、枝 claude/rise-b8）・床の衝撃のエネルギーを 1 歩ごとの仕事（力積 × 前後の速さの平均）の和に（跳ね続ける手が上腕を断つのを直す。114、仮、枝 claude/rise-b8）・股の振りの上限 90 → 100°（起き上がりに要る最小。113、仮、枝 claude/rise-b8）・手に持つ武器の当たり（相手の体・武器どうし・つなぎ）を 2 歩に 1 度（はめる物は毎歩。112、仮）・握った武器が持ち主の体に当たるかを 4 歩に 1 度（区間の動きを続けて掃く。111、仮）・背骨 20 Hz・肩 45 Hz・肘 60 Hz の関節、首の減衰を臨界に（腰の回りが胸・腕へ届く、段 2a、110、仮）・頭の回りを首と胴につながった体として解く・脳しんとうの値を実物の目安から（ConcussionSpin 38・戻り 0.0208、109、仮）・グローブの手首を芯の後ろへ（芯 = 素手の拳の真ん中、108）・基準の体を実物へ（体重と慣性をボクセルの実測から・175 cm の体・筋の置き直し、107、確定、枝 claude/base-body-v2）・釣り合いの傾き（作用点が足の外へ出る分だけ加速度と重力の向きへ傾ける）・腰と胴の筋の減衰を 1 歩で止めきる量まで（106、仮番号）・ガルヴァ: はめた鎌の固めた手首・組織の材質・体を保つ筋に材質の強さ（105）・足の運び（104）: 加速度でずれた床反力の作用点から足の荷重を出し、体重の乗った足・ひねりの軸足を後にして構えへ近づく 1 歩で選ぶ・切り返しで宙の足を計画し直す（104）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 119; // 股・膝・足首の位置の拘束を 20 Hz に（`FighterTuning.Default` の `HipJointHz` ほか。蹴りの振りの開き 膝 68 → 16 mm・足首 63 → 21 mm。119、仮・physics-layers）・支えの対の試合の体に仮想の足裏の広げ（外から足す水平の力。`LocomotionTuning.AssistSoleMargin` 0.10 m。118、仮）・体・グローブ・靴の摩擦を、外側の面の材質の値から（`VoxelMechanics.Friction`、MaterialVersion 3。117、仮）・試合の世界の摩擦をクーロンの法則に（接点の数で割る Bepu 2.4 の上限を戻す。116、仮）・手足の支えの対（対の道）の持ち上げを床の衝撃から引く（立っている間のすねが削れていた。115、仮、枝 claude/rise-b8）・床の衝撃のエネルギーを 1 歩ごとの仕事（力積 × 前後の速さの平均）の和に（跳ね続ける手が上腕を断つのを直す。114、仮、枝 claude/rise-b8）・股の振りの上限 90 → 100°（起き上がりに要る最小。113、仮、枝 claude/rise-b8）・手に持つ武器の当たり（相手の体・武器どうし・つなぎ）を 2 歩に 1 度（はめる物は毎歩。112、仮）・握った武器が持ち主の体に当たるかを 4 歩に 1 度（区間の動きを続けて掃く。111、仮）・背骨 20 Hz・肩 45 Hz・肘 60 Hz の関節、首の減衰を臨界に（腰の回りが胸・腕へ届く、段 2a、110、仮）・頭の回りを首と胴につながった体として解く・脳しんとうの値を実物の目安から（ConcussionSpin 38・戻り 0.0208、109、仮）・グローブの手首を芯の後ろへ（芯 = 素手の拳の真ん中、108）・基準の体を実物へ（体重と慣性をボクセルの実測から・175 cm の体・筋の置き直し、107、確定、枝 claude/base-body-v2）・釣り合いの傾き（作用点が足の外へ出る分だけ加速度と重力の向きへ傾ける）・腰と胴の筋の減衰を 1 歩で止めきる量まで（106、仮番号）・ガルヴァ: はめた鎌の固めた手首・組織の材質・体を保つ筋に材質の強さ（105）・足の運び（104）: 加速度でずれた床反力の作用点から足の荷重を出し、体重の乗った足・ひねりの軸足を後にして構えへ近づく 1 歩で選ぶ・切り返しで宙の足を計画し直す（104）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -510,7 +510,7 @@ public sealed partial class Fighter
             RemoveConstraints(joint.AllConstraintIds);
             var f = _world.GetState(link.Fragment);
             var parentLocal = Vector3.Transform(hold - f.Position, Quaternion.Conjugate(f.Orientation));
-            _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, link.Fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind));
+            _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, link.Fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind), JointHz(_tuning, kind));
             AddLimbServo(kind, link.Fragment, joint.ChildPart);
             var chain = new List<int> { joint.ChildPart };
             if (KindOf(joint.ChildPart) == BodyPartKind.Shin)
@@ -802,7 +802,7 @@ public sealed partial class Fighter
             _world.SetAngularVelocity(part, parent.AngularVelocity);
         }
 
-        var group = HumanoidRagdoll.AttachJointAt(_world, kind, rest.Parent, child, rest.ParentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind));
+        var group = HumanoidRagdoll.AttachJointAt(_world, kind, rest.Parent, child, rest.ParentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind), JointHz(_tuning, kind));
         if (index >= 0)
         {
             _joints[index] = group;
@@ -1871,7 +1871,7 @@ public sealed partial class Fighter
         var (parts, built, joints) = HumanoidRagdoll.BuildDetachable(world, feetPosition + new Vector3(0f, 1f, 0f), name, tuning.Masses, halfExtents, jointMotorScale: tuning.TorqueScale,
             overlap: tuning.JointOverlap, footForwardOffset: tuning.FootForwardOffset, elbowHz: tuning.ElbowHingeHz, splitTorso: tuning.SplitTorso && tuning.Build.Plan.CanSplitTorso,
             spineHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Spine), shoulderHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.RightShoulder), neckHz: JointHz(tuning, HumanoidRagdoll.RagdollJoint.Neck), legHz: tuning.LegJointHz, ankleLimitHz: tuning.AnkleLimitHz,
-            hipHz: tuning.HipJointHz, kneeHz: tuning.KneeJointHz, ankleHz: tuning.AnkleJointHz);
+            hipHz: tuning.Build.Plan.TunedLimbJoints ? tuning.HipJointHz : 0f, kneeHz: tuning.Build.Plan.TunedLimbJoints ? tuning.KneeJointHz : 0f, ankleHz: tuning.Build.Plan.TunedLimbJoints ? tuning.AnkleJointHz : 0f);
         RemoveNeckDamper(world, joints);
         var footBottom = world.GetState(parts.LeftFoot).Position.Y + FootGeometry.ContactOnHeel(built.Foot, tuning.Build.Plan.PointedFeet).Y;
         var lift = feetPosition.Y - footBottom + 0.00563f;
