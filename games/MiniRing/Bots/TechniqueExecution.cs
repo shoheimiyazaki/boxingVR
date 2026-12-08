@@ -151,6 +151,50 @@ internal static class TechniqueExecution
     internal static Vector3 Hikite(Vector3 guard, Vector3 chinGuard, float share)
         => share > 0f ? Vector3.Lerp(guard, chinGuard, Math.Clamp(share, 0f, 1f)) : guard;
 
+    /// <summary>飛び込み・コントローラのステップで、脚のバネを放つ指令を出し続ける長さ [s]（<see cref="IntentTuning.StepPulseSeconds"/> の既定と同じ。体はバネを
+    /// <see cref="FootworkTuning.StepPushTime"/> の時定数で放つので、これより長く出しても進みは変わらない）。</summary>
+    public const float LungePulseSeconds = 0.1343f;
+
+    /// <summary>
+    /// 飛び込みで放つ脚のバネの割合（0..1、<see cref="FighterCommand.Step"/> の長さ）: 届く間合い <paramref name="distance"/> が拳の届く所 <paramref name="inside"/> から外へ出ている分を、
+    /// 飛び込む幅 <paramref name="span"/> で割る。幅いっぱいなら全部を放ち、少し外なら少しだけ放つ（詰めすぎて胸がぶつからない）。どれだけ進むかは体のバネが決める。
+    /// </summary>
+    internal static float LungeShare(float distance, float inside, float span)
+        => span > 1e-6f ? Math.Clamp((distance - inside) / span, 0f, 1f) : 0f;
+
+
+    /// <summary>
+    /// 構えのリズム（2026-12-08、ラボの見本 rhythm の場面）: 頭のずれ（体フレーム [m]）を、位相 <paramref name="phase"/> [rad] で
+    /// 横へ <c>side·sin φ</c>・前後へ <c>frontBack·sin(φ − 2π·lag)</c> 揺らし、横・前後のずれが大きい所（重心が片足に乗る所）で
+    /// <c>bob·n</c> だけ沈む（n = (x² + z²) / (side² + frontBack²)、0..1。片方の向きだけなら sin²: ラボの骨盤の沈み）。どれも腕の長さ単位で、
+    /// <paramref name="scale"/>（危険度で大きくする倍率）を掛けて <see cref="BotStyle.MaxRhythm"/> で切る。横と前後を同じ大きさで楕円（lag 0.25）にすると n は一定（沈みは上下しない、円を描くだけ）。<paramref name="side"/>・<paramref name="frontBack"/>・<paramref name="bob"/> が 0 なら 0
+    /// （頭のずれは体の軸の向きの目標: 体が追う。姿勢は書かない）。
+    /// </summary>
+    internal static Vector3 RhythmHead(float phase, float side, float frontBack, float bob, float lag, float reach, float scale = 1f)
+    {
+        // 危険度で大きくしても、振れ幅は上限（BotStyle.MaxRhythm: 頭が体の軸の外へ出て構えが崩れない範囲）まで。
+        side = MathF.Min(side * scale, BotStyle.MaxRhythm);
+        frontBack = MathF.Min(frontBack * scale, BotStyle.MaxRhythm);
+        bob = MathF.Min(bob * scale, BotStyle.MaxRhythm);
+        var amplitude2 = (side * side) + (frontBack * frontBack);
+        if (amplitude2 <= 0f && bob <= 0f)
+        {
+            return Vector3.Zero;
+        }
+
+        var x = side * MathF.Sin(phase);
+        var z = frontBack * MathF.Sin(phase - (2f * MathF.PI * lag));
+        var n = amplitude2 > 0f ? ((x * x) + (z * z)) / amplitude2 : MathF.Sin(phase) * MathF.Sin(phase);
+        return new Vector3(x, -bob * n, z) * reach;
+    }
+
+    /// <summary>リズムの位相を 1 ステップ進める（<paramref name="hz"/> × <paramref name="rate"/> [往復/s]。<paramref name="rate"/> は危険度で速める倍率）。2π で折り返す。</summary>
+    internal static float RhythmAdvance(float phase, float hz, float rate, float dt)
+    {
+        var next = phase + (2f * MathF.PI * hz * rate * dt);
+        return next >= 2f * MathF.PI ? next - (2f * MathF.PI) : next;
+    }
+
     internal static PunchAction Shift(in PunchAction action, float seconds)
     {
         var loadShare = Math.Clamp(action.Load / FullLoad, 0f, 1f);

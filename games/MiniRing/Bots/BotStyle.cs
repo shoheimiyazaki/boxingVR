@@ -277,8 +277,50 @@ public sealed record BotStyle
     /// </summary>
     public float StepUse { get; init; }
 
+    /// <summary>
+    /// 飛び込み（2026-12-08、ラボの lunge-step から）: 攻めたいときに、拳の届く間合いの外でも、この長さ（腕の長さ × これ）だけ遠くまでなら、
+    /// 歩いて詰めずに脚のバネを前へ放ち（<see cref="FighterCommand.Step"/> を <see cref="TechniqueExecution.LungePulseSeconds"/> の間）、同時に打ち始める。
+    /// どれだけ詰まるかは体（バネの貯まり具合・脚の力）が決める。既定 0（飛び込まない）。0..<see cref="MaxLungeRange"/>。
+    /// </summary>
+    public float LungeRange { get; init; }
+
+    /// <summary>飛び込んで打った連打の後に、脚のバネを後ろへ放って出る割合（0..1。既定 0）。出る間は普段の間合いより遠くを保つ（<see cref="ExitAfterCombo"/> と同じ）。</summary>
+    public float LungeExit { get; init; }
+
+    /// <summary>
+    /// 前へ外す守り（スリップ・ダッキング・ウィービング: 守りの前後の足 <see cref="DefenseMove.Move"/> が 0 以上）を始めるとき、相手が拳の届く間合いの外にいれば、
+    /// 守りと一緒に前へ飛び込む割合（0..1。既定 0）。打ち返し（<see cref="CounterRate"/>）が届く所まで入る。
+    /// 放つバネの割合は <see cref="LungeRange"/> の幅で決める（<see cref="LungeRange"/> が 0 なら飛び込まない）。頭が拳の通り道から外れない守り（ブロック・パリー）では飛び込まない。コントローラは割合でなく、0 より大きければ前＋回避で必ず飛び込む（押した人の意図が決める）。
+    /// コントローラの間合いは体格の補正（ボットの <c>AttackRangeNow</c>）を掛けない <see cref="AttackRange"/> で見る。
+    /// </summary>
+    public float LungeCounter { get; init; }
+
+    /// <summary><see cref="LungeRange"/> の上限（腕の長さ）。本体のステップが詰められるのは腕の長さの 1 倍ほどまで（LAB_BOXER_MOVES_PLAN §8）。</summary>
+    public const float MaxLungeRange = 1f;
+
     /// <summary>何もしていないときの頭の振り（ボブ・ウィーブ）の大きさ（0..1）。</summary>
     public float HeadMovement { get; init; } = 0.4f;
+
+    // ── 構えのリズム（2026-12-08、ラボの見本 rhythm: 重心を前後・左右の足の間で踏みかえ、荷重の乗る所で膝を曲げて沈む。TechniqueExecution.RhythmHead）──
+    // 頭のずれの目標の時間変化（体が追う）。HeadMovement の飛び飛びの振りに足す。危険度で大きく・速くなる割合は RangeHeadMove と同じ。全部 0 なら今までと同じ。
+
+    /// <summary>リズムの速さ [往復/s]（ラボの見本は 1: ボクサーの構えの揺れ 1 秒に 1〜2 回の遅い側）。</summary>
+    public float RhythmHz { get; init; } = 1f;
+
+    /// <summary>リズムの横の振れ幅 [腕の長さ]（0 = 揺らさない）。左右の足の間で重心を踏みかえる向き。</summary>
+    public float RhythmSide { get; init; }
+
+    /// <summary>リズムの前後の振れ幅 [腕の長さ]（0 = 揺らさない）。前の足と後ろの足の間で重心を踏みかえる向き。</summary>
+    public float RhythmFrontBack { get; init; }
+
+    /// <summary>リズムで重心が片足に乗る所の沈み [腕の長さ]（荷重の乗った膝で受ける。ラボの見本は 2 cm）。</summary>
+    public float RhythmBob { get; init; }
+
+    /// <summary>前後の揺れの、横の揺れからの遅れ [周期の割合]（0 = 斜めの線、0.25 = 楕円で頭を回す）。片方だけなら効かない。</summary>
+    public float RhythmLag { get; init; } = 0.25f;
+
+    /// <summary>リズムの振れ幅の上限 [腕の長さ]（頭が体の軸の外へ出て構えが崩れない範囲。スリップの横の振れ 約 0.3 の手前）。</summary>
+    public const float MaxRhythm = 0.3f;
 
     /// <summary>構えの高さ（0 = 低い構え（胸）… 1 = あご … <see cref="MaxGuardHeight"/> = 目の高さで顔を覆う）。</summary>
     public float GuardHeight { get; init; } = 0.5f;
@@ -507,6 +549,9 @@ public sealed record BotStyle
     public float GroundRest { get; init; } = 0.5874f;
     public SwordDefense Parry { get; init; } = SwordDefense.Parrying with { ThreatSpeed = 0.4767f, Margin = 0.4f, Clearance = 0.18f };
     public IReadOnlyDictionary<KickTechnique, float> KickWeights { get; init; } = new Dictionary<KickTechnique, float>();
+
+    /// <summary>前の足で蹴る蹴りの重み（ラボの見本 2026-12-08: 前の足の前蹴り・ロー・横蹴り・膝）。<see cref="KickWeights"/>（後ろの足）と 1 つの表で選ぶ。既定は空（今までどおり後ろの足だけ）。</summary>
+    public IReadOnlyDictionary<KickTechnique, float> LeadKickWeights { get; init; } = new Dictionary<KickTechnique, float>();
     public float ParryWeight { get; init; }
     public IReadOnlyDictionary<HandShape, float> HandShapeWeights { get; init; } = new Dictionary<HandShape, float>();
 
@@ -586,6 +631,11 @@ public sealed record BotStyle
             BodyLead = Range(BodyLead, 0f, MaxBodyLead, 0f),
             Hikite = Unit(Hikite),
             PunchDrive = Unit(PunchDrive),
+            RhythmHz = Range(RhythmHz, 0.25f, 3f, 1f),
+            RhythmSide = Range(RhythmSide, 0f, MaxRhythm, 0f),
+            RhythmFrontBack = Range(RhythmFrontBack, 0f, MaxRhythm, 0f),
+            RhythmBob = Range(RhythmBob, 0f, MaxRhythm, 0f),
+            RhythmLag = Range(RhythmLag, 0f, 1f, 0.25f),
             RangeThreat = Range(RangeThreat, 0.436f, 2.412f, 1.128f),
             RangeGuard = Unit(RangeGuard),
             TiredGuardDrop = Range(TiredGuardDrop, 0f, 1f, 0.25f),
@@ -626,6 +676,9 @@ public sealed record BotStyle
             ThrowRate = Unit(ThrowRate),
             Circling = Unit(Circling),
             StepUse = Unit(StepUse),
+            LungeRange = Range(LungeRange, 0f, MaxLungeRange, 0f),
+            LungeExit = Unit(LungeExit),
+            LungeCounter = Unit(LungeCounter),
             RopeEscape = Unit(RopeEscape),
             HeadMovement = Unit(HeadMovement),
             GuardHeight = Range(GuardHeight, 0f, MaxGuardHeight, 0.5f),
@@ -673,6 +726,7 @@ public sealed record BotStyle
             GroundRest = Range(GroundRest, 0.1678f, 5.035f, 0.5874f),
             Parry = Parry ?? SwordDefense.Parrying,
             KickWeights = (KickWeights ?? new Dictionary<KickTechnique, float>()).Where(p => Enum.IsDefined(p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
+            LeadKickWeights = (LeadKickWeights ?? new Dictionary<KickTechnique, float>()).Where(p => Enum.IsDefined(p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
             HandShapeWeights = (HandShapeWeights ?? new Dictionary<HandShape, float>()).Where(p => Enum.IsDefined(p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
             ParryWeight = NonNegative(ParryWeight),
             BlockWeight = NonNegative(BlockWeight),

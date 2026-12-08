@@ -14,7 +14,7 @@ namespace MiniRing.Arena;
 /// <item>Act: 測り直しでも、いまの決まった返しを上回ったときだけ本に書く。</item>
 /// </list>
 /// </summary>
-internal sealed class CounterLab(int bouts, float seconds, int seed, IReadOnlyList<float> ranges, Action<string> log, bool combos = false)
+internal sealed class CounterLab(int bouts, float seconds, int seed, IReadOnlyList<float> ranges, Action<string> log, bool combos = false, IReadOnlyList<string>? candidates = null)
 {
     /// <summary>打ち返しの候補（単発と 2 連打）。</summary>
     public static IReadOnlyList<string> Candidates { get; } = ["1", "2", "3", "4", "5", "6", "1b", "3b", "1-2", "2-3", "3-2", "6-3"];
@@ -43,7 +43,7 @@ internal sealed class CounterLab(int bouts, float seconds, int seed, IReadOnlyLi
 
     private DefenseBook Study(DefenseBook book, Defense evasion, PunchKind kind)
     {
-        var options = Candidates.SelectMany(c => Timings.Select(t => (Combo: c, At: t))).Prepend((Combo: Legacy, At: 1f)).ToList();
+        var options = (candidates ?? Candidates).SelectMany(c => Timings.Select(t => (Combo: c, At: t))).Prepend((Combo: Legacy, At: 1f)).ToList();
         var scored = options.Select(o => (o.Combo, o.At, Result: Measure(book, evasion, kind, o.Combo, o.At, seed, bouts)))
             .OrderByDescending(o => o.Result.Score).ToList();
         var legacy = scored.Single(o => o.Combo == Legacy);
