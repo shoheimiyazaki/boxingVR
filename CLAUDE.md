@@ -201,6 +201,8 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 - **武器の重いフレームをなくす**（master に入った、2026-12-01）: katana・vfc2・royale の平均・p99 は目標内。残りは vfc2 の最大（握りの手が胸に付いた振り下ろしで柄が自分の胴に埋まる自傷。剣士の経路 B2）と royale の p99。`docs/plans/WEAPON_FRAME_BUDGET_PLAN.md`・`docs/PERFORMANCE.md` §12.16。
 - **CT から体のボクセルを作る**（`claude/ct-body`）: 段 1（道具と 1 体・動脈）まで。次は段 2（左右の鏡・ゲームへ入れる）。`docs/plans/CT_BODY_PLAN.md`。
 - **関節トルクだけで立つ・歩く**（凍結、2026-12-08）: 試合の既定はホバーの体のまま（判定 `docs/arena/balance_judge_2026-12-08.md`）。枝は `media/balance_1208/frozen_balance_branches_2026-12-08.zip`、記録は `docs/archive/balance_2026-12/`。続けるのは枝 `claude/layers-boxing-1e2e27`（物理レイヤー整理。master へは入れない）と、動きの研究のラボ `E:/repos/ClaudeProjects/RagdollBalanceVGV` だけ。
+- **物理レイヤーの整理**（`claude/physics-layers`、P2〜P6 は master に入った、2026-12-08）: 残りは P5c 蹴り・P5d 握る武器・P7 相似の倍率を外す（WIP、未採用）と P9 技の先端の速さを実物へ → P8 握る手の質量。`docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md`。
+- **ラボの見本からボクサーの技**（`claude/lab-boxer-moves`、fc398227 までは master に入った、2026-12-08）: 頭を振るリズム（`rhythmlab`）・ムエタイ・テコンドーの見本を続けて取り込む。`docs/plans/LAB_BOXER_MOVES_PLAN.md`。
 
 ## 8. 軸から外れている所（技術的な負債。直す方向は軸へ寄せること）
 
