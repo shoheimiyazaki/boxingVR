@@ -22,7 +22,7 @@ public static class MaterialTable
     /// 2: 2026-11-29（仮）、曲げ（`VoxelBending`）を断面の列の 1 次元の梁にした（断面ごとの和を double で持ち、削れた断面だけを作り直す。式は同じで、丸めの順が変わる）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 3;
+    public const int Version = 4;
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
@@ -222,6 +222,19 @@ public static class MaterialTable
     /// 手の組織の密度（≈ 1100）にすると手＋グローブが 1.1 kg（実物は手 0.45 kg ＋ 10 oz のグローブ 0.28 kg）になる（GloveShapeTests）。手の形を実物へ直すまで質量を前のまま保つ。
     /// </summary>
     public static VoxelMechanics Hand { get; } = Doll(HumanHand);
+
+    // 手の組織の密度（2026-12-08、体の版 120・MaterialVersion 4、physics-layers P4）: 強さ・たわみ（<see cref="Hand"/>）は木の値のまま、密度だけ組織の実物
+    // （皮膚 <see cref="HumanSkin"/>・筋肉 <see cref="HumanMuscle"/>・骨 <see cref="HumanBone"/> と同じ値）。素手の拳 0.16 → 0.61 kg（手の格子 0.51 L は実物の手
+    // 0.4 L ほどより 25 % 大きいので、実物の手 0.45 kg より重い。残りは格子の形の近道）。グローブの中の拳の骨はもともと骨の密度（<see cref="Weapon"/> のグローブ 0.61 kg）。
+
+    /// <summary>手の皮膚: 強さは <see cref="Hand"/>、密度は皮膚。</summary>
+    public static VoxelMechanics HandSkin { get; } = Hand with { Density = HumanSkin.Density };
+
+    /// <summary>手の筋肉: 強さは <see cref="Hand"/>、密度は筋肉。</summary>
+    public static VoxelMechanics HandMuscle { get; } = Hand with { Density = HumanMuscle.Density };
+
+    /// <summary>手の骨: 強さは <see cref="Hand"/>、密度は骨。</summary>
+    public static VoxelMechanics HandBone { get; } = Hand with { Density = HumanBone.Density };
 
     // ── 削れにくさ（VoxelMaterial.Toughness: 1 セルを削り取るのに要るダメージ。肉 ≈ 1）。名前の付いた物だけここ。臓器・目などの値は BoxerAnatomy の表の中。
 

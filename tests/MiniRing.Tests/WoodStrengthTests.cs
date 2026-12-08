@@ -46,12 +46,19 @@ public sealed class WoodStrengthTests
         var palette = BoxerAnatomy.Palette;
         foreach (var hand in new[] { BoxerAnatomy.HandSkin, BoxerAnatomy.HandMuscle, BoxerAnatomy.HandBone })
         {
-            Assert.AreEqual(MiniRing.Materials.MaterialTable.Hand, palette[hand].Mechanics, palette[hand].Name);
+            // 強さ・たわみは木の値の代用のまま、密度だけ組織の値（2026-12-08、体の版 120）。
+            Assert.AreEqual(MiniRing.Materials.MaterialTable.Hand with { Density = palette[hand].Mechanics!.Density }, palette[hand].Mechanics, palette[hand].Name);
         }
 
+        Assert.AreEqual(MiniRing.Materials.MaterialTable.HumanSkin.Density, palette[BoxerAnatomy.HandSkin].Mechanics!.Density, 1e-3f, "the hand's skin is as dense as skin");
+        Assert.AreEqual(MiniRing.Materials.MaterialTable.HumanMuscle.Density, palette[BoxerAnatomy.HandMuscle].Mechanics!.Density, 1e-3f, "the hand's muscle is as dense as muscle");
+        Assert.AreEqual(MiniRing.Materials.MaterialTable.HumanBone.Density, palette[BoxerAnatomy.HandBone].Mechanics!.Density, 1e-3f, "the hand's bone is as dense as bone");
+
         Assert.IsLessThan(palette[BoxerAnatomy.Wood].Mechanics!.Tensile!.Value, MiniRing.Materials.MaterialTable.Hand.Tensile!.Value, "the weapon wood is the stronger, real oak");
-        // 2026-11-25（PhysicsVersion 105）: 武器の樫は実物の密度 700 kg/m³ に戻した（BoxerAnatomy.WeaponDensity）。手の組織は前の相似の密度のまま（手の重さは変えない）。
-        Assert.AreEqual(313f, MiniRing.Materials.MaterialTable.Hand.Density, 1e-3f, "the hand weighs as before (its grid is 2-3x a real hand's volume; docs/DEBT.md)");
+        // 2026-11-25（PhysicsVersion 105）: 武器の樫は実物の密度 700 kg/m³ に戻した（BoxerAnatomy.WeaponDensity）。
+        // 2026-12-08（体の版 120）: 手の組織の密度も組織の値へ（前は相似の 313 のまま）。素手の拳は 0.16 → 0.61 kg（実物の手 0.45 kg より重い: 手の格子 0.51 L が実物 0.4 L ほどより大きい）。
+        var fist = Weapon.MassOf(WeaponKind.Fist);
+        Assert.IsInRange(0.4f, 0.7f, fist, $"the bare fist weighs about a real hand (0.45 kg) and a little over, as its grid is bigger: {fist:0.000} kg");
         Assert.AreEqual(700f, palette[BoxerAnatomy.Wood].Mechanics!.Density, 1e-3f, "the weapon oak has the real density");
     }
 
