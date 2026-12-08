@@ -528,6 +528,9 @@ public sealed record BotStyle
     public float GroundRest { get; init; } = 0.5874f;
     public SwordDefense Parry { get; init; } = SwordDefense.Parrying with { ThreatSpeed = 0.4767f, Margin = 0.4f, Clearance = 0.18f };
     public IReadOnlyDictionary<KickTechnique, float> KickWeights { get; init; } = new Dictionary<KickTechnique, float>();
+
+    /// <summary>前の足で蹴る蹴りの重み（ラボの見本 2026-12-08: 前の足の前蹴り・ロー・横蹴り・膝）。<see cref="KickWeights"/>（後ろの足）と 1 つの表で選ぶ。既定は空（今までどおり後ろの足だけ）。</summary>
+    public IReadOnlyDictionary<KickTechnique, float> LeadKickWeights { get; init; } = new Dictionary<KickTechnique, float>();
     public float ParryWeight { get; init; }
     public IReadOnlyDictionary<HandShape, float> HandShapeWeights { get; init; } = new Dictionary<HandShape, float>();
 
@@ -699,6 +702,7 @@ public sealed record BotStyle
             GroundRest = Range(GroundRest, 0.1678f, 5.035f, 0.5874f),
             Parry = Parry ?? SwordDefense.Parrying,
             KickWeights = (KickWeights ?? new Dictionary<KickTechnique, float>()).Where(p => Enum.IsDefined(p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
+            LeadKickWeights = (LeadKickWeights ?? new Dictionary<KickTechnique, float>()).Where(p => Enum.IsDefined(p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
             HandShapeWeights = (HandShapeWeights ?? new Dictionary<HandShape, float>()).Where(p => Enum.IsDefined(p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
             ParryWeight = NonNegative(ParryWeight),
             BlockWeight = NonNegative(BlockWeight),

@@ -262,6 +262,7 @@ public sealed class BoxerBot : IFighterControl
 
     /// <summary>今の蹴りの向き・狙いを決めたか（蹴りを選んでから最初の歩で決める）。</summary>
     private bool _kickSet;
+    private bool _kickLead; // 前の足で蹴るか（BotStyle.LeadKickWeights から選んだ蹴り）
 
     /// <summary>今の蹴りの長さ [s]。技が自分の長さを持つなら（人の動きから作った手本、<see cref="KickSpec.Seconds"/>）それ、なければスタイルの値。</summary>
     private float KickLength(bool fourLegged) => (!fourLegged && _kick is { } kind ? KickSpec.Of(kind).SecondsFor(_kickSide, Style.Lead) : null) ?? Style.KickDuration;
@@ -1072,8 +1073,9 @@ public sealed class BoxerBot : IFighterControl
         {
             // 蹴りを選んだ歩と、体重を移し終えて脚を上げる歩で、狙いを決める（移している間に相手が動く）。
             _kickAimWorld = fourLegged ? FrontLegStrike.Aim(sense) : KickSpec.Of(kind).AimWorld(sense);
+            var rear = Style.Lead == Hand.Left ? Hand.Right : Hand.Left;
             var side = fourLegged ? FrontLegStrike.Choose(sense, _kickAimWorld)
-                : Style.Lead == Hand.Left ? Hand.Right : Hand.Left;
+                : _kickLead ? Style.Lead : rear;
             if (side is not { } available)
             {
                 _kick = null;
@@ -1166,29 +1168,38 @@ public sealed class BoxerBot : IFighterControl
     /// 蹴りを重みで選ぶ。<see cref="BotStyle.KickRangeFit"/> が正なら、今の間合い（腕の長さの倍数）がその蹴りの届く間合い（<see cref="KickSpec.Standoff"/>）に
     /// 近いほど重みを連続に大きくする（足は腕より短く、高い所・回る蹴りほど近づく）。0 なら重みだけ（乱数の消費も今までと同じ）。
     /// </summary>
-    private KickTechnique PickKick(float distance, float reach)
+    private (KickTechnique Kick, bool Lead) PickKick(float distance, float reach)
     {
-        float Weight(KeyValuePair<KickTechnique, float> pair)
+        // 後ろの足の蹴り（KickWeights）と前の足の蹴り（LeadKickWeights、ラボの見本 2026-12-08）を 1 つの重みの表で選ぶ。届く間合いはその脚の値。
+        var rear = Style.Lead == Hand.Left ? Hand.Right : Hand.Left;
+        float Weight((KickTechnique Kick, bool Lead, float Value) entry)
         {
             if (Style.KickRangeFit <= 0f)
             {
-                return pair.Value;
+                return entry.Value;
             }
 
-            var gap = ((distance / reach) - KickSpec.Of(pair.Key).StandoffFor(Style.Lead == Hand.Left ? Hand.Right : Hand.Left, Style.Lead)) / 0.15f;
-            return pair.Value * MathF.Exp(-Style.KickRangeFit * gap * gap);
+            var gap = ((distance / reach) - KickSpec.Of(entry.Kick).StandoffFor(entry.Lead ? Style.Lead : rear, Style.Lead)) / 0.15f;
+            return entry.Value * MathF.Exp(-Style.KickRangeFit * gap * gap);
         }
 
-        var ordered = Style.KickWeights.OrderBy(p => p.Key).ToList();
-        var total = Style.KickRangeFit <= 0f ? Style.KickWeights.Values.Sum() : ordered.Sum(Weight); // 0 のときは従来と同じ足し順（乱数の判定を変えない）
+        // 前の足の蹴りが無ければ、並び・足し順・乱数の消費は今までと同じ（後ろの足の蹴りだけ）。
+        var ordered = Style.KickWeights.OrderBy(p => p.Key).Select(p => (Kick: p.Key, Lead: false, p.Value))
+            .Concat(Style.LeadKickWeights.OrderBy(p => p.Key).Select(p => (Kick: p.Key, Lead: true, p.Value))).ToList();
+        var total = Style.KickRangeFit <= 0f ? Style.KickWeights.Values.Sum() + Style.LeadKickWeights.Values.Sum() : ordered.Sum(Weight); // 0 のときは従来と同じ足し順（乱数の判定を変えない）
         var draw = _random.NextSingle();
         var value = draw * total;
-        foreach (var pair in ordered)
+        foreach (var entry in ordered)
         {
-            value -= Weight(pair);
+            value -= Weight(entry);
             if (value < 0f)
             {
-                return Trace is null ? pair.Key : TraceWeighted("kick", "", ordered.Select(p => (p.Key.ToString(), Weight(p))), draw, pair.Key);
+                if (Trace is not null)
+                {
+                    TraceWeighted("kick", "", ordered.Select(p => ((p.Lead ? "lead " : "") + p.Kick.ToString(), Weight(p))), draw, (entry.Lead ? "lead " : "") + entry.Kick.ToString());
+                }
+
+                return (entry.Kick, entry.Lead);
             }
         }
         throw new InvalidOperationException("Kick selection requires positive weights.");
@@ -1227,13 +1238,14 @@ public sealed class BoxerBot : IFighterControl
                 }
                 else
                 {
-                    if (Style.KickRate <= 0f || Draw("kick-rate", Style.KickRate) >= Style.KickRate || Style.KickWeights.Values.Sum() <= 0f)
+                    if (Style.KickRate <= 0f || Draw("kick-rate", Style.KickRate) >= Style.KickRate || Style.KickWeights.Values.Sum() + Style.LeadKickWeights.Values.Sum() <= 0f)
                     {
                         StartCombo(PickCombo(), counter: false);
                     }
                     else
                     {
-                        _kick = PickKick(chest, reach);
+                        (var kick, _kickLead) = PickKick(chest, reach);
+                        _kick = kick;
                         _kickTime = -Style.KickShift;
                     }
                 }
