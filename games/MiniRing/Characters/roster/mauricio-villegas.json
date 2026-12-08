@@ -86,6 +86,7 @@
       "CounterRate": 0.926,
       "ExitAfterCombo": 0.85,
       "AttackRange": 1.1999,
+      "PunchDrive": 0,
       "BreakLikes": {
         "handshake": 2.5,
         "applause": 2,
