@@ -90,6 +90,25 @@
    引き手がどの種でも勝ちを減らし、引き手を外すと master より上。→ 教科書から引き手を外した。
 3. 使っていない種 4（各組 6 試合、`league_final_s4.md`）: **champion（蹴り 0.5・型）70 % 対 master 相当 54 %**（外の 11 人に 46 勝 対 34 勝）。swarmer（蹴り 0.5・型）28 % 対 master 相当 34 %（外の 9 人に 14 勝 対 19 勝）→ swarmer は変えない（master のまま）。
 
+### 4.3b 名簿で比べ直し（§1.8）
+
+（`rosterleague --bouts 2 --seconds 40`、29 人、使っていない種 5・6、tower32。`docs/arena/labmoves/roster_*.md`）: champion を教科書にする 9 人の勝率（master → 枝）。
+
+| キャラ | 種 5 | 種 6 | 2 種の差の和 |
+|---|---|---|---|
+| ivan-escobedo | 39 → 47 | 33 → 54 | **+29** |
+| marcus | 61 → 72 | 72 → 71 | +10 |
+| prasert-rattanakul | 54 → 67 | 65 → 62 | +10 |
+| takumi-ishiguro | 58 → 62 | 57 → 56 | +3 |
+| daichi（六尺棒） | 76 → 78 | 70 → 68 | 0 |
+| jin（日本刀） | 66 → 68 | 66 → 62 | −2 |
+| daniyar-seitkali | 51 → 51 | 54 → 47 | −7 |
+| ulugbek-nazarov | 51 → 51 | 52 → 43 | −9 |
+| mauricio-villegas | 59 → **43** | 45 → 46 | −15 |
+
+- 1 人 56 試合なので、1 つの種の勝率の差の揺れは ±9 % ほど（2 標準誤差で約 18 %）。2 つの種でそろって大きく下がったキャラはいない。9 人の和は +19（1 人・1 種あたり +1 %）。他のスタイルで 2 種そろって動いたのは narong（ムエタイ、−8・−5）・gaston（+8・+6）・ren（+3・+9）くらいで、どれも揺れの内。
+- mauricio の種 5 の −16 は種 6 で再現しない（+1）。教育の差分で吸収できるかを試した（mauricio の教育に `PunchDrive 0`、種 6）: 46 → **41 %** と下がったので採らない（教育は変えず、試した版は取り消した）。今の数で「崩れた」と言えるキャラはいない。
+
 ### 4.4 テスト
 
 - `BodyFirstPunchTests`（速い、7 件）: 値 0 で今までと同じ目標・体を先にの間は拳を構え（溜めた拳は引いた所）に留める・溜めの割合で減る・半分溜めた拳で溜めを巻き戻さない・引き手で胴の目標が打つ側へ先に回る・フェイントは蹴らない・型の名前。
@@ -103,5 +122,5 @@
 - **リズム・頭だけの動き**: 本体に既にある（`FootworkRhythm`・`HeadMovement`）、ラボも同じ動き。足さない。
 - **`BodyLead`**: 仕組みは残し、既定 0（測って拳を遅らせるだけだった）。
 - **ムエタイ・テコンドーの見本**: 統括から届いたら同じ形（棚卸し → 入力の側で足す → combolab の類で測る）で足す。
-- **名簿への波及**: 教科書が champion のキャラ（daichi・daniyar-seitkali・ivan-escobedo・jin・marcus・mauricio-villegas・prasert-rattanakul・takumi-ishiguro・ulugbek-nazarov）は `PunchDrive 0.5` と型を受け継ぐ。名簿の総当たり（`rosterleague`）は測っていない。
+- **名簿への波及**: 教科書が champion のキャラ（daichi・daniyar-seitkali・ivan-escobedo・jin・marcus・mauricio-villegas・prasert-rattanakul・takumi-ishiguro・ulugbek-nazarov）は `PunchDrive 0.5` と型を受け継ぐ。名簿の総当たりは §4.3b（崩れたキャラは無し）。
 - **引き手が勝ちを減らす理由**: 前の手をあごへ引くと前の手の構え（ジャブ・ブロックの出だし）が遅れるからと見ているが、確かめていない。見た目の引き手を戻すなら、引く深さを減らすか前の手だけ外して測り直す。
