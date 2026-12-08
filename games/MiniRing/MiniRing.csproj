@@ -33,6 +33,7 @@
     <EmbeddedResource Include="Characters\countries.json" LogicalName="MiniRing.Characters.countries.json" />
     <EmbeddedResource Include="Characters\maker.json" LogicalName="MiniRing.Characters.maker.json" />
     <EmbeddedResource Include="Characters\roster\*.json" LogicalName="MiniRing.Characters.roster.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Characters\conditions\*.json" LogicalName="MiniRing.Characters.conditions.%(Filename)%(Extension)" />
     <!-- 顔の部品の表（Codex の参考図から tools/face-parts/build_face_parts.py で作る。docs/CHARACTERS.md §2）。 -->
     <EmbeddedResource Include="Voxels\FaceParts\*.json" LogicalName="MiniRing.Voxels.FaceParts.%(Filename)%(Extension)" />
     <!-- 部屋の素材（CC0。Assets/CREDITS.md）: 家具の OBJ/MTL（Kenney）と色のテクスチャ（ambientCG）。 -->

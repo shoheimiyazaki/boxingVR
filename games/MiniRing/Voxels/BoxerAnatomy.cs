@@ -574,6 +574,78 @@ public static class BoxerAnatomy
         var d = (n - center) / radii;
         return d.Length();
     }
+
+    /// <summary>
+    /// 生きた組織の材質（この表の番号）と、その組織の状態の係数（<see cref="TissueCondition"/>）・人の値（相似の倍率の前）。番号は顔の色の表・エイリアンの表でも同じ
+    /// （色・名前を替えるだけで、番号は動かない）。衣装・グローブ・武器・髪・動脈の壁は組織の状態に入らない。手の組織は強さが木の値の近道（<see cref="MaterialTable.Hand"/>）で、
+    /// 密度はその組織の値（<see cref="MaterialTable.HandSkin"/> など）なので、人の値もその形に組む。
+    /// </summary>
+    private static readonly (byte Index, Func<TissueCondition, MaterialFactors> Factors, VoxelMechanics Human)[] LivingTissues =
+    [
+        (Skin, c => c.Skin, MaterialTable.HumanSkin),
+        (Lip, c => c.Skin, MaterialTable.HumanSkin),
+        (HandSkin, c => c.Skin, MaterialTable.HumanHand with { Density = MaterialTable.HumanSkin.Density }),
+        (Muscle, c => c.Muscle, MaterialTable.HumanMuscle),
+        (HandMuscle, c => c.Muscle, MaterialTable.HumanHand with { Density = MaterialTable.HumanMuscle.Density }),
+        (Bone, c => c.Bone, MaterialTable.HumanBone),
+        (HandBone, c => c.Bone, MaterialTable.HumanHand with { Density = MaterialTable.HumanBone.Density }),
+        (Heart, c => c.Organ, MaterialTable.HumanOrgan),
+        (Lung, c => c.Organ, MaterialTable.HumanOrgan),
+        (Liver, c => c.Organ, MaterialTable.HumanOrgan),
+        (Gut, c => c.Organ, MaterialTable.HumanOrgan),
+        (Brain, c => c.Nerve, MaterialTable.HumanBrain),
+        (Eye, c => c.Nerve, MaterialTable.HumanBrain),
+        (Pupil, c => c.Nerve, MaterialTable.HumanBrain),
+        (Cord, c => c.Nerve, MaterialTable.HumanCord),
+    ];
+
+    /// <summary>
+    /// 組織の状態 <paramref name="condition"/> の体の材質の表: 生きた組織の材質の機械の値を、人の値 × 係数 × 相似の倍率（<see cref="MaterialTable.Conditioned"/>）で作り直す。
+    /// 係数を材質へ入れるのはここだけ（材質は不変で、作り直した表を返す）。状態が無い・係数が 1 の組織は元の材質のまま（今の値と丸めまで同じ）。
+    /// </summary>
+    public static VoxelPalette Conditioned(VoxelPalette palette, TissueCondition condition)
+    {
+        ArgumentNullException.ThrowIfNull(palette);
+        ArgumentNullException.ThrowIfNull(condition);
+        if (condition.IsNone)
+        {
+            return palette;
+        }
+
+        var materials = Enumerable.Range(0, palette.Count).Select(i => palette[(byte)i]).ToArray();
+        foreach (var (index, factorsOf, human) in LivingTissues)
+        {
+            var factors = factorsOf(condition);
+            if (index < materials.Length && !factors.IsIdentity)
+            {
+                materials[index] = materials[index] with { Mechanics = MaterialTable.Conditioned(human, factors) };
+            }
+        }
+
+        return new VoxelPalette(materials);
+    }
+
+    /// <summary>格子 <paramref name="grid"/> を、組織の状態の材質の表（<see cref="Conditioned(VoxelPalette, TissueCondition)"/>）で作り直す（セルはそのまま。作った直後の格子に使う）。</summary>
+    public static VoxelGrid Conditioned(VoxelGrid grid, TissueCondition condition)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var palette = Conditioned(grid.Palette, condition);
+        if (ReferenceEquals(palette, grid.Palette))
+        {
+            return grid;
+        }
+
+        var (nx, ny, nz) = grid.Dimensions;
+        var cell = grid.CellSize;
+        var half = grid.HalfExtents;
+        return new VoxelGrid(palette, half, grid.Dimensions, (point, _) =>
+        {
+            var x = Math.Clamp((int)MathF.Floor((point.X + half.X) / cell.X), 0, nx - 1);
+            var y = Math.Clamp((int)MathF.Floor((point.Y + half.Y) / cell.Y), 0, ny - 1);
+            var z = Math.Clamp((int)MathF.Floor((point.Z + half.Z) / cell.Z), 0, nz - 1);
+            return grid.At(x, y, z);
+        });
+    }
 }
 
 /// <summary>

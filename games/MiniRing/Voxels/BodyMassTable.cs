@@ -24,7 +24,7 @@ internal static class BodyMassTable
     {
         ArgumentNullException.ThrowIfNull(tuning);
         var human = tuning with { Build = BodyBuild.Standard };
-        var key = new Key(human.HalfExtents, tuning.VoxelSize, tuning.ModelSubdivisions, tuning.Build.Plan);
+        var key = new Key(human.HalfExtents, tuning.VoxelSize, tuning.ModelSubdivisions, tuning.Build.Plan, tuning.Build.Condition);
         return Cache.GetOrAdd(key, k => new Lazy<Dictionary<BodyPartKind, float>>(() => Count(tuning, k))).Value[kind];
     }
 
@@ -33,7 +33,7 @@ internal static class BodyMassTable
 
     private static Dictionary<BodyPartKind, float> Count(FighterTuning tuning, Key key)
     {
-        var unit = tuning with { Build = BodyBuild.ForPlan(key.Plan) };
+        var unit = tuning with { Build = BodyBuild.ForPlan(key.Plan) with { Condition = key.Condition } }; // 組織の状態の密度（骨粗鬆症の骨は軽い）も数える
         var half = unit.HalfExtents;
         var shapes = LowPoly.BoxerModel.Build(key.HumanHalf, key.Subdivisions);
         var parts = new (BodyPartKind Kind, Vector3 Half)[]
@@ -77,5 +77,5 @@ internal static class BodyMassTable
         return kg;
     }
 
-    private readonly record struct Key(HumanoidRagdoll.HalfExtents HumanHalf, float VoxelSize, int Subdivisions, BodyPlan Plan);
+    private readonly record struct Key(HumanoidRagdoll.HalfExtents HumanHalf, float VoxelSize, int Subdivisions, BodyPlan Plan, Materials.TissueCondition Condition);
 }

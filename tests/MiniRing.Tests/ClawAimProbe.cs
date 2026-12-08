@@ -136,7 +136,7 @@ public sealed class ClawAimProbe
             var legMass = f.AllParts.Where(id => f.KindOf(id) is BodyPartKind.Thigh or BodyPartKind.Shin or BodyPartKind.Foot or BodyPartKind.Toe or BodyPartKind.Coxa)
                 .Select(id => (f.KindOf(id), game.World.GetMass(id))).ToArray();
             game.Step(new BoxingInput(new FighterCommand(Vector3.Zero, Vector3.UnitZ, new HandCommand(Vector3.Zero, false), new HandCommand(Vector3.Zero, false))), 1f / 240f);
-            Console.WriteLine($"four {four}: parts {legMass.Length} total {legMass.Sum(x => x.Item2):0.00} kg [{string.Join(", ", legMass.Select(x => $"{x.Item1}:{x.Item2:0.00}"))}] capacity L {f.OxygenBudgetOf(MuscleRegion.LeftLeg).Capacity:0} tissue {MiniRing.Voxels.TissuePhysiology.Of(MiniRing.Voxels.BoxerBody.PaletteFor(build)).OxygenStore}");
+            Console.WriteLine($"four {four}: parts {legMass.Length} total {legMass.Sum(x => x.Item2):0.00} kg [{string.Join(", ", legMass.Select(x => $"{x.Item1}:{x.Item2:0.00}"))}] capacity L {f.OxygenBudgetOf(MuscleRegion.LeftLeg).Capacity:0} tissue {MiniRing.Voxels.TissuePhysiology.Of(build).OxygenStore}");
         }
     }
 

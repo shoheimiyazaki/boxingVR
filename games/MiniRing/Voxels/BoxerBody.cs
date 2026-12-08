@@ -518,8 +518,12 @@ public sealed partial class BoxerBody
     /// <summary>遠い側の端がまだ次の部位の関節を受けている部位（上腕・太もも・すね。骨が切れたら、その先は破片の側へ移る）。</summary>
     private readonly HashSet<int> _holdsFarEnd = [];
 
-    /// <summary>この体格の体を作る材質の表（四足の体はエイリアンの材質: <see cref="AlienAnatomy.Palette"/>）。働きの値は <see cref="TissuePhysiology.Of"/>。</summary>
-    public static VoxelPalette PaletteFor(BodyBuild build) => build.Plan.Anatomy.Palette;
+    /// <summary>この体格の体を作る材質の表（四足の体はエイリアンの材質: <see cref="AlienAnatomy.Palette"/>）。組織の状態（<see cref="BodyBuild.Condition"/>）の係数を入れた表。働きの値は <see cref="TissuePhysiology.Of"/>。</summary>
+    public static VoxelPalette PaletteFor(BodyBuild build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        return BoxerAnatomy.Conditioned(build.Plan.Anatomy.Palette, build.Condition);
+    }
 
     /// <summary>
     /// 部位 <paramref name="kind"/>（箱の半分の大きさ <paramref name="half"/>）のボクセルの格子を、試合の体と同じ手順で作る
@@ -540,12 +544,12 @@ public sealed partial class BoxerBody
 
         if (style.OwnPartGrid(kind, half, look, ref lookPalette) is { } own)
         {
-            return own;
+            return BoxerAnatomy.Conditioned(own, tuning.Build.Condition); // 組織の状態の材質（無ければそのまま）
         }
 
         var sourceHalf = half / tuning.Build.ScaleOf(kind);
         // 同じ材質セルを伸縮する。太さを変えてセルを増やすと解像度と筋肉量が混ざる。
-        var sourceShape = tuning.Build != BodyBuild.Standard ? standardShapes?.Mesh(kind) : shapes?.Mesh(kind);
+        var sourceShape = !tuning.Build.SameShape(BodyBuild.Standard) ? standardShapes?.Mesh(kind) : shapes?.Mesh(kind);
         var source = BoxerAnatomy.Build(kind, sourceHalf, tuning.VoxelSize, sourceShape, outfit, overrides);
         if (mirrorX)
         {
@@ -573,7 +577,7 @@ public sealed partial class BoxerBody
         grid = style.Finish(kind, grid, lookPalette, mirrorX);
 
         BoxerSpine.Place(kind, grid); // 頸椎・脊髄は外見のセルに触れず、中の材質だけ（顔の彫り直しの後に置いて位置を保つ）
-        return grid;
+        return BoxerAnatomy.Conditioned(grid, tuning.Build.Condition); // 組織の状態の材質（無ければそのまま。係数を材質へ入れるのは BoxerAnatomy.Conditioned だけ）
     }
 
     private static VoxelGrid SliceTorso(VoxelGrid source, Vector3 half, float chestShare, bool abdomen)
@@ -640,7 +644,7 @@ public sealed partial class BoxerBody
         {
             var kind = fighter.KindOf(id);
             var half = fighter.HalfExtentsOf(id);
-            standardShapes ??= tuning.Build != BodyBuild.Standard
+            standardShapes ??= !tuning.Build.SameShape(BodyBuild.Standard)
                 ? LowPoly.BoxerModel.Build((tuning with { Build = BodyBuild.Standard }).HalfExtents, tuning.ModelSubdivisions) : null;
             var gridStart = StepProfile.Begin();
             VoxelGrid grid;

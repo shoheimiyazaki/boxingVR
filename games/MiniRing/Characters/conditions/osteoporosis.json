@@ -1,0 +1,12 @@
+{
+  "name": "骨粗鬆症",
+  "summary": "骨の見かけの密度が若い人の平均より 25 % 低い（T スコア −2.5 の目安）。骨の強さ・引張・ヤング率は密度の 2 乗で落ちる（0.75² = 0.5625）。同じ打撃で骨が先に折れ、骨が軽いぶん体も少し軽い。",
+  "sources": [
+    "WHO Study Group (1994) Assessment of fracture risk and its application to screening for postmenopausal osteoporosis. WHO Technical Report Series 843: 骨粗鬆症 = 骨密度が若年成人の平均より 2.5 SD 以上低い（骨密度の SD は平均の約 10〜12 % なので、およそ 25〜30 % 低い）",
+    "Carter DR, Hayes WC (1977) The compressive behavior of bone as a two-phase porous structure. J Bone Joint Surg Am 59(7):954-962: 骨の圧縮の強さは見かけの密度の 2 乗に比例",
+    "Rice JC, Cowin SC, Bowman JA (1988) On the dependence of the elasticity and strength of cancellous bone on apparent density. J Biomech 21(2):155-168: 強さ・ヤング率ともに密度の 2 乗で表せる"
+  ],
+  "tissues": {
+    "bone": { "density": 0.75, "strength": 0.5625, "tensile": 0.5625, "stiffness": 0.5625 }
+  }
+}

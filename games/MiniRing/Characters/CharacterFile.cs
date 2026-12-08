@@ -80,6 +80,17 @@ public static partial class CharacterFile
             ["wear"] = WearName(character.Wear),
             ["weapon"] = character.Weapon is { } weapon ? WeaponName(weapon) : null,
         };
+        // 体の組織の状態（2026-12-09）: あるときだけ書く（無いキャラのファイルは今のまま）。
+        if (character.Conditions.Count > 0)
+        {
+            ((JsonObject)root["body"]!)["conditions"] = new JsonArray([.. character.Conditions.Select(id => (JsonNode)id)]);
+        }
+
+        if (BodyConditions.TissuesNode(character.Tissues) is { } tissues)
+        {
+            ((JsonObject)root["body"]!)["tissues"] = tissues;
+        }
+
         root["textbook"] = character.StyleName;
         var education = character.Education;
         var vs = new JsonObject();

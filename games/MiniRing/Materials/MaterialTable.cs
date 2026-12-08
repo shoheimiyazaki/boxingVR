@@ -109,6 +109,16 @@ public static class MaterialTable
         ActiveTie = human.ActiveTie * StressSimilitude,
     };
 
+    /// <summary>
+    /// 組織の状態の係数（<see cref="MaterialFactors"/>、2026-12-09）を掛けた試合の値: 人の値 × 係数に相似の倍率（<see cref="Doll"/>）を掛ける。
+    /// 係数が全部 1 なら呼ばない（今の値と丸めまで同じに保つ: 呼ぶ側の <c>BoxerAnatomy.Conditioned</c>）。相似の倍率を外す日（docs/DEBT.md「実物大の相似の換算」）にも、そのまま効く。
+    /// </summary>
+    public static VoxelMechanics Conditioned(VoxelMechanics human, MaterialFactors factors)
+    {
+        ArgumentNullException.ThrowIfNull(factors);
+        return Doll(factors.Apply(human));
+    }
+
     // ── 人の値（相似の倍率を掛ける前）。試験片のテストが実物の範囲と比べる。静的な初期化は書いた順なので、試合の値より先に置く。
 
     /// <summary>皮膚（人の値）。</summary>

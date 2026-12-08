@@ -12,6 +12,9 @@ internal abstract class AnatomyStyle
     /// <summary>この体を作る材質の表。</summary>
     public abstract VoxelPalette Palette { get; }
 
+    /// <summary>この体の生きた組織（筋肉・心臓・肺）の働きの値（人の組織は <see cref="TissuePhysiology.Human"/>）。組織の状態の係数はこれに掛かる（<see cref="TissuePhysiology.Of"/>）。</summary>
+    public abstract TissuePhysiology Work { get; }
+
     /// <summary>衣装（トランクス・グローブ）を着る。</summary>
     public abstract bool WearsOutfit { get; }
 
@@ -32,6 +35,8 @@ internal sealed class HumanAnatomyStyle : AnatomyStyle
 
     public override VoxelPalette Palette => BoxerAnatomy.Palette;
 
+    public override TissuePhysiology Work => TissuePhysiology.Human;
+
     public override bool WearsOutfit => true;
 
     public override bool HasFaceLayer => true;
@@ -43,6 +48,8 @@ internal sealed class AlienAnatomyStyle : AnatomyStyle
     public static AlienAnatomyStyle Instance { get; } = new();
 
     public override VoxelPalette Palette => AlienAnatomy.Palette;
+
+    public override TissuePhysiology Work => TissuePhysiology.Alien;
 
     public override bool WearsOutfit => false;
 
