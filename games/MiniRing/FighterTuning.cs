@@ -456,14 +456,6 @@ public sealed record FighterTuning
     public bool HipDrive { get; init; }
 
     /// <summary>
-    /// 当たりを、関節で連なった両者の体の有効質量（<see cref="Fighter.ArticulatedMass"/>）の衝突として解く（2026-11-22、ユーザーの指定: 拳に乗る体重を物理から）。
-    /// 力積 J = (1 + 反発) × 近づく速さ ÷ (1/m打つ側 + 1/m打たれる側)。ボクセルの接触が 2 つの剛体だけで渡した分との差を、当たった点に作用・反作用で加え、
-    /// 体への伝わりは物理の関節に任せる（式の有効質量 <c>PunchMechanics.ImpactMass</c> と、体の分の運動量を足す押し込み <c>CarryBody</c> は使わない）。
-    /// 手にはめた物（グローブ）の打撃に効く。
-    /// </summary>
-    public bool ArticulatedImpact { get; init; }
-
-    /// <summary>
     /// 打撃の接触が続く時間 [s]（<see cref="Fighter.ArticulatedMass"/> の関節の筋の構え）。この間に関節の筋（サーボ）がばね k・減衰 b で出せる受け止めを、
     /// 関節の回りに足す慣性 D = k T²/π² + b T とみなす（半周期の正弦の接触）。筋の力の上限で頭打ち（D ≤ τ_max T r / v: 関節が出せる角の力積 ÷ 必要な回りの速さ）。
     /// 12 ms: グローブの打撃の接触の長さの目安（10〜20 ms、Walilko ほか 2005 の打撃の力の時間の幅）。
@@ -1436,7 +1428,6 @@ public sealed record FighterTuning
         KneeJointHz = 20f,
         AnkleJointHz = 20f,
         HipDrive = true,
-        ArticulatedImpact = true,
         HandReactionShare = 1f,
         WeightShiftShare = 0f,
         PelvisRotatorTorque = 300f * StandardBodyStrength.Trunk,

@@ -20,8 +20,8 @@ namespace MiniRing;
 /// </summary>
 public sealed partial class Fighter
 {
-    /// <summary>当たりを関節で連なった体の衝突として解くか（<see cref="FighterTuning.ArticulatedImpact"/>。関節駆動の体は自前の接触の力積を使う）。</summary>
-    internal bool UsesArticulatedImpact => _tuning.ArticulatedImpact && !_tuning.JointDrive;
+    /// <summary>当たりを関節で連なった体の衝突として解くか（体の版 121 から、関節駆動でない体は全部これ。関節駆動の体は自前の接触の力積を使う）。</summary>
+    internal bool UsesArticulatedImpact => !_tuning.JointDrive;
 
     /// <summary>
     /// 部位 <paramref name="body"/>（体の部位、または手にはめた物・握った物の剛体）の点 <paramref name="point"/> に向き <paramref name="direction"/> の撃力を受けたときの、

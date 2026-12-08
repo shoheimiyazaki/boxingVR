@@ -981,8 +981,23 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 continue;
             }
 
-            var drive = BodyFactor(attacker, velocity, glove, attacker.ShoulderPosition(hand), attacker.Parts.Chest, struck, into);
-            var impactMass = attacker.ImpactMass(hand, velocity, out var bodyShare, drive);
+            float impactMass;
+            float bodyShare;
+            if (attacker.UsesArticulatedImpact)
+            {
+                // 手が覆われていない腕（はめた物が外れた腕・前腕の接触）も、拳と同じ道: 関節で連なった両者の体の有効質量の換算で解く。
+                var direction = Vector3.Normalize(into);
+                var strikerMass = attacker.ArticulatedMass(attackerBody, glove, direction, speed);
+                var struckMass = victim.ArticulatedMass(victimBody, glove, direction, speed);
+                impactMass = (1f + VoxelContact.Restitution) / ((1f / MathF.Max(1e-3f, strikerMass)) + (1f / MathF.Max(1e-3f, struckMass)));
+                bodyShare = strikerMass > 1e-3f ? Math.Clamp((strikerMass - attacker.ArmMass(hand)) / strikerMass, 0f, 1f) : 0f;
+            }
+            else
+            {
+                var drive = BodyFactor(attacker, velocity, glove, attacker.ShoulderPosition(hand), attacker.Parts.Chest, struck, into);
+                impactMass = attacker.ImpactMass(hand, velocity, out bodyShare, drive);
+            }
+
             var (kind, normalized, armHand) = victim.Locate(victimBody, glove);
             var zone = HitZones.Classify(kind, normalized, armHand.LocalSide());
             var damage = PunchMechanics.Damage(impactMass * speed) * PunchMechanics.Sharpness(speed) * ZoneDamage.Multiplier(zone);
