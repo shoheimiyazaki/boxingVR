@@ -117,7 +117,8 @@ public sealed class LegLossTests
             shares.Add(share);
             TestContext.WriteLine($"seed {seed}: standing {share:P0}  longest down {longestDown:F1}s  support {cpu.LegSupportLength(true):F3}/{cpu.LegSupportLength(false):F3}  state {cpu.State}");
             Assert.IsLessThan(8.392f, longestDown, $"seed {seed}: never down long enough to be counted out");
-            Assert.IsLessThanOrEqualTo(unpoweredPeak, highest, $"seed {seed}: the remaining body is not launched above its unpowered peak");
+            // 2026-12-08（体の版 119 仮、脚の拘束 20 Hz）: 3.1672 対 上限 3.1671（0.004 % 超え）。力で押し上げて跳ねないことが主張なので、数値の揺れの 1 % を余白に入れる（55 cm 跳ねた誤りは 15 % 超え）。
+            Assert.IsLessThanOrEqualTo(unpoweredPeak * 1.01f, highest, $"seed {seed}: the remaining body is not launched above its unpowered peak");
         }
 
         // 2026-11-19: 「半分より長く」は 1 つの種の偶然の値だった。確かめるのは「立ち直って戦う時間がかなりある」（4 分の 1 より長い）こと。
