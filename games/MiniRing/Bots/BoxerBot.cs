@@ -248,7 +248,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 81; // 飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 82; // 飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。蹴りの長さは技の値（82 仮、P9）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -264,8 +264,18 @@ public sealed class BoxerBot : IFighterControl
     private bool _kickSet;
     private bool _kickLead; // 前の足で蹴るか（BotStyle.LeadKickWeights から選んだ蹴り）
 
-    /// <summary>今の蹴りの長さ [s]。技が自分の長さを持つなら（人の動きから作った手本、<see cref="KickSpec.Seconds"/>）それ、なければスタイルの値。</summary>
-    private float KickLength(bool fourLegged) => (!fourLegged && _kick is { } kind ? KickSpec.Of(kind).SecondsFor(_kickSide, Style.Lead) : null) ?? Style.KickDuration;
+    /// <summary>今の蹴りの長さ [s]。技が自分の長さを持つなら（人の動きから作った手本 <see cref="KickSpec.Seconds"/>、手作りの蹴りは <see cref="KickSpec.Duration"/>）それ。四足の体だけスタイルの値（P9、判断の版 82: 以前は手作りの蹴りもスタイルの 1.3〜1.6 s で、人の蹴り 0.7〜1.1 s の倍近く遅かった）。</summary>
+    private float KickLength(bool fourLegged)
+    {
+        if (fourLegged || _kick is not { } kind)
+        {
+            return Style.KickDuration;
+        }
+
+        var spec = KickSpec.Of(kind);
+        return spec.SecondsFor(_kickSide, Style.Lead) ?? spec.Duration;
+    }
+
     private Vector3 _kickAim;
     private Vector3 _kickAimWorld;
     public KickTechnique? CurrentKick => _kick;
