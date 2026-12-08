@@ -1929,37 +1929,8 @@ public sealed partial class Fighter
         var applyStart = StepProfile.Begin();
         BeginOutsideTorque();
         LastCommand = command;
-        MeasureHeadJolt();
-        // 脳しんとうは時間とともに一定の速さで抜ける: 深く飛んだ意識ほど戻るのに長くかかる（指数で抜くと、深いほど速く戻っていた）。
-        Concussion = MathF.Max(0f, Concussion - (dt * _tuning.ConcussionRecoveryRate));
-        _stateTime += dt;
-        DeadTime = IsDead ? DeadTime + dt : 0f; // 見た目だけ（死後の皮膚の色: Lividity）
-        FaintTime = Consciousness < _tuning.KnockoutConsciousness ? FaintTime + dt : 0f;
-        UpdateDownCall(dt);
-        // 意識が無い（死んだ・完全に気を失った）うえで体が止まっている間だけ数える（ユーザーの指示どおり両方）。意識があれば、脚を失って
-        // 腕しか動かせず止まって見えても数えない（もがく力が弱いだけ）。
-        StillTime = State != FighterState.Standing && Awareness <= 0f && MaxPartSpeed() < _tuning.StillSpeed ? StillTime + dt : 0f;
-        UpdateStir(dt);
-        var staminaStart = StepProfile.Begin();
-        UpdateStamina(dt);
-        StepProfile.End(StepProfile.Slot.FighterStamina, staminaStart);
-        RelaxDeadGrips(dt);
-        StrainLigaments(dt); // 前の物理の歩で関節の制限が受けた荷重で靭帯を伸ばす
-        UpdateCord(dt);
-        UpdateBeamTone();
-        WatchFleshLinks();
-        if (!IsDead)
-        {
-            // 見た目だけ（吐く息・メーターの点滅の拍子）。小数部だけが意味を持つので、float の精度が落ちる前に整数ぶん戻す。
-            BreathPhase += dt * TiredLook.BreathsPerSecond(Winded);
-            BreathPhase -= BreathPhase >= 1024f ? 1024f : 0f;
-            ApplyChinReflex();
-            HeartPhase += dt * HeartRate / 60f;
-            HeartPhase -= HeartPhase >= 1024f ? 1024f : 0f;
-        }
-
-        // まばたき・まぶた（見た目だけ。種は頭の初期位置から: ファイターごとに決まった数列）。
-        Eyes.Advance(dt, BitConverter.SingleToInt32Bits(HeadPosition.X) ^ (BitConverter.SingleToInt32Bits(HeadPosition.Z) * 31), Winded, Awareness, IsDead);
+        TickCondition(dt);
+        TickVitalSigns(dt);
         var grounded = TryFindGround(out var height);
         foreach (var arm in _arms)
         {
@@ -1984,6 +1955,52 @@ public sealed partial class Fighter
         }
 
         StepProfile.End(StepProfile.Slot.ApplyControl, applyStart);
+    }
+
+    /// <summary>
+    /// 1 歩の体の状態の更新（L3a: 脳しんとう・意識・ダウンの数え・疲れ・器官・靭帯・肉のつなぎ）。<see cref="ApplyControl"/> が毎歩、駆動の前に呼ぶ。
+    /// 順番は意味を持つ（前の歩の物理が書いた値を読む）ので、並べ替えない。
+    /// </summary>
+    private void TickCondition(float dt)
+    {
+        MeasureHeadJolt();
+        // 脳しんとうは時間とともに一定の速さで抜ける: 深く飛んだ意識ほど戻るのに長くかかる（指数で抜くと、深いほど速く戻っていた）。
+        Concussion = MathF.Max(0f, Concussion - (dt * _tuning.ConcussionRecoveryRate));
+        _stateTime += dt;
+        DeadTime = IsDead ? DeadTime + dt : 0f; // 見た目だけ（死後の皮膚の色: Lividity）
+        FaintTime = Consciousness < _tuning.KnockoutConsciousness ? FaintTime + dt : 0f;
+        UpdateDownCall(dt);
+        // 意識が無い（死んだ・完全に気を失った）うえで体が止まっている間だけ数える（ユーザーの指示どおり両方）。意識があれば、脚を失って
+        // 腕しか動かせず止まって見えても数えない（もがく力が弱いだけ）。
+        StillTime = State != FighterState.Standing && Awareness <= 0f && MaxPartSpeed() < _tuning.StillSpeed ? StillTime + dt : 0f;
+        UpdateStir(dt);
+        var staminaStart = StepProfile.Begin();
+        UpdateStamina(dt);
+        StepProfile.End(StepProfile.Slot.FighterStamina, staminaStart);
+        RelaxDeadGrips(dt);
+        StrainLigaments(dt); // 前の物理の歩で関節の制限が受けた荷重で靭帯を伸ばす
+        UpdateCord(dt);
+        UpdateBeamTone();
+        WatchFleshLinks();
+    }
+
+    /// <summary>
+    /// 1 歩のバイタルサインの更新: 息・心拍の拍子・あごの反射・まばたき（見た目と、あごを打たれたときの反射）。
+    /// </summary>
+    private void TickVitalSigns(float dt)
+    {
+        if (!IsDead)
+        {
+            // 見た目だけ（吐く息・メーターの点滅の拍子）。小数部だけが意味を持つので、float の精度が落ちる前に整数ぶん戻す。
+            BreathPhase += dt * TiredLook.BreathsPerSecond(Winded);
+            BreathPhase -= BreathPhase >= 1024f ? 1024f : 0f;
+            ApplyChinReflex();
+            HeartPhase += dt * HeartRate / 60f;
+            HeartPhase -= HeartPhase >= 1024f ? 1024f : 0f;
+        }
+
+        // まばたき・まぶた（見た目だけ。種は頭の初期位置から: ファイターごとに決まった数列）。
+        Eyes.Advance(dt, BitConverter.SingleToInt32Bits(HeadPosition.X) ^ (BitConverter.SingleToInt32Bits(HeadPosition.Z) * 31), Winded, Awareness, IsDead);
     }
 
     /// <summary>
