@@ -247,7 +247,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 79; // ラボのボクサーの見本: 溜めの無い拳の後ろ足の蹴り（PunchDrive）・引き手（Hikite）・体を先に（BodyLead、既定 0）と 3〜4 発の型 9 本を教科書（champion・swarmer）へ（79 仮）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 79; // ラボのボクサーの見本: 溜めの無い拳の後ろ足の蹴り（PunchDrive）・引き手（Hikite）・体を先に（BodyLead、既定 0）の仕組みと 3〜4 発の型 9 本。champion に蹴り 0.5 と型 3 本（79）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

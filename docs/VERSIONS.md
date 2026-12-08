@@ -152,7 +152,7 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
-- **79**（2026-12-08、仮番号、枝 `claude/lab-boxer-moves`、docs/plans/LAB_BOXER_MOVES_PLAN.md）: ラボのボクサーの見本から、共有の実行部（`TechniqueExecution`、ボットと意図操作）に溜めの無い拳の後ろ足の蹴り（`BotStyle.PunchDrive`）・引き手（`Hikite`: 打たない手をあごを守る構えへ）・体を先に（`BodyLead`: 拳の目標を遅らせる。測って得が無く既定 0）を足し、`Combo.All` に 3〜4 発の型 9 本（`1-2-5`・`1-1-2-3`・`1-1-2-5`・`3-2-3`・`1-2-3b-3`・`1-2b-3`・`2-3-4b`・`1-6-3-2`・`6-5`）。教科書 champion に PunchDrive 0.5 と型 3 本の重み（引き手は総当たりで勝ちを減らしたので教科書に入れない。swarmer は得が見えず変えない。BOT_PDCA.md 2026-12-08）。値 0 のスタイルは 78 とビット単位で同じ。
+- **79**（2026-12-08、枝 `claude/lab-boxer-moves`、docs/plans/LAB_BOXER_MOVES_PLAN.md）: ラボのボクサーの見本から、共有の実行部（`TechniqueExecution`、ボットと意図操作）に溜めの無い拳の後ろ足の蹴り（`BotStyle.PunchDrive`）・引き手（`Hikite`: 打たない手をあごを守る構えへ）・体を先に（`BodyLead`: 拳の目標を遅らせる。測って得が無く既定 0）を足し、`Combo.All` に 3〜4 発の型 9 本（`1-2-5`・`1-1-2-3`・`1-1-2-5`・`3-2-3`・`1-2-3b-3`・`1-2b-3`・`2-3-4b`・`1-6-3-2`・`6-5`）。教科書 champion に PunchDrive 0.5 と型 3 本の重み（引き手は総当たりで勝ちを減らしたので教科書に入れない。swarmer は得が見えず変えない。BOT_PDCA.md 2026-12-08）。値 0 のスタイルは 78 とビット単位で同じ。
 - **78**（2026-11-28、仮番号、枝 `worktree-agent-a7a3d4955cb5156da`）: 体の版 108 で手の目標が手首から拳の真ん中（4.9 cm 前）へ移ったので、`PunchBook` の拳の打ち抜きをすべて +0.084（4.9 cm ÷ 基準の腕 0.581 m）にして手首の通る道を 107 と同じにした（フェイントは 0 のまま）。拳の打ち出しの最高速は 107 と同じ 6.0 m/s（`ZoneOneProbe`）。
 - **77**（2026-11-28、仮番号、枝 `claude/blade-cut-bots`。Codex の枝 `claude/priceless-faraday-45d51b` の `BladeCutPlan` を取り込んだ）: 剣士のボットに刃の通り道で切るやり方（`BladeCutChooser`、`WeaponStyle.BladeCut`・`SwordsmanBot.BladeCut`）。型の打ちの始めで、狙い（相手の部位）× 振る面（型の面を前の軸で回した候補）× 通す深さ × 足で詰める距離を同じ式で点にして、届く円弧の最高点を `BladeCutPlan` で振る（足・胴・頭は型のまま）。既定は null（型のまま）で、名簿・教科書の試合は今までと同じ。`FighterSense` に `SelfBladeArm*`・`SelfBladeGrip*`（Codex）。
 
