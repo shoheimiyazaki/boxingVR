@@ -306,7 +306,7 @@ internal static partial class BoutStat
         Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,
             bot is null ? 0 : bot.Stats.Techniques.Values.Sum(c => c.Thrown), a.Distance, a.MinPelvis);
         return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })], behavRec,
-            [.. hitLog.Events.Where(e => e.Kind is HitLogKind.Bone or HitLogKind.Sever || e.Kind == HitLogKind.Cut && e.Part == "Forearm" && !float.IsNaN(e.BentRatio) || e.Kind == HitLogKind.Hit)]);
+            [.. hitLog.Events.Where(e => e.Kind is HitLogKind.Bone or HitLogKind.Sever || e.Kind == HitLogKind.Cut && e.Part == "Forearm" && !float.IsNaN(e.BentRatio) || e.Kind is HitLogKind.Hit or HitLogKind.WeaponHit)]);
     }
 
     private static string Stack(Fighter f)
@@ -410,6 +410,35 @@ internal static partial class BoutStat
         }
     }
 
+    /// <summary>握った武器の打撃（<see cref="HitLogKind.WeaponHit"/>）の表: 当たった数・速さ・運んだ運動量・ダメージ・壊したセル。</summary>
+    private static void AppendWeaponHits(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var any = rows.Any(r => (r.Bones ?? []).Any(e => e.Kind == HitLogKind.WeaponHit));
+        if (!any)
+        {
+            return;
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### 武器の打撃（握った武器が相手を壊した打撃）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 打撃 数 | 速さ 平均 [m/s] | 運んだ運動量 平均 [kg m/s] | 同 p90 | ダメージ 平均 | 壊したセル 平均 | 頭のねじり 合計 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var hits = g.SelectMany(r => r.Bones ?? []).Where(e => e.Kind == HitLogKind.WeaponHit).ToList();
+            if (hits.Count == 0)
+            {
+                continue;
+            }
+
+            double Field(HitLogEvent e, string key) => double.TryParse(e.Note.Split(key + "=")[1].Split(' ')[0], NumberStyles.Float, inv, out var v) ? v : 0.0;
+            var momentum = hits.Select(e => Field(e, "momentum")).OrderBy(x => x).ToList();
+            sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {hits.Count} | {hits.Average(e => e.Speed):0.00} | {momentum.Average():0.0} | {momentum[(int)(0.9 * (momentum.Count - 1))]:0.0} | {hits.Average(e => Field(e, "damage")):0.00} | {hits.Average(e => Field(e, "cells")):0.0} | {hits.Sum(e => Field(e, "headTwist")):0.0} |");
+        }
+    }
+
     private static string Format(IReadOnlyList<Row> rows, float seconds)
     {
         var sb = new StringBuilder();
@@ -437,6 +466,7 @@ internal static partial class BoutStat
         AppendBones(sb, rows);
         AppendHits(sb, rows);
         AppendHitsByTool(sb, rows);
+        AppendWeaponHits(sb, rows);
         AppendDiags(sb, rows);
         AppendBehav(sb, rows);
         sb.AppendLine();

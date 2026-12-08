@@ -1899,20 +1899,51 @@ public sealed partial class BoxingGame
             // 腕と武器を胴に固めて当たる点が胴と一緒に動く梃子）の近づく速さ ÷ 当たる点の速さ。体の分の運動量 = 連結度 × 体の有効質量 × 体自身の速さ。
             // 腕の運動量は物理の接触（VoxelContact は歩の後にこの式で解くので、握りの関節の力は入らない）にも、腕の押す力 Drive（1 歩の力 × 時間で、
             // 腕の運動量の 1 割ほど）にも含まれていない（こんぼうが 8 m/s で当たっても接触の力積は 0.25 kg·m/s 未満だった。docs/arena/rush_physics.md §5-2）。
-            var bodyFactor = BodyFactor(swinger, contactVelocity, hit.Point, swinger.ShoulderPosition(swingHand), swinger.Parts.Chest, struckVelocity, hit.Direction,
-                limbEnd: swinger.GloveCenter(swingHand));
-            var bodyMomentum = (swinger.ImpactMass(swingHand, hit.Direction, out _, bodyFactor) - swinger.ArmMass(swingHand)) * contactSpeed;
-            var armMomentum = ArmBehind(swinger, swingHand, struckVelocity, hit.Direction)
-                + (swinger.SupportOf(swingHand) is { } support ? ArmBehind(swinger, support, struckVelocity, hit.Direction) : 0f);
             if (contactSpeed >= MinimumBlowSpeed)
             {
-                var momentum = hit.Direction * ((bodyMomentum + armMomentum) * KnockbackTransfer);
-                var push = CarryBody(swinger, victim, part.Body.BodyId, hit.Point, momentum, contactSpeed, contactTwist);
+                Vector3 push;
+                float delivered;
+                if (swinger.UsesArticulatedImpact)
+                {
+                    // 拳・肘・蹴りと同じ道（体の版 124）: 握った武器は前腕に固く付いた物として、関節で連なった両者の体の有効質量の換算で解く（体の分・腕の分の式は無い）。
+                    // 接触が武器そのもの（と体へ戻らない分）だけで渡した力積との差を、当たった点に作用、反作用は武器を握った前腕へ（武器へ返すと握りが外れる）。
+                    var direction = hit.Direction.LengthSquared() > 1e-12f ? Vector3.Normalize(hit.Direction) : Vector3.Normalize(contactVelocity);
+                    var swingMass = swinger.ArticulatedMass(weapon.Body.BodyId, hit.Point, direction, contactSpeed);
+                    var struckMass = victim.ArticulatedMass(part.Body.BodyId, hit.Point, direction, contactSpeed);
+                    var reduced = 1f / ((1f / MathF.Max(1e-3f, swingMass)) + (1f / MathF.Max(1e-3f, struckMass)));
+                    delivered = (1f + VoxelContact.Restitution) * contactSpeed * reduced;
+                    var given = MathF.Abs(Vector3.Dot(hit.ImpulseOnB, hit.Normal));
+                    var extra = direction * MathF.Max(0f, delivered - given);
+                    var struckState = _world.GetState(part.Body.BodyId);
+                    var forearm = swinger.ForearmId(swingHand);
+                    var forearmState = _world.GetState(forearm);
+                    _world.ApplyLinearImpulse(part.Body.BodyId, extra);
+                    _world.ApplyAngularImpulse(part.Body.BodyId, Vector3.Cross(hit.Point - struckState.Position, extra));
+                    _world.ApplyLinearImpulse(forearm, -extra);
+                    _world.ApplyAngularImpulse(forearm, Vector3.Cross(hit.Point - forearmState.Position, -extra));
+                    if (part.Body.BodyId == victim.Parts.Head)
+                    {
+                        victim.TwistHead(contactTwist + HeadBlow.At(struckState.Position, hit.Point, extra, contactSpeed));
+                    }
+
+                    push = Vector3.Zero;
+                }
+                else
+                {
+                    var bodyFactor = BodyFactor(swinger, contactVelocity, hit.Point, swinger.ShoulderPosition(swingHand), swinger.Parts.Chest, struckVelocity, hit.Direction,
+                        limbEnd: swinger.GloveCenter(swingHand));
+                    var bodyMomentum = (swinger.ImpactMass(swingHand, hit.Direction, out _, bodyFactor) - swinger.ArmMass(swingHand)) * contactSpeed;
+                    var armMomentum = ArmBehind(swinger, swingHand, struckVelocity, hit.Direction)
+                        + (swinger.SupportOf(swingHand) is { } support ? ArmBehind(swinger, support, struckVelocity, hit.Direction) : 0f);
+                    var momentum = hit.Direction * ((bodyMomentum + armMomentum) * KnockbackTransfer);
+                    push = CarryBody(swinger, victim, part.Body.BodyId, hit.Point, momentum, contactSpeed, contactTwist);
+                    delivered = momentum.Length() + hit.ImpulseOnB.Length();
+                }
+
                 _weaponCooldown[weapon] = RehitCooldown;
                 carried = true;
 
-                // 得点も拳と同じ物差し: 運んだ運動量（体の分 + 棍棒そのものの分）と当たる速さの鋭さ、急所の倍率から。
-                var delivered = momentum.Length() + hit.ImpulseOnB.Length();
+                // 得点も拳と同じ物差し: 運んだ運動量と当たる速さの鋭さ、急所の倍率から。
                 var (kind, normalized, armHand) = victim.Locate(part.Body.BodyId, hit.Point);
                 var zone = HitZones.Classify(kind, normalized, armHand.LocalSide());
                 var strength = PunchMechanics.Damage(delivered) * PunchMechanics.Sharpness(contactSpeed);
