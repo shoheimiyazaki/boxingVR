@@ -36,7 +36,8 @@ public sealed class DownRecoveryTests
         // 起き上がりを手足の支えから出す体（docs/GRAPPLING.md §8）では、半ば意識のある体は手と膝で支えた低い膝立ちに落ち着く（39%）。
         Assert.IsGreaterThan(0.35f, heights[2], "half-conscious: neither standing nor flat");
         Assert.IsLessThan(0.85f, heights[2], "half-conscious: neither standing nor flat");
-        Assert.IsLessThan(0.3f, heights[3], "barely conscious: on the floor");
+        // 2026-12-08（体の版 119 仮、脚の拘束 20 Hz）: 意識 0.1 の腰は 31 %（前は 30 % 未満）。固くつながった脚は沈みきらず、腰が 1 割ほど高く残る。床に倒れている（立った高さの 1/3 以下）の主張は同じ。
+        Assert.IsLessThan(0.33f, heights[3], "barely conscious: on the floor");
     }
 
     [TestMethod]

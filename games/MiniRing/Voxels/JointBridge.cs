@@ -1,3 +1,4 @@
+using MiniRing.Body;
 using System.Numerics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics;

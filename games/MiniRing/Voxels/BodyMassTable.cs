@@ -1,7 +1,7 @@
+using MiniRing.Body;
 using System.Collections.Concurrent;
 using System.Numerics;
 using Aigis.Foundation.Voxels;
-using Aigis.Physics;
 
 namespace MiniRing.Voxels;
 
@@ -24,7 +24,7 @@ internal static class BodyMassTable
     {
         ArgumentNullException.ThrowIfNull(tuning);
         var human = tuning with { Build = BodyBuild.Standard };
-        var key = new Key(human.HalfExtents, tuning.VoxelSize, tuning.ModelSubdivisions, tuning.Build.FourLegged);
+        var key = new Key(human.HalfExtents, tuning.VoxelSize, tuning.ModelSubdivisions, tuning.Build.Plan);
         return Cache.GetOrAdd(key, k => new Lazy<Dictionary<BodyPartKind, float>>(() => Count(tuning, k))).Value[kind];
     }
 
@@ -33,22 +33,22 @@ internal static class BodyMassTable
 
     private static Dictionary<BodyPartKind, float> Count(FighterTuning tuning, Key key)
     {
-        var unit = tuning with { Build = new BodyBuild(FourLegged: key.FourLegged) };
+        var unit = tuning with { Build = BodyBuild.ForPlan(key.Plan) };
         var half = unit.HalfExtents;
         var shapes = LowPoly.BoxerModel.Build(key.HumanHalf, key.Subdivisions);
         var parts = new (BodyPartKind Kind, Vector3 Half)[]
         {
             (BodyPartKind.Pelvis, half.Pelvis), (BodyPartKind.Chest, half.Chest), (BodyPartKind.Head, half.Head),
             (BodyPartKind.UpperArm, half.UpperArm), (BodyPartKind.Forearm, half.Forearm), (BodyPartKind.Thigh, half.Thigh),
-            (BodyPartKind.Shin, half.Shin), (BodyPartKind.Foot, half.Foot), (BodyPartKind.Toe, FootGeometry.ToeHalf(half.Foot, key.FourLegged)),
+            (BodyPartKind.Shin, half.Shin), (BodyPartKind.Foot, half.Foot), (BodyPartKind.Toe, FootGeometry.ToeHalf(half.Foot, key.Plan.PointedFeet)),
         };
         var table = new Dictionary<BodyPartKind, float>();
         foreach (var (kind, partHalf) in parts)
         {
             VoxelPalette? palette = null;
-            var grid = BoxerBody.BuildPartGrid(kind, partHalf, unit, shapes, shapes, key.FourLegged ? null : Outfit.RedCorner, BoxerVoxelOverrides.Shipped, null, ref palette);
+            var grid = BoxerBody.BuildPartGrid(kind, partHalf, unit, shapes, shapes, key.Plan.Anatomy.WearsOutfit ? Outfit.RedCorner : null, BoxerVoxelOverrides.Shipped, null, ref palette);
             var kg = MassOf(grid);
-            if (kind == BodyPartKind.Head && !key.FourLegged)
+            if (kind == BodyPartKind.Head && key.Plan.Anatomy.HasFaceLayer)
             {
                 var (inner, face, _) = FaceLayer.Build(grid, FaceSpec.For("standard"));
                 kg = MassOf(inner) + MassOf(face);
@@ -77,5 +77,5 @@ internal static class BodyMassTable
         return kg;
     }
 
-    private readonly record struct Key(HumanoidRagdoll.HalfExtents HumanHalf, float VoxelSize, int Subdivisions, bool FourLegged);
+    private readonly record struct Key(HumanoidRagdoll.HalfExtents HumanHalf, float VoxelSize, int Subdivisions, BodyPlan Plan);
 }

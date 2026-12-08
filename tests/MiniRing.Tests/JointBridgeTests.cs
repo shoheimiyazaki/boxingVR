@@ -1,6 +1,6 @@
+using MiniRing.Body;
 using System.Numerics;
 using Aigis.Foundation.Voxels;
-using Aigis.Physics;
 using Aigis.Physics.Voxels;
 using MiniRing.Arena;
 using MiniRing.Voxels;
@@ -112,7 +112,7 @@ public sealed class JointBridgeTests
             var q = Quaternion.CreateFromAxisAngle(game.Cpu.Frame.Right, tiltDegrees * MathF.PI / 180f);
             var head = game.World.GetState(p.Head);
             game.World.SetDynamicPose(p.Head, joint + Vector3.Transform(head.Position - joint, q), Quaternion.Concatenate(head.Orientation, q));
-            var neck = game.Cpu.Voxels!.Bridges.Single(b => b.Joint == Aigis.Physics.HumanoidRagdoll.RagdollJoint.Neck);
+            var neck = game.Cpu.Voxels!.Bridges.Single(b => b.Joint == MiniRing.Body.HumanoidRagdoll.RagdollJoint.Neck);
             neck.Refresh(_ => true);
             return neck.ActiveCells;
         }

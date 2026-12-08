@@ -1,6 +1,6 @@
 using System.Numerics;
-using Aigis.Physics;
 using Aigis.Physics.Voxels;
+using MiniRing.Body;
 using MiniRing.Voxels;
 
 namespace MiniRing;

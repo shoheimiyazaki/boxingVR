@@ -1,5 +1,5 @@
+using MiniRing.Body;
 using System.Numerics;
-using Aigis.Physics;
 
 namespace MiniRing;
 
@@ -11,19 +11,24 @@ public sealed partial class Fighter
     /// </summary>
     internal static float JointHz(FighterTuning tuning, HumanoidRagdoll.RagdollJoint kind) => kind switch
     {
-        _ when tuning.Build.FourLegged && kind is not (HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow or HumanoidRagdoll.RagdollJoint.Neck)
+        HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle when !tuning.Build.Plan.TunedLimbJoints => HumanoidRagdoll.DefaultAnkleHz,
+        _ when !tuning.Build.Plan.TunedLimbJoints && kind is not (HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow or HumanoidRagdoll.RagdollJoint.Neck)
             => HumanoidRagdoll.DefaultHingeHz,
         HumanoidRagdoll.RagdollJoint.Spine or HumanoidRagdoll.RagdollJoint.Thoracolumbar => tuning.SpineJointHz,
         HumanoidRagdoll.RagdollJoint.LeftShoulder or HumanoidRagdoll.RagdollJoint.RightShoulder => tuning.ShoulderJointHz,
         HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow => tuning.ElbowHingeHz,
         HumanoidRagdoll.RagdollJoint.Neck => tuning.NeckJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftHip or HumanoidRagdoll.RagdollJoint.RightHip when tuning.HipJointHz > 0f => tuning.HipJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee when tuning.KneeJointHz > 0f => tuning.KneeJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle when tuning.AnkleJointHz > 0f => tuning.AnkleJointHz,
         HumanoidRagdoll.RagdollJoint.LeftHip or HumanoidRagdoll.RagdollJoint.RightHip or HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee
             or HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle when tuning.LegJointHz > 0f => tuning.LegJointHz,
+        HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle => HumanoidRagdoll.DefaultAnkleHz,
         _ => HumanoidRagdoll.DefaultHingeHz,
     };
 
     private bool IsThoraxWeld(HumanoidRagdoll.JointGroup joint) =>
-        Build.FourLegged && joint.Joint == HumanoidRagdoll.RagdollJoint.Spine && joint.ChildPart == Parts.Pelvis;
+        Build.Plan.RigidThorax && joint.Joint == HumanoidRagdoll.RagdollJoint.Spine && joint.ChildPart == Parts.Pelvis;
 
     private Vector3? StructuralAnchor(HumanoidRagdoll.JointGroup joint)
     {

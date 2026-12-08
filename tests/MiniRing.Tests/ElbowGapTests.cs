@@ -30,7 +30,7 @@ public sealed class ElbowGapTests
     }
 
     /// <summary>右ストレート 1 本（守らない相手・届く間合い）の、打ち出しから 0.6 秒の肘の 2 点の最大の距離 [m] と、その時刻。</summary>
-    internal static (float Max, float MaxT, Aigis.Physics.HumanoidRagdoll.HalfExtents Half, float Overlap, float BeforeHit, float? HitT) MaxGap(FighterTuning tuning, int seed)
+    internal static (float Max, float MaxT, MiniRing.Body.HumanoidRagdoll.HalfExtents Half, float Overlap, float BeforeHit, float? HitT) MaxGap(FighterTuning tuning, int seed)
     {
         using var bout = new PunchLab.Bout(new(PunchLabPath.Standard, "still", "reach", 1.05f, false), seed, Bots.BotCatalog.Boxer.Telegraph, tuning);
         var f = bout.Game.Player;

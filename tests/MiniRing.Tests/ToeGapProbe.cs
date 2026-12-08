@@ -1,6 +1,6 @@
+using MiniRing.Body;
 using System.Numerics;
 using MiniRing.Arena;
-using Aigis.Physics;
 using MiniRing.Bots;
 
 namespace MiniRing.Tests;

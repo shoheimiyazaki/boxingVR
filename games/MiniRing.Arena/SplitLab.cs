@@ -1,6 +1,6 @@
+using MiniRing.Body;
 using System.Globalization;
 using System.Numerics;
-using Aigis.Physics;
 using MiniRing.Weapons;
 
 namespace MiniRing.Arena;

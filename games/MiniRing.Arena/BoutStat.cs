@@ -23,7 +23,9 @@ internal static partial class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen", "legacyfriction"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen", "legacyfriction", "wear"];
+
+    private static MiniRing.Weapons.HandWear _wear = MiniRing.Weapons.HandWear.Glove;
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
@@ -71,7 +73,7 @@ internal static partial class BoutStat
 
     private static readonly AssistTally AssistStats = new();
 
-    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw, BehavRec? Behav = null)
+    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw, BehavRec? Behav = null, IReadOnlyList<HitLogEvent>? Bones = null)
     {
         public IEnumerable<StepRec> Steps => StepsRaw.Cast<StepRec>();
     }
@@ -95,7 +97,7 @@ internal static partial class BoutStat
         "monolith" => new Body("monolith", FighterTuning.LocomotionStand),
         "standard" => new Body("standard", FighterTuning.HybridPunch),
         // 試合の既定の体（BoxingGame が tuning 無しで使う FighterTuning.Default: ホバーで立つ）。対の道を既定にできるかの比べの基準。
-        "default" => new Body("default", FighterTuning.Default),
+        "default" => set.Count == 0 ? new Body("default", FighterTuning.Default) : new Body($"default[{string.Join(',', set)}]", TuningOverride.Parse(string.Join(',', set))!), // --set は FighterTuning の値（HipJointHz=0 など）
         _ => throw new ArgumentException($"--bodies は pair・pairstay・monolith・standard・default のどれか（{name}）。"),
     };
 
@@ -105,6 +107,8 @@ internal static partial class BoutStat
         _stanceLength = o.Get("stancelen") is { } stl ? float.Parse(stl, CultureInfo.InvariantCulture) : null;
         // --legacyfriction yes: 115 までの世界の摩擦（接点の数で割る Bepu の既定）で撮る（TotalFriction の比べ用）。
         var legacyFriction = o.Get("legacyfriction") is "yes";
+        // --wear none: 両者を素手で撮る（手の質量の比べ用。既定はグローブ）。
+        _wear = o.Get("wear") is { } wearName ? MiniRing.Weapons.HandWears.Parse(wearName) : MiniRing.Weapons.HandWear.Glove;
         var bodies = o.List("bodies", ["pair", "monolith"]).Select(b => BodyOf(b, o.List("set", []))).Select(b => legacyFriction ? new Body(b.Name + "[旧摩擦]", b.Tuning with { TotalFriction = false }) : b).ToList();
         var pairs = o.List("pairs", ["champion:swarmer", "champion:champion"]).Select(p => p.Split(':') is [var a, var b] ? (a, b) : throw new ArgumentException($"--pairs は 赤:青 の形（{p}）。")).ToList();
         var seeds = o.List("seeds", ["1", "2", "3", "4", "5", "6"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
@@ -142,7 +146,7 @@ internal static partial class BoutStat
     {
         BoxerBot? redBot = null;
         BoxerBot? blueBot = null;
-        var corners = new BoxingCorners("bout", s => Track(blue, s, b => blueBot = b), s => Track(red, s, b => redBot = b), VoxelGloves: true); // 赤 = 人の側（Player）、青 = CPU の側（先の工場が CPU）
+        var corners = new BoxingCorners("bout", s => Track(blue, s, b => blueBot = b), s => Track(red, s, b => redBot = b), VoxelGloves: true, PlayerWear: _wear, CpuWear: _wear); // 赤 = 人の側（Player）、青 = CPU の側（先の工場が CPU）
         using var game = new BoxingGame(body.Tuning, seed, corners);
         var acc = new[] { new Acc(), new Acc() };
         var notes = new List<string>();
@@ -154,6 +158,7 @@ internal static partial class BoutStat
         using var ledgerRed = _diagDir is null ? null : new BalanceLedger(game, g => g.Player);
         using var ledgerBlue = _diagDir is null ? null : new BalanceLedger(game, g => g.Cpu);
         var ledgers = ledgerRed is null ? null : new[] { ledgerRed, ledgerBlue! };
+        var hitLog = new HitLog(game); // 読むだけ: 骨折・断裂・前腕への接触を部位ごとに数える（方向の確認用）
         var steps = (int)MathF.Round(seconds / Dt);
         var cmdLines = new[] { new List<string>(), new List<string>() };
         var behavRec = _behav ? new BehavRec() : null;
@@ -164,6 +169,7 @@ internal static partial class BoutStat
         {
             var t = (i + 1) * Dt;
             game.Step(default, Dt);
+            hitLog.Record(t);
             var fighters = new[] { game.Player, game.Cpu };
             if (body.Tuning.Locomotion is { AssistSoleMargin: > 0f })
             {
@@ -299,7 +305,8 @@ internal static partial class BoutStat
 
         Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,
             bot is null ? 0 : bot.Stats.Techniques.Values.Sum(c => c.Thrown), a.Distance, a.MinPelvis);
-        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })], behavRec);
+        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })], behavRec,
+            [.. hitLog.Events.Where(e => e.Kind is HitLogKind.Bone or HitLogKind.Sever || e.Kind == HitLogKind.Cut && e.Part == "Forearm" && !float.IsNaN(e.BentRatio) || e.Kind is HitLogKind.Hit or HitLogKind.WeaponHit)]);
     }
 
     private static string Stack(Fighter f)
@@ -344,6 +351,94 @@ internal static partial class BoutStat
         public bool WasDown;
     }
 
+    /// <summary>骨折（曲がった・折れた）・断裂を、被害者の部位ごとに数え、前腕への接触の曲がり（受けた曲げ ÷ 持ちこたえる曲げ）と、ガードに当たった打撃の数・エネルギーを出す。</summary>
+    private static void AppendBones(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine();
+        sb.AppendLine("### 骨・部位（被害者の部位ごと）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 骨が曲がった・折れた（部位×数） | 部位が離れた（部位×数） | 前腕の接触 数 | うち曲がり>0 | 曲がり 平均 | 曲がり p90 | 曲がり 最大 | ガードに当たった打撃 数 | 同 エネルギー平均 [J] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var ev = g.SelectMany(r => r.Bones ?? []).ToList();
+            string Count(HitLogKind k) => string.Join(" ", ev.Where(e => e.Kind == k).GroupBy(e => e.Part.Length > 0 ? e.Part : "?").OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}×{x.Count()}"));
+            var forearm = ev.Where(e => e.Kind == HitLogKind.Cut).ToList();
+            var bends = forearm.Where(e => e.BentRatio > 0f).Select(e => e.BentRatio).OrderBy(x => x).ToList();
+            var guard = ev.Where(e => e.Kind == HitLogKind.Hit && e.Zone == nameof(HitZone.Guard)).ToList();
+            sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {Count(HitLogKind.Bone)} | {Count(HitLogKind.Sever)} | {forearm.Count} | {bends.Count} | {(bends.Count == 0 ? 0 : bends.Average()):0.00} | {(bends.Count == 0 ? 0 : bends[(int)(0.9 * (bends.Count - 1))]):0.00} | {(bends.Count == 0 ? 0 : bends[^1]):0.00} | {guard.Count} | {(guard.Count == 0 ? 0 : guard.Average(e => e.Energy)):0.0} |");
+        }
+    }
+
+    /// <summary>打撃（拳・蹴り・肘）の中身: 数・平均の速さ・平均の乗った質量・エネルギー・脳しんとうの増えの合計（受けた側）。重い拳・脳しんとうの効きを見る。</summary>
+    private static void AppendHits(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine();
+        sb.AppendLine("### 打撃の中身（打つ側・受けた側の全部）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 打撃 数 | 速さ 平均 [m/s] | 乗った質量 平均 [kg] | エネルギー 平均 [J] | 同 p90 [J] | 脳しんとうの増え 合計 | 脳しんとうが増えた打撃 数 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var hits = g.SelectMany(r => r.Bones ?? []).Where(e => e.Kind == HitLogKind.Hit).ToList();
+            double Mass(HitLogEvent e) => double.TryParse(e.Note.Split("mass=")[1].Split("kg")[0], NumberStyles.Float, inv, out var m) ? m : 0.0;
+            var energy = hits.Select(e => (double)e.Energy).OrderBy(x => x).ToList();
+            sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {hits.Count} | {(hits.Count == 0 ? 0 : hits.Average(e => e.Speed)):0.00} | {(hits.Count == 0 ? 0 : hits.Average(Mass)):0.00} | {(hits.Count == 0 ? 0 : energy.Average()):0.0} | {(hits.Count == 0 ? 0 : energy[(int)(0.9 * (energy.Count - 1))]):0.0} | {hits.Sum(e => float.IsNaN(e.DConcussion) ? 0f : MathF.Max(0f, e.DConcussion)):0.00} | {hits.Count(e => !float.IsNaN(e.DConcussion) && e.DConcussion > 1e-6f)} |");
+        }
+    }
+
+    /// <summary>打撃を道具（拳・肘・蹴り）ごとに分けた表: 当たった数・速さ・乗った質量・運動量・エネルギー（統合した道の前後を比べる）。</summary>
+    private static void AppendHitsByTool(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine();
+        sb.AppendLine("### 打撃の中身（道具ごと）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 道具 | 打撃 数 | 速さ 平均 [m/s] | 乗った質量 平均 [kg] | 運動量 平均 [kg m/s] | エネルギー 平均 [J] | 同 p90 [J] | 脳しんとうが増えた打撃 数 | 質量 最大 [kg] | エネルギー 最大 [J] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var hits = g.SelectMany(r => r.Bones ?? []).Where(e => e.Kind == HitLogKind.Hit).ToList();
+            double Mass(HitLogEvent e) => double.TryParse(e.Note.Split("mass=")[1].Split("kg")[0], NumberStyles.Float, inv, out var m) ? m : 0.0;
+            foreach (var t in hits.GroupBy(e => e.Tool.Split(':')[0]).OrderBy(t => t.Key, StringComparer.Ordinal))
+            {
+                var energy = t.Select(e => (double)e.Energy).OrderBy(x => x).ToList();
+                sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {t.Key} | {t.Count()} | {t.Average(e => e.Speed):0.00} | {t.Average(Mass):0.00} | {t.Average(e => Mass(e) * e.Speed):0.00} | {energy.Average():0.0} | {energy[(int)(0.9 * (energy.Count - 1))]:0.0} | {t.Count(e => !float.IsNaN(e.DConcussion) && e.DConcussion > 1e-6f)} | {t.Max(Mass):0.0} | {energy[^1]:0.0} |");
+            }
+        }
+    }
+
+    /// <summary>握った武器の打撃（<see cref="HitLogKind.WeaponHit"/>）の表: 当たった数・速さ・運んだ運動量・ダメージ・壊したセル。</summary>
+    private static void AppendWeaponHits(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var any = rows.Any(r => (r.Bones ?? []).Any(e => e.Kind == HitLogKind.WeaponHit));
+        if (!any)
+        {
+            return;
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### 武器の打撃（握った武器が相手を壊した打撃）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 打撃 数 | 速さ 平均 [m/s] | 運んだ運動量 平均 [kg m/s] | 同 p90 | ダメージ 平均 | 壊したセル 平均 | 頭のねじり 合計 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var hits = g.SelectMany(r => r.Bones ?? []).Where(e => e.Kind == HitLogKind.WeaponHit).ToList();
+            if (hits.Count == 0)
+            {
+                continue;
+            }
+
+            double Field(HitLogEvent e, string key) => double.TryParse(e.Note.Split(key + "=")[1].Split(' ')[0], NumberStyles.Float, inv, out var v) ? v : 0.0;
+            var momentum = hits.Select(e => Field(e, "momentum")).OrderBy(x => x).ToList();
+            sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {hits.Count} | {hits.Average(e => e.Speed):0.00} | {momentum.Average():0.0} | {momentum[(int)(0.9 * (momentum.Count - 1))]:0.0} | {hits.Average(e => Field(e, "damage")):0.00} | {hits.Average(e => Field(e, "cells")):0.0} | {hits.Sum(e => Field(e, "headTwist")):0.0} |");
+        }
+    }
+
     private static string Format(IReadOnlyList<Row> rows, float seconds)
     {
         var sb = new StringBuilder();
@@ -368,6 +463,10 @@ internal static partial class BoutStat
             sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {g.Count()} | {sides.Sum(s => s.Unprovoked)} | {sides.Sum(s => s.Falls)} | {sides.Sum(s => s.HeadTaken)} | {sides.Sum(s => s.TorsoTaken)} | {sides.Sum(s => s.HitsTaken)} | {sides.Sum(s => s.Thrown)} | {sides.Average(s => s.Distance):0.00} | {sides.Min(s => s.MinPelvis):0.00} |");
         }
 
+        AppendBones(sb, rows);
+        AppendHits(sb, rows);
+        AppendHitsByTool(sb, rows);
+        AppendWeaponHits(sb, rows);
         AppendDiags(sb, rows);
         AppendBehav(sb, rows);
         sb.AppendLine();

@@ -21,7 +21,7 @@ Aigis の CLAUDE.md の規約「別のゲームを作るならリポジトリを
 | 流用元 | 扱い |
 |---|---|
 | `src/Aigis.Foundation, Physics, Render, Platform, Player, Audio` | **丸ごとコピー**（engine@3aa7250）。`Directory.Build.props`（警告をエラー扱い・アナライザ）と `.editorconfig` も |
-| `Aigis.Physics/HumanoidRagdoll`（13 剛体・BallSocket + Swing/Twist Limit + 減衰モーター・自己衝突なし） | そのまま使用。`HalfExtents` と `MassDistribution` を 0.355 倍・0.1 倍で渡して 60cm 体格にする |
+| `games/MiniRing/Body/HumanoidRagdoll`（2026-12-06 に Aigis.Physics から移動）（13 剛体・BallSocket + Swing/Twist Limit + 減衰モーター・自己衝突なし） | そのまま使用。`HalfExtents` と `MassDistribution` を 0.355 倍・0.1 倍で渡して 60cm 体格にする |
 | `HumanoidRagdoll.AddLegServos`、`PhysicsWorld.AddAngularServo / AddTwistServo`（Hz・減衰比・力上限＝バネ・ダンパ） | 脚・首・肩・肘の駆動に使用 |
 | `games/Game.RagdollPlayground` のマウス掴み（BallSocket スプリング） | 掴み（`Fighter.TryGrab`）の参考にした。こちらは拳と相手部位を直接、壊れる関節でつなぐ |
 | Triage Writhe の「目標は静止姿勢からの相対で」 | 全サーボ目標を T ポーズ（単位回転）からの相対で与える |

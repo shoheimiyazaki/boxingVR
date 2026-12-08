@@ -1,6 +1,6 @@
+using MiniRing.Body;
 using System.Numerics;
 using Aigis.Foundation.Voxels;
-using Aigis.Physics;
 using Aigis.Render.Voxels;
 using MiniRing.Bots;
 using MiniRing.Voxels;

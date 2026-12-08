@@ -1,0 +1,157 @@
+using System.Globalization;
+using System.Numerics;
+using Aigis.Render;
+using Aigis.Render.Voxels;
+
+namespace MiniRing;
+
+/// <summary>描画・HUD の組み立て（viewer。試合の計算に入らない。BoxingGame.cs から移しただけで挙動は変えない）。</summary>
+public sealed partial class BoxingGame
+{
+    /// <summary>
+    /// このフレームの描画データ。返すリストは使い回しで、次の呼び出しで中身が入れ替わる
+    /// （Triage の <c>BuildRenderables</c> と同じ。受け取ったらそのフレームのうちに描くこと）。
+    /// </summary>
+    public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables()
+    {
+        BoxingRenderer.Fill(this, showTargetGhosts: true, _renderInstances, _renderLines);
+        return (_renderInstances, _renderLines);
+    }
+
+    /// <summary>
+    /// このフレームのボクセルの体（3D テクスチャと置き場所）。返すリストは使い回し（<see cref="BuildRenderables"/> と同じ）。
+    /// </summary>
+    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
+    {
+        BoxingRenderer.FillVoxels(this, _renderVoxels);
+        return _renderVoxels;
+    }
+
+    /// <summary>当たった瞬間の光と会場の空気の粒（返すリストは使い回し）。</summary>
+    public IReadOnlyList<ParticleInstance> BuildParticles()
+    {
+        _renderParticles.Clear();
+        ArenaLook.WriteAtmosphere(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight), _lookTime, _renderParticles); // 表示の空間
+        var arena = _renderParticles.Count;
+        _impacts.WriteParticles(_renderParticles);
+        _debris.WriteTrails(_renderParticles);
+        _wounds.WriteHalos(_renderParticles);
+        Display.Particles(_renderParticles, arena); // 物理の空間 → 表示の空間
+        return _renderParticles;
+    }
+
+    /// <summary>会場の照明（<see cref="ArenaLook"/>）。</summary>
+    public SceneLighting BuildLighting() => _lighting;
+
+    /// <summary>リングに落ちる影。</summary>
+    public ShadowMapConfig? BuildShadow() => ArenaLook.Shadow(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight));
+
+    /// <summary>物理の空間 → 表示の空間の変換（描画・カメラ・HUD が通す。試合の計算には入らない）。</summary>
+    public DisplaySpace Display { get; } = DisplaySpace.Standard;
+
+    /// <summary>画面用の仕上げ（光のにじみ・陰り・コントラスト）。</summary>
+    public PostProcessSettings? BuildPostProcess() => _screenFinish;
+
+    /// <summary>
+    /// 両ボクサーの顔の窓（<see cref="MiniRing.FaceCam"/>）を出すか。描画だけの設定で、試合の計算・記録には響かない。
+    /// ここでは窓の縁（HUD の図形）だけを描く。窓の中身はホストが <see cref="FaceCam.Views"/> で重ねる。
+    /// </summary>
+    public FaceCam? FaceCam { get; set; }
+
+    /// <summary>
+    /// 一人称（VR の <c>--first-person</c>）の目の描画で、自分の頭（付いている頭の部位のボクセル。髪・顔・目はその格子の中）を描かない。カメラが頭の中に入り、
+    /// 目の前に自分の頭が来て邪魔になるのを避ける描画だけの設定: 物理・当たり・相手から見た姿・試合の計算・記録には響かない。切り落とされた頭（破片）は描く。
+    /// </summary>
+    public bool HidePlayerHead { get; set; }
+
+    /// <summary>
+    /// 自分の体（プレイヤーの付いている部位のボクセル）を描く不透明度（1 = 不透明、既定）。一人称（VR の <c>--first-person</c>）では
+    /// <see cref="BoxingRenderer.FirstPersonBodyOpacity"/> にして、目の前の自分の腕・胴越しに相手が見えるようにする。描画だけの設定で、
+    /// 物理・当たり・相手から見た姿・試合の計算・記録には響かない。手（グローブ・素手の拳）・握った武器・切り落とされた部位は不透明のまま。
+    /// </summary>
+    public float PlayerBodyOpacity { get; set; } = 1f;
+
+    /// <summary>ホストが試合を進めている速さ（<see cref="GameSpeed"/>）。HUD に出すだけで、試合の計算には響かない（速さはホストが 1 歩の時間で決める）。</summary>
+    public GameSpeed? Speed { get; set; }
+
+    /// <summary>HUD の図形: スタミナのメーター（テレビ中継なら得点表と時計）、10 カウントの目盛り、潰れた目の側を暗くする帯（<see cref="BlindHud"/>）、顔の窓の縁（<see cref="FaceCam"/> があるときだけ）。</summary>
+    public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
+        => [
+            .. Rules is not null
+                ? TvHud.Shapes(this, screenSizePixels)
+                : [.. TvHud.StaminaBar(new Vector2(24f, 102f), StaminaBarWidth, 8f, Player),
+                   .. TvHud.StaminaBar(new Vector2(screenSizePixels.X - 24f - StaminaBarWidth, 102f), StaminaBarWidth, 8f, Cpu)],
+            .. DownCountHud.Shapes(this, viewProjection, screenSizePixels),
+            .. BlindHud.Shapes(this, screenSizePixels),
+            .. FaceCam?.Frames(this, screenSizePixels) ?? [],
+            .. FadeHud.Shapes(this, screenSizePixels),
+        ];
+
+    /// <summary>名前の下のスタミナのメーターの幅 [px]。</summary>
+    private const float StaminaBarWidth = 130f;
+
+    public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
+    {
+        var white = new Vector4(1f, 1f, 1f, 1f);
+        var list = new List<ScreenTextDraw>();
+        if (Rules is not null)
+        {
+            list.AddRange(TvHud.Text(this, screenSizePixels, RedLabel, BlueLabel)); // テレビ中継: 得点表と時計
+        }
+        else
+        {
+            list.Add(UiFont.Text($"{PlayerWins} - {CpuWins}", new Vector2(screenSizePixels.X * 0.5f, 20f), 32f, white, TextAnchor.Center));
+            AddCondition(list, RedLabel, Cpu, new Vector2(24f, 20f), TextAnchor.Left, new Vector4(1f, 0.45f, 0.4f, 1f));
+            AddCondition(list, BlueLabel, Player, new Vector2(screenSizePixels.X - 24f, 20f), TextAnchor.Right, new Vector4(0.5f, 0.65f, 1f, 1f));
+        }
+
+        if (LastHit is { } hit)
+        {
+            var who = hit.Attacker == Player ? RedLabel : BlueLabel;
+            var text = $"{who} {(hit.Hand == Hand.Left ? "L" : "R")} > {HitZones.Label(hit.Zone)}  {hit.Damage:0}  " +
+                $"{hit.ImpactMass:0.0}kg x {hit.Speed:0.0}m/s  BODY {Percent(hit.BodyShare)}";
+            list.Add(HudText(text, new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y - 56f), 32f, white, TextAnchor.Center));
+        }
+
+        list.AddRange(DownCountHud.Text(this, viewProjection, screenSizePixels, f => f == Player ? RedLabel : BlueLabel,
+            f => f == Player ? new Vector4(1f, 0.45f, 0.4f, 1f) : new Vector4(0.5f, 0.65f, 1f, 1f), HudFont));
+
+        if (Speed is { } speed)
+        {
+            list.Add(HudText($"{speed.Label}  [1] 0.5x  [2] 0.75x  [3] 1.0x", new Vector2(24f, screenSizePixels.Y - 24f), 16f,
+                new Vector4(0.85f, 0.85f, 0.85f, 0.8f), TextAnchor.Left));
+        }
+
+        if (Message.Length > 0)
+        {
+            list.Add(HudText(Message, new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y * 0.3f), 64f, white, TextAnchor.Center));
+        }
+
+        return list;
+    }
+
+    /// <summary>試合の HUD の字形: デスクトップの HUD は DotGothic16（<see cref="UiFont"/>、16 px の整数倍）、テレビ中継（<see cref="Rules"/> あり）は OS のフォントのまま。</summary>
+    private TextFont HudFont => Rules is null ? TextFont.Pixel : TextFont.System;
+
+    private ScreenTextDraw HudText(string text, Vector2 at, float pixelHeight, Vector4 color, TextAnchor anchor) =>
+        HudFont == TextFont.Pixel ? UiFont.Text(text, at, pixelHeight, color, anchor) : new ScreenTextDraw(text, at, pixelHeight, color, anchor);
+
+    private static void AddCondition(List<ScreenTextDraw> list, string name, Fighter opponent, Vector2 at, TextAnchor anchor, Vector4 color)
+    {
+        // 得点 = 相手に与えたダメージとクリーンヒット数（ダメージは動きに影響しない）。
+        var given = opponent.Condition;
+        string[] lines =
+        [
+            name,
+            string.Create(CultureInfo.InvariantCulture, $"DAMAGE {given.TotalDamage:0}"),
+            string.Create(CultureInfo.InvariantCulture, $"CLEAN HITS {given.CleanHitsTaken}"),
+        ];
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var y = i == 0 ? 0f : 18f + (i * 20f); // 名前 32 px、下の 2 行 16 px（UiFont の 2 倍・1 倍）。メーター（y = 102）の上に収まる
+            list.Add(UiFont.Text(lines[i], at + new Vector2(0f, y), i == 0 ? 32f : 16f, color, anchor));
+        }
+    }
+
+    private static string Percent(float value) => (value * 100f).ToString("0", CultureInfo.InvariantCulture) + "%";
+}

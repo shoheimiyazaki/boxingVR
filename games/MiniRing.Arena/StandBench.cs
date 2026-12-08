@@ -1,9 +1,9 @@
+using MiniRing.Body;
 using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
-using Aigis.Physics;
 using MiniRing.Diagnostics;
 using MiniRing.Locomotion;
 
