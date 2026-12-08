@@ -70,12 +70,28 @@ public sealed partial class Fighter
         }
 
         FoldedInertia(start, point, 0f); // 木の部位を _impactOrder に並べる
-        var others = 0.0;
+        var bodies = _spreadBodies;
+        bodies.Clear();
         foreach (var (part, _, _) in _impactOrder)
         {
-            if (part != body)
+            bodies.Add(part);
+        }
+
+        foreach (var arm in _arms)
+        {
+            // 前腕に付いた手の物（グローブ・握った武器）も腕と一緒に動く（置き去りにすると手との拘束が伸びて、武器が自分の体へ入る）。
+            if (!arm.Severed && arm.Held is { } held && bodies.Contains(arm.Forearm) && !bodies.Contains(held.Body))
             {
-                others += _world.GetMass(part);
+                bodies.Add(held.Body);
+            }
+        }
+
+        var others = 0.0;
+        foreach (var id in bodies)
+        {
+            if (id != body)
+            {
+                others += _world.GetMass(id);
             }
         }
 
@@ -85,14 +101,16 @@ public sealed partial class Fighter
         }
 
         var dv = rest / (float)others;
-        foreach (var (part, _, _) in _impactOrder)
+        foreach (var id in bodies)
         {
-            if (part != body)
+            if (id != body)
             {
-                _world.ApplyLinearImpulse(part, dv * _world.GetMass(part));
+                _world.ApplyLinearImpulse(id, dv * _world.GetMass(id));
             }
         }
     }
+
+    private readonly List<int> _spreadBodies = [];
 
     /// <summary>
     /// 頭が撃力 <paramref name="blow"/> を受けたときの、頭の回転の速さの変化 [rad/s]（ワールド）。拳の有効質量（<see cref="ArticulatedMass"/>）と同じ

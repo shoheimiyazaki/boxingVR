@@ -2179,6 +2179,11 @@ public sealed partial class BoxingGame
             return 0f;
         }
 
+        if (attacker.UsesArticulatedImpact)
+        {
+            return MathF.Max(0f, attacker.ArticulatedMass(kicker.Body.BodyId, before.Position, before.LinearVelocity / speed, speed) - _world.GetMass(kicker.Body.BodyId));
+        }
+
         var factor = BodyFactor(attacker, before.LinearVelocity, before.Position, attacker.HipPosition(side), attacker.Parts.Pelvis, PreStepBodyVelocity(OpponentOf(attacker)), before.LinearVelocity);
         var total = attacker.KickImpactMass(side, before.Position, before.LinearVelocity / speed, out _, factor);
         return MathF.Max(0f, total - _world.GetMass(kicker.Body.BodyId));
@@ -2236,6 +2241,12 @@ public sealed partial class BoxingGame
         if (speed <= 0f)
         {
             return false;
+        }
+
+        if (attacker.UsesArticulatedImpact)
+        {
+            return ArticulatedStrike(attacker, side, victim, part, hit, contactTwist, velocity, speed, kicker.Body.BodyId, attacker.KickingMass(side), _kickCooldown,
+                kick: true, kickerPart: attacker.KickPartOf(side, kicker.Body.BodyId));
         }
 
         var drive = BodyFactor(attacker, velocity, hit.Point, attacker.HipPosition(side), attacker.Parts.Pelvis, struck, hit.Direction);
@@ -2573,7 +2584,7 @@ public sealed partial class BoxingGame
         var bodyShare = striker > 1e-3f ? Math.Clamp((striker - ownMass) / striker, 0f, 1f) : 0f;
         var face = hit.A == part.Body ? hit.FaceB : hit.FaceA;
         ApplyHit(new HitEvent(attacker, hand, victim, zone, hit.Point, speed, impactMass, bodyShare, damage, face, Kick: kick, KickerPart: kickerPart, Elbow: elbow),
-            part.Body.BodyId, velocity, carve: false, alsoTwist: contactTwist, carryBody: false);
+            part.Body.BodyId, velocity, carve: kick, alsoTwist: contactTwist, carryBody: false); // 蹴りは今までどおり運動エネルギーで掘る近道（DEBT）。拳・肘は接触が壊した分だけ
         return true;
     }
 
