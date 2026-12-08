@@ -25,7 +25,7 @@ public sealed class LeadKickProbe
             {
                 var v = style.Validated();
                 var opponent = BotCatalog.Style("boxer").Validated();
-                var corners = new BoxingCorners(opponent.Name, s => BotCatalog.Bot(opponent, s), s => BotCatalog.Bot(v, s), PlayerName: v.Name);
+                var corners = new BoxingCorners(opponent.Name, s => BotCatalog.Bot(opponent, s), s => BotCatalog.Bot(v, s), PlayerName: v.Name, CpuStyleJson: opponent.ToJson()).StartingAtCorners(); // 動画と同じ始め方
                 using var game = new BoxingGame(null, seed, corners);
                 for (var i = 0; i < 60 * 40; i++)
                 {
