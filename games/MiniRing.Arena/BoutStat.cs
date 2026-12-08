@@ -71,7 +71,7 @@ internal static partial class BoutStat
 
     private static readonly AssistTally AssistStats = new();
 
-    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw, BehavRec? Behav = null)
+    private sealed record Row(string Body, string Pair, int Seed, Side Red, Side Blue, IReadOnlyList<string> FallNotes, IReadOnlyList<FallDiag> Diags, IReadOnlyList<object> StepsRaw, BehavRec? Behav = null, IReadOnlyList<HitLogEvent>? Bones = null)
     {
         public IEnumerable<StepRec> Steps => StepsRaw.Cast<StepRec>();
     }
@@ -95,7 +95,7 @@ internal static partial class BoutStat
         "monolith" => new Body("monolith", FighterTuning.LocomotionStand),
         "standard" => new Body("standard", FighterTuning.HybridPunch),
         // 試合の既定の体（BoxingGame が tuning 無しで使う FighterTuning.Default: ホバーで立つ）。対の道を既定にできるかの比べの基準。
-        "default" => new Body("default", FighterTuning.Default),
+        "default" => set.Count == 0 ? new Body("default", FighterTuning.Default) : new Body($"default[{string.Join(',', set)}]", TuningOverride.Parse(string.Join(',', set))!), // --set は FighterTuning の値（HipJointHz=0 など）
         _ => throw new ArgumentException($"--bodies は pair・pairstay・monolith・standard・default のどれか（{name}）。"),
     };
 
@@ -154,6 +154,7 @@ internal static partial class BoutStat
         using var ledgerRed = _diagDir is null ? null : new BalanceLedger(game, g => g.Player);
         using var ledgerBlue = _diagDir is null ? null : new BalanceLedger(game, g => g.Cpu);
         var ledgers = ledgerRed is null ? null : new[] { ledgerRed, ledgerBlue! };
+        var hitLog = new HitLog(game); // 読むだけ: 骨折・断裂・前腕への接触を部位ごとに数える（方向の確認用）
         var steps = (int)MathF.Round(seconds / Dt);
         var cmdLines = new[] { new List<string>(), new List<string>() };
         var behavRec = _behav ? new BehavRec() : null;
@@ -164,6 +165,7 @@ internal static partial class BoutStat
         {
             var t = (i + 1) * Dt;
             game.Step(default, Dt);
+            hitLog.Record(t);
             var fighters = new[] { game.Player, game.Cpu };
             if (body.Tuning.Locomotion is { AssistSoleMargin: > 0f })
             {
@@ -299,7 +301,8 @@ internal static partial class BoutStat
 
         Side Make(string name, Acc a, BoxerBot? bot) => new(name, a.Unprovoked, a.Falls, a.Hits, a.Head, a.Torso,
             bot is null ? 0 : bot.Stats.Techniques.Values.Sum(c => c.Thrown), a.Distance, a.MinPelvis);
-        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })], behavRec);
+        return new Row(body.Name, $"{red}:{blue}", seed, Make(red, acc[0], redBot), Make(blue, acc[1], blueBot), notes, diags, [.. trackers.SelectMany(tr => tr.Done).Select(x => { x.Fell = fallTimes[x.Who].Any(ft => ft >= x.TSwing && ft <= x.TSwing + 1.2f); return (object)x; })], behavRec,
+            [.. hitLog.Events.Where(e => e.Kind is HitLogKind.Bone or HitLogKind.Sever || e.Kind == HitLogKind.Cut && e.Part == "Forearm" && !float.IsNaN(e.BentRatio) || e.Kind == HitLogKind.Hit && e.Zone == nameof(HitZone.Guard))]);
     }
 
     private static string Stack(Fighter f)
@@ -344,6 +347,26 @@ internal static partial class BoutStat
         public bool WasDown;
     }
 
+    /// <summary>骨折（曲がった・折れた）・断裂を、被害者の部位ごとに数え、前腕への接触の曲がり（受けた曲げ ÷ 持ちこたえる曲げ）と、ガードに当たった打撃の数・エネルギーを出す。</summary>
+    private static void AppendBones(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine();
+        sb.AppendLine("### 骨・部位（被害者の部位ごと）");
+        sb.AppendLine();
+        sb.AppendLine("| 体 | 組 | 骨が曲がった・折れた（部位×数） | 部位が離れた（部位×数） | 前腕の接触 数 | うち曲がり>0 | 曲がり 平均 | 曲がり p90 | 曲がり 最大 | ガードに当たった打撃 数 | 同 エネルギー平均 [J] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var ev = g.SelectMany(r => r.Bones ?? []).ToList();
+            string Count(HitLogKind k) => string.Join(" ", ev.Where(e => e.Kind == k).GroupBy(e => e.Part.Length > 0 ? e.Part : "?").OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}×{x.Count()}"));
+            var forearm = ev.Where(e => e.Kind == HitLogKind.Cut).ToList();
+            var bends = forearm.Where(e => e.BentRatio > 0f).Select(e => e.BentRatio).OrderBy(x => x).ToList();
+            var guard = ev.Where(e => e.Kind == HitLogKind.Hit).ToList();
+            sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {Count(HitLogKind.Bone)} | {Count(HitLogKind.Sever)} | {forearm.Count} | {bends.Count} | {(bends.Count == 0 ? 0 : bends.Average()):0.00} | {(bends.Count == 0 ? 0 : bends[(int)(0.9 * (bends.Count - 1))]):0.00} | {(bends.Count == 0 ? 0 : bends[^1]):0.00} | {guard.Count} | {(guard.Count == 0 ? 0 : guard.Average(e => e.Energy)):0.0} |");
+        }
+    }
+
     private static string Format(IReadOnlyList<Row> rows, float seconds)
     {
         var sb = new StringBuilder();
@@ -368,6 +391,7 @@ internal static partial class BoutStat
             sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {g.Count()} | {sides.Sum(s => s.Unprovoked)} | {sides.Sum(s => s.Falls)} | {sides.Sum(s => s.HeadTaken)} | {sides.Sum(s => s.TorsoTaken)} | {sides.Sum(s => s.HitsTaken)} | {sides.Sum(s => s.Thrown)} | {sides.Average(s => s.Distance):0.00} | {sides.Min(s => s.MinPelvis):0.00} |");
         }
 
+        AppendBones(sb, rows);
         AppendDiags(sb, rows);
         AppendBehav(sb, rows);
         sb.AppendLine();
