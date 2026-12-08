@@ -174,7 +174,7 @@ public sealed class ArchitectureRulesTests
     {
         ["Self"] = "Own", ["ArmReach"] = "Own", ["SelfHead"] = "Own", ["SelfFaintness"] = "Own", ["SelfArmed"] = "Own", ["SelfWeapon"] = "Own",
         ["SelfStamina"] = "Own", ["SelfVision"] = "Own", ["SelfBuild"] = "Own", ["SelfLegLeft"] = "Own", ["SelfLegRight"] = "Own", ["SelfInjury"] = "Own",
-        ["SelfSupplies"] = "Own", ["Grapple"] = "Own", ["SelfDowned"] = "Own", ["SelfLegOxygenLeft"] = "Own", ["SelfLegOxygenRight"] = "Own",
+        ["SelfSupplies"] = "Own", ["Grapple"] = "SeenTrue", ["SelfDowned"] = "Own", ["SelfLegOxygenLeft"] = "Own", ["SelfLegOxygenRight"] = "Own",
         ["SelfBody"] = "Own", ["SelfChin"] = "Own", ["SelfBladeArmLeft"] = "Own", ["SelfBladeArmRight"] = "Own", ["SelfBladeGripLeft"] = "Own", ["SelfBladeGripRight"] = "Own",
         ["OpponentHead"] = "SeenDelayed", ["OpponentChest"] = "SeenDelayed", ["OpponentLeft"] = "SeenDelayed", ["OpponentRight"] = "SeenDelayed",
         ["OpponentVelocity"] = "SeenDelayed", ["OpponentBody"] = "SeenDelayed", ["OpponentBlade"] = "SeenDelayed",
@@ -189,8 +189,19 @@ public sealed class ArchitectureRulesTests
         var fields = typeof(FighterSense).GetConstructors().OrderByDescending(c => c.GetParameters().Length).First().GetParameters().Select(p => p.Name!).ToList();
         var unclassified = fields.Where(f => !SenseFields.ContainsKey(f)).ToList();
         var gone = SenseFields.Keys.Except(fields).ToList();
-        Assert.IsEmpty(unclassified, "FighterSense に分類の無い欄（ArchitectureRulesTests.SenseFields に Own / Seen / SeenDelayed / Match を書く）: " + string.Join(", ", unclassified));
+        Assert.IsEmpty(unclassified, "FighterSense に分類の無い欄（ArchitectureRulesTests.SenseFields に Own / Seen / SeenDelayed / SeenTrue / Match を書く）: " + string.Join(", ", unclassified));
         Assert.IsEmpty(gone, "SenseFields に無くなった欄が残っている: " + string.Join(", ", gone));
+    }
+
+    /// <summary>
+    /// 感覚の出口 <see cref="FighterSense"/> を組み立てるのは <c>BoxingGame.Sense</c> の 1 か所（と、VR の人形の動きの合成が自分用に作る見え方の写し）だけ。
+    /// 組み立ての所が増えると、目の状態を通らない道（V7）が増える。
+    /// </summary>
+    [TestMethod]
+    public void FighterSense_IsBuiltInOnePlace()
+    {
+        var found = FilesMatching(["games"], new Regex(@"new FighterSense\("));
+        AssertKnown(found, ["games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs"].ToHashSet(), "FighterSense の組み立て");
     }
 
     private static HashSet<string> FilesMatching(string[] dirs, Regex pattern)
