@@ -25,6 +25,7 @@
 | P6 | 層の口（V7・V5・V10） | (a) 感覚の出口（L3c）: 相手の位置・手・刃の位置を目の残りに応じて遅らせ・ぶらす（ユーザーの決定 B。傷み・体格・死角は真の値のまま、種付き）、(b) 団体の再生を L3a の生理の値として渡す口に（L6 は値を渡すだけ）、(c) `Fighter.cs`・`BoxingGame.cs` を層ごとのファイル・クラスへ分ける（振る舞い不変の移動から） | `ArchitectureRulesTests` に L5 が真の値を読まない・L6 が体へ書かない検査が足され、既知の一覧が空。`BoxerBot.LogicVersion` +1（感覚が変わる） | (a) 判断 +1、(b)(c) 不変 |
 | P7 | 相似の倍率を消す（V6、DEBT 9） | `BoxerAnatomy.Doll` の倍率を外し、実物の材料の値で試験片と試合が成り立つかを測る | 試験片が実物の範囲、試合の壊れ方が崩れない（崩れたら記録して戻す） | 材料の版 +1 |
 | P8 | 握る手の質量の測り直し（P7 の後） | `GripHand.MassPerCell` を実物へ（素手の拳と同じ質量）。武器の型と教育を測り直す | 握る手と素手の拳が同じ質量。落ちた試験は 1 件ずつ期待値を判断 | 体の版 +1 |
+| P9 | 技の先の速さを実物へ寄せてから、蹴り・武器を有効質量の道へ移す（P7 の後、今は進めない） | 遅さの根（経路の目標の速さか、肩・肘・股のサーボの速さか）の切り分けから。そのあと蹴り（`33d967d8`）・握った武器（`573585f7`）を有効質量の道へ移し、`BluntCarve` の目盛りを測り直す | 蹴りの足首・武器の先が実物の範囲（回し蹴り 7.9〜11.7 m/s、竹刀 17〜25 m/s）。移したあと倒れ・欠けが ±20 % 内 | 体の版 +1 |
 
 **入れない物**: 計画の旧い順 6（支えの関節トルク化）・7（N 本の足運び）・9（倒れる・起き上がる）。足運び（`Footwork`・`Fighter.Quadruped.cs`）・立つ制御（`StandController` ほか `Locomotion/`）・`SupportPairFight` 系の設定は触らない（壊さないことだけ確かめる）。
 
@@ -228,3 +229,4 @@ P0・P1 が済んだら 1 回報告する（V3 が空になった区切り）。
 共有の private（`_stayDown`・`_counted`・`_onFloorTime`・`_rise`・`_legsGaveOut` は L3a・L3b・L6 の 3 方向、`_servoScale` は L3a の係数を L3b が使う）が分けにくさの中心。`_twist*`・`_hover*`・`_footwork`・`_cord`・`_stir*` は 1 層に閉じていて動かしやすい。
 **分け方の案**（partial の移動だけで、ビット同一を `perf` のチェックサムで確かめる。順番に小さく）: (1) `Fighter.L3b.*.cs`（脚・足運び 約 750、腕・グリップ 約 690）と `Fighter.L2.*.cs`（骨・肉の連結 約 1000）を、フィールドごと移す（1 コミット 1 塊）。(2) `BoxingGame` の viewer（約 470）を `BoxingGame.View.cs` へ、`StartRound` を「世界を作る」（L2）と「規則の初期化」（L6）に割る。(3) 混ざった `ApplyControl` を層ごとの小さな更新へ割り、呼ぶ順を固定の表にする。(4) `_stayDown` 系の共有状態は、持ち主（L3a）を決めて L3b・L6 には読み取りの口だけを出す（意味が変わるので別の指示で）。
 **判断が要る所（ここで止まる）**: (a) V7 の出口の統一で、健康な目の相手の値にぶれ・遅れを入れるかどうか（既定の見え方が変わる。入れるなら `BotExecutionBaselineTests` と勝率の比べ直しが要る）。入れず、掴みの分類だけ直す案もある。(b) V10 の (1)〜(2) は挙動を変えないので進めてよいか、(3)〜(4) は版を上げるか。(c) `_fx` の確認は先にやる。
+**P6(c) `_fx` の確認（結果: 物理・判断に入っていない）**: `_fx`（`new Random(seed ^ 0x5eed)`）は `Jitter()` だけが引く。`Jitter` の渡り先を全部 grep で追った: `SpawnDebris`/`SpawnChunks`/`Blood`/`MetalSparks`（`_debris.Spawn` = `VoxelDebris`、見た目と音の着地の通知だけ）・`ImpactEffects`・`BoxerBody.Impact`/`VoxelBody.ImpactSpending` の引数 `jitter`（出るのは `VoxelChip`/`VoxelChunk` の速さ・向きだけで、削るセルの選びには使われない）。欠片の速さを読む所は `SpawnDebris`/`SpawnChunks` だけ（`chip.Velocity`・`chunk.Velocity` の読み取りは BoxingGame の 1244・1334 行のみ）。`Jitter` は ApplyHit の経路で毎回同じ回数引かれ（描画の有無に依らない）、`StateChecksum` にも入らない。
