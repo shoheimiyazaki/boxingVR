@@ -35,6 +35,8 @@
           [--resume state.json] [--out docs/arena/cma_<名前>.md] [--json docs/arena/cma/<名前>.json] [--confirm-n N] [--match-n N] [--match-seconds S] [--parallel P]
                                                                                   CMA-ES でドリルの点を上げる（拳 1 技・守り 1 技。最後に使わなかった種で比べ直し、試合でも確かめる）
   attacklab [--combos 1,2,1-2] [--telegraphs 0,0.1,0.2] [--ranges 0.9,1.05,1.2] [--bouts N] [--seconds S] [--log f.md]
+  combolab [--combos 1-2,1-2-3] [--style champion] [--variants "off=0/0/0;drive=0/0/0.5;style"] [--telegraph 0] [--range 1.05] [--bouts N] [--seconds S] [--seed N] [--out f.md]（体の重さを乗せる順: 変種 = 名前=BodyLead/Hikite/PunchDrive、拳ごとに後ろ足・腰・胸・拳の速さの山の時刻と当たりの運動量・エネルギー）
+  rhythmhits [--style champion] [--variants "off=0/0/0;side=0.15/0/0.03"] [--opponents champion,swarmer,...] [--bouts 8] [--seconds 60] [--seed 1] [--parallel N] [--out f.md]（構えのリズム: 組 = 名前=横/前後/沈み[/速さ[/遅れ]]、同じ相手・種で、相手の拳が頭へきれいに当たった割合・外れ・勝ちと頭の揺れ）
   punchlab [--aim chin|center] [--paths standard,instant,instantthrough] [--defenders still,guard] [--ranges reach,far] [--reach 1.05] [--far 1.3] [--seeds 1,2,3] [--telegraph 0.08] [--nocap true] [--log f.md] [--video out.mp4 --slow 8] [--study beyond --depths 0.05,0.1,0.2,0.4]（--study beyond: 伸びきりであごの間合いで、頭の向こう側へ目標を置く・指令の目標を縮める前の体（62 まで）と比べる。動画は決まった場面の並び。--paths・--nocap は動画では使わない）
   fistmatch [--pairs champion:swarmer,counter:slugger] [--seeds 4-7,8-15] [--seconds 60] [--parallel 2] --out f.jsonl / fistmatch --compare before.jsonl,after.jsonl [--labels 62,63] [--seeds 4-7,8-15] [--confirm 8-15] [--log f.md]（拳の打ち合いの物差し: 当たった瞬間の拳・打ち出しの最高速・エネルギー・光・あざ・倒れ。--confirm は docs/arena/confirm.jsonl に残す）
                                                                                   攻撃のドリル: 単発・連打 × 溜めの長さで、拳の速さ・体重の乗り・威力
@@ -46,7 +48,7 @@
                                                                                   蹴りの間合いのドリル: 間合いを刻んで蹴り、当たり・すねの当たった点・渡したエネルギーの表（採る間合いは使っていない種で比べ直す）
   stick [--swing] [--planes vertical,kesa,...] [--samples 2000] [--polish 8] [--iterations 3000] [--seed 1] [--weights speed:3,smooth:1,plane:1,edge:1,dir:1,whole:0.5] [--character jin] [--limits grip|loose] [--bvh dir] [--bvh-scale 2.82] [--video docs/video] [--log f.md]
                                                                                   棒人形の道具（docs/STICK_MOTION.md）: --swing は片手剣の振りを断面ごとにモンテカルロで探して動画にする（§11）。--forms ID・--kicks・--design は型・蹴りの見立て。--bvh dir で棒人形の動きを Blender のボーン（BVH）に書き出す（--swing・--forms。長さは既定で人の大きさ = 人形の 1/0.355 倍）
-  counterlab [--book f.json] [--defense a,b|evasions] [--bouts N] [--ranges 1.15,1.3] [--log f.md] [--out book.json]
+  counterlab [--book f.json | --style champion] [--candidates 2,3,3b,6] [--defense a,b|evasions] [--bouts N] [--ranges 1.15,1.3] [--log f.md] [--out book.json]
                                                                                   回避からのカウンターの研究（型 × 打ち始めの総当たり）
   basics [--punch 2] [--slot Duck] [--style swarmer] [--guards 0.6,1.0,1.5] [--guard H] [--gens G] [--pop P] [--log f.md] [--out f.json]
                                                                                   回避の基本動作の最適化（1 つの型だけを打たせて、外す形を磨く）

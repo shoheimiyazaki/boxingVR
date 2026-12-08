@@ -54,7 +54,7 @@ public sealed record IntentTuning
     /// ステップを押した瞬間から、脚のバネを放つ指令を出し続ける長さ [s]。体はバネを時定数 <see cref="FootworkTuning.StepPushTime"/> で放つので、
     /// その 2 倍ほどあれば貯めた分はほぼ出きる。長く押しても 1 回のステップ（押し直せば次）。
     /// </summary>
-    public float StepPulseSeconds { get; init; } = 0.1343f;
+    public float StepPulseSeconds { get; init; } = TechniqueExecution.LungePulseSeconds;
 
     internal IntentTuning Validated()
     {
@@ -100,6 +100,7 @@ public sealed class IntentControl : IFighterControl
     private Hand _lastHand;
     private float _held;
     private float _clock;
+    private float _rhythmPhase; // 構えのリズムの位相 [rad]（ボットと同じ BotStyle.RhythmHz の経路）
     private float _defenseClock;
     private float _counterUntil = float.NegativeInfinity;
     private float _defenseSide = 1f;
@@ -163,6 +164,7 @@ public sealed class IntentControl : IFighterControl
         }
 
         _clock += dt;
+        _rhythmPhase = TechniqueExecution.RhythmAdvance(_rhythmPhase, _style.RhythmHz, 1f, dt);
         var reach = sense.ArmReach;
         var self = sense.Self;
         var headLocal = sense.SelfHead == default ? new Vector3(0f, 0.3f * reach, 0f) : self.WorldToLocal(sense.SelfHead);
@@ -237,10 +239,12 @@ public sealed class IntentControl : IFighterControl
 
         UpdateCharge(dt);
         UpdateQueue(sense, dt);
+        step = _clock <= _stepUntil ? _stepDirection : Vector3.Zero; // 打ち始め・回避の始めの飛び込み（LungeIfOutOfRange）をこの歩から
 
         var left = Guard(Hand.Left, reach, headLocal, sense.SelfFaintness);
         var right = Guard(Hand.Right, reach, headLocal, sense.SelfFaintness);
-        var head = Vector3.Zero;
+        // 構えのリズム（ボットと同じ経路。守りの間は守りの頭の経路が置き換える）。
+        var head = TechniqueExecution.RhythmHead(_rhythmPhase, _style.RhythmSide, _style.RhythmFrontBack, _style.RhythmBob, _style.RhythmLag, reach);
         foreach (var hand in new[] { Hand.Left, Hand.Right })
         {
             var action = Action(hand);
@@ -249,7 +253,7 @@ public sealed class IntentControl : IFighterControl
                 continue;
             }
 
-            var target = TechniqueExecution.Punch(action, hand, _style.Lead, hand == Hand.Left ? left : right,
+            var target = TechniqueExecution.Punch(TechniqueExecution.BodyFirst(action, TechniqueExecution.BodyLead(action, _style.BodyLead)), hand, _style.Lead, hand == Hand.Left ? left : right,
                 self.WorldToLocal(action.AimWorld), reach);
             if (hand == Hand.Left)
             {
@@ -262,6 +266,26 @@ public sealed class IntentControl : IFighterControl
 
             head += TechniqueExecution.HeadShift(action, _style.Lead, reach);
             move += facing.Forward * (action.Spec.StepIn * TechniqueExecution.Envelope(action));
+        }
+
+        // 引き手（ボットと同じ: BotStyle.Hikite）。出していない手をあごを守る構えへ。
+        foreach (var hand in new[] { Hand.Left, Hand.Right })
+        {
+            var other = hand == Hand.Left ? Hand.Right : Hand.Left;
+            var share = _style.Hikite * TechniqueExecution.HikiteShare(Action(hand), _style.BodyLead);
+            if (share > 0f && !Action(other).Active)
+            {
+                var chin = TechniqueExecution.ChinGuard(other, _style.Lead, reach, headLocal, _style.GuardHeight, _style.GuardWidth, _style.GuardReach, sense.SelfFaintness,
+                    _style.TiredGuardDrop * TechniqueExecution.Tiredness(_stamina));
+                if (other == Hand.Left)
+                {
+                    left = TechniqueExecution.Hikite(left, chin, share);
+                }
+                else
+                {
+                    right = TechniqueExecution.Hikite(right, chin, share);
+                }
+            }
         }
 
         var coil = 0f;
@@ -291,11 +315,11 @@ public sealed class IntentControl : IFighterControl
         _previous = Input;
         var guardingBody = CurrentDefense != Defense.None && _kind == PunchKind.Body;
         return new FighterCommand(move, face,
-            new(left, false, TechniqueExecution.Spring(_left), Tuck: TechniqueExecution.Tuck(_left, _style.ElbowTuck, guardingBody)),
-            new(right, false, TechniqueExecution.Spring(_right), Tuck: TechniqueExecution.Tuck(_right, _style.ElbowTuck, guardingBody)), head,
+            new(left, false, TechniqueExecution.Spring(TechniqueExecution.BodyFirst(_left, TechniqueExecution.BodyLead(_left, _style.BodyLead))), Tuck: TechniqueExecution.Tuck(_left, _style.ElbowTuck, guardingBody)),
+            new(right, false, TechniqueExecution.Spring(TechniqueExecution.BodyFirst(_right, TechniqueExecution.BodyLead(_right, _style.BodyLead))), Tuck: TechniqueExecution.Tuck(_right, _style.ElbowTuck, guardingBody)), head,
             TechniqueExecution.Twist(_left, Hand.Left) + TechniqueExecution.Twist(_right, Hand.Right) + (CoilHand() is { } hand0 ? CoilTwist(hand0) * coil : 0f),
-            Step: step + TechniqueExecution.GroundDrive(_left, face, 0f, TechniqueExecution.PunchGroundDrive)
-                + TechniqueExecution.GroundDrive(_right, face, 0f, TechniqueExecution.PunchGroundDrive));
+            Step: step + TechniqueExecution.GroundDrive(_left, face, 0f, TechniqueExecution.PunchGroundDrive, _style.PunchDrive)
+                + TechniqueExecution.GroundDrive(_right, face, 0f, TechniqueExecution.PunchGroundDrive, _style.PunchDrive));
     }
 
     private Vector3 Guard(Hand hand, float reach, Vector3 head, float faintness)
@@ -435,7 +459,36 @@ public sealed class IntentControl : IFighterControl
         CurrentTechnique = request.Technique;
         _started.Add(request.Technique);
         AttacksStarted++;
+        LungeIfOutOfRange(sense, _style.LungeRange > 0f);
     }
+
+    /// <summary>
+    /// 飛び込み（ボットと同じ <see cref="BotStyle.LungeRange"/>）: 打ち始め・前へ外す回避の始めに、相手が拳の届く間合い（<see cref="BotStyle.AttackRange"/>）の外で、
+    /// そこから腕の長さ × <see cref="BotStyle.LungeRange"/> の内にいれば、相手へ向けてステップを出す（自分でステップを押しているときは足さない）。
+    /// </summary>
+    private void LungeIfOutOfRange(in FighterSense sense, bool wanted)
+    {
+        if (!wanted || _clock <= _stepUntil)
+        {
+            return;
+        }
+
+        var reach = sense.ArmReach;
+        var distance = ReachGap.ToOpponent(sense);
+        var inside = _style.AttackRange * 1.15f * reach;
+        var toward = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
+        if (distance <= inside || distance > inside + (_style.LungeRange * reach) || toward.LengthSquared() < 1e-6f)
+        {
+            return;
+        }
+
+        _stepDirection = Vector3.Normalize(toward) * TechniqueExecution.LungeShare(distance, inside, _style.LungeRange * reach); // 外へ出ている分だけ放つ
+        _stepUntil = _clock + _tuning.StepPulseSeconds;
+        Lunges++;
+    }
+
+    /// <summary>飛び込んだ回数（<see cref="LungeIfOutOfRange"/>）。</summary>
+    public int Lunges { get; private set; }
 
     /// <summary>連打の末尾が、名前のある型（<see cref="Combo.All"/>）のどれと一致するか（最も長いもの）。</summary>
     private string? NameOfChain()
@@ -540,6 +593,7 @@ public sealed class IntentControl : IFighterControl
             CurrentDefense = DefenseBook.Evasions.Where(d => d is Defense.Slip or Defense.Duck or Defense.Weave)
                 .OrderByDescending(d => _style.Defenses.Of(d).Against(_kind))
                 .ThenBy(d => _kind == PunchKind.Hook && d == Defense.Weave ? 0 : 1).First();
+            LungeIfOutOfRange(sense, _style.LungeRange > 0f && _style.LungeCounter > 0f); // 前＋回避: 外の相手へは、外しながら飛び込む
         }
 
         _lastDefense = CurrentDefense;

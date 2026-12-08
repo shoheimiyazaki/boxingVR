@@ -10,6 +10,7 @@
   "ElbowTuck": 0.7,
   "KickRate": 0.4, "KickDuration": 1.343, "KickRangeFit": 1.0,
   "KickWeights": { "Front": 0.6, "Low": 1.5, "Middle": 1.5, "Knee": 2, "Roundhouse": 3, "RoundhouseHigh": 1 },
+  "LeadKickWeights": { "Front": 1.5, "RoundhouseLow": 1.5, "Knee": 1 },
   "ElbowRate": 0.55, "ElbowRangeFit": 0.8,
   "ElbowWeights": { "Horizontal": 3, "Upward": 1.5, "Downward": 1 },
   "GroundStomp": 0.4, "GroundCut": 0.5, "GroundLoad": 0.05035

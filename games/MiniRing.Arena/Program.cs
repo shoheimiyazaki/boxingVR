@@ -85,6 +85,8 @@ try
         "drill" => Drill(Options.Parse(argv[1..], "book", "bouts", "seconds", "seed", "out")),
         "drilltune" => DrillTune(Options.Parse(argv[1..], "defense", "book", "gens", "pop", "bouts", "seconds", "seed", "log", "out", "ranges", "counters", "combos")),
         "finishlab" => FinishLabCommand(Options.Parse(argv[1..], "attackers", "victims", "levels", "bouts", "seconds", "set", "log", "aim", "victim-set")),
+        "combolab" => ComboLabCommand(Options.Parse(argv[1..], "combos", "style", "variants", "telegraph", "range", "bouts", "seconds", "seed", "log", "out")),
+        "rhythmhits" => RhythmLabCommand(Options.Parse(argv[1..], "style", "variants", "opponents", "bouts", "seconds", "seed", "parallel", "out")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),
         "fistmatch" => FistMatchCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "referee", "parallel", "out", "compare", "labels", "log", "confirm")),
         "hipcompare" => HipCompare.Run(argv.Length > 1 ? argv[1] : "build", argv.Length > 2 ? argv[2] : "media_tmp/hipcompare", argv.Length > 3 ? argv[3] : "1.05"),
@@ -97,7 +99,7 @@ try
         "clawlab" => ClawLabCommand(Options.Parse(argv[1..], "natural", "cards")),
         "galva-motion" => GalvaAnimation.Command(Options.Parse(argv[1..], "only", "out", "fps", "bones", "render")),
         "huntlab" => HuntLab.Command(Options.Parse(argv[1..], "hunter", "victims", "victim", "seeds", "seed", "seconds", "set", "parallel", "log", "tune", "knobs", "gens", "lambda", "sigma", "confirm", "video", "trace", "goal", "contacts", "track", "camera", "strokes")),
-        "kicklab" => KickLabCommand(Options.Parse(argv[1..], "body", "kick", "distances", "seeds", "confirm-seeds", "shin", "overshoot", "side", "log")),
+        "kicklab" => KickLabCommand(Options.Parse(argv[1..], "body", "kick", "distances", "seeds", "confirm-seeds", "shin", "overshoot", "side", "log", "out")),
         "kickvideo" => KickVideoCommand(Options.Parse(argv[1..], "body", "kick", "distances", "side", "slow", "width", "height", "fps", "out")),
         "kickmocap" => KickMocapCommand(Options.Parse(argv[1..], "dir", "export", "log", "video", "doll", "durations", "distances", "export-mid", "body")),
         "kickshin" => KickShinCommand(Options.Parse(argv[1..], "body", "kick", "standoff", "seconds", "diag", "log", "heights", "practice", "gens", "lambda", "parallel", "json", "seed", "video", "victim", "dir", "compare")),
@@ -107,7 +109,7 @@ try
         "swaylab" => SwayLabCommand(Options.Parse(argv[1..], "hz", "ki", "cycles", "push", "bouts", "seconds", "seed", "log")),
         "balancelab" => BalanceLabCommand(Options.Parse(argv[1..], "only", "seed", "log")),
         "throwlab" => ThrowLabCommand(Options.Parse(argv[1..], "only", "victims", "bouts", "seconds", "seed", "log", "trace", "video", "speed", "width", "height")),
-        "counterlab" => CounterLabCommand(Options.Parse(argv[1..], "book", "defense", "bouts", "seconds", "seed", "ranges", "log", "out", "combos")),
+        "counterlab" => CounterLabCommand(Options.Parse(argv[1..], "book", "style", "candidates", "defense", "bouts", "seconds", "seed", "ranges", "log", "out", "combos")),
         "basics" => Basics(Options.Parse(argv[1..], "punch", "slot", "style", "guards", "widths", "reaches", "guard", "cue", "cues", "move", "telegraph", "predict", "gens", "pop", "bouts", "seconds", "seed", "ranges", "log", "out")),
         "formlab" => FormLabCommand(Options.Parse(argv[1..], "punch", "slot", "style", "move", "set", "cue", "bouts", "seconds", "seed", "log")),
         "aimlab" => AimLabCommand(Options.Parse(argv[1..], "library", "library-out", "tuning-out", "out", "quick", "maxshift", "forms", "only")),
@@ -1208,7 +1210,7 @@ static int StickCommand(Options o)
 // 蹴りの間合いのドリル: テコンドー家の体が、立つだけの相手へ間合いを刻んで回し蹴りを蹴り、当たり・すねの当たった点・渡したエネルギーを表にする（docs/TAEKWONDO.md）。
 static int KickLabCommand(Options o)
 {
-    var logPath = o.Get("log");
+    var logPath = o.Get("log") ?? o.Get("out"); // --out は --log と同じ（tools/remote-arena.sh が --out を付ける）
     void Log(string line)
     {
         Console.WriteLine(line);
@@ -1459,9 +1461,61 @@ static int AttackLabCommand(Options o)
     return 0;
 }
 
+static int ComboLabCommand(Options o)
+{
+    // 体の動かし方の組: 名前=BodyLead/Hikite/PunchDrive（例 off=0/0/0;on=0.04/1/0.5）。既定は今まで（off）と教科書の値（style）。
+    var style = LoadStyle(o.Get("style") ?? "champion");
+    var variants = (o.Get("variants") ?? "off=0/0/0;style").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(v =>
+    {
+        if (v == "style")
+        {
+            return new ComboLab.Variant(style.Name, style.BodyLead, style.Hikite, style.PunchDrive);
+        }
+
+        var parts = v.Split('=');
+        var values = parts[1].Split('/').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        return new ComboLab.Variant(parts[0], values[0], values[1], values[2]);
+    }).ToList();
+    var logPath = o.Get("out") ?? o.Get("log");
+    void Log(string line)
+    {
+        Console.WriteLine(line);
+        if (logPath is not null)
+        {
+            File.AppendAllText(logPath, line + "\n");
+        }
+    }
+
+    new ComboLab(o.Int("bouts", 3, min: 1), o.Float("seconds", 20f, min: 1f), o.Int("seed", 1), Log, o.Float("telegraph", 0f, min: 0f), o.Float("range", 1.05f, min: 0.5f), style)
+        .Run(o.List("combos", ["1-2", "1-2-3", "2-3-2", "1-2-5", "3-2-3"]), variants);
+    return 0;
+}
+
+static int RhythmLabCommand(Options o)
+{
+    // 構えのリズムの組: 名前=横/前後/沈み[/速さ[/遅れ]]（腕の長さ・往復/s・周期）。style は教科書の値のまま。
+    var style = LoadStyle(o.Get("style") ?? "champion");
+    var variants = (o.Get("variants") ?? "off=0/0/0;side=0.15/0/0.03").Split(';', StringSplitOptions.RemoveEmptyEntries)
+        .Select(v => v == "style" ? RhythmLab.Variant.Of(style) : RhythmLab.Variant.Parse(v)).ToList();
+    var logPath = o.Get("out");
+    void Log(string line)
+    {
+        Console.WriteLine(line);
+        if (logPath is not null)
+        {
+            File.AppendAllText(logPath, line + "\n");
+        }
+    }
+
+    new RhythmLab(o.Int("bouts", 8, min: 1), o.Float("seconds", 60f, min: 1f), o.Int("seed", 1), Log, o.Get("parallel") is null ? null : o.Int("parallel", 4, min: 1))
+        .Run(style, variants, o.List("opponents", ["champion", "swarmer", "slugger", "boxer", "outboxer", "counter"]));
+    return 0;
+}
+
 static int CounterLabCommand(Options o)
 {
-    var book = LoadBook(o.Get("book"));
+    // 守りの本: --style（教科書のスタイルの本。例 champion）か --book（本の JSON）。
+    var book = o.Get("style") is { } styleName ? LoadStyle(styleName).Validated().Defenses : LoadBook(o.Get("book"));
     var evasions = o.Get("defense") is { } list && list != "evasions"
         ? list.Split(',').Select(n => Enum.Parse<Defense>(n, ignoreCase: true)).ToList()
         : DefenseBook.Evasions.ToList();
@@ -1481,7 +1535,14 @@ static int CounterLabCommand(Options o)
         }
     }
 
-    var lab = new CounterLab(o.Int("bouts", 6, min: 1), o.Float("seconds", 33.57f, min: 1f), o.Int("seed", 1), ranges, Log, bool.Parse(o.Get("combos") ?? "false"));
+    // 候補の返し（--candidates 2,3,3b,6。既定は CounterLab.Candidates の全部）。
+    var candidates = o.Get("candidates") is { } given ? given.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList() : null;
+    foreach (var c in candidates ?? [])
+    {
+        _ = Combo.Named(c);
+    }
+
+    var lab = new CounterLab(o.Int("bouts", 6, min: 1), o.Float("seconds", 33.57f, min: 1f), o.Int("seed", 1), ranges, Log, bool.Parse(o.Get("combos") ?? "false"), candidates);
     var studied = lab.Run(book, evasions);
     if (o.Get("out") is { } outPath)
     {
