@@ -23,7 +23,9 @@ internal static partial class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen", "legacyfriction"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen", "legacyfriction", "wear"];
+
+    private static MiniRing.Weapons.HandWear _wear = MiniRing.Weapons.HandWear.Glove;
 
     private sealed record Body(string Name, FighterTuning Tuning);
 
@@ -105,6 +107,8 @@ internal static partial class BoutStat
         _stanceLength = o.Get("stancelen") is { } stl ? float.Parse(stl, CultureInfo.InvariantCulture) : null;
         // --legacyfriction yes: 115 までの世界の摩擦（接点の数で割る Bepu の既定）で撮る（TotalFriction の比べ用）。
         var legacyFriction = o.Get("legacyfriction") is "yes";
+        // --wear none: 両者を素手で撮る（手の質量の比べ用。既定はグローブ）。
+        _wear = o.Get("wear") is { } wearName ? MiniRing.Weapons.HandWears.Parse(wearName) : MiniRing.Weapons.HandWear.Glove;
         var bodies = o.List("bodies", ["pair", "monolith"]).Select(b => BodyOf(b, o.List("set", []))).Select(b => legacyFriction ? new Body(b.Name + "[旧摩擦]", b.Tuning with { TotalFriction = false }) : b).ToList();
         var pairs = o.List("pairs", ["champion:swarmer", "champion:champion"]).Select(p => p.Split(':') is [var a, var b] ? (a, b) : throw new ArgumentException($"--pairs は 赤:青 の形（{p}）。")).ToList();
         var seeds = o.List("seeds", ["1", "2", "3", "4", "5", "6"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
@@ -142,7 +146,7 @@ internal static partial class BoutStat
     {
         BoxerBot? redBot = null;
         BoxerBot? blueBot = null;
-        var corners = new BoxingCorners("bout", s => Track(blue, s, b => blueBot = b), s => Track(red, s, b => redBot = b), VoxelGloves: true); // 赤 = 人の側（Player）、青 = CPU の側（先の工場が CPU）
+        var corners = new BoxingCorners("bout", s => Track(blue, s, b => blueBot = b), s => Track(red, s, b => redBot = b), VoxelGloves: true, PlayerWear: _wear, CpuWear: _wear); // 赤 = 人の側（Player）、青 = CPU の側（先の工場が CPU）
         using var game = new BoxingGame(body.Tuning, seed, corners);
         var acc = new[] { new Acc(), new Acc() };
         var notes = new List<string>();
