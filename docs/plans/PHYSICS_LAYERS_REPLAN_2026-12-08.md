@@ -152,3 +152,34 @@ P0・P1 が済んだら 1 回報告する（V3 が空になった区切り）。
 - **判断**: 倒れ・当たりの増加（約 3 割）は、手が重くなって腕の先の慣性が上がった結果として説明がつき、素手の拳が軽すぎた近道（0.16 kg）の分だけ体が実物へ寄ったとみなして採る。ただし「守りの腕が遅れる」ことは未検証なので、統合役の判断で採否を決める。
 
 **P8（新、P7 の後の別の段）握る手の質量の測り直し**: 武器を握る手（`GripHand.MassPerCell`）は 0.16 kg 相当のまま（P4 で 0.61 kg にすると武器の試験 9 件が落ちる: ClubGrip ×3・ClubSwing・SlideGrip ×2・BladeTip・StickSwing・Bojutsu）。素手の拳（0.61 kg）との 2 つの質量を 1 つにする。内容: 握る手を実物に寄せ、剣士・棒の型の経路と教育（`docs/plans/CHARACTER_EDUCATION_PLAN.md`）を測り直し、落ちる試験の期待値が物理として間違いだったかを 1 件ずつ判断する。
+
+### P5 打撃の一本化（V4、2026-12-08）— 棚卸し（コードは変えていない）
+
+**「威力・ダメージ・意識」を決めている所の一覧**（既定の体 = `FighterTuning.Default` = `DynamicPunch` + `ArticulatedImpact`、`JointDrive` 無し。`BoxingGame.cs`・`BoxingGame.Weapons.cs`・`Fighter.cs`・`Fighter.Impact.cs`・`PunchMechanics.cs`）:
+
+| 打撃 | 乗る質量（運動量）の出どころ | 体の分を相手へ渡す所 | ダメージ（得点）・削り | 意識（頭のねじり） |
+|---|---|---|---|---|
+| グローブ・素手の拳（既定） | **接触と関節の体の有効質量**: `ArticulatedPunch` が `Fighter.ArticulatedMass`（Featherstone）で J = (1+e) v m_換算 を出し、ボクセル接触が渡した分との差を作用・反作用で足す（`carryBody:false`） | 差の力積（上） | `PunchMechanics.Damage(J)`×`Sharpness`×`ZoneDamage`、削りは `HitEvent.Energy`＝½·J·v | 接触の回し ＋ 足した力積の回し（`HeadBlow`・`TwistHead`、頭の回りは `HeadSpinOf` で首の関節を畳む） |
+| 同（`JointDrive` の試験体: `MomentumPunch` 系・`HybridPunch` 系・`LocomotionStand`・`SupportPairStand`…） | **接触ソルバーが渡した法線の力積**（`Punch` の `!legacyImpact`）: 式も有効質量も使わない | 無し（関節の拘束が運ぶ） | 同じ `Damage(J)` | 接触の回し |
+| 同（`Legacy` 系・`UsesLegacyGloveImpact`・生身の前腕当たり `BoxingGame.cs:985`） | **式**: `Fighter.ImpactMass` = `PunchMechanics.ImpactMass`（腕 + 連結度 × `BodyEffectiveMass`）、連結度×押し出し×体の運び（`Coupling`・`LimbDrive`・`BodyCarry`・`BodyFactor`） | `CarryBody`（`extraMass·v·KnockbackTransfer` の力積を全身へ配る。反作用あり） | 同じ `Damage(impactMass·v)` | `CarryBody` が `TwistHead` |
+| 拳を出す腕の力の上限 | `PunchMechanics.ForceMultiplier`（連結度 × 有効質量 ÷ 体重 × `BodyDrive`）が腕の力の上限を増やす（`Fighter.cs:5906`） | — | — | — |
+| 蹴り | **式**: `Fighter.KickImpactMass`（脚の質量 + 連結度 × 体の有効質量。連結度＝股→当たる点の線の揃い × 脚の健全度 × 押し出し × 体の運び） | `ApplyHit` の `CarryBody`（`extraMass = ImpactMass − KickingMass`） | `Damage(impactMass·v)` | `CarryBody` が `TwistHead`、接触の回し |
+| 肘打ち | **式**: `Fighter.ElbowImpactMass`（拳と同じ式を肘の点で） | `CarryBody` | 同 | 同 |
+| 握った武器の振り（棍棒・剣・棒・バット…） | **式**: 体の分 = (`Fighter.ImpactMass`(BodyFactor 付き) − 腕) × 当たる速さ、腕の分 = `ArmBehind`（腕の質量 × 握った拳が近づく速さ）、武器そのものの分 = 接触の力積 `hit.ImpulseOnB`（`BoxingGame.Weapons.cs:1904`）。武器の後ろの運動量に `KnockbackTransfer` | `CarryBody` | `Damage(delivered)`×`Sharpness`、鈍器の潰し `BluntCarve` | `CarryBody`・接触の回し |
+| はめた物（メリケン・籠手・トンファー…）の後ろの質量 | `MassBehind`: 既定は `ArticulatedMass − はめた物` を接触の `massBehind` に渡す。`Legacy` 系は式の `ImpactMass` | — | 拳と同じ | 拳と同じ |
+| 自分の体を打った武器 | 接触の力積だけ（体の分は乗せない） | 無し | `Damage(hit.ImpulseOnB)` | 接触の回し |
+
+**二重（同じ現象に式が 2〜3 本）の所**
+1. 拳: 既定は有効質量の力積（Articulated）だが、`Legacy` 系と `UsesLegacyGloveImpact` と生身の前腕当たりには式（`ImpactMass`+`CarryBody`）が残り、`JointDrive` 系は第 3 の道（接触の力積のみ）。`UseLegacyWornImpact`（`BoxingGame.Weapons.cs:1023`）・`UsesArticulatedImpact`・`legacyImpact` の 3 つの分岐が同じ現象を分けている。
+2. 蹴り・肘・握った武器の振りは、拳が既定で捨てた**式の道のまま**（`KickImpactMass`・`ElbowImpactMass`・`BodyFactor`・`CarryBody`・`KnockbackTransfer`）。拳だけ物理（有効質量）、他は近道、という食い違い。同じ体・同じ接触なのに、蹴りと拳で体重の乗り方の式が違う。
+3. 腕の力の上限 `ForceMultiplier`（`BodyDrive`）は、体の質量が拳に乗る見積もり（連結度 × 有効質量）を力にも掛けていて、乗る質量の式と並んでいる。
+4. ダメージの式は全部 `Damage(運動量)`×`Sharpness`×`ZoneDamage` で 1 本だが、運動量の出どころが上の通り 3 通り。`Sharpness`・`ZoneDamage.Multiplier`・`MomentumThreshold` は「場合分けしない」原則（§1.3）の点で別途の近道（`ZoneDamage` は急所の倍率の表）。
+5. 意識: `TwistHead` は 1 本（`HeadBlow` → `HeadSpinOf`）に揃っているが、与える `HeadBlow` が「接触の回し」「足した力積の回し」「`CarryBody` の回し」の 3 通りから組まれる。
+
+**まとめ方の案（判断が要る点は ★）**
+- 段 P5a（挙動を変えない整理）: 既定で使われていない拳の式の道（`Legacy` 系）を残すか決める。`Legacy` は旧い試験体・スタイルの再生に使われているので、消すなら使っている試験・体を洗い出してから。★
+- 段 P5b: **肘打ち**を `ArticulatedPunch` と同じ道へ（肘の点・上腕と前腕の剛体を `ArticulatedMass` へ）。肘は拳と同じ式なので差が最も小さい。
+- 段 P5c: **蹴り**を同じ道へ（脚の剛体を根にした有効質量。脚は床に着いて支えている側と振る側があり、床の支えを「宙の木」とみなす前提（`Fighter.Impact.cs`）が蹴りでは拳より外れる）。★ 蹴りの威力が変わる（テコンドー・ムエタイ・ナロン・名簿の蹴り勝ちの比が動く）。
+- 段 P5d: **握った武器の振り**を同じ道へ（武器の剛体は前腕に固く付くとみなして `ArticulatedMass`、武器そのものの分は接触の力積で別に数える二重を消す）。★ 剣・棒・バットの切れ方・折れ方・得点が最も大きく動く。`bladecut`・武器のドリルの前後が要る。
+- 段 P5e: `ForceMultiplier` と `BodyDrive`（腕の力を体の質量で増す）を、有効質量の道が通ったあとに必要かを測って消す。
+- 各段の前後: 素手・グローブの `boutstat`（倒れ・当たりの割合・骨折・部位の離れ）と動画のシート。武器・蹴りの段は `bladecut`・各ドリル（`karatelab`・`attacklab` ほか）も。
