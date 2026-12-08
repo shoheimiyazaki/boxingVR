@@ -109,7 +109,7 @@ try
         "swaylab" => SwayLabCommand(Options.Parse(argv[1..], "hz", "ki", "cycles", "push", "bouts", "seconds", "seed", "log")),
         "balancelab" => BalanceLabCommand(Options.Parse(argv[1..], "only", "seed", "log")),
         "throwlab" => ThrowLabCommand(Options.Parse(argv[1..], "only", "victims", "bouts", "seconds", "seed", "log", "trace", "video", "speed", "width", "height")),
-        "counterlab" => CounterLabCommand(Options.Parse(argv[1..], "book", "defense", "bouts", "seconds", "seed", "ranges", "log", "out", "combos")),
+        "counterlab" => CounterLabCommand(Options.Parse(argv[1..], "book", "style", "candidates", "defense", "bouts", "seconds", "seed", "ranges", "log", "out", "combos")),
         "basics" => Basics(Options.Parse(argv[1..], "punch", "slot", "style", "guards", "widths", "reaches", "guard", "cue", "cues", "move", "telegraph", "predict", "gens", "pop", "bouts", "seconds", "seed", "ranges", "log", "out")),
         "formlab" => FormLabCommand(Options.Parse(argv[1..], "punch", "slot", "style", "move", "set", "cue", "bouts", "seconds", "seed", "log")),
         "aimlab" => AimLabCommand(Options.Parse(argv[1..], "library", "library-out", "tuning-out", "out", "quick", "maxshift", "forms", "only")),
@@ -1514,7 +1514,8 @@ static int RhythmLabCommand(Options o)
 
 static int CounterLabCommand(Options o)
 {
-    var book = LoadBook(o.Get("book"));
+    // 守りの本: --style（教科書のスタイルの本。例 champion）か --book（本の JSON）。
+    var book = o.Get("style") is { } styleName ? LoadStyle(styleName).Validated().Defenses : LoadBook(o.Get("book"));
     var evasions = o.Get("defense") is { } list && list != "evasions"
         ? list.Split(',').Select(n => Enum.Parse<Defense>(n, ignoreCase: true)).ToList()
         : DefenseBook.Evasions.ToList();
@@ -1534,7 +1535,14 @@ static int CounterLabCommand(Options o)
         }
     }
 
-    var lab = new CounterLab(o.Int("bouts", 6, min: 1), o.Float("seconds", 33.57f, min: 1f), o.Int("seed", 1), ranges, Log, bool.Parse(o.Get("combos") ?? "false"));
+    // 候補の返し（--candidates 2,3,3b,6。既定は CounterLab.Candidates の全部）。
+    var candidates = o.Get("candidates") is { } given ? given.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList() : null;
+    foreach (var c in candidates ?? [])
+    {
+        _ = Combo.Named(c);
+    }
+
+    var lab = new CounterLab(o.Int("bouts", 6, min: 1), o.Float("seconds", 33.57f, min: 1f), o.Int("seed", 1), ranges, Log, bool.Parse(o.Get("combos") ?? "false"), candidates);
     var studied = lab.Run(book, evasions);
     if (o.Get("out") is { } outPath)
     {
