@@ -99,7 +99,7 @@ try
         "clawlab" => ClawLabCommand(Options.Parse(argv[1..], "natural", "cards")),
         "galva-motion" => GalvaAnimation.Command(Options.Parse(argv[1..], "only", "out", "fps", "bones", "render")),
         "huntlab" => HuntLab.Command(Options.Parse(argv[1..], "hunter", "victims", "victim", "seeds", "seed", "seconds", "set", "parallel", "log", "tune", "knobs", "gens", "lambda", "sigma", "confirm", "video", "trace", "goal", "contacts", "track", "camera", "strokes")),
-        "kicklab" => KickLabCommand(Options.Parse(argv[1..], "body", "kick", "distances", "seeds", "confirm-seeds", "shin", "overshoot", "side", "log")),
+        "kicklab" => KickLabCommand(Options.Parse(argv[1..], "body", "kick", "distances", "seeds", "confirm-seeds", "shin", "overshoot", "side", "log", "out")),
         "kickvideo" => KickVideoCommand(Options.Parse(argv[1..], "body", "kick", "distances", "side", "slow", "width", "height", "fps", "out")),
         "kickmocap" => KickMocapCommand(Options.Parse(argv[1..], "dir", "export", "log", "video", "doll", "durations", "distances", "export-mid", "body")),
         "kickshin" => KickShinCommand(Options.Parse(argv[1..], "body", "kick", "standoff", "seconds", "diag", "log", "heights", "practice", "gens", "lambda", "parallel", "json", "seed", "video", "victim", "dir", "compare")),
@@ -1210,7 +1210,7 @@ static int StickCommand(Options o)
 // 蹴りの間合いのドリル: テコンドー家の体が、立つだけの相手へ間合いを刻んで回し蹴りを蹴り、当たり・すねの当たった点・渡したエネルギーを表にする（docs/TAEKWONDO.md）。
 static int KickLabCommand(Options o)
 {
-    var logPath = o.Get("log");
+    var logPath = o.Get("log") ?? o.Get("out"); // --out は --log と同じ（tools/remote-arena.sh が --out を付ける）
     void Log(string line)
     {
         Console.WriteLine(line);
