@@ -396,8 +396,8 @@ internal static partial class BoutStat
         sb.AppendLine();
         sb.AppendLine("### 打撃の中身（道具ごと）");
         sb.AppendLine();
-        sb.AppendLine("| 体 | 組 | 道具 | 打撃 数 | 速さ 平均 [m/s] | 乗った質量 平均 [kg] | 運動量 平均 [kg m/s] | エネルギー 平均 [J] | 同 p90 [J] | 脳しんとうが増えた打撃 数 |");
-        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|");
+        sb.AppendLine("| 体 | 組 | 道具 | 打撃 数 | 速さ 平均 [m/s] | 乗った質量 平均 [kg] | 運動量 平均 [kg m/s] | エネルギー 平均 [J] | 同 p90 [J] | 脳しんとうが増えた打撃 数 | 質量 最大 [kg] | エネルギー 最大 [J] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
         {
             var hits = g.SelectMany(r => r.Bones ?? []).Where(e => e.Kind == HitLogKind.Hit).ToList();
@@ -405,7 +405,7 @@ internal static partial class BoutStat
             foreach (var t in hits.GroupBy(e => e.Tool.Split(':')[0]).OrderBy(t => t.Key, StringComparer.Ordinal))
             {
                 var energy = t.Select(e => (double)e.Energy).OrderBy(x => x).ToList();
-                sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {t.Key} | {t.Count()} | {t.Average(e => e.Speed):0.00} | {t.Average(Mass):0.00} | {t.Average(e => Mass(e) * e.Speed):0.00} | {energy.Average():0.0} | {energy[(int)(0.9 * (energy.Count - 1))]:0.0} | {t.Count(e => !float.IsNaN(e.DConcussion) && e.DConcussion > 1e-6f)} |");
+                sb.AppendLine(inv, $"| {g.Key.Body} | {g.Key.Pair} | {t.Key} | {t.Count()} | {t.Average(e => e.Speed):0.00} | {t.Average(Mass):0.00} | {t.Average(e => Mass(e) * e.Speed):0.00} | {energy.Average():0.0} | {energy[(int)(0.9 * (energy.Count - 1))]:0.0} | {t.Count(e => !float.IsNaN(e.DConcussion) && e.DConcussion > 1e-6f)} | {t.Max(Mass):0.0} | {energy[^1]:0.0} |");
             }
         }
     }
