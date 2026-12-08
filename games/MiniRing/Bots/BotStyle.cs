@@ -64,6 +64,28 @@ public sealed record BotStyle
     /// </summary>
     public float ElbowTuck { get; init; } = 0.5f;
 
+    /// <summary>
+    /// 体を拳より先に動かす時間 [s]（0 = 今までどおり拳と体が同時に出る … 上限 <see cref="MaxBodyLead"/>）。溜めの無い拳（連打の 2 発目以降・回避からの返し）でも、
+    /// 拳の目標をこの時間だけ構えに置いたまま、踏み込みの蹴り（<see cref="PunchDrive"/>）・引き手（<see cref="Hikite"/>）・頭のずれを先に動かす（後ろ足の蹴り → 腰 → 胴 → 拳の順。
+    /// ラボの見本 2026-12-08: 腰の始まりは拳の始まりの 0.01〜0.04 秒前）。技の時間は変えない（拳はその分を詰めて走る）。教育で変えてよい技の時刻（§1.8）。
+    /// </summary>
+    public float BodyLead { get; init; }
+
+    /// <summary>体を先に動かす時間の上限 [s]: 右ストレートの拳の目標が打ち抜く先へ着く時間（約 0.09 秒）の半分。これより長いと拳が出るのが遅れて読まれ、打つ間が延びる。</summary>
+    public const float MaxBodyLead = 0.05f;
+
+    /// <summary>
+    /// 引き手（0 = 出していない手は構えのまま … 1 = あごを守る構えへ引き寄せる）。拳を出す間、出していない手をあごの前へ戻す（ラボの見本: クロス・フックの間、もう一方の手をあごへ）。
+    /// 手の目標の前後の差が大きくなり、胴が打つ手の側へ先にひねられる（体のひねりは手の目標の差から出る）うえ、空いた側のあごを覆う。
+    /// </summary>
+    public float Hikite { get; init; }
+
+    /// <summary>
+    /// 溜めの無い拳の後ろ足の蹴り（0 = 蹴らない … 1 = 最大の溜めと同じだけ脚のバネを前へ放つ。<see cref="FighterCommand.Step"/>）。体重を拳に乗せる脚の動き。
+    /// 放てる量は脚のバネの残りまで（体が決める）。溜めた拳は溜めの割合との大きい方。
+    /// </summary>
+    public float PunchDrive { get; init; }
+
     // ── 間合いの層（docs/LEARNING_PLAN.md の R、RangeSense）──
 
     /// <summary>相手の拳が届くとみなす、相手の両肩から自分のあごまでの距離 [相手の腕の長さ]（踏み込み・体の傾きを含む。<see cref="ReachGap.FromOpponent"/>）。危険度の物差し。</summary>
@@ -561,6 +583,9 @@ public sealed record BotStyle
             RestTempo = Range(RestTempo, 0f, 1f, 0.35f),
             AimLead = Range(AimLead, 0f, 1.5f, 1f),
             ElbowTuck = Range(ElbowTuck, 0f, 1f, 0.5f),
+            BodyLead = Range(BodyLead, 0f, MaxBodyLead, 0f),
+            Hikite = Unit(Hikite),
+            PunchDrive = Unit(PunchDrive),
             RangeThreat = Range(RangeThreat, 0.436f, 2.412f, 1.128f),
             RangeGuard = Unit(RangeGuard),
             TiredGuardDrop = Range(TiredGuardDrop, 0f, 1f, 0.25f),

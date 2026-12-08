@@ -249,7 +249,7 @@ public sealed class IntentControl : IFighterControl
                 continue;
             }
 
-            var target = TechniqueExecution.Punch(action, hand, _style.Lead, hand == Hand.Left ? left : right,
+            var target = TechniqueExecution.Punch(TechniqueExecution.BodyFirst(action, TechniqueExecution.BodyLead(action, _style.BodyLead)), hand, _style.Lead, hand == Hand.Left ? left : right,
                 self.WorldToLocal(action.AimWorld), reach);
             if (hand == Hand.Left)
             {
@@ -262,6 +262,26 @@ public sealed class IntentControl : IFighterControl
 
             head += TechniqueExecution.HeadShift(action, _style.Lead, reach);
             move += facing.Forward * (action.Spec.StepIn * TechniqueExecution.Envelope(action));
+        }
+
+        // 引き手（ボットと同じ: BotStyle.Hikite）。出していない手をあごを守る構えへ。
+        foreach (var hand in new[] { Hand.Left, Hand.Right })
+        {
+            var other = hand == Hand.Left ? Hand.Right : Hand.Left;
+            var share = _style.Hikite * TechniqueExecution.HikiteShare(Action(hand), _style.BodyLead);
+            if (share > 0f && !Action(other).Active)
+            {
+                var chin = TechniqueExecution.ChinGuard(other, _style.Lead, reach, headLocal, _style.GuardHeight, _style.GuardWidth, _style.GuardReach, sense.SelfFaintness,
+                    _style.TiredGuardDrop * TechniqueExecution.Tiredness(_stamina));
+                if (other == Hand.Left)
+                {
+                    left = TechniqueExecution.Hikite(left, chin, share);
+                }
+                else
+                {
+                    right = TechniqueExecution.Hikite(right, chin, share);
+                }
+            }
         }
 
         var coil = 0f;
@@ -291,11 +311,11 @@ public sealed class IntentControl : IFighterControl
         _previous = Input;
         var guardingBody = CurrentDefense != Defense.None && _kind == PunchKind.Body;
         return new FighterCommand(move, face,
-            new(left, false, TechniqueExecution.Spring(_left), Tuck: TechniqueExecution.Tuck(_left, _style.ElbowTuck, guardingBody)),
-            new(right, false, TechniqueExecution.Spring(_right), Tuck: TechniqueExecution.Tuck(_right, _style.ElbowTuck, guardingBody)), head,
+            new(left, false, TechniqueExecution.Spring(TechniqueExecution.BodyFirst(_left, TechniqueExecution.BodyLead(_left, _style.BodyLead))), Tuck: TechniqueExecution.Tuck(_left, _style.ElbowTuck, guardingBody)),
+            new(right, false, TechniqueExecution.Spring(TechniqueExecution.BodyFirst(_right, TechniqueExecution.BodyLead(_right, _style.BodyLead))), Tuck: TechniqueExecution.Tuck(_right, _style.ElbowTuck, guardingBody)), head,
             TechniqueExecution.Twist(_left, Hand.Left) + TechniqueExecution.Twist(_right, Hand.Right) + (CoilHand() is { } hand0 ? CoilTwist(hand0) * coil : 0f),
-            Step: step + TechniqueExecution.GroundDrive(_left, face, 0f, TechniqueExecution.PunchGroundDrive)
-                + TechniqueExecution.GroundDrive(_right, face, 0f, TechniqueExecution.PunchGroundDrive));
+            Step: step + TechniqueExecution.GroundDrive(_left, face, 0f, TechniqueExecution.PunchGroundDrive, _style.PunchDrive)
+                + TechniqueExecution.GroundDrive(_right, face, 0f, TechniqueExecution.PunchGroundDrive, _style.PunchDrive));
     }
 
     private Vector3 Guard(Hand hand, float reach, Vector3 head, float faintness)

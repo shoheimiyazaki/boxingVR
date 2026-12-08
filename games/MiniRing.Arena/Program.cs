@@ -85,6 +85,7 @@ try
         "drill" => Drill(Options.Parse(argv[1..], "book", "bouts", "seconds", "seed", "out")),
         "drilltune" => DrillTune(Options.Parse(argv[1..], "defense", "book", "gens", "pop", "bouts", "seconds", "seed", "log", "out", "ranges", "counters", "combos")),
         "finishlab" => FinishLabCommand(Options.Parse(argv[1..], "attackers", "victims", "levels", "bouts", "seconds", "set", "log", "aim", "victim-set")),
+        "combolab" => ComboLabCommand(Options.Parse(argv[1..], "combos", "style", "variants", "telegraph", "range", "bouts", "seconds", "seed", "log", "out")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),
         "fistmatch" => FistMatchCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "referee", "parallel", "out", "compare", "labels", "log", "confirm")),
         "hipcompare" => HipCompare.Run(argv.Length > 1 ? argv[1] : "build", argv.Length > 2 ? argv[2] : "media_tmp/hipcompare", argv.Length > 3 ? argv[3] : "1.05"),
@@ -1456,6 +1457,36 @@ static int AttackLabCommand(Options o)
     // --legacytrunk true: PhysicsVersion 67 の胴のひねり（回旋筋のトルク 28.2 N·m・先行なし）で測る反事実（変更前後の比べ用。試合には使わない）。
     var tuning = o.Get("legacytrunk") is { } legacy && bool.Parse(legacy) ? global::MiniRing.FighterTuning.Default with { TrunkRotatorTorque = 28.2f, TrunkTwistFeedForward = 0f } : MiniRing.Arena.TuningOverride.Parse(o.Get("tune"));
     new AttackLab(o.Int("bouts", 3, min: 1), o.Float("seconds", 33.57f, min: 1f), o.Int("seed", 1), Log, tuning: tuning).Run(combos, telegraphs, ranges);
+    return 0;
+}
+
+static int ComboLabCommand(Options o)
+{
+    // 体の動かし方の組: 名前=BodyLead/Hikite/PunchDrive（例 off=0/0/0;on=0.04/1/0.5）。既定は今まで（off）と教科書の値（style）。
+    var style = LoadStyle(o.Get("style") ?? "champion");
+    var variants = (o.Get("variants") ?? "off=0/0/0;style").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(v =>
+    {
+        if (v == "style")
+        {
+            return new ComboLab.Variant(style.Name, style.BodyLead, style.Hikite, style.PunchDrive);
+        }
+
+        var parts = v.Split('=');
+        var values = parts[1].Split('/').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        return new ComboLab.Variant(parts[0], values[0], values[1], values[2]);
+    }).ToList();
+    var logPath = o.Get("out") ?? o.Get("log");
+    void Log(string line)
+    {
+        Console.WriteLine(line);
+        if (logPath is not null)
+        {
+            File.AppendAllText(logPath, line + "\n");
+        }
+    }
+
+    new ComboLab(o.Int("bouts", 3, min: 1), o.Float("seconds", 20f, min: 1f), o.Int("seed", 1), Log, o.Float("telegraph", 0f, min: 0f), o.Float("range", 1.05f, min: 0.5f), style)
+        .Run(o.List("combos", ["1-2", "1-2-3", "2-3-2", "1-2-5", "3-2-3"]), variants);
     return 0;
 }
 

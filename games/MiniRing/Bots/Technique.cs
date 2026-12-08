@@ -164,6 +164,17 @@ public sealed record Combo(string Name, IReadOnlyList<Technique> Steps, float Ga
         // 回避からの打ち返しの候補（カウンター研究）。
         new("2-3", [Technique.Cross, Technique.LeadHook]),
         new("3-2", [Technique.LeadHook, Technique.Cross]),
+
+        // ラボの見本の 3〜4 発（2026-12-08、docs/plans/LAB_BOXER_MOVES_PLAN.md）。左右の手を交互に出し、前の拳で回った腰が次の拳の逆向きの溜めになる並び。
+        new("1-2-5", [Technique.Jab, Technique.Cross, Technique.LeadUppercut]),
+        new("1-1-2-3", [Technique.Jab, Technique.Jab, Technique.Cross, Technique.LeadHook], 0.7f),
+        new("1-1-2-5", [Technique.Jab, Technique.Jab, Technique.Cross, Technique.LeadUppercut], 0.7f),
+        new("3-2-3", [Technique.LeadHook, Technique.Cross, Technique.LeadHook]),
+        new("1-2-3b-3", [Technique.Jab, Technique.Cross, Technique.LeadBodyHook, Technique.LeadHook]),
+        new("1-2b-3", [Technique.Jab, Technique.BodyCross, Technique.LeadHook]),
+        new("2-3-4b", [Technique.Cross, Technique.LeadHook, Technique.RearBodyHook]),
+        new("1-6-3-2", [Technique.Jab, Technique.RearUppercut, Technique.LeadHook, Technique.Cross]),
+        new("6-5", [Technique.RearUppercut, Technique.LeadUppercut]),
     ];
 
     public static Combo Named(string name) => All.FirstOrDefault(c => c.Name == name)
