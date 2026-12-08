@@ -1430,10 +1430,10 @@ public sealed record FighterTuning
     /// </summary>
     public static FighterTuning Default { get; } = DynamicPunch with
     {
-        // 体の版 119（仮・physics-layers、P3）: 股・膝 15 Hz・足首 20 Hz（8.94 / 10.72 Hz から。背骨は 20 Hz。3 つとも 20 Hz にすると起き上がりが遅れた: 意識が戻ってから立つまでの中央値 4.4 秒、DamageModelTests）。蹴りの振りの開きは `LegJointGapTests` で測る（20 Hz のとき膝 68 → 16 mm・足首 63 → 21 mm。15 Hz で膝 29 mm・足首 37 mm）。
-        // 20 Hz 3 つでの boutstat 48 種 × 2 組は打たれず倒れ 55 → 50（誤差内）。30 Hz なら開きは半セル未満だが、倒れが 401 → 280・打たれず倒れ 55 → 27 と試合が変わる。docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md §4 P3）。首は据え置き（同 §4）。
-        HipJointHz = 15f,
-        KneeJointHz = 15f,
+        // 体の版 119（仮・physics-layers、P3）: 股・膝・足首の位置の拘束を 8.94 / 10.72 Hz → 20 Hz（背骨と同じ。蹴りの振りで膝 68 → 16 mm・足首 63 → 21 mm、
+        // 試合の 99 パーセンタイルで股 55 → 14 mm。boutstat 48 種 × 2 組で打たれず倒れ 55 → 50 は誤差内。30 Hz なら開きは半セル未満だが、倒れが 401 → 280・打たれず倒れ 55 → 27 と試合が変わる。docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md §4 P3）。首は据え置き（同 §4）。
+        HipJointHz = 20f,
+        KneeJointHz = 20f,
         AnkleJointHz = 20f,
         HipDrive = true,
         ArticulatedImpact = true,
