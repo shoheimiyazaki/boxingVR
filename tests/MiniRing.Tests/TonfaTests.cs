@@ -249,8 +249,10 @@ public sealed class TonfaTests
         // 手袋の革のカフが前腕の先を覆うので、手袋の前腕はどの技でも 0〜1 セルで、この比べは「棒の後ろの前腕が手袋より多くは切られない」だけを見ている。
         // 2026-11-27（基準の体）: 腕の届きを 0.5296 → 0.581（基準の体の腕。型の経路は腕の長さで決まる）にしても、小手は 10 秒に 1 度も当たらない（手袋・トンファーとも切れ 0・木 0）。
         // 技の一覧（SwordAtTheGuard_TechniqueScan_Probe）から、小手と同じく腕を狙う小手面（kote-men）に取り直した: 手袋の前腕 0・トンファーの前腕 0・木の削れ 20。
-        var glove = SwordAtTheGuard(HandWear.Glove, 1, "kote-men");
-        var tonfa = SwordAtTheGuard(HandWear.Tonfa, 1, "kote-men");
+        // 2026-12-09（体の版 127、握った武器の振りの胴のひねりが分割胴でも効く）: 刀の型の Twist（以前は捨てていた）が効いて、小手面は棒の木に 1 度も当たらなく
+        // なった（木 0）。技の一覧（SwordAtTheGuard_TechniqueScan_Probe）から、同じく前腕を狙う小手に取り直した: 手袋の前腕 0・トンファーの前腕 1・木の削れ 13。
+        var glove = SwordAtTheGuard(HandWear.Glove, 1, "kote");
+        var tonfa = SwordAtTheGuard(HandWear.Tonfa, 1, "kote");
         TestContext.WriteLine($"glove: forearm cut {glove.Forearm}, total cut {glove.Cut}; tonfa: wood lost {tonfa.Wood}, forearm cut {tonfa.Forearm}, total cut {tonfa.Cut}");
         TestContext.WriteLine($"glove: arm (forearm + upper arm) cut {glove.ArmCut}; tonfa: arm cut {tonfa.ArmCut}");
         Assert.IsGreaterThan(0, tonfa.Wood, "the blade bites the stick (wood is carved)");
