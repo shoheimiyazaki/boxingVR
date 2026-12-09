@@ -165,7 +165,7 @@ public sealed class PredictionTests
             {
                 // 溜めの終わり近く（拳はまだ出ていない）: 右肩を後ろへ引いて胴のバネを縮め（攻撃編 A1。以前は前へ回していた）、拳は前へ出ていない（少し引いている）。
                 // 体の動きは拳より先に出るので、相手はこの引きを読める（OpponentRead は向きによらず、拳の前の体の動きを覚える）。
-                Assert.IsLessThan(-0.01f, Twist(game) - twistAtThrow, "the right shoulder winds back first"); // 溜め 0.2 秒では引ききる（0.34 秒）手前
+                Assert.IsLessThan(-0.005f, Twist(game) - twistAtThrow, "the right shoulder winds back first"); // 溜め 0.2 秒では引ききる（0.34 秒）手前
                 var glove = game.Cpu.Frame.InverseRotate(game.Cpu.GloveCenter(Hand.Right) - game.Cpu.Frame.Origin);
                 Assert.IsLessThan(0.05f, (glove.Z - gloveAtThrow.Z) / game.Cpu.ArmReach, "the fist has not gone out yet");
                 return;

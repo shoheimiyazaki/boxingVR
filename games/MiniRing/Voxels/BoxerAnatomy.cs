@@ -160,7 +160,7 @@ public static class BoxerAnatomy
         var dims = VoxelGrid.CellsFor(halfExtents, cellSize);
         if (overrides?.For(kind, dims) is { } edited)
         {
-            return WithJointEnds(kind, FromEdited(halfExtents, dims, edited, outfit));
+            return ThickShinShaft(kind, WithJointEnds(kind, FromEdited(halfExtents, dims, edited, outfit)));
         }
 
         var inside = shape is null ? null : InsideMask(shape, halfExtents, dims);
@@ -205,7 +205,82 @@ public static class BoxerAnatomy
             PlacePupils(grid, center, half);
         }
 
-        return WithJointEnds(kind, grid);
+        return ThickShinShaft(kind, WithJointEnds(kind, grid));
+    }
+
+    /// <summary>
+    /// 脛の骨の軸（骨のある段の断面）が、軸に直角な 2 方向とも 2 セル以上になるようにする（外の形・皮膚は変えない。足す骨のセルは筋肉のセルを置き換える）。
+    /// 体のセルは約 1.5 cm なので、2 × 2 セル = 3 × 3 cm 角の骨の柱（脛骨の皮質の外径 2〜2.5 cm の実物と同じ桁の曲げ剛性）。以前は 2 セルの板で、
+    /// 弱い向きの断面二次モーメントが実物の半分ほど（3 × 1.5³ / 12 = 0.84 cm⁴ に対し、2 × 2 セルの柱は 6.75 cm⁴）で、蹴った側の脛が腿・腹に当てただけで
+    /// 曲がっていた（docs/DEBT.md「骨の曲げの実効値」、288 試合で 51 件）。同じ処理を 2 度かけても変わらない。
+    /// </summary>
+    private static VoxelGrid ThickShinShaft(BodyPartKind kind, VoxelGrid grid)
+    {
+        if (kind != BodyPartKind.Shin)
+        {
+            return grid;
+        }
+
+        var (nx, ny, nz) = grid.Dimensions;
+        var materials = new byte[nx * ny * nz];
+        int Index(int x, int y, int z) => x + (nx * (y + (ny * z)));
+        for (var z = 0; z < nz; z++)
+        {
+            for (var y = 0; y < ny; y++)
+            {
+                for (var x = 0; x < nx; x++)
+                {
+                    materials[Index(x, y, z)] = grid.At(x, y, z);
+                }
+            }
+        }
+
+        var changed = false;
+        for (var y = 0; y < ny; y++)
+        {
+            var footprint = Footprint(grid, y);
+            if (footprint.Count == 0)
+            {
+                continue;
+            }
+
+            // 太さが 1 セルしかない向きに、筋肉のセルを骨にして足す（+側を先に、無ければ −側）。
+            foreach (var along in new[] { 0, 1 })
+            {
+                var width = footprint.Max(c => along == 0 ? c.X : c.Z) - footprint.Min(c => along == 0 ? c.X : c.Z) + 1;
+                if (width >= 2)
+                {
+                    continue;
+                }
+
+                foreach (var (x, z) in footprint.ToList())
+                {
+                    foreach (var step in new[] { 1, -1 })
+                    {
+                        var (sx, sz) = along == 0 ? (x + step, z) : (x, z + step);
+                        if (sx >= 0 && sx < nx && sz >= 0 && sz < nz && materials[Index(sx, y, sz)] == Muscle)
+                        {
+                            materials[Index(sx, y, sz)] = Bone;
+                            footprint.Add((sx, sz));
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!changed)
+        {
+            return grid;
+        }
+
+        var cell = 2f * grid.HalfExtents / new Vector3(nx, ny, nz);
+        return new VoxelGrid(grid.Palette, grid.HalfExtents, grid.Dimensions, (p, _) =>
+        {
+            var c = (p + grid.HalfExtents) / cell;
+            return materials[Index((int)c.X, (int)c.Y, (int)c.Z)];
+        });
     }
 
     /// <summary>取り除く「離れて残ったセル」の大きさの上限（セル数）。</summary>
