@@ -375,6 +375,34 @@ internal static partial class BoutStat
         }
     }
 
+    /// <summary>
+    /// 骨が折れた・断たれた出どころ: 折れた部位 × 折れ方（victim = 打たれた側 / kicker・striker = 打った側自身の骨 / carve = 運動エネルギーで掘った）
+    /// × 同じ歩に同じ人が当たった接触の道具の部位（Cut の toolPart）。数は 1 試合 1 件の重みで数えた合計。
+    /// </summary>
+    private static void AppendBoneSources(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        sb.AppendLine();
+        sb.AppendLine("### 骨の出どころ（折れた部位 × 折れ方 × そのときの接触の道具の部位）");
+        sb.AppendLine();
+        foreach (var g in rows.GroupBy(r => (r.Body, r.Pair)))
+        {
+            var tally = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var row in g)
+            {
+                var ev = row.Bones ?? [];
+                foreach (var b in ev.Where(e => e.Kind == HitLogKind.Bone))
+                {
+                    var src = b.Note.Contains("src=", StringComparison.Ordinal) ? b.Note[(b.Note.IndexOf("src=", StringComparison.Ordinal) + 4)..] : "?";
+                    var tools = ev.Where(e => e.Kind == HitLogKind.Cut && Math.Abs(e.Time - b.Time) < 1e-4f && (e.Victim == b.Victim || e.Attacker == b.Victim)).Select(e => e.Tool).Distinct().Order().ToList();
+                    var key = $"{b.Part} {src} [{string.Join(",", tools)}] {(b.Note.StartsWith("bent", StringComparison.Ordinal) ? "bent" : "snapped")}";
+                    tally[key] = tally.GetValueOrDefault(key) + 1;
+                }
+            }
+
+            sb.AppendLine($"- {g.Key.Body} {g.Key.Pair}: " + string.Join(" / ", tally.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}×{kv.Value}")));
+        }
+    }
+
     /// <summary>打撃（拳・蹴り・肘）の中身: 数・平均の速さ・平均の乗った質量・エネルギー・脳しんとうの増えの合計（受けた側）。重い拳・脳しんとうの効きを見る。</summary>
     private static void AppendHits(StringBuilder sb, IReadOnlyList<Row> rows)
     {
@@ -468,6 +496,7 @@ internal static partial class BoutStat
         }
 
         AppendBones(sb, rows);
+        AppendBoneSources(sb, rows);
         AppendHits(sb, rows);
         AppendHitsByTool(sb, rows);
         AppendWeaponHits(sb, rows);

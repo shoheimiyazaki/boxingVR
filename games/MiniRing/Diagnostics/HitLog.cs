@@ -137,7 +137,7 @@ public sealed class HitLog
         foreach (var b in _game.BrokenBones)
         {
             ListedBones++;
-            _events.Add(Make(time, HitLogKind.Bone, null, b.Victim, part: b.Part.ToString(), note: b.Bent ? "bent" : "snapped", point: b.Position));
+            _events.Add(Make(time, HitLogKind.Bone, null, b.Victim, part: b.Part.ToString(), note: (b.Bent ? "bent" : "snapped") + " src=" + b.Source, point: b.Position));
         }
 
         foreach (var s in _game.RecentSevers)

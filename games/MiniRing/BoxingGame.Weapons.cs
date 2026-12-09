@@ -1988,7 +1988,7 @@ public sealed partial class BoxingGame
     /// 骨が断たれた・折れた（<see cref="BoneBreak"/>）: 体の関節を付け替え（<see cref="Fighter.Break"/>）、落ちた先は武器と箱で当たらないようにし、
     /// 知らせる。肉がまだつないでいれば「折れた」、断たれていれば「落ちた」。
     /// </summary>
-    internal void BreakBone(Fighter victim, BoneBreak broken, float strength)
+    internal void BreakBone(Fighter victim, BoneBreak broken, float strength, string source = "")
     {
         victim.Break(broken);
         var arm = broken.Part.Kind is BodyPartKind.UpperArm or BodyPartKind.Forearm;
@@ -1999,7 +1999,7 @@ public sealed partial class BoxingGame
 
         if (broken.Hangs)
         {
-            BrokenBones.Add(new BoneBreakEvent(victim, broken.Part.Kind, broken.Point, broken.Bent, broken.Part.Body.BodyId));
+            BrokenBones.Add(new BoneBreakEvent(victim, broken.Part.Kind, broken.Point, broken.Bent, broken.Part.Body.BodyId, source));
             ShowMessage(arm ? "ARM BROKEN!" : broken.Part.Kind == BodyPartKind.Head ? "NECK BROKEN!" : "LEG BROKEN!", 1.2f);
             return;
         }
@@ -2035,14 +2035,14 @@ public sealed partial class BoxingGame
         // 打撃の曲げで骨が折れた（肉は断たれていないので、ふつうはぶら下がる）。削られて断たれたのと同じ道を通る。
         if (part.FragmentOf is null && hit.BentFor(part.Body) is { } bend && victim.Voxels is { } bentBody && bentBody.BreakBent(part.Body.BodyId, bend) is { } bent)
         {
-            BreakBone(victim, bent, 1f);
+            BreakBone(victim, bent, 1f, "victim-bent");
         }
 
         if ((hit.RemovedB.Count > 0 || hit.CrushedFor(part.Body).Count > 0) && victim.Voxels is { } body) // 皮膚の下で潰れた分も（臓器が潰れれば死ぬことがある）
         {
             if (part.FragmentOf is null && body.BreakIfSevered(part.Body.BodyId) is { } broken)
             {
-                BreakBone(victim, broken, 1f);
+                BreakBone(victim, broken, 1f, "victim-severed");
             }
 
             if (!victim.IsDead && body.DeathCause() is { } cause)
@@ -2215,12 +2215,12 @@ public sealed partial class BoxingGame
         {
             if (hit.BentFor(kicker.Body) is { } bend && own.BreakBent(kicker.Body.BodyId, bend) is { } bent)
             {
-                BreakBone(attacker, bent, 1f);
+                BreakBone(attacker, bent, 1f, "kicker-bent");
             }
 
             if (hit.RemovedA.Count > 0 && own.BreakIfSevered(kicker.Body.BodyId) is { } severed)
             {
-                BreakBone(attacker, severed, 1f);
+                BreakBone(attacker, severed, 1f, "kicker-severed");
             }
         }
     }
@@ -2409,12 +2409,12 @@ public sealed partial class BoxingGame
         {
             if (hit.BentFor(striker.Body) is { } bend && own.BreakBent(striker.Body.BodyId, bend) is { } bent)
             {
-                BreakBone(attacker, bent, 1f);
+                BreakBone(attacker, bent, 1f, "striker-bent");
             }
 
             if (hit.RemovedA.Count > 0 && own.BreakIfSevered(striker.Body.BodyId) is { } severed)
             {
-                BreakBone(attacker, severed, 1f);
+                BreakBone(attacker, severed, 1f, "striker-severed");
             }
         }
     }
@@ -2584,7 +2584,7 @@ public sealed partial class BoxingGame
         var bodyShare = striker > 1e-3f ? Math.Clamp((striker - ownMass) / striker, 0f, 1f) : 0f;
         var face = hit.A == part.Body ? hit.FaceB : hit.FaceA;
         ApplyHit(new HitEvent(attacker, hand, victim, zone, hit.Point, speed, impactMass, bodyShare, damage, face, Kick: kick, KickerPart: kickerPart, Elbow: elbow),
-            part.Body.BodyId, velocity, carve: kick, alsoTwist: contactTwist, carryBody: false); // 蹴りは今までどおり運動エネルギーで掘る近道（DEBT）。拳・肘は接触が壊した分だけ
+            part.Body.BodyId, velocity, carve: false, alsoTwist: contactTwist, carryBody: false);
         return true;
     }
 

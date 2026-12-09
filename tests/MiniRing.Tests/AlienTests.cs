@@ -375,7 +375,7 @@ public sealed class AlienTests
         Assert.AreEqual(2f, perKgFour / perKgTwo, 0.02f, $"four {four.Left:0} J ({four.FrontLegs:0.0} kg of front legs) / two {two.Left:0} J ({two.FrontLegs:0.0} kg)");
     }
 
-    private static readonly float[] Gaps = [0.62f, 0.67f, 0.72f];
+    private static readonly float[] Gaps = [0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f];
 
     [TestMethod]
     [DataRow(0f, 0f)]
@@ -385,6 +385,8 @@ public sealed class AlienTests
         // 2026-11-26（PhysicsVersion 103、つま先の蝶番を固くした: この尖った跗節がその蝶番の先）: 台本の突きは間合いを合わせないので、先端が届くかどうかは
         // 立つ位置の数 cm で入れ替わる。間合い 0.67 の 1 回だけを見ていたのを、0.62・0.67・0.72 で見る（前のつま先: 狙いごとに 3 つのうち 2 つ、
         // 固いつま先: 正面 2 つ・ずらした狙い 1 つ（0.72 で 4 層 9 セル）。ToeRegressionProbe.PointedLeg）。どこかの間合いで削ることを見る。
+        // 2026-12-09（体の版 125 仮、蹴りを有効質量の道へ）: 蹴りは拳と同じ接触の力積の交換を受け、先端の最初の接触で脚が反作用を受けて止まる（式の道は
+        // 反作用を先端へ返さなかった）。横へずらした狙いは 2 セル前後で入れ替わるほど細く（式の道でも 0.62 だけの 2 セル）、間合いの目盛りを 0.52〜0.77 へ広げた。
         var results = Gaps.Select(gap => PointedLegStrike(aimX, aimY, null, gap, 1)).ToList();
         foreach (var (gap, (c, l, d)) in Gaps.Zip(results))
         {
