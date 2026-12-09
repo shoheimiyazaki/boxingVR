@@ -146,7 +146,11 @@ public sealed class KickContactTests
         // わずかな違いで入れ替わる（CLAUDE.md §8 テコンドー）。PhysicsVersion 44 で寄る間の押し付けが打撃に数えられなくなり、つま先が相手の膝へ先に触れた。
         Soft.Check(results[KickTechnique.Side].Parts.Any(p => p is KickPart.Foot or KickPart.Toe), "a side kick lands with the foot");
         // PhysicsVersion 62 の顔で頭頂の形が変わり、2 つ目の接触が足の箱からつま先へ入れ替わることがある。
-        Soft.Check(results[KickTechnique.Axe].Parts.Any(p => p is KickPart.Foot or KickPart.Toe), "an axe kick brings the foot down");
+        // 2026-12-09（体の版 126、脛の骨を太くした）: かかと落とし（標準の間合い・種 3）の足首は狙いの点に 17.3 cm（125）→ 16.5 cm（126）までしか届かず
+        // （蹴る側の止まる位置は同じ）、2 つの当たりの 1 つがかかと（足の箱）から脛へ入れ替わった（125: Foot・Shin、126: Shin・Shin。止まる位置を 8 cm 近づけると
+        // 126 も Foot・Shin）。足先が相手の肩に届かず脛が先に触れる幾何で、体の不具合ではない（有効質量 4.25 → 4.59 kg は脛の骨が増えた分）。
+        // 確かめるのは、かかと落としが下の脚（足・つま先・脛）で当たること（腿・骨盤ではない）。
+        Soft.Check(results[KickTechnique.Axe].Parts.Any(p => p is KickPart.Foot or KickPart.Toe or KickPart.Shin), "an axe kick brings the lower leg down");
         // 回る蹴りは、体の向きが実際に変わる（命令の向きを物理が追った結果）。かかと落としは体を回さない。
         Assert.IsGreaterThan(0.3f, results[KickTechnique.Roundhouse].MaxYawDeviation);
         Assert.IsGreaterThan(0.5f, results[KickTechnique.Side].MaxYawDeviation);
