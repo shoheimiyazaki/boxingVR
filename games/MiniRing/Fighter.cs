@@ -1212,6 +1212,14 @@ public sealed partial class Fighter
     /// <summary>この体の寸法（見えている箱の寸法の基準体格に対する比）。</summary>
     public BodyBuild Build => _tuning.Build;
 
+    /// <summary>
+    /// 外から見える体（感覚の出口 <see cref="FighterSense.SelfBuild"/>・<see cref="FighterSense.OpponentBuild"/> へ渡す物）: 寸法だけで、組織の状態（<see cref="BodyBuild.Condition"/>）は消す。
+    /// 骨の弱さ・心肺の働きは目に見えないので、ボットは息・疲れ・傷み（感覚の自分の欄）からしか知らない（docs/plans/BODY_CONDITION_PLAN.md）。
+    /// </summary>
+    public BodyBuild SeenBuild => _seenBuild ??= _tuning.Build.Condition.IsNone ? _tuning.Build : _tuning.Build with { Condition = Materials.TissueCondition.None };
+
+    private BodyBuild? _seenBuild;
+
     /// <summary>グローブ（拳）の半径（見た目と拳の判定に使う）。</summary>
     public float GloveRadius => _tuning.GloveRadius;
 
@@ -1864,7 +1872,7 @@ public sealed partial class Fighter
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(tuning);
-        tuning = tuning with { Tissue = MiniRing.Voxels.TissuePhysiology.Of(MiniRing.Voxels.BoxerBody.PaletteFor(tuning.Build)) }; // 筋・心肺の働きは体の材質から
+        tuning = tuning with { Tissue = MiniRing.Voxels.TissuePhysiology.Of(tuning.Build) }; // 筋・心肺の働きは体の材質から
         var halfExtents = tuning.HalfExtents;
 
         // HumanoidRagdoll は +Z 向き・T ポーズで生成される。足裏高さを測ってから全体を持ち上げ、ヨー回転する。

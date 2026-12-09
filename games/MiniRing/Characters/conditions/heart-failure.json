@@ -1,0 +1,12 @@
+{
+  "name": "心不全",
+  "summary": "心臓が送れる酸素の速さ（心拍出量の上限）が 0.45 倍。筋と肺は同じでも、続けて打つと血の酸素が足りず、スタミナの戻りが遅い。",
+  "sources": [
+    "Weber KT, Janicki JS (1985) Cardiopulmonary exercise testing for evaluation of chronic cardiac failure. Am J Cardiol 55(2):22A-31A: 心不全の最大酸素摂取量の区分（A > 20、B 16〜20、C 10〜16、D < 10 mL/kg/min）",
+    "健常な若い男性の最大酸素摂取量は 35〜45 mL/kg/min（ACSM's Guidelines for Exercise Testing and Prescription の基準値）。区分 B〜C の 16 mL/kg/min は健常の約 0.4〜0.45 倍で、運動の上限は心拍出量が決める（Fick の式）",
+    "McDonagh TA et al. (2021) 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure. Eur Heart J 42(36):3599-3726: 駆出率の低い心不全は EF ≤ 40 %（健常 55〜70 %）"
+  ],
+  "tissues": {
+    "heart": { "power": 0.45 }
+  }
+}

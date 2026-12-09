@@ -184,7 +184,7 @@ public sealed partial class Fighter
     public float LungCapacity => IsDead ? 0f : _tuning.LungPower * _tuning.Tissue.LungPower * MuscleMassRatio * LungFunction * _cord[0];
 
     /// <summary>血の酸素の容量 [J]。</summary>
-    private float BloodCapacity => MathF.Max(1e-3f, _tuning.BloodOxygenStore * MuscleMassRatio);
+    private float BloodCapacity => MathF.Max(1e-3f, _tuning.BloodOxygenStore * _tuning.Tissue.BloodStore * MuscleMassRatio);
 
     /// <summary>
     /// 血管が部位へ流せる速さ [W]: 部位の質量 × 残った筋肉 × 1 kg あたり × 持久力。働いている筋肉は自分の血管を押しつぶすので、直近の仕事率 P が

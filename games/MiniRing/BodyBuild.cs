@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json.Serialization;
 using MiniRing.Body;
+using MiniRing.Materials;
 
 namespace MiniRing;
 
@@ -21,6 +22,20 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
 
     public static BodyBuild Standard { get; } = new();
 
+    /// <summary>
+    /// 体を作る組織の状態（2026-12-09、docs/plans/BODY_CONDITION_PLAN.md）: 組織ごとの、人の基準に対する材料と働きの係数（骨粗鬆症・心不全・鍛えた心臓のような
+    /// 状態の束を掛け合わせた物）。既定は <see cref="TissueCondition.None"/>（今の体）。寸法ではないので形の選び方（<see cref="SameShape"/>）には入らない。
+    /// 試合の中では変わらない。ボットの感覚には出さない（<c>Fighter.SeenBuild</c>）。
+    /// </summary>
+    public TissueCondition Condition { get; init; } = TissueCondition.None;
+
+    /// <summary>寸法（身長・腕・脚・太さ・脚の対）が <paramref name="other"/> と同じ（組織の状態は見ない）。</summary>
+    public bool SameShape(BodyBuild other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return Height == other.Height && Arms == other.Arms && Legs == other.Legs && Muscle == other.Muscle && FourLegged == other.FourLegged && ExtraLegPairs == other.ExtraLegPairs;
+    }
+
     internal static Vector3 CoxaHalf(Vector3 pelvisHalf) => pelvisHalf * new Vector3(0.45f, 0.50f, 0.10f);
 
     public BodyBuild Validate()
@@ -37,6 +52,8 @@ public sealed record BodyBuild(float Height = 1f, float Arms = 1f, float Legs = 
         {
             throw new ArgumentOutOfRangeException(nameof(BodyBuild), $"足す脚の対は四足の体だけ、0〜{MaxExtraLegPairs} 対にしてください。");
         }
+
+        _ = (Condition ?? throw new ArgumentOutOfRangeException(nameof(Condition), "組織の状態がありません。")).Validate();
 
         return this;
     }

@@ -253,6 +253,60 @@ public sealed class ArchitectureRulesTests
         AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs", "games/MiniRing.Arena/StickGround.cs", "games/MiniRing.Arena/StickKick.cs" }, "FighterSense の組み立て");
     }
 
+    // ── 体の組織の状態（docs/plans/BODY_CONDITION_PLAN.md、2026-12-09）: 層は一方向 ──
+
+    /// <summary>係数を材質へ入れる（<c>MaterialTable.Conditioned</c>・<c>MaterialFactors.Apply</c>）のは材料の表と <c>BoxerAnatomy.Conditioned</c> の 1 か所だけ。</summary>
+    [TestMethod]
+    public void TissueFactors_BecomeMaterials_InOnePlace()
+    {
+        var found = FilesMatching(["games", "src"], new Regex(@"\bConditioned\s*\(\s*(human|MaterialTable\.)|MaterialTable\.Conditioned\s*\(|\.Apply\s*\(\s*(human|MaterialTable\.Human)"));
+        AssertKnown(found, ["games/MiniRing/Materials/MaterialTable.cs", "games/MiniRing/Voxels/BoxerAnatomy.cs"], "組織の係数から材質を作る所");
+    }
+
+    /// <summary>L1 の材料（games/MiniRing/Materials）に書き換えられる static の値を置かない（係数で材質を作り直しても、表の値は変わらない）。</summary>
+    [TestMethod]
+    public void TheMaterialLayer_HasNoMutableStaticValues()
+    {
+        var mutable = new Regex(@"^\s*(public|internal|private|protected)?\s*static\s+(?!readonly\b|class\b|partial\b)[\w<>\[\],.?\s]+\s+\w+\s*(=[^>]|;)");
+        AssertKnown(FilesMatching(["games/MiniRing/Materials"], mutable), [], "L1 の材料に書き換えられる static の値");
+    }
+
+    /// <summary>L5（ボット）は自分・相手の組織の状態を読まない。自分の弱さは感覚の欄（息・疲れ・傷み）からだけ知る。</summary>
+    [TestMethod]
+    public void Bots_DoNotReadTheBodyCondition()
+    {
+        var condition = new Regex(@"\b(TissueCondition|MaterialFactors|BodyConditions|BodyConditionEntry|TissuePhysiology)\b|\.Condition\b");
+        AssertKnown(FilesMatching(["games/MiniRing/Bots"], condition), [], "L5 が体の組織の状態を読んだ（感覚の欄を通す）");
+    }
+
+    /// <summary>感覚の出口へ渡す体格は、組織の状態を消した見える体（<c>Fighter.SeenBuild</c>）。</summary>
+    [TestMethod]
+    public void TheSense_CarriesOnlyTheSeenBuild()
+    {
+        var root = RepoRoot();
+        var game = File.ReadAllText(Path.Combine(root, "games/MiniRing/BoxingGame.cs"));
+        Assert.IsTrue(Regex.IsMatch(game, @"SelfBuild:\s*self\.SeenBuild,\s*OpponentBuild:\s*opponent\.SeenBuild"), "BoxingGame.Sense は SelfBuild・OpponentBuild に SeenBuild（組織の状態を消した体格）を渡す");
+    }
+
+    /// <summary>
+    /// 組織の状態を体に書くのは、試合の前の入口（キャラクターファイルの読み込み・質量の表の鍵・見える体を作る所・調べものの道具）だけ。
+    /// L6（試合・団体）は試合の中で状態を変えない（§1.6: 状態は試合の中で固定）。
+    /// </summary>
+    private static readonly HashSet<string> KnownConditionWriters =
+    [
+        "games/MiniRing/Characters/CharacterRoster.cs", // 読み込みの入口
+        "games/MiniRing/Fighter.cs", // SeenBuild: 感覚へ渡す体格から状態を消す
+        "games/MiniRing/Voxels/BodyMassTable.cs", // 質量の表の鍵の体（状態の密度を数える）
+        "games/MiniRing.Arena/BoutStat.cs", // 調べもの（--redconditions: 試合の前に赤の体を作る）
+    ];
+
+    [TestMethod]
+    public void TheBodyCondition_IsSetOnlyBeforeTheMatch()
+    {
+        var found = FilesMatching(["games"], new Regex(@"(?<![(\w.])Condition\s*=(?![=>])")); // 属性の名前付き引数（JsonIgnore(Condition = ...)）は除く
+        AssertKnown(found, KnownConditionWriters, "体の組織の状態を書いた所（試合の前の入口だけ。試合の中では変えない）");
+    }
+
     private static HashSet<string> FilesMatching(string[] dirs, Regex pattern, Func<string, bool>? include = null)
     {
         var root = RepoRoot();
