@@ -13,7 +13,7 @@ namespace MiniRing.Weapons;
 /// 押しのけられた組織は柄の外へ回る。前腕の軸と柄の軸が同じ線に乗るので、拳は前腕の先にまっすぐ続く。</item>
 /// <item>握りの関節（前腕の先と物をつなぐ玉継手）は今まで通り柄の上の握る所（<see cref="Weapon.GripOf"/>）。拳は柄の上に、手首をその点に置き、
 /// 鍔・もう一方の拳に食い込むときだけ柄頭の側へずらす（<c>Wrists</c>）。</item>
-/// <item>質量は手の組織の密度 × 体積（<see cref="MassPerCell"/>）。物の質量に足され、腕が引く重さ・振りの慣性に入る（素手の拳を外した分が戻る）。</item>
+/// <item>質量は物の剛体には足さない（<see cref="Aigis.Physics.Voxels.VoxelBody.CarriesNoMass"/>）。手の組織の質量（素手の拳と同じ材質の密度 × 体積、削れた分は減る）は手首の腕側 = 前腕の剛体の点の質量（<c>BoxerBody.SetHandMass</c>）。物の重心・慣性は物の材質だけ。</item>
 /// </list>
 /// 近道: docs/DEBT.md「握る拳の形と向き」。
 /// </summary>
@@ -24,13 +24,6 @@ internal static class GripHand
 
     /// <summary>拳の長さ [m]: 手首の点から拳頭の前の面まで（柄の上で 2 つの拳が重ならない間隔・鍔の手前に収める長さ）。</summary>
     public static float Length { get; } = MeasureLength();
-
-    /// <summary>
-    /// 手の 1 セルの質量 [kg]（手の強さの値の密度 313 kg/m³ × セルの体積）。素手の拳（2026-12-08 から組織の密度で 0.61 kg）より軽い 0.16 kg 相当のまま: 握る手を
-    /// 実物の重さにすると、剣・棒・棍棒の扱いが 6 つのテストで変わる（握りの滑り・自分の頭への打撃の届き方・剣先の保ち方。握る手だけを前の値へ戻すと 23 件とも通る）ので、
-    /// 剣士・棒術の型を測り直すまで前の値のまま（同じ手に 2 つの質量: docs/DEBT.md「手の物性を木の値で代用」）。
-    /// </summary>
-    public static float MassPerCell { get; } = MiniRing.Materials.MaterialTable.Hand.Density * HandSkeleton.Cell * HandSkeleton.Cell * HandSkeleton.Cell;
 
     /// <summary>空の握り手の格子（置いたときと同じ大きさ。握っていない間の物の剛体に重ねておく）。</summary>
     public static VoxelGrid EmptyGrid()

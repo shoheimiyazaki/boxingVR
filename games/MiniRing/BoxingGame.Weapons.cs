@@ -430,6 +430,28 @@ public sealed partial class BoxingGame
             }
         }
 
+        // 握る手の組織の質量は前腕へ（手首の腕側。物の質量には足さない）。握っていない・手が無ければ 0。
+        if (fighter.Voxels is { } voxels)
+        {
+            foreach (var hand in Hands)
+            {
+                var mass = 0f;
+                var at = Vector3.Zero;
+                foreach (var weapon in _weapons)
+                {
+                    if (!Weapon.IsWorn(weapon.Kind) && weapon.GripHandFor(fighter, hand, create: false) is { Occupied: true } gripHand)
+                    {
+                        mass = Weapon.MassOf(gripHand.Body.Grid);
+                        at = gripHand.Body.GridToWorld().Translation;
+                        break;
+                    }
+                }
+
+                voxels.SetHandMass(fighter.ForearmId(hand), mass, at);
+                fighter.KeepWristStiffness(hand, voxels.HandInertiaRatio(fighter.ForearmId(hand)));
+            }
+        }
+
         // 切り落とされた腕の手の傷は、その手と一緒に去る（腕が生え直したら新しい手。力の抜けた手がまだ握っている拳は、上で物に残っている）。
         foreach (var hand in Hands)
         {

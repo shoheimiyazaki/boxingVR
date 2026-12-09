@@ -182,7 +182,9 @@ public sealed class Weapon
         }
 
         var empty = GripHand.EmptyGrid();
-        var added = AddHand(empty, new BareHandState(), GripHand.CenterLocal(GripOf(Kind).X), GripHand.MassPerCell);
+        var added = AddHand(empty, new BareHandState(), GripHand.CenterLocal(GripOf(Kind).X));
+        added.Body.CarriesNoMass = true; // 握る手の質量は前腕の側（BoxerBody.SetHandMass）
+        Body.UpdateMass();
         added.MarkEmpty();
         _gripHands.Add((owner, hand, added));
         return added;
@@ -452,7 +454,7 @@ public sealed class Weapon
     public static float MassOf(WeaponKind kind) => MassOf(Build(kind));
 
     /// <summary>格子の質量 [kg]: ボクセルの材質の密度 × 体積の合計。</summary>
-    private static float MassOf(VoxelGrid grid)
+    internal static float MassOf(VoxelGrid grid)
     {
         var mass = 0f;
         for (var m = 1; m < grid.Palette.Count; m++)
