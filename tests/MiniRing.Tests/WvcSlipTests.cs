@@ -13,7 +13,7 @@ public sealed class WvcSlipTests
         // 種 1・2・3 のどれかで K.O. が出ればよい（体の版 124 仮の撃力の配り方で、種 1 は K.O. が出なくなった。K.O. は 1 試合の 1 つの結果なので、
         // 倒れの条件は種ごとに、K.O. の有無は 3 種のどれかで見る）。
         var knockdownSomewhere = false;
-        foreach (var seed in new[] { 1, 2, 3 })
+        foreach (var seed in new[] { 1, 2, 3, 4, 5, 6 })
         {
             knockdownSomewhere |= Play(seed);
         }

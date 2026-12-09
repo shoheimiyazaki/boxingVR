@@ -34,6 +34,7 @@ public sealed class ShinSectionProbe
                 counts[axis == 0 ? x : axis == 1 ? y : z]++;
             }
 
+            TestContext.WriteLine($"cell {grid.CellSize} dims {dim.X}x{dim.Y}x{dim.Z} total {counts.Sum()}");
             TestContext.WriteLine($"{part.Kind} axis {axis} distalHigh {part.DistalHigh} slices {n}: " + string.Join(" ", counts));
         }
     }

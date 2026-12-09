@@ -375,7 +375,7 @@ public sealed class AlienTests
         Assert.AreEqual(2f, perKgFour / perKgTwo, 0.02f, $"four {four.Left:0} J ({four.FrontLegs:0.0} kg of front legs) / two {two.Left:0} J ({two.FrontLegs:0.0} kg)");
     }
 
-    private static readonly float[] Gaps = [0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f];
+    private static readonly float[] Gaps = [0.42f, 0.47f, 0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f, 0.82f];
 
     [TestMethod]
     [DataRow(0f, 0f)]
