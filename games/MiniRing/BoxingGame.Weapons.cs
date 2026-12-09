@@ -2215,7 +2215,12 @@ public sealed partial class BoxingGame
         {
             if (hit.BentFor(kicker.Body) is { } bend && own.BreakBent(kicker.Body.BodyId, bend) is { } bent)
             {
-                BreakBone(attacker, bent, 1f, "kicker-bent");
+                // 蹴った脚の骨が曲げられた接触の内訳（調べもの）: 相手の部位・曲げた断面が体から遠い端（足首側）のどこか・接触の力と速さ
+                var dim = kicker.Body.Grid.Dimensions;
+                var n = bend.Axis == 0 ? dim.X : bend.Axis == 1 ? dim.Y : dim.Z;
+                var along = n > 1 ? bend.Slice / (float)(n - 1) : 0f;
+                var distal = kicker.DistalHigh ? along : 1f - along;
+                BreakBone(attacker, bent, 1f, $"kicker-bent other={part.Kind} distal={distal:0.00} ratio={bend.Ratio:0.0} force={hit.Force:0} approach={hit.ApproachSpeed:0.0}");
             }
 
             if (hit.RemovedA.Count > 0 && own.BreakIfSevered(kicker.Body.BodyId) is { } severed)

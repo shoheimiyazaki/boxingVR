@@ -23,7 +23,7 @@ internal static partial class BoutStat
         ? (int.Parse(w, CultureInfo.InvariantCulture), float.Parse(a, CultureInfo.InvariantCulture), float.Parse(b, CultureInfo.InvariantCulture))
         : null;
 
-    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "stance", "stancelen", "legacyfriction", "wear", "redconditions"];
+    internal static readonly string[] OptionNames = ["bodies", "pairs", "seeds", "seconds", "jobs", "out", "set", "diag", "cmdlog", "behav", "speedlog", "stance", "stancelen", "legacyfriction", "wear", "redconditions"];
 
     private static MiniRing.Weapons.HandWear _wear = MiniRing.Weapons.HandWear.Glove;
 
@@ -127,6 +127,7 @@ internal static partial class BoutStat
         var jobs = o.Int("jobs", 4, min: 1);
         _diagDir = o.Get("diag");
         _cmdLogDir = o.Get("cmdlog");
+        _speedLog = o.Get("speedlog") is { } sl ? float.Parse(sl, CultureInfo.InvariantCulture) : 0f;
         _behav = o.Get("behav") is not null;
         _behavLag = o.Get("behav") is { } bv ? (int)MathF.Round(float.Parse(bv, CultureInfo.InvariantCulture) * 240f) : 0;
         var work = bodies.SelectMany(b => pairs.SelectMany(p => seeds.Select(s => (Body: b, Pair: p, Seed: s)))).ToList();
@@ -138,6 +139,11 @@ internal static partial class BoutStat
             Console.Error.WriteLine($"done {body.Name} {pair.a}:{pair.b} seed {seed}");
         });
         var text = Format([.. rows.Select(r => r!)], seconds);
+        if (_speedLog > 0f)
+        {
+            text += Environment.NewLine + "### 速さの跳ね（部位の速さ > " + _speedLog.ToString("0", CultureInfo.InvariantCulture) + " m/s の歩）" + Environment.NewLine + string.Join(Environment.NewLine, _speedLines.OrderBy(l => l, StringComparer.Ordinal)) + Environment.NewLine;
+        }
+
         if (AssistStats.Summary() is { } assistLine)
         {
             text += Environment.NewLine + assistLine + Environment.NewLine;
@@ -151,6 +157,40 @@ internal static partial class BoutStat
         }
 
         return 0;
+    }
+
+    private static float _speedLog;
+    private static readonly System.Collections.Concurrent.ConcurrentBag<string> _speedLines = [];
+
+    /// <summary>調べもの: 部位の速さが閾値を超えた歩を書き出す（その歩の直前の速さ・その歩の打撃と骨の出来事つき）。</summary>
+    private static void LogSpeeds(BoxingGame game, HitLog hitLog, Body body, string red, string blue, int seed, float t, Dictionary<(int, int), float> prev)
+    {
+        var fighters = new[] { game.Player, game.Cpu };
+        for (var k = 0; k < 2; k++)
+        {
+            if (fighters[k].Voxels is not { } vox)
+            {
+                continue;
+            }
+
+            foreach (var part in vox.Parts)
+            {
+                var id = part.Body.BodyId;
+                var st = game.World.GetState(id);
+                var v = st.LinearVelocity.Length();
+                var w = st.AngularVelocity.Length();
+                var before = prev.GetValueOrDefault((k, id));
+                prev[(k, id)] = v;
+                if (v <= _speedLog && w <= _speedLog * 10f)
+                {
+                    continue;
+                }
+
+                var events = string.Join("; ", hitLog.Events.Where(e => Math.Abs(e.Time - t) < 1e-4f && e.Kind is HitLogKind.Hit or HitLogKind.Bone or HitLogKind.Sever)
+                    .Select(e => $"{e.Kind}:{e.Attacker}>{e.Victim}:{e.Tool}{e.Part}:{e.Speed:0}m/s"));
+                _speedLines.Add(string.Create(CultureInfo.InvariantCulture, $"- {red}:{blue} 種 {seed} t {t:00.0000} {(k == 0 ? "赤" : "青")} {part.Kind} 速さ {v:0.0} m/s（前の歩 {before:0.0}）角速度 {w:0} rad/s {events}"));
+            }
+        }
     }
 
     private static Row Run(Body body, string red, string blue, int seed, float seconds)
@@ -174,6 +214,7 @@ internal static partial class BoutStat
         var cmdLines = new[] { new List<string>(), new List<string>() };
         var behavRec = _behav ? new BehavRec() : null;
         BehavTracker[]? behav = behavRec is null ? null : [new BehavTracker("赤", body.Tuning.Locomotion?.CommandVelocityMax ?? 0f), new BehavTracker("青", body.Tuning.Locomotion?.CommandVelocityMax ?? 0f)];
+        var prevSpeed = new Dictionary<(int, int), float>();
         Vector3? lastRed = null;
         Vector3? lastBlue = null;
         for (var i = 0; i < steps; i++)
@@ -181,6 +222,11 @@ internal static partial class BoutStat
             var t = (i + 1) * Dt;
             game.Step(default, Dt);
             hitLog.Record(t);
+            if (_speedLog > 0f)
+            {
+                LogSpeeds(game, hitLog, body, red, blue, seed, t, prevSpeed);
+            }
+
             acc[0].AddStamina(game.Player.Stamina);
             acc[1].AddStamina(game.Cpu.Stamina);
             var fighters = new[] { game.Player, game.Cpu };
@@ -413,6 +459,22 @@ internal static partial class BoutStat
         }
     }
 
+    /// <summary>エネルギーが 1500 J を超えた打撃（外れ値）の一覧: 試合・時刻・道具・速さ・乗った質量。</summary>
+    private static void AppendHitOutliers(StringBuilder sb, IReadOnlyList<Row> rows)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        sb.AppendLine();
+        sb.AppendLine("### 外れ値の打撃（エネルギー > 1500 J）");
+        sb.AppendLine();
+        foreach (var row in rows)
+        {
+            foreach (var e in (row.Bones ?? []).Where(e => e.Kind == HitLogKind.Hit && e.Energy > 1500f))
+            {
+                sb.AppendLine(inv, $"- {row.Body} {row.Pair} 種 {row.Seed} t {e.Time:0.000} {e.Attacker}→{e.Victim} {e.Tool} 速さ {e.Speed:0.0} m/s エネルギー {e.Energy:0} J {e.Note}");
+            }
+        }
+    }
+
     /// <summary>
     /// 骨が折れた・断たれた出どころ: 折れた部位 × 折れ方（victim = 打たれた側 / kicker・striker = 打った側自身の骨 / carve = 運動エネルギーで掘った）
     /// × 同じ歩に同じ人が当たった接触の道具の部位（Cut の toolPart）。数は 1 試合 1 件の重みで数えた合計。
@@ -430,7 +492,7 @@ internal static partial class BoutStat
                 var ev = row.Bones ?? [];
                 foreach (var b in ev.Where(e => e.Kind == HitLogKind.Bone))
                 {
-                    var src = b.Note.Contains("src=", StringComparison.Ordinal) ? b.Note[(b.Note.IndexOf("src=", StringComparison.Ordinal) + 4)..] : "?";
+                    var src = b.Note.Contains("src=", StringComparison.Ordinal) ? b.Note[(b.Note.IndexOf("src=", StringComparison.Ordinal) + 4)..].Split(' ')[0] : "?";
                     var tools = ev.Where(e => e.Kind == HitLogKind.Cut && Math.Abs(e.Time - b.Time) < 1e-4f && (e.Victim == b.Victim || e.Attacker == b.Victim)).Select(e => e.Tool).Distinct().Order().ToList();
                     var key = $"{b.Part} {src} [{string.Join(",", tools)}] {(b.Note.StartsWith("bent", StringComparison.Ordinal) ? "bent" : "snapped")}";
                     tally[key] = tally.GetValueOrDefault(key) + 1;
@@ -438,6 +500,13 @@ internal static partial class BoutStat
             }
 
             sb.AppendLine($"- {g.Key.Body} {g.Key.Pair}: " + string.Join(" / ", tally.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key}×{kv.Value}")));
+            foreach (var row in g)
+            {
+                foreach (var b in (row.Bones ?? []).Where(e => e.Kind == HitLogKind.Bone && e.Note.Contains("kicker-bent other=", StringComparison.Ordinal)))
+                {
+                    sb.AppendLine(CultureInfo.InvariantCulture, $"  - 蹴った脚の曲げ 種 {row.Seed} t {b.Time:0.000} {b.Victim} {b.Part} {b.Note}");
+                }
+            }
         }
     }
 
@@ -536,6 +605,7 @@ internal static partial class BoutStat
         AppendStamina(sb, rows);
         AppendBones(sb, rows);
         AppendBoneSources(sb, rows);
+        AppendHitOutliers(sb, rows);
         AppendHits(sb, rows);
         AppendHitsByTool(sb, rows);
         AppendWeaponHits(sb, rows);

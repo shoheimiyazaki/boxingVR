@@ -58,11 +58,12 @@ public sealed partial class Fighter
     /// </summary>
     public void SpreadImpulse(int body, Vector3 point, Vector3 impulse, float effectiveMass)
     {
-        var state = _world.GetState(body);
+        // 角力積は掛けない（2026-12-09）: 有効質量は関節でつながった木の慣性（回りの拘束を含む）で測った当たる点の質量なので、点の動きは
+        // その質量の線の力積で決まり、軽い部位 1 つへ r × J の角力積まで掛けると同じ回転を二重に数える。足（慣性が小さい）は
+        // 1 歩で 2500 rad/s まで回され、当たる速さ（線速度 + 角速度 × r）が 40 m/s と出て撃力がさらに増えた（boutstat --speedlog）。
         var own = _world.GetMass(body);
         var local = effectiveMass > own ? impulse * (own / effectiveMass) : impulse; // 当たった部位の分: 質量 × (J / M_eff)（有効質量が部位より軽いことは無い）
         _world.ApplyLinearImpulse(body, local);
-        _world.ApplyAngularImpulse(body, Vector3.Cross(point - state.Position, local));
         var rest = impulse - local;
         if (rest.LengthSquared() < 1e-12f || RootPartOf(body) is not { } start)
         {
