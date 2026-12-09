@@ -1190,7 +1190,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         SpawnChunks(_chunks, recoil);
         if (result?.Break is { } broken)
         {
-            BreakBone(victim, broken, strength);
+            BreakBone(victim, broken, strength, "carve");
         }
 
         var fatal = false;
@@ -2188,7 +2188,7 @@ public readonly record struct RegrowthEvent(Fighter Fighter, int Body);
 public readonly record struct WeaponSupplyEvent(Fighter Fighter, Weapons.WeaponKind Kind);
 
 /// <summary>骨が折れて、肉だけでつながった（<paramref name="Bent"/> なら打撃の曲げで、でなければ削られて断たれた）。</summary>
-public readonly record struct BoneBreakEvent(Fighter Victim, BodyPartKind Part, Vector3 Position, bool Bent, int Body = -1);
+public readonly record struct BoneBreakEvent(Fighter Victim, BodyPartKind Part, Vector3 Position, bool Bent, int Body = -1, string Source = "");
 
 /// <summary>
 /// ボクセルの物どうしが、何も壊さずにぶつかった瞬間（2026-11-12）。<paramref name="Pair"/> はぶつかった面の材質の組

@@ -486,6 +486,12 @@ public sealed record BotStyle
     public float KickRangeFit { get; init; }
 
     /// <summary>
+    /// 攻めに入るとき、蹴るかを先に決め（<see cref="KickRate"/>）、蹴りの始めの間合い（<see cref="KickSpec.Standoff"/>）まで近づいてから蹴る（偽なら今までどおり、拳の間合い
+    /// <see cref="AttackRange"/> まで近づいてから拳・肘・蹴りを選ぶ）。蹴りは拳より遠くから届くので、拳の間合いで蹴ると脚が伸び切る前に腿・脛が当たる（P9）。
+    /// </summary>
+    public bool KickPlan { get; init; }
+
+    /// <summary>
     /// 攻めるとき、拳・蹴りの代わりに肘打ち（<see cref="ElbowSpec"/>）を選ぶ気（0..1）。0 なら肘を使わない（乱数の消費も今までと同じ）。
     /// 実際に選ぶ確率は、この値 × 今の間合いが肘の届く間合いに合う度合い（<see cref="ElbowRangeFit"/>）。
     /// </summary>

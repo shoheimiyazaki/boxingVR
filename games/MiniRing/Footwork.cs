@@ -104,18 +104,20 @@ public sealed record FootworkTuning
     public float KickFootForceGain { get; init; } = 4f;
 
     /// <summary>
-    /// 膝の制御（蹴り、<see cref="LegCommand.KneeLocal"/>）の膝の点を目標へ引くバネと減衰 [1/s², 1/s]（拳・足首と同じ PD）と、力の上限が歩く足の上限の何倍か。
-    /// 足首 1 点だった蹴りの力（<see cref="KickFootForceGain"/>）の考え方を膝へ移した値（調べ方は docs/TAEKWONDO.md）。
+    /// 膝の制御（蹴り、<see cref="LegCommand.KneeLocal"/>）の膝の点を目標へ引くバネと減衰 [1/s², 1/s]（拳・足首と同じ PD）。力の上限は股の筋のトルク（
+    /// <c>HipMaxTorque</c> × <see cref="KickLegTorqueGain"/>）÷ 腿の長さ（P9、体の版 123。以前は歩く足の上限の 4 倍という外から足した値）。
     /// </summary>
     public float KneeKp { get; init; } = 319.5f;
     public float KneeKd { get; init; } = 29.79f;
-    public float KickKneeForceGain { get; init; } = 4f;
 
     /// <summary>
     /// 膝の制御で蹴っている脚の、股と膝のサーボが出せるトルクの倍率（歩く足の値に対して）。歩く足のトルクは床へ足を置く強さで決めた値で、
     /// 蹴りの腿の振りとすねの伸ばしは脚の筋肉の全力（足首 1 点の近道 <see cref="KickFootForceGain"/> と同じ事情）。
+    /// 2026-12-09（体の版 125 仮）: 3 → 1（見えない倍率をやめた: 股・膝のトルクは筋の断面 × てこの長さの値のまま）。3 だと足先が 20 m/s を超える歩が
+    /// 2065 歩・最大 28.8 m/s（実物の足先は 15〜20 m/s）で、1 では 76 歩・最大 21.1 m/s、蹴りの当たる速さは 5.79→5.66 m/s・エネルギーは 72.7→70.7 J とほぼ同じ
+    /// （3 組 × 48 種、boutstat --speedlog）。蹴りの膝の点を引く力の上限（股のトルク × この倍率 ÷ 腿の長さ）も同じ値で小さくなる。
     /// </summary>
-    public float KickLegTorqueGain { get; init; } = 3f;
+    public float KickLegTorqueGain { get; init; } = 1f;
 
     /// <summary>膝の制御で蹴っている脚の、股・膝のサーボの最大の速さ [rad/s]（歩く足は 5.96）。すねを振る速さの上限（足首 1 点の近道の代わりに、関節の速さの上限で決める）。</summary>
     public float KickLegServoSpeed { get; init; } = 17.87f;

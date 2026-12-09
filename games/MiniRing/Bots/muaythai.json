@@ -8,7 +8,7 @@
   "DefenseRate": 0.75, "CounterRate": 0.7, "ReactionTime": 0.2853, "Anticipation": 0.7,
   "ThrowRate": 0, "ClinchRate": 0, "ReadGuard": 0.7,
   "ElbowTuck": 0.7,
-  "KickRate": 0.4, "KickDuration": 1.343, "KickRangeFit": 1.0,
+  "KickRate": 0.4, "KickDuration": 1.343, "KickRangeFit": 1.0, "KickPlan": true,
   "KickWeights": { "Front": 0.6, "Low": 1.5, "Middle": 1.5, "Knee": 2, "Roundhouse": 3, "RoundhouseHigh": 1 },
   "LeadKickWeights": { "Front": 1.5, "RoundhouseLow": 1.5, "Knee": 1 },
   "ElbowRate": 0.55, "ElbowRangeFit": 0.8,

@@ -580,8 +580,10 @@ public sealed partial class Fighter
         leg.LastError = goal - kneeNow;
         var mass = _world.GetMass(leg.Thigh) + _world.GetMass(leg.Shin) + _world.GetMass(leg.Heel) + _world.GetMass(leg.Toe);
         var scale = LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg)) * Tone;
+        // 膝の点を引く力の上限は、股の筋が出せるトルク（蹴りの全力 = サーボの強さと同じ HipMaxTorque × KickLegTorqueGain）を、股から膝までのてこ（腿の長さ）で割った力。
+        // 以前の「歩く足の上限（床の摩擦に勝つ分）× 4」は外から足した近道で、速い蹴り（回し蹴り上の前脚: 目標 11.8 に対し体 6.5 m/s）が筋のトルクより小さい力で頭打ちになっていた（P9-1）。
         var force = ClampLength(FighterMath.HandAccel(kneeNow, velocity, goal, targetVelocity, t.KneeKp, t.KneeKd) * mass,
-            t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale * scale * t.KickKneeForceGain);
+            _tuning.HipMaxTorque * _tuning.TorqueScale * t.KickLegTorqueGain * scale / MathF.Max(1e-3f, thighLength));
         // 力は膝の点にかかる（腿の重心まわりのトルクにもなる）。反作用は骨盤へ（脚の筋肉が体と脚の間で出す力）。
         force = PayLegDrive(leg, leg.Thigh, velocity, force, dt); // 脚の筋肉の仕事はその脚の蓄えから
         if (Attached(leg.Thigh, Parts.Pelvis)) // 作用と反作用は対で（片方だけが外れていたら、どちらにも掛けない）

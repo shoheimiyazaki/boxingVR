@@ -14,7 +14,7 @@ public enum KickTechnique { Front, Low, Middle, High, Knee, Roundhouse, Side, Ba
 /// <para>
 /// 回しながら出す 4 種（<see cref="Turns"/>）は、足首の目標に加えて体の向き（<see cref="FaceYaw"/>）と胴のひねり（<see cref="TorsoTwist"/>）の経路を持つ。
 /// どれも <see cref="FighterCommand"/> の目標（<c>FaceDirection</c>・<c>TwistBias</c>・脚の目標）で、体が物理で追った結果が見た目になる。
-/// <paramref name="Standoff"/> は、その蹴りが届く胸と胸の距離（腕の長さの倍数）: 足は腕より短く、高い所・回る蹴りほど近づく。
+/// <paramref name="Standoff"/> は、その蹴りが届く胸と胸の距離（腕の長さの倍数）: 蹴り始めの間合い（蹴る間に踏み込んで詰まる）: 手作りの蹴りは、試合で足先・足が山の速さの 8 割以上で当たった蹴りの始めの間合い（横 1.07・下段 1.38（n=3）・回し蹴り 1.1。当たる間合いは腕の 1.4〜1.5 倍）から（P9、docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md）。
 /// <paramref name="FootPitch"/> は足首の曲げの目標 [rad]（正でつま先が下がる）。足のどこが先に当たるか（甲・かかと）は、この足首の向きと脚の骨のボクセルの接触で決まる。
 /// </para>
 /// </summary>
@@ -68,10 +68,13 @@ public readonly record struct KickSpec(KickTechnique Technique, float Duration, 
     {
         // 前蹴り（中段）: 人の動き（極真空手の中段の前蹴り S02、ミット 1.04 m）の手本 front_mid.json を膝の制御でなぞる。狙いは胴（胸と腰の中点）。手作りの足首の経路は HandmadeFront（比べもの用）。
         KickTechnique.Front => FromCapture(technique, FrontCapture.Value, FrontTunes.Value),
-        KickTechnique.Low => new(technique, 1.427f, 0.65f, 0.38f, 0.16f, Standoff: 0.95f),
-        KickTechnique.Middle => new(technique, 1.594f, 0.72f, 0.60f, 0.15f, Standoff: 0.9f),
-        KickTechnique.High => new(technique, 1.880f, 0.78f, 0.82f, 0.12f, Standoff: 0.8f),
-        KickTechnique.Knee => new(technique, 1.259f, 0f, 0.56f, 0.08f, Standoff: 0.8f, FootPitch: 0.9f),
+        // 手作りの 6 種（下段・中段・上段・膝・横・後ろ・かかと落とし）の長さ [s]（P9、体の版 123）: 以前は 1.26〜1.88 s（人形の時間を実物大へ換算した値）で、目標の足が 2〜6 m/s と実物の回し蹴り
+        // （足首の山 7.9〜11.7 m/s、Szczęsna ら 2021）の半分以下だった。人の手本（`Bots/kicks/*.json` の `HumanSeconds`）は構えから戻りまで 0.68〜1.09 s、横蹴りの実測は 0.7〜0.84 s（Pieter & Pieter 1995、
+        // Mailapalli ら 2015 の総説の表。列の読みは未確認）、跳び後ろ蹴りは 0.9 s。手本のある蹴りと同じ帯（0.7〜0.9 s）に置き、高く振り上げる蹴りほど少し長くした（上段 0.85・後ろ・かかと落とし 0.9）。
+        KickTechnique.Low => new(technique, 0.80f, 0.65f, 0.38f, 0.16f, Standoff: 1.2f),
+        KickTechnique.Middle => new(technique, 0.75f, 0.72f, 0.60f, 0.15f, Standoff: 1.15f),
+        KickTechnique.High => new(technique, 0.85f, 0.78f, 0.82f, 0.12f, Standoff: 1.1f),
+        KickTechnique.Knee => new(technique, 0.70f, 0f, 0.56f, 0.08f, Standoff: 0.8f, FootPitch: 0.9f),
         // 回し蹴り（中段）: 胴（脇腹・肝臓）への蹴り。手本は人の下段と上段を狙いの高さで混ぜた物（roundhouse_mid.json。人のデータに中段の廻し蹴りが無い）。
         // 練習の差分（間合い・長さ・足首の曲げ・当たる瞬間の腿の向き・膝を開く拍子）は roundhouse_mid.tune.json。docs/arena/kick_shin_lmh_*.md。
         // Practiced は手作り（kneelab 段 2）で、HandmadeRoundhouse（比べもの用）だけが使う。2026-11-18 に床から支える体（PhysicsVersion 48）で練習し直した
@@ -82,11 +85,11 @@ public readonly record struct KickSpec(KickTechnique Technique, float Duration, 
         // 回し蹴り（下段）: 人の廻し蹴り下段（膝〜腰のミット）の手本。狙いは相手の腿。
         KickTechnique.RoundhouseLow => FromCapture(technique, LowCapture.Value, LowTunes.Value),
         // 横蹴り: 膝を胸へたたみ、体を横へ向けて（足が相手へ向く）、足の外側・かかとで真っすぐ押し出す。
-        KickTechnique.Side => new(technique, 1.594f, 0.30f, 0.55f, 0.16f, Twist: 0.5f, Spin: 1.45f, Standoff: 0.95f, FootPitch: 0f),
+        KickTechnique.Side => new(technique, 0.80f, 0.30f, 0.55f, 0.16f, Twist: 0.5f, Spin: 1.45f, Standoff: 1.1f, FootPitch: 0f),
         // 後ろ蹴り: 背を向ける回転（体ごと 150°）の中で脚を畳み、後ろへ伸ばす。足裏・かかとが当たる。
-        KickTechnique.Back => new(technique, 1.678f, 0.20f, 0.50f, 0.12f, Twist: 0.5f, Spin: -2.6f, Standoff: 0.85f, FootPitch: -0.3f),
+        KickTechnique.Back => new(technique, 0.90f, 0.20f, 0.50f, 0.12f, Twist: 0.5f, Spin: -2.6f, Standoff: 0.85f, FootPitch: -0.3f),
         // かかと落とし: 脚を相手の肩より上まで振り上げ（体は正面のまま）、かかとを先に振り下ろす。
-        KickTechnique.Axe => new(technique, 1.762f, 0f, 0.85f, 0.10f, Standoff: 0.85f, FootPitch: -0.6f),
+        KickTechnique.Axe => new(technique, 0.90f, 0f, 0.85f, 0.10f, Standoff: 0.85f, FootPitch: -0.6f),
         _ => throw new ArgumentOutOfRangeException(nameof(technique)),
     };
 

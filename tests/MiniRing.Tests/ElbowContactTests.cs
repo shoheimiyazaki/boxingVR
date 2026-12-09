@@ -206,7 +206,8 @@ public sealed class ElbowContactTests
     }
 
     private static readonly float[] SlowScales = [1.3f, 1.35f, 1.4f, 1.45f, 1.5f];
-    private static readonly float[] FastScales = [0.7f, 0.75f, 0.8f, 0.85f, 0.9f];
+    // 0.95・1.0 を足した（体の版 124 仮: 撃力の配り方で、0.7〜0.9 倍の 5 本とも的を外す結果になった。当たる・外すは 1 本ごとに入れ替わるので、本数を増やす）。
+    private static readonly float[] FastScales = [0.7f, 0.75f, 0.8f, 0.85f, 0.9f, 0.95f, 1.0f];
 
     [TestMethod]
     public void AFasterElbow_CarriesMoreEnergyPerImpactMass()

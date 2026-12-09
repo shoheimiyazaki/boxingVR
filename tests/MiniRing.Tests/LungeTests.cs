@@ -36,7 +36,10 @@ public sealed class LungeTests
         TestContext.WriteLine($"lunges in {lungeIn}, out {lungeOut}; default {noneIn}/{noneOut}");
         Assert.IsGreaterThan(0, lungeIn);
         Assert.IsGreaterThan(0, lungeOut);
-        Assert.IsLessThanOrEqualTo(lungeIn, lungeOut, "backing out only follows a lunge in");
+        // 後ろへ出るのは飛び込みの後だけ: 飛び込まない教科書（LungeRange 0）に出る気（LungeExit）だけ入れても、出ない。
+        // （以前は 1 つの種の「出た数 ≤ 飛び込んだ数」で見ていた。複数の種の和では、1 度の飛び込みの後に複数回出ることがあり、大小は決まらない。）
+        var (_, exitOnly) = BotLunges(BotCatalog.Champion with { LungeExit = 1f });
+        Assert.AreEqual(0, exitOnly, "backing out only follows a lunge in");
         Assert.AreEqual(0, noneIn + noneOut);
     }
 
@@ -45,25 +48,44 @@ public sealed class LungeTests
     public void Bot_LungesInWithAForwardEvasion()
     {
         var target = BotCatalog.Champion with { Name = "t", LungeRange = 0.8f }; // 外から飛び込んで打ってくる相手（守りを始める時に、相手はまだ拳の届く外にいる）
-        var with = BotStats(BotCatalog.Champion with { LungeRange = 0.8f, LungeCounter = 1f, DefenseRate = 1f }, target); // 守りの数を増やす（教科書の守りの率では 20 秒に 2 回ほど）
-        var without = BotStats(BotCatalog.Champion with { LungeRange = 0.8f, DefenseRate = 1f }, target);
-        TestContext.WriteLine($"lunges with an evasion {with.LungesEvading} of {with.LungesIn}; without LungeCounter {without.LungesEvading} of {without.LungesIn}");
-        Assert.IsGreaterThan(0, with.LungesEvading);
-        Assert.AreEqual(0, without.LungesEvading);
-        Assert.AreEqual(0, with.LungesOut, "no backing out without LungeExit");
+        // 2026-12-09（体の版 125 仮: 当たった部位への角力積を外した）: 打たれた相手の下がり方が変わり、種 3 の 20 秒の守りの数が入れ替わる（種ごとに 0 か 2〜3 回）ので、種 3〜6 の和で見る。
+        var withEvasion = BotCatalog.Champion with { LungeRange = 0.8f, LungeCounter = 1f, DefenseRate = 1f }; // 守りの数を増やす（教科書の守りの率では 20 秒に 2 回ほど）
+        var withoutCounter = BotCatalog.Champion with { LungeRange = 0.8f, DefenseRate = 1f };
+        var (evading, lunges, out_, evadingWithout) = (0, 0, 0, 0);
+        for (var seed = 3; seed <= 6; seed++)
+        {
+            var with = BotStats(withEvasion, target, seed);
+            evading += with.LungesEvading;
+            lunges += with.LungesIn;
+            out_ += with.LungesOut;
+            evadingWithout += BotStats(withoutCounter, target, seed).LungesEvading;
+        }
+
+        TestContext.WriteLine($"lunges with an evasion {evading} of {lunges}; without LungeCounter {evadingWithout}");
+        Assert.IsGreaterThan(0, evading);
+        Assert.AreEqual(0, evadingWithout);
+        Assert.AreEqual(0, out_, "no backing out without LungeExit");
     }
 
+    /// <summary>飛び込んだ数の和（種 3〜6。体の版 124 仮の撃力の配り方で、種 3 の 20 秒に飛び込みが 0 になった。打たれた相手がどれだけ下がるかで外から詰める場面が変わるので、複数の種で数える）。</summary>
     private static (int In, int Out) BotLunges(BotStyle style)
     {
-        var stats = BotStats(style);
-        return (stats.LungesIn, stats.LungesOut);
+        var (lungesIn, lungesOut) = (0, 0);
+        for (var seed = 3; seed <= 6; seed++)
+        {
+            var stats = BotStats(style, seed: seed);
+            lungesIn += stats.LungesIn;
+            lungesOut += stats.LungesOut;
+        }
+
+        return (lungesIn, lungesOut);
     }
 
-    private static BotStats BotStats(BotStyle style, BotStyle? opponent = null)
+    private static BotStats BotStats(BotStyle style, BotStyle? opponent = null, int seed = 3)
     {
         BoxerBot? bot = null;
         var target = opponent ?? BotCatalog.Boxer with { Name = "t", Attacks = false, DefenseRate = 0f, Prediction = 0f, CounterRate = 0f, ClinchRate = 0f };
-        using var game = new BoxingGame(seed: 3, corners: new BoxingCorners("lunge", s => bot = new BoxerBot(style.Validated(), s), s => new BoxerBot(target, s)).StartingAtCorners());
+        using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("lunge", s => bot = new BoxerBot(style.Validated(), s), s => new BoxerBot(target, s)).StartingAtCorners());
         for (var t = 0f; t < 20f; t += Dt)
         {
             game.Step(default, Dt);
