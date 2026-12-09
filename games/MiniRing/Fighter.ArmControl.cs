@@ -33,7 +33,10 @@ public sealed partial class Fighter
             // 拳は手の位置差で回す。肘打ちでは拳を畳むので、その位置差の代わりに技の回旋指令を使う。
             // どちらも同じ腰→腹→胸の順で伝える。
             var hasElbowTwist = (command.Left.ElbowTarget is not null || command.Right.ElbowTarget is not null) && float.IsFinite(command.TwistBias);
-            var twistTarget = hasElbowTwist ? Math.Clamp(command.TwistBias, -maxTwist, maxTwist) : armTwist;
+            // 握った武器の振り（WeaponSwing.Twist）は、手の位置差の回旋（armTwist）への上乗せ。分割胴は以前、この指令を捨てていた（肘打ちだけが読んだ）。
+            var holdsWeapon = _arms.Any(x => x.Gripping && x.WeaponBody is not null && !x.Glove);
+            var twistTarget = hasElbowTwist ? Math.Clamp(command.TwistBias, -maxTwist, maxTwist)
+                : holdsWeapon && float.IsFinite(command.TwistBias) ? Math.Clamp(armTwist + command.TwistBias, -maxTwist, maxTwist) : armTwist;
             var previous = _abdomenTwist;
             var hipResponse = 1f - MathF.Exp(-dt / _tuning.WavePelvisSeconds);
             var abdomenResponse = 1f - MathF.Exp(-dt / _tuning.WaveAbdomenSeconds);

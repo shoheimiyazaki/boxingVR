@@ -119,7 +119,10 @@ public sealed record WeaponSwing(
             roll = Roll * (1f - u);
         }
 
-        return (new HandCommand(fist * reach, false, Orientation: Orientation(az, el, roll)), twist, step);
+        // 体のバネを手へ移す（拳と同じ一つのモデル: Fighter.TransferBodyMotion。拳は打ち出しの間 1）: 打ちの間だけ、溜め・踏み込み・胴のひねりで体に溜めた運動を
+        // 握った手（武器）の目標の先走りへ渡す。武器の振りだけの別の式ではない。
+        var spring = time >= WindupTime && time < StrikeEnd ? 1f : 0f;
+        return (new HandCommand(fist * reach, false, Spring: spring, Orientation: Orientation(az, el, roll)), twist, step);
     }
 
     /// <summary>構えの指令（<paramref name="family"/> の型の構え。既定は片手の構え）。</summary>
