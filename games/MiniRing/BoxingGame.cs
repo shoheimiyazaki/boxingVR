@@ -1686,6 +1686,19 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// </summary>
     private void StartRound()
     {
+        // 呼ぶ順は固定（試合の再現がこの順に依る）: 世界（L2）→ 選手 → 体 → 持ち物 → 操作元 → 規則の初期化（L6）。
+        var surface = BuildRoundWorld();
+        var (playerTuning, cpuTuning, otherTunings) = SpawnRoundFighters(surface);
+        BuildRoundBodies(playerTuning, cpuTuning, otherTunings);
+        ResetRoundScratch();
+        ArmRoundFighters();
+        BuildRoundControls();
+        ResetRoundRules(surface.Y);
+    }
+
+    /// <summary>前のラウンドの世界・持ち物の記録を捨て、物理ワールドとリング（と部屋の当たり）を作る。リングの面の中心を返す。</summary>
+    private Vector3 BuildRoundWorld()
+    {
         var worldStart = StepProfile.Begin();
         _perception.Clear();
         _perceived.Clear();
@@ -1705,6 +1718,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _ring = new Ring(_world, Layout, RingSurfaceHeight, LivingRoom.PhysicsStageBase);
         var surface = _ring.SurfaceCenter;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
+        return surface;
+    }
+
+    /// <summary>席ごとの始めの位置・向きを決め、選手（剛体の人形）を生む。体の調整値（赤・青・席ごと）を返す。</summary>
+    private (FighterTuning Player, FighterTuning Cpu, FighterTuning[] Others) SpawnRoundFighters(Vector3 surface)
+    {
         var spawnStart = StepProfile.Begin();
         // コーナーから始める試合は、赤・青の休むコーナー（四角は手前左・奥右、檻は 240°・60° の頂点の側）の対角線の上で、互いに向き合う（生成の向きは +Z が 0、Y 軸まわり）。
         // ここでは仮に角の近くへ生み、持ち物を持たせてから、体と持ち物の輪郭が縁に触れない所へ移す（PlaceAtCorner）。
@@ -1750,6 +1769,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         StepProfile.End(StepProfile.Slot.RoundSpawn, spawnStart);
+        return (playerTuning, cpuTuning, otherTunings);
+    }
+
+    /// <summary>選手の体（ボクセル・顔・服）と皮を作る。</summary>
+    private void BuildRoundBodies(FighterTuning playerTuning, FighterTuning cpuTuning, FighterTuning[] otherTunings)
+    {
+        var others = _corners.Others ?? [];
         var bodiesStart = StepProfile.Begin();
         var playerModel = Models.GetOrAdd((playerTuning.HalfExtents, _tuning.ModelSubdivisions), key => BoxerModel.Build(key.Item1, key.Item2));
         var cpuModel = Models.GetOrAdd((cpuTuning.HalfExtents, _tuning.ModelSubdivisions), key => BoxerModel.Build(key.Item1, key.Item2));
@@ -1779,13 +1805,18 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _otherSkins[k] = new BoxerSkin(model, _others[k], otherTunings[k]);
         }
         StepProfile.End(StepProfile.Slot.RoundBodies, bodiesStart);
+        CpuSkin = new BoxerSkin(cpuModel, Cpu, cpuTuning);
+    }
+
+    /// <summary>破片・手の傷・持ち物の記録を、新しい選手に合わせて空にする（`_fighters` を作り直す）。</summary>
+    private void ResetRoundScratch()
+    {
         // 破片はリングの上ならリングの面、その外は箱庭の台座・ローテーブルの天板、さらに外は床で止まる。
         _debris.Clear();
         _impacts.Clear();
         _wounds.Clear();
         _debris.GroundAt = p => LivingRoom.GroundAt(p, Layout, RingSurfaceHeight);
         _debris.Gravity = 9.81f * _tuning.DebrisGravityScale;
-        CpuSkin = new BoxerSkin(cpuModel, Cpu, cpuTuning);
         _fighters = [Player, Cpu, .. _others];
         _wielders.Clear();
         _handLedgers.Clear(); // 選手は作り直した（手の傷も新しい体のもの）
@@ -1797,6 +1828,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _spawnGrace.Clear();
         _spawnOverlaps.Clear();
         ClearFloating();
+    }
+
+    /// <summary>武器を握らせ（または VR では浮かせ）、はめる物をはめ、コーナーへ置く。</summary>
+    private void ArmRoundFighters()
+    {
+        var others = _corners.Others ?? [];
         var armStart = StepProfile.Begin();
         if (_corners.PlayerWeapon is { } playerWeapon)
         {
@@ -1841,6 +1878,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
+    }
+
+    /// <summary>赤・青・席ごとの操作元（ボット・外部）を作り、前のラウンドから覚えたことを引き継がせる。</summary>
+    private void BuildRoundControls()
+    {
+        var others = _corners.Others ?? [];
         var controlStart = StepProfile.Begin();
         // 前のラウンドの操作元から、覚えたことを引き継がせる（学ぶボット。IFighterControl.CarryOver）。
         var previousCpu = _round > 1 ? _cpuControl : null;
@@ -1895,7 +1938,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         StepProfile.End(StepProfile.Slot.RoundControl, controlStart);
-        ResetSeats(surface.Y);
+    }
+
+    /// <summary>試合の規則の状態（ゴング・メッセージ・ラウンドの残り・決着）を始めに戻す（L6）。</summary>
+    private void ResetRoundRules(float surfaceY)
+    {
+        ResetSeats(surfaceY);
         _roundOverTimer = 0f;
         LastHit = null;
         _preStepGloveVelocity.Clear();

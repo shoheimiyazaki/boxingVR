@@ -725,7 +725,7 @@ public sealed partial class Fighter
         var target = (float.IsFinite(legsAllow) ? MathF.Min(stand, MathF.Max(0.85f * stand, legsAllow)) : stand) + (_standHeight * _tuning.StandHeightRatio * _crouch); // 沈みは無傷の立つ高さに対する割合（頭を下げた長さ）
         // 意識が薄れて張りが抜けると、脚は体重を支えても伸ばしきれず膝が折れて腰が落ちる（張りが FaintTone で FaintSag だけ、
         // それより抜けると膝立ち・座り込み・床へ）。倒れた後は、意識が戻るのに合わせてゆっくり腰を上げる（Rise）。
-        target = MathF.Max(0f, target - (stand * (1f - _rise)));
+        target = MathF.Max(0f, target - (stand * (1f - Rise)));
         _hoverHeight = target;
         var pelvis = _world.GetState(Parts.Pelvis);
         // 足の運びの間は、脚が床と体の間でどれだけ重さを受け持つかが姿勢で変わり、骨盤が目標から数 cm ずれたまま止まる
