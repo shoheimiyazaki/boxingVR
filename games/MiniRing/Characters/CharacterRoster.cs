@@ -251,6 +251,10 @@ public static class CharacterRoster
         var wear = HandWears.Parse(Need(body.Wear, "body.wear"));
         var weapon = body.Weapon is null ? (WeaponKind?)null : ParseWeapon(body.Weapon);
         var build = (body.Build ?? throw new InvalidDataException("body.build がありません。")).ToBuild();
+        // 体の組織の状態（2026-12-09）: 状態の束（body.conditions）とキャラだけの係数（body.tissues）を掛け合わせて体に乗せる。範囲の外はここで落とす。
+        var conditionIds = body.Conditions ?? [];
+        var ownTissues = BodyConditions.ParseTissues(body.Tissues, "body.tissues");
+        build = build with { Condition = BodyConditions.Combine(conditionIds, ownTissues) };
         var face = c.Look ?? throw new InvalidDataException("look がありません。");
         if (!Enum.IsDefined(face.Hairstyle))
         {
@@ -273,6 +277,8 @@ public static class CharacterRoster
             Face = ReadFace(c.Face, c.Id!, look),
             Org = org,
             Order = c.Order ?? 0,
+            Conditions = conditionIds,
+            Tissues = ownTissues,
         };
     }
 
@@ -444,6 +450,8 @@ public static class CharacterRoster
     private sealed class BodyDto
     {
         public BuildDto? Build { get; init; }
+        public System.Text.Json.Nodes.JsonObject? Tissues { get; init; }
+        public string[]? Conditions { get; init; }
         public string? Wear { get; init; }
         public string? Weapon { get; init; }
     }

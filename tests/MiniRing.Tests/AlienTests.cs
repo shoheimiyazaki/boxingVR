@@ -363,7 +363,7 @@ public sealed class AlienTests
             var p = f.Parts;
             var front = new[] { p.LeftThigh, p.LeftShin, p.LeftFoot, p.RightThigh, p.RightShin, p.RightFoot, f.ToeId(0), f.ToeId(1) }.Sum(game.World.GetMass);
             // 四足はエイリアンの筋の材質（蓄えの係数が仮に極端: TissuePhysiology）、二足は人の材質で作るので、筋の量を比べるため材質の係数で割る（2026-11-25）。
-            var store = MiniRing.Voxels.TissuePhysiology.Of(MiniRing.Voxels.BoxerBody.PaletteFor(build)).OxygenStore;
+            var store = MiniRing.Voxels.TissuePhysiology.Of(build).OxygenStore;
             return (f.OxygenBudgetOf(MuscleRegion.LeftLeg).Capacity / store, f.OxygenBudgetOf(MuscleRegion.RightLeg).Capacity / store, front);
         }
 
