@@ -1410,6 +1410,8 @@ public sealed partial class Fighter
 
     /// <summary>肩から肘・肘から拳の長さ [m]（調べもの用: 駆動の縮約モデル）。</summary>
     internal (float Upper, float Lower) ArmLengths(Hand hand) => (_arms[(int)hand].UpperLength, _arms[(int)hand].LowerLength);
+    internal (int Shoulder, int Elbow, int Upper, int Fore) ArmServos(Hand hand) => (_arms[(int)hand].ShoulderServo, _arms[(int)hand].ElbowServo, _arms[(int)hand].UpperArm, _arms[(int)hand].Forearm);
+    internal Vector3 ElbowOnForearmProbe(Hand hand) => _arms[(int)hand].ElbowOnForearm;
 
     /// <summary>
     /// いまの姿勢で、拳が方向 <paramref name="direction"/> に当たったときに乗る質量（<see cref="PunchMechanics"/>）。
