@@ -132,14 +132,6 @@ public sealed partial class Fighter
     /// <summary>立っていた体が自分でバランスを失って倒れた、最後の原因（調べもの・実況の手がかり。打たれて意識を失った倒れ方は含まない）。</summary>
     public string? LastFallCause { get; private set; }
     private int _grabbedByCount;
-    private bool _stayDown;
-
-    /// <summary>
-    /// 脚が体を支えられなくなって倒れた（<see cref="TickStanding"/>）。<see cref="_stayDown"/> と同じく起き上がらないが、体が再生して脚が戻れば
-    /// （<see cref="Regrow"/> で <see cref="CanStand"/> が真に戻れば）外れる。死・投げ倒しの「起き上がらない」は外れない。
-    /// </summary>
-    private bool _legsGaveOut;
-
     /// <summary>起き上がらない（死んだ・投げで起き上がれない・脚が支えられなくなった）。</summary>
     private bool StaysDown => _stayDown || _legsGaveOut;
     private readonly List<HumanoidRagdoll.JointGroup> _joints;
@@ -1239,11 +1231,6 @@ public sealed partial class Fighter
     /// <summary>意識が <see cref="FighterTuning.KnockoutConsciousness"/> を下回ったまま続いている時間 [s]。</summary>
     public float FaintTime { get; private set; }
 
-    private bool _counted;
-
-    /// <summary>立っていない（倒れた・起き上がり中）時間 [s]。</summary>
-    private float _onFloorTime;
-
     /// <summary>
     /// 審判がダウンを取る（2026-11-17、ユーザーの指定「倒れてすぐに起き上がれない時に取る。スリップ・投げられてすぐ立ったのは取らない」）:
     /// 倒れてから <see cref="FighterTuning.DownGrace"/> 秒たっても立ち直っていない・意識がノックアウトの線（<see cref="FighterTuning.KnockoutConsciousness"/>）より
@@ -2251,7 +2238,6 @@ public sealed partial class Fighter
     /// </summary>
     public float Rise => _rise;
 
-    private float _rise = 1f;
     private float _recoverTime;
 
     /// <summary>意識が薄れて体の張りが抜けた度合い（0 = 張りが満ちている、1 = 意識が途切れる手前の <see cref="FighterTuning.FaintTone"/> 以下）。ボットはこれを見てガードを下げる。</summary>

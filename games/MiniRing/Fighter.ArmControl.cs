@@ -367,7 +367,7 @@ public sealed partial class Fighter
         // 起き上がる途中（腰を上げきれていない）の分も膝を曲げる: 脚が先に伸びきって体を押し上げない。
         // 脚ごとに: 腰の高さ（無傷の脚の長さから、失った分 LegShortfall を引いた高さ）へ、その脚の体重を受けられる長さで届く角度。
         // 短い脚（切り株）はまっすぐ床へ伸び、長い脚はその分だけ曲げる。無傷なら両脚とも従来の 1 つの角度。
-        var height = 1f + MathF.Min(0f, _crouch) - (1f - _rise) - (LegShortfall / _legFull); // 無傷の脚の長さに対する割合
+        var height = 1f + MathF.Min(0f, _crouch) - (1f - Rise) - (LegShortfall / _legFull); // 無傷の脚の長さに対する割合
         float Squat(int i) => MathF.Acos(Math.Clamp(height * (_legFull / MathF.Max(1e-3f, _legSupport[i])), 0f, 1f));
         LegPose PoseFor(float squat) => FighterMath.Gait(_gaitPhase, blend, _tuning.NeutralHipRadians - squat, _tuning.NeutralKneeRadians + (2f * squat),
             _tuning.GaitHipSwingRadians, _tuning.GaitKneeLiftRadians);
