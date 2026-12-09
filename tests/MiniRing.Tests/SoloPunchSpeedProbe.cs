@@ -39,6 +39,18 @@ public sealed partial class SoloPunchSpeedProbe
     }
 
     [TestMethod]
+    public void MeasureDefaultAir()
+    {
+        foreach (var load in new[] { 0.1343f, BotStyle.MaxTelegraph })
+        {
+            foreach (var distance in new[] { 1.05f, 1.3f, 1.6f })
+            {
+                MeasureSwing("default", FighterTuning.Default, load, distance, null);
+            }
+        }
+    }
+
+    [TestMethod]
     public void MeasureSplitTorso()
     {
         var tuning = FighterTuning.Default with { SplitTorso = true };
@@ -66,7 +78,7 @@ public sealed partial class SoloPunchSpeedProbe
         float contactFriction = 1f)
     {
         var dt = 1f / physicsHz;
-        using var world = new PhysicsWorld(new Vector3(0f, -gravity, 0f), contactFriction, conserveAngularMomentum: tuning.JointDrive);
+        using var world = new PhysicsWorld(new Vector3(0f, -gravity, 0f), contactFriction, conserveAngularMomentum: tuning.JointDrive, totalFriction: tuning.TotalFriction);
         world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
         var fighter = Fighter.Spawn(world, tuning, "solo", Vector3.Zero, 0f);
         var model = BoxerModel.Build(tuning.HalfExtents, tuning.ModelSubdivisions);
@@ -133,6 +145,8 @@ public sealed partial class SoloPunchSpeedProbe
         var hipSweep = 0f;
         var peakForward = 0f;
         var peakTime = 0f;
+        var peakExtension = 0f;
+        var peakShoulderV = 0f;
         var outbound = punch.Action.Duration * PunchSpec.OutboundShare;
         while (punch.Elapsed < outbound)
         {
@@ -179,6 +193,8 @@ public sealed partial class SoloPunchSpeedProbe
                 {
                     peak = speed;
                     peakTime = punch.Elapsed;
+                    peakExtension = Vector3.Distance(fighter.GloveCenter(Hand.Right), shoulder) / fighter.ArmReach;
+                    peakShoulderV = shoulderForward;
                 }
 
                 peakForward = MathF.Max(peakForward, projection);
@@ -193,7 +209,7 @@ public sealed partial class SoloPunchSpeedProbe
 
         Assert.IsTrue(float.IsFinite(peak) && peak > 0f);
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"{setting} load={load:F4}s range={distance:F2} peak={peak:F3}m/s at {peakTime:F4}s forwardPeak={peakForward:F3}m/s"));
+            $"{setting} load={load:F4}s range={distance:F2} peak={peak:F3}m/s at {peakTime:F4}s forwardPeak={peakForward:F3}m/s extension={peakExtension:F2} shoulderV@peak={peakShoulderV:F2} shoulderPeak={shoulderPeak:F2}"));
         return (peak, shoulderPeak, hipSweep, fighter.StepEnergyReleased);
     }
 }

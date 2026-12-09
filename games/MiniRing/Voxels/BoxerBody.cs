@@ -1516,6 +1516,53 @@ public sealed partial class BoxerBody
 
     public VoxelPart? PartOf(int bodyId) => _byBody.GetValueOrDefault(bodyId);
 
+    /// <summary>前腕 <paramref name="forearmId"/> の横向きの慣性が、握る手の質量で何倍になったか（手が無ければ 1）。</summary>
+    public float HandInertiaRatio(int forearmId)
+    {
+        if (PartOf(forearmId) is not { } part)
+        {
+            return 1f;
+        }
+
+        var added = part.Body.PointMassInertia();
+        var total = part.Body.World.GetLocalInertiaDiagonal(forearmId);
+        var bare = 0.5f * ((total.Y - added.Y) + (total.Z - added.Z));
+        return bare > 0f ? 0.5f * (total.Y + total.Z) / bare : 1f;
+    }
+
+    private readonly Dictionary<int, Vector3> _handMassPoint = [];
+
+    /// <summary>
+    /// 物を握る手の組織の質量 <paramref name="mass"/> [kg] を、前腕 <paramref name="forearmId"/> の剛体の、世界の点 <paramref name="worldPoint"/> の所の点の質量にする
+    /// （0 で外す）。手は手首の腕側にあるので、物の質量ではなく腕の質量（腕が引く重さ・振りの慣性）。重心は前腕の原点のまま（docs/DEBT.md「前腕の重心」）。
+    /// 質量と慣性は前腕の全セルを数え直すので、質量が変わったか点が 5 mm 以上動いたときだけ入れ直す。
+    /// </summary>
+    public void SetHandMass(int forearmId, float mass, Vector3 worldPoint)
+    {
+        if (PartOf(forearmId) is not { } part)
+        {
+            return;
+        }
+
+        var state = part.Body.World.GetState(forearmId);
+        var local = Vector3.Transform(worldPoint - state.Position, Quaternion.Conjugate(state.Orientation));
+        if (mass > 0f && _handMassPoint.TryGetValue(forearmId, out var last) && Vector3.DistanceSquared(last, local) < 25e-6f && part.Body.HasPointMass(0, mass))
+        {
+            return;
+        }
+
+        if (mass <= 0f)
+        {
+            _handMassPoint.Remove(forearmId);
+        }
+        else
+        {
+            _handMassPoint[forearmId] = local;
+        }
+
+        part.Body.SetPointMass(0, mass, local);
+    }
+
     /// <summary>
     /// その部位の力（残った筋肉の断面の割合、0..1）。知らない剛体なら 1。
     /// 腕・脚（梁の軸のある部位）は、軸に沿った薄切りごとの肉（皮膚と筋肉）の残りを数え、いちばん細い半分の薄切り（肉のセルが最大の 4 分の 1 未満の端は除く）の平均を取る:

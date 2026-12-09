@@ -299,7 +299,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 127; // 握った武器の振りの胴のひねりが分割胴でも効く・打ちの間の体のバネの移送（127、physics-layers）。脛の骨の軸を 2 × 2 セル以上（126、physics-layers、脛の曲げ）。蹴りも有効質量の道（`ArticulatedStrike`、kick: true）へ。125、physics-layers P9-3。124: 打撃の撃力の配り方: 当たった部位は質量 × J / M_eff、残りは連なった体の木へ（`Fighter.SpreadImpulse`）。124、physics-layers P9-3。123: 肘打ちも有効質量の道（`ArticulatedStrike`）へ。122、physics-layers P5b。121: 当たりの有効質量の道を、関節駆動でない体は全部 `ArticulatedMass` に（`ArticulatedImpact` の設定を消した。標準の体は変わらない。121、physics-layers P5a）・手の組織の密度を実物へ（素手の拳 0.16 → 0.61 kg。MaterialVersion 4。120、physics-layers）・股・膝・足首の位置の拘束を 20 Hz に（`FighterTuning.Default` の `HipJointHz` ほか。蹴りの振りの開き 膝 68 → 16 mm・足首 63 → 21 mm。119、physics-layers）・支えの対の試合の体に仮想の足裏の広げ（外から足す水平の力。`LocomotionTuning.AssistSoleMargin` 0.10 m。118、仮）・体・グローブ・靴の摩擦を、外側の面の材質の値から（`VoxelMechanics.Friction`、MaterialVersion 3。117、仮）・試合の世界の摩擦をクーロンの法則に（接点の数で割る Bepu 2.4 の上限を戻す。116、仮）・手足の支えの対（対の道）の持ち上げを床の衝撃から引く（立っている間のすねが削れていた。115、仮、枝 claude/rise-b8）・床の衝撃のエネルギーを 1 歩ごとの仕事（力積 × 前後の速さの平均）の和に（跳ね続ける手が上腕を断つのを直す。114、仮、枝 claude/rise-b8）・股の振りの上限 90 → 100°（起き上がりに要る最小。113、仮、枝 claude/rise-b8）・手に持つ武器の当たり（相手の体・武器どうし・つなぎ）を 2 歩に 1 度（はめる物は毎歩。112、仮）・握った武器が持ち主の体に当たるかを 4 歩に 1 度（区間の動きを続けて掃く。111、仮）・背骨 20 Hz・肩 45 Hz・肘 60 Hz の関節、首の減衰を臨界に（腰の回りが胸・腕へ届く、段 2a、110、仮）・頭の回りを首と胴につながった体として解く・脳しんとうの値を実物の目安から（ConcussionSpin 38・戻り 0.0208、109、仮）・グローブの手首を芯の後ろへ（芯 = 素手の拳の真ん中、108）・基準の体を実物へ（体重と慣性をボクセルの実測から・175 cm の体・筋の置き直し、107、確定、枝 claude/base-body-v2）・釣り合いの傾き（作用点が足の外へ出る分だけ加速度と重力の向きへ傾ける）・腰と胴の筋の減衰を 1 歩で止めきる量まで（106、仮番号）・ガルヴァ: はめた鎌の固めた手首・組織の材質・体を保つ筋に材質の強さ（105）・足の運び（104）: 加速度でずれた床反力の作用点から足の荷重を出し、体重の乗った足・ひねりの軸足を後にして構えへ近づく 1 歩で選ぶ・切り返しで宙の足を計画し直す（104）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 128; // 握る手の組織の質量（素手の拳と同じ）を物の剛体でなく前腕の点の質量にした・手首の固さは手の質量で変えない（128、physics-layers）。脛の骨の軸を 2 × 2 セル以上（126、physics-layers、脛の曲げ）。蹴りも有効質量の道（`ArticulatedStrike`、kick: true）へ。125、physics-layers P9-3。124: 打撃の撃力の配り方: 当たった部位は質量 × J / M_eff、残りは連なった体の木へ（`Fighter.SpreadImpulse`）。124、physics-layers P9-3。123: 肘打ちも有効質量の道（`ArticulatedStrike`）へ。122、physics-layers P5b。121: 当たりの有効質量の道を、関節駆動でない体は全部 `ArticulatedMass` に（`ArticulatedImpact` の設定を消した。標準の体は変わらない。121、physics-layers P5a）・手の組織の密度を実物へ（素手の拳 0.16 → 0.61 kg。MaterialVersion 4。120、physics-layers）・股・膝・足首の位置の拘束を 20 Hz に（`FighterTuning.Default` の `HipJointHz` ほか。蹴りの振りの開き 膝 68 → 16 mm・足首 63 → 21 mm。119、physics-layers）・支えの対の試合の体に仮想の足裏の広げ（外から足す水平の力。`LocomotionTuning.AssistSoleMargin` 0.10 m。118、仮）・体・グローブ・靴の摩擦を、外側の面の材質の値から（`VoxelMechanics.Friction`、MaterialVersion 3。117、仮）・試合の世界の摩擦をクーロンの法則に（接点の数で割る Bepu 2.4 の上限を戻す。116、仮）・手足の支えの対（対の道）の持ち上げを床の衝撃から引く（立っている間のすねが削れていた。115、仮、枝 claude/rise-b8）・床の衝撃のエネルギーを 1 歩ごとの仕事（力積 × 前後の速さの平均）の和に（跳ね続ける手が上腕を断つのを直す。114、仮、枝 claude/rise-b8）・股の振りの上限 90 → 100°（起き上がりに要る最小。113、仮、枝 claude/rise-b8）・手に持つ武器の当たり（相手の体・武器どうし・つなぎ）を 2 歩に 1 度（はめる物は毎歩。112、仮）・握った武器が持ち主の体に当たるかを 4 歩に 1 度（区間の動きを続けて掃く。111、仮）・背骨 20 Hz・肩 45 Hz・肘 60 Hz の関節、首の減衰を臨界に（腰の回りが胸・腕へ届く、段 2a、110、仮）・頭の回りを首と胴につながった体として解く・脳しんとうの値を実物の目安から（ConcussionSpin 38・戻り 0.0208、109、仮）・グローブの手首を芯の後ろへ（芯 = 素手の拳の真ん中、108）・基準の体を実物へ（体重と慣性をボクセルの実測から・175 cm の体・筋の置き直し、107、確定、枝 claude/base-body-v2）・釣り合いの傾き（作用点が足の外へ出る分だけ加速度と重力の向きへ傾ける）・腰と胴の筋の減衰を 1 歩で止めきる量まで（106、仮番号）・ガルヴァ: はめた鎌の固めた手首・組織の材質・体を保つ筋に材質の強さ（105）・足の運び（104）: 加速度でずれた床反力の作用点から足の荷重を出し、体重の乗った足・ひねりの軸足を後にして構えへ近づく 1 歩で選ぶ・切り返しで宙の足を計画し直す（104）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1366,6 +1366,23 @@ public sealed partial class Fighter
 
     public int ForearmId(Hand hand) => _arms[(int)hand].Forearm;
 
+    /// <summary>
+    /// 握る手の質量で前腕の慣性が <paramref name="inertiaRatio"/> 倍になっても、手首の固さ（N·m/rad = 筋の固さ）は変えない: サーボのバネは
+    /// 前腕と物の実効の慣性に対する周波数なので、固さが ∝ 慣性になってしまう（手の質量で手首が勝手に固くなり、両手の固い手首が押し合う）。周波数を 1/√比 にして戻す。
+    /// </summary>
+    public void KeepWristStiffness(Hand hand, float inertiaRatio)
+    {
+        var arm = _arms[(int)hand];
+        var keep = 1f / MathF.Sqrt(Math.Max(1f, inertiaRatio));
+        if (MathF.Abs(keep - arm.WristInertiaKeep) < 1e-4f)
+        {
+            return;
+        }
+
+        arm.WristInertiaKeep = keep;
+        arm.SetWristStrength(_world, _tuning, arm.LastWristScale);
+    }
+
     /// <summary>その手の側の上腕の剛体（Aigis の Left/Right は本人の左右と逆なので、手から引く）。</summary>
     public int UpperArmId(Hand hand) => _arms[(int)hand].UpperArm;
 
@@ -1410,6 +1427,8 @@ public sealed partial class Fighter
 
     /// <summary>肩から肘・肘から拳の長さ [m]（調べもの用: 駆動の縮約モデル）。</summary>
     internal (float Upper, float Lower) ArmLengths(Hand hand) => (_arms[(int)hand].UpperLength, _arms[(int)hand].LowerLength);
+    internal (int Shoulder, int Elbow, int Upper, int Fore) ArmServos(Hand hand) => (_arms[(int)hand].ShoulderServo, _arms[(int)hand].ElbowServo, _arms[(int)hand].UpperArm, _arms[(int)hand].Forearm);
+    internal Vector3 ElbowOnForearmProbe(Hand hand) => _arms[(int)hand].ElbowOnForearm;
 
     /// <summary>
     /// いまの姿勢で、拳が方向 <paramref name="direction"/> に当たったときに乗る質量（<see cref="PunchMechanics"/>）。
@@ -3858,7 +3877,10 @@ public sealed partial class Fighter
         /// 2026-11-25 までは付けたときだけ割合を掛けず、両手で持った後に添えた手の手首を付け直すと、その手首だけ 1 本で支える固さのままになった
         /// （VR の体は手首の強さを毎歩は入れ直さないので、そのまま残った）。
         /// </summary>
-        private float NewWristHz(FighterTuning tuning) => WristHz(tuning) * MathF.Sqrt(ShareOf(tuning));
+        private float NewWristHz(FighterTuning tuning) => WristHz(tuning) * MathF.Sqrt(ShareOf(tuning)) * WristInertiaKeep;
+
+        /// <summary>手首の固さに掛ける、握る手の質量での慣性の増えの打ち消し（<see cref="Fighter.KeepWristStiffness"/>）。</summary>
+        public float WristInertiaKeep { get; set; } = 1f;
 
         private float NewWristTorque(FighterTuning tuning) => WristTorque(tuning) * tuning.TorqueScale * ShareOf(tuning) * Math.Max(0.01f, LastWristScale);
 
@@ -3897,7 +3919,7 @@ public sealed partial class Fighter
             if (wrist is { } id && world.HasConstraint(id))
             {
                 var share = ShareOf(tuning);
-                world.SetAngularServoSettings(id, WristHz(tuning) * MathF.Sqrt(share), WristTorque(tuning) * tuning.TorqueScale * share * Math.Max(0.01f, scale), WristDamping(tuning));
+                world.SetAngularServoSettings(id, WristHz(tuning) * MathF.Sqrt(share) * WristInertiaKeep, WristTorque(tuning) * tuning.TorqueScale * share * Math.Max(0.01f, scale), WristDamping(tuning));
             }
         }
         public bool GripWasHeld { get; set; }

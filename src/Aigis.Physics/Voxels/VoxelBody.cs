@@ -113,6 +113,7 @@ public sealed class VoxelBody
             var grid = body.Grid;
             var cell = grid.CellSize;
             var volume = cell.X * cell.Y * cell.Z;
+            var carries = !body.CarriesNoMass;
             // 1 つのセル（直方体）の自分の重心まわりの慣性: m (b² + c²) / 12。
             var own = new Vector3((cell.Y * cell.Y) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Y * cell.Y)) / 12f;
             for (var i = 0; i < grid.CellCount; i++)
@@ -131,6 +132,11 @@ public sealed class VoxelBody
                     frictionCount++;
                 }
 
+                if (!carries)
+                {
+                    continue; // 質量を持たない格子（当たりの形だけ）。摩擦の数えは上で済んでいる
+                }
+
                 var m = mechanics.Density * _densityScale * volume;
                 var (x, y, z) = grid.Coordinates(i);
                 var p = body.GridCenterLocal + ((new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * cell) - grid.HalfExtents);
@@ -138,6 +144,14 @@ public sealed class VoxelBody
                 inertia += m * (own + new Vector3(sq.Y + sq.Z, sq.X + sq.Z, sq.X + sq.Y));
                 mass += m;
             }
+        }
+
+        // 別の物の質量を借りて持つ点の質量（握る手: 手の組織の質量は手首の腕側 = 前腕にある）。重心は原点のまま（DEBT）、慣性は原点まわり（平行軸）。
+        foreach (var (pointMass, point) in _pointMasses.Values)
+        {
+            var sq = point * point;
+            inertia += pointMass * new Vector3(sq.Y + sq.Z, sq.X + sq.Z, sq.X + sq.Y);
+            mass += pointMass;
         }
 
         mass = MathF.Max(1e-4f, mass);
@@ -252,6 +266,62 @@ public sealed class VoxelBody
         }
 
         return companion;
+    }
+
+    /// <summary>
+    /// True for a companion grid that is only a contact shape on this rigid body and carries none of its mass (the hand's grid that grips a weapon:
+    /// the hand's tissue is on the forearm's side of the wrist, <see cref="SetPointMass"/>). Its cells still count for friction and for the collider box.
+    /// </summary>
+    public bool CarriesNoMass { get; set; }
+
+    private readonly SortedDictionary<int, (float Mass, Vector3 Point)> _pointMasses = [];
+
+    /// <summary>The principal moments about the origin the point masses add (<see cref="SetPointMass"/>).</summary>
+    public Vector3 PointMassInertia()
+    {
+        var sum = Vector3.Zero;
+        foreach (var (mass, point) in _pointMasses.Values)
+        {
+            var sq = point * point;
+            sum += mass * new Vector3(sq.Y + sq.Z, sq.X + sq.Z, sq.X + sq.Y);
+        }
+
+        return sum;
+    }
+
+    /// <summary>The point mass under <paramref name="key"/> is exactly <paramref name="mass"/> (<see cref="SetPointMass"/>).</summary>
+    public bool HasPointMass(int key, float mass) => _pointMasses.TryGetValue(key, out var p) && p.Mass == mass;
+
+    /// <summary>
+    /// Puts a mass <paramref name="mass"/> [kg] at <paramref name="point"/> (this body's frame) under <paramref name="key"/> (0 removes it), as a point mass in the
+    /// body's mass and moments about its origin (parallel-axis). For a body that counts its mass from materials. The centre of mass stays at the origin.
+    /// </summary>
+    public void SetPointMass(int key, float mass, Vector3 point)
+    {
+        if (!_materialMass || _owner is not null)
+        {
+            throw new InvalidOperationException("Only the owner of a body that counts its mass from materials can carry a point mass.");
+        }
+
+        var had = _pointMasses.TryGetValue(key, out var old);
+        if (mass > 0f)
+        {
+            if (had && old.Mass == mass && old.Point == point)
+            {
+                return;
+            }
+
+            _pointMasses[key] = (mass, point);
+        }
+        else if (!_pointMasses.Remove(key))
+        {
+            return;
+        }
+
+        var (total, inertia) = MassAndInertia();
+        _world.SetDynamicMass(BodyId, total, inertia);
+        _applied = (_applied.Center, _applied.Half, total);
+        _appliedInertia = inertia;
     }
 
     /// <summary>Changes the contact shape without moving the rigid body or its joints.</summary>
@@ -790,7 +860,7 @@ public sealed class VoxelBody
         for (var i = -1; i < _companions.Count; i++)
         {
             var body = i < 0 ? this : _companions[i];
-            mass += withMass ? body.MassOf(body.Grid) : 0f;
+            mass += withMass && !body.CarriesNoMass ? body.MassOf(body.Grid) : 0f;
             if (body.Grid.OccupiedBounds() is { } bounds)
             {
                 any = true;
