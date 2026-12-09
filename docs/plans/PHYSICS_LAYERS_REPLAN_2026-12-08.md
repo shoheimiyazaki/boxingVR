@@ -410,3 +410,11 @@ P0・P1 が済んだら 1 回報告する（V3 が空になった区切り）。
 **単体から出す肩から先だけの理論値**: 拳の速さ ≦ ω肩 × 肩→拳 + ω肘 × 肘→拳 = 8.2 × 0.52 + 11.8 × 0.25 ≒ **7.2 m/s**（向きが全部そろった上限。曲げた腕で 9.7 × 0.35 + 11.8 × 0.25 ≒ 6.3）。
 **実際のパンチ**（相手なし・空中、拳の速さの最大の瞬間、溜め 0.13 / 0.34 s）: 拳 **8.1 / 7.0 m/s**（伸び 0.90 / 0.88）= 肩の点の速さ 4.4 / 3.1（胴・脚から）+ 肩に対する拳 4.0 / 4.2。そのとき関節の角速度は肩 **15.8 / 14.5 rad/s**、肘 **27.3 / 27.0 rad/s**（パンチの間の最大は肩 18.7〜19.6、肘 29）。
 **差**: 肩に対する拳の速さ 4.0〜4.2 は単体の上限 6〜7 より小さい（向きがそろわない分）。**しかし関節の角速度は単体のサーボの 2 倍以上**: 肩 8〜10 → 15〜19 rad/s、肘 11.8 → 27〜29 rad/s（肘は速さの上限 23.8 も越える）。パンチの腕はサーボのトルクで回っていない: 拳を引く筋の力（`ArmMuscle`、腕の筋力の半分と脚・腰から借りる分、DEBT「拳の打撃」）が腕を回している。サーボの最大の力は腕の速さの支配項ではなく、速さを決めるのは拳の力の側（上限 `cap` ≈ 640 N、実際の出力 70〜105 N）と体の側（肩の点の速さ 3〜4 m/s）。つまり「腕単体の力」で測った速さと実際のパンチの腕の速さは別物で、単体サーボを強めても（前項の筋 2 倍）パンチは速くならない理由はこれ。
+
+### V6 の全テスト（この PC で直列、2026-12-09、tower32 に繋がらず）: 17 件が落ちる・うち 6 件は倍率と無関係
+`doll_factor_removal.patch` を当てて全テスト（1966）: 落ちたのは 17 件。**倍率と無関係**（外して同じ 6 件を回すと全部通る）: `OverlapKernelOnTheGpu`・`RunKernelGivesTheSameBlow`（GPU）、`SameStyle_LongArms`、`TheShield_TakesTheSwordsSwing`、`TheSink_GetsAStepPerRead`、`AlternatingRush`（Debug ビルドが走行中の Release の dll に当たった時間の影響の疑い。外した状態では通る。V6 で再確認が要る）。**倍率が原因の 11 件**を 1 件ずつ見た:
+- 首の梁の 4 件（`GreaterActivation`・`CarvingAwayMuscle`・`OnlyOneSidesMuscle`・`ABracedNeck`、`NeckMuscleTests`）: 張力の閾値を二分法で探す上限が 20 万 N で、実物の強さの梁は上限まで折れず「張り 1 = 張り 0」になっていた（測りの道具の限界）。上限を 2000 万 N・60 回にすると 4 件とも通る（守るもの = 張りが強いほど首が折れにくい。値は物理の単調性）。
+- `APaddedFist_CannotBreakSkin_ButCrushes...`（`SubsurfaceCrushTests`）: 打つ速さ 3.357 m/s は人形の強さに合わせた値。実物の強さでは 3.4 m/s で何も潰れず、5〜12 m/s で皮膚は破れず（removed 0）肉 48 セルが潰れてへこむ（守るもの = 詰め物の拳は皮膚を破れずに下の肉を潰す）。速さを実物の拳の 5 m/s にする。
+- `PaddedGlove_ReducesSubsurfaceCrushing`（`HandWearTests`）: 最初の接触の歩だけを見る測りで、実物の強さでは 5〜14 m/s・後ろの質量 30 kg でも詰め物も鉄も 0（比べられない）。接触の間の潰れを足し合わせる測りに直す必要がある。
+- 刃・棍棒の 6 件（`ABladeCut_SpraysTheFlesh`・`TheIronEdge_NotchesTheClub`・`TheSwordsEdge_CutsIntoTheForearm`・`WithASingleSweep_...`・`ASwordSweepingAtTheGuard_...`・`TheClub_StillLandsOnTheOpponent`）: 刃と棍棒の削れの目盛り（`BluntCarve`・`WeaponCarveScale`・鋭さ）が人形の強さに合わせてあり、実物の強さでは通常の振りの速さで切れ・削れが出ない。これは削りの再較正と一緒でないと入らない。
+**結論**: V6 は首 4 件・潰れ 1 件の直しで済む部分と、削りの再較正が要る部分に分かれる。作業中の差分（倍率パッチ + 首の上限 + 潰れの速さ）は `media_tmp/p9/v6_work_in_progress.patch` に保存（コードには入れていない。版は上げていない）。削りの再較正は、拳・蹴り・刃・棍棒の削れ量を 288 試合と `handlelab`・`bladecut` で釣り合わせる大きな段で、この後の作業。
