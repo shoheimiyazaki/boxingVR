@@ -74,8 +74,11 @@ internal sealed class AttackLab(int bouts, float seconds, int seed, Action<strin
         var target = BotCatalog.Boxer with { Name = "target", GuardHeight = TargetGuard, AttackRange = 0.6662f, NeutralRange = 0.6662f, EngageRange = 0.6662f, EdgeRange = 0f, Attacks = false, DefenseRate = 0f, Prediction = 0f, CounterRate = 0f, ClinchRate = 0f, Circling = 0f, HeadMovement = 0f };
         int thrown = 0, hits = 0, head = 0;
         float speed = 0f, fistSpeed = 0f, mass = 0f, energy = 0f, damage = 0f, time = 0f;
-        float gap = 0f;
-        var open = new (float Start, float Energy, HitEvent Hit, float FistSpeed)?[2];
+        float gap = 0f, extension = 0f, peakSum = 0f;
+        var running = new float[2];
+        float allPeaks = 0f; int allCount = 0;
+        void EndPunch(float v) { if (v > 3f) { allPeaks += v; allCount++; } }
+        var open = new (float Start, float Energy, HitEvent Hit, float FistSpeed, float Extension, float Peak)?[2];
         void Flush(int h)
         {
             if (open[h] is { } g)
@@ -84,6 +87,8 @@ internal sealed class AttackLab(int bouts, float seconds, int seed, Action<strin
                 head += g.Hit.Zone is HitZone.Chin or HitZone.Temple or HitZone.Head ? 1 : 0;
                 speed += g.Hit.Speed;
                 fistSpeed += g.FistSpeed;
+                extension += g.Extension;
+                peakSum += g.Peak;
                 mass += g.Hit.ImpactMass;
                 energy += g.Energy;
                 open[h] = null;
@@ -106,6 +111,12 @@ internal sealed class AttackLab(int bouts, float seconds, int seed, Action<strin
                 // punchlabと同じ観測時点: 接触する歩の制御前。筋の力積を適用した後の衝突キャッシュとは時点が異なる。
                 var leftSpeed = game.Cpu.GloveVelocity(Hand.Left).Length();
                 var rightSpeed = game.Cpu.GloveVelocity(Hand.Right).Length();
+                if (leftSpeed < 1f) { EndPunch(running[0]); }
+                if (rightSpeed < 1f) { EndPunch(running[1]); }
+                running[0] = leftSpeed < 1f ? 0f : MathF.Max(running[0], leftSpeed);
+                running[1] = rightSpeed < 1f ? 0f : MathF.Max(running[1], rightSpeed);
+                var leftExtension = System.Numerics.Vector3.Distance(game.Cpu.GloveCenter(Hand.Left), game.Cpu.ShoulderPosition(Hand.Left)) / game.Cpu.ArmReach;
+                var rightExtension = System.Numerics.Vector3.Distance(game.Cpu.GloveCenter(Hand.Right), game.Cpu.ShoulderPosition(Hand.Right)) / game.Cpu.ArmReach;
                 game.Step(default, Dt);
                 gap += System.Numerics.Vector3.Distance(game.Cpu.ChestPosition, game.Player.ChestPosition) / game.Cpu.ArmReach;
                 gapSteps++;
@@ -114,16 +125,17 @@ internal sealed class AttackLab(int bouts, float seconds, int seed, Action<strin
                     damage += hit.Damage;
                     var h = (int)hit.Hand;
                     var before = hit.Hand == Hand.Left ? leftSpeed : rightSpeed;
+                    var reach = hit.Hand == Hand.Left ? leftExtension : rightExtension;
                     var e = 0.5f * hit.ImpactMass * hit.Speed * hit.Speed;
                     // 1 発の拳は、最初に触れてから PunchWindow 秒の接触のうち、いちばん強いものだけを数える（押し付けたままの接触で薄めない）。
                     if (open[h] is { } g && t - g.Start < PunchWindow)
                     {
-                        open[h] = e > g.Energy ? (g.Start, e, hit, before) : g;
+                        open[h] = e > g.Energy ? (g.Start, e, hit, before, reach, running[h]) : g;
                     }
                     else
                     {
                         Flush(h);
-                        open[h] = (t, e, hit, before);
+                        open[h] = (t, e, hit, before, reach, running[h]);
                     }
                 }
             }
@@ -134,6 +146,7 @@ internal sealed class AttackLab(int bouts, float seconds, int seed, Action<strin
             thrown += bots.Sum(x => x.Stats.Techniques.Values.Sum(c => c.Thrown));
         }
 
+        Console.Error.WriteLine($"[attacklab] combo {combo} range {range:0.00} 当たる瞬間の腕の伸び（肩から拳 ÷ 腕の長さ）平均 {(hits > 0 ? extension / hits : 0f):0.00}、その拳が当たるまでに出した最高速 平均 {(hits > 0 ? peakSum / hits : 0f):0.00} m/s、全ての拳（空振り含む）の最高速 平均 {(allCount > 0 ? allPeaks / allCount : 0f):0.00} m/s（{allCount} 本）");
         var steps = Math.Max(1, Combo.Named(combo).Steps.Count);
         return new Result(combo, range, telegraph, thrown / steps, hits, head, hits > 0 ? speed / hits : 0f, hits > 0 ? mass / hits : 0f, hits > 0 ? energy / hits : 0f, damage, time, gap / Math.Max(1, gapSteps), hits > 0 ? fistSpeed / hits : 0f);
     }
