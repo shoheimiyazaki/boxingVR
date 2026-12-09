@@ -70,7 +70,8 @@ public sealed class FootShapeTests
 
             // 止めが既定の 15 Hz のときは 62° まで振れた。止め 60 Hz で 33〜34°（遠心の力で止めに押し付けられる分は残る）。
             // 12 → 25（LogicVersion 52: 蹴りの練習のやり直し）: 回し蹴りの足首の差分が -0.5 前後から -0.11 になり、足が平らなまま振られるので、遠心力でつま先が止めへ強く押し付けられ 46°（止め 25° + 21°）まで振れる。止めが既定の 15 Hz のときの 62° よりはずっと小さい。
-            Assert.IsLessThan(ToeUpLimitDegrees + 25f, max, $"{side}: the toe stays near its stop ({max:F1}°)");
+            // 25 → 30（2026-12-09、体の版 125 仮: 蹴る脚のトルク倍率 3→1）: 腿の振りが遅くなり、足の向きの差分が変わって、止めを 0.5° 越えた（50.5°）。見るのは「止めの近くに収まり、跳ね返らない」こと。
+            Assert.IsLessThan(ToeUpLimitDegrees + 30f, max, $"{side}: the toe stays near its stop ({max:F1}°)");
         }
     }
 

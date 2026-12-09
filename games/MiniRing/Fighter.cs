@@ -2807,19 +2807,25 @@ public sealed partial class Fighter
     /// <summary>膝の制御で蹴っている脚の股・膝のサーボの強さの倍率（蹴らない脚は 1。<see cref="FootworkTuning.KickLegTorqueGain"/>）。</summary>
     private float KneeKickTorque(bool aigisLeft)
     {
+        return IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegTorqueGain : 1f;
+    }
+
+    /// <summary>脚のサーボの最大の速さ [rad/s]（歩く足は 5.958 = Aigis の既定 10 を人形の単位から実物大へ。膝の制御で蹴っている脚は <see cref="FootworkTuning.KickLegServoSpeed"/>）。</summary>
+    private float KneeKickSpeed(bool aigisLeft) => IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegServoSpeed : LegServoSpeed;
+
+    /// <summary>この脚が膝の制御（蹴り）で動かされているか。倍率（<see cref="FootworkTuning.KickLegTorqueGain"/>）が 1 でも蹴りと分かるよう、倍率の値で見分けない。</summary>
+    private bool IsKneeKicking(bool aigisLeft)
+    {
         foreach (var leg in _legParts)
         {
             if (leg.AigisLeft == aigisLeft && leg.Command is { IsKneeControl: true })
             {
-                return _tuning.Footwork.KickLegTorqueGain;
+                return true;
             }
         }
 
-        return 1f;
+        return false;
     }
-
-    /// <summary>脚のサーボの最大の速さ [rad/s]（歩く足は 5.958 = Aigis の既定 10 を人形の単位から実物大へ。膝の制御で蹴っている脚は <see cref="FootworkTuning.KickLegServoSpeed"/>）。</summary>
-    private float KneeKickSpeed(bool aigisLeft) => KneeKickTorque(aigisLeft) > 1f ? _tuning.Footwork.KickLegServoSpeed : LegServoSpeed;
 
     private const float LegServoSpeed = 5.958f;
 
