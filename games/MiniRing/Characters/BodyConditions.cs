@@ -32,6 +32,11 @@ public static class BodyConditions
     {
         ArgumentNullException.ThrowIfNull(ids);
         ArgumentNullException.ThrowIfNull(own);
+        if (ids.Any(string.IsNullOrEmpty))
+        {
+            throw new InvalidDataException("body.conditions に空の id があります。");
+        }
+
         if (ids.Distinct(StringComparer.Ordinal).Count() != ids.Count)
         {
             throw new InvalidDataException($"body.conditions に同じ状態が 2 回あります（{string.Join(", ", ids)}）。");
@@ -177,11 +182,12 @@ public static class BodyConditions
         ArgumentNullException.ThrowIfNull(json);
         var where = $"体の状態 {id}";
         var root = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException($"{where} のファイルはオブジェクトにしてください。");
-        string Text(string key) => root[key]?.GetValue<string>() is { Length: > 0 } text ? text : throw new InvalidDataException($"{where} に {key} がありません。");
+        string Text(string key) => root[key] is JsonValue v && v.GetValueKind() == JsonValueKind.String && v.GetValue<string>() is { Length: > 0 } text ? text
+            : throw new InvalidDataException($"{where} の {key} は空でない文字列にしてください。");
         var sources = root["sources"] as JsonArray ?? throw new InvalidDataException($"{where} に sources（係数の出典）がありません。");
-        if (sources.Count == 0)
+        if (sources.Count == 0 || sources.Any(s => s is not JsonValue v || v.GetValueKind() != JsonValueKind.String))
         {
-            throw new InvalidDataException($"{where} の sources が空です（係数の根拠を書いてください）。");
+            throw new InvalidDataException($"{where} の sources は係数の根拠の文字列の並びにしてください。");
         }
 
         var tissues = ParseTissues(root["tissues"], $"{where}.tissues");

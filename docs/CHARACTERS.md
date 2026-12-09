@@ -46,6 +46,15 @@
 
 力 = `MinMuscleStrength + (1 - MinMuscleStrength) × 残った断面`（肉が無くなっても腱・骨で動かせる分が残る）。
 
+### 組織の状態（`BodyBuild.Condition`、2026-12-09）
+
+体格（寸法）とは別に、体を作る組織の値の倍率を持てる（骨粗鬆症・心不全のようなデバフ、鍛えた心臓のようなバフのベース）。能力値ではなく組織の材料と働きの値で、省略 = 1（今の体）。
+
+- キャラクターファイルの `body.conditions`: 状態の束の id の並び（`games/MiniRing/Characters/conditions/<id>.json`: `osteoporosis`・`heart-failure`・`trained-heart`。名前・物理の要約・出典・係数）。
+- `body.tissues`: そのキャラだけの係数。組織は `skin`・`muscle`・`bone`・`organ`・`nerve`（機械の値: `density`・`strength`・`give`・`tensile`・`stiffness`・`friction`）、`muscle` は働きの値 `force`（断面あたりの力）・`speed`・`oxygen`・`vessel` も、`heart` は `power`、`lung` は `power`・`store`（肺活量 = 血の酸素の蓄え）。
+- 束と差分は掛け合わさる。どの値も 0.1〜10 の有限値でないと読み込みで落ちる（理由付き）。
+- 材質は `BoxerAnatomy.Conditioned`（人の値 × 係数 × 相似の倍率）、働きは `TissuePhysiology.Of(build)`（体の作りの値 × 係数）で、それぞれ 1 か所で入る。ボットは状態を読まない（感覚の体格は `Fighter.SeenBuild`）。仕組みと層の決まりは docs/plans/BODY_CONDITION_PLAN.md。
+
 ## 2.0 顔の部品の表と組み立て（F1、2026-11-19。F2 から試合の頭の顔の層: §2）
 
 - **部品の表**: `games/MiniRing/Voxels/FaceParts/*.json`（部位ごと: `jaw`・`hair`・`beard`・`eyes`・`brows`・`mouth`・`nose`・`ears`、各 6 種と土台 `base.json`）。出どころは Codex の参考図（`docs/plans/face_refs/`）で、`py -3 tools/face-parts/build_face_parts.py` が txt から作り直す。

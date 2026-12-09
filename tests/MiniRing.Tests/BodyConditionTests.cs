@@ -57,7 +57,7 @@ public sealed class BodyConditionTests
     {
         var before = BoxerAnatomy.Palette;
         var after = BoxerBody.PaletteFor(With("osteoporosis"));
-        foreach (var bone in new[] { BoxerAnatomy.Bone, BoxerAnatomy.HandBone })
+        foreach (var bone in new[] { BoxerAnatomy.Bone })
         {
             var b = before[bone].MechanicsOrDefault;
             var a = after[bone].MechanicsOrDefault;

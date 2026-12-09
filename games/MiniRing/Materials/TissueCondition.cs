@@ -76,13 +76,13 @@ public sealed record TissueCondition
 
     public static TissueCondition None { get; } = new();
 
-    /// <summary>皮膚（唇・手の皮膚も）の機械の値。</summary>
+    /// <summary>皮膚（唇も）の機械の値（素手・握る手の格子にはまだ掛からない: docs/DEBT.md「見えない体の状態」）。</summary>
     public MaterialFactors Skin { get; init; } = MaterialFactors.Identity;
 
-    /// <summary>骨格筋（手の筋も）の機械の値。</summary>
+    /// <summary>骨格筋の機械の値。</summary>
     public MaterialFactors Muscle { get; init; } = MaterialFactors.Identity;
 
-    /// <summary>骨（手の骨も）の機械の値。</summary>
+    /// <summary>骨の機械の値。</summary>
     public MaterialFactors Bone { get; init; } = MaterialFactors.Identity;
 
     /// <summary>臓器（心臓・肺・肝臓・腸）の機械の値。</summary>

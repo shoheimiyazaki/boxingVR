@@ -577,18 +577,15 @@ public static class BoxerAnatomy
 
     /// <summary>
     /// 生きた組織の材質（この表の番号）と、その組織の状態の係数（<see cref="TissueCondition"/>）・人の値（相似の倍率の前）。番号は顔の色の表・エイリアンの表でも同じ
-    /// （色・名前を替えるだけで、番号は動かない）。衣装・グローブ・武器・髪・動脈の壁は組織の状態に入らない。手の組織は強さが木の値の近道（<see cref="MaterialTable.Hand"/>）で、
-    /// 密度はその組織の値（<see cref="MaterialTable.HandSkin"/> など）なので、人の値もその形に組む。
+    /// （色・名前を替えるだけで、番号は動かない）。衣装・グローブ・武器・髪・動脈の壁は組織の状態に入らない。手の組織（HandSkin・HandMuscle・HandBone）は体の格子に無く、
+    /// 素手・握る手の格子（<c>BareHandState</c>、武器の側）が共通の表から作るので、まだ状態が掛からない（docs/DEBT.md「見えない体の状態」）。
     /// </summary>
     private static readonly (byte Index, Func<TissueCondition, MaterialFactors> Factors, VoxelMechanics Human)[] LivingTissues =
     [
         (Skin, c => c.Skin, MaterialTable.HumanSkin),
         (Lip, c => c.Skin, MaterialTable.HumanSkin),
-        (HandSkin, c => c.Skin, MaterialTable.HumanHand with { Density = MaterialTable.HumanSkin.Density }),
         (Muscle, c => c.Muscle, MaterialTable.HumanMuscle),
-        (HandMuscle, c => c.Muscle, MaterialTable.HumanHand with { Density = MaterialTable.HumanMuscle.Density }),
         (Bone, c => c.Bone, MaterialTable.HumanBone),
-        (HandBone, c => c.Bone, MaterialTable.HumanHand with { Density = MaterialTable.HumanBone.Density }),
         (Heart, c => c.Organ, MaterialTable.HumanOrgan),
         (Lung, c => c.Organ, MaterialTable.HumanOrgan),
         (Liver, c => c.Organ, MaterialTable.HumanOrgan),
