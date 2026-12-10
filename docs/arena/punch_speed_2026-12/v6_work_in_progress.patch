@@ -1,0 +1,54 @@
+diff --git a/games/MiniRing/Materials/MaterialTable.cs b/games/MiniRing/Materials/MaterialTable.cs
+index 63dd14f1..5357b221 100644
+--- a/games/MiniRing/Materials/MaterialTable.cs
++++ b/games/MiniRing/Materials/MaterialTable.cs
+@@ -89,10 +89,10 @@ public static class MaterialTable
+     /// 段 2（相似の換算、REAL_SCALE_PLAN §2.3）の応力の倍率: 人形のときの <see cref="Similitude"/> に、人形 → 実物大の応力の相似の倍率
+     /// M/(L T²) = 10 / 2.817² = 1.260 を掛けた 0.4033（人の値の 4 割）。今の壊れ方を保つための近道で、段 3 で 1 にする（docs/DEBT.md）。
+     /// </summary>
+-    public const float StressSimilitude = Similitude * 1.2602f;
++    public const float StressSimilitude = 1f;
+ 
+     /// <summary>段 2 のたわむ距離の倍率: 表の値（皮膚 5 mm など）は人形の体のセル（5 mm）で合わせた長さなので、実物大では × L = 2.817。段 3 で人の値（× 1）へ。</summary>
+-    public const float GiveSimilitude = 2.8169f;
++    public const float GiveSimilitude = 1f;
+ 
+     /// <summary>
+     /// 人の材質の値を、段 2 の相似則で今の人形と同じ壊れ方にする（強さ・引張・ヤング率・紐の応力 × <see cref="StressSimilitude"/>、
+diff --git a/tests/MiniRing.Tests/NeckMuscleTests.cs b/tests/MiniRing.Tests/NeckMuscleTests.cs
+index c6bf9698..23080f9a 100644
+--- a/tests/MiniRing.Tests/NeckMuscleTests.cs
++++ b/tests/MiniRing.Tests/NeckMuscleTests.cs
+@@ -15,8 +15,8 @@ public sealed class NeckMuscleTests
+ {
+     private static float Threshold(VoxelGrid grid, Vector3 point, Vector3 dir, float tone, int axis = 1, (int, int)? slices = null)
+     {
+-        float lo = 0f, hi = 200000f;
+-        for (var i = 0; i < 40; i++)
++        float lo = 0f, hi = 20000000f;
++        for (var i = 0; i < 60; i++)
+         {
+             var mid = 0.5f * (lo + hi);
+             if (VoxelBending.FindBreak(grid, point, dir * mid, axis, loadBearingOnly: true, slices ?? BoxerSpine.NeckSlices, tone) is not null)
+diff --git a/tests/MiniRing.Tests/SubsurfaceCrushTests.cs b/tests/MiniRing.Tests/SubsurfaceCrushTests.cs
+index 8ee92c4b..dfa09a9c 100644
+--- a/tests/MiniRing.Tests/SubsurfaceCrushTests.cs
++++ b/tests/MiniRing.Tests/SubsurfaceCrushTests.cs
+@@ -88,6 +88,17 @@ public sealed class SubsurfaceCrushTests
+         return (removed, crushed, topLayer, skinBefore, gloveBefore - glove.Grid.FilledCount);
+     }
+ 
++    [TestMethod]
++    [TestCategory("Probe")]
++    public void SpeedScanProbe()
++    {
++        foreach (var speed in new[] { 3.357f, 5f, 6f, 7f, 8f, 10f, 12f })
++        {
++            var (removed, crushed, top, skin, gloveLost) = Punch(speed, 30f);
++            Console.WriteLine($"SCAN {speed:0.0} m/s: removed {removed}, crushed {crushed}, top {top}/{skin}, gloveLost {gloveLost}");
++        }
++    }
++
+     [TestMethod]
+     public void APaddedFist_CannotBreakSkin_ButCrushesTheFleshBeneath_AndLeavesADent()
+     {
