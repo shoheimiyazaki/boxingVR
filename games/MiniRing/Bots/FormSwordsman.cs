@@ -14,8 +14,11 @@ public static class FormSwordsman
     /// <summary>型で動かす武器か（刀・ロングソード・棒・バット。どれも両手持ち）。</summary>
     public static bool Handles(WeaponKind? weapon) => weapon is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat;
 
-    /// <summary>型で動かす武器か（両手持ちの <see cref="Handles"/> に、片手の剣 <see cref="WeaponKind.IronSword"/> を足したもの。片手剣の左手は盾（空いた手にはめた物）の経路を描く: <see cref="SwordShieldForms"/>）。</summary>
-    public static bool HasForms(WeaponKind? weapon) => Handles(weapon) || weapon == WeaponKind.IronSword;
+    /// <summary>
+    /// 型で動かす武器か（両手持ちの <see cref="Handles"/> に、片手の剣 <see cref="WeaponKind.IronSword"/> とこん棒 <see cref="WeaponKind.WoodenClub"/> を足したもの。
+    /// 片手の武器の左手は、型の前の手の経路を描く（剣と盾は盾、こん棒はグローブの拳: <see cref="SwordForms.SwordShieldFlow"/>・<see cref="SwordForms.ClubFlow"/>）。
+    /// </summary>
+    public static bool HasForms(WeaponKind? weapon) => Handles(weapon) || weapon is WeaponKind.IronSword or WeaponKind.WoodenClub;
 
     // 刀の既定の型はラボの流れる型（2026-12-10、ユーザーの指示「本体のモーションは退避してラボを優先」）。本体の手作りの型（SwordForms.Katana / KatanaAdditional）は
     // 試合の既定から外れ、LegacyKatanaForms として残る（退避）。
@@ -24,20 +27,40 @@ public static class FormSwordsman
 
     /// <summary>退避した、本体の手作りの刀の型（<see cref="SwordForms.Katana"/>。試合の既定では使わない。ドリル・テストが名前で参照する）。</summary>
     public static IReadOnlyList<SwordMotion> LegacyKatanaForms => LegacyKatana.Value;
+
+    // ロングソード・片手剣と盾・こん棒・バットの既定の型もラボの流れる型（同日、同じ指示）。本体の手作りの型は Legacy… として残る（退避。こん棒の今までの動きは ClubBot）。
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> LongswordFlowForms = new(SwordForms.LongswordFlow);
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> SwordShieldFlowForms = new(SwordForms.SwordShieldFlow);
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> ClubFlowForms = new(SwordForms.ClubFlow);
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> BatFlowForms = new(SwordForms.BatFlow);
     private static readonly Lazy<IReadOnlyList<SwordMotion>> LongswordForms = new(SwordForms.Longsword);
+
+    /// <summary>退避した、本体の手作りのロングソードの型（<see cref="SwordForms.Longsword"/> の最初の「構えの型」を除いた打ち。試合の既定では使わない）。</summary>
+    public static IReadOnlyList<SwordMotion> LegacyLongswordForms => [.. LongswordForms.Value.Skip(1)];
+
+    /// <summary>退避した、本体の手作りのロングソードの構え（Vom Tag。<see cref="LegacyLongswordForms"/> の始まり）。</summary>
+    public static MotionFrame LegacyLongswordGuard => LongswordForms.Value[0].Frames[0];
+
+    /// <summary>退避した、本体の手作りの片手剣と盾の型（<see cref="SwordShieldForms.Forms"/>。構えは <see cref="SwordShieldForms.Guard"/>）。</summary>
+    public static IReadOnlyList<SwordMotion> LegacySwordShieldForms => SwordShieldForms.Forms();
+
+    /// <summary>退避した、本体の手作りのバットの型（<see cref="BatForms.Forms"/>。構えは <see cref="BatForms.Guard"/>）。</summary>
+    public static IReadOnlyList<SwordMotion> LegacyBatForms => BatForms.Forms();
 
     /// <summary>
     /// 打ちの型の一覧。刀は <see cref="SwordForms.KatanaFlow"/>（ラボの流れる型: 斬り 9 + つないだ 8。名前は <c>flow-men</c>・<c>flow-kesa</c>…）、
-    /// ロングソードは <see cref="SwordForms.Longsword"/> の最初の「構えの型」を除いた 5 つの打ち（Oberhau・Zornhau・Zwerchhau・Unterhau・Stich）。
+    /// ロングソード・片手剣と盾・こん棒・バットもラボの流れる型（刀の技の表を武器ごとの倍率で回したもの: <see cref="SwordForms.LongswordFlow"/>・<see cref="SwordForms.SwordShieldFlow"/>・
+    /// <see cref="SwordForms.ClubFlow"/>・<see cref="SwordForms.BatFlow"/>。名前は刀と同じ <c>flow-…</c>、バットは振り <c>flow-bat-swing…</c> を足す）。
     /// </summary>
     public static IReadOnlyList<SwordMotion> Forms(WeaponKind weapon) => weapon switch
     {
         WeaponKind.Katana => KatanaForms.Value,
-        WeaponKind.Longsword => [.. LongswordForms.Value.Skip(1)],
+        WeaponKind.Longsword => LongswordFlowForms.Value,
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Forms(), // 杖も今は六尺棒の型（杖道の型は未作成。VR の記録から作る: docs/VR_MOTION.md）
-        WeaponKind.IronSword => SwordShieldForms.Forms(),
-        WeaponKind.Bat => BatForms.Forms(),
-        _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "刀・ロングソード・棒・片手剣・バットだけ。"),
+        WeaponKind.IronSword => SwordShieldFlowForms.Value,
+        WeaponKind.WoodenClub => ClubFlowForms.Value,
+        WeaponKind.Bat => BatFlowForms.Value,
+        _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "刀・ロングソード・棒・片手剣・こん棒・バットだけ。"),
     };
 
     /// <summary>
@@ -58,15 +81,16 @@ public static class FormSwordsman
         }
     }
 
-    /// <summary>構え（技を出していない間のフレーム）。刀は刀の型の始まり（中段）、ロングソードは構えの型の始まり（Vom Tag）。</summary>
+    /// <summary>構え（技を出していない間のフレーム）。ラボの流れる型の武器はラボの中段（速さ 0 の純粋な構え。型の最初のフレームは寄せの微分が付く）、棒は棒の型の構え。</summary>
     public static MotionFrame Guard(WeaponKind weapon) => weapon switch
     {
-        WeaponKind.Katana => SwordForms.KatanaFlowGuard, // 構えは速さ 0 の純粋な構え（型の最初のフレームは寄せの微分が付く）
-        WeaponKind.Longsword => LongswordForms.Value[0].Frames[0],
+        WeaponKind.Katana => SwordForms.KatanaFlowGuard,
+        WeaponKind.Longsword => SwordForms.LongswordFlowGuard,
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Guard(),
-        WeaponKind.IronSword => SwordShieldForms.Guard(),
-        WeaponKind.Bat => BatForms.Guard(),
-        _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "刀・ロングソード・棒・片手剣・バットだけ。"),
+        WeaponKind.IronSword => SwordForms.SwordShieldFlowGuard,
+        WeaponKind.WoodenClub => SwordForms.ClubFlowGuard,
+        WeaponKind.Bat => SwordForms.BatFlowGuard,
+        _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "刀・ロングソード・棒・片手剣・こん棒・バットだけ。"),
     };
 
     /// <summary>両手の間隔 [腕の長さ]。</summary>
@@ -75,7 +99,7 @@ public static class FormSwordsman
         WeaponKind.Longsword => SwordForms.LongswordSpacing,
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Spacing,
         WeaponKind.Bat => BatForms.Spacing,
-        WeaponKind.IronSword => 0f, // 片手: 左手は剣の握りでなく盾の位置（型のキーの Left）
+        WeaponKind.IronSword or WeaponKind.WoodenClub => 0f, // 片手: 左手は武器の握りでなく前の手の位置（型のキーの Left: 盾・グローブの拳）
         _ => SwordForms.KatanaSpacing,
     };
 
@@ -151,18 +175,17 @@ public static class FormSwordsman
     }
 
     /// <summary>
-    /// プレイヤーの弱・強の型。刀: 弱 = 突き（tsuki）・強 = 袈裟（kesa）。ロングソード: 弱 = Stich・強 = Oberhau。棒: 弱 = 突き（tsuki）・強 = 打ち下ろし（uchi-oroshi）。
+    /// プレイヤーの弱・強の型。流れる型の武器（刀・ロングソード・片手剣・こん棒）: 弱 = 突き（flow-tsuki）・強 = 袈裟（flow-kesa）、バットは強 = 水平の振り（flow-bat-swing）。
+    /// 棒: 弱 = 突き（tsuki）・強 = 打ち下ろし（uchi-oroshi）。
     /// </summary>
     public static (SwordMotion Light, SwordMotion Heavy) PlayerForms(WeaponKind weapon)
     {
         var forms = Forms(weapon);
         var (light, heavy) = weapon switch
         {
-            WeaponKind.Katana => ("flow-tsuki", "flow-kesa"),
             WeaponKind.Staff or WeaponKind.Jo => ("tsuki", "uchi-oroshi"),
-            WeaponKind.IronSword => ("tsuki", "kiri-oroshi"),
-            WeaponKind.Bat => ("poke-body", "chop"),
-            _ => ("stich", "oberhau"),
+            WeaponKind.Bat => ("flow-tsuki", "flow-bat-swing"),
+            _ => ("flow-tsuki", "flow-kesa"),
         };
         return (forms.First(f => f.Name == light), forms.First(f => f.Name == heavy));
     }

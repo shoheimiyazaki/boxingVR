@@ -94,6 +94,81 @@ public sealed class FlowFormsTests
     }
 
     [TestMethod]
+    [DataRow(WeaponKind.Longsword, 16)]
+    [DataRow(WeaponKind.IronSword, 16)]
+    [DataRow(WeaponKind.WoodenClub, 16)]
+    [DataRow(WeaponKind.Bat, 19)]
+    public void OtherWeapons_DefaultToTheLabFlowForms_StartingAndEndingAtTheirGuard(WeaponKind weapon, int count)
+    {
+        // ラボと同じく、刀の技の表から切り返しを除いた 8 + つないだ 8（バットは振り 3 を足す）。
+        var forms = FormSwordsman.Forms(weapon);
+        Assert.HasCount(count, forms);
+        Assert.AreEqual(forms.Count, forms.Select(f => f.Name).Distinct().Count());
+        Assert.IsTrue(forms.All(f => f.Name.StartsWith(SwordForms.FlowPrefix, StringComparison.Ordinal)));
+        Assert.IsFalse(forms.Any(f => f.Name == "flow-kirikaeshi"), "切り返しは刀だけ（ラボ Supports）");
+        var guard = FormSwordsman.Guard(weapon);
+        var spacing = FormSwordsman.Spacing(weapon);
+        foreach (var form in forms)
+        {
+            Assert.AreEqual(0f, Vector3.Distance(guard.Right, form.Frames[0].Right), 1e-4f, form.Name);
+            Assert.IsLessThan(0.05f, Vector3.Distance(guard.Right, form.Frames[^1].Right), form.Name + " は構えへ戻る");
+            Assert.IsLessThan(0.05f, Vector3.Distance(guard.Left, form.Frames[^1].Left), form.Name + " の前の手も構えへ戻る");
+            Assert.IsTrue(form.Frames.All(f => MathF.Abs(Vector3.Dot(f.Blade, f.Edge)) < 1e-3f && MathF.Abs(f.Blade.Length() - 1f) < 1e-3f), form.Name);
+            if (spacing > 0f)
+            {
+                Assert.IsTrue(form.Frames.All(f => MathF.Abs(Vector3.Distance(f.Right, f.Left) - spacing) < 1e-3f), form.Name + ": 両手は握りの間隔");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void OneHandedFlowForms_KeepTheOffHandAtTheLabGuard_AndOnlyTheShieldHasAFacing()
+    {
+        // 片手の武器の前の手は、ラボの構えの位置を握りと同じ回し（腰の回り・前傾）で写したもの: 斬りの間も体の前・左にある。
+        foreach (var (weapon, facing) in new[] { (WeaponKind.IronSword, true), (WeaponKind.WoodenClub, false) })
+        {
+            Assert.AreEqual(0f, FormSwordsman.Spacing(weapon));
+            foreach (var form in FormSwordsman.Forms(weapon))
+            {
+                foreach (var f in form.Frames)
+                {
+                    Assert.IsGreaterThan(0f, f.Left.Z, $"{weapon} {form.Name}: 前の手は体の前");
+                    Assert.AreEqual(facing, f.LeftFacing.LengthSquared() > 0.5f, $"{weapon} {form.Name}: 盾だけが表の向きを持つ");
+                }
+            }
+        }
+
+        var shield = SwordForms.SwordShieldFlowGuard;
+        Assert.IsGreaterThan(0.9f, shield.LeftFacing.Z, "構えの盾の表は前（ラボの盾の X × Y）");
+        Assert.AreEqual(0.12f / FlowForms.BaseArmReach, shield.Left.X, 1e-4f, "盾の拳はラボの構えの位置（左 0.12 m）");
+    }
+
+    [TestMethod]
+    public void WeaponScaling_StretchesTheTime_ShortensTheFollowThrough_AndDrivesTheBody()
+    {
+        var katana = SwordForms.KatanaFlow().First(f => f.Name == "flow-men");
+        var longsword = SwordForms.LongswordFlow().First(f => f.Name == "flow-men");
+        // 面の手の最後の鍵 0.70 s × Tempo 1.45 + 戻し 0.45 s（ラボ Stretch(…, 0, Tempo)）。
+        Assert.AreEqual((0.70f * 1.45f) + FlowForms.ReturnSeconds, longsword.Duration, 1.5f / FlowForms.Rate);
+        Assert.AreEqual(0.70f + FlowForms.ReturnSeconds, katana.Duration, 1.5f / FlowForms.Rate);
+
+        // 振り抜き 0.6: 的（0.5 s）の後の手の鍵が、的の後の最初の鍵から 6 割だけ進む（ラボ Follow）。
+        var cut = SwordForms.KatanaFlowCuts.Men;
+        var follow = FlowForms.Follow(cut, 0.6f);
+        var anchor = cut.Hand[5];
+        Assert.AreEqual(Vector3.Lerp(anchor.Fist, cut.Hand[6].Fist, 0.6f), follow.Hand[6].Fist);
+        Assert.AreEqual(cut.Hand[5], follow.Hand[5], "的までの鍵はそのまま");
+        Assert.AreSame(cut, FlowForms.Follow(cut, 1f), "1 は同じ斬り");
+
+        // 体の倍率 1.3: 構えからの差が 1.3 倍（ラボ Drive。構えの前傾 0.04・ねじれ −0.25 が基準）。
+        var driven = FlowForms.Drive(SwordForms.KatanaFlowCuts.Kesa, 1.3f);
+        var t0 = SwordForms.KatanaFlowCuts.Kesa.Torso[0];
+        Assert.AreEqual(FlowForms.LabGuardTwist + ((t0.Twist - FlowForms.LabGuardTwist) * 1.3f), driven.Torso[0].Twist, 1e-5f);
+        Assert.AreEqual(SwordForms.KatanaFlowCuts.Kesa.Hip[0].Hip * 1.3f, driven.Hip[0].Hip, 1e-5f);
+        Assert.AreEqual(SwordForms.KatanaFlowCuts.Kesa.Legs[1].Drop * 1.3f, driven.Legs[1].Drop, 1e-5f);
+    }
+
+    [TestMethod]
     public void FlowMen_TheGripTravelsFartherThanTheRetiredMen()
     {
         var flow = SwordForms.KatanaFlow().First(f => f.Name == "flow-men");
@@ -132,6 +207,64 @@ public sealed class FlowFormsTests
     }
 
     private static int Cells(Voxels.BoxerBody body) => body.Layers.Sum(p => p.Body.Grid.FilledCount);
+
+    /// <summary>
+    /// 刀以外の武器どうしの短い試合 1 本（試合の口 <c>BoxingGame.WeaponBot</c> を通す: こん棒も型の剣士）: 流れる型の技が出て当たり（削れる・潰れる）、
+    /// 試合が止まらず進む（両者が立ったまま止まり合わない。倒れて起き上がれないのは体の結果として許す）。方針（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md）の「試合が壊れない」だけを見る。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    [DataRow(WeaponKind.Longsword)]
+    [DataRow(WeaponKind.IronSword)]
+    [DataRow(WeaponKind.WoodenClub)]
+    [DataRow(WeaponKind.Bat)]
+    public void TwoFightersWithTheWeaponsFlowForms_SwingAndHit_AndTheBoutKeepsGoing(WeaponKind weapon)
+    {
+        var twoHanded = FormSwordsman.Handles(weapon);
+        var wear = weapon == WeaponKind.IronSword ? HandWear.Shield : HandWear.Glove;
+        var corners = BoxingCorners.Default with
+        {
+            RedBotStyle = BotCatalog.Style("champion"),
+            PlayerWeapon = weapon, CpuWeapon = weapon, PlayerTwoHanded = twoHanded, CpuTwoHanded = twoHanded,
+            PlayerWear = wear, CpuWear = wear, UseWeaponBots = true,
+        };
+        using var game = new BoxingGame(SwordStance.Tuning, seed: 3, corners: corners);
+        var (redBefore, blueBefore) = (Cells(game.Player.Voxels!), Cells(game.Cpu.Voxels!));
+        var used = new HashSet<string>();
+        var moved = 0f;
+        var last = game.Player.ShoulderCenter;
+        for (var i = 0; i < 1800 && !game.Player.IsDead && !game.Cpu.IsDead; i++)
+        {
+            game.Step(default, 1f / 60f);
+            foreach (var control in new[] { game.PlayerControl, game.CpuControl })
+            {
+                if (control is DisarmedFallback { Armed: SwordsmanBot bot })
+                {
+                    used.UnionWith(bot.Used);
+                }
+                else
+                {
+                    Assert.Fail($"{weapon}: 型の剣士（DisarmedFallback の中の SwordsmanBot）で戦う");
+                }
+            }
+
+            if (i >= 900)
+            {
+                moved += Vector3.Distance(last, game.Player.ShoulderCenter);
+            }
+
+            last = game.Player.ShoulderCenter;
+        }
+
+        var lost = (redBefore - Cells(game.Player.Voxels!)) + (blueBefore - Cells(game.Cpu.Voxels!));
+        Console.WriteLine($"{weapon} flow bout: used {string.Join(",", used)}; cells lost {lost}, red dead {game.Player.IsDead}, blue dead {game.Cpu.IsDead}, red moved in the last 15 s {moved:F2} m, " +
+            $"red {game.Player.State} c {game.Player.Consciousness:F2} tone {game.Player.Tone:F2} leg cut {game.Player.LegSevered}, blue {game.Cpu.State} c {game.Cpu.Consciousness:F2} tone {game.Cpu.Tone:F2} leg cut {game.Cpu.LegSevered}, distance {Vector3.Distance(game.Player.ShoulderCenter, game.Cpu.ShoulderCenter):F2}");
+        Assert.IsNotEmpty(used, "流れる型の技が出る");
+        CollectionAssert.IsSubsetOf(used.ToList(), FormSwordsman.Forms(weapon).Select(f => f.Name).ToList(), "出た技はその武器の流れる型");
+        Assert.IsGreaterThan(0, lost, "当たって削れる・潰れる");
+        Assert.IsTrue(game.Player.IsDead || game.Cpu.IsDead || game.Player.State != FighterState.Standing || moved > 0.5f,
+            "どちらも生きて立っているなら、最後の 15 秒も動いている（構えたまま止まり合わない）");
+    }
 
     /// <summary>刀どうしの短い試合 1 本: 流れる型が既定の剣士が技を出し（斬れる）、試合が止まらず進む（倒れて動かなくならない）。</summary>
     [TestMethod]

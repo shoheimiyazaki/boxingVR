@@ -122,7 +122,7 @@
       }
     },
     "vs": {},
-    "weaponBot": {"AutoAim": false, "Forms": {"oberhau": {"Tempo": 2.4664152, "Twist": 1.0534904, "Lift": 0.16804108, "Lean": -0.03830583, "Reach": 0.020732647, "Follow": 0.09968509}}}
+    "weaponBot": {"AutoAim": false}
   },
   "record": [
     {

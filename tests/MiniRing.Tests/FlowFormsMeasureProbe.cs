@@ -122,6 +122,100 @@ public sealed class FlowFormsMeasureProbe
         Console.WriteLine(sb.ToString());
     }
 
+    /// <summary>
+    /// 刀以外の武器（環境変数 <c>FLOW_WEAPON</c> = Longsword・IronSword・WoodenClub・Bat）の、退避した本体の型と流れる型を同じ測り方で全部測り、
+    /// <c>docs/arena/labweapons/&lt;weapon&gt;_flow.tsv</c> へ書く（列は <see cref="MeasureCurrentVersusFlow"/> と同じ + 組 set）。こん棒の今までの動きは型でなく ClubBot なので流れる型だけ。
+    /// 実行: <c>FLOW_WEAPON=Longsword dotnet test tests/MiniRing.Tests -c Release --filter "FullyQualifiedName~FlowFormsMeasureProbe.MeasureWeapon"</c>
+    /// </summary>
+    [TestMethod]
+    public void MeasureWeaponLegacyVersusFlow()
+    {
+        var weapon = Enum.Parse<WeaponKind>(Environment.GetEnvironmentVariable("FLOW_WEAPON") ?? "Longsword", ignoreCase: true);
+        float arm;
+        using (var probe = new BoxingGame(SwordStance.Tuning, seed: 1))
+        {
+            arm = probe.Player.ArmReach;
+        }
+
+        var (legacy, legacyGuard) = weapon switch
+        {
+            WeaponKind.Longsword => (FormSwordsman.LegacyLongswordForms, FormSwordsman.LegacyLongswordGuard),
+            WeaponKind.IronSword => (FormSwordsman.LegacySwordShieldForms, SwordShieldForms.Guard()),
+            WeaponKind.Bat => (FormSwordsman.LegacyBatForms, BatForms.Guard()),
+            _ => ((IReadOnlyList<SwordMotion>)[], default(MotionFrame)),
+        };
+        var wear = weapon == WeaponKind.IronSword ? HandWear.Shield : HandWear.Glove;
+        var bladeArm = (Weapon.TipOf(weapon).X - Weapon.GripOf(weapon).X) / arm;
+        var sets = legacy.Select(m => (Set: "legacy", Motion: m, Guard: legacyGuard))
+            .Concat(FormSwordsman.Forms(weapon).Select(m => (Set: "flow", Motion: m, Guard: FormSwordsman.Guard(weapon))));
+        var sb = new StringBuilder();
+        sb.AppendLine("set\tform\ttargetTipPeak\ttargetGripPath\ttargetGripPeak\ttargetMinClear\tduration\ttipPeak\tgripPath\tgripPeak\tmomentumPeak\tcells\tselfCells\tselfCut\trange\tfirst");
+        foreach (var (set, motion, guard) in sets)
+        {
+            var technique = new MotionTechnique(motion.Name, weapon, motion, 0f);
+            technique = technique with { Range = StrikeDrill.ReachOf(technique, arm) };
+            float tipPeak = 0f, gripPeak = 0f, gripPath = 0f, minClear = float.MaxValue;
+            for (var i = 1; i < motion.Frames.Count; i++)
+            {
+                var (a, b) = (motion.Frames[i - 1], motion.Frames[i]);
+                tipPeak = MathF.Max(tipPeak, Vector3.Distance(a.Right + (a.Blade * bladeArm), b.Right + (b.Blade * bladeArm)) * arm / motion.FrameTime);
+                var g = Vector3.Distance(a.Right, b.Right) * arm;
+                gripPath += g;
+                gripPeak = MathF.Max(gripPeak, g / motion.FrameTime);
+            }
+
+            foreach (var f in motion.Frames)
+            {
+                for (var s = 0.45f; s <= bladeArm; s += 0.05f)
+                {
+                    minClear = MathF.Min(minClear, SelfClearance.Nearest(f.Right + (f.Blade * s), f.Head).Distance);
+                }
+            }
+
+            float tip = 0f, grip = 0f, gripSpeed = 0f, momentum = 0f;
+            var selfCut = 0;
+            Vector3? lastTip = null, lastGrip = null;
+            var result = StrikeDrill.Run(technique, guard, SwordStance.Rate, SwordStance.Tuning, (game, _, active) =>
+            {
+                var held = game.WeaponOf(game.Player);
+                if (held is not null)
+                {
+                    // 自分の武器が自分の体を削った量（SelfCells は自分の体の減りの全部で、相手との接触も入る）。
+                    selfCut += game.RecentCuts.Where(c => c.A == held.Body && game.Player.Voxels!.Parts.Any(p => p.Body == c.B)).Sum(c => c.RemovedB.Count);
+                }
+
+                if (held is null || !active)
+                {
+                    lastTip = lastGrip = null;
+                    return;
+                }
+
+                var st = game.World.GetState(held.Body.BodyId);
+                var tipNow = st.Position + Vector3.Transform(Weapon.TipOf(held.Kind), st.Orientation);
+                var gripNow = st.Position + Vector3.Transform(Weapon.GripOf(held.Kind), st.Orientation);
+                if (lastTip is { } lt && lastGrip is { } lg)
+                {
+                    tip = MathF.Max(tip, Vector3.Distance(lt, tipNow) / Dt);
+                    var step = Vector3.Distance(lg, gripNow);
+                    grip += step;
+                    gripSpeed = MathF.Max(gripSpeed, step / Dt);
+                }
+
+                momentum = MathF.Max(momentum, game.World.GetMass(held.Body.BodyId) * st.LinearVelocity.Length());
+                lastTip = tipNow;
+                lastGrip = gripNow;
+            }, wear: wear);
+            var line = string.Join('\t', set, motion.Name, F(tipPeak), F(gripPath), F(gripPeak), F(minClear), F(motion.Duration), F(tip), F(grip), F(gripSpeed), F(momentum),
+                result.Cells.ToString(CultureInfo.InvariantCulture), result.SelfCells.ToString(CultureInfo.InvariantCulture), selfCut.ToString(CultureInfo.InvariantCulture), F(technique.Range), result.FirstPart?.ToString() ?? "-");
+            sb.AppendLine(line);
+            Console.WriteLine(line);
+        }
+
+        var path = Path.Combine(RepoRoot(), "docs", "arena", "labweapons", $"{weapon.ToString().ToLowerInvariant()}_flow.tsv");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, sb.ToString());
+    }
+
     /// <summary>流れる面の目標の切先の速さの時間変化（振りかぶりと振り下ろしのどちらが速いか）。</summary>
     [TestMethod]
     public void PrintFlowMenTipProfile()

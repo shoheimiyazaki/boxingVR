@@ -193,7 +193,7 @@ public sealed class WeaponStyleTests
         Assert.AreEqual(ok, WeaponStyle.FromJson(ok.ToJson()) with { TechniqueWeights = ok.TechniqueWeights }, "the rest of the style survives a JSON round trip");
         var typo = Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"flow-gyaku-kesae\": 0.2 } }")));
         Assert.Contains("flow-gyaku-kesae", typo.Message);
-        Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Longsword, Edu("{ \"TechniqueWeights\": { \"flow-gyaku-kesa\": 0.2 } }")), "katana's form is not a longsword's");
+        Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Longsword, Edu("{ \"TechniqueWeights\": { \"flow-kirikaeshi\": 0.2 } }")), "katana's form is not a longsword's (the longsword's flow book has no kirikaeshi)");
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"kesa\": -1 } }")));
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.WoodenClub, Edu("{ \"ClubSwingWeights\": { \"Slash\": 1 } }")));
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.WoodenClub, Edu("{ \"ClubSwingWeights\": { \"Chop\": 0, \"Side\": 0, \"Thrust\": 0 } }")), "nothing to swing");

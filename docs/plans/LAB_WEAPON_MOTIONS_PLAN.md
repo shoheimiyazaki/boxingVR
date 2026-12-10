@@ -104,4 +104,46 @@
 
 **刀どうしの短い試合 1 本**（`FlowFormsTests.TwoKatanaFightersWithTheFlowForms_...`、種 3、30 秒）: 技が出て 5685 セルが削れ、どちらも死なず、最後の 15 秒も赤が 12 m 動いている（止まらない）。
 
-**退避したものと影響**（旧型を既定から外した範囲）: 刀の内側の技（柄頭打ち・前蹴り・押し斬り・引き胴・片手突き）はラボの型に無いので、刀の剣士は内側の技を出さない（`InnerMinReach` の値は残るが対象が無い）。`SwordFormSkills.json`（旧型の狙いの命中割合）は流れる型の名前に無いので `Skill` は null（狙う部位で技を選ぶ処理は命中割合 0 扱い）。jin の `weaponBot.Forms`（旧型 shomen・harai-men の教育）は外した（記録 `record` は残す）。
+**退避したものと影響**（旧型を既定から外した範囲）: 刀の内側の技（柄頭打ち・前蹴り・押し斬り・引き胴・片手突き）はラボの型に無いので、刀の剣士は内側の技を出さない（`InnerMinReach` の値は残るが対象が無い）。`SwordFormSkills.json`（旧型の狙いの命中割合）は流れる型の名前に無いので `Skill` は null（狙う部位で技を選ぶ処理は命中割合 0 扱い）。（第 2 段で `aimlab --forms yes --quick yes` を撮り直し、5 武器の流れる型 84 の命中割合を足した。下の記録）jin の `weaponBot.Forms`（旧型 shomen・harai-men の教育）は外した（記録 `record` は残す）。
+
+
+### 第 2 段（W4: ロングソード・片手剣と盾・こん棒・バット）の記録（2026-12-10）
+
+**仮説**: ラボと同じく、刀の技の表（`KatanaFlowCuts`）を武器ごとの倍率（ラボ `WeaponSpec`: Tempo・FollowThrough・BodyDrive、切り返しは刀だけ）で回せば、どの武器も流れる振り（握りの道のりが長く、武器の運動量が大きい）になる。ラボの武器の寸法は本体と違う（ラボのロングソード 1.25 m・片手剣 0.95 m・こん棒 0.85 m。本体のこん棒・バットは 0.59 m）ので、届きは本体で測り直す。
+
+**作ったもの**: `Motion/SwordForms.LabWeapons.cs`（武器ごとの倍率の表 `LabBladeSpec` とラボの値の出どころ、`BladeFlow` = ラボ `BladePlans` の Stretch・Follow・Drive・つなぎの間 × Tempo、ラボの構え `ShieldGuard`・`ClubGuard` の前の手、ラボ `BuildBatBook` の鍵の表）。`FlowForms` に片手の武器の前の手（`LeadGuard`・`Cut.Lead`・`ToFrame` の lead: 握りと同じ回しで写す、盾は表の向き `LeftFacing`）・`Follow`・`Drive` を足した。刀の `KatanaFlow` も同じ `BladeFlow`（倍率が全部 1 = 前と同じ鍵・同じ時刻。`katana_flow.tsv` を撮り直して同じ値）。
+
+| 武器 | ラボの値 | 本体の既定の型 | 構え | 退避した型 |
+|---|---|---|---|---|
+| ロングソード | Tempo 1.45・振り抜き 0.6 | 斬り 8 + つないだ 8（`SwordForms.LongswordFlow`） | 刀の中段（握りの間隔は本体のロングソード 0.2919） | `FormSwordsman.LegacyLongswordForms`（リヒテナウアーの 14）・`LegacyLongswordGuard` |
+| 片手剣と盾 | Tempo 1.3 | 斬り 8 + つないだ 8（右手だけ、盾は構えのまま。`SwordShieldFlow`） | 剣は刀の中段、盾は顔の前 (0.12, 0.05, 0.28) m・表は前 | `LegacySwordShieldForms`（tsuki・kiri-oroshi・yoko-barai） |
+| こん棒 | Tempo 1.5 | 斬り 8 + つないだ 8（右手だけ、左の拳は腹の前。`ClubFlow`） | こん棒は刀の中段、拳は (0.14, −0.10, 0.18) m | ボットごと `ClubBot`（試合では使わない。ドリル・研究の道具は使い続ける） |
+| バット（= ラボの両手のこん棒） | Tempo 1.25・体の倍率 1.3 | 斬り 8 + つないだ 8 + バットの振り 3（`flow-bat-swing`・`-high`・`-combo`。`BatFlow`） | 刀の中段（握りの間隔は本体のバット 0.136） | `LegacyBatForms`（手作りの 14） |
+
+こん棒は `FormSwordsman.HasForms` に入れ（片手。`Handles` は両手の組のまま）、試合のボット（`BoxingGame.WeaponBot`）を `ClubBot` から型の剣士（片手剣と同じ口、左手の物の見える大きさを守りの広さに）へ替えた。`StrikeDrill` もこん棒を片手で持たせる。VR の稽古（`SwordTraining.FormsWeapon`）はバットの型を借りるのをやめ、こん棒の型を使う（DEBT「VR の稽古のこんぼう」(1) を解消）。
+
+**入れなかったもの**: ラボの盾の技（盾を上げる・盾で押し出す、盾 → 袈裟 / 突きのつなぎ）。盾を上げるのは守りで（本体は `WeaponDefense` の `Cover` が盾を来る線へ出す）、押し出しの間合いは物打ちの届き（`MotionAim` は武器の打つ端だけを見る）で決まってしまうので、盾の押し出しの間合いを測る口が無いと剣の間合いで盾を出すだけになる。ラボの盾の経路は止まる鍵（流れでない）でもある。片手の刀・ロングソード（W5）と試合中の持ち替え（W6）・防御と反撃（W3）・倒れた相手への技（W7）は次の段。
+
+**測り**（本体の体・同じ相手（構えて立つ青）・種 1、`FlowFormsMeasureProbe.MeasureWeaponLegacyVersusFlow`。生の表 `docs/arena/labweapons/<weapon>_flow.tsv`。列は刀と同じ + 自分の武器が自分の体を削ったセル `selfCut`（`selfCells` は自分の体の減りの全部で、相手との接触も入る）。中央値）:
+
+| 武器 | 組 | 目標の切先 最高 m/s | 目標の握り 道のり m | 実際の握り 道のり m | 武器の運動量 最高 kg·m/s | 斬った / 潰したセル | 物打ちの届き m | `MinReach` 0.93 未満 |
+|---|---|---|---|---|---|---|---|---|
+| ロングソード | 旧 14 | 6.9 | 1.11 | 2.92 | 7.1 | 5 | 0.41〜1.57 | 4（zwerchhau・knaufschlag・schnitt・tritt） |
+| ロングソード | 流れ 16 | 20.6 | 2.89 | 5.50 | 14.3 | 115 | 0.79〜1.24 | 3: flow-do 0.846・flow-gyaku-do 0.786・flow-do-gyaku-do 0.883（`InnerMinReach` 0.2817 で内側の技） |
+| 片手剣と盾 | 旧 3 | 5.6 | 0.92 | 2.94 | 5.7 | 305 | 1.20〜1.47 | 0 |
+| 片手剣と盾 | 流れ 16 | 22.1 | 2.90 | 4.35 | 11.2 | 77 | 0.81〜1.21 | 3（剣と盾の `MinReach` は 0.5634 なので全部が技） |
+| こん棒 | 流れ 16（旧は ClubBot） | 13.3 | 2.91 | 3.94 | 8.8 | 381 | 0.62〜0.96 | 9: kesa・gyaku-kesa・do・gyaku-do・kote・tsuki・kesa-gyaku-kesa・do-gyaku-do・tsuki-gyaku-kesa（`InnerMinReach` を足して内側の技） |
+| バット | 旧 14 | 4.6 | 1.23 | 3.23 | 3.7 | 77 | 0.53〜1.23 | 2（butt・front-kick） |
+| バット | 流れ 19 | 14.5 | 2.99 | 4.36 | 7.8 | 518 | 0.55〜0.90 | **19 全部**（本体のバット 0.59 m がラボの両手のこん棒 0.85 m より短い。`InnerMinReach` 0.2817 で全部を計画の候補に残した） |
+
+- 流れる型は 4 武器とも、目標の切先の速さ（3〜4 倍）・目標の握りの道のり（2.4〜3.2 倍）・武器の運動量（実際、1.6〜2.1 倍）で旧型を上回る（刀と同じ傾向）。片手剣のドリルの削れだけは旧型より少ない（中央値 77 対 305: 旧型は踏み込みが大きく刃が深く入る）。
+- 自分の武器が自分の体を削った型（ラボで直してから取り込み直す一覧）: ロングソード flow-gyaku-do 291・flow-do-gyaku-do 79・flow-gyaku-kesa 59・flow-kesa-gyaku-kesa-men 37・flow-do 23・flow-tsuki-gyaku-kesa 18・flow-tsubame 14・flow-kesa 13・flow-kesa-gyaku-kesa 11・flow-men-do 7・flow-men-do-tsuki 7・flow-men-tsuki 1（旧型も unterhau 107・stich-low 117・knaufschlag 63・schnitt 66）。片手剣 flow-gyaku-do 158・flow-gyaku-kesa 41・flow-kesa-gyaku-kesa-men 40・flow-do 30・flow-kesa-gyaku-kesa 16・flow-kesa 11・flow-do-gyaku-do 7・flow-tsubame 5（旧型は 0）。こん棒・バットは 0（鈍器は削り取らない。旧型も 0）。目標の刃が体の箱に入る型（`targetMinClear` < 0）は刀と同じ flow-kesa-gyaku-kesa・flow-tsuki-gyaku-kesa（全武器）。刀と同じく、自傷の型は外さず記録だけ（教科書の `Clearance` は null）。
+- 刀の記録の訂正: 第 1 段で刀の flow-gyaku-do・flow-do-gyaku-do（0.630 m）は「技の集まりに入らない」「刀の剣士は内側の技を出さない」と書いたが、katana.json の `InnerMinReach` 0.2817 で内側の技として入っている（計画の候補には入らず、近いときだけ選ばれる）。
+
+**採否**: 方針どおり既定へ（比べ直しの門は無し）。`LogicVersion` 84（仮）。教科書: `longsword.json` の技の重み（旧型の名前）を空に、`bat.json`・`club.json` に `InnerMinReach` 0.2817。教育: konrad（ロングソード）の `weaponBot.Forms`（旧 oberhau の差分）・edgar（片手剣と盾）の `Forms`（旧 kiri-oroshi の差分）を外した（記録 `record` は残す。`AutoAim`・`Ground` は残る）。sean（こん棒）の教育は `Ground` だけで旧型の名前は無い。
+
+**狙いの命中割合**（`SwordFormSkills.json`）: `... aimlab --forms yes --quick yes --library-out media_tmp/labweapons/aimlab_flow_library.json --out docs/arena/labweapons/aimlab_flow.md`（7.8 分）の技ごとの `Skill`（部位ごとの 5 回の狙いの命中割合）を、旧型の鍵はそのまま残して `<武器>/flow-…` で足した（刀 17・ロングソード 16・剣と盾 16・こん棒 16・バット 19 = 84）。部位ごとの合計: 刀 頭 8.2・腿 5.2、ロングソード 頭 2.6・腿 6.6、剣と盾 頭 1.6・腿 6.4、こん棒 頭 9.8・上腕 7.0、バット 頭 9.6・前腕 5.2・脛 0。変換は aimlab の出力の形（`Techniques[].Skill`、`Weapon` は列挙の番号）をそのまま写すだけ（道具は無く、一度きりの写し）。
+
+**短い試合**（`FlowFormsTests.TwoFightersWithTheWeaponsFlowForms_…`、slow、種 3・30 秒、試合の口 `BoxingGame.WeaponBot` を通す）: 4 武器とも流れる型の技が出て当たる（ロングソード kote-men・tsuki-gyaku-kesa・kesa-gyaku-kesa-men、削れ 1779 / 剣と盾 men-do-tsuki・tsuki-gyaku-kesa・men-do・kote、965 / こん棒 men-do・men-do-tsuki・men-tsuki、4002 / バット men-tsuki・bat-swing・men-do・kote・do・gyaku-do、2987）。剣と盾では赤が倒れて意識 1.0・張り 0.98・脚は付いたまま最後の 15 秒起き上がらない（盾を持った体の起き上がりの問題の疑い。試すべき所として残す）。
+
+**動画**（`video --red-char <c> --blue-char <c> --seconds 20 --seed 3`、バットは `--red champion --blue champion --red-weapon bat --blue-weapon bat`。`media_tmp/labweapons/<weapon>_flow_bout.mp4` と `.sheet.png`、git の外）: ロングソード（konrad どうし）は振りかぶりの面・刃の打ち合いの後 8 秒で赤が倒れて丸まったまま 9 まで数えられ引き分け。剣と盾（edgar どうし）は盾を前に剣を頭上へ振りかぶる面・刃の交差があり、15 秒で赤が倒れて起き上がらず青の勝ち。こん棒（sean どうし）は両者が頭上へ振りかぶる面が見え、8 秒で青が倒れ、赤も片膝をついた時間が長い。バット（カツミどうし）は倒れず、近い間合いでの押し合い・頭上へ振りかぶる面・胸の前で横にしたバットの組み合いが多い（バットの型は全部が内側の技なので、離れて振る場面が少ない）。

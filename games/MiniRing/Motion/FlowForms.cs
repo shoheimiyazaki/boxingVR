@@ -64,6 +64,62 @@ public static class FlowForms
     public sealed record Cut(HandKey[] Hand, TorsoKey[] Torso, HipKey[] Hip, LegKey[] Legs, float[] Strikes);
 
     /// <summary>
+    /// 片手の武器の前の手の構え（ラボの枠の拳の位置 [m] と、手の物の表の向き。向きが 0 なら指令を出さない: グローブ）。型の間ずっとこの構え
+    /// （ラボの剣と盾・こん棒の刀の技の表の技も、前の手は構えのまま。盾の技の経路は入れていない: docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5）。
+    /// </summary>
+    public readonly record struct LeadGuard(Vector3 Fist, Vector3 Facing);
+
+    /// <summary>
+    /// 最後の斬りの振り抜きを <paramref name="share"/> の割合にする（ラボ <c>BoxingMoves.Follow</c>、ラボ 14ebe57）: 最後の的の時刻より後ろの最初の手の鍵を基準に、
+    /// それより後ろの鍵の握りと軸を、基準から元の鍵へ割合だけ進んだ所にする（刃の向きは元のまま）。1 以上か的が無ければ同じ斬り。
+    /// </summary>
+    public static Cut Follow(Cut cut, float share)
+    {
+        ArgumentNullException.ThrowIfNull(cut);
+        if (share >= 1f || cut.Strikes.Length == 0)
+        {
+            return cut;
+        }
+
+        var last = cut.Strikes[^1];
+        var anchor = Array.FindIndex(cut.Hand, k => k.Time >= last);
+        if (anchor < 0 || anchor >= cut.Hand.Length - 1)
+        {
+            return cut;
+        }
+
+        var reference = cut.Hand[anchor];
+        return cut with
+        {
+            Hand = [.. cut.Hand.Select((k, i) => i <= anchor ? k : k with
+            {
+                Fist = Vector3.Lerp(reference.Fist, k.Fist, share),
+                Axis = Vector3.Normalize(Vector3.Lerp(Vector3.Normalize(reference.Axis), Vector3.Normalize(k.Axis), share)),
+            })],
+        };
+    }
+
+    /// <summary>
+    /// 胴・腰・脚の動き（ラボの構えからの差）を <paramref name="gain"/> 倍にする（ラボ <c>BoxingMoves.Drive</c>・<c>WeaponSpec.BodyDrive</c>: 腕と手首で振る代わりに
+    /// 胸のひねり・腰の回し・沈みを大きくして武器の慣性を体の回りで使う）。構えの前傾 <see cref="LabGuardLean"/>・ねじれ <see cref="LabGuardTwist"/>・腰の回り 0・沈み 0・寄せ 0 が基準。
+    /// </summary>
+    public static Cut Drive(Cut cut, float gain)
+    {
+        ArgumentNullException.ThrowIfNull(cut);
+        if (gain == 1f)
+        {
+            return cut;
+        }
+
+        return cut with
+        {
+            Torso = [.. cut.Torso.Select(k => k with { Lean = LabGuardLean + ((k.Lean - LabGuardLean) * gain), Twist = LabGuardTwist + ((k.Twist - LabGuardTwist) * gain) })],
+            Hip = [.. cut.Hip.Select(k => k with { Hip = k.Hip * gain })],
+            Legs = [.. cut.Legs.Select(k => k with { Drop = k.Drop * gain, Shift = k.Shift * gain })],
+        };
+    }
+
+    /// <summary>
     /// 斬りの面の中で刃を軸と一緒に回す（ラボ <c>Planar</c>）: 鍵 <paramref name="from"/> → <paramref name="to"/> の軸の動く面の法線 n から、各鍵の刃の向きを n × 軸 にする。
     /// </summary>
     public static HandKey[] Planar(int from, int to, params HandKey[] keys)
@@ -133,7 +189,10 @@ public static class FlowForms
     /// <param name="gaps">斬りの間の秒（<paramref name="cuts"/> の数 − 1 個）。</param>
     /// <param name="spacing">両手の間隔（腕の長さ = 1）。</param>
     /// <param name="leanTilt">前傾で握り・軸を回すか（枠が胸と一緒に傾く分。false なら腰の回りだけで回す: 前傾の回りを無視した近似）。</param>
-    public static SwordMotion Build(string name, MotionFrame guard, IReadOnlyList<Cut> cuts, IReadOnlyList<float> gaps, float spacing, bool leanTilt = true)
+    /// <param name="lead">
+    /// 片手の武器の前の手の構え（null なら両手持ち: 前の手は握り <c>Right − Blade · spacing</c>）。前の手はこの構えを握りと同じ回しで写した所。
+    /// </param>
+    public static SwordMotion Build(string name, MotionFrame guard, IReadOnlyList<Cut> cuts, IReadOnlyList<float> gaps, float spacing, bool leanTilt = true, LeadGuard? lead = null)
     {
         ArgumentNullException.ThrowIfNull(cuts);
         ArgumentNullException.ThrowIfNull(gaps);
@@ -200,6 +259,7 @@ public static class FlowForms
         var hipValues = hipKeys.Select(k => new[] { k.Hip }).ToArray();
         var legTimes = legKeys.Select(k => k.Time).ToArray();
         var legValues = legKeys.Select(k => new[] { k.Drop, k.Shift * LabShiftScale }).ToArray();
+        float[]? leadValues = lead is { } l ? [l.Fist.X, l.Fist.Y, l.Fist.Z, l.Facing.X, l.Facing.Y, l.Facing.Z] : null;
 
         var shifts = new float[n];
         var frames = new MotionFrame[n];
@@ -217,7 +277,7 @@ public static class FlowForms
             var (h, tr, hp, drop) = partial[i];
             var (p, q) = (Math.Max(0, i - 1), Math.Min(n - 1, i + 1));
             var speed = q > p ? (shifts[q] - shifts[p]) / ((q - p) * dt) / BaseArmReach : 0f;
-            frames[i] = ToFrame(h, tr[0], tr[1], hp, drop, speed, spacing, leanTilt);
+            frames[i] = ToFrame(h, tr[0], tr[1], hp, drop, speed, spacing, leanTilt, leadValues);
         }
 
         return new SwordMotion(name, dt, frames) { StrikeUntil = strikes.Count > 0 ? strikes.Max() + StrikeWindowAfter : null };
@@ -237,7 +297,11 @@ public static class FlowForms
     /// <param name="forwardSpeed">重心の前への速さ [腕の長さ / s]。</param>
     /// <param name="spacing">両手の間隔（腕の長さ = 1）。</param>
     /// <param name="leanTilt">前傾で握り・軸を回すか。</param>
-    public static MotionFrame ToFrame(float[] hand, float lean, float twist, float hipTurn, float drop, float forwardSpeed, float spacing, bool leanTilt = true)
+    /// <param name="lead">
+    /// 片手の武器の前の手の 6 つの値（拳の位置 3・手の物の表の向き 3、ラボの枠）。null なら両手持ち（前の手 = <c>Right − Blade · spacing</c>）。
+    /// 前の手も握りと同じ <c>R</c> で回して肩の中心へ寄せる。表の向きが 0 なら <see cref="MotionFrame.LeftFacing"/> を出さない。
+    /// </param>
+    public static MotionFrame ToFrame(float[] hand, float lean, float twist, float hipTurn, float drop, float forwardSpeed, float spacing, bool leanTilt = true, float[]? lead = null)
     {
         ArgumentNullException.ThrowIfNull(hand);
         var relativeLean = lean - LabGuardLean;
@@ -249,7 +313,16 @@ public static class FlowForms
         var blade = Vector3.Normalize(Vector3.Transform(Vector3.Normalize(new Vector3(hand[3], hand[4], hand[5])), frame));
         var edge = SwordMotion.Perpendicular(Vector3.Transform(new Vector3(hand[6], hand[7], hand[8]), frame), blade);
         var head = new Vector3(0f, -drop / BaseArmReach, TorsoPerArmReach * MathF.Tan(relativeLean));
-        return new MotionFrame(right, right - (blade * spacing), blade, edge, head, hipTurn + twist - LabGuardTwist, new Vector3(0f, 0f, forwardSpeed));
+        var left = right - (blade * spacing);
+        var facing = Vector3.Zero;
+        if (lead is not null)
+        {
+            left = Vector3.Transform(new Vector3(lead[0], lead[1] - LabShoulderHeight, lead[2]), frame) / BaseArmReach;
+            var face = new Vector3(lead[3], lead[4], lead[5]);
+            facing = face.LengthSquared() < 1e-8f ? Vector3.Zero : Vector3.Normalize(Vector3.Transform(face, frame));
+        }
+
+        return new MotionFrame(right, left, blade, edge, head, hipTurn + twist - LabGuardTwist, new Vector3(0f, 0f, forwardSpeed), facing);
     }
 
     /// <summary>

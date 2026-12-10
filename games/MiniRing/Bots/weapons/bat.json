@@ -37,6 +37,7 @@
   "Rest": 1.007,
   "TechniqueWeights": null,
   "MinReach": 0.93,
+  "InnerMinReach": 0.2817,
   "KeepReach": 0.35,
   "ClubRange": 1.014,
   "ClubRest": 1.007,

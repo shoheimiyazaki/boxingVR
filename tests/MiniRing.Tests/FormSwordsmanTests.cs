@@ -15,9 +15,13 @@ public sealed class FormSwordsmanTests
     private const float Dt = 1f / 60f;
 
     private static readonly string[] KatanaNames = ["flow-men", "flow-kesa", "flow-gyaku-kesa", "flow-do", "flow-gyaku-do", "flow-kote", "flow-tsuki", "flow-tsubame", "flow-kirikaeshi", "flow-men-tsuki", "flow-kesa-gyaku-kesa", "flow-men-do", "flow-kote-men", "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-kesa-gyaku-kesa-men", "flow-tsuki-gyaku-kesa"];
-    private static readonly string[] LongswordNames = ["oberhau", "zornhau", "zwerchhau", "unterhau", "stich", "scheitelhau", "schielhau", "krumphau", "zwerchhau-left", "unterhau-left", "stich-low", "knaufschlag", "schnitt", "tritt"];
+    // ロングソードの既定の型もラボの流れる型（2026-12-10）: 刀の技の表から切り返しを除いた同じ名前（退避した型は FormSwordsman.LegacyLongswordForms）。
+    private static readonly string[] LongswordNames = [.. KatanaNames.Where(n => n != "flow-kirikaeshi")];
 
-    private static (string[] Own, string[] Other) Names(WeaponKind kind) => kind == WeaponKind.Katana ? (KatanaNames, LongswordNames) : (LongswordNames, KatanaNames);
+    // 刀とロングソードは同じ技の表なので名前が重なる: 「他の武器の名前」は、相手の武器にあって自分に無い名前（ロングソードでは切り返し）。
+    private static (string[] Own, string[] Other) Names(WeaponKind kind) => kind == WeaponKind.Katana
+        ? (KatanaNames, [.. LongswordNames.Except(KatanaNames)])
+        : (LongswordNames, [.. KatanaNames.Except(LongswordNames)]);
 
     [TestMethod]
     [DataRow(WeaponKind.Katana)]
@@ -76,7 +80,7 @@ public sealed class FormSwordsmanTests
 
     [TestMethod]
     [DataRow(WeaponKind.Katana, "flow-tsuki", "flow-kesa")]
-    [DataRow(WeaponKind.Longsword, "stich", "oberhau")]
+    [DataRow(WeaponKind.Longsword, "flow-tsuki", "flow-kesa")]
     public void PlayerLightAndHeavyAreTheWeaponsForms(WeaponKind kind, string light, string heavy)
     {
         var forms = FormSwordsman.PlayerForms(kind);

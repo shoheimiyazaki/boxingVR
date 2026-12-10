@@ -76,29 +76,25 @@ public sealed class SwordInnerRangeTests
         Assert.IsLessThan(5, counts.GetValueOrDefault(forms[2].Name), "重みの小さい技はほとんど選ばれない");
     }
 
-    [TestMethod]
-    public void Longsword_InnerFormsAreWeightedOut_SoCloseOrFarItPlansTheSameForms()
-    {
-        // ロングソードの柄頭打ち・前蹴りは、自傷が大きく（柄頭）・当たらない（前蹴り）ので教科書で重み 0。内側の技が選べないときは、近くても計画の技のまま（今までと同じ）。
-        var style = WeaponCatalog.Textbook(WeaponKind.Longsword);
-        for (var seed = 1; seed <= 40; seed++)
-        {
-            Assert.IsGreaterThanOrEqualTo(style.MinReach, Bot(WeaponKind.Longsword, seed).PlanAt(0.4225f).Range, $"seed {seed}");
-        }
-    }
+    // Longsword_InnerFormsAreWeightedOut（ロングソードの教科書が柄頭打ち・前蹴りを重み 0 にする）は 2026-12-10 に外した: ロングソードの既定の型をラボの流れる型にし、
+    // 柄頭打ち・前蹴りは退避した型（LegacyLongswordForms）にだけある。教科書の重みも空にした（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5）。
+
+    /// <summary>退避した本体の手作りのロングソードの型（柄頭打ち・前蹴りを持つ）を技にしたもの（試合の既定はラボの流れる型）。</summary>
+    private static List<MotionTechnique> LegacyLongsword(float armReach) =>
+        [.. FormSwordsman.LegacyLongswordForms.Select(f => new MotionTechnique(f.Name, WeaponKind.Longsword, f, 1.408f)).Select(t => t with { Range = StrikeDrill.ReachOf(t, armReach) })];
 
     /// <summary>剣先が欠けても（握った剣が短くなっても）、柄頭打ちと前蹴りの間合いは縮まない（2026-11-20、SwordExpansionTests から移した）。</summary>
     [TestMethod]
-    // 刀の柄頭打ち・前蹴りは退避（刀の既定の型をラボの流れる型にした 2026-12-10。ラボの型に内側の技は無い）。
+    // 刀・ロングソードの柄頭打ち・前蹴りは退避した型だけにある（既定の型をラボの流れる型にした 2026-12-10。ラボの型に内側の技は無い）。退避した型の仕組みとして確かめる。
     [DataRow(WeaponKind.Longsword, "knaufschlag", "tritt")]
     public void LosingTheBladeTip_DoesNotShortenThePommelOrFoot(WeaponKind weapon, string pommel, string kick)
     {
         using var game = new BoxingGame();
-        var close = FormSwordsman.Techniques(weapon, game.Player.ArmReach, 0f).Where(t => t.Name == pommel || t.Name == kick).ToList();
+        var close = LegacyLongsword(game.Player.ArmReach).Where(t => t.Weapon == weapon && (t.Name == pommel || t.Name == kick)).ToList();
         Assert.HasCount(2, close, "both close techniques exist");
         foreach (var technique in close)
         {
-            var bot = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), 1, SwordStance.Rate, exact: true);
+            var bot = new SwordsmanBot([technique], FormSwordsman.LegacyLongswordGuard, 1, SwordStance.Rate, exact: true);
             var sense = game.PlayerSense with
             {
                 OpponentChest = game.PlayerSense.Self.Origin + (game.PlayerSense.Self.Forward * technique.Range),
@@ -114,13 +110,13 @@ public sealed class SwordInnerRangeTests
     /// 蹴る間、剣は構えより下へ下がらない（蹴り足の通り道から上へ外す）。2026-11-20、SwordExpansionTests から移した。
     /// </summary>
     [TestMethod]
-    // 刀の柄頭打ち・前蹴りは退避（刀の既定の型をラボの流れる型にした 2026-12-10。ラボの型に内側の技は無い）。
+    // 刀・ロングソードの柄頭打ち・前蹴りは退避した型だけにある（既定の型をラボの流れる型にした 2026-12-10）。退避した型の仕組みとして確かめる。
     [DataRow(WeaponKind.Longsword, "knaufschlag", "tritt")]
     public void CloseTechniques_UseThePommelAndTheExistingFrontKick(WeaponKind weapon, string pommel, string kick)
     {
         using var game = new BoxingGame();
         var reach = game.Player.ArmReach;
-        var techniques = FormSwordsman.Techniques(weapon, reach, 0f);
+        var techniques = LegacyLongsword(reach).Where(t => t.Weapon == weapon).ToList();
         var hit = techniques.Single(t => t.Name == pommel);
         Assert.IsLessThan(Weapon.GripOf(weapon).X, MotionAim.StrikingEndX(hit, reach));
         Assert.IsLessThan(0.9296f, hit.Range);

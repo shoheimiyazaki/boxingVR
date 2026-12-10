@@ -130,25 +130,5 @@ public static partial class SwordForms
     /// ラボ <c>KatanaCombos</c>。つなぎの間は <see cref="FlowForms.DefaultGap"/> 秒、小手 → 面 0.20・面 → 胴 → 突き 0.25・袈裟 → 逆袈裟 → 面 0.18）。
     /// どれも本体の中段（<see cref="Chudan"/>）から出て中段へ戻る。
     /// </summary>
-    public static IReadOnlyList<SwordMotion> KatanaFlow()
-    {
-        var b = KatanaFlowCuts;
-        var guard = KatanaFlowGuard;
-        SwordMotion One(string name, params Cut[] cuts) => Combo(name, DefaultGap, cuts);
-        SwordMotion Combo(string name, float gap, params Cut[] cuts) =>
-            FlowForms.Build(FlowPrefix + name, guard, cuts, [.. cuts.Skip(1).Select(_ => gap)], KatanaSpacing);
-        return
-        [
-            One("men", b.Men), One("kesa", b.Kesa), One("gyaku-kesa", b.GyakuKesa), One("do", b.Do), One("gyaku-do", b.GyakuDo),
-            One("kote", b.Kote), One("tsuki", b.Tsuki), One("tsubame", b.Tsubame), One("kirikaeshi", b.Kirikaeshi),
-            One("men-tsuki", b.Men, b.Tsuki),
-            One("kesa-gyaku-kesa", b.Kesa, b.GyakuKesa),
-            One("men-do", b.Men, b.Do),
-            Combo("kote-men", 0.20f, b.Kote, b.Men),
-            One("do-gyaku-do", b.Do, b.GyakuDo),
-            Combo("men-do-tsuki", 0.25f, b.Men, b.Do, b.Tsuki),
-            Combo("kesa-gyaku-kesa-men", 0.18f, b.Kesa, b.GyakuKesa, b.Men),
-            One("tsuki-gyaku-kesa", b.Tsuki, b.GyakuKesa),
-        ];
-    }
+    public static IReadOnlyList<SwordMotion> KatanaFlow() => BladeFlow(KatanaLab, KatanaFlowGuard, KatanaSpacing); // 倍率が全部 1 なので鍵の表のまま（ほかの武器と同じ組み立て: SwordForms.LabWeapons.cs）
 }
