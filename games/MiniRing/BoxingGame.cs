@@ -1889,9 +1889,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var previousCpu = _round > 1 ? _cpuControl : null;
         var previousPlayer = _playerControl;
         var cpuSeed = _seed + _round;
-        _cpuControl = WeaponBot(_corners.CpuWeapon, _corners.CpuWeaponStyle, Cpu, cpuSeed, _corners.CpuWear) ?? _corners.Cpu(cpuSeed);
+        _cpuControl = WeaponBot(_corners.CpuWeapon, _corners.CpuWeaponStyle, Cpu, cpuSeed, _corners.CpuWear, _corners.CpuTwoHanded) ?? _corners.Cpu(cpuSeed);
         var playerSeed = (_seed * 7919) + _round;
-        _playerControl = _corners.RedBotStyle is { } style ? (IFighterControl?)WeaponBot(_corners.PlayerWeapon, _corners.PlayerWeaponStyle, Player, playerSeed, _corners.PlayerWear) ?? new Bots.BoxerBot(style, playerSeed) : _corners.Player?.Invoke(playerSeed);
+        _playerControl = _corners.RedBotStyle is { } style ? WeaponBot(_corners.PlayerWeapon, _corners.PlayerWeaponStyle, Player, playerSeed, _corners.PlayerWear, _corners.PlayerTwoHanded) ?? new Bots.BoxerBot(style, playerSeed) : _corners.Player?.Invoke(playerSeed);
         if (!_corners.Referee)
         {
             // レフェリーなし: ボットは倒れた相手への攻め（GroundStrike）を足す。レフェリーありの試合には何も足さない（振る舞いも記録も今のまま）。
@@ -1923,7 +1923,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         {
             var entrant = others[k];
             var seed = unchecked((_seed * 104729) + ((k + 2) * 7919) + _round);
-            IFighterControl control = (IFighterControl?)WeaponBot(entrant.Weapon, entrant.WeaponStyle, _others[k], seed, entrant.Wear) ?? new Bots.BoxerBot(entrant.Style, seed);
+            IFighterControl control = WeaponBot(entrant.Weapon, entrant.WeaponStyle, _others[k], seed, entrant.Wear, entrant.TwoHanded) ?? new Bots.BoxerBot(entrant.Style, seed);
             if (!_corners.Referee)
             {
                 control = GroundStriking(control, _others[k], WithWeaponGround(GroundStyle(entrant.Style), entrant.WeaponStyle, entrant.Weapon), entrant.Weapon, entrant.TwoHanded, seed);
@@ -2114,12 +2114,14 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public FighterSense PlayerSense => ArmedSense(Player, Cpu);
 
     /// <summary>CPU の入力元が今見ている物（調べもの・テスト用）。</summary>
-    private Bots.DisarmedFallback? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove) => !_corners.UseWeaponBots ? null : weapon switch
+    private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false) => !_corners.UseWeaponBots ? null : weapon switch
     {
         // 値は武器の教科書（style が null ならその武器の組み込みの教科書。キャラなら教育を重ねた物が corners に入っている）。
         MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo or MiniRing.Weapons.WeaponKind.Bat => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value)), // 刀・ロングソード・棒・バットは、その武器の型で
         // 片手剣・こん棒も型で動かす（右手の武器の経路 + 左手の物の経路）。左手の物（盾・グローブ）の見える大きさを、守りの覆う広さとして渡す。
-        // こん棒の今までのボット（ClubBot: 振りの 3 型）は退避（2026-12-10、ラボの流れる型を既定に。ドリル・研究の道具は ClubBot を使い続ける）。
+        // 両手で握るこん棒は今までのボット（ClubBot）のまま: 片手の型は左手を守りへ出すので、両手の握りを離してしまう（2026-12-10）。
+        // 片手のこん棒の ClubBot（振りの 3 型）は退避（2026-12-10、ラボの流れる型を既定に。ドリル・研究の道具は ClubBot を使い続ける）。
+        MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
         MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
         _ => null,
     };

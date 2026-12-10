@@ -35,8 +35,11 @@ public static partial class SwordForms
     /// <summary>両手のこん棒 = 本体のバット（ラボ <c>WeaponSpec.ClubTwoHand</c>: Tempo 1.25・BodyDrive 1.3。体の回りで武器の慣性を使う）。</summary>
     internal static LabBladeSpec BatLab { get; } = new(1.25f, 1f, 1.3f, false);
 
-    /// <summary>ラボの刀の中段の、持つ手（右）の握り [m]・軸・刃の向き（ラボの枠。ラボ <c>KatanaGuard</c>）。ロングソード・剣と盾・こん棒・両手のこん棒も同じ。</summary>
-    private static readonly float[] LabGuardHand = [-0.03f, -0.18f, 0.44f, 0f, 0.45f, 1f, 0f, -1f, 0f];
+    /// <summary>
+    /// ラボの刀の中段の、持つ手（右）の握り [m]・軸・刃の向き（ラボの枠。ラボ <c>KatanaGuard</c>）。刀・ロングソード・剣と盾・こん棒・両手のこん棒も同じ。
+    /// 呼ぶたびに新しい配列（書き換えられない）。式の本体にしてあるのは、別のファイルの静的な初期化（<see cref="KatanaFlowGuard"/>）から先に呼ばれても値があるため。
+    /// </summary>
+    private static float[] LabGuardHand => [-0.03f, -0.18f, 0.44f, 0f, 0.45f, 1f, 0f, -1f, 0f];
 
     /// <summary>剣と盾の前の手（盾）の構え（ラボ <c>ShieldGuard</c>: 拳は顔の前 (0.12, 0.05, 0.28) m、盾の軸は上・表は前 = 盾の X × Y）。</summary>
     internal static LeadGuard ShieldLead { get; } = new(new Vector3(0.12f, 0.05f, 0.28f), Vector3.UnitZ);

@@ -227,11 +227,17 @@ public static class FlowForms
                 hand[^1] = hand[^1] with { Side = nextSide };
             }
 
-            hand.AddRange(cut.Hand.Select(k => k with { Time = k.Time + offset }));
+            Append(hand, cut.Hand.Select(k => k with { Time = k.Time + offset }), k => k.Time);
             Append(torso, cut.Torso.Select(k => k with { Time = k.Time + offset }), k => k.Time);
             Append(hip, cut.Hip.Select(k => k with { Time = k.Time + offset }), k => k.Time);
             Append(legs, cut.Legs.Select(k => k with { Time = k.Time + offset }), k => k.Time);
             strikes.AddRange(cut.Strikes.Select(s => s + offset));
+        }
+
+        if (hand.Count == 0 || hand[0].Time <= 0f)
+        {
+            // 手の鍵は構え（0 s）の後から始まる（構えの鍵と同じ時刻ではエルミートの区間が 0 秒になる）。
+            throw new ArgumentException($"手の鍵は 0 s より後から始まる: {(hand.Count == 0 ? "鍵が無い" : $"{hand[0].Time:F3} s")}", nameof(cuts));
         }
 
         var end = hand[^1].Time;

@@ -221,10 +221,12 @@ internal static class MotionCommand
         }
 
         var weapon = Enum.Parse<WeaponKind>(o.Get("weapon") ?? "katana", ignoreCase: true);
-        // 刀の既定の型はラボの流れる型（flow-…）。--legacy yes で退避した本体の手作りの型（kesa・shomen…）を撮る（今の型 / 流れる型の並べ比べ）。
-        var legacy = weapon == WeaponKind.Katana && o.Get("legacy") is "yes" or "1";
-        var pool = legacy ? FormSwordsman.LegacyKatanaForms : FormSwordsman.Forms(weapon);
-        var name = o.Get("form") ?? (weapon == WeaponKind.Katana && !legacy ? "flow-kesa" : "kesa");
+        // 刀・ロングソード・片手剣と盾・バットの既定の型はラボの流れる型（flow-…）。--legacy yes で退避した本体の手作りの型（kesa・shomen…）を、
+        // その型の構えから撮る（今の型 / 流れる型の並べ比べ）。退避した型の無い武器（棒・こん棒）は既定の型のまま。
+        var legacyForms = (o.Get("legacy") is "yes" or "1") ? LegacyForms(weapon) : null;
+        var legacy = legacyForms is not null;
+        var pool = legacyForms?.Forms ?? FormSwordsman.Forms(weapon);
+        var name = o.Get("form") ?? (legacy ? (weapon == WeaponKind.Katana ? "kesa" : pool[0].Name) : pool.Any(f => f.Name == "flow-kesa") ? "flow-kesa" : pool[0].Name);
         var motion = pool.FirstOrDefault(f => f.Name == name)
             ?? throw new ArgumentException($"{weapon} に型 {name} がありません（{string.Join(", ", pool.Select(f => f.Name))}）。");
         float armReach;
@@ -236,13 +238,23 @@ internal static class MotionCommand
         var technique = new MotionTechnique(motion.Name, weapon, motion, 0f);
         technique = technique with { Range = StrikeDrill.ReachOf(technique, armReach) };
         MotionTrace? trace = null;
-        StrikeDrill.Run(technique, legacy ? pool[0].Frames[0] : FormSwordsman.Guard(weapon), SwordStance.Rate, SwordStance.Tuning, (game, t, _) =>
+        StrikeDrill.Run(technique, legacyForms?.Guard ?? FormSwordsman.Guard(weapon), SwordStance.Rate, SwordStance.Tuning, (game, t, _) =>
         {
             trace ??= new MotionTrace($"sword {weapon} {name} vs stand", "red", 1, game.Player.LegLength, game.Player.ArmReach, o.Int("every", 2, min: 1));
             trace.Record(game, game.Player, t);
         });
         return trace!;
     }
+
+    /// <summary>退避した本体の手作りの型とその構え（<c>FormSwordsman.Legacy…</c>）。退避した型の無い武器は null。</summary>
+    private static (IReadOnlyList<SwordMotion> Forms, MotionFrame Guard)? LegacyForms(WeaponKind weapon) => weapon switch
+    {
+        WeaponKind.Katana => (FormSwordsman.LegacyKatanaForms, FormSwordsman.LegacyKatanaForms[0].Frames[0]),
+        WeaponKind.Longsword => (FormSwordsman.LegacyLongswordForms, FormSwordsman.LegacyLongswordGuard),
+        WeaponKind.IronSword => (FormSwordsman.LegacySwordShieldForms, SwordShieldForms.Guard()),
+        WeaponKind.Bat => (FormSwordsman.LegacyBatForms, BatForms.Guard()),
+        _ => null,
+    };
 
     /// <summary>
     /// 名簿のキャラの剣の 1 振り（swordpractice と同じ <see cref="SwordPractice.Swing"/>）: --char の体・武器で、--form の型を --tune textbook（教科書の経路）か

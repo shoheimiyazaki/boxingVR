@@ -120,7 +120,7 @@ public static partial class SwordForms
     /// 刀の構え（中段）: ラボの <c>KatanaGuard</c>（拳は臍の下: 肩の中心から (−0.03, −0.25, 0.44) m、刃の軸 (0, 0.45, 1)、刃は下向き。ラボ BoxingMoves.Weapons.cs）を、本体の体フレームへ写した 1 フレーム。
     /// 流れる型はここから出て、ここへ戻る。腰の回り・前傾・ねじれは 0（構えが基準）。
     /// </summary>
-    public static MotionFrame KatanaFlowGuard { get; } = FlowForms.ToFrame([-0.03f, -0.18f, 0.44f, 0f, 0.45f, 1f, 0f, -1f, 0f], FlowForms.LabGuardLean, FlowForms.LabGuardTwist, 0f, 0f, 0f, KatanaSpacing);
+    public static MotionFrame KatanaFlowGuard { get; } = LabGuardFrame(KatanaSpacing); // ほかの武器の構えと同じ値から写す（SwordForms.LabWeapons.cs）
 
     /// <summary>流れる型の名前の頭（今の型と重ならない: <c>flow-men</c>・<c>flow-kesa-gyaku-kesa</c>…）。</summary>
     public const string FlowPrefix = "flow-";

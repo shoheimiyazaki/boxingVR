@@ -189,6 +189,54 @@ public sealed class FlowFormsTests
     }
 
     [TestMethod]
+    public void Build_RejectsHandKeysWhoseTimesDoNotIncrease()
+    {
+        var men = SwordForms.KatanaFlowCuts.Men;
+        var guard = SwordForms.KatanaFlowGuard;
+        FlowForms.Build("ok", guard, [men], [], SwordForms.KatanaSpacing); // 元の表は通る
+
+        // 斬りの中で、手の鍵の時刻が前の鍵と同じ（増えない）
+        FlowForms.HandKey[] repeated = [.. men.Hand.Select((k, i) => i == 2 ? k with { Time = men.Hand[1].Time } : k)];
+        Assert.ThrowsExactly<ArgumentException>(() => FlowForms.Build("repeated", guard, [men with { Hand = repeated }], [], SwordForms.KatanaSpacing));
+
+        // 斬りの最初の手の鍵が構え（0 s）と同じ時刻
+        FlowForms.HandKey[] atZero = [.. men.Hand.Select((k, i) => i == 0 ? k with { Time = 0f } : k)];
+        Assert.ThrowsExactly<ArgumentException>(() => FlowForms.Build("at-zero", guard, [men with { Hand = atZero }], [], SwordForms.KatanaSpacing));
+
+        // つなぎの間が負で、次の斬りの最初の手の鍵が前の斬りの最後の鍵より前へ来る
+        Assert.ThrowsExactly<ArgumentException>(() => FlowForms.Build("overlap", guard, [men, men], [-0.05f], SwordForms.KatanaSpacing));
+    }
+
+    [TestMethod]
+    public void KatanaFlowGuard_IsTheSharedLabGuard_WithTheKatanaSpacing()
+    {
+        // 刀の構えは、ほかの武器と同じラボの中段から写す（同じ値を二か所に書かない）。両手の武器の構えは握りの間隔だけが違う。
+        var katana = SwordForms.KatanaFlowGuard;
+        var longsword = SwordForms.LongswordFlowGuard;
+        Assert.AreEqual(longsword.Right, katana.Right);
+        Assert.AreEqual(longsword.Blade, katana.Blade);
+        Assert.AreEqual(longsword.Edge, katana.Edge);
+        Assert.AreEqual(SwordForms.KatanaSpacing, Vector3.Distance(katana.Right, katana.Left), 1e-5f);
+    }
+
+    [TestMethod]
+    public void AClubCorner_TwoHandedKeepsTheClubBot_OneHandedUsesTheFlowForms()
+    {
+        // 片手の型は左手を守り（グローブの拳）へ出すので、両手で握るこん棒は今までのボット（ClubBot）のまま。
+        static IFighterControl CpuControlOf(bool twoHanded)
+        {
+            using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("club", _ => new StandGuard(), _ => new StandGuard(),
+                CpuWeapon: WeaponKind.WoodenClub, CpuTwoHanded: twoHanded, UseWeaponBots: true));
+            return game.CpuControl;
+        }
+
+        Assert.IsInstanceOfType<ClubBot>(CpuControlOf(twoHanded: true), "両手のこん棒は ClubBot");
+        var oneHanded = CpuControlOf(twoHanded: false);
+        Assert.IsInstanceOfType<DisarmedFallback>(oneHanded, "片手のこん棒は型の剣士");
+        Assert.IsInstanceOfType<SwordsmanBot>(((DisarmedFallback)oneHanded).Armed);
+    }
+
+    [TestMethod]
     [TestCategory("slow")]
     public void FlowTechniques_ReachAtLeastMinReach_AndExcludeTheShortOnes()
     {
