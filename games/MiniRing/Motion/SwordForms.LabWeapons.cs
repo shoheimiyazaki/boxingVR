@@ -18,10 +18,11 @@ public static partial class SwordForms
     /// <param name="FollowThrough">最後の斬りの振り抜きの割合（刀 = 1。ラボ <c>Follow</c>）。</param>
     /// <param name="BodyDrive">胴・腰・脚の動きの倍率（刀 = 1。ラボ <c>Drive</c>）。</param>
     /// <param name="Kirikaeshi">切り返し（左右の斜めの 3 連）を持つか（ラボ <c>Supports</c>: 刀だけ。重い・片手の武器は 1 つ目が的に届かなかった）。</param>
-    internal sealed record LabBladeSpec(float Tempo, float FollowThrough, float BodyDrive, bool Kirikaeshi);
+    /// <param name="SingleEdge">片刃か（ラボ 4b90eaa <c>WeaponSpec.SingleEdge</c>: 刀だけ。つなぐときに手を返して刃を返す: <see cref="FlowForms.Build"/>）。</param>
+    internal sealed record LabBladeSpec(float Tempo, float FollowThrough, float BodyDrive, bool Kirikaeshi, bool SingleEdge = false);
 
-    /// <summary>刀（ラボ <c>WeaponSpec.Katana</c>: 倍率は全部 1、切り返しあり）。</summary>
-    internal static LabBladeSpec KatanaLab { get; } = new(1f, 1f, 1f, true);
+    /// <summary>刀（ラボ <c>WeaponSpec.Katana</c>: 倍率は全部 1、切り返しあり、片刃）。</summary>
+    internal static LabBladeSpec KatanaLab { get; } = new(1f, 1f, 1f, true, SingleEdge: true);
 
     /// <summary>ロングソード（ラボ <c>WeaponSpec.Longsword</c>: Tempo 1.45・FollowThrough 0.6。柄頭の重りで重心が手に近く、振り抜きが短い）。</summary>
     internal static LabBladeSpec LongswordLab { get; } = new(1.45f, 0.6f, 1f, false);
@@ -63,7 +64,7 @@ public static partial class SwordForms
         SwordMotion Combo(string name, float gap, params Cut[] cuts) =>
             FlowForms.Build(FlowPrefix + name, guard,
                 [.. cuts.Select((c, i) => Stretch(Drive(i == cuts.Length - 1 ? Follow(c, spec.FollowThrough) : c, spec.BodyDrive), 0f, spec.Tempo))],
-                [.. cuts.Skip(1).Select(_ => gap * spec.Tempo)], spacing, lead: lead);
+                [.. cuts.Skip(1).Select(_ => gap * spec.Tempo)], spacing, lead: lead, singleEdge: spec.SingleEdge);
         var forms = new List<SwordMotion>
         {
             One("men", b.Men), One("kesa", b.Kesa), One("gyaku-kesa", b.GyakuKesa), One("do", b.Do), One("gyaku-do", b.GyakuDo),

@@ -21,8 +21,9 @@ public sealed class SwordTrainingTests
         }
 
         var men = forms.Single(f => f.Name == "flow-men");
-        var tsukaAte = forms.Single(f => f.Name == "flow-gyaku-do");
-        Assert.IsTrue(men.Gap > tsukaAte.Gap, $"面（{men.Gap:0.00} m）は逆胴（間合い 0.63 m の短い型。{tsukaAte.Gap:0.00} m）より遠くから切り込む");
+        // 2026-12-11: 逆胴は届きを直して（ラボ 4b90eaa）面と同じほどになったので、近間の柄当て（ラボ 7fc752f）と比べる。
+        var tsukaAte = forms.Single(f => f.Name == "flow-tsuka-ate");
+        Assert.IsTrue(men.Gap > tsukaAte.Gap, $"面（{men.Gap:0.00} m）は柄当て（近間の短い型。{tsukaAte.Gap:0.00} m）より遠くから切り込む");
     }
 
     [TestMethod]

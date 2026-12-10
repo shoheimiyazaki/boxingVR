@@ -135,34 +135,60 @@ public static class FlowForms
         return [.. keys.Select(k => k with { Side = Vector3.Cross(normal, Vector3.Normalize(k.Axis)) })];
     }
 
-    /// <summary>軸が面を行き来する続けの斬り（切り返し）の刃の向き（ラボ <c>LocalPlanar</c>）: 各鍵の前後の鍵の軸から面の法線を決め、前の法線と同じ側へ揃えて n × 軸 にする。</summary>
-    public static HandKey[] LocalPlanar(params HandKey[] keys)
+    /// <summary>
+    /// 刃を返す途中の向き（ラボ 4b90eaa <c>BoxingMoves.HalfTurn</c>）: 刃の向き <paramref name="from"/> から <paramref name="to"/> へ、軸 <paramref name="axis"/> のまわりで半分だけ回した向き
+    /// （軸に垂直な単位ベクトル）。2 つがほぼ逆向き（|a + b|² ≤ 0.09、開き約 163° 超）なら半分の向きが決まらないので、軸の動く向き <paramref name="motion"/> の側
+    /// （返す途中でも刃が進む向きの前に立つ側）へ 90° 回した向きにする。<paramref name="from"/> が軸とほぼ平行なら <paramref name="to"/> を使う。
+    /// </summary>
+    public static Vector3 HalfTurn(Vector3 axis, Vector3 from, Vector3 to, Vector3 motion)
     {
-        ArgumentNullException.ThrowIfNull(keys);
-        var result = new HandKey[keys.Length];
-        var previous = Vector3.UnitX;
-        for (var i = 0; i < keys.Length; i++)
+        var y = Vector3.Normalize(axis);
+        Vector3 Across(Vector3 v) => v - (Vector3.Dot(v, y) * y);
+        var acrossFrom = Across(from);
+        var b = Vector3.Normalize(Across(to));
+        if (acrossFrom.LengthSquared() < 1e-6f)
         {
-            var normal = previous;
-            if (i > 0 && i < keys.Length - 1)
-            {
-                var cross = Vector3.Cross(Vector3.Normalize(keys[i - 1].Axis), Vector3.Normalize(keys[i + 1].Axis));
-                // 前後の軸が約 11° 以内で平行に近ければ（|cross|² ≤ sin²11° ≈ 0.04）面が決まらないので、前の鍵の法線を使う。
-                if (cross.LengthSquared() > 0.04f)
-                {
-                    normal = Vector3.Normalize(cross);
-                    if (Vector3.Dot(normal, previous) < 0f)
-                    {
-                        normal = -normal;
-                    }
-                }
-            }
-
-            previous = normal;
-            result[i] = keys[i] with { Side = Vector3.Cross(normal, Vector3.Normalize(keys[i].Axis)) };
+            return b;
         }
 
-        return result;
+        var a = Vector3.Normalize(acrossFrom);
+        var mid = a + b;
+        if (mid.LengthSquared() > 0.09f)
+        {
+            return Vector3.Normalize(mid);
+        }
+
+        var side = Vector3.Normalize(Vector3.Cross(y, a));
+        return Vector3.Dot(side, Across(motion)) >= 0f ? side : -side;
+    }
+
+    /// <summary>
+    /// 斬りの弧をいくつか、刃を返しながらつなぐ（ラボ 4b90eaa <c>BoxingMoves.Arcs</c>。1 つの斬りの中で向きが変わる技: 燕返し・切り返し）。弧ごとの刃の向きは
+    /// <see cref="Planar"/> で、刃がその弧の斬る向きの前に立つ。弧の境の鍵（前の弧の最後 = 次の弧の最初）の刃の向きは、前の弧の向きから次の弧の向きへの半分（<see cref="HalfTurn"/>）。
+    /// （前の作りの切り返しは軸の面を続けて法線の符号を揃えたので、片刃では 1・2 本目が峰で入っていた。）
+    /// </summary>
+    /// <param name="arcs">(始め, 終わり, 鍵の列): 始め・終わりは <see cref="Planar"/> の面を決める鍵の番号。前の弧の最後の鍵と次の弧の最初の鍵は同じ境の鍵。</param>
+    public static HandKey[] Arcs(params (int From, int To, HandKey[] Keys)[] arcs)
+    {
+        ArgumentNullException.ThrowIfNull(arcs);
+        var result = new List<HandKey>();
+        for (var i = 0; i < arcs.Length; i++)
+        {
+            var planar = Planar(arcs[i].From, arcs[i].To, arcs[i].Keys);
+            if (i == 0)
+            {
+                result.AddRange(planar);
+                continue;
+            }
+
+            var edge = result[^1];
+            var before = result[^2];
+            var next = planar[1];
+            result[^1] = edge with { Side = HalfTurn(edge.Axis, before.Side, next.Side, next.Axis - before.Axis) };
+            result.AddRange(planar.Skip(1));
+        }
+
+        return [.. result];
     }
 
     /// <summary>斬りの時刻のうち <paramref name="from"/> より後ろを <paramref name="factor"/> 倍に伸ばす（ラボ <c>Stretch</c>: サーボの遅れより短い鍵の間隔を伸ばす）。</summary>
@@ -192,7 +218,12 @@ public static class FlowForms
     /// <param name="lead">
     /// 片手の武器の前の手の構え（null なら両手持ち: 前の手は握り <c>Right − Blade · spacing</c>）。前の手はこの構えを握りと同じ回しで写した所。
     /// </param>
-    public static SwordMotion Build(string name, MotionFrame guard, IReadOnlyList<Cut> cuts, IReadOnlyList<float> gaps, float spacing, bool leanTilt = true, LeadGuard? lead = null)
+    /// <param name="singleEdge">
+    /// 片刃か（刀）。片刃は、つなぐときに刃の向きの符号を返さず、前の斬りの振り抜きの止めを半分だけ返した向き（<see cref="HalfTurn"/>）にして、つなぎの間に手を返す
+    /// （ラボ 4b90eaa の <c>Join(..., singleEdge)</c>）。両刃の剣・刃の無い鈍器は false（前のとおり符号を揃える）。
+    /// </param>
+    public static SwordMotion Build(string name, MotionFrame guard, IReadOnlyList<Cut> cuts, IReadOnlyList<float> gaps, float spacing, bool leanTilt = true, LeadGuard? lead = null,
+        bool singleEdge = false)
     {
         ArgumentNullException.ThrowIfNull(cuts);
         ArgumentNullException.ThrowIfNull(gaps);
@@ -214,17 +245,26 @@ public static class FlowForms
             {
                 offset = hand[^1].Time + gaps[i - 1] - cut.Hand[0].Time;
 
-                // 刃の向き（斬る側）の符号を、前の斬りの止めの向きに近い側へ揃える（ラボ Join。つなぎの短い間に逆向きへ回すと軸まわりの回りが 5000°/s になる）。
-                // 符号が逆でも箱は同じ形（刃は薄い箱）で切先の道は変わらない。前の斬りの止めの刃の向きも次の最初の向きにして、余韻の間に回す。
+                // 刃の向き（ラボ 4b90eaa Join）。両刃・鈍器: 符号を前の斬りの止めの向きに近い側へ揃える（つなぎの短い間に逆向きへ回すと軸まわりの回りが 5000°/s になる。
+                // 符号が逆でも箱は同じ形で切先の道は変わらない）。片刃（刀）: 符号を返すと 2 つ目の斬りが峰で入る（本体の測り: つないだ型の 2 つ目の刃の向き −1）ので返さず、
+                // 前の斬りの振り抜きの止めを半分だけ返した向きにして、振り抜き → つなぎ → 次の振りかぶりの間で手を返す（次の最初の鍵で返すと腕の遅れで当たりに間に合わなかった）。
                 var nextSide = cut.Hand[0].Side;
                 var lastSide = hand[^1].Side;
-                if (Vector3.Dot(Vector3.Normalize(nextSide), Vector3.Normalize(lastSide)) < 0f)
+                var opposite = Vector3.Dot(Vector3.Normalize(nextSide), Vector3.Normalize(lastSide)) < 0f;
+                if (opposite && !singleEdge)
                 {
                     cut = cut with { Hand = [.. cut.Hand.Select(k => k with { Side = -k.Side })] };
-                    nextSide = -nextSide;
+                    hand[^1] = hand[^1] with { Side = -nextSide };
                 }
-
-                hand[^1] = hand[^1] with { Side = nextSide };
+                else if (opposite)
+                {
+                    var before = hand.Count > 1 ? hand[^2] : hand[^1];
+                    hand[^1] = hand[^1] with { Side = HalfTurn(hand[^1].Axis, before.Side, nextSide, cut.Hand[0].Axis - before.Axis) };
+                }
+                else
+                {
+                    hand[^1] = hand[^1] with { Side = nextSide };
+                }
             }
 
             Append(hand, cut.Hand.Select(k => k with { Time = k.Time + offset }), k => k.Time);
@@ -286,7 +326,7 @@ public static class FlowForms
             frames[i] = ToFrame(h, tr[0], tr[1], hp, drop, speed, spacing, leanTilt, leadValues);
         }
 
-        return new SwordMotion(name, dt, frames) { StrikeUntil = strikes.Count > 0 ? strikes.Max() + StrikeWindowAfter : null };
+        return new SwordMotion(name, dt, frames) { StrikeUntil = strikes.Count > 0 ? strikes.Max() + StrikeWindowAfter : null, Strikes = [.. strikes] };
     }
 
     /// <summary>的を通ってから打ちを測る時間 [s]（ラボ <c>Join</c> の的の窓の終わり: 斬りの時刻 + 0.28 秒）。</summary>

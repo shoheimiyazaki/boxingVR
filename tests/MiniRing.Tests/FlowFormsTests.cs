@@ -12,6 +12,8 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class FlowFormsTests
 {
+    private static readonly string[] CloseNames = ["flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki"];
+
     private static float GripPath(SwordMotion m) => m.Frames.Zip(m.Frames.Skip(1)).Sum(p => Vector3.Distance(p.First.Right, p.Second.Right));
 
     [TestMethod]
@@ -72,7 +74,7 @@ public sealed class FlowFormsTests
     public void KatanaFlow_StartsAndEndsAtTheGuard_AndHasEveryForm()
     {
         var forms = SwordForms.KatanaFlow();
-        Assert.HasCount(17, forms, "斬り 9 + つないだ 8");
+        Assert.HasCount(22, forms, "斬り 9 + つないだ 8 + 近間 5");
         Assert.AreEqual(forms.Count, forms.Select(f => f.Name).Distinct().Count());
         Assert.IsTrue(forms.All(f => f.Name.StartsWith(SwordForms.FlowPrefix, StringComparison.Ordinal)), "今の型と名前が重ならない");
         var guard = SwordForms.KatanaFlowGuard;
@@ -166,6 +168,93 @@ public sealed class FlowFormsTests
         Assert.AreEqual(FlowForms.LabGuardTwist + ((t0.Twist - FlowForms.LabGuardTwist) * 1.3f), driven.Torso[0].Twist, 1e-5f);
         Assert.AreEqual(SwordForms.KatanaFlowCuts.Kesa.Hip[0].Hip * 1.3f, driven.Hip[0].Hip, 1e-5f);
         Assert.AreEqual(SwordForms.KatanaFlowCuts.Kesa.Legs[1].Drop * 1.3f, driven.Legs[1].Drop, 1e-5f);
+    }
+
+    /// <summary>目標の経路の、当たりの時刻 <paramref name="t"/> の刃の向き（切先の進む向きのうち軸に垂直な分との余弦）と、切先が軸を横切る速さ・全部の速さ [腕の長さ / s]。</summary>
+    private static (float Lead, float Across, float Speed) EdgeLead(SwordMotion form, float t, float bladeArm)
+    {
+        var h = form.FrameTime;
+        var (a, b, f) = (form.Sample(t - h), form.Sample(t + h), form.Sample(t));
+        var velocity = ((b.Right + (b.Blade * bladeArm)) - (a.Right + (a.Blade * bladeArm))) / (2f * h);
+        var across = velocity - (Vector3.Dot(velocity, f.Blade) * f.Blade);
+        return (across.LengthSquared() < 1e-8f ? 0f : Vector3.Dot(Vector3.Normalize(f.Edge), Vector3.Normalize(across)), across.Length(), velocity.Length());
+    }
+
+    [TestMethod]
+    public void KatanaFlow_TheEdgeLeadsAtEveryStrike_IncludingTheJoinedSecondCuts()
+    {
+        // 本体の刀は片刃（刃は 1 セル、峰は 3 セル）。どの型のどの当たりの時刻でも、目標の刃の向きが切先の進む向き（軸に垂直な分）の前に立つ。
+        // 前の作り（つなぐときに刃の向きの符号を返した）では、単独の斬りは +1、つないだ型の 2 つ目の当たりと燕返しの戻りは −1 だった（レビューの測り）。
+        // 突き・柄当てのように切先が軸に沿って進む当たり（軸を横切る速さが全部の半分未満）は、刃の向きが決まらないので見ない。
+        var bladeArm = (Weapon.TipOf(WeaponKind.Katana).X - Weapon.GripOf(WeaponKind.Katana).X) / FlowForms.BaseArmReach;
+        var cuts = 0;
+        foreach (var form in SwordForms.KatanaFlow())
+        {
+            Assert.IsNotNull(form.Strikes, form.Name);
+            foreach (var t in form.Strikes)
+            {
+                var (lead, across, speed) = EdgeLead(form, t, bladeArm);
+                Console.WriteLine($"{form.Name} t={t:0.00} lead={lead:+0.00;-0.00} across={across:0.0} speed={speed:0.0}");
+                if (across < 0.5f * speed)
+                {
+                    continue;
+                }
+
+                cuts++;
+                Assert.IsGreaterThan(0f, lead, $"{form.Name} の {t:0.00} s の当たりは峰が先（刃の向き {lead:0.00}）");
+            }
+        }
+
+        Assert.IsGreaterThan(20, cuts, "斬りの当たりを見ている");
+    }
+
+    [TestMethod]
+    public void JoinedCuts_DoubleEdgedWeaponsStillFlipTheEdgeSign_TheKatanaTurnsTheHand()
+    {
+        // 両刃のロングソードは前のとおり符号を揃える（つなぎで手を返さない: ラボ 4b90eaa）。刀は符号を返さず、前の斬りの止めの鍵で刃を半分返す。
+        var cuts = new[] { SwordForms.KatanaFlowCuts.Kesa, SwordForms.KatanaFlowCuts.GyakuKesa };
+        var guard = SwordForms.KatanaFlowGuard;
+        var katana = FlowForms.Build("k", guard, cuts, [FlowForms.DefaultGap], SwordForms.KatanaSpacing, singleEdge: true);
+        var flipped = FlowForms.Build("d", guard, cuts, [FlowForms.DefaultGap], SwordForms.KatanaSpacing);
+        var second = katana.Strikes![1];
+        Assert.IsLessThan(-0.5f, Vector3.Dot(katana.Sample(second).Edge, flipped.Sample(second).Edge), "2 つ目の斬りの刃の向きは、片刃と両刃で逆");
+        Assert.IsGreaterThan(0.95f, Vector3.Dot(katana.Sample(katana.Strikes[0]).Edge, flipped.Sample(flipped.Strikes![0]).Edge), "1 つ目の斬りはほぼ同じ（止めの鍵の返しがエルミートの傾きで少し前へ響くだけ）");
+    }
+
+    [TestMethod]
+    public void HalfTurn_IsTheMiddleOfTwoEdges_AndTurnsTowardTheMotionWhenTheyAreOpposite()
+    {
+        var axis = Vector3.UnitY;
+        var mid = FlowForms.HalfTurn(axis, Vector3.UnitX, Vector3.UnitZ, Vector3.Zero);
+        Assert.AreEqual(0f, Vector3.Distance(Vector3.Normalize(new Vector3(1f, 0f, 1f)), mid), 1e-5f);
+        Assert.AreEqual(0f, Vector3.Distance(Vector3.UnitZ, FlowForms.HalfTurn(axis, Vector3.UnitX, -Vector3.UnitX, Vector3.UnitZ)), 1e-5f, "逆向きなら動く向きの側へ 90°");
+        Assert.AreEqual(0f, Vector3.Distance(-Vector3.UnitZ, FlowForms.HalfTurn(axis, Vector3.UnitX, -Vector3.UnitX, -Vector3.UnitZ)), 1e-5f);
+    }
+
+    [TestMethod]
+    public void KatanaCloseForms_AreInnerTechniques_AndTheKickUsesTheFrontKick()
+    {
+        float arm;
+        using (var game = new BoxingGame(SwordStance.Tuning, seed: 1))
+        {
+            arm = game.Player.ArmReach;
+        }
+
+        var style = WeaponCatalog.Textbook(WeaponKind.Katana);
+        var inner = style.InnerMinReach!.Value;
+        var techniques = FormSwordsman.Techniques(WeaponKind.Katana, arm, inner);
+        foreach (var name in CloseNames)
+        {
+            var t = techniques.FirstOrDefault(x => x.Name == name);
+            Assert.IsNotNull(t, $"{name} は内側の技の集まりに入る（届き ≥ InnerMinReach {inner}）");
+            Console.WriteLine($"{name} range={t.Range:0.000}");
+        }
+
+        var men = techniques.Single(x => x.Name == "flow-men");
+        Assert.IsTrue(CloseNames.Where(n => n != "flow-katate-tsuki").All(n => techniques.Single(x => x.Name == n).Range < men.Range), "近間の技（片手突きを除く: 遠くへ突く）は面より近くで出す");
+        var kick = SwordForms.KatanaFlow().Single(f => f.Name == "flow-mae-geri");
+        Assert.AreEqual(KickTechnique.Front, kick.Kick!.Value.Technique, "前蹴りは本体の前蹴りの経路（退避した mae-geri と同じ口）");
+        Assert.AreEqual(kick.Kick.Value.Duration * SwordStance.Rate, kick.Duration, 1.5f / FlowForms.Rate, "型の長さ = 蹴りの長さ");
     }
 
     [TestMethod]
