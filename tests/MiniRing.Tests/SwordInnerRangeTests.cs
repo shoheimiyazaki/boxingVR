@@ -89,7 +89,7 @@ public sealed class SwordInnerRangeTests
 
     /// <summary>剣先が欠けても（握った剣が短くなっても）、柄頭打ちと前蹴りの間合いは縮まない（2026-11-20、SwordExpansionTests から移した）。</summary>
     [TestMethod]
-    [DataRow(WeaponKind.Katana, "tsuka-ate", "mae-geri")]
+    // 刀の柄頭打ち・前蹴りは退避（刀の既定の型をラボの流れる型にした 2026-12-10。ラボの型に内側の技は無い）。
     [DataRow(WeaponKind.Longsword, "knaufschlag", "tritt")]
     public void LosingTheBladeTip_DoesNotShortenThePommelOrFoot(WeaponKind weapon, string pommel, string kick)
     {
@@ -114,7 +114,7 @@ public sealed class SwordInnerRangeTests
     /// 蹴る間、剣は構えより下へ下がらない（蹴り足の通り道から上へ外す）。2026-11-20、SwordExpansionTests から移した。
     /// </summary>
     [TestMethod]
-    [DataRow(WeaponKind.Katana, "tsuka-ate", "mae-geri")]
+    // 刀の柄頭打ち・前蹴りは退避（刀の既定の型をラボの流れる型にした 2026-12-10。ラボの型に内側の技は無い）。
     [DataRow(WeaponKind.Longsword, "knaufschlag", "tritt")]
     public void CloseTechniques_UseThePommelAndTheExistingFrontKick(WeaponKind weapon, string pommel, string kick)
     {
@@ -139,7 +139,7 @@ public sealed class SwordInnerRangeTests
     public void TheMeasuredSkills_CoverTheHandsShouldersFaceBodyAndLegs()
     {
         using var game = new BoxingGame();
-        var techniques = new[] { WeaponKind.Katana, WeaponKind.Longsword }.SelectMany(w => FormSwordsman.Techniques(w, game.Player.ArmReach, 0f)).ToList();
+        var techniques = new[] { WeaponKind.Longsword }.SelectMany(w => FormSwordsman.Techniques(w, game.Player.ArmReach, 0f)).ToList();
         foreach (var target in new[] { BodyPartKind.Forearm, BodyPartKind.UpperArm, BodyPartKind.Head, BodyPartKind.Chest, BodyPartKind.Thigh })
         {
             Assert.IsTrue(techniques.Any(t => t.Skill?.GetValueOrDefault(target) > 0f), $"{target}: aimlab の実測で打てる型を少なくとも一つ持つ");

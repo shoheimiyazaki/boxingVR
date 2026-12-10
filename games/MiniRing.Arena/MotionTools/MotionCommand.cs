@@ -20,7 +20,7 @@ internal static class MotionCommand
     public static readonly string[] OptionNames =
     [
         "scene", "style", "weapon", "form", "kick", "body", "victim", "rear", "opponent", "aim", "hand", "red", "blue", "red-char", "blue-char",
-        "gap", "who", "seed", "seconds", "replay", "char", "tune", "from", "to", "hit", "out", "card", "audit-cards", "every", BalanceStage.OptionName,
+        "legacy", "gap", "who", "seed", "seconds", "replay", "char", "tune", "from", "to", "hit", "out", "card", "audit-cards", "every", BalanceStage.OptionName,
     ];
 
     public static int Run(Options o, bool audit)
@@ -221,9 +221,12 @@ internal static class MotionCommand
         }
 
         var weapon = Enum.Parse<WeaponKind>(o.Get("weapon") ?? "katana", ignoreCase: true);
-        var name = o.Get("form") ?? "kesa";
-        var motion = FormSwordsman.Forms(weapon).FirstOrDefault(f => f.Name == name)
-            ?? throw new ArgumentException($"{weapon} に型 {name} がありません（{string.Join(", ", FormSwordsman.Forms(weapon).Select(f => f.Name))}）。");
+        // 刀の既定の型はラボの流れる型（flow-…）。--legacy yes で退避した本体の手作りの型（kesa・shomen…）を撮る（今の型 / 流れる型の並べ比べ）。
+        var legacy = weapon == WeaponKind.Katana && o.Get("legacy") is "yes" or "1";
+        var pool = legacy ? FormSwordsman.LegacyKatanaForms : FormSwordsman.Forms(weapon);
+        var name = o.Get("form") ?? (weapon == WeaponKind.Katana && !legacy ? "flow-kesa" : "kesa");
+        var motion = pool.FirstOrDefault(f => f.Name == name)
+            ?? throw new ArgumentException($"{weapon} に型 {name} がありません（{string.Join(", ", pool.Select(f => f.Name))}）。");
         float armReach;
         using (var probe = new BoxingGame(SwordStance.Tuning))
         {
@@ -233,7 +236,7 @@ internal static class MotionCommand
         var technique = new MotionTechnique(motion.Name, weapon, motion, 0f);
         technique = technique with { Range = StrikeDrill.ReachOf(technique, armReach) };
         MotionTrace? trace = null;
-        StrikeDrill.Run(technique, FormSwordsman.Guard(weapon), SwordStance.Rate, SwordStance.Tuning, (game, t, _) =>
+        StrikeDrill.Run(technique, legacy ? pool[0].Frames[0] : FormSwordsman.Guard(weapon), SwordStance.Rate, SwordStance.Tuning, (game, t, _) =>
         {
             trace ??= new MotionTrace($"sword {weapon} {name} vs stand", "red", 1, game.Player.LegLength, game.Player.ArmReach, o.Int("every", 2, min: 1));
             trace.Record(game, game.Player, t);

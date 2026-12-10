@@ -17,11 +17,17 @@ public static class FormSwordsman
     /// <summary>型で動かす武器か（両手持ちの <see cref="Handles"/> に、片手の剣 <see cref="WeaponKind.IronSword"/> を足したもの。片手剣の左手は盾（空いた手にはめた物）の経路を描く: <see cref="SwordShieldForms"/>）。</summary>
     public static bool HasForms(WeaponKind? weapon) => Handles(weapon) || weapon == WeaponKind.IronSword;
 
-    private static readonly Lazy<IReadOnlyList<SwordMotion>> KatanaForms = new(SwordForms.Katana);
+    // 刀の既定の型はラボの流れる型（2026-12-10、ユーザーの指示「本体のモーションは退避してラボを優先」）。本体の手作りの型（SwordForms.Katana / KatanaAdditional）は
+    // 試合の既定から外れ、LegacyKatanaForms として残る（退避）。
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> KatanaForms = new(SwordForms.KatanaFlow);
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> LegacyKatana = new(SwordForms.Katana);
+
+    /// <summary>退避した、本体の手作りの刀の型（<see cref="SwordForms.Katana"/>。試合の既定では使わない。ドリル・テストが名前で参照する）。</summary>
+    public static IReadOnlyList<SwordMotion> LegacyKatanaForms => LegacyKatana.Value;
     private static readonly Lazy<IReadOnlyList<SwordMotion>> LongswordForms = new(SwordForms.Longsword);
 
     /// <summary>
-    /// 打ちの型の一覧。刀は <see cref="SwordForms.Katana"/> の 7 つ（突き・袈裟・逆袈裟・抜き胴・斬り上げ・払い面・引き面）、
+    /// 打ちの型の一覧。刀は <see cref="SwordForms.KatanaFlow"/>（ラボの流れる型: 斬り 9 + つないだ 8。名前は <c>flow-men</c>・<c>flow-kesa</c>…）、
     /// ロングソードは <see cref="SwordForms.Longsword"/> の最初の「構えの型」を除いた 5 つの打ち（Oberhau・Zornhau・Zwerchhau・Unterhau・Stich）。
     /// </summary>
     public static IReadOnlyList<SwordMotion> Forms(WeaponKind weapon) => weapon switch
@@ -55,7 +61,7 @@ public static class FormSwordsman
     /// <summary>構え（技を出していない間のフレーム）。刀は刀の型の始まり（中段）、ロングソードは構えの型の始まり（Vom Tag）。</summary>
     public static MotionFrame Guard(WeaponKind weapon) => weapon switch
     {
-        WeaponKind.Katana => KatanaForms.Value[0].Frames[0],
+        WeaponKind.Katana => SwordForms.KatanaFlowGuard, // 構えは速さ 0 の純粋な構え（型の最初のフレームは寄せの微分が付く）
         WeaponKind.Longsword => LongswordForms.Value[0].Frames[0],
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Guard(),
         WeaponKind.IronSword => SwordShieldForms.Guard(),
@@ -152,7 +158,7 @@ public static class FormSwordsman
         var forms = Forms(weapon);
         var (light, heavy) = weapon switch
         {
-            WeaponKind.Katana => ("tsuki", "kesa"),
+            WeaponKind.Katana => ("flow-tsuki", "flow-kesa"),
             WeaponKind.Staff or WeaponKind.Jo => ("tsuki", "uchi-oroshi"),
             WeaponKind.IronSword => ("tsuki", "kiri-oroshi"),
             WeaponKind.Bat => ("poke-body", "chop"),

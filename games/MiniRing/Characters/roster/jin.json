@@ -122,7 +122,7 @@
       }
     },
     "vs": {},
-    "weaponBot": {"Forms": {"harai-men": {"Tempo": 2.4665627, "Twist": 0.46544743, "Lift": 0.20460731, "Lean": -0.017565273, "Reach": 0.025707219, "Follow": -0.28805315}, "shomen": {"Tempo": 1.7302873, "Twist": 1.7147944, "Lift": -0.012331343, "Lean": -0.04495419, "Reach": -0.035314113, "Follow": -0.5}}}
+    "weaponBot": null
   },
   "record": [
     {

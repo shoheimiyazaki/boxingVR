@@ -1,0 +1,137 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using MiniRing.Bots;
+using MiniRing.Motion;
+using MiniRing.Weapons;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 調査用（通常の実行から外す）: 刀の今の型と流れる型を、本体の体で同じ相手（構えて立つ青）へ 1 回ずつ出させ、切先の最高の速さ・握りの道のり・握りの最高の速さ・
+/// 武器の運動量・斬った量・自分を斬った量を測って <c>docs/arena/labweapons/katana_flow.tsv</c> へ書く。目標の経路そのもの（体の遅れ抜き）の同じ量と、
+/// 目標の刃が自分の体の箱へ近づいた最小の距離（<see cref="SelfClearance.Nearest"/>）も並べる。
+/// 実行: <c>dotnet test tests/MiniRing.Tests -c Release --filter "FullyQualifiedName~FlowFormsMeasureProbe"</c>
+/// </summary>
+[TestClass]
+[TestCategory("Probe")]
+public sealed class FlowFormsMeasureProbe
+{
+    private const float Dt = 1f / 240f;
+    private const float BladeArm = 1.7f; // SwordForms の剣の先を測る長さ（腕の長さ）
+
+    private static readonly (string Label, string Current, string Flow)[] Pairs =
+    [
+        ("men", "shomen", "flow-men"), ("kesa", "kesa", "flow-kesa"), ("do", "nuki-do", "flow-do"),
+    ];
+
+    private static string RepoRoot()
+    {
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null; d = d.Parent)
+        {
+            if (File.Exists(Path.Combine(d.FullName, "CLAUDE.md")))
+            {
+                return d.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException("CLAUDE.md");
+    }
+
+    private static string F(float v) => v.ToString("0.000", CultureInfo.InvariantCulture);
+
+    [TestMethod]
+    public void MeasureCurrentVersusFlow()
+    {
+        float arm;
+        using (var probe = new BoxingGame(SwordStance.Tuning, seed: 1))
+        {
+            arm = probe.Player.ArmReach;
+        }
+
+        var all = FormSwordsman.LegacyKatanaForms.Concat(SwordForms.KatanaFlow()).ToList();
+        var names = Environment.GetEnvironmentVariable("FLOW_FORMS") is { Length: > 0 } list
+            ? list.Split(',')
+            : [.. Pairs.SelectMany(p => new[] { p.Current, p.Flow })];
+        var sb = new StringBuilder();
+        sb.AppendLine("form\ttargetTipPeak\ttargetGripPath\ttargetGripPeak\ttargetMinClear\tduration\ttipPeak\tgripPath\tgripPeak\tmomentumPeak\tcells\tselfCells\trange\tfirst");
+        foreach (var name in names)
+        {
+            var motion = all.First(m => m.Name == name);
+            var technique = new MotionTechnique(motion.Name, WeaponKind.Katana, motion, 0f);
+            technique = technique with { Range = StrikeDrill.ReachOf(technique, arm) };
+
+            // 目標の経路そのもの（体の遅れ抜き）。
+            float tipPeak = 0f, gripPeak = 0f, gripPath = 0f, minClear = float.MaxValue;
+            for (var i = 1; i < motion.Frames.Count; i++)
+            {
+                var (a, b) = (motion.Frames[i - 1], motion.Frames[i]);
+                var dt = motion.FrameTime;
+                tipPeak = MathF.Max(tipPeak, Vector3.Distance(a.Right + (a.Blade * BladeArm), b.Right + (b.Blade * BladeArm)) * arm / dt);
+                var g = Vector3.Distance(a.Right, b.Right) * arm;
+                gripPath += g;
+                gripPeak = MathF.Max(gripPeak, g / dt);
+            }
+
+            foreach (var f in motion.Frames)
+            {
+                for (var s = 0.45f; s <= BladeArm; s += 0.05f)
+                {
+                    minClear = MathF.Min(minClear, SelfClearance.Nearest(f.Right + (f.Blade * s), f.Head).Distance);
+                }
+            }
+
+            // 体が追った実際の振り（StrikeDrill と同じ。相手は構えて立つだけ）。
+            var tip = 0f;
+            var grip = 0f;
+            var gripSpeed = 0f;
+            var momentum = 0f;
+            Vector3? lastTip = null, lastGrip = null;
+            var result = StrikeDrill.Run(technique, motion.Frames[0], SwordStance.Rate, SwordStance.Tuning, (game, _, active) =>
+            {
+                var sword = game.WeaponOf(game.Player);
+                if (sword is null || !active)
+                {
+                    lastTip = lastGrip = null;
+                    return;
+                }
+
+                var s = game.World.GetState(sword.Body.BodyId);
+                var tipNow = s.Position + Vector3.Transform(Weapon.TipOf(sword.Kind), s.Orientation);
+                var gripNow = s.Position + Vector3.Transform(Weapon.GripOf(sword.Kind), s.Orientation);
+                if (lastTip is { } lt && lastGrip is { } lg)
+                {
+                    tip = MathF.Max(tip, Vector3.Distance(lt, tipNow) / Dt);
+                    var step = Vector3.Distance(lg, gripNow);
+                    grip += step;
+                    gripSpeed = MathF.Max(gripSpeed, step / Dt);
+                }
+
+                momentum = MathF.Max(momentum, game.World.GetMass(sword.Body.BodyId) * s.LinearVelocity.Length());
+                lastTip = tipNow;
+                lastGrip = gripNow;
+            });
+            sb.AppendLine(string.Join('\t', name, F(tipPeak), F(gripPath), F(gripPeak), F(minClear), F(motion.Duration), F(tip), F(grip), F(gripSpeed), F(momentum),
+                result.Cells.ToString(CultureInfo.InvariantCulture), result.SelfCells.ToString(CultureInfo.InvariantCulture), F(technique.Range), result.FirstPart?.ToString() ?? "-"));
+            Console.WriteLine(sb.ToString().Split('\n')[^2]);
+        }
+
+        var path = Path.Combine(RepoRoot(), "docs", "arena", "labweapons", Environment.GetEnvironmentVariable("FLOW_OUT") ?? "katana_flow.tsv");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, sb.ToString());
+        Console.WriteLine(sb.ToString());
+    }
+
+    /// <summary>流れる面の目標の切先の速さの時間変化（振りかぶりと振り下ろしのどちらが速いか）。</summary>
+    [TestMethod]
+    public void PrintFlowMenTipProfile()
+    {
+        var m = SwordForms.KatanaFlow().First(f => f.Name == "flow-men");
+        for (var i = 1; i < m.Frames.Count; i += 3)
+        {
+            var (a, b) = (m.Frames[i - 1], m.Frames[i]);
+            var v = ((b.Right + (b.Blade * BladeArm)) - (a.Right + (a.Blade * BladeArm))) * 0.581f / m.FrameTime;
+            Console.WriteLine($"t={i * m.FrameTime:F2} tipSpeed={v.Length():F1} vy={v.Y:F1} vz={v.Z:F1}");
+        }
+    }
+}

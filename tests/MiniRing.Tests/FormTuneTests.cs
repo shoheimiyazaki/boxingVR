@@ -15,7 +15,7 @@ public sealed class FormTuneTests
     [TestMethod]
     public void NoTune_LeavesTheTextbookFormsAsTheyAre()
     {
-        var kesa = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "kesa");
+        var kesa = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-kesa");
         Assert.AreSame(kesa, FormTune.Identity.Apply(kesa));
         var plain = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f);
         var empty = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f, new Dictionary<string, FormTune>());
@@ -25,7 +25,7 @@ public sealed class FormTuneTests
     [TestMethod]
     public void Tempo_TracesTheSamePathInLessTime_AndStepsAsFar()
     {
-        var kesa = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "kesa");
+        var kesa = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-kesa");
         var fast = new FormTune(Tempo: 2f).Apply(kesa);
         Assert.AreEqual(kesa.Duration / 2f, fast.Duration, 1e-5f);
         foreach (var t in new[] { 0.1f, 0.4f, 0.9f })
@@ -43,20 +43,20 @@ public sealed class FormTuneTests
     public void Reach_ShiftsTheRangeOfThatFormOnly()
     {
         var plain = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f);
-        var tuned = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f, new Dictionary<string, FormTune> { ["kesa"] = new(Reach: -0.1f) });
+        var tuned = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f, new Dictionary<string, FormTune> { ["flow-kesa"] = new(Reach: -0.1f) });
         foreach (var (a, b) in plain.Zip(tuned))
         {
-            Assert.AreEqual(a.Range + (a.Name == "kesa" ? -0.1f : 0f), b.Range, 1e-5f, a.Name);
+            Assert.AreEqual(a.Range + (a.Name == "flow-kesa" ? -0.1f : 0f), b.Range, 1e-5f, a.Name);
         }
     }
 
     [TestMethod]
     public void Education_CarriesFormTunes_AndRefusesUnknownFormsOrOutOfRangeValues()
     {
-        var educated = WeaponEducation.Resolve(WeaponKind.Katana, JsonNode.Parse("{ \"Forms\": { \"kesa\": { \"Tempo\": 1.3, \"Lift\": 0.1 } } }")!.AsObject())!;
-        Assert.AreEqual(1.3f, educated.Forms!["kesa"].Tempo);
-        Assert.AreEqual(1f, educated.Forms["kesa"].Twist, "values not written stay the identity");
-        Assert.ThrowsExactly<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, JsonNode.Parse("{ \"Forms\": { \"kesa\": { \"Tempo\": 9 } } }")!.AsObject()));
+        var educated = WeaponEducation.Resolve(WeaponKind.Katana, JsonNode.Parse("{ \"Forms\": { \"flow-kesa\": { \"Tempo\": 1.3, \"Lift\": 0.1 } } }")!.AsObject())!;
+        Assert.AreEqual(1.3f, educated.Forms!["flow-kesa"].Tempo);
+        Assert.AreEqual(1f, educated.Forms["flow-kesa"].Twist, "values not written stay the identity");
+        Assert.ThrowsExactly<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, JsonNode.Parse("{ \"Forms\": { \"flow-kesa\": { \"Tempo\": 9 } } }")!.AsObject()));
         var typo = educated with { Forms = new Dictionary<string, FormTune> { ["kessa"] = new(Tempo: 1.2f) } };
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => FormSwordsman.Bot(WeaponKind.Katana, 1, 0.6f, FighterTuning.Default, typo));
     }
@@ -69,7 +69,7 @@ public sealed class FormTuneTests
         Assert.IsLessThan(0f, FormTune.FollowLift(1f, 1.5f, 1.6f, 0.6f), "a shorter opponent lowers it");
         Assert.AreEqual(0.5f, FormTune.FollowLift(1.5f, 3f, 1.6f, 0.6f), "kept within the width that keeps the form's shape");
 
-        var kesa = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "kesa");
+        var kesa = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-kesa");
         Assert.AreSame(kesa, FormTune.Raised(kesa, 0f));
         var raised = FormTune.Raised(kesa, 0.1f);
         foreach (var (a, b) in kesa.Frames.Zip(raised.Frames))
@@ -79,10 +79,10 @@ public sealed class FormTuneTests
             Assert.AreEqual(a.Blade, b.Blade, "the blade's direction is unchanged");
         }
 
-        var tuned = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f, new Dictionary<string, FormTune> { ["kesa"] = new(Follow: 0.8f) });
-        Assert.AreEqual(0.8f, tuned.First(t => t.Name == "kesa").HeadFollow);
-        Assert.IsTrue(tuned.Where(t => t.Name != "kesa").All(t => t.HeadFollow == 0f));
-        Assert.ThrowsExactly<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, JsonNode.Parse("{ \"Forms\": { \"kesa\": { \"Follow\": 3 } } }")!.AsObject()));
+        var tuned = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f, new Dictionary<string, FormTune> { ["flow-kesa"] = new(Follow: 0.8f) });
+        Assert.AreEqual(0.8f, tuned.First(t => t.Name == "flow-kesa").HeadFollow);
+        Assert.IsTrue(tuned.Where(t => t.Name != "flow-kesa").All(t => t.HeadFollow == 0f));
+        Assert.ThrowsExactly<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, JsonNode.Parse("{ \"Forms\": { \"flow-kesa\": { \"Follow\": 3 } } }")!.AsObject()));
     }
 
     private static float Vector3Distance(System.Numerics.Vector3 a, System.Numerics.Vector3 b) => System.Numerics.Vector3.Distance(a, b);

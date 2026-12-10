@@ -96,7 +96,7 @@ public sealed class SelfClearanceTests
     [DataRow(WeaponKind.Longsword, "tritt")]
     public void TheAddedForms_ReturnToTheirGuard_AndKeepTheBladeOutsideTheBody(WeaponKind weapon, string name)
     {
-        var form = FormSwordsman.Forms(weapon).Single(f => f.Name == name);
+        var form = (weapon == WeaponKind.Katana ? FormSwordsman.LegacyKatanaForms : FormSwordsman.Forms(weapon)).Single(f => f.Name == name); // 刀は退避した本体の型（既定はラボの流れる型）
         var first = form.Frames[0];
         var last = form.Frames[^1];
         Assert.IsLessThan(0.001f, Vector3.Distance(first.Right, last.Right), name);

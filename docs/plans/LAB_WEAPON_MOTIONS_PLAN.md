@@ -70,3 +70,38 @@
 ## 5. 記録
 
 （1 つ入れるごとに: 仮説 → 測った結果 → 採否。生の記録は `docs/arena/labweapons/`）
+
+### 第 1 段（W1 + W2）の記録（2026-12-10）
+
+**方針の変更（ユーザーの指示「本体のモーションは退避してラボを優先」）**: 刀の既定の型をラボから写した流れる型にした（比べ直しの門は無し）。`FormSwordsman.Forms(Katana)` / `Guard(Katana)` が流れる型（斬り 9 + つないだ 8、名前は `flow-…`）と、ラボの `KatanaGuard` を写した中段 `SwordForms.KatanaFlowGuard` を返す。`LogicVersion` 83（仮）。旧型（`SwordForms.Katana`・`KatanaAdditional`）は `FormSwordsman.LegacyKatanaForms` へ退避（既定で使わない）。
+
+**作ったもの**: `Motion/FlowForms.cs`（エルミート・Planar/LocalPlanar/Stretch・Join 相当の `Build`・写し方 `ToFrame`）、`Motion/SwordForms.KatanaFlow.cs`（ラボ 14ebe57 `BoxingMoves.Katana.cs` の鍵の表をラボの値のまま）、`tests/.../FlowFormsTests.cs`、測りの Probe `FlowFormsMeasureProbe`。
+
+**写し方で決めたこと**
+- 鍵はラボの値のままで持ち、フレームごとに `R = RotY(Hip) · RotX(前傾 − 構えの前傾 0.04)` を掛けて `(Fist − (0, 0.07, 0)) / 0.581` へ。**前傾の回りは入れた**: 面の斬りの接触（前傾 0.45 rad、拳 (−0.04, 0.08, 0.52) m）で、入れないと拳が 0.23 m 高く出る（目標が顔の高さまで上がる）ので無視できない。`FlowForms.Build(..., leanTilt: false)` で外せる（テストが差を確かめる）。
+- `Twist = Hip + ねじれ − 構えの胸の向き (−0.25)`: 本体の構えはねじれ 0 なので、ラボの構えの胸の向きを基準に引いた（計画の第 1 案 `Hip + Twist` は構えで −0.25 の段差が出る）。本体は腰が顔に付くので、腰の回りは物理としては乗らない（胸のねじれの指令で代用。DEBT「腰の回りが拳に乗らない」と同じ所）。
+- `Head = (0, −沈み/L, 胴の長さ/L · tan(前傾 − 0.04))`: `Fighter` は前傾 = atan2(頭のずれ, 胴の長さ) なので、`h·sin` でなくこの式。胴の長さ（頭 − 骨盤）/ 腕の長さ = 1.095（基準の体で測り、テストが確かめる）。
+- `Velocity = d(寄せ × 0.25)/dt / L`（ラボの `PowerShiftScale` 0.25 込み）。ラボの寄せは小さく（最大 0.0375 m）、本体の型の `Step`（0.93 m/s）よりずっと弱い。
+- 腕の長さ 0.581 m は `FlowForms.BaseArmReach`（`KatanaSpacing` などと同じ割り算の値。`FlowFormsTests` が基準の体の `ArmReach` と一致を確かめる）。
+- 構え（始め・終わり）はラボの構えを写した中段。型の最初のフレームの `Velocity` は微分が付くので、`Guard` は型のフレームでなく純粋な構えを返す。
+
+**測り**（本体の体・同じ相手（構えて立つ青）・種 1。`docs/arena/labweapons/katana_flow.tsv`、全 17 型は `katana_flow_all.tsv`。旧型は面 = shomen・袈裟 = kesa・胴 = nuki-do）
+
+| 型 | 目標の切先 最高 m/s | 目標の握り 道のり m | 実際の切先 最高 m/s | 実際の握り 道のり m | 実際の握り 最高 m/s | 武器の運動量 最高 kg·m/s | 斬ったセル | 自分を斬った |
+|---|---|---|---|---|---|---|---|---|
+| shomen（旧）| 7.5 | 1.43 | 7.6 | 2.00 | 2.7 | 4.0 | 2 | 0 |
+| flow-men | 32.3 | 2.22 | 23.8 | 3.30 | 21.8 | 11.9 | 170 | 0 |
+| kesa（旧）| 18.1 | 1.58 | 27.3 | 3.93 | 26.8 | 8.7 | 129 | 0 |
+| flow-kesa | 37.1 | 2.65 | 18.4 | 2.85 | 7.6 | 11.5 | 21 | 0 |
+| nuki-do（旧）| 12.6 | 1.78 | 12.7 | 2.34 | 4.6 | 7.2 | 20 | 0 |
+| flow-do | 24.7 | 2.09 | 21.3 | 2.64 | 21.1 | 7.9 | 213 | 0 |
+
+- 目標の経路は 3 つとも、流れる型が切先の速さ（2〜4 倍）・握りの道のり（1.2〜1.7 倍）・握りの最高の速さで上回る。武器の運動量（実際）は面 3 倍・胴 1.1 倍・袈裟 1.3 倍。
+- 袈裟だけは、実際の握りの道のり・最高の速さが旧型を下回る（旧型の袈裟は実際の握りが 26.8 m/s で出る。体の遅れ・打ち合いの当たり方で数字が荒れる）。1 回・1 種の測りなので過信しない（比べ直しは次の段）。
+- 物打ちの届き（`StrikeDrill.ReachOf`）: 17 型中 15 型が `MinReach` 0.93 m 以上（0.975〜1.093 m）。**flow-gyaku-do・flow-do-gyaku-do は 0.630 m で `MinReach` 未満 = 試合の技の集まりに入らない**（`Techniques` が除く）。
+- 自分の体: ドリルで自分を斬ったのは `flow-kesa-gyaku-kesa-men` の 119 セルだけ（ほか 16 型は 0）。目標の刃の線と体の箱（`SelfClearance.Nearest`）の最小の距離が負の型: `flow-kesa-gyaku-kesa`（−0.003）・`flow-tsuki-gyaku-kesa`（−0.047）。教科書の `Clearance` は null（技のまま）なので、剣士の自傷対策（`Clearance`）の調整が次の課題。
+- 切先の最高の速さは振りかぶりでなく斬りの所（面: 振りかぶり 13.6 m/s、斬り 27.7 m/s）。
+
+**刀どうしの短い試合 1 本**（`FlowFormsTests.TwoKatanaFightersWithTheFlowForms_...`、種 3、30 秒）: 技が出て 5685 セルが削れ、どちらも死なず、最後の 15 秒も赤が 12 m 動いている（止まらない）。
+
+**退避したものと影響**（旧型を既定から外した範囲）: 刀の内側の技（柄頭打ち・前蹴り・押し斬り・引き胴・片手突き）はラボの型に無いので、刀の剣士は内側の技を出さない（`InnerMinReach` の値は残るが対象が無い）。`SwordFormSkills.json`（旧型の狙いの命中割合）は流れる型の名前に無いので `Skill` は null（狙う部位で技を選ぶ処理は命中割合 0 扱い）。jin の `weaponBot.Forms`（旧型 shomen・harai-men の教育）は外した（記録 `record` は残す）。
