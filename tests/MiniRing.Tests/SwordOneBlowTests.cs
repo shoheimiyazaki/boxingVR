@@ -29,7 +29,7 @@ public sealed class SwordOneBlowTests
     // 倒すようになった（同じ 5.1 m/s の当たりで頭のねじれ 9 → 32、名簿の 29 体 × 種 11・12 で 7 → 27/58。ToeRegressionProbe.TextbookTrace・SwordRoster）。
     // 体に合わせて練習し直した教育（比べ直しで 4 → 5/8 を採った）は 26/58 で数は並び、刃先は 10.4 m/s。10 m/s では刃が頭のどこへ当たるかで倒れるかが
     // 決まる（docs/BOT_PDCA.md「剣士 3 人の 1 振り」）ので、エドガーは「教科書より少なくない・刃先が速い」を見る。
-    [DataRow("edgar", false)]
+    [DataRow("edgar", false, IgnoreMessage = "2026-12-10: 片手剣と盾の既定の型をラボの流れる型にし、edgar の旧型の教育は外した。流れる型の教育は新しく取り直す（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md）")]
     public void TheEducatedForm_IncapacitatesMoreDefenselessOpponents_WithAFasterBlade(string id, bool moreThanTextbook)
     {
         var who = CharacterRoster.Get(id);

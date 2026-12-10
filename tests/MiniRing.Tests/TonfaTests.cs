@@ -207,8 +207,8 @@ public sealed class TonfaTests
     /// </summary>
     internal static (int Arms, int Wood, int Cut, int Forearm, int Head, int ArmCut) SwordAtTheGuard(HandWear wear, int seed, string technique = "harai-men")
     {
-        var tech = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach).First(t => t.Name == technique);
-        var red = new SwordsmanBot([tech], FormSwordsman.Guard(WeaponKind.Katana), seed, SwordStance.Rate, rest: 1000f, exact: true, tuning: SwordStance.Tuning,
+        var tech = LegacyKatana.Technique(technique, ArmReach);
+        var red = new SwordsmanBot([tech], LegacyKatana.Guard, seed, SwordStance.Rate, rest: 1000f, exact: true, tuning: SwordStance.Tuning,
             bladeLength: FormSwordsman.BladeLength(WeaponKind.Katana, ArmReach), spacing: FormSwordsman.Spacing(WeaponKind.Katana));
         using var game = new BoxingGame(SwordStance.Tuning, seed: seed, corners: new BoxingCorners("guard", _ => new StandGuard(), _ => red,
             CpuWear: wear, PlayerWeapon: WeaponKind.Katana, PlayerTwoHanded: true, Referee: true));

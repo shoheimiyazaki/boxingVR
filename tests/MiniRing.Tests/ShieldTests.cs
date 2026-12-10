@@ -206,8 +206,8 @@ public sealed class ShieldTests
     /// </summary>
     private static (int BodyCells, int ShieldCells, int Hits) Attack(string technique, string mode, int seed)
     {
-        var tech = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach).First(t => t.Name == technique);
-        var red = new SwordsmanBot([tech], FormSwordsman.Guard(WeaponKind.Katana), seed, SwordStance.Rate, rest: 1000f, exact: true, tuning: SwordStance.Tuning,
+        var tech = LegacyKatana.Technique(technique, ArmReach);
+        var red = new SwordsmanBot([tech], LegacyKatana.Guard, seed, SwordStance.Rate, rest: 1000f, exact: true, tuning: SwordStance.Tuning,
             bladeLength: FormSwordsman.BladeLength(WeaponKind.Katana, ArmReach), spacing: FormSwordsman.Spacing(WeaponKind.Katana));
         var guard = SwordShieldForms.Guard();
         IFighterControl Blue(int s) => mode switch
