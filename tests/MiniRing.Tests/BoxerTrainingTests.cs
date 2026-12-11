@@ -13,12 +13,19 @@ namespace MiniRing.Tests;
 public sealed class BoxerTrainingTests
 {
     /// <summary>決まった点の関数: 値ごとの「良い所」までの近さ（種ごとに少しずらす）。物理の代わり。</summary>
-    private static double[] Score(BotStyle style, Technique technique, int seeds = 6)
+    private static double[] Score(BotStyle style, Technique? technique, int seeds = 6)
     {
-        var move = style.Punches.MoveOf(technique);
-        var near = -MathF.Abs(move.StepIn - 0.3f) - MathF.Abs(move.Lateral - 0.5f) - MathF.Abs(move.Duration - 0.6f) - MathF.Abs(move.HeadShiftZ - 0.2f);
+        // 技が null（打つ間合い）の一歩は、間合いの「良い所」1.0 腕への近さ。
+        var near = technique is { } t
+            ? Near(style.Punches.MoveOf(t))
+            : -MathF.Abs(style.AttackRange - GoodRange);
         return [.. Enumerable.Range(0, seeds).Select(i => 10d + near + (0.001d * i))];
+
+        static float Near(PunchMove move)
+            => -MathF.Abs(move.StepIn - 0.3f) - MathF.Abs(move.Lateral - 0.5f) - MathF.Abs(move.Duration - 0.6f) - MathF.Abs(move.HeadShiftZ - 0.2f);
     }
+
+    private const float GoodRange = 1.0f;
 
     private static List<TrainingTrial> Train(PunchTrainer trainer, int steps)
     {
@@ -42,8 +49,11 @@ public sealed class BoxerTrainingTests
         Assert.IsTrue(trials.Any(t => t.Accepted), "40 回のうち 1 回も採らなかった（決まった点の関数なら良い向きは採るはず）");
         Assert.IsNotEmpty(trainer.Changes());
 
-        var restored = trainer.Current with { Punches = initial.Validated().Punches };
-        Assert.AreEqual(initial.Validated().ToJson(), restored.ToJson(), "拳の技の値のほかが変わった");
+        var original = initial.Validated();
+        var restored = trainer.Current with { Punches = original.Punches, AttackRange = original.AttackRange, NeutralRange = original.NeutralRange };
+        Assert.AreEqual(original.ToJson(), restored.ToJson(), "拳の技の値と打つ間合いのほかが変わった");
+        var attack = StyleTraining.Range(nameof(BotStyle.AttackRange));
+        Assert.IsTrue(trainer.Current.AttackRange >= attack.Min - 1e-6f && trainer.Current.AttackRange <= attack.Max + 1e-6f, $"打つ間合い {trainer.Current.AttackRange}");
         foreach (var technique in Enum.GetValues<Technique>())
         {
             var before = initial.Punches.MoveOf(technique);
@@ -73,10 +83,34 @@ public sealed class BoxerTrainingTests
 
         var champion = new PunchTrainer(BotCatalog.Style("champion"), seed: 3);
         var swarmer = new PunchTrainer(BotCatalog.Style("swarmer"), seed: 3);
-        var championPicks = Train(champion, 20).Select(t => t.Proposal.Technique).ToHashSet();
-        var swarmerPicks = Train(swarmer, 20).Select(t => t.Proposal.Technique).ToHashSet();
+        var championPicks = Train(champion, 20).Select(t => t.Proposal.Technique).OfType<Technique>().ToHashSet();
+        var swarmerPicks = Train(swarmer, 20).Select(t => t.Proposal.Technique).OfType<Technique>().ToHashSet();
         Assert.IsTrue(championPicks.IsSubsetOf([Technique.Jab, Technique.Cross, Technique.LeadHook]), "チャンピオンの好む技の外");
         Assert.IsTrue(swarmerPicks.IsSubsetOf([Technique.LeadHook, Technique.RearHook, Technique.LeadUppercut, Technique.RearUppercut, Technique.Cross]), "スウォーマーの好む技の外");
+    }
+
+    /// <summary>
+    /// 打つ間合い（技ごとでない値）も同じ門で育つ: 間合いだけを好む人は間合いだけを動かし（技は null）、範囲の内で点の良い向き（1.0 腕）へ寄る。
+    /// 間合いの重みが 0 の人は動かさない（個性）。
+    /// </summary>
+    [TestMethod]
+    public void AttackRange_IsTrainedUnderTheSameGate()
+    {
+        var swarmer = BotCatalog.Style("swarmer");
+        var style = swarmer with { Training = new TrainingStyle { Values = new Dictionary<string, float> { ["AttackRange"] = 1f } } };
+        var trainer = new PunchTrainer(style, seed: 5);
+        var trials = Train(trainer, 20);
+        Assert.IsTrue(trials.All(t => t.Proposal.Technique is null && t.Proposal.Value == "AttackRange"), "間合いの外を動かした");
+        var gapBefore = MathF.Abs(style.Validated().AttackRange - GoodRange);
+        var gapAfter = MathF.Abs(trainer.Current.AttackRange - GoodRange);
+        Assert.IsLessThan(gapBefore, gapAfter, $"間合い {style.Validated().AttackRange} → {trainer.Current.AttackRange} が良い所へ寄らない");
+        var original = style.Validated();
+        Assert.AreEqual(original.ToJson(), (trainer.Current with { AttackRange = original.AttackRange, NeutralRange = original.NeutralRange }).ToJson(), "間合いの一歩でほかの値が変わった");
+        Assert.AreEqual(nameof(BotStyle.AttackRange), trainer.Changes().Single().Value);
+        Assert.IsNull(trainer.Changes().Single().Technique);
+
+        var noRange = new PunchTrainer(swarmer with { Training = new TrainingStyle { Values = new Dictionary<string, float> { ["StepIn"] = 1f } } }, seed: 5);
+        Assert.IsTrue(Train(noRange, 20).All(t => t.Proposal.Technique is not null), "間合いの重み 0 の人が間合いを動かした");
     }
 
     /// <summary>同じ種・同じ点なら、同じ一歩の並び（決定的: CLAUDE.md §1.6）。</summary>

@@ -25,13 +25,22 @@ internal static class MittLab
     internal sealed record Run(BotStyle Initial, BotStyle Final, IReadOnlyList<Step> Steps, PairedResult Evade, PairedResult Energy,
         IReadOnlyList<string> Growth, float Seconds, int Evals, int HeldOutCount);
 
-    internal static double[] EnergyScore(BotStyle style, BodyBuild? body, Technique technique, float seconds, IReadOnlyList<int> seeds)
+    /// <summary>ミットの点: 技があればその単発の型の、技が null（打つ間合い）なら鍛える技を続けて打った技ごとの、打った 1 本あたりのミットのエネルギーの平均（袋と同じ: <see cref="TrainLab.Score"/>）。</summary>
+    internal static double[] EnergyScore(BotStyle style, BodyBuild? body, Technique? technique, float seconds, IReadOnlyList<int> seeds)
     {
+        IReadOnlyList<Technique> techniques = technique is { } t ? [t] : TrainLab.DrillTechniques(style);
+        var schedule = techniques.Select(x => new BagRound(BagRound.ComboOf(x), TrainLab.SegmentSeconds(seconds, techniques.Count))).ToList();
         var values = new double[seeds.Count];
         Parallel.For(0, seeds.Count, new ParallelOptions { MaxDegreeOfParallelism = TrainLab.Parallelism }, i =>
-            values[i] = MittSession.Run(style, body, [new BagRound(BagRound.ComboOf(technique), seconds)], seeds[i]).EnergyPerThrow(technique));
+        {
+            var set = MittSession.Run(style, body, schedule, seeds[i]);
+            values[i] = techniques.Average(x => set.EnergyPerThrow(x));
+        });
         return values;
     }
+
+    private static string DefenseWhat(Defense? defense, string value)
+        => defense is { } d ? $"{DefenseTraining.DefenseLabel(d)} {DefenseTraining.Label(value)}" : StyleTraining.Label(value);
 
     internal static double[] EvadeScore(BotStyle style, BodyBuild? body, float seconds, IReadOnlyList<int> seeds)
     {
@@ -89,7 +98,7 @@ internal static class MittLab
                     check = PairedEvaluation.Confirm(s => EvadeScore(candidate, body, defenseSeconds, s), s => EvadeScore(before, body, defenseSeconds, s), held);
                 }
 
-                list.Add(new Step(i, "守り", $"{DefenseTraining.DefenseLabel(p.Defense)} {DefenseTraining.Label(p.Value)}", p.From, p.To, trial.Before, trial.After, trial.Accepted, check));
+                list.Add(new Step(i, "守り", DefenseWhat(p.Defense, p.Value), p.From, p.To, trial.Before, trial.After, trial.Accepted, check));
             }
             else
             {
@@ -106,7 +115,7 @@ internal static class MittLab
                     check = PairedEvaluation.Confirm(s => EnergyScore(candidate, body, p.Technique, seconds, s), s => EnergyScore(before, body, p.Technique, seconds, s), held);
                 }
 
-                list.Add(new Step(i, "拳", $"{TrainingVideo.TechniqueLabel(p.Technique)} {PunchMoveValues.Label(p.Value)}", p.From, p.To, trial.Before, trial.After, trial.Accepted, check));
+                list.Add(new Step(i, "拳", TrainLab.ValueLabel(p.Technique, p.Value), p.From, p.To, trial.Before, trial.After, trial.Accepted, check));
             }
 
             var s = list[^1];
@@ -114,7 +123,7 @@ internal static class MittLab
                 $"[mitts] {i}/{steps} {s.Kind} {s.What} {s.From:0.000} → {s.To:0.000}: {s.Before:0.000} → {s.After:0.000} {(s.Accepted ? "採る" : "戻す")}{(s.HeldOut is { } r ? $"（使わなかった種: {r.MeanDiff:+0.000;-0.000} [{r.CiLow:0.000}〜{r.CiHigh:0.000}]）" : "")}"));
         }
 
-        var final = (punches.Current with { Defenses = defenses.Current.Defenses }).Validated();
+        var final = (punches.Current with { Defenses = defenses.Current.Defenses, DefenseRate = defenses.Current.DefenseRate }).Validated();
         var evade = PairedEvaluation.Confirm(s => EvadeScore(final, body, defenseSeconds, s), s => EvadeScore(punches.Initial, body, defenseSeconds, s), held);
         var energy = PairedEvaluation.Confirm(s => SetEnergy(final, body, seconds, s), s => SetEnergy(punches.Initial, body, seconds, s), held);
         log.WriteLine($"[mitts] 使わなかった種で、かわした割合: {evade}");
@@ -126,8 +135,8 @@ internal static class MittLab
         }
 
         var growth = new List<string>();
-        growth.AddRange(punches.Changes().Select(c => string.Create(CultureInfo.InvariantCulture, $"{TrainingVideo.TechniqueLabel(c.Technique)} {PunchMoveValues.Label(c.Value)} {c.Before:0.00} → {c.After:0.00}")));
-        growth.AddRange(defenses.Changes().Select(c => string.Create(CultureInfo.InvariantCulture, $"{DefenseTraining.DefenseLabel(c.Defense)} {DefenseTraining.Label(c.Value)} {c.Before:0.00} → {c.After:0.00}")));
+        growth.AddRange(punches.Changes().Select(c => string.Create(CultureInfo.InvariantCulture, $"{TrainLab.ValueLabel(c.Technique, c.Value)} {c.Before:0.00} → {c.After:0.00}")));
+        growth.AddRange(defenses.Changes().Select(c => string.Create(CultureInfo.InvariantCulture, $"{DefenseWhat(c.Defense, c.Value)} {c.Before:0.00} → {c.After:0.00}")));
         return new Run(punches.Initial, final, list, evade, energy, growth, seconds, evals, heldOut);
     }
 

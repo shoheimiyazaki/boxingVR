@@ -14,7 +14,8 @@ public sealed record TrainingStyle
     public IReadOnlyDictionary<string, float>? Focus { get; init; }
 
     /// <summary>
-    /// 動かしたい技の値の重み（<see cref="PunchRanges.Tunable"/> の名前 → 重み）。書いていない値は 0。null か空なら全部に 1。
+    /// 動かしたい技の値の重み（<see cref="PunchRanges.Tunable"/> の名前と、技ごとでない打つ間合い <c>AttackRange</c>（<see cref="StyleTraining.PunchSide"/>）→ 重み）。書いていない値は 0。null か空なら全部に 1。
+    /// 打つ間合いはどの技にも効くので、選ぶ重みは この値 × 鍛える技の重みの和。
     /// 例: 踏み込み（StepIn）と頭の前（HeadShiftZ）を好む人は体重を前へ乗せる方へ、溜め（Lateral・Low）を好む人は大きく振る方へ育つ。
     /// </summary>
     public IReadOnlyDictionary<string, float>? Values { get; init; }
@@ -35,14 +36,14 @@ public sealed record TrainingStyle
     public float DefenseShare { get; init; } = 0.5f;
 
     /// <summary>
-    /// 動かしたい守りの値の重み（<see cref="DefenseTraining.Values"/> の名前 → 重み）。書いていない値は 0。null か空なら全部に 1。
+    /// 動かしたい守りの値の重み（<see cref="DefenseTraining.Values"/> の名前と、守りごとでない守りの率 <c>DefenseRate</c>（<see cref="StyleTraining.DefenseSide"/>）→ 重み）。書いていない値は 0。null か空なら全部に 1。
     /// 例: 時間（Duration）・追う速さ（Rate）を好む人は間に合わせる方へ、頭の動き（HeadX・HeadY）を好む人は大きく外す方へ、効き目（VsStraight）は選び方を変える。
     /// </summary>
     public IReadOnlyDictionary<string, float>? DefenseValues { get; init; }
 
     /// <summary>守りの値の重み。</summary>
     public float DefenseValueWeight(string value)
-        => DefenseValues is { Count: > 0 } values ? values.GetValueOrDefault(value) : DefenseTraining.Values.Contains(value) ? 1f : 0f;
+        => DefenseValues is { Count: > 0 } values ? values.GetValueOrDefault(value) : DefenseTraining.Values.Contains(value) || StyleTraining.DefenseSide.Contains(value) ? 1f : 0f;
 
     /// <summary>既定の個性（どれも 1 の重み・一歩 8 %・頑固さ 1・慎重さ 1 標準誤差）。</summary>
     public static TrainingStyle Default { get; } = new();
@@ -57,7 +58,7 @@ public sealed record TrainingStyle
 
     /// <summary>値の重み。</summary>
     public float ValueWeight(string value)
-        => Values is { Count: > 0 } values ? values.GetValueOrDefault(value) : PunchRanges.Tunable.Any(r => r.Name == value) ? 1f : 0f;
+        => Values is { Count: > 0 } values ? values.GetValueOrDefault(value) : PunchRanges.Tunable.Any(r => r.Name == value) || StyleTraining.PunchSide.Contains(value) ? 1f : 0f;
 
     /// <summary>範囲へ収め、知らない技・値の名前を断る。</summary>
     public TrainingStyle Validated()
@@ -67,12 +68,12 @@ public sealed record TrainingStyle
             throw new ArgumentException($"練習の個性の Focus に知らない技 '{badTechnique}' があります。", nameof(Focus));
         }
 
-        if (Values is not null && Values.Keys.FirstOrDefault(k => PunchRanges.Tunable.All(r => r.Name != k)) is { } badValue)
+        if (Values is not null && Values.Keys.FirstOrDefault(k => PunchRanges.Tunable.All(r => r.Name != k) && !StyleTraining.PunchSide.Contains(k)) is { } badValue)
         {
             throw new ArgumentException($"練習の個性の Values に知らない値 '{badValue}' があります（{string.Join(", ", PunchRanges.Tunable.Select(r => r.Name))}）。", nameof(Values));
         }
 
-        if (DefenseValues is not null && DefenseValues.Keys.FirstOrDefault(k => !DefenseTraining.Values.Contains(k)) is { } badDefense)
+        if (DefenseValues is not null && DefenseValues.Keys.FirstOrDefault(k => !DefenseTraining.Values.Contains(k) && !StyleTraining.DefenseSide.Contains(k)) is { } badDefense)
         {
             throw new ArgumentException($"練習の個性の DefenseValues に知らない値 '{badDefense}' があります（{string.Join(", ", DefenseTraining.Values)}）。", nameof(DefenseValues));
         }

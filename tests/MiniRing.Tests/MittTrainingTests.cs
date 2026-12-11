@@ -12,9 +12,12 @@ public sealed class DefenseTrainerTests
     private static double[] Score(BotStyle style, int seeds = 6)
     {
         var moves = DefenseBook.Techniques.Select(style.Defenses.Of).ToList();
-        var near = 10d - moves.Sum(m => Math.Abs(m.Duration - 0.45f) + Math.Abs(m.VsStraight - 1f) + Math.Abs(m.HeadY + 0.3f) + Math.Abs(m.Rate - 20f) + Math.Abs(m.HeadX) + Math.Abs(m.HeadZ));
+        var near = 10d - Math.Abs(style.DefenseRate - GoodRate)
+            - moves.Sum(m => Math.Abs(m.Duration - 0.45f) + Math.Abs(m.VsStraight - 1f) + Math.Abs(m.HeadY + 0.3f) + Math.Abs(m.Rate - 20f) + Math.Abs(m.HeadX) + Math.Abs(m.HeadZ));
         return [.. Enumerable.Range(0, seeds).Select(i => near + (0.001d * i))];
     }
+
+    private const float GoodRate = 0.8f;
 
     private static List<DefenseTrial> Train(DefenseTrainer trainer, int steps)
     {
@@ -35,8 +38,9 @@ public sealed class DefenseTrainerTests
         var trainer = new DefenseTrainer(initial, seed: 4);
         var trials = Train(trainer, 40);
         Assert.IsTrue(trials.Any(t => t.Accepted));
-        var restored = trainer.Current with { Defenses = initial.Validated().Defenses };
-        Assert.AreEqual(initial.Validated().ToJson(), restored.ToJson(), "守りの値のほかが変わった");
+        var restored = trainer.Current with { Defenses = initial.Validated().Defenses, DefenseRate = initial.Validated().DefenseRate };
+        Assert.AreEqual(initial.Validated().ToJson(), restored.ToJson(), "守りの値と守りの率のほかが変わった");
+        Assert.IsTrue(trainer.Current.DefenseRate is >= 0f and <= BotStyle.MaxDefenseRate, $"守りの率 {trainer.Current.DefenseRate}");
         foreach (var defense in DefenseBook.Techniques)
         {
             foreach (var name in DefenseTraining.Values)
@@ -74,6 +78,25 @@ public sealed class DefenseTrainerTests
         punches.Rebase(defense.Current);
         Assert.AreEqual(style.Validated().Punches.MoveOf(Technique.Cross).StepIn, punches.Current.Punches.MoveOf(Technique.Cross).StepIn, 1e-6f, "拳の側の値が守りの側の差し替えで変わった");
         Assert.AreEqual(defense.Current.Defenses, punches.Current.Defenses);
+        Assert.AreEqual(defense.Current.DefenseRate, punches.Current.DefenseRate, "守りの率が拳の側へ入らない");
+    }
+
+    /// <summary>
+    /// 守りの率（守りごとでない値）も同じ門で育つ: 守りを 1 度も出さない人（使った守りが空）でも選べ、範囲 0..<see cref="BotStyle.MaxDefenseRate"/> の内で点の良い向きへ寄る。
+    /// 守りの率の重みが 0 の人は動かさない。
+    /// </summary>
+    [TestMethod]
+    public void DefenseRate_IsTrainedUnderTheSameGate_EvenWithoutUsedDefenses()
+    {
+        var style = BotCatalog.Style("swarmer") with { DefenseRate = 0.1f, Training = new TrainingStyle { DefenseValues = new Dictionary<string, float> { ["DefenseRate"] = 1f } } };
+        var trainer = new DefenseTrainer(style, seed: 6) { Usage = new Dictionary<Defense, int>() };
+        var trials = Train(trainer, 20);
+        Assert.IsTrue(trials.All(t => t.Proposal.Defense is null && t.Proposal.Value == "DefenseRate"), "守りの率の外を動かした");
+        Assert.IsGreaterThan(0.1f, trainer.Current.DefenseRate, "守りの率が良い所（0.8）へ上がらない");
+        Assert.IsLessThanOrEqualTo(BotStyle.MaxDefenseRate, trainer.Current.DefenseRate);
+
+        var noRate = new DefenseTrainer(style with { Training = new TrainingStyle { DefenseValues = new Dictionary<string, float> { ["Duration"] = 1f } } }, seed: 6);
+        Assert.IsTrue(Train(noRate, 15).All(t => t.Proposal.Defense is not null), "守りの率の重み 0 の人が守りの率を動かした");
     }
 }
 

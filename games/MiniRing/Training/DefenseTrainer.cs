@@ -2,8 +2,8 @@ using MiniRing.Bots;
 
 namespace MiniRing.Training;
 
-/// <summary>守りの練習の一歩の候補: 守り <paramref name="Defense"/> の値 <paramref name="Value"/> を <paramref name="From"/> から <paramref name="To"/> へ。</summary>
-public readonly record struct DefenseProposal(Defense Defense, string Value, float From, float To);
+/// <summary>守りの練習の一歩の候補: 守り <paramref name="Defense"/> の値 <paramref name="Value"/> を <paramref name="From"/> から <paramref name="To"/> へ（守りが null なら守りごとでない値: <see cref="StyleTraining.DefenseSide"/>）。</summary>
+public readonly record struct DefenseProposal(Defense? Defense, string Value, float From, float To);
 
 /// <summary>守りの練習の一歩の結果。<paramref name="Before"/>・<paramref name="After"/> は同じ種で測った点（かわせた割合）の平均。</summary>
 public sealed record DefenseTrial(int Index, DefenseProposal Proposal, double Before, double After, bool Accepted);
@@ -46,12 +46,20 @@ public sealed class DefenseTrainer
     /// <summary>今のスタイル。拳の練習と交互に進めるときは <see cref="Rebase"/> で拳の側の進みを入れる。</summary>
     public BotStyle Current { get; private set; }
 
-    /// <summary>今のスタイルを差し替える（拳の練習が採った一歩を入れる。守りの値はこちらの今の値のまま）。</summary>
+    /// <summary>今のスタイルを差し替える（拳の練習が採った一歩を入れる。守りの値と守りの率はこちらの今の値のまま）。</summary>
     public void Rebase(BotStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
-        Current = (style with { Defenses = Current.Defenses }).Validated();
+        Current = (style with { Defenses = Current.Defenses, DefenseRate = Current.DefenseRate }).Validated();
     }
+
+    /// <summary>スタイルの値（守り <paramref name="defense"/> の値か、守りが null なら守りごとでない値）。</summary>
+    public static float ValueOf(BotStyle style, Defense? defense, string name)
+        => defense is { } d ? DefenseTraining.Get(style.Defenses.Of(d), name) : StyleTraining.Get(style, name);
+
+    /// <summary>値の範囲。</summary>
+    public static ValueRange RangeOf(Defense? defense, string name)
+        => defense is null ? StyleTraining.Range(name) : DefenseTraining.Range(name);
 
     public DefenseProposal Propose()
     {
@@ -64,8 +72,8 @@ public sealed class DefenseTrainer
                 _tries++;
             }
 
-            var from = DefenseTraining.Get(Current.Defenses.Of(last.Defense), last.Value);
-            var to = DefenseTraining.Range(last.Value).Clamp(from + (direction * step), from);
+            var from = ValueOf(Current, last.Defense, last.Value);
+            var to = RangeOf(last.Defense, last.Value).Clamp(from + (direction * step), from);
             if (MathF.Abs(to - from) > 1e-6f)
             {
                 _lastStep = MathF.Abs(step);
@@ -77,7 +85,9 @@ public sealed class DefenseTrainer
         return Fresh();
     }
 
-    public BotStyle Candidate(DefenseProposal proposal) => DefenseTraining.With(Current, proposal.Defense, proposal.Value, proposal.To);
+    public BotStyle Candidate(DefenseProposal proposal) => proposal.Defense is { } defense
+        ? DefenseTraining.With(Current, defense, proposal.Value, proposal.To)
+        : StyleTraining.With(Current, proposal.Value, proposal.To);
 
     public DefenseTrial Decide(int index, DefenseProposal proposal, IReadOnlyList<double> before, IReadOnlyList<double> after)
     {
@@ -93,9 +103,19 @@ public sealed class DefenseTrainer
     }
 
     /// <summary>練習の前から変わった守りの値。</summary>
-    public IReadOnlyList<(Defense Defense, string Value, float Before, float After)> Changes()
+    public IReadOnlyList<(Defense? Defense, string Value, float Before, float After)> Changes()
     {
-        var list = new List<(Defense, string, float, float)>();
+        var list = new List<(Defense?, string, float, float)>();
+        foreach (var name in StyleTraining.DefenseSide)
+        {
+            var before = StyleTraining.Get(Initial, name);
+            var after = StyleTraining.Get(Current, name);
+            if (before != after)
+            {
+                list.Add((null, name, before, after));
+            }
+        }
+
         foreach (var defense in DefenseBook.Techniques)
         {
             foreach (var name in DefenseTraining.Values)
@@ -114,12 +134,14 @@ public sealed class DefenseTrainer
 
     private DefenseProposal Fresh()
     {
-        var pairs = new List<(Defense Defense, string Value, float Weight)>();
+        var pairs = new List<(Defense? Defense, string Value, float Weight)>();
+        var useSum = 0f;
         foreach (var defense in DefenseBook.Techniques)
         {
             var use = Usage is { Count: > 0 } usage
                 ? UnusedWeight + (usage.GetValueOrDefault(defense) / (float)Math.Max(1, usage.Values.Sum()))
                 : UnusedWeight + Current.Defenses.Of(defense).VsStraight;
+            useSum += use;
             foreach (var name in DefenseTraining.Values)
             {
                 var weight = use * _personality.DefenseValueWeight(name);
@@ -127,6 +149,17 @@ public sealed class DefenseTrainer
                 {
                     pairs.Add((defense, name, weight));
                 }
+            }
+        }
+
+        // 守りごとでない値（守りの率）はどの守りにも効くので、その重み × 守りの重みの和（守り 1 つの値と同じ尺度）。
+        // 守りを 1 度も出さない人でも選べる（出さないこと自体を変える一歩）。
+        foreach (var name in StyleTraining.DefenseSide)
+        {
+            var weight = useSum * _personality.DefenseValueWeight(name);
+            if (weight > 0f)
+            {
+                pairs.Add((null, name, weight));
             }
         }
 
@@ -149,8 +182,8 @@ public sealed class DefenseTrainer
                 }
             }
 
-            var range = DefenseTraining.Range(chosen.Value);
-            var from = DefenseTraining.Get(Current.Defenses.Of(chosen.Defense), chosen.Value);
+            var range = RangeOf(chosen.Defense, chosen.Value);
+            var from = ValueOf(Current, chosen.Defense, chosen.Value);
             var step = _personality.Step * (range.Max - range.Min);
             var direction = _random.NextSingle() < 0.5f ? -1f : 1f;
             var to = range.Clamp(from + (direction * step), from);

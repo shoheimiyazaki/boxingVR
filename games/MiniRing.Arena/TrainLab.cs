@@ -30,11 +30,11 @@ internal static class TrainLab
     }
 
     /// <summary>1 つの技の、使わなかった種での前後の比べ（<see cref="PairedEvaluation.Confirm"/>）。</summary>
-    internal sealed record Confirmed(Technique Technique, PairedResult Result);
+    internal sealed record Confirmed(Technique? Technique, PairedResult Result);
 
     /// <summary>練習の全体の結果。</summary>
     internal sealed record Run(BotStyle Initial, BotStyle Final, IReadOnlyList<TrainingTrial> Trials,
-        IReadOnlyList<(Technique Technique, string Value, float Before, float After)> Changes, IReadOnlyList<Confirmed> Confirms,
+        IReadOnlyList<(Technique? Technique, string Value, float Before, float After)> Changes, IReadOnlyList<Confirmed> Confirms,
         IReadOnlyList<int> Seeds, IReadOnlyList<int> HeldOut, float Seconds, IReadOnlyList<StepCheck> StepChecks)
     {
         /// <summary>採った一歩のうち、使わなかった種でも良かった（差の 95 % 区間が 0 より上）数。</summary>
@@ -47,14 +47,43 @@ internal static class TrainLab
         public bool Holds => Result.MeanDiff > 0d && Result.CiLow > 0d;
     }
 
-    /// <summary>1 つの技の点: 単発の型を <paramref name="seconds"/> 秒打ったときの、打った 1 本あたりの袋のエネルギー [J]（種ごと）。</summary>
-    internal static double[] Score(BotStyle style, BodyBuild? body, Technique technique, float seconds, IReadOnlyList<int> seeds)
+    /// <summary>
+    /// 点: 技があれば、その単発の型を <paramref name="seconds"/> 秒打ったときの、打った 1 本あたりの袋のエネルギー [J]（種ごと）。
+    /// 技が null（技ごとでない値: 打つ間合い）なら、鍛える技（<see cref="DrillTechniques"/>）を 1 つずつ続けて打ち、技ごとの打った 1 本あたりの平均（どの技にも効く値なので、全部の技で測る）。
+    /// </summary>
+    internal static double[] Score(BotStyle style, BodyBuild? body, Technique? technique, float seconds, IReadOnlyList<int> seeds)
     {
+        IReadOnlyList<Technique> techniques = technique is { } t ? [t] : DrillTechniques(style);
+        var schedule = techniques.Select(x => new BagRound(BagRound.ComboOf(x), SegmentSeconds(seconds, techniques.Count))).ToList();
         var values = new double[seeds.Count];
         Parallel.For(0, seeds.Count, new ParallelOptions { MaxDegreeOfParallelism = Parallelism }, i =>
-            values[i] = BagSession.Run(style, body, [new BagRound(BagRound.ComboOf(technique), seconds)], seeds[i]).EnergyPerThrow(technique));
+        {
+            var set = BagSession.Run(style, body, schedule, seeds[i]);
+            values[i] = techniques.Average(x => set.EnergyPerThrow(x));
+        });
         return values;
     }
+
+    /// <summary>練習の個性が鍛える、袋で単発に打つ技（重み 0 の技は除く）。</summary>
+    internal static IReadOnlyList<Technique> DrillTechniques(BotStyle style)
+    {
+        var personality = (style.Training ?? TrainingStyle.Default).Validated();
+        var list = TrainingStyle.BagTechniques.Where(t => personality.FocusOf(t) > 0f).ToList();
+        return list.Count > 0 ? list : TrainingStyle.BagTechniques;
+    }
+
+    /// <summary>技を続けて打つときの 1 つの区切りの長さ: 全体を技の数で分け、短すぎて 1 本も打てない長さにはしない。</summary>
+    internal static float SegmentSeconds(float seconds, int count) => MathF.Max(MinSegmentSeconds, seconds / Math.Max(1, count));
+
+    /// <summary>区切りの最短 [s]: 構えから間合いへ寄って 2〜3 本を打てる長さ（袋の 1 本の周期はおよそ 1 s）。</summary>
+    internal const float MinSegmentSeconds = 3f;
+
+    /// <summary>報告の名前: 「ストレート 踏み込み」、技ごとでない値なら「打つ間合い」。</summary>
+    internal static string ValueLabel(Technique? technique, string value)
+        => technique is null ? StyleTraining.Label(value) : $"{TrainingVideo.TechniqueLabel(technique)} {PunchMoveValues.Label(value)}";
+
+    /// <summary>表の技の欄（技ごとでない値は「全体」）。</summary>
+    internal static string TechniqueName(Technique? technique) => technique?.ToString() ?? "全体";
 
     /// <summary>同時に回す練習の数（この PC は RAM が少ない: 4 つまで）。</summary>
     internal static int Parallelism { get; set; } = 4;
@@ -106,10 +135,10 @@ internal static class TrainLab
         {
             var result = PairedEvaluation.Confirm(s => Score(trainer.Current, body, technique, seconds, s), s => Score(trainer.Initial, body, technique, seconds, s), held);
             confirms.Add(new Confirmed(technique, result));
-            log.WriteLine($"[trainlab] 使わなかった種で {technique}: {result}");
+            log.WriteLine($"[trainlab] 使わなかった種で {TechniqueName(technique)}: {result}");
             if (record)
             {
-                ConfirmLog.Append("trainlab", $"袋の練習で {technique} の打った 1 本あたりの袋のエネルギーは上がったか（{style.Name}）", "練習の後", "練習の前", held, result,
+                ConfirmLog.Append("trainlab", $"袋の練習で {TechniqueName(technique)} の打った 1 本あたりの袋のエネルギーは上がったか（{style.Name}）", "練習の後", "練習の前", held, result,
                     new Dictionary<string, string> { ["changes"] = string.Join("; ", changes.Where(c => c.Technique == technique).Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Value} {c.Before:0.###}→{c.After:0.###}"))) });
             }
         }
@@ -119,13 +148,19 @@ internal static class TrainLab
 
     /// <summary>育ちの表の行（HUD・報告）: 「ストレート 踏み込み 0.35 → 0.43」。</summary>
     internal static IReadOnlyList<string> GrowthLines(Run run) =>
-        [.. run.Changes.Select(c => string.Create(CultureInfo.InvariantCulture, $"{TrainingVideo.TechniqueLabel(c.Technique)} {PunchMoveValues.Label(c.Value)} {c.Before:0.00} → {c.After:0.00}"))];
+        [.. run.Changes.Select(c => string.Create(CultureInfo.InvariantCulture, $"{ValueLabel(c.Technique, c.Value)} {c.Before:0.00} → {c.After:0.00}"))];
 
     /// <summary>教育の差分（キャラのファイルの <c>education.style</c> に重ねられる形: <c>{"Punches": {"Cross": {"StepIn": 0.43}}}</c>）。</summary>
     internal static System.Text.Json.Nodes.JsonObject EducationDelta(Run run)
     {
         var punches = new System.Text.Json.Nodes.JsonObject();
-        foreach (var group in run.Changes.GroupBy(c => c.Technique))
+        var delta = new System.Text.Json.Nodes.JsonObject();
+        foreach (var c in run.Changes.Where(c => c.Technique is null))
+        {
+            delta[c.Value] = Math.Round(c.After, 4); // 技ごとでない値はスタイルの一番上（"AttackRange": 0.95）
+        }
+
+        foreach (var group in run.Changes.Where(c => c.Technique is not null).GroupBy(c => c.Technique!.Value))
         {
             var move = new System.Text.Json.Nodes.JsonObject();
             foreach (var c in group)
@@ -136,7 +171,8 @@ internal static class TrainLab
             punches[group.Key.ToString()] = move;
         }
 
-        return new System.Text.Json.Nodes.JsonObject { ["Punches"] = punches };
+        delta["Punches"] = punches;
+        return delta;
     }
 
     internal static string Markdown(Run run, string who)
@@ -156,16 +192,16 @@ internal static class TrainLab
             "|---|---|---|---|---|---|---|",
         };
         lines.AddRange(run.Trials.Select(t => string.Create(CultureInfo.InvariantCulture,
-            $"| {t.Index} | {t.Proposal.Technique} | {t.Proposal.Value} | {t.Proposal.From:0.000} → {t.Proposal.To:0.000} | {t.Before:0.00} | {t.After:0.00} | {(t.Accepted ? "採る" : "戻す")} |")));
+            $"| {t.Index} | {TechniqueName(t.Proposal.Technique)} | {t.Proposal.Value} | {t.Proposal.From:0.000} → {t.Proposal.To:0.000} | {t.Before:0.00} | {t.After:0.00} | {(t.Accepted ? "採る" : "戻す")} |")));
         lines.AddRange(["", string.Create(CultureInfo.InvariantCulture, $"## 採った一歩を使わなかった種で（{run.Held} / {run.StepChecks.Count} が持ちこたえた: 差の 95% 区間が 0 より上）"), "",
             "| # | 技 | 値 | 前 → 後 | 差 [J] | 95% 区間 | 持ちこたえた |", "|---|---|---|---|---|---|---|"]);
         lines.AddRange(run.StepChecks.Select(c => string.Create(CultureInfo.InvariantCulture,
-            $"| {c.Trial.Index} | {c.Trial.Proposal.Technique} | {c.Trial.Proposal.Value} | {c.Trial.Proposal.From:0.000} → {c.Trial.Proposal.To:0.000} | {c.Result.MeanDiff:+0.00;-0.00;0.00} | {c.Result.CiLow:0.00}〜{c.Result.CiHigh:0.00} | {(c.Holds ? "はい" : "いいえ")} |")));
+            $"| {c.Trial.Index} | {TechniqueName(c.Trial.Proposal.Technique)} | {c.Trial.Proposal.Value} | {c.Trial.Proposal.From:0.000} → {c.Trial.Proposal.To:0.000} | {c.Result.MeanDiff:+0.00;-0.00;0.00} | {c.Result.CiLow:0.00}〜{c.Result.CiHigh:0.00} | {(c.Holds ? "はい" : "いいえ")} |")));
         lines.AddRange(["", "## 変わった値", "", "| 技 | 値 | 前 | 後 |", "|---|---|---|---|"]);
-        lines.AddRange(run.Changes.Select(c => string.Create(CultureInfo.InvariantCulture, $"| {c.Technique} | {c.Value} | {c.Before:0.000} | {c.After:0.000} |")));
+        lines.AddRange(run.Changes.Select(c => string.Create(CultureInfo.InvariantCulture, $"| {TechniqueName(c.Technique)} | {c.Value} | {c.Before:0.000} | {c.After:0.000} |")));
         lines.AddRange(["", "## 使わなかった種での比べ直し（後 − 前）", "", "| 技 | 前 [J] | 後 [J] | 差 | 95% 区間 | 符号検定 p | 判定 |", "|---|---|---|---|---|---|---|"]);
         lines.AddRange(run.Confirms.Select(c => string.Create(CultureInfo.InvariantCulture,
-            $"| {c.Technique} | {c.Result.MeanB:0.00} | {c.Result.MeanA:0.00} | {c.Result.MeanDiff:+0.00;-0.00;0.00} | {c.Result.CiLow:0.00}〜{c.Result.CiHigh:0.00} | {c.Result.SignP:0.000} | {c.Result.Verdict} |")));
+            $"| {TechniqueName(c.Technique)} | {c.Result.MeanB:0.00} | {c.Result.MeanA:0.00} | {c.Result.MeanDiff:+0.00;-0.00;0.00} | {c.Result.CiLow:0.00}〜{c.Result.CiHigh:0.00} | {c.Result.SignP:0.000} | {c.Result.Verdict} |")));
         lines.AddRange(["", "## 教育の差分（education.style に重ねる形）", "", "```json", EducationDelta(run).ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }), "```", ""]);
         return string.Join('\n', lines);
     }
@@ -182,21 +218,21 @@ internal static class TrainLab
             ["heldOut"] = new System.Text.Json.Nodes.JsonArray([.. run.HeldOut.Select(s => (System.Text.Json.Nodes.JsonNode)s)]),
             ["trials"] = new System.Text.Json.Nodes.JsonArray([.. run.Trials.Select(t => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
             {
-                ["index"] = t.Index, ["technique"] = t.Proposal.Technique.ToString(), ["value"] = t.Proposal.Value,
+                ["index"] = t.Index, ["technique"] = TechniqueName(t.Proposal.Technique), ["value"] = t.Proposal.Value,
                 ["from"] = t.Proposal.From, ["to"] = t.Proposal.To, ["before"] = t.Before, ["after"] = t.After, ["accepted"] = t.Accepted,
             })]),
             ["changes"] = new System.Text.Json.Nodes.JsonArray([.. run.Changes.Select(c => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
             {
-                ["technique"] = c.Technique.ToString(), ["value"] = c.Value, ["before"] = c.Before, ["after"] = c.After,
+                ["technique"] = TechniqueName(c.Technique), ["value"] = c.Value, ["before"] = c.Before, ["after"] = c.After,
             })]),
             ["confirm"] = new System.Text.Json.Nodes.JsonArray([.. run.Confirms.Select(c => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
             {
-                ["technique"] = c.Technique.ToString(), ["before"] = c.Result.MeanB, ["after"] = c.Result.MeanA, ["diff"] = c.Result.MeanDiff,
+                ["technique"] = TechniqueName(c.Technique), ["before"] = c.Result.MeanB, ["after"] = c.Result.MeanA, ["diff"] = c.Result.MeanDiff,
                 ["ciLow"] = c.Result.CiLow, ["ciHigh"] = c.Result.CiHigh, ["signP"] = c.Result.SignP, ["verdict"] = c.Result.Verdict,
             })]),
             ["stepChecks"] = new System.Text.Json.Nodes.JsonArray([.. run.StepChecks.Select(c => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
             {
-                ["index"] = c.Trial.Index, ["technique"] = c.Trial.Proposal.Technique.ToString(), ["value"] = c.Trial.Proposal.Value,
+                ["index"] = c.Trial.Index, ["technique"] = TechniqueName(c.Trial.Proposal.Technique), ["value"] = c.Trial.Proposal.Value,
                 ["diff"] = c.Result.MeanDiff, ["ciLow"] = c.Result.CiLow, ["ciHigh"] = c.Result.CiHigh, ["holds"] = c.Holds,
             })]),
             ["held"] = run.Held,

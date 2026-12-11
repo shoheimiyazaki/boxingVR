@@ -57,8 +57,8 @@ public static class PunchMoveValues
     };
 }
 
-/// <summary>練習の一歩の候補: 技 <paramref name="Technique"/> の値 <paramref name="Value"/> を <paramref name="From"/> から <paramref name="To"/> へ。</summary>
-public readonly record struct TrainingProposal(Technique Technique, string Value, float From, float To);
+/// <summary>練習の一歩の候補: 技 <paramref name="Technique"/> の値 <paramref name="Value"/> を <paramref name="From"/> から <paramref name="To"/> へ（技が null なら技ごとでないスタイルの値: <see cref="StyleTraining.PunchSide"/>）。</summary>
+public readonly record struct TrainingProposal(Technique? Technique, string Value, float From, float To);
 
 /// <summary>練習の一歩の結果（育ちの記録の 1 行）。<paramref name="Before"/>・<paramref name="After"/> は同じ種で測った点の平均（前の値・候補の値）。</summary>
 public sealed record TrainingTrial(int Index, TrainingProposal Proposal, double Before, double After, bool Accepted);
@@ -94,12 +94,20 @@ public sealed class PunchTrainer
 
     public TrainingStyle Personality => _personality;
 
-    /// <summary>今のスタイルを差し替える（守りの練習が採った一歩を入れる。拳の技の値はこちらの今の値のまま）。</summary>
+    /// <summary>今のスタイルを差し替える（守りの練習が採った一歩を入れる。拳の技の値と打つ間合いはこちらの今の値のまま）。</summary>
     public void Rebase(BotStyle style)
     {
         ArgumentNullException.ThrowIfNull(style);
-        Current = (style with { Punches = Current.Punches }).Validated();
+        Current = (style with { Punches = Current.Punches, AttackRange = Current.AttackRange }).Validated();
     }
+
+    /// <summary>スタイルの値（技 <paramref name="technique"/> の値か、技が null なら技ごとでない値）。</summary>
+    public static float ValueOf(BotStyle style, Technique? technique, string name)
+        => technique is { } t ? PunchMoveValues.Get(style.Punches.MoveOf(t), name) : StyleTraining.Get(style, name);
+
+    /// <summary>値の範囲（技の値か、技ごとでない値）。</summary>
+    public static ValueRange RangeOf(Technique? technique, string name)
+        => technique is null ? StyleTraining.Range(name) : PunchMoveValues.Range(name);
 
     /// <summary>次の一歩の候補。前の一歩が採られたら同じ値を同じ向きへもう一歩、断られたら頑固さの回数まで向きを変えて半分の歩、それ以外は個性の重みで選び直す。</summary>
     public TrainingProposal Propose()
@@ -113,8 +121,8 @@ public sealed class PunchTrainer
                 _tries++;
             }
 
-            var from = PunchMoveValues.Get(Current.Punches.MoveOf(last.Technique), last.Value);
-            var to = PunchMoveValues.Range(last.Value).Clamp(from + (direction * step), from);
+            var from = ValueOf(Current, last.Technique, last.Value);
+            var to = RangeOf(last.Technique, last.Value).Clamp(from + (direction * step), from);
             if (MathF.Abs(to - from) > 1e-6f)
             {
                 _lastStep = MathF.Abs(step);
@@ -127,7 +135,9 @@ public sealed class PunchTrainer
     }
 
     /// <summary>候補を入れたスタイル。</summary>
-    public BotStyle Candidate(TrainingProposal proposal) => PunchMoveValues.With(Current, proposal.Technique, proposal.Value, proposal.To);
+    public BotStyle Candidate(TrainingProposal proposal) => proposal.Technique is { } technique
+        ? PunchMoveValues.With(Current, technique, proposal.Value, proposal.To)
+        : StyleTraining.With(Current, proposal.Value, proposal.To);
 
     /// <summary>
     /// 採るか: 同じ種で測った点（種ごと、同じ並び）の差 d_i = 候補 − 前 の平均が正で、その標準誤差の慎重さ倍を越えるとき
@@ -172,10 +182,20 @@ public sealed class PunchTrainer
         return new TrainingTrial(index, proposal, before.Average(), after.Average(), accepted);
     }
 
-    /// <summary>練習の前から変わった値（技・値の名前・前・後）。</summary>
-    public IReadOnlyList<(Technique Technique, string Value, float Before, float After)> Changes()
+    /// <summary>練習の前から変わった値（技・値の名前・前・後。技が null なら技ごとでない値）。</summary>
+    public IReadOnlyList<(Technique? Technique, string Value, float Before, float After)> Changes()
     {
-        var list = new List<(Technique, string, float, float)>();
+        var list = new List<(Technique?, string, float, float)>();
+        foreach (var name in StyleTraining.PunchSide)
+        {
+            var before = StyleTraining.Get(Initial, name);
+            var after = StyleTraining.Get(Current, name);
+            if (before != after)
+            {
+                list.Add((null, name, before, after));
+            }
+        }
+
         foreach (var technique in Enum.GetValues<Technique>())
         {
             foreach (var range in PunchRanges.Tunable)
@@ -194,7 +214,8 @@ public sealed class PunchTrainer
 
     private TrainingProposal Fresh()
     {
-        var pairs = new List<(Technique Technique, string Value, float Weight)>();
+        var pairs = new List<(Technique? Technique, string Value, float Weight)>();
+        var focusSum = 0f;
         foreach (var technique in Enum.GetValues<Technique>())
         {
             var focus = _personality.FocusOf(technique);
@@ -203,6 +224,7 @@ public sealed class PunchTrainer
                 continue;
             }
 
+            focusSum += focus;
             foreach (var range in PunchRanges.Tunable)
             {
                 var weight = focus * _personality.ValueWeight(range.Name);
@@ -210,6 +232,16 @@ public sealed class PunchTrainer
                 {
                     pairs.Add((technique, range.Name, weight));
                 }
+            }
+        }
+
+        // 技ごとでない値（打つ間合い）は鍛える技の全部に効くので、その重み × 技の重みの和（技 1 つの値と同じ尺度）。
+        foreach (var name in StyleTraining.PunchSide)
+        {
+            var weight = focusSum * _personality.ValueWeight(name);
+            if (weight > 0f)
+            {
+                pairs.Add((null, name, weight));
             }
         }
 
@@ -233,8 +265,8 @@ public sealed class PunchTrainer
                 }
             }
 
-            var range = PunchMoveValues.Range(chosen.Value);
-            var from = PunchMoveValues.Get(Current.Punches.MoveOf(chosen.Technique), chosen.Value);
+            var range = RangeOf(chosen.Technique, chosen.Value);
+            var from = ValueOf(Current, chosen.Technique, chosen.Value);
             var step = _personality.Step * (range.Max - range.Min);
             var direction = _random.NextSingle() < 0.5f ? -1f : 1f;
             var to = range.Clamp(from + (direction * step), from);
