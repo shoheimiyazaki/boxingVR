@@ -36,6 +36,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private string? _error;
     private double _errorAt = -100;
     private int _conditionIndex;
+    private int _massPanel;
+    private int _massPage;
 
     public StudioGame(string root, ActivityLog log, string? initialId)
     {
@@ -80,6 +82,10 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             _reloadRequested = true;
         }
     }
+
+    public void ToggleMassPanel() => Interlocked.Exchange(ref _massPanel, 1 - Volatile.Read(ref _massPanel));
+
+    public void NextMassPage() => Interlocked.Increment(ref _massPage);
 
     public void ReportError(string message)
     {
@@ -149,14 +155,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
-    private static Loaded Build(FighterCharacter fighter, string conditionName)
+    private Loaded Build(FighterCharacter fighter, string conditionName)
     {
         var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with { Ring = RingLayout.BalanceStage };
         var game = new BoxingGame(seed: 1, corners: corners);
         try
         {
-            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName), () => 1f);
+            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) != 0, () => Volatile.Read(ref _massPage)), () => 1f);
             return new Loaded(fighter, game, presentation, game.Player.PelvisPosition);
         }
         catch

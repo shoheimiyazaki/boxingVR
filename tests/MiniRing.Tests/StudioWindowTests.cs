@@ -20,6 +20,42 @@ public sealed class StudioWindowTests
         Assert.AreEqual(10, source.BuildOverlayShapes(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720)).Count);
     }
 
+    [TestMethod]
+    public void MassPanelShowsEveryPhysicalPart()
+    {
+        var red = CharacterRoster.All[0];
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red, CharacterRoster.All[1], 1));
+        var source = new StageSource(game, "試験", () => true);
+        var text = source.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720));
+        foreach (var part in MiniRing.Diagnostics.BodySheet.Read(game.Player).Body.Parts)
+        {
+            Assert.IsTrue(text.Any(line => line.Text.Contains($"#{part.BodyId}", StringComparison.Ordinal)
+                && line.Text.Contains($"{part.MassKg:0.00} kg", StringComparison.Ordinal)));
+        }
+    }
+
+    [TestMethod]
+    public void MassPanelPagesKeepPartsWithinTheWindow()
+    {
+        var red = CharacterRoster.All[0];
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red, CharacterRoster.All[1], 1));
+        var page = 0;
+        var source = new StageSource(game, "試験", () => true, () => page);
+        var shown = new List<string>();
+        var rows = (int)((165f - 95f) / 23f);
+        var pages = (game.Player.AllParts.Count + rows * 2 - 1) / (rows * 2);
+        for (page = 0; page < pages; page++)
+        {
+            var lines = source.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 165)).Skip(1).ToArray();
+            Assert.IsTrue(lines.All(line => line.ScreenPosPixels.X >= 935 && line.ScreenPosPixels.X < 1280 && line.ScreenPosPixels.Y + line.PixelHeight <= 165));
+            shown.AddRange(lines.Select(line => line.Text));
+        }
+        foreach (var id in game.Player.AllParts)
+        {
+            Assert.AreEqual(1, shown.Count(line => line.Contains($"#{id} ", StringComparison.Ordinal)));
+        }
+    }
+
     private static StudioReply Ok(StudioRequest r) => new(true, r.Cmd);
 
     [TestMethod]

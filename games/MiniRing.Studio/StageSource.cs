@@ -11,7 +11,7 @@ namespace MiniRing.Studio;
 /// 試合と同じ <see cref="BoxingGame"/> を「構えて立つ」だけで進める入れ物（<see cref="BoxingGame.StepStage"/>）。体・物理・材料は試合と同じコードを通る（CLAUDE.md §1.5）。
 /// 入力は読まない（構えて立つ <see cref="FighterCommand"/> は StepStage が出す）。S4 でダミーなどの入力元に置き換える。
 /// </summary>
-internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし") : IGame<BoxingInput>
+internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null) : IGame<BoxingInput>
 {
     public BoxingGame Game { get; } = game;
 
@@ -43,6 +43,28 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         var white = new Vector4(0.94f, 0.96f, 1f, 1f);
         var red = new Vector4(1f, 0.35f, 0.3f, 1f);
         void Line(string text, float y, Vector4 color) => list.Add(new ScreenTextDraw(text, new Vector2(x + 12f, y), 16f, color));
+        if (massPanel?.Invoke() == true)
+        {
+            var parts = fighter.AllParts;
+            var rows = Math.Max(1, (int)((screenSizePixels.Y - 95f) / 23f));
+            var pageSize = rows * 2;
+            var pages = Math.Max(1, (parts.Count + pageSize - 1) / pageSize);
+            var page = (massPage?.Invoke() ?? 0) % pages;
+            Line($"部位の質量 {page + 1}/{pages}（N: 次 / M: 循環）", 35f, white);
+            for (var i = 0; i < Math.Min(pageSize, parts.Count - page * pageSize); i++)
+            {
+                var id = parts[page * pageSize + i];
+                var kind = fighter.Voxels?.Parts.FirstOrDefault(p => p.Body.BodyId == id)?.Kind;
+                var label = kind switch
+                {
+                    BodyPartKind.Head => "頭", BodyPartKind.Chest => "胸", BodyPartKind.Abdomen => "腹", BodyPartKind.Pelvis => "腰",
+                    BodyPartKind.UpperArm => "上腕", BodyPartKind.Forearm => "前腕", BodyPartKind.Thigh => "腿", BodyPartKind.Shin => "脛",
+                    BodyPartKind.Foot => "足", BodyPartKind.Toe => "つま先", BodyPartKind.Coxa => "基節", _ => "部位",
+                };
+                list.Add(new ScreenTextDraw($"{label} #{id} {fighter.PartMass(id):0.00} kg", new Vector2(x + 12f + (i / rows * 165f), 65f + (i % rows * 23f)), 14f, white));
+            }
+            return list;
+        }
         Line($"体の測定   体質: {conditionName}（C で変更）", 35f, white);
         Line($"身長 {BodySizing.PhysicalHeightMeters(fighter.Tuning.Build):0.00} m   体重 {fighter.TotalMass:0.0} kg", 61f, white);
         Line($"腕 {fighter.ArmReach:0.00} m   脚 {fighter.LegLength:0.00} m   筋断面 {fighter.Tuning.Build.SectionRatio:0.00} 倍", 84f, white);
@@ -72,6 +94,10 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
+        if (massPanel?.Invoke() == true)
+        {
+            return [new(new Vector2(screenSizePixels.X - 172.5f, screenSizePixels.Y * 0.5f), new Vector2(345f, screenSizePixels.Y), new Vector4(0.02f, 0.04f, 0.08f, 0.85f))];
+        }
         var shapes = new List<UiShapeDraw>
         {
             new(new Vector2(screenSizePixels.X - 172.5f, 272f), new Vector2(345f, 500f), new Vector4(0.02f, 0.04f, 0.08f, 0.85f)),
