@@ -23,10 +23,22 @@ internal static class EduConfirm
         ArgumentNullException.ThrowIfNull(o);
         var a = Character(o.Get("a") ?? throw new ArgumentException("--a に案 A（名簿の id かキャラのファイル）を渡してください。"));
         var b = Character(o.Get("b") ?? throw new ArgumentException("--b に案 B を渡してください。"));
+        var log = o.Get("log") ?? "yes";
+        if (log is not ("yes" or "no"))
+        {
+            throw new ArgumentException($"--log は yes か no です（{log}）。");
+        }
+
         // 案のファイルは名簿の id と重ならない id（<id>-<案>）で読む（CharacterRoster.LoadFile は組み込みの id を拒む）。体・教科書は同じで教育だけが違う案にすること。
         if (a.Build != b.Build || a.Weapon != b.Weapon || a.Wear != b.Wear || a.StyleName != b.StyleName)
         {
             throw new ArgumentException($"A と B は体・武器・教科書が同じ（教育だけが違う）案にしてください（{a.Id} と {b.Id}）。");
+        }
+
+        // 相手は名簿の id で備え（教育の vs・戦略の層の Foe）を引くので、片方だけが名簿の id だと備えが片方にだけ届く。両方を名簿か両方をファイルにする。
+        if (CharacterRoster.Find(a.Id) is null != (CharacterRoster.Find(b.Id) is null))
+        {
+            throw new ArgumentException($"A と B の片方だけが名簿の id です（{a.Id} と {b.Id}）。相手の備えが片方にだけ届くので、両方を案のファイルにしてください。");
         }
 
         var opponents = o.List("opponents", []).Select(CharacterRoster.Get).ToList();
@@ -56,7 +68,7 @@ internal static class EduConfirm
             File.WriteAllText(path, text.ToString());
         }
 
-        if ((o.Get("log") ?? "yes") == "yes")
+        if (log == "yes")
         {
             ConfirmLog.Append("educonfirm", o.Get("question") ?? $"{a.Id}: education {labelA} vs {labelB}", labelA, labelB, seeds, weighted,
                 new Dictionary<string, string>

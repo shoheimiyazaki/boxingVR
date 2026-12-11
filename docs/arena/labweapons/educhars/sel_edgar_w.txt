@@ -1,0 +1,4 @@
+educonfirm edgar-w: A = w, B = base; opponents jin,konrad,marcus; seeds 211,212,213; 40 s
+weighted score (per bout, mean over opponents): A 85.17 B 79.49 -> n=3 平均の差 +5.683 ± 2.341（95% 区間 -4.388〜15.754）符号検定 p=0.2500（+3/-0/=0）ρ=0.99 → 差なし
+win points: A 0.778 B 0.778 -> n=3 平均の差 0.000 ± 0.000（95% 区間 0.000〜0.000）符号検定 p=1.0000（+0/-0/=3）ρ=1.00 → 差なし
+done in 50.8s

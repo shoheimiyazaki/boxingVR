@@ -1,0 +1,4 @@
+educonfirm konrad-wo: A = wo, B = base; opponents jin,edgar,marcus; seeds 211,212,213; 40 s
+weighted score (per bout, mean over opponents): A 106.27 B 130.46 -> n=3 平均の差 -24.193 ± 50.721（95% 区間 -242.430〜194.044）符号検定 p=1.0000（+1/-2/=0）ρ=0.86 → 差なし
+win points: A 0.778 B 0.778 -> n=3 平均の差 0.000 ± 0.192（95% 区間 -0.828〜0.828）符号検定 p=1.0000（+1/-1/=1）ρ=0.50 → 差なし
+done in 40.6s

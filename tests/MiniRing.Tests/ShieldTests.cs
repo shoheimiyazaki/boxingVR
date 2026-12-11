@@ -294,9 +294,9 @@ public sealed class ShieldTests
 
     // ── 自傷 ──
 
+    // 2026-12-11（LogicVersion 88 仮、第 7 段）: 外していた（LogicVersion 85 の後ドリルで自傷 386 セル）のを戻した。この試合の自傷は教科書のままのエドガーで 107 セル、
+    // 流れる型の選び方の教育（逆袈裟・袈裟を減らし、近すぎる振りかぶりを捨てる）で 6 セル（触れた 126 → 31 回）。上限 150 はそのまま（教科書のままでも満たす）。ドリルの型ごとの自傷（剣 386 セル）は残る: DEBT「刀以外の武器の流れる型」。
     [TestMethod]
-    [Ignore("2026-12-11: 既知の失敗。片手剣の既定の型はラボの刀の鍵の表を倍率で回した流れる型で、LogicVersion 85 で表を直した後、ドリルの自傷が 308 → 386 セルに増えた。"
-        + "武器ごとの鍵の表をラボで作る（docs/plans/LAB_MISSING_MOVES_BRIEF.md の 6）まで外す。DEBT「刀の流れる型の写し」")]
     public void TheSwordsmanWithAShield_DoesNotCutItselfOrItsShieldMuchWhileFighting()
     {
         var cells = 0;
