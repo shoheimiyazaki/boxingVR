@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using MiniRing.Characters;
+using MiniRing.Diagnostics;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -35,6 +36,7 @@ internal static class FighterMcpServer
 internal static class FighterMcpTools
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
+    private static readonly JsonSerializerOptions MeasurementJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, Converters = { new JsonStringEnumConverter() } };
 
     private static async Task<CallToolResult> Command(string command, string? positional, (string Key, object? Value)[] options,
         IProgress<ProgressNotificationValue>? progress = null, CancellationToken cancellationToken = default)
@@ -166,6 +168,21 @@ internal static class FighterMcpTools
 
     [McpServerTool(Name = "fighter_read"), Description("目録と解決済みスタイル / Read manifest and resolved style.")]
     public static CallToolResult Read(string id, string? root = null) => Data("read", () => FighterMcpData.Read(Root(root), id));
+
+    [McpServerTool(Name = "measure"), Description("体・循環・材質を測る / Measure body, circulation or materials.")]
+    public static CallToolResult Measure(string id, string kind = "body", string? root = null) => Data("measure", () =>
+    {
+        if (kind is not ("body" or "circulation" or "materials"))
+        {
+            throw KitException.Usage("kind は body / circulation / materials です。", "kind must be body, circulation or materials.");
+        }
+        var fighter = FighterMcpData.Resolve(Root(root), id).Character;
+        var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(fighter, opponent, 1, referee: false));
+        var sheet = BodySheet.Read(game.Player);
+        object value = kind switch { "body" => sheet.Body, "circulation" => sheet.Circulation, _ => sheet.Materials };
+        return new JsonObject { ["id"] = fighter.Id, ["kind"] = kind, ["measurement"] = JsonSerializer.SerializeToNode(value, MeasurementJson) };
+    });
 
     [McpServerTool(Name = "fighter_render"), Description("体の PNG / Render a fighter as PNG (front, side, oblique).")]
     public static CallToolResult Render(string id, string view = "front", int size = 512, string? root = null)
