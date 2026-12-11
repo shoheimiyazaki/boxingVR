@@ -173,7 +173,7 @@ internal static class PackCommand
         }
     }
 
-    private static ZipArchive OpenZip(string path)
+    internal static ZipArchive OpenZip(string path)
     {
         try
         {
@@ -185,7 +185,7 @@ internal static class PackCommand
         }
     }
 
-    private static (JsonObject Info, string Id, string Hash) ReadInfo(ZipArchive zip, string zipPath)
+    internal static (JsonObject Info, string Id, string Hash) ReadInfo(ZipArchive zip, string zipPath)
     {
         var entry = zip.GetEntry(PackageInfoName) ?? throw Bad(zipPath, $"zip に {PackageInfoName} がありません（vgv-fighter pack で作った zip ではない）。", $"The zip has no {PackageInfoName} (not made by vgv-fighter pack).");
         var bytes = ReadLimited(entry, zipPath);

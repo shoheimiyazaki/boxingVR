@@ -215,7 +215,7 @@ internal static class CheckCommand
         {
             run();
         }
-        catch (Exception e) when (e is not KitException)
+        catch (Exception e) when (e is not (KitException or OperationCanceledException))
         {
             report.Error(name, $"試合の中で例外: {e.GetType().Name}: {e.Message}", $"Exception during the {name} step: {e.GetType().Name}: {e.Message}");
             Step(report, steps, name, "fail", $"{e.GetType().Name}: {e.Message}", null);
@@ -238,6 +238,7 @@ internal static class CheckCommand
     {
         var failed = steps.Any(s => (string?)s!["status"] == "fail") || report.ErrorCount > 0;
         report.Result["passed"] = !failed;
+        McpExecution.Check();
         var folder = args.Get("report") is { } explicitFolder ? Path.GetFullPath(explicitFolder)
             : fighter is { Source: "user", Directory: { } dir } ? Path.Combine(dir, FighterPackage.CardFolder)
             : null;

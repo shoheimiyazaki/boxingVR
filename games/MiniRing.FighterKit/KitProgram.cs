@@ -8,6 +8,11 @@ internal static class KitProgram
     public static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false); // 日本語の説明をどの端末・パイプでも UTF-8 で
+        if (args.Length == 1 && args[0] == "mcp")
+        {
+            FighterMcpServer.RunAsync().GetAwaiter().GetResult();
+            return 0;
+        }
         return Kit.Run(args, Console.Out);
     }
 }

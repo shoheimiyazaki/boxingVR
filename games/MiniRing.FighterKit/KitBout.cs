@@ -137,6 +137,8 @@ internal static class KitBout
         var steps = (int)MathF.Ceiling(seconds / StepDt);
         for (var i = 0; i < steps; i++)
         {
+            McpExecution.Check();
+            if (i % 60 == 0) { McpExecution.Report($"試合 {i / 60}/{seconds:0} 秒 / Bout"); }
             beforeStep?.Invoke(game, (i + 1) * StepDt);
             if (recorder is null) { game.Step(default, StepDt); } else { recorder.Step(game, default, StepDt); }
             observe?.Invoke(game, (i + 1) * StepDt);

@@ -34,7 +34,7 @@ vgv-fighter train my-boxer --drill bag --steps 4 --evals 4 --heldout 8 --seconds
 - `fighter.json` を直したら毎回 `check`。`profile.heightCm`・`weightKg` は体（`body.build`）から決まる値と一致が要る。`check` の誤りが正しい値を言う。
 - 誤りは `errors[].field`（`body.build.height` の形）と `errors[].file` で場所を言う。`message` は日本語、`messageEn` は英語。
 - `train <id> --drill bag|mitts` はサンドバッグ・ミットの練習で教育を育てる。書くのは、練習で使わなかった種でも良かった値だけ（`education.style` の差分と `record` の 1 件、元は `card/train-backup.json`）。既定は長い（bag で 10 分ほど）ので、まず `--steps 4 --evals 4 --heldout 8 --seconds 6`、`--dry-run` で書かずに見る。組み込み・武器のファイターは断る（2）。練習の後も `check` と `bout` で確かめる。
-- 動画・絵（カード）はこのビルドでは作れない（終わりの番号 3 / `cards: skip`）。
+- CLI の動画・絵（カード）はこのビルドでは作れない（MCP の静止画は下記）（終わりの番号 3 / `cards: skip`）。
 
 ## 答えと終わりの番号
 
@@ -52,3 +52,18 @@ Rules (enforced by the loader): strength comes only from the body (`body.build` 
 
 Loop: `list` → `new <id> --from <built-in>` → edit `<root>/<id>/fighter.json` (schema: `schemas/fighter.schema.json`) → `check <id>` until exit 0 → `bout --red <id> --blue <id> --seed N` (the desktop game lists packages from the same folder after the built-ins; several seeds; `--replay x.mrrep` records it, `replay x.mrrep` verifies it bit-identically, no package needed) → `debug hitlog|bottrace` → `pack <id>` / `import <zip>`.
 Every command supports `--json` (envelope schema `vgv-fighter-kit/1`). Exit codes: 0 ok, 1 check failed, 2 usage error, 3 not available in this build (video, card images). `train <id> --drill bag|mitts [--steps --evals --heldout --seconds --seed --dry-run]` trains your own unarmed package on the heavy bag or mitts and writes only held-out-confirmed changes into `education.style` plus one date-free `record` entry (backup in `card/train-backup.json`).
+
+
+## MCP（エージェントから使う）
+
+```sh
+claude mcp add vgv-fighter -- "C:\path\to\vgv-fighter.exe" mcp
+```
+
+Claude Desktop の `claude_desktop_config.json`（その他の MCP クライアントも stdio の command / args を指定）:
+
+```json
+{"mcpServers":{"vgv-fighter":{"command":"C:\\path\\to\\vgv-fighter.exe","args":["mcp"]}}}
+```
+
+`tools/list` に `fighter_list/new/read/edit/render/check/bout/train/pack/import/replay/debug/fit_profile/schema` と `kit_version` が出る。`fighter_edit` の例: `{"id":"my-boxer","edits":[{"path":"name","value":"My Boxer"}]}`。パスはドット区切り。スキーマとゲームの読み込みを両方通ったときだけ書き、組み込みは編集しない。体格を変えるときは profile の身長・体重も同時に整合させる。`fighter_render` は PNG、GPU が無い場合の CPU 肖像は正面のみ。長い操作は progress token と取消しに対応する。結果は通常 CLI と同じ `vgv-fighter-kit/1` の JSON 封筒。

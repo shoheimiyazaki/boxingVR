@@ -72,7 +72,11 @@ internal static class TrainCommand
 
         var style = character.Style;
         var body = character.Build;
-        void Progress(string line) => Console.Error.WriteLine(line);
+        void Progress(string line)
+        {
+            McpExecution.Report(line);
+            Console.Error.WriteLine(line);
+        }
         var outcome = drill == "mitts"
             ? MittTraining.Outcome(MittTraining.Train(style, body, steps, evals, heldOut, seconds, seed, Progress), body)
             : BagTraining.Outcome(BagTraining.Train(style, body, steps, evals, heldOut, seconds, seed, Progress), body);
@@ -116,6 +120,7 @@ internal static class TrainCommand
             return ExitCodes.Ok;
         }
 
+        McpExecution.Check();
         var hash = Save(root, id, outcome, entry);
         report.Result["manifest"] = manifestPath;
         report.Result["backup"] = Path.Combine(directory, "card", "train-backup.json");
@@ -248,6 +253,7 @@ internal static class TrainCommand
                     "The re-loaded style differs from the trained style; nothing was written.", stagedManifest, "education.style");
             }
 
+            McpExecution.Check();
             Kit.Place(stagedPackage, root, id, force: true);
             return loaded.PackageHash;
         }

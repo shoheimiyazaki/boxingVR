@@ -277,6 +277,43 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
 
 ---
 
+
+## MCP（S0）
+
+`vgv-fighter mcp` は標準入出力の MCP サーバー。標準出力は JSON-RPC 専用、ログは標準エラー。公式 C# SDK `ModelContextProtocol 2.3.1` を使う。パスは配布した実行ファイルに合わせる。
+
+```sh
+claude mcp add vgv-fighter -- "C:\path\to\vgv-fighter.exe" mcp
+```
+
+Claude Desktop の `claude_desktop_config.json`（他のクライアントも stdio の command / args は同じ）:
+
+```json
+{"mcpServers":{"vgv-fighter":{"command":"C:\\path\\to\\vgv-fighter.exe","args":["mcp"],"env":{"VGV_FIGHTER_ROOT":"C:\\Users\\me\\fighters"}}}}
+```
+
+`tools/list` が各引数の JSON Schema を返す。引数の `root` は任意で、CLI の `--root` と同じ。MCP の pack と debug は output を省略するとユーザーフォルダ内（それぞれ <id>.zip と <red>_vs_<blue>_<kind>）へ書く。CLI のカレントディレクトリ既定とは異なる。出力先を使うツールの `output` は CLI の `--out`。
+
+| ツール | 主な引数 |
+|---|---|
+| `fighter_list`, `kit_version` | `root`（一覧のみ） |
+| `fighter_new` | `id`, `from`, `textbook?`, `name?`, `force?` |
+| `fighter_read` | `id`。目録と解決済みスタイルを返す |
+| `fighter_edit` | `id`, `edits: [{path, value}]` |
+| `fighter_render` | `id`, `view: front\|side\|oblique`, `size: 128..1024`（正方形） |
+| `fighter_check` | `id`, `quick?`, `vs?`, `seconds?`, `standSeconds?`, `seed?`, `report?` |
+| `fighter_bout` | `red`, `blue`, `seconds?`, `seed?`, `output?`, `replay?` |
+| `fighter_train` | `id`, `drill: bag\|mitts`, `steps?`, `evals?`, `heldout?`, `seconds?`, `seed?`, `dryRun?` |
+| `fighter_pack`, `fighter_import` | `id`, `output?` / `path`, `force?` |
+| `fighter_replay`, `fighter_fit_profile`, `fighter_schema` | `path` / `id` / `output?` |
+| `fighter_debug` | `kind: bottrace\|hitlog`, `red`, `blue`, `who?`, `seed?`, `seconds?`, `from?`, `to?`, `kinds?`（hitlog）, `output?` |
+
+編集パスはドット区切り。例: `{"id":"my-boxer","edits":[{"path":"name","value":"My Boxer"}]}`。既存の親オブジェクトと配列の添字をたどる。組み込み・`id`・`format`・`order` は編集できない。全変更後にスキーマとゲームの厳格な読み込みを通してから置き換え、失敗時は元の目録を残す。体格の変更は `profile.heightCm`・`profile.weightKg` と整合する値を同じ edits に含める。
+
+通常の道具は CLI と同じ `vgv-fighter-kit/1` の JSON 封筒を MCP の text content に返し、失敗時は `isError` と `errors[].field/message/messageEn` を返す。画像は `image/png` の image content。GPU の画面外描画を使い、失敗時は正面だけ既存の CPU 肖像へ切り替える（横・斜めは理由を返す）。check の cards は従来どおり作らない。
+
+`fighter_check`・`fighter_bout`・`fighter_train` は progress token があると通知する。取消し時、試合の一時リプレイと練習の一時コピーは片付け、練習対象の目録を変更しない。練習のコピーと確定処理中は短い処理単位で取消しを確認し、確定中は最後まで完了する。
+
 ## 10. 記録
 
 - 2026-12-11（枝 `claude/fighter-kit`、P0 の `claude/fighter-package` の上）: 最初の版。new・check・bout・debug（bottrace・hitlog・tools）・train（口だけ）・fit-profile・pack・import・list・schema・version。
