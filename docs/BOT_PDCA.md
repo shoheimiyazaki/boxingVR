@@ -1896,8 +1896,9 @@ CLAUDE.md §1.8 の「教科書」のうち、剣士（刀・ロングソード�
   - 5 つのスタイルで新が上（区間が 0 より上）、champion・jabber は差なし。悪くなったスタイルは無い。選ぶ種（31・32）では champion +1.8・counter −2.6（どちらも差なし）、ほかは +12〜+22。
   - 2026-12-08 の champion の飛び込み（範囲 0.6）は使っていない種で −5 pp（差なし）だった。今回は範囲 0.4・スリップの返しで −0.7 pp。
   - カウンターの数はほぼ同じ（counter 8.1 対 前 10.0 発、champion 5.5 対 6.3。返しを守りの途中で始めると、守り終えてからの返しが減る）。命中は同じほど。
-- **名簿**（§1.8、`rosterleague --bouts 2 --seconds 40`、29 人、種 41{{S42}}。前 = ffe6c9b9、後 = この枝。`tools/roster_diff.py`、生の表 `docs/arena/boxermoves/roster_*.md`）: キャラの教育は飛び込み・蹴り・返しの値を書いていない（0 に戻すキャラはいない）ので、教科書の値をそのまま受け継ぐ。教育は変えていない。
-{{ROSTER}}
+- **名簿**（§1.8、`rosterleague --bouts 2 --seconds 40`、29 人、種 41（種 42 は前の版だけ撮れたところで raytrek が落ち、後の版が無い）。前 = ffe6c9b9、後 = この枝。`tools/roster_diff.py`、生の表 `docs/arena/boxermoves/roster_*.md`）: キャラの教育は飛び込み・蹴り・返しの値を書いていない（0 に戻すキャラはいない）ので、教科書の値をそのまま受け継ぐ。教育は変えていない。
+  - ボクサーの教科書のキャラの勝率（前 → 後、種 41、1 人 56 試合。1 回の差の揺れは 2 標準誤差で約 ±19 pp）: boxer の andre-bishop 30 → 20・edgar 98 → 98・konrad 75 → 80・vikram 71 → 72、champion の daichi 75 → 71・daniyar-seitkali 55 → 49・ivan-escobedo 51 → 54・jin 65 → 78・marcus 65 → 62・mauricio-villegas 49 → 55・prasert-rattanakul 56 → 55・takumi-ishiguro 64 → 59・ulugbek-nazarov 54 → 54、counter の yoandry 36 → 31、jabber の abel-navarrete 20 → 42・albert 21 → 15・anan-inthasorn 22 → 27、outboxer の galva 95 → 93・gaston 66 → 62、slugger の dmitri 34 → 45・sean 86 → 87・sipho-van-wyk 45 → 49、swarmer の joao 48 → 38・ramon 18 → 35。
+  - どのキャラの差も揺れ（±19 pp）の内。大きく下がったのは andre-bishop −11・joao −11（ボクサー以外では ren −14・taeyun −10）、上がったのは abel-navarrete +22・ramon +17・jin +12・dmitri +11。1 つの種なので、教育で値を戻すほどの根拠は無い（教育は変えていない）。2 つ目の種で andre-bishop・joao がそろって下がるなら、その 2 人の教育で飛び込みを減らす（次の候補）。
 - **見た目**（自分で見た。`media_tmp/boxermoves/`、git の外）:
   - `stage_jabber_boxer.mp4`（`--stage balance --camera-focus red`、種 4）の 5.9〜6.9 秒: 赤の jabber がフェイント → 左フックで入り、6.3 秒に後ろの脚を伸ばした長い構えで前へ出て打ち、6.5〜6.9 秒には後ろへ出て間合いが開いている（飛び込み → 打つ → 出る）。
   - `stage_slugger_counter.mp4`（`--stage balance`、種 3）の 14.9〜16.3 秒: 赤の slugger の 2-3-2 のフックの下へ青の counter がダッキングし（14.9〜15.1）、沈んだまま後ろの脚を伸ばして（15.3）、ダッキングの最中に右アッパーを打ち上げ（15.5〜15.9、HUD は「6 右アッパー」と「ダッキング」が同時）、続けて 1-2（16.3）。回避しながらの返し。
