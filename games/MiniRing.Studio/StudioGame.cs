@@ -83,7 +83,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
-    public void ToggleMassPanel() => Interlocked.Exchange(ref _massPanel, 1 - Volatile.Read(ref _massPanel));
+    /// <summary>M キー: カード → 酸素の鎖 → 部位の質量 → カード（0 / 1 / 2）。</summary>
+    public void ToggleMassPanel() => Interlocked.Exchange(ref _massPanel, (Volatile.Read(ref _massPanel) + 1) % 3);
 
     public void NextMassPage() => Interlocked.Increment(ref _massPage);
 
@@ -162,7 +163,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var game = new BoxingGame(seed: 1, corners: corners);
         try
         {
-            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) != 0, () => Volatile.Read(ref _massPage)), () => 1f);
+            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0), () => 1f);
             return new Loaded(fighter, game, presentation, game.Player.PelvisPosition);
         }
         catch
@@ -224,8 +225,6 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var current = Current;
         if (current is not null)
         {
-            list.Add(new ScreenTextDraw($"{current.Fighter.Name}  身長比 {current.Fighter.Build.Height:0.###}  腕 {current.Fighter.Build.Arms:0.###}  脚 {current.Fighter.Build.Legs:0.###}  筋肉 {current.Fighter.Build.Muscle:0.###}",
-                new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y - 28f), 20f, new Vector4(1f, 1f, 1f, 0.95f), TextAnchor.Center));
             list.AddRange(current.Presentation.BuildOverlayText(viewProjection, screenSizePixels));
         }
         string? error;

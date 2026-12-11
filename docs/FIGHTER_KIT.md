@@ -353,3 +353,8 @@ MCP の道具（`vgv-fighter mcp --studio auto|always|never`、既定 auto = `st
 MCP の `measure(id, kind)` は `kind` に `body`・`circulation`・`materials` を指定する。窓がなくても、ファイターを試合と同じ経路で生成し、生成直後の体を読む。項目名の `Meters`・`Kg`・`Watts`・`Joules`・`Bpm` は単位、`Fraction`・`Ratio` は無次元の割合。心拍数は見た目の換算である。例えば `{"id":"<id>","kind":"circulation"}` は JSON 封筒の `result.measurement` に `heartCapacityWatts`・`bloodOxygenFraction`・`regions` などを返す。
 
 窓の C キーは組み込みの体質を順に表示用の体に重ねる。ファイルは保存しない。M キーで循環と部位ごとの剛体質量を切り替え、N キーで質量表を次ページに送る。剛体 ID は左右や多足の位置を直接示さない。CT と配布版の MCP 接続確認は未完了。
+
+### ファイターカード（窓の右上、2026-12-12）
+
+窓の既定の表示は、一目で分かる 1 枚のカード。主役は **体重と階級**（`WeightClasses`: IVF の 5 階級、階級の目盛りと「次の階級まで あと何 kg」）と **基礎性能 4 本**（`BaseStats`: パワー = 筋の断面、脚力 = 脚のトルク、リーチ = 腕の長さ、体力 = 心臓の上限。基準の体 = 100、バーの真ん中が標準）。どれも見えている体から出る値で、手で書いた能力値は無い（§1.7）。身長・体質（変えたときだけ）は脚注に小さく。酸素の鎖・部位の質量のような細かい値は **M キー**で順に切り替える詳細（カード → 酸素の鎖 → 部位の質量 → カード）に回した。
+階級の表は `games/MiniRing.Arena/Orgs/ivf.json` と同じ値（`StudioCardTests` が一致を確かめる）。

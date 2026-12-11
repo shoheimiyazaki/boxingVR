@@ -1,3 +1,4 @@
+using MiniRing.Diagnostics;
 using System.Numerics;
 using Aigis.Physics;
 using Aigis.Player;
@@ -11,7 +12,8 @@ namespace MiniRing.Studio;
 /// 試合と同じ <see cref="BoxingGame"/> を「構えて立つ」だけで進める入れ物（<see cref="BoxingGame.StepStage"/>）。体・物理・材料は試合と同じコードを通る（CLAUDE.md §1.5）。
 /// 入力は読まない（構えて立つ <see cref="FighterCommand"/> は StepStage が出す）。S4 でダミーなどの入力元に置き換える。
 /// </summary>
-internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null) : IGame<BoxingInput>
+internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
+    string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null) : IGame<BoxingInput>
 {
     public BoxingGame Game { get; } = game;
 
@@ -34,6 +36,8 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     public ShadowMapConfig? BuildShadow() => Game.BuildShadow();
 
     public PostProcessSettings? BuildPostProcess() => Game.BuildPostProcess();
+
+    private bool showDetail => detail?.Invoke() == true || massPanel?.Invoke() == true;
 
     public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
@@ -65,6 +69,10 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
             }
             return list;
         }
+        if (!showDetail)
+        {
+            return FighterCard.Build(CardOf(), screenSizePixels).Texts.ToList();
+        }
         Line($"体の測定   体質: {conditionName}（C で変更）", 35f, white);
         Line($"身長 {BodySizing.PhysicalHeightMeters(fighter.Tuning.Build):0.00} m   体重 {fighter.TotalMass:0.0} kg", 61f, white);
         Line($"腕 {fighter.ArmReach:0.00} m   脚 {fighter.LegLength:0.00} m   筋断面 {fighter.Tuning.Build.SectionRatio:0.00} 倍", 84f, white);
@@ -92,8 +100,16 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         MuscleRegion.LeftArm => "左腕", MuscleRegion.RightArm => "右腕", MuscleRegion.LeftLeg => "左脚", MuscleRegion.RightLeg => "右脚", _ => "胴",
     };
 
+    private CardModel CardOf()
+    {
+        var f = Game.Player;
+        return new CardModel(fighterName, FighterCategories.Label(category), f.TotalMass,
+            (int)MathF.Round(BodySizing.PhysicalHeightMeters(f.Tuning.Build) * 100f), BaseStats.Of(f), conditionName);
+    }
+
     public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
+        if (!showDetail) { return FighterCard.Build(CardOf(), screenSizePixels).Shapes; }
         if (massPanel?.Invoke() == true)
         {
             return [new(new Vector2(screenSizePixels.X - 172.5f, screenSizePixels.Y * 0.5f), new Vector2(345f, screenSizePixels.Y), new Vector4(0.02f, 0.04f, 0.08f, 0.85f))];

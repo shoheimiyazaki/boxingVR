@@ -13,7 +13,9 @@ public sealed class StudioWindowTests
     {
         var red = CharacterRoster.All[0];
         using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red, CharacterRoster.All[1], 1));
-        var source = new StageSource(game, "試験");
+        var card = new StageSource(game, "試験", fighterName: "試験");
+        Assert.IsTrue(card.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720)).Any(line => line.Text == "基礎性能"), "default view is the card");
+        var source = new StageSource(game, "試験", detail: () => true);
         var text = source.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720));
         Assert.IsTrue(text.Any(line => line.Text.Contains("体質: 試験", StringComparison.Ordinal)));
         Assert.IsTrue(text.Any(line => line.Text.Contains($"{game.Player.HeartCapacity:0.0} W", StringComparison.Ordinal)));
