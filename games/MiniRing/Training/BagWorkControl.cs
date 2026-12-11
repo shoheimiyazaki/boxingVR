@@ -156,27 +156,24 @@ public sealed class BagWorkControl : IFighterControl
     }
 
     /// <summary>
-    /// 袋を「打つ相手」として見せる知覚: 相手の頭 = 自分のあごの高さで自分の側を向いた袋の表面（人のあごと同じく、打ち抜く先の手前の面）、相手の胸 = 自分の胸の高さで
-    /// 表面から <see cref="ChestDepth"/> だけ奥の点（人の胸の中心が胸の前の面から奥にあるのと同じ深さ。袋の軸を胸にすると、袋が人の胴より太い分だけ近くへ詰めて押し込み、丸い袋の面を滑って回り込んだ）。
-    /// 相手の拳は袋の中で袋と一緒に動くだけ（拳の動き出しが無いので守らない）。相手の体の形（打つ所の表・腕の長さ・体格）は持たない。
+    /// 袋を「打つ相手」として見せる知覚: 頭 = 自分のあごの高さで自分の側を向いた袋の表面（試合の間合いは相手のあごの面まで測る: <c>ReachGap</c>）、
+    /// 胸 = 自分の胸の高さで表面から <see cref="ChestDepth"/> 奥（胸を袋の軸にすると、袋が人の胴より太い分だけ近くへ詰めて押し込んだ）。
+    /// 頭を人の頭の中心の深さ（表面から 0.1 m）へ下げる案は採らなかった: 知覚に頭は 1 点しか無く、間合いも同じ点まで測るので 0.1 m 近くに立ち、
+    /// champion のフックは +25 % でもアッパー −35 %・ストレート −10〜15 %、swarmer は全部の技で −75 %（詰まって拳が伸びる前に当たる。計画 §3）。
+    /// 袋には拳が無いので相手の拳は見せない（既定の値: 構えの読みは拳が見えないときと同じく読まない。袋の軸に拳を置くと「高い構え」と読み、ジャブ・ストレートを胴打ちへ替えうる: BoxerBot.AimAtGap）。
+    /// 相手の体の形（打つ所の表・腕の長さ・体格）は持たない。
     /// </summary>
     public static FighterSense AsTarget(in FighterSense sense, BagSense bag)
     {
         var reach = sense.ArmReach;
         var head = sense.SelfHead != default ? sense.SelfHead : sense.Self.Origin + new Vector3(0f, 0.3f * reach, 0f);
-        var chin = bag.SurfacePointAt(head.Y - (0.1f * reach), sense.Self.Origin);
-        var chestY = sense.Self.Origin.Y - (0.2f * reach);
-        var front = bag.SurfacePointAt(chestY, sense.Self.Origin);
-        var axis = bag.AxisPointAt(chestY);
-        var chest = front + ((axis - front) * MathF.Min(1f, ChestDepth / MathF.Max(bag.Radius, 1e-3f)));
-        var glove = new GloveSense(bag.AxisPointAt(head.Y - (0.15f * reach)), bag.Velocity);
         return sense with
         {
-            OpponentHead = chin,
-            OpponentChest = chest,
+            OpponentHead = bag.SurfacePointAt(head.Y - (0.1f * reach), sense.Self.Origin),
+            OpponentChest = Inside(bag, sense.Self.Origin.Y - (0.2f * reach), sense.Self.Origin, ChestDepth),
             OpponentAlive = true,
-            OpponentLeft = glove,
-            OpponentRight = glove,
+            OpponentLeft = default,
+            OpponentRight = default,
             OpponentVelocity = bag.Velocity,
             OpponentBody = default,
             OpponentBlade = default,
@@ -195,6 +192,14 @@ public sealed class BagWorkControl : IFighterControl
 
     /// <summary>人の胸の前の面から胸の中心までの深さ [m]（胴の奥行き約 24 cm の半分）。袋を相手として見せるとき、胸の点を袋の表面からこれだけ奥に置く。</summary>
     public const float ChestDepth = 0.12f;
+
+    /// <summary>高さ <paramref name="y"/> で <paramref name="from"/> の側を向いた袋の表面から、軸へ向かって <paramref name="depth"/> 奥の点（軸を越えない）。</summary>
+    private static Vector3 Inside(BagSense bag, float y, Vector3 from, float depth)
+    {
+        var front = bag.SurfacePointAt(y, from);
+        var axis = bag.AxisPointAt(y);
+        return front + ((axis - front) * MathF.Min(1f, depth / MathF.Max(bag.Radius, 1e-3f)));
+    }
 }
 
 /// <summary>

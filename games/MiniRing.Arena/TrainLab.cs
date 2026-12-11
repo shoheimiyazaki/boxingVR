@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Numerics;
 using MiniRing.Bots;
 using MiniRing.Training;
 
@@ -173,17 +174,19 @@ internal static class TrainLab
     /// <summary>種ごとのばらつき: 単発の型を <paramref name="seconds"/> 秒ずつ、種 1..n で打ち、技ごとに打った 1 本あたりのエネルギーを並べる。</summary>
     internal static int Noise(BotStyle style, BodyBuild? body, float seconds, int seeds, TextWriter log)
     {
-        foreach (var technique in new[] { Technique.Jab, Technique.Cross, Technique.LeadHook, Technique.RearUppercut })
+        foreach (var technique in TrainingStyle.BagTechniques)
         {
             var values = new double[seeds];
+            var hitRates = new double[seeds];
             Parallel.For(0, seeds, new ParallelOptions { MaxDegreeOfParallelism = Parallelism }, i =>
             {
                 var set = BagSession.Run(style, body, [new BagRound(BagRound.ComboOf(technique), seconds)], 100 + i);
                 values[i] = set.EnergyPerThrow(technique);
+                hitRates[i] = set.HitRate(technique);
             });
             var mean = values.Average();
             log.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"{technique}: 平均 {mean:0.00} J、標準偏差 {PairedEvaluation.StdDev(values):0.00}（{string.Join(" ", values.Select(v => v.ToString("0.0", CultureInfo.InvariantCulture)))}）"));
+                $"{technique}: 平均 {mean:0.00} J、袋に入る割合 {hitRates.Average():P0}、標準偏差 {PairedEvaluation.StdDev(values):0.00}（{string.Join(" ", values.Select(v => v.ToString("0.0", CultureInfo.InvariantCulture)))}）"));
         }
 
         return 0;
@@ -192,8 +195,22 @@ internal static class TrainLab
     internal static int Probe(BotStyle style, BodyBuild? body, float seconds, int seed, TextWriter log)
     {
         var watch = Stopwatch.StartNew();
-        var set = BagSession.Run(style, body, BagRound.Standard(seconds), seed);
+        var gaps = new Dictionary<int, (double Sum, int N, double Min)>();
+        var set = BagSession.Run(style, body, BagRound.Standard(seconds), seed, afterStep: (game, control, _, _) =>
+        {
+            // 胸（体の前の面のおよそ）と袋の表面の水平な隙間 [m]: 体で袋を押していないか。
+            var bag = game.Bag!.State.Position;
+            var chest = game.Cpu.ChestPosition;
+            var gap = new Vector2(chest.X - bag.X, chest.Z - bag.Z).Length() - game.Bag.Spec.Radius;
+            var (sum, n, min) = gaps.GetValueOrDefault(control.RoundIndex, (0d, 0, double.MaxValue));
+            gaps[control.RoundIndex] = (sum + gap, n + 1, Math.Min(min, gap));
+        });
         log.WriteLine(Table(set));
+        foreach (var (round, (sum, n, min)) in gaps.OrderBy(g => g.Key))
+        {
+            log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"区間 {round + 1}: 胸と袋の表面の隙間 平均 {sum / n:0.00} m・最小 {min:0.00} m"));
+        }
+
         log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"（{set.Seconds:0} 秒の練習を {watch.Elapsed.TotalSeconds:0.0} 秒で回した）"));
         return 0;
     }

@@ -8,11 +8,11 @@ public sealed record BagSetResult(IReadOnlyList<BagPunch> Punches, IReadOnlyDict
     /// <summary>技 <paramref name="technique"/> の袋に入った拳。</summary>
     public IEnumerable<BagPunch> Of(Technique technique) => Punches.Where(p => p.Technique == technique);
 
-    /// <summary>打った本数あたりの袋のエネルギー [J]（空振りは 0 として平均に入る: 威力と当てる上手さの両方）。打っていなければ 0。</summary>
+    /// <summary>打った本数あたりの袋のエネルギー [J]（空振りは 0、1 本が 2 度触れたら両方を足す: 威力と当てる上手さの両方）。打っていなければ 0。</summary>
     public float EnergyPerThrow(Technique technique)
     {
         var thrown = Thrown.GetValueOrDefault(technique);
-        return thrown > 0 ? Of(technique).Sum(p => p.Energy) / MathF.Max(thrown, Of(technique).Count()) : 0f;
+        return thrown > 0 ? Of(technique).Sum(p => p.Energy) / thrown : 0f; // 1 本が袋に 2 度触れたら（跳ね返って触れ直す）、2 度目も打った 1 本の分に足す
     }
 
     /// <summary>当たった拳の 1 発の平均エネルギー [J]。</summary>
