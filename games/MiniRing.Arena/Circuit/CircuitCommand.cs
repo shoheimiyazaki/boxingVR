@@ -160,7 +160,11 @@ internal static class CircuitCommand
             var ranking = seat.Ranking.ToList();
             foreach (var t in top)
             {
-                File.Copy(Path.Combine(league.ProspectsDir, $"{t.Id}.json"), Path.Combine(RosterDir, $"{t.Id}.json"), overwrite: true);
+                // 新人の 1 つのファイルを、名簿のパッケージ（<id>/fighter.json）の目録として書き直す（format を持つ今の形。中身の値は同じ）。
+                var prospect = CharacterRoster.FromFiles([($"{t.Id}.json", File.ReadAllText(Path.Combine(league.ProspectsDir, $"{t.Id}.json")))],
+                    [.. CharacterRoster.All.Select(c => c.Id)]).Single();
+                Directory.CreateDirectory(FighterPackage.DirectoryOf(RosterDir, t.Id));
+                File.WriteAllText(FighterPackage.ManifestPath(RosterDir, t.Id), CharacterFile.Write(prospect));
                 fighters[t.Id] = fighters[t.Id] with { Status = LeagueEntry.Registered, Since = state.EventsDone };
                 if (!ranking.Contains(t.Id))
                 {
@@ -198,7 +202,7 @@ internal static class CircuitCommand
         var node = new JsonObject();
         foreach (var id in standings.Divisions.SelectMany(d => (d.Champion is { } c ? [c] : Array.Empty<string>()).Concat(d.Ranking)))
         {
-            var profile = JsonNode.Parse(File.ReadAllText(Path.Combine(RosterDir, $"{id}.json")))!["profile"];
+            var profile = JsonNode.Parse(File.ReadAllText(FighterPackage.ManifestPath(RosterDir, id)))!["profile"];
             node[id] = new JsonObject
             {
                 ["fightRecord"] = profile?["fightRecord"]?.DeepClone() ?? new JsonObject { ["wins"] = 0, ["losses"] = 0, ["draws"] = 0, ["kos"] = 0 },
@@ -220,7 +224,7 @@ internal static class CircuitCommand
         }
 
         // 始めの席は登録の直後にリーグへ残した物（組み込みの記録はビルドし直すまで古いので読まない）。済んだ試合は記録から読み直すので、途中で止まっても同じ所から続く。
-        var known = Directory.GetFiles(RosterDir, "*.json").Select(Path.GetFileNameWithoutExtension).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var known = FighterPackage.Ids(RosterDir).ToHashSet(StringComparer.Ordinal);
         var standings = OrgStandings.FromJson(File.ReadAllText(league.ChallengeStartPath), league.Org, known);
         var registered = state.Fighters.Where(f => f.Value.Status == LeagueEntry.Registered).Select(f => f.Key).ToHashSet(StringComparer.Ordinal);
         var missing = registered.Where(id => standings.SeatOf(id) is null).ToList();
@@ -269,8 +273,8 @@ internal static class CircuitCommand
                 if (bout is { } b)
                 {
                     var id = string.Create(CultureInfo.InvariantCulture, $"s{state.Season}-c{step:00}-{division.Id}");
-                    var (redFile, redHash) = done.TryGetValue(id, out var prior) ? (prior.RedFile, prior.RedHash) : league.Snapshot(Path.Combine(RosterDir, $"{b.Red}.json"), keepCopy: true);
-                    var (blueFile, blueHash) = prior is not null ? (prior.BlueFile, prior.BlueHash) : league.Snapshot(Path.Combine(RosterDir, $"{b.Blue}.json"), keepCopy: true);
+                    var (redFile, redHash) = done.TryGetValue(id, out var prior) ? (prior.RedFile, prior.RedHash) : league.Snapshot(FighterPackage.ManifestPath(RosterDir, b.Red), keepCopy: true);
+                    var (blueFile, blueHash) = prior is not null ? (prior.BlueFile, prior.BlueHash) : league.Snapshot(FighterPackage.ManifestPath(RosterDir, b.Blue), keepCopy: true);
                     specs.Add(new BoutSpec(id, state.Season, evt + step, b.Kind == "challenge" ? "challenge" : "title",
                         division.Id, league.SeedOf(state.Season, 100 + step, division.Id, 0), league.Config.Season.ChallengeRounds, b.Red, b.Blue, redFile, blueFile, redHash, blueHash));
                     met.Add((b.Blue, b.Red));
@@ -346,9 +350,9 @@ internal static class CircuitCommand
         var baseline = File.Exists(league.BaselinePath) ? JsonNode.Parse(File.ReadAllText(league.BaselinePath))!.AsObject() : [];
         var names = Names(league);
         var state = league.LoadState();
-        foreach (var path in Directory.GetFiles(RosterDir, "*.json").Order(StringComparer.Ordinal))
+        foreach (var id in FighterPackage.Ids(RosterDir))
         {
-            var id = Path.GetFileNameWithoutExtension(path);
+            var path = FighterPackage.ManifestPath(RosterDir, id);
             if (!ledger.Any(b => b.Involves(id)))
             {
                 continue;

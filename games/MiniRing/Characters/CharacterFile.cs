@@ -47,6 +47,7 @@ public static partial class CharacterFile
         ArgumentNullException.ThrowIfNull(character);
         var root = new JsonObject
         {
+            ["format"] = FighterPackage.Format,
             ["id"] = character.Id,
             ["order"] = character.Order,
             ["org"] = character.Org,
@@ -89,6 +90,12 @@ public static partial class CharacterFile
         if (BodyConditions.TissuesNode(character.Tissues) is { } tissues)
         {
             ((JsonObject)root["body"]!)["tissues"] = tissues;
+        }
+
+        // 入力元を目録で選んだ人だけ書く（選んでいない人は体と教科書から自動: FighterPackage.AutomaticController）。
+        if (character.DeclaredController is { } controller)
+        {
+            root["mind"] = new JsonObject { ["controller"] = FighterPackage.ControllerName(controller) };
         }
 
         root["textbook"] = character.StyleName;
