@@ -19,15 +19,19 @@ public sealed class LungeTests
 
     public TestContext TestContext { get; set; } = null!;
 
-    /// <summary>コントローラ: 間合いの少し外で弱攻撃を押すと、相手へ向けてステップが出て、押さないときより前へ詰まる（どれだけ詰まるかは体の脚のバネ）。</summary>
+    /// <summary>
+    /// コントローラ（2026-12-12、ユーザーの指定）: 飛び込みはプレイヤーが決める。間合いの少し外で、前＋ステップと一緒に弱攻撃を押すと飛び込みになり、
+    /// 弱攻撃だけより前へ詰まる（どれだけ詰まるかは体の脚のバネ）。教科書に飛び込みの値（LungeRange）があっても、弱攻撃だけでは飛び込まない。
+    /// </summary>
     [TestMethod]
-    public void IntentAttackFromJustOutsideRange_LungesIn_AndClosesMoreGround()
+    public void IntentStepWithAPunch_IsTheLunge_AndAPunchAloneNeverLunges()
     {
-        var with = PressFromOutside(NoLunge with { LungeRange = 0.4f }, out var lunges); // 押す所は外へ 0.33 腕: 幅 0.4 の 8 割ほどのバネを放つ
-        var without = PressFromOutside(NoLunge, out var none);
-        TestContext.WriteLine($"closed {with:0.000} m with the lunge ({lunges}), {without:0.000} m without ({none})");
-        Assert.AreEqual(1, lunges, "one press, one lunge");
-        Assert.AreEqual(0, none, "a textbook without lunges does not lunge");
+        var style = NoLunge with { LungeRange = 0.4f, LungeCounter = 0.5f }; // ボットなら自動で飛び込む教科書
+        var with = PressFromOutside(style, step: true, out var lunges);
+        var without = PressFromOutside(style, step: false, out var none);
+        TestContext.WriteLine($"closed {with:0.000} m with step + punch ({lunges}), {without:0.000} m with the punch alone ({none})");
+        Assert.AreEqual(1, lunges, "step + punch, one lunge");
+        Assert.AreEqual(0, none, "the punch alone does not lunge, whatever the textbook says");
         Assert.IsGreaterThan(without + 0.2f, with, "the leg spring carries the body in");
     }
 
@@ -98,8 +102,8 @@ public sealed class LungeTests
         return bot!.Stats;
     }
 
-    /// <summary>前へ歩いて、届く間合いが拳の届く所から腕の長さ × 0.65 外まで来たら止まり（惰性で少し進む）、弱攻撃を押す。押してから 0.6 秒で詰めた距離 [m]。</summary>
-    private static float PressFromOutside(BotStyle style, out int lunges)
+    /// <summary>前へ歩いて、届く間合いが拳の届く所から腕の長さ × 0.65 外まで来たら止まり（惰性で少し進む）、弱攻撃を押す（<paramref name="step"/> なら前＋ステップと一緒に）。押してから 0.6 秒で詰めた距離 [m]。</summary>
+    private static float PressFromOutside(BotStyle style, bool step, out int lunges)
     {
         var corners = BoxingCorners.Default with { Player = _ => new IntentControl(style: style.Validated()), Cpu = _ => new IntentControl() };
         using var game = new BoxingGame(seed: 5, corners: corners);
@@ -130,7 +134,7 @@ public sealed class LungeTests
         Assert.IsLessThan((style.AttackRange * 1.15f) + 0.8f, pressAt, "but within the lunge range of the test");
         var start = game.Player.CenterOfMass;
         var toward = Vector3.Normalize((game.Cpu.CenterOfMass - start) with { Y = 0f });
-        player.Input = new FighterIntent(Vector2.Zero, Light: true);
+        player.Input = step ? new FighterIntent(new Vector2(0f, 1f), Light: true, Step: true) : new FighterIntent(Vector2.Zero, Light: true);
         game.Step(new BoxingInput(default), Dt);
         for (var i = 0; i < (int)(0.6f / Dt); i++)
         {

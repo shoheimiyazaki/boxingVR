@@ -103,7 +103,7 @@ public sealed class FighterKitTrainTests
     {
         // 構えて待つ間合いの低い教科書で、打つ間合いを上げてから下げる: 確かめが押し上げた NeutralRange も差分に入り、読み直しで同じスタイルになる。
         var root = NewRoot(_roots);
-        Assert.AreEqual(ExitCodes.Ok, FighterKitTests.Kit(root, "new", "kit-ar", "--from", "akira", "--textbook", "jabber").Code);
+        Assert.AreEqual(ExitCodes.Ok, FighterKitTests.Kit(root, "new", "kit-ar", "--from", "akira", "--textbook", "swarmer").Code);
         var style = MiniRing.FighterKit.Kit.Find(root, Path.Combine(root, "kit-ar")).Character.Style;
         var a0 = style.AttackRange;
         TrainingChange[] held =
