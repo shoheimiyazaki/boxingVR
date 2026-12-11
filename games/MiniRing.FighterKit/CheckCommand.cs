@@ -30,6 +30,11 @@ internal static class CheckCommand
         var standSeconds = args.Float("stand-seconds", quick ? 2f : 4f, 0.5f, 60f);
         var seed = args.Int("seed", 1);
         var root = Kit.Root(args);
+        if (args.Get("report") is { } reportFolder)
+        {
+            _ = Kit.OutputPath(Path.Combine(reportFolder, "check.json"), "--report"); // 先に断る（インストールのフォルダの中なら試合を回す前に 2）
+        }
+
         var steps = new JsonArray();
         report.Result["target"] = target;
         report.Result["steps"] = steps;
@@ -236,7 +241,7 @@ internal static class CheckCommand
         var folder = args.Get("report") is { } explicitFolder ? Path.GetFullPath(explicitFolder)
             : fighter is { Source: "user", Directory: { } dir } ? Path.Combine(dir, FighterPackage.CardFolder)
             : null;
-        if (folder is not null && !Kit.IsInside(folder, AppContext.BaseDirectory))
+        if (folder is not null && !Kit.IsInside(folder, AppContext.BaseDirectory)) // 組み込みは Source が builtin なので書かない。--report は先に確かめた
         {
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(folder, "check.json"), KitReport.ToJson(report.Result) + "\n", new UTF8Encoding(false));

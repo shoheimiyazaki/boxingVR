@@ -22,8 +22,21 @@ internal static class FitProfileCommand
         }
 
         var path = FighterPackage.ManifestPath(root, id);
-        var manifest = JsonNode.Parse(FighterPackage.DecodeText(File.ReadAllBytes(path))) as JsonObject
-            ?? throw new KitException(ExitCodes.CheckFailed, "schema", "目録がオブジェクトではありません。", "The manifest is not a JSON object.", path);
+        // 読み込みと同じく注釈・末尾のカンマを許す（書き戻すと注釈は消える）
+        JsonObject manifest;
+        try
+        {
+            manifest = JsonNode.Parse(FighterPackage.DecodeText(File.ReadAllBytes(path)), documentOptions: new System.Text.Json.JsonDocumentOptions
+            {
+                CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
+                AllowTrailingCommas = true,
+            }) as JsonObject ?? throw new KitException(ExitCodes.CheckFailed, "schema", "目録がオブジェクトではありません。", "The manifest is not a JSON object.", path);
+        }
+        catch (System.Text.Json.JsonException e)
+        {
+            throw new KitException(ExitCodes.CheckFailed, "schema", $"目録の JSON が読めません: {e.Message}", $"The manifest is not valid JSON: {e.Message}", path);
+        }
+
         var build = Build(manifest, path);
         if (manifest["profile"] is not JsonObject profile)
         {
@@ -32,7 +45,7 @@ internal static class FitProfileCommand
         }
 
         var (height, weight) = (CharacterProfile.HeightOf(build), CharacterProfile.WeightOf(build));
-        var before = ((int?)profile["heightCm"], (int?)profile["weightKg"]);
+        var before = (profile["heightCm"]?.ToJsonString() ?? "-", profile["weightKg"]?.ToJsonString() ?? "-");
         profile["heightCm"] = height;
         profile["weightKg"] = weight;
         File.WriteAllText(path, KitReport.ToJson(manifest) + "\n", new UTF8Encoding(false));
@@ -44,7 +57,7 @@ internal static class FitProfileCommand
 
     private static BodyBuild Build(JsonObject manifest, string path)
     {
-        var b = manifest["body"]?["build"] as JsonObject
+        var b = (manifest["body"] as JsonObject)?["build"] as JsonObject
             ?? throw new KitException(ExitCodes.CheckFailed, "schema", "body.build がありません。", "body.build is missing.", path, "body.build");
         float Ratio(string name) => b[name] is { } v ? v.GetValue<float>() : 1f;
         try

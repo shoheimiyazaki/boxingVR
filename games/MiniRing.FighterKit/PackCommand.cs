@@ -37,13 +37,15 @@ internal static class PackCommand
         args.Allow(1, "out");
         var id = args.Need(0, "zip にする自分のパッケージの id", "the id of your package to pack");
         var root = Kit.Root(args);
-        if (CharacterRoster.Find(id) is not null && !Kit.UserIds(root).Contains(id))
+        if (!Kit.UserIds(root).Contains(id))
         {
-            throw KitException.Usage($"'{id}' は組み込みのファイターです（共有するのは自分のパッケージだけ）。", $"'{id}' is built in; only your own packages can be packed.");
+            throw KitException.Usage($"自分のパッケージ '{id}' が {root} にありません（組み込みは共有できません。共有するのは自分のパッケージだけ）。",
+                $"Your package '{id}' is not in {root} (built-ins cannot be packed; only your own packages).");
         }
 
-        var fighter = Kit.Find(root, id);
-        var directory = fighter.Directory ?? throw KitException.Usage($"'{id}' はフォルダのパッケージではありません。", $"'{id}' is not a package folder.");
+        // id はユーザーのフォルダの物だけ（今のフォルダに同じ名前のフォルダがあっても、そちらは読まない）
+        var directory = FighterPackage.DirectoryOf(root, id);
+        var fighter = Kit.Find(root, directory);
         var schemaErrors = SchemaValidator.Fighter.Validate(File.ReadAllText(Path.Combine(directory, FighterPackage.ManifestName)));
         if (schemaErrors.Count > 0)
         {
@@ -55,11 +57,7 @@ internal static class PackCommand
             return ExitCodes.CheckFailed;
         }
 
-        var output = Path.GetFullPath(args.Get("out") ?? Path.Combine(Directory.GetCurrentDirectory(), $"{id}.zip"));
-        if (Kit.IsInside(output, AppContext.BaseDirectory))
-        {
-            throw KitException.Usage($"--out {output} はインストールのフォルダの中です。", $"--out {output} is inside the install folder.");
-        }
+        var output = Kit.OutputPath(args.Get("out") ?? Path.Combine(Directory.GetCurrentDirectory(), $"{id}.zip"), "--out", directory);
 
         var files = Directory.GetFiles(directory, "*", SearchOption.AllDirectories)
             .Select(p => Path.GetRelativePath(directory, p).Replace('\\', '/'))
@@ -75,7 +73,6 @@ internal static class PackCommand
             ["body"] = Fighter.BodyVersion,
             ["logic"] = Bots.BoxerBot.LogicVersion,
         };
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         using (var stream = File.Create(output))
         using (var zip = new ZipArchive(stream, ZipArchiveMode.Create))
         {
@@ -149,7 +146,7 @@ internal static class PackCommand
             {
                 loaded = CharacterRoster.LoadFile(stagedPackage, [.. Kit.UserIds(root).Where(u => u != id)]);
             }
-            catch (Exception e) when (e is InvalidDataException or ArgumentException or IOException)
+            catch (Exception e) when (e is InvalidDataException or ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException)
             {
                 throw new KitException(ExitCodes.CheckFailed, "load", e.Message, "The package in the zip does not load (see message).", zipPath);
             }
@@ -161,12 +158,7 @@ internal static class PackCommand
                     $"Content hash {loaded.PackageHash} differs from {hash} in {PackageInfoName} (corrupted or modified zip).", zipPath);
             }
 
-            if (Directory.Exists(target))
-            {
-                Directory.Delete(target, recursive: true);
-            }
-
-            Directory.Move(stagedPackage, target);
+            Kit.Place(stagedPackage, root, id, args.Has("force"));
             report.Result["fighter"] = new KitFighter(loaded, "user", target).Describe();
             report.Result["package"] = info;
             report.Line($"取り込んだ: {target}（{id}、{hash}）。次: vgv-fighter check {id}");

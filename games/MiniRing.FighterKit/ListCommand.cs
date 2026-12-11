@@ -55,11 +55,12 @@ internal static class ListCommand
     {
         args.Allow(0, "out");
         var text = SchemaValidator.FighterSchemaText;
-        if (args.Get("out") is { } path)
+        if (args.Get("out") is { } requested)
         {
+            var path = Kit.OutputPath(requested, "--out");
             File.WriteAllText(path, text, new UTF8Encoding(false));
-            report.Result["written"] = Path.GetFullPath(path);
-            report.Line($"書いた: {Path.GetFullPath(path)}");
+            report.Result["written"] = path;
+            report.Line($"書いた: {path}");
         }
         else
         {

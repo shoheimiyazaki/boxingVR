@@ -208,6 +208,49 @@ public sealed class FighterKitTests
     }
 
     [TestMethod]
+    public void Force_NeverReplacesAFolderThatIsNotAPackage()
+    {
+        var notPackage = Path.Combine(_root, "projects");
+        Directory.CreateDirectory(notPackage);
+        File.WriteAllText(Path.Combine(notPackage, "keep.txt"), "mine");
+
+        var (code, json) = Run("new", "projects", "--from", "akira", "--force");
+
+        Assert.AreEqual(ExitCodes.Usage, code, json.ToJsonString());
+        Assert.IsTrue(File.Exists(Path.Combine(notPackage, "keep.txt")), "--force でもパッケージでないフォルダは消さない");
+        Assert.IsFalse(Directory.EnumerateDirectories(_root).Any(d => Path.GetFileName(d).StartsWith('.')), "一時のフォルダ・脇へ置いた物を残さない");
+    }
+
+    [TestMethod]
+    public void Outputs_InsideInstallOrPackageFolder_AreRefused_AndMissingFoldersAreCreated()
+    {
+        Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-o", "--from", "akira").Code);
+        Assert.AreEqual(ExitCodes.Usage, Run("schema", "--out", Path.Combine(AppContext.BaseDirectory, "x.json")).Code);
+        Assert.AreEqual(ExitCodes.Usage, Run("check", "kit-o", "--report", Path.Combine(AppContext.BaseDirectory, "r")).Code);
+        Assert.AreEqual(ExitCodes.Usage, Run("pack", "kit-o", "--out", Path.Combine(_root, "kit-o", "x.zip")).Code, "パッケージの中に zip を置くと読めなくなる");
+        Assert.AreEqual(ExitCodes.Ok, Run("schema", "--out", Path.Combine(_root, "new", "dir", "s.json")).Code, "無い親のフォルダは作る");
+        Assert.AreEqual(ExitCodes.Usage, Run("pack", "akira").Code, "組み込みは共有しない");
+    }
+
+    [TestMethod]
+    public void UnexpectedContent_StillAnswersWithTheEnvelope()
+    {
+        Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-c", "--from", "akira").Code);
+        var path = Path.Combine(_root, "kit-c", "fighter.json");
+        File.WriteAllText(path, "// 注釈\n" + File.ReadAllText(path));
+        Assert.AreEqual(ExitCodes.Ok, Run("fit-profile", "kit-c").Code, "読み込みと同じく注釈を許す");
+
+        File.WriteAllText(path, "{ \"body\": [1, 2] }");
+        var (code, json) = Run("fit-profile", "kit-c");
+        Assert.AreEqual(ExitCodes.CheckFailed, code);
+        Assert.IsFalse((bool)json["ok"]!);
+
+        var broken = Path.Combine(_root, "broken.zip");
+        File.WriteAllBytes(broken, [0x50, 0x4B, 0x03, 0x04, 1, 2, 3]);
+        Assert.AreEqual(ExitCodes.CheckFailed, Kit(Path.Combine(_root, "other"), "import", broken).Code);
+    }
+
+    [TestMethod]
     public void FitProfile_AfterChangingTheBuild_MakesThePackageLoadAgain()
     {
         Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-fit", "--from", "akira").Code);

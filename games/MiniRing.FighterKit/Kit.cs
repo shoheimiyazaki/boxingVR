@@ -79,6 +79,18 @@ internal static class Kit
                 report.Line(Usage);
             }
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // 書けない・読めない（フォルダが無い・使用中・権限）: 答えの形と終わりの番号は守る
+            report.Error("io", $"ファイルの読み書きに失敗しました: {e.Message}", $"File access failed: {e.Message}");
+            code = ExitCodes.CheckFailed;
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidDataException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            // 読めない中身（壊れた JSON・zip、型の違う値）: 不合格として返す
+            report.Error("invalid", $"中身が読めません: {e.Message}", $"Invalid content: {e.Message}");
+            code = ExitCodes.CheckFailed;
+        }
 
         report.Write(output, json, code);
         return code;
@@ -98,6 +110,78 @@ internal static class Kit
         }
 
         return root;
+    }
+
+    /// <summary>
+    /// 書き出すファイルのパス（<c>--out</c> など）: 絶対パスにし、インストールのフォルダの中と、<paramref name="notInside"/>（パッケージのフォルダ。中に置くと
+    /// 知らないファイルで読めなくなる）の中を断り、親のフォルダを作る。
+    /// </summary>
+    public static string OutputPath(string path, string option, string? notInside = null)
+    {
+        var full = Path.GetFullPath(path);
+        if (IsInside(full, AppContext.BaseDirectory))
+        {
+            throw KitException.Usage($"{option} {full} はインストールのフォルダの中です。別の場所にしてください。", $"{option} {full} is inside the install folder; choose another place.");
+        }
+
+        if (notInside is not null && IsInside(full, notInside))
+        {
+            throw KitException.Usage($"{option} {full} はパッケージのフォルダ {notInside} の中です（中に置くと読めなくなる）。別の場所にしてください。",
+                $"{option} {full} is inside the package folder {notInside} (it would stop loading); choose another place.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        return full;
+    }
+
+    /// <summary>
+    /// 確かめ終えた一時のフォルダ <paramref name="staged"/> を <c>root/&lt;id&gt;</c> に置く。既にあるなら、<paramref name="force"/> で、しかも
+    /// それがパッケージ（fighter.json がある）のときだけ入れ替える。入れ替えは「古い物を脇へ → 新しい物を置く → 古い物を消す」で、途中で失敗したら古い物を戻す。
+    /// </summary>
+    public static void Place(string staged, string root, string id, bool force)
+    {
+        var target = Path.Combine(root, id);
+        if (IsInside(AppContext.BaseDirectory, target))
+        {
+            throw KitException.Usage($"{target} はインストールのフォルダを含みます。別の id か --root にしてください。",
+                $"{target} contains the install folder; choose another id or --root.");
+        }
+
+        if (!Directory.Exists(target) && !File.Exists(target))
+        {
+            Directory.Move(staged, target);
+            return;
+        }
+
+        if (!force)
+        {
+            throw KitException.Usage($"{target} は既にあります。上書きするなら --force。", $"{target} already exists; pass --force to replace it.");
+        }
+
+        if (!File.Exists(FighterPackage.ManifestPath(root, id)))
+        {
+            throw KitException.Usage($"{target} はパッケージ（{FighterPackage.ManifestName} のあるフォルダ）ではないので、--force でも消しません。",
+                $"{target} is not a fighter package (no {FighterPackage.ManifestName}); --force does not replace it.");
+        }
+
+        var backup = Path.Combine(root, ".old-" + id);
+        if (Directory.Exists(backup))
+        {
+            Directory.Delete(backup, recursive: true);
+        }
+
+        Directory.Move(target, backup);
+        try
+        {
+            Directory.Move(staged, target);
+        }
+        catch
+        {
+            Directory.Move(backup, target);
+            throw;
+        }
+
+        Directory.Delete(backup, recursive: true);
     }
 
     /// <summary>ユーザーのフォルダにあるパッケージの id。</summary>

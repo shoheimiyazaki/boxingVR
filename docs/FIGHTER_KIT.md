@@ -88,7 +88,8 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | 2 | 使い方の誤り（引数・知らない id・組み込みと重なる id・既にある・インストールのフォルダに書こうとした） |
 | 3 | このビルドではまだ使えない（`train`・`bout --video`） |
 
-誤りの `code`: usage・schema・load・stand・bout・determinism・self-weapon・zip・hash・template・train-unavailable・video-unavailable。注意（`warnings`）の `code`: techniques・hits・self-weapon・no-bot。対話の問いは出しません。上書きは `--force` のときだけ。
+誤りの `code`: usage・schema・load・stand・bout・determinism・self-weapon・zip・hash・template・train-unavailable・video-unavailable・io（書けない・読めない、1）・invalid（壊れた JSON・zip、1）。注意（`warnings`）の `code`: techniques・hits・self-weapon・no-bot。対話の問いは出しません。
+上書きは `--force` のときだけで、しかも上書きされる側が **パッケージ（fighter.json のあるフォルダ）のときだけ**（ほかのフォルダは `--force` でも消さない）。入れ替えは「古い物を `.old-<id>` へ → 新しい物を置く → 古い物を消す」で、途中で失敗したら古い物を戻します。書き出す先（`--out`・`--report`）の無い親のフォルダは作ります。
 
 ## 5. コマンド
 
@@ -186,7 +187,7 @@ vgv-fighter pack <自分の id> [--out <id>.zip]
 vgv-fighter import <zip> [--force]
 ```
 
-- pack: 読み込みとスキーマを通る自分のパッケージだけ。zip の中身は `vgv-package.json`（`schema: vgv-fighter-package/1`・id・中身のハッシュ・形式・体と判断の版）と `<id>/…`（card/ を除く）。同じ中身なら同じ zip（時刻を固定・名前の順）。
+- pack: 読み込みとスキーマを通る自分のパッケージだけ。zip の中身は `vgv-package.json`（`schema: vgv-fighter-package/1`・id・中身のハッシュ・形式・体と判断の版）と `<id>/…`（card/ を除く）。同じ中身なら同じ zip（時刻を固定・名前の順。ただし同じ OS・同じ .NET の中で。import が確かめるのは zip のバイトでなく中身のハッシュ）。`--out` はパッケージのフォルダの中に置けない（中に zip があると読めなくなる）。
 - import: 項目は `vgv-package.json` と `<id>/` の下だけ（親へ出るパス・絶対パスは断る）、項目 256 個・1 つ 8 MB・合計 32 MB まで、組み込みの id は断る、既にあれば `--force` が要る、スキーマ・読み込み・**ハッシュの一致**を確かめてから置く。どれかが駄目なら何も残さない。card/ は取り込まない（受け取った側で `check` し直す）。
 
 ### 5.8 list・schema・version
@@ -258,4 +259,4 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
 - 2026-12-11（枝 `claude/fighter-kit`、P0 の `claude/fighter-package` の上）: 最初の版。new・check・bout・debug（bottrace・hitlog・tools）・train（口だけ）・fit-profile・pack・import・list・schema・version。
   - 対戦場から本体へ移した物（重ねて書かない、§1.5）: 2 人のキャラの試合の組み立て（`Characters/CharacterBout.cs`。`VideoMaker.Corners`・`WithCharacters`・`RosterLeague.ContenderOf` はこれを呼ぶ）、判断の記録の書き出し（`Diagnostics/BotTraceReport.cs`）、打撃の年表の表と要約（`Diagnostics/HitLogReport.cs`）。`BotTraceReport.BotOf` は柔術のボットの中の拳のボットも見る（読むだけ。前は記録が空だった）。
   - 発行の確かめ: 上の §7 の手順で全部が期待どおりの終わりの番号（0・0・0・0・0・0・0・3・2）。2 つのユーザーのフォルダで同じパッケージの check のチェックサムが同じ（`8a359eda9d4a2a02`）。
-  - テスト: `FighterKitTests`（13、速い）・`FighterKitSchemaTests`（7、速い）・`FighterKitBoutTests`（3、slow: check の合格・bout の決定性とリーグとの一致・debug の出力）。
+  - テスト: `FighterKitTests`（16、速い）・`FighterKitSchemaTests`（7、速い）・`FighterKitBoutTests`（3、slow: check の合格・bout の決定性とリーグとの一致・debug の出力）。

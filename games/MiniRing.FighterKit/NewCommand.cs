@@ -56,17 +56,12 @@ internal static class NewCommand
             {
                 loaded = CharacterRoster.LoadFile(stagedPackage, [.. Kit.UserIds(root).Where(u => u != id)]);
             }
-            catch (Exception e) when (e is InvalidDataException or ArgumentException)
+            catch (Exception e) when (e is InvalidDataException or ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException)
             {
                 throw new KitException(ExitCodes.CheckFailed, "load", $"作った目録が読めません: {e.Message}", "The scaffolded manifest does not load (see message).");
             }
 
-            if (Directory.Exists(target))
-            {
-                Directory.Delete(target, recursive: true);
-            }
-
-            Directory.Move(stagedPackage, target);
+            Kit.Place(stagedPackage, root, id, args.Has("force"));
             report.Result["fighter"] = new KitFighter(loaded, "user", target).Describe();
             report.Result["template"] = from;
             report.Result["manifest"] = Path.Combine(target, FighterPackage.ManifestName);

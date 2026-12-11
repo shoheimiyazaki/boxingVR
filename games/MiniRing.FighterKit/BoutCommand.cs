@@ -50,11 +50,12 @@ internal static class BoutCommand
         }
 
         report.Line($"  チェックサム {bout.Checksum:x16}（同じ種・同じパッケージ・同じ版なら同じ）");
-        if (args.Get("out") is { } path)
+        if (args.Get("out") is { } requested)
         {
+            var path = Kit.OutputPath(requested, "--out");
             File.WriteAllText(path, KitReport.ToJson(report.Result) + "\n", new UTF8Encoding(false));
-            report.Result["written"] = Path.GetFullPath(path);
-            report.Line($"書いた: {Path.GetFullPath(path)}");
+            report.Result["written"] = path;
+            report.Line($"書いた: {path}");
         }
 
         return ExitCodes.Ok;
