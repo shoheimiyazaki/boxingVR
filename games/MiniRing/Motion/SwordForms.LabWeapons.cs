@@ -92,8 +92,11 @@ public static partial class SwordForms
     /// <summary>ロングソードの構え（ラボの長剣の構えは刀の中段と同じ。握りの間隔は本体のロングソード）。</summary>
     public static MotionFrame LongswordFlowGuard { get; } = LabGuardFrame(LongswordSpacing);
 
-    /// <summary>ロングソードの流れる型: 刀の斬り 8（切り返しを除く）+ つないだ 8 を、Tempo 1.45・振り抜き 0.6 で（ラボ <c>Longsword*</c>）。</summary>
-    public static IReadOnlyList<SwordMotion> LongswordFlow() => BladeFlow(LongswordLab, LongswordFlowGuard, LongswordSpacing);
+    /// <summary>
+    /// ロングソードの流れる型: 刀の斬り 8（切り返しを除く）+ つないだ 8 を、Tempo 1.45・振り抜き 0.6 で（ラボ <c>Longsword*</c>）、その後ろにリヒテナウアーの打ち 10
+    /// （<c>flow-oberhau</c>…: SwordForms.LongswordLichtenauer.cs、ラボ 47ea1aa）。
+    /// </summary>
+    public static IReadOnlyList<SwordMotion> LongswordFlow() => [.. BladeFlow(LongswordLab, LongswordFlowGuard, LongswordSpacing), .. LongswordLichtenauerFlow()];
 
     /// <summary>片手剣と盾の構え（ラボ <c>ShieldGuard</c>: 剣は刀の中段、盾は顔の前で表を前へ）。</summary>
     public static MotionFrame SwordShieldFlowGuard { get; } = LabGuardFrame(0f, ShieldLead);

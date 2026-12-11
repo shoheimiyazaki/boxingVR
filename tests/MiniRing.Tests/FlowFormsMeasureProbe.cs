@@ -242,11 +242,12 @@ public sealed class FlowFormsMeasureProbe
         var sets = (flowOnly ? (IReadOnlyList<SwordMotion>)[] : legacy).Select(m => (Set: "legacy", Motion: m, Guard: legacyGuard))
             .Concat(FormSwordsman.Forms(weapon).Select(m => (Set: "flow", Motion: m, Guard: FormSwordsman.Guard(weapon))));
         var sb = new StringBuilder();
-        sb.AppendLine("set\tform\ttargetTipPeak\ttargetGripPath\ttargetGripPeak\ttargetMinClear\tduration\ttipPeak\tgripPath\tgripPeak\tmomentumPeak\tcells\tselfCells\tselfCut\trange\tfirst");
+        sb.AppendLine("set\tform\ttargetTipPeak\ttargetGripPath\ttargetGripPeak\ttargetMinClear\tduration\ttipPeak\tgripPath\tgripPeak\tmomentumPeak\tcells\tselfCells\tselfCut\trange\tfirst\ttargetEdgeMin\ttargetBackEdge");
         foreach (var (set, motion, guard) in sets)
         {
             var technique = new MotionTechnique(motion.Name, weapon, motion, 0f);
             technique = technique with { Range = StrikeDrill.ReachOf(technique, arm) };
+            var (edgeMin, backEdge) = TargetEdge(motion, bladeArm); // 両刃の剣では負 = 裏の刃が先（ラボ ShortEdge の技）
             float tipPeak = 0f, gripPeak = 0f, gripPath = 0f, minClear = float.MaxValue;
             for (var i = 1; i < motion.Frames.Count; i++)
             {
@@ -299,7 +300,8 @@ public sealed class FlowFormsMeasureProbe
                 lastGrip = gripNow;
             }, wear: wear);
             var line = string.Join('\t', set, motion.Name, F(tipPeak), F(gripPath), F(gripPeak), F(minClear), F(motion.Duration), F(tip), F(grip), F(gripSpeed), F(momentum),
-                result.Cells.ToString(CultureInfo.InvariantCulture), result.SelfCells.ToString(CultureInfo.InvariantCulture), selfCut.ToString(CultureInfo.InvariantCulture), F(technique.Range), result.FirstPart?.ToString() ?? "-");
+                result.Cells.ToString(CultureInfo.InvariantCulture), result.SelfCells.ToString(CultureInfo.InvariantCulture), selfCut.ToString(CultureInfo.InvariantCulture), F(technique.Range), result.FirstPart?.ToString() ?? "-",
+                F(edgeMin), backEdge.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine(line);
             Console.WriteLine(line);
         }

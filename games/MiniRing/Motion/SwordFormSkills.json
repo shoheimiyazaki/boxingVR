@@ -407,5 +407,95 @@
     "WoodenClub/flow-do-gyaku-do":  {"Head":0.6,"Chest":0.4,"Pelvis":0,"UpperArm":0.8,"Forearm":0.2,"Thigh":0.8,"Shin":0},
     "WoodenClub/flow-men-do-tsuki":  {"Head":1,"Chest":0.6,"Pelvis":0,"UpperArm":0.8,"Forearm":0,"Thigh":0.6,"Shin":0},
     "WoodenClub/flow-kesa-gyaku-kesa-men":  {"Head":0.8,"Chest":0,"Pelvis":0,"UpperArm":0,"Forearm":0.4,"Thigh":0.2,"Shin":0},
-    "WoodenClub/flow-tsuki-gyaku-kesa":  {"Head":0,"Chest":0,"Pelvis":0,"UpperArm":0,"Forearm":0,"Thigh":0.4,"Shin":0}
+    "WoodenClub/flow-tsuki-gyaku-kesa":  {"Head":0,"Chest":0,"Pelvis":0,"UpperArm":0,"Forearm":0,"Thigh":0.4,"Shin":0},
+    "Longsword/flow-oberhau":  {
+        "Head":  0.4,
+        "Chest":  0,
+        "Pelvis":  0,
+        "UpperArm":  0.6,
+        "Forearm":  0,
+        "Thigh":  0.6,
+        "Shin":  0
+    },
+    "Longsword/flow-zornhau":  {
+        "Head":  0.2,
+        "Chest":  0.2,
+        "Pelvis":  0,
+        "UpperArm":  0,
+        "Forearm":  0,
+        "Thigh":  0,
+        "Shin":  0
+    },
+    "Longsword/flow-scheitelhau":  {
+        "Head":  1,
+        "Chest":  0.4,
+        "Pelvis":  0,
+        "UpperArm":  0.2,
+        "Forearm":  0,
+        "Thigh":  0,
+        "Shin":  0
+    },
+    "Longsword/flow-zwerchhau":  {
+        "Head":  0.2,
+        "Chest":  0,
+        "Pelvis":  0,
+        "UpperArm":  0,
+        "Forearm":  0,
+        "Thigh":  1,
+        "Shin":  0
+    },
+    "Longsword/flow-zwerchhau-left":  {
+        "Head":  0,
+        "Chest":  0.6,
+        "Pelvis":  0,
+        "UpperArm":  0,
+        "Forearm":  0.2,
+        "Thigh":  0.6,
+        "Shin":  0
+    },
+    "Longsword/flow-unterhau":  {
+        "Head":  0,
+        "Chest":  0,
+        "Pelvis":  0,
+        "UpperArm":  0,
+        "Forearm":  0,
+        "Thigh":  0.2,
+        "Shin":  0
+    },
+    "Longsword/flow-stich":  {
+        "Head":  0.8,
+        "Chest":  0,
+        "Pelvis":  0,
+        "UpperArm":  0.6,
+        "Forearm":  0,
+        "Thigh":  0,
+        "Shin":  0
+    },
+    "Longsword/flow-stich-low":  {
+        "Head":  0,
+        "Chest":  0.4,
+        "Pelvis":  0.2,
+        "UpperArm":  0,
+        "Forearm":  0.2,
+        "Thigh":  0.4,
+        "Shin":  0
+    },
+    "Longsword/flow-krumphau":  {
+        "Head":  0,
+        "Chest":  0.4,
+        "Pelvis":  0,
+        "UpperArm":  0,
+        "Forearm":  0,
+        "Thigh":  0.2,
+        "Shin":  0
+    },
+    "Longsword/flow-schielhau":  {
+        "Head":  0,
+        "Chest":  0,
+        "Pelvis":  0,
+        "UpperArm":  0.2,
+        "Forearm":  0,
+        "Thigh":  0.8,
+        "Shin":  0
+    }
 }

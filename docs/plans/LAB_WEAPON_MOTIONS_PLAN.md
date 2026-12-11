@@ -267,3 +267,46 @@
 - 直し: テストだけ。ラウンドが決まったら（`BoxingGame.RoundOver`）そこで止めて測り、2 つ目の条件に「ラウンドが決まった」を足した（死と同じく、試合が決着した形）。削れの条件は同じ（> 0）。ボットの判断は変えていないので版は上げない（87 のまま）。直した後: 23.83 s で止まり、削れたセル 1073。
 - 確かめ: このテスト、FlowFormsTests・SwordDefenseTests・SwordInnerRangeTests（slow を含む 42 件）、速い段（1040 件）が通る。ゲームのコードは変えていないので、maailab の jin 同士（種 4・31・32）は第 5 段の表と同じ（決定的）。教科書の刀どうしの maailab は無い（maailab は名簿のキャラだけ）。
 - 気づいたこと（直していない）: 87 の赤（教科書）は 1.63〜13.4 s の 12 秒、技を出さない（青が先に 1.03 m で出し続け、赤は守りに回る）。ループではないが、教科書の刀の間合いの取り合いとして後で見る。
+
+### 第 6 段（ラボ 47ea1aa: ロングソードのリヒテナウアーの打ち 10）の記録（2026-12-11、枝 `claude/lab-weapons-chars`）
+
+**ユーザーの判断**（2026-12-11）:「ラボのロングソードなど新しい動きは全てオッケーです。キャラに導入して。」 → ラボの新しい動きを全部入れ、キャラ（名簿）の教育に使う。
+
+**出どころ**: ラボ `lab/weapon-forms` 47ea1aa `BoxingMoves.LongswordForms.cs`（記録はラボの `docs/notes/2026-12-11-longsword-forms.md`）。ラボの作業ツリー `.claude/worktrees/weapon-forms` は 47ea1aa で未コミットの変更は無い。
+
+**写したもの**（`Motion/SwordForms.LongswordLichtenauer.cs`、鍵はラボの値のまま。写しの機械的な照合: 鍵の呼び出し 158 個がラボと文字列で一致）
+- 10 型: `flow-oberhau`・`flow-zornhau`・`flow-scheitelhau`・`flow-zwerchhau`・`flow-zwerchhau-left`・`flow-unterhau`・`flow-stich`・`flow-stich-low`・`flow-krumphau`・`flow-schielhau`。ロングソードの倍率（振り抜き 0.6 → 体 1 → 時間 1.45）で伸ばす（ラボと同じ）。`LongswordFlow()` の後ろに並ぶ（ロングソードの型は 16 → 26）。
+- 裏の刃（ラボ `ShortEdge`）: 横の打ち（右）・曲がった打ち・睨み打ちは刃の向きを斬る面と逆に。本体のロングソードは両刃（`Weapon.cs` の菱形の断面）なので、どちらの縁でも斬れる。テスト `FlowFormsTests.LongswordLichtenauerStrikes_…` が、目標の経路の当たりで裏の刃の 3 技は刃の向き < −0.5、ほかは > 0.5、目標の刃が体の箱の外であることを確かめる。
+- 写さなかったもの: 突きの的の寄せ（ラボ `CloseAimOf` −0.30 m）。ラボのドリルの的の置き方で、本体の間合いは型の動きの物打ちの届き（`StrikeDrill.ReachOf`）で決まる。
+
+**測り**（`FlowFormsMeasureProbe.MeasureWeaponLegacyVersusFlow`、`FLOW_WEAPON=Longsword FLOW_SET=flow FLOW_SUFFIX=_v3`、`docs/arena/labweapons/longsword_flow_v3.tsv`。本体の体・構えて立つ青・種 1。前の 16 型の行は `_v2` と同じ値。列に目標の当たりの刃の向き `targetEdgeMin`・裏の刃が先の当たりの数 `targetBackEdge` を足した）
+
+| 型 | 物打ちの届き m | 目標の刃と体の箱の最小 m | 実際の切先 最高 m/s | 武器の運動量 kg·m/s | 斬ったセル | 自分の剣で自分を削ったセル | 目標の刃の向き |
+|---|---|---|---|---|---|---|---|
+| flow-oberhau | 1.215 | 0.261 | 21.1 | 13.2 | 432 | 0 | 表 +1.00 |
+| flow-zornhau | 1.022 | 0.242 | 26.0 | 15.7 | 429 | 72 | 表 +1.00 |
+| flow-scheitelhau | 1.252 | 0.263 | 30.7 | 11.4 | 212 | 0 | 表 +1.00 |
+| flow-zwerchhau | 1.191 | 0.243 | 19.1 | 13.1 | 231 | 0 | **裏** −0.99 |
+| flow-zwerchhau-left | 1.151 | 0.268 | 21.3 | 12.8 | 113 | 0 | 表 +1.00 |
+| flow-unterhau | 1.151 | 0.239 | 20.7 | 14.8 | 2545 | 11 | 表 +1.00 |
+| flow-stich | 1.227 | 0.644 | 12.4 | 8.4 | 16 | 17 | （突き） |
+| flow-stich-low | 1.164 | 0.429 | 27.8 | 7.2 | 162 | 0 | （突き） |
+| flow-krumphau | 1.055 | 0.229 | 17.8 | 11.2 | 56 | 8 | **裏** −0.99 |
+| flow-schielhau | 1.199 | 0.244 | 15.9 | 11.0 | 283 | 13 | **裏** −1.00 |
+
+- 10 型とも物打ちの届きが `MinReach` 0.93 m 以上（1.02〜1.25 m）で、試合の技の集まりに入る。目標の刃は体の箱の外（最小 0.23 m）。
+- ドリルの自傷（自分の剣で自分の体）: 10 型の合計 121（怒りの打ち 72 が最大）。前の 16 型は 583（逆袈裟 224・逆胴 117・胴 → 逆胴 93・袈裟 → 逆袈裟 → 面 85）。
+- つないだ型の 2 本目は裏の刃が先（両刃の `Build` は符号を揃える。ラボの記録と同じ）: 袈裟 → 逆袈裟・面 → 胴・胴 → 逆胴・面 → 胴 → 突き・袈裟 → 逆袈裟 → 面・突き → 逆袈裟。
+
+**狙いの命中割合**: `... aimlab --forms yes --quick yes --only <10 型> --library-out media_tmp/labchars/aimlab_v3_library.json --tuning-out media_tmp/labchars/aim_tuning_v3.json --out docs/arena/labweapons/aimlab_flow_v3.md`（0.7 分）の `Skill` を `SwordFormSkills.json` へ `Longsword/flow-…` で足した（137 → 147 項目。前の項目は変えない）。部位の命中割合: 頭頂打ち 頭 100%・突き 頭 80%・横の打ち（右）腿 100%・睨み打ち 腿 80%・下からの打ち 腿 20% だけ。
+
+**試合の中の打ち**（`maailab --chars <konrad の案>,jin,edgar --focus <konrad の案> --bouts 3 --seconds 40 --seed 4`、コンラッドの 6 試合。新しい 10 型を重み 0 にした案 = 前の 16 型だけ。`media_tmp/labchars/maai_konrad_*.csv`）
+
+| | 前の 16 型だけ | 26 型（教科書のまま） |
+|---|---|---|
+| 剣の打ち / 当たった | 23 / 20（87%） | 27 / 19（70%） |
+| ダメージ | 396 | 314 |
+| 自分の剣で自分を削ったセル | 125 | 35 |
+| 新しい型の打ち（当たり） | — | 睨み打ち 4（4）・突き 4（4）・怒りの打ち 3（0）・曲がった打ち 2（0）・下からの打ち 2（1）・横の打ち（左）1（0）・頭頂打ち 1（1） |
+
+- 新しい型が技の 6 割を占め、自傷は 125 → 35 セルに減ったが、当たりの割合・ダメージは下がった（6 試合なので荒い）。怒りの打ち・曲がった打ち・横の打ち（左）は試合で 1 回も当たっていない（届き 1.02〜1.15 m で出し、相手が動く）。どの型を使うかは教育（キャラの体・武器・相手）で選ぶ（第 7 段）。
