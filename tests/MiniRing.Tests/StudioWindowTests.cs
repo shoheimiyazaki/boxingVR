@@ -37,6 +37,28 @@ public sealed class StudioWindowTests
     }
 
     [TestMethod]
+    public void MassPanelNamesIdentifySidesAndEveryLegPair()
+    {
+        var red = CharacterRoster.All[0];
+        var build = BodyBuild.ForPlan(MiniRing.Body.BodyPlan.Quadruped) with { ExtraLegPairs = 2 };
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red with { Build = build }, CharacterRoster.All[1], 1));
+        var source = new StageSource(game, "試験", () => true);
+        var text = source.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 1500));
+        var labels = game.Player.PartLabels();
+        Assert.AreEqual("左上腕", labels[game.Player.Parts.RightUpperArm]);
+        Assert.AreEqual("右上腕", labels[game.Player.Parts.LeftUpperArm]);
+        Assert.AreEqual("前左腿", labels[game.Player.Parts.RightThigh]);
+        Assert.AreEqual("前右腿", labels[game.Player.Parts.LeftThigh]);
+        Assert.AreEqual("後左腿", labels[game.Player.RearLegBodies(0).Thigh]);
+        if (game.Player.Parts.Abdomen is int abdomen) { Assert.AreEqual("腹", labels[abdomen]); }
+        Assert.AreEqual(game.Player.AllParts.Count, labels.Count);
+        Assert.AreEqual(labels.Count, labels.Values.Distinct().Count());
+        foreach (var label in new[] { "左上腕", "右上腕", "前左腿", "前右腿", "後左腿", "後右腿", "中1左腿", "中1右腿", "中2左腿", "中2右腿" })
+        {
+            Assert.IsTrue(text.Any(line => line.Text.Contains(label, StringComparison.Ordinal)), label);
+        }
+    }
+    [TestMethod]
     public void MassPanelPagesKeepPartsWithinTheWindow()
     {
         var red = CharacterRoster.All[0];

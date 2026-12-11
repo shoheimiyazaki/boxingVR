@@ -50,6 +50,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         if (massPanel?.Invoke() == true)
         {
             var parts = fighter.AllParts;
+            var labels = fighter.PartLabels();
             var rows = Math.Max(1, (int)((screenSizePixels.Y - 95f) / 23f));
             var pageSize = rows * 2;
             var pages = Math.Max(1, (parts.Count + pageSize - 1) / pageSize);
@@ -58,13 +59,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
             for (var i = 0; i < Math.Min(pageSize, parts.Count - page * pageSize); i++)
             {
                 var id = parts[page * pageSize + i];
-                var kind = fighter.Voxels?.Parts.FirstOrDefault(p => p.Body.BodyId == id)?.Kind;
-                var label = kind switch
-                {
-                    BodyPartKind.Head => "頭", BodyPartKind.Chest => "胸", BodyPartKind.Abdomen => "腹", BodyPartKind.Pelvis => "腰",
-                    BodyPartKind.UpperArm => "上腕", BodyPartKind.Forearm => "前腕", BodyPartKind.Thigh => "腿", BodyPartKind.Shin => "脛",
-                    BodyPartKind.Foot => "足", BodyPartKind.Toe => "つま先", BodyPartKind.Coxa => "基節", _ => "部位",
-                };
+                var label = labels.GetValueOrDefault(id, "部位");
                 list.Add(new ScreenTextDraw($"{label} #{id} {fighter.PartMass(id):0.00} kg", new Vector2(x + 12f + (i / rows * 165f), 65f + (i % rows * 23f)), 14f, white));
             }
             return list;
