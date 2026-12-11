@@ -96,16 +96,24 @@ var cameraPlaced = false;
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
-    "マウス左ドラッグ: 回る / ホイール: 寄る / 1: 正面 2: 横 3: 上 / C: 体質 / M: 質量 / N: 次頁 / Escape: 終了。",
+    "左ドラッグ: 回る / 1-3: カメラ / C: 体質 / M: 詳細 / T: CT / Tab: 方向 / [ ]・右ドラッグ: 断面 / Escape: 終了。",
     camera, "vgv-studio", OrbitButton: MouseButton.Left);
 try
 {
-    GameHost.Run(profiler, options, studio, (input, _, _) =>
+    GameHost.Run(profiler, options, studio, (input, _, size) =>
     {
         Watch();
         if (input.WasKeyPressed(Key.C)) { studio.NextCondition(); }
         if (input.WasKeyPressed(Key.M)) { studio.ToggleMassPanel(); }
         if (input.WasKeyPressed(Key.N)) { studio.NextMassPage(); }
+        if (input.WasKeyPressed(Key.T)) { studio.ToggleCt(); }
+        if (studio.CtVisible)
+        {
+            if (input.WasKeyPressed(Key.Tab)) { studio.NextCtAxis(); }
+            if (input.WasKeyPressed(Key.LeftBracket)) { studio.MoveCt(-1); }
+            if (input.WasKeyPressed(Key.RightBracket)) { studio.MoveCt(1); }
+            if (input.IsMouseButtonDown(MouseButton.Right)) { studio.DragCt(input.MousePosition, size); }
+        }
         string? requested = null;
         lock (cameraGate) { (requested, pendingCamera) = (pendingCamera, null); }
         foreach (var (key, preset) in keys)

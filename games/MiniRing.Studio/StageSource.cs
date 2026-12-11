@@ -13,7 +13,8 @@ namespace MiniRing.Studio;
 /// 入力は読まない（構えて立つ <see cref="FighterCommand"/> は StepStage が出す）。S4 でダミーなどの入力元に置き換える。
 /// </summary>
 internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
-    string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null) : IGame<BoxingInput>
+    string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null,
+    CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null) : IGame<BoxingInput>
 {
     public BoxingGame Game { get; } = game;
 
@@ -42,6 +43,10 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
         var list = new List<ScreenTextDraw>();
+        if (ct is not null && ctState?.Invoke() is { Visible: true } state)
+        {
+            list.AddRange(CtView.Text(ct, state.Axis, state.Index, screenSizePixels));
+        }
         var fighter = Game.Player;
         var x = screenSizePixels.X - 345f;
         var white = new Vector4(0.94f, 0.96f, 1f, 1f);
@@ -66,7 +71,8 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         }
         if (!showDetail)
         {
-            return FighterCard.Build(CardOf(), screenSizePixels).Texts.ToList();
+            list.AddRange(FighterCard.Build(CardOf(), screenSizePixels).Texts);
+            return list;
         }
         Line($"体の測定   体質: {conditionName}（C で変更）", 35f, white);
         Line($"身長 {BodySizing.PhysicalHeightMeters(fighter.Tuning.Build):0.00} m   体重 {fighter.TotalMass:0.0} kg", 61f, white);
@@ -104,10 +110,12 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
-        if (!showDetail) { return FighterCard.Build(CardOf(), screenSizePixels).Shapes; }
+        var ctShapes = ct is not null && ctState?.Invoke() is { Visible: true } state
+            ? CtView.Shapes(ct, state.Axis, state.Index, screenSizePixels) : [];
+        if (!showDetail) { return FighterCard.Build(CardOf(), screenSizePixels).Shapes.Concat(ctShapes).ToArray(); }
         if (massPanel?.Invoke() == true)
         {
-            return [new(new Vector2(screenSizePixels.X - 172.5f, screenSizePixels.Y * 0.5f), new Vector2(345f, screenSizePixels.Y), new Vector4(0.02f, 0.04f, 0.08f, 0.85f))];
+            return ctShapes.Append(new UiShapeDraw(new Vector2(screenSizePixels.X - 172.5f, screenSizePixels.Y * 0.5f), new Vector2(345f, screenSizePixels.Y), new Vector4(0.02f, 0.04f, 0.08f, 0.85f))).ToArray();
         }
         var shapes = new List<UiShapeDraw>
         {
@@ -117,6 +125,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         {
             shapes.Add(new UiShapeDraw(new Vector2(screenSizePixels.X - 172.5f, y), new Vector2(325f, 21f), new Vector4(0.12f, 0.19f, 0.27f, 0.8f)));
         }
+        shapes.AddRange(ctShapes);
         return shapes;
     }
 

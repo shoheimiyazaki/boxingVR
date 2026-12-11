@@ -38,6 +38,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private int _conditionIndex;
     private int _massPanel;
     private int _massPage;
+    private bool _ctVisible;
+    private CtAxis _ctAxis;
+    private int _ctIndex = CtSection.SliceCount / 2;
 
     public StudioGame(string root, ActivityLog log, string? initialId)
     {
@@ -87,6 +90,15 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void ToggleMassPanel() => Interlocked.Exchange(ref _massPanel, (Volatile.Read(ref _massPanel) + 1) % 3);
 
     public void NextMassPage() => Interlocked.Increment(ref _massPage);
+
+    public bool CtVisible => _ctVisible;
+    public void ToggleCt() => _ctVisible = !_ctVisible;
+    public void NextCtAxis() => _ctAxis = (CtAxis)(((int)_ctAxis + 1) % 3);
+    public void MoveCt(int delta) => _ctIndex = Math.Clamp(_ctIndex + delta, 0, CtSection.SliceCount - 1);
+    public void DragCt(Vector2 position, Vector2 screen)
+    {
+        if (_ctVisible && CtView.Contains(position, screen)) { _ctIndex = CtSection.DragIndex(position.Y, CtView.Top, CtView.Height(screen)); }
+    }
 
     public void ReportError(string message)
     {
@@ -163,7 +175,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var game = new BoxingGame(seed: 1, corners: corners);
         try
         {
-            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0), () => 1f);
+            var ct = CtSection.Capture(game.Player);
+            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex)), () => 1f);
             return new Loaded(fighter, game, presentation, game.Player.PelvisPosition);
         }
         catch
