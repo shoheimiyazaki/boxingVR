@@ -27,13 +27,12 @@ public sealed class RosterSizeProbe
         }
 
         var dir = Path.Combine(root.FullName, "games", "MiniRing", "Characters", "roster");
-        foreach (var file in Directory.GetFiles(dir, "*.json").Order(StringComparer.Ordinal))
+        foreach (var id in Characters.FighterPackage.Ids(dir))
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(file));
+            using var doc = JsonDocument.Parse(File.ReadAllText(Characters.FighterPackage.ManifestPath(dir, id)));
             var b = doc.RootElement.GetProperty("body").GetProperty("build");
             float F(string name) => b.TryGetProperty(name, out var v) ? v.GetSingle() : 1f;
             var build = new BodyBuild(F("height"), F("arms"), F("legs"), F("muscle"), b.TryGetProperty("fourLegged", out var q) && q.GetBoolean());
-            var id = Path.GetFileNameWithoutExtension(file);
             if (IvfTargets.TryGetValue(id, out var target))
             {
                 build = Characters.BodySizing.WithWeight(build, target);
@@ -42,7 +41,7 @@ public sealed class RosterSizeProbe
 
             var h = Characters.CharacterProfile.HeightOf(build);
             var w = Characters.CharacterProfile.WeightOf(build);
-            Console.WriteLine($"ROSTER {Path.GetFileNameWithoutExtension(file)} {h} {w} {Characters.BodySizing.PhysicalMassKg(build):0.00} BMI {w / (h * h / 1e4f):0.0}");
+            Console.WriteLine($"ROSTER {id} {h} {w} {Characters.BodySizing.PhysicalMassKg(build):0.00} BMI {w / (h * h / 1e4f):0.0}");
         }
     }
 }

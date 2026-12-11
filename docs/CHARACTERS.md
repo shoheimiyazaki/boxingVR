@@ -142,20 +142,22 @@
 
 ## 5. 名簿（16 人）とメニュー（2026-11-16）
 
-試合に出られるキャラクターは、組み込みの名簿 `games/MiniRing/Characters/roster/<id>.json`（**1 人 1 ファイル**。読み込みと検証は `CharacterRoster`、型は `FighterCharacter`）で決める。国の旗の表だけは共通の `games/MiniRing/Characters/countries.json`。国籍・武器・肌の色・身長と体格・名前を **1 か所に合わせる**。スタイル JSON（`champion.json` など）には触らない（ボットの性格は `textbook` でスタイルの名前を指すだけ。教科書からの差分は `education`）。
+試合に出られるキャラクターは、組み込みの名簿 `games/MiniRing/Characters/roster/<id>/fighter.json`（**1 人 1 フォルダのパッケージ**、2026-12-11 の段 P0 から。下の「パッケージ」。読み込みと検証は `CharacterRoster`・`FighterPackage`、型は `FighterCharacter`）で決める。国の旗の表だけは共通の `games/MiniRing/Characters/countries.json`。国籍・武器・肌の色・身長と体格・名前を **1 か所に合わせる**。スタイル JSON（`champion.json` など）には触らない（ボットの性格は `textbook` でスタイルの名前を指すだけ。教科書からの差分は `education`）。
 
 ### ファイルの形（E0、2026-11-16）
 ファイルは **体 ＋ 教科書 ＋ 教育 ＋ 育ちの記録**（CLAUDE.md §1.8、計画は `docs/plans/CHARACTER_EDUCATION_PLAN.md`）。
 
 ```jsonc
 {
-  "id": "marcus",                         // ファイル名と同じ（marcus.json）。小文字・数字・-・_
+  "format": 1,                            // パッケージの形式の版（目録には必須。1 つのファイルのキャラは省略可）
+  "id": "marcus",                         // フォルダ名と同じ（marcus/fighter.json）。1 つのファイルならファイル名と同じ（marcus.json）。小文字・数字・-・_
   "order": 8,                             // 選択画面の並び（小さい順、同じなら id）
   "name": "マーカス・\"ザ・ハンマー\"・ブルックス", "reading": "...", "hudName": "ザ・ハンマー",
   "origin": "アメリカ", "country": "usa", "tagline": "ヘビー級の王者",
   "look": { "skin": [0.3, 0.19, 0.12], "hair": [...], "hairstyle": "Bald", "eyes": [...], "brows": true, "beard": false,
             "parts": { "jaw": 1.12, "jawWidth": 1.1, "cheekbones": 1.1 } },
   "body": { "build": { "height": 1.12, "arms": 1.1, "legs": 1.0, "muscle": 1.15 }, "wear": "glove", "weapon": null },
+  "mind": { "controller": "boxer" },      // 任意: 入力元（boxer|swordsman|club|claw|jujutsu）。無ければ体と教科書から自動（下の「パッケージ」）
   "textbook": "champion",                 // BotCatalog のスタイルの名前（全キャラ共通の基本）
   "education": {                          // 教科書からの差分だけ（名簿の 17 人は今 style.GamePlan だけ: 下の「戦略の層」）
     "style": { "Aggression": 0.8, "Aim": { "Chin": 2 } },   // 書いた鍵だけ教科書を上書き（BotStyle.ToJson と同じ書き方。列挙体は数）
@@ -172,7 +174,26 @@
 - **解決したスタイルを全部に通す**（名前で `BotCatalog` を引き直さない）: 青の CPU（`BotCatalog.Corners(解決済み)` → `CpuStyleJson`）、観戦の赤（`RedBotStyle`）、人が操る赤・2P の青の意図の解釈（`BoxingCorners.PlayerStyle`・`CpuStyle` → `DesktopFighterControl`）、レフェリーなしの倒れた相手への攻め（`GroundStyle`）、Arena の `--red-char` / `rosterleague`（`--set` はその上にさらに重ねる）。
 - **記録**: 見出しに解決済みのスタイルの全体が入る（青 = `CpuStyleJson`、ボットの赤 = `RedBotStyleJson`、人が操る赤 = `PlayerStyleJson`）。再生は名簿のファイルを引かないので、後でファイルの教育が変わっても同じ試合。リプレイ形式は版 9（バイナリの並びは版 7 と同じ。古い記録は `PlayerStyleJson` が無く、今までの決め方）。握る武器のボットの値（解決済みの `WeaponStyle` の JSON）は見出しの `PlayerWeaponStyleJson`・`CpuWeaponStyleJson`（版 9。無い記録は null = その武器の組み込みの教科書）。
 - **武器のボットの教科書と教育**（`education.weaponBot`、2026-11-16）: 刀・ロングソード・こんぼうのボットの判断の値は `WeaponStyle`（`Bots/WeaponStyle.cs`）に全部まとまっていて、JSON に読み書きできる（`Validated()` が範囲を検査し、知らない鍵・範囲外は止める）。武器ごとの教科書は組み込みの `Bots/weapons/katana.json`・`longsword.json`・`club.json`（`WeaponCatalog.Textbook`）。値: 剣士の守り `Defense`（`SwordDefense`）・間合いの取り合い `HitAndAway`（null = 遠間で構えて 1 つずつ詰める）・狙い `Aim`/`AutoAim`・自分の体を避ける通り道 `Clearance`・技の時計 `Pacing`・`Rest`・`MinReach`・折れた武器を捨てる長さ `KeepReach`・型の目標の経路を VR の稽古の振りに差し替える `VrForms`（型の名前 → 組み込みの振りの名前 `Motion/VrForms/*.vrmotion`、`VrMotionForms`。技の経路だけで体の強さは変えない。docs/VR_MOTION.md）、こんぼうの `ClubRange`・`ClubRest`・`ClubStandOff`・`ClubExact`。使わない側の値は無視される（剣士はこんぼうの値を読まない）。`education.weaponBot` は書いた鍵だけが教科書を上書きする（`WeaponEducation.Resolve`、重ね方は `style` と同じ。最上位の鍵が教科書に無い・`Name` を書いた・値が範囲外・武器を握らない（拳・鉄の剣）キャラが空でない値を書いた、は読み込みで止める）。解決した値は `FighterCharacter.WeaponStyle` → `BoxingCorners.PlayerWeaponStyle`/`CpuWeaponStyle` → 武器のボット（`FormSwordsman.Bot(.., style)`・`ClubBot.FromStyle`）と記録の見出しへ。教育が空なら教科書そのもの（今までの試合とビット単位で同じ: `CharacterSamenessTests` の `w-*` の組）。**相手ごとの層（`vs`）は無い**（武器の値は相手を読んで変えるものではなく、教育全体で 1 組）。
-- プレイヤーが作ったキャラ・新人: `CharacterRoster.LoadFile(path)` / `LoadDirectory(dir)`（アプリのデータの場所から読む入口。`vs` の相手は組み込みの id を認め、組み込みと同じ id は断る）。E5・E6 が使う。
+- プレイヤーが作ったキャラ・新人: `CharacterRoster.LoadFile(path)` / `LoadDirectory(dir)`（アプリのデータの場所から読む入口。`vs` の相手は組み込みの id を認め、組み込みと同じ id は断る）。E5・E6 が使う。パスはパッケージのフォルダ・その `fighter.json`・1 つのファイルの `<id>.json` のどれでもよく、`LoadDirectory` は両方を読む。
+
+### パッケージ（段 P0、2026-12-11、`Characters/FighterPackage.cs`）
+1 人 = 1 フォルダ（`docs/plans/FIGHTER_PACKAGE_DESIGN.md`）。今の中身は目録 `fighter.json` だけ（欄は上のファイルの形と同じ ＋ `format`・`mind`）。
+
+```
+roster/<id>/
+  fighter.json   目録（必須。"format": 1）
+  body/          予約: 段 P3（体のボクセルと部位の表）
+  moves/         予約: 段 P1（技の経路 *.move.json）
+  mind/          予約: 段 P2（判断の表 mind.json）・段 P4（Luau のスクリプト *.luau）
+  card/          自動で作る絵（読み込み・ハッシュの外。組み込まない）
+```
+
+- **厳しく読む**: 予約のフォルダに物があれば、どの段で使えるかを書いて止める。`mind/*.luau` と目録の `mind.scripts` は「scripts not supported yet（Luau は段 P4）」で止める。`extends`（テンプレートからの差分）は段 P1 以降で、書けば止める。知らないファイル・知らない欄も止める。目録の `format` が無い・1 でない・フォルダ名と `id` が違う、も止める。1 つのファイルのキャラ（`<id>.json`、新人・キャラメイクの保存）は目録だけのパッケージとして読み、`format` は省略してよい（書くなら 1）。
+- **中身のハッシュ**（`FighterPackage.Hash`、`FighterCharacter.PackageHash`）: card/ を除く全部のファイルを相対パスの順に「パス・長さ・中身」で並べた SHA-256（`sha256:` + 16 進 64 桁）。文字のファイルは BOM を外し改行を LF にそろえてから数える（チェックアウトの改行の違いで変わらない）。
+- **入力元**（`mind.controller`、`FighterController`）: 書かなければ今までの自動の選び方（`FighterPackage.AutomaticController`: 型で動く武器 → `swordsman`、こんぼう → `club`、四足 → `claw`、教科書に組み技の教科書 → `jujutsu`、ほか → `boxer`）。書くなら自動と同じか、組み技の教科書を持つ人が `boxer`（解決したスタイルの `Grapple` を外し、拳のボットだけで戦う）だけを受け付ける。ほかの差し替え（武器を握ったまま拳のボット・人の体で爪のボットなど）は、席ごとに入力元を差し替える口（段 P2）まで止める。名簿の全員は今は書いていない（試合は今までと同じ）。
+- **記録**: 名簿のキャラから組んだ試合（`VideoMaker.WithCharacters`・`RoyaleCorners.From(キャラ)`・`MatchSelection`・VR の `--player-char`）は、`BoxingCorners.Packages` に席ごとの印（席・id・ハッシュ）を持ち、リプレイの見出し（版 16）に入る。再生は今までどおり解決済みの値で回るので、パッケージが後で変わっても同じ試合。印はどの版のパッケージで撮ったかを見分けるため（`FighterPackageRef.Compare` が「同じ・変わった・名簿にいない」を 1 行で言う）。
+- **移し方**: 2026-12-11 に `py -3 tools/fighter-package/migrate_roster.py` で 29 人を `roster/<id>.json` → `roster/<id>/fighter.json` へ移した（先頭に `"format": 1` を足しただけ。書き出し・解決したスタイルが前と同じことを確かめた）。新しく名簿へ足す人は `<id>/fighter.json` で置く（キャラメイクの「名簿へ保存」・`circuit register` はこの形で書く）。
+- **確かめる道具**: `fighter check <id | フォルダ | <id>.json> [--vs <id>] [--seconds 10] [--seed 1]`（docs/TOOLS.md）。
 
 ### 所属（`org`、2026-11-18）
 
@@ -204,7 +225,7 @@
 | tsuyoshi | 新垣 剛 | 日本（沖縄） | トンファー（両手） | tonfa | 1.0 / 1.03 / 1.0 / 1.0 |
 | edgar | エドガー・ソーンヒル | イギリス | 剣と盾（右手の鉄の剣・左手の盾） | boxer | 1.05 / 1.0 / 1.0 / 1.15 |
 
-肌・髪・瞳・髪型・眉・ひげ・一言は各人のファイル（`roster/<id>.json`）。国旗は色の帯に丸と四角を重ねた簡略の図（`countries` 表の `flag`）で、メニューが図形で描く。
+肌・髪・瞳・髪型・眉・ひげ・一言は各人のファイル（`roster/<id>/fighter.json`）。国旗は色の帯に丸と四角を重ねた簡略の図（`countries` 表の `flag`）で、メニューが図形で描く。
 
 ### 検証（壊れていれば止まる）
 体格は 0.6〜1.5、色は 0〜1 の有限値、顔の部位は `FaceParts.Validate` の幅、教科書（`textbook`）は `BotCatalog.Styles` にあること、国・武器・はめる物の名前、id は小文字・数字・`-`・`_` でファイル名と同じ・重複なし、`order` があること、知らない項目はエラー。教育は読み込みのときに全部試しに解決する: 最上位の鍵が教科書の JSON に無い（綴りの誤り）・入れ子の知らない鍵・`Name`/`RingName`/`Build`/`Face` を書いた・知らないコンビネーション名・`vs` の相手が名簿に無い・`weaponBot` の鍵の綴り・値の範囲・武器を握らないのに書いた、はどれも止める（入れ子の鍵は読み直しの厳密な検査で、辞書（`ComboWeights` など）の新しい鍵は各自の検証で見る）。例外のメッセージにどの人（ファイル）のどの欄かを書く（`InvalidDataException`）。
@@ -256,7 +277,7 @@
 
 ## 11. プロフィール（2026-11-16、`Characters/CharacterProfile.cs`）
 
-各キャラクターのファイル（`roster/<id>.json`）の `profile` に、作中の経歴と人柄を持たせる。キャラクターの軸（名前・国・肩書き・教科書・体格・武器・顔と矛盾しない人物像）を作り、テレビ中継の実況・解説が参照する（`events.json` の `redDossier`・`blueDossier`、台本の資料 `bN.digest.md`、冒頭の「選手の比較の表」）。全員架空。
+各キャラクターのファイル（`roster/<id>/fighter.json`）の `profile` に、作中の経歴と人柄を持たせる。キャラクターの軸（名前・国・肩書き・教科書・体格・武器・顔と矛盾しない人物像）を作り、テレビ中継の実況・解説が参照する（`events.json` の `redDossier`・`blueDossier`、台本の資料 `bN.digest.md`、冒頭の「選手の比較の表」）。全員架空。
 
 - 項目: 年齢・身長 [cm]・体重 [kg]・出身・拠点・構え・リングネームの由来・戦績（勝・敗・分・K.O.）・経歴（年ごと）・トレーナー・戦い方・強み・弱み・人柄・趣味・家族・エピソード・口癖・中継の小ネタ。
 - **身長と体重は物理の体から**（§1.7、2026-11-24 から）: 身長 = 物理の体の立った高さ（足の裏から頭の上。部位の箱を生成の並びで積み、つなぎ目の重なりを引く: `BodySizing.PhysicalHeightMeters`）、体重 = 物理の体の質量（ボクセルの実測: 部位の格子の材質ごとのセルの数 × 実物の密度 × セルの体積。試合の体の `Fighter.TotalMass`: `BodySizing.PhysicalMassKg`、2026-11-27 から）。どちらも四捨五入。読み込みで一致を確かめ、合わなければ例外（見た目・物理と紙の上の数字を食い違わせない）。基準体格は 175 cm・75 kg（2026-11-27 から。それまでは 145 cm・68 kg の体積の比の質量。名簿の体格の比はそのままで、紙の数字を実測へ直した: docs/plans/BASE_BODY_PLAN.md §8）。それまでの紙の式（175 cm × 身長の比・72 kg × 身長の比² × 太さ）は物理の体と基準で 29 cm・4 kg、マーカスで 32 cm・21 kg ずれていたので、名簿 18 人の数字を物理の値へ直した（体格の比は変えていない: 試合は同じ）。
@@ -275,7 +296,7 @@ dotnet run --project games/MiniRing.Arena -c Release -- maker [--port 5180] [--s
 
 - **画面を Web にした理由**: 名前の入力・写真のファイルの選択・目印の点のドラッグ・スライダーはブラウザがそのまま持っている（ゲームの UI は図形だけで文字の入力が無い）。絵はゲームの物で、試合の頭（`FaceSheet.HeadViews`: 頭の格子 ＋ 顔の層）と全身（`CharacterPortraits`: 試合の体と同じ格子）を CPU で写す（描き起こさない。1 回 1〜2 秒）。
 - **保存する物は名簿のファイルそのもの**（新しい形式は作らない）。下書き（`CharacterDraft`）→ `FighterCharacter` → `CharacterFile.Write` → **名簿の読み込み（`CharacterRoster.FromFiles`）を通してから**保存する（壊れたファイルは保存しない。どの欄かを画面に出す）。教育は空（教科書そのもの）、育ちの記録は空、順番は名簿の最後の次。
-  - 「名簿（roster/）へ追加」: `games/MiniRing/Characters/roster/<id>.json`。ビルドし直すとメニュー・`rosterleague`・`video --red-char <id>` に出る（名簿の人数を数えるテスト `CharacterFileTests` などは人数を直す）。
+  - 「名簿（roster/）へ追加」: `games/MiniRing/Characters/roster/<id>/fighter.json`。ビルドし直すとメニュー・`rosterleague`・`video --red-char <id>` に出る（名簿の人数を数えるテスト `CharacterFileTests` などは人数を直す）。
   - 「キャラの場所へ保存」: `%LOCALAPPDATA%/MiniRing/characters/<id>.json`（`--save-dir` で変える）。組み込みと同じ id は断る。`video --red-char <ファイル.json>` にそのまま渡せる（`CharacterRoster.LoadFile`）。
   - 「ダウンロード」: 同じ中身をブラウザから保存。「ファイルから」で読み戻せる。名簿のキャラを読み込んで直すこともできる: 教育・育ちの記録・順番はそのまま運び、身長・体重を変えなければ体格の比もそのまま（`CharacterMakerTests`）。`look` は `face` から作り直す（髪型・眉・ひげ・色を顔の層に合わせる。試合の見た目は `face` が決めるので変わらない）。
 

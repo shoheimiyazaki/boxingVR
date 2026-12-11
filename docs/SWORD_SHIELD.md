@@ -1,6 +1,6 @@
 # 片手剣と盾（2026-11-16）
 
-盾 `HandWear.Shield`（`WeaponKind.Shield`、空いた手にはめる）、右手の片手剣 `WeaponKind.IronSword`（形・材料は今のまま）、その型 `Motion/SwordShieldForms.cs`、教科書 `Bots/weapons/swordshield.json`、キャラクター 1 人 `Characters/roster/edgar.json`（エドガー・ソーンヒル、イギリス、身長 1.05・腕 1.0・脚 1.0・筋肉 1.15、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の最後の 1 つ。`LogicVersion` 36（判断を足した。既存の試合は変わらない: `CharacterSamenessTests`・`StepCostRegressionTests` が通る）、`PhysicsVersion` は 35 のまま（鉄の剣を握る名簿のキャラは今まで居らず、盾を足しても既存の試合の物理は変わらない）。
+盾 `HandWear.Shield`（`WeaponKind.Shield`、空いた手にはめる）、右手の片手剣 `WeaponKind.IronSword`（形・材料は今のまま）、その型 `Motion/SwordShieldForms.cs`、教科書 `Bots/weapons/swordshield.json`、キャラクター 1 人 `Characters/roster/edgar/fighter.json`（エドガー・ソーンヒル、イギリス、身長 1.05・腕 1.0・脚 1.0・筋肉 1.15、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の最後の 1 つ。`LogicVersion` 36（判断を足した。既存の試合は変わらない: `CharacterSamenessTests`・`StepCostRegressionTests` が通る）、`PhysicsVersion` は 35 のまま（鉄の剣を握る名簿のキャラは今まで居らず、盾を足しても既存の試合の物理は変わらない）。
 
 ## 盾の形と質量（`Weapon.ShieldAt`、拳の座標）
 

@@ -87,7 +87,7 @@ def main():
         print(f'{practice["Id"]}: not better on the held-out runs ({practice["Before"]:.2f} -> {practice["After"]:.2f}), skipped')
         return
     edu = practice["Education"]
-    roster = f'games/MiniRing/Characters/roster/{practice["Id"]}.json'
+    roster = f'games/MiniRing/Characters/roster/{practice["Id"]}/fighter.json'
     text = open(roster, encoding="utf-8", newline="").read()
     nl = "\r\n" if "\r\n" in text else "\n"
     if "Armed" not in edu:
