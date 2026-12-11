@@ -352,4 +352,4 @@ MCP の道具（`vgv-fighter mcp --studio auto|always|never`、既定 auto = `st
 
 MCP の `measure(id, kind)` は `kind` に `body`・`circulation`・`materials` を指定する。窓がなくても、ファイターを試合と同じ経路で生成し、生成直後の体を読む。項目名の `Meters`・`Kg`・`Watts`・`Joules`・`Bpm` は単位、`Fraction`・`Ratio` は無次元の割合。心拍数は見た目の換算である。例えば `{"id":"<id>","kind":"circulation"}` は JSON 封筒の `result.measurement` に `heartCapacityWatts`・`bloodOxygenFraction`・`regions` などを返す。
 
-窓の C キーは組み込みの体質を順に表示用の体に重ねる。ファイルは保存しない。CT と完成時の画像・配布検証は未完了。
+窓の C キーは組み込みの体質を順に表示用の体に重ねる。ファイルは保存しない。M キーで循環と部位ごとの剛体質量を切り替え、N キーで質量表を次ページに送る。剛体 ID は左右や多足の位置を直接示さない。CT と配布版の MCP 接続確認は未完了。

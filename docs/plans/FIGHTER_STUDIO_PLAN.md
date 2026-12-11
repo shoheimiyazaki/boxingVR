@@ -135,3 +135,5 @@
 - 2026-12-12 S1（枝 claude/studio-s1、Codex の利用制限の間は Claude が実装）: `games/MiniRing.Studio`（vgv-studio）に stand 場面・ファイルの見張り（200 ms）・変わった部位の枠の光り（1.5 秒）・活動の流れ・背丈の物差し・名前付きパイプのつなぎ（合言葉）。MCP に `studio_open`・`studio_status`・`show`・`narrate`・`capture` と、道具を呼ぶと自動で窓へ 1 行を足した。`fighter_edit` は体格編集で紹介の身長・体重を自動で合わせる。実機で new → studio_open → show → fighter_edit ×3（身長・腕・筋肉）→ 範囲外の値 → 壊れたファイルを撮り、体の変化・黄色い枠・赤いエラー（前の体のまま）を目で確認。残り: 窓の画素そのままの capture（今は画面外の描画で代用）・相手を出さない stand（今は組み込み 1 人が向かい合う）・配布の形（self-contained 2 つを同じフォルダ）の確かめ。
 
 - 2026-12-12 S2 作業途中（枝 claude/studio-s2）: 体の質量・寸法・筋断面比・材質数と循環を読み、窓なし MCP `measure` に公開。窓の測定表示と C キーの体質プレビューを追加。CT、目視、配布確認および速い段の全通過は未完了。詳細は `CODEX_REPORT_STUDIO_S2.md`。
+
+- 2026-12-12 S2 続き: 設計検査を修正し、剛体の質量表を追加。最前面の窓を撮影して循環と質量を目視。自己完結型の両実行ファイルを同じフォルダへ出し、SDK を PATH から外して起動を確認。CT、関節上限、配布版 MCP の接続などは未完了。詳細と検証範囲は `CODEX_REPORT_STUDIO_S2.md`。
