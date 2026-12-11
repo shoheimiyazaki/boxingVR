@@ -131,7 +131,7 @@
       "type": "object",
       "additionalProperties": false,
       "description": "紹介と実況の資料。heightCm・weightKg は体（body.build）から決まる値と一致しなければ断られる（check が正しい値を言う）。heightCm/weightKg must equal the values derived from body.build.",
-      "required": ["age", "heightCm", "weightKg", "birthplace", "hometown", "stance", "nicknameStory", "fightRecord", "career", "trainer", "fightingStyle", "strengths", "weaknesses", "personality", "hobbies", "family", "episodes", "quote", "commentaryNotes"],
+      "required": ["age", "heightCm", "weightKg", "birthplace", "hometown", "stance", "nicknameStory", "career", "trainer", "fightingStyle", "strengths", "weaknesses", "personality", "hobbies", "family", "episodes", "quote", "commentaryNotes"],
       "properties": {
         "age": { "type": "integer", "minimum": 16, "maximum": 70 },
         "heightCm": { "type": "integer", "minimum": 1 },

@@ -56,6 +56,7 @@ internal static class Kit
             code = command switch
             {
                 "new" => NewCommand.Run(parsed, report),
+                "check" => CheckCommand.Run(parsed, report),
                 "list" => ListCommand.Run(parsed, report),
                 "schema" => ListCommand.Schema(parsed, report),
                 "version" => ListCommand.Version(parsed, report),
