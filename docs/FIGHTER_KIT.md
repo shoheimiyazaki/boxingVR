@@ -227,7 +227,7 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
 - 出力（約 240 ファイル・106 MB。.NET の実行環境ごと）: `vgv-fighter.exe`・`AGENTS.md`（どの AI エージェントにも向けた短い説明。中身は `games/MiniRing.FighterKit/release/AGENTS.md`）・`schemas/fighter.schema.json`・ゲーム本体の DLL。
 - ゲームのインストールのフォルダに一緒に置く想定（ゲームの発行の手順はまだ無い。§9 の未決）。
 - 本体が参照する `Aigis.Player` が実行ファイルの計画なので、`-r` つきの発行で同じ名前の出力が 2 つ出ます。キットはそれを使わないので `ErrorOnDuplicatePublishOutputFiles=false`（csproj に理由）。
-- 確かめ方（2026-12-11、§10）: 発行したフォルダだけで、`dotnet` を PATH から外し、リポジトリの外の新しいユーザーのフォルダで new → check → bout → debug hitlog → pack → 別のフォルダへ import → check → train（3）→ 組み込みの id で new（2）。
+- 確かめ方（2026-12-11、§10）: 発行したフォルダだけで、`dotnet` を PATH から外し、リポジトリの外の新しいユーザーのフォルダで new → check → bout --replay → debug hitlog → pack → 別のフォルダへ import → check → 元のフォルダを消して replay（記録どおり）→ train（3）→ 組み込みの id で new（2）。
 
 ## 8. 開発用だけの物（リリースのキットに無い）
 
@@ -265,3 +265,5 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
   - 対戦場から本体へ移した物（重ねて書かない、§1.5）: 2 人のキャラの試合の組み立て（`Characters/CharacterBout.cs`。`VideoMaker.Corners`・`WithCharacters`・`RosterLeague.ContenderOf` はこれを呼ぶ）、判断の記録の書き出し（`Diagnostics/BotTraceReport.cs`）、打撃の年表の表と要約（`Diagnostics/HitLogReport.cs`）。`BotTraceReport.BotOf` は柔術のボットの中の拳のボットも見る（読むだけ。前は記録が空だった）。
   - 発行の確かめ: 上の §7 の手順で全部が期待どおりの終わりの番号（0・0・0・0・0・0・0・3・2）。2 つのユーザーのフォルダで同じパッケージの check のチェックサムが同じ（`8a359eda9d4a2a02`）。
   - テスト: `FighterKitTests`（16、速い）・`FighterKitSchemaTests`（7、速い）・`FighterKitBoutTests`（3、slow: check の合格・bout の決定性とリーグとの一致・debug の出力）。
+- 2026-12-11（続き）: ゲーム（デスクトップ）がユーザーのフォルダのファイターを読んで選びに出す（`Characters/UserFighters.cs`、読めない物は知らせの行）。`bout --replay`・`replay`（記録の版 17: 操作元のスタイルを記録だけが読む欄 `RedControlStyle`・`CpuControlStyle` に持つ。試合は変えない）。`CharacterBout.For` は相手をキャラそのもので引く（組み込み同士は今までと同じ試合: リーグとの一致のテストが通り、発行の確かめのチェックサムも前と同じ）。
+  - 発行の確かめ（2 回目）: `bout --replay` の後にユーザーのフォルダを消して `replay` → 600 歩・チェックサム 10 / 10 一致。テスト: `UserFightersTests`（3、速い）・`CharacterBoutReplayTests`（4、slow: 素手・組み技・武器の組）・`FighterKitBoutTests` に記録の往復（4 になった）。
