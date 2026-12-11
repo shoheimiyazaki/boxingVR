@@ -3,6 +3,13 @@ using MiniRing.Bots;
 
 namespace MiniRing.Training;
 
+/// <summary>練習で打つ物: サンドバッグか、トレーナーの持つミット。</summary>
+public enum DrillTarget
+{
+    Bag,
+    Mitts,
+}
+
 /// <summary>袋打ちの 1 区切り: この型（<see cref="Combo.All"/> の名前）だけを <paramref name="Seconds"/> 秒打つ。</summary>
 public sealed record BagRound(string Combo, float Seconds)
 {
@@ -47,8 +54,11 @@ public sealed class BagWorkControl : IFighterControl
     private readonly BoxerBot?[] _bots;
     private float _clock;
 
-    public BagWorkControl(BotStyle style, IReadOnlyList<BagRound> schedule, int seed)
+    private readonly DrillTarget _target;
+
+    public BagWorkControl(BotStyle style, IReadOnlyList<BagRound> schedule, int seed, DrillTarget target = DrillTarget.Bag)
     {
+        _target = target;
         ArgumentNullException.ThrowIfNull(style);
         ArgumentNullException.ThrowIfNull(schedule);
         if (schedule.Count == 0 || schedule.Any(r => r is null || !float.IsFinite(r.Seconds) || r.Seconds <= 0f))
@@ -123,24 +133,43 @@ public sealed class BagWorkControl : IFighterControl
     {
         _clock += dt;
         var index = RoundIndex;
-        var bot = _bots[index] ??= new BoxerBot(DrillStyle(_style, _schedule[index].Combo), unchecked(_seed + (index * 7919)));
-        return sense.Bag is { } bag ? bot.Read(AsTarget(sense, bag), dt) : bot.Read(sense, dt);
+        var bot = _bots[index] ??= new BoxerBot(DrillStyle(_style, _schedule[index].Combo, defend: _target == DrillTarget.Mitts), unchecked(_seed + (index * 7919)));
+        return _target switch
+        {
+            DrillTarget.Mitts => bot.Read(AsMitts(sense), dt),
+            _ => sense.Bag is { } bag ? bot.Read(AsTarget(sense, bag), dt) : bot.Read(sense, dt),
+        };
+    }
+
+    /// <summary>
+    /// ミットを「打つ相手」として見せる知覚: 相手の頭 = トレーナーの両拳（ミット）の真ん中。ほかはトレーナーの本当の体（拳の動き出しも見える: 返しを守る）。
+    /// ミットのそばの拳を「高い構え」と読む読み（<see cref="BotStyle.ReadGuard"/>）は <see cref="DrillStyle"/> で切る。
+    /// </summary>
+    public static FighterSense AsMitts(in FighterSense sense)
+    {
+        var left = sense.OpponentLeft.Position;
+        var right = sense.OpponentRight.Position;
+        return left == default || right == default ? sense : sense with { OpponentHead = (left + right) * 0.5f, OpponentTargets = null };
     }
 
     /// <summary>
     /// 袋打ちのスタイル: コンビネーションの重みをこの型だけにし、試合の相手がいて初めて意味のある判断（守る・打ち返す・組む・投げる・回り込む・打ち終えて下がる・弱った相手を詰める・戦略の層）を切る。
     /// 拳の技の値（<see cref="BotStyle.Punches"/>）・溜め・体を先に動かす時間・引き手・後ろ足の蹴り・構え・リズムは、その人の値のまま（練習で鍛えるのはここ）。
     /// </summary>
-    public static BotStyle DrillStyle(BotStyle style, string combo)
+    /// <param name="style">練習する人のスタイル。</param>
+    /// <param name="combo">この区切りの型（<see cref="Combo.All"/> の名前）。</param>
+    /// <param name="defend">ミット打ち: 返しの拳を守る判断（その人の守りの率・守りの表）を残す。打ち返し（カウンター）は切る（点はミットに入れた拳と、かわしたかで測る）。</param>
+    public static BotStyle DrillStyle(BotStyle style, string combo, bool defend = false)
     {
         ArgumentNullException.ThrowIfNull(style);
         _ = Combo.Named(combo);
         return (style with
         {
-            Name = $"{style.Name}-bag-{combo}",
+            Name = $"{style.Name}-{(defend ? "mitts" : "bag")}-{combo}",
             ComboWeights = new Dictionary<string, float> { [combo] = 1f },
             Attacks = true,
-            DefenseRate = 0f,
+            DefenseRate = defend ? style.DefenseRate : 0f,
+            ReadGuard = defend ? 0f : style.ReadGuard, // ミットのそばのトレーナーの拳を「高い構え」と読まない（袋には拳が無いので読みは働かない）
             CounterRate = 0f,
             ClinchRate = 0f,
             ThrowRate = 0f,

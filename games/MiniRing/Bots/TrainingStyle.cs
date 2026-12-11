@@ -31,6 +31,19 @@ public sealed record TrainingStyle
     /// </summary>
     public float Caution { get; init; } = 1f;
 
+    /// <summary>ミット打ちで、守り（返しの拳をかわす）を鍛える一歩の割合（0..1。残りは拳の値）。守りを好む人ほど大きい。</summary>
+    public float DefenseShare { get; init; } = 0.5f;
+
+    /// <summary>
+    /// 動かしたい守りの値の重み（<see cref="DefenseTraining.Values"/> の名前 → 重み）。書いていない値は 0。null か空なら全部に 1。
+    /// 例: 時間（Duration）・追う速さ（Rate）を好む人は間に合わせる方へ、頭の動き（HeadX・HeadY）を好む人は大きく外す方へ、効き目（VsStraight）は選び方を変える。
+    /// </summary>
+    public IReadOnlyDictionary<string, float>? DefenseValues { get; init; }
+
+    /// <summary>守りの値の重み。</summary>
+    public float DefenseValueWeight(string value)
+        => DefenseValues is { Count: > 0 } values ? values.GetValueOrDefault(value) : DefenseTraining.Values.Contains(value) ? 1f : 0f;
+
     /// <summary>既定の個性（どれも 1 の重み・一歩 8 %・頑固さ 1・慎重さ 1 標準誤差）。</summary>
     public static TrainingStyle Default { get; } = new();
 
@@ -59,6 +72,11 @@ public sealed record TrainingStyle
             throw new ArgumentException($"練習の個性の Values に知らない値 '{badValue}' があります（{string.Join(", ", PunchRanges.Tunable.Select(r => r.Name))}）。", nameof(Values));
         }
 
+        if (DefenseValues is not null && DefenseValues.Keys.FirstOrDefault(k => !DefenseTraining.Values.Contains(k)) is { } badDefense)
+        {
+            throw new ArgumentException($"練習の個性の DefenseValues に知らない値 '{badDefense}' があります（{string.Join(", ", DefenseTraining.Values)}）。", nameof(DefenseValues));
+        }
+
         static IReadOnlyDictionary<string, float>? Weights(IReadOnlyDictionary<string, float>? w)
             => w?.ToDictionary(p => p.Key, p => float.IsFinite(p.Value) ? MathF.Max(0f, p.Value) : 0f);
 
@@ -66,6 +84,8 @@ public sealed record TrainingStyle
         {
             Focus = Weights(Focus),
             Values = Weights(Values),
+            DefenseValues = Weights(DefenseValues),
+            DefenseShare = float.IsFinite(DefenseShare) ? Math.Clamp(DefenseShare, 0f, 1f) : Default.DefenseShare,
             Step = float.IsFinite(Step) ? Math.Clamp(Step, 0.01f, 0.3f) : Default.Step,
             Stubbornness = Math.Clamp(Stubbornness, 0, 5),
             Caution = float.IsFinite(Caution) ? Math.Clamp(Caution, 0f, 4f) : Default.Caution,

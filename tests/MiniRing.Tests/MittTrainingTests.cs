@@ -1,0 +1,128 @@
+using MiniRing.Bots;
+using MiniRing.Training;
+
+namespace MiniRing.Tests;
+
+/// <summary>守りの練習の一歩（<see cref="DefenseTrainer"/>、docs/plans/BOXER_TRAINING_PLAN.md T2）: 変えるのは守りの値だけ・範囲の内・個性に従う・決定的。物理を回さない。</summary>
+[TestClass]
+[TestCategory("L5")]
+public sealed class DefenseTrainerTests
+{
+    /// <summary>決まった点の関数（かわした割合の代わり）: どの守りも、動かす値が決まった「良い所」に近いほど高い。</summary>
+    private static double[] Score(BotStyle style, int seeds = 6)
+    {
+        var moves = DefenseBook.Techniques.Select(style.Defenses.Of).ToList();
+        var near = 10d - moves.Sum(m => Math.Abs(m.Duration - 0.45f) + Math.Abs(m.VsStraight - 1f) + Math.Abs(m.HeadY + 0.3f) + Math.Abs(m.Rate - 20f) + Math.Abs(m.HeadX) + Math.Abs(m.HeadZ));
+        return [.. Enumerable.Range(0, seeds).Select(i => near + (0.001d * i))];
+    }
+
+    private static List<DefenseTrial> Train(DefenseTrainer trainer, int steps)
+    {
+        var trials = new List<DefenseTrial>();
+        for (var i = 1; i <= steps; i++)
+        {
+            var p = trainer.Propose();
+            trials.Add(trainer.Decide(i, p, Score(trainer.Current), Score(trainer.Candidate(p))));
+        }
+
+        return trials;
+    }
+
+    [TestMethod]
+    public void DefenseTraining_ChangesOnlyDefenseValues_WithinTheirRanges()
+    {
+        var initial = BotCatalog.Style("champion");
+        var trainer = new DefenseTrainer(initial, seed: 4);
+        var trials = Train(trainer, 40);
+        Assert.IsTrue(trials.Any(t => t.Accepted));
+        var restored = trainer.Current with { Defenses = initial.Validated().Defenses };
+        Assert.AreEqual(initial.Validated().ToJson(), restored.ToJson(), "守りの値のほかが変わった");
+        foreach (var defense in DefenseBook.Techniques)
+        {
+            foreach (var name in DefenseTraining.Values)
+            {
+                var range = DefenseTraining.Range(name);
+                var value = DefenseTraining.Get(trainer.Current.Defenses.Of(defense), name);
+                Assert.IsTrue(value >= range.Min - 1e-6f && value <= range.Max + 1e-6f, $"{defense}.{name} = {value}");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void DefenseTraining_FollowsThePersonality_AndIsDeterministic()
+    {
+        var style = BotCatalog.Style("champion") with { Training = new TrainingStyle { DefenseValues = new Dictionary<string, float> { ["Duration"] = 1f } } };
+        Assert.IsTrue(Train(new DefenseTrainer(style, seed: 2), 25).All(t => t.Proposal.Value == "Duration"));
+        var a = Train(new DefenseTrainer(BotCatalog.Style("swarmer"), seed: 9), 20).Select(t => t.ToString()).ToList();
+        var b = Train(new DefenseTrainer(BotCatalog.Style("swarmer"), seed: 9), 20).Select(t => t.ToString()).ToList();
+        CollectionAssert.AreEqual(a, b);
+        Assert.ThrowsExactly<ArgumentException>(() => new TrainingStyle { DefenseValues = new Dictionary<string, float> { ["Reflex"] = 1f } }.Validated());
+    }
+
+    /// <summary>拳と守りを交互に鍛えるとき、片方の進みをもう片方へ入れても、自分の側の値は保つ（<see cref="DefenseTrainer.Rebase"/>・<see cref="PunchTrainer.Rebase"/>）。</summary>
+    [TestMethod]
+    public void Rebase_KeepsOwnSide()
+    {
+        var style = BotCatalog.Style("champion") with { Training = TrainingStyle.Default };
+        var defense = new DefenseTrainer(style, seed: 1);
+        _ = Train(defense, 40);
+        var punches = new PunchTrainer(style, seed: 1);
+        var moved = PunchMoveValues.With(style, Technique.Cross, "StepIn", 0.2f);
+        defense.Rebase(moved);
+        Assert.AreEqual(0.2f, defense.Current.Punches.MoveOf(Technique.Cross).StepIn, 1e-6f);
+        Assert.IsNotEmpty(defense.Changes(), "30 歩で守りの値が 1 つも変わらなかった");
+        punches.Rebase(defense.Current);
+        Assert.AreEqual(style.Validated().Punches.MoveOf(Technique.Cross).StepIn, punches.Current.Punches.MoveOf(Technique.Cross).StepIn, 1e-6f, "拳の側の値が守りの側の差し替えで変わった");
+        Assert.AreEqual(defense.Current.Defenses, punches.Current.Defenses);
+    }
+}
+
+/// <summary>ミット打ち（T2）: ミットに拳が入る・返しはゆっくり・決定的・守る判断があるほど返しをかわす。</summary>
+[TestClass]
+[TestCategory("slow")]
+[TestCategory("L6")]
+public sealed class MittSessionTests
+{
+    [TestMethod]
+    public void Mitts_TakePunches_AndReturnsAreSlow()
+    {
+        var maxReturnSpeed = 0f;
+        var result = MittSession.Run(BotCatalog.Style("champion"), null, [new("1-2", 10f)], seed: 3, afterStep: (game, _, trainer, _, _) =>
+        {
+            if (trainer.Returning)
+            {
+                maxReturnSpeed = MathF.Max(maxReturnSpeed, game.Player.GloveVelocity(trainer.ReturnHand).Length());
+            }
+        });
+        Assert.IsNotEmpty(result.Hits, $"10 秒のワンツーでミットに 1 発も入らない（打った {result.Thrown.Values.Sum()} 本）");
+        Assert.IsTrue(result.Hits.All(h => h.Technique is null or Technique.Jab or Technique.Cross), "ワンツーの区切りで、ジャブ・ストレートのほかの技がミットに入った");
+        Assert.IsGreaterThanOrEqualTo(3, result.Returns.Count);
+        // 返しは見せる拳: 練習生のストレートの拳（袋で測った近づく速さ 6.1〜7.6 m/s）より遅い（目標の経路は 2〜3 m/s、体がバネで追う行き過ぎを含めて）。
+        Assert.IsLessThan(6f, maxReturnSpeed, $"返しの拳 {maxReturnSpeed:0.0} m/s");
+    }
+
+    [TestMethod]
+    public void MittWork_IsDeterministic()
+    {
+        var style = BotCatalog.Style("swarmer");
+        var a = MittSession.Run(style, null, [new("1-2", 6f)], seed: 8);
+        var b = MittSession.Run(style, null, [new("1-2", 6f)], seed: 8);
+        CollectionAssert.AreEqual(a.Hits.ToList(), b.Hits.ToList());
+        CollectionAssert.AreEqual(a.Returns.ToList(), b.Returns.ToList());
+    }
+
+    /// <summary>守る判断（守りの率）のある練習生は、守らない練習生より返しを頭に入れられにくい（同じ種）。返しは本当に当たる拳で、守りが効いている。</summary>
+    [TestMethod]
+    public void Defending_EvadesMoreReturns()
+    {
+        var champion = BotCatalog.Style("champion");
+        var guarded = champion with { DefenseRate = 1f };
+        var open = champion with { DefenseRate = 0f };
+        int[] seeds = [31, 32, 33];
+        IReadOnlyList<BagRound> plan = [new("1-2", 20f)];
+        var withDefense = seeds.Average(s => MittSession.Run(guarded, null, plan, s).EvadeRate);
+        var without = seeds.Average(s => MittSession.Run(open, null, plan, s).EvadeRate);
+        Assert.IsLessThan(1f, without, "守らなくても返しが 1 本も頭に入らない（返しが届いていない）");
+        Assert.IsGreaterThan(without, withDefense, $"守る {withDefense:P0}・守らない {without:P0}");
+    }
+}

@@ -315,6 +315,8 @@
     "Values": { "Lateral": 2, "Low": 2, "HeadShiftX": 2, "HeadShiftY": 1, "Sweep": 1 },
     "Step": 0.12,
     "Stubbornness": 0,
+    "DefenseShare": 0.3,
+    "DefenseValues": { "HeadX": 2, "HeadY": 2, "VsStraight": 1 },
     "Caution": 0.5
   }
 }

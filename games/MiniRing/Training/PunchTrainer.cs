@@ -94,6 +94,13 @@ public sealed class PunchTrainer
 
     public TrainingStyle Personality => _personality;
 
+    /// <summary>今のスタイルを差し替える（守りの練習が採った一歩を入れる。拳の技の値はこちらの今の値のまま）。</summary>
+    public void Rebase(BotStyle style)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        Current = (style with { Punches = Current.Punches }).Validated();
+    }
+
     /// <summary>次の一歩の候補。前の一歩が採られたら同じ値を同じ向きへもう一歩、断られたら頑固さの回数まで向きを変えて半分の歩、それ以外は個性の重みで選び直す。</summary>
     public TrainingProposal Propose()
     {
@@ -126,7 +133,10 @@ public sealed class PunchTrainer
     /// 採るか: 同じ種で測った点（種ごと、同じ並び）の差 d_i = 候補 − 前 の平均が正で、その標準誤差の慎重さ倍を越えるとき
     /// （種ごとのばらつきより小さい伸びは偶然かもしれないので採らない。慎重な人ほど確かな伸びだけを採る）。
     /// </summary>
-    public bool Accepts(IReadOnlyList<double> before, IReadOnlyList<double> after)
+    public bool Accepts(IReadOnlyList<double> before, IReadOnlyList<double> after) => Gate(before, after, _personality.Caution);
+
+    /// <summary>採る門の式（拳・守りの練習で共通）: 同じ種の差の平均が正で、その標準誤差の <paramref name="caution"/> 倍を越える。</summary>
+    public static bool Gate(IReadOnlyList<double> before, IReadOnlyList<double> after, float caution)
     {
         ArgumentNullException.ThrowIfNull(before);
         ArgumentNullException.ThrowIfNull(after);
@@ -145,7 +155,7 @@ public sealed class PunchTrainer
         var mean = diffs.Average();
         var variance = diffs.Sum(d => (d - mean) * (d - mean)) / (n - 1);
         var standardError = Math.Sqrt(variance / n);
-        return mean > 0d && mean > _personality.Caution * standardError;
+        return mean > 0d && mean > caution * standardError;
     }
 
     /// <summary>測った結果（種ごとの点、同じ並び）で決める（採ったら今のスタイルを進める）。</summary>
