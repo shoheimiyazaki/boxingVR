@@ -27,7 +27,7 @@ public static class ChangedParts
         var parts = ChangedPart.None;
         if (before.Build.Height != after.Build.Height || before.Build.Muscle != after.Build.Muscle) { parts |= ChangedPart.Whole; }
         if (before.Build.Arms != after.Build.Arms) { parts |= ChangedPart.Arms; }
-        if (before.Build.Legs != after.Build.Legs || before.Build.FourLegged != after.Build.FourLegged || before.Build.ExtraLegPairs != after.Build.ExtraLegPairs) { parts |= ChangedPart.Legs; }
+        if (before.Build.Legs != after.Build.Legs || before.Build.Plan != after.Build.Plan || before.Build.LegPairs != after.Build.LegPairs) { parts |= ChangedPart.Legs; }
         if (before.Wear != after.Wear || before.Weapon != after.Weapon) { parts |= ChangedPart.Hands; }
         return parts;
     }

@@ -62,6 +62,10 @@ public sealed class StudioWindowTests
         Assert.AreEqual(ChangedPart.Whole, ChangedParts.Compare(f, f with { Build = f.Build with { Height = f.Build.Height * 1.1f } }));
         Assert.AreEqual(ChangedPart.Arms, ChangedParts.Compare(f, f with { Build = f.Build with { Arms = f.Build.Arms * 1.1f } }));
         Assert.AreEqual(ChangedPart.Legs, ChangedParts.Compare(f, f with { Build = f.Build with { Legs = f.Build.Legs * 1.1f } }));
+        var otherPlan = BodyBuild.ForPlan(f.Build.Plan == MiniRing.Body.BodyPlan.Humanoid ? MiniRing.Body.BodyPlan.Quadruped : MiniRing.Body.BodyPlan.Humanoid);
+        Assert.IsTrue(ChangedParts.Compare(f, f with { Build = otherPlan }).HasFlag(ChangedPart.Legs));
+        var four = BodyBuild.ForPlan(MiniRing.Body.BodyPlan.Quadruped);
+        Assert.AreEqual(ChangedPart.Legs, ChangedParts.Compare(f with { Build = four }, f with { Build = four with { ExtraLegPairs = 1 } }));
         Assert.AreEqual(ChangedPart.Arms | ChangedPart.Legs, ChangedParts.Compare(f, f with { Build = f.Build with { Arms = f.Build.Arms * 1.1f, Legs = f.Build.Legs * 1.1f } }));
         Assert.AreEqual(ChangedPart.None, ChangedParts.Compare(null, f));
         // 教育だけの違いは光らせない（体の寸法ではない）

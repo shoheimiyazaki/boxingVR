@@ -21,6 +21,7 @@ public sealed record StudioSession(
 
     /// <summary>新しいつなぎ（パイプ名と合言葉はランダム）。</summary>
     public static StudioSession Create() => new(
+        // determinism-ok: 窓の接続先の識別子であり、試合の計算には渡さない。
         "vgv-studio-" + Guid.NewGuid().ToString("N"),
         Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16)),
         Environment.ProcessId);
