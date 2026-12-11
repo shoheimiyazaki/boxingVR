@@ -136,6 +136,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | `docs/BALANCE_LEDGER.md` | 釣り合いの帳簿（`balance`）: 重心の動きを床（足ごと）・外から足す近道（出どころの名前つき）・当たりに分け、要る作用点と支え・脚の関節のモーメントで、立つ・歩く体の力学のどこを直すかを決める |
 | `docs/MOTION_WORDS.md` | 動きのたとえ（万歳・腰から折る・U 字・軌道面・鉄棒をくぐる…）と測れる量の辞書。motioncard の言葉の説明と同じ定義 |
 | `docs/ROSTER_REPORT.md` | 名簿の総当たり（組ごとの勝率と区間）・技ごとの間合いとダメージ・得意 / 不得意の距離を測り、ゲームの画像入りのレポート（Data 型の Artifact）にする手順・定義・考察の書き方（道具は `tools/roster-report/`） |
+| `docs/FIGHTER_KIT.md` | ファイターキット（`vgv-fighter`、AI エージェント向け・リリースに同梱）: new・check・bout・debug・fit-profile・pack・import・train（予定）、fighter.json の欄・JSON の答えと終わりの番号・発行の手順（スキル make-fighter） |
 
 **読み方（トークンの節約）**: 上の表は「今の仕組み」。**記録**（経緯・測定の生の値）は、その経緯が要るときだけ見出しで探して読む: `docs/BOT_PDCA.md`・`docs/arena/*`・`docs/LEARNING_PLAN.md` の記録の節・`docs/plans/done/`（終わった指示書と報告。報告が出た指示書はここへ移す）・`docs/VERSIONS.md`。大きい文書（`VOXEL_DAMAGE`・`BOTS`・`KARATE` など 20KB 超）は全部を読まず、`Grep` で節を探してその節だけ読む。
 

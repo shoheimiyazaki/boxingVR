@@ -299,3 +299,11 @@ VR の手・頭 ───────────────┼─────�
 - 速いテスト（`run.cmd test`）: 1032 件のうち P0 で新しく破った 2 件（体の生成が `FourLegged` を読んだ・`fighter` が Usage に無い）を直した。その後、関係するクラス（FighterPackage・Character*・Organization・ArenaUsage・ArchitectureRules）と `ReplayTests`・`FixedSimulationTests`・`CharacterSamenessTests`・`PhysicsVersionSplitTests`（38 件）が通る。
 - `fighter check ren`（自動で `jujutsu`、8 秒の試合）・ディスクのフォルダ（`--vs galva`）が合格。`mind/plan.luau` を置いたフォルダは「scripts not supported yet（段 P4）」で NG。
 - 残した小さな穴: 相手ごとの教育（`vs`）で `Grapple` を変えると、その相手との試合だけ、動くボットが表示の入力元と違う（入力元は相手を決めない教育で決める）。Maker の下書きは `mind.controller` を持たない（読み込み → 保存で落ちる。今は宣言する人がいない）。名簿のフォルダに OS の余分なファイル（`desktop.ini` など）があると組み込みの名簿が読めない（厳しさは意図。要るなら csproj と `ReadDirectory` で除く）。
+
+## 9. 記録: ファイターキット（2026-12-11、枝 `claude/fighter-kit`）
+
+- AI エージェント（リリースでは利用者のエージェント）向けの CLI `vgv-fighter`（`games/MiniRing.FighterKit`、本体だけを参照）。new・check・bout・debug（bottrace・hitlog・tools）・train（口だけ）・fit-profile・pack・import・list・schema・version。説明書は [../FIGHTER_KIT.md](../FIGHTER_KIT.md)、リリースに同梱する `AGENTS.md`、目録の JSON Schema（`schemas/fighter.schema.json`、組み込みの 29 人と読み込みとの一致をテストが見る）。
+- ユーザーのパッケージは `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（`--root`・`VGV_FIGHTER_ROOT`）。組み込みは雛形で読むだけ。インストールのフォルダに書かない。
+- 対戦場から本体へ移した物: `CharacterBout`（2 人のキャラの試合の組み立て）・`BotTraceReport`・`HitLogReport`。試合は変えていない（版はそのまま）。
+- **TODO（train のつなぎ）**: `claude/boxer-training`（サンドバッグ・ミットの練習）が master に入ったら、`TrainCommand` の口（引数・確かめ・exit 3）の中身をその練習の場面につなぐ。決めてある形: 書くのは `education.style` の差分と `record` の 1 件（`kind: "train"`・drill・seed・steps・accepted・heldOutSeeds・before・after・版。日時なし）だけ。採るのは `--held-out-seeds` の使っていない種で比べ直して良かった値だけ（§1.8。`PairedEvaluation` の考え方を本体へ移すか、同じ式を本体に置く）。書く前に `card/train-backup.json`、`--dry-run` は書かない。練習の場面が Arena にあるなら、キットから呼べるよう本体へ移す（キットは Arena を参照しない）。
+- 残した穴: キットの試合の記録（`.mrrep`）は書かない（素手のキャラの試合の記録は `RedBotStyle` を要る形のため）。ゲーム本体（デスクトップ）はまだユーザーのフォルダのパッケージを読まない。動画・カードの絵は開発用だけ。ゲーム全体の発行の手順はまだ無い。
