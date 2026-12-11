@@ -146,7 +146,7 @@ try
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
-        "weaponexcitement" => MiniRing.Arena.WeaponExcitementLab.Command(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "parallel", "out", "events", "only")),
+        "weaponexcitement" => MiniRing.Arena.WeaponExcitementLab.Command(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "parallel", "out", "events", "only", "overlay", "dist")),
         "excitementfit" => ExcitementLab.FitCommand(Options.Parse(argv[1..], "pairs", "seconds", "seeds", "seed", "out")),
         "excitementleague" => ExcitementLab.LeagueCommand(Options.Parse(argv[1..], "pairs", "seconds", "seeds", "seed", "out", "label", "tune", "style")),
         "excitementpanel" => DramaPanel.Capture(Options.Parse(argv[1..], "out", "pairs", "seconds", "seed", "seeds", "parallel")),

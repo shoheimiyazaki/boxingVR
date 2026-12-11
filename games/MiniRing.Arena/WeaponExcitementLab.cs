@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json.Nodes;
 using MiniRing.Characters;
 using MiniRing.Highlights;
 
@@ -15,6 +16,11 @@ internal static class WeaponExcitementLab
 {
     public const float StepDt = 1f / 60f;
 
+    /// <summary>診断: 序盤の胸と胸の距離を標準エラーへ出す（<c>--dist 秒</c>）。</summary>
+    internal static bool TraceDistance { get; set; }
+
+    internal static float TraceUntil { get; set; } = 6f;
+
     public sealed record BoutScore(string Red, string Blue, int Seed, WeaponExcitement Score, string EventList, string Winner);
 
     public static int Command(Options o)
@@ -26,11 +32,13 @@ internal static class WeaponExcitementLab
             throw new ArgumentException("--chars には 2 人以上が必要です。");
         }
 
+        chars = [.. chars.Select(c => WithOverlay(c, o.Get("overlay")))];
+
         var pairs = new List<(FighterCharacter A, FighterCharacter B)>();
         if (o.Get("only") is { } only)
         {
             var p = only.Split(':');
-            pairs.Add((CharacterRoster.Get(p[0]), CharacterRoster.Get(p[1])));
+            pairs.Add((WithOverlay(CharacterRoster.Get(p[0]), o.Get("overlay")), WithOverlay(CharacterRoster.Get(p[1]), o.Get("overlay"))));
         }
         else
         {
@@ -43,6 +51,8 @@ internal static class WeaponExcitementLab
             }
         }
 
+        TraceDistance = o.Float("dist", 0f) > 0f;
+        TraceUntil = o.Float("dist", 0f);
         var bouts = o.Int("bouts", 2, min: 1);
         var seconds = o.Float("seconds", 90f, min: 5f);
         var seed = o.Int("seed", 1);
@@ -71,6 +81,27 @@ internal static class WeaponExcitementLab
         return 0;
     }
 
+    /// <summary>
+    /// <c>--overlay file.json</c>（キャラ id → <c>education.weaponBot</c> と同じ書き方の差分）を、そのキャラの教育へ重ねる（候補の教育を試す比べもの。ファイルは書き換えない）。
+    /// 差分の鍵だけが、そのキャラのいまの教育を上書きする。
+    /// </summary>
+    internal static FighterCharacter WithOverlay(FighterCharacter c, string? path)
+    {
+        if (path is null || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject all || all[c.Id] is not JsonObject overlay)
+        {
+            return c;
+        }
+
+        var merged = c.Education.WeaponBot is { } own ? (JsonObject)own.DeepClone() : [];
+        EducationResolver.Merge(merged, overlay); // 入れ子の鍵も深く重ねる（Defense の一部だけ変えられる）
+
+        return c with { Education = c.Education with { WeaponBot = merged } };
+    }
+
+    private static string Who(object? control) => (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is MiniRing.Bots.SwordsmanBot b
+        ? $"攻め={b.Attacking} 退き={b.Retreating} 隙={b.Openings} 圧={b.Pressures} 出端={b.Debanas} 見た届き={b.SeenReach:0.00}"
+        : control?.GetType().Name ?? "-";
+
     public static BoutScore RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, WeaponExcitementTuning? scoring = null,
         Func<FighterCharacter, FighterCharacter, BoxingCorners>? corners = null)
     {
@@ -87,6 +118,12 @@ internal static class WeaponExcitementLab
             var t = (i + 1) * StepDt;
             match.Observe(game, t, StepDt);
             weapons.Observe(game, t, StepDt);
+            if (TraceDistance && i % 15 == 0 && t < TraceUntil)
+            {
+                var d = new System.Numerics.Vector2(game.Player.ChestPosition.X - game.Cpu.ChestPosition.X, game.Player.ChestPosition.Z - game.Cpu.ChestPosition.Z).Length();
+                Console.Error.WriteLine(FormattableString.Invariant($"  t={t:0.00} 胸と胸 {d:0.00} m  {Who(game.PlayerControl)} | {Who(game.CpuControl)}"));
+            }
+
             // 決着 = 最初のダウン・死・ラウンドの終わり（数えの後は追い打ちで、勝負はもうついている）
             if (game.Player.IsDead || game.Cpu.IsDead || game.Player.IsKnockedDown || game.Cpu.IsKnockedDown || game.RoundOver)
             {

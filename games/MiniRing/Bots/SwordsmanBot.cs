@@ -109,11 +109,12 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
 /// <param name="Patience">隙が来ないとき、自分から攻めて出るまでに待つ時間 [s]。</param>
 /// <param name="Circle">遠間で待つ間に横へ回る強さ（歩く速さに対する割合）。</param>
 /// <param name="Debana">相手が自分の技の間合いへ踏み込んできたら、その出端を打つか。</param>
-public sealed record HitAndAway(float Margin = 0.169f, float Lunge = 0.35f, float OpeningTime = 0.6714f, float Patience = 2.014f, float Circle = 0.35f, bool Debana = true)
+/// <param name="PatienceSpread">待ちきれなくなるまでの時間を、待つたびに Patience の (1 ± この割合) の間で振る（種付き）。0 なら毎回 Patience（両者が同じ時計で同時に攻める相打ちを避ける）。</param>
+public sealed record HitAndAway(float Margin = 0.169f, float Lunge = 0.35f, float OpeningTime = 0.6714f, float Patience = 2.014f, float Circle = 0.35f, bool Debana = true, float PatienceSpread = 0f)
 {
     /// <summary>形の検査をして自分を返す。</summary>
     public HitAndAway Validated() =>
-        Margin is >= -0.5634f and <= 1.408f && Lunge is >= 0f and <= 2f && OpeningTime is >= 0f and <= 3.357f && Patience is > 0f and <= 16.78f && Circle is >= 0f and <= 1f
+        Margin is >= -0.5634f and <= 1.408f && Lunge is >= 0f and <= 2f && OpeningTime is >= 0f and <= 3.357f && Patience is > 0f and <= 16.78f && Circle is >= 0f and <= 1f && PatienceSpread is >= 0f and < 1f
             ? this
             : throw new ArgumentOutOfRangeException(nameof(Margin), "間合いの取り合いの値が範囲の外です。");
 }
@@ -169,8 +170,10 @@ public sealed class SwordsmanBot : IFighterControl
     private bool _attacking;
     private bool _retreating;
     private float _waitStart;
+    private float _waitPatience = -1f; // 今の待ちの辛抱の長さ（PatienceSpread で待つたびに振る。負なら未決）
     private float _openUntil;
     private bool _opponentSwinging;
+    private bool _swingReached; // 今の振りが、こちらに届く距離の中で起きたか（隙の根拠。WatchOpponent）
     private float _circleSide = 1f;
     private float _ropeSide;
     private readonly AimTuning _aimTuning;
@@ -595,7 +598,7 @@ public sealed class SwordsmanBot : IFighterControl
         _distance = distance;
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists);
-        WatchOpponent(sense);
+        WatchOpponent(sense, distance);
         _openTarget = AutoAim ? OpenTarget(sense) : null;
         _forwardNow.Clear();
         if (AutoAim || Aim is not null)
@@ -818,7 +821,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// 相手の振りを見る: 剣先（武器が無ければ拳）が、相手の胴の動きを差し引いて守りの読みの速さ（<see cref="SwordDefense.ThreatSpeed"/>）より
     /// 速ければ振っている。振りが終わったら、そこから <see cref="HitAndAway.OpeningTime"/> 秒を隙と見る（振り抜いた剣は戻るまで受けに使えない）。
     /// </summary>
-    private void WatchOpponent(in FighterSense sense)
+    private void WatchOpponent(in FighterSense sense, float distance)
     {
         SeeReach(sense);
         if (_hitAndAway is not { } h)
@@ -831,9 +834,17 @@ public sealed class SwordsmanBot : IFighterControl
             ? (blade.TipVelocity - sense.OpponentVelocity).Length()
             : MathF.Max((sense.OpponentLeft.Velocity - sense.OpponentVelocity).Length(), (sense.OpponentRight.Velocity - sense.OpponentVelocity).Length());
         var swinging = speed > _defense.ThreatSpeed * sense.ArmReach;
+        // 届かない遠さでの振り（試合の始めに剣が構えへ動く・握り直す）は、こちらへの攻めではなく、終わっても打ち込める隙ではない。
+        // 隙の根拠にするのは、こちらに届く距離（遠間 = 相手の届く距離 + 余裕）の中での振りだけ。
+        _swingReached |= swinging && distance <= SafeDistance(sense, h);
         if (_opponentSwinging && !swinging)
         {
-            _openUntil = _time + h.OpeningTime;
+            if (_swingReached)
+            {
+                _openUntil = _time + h.OpeningTime;
+            }
+
+            _swingReached = false;
         }
 
         _opponentSwinging = swinging;
@@ -882,6 +893,7 @@ public sealed class SwordsmanBot : IFighterControl
         {
             _retreating = false;
             _waitStart = _time;
+            _waitPatience = -1f;
         }
 
         if (!_attacking)
@@ -901,11 +913,17 @@ public sealed class SwordsmanBot : IFighterControl
         if (!_attacking && !_retreating && !Passive)
         {
             var open = _time < _openUntil;
-            if (open || _time - _waitStart > h.Patience)
+            if (_waitPatience < 0f)
+            {
+                _waitPatience = h.PatienceSpread > 0f ? h.Patience * (1f + (h.PatienceSpread * ((2f * _random.NextSingle()) - 1f))) : h.Patience;
+            }
+
+            if (open || _time - _waitStart > _waitPatience)
             {
                 Openings += open ? 1 : 0;
                 Pressures += open ? 0 : 1;
                 _attacking = true;
+                _waitPatience = -1f;
                 _plan = ChoosePlan();
                 _plannedAt = _time;
             }
