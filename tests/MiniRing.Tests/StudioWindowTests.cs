@@ -1,0 +1,115 @@
+using System.Text.Json;
+using MiniRing.Characters;
+using MiniRing.Studio;
+
+namespace MiniRing.Tests;
+
+/// <summary>スタジオの窓（vgv-studio）の窓を出さない部分: つなぎの合言葉・変わった部位の比べ・見張り・読み込み・活動の流れ。</summary>
+[TestClass]
+public sealed class StudioWindowTests
+{
+    private static StudioReply Ok(StudioRequest r) => new(true, r.Cmd);
+
+    [TestMethod]
+    public void LinkRejectsWrongTokenAndMalformedRequests()
+    {
+        var good = JsonSerializer.Serialize(new StudioRequest("secret", "ping"));
+        Assert.IsTrue(StudioLink.Dispatch(good, "secret", Ok).Ok);
+        var bad = JsonSerializer.Serialize(new StudioRequest("other", "ping"));
+        Assert.IsFalse(StudioLink.Dispatch(bad, "secret", Ok).Ok);
+        Assert.IsFalse(StudioLink.Dispatch("{not json", "secret", Ok).Ok);
+        Assert.IsFalse(StudioLink.Dispatch(null, "secret", Ok).Ok);
+        Assert.IsFalse(StudioLink.Dispatch(JsonSerializer.Serialize(new StudioRequest("", "ping")), "secret", Ok).Ok);
+    }
+
+    [TestMethod]
+    public async Task PipeServesOnlyTheRightTokenOverARealPipe()
+    {
+        var session = StudioSession.Create();
+        using var link = new StudioLink(session, Ok);
+        link.Start();
+        static async Task<StudioReply?> Call(StudioSession s, string token)
+        {
+            await using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", s.Pipe, System.IO.Pipes.PipeDirection.InOut, System.IO.Pipes.PipeOptions.CurrentUserOnly);
+            await pipe.ConnectAsync(5000);
+            var bytes = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new StudioRequest(token, "status")) + "\n");
+            await pipe.WriteAsync(bytes);
+            await pipe.FlushAsync();
+            using var reader = new StreamReader(pipe);
+            return JsonSerializer.Deserialize<StudioReply>((await reader.ReadLineAsync())!);
+        }
+        Assert.IsFalse((await Call(session, "wrong"))!.Ok);
+        Assert.IsTrue((await Call(session, session.Token))!.Ok);
+    }
+
+    [TestMethod]
+    public void OnlyTheChangedPartsAreSelected()
+    {
+        var f = CharacterRoster.All[0];
+        Assert.AreEqual(ChangedPart.None, ChangedParts.Compare(f, f));
+        Assert.AreEqual(ChangedPart.Whole, ChangedParts.Compare(f, f with { Build = f.Build with { Height = f.Build.Height * 1.1f } }));
+        Assert.AreEqual(ChangedPart.Arms, ChangedParts.Compare(f, f with { Build = f.Build with { Arms = f.Build.Arms * 1.1f } }));
+        Assert.AreEqual(ChangedPart.Legs, ChangedParts.Compare(f, f with { Build = f.Build with { Legs = f.Build.Legs * 1.1f } }));
+        Assert.AreEqual(ChangedPart.Arms | ChangedPart.Legs, ChangedParts.Compare(f, f with { Build = f.Build with { Arms = f.Build.Arms * 1.1f, Legs = f.Build.Legs * 1.1f } }));
+        Assert.AreEqual(ChangedPart.None, ChangedParts.Compare(null, f));
+        // 教育だけの違いは光らせない（体の寸法ではない）
+        Assert.AreEqual(ChangedPart.None, ChangedParts.Compare(f, f with { Tagline = "x" }));
+    }
+
+    [TestMethod]
+    public void OutlineIsEmptyWithoutChangeOrAfterFade()
+    {
+        static System.Numerics.Vector3 Same(System.Numerics.Vector3 v) => v;
+        var o = new System.Numerics.Vector3(0, 1, 0);
+        var h = new System.Numerics.Vector3(0, 1.7f, 0);
+        Assert.AreEqual(0, ChangedParts.Outline(ChangedPart.None, o, h, 0f, 1f, Same).Count);
+        Assert.AreEqual(0, ChangedParts.Outline(ChangedPart.Whole, o, h, 0f, 0f, Same).Count);
+        Assert.AreEqual(12, ChangedParts.Outline(ChangedPart.Whole, o, h, 0f, 1f, Same).Count);
+        Assert.AreEqual(24, ChangedParts.Outline(ChangedPart.Whole | ChangedPart.Arms, o, h, 0f, 1f, Same).Count);
+    }
+
+    [TestMethod]
+    public void LoaderReportsBrokenPackagesWithoutThrowing()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vgv-studio-load-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(root, "broken"));
+        try
+        {
+            File.WriteAllText(Path.Combine(root, "broken", FighterPackage.ManifestName), "{ this is not json");
+            var (fighter, error) = FighterLoader.Load(root, "broken");
+            Assert.IsNull(fighter);
+            Assert.IsFalse(string.IsNullOrEmpty(error));
+            Assert.IsNull(FighterLoader.Load(root, "../x").Fighter);
+            Assert.IsNull(FighterLoader.Load(root, "nobody").Fighter);
+            Assert.IsNotNull(FighterLoader.Load(root, CharacterRoster.All[0].Id).Fighter); // 組み込みは名前で引ける
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [TestMethod]
+    public async Task WatcherDebouncesBurstsAndSurvivesCallbackFailure()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "vgv-studio-watch-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var calls = 0;
+        try
+        {
+            using var watcher = new FighterWatcher(() => { Interlocked.Increment(ref calls); throw new InvalidOperationException("boom"); });
+            watcher.Watch(dir);
+            for (var i = 0; i < 5; i++) { File.WriteAllText(Path.Combine(dir, "fighter.json"), "{" + i + "}"); await Task.Delay(20); }
+            await Task.Delay(1000);
+            Assert.IsTrue(calls is >= 1 and <= 2, $"debounced calls: {calls}");
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
+
+    [TestMethod]
+    public void ActivityLogKeepsEightNewestFirst()
+    {
+        var log = new ActivityLog();
+        for (var i = 0; i < 12; i++) { log.Add("line " + i, i); }
+        Assert.AreEqual(ActivityLog.MaxLines, log.Lines.Count);
+        Assert.AreEqual("line 11", log.Lines[0]);
+        Assert.AreEqual("line 4", log.Lines[^1]);
+    }
+}

@@ -1,0 +1,226 @@
+using System.Diagnostics;
+using System.Numerics;
+using Aigis.Physics;
+using Aigis.Player;
+using Aigis.Render;
+using Aigis.Render.Voxels;
+using MiniRing.Characters;
+using MiniRing.Presentation;
+
+namespace MiniRing.Studio;
+
+/// <summary>
+/// スタジオの窓が描く 1 つの「ゲーム」: 今のファイターを台の上に立たせ、パッケージが変わったら世界を作り直して表示を替える。
+/// 切り替えはホストの主スレッド（<see cref="Step"/>）で行う（描画と同じスレッドなので途中の絵が混ざらない）。他のスレッド（見張り・つなぎ）は要求を置くだけ。
+/// 変わった部位は <see cref="HighlightSeconds"/> だけ枠で光る（描画だけ）。壊れたファイルは前の体のまま、画面に赤で理由を出す。
+/// </summary>
+internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
+{
+    public const float HighlightSeconds = 1.5f;
+    private const float ErrorSeconds = 12f;
+
+    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, Vector3 RulerBase) : IDisposable
+    {
+        public void Dispose() => Presentation.Dispose();
+    }
+
+    private readonly string _root;
+    private readonly ActivityLog _log;
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly object _gate = new();
+    private string? _requestedId;
+    private bool _reloadRequested;
+    private Loaded? _current;
+    private ChangedPart _highlight;
+    private double _highlightStart = -100;
+    private string? _error;
+    private double _errorAt = -100;
+
+    public StudioGame(string root, ActivityLog log, string? initialId)
+    {
+        _root = root;
+        _log = log;
+        _requestedId = initialId;
+        _reloadRequested = initialId is not null;
+    }
+
+    public string? FighterId { get { lock (_gate) { return _current?.Fighter.Id ?? _requestedId; } } }
+
+    /// <summary>今の体の頭の位置・腰の位置（物理の空間）。まだ無ければ null。</summary>
+    public (Vector3 Origin, Vector3 Head)? Pose
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (_current is null) { return null; }
+                var sense = _current.Presentation.Latest.Player;
+                return (sense.Self.Origin, sense.SelfHead);
+            }
+        }
+    }
+
+    /// <summary>表示するファイターを替える（<paramref name="id"/> が null なら今のまま読み直す）。どのスレッドからでも。</summary>
+    public void Request(string? id)
+    {
+        lock (_gate)
+        {
+            if (id is not null) { _requestedId = id; }
+            _reloadRequested = true;
+        }
+    }
+
+    public void ReportError(string message)
+    {
+        lock (_gate) { (_error, _errorAt) = (message, _clock.Elapsed.TotalSeconds); }
+        _log.Add("× " + message, _clock.Elapsed.TotalSeconds);
+    }
+
+    public PhysicsWorld World => Current?.Presentation.World ?? _idleWorld;
+    private readonly PhysicsWorld _idleWorld = new(Vector3.Zero);
+
+    private Loaded? Current { get { lock (_gate) { return _current; } } }
+
+    public string StatusLine => Current?.Presentation.StatusLine ?? "Studio";
+
+    public bool IsOver => false;
+
+    public void SubmitPresentation(BoxingInput input) => Step(input, 0f);
+
+    public void Step(BoxingInput input, float dt)
+    {
+        ApplyPending();
+        Current?.Presentation.Step(input, dt);
+    }
+
+    private void ApplyPending()
+    {
+        string? id;
+        lock (_gate)
+        {
+            if (!_reloadRequested) { return; }
+            _reloadRequested = false;
+            id = _requestedId;
+        }
+        if (id is null) { return; }
+        var (fighter, error) = FighterLoader.Load(_root, id);
+        if (fighter is null)
+        {
+            ReportError(error ?? "読み込めません");
+            return;
+        }
+        try
+        {
+            var next = Build(fighter);
+            Loaded? old;
+            lock (_gate)
+            {
+                old = _current;
+                _highlight = old is not null && old.Fighter.Id == fighter.Id ? ChangedParts.Compare(old.Fighter, fighter) : ChangedPart.None;
+                _highlightStart = _clock.Elapsed.TotalSeconds;
+                _current = next;
+                _error = null;
+            }
+            old?.Dispose();
+            _log.Add($"表示: {fighter.Name} ({fighter.Id}) 身長比 {fighter.Build.Height:0.###}", _clock.Elapsed.TotalSeconds);
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or InvalidDataException)
+        {
+            ReportError($"{id}: 世界を作れません: {e.Message}");
+        }
+    }
+
+    private static Loaded Build(FighterCharacter fighter)
+    {
+        var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
+        var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with { Ring = RingLayout.BalanceStage };
+        var game = new BoxingGame(seed: 1, corners: corners);
+        try
+        {
+            var presentation = new SnapshotMatchGame(game, new StageSource(game), () => 1f);
+            return new Loaded(fighter, game, presentation, game.Player.PelvisPosition);
+        }
+        catch
+        {
+            game.Dispose();
+            throw;
+        }
+    }
+
+    public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables()
+    {
+        var current = Current;
+        if (current is null) { return ([], []); }
+        var (instances, lines) = current.Presentation.BuildRenderables();
+        var extra = new List<DebugLine>(lines);
+        var display = current.Game.Display;
+        extra.AddRange(Ruler(current, display));
+        ChangedPart parts;
+        double start;
+        lock (_gate) { (parts, start) = (_highlight, _highlightStart); }
+        var age = (float)(_clock.Elapsed.TotalSeconds - start);
+        if (parts != ChangedPart.None && age < HighlightSeconds)
+        {
+            var sense = current.Presentation.Latest.Player;
+            extra.AddRange(ChangedParts.Outline(parts, sense.Self.Origin, sense.SelfHead, BoxingGame.RingSurfaceHeight, 1f - (age / HighlightSeconds), display.Point));
+        }
+        return (instances, extra);
+    }
+
+    /// <summary>人の背丈の物差し（床から 2.2 m まで 10 cm ごと、50 cm ごとに長い目盛り）。体の横に立てる。</summary>
+    private static IEnumerable<DebugLine> Ruler(Loaded current, DisplaySpace display)
+    {
+        var baseX = current.RulerBase.X + 1.0f;
+        var z = current.RulerBase.Z;
+        var floor = BoxingGame.RingSurfaceHeight;
+        var color = new Vector4(0.8f, 0.9f, 1f, 0.8f);
+        yield return new DebugLine(display.Point(new Vector3(baseX, floor, z)), display.Point(new Vector3(baseX, floor + 2.2f, z)), color);
+        for (var i = 0; i <= 22; i++)
+        {
+            var y = floor + (i * 0.1f);
+            var len = i % 5 == 0 ? 0.12f : 0.05f;
+            yield return new DebugLine(display.Point(new Vector3(baseX, y, z)), display.Point(new Vector3(baseX - len, y, z)), color);
+        }
+    }
+
+    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes() => Current?.Presentation.BuildVoxelVolumes() ?? [];
+
+    public IReadOnlyList<ParticleInstance> BuildParticles() => Current?.Presentation.BuildParticles() ?? [];
+
+    public SceneLighting BuildLighting() => Current?.Presentation.BuildLighting() ?? SceneLighting.Default;
+
+    public ShadowMapConfig? BuildShadow() => Current?.Presentation.BuildShadow();
+
+    public PostProcessSettings? BuildPostProcess() => Current?.Presentation.BuildPostProcess();
+
+    public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
+    {
+        var list = new List<ScreenTextDraw>(_log.Text(screenSizePixels));
+        var current = Current;
+        if (current is not null)
+        {
+            list.Add(new ScreenTextDraw($"{current.Fighter.Name}  身長比 {current.Fighter.Build.Height:0.###}  腕 {current.Fighter.Build.Arms:0.###}  脚 {current.Fighter.Build.Legs:0.###}  筋肉 {current.Fighter.Build.Muscle:0.###}",
+                new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y - 28f), 20f, new Vector4(1f, 1f, 1f, 0.95f), TextAnchor.Center));
+        }
+        string? error;
+        double at;
+        lock (_gate) { (error, at) = (_error, _errorAt); }
+        if (error is not null && _clock.Elapsed.TotalSeconds - at < ErrorSeconds)
+        {
+            list.Add(new ScreenTextDraw("読み込めません（前の体のまま）: " + error, new Vector2(screenSizePixels.X * 0.5f, 24f), 20f, new Vector4(1f, 0.3f, 0.3f, 1f), TextAnchor.Center));
+        }
+        return list;
+    }
+
+    public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels) => [];
+
+    public IReadOnlyList<CameraView>? Views(IGameCamera main, Vector2 size) => null;
+
+    public void Dispose()
+    {
+        Loaded? old;
+        lock (_gate) { (old, _current) = (_current, null); }
+        old?.Dispose();
+        _idleWorld.Dispose();
+    }
+}

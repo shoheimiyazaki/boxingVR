@@ -1,0 +1,122 @@
+using System.Numerics;
+using Aigis.Player;
+using MiniRing;
+using MiniRing.Characters;
+using MiniRing.Studio;
+using Silk.NET.Input;
+
+// ファイター・スタジオの窓（vgv-studio）。docs/FIGHTER_KIT.md の「スタジオ」節。
+//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link]
+//   マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面 / 横 / 上・Escape で終了。
+// 表示中のパッケージの fighter.json が変わると自動で読み直す。MCP の口（vgv-fighter mcp）からは名前付きパイプでつながる。
+
+string? Option(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
+
+var root = Option("--root") is { } r ? Path.GetFullPath(r) : UserFighters.Root;
+if (Option("--root") is not null) { Environment.SetEnvironmentVariable(UserFighters.RootVariable, root); }
+var log = new ActivityLog();
+var clock = System.Diagnostics.Stopwatch.StartNew();
+var initial = Option("--fighter") ?? CharacterRoster.All[0].Id;
+using var studio = new StudioGame(root, log, initial);
+var camera = new OrbitCamera(initialDistance: 3f);
+string? pendingCamera = null;
+var cameraGate = new object();
+string cameraPreset = "front";
+
+using var watcher = new FighterWatcher(() => studio.Request(null));
+var watchedId = "";
+void Watch()
+{
+    var id = studio.FighterId;
+    if (id is null || id == watchedId) { return; }
+    watchedId = id;
+    watcher.Watch(FighterPackage.DirectoryOf(root, id));
+}
+
+StudioSession? session = null;
+StudioLink? link = null;
+if (!args.Contains("--no-link"))
+{
+    session = StudioSession.Create();
+    session.Write();
+    link = new StudioLink(session, Handle);
+    link.Start();
+    log.Add("スタジオを開きました", clock.Elapsed.TotalSeconds);
+}
+
+StudioReply Handle(StudioRequest request)
+{
+    switch (request.Cmd)
+    {
+        case "ping":
+        case "status":
+            return Status("ok");
+        case "narrate":
+            log.Add(request.Text ?? "", clock.Elapsed.TotalSeconds);
+            return Status("ok");
+        case "show":
+            if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
+            if (request.Scene is not (null or "stand")) { return new StudioReply(false, Error: "場面は今は stand だけです / only the stand scene exists yet"); }
+            if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
+            var (fighter, error) = FighterLoader.Load(root, request.Id);
+            if (fighter is null) { return new StudioReply(false, Error: error); }
+            studio.Request(request.Id);
+            if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
+            return Status("表示を要求しました / show requested");
+        default:
+            return new StudioReply(false, Error: $"未知の要求: {request.Cmd} / unknown command");
+    }
+}
+
+StudioReply Status(string message) => new(true, message, studio.FighterId, "stand", cameraPreset);
+
+void ApplyCamera(string preset)
+{
+    if (studio.Pose is not { } pose) { return; }
+    var display = DisplaySpace.Standard;
+    var height = MathF.Max(1f, pose.Head.Y - BoxingGame.RingSurfaceHeight);
+    var target = display.Point(new Vector3(pose.Origin.X, BoxingGame.RingSurfaceHeight + (height * 0.5f), pose.Origin.Z));
+    var distance = display.Length((height * 1.4f) + 1.2f);
+    var offset = preset switch
+    {
+        "side" => new Vector3(distance, 0.05f * distance, 0f),
+        "top" => new Vector3(0f, distance, 0.001f * distance),
+        _ => Vector3.Normalize(new Vector3(0.55f, 0.1f, -1f)) * distance, // 正面に近い斜め（正面の真ん中には相手が立つ）
+    };
+    camera.SetView(target + offset, target);
+    cameraPreset = preset;
+}
+
+var keys = new (Key Key, string Preset)[] { (Key.Number1, "front"), (Key.Number2, "side"), (Key.Number3, "top") };
+var cameraPlaced = false;
+var profiler = new StartupProfiler();
+profiler.Mark("process start");
+var options = new GameHost.Options("ファイター・スタジオ",
+    "マウス左ドラッグ: 回る / ホイール: 寄る / 1: 正面 2: 横 3: 上 / Escape: 終了。表示中の fighter.json が変わると自動で読み直します。",
+    camera, "vgv-studio", OrbitButton: MouseButton.Left);
+try
+{
+    GameHost.Run(profiler, options, studio, (input, _, _) =>
+    {
+        Watch();
+        string? requested = null;
+        lock (cameraGate) { (requested, pendingCamera) = (pendingCamera, null); }
+        foreach (var (key, preset) in keys)
+        {
+            if (input.WasKeyPressed(key)) { requested = preset; }
+        }
+        if (requested is null && !cameraPlaced && studio.Pose is not null) { requested = "front"; }
+        if (requested is not null) { ApplyCamera(requested); cameraPlaced = true; }
+        return new BoxingInput(default);
+    });
+}
+finally
+{
+    link?.Dispose();
+    session?.Delete();
+}
+return 0;

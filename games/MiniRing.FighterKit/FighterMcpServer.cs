@@ -17,9 +17,14 @@ internal static class FighterMcpServer
     {
         var tools = new McpServerPrimitiveCollection<McpServerTool>();
         foreach (var method in typeof(FighterMcpTools).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                     .Concat(typeof(FighterMcpStudioTools).GetMethods(BindingFlags.Public | BindingFlags.Static))
                      .Where(m => m.GetCustomAttribute<McpServerToolAttribute>() is not null))
         {
             tools.Add(McpServerTool.Create(method));
+        }
+        if (StudioClient.Mode == StudioMode.Always)
+        {
+            _ = Task.Run(() => StudioClient.Open(null, Kit.Root(KitArgs.Parse([])), out _));
         }
         var options = new McpServerOptions { ServerInfo = new Implementation { Name = "vgv-fighter", Version = Kit.KitVersion }, ToolCollection = tools };
         await using var server = McpServer.Create(new StdioServerTransport(options), options);
@@ -44,6 +49,7 @@ internal static class FighterMcpTools
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     McpExecution.Report("開始 / Starting");
+                    StudioClient.Narrate($"fighter_{command}{(positional is null ? "" : " " + positional)}");
                     var args = new List<string> { command };
                     if (positional is not null) { args.Add(positional); }
                     foreach (var (key, value) in options)
@@ -181,7 +187,12 @@ internal static class FighterMcpTools
         finally { Gate.Release(); }
     }
     [McpServerTool(Name = "fighter_edit"), Description("検証して編集 / Validate and edit fields (dot paths).")]
-    public static CallToolResult Edit(string id, McpEdit[] edits, string? root = null) => Data("edit", () => FighterMcpData.Edit(Root(root), id, JsonSerializer.SerializeToNode(edits)!.AsArray()));
+    public static CallToolResult Edit(string id, McpEdit[] edits, string? root = null)
+    {
+        var result = Data("edit", () => FighterMcpData.Edit(Root(root), id, JsonSerializer.SerializeToNode(edits)!.AsArray()));
+        StudioClient.Narrate($"fighter_edit {id}: " + string.Join(", ", edits.Select(e => $"{e.Path} = {e.Value}")) + (result.IsError == true ? "（失敗）" : ""));
+        return result;
+    }
 }
 
 internal sealed record McpEdit([property: JsonPropertyName("path")] string Path, [property: JsonPropertyName("value")] JsonElement Value);
@@ -199,6 +210,7 @@ internal sealed class McpExecution(CancellationToken token, IProgress<ProgressNo
         if (Current.Value is { } current)
         {
             current.Progress?.Report(new ProgressNotificationValue { Progress = Interlocked.Increment(ref current._step), Message = message });
+            StudioClient.Narrate("進捗: " + message, force: false);
         }
     }
 }

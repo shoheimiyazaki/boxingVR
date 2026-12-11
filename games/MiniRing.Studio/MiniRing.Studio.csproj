@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ファイター・スタジオの窓（vgv-studio）: AI エージェントがファイターを組み上げる様子を 3D で見る（docs/plans/FIGHTER_STUDIO_PLAN.md）。
+       ゲーム本体（games/MiniRing）とエンジンだけを参照する（Desktop と Arena は参照しない: 配布に入らないため）。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vgv-studio</AssemblyName>
+    <RootNamespace>MiniRing.Studio</RootNamespace>
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MiniRing\MiniRing.csproj" />
+    <ProjectReference Include="..\..\src\Aigis.Platform\Aigis.Platform.csproj" />
+    <ProjectReference Include="..\..\src\Aigis.Player\Aigis.Player.csproj" />
+    <InternalsVisibleTo Include="MiniRing.Tests" />
+  </ItemGroup>
+</Project>
