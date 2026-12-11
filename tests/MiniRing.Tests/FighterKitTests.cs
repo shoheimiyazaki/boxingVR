@@ -271,13 +271,9 @@ public sealed class FighterKitTests
     }
 
     [TestMethod]
-    public void NotYetAvailable_TrainAndVideo_Exit3()
+    public void NotYetAvailable_Video_Exit3()
     {
         Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-t", "--from", "akira").Code);
-        var (code, json) = Run("train", "kit-t", "--drill", "bag");
-        Assert.AreEqual(ExitCodes.NotAvailable, code);
-        Assert.AreEqual("train-unavailable", FirstError(json));
-        Assert.AreEqual(ExitCodes.Usage, Run("train", "akira", "--drill", "bag").Code, "組み込みは練習させない");
         Assert.AreEqual(ExitCodes.NotAvailable, Run("bout", "--red", "kit-t", "--blue", "akira", "--video", "x.mp4").Code);
     }
 

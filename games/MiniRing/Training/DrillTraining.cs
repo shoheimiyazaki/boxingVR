@@ -82,7 +82,9 @@ public sealed record TrainingOutcome(BotStyle Initial, BotStyle Kept, IReadOnlyL
         var touched = new List<TrainingChange>();
         foreach (var step in held)
         {
-            style = step.ApplyTo(style, step.After);
+            // 一歩は「From → To」の動き。間の持ちこたえなかった一歩を捨てたので今の値が From と違えば、同じ幅だけ動かす（捨てた一歩の分を持ち込まない）。
+            var now = step.ValueIn(style);
+            style = step.ApplyTo(style, now == step.Before ? step.After : now + (step.After - step.Before));
             if (!touched.Any(t => t.Side == step.Side && t.Part == step.Part && t.Value == step.Value))
             {
                 touched.Add(step);
@@ -90,6 +92,12 @@ public sealed record TrainingOutcome(BotStyle Initial, BotStyle Kept, IReadOnlyL
         }
 
         var changes = touched.Select(t => t with { Before = t.ValueIn(initial), After = t.ValueIn(style) }).Where(c => c.Before != c.After).ToList();
+        if (style.NeutralRange != initial.NeutralRange)
+        {
+            // 打つ間合いを上げると、構えて待つ間合いは確かめ（BotStyle.Validated）で間合いの外へ押し上げられ、下げても戻らない。読み直しで同じ値になるよう差分に入れる。
+            changes.Add(new TrainingChange(TrainingChange.Punch, null, nameof(BotStyle.NeutralRange), initial.NeutralRange, style.NeutralRange));
+        }
+
         return (style, changes);
     }
 }

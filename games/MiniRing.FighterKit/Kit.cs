@@ -275,7 +275,7 @@ internal static class Kit
           replay <x.mrrep>                                                                        記録を再生し、ビット単位で同じかを確かめる
           debug bottrace|hitlog --red <id> --blue <id> [--who red|blue] [--seed] [--seconds] [--from] [--to] [--out <接頭辞>]
           debug tools                                                                             使える調べ道具と開発専用の道具
-          train <id> --drill bag|mitts ...                                                        （まだ使えない: 終わりの番号 3）
+          train <id> --drill bag|mitts [--steps] [--evals] [--heldout] [--seconds] [--seed] [--dry-run]   袋・ミットで教育を育てる（education.style と record に書く）
           pack <id> [--out <zip>]  /  import <zip> [--force]                                      共有の zip
           list  /  schema [--out <file>]  /  version
         終わりの番号: 0 成功・1 不合格・2 使い方の誤り・3 このビルドでは使えない。説明: docs/FIGHTER_KIT.md（リリースでは AGENTS.md）

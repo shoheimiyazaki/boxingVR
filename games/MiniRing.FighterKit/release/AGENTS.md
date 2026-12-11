@@ -28,11 +28,12 @@ vgv-fighter debug hitlog   --red my-boxer --blue jin --seconds 30 --out out/x   
 vgv-fighter debug bottrace --red my-boxer --blue jin --seconds 30 --out out/x   # ボットがなぜそう選んだか
 vgv-fighter pack my-boxer --out my-boxer.zip --json       # 共有の zip（中身のハッシュつき）
 vgv-fighter import their.zip --json                       # 受け取った zip を確かめて入れる
+vgv-fighter train my-boxer --drill bag --steps 4 --evals 4 --heldout 8 --seconds 6 --json   # 袋の練習で教育を育てる（--dry-run で書かずに見る）
 ```
 
 - `fighter.json` を直したら毎回 `check`。`profile.heightCm`・`weightKg` は体（`body.build`）から決まる値と一致が要る。`check` の誤りが正しい値を言う。
 - 誤りは `errors[].field`（`body.build.height` の形）と `errors[].file` で場所を言う。`message` は日本語、`messageEn` は英語。
-- `train`（サンドバッグ・ミットで教育を育てる）は、このビルドではまだ使えない（終わりの番号 3）。今は `education` を手で直し、`check` と `bout` で確かめる。
+- `train <id> --drill bag|mitts` はサンドバッグ・ミットの練習で教育を育てる。書くのは、練習で使わなかった種でも良かった値だけ（`education.style` の差分と `record` の 1 件、元は `card/train-backup.json`）。既定は長い（bag で 10 分ほど）ので、まず `--steps 4 --evals 4 --heldout 8 --seconds 6`、`--dry-run` で書かずに見る。組み込み・武器のファイターは断る（2）。練習の後も `check` と `bout` で確かめる。
 - 動画・絵（カード）はこのビルドでは作れない（終わりの番号 3 / `cards: skip`）。
 
 ## 答えと終わりの番号
@@ -50,4 +51,4 @@ Use `vgv-fighter` in this folder to make, check, fight, debug and share fighters
 Rules (enforced by the loader): strength comes only from the body (`body.build` ratios 0.6-1.5; no stat fields); `education` changes inputs only (paths, timing, choice, spacing; no power multipliers); bouts are deterministic per package + `--seed` + version; built-in fighters are read-only templates (copy with `new --from`); never write into the install folder (user folder: `%LOCALAPPDATA%\MiniRing\fighters`, or `--root`, or `VGV_FIGHTER_ROOT`); reserved fields/folders (`extends`, `mind.scripts`, `body/`, `moves/`, `mind/`) are refused.
 
 Loop: `list` → `new <id> --from <built-in>` → edit `<root>/<id>/fighter.json` (schema: `schemas/fighter.schema.json`) → `check <id>` until exit 0 → `bout --red <id> --blue <id> --seed N` (the desktop game lists packages from the same folder after the built-ins; several seeds; `--replay x.mrrep` records it, `replay x.mrrep` verifies it bit-identically, no package needed) → `debug hitlog|bottrace` → `pack <id>` / `import <zip>`.
-Every command supports `--json` (envelope schema `vgv-fighter-kit/1`). Exit codes: 0 ok, 1 check failed, 2 usage error, 3 not available in this build (`train`, video, card images).
+Every command supports `--json` (envelope schema `vgv-fighter-kit/1`). Exit codes: 0 ok, 1 check failed, 2 usage error, 3 not available in this build (video, card images). `train <id> --drill bag|mitts [--steps --evals --heldout --seconds --seed --dry-run]` trains your own unarmed package on the heavy bag or mitts and writes only held-out-confirmed changes into `education.style` plus one date-free `record` entry (backup in `card/train-backup.json`).

@@ -302,8 +302,8 @@ VR の手・頭 ───────────────┼─────�
 
 ## 9. 記録: ファイターキット（2026-12-11、枝 `claude/fighter-kit`）
 
-- AI エージェント（リリースでは利用者のエージェント）向けの CLI `vgv-fighter`（`games/MiniRing.FighterKit`、本体だけを参照）。new・check・bout・debug（bottrace・hitlog・tools）・train（口だけ）・fit-profile・pack・import・list・schema・version。説明書は [../FIGHTER_KIT.md](../FIGHTER_KIT.md)、リリースに同梱する `AGENTS.md`、目録の JSON Schema（`schemas/fighter.schema.json`、組み込みの 29 人と読み込みとの一致をテストが見る）。
+- AI エージェント（リリースでは利用者のエージェント）向けの CLI `vgv-fighter`（`games/MiniRing.FighterKit`、本体だけを参照）。new・check・bout・debug（bottrace・hitlog・tools）・train・fit-profile・pack・import・list・schema・version。説明書は [../FIGHTER_KIT.md](../FIGHTER_KIT.md)、リリースに同梱する `AGENTS.md`、目録の JSON Schema（`schemas/fighter.schema.json`、組み込みの 29 人と読み込みとの一致をテストが見る）。
 - ユーザーのパッケージは `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（`--root`・`VGV_FIGHTER_ROOT`）。組み込みは雛形で読むだけ。インストールのフォルダに書かない。
 - 対戦場から本体へ移した物: `CharacterBout`（2 人のキャラの試合の組み立て）・`BotTraceReport`・`HitLogReport`。試合は変えていない（版はそのまま）。
-- **TODO（train のつなぎ）**: `claude/boxer-training`（サンドバッグ・ミットの練習）が master に入ったら、`TrainCommand` の口（引数・確かめ・exit 3）の中身をその練習の場面につなぐ。決めてある形: 書くのは `education.style` の差分と `record` の 1 件（`kind: "train"`・drill・seed・steps・accepted・heldOutSeeds・before・after・版。日時なし）だけ。採るのは `--held-out-seeds` の使っていない種で比べ直して良かった値だけ（§1.8。`PairedEvaluation` の考え方を本体へ移すか、同じ式を本体に置く）。書く前に `card/train-backup.json`、`--dry-run` は書かない。練習の場面が Arena にあるなら、キットから呼べるよう本体へ移す（キットは Arena を参照しない）。
-- 残した穴（2026-12-11 の続きで 2 つを埋めた: `bout --replay`・記録の版 17、ゲームがユーザーのフォルダを読む）。ゲーム本体（デスクトップ）はまだユーザーのフォルダのパッケージを読まない。動画・カードの絵は開発用だけ。ゲーム全体の発行の手順はまだ無い。
+- **train のつなぎ（済み、2026-12-11 の続き）**: `claude/boxer-training` を枝へ入れ、練習（`trainlab` の袋・ミット）と対にした評価（`PairedEvaluation`）を本体へ移した（`Training/DrillTraining.cs` の `BagTraining`・`MittTraining`・`TrainingOutcome`・`TrainingEducation`、`Statistics/PairedEvaluation.cs`。対戦場の `trainlab` はこれを呼び、比べ直しの記録 `ConfirmLog`・表・動画だけを持つ）。`vgv-fighter train <id> --drill bag|mitts` は同じ練習を自分のパッケージで回し、使わなかった種でも良かった一歩だけを `education.style` の差分にし、`record` に 1 件（drill・種・一歩の数・変わった値の前後・使わなかった種での前後の量・版。日時なし）を足す。書く前に `card/train-backup.json`、一時のフォルダで「読み直したスタイル = 練習の後」を確かめてから入れ替える。決めていた形から変えた所: 引数は trainlab に合わせて `--heldout`（と `--evals`・`--seconds`）、記録の `accepted` は数で、変わった値は `changes`、前後の量は `measures`（docs/FIGHTER_KIT.md §5.5）。
+- 残した穴: 動画・カードの絵・練習の動画は開発用だけ。ゲーム全体の発行の手順はまだ無い。武器のファイターの練習（袋・ミットは拳だけ）。相手ごとの教育（`vs`）を練習で育てる道（今は相手を決めない `education.style` だけ）。

@@ -33,6 +33,6 @@ description: ファイター（キャラクター）のパッケージを作る�
 
 ## 4. 確かめる
 
-- 速い: `dotnet test tests/MiniRing.Tests --filter "FullyQualifiedName~FighterKit&TestCategory!=slow"`。slow: `FighterKitBoutTests`。
+- 速い: `dotnet test tests/MiniRing.Tests --filter "FullyQualifiedName~FighterKit&TestCategory!=slow"`。slow: `FighterKitBoutTests`・`FighterKitTrainRunTests`。
 - リリースの形: `dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -r win-x64 --self-contained true -o <リポジトリの外>` → 発行したフォルダの exe だけで、新しい `--root` で new → check → bout → pack → 別の root へ import（docs/FIGHTER_KIT.md §7）。
-- `train` は `claude/boxer-training` が入るまで exit 3（つなぎ方は docs/plans/FIGHTER_PACKAGE_DESIGN.md §9）。
+- `train` は対戦場の trainlab と同じ練習（本体の `Training/DrillTraining.cs`）。練習の中身を変えたら両方が変わる。書き込みの往復は `FighterKitTrainTests`（速い）、実際に回すのは `FighterKitTrainRunTests`（slow）。
