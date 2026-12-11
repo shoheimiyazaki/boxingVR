@@ -122,7 +122,7 @@ internal sealed class KitReport(string command)
 internal sealed class KitArgs
 {
     /// <summary>値を取らない旗。</summary>
-    private static readonly HashSet<string> Flags = ["json", "force", "quick", "help"];
+    private static readonly HashSet<string> Flags = ["json", "force", "quick", "help", "dry-run"];
 
     private readonly Dictionary<string, string> _options = new(StringComparer.Ordinal);
 
