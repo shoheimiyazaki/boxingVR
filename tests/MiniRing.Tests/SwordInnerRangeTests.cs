@@ -33,12 +33,12 @@ public sealed class SwordInnerRangeTests
             Assert.IsGreaterThanOrEqualTo(style.MinReach, far.Range, $"遠間では剣の間合いの技だけ（seed {seed}: {far.Name}）");
         }
 
-        // 近い距離では、重みが 0 でない技のうち、間合いが今の距離の窓（SwordsmanBot.CloseWindow）に入る技（1 つも無ければいちばん近い技）から選ぶ。
+        // 近い距離では、重みが 0 でない技のうち、間合いが今の距離の窓（教科書の CloseWindow）に入る技（1 つも無ければいちばん近い技）から選ぶ。
         var chosenNames = new HashSet<string>();
         foreach (var distance in new[] { 0.338f, 0.5634f })
         {
             var live = all.Where(t => style.TechniqueWeights!.GetValueOrDefault(t.Name, 1f) > 0f).ToList();
-            var fitting = live.Where(t => MathF.Abs(t.Range - distance) <= SwordsmanBot.CloseWindow).Select(t => t.Name).ToHashSet();
+            var fitting = live.Where(t => MathF.Abs(t.Range - distance) <= style.CloseWindow).Select(t => t.Name).ToHashSet();
             if (fitting.Count == 0)
             {
                 fitting.Add(live.MinBy(t => MathF.Abs(t.Range - distance))!.Name);
@@ -56,6 +56,41 @@ public sealed class SwordInnerRangeTests
 
         // 同じ種・同じ距離なら同じ技（決定的）。
         Assert.AreEqual(Bot(WeaponKind.Katana, 5).PlanAt(0.4225f).Name, Bot(WeaponKind.Katana, 5).PlanAt(0.4225f).Name);
+    }
+
+    /// <summary>
+    /// 相手が詰めてきて、出している技の次の打ちが物打ちで届かなくなった（届く距離 − 今の距離 &gt; 教科書の Overrun）ら、振りかぶりを続けず、
+    /// 今の距離に間合いが合う技を出し直す（技の種類でなく、距離と技の届きの差だけで決まる。2026-12-11、LogicVersion 86）。Overrun が無ければ最後まで出す。
+    /// </summary>
+    [TestMethod]
+    public void AWindUpThatCanNoLongerReachWithTheBlade_IsDropped_ForATechniqueThatFitsTheDistance()
+    {
+        using var game = new BoxingGame();
+        var reach = game.Player.ArmReach;
+        var all = FormSwordsman.Techniques(WeaponKind.Katana, reach, WeaponCatalog.Textbook(WeaponKind.Katana).InnerMinReach!.Value);
+        var men = all.Single(t => t.Name == "flow-men");
+        var close = all.Single(t => t.Name == "flow-tsuka-ate");
+        Assert.IsGreaterThan(0.2817f, men.Range - close.Range, "the two techniques are far apart in range");
+
+        foreach (var overrun in new float?[] { null, 0.2817f })
+        {
+            var bot = new SwordsmanBot([men, close], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate) { PlanMinReach = 0.93f, Overrun = overrun };
+            var sense = game.PlayerSense;
+            bot.Read(sense with { OpponentChest = sense.Self.Origin + (sense.Self.Forward * men.Range) }, 1f / 60f);
+            Assert.AreEqual(men.Name, bot.Current?.Name, "starts the long cut at its own range");
+
+            bot.Read(sense with { OpponentChest = sense.Self.Origin + (sense.Self.Forward * close.Range) }, 1f / 60f);
+            if (overrun is null)
+            {
+                Assert.AreEqual(men.Name, bot.Current?.Name, "without Overrun the wind-up runs to the end");
+                Assert.AreEqual(0, bot.Abandoned);
+            }
+            else
+            {
+                Assert.AreEqual(1, bot.Abandoned, "the long cut is dropped when the opponent is inside its reach");
+                Assert.AreEqual(close.Name, bot.Current?.Name, "and the technique that fits the distance is thrown instead");
+            }
+        }
     }
 
     [TestMethod]

@@ -44,7 +44,7 @@ internal static class MaaiLab
     /// <summary>1 打の記録。<paramref name="LaunchTime"/> は打ち出した時刻（拳は溜めを終えた歩、蹴り・武器は技を始めた歩）、
     /// <paramref name="EndTime"/> は技の時計が終わった時刻 [s]（試合の始めから）。</summary>
     internal sealed record Throw(string Attacker, string Opponent, string Technique, string Kind, float Reach, float LaunchD, float ImpactD, int Hits, int Clean, float Damage, float MaxHit,
-        float LaunchTime = float.NaN, float EndTime = float.NaN);
+        float LaunchTime = float.NaN, float EndTime = float.NaN, float PlanRange = float.NaN, int SelfCells = 0);
 
     private sealed class Open(string label, string kind, float now)
     {
@@ -61,6 +61,8 @@ internal static class MaaiLab
         public float Damage;
         public float MaxHit;
         public float? ImpactD;
+        public float PlanRange = float.NaN;
+        public int SelfCells;
     }
 
     /// <summary>1 人の打ちの追跡（コーナーごと）。</summary>
@@ -199,7 +201,7 @@ internal static class MaaiLab
                     if (sword.Used.Count != _swordUsed && _swordUsed >= 0 && sword.Used.Count > 0)
                     {
                         Close("W");
-                        Start("W", sword.Used[^1], "weapon", now, d);
+                        Start("W", sword.Used[^1], "weapon", now, d).PlanRange = sword.UsedRange.Count == sword.Used.Count ? sword.UsedRange[^1] : float.NaN;
                     }
 
                     _swordUsed = sword.Used.Count;
@@ -234,6 +236,19 @@ internal static class MaaiLab
             var o = new Open(label, kind, now) { LaunchD = d, LaunchAt = d is null ? null : now };
             _open[slot] = o;
             return o;
+        }
+
+        /// <summary>自分の武器が自分の体を削ったセルを、今の武器の打ちへ付ける（打ちが無ければ「技の外」の打ちとして残す）。</summary>
+        public void SelfCut(int cells, float d, float now)
+        {
+            if (!_open.TryGetValue("W", out var o))
+            {
+                Start("W?", "(構えの武器が自分を斬った)", "other", now, d).SelfCells = cells;
+                Close("W?");
+                return;
+            }
+
+            o.SelfCells += cells;
         }
 
         /// <summary>当たりを、その手・脚・武器の今の打ちへ付ける。打ちが無ければ「技の外」の打ちとして残す。</summary>
@@ -284,7 +299,7 @@ internal static class MaaiLab
 
             var launch = o.LaunchD ?? o.ImpactD ?? 0f;
             sink.Add(new Throw(id, opponent, o.Label, o.Kind, reach, launch, o.ImpactD ?? float.NaN, o.Hits, o.Clean, o.Damage, o.MaxHit,
-                o.LaunchAt ?? o.Started, o.EndedAt ?? o.LastSeen));
+                o.LaunchAt ?? o.Started, o.EndedAt ?? o.LastSeen, o.PlanRange, o.SelfCells));
         }
     }
 
@@ -394,6 +409,11 @@ internal static class MaaiLab
             {
                 var t = hit.Attacker == game.Player ? redT : blueT;
                 t.Hit("W", hit.Damage, hit.Zone != HitZone.Guard, after, now);
+            }
+
+            foreach (var hit in game.SelfWeaponHits)
+            {
+                (hit.Attacker == game.Player ? redT : blueT).SelfCut(hit.Cells, after, now);
             }
         }
 
@@ -589,10 +609,10 @@ internal static class MaaiLab
 
     public static string Csv(IReadOnlyList<Throw> throws)
     {
-        var sb = new StringBuilder("attacker,opponent,technique,kind,reach_m,launch_m,impact_m,hits,clean,damage,max_hit\n");
+        var sb = new StringBuilder("attacker,opponent,technique,kind,reach_m,launch_m,impact_m,hits,clean,damage,max_hit,plan_m,self_cells,launch_s\n");
         foreach (var t in throws)
         {
-            sb.AppendLine(string.Create(Inv, $"{t.Attacker},{t.Opponent},{t.Technique},{t.Kind},{t.Reach:0.0000},{t.LaunchD:0.0000},{(float.IsNaN(t.ImpactD) ? "" : t.ImpactD.ToString("0.0000", Inv))},{t.Hits},{t.Clean},{t.Damage:0.0000},{t.MaxHit:0.0000}"));
+            sb.AppendLine(string.Create(Inv, $"{t.Attacker},{t.Opponent},{t.Technique},{t.Kind},{t.Reach:0.0000},{t.LaunchD:0.0000},{(float.IsNaN(t.ImpactD) ? "" : t.ImpactD.ToString("0.0000", Inv))},{t.Hits},{t.Clean},{t.Damage:0.0000},{t.MaxHit:0.0000},{(float.IsNaN(t.PlanRange) ? "" : t.PlanRange.ToString("0.0000", Inv))},{t.SelfCells},{t.LaunchTime:0.00}"));
         }
 
         return sb.ToString();

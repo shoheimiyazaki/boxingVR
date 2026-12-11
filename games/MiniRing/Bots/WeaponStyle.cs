@@ -79,6 +79,18 @@ public sealed record WeaponStyle
     /// </summary>
     public float? InnerMinReach { get; init; }
 
+    /// <summary>
+    /// すでに近いとき（<see cref="InnerMinReach"/>）に、今の距離に合う技として数える間合いの幅 [m]（<see cref="SwordsmanBot.CloseWindow"/>）。
+    /// 広いほど、近くても間合いの長い技を選んで下がってから出す。既定は今までの値（0.4225 m）。
+    /// </summary>
+    public float CloseWindow { get; init; } = SwordsmanBot.LegacyCloseWindow;
+
+    /// <summary>
+    /// 出している技を捨てる届きの余り [m]（<see cref="SwordsmanBot.Overrun"/>: 次の打ちが物打ちで届く距離より、今の距離がこれ以上近いと、
+    /// 振りかぶりをやめて今の距離に合う技を選び直す）。null なら技を最後まで出す（今まで）。
+    /// </summary>
+    public float? Overrun { get; init; }
+
     /// <summary>折れた武器を使い続ける、残った長さの下限 [腕の長さ]（<see cref="DisarmedFallback"/>）。</summary>
     public float KeepReach { get; init; } = DisarmedFallback.DefaultKeepReach;
 
@@ -143,6 +155,11 @@ public sealed record WeaponStyle
         }
 
         InRange(KeepReach, 0f, 3f, nameof(KeepReach));
+        InRange(CloseWindow, 0f, 2f, nameof(CloseWindow));
+        if (Overrun is { } overrun)
+        {
+            InRange(overrun, 0f, 2f, nameof(Overrun));
+        }
         foreach (var (form, id) in VrForms ?? new Dictionary<string, string>())
         {
             if (!VrMotionForms.Embedded.Contains(id))

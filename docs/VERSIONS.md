@@ -158,6 +158,7 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
+- **86**（2026-12-11、仮番号、枝 `claude/lab-weapon-motions`、docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 4 段）: 剣士のボットは、出している技の次の打ちが物打ちで届く距離（`MotionAim.Curve`: 打ちごとの届きから型の残りの踏み込みを引いた値）より今の距離が `WeaponStyle.Overrun` 以上近いと、振りかぶりを捨てて今の距離に合う技を出し直す（合う技が無ければ構えて次の技の間合いへ下がる）。すでに近いときの技の窓 `CloseWindow` を定数から教科書へ（既定は今までの 0.4225 m）。刀だけ `Overrun` 0.2817・`CloseWindow` 0.2254（ほかの武器は今までと同じ試合）。
 - **85**（2026-12-11、仮番号、枝 `claude/lab-weapon-motions`、docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 3 段）: ラボ 4b90eaa・7fc752f を写した。刀の流れる型を片刃に（つなぐとき刃の向きの符号を返さず、前の斬りの止めで手を半分返す `FlowForms.HalfTurn`、燕返し・切り返しは弧ごとの面 `FlowForms.Arcs`）。刀の技の表の胴・逆胴の当たりの鍵を前へ（刀の物打ちの届き 0.63 → 1.00 m）、逆袈裟の振りかぶりを左・上へ（目標の刃が体の箱に入らない）、燕返しの下りの底・切り返しの中の鍵（この 3 つはロングソード・片手剣と盾・こん棒・バットにも効く）。刀に近間の流れる型 5（`flow-tsuka-ate`・`flow-oshi-giri`・`flow-hiki-do`・`flow-mae-geri`・`flow-katate-tsuki`、`SwordForms.KatanaClose.cs`）を足し、katana.json の `InnerMinReach` で内側の技に入る。`SwordFormSkills.json` に変わった型・新しい型の狙いの命中割合を撮り直した。
 
 - **84**（2026-12-10、仮番号、枝 `claude/lab-weapon-motions`、docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5。同じ指示）: ロングソード・片手剣と盾・こん棒・バットの既定の型を、ラボ 14ebe57 の刀の技の表を武器ごとの倍率（Tempo・振り抜き・体の倍率: `SwordForms.LabWeapons.cs`）で回した流れる型へ（ロングソード 16・剣と盾 16・こん棒 16・バット 19 = 両手のこん棒の技の表 + バットの振り 3）。こん棒は `ClubBot` から型の剣士（`FormSwordsman`、片手）へ。`bat.json`・`club.json` に `InnerMinReach` 0.2817（刀・ロングソードと同じ値。バットの型は物打ちの届きが全部 0.93 m 未満）、`longsword.json` の技の重み（旧型の名前）を空に、konrad・edgar の `weaponBot.Forms`（旧型の差分）を外した。旧型は `FormSwordsman.Legacy…`（こん棒は `ClubBot`）に退避。体（PhysicsVersion）は変えない。

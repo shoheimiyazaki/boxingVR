@@ -52,6 +52,46 @@ public static class MotionAim
     public static float StrikingEndX(MotionTechnique technique, float armReach) =>
         Landings.GetOrAdd((technique, armReach), key => Compute(key.Item1, key.Item2)).EndX;
 
+    private static readonly ConcurrentDictionary<(MotionTechnique, float), ReachCurve> Curves = new();
+
+    /// <summary>
+    /// 技の届きの時間の表（<see cref="ReachCurve"/>）: 踏み込みの積み上げと、打ちごとの時刻・物打ちの届き。最初の打ちは <see cref="Landing"/> と同じ所、
+    /// 2 本目からは型の的を通る時刻（<see cref="SwordMotion.Strikes"/>）のフレームの、同じ打つ端の物打ちの前への届き。
+    /// </summary>
+    public static ReachCurve Curve(MotionTechnique technique, float armReach)
+    {
+        ArgumentNullException.ThrowIfNull(technique);
+        return Curves.GetOrAdd((technique, armReach), key => ComputeCurve(key.Item1, key.Item2));
+    }
+
+    private static ReachCurve ComputeCurve(MotionTechnique technique, float armReach)
+    {
+        var (point, frame) = Landing(technique, armReach);
+        var frames = technique.Motion.Frames;
+        var dt = technique.Motion.FrameTime;
+        var advance = new float[frames.Count];
+        for (var i = 0; i < frames.Count; i++)
+        {
+            advance[i] = (i > 0 ? advance[i - 1] : 0f) + (frames[i].Velocity.Z * dt);
+        }
+
+        var strikes = new List<(float Time, float Reach)> { (frame * dt, point.Z) };
+        var top = Weapon.GripOf(technique.Weapon);
+        var guardX = top.X + 0.0338f;
+        var tipX = StrikingEndX(technique, armReach);
+        var monouchi = (tipX < top.X ? tipX - top.X : (guardX - top.X) + (0.8f * (tipX - guardX))) / armReach;
+        foreach (var time in technique.Motion.Strikes ?? [])
+        {
+            var k = Math.Clamp((int)MathF.Round(time / dt), 0, frames.Count - 1);
+            if (k > frame)
+            {
+                strikes.Add((k * dt, (frames[k].Right + (frames[k].Blade * monouchi)).Z + advance[k]));
+            }
+        }
+
+        return new ReachCurve(advance, dt, [.. strikes.OrderBy(s => s.Time)]);
+    }
+
     private static (Vector3 Point, int Frame, float EndX) Compute(MotionTechnique technique, float armReach)
     {
         var top = Weapon.GripOf(technique.Weapon);
@@ -190,5 +230,31 @@ public static class MotionAim
         }
 
         return technique with { Motion = technique.Motion with { Frames = aimed } };
+    }
+}
+
+/// <summary>
+/// 技の届きの時間の表（<see cref="MotionAim.Curve"/>。体フレーム、腕の長さを 1 とした値）。
+/// </summary>
+/// <param name="Advance">フレームごとの、型の始めからの踏み込みの積み上げ（前 +Z）。</param>
+/// <param name="FrameTime">フレームの間隔 [録った速さの秒]。</param>
+/// <param name="Strikes">打ちごとの時刻 [録った速さの秒] と、その時の物打ちの前への届き（型の始めの体の位置から、踏み込みを足した値）。時刻の順。</param>
+public sealed record ReachCurve(float[] Advance, float FrameTime, IReadOnlyList<(float Time, float Reach)> Strikes)
+{
+    /// <summary>
+    /// 型の時刻 <paramref name="time"/> の体の位置から見て、次の打ちが物打ちで届く前への距離 [腕の長さ]。打ちが残っていなければ null。
+    /// </summary>
+    public float? Next(float time)
+    {
+        foreach (var (at, reach) in Strikes)
+        {
+            if (at > time)
+            {
+                var k = Math.Clamp((int)(time / FrameTime), 0, Advance.Length - 1);
+                return reach - Advance[k];
+            }
+        }
+
+        return null;
     }
 }

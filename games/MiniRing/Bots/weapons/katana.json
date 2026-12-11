@@ -38,6 +38,8 @@
   "TechniqueWeights": {"flow-kote-men":0.5},
   "MinReach": 0.93,
   "InnerMinReach": 0.2817,
+  "CloseWindow": 0.2254,
+  "Overrun": 0.2817,
   "KeepReach": 0.35,
   "ClubRange": 1.014,
   "ClubRest": 1.007,

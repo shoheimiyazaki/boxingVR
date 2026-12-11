@@ -303,6 +303,9 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>技を出した時の間合い（胸と胸の水平の距離、順に）。</summary>
     public List<float> UsedAt { get; } = [];
 
+    /// <summary>技を出した時の、その技の間合い（<see cref="RangeOf"/>: 狙いのずれ・武器の折れを入れた値、順に）。出した距離（<see cref="UsedAt"/>）と比べて、間合いの内側で出したかを測る。</summary>
+    public List<float> UsedRange { get; } = [];
+
     /// <summary>受けた回数。</summary>
     public int Blocks { get; private set; }
 
@@ -365,8 +368,32 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>今の相手との水平の距離 [m]（毎歩）。技を決めるとき、すでに近いかを見る。</summary>
     private float _distance = float.MaxValue;
 
-    /// <summary>すでに近いときに、今の距離に合う技として数える間合いの幅 [m]（出す窓 <see cref="MotionTechnique.Window"/> より広い: 数 cm 歩いて合わせてから出す。手で決めた値）。</summary>
-    public const float CloseWindow = 0.4225f;
+    /// <summary>
+    /// すでに近いときに、今の距離に合う技として数える間合いの幅 [m]（出す窓 <see cref="MotionTechnique.Window"/> より広い: 数 cm 歩いて合わせてから出す）。
+    /// 教科書の値（<see cref="WeaponStyle.CloseWindow"/>）。既定は今までの手で決めた値 <see cref="LegacyCloseWindow"/>。
+    /// </summary>
+    public float CloseWindow { get; init; } = LegacyCloseWindow;
+
+    /// <summary>今までの <see cref="CloseWindow"/> の値 [m]（LogicVersion 47 で手で決めた 0.15 m を実物大へ換算した値）。</summary>
+    public const float LegacyCloseWindow = 0.4225f;
+
+    /// <summary>
+    /// 出している技を捨てる、届きの余り [m]: 次の打ちの物打ちが届く距離（型の残りの踏み込みを引いた値）より、今の距離がこれ以上近いと、
+    /// 振りかぶりを続けても物打ちで打てない（刃の根元・手・柄で当たる）ので、その技をやめて今の距離に合う技を選び直す（合う技が無ければ構えて、
+    /// 次の技の間合いへ下がる）。null なら技を最後まで出す（今まで）。教科書の値（<see cref="WeaponStyle.Overrun"/>）。
+    /// </summary>
+    public float? Overrun { get; init; }
+
+    /// <summary>出している技を、相手が近すぎて捨てた回数（<see cref="Overrun"/>）。</summary>
+    public int Abandoned { get; private set; }
+
+    /// <summary>出している技の届きの時間の表（狙いでずらす前の技から）と、その技の間合いと表の最初の届きの差 [m]（狙いの前後・武器の折れ）。</summary>
+    private ReachCurve? _currentCurve;
+
+    private float _currentOffset;
+
+    /// <summary>今の距離 <paramref name="distance"/> と技 <paramref name="technique"/> の間合いの差 [m]（正 = 遠い、負 = 近すぎる）。</summary>
+    private float Miss(MotionTechnique technique, float distance) => distance - RangeOf(technique);
 
     /// <summary>テスト用: 全部の技（<see cref="Pool"/>）のうち、間合いが今の距離 <paramref name="distance"/> にいちばん近い技（<see cref="NearestByRange"/>）。</summary>
     internal MotionTechnique NearestAt(float distance) => NearestByRange(Pool, distance);
@@ -377,8 +404,8 @@ public sealed class SwordsmanBot : IFighterControl
     /// </summary>
     private MotionTechnique NearestByRange(IReadOnlyList<MotionTechnique> from, float distance)
     {
-        var best = from.Min(t => MathF.Abs(RangeOf(t) - distance));
-        var ties = from.Where(t => MathF.Abs(RangeOf(t) - distance) - best <= 0.002817f).ToList();
+        var best = from.Min(t => MathF.Abs(Miss(t, distance)));
+        var ties = from.Where(t => MathF.Abs(Miss(t, distance)) - best <= 0.002817f).ToList();
         return ties.Count == 1 ? ties[0] : PickFrom(ties);
     }
 
@@ -495,7 +522,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>自分の武器が折れて失った長さ [m]（毎歩 <see cref="FighterSense.SelfWeapon"/> から）。</summary>
     private float _lost;
 
-    private bool Fits(MotionTechnique technique, float distance) => MathF.Abs(distance - RangeOf(technique)) <= MotionTechnique.Window;
+    private bool Fits(MotionTechnique technique, float distance) => MathF.Abs(Miss(technique, distance)) <= MotionTechnique.Window;
 
     /// <summary>
     /// 次に狙う技: 狙う部位が無ければ全ての技から乱数で。あれば、その部位を打てた割合（<see cref="MotionTechnique.Skill"/>）がいちばん高い技の
@@ -515,7 +542,7 @@ public sealed class SwordsmanBot : IFighterControl
         // 連続の量（距離と間合い）と重みだけで決め、技の種類で分けない。
         if (!ReferenceEquals(PlanPool, Pool) && _distance < PlanPool.Min(RangeOf) - MotionTechnique.Window)
         {
-            var fitting = Pool.Where(t => MathF.Abs(RangeOf(t) - _distance) <= CloseWindow).ToList();
+            var fitting = Pool.Where(t => MathF.Abs(Miss(t, _distance)) <= CloseWindow).ToList();
             return fitting.Count > 0 ? PickFrom(fitting) : NearestByRange(Pool, _distance);
         }
 
@@ -586,6 +613,25 @@ public sealed class SwordsmanBot : IFighterControl
             _cut.Cancel();
             _cutState = CutState.Off;
             return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist);
+        }
+
+        if (_current is { } running && Overran(running, distance))
+        {
+            // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨て、今の距離に合う技があれば出し直す（無ければ構えて次の技の間合いへ）。
+            Abandoned++;
+            _current = null;
+            _plan = null;
+            _cut.Cancel();
+            _cutState = CutState.Off;
+            // 打って離れる間合いの取り方なら、出し直せないときは遠間へ下がって待ち直す（攻めの途中のまま計画が無いと、次の攻めに出られない）。
+            _attacking = false;
+            _retreating = _hitAndAway is not null;
+            _retreatStart = _time;
+            var fitting = Pool.Where(x => Fits(x, distance)).ToList();
+            if (fitting.Count > 0)
+            {
+                return Strike(PickFrom(fitting), sense, face, distance);
+            }
         }
 
         if (_current is { } technique)
@@ -714,9 +760,32 @@ public sealed class SwordsmanBot : IFighterControl
         return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist, move);
     }
 
+    /// <summary>
+    /// 出している技の次の打ちが、相手が近すぎて物打ちで届かないか（<see cref="Overrun"/>）: 型の今の時刻の体の位置から次の打ちが届く距離と、
+    /// 今の距離の差が <see cref="Overrun"/> を超える。刃の通り道で振っている間・蹴り・打ちの残っていない戻りは見ない。
+    /// </summary>
+    private bool Overran(MotionTechnique technique, float distance)
+    {
+        if (Overrun is not { } overrun || _currentCurve is not { } curve || _cutState == CutState.Running || technique.Motion.Kick is not null || _armReach <= 0f)
+        {
+            return false;
+        }
+
+        var time = Pacing is null ? (_time - _start) * _rate : _phase;
+        if (curve.Next(time) is not { } next)
+        {
+            return false;
+        }
+
+        return _currentOffset + (next * _armReach) - distance > overrun;
+    }
+
     /// <summary>技 <paramref name="technique"/> を今の間合い <paramref name="distance"/> から出す。</summary>
     private FighterCommand Strike(MotionTechnique technique, in FighterSense sense, Vector3 face, float distance)
     {
+        var range = RangeOf(technique);
+        _currentCurve = _armReach > 0f && technique.Motion.Kick is null ? MotionAim.Curve(technique, _armReach) : null;
+        _currentOffset = _currentCurve is null ? 0f : range - (MotionAim.Landing(technique, _armReach).Point.Z * _armReach);
         // 狙う部位があれば、今のその位置へ両手の通り道をずらす（姿勢でなく目標の通り道を変える）。
         if (Aim is { } aimAt)
         {
@@ -739,6 +808,7 @@ public sealed class SwordsmanBot : IFighterControl
         _gate = 1f;
         Used.Add(technique.Name);
         UsedAt.Add(distance);
+        UsedRange.Add(range);
         _cut.Cancel();
         _cutState = BladeCut is not null && technique.Motion.Kick is null ? CutState.Waiting : CutState.Off;
         return MotionImitation.ToCommand(Clear(technique.Motion.Frames[0]), sense, face, _rate, _walkSpeed, _maxTwist);

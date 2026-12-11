@@ -241,6 +241,8 @@ public static class FormSwordsman
             Pacing = style.Pacing,
             Weights = style.TechniqueWeights,
             PlanMinReach = style.InnerMinReach is null ? 0f : style.MinReach,
+            CloseWindow = style.CloseWindow,
+            Overrun = style.Overrun,
             RearLength = RearLength(weapon, armReach),
             OffhandRadius = offhandRadius,
             BladeCut = style.BladeCut,
