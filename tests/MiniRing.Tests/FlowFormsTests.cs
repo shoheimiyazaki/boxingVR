@@ -403,7 +403,11 @@ public sealed class FlowFormsTests
             "どちらも生きて立っているなら、最後の 15 秒も動いている（構えたまま止まり合わない）");
     }
 
-    /// <summary>刀どうしの短い試合 1 本: 流れる型が既定の剣士が技を出し（斬れる）、試合が止まらず進む（倒れて動かなくならない）。</summary>
+    /// <summary>
+    /// 刀どうしの短い試合 1 本: 流れる型が既定の剣士が技を出し（斬れる）、試合が止まらず進む（倒れて動かなくならない）。
+    /// ラウンドが K.O. で決まったら（<see cref="BoxingGame.RoundOver"/>）そこで止めて測る: 決まったラウンドの数秒後に次のラウンドの世界が作り直され、
+    /// 削れた体が新しい体に替わる（削れを 0 と数え、コーナーへ戻る移動を動いたと数えてしまう。LogicVersion 87 で K.O. が 14 秒へ早まって 30 秒の中に入った）。
+    /// </summary>
     [TestMethod]
     [TestCategory("slow")]
     public void TwoKatanaFightersWithTheFlowForms_SwingAndCut_AndTheBoutKeepsGoing()
@@ -421,9 +425,11 @@ public sealed class FlowFormsTests
         var (redBefore, blueBefore) = (Cells(game.Player.Voxels!), Cells(game.Cpu.Voxels!));
         var moved = 0f;
         var last = game.Player.ShoulderCenter;
-        for (var i = 0; i < 1800 && !game.Player.IsDead && !game.Cpu.IsDead; i++)
+        var seconds = 0f;
+        for (var i = 0; i < 1800 && !game.Player.IsDead && !game.Cpu.IsDead && !game.RoundOver; i++)
         {
             game.Step(default, 1f / 60f);
+            seconds = (i + 1) / 60f;
             if (i >= 900)
             {
                 moved += Vector3.Distance(last, game.Player.ShoulderCenter);
@@ -433,8 +439,9 @@ public sealed class FlowFormsTests
         }
 
         var lost = (redBefore - Cells(game.Player.Voxels!)) + (blueBefore - Cells(game.Cpu.Voxels!));
-        Console.WriteLine($"flow bout: cells lost {lost}, red dead {game.Player.IsDead}, blue dead {game.Cpu.IsDead}, red moved in the last 15 s {moved:F2} m");
+        Console.WriteLine($"flow bout: {seconds:F2} s, round over {game.RoundOver} ({game.FinishReason}), cells lost {lost}, red dead {game.Player.IsDead}, blue dead {game.Cpu.IsDead}, red moved in the last 15 s {moved:F2} m");
         Assert.IsGreaterThan(0, lost, "流れる型の斬りが当たって削れる");
-        Assert.IsTrue(game.Player.IsDead || game.Cpu.IsDead || moved > 0.5f, "どちらも生きているなら、最後の 15 秒も動いている（倒れて止まったままではない）");
+        Assert.IsTrue(game.Player.IsDead || game.Cpu.IsDead || game.RoundOver || moved > 0.5f,
+            "どちらも生きていてラウンドが決まっていないなら、最後の 15 秒も動いている（倒れて止まったままではない）");
     }
 }
