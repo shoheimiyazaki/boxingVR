@@ -306,4 +306,4 @@ VR の手・頭 ───────────────┼─────�
 - ユーザーのパッケージは `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（`--root`・`VGV_FIGHTER_ROOT`）。組み込みは雛形で読むだけ。インストールのフォルダに書かない。
 - 対戦場から本体へ移した物: `CharacterBout`（2 人のキャラの試合の組み立て）・`BotTraceReport`・`HitLogReport`。試合は変えていない（版はそのまま）。
 - **TODO（train のつなぎ）**: `claude/boxer-training`（サンドバッグ・ミットの練習）が master に入ったら、`TrainCommand` の口（引数・確かめ・exit 3）の中身をその練習の場面につなぐ。決めてある形: 書くのは `education.style` の差分と `record` の 1 件（`kind: "train"`・drill・seed・steps・accepted・heldOutSeeds・before・after・版。日時なし）だけ。採るのは `--held-out-seeds` の使っていない種で比べ直して良かった値だけ（§1.8。`PairedEvaluation` の考え方を本体へ移すか、同じ式を本体に置く）。書く前に `card/train-backup.json`、`--dry-run` は書かない。練習の場面が Arena にあるなら、キットから呼べるよう本体へ移す（キットは Arena を参照しない）。
-- 残した穴: キットの試合の記録（`.mrrep`）は書かない（素手のキャラの試合の記録は `RedBotStyle` を要る形のため）。ゲーム本体（デスクトップ）はまだユーザーのフォルダのパッケージを読まない。動画・カードの絵は開発用だけ。ゲーム全体の発行の手順はまだ無い。
+- 残した穴（2026-12-11 の続きで 2 つを埋めた: `bout --replay`・記録の版 17、ゲームがユーザーのフォルダを読む）。ゲーム本体（デスクトップ）はまだユーザーのフォルダのパッケージを読まない。動画・カードの絵は開発用だけ。ゲーム全体の発行の手順はまだ無い。

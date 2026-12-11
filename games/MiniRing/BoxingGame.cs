@@ -65,6 +65,18 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     /// </summary>
     public IReadOnlyList<Characters.FighterPackageRef>? Packages { get; init; }
 
+    /// <summary>
+    /// 赤の操作元 <see cref="Player"/> が <see cref="Bots.BotCatalog.Bot"/>（このスタイル）で作るボットのとき、そのスタイル（解決済みの全体）。
+    /// 試合の計算は読まない（記録だけが読む: <see cref="RedBotStyle"/> を持たないボット同士の試合 = 名簿のリーグ・ファイターキットを、記録から同じ操作元で作り直すため）。
+    /// </summary>
+    public Bots.BotStyle? RedControlStyle { get; init; }
+
+    /// <summary>
+    /// 青の操作元 <see cref="Cpu"/> が <see cref="Bots.BotCatalog.Bot"/>（このスタイル）で作るボットで、<see cref="CpuStyleJson"/> を持たないときのそのスタイル。
+    /// 試合の計算は読まない（<see cref="CpuStyleJson"/> は休みの動作・倒れた相手への攻めの好みに効くので、持たせると試合が変わる。記録だけのために別に持つ）。
+    /// </summary>
+    public Bots.BotStyle? CpuControlStyle { get; init; }
+
     /// <summary>席 <paramref name="seat"/> のチーム（<see cref="Teams"/> が無ければ席ごとに別のチーム = 全員が敵）。</summary>
     public int TeamOf(int seat) => Teams is { } teams && seat >= 0 && seat < teams.Count ? teams[seat] : seat;
 

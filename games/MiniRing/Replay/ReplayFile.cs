@@ -19,7 +19,8 @@ public sealed record ReplayHeader(int Seed, string TuningJson, string Host, stri
         {
             var corners = CpuStyleJson.Length == 0 ? Bots.BotCatalog.Corners(Bots.BotCatalog.Legacy)
                 : Bots.BotCatalog.Corners(Bots.BotStyle.FromJson(CpuStyleJson) with { Name = CpuName });
-            return (MatchSettings?.Apply(corners) ?? corners) with { Packages = Packages };
+            // CPU の名前は記録の値（スタイルを CpuControlStyleJson で持つ記録は、上の基の名前が legacy になる）
+            return (MatchSettings?.Apply(corners) ?? corners) with { Packages = Packages, CpuName = CpuName };
         }
     }
 
@@ -47,6 +48,8 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 ///                | v5: 左右の手形 int32 | 左右の脚指令（有無、目標、膝目標・向きの有無と値、Spring）
 ///   0x02 Checksum: int32 step（そのステップを終えた直後）| uint64 BoxingGame.StateChecksum()
 /// </code>
+/// 版 17: 並びは版 16 と同じで、matchSettings の JSON に RedControlStyleJson・CpuControlStyleJson（<see cref="BoxingCorners.RedBotStyle"/>・CpuStyleJson を持たないボット同士の試合の、
+/// 操作元 <see cref="Bots.BotCatalog.Bot"/> のスタイル。名簿のリーグ・ファイターキットの試合）が入りうる。前の版のビルドが黙って別のボットで再生しないよう版を上げた。
 /// 版 16: 見出しの最後（material の後）に席ごとのファイターのパッケージの印（int32 数 | 数 × (int32 席 | string id | string ハッシュ)。<see cref="Characters.FighterPackageRef"/>）。
 /// 記録は解決済みの値で回るので、パッケージが後で変わっても再生できる（印はどの版のパッケージで撮ったかを見分けるため）。版 15 までの記録は印なし。
 /// 版 15: 見出しの最後（matchSettings の後）に int32 material（材料の版、L1: <see cref="Materials.MaterialTable.Version"/>）。physics の欄は体の版（L2〜L3: <see cref="Fighter.BodyVersion"/>）。
@@ -63,7 +66,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 16;
+    public const int Version = 17;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>
@@ -198,13 +201,13 @@ public static class ReplayFile
                 header = header with { Packages = ReadPackages(reader) };
             }
 
-            if (header.CpuStyleJson.Length == 0 && header.CpuName != Bots.BotCatalog.Legacy)
+            if (header.CpuStyleJson.Length == 0 && header.CpuName != Bots.BotCatalog.Legacy && header.MatchSettings?.CpuControlStyleJson is null)
             {
                 throw new InvalidDataException($"Replay CPU '{header.CpuName}' has no recorded style.");
             }
 
             // 仕組みの違うボットで再生すると、黙ってどこかでずれる。読む前にはっきり断る。
-            if ((header.CpuStyleJson.Length > 0 || header.MatchSettings?.RedBotStyleJson is not null)
+            if ((header.CpuStyleJson.Length > 0 || header.MatchSettings is { RedBotStyleJson: not null } or { RedControlStyleJson: not null } or { CpuControlStyleJson: not null })
                 && header.CpuLogic != Bots.BoxerBot.LogicVersion)
             {
                 throw new InvalidDataException(

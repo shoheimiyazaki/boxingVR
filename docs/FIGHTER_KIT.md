@@ -130,8 +130,12 @@ vgv-fighter check <id|パス> [--vs <組み込みの id>] [--seconds 8] [--seed 
 ### 5.3 bout — 試合を回す
 
 ```
-vgv-fighter bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json]
+vgv-fighter bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json] [--replay x.mrrep]
+vgv-fighter replay <x.mrrep>
 ```
+
+`--replay` は試合の記録（ゲームと同じ `.mrrep`）を書きます（記録しても試合は変わらない）。記録は解決済みの値（体・顔・教科書に教育を重ねたスタイル・武器の型）を持つので、**パッケージを消しても・受け取った人がパッケージを持っていなくても**再生できます（印としてパッケージの id とハッシュも持つ）。
+`replay` は記録を最後まで再生し、1 秒ごとのチェックサムが全部一致するか（ビット単位で同じ試合か）を確かめます（`result`: steps・checksums・checksumsMatched・firstDivergence・reproduced・packages）。ずれたら終わりの番号 1、体・材料・判断の版が違う記録は読めずに 1（code `replay`）。ゲームのリプレイの画面でも見られます（docs/REPLAY.md、記録の版 17）。
 
 名簿のリーグ（開発用の `rosterleague`）と同じ組み立て（`CharacterBout.For`、ゲームの中の 1 か所）で、描かずに回します。組み込みどうしならリーグと同じ試合です（テスト `FighterKitBoutTests`）。
 

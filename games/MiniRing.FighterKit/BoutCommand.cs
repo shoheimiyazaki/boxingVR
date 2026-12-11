@@ -11,7 +11,7 @@ internal static class BoutCommand
 {
     public static int Run(KitArgs args, KitReport report)
     {
-        args.Allow(0, "red", "blue", "seconds", "seed", "out", "video");
+        args.Allow(0, "red", "blue", "seconds", "seed", "out", "video", "replay");
         if (args.Get("video") is not null)
         {
             throw new KitException(ExitCodes.NotAvailable, "video-unavailable",
@@ -24,14 +24,22 @@ internal static class BoutCommand
         var blue = Kit.Find(root, args.Get("blue") ?? throw KitException.Usage("--blue <id|パス> を書いてください。", "Missing --blue <id|path>."));
         var seconds = args.Float("seconds", 30f, 1f, 900f);
         var seed = args.Int("seed", 1);
+        var replayPath = args.Get("replay") is { } replayRequested ? Kit.OutputPath(replayRequested, "--replay") : null;
         BoutSummary bout;
         try
         {
-            bout = KitBout.Run(red.Character, blue.Character, seed, seconds);
+            using var replay = replayPath is null ? null : new FileStream(replayPath, FileMode.Create, FileAccess.Write, FileShare.Read);
+            bout = KitBout.Run(red.Character, blue.Character, seed, seconds, replay: replay);
         }
-        catch (Exception e) when (e is not KitException)
+        catch (Exception e) when (e is not (KitException or IOException or UnauthorizedAccessException))
         {
             throw new KitException(ExitCodes.CheckFailed, "bout", $"試合の中で例外: {e.GetType().Name}: {e.Message}", $"Exception during the bout: {e.GetType().Name}: {e.Message}");
+        }
+
+        if (replayPath is not null)
+        {
+            report.Result["replay"] = replayPath;
+            report.Line($"記録: {replayPath}（確かめる: vgv-fighter replay {Path.GetFileName(replayPath)}）");
         }
 
         report.Result["red"] = red.Describe();

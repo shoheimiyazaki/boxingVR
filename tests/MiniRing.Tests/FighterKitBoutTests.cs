@@ -71,6 +71,26 @@ public sealed class FighterKitBoutTests
     }
 
     [TestMethod]
+    public void BoutReplay_PlaysBackBitIdentically_WithoutTheUserPackage()
+    {
+        // 教科書を替え、相手ごとの教育も持つ自分のパッケージ（記録は解決済みの値を持つので、消してから再生できる）
+        Assert.AreEqual(ExitCodes.Ok, FighterKitTests.Kit(_root, "new", "kit-rec", "--from", "akira", "--textbook", "jujutsu").Code);
+        var replay = Path.Combine(_root, "out", "kit-rec.mrrep");
+        var (code, json) = FighterKitTests.Kit(_root, "bout", "--red", "kit-rec", "--blue", "jin", "--seconds", "4", "--seed", "2", "--replay", replay);
+        Assert.AreEqual(ExitCodes.Ok, code, json.ToJsonString());
+        var plain = FighterKitTests.Kit(_root, "bout", "--red", "kit-rec", "--blue", "jin", "--seconds", "4", "--seed", "2");
+        Assert.AreEqual((string?)plain.Json["result"]!["bout"]!["checksum"], (string?)json["result"]!["bout"]!["checksum"], "記録しても試合は変わらない");
+
+        Directory.Delete(Path.Combine(_root, "kit-rec"), recursive: true);
+        var (verifyCode, verify) = FighterKitTests.Kit(_root, "replay", replay);
+
+        Assert.AreEqual(ExitCodes.Ok, verifyCode, verify.ToJsonString());
+        Assert.IsTrue((bool)verify["result"]!["reproduced"]!);
+        Assert.AreEqual(4, (int)verify["result"]!["checksumsMatched"]!);
+        Assert.AreEqual("kit-rec", (string?)verify["result"]!["packages"]![0]!["id"]);
+    }
+
+    [TestMethod]
     public void Debug_BotTraceAndHitLog_WriteFiles()
     {
         var prefix = Path.Combine(_root, "dbg", "x");

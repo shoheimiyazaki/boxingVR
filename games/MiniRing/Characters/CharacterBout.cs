@@ -61,6 +61,11 @@ public static class CharacterBout
         var blueContender = ContenderOf(blue, red.Id);
         var corners = Corners(redContender, blueContender, seed, red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             s => blueContender.Create(s), s => redContender.Create(s), referee);
-        return WithCharacters(corners, red, blue);
+        // 記録のための印（試合は読まない）: 両方の操作元は ContenderOf と同じ BotCatalog.Bot(解決したスタイル)。記録から同じボットを作り直せる。
+        return WithCharacters(corners, red, blue) with
+        {
+            RedControlStyle = red.Resolve(blue.Id),
+            CpuControlStyle = corners.CpuStyleJson is null ? blue.Resolve(red.Id) : null,
+        };
     }
 }

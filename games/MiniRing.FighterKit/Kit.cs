@@ -61,6 +61,7 @@ internal static class Kit
                 "debug" => DebugCommand.Run(parsed, report),
                 "train" => TrainCommand.Run(parsed, report),
                 "fit-profile" => FitProfileCommand.Run(parsed, report),
+                "replay" => ReplayCommand.Run(parsed, report),
                 "pack" => PackCommand.Pack(parsed, report),
                 "import" => PackCommand.Import(parsed, report),
                 "list" => ListCommand.Run(parsed, report),
@@ -270,7 +271,8 @@ internal static class Kit
           new <id> --from <組み込み|自分の id> [--textbook <名前>] [--name <表示名>] [--force]   パッケージを作る
           fit-profile <id>                                                                         profile の身長・体重を体から決まる値に直す
           check <id|パス> [--vs <id>] [--seconds 8] [--seed 1] [--stand-seconds 4] [--quick]       確かめる（スキーマ・読み込み・立つ・技・自傷・決定性・試合）
-          bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json]      試合を回す（描かない）
+          bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json] [--replay x.mrrep]   試合を回す（描かない）
+          replay <x.mrrep>                                                                        記録を再生し、ビット単位で同じかを確かめる
           debug bottrace|hitlog --red <id> --blue <id> [--who red|blue] [--seed] [--seconds] [--from] [--to] [--out <接頭辞>]
           debug tools                                                                             使える調べ道具と開発専用の道具
           train <id> --drill bag|mitts ...                                                        （まだ使えない: 終わりの番号 3）

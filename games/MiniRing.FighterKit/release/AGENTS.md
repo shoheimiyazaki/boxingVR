@@ -21,6 +21,8 @@ vgv-fighter new my-boxer --from akira --name "名前" --json  # 雛形から作�
 #   → <ユーザーのフォルダ>/my-boxer/fighter.json を直す（スキーマ: schemas/fighter.schema.json）
 vgv-fighter check my-boxer --json                         # 確かめる。exitCode 0 になるまで直す
 vgv-fighter bout --red my-boxer --blue jin --seconds 30 --seed 1 --json   # 試合（種を変えて何本も）
+vgv-fighter bout --red my-boxer --blue jin --seed 1 --replay out/x.mrrep    # 試合の記録（パッケージ無しで再生できる）
+vgv-fighter replay out/x.mrrep --json                       # 記録がビット単位で再現するか
 vgv-fighter debug hitlog   --red my-boxer --blue jin --seconds 30 --out out/x   # 何が当たったか・なぜ倒れたか
 vgv-fighter debug bottrace --red my-boxer --blue jin --seconds 30 --out out/x   # ボットがなぜそう選んだか
 vgv-fighter pack my-boxer --out my-boxer.zip --json       # 共有の zip（中身のハッシュつき）
@@ -46,5 +48,5 @@ Use `vgv-fighter` in this folder to make, check, fight, debug and share fighters
 
 Rules (enforced by the loader): strength comes only from the body (`body.build` ratios 0.6-1.5; no stat fields); `education` changes inputs only (paths, timing, choice, spacing; no power multipliers); bouts are deterministic per package + `--seed` + version; built-in fighters are read-only templates (copy with `new --from`); never write into the install folder (user folder: `%LOCALAPPDATA%\MiniRing\fighters`, or `--root`, or `VGV_FIGHTER_ROOT`); reserved fields/folders (`extends`, `mind.scripts`, `body/`, `moves/`, `mind/`) are refused.
 
-Loop: `list` → `new <id> --from <built-in>` → edit `<root>/<id>/fighter.json` (schema: `schemas/fighter.schema.json`) → `check <id>` until exit 0 → `bout --red <id> --blue <id> --seed N` (several seeds) → `debug hitlog|bottrace` → `pack <id>` / `import <zip>`.
+Loop: `list` → `new <id> --from <built-in>` → edit `<root>/<id>/fighter.json` (schema: `schemas/fighter.schema.json`) → `check <id>` until exit 0 → `bout --red <id> --blue <id> --seed N` (several seeds; `--replay x.mrrep` records it, `replay x.mrrep` verifies it bit-identically, no package needed) → `debug hitlog|bottrace` → `pack <id>` / `import <zip>`.
 Every command supports `--json` (envelope schema `vgv-fighter-kit/1`). Exit codes: 0 ok, 1 check failed, 2 usage error, 3 not available in this build (`train`, video, card images).

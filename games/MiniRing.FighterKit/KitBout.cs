@@ -96,14 +96,16 @@ internal static class KitBout
     /// <summary>
     /// 試合を 1 本回す。調べ道具の口（どれも読むだけにすること）: <paramref name="onStart"/> は作った直後に 1 回、<paramref name="beforeStep"/> は毎歩の前、
     /// <paramref name="observe"/> は毎歩の終わりに試合の時刻つきで呼ぶ。
+    /// 記録の口: <paramref name="replay"/> があれば試合を記録（.mrrep）として書く。記録は解決済みの値（体・顔・スタイル）を持つので、パッケージが無くても再生できる。
     /// </summary>
     public static BoutSummary Run(FighterCharacter red, FighterCharacter blue, int seed, float seconds,
-        Action<BoxingGame, float>? observe = null, Action<BoxingGame, float>? beforeStep = null, Action<BoxingGame>? onStart = null)
+        Action<BoxingGame, float>? observe = null, Action<BoxingGame, float>? beforeStep = null, Action<BoxingGame>? onStart = null, Stream? replay = null)
     {
         var corners = CharacterBout.For(red, blue, seed);
         using var game = new BoxingGame(seed: seed, corners: corners);
+        using var recorder = replay is null ? null : new Replay.ReplayRecorder(replay, game, "vgv-fighter");
         onStart?.Invoke(game);
-        return Count(game, red.Id, blue.Id, seed, seconds, observe, beforeStep);
+        return Count(game, red.Id, blue.Id, seed, seconds, observe, beforeStep, recorder);
     }
 
     /// <summary>立つドリル: 両者とも抵抗しない入力元（<see cref="PassiveControl"/>: 立って相手を向き、腕を下ろす）で、体と握る物はそのまま。</summary>
@@ -114,13 +116,16 @@ internal static class KitBout
             Player = _ => new PassiveControl(),
             Cpu = _ => new PassiveControl(),
             RedBotStyle = null,
+            RedControlStyle = null,
+            CpuControlStyle = null,
             UseWeaponBots = false,
         };
         using var game = new BoxingGame(seed: seed, corners: corners);
         return Count(game, fighter.Id, opponent.Id, seed, seconds, null, null);
     }
 
-    private static BoutSummary Count(BoxingGame game, string redId, string blueId, int seed, float seconds, Action<BoxingGame, float>? observe, Action<BoxingGame, float>? beforeStep)
+    private static BoutSummary Count(BoxingGame game, string redId, string blueId, int seed, float seconds, Action<BoxingGame, float>? observe, Action<BoxingGame, float>? beforeStep,
+        Replay.ReplayRecorder? recorder = null)
     {
         var red = new CornerTally { Id = redId };
         var blue = new CornerTally { Id = blueId };
@@ -133,7 +138,7 @@ internal static class KitBout
         for (var i = 0; i < steps; i++)
         {
             beforeStep?.Invoke(game, (i + 1) * StepDt);
-            game.Step(default, StepDt);
+            if (recorder is null) { game.Step(default, StepDt); } else { recorder.Step(game, default, StepDt); }
             observe?.Invoke(game, (i + 1) * StepDt);
             Remember(controls, true, game.PlayerControl);
             Remember(controls, false, game.CpuControl);
