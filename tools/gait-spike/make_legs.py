@@ -6,7 +6,7 @@ import json
 import pathlib
 import sys
 
-source = pathlib.Path(__file__).resolve().parents[2] / "games/MiniRing/Characters/roster/galva.json"
+source = pathlib.Path(__file__).resolve().parents[2] / "games/MiniRing/Characters/roster/galva/fighter.json"
 out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "media_tmp/gait")
 out.mkdir(parents=True, exist_ok=True)
 # 名簿の読み込みは、紙の体重を見えている体（物理の質量）と照らす。脚の対が増えた分だけ重い。

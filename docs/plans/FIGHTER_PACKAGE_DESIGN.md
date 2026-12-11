@@ -257,3 +257,41 @@ VR の手・頭 ───────────────┼─────�
 3. **体の印**: 任意の体を作るとき、.vox に作り手が印（部位の区切り・関節の種類・手足の先）を置くのを必須にするか（`PHYSICS_FOUNDATION_PLAN` §7 の未決）。AI エージェントが作るなら必須の方が確実（推測に頼らない）。
 4. **育つ AI の目的**: 数試合で目に見えて「変わる・相手に合わせる」個性（今すぐできる）でよいか。それとも「強くなる」まで求めるか（合宿の段で数百試合と、守りの体の改善が要る）。
 5. **共有の範囲**: 共有はこのリポジトリの中（名簿のフォルダ）だけか、外の人・外のエージェントとも共有するか。外と共有するなら、スクリプトの砂場と検証を先に固める必要がある。
+
+---
+
+## 8. 記録: 段 P0（2026-12-11、枝 `claude/fighter-package`）
+
+ユーザーの判断: 進めてよい。順は P0 → P1 → 検証の道具 → P2 …。スクリプト（C）は後で、言語は Luau。体の印（P3）は後。
+
+### 8.1 目録の形（`fighter.json`、`FighterPackage.Format` = 1）
+
+| 欄 | P0 で | 中身 |
+|---|---|---|
+| `format` | 実装 | 形式の版。パッケージの目録には必須で、1 だけ読む。1 つのファイルのキャラ（`<id>.json`: 新人・キャラメイクの保存）は省略可 |
+| `id` | 実装 | フォルダ名と同じ（1 つのファイルならファイル名と同じ） |
+| 今の欄（`order`・`org`・名前・`profile`・`look`・`face`・`body`・`textbook`・`education`・`record`・`locales`） | そのまま | `roster/<id>.json` の欄を変えずに移した |
+| `mind.controller` | 実装 | 入力元の名前（`boxer`・`swordsman`・`club`・`claw`・`jujutsu`）。無ければ今までの自動の選び方。自動と同じか、組み技の教科書を持つ人の `boxer`（`Grapple` を外す）だけ受け付け、ほかの差し替えは段 P2 まで止める |
+| `mind.scripts` | 予約 | Luau のスクリプト（`mind/*.luau`）。空でなければ「scripts not supported yet（段 P4）」で止める |
+| `extends` | 予約 | テンプレートからの差分（段 P1 以降）。書けば止める |
+| 層ごとのファイル（`body/`・`moves/`・`mind/`） | 予約 | 今は目録の中に全部ある。後の段で、目録に「その層をどのファイルから取るか」を足す（案: `"moves": "moves/"`・`"mind": { "table": "mind/mind.json", "scripts": [...] }`・`"body": { "vox": "body/body.vox", "parts": "body/body.json" }`）。フォルダに物を置くと、どの段の予約かを書いて止める |
+| `card/` | 外 | 自動の絵。読み込み・ハッシュの外で、組み込まない |
+
+- 中身のハッシュ: card/ を除く全部のファイルを相対パスの順に「パス・長さ・中身」で SHA-256（文字のファイルは BOM を外し改行を LF に）。`FighterCharacter.PackageHash`。
+- リプレイは版 16: 見出しに席ごとの印（席・id・ハッシュ）。再生は今までどおり解決済みの値で回り、印は見分けるためだけ（パッケージが変わっても断らない。体・材料・判断の版が違う記録を断る今の決まりはそのまま）。
+
+### 8.2 C# から JSON へ移した物
+
+- 教科書の 6 本（`boxer`・`outboxer`・`counter`・`slugger`・`jabber`・`champion-v1`）を `Bots/<名前>.json` へ。既定と違う欄だけを書き、`BotStyle.ToJson()` の文字列が前の C# の値と（`Validated()` の前と後の両方で）1 バイトも違わないことを確かめた。13 本すべてが組み込みの JSON になった。
+- 名簿の 29 人を `roster/<id>.json` → `roster/<id>/fighter.json`（`tools/fighter-package/migrate_roster.py`。先頭に `"format": 1` を足すだけ、`git mv` で履歴を残す）。前のファイルから読んだキャラと、書き出し（`CharacterFile.Write`）・解決したスタイル（全員の相手ごと）・武器のボットの値が同じことを確かめた。
+
+### 8.3 P1 へ残した物
+
+- **武器の型の鍵の表**（`Motion/SwordForms.cs`・`SwordForms.Additional.cs`・`StaffForms.cs`・`BatForms.cs`・`SwordShieldForms.cs`）: 機械的に JSON へ写せない（共有の構えの値・補助の関数・式でキーを作る）。P1 の `*.move.json` の書き方を決めてから、その形で移す（中間の形を作らない）。
+- 技の列挙 `Technique`・`PunchBook`・`KickSpec`・`TechniqueExecution`・`BoxerBot` の判断: 並行の `claude/boxer-training` が値と訓練のコードを変えているので触っていない。
+- 入力元の差し替え（武器を握ったまま拳のボット・人の体で爪のボット・組み技の教科書を持たない人の `jujutsu`）: 席ごとに入力元を選ぶ口を `BoxingCorners` と記録に足す必要がある（段 P2）。
+
+### 8.4 確かめたこと
+
+- 新しいテスト `FighterPackageTests`: 目録の `format`・予約の欄とフォルダ（段の名前を言う）・`card/` を見ない・ハッシュ（改行・BOM・順・区切りに依らず、中身とパスで変わる）・入力元（自動の選び方、自動と同じ宣言は何も変えない、ren の `boxer` は組み技を外す、jin の `boxer` は止める）・リプレイの印の往復と比べ・13 本の教科書が組み込みの JSON。
+- 体の版・材料の版・`LogicVersion` は上げていない（試合の計算は変えていない）。

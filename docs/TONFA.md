@@ -1,6 +1,6 @@
 # トンファー（2026-11-16）
 
-はめる物 `HandWear.Tonfa`（`WeaponKind.Tonfa`）、教科書 `Bots/tonfa.json`（スタイル名 `tonfa`）、キャラクター 1 人 `Characters/roster/tsuyoshi.json`（新垣 剛、日本（沖縄）、身長 1.0・腕 1.03・脚 1.0・筋肉 1.0、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の 3 つ目（次が片手剣と盾）。`PhysicsVersion`・`LogicVersion` は据え置き（既存の試合は変わらない。`CharacterSamenessTests`・`StepCostRegressionTests` が通る）。
+はめる物 `HandWear.Tonfa`（`WeaponKind.Tonfa`）、教科書 `Bots/tonfa.json`（スタイル名 `tonfa`）、キャラクター 1 人 `Characters/roster/tsuyoshi/fighter.json`（新垣 剛、日本（沖縄）、身長 1.0・腕 1.03・脚 1.0・筋肉 1.0、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の 3 つ目（次が片手剣と盾）。`PhysicsVersion`・`LogicVersion` は据え置き（既存の試合は変わらない。`CharacterSamenessTests`・`StepCostRegressionTests` が通る）。
 
 ## 形（`Weapon.TonfaAt`、拳の座標）
 

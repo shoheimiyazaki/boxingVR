@@ -51,8 +51,8 @@ export const fixed = (v, d = 4) => (v === null || v === undefined || v === 'NaN'
 
 export const ensureDir = (dir) => mkdirSync(dir, { recursive: true });
 
-/** 名簿のキャラのファイル（games/MiniRing/Characters/roster/<id>.json）。 */
-export const readCharacter = (rosterDir, id) => JSON.parse(readFileSync(join(rosterDir, `${id}.json`), 'utf8'));
+/** 名簿のキャラの目録（games/MiniRing/Characters/roster/<id>/fighter.json）。 */
+export const readCharacter = (rosterDir, id) => JSON.parse(readFileSync(join(rosterDir, id, 'fighter.json'), 'utf8'));
 
 /** 勝ち点の割合 p（n 試合）の Wilson の 95% 区間。 */
 export const wilson = (p, n, z = 1.96) => {

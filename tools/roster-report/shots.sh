@@ -14,7 +14,7 @@ mkdir -p "$RUN/portraits" "$RUN/shots"
 dotnet build games/MiniRing.Arena -c Release -v q -nologo > /dev/null
 $ARENA portraits --out "$RUN/portraits" --scale 4
 
-ids=$(ls games/MiniRing/Characters/roster/*.json | xargs -n1 basename | sed 's/\.json$//')
+ids=$(ls games/MiniRing/Characters/roster/*/fighter.json | xargs -n1 dirname | xargs -n1 basename)
 for id in $ids; do
   opp="$OPP"; [ "$id" = "$OPP" ] && opp=marcus
   # 3 つのコマがもうあれば描き直さない（途中から続ける）。描き直すときは RUN/shots/<id>_*.png を消す。

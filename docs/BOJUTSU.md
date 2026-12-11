@@ -1,6 +1,6 @@
 # 棒術（2026-11-16）
 
-木の長い棒 `WeaponKind.Staff`（六尺棒）と、その型 `Motion/StaffForms.cs`、教科書 `Bots/weapons/staff.json`（スタイル名 `staff`）、キャラクター 1 人 `Characters/roster/daichi.json`（玉城 大地、日本（沖縄）、グローブ＋棒、身長 1.05・腕 1.05・脚 1.0・筋肉 0.95、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の 4 つ目（テコンドーの次）。
+木の長い棒 `WeaponKind.Staff`（六尺棒）と、その型 `Motion/StaffForms.cs`、教科書 `Bots/weapons/staff.json`（スタイル名 `staff`）、キャラクター 1 人 `Characters/roster/daichi/fighter.json`（玉城 大地、日本（沖縄）、グローブ＋棒、身長 1.05・腕 1.05・脚 1.0・筋肉 0.95、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の 4 つ目（テコンドーの次）。
 
 ## 棒の形と握り
 

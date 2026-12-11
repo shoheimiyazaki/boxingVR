@@ -74,8 +74,8 @@ function educationText(education, nl) {
 
 const bins = readBins(csvPath);
 let changed = 0;
-for (const file of fs.readdirSync(rosterDir).filter(f => f.endsWith('.json')).sort()) {
-  const full = path.join(rosterDir, file);
+for (const id of fs.readdirSync(rosterDir).filter(d => fs.existsSync(path.join(rosterDir, d, 'fighter.json'))).sort()) {
+  const full = path.join(rosterDir, id, 'fighter.json'); // 1 人 1 フォルダのパッケージ（FighterPackage）
   const text = fs.readFileSync(full, 'utf8');
   const nl = text.includes('\r\n') ? '\r\n' : '\n';
   const json = JSON.parse(text);
@@ -96,10 +96,10 @@ for (const file of fs.readdirSync(rosterDir).filter(f => f.endsWith('.json')).so
   // education の値（"education": から "record": の前まで）を置き換える。
   const start = text.indexOf('  "education":');
   const end = text.indexOf('  "record":');
-  if (start < 0 || end < start) throw new Error(`${file}: education と record の行が見つかりません`);
+  if (start < 0 || end < start) throw new Error(`${full}: education と record の行が見つかりません`);
   const next = text.slice(0, start) + educationText(education, nl) + nl + text.slice(end);
   const check = JSON.parse(next);
-  if (JSON.stringify(check.education.style.GamePlan.Own) !== JSON.stringify(own)) throw new Error(`${file}: 書き戻しが一致しません`);
+  if (JSON.stringify(check.education.style.GamePlan.Own) !== JSON.stringify(own)) throw new Error(`${full}: 書き戻しが一致しません`);
   if (next !== text) {
     fs.writeFileSync(full, next);
     changed++;
