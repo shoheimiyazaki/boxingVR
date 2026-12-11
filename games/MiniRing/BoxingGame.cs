@@ -59,6 +59,12 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     /// <summary>席の数（赤・青 ＋ バトルロイヤルの追加の席 <see cref="Others"/>）。</summary>
     public int Seats => 2 + (Others?.Count ?? 0);
 
+    /// <summary>
+    /// 席ごとのファイターのパッケージの印（名簿のキャラから組んだ試合。リプレイの見出しに残す: <see cref="Characters.FighterPackageRef"/>）。
+    /// 試合の計算は読まない（印だけ）。キャラから組んでいない試合は null。
+    /// </summary>
+    public IReadOnlyList<Characters.FighterPackageRef>? Packages { get; init; }
+
     /// <summary>席 <paramref name="seat"/> のチーム（<see cref="Teams"/> が無ければ席ごとに別のチーム = 全員が敵）。</summary>
     public int TeamOf(int seat) => Teams is { } teams && seat >= 0 && seat < teams.Count ? teams[seat] : seat;
 

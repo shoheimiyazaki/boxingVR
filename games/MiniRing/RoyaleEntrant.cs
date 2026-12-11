@@ -48,7 +48,7 @@ public static class RoyaleCorners
         }
 
         var seats = characters.Select(RoyaleEntrant.From).ToList();
-        return From(seats, ring);
+        return From(seats, ring) with { Packages = FighterPackageRef.Seats([.. characters]) };
     }
 
     /// <summary>席の中身 <paramref name="seats"/>（2 人以上）から。1 人目が赤、2 人目が青、残りが追加の席。</summary>
