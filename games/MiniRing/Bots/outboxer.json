@@ -40,5 +40,23 @@
   "SwayWeight": 1,
   "StepBackWeight": 1.2,
   "CounterRate": 0.45,
-  "ClinchRate": 0.1
+  "ClinchRate": 0.1,
+  "PunchDrive": 0.3,
+  "LungeRange": 0.3,
+  "LungeExit": 0.8,
+  "LungeCounter": 0,
+  "Defenses": {
+    "Sway": {
+      "Sweep": false,
+      "HeadY": 0.02,
+      "HeadZ": -0.38,
+      "Move": -0.4,
+      "Duration": 0.5874,
+      "VsStraight": 1,
+      "VsHook": 1,
+      "VsUppercut": 1,
+      "CounterStraight": "2",
+      "CounterStraightAt": 0.6
+    }
+  }
 }

@@ -37,5 +37,9 @@
   "SwayWeight": 0.1,
   "StepBackWeight": 0.2,
   "CounterRate": 0.3,
-  "ClinchRate": 0.05
+  "ClinchRate": 0.05,
+  "PunchDrive": 0.7,
+  "LungeRange": 0.4,
+  "LungeExit": 0,
+  "LungeCounter": 0
 }

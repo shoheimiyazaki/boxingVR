@@ -5,7 +5,8 @@ namespace MiniRing.Tests;
 
 /// <summary>
 /// 飛び込み（BotStyle.Lunge*、2026-12-08。ラボの lunge-step から。LAB_BOXER_MOVES_PLAN §8）: 拳の届く間合いの少し外から、脚のバネ（<see cref="FighterCommand.Step"/>）を
-/// 前へ放って詰めながら打つ。ボットとコントローラの両方が同じ値で使う。既定 0 では飛び込まない。
+/// 前へ放って詰めながら打つ。ボットとコントローラの両方が同じ値で使う。値 0 では飛び込まない。
+/// 2026-12-11 からボクサーの教科書は飛び込みを持つ（ユーザーの判断）ので、比べの元は champion から飛び込みの 3 つを外した版。
 /// </summary>
 [TestClass]
 [TestCategory("slow")]
@@ -13,32 +14,35 @@ public sealed class LungeTests
 {
     private const float Dt = 1f / 240f;
 
+    /// <summary>champion の教科書から飛び込みの値だけを 0 にした版（試すときは必要な値だけを入れる）。</summary>
+    private static readonly BotStyle NoLunge = BotCatalog.Champion with { LungeRange = 0f, LungeExit = 0f, LungeCounter = 0f };
+
     public TestContext TestContext { get; set; } = null!;
 
     /// <summary>コントローラ: 間合いの少し外で弱攻撃を押すと、相手へ向けてステップが出て、押さないときより前へ詰まる（どれだけ詰まるかは体の脚のバネ）。</summary>
     [TestMethod]
     public void IntentAttackFromJustOutsideRange_LungesIn_AndClosesMoreGround()
     {
-        var with = PressFromOutside(BotCatalog.Champion with { LungeRange = 0.4f }, out var lunges); // 押す所は外へ 0.33 腕: 幅 0.4 の 8 割ほどのバネを放つ
-        var without = PressFromOutside(BotCatalog.Champion, out var none);
+        var with = PressFromOutside(NoLunge with { LungeRange = 0.4f }, out var lunges); // 押す所は外へ 0.33 腕: 幅 0.4 の 8 割ほどのバネを放つ
+        var without = PressFromOutside(NoLunge, out var none);
         TestContext.WriteLine($"closed {with:0.000} m with the lunge ({lunges}), {without:0.000} m without ({none})");
         Assert.AreEqual(1, lunges, "one press, one lunge");
-        Assert.AreEqual(0, none, "the default textbook does not lunge");
+        Assert.AreEqual(0, none, "a textbook without lunges does not lunge");
         Assert.IsGreaterThan(without + 0.2f, with, "the leg spring carries the body in");
     }
 
-    /// <summary>ボット: 攻めたいときに間合いの外なら飛び込み、打った後に後ろへ出る。既定では飛び込まない。</summary>
+    /// <summary>ボット: 攻めたいときに間合いの外なら飛び込み、打った後に後ろへ出る。値 0 では飛び込まない。</summary>
     [TestMethod]
     public void Bot_LungesIn_AndBacksOut_OnlyWhenTheTextbookSaysSo()
     {
-        var (lungeIn, lungeOut) = BotLunges(BotCatalog.Champion with { LungeRange = 0.8f, LungeExit = 1f });
-        var (noneIn, noneOut) = BotLunges(BotCatalog.Champion);
+        var (lungeIn, lungeOut) = BotLunges(NoLunge with { LungeRange = 0.8f, LungeExit = 1f });
+        var (noneIn, noneOut) = BotLunges(NoLunge);
         TestContext.WriteLine($"lunges in {lungeIn}, out {lungeOut}; default {noneIn}/{noneOut}");
         Assert.IsGreaterThan(0, lungeIn);
         Assert.IsGreaterThan(0, lungeOut);
         // 後ろへ出るのは飛び込みの後だけ: 飛び込まない教科書（LungeRange 0）に出る気（LungeExit）だけ入れても、出ない。
         // （以前は 1 つの種の「出た数 ≤ 飛び込んだ数」で見ていた。複数の種の和では、1 度の飛び込みの後に複数回出ることがあり、大小は決まらない。）
-        var (_, exitOnly) = BotLunges(BotCatalog.Champion with { LungeExit = 1f });
+        var (_, exitOnly) = BotLunges(NoLunge with { LungeExit = 1f });
         Assert.AreEqual(0, exitOnly, "backing out only follows a lunge in");
         Assert.AreEqual(0, noneIn + noneOut);
     }
@@ -47,10 +51,10 @@ public sealed class LungeTests
     [TestMethod]
     public void Bot_LungesInWithAForwardEvasion()
     {
-        var target = BotCatalog.Champion with { Name = "t", LungeRange = 0.8f }; // 外から飛び込んで打ってくる相手（守りを始める時に、相手はまだ拳の届く外にいる）
+        var target = NoLunge with { Name = "t", LungeRange = 0.8f }; // 外から飛び込んで打ってくる相手（守りを始める時に、相手はまだ拳の届く外にいる）
         // 2026-12-09（体の版 125 仮: 当たった部位への角力積を外した）: 打たれた相手の下がり方が変わり、種 3 の 20 秒の守りの数が入れ替わる（種ごとに 0 か 2〜3 回）ので、種 3〜6 の和で見る。
-        var withEvasion = BotCatalog.Champion with { LungeRange = 0.8f, LungeCounter = 1f, DefenseRate = 1f }; // 守りの数を増やす（教科書の守りの率では 20 秒に 2 回ほど）
-        var withoutCounter = BotCatalog.Champion with { LungeRange = 0.8f, DefenseRate = 1f };
+        var withEvasion = NoLunge with { LungeRange = 0.8f, LungeCounter = 1f, DefenseRate = 1f }; // 守りの数を増やす（教科書の守りの率では 20 秒に 2 回ほど）
+        var withoutCounter = NoLunge with { LungeRange = 0.8f, DefenseRate = 1f };
         var (evading, lunges, out_, evadingWithout) = (0, 0, 0, 0);
         for (var seed = 3; seed <= 6; seed++)
         {

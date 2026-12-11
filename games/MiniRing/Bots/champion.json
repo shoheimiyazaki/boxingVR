@@ -152,7 +152,11 @@
       "VsHook": 0.45157224,
       "VsUppercut": 0,
       "VsBody": 0,
-      "Outside": true
+      "Outside": true,
+      "CounterStraight": "3b",
+      "CounterStraightAt": 0.65,
+      "CounterHook": "2",
+      "CounterHookAt": 0.65
     },
     "Sway": {
       "Sweep": false,
@@ -232,5 +236,8 @@
     "DefenseShare": 0.6,
     "DefenseValues": { "Duration": 2, "Rate": 1, "VsStraight": 2, "DefenseRate": 2 },
     "Caution": 1.5
-  }
+  },
+  "LungeRange": 0.4,
+  "LungeExit": 0.5,
+  "LungeCounter": 0.3
 }
