@@ -221,10 +221,11 @@ public static class FighterPackage
     /// <summary>
     /// 体と教科書から決まる、今までの入力元（目録に <c>mind.controller</c> が無いときの既定）: 武器を握るならその武器のボット（型で動く武器は
     /// <see cref="FighterController.Swordsman"/>、こんぼうは <see cref="FighterController.Club"/>）、四足なら <see cref="FighterController.Claw"/>、
-    /// 教科書に組み技の教科書があれば <see cref="FighterController.Jujutsu"/>、ほかは <see cref="FighterController.Boxer"/>。
-    /// 試合の組み立て（<c>BoxingGame</c> の武器のボット、<see cref="BotCatalog.Bot"/>、<see cref="BoxerBot"/> の四足）と同じ順。
+    /// 解決したスタイル（教科書 ＋ 教育）に組み技の教科書（<paramref name="grapple"/> = <see cref="BotStyle.Grapple"/>）があれば <see cref="FighterController.Jujutsu"/>、
+    /// ほかは <see cref="FighterController.Boxer"/>。試合の組み立て（<c>BoxingGame</c> の武器のボット、解決したスタイルを見る <see cref="BotCatalog.Bot"/>、
+    /// <see cref="BoxerBot"/> の四足）と同じ順。
     /// </summary>
-    public static FighterController AutomaticController(WeaponKind? weapon, BodyBuild build, string textbook)
+    public static FighterController AutomaticController(WeaponKind? weapon, BodyBuild build, string? grapple)
     {
         ArgumentNullException.ThrowIfNull(build);
         return weapon switch
@@ -233,7 +234,7 @@ public static class FighterPackage
             { } held when FormSwordsman.HasForms(held) => FighterController.Swordsman,
             { } held => throw new InvalidDataException($"武器 {held} を動かすボットがありません。"),
             null when build.Plan == Body.BodyPlan.Quadruped => FighterController.Claw,
-            null when GrappleBook.Named(BotCatalog.Style(textbook).Grapple) is not null => FighterController.Jujutsu,
+            null when GrappleBook.Named(grapple) is not null => FighterController.Jujutsu,
             null => FighterController.Boxer,
         };
     }

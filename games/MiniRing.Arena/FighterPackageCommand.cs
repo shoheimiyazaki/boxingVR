@@ -35,7 +35,7 @@ internal static class FighterPackageCommand
         {
             character = Load(target);
         }
-        catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or InvalidOperationException)
+        catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or InvalidOperationException or UnauthorizedAccessException)
         {
             Console.WriteLine($"  NG 読み込み: {e.Message}");
             return 1;
@@ -43,8 +43,14 @@ internal static class FighterPackageCommand
 
         Console.WriteLine("  OK 読み込み（形・値の範囲・教科書・教育・入力元）");
         PrintSummary(character);
-        var opponent = vs is not null ? CharacterRoster.Get(vs)
-            : CharacterRoster.All.FirstOrDefault(c => c.Id == "marcus" && c.Id != character.Id) ?? CharacterRoster.All.First(c => c.Id != character.Id);
+        // 相手: --vs の id、無ければ名簿の並びで最初の別の人（キャラ名をコードに書かない: CLAUDE.md §1.8）
+        var opponent = vs is null ? CharacterRoster.All.First(c => c.Id != character.Id) : CharacterRoster.Find(vs);
+        if (opponent is null)
+        {
+            Console.WriteLine($"  NG 相手 '{vs}' は名簿にいません。");
+            return 1;
+        }
+
         try
         {
             var outcome = RosterLeague.RunBout(character, opponent, seed, seconds, referee: true);

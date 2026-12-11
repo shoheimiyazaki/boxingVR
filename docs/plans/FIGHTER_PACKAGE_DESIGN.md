@@ -295,3 +295,7 @@ VR の手・頭 ───────────────┼─────�
 
 - 新しいテスト `FighterPackageTests`: 目録の `format`・予約の欄とフォルダ（段の名前を言う）・`card/` を見ない・ハッシュ（改行・BOM・順・区切りに依らず、中身とパスで変わる）・入力元（自動の選び方、自動と同じ宣言は何も変えない、ren の `boxer` は組み技を外す、jin の `boxer` は止める）・リプレイの印の往復と比べ・13 本の教科書が組み込みの JSON。
 - 体の版・材料の版・`LogicVersion` は上げていない（試合の計算は変えていない）。
+- 自動の入力元は、教科書の名前ではなく解決したスタイル（教科書 ＋ 相手を決めない教育）の `Grapple` を見る（`BotCatalog.Bot` と同じ）。教育で組み技の教科書を足した人は `jujutsu`（テスト）。
+- 速いテスト（`run.cmd test`）: 1032 件のうち P0 で新しく破った 2 件（体の生成が `FourLegged` を読んだ・`fighter` が Usage に無い）を直した。その後、関係するクラス（FighterPackage・Character*・Organization・ArenaUsage・ArchitectureRules）と `ReplayTests`・`FixedSimulationTests`・`CharacterSamenessTests`・`PhysicsVersionSplitTests`（38 件）が通る。
+- `fighter check ren`（自動で `jujutsu`、8 秒の試合）・ディスクのフォルダ（`--vs galva`）が合格。`mind/plan.luau` を置いたフォルダは「scripts not supported yet（段 P4）」で NG。
+- 残した小さな穴: 相手ごとの教育（`vs`）で `Grapple` を変えると、その相手との試合だけ、動くボットが表示の入力元と違う（入力元は相手を決めない教育で決める）。Maker の下書きは `mind.controller` を持たない（読み込み → 保存で落ちる。今は宣言する人がいない）。名簿のフォルダに OS の余分なファイル（`desktop.ini` など）があると組み込みの名簿が読めない（厳しさは意図。要るなら csproj と `ReadDirectory` で除く）。

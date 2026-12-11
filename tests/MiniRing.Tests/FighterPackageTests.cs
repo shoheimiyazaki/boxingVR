@@ -61,6 +61,16 @@ public sealed class FighterPackageTests
         Assert.IsTrue(CharacterRoster.All.All(c => c.DeclaredController is null), "no built-in fighter chooses a controller yet (behaviour unchanged)");
     }
 
+    [TestMethod]
+    public void AutomaticController_ReadsTheResolvedStyle_SoEducationThatAddsGrappleIsJujutsu()
+    {
+        // 教育が組み技の教科書を足すと、試合では BotCatalog.Bot が組み技のボットを動かす。入力元の表示・宣言の照合もそれに合わせる（教科書の名前だけを見ない）
+        var withGrapple = Edit(Manifest("marcus"), n => n["education"]!["style"]!["Grapple"] = "jujutsu");
+        Assert.AreEqual(FighterController.Jujutsu, CharacterRoster.FromFiles([("marcus.json", withGrapple)], Known).Single().Controller);
+        var declared = CharacterRoster.FromFiles([("marcus.json", Edit(withGrapple, n => n["mind"] = new JsonObject { ["controller"] = "jujutsu" }))], Known).Single();
+        Assert.AreEqual(FighterController.Jujutsu, declared.Controller, "declaring the bot that actually runs is accepted");
+    }
+
     // ---- 目録の検証 ----
 
     [TestMethod]

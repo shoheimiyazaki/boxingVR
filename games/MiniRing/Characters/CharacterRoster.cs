@@ -306,7 +306,13 @@ public static class CharacterRoster
         _ = WeaponEducation.Resolve(character.Weapon, education.WeaponBot); // 武器の教科書に重ねて検査（鍵の綴り・値の範囲・武器にボットがあるか）
 
         var textbook = BotCatalog.Style(character.StyleName);
-        _ = EducationResolver.Resolve(textbook, education, null);
+        var resolved = EducationResolver.Resolve(textbook, education, null);
+        if (character.DeclaredController is { } declared)
+        {
+            // 目録で選んだ入力元は、体と解決したスタイル（教育で組み技の教科書を足し引きした後）が今動かすボットと合うときだけ（段 P0）
+            FighterPackage.CheckController(declared, FighterPackage.AutomaticController(character.Weapon, character.Build, resolved.Grapple));
+        }
+
         foreach (var opponent in education.Vs.Keys)
         {
             if (!known.Contains(opponent))
@@ -353,11 +359,7 @@ public static class CharacterRoster
             throw new InvalidDataException($"extends（テンプレート '{c.Extends}' からの差分）はまだ使えません（段 P1 以降の予定）。");
         }
 
-        var declared = ReadMind(c.Mind);
-        if (declared is { } controller)
-        {
-            FighterPackage.CheckController(controller, FighterPackage.AutomaticController(weapon, build, textbook));
-        }
+        var declared = ReadMind(c.Mind); // 体と解決したスタイルとの照合は ValidateEducation（教育を重ねた後）
 
         var org = c.Org ?? FighterCharacter.DefaultOrg;
         if (org.Length == 0 || !org.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
