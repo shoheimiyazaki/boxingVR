@@ -1726,7 +1726,8 @@ public sealed class BoxerBot : IFighterControl
                 if (_lungeTime >= TechniqueExecution.LungePulseSeconds)
                 {
                     Stats.Lunged(_lungeSign > 0f, _lungeEvading);
-                    Trace?.Choice(new BotTraceChoice("lunge", _traceTime, _lungeEvading ? "with-evasion" : "", float.NaN, 0f, [], [], _lungeSign > 0f ? "in" : "out"));
+                    // 乱数を引かない出来事（引いた値は NaN）。候補は向きの 2 つ、重みは出た向きだけ 1。
+                    Trace?.Choice(new BotTraceChoice("lunge", _traceTime, _lungeEvading ? "with-evasion" : "", float.NaN, float.NaN, ["in", "out"], _lungeSign > 0f ? [1f, 0f] : [0f, 1f], _lungeSign > 0f ? "in" : "out"));
                 }
 
                 _step = dir * _lungeSign;
