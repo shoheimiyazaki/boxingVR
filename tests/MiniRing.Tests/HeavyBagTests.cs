@@ -44,6 +44,35 @@ public sealed class HeavyBagTests
     }
 
     /// <summary>
+    /// 回帰（2026-12-11）: 1 発の拳の速さは、触れる前の歩の近づく速さ。触れた歩の後の速さは接触がもう拳を止めているので小さく、
+    /// それを使うと本当の拳が 1 m/s を割って数えられなかった。測りの速さ = 触れる前の歩の値、そして触れた歩の後の値より平均で大きい。
+    /// </summary>
+    [TestMethod]
+    public void PunchSpeed_IsTakenBeforeContact()
+    {
+        var approach = new Dictionary<(int Step, Hand Hand), float>();
+        var steps = 0;
+        var result = BagSession.Run(BotCatalog.Style("champion"), null, [new("2", 8f)], seed: 9, afterStep: (game, _, _, _) =>
+        {
+            steps++;
+            foreach (var hand in new[] { Hand.Left, Hand.Right })
+            {
+                approach[(steps, hand)] = BagMeter.ApproachSpeed(game.Cpu, hand, game.Bag!.State);
+            }
+        });
+        Assert.IsNotEmpty(result.Punches);
+        var after = new List<float>();
+        foreach (var punch in result.Punches)
+        {
+            var step = (int)MathF.Round(punch.Time / BagSession.Dt);
+            Assert.AreEqual(approach[(step - 1, punch.Hand)], punch.Speed, 1e-5f, $"t={punch.Time}");
+            after.Add(approach[(step, punch.Hand)]);
+        }
+
+        Assert.IsGreaterThan(after.Average(), result.Punches.Average(p => p.Speed), "触れた歩の後の方が速い: 接触の前を測れていない");
+    }
+
+    /// <summary>
     /// 体のバネを乗せた拳（溜め・後ろ足の蹴り・体を先に動かす・引き手）は、乗せない拳より袋へ大きな運動量を入れる（体から拳へ移るエネルギー: docs/BOXING.md）。
     /// 威力の倍率は無く、違いは入力の経路だけ。同じ種の 3 つで、袋に入った 1 発の平均の力積を比べる。
     /// </summary>

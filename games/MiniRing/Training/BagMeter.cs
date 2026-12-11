@@ -6,7 +6,7 @@ namespace MiniRing.Training;
 /// <summary>
 /// 袋に入った 1 発（<see cref="BagMeter"/>）。<paramref name="Impulse"/> は打ち込みの間（最初の接触から <see cref="BagMeter.ImpactWindow"/>）に拳が袋へ渡した力積の大きさ [N·s]（= 袋が受け取った運動量）、
 /// <paramref name="Energy"/> はその力積が止まった袋に与える運動エネルギー J²/(2M) [J]（袋の揺れの今の向きに依らない、拳の重さの物差し）。
-/// <paramref name="Speed"/> は最初に触れたときの、袋に対する拳の近づく速さ [m/s]。
+/// <paramref name="Speed"/> は触れる直前の歩の、袋に対する拳の近づく速さ [m/s]。
 /// </summary>
 public readonly record struct BagPunch(float Time, Hand Hand, Technique? Technique, int Round, float Impulse, float Energy, float Speed);
 
@@ -38,6 +38,7 @@ public sealed class BagMeter
 
     private readonly List<BagPunch> _punches = [];
     private readonly Open?[] _open = new Open?[2];
+    private readonly float[] _approach = new float[2];
 
     public IReadOnlyList<BagPunch> Punches => _punches;
 
@@ -86,9 +87,8 @@ public sealed class BagMeter
                 else
                 {
                     Close(h, bag.Spec.Mass);
-                    var relative = trainee.GloveVelocity(hand) - (bagState.LinearVelocity + Vector3.Cross(bagState.AngularVelocity, trainee.GloveCenter(hand) - bagState.Position));
-                    var inward = (bagState.Position - trainee.GloveCenter(hand)) with { Y = 0f };
-                    var speed = inward.LengthSquared() > 1e-8f ? Vector3.Dot(relative, Vector3.Normalize(inward)) : relative.Length();
+                    // 近づく速さは、触れる前の歩（前の Observe）の値: 触れた歩の後では、接触がもう拳を止め・袋を動かしている。
+                    var speed = _approach[h];
                     var round = control?.RoundIndex ?? 0;
                     _open[h] = new Open(time, time, impulse[h], speed, round, control?.TechniqueOf(round, hand));
                 }
@@ -97,7 +97,19 @@ public sealed class BagMeter
             {
                 Close(h, bag.Spec.Mass);
             }
+
+            _approach[h] = ApproachSpeed(trainee, hand, bagState);
         }
+    }
+
+    /// <summary>拳が袋へ近づく速さ [m/s]: 袋のその点の速さに対する拳の速さの、拳から袋の軸へ向かう水平の向きの成分。</summary>
+    public static float ApproachSpeed(Fighter trainee, Hand hand, Aigis.Physics.BodyState bag)
+    {
+        ArgumentNullException.ThrowIfNull(trainee);
+        var glove = trainee.GloveCenter(hand);
+        var relative = trainee.GloveVelocity(hand) - (bag.LinearVelocity + Vector3.Cross(bag.AngularVelocity, glove - bag.Position));
+        var inward = (bag.Position - glove) with { Y = 0f };
+        return inward.LengthSquared() > 1e-8f ? Vector3.Dot(relative, Vector3.Normalize(inward)) : relative.Length();
     }
 
     /// <summary>開いている 1 発を全部閉じる（測り終わり）。</summary>
