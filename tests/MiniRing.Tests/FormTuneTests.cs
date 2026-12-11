@@ -40,6 +40,25 @@ public sealed class FormTuneTests
     }
 
     [TestMethod]
+    public void Tempo_KeepsEachStrikeOnTheSameFrame()
+    {
+        // 的を通る時刻（Strikes）も時計と一緒に縮む: 速くした型でも、打ちは同じフレーム（同じ手の位置）にある。
+        var joined = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-kesa-gyaku-kesa");
+        Assert.IsNotNull(joined.Strikes);
+        foreach (var tempo in new[] { 0.7f, 1.3f, 2f })
+        {
+            var tuned = new FormTune(Tempo: tempo).Apply(joined);
+            Assert.IsNotNull(tuned.Strikes);
+            Assert.HasCount(joined.Strikes.Count, tuned.Strikes);
+            foreach (var (a, b) in joined.Strikes.Zip(tuned.Strikes))
+            {
+                Assert.AreEqual(MathF.Round(a / joined.FrameTime), MathF.Round(b / tuned.FrameTime), $"tempo {tempo}: strike frame index");
+                Assert.AreEqual(0f, Vector3Distance(joined.Sample(a).Right, tuned.Sample(b).Right), 1e-4f, $"tempo {tempo}: same hand at the strike");
+            }
+        }
+    }
+
+    [TestMethod]
     public void Reach_ShiftsTheRangeOfThatFormOnly()
     {
         var plain = FormSwordsman.Techniques(WeaponKind.Katana, 0.6f, 0f);

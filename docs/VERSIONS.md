@@ -158,6 +158,7 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
+- **87**（2026-12-11、仮番号、枝 `claude/lab-weapon-motions`、docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 5 段。86 のレビューの直し）: 振りかぶりを捨てた歩は、振り終えた技と同じ所（休み `Rest` → 守り → 間合いの取り方 → 次の技）を通る（前は捨てたその歩で合う技を出し直し、守りと休みを飛ばしていた）。届きの表 `MotionAim.Curve` を的を通る時刻（`Strikes`）だけから作り、打ちごとに Landing と同じ測り方（打ちの窓の中の、打つ端がいちばん速い時の後の物打ちの最も前）にする（前は Landing と的の時刻を混ぜ、単独の斬りを 2 度数え、つないだ型の最初の打ちが抜けた）。教育の `FormTune.Tempo` が `Strikes` も縮める。刀だけの試合が変わる（ほかの武器は `Overrun` が無く同じ試合）。
 - **86**（2026-12-11、仮番号、枝 `claude/lab-weapon-motions`、docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 4 段）: 剣士のボットは、出している技の次の打ちが物打ちで届く距離（`MotionAim.Curve`: 打ちごとの届きから型の残りの踏み込みを引いた値）より今の距離が `WeaponStyle.Overrun` 以上近いと、振りかぶりを捨てて今の距離に合う技を出し直す（合う技が無ければ構えて次の技の間合いへ下がる）。すでに近いときの技の窓 `CloseWindow` を定数から教科書へ（既定は今までの 0.4225 m）。刀だけ `Overrun` 0.2817・`CloseWindow` 0.2254（ほかの武器は今までと同じ試合）。
 - **85**（2026-12-11、仮番号、枝 `claude/lab-weapon-motions`、docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 3 段）: ラボ 4b90eaa・7fc752f を写した。刀の流れる型を片刃に（つなぐとき刃の向きの符号を返さず、前の斬りの止めで手を半分返す `FlowForms.HalfTurn`、燕返し・切り返しは弧ごとの面 `FlowForms.Arcs`）。刀の技の表の胴・逆胴の当たりの鍵を前へ（刀の物打ちの届き 0.63 → 1.00 m）、逆袈裟の振りかぶりを左・上へ（目標の刃が体の箱に入らない）、燕返しの下りの底・切り返しの中の鍵（この 3 つはロングソード・片手剣と盾・こん棒・バットにも効く）。刀に近間の流れる型 5（`flow-tsuka-ate`・`flow-oshi-giri`・`flow-hiki-do`・`flow-mae-geri`・`flow-katate-tsuki`、`SwordForms.KatanaClose.cs`）を足し、katana.json の `InnerMinReach` で内側の技に入る。`SwordFormSkills.json` に変わった型・新しい型の狙いの命中割合を撮り直した。
 

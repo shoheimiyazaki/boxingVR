@@ -164,7 +164,7 @@ public static class FlowForms
 
     /// <summary>
     /// 斬りの弧をいくつか、刃を返しながらつなぐ（ラボ 4b90eaa <c>BoxingMoves.Arcs</c>。1 つの斬りの中で向きが変わる技: 燕返し・切り返し）。弧ごとの刃の向きは
-    /// <see cref="Planar"/> で、刃がその弧の斬る向きの前に立つ。弧の境の鍵（前の弧の最後 = 次の弧の最初）の刃の向きは、前の弧の向きから次の弧の向きへの半分（<see cref="HalfTurn"/>）。
+    /// <see cref="Planar"/> で、刃がその弧の斬る向きの前に立つ。弧の境の鍵（前の弧の最後 = 次の弧の最初）の刃の向きは、前の弧の向き（境の鍵の前の鍵）から次の弧の向き（境の鍵の次の鍵）への半分（<see cref="HalfTurn"/>。ラボと同じ）。
     /// （前の作りの切り返しは軸の面を続けて法線の符号を揃えたので、片刃では 1・2 本目が峰で入っていた。）
     /// </summary>
     /// <param name="arcs">(始め, 終わり, 鍵の列): 始め・終わりは <see cref="Planar"/> の面を決める鍵の番号。前の弧の最後の鍵と次の弧の最初の鍵は同じ境の鍵。</param>
@@ -219,7 +219,8 @@ public static class FlowForms
     /// 片手の武器の前の手の構え（null なら両手持ち: 前の手は握り <c>Right − Blade · spacing</c>）。前の手はこの構えを握りと同じ回しで写した所。
     /// </param>
     /// <param name="singleEdge">
-    /// 片刃か（刀）。片刃は、つなぐときに刃の向きの符号を返さず、前の斬りの振り抜きの止めを半分だけ返した向き（<see cref="HalfTurn"/>）にして、つなぎの間に手を返す
+    /// 片刃か（刀）。片刃は、つなぐときに刃の向きの符号を返さず、前の斬りの振り抜きの止めの鍵の刃の向きを、止めの前の鍵の向きから次の斬りの最初の向きへ
+    /// 半分だけ返した向き（<see cref="HalfTurn"/>）にして、つなぎの間に手を返す
     /// （ラボ 4b90eaa の <c>Join(..., singleEdge)</c>）。両刃の剣・刃の無い鈍器は false（前のとおり符号を揃える）。
     /// </param>
     public static SwordMotion Build(string name, MotionFrame guard, IReadOnlyList<Cut> cuts, IReadOnlyList<float> gaps, float spacing, bool leanTilt = true, LeadGuard? lead = null,
@@ -247,7 +248,8 @@ public static class FlowForms
 
                 // 刃の向き（ラボ 4b90eaa Join）。両刃・鈍器: 符号を前の斬りの止めの向きに近い側へ揃える（つなぎの短い間に逆向きへ回すと軸まわりの回りが 5000°/s になる。
                 // 符号が逆でも箱は同じ形で切先の道は変わらない）。片刃（刀）: 符号を返すと 2 つ目の斬りが峰で入る（本体の測り: つないだ型の 2 つ目の刃の向き −1）ので返さず、
-                // 前の斬りの振り抜きの止めを半分だけ返した向きにして、振り抜き → つなぎ → 次の振りかぶりの間で手を返す（次の最初の鍵で返すと腕の遅れで当たりに間に合わなかった）。
+                // 前の斬りの振り抜きの止め（最後の鍵）の刃の向きを、その前の鍵（hand[^2]: 前の斬りが斬っていた向き）から次の斬りの最初の鍵の向きへ半分だけ返した向きに置き換え、
+                // 振り抜き → つなぎ → 次の振りかぶりの間で手を返す（次の最初の鍵で返すと腕の遅れで当たりに間に合わなかった）。ラボ 4b90eaa の Join と同じ（止めの前の鍵から測る）。
                 var nextSide = cut.Hand[0].Side;
                 var lastSide = hand[^1].Side;
                 var opposite = Vector3.Dot(Vector3.Normalize(nextSide), Vector3.Normalize(lastSide)) < 0f;

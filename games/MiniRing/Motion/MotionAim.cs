@@ -55,8 +55,10 @@ public static class MotionAim
     private static readonly ConcurrentDictionary<(MotionTechnique, float), ReachCurve> Curves = new();
 
     /// <summary>
-    /// 技の届きの時間の表（<see cref="ReachCurve"/>）: 踏み込みの積み上げと、打ちごとの時刻・物打ちの届き。最初の打ちは <see cref="Landing"/> と同じ所、
-    /// 2 本目からは型の的を通る時刻（<see cref="SwordMotion.Strikes"/>）のフレームの、同じ打つ端の物打ちの前への届き。
+    /// 技の届きの時間の表（<see cref="ReachCurve"/>）: 踏み込みの積み上げと、打ちごとの時刻・物打ちの届き。打ちは型の的を通る時刻（<see cref="SwordMotion.Strikes"/>）だけから作る（1 つの的に 1 打）。
+    /// 届きは <see cref="Landing"/> と同じ測り方: 同じ打つ端（<see cref="StrikingEndX"/>）の物打ちが、その打ちの窓（的を通る時刻の前後の、的を通ってから打ちを測る時間。
+    /// 隣の打ちとの中ほどで切る）の中でいちばん前へ届いたフレームの届き（踏み込みを足す）。単独の斬りでは <see cref="Landing"/> の所と同じになる。
+    /// 的を通る時刻の無い型（手作り・記録の型）は、<see cref="Landing"/> の 1 打だけ。
     /// </summary>
     public static ReachCurve Curve(MotionTechnique technique, float armReach)
     {
@@ -66,43 +68,87 @@ public static class MotionAim
 
     private static ReachCurve ComputeCurve(MotionTechnique technique, float armReach)
     {
-        var (point, frame) = Landing(technique, armReach);
         var frames = technique.Motion.Frames;
         var dt = technique.Motion.FrameTime;
+        var advance = Advance(frames, dt);
+        var keys = technique.Motion.Strikes ?? [];
+        if (keys.Count == 0)
+        {
+            var (point, frame) = Landing(technique, armReach);
+            return new ReachCurve(advance, dt, [(frame * dt, point.Z)]);
+        }
+
+        var tipX = StrikingEndX(technique, armReach);
+        var monouchi = MonouchiOf(technique.Weapon, tipX, armReach);
+        var tip = (tipX - Weapon.GripOf(technique.Weapon).X) / armReach;
+        float Reach(int i) => (frames[i].Right + (frames[i].Blade * monouchi)).Z + advance[i];
+        Vector3 Tip(int i) => frames[i].Right + (frames[i].Blade * tip) + new Vector3(0f, 0f, advance[i]);
+        float Speed(int i) => i > 0 ? Vector3.Distance(Tip(i), Tip(i - 1)) / dt : 0f;
+
+        // 打ちの窓の幅: 型の時計での「的を通ってから打ちを測る時間」（StrikeUntil − 最後の的の時刻。教育の Tempo で縮んだ時計でも同じフレーム数）。
+        var window = technique.Motion.StrikeUntil is { } until ? until - keys.Max() : FlowForms.StrikeWindowAfter;
+        var span = Math.Max(1, (int)MathF.Round(window / dt));
+        var at = keys.Select(time => Math.Clamp((int)MathF.Round(time / dt), 0, frames.Count - 1)).Distinct().Order().ToArray();
+        var strikes = new List<(float Time, float Reach)>(at.Length);
+        for (var s = 0; s < at.Length; s++)
+        {
+            // 打ち s の窓: 的を通る時刻の前後 span フレーム（隣の打ちとの中ほどで切る）。Landing と同じく、窓の中で打つ端がいちばん速い時より後で、
+            // 物打ちがいちばん前へ届いたフレーム（構えで前へ向けた剣の届きを打ちと取り違えない）。
+            var from = Math.Max(at[s] - span, s > 0 ? ((at[s - 1] + at[s]) / 2) + 1 : 0);
+            var to = Math.Min(at[s] + span, s < at.Length - 1 ? (at[s] + at[s + 1]) / 2 : frames.Count - 1);
+            var peak = from;
+            for (var i = from; i <= to; i++)
+            {
+                peak = Speed(i) > Speed(peak) ? i : peak;
+            }
+
+            var best = peak;
+            for (var i = peak; i <= to; i++)
+            {
+                best = Reach(i) > Reach(best) ? i : best;
+            }
+
+            strikes.Add((best * dt, Reach(best)));
+        }
+
+        return new ReachCurve(advance, dt, strikes);
+    }
+
+    /// <summary>型の始めからの踏み込みの積み上げ（フレームごと、腰の前への速さ × 時間の和。腕の長さ単位）。</summary>
+    private static float[] Advance(IReadOnlyList<MotionFrame> frames, float dt)
+    {
         var advance = new float[frames.Count];
         for (var i = 0; i < frames.Count; i++)
         {
             advance[i] = (i > 0 ? advance[i - 1] : 0f) + (frames[i].Velocity.Z * dt);
         }
 
-        var strikes = new List<(float Time, float Reach)> { (frame * dt, point.Z) };
-        var top = Weapon.GripOf(technique.Weapon);
-        var guardX = top.X + 0.0338f;
-        var tipX = StrikingEndX(technique, armReach);
-        var monouchi = (tipX < top.X ? tipX - top.X : (guardX - top.X) + (0.8f * (tipX - guardX))) / armReach;
-        foreach (var time in technique.Motion.Strikes ?? [])
-        {
-            var k = Math.Clamp((int)MathF.Round(time / dt), 0, frames.Count - 1);
-            if (k > frame)
-            {
-                strikes.Add((k * dt, (frames[k].Right + (frames[k].Blade * monouchi)).Z + advance[k]));
-            }
-        }
+        return advance;
+    }
 
-        return new ReachCurve(advance, dt, [.. strikes.OrderBy(s => s.Time)]);
+    /// <summary>鍔の、握りの上の端からの距離 [m]（鍔の厚みの分。物打ちの位置を鍔から測る）。</summary>
+    private const float GuardOffset = 0.0338f;
+
+    /// <summary>物打ちの位置: 鍔から打つ端までのこの割合の所（切っ先から 2 割の所）。</summary>
+    private const float MonouchiShare = 0.8f;
+
+    /// <summary>
+    /// 握り（右手）から、打つ端 <paramref name="tipX"/>（武器のローカル X [m]）の側の物打ちまでの剣の向きに沿った長さ [腕の長さ]。
+    /// 打つ端が握りより手前（柄頭）なら、その端そのもの（負）。<see cref="Landing"/> と <see cref="Curve"/> が同じ所を測る。
+    /// </summary>
+    private static float MonouchiOf(WeaponKind weapon, float tipX, float armReach)
+    {
+        var top = Weapon.GripOf(weapon);
+        var guardX = top.X + GuardOffset;
+        return (tipX < top.X ? tipX - top.X : (guardX - top.X) + (MonouchiShare * (tipX - guardX))) / armReach;
     }
 
     private static (Vector3 Point, int Frame, float EndX) Compute(MotionTechnique technique, float armReach)
     {
         var top = Weapon.GripOf(technique.Weapon);
-        var guardX = top.X + 0.0338f;
         var frames = technique.Motion.Frames;
         var dt = technique.Motion.FrameTime;
-        var advance = new float[frames.Count];
-        for (var i = 0; i < frames.Count; i++)
-        {
-            advance[i] = (i > 0 ? advance[i - 1] : 0f) + (frames[i].Velocity.Z * dt);
-        }
+        var advance = Advance(frames, dt);
 
         var until = Math.Clamp((int)((technique.Motion.StrikeUntil ?? technique.Motion.Duration) / dt), 1, frames.Count - 1);
         var chosen = (Point: Vector3.Zero, Frame: 0, EndX: Weapon.TipOf(technique.Weapon).X);
@@ -110,7 +156,7 @@ public static class MotionAim
         foreach (var tipX in Weapon.StrikeEndsX(technique.Weapon))
         {
             var tip = (tipX - top.X) / armReach;
-            var monouchi = (tipX < top.X ? tipX - top.X : (guardX - top.X) + (0.8f * (tipX - guardX))) / armReach;
+            var monouchi = MonouchiOf(technique.Weapon, tipX, armReach);
             var speed = new float[until + 1];
             var forward = 0f;
             for (var i = 1; i <= until; i++)

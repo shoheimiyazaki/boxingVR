@@ -617,21 +617,12 @@ public sealed class SwordsmanBot : IFighterControl
 
         if (_current is { } running && Overran(running, distance))
         {
-            // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨て、今の距離に合う技があれば出し直す（無ければ構えて次の技の間合いへ）。
+            // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨てる。振り終えた技と同じ所（休み・下がり → 守り → 間合いの取り方 → 次の技）を通り、
+            // 休みの間でも相手が近ければ（下の pressed）今の距離に合う技を選び直す。
             Abandoned++;
-            _current = null;
-            _plan = null;
             _cut.Cancel();
             _cutState = CutState.Off;
-            // 打って離れる間合いの取り方なら、出し直せないときは遠間へ下がって待ち直す（攻めの途中のまま計画が無いと、次の攻めに出られない）。
-            _attacking = false;
-            _retreating = _hitAndAway is not null;
-            _retreatStart = _time;
-            var fitting = Pool.Where(x => Fits(x, distance)).ToList();
-            if (fitting.Count > 0)
-            {
-                return Strike(PickFrom(fitting), sense, face, distance);
-            }
+            EndTechnique(running);
         }
 
         if (_current is { } technique)
@@ -679,12 +670,7 @@ public sealed class SwordsmanBot : IFighterControl
                 return MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense);
             }
 
-            _current = null;
-            _plan = null;
-            _restUntil = _time + Rest;
-            _attacking = false;
-            _retreating = _hitAndAway is not null || technique.Motion.Kick is not null; // 蹴った後も同じ下がりで剣の間合いへ
-            _retreatStart = _time;
+            EndTechnique(technique);
         }
 
         // 守り: 技を出していない間だけ（打っている最中は打ち切る）。
@@ -758,6 +744,20 @@ public sealed class SwordsmanBot : IFighterControl
         var want = resting ? StandOff - _lost : RangeOf(_plan!);
         var move = distance > want + 0.05634f ? face : distance < want - 0.05634f ? -face : Vector3.Zero;
         return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist, move);
+    }
+
+    /// <summary>
+    /// 技を終える（振り終えた・捨てた、どちらも同じ）: 休み（<see cref="Rest"/>）に入り、打って離れる間合いの取り方か蹴った後なら下がる（同じ下がりで剣の間合いへ）。
+    /// この後は技を出していない歩と同じ判断（守り → 間合いの取り方 → 次の技）を通る。
+    /// </summary>
+    private void EndTechnique(MotionTechnique technique)
+    {
+        _current = null;
+        _plan = null;
+        _restUntil = _time + Rest;
+        _attacking = false;
+        _retreating = _hitAndAway is not null || technique.Motion.Kick is not null;
+        _retreatStart = _time;
     }
 
     /// <summary>

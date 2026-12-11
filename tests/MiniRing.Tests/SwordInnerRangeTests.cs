@@ -93,6 +93,35 @@ public sealed class SwordInnerRangeTests
         }
     }
 
+    /// <summary>
+    /// 届きの表（<see cref="MotionAim.Curve"/>）は的を通る時刻（Strikes）だけから作る: 1 つの的に 1 打、時刻の順。単独の斬りは Landing と同じ所 1 打だけ
+    /// （前は Landing と的の時刻を混ぜ、単独の斬りが 2 度数えられ、つないだ型は最初の打ち（小手 → 面の小手）が抜けていた。レビュー 2026-12-11）。
+    /// </summary>
+    [TestMethod]
+    public void TheReachCurve_HasOneStrikePerTargetTime_AndASingleCutMatchesItsLanding()
+    {
+        var all = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach, WeaponCatalog.Textbook(WeaponKind.Katana).InnerMinReach!.Value);
+        foreach (var technique in all.Where(t => t.Motion.Kick is null))
+        {
+            var curve = MotionAim.Curve(technique, ArmReach);
+            var keys = technique.Motion.Strikes!;
+            Assert.HasCount(keys.Count, curve.Strikes, technique.Name);
+            CollectionAssert.AreEqual(curve.Strikes.OrderBy(s => s.Time).ToList(), curve.Strikes.ToList(), $"{technique.Name}: in time order");
+            if (keys.Count == 1)
+            {
+                // 同じ測り方（打つ端がいちばん速い時の後の、物打ちのいちばん前）。窓が型全体でなく打ちの前後なので、フレームは 1〜2 つずれうる。
+                Assert.AreEqual(MotionAim.Landing(technique, ArmReach).Point.Z, curve.Strikes[0].Reach, 0.01f, technique.Name);
+            }
+        }
+
+        // 小手 → 面: 最初の打ち（小手）が表にあり、面より前の時刻。
+        var koteMen = all.Single(t => t.Name == "flow-kote-men");
+        var kote = all.Single(t => t.Name == "flow-kote");
+        var first = MotionAim.Curve(koteMen, ArmReach).Strikes[0];
+        Assert.IsLessThan(koteMen.Motion.Strikes![1], first.Time, "the kote comes before the men");
+        Assert.AreEqual(MotionAim.Curve(kote, ArmReach).Strikes[0].Reach, first.Reach, 0.05f, "and reaches about as far as the kote alone");
+    }
+
     [TestMethod]
     public void TechniquesOfTheSameReach_AreChosenByWeight_NotByListOrder()
     {
