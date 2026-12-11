@@ -8,6 +8,18 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class StudioWindowTests
 {
+    [TestMethod]
+    public void StagePanelUsesTheLiveBodyValues()
+    {
+        var red = CharacterRoster.All[0];
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red, CharacterRoster.All[1], 1));
+        var source = new StageSource(game, "試験");
+        var text = source.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720));
+        Assert.IsTrue(text.Any(line => line.Text.Contains("体質: 試験", StringComparison.Ordinal)));
+        Assert.IsTrue(text.Any(line => line.Text.Contains($"{game.Player.HeartCapacity:0.0} W", StringComparison.Ordinal)));
+        Assert.AreEqual(10, source.BuildOverlayShapes(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720)).Count);
+    }
+
     private static StudioReply Ok(StudioRequest r) => new(true, r.Cmd);
 
     [TestMethod]

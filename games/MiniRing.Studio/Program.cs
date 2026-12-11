@@ -96,13 +96,14 @@ var cameraPlaced = false;
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
-    "マウス左ドラッグ: 回る / ホイール: 寄る / 1: 正面 2: 横 3: 上 / Escape: 終了。表示中の fighter.json が変わると自動で読み直します。",
+    "マウス左ドラッグ: 回る / ホイール: 寄る / 1: 正面 2: 横 3: 上 / C: 体質 / Escape: 終了。",
     camera, "vgv-studio", OrbitButton: MouseButton.Left);
 try
 {
     GameHost.Run(profiler, options, studio, (input, _, _) =>
     {
         Watch();
+        if (input.WasKeyPressed(Key.C)) { studio.NextCondition(); }
         string? requested = null;
         lock (cameraGate) { (requested, pendingCamera) = (pendingCamera, null); }
         foreach (var (key, preset) in keys)

@@ -3,6 +3,7 @@ using Aigis.Physics;
 using Aigis.Player;
 using Aigis.Render;
 using Aigis.Render.Voxels;
+using MiniRing.Characters;
 
 namespace MiniRing.Studio;
 
@@ -10,7 +11,7 @@ namespace MiniRing.Studio;
 /// 試合と同じ <see cref="BoxingGame"/> を「構えて立つ」だけで進める入れ物（<see cref="BoxingGame.StepStage"/>）。体・物理・材料は試合と同じコードを通る（CLAUDE.md §1.5）。
 /// 入力は読まない（構えて立つ <see cref="FighterCommand"/> は StepStage が出す）。S4 でダミーなどの入力元に置き換える。
 /// </summary>
-internal sealed class StageSource(BoxingGame game) : IGame<BoxingInput>
+internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし") : IGame<BoxingInput>
 {
     public BoxingGame Game { get; } = game;
 
@@ -34,9 +35,55 @@ internal sealed class StageSource(BoxingGame game) : IGame<BoxingInput>
 
     public PostProcessSettings? BuildPostProcess() => Game.BuildPostProcess();
 
-    public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels) => [];
+    public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
+    {
+        var list = new List<ScreenTextDraw>();
+        var fighter = Game.Player;
+        var x = screenSizePixels.X - 345f;
+        var white = new Vector4(0.94f, 0.96f, 1f, 1f);
+        var red = new Vector4(1f, 0.35f, 0.3f, 1f);
+        void Line(string text, float y, Vector4 color) => list.Add(new ScreenTextDraw(text, new Vector2(x + 12f, y), 16f, color));
+        Line($"体の測定   体質: {conditionName}（C で変更）", 35f, white);
+        Line($"身長 {BodySizing.PhysicalHeightMeters(fighter.Tuning.Build):0.00} m   体重 {fighter.TotalMass:0.0} kg", 61f, white);
+        Line($"腕 {fighter.ArmReach:0.00} m   脚 {fighter.LegLength:0.00} m   筋断面 {fighter.Tuning.Build.SectionRatio:0.00} 倍", 84f, white);
+        Line("酸素の鎖", 116f, white);
+        var limits = Enum.GetValues<MuscleRegion>().Select(fighter.LimitOf).ToArray();
+        Line($"肺  働き {fighter.LungFunction:0.00}   上限 {fighter.LungCapacity:0.0} W", 143f, limits.Contains(OxygenLimit.Lungs) ? red : white);
+        Line($"↓  血  残り {fighter.BloodOxygen:P0} / {fighter.BloodOxygenCapacity:0.0} J", 171f, white);
+        Line($"↓  心臓  働き {fighter.HeartFunction:0.00}   上限 {fighter.HeartCapacity:0.0} W", 199f, limits.Contains(OxygenLimit.Heart) ? red : white);
+        Line("↓  血管 → 部位の筋肉", 227f, limits.Contains(OxygenLimit.Vessels) ? red : white);
+        var y = 255f;
+        foreach (var region in Enum.GetValues<MuscleRegion>())
+        {
+            Line($"{RegionName(region)}  {fighter.OxygenOf(region):P0}  {fighter.DeliveryOf(region):0.0}/{fighter.VesselCapacityOf(region):0.0} W", y,
+                fighter.LimitOf(region) == OxygenLimit.None ? white : red);
+            y += 23f;
+        }
+        Line($"心拍 {fighter.HeartRate:0} 拍/分（見た目の換算）", y + 8f, white);
+        Line($"青白さ {fighter.Pallor:0.00}  青紫 {fighter.Cyanosis:0.00}  息 {fighter.Winded:0.00}", y + 31f, white);
 
-    public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels) => [];
+        return list;
+    }
+
+    private static string RegionName(MuscleRegion region) => region switch
+    {
+        MuscleRegion.LeftArm => "左腕", MuscleRegion.RightArm => "右腕", MuscleRegion.LeftLeg => "左脚", MuscleRegion.RightLeg => "右脚", _ => "胴",
+    };
+
+    public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
+    {
+        var shapes = new List<UiShapeDraw>
+        {
+            new(new Vector2(screenSizePixels.X - 172.5f, 272f), new Vector2(345f, 500f), new Vector4(0.02f, 0.04f, 0.08f, 0.85f)),
+        };
+        foreach (var y in new[] { 151f, 179f, 207f, 235f, 263f, 286f, 309f, 332f, 355f })
+        {
+            shapes.Add(new UiShapeDraw(new Vector2(screenSizePixels.X - 172.5f, y), new Vector2(325f, 21f), new Vector4(0.12f, 0.19f, 0.27f, 0.8f)));
+        }
+        return shapes;
+    }
+
+
 
     public void Dispose() => Game.Dispose();
 }

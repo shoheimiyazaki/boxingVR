@@ -35,6 +35,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private double _highlightStart = -100;
     private string? _error;
     private double _errorAt = -100;
+    private int _conditionIndex;
 
     public StudioGame(string root, ActivityLog log, string? initialId)
     {
@@ -66,6 +67,16 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         lock (_gate)
         {
             if (id is not null) { _requestedId = id; }
+            _reloadRequested = true;
+        }
+    }
+
+    /// <summary>ファイルを変えず、表示する体の体質だけを切り替える。</summary>
+    public void NextCondition()
+    {
+        lock (_gate)
+        {
+            _conditionIndex = (_conditionIndex + 1) % (BodyConditions.Entries.Count + 1);
             _reloadRequested = true;
         }
     }
@@ -111,7 +122,15 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
         try
         {
-            var next = Build(fighter);
+            int conditionIndex;
+            lock (_gate) { conditionIndex = _conditionIndex; }
+            if (conditionIndex > 0)
+            {
+                var condition = BodyConditions.Entries[conditionIndex - 1];
+                fighter = fighter with { Build = fighter.Build with { Condition = fighter.Build.Condition.Times(condition.Tissues).Validate() } };
+            }
+            var conditionName = conditionIndex == 0 ? "追加なし" : BodyConditions.Entries[conditionIndex - 1].Name;
+            var next = Build(fighter, conditionName);
             Loaded? old;
             lock (_gate)
             {
@@ -130,14 +149,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
-    private static Loaded Build(FighterCharacter fighter)
+    private static Loaded Build(FighterCharacter fighter, string conditionName)
     {
         var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with { Ring = RingLayout.BalanceStage };
         var game = new BoxingGame(seed: 1, corners: corners);
         try
         {
-            var presentation = new SnapshotMatchGame(game, new StageSource(game), () => 1f);
+            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName), () => 1f);
             return new Loaded(fighter, game, presentation, game.Player.PelvisPosition);
         }
         catch
@@ -201,6 +220,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             list.Add(new ScreenTextDraw($"{current.Fighter.Name}  身長比 {current.Fighter.Build.Height:0.###}  腕 {current.Fighter.Build.Arms:0.###}  脚 {current.Fighter.Build.Legs:0.###}  筋肉 {current.Fighter.Build.Muscle:0.###}",
                 new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y - 28f), 20f, new Vector4(1f, 1f, 1f, 0.95f), TextAnchor.Center));
+            list.AddRange(current.Presentation.BuildOverlayText(viewProjection, screenSizePixels));
         }
         string? error;
         double at;
@@ -212,7 +232,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         return list;
     }
 
-    public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels) => [];
+    public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
+        => Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? [];
 
     public IReadOnlyList<CameraView>? Views(IGameCamera main, Vector2 size) => null;
 

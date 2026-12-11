@@ -7,7 +7,7 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class FighterKitMcpTests
 {
-    private static readonly string[] ExpectedTools = ["fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "studio_open", "studio_status", "show", "narrate", "capture"];
+    private static readonly string[] ExpectedTools = ["fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "studio_open", "studio_status", "show", "narrate", "capture", "measure"];
 
     [TestMethod]
     public async Task Stdio_ListsToolsAndPreservesCliEnvelopeAndFailedEdits()
