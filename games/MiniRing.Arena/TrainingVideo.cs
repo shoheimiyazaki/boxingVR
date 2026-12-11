@@ -155,22 +155,7 @@ internal sealed class TrainingVideo(int width, int height, int fps)
         }
     }
 
-    internal static string TechniqueLabel(Technique? technique) => technique switch
-    {
-        Technique.Jab => "ジャブ",
-        Technique.Cross => "ストレート",
-        Technique.LeadHook => "リードフック",
-        Technique.RearHook => "リアフック",
-        Technique.LeadUppercut => "リードアッパー",
-        Technique.RearUppercut => "リアアッパー",
-        Technique.BodyJab => "ボディジャブ",
-        Technique.BodyCross => "ボディストレート",
-        Technique.LeadBodyHook => "リードボディフック",
-        Technique.RearBodyHook => "リアボディフック",
-        Technique.Overhand => "オーバーハンド",
-        Technique.Feint => "フェイント",
-        _ => "構えの手", // この型で打たない方の手が袋に触れた
-    };
+    internal static string TechniqueLabel(Technique? technique) => TrainingLabels.Technique(technique);
 
     internal static string ComboLabel(string combo) => combo switch
     {

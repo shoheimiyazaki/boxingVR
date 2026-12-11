@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using MiniRing.Bots;
 using MiniRing.Training;
+using Run = MiniRing.Training.BagTraining.Run;
 
 namespace MiniRing.Arena;
 
@@ -29,151 +30,48 @@ internal static class TrainLab
         return string.Join('\n', lines);
     }
 
-    /// <summary>1 つの技の、使わなかった種での前後の比べ（<see cref="PairedEvaluation.Confirm"/>）。</summary>
-    internal sealed record Confirmed(Technique? Technique, PairedResult Result);
+    /// <summary>同時に回す練習の数（本体の <see cref="BagTraining.Parallelism"/>）。</summary>
+    internal static int Parallelism { get => BagTraining.Parallelism; set => BagTraining.Parallelism = value; }
 
-    /// <summary>練習の全体の結果。</summary>
-    internal sealed record Run(BotStyle Initial, BotStyle Final, IReadOnlyList<TrainingTrial> Trials,
-        IReadOnlyList<(Technique? Technique, string Value, float Before, float After)> Changes, IReadOnlyList<Confirmed> Confirms,
-        IReadOnlyList<int> Seeds, IReadOnlyList<int> HeldOut, float Seconds, IReadOnlyList<StepCheck> StepChecks)
-    {
-        /// <summary>採った一歩のうち、使わなかった種でも良かった（差の 95 % 区間が 0 より上）数。</summary>
-        public int Held => StepChecks.Count(c => c.Holds);
-    }
+    /// <summary>練習の個性が鍛える、袋で単発に打つ技（本体の <see cref="BagTraining.DrillTechniques"/>）。</summary>
+    internal static IReadOnlyList<Technique> DrillTechniques(BotStyle style) => BagTraining.DrillTechniques(style);
 
-    /// <summary>採った 1 歩の、使わなかった種での前後の比べ。</summary>
-    internal sealed record StepCheck(TrainingTrial Trial, PairedResult Result)
-    {
-        public bool Holds => Result.MeanDiff > 0d && Result.CiLow > 0d;
-    }
+    /// <summary>技を続けて打つときの 1 つの区切りの長さ（本体の <see cref="BagTraining.SegmentSeconds"/>）。</summary>
+    internal static float SegmentSeconds(float seconds, int count) => BagTraining.SegmentSeconds(seconds, count);
 
-    /// <summary>
-    /// 点: 技があれば、その単発の型を <paramref name="seconds"/> 秒打ったときの、打った 1 本あたりの袋のエネルギー [J]（種ごと）。
-    /// 技が null（技ごとでない値: 打つ間合い）なら、鍛える技（<see cref="DrillTechniques"/>）を 1 つずつ続けて打ち、技ごとの打った 1 本あたりの平均（どの技にも効く値なので、全部の技で測る）。
-    /// </summary>
+    /// <summary>点（本体の <see cref="BagTraining.Score"/>）。</summary>
     internal static double[] Score(BotStyle style, BodyBuild? body, Technique? technique, float seconds, IReadOnlyList<int> seeds)
-    {
-        IReadOnlyList<Technique> techniques = technique is { } t ? [t] : DrillTechniques(style);
-        var schedule = techniques.Select(x => new BagRound(BagRound.ComboOf(x), SegmentSeconds(seconds, techniques.Count))).ToList();
-        var values = new double[seeds.Count];
-        Parallel.For(0, seeds.Count, new ParallelOptions { MaxDegreeOfParallelism = Parallelism }, i =>
-        {
-            var set = BagSession.Run(style, body, schedule, seeds[i]);
-            values[i] = techniques.Average(x => set.EnergyPerThrow(x));
-        });
-        return values;
-    }
-
-    /// <summary>練習の個性が鍛える、袋で単発に打つ技（重み 0 の技は除く）。</summary>
-    internal static IReadOnlyList<Technique> DrillTechniques(BotStyle style)
-    {
-        var personality = (style.Training ?? TrainingStyle.Default).Validated();
-        var list = TrainingStyle.BagTechniques.Where(t => personality.FocusOf(t) > 0f).ToList();
-        return list.Count > 0 ? list : TrainingStyle.BagTechniques;
-    }
-
-    /// <summary>技を続けて打つときの 1 つの区切りの長さ: 全体を技の数で分け、短すぎて 1 本も打てない長さにはしない。</summary>
-    internal static float SegmentSeconds(float seconds, int count) => MathF.Max(MinSegmentSeconds, seconds / Math.Max(1, count));
-
-    /// <summary>区切りの最短 [s]: 構えから間合いへ寄って 2〜3 本を打てる長さ（袋の 1 本の周期はおよそ 1 s）。</summary>
-    internal const float MinSegmentSeconds = 3f;
+        => BagTraining.Score(style, body, technique, seconds, seeds);
 
     /// <summary>報告の名前: 「ストレート 踏み込み」、技ごとでない値なら「打つ間合い」。</summary>
-    internal static string ValueLabel(Technique? technique, string value)
-        => technique is null ? StyleTraining.Label(value) : $"{TrainingVideo.TechniqueLabel(technique)} {PunchMoveValues.Label(value)}";
+    internal static string ValueLabel(Technique? technique, string value) => TrainingLabels.PunchValue(technique, value);
 
     /// <summary>表の技の欄（技ごとでない値は「全体」）。</summary>
     internal static string TechniqueName(Technique? technique) => technique?.ToString() ?? "全体";
 
-    /// <summary>同時に回す練習の数（この PC は RAM が少ない: 4 つまで）。</summary>
-    internal static int Parallelism { get; set; } = 4;
-
     /// <summary>
-    /// 練習: <paramref name="steps"/> 回の一歩（<see cref="PunchTrainer"/>）。一歩ごとに、選んだ技を同じ種 <paramref name="evals"/> 個 × <paramref name="seconds"/> 秒で前後に測り、個性の慎重さの分だけ良くなれば採る。
-    /// 終わったら、変わった技を使わなかった種 <paramref name="heldOut"/> 個で前後に比べ直す（採否の主張はこちら。<see cref="ConfirmLog"/> に残す）。
+    /// 練習（本体の <see cref="BagTraining.Train"/>。ファイターキットの <c>train --drill bag</c> と同じ）。<paramref name="record"/> なら、変わった技の比べ直しを <see cref="ConfirmLog"/> に残す。
     /// </summary>
     internal static Run Train(BotStyle style, BodyBuild? body, int steps, int evals, int heldOut, float seconds, int seed, TextWriter log, bool record = true)
     {
-        var trainer = new PunchTrainer(style, seed);
-        var trials = new List<TrainingTrial>();
-        var accepted = new List<(TrainingTrial Trial, BotStyle Before, BotStyle After)>();
-        var seeds = new List<int>();
-        for (var i = 1; i <= steps; i++)
+        var run = BagTraining.Train(style, body, steps, evals, heldOut, seconds, seed, log.WriteLine);
+        if (record)
         {
-            // 一歩ごとに新しい種で前後を測る（同じ種を使い続けると、その種で偶然良かった一歩を積み重ねる: 勝者の呪い）。
-            var stepSeeds = Enumerable.Range((seed * 100_000) + (i * evals), evals).ToList();
-            seeds.AddRange(stepSeeds);
-            var proposal = trainer.Propose();
-            var current = trainer.Current;
-            var candidate = trainer.Candidate(proposal);
-            var before = Score(current, body, proposal.Technique, seconds, stepSeeds);
-            var after = Score(candidate, body, proposal.Technique, seconds, stepSeeds);
-            var trial = trainer.Decide(i, proposal, before, after);
-            if (trial.Accepted)
+            foreach (var confirm in run.Confirms)
             {
-                accepted.Add((trial, current, candidate));
-            }
-
-            trials.Add(trial);
-            log.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"[trainlab] {i}/{steps} {proposal.Technique}.{proposal.Value} {proposal.From:0.000} → {proposal.To:0.000}: {trial.Before:0.00} → {trial.After:0.00} J {(trial.Accepted ? "採る" : "戻す")}"));
-        }
-
-        var changes = trainer.Changes();
-        var held = Enumerable.Range((seed * 1000) + 500, heldOut).ToList();
-        // 採った一歩のそれぞれを、使わなかった種でもう一度比べる（その一歩だけの前後）。
-        var stepChecks = new List<StepCheck>();
-        foreach (var (trial, before, after) in accepted)
-        {
-            var result = PairedEvaluation.Confirm(s => Score(after, body, trial.Proposal.Technique, seconds, s), s => Score(before, body, trial.Proposal.Technique, seconds, s), held);
-            stepChecks.Add(new StepCheck(trial, result));
-            log.WriteLine($"[trainlab] 一歩 {trial.Index} {trial.Proposal.Technique}.{trial.Proposal.Value} を使わなかった種で: {result}");
-        }
-
-        var confirms = new List<Confirmed>();
-        foreach (var technique in changes.Select(c => c.Technique).Distinct())
-        {
-            var result = PairedEvaluation.Confirm(s => Score(trainer.Current, body, technique, seconds, s), s => Score(trainer.Initial, body, technique, seconds, s), held);
-            confirms.Add(new Confirmed(technique, result));
-            log.WriteLine($"[trainlab] 使わなかった種で {TechniqueName(technique)}: {result}");
-            if (record)
-            {
-                ConfirmLog.Append("trainlab", $"袋の練習で {TechniqueName(technique)} の打った 1 本あたりの袋のエネルギーは上がったか（{style.Name}）", "練習の後", "練習の前", held, result,
-                    new Dictionary<string, string> { ["changes"] = string.Join("; ", changes.Where(c => c.Technique == technique).Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Value} {c.Before:0.###}→{c.After:0.###}"))) });
+                ConfirmLog.Append("trainlab", $"袋の練習で {TechniqueName(confirm.Technique)} の打った 1 本あたりの袋のエネルギーは上がったか（{style.Name}）", "練習の後", "練習の前", run.HeldOut, confirm.Result,
+                    new Dictionary<string, string> { ["changes"] = string.Join("; ", run.Changes.Where(c => c.Technique == confirm.Technique).Select(c => string.Create(CultureInfo.InvariantCulture, $"{c.Value} {c.Before:0.###}→{c.After:0.###}"))) });
             }
         }
 
-        return new Run(trainer.Initial, trainer.Current, trials, changes, confirms, seeds, held, seconds, stepChecks);
+        return run;
     }
-
     /// <summary>育ちの表の行（HUD・報告）: 「ストレート 踏み込み 0.35 → 0.43」。</summary>
     internal static IReadOnlyList<string> GrowthLines(Run run) =>
         [.. run.Changes.Select(c => string.Create(CultureInfo.InvariantCulture, $"{ValueLabel(c.Technique, c.Value)} {c.Before:0.00} → {c.After:0.00}"))];
 
     /// <summary>教育の差分（キャラのファイルの <c>education.style</c> に重ねられる形: <c>{"Punches": {"Cross": {"StepIn": 0.43}}}</c>）。</summary>
-    internal static System.Text.Json.Nodes.JsonObject EducationDelta(Run run)
-    {
-        var punches = new System.Text.Json.Nodes.JsonObject();
-        var delta = new System.Text.Json.Nodes.JsonObject();
-        foreach (var c in run.Changes.Where(c => c.Technique is null))
-        {
-            delta[c.Value] = Math.Round(c.After, 4); // 技ごとでない値はスタイルの一番上（"AttackRange": 0.95）
-        }
-
-        foreach (var group in run.Changes.Where(c => c.Technique is not null).GroupBy(c => c.Technique!.Value))
-        {
-            var move = new System.Text.Json.Nodes.JsonObject();
-            foreach (var c in group)
-            {
-                move[c.Value] = Math.Round(c.After, 4);
-            }
-
-            punches[group.Key.ToString()] = move;
-        }
-
-        delta["Punches"] = punches;
-        return delta;
-    }
+    internal static System.Text.Json.Nodes.JsonObject EducationDelta(Run run) => TrainingEducation.Delta(BagTraining.ChangesOf(run));
 
     internal static string Markdown(Run run, string who)
     {

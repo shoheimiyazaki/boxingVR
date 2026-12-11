@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MiniRing.Arena;
+using MiniRing.Statistics;
 
 namespace MiniRing.Tests;
 

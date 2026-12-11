@@ -1,4 +1,5 @@
 using MiniRing.Arena;
+using MiniRing.Statistics;
 using MiniRing.Bots;
 
 namespace MiniRing.Tests;
