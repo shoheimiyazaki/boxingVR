@@ -232,7 +232,7 @@ public static class FighterPackage
             WeaponKind.WoodenClub => FighterController.Club,
             { } held when FormSwordsman.HasForms(held) => FighterController.Swordsman,
             { } held => throw new InvalidDataException($"武器 {held} を動かすボットがありません。"),
-            null when build.FourLegged => FighterController.Claw,
+            null when build.Plan == Body.BodyPlan.Quadruped => FighterController.Claw,
             null when GrappleBook.Named(BotCatalog.Style(textbook).Grapple) is not null => FighterController.Jujutsu,
             null => FighterController.Boxer,
         };

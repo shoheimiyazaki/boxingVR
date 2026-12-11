@@ -76,7 +76,7 @@ internal static class FighterPackageCommand
             return CharacterRoster.ReadForCheck(target);
         }
 
-        var onDisk = FighterPackage.DirectoryOf(RosterDir, target);
+        var onDisk = $"{RosterDir}/{target}";
         if (Directory.Exists(onDisk))
         {
             var fromDisk = CharacterRoster.ReadForCheck(onDisk);
@@ -98,7 +98,7 @@ internal static class FighterPackageCommand
         Console.WriteLine($"  形式 {FighterPackage.Format}・ハッシュ {c.PackageHash ?? "なし"}");
         Console.WriteLine($"  教科書 {c.StyleName}・入力元 {FighterPackage.ControllerName(c.Controller)}（{(c.DeclaredController is null ? "体と教科書から自動" : "目録の mind.controller")}）");
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"  体 身長 {b.Height:0.###}・腕 {b.Arms:0.###}・脚 {b.Legs:0.###}・筋肉 {b.Muscle:0.###}{(b.FourLegged ? "・四足" : "")}、" +
+            $"  体 身長 {b.Height:0.###}・腕 {b.Arms:0.###}・脚 {b.Legs:0.###}・筋肉 {b.Muscle:0.###}{(b.Plan == MiniRing.Body.BodyPlan.Quadruped ? "・四足" : "")}、" +
             $"武器 {(c.Weapon is { } w ? CharacterFile.WeaponName(w) : "なし")}・はめる物 {CharacterFile.WearName(c.Wear)}"));
         Console.WriteLine($"  教育 style の鍵 {e.Style.Count}・相手ごとの備え {e.Vs.Count}（{string.Join(", ", e.Vs.Keys.Order(StringComparer.Ordinal))}）・weaponBot {(e.WeaponBot is null ? "なし" : $"鍵 {e.WeaponBot.Count}")}、育ちの記録 {c.Record.Count}");
     }

@@ -9,7 +9,7 @@ using MiniRing.Weapons;
 namespace MiniRing.Characters;
 
 /// <summary>
-/// キャラクターのファイル（名簿の <c>roster/&lt;id&gt;.json</c> と同じ形）を書く。読み込みは <see cref="CharacterRoster"/> だけで、ここは逆向き。
+/// キャラクターのファイル（名簿のパッケージの目録 <c>roster/&lt;id&gt;/fighter.json</c>・1 つのファイルの <c>&lt;id&gt;.json</c> と同じ形）を書く。読み込みは <see cref="CharacterRoster"/> だけで、ここは逆向き。
 /// 書いた物を <see cref="CharacterRoster.FromFiles"/> で読み直すと同じキャラになる（<c>CharacterMakerTests</c>）。新しい形式は作らない:
 /// 欄の名前・意味は読み込みの DTO と同じ。顔の値（<see cref="FaceParts"/>）は既定と違う値だけを書く（名簿の手書きのファイルと同じ）。
 /// </summary>

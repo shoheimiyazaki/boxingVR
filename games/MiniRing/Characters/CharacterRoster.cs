@@ -179,9 +179,9 @@ public static class CharacterRoster
             }
 
             var id = dto.Id ?? throw new InvalidDataException($"キャラクターのファイル {fileName} に id がありません。");
-            if (id.Length == 0 || !id.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
+            if (!FighterPackage.IsValidId(id))
             {
-                throw new InvalidDataException($"id '{id}'（{fileName}）は小文字・数字・-・_ だけにしてください。");
+                throw new InvalidDataException($"id '{id}'（{fileName}）は 1〜64 文字の小文字・数字・-・_ だけにしてください（リプレイの見出しのパッケージの印と同じ決まり）。");
             }
 
             if (source.PackageId is { } packageId ? packageId != id : Path.GetFileNameWithoutExtension(fileName) != id)
