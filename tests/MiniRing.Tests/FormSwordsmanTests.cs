@@ -21,7 +21,8 @@ public sealed class FormSwordsmanTests
     private static readonly string[] KatanaCloseNames = ["flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki"];
 
     // ロングソードの既定の型もラボの流れる型（2026-12-10）: 刀の技の表から切り返し・近間の技を除いた同じ名前（退避した型は FormSwordsman.LegacyLongswordForms）。
-    private static readonly string[] LongswordNames = [.. KatanaNames.Where(n => n != "flow-kirikaeshi" && !KatanaCloseNames.Contains(n))];
+    // 2026-12-11（第 6 段）: ロングソードだけのリヒテナウアーの 10 型（ラボ 47ea1aa）を足した。
+    private static readonly string[] LongswordNames = [.. KatanaNames.Where(n => n != "flow-kirikaeshi" && !KatanaCloseNames.Contains(n)), .. MiniRing.Motion.SwordForms.LongswordLichtenauerNames];
 
     // 刀とロングソードは同じ技の表なので名前が重なる: 「他の武器の名前」は、相手の武器にあって自分に無い名前（ロングソードでは切り返し）。
     private static (string[] Own, string[] Other) Names(WeaponKind kind) => kind == WeaponKind.Katana

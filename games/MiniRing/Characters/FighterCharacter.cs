@@ -70,6 +70,19 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// <summary>所属が書かれていないときの団体の id。</summary>
     public const string DefaultOrg = "wvc";
 
+    /// <summary>
+    /// 読み込んだパッケージの中身のハッシュ（<see cref="FighterPackage.Hash"/>。1 つのファイルのキャラは目録だけのパッケージとして）。
+    /// ファイルから読んでいない（コードで作った）キャラは null。リプレイの見出しに席ごとに残す（<see cref="FighterPackageRef"/>）。
+    /// </summary>
+    public string? PackageHash { get; init; }
+
+    /// <summary>目録の <c>mind.controller</c> で選んだ入力元（書かれていなければ null）。読み込みで、この体と教科書で動かせると確かめてある。</summary>
+    public FighterController? DeclaredController { get; init; }
+
+    /// <summary>この人の入力元: 目録で選んだ物、無ければ体と解決したスタイル（教科書 ＋ 相手を決めない教育）から決まる今までの物（<see cref="FighterPackage.AutomaticController"/>）。</summary>
+    public FighterController Controller => DeclaredController
+        ?? FighterPackage.AutomaticController(Weapon, Build, EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, null).Grapple);
+
     public BotStyle Style => Resolve((string?)null);
 
     /// <summary>
@@ -80,14 +93,21 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// 名簿にいない相手・表の無い相手なら空のまま。</para>
     /// </summary>
     public BotStyle Resolve(string? opponentId = null)
-        => WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponentId), opponentId is null ? null : CharacterRoster.Find(opponentId));
+        => WithController(WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponentId), opponentId is null ? null : CharacterRoster.Find(opponentId)));
 
     /// <summary>この相手（名簿にいない、プレイヤーが作ったキャラでもよい）と戦うときのスタイル（<see cref="Resolve(string)"/> と同じ重ね方。相手の表はこのキャラから）。</summary>
     public BotStyle Resolve(FighterCharacter opponent)
     {
         ArgumentNullException.ThrowIfNull(opponent);
-        return WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponent.Id), opponent);
+        return WithController(WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponent.Id), opponent));
     }
+
+    /// <summary>
+    /// 目録で拳のボット（<see cref="FighterController.Boxer"/>）を選んだ人は、教科書の組み技の教科書（<see cref="BotStyle.Grapple"/>）を外す
+    /// （<see cref="BotCatalog.Bot"/> が組み技のボットで包まない）。選んでいない人はスタイルそのまま（今までの試合と同じ）。
+    /// </summary>
+    private BotStyle WithController(BotStyle style)
+        => DeclaredController == FighterController.Boxer && style.Grapple is not null ? style with { Grapple = null } : style;
 
     private static BotStyle WithFoe(BotStyle style, FighterCharacter? opponent)
         => style.GamePlan is { Foe.Count: 0 } plan && opponent?.Style.GamePlan is { Own.Count: > 0 } theirs

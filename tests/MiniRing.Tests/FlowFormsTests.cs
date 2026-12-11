@@ -96,13 +96,13 @@ public sealed class FlowFormsTests
     }
 
     [TestMethod]
-    [DataRow(WeaponKind.Longsword, 16)]
+    [DataRow(WeaponKind.Longsword, 26)]
     [DataRow(WeaponKind.IronSword, 16)]
     [DataRow(WeaponKind.WoodenClub, 16)]
     [DataRow(WeaponKind.Bat, 19)]
     public void OtherWeapons_DefaultToTheLabFlowForms_StartingAndEndingAtTheirGuard(WeaponKind weapon, int count)
     {
-        // ラボと同じく、刀の技の表から切り返しを除いた 8 + つないだ 8（バットは振り 3 を足す）。
+        // ラボと同じく、刀の技の表から切り返しを除いた 8 + つないだ 8（バットは振り 3、ロングソードはリヒテナウアーの打ち 10 を足す: ラボ 47ea1aa）。
         var forms = FormSwordsman.Forms(weapon);
         Assert.HasCount(count, forms);
         Assert.AreEqual(forms.Count, forms.Select(f => f.Name).Distinct().Count());
@@ -219,6 +219,46 @@ public sealed class FlowFormsTests
         var second = katana.Strikes![1];
         Assert.IsLessThan(-0.5f, Vector3.Dot(katana.Sample(second).Edge, flipped.Sample(second).Edge), "2 つ目の斬りの刃の向きは、片刃と両刃で逆");
         Assert.IsGreaterThan(0.95f, Vector3.Dot(katana.Sample(katana.Strikes[0]).Edge, flipped.Sample(flipped.Strikes![0]).Edge), "1 つ目の斬りはほぼ同じ（止めの鍵の返しがエルミートの傾きで少し前へ響くだけ）");
+    }
+
+    [TestMethod]
+    public void LongswordLichtenauerStrikes_TheShortEdgeLeadsOnlyInTheThreeTurnedStrikes_AndTheTargetBladeStaysOutOfTheBody()
+    {
+        // ラボ 47ea1aa（docs/notes/2026-12-11-longsword-forms.md）: 横の打ち（右）・曲がった打ち・睨み打ちは手首を返して裏の刃で打ち（刃の向き < 0）、ほかの斬りは表の刃が先。
+        // 切先が軸に沿って進む当たりは刃の向きを見ない。どの型も目標の刃は自分の体の箱の外（本体の測りで最小 0.23 m: docs/arena/labweapons/longsword_flow_v3.tsv）。
+        var bladeArm = (Weapon.TipOf(WeaponKind.Longsword).X - Weapon.GripOf(WeaponKind.Longsword).X) / FlowForms.BaseArmReach;
+        var forms = FormSwordsman.Forms(WeaponKind.Longsword).Where(f => SwordForms.LongswordLichtenauerNames.Contains(f.Name)).ToList();
+        Assert.HasCount(10, forms);
+        string[] shortEdge = ["flow-zwerchhau", "flow-krumphau", "flow-schielhau"];
+        var cuts = 0;
+        foreach (var form in forms)
+        {
+            Assert.IsNotNull(form.Strikes, form.Name);
+            Assert.HasCount(1, form.Strikes, form.Name + " は打ち 1 つ");
+            var (lead, across, speed) = EdgeLead(form, form.Strikes[0], bladeArm);
+            if (across >= 0.5f * speed)
+            {
+                cuts++;
+                if (shortEdge.Contains(form.Name))
+                {
+                    Assert.IsLessThan(-0.5f, lead, form.Name + " は裏の刃が先");
+                }
+                else
+                {
+                    Assert.IsGreaterThan(0.5f, lead, form.Name + " は表の刃が先");
+                }
+            }
+
+            foreach (var f in form.Frames)
+            {
+                for (var s = 0.45f; s <= bladeArm; s += 0.05f)
+                {
+                    Assert.IsGreaterThan(0f, SelfClearance.Nearest(f.Right + (f.Blade * s), f.Head).Distance, form.Name + ": 目標の刃が自分の体の箱に入る");
+                }
+            }
+        }
+
+        Assert.IsGreaterThanOrEqualTo(8, cuts, "8 つの斬りを見ている（突きは当たりの時刻に切先がまだ下りながら進むので、刃（下向き）の向きも見ることがある）");
     }
 
     [TestMethod]

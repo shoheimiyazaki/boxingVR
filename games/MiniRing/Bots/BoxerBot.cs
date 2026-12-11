@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 87; // 捨てた振りかぶりも振り終えた技と同じ守り・休みを通り、届きの表は的の時刻だけから（87、仮番号）。剣士は次の打ちが物打ちで届かないほど相手が近いと振りかぶりを捨てて近間の技へ（WeaponStyle.Overrun・CloseWindow、86、仮番号）。刀の流れる型を片刃に（つなぎで手を返す）・胴 / 逆胴の届き・逆袈裟の自傷の道・近間の 5 技（85、ラボ 4b90eaa・7fc752f）。ロングソード・片手剣と盾・こん棒・バットの既定の型もラボの流れる型へ（84）。刀の既定の型をラボの流れる型へ（83）。どちらも仮番号、枝 claude/lab-weapon-motions。飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。蹴りの長さは技の値（82、P9）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 88; // ロングソードの既定の型にリヒテナウアーの 10 型（ラボ 47ea1aa、88、仮番号）。捨てた振りかぶりも振り終えた技と同じ守り・休みを通り、届きの表は的の時刻だけから（87、仮番号）。剣士は次の打ちが物打ちで届かないほど相手が近いと振りかぶりを捨てて近間の技へ（WeaponStyle.Overrun・CloseWindow、86、仮番号）。刀の流れる型を片刃に（つなぎで手を返す）・胴 / 逆胴の届き・逆袈裟の自傷の道・近間の 5 技（85、ラボ 4b90eaa・7fc752f）。ロングソード・片手剣と盾・こん棒・バットの既定の型もラボの流れる型へ（84）。刀の既定の型をラボの流れる型へ（83）。どちらも仮番号、枝 claude/lab-weapon-motions。飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。蹴りの長さは技の値（82、P9）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

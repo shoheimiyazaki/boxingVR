@@ -65,6 +65,7 @@ internal sealed record MatchSelection(MatchMode Mode, FighterCharacter Red, Figh
         UseWeaponBots = true,
         CpuWear = blue.Wear,
         Referee = Referee,
+        Packages = FighterPackageRef.Seats(red, blue),
     };
 
     private static bool TwoHanded(WeaponKind? weapon) => FormSwordsman.Handles(weapon);

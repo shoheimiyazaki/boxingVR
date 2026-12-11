@@ -6,6 +6,7 @@
   title --org ivf --winner id --loser id [--out standings.json]   試合の結果で王座とランキングを動かす
   circuit season|fight|register|challenge|profiles|report|verify [--org ivf] [--league league/ivf] [--workers N] [--events K] [--only 階級] [--limit N] [--bout id] [--out f.md]
                                                                                   新人リーグ: 種から大量の新人を作り、戦績の近い同士で興行を回し、負けが込めば引退、上位を名簿とランキングへ登録して挑戦させる（docs/plans/IVF_PROSPECTS_PLAN.md）
+  fighter check <id|パッケージのフォルダ|<id>.json> [--vs id] [--seconds 10] [--seed 1]   ファイターのパッケージを読んで確かめ、短い試合を 1 本回してまとめを出す（docs/CHARACTERS.md §5「パッケージ」）
   league [--bots a,b,...] [--bouts N] [--seconds S] [--seed X] [--out file.md]   総当たりの順位表と技の内訳
   excitement [--red a] [--blue b] [--seconds S] [--seeds N] [--seed X] [--out file.md] [--curve 接頭辞]   試合の面白さ（見どころ・ドラマ・緩急）の一覧とまとめ（docs/EXCITEMENT.md）
   excitementleague [--pairs a:b,c:d] [--seconds S] [--seeds N] [--seed X] [--out file.md] [--label 名前]   何組かの面白さの表
@@ -78,6 +79,7 @@
   handlelab [--pairs] [--fist] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--style-katana] [--style-longsword] [--style-club] [--style-staff] [--style-swordshield] [--style-bat] [--title]
   handlespar [--trainee] [--opponents] [--held-out] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--start] [--best] [--out]
   maailab [--chars] [--focus id,..] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--json] [--csv] [--ranges]
+  educonfirm --a <id|file> --b <id|file> --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel] [--label-a] [--label-b] [--question] [--out] [--log yes|no]
   staminalab [--variants] [--bots] [--bouts] [--seconds] [--seed] [--tv] [--out]
   learnlab [--first] [--second] [--seeds] [--seconds] [--seed] [--prior] [--scale] [--combos] [--defender] [--out]
   rangelab [--variants] [--bots] [--bouts] [--seconds] [--seed] [--weapons] [--out]

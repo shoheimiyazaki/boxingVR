@@ -1,0 +1,4 @@
+educonfirm sean-wo: A = wo, B = base; opponents jin,konrad,marcus; seeds 211,212,213; 40 s
+weighted score (per bout, mean over opponents): A 128.86 B 122.79 -> n=3 平均の差 +6.071 ± 2.734（95% 区間 -5.691〜17.834）符号検定 p=0.2500（+3/-0/=0）ρ=1.00 → 差なし
+win points: A 0.889 B 0.889 -> n=3 平均の差 0.000 ± 0.000（95% 区間 0.000〜0.000）符号検定 p=1.0000（+0/-0/=3）ρ=1.00 → 差なし
+done in 36.1s

@@ -77,6 +77,7 @@ try
         "swordpractice" => SwordPracticeCommand(Options.Parse(argv[1..], "who", "forms", "gens", "lambda", "sigma", "seed", "seeds", "victims", "held-seeds", "held-victims", "parallel", "baseline", "write", "out", "video", "tunes", "victim", "slow")),
         "handlespar" => HandleSparCommand(Options.Parse(argv[1..], "trainee", "opponents", "held-out", "gens", "lambda", "bouts", "seconds", "seed", "referee", "parallel", "start", "best", "out")),
         "maailab" => MaaiLabCommand(Options.Parse(argv[1..], "chars", "focus", "bouts", "seconds", "seed", "referee", "parallel", "out", "json", "csv", "ranges")),
+        "educonfirm" => EduConfirm.Run(Options.Parse(argv[1..], "a", "b", "opponents", "seeds", "seconds", "parallel", "label-a", "label-b", "question", "out", "log")),
         "rosterleague" => RosterLeagueCommand(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "referee", "out", "parallel", "set", "ab", "layered", "plain", "wear", "matrix", "gameplan")),
         "staminalab" => StaminaLabCommand(Options.Parse(argv[1..], "variants", "bots", "bouts", "seconds", "seed", "tv", "out")),
         "learnlab" => LearnLabCommand(Options.Parse(argv[1..], "first", "second", "seeds", "seconds", "seed", "prior", "scale", "combos", "defender", "out")),
@@ -179,6 +180,7 @@ try
         "rankings" => RankingsCommand(Options.Parse(argv[1..], "org", "division", "seeds", "rounds", "break", "crown", "out", "report")),
         "title" => TitleCommand(Options.Parse(argv[1..], "org", "winner", "loser", "out")),
         "circuit" => MiniRing.Arena.Circuit.CircuitCommand.Run(argv[1..]),
+        "fighter" => MiniRing.Arena.FighterPackageCommand.Run(argv[1..]),
         "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org")),
         "video" => Video(Options.Parse(argv[1..], "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", BalanceStage.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
@@ -318,7 +320,8 @@ static IReadOnlyDictionary<string, float> SetOf(Options o)
 static int MaaiLabCommand(Options o)
 {
     var all = MiniRing.Characters.CharacterRoster.All;
-    var roster = o.Get("chars") is null ? all : [.. o.List("chars", []).Select(MiniRing.Characters.CharacterRoster.Get)];
+    // --chars は名簿の id か、キャラのファイル / パッケージのフォルダ（教育の案を試合で測るとき。CharacterArg）。
+    var roster = o.Get("chars") is null ? all : [.. o.List("chars", []).Select(CharacterArg)];
     if (roster.Count < 2)
     {
         throw new ArgumentException("--chars には 2 人以上が必要です。");
@@ -2651,7 +2654,7 @@ static int Video(Options o)
         return o.Get(BalanceStage.OptionName) is null ? DrillVideo(o, punch) : throw new ArgumentException("--stage は --drill の動画には使えません。");
     }
 
-    // 名簿のキャラクター（--red-char / --blue-char <id>。games/MiniRing/Characters/roster/<id>.json）: ボットのスタイル・武器・はめる物・体格・顔・表示名をそのキャラクターの値にする。
+    // 名簿のキャラクター（--red-char / --blue-char <id>。games/MiniRing/Characters/roster/<id>/fighter.json）: ボットのスタイル・武器・はめる物・体格・顔・表示名をそのキャラクターの値にする。
     var redCharacter = o.Get("red-char") is { } redId ? CharacterArg(redId) : null;
     var blueCharacter = o.Get("blue-char") is { } blueId ? CharacterArg(blueId) : null;
     // 団体の試合なら計量を通す（出られない・階級が違えば止める。IVF はグローブを着ける）。見出しに階級・タイトルマッチを足し、台本の資料に計量と席を足す。
@@ -3110,9 +3113,10 @@ static int Faces(Options o)
 // 名簿の肖像（メニューの顔・全身の絵）を PNG に（--out フォルダ、--scale 1 ピクセルの拡大、既定 4）。
 static int Maker(Options o) => MiniRing.Arena.Maker.MakerServer.Run(o.Int("port", 5180, min: 1), o.Get("save-dir"), o.Get("open") != "no");
 
-// --red-char / --blue-char: 名簿の id か、キャラクターのファイル（.json。キャラメイクで作ったファイル。CharacterRoster.LoadFile が名簿と同じ検証をする）。
+// --red-char / --blue-char: 名簿の id か、キャラクターのファイル（.json。キャラメイクで作ったファイル）かパッケージのフォルダ（<id>/fighter.json を持つ）。
+// CharacterRoster.LoadFile が名簿と同じ検証をする。
 static MiniRing.Characters.FighterCharacter CharacterArg(string value)
-    => value.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+    => value.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(value)
         ? MiniRing.Characters.CharacterRoster.LoadFile(value)
         : MiniRing.Characters.CharacterRoster.Get(value);
 

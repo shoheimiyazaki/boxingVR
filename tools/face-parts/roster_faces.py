@@ -1,4 +1,4 @@
-"""名簿 18 人の "face"（部品の重み・値・肌髪瞳の色）を roster/<id>.json に書く。
+"""名簿 18 人の "face"（部品の重み・値・肌髪瞳の色）を roster/<id>/fighter.json に書く。
 
 出どころ: docs/plans/face_refs/fighters/faces.txt（Codex の肖像の説明）と <id>.png の肖像。
 使い方（リポジトリの根で）:  py -3 tools/face-parts/roster_faces.py
@@ -162,7 +162,7 @@ def block(skin, hair, iris, parts, values):
 
 def main():
     for fid, (skin, hair, iris, parts, values) in FIGHTERS.items():
-        path = ROSTER / f"{fid}.json"
+        path = ROSTER / fid / "fighter.json"
         text = path.read_text(encoding="utf-8")
         crlf = "\r\n" in text
         text = text.replace("\r\n", "\n")

@@ -88,7 +88,7 @@ games/MiniRing/        ゲーム本体（ホスト非依存）
   BoxingGame.cs          リング・2 体・当たり判定（ApplyHit: 運動量の受け渡し）・ラウンド・得点
   Voxels/                体の中身（BoxerAnatomy）、削れ・断裂・死（BoxerBody）、.vox の行き来
   Bots/                  技（Technique/PunchSpec/Defense/Combo）、BoxerBot、読み（OpponentRead）、スタイル JSON、倒れた相手への攻め（GroundStrike）
-  Characters/            キャラクターの名簿（roster/<id>.json: 1 人 1 ファイル = 体 ＋ 教科書 ＋ 教育 ＋ 育ちの記録、countries.json: 国旗の表。全員架空）と、教育の解決（EducationResolver）、ボクセルから写す肖像（docs/CHARACTERS.md §5）
+  Characters/            キャラクターの名簿（roster/<id>/fighter.json: 1 人 1 フォルダのパッケージ（FighterPackage）= 体 ＋ 教科書 ＋ 教育 ＋ 育ちの記録、countries.json: 国旗の表。全員架空）と、教育の解決（EducationResolver）、ボクセルから写す肖像（docs/CHARACTERS.md §5）
   RingLayout.cs          リングの大きさ（試合の標準は拳も武器も 5.3 m。物理は実物大で、表示は `DisplaySpace` で人形の大きさ）と始めの立ち位置（両者のコーナーから。ドリルは Centered で中央から）・ニュートラルコーナー
   LivingRoom.cs          部屋（実物大）。床・ローテーブル・台座は当たり判定を持つ（破片が転がる。PhysicsVersion に響く）
   RoomAssets.cs / ArenaLook.cs   素材（CC0）・照明（描画だけ。試合に響かない）

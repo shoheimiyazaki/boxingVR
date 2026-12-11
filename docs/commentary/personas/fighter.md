@@ -1,6 +1,6 @@
 # 個性: fighter（選手本人の心の声）— 型紙
 
-選手の心の声（role: inner-voice）の個性は、その選手の**キャラクターファイル**（`games/MiniRing/Characters/roster/<id>.json`）から作る。新しい人物を作らず、ファイルの値と試合の記録から読み取る。
+選手の心の声（role: inner-voice）の個性は、その選手の**キャラクターファイル**（`games/MiniRing/Characters/roster/<id>/fighter.json`）から作る。新しい人物を作らず、ファイルの値と試合の記録から読み取る。
 
 ## ファイルから読むもの
 

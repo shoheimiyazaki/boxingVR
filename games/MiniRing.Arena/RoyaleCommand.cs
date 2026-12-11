@@ -50,7 +50,7 @@ internal static class RoyaleCommand
         IReadOnlyList<int>? teams = o.Get("teams") is { } teamText
             ? [.. teamText.Split(',').Select(t => int.Parse(t, CultureInfo.InvariantCulture))]
             : null;
-        var corners = RoyaleCorners.From(seats) with { SettleSeconds = 0.5f, BreakActions = false, Teams = teams };
+        var corners = RoyaleCorners.From(seats) with { SettleSeconds = 0.5f, BreakActions = false, Teams = teams, Packages = FighterPackageRef.Seats([.. characters]) };
         var teamNames = o.List("team-names", []);
         using var game = new BoxingGame(FighterTuning.Default, seed, corners, rules, org.ArenaMood);
         ReplayRecorder? recorder = null;

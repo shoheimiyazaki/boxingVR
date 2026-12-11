@@ -161,7 +161,7 @@ internal static class MotionCommand
     }
 
     private static FighterCharacter? Character(string? id) => id is null ? null
-        : id.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? CharacterRoster.LoadFile(id) : CharacterRoster.Get(id);
+        : id.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(id) ? CharacterRoster.LoadFile(id) : CharacterRoster.Get(id);
 
     /// <summary>
     /// 試合の場面: --scene jab は赤（--style、既定 champion）がその場で構えて立つ相手を打つ。--scene bout は --red/--blue（スタイル）か --red-char/--blue-char

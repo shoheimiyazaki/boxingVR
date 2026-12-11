@@ -19,8 +19,8 @@ public sealed class CharacterFileTests
 {
     private static string Json(string id) => CharacterRosterTests.RosterFileJson(id);
 
-    /// <summary>名簿のキャラの education.weaponBot が持ってよい鍵（倒れた相手への攻め・型の経路の差分・狙いの切り替え）。</summary>
-    private static readonly HashSet<string> WeaponBotEducated = ["Ground", "Forms", "AutoAim"];
+    /// <summary>名簿のキャラの education.weaponBot が持ってよい鍵（倒れた相手への攻め・型の経路の差分・狙いの切り替え・型の選び方・振りかぶりを捨てる間合い）。</summary>
+    private static readonly HashSet<string> WeaponBotEducated = ["Ground", "Forms", "AutoAim", "TechniqueWeights", "Overrun", "CloseWindow"];
 
     /// <summary>組み込みの 1 人ぶんのファイルの education を差し替えた JSON。</summary>
     private static string WithEducation(string id, string education) => CharacterRosterTests.WithEducation(Json(id), education);
@@ -55,7 +55,8 @@ public sealed class CharacterFileTests
             // 2026-11-26: 剣士 3 人は、無防備な相手を 1 振りで倒す型の経路の差分（Forms）と狙いの切り替え（AutoAim）も（docs/BOT_PDCA.md「剣士 3 人の 1 振り」）。
             Assert.IsTrue(c.Education.WeaponBot is null || c.Education.WeaponBot.All(p => WeaponBotEducated.Contains(p.Key)), c.Id);
             // 2026-11-26: 剣の型を練習し直した剣士は、その比べ直しの結果を育ちの記録（record の kind: swordpractice）に残す（CLAUDE.md §1.8。エドガー、物理 103）。
-            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() == "swordpractice"), c.Id);
+            // 2026-12-11: 流れる型の選び方を比べ直した剣士は kind: formchoice（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 7 段）。
+            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice"), c.Id);
             var textbook = BotCatalog.Style(c.StyleName);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve(), c.Id);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve("marcus"), c.Id);
@@ -221,7 +222,7 @@ public sealed class CharacterFileTests
     public void OldRecordings_WithoutAPlayerStyle_StillRead_AndTheVersionWasRaised()
     {
         var version = ReplayFile.Version;
-        Assert.AreEqual(15, version, "v15: the header carries the material version (L1) after the match settings; v14: leg commands carry the foot point (ankle or heel); v13: steps carry the step command; v12: leg commands carry the knee control; v11: steps carry the hand Slide flags; v10: steps carry the elbow tuck; v9: matchSettings may carry PlayerStyleJson (v8) and the weapon-bot style JSONs (v9)");
+        Assert.AreEqual(16, version, "v16: the header carries the fighter package marks (seat, id, content hash) after the material version; v15: the header carries the material version (L1) after the match settings; v14: leg commands carry the foot point (ankle or heel); v13: steps carry the step command; v12: leg commands carry the knee control; v11: steps carry the hand Slide flags; v10: steps carry the elbow tuck; v9: matchSettings may carry PlayerStyleJson (v8) and the weapon-bot style JSONs (v9)");
         var corners = new MatchSelection(MatchMode.Single, CharacterRoster.Get("marcus"), CharacterRoster.Get("dmitri")).Corners;
         var options = new JsonSerializerOptions { IncludeFields = true };
         var node = JsonNode.Parse(JsonSerializer.Serialize(ReplayMatchSettings.From(corners, null), options))!.AsObject();

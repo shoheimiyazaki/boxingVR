@@ -140,6 +140,7 @@ internal sealed record VrMatchOptions(WeaponKind? PlayerWeapon, WeaponKind? CpuW
         {
             PlayerBody = character.Build, PlayerWear = character.Wear, PlayerLook = character.Look,
             PlayerFaceSpec = character.Face, PlayerLabel = character.HudName, PlayerStyle = character.Style,
+            Packages = Characters.FighterPackageRef.Seats(character),
         }
         : EquipmentCorners;
 
