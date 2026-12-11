@@ -16,16 +16,9 @@
     <InternalsVisibleTo Include="miniring-arena" />
   </ItemGroup>
   <ItemGroup>
-    <!-- ゲームの CPU（champion）のスタイル。値が多い（防御技の表を含む）ので JSON のまま組み込む。docs/BOT_PDCA.md -->
-    <EmbeddedResource Include="Bots\karate.json" LogicalName="MiniRing.Bots.karate.json" />
-    <EmbeddedResource Include="Bots/taekwondo.json" LogicalName="MiniRing.Bots.taekwondo.json" />
-    <EmbeddedResource Include="Bots/muaythai.json" LogicalName="MiniRing.Bots.muaythai.json" />
+    <!-- 拳の教科書（BotCatalog.Styles の 13 本。2026-12-11 の P0 で C# の値だった 6 本も JSON へ移した: docs/plans/FIGHTER_PACKAGE_DESIGN.md）。 -->
+    <EmbeddedResource Include="Bots\*.json" LogicalName="MiniRing.Bots.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Bots/kicks/*.json" LogicalName="MiniRing.Bots.kicks.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Bots/tonfa.json" LogicalName="MiniRing.Bots.tonfa.json" />
-    <EmbeddedResource Include="Bots/jujutsu.json" LogicalName="MiniRing.Bots.jujutsu.json" />
-    <EmbeddedResource Include="Bots\champion.json" LogicalName="MiniRing.Bots.champion.json" />
-    <!-- インファイター。回避編で磨いた回避技と、回避からのカウンターの表を持つ（docs/BOT_PDCA.md 回避編）。 -->
-    <EmbeddedResource Include="Bots\swarmer.json" LogicalName="MiniRing.Bots.swarmer.json" />
     <!-- 武器の教科書（刀・ロングソード・こんぼうのボットの判断の値。CLAUDE.md §1.8、docs/CHARACTERS.md §5 の weaponBot が差分で重なる）。 -->
     <EmbeddedResource Include="Bots\weapons\*.json" LogicalName="MiniRing.Bots.weapons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Bots\grapple\*.json" LogicalName="MiniRing.Bots.grapple.%(Filename)%(Extension)" />
