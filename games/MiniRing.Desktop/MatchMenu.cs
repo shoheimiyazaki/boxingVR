@@ -37,8 +37,10 @@ internal sealed class MatchMenu : IDisposable
     /// <param name="loadPortraits">肖像（顔・全身の絵）を背景で作るか。テストで重い構築を避けるときだけ false。</param>
     /// <param name="script">決めた順の操作（<see cref="MenuScript"/>。null なら手の入力だけ）。</param>
     /// <param name="campaignDirectory">キャンペーンのボクサーの置き場（1 人 1 ファイル）。null なら設定のファイルと同じ場所の <c>campaign</c>（テスト用。ゲームは <see cref="CampaignStore.DefaultDirectory"/> の %LOCALAPPDATA% を渡す）。</param>
+    /// <param name="startupNotice">始めに知らせの行へ出す 1 行（読めないユーザーのファイターを外した、など。<see cref="UserFighterLoad.Notice"/>）。</param>
     public MatchMenu(string replayDirectory, string settingsPath, Action<bool>? playCue = null,
-        IReadOnlyList<FighterCharacter>? roster = null, bool loadPortraits = true, MenuScript? script = null, string? campaignDirectory = null)
+        IReadOnlyList<FighterCharacter>? roster = null, bool loadPortraits = true, MenuScript? script = null, string? campaignDirectory = null,
+        string? startupNotice = null)
     {
         _script = script;
         _replayDirectory = replayDirectory;
@@ -56,6 +58,10 @@ internal sealed class MatchMenu : IDisposable
         _previews = new PreviewPortraits(loadPortraits);
         _view = new MenuView(State, _portraits, () => _files.Select(Path.GetFileNameWithoutExtension).OfType<string>().ToArray(), _previews);
         ReloadBoxers(); // 壊れたファイルは知らせの行へ（_view の後）
+        if (startupNotice is not null)
+        {
+            _view.Notice = startupNotice;
+        }
     }
 
     private static List<FighterCharacter> ToList(IReadOnlyList<FighterCharacter> roster) => [.. roster];

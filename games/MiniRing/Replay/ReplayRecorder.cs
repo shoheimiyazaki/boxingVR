@@ -28,21 +28,24 @@ public sealed class ReplayRecorder : IDisposable
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(game);
         // 記録から作り直せない試合は記録しない: スタイルの分からない操作元。
-        if (game.PlayerControl is not null && game.InitialCorners.RedBotStyle is null)
+        var corners = game.InitialCorners;
+        if (game.PlayerControl is not null && corners.RedBotStyle is null && corners.RedControlStyle is null)
         {
             throw new ArgumentException("The red control cannot be recorded without its bot style.", nameof(game));
         }
 
-        if (game.CpuStyleJson is null && game.CpuName != Bots.BotCatalog.Legacy)
+        if (game.CpuStyleJson is null && game.CpuName != Bots.BotCatalog.Legacy && corners.CpuControlStyle is null)
         {
             throw new ArgumentException($"CPU '{game.CpuName}' has no style to record; build the match with BotCatalog.Corners.", nameof(game));
         }
 
+        var settings = ReplayMatchSettings.From(corners, game.Rules);
+        var hasBotStyle = game.CpuStyleJson is not null || settings.RedBotStyleJson is not null || settings.RedControlStyleJson is not null || settings.CpuControlStyleJson is not null;
         _writer = new BinaryWriter(output);
         // determinism-ok: the recording date is header metadata only; replay never reads it into the match.
         ReplayFile.WriteHeader(_writer, new ReplayHeader(game.Seed, JsonSerializer.Serialize(game.Tuning), host, AppVersion, DateTime.UtcNow,
-            game.CpuName, game.CpuStyleJson ?? "", game.CpuStyleJson is null && game.InitialCorners.RedBotStyle is null ? 0 : Bots.BoxerBot.LogicVersion,
-            MatchSettings: ReplayMatchSettings.From(game.InitialCorners, game.Rules), Packages: game.InitialCorners.Packages));
+            game.CpuName, game.CpuStyleJson ?? "", hasBotStyle ? Bots.BoxerBot.LogicVersion : 0,
+            MatchSettings: settings, Packages: corners.Packages));
         _writer.Flush();
     }
 

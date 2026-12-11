@@ -11,6 +11,8 @@
     <InternalsVisibleTo Include="MiniRing.Tests" />
     <!-- デスクトップのメニューが団体のファイル（出場の条件・階級・試合の決まり）を同じ読み込みで使う（2026-11-26）。 -->
     <InternalsVisibleTo Include="miniring-desktop" />
+    <!-- 対にした評価（PairedEvaluation）は本体へ移した（ファイターキットの練習も同じ式で比べ直す）。対戦場のファイルは今までどおり使う。 -->
+    <Using Include="MiniRing.Statistics" />
   </ItemGroup>
   <ItemGroup>
     <!-- 中継の団体のファイル（WVC・VFC・IVF）。名簿 roster/*.json と同じく組み込みにして、実行場所によらず読む。 -->

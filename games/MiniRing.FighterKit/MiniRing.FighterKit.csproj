@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- ファイターキット（vgv-fighter）: AI エージェントがファイターのパッケージを作る・確かめる・戦わせる・調べる・共有する道具（docs/FIGHTER_KIT.md）。
+       リリースのゲームの横に、自己完結の実行ファイルとして置く（.NET SDK もリポジトリも要らない）。ゲーム本体（games/MiniRing）だけを参照する（対戦場 Arena には依らない）。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>vgv-fighter</AssemblyName>
+    <RootNamespace>MiniRing.FighterKit</RootNamespace>
+    <!-- ゲーム本体が参照する Aigis.Player は実行ファイルの計画なので、-r win-x64 の発行で同じ名前の起動ファイル・deps が 2 つ出る（RID あり・なし）。
+         キットは aigis-player を使わないので、どちらが残ってもよい（docs/FIGHTER_KIT.md §7 の発行の手順）。 -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MiniRing\MiniRing.csproj" />
+    <InternalsVisibleTo Include="MiniRing.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- 目録のスキーマ: 検証のために埋め込み、エージェントが読めるように横の schemas/ にも置く。 -->
+    <EmbeddedResource Include="schemas\fighter.schema.json" LogicalName="MiniRing.FighterKit.fighter.schema.json" />
+    <None Include="schemas\fighter.schema.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- リリースのフォルダに置く、どの AI エージェントにも向けた短い説明。 -->
+    <None Include="release\AGENTS.md" Link="AGENTS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

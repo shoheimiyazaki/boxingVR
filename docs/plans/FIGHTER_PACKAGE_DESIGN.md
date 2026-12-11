@@ -299,3 +299,11 @@ VR の手・頭 ───────────────┼─────�
 - 速いテスト（`run.cmd test`）: 1032 件のうち P0 で新しく破った 2 件（体の生成が `FourLegged` を読んだ・`fighter` が Usage に無い）を直した。その後、関係するクラス（FighterPackage・Character*・Organization・ArenaUsage・ArchitectureRules）と `ReplayTests`・`FixedSimulationTests`・`CharacterSamenessTests`・`PhysicsVersionSplitTests`（38 件）が通る。
 - `fighter check ren`（自動で `jujutsu`、8 秒の試合）・ディスクのフォルダ（`--vs galva`）が合格。`mind/plan.luau` を置いたフォルダは「scripts not supported yet（段 P4）」で NG。
 - 残した小さな穴: 相手ごとの教育（`vs`）で `Grapple` を変えると、その相手との試合だけ、動くボットが表示の入力元と違う（入力元は相手を決めない教育で決める）。Maker の下書きは `mind.controller` を持たない（読み込み → 保存で落ちる。今は宣言する人がいない）。名簿のフォルダに OS の余分なファイル（`desktop.ini` など）があると組み込みの名簿が読めない（厳しさは意図。要るなら csproj と `ReadDirectory` で除く）。
+
+## 9. 記録: ファイターキット（2026-12-11、枝 `claude/fighter-kit`）
+
+- AI エージェント（リリースでは利用者のエージェント）向けの CLI `vgv-fighter`（`games/MiniRing.FighterKit`、本体だけを参照）。new・check・bout・debug（bottrace・hitlog・tools）・train・fit-profile・pack・import・list・schema・version。説明書は [../FIGHTER_KIT.md](../FIGHTER_KIT.md)、リリースに同梱する `AGENTS.md`、目録の JSON Schema（`schemas/fighter.schema.json`、組み込みの 29 人と読み込みとの一致をテストが見る）。
+- ユーザーのパッケージは `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（`--root`・`VGV_FIGHTER_ROOT`）。組み込みは雛形で読むだけ。インストールのフォルダに書かない。
+- 対戦場から本体へ移した物: `CharacterBout`（2 人のキャラの試合の組み立て）・`BotTraceReport`・`HitLogReport`。試合は変えていない（版はそのまま）。
+- **train のつなぎ（済み、2026-12-11 の続き）**: `claude/boxer-training` を枝へ入れ、練習（`trainlab` の袋・ミット）と対にした評価（`PairedEvaluation`）を本体へ移した（`Training/DrillTraining.cs` の `BagTraining`・`MittTraining`・`TrainingOutcome`・`TrainingEducation`、`Statistics/PairedEvaluation.cs`。対戦場の `trainlab` はこれを呼び、比べ直しの記録 `ConfirmLog`・表・動画だけを持つ）。`vgv-fighter train <id> --drill bag|mitts` は同じ練習を自分のパッケージで回し、使わなかった種でも良かった一歩だけを `education.style` の差分にし、`record` に 1 件（drill・種・一歩の数・変わった値の前後・使わなかった種での前後の量・版。日時なし）を足す。書く前に `card/train-backup.json`、一時のフォルダで「読み直したスタイル = 練習の後」を確かめてから入れ替える。決めていた形から変えた所: 引数は trainlab に合わせて `--heldout`（と `--evals`・`--seconds`）、記録の `accepted` は数で、変わった値は `changes`、前後の量は `measures`（docs/FIGHTER_KIT.md §5.5）。
+- 残した穴: 動画・カードの絵・練習の動画は開発用だけ。ゲーム全体の発行の手順はまだ無い。武器のファイターの練習（袋・ミットは拳だけ）。相手ごとの教育（`vs`）を練習で育てる道（今は相手を決めない `education.style` だけ）。

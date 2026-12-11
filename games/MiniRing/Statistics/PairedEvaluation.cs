@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace MiniRing.Arena;
+namespace MiniRing.Statistics;
 
 /// <summary>対にした評価の結果（<see cref="PairedEvaluation"/>）。</summary>
 /// <param name="N">標本（種）の数。</param>
@@ -17,7 +17,7 @@ namespace MiniRing.Arena;
 /// <param name="Minus">B が上回った種の数。</param>
 /// <param name="Ties">差が 0 の種の数。</param>
 /// <param name="Rho">点(A) と 点(B) の相関。0 に近ければ、同じ種で対にしても分散は減らない。</param>
-internal sealed record PairedResult(int N, double MeanA, double MeanB, double MeanDiff, double SdDiff, double StdErr, double CiLow, double CiHigh,
+public sealed record PairedResult(int N, double MeanA, double MeanB, double MeanDiff, double SdDiff, double StdErr, double CiLow, double CiHigh,
     double Alpha, double SignP, int Plus, int Minus, int Ties, double Rho)
 {
     /// <summary>信頼区間が 0 を含まない（差があると言える）。差が全部 0 のときは区間が [0, 0] で、含むので「差なし」。</summary>
@@ -41,7 +41,7 @@ internal sealed record PairedResult(int N, double MeanA, double MeanB, double Me
 /// <param name="Looks">覗いた回数。</param>
 /// <param name="PlannedLooks">覗く回数の上限（Bonferroni の分母）。</param>
 /// <param name="StoppedEarly">n_max に届く前に止めたか。</param>
-internal sealed record RaceResult(PairedResult Result, int Looks, int PlannedLooks, bool StoppedEarly)
+public sealed record RaceResult(PairedResult Result, int Looks, int PlannedLooks, bool StoppedEarly)
 {
     public override string ToString() => $"（目安）{Result} 覗いた回数 {Looks}/{PlannedLooks}{(StoppedEarly ? "、途中で止めた" : "")}";
 }
@@ -54,7 +54,7 @@ internal sealed record RaceResult(PairedResult Result, int Looks, int PlannedLoo
 /// 採否の主張は、使わなかった種の固定の n（<see cref="Confirm"/>）で行う。</item>
 /// </list>
 /// </summary>
-internal static class PairedEvaluation
+public static class PairedEvaluation
 {
     /// <summary>種ごとの点を測る関数。結果は種の並びと同じ位置に入れる。</summary>
     public delegate double[] Scorer(IReadOnlyList<int> seeds);
@@ -178,7 +178,7 @@ internal static class PairedEvaluation
 }
 
 /// <summary>符号検定（両側）。</summary>
-internal static class SignTest
+public static class SignTest
 {
     /// <summary>
     /// 両側 p 値 = min(1, 2 × P(X ≤ min(plus, minus)))、X ~ Binomial(plus + minus, 1/2)。差が 0 の種は数えない（呼び出し側が除く）。
@@ -206,7 +206,7 @@ internal static class SignTest
 }
 
 /// <summary>t 分布の臨界値（外部の統計ライブラリに頼らない: 不完全ベータ関数と二分法）。</summary>
-internal static class StudentT
+public static class StudentT
 {
     /// <summary>両側 <paramref name="alpha"/> の臨界値 t（P(|T| &gt; t) = α）。自由度 7・α = 0.05 で 2.3646、29 で 2.0452。</summary>
     public static double Critical(int df, double alpha)
