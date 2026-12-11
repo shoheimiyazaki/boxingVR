@@ -60,6 +60,8 @@ internal static class Kit
                 "bout" => BoutCommand.Run(parsed, report),
                 "debug" => DebugCommand.Run(parsed, report),
                 "train" => TrainCommand.Run(parsed, report),
+                "pack" => PackCommand.Pack(parsed, report),
+                "import" => PackCommand.Import(parsed, report),
                 "list" => ListCommand.Run(parsed, report),
                 "schema" => ListCommand.Schema(parsed, report),
                 "version" => ListCommand.Version(parsed, report),
@@ -171,7 +173,7 @@ internal static class Kit
           bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json]      試合を回す（描かない）
           debug bottrace|hitlog --red <id> --blue <id> [--who red|blue] [--seed] [--seconds] [--from] [--to] [--out <接頭辞>]
           debug tools                                                                             使える調べ道具と開発専用の道具
-          train <id> --drill bag|mitt ...                                                         （まだ使えない: 終わりの番号 3）
+          train <id> --drill bag|mitts ...                                                        （まだ使えない: 終わりの番号 3）
           pack <id> [--out <zip>]  /  import <zip> [--force]                                      共有の zip
           list  /  schema [--out <file>]  /  version
         終わりの番号: 0 成功・1 不合格・2 使い方の誤り・3 このビルドでは使えない。説明: docs/FIGHTER_KIT.md（リリースでは AGENTS.md）
