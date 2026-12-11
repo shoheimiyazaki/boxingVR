@@ -60,6 +60,7 @@ internal static class Kit
                 "bout" => BoutCommand.Run(parsed, report),
                 "debug" => DebugCommand.Run(parsed, report),
                 "train" => TrainCommand.Run(parsed, report),
+                "fit-profile" => FitProfileCommand.Run(parsed, report),
                 "pack" => PackCommand.Pack(parsed, report),
                 "import" => PackCommand.Import(parsed, report),
                 "list" => ListCommand.Run(parsed, report),
@@ -148,8 +149,22 @@ internal static class Kit
         }
         catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
         {
-            throw new KitException(ExitCodes.CheckFailed, "load", e.Message, "The package does not load (see message; Japanese).", path);
+            throw new KitException(ExitCodes.CheckFailed, "load", e.Message, $"The package does not load (game loader, Japanese): {e.Message}", path, LoadErrorField(e.Message));
         }
+    }
+
+    /// <summary>読み込みの誤りの文から、欄の場所の見込み（<c>body.build</c> の形）。見つからなければ null（文はそのまま渡す）。</summary>
+    internal static string? LoadErrorField(string message)
+    {
+        if (message.Contains("profile の身長・体重", StringComparison.Ordinal))
+        {
+            return "profile.heightCm"; // 体（body.build）から決まる値と合わない。fit-profile で直せる
+        }
+
+        var match = System.Text.RegularExpressions.Regex.Match(message,
+            @"\b(?:format|id|order|name|reading|hudName|origin|country|tagline|org|profile|look|face|body|textbook|education|record|mind|extends)(?:\.[A-Za-z]+)*\b",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+        return match.Success ? match.Value : null;
     }
 
     public static bool IsInside(string path, string folder)
@@ -169,6 +184,7 @@ internal static class Kit
     public const string Usage = """
         vgv-fighter <コマンド> [引数] [--json] [--root <ユーザーのフォルダ>]
           new <id> --from <組み込み|自分の id> [--textbook <名前>] [--name <表示名>] [--force]   パッケージを作る
+          fit-profile <id>                                                                         profile の身長・体重を体から決まる値に直す
           check <id|パス> [--vs <id>] [--seconds 8] [--seed 1] [--stand-seconds 4] [--quick]       確かめる（スキーマ・読み込み・立つ・技・自傷・決定性・試合）
           bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json]      試合を回す（描かない）
           debug bottrace|hitlog --red <id> --blue <id> [--who red|blue] [--seed] [--seconds] [--from] [--to] [--out <接頭辞>]

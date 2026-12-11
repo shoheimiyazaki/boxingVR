@@ -5,6 +5,9 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>vgv-fighter</AssemblyName>
     <RootNamespace>MiniRing.FighterKit</RootNamespace>
+    <!-- ゲーム本体が参照する Aigis.Player は実行ファイルの計画なので、-r win-x64 の発行で同じ名前の起動ファイル・deps が 2 つ出る（RID あり・なし）。
+         キットは aigis-player を使わないので、どちらが残ってもよい（docs/FIGHTER_KIT.md §7 の発行の手順）。 -->
+    <ErrorOnDuplicatePublishOutputFiles>false</ErrorOnDuplicatePublishOutputFiles>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MiniRing\MiniRing.csproj" />

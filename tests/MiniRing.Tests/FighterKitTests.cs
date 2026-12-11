@@ -208,6 +208,26 @@ public sealed class FighterKitTests
     }
 
     [TestMethod]
+    public void FitProfile_AfterChangingTheBuild_MakesThePackageLoadAgain()
+    {
+        Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-fit", "--from", "akira").Code);
+        var path = Path.Combine(_root, "kit-fit", "fighter.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        manifest["body"]!["build"]!["height"] = 1.1;
+        File.WriteAllText(path, manifest.ToJsonString());
+        var error = Assert.ThrowsExactly<KitException>(() => MiniRing.FighterKit.Kit.Find(_root, "kit-fit"));
+        Assert.AreEqual("profile.heightCm", error.Field, "読み込みの誤りから欄の場所を言う");
+
+        var (code, json) = Run("fit-profile", "kit-fit");
+
+        Assert.AreEqual(ExitCodes.Ok, code, json.ToJsonString());
+        var loaded = CharacterRoster.LoadFile(Path.Combine(_root, "kit-fit"));
+        Assert.AreEqual(CharacterProfile.HeightOf(loaded.Build), loaded.Profile!.HeightCm);
+        Assert.AreEqual(CharacterProfile.WeightOf(loaded.Build), loaded.Profile.WeightKg);
+        Assert.AreEqual(ExitCodes.Usage, Run("fit-profile", "akira").Code, "組み込みは直さない");
+    }
+
+    [TestMethod]
     public void NotYetAvailable_TrainAndVideo_Exit3()
     {
         Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-t", "--from", "akira").Code);

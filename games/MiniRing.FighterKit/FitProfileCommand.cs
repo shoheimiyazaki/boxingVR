@@ -1,0 +1,59 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json.Nodes;
+using MiniRing.Characters;
+
+namespace MiniRing.FighterKit;
+
+/// <summary>
+/// <c>fit-profile &lt;id&gt;</c>: 紹介（profile）の身長・体重を、見えている体（<c>body.build</c>）から決まる値に書き直す（CLAUDE.md §1.7: 見た目と強さを体から出す。
+/// 紹介の数字が体と違うと読み込みが断る）。体格を直した後に使う。ほかの欄は変えない。
+/// </summary>
+internal static class FitProfileCommand
+{
+    public static int Run(KitArgs args, KitReport report)
+    {
+        args.Allow(1);
+        var id = args.Need(0, "自分のパッケージの id", "the id of your package");
+        var root = Kit.Root(args);
+        if (!Kit.UserIds(root).Contains(id))
+        {
+            throw KitException.Usage($"自分のパッケージ '{id}' が {root} にありません（組み込みは直せません）。", $"Your package '{id}' is not in {root} (built-ins are read-only).");
+        }
+
+        var path = FighterPackage.ManifestPath(root, id);
+        var manifest = JsonNode.Parse(FighterPackage.DecodeText(File.ReadAllBytes(path))) as JsonObject
+            ?? throw new KitException(ExitCodes.CheckFailed, "schema", "目録がオブジェクトではありません。", "The manifest is not a JSON object.", path);
+        var build = Build(manifest, path);
+        if (manifest["profile"] is not JsonObject profile)
+        {
+            report.Line("profile が無いので直す物はありません。");
+            return ExitCodes.Ok;
+        }
+
+        var (height, weight) = (CharacterProfile.HeightOf(build), CharacterProfile.WeightOf(build));
+        var before = ((int?)profile["heightCm"], (int?)profile["weightKg"]);
+        profile["heightCm"] = height;
+        profile["weightKg"] = weight;
+        File.WriteAllText(path, KitReport.ToJson(manifest) + "\n", new UTF8Encoding(false));
+        report.Result["heightCm"] = height;
+        report.Result["weightKg"] = weight;
+        report.Line(string.Create(CultureInfo.InvariantCulture, $"profile の身長・体重: {before.Item1} cm・{before.Item2} kg → {height} cm・{weight} kg（{path}）"));
+        return ExitCodes.Ok;
+    }
+
+    private static BodyBuild Build(JsonObject manifest, string path)
+    {
+        var b = manifest["body"]?["build"] as JsonObject
+            ?? throw new KitException(ExitCodes.CheckFailed, "schema", "body.build がありません。", "body.build is missing.", path, "body.build");
+        float Ratio(string name) => b[name] is { } v ? v.GetValue<float>() : 1f;
+        try
+        {
+            return new BodyBuild(Ratio("height"), Ratio("arms"), Ratio("legs"), Ratio("muscle"), b["fourLegged"]?.GetValue<bool>() ?? false, b["extraLegPairs"]?.GetValue<int>() ?? 0).Validate();
+        }
+        catch (Exception e) when (e is ArgumentOutOfRangeException or InvalidOperationException or FormatException)
+        {
+            throw new KitException(ExitCodes.CheckFailed, "schema", $"body.build が読めません: {e.Message}", $"body.build is invalid: {e.Message}", path, "body.build");
+        }
+    }
+}

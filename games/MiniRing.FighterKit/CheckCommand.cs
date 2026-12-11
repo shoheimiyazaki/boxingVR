@@ -54,7 +54,7 @@ internal static class CheckCommand
         }
         catch (KitException e) when (e.ExitCode == ExitCodes.CheckFailed)
         {
-            report.Error(e.Code, e.Message, e.MessageEn, e.File);
+            report.Error(e.Code, e.Message, e.MessageEn, e.File, e.Field);
             Step(report, steps, "load", "fail", e.Message, null);
             return Finish(report, steps, null, args);
         }
