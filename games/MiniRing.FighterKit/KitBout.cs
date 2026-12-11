@@ -93,11 +93,16 @@ internal static class KitBout
     /// <summary>チェックサムを道筋（<see cref="BoutSummary.Trail"/>）に入れる間隔 [歩]（記録と同じ 60 歩 = 1 秒）。</summary>
     private const int TrailInterval = 60;
 
-    /// <summary>試合を 1 本回す。<paramref name="observe"/> は毎歩の終わりに呼ぶ（調べ道具が記録を付ける。読むだけにすること）。</summary>
-    public static BoutSummary Run(FighterCharacter red, FighterCharacter blue, int seed, float seconds, Action<BoxingGame, float>? observe = null, Action<BoxingGame>? beforeStep = null)
+    /// <summary>
+    /// 試合を 1 本回す。調べ道具の口（どれも読むだけにすること）: <paramref name="onStart"/> は作った直後に 1 回、<paramref name="beforeStep"/> は毎歩の前、
+    /// <paramref name="observe"/> は毎歩の終わりに試合の時刻つきで呼ぶ。
+    /// </summary>
+    public static BoutSummary Run(FighterCharacter red, FighterCharacter blue, int seed, float seconds,
+        Action<BoxingGame, float>? observe = null, Action<BoxingGame, float>? beforeStep = null, Action<BoxingGame>? onStart = null)
     {
         var corners = CharacterBout.For(red, blue, seed);
         using var game = new BoxingGame(seed: seed, corners: corners);
+        onStart?.Invoke(game);
         return Count(game, red.Id, blue.Id, seed, seconds, observe, beforeStep);
     }
 
@@ -115,7 +120,7 @@ internal static class KitBout
         return Count(game, fighter.Id, opponent.Id, seed, seconds, null, null);
     }
 
-    private static BoutSummary Count(BoxingGame game, string redId, string blueId, int seed, float seconds, Action<BoxingGame, float>? observe, Action<BoxingGame>? beforeStep)
+    private static BoutSummary Count(BoxingGame game, string redId, string blueId, int seed, float seconds, Action<BoxingGame, float>? observe, Action<BoxingGame, float>? beforeStep)
     {
         var red = new CornerTally { Id = redId };
         var blue = new CornerTally { Id = blueId };
@@ -127,7 +132,7 @@ internal static class KitBout
         var steps = (int)MathF.Ceiling(seconds / StepDt);
         for (var i = 0; i < steps; i++)
         {
-            beforeStep?.Invoke(game);
+            beforeStep?.Invoke(game, (i + 1) * StepDt);
             game.Step(default, StepDt);
             observe?.Invoke(game, (i + 1) * StepDt);
             Remember(controls, true, game.PlayerControl);

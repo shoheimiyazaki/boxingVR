@@ -58,6 +58,7 @@ internal static class Kit
                 "new" => NewCommand.Run(parsed, report),
                 "check" => CheckCommand.Run(parsed, report),
                 "bout" => BoutCommand.Run(parsed, report),
+                "debug" => DebugCommand.Run(parsed, report),
                 "list" => ListCommand.Run(parsed, report),
                 "schema" => ListCommand.Schema(parsed, report),
                 "version" => ListCommand.Version(parsed, report),
