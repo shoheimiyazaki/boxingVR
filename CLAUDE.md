@@ -204,7 +204,10 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 - **CT から体のボクセルを作る**（`claude/ct-body`）: 段 1（道具と 1 体・動脈）まで。次は段 2（左右の鏡・ゲームへ入れる）。`docs/plans/CT_BODY_PLAN.md`。
 - **関節トルクだけで立つ・歩く**（凍結、2026-12-08）: 試合の既定はホバーの体のまま（判定 `docs/arena/balance_judge_2026-12-08.md`）。枝は `media/balance_1208/frozen_balance_branches_2026-12-08.zip`、記録は `docs/archive/balance_2026-12/`。続けるのは枝 `claude/layers-boxing-1e2e27`（物理レイヤー整理。master へは入れない）と、動きの研究のラボ `E:/repos/ClaudeProjects/RagdollBalanceVGV` だけ。
 - **物理レイヤーの整理**（完了、2026-12-10。P2〜P6・P8・P9 の前半・V10 の①②・体の版 125〜128 は master に入った）: 材料の倍率 0.4（V6）はユーザーの判断で近道のまま残す（DEBT「実物大の相似の換算」）。拳の速さ・乗る質量を実物へ寄せる段は、再開するとき `docs/plans/PUNCH_SPEED_HANDOFF.md` から（測った数字・否定した仮説・道具・順の案）。経緯は `docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md`。
-- **ラボの見本からボクサーの技**（`claude/lab-boxer-moves`、0c25f060 まで master に入った、2026-12-09）: 頭を振るリズム・飛び込み（既定 0、教科書には入れず）・ムエタイの前足の蹴り（採用）まで。残り: フックキック・同じ足の二連の経路、飛び込みの後の余分な足（体の側）。`docs/plans/LAB_BOXER_MOVES_PLAN.md`。
+- **ラボの見本からボクサーの技**（`claude/lab-boxer-moves`、0c25f060 まで master に入った、2026-12-09）: 頭を振るリズム・飛び込み（既定 0、教科書には入れず）・ムエタイの前足の蹴り（採用）まで。残り: フックキック・同じ足の二連の経路、飛び込みの後の余分な足（体の側）。`docs/plans/LAB_BOXER_MOVES_PLAN.md`。飛び込みなどを教科書の既定に入れる作業（ユーザーの判断、2026-12-11）は枝 `claude/boxer-moves-default`。
+- **ラボの武器の型**（`claude/lab-weapon-motions`・`claude/lab-weapons-chars`、master に入った、2026-12-11、判断 83〜88）: 刀・ロングソード（リヒテナウアーの 10 型を含む 26 型）・片手剣と盾・こん棒・バットの既定の型をラボの流れる型へ。エドガー・ショーンの教育を流れる型でやり直した（ジン・コンラートは教科書のまま）。残り: 片手持ち・柄頭のおもり・こん棒の持ち替え・倒れた相手への攻め・刀の同時の返しと守り（物理・握りの変更が要る。ユーザーの判断待ち）。`docs/plans/LAB_WEAPON_MOTIONS_PLAN.md`。
+- **ファイターをファイルに・キャラ作りの道具・練習**（`claude/fighter-package`・`claude/boxer-training`・`claude/fighter-kit`、master に入った、2026-12-11）: 1 人 1 フォルダ（`roster/<id>/fighter.json`）、教科書は全部 JSON、`vgv-fighter`（new・check・bout・debug・train・pack・import・replay、配布の形で動く）、サンドバッグとミット（`trainlab`）、ゲームがユーザーのフォルダのファイターを読む、リプレイの形式 17。設計 `docs/plans/FIGHTER_PACKAGE_DESIGN.md`、説明書 `docs/FIGHTER_KIT.md`、練習 `docs/plans/BOXER_TRAINING_PLAN.md`。次は P1（技をファイルに）。
+- **ファイター・スタジオ**（未着手、2026-12-11）: MCP の口と 3D の窓でエージェントと対話しながらファイターを作る。計画 `docs/plans/FIGHTER_STUDIO_PLAN.md`、Codex（terra）向けの指示書 `docs/plans/CODEX_BRIEF_STUDIO_*.md`（S0〜S6）。
 
 ## 8. 軸から外れている所（技術的な負債。直す方向は軸へ寄せること）
 
