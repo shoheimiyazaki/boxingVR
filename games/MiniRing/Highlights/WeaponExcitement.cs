@@ -124,7 +124,7 @@ public sealed record WeaponExcitement(
         var length = Smooth((seconds - w.ShortSeconds) / (w.FullSeconds - w.ShortSeconds))
             * (1f - (0.5f * Math.Clamp((seconds - w.LongSeconds) / 60f, 0f, 1f)));
         var k = weapons.Reckless;
-        var reckless = k.Hits > 0 ? Math.Clamp((0.6f * k.UndefendedHits / k.Hits) + (0.4f * k.Trades / k.Hits), 0f, 1f) : 0f; // 守りなしの被弾 60 % + 相打ち 40 %
+        var reckless = k.Hits > 0 ? Math.Clamp((0.6f * k.UndefendedHits / k.Hits) + (0.4f * MathF.Min(1f, 2f * k.Trades / k.Hits)), 0f, 1f) : 0f; // 守りなしの被弾 60 % + 相打ち 40 %（相打ちは両側の連なりで 1 回なので 2 倍して割合にする）
         var blend = (w.TechniqueWeight * technique) + (w.DefenseWeight * defense) + (w.RhythmWeight * rhythm) + (w.PacingWeight * pacing) + (w.DramaWeight * dramaPoints);
         var score = blend * length * (1f - (w.RecklessPenalty * reckless));
         var counts = Enum.GetValues<HighlightKind>().ToDictionary(x => x, x => events.Count(e => e.Kind == x));

@@ -65,7 +65,18 @@ public sealed class WeaponExcitementTests
         var longFight = WeaponExcitement.From(match, weapons, 40f, true);
         Assert.AreEqual(0f, shortFight.Length, 1e-3f);
         Assert.AreEqual(1f, longFight.Length, 1e-3f);
-        Assert.IsTrue(longFight.Rhythm >= shortFight.Rhythm || longFight.Length > shortFight.Length);
+        Assert.IsTrue(shortFight.Score <= longFight.Score);
+    }
+
+    private static System.Text.Json.Nodes.JsonObject Merged(FighterCharacter c, System.Text.Json.Nodes.JsonObject overlay)
+    {
+        var merged = c.Education.WeaponBot is { } own ? (System.Text.Json.Nodes.JsonObject)own.DeepClone() : [];
+        foreach (var (key, value) in overlay)
+        {
+            merged[key] = value?.DeepClone();
+        }
+
+        return merged;
     }
 
     [TestMethod]
@@ -77,8 +88,8 @@ public sealed class WeaponExcitementTests
         var jin = CharacterRoster.Get("jin");
         var konrad = CharacterRoster.Get("konrad");
         var overlay = new System.Text.Json.Nodes.JsonObject { ["HitAndAway"] = new System.Text.Json.Nodes.JsonObject() };
-        jin = jin with { Education = jin.Education with { WeaponBot = overlay } };
-        konrad = konrad with { Education = konrad.Education with { WeaponBot = (System.Text.Json.Nodes.JsonObject)overlay.DeepClone() } };
+        jin = jin with { Education = jin.Education with { WeaponBot = Merged(jin, overlay) } };
+        konrad = konrad with { Education = konrad.Education with { WeaponBot = Merged(konrad, overlay) } };
         using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(jin, konrad, 1));
         for (var i = 0; i < 90; i++)
         {

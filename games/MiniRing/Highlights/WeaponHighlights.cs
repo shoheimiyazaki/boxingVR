@@ -267,7 +267,7 @@ public sealed class WeaponHighlights
                 CloseChain(me, red, time);
             }
 
-            me.Chain.Add((time, direction, true));
+            me.Chain.Add((time, direction, false));
             me.ChainLast = time;
         }
         else if (!me.Armed && drive < 0.5f * _t.SwingLaunchSpeed)
@@ -322,7 +322,7 @@ public sealed class WeaponHighlights
         var index = attacker.Chain.FindLastIndex(c => MathF.Abs(c.Time - flight.Start) < 1e-4f);
         if (index >= 0)
         {
-            attacker.Chain[index] = (attacker.Chain[index].Time, attacker.Chain[index].Direction, !flight.Landed);
+            attacker.Chain[index] = (attacker.Chain[index].Time, attacker.Chain[index].Direction, !flight.Landed && (flight.Parried || flight.MinGap < _t.NearMissBand)); // 外れた = 受けられた・紙一重でよけられた（遠く外れただけの振りは守りに破られたのではない）
         }
 
         if (flight.Landed || flight.Parried || flight.MinGap >= _t.NearMissBand)
@@ -478,14 +478,14 @@ public sealed class WeaponHighlights
                 }
             }
 
-            // 返し: 攻めた側が、直前に受け・よけ・逃げをしていた
-            if (time - attacker.LastDefense <= _t.RiposteWindow)
+            // 返し: 攻めた側が、直前に受け・よけ・逃げをしていた（打撃の連なりの始めで 1 回）
+            if (burstStart && time - attacker.LastDefense <= _t.RiposteWindow)
             {
                 Add(HighlightKind.Riposte, time, red, MathF.Sqrt(share), $"{attacker.LastDefenseKind}からの返し");
             }
 
             // かいくぐった: 連続の振りの 2 本目以降が当たり、前の振りは外れた（受けられた・よけられた）
-            if (attacker.Chain.Count >= 2 && attacker.Chain.Take(attacker.Chain.Count - 1).Any(c => c.Missed))
+            if (burstStart && attacker.Chain.Count >= 2 && attacker.Chain.Take(attacker.Chain.Count - 1).Any(c => c.Missed))
             {
                 Add(HighlightKind.Breakthrough, time, red, MathF.Sqrt(share), $"{attacker.Chain.Count} 連の途中で守りをかいくぐった");
             }
@@ -529,6 +529,13 @@ public sealed class WeaponHighlights
                 _engagedSince = time;
                 _stretchStart = time;
                 // 詰めた側（胸と胸の縮みに寄った側）を主役にする。速い方の胸の向かい速さ。
+                var chestGap = (_blue.Chest - _red.Chest) with { Y = 0f };
+                if (chestGap.LengthSquared() < 1e-8f)
+                {
+                    _engaged = inside;
+                    return;
+                }
+
                 var closer = Vector3.Dot(_red.ChestVelocity, _blue.Chest - _red.Chest) >= Vector3.Dot(_blue.ChestVelocity, _red.Chest - _blue.Chest);
                 var side = closer ? _red : _blue;
                 var speed = MathF.Abs(Vector3.Dot(side.ChestVelocity, Vector3.Normalize(((closer ? _blue : _red).Chest - side.Chest) with { Y = 0f }))) * side.Scale;
@@ -571,10 +578,13 @@ public sealed class WeaponHighlights
             return;
         }
 
-        var defenses = _defenses.Count(d => d.Time >= _stretchStart && d.Time <= time);
-        if (defenses >= 2)
+        foreach (var red in new[] { true, false })
         {
-            Add(HighlightKind.CloseDefense, time, true, defenses / _t.CloseDefenseRef, $"間合いの中 {time - _stretchStart:0.0} 秒で受け・よけ {defenses} 回");
+            var defenses = _defenses.Count(d => d.Red == red && d.Time >= _stretchStart && d.Time <= time);
+            if (defenses >= 2)
+            {
+                Add(HighlightKind.CloseDefense, time, red, defenses / _t.CloseDefenseRef, $"間合いの中 {time - _stretchStart:0.0} 秒で受け・よけ {defenses} 回");
+            }
         }
     }
 
