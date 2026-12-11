@@ -12,6 +12,7 @@ English summary at the end.
 4. **組み込みのファイターは読むだけの雛形**。`new --from <組み込みの id>` で写してから直す。組み込みと同じ id は作れない・取り込めない。
 5. **インストールのフォルダには書かない**。作った物はユーザーのフォルダ（既定 `%LOCALAPPDATA%\MiniRing\fighters\<id>\`、`--root <フォルダ>` か環境変数 `VGV_FIGHTER_ROOT` で変える）。
 6. 予約の物（`extends`・`mind.scripts`・`body/`・`moves/`・`mind/` のフォルダ）は、まだ使えない。書くと断られる（どの段で使えるかを言う）。
+7. **作った物はゲームで選べる**。デスクトップのゲームは起動のときに同じユーザーのフォルダを読み、`check` を通る物を組み込みの後ろに並べる。読めない物はメニューの知らせの行で理由を言って外す。
 
 ## 手順
 
@@ -48,5 +49,5 @@ Use `vgv-fighter` in this folder to make, check, fight, debug and share fighters
 
 Rules (enforced by the loader): strength comes only from the body (`body.build` ratios 0.6-1.5; no stat fields); `education` changes inputs only (paths, timing, choice, spacing; no power multipliers); bouts are deterministic per package + `--seed` + version; built-in fighters are read-only templates (copy with `new --from`); never write into the install folder (user folder: `%LOCALAPPDATA%\MiniRing\fighters`, or `--root`, or `VGV_FIGHTER_ROOT`); reserved fields/folders (`extends`, `mind.scripts`, `body/`, `moves/`, `mind/`) are refused.
 
-Loop: `list` → `new <id> --from <built-in>` → edit `<root>/<id>/fighter.json` (schema: `schemas/fighter.schema.json`) → `check <id>` until exit 0 → `bout --red <id> --blue <id> --seed N` (several seeds; `--replay x.mrrep` records it, `replay x.mrrep` verifies it bit-identically, no package needed) → `debug hitlog|bottrace` → `pack <id>` / `import <zip>`.
+Loop: `list` → `new <id> --from <built-in>` → edit `<root>/<id>/fighter.json` (schema: `schemas/fighter.schema.json`) → `check <id>` until exit 0 → `bout --red <id> --blue <id> --seed N` (the desktop game lists packages from the same folder after the built-ins; several seeds; `--replay x.mrrep` records it, `replay x.mrrep` verifies it bit-identically, no package needed) → `debug hitlog|bottrace` → `pack <id>` / `import <zip>`.
 Every command supports `--json` (envelope schema `vgv-fighter-kit/1`). Exit codes: 0 ok, 1 check failed, 2 usage error, 3 not available in this build (`train`, video, card images).

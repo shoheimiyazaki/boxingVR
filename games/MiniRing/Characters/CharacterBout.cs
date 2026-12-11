@@ -57,15 +57,19 @@ public static class CharacterBout
     {
         ArgumentNullException.ThrowIfNull(red);
         ArgumentNullException.ThrowIfNull(blue);
-        var redContender = ContenderOf(red, blue.Id);
-        var blueContender = ContenderOf(blue, red.Id);
+        // 相手はキャラそのもので引く（名簿にいないユーザーのパッケージでも、相手の得意な間合いの表を同じく入れる。組み込み同士なら id で引くのと同じ）
+        var redStyle = red.Resolve(blue);
+        var blueStyle = blue.Resolve(red);
+        var redContender = new Contender(redStyle.Name, s => BotCatalog.Bot(redStyle, s));
+        var blueContender = new Contender(blueStyle.Name, s => BotCatalog.Bot(blueStyle, s));
         var corners = Corners(redContender, blueContender, seed, red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             s => blueContender.Create(s), s => redContender.Create(s), referee);
-        // 記録のための印（試合は読まない）: 両方の操作元は ContenderOf と同じ BotCatalog.Bot(解決したスタイル)。記録から同じボットを作り直せる。
+        // 記録のための印（試合は読まない）: 両方の操作元は BotCatalog.Bot(解決したスタイル)。記録から同じボットを作り直せる。
         return WithCharacters(corners, red, blue) with
         {
-            RedControlStyle = red.Resolve(blue.Id),
-            CpuControlStyle = corners.CpuStyleJson is null ? blue.Resolve(red.Id) : null,
+            PlayerStyle = redStyle,
+            RedControlStyle = redStyle,
+            CpuControlStyle = corners.CpuStyleJson is null ? blueStyle : null,
         };
     }
 }

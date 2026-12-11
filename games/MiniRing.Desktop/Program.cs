@@ -190,8 +190,14 @@ else
         Console.Error.WriteLine($"キャンペーンのボクサーを {legacyCampaign} から {campaignDirectory} へ写せませんでした: {e.Message}");
     }
 
+    // ユーザーのファイター（ファイターキット vgv-fighter で作った・取り込んだパッケージ、docs/FIGHTER_KIT.md）: 組み込みの後ろに並べる。
+    // 読めない物は理由を知らせて外す（落とさない）。
+    var userFighters = MiniRing.Characters.UserFighters.Load(MiniRing.Characters.UserFighters.Root);
+    if (userFighters.Fighters.Count > 0) { Console.WriteLine($"ユーザーのファイター {userFighters.Fighters.Count} 人を {userFighters.Root} から読みました。"); }
+    foreach (var error in userFighters.Errors) { Console.Error.WriteLine($"ユーザーのファイターを外しました: {error.Directory}: {error.Message}"); }
     using var menu = new MatchMenu(replayDirectory, Path.Combine(Environment.CurrentDirectory, "settings.json"),
-        confirmed => menuAudio.Play(confirmed ? confirmCue : moveCue, 1f, shouldLoop: false), script: menuScript, campaignDirectory: campaignDirectory);
+        confirmed => menuAudio.Play(confirmed ? confirmCue : moveCue, 1f, shouldLoop: false), roster: MiniRing.Characters.UserFighters.WithBuiltIns(userFighters),
+        script: menuScript, campaignDirectory: campaignDirectory, startupNotice: userFighters.Notice);
     // ゲームモード（練習試合・団体の大会）の決まりと場は選びから（団体の大会は中継と同じ決まり・会場の歓声つき）。
     using var menuGame = new MenuGame(menu, selection => OpenMatch(selection.Corners, selection.Mode,
         selection.RulesOr(tv ? MatchRules.Tv : null), crowd: tv || selection.Event.Tournament), OpenReplay);

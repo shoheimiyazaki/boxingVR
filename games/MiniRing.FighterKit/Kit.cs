@@ -20,13 +20,13 @@ internal static class Kit
     public const string OutputSchema = "vgv-fighter-kit/1";
 
     /// <summary>ユーザーのフォルダを変える環境変数。</summary>
-    public const string RootVariable = "VGV_FIGHTER_ROOT";
+    public const string RootVariable = UserFighters.RootVariable;
 
     /// <summary>作ったパッケージの名簿の並び（組み込みの名簿の後ろ）。</summary>
     public const int UserOrder = 1000;
 
     /// <summary>既定のユーザーのフォルダ（<c>%LOCALAPPDATA%\MiniRing\fighters</c>。キャラメイク・キャンペーンと同じ <c>MiniRing</c> の下）。</summary>
-    public static string DefaultRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "MiniRing", "fighters");
+    public static string DefaultRoot => UserFighters.DefaultRoot; // ゲームが読むのと同じ場所
 
     public static string KitVersion => typeof(Kit).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 
