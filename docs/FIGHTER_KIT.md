@@ -244,7 +244,7 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
 - 出力（約 240 ファイル・106 MB。.NET の実行環境ごと）: `vgv-fighter.exe`・`AGENTS.md`（どの AI エージェントにも向けた短い説明。中身は `games/MiniRing.FighterKit/release/AGENTS.md`）・`schemas/fighter.schema.json`・ゲーム本体の DLL。
 - ゲームのインストールのフォルダに一緒に置く想定（ゲームの発行の手順はまだ無い。§9 の未決）。
 - 本体が参照する `Aigis.Player` が実行ファイルの計画なので、`-r` つきの発行で同じ名前の出力が 2 つ出ます。キットはそれを使わないので `ErrorOnDuplicatePublishOutputFiles=false`（csproj に理由）。
-- 確かめ方（2026-12-11、§10）: 発行したフォルダだけで、`dotnet` を PATH から外し、リポジトリの外の新しいユーザーのフォルダで new → check → bout --replay → debug hitlog → pack → 別のフォルダへ import → check → 元のフォルダを消して replay（記録どおり）→ train（3）→ 組み込みの id で new（2）。
+- 確かめ方（2026-12-11、§10）: 発行したフォルダだけで、`dotnet` を PATH から外し、リポジトリの外の新しいユーザーのフォルダで new → check → bout --replay → debug hitlog → pack → 別のフォルダへ import → check → 元のフォルダを消して replay（記録どおり）→ new（教科書 swarmer）→ train --drill bag（短い: `--steps 6 --evals 4 --heldout 8 --seconds 6 --seed 1`）→ check → bout → train --dry-run → 組み込みの train（2）→ 組み込みの id で new（2）。
 
 ## 8. 開発用だけの物（リリースのキットに無い）
 
@@ -285,3 +285,7 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
   - テスト: `FighterKitTests`（16、速い）・`FighterKitSchemaTests`（7、速い）・`FighterKitBoutTests`（3、slow: check の合格・bout の決定性とリーグとの一致・debug の出力）。
 - 2026-12-11（続き）: ゲーム（デスクトップ）がユーザーのフォルダのファイターを読んで選びに出す（`Characters/UserFighters.cs`、読めない物は知らせの行）。`bout --replay`・`replay`（記録の版 17: 操作元のスタイルを記録だけが読む欄 `RedControlStyle`・`CpuControlStyle` に持つ。試合は変えない）。`CharacterBout.For` は相手をキャラそのもので引く（組み込み同士は今までと同じ試合: リーグとの一致のテストが通り、発行の確かめのチェックサムも前と同じ）。
   - 発行の確かめ（2 回目）: `bout --replay` の後にユーザーのフォルダを消して `replay` → 600 歩・チェックサム 10 / 10 一致。テスト: `UserFightersTests`（3、速い）・`CharacterBoutReplayTests`（4、slow: 素手・組み技・武器の組）・`FighterKitBoutTests` に記録の往復（4 になった）。
+- 2026-12-11（続き 2）: `claude/boxer-training`（袋・ミットの練習）を枝へ入れ、`train` をつないだ（§5.5）。練習と対にした評価を本体へ移し（`Training/DrillTraining.cs`・`Statistics/PairedEvaluation.cs`）、対戦場の `trainlab` はそれを呼ぶ（版はそのまま。比べ直しの記録・表・動画だけ対戦場）。書くのは使わなかった種でも良かった一歩だけで、一歩は「前 → 後」の幅として重ねる（間の捨てた一歩の分は持ち込まない）。打つ間合いを動かして構えの間合い `NeutralRange` が押し上がったら、それも差分に入れる（入れないと読み直しで違うスタイルになる）。
+  - 発行の確かめ（3 回目）: 教科書 swarmer の新しいパッケージで `train --drill bag --steps 6 --evals 4 --heldout 8 --seconds 6 --seed 1` → 採った 4・持ちこたえた 2（リアフックの頭の横 0.12 → 0.216、リードアッパーの頭の横 −0.04 → −0.136。使わなかった 8 種で 0.454 → 0.502 J/本・0.218 → 0.244 J/本、どちらも区間が 0 より上）→ check 合格 → bout 0。Debug のビルドの dry-run と同じ数字（ビルドによらず同じ）。組み込みの train は 2。前からの check のチェックサム `8a359eda9d4a2a02`・bout の `88684647abba0995` は変わらない。
+  - テスト: `FighterKitTrainTests`（5、速い: 書き込みの往復・範囲・決定性・断る場合・捨てた一歩の幅・間合いの上げ下げ）・`FighterKitTrainRunTests`（1、slow: 実際の練習 2 回が同じファイル・教育と記録の外は変わらない・練習の後も check を通る）。
+  - 残した穴: `trainlab` の表の「教育の差分」は採った一歩の全部（持ちこたえなかった一歩も含む）で、`train` が書く物より多い。短い練習は持ちこたえる一歩が少ない。
