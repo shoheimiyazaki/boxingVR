@@ -35,7 +35,17 @@ internal static class TrainLab
     /// <summary>練習の全体の結果。</summary>
     internal sealed record Run(BotStyle Initial, BotStyle Final, IReadOnlyList<TrainingTrial> Trials,
         IReadOnlyList<(Technique Technique, string Value, float Before, float After)> Changes, IReadOnlyList<Confirmed> Confirms,
-        IReadOnlyList<int> Seeds, IReadOnlyList<int> HeldOut, float Seconds);
+        IReadOnlyList<int> Seeds, IReadOnlyList<int> HeldOut, float Seconds, IReadOnlyList<StepCheck> StepChecks)
+    {
+        /// <summary>採った一歩のうち、使わなかった種でも良かった（差の 95 % 区間が 0 より上）数。</summary>
+        public int Held => StepChecks.Count(c => c.Holds);
+    }
+
+    /// <summary>採った 1 歩の、使わなかった種での前後の比べ。</summary>
+    internal sealed record StepCheck(TrainingTrial Trial, PairedResult Result)
+    {
+        public bool Holds => Result.MeanDiff > 0d && Result.CiLow > 0d;
+    }
 
     /// <summary>1 つの技の点: 単発の型を <paramref name="seconds"/> 秒打ったときの、打った 1 本あたりの袋のエネルギー [J]（種ごと）。</summary>
     internal static double[] Score(BotStyle style, BodyBuild? body, Technique technique, float seconds, IReadOnlyList<int> seeds)
@@ -56,18 +66,23 @@ internal static class TrainLab
     internal static Run Train(BotStyle style, BodyBuild? body, int steps, int evals, int heldOut, float seconds, int seed, TextWriter log, bool record = true)
     {
         var trainer = new PunchTrainer(style, seed);
-        var seeds = Enumerable.Range((seed * 1000) + 1, evals).ToList();
-        var cache = new Dictionary<Technique, double[]>();
         var trials = new List<TrainingTrial>();
+        var accepted = new List<(TrainingTrial Trial, BotStyle Before, BotStyle After)>();
+        var seeds = new List<int>();
         for (var i = 1; i <= steps; i++)
         {
+            // 一歩ごとに新しい種で前後を測る（同じ種を使い続けると、その種で偶然良かった一歩を積み重ねる: 勝者の呪い）。
+            var stepSeeds = Enumerable.Range((seed * 100_000) + (i * evals), evals).ToList();
+            seeds.AddRange(stepSeeds);
             var proposal = trainer.Propose();
-            var before = cache.TryGetValue(proposal.Technique, out var known) ? known : cache[proposal.Technique] = Score(trainer.Current, body, proposal.Technique, seconds, seeds);
-            var after = Score(trainer.Candidate(proposal), body, proposal.Technique, seconds, seeds);
+            var current = trainer.Current;
+            var candidate = trainer.Candidate(proposal);
+            var before = Score(current, body, proposal.Technique, seconds, stepSeeds);
+            var after = Score(candidate, body, proposal.Technique, seconds, stepSeeds);
             var trial = trainer.Decide(i, proposal, before, after);
             if (trial.Accepted)
             {
-                cache[proposal.Technique] = after;
+                accepted.Add((trial, current, candidate));
             }
 
             trials.Add(trial);
@@ -77,6 +92,15 @@ internal static class TrainLab
 
         var changes = trainer.Changes();
         var held = Enumerable.Range((seed * 1000) + 500, heldOut).ToList();
+        // 採った一歩のそれぞれを、使わなかった種でもう一度比べる（その一歩だけの前後）。
+        var stepChecks = new List<StepCheck>();
+        foreach (var (trial, before, after) in accepted)
+        {
+            var result = PairedEvaluation.Confirm(s => Score(after, body, trial.Proposal.Technique, seconds, s), s => Score(before, body, trial.Proposal.Technique, seconds, s), held);
+            stepChecks.Add(new StepCheck(trial, result));
+            log.WriteLine($"[trainlab] 一歩 {trial.Index} {trial.Proposal.Technique}.{trial.Proposal.Value} を使わなかった種で: {result}");
+        }
+
         var confirms = new List<Confirmed>();
         foreach (var technique in changes.Select(c => c.Technique).Distinct())
         {
@@ -90,7 +114,7 @@ internal static class TrainLab
             }
         }
 
-        return new Run(trainer.Initial, trainer.Current, trials, changes, confirms, seeds, held, seconds);
+        return new Run(trainer.Initial, trainer.Current, trials, changes, confirms, seeds, held, seconds, stepChecks);
     }
 
     /// <summary>育ちの表の行（HUD・報告）: 「ストレート 踏み込み 0.35 → 0.43」。</summary>
@@ -123,7 +147,7 @@ internal static class TrainLab
             $"# 袋の練習: {who}",
             "",
             string.Create(CultureInfo.InvariantCulture, $"- 版: physics {PhysicsVersions.Body} material {PhysicsVersions.Material} logic {BoxerBot.LogicVersion}"),
-            string.Create(CultureInfo.InvariantCulture, $"- 点: 単発の型を {run.Seconds:0} 秒打って、打った 1 本あたりの袋のエネルギー J²/(2M) [J]（空振りは 0）。一歩の採否は種 {run.Seeds[0]}..{run.Seeds[^1]}（{run.Seeds.Count} 個）の平均、比べ直しは使わなかった種 {(run.HeldOut.Count > 0 ? run.HeldOut[0] : 0)}..{(run.HeldOut.Count > 0 ? run.HeldOut[^1] : 0)}（{run.HeldOut.Count} 個）"),
+            string.Create(CultureInfo.InvariantCulture, $"- 点: 単発の型を {run.Seconds:0} 秒打って、打った 1 本あたりの袋のエネルギー J²/(2M) [J]（空振りは 0）。一歩の採否は一歩ごとに新しい種 {run.Seeds.Count / Math.Max(1, run.Trials.Count)} 個の前後の差（全部で {run.Seeds.Count} 個）、比べ直しは使わなかった種 {(run.HeldOut.Count > 0 ? run.HeldOut[0] : 0)}..{(run.HeldOut.Count > 0 ? run.HeldOut[^1] : 0)}（{run.HeldOut.Count} 個）"),
             string.Create(CultureInfo.InvariantCulture, $"- 個性: 一歩 {p.Step:0.00}・頑固さ {p.Stubbornness}・慎重さ {p.Caution:0.00}・好む技 {(p.Focus is { Count: > 0 } f ? string.Join(" ", f.Select(x => $"{x.Key}:{x.Value:0.#}")) : "（全部 1）")}・好む値 {(p.Values is { Count: > 0 } v ? string.Join(" ", v.Select(x => $"{x.Key}:{x.Value:0.#}")) : "（全部 1）")}"),
             "",
             "## 一歩ごと",
@@ -133,6 +157,10 @@ internal static class TrainLab
         };
         lines.AddRange(run.Trials.Select(t => string.Create(CultureInfo.InvariantCulture,
             $"| {t.Index} | {t.Proposal.Technique} | {t.Proposal.Value} | {t.Proposal.From:0.000} → {t.Proposal.To:0.000} | {t.Before:0.00} | {t.After:0.00} | {(t.Accepted ? "採る" : "戻す")} |")));
+        lines.AddRange(["", string.Create(CultureInfo.InvariantCulture, $"## 採った一歩を使わなかった種で（{run.Held} / {run.StepChecks.Count} が持ちこたえた: 差の 95% 区間が 0 より上）"), "",
+            "| # | 技 | 値 | 前 → 後 | 差 [J] | 95% 区間 | 持ちこたえた |", "|---|---|---|---|---|---|---|"]);
+        lines.AddRange(run.StepChecks.Select(c => string.Create(CultureInfo.InvariantCulture,
+            $"| {c.Trial.Index} | {c.Trial.Proposal.Technique} | {c.Trial.Proposal.Value} | {c.Trial.Proposal.From:0.000} → {c.Trial.Proposal.To:0.000} | {c.Result.MeanDiff:+0.00;-0.00;0.00} | {c.Result.CiLow:0.00}〜{c.Result.CiHigh:0.00} | {(c.Holds ? "はい" : "いいえ")} |")));
         lines.AddRange(["", "## 変わった値", "", "| 技 | 値 | 前 | 後 |", "|---|---|---|---|"]);
         lines.AddRange(run.Changes.Select(c => string.Create(CultureInfo.InvariantCulture, $"| {c.Technique} | {c.Value} | {c.Before:0.000} | {c.After:0.000} |")));
         lines.AddRange(["", "## 使わなかった種での比べ直し（後 − 前）", "", "| 技 | 前 [J] | 後 [J] | 差 | 95% 区間 | 符号検定 p | 判定 |", "|---|---|---|---|---|---|---|"]);
@@ -166,6 +194,12 @@ internal static class TrainLab
                 ["technique"] = c.Technique.ToString(), ["before"] = c.Result.MeanB, ["after"] = c.Result.MeanA, ["diff"] = c.Result.MeanDiff,
                 ["ciLow"] = c.Result.CiLow, ["ciHigh"] = c.Result.CiHigh, ["signP"] = c.Result.SignP, ["verdict"] = c.Result.Verdict,
             })]),
+            ["stepChecks"] = new System.Text.Json.Nodes.JsonArray([.. run.StepChecks.Select(c => (System.Text.Json.Nodes.JsonNode)new System.Text.Json.Nodes.JsonObject
+            {
+                ["index"] = c.Trial.Index, ["technique"] = c.Trial.Proposal.Technique.ToString(), ["value"] = c.Trial.Proposal.Value,
+                ["diff"] = c.Result.MeanDiff, ["ciLow"] = c.Result.CiLow, ["ciHigh"] = c.Result.CiHigh, ["holds"] = c.Holds,
+            })]),
+            ["held"] = run.Held,
             ["education"] = EducationDelta(run),
         };
         return node.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
