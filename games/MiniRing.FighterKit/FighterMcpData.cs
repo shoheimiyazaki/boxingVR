@@ -112,6 +112,14 @@ internal static class FighterMcpData
                 }
             }
 
+            // 体格を編集して、紹介の身長・体重を同じ編集で指定していなければ、体から決まる値へ自動で合わせる（docs/FIGHTER_KIT.md の MCP の節）。
+            var editedPaths = edits.OfType<JsonObject>().Select(e => e["path"]?.GetValue<string>() ?? "").ToArray();
+            if (editedPaths.Any(p => p.StartsWith("body.build", StringComparison.Ordinal))
+                && !editedPaths.Any(p => p is "profile.heightCm" or "profile.weightKg"))
+            {
+                FitProfileCommand.FitInPlace(manifest, manifestPath);
+            }
+
             var text = KitReport.ToJson(manifest) + "\n";
             var errors = SchemaValidator.Fighter.Validate(text);
             if (errors.Count > 0 && errors[0] is { } error)

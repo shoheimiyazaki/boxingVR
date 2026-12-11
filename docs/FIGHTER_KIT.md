@@ -326,3 +326,24 @@ Claude Desktop の `claude_desktop_config.json`（他のクライアントも st
   - 発行の確かめ（3 回目）: 教科書 swarmer の新しいパッケージで `train --drill bag --steps 6 --evals 4 --heldout 8 --seconds 6 --seed 1` → 採った 4・持ちこたえた 2（リアフックの頭の横 0.12 → 0.216、リードアッパーの頭の横 −0.04 → −0.136。使わなかった 8 種で 0.454 → 0.502 J/本・0.218 → 0.244 J/本、どちらも区間が 0 より上）→ check 合格 → bout 0。Debug のビルドの dry-run と同じ数字（ビルドによらず同じ）。組み込みの train は 2。前からの check のチェックサム `8a359eda9d4a2a02`・bout の `88684647abba0995` は変わらない。
   - テスト: `FighterKitTrainTests`（5、速い: 書き込みの往復・範囲・決定性・断る場合・捨てた一歩の幅・間合いの上げ下げ）・`FighterKitTrainRunTests`（1、slow: 実際の練習 2 回が同じファイル・教育と記録の外は変わらない・練習の後も check を通る）。
   - 残した穴: `trainlab` の表の「教育の差分」は採った一歩の全部（持ちこたえなかった一歩も含む）で、`train` が書く物より多い。短い練習は持ちこたえる一歩が少ない。
+
+## スタジオの窓（vgv-studio、S1）
+
+AI エージェントがファイターを組み上げていく様子を 3D の窓で見る。`vgv-fighter` と同じフォルダに `vgv-studio.exe` を置く（`dotnet publish games/MiniRing.Studio -c Release -r win-x64 --self-contained true` を同じ出力先へ）。窓だけでも開ける: `vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link]`。
+
+- **場面 `stand`**: 試合と同じ `BoxingGame`（`StepStage`: 構えて立つ指令だけ）で、ロープの無い台（`RingLayout.BalanceStage`）に立つ。相手（組み込みの 1 人）も向かい合って立つ（S4 でダミーにする）。マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面寄りの斜め / 横 / 上。右に 10 cm 刻みの背丈の物差し。
+- **ファイルの見張り**: 表示中のパッケージの `fighter.json` が変わると、200 ms 待ってから厳しい読み込みを通し、通れば世界を作り直す。通らなければ前の体のまま、画面上に赤で理由を出す。**変わった部位は 1.5 秒、黄色い枠が光る**（寸法・はめる物・武器だけを前の体と比べる。描画だけ）。
+- **活動の流れ**: 画面左の帯（新しい行が上、最大 8 行、古い行は薄く）。MCP の道具を呼ぶと自動で 1 行出る（`fighter_edit …: body.build.height = 1.08`、長い道具の進捗は 1 秒に 1 回まで）。
+- **つなぎ**: 窓は起動すると名前付きパイプ（このユーザーだけ・この PC の中だけ）を開き、起動ごとの合言葉とともに `<ユーザーのフォルダの隣>\studio\session.json`（既定 `%LOCALAPPDATA%\MiniRing\studio`）へ書く（終わるとき消す）。合言葉が違う要求は拒む。やり取りは JSON の 1 行ずつ（`games/MiniRing/Studio/StudioSession.cs`）。
+
+MCP の道具（`vgv-fighter mcp --studio auto|always|never`、既定 auto = `studio_open` を呼んだら開く）:
+
+| 道具 | 中身 |
+|---|---|
+| `studio_open(id?, root?)` | 窓を起動してつながるまで待つ（開いていればつなぐだけ）。窓が無い・起動できないときは理由を返す |
+| `studio_status` | 開いているか・表示中のファイター・場面・カメラ |
+| `show(id, scene="stand", camera?)` | 窓に表示（camera: front / side / top） |
+| `narrate(text)` | 活動の流れに 1 行（窓が無ければ何もしない） |
+| `capture(id?, view="oblique", width=512)` | 体の PNG。**窓の画素そのものではなく、窓が表示中のファイター（または `id`）を画面外で描いた絵**（S0 の `fighter_render` と同じ描画） |
+
+`fighter_edit` は、`body.build` を編集して `profile.heightCm`・`profile.weightKg` を同じ編集で指定していなければ、体から決まる値へ**自動で合わせる**（`fit-profile` と同じ式）。体格 1 項目の編集で厳しい読み込みを通る。

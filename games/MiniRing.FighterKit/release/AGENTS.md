@@ -67,3 +67,7 @@ Claude Desktop の `claude_desktop_config.json`（その他の MCP クライア�
 ```
 
 `tools/list` に `fighter_list/new/read/edit/render/check/bout/train/pack/import/replay/debug/fit_profile/schema` と `kit_version` が出る。`fighter_edit` の例: `{"id":"my-boxer","edits":[{"path":"name","value":"My Boxer"}]}`。パスはドット区切り。スキーマとゲームの読み込みを両方通ったときだけ書き、組み込みは編集しない。体格を変えるときは profile の身長・体重も同時に整合させる。`fighter_render` は PNG、GPU が無い場合の CPU 肖像は正面のみ。長い操作は progress token と取消しに対応する。結果は通常 CLI と同じ `vgv-fighter-kit/1` の JSON 封筒。
+
+## スタジオの窓（vgv-studio）
+
+同じフォルダに `vgv-studio.exe` があれば、`studio_open` で 3D の窓を開ける。`show(id)` で体を見せ、`fighter_edit` で体格を変えると窓が自動で替わり、変わった部位が光る。`narrate(text)` で今していることを窓に出す（道具を呼ぶと自動でも出る）。`capture` は体の PNG を返す。窓が無くても全部の道具は動く。`vgv-fighter mcp --studio never` で窓を開かない。

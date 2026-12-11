@@ -85,7 +85,7 @@ void ApplyCamera(string preset)
     {
         "side" => new Vector3(distance, 0.05f * distance, 0f),
         "top" => new Vector3(0f, distance, 0.001f * distance),
-        _ => Vector3.Normalize(new Vector3(0.55f, 0.1f, -1f)) * distance, // 正面に近い斜め（正面の真ん中には相手が立つ）
+        _ => Vector3.Normalize(new Vector3(0.9f, 0.12f, 1f)) * distance, // 正面に近い斜め（正面の真ん中には相手が立つ）
     };
     camera.SetView(target + offset, target);
     cameraPreset = preset;
