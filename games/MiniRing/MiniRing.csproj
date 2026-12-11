@@ -14,6 +14,8 @@
     <InternalsVisibleTo Include="MiniRing.Tests" />
     <!-- 対戦場の台本つきの場面（breakdemo: 骨を断つ・折る・武器を折る）が、試合の内側の手（BoxingGame.BreakBone など）を使う。 -->
     <InternalsVisibleTo Include="miniring-arena" />
+    <!-- ファイターキット（vgv-fighter、リリースに同梱する AI エージェント向けの道具）が、判断の記録・打撃の年表の内側（BotTraceReport・HitLogReport）を使う。 -->
+    <InternalsVisibleTo Include="vgv-fighter" />
   </ItemGroup>
   <ItemGroup>
     <!-- 拳の教科書（BotCatalog.Styles の 13 本。2026-12-11 の P0 で C# の値だった 6 本も JSON へ移した: docs/plans/FIGHTER_PACKAGE_DESIGN.md）。 -->

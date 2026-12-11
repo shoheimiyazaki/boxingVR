@@ -1,0 +1,192 @@
+using System.Reflection;
+using System.Text.Json.Nodes;
+using MiniRing.Bots;
+using MiniRing.Characters;
+using MiniRing.Materials;
+
+namespace MiniRing.FighterKit;
+
+/// <summary>
+/// ファイターキット <c>vgv-fighter</c>（docs/FIGHTER_KIT.md）: AI エージェントがファイターのパッケージを作り・確かめ・戦わせ・調べ・共有するための道具。
+/// リリースのゲームの横に置いて、リポジトリも .NET SDK も無しで動く。ゲームの本体（games/MiniRing）だけを使い、試合は変えない（読むだけ）。
+/// <list type="bullet">
+/// <item>プレイヤーのパッケージはユーザーのフォルダ（<see cref="DefaultRoot"/>、<c>--root</c>・環境変数 <c>VGV_FIGHTER_ROOT</c> で変える）。組み込みの名簿は読むだけの雛形。インストールのフォルダには書かない。</item>
+/// <item>どのコマンドも <c>--json</c> で決まった形の答え（<see cref="OutputSchema"/>）、終わりの番号（<see cref="ExitCodes"/>）、対話なし、同じ種なら同じ結果。</item>
+/// </list>
+/// </summary>
+internal static class Kit
+{
+    /// <summary><c>--json</c> の答えの形の版（欄を消す・意味を変えるときに上げる。足すだけなら上げない）。</summary>
+    public const string OutputSchema = "vgv-fighter-kit/1";
+
+    /// <summary>ユーザーのフォルダを変える環境変数。</summary>
+    public const string RootVariable = "VGV_FIGHTER_ROOT";
+
+    /// <summary>作ったパッケージの名簿の並び（組み込みの名簿の後ろ）。</summary>
+    public const int UserOrder = 1000;
+
+    /// <summary>既定のユーザーのフォルダ（<c>%LOCALAPPDATA%\MiniRing\fighters</c>。キャラメイク・キャンペーンと同じ <c>MiniRing</c> の下）。</summary>
+    public static string DefaultRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "MiniRing", "fighters");
+
+    public static string KitVersion => typeof(Kit).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
+
+    /// <summary>答えに付ける版（パッケージの形式・体・材料・判断・記録）。どの版で確かめたかを残すため。</summary>
+    public static JsonObject Versions() => new()
+    {
+        ["kit"] = KitVersion,
+        ["packageFormat"] = FighterPackage.Format,
+        ["body"] = Fighter.BodyVersion,
+        ["material"] = MaterialTable.Version,
+        ["logic"] = BoxerBot.LogicVersion,
+        ["replay"] = Replay.ReplayFile.Version,
+    };
+
+    public static int Run(IReadOnlyList<string> args, TextWriter output)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(output);
+        var command = args.Count > 0 ? args[0] : "help";
+        var report = new KitReport(command);
+        var json = args.Contains("--json");
+        int code;
+        try
+        {
+            var parsed = KitArgs.Parse([.. args.Skip(1)]);
+            json = parsed.Json;
+            code = command switch
+            {
+                "new" => NewCommand.Run(parsed, report),
+                "list" => ListCommand.Run(parsed, report),
+                "schema" => ListCommand.Schema(parsed, report),
+                "version" => ListCommand.Version(parsed, report),
+                "help" or "--help" or "-h" => Help(report),
+                _ => throw KitException.Usage($"知らないコマンド '{command}' です。", $"Unknown command '{command}'."),
+            };
+        }
+        catch (KitException e)
+        {
+            report.Error(e.Code, e.Message, e.MessageEn, e.File, e.Field);
+            code = e.ExitCode;
+            if (code == ExitCodes.Usage && !json)
+            {
+                report.Line(Usage);
+            }
+        }
+
+        report.Write(output, json, code);
+        return code;
+    }
+
+    /// <summary>ユーザーのフォルダ（<c>--root</c> ＞ <see cref="RootVariable"/> ＞ <see cref="DefaultRoot"/>）。インストールのフォルダの中は断る。</summary>
+    public static string Root(KitArgs args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var chosen = args.Get("root") ?? (Environment.GetEnvironmentVariable(RootVariable) is { Length: > 0 } fromEnv ? fromEnv : DefaultRoot);
+        var root = Path.GetFullPath(chosen);
+        var install = Path.GetFullPath(AppContext.BaseDirectory);
+        if (IsInside(root, install))
+        {
+            throw KitException.Usage($"ユーザーのフォルダ {root} がインストールのフォルダ {install} の中です。別の場所を --root で指定してください（インストールのフォルダには書きません）。",
+                $"The user folder {root} is inside the install folder {install}; pass another --root (the kit never writes into the install folder).");
+        }
+
+        return root;
+    }
+
+    /// <summary>ユーザーのフォルダにあるパッケージの id。</summary>
+    public static IReadOnlyList<string> UserIds(string root) => Directory.Exists(root) ? FighterPackage.Ids(root) : [];
+
+    /// <summary>
+    /// <c>&lt;id|パス&gt;</c> を読む: パス（フォルダ・fighter.json・&lt;id&gt;.json）があればそれ、無ければユーザーのフォルダの id、無ければ組み込みの名簿の id。
+    /// 読めなければ終わりの番号 1（不合格）、見つからなければ 2（使い方の誤り）。
+    /// </summary>
+    public static KitFighter Find(string root, string target)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(target);
+        var userIds = UserIds(root);
+        if (Directory.Exists(target) || File.Exists(target))
+        {
+            var full = Path.GetFullPath(target);
+            var directory = Directory.Exists(full) ? full : Path.GetFileName(full) == FighterPackage.ManifestName ? Path.GetDirectoryName(full) : null;
+            var id = Path.GetFileNameWithoutExtension(Path.TrimEndingDirectorySeparator(directory ?? full));
+            // 組み込みと同じ id のフォルダ（リポジトリの名簿をビルドし直す前に確かめる）は、試合に出さない確かめだけの読み方（ReadForCheck）。
+            return Load(full, directory, CharacterRoster.Find(id) is not null ? "builtin-folder" : "path",
+                () => CharacterRoster.Find(id) is not null ? CharacterRoster.ReadForCheck(full) : CharacterRoster.LoadFile(full, [.. userIds.Where(u => u != id)]));
+        }
+
+        if (!FighterPackage.IsValidId(target))
+        {
+            throw KitException.Usage($"'{target}' はパスでも id（小文字・数字・-・_）でもありません。", $"'{target}' is neither an existing path nor a fighter id.");
+        }
+
+        if (userIds.Contains(target))
+        {
+            var directory = FighterPackage.DirectoryOf(root, target);
+            return Load(directory, directory, "user", () => CharacterRoster.LoadFile(directory, [.. userIds.Where(u => u != target)]));
+        }
+
+        if (CharacterRoster.Find(target) is { } builtIn)
+        {
+            return new KitFighter(builtIn, "builtin", null);
+        }
+
+        throw KitException.Usage($"ファイター '{target}' はユーザーのフォルダ {root} にも組み込みの名簿にもいません（vgv-fighter list）。",
+            $"Fighter '{target}' is neither in the user folder {root} nor built in (see: vgv-fighter list).");
+    }
+
+    private static KitFighter Load(string path, string? directory, string source, Func<FighterCharacter> load)
+    {
+        try
+        {
+            return new KitFighter(load(), source, directory);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            throw new KitException(ExitCodes.CheckFailed, "load", e.Message, "The package does not load (see message; Japanese).", path);
+        }
+    }
+
+    public static bool IsInside(string path, string folder)
+    {
+        var p = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)) + Path.DirectorySeparatorChar;
+        var f = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        return p.StartsWith(f, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+    }
+
+    private static int Help(KitReport report)
+    {
+        report.Line(Usage);
+        report.Result["usage"] = Usage;
+        return ExitCodes.Ok;
+    }
+
+    public const string Usage = """
+        vgv-fighter <コマンド> [引数] [--json] [--root <ユーザーのフォルダ>]
+          new <id> --from <組み込み|自分の id> [--textbook <名前>] [--name <表示名>] [--force]   パッケージを作る
+          check <id|パス> [--vs <id>] [--seconds 8] [--seed 1] [--stand-seconds 4] [--quick]       確かめる（スキーマ・読み込み・立つ・技・自傷・決定性・試合）
+          bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json]      試合を回す（描かない）
+          debug bottrace|hitlog --red <id> --blue <id> [--who red|blue] [--seed] [--seconds] [--from] [--to] [--out <接頭辞>]
+          debug tools                                                                             使える調べ道具と開発専用の道具
+          train <id> --drill bag|mitt ...                                                         （まだ使えない: 終わりの番号 3）
+          pack <id> [--out <zip>]  /  import <zip> [--force]                                      共有の zip
+          list  /  schema [--out <file>]  /  version
+        終わりの番号: 0 成功・1 不合格・2 使い方の誤り・3 このビルドでは使えない。説明: docs/FIGHTER_KIT.md（リリースでは AGENTS.md）
+        """;
+}
+
+/// <summary>読んだファイター: 中身・出どころ（builtin・user・path・builtin-folder）・パッケージのフォルダ（組み込みは null）。</summary>
+internal sealed record KitFighter(FighterCharacter Character, string Source, string? Directory)
+{
+    public JsonObject Describe() => new()
+    {
+        ["id"] = Character.Id,
+        ["name"] = Character.Name,
+        ["source"] = Source,
+        ["directory"] = Directory,
+        ["hash"] = Character.PackageHash,
+        ["textbook"] = Character.StyleName,
+        ["controller"] = FighterPackage.ControllerName(Character.Controller),
+        ["weapon"] = Character.Weapon is { } w ? CharacterFile.WeaponName(w) : null,
+        ["wear"] = CharacterFile.WearName(Character.Wear),
+    };
+}

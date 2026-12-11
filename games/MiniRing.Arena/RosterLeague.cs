@@ -198,13 +198,13 @@ internal static class RosterLeague
     /// </summary>
     internal static Contender ContenderOf(FighterCharacter character, string? opponentId, IReadOnlyDictionary<string, float>? set, bool keepGamePlan = true)
     {
-        var resolved = character.Resolve(opponentId);
-        var style = keepGamePlan ? resolved : resolved with { GamePlan = null };
         if (set is null || set.Count == 0)
         {
-            return new Contender(style.Name, seed => BotCatalog.Bot(style, seed));
+            return CharacterBout.ContenderOf(character, opponentId, keepGamePlan); // ファイターキットと同じ 1 か所
         }
 
+        var resolved = character.Resolve(opponentId);
+        var style = keepGamePlan ? resolved : resolved with { GamePlan = null };
         return Contender.Of(StyleSet.Apply(style, set));
     }
 

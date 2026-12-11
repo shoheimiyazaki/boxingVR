@@ -14,7 +14,7 @@ namespace MiniRing.Characters;
 /// 1 つのファイルのキャラ（<c>&lt;id&gt;.json</c>: 新人・キャラメイクの保存）は、目録だけのパッケージとして同じ検証で読む。
 /// ここは読み込みと検証だけ（解決は <see cref="FighterCharacter.Resolve(string)"/>）。
 /// 値の範囲（体格・色・顔の部位）・教科書の名前・国・武器の名前・教育の鍵・<c>vs</c> の相手が壊れていれば、どの人のどの欄かを書いた例外で止める
-/// （黙って既定に直さない: 見た目と強さが食い違う）。ファイルのパスから読む入口（<see cref="LoadFile"/>・<see cref="LoadDirectory"/>）は、
+/// （黙って既定に直さない: 見た目と強さが食い違う）。ファイルのパスから読む入口（<see cref="LoadFile(string)"/>・<see cref="LoadDirectory"/>）は、
 /// プレイヤーが作ったキャラ・新人（アプリのデータの場所）を読むためのもの。
 /// </summary>
 public static class CharacterRoster
@@ -85,6 +85,23 @@ public static class CharacterRoster
         }
 
         return FromSources(sources, null, language);
+    }
+
+    /// <summary>
+    /// 組み込みの名簿の id の目録（<c>fighter.json</c>）の文字そのまま（BOM を外す）。新しいパッケージの雛形にするため（ファイターキットの <c>new --from</c>）。
+    /// 組み込みに無い id は <see cref="ArgumentException"/>。
+    /// </summary>
+    public static string BuiltInManifest(string id)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        var assembly = typeof(CharacterRoster).Assembly;
+        var resource = assembly.GetManifestResourceNames()
+            .FirstOrDefault(n => n.StartsWith(RosterPrefix, StringComparison.Ordinal) && n[RosterPrefix.Length..].Replace('\\', '/') == $"{id}/{FighterPackage.ManifestName}")
+            ?? throw new ArgumentException($"組み込みのキャラクター '{id}' はいません。", nameof(id));
+        using var stream = assembly.GetManifestResourceStream(resource)!;
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return FighterPackage.DecodeText(copy.ToArray());
     }
 
     /// <summary>
@@ -245,8 +262,19 @@ public static class CharacterRoster
     }
 
     /// <summary>
+    /// <see cref="LoadFile(string)"/> と同じ検証で 1 人読む。<paramref name="otherIds"/> は、組み込みの名簿のほかに <c>education.vs</c> の相手として認める id
+    /// （プレイヤーのフォルダにいる別のパッケージ。ファイターキットが使う）。
+    /// </summary>
+    public static FighterCharacter LoadFile(string path, IReadOnlyCollection<string> otherIds)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(otherIds);
+        return LoadFiles([path], otherIds).Single();
+    }
+
+    /// <summary>
     /// ディレクトリの中を全部読む: 1 つのファイルのキャラ（<c>*.json</c>）と、目録を持つパッケージのフォルダ（<c>&lt;id&gt;/fighter.json</c>）。
-    /// <see cref="LoadFile"/> と同じ検証。名簿の並び順。
+    /// <see cref="LoadFile(string)"/> と同じ検証。名簿の並び順。
     /// </summary>
     public static IReadOnlyList<FighterCharacter> LoadDirectory(string directory)
     {
@@ -261,7 +289,7 @@ public static class CharacterRoster
     }
 
     /// <summary>
-    /// 確かめるために 1 人読む（<c>fighter check</c>）: <see cref="LoadFile"/> と同じ検証だが、組み込みの名簿と同じ id でも断らない
+    /// 確かめるために 1 人読む（<c>fighter check</c>）: <see cref="LoadFile(string)"/> と同じ検証だが、組み込みの名簿と同じ id でも断らない
     /// （ディスクの上の名簿のパッケージを、ビルドし直す前に確かめるため）。試合に出す名簿には入れない。
     /// </summary>
     public static FighterCharacter ReadForCheck(string path)
@@ -287,10 +315,11 @@ public static class CharacterRoster
         return new FighterSource($"{id}/{FighterPackage.ManifestName}", manifest, hash, id);
     }
 
-    private static IReadOnlyList<FighterCharacter> LoadFiles(IEnumerable<string> paths)
+    private static IReadOnlyList<FighterCharacter> LoadFiles(IEnumerable<string> paths, IReadOnlyCollection<string>? otherIds = null)
     {
         var builtIn = All.Select(c => c.Id).ToHashSet();
-        var loaded = FromSources([.. paths.Select(SourceOf)], builtIn, DisplayLanguage.Japanese);
+        var known = otherIds is null ? builtIn : builtIn.Union(otherIds).ToHashSet();
+        var loaded = FromSources([.. paths.Select(SourceOf)], known, DisplayLanguage.Japanese);
         if (loaded.FirstOrDefault(c => builtIn.Contains(c.Id)) is { } clash)
         {
             throw new InvalidDataException($"id '{clash.Id}' は組み込みの名簿と重複しています。");

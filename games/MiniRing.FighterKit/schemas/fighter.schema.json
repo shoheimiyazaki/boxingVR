@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vgv.invalid/schemas/fighter.schema.json",
+  "title": "VGV fighter package manifest (fighter.json, format 1)",
+  "description": "ファイターのパッケージの目録（<id>/fighter.json）。値の最終的な判定はゲームの読み込み（vgv-fighter check）。このスキーマは形・名前・範囲の写しで、組み込みの 29 人と読み込みが一致することをテスト（FighterKitSchemaTests）が確かめる。The game loader is the authority; this schema mirrors its shape, names and ranges.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "id", "order", "name", "reading", "hudName", "origin", "country", "tagline", "look", "body", "textbook"],
+  "properties": {
+    "format": { "const": 1, "description": "パッケージの形式の版。このビルドは 1 だけ読む。Package format version (only 1)." },
+    "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$", "description": "フォルダ名と同じ id（小文字・数字・-・_、1〜64 文字）。組み込みの id とは重ねられない。Must equal the folder name; must not clash with a built-in id." },
+    "order": { "type": "integer", "description": "名簿の並び順（小さいほど前）。Roster sort order." },
+    "extends": { "type": "null", "description": "予約（段 P1: テンプレートからの差分）。書くと読み込みが断る。Reserved; must be absent or null." },
+    "mind": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "入力元（ボット）の選び方。無ければ体と教科書から自動。Controller selection; omit for automatic.",
+      "properties": {
+        "controller": { "enum": ["boxer", "swordsman", "club", "claw", "jujutsu"], "description": "自動と同じか、組み技の教科書を持つ人の boxer だけ受け付ける。Must match the automatic choice (or boxer for a grappler)." },
+        "scripts": { "type": "array", "maxItems": 0, "items": { "type": "string" }, "description": "予約（段 P4: Luau）。空でなければ断る。Reserved; must be empty." }
+      }
+    },
+    "org": { "type": "string", "pattern": "^[a-z0-9_-]+$", "description": "団体の id（wvc・vfc・ivf）。無ければ wvc。Organisation id." },
+    "name": { "$ref": "#/$defs/text", "description": "表示名（フルネーム）。Full display name." },
+    "reading": { "$ref": "#/$defs/text", "description": "読み。Reading." },
+    "hudName": { "$ref": "#/$defs/text", "description": "画面の短い名前。Short HUD name." },
+    "origin": { "$ref": "#/$defs/text", "description": "出身の表示。Origin label." },
+    "country": { "enum": ["argentina", "australia", "brazil", "cuba", "france", "germany", "india", "ireland", "japan", "kazakhstan", "korea", "mexico", "philippines", "russia", "southafrica", "thailand", "uk", "ukraine", "usa", "uzbekistan"], "description": "国の id（旗）。Country id." },
+    "tagline": { "$ref": "#/$defs/text", "description": "一行の紹介。One-line tagline." },
+    "profile": { "$ref": "#/$defs/profile" },
+    "look": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["skin", "hair", "eyes"],
+      "description": "肌・髪・目の色と髪型（見た目だけ。強さに効かない）。Colours and hairstyle (cosmetic).",
+      "properties": {
+        "skin": { "$ref": "#/$defs/rgb" },
+        "hair": { "$ref": "#/$defs/rgb" },
+        "eyes": { "$ref": "#/$defs/rgb" },
+        "hairstyle": { "enum": ["Full", "Bald", "Crop", "Mohawk", "Afro"] },
+        "brows": { "type": "boolean" },
+        "beard": { "type": "boolean" },
+        "parts": { "$ref": "#/$defs/faceParts" }
+      }
+    },
+    "face": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "顔の部品の重み（無ければ id と look から決まる）。Face part weights (optional).",
+      "properties": {
+        "parts": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "number" } } },
+        "values": { "$ref": "#/$defs/faceParts" },
+        "skin": { "$ref": "#/$defs/rgb" },
+        "hair": { "$ref": "#/$defs/rgb" },
+        "iris": { "$ref": "#/$defs/rgb" }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["build", "wear"],
+      "description": "体（強さはここから出る: 筋力 ∝ 筋肉の断面、質量 ∝ 体積）。The body; all strength comes from here.",
+      "properties": {
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "基準の体格に対する比（0.6〜1.5）。Ratios to the standard body.",
+          "properties": {
+            "height": { "$ref": "#/$defs/ratio" },
+            "arms": { "$ref": "#/$defs/ratio" },
+            "legs": { "$ref": "#/$defs/ratio" },
+            "muscle": { "$ref": "#/$defs/ratio" },
+            "fourLegged": { "type": "boolean", "description": "四足の体。Quadruped body plan." },
+            "extraLegPairs": { "type": "integer", "minimum": 0, "maximum": 2, "description": "足す脚の対（四足だけ）。Extra leg pairs (quadruped only)." }
+          }
+        },
+        "tissues": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "number" } }, "description": "組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md）。Per-tissue factors." },
+        "conditions": { "type": "array", "items": { "enum": ["heart-failure", "osteoporosis", "trained-heart"] }, "description": "体の状態の束。Body condition bundles." },
+        "wear": { "enum": ["glove", "none", "knuckles", "katar", "gauntlet", "tonfa", "shield", "sickle-claw"], "description": "両手にはめる物。Hand wear." },
+        "weapon": { "enum": [null, "katana", "longsword", "ironSword", "club", "staff", "jo", "bat"], "description": "握る武器（無ければ null）。Held weapon or null." }
+      }
+    },
+    "textbook": { "enum": ["boxer", "outboxer", "swarmer", "counter", "slugger", "jabber", "champion-v1", "champion", "karate", "taekwondo", "muaythai", "tonfa", "jujutsu"], "description": "教科書（基にするスタイル）。Base style (textbook)." },
+    "education": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "教科書からの差分（入力の側だけ: 技の経路・選び方・間合い。体の強さは変えられない）。Delta from the textbook; inputs only.",
+      "properties": {
+        "style": { "type": "object", "description": "BotStyle の欄の上書き（鍵は BotStyle の名前）。Overrides of BotStyle fields." },
+        "vs": { "type": "object", "additionalProperties": { "type": "object" }, "description": "相手の id ごとの上書き。Per-opponent overrides keyed by fighter id." },
+        "weaponBot": { "type": ["object", "null"], "description": "武器のボットの上書き（武器を握る人だけ）。Weapon bot overrides." }
+      }
+    },
+    "record": { "type": "array", "items": { "type": "object" }, "description": "育ちの記録（試合と試合の間に足される）。Training/growth log." },
+    "locales": { "type": "object", "additionalProperties": { "type": "object" }, "description": "言語ごとの上書き（en など）。Per-language overlays." }
+  },
+  "$defs": {
+    "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+    "rgb": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": 0, "maximum": 1 } },
+    "ratio": { "type": "number", "minimum": 0.6, "maximum": 1.5 },
+    "textList": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+    "faceParts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eyeSpacing": { "type": "number", "minimum": 0.7, "maximum": 1.4 },
+        "nose": { "type": "number", "minimum": 0.75, "maximum": 1.3 },
+        "jaw": { "type": "number", "minimum": 0.75, "maximum": 1.3 },
+        "eyeSize": { "type": "number", "minimum": 0.7, "maximum": 1.35 },
+        "eyeHeight": { "type": "number", "minimum": -0.2, "maximum": 0.2 },
+        "eyeTilt": { "type": "number", "minimum": -0.45, "maximum": 0.45 },
+        "browHeight": { "type": "number", "minimum": -0.12, "maximum": 0.12 },
+        "browTilt": { "type": "number", "minimum": -0.5, "maximum": 0.5 },
+        "browThickness": { "type": "number", "minimum": 0.6, "maximum": 1.8 },
+        "noseWidth": { "type": "number", "minimum": 0.6, "maximum": 1.7 },
+        "noseLength": { "type": "number", "minimum": 0.5, "maximum": 1.8 },
+        "mouthWidth": { "type": "number", "minimum": 0.5, "maximum": 1.6 },
+        "mouthHeight": { "type": "number", "minimum": -0.14, "maximum": 0.14 },
+        "lips": { "type": "number", "minimum": 0.4, "maximum": 2.2 },
+        "earSize": { "type": "number", "minimum": 0.6, "maximum": 1.5 },
+        "earHeight": { "type": "number", "minimum": -0.1, "maximum": 0.1 },
+        "jawWidth": { "type": "number", "minimum": 0.7, "maximum": 1.35 },
+        "cheekbones": { "type": "number", "minimum": 0.5, "maximum": 1.8 },
+        "hairline": { "type": "number", "minimum": -0.25, "maximum": 0.12 },
+        "faceWidth": { "type": "number", "minimum": 0.8, "maximum": 1.25 },
+        "browRidge": { "type": "number", "minimum": 0, "maximum": 2 },
+        "freckles": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "紹介と実況の資料。heightCm・weightKg は体（body.build）から決まる値と一致しなければ断られる（check が正しい値を言う）。heightCm/weightKg must equal the values derived from body.build.",
+      "required": ["age", "heightCm", "weightKg", "birthplace", "hometown", "stance", "nicknameStory", "fightRecord", "career", "trainer", "fightingStyle", "strengths", "weaknesses", "personality", "hobbies", "family", "episodes", "quote", "commentaryNotes"],
+      "properties": {
+        "age": { "type": "integer", "minimum": 16, "maximum": 70 },
+        "heightCm": { "type": "integer", "minimum": 1 },
+        "weightKg": { "type": "integer", "minimum": 1 },
+        "birthplace": { "$ref": "#/$defs/text" },
+        "hometown": { "$ref": "#/$defs/text" },
+        "stance": { "$ref": "#/$defs/text" },
+        "nicknameStory": { "$ref": "#/$defs/text" },
+        "fightRecord": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "wins": { "type": "integer", "minimum": 0 },
+            "losses": { "type": "integer", "minimum": 0 },
+            "draws": { "type": "integer", "minimum": 0 },
+            "kos": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "career": { "$ref": "#/$defs/textList" },
+        "trainer": { "$ref": "#/$defs/text" },
+        "fightingStyle": { "$ref": "#/$defs/text" },
+        "strengths": { "$ref": "#/$defs/textList" },
+        "weaknesses": { "$ref": "#/$defs/textList" },
+        "personality": { "$ref": "#/$defs/text" },
+        "hobbies": { "$ref": "#/$defs/textList" },
+        "family": { "$ref": "#/$defs/text" },
+        "episodes": { "$ref": "#/$defs/textList" },
+        "quote": { "$ref": "#/$defs/text" },
+        "commentaryNotes": { "$ref": "#/$defs/textList" }
+      }
+    }
+  }
+}
