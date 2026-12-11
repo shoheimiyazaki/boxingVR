@@ -230,6 +230,7 @@ public sealed class ArchitectureRulesTests
         ["OpponentAlive"] = "Seen", ["OpponentTargets"] = "Seen", ["OpponentVision"] = "Seen", ["OpponentArmReach"] = "Seen", ["OpponentDowned"] = "Seen",
         ["OpponentBuild"] = "Seen", ["OpponentInjury"] = "Seen", ["OpponentWinded"] = "Seen",
         ["Ring"] = "Match", ["MayStrikeDowned"] = "Match", ["Match"] = "Match",
+        ["Bag"] = "Seen", // 練習の場面のサンドバッグ（真の値。試合では null）
     };
 
     [TestMethod]

@@ -223,5 +223,14 @@
   "Telegraph": 0.06714,
   "PunchDrive": 0.5,
   "Prediction": 0.7,
-  "EdgeRange": 0.5
+  "EdgeRange": 0.5,
+  "Training": {
+    "Focus": { "Jab": 2, "Cross": 3, "LeadHook": 1 },
+    "Values": { "StepIn": 2, "HeadShiftZ": 2, "Overshoot": 1, "Duration": 1, "AttackRange": 2 },
+    "Step": 0.06,
+    "Stubbornness": 2,
+    "DefenseShare": 0.6,
+    "DefenseValues": { "Duration": 2, "Rate": 1, "VsStraight": 2, "DefenseRate": 2 },
+    "Caution": 1.5
+  }
 }
