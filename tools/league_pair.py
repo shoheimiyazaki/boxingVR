@@ -6,6 +6,7 @@ Each league markdown is the output of `league` (the 行 vs 列 matrix). For ever
 every bot in the league except new, old and --exclude (the other styles, old and new, are opponents of both). For each
 (league, opponent) the score is (wins + draws / 2) / bouts; the difference new - old is averaged over those cells,
 with a t interval (95 %) and a sign count. The direct record new vs old is summed too.
+Cells of one league share the same two bots, so they are not fully independent (the interval is a guide).
 --confirm appends one line per pair to docs/arena/confirm.jsonl (tool "league", the question with {style}).
 """
 import argparse, json, math, re, sys, datetime, pathlib
@@ -15,11 +16,9 @@ T95 = {1: 12.71, 2: 4.30, 3: 3.18, 4: 2.78, 5: 2.57, 6: 2.45, 7: 2.36, 8: 2.31, 
 
 
 def t95(df):
-    keys = sorted(T95)
-    for k in keys:
-        if df <= k:
-            return T95[k]
-    return 1.96
+    # the largest tabled df not above df (a slightly wider interval, never narrower)
+    below = [k for k in T95 if k <= df]
+    return T95[max(below)] if below else T95[1]
 
 
 def matrix(path):
@@ -77,6 +76,8 @@ def main():
             if (new, old) in m:
                 h2h = [x + y for x, y in zip(h2h, m[(new, old)])]
         n = len(diffs)
+        if n < 2:
+            raise SystemExit(f'{new}:{old}: fewer than 2 common opponents (names spelled as in the league?)')
         mean = sum(diffs) / n
         sd = math.sqrt(sum((x - mean) ** 2 for x in diffs) / (n - 1)) if n > 1 else 0
         se = sd / math.sqrt(n) if n else 0
