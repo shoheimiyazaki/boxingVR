@@ -872,7 +872,7 @@ public sealed partial class BoxingGame
 
     private FighterSense RawArmedSense(Fighter self, Fighter opponent)
     {
-        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent) };
+        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense() };
         if (_wielders.Count == 0)
         {
             return sense;

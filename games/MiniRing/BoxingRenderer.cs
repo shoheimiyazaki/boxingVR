@@ -89,6 +89,11 @@ public static class BoxingRenderer
             }
         }
 
+        if (game.Bag is { } bag)
+        {
+            AddHeavyBag(instances, bag); // 練習の場面だけ
+        }
+
         game.Debris.WriteInstances(instances);
         game.Wounds.WriteInstances(instances);
         TiredLook.WriteInstances(game, instances); // 息が上がった側の口から白い息（見た目だけ）
@@ -108,6 +113,41 @@ public static class BoxingRenderer
                     new Vector3(TargetMarkerRadius, 0f, 0f), color, MaterialKind.XRayFill));
             }
         }
+    }
+
+    private static readonly Vector4 BagLeather = new(0.42f, 0.07f, 0.06f, 1f);
+    private static readonly Vector4 BagBand = new(0.12f, 0.11f, 0.11f, 1f);
+    private static readonly Vector4 BagChain = new(0.55f, 0.56f, 0.6f, 1f);
+
+    /// <summary>
+    /// サンドバッグ（練習の場面）: 革の円柱と上下の黒い帯、吊りの点から袋の上へ鎖、吊りの点の上に天井の梁（梁は描くだけ。当たりは無い）。
+    /// </summary>
+    private static void AddHeavyBag(List<PrimitiveInstance> instances, Training.HeavyBag bag)
+    {
+        var s = bag.State;
+        var spec = bag.Spec;
+        var rotation = Matrix4x4.CreateFromQuaternion(s.Orientation);
+        Matrix4x4 Cylinder(float radius, float length, float along) =>
+            Matrix4x4.CreateScale(radius * 2f, length, radius * 2f) * Matrix4x4.CreateTranslation(0f, along, 0f) * rotation * Matrix4x4.CreateTranslation(s.Position);
+        instances.Add(new PrimitiveInstance(PrimitiveKind.Cylinder, Cylinder(spec.Radius, spec.Length, 0f), Vector3.Zero, BagLeather));
+        var band = spec.Length * 0.06f;
+        instances.Add(new PrimitiveInstance(PrimitiveKind.Cylinder, Cylinder(spec.Radius * 1.02f, band, (spec.Length - band) * 0.5f), Vector3.Zero, BagBand));
+        instances.Add(new PrimitiveInstance(PrimitiveKind.Cylinder, Cylinder(spec.Radius * 1.02f, band, -(spec.Length - band) * 0.5f), Vector3.Zero, BagBand));
+        // 鎖: 袋の上の端の中心から吊りの点へ（細い円柱）。
+        var top = bag.Top;
+        var chain = bag.Pivot - top;
+        if (chain.LengthSquared() > 1e-8f)
+        {
+            var length = chain.Length();
+            var up = chain / length;
+            var axis = Vector3.Cross(Vector3.UnitY, up);
+            var turn = axis.LengthSquared() > 1e-10f ? Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Acos(Math.Clamp(up.Y, -1f, 1f))) : Quaternion.Identity;
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cylinder,
+                Matrix4x4.CreateScale(0.016f, length, 0.016f) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation((top + bag.Pivot) * 0.5f), Vector3.Zero, BagChain));
+        }
+
+        instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
+            Matrix4x4.CreateScale(1.6f, 0.1f, 0.12f) * Matrix4x4.CreateTranslation(bag.Pivot + new Vector3(0f, 0.05f, 0f)), Vector3.Zero, BagBand));
     }
 
     /// <summary>

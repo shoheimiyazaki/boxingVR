@@ -87,6 +87,7 @@ try
         "finishlab" => FinishLabCommand(Options.Parse(argv[1..], "attackers", "victims", "levels", "bouts", "seconds", "set", "log", "aim", "victim-set")),
         "combolab" => ComboLabCommand(Options.Parse(argv[1..], "combos", "style", "variants", "telegraph", "range", "bouts", "seconds", "seed", "log", "out")),
         "rhythmhits" => RhythmLabCommand(Options.Parse(argv[1..], "style", "variants", "opponents", "bouts", "seconds", "seed", "parallel", "out")),
+        "trainlab" => TrainLabCommand(Options.Parse(argv[1..], "char", "style", "sets", "seconds", "seed", "steps", "evals", "heldout", "out", "json", "video", "clip", "width", "height", "fps", "probe")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),
         "fistmatch" => FistMatchCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "referee", "parallel", "out", "compare", "labels", "log", "confirm")),
         "hipcompare" => HipCompare.Run(argv.Length > 1 ? argv[1] : "build", argv.Length > 2 ? argv[2] : "media_tmp/hipcompare", argv.Length > 3 ? argv[3] : "1.05"),
@@ -1437,6 +1438,64 @@ static int PunchLabCommand(Options o)
     }
 
     new PunchLab(telegraph, Log, aim).Run(setups, seeds);
+    return 0;
+}
+
+static int TrainLabCommand(Options o)
+{
+    // 練習生: 名簿のキャラ（--char、体と教育まで）か教科書のスタイル（--style、標準の体）。
+    var character = o.Get("char") is { } id ? MiniRing.Characters.CharacterRoster.Get(id) : null;
+    var style = character?.Style ?? LoadStyle(o.Get("style") ?? "champion");
+    var body = character?.Build;
+    var seed = o.Int("seed", 1);
+    if (o.Get("probe") is "noise")
+    {
+        return TrainLab.Noise(style, body, o.Float("seconds", 20f, min: 1f), o.Int("evals", 8, min: 2), Console.Out);
+    }
+
+    if (o.Get("probe") is not null)
+    {
+        if (o.Get("video") is { } probeVideo)
+        {
+            var name = character?.HudName ?? style.Name;
+            new TrainingVideo(o.Int("width", 1280, min: 64), o.Int("height", 720, min: 64), o.Int("fps", 30, min: 1)).Make(
+                [new TrainingVideo.Clip("サンドバッグ", name, "1 セット", style, body, MiniRing.Training.BagRound.Standard(o.Float("seconds", 6f, min: 1f)), seed, [])], probeVideo, Console.Out);
+            return 0;
+        }
+
+        return TrainLab.Probe(style, body, o.Float("seconds", 6f, min: 1f), seed, Console.Out);
+    }
+
+    var who = character is null ? style.Name : $"{character.Name}（{character.Id}）";
+    var run = TrainLab.Train(style, body, o.Int("sets", 12, min: 1), o.Int("evals", 8, min: 2), o.Int("heldout", 16, min: 2), o.Float("seconds", 15f, min: 2f), seed, Console.Out);
+    var markdown = TrainLab.Markdown(run, who);
+    Console.WriteLine(markdown);
+    if (o.Get("out") is { } outPath)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+        File.WriteAllText(outPath, markdown + "\n");
+    }
+
+    if (o.Get("json") is { } jsonPath)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(jsonPath))!);
+        File.WriteAllText(jsonPath, TrainLab.Json(run, who) + "\n");
+    }
+
+    if (o.Get("video") is { } videoPath)
+    {
+        // 練習の前と後の 1 セットずつ（同じ種）。後のセットに育ちの表を出す。
+        var name = character?.HudName ?? style.Name;
+        var clip = o.Float("clip", 5f, min: 1f);
+        var growth = TrainLab.GrowthLines(run);
+        new TrainingVideo(o.Int("width", 1280, min: 64), o.Int("height", 720, min: 64), o.Int("fps", 30, min: 1)).Make(
+        [
+            new TrainingVideo.Clip("サンドバッグ ・ 練習の前", name, "1 セット: ジャブ・ストレート・フック・アッパー・ワンツー", run.Initial, body, MiniRing.Training.BagRound.Standard(clip), seed, []),
+            new TrainingVideo.Clip("サンドバッグ ・ 練習の後", name, string.Create(CultureInfo.InvariantCulture, $"{run.Trials.Count} 回の一歩のうち {run.Trials.Count(t => t.Accepted)} 回を採った"), run.Final, body, MiniRing.Training.BagRound.Standard(clip), seed,
+                growth.Count > 0 ? growth : ["（変わった値は無い）"]),
+        ], videoPath, Console.Out);
+    }
+
     return 0;
 }
 

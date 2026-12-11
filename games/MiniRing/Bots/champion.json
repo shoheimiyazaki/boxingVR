@@ -223,5 +223,12 @@
   "Telegraph": 0.06714,
   "PunchDrive": 0.5,
   "Prediction": 0.7,
-  "EdgeRange": 0.5
+  "EdgeRange": 0.5,
+  "Training": {
+    "Focus": { "Jab": 2, "Cross": 3, "LeadHook": 1 },
+    "Values": { "StepIn": 2, "HeadShiftZ": 2, "Overshoot": 1, "Duration": 1 },
+    "Step": 0.06,
+    "Stubbornness": 2,
+    "Caution": 1.5
+  }
 }

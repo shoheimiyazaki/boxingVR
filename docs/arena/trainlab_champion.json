@@ -1,0 +1,235 @@
+{
+  "who": "champion",
+  "style": "champion",
+  "versions": "physics 128 material 4 logic 82",
+  "seconds": 15,
+  "seeds": [
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012
+  ],
+  "heldOut": [
+    1500,
+    1501,
+    1502,
+    1503,
+    1504,
+    1505,
+    1506,
+    1507,
+    1508,
+    1509,
+    1510,
+    1511,
+    1512,
+    1513,
+    1514,
+    1515,
+    1516,
+    1517,
+    1518,
+    1519,
+    1520,
+    1521,
+    1522,
+    1523
+  ],
+  "trials": [
+    {
+      "index": 1,
+      "technique": "Jab",
+      "value": "StepIn",
+      "from": 0.6,
+      "to": 0.54,
+      "before": 2.9694536526997886,
+      "after": 3.187769591808319,
+      "accepted": true
+    },
+    {
+      "index": 2,
+      "technique": "Jab",
+      "value": "StepIn",
+      "from": 0.54,
+      "to": 0.48000002,
+      "before": 3.187769591808319,
+      "after": 3.1001136302948,
+      "accepted": false
+    },
+    {
+      "index": 3,
+      "technique": "Jab",
+      "value": "StepIn",
+      "from": 0.54,
+      "to": 0.57,
+      "before": 3.187769591808319,
+      "after": 3.098865588506063,
+      "accepted": false
+    },
+    {
+      "index": 4,
+      "technique": "Jab",
+      "value": "StepIn",
+      "from": 0.54,
+      "to": 0.52500004,
+      "before": 3.187769591808319,
+      "after": 3.002917548020681,
+      "accepted": false
+    },
+    {
+      "index": 5,
+      "technique": "Cross",
+      "value": "Duration",
+      "from": 0.6714,
+      "to": 0.733854,
+      "before": 3.7695669333140054,
+      "after": 3.6609906355539956,
+      "accepted": false
+    },
+    {
+      "index": 6,
+      "technique": "Cross",
+      "value": "Duration",
+      "from": 0.6714,
+      "to": 0.640173,
+      "before": 3.7695669333140054,
+      "after": 3.458830992380778,
+      "accepted": false
+    },
+    {
+      "index": 7,
+      "technique": "Cross",
+      "value": "Duration",
+      "from": 0.6714,
+      "to": 0.6870135,
+      "before": 3.7695669333140054,
+      "after": 3.6955214738845825,
+      "accepted": false
+    },
+    {
+      "index": 8,
+      "technique": "Cross",
+      "value": "HeadShiftZ",
+      "from": 0.14,
+      "to": 0.092,
+      "before": 3.7695669333140054,
+      "after": 3.7002859711647034,
+      "accepted": false
+    },
+    {
+      "index": 9,
+      "technique": "Cross",
+      "value": "HeadShiftZ",
+      "from": 0.14,
+      "to": 0.164,
+      "before": 3.7695669333140054,
+      "after": 3.478921353816986,
+      "accepted": false
+    },
+    {
+      "index": 10,
+      "technique": "Cross",
+      "value": "HeadShiftZ",
+      "from": 0.14,
+      "to": 0.128,
+      "before": 3.7695669333140054,
+      "after": 3.559339423974355,
+      "accepted": false
+    },
+    {
+      "index": 11,
+      "technique": "Cross",
+      "value": "Overshoot",
+      "from": 0.434,
+      "to": 0.47,
+      "before": 3.7695669333140054,
+      "after": 3.6806697845458984,
+      "accepted": false
+    },
+    {
+      "index": 12,
+      "technique": "Cross",
+      "value": "Overshoot",
+      "from": 0.434,
+      "to": 0.41599998,
+      "before": 3.7695669333140054,
+      "after": 3.7665896813074746,
+      "accepted": false
+    },
+    {
+      "index": 13,
+      "technique": "Cross",
+      "value": "Overshoot",
+      "from": 0.434,
+      "to": 0.443,
+      "before": 3.7695669333140054,
+      "after": 3.8143043716748557,
+      "accepted": false
+    },
+    {
+      "index": 14,
+      "technique": "Jab",
+      "value": "Duration",
+      "from": 0.5035,
+      "to": 0.56595397,
+      "before": 3.187769591808319,
+      "after": 3.0123252868652344,
+      "accepted": false
+    },
+    {
+      "index": 15,
+      "technique": "Jab",
+      "value": "Duration",
+      "from": 0.5035,
+      "to": 0.472273,
+      "before": 3.187769591808319,
+      "after": 2.968340893586477,
+      "accepted": false
+    },
+    {
+      "index": 16,
+      "technique": "Jab",
+      "value": "Duration",
+      "from": 0.5035,
+      "to": 0.5191135,
+      "before": 3.187769591808319,
+      "after": 3.0580309629440308,
+      "accepted": false
+    }
+  ],
+  "changes": [
+    {
+      "technique": "Jab",
+      "value": "StepIn",
+      "before": 0.6,
+      "after": 0.54
+    }
+  ],
+  "confirm": [
+    {
+      "technique": "Jab",
+      "before": 2.9424779216448465,
+      "after": 3.0300979018211365,
+      "diff": 0.08761998017628987,
+      "ciLow": -0.10938770728315748,
+      "ciHigh": 0.2846276676357372,
+      "signP": 0.5412561893463028,
+      "verdict": "差なし"
+    }
+  ],
+  "education": {
+    "Punches": {
+      "Jab": {
+        "StepIn": 0.54
+      }
+    }
+  }
+}

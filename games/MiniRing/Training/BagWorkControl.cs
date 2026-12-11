@@ -1,0 +1,215 @@
+using System.Numerics;
+using MiniRing.Bots;
+
+namespace MiniRing.Training;
+
+/// <summary>袋打ちの 1 区切り: この型（<see cref="Combo.All"/> の名前）だけを <paramref name="Seconds"/> 秒打つ。</summary>
+public sealed record BagRound(string Combo, float Seconds)
+{
+    /// <summary>
+    /// ふつうの 1 セット: ジャブ・ストレート・左右のフック・左右のアッパーを順に、最後にワンツー。どの区切りも左右の手が 1 つの技ずつ
+    /// （手から技が 1 つに決まるので、袋に入った力積を技へ割り振れる: <see cref="BagWorkControl.TechniqueOf(int, Hand)"/>）。
+    /// </summary>
+    public static IReadOnlyList<BagRound> Standard(float secondsEach) =>
+    [
+        new("1", secondsEach), new("2", secondsEach), new("3", secondsEach), new("4", secondsEach),
+        new("5", secondsEach), new("6", secondsEach), new("1-2", secondsEach),
+    ];
+
+    /// <summary>単発の型の名前（練習の一歩で 1 つの技だけを測る区切り）。</summary>
+    public static string ComboOf(Technique technique) => technique switch
+    {
+        Technique.Jab => "1",
+        Technique.Cross => "2",
+        Technique.LeadHook => "3",
+        Technique.RearHook => "4",
+        Technique.LeadUppercut => "5",
+        Technique.RearUppercut => "6",
+        Technique.BodyJab => "1b",
+        Technique.BodyCross => "2b",
+        Technique.LeadBodyHook => "3b",
+        Technique.RearBodyHook => "4b",
+        _ => throw new ArgumentOutOfRangeException(nameof(technique), technique, "袋打ちで単発に打つ技ではありません。"),
+    };
+}
+
+/// <summary>
+/// サンドバッグを打つ入力元（docs/plans/BOXER_TRAINING_PLAN.md §1.2）。中身は試合と同じ <see cref="BoxerBot"/>（技の選び・経路・足の運びは試合と同じ実行部）で、
+/// 違いは 2 つだけ: (1) 知覚: 練習の場面の袋（<see cref="FighterSense.Bag"/>）を「打つ相手」として見せる（相手の頭・胸 = 自分の頭・胸の高さの袋の点、相手の拳は袋と一緒に動くだけ = 守らない）。
+/// (2) 型: 区切り（<see cref="BagRound"/>）ごとに、コンビネーションの重みをその型だけにしたスタイルのボットへ替える。体の強さ・技の値はスタイルのまま（入力の側だけ）。
+/// 袋が無い場面では、そのまま中のボットに渡す。
+/// </summary>
+public sealed class BagWorkControl : IFighterControl
+{
+    private readonly BotStyle _style;
+    private readonly IReadOnlyList<BagRound> _schedule;
+    private readonly int _seed;
+    private readonly BoxerBot?[] _bots;
+    private float _clock;
+
+    public BagWorkControl(BotStyle style, IReadOnlyList<BagRound> schedule, int seed)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        ArgumentNullException.ThrowIfNull(schedule);
+        if (schedule.Count == 0 || schedule.Any(r => r is null || !float.IsFinite(r.Seconds) || r.Seconds <= 0f))
+        {
+            throw new ArgumentException("区切りは 1 つ以上、どれも正の秒数にしてください。", nameof(schedule));
+        }
+
+        foreach (var round in schedule)
+        {
+            _ = Combo.Named(round.Combo); // 打ち間違いを先に知らせる
+        }
+
+        _style = style.Validated();
+        _schedule = schedule;
+        _seed = seed;
+        _bots = new BoxerBot?[schedule.Count];
+    }
+
+    /// <summary>今の区切りの番号（予定の終わりを過ぎたら最後の区切り）。</summary>
+    public int RoundIndex
+    {
+        get
+        {
+            var t = _clock;
+            for (var i = 0; i < _schedule.Count; i++)
+            {
+                if (t < _schedule[i].Seconds)
+                {
+                    return i;
+                }
+
+                t -= _schedule[i].Seconds;
+            }
+
+            return _schedule.Count - 1;
+        }
+    }
+
+    /// <summary>今の区切り。</summary>
+    public BagRound Round => _schedule[RoundIndex];
+
+    /// <summary>始めからの時間 [s]。</summary>
+    public float Clock => _clock;
+
+    /// <summary>予定の全体の長さ [s]。</summary>
+    public float TotalSeconds => _schedule.Sum(r => r.Seconds);
+
+    /// <summary>区切りごとのボット（まだ打っていない区切りは null）。手数を数えるため。</summary>
+    public IReadOnlyList<BoxerBot?> Bots => _bots;
+
+    /// <summary>練習するスタイル（区切りの型を入れる前の元）。</summary>
+    public BotStyle Style => _style;
+
+    /// <summary>区切り <paramref name="index"/> で手 <paramref name="hand"/> が打つ技（その型でその手が打つ最初の技。打たない手は null）。</summary>
+    public Technique? TechniqueOf(int index, Hand hand)
+    {
+        foreach (var step in Combo.Named(_schedule[index].Combo).Steps)
+        {
+            if ((_style.Punches.Of(step).Lead ? _style.Lead : Opposite(_style.Lead)) == hand)
+            {
+                return step;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>今の区切りで手 <paramref name="hand"/> が打つ技。</summary>
+    public Technique? TechniqueOf(Hand hand) => TechniqueOf(RoundIndex, hand);
+
+    public FighterCommand Read(in FighterSense sense, float dt)
+    {
+        _clock += dt;
+        var index = RoundIndex;
+        var bot = _bots[index] ??= new BoxerBot(DrillStyle(_style, _schedule[index].Combo), unchecked(_seed + (index * 7919)));
+        return sense.Bag is { } bag ? bot.Read(AsTarget(sense, bag), dt) : bot.Read(sense, dt);
+    }
+
+    /// <summary>
+    /// 袋打ちのスタイル: コンビネーションの重みをこの型だけにし、試合の相手がいて初めて意味のある判断（守る・打ち返す・組む・投げる・回り込む・打ち終えて下がる・弱った相手を詰める・戦略の層）を切る。
+    /// 拳の技の値（<see cref="BotStyle.Punches"/>）・溜め・体を先に動かす時間・引き手・後ろ足の蹴り・構え・リズムは、その人の値のまま（練習で鍛えるのはここ）。
+    /// </summary>
+    public static BotStyle DrillStyle(BotStyle style, string combo)
+    {
+        ArgumentNullException.ThrowIfNull(style);
+        _ = Combo.Named(combo);
+        return (style with
+        {
+            Name = $"{style.Name}-bag-{combo}",
+            ComboWeights = new Dictionary<string, float> { [combo] = 1f },
+            Attacks = true,
+            DefenseRate = 0f,
+            CounterRate = 0f,
+            ClinchRate = 0f,
+            ThrowRate = 0f,
+            StopJab = 0f,
+            Circling = 0f,
+            ExitAfterCombo = 0f,
+            PivotAfterCombo = 0f,
+            FinishTempo = 0f,
+            FinishPress = 0f,
+            FinishSpend = 0f,
+            GamePlan = null,
+        }).Validated();
+    }
+
+    /// <summary>
+    /// 袋を「打つ相手」として見せる知覚: 相手の頭 = 自分のあごの高さで自分の側を向いた袋の表面（人のあごと同じく、打ち抜く先の手前の面）、相手の胸 = 自分の胸の高さで
+    /// 表面から <see cref="ChestDepth"/> だけ奥の点（人の胸の中心が胸の前の面から奥にあるのと同じ深さ。袋の軸を胸にすると、袋が人の胴より太い分だけ近くへ詰めて押し込み、丸い袋の面を滑って回り込んだ）。
+    /// 相手の拳は袋の中で袋と一緒に動くだけ（拳の動き出しが無いので守らない）。相手の体の形（打つ所の表・腕の長さ・体格）は持たない。
+    /// </summary>
+    public static FighterSense AsTarget(in FighterSense sense, BagSense bag)
+    {
+        var reach = sense.ArmReach;
+        var head = sense.SelfHead != default ? sense.SelfHead : sense.Self.Origin + new Vector3(0f, 0.3f * reach, 0f);
+        var chin = bag.SurfacePointAt(head.Y - (0.1f * reach), sense.Self.Origin);
+        var chestY = sense.Self.Origin.Y - (0.2f * reach);
+        var front = bag.SurfacePointAt(chestY, sense.Self.Origin);
+        var axis = bag.AxisPointAt(chestY);
+        var chest = front + ((axis - front) * MathF.Min(1f, ChestDepth / MathF.Max(bag.Radius, 1e-3f)));
+        var glove = new GloveSense(bag.AxisPointAt(head.Y - (0.15f * reach)), bag.Velocity);
+        return sense with
+        {
+            OpponentHead = chin,
+            OpponentChest = chest,
+            OpponentAlive = true,
+            OpponentLeft = glove,
+            OpponentRight = glove,
+            OpponentVelocity = bag.Velocity,
+            OpponentBody = default,
+            OpponentBlade = default,
+            OpponentTargets = null,
+            OpponentVision = null,
+            OpponentArmReach = 0f,
+            OpponentDowned = false,
+            OpponentBuild = null,
+            OpponentInjury = 0f,
+            OpponentWinded = 0f,
+            Grapple = null,
+        };
+    }
+
+    private static Hand Opposite(Hand hand) => hand == Hand.Left ? Hand.Right : Hand.Left;
+
+    /// <summary>人の胸の前の面から胸の中心までの深さ [m]（胴の奥行き約 24 cm の半分）。袋を相手として見せるとき、胸の点を袋の表面からこれだけ奥に置く。</summary>
+    public const float ChestDepth = 0.12f;
+}
+
+/// <summary>
+/// 練習のトレーナー（袋の後ろで見守る）: 動かず、練習生の方を向き、構えを下げて立つ指令だけを出す（体はバネで追う。姿勢は書かない）。
+/// </summary>
+public sealed class CoachControl : IFighterControl
+{
+    /// <summary>構えを下げる量 [腕の長さ]（試合の休みの構えと同じくらい: <see cref="MatchRules.RestGuardDrop"/> の既定の向き）。</summary>
+    private static readonly Vector3 Lowered = new(0f, -0.25f, -0.15f);
+
+    public FighterCommand Read(in FighterSense sense, float dt)
+    {
+        var reach = sense.ArmReach;
+        return new FighterCommand(Vector3.Zero, sense.OpponentChest - sense.Self.Origin,
+            new HandCommand(AiControl.Guard(Hand.Left, reach) + (Lowered * reach), false),
+            new HandCommand(AiControl.Guard(Hand.Right, reach) + (Lowered * reach), false));
+    }
+}
