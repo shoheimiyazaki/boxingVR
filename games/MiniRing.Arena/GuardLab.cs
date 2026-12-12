@@ -102,6 +102,21 @@ internal static class GuardLab
     ];
 
     /// <summary>
+    /// 4 周目（間合いを切る退き。<c>--compare cycle4</c>）。土台は ThreatSpeed 1.5（3 周目で採った教科書の値）。0 土台、Margin（外れ方の余裕）と Follow（相手の体の動きに肩がついてくる）の掃引。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle4 { get; } =
+    [
+        new("土台 TS1.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f }, CounterAttack: true),
+        new("Margin 0.25", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Margin = 0.25f }, CounterAttack: true),
+        new("Margin 0.7", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Margin = 0.7f }, CounterAttack: true),
+        new("Margin 0.95", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Margin = 0.95f }, CounterAttack: true),
+        new("Follow 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 0.5f }, CounterAttack: true),
+        new("Follow 1", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 1f }, CounterAttack: true),
+        new("Follow 1 Margin 0.7", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 1f, Margin = 0.7f }, CounterAttack: true),
+        new("Follow 1 Horizon 0.6", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 1f, Horizon = 0.6f }, CounterAttack: true),
+    ];
+
+    /// <summary>
     /// 型の技を名前で選べる打ち手。方向の分類は報告の見出しだけに使い、守りの判断には渡さない。
     /// 型に技が増えたら、この列挙へ自動的に入り、--techniques でその名前を指定できる。
     /// </summary>

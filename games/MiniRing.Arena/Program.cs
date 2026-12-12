@@ -1882,7 +1882,7 @@ static int GuardLabCommand(Options o)
     }
 
     // --compare cycle2: 2 周目の比較表（GuardLab.Cycle2。--variants はその番号）。
-    var pool = o.Get("compare") == "cycle3" ? GuardLab.Cycle3 : o.Get("compare") == "cycle2" ? GuardLab.Cycle2 : GuardLab.Shielded ? GuardLab.ShieldVariants : GuardLab.Variants;
+    var pool = o.Get("compare") == "cycle4" ? GuardLab.Cycle4 : o.Get("compare") == "cycle3" ? GuardLab.Cycle3 : o.Get("compare") == "cycle2" ? GuardLab.Cycle2 : GuardLab.Shielded ? GuardLab.ShieldVariants : GuardLab.Variants;
     var variants = o.Get("variants") is { } picked
         ? [.. picked.Split(',').Select(s => pool[int.Parse(s, System.Globalization.CultureInfo.InvariantCulture)])]
         : o.Get("compare") == "yes" ? GuardLab.Comparison : pool;
