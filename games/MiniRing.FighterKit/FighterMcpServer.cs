@@ -239,7 +239,7 @@ internal static class FighterMcpTools
     [McpServerTool(Name = "spar"), Description("窓なしで試合し結果を返す / Run a headless spar and return the result. dummy: still, guard, evade.")]
     public static CallToolResult Spar(string red, string blue, double seconds = 30, int seed = 1, string? dummy = null, string? root = null) => Data("spar", () =>
     {
-        if (!double.IsFinite(seconds) || seconds <= 0 || seconds > 300)
+        if (!double.IsFinite(seconds) || seconds <= 0 || (float)seconds == 0f || seconds > 300)
         {
             throw KitException.Usage("seconds は 0 より大きく 300 以下です。", "seconds must be greater than 0 and at most 300.");
         }

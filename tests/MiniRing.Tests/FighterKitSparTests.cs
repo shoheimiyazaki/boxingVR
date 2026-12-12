@@ -36,6 +36,7 @@ public sealed class FighterKitSparTests
         var id = CharacterRoster.All[0].Id;
         Assert.IsFalse((bool)Run(id, id, "unknown")["ok"]!);
         Assert.IsFalse((bool)Run(id, id, seconds: double.NaN)["ok"]!);
+        Assert.IsFalse((bool)Run(id, id, seconds: double.Epsilon)["ok"]!);
         Assert.IsFalse((bool)Run(id, "missing-fighter")["ok"]!);
     }
 
