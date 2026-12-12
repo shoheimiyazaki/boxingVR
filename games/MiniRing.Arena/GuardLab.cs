@@ -20,7 +20,7 @@ internal static class GuardLab
     internal sealed record Attack(string Name, bool Holdout, WeaponKind? Weapon, bool TwoHanded, Func<int, IFighterControl> Create, string Direction = "未分類", string? Technique = null);
 
     /// <summary>1 本の結果。</summary>
-    internal sealed record Trial(Attack Attack, int Seed, int Cells, int Severed, bool Killed, float Concussion, int ClashSteps, int Blocks, int Evasions, int SelfCells = 0, int BladeLost = 0, int TheirLost = 0, int BladeCarved = 0, int BladeSnaps = 0, int ShieldClashSteps = 0, int ShieldLost = 0, int Hits = 0, int HeadCells = 0, int TorsoCells = 0, int ArmCells = 0, int ClashEpisodes = 0, int CounterHits = 0, int TheirCarved = 0, int TheirSnaps = 0, int Attempted = 0, int Intercepted = 0)
+    internal sealed record Trial(Attack Attack, int Seed, int Cells, int Severed, bool Killed, float Concussion, int ClashSteps, int Blocks, int Evasions, int SelfCells = 0, int BladeLost = 0, int TheirLost = 0, int BladeCarved = 0, int BladeSnaps = 0, int ShieldClashSteps = 0, int ShieldLost = 0, int Hits = 0, int HeadCells = 0, int TorsoCells = 0, int ArmCells = 0, int ClashEpisodes = 0, int CounterHits = 0, int TheirCarved = 0, int TheirSnaps = 0, int Attempted = 0, int Intercepted = 0, float CounterStart = -1f, float CounterHit = -1f)
     {
         /// <summary>失ったものの重さ: ボクセル / 60 + 切り落とし × 2 + 死 × 3 + 脳しんとう（<see cref="StrikeResult.Effect"/> と同じ物差し）。</summary>
         public float Harm => (Cells / 60f) + (2f * Severed) + (Killed ? 3f : 0f) + Concussion;
@@ -125,6 +125,10 @@ internal static class GuardLab
         new("剣先 -0.2", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.2f)),
         new("沈め 0.08 のみ 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
         new("上げ 0.1 + 剣先 +0.3 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.1f, Tilt: 0.3f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 + 沈め 0.05 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.05f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 + 沈め 0.08 近くだけ(0.8〜1.6 m)", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.08f, Near: 0.8f, Far: 1.6f)),
+        new("剣先 -0.4 + 沈め 0.08 遠くから(1.6〜3.0 m)", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.08f, Near: 1.6f, Far: 3.0f)),
+        new("剣先 -0.25 + 沈め 0.08 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.25f, Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
     ];
 
     /// <summary>
@@ -260,6 +264,7 @@ internal static class GuardLab
         var bladeSnaps = 0;
         int hits = 0, episodes = 0, counterHits = 0, theirCarved = 0, theirSnaps = 0;
         var wasClashing = false;
+        float counterStart = -1f, counterHit = -1f; // 返しの技を出し始めた時刻と、そのあとの最初の当たり [s]（無ければ -1）
         int step = 0, firstClash = -1, firstHit = -1;
         var parts = victim.Parts.Select(p => p.Body).ToHashSet();
         for (var t = 0f; t < seconds; t += Dt)
@@ -285,7 +290,10 @@ internal static class GuardLab
             firstHit = stepHits > 0 && firstHit < 0 ? step : firstHit;
             hits += stepHits;
             step++;
-            counterHits += defender.Countering ? game.WeaponHits.Count(h => h.Attacker == game.Cpu) : 0;
+            var counterNow = game.WeaponHits.Count(h => h.Attacker == game.Cpu);
+            counterHits += defender.Countering ? counterNow : 0;
+            counterStart = counterStart < 0f && defender.Countering ? t : counterStart;
+            counterHit = counterHit < 0f && counterStart >= 0f && counterNow > 0 ? t : counterHit;
             if (theirWeapon is not null)
             {
                 theirCarved += game.RecentCuts.Sum(c => c.RemovedFor(theirWeapon.Body).Count);
@@ -308,7 +316,7 @@ internal static class GuardLab
         int Lost(BodyPartKind kind) => partStart.GetValueOrDefault(kind) - victim.Parts.Where(p => p.Kind == kind).Sum(p => p.Body.Grid.FilledCount);
         return new Trial(attack, seed, lost, victim.Fragments.Count, game.Cpu.IsDead, game.Cpu.Concussion, clashes, defender.Blocks, defender.Evasions, selfCells, bladeStart - katana.Body.Grid.FilledCount, theirStart - (theirWeapon?.Body.Grid.FilledCount ?? 0), bladeCarved, bladeSnaps,
             shieldClashes, shield is null ? 0 : shieldStart - shield.Body.Grid.FilledCount, hits, Lost(BodyPartKind.Head),
-            Lost(BodyPartKind.Chest) + Lost(BodyPartKind.Pelvis), Lost(BodyPartKind.UpperArm) + Lost(BodyPartKind.Forearm), episodes, counterHits, theirCarved, theirSnaps, attempted, intercepted);
+            Lost(BodyPartKind.Chest) + Lost(BodyPartKind.Pelvis), Lost(BodyPartKind.UpperArm) + Lost(BodyPartKind.Forearm), episodes, counterHits, theirCarved, theirSnaps, attempted, intercepted, counterStart, counterHit);
     }
 
     /// <summary>守り方ごとに全ての打ち手を回し、Markdown の表を返す。<paramref name="pick"/> は選んだ守り方の名前（練習の組で失ったものがいちばん少ない）。</summary>
@@ -362,6 +370,19 @@ internal static class GuardLab
             {
                 text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {name} | {trials.Count(t => t.ShieldClashSteps > 0)}/{trials.Count} | {trials.Average(t => t.ShieldLost):0} | {trials.Count(t => t.ClashSteps > 0)}/{trials.Count} |"));
             }
+        }
+
+        text.AppendLine();
+        text.AppendLine("返しの出だし（受け手が返しの技を出した本数 / 出してから最初に相手へ当たるまでの平均 [s] と当てた本数。構えが次の動き出しを遅らせていないかを見る）。");
+        text.AppendLine();
+        text.AppendLine("| 守り方 | 返しを出した本 | 当てた本 | 出してから当たるまで [s] | 出すまでの平均時刻 [s] |");
+        text.AppendLine("|---|---:|---:|---:|---:|");
+        foreach (var (name, trials) in byVariant)
+        {
+            var started = trials.Where(t => t.CounterStart >= 0f).ToList();
+            var landed = started.Where(t => t.CounterHit >= 0f).ToList();
+            text.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {name} | {started.Count}/{trials.Count} | {landed.Count} | {(landed.Count == 0 ? "-" : landed.Average(t => t.CounterHit - t.CounterStart).ToString("0.00", CultureInfo.InvariantCulture))} | {(started.Count == 0 ? "-" : started.Average(t => t.CounterStart).ToString("0.00", CultureInfo.InvariantCulture))} |"));
         }
 
         text.AppendLine();
