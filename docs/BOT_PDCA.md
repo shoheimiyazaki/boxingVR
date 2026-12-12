@@ -1909,3 +1909,7 @@ CLAUDE.md §1.8 の「教科書」のうち、剣士（刀・ロングソード�
 ## 武器の守りの 3 周目（2026-12-12、LogicVersion 92）
 
 仮説 → 結果 → 採否は [WEAPON_DEFENSE.md §13](WEAPON_DEFENSE.md)。要点: 頭の横ずれ・当たる強さの決め手は効かず、脅威と見る速さ `ThreatSpeed` を 3.575 → 1.5 にすると守りが良くなり（guardlab の打たれた本数・weaponexcitement とも）、採った。
+
+## 武器の守り 4 周目: 間合いを切る退き（2026-12-12、LogicVersion 95 ⚠ 並行）
+
+仮説 → 結果 → 採否の表は [WEAPON_DEFENSE.md §14](WEAPON_DEFENSE.md)。要点: 退きの余裕 `Margin` 0.45 → 0.7 を採った（ロングソードの確かめで打たれた本数 28・30・30 → 16・15・18/64。weaponexcitement で面白さは下がらず）。`Follow`（相手の体の速度で肩を追う読み）・Margin 0.25・0.95・読む時間 0.6 は採らない。受けた直後の体勢は体の物理に触るので未着手。生の記録は `docs/arena/weapon_defense4_*.md`。
