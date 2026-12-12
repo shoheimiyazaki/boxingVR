@@ -64,6 +64,17 @@ StudioReply Handle(StudioRequest request)
             if (!FighterPackage.IsValidHash(request.Text)) { return new StudioReply(false, Error: "hash は sha256:… の形です / invalid hash"); }
             studio.SetGhost(request.Text);
             return Status("ゴースト: " + request.Text);
+        case "ct":
+        {
+            // text: off | axial | coronal | sagittal、camera に断面の番号（0〜119）を文字で
+            var text = request.Text ?? "";
+            if (text is "" or "off") { studio.SetCt(false, null, null); return Status("CT を消しました"); }
+            CtAxis? axisPick = text switch { "axial" => CtAxis.Axial, "coronal" => CtAxis.Coronal, "sagittal" => CtAxis.Sagittal, _ => null };
+            if (axisPick is null) { return new StudioReply(false, Error: "ct は off / axial / coronal / sagittal です"); }
+            int? slice = int.TryParse(request.Camera, out var parsed) ? parsed : null;
+            studio.SetCt(true, axisPick, slice);
+            return Status($"CT {text} {slice?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}");
+        }
         case "feedback":
             return new StudioReply(true, "feedback", Pins: JsonSerializer.Serialize(studio.Pins.Drain()));
         case "ask":

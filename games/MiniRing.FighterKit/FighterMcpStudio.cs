@@ -155,6 +155,13 @@ internal static class FighterMcpStudioTools
         return Reply(reply, why);
     }
 
+    [McpServerTool(Name = "ct"), Description("窓に CT の断面（骨・臓器・血管・損傷）を出す: axis = axial|coronal|sagittal、slice = 0〜119（頭側が小さい）。axis を off で消す / Show a CT section in the window (axis axial|coronal|sagittal, slice 0-119); axis 'off' hides it.")]
+    public static CallToolResult Ct(string axis = "axial", int? slice = null)
+    {
+        var reply = StudioClient.Send(t => new StudioRequest(t, "ct", Text: axis, Camera: slice?.ToString(System.Globalization.CultureInfo.InvariantCulture)), TimeSpan.FromSeconds(5), out var why);
+        return Reply(reply, why);
+    }
+
     [McpServerTool(Name = "get_feedback"), Description("ユーザーが窓で P キー（か中ボタン）で指した点（部位・位置・速さ・時刻）を返して空にする。言葉はチャットで受ける / Pins the user placed in the studio window with the P key or middle click (part, position, speed, time); drains the queue.")]
     public static CallToolResult GetFeedback()
     {

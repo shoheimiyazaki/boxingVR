@@ -17,7 +17,7 @@ internal static class CtView
         var x = Left(screen); var h = Height(screen); var width = PanelWidth(screen);
         if (width < 30f) { return []; }
         var result = new List<UiShapeDraw> { new(new Vector2(x + width / 2, Top + h / 2), new Vector2(width, h), new Vector4(.025f, .035f, .06f, .96f)) };
-        var (min, max) = section.Bounds(axis);
+        var (min, max) = section.ViewBounds(axis, index);
         var size = max - min;
         var scale = MathF.Max(0f, MathF.Min((width - 30f) / MathF.Max(size.X, .01f), (h - 30f) / MathF.Max(size.Y, .01f)));
         foreach (var cell in section.Slice(axis, index))

@@ -93,6 +93,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     public bool CtVisible => _ctVisible;
     public void ToggleCt() => _ctVisible = !_ctVisible;
+
+    /// <summary>CT の断面を指定して出す・消す（MCP の <c>ct</c>）。<paramref name="index"/> は 0〜<see cref="CtSection.SliceCount"/>-1（null なら今のまま）。</summary>
+    public void SetCt(bool visible, CtAxis? axis, int? index)
+    {
+        _ctVisible = visible;
+        if (axis is { } a) { _ctAxis = a; }
+        if (index is { } i) { _ctIndex = Math.Clamp(i, 0, CtSection.SliceCount - 1); }
+    }
     public void NextCtAxis() => _ctAxis = (CtAxis)(((int)_ctAxis + 1) % 3);
     public void MoveCt(int delta) => _ctIndex = Math.Clamp(_ctIndex + delta, 0, CtSection.SliceCount - 1);
     public void DragCt(Vector2 position, Vector2 screen)
