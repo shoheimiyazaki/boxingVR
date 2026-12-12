@@ -148,7 +148,7 @@ internal static class FighterMcpStudioTools
             : Json(new { ok = true, answered = true, choice = reply.Choice, choiceIndex = reply.ChoiceIndex });
     }
 
-    [McpServerTool(Name = "get_feedback"), Description("ユーザーが窓で P キーで指した点（部位・位置・速さ・時刻）を返して空にする。言葉はチャットで受ける / Pins the user placed in the studio window with the P key (part, position, speed, time); drains the queue.")]
+    [McpServerTool(Name = "get_feedback"), Description("ユーザーが窓で P キー（か中ボタン）で指した点（部位・位置・速さ・時刻）を返して空にする。言葉はチャットで受ける / Pins the user placed in the studio window with the P key or middle click (part, position, speed, time); drains the queue.")]
     public static CallToolResult GetFeedback()
     {
         var reply = StudioClient.Send(t => new StudioRequest(t, "feedback"), TimeSpan.FromSeconds(3), out var why);

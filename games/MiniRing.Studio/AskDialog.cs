@@ -6,7 +6,7 @@ namespace MiniRing.Studio;
 
 /// <summary>
 /// エージェントからの質問（MCP の <c>ask_user</c>）を窓に出す 1 枚のカード: 質問と、選択肢のボタン（最大 <see cref="MaxOptions"/> 個、番号キー 1〜4 かクリックで答える）。
-/// 答え（または時間切れ）は <see cref="Wait"/> を待つ側（つなぎの仕事）へ返る。描画と当たりの判定は同じ配置（<see cref="Layout"/>）から出す。描画だけ（試合の計算には入らない）。
+/// 画面の下寄りに置く（質問の対象の体を隠さない）。答え（または時間切れ）は <see cref="Wait"/> を待つ側（つなぎの仕事）へ返る。描画と当たりの判定は同じ配置（<see cref="Layout"/>）から出す。描画だけ（試合の計算には入らない）。
 /// </summary>
 public sealed class AskDialog
 {
@@ -40,11 +40,12 @@ public sealed class AskDialog
     public int? Wait(TimeSpan timeout)
         => _answer.Task.Wait(timeout) ? _answer.Task.Result : null;
 
-    /// <summary>カードとボタンの矩形（画面の真ん中）。</summary>
+    /// <summary>カードとボタンの矩形（画面の下寄り）。</summary>
     public (Vector2 Center, Vector2 Size, IReadOnlyList<(Vector2 Center, Vector2 Size)> Buttons) Layout(Vector2 screen)
     {
         var height = 96f + (Options.Count * (ButtonHeight + ButtonGap)) + 30f;
-        var center = new Vector2(screen.X / 2f, screen.Y / 2f);
+        // 画面の下寄り: 質問の対象の体（真ん中）を隠さない
+        var center = new Vector2(screen.X / 2f, screen.Y - (height / 2f) - 36f);
         var top = center.Y - (height / 2f);
         var buttons = new List<(Vector2, Vector2)>();
         for (var i = 0; i < Options.Count; i++)
@@ -71,8 +72,6 @@ public sealed class AskDialog
         var (center, size, buttons) = Layout(screen);
         var shapes = new List<UiShapeDraw>
         {
-            // 画面全体を少し暗くして、カードを浮かせる
-            new(new Vector2(screen.X / 2f, screen.Y / 2f), screen, new Vector4(0f, 0f, 0.02f, 0.45f)),
             new(center, size, new Vector4(0.045f, 0.055f, 0.09f, 0.96f), new Vector4(16f), new Vector4(0.93f, 0.74f, 0.25f, 0.7f), 1.5f, 8f),
             UiShapeDraw.Rounded(new Vector2(center.X, center.Y - (size.Y / 2f) + 3f), new Vector2(size.X - 32f, 3f), 1.5f, new Vector4(0.93f, 0.74f, 0.25f, 1f)),
         };

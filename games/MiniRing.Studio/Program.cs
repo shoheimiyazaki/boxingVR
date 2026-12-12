@@ -120,7 +120,7 @@ try
     {
         Watch();
         studio.SetMouse(input.MousePosition);
-        if (input.WasKeyPressed(Key.P) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
+        if ((input.WasKeyPressed(Key.P) || input.WasMouseButtonPressed(MouseButton.Middle)) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)
         {
             var keys = new[] { Key.Number1, Key.Number2, Key.Number3, Key.Number4 };

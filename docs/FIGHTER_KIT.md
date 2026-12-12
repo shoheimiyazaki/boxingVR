@@ -371,4 +371,4 @@ CT の試作は T キーでカードとは独立に表示する。Tab で横断�
 ### 窓で聞く・指す（S6、MCP）
 
 - `ask_user(question, options[1〜4], timeoutSeconds=120)`: 窓の真ん中に質問のカード（暗い紺と金、FighterCard と同じ雰囲気）を出し、クリックか番号キー 1〜4 で答える。答え `{answered, choice, choiceIndex}`、時間切れ `{timedOut}`、窓が無い・使わない設定なら `{unavailable, reason}`（エージェントはチャットで聞く）。待つ間もほかの要求（narrate など）は受ける。文字入力欄は作っていない（エンジンに文字入力の口が無い。自由な答えはチャットで受ける）。
-- `get_feedback()`: ユーザーが窓で **P キー**を押した位置の部位（光線に最も近い部位の中心、`FeedbackPins.PickRadiusMeters` 内だけ）が「ピン」として溜まる。`{n, t, fighter, scene, part, position, speed, distanceFromRay}` を返して空にする。言葉はチャットで受け、エージェントはピンで「どこを指したか」を知る。画像は `capture`、時刻の記録・目標の手や関節の値・J は S3 の記録ができてから足す。
+- `get_feedback()`: ユーザーが窓で **P キーか中ボタン**を押した位置の部位（光線に最も近い部位の中心、`FeedbackPins.PickRadiusMeters` 内だけ）が「ピン」として溜まる。`{n, t, fighter, scene, part, position, speed, distanceFromRay}` を返して空にする。言葉はチャットで受け、エージェントはピンで「どこを指したか」を知る。画像は `capture`、時刻の記録・目標の手や関節の値・J は S3 の記録ができてから足す。
