@@ -417,7 +417,7 @@ public sealed partial class BoxingGame
 
                 // 拳の位置は半セルの刻み（滑らせている間に、細かいずれのたびに当たりの箱を作り直さない）。
                 var step = 0.5f * HandSkeleton.Cell;
-                var center = GripHand.CenterLocal(MathF.Round(wrists[index] / step) * step);
+                var center = GripHand.CenterLocal(MathF.Round(wrists[index] / step) * step) + Weapon.HandleAxisOf(weapon.Kind);
                 if (!gripHand.Occupied)
                 {
                     var ledger = _handLedgers.GetValueOrDefault((fighter, hand)) ?? new BareHandState();
@@ -808,14 +808,16 @@ public sealed partial class BoxingGame
         // 手が柄（握れる区間）のどこかの近くにあるか。
         var s = _world.GetState(weapon.Body.BodyId);
         var axis = Vector3.Transform(Vector3.UnitX, s.Orientation);
-        var along = Math.Clamp(Vector3.Dot(fist - s.Position, axis), low, high);
-        if (Vector3.Distance(fist, s.Position + (axis * along)) > reach)
+        var offAxis = Weapon.HandleAxisOf(kind); // 柄の芯の Y・Z（椅子の柱だけが軸からずれている）
+        var origin = s.Position + Vector3.Transform(offAxis, s.Orientation);
+        var along = Math.Clamp(Vector3.Dot(fist - origin, axis), low, high);
+        if (Vector3.Distance(fist, origin + (axis * along)) > reach)
         {
             return;
         }
 
         RetireWorn(self, hand);
-        self.Support(hand, main, new Vector3(x, 0f, 0f));
+        self.Support(hand, main, offAxis + new Vector3(x, 0f, 0f));
     }
 
     /// <summary>
@@ -870,9 +872,62 @@ public sealed partial class BoxingGame
         }
     }
 
+    /// <summary>
+    /// <paramref name="self"/> の手に取れる物の見え方（<see cref="Grab.PropSense"/>）: 自分が握っている手に持つ物、無ければ胸からいちばん近い誰も握っていない物。
+    /// はめる物・折れた破片は数えない。物が無ければ null。
+    /// </summary>
+    private Grab.PropSense? PropSenseOf(Fighter self)
+    {
+        if (_weapons.Count == 0)
+        {
+            return null;
+        }
+
+        Weapon? best = null;
+        var bestDistance = float.PositiveInfinity;
+        var held = false;
+        foreach (var weapon in _weapons)
+        {
+            if (Weapon.IsWorn(weapon.Kind) || weapon.IsPiece)
+            {
+                continue;
+            }
+
+            var owner = OwnerOf(weapon);
+            if (owner == self && HolderOf(weapon) == self)
+            {
+                best = weapon;
+                held = true;
+                break;
+            }
+
+            if (owner is not null)
+            {
+                continue;
+            }
+
+            var s = _world.GetState(weapon.Body.BodyId);
+            var distance = Vector3.Distance(self.ChestPosition, s.Position + Vector3.Transform(Weapon.GripOf(weapon.Kind), s.Orientation));
+            if (distance < bestDistance)
+            {
+                best = weapon;
+                bestDistance = distance;
+            }
+        }
+
+        if (best is null)
+        {
+            return null;
+        }
+
+        var state = _world.GetState(best.Body.BodyId);
+        return new Grab.PropSense(best.Kind, state.Position + Vector3.Transform(Weapon.GripOf(best.Kind), state.Orientation), state.Position, state.LinearVelocity,
+            GraspPoint(best, self.GloveCenter(Hand.Left)).Distance - _tuning.WeaponGraspReach, GraspPoint(best, self.GloveCenter(Hand.Right)).Distance - _tuning.WeaponGraspReach, held);
+    }
+
     private FighterSense RawArmedSense(Fighter self, Fighter opponent)
     {
-        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense() };
+        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Prop = PropSenseOf(self) };
         if (_wielders.Count == 0)
         {
             return sense;

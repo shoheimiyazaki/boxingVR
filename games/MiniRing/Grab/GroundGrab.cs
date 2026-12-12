@@ -52,6 +52,26 @@ public sealed record GrabTuning
     /// <summary>掴んだまま歩く速さの割合（0..1、歩く指令の大きさ）。</summary>
     public float CarrySpeed { get; init; } = 0.6f;
 
+    /// <summary>近づくとき、手が届く距離（<see cref="ApproachReach"/>）のこれだけ手前（腕の長さ倍）から腰を落とし始める。深くかがんだまま歩くと足が運べず、床の物へ近づけなかった。</summary>
+    public float CrouchLead { get; init; } = 1f;
+
+    /// <summary>
+    /// 拾った物を振る型の伸び縮みの比の幅（<see cref="NearestWeapon.ScaleOf"/>）。物の長さ ÷ 選んだ武器の長さをこの幅に止める: 両手の通り道が
+    /// 腕の届く所（構えから半分〜1.5 倍の弧）に収まる幅。
+    /// </summary>
+    public (float Min, float Max) FormScaleRange { get; init; } = (0.5f, 1.5f);
+
+    /// <summary>
+    /// 投げるとき、借りた型の的を通る時刻のこの割合より前には放さない（<see cref="PropTechnique.ReleaseAt"/>。振りかぶりの途中の速さで放さない）。
+    /// </summary>
+    public float ThrowEarliest { get; init; } = 0.5f;
+
+    /// <summary>
+    /// 投げるとき、手の中の物の速さが振りの中の最大のこの割合まで落ちたら放す（<see cref="PropHandling.Throw"/>）。いちばん速い瞬間の直後で、
+    /// 手首が返って物が前へ向かう速さのまま飛ぶ（入力の側の判断の値。飛び方は物理から出る）。
+    /// </summary>
+    public float ReleaseDrop { get; init; } = 0.9f;
+
     public static GrabTuning Default { get; } = new();
 }
 
@@ -83,7 +103,14 @@ public sealed class GroundGrab(GrabTuning? tuning = null)
     /// （握りは立ち上がりの 1 回だけ掴みにいくので、掴めなかった手は開いてから握り直す）。<paramref name="hands"/> が
     /// <see cref="GrabHands.One"/> なら右手だけ（左は構え）。掴めた手は握り続ける（<see cref="Hold"/> へ移る合図）。
     /// </summary>
-    public FighterCommand Reach(in FighterSense sense, Vector3 target, GrabTouch touch, float dt, GrabHands hands = GrabHands.Both)
+    public FighterCommand Reach(in FighterSense sense, Vector3 target, GrabTouch touch, float dt, GrabHands hands = GrabHands.Both) =>
+        Reach(sense, target, touch, dt, hands, _tuning.TouchGap);
+
+    /// <summary>
+    /// <see cref="Reach(in FighterSense, Vector3, GrabTouch, float, GrabHands)"/> の、握り始める隙間 <paramref name="touchGap"/> [m] を選べる版
+    /// （物を拾うときは、隙間が「握れる距離を超えた分」なので 0: <see cref="PropHandling"/>）。
+    /// </summary>
+    public FighterCommand Reach(in FighterSense sense, Vector3 target, GrabTouch touch, float dt, GrabHands hands, float touchGap)
     {
         var reach = sense.ArmReach;
         var self = sense.Self;
@@ -93,13 +120,15 @@ public sealed class GroundGrab(GrabTuning? tuning = null)
         var face = horizontal > 1e-4f ? flat / horizontal : self.Forward;
         // 手が届く水平の距離まで詰める（近すぎても下がらない: 足元の物は腰から折って取る）。掴む手が触れていれば
         // （体が邪魔で肩をそれ以上寄せられないときも）止まる。
-        var touching = touch.Touching(Hand.Right, _tuning.TouchGap) && (hands == GrabHands.One || touch.Touching(Hand.Left, _tuning.TouchGap));
+        var touching = touch.Touching(Hand.Right, touchGap) && (hands == GrabHands.One || touch.Touching(Hand.Left, touchGap));
         var move = horizontal > _tuning.ApproachReach * reach && !touching ? face : Vector3.Zero;
-        var crouch = Crouch(self.Origin, target, reach);
-        Advance(Hand.Right, touch.HoldingRight, touch.GapRight, dt);
+        // 遠い間は立って歩き、届く距離の手前 CrouchLead から腰を落とし始める（深くかがんだままでは足が運べない）。
+        var near = Math.Clamp(((_tuning.ApproachReach + _tuning.CrouchLead) * reach - horizontal) / (_tuning.CrouchLead * reach), 0f, 1f);
+        var crouch = Crouch(self.Origin, target, reach) * near;
+        Advance(Hand.Right, touch.HoldingRight, touch.GapRight, touchGap, dt);
         if (hands == GrabHands.Both)
         {
-            Advance(Hand.Left, touch.HoldingLeft, touch.GapLeft, dt);
+            Advance(Hand.Left, touch.HoldingLeft, touch.GapLeft, touchGap, dt);
         }
 
         var side = self.Right * (0.5f * _tuning.HandSpread * reach);
@@ -110,7 +139,7 @@ public sealed class GroundGrab(GrabTuning? tuning = null)
         return new FighterCommand(move * _tuning.CarrySpeed, face, left, right, HeadOffset: new Vector3(0f, -crouch, 0.17f * crouch));
     }
 
-    private void Advance(Hand hand, bool holding, float gap, float dt)
+    private void Advance(Hand hand, bool holding, float gap, float touchGap, float dt)
     {
         var i = (int)hand;
         if (holding)
@@ -127,7 +156,7 @@ public sealed class GroundGrab(GrabTuning? tuning = null)
         {
             _retry[i] -= dt;
         }
-        else if (gap <= _tuning.TouchGap)
+        else if (gap <= touchGap)
         {
             _gripped[i] = true;
         }

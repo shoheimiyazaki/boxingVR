@@ -17,7 +17,8 @@ namespace MiniRing.Venues;
 /// <param name="Id">会場の名前（小文字の英数字とハイフン、1〜32 文字）。ファイルの名前と同じ。</param>
 /// <param name="Name">画面・記録に出す名前。</param>
 /// <param name="Pieces">静的な箱の部品（当たりと見た目）。置く順は当たりを足す順（試合の再現がこの順に依る）。</param>
-public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces)
+/// <param name="Props">床に置く拾える物（<see cref="VenueProp"/>、docs/GRAB.md）。無ければ置かない。置く順は物を足す順。</param>
+public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, IReadOnlyList<VenueProp>? Props = null)
 {
     /// <summary>既定の会場（部品の無い今までの部屋とリング）の名前。</summary>
     public const string DefaultId = "living-room";
@@ -75,12 +76,15 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             (piece ?? throw new ArgumentException($"会場 {Id} に空の部品があります。", nameof(Pieces))).Validate(Id);
         }
 
+        VenueProp.ValidateAll(Id, Props);
+
         return this;
     }
 
     /// <summary>部品の並びまで値で比べる（記録の往復・同じ会場かの判定）。</summary>
     public bool Equals(Venue? other) =>
-        other is not null && Id == other.Id && Name == other.Name && Pieces.SequenceEqual(other.Pieces);
+        other is not null && Id == other.Id && Name == other.Name && Pieces.SequenceEqual(other.Pieces)
+        && (Props ?? []).SequenceEqual(other.Props ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }

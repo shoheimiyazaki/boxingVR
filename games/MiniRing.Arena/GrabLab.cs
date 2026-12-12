@@ -34,11 +34,48 @@ internal static class GrabLab
                 }
 
                 return 0;
+            case "props":
+                foreach (var name in (o.Get("props") ?? "pipe,chair,bottle,plank").Split(','))
+                {
+                    var kind = new MiniRing.Venues.VenueProp(name, [0f, 0f, 0f]).WeaponKind;
+                    var title = $"床の物を拾う・振る・投げる  {name}";
+                    var r = PropDrill.Run(kind, seed,
+                        afterStep: recorder is null ? null : (game, phase, t, label) => recorder.Frame(game, t, title, PropPhaseLabel(phase), label),
+                        log: Console.WriteLine);
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"{name} seed {seed}: held {r.Held} after {r.SecondsToHold:0.00} s  {r.Heavy.Name}  tip {r.SwingTipSpeed:0.00} m/s  throw {r.Rethrown} release {r.ReleaseSpeed:0.00} m/s (hand {r.ReleaseHandSpeed:0.00}) flew {r.ThrowDistance:0.00} m  mass {r.Mass:0.00} kg"));
+                }
+
+                return 0;
+            case "shapes":
+                // 物と武器の見える形の量と、物ごとにいちばん近い武器（NearestWeapon）。
+                foreach (var kind in Enum.GetValues<MiniRing.Weapons.WeaponKind>().Where(k => MiniRing.Weapons.Weapon.IsProp(k) || NearestWeapon.Candidates.Contains(k)))
+                {
+                    var f = NearestWeapon.FeaturesOf(kind);
+                    var near = MiniRing.Weapons.Weapon.IsProp(kind) ? NearestWeapon.Of(kind) : default;
+                    var line = FormattableString.Invariant(
+                        $"{kind,-11} length {f.Length:0.000} m  mass {f.Mass:0.000} kg  balance {f.Balance:0.000} m  width {f.Width * 1000:0.0} mm  edge {f.Edge * 1000:0.0} mm");
+                    var pick = MiniRing.Weapons.Weapon.IsProp(kind)
+                        ? FormattableString.Invariant($"  → {near.Weapon} (distance {near.Distance:0.00}, scale {NearestWeapon.ScaleOf(kind, near.Weapon):0.00})")
+                        : "";
+                    var pieces = MiniRing.Weapons.Weapon.Build(kind).ConnectedComponents().Count;
+                    Console.WriteLine(line + FormattableString.Invariant($"  pieces {pieces}") + pick);
+                }
+
+                return 0;
             default:
-                Console.Error.WriteLine($"--scene は ground です（'{scene}'）。");
+                Console.Error.WriteLine($"--scene は ground・shapes です（'{scene}'）。");
                 return 2;
         }
     }
+
+    private static string PropPhaseLabel(PropDrill.Phase phase) => phase switch
+    {
+        PropDrill.Phase.Settle => "構え",
+        PropDrill.Phase.PickUp => "拾う",
+        PropDrill.Phase.Swing => "振る",
+        _ => "投げる",
+    };
 
     private static string PhaseLabel(GroundGrabDrill.Phase phase) => phase switch
     {

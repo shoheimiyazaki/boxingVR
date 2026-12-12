@@ -63,6 +63,9 @@ public static class BoxerAnatomy
     public const byte BlueGloveThumb = 28;
     public const byte GloveTrim = 29;
 
+    /// <summary>ガラス（拾える物の瓶: docs/GRAB.md）。物性は <see cref="MaterialTable.Glass"/>。</summary>
+    public const byte Glass = 30;
+
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
 
@@ -138,6 +141,7 @@ public static class BoxerAnatomy
         new VoxelMaterial("red glove thumb", VoxelTissue.Solid, MaterialTable.SkinToughness, false, Rgb(0.58f, 0.06f, 0.07f), Rgb(0.58f, 0.06f, 0.07f), Stainable: 0.6f, Mechanics: MaterialTable.GloveLeather),
         new VoxelMaterial("blue glove thumb", VoxelTissue.Solid, MaterialTable.SkinToughness, false, Rgb(0.06f, 0.16f, 0.58f), Rgb(0.06f, 0.16f, 0.58f), Stainable: 0.6f, Mechanics: MaterialTable.GloveLeather),
         new VoxelMaterial("glove trim", VoxelTissue.Solid, MaterialTable.SkinToughness, false, Rgb(0.97f, 0.97f, 0.94f), Rgb(0.97f, 0.97f, 0.94f), Stainable: 0.8f, Mechanics: MaterialTable.GloveLeather),
+        new VoxelMaterial("glass", VoxelTissue.Solid, MaterialTable.GlassToughness, false, Rgb(0.35f, 0.6f, 0.38f), Rgb(0.55f, 0.78f, 0.58f), Stainable: 0.3f, Mechanics: MaterialTable.Glass),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>
