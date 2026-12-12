@@ -79,6 +79,29 @@ public sealed record WeaponStyle
     /// </summary>
     public float? InnerMinReach { get; init; }
 
+    /// <summary>
+    /// すでに近いとき（<see cref="InnerMinReach"/>）に、今の距離に合う技として数える間合いの幅 [m]（<see cref="SwordsmanBot.CloseWindow"/>）。
+    /// 広いほど、近くても間合いの長い技を選んで下がってから出す。既定は今までの値（0.4225 m）。
+    /// <para>
+    /// 刀（katana.json）の 0.2254 m は測った量でなく比べで選んだ値: jin 同士の maailab（種 4・31・32 の 3 試合ずつ）で、0.4225（今まで）だと
+    /// 近くても剣の間合いの技が窓に入って胸の付く近さで頭上へ振りかぶり、0.2254 だと近間の技が選ばれて胸と胸 &lt; 0.85 m で剣の間合いの技を振る時間が減った
+    /// （docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 4 段）。
+    /// </para>
+    /// </summary>
+    public float CloseWindow { get; init; } = SwordsmanBot.LegacyCloseWindow;
+
+    /// <summary>
+    /// 出している技を捨てる届きの余り [m]（<see cref="SwordsmanBot.Overrun"/>: 次の打ちが物打ちで届く距離より、今の距離がこれ以上近いと、
+    /// 振りかぶりをやめて今の距離に合う技を選び直す）。null なら技を最後まで出す（今まで）。
+    /// <para>
+    /// 刀（katana.json）の 0.2817 m も比べで選んだ値（刃の根元で当たる距離を測ったものではない。DEBT「剣士のボットの蹴りと内側の技の近道」(3)）:
+    /// 同じ jin 同士の 9 試合で 0.169・0.2254・0.2817 を比べ、0.169 は近い所で柄当ての打ち合いが続き（近間の技 151 本・近さの時間 61 s）、
+    /// 0.2254 は自傷 172 セル・技の間合いの内側での出し 14 本で悪く、0.2817 が自傷・近さの時間とも最も良かった（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 4 段）。
+    /// 同じ値は内側の技に入る <see cref="InnerMinReach"/>（0.2817）と同じ桁。
+    /// </para>
+    /// </summary>
+    public float? Overrun { get; init; }
+
     /// <summary>折れた武器を使い続ける、残った長さの下限 [腕の長さ]（<see cref="DisarmedFallback"/>）。</summary>
     public float KeepReach { get; init; } = DisarmedFallback.DefaultKeepReach;
 
@@ -143,6 +166,11 @@ public sealed record WeaponStyle
         }
 
         InRange(KeepReach, 0f, 3f, nameof(KeepReach));
+        InRange(CloseWindow, 0f, 2f, nameof(CloseWindow));
+        if (Overrun is { } overrun)
+        {
+            InRange(overrun, 0f, 2f, nameof(Overrun));
+        }
         foreach (var (form, id) in VrForms ?? new Dictionary<string, string>())
         {
             if (!VrMotionForms.Embedded.Contains(id))

@@ -15,18 +15,18 @@ public sealed class BladeCutChooserTests
     [TestMethod]
     public void TheFacesStraightCutSwingsInAVerticalPlane()
     {
-        var shomen = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "shomen");
+        var shomen = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-men");
         var preference = CutPreference.Of(shomen);
         Assert.IsNotNull(preference);
-        // 正面の斬り下ろしの面は縦（法線がほぼ左右）で、刃は下へ進む。
+        // 正面の斬り下ろしの面は縦（法線がほぼ左右）。流れる面は切先がいちばん速い所が頭の上の弧の頂上（上へ向かって前へ）なので、進む向きの高さの符号は見ない。
         Assert.IsGreaterThan(0.9f, MathF.Abs(preference.Value.Normal.X), $"normal {preference.Value.Normal}");
-        Assert.IsLessThan(0f, preference.Value.Travel.Y, $"travel {preference.Value.Travel}");
+        Assert.IsGreaterThan(0.5f, MathF.Abs(preference.Value.Travel.Y), $"travel {preference.Value.Travel}");
     }
 
     [TestMethod]
     public void TurningThePlaneKeepsTravelInsideIt()
     {
-        var preference = CutPreference.Of(FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "shomen"))!.Value;
+        var preference = CutPreference.Of(FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-men"))!.Value;
         foreach (var angle in new BladeCutStyle().PlaneTurns)
         {
             var turned = preference.Turned(angle);
@@ -38,10 +38,10 @@ public sealed class BladeCutChooserTests
     [TestCategory("slow")]
     public void TheArcSwordsmanCutsWithoutCuttingHimself()
     {
-        // jin の面は型のままだと振り下ろす刃が自分の体を削る（同じ種・同じ相手で比べる）。円弧は肩の届く範囲の中だけを通る。
+        // jin の面（流れる型 flow-men。旧型 shomen の教育は外した）は型のままだと振り下ろす刃が自分の体を削る（同じ種・同じ相手で比べる）。円弧は肩の届く範囲の中だけを通る。
         var who = CharacterRoster.Get("jin");
         var educated = who.WeaponStyle!;
-        var technique = SwordPractice.Technique(who, "shomen", educated.Forms!["shomen"]);
+        var technique = SwordPractice.Technique(who, "flow-men", MiniRing.Motion.FormTune.Identity);
         var form = SwordPractice.Swing(who, educated, technique, 11, SwordPractice.Victim("konrad"));
         var cut = SwordPractice.Swing(who, educated with { BladeCut = new BladeCutStyle() }, technique, 11, SwordPractice.Victim("konrad"));
         Assert.IsTrue(cut.Swung, "the arc is swung");

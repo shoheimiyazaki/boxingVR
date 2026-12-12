@@ -1,0 +1,17 @@
+set	form	targetTipPeak	targetGripPath	targetGripPeak	targetMinClear	duration	tipPeak	gripPath	gripPeak	momentumPeak	cells	selfCells	selfCut	range	first
+flow	flow-men	13.329	2.225	3.696	0.228	1.483	17.875	4.141	17.502	9.473	278	7	0	0.960	Chest
+flow	flow-kesa	16.246	2.660	6.236	0.332	1.483	22.162	3.485	20.832	9.668	1744	0	0	0.853	Chest
+flow	flow-gyaku-kesa	13.104	2.553	4.826	0.021	1.517	12.643	3.353	8.509	6.901	648	0	0	0.884	Abdomen
+flow	flow-do	10.586	2.100	4.436	0.547	1.417	13.383	3.743	10.848	7.775	223	5	0	0.854	Chest
+flow	flow-gyaku-do	10.964	1.897	3.669	0.466	1.483	12.771	3.081	10.897	7.069	194	0	0	0.677	Chest
+flow	flow-kote	13.942	1.436	5.243	0.397	1.200	13.331	2.833	11.300	6.860	2113	1	0	0.918	Chest
+flow	flow-tsuki	4.338	0.676	1.956	0.470	1.267	8.587	1.993	6.652	3.990	265	0	0	0.892	Thigh
+flow	flow-tsubame	12.639	3.353	3.950	0.195	1.950	15.833	4.155	11.558	8.401	164	4	0	0.959	Chest
+flow	flow-men-tsuki	13.330	2.706	3.697	0.228	2.283	19.014	5.215	19.720	8.752	239	3	0	0.961	Chest
+flow	flow-kesa-gyaku-kesa	16.246	4.795	6.236	-0.007	2.567	16.797	2.977	11.550	9.621	2141	0	0	0.880	Chest
+flow	flow-men-do	13.330	4.193	4.434	0.228	2.467	15.234	6.098	9.026	8.907	231	3	0	0.961	Chest
+flow	flow-kote-men	13.942	3.716	5.243	0.227	2.367	16.194	5.669	11.180	8.813	4063	6	0	0.961	Chest
+flow	flow-do-gyaku-do	10.762	3.353	4.436	0.458	2.467	13.173	5.574	10.556	7.605	833	0	0	0.620	Chest
+flow	flow-men-do-tsuki	13.330	4.832	4.445	0.228	3.650	15.446	7.691	11.534	9.008	265	3	0	0.961	Chest
+flow	flow-kesa-gyaku-kesa-men	16.246	6.130	6.236	0.010	3.800	16.624	3.010	13.216	9.511	2863	0	0	0.955	Chest
+flow	flow-tsuki-gyaku-kesa	13.213	3.108	4.779	-0.047	2.350	14.874	4.657	12.954	8.942	485	0	0	0.879	Thigh

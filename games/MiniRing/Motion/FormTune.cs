@@ -77,6 +77,8 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
             FrameTime = motion.FrameTime / Tempo,
             Frames = frames,
             StrikeUntil = motion.StrikeUntil / Tempo,
+            // 的を通る時刻も同じ時計で縮める（フレームの番号は変わらない）。
+            Strikes = motion.Strikes is { } strikes ? [.. strikes.Select(s => s / Tempo)] : null,
         };
     }
 }

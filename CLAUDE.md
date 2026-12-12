@@ -72,7 +72,7 @@
   - 前 ＋ 回避 → スリップ・ダッキング・ウィービングのうち、来る拳に最も効くもの（右ストレートならスリップ、フックならウィービング／ダッキング）。選び方はボットの読み（`OpponentRead`）と回避の表（`DefenseBook`）を使う
   - 弱攻撃 → ジャブ系、強攻撃 → ストレート系。方向・間合い・回避の直後かで、フック・アッパー・ボディ・回避からの返し（体のバネの反発を使う）に変わる
 - 「強い」は溜め（予備動作）の大きさで表す。威力は物理（体のバネ）で出る。ボタンで威力の倍率を掛けない。
-- 現状: デスクトップは意図操作が既定。矢印/WASD で相手基準に移動、J/右クリックが弱、K/左クリックが強、保持で溜めて離して打つ。Space＋方向で回避、Space 単独でガード。L / 左 Shift / パッドの B＋方向でステップ（脚のバネで一気に詰める・下がる）。`--control classic` で従来の操作を残す。技の経路は `TechniqueExecution` をボットと共有する（[docs/INTENT_CONTROL.md](docs/INTENT_CONTROL.md)）。
+- 現状: デスクトップは意図操作が既定。矢印/WASD で相手基準に移動、J/右クリックが弱、K/左クリックが強、保持で溜めて離して打つ。Space＋方向で回避、Space 単独でガード。L / 左 Shift / パッドの B＋方向でステップ（脚のバネで一気に詰める・下がる）。ステップの最中に打つと飛び込み（2026-12-12。操作では自動で飛び込まない）。`--control classic` で従来の操作を残す。技の経路は `TechniqueExecution` をボットと共有する（[docs/INTENT_CONTROL.md](docs/INTENT_CONTROL.md)）。
 
 ---
 
@@ -201,10 +201,14 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 - **武器で倒れた相手へのとどめ**（退避中、枝 `shelf/ground-weapon-finish`。本体には無い）: 再開は枝の中の `docs/plans/GROUND_WEAPON_FINISH_SHELVED.md` から。
 - **間の層（攻めの番・守りの番）**（退避中、枝 `shelf/rhythm-layer`。本体には無い）: 再開は `docs/plans/RHYTHM_LAYER_SHELVED.md` から。
 - **武器の重いフレームをなくす**（master に入った、2026-12-01）: katana・vfc2・royale の平均・p99 は目標内。残りは vfc2 の最大（握りの手が胸に付いた振り下ろしで柄が自分の胴に埋まる自傷。剣士の経路 B2）と royale の p99。`docs/plans/WEAPON_FRAME_BUDGET_PLAN.md`・`docs/PERFORMANCE.md` §12.16。
+- **16 人対戦・オンライン（Lite = 超軽量ボクセル破壊）**（止まっている、2026-12-05。コードは枝 `shelf/lite-voxel-codex`、本体には無い）: L0〜L6 と最適化まで。16 人の物理は平均 14 ms（目標 10 ms に届かず。残りは Bepu と制御）。L7（PC 間の同じさ・送る量）・L9（文書）と、オンライン本体（通信）は未着手。再開は `docs/plans/LITE_VOXEL_ONLINE_HANDOFF_2026-12-12.md` から。止まっていた枝の棚卸しは `docs/plans/STALE_BRANCHES_2026-12-12.md`。
 - **CT から体のボクセルを作る**（`claude/ct-body`）: 段 1（道具と 1 体・動脈）まで。次は段 2（左右の鏡・ゲームへ入れる）。`docs/plans/CT_BODY_PLAN.md`。
 - **関節トルクだけで立つ・歩く**（凍結、2026-12-08）: 試合の既定はホバーの体のまま（判定 `docs/arena/balance_judge_2026-12-08.md`）。枝は `media/balance_1208/frozen_balance_branches_2026-12-08.zip`、記録は `docs/archive/balance_2026-12/`。続けるのは枝 `claude/layers-boxing-1e2e27`（物理レイヤー整理。master へは入れない）と、動きの研究のラボ `E:/repos/ClaudeProjects/RagdollBalanceVGV` だけ。
 - **物理レイヤーの整理**（完了、2026-12-10。P2〜P6・P8・P9 の前半・V10 の①②・体の版 125〜128 は master に入った）: 材料の倍率 0.4（V6）はユーザーの判断で近道のまま残す（DEBT「実物大の相似の換算」）。拳の速さ・乗る質量を実物へ寄せる段は、再開するとき `docs/plans/PUNCH_SPEED_HANDOFF.md` から（測った数字・否定した仮説・道具・順の案）。経緯は `docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md`。
-- **ラボの見本からボクサーの技**（`claude/lab-boxer-moves`、0c25f060 まで master に入った、2026-12-09）: 頭を振るリズム・飛び込み（既定 0、教科書には入れず）・ムエタイの前足の蹴り（採用）まで。残り: フックキック・同じ足の二連の経路、飛び込みの後の余分な足（体の側）。`docs/plans/LAB_BOXER_MOVES_PLAN.md`。
+- **ラボの見本からボクサーの技**（`claude/lab-boxer-moves`、0c25f060 まで master に入った、2026-12-09）: 頭を振るリズム・飛び込み（既定 0、教科書には入れず）・ムエタイの前足の蹴り（採用）まで。残り: フックキック・同じ足の二連の経路、飛び込みの後の余分な足（体の側）。`docs/plans/LAB_BOXER_MOVES_PLAN.md`。飛び込み・後ろ足の蹴り・回避しながらの返しはボクサーの 7 つの教科書の既定に入った（ユーザーの判断、2026-12-12 に master、判断 89）。残り: 足の着地に合わせたジャブ（足の位相を読むコード）。
+- **ラボの武器の型**（`claude/lab-weapon-motions`・`claude/lab-weapons-chars`、master に入った、2026-12-11、判断 83〜88）: 刀・ロングソード（リヒテナウアーの 10 型を含む 26 型）・片手剣と盾・こん棒・バットの既定の型をラボの流れる型へ。エドガー・ショーンの教育を流れる型でやり直した（ジン・コンラートは教科書のまま）。残り: 片手持ち・柄頭のおもり・こん棒の持ち替え・倒れた相手への攻め・刀の同時の返しと守り（物理・握りの変更が要る。ユーザーの判断待ち）。`docs/plans/LAB_WEAPON_MOTIONS_PLAN.md`。
+- **ファイターをファイルに・キャラ作りの道具・練習**（`claude/fighter-package`・`claude/boxer-training`・`claude/fighter-kit`、master に入った、2026-12-11）: 1 人 1 フォルダ（`roster/<id>/fighter.json`）、教科書は全部 JSON、`vgv-fighter`（new・check・bout・debug・train・pack・import・replay、配布の形で動く）、サンドバッグとミット（`trainlab`）、ゲームがユーザーのフォルダのファイターを読む、リプレイの形式 17。設計 `docs/plans/FIGHTER_PACKAGE_DESIGN.md`、説明書 `docs/FIGHTER_KIT.md`、練習 `docs/plans/BOXER_TRAINING_PLAN.md`。次は P1（技をファイルに）。
+- **ファイター・スタジオ**（未着手、2026-12-11）: MCP の口と 3D の窓でエージェントと対話しながらファイターを作る。計画 `docs/plans/FIGHTER_STUDIO_PLAN.md`、Codex（terra）向けの指示書 `docs/plans/CODEX_BRIEF_STUDIO_*.md`（S0〜S6）。
 
 ## 8. 軸から外れている所（技術的な負債。直す方向は軸へ寄せること）
 

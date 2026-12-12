@@ -42,9 +42,9 @@ internal static class MaaiLab
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>1 打の記録。<paramref name="LaunchTime"/> は打ち出した時刻（拳は溜めを終えた歩、蹴り・武器は技を始めた歩）、
-    /// <paramref name="EndTime"/> は技の時計が終わった時刻 [s]（試合の始めから）。</summary>
+    /// <paramref name="EndTime"/> は技の時計が終わった時刻 [s]（試合の始めから）。<paramref name="Abandoned"/> は剣士がその技を相手が近すぎて捨てた回数（0 か 1。<see cref="SwordsmanBot.Abandoned"/>）。</summary>
     internal sealed record Throw(string Attacker, string Opponent, string Technique, string Kind, float Reach, float LaunchD, float ImpactD, int Hits, int Clean, float Damage, float MaxHit,
-        float LaunchTime = float.NaN, float EndTime = float.NaN);
+        float LaunchTime = float.NaN, float EndTime = float.NaN, float PlanRange = float.NaN, int SelfCells = 0, int Abandoned = 0);
 
     private sealed class Open(string label, string kind, float now)
     {
@@ -61,6 +61,9 @@ internal static class MaaiLab
         public float Damage;
         public float MaxHit;
         public float? ImpactD;
+        public float PlanRange = float.NaN;
+        public int SelfCells;
+        public int Abandoned;
     }
 
     /// <summary>1 人の打ちの追跡（コーナーごと）。</summary>
@@ -68,6 +71,7 @@ internal static class MaaiLab
     {
         private readonly Dictionary<string, Open> _open = [];
         private int _swordUsed = -1;
+        private int _swordAbandoned;
         private SwordsmanBot? _swordBot;
         private object? _clubSwing;
         private int _groundStarted = -1;
@@ -193,13 +197,21 @@ internal static class MaaiLab
                     {
                         // ラウンドが替わるとボットは作り直され、出した技の数え（Used）は 0 から始まる。
                         _swordUsed = _swordBot is null ? sword.Used.Count : 0;
+                        _swordAbandoned = _swordBot is null ? sword.Abandoned : 0;
                         _swordBot = sword;
                     }
 
+                    // 捨てた技は、出し直しの技を始める前の今の打ち（同じ歩で出し直していても、まだ開いているのは捨てた方）。
+                    if (sword.Abandoned != _swordAbandoned && _open.TryGetValue("W", out var dropped))
+                    {
+                        dropped.Abandoned += sword.Abandoned - _swordAbandoned;
+                    }
+
+                    _swordAbandoned = sword.Abandoned;
                     if (sword.Used.Count != _swordUsed && _swordUsed >= 0 && sword.Used.Count > 0)
                     {
                         Close("W");
-                        Start("W", sword.Used[^1], "weapon", now, d);
+                        Start("W", sword.Used[^1], "weapon", now, d).PlanRange = sword.UsedRange.Count == sword.Used.Count ? sword.UsedRange[^1] : float.NaN;
                     }
 
                     _swordUsed = sword.Used.Count;
@@ -234,6 +246,19 @@ internal static class MaaiLab
             var o = new Open(label, kind, now) { LaunchD = d, LaunchAt = d is null ? null : now };
             _open[slot] = o;
             return o;
+        }
+
+        /// <summary>自分の武器が自分の体を削ったセルを、今の武器の打ちへ付ける（打ちが無ければ「技の外」の打ちとして残す）。</summary>
+        public void SelfCut(int cells, float d, float now)
+        {
+            if (!_open.TryGetValue("W", out var o))
+            {
+                Start("W?", "(構えの武器が自分を斬った)", "other", now, d).SelfCells = cells;
+                Close("W?");
+                return;
+            }
+
+            o.SelfCells += cells;
         }
 
         /// <summary>当たりを、その手・脚・武器の今の打ちへ付ける。打ちが無ければ「技の外」の打ちとして残す。</summary>
@@ -284,7 +309,7 @@ internal static class MaaiLab
 
             var launch = o.LaunchD ?? o.ImpactD ?? 0f;
             sink.Add(new Throw(id, opponent, o.Label, o.Kind, reach, launch, o.ImpactD ?? float.NaN, o.Hits, o.Clean, o.Damage, o.MaxHit,
-                o.LaunchAt ?? o.Started, o.EndedAt ?? o.LastSeen));
+                o.LaunchAt ?? o.Started, o.EndedAt ?? o.LastSeen, o.PlanRange, o.SelfCells, o.Abandoned));
         }
     }
 
@@ -395,6 +420,11 @@ internal static class MaaiLab
                 var t = hit.Attacker == game.Player ? redT : blueT;
                 t.Hit("W", hit.Damage, hit.Zone != HitZone.Guard, after, now);
             }
+
+            foreach (var hit in game.SelfWeaponHits)
+            {
+                (hit.Attacker == game.Player ? redT : blueT).SelfCut(hit.Cells, after, now);
+            }
         }
 
         redT.CloseAll();
@@ -437,7 +467,7 @@ internal static class MaaiLab
             var n = Interlocked.Increment(ref done);
             lock (progress)
             {
-                progress.WriteLine(string.Create(Inv, $"[{n}/{jobs.Count}] {jobs[i].Red.Id} vs {jobs[i].Blue.Id}: {results[i].Count} throws (total {watch.Elapsed.TotalSeconds:0}s)"));
+                progress.WriteLine(string.Create(Inv, $"[{n}/{jobs.Count}] {jobs[i].Red.Id} vs {jobs[i].Blue.Id}: {results[i].Count} throws, {results[i].Sum(t => t.Abandoned)} abandoned (total {watch.Elapsed.TotalSeconds:0}s)"));
             }
         });
         for (var i = 0; i < jobs.Count; i++)
@@ -589,10 +619,10 @@ internal static class MaaiLab
 
     public static string Csv(IReadOnlyList<Throw> throws)
     {
-        var sb = new StringBuilder("attacker,opponent,technique,kind,reach_m,launch_m,impact_m,hits,clean,damage,max_hit\n");
+        var sb = new StringBuilder("attacker,opponent,technique,kind,reach_m,launch_m,impact_m,hits,clean,damage,max_hit,plan_m,self_cells,launch_s,abandoned\n");
         foreach (var t in throws)
         {
-            sb.AppendLine(string.Create(Inv, $"{t.Attacker},{t.Opponent},{t.Technique},{t.Kind},{t.Reach:0.0000},{t.LaunchD:0.0000},{(float.IsNaN(t.ImpactD) ? "" : t.ImpactD.ToString("0.0000", Inv))},{t.Hits},{t.Clean},{t.Damage:0.0000},{t.MaxHit:0.0000}"));
+            sb.AppendLine(string.Create(Inv, $"{t.Attacker},{t.Opponent},{t.Technique},{t.Kind},{t.Reach:0.0000},{t.LaunchD:0.0000},{(float.IsNaN(t.ImpactD) ? "" : t.ImpactD.ToString("0.0000", Inv))},{t.Hits},{t.Clean},{t.Damage:0.0000},{t.MaxHit:0.0000},{(float.IsNaN(t.PlanRange) ? "" : t.PlanRange.ToString("0.0000", Inv))},{t.SelfCells},{t.LaunchTime:0.00},{t.Abandoned}"));
         }
 
         return sb.ToString();

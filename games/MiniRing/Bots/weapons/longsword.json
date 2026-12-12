@@ -35,7 +35,7 @@
     "Floor": 0.15
   },
   "Rest": 1.007,
-  "TechniqueWeights": {"scheitelhau":0.8,"zwerchhau-left":0.5,"stich-low":0.5,"knaufschlag":0,"tritt":0,"unterhau":0.25,"zwerchhau":0,"schnitt":0},
+  "TechniqueWeights": null,
   "MinReach": 0.93,
   "InnerMinReach": 0.2817,
   "KeepReach": 0.35,

@@ -1,0 +1,39 @@
+{
+  "Name": "counter_old",
+  "Aggression": 0.2,
+  "RangeGuard": 0.8,
+  "RangePress": 0.5,
+  "NeutralRange": 1.1999,
+  "ComboWeights": {
+    "1": 3,
+    "1-2": 2,
+    "f-2": 2,
+    "f-3": 1
+  },
+  "ExitAfterCombo": 0.5,
+  "ThrowRate": 0,
+  "Circling": 0.5,
+  "HeadMovement": 0.5,
+  "GuardHeight": 0.7,
+  "Telegraph": 0.1007,
+  "Prediction": 0.9,
+  "Aim": {
+    "Chin": 2,
+    "Temple": 0,
+    "ExposedBrain": 2,
+    "Liver": 0,
+    "SolarPlexus": 0,
+    "Heart": 0,
+    "GuardArm": 0,
+    "Eye": 0,
+    "BlindSide": 0
+  },
+  "EdgeRange": 0.6,
+  "DefenseRate": 0.8,
+  "BlockWeight": 0.6,
+  "DuckWeight": 0.8,
+  "SlipWeight": 1.3,
+  "SwayWeight": 1,
+  "StepBackWeight": 0.4,
+  "CounterRate": 0.95
+}

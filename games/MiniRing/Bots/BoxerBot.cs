@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 82; // 飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。蹴りの長さは技の値（82、P9）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 90; // 意図操作の飛び込みはプレイヤーが決める: ステップの最中の拳が飛び込み、自動の飛び込みは外した・ステップの間は歩かせない（90）。ボクサーの教科書の既定に飛び込み・溜めない拳の後ろ足の蹴り・回避しながらの返しを入れた（スタイルごとに違う混ぜ方、値だけ、89、枝 claude/boxer-moves-default）。ロングソードの既定の型にリヒテナウアーの 10 型（ラボ 47ea1aa、88）。捨てた振りかぶりも振り終えた技と同じ守り・休みを通り、届きの表は的の時刻だけから（87）。剣士は次の打ちが物打ちで届かないほど相手が近いと振りかぶりを捨てて近間の技へ（WeaponStyle.Overrun・CloseWindow、86）。刀の流れる型を片刃に（つなぎで手を返す）・胴 / 逆胴の届き・逆袈裟の自傷の道・近間の 5 技（85、ラボ 4b90eaa・7fc752f）。ロングソード・片手剣と盾・こん棒・バットの既定の型もラボの流れる型へ（84）。刀の既定の型をラボの流れる型へ（83）。枝 claude/lab-weapon-motions。飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。蹴りの長さは技の値（82、P9）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -1726,6 +1726,8 @@ public sealed class BoxerBot : IFighterControl
                 if (_lungeTime >= TechniqueExecution.LungePulseSeconds)
                 {
                     Stats.Lunged(_lungeSign > 0f, _lungeEvading);
+                    // 乱数を引かない出来事（引いた値は NaN）。候補は向きの 2 つ、重みは出た向きだけ 1。
+                    Trace?.Choice(new BotTraceChoice("lunge", _traceTime, _lungeEvading ? "with-evasion" : "", float.NaN, float.NaN, ["in", "out"], _lungeSign > 0f ? [1f, 0f] : [0f, 1f], _lungeSign > 0f ? "in" : "out"));
                 }
 
                 _step = dir * _lungeSign;
