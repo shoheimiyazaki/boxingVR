@@ -236,8 +236,8 @@ internal static class FighterMcpTools
         return new JsonObject { ["id"] = fighter.Id, ["kind"] = kind, ["measurement"] = JsonSerializer.SerializeToNode(value, MeasurementJson) };
     });
 
-    [McpServerTool(Name = "spar"), Description("窓なしで試合し結果を返す / Run a headless spar and return the result. dummy: still, guard, evade.")]
-    public static CallToolResult Spar(string red, string blue, double seconds = 30, int seed = 1, string? dummy = null, string? root = null) => Data("spar", () =>
+    [McpServerTool(Name = "spar"), Description("窓なしで試合し結果を返す / Run a headless spar and return the result. blue defaults to dummy; dummy: still, guard, evade (a plain body with a scripted input).")]
+    public static CallToolResult Spar(string red, string blue = "dummy", double seconds = 30, int seed = 1, string? dummy = null, string? root = null) => Data("spar", () =>
     {
         if (!double.IsFinite(seconds) || seconds <= 0 || (float)seconds == 0f || seconds > 300)
         {
@@ -245,7 +245,7 @@ internal static class FighterMcpTools
         }
         DummyMode? mode = dummy switch
         {
-            null => null, "still" => DummyMode.Still, "guard" => DummyMode.Guard, "evade" => DummyMode.Evade,
+            null => blue == "dummy" ? DummyMode.Still : null, "still" => DummyMode.Still, "guard" => DummyMode.Guard, "evade" => DummyMode.Evade,
             _ => throw KitException.Usage("dummy は still / guard / evade です。", "dummy must be still, guard or evade."),
         };
         var folder = Root(root);
