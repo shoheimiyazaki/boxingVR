@@ -1,5 +1,4 @@
 using System.Numerics;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using MiniRing.Bots;
 using MiniRing.Motion;
 
