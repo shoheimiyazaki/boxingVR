@@ -360,3 +360,10 @@ MCP の `measure(id, kind)` は `kind` に `body`・`circulation`・`materials` 
 階級の表は `games/MiniRing.Arena/Orgs/ivf.json` と同じ値（`StudioCardTests` が一致を確かめる）。
 
 CT の試作は T キーでカードとは独立に表示する。Tab で横断・前額・矢状を切り替え、`[`・`]` または CT 板上の右ドラッグで位置を動かす。桃色は損傷・欠損。読み込み時の姿勢を基準とし、分離した破片の追跡と実画面の確認は未完了。
+
+### 版の履歴（S6、MCP）
+
+`fighter_edit`・`fighter_train`・`fighter_restore` が目録を書き換えるたびに、書き換える前の目録を `card/history/<中身のハッシュ（sha256: の後ろ）>.json` に残す（card はハッシュと読み込みの外なので、パッケージの中身は変わらない）。同じ中身は 1 つにまとまり、上限は 50 版（古い物から消す）。
+- `fighter_history(id)`: 新しい順の一覧（`hash`・`savedUtc`・`bytes`・`isCurrent`）と今の中身のハッシュ。
+- `fighter_restore(id, hash)`: 別の所に作って厳しい読み込みを通ってから置き換える（失敗したら書かない）。置き換える前の今の目録も履歴に残るので、戻すのも 1 つの版（戻し直せる）。戻した後の中身のハッシュは、その版のハッシュと同じ。今と同じ中身なら何もしない（`changed: false`）。組み込みのファイターには履歴がない。
+- 残り（S6）: 窓の `ask_user`・指摘 `get_feedback`・2 版のゴースト重ね。`fighter_new --force` の履歴は未対応。

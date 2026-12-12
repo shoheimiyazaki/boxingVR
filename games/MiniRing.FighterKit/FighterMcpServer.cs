@@ -203,6 +203,17 @@ internal static class FighterMcpTools
         }
         finally { Gate.Release(); }
     }
+    [McpServerTool(Name = "fighter_history"), Description("版の履歴（新しい順）/ List saved versions of a fighter (card/history, max 50).")]
+    public static CallToolResult History(string id, string? root = null) => Data("history", () => FighterMcpHistory.List(Root(root), id));
+
+    [McpServerTool(Name = "fighter_restore"), Description("履歴の版へ戻す（戻すのも 1 つの版）/ Restore a saved version (the restore itself is kept as a version).")]
+    public static CallToolResult Restore(string id, string hash, string? root = null)
+    {
+        var result = Data("restore", () => FighterMcpHistory.Restore(Root(root), id, hash));
+        StudioClient.Narrate($"fighter_restore {id}: {hash[..Math.Min(hash.Length, 19)]}…" + (result.IsError == true ? "（失敗）" : ""));
+        return result;
+    }
+
     [McpServerTool(Name = "fighter_edit"), Description("検証して編集 / Validate and edit fields (dot paths).")]
     public static CallToolResult Edit(string id, McpEdit[] edits, string? root = null)
     {
