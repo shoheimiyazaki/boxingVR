@@ -58,6 +58,19 @@ StudioReply Handle(StudioRequest request)
         case "narrate":
             log.Add(request.Text ?? "", clock.Elapsed.TotalSeconds);
             return Status("ok");
+        case "ask":
+            if (string.IsNullOrWhiteSpace(request.Text) || request.Options is not { Length: > 0 }) { return new StudioReply(false, Error: "質問と選択肢が要ります / question and options required"); }
+            var dialog = new AskDialog(request.Text, request.Options);
+            if (!studio.TryOpenDialog(dialog)) { return new StudioReply(false, Error: "別の質問が表示中です / another question is showing"); }
+            log.Add("質問: " + request.Text, clock.Elapsed.TotalSeconds);
+            try
+            {
+                var index = dialog.Wait(TimeSpan.FromSeconds(Math.Clamp(request.TimeoutSeconds ?? 120, 5, 600)));
+                if (index is not { } picked) { return new StudioReply(true, "timeout", TimedOut: true); }
+                log.Add($"答え: {dialog.Options[picked]}", clock.Elapsed.TotalSeconds);
+                return new StudioReply(true, "answered", Choice: dialog.Options[picked], ChoiceIndex: picked);
+            }
+            finally { studio.CloseDialog(dialog); }
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
             if (request.Scene is not (null or "stand")) { return new StudioReply(false, Error: "場面は今は stand だけです / only the stand scene exists yet"); }
@@ -103,6 +116,13 @@ try
     GameHost.Run(profiler, options, studio, (input, _, size) =>
     {
         Watch();
+        studio.SetMouse(input.MousePosition);
+        if (studio.Dialog is { IsAnswered: false } open)
+        {
+            var keys = new[] { Key.Number1, Key.Number2, Key.Number3, Key.Number4 };
+            for (var i = 0; i < keys.Length; i++) { if (input.WasKeyPressed(keys[i])) { open.Answer(i); } }
+            if (input.WasMouseButtonPressed(MouseButton.Left) && open.HitTest(input.MousePosition, size) is >= 0 and var hit) { open.Answer(hit); }
+        }
         if (input.WasKeyPressed(Key.C)) { studio.NextCondition(); }
         if (input.WasKeyPressed(Key.M)) { studio.ToggleMassPanel(); }
         if (input.WasKeyPressed(Key.N)) { studio.NextMassPage(); }

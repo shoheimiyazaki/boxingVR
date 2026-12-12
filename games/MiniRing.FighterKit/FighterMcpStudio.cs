@@ -130,6 +130,23 @@ internal static class FighterMcpStudioTools
         return Reply(reply, why);
     }
 
+    [McpServerTool(Name = "ask_user"), Description("窓に質問と選択肢のボタン（最大 4 つ）を出し、押された答えを返す。窓が無ければ {unavailable:true}（チャットで聞く）/ Ask the user in the studio window with up to 4 option buttons; returns {choice, choiceIndex} or {unavailable:true} (ask in chat instead).")]
+    public static CallToolResult AskUser(string question, string[] options, int timeoutSeconds = 120)
+    {
+        if (string.IsNullOrWhiteSpace(question) || options is null || options.Length == 0 || options.Length > 4 || options.Any(string.IsNullOrWhiteSpace))
+        {
+            return Json(new { ok = false, error = "質問と、1〜4 個の選択肢が要ります / a question and 1-4 non-empty options are required" }, true);
+        }
+        var seconds = Math.Clamp(timeoutSeconds, 5, 600);
+        if (StudioClient.Mode == StudioMode.Never) { return Json(new { ok = true, unavailable = true, reason = "窓を使わない設定です / studio disabled" }); }
+        var reply = StudioClient.Send(t => new StudioRequest(t, "ask", Text: question, Options: options, TimeoutSeconds: seconds), TimeSpan.FromSeconds(3), out var why);
+        if (reply is null) { return Json(new { ok = true, unavailable = true, reason = why }); }
+        if (!reply.Ok) { return Json(new { ok = true, unavailable = true, reason = reply.Error ?? "窓が質問を受けられません / the window could not take the question" }); }
+        return reply.TimedOut == true
+            ? Json(new { ok = true, answered = false, timedOut = true })
+            : Json(new { ok = true, answered = true, choice = reply.Choice, choiceIndex = reply.ChoiceIndex });
+    }
+
     [McpServerTool(Name = "narrate"), Description("窓の活動の流れに 1 行出す（窓が無ければ何もしない）/ Add a line to the studio activity stream.")]
     public static CallToolResult Narrate(string text)
     {

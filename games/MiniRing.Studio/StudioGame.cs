@@ -235,6 +235,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
         var list = new List<ScreenTextDraw>(_log.Text(screenSizePixels));
+        if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { list.AddRange(dialog.Build(screenSizePixels, _mouse).Texts); }
         var current = Current;
         if (current is not null)
         {
@@ -251,7 +252,25 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     }
 
     public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
-        => Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? [];
+    {
+        var shapes = new List<UiShapeDraw>(Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? []);
+        if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { shapes.AddRange(dialog.Build(screenSizePixels, _mouse).Shapes); }
+        return shapes;
+    }
+
+    private AskDialog? _dialog;
+    private Vector2 _mouse;
+
+    /// <summary>今出している質問（無ければ null）。</summary>
+    public AskDialog? Dialog => Volatile.Read(ref _dialog);
+
+    /// <summary>質問を窓に出す。別の質問が出ている間は false。答えが出るか時間切れまで、呼んだ側が <see cref="AskDialog.Wait"/> で待ち、後で <see cref="CloseDialog"/> を呼ぶ。</summary>
+    public bool TryOpenDialog(AskDialog dialog) => Interlocked.CompareExchange(ref _dialog, dialog, null) is null;
+
+    public void CloseDialog(AskDialog dialog) => Interlocked.CompareExchange(ref _dialog, null, dialog);
+
+    /// <summary>主スレッドの入力: マウスの位置を覚える（ボタンの強調）。</summary>
+    public void SetMouse(Vector2 position) => _mouse = position;
 
     public IReadOnlyList<CameraView>? Views(IGameCamera main, Vector2 size) => null;
 
