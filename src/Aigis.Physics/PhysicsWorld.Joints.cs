@@ -568,6 +568,25 @@ public sealed partial class PhysicsWorld
         return _simulation.Solver.GetAccumulatedImpulseMagnitude(_constraints[id]);
     }
 
+    /// <summary>
+    /// World-space linear impulse a solved ball socket (<see cref="AddBallSocket"/>) applied to body A over the last step
+    /// (body B received the opposite). Divide by the step for the force through the joint — its direction, not only the
+    /// magnitude <see cref="GetConstraintImpulseMagnitude"/> gives (e.g. how much weight a hand holding something carries).
+    /// </summary>
+    public Vector3 GetBallSocketImpulse(int id)
+    {
+        ThrowIfDisposed();
+        var handle = _constraints[id];
+        if (_simulation.Solver.HandleToConstraint[handle.Value].TypeId != BallSocketTypeProcessor.BatchTypeId)
+        {
+            throw new ArgumentException("Expected a ball socket.", nameof(id));
+        }
+
+        var impulses = new AngularImpulseComponents();
+        _simulation.Solver.EnumerateAccumulatedImpulses(handle, ref impulses);
+        return impulses.Value;
+    }
+
     /// <summary>World-space angular impulse on body A from a solved angular or twist servo.</summary>
     public Vector3 GetAngularServoImpulse(int id, Quaternion orientationA, Quaternion orientationB)
     {

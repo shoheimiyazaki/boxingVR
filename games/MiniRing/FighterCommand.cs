@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 
 namespace MiniRing;
 
@@ -180,6 +180,7 @@ public readonly record struct MatchSense(float RoundElapsed = 0f, float RoundLen
 /// 組み技のための見え方（docs/GRAPPLING.md）。相手の体の見える所（肘・手首・足首・重心とその速さ）と、相手の崩れ
 /// （重心が足の支えの外へ出ている距離 <paramref name="OpponentMargin"/>、中なら負）、自分が掴んでいるか・掴まれているか、
 /// 自分の肘にかかる過伸展の力の、靭帯の降伏に対する割合（<paramref name="SelfElbowLoadLeft"/> など。関節を極められた痛み）。
+/// <paramref name="GapLeft"/>・<paramref name="GapRight"/> は自分の左右の拳から相手の体までの隙間（触れている感覚。握りの立ち上がりで掴めるのは <see cref="FighterTuning.GrabRadius"/> より近いとき）。
 /// 左右は相手の本人の左右（Hand）。
 /// </summary>
 public readonly record struct GrappleSense(
@@ -187,8 +188,12 @@ public readonly record struct GrappleSense(
     Vector3 OpponentLeftElbow, Vector3 OpponentRightElbow, Vector3 OpponentLeftWrist, Vector3 OpponentRightWrist,
     Vector3 OpponentLeftAnkle, Vector3 OpponentRightAnkle,
     bool HoldingLeft, bool HoldingRight, bool SelfGrabbed, float SelfElbowLoadLeft, float SelfElbowLoadRight,
-    float OpponentElbowLoadLeft, float OpponentElbowLoadRight, float SelfMargin)
+    float OpponentElbowLoadLeft, float OpponentElbowLoadRight, float SelfMargin,
+    float GapLeft = float.PositiveInfinity, float GapRight = float.PositiveInfinity)
 {
+    /// <summary>手 <paramref name="hand"/> の拳から相手の体のいちばん近い所までの隙間 [m]（手が触れているかの感覚。<see cref="Fighter.GrabGap"/>）。</summary>
+    public float Gap(Hand hand) => hand == Hand.Left ? GapLeft : GapRight;
+
     public Vector3 OpponentElbow(Hand hand) => hand == Hand.Left ? OpponentLeftElbow : OpponentRightElbow;
 
     public Vector3 OpponentWrist(Hand hand) => hand == Hand.Left ? OpponentLeftWrist : OpponentRightWrist;

@@ -1,4 +1,4 @@
-using MiniRing.Body;
+﻿using MiniRing.Body;
 using System.Globalization;
 using System.Numerics;
 using Aigis.Physics;
@@ -2146,7 +2146,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             opponent.ElbowPosition(Hand.Left), opponent.ElbowPosition(Hand.Right), opponent.WristPosition(Hand.Left), opponent.WristPosition(Hand.Right),
             opponent.AnklePosition(Hand.Left), opponent.AnklePosition(Hand.Right),
             self.IsHolding(Hand.Left), self.IsHolding(Hand.Right), self.IsGrabbed, Load(self, Hand.Left), Load(self, Hand.Right),
-            Load(opponent, Hand.Left), Load(opponent, Hand.Right), self.SupportMargin);
+            Load(opponent, Hand.Left), Load(opponent, Hand.Right), self.SupportMargin,
+            self.GrabGap(Hand.Left, opponent), self.GrabGap(Hand.Right, opponent));
     }
 
     public FighterSense PlayerSense => ArmedSense(Player, Cpu);

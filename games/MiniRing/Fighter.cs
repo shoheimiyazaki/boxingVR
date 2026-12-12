@@ -1,4 +1,4 @@
-using MiniRing.Body;
+﻿using MiniRing.Body;
 using System.Numerics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics;
@@ -2360,6 +2360,7 @@ public sealed partial class Fighter
         _world.MakeBreakable(constraint, _tuning.GrabBreakForce);
         arm.GrabConstraint = constraint;
         arm.Grabbed = opponent;
+        arm.GrabbedPart = best;
         opponent.SetGrabbed(true);
     }
 
@@ -2378,6 +2379,7 @@ public sealed partial class Fighter
         arm.GrabConstraint = null;
         var victim = arm.Grabbed ?? opponent;
         arm.Grabbed = null;
+        arm.GrabbedPart = -1;
         victim.SetGrabbed(false);
     }
 
@@ -3524,6 +3526,9 @@ public sealed partial class Fighter
         public Vector3 PlannedTarget { get; private set; }
         public int? GrabConstraint { get; set; }
         public Fighter? Grabbed { get; set; }
+
+        /// <summary>掴んでいる相手の部位の剛体 id（掴んでいなければ −1）。</summary>
+        public int GrabbedPart { get; set; } = -1;
 
         /// <summary>握っている武器: 剛体、拳とつなぐ玉継手、手首の筋肉（角度のサーボ）、前腕に沿わせたときの相対の向き。</summary>
         public HeldWeapon? Held { get; private set; }

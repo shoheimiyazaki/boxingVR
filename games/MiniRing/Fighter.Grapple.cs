@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 
 namespace MiniRing;
 
@@ -41,6 +41,54 @@ public sealed partial class Fighter
 
             return sum / MathF.Max(1e-6f, mass);
         }
+    }
+
+    /// <summary>
+    /// 手 <paramref name="hand"/> の拳の点から、<paramref name="other"/> の体（切り離されていない部位の箱）のいちばん近い所までの距離 [m]。
+    /// 握りの立ち上がりで掴めるのは、これが <see cref="FighterTuning.GrabRadius"/> より近いとき（<see cref="TryGrab"/> と同じ測り方）。
+    /// </summary>
+    internal float GrabGap(Hand hand, Fighter other)
+    {
+        var glove = _arms[(int)hand].GlovePosition(_world);
+        var best = float.PositiveInfinity;
+        foreach (var part in other._all)
+        {
+            if (!other._detached.Contains(part))
+            {
+                best = MathF.Min(best, Vector3.Distance(ClosestPointOnBox(other, part, glove), glove));
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// 掴んだ手が持っている重さ [N]（docs/GRAB.md）: 前の歩に、掴んだ手と相手をつなぐ拘束が拳を下へ引いた力の合計（上へ引かれた分は数えない）。
+    /// 倒れた相手を持ち上げる・ぶら下げるとき、腕から胴を通って脚にかかる重さで、脚はこれを感じて力を込める（<see cref="CarriedLoad"/> と同じ扱い、
+    /// <see cref="ApplyHover"/>）。腕の筋で引けない重さは、そもそも拘束へ伝わらない（拳が下がる）。
+    /// </summary>
+    public float HandLoad
+    {
+        get
+        {
+            var load = 0f;
+            foreach (var arm in _arms)
+            {
+                if (arm.GrabConstraint is { } id && _world.HasConstraint(id))
+                {
+                    load += MathF.Max(0f, -_world.GetBallSocketImpulse(id).Y);
+                }
+            }
+
+            return load / MathF.Max(1e-6f, _lastDt);
+        }
+    }
+
+    /// <summary>手 <paramref name="hand"/> が掴んでいる相手の部位の種類（掴んでいなければ null）。</summary>
+    public BodyPartKind? GrabbedKind(Hand hand)
+    {
+        var arm = _arms[(int)hand];
+        return arm.GrabConstraint is not null && arm.Grabbed is { } other && arm.GrabbedPart >= 0 ? other.KindOf(arm.GrabbedPart) : null;
     }
 
     /// <summary>この歩で、掴んだ手と相手をつなぐ拘束が伝えた力 [N]（掴んでいなければ 0）。引き・押しの物差し。</summary>
