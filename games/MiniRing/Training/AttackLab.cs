@@ -2,6 +2,7 @@ using System.Globalization;
 
 
 using MiniRing.Bots;
+using MiniRing.Characters;
 
 namespace MiniRing.Training;
 
@@ -10,7 +11,7 @@ namespace MiniRing.Training;
 /// 拳ごとに、当たった速さ・拳に乗った質量（体重の乗り）・1 発の運動エネルギー・ダメージと、1 本（溜めを含む）にかかる時間を測る。
 /// 溜めの威力は場合分けせず物理に任せる（溜めで縮めた体のバネと、体の動きが拳に移る: <see cref="Fighter"/> の体の動きとタメを拳へ移す仕組み）。
 /// </summary>
-public sealed class AttackLab(int bouts, float seconds, int seed, Action<string> log, float targetGuard = 0.2f, FighterTuning? tuning = null)
+public sealed class AttackLab(int bouts, float seconds, int seed, Action<string> log, float targetGuard = 0.2f, FighterTuning? tuning = null, FighterCharacter? fighter = null)
 {
     private const float Dt = 1f / 240f;
 
@@ -69,9 +70,10 @@ public sealed class AttackLab(int bouts, float seconds, int seed, Action<string>
     /// </summary>
     public Result Measure(string combo, float telegraph, float range)
     {
-        var attacker = (DefenseDrill.Attacker(PunchKind.Straight, range) with
+        var attacker = ((fighter?.Style ?? DefenseDrill.Attacker(PunchKind.Straight, range)) with
         {
             Name = $"attack-{combo}", Telegraph = telegraph, ComboWeights = new Dictionary<string, float> { [combo] = 1f },
+            AttackRange = range - 0.1f, NeutralRange = range,
         }).Validated();
         var target = BotCatalog.Boxer with { Name = "target", GuardHeight = TargetGuard, AttackRange = 0.6662f, NeutralRange = 0.6662f, EngageRange = 0.6662f, EdgeRange = 0f, Attacks = false, DefenseRate = 0f, Prediction = 0f, CounterRate = 0f, ClinchRate = 0f, Circling = 0f, HeadMovement = 0f };
         int thrown = 0, hits = 0, head = 0;
@@ -106,7 +108,7 @@ public sealed class AttackLab(int bouts, float seconds, int seed, Action<string>
                 var bot = new BoxerBot(attacker, s);
                 bots.Add(bot);
                 return bot;
-            }, s => new BoxerBot(target, s));
+            }, s => new BoxerBot(target, s), CpuBody: fighter?.Build);
             using var game = new BoxingGame(tuning, seed: seed + b, corners: corners);
             for (var t = 0f; t < seconds; t += Dt)
             {

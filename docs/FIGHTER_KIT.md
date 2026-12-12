@@ -128,6 +128,8 @@ vgv-fighter check <id|パス> [--vs <組み込みの id>] [--seconds 8] [--seed 
 
 `result`: `target`・`steps[]`（name・status・detail・data）・`fighter`・`opponent`・`bout`（§5.3 と同じ形）・`passed`・`report`。試合由来の段には、ID 指定かつ 300 秒以下のとき `scene`（spar の red・blue・seed・seconds）を足します。同じルートのパッケージが必要です。立つ・読み込み・スキーマの場面は未対応です。MCP の `fighter_check` は `scenes` 引数を受け付け、場面が利用可能なら返します。
 
+`drill-attack` は対象の体とスタイルで攻撃ドリルの技 1・溜め 0.08・間合い 1.05 を 1 本、標準の受け手に対して計測します。`drill-guard` は既存の刀の型 kesa による頭・胸への各 1 試行を集計します（照準 Gain 1・Lead 0.4・MaxShift 1.4・ForwardGain 0.5）。各試行は 4 秒、種は check の指定値です。対象のスタイルに従うため守り手も攻撃する場合があります。各段の `scene` の `type`, `fighter`, `seed`, `seconds` を MCP の `drill_scene` に渡すと窓なしで同じ `data` を再計算できます。パッケージの内容とゲームの版は計測時と同じものが必要です。
+
 ### 5.3 bout — 試合を回す
 
 ```
@@ -302,6 +304,7 @@ Claude Desktop の `claude_desktop_config.json`（他のクライアントも st
 | `fighter_edit` | `id`, `edits: [{path, value}]` |
 | `fighter_render` | `id`, `view: front\|side\|oblique`, `size: 128..1024`（正方形） |
 | `fighter_check` | `id`, `quick?`, `vs?`, `seconds?`, `standSeconds?`, `seed?`, `report?` |
+| `drill_scene` | `type: drill-attack\|drill-guard`, `fighter`, `seed`, `seconds`, `root?` |
 | `fighter_bout` | `red`, `blue`, `seconds?`, `seed?`, `output?`, `replay?` |
 | `fighter_train` | `id`, `drill: bag\|mitts`, `steps?`, `evals?`, `heldout?`, `seconds?`, `seed?`, `dryRun?` |
 | `fighter_pack`, `fighter_import` | `id`, `output?` / `path`, `force?` |

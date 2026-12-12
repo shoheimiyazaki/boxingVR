@@ -1,4 +1,5 @@
 using MiniRing.Bots;
+using MiniRing.Characters;
 using MiniRing.Motion;
 using MiniRing.Weapons;
 
@@ -11,6 +12,23 @@ public static class GuardTrial
 
     /// <summary>打ち手 1 つ: 名前・組（練習 / 確かめ）・武器・作り方。</summary>
     public sealed record Attack(string Name, bool Holdout, WeaponKind? Weapon, bool TwoHanded, Func<int, IFighterControl> Create, string Direction = "未分類", string? Technique = null);
+
+    /// <summary>守りのドリルで使う、刀の型による標準の打ち手。</summary>
+    public static Attack KatanaAttack(string technique, BodyPartKind target, AimTuning? aim = null)
+    {
+        if (target is not (BodyPartKind.Head or BodyPartKind.Chest))
+        {
+            throw new ArgumentOutOfRangeException(nameof(target));
+        }
+
+        var motion = SwordForms.Katana().Single(m => m.Name == technique);
+        using var probe = new BoxingGame(SwordStance.Tuning);
+        var strike = new MotionTechnique(motion.Name, WeaponKind.Katana, motion, 0f);
+        strike = strike with { Range = StrikeDrill.ReachOf(strike, probe.Player.ArmReach) };
+        return new Attack($"Katana {motion.Name} → {(target == BodyPartKind.Head ? "頭" : "胸")}", false, WeaponKind.Katana, true,
+            seed => new SwordsmanBot([strike], motion.Frames[0], seed, SwordStance.Rate, rest: 1000f, exact: true,
+                tuning: SwordStance.Tuning, aim: aim ?? new AimTuning()) { Aim = target }, Technique: motion.Name);
+    }
 
     /// <summary>1 本の結果。</summary>
     public sealed record Trial(Attack Attack, int Seed, int Cells, int Severed, bool Killed, float Concussion, int ClashSteps, int Blocks, int Evasions, int SelfCells = 0, int BladeLost = 0, int TheirLost = 0, int BladeCarved = 0, int BladeSnaps = 0, int ShieldClashSteps = 0, int ShieldLost = 0, int Hits = 0, int HeadCells = 0, int TorsoCells = 0, int ArmCells = 0, int ClashEpisodes = 0, int CounterHits = 0, int TheirCarved = 0, int TheirSnaps = 0, int Attempted = 0, int Intercepted = 0)
@@ -26,19 +44,43 @@ public static class GuardTrial
     public static Trial Run(Attack attack, SwordsmanBot defender, bool shielded, bool counterAttack, FighterTuning tuning, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep = null)
     {
         ArgumentNullException.ThrowIfNull(attack);
-        using var game = new BoxingGame(tuning, seed, new BoxingCorners("受け手", _ => defender, _ => attack.Create(seed),
+        var corners = new BoxingCorners("受け手", _ => defender, _ => attack.Create(seed),
             CpuWeapon: shielded ? WeaponKind.IronSword : WeaponKind.Katana, PlayerWeapon: attack.Weapon, CpuTwoHanded: !shielded, PlayerTwoHanded: attack.TwoHanded,
             CpuWear: shielded ? HandWear.Shield : HandWear.Glove,
             // 比較では種が入力条件を変えるよう、開始間隔を技の間合いの許容幅（±8 cm）だけ揺らす。全ての守りに同じ間隔を使う。
-            Ring: counterAttack ? RingLayout.Weapons with { StartGap = RingLayout.Weapons.StartGap + (((2f * new Random(seed).NextSingle()) - 1f) * MotionTechnique.Window) } : null));
+            Ring: counterAttack ? RingLayout.Weapons with { StartGap = RingLayout.Weapons.StartGap + (((2f * new Random(seed).NextSingle()) - 1f) * MotionTechnique.Window) } : null);
+        return Measure(attack, corners, defender, shielded, tuning, seed, seconds, afterStep);
+    }
+
+    /// <summary>キャラクターの体・装備・教育を使う受け手。</summary>
+    public static Trial Run(Attack attack, FighterCharacter character, FighterTuning tuning, int seed, float seconds)
+    {
+        ArgumentNullException.ThrowIfNull(attack);
+        ArgumentNullException.ThrowIfNull(character);
+        using var probe = new BoxingGame(tuning, seed, new BoxingCorners("probe", _ => new StandGuard(), CpuBody: character.Build));
+        var armReach = probe.Cpu.ArmReach;
+        IFighterControl control = character.Weapon is { } weapon && FormSwordsman.HasForms(weapon)
+            ? FormSwordsman.Bot(weapon, seed, armReach, tuning, character.WeaponStyle!, Weapon.CoverRadiusOf(HandWears.Kind(character.Wear)) / armReach)
+            : BotCatalog.Bot(character.Style, seed);
+        var swordsman = control as SwordsmanBot ?? (control as DisarmedFallback)?.Armed as SwordsmanBot;
+        var corners = new BoxingCorners(character.Name, _ => control, _ => attack.Create(seed),
+            CpuWeapon: character.Weapon, PlayerWeapon: attack.Weapon, CpuTwoHanded: FormSwordsman.Handles(character.Weapon), PlayerTwoHanded: attack.TwoHanded,
+            CpuWear: character.Wear, CpuBody: character.Build);
+        corners = CharacterBout.WithCharacters(corners, null, character);
+        return Measure(attack, corners, swordsman, character.Wear == HandWear.Shield, tuning, seed, seconds, null);
+    }
+
+    private static Trial Measure(Attack attack, BoxingCorners corners, SwordsmanBot? defender, bool shielded, FighterTuning tuning, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep)
+    {
+        using var game = new BoxingGame(tuning, seed, corners);
         var victim = game.Cpu.Voxels!;
         var start = victim.Parts.Sum(p => p.Body.Grid.FilledCount);
         var partStart = victim.Parts.GroupBy(p => p.Kind).ToDictionary(g => g.Key, g => g.Sum(p => p.Body.Grid.FilledCount));
-        var katana = game.WeaponOf(game.Cpu)!;
+        var katana = game.WeaponOf(game.Cpu);
         var shield = shielded ? game.GloveOf(game.Cpu, Hand.Left) : null;
         var shieldStart = shield?.Body.Grid.FilledCount ?? 0;
         var shieldClashes = 0;
-        var bladeStart = katana.Body.Grid.FilledCount;
+        var bladeStart = katana?.Body.Grid.FilledCount ?? 0;
         var theirWeapon = game.WeaponOf(game.Player);
         var theirStart = theirWeapon?.Body.Grid.FilledCount ?? 0;
         // 相手の持ち物と、その破片だけ。自分のグローブとの接触を受けと数えない。
@@ -66,7 +108,7 @@ public static class GuardTrial
                 }
             }
             shieldClashes += shield is not null && game.RecentCuts.Any(c => (c.A == shield.Body && theirs.Contains(c.B)) || (c.B == shield.Body && theirs.Contains(c.A))) ? 1 : 0;
-            var clashing = game.RecentCuts.Any(c => (c.A == katana.Body && theirs.Contains(c.B)) || (c.B == katana.Body && theirs.Contains(c.A)));
+            var clashing = katana is not null && game.RecentCuts.Any(c => (c.A == katana.Body && theirs.Contains(c.B)) || (c.B == katana.Body && theirs.Contains(c.A)));
             firstClash = clashing && firstClash < 0 ? step : firstClash;
             clashes += clashing ? 1 : 0;
             episodes += clashing && !wasClashing ? 1 : 0;
@@ -75,16 +117,22 @@ public static class GuardTrial
             firstHit = stepHits > 0 && firstHit < 0 ? step : firstHit;
             hits += stepHits;
             step++;
-            counterHits += defender.Countering ? game.WeaponHits.Count(h => h.Attacker == game.Cpu) : 0;
+            counterHits += defender?.Countering == true ? game.WeaponHits.Count(h => h.Attacker == game.Cpu) : 0;
             if (theirWeapon is not null)
             {
                 theirCarved += game.RecentCuts.Sum(c => c.RemovedFor(theirWeapon.Body).Count);
                 theirSnaps += game.RecentCuts.Count(c => c.SnappedFor(theirWeapon.Body) is not null);
             }
-            selfCells += game.RecentCuts.Where(c => c.A == katana.Body && parts.Contains(c.B)).Sum(c => c.RemovedB.Count);
-            bladeCarved += game.RecentCuts.Sum(c => c.RemovedFor(katana.Body).Count);
-            bladeSnaps += game.RecentCuts.Count(c => c.SnappedFor(katana.Body) is not null);
-            afterStep?.Invoke(game, t, defender);
+            if (katana is not null)
+            {
+                selfCells += game.RecentCuts.Where(c => c.A == katana.Body && parts.Contains(c.B)).Sum(c => c.RemovedB.Count);
+                bladeCarved += game.RecentCuts.Sum(c => c.RemovedFor(katana.Body).Count);
+                bladeSnaps += game.RecentCuts.Count(c => c.SnappedFor(katana.Body) is not null);
+            }
+            if (defender is not null)
+            {
+                afterStep?.Invoke(game, t, defender);
+            }
             if (game.Cpu.IsDead)
             {
                 break;
@@ -93,10 +141,10 @@ public static class GuardTrial
 
         var lost = start - victim.Parts.Sum(p => p.Body.Grid.FilledCount);
         // 受けを試みた本のうち、相手の武器との接触が体への当たりより先（同じ歩を含む）に起きた本 = 来る線を遮った。
-        var attempted = defender.Blocks > 0 ? 1 : 0;
+        var attempted = defender?.Blocks > 0 ? 1 : 0;
         var intercepted = attempted == 1 && firstClash >= 0 && (firstHit < 0 || firstClash <= firstHit) ? 1 : 0;
         int Lost(BodyPartKind kind) => partStart.GetValueOrDefault(kind) - victim.Parts.Where(p => p.Kind == kind).Sum(p => p.Body.Grid.FilledCount);
-        return new Trial(attack, seed, lost, victim.Fragments.Count, game.Cpu.IsDead, game.Cpu.Concussion, clashes, defender.Blocks, defender.Evasions, selfCells, bladeStart - katana.Body.Grid.FilledCount, theirStart - (theirWeapon?.Body.Grid.FilledCount ?? 0), bladeCarved, bladeSnaps,
+        return new Trial(attack, seed, lost, victim.Fragments.Count, game.Cpu.IsDead, game.Cpu.Concussion, clashes, defender?.Blocks ?? 0, defender?.Evasions ?? 0, selfCells, bladeStart - (katana?.Body.Grid.FilledCount ?? 0), theirStart - (theirWeapon?.Body.Grid.FilledCount ?? 0), bladeCarved, bladeSnaps,
             shieldClashes, shield is null ? 0 : shieldStart - shield.Body.Grid.FilledCount, hits, Lost(BodyPartKind.Head),
             Lost(BodyPartKind.Chest) + Lost(BodyPartKind.Pelvis), Lost(BodyPartKind.UpperArm) + Lost(BodyPartKind.Forearm), episodes, counterHits, theirCarved, theirSnaps, attempted, intercepted);
     }

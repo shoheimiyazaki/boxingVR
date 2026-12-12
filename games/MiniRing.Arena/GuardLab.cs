@@ -91,6 +91,11 @@ internal static class GuardLab
                 };
                 foreach (var target in new[] { BodyPartKind.Head, BodyPartKind.Chest })
                 {
+                    if (weapon == WeaponKind.Katana)
+                    {
+                        list.Add(GuardTrial.KatanaAttack(motion.Name, target, AimDefaults.Tuning) with { Direction = direction });
+                        continue;
+                    }
                     list.Add(new Attack($"{weapon} {motion.Name} → {(target == BodyPartKind.Head ? "頭" : "胸")}", weapon != WeaponKind.Katana, weapon, true,
                         seed => new SwordsmanBot([technique], motion.Frames[0], seed, SwordStance.Rate, rest: 1000f, exact: true,
                             tuning: SwordStance.Tuning, aim: AimDefaults.Tuning) { Aim = target }, direction, motion.Name));

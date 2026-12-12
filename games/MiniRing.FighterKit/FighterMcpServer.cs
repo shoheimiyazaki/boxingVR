@@ -256,6 +256,10 @@ internal static class FighterMcpTools
         return KitBout.Spar(redFighter, blueFighter, seed, (float)seconds, mode).ToJson();
     });
 
+    [McpServerTool(Name = "drill_scene"), Description("check の攻撃・守りドリルを窓なしで再生 / Replay a check drill headlessly. type: drill-attack or drill-guard.")]
+    public static CallToolResult DrillSceneReplay(string type, string fighter, int seed, float seconds, string? root = null)
+        => Data("drill_scene", () => DrillScene.Run(Root(root), type, fighter, seed, seconds));
+
     [McpServerTool(Name = "fighter_render"), Description("体の PNG / Render a fighter as PNG (front, side, oblique).")]
     public static CallToolResult Render(string id, string view = "front", int size = 512, string? root = null)
     {

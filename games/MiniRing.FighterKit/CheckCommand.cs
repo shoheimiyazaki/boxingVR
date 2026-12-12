@@ -76,6 +76,21 @@ internal static class CheckCommand
         var opponent = Opponent(args.Get("vs"), c);
         report.Result["opponent"] = opponent.Id;
 
+        foreach (var kind in new[] { "drill-attack", "drill-guard" })
+        {
+            Guard(report, steps, kind, () =>
+            {
+                const float drillSeconds = 4f;
+                var data = DrillScene.Measure(c, kind, seed, drillSeconds);
+                Step(report, steps, kind, "ok", $"種 {seed}・{drillSeconds} 秒", data);
+                steps[^1]!["scene"] = new JsonObject
+                {
+                    ["type"] = kind, ["fighter"] = File.Exists(target) ? Path.GetFullPath(target) : fighter.Directory is null ? target : Path.GetFullPath(fighter.Directory),
+                    ["seed"] = seed, ["seconds"] = drillSeconds,
+                };
+            });
+        }
+
         // 3. 立つ
         Guard(report, steps, "stand", () =>
         {
