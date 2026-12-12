@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Numerics;
 using Aigis.Player;
 using MiniRing;
@@ -21,7 +22,12 @@ if (Option("--root") is not null) { Environment.SetEnvironmentVariable(UserFight
 var log = new ActivityLog();
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var initial = Option("--fighter") ?? CharacterRoster.All[0].Id;
-using var studio = new StudioGame(root, log, initial);
+var demo = Option("--demo");
+if (demo is not null and not "ct") { throw new ArgumentException($"未知のデモ: {demo}"); }
+var scene = Option("--scene") ?? "stand";
+StudioGame.ValidateScene(scene);
+using var studio = new StudioGame(root, log, initial, scene);
+if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
 string? pendingCamera = null;
 var cameraGate = new object();
@@ -58,13 +64,44 @@ StudioReply Handle(StudioRequest request)
         case "narrate":
             log.Add(request.Text ?? "", clock.Elapsed.TotalSeconds);
             return Status("ok");
+        case "ghost":
+            if (string.IsNullOrWhiteSpace(request.Text) || request.Text == "off") { studio.SetGhost(null); return Status("ゴーストを消しました"); }
+            if (!FighterPackage.IsValidHash(request.Text)) { return new StudioReply(false, Error: "hash は sha256:… の形です / invalid hash"); }
+            studio.SetGhost(request.Text);
+            return Status("ゴースト: " + request.Text);
+        case "ct":
+        {
+            // text: off | axial | coronal | sagittal、camera に断面の番号（0〜119）を文字で
+            var text = request.Text ?? "";
+            if (text is "" or "off") { studio.SetCt(false, null, null); return Status("CT を消しました"); }
+            CtAxis? axisPick = text switch { "axial" => CtAxis.Axial, "coronal" => CtAxis.Coronal, "sagittal" => CtAxis.Sagittal, _ => null };
+            if (axisPick is null) { return new StudioReply(false, Error: "ct は off / axial / coronal / sagittal です"); }
+            int? slice = int.TryParse(request.Camera, out var parsed) ? parsed : null;
+            studio.SetCt(true, axisPick, slice);
+            return Status($"CT {text} {slice?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}");
+        }
+        case "feedback":
+            return new StudioReply(true, "feedback", Pins: JsonSerializer.Serialize(studio.Pins.Drain()));
+        case "ask":
+            if (string.IsNullOrWhiteSpace(request.Text) || request.Options is not { Length: > 0 }) { return new StudioReply(false, Error: "質問と選択肢が要ります / question and options required"); }
+            var dialog = new AskDialog(request.Text, request.Options);
+            if (!studio.TryOpenDialog(dialog)) { return new StudioReply(false, Error: "別の質問が表示中です / another question is showing"); }
+            log.Add("質問: " + request.Text, clock.Elapsed.TotalSeconds);
+            try
+            {
+                var index = dialog.Wait(TimeSpan.FromSeconds(Math.Clamp(request.TimeoutSeconds ?? 120, 5, 600)));
+                if (index is not { } picked) { return new StudioReply(true, "timeout", TimedOut: true); }
+                log.Add($"答え: {dialog.Options[picked]}", clock.Elapsed.TotalSeconds);
+                return new StudioReply(true, "answered", Choice: dialog.Options[picked], ChoiceIndex: picked);
+            }
+            finally { studio.CloseDialog(dialog); }
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
-            if (request.Scene is not (null or "stand")) { return new StudioReply(false, Error: "場面は今は stand だけです / only the stand scene exists yet"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy")) { return new StudioReply(false, Error: "scene は stand / bag / dummy です"); }
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
-            studio.Request(request.Id);
+            studio.Request(request.Id, request.Scene ?? "stand");
             if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
             return Status("表示を要求しました / show requested");
         default:
@@ -72,7 +109,7 @@ StudioReply Handle(StudioRequest request)
     }
 }
 
-StudioReply Status(string message) => new(true, message, studio.FighterId, "stand", cameraPreset);
+StudioReply Status(string message) => new(true, message, studio.FighterId, studio.Scene, cameraPreset);
 
 void ApplyCamera(string preset)
 {
@@ -93,6 +130,7 @@ void ApplyCamera(string preset)
 
 var keys = new (Key Key, string Preset)[] { (Key.Number1, "front"), (Key.Number2, "side"), (Key.Number3, "top") };
 var cameraPlaced = false;
+var demoWindowPlaced = false;
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
@@ -102,10 +140,21 @@ try
 {
     GameHost.Run(profiler, options, studio, (input, _, size) =>
     {
+        if (demo is not null && !demoWindowPlaced) { demoWindowPlaced = DemoWindow.Place(); }
         Watch();
+        if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
+        studio.SetMouse(input.MousePosition);
+        if ((input.WasKeyPressed(Key.P) || input.WasMouseButtonPressed(MouseButton.Middle)) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
+        if (studio.Dialog is { IsAnswered: false } open)
+        {
+            var keys = new[] { Key.Number1, Key.Number2, Key.Number3, Key.Number4 };
+            for (var i = 0; i < keys.Length; i++) { if (input.WasKeyPressed(keys[i])) { open.Answer(i); } }
+            if (input.WasMouseButtonPressed(MouseButton.Left) && open.HitTest(input.MousePosition, size) is >= 0 and var hit) { open.Answer(hit); }
+        }
         if (input.WasKeyPressed(Key.C)) { studio.NextCondition(); }
         if (input.WasKeyPressed(Key.M)) { studio.ToggleMassPanel(); }
         if (input.WasKeyPressed(Key.N)) { studio.NextMassPage(); }
+        if (input.WasKeyPressed(Key.F)) { studio.ToggleForce(); }
         if (input.WasKeyPressed(Key.T)) { studio.ToggleCt(); }
         if (studio.CtVisible)
         {

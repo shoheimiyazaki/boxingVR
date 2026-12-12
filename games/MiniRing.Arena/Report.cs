@@ -56,6 +56,12 @@ internal static class Report
                     $"予測の守り {(float)st.Predictions / s.Bouts:0.0}回: 打たれず {1f - ((float)st.PredictionsHit / st.Predictions):P0} ／ 拳が来なかった（空振り） {(float)st.PredictionsIdle / st.Predictions:P0}"));
             }
 
+            if (st.LungesIn + st.LungesOut > 0)
+            {
+                sb.AppendLine(string.Create(Inv,
+                    $"飛び込み {(float)st.LungesIn / s.Bouts:0.0}回（うち守りと一緒 {(float)st.LungesEvading / s.Bouts:0.0}）／ 打った後に出る {(float)st.LungesOut / s.Bouts:0.0}回（1 試合あたり）"));
+            }
+
             sb.AppendLine(string.Create(Inv, $"しゃがんでいた時間 {st.CrouchShare:P0}（守りの最中 {(st.Time > 0f ? st.CrouchDefending / st.Time : 0f):P0}・打つ最中 {(st.Time > 0f ? st.CrouchPunching / st.Time : 0f):P0}、続けて最長 {st.LongestCrouch:0.0} 秒）"));
 
             sb.AppendLine();

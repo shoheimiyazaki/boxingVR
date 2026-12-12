@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using MiniRing.Studio;
@@ -123,11 +124,51 @@ internal static class FighterMcpStudioTools
         return reply is null ? Json(new { ok = true, open = false, message = why }) : Json(new { ok = true, open = true, fighter = reply.Fighter, scene = reply.Scene, camera = reply.Camera });
     }
 
-    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand; camera: front|side|top).")]
+    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy; camera: front|side|top).")]
     public static CallToolResult Show(string id, string scene = "stand", string? camera = null)
     {
         var reply = StudioClient.Send(t => new StudioRequest(t, "show", id, scene, camera), TimeSpan.FromSeconds(10), out var why);
         return Reply(reply, why);
+    }
+
+    [McpServerTool(Name = "ask_user"), Description("窓に質問と選択肢のボタン（最大 4 つ）を出し、押された答えを返す。窓が無ければ {unavailable:true}（チャットで聞く）/ Ask the user in the studio window with up to 4 option buttons; returns {choice, choiceIndex} or {unavailable:true} (ask in chat instead).")]
+    public static CallToolResult AskUser(string question, string[] options, int timeoutSeconds = 120)
+    {
+        if (string.IsNullOrWhiteSpace(question) || options is null || options.Length == 0 || options.Length > 4 || options.Any(string.IsNullOrWhiteSpace))
+        {
+            return Json(new { ok = false, error = "質問と、1〜4 個の選択肢が要ります / a question and 1-4 non-empty options are required" }, true);
+        }
+        var seconds = Math.Clamp(timeoutSeconds, 5, 600);
+        if (StudioClient.Mode == StudioMode.Never) { return Json(new { ok = true, unavailable = true, reason = "窓を使わない設定です / studio disabled" }); }
+        var reply = StudioClient.Send(t => new StudioRequest(t, "ask", Text: question, Options: options, TimeoutSeconds: seconds), TimeSpan.FromSeconds(3), out var why);
+        if (reply is null) { return Json(new { ok = true, unavailable = true, reason = why }); }
+        if (!reply.Ok) { return Json(new { ok = true, unavailable = true, reason = reply.Error ?? "窓が質問を受けられません / the window could not take the question" }); }
+        return reply.TimedOut == true
+            ? Json(new { ok = true, answered = false, timedOut = true })
+            : Json(new { ok = true, answered = true, choice = reply.Choice, choiceIndex = reply.ChoiceIndex });
+    }
+
+    [McpServerTool(Name = "compare_versions"), Description("窓で、履歴の版（fighter_history の hash）の体を今の体に半透明で重ねる。hash を省くか off で消す / Overlay a history version (hash from fighter_history) on the shown fighter as a translucent ghost; omit hash or pass 'off' to clear.")]
+    public static CallToolResult CompareVersions(string? hash = null)
+    {
+        var reply = StudioClient.Send(t => new StudioRequest(t, "ghost", Text: hash ?? "off"), TimeSpan.FromSeconds(5), out var why);
+        return Reply(reply, why);
+    }
+
+    [McpServerTool(Name = "ct"), Description("窓に CT の断面（骨・臓器・血管・損傷）を出す: axis = axial|coronal|sagittal、slice = 0〜119（頭側が小さい）。axis を off で消す / Show a CT section in the window (axis axial|coronal|sagittal, slice 0-119); axis 'off' hides it.")]
+    public static CallToolResult Ct(string axis = "axial", int? slice = null)
+    {
+        var reply = StudioClient.Send(t => new StudioRequest(t, "ct", Text: axis, Camera: slice?.ToString(System.Globalization.CultureInfo.InvariantCulture)), TimeSpan.FromSeconds(5), out var why);
+        return Reply(reply, why);
+    }
+
+    [McpServerTool(Name = "get_feedback"), Description("ユーザーが窓で P キー（か中ボタン）で指した点（部位・位置・速さ・時刻）を返して空にする。言葉はチャットで受ける / Pins the user placed in the studio window with the P key or middle click (part, position, speed, time); drains the queue.")]
+    public static CallToolResult GetFeedback()
+    {
+        var reply = StudioClient.Send(t => new StudioRequest(t, "feedback"), TimeSpan.FromSeconds(3), out var why);
+        if (reply is null) { return Json(new { ok = true, unavailable = true, reason = why, pins = Array.Empty<object>() }); }
+        var pins = reply.Pins is null ? new JsonArray() : JsonNode.Parse(reply.Pins)!.AsArray();
+        return Json(new { ok = true, count = pins.Count, pins });
     }
 
     [McpServerTool(Name = "narrate"), Description("窓の活動の流れに 1 行出す（窓が無ければ何もしない）/ Add a line to the studio activity stream.")]

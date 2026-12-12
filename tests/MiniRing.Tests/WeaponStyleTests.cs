@@ -188,12 +188,12 @@ public sealed class WeaponStyleTests
     [TestMethod]
     public void Weights_AreValidated_AndTechniqueNamesMustExistInTheWeaponsForms()
     {
-        var ok = WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"kiriage\": 0.2, \"tsuki\": 0 } }"))!;
-        Assert.AreEqual(0.2f, ok.TechniqueWeights!["kiriage"]);
+        var ok = WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"flow-gyaku-kesa\": 0.2, \"flow-tsuki\": 0 } }"))!;
+        Assert.AreEqual(0.2f, ok.TechniqueWeights!["flow-gyaku-kesa"]);
         Assert.AreEqual(ok, WeaponStyle.FromJson(ok.ToJson()) with { TechniqueWeights = ok.TechniqueWeights }, "the rest of the style survives a JSON round trip");
-        var typo = Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"kiriagee\": 0.2 } }")));
-        Assert.Contains("kiriagee", typo.Message);
-        Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Longsword, Edu("{ \"TechniqueWeights\": { \"kiriage\": 0.2 } }")), "katana's form is not a longsword's");
+        var typo = Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"flow-gyaku-kesae\": 0.2 } }")));
+        Assert.Contains("flow-gyaku-kesae", typo.Message);
+        Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Longsword, Edu("{ \"TechniqueWeights\": { \"flow-kirikaeshi\": 0.2 } }")), "katana's form is not a longsword's (the longsword's flow book has no kirikaeshi)");
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"kesa\": -1 } }")));
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.WoodenClub, Edu("{ \"ClubSwingWeights\": { \"Slash\": 1 } }")));
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.WoodenClub, Edu("{ \"ClubSwingWeights\": { \"Chop\": 0, \"Side\": 0, \"Thrust\": 0 } }")), "nothing to swing");
@@ -205,7 +205,7 @@ public sealed class WeaponStyleTests
     {
         var only = WeaponCatalog.Textbook(WeaponKind.Katana) with
         {
-            TechniqueWeights = FormSwordsman.Forms(WeaponKind.Katana).ToDictionary(f => f.Name, f => f.Name == "kesa" ? 1f : 0f),
+            TechniqueWeights = FormSwordsman.Forms(WeaponKind.Katana).ToDictionary(f => f.Name, f => f.Name == "flow-kesa" ? 1f : 0f),
         };
         var corners = BoxingCorners.Default with
         {
@@ -246,7 +246,7 @@ public sealed class WeaponStyleTests
 
         Assert.IsNotEmpty(used, "it swings");
         Assert.HasCount(1, used, "only the form with weight is thrown");
-        Assert.Contains("kesa", used);
+        Assert.Contains("flow-kesa", used);
     }
 
     [TestMethod]

@@ -9,6 +9,44 @@ namespace MiniRing.Tests;
 public sealed class StudioWindowTests
 {
     [TestMethod]
+    public void ScenesBuildAndSwitchWithoutChangingTheFighter()
+    {
+        var id = CharacterRoster.All[0].Id;
+        using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), id);
+        studio.Step(default, 1f / 240f);
+        Assert.IsNull(studio.SceneGame!.Bag);
+        studio.Request(id, "bag");
+        studio.Step(default, 1f / 240f);
+        Assert.IsNotNull(studio.SceneGame!.Bag);
+        Assert.AreEqual(MiniRing.Training.BagSession.Ring, studio.SceneGame.Layout);
+        studio.Request(id, "dummy");
+        studio.Step(default, 1f / 240f);
+        Assert.IsNull(studio.SceneGame!.Bag);
+        Assert.AreEqual(RingLayout.DrillBoxing, studio.SceneGame.Layout);
+        Assert.AreEqual(id, studio.FighterId);
+        Assert.ThrowsExactly<ArgumentException>(() => studio.Request(id, "unknown"));
+    }
+
+    [TestMethod]
+    public void ForcePanelSeparatesJointAndGhostAndCanBeDisabled()
+    {
+        var red = CharacterRoster.All[0];
+        var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red, CharacterRoster.All[1], 1));
+        var visible = true;
+        using var source = new StageSource(game, forceVisible: () => visible);
+        for (var i = 0; i < 3; i++) { source.Step(default, 1f / 240f); }
+        var lines = source.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720));
+        var joint = lines.Single(line => line.Text.StartsWith("脚の関節", StringComparison.Ordinal));
+        var ghost = lines.Single(line => line.Text.StartsWith("直接支持", StringComparison.Ordinal));
+        Assert.AreNotEqual(joint.Color, ghost.Color);
+        StringAssert.Contains(joint.Text, " N");
+        StringAssert.Contains(ghost.Text, " N");
+        visible = false;
+        source.Step(default, 1f / 240f);
+        Assert.IsFalse(source.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new System.Numerics.Vector2(1280, 720))
+            .Any(line => line.Text.StartsWith("直接支持", StringComparison.Ordinal)));
+    }
+    [TestMethod]
     public void StagePanelUsesTheLiveBodyValues()
     {
         var red = CharacterRoster.All[0];

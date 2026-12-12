@@ -318,5 +318,9 @@
     "DefenseShare": 0.3,
     "DefenseValues": { "HeadX": 2, "HeadY": 2, "VsStraight": 1, "DefenseRate": 2 },
     "Caution": 0.5
-  }
+  },
+  "PunchDrive": 0.3,
+  "LungeRange": 0.6,
+  "LungeExit": 0,
+  "LungeCounter": 0.5
 }

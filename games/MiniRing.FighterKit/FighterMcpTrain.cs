@@ -167,6 +167,7 @@ internal static class FighterMcpTrain
             try
             {
                 File.Move(tempBackup, backup);
+                FighterMcpHistory.Snapshot(root, id, File.ReadAllBytes(FighterPackage.ManifestPath(root, id))); // 練習の前の目録を履歴へ
                 File.Move(stagedManifest, FighterPackage.ManifestPath(root, id), overwrite: true);
                 committed = true;
             }

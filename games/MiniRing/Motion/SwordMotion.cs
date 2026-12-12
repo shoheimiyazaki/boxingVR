@@ -82,6 +82,9 @@ public sealed record SwordMotion(string Name, float FrameTime, IReadOnlyList<Mot
     /// <summary>打ち終わりの時刻 [型の秒]。長い戻しが打点の測定へ混じらないよう、キーで決める。null は全区間。</summary>
     public float? StrikeUntil { get; init; }
 
+    /// <summary>的を通る時刻 [型の秒]（流れる型の鍵の表の当たりの時刻。<see cref="FlowForms.Build"/> が入れる）。手作りの型・記録の型は null。</summary>
+    public IReadOnlyList<float>? Strikes { get; init; }
+
     /// <summary>長さ [s]（録った速さ）。</summary>
     public float Duration => (Frames.Count - 1) * FrameTime;
 

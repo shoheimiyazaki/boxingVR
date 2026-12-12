@@ -51,17 +51,18 @@ public sealed class BatFormsTests
     public void TheBat_IsDrivenByTheSwordsmanLikeFormsAndATextbook()
     {
         Assert.IsTrue(FormSwordsman.Handles(WeaponKind.Bat));
-        Assert.IsFalse(FormSwordsman.Handles(WeaponKind.WoodenClub), "the one-handed club keeps its own bot");
+        Assert.IsFalse(FormSwordsman.Handles(WeaponKind.WoodenClub), "the club is one-handed (its forms move the right hand only: 2026-12-10, lab flow forms)");
         Assert.IsTrue(WeaponCatalog.HasBot(WeaponKind.Bat));
         Assert.AreEqual("bat", WeaponCatalog.Textbook(WeaponKind.Bat).Name);
         Assert.AreEqual("バット", MiniRing.Characters.FighterCharacter.WeaponLabel(WeaponKind.Bat));
         Assert.AreEqual(BatForms.Spacing, FormSwordsman.Spacing(WeaponKind.Bat), 0f);
         Assert.AreEqual(BatForms.Spacing, Weapon.HandSpacing / ArmReach(), 0.003f, "the hand spacing is the bat's own, in arm lengths");
         var (light, heavy) = FormSwordsman.PlayerForms(WeaponKind.Bat);
-        Assert.AreEqual("poke-body", light.Name);
-        Assert.AreEqual("chop", heavy.Name);
-        Assert.Throws<ArgumentOutOfRangeException>(() => FormSwordsman.CheckTechniqueNames(WeaponKind.Bat, new Dictionary<string, float> { ["tsuki"] = 1f }));
-        FormSwordsman.CheckTechniqueNames(WeaponKind.Bat, new Dictionary<string, float> { ["chop"] = 2f, ["butt"] = 0f });
+        // 2026-12-10: バットの既定の型はラボの流れる型（両手のこん棒の技の表 + バットの振り）。手作りの型（chop・butt…）は FormSwordsman.LegacyBatForms。
+        Assert.AreEqual("flow-tsuki", light.Name);
+        Assert.AreEqual("flow-bat-swing", heavy.Name);
+        Assert.Throws<ArgumentOutOfRangeException>(() => FormSwordsman.CheckTechniqueNames(WeaponKind.Bat, new Dictionary<string, float> { ["chop"] = 1f }));
+        FormSwordsman.CheckTechniqueNames(WeaponKind.Bat, new Dictionary<string, float> { ["flow-bat-swing"] = 2f, ["flow-men"] = 0f });
     }
 
     [TestMethod]
@@ -188,8 +189,10 @@ public sealed class BatFormsTests
     public void TheBotPool_KeepsTheLongFormsAndLeavesTheInnerRangeOnesOut()
     {
         var arm = ArmReach();
-        var pool = FormSwordsman.Techniques(WeaponKind.Bat, arm).Select(t => t.Name).ToHashSet();
-        var all = FormSwordsman.Techniques(WeaponKind.Bat, arm, 0f).ToDictionary(t => t.Name, t => t.Range);
+        // 退避した手作りの型の間合いの作り（2026-12-10 から既定はラボの流れる型。ここは退避した型の仕組みとして確かめる）。
+        var all = FormSwordsman.LegacyBatForms.Select(f => new MotionTechnique(f.Name, WeaponKind.Bat, f, 1.408f))
+            .ToDictionary(t => t.Name, t => StrikeDrill.ReachOf(t, arm));
+        var pool = all.Where(p => p.Value >= FormSwordsman.MinReach).Select(p => p.Key).ToHashSet();
         Assert.HasCount(BatForms.Forms().Count, all);
         Assert.IsFalse(pool.Contains("butt"), "the grip-end strike is an inner-range form");
         Assert.IsFalse(pool.Contains("front-kick"), "the front kick is an inner-range form");

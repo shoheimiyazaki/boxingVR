@@ -47,7 +47,7 @@ public static class StrikeDrill
     {
         ArgumentNullException.ThrowIfNull(technique);
         var bot = new SwordsmanBot([technique], guard, seed: seed, rate, rest: 1000f, exact: true, tuning: tuning, aim: aimTuning) { Aim = aim };
-        using var game = new BoxingGame(tuning, seed: seed, corners: new BoxingCorners("stand", _ => target?.Invoke() ?? new StandGuard(), _ => bot, PlayerWeapon: technique.Weapon, PlayerTwoHanded: technique.Weapon != WeaponKind.IronSword, PlayerWear: wear));
+        using var game = new BoxingGame(tuning, seed: seed, corners: new BoxingCorners("stand", _ => target?.Invoke() ?? new StandGuard(), _ => bot, PlayerWeapon: technique.Weapon, PlayerTwoHanded: technique.Weapon is not (WeaponKind.IronSword or WeaponKind.WoodenClub), PlayerWear: wear)); // 片手剣・こん棒は片手（試合と同じ: FormSwordsman.Handles）
         var victim = game.Cpu.Voxels!;
         var start = Count(victim);
         var sword = game.WeaponOf(game.Player)!;

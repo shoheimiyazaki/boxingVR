@@ -30,10 +30,17 @@ public sealed class StudioLink : IDisposable
         {
             try
             {
-                await using var pipe = new NamedPipeServerStream(_session.Pipe, PipeDirection.InOut, 4, PipeTransmissionMode.Byte,
+                var pipe = new NamedPipeServerStream(_session.Pipe, PipeDirection.InOut, 4, PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await pipe.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false);
-                await Serve(pipe, _stop.Token).ConfigureAwait(false);
+                // 1 接続ごとに別の仕事で処理する（質問の答えを待つ間も、ほかの要求を受ける）。パイプは仕事の中で閉じる。
+                var served = pipe;
+                _ = Task.Run(async () =>
+                {
+                    try { await Serve(served, _stop.Token).ConfigureAwait(false); }
+                    catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or JsonException) { }
+                    finally { await served.DisposeAsync().ConfigureAwait(false); }
+                });
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) when (e is IOException or ObjectDisposedException or UnauthorizedAccessException or JsonException)
@@ -45,14 +52,16 @@ public sealed class StudioLink : IDisposable
 
     private async Task Serve(Stream pipe, CancellationToken token)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        readTimeout.CancelAfter(TimeSpan.FromSeconds(30));
         using var reader = new StreamReader(pipe, new UTF8Encoding(false), false, 4096, leaveOpen: true);
-        var line = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
-        var reply = Dispatch(line, _session.Token, _handler);
+        var line = await reader.ReadLineAsync(readTimeout.Token).ConfigureAwait(false);
+        var reply = await Task.Run(() => Dispatch(line, _session.Token, _handler), token).ConfigureAwait(false); // 質問は答えが出るまで待つので、書きの期限は答えの後から数える
+        using var writeTimeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        writeTimeout.CancelAfter(TimeSpan.FromSeconds(30));
         var bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(reply) + "\n");
-        await pipe.WriteAsync(bytes, timeout.Token).ConfigureAwait(false);
-        await pipe.FlushAsync(timeout.Token).ConfigureAwait(false);
+        await pipe.WriteAsync(bytes, writeTimeout.Token).ConfigureAwait(false);
+        await pipe.FlushAsync(writeTimeout.Token).ConfigureAwait(false);
     }
 
     /// <summary>1 行の要求を合言葉で確かめて処理する（窓を出さないで試せる）。合言葉が違う・壊れた JSON は拒む。</summary>

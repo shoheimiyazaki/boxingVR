@@ -73,3 +73,6 @@ Claude Desktop の `claude_desktop_config.json`（その他の MCP クライア�
 同じフォルダに `vgv-studio.exe` があれば、`studio_open` で 3D の窓を開ける。`show(id)` で体を見せ、`fighter_edit` で体格を変えると窓が自動で替わり、変わった部位が光る。`narrate(text)` で今していることを窓に出す（道具を呼ぶと自動でも出る）。`capture` は体の PNG を返す。窓が無くても全部の道具は動く。`vgv-fighter mcp --studio never` で窓を開かない。
 
 `measure(id, kind="body"|"circulation"|"materials")` は窓なしで生成直後の体を読み、単位つきの JSON を返す。心拍は見た目の換算。窓では C で体質の一時プレビューを切り替える（保存は `fighter_edit`）。M は循環と部位質量の切り替え、N は質量表の次ページ。CT は未実装。
+# 窓なしスパーリング
+
+`spar(red, blue, seconds=30, seed=1, dummy=null)` は名簿またはユーザーの ID 同士を試合させる。青をダミーにするには `dummy` に `still`・`guard`・`evade` を指定する。`blue="dummy"` なら標準の素手の体を使う。返る部位別の値は被弾による損傷点で、ボクセル欠損量ではない。窓での操作・記録・動画は未実装。

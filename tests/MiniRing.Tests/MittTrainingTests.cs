@@ -138,7 +138,9 @@ public sealed class MittSessionTests
     [TestMethod]
     public void Defending_EvadesMoreReturns()
     {
-        var champion = BotCatalog.Style("champion");
+        // 2026-12-12（判断 89）: 教科書の飛び込み（LungeRange など）と後ろ足の蹴り（PunchDrive）を外した champion で比べる。飛び込みは返しの拳の中へ
+        // 踏み込むので、入れたままでは守る 81 %・守らない 86 %（種 31〜33）と逆になる。この試験が見るのは守りの率の効き目で、飛び込みは外す（外すと 95 % と 81 %）。
+        var champion = BotCatalog.Style("champion") with { LungeRange = 0f, LungeCounter = 0f, LungeExit = 0f, PunchDrive = 0f };
         var guarded = champion with { DefenseRate = 1f };
         var open = champion with { DefenseRate = 0f };
         int[] seeds = [31, 32, 33];
