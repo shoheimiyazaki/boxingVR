@@ -36,7 +36,6 @@
   },
   "AutoAim": false,
   "Clearance": null,
-  "Stance": {"Raise":0,"Forward":0,"Inward":0,"Tilt":-0.4,"Sink":0.08,"Turn":0,"Near":1.2,"Far":2.4},
   "Pacing": {
     "GripSlack": 0.25,
     "AngleSlack": 0.6,
