@@ -7,6 +7,7 @@ using System.Text.Json.Serialization;
 using MiniRing.Characters;
 using MiniRing.Diagnostics;
 using MiniRing.Training;
+using MiniRing.Studio;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -193,6 +194,11 @@ internal static class FighterMcpTools
             throw KitException.Usage($"'{id}' は武器（{CharacterFile.WeaponName(weapon)}）を握ります。袋は拳の練習です。", $"'{id}' holds a weapon ({CharacterFile.WeaponName(weapon)}); the bag is for fists.");
         }
         var result = BagSession.Run(fighter.Style, fighter.Build, [new BagRound(combo, (float)seconds)], seed);
+        if (StudioClient.Mode != StudioMode.Never)
+        {
+            var reply = StudioClient.Send(t => new StudioRequest(t, "play", Id: id, Text: combo, Seconds: seconds, Seed: seed, Root: Root(root)), TimeSpan.FromSeconds(3), out var why);
+            if (reply is null || !reply.Ok) { Console.Error.WriteLine("窓の再生: " + (reply?.Error ?? why)); }
+        }
         var punches = new JsonArray();
         foreach (var punch in result.Punches)
         {

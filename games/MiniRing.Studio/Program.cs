@@ -26,7 +26,8 @@ var demo = Option("--demo");
 if (demo is not null and not "ct") { throw new ArgumentException($"未知のデモ: {demo}"); }
 var scene = Option("--scene") ?? "stand";
 StudioGame.ValidateScene(scene);
-using var studio = new StudioGame(root, log, initial, scene);
+var dummy = StudioGame.ParseDummy(Option("--dummy"));
+using var studio = new StudioGame(root, log, initial, scene, dummy);
 if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
 string? pendingCamera = null;
@@ -101,9 +102,20 @@ StudioReply Handle(StudioRequest request)
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
-            studio.Request(request.Id, request.Scene ?? "stand");
+            var dummyMode = StudioGame.ParseDummy(request.Dummy);
+            studio.Request(request.Id, request.Scene ?? "stand", dummyMode);
             if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
             return Status("表示を要求しました / show requested");
+        case "play":
+            if (request.Id is null || request.Text is null || request.Seconds is not { } seconds || request.Seed is not { } seed)
+                { return new StudioReply(false, Error: "再生の引数が足りません / missing playback arguments"); }
+            if (request.Root is null || !string.Equals(Path.GetFullPath(request.Root).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                { return new StudioReply(false, Error: "ファイターのフォルダが窓と違います / fighter root differs from studio"); }
+            var (trainee, loadError) = FighterLoader.Load(root, request.Id);
+            if (trainee is null) { return new StudioReply(false, Error: loadError); }
+            if (trainee.Weapon is not null) { return new StudioReply(false, Error: "武器を持つファイターは袋を打てません / weapon-equipped fighter"); }
+            studio.Play(request.Id, request.Text, (float)seconds, seed);
+            return Status("袋打ちの再生を要求しました / bag playback requested");
         default:
             return new StudioReply(false, Error: $"未知の要求: {request.Cmd} / unknown command");
     }

@@ -129,6 +129,8 @@
 
 ## 8. 実装の記録
 
+- 2026-12-12 S4W: 窓のダミー入力、窓への袋打ち再生、力表示の頭なしテストを追加。窓の撮影・目視は未実施。詳細は `CODEX_REPORT_STUDIO_S4W.md`。
+
 - 2026-12-12 S4 中核（枝 claude/studio-s4）: 通常の体に付ける still / guard / evade の入力と、窓なし MCP `spar` を追加。試合・被弾点・チェックサムは既存の `BoxingGame` と集計を使う。窓での操作・記録・動画は未着手。詳細は `CODEX_REPORT_STUDIO_S4.md`。
 
 - 2026-12-12 S0（枝 codex/studio-s0）: 公式 SDK ModelContextProtocol 2.3.1 の stdio サーバー、既存コマンドの MCP 化、読取・検証付き編集・GPU 画像と CPU 正面フォールバックを追加。長い操作は進捗と取消しに対応。試合のリプレイは一時ファイル、練習は一時コピーで実行して正常終了時だけ反映する。

@@ -69,7 +69,11 @@ public sealed record StudioRequest(
     [property: JsonPropertyName("camera")] string? Camera = null,
     [property: JsonPropertyName("text")] string? Text = null,
     [property: JsonPropertyName("options")] string[]? Options = null,
-    [property: JsonPropertyName("timeoutSeconds")] int? TimeoutSeconds = null);
+    [property: JsonPropertyName("timeoutSeconds")] int? TimeoutSeconds = null,
+    [property: JsonPropertyName("dummy")] string? Dummy = null,
+    [property: JsonPropertyName("seconds")] double? Seconds = null,
+    [property: JsonPropertyName("seed")] int? Seed = null,
+    [property: JsonPropertyName("root")] string? Root = null);
 
 /// <summary>窓の答え。</summary>
 public sealed record StudioReply(

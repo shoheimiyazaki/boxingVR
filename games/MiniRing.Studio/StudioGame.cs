@@ -20,7 +20,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public const float HighlightSeconds = 1.5f;
     private const float ErrorSeconds = 12f;
 
-    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase) : IDisposable
+    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee) : IDisposable
     {
         public void Dispose() { Presentation.Dispose(); Source.Dispose(); }
     }
@@ -31,6 +31,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private readonly object _gate = new();
     private string? _requestedId;
     private string _scene;
+    private DummyMode? _dummy;
+    private (string Combo, float Seconds, int Seed)? _play;
     private bool _reloadRequested;
     private Loaded? _current;
     private ChangedPart _highlight;
@@ -45,10 +47,11 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private CtAxis _ctAxis;
     private int _ctIndex = CtSection.SliceCount / 2;
 
-    public StudioGame(string root, ActivityLog log, string? initialId, string scene = "stand")
+    public StudioGame(string root, ActivityLog log, string? initialId, string scene = "stand", DummyMode? dummy = null)
     {
         ValidateScene(scene);
         _scene = scene;
+        _dummy = dummy ?? (scene == "dummy" ? DummyMode.Still : null);
         _root = root;
         _log = log;
         _requestedId = initialId;
@@ -71,22 +74,36 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             lock (_gate)
             {
                 if (_current is null) { return null; }
-                var sense = _current.Presentation.Latest.Player;
+                var sense = _current.Trainee ? _current.Presentation.Latest.Cpu : _current.Presentation.Latest.Player;
                 return (sense.Self.Origin, sense.SelfHead);
             }
         }
     }
 
     /// <summary>表示するファイターを替える（<paramref name="id"/> が null なら今のまま読み直す）。どのスレッドからでも。</summary>
-    public void Request(string? id, string? scene = null)
+    public void Request(string? id, string? scene = null, DummyMode? dummy = null)
     {
         if (scene is not null) { ValidateScene(scene); }
         lock (_gate)
         {
             if (id is not null) { _requestedId = id; }
             if (scene is not null) { _scene = scene; }
+            if (scene is not null) { _dummy = dummy ?? (scene == "dummy" ? DummyMode.Still : null); _play = null; }
             _reloadRequested = true;
         }
+    }
+
+    public static DummyMode? ParseDummy(string? value) => value switch
+    {
+        null => null, "still" => DummyMode.Still, "guard" => DummyMode.Guard, "evade" => DummyMode.Evade,
+        _ => throw new ArgumentException("dummy は still / guard / evade です / invalid dummy mode"),
+    };
+
+    public void Play(string id, string combo, float seconds, int seed)
+    {
+        if (!float.IsFinite(seconds) || seconds is < 2 or > 60) { throw new ArgumentException("seconds は 2〜60 です"); }
+        _ = MiniRing.Bots.Combo.Named(combo);
+        lock (_gate) { _requestedId = id; _scene = "bag"; _dummy = null; _conditionIndex = 0; _play = (combo, seconds, seed); _reloadRequested = true; }
     }
 
     /// <summary>ファイルを変えず、表示する体の体質だけを切り替える。</summary>
@@ -243,19 +260,25 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private Loaded Build(FighterCharacter fighter, string conditionName, bool ghost = false)
     {
         var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
-        var scene = Scene;
+        string scene;
+        DummyMode? dummyMode;
+        (string Combo, float Seconds, int Seed)? play;
+        lock (_gate) { (scene, dummyMode, play) = (_scene, _dummy, _play); }
+        var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
             Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
             Training = scene == "bag" ? TrainingScene.HeavyBag : null,
         };
-        var game = new BoxingGame(seed: 1, corners: corners);
+        if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        var game = playback?.Game ?? new BoxingGame(seed: 1, corners: corners);
         try
         {
-            var ct = CtSection.Capture(game.Player);
-            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null);
+            var subject = playback is null ? game.Player : game.Cpu;
+            var ct = CtSection.Capture(subject);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null, playback);
             var presentation = new SnapshotMatchGame(game, source, () => 1f);
-            return new Loaded(fighter, game, presentation, source, game.Player.PelvisPosition);
+            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, playback is not null);
         }
         catch
         {
@@ -279,7 +302,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var age = (float)(_clock.Elapsed.TotalSeconds - start);
         if (parts != ChangedPart.None && age < HighlightSeconds)
         {
-            var sense = current.Presentation.Latest.Player;
+            var sense = current.Trainee ? current.Presentation.Latest.Cpu : current.Presentation.Latest.Player;
             extra.AddRange(ChangedParts.Outline(parts, sense.Self.Origin, sense.SelfHead, BoxingGame.RingSurfaceHeight, 1f - (age / HighlightSeconds), display.Point));
         }
         return (instances, extra);
@@ -355,7 +378,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (current is null) { return null; }
         var display = current.Game.Display;
         var (origin, direction) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
-        var fighter = current.Game.Player;
+        var fighter = current.Trainee ? current.Game.Cpu : current.Game.Player;
         var world = current.Game.World;
         var parts = fighter.PartLabels().Select(kv =>
         {
@@ -365,7 +388,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         // 光線は表示の座標（人形の大きさ）、部位は物理の座標なので、光線を物理の座標へ戻して比べる
         var picked = FeedbackPins.Pick(display.ToPhysics(origin), direction, parts);
         if (picked is not { } hit) { return null; }
-        var pin = Pins.Add(_clock.Elapsed.TotalSeconds, current.Fighter.Id, "stand", hit.Part, hit.Center, hit.Speed, hit.Distance);
+        var pin = Pins.Add(_clock.Elapsed.TotalSeconds, current.Fighter.Id, Scene, hit.Part, hit.Center, hit.Speed, hit.Distance);
         _log.Add($"指摘のピン {pin.Number}: {pin.Part}", _clock.Elapsed.TotalSeconds);
         return pin;
     }
