@@ -76,6 +76,7 @@
 ボットは名前（legacy, boxer, outboxer, swarmer, counter, slugger, champion）か、スタイルの JSON ファイルのパス。
 
 その他のコマンド（引数の名前だけ。意味は各 Lab のクラスの冒頭の注釈と docs/TOOLS.md。説明を書いたら上へ移す）:
+  weaponexcitement [--chars] [--bouts] [--seconds] [--seed] [--parallel] [--out] [--events 1] [--only a:b] [--overlay file.json] [--dist sec]
   handlelab [--pairs] [--fist] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--style-katana] [--style-longsword] [--style-club] [--style-staff] [--style-swordshield] [--style-bat] [--title]
   handlespar [--trainee] [--opponents] [--held-out] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--start] [--best] [--out]
   maailab [--chars] [--focus id,..] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--json] [--csv] [--ranges]
