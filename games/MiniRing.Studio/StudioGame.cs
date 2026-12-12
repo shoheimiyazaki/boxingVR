@@ -107,6 +107,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     public bool CtVisible => _ctVisible;
     public void ToggleCt() => _ctVisible = !_ctVisible;
+    internal void ShowCt(CtAxis axis, int index) { _ctVisible = true; _ctAxis = axis; _ctIndex = Math.Clamp(index, 0, CtSection.SliceCount - 1); }
     public void NextCtAxis() => _ctAxis = (CtAxis)(((int)_ctAxis + 1) % 3);
     public void MoveCt(int delta) => _ctIndex = Math.Clamp(_ctIndex + delta, 0, CtSection.SliceCount - 1);
     public void DragCt(Vector2 position, Vector2 screen)

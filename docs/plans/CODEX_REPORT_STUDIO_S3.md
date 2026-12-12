@@ -1,4 +1,4 @@
-﻿# S3 作業報告（未完了）
+# S3 作業報告（未完了）
 
 枝 `claude/studio-s3`。設計者の決定に従い、脚の関節力だけで体重を支えることは条件にしない。静止時の帳簿の検証には床・壁・物・相手・外力・減衰・GhostForce を含めた。物理と版は変更していない。
 
@@ -10,7 +10,7 @@
 
 ## 場面の契約（S5 向け）
 
-`vgv-studio --fighter <id> [--scene stand|bag|dummy] [--root <path>] [--no-link] [--force]`、または MCP の `show(id, scene="stand"|"bag"|"dummy", camera="front"|"side"|"top")` で場面を指定できる。既定は stand。seed 1、いずれも現在は構えのみの入力。bag は練習の HeavyBag と BagSession の配置、dummy は通常の対戦相手とドリルの配置を使う。いずれも `StepStage` で進み、打撃はまだ実行・記録しない。`play`、`--demo`、場面の記録・シークは未実装であり、打撃再現の契約はまだない。
+`vgv-studio --fighter <id> [--scene stand|bag|dummy] [--root <path>] [--no-link] [--force]`、または MCP の `show(id, scene="stand"|"bag"|"dummy", camera="front"|"side"|"top")` で場面を指定できる。既定は stand。seed 1、いずれも現在は構えのみの入力。bag は練習の HeavyBag と BagSession の配置、dummy は通常の対戦相手とドリルの配置を使う。いずれも `StepStage` で進み、打撃はまだ実行・記録しない。`play`、`--demo play`、場面の記録・シークは未実装であり、打撃再現の契約はまだない。
 
 ## 確認と残り
 
@@ -26,4 +26,10 @@
 ## 追加調査（2026-12-12）
 
 - 袋との接触は `HeavyBag` の説明どおり Bepu の接触で、打撃判定は通らない。`BagMeter` と `PhysicsWorld.ContactForcesOn` の記録には拳に乗った質量がない。一方、ダミーへの `RecentHits` には `ImpactMass` がある。`Fighter.ArticulatedMass` 等は存在するが、袋の既存計測値として記録されたものではない。
-- 袋の質量を新たに評価して返すことは「既存の計測器の値をそのまま読む」という今回の指定と区別が必要なため、`play` は実装していない。指定順に従い `--demo` と録画も未実施。CT の骨・臓器の見え方は未確認。
+- 袋の質量を新たに評価して返すことは「既存の計測器の値をそのまま読む」という今回の指定と区別が必要なため、`play` は実装していない。当時は `--demo` と録画は未実施だった。
+
+## CT デモの追加確認（2026-12-12）
+
+- `--demo ct` は T と同じ CT 表示を開き、3 秒ごとに面と位置を変える。Windows ではデモ窓を (40, 10)、1330×780 に置いて最前面化を試みる。キー送信は使わない。面・位置の順序は窓なしの `StudioDemoTests` で検証した。
+- 指定範囲で gdigrab 録画し、`tools/sheet.py` の 9 コマを目視した。断面は面・位置に応じて変化するが、体の大きさに対して黒い CT 枠内の像が非常に小さく、ほぼ空の断面も多い。色分けされた組織は見えるものの、骨・臓器を形として識別できるとは言えない。S2 の見え方には改善が必要。
+- `--demo play:<technique>` と `--demo pin` は未実装。MCP `play` も未実装。設計者は袋の乗った質量に接触時の既存 `Fighter.ArticulatedMass` 等を使用することを許可した。新しい式は不要。

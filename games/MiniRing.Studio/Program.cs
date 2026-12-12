@@ -21,6 +21,8 @@ if (Option("--root") is not null) { Environment.SetEnvironmentVariable(UserFight
 var log = new ActivityLog();
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var initial = Option("--fighter") ?? CharacterRoster.All[0].Id;
+var demo = Option("--demo");
+if (demo is not null and not "ct") { throw new ArgumentException($"未知のデモ: {demo}"); }
 var scene = Option("--scene") ?? "stand";
 StudioGame.ValidateScene(scene);
 using var studio = new StudioGame(root, log, initial, scene);
@@ -96,6 +98,7 @@ void ApplyCamera(string preset)
 
 var keys = new (Key Key, string Preset)[] { (Key.Number1, "front"), (Key.Number2, "side"), (Key.Number3, "top") };
 var cameraPlaced = false;
+var demoWindowPlaced = false;
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
@@ -105,7 +108,9 @@ try
 {
     GameHost.Run(profiler, options, studio, (input, _, size) =>
     {
+        if (demo is not null && !demoWindowPlaced) { demoWindowPlaced = DemoWindow.Place(); }
         Watch();
+        if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
         if (input.WasKeyPressed(Key.C)) { studio.NextCondition(); }
         if (input.WasKeyPressed(Key.M)) { studio.ToggleMassPanel(); }
         if (input.WasKeyPressed(Key.N)) { studio.NextMassPage(); }
