@@ -81,6 +81,17 @@ internal static class GuardLab
     ];
 
     /// <summary>
+    /// 3 周目（頭と足で外す・構え。<c>--compare cycle3</c>）の比べる守り。0 現行 Step、1〜3 頭を横へ外す候補（Slip 0.15 / 0.3 / 0.5 腕）。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle3 { get; } =
+    [
+        new("現行 Step", SwordDefense.Adopted, CounterAttack: true),
+        new("Slip 0.15", SwordDefense.Adopted with { Slip = 0.15f }, CounterAttack: true),
+        new("Slip 0.3", SwordDefense.Adopted with { Slip = 0.3f }, CounterAttack: true),
+        new("Slip 0.5", SwordDefense.Adopted with { Slip = 0.5f }, CounterAttack: true),
+    ];
+
+    /// <summary>
     /// 型の技を名前で選べる打ち手。方向の分類は報告の見出しだけに使い、守りの判断には渡さない。
     /// 型に技が増えたら、この列挙へ自動的に入り、--techniques でその名前を指定できる。
     /// </summary>

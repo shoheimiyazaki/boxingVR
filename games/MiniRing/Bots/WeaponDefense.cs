@@ -587,6 +587,7 @@ public static class WeaponDefense
         var ring = sense.Arena;
         var side = Vector3.Cross(Vector3.UnitY, face);
         var swinging = lines.Where(l => l.SwingSpeed >= defense.ThreatSpeed * reach).ToList();
+        IReadOnlyList<Vector3> heads = defense.Slip > 0f ? [.. HeadMoves, new Vector3(defense.Slip, 0f, 0f), new Vector3(-defense.Slip, 0f, 0f)] : HeadMoves;
         var best = (Move: Vector3.Zero, Head: Vector3.Zero);
         var bestKey = (Inside: false, Depth: float.MaxValue, Severity: float.MaxValue, Gap: float.MinValue);
         for (var d = -1; d < 8; d++)
@@ -594,7 +595,7 @@ public static class WeaponDefense
             var move = d < 0 ? Vector3.Zero : (face * MathF.Cos(d * MathF.PI / 4f)) + (side * MathF.Sin(d * MathF.PI / 4f));
             var end = sense.Self.Origin + (move * (walkSpeed * defense.Horizon)) - ring.Center;
             var inside = MathF.Max(MathF.Abs(end.X), MathF.Abs(end.Z)) < ring.Half - (0.5f * reach);
-            foreach (var head in HeadMoves)
+            foreach (var head in heads)
             {
                 var headWorld = sense.Self.Rotate(head * reach);
                 var severity = 0f;
