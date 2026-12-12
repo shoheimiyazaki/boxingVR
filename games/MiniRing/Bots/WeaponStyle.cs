@@ -30,6 +30,9 @@ public sealed record WeaponStyle
     /// <summary>間合いの取り合い（打って離れる）。null なら、遠間で構えて技を 1 つずつ狙って詰める（今の試合の既定）。</summary>
     public HitAndAway? HitAndAway { get; init; }
 
+    /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら武器の基の構えのまま。</summary>
+    public GuardStance? Stance { get; init; }
+
     /// <summary>狙いの付け方（通り道のずらし方）。</summary>
     public AimTuning Aim { get; init; } = new();
 
@@ -148,6 +151,7 @@ public sealed record WeaponStyle
         _ = Defense.Validated();
         _ = HitAndAway?.Validated();
         _ = Aim.Validated();
+        _ = Stance?.Validated();
         if (Clearance is { } clearance)
         {
             Check(clearance);

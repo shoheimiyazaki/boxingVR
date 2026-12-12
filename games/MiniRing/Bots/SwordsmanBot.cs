@@ -137,6 +137,7 @@ public sealed class SwordsmanBot : IFighterControl
     private static readonly HitAndAway CloseRecovery = new();
     private readonly IReadOnlyList<MotionTechnique> _techniques;
     private readonly MotionFrame _guard;
+    private MotionFrame _guardNow;
     private readonly Random _random;
     private readonly float _rate;
     private readonly float _walkSpeed;
@@ -210,6 +211,7 @@ public sealed class SwordsmanBot : IFighterControl
 
         _techniques = techniques;
         _guard = guard with { Velocity = default };
+        _guardNow = _guard;
         _random = new Random(seed);
         _rate = rate;
         Rest = rest;
@@ -226,6 +228,9 @@ public sealed class SwordsmanBot : IFighterControl
         _circleSide = _hitAndAway is null || _random.Next(2) == 0 ? 1f : -1f;
         StandOff = techniques.Max(x => x.Range) + 0.2254f;
     }
+
+    /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら基の構えのまま。</summary>
+    public GuardStance? Stance { get; init; }
 
     /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。</summary>
     public float StandOff { get; }
@@ -596,6 +601,7 @@ public sealed class SwordsmanBot : IFighterControl
         toOpponent.Y = 0f;
         var distance = toOpponent.Length();
         _distance = distance;
+        _guardNow = Stance is { } stance ? stance.Apply(_guard, stance.Weight(distance), _spacing) : _guard;
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists);
         WatchOpponent(sense, distance);
@@ -615,7 +621,7 @@ public sealed class SwordsmanBot : IFighterControl
             _current = null;
             _cut.Cancel();
             _cutState = CutState.Off;
-            return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist);
+            return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }
 
         if (_current is { } running && Overran(running, distance))
@@ -693,7 +699,7 @@ public sealed class SwordsmanBot : IFighterControl
         {
             return _block is { } block
                 ? MotionImitation.ToCommand(block, sense, face, 0f, _walkSpeed, _maxTwist)
-                : MotionImitation.ToCommand(_guard with { Head = new Vector3(0f, 0f, -0.15f) }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
+                : MotionImitation.ToCommand(_guardNow with { Head = new Vector3(0f, 0f, -0.15f) }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
         }
 
         // 打たない受け手: 間合いの取り合いが無ければその場で構え、あれば遠間を保って回るだけ。
@@ -706,7 +712,7 @@ public sealed class SwordsmanBot : IFighterControl
         }
         if ((Passive || (CounterOnly && !_counter && !_counterPlanned)) && _hitAndAway is null)
         {
-            return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist);
+            return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }
 
         if (_counter)
@@ -746,7 +752,7 @@ public sealed class SwordsmanBot : IFighterControl
 
         var want = resting ? StandOff - _lost : RangeOf(_plan!);
         var move = distance > want + 0.05634f ? face : distance < want - 0.05634f ? -face : Vector3.Zero;
-        return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist, move);
+        return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, move);
     }
 
     /// <summary>
@@ -940,7 +946,7 @@ public sealed class SwordsmanBot : IFighterControl
             if (_time - _plannedAt <= PlanPatience)
             {
                 var step = distance > RangeOf(plan) + 0.05634f ? face : distance < RangeOf(plan) - 0.05634f ? -face : Vector3.Zero;
-                return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist, Footing(sense, step, face, reach));
+                return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, Footing(sense, step, face, reach));
             }
 
             // 詰めきれなかった（相手も下がった）: 遠間へ戻って待ち直す。
@@ -965,7 +971,7 @@ public sealed class SwordsmanBot : IFighterControl
         }
 
         var circle = _retreating ? Vector3.Zero : lateral * (h.Circle * _circleSide);
-        return MotionImitation.ToCommand(_guard, sense, face, 0f, _walkSpeed, _maxTwist, Footing(sense, keep + circle, face, reach));
+        return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, Footing(sense, keep + circle, face, reach));
     }
 
     /// <summary>
@@ -1026,17 +1032,17 @@ public sealed class SwordsmanBot : IFighterControl
                 _blowTime = _time;
                 // 折れて短くなった刀は、残った長さで受ける。
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
-                _block = parry ? MakeParry(sense, threat, blade, _guard.Blade, null) : null;
-                if (_block is { } parried && _guard.LeftFacing != default)
+                _block = parry ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
+                if (_block is { } parried && _guardNow.LeftFacing != default)
                 {
-                    _block = parried with { Left = _guard.Left, LeftFacing = _guard.LeftFacing }; // 左手は盾の位置（剣の握りの後ろではない）
+                    _block = parried with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing }; // 左手は盾の位置（剣の握りの後ろではない）
                 }
 
                 // 空いた手の物（盾・グローブ）を、来る線が通る所へ差し入れる。受けの構えは、右手の剣の受け（あれば）に左手の目標を足したもの。
                 var covering = _defense.Cover && OffhandRadius > 0f;
                 if (covering)
                 {
-                    var basis = _block ?? _guard;
+                    var basis = _block ?? _guardNow;
                     _block = basis with { Left = WeaponDefense.Cover(sense, threat, basis.Left, basis.LeftFacing, OffhandRadius) };
                 }
 
@@ -1051,10 +1057,10 @@ public sealed class SwordsmanBot : IFighterControl
             {
                 // 迎える線は打ち始めに固定し、負荷の連続量だけ追う。刀の向きの符号は前の受けを基準にして揺れ返しを避ける。
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
-                var adapted = MakeParry(sense, _parryThreat, blade, _block?.Blade ?? _guard.Blade, WeaponDefense.Response(sense, threat, _defense)) ?? _block!.Value;
-                if (_guard.LeftFacing != default)
+                var adapted = MakeParry(sense, _parryThreat, blade, _block?.Blade ?? _guardNow.Blade, WeaponDefense.Response(sense, threat, _defense)) ?? _block!.Value;
+                if (_guardNow.LeftFacing != default)
                 {
-                    adapted = adapted with { Left = _guard.Left, LeftFacing = _guard.LeftFacing };
+                    adapted = adapted with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing };
                 }
 
                 if (_defense.Cover && OffhandRadius > 0f)
@@ -1097,7 +1103,7 @@ public sealed class SwordsmanBot : IFighterControl
         }
 
         return Defending
-            ? MotionImitation.ToCommand((_block ?? _guard) with { Head = _guard.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade)
+            ? MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade)
             : null;
     }
 
@@ -1113,8 +1119,8 @@ public sealed class SwordsmanBot : IFighterControl
             return ideal;
         }
 
-        var from = sense.SelfWeapon.Held && sense.SelfWeapon.Grip != default ? sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach : _guard.Right; // 握っていなければ構えの手から（前の受けの手ではない）
-        return WeaponDefense.ReachableParry(sense, threat, _defense, ideal, from, currentBlade, _guard, blade, _spacing, RearLength ?? float.NaN, _time - _blowTime);
+        var from = sense.SelfWeapon.Held && sense.SelfWeapon.Grip != default ? sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach : _guardNow.Right; // 握っていなければ構えの手から（前の受けの手ではない）
+        return WeaponDefense.ReachableParry(sense, threat, _defense, ideal, from, currentBlade, _guardNow, blade, _spacing, RearLength ?? float.NaN, _time - _blowTime);
     }
 
     /// <summary>

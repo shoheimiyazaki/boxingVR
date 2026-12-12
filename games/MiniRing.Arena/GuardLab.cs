@@ -30,7 +30,7 @@ internal static class GuardLab
     }
 
     /// <summary>守り方 1 つ: 名前・守り・間合いの取り合い（null ならその場で構えて動かない。あれば遠間を保って回る。打ちには出ない）。</summary>
-    internal sealed record Variant(string Name, SwordDefense Defense, HitAndAway? Away = null, bool CounterAttack = false);
+    internal sealed record Variant(string Name, SwordDefense Defense, HitAndAway? Away = null, bool CounterAttack = false, GuardStance? Stance = null);
 
     /// <summary>比べる守り方。</summary>
     public static IReadOnlyList<Variant> Variants { get; } =
@@ -99,6 +99,26 @@ internal static class GuardLab
         new("ThreatSpeed 1.5 Horizon 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Horizon = 0.5f }, CounterAttack: true),
         new("ThreatSpeed 1.8 Horizon 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.8f, Horizon = 0.5f }, CounterAttack: true),
         new("ThreatSpeed 1.8 Horizon 0.3", SwordDefense.Adopted with { ThreatSpeed = 1.8f, Horizon = 0.3f }, CounterAttack: true),
+    ];
+
+    /// <summary>
+    /// 4 周目（構えを防御力の高いものにする。<c>--compare cycle4</c>）の比べる構え。0 は基の構え（現行の教科書の守り）、あとは <see cref="GuardStance"/> の 1 つの値ずつと、距離で寄せる重み。
+    /// 守りの判断（Adopted）は全部同じで、構えだけが違う。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle4 { get; } =
+    [
+        new("基の構え", SwordDefense.Adopted, CounterAttack: true),
+        new("手を上げる +0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.15f)),
+        new("手を下げる -0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: -0.15f)),
+        new("剣先を上げる +0.5", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: 0.5f)),
+        new("剣先を下げる -0.4（下段寄り）", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f)),
+        new("手を前へ +0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Forward: 0.15f)),
+        new("手を引く -0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Forward: -0.15f)),
+        new("手を中心へ 0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Inward: 0.15f)),
+        new("腰を沈める 0.1", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Sink: 0.1f)),
+        new("半身 +0.4", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Turn: 0.4f)),
+        new("半身 -0.4", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Turn: -0.4f)),
+        new("上げ+沈め+剣先 距離で寄せる(1.2〜2.4 m)", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.1f, Tilt: 0.3f, Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
     ];
 
     /// <summary>
@@ -202,6 +222,7 @@ internal static class GuardLab
         {
             Passive = !variant.CounterAttack,
             CounterOnly = variant.CounterAttack,
+            Stance = variant.Stance,
         };
 
     /// <summary>1 本: 打ち手が受け手へ打ち込み、<paramref name="seconds"/> 秒のうちに受け手が失ったものを数える。</summary>
