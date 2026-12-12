@@ -1,0 +1,7 @@
+{ "event": "WVC ウェポンズナイト", "rounds": 3, "break": 20, "out": "media_tmp/tv/wvc-more-1212",
+  "scoutSeeds": [21,22,23,24,25,26], "partLimitMiB": 29,
+  "commentary": { "writer": "prospective", "model": "haiku", "parallel": 2 },
+  "bouts": [
+    { "red": "jin", "blue": "konrad", "seed": "auto", "bout": "第1試合" },
+    { "red": "daichi", "blue": "sean", "seed": "auto", "bout": "第2試合" }
+  ] }
