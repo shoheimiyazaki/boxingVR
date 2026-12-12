@@ -57,6 +57,12 @@ public static class GuardTrial
     {
         ArgumentNullException.ThrowIfNull(attack);
         ArgumentNullException.ThrowIfNull(character);
+        var (game, swordsman) = CreateScene(attack, character, tuning, seed);
+        using (game) { return MeasureGame(attack, game, swordsman, character.Wear == HandWear.Shield, seed, seconds, null); }
+    }
+
+    public static (BoxingGame Game, SwordsmanBot? Defender) CreateScene(Attack attack, FighterCharacter character, FighterTuning tuning, int seed)
+    {
         using var probe = new BoxingGame(tuning, seed, new BoxingCorners("probe", _ => new StandGuard(), CpuBody: character.Build));
         var armReach = probe.Cpu.ArmReach;
         IFighterControl control = character.Weapon is { } weapon && FormSwordsman.HasForms(weapon)
@@ -67,12 +73,17 @@ public static class GuardTrial
             CpuWeapon: character.Weapon, PlayerWeapon: attack.Weapon, CpuTwoHanded: FormSwordsman.Handles(character.Weapon), PlayerTwoHanded: attack.TwoHanded,
             CpuWear: character.Wear, CpuBody: character.Build);
         corners = CharacterBout.WithCharacters(corners, null, character);
-        return Measure(attack, corners, swordsman, character.Wear == HandWear.Shield, tuning, seed, seconds, null);
+        return (new BoxingGame(tuning, seed, corners), swordsman);
     }
 
     private static Trial Measure(Attack attack, BoxingCorners corners, SwordsmanBot? defender, bool shielded, FighterTuning tuning, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep)
     {
         using var game = new BoxingGame(tuning, seed, corners);
+        return MeasureGame(attack, game, defender, shielded, seed, seconds, afterStep);
+    }
+
+    private static Trial MeasureGame(Attack attack, BoxingGame game, SwordsmanBot? defender, bool shielded, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep)
+    {
         var victim = game.Cpu.Voxels!;
         var start = victim.Parts.Sum(p => p.Body.Grid.FilledCount);
         var partStart = victim.Parts.GroupBy(p => p.Kind).ToDictionary(g => g.Key, g => g.Sum(p => p.Body.Grid.FilledCount));

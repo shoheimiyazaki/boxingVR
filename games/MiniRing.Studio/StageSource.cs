@@ -15,11 +15,16 @@ namespace MiniRing.Studio;
 internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
     string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null,
     CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null,
-    Func<bool>? forceVisible = null, float? ghostOpacity = null, bool live = false, StudioBagPlayback? playback = null) : IGame<BoxingInput>
+    Func<bool>? forceVisible = null, float? ghostOpacity = null, bool live = false, StudioBagPlayback? playback = null, float? sceneSeconds = null, bool sceneTrainee = false, float sceneDt = 1f / 240f) : IGame<BoxingInput>
 {
     private BalanceLedger? _ledger;
     private BalanceFrame? _force;
     private float _time;
+    private float _sceneTime;
+    private float _sceneAccumulator;
+    private int _sceneSteps;
+    private int _sceneFinished;
+    public bool SceneFinished => Volatile.Read(ref _sceneFinished) != 0;
     public BoxingGame Game { get; } = game;
 
     public PhysicsWorld World => Game.World;
@@ -32,7 +37,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     {
         if (forceVisible?.Invoke() == true)
         {
-            _ledger ??= new BalanceLedger(Game, g => playback is null ? g.Player : g.Cpu);
+            _ledger ??= new BalanceLedger(Game, g => playback is null && !sceneTrainee ? g.Player : g.Cpu);
         }
         else if (_ledger is not null)
         {
@@ -41,6 +46,20 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
             _force = null;
         }
         if (playback is not null) { playback.Step(); }
+        else if (sceneSeconds is { } limit)
+        {
+            _sceneAccumulator += dt;
+            var spar = sceneDt == 1f / 60f;
+            var stepLimit = (int)MathF.Ceiling(limit / sceneDt);
+            while (_sceneAccumulator >= sceneDt && (spar ? _sceneSteps < stepLimit : _sceneTime < limit))
+            {
+                Game.Step(default, sceneDt);
+                _sceneTime += sceneDt;
+                _sceneSteps++;
+                _sceneAccumulator -= sceneDt;
+            }
+            if (spar ? _sceneSteps >= stepLimit : _sceneTime >= limit) { Volatile.Write(ref _sceneFinished, 1); }
+        }
         else if (live) { Game.Step(default, dt); }
         else { Game.StepStage(dt, StagePose.Center); }
         _time += dt;
@@ -56,7 +75,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
     {
         if (ghostOpacity is not { } opacity) { return Game.BuildVoxelVolumes(); }
-        var fighter = playback is null ? Game.Player : Game.Cpu;
+        var fighter = playback is null && !sceneTrainee ? Game.Player : Game.Cpu;
         if (fighter.Voxels is not { } body) { return []; }
         var draws = body.Layers.Select(part => part.Draw(fighter.Cyanosis, null, fighter.Pallor, fighter.Lividity) with { Opacity = opacity }).ToList();
         DisplaySpace.Standard.Voxels(draws); // 物理の空間 → 表示の空間（BoxingRenderer.FillVoxels の最後と同じ。これが無いと人形の大きさで描かれない）
@@ -80,7 +99,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         {
             list.AddRange(CtView.Text(ct, state.Axis, state.Index, screenSizePixels));
         }
-        var fighter = playback is null ? Game.Player : Game.Cpu;
+        var fighter = playback is null && !sceneTrainee ? Game.Player : Game.Cpu;
         var x = screenSizePixels.X - 345f;
         var white = new Vector4(0.94f, 0.96f, 1f, 1f);
         var red = new Vector4(1f, 0.35f, 0.3f, 1f);
@@ -144,7 +163,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     private CardModel CardOf()
     {
-        var f = playback is null ? Game.Player : Game.Cpu;
+        var f = playback is null && !sceneTrainee ? Game.Player : Game.Cpu;
         return new CardModel(fighterName, FighterCategories.Label(category), f.TotalMass,
             (int)MathF.Round(BodySizing.PhysicalHeightMeters(f.Tuning.Build) * 100f), BaseStats.Of(f), conditionName);
     }

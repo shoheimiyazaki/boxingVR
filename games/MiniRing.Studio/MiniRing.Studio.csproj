@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\MiniRing\MiniRing.csproj" />
+    <ProjectReference Include="..\MiniRing.FighterKit\MiniRing.FighterKit.csproj" />
     <ProjectReference Include="..\..\src\Aigis.Platform\Aigis.Platform.csproj" />
     <ProjectReference Include="..\..\src\Aigis.Player\Aigis.Player.csproj" />
     <InternalsVisibleTo Include="MiniRing.Tests" />

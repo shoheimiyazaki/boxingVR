@@ -383,3 +383,9 @@ CT の試作は T キーでカードとは独立に表示する。Tab で横断�
 MCP `spar(red, blue, seconds=30, seed=1, dummy=null, root=null)` は同じ試合の `BoxingGame` を描画せずに進める。`red` と `blue` は名簿またはユーザーのファイター ID。`dummy` に `still`・`guard`・`evade` を指定すると青の入力だけを置き換える。`blue="dummy"` の場合は標準の素手の体を使う。時間は 0 より大きく 300 秒以下。勝者、取ったラウンド、与えた損傷点・ダウン、被弾部位別の損傷点、チェックサムを返す。勝者は既存の `fighter_bout` と同じ集計上の判定で、部位別はボクセルの欠損量ではなく被弾イベントの点数。同じ版・ファイター・種・時間なら再現できる。
 
 窓での試合表示、ユーザー操作と記録、動画はまだ対応していない。
+
+### check の一覧と場面（S5W）
+
+`vgv-studio --fighter <id> --scene checks` または MCP `show(id, scene="checks")` で check を別の仕事として実行し、窓に進みと結果を出す。bout・techniques・self-weapon・determinism・drill-attack・drill-guard の順で、成功は緑、注意は黄、失敗は赤、場面が無い・再生できない項目は理由付きの灰色。項目をクリックすると同じ種・秒・ファイターの場面を再生する。守りドリルは頭と胸の 2 試行を順に表示する。一覧に戻るにはもう一度 `show(id, scene="checks")` を呼ぶ。
+
+MCP `studio_play_scene(scene)` は `fighter_check` の結果にある `scene` オブジェクトをそのまま受け取る。窓が無い、無効な scene、またはドリルのファイターフォルダが窓と違う場合はエラーを返す。場面はファイルのスナップショットではなく再生時のファイターを読み直すため、check 後にファイルを編集すると結果が変わり得る。

@@ -21,6 +21,7 @@ namespace MiniRing.FighterKit;
 /// </summary>
 internal static class CheckCommand
 {
+    internal static readonly AsyncLocal<Action<string>?> Progress = new();
     public static int Run(KitArgs args, KitReport report)
     {
         args.Allow(1, "vs", "seconds", "seed", "stand-seconds", "quick", "report");
@@ -246,6 +247,7 @@ internal static class CheckCommand
         }
 
         steps.Add(step);
+        Progress.Value?.Invoke($"{name}: {status}");
         report.Line($"  {status.ToUpperInvariant(),-4} {name}: {detail}");
     }
 

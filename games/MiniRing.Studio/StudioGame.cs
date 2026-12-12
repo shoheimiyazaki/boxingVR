@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Numerics;
+using System.Text.Json.Nodes;
+using MiniRing.FighterKit;
 using Aigis.Physics;
 using Aigis.Player;
 using Aigis.Render;
@@ -7,6 +9,7 @@ using Aigis.Render.Voxels;
 using MiniRing.Characters;
 using MiniRing.Presentation;
 using MiniRing.Training;
+using MiniRing.Motion;
 
 namespace MiniRing.Studio;
 
@@ -34,6 +37,11 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private DummyMode? _dummy;
     private (string Combo, float Seconds, int Seed)? _play;
     private bool _reloadRequested;
+    private CheckPlayback? _checkPlayback;
+    private int _guardTrial;
+    private IReadOnlyList<CheckRow> _checkRows = [];
+    private string _checkProgress = "準備中";
+    private int _checkGeneration;
     private Loaded? _current;
     private ChangedPart _highlight;
     private double _highlightStart = -100;
@@ -56,6 +64,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         _log = log;
         _requestedId = initialId;
         _reloadRequested = initialId is not null;
+        if (scene == "checks") { StartChecks(initialId); }
     }
 
     public string? FighterId { get { lock (_gate) { return _current?.Fighter.Id ?? _requestedId; } } }
@@ -63,7 +72,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     internal BoxingGame? SceneGame => Current?.Game;
     public static void ValidateScene(string scene)
     {
-        if (scene is not ("stand" or "bag" or "dummy")) { throw new ArgumentException("scene は stand / bag / dummy です", nameof(scene)); }
+        if (scene is not ("stand" or "bag" or "dummy" or "checks")) { throw new ArgumentException("scene は stand / bag / dummy / checks です", nameof(scene)); }
     }
 
     /// <summary>今の体の頭の位置・腰の位置（物理の空間）。まだ無ければ null。</summary>
@@ -88,9 +97,10 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             if (id is not null) { _requestedId = id; }
             if (scene is not null) { _scene = scene; }
-            if (scene is not null) { _dummy = dummy ?? (scene == "dummy" ? DummyMode.Still : null); _play = null; }
+            if (scene is not null) { _dummy = dummy ?? (scene == "dummy" ? DummyMode.Still : null); _play = null; _checkPlayback = null; }
             _reloadRequested = true;
         }
+        if (scene == "checks") { StartChecks(id ?? FighterId); }
     }
 
     public static DummyMode? ParseDummy(string? value) => value switch
@@ -103,7 +113,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     {
         if (!float.IsFinite(seconds) || seconds is < 2 or > 60) { throw new ArgumentException("seconds は 2〜60 です"); }
         _ = MiniRing.Bots.Combo.Named(combo);
-        lock (_gate) { _requestedId = id; _scene = "bag"; _dummy = null; _conditionIndex = 0; _play = (combo, seconds, seed); _reloadRequested = true; }
+        lock (_gate) { _requestedId = id; _scene = "bag"; _dummy = null; _checkPlayback = null; _conditionIndex = 0; _play = (combo, seconds, seed); _reloadRequested = true; }
     }
 
     /// <summary>ファイルを変えず、表示する体の体質だけを切り替える。</summary>
@@ -160,6 +170,11 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void Step(BoxingInput input, float dt)
     {
         ApplyPending();
+        if (_checkPlayback?.Type == "drill-guard" && _guardTrial == 0 && Current?.Source.SceneFinished == true)
+        {
+            lock (_gate) { _guardTrial = 1; _reloadRequested = true; }
+            ApplyPending();
+        }
         ApplyGhost();
         Current?.Presentation.Step(input, dt);
         Ghost?.Presentation.Step(input, dt); // ゴーストは別の世界で同じ入力を受ける（互いに当たらない）
@@ -259,11 +274,17 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     private Loaded Build(FighterCharacter fighter, string conditionName, bool ghost = false)
     {
-        var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
         string scene;
         DummyMode? dummyMode;
         (string Combo, float Seconds, int Seed)? play;
-        lock (_gate) { (scene, dummyMode, play) = (_scene, _dummy, _play); }
+        CheckPlayback? checkScene;
+        int guardTrial;
+        lock (_gate) { (scene, dummyMode, play, checkScene, guardTrial) = (_scene, _dummy, _play, _checkPlayback, _guardTrial); }
+        var opponent = checkScene is { Type: "spar", Blue: { } blue }
+            ? blue == "dummy" && checkScene.Dummy is not null
+                ? CharacterRoster.All.First(c => c.Weapon is null)
+                : FighterLoader.Load(_root, blue).Fighter ?? throw new ArgumentException("相手を読み込めません")
+            : CharacterRoster.All.First(c => c.Id != fighter.Id);
         var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
@@ -271,14 +292,22 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             Training = scene == "bag" ? TrainingScene.HeavyBag : null,
         };
         if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
-        var game = playback?.Game ?? new BoxingGame(seed: 1, corners: corners);
+        if (checkScene is { Type: "spar" } check) { corners = CharacterBout.For(fighter, opponent, check.Seed); }
+        if (checkScene?.Dummy is { } sparDummy) { corners = corners with { Cpu = _ => new DummyControl(sparDummy), CpuWeapon = null, CpuControlStyle = null }; }
+        var game = checkScene?.Type switch
+        {
+            "drill-attack" => new AttackLab(1, checkScene.Seconds, checkScene.Seed, _ => { }, fighter: fighter).CreateScene("1", .08f, 1.05f, checkScene.Seed),
+            "drill-guard" => GuardTrial.CreateScene(GuardTrial.KatanaAttack("kesa", guardTrial == 0 ? BodyPartKind.Head : BodyPartKind.Chest, new AimTuning(Lead: .4f, MaxShift: 1.4f, ForwardGain: .5f)), fighter, FighterTuning.Default with { WristServoHz = SwordStance.Tuning.WristServoHz }, checkScene.Seed).Game,
+            _ => playback?.Game ?? new BoxingGame(seed: checkScene?.Seed ?? 1, corners: corners),
+        };
+        var trainee = playback is not null || checkScene?.Type is "drill-attack" or "drill-guard";
         try
         {
-            var subject = playback is null ? game.Player : game.Cpu;
+            var subject = trainee ? game.Cpu : game.Player;
             var ct = CtSection.Capture(subject);
-            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null, playback);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f);
             var presentation = new SnapshotMatchGame(game, source, () => 1f);
-            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, playback is not null);
+            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee);
         }
         catch
         {
@@ -343,6 +372,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     {
         var list = new List<ScreenTextDraw>(_log.Text(screenSizePixels));
         if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { list.AddRange(dialog.Build(screenSizePixels, _mouse).Texts); }
+        if (Scene == "checks") { list.AddRange(CheckTexts(screenSizePixels)); }
         var current = Current;
         if (current is not null)
         {
@@ -362,6 +392,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     {
         _lastViewProjection = viewProjection;
         var shapes = new List<UiShapeDraw>(Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? []);
+        if (Scene == "checks") { shapes.AddRange(CheckShapes(screenSizePixels)); }
         if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { shapes.AddRange(dialog.Build(screenSizePixels, _mouse).Shapes); }
         return shapes;
     }
@@ -407,6 +438,74 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     /// <summary>主スレッドの入力: マウスの位置を覚える（ボタンの強調）。</summary>
     public void SetMouse(Vector2 position) => _mouse = position;
 
+    private void StartChecks(string? id)
+    {
+        if (id is null) { return; }
+        int generation;
+        lock (_gate) { generation = ++_checkGeneration; _checkRows = []; _checkProgress = "check を実行中…"; }
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var result = StudioCheckRunner.Run(_root, id, message => { lock (_gate) { if (generation == _checkGeneration) { _checkProgress = message; } } });
+                var steps = result["result"]?["steps"] as JsonArray ?? throw new InvalidOperationException("check の結果がありません: " + result.ToJsonString());
+                lock (_gate) { if (generation == _checkGeneration) { _checkRows = CheckList.Rows(steps); _checkProgress = "完了 — 項目をクリックして再生"; } }
+            }
+            catch (Exception e)
+            {
+                lock (_gate) { if (generation == _checkGeneration) { _checkProgress = "check に失敗: " + e.Message; } }
+            }
+        });
+    }
+
+    public void PlayCheckScene(JsonObject scene)
+    {
+        var playback = CheckPlayback.Parse(scene);
+        var id = playback.Red;
+        if (!FighterPackage.IsValidId(id))
+        {
+            var path = Path.GetFullPath(id).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            id = Path.GetFileName(path);
+            var expected = Path.GetFullPath(FighterPackage.DirectoryOf(_root, id)).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!string.Equals(path, expected, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) { throw new ArgumentException("場面のファイターフォルダが窓と違います"); }
+        }
+        var (red, redError) = FighterLoader.Load(_root, id);
+        if (red is null) { throw new ArgumentException(redError ?? "ファイターを読み込めません"); }
+        if (playback.Blue is { } blue && !(blue == "dummy" && playback.Dummy is not null) && FighterLoader.Load(_root, blue).Fighter is null) { throw new ArgumentException("相手を読み込めません"); }
+        lock (_gate) { _guardTrial = 0; _checkPlayback = playback with { Red = id }; _requestedId = id; _scene = playback.Type; _dummy = null; _play = null; _conditionIndex = 0; _reloadRequested = true; }
+    }
+
+    public void ClickCheck(Vector2 point, Vector2 screen)
+    {
+        if (Scene != "checks") { return; }
+        var index = CheckList.HitTest(point, screen);
+        JsonObject? scene;
+        lock (_gate) { scene = index >= 0 && index < _checkRows.Count ? _checkRows[index].Scene : null; }
+        if (scene is not null) { try { PlayCheckScene(scene); } catch (ArgumentException e) { ReportError(e.Message); } }
+    }
+
+    private List<ScreenTextDraw> CheckTexts(Vector2 screen)
+    {
+        IReadOnlyList<CheckRow> rows; string progress;
+        lock (_gate) { rows = _checkRows; progress = _checkProgress; }
+        var text = new List<ScreenTextDraw> { new("CHECKS  " + progress, new Vector2(screen.X / 2, screen.Y / 2 - 160), 18, new Vector4(1, .8f, .3f, 1), TextAnchor.Center) };
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var (c, size) = CheckList.Layout(screen, i);
+            var row = rows[i];
+            var color = row.Color switch { CheckColor.Green => new Vector4(.3f, 1, .45f, 1), CheckColor.Yellow => new Vector4(1, .85f, .2f, 1), CheckColor.Red => new Vector4(1, .3f, .3f, 1), _ => new Vector4(.6f, .6f, .6f, 1) };
+            text.Add(new ScreenTextDraw(row.Name + "  " + (row.Scene is null ? row.Detail : "▶"), new Vector2(c.X - size.X / 2 + 12, c.Y - 10), 16, color));
+        }
+        return text;
+    }
+
+    private List<UiShapeDraw> CheckShapes(Vector2 screen)
+    {
+        IReadOnlyList<CheckRow> rows; lock (_gate) { rows = _checkRows; }
+        var shapes = new List<UiShapeDraw>();
+        for (var i = 0; i < rows.Count; i++) { var (c, size) = CheckList.Layout(screen, i); shapes.Add(UiShapeDraw.Rounded(c, size, 8, new Vector4(.045f, .055f, .09f, .96f))); }
+        return shapes;
+    }
     public IReadOnlyList<CameraView>? Views(IGameCamera main, Vector2 size) => null;
 
     public void Dispose()

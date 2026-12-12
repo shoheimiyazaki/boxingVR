@@ -124,13 +124,21 @@ internal static class FighterMcpStudioTools
         return reply is null ? Json(new { ok = true, open = false, message = why }) : Json(new { ok = true, open = true, fighter = reply.Fighter, scene = reply.Scene, camera = reply.Camera });
     }
 
-    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy; camera: front|side|top; dummy: still|guard|evade).")]
+    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy|checks; camera: front|side|top; dummy: still|guard|evade).")]
     public static CallToolResult Show(string id, string scene = "stand", string? camera = null, string? dummy = null)
     {
         var reply = StudioClient.Send(t => new StudioRequest(t, "show", id, scene, camera, Dummy: dummy), TimeSpan.FromSeconds(10), out var why);
         return Reply(reply, why);
     }
 
+    [McpServerTool(Name = "studio_play_scene"), Description("check の scene をスタジオの窓で再生 / Play a check scene in the studio window.")]
+    public static CallToolResult PlayScene(JsonElement scene)
+    {
+        if (StudioClient.Mode == StudioMode.Never) { return Json(new { ok = false, error = "窓を使わない設定です / studio disabled" }, true); }
+        if (scene.ValueKind != JsonValueKind.Object) { return Json(new { ok = false, error = "scene はオブジェクトです / scene must be an object" }, true); }
+        var reply = StudioClient.Send(t => new StudioRequest(t, "play_scene", Text: scene.GetRawText()), TimeSpan.FromSeconds(5), out var why);
+        return Reply(reply, why);
+    }
     [McpServerTool(Name = "ask_user"), Description("窓に質問と選択肢のボタン（最大 4 つ）を出し、押された答えを返す。窓が無ければ {unavailable:true}（チャットで聞く）/ Ask the user in the studio window with up to 4 option buttons; returns {choice, choiceIndex} or {unavailable:true} (ask in chat instead).")]
     public static CallToolResult AskUser(string question, string[] options, int timeoutSeconds = 120)
     {

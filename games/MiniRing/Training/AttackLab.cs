@@ -68,7 +68,8 @@ public sealed class AttackLab(int bouts, float seconds, int seed, Action<string>
     /// 攻め手に <paramref name="combo"/> だけを、溜め <paramref name="telegraph"/> 秒で打たせる。受け手は守らず打ち返さず、構えて立つ。
     /// 当たりは 1 発の拳で 1 回だけ数える（同じ拳がガードに触れてから頭に当たったら、強い方）。
     /// </summary>
-    public Result Measure(string combo, float telegraph, float range)
+    /// <summary>計測と窓の再生で同じ攻撃ドリルの世界を作る。</summary>
+    public BoxingGame CreateScene(string combo, float telegraph, float range, int sceneSeed, List<BoxerBot>? bots = null)
     {
         var attacker = ((fighter?.Style ?? DefenseDrill.Attacker(PunchKind.Straight, range)) with
         {
@@ -76,6 +77,20 @@ public sealed class AttackLab(int bouts, float seconds, int seed, Action<string>
             AttackRange = range - 0.1f, NeutralRange = range,
         }).Validated();
         var target = BotCatalog.Boxer with { Name = "target", GuardHeight = TargetGuard, AttackRange = 0.6662f, NeutralRange = 0.6662f, EngageRange = 0.6662f, EdgeRange = 0f, Attacks = false, DefenseRate = 0f, Prediction = 0f, CounterRate = 0f, ClinchRate = 0f, Circling = 0f, HeadMovement = 0f };
+        var corners = new BoxingCorners(attacker.Name, s =>
+        {
+            var bot = new BoxerBot(attacker, s);
+            bots?.Add(bot);
+            return bot;
+        }, s => new BoxerBot(target, s), CpuBody: fighter?.Build);
+        return new BoxingGame(tuning, seed: sceneSeed, corners: corners);
+    }
+    /// <summary>
+    /// 攻め手に <paramref name="combo"/> だけを、溜め <paramref name="telegraph"/> 秒で打たせる。受け手は守らず打ち返さず、構えて立つ。
+    /// 当たりは 1 発の拳で 1 回だけ数える（同じ拳がガードに触れてから頭に当たったら、強い方）。
+    /// </summary>
+    public Result Measure(string combo, float telegraph, float range)
+    {
         int thrown = 0, hits = 0, head = 0;
         float speed = 0f, fistSpeed = 0f, mass = 0f, energy = 0f, damage = 0f, time = 0f;
         float gap = 0f, extension = 0f, peakSum = 0f;
@@ -103,13 +118,7 @@ public sealed class AttackLab(int bouts, float seconds, int seed, Action<string>
         for (var b = 0; b < bouts; b++)
         {
             var bots = new List<BoxerBot>();
-            var corners = new BoxingCorners(attacker.Name, s =>
-            {
-                var bot = new BoxerBot(attacker, s);
-                bots.Add(bot);
-                return bot;
-            }, s => new BoxerBot(target, s), CpuBody: fighter?.Build);
-            using var game = new BoxingGame(tuning, seed: seed + b, corners: corners);
+            using var game = CreateScene(combo, telegraph, range, seed + b, bots);
             for (var t = 0f; t < seconds; t += Dt)
             {
                 // punchlabと同じ観測時点: 接触する歩の制御前。筋の力積を適用した後の衝突キャッシュとは時点が異なる。

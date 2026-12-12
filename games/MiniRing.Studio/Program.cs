@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Numerics;
 using Aigis.Player;
 using MiniRing;
@@ -98,7 +99,7 @@ StudioReply Handle(StudioRequest request)
             finally { studio.CloseDialog(dialog); }
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
-            if (request.Scene is not (null or "stand" or "bag" or "dummy")) { return new StudioReply(false, Error: "scene は stand / bag / dummy です"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks です"); }
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
@@ -106,6 +107,11 @@ StudioReply Handle(StudioRequest request)
             studio.Request(request.Id, request.Scene ?? "stand", dummyMode);
             if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
             return Status("表示を要求しました / show requested");
+        case "play_scene":
+            if (request.Text is null) { return new StudioReply(false, Error: "scene が必要です"); }
+            try { studio.PlayCheckScene(JsonNode.Parse(request.Text)?.AsObject() ?? throw new ArgumentException("scene が不正です")); }
+            catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException or FormatException) { return new StudioReply(false, Error: e.Message); }
+            return Status("場面の再生を要求しました");
         case "play":
             if (request.Id is null || request.Text is null || request.Seconds is not { } seconds || request.Seed is not { } seed)
                 { return new StudioReply(false, Error: "再生の引数が足りません / missing playback arguments"); }
@@ -156,6 +162,7 @@ try
         Watch();
         if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
         studio.SetMouse(input.MousePosition);
+        if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
         if ((input.WasKeyPressed(Key.P) || input.WasMouseButtonPressed(MouseButton.Middle)) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)
         {
