@@ -59,6 +59,11 @@ StudioReply Handle(StudioRequest request)
         case "narrate":
             log.Add(request.Text ?? "", clock.Elapsed.TotalSeconds);
             return Status("ok");
+        case "ghost":
+            if (string.IsNullOrWhiteSpace(request.Text) || request.Text == "off") { studio.SetGhost(null); return Status("ゴーストを消しました"); }
+            if (!FighterPackage.IsValidHash(request.Text)) { return new StudioReply(false, Error: "hash は sha256:… の形です / invalid hash"); }
+            studio.SetGhost(request.Text);
+            return Status("ゴースト: " + request.Text);
         case "feedback":
             return new StudioReply(true, "feedback", Pins: JsonSerializer.Serialize(studio.Pins.Drain()));
         case "ask":

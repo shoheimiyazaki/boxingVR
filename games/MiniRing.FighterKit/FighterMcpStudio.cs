@@ -148,6 +148,13 @@ internal static class FighterMcpStudioTools
             : Json(new { ok = true, answered = true, choice = reply.Choice, choiceIndex = reply.ChoiceIndex });
     }
 
+    [McpServerTool(Name = "compare_versions"), Description("窓で、履歴の版（fighter_history の hash）の体を今の体に半透明で重ねる。hash を省くか off で消す / Overlay a history version (hash from fighter_history) on the shown fighter as a translucent ghost; omit hash or pass 'off' to clear.")]
+    public static CallToolResult CompareVersions(string? hash = null)
+    {
+        var reply = StudioClient.Send(t => new StudioRequest(t, "ghost", Text: hash ?? "off"), TimeSpan.FromSeconds(5), out var why);
+        return Reply(reply, why);
+    }
+
     [McpServerTool(Name = "get_feedback"), Description("ユーザーが窓で P キー（か中ボタン）で指した点（部位・位置・速さ・時刻）を返して空にする。言葉はチャットで受ける / Pins the user placed in the studio window with the P key or middle click (part, position, speed, time); drains the queue.")]
     public static CallToolResult GetFeedback()
     {

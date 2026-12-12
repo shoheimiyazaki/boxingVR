@@ -120,7 +120,56 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void Step(BoxingInput input, float dt)
     {
         ApplyPending();
+        ApplyGhost();
         Current?.Presentation.Step(input, dt);
+        Ghost?.Presentation.Step(input, dt); // ゴーストは別の世界で同じ入力を受ける（互いに当たらない）
+    }
+
+    /// <summary>ゴースト（半透明で重ねる前の版）の不透明度。</summary>
+    public const float GhostOpacity = 0.35f;
+
+    private Loaded? _ghost;
+    private string? _ghostHash;
+    private bool _ghostChanged;
+
+    private Loaded? Ghost { get { lock (_gate) { return _ghost; } } }
+
+    /// <summary>表示中のファイターの前の版（<paramref name="hash"/>、履歴の中身のハッシュ）を、同じ場所に半透明で重ねる。null で消す。どのスレッドからでも。</summary>
+    public void SetGhost(string? hash)
+    {
+        lock (_gate) { (_ghostHash, _ghostChanged) = (hash, true); }
+    }
+
+    /// <summary>今のゴーストの版のハッシュ（無ければ null）。</summary>
+    public string? GhostHash { get { lock (_gate) { return _ghostHash; } } }
+
+    private void ApplyGhost()
+    {
+        string? hash;
+        lock (_gate)
+        {
+            if (!_ghostChanged) { return; }
+            (hash, _ghostChanged) = (_ghostHash, false);
+        }
+        var id = FighterId;
+        Loaded? next = null;
+        if (hash is not null && id is not null)
+        {
+            var (fighter, error) = FighterLoader.LoadHistory(_root, id, hash);
+            if (fighter is null) { ReportError(error ?? "ゴーストを作れません"); lock (_gate) { _ghostHash = null; } }
+            else
+            {
+                try { next = Build(fighter, "追加なし", ghost: true); _log.Add($"ゴースト: 前の版 {hash[7..15]}…を半透明で重ねる", _clock.Elapsed.TotalSeconds); }
+                catch (Exception e) when (e is ArgumentException or InvalidOperationException or InvalidDataException)
+                {
+                    ReportError($"{id}: ゴーストの世界を作れません: {e.Message}");
+                    lock (_gate) { _ghostHash = null; }
+                }
+            }
+        }
+        Loaded? old;
+        lock (_gate) { (old, _ghost) = (_ghost, next); }
+        old?.Dispose();
     }
 
     private void ApplyPending()
@@ -168,7 +217,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
-    private Loaded Build(FighterCharacter fighter, string conditionName)
+    private Loaded Build(FighterCharacter fighter, string conditionName, bool ghost = false)
     {
         var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with { Ring = RingLayout.BalanceStage };
@@ -176,7 +225,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         try
         {
             var ct = CtSection.Capture(game.Player);
-            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex)), () => 1f);
+            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), ghost ? GhostOpacity : null), () => 1f);
             return new Loaded(fighter, game, presentation, game.Player.PelvisPosition);
         }
         catch
@@ -191,6 +240,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var current = Current;
         if (current is null) { return ([], []); }
         var (instances, lines) = current.Presentation.BuildRenderables();
+        _ = Ghost?.Presentation.BuildRenderables(); // ゴーストの最新のフレームを 1 枚に固定する（体のボクセルはそのフレームから取る）
         var extra = new List<DebugLine>(lines);
         var display = current.Game.Display;
         extra.AddRange(Ruler(current, display));
@@ -222,7 +272,12 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
-    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes() => Current?.Presentation.BuildVoxelVolumes() ?? [];
+    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
+    {
+        var main = Current?.Presentation.BuildVoxelVolumes() ?? [];
+        // ゴーストの世界は体の層だけを半透明で返す（StageSource の ghostOpacity）。部屋・床・相手は本物の世界が描く
+        return Ghost is { } ghost ? [.. main, .. ghost.Presentation.BuildVoxelVolumes()] : main;
+    }
 
     public IReadOnlyList<ParticleInstance> BuildParticles() => Current?.Presentation.BuildParticles() ?? [];
 
@@ -307,6 +362,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         Loaded? old;
         lock (_gate) { (old, _current) = (_current, null); }
         old?.Dispose();
+        Loaded? ghost;
+        lock (_gate) { (ghost, _ghost) = (_ghost, null); }
+        ghost?.Dispose();
         _idleWorld.Dispose();
     }
 }

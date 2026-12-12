@@ -14,7 +14,7 @@ namespace MiniRing.Studio;
 /// </summary>
 internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
     string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null,
-    CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null) : IGame<BoxingInput>
+    CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null, float? ghostOpacity = null) : IGame<BoxingInput>
 {
     public BoxingGame Game { get; } = game;
 
@@ -28,7 +28,19 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables() => Game.BuildRenderables();
 
-    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes() => Game.BuildVoxelVolumes();
+    /// <summary>
+    /// ゴースト（<c>ghostOpacity</c> が指定されたとき）は、体の層だけを半透明で返す（部屋・床・相手は本物の世界が描くので重ねない）。
+    /// 同じ <see cref="Fighter.Voxels"/> の層を同じ <c>Draw</c> で描くので、見た目は本物の体と同じ作り（<c>BoxingRenderer.FillVoxels</c> の自分の体の分と同じ）。
+    /// </summary>
+    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
+    {
+        if (ghostOpacity is not { } opacity) { return Game.BuildVoxelVolumes(); }
+        var fighter = Game.Player;
+        if (fighter.Voxels is not { } body) { return []; }
+        var draws = body.Layers.Select(part => part.Draw(fighter.Cyanosis, null, fighter.Pallor, fighter.Lividity) with { Opacity = opacity }).ToList();
+        DisplaySpace.Standard.Voxels(draws); // 物理の空間 → 表示の空間（BoxingRenderer.FillVoxels の最後と同じ。これが無いと人形の大きさで描かれない）
+        return draws;
+    }
 
     public IReadOnlyList<ParticleInstance> BuildParticles() => Game.BuildParticles();
 

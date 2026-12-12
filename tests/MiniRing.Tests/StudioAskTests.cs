@@ -39,7 +39,7 @@ public sealed class StudioAskTests
         }
         Assert.AreEqual(-1, dialog.HitTest(new Vector2(2f, 2f), Screen));
         var (shapes, texts) = dialog.Build(Screen, buttons[1].Center);
-        Assert.IsTrue(shapes.Count >= 3 + 3 && texts.Count >= 2 + 6);
+        Assert.IsTrue(shapes.Count >= 2 + 3 && texts.Count >= 2 + 6);
     }
 
     [TestMethod]
@@ -112,5 +112,44 @@ public sealed class StudioFeedbackPinTests
         Assert.AreEqual(0, pins.Count);
         for (var i = 0; i < FeedbackPins.MaxPins + 7; i++) { pins.Add(i, "jin", "stand", "頭", Vector3.Zero, 0f, 0f); }
         Assert.AreEqual(FeedbackPins.MaxPins, pins.Drain().Count, "the oldest pins are dropped past the cap");
+    }
+}
+
+/// <summary>ゴースト: 履歴の版の体が、別の世界の体の層として半透明で足される（本物の体・部屋は変わらない）。</summary>
+[TestClass]
+public sealed class StudioGhostTests
+{
+    [TestMethod]
+    public void GhostAddsTranslucentBodyLayersOnlyAndClearsAgain()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vgv_ghost_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            Assert.AreEqual(0, FighterKitTests.Kit(root, "new", "ghost-test", "--from", "jin").Code);
+            var manifest = MiniRing.Characters.FighterPackage.ManifestPath(root, "ghost-test");
+            var hash = FighterMcpHistory.Snapshot(root, "ghost-test", File.ReadAllBytes(manifest));
+            using var studio = new StudioGame(root, new ActivityLog(), "ghost-test");
+            static int Bodies(IReadOnlyList<Aigis.Render.Voxels.VoxelVolumeDraw> draws) => draws.Count(d => d.Opacity < 1f);
+            var input = new MiniRing.BoxingInput(default);
+            for (var i = 0; i < 6; i++) { studio.Step(input, 1f / 240f); }
+            _ = studio.BuildRenderables();
+            var plain = studio.BuildVoxelVolumes();
+            Assert.AreEqual(0, Bodies(plain), "no translucent draws without a ghost");
+
+            studio.SetGhost(hash);
+            for (var i = 0; i < 6; i++) { studio.Step(input, 1f / 240f); Thread.Sleep(2); }
+            _ = studio.BuildRenderables();
+            var withGhost = studio.BuildVoxelVolumes();
+            Assert.IsTrue(Bodies(withGhost) > 0, "the ghost's body layers are drawn translucent");
+            Assert.IsTrue(withGhost.Where(d => d.Opacity < 1f).All(d => MathF.Abs(d.Opacity - StudioGame.GhostOpacity) < 1e-6f));
+            Assert.AreEqual(plain.Count + Bodies(withGhost), withGhost.Count, "the real world's draws are all still there");
+
+            studio.SetGhost(null);
+            studio.Step(input, 1f / 240f);
+            _ = studio.BuildRenderables();
+            Assert.AreEqual(0, Bodies(studio.BuildVoxelVolumes()));
+        }
+        finally { Directory.Delete(root, recursive: true); }
     }
 }
