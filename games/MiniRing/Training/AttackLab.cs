@@ -1,14 +1,16 @@
 using System.Globalization;
+
+
 using MiniRing.Bots;
 
-namespace MiniRing.Arena;
+namespace MiniRing.Training;
 
 /// <summary>
 /// 攻撃のドリル: 単発とコンビネーションを、溜め（予備動作）の長さごとに、守らず打ち返さない相手へ打ち込む。
 /// 拳ごとに、当たった速さ・拳に乗った質量（体重の乗り）・1 発の運動エネルギー・ダメージと、1 本（溜めを含む）にかかる時間を測る。
 /// 溜めの威力は場合分けせず物理に任せる（溜めで縮めた体のバネと、体の動きが拳に移る: <see cref="Fighter"/> の体の動きとタメを拳へ移す仕組み）。
 /// </summary>
-internal sealed class AttackLab(int bouts, float seconds, int seed, Action<string> log, float targetGuard = 0.2f, FighterTuning? tuning = null)
+public sealed class AttackLab(int bouts, float seconds, int seed, Action<string> log, float targetGuard = 0.2f, FighterTuning? tuning = null)
 {
     private const float Dt = 1f / 240f;
 
@@ -20,7 +22,7 @@ internal sealed class AttackLab(int bouts, float seconds, int seed, Action<strin
     private float TargetGuard { get; } = targetGuard;
 
     /// <summary>1 つの型 × 溜めの測定。</summary>
-    internal readonly record struct Result(string Combo, float Range, float Telegraph, int Thrown, int Hits, int HeadHits, float Speed, float Mass, float Energy, float Damage, float Seconds, float Gap = 0f, float FistSpeed = 0f)
+    public readonly record struct Result(string Combo, float Range, float Telegraph, int Thrown, int Hits, int HeadHits, float Speed, float Mass, float Energy, float Damage, float Seconds, float Gap = 0f, float FistSpeed = 0f)
     {
         /// <summary>1 本あたりのダメージ。</summary>
         public float DamagePerCombo => Thrown > 0 ? Damage / Thrown : 0f;

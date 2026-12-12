@@ -236,6 +236,19 @@ internal static class CheckCommand
 
     private static int Finish(KitReport report, JsonArray steps, KitFighter? fighter, KitArgs args)
     {
+        // 試合由来の段は、S4 の spar と同じ条件で再現できる。
+        if (FighterPackage.IsValidId((string?)report.Result["target"] ?? "") && report.Result["bout"] is not null && report.Result["opponent"] is { } opponent && args.Float("seconds", args.Has("quick") ? 4f : 8f, 1f, 600f) <= 300f)
+        {
+            foreach (var step in steps.OfType<JsonObject>().Where(s => (string?)s["name"] is "bout" or "techniques" or "self-weapon" or "determinism"))
+            {
+                step["scene"] = new JsonObject
+                {
+                    ["type"] = "spar", ["red"] = (string?)report.Result["target"], ["blue"] = (string?)opponent,
+                    ["seed"] = args.Int("seed", 1), ["seconds"] = args.Float("seconds", args.Has("quick") ? 4f : 8f, 1f, 600f),
+                };
+            }
+        }
+
         var failed = steps.Any(s => (string?)s!["status"] == "fail") || report.ErrorCount > 0;
         report.Result["passed"] = !failed;
         McpExecution.Check();

@@ -126,7 +126,7 @@ vgv-fighter check <id|パス> [--vs <組み込みの id>] [--seconds 8] [--seed 
 
 `--quick` は 4 秒の試合・2 秒の立つドリル。ユーザーのフォルダのパッケージなら報告を `card/check.json`・`card/check.md` に書きます（card/ はハッシュの外なので、確かめてもハッシュは変わらない）。
 
-`result`: `target`・`steps[]`（name・status・detail・data）・`fighter`・`opponent`・`bout`（§5.3 と同じ形）・`passed`・`report`。
+`result`: `target`・`steps[]`（name・status・detail・data）・`fighter`・`opponent`・`bout`（§5.3 と同じ形）・`passed`・`report`。試合由来の段には、ID 指定かつ 300 秒以下のとき `scene`（spar の red・blue・seed・seconds）を足します。同じルートのパッケージが必要です。立つ・読み込み・スキーマの場面は未対応です。MCP の `fighter_check` は `scenes` 引数を受け付け、場面が利用可能なら返します。
 
 ### 5.3 bout — 試合を回す
 
