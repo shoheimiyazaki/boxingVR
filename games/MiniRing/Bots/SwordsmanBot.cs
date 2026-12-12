@@ -39,12 +39,13 @@ namespace MiniRing.Bots;
 /// <param name="Economy">受けの評価に足す、構えからの動きの大きさの重み（構えのままで足りるなら動かさない。<see cref="WeaponDefense.ReachableParry"/>）。</param>
 /// <param name="Arc">相手の振りを肩まわりの弧として読むか（<see cref="WeaponLine.Predict"/>。false なら今の速度のまま直線）。</param>
 /// <param name="Slip">頭を横へ外す候補の大きさ [腕の長さ]（0 なら候補に入れない。左右 2 つを、沈める・引くと同じ式で比べる。<see cref="WeaponDefense.BestStep"/>）。</param>
+/// <param name="Contact">足と頭の比べで、届く範囲の深さに足す「当たる強さ」の重み（0 なら足さない）。読んだ線が体の線へ <see cref="Margin"/> より近づく深さ × 相対速さ²（腕/s を 7.15 で割った値）を、時間と線の点で平均した値に <see cref="Contact"/> を掛けて深さへ足す。頭だけ・胴だけ外すような小さな差も、当たる速さの 2 乗で連続に比べる。</param>
 /// <param name="Cover">空いた手（左手）の物（盾・グローブ）を、来る線が体へ届く所へ差し入れて覆うか（<see cref="WeaponDefense.Cover"/>）。覆える広さは、その物の見える大きさ（<see cref="SwordsmanBot.OffhandRadius"/>）から。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
-    bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Slip = 0f)
+    bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Slip = 0f, float Contact = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -81,6 +82,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(InterceptGap, 0f, 1f, "Defense.InterceptGap");
         WeaponStyle.InRange(Economy, 0f, 5f, "Defense.Economy");
         WeaponStyle.InRange(Slip, 0f, 1f, "Defense.Slip");
+        WeaponStyle.InRange(Contact, 0f, 10f, "Defense.Contact");
         return this;
     }
 

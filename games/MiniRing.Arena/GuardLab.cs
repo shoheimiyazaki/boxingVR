@@ -89,6 +89,11 @@ internal static class GuardLab
         new("Slip 0.15", SwordDefense.Adopted with { Slip = 0.15f }, CounterAttack: true),
         new("Slip 0.3", SwordDefense.Adopted with { Slip = 0.3f }, CounterAttack: true),
         new("Slip 0.5", SwordDefense.Adopted with { Slip = 0.5f }, CounterAttack: true),
+        new("Contact 0.5", SwordDefense.Adopted with { Contact = 0.5f }, CounterAttack: true),
+        new("Contact 1", SwordDefense.Adopted with { Contact = 1f }, CounterAttack: true),
+        new("Contact 2", SwordDefense.Adopted with { Contact = 2f }, CounterAttack: true),
+        new("Contact 1 + Slip 0.3", SwordDefense.Adopted with { Contact = 1f, Slip = 0.3f }, CounterAttack: true),
+        new("Contact 2 + Slip 0.3", SwordDefense.Adopted with { Contact = 2f, Slip = 0.3f }, CounterAttack: true),
     ];
 
     /// <summary>

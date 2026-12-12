@@ -601,6 +601,7 @@ public static class WeaponDefense
                 var severity = 0f;
                 var gap = float.MaxValue;
                 var depth = 0f;
+                var contact = 0f;
                 for (var k = 0; k <= TimeSamples; k++)
                 {
                     var tau = defense.Horizon * k / TimeSamples;
@@ -629,13 +630,15 @@ public static class WeaponDefense
                             gap = MathF.Min(gap, g);
                             if (g < defense.Margin * reach)
                             {
+                                var relative = (v - line.BodyVelocity).Length() / (reach * 7.15f);
+                                contact += (1f - (g / (defense.Margin * reach))) * relative * relative * reach / samples;
                                 severity = MathF.Max(severity, (v - line.BodyVelocity).LengthSquared());
                             }
                         }
                     }
                 }
 
-                var key = (inside, depth / (TimeSamples + 1), severity, gap);
+                var key = (inside, (depth + (defense.Contact * contact)) / (TimeSamples + 1), severity, gap);
                 if (Better(key, bestKey))
                 {
                     bestKey = key;
