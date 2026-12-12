@@ -124,10 +124,10 @@ internal static class FighterMcpStudioTools
         return reply is null ? Json(new { ok = true, open = false, message = why }) : Json(new { ok = true, open = true, fighter = reply.Fighter, scene = reply.Scene, camera = reply.Camera });
     }
 
-    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy; camera: front|side|top).")]
-    public static CallToolResult Show(string id, string scene = "stand", string? camera = null)
+    [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy; camera: front|side|top; dummy: still|guard|evade).")]
+    public static CallToolResult Show(string id, string scene = "stand", string? camera = null, string? dummy = null)
     {
-        var reply = StudioClient.Send(t => new StudioRequest(t, "show", id, scene, camera), TimeSpan.FromSeconds(10), out var why);
+        var reply = StudioClient.Send(t => new StudioRequest(t, "show", id, scene, camera, Dummy: dummy), TimeSpan.FromSeconds(10), out var why);
         return Reply(reply, why);
     }
 

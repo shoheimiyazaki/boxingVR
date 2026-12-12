@@ -9,6 +9,47 @@ namespace MiniRing.Tests;
 public sealed class StudioWindowTests
 {
     [TestMethod]
+    public void DummyModesAreValidatedAndInstalledInEveryScene()
+    {
+        foreach (var scene in new[] { "stand", "bag", "dummy" })
+        {
+            foreach (var name in new[] { "still", "guard", "evade" })
+            {
+                using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id, scene, StudioGame.ParseDummy(name));
+                studio.Step(default, 1f / 240f);
+                Assert.IsInstanceOfType<DummyControl>(studio.SceneGame!.CpuControl);
+            }
+        }
+        Assert.ThrowsExactly<ArgumentException>(() => StudioGame.ParseDummy("bad"));
+    }
+
+    [TestMethod]
+    [TestCategory("slow")]
+    public void BagPlaybackMatchesHeadlessSession()
+    {
+        var fighter = CharacterRoster.All.First(c => c.Weapon is null);
+        const float seconds = 6f;
+        const int seed = 1;
+        var expected = MiniRing.Training.BagSession.Run(fighter.Style, fighter.Build, [new MiniRing.Training.BagRound("1", seconds)], seed);
+        Assert.IsTrue(expected.Punches.Count > 0, "the set must land a punch");
+        var playback = new StudioBagPlayback(fighter, "1", seconds, seed);
+        using var game = playback.Game;
+        while (!playback.Finished) { playback.Step(); }
+        CollectionAssert.AreEqual(expected.Punches.ToArray(), playback.Punches.ToArray());
+        CollectionAssert.AreEquivalent(expected.Thrown.ToArray(), playback.Thrown.ToArray());
+    }
+
+    [TestMethod]
+    public void ForceToggleChangesTheVisibleSnapshot()
+    {
+        using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
+        studio.Step(default, 1f / 240f);
+        studio.ToggleForce();
+        Assert.IsTrue(SpinWait.SpinUntil(() => { studio.BuildRenderables(); return studio.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new(1280, 720)).Any(x => x.Text.StartsWith("直接支持", StringComparison.Ordinal)); }, 5000));
+        studio.ToggleForce();
+        Assert.IsTrue(SpinWait.SpinUntil(() => { studio.BuildRenderables(); return !studio.BuildOverlayText(System.Numerics.Matrix4x4.Identity, new(1280, 720)).Any(x => x.Text.StartsWith("直接支持", StringComparison.Ordinal)); }, 5000));
+    }
+    [TestMethod]
     public void ScenesBuildAndSwitchWithoutChangingTheFighter()
     {
         var id = CharacterRoster.All[0].Id;

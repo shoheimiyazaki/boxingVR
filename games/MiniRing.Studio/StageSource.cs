@@ -15,7 +15,7 @@ namespace MiniRing.Studio;
 internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
     string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null,
     CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null,
-    Func<bool>? forceVisible = null, float? ghostOpacity = null) : IGame<BoxingInput>
+    Func<bool>? forceVisible = null, float? ghostOpacity = null, bool live = false, StudioBagPlayback? playback = null) : IGame<BoxingInput>
 {
     private BalanceLedger? _ledger;
     private BalanceFrame? _force;
@@ -32,7 +32,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     {
         if (forceVisible?.Invoke() == true)
         {
-            _ledger ??= new BalanceLedger(Game, g => g.Player);
+            _ledger ??= new BalanceLedger(Game, g => playback is null ? g.Player : g.Cpu);
         }
         else if (_ledger is not null)
         {
@@ -40,7 +40,9 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
             _ledger = null;
             _force = null;
         }
-        Game.StepStage(dt, StagePose.Center);
+        if (playback is not null) { playback.Step(); }
+        else if (live) { Game.Step(default, dt); }
+        else { Game.StepStage(dt, StagePose.Center); }
         _time += dt;
         if (_ledger is not null) { _force = _ledger.Record(_time, dt); }
     }
@@ -54,7 +56,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
     {
         if (ghostOpacity is not { } opacity) { return Game.BuildVoxelVolumes(); }
-        var fighter = Game.Player;
+        var fighter = playback is null ? Game.Player : Game.Cpu;
         if (fighter.Voxels is not { } body) { return []; }
         var draws = body.Layers.Select(part => part.Draw(fighter.Cyanosis, null, fighter.Pallor, fighter.Lividity) with { Opacity = opacity }).ToList();
         DisplaySpace.Standard.Voxels(draws); // 物理の空間 → 表示の空間（BoxingRenderer.FillVoxels の最後と同じ。これが無いと人形の大きさで描かれない）
@@ -78,7 +80,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         {
             list.AddRange(CtView.Text(ct, state.Axis, state.Index, screenSizePixels));
         }
-        var fighter = Game.Player;
+        var fighter = playback is null ? Game.Player : Game.Cpu;
         var x = screenSizePixels.X - 345f;
         var white = new Vector4(0.94f, 0.96f, 1f, 1f);
         var red = new Vector4(1f, 0.35f, 0.3f, 1f);
@@ -142,7 +144,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     private CardModel CardOf()
     {
-        var f = Game.Player;
+        var f = playback is null ? Game.Player : Game.Cpu;
         return new CardModel(fighterName, FighterCategories.Label(category), f.TotalMass,
             (int)MathF.Round(BodySizing.PhysicalHeightMeters(f.Tuning.Build) * 100f), BaseStats.Of(f), conditionName);
     }
