@@ -26,7 +26,8 @@ public static class FighterLoader
         }
         finally
         {
-            if (Directory.Exists(temp)) { Directory.Delete(temp, recursive: true); }
+            try { if (Directory.Exists(temp)) { Directory.Delete(temp, recursive: true); } }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Console.Error.WriteLine("一時フォルダを消せません / cannot remove temp: " + e.Message); }
         }
     }
 

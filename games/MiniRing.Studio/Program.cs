@@ -69,6 +69,10 @@ StudioReply Handle(StudioRequest request)
         case "ghost":
             if (string.IsNullOrWhiteSpace(request.Text) || request.Text == "off") { studio.SetGhost(null); return Status("ゴーストを消しました"); }
             if (!FighterPackage.IsValidHash(request.Text)) { return new StudioReply(false, Error: "hash は sha256:… の形です / invalid hash"); }
+            if (studio.FighterId is not { } ghostId || FighterLoader.LoadHistory(root, ghostId, request.Text).Fighter is null)
+            {
+                return new StudioReply(false, Error: "表示中のファイターの履歴に、読める版がありません / no loadable history version for the shown fighter");
+            }
             studio.SetGhost(request.Text);
             return Status("ゴースト: " + request.Text);
         case "ct":
@@ -85,7 +89,11 @@ StudioReply Handle(StudioRequest request)
         case "feedback":
             return new StudioReply(true, "feedback", Pins: JsonSerializer.Serialize(studio.Pins.Drain()));
         case "ask":
-            if (string.IsNullOrWhiteSpace(request.Text) || request.Options is not { Length: > 0 }) { return new StudioReply(false, Error: "質問と選択肢が要ります / question and options required"); }
+            if (string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > 300 || request.Options is not { Length: > 0 and <= AskDialog.MaxOptions }
+                || request.Options.Any(o => string.IsNullOrWhiteSpace(o) || o.Length > 80))
+            {
+                return new StudioReply(false, Error: "質問（300 字まで）と、1〜4 個の選択肢（各 80 字まで）が要ります / question and 1-4 options required");
+            }
             var dialog = new AskDialog(request.Text, request.Options);
             if (!studio.TryOpenDialog(dialog)) { return new StudioReply(false, Error: "別の質問が表示中です / another question is showing"); }
             log.Add("質問: " + request.Text, clock.Elapsed.TotalSeconds);
@@ -186,7 +194,7 @@ try
         lock (cameraGate) { (requested, pendingCamera) = (pendingCamera, null); }
         foreach (var (key, preset) in keys)
         {
-            if (input.WasKeyPressed(key)) { requested = preset; }
+            if (input.WasKeyPressed(key) && studio.Dialog is not { IsAnswered: false }) { requested = preset; } // 質問カードの番号キーで、カメラまで替えない
         }
         if (requested is null && !cameraPlaced && studio.Pose is not null) { requested = "front"; }
         if (requested is not null) { ApplyCamera(requested); cameraPlaced = true; }

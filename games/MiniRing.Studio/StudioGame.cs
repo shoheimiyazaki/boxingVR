@@ -211,14 +211,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (hash is not null && id is not null)
         {
             var (fighter, error) = FighterLoader.LoadHistory(_root, id, hash);
-            if (fighter is null) { ReportError(error ?? "ゴーストを作れません"); lock (_gate) { _ghostHash = null; } }
+            if (fighter is null) { ReportError(error ?? "ゴーストを作れません"); lock (_gate) { if (_ghostHash == hash) { _ghostHash = null; } } }
             else
             {
                 try { next = Build(fighter, "追加なし", ghost: true); _log.Add($"ゴースト: 前の版 {hash[7..15]}…を半透明で重ねる", _clock.Elapsed.TotalSeconds); }
                 catch (Exception e) when (e is ArgumentException or InvalidOperationException or InvalidDataException)
                 {
                     ReportError($"{id}: ゴーストの世界を作れません: {e.Message}");
-                    lock (_gate) { _ghostHash = null; }
+                    lock (_gate) { if (_ghostHash == hash) { _ghostHash = null; } }
                 }
             }
         }
@@ -262,6 +262,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
                 _highlightStart = _clock.Elapsed.TotalSeconds;
                 _current = next;
                 _error = null;
+                if (old is not null && old.Fighter.Id != fighter.Id && _ghostHash is not null) { (_ghostHash, _ghostChanged) = (null, true); } // 別のファイターに替わったら、前のファイターのゴーストは消す
             }
             old?.Dispose();
             _log.Add($"表示: {fighter.Name} ({fighter.Id}) 身長比 {fighter.Build.Height:0.###}", _clock.Elapsed.TotalSeconds);

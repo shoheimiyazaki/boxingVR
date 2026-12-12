@@ -35,7 +35,8 @@ internal static class StudioClient
             pipe.Flush();
             using var reader = new StreamReader(pipe, new UTF8Encoding(false));
             var text = reader.ReadLine();
-            return text is null ? null : JsonSerializer.Deserialize<StudioReply>(text);
+            if (text is null) { why = "窓が答えずに閉じました / the studio closed without answering"; return null; }
+            return JsonSerializer.Deserialize<StudioReply>(text);
         }
         catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException or JsonException)
         {

@@ -15,6 +15,7 @@ public sealed class StudioLink : IDisposable
     private readonly Func<StudioRequest, StudioReply> _handler;
     private readonly CancellationTokenSource _stop = new();
     private Task? _loop;
+    private readonly SemaphoreSlim _busy = new(16); // 同時に処理する接続の数（質問の待ちで塞がり続けない程度）
 
     public StudioLink(StudioSession session, Func<StudioRequest, StudioReply> handler)
     {
@@ -30,22 +31,26 @@ public sealed class StudioLink : IDisposable
         {
             try
             {
-                var pipe = new NamedPipeServerStream(_session.Pipe, PipeDirection.InOut, 4, PipeTransmissionMode.Byte,
+                await _busy.WaitAsync(_stop.Token).ConfigureAwait(false);
+                var pipe = new NamedPipeServerStream(_session.Pipe, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-                await pipe.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false);
+                try { await pipe.WaitForConnectionAsync(_stop.Token).ConfigureAwait(false); }
+                catch { pipe.Dispose(); _busy.Release(); throw; }
                 // 1 接続ごとに別の仕事で処理する（質問の答えを待つ間も、ほかの要求を受ける）。パイプは仕事の中で閉じる。
                 var served = pipe;
                 _ = Task.Run(async () =>
                 {
                     try { await Serve(served, _stop.Token).ConfigureAwait(false); }
-                    catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException or JsonException) { }
-                    finally { await served.DisposeAsync().ConfigureAwait(false); }
+                    catch (Exception e) when (e is IOException or ObjectDisposedException or OperationCanceledException) { } // 相手が切った・閉じるとき
+                    catch (Exception e) { Console.Error.WriteLine("つなぎの処理でエラー / link serve error: " + e); }
+                    finally { await served.DisposeAsync().ConfigureAwait(false); _busy.Release(); }
                 });
             }
             catch (OperationCanceledException) { return; }
             catch (Exception e) when (e is IOException or ObjectDisposedException or UnauthorizedAccessException or JsonException)
             {
                 Console.Error.WriteLine("つなぎの接続でエラー / link connection error: " + e.Message);
+                try { await Task.Delay(200, _stop.Token).ConfigureAwait(false); } catch (OperationCanceledException) { return; } // 失敗が続いても空回りしない
             }
         }
     }
@@ -74,6 +79,11 @@ public sealed class StudioLink : IDisposable
         if (!TokenMatches(request.Token, token)) { return new StudioReply(false, Error: "合言葉が違います / bad token"); }
         try { return handler(request); }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException) { return new StudioReply(false, Error: e.Message); }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine("窓の処理でエラー / studio handler error: " + e);
+            return new StudioReply(false, Error: "窓の内部エラー / internal error in the studio: " + e.GetType().Name);
+        }
     }
 
     internal static bool TokenMatches(string? given, string expected)
