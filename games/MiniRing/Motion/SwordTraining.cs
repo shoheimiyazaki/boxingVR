@@ -17,13 +17,10 @@ public sealed record TrainingForm(string Name, float Gap);
 public static class SwordTraining
 {
     /// <summary>稽古ができる武器か（型で動かす武器と、型の無いこんぼう）。</summary>
-    public static bool Supports(WeaponKind? weapon) => FormSwordsman.HasForms(weapon) || weapon == WeaponKind.WoodenClub;
+    public static bool Supports(WeaponKind? weapon) => FormSwordsman.HasForms(weapon);
 
-    /// <summary>
-    /// 型の一覧・構えを取る武器。こんぼう（片手で振る木の棒）には専用の型が無いので、バットの型を借りる（近道: docs/DEBT.md「VR の稽古のこんぼう」。
-    /// 型の間合いはバットの寸法から出るので、こんぼうでは目安）。それ以外は武器そのもの。
-    /// </summary>
-    public static WeaponKind FormsWeapon(WeaponKind weapon) => weapon == WeaponKind.WoodenClub ? WeaponKind.Bat : weapon;
+    /// <summary>型の一覧・構えを取る武器（こんぼうも 2026-12-10 からラボの流れる型を持つので、どれも武器そのもの。前はバットの型を借りていた）。</summary>
+    public static WeaponKind FormsWeapon(WeaponKind weapon) => weapon;
 
     /// <summary>稽古のリング（武器のドリルの広さ。間が長い型でも縁から離れる）。</summary>
     public static RingLayout Ring => RingLayout.DrillWeapons;

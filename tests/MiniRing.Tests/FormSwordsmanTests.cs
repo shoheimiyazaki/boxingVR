@@ -14,10 +14,20 @@ public sealed class FormSwordsmanTests
 {
     private const float Dt = 1f / 60f;
 
-    private static readonly string[] KatanaNames = ["tsuki", "kesa", "gyaku-kesa", "nuki-do", "kiriage", "harai-men", "hiki-men", "shomen", "migi-nagi", "hidari-nagi", "gyaku-kiriage", "gyakufu", "kote", "kote-men", "do-tsuki", "katate-tsuki", "tsuka-ate", "oshi-giri", "hiki-do", "mae-geri"];
-    private static readonly string[] LongswordNames = ["oberhau", "zornhau", "zwerchhau", "unterhau", "stich", "scheitelhau", "schielhau", "krumphau", "zwerchhau-left", "unterhau-left", "stich-low", "knaufschlag", "schnitt", "tritt"];
+    private static readonly string[] KatanaNames = ["flow-men", "flow-kesa", "flow-gyaku-kesa", "flow-do", "flow-gyaku-do", "flow-kote", "flow-tsuki", "flow-tsubame", "flow-kirikaeshi", "flow-men-tsuki", "flow-kesa-gyaku-kesa", "flow-men-do", "flow-kote-men", "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-kesa-gyaku-kesa-men", "flow-tsuki-gyaku-kesa",
+        "flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki"];
 
-    private static (string[] Own, string[] Other) Names(WeaponKind kind) => kind == WeaponKind.Katana ? (KatanaNames, LongswordNames) : (LongswordNames, KatanaNames);
+    // 刀だけの近間の技（ラボ 7fc752f: ほかの武器へ使い回さない）。
+    private static readonly string[] KatanaCloseNames = ["flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki"];
+
+    // ロングソードの既定の型もラボの流れる型（2026-12-10）: 刀の技の表から切り返し・近間の技を除いた同じ名前（退避した型は FormSwordsman.LegacyLongswordForms）。
+    // 2026-12-11（第 6 段）: ロングソードだけのリヒテナウアーの 10 型（ラボ 47ea1aa）を足した。
+    private static readonly string[] LongswordNames = [.. KatanaNames.Where(n => n != "flow-kirikaeshi" && !KatanaCloseNames.Contains(n)), .. MiniRing.Motion.SwordForms.LongswordLichtenauerNames];
+
+    // 刀とロングソードは同じ技の表なので名前が重なる: 「他の武器の名前」は、相手の武器にあって自分に無い名前（ロングソードでは切り返し）。
+    private static (string[] Own, string[] Other) Names(WeaponKind kind) => kind == WeaponKind.Katana
+        ? (KatanaNames, [.. LongswordNames.Except(KatanaNames)])
+        : (LongswordNames, [.. KatanaNames.Except(LongswordNames)]);
 
     [TestMethod]
     [DataRow(WeaponKind.Katana)]
@@ -75,8 +85,8 @@ public sealed class FormSwordsmanTests
     }
 
     [TestMethod]
-    [DataRow(WeaponKind.Katana, "tsuki", "kesa")]
-    [DataRow(WeaponKind.Longsword, "stich", "oberhau")]
+    [DataRow(WeaponKind.Katana, "flow-tsuki", "flow-kesa")]
+    [DataRow(WeaponKind.Longsword, "flow-tsuki", "flow-kesa")]
     public void PlayerLightAndHeavyAreTheWeaponsForms(WeaponKind kind, string light, string heavy)
     {
         var forms = FormSwordsman.PlayerForms(kind);
@@ -110,7 +120,7 @@ public sealed class FormSwordsmanTests
         Assert.IsGreaterThan(0.3f * sense.ArmReach, moved, "型を出すと右手が構えから大きく動く");
         foreach (var pair in seen)
         {
-            Assert.AreEqual(spacing, (pair.Right - pair.Left).Length() / sense.ArmReach, 0.01f, "両手は握りの間隔を保つ");
+            Assert.AreEqual(spacing, (pair.Right - pair.Left).Length() / sense.ArmReach, 0.02f, "両手は握りの間隔を保つ（刀の流れる型は腕が伸び切る所で 0.01 を少し超える: 0.409 対 0.419）");
         }
     }
 

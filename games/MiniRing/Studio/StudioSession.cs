@@ -67,7 +67,9 @@ public sealed record StudioRequest(
     [property: JsonPropertyName("id")] string? Id = null,
     [property: JsonPropertyName("scene")] string? Scene = null,
     [property: JsonPropertyName("camera")] string? Camera = null,
-    [property: JsonPropertyName("text")] string? Text = null);
+    [property: JsonPropertyName("text")] string? Text = null,
+    [property: JsonPropertyName("options")] string[]? Options = null,
+    [property: JsonPropertyName("timeoutSeconds")] int? TimeoutSeconds = null);
 
 /// <summary>窓の答え。</summary>
 public sealed record StudioReply(
@@ -76,4 +78,8 @@ public sealed record StudioReply(
     [property: JsonPropertyName("fighter")] string? Fighter = null,
     [property: JsonPropertyName("scene")] string? Scene = null,
     [property: JsonPropertyName("camera")] string? Camera = null,
-    [property: JsonPropertyName("error")] string? Error = null);
+    [property: JsonPropertyName("error")] string? Error = null,
+    [property: JsonPropertyName("choice")] string? Choice = null,
+    [property: JsonPropertyName("choiceIndex")] int? ChoiceIndex = null,
+    [property: JsonPropertyName("timedOut")] bool? TimedOut = null,
+    [property: JsonPropertyName("pins")] string? Pins = null);

@@ -54,6 +54,29 @@ internal sealed class CtSection
     }
     public IEnumerable<Cell> Slice(CtAxis axis, int index) => _cells.Where(c => Index(c.Position, axis) == index);
     public static int DragIndex(float y, float top, float height) => Math.Clamp((int)(((y - top) / MathF.Max(1f, height)) * SliceCount), 0, SliceCount - 1);
+    /// <summary>
+    /// 横断面（水平の切り口）の描く範囲: その断面の材質のあるセルの外形に合わせる（胴の断面が全身の外形、腕や足の広がりで小さくならない）。
+    /// 前額・矢状は高さを全身に合わせ、横はその断面の中心に寄せる。空の断面は全身の外形（<see cref="Bounds"/>）、小さすぎる断面は <paramref name="minimumSize"/> の幅にする。
+    /// </summary>
+    public (Vector2 Min, Vector2 Max) ViewBounds(CtAxis axis, int index, float minimumSize = 0.3f)
+    {
+        var cells = Slice(axis, index).Where(c => c.Material != 0 || c.Damaged).ToArray();
+        if (cells.Length == 0) { return Bounds(axis); }
+        if (axis != CtAxis.Axial)
+        {
+            // 前額・矢状: 高さは全身に合わせ、横はその断面の中心に寄せる（生成時の姿勢の腕・脚の広がりで体が細く小さくならない）
+            var (low, high) = Bounds(axis);
+            var horizontal = cells.Select(c => axis == CtAxis.Coronal ? c.Position.X : c.Position.Z).ToArray();
+            var centre = (horizontal.Min() + horizontal.Max()) / 2f;
+            var half = MathF.Max((horizontal.Max() - horizontal.Min()) / 2f, (high.Y - low.Y) * 0.25f);
+            return (new Vector2(centre - half, low.Y), new Vector2(centre + half, high.Y));
+        }
+        var min = new Vector2(cells.Min(c => c.Position.X), cells.Min(c => c.Position.Z));
+        var max = new Vector2(cells.Max(c => c.Position.X), cells.Max(c => c.Position.Z));
+        var pad = Vector2.Max(Vector2.Zero, (new Vector2(minimumSize) - (max - min)) / 2f);
+        return (min - pad, max + pad);
+    }
+
     public (Vector2 Min, Vector2 Max) Bounds(CtAxis axis) => axis switch
     {
         CtAxis.Axial => (new(_min.X, _min.Z), new(_max.X, _max.Z)),

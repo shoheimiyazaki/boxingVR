@@ -20,9 +20,10 @@ public sealed class SwordTrainingTests
             Assert.IsTrue(form.Gap >= SwordTraining.MinGap && form.Gap <= SwordTraining.Ring.Size - 1.127f, $"{form.Name} の間 {form.Gap:0.00} m");
         }
 
-        var shomen = forms.Single(f => f.Name == "shomen");
-        var tsukaAte = forms.Single(f => f.Name == "tsuka-ate");
-        Assert.IsTrue(shomen.Gap > tsukaAte.Gap, $"面（{shomen.Gap:0.00} m）は柄頭打ち（{tsukaAte.Gap:0.00} m）より遠くから切り込む");
+        var men = forms.Single(f => f.Name == "flow-men");
+        // 2026-12-11: 逆胴は届きを直して（ラボ 4b90eaa）面と同じほどになったので、近間の柄当て（ラボ 7fc752f）と比べる。
+        var tsukaAte = forms.Single(f => f.Name == "flow-tsuka-ate");
+        Assert.IsTrue(men.Gap > tsukaAte.Gap, $"面（{men.Gap:0.00} m）は柄当て（近間の短い型。{tsukaAte.Gap:0.00} m）より遠くから切り込む");
     }
 
     [TestMethod]

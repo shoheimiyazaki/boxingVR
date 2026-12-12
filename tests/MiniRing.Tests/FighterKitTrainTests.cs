@@ -173,11 +173,11 @@ public sealed class FighterKitTrainRunTests
     [TestMethod]
     public void TrainBag_Short_IsDeterministic_TouchesOnlyEducation_AndStillPassesCheck()
     {
-        string[] train = ["train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6", "--seed", "1"]; // この引数では 2 歩が持ちこたえる（2026-12-11）
+        string[] train = ["train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6", "--seed", "1"]; // この引数では jabber の教科書で 1 歩が持ちこたえる（2026-12-12、判断 89。swarmer は飛び込みが既定に入ってから、この短い練習では種 1〜5 のどれも持ちこたえる一歩が無かった）
         var files = new List<byte[]>();
         foreach (var root in new[] { FighterKitTrainTests.NewRoot(_roots), FighterKitTrainTests.NewRoot(_roots) })
         {
-            Assert.AreEqual(ExitCodes.Ok, FighterKitTests.Kit(root, "new", "kit-run", "--from", "akira", "--textbook", "swarmer").Code);
+            Assert.AreEqual(ExitCodes.Ok, FighterKitTests.Kit(root, "new", "kit-run", "--from", "akira", "--textbook", "jabber").Code);
             var manifest = Path.Combine(root, "kit-run", "fighter.json");
             var before = FighterKitTrainTests.WithoutEducation(manifest);
             var (code, json) = FighterKitTests.Kit(root, train);

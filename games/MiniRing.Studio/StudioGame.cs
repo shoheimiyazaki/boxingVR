@@ -108,6 +108,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public bool CtVisible => _ctVisible;
     public void ToggleCt() => _ctVisible = !_ctVisible;
     internal void ShowCt(CtAxis axis, int index) { _ctVisible = true; _ctAxis = axis; _ctIndex = Math.Clamp(index, 0, CtSection.SliceCount - 1); }
+
+    /// <summary>CT の断面を指定して出す・消す（MCP の <c>ct</c>）。<paramref name="index"/> は 0〜<see cref="CtSection.SliceCount"/>-1（null なら今のまま）。</summary>
+    public void SetCt(bool visible, CtAxis? axis, int? index)
+    {
+        _ctVisible = visible;
+        if (axis is { } a) { _ctAxis = a; }
+        if (index is { } i) { _ctIndex = Math.Clamp(i, 0, CtSection.SliceCount - 1); }
+    }
     public void NextCtAxis() => _ctAxis = (CtAxis)(((int)_ctAxis + 1) % 3);
     public void MoveCt(int delta) => _ctIndex = Math.Clamp(_ctIndex + delta, 0, CtSection.SliceCount - 1);
     public void DragCt(Vector2 position, Vector2 screen)
@@ -135,7 +143,56 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void Step(BoxingInput input, float dt)
     {
         ApplyPending();
+        ApplyGhost();
         Current?.Presentation.Step(input, dt);
+        Ghost?.Presentation.Step(input, dt); // ゴーストは別の世界で同じ入力を受ける（互いに当たらない）
+    }
+
+    /// <summary>ゴースト（半透明で重ねる前の版）の不透明度。</summary>
+    public const float GhostOpacity = 0.35f;
+
+    private Loaded? _ghost;
+    private string? _ghostHash;
+    private bool _ghostChanged;
+
+    private Loaded? Ghost { get { lock (_gate) { return _ghost; } } }
+
+    /// <summary>表示中のファイターの前の版（<paramref name="hash"/>、履歴の中身のハッシュ）を、同じ場所に半透明で重ねる。null で消す。どのスレッドからでも。</summary>
+    public void SetGhost(string? hash)
+    {
+        lock (_gate) { (_ghostHash, _ghostChanged) = (hash, true); }
+    }
+
+    /// <summary>今のゴーストの版のハッシュ（無ければ null）。</summary>
+    public string? GhostHash { get { lock (_gate) { return _ghostHash; } } }
+
+    private void ApplyGhost()
+    {
+        string? hash;
+        lock (_gate)
+        {
+            if (!_ghostChanged) { return; }
+            (hash, _ghostChanged) = (_ghostHash, false);
+        }
+        var id = FighterId;
+        Loaded? next = null;
+        if (hash is not null && id is not null)
+        {
+            var (fighter, error) = FighterLoader.LoadHistory(_root, id, hash);
+            if (fighter is null) { ReportError(error ?? "ゴーストを作れません"); lock (_gate) { _ghostHash = null; } }
+            else
+            {
+                try { next = Build(fighter, "追加なし", ghost: true); _log.Add($"ゴースト: 前の版 {hash[7..15]}…を半透明で重ねる", _clock.Elapsed.TotalSeconds); }
+                catch (Exception e) when (e is ArgumentException or InvalidOperationException or InvalidDataException)
+                {
+                    ReportError($"{id}: ゴーストの世界を作れません: {e.Message}");
+                    lock (_gate) { _ghostHash = null; }
+                }
+            }
+        }
+        Loaded? old;
+        lock (_gate) { (old, _ghost) = (_ghost, next); }
+        old?.Dispose();
     }
 
     private void ApplyPending()
@@ -183,7 +240,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
-    private Loaded Build(FighterCharacter fighter, string conditionName)
+    private Loaded Build(FighterCharacter fighter, string conditionName, bool ghost = false)
     {
         var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
         var scene = Scene;
@@ -196,7 +253,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         try
         {
             var ct = CtSection.Capture(game.Player);
-            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null);
             var presentation = new SnapshotMatchGame(game, source, () => 1f);
             return new Loaded(fighter, game, presentation, source, game.Player.PelvisPosition);
         }
@@ -212,6 +269,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var current = Current;
         if (current is null) { return ([], []); }
         var (instances, lines) = current.Presentation.BuildRenderables();
+        _ = Ghost?.Presentation.BuildRenderables(); // ゴーストの最新のフレームを 1 枚に固定する（体のボクセルはそのフレームから取る）
         var extra = new List<DebugLine>(lines);
         var display = current.Game.Display;
         extra.AddRange(Ruler(current, display));
@@ -243,7 +301,12 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
-    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes() => Current?.Presentation.BuildVoxelVolumes() ?? [];
+    public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
+    {
+        var main = Current?.Presentation.BuildVoxelVolumes() ?? [];
+        // ゴーストの世界は体の層だけを半透明で返す（StageSource の ghostOpacity）。部屋・床・相手は本物の世界が描く
+        return Ghost is { } ghost ? [.. main, .. ghost.Presentation.BuildVoxelVolumes()] : main;
+    }
 
     public IReadOnlyList<ParticleInstance> BuildParticles() => Current?.Presentation.BuildParticles() ?? [];
 
@@ -256,6 +319,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
         var list = new List<ScreenTextDraw>(_log.Text(screenSizePixels));
+        if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { list.AddRange(dialog.Build(screenSizePixels, _mouse).Texts); }
         var current = Current;
         if (current is not null)
         {
@@ -272,7 +336,53 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     }
 
     public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
-        => Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? [];
+    {
+        _lastViewProjection = viewProjection;
+        var shapes = new List<UiShapeDraw>(Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? []);
+        if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { shapes.AddRange(dialog.Build(screenSizePixels, _mouse).Shapes); }
+        return shapes;
+    }
+
+    private Matrix4x4 _lastViewProjection = Matrix4x4.Identity;
+
+    /// <summary>ユーザーが指した点のピン（言葉はチャットで受ける）。</summary>
+    public FeedbackPins Pins { get; } = new();
+
+    /// <summary>画面の点で体の部位を指してピンを打つ。部位に当たらなければ null。主スレッドから呼ぶ。</summary>
+    public FeedbackPin? PinAt(Vector2 pixel, Vector2 screen)
+    {
+        var current = Current;
+        if (current is null) { return null; }
+        var display = current.Game.Display;
+        var (origin, direction) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
+        var fighter = current.Game.Player;
+        var world = current.Game.World;
+        var parts = fighter.PartLabels().Select(kv =>
+        {
+            var state = world.GetState(kv.Key);
+            return (kv.Value, state.Position, state.LinearVelocity.Length());
+        });
+        // 光線は表示の座標（人形の大きさ）、部位は物理の座標なので、光線を物理の座標へ戻して比べる
+        var picked = FeedbackPins.Pick(display.ToPhysics(origin), direction, parts);
+        if (picked is not { } hit) { return null; }
+        var pin = Pins.Add(_clock.Elapsed.TotalSeconds, current.Fighter.Id, "stand", hit.Part, hit.Center, hit.Speed, hit.Distance);
+        _log.Add($"指摘のピン {pin.Number}: {pin.Part}", _clock.Elapsed.TotalSeconds);
+        return pin;
+    }
+
+    private AskDialog? _dialog;
+    private Vector2 _mouse;
+
+    /// <summary>今出している質問（無ければ null）。</summary>
+    public AskDialog? Dialog => Volatile.Read(ref _dialog);
+
+    /// <summary>質問を窓に出す。別の質問が出ている間は false。答えが出るか時間切れまで、呼んだ側が <see cref="AskDialog.Wait"/> で待ち、後で <see cref="CloseDialog"/> を呼ぶ。</summary>
+    public bool TryOpenDialog(AskDialog dialog) => Interlocked.CompareExchange(ref _dialog, dialog, null) is null;
+
+    public void CloseDialog(AskDialog dialog) => Interlocked.CompareExchange(ref _dialog, null, dialog);
+
+    /// <summary>主スレッドの入力: マウスの位置を覚える（ボタンの強調）。</summary>
+    public void SetMouse(Vector2 position) => _mouse = position;
 
     public IReadOnlyList<CameraView>? Views(IGameCamera main, Vector2 size) => null;
 
@@ -281,6 +391,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         Loaded? old;
         lock (_gate) { (old, _current) = (_current, null); }
         old?.Dispose();
+        Loaded? ghost;
+        lock (_gate) { (ghost, _ghost) = (_ghost, null); }
+        ghost?.Dispose();
         _idleWorld.Dispose();
     }
 }

@@ -360,3 +360,16 @@ MCP の `measure(id, kind)` は `kind` に `body`・`circulation`・`materials` 
 階級の表は `games/MiniRing.Arena/Orgs/ivf.json` と同じ値（`StudioCardTests` が一致を確かめる）。
 
 CT の試作は T キーでカードとは独立に表示する。Tab で横断・前額・矢状を切り替え、`[`・`]` または CT 板上の右ドラッグで位置を動かす。桃色は損傷・欠損。読み込み時の姿勢を基準とし、分離した破片の追跡と実画面の確認は未完了。
+
+### 版の履歴（S6、MCP）
+
+`fighter_edit`・`fighter_train`・`fighter_restore` が目録を書き換えるたびに、書き換える前の目録を `card/history/<中身のハッシュ（sha256: の後ろ）>.json` に残す（card はハッシュと読み込みの外なので、パッケージの中身は変わらない）。同じ中身は 1 つにまとまり、上限は 50 版（古い物から消す）。
+- `fighter_history(id)`: 新しい順の一覧（`hash`・`savedUtc`・`bytes`・`isCurrent`）と今の中身のハッシュ。
+- `fighter_restore(id, hash)`: 別の所に作って厳しい読み込みを通ってから置き換える（失敗したら書かない）。置き換える前の今の目録も履歴に残るので、戻すのも 1 つの版（戻し直せる）。戻した後の中身のハッシュは、その版のハッシュと同じ。今と同じ中身なら何もしない（`changed: false`）。組み込みのファイターには履歴がない。
+- 残り（S6）: 窓の `ask_user`・指摘 `get_feedback`・2 版のゴースト重ね。`fighter_new --force` の履歴は未対応。
+
+### 窓で聞く・指す（S6、MCP）
+
+- `ask_user(question, options[1〜4], timeoutSeconds=120)`: 窓の真ん中に質問のカード（暗い紺と金、FighterCard と同じ雰囲気）を出し、クリックか番号キー 1〜4 で答える。答え `{answered, choice, choiceIndex}`、時間切れ `{timedOut}`、窓が無い・使わない設定なら `{unavailable, reason}`（エージェントはチャットで聞く）。待つ間もほかの要求（narrate など）は受ける。文字入力欄は作っていない（エンジンに文字入力の口が無い。自由な答えはチャットで受ける）。
+- `get_feedback()`: ユーザーが窓で **P キーか中ボタン**を押した位置の部位（光線に最も近い部位の中心、`FeedbackPins.PickRadiusMeters` 内だけ）が「ピン」として溜まる。`{n, t, fighter, scene, part, position, speed, distanceFromRay}` を返して空にする。言葉はチャットで受け、エージェントはピンで「どこを指したか」を知る。画像は `capture`、時刻の記録・目標の手や関節の値・J は S3 の記録ができてから足す。
+- `compare_versions(hash?)`: 履歴の版（`fighter_history` の hash）の体を、今の体に**半透明（0.35）で重ねる**（ゴースト）。ゴーストは別の世界（同じ場面）で同じ入力を受けるので、互いに当たらず、重ねて描くだけ。描くのは体の層だけで、部屋・床・相手は本物の世界のまま。hash を省くか `off` で消す。編集しても、ゴーストは選んだ版のまま（前と今の比べに使う）。今の体のほうが小さいと、ゴーストの大きい体が周りに出る（大きい体に重ねると内側に隠れる）。窓の中の版の一覧から選ぶ操作は未実装（MCP から指定）。

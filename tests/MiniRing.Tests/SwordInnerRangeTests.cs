@@ -33,12 +33,12 @@ public sealed class SwordInnerRangeTests
             Assert.IsGreaterThanOrEqualTo(style.MinReach, far.Range, $"遠間では剣の間合いの技だけ（seed {seed}: {far.Name}）");
         }
 
-        // 近い距離では、重みが 0 でない技のうち、間合いが今の距離の窓（SwordsmanBot.CloseWindow）に入る技（1 つも無ければいちばん近い技）から選ぶ。
+        // 近い距離では、重みが 0 でない技のうち、間合いが今の距離の窓（教科書の CloseWindow）に入る技（1 つも無ければいちばん近い技）から選ぶ。
         var chosenNames = new HashSet<string>();
         foreach (var distance in new[] { 0.338f, 0.5634f })
         {
             var live = all.Where(t => style.TechniqueWeights!.GetValueOrDefault(t.Name, 1f) > 0f).ToList();
-            var fitting = live.Where(t => MathF.Abs(t.Range - distance) <= SwordsmanBot.CloseWindow).Select(t => t.Name).ToHashSet();
+            var fitting = live.Where(t => MathF.Abs(t.Range - distance) <= style.CloseWindow).Select(t => t.Name).ToHashSet();
             if (fitting.Count == 0)
             {
                 fitting.Add(live.MinBy(t => MathF.Abs(t.Range - distance))!.Name);
@@ -56,6 +56,70 @@ public sealed class SwordInnerRangeTests
 
         // 同じ種・同じ距離なら同じ技（決定的）。
         Assert.AreEqual(Bot(WeaponKind.Katana, 5).PlanAt(0.4225f).Name, Bot(WeaponKind.Katana, 5).PlanAt(0.4225f).Name);
+    }
+
+    /// <summary>
+    /// 相手が詰めてきて、出している技の次の打ちが物打ちで届かなくなった（届く距離 − 今の距離 &gt; 教科書の Overrun）ら、振りかぶりを続けず、
+    /// 今の距離に間合いが合う技を出し直す（技の種類でなく、距離と技の届きの差だけで決まる。2026-12-11、LogicVersion 86）。Overrun が無ければ最後まで出す。
+    /// </summary>
+    [TestMethod]
+    public void AWindUpThatCanNoLongerReachWithTheBlade_IsDropped_ForATechniqueThatFitsTheDistance()
+    {
+        using var game = new BoxingGame();
+        var reach = game.Player.ArmReach;
+        var all = FormSwordsman.Techniques(WeaponKind.Katana, reach, WeaponCatalog.Textbook(WeaponKind.Katana).InnerMinReach!.Value);
+        var men = all.Single(t => t.Name == "flow-men");
+        var close = all.Single(t => t.Name == "flow-tsuka-ate");
+        Assert.IsGreaterThan(0.2817f, men.Range - close.Range, "the two techniques are far apart in range");
+
+        foreach (var overrun in new float?[] { null, 0.2817f })
+        {
+            var bot = new SwordsmanBot([men, close], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate) { PlanMinReach = 0.93f, Overrun = overrun };
+            var sense = game.PlayerSense;
+            bot.Read(sense with { OpponentChest = sense.Self.Origin + (sense.Self.Forward * men.Range) }, 1f / 60f);
+            Assert.AreEqual(men.Name, bot.Current?.Name, "starts the long cut at its own range");
+
+            bot.Read(sense with { OpponentChest = sense.Self.Origin + (sense.Self.Forward * close.Range) }, 1f / 60f);
+            if (overrun is null)
+            {
+                Assert.AreEqual(men.Name, bot.Current?.Name, "without Overrun the wind-up runs to the end");
+                Assert.AreEqual(0, bot.Abandoned);
+            }
+            else
+            {
+                Assert.AreEqual(1, bot.Abandoned, "the long cut is dropped when the opponent is inside its reach");
+                Assert.AreEqual(close.Name, bot.Current?.Name, "and the technique that fits the distance is thrown instead");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 届きの表（<see cref="MotionAim.Curve"/>）は的を通る時刻（Strikes）だけから作る: 1 つの的に 1 打、時刻の順。単独の斬りは Landing と同じ所 1 打だけ
+    /// （前は Landing と的の時刻を混ぜ、単独の斬りが 2 度数えられ、つないだ型は最初の打ち（小手 → 面の小手）が抜けていた。レビュー 2026-12-11）。
+    /// </summary>
+    [TestMethod]
+    public void TheReachCurve_HasOneStrikePerTargetTime_AndASingleCutMatchesItsLanding()
+    {
+        var all = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach, WeaponCatalog.Textbook(WeaponKind.Katana).InnerMinReach!.Value);
+        foreach (var technique in all.Where(t => t.Motion.Kick is null))
+        {
+            var curve = MotionAim.Curve(technique, ArmReach);
+            var keys = technique.Motion.Strikes!;
+            Assert.HasCount(keys.Count, curve.Strikes, technique.Name);
+            CollectionAssert.AreEqual(curve.Strikes.OrderBy(s => s.Time).ToList(), curve.Strikes.ToList(), $"{technique.Name}: in time order");
+            if (keys.Count == 1)
+            {
+                // 同じ測り方（打つ端がいちばん速い時の後の、物打ちのいちばん前）。窓が型全体でなく打ちの前後なので、フレームは 1〜2 つずれうる。
+                Assert.AreEqual(MotionAim.Landing(technique, ArmReach).Point.Z, curve.Strikes[0].Reach, 0.01f, technique.Name);
+            }
+        }
+
+        // 小手 → 面: 最初の打ち（小手）が表にあり、面より前の時刻。
+        var koteMen = all.Single(t => t.Name == "flow-kote-men");
+        var kote = all.Single(t => t.Name == "flow-kote");
+        var first = MotionAim.Curve(koteMen, ArmReach).Strikes[0];
+        Assert.IsLessThan(koteMen.Motion.Strikes![1], first.Time, "the kote comes before the men");
+        Assert.AreEqual(MotionAim.Curve(kote, ArmReach).Strikes[0].Reach, first.Reach, 0.05f, "and reaches about as far as the kote alone");
     }
 
     [TestMethod]
@@ -76,29 +140,25 @@ public sealed class SwordInnerRangeTests
         Assert.IsLessThan(5, counts.GetValueOrDefault(forms[2].Name), "重みの小さい技はほとんど選ばれない");
     }
 
-    [TestMethod]
-    public void Longsword_InnerFormsAreWeightedOut_SoCloseOrFarItPlansTheSameForms()
-    {
-        // ロングソードの柄頭打ち・前蹴りは、自傷が大きく（柄頭）・当たらない（前蹴り）ので教科書で重み 0。内側の技が選べないときは、近くても計画の技のまま（今までと同じ）。
-        var style = WeaponCatalog.Textbook(WeaponKind.Longsword);
-        for (var seed = 1; seed <= 40; seed++)
-        {
-            Assert.IsGreaterThanOrEqualTo(style.MinReach, Bot(WeaponKind.Longsword, seed).PlanAt(0.4225f).Range, $"seed {seed}");
-        }
-    }
+    // Longsword_InnerFormsAreWeightedOut（ロングソードの教科書が柄頭打ち・前蹴りを重み 0 にする）は 2026-12-10 に外した: ロングソードの既定の型をラボの流れる型にし、
+    // 柄頭打ち・前蹴りは退避した型（LegacyLongswordForms）にだけある。教科書の重みも空にした（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5）。
+
+    /// <summary>退避した本体の手作りのロングソードの型（柄頭打ち・前蹴りを持つ）を技にしたもの（試合の既定はラボの流れる型）。</summary>
+    private static List<MotionTechnique> LegacyLongsword(float armReach) =>
+        [.. FormSwordsman.LegacyLongswordForms.Select(f => new MotionTechnique(f.Name, WeaponKind.Longsword, f, 1.408f)).Select(t => t with { Range = StrikeDrill.ReachOf(t, armReach) })];
 
     /// <summary>剣先が欠けても（握った剣が短くなっても）、柄頭打ちと前蹴りの間合いは縮まない（2026-11-20、SwordExpansionTests から移した）。</summary>
     [TestMethod]
-    [DataRow(WeaponKind.Katana, "tsuka-ate", "mae-geri")]
+    // 刀・ロングソードの柄頭打ち・前蹴りは退避した型だけにある（既定の型をラボの流れる型にした 2026-12-10。ラボの型に内側の技は無い）。退避した型の仕組みとして確かめる。
     [DataRow(WeaponKind.Longsword, "knaufschlag", "tritt")]
     public void LosingTheBladeTip_DoesNotShortenThePommelOrFoot(WeaponKind weapon, string pommel, string kick)
     {
         using var game = new BoxingGame();
-        var close = FormSwordsman.Techniques(weapon, game.Player.ArmReach, 0f).Where(t => t.Name == pommel || t.Name == kick).ToList();
+        var close = LegacyLongsword(game.Player.ArmReach).Where(t => t.Weapon == weapon && (t.Name == pommel || t.Name == kick)).ToList();
         Assert.HasCount(2, close, "both close techniques exist");
         foreach (var technique in close)
         {
-            var bot = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), 1, SwordStance.Rate, exact: true);
+            var bot = new SwordsmanBot([technique], FormSwordsman.LegacyLongswordGuard, 1, SwordStance.Rate, exact: true);
             var sense = game.PlayerSense with
             {
                 OpponentChest = game.PlayerSense.Self.Origin + (game.PlayerSense.Self.Forward * technique.Range),
@@ -114,13 +174,13 @@ public sealed class SwordInnerRangeTests
     /// 蹴る間、剣は構えより下へ下がらない（蹴り足の通り道から上へ外す）。2026-11-20、SwordExpansionTests から移した。
     /// </summary>
     [TestMethod]
-    [DataRow(WeaponKind.Katana, "tsuka-ate", "mae-geri")]
+    // 刀・ロングソードの柄頭打ち・前蹴りは退避した型だけにある（既定の型をラボの流れる型にした 2026-12-10）。退避した型の仕組みとして確かめる。
     [DataRow(WeaponKind.Longsword, "knaufschlag", "tritt")]
     public void CloseTechniques_UseThePommelAndTheExistingFrontKick(WeaponKind weapon, string pommel, string kick)
     {
         using var game = new BoxingGame();
         var reach = game.Player.ArmReach;
-        var techniques = FormSwordsman.Techniques(weapon, reach, 0f);
+        var techniques = LegacyLongsword(reach).Where(t => t.Weapon == weapon).ToList();
         var hit = techniques.Single(t => t.Name == pommel);
         Assert.IsLessThan(Weapon.GripOf(weapon).X, MotionAim.StrikingEndX(hit, reach));
         Assert.IsLessThan(0.9296f, hit.Range);

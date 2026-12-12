@@ -8,7 +8,7 @@ namespace MiniRing.FighterKit;
 /// <summary>Validated read and transactional edits of user fighter packages.</summary>
 internal static class FighterMcpData
 {
-    private static readonly object EditLock = new();
+    internal static readonly object EditLock = new();
 
     public static JsonObject Read(string root, string id)
     {
@@ -146,6 +146,7 @@ internal static class FighterMcpData
                 }
                 // The validated file and destination are on the same volume. Only the manifest is replaced;
                 // the rest of the package (including cards and assets) remains intact.
+                FighterMcpHistory.Snapshot(root, id, original); // 書き換える前の目録を履歴へ（card/history）
                 File.Move(stagedManifest, manifestPath, overwrite: true);
                 return new JsonObject { ["fighter"] = new KitFighter(loaded, "user", directory).Describe(), ["manifest"] = manifestPath };
             }

@@ -41,4 +41,19 @@ public sealed class StudioCtTests
         Assert.IsTrue(cell.Damaged);
         Assert.AreEqual((byte)0, cell.Material);
     }
+
+    [TestMethod]
+    public void AxialSliceFillsThePanelWhateverTheLimbsDo()
+    {
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(CharacterRoster.All[0], CharacterRoster.All[1], 1));
+        var ct = CtSection.Capture(game.Player);
+        var screen = new System.Numerics.Vector2(1330f, 780f);
+        var index = Enumerable.Range(0, CtSection.SliceCount).OrderByDescending(i => ct.Slice(CtAxis.Axial, i).Count(c => c.Material != 0)).First();
+        var shapes = CtView.Shapes(ct, CtAxis.Axial, index, screen).Skip(1).ToList(); // 先頭は背景の板
+        Assert.IsTrue(shapes.Count > 0);
+        var width = CtView.PanelWidth(screen);
+        var span = shapes.Max(s => s.CenterPixels.X + (s.SizePixels.X / 2f)) - shapes.Min(s => s.CenterPixels.X - (s.SizePixels.X / 2f));
+        Assert.IsTrue(span >= width * 0.4f, $"the section fills at least 40% of the panel width, was {span / width:0.00}");
+        Assert.IsTrue(shapes.All(s => s.CenterPixels.X >= CtView.Left(screen) && s.CenterPixels.X <= CtView.Left(screen) + width), "and stays inside the panel");
+    }
 }
