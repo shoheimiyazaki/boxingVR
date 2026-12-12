@@ -94,6 +94,12 @@ internal static class GuardLab
         new("Contact 2", SwordDefense.Adopted with { Contact = 2f }, CounterAttack: true),
         new("Contact 1 + Slip 0.3", SwordDefense.Adopted with { Contact = 1f, Slip = 0.3f }, CounterAttack: true),
         new("Contact 2 + Slip 0.3", SwordDefense.Adopted with { Contact = 2f, Slip = 0.3f }, CounterAttack: true),
+        new("ThreatSpeed 1.8", SwordDefense.Adopted with { ThreatSpeed = 1.8f }, CounterAttack: true),
+        new("ThreatSpeed 0.9", SwordDefense.Adopted with { ThreatSpeed = 0.9f }, CounterAttack: true),
+        new("Horizon 0.6", SwordDefense.Adopted with { Horizon = 0.6f }, CounterAttack: true),
+        new("StepDelay 0", SwordDefense.Adopted with { StepDelay = 0f }, CounterAttack: true),
+        new("HeadTime 0.1", SwordDefense.Adopted with { HeadTime = 0.1f }, CounterAttack: true),
+        new("早い読み(0.9)+Horizon0.6+遅れ0+頭0.1", SwordDefense.Adopted with { ThreatSpeed = 0.9f, Horizon = 0.6f, StepDelay = 0f, HeadTime = 0.1f }, CounterAttack: true),
     ];
 
     /// <summary>
