@@ -81,19 +81,11 @@ internal static class GuardLab
     ];
 
     /// <summary>
-    /// 3 周目（頭と足で外す・構え。<c>--compare cycle3</c>）の比べる守り。0 現行 Step、1〜3 頭を横へ外す候補（Slip 0.15 / 0.3 / 0.5 腕）。
+    /// 3 周目（頭と足で外す・構え。<c>--compare cycle3</c>）の比べる守り。0 旧の既定（ThreatSpeed 3.575。教科書は 92 から 1.5）と、脅威と見る速さ・読む時間・遅れの掃引。
     /// </summary>
     public static IReadOnlyList<Variant> Cycle3 { get; } =
     [
-        new("現行 Step", SwordDefense.Adopted, CounterAttack: true),
-        new("Slip 0.15", SwordDefense.Adopted with { Slip = 0.15f }, CounterAttack: true),
-        new("Slip 0.3", SwordDefense.Adopted with { Slip = 0.3f }, CounterAttack: true),
-        new("Slip 0.5", SwordDefense.Adopted with { Slip = 0.5f }, CounterAttack: true),
-        new("Contact 0.5", SwordDefense.Adopted with { Contact = 0.5f }, CounterAttack: true),
-        new("Contact 1", SwordDefense.Adopted with { Contact = 1f }, CounterAttack: true),
-        new("Contact 2", SwordDefense.Adopted with { Contact = 2f }, CounterAttack: true),
-        new("Contact 1 + Slip 0.3", SwordDefense.Adopted with { Contact = 1f, Slip = 0.3f }, CounterAttack: true),
-        new("Contact 2 + Slip 0.3", SwordDefense.Adopted with { Contact = 2f, Slip = 0.3f }, CounterAttack: true),
+        new("旧 ThreatSpeed 3.575", SwordDefense.Adopted, CounterAttack: true),
         new("ThreatSpeed 1.8", SwordDefense.Adopted with { ThreatSpeed = 1.8f }, CounterAttack: true),
         new("ThreatSpeed 0.9", SwordDefense.Adopted with { ThreatSpeed = 0.9f }, CounterAttack: true),
         new("Horizon 0.6", SwordDefense.Adopted with { Horizon = 0.6f }, CounterAttack: true),

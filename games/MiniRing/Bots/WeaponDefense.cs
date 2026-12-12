@@ -587,7 +587,6 @@ public static class WeaponDefense
         var ring = sense.Arena;
         var side = Vector3.Cross(Vector3.UnitY, face);
         var swinging = lines.Where(l => l.SwingSpeed >= defense.ThreatSpeed * reach).ToList();
-        IReadOnlyList<Vector3> heads = defense.Slip > 0f ? [.. HeadMoves, new Vector3(defense.Slip, 0f, 0f), new Vector3(-defense.Slip, 0f, 0f)] : HeadMoves;
         var best = (Move: Vector3.Zero, Head: Vector3.Zero);
         var bestKey = (Inside: false, Depth: float.MaxValue, Severity: float.MaxValue, Gap: float.MinValue);
         for (var d = -1; d < 8; d++)
@@ -595,13 +594,12 @@ public static class WeaponDefense
             var move = d < 0 ? Vector3.Zero : (face * MathF.Cos(d * MathF.PI / 4f)) + (side * MathF.Sin(d * MathF.PI / 4f));
             var end = sense.Self.Origin + (move * (walkSpeed * defense.Horizon)) - ring.Center;
             var inside = MathF.Max(MathF.Abs(end.X), MathF.Abs(end.Z)) < ring.Half - (0.5f * reach);
-            foreach (var head in heads)
+            foreach (var head in HeadMoves)
             {
                 var headWorld = sense.Self.Rotate(head * reach);
                 var severity = 0f;
                 var gap = float.MaxValue;
                 var depth = 0f;
-                var contact = 0f;
                 for (var k = 0; k <= TimeSamples; k++)
                 {
                     var tau = defense.Horizon * k / TimeSamples;
@@ -630,15 +628,13 @@ public static class WeaponDefense
                             gap = MathF.Min(gap, g);
                             if (g < defense.Margin * reach)
                             {
-                                var relative = (v - line.BodyVelocity).Length() / (reach * 7.15f);
-                                contact += (1f - (g / (defense.Margin * reach))) * relative * relative * reach / samples;
                                 severity = MathF.Max(severity, (v - line.BodyVelocity).LengthSquared());
                             }
                         }
                     }
                 }
 
-                var key = (inside, (depth + (defense.Contact * contact)) / (TimeSamples + 1), severity, gap);
+                var key = (inside, depth / (TimeSamples + 1), severity, gap);
                 if (Better(key, bestKey))
                 {
                     bestKey = key;
