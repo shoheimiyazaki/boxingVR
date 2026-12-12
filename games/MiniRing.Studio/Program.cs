@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Numerics;
 using Aigis.Player;
 using MiniRing;
@@ -58,6 +59,8 @@ StudioReply Handle(StudioRequest request)
         case "narrate":
             log.Add(request.Text ?? "", clock.Elapsed.TotalSeconds);
             return Status("ok");
+        case "feedback":
+            return new StudioReply(true, "feedback", Pins: JsonSerializer.Serialize(studio.Pins.Drain()));
         case "ask":
             if (string.IsNullOrWhiteSpace(request.Text) || request.Options is not { Length: > 0 }) { return new StudioReply(false, Error: "質問と選択肢が要ります / question and options required"); }
             var dialog = new AskDialog(request.Text, request.Options);
@@ -117,6 +120,7 @@ try
     {
         Watch();
         studio.SetMouse(input.MousePosition);
+        if (input.WasKeyPressed(Key.P) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)
         {
             var keys = new[] { Key.Number1, Key.Number2, Key.Number3, Key.Number4 };

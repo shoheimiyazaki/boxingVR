@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using MiniRing.Studio;
@@ -145,6 +146,15 @@ internal static class FighterMcpStudioTools
         return reply.TimedOut == true
             ? Json(new { ok = true, answered = false, timedOut = true })
             : Json(new { ok = true, answered = true, choice = reply.Choice, choiceIndex = reply.ChoiceIndex });
+    }
+
+    [McpServerTool(Name = "get_feedback"), Description("ユーザーが窓で P キーで指した点（部位・位置・速さ・時刻）を返して空にする。言葉はチャットで受ける / Pins the user placed in the studio window with the P key (part, position, speed, time); drains the queue.")]
+    public static CallToolResult GetFeedback()
+    {
+        var reply = StudioClient.Send(t => new StudioRequest(t, "feedback"), TimeSpan.FromSeconds(3), out var why);
+        if (reply is null) { return Json(new { ok = true, unavailable = true, reason = why, pins = Array.Empty<object>() }); }
+        var pins = reply.Pins is null ? new JsonArray() : JsonNode.Parse(reply.Pins)!.AsArray();
+        return Json(new { ok = true, count = pins.Count, pins });
     }
 
     [McpServerTool(Name = "narrate"), Description("窓の活動の流れに 1 行出す（窓が無ければ何もしない）/ Add a line to the studio activity stream.")]

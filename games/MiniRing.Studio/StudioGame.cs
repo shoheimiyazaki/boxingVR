@@ -253,9 +253,37 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     public IReadOnlyList<UiShapeDraw> BuildOverlayShapes(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
+        _lastViewProjection = viewProjection;
         var shapes = new List<UiShapeDraw>(Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? []);
         if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { shapes.AddRange(dialog.Build(screenSizePixels, _mouse).Shapes); }
         return shapes;
+    }
+
+    private Matrix4x4 _lastViewProjection = Matrix4x4.Identity;
+
+    /// <summary>ユーザーが指した点のピン（言葉はチャットで受ける）。</summary>
+    public FeedbackPins Pins { get; } = new();
+
+    /// <summary>画面の点で体の部位を指してピンを打つ。部位に当たらなければ null。主スレッドから呼ぶ。</summary>
+    public FeedbackPin? PinAt(Vector2 pixel, Vector2 screen)
+    {
+        var current = Current;
+        if (current is null) { return null; }
+        var display = current.Game.Display;
+        var (origin, direction) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
+        var fighter = current.Game.Player;
+        var world = current.Game.World;
+        var parts = fighter.PartLabels().Select(kv =>
+        {
+            var state = world.GetState(kv.Key);
+            return (kv.Value, state.Position, state.LinearVelocity.Length());
+        });
+        // 光線は表示の座標（人形の大きさ）、部位は物理の座標なので、光線を物理の座標へ戻して比べる
+        var picked = FeedbackPins.Pick(display.ToPhysics(origin), direction, parts);
+        if (picked is not { } hit) { return null; }
+        var pin = Pins.Add(_clock.Elapsed.TotalSeconds, current.Fighter.Id, "stand", hit.Part, hit.Center, hit.Speed, hit.Distance);
+        _log.Add($"指摘のピン {pin.Number}: {pin.Part}", _clock.Elapsed.TotalSeconds);
+        return pin;
     }
 
     private AskDialog? _dialog;

@@ -81,4 +81,5 @@ public sealed record StudioReply(
     [property: JsonPropertyName("error")] string? Error = null,
     [property: JsonPropertyName("choice")] string? Choice = null,
     [property: JsonPropertyName("choiceIndex")] int? ChoiceIndex = null,
-    [property: JsonPropertyName("timedOut")] bool? TimedOut = null);
+    [property: JsonPropertyName("timedOut")] bool? TimedOut = null,
+    [property: JsonPropertyName("pins")] string? Pins = null);

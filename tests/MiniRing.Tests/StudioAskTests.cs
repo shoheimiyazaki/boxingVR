@@ -71,3 +71,46 @@ public sealed class StudioAskTests
         finally { StudioClient.Mode = before; }
     }
 }
+
+/// <summary>指摘のピン: 光線に最も近い部位を選ぶ・遠い点は指していない・後ろは指していない・取り出すと空になる・上限。</summary>
+[TestClass]
+public sealed class StudioFeedbackPinTests
+{
+    private static readonly (string, Vector3, float)[] Parts =
+    [
+        ("頭", new Vector3(0f, 1.7f, 0f), 0.2f),
+        ("胸", new Vector3(0f, 1.35f, 0f), 0.1f),
+        ("左前腕", new Vector3(0.4f, 1.3f, 0f), 6.5f),
+    ];
+
+    [TestMethod]
+    public void PicksThePartNearestTheRayAndNothingWhenTheRayMissesTheBody()
+    {
+        var front = new Vector3(0f, 0f, 5f);
+        var towardBody = new Vector3(0f, 0f, -1f);
+        // 胸の高さで真っすぐ見る光線は胸
+        Assert.AreEqual("胸", FeedbackPins.Pick(front with { Y = 1.36f }, towardBody, Parts)!.Value.Part);
+        Assert.AreEqual("頭", FeedbackPins.Pick(front with { Y = 1.72f }, towardBody, Parts)!.Value.Part);
+        var arm = FeedbackPins.Pick(new Vector3(0.41f, 1.3f, 5f), towardBody, Parts)!.Value;
+        Assert.AreEqual("左前腕", arm.Part);
+        Assert.AreEqual(6.5f, arm.Speed, 1e-6f, "the speed of the picked part is returned as-is");
+        Assert.IsNull(FeedbackPins.Pick(new Vector3(2f, 1.3f, 5f), towardBody, Parts), "a ray far from every part points at nothing");
+        Assert.IsNull(FeedbackPins.Pick(front with { Y = 1.36f }, new Vector3(0f, 0f, 1f), Parts), "parts behind the ray origin are not pointed at");
+    }
+
+    [TestMethod]
+    public void DrainReturnsThePinsOnceAndEmptiesTheQueue()
+    {
+        var pins = new FeedbackPins();
+        pins.Add(1.0, "jin", "stand", "頭", new Vector3(0f, 1.7f, 0f), 0.2f, 0.01f);
+        pins.Add(2.0, "jin", "stand", "胸", new Vector3(0f, 1.3f, 0f), 0.1f, 0.02f);
+        var first = pins.Drain();
+        Assert.AreEqual(2, first.Count);
+        Assert.AreEqual(1, first[0].Number);
+        Assert.AreEqual(2, first[1].Number);
+        Assert.AreEqual(0, pins.Drain().Count);
+        Assert.AreEqual(0, pins.Count);
+        for (var i = 0; i < FeedbackPins.MaxPins + 7; i++) { pins.Add(i, "jin", "stand", "頭", Vector3.Zero, 0f, 0f); }
+        Assert.AreEqual(FeedbackPins.MaxPins, pins.Drain().Count, "the oldest pins are dropped past the cap");
+    }
+}
