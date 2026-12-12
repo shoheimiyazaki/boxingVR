@@ -46,6 +46,7 @@ public delegate IFighterControl ControlFactory(int roundSeed);
 /// <para><paramref name="Others"/> はバトルロイヤルの追加の席（3 人目から。<see cref="RoyaleEntrant"/>。どれもボット）。null か空なら 2 人の試合（docs/plans/VFC_ROYALE_PLAN.md）。</para>
 /// <para><paramref name="Referee"/> はレフェリーがいるか（既定はいる）。いないときもダウンは数える（10 カウントで K.O.）が、数えている間の攻撃も打撃に数え、立ち直った後の一呼吸も無い（ゲームの決まり。2026-11-16、ユーザーの指定）。</para>
 /// <para><paramref name="Training"/> は練習の場面（サンドバッグ。docs/plans/BOXER_TRAINING_PLAN.md）。null（既定）なら練習の物は置かず、試合の世界はそのまま。</para>
+/// <para><paramref name="Venue"/> は会場（リングの後に置く静的な部品。docs/plans/STAGES_PLAN.md）。null（既定）なら部品の無い今までの部屋とリング（<see cref="Venues.Venue.DefaultId"/> と同じ試合）。</para>
 public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFactory? Player = null, string? CpuStyleJson = null,
     Weapons.WeaponKind? CpuWeapon = null, Weapons.WeaponKind? PlayerWeapon = null, bool CpuTwoHanded = false, bool PlayerTwoHanded = false, bool VoxelGloves = true,
     Weapons.HandWear PlayerWear = Weapons.HandWear.Glove, Weapons.HandWear CpuWear = Weapons.HandWear.Glove,
@@ -55,7 +56,8 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     Bots.BotStyle? PlayerStyle = null, Bots.WeaponStyle? PlayerWeaponStyle = null, Bots.WeaponStyle? CpuWeaponStyle = null,
     bool BreakActions = true, Func<int, Fighter, Break.IBreakSource?>? BreakSource = null, float SettleSeconds = 0f,
     Voxels.FaceSpec? PlayerFaceSpec = null, Voxels.FaceSpec? CpuFaceSpec = null, bool PlayerWeaponFloats = false,
-    IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null, Training.TrainingScene? Training = null)
+    IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null, Training.TrainingScene? Training = null,
+    Venues.Venue? Venue = null)
 {
     /// <summary>席の数（赤・青 ＋ バトルロイヤルの追加の席 <see cref="Others"/>）。</summary>
     public int Seats => 2 + (Others?.Count ?? 0);
@@ -308,6 +310,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>今のラウンド番号（1 から）。</summary>
     public int Round => _round;
     public Ring Ring => _ring;
+
+    /// <summary>会場の部品の見た目（物理の空間、<see cref="Venues.Venue.Pieces"/> と同じ順。会場が無ければ空）。ラウンドごとに作り直す。</summary>
+    public IReadOnlyList<PrimitiveInstance> VenueVisuals { get; private set; } = [];
 
     /// <summary>練習の場面（<see cref="BoxingCorners.Training"/>）のサンドバッグ。試合では null（世界に何も足さない）。</summary>
     public Training.HeavyBag? Bag { get; private set; }
@@ -1739,11 +1744,20 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         LivingRoom.AddColliders(_world, Layout);
         _ring = new Ring(_world, Layout, RingSurfaceHeight, LivingRoom.PhysicsStageBase);
         var surface = _ring.SurfaceCenter;
+        // 会場の部品（docs/plans/STAGES_PLAN.md）: リングの後に、並びの順で静的な箱を足す。部品の無い会場は何も足さない（今までの試合と同じ）。
+        VenueVisuals = _corners.Venue is { } venue ? Venues.VenueBuilder.AddPieces(_world, venue, surface) : [];
         // 練習の場面だけ: サンドバッグを吊る（docs/plans/BOXER_TRAINING_PLAN.md）。試合（Training が null）の世界には何も足さない。
         Bag = _corners.Training?.Bag is { } bag ? Training.HeavyBag.Build(_world, bag, surface) : null;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
         return surface;
     }
+
+    /// <summary>
+    /// 生む足の位置 <paramref name="feet"/>（床の高さ）を、会場の部品の上なら部品の上面へ上げる（<see cref="Venues.VenueBuilder.SpawnHeight"/>。生成の位置だけ）。
+    /// 会場が無ければそのまま返す（今までの試合と同じ値）。
+    /// </summary>
+    private Vector3 OnVenue(Vector3 feet) =>
+        _corners.Venue is { } venue ? feet with { Y = Venues.VenueBuilder.SpawnHeight(venue, _ring.SurfaceCenter, feet) } : feet;
 
     /// <summary>席ごとの始めの位置・向きを決め、選手（剛体の人形）を生む。体の調整値（赤・青・席ごと）を返す。</summary>
     private (FighterTuning Player, FighterTuning Cpu, FighterTuning[] Others) SpawnRoundFighters(Vector3 surface)
@@ -1757,13 +1771,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var redCorner = Layout.SeatCorner(0, seats, []);
         var blueCorner = Layout.SeatCorner(1, seats, []);
         var (redFeet, blueFeet, redYaw) = Layout.FromCorners
-            ? (redCorner with { Y = surface.Y }, blueCorner with { Y = surface.Y }, MathF.Atan2(blueCorner.X - redCorner.X, blueCorner.Z - redCorner.Z))
-            : (surface - new Vector3(0f, 0f, Layout.StartGap * 0.5f), surface + new Vector3(0f, 0f, Layout.StartGap * 0.5f), 0f);
+            ? (OnVenue(redCorner with { Y = surface.Y }), OnVenue(blueCorner with { Y = surface.Y }), MathF.Atan2(blueCorner.X - redCorner.X, blueCorner.Z - redCorner.Z))
+            : (OnVenue(surface - new Vector3(0f, 0f, Layout.StartGap * 0.5f)), OnVenue(surface + new Vector3(0f, 0f, Layout.StartGap * 0.5f)), 0f);
         var blueYaw = redYaw + MathF.PI;
         float FacingCenter(Vector3 feet) => MathF.Atan2(surface.X - feet.X, surface.Z - feet.Z);
         if (seats > 2)
         {
-            (redFeet, blueFeet) = (redCorner with { Y = surface.Y }, blueCorner with { Y = surface.Y });
+            (redFeet, blueFeet) = (OnVenue(redCorner with { Y = surface.Y }), OnVenue(blueCorner with { Y = surface.Y }));
             (redYaw, blueYaw) = (FacingCenter(redFeet), FacingCenter(blueFeet));
         }
 
@@ -1788,7 +1802,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         {
             var tuning = _tuning with { Build = others[k].Body ?? _tuning.Build, ConcussionSpin = concussionSpin };
             otherTunings[k] = _corners.Referee ? tuning : tuning with { MaxCrouch = tuning.GroundCrouch };
-            var feet = Layout.SeatCorner(k + 2, seats, []) with { Y = surface.Y };
+            var feet = OnVenue(Layout.SeatCorner(k + 2, seats, []) with { Y = surface.Y });
             _others[k] = Fighter.Spawn(_world, otherTunings[k], $"seat{k + 2}", feet, FacingCenter(feet));
         }
 
