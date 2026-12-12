@@ -1094,6 +1094,13 @@ public sealed record FighterTuning
     /// </summary>
     public float BruisePerJoule { get; init; } = 0.004615f;
 
+    /// <summary>
+    /// 1 回の打撲の量が上限の 1 を越えた分 1 あたりに、その置き場所の臓器が裂けて失う割合（<see cref="Voxels.BoxerBody.Bruise"/>。2026-12-12、段 S1）。
+    /// 高い所から落ちた kJ の衝撃で内臓が破れて死ぬ道（材料の壊れ方: 組織が伸びきって裂ける）。値は落下のドリル（<c>falllab</c>、docs/arena/falllab.md）で、
+    /// コンクリートへの落下で死ぬ高さが人の目安（半数が死ぬ落差 ≈ 10〜12 m、4 階ほど。2〜3 m はまず生き残る）に入るよう選んだ。
+    /// </summary>
+    public float OrganRupturePerExcess { get; init; } = 0.2f;
+
     /// <summary>衝撃が組織を伝わって減る距離 [m]（この深さごとに 1/e）。胸の厚み約 25 cm の体で、真上の 1 発は効き、反対側には届かない。</summary>
     public float BruiseFalloff { get; init; } = 0.0704f;
 

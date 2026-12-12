@@ -159,10 +159,12 @@ try
         "swordlab" => SwordLabCommand(Options.Parse(argv[1..], "gens", "lambda", "seed", "bouts", "seconds", "out", "best", "fight", "video", "width", "height", "fps", "slow", "techniques")),
         "swinglab" => SwingLabCommand(Options.Parse(argv[1..], "gens", "lambda", "seed", "bouts", "seconds", "out", "best", "fight", "video", "width", "height", "fps", "slow", "families")),
         "weaponlab" => WeaponLabCommand(Options.Parse(argv[1..], "out", "table", "width", "height", "fps", "slow", "video")),
-        "intentvideo" => IntentVideo(Options.Parse(argv[1..], "script", "blue", "seed", "seconds", "width", "height", "out", "camera-scale")),
+        "intentvideo" => IntentVideo(Options.Parse(argv[1..], "script", "blue", "seed", "seconds", "width", "height", "out", "camera-scale", VenueOption.OptionName)),
         "royale" => RoyaleCommand.Run(Options.Parse(argv[1..], "fighters", "count", "seed", "seconds", "rounds", "break", "out", "width", "height", "fps", "replay", "verify", "trace", "teams", "team-names", "events")),
         "simplify" => SimplifyCommand.Run(Options.Parse(argv[1..], "variants", "scenes", "seeds", "seconds", "parallel", "out")),
         "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "selffactor", "otherfactor", "out")),
+        "venuebout" => VenueBout.Run(Options.Parse(argv[1..], "red", "blue", "bouts", "seconds", "seed", "blind", "verbose", "frames", "out", VenueOption.OptionName)),
+        "falllab" => FallLab.Run(Options.Parse(argv[1..], "heights", "materials", "seeds", "after", "out", "verbose", "rupture")),
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "out")),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
@@ -2722,7 +2724,7 @@ static int IntentVideo(Options o)
     var output = Path.GetFullPath(o.Get("out") ?? "docs/video/gen10_intent.mp4");
     Directory.CreateDirectory(Path.GetDirectoryName(output)!);
     new VideoMaker(o.Int("width", 1280, min: 160), o.Int("height", 720, min: 90), 30,
-        faceCam: MiniRing.FaceCam.Default, speed: 1f, cameraScale: o.Float("camera-scale", 1f, min: 0.3f))
+        faceCam: MiniRing.FaceCam.Default, speed: 1f, cameraScale: o.Float("camera-scale", 1f, min: 0.3f)) { Venue = VenueOption.Get(o) }
         .Make(Contender.Named("intent"), blue, o.Int("seed", 31), o.Float("seconds", 14f, min: 1f), output, Console.Out, intentScript: script);
     var recording = MiniRing.Replay.ReplayFile.Read(Path.ChangeExtension(output, ".mrrep"));
     var result = MiniRing.Replay.ReplayPlayer.Verify(recording);

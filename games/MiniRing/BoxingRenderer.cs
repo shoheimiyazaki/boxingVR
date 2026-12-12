@@ -58,7 +58,11 @@ public static class BoxingRenderer
         instances.AddRange(game.Ring.Visuals);
         instances.AddRange(game.VenueVisuals); // 会場の部品（物理の空間。リングと同じく後で表示の空間へ移す）
         var roomStart = instances.Count;
-        instances.AddRange(Dressing(game.Layout, game.Mood.Window));
+        if (game.HasRing)
+        {
+            instances.AddRange(Dressing(game.Layout, game.Mood.Window)); // 足場だけの会場には部屋も飾りも無い
+        }
+
         var roomEnd = instances.Count;
         FillArena(game, showTargetGhosts, instances, lines);
         var display = DisplaySpace.Standard;

@@ -1306,10 +1306,13 @@ public sealed partial class BoxerBody
     public static IReadOnlyList<byte> TrunkOrgans { get; } = [BoxerAnatomy.Heart, BoxerAnatomy.Lung, BoxerAnatomy.Liver, BoxerAnatomy.Gut];
 
     /// <summary>臓器の置き場所: どの部位の格子の、どこ（格子のローカルの重心）に、どれだけの大きさ（同じ体積の球の半径）で。</summary>
-    private readonly record struct OrganSite(VoxelPart Part, byte Organ, Vector3 LocalCentroid, float Radius);
+    private readonly record struct OrganSite(VoxelPart Part, byte Organ, Vector3 LocalCentroid, float Radius, int Cells = 0);
 
     private readonly List<OrganSite> _organSites = [];
     private readonly Dictionary<byte, float> _bruise = [];
+
+    /// <summary>臓器ごとの、裂けて失った割合（0..1、恒久的。<see cref="Bruise"/> の 1 回の打撲が上限を越えた分から）。</summary>
+    private readonly Dictionary<byte, float> _rupture = [];
 
     private void AddOrganSites(VoxelPart part)
     {
@@ -1338,7 +1341,7 @@ public sealed partial class BoxerBody
             {
                 var centroid = (sum / count * grid.CellSize) - grid.HalfExtents;
                 var volume = count * grid.CellSize.X * grid.CellSize.Y * grid.CellSize.Z;
-                _organSites.Add(new OrganSite(part, organ, centroid, MathF.Cbrt(3f * volume / (4f * MathF.PI))));
+                _organSites.Add(new OrganSite(part, organ, centroid, MathF.Cbrt(3f * volume / (4f * MathF.PI)), count));
             }
         }
     }
@@ -1348,8 +1351,13 @@ public sealed partial class BoxerBody
     /// <c>energy × perJoule × exp(−d / falloff)</c> だけ打撲が増える（0..1 で頭打ち）。衝撃は組織を伝わるうちに減る（距離の指数で）。
     /// 臓器の名前で場合分けしない: どの臓器が効くかは、当たった所との位置関係だけで決まる。
     /// </summary>
+    /// <para>
+    /// 1 回の打撲の量（dose）が上限の 1 を越えた分は、組織が伸びきって裂ける（docs/plans/STAGES_PLAN.md 段 S1: 高い所から落ちた体の内臓の破裂）:
+    /// その置き場所の臓器のうち (dose − 1) × <paramref name="rupturePerExcess"/>（1 まで）の割合を恒久的に失う（<see cref="OrganLoss"/>・<see cref="DeathCause"/> が数える）。
+    /// 打撲が続けて積もっても裂けない（1 回の衝撃の大きさだけで決まる）。拳のいちばん重い 1 発（≈ 280 J）が真上に入った量が ≈ 1.3 で、ほとんど裂けない。
+    /// </para>
     /// <returns>臓器ごとの打撲の増え分（0 のものは含まない）。</returns>
-    public IReadOnlyDictionary<byte, float> Bruise(Vector3 point, float energy, float perJoule, float falloff)
+    public IReadOnlyDictionary<byte, float> Bruise(Vector3 point, float energy, float perJoule, float falloff, float rupturePerExcess = 0f)
     {
         var added = new Dictionary<byte, float>();
         if (energy <= 0f)
@@ -1362,6 +1370,13 @@ public sealed partial class BoxerBody
             var center = Vector3.Transform(site.LocalCentroid, site.Part.Body.GridToWorld());
             var depth = MathF.Max(0f, Vector3.Distance(point, center) - site.Radius);
             var dose = energy * perJoule * MathF.Exp(-depth / MathF.Max(1e-4f, falloff));
+            if (dose > 1f && rupturePerExcess > 0f && site.Cells > 0)
+            {
+                var total = Initial(site.Organ);
+                var torn = MathF.Min(1f, (dose - 1f) * rupturePerExcess) * site.Cells / MathF.Max(1, total);
+                _rupture[site.Organ] = MathF.Min(1f, _rupture.GetValueOrDefault(site.Organ) + torn);
+            }
+
             var before = _bruise.GetValueOrDefault(site.Organ);
             var after = MathF.Min(1f, before + dose);
             if (after > before)
@@ -1484,7 +1499,7 @@ public sealed partial class BoxerBody
     /// <summary>臓器の今の打撲（0..1、一時的）。</summary>
     public float BruiseOf(byte organ) => _bruise.GetValueOrDefault(organ);
 
-    /// <summary>臓器が削られた割合（0..1、恒久的）。</summary>
+    /// <summary>臓器が削られた・裂けた割合（0..1、恒久的）。</summary>
     public float OrganLoss(byte organ)
     {
         int left = 0, start = 0;
@@ -1494,7 +1509,22 @@ public sealed partial class BoxerBody
             start += part.Body.Grid.Initial(organ);
         }
 
-        return start == 0 ? 0f : Math.Clamp(1f - ((float)left / start), 0f, 1f);
+        return start == 0 ? 0f : Math.Clamp(1f - ((float)left / start) + _rupture.GetValueOrDefault(organ), 0f, 1f);
+    }
+
+    /// <summary>臓器の裂けて失った割合（0..1、恒久的。<see cref="Bruise"/>）。</summary>
+    public float RuptureOf(byte organ) => _rupture.GetValueOrDefault(organ);
+
+    /// <summary>臓器の始めのセルの数（体のすべての部位の和）。</summary>
+    private int Initial(byte organ)
+    {
+        var start = 0;
+        foreach (var part in _parts)
+        {
+            start += part.Body.Grid.Initial(organ);
+        }
+
+        return start;
     }
 
     /// <summary>
@@ -1679,7 +1709,7 @@ public sealed partial class BoxerBody
                 start += part.Body.Grid.Initial((byte)m);
             }
 
-            if (start > 0 && left < _deathFraction * start)
+            if (start > 0 && left - (_rupture.GetValueOrDefault((byte)m) * start) < _deathFraction * start)
             {
                 return material.Name;
             }

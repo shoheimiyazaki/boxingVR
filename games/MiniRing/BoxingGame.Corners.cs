@@ -24,9 +24,9 @@ public sealed partial class BoxingGame
     {
         var footprint = MeasureFootprint(fighter);
         _footprints[fighter] = footprint;
-        if (!Layout.FromCorners && _fighters.Length <= 2)
+        if ((!Layout.FromCorners && _fighters.Length <= 2) || VenueStart(seat) is not null)
         {
-            return; // バトルロイヤルはいつも席の頂点から
+            return; // バトルロイヤルはいつも席の頂点から。会場の始めの立ち位置があれば、生んだ所のまま
         }
 
         var target = Layout.SeatCorner(seat, _fighters.Length, footprint);
