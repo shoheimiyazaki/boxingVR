@@ -22,3 +22,8 @@
 - コミット 90c43b7e。窓を --no-link --force で起動し gdigrab を試したが、録画には前面の別ウィンドウが写り、スタジオ表示は目視できなかった。`py -3` も Python 未検出でコマ表を生成できなかった。速い段は実行中。
 
 - コミット 84c7015f で場面選択を追加。スタジオのビルドと `ScenesBuildAndSwitchWithoutChangingTheFighter` は成功。窓での見え方は未確認。`BagMeter` の `BagPunch` にあるのは J・衝突前の速度・力積で、有効質量は含まれない。`play` で返す質量の取得には接触時の既存の値を調べる必要がある。
+
+## 追加調査（2026-12-12）
+
+- 袋との接触は `HeavyBag` の説明どおり Bepu の接触で、打撃判定は通らない。`BagMeter` と `PhysicsWorld.ContactForcesOn` の記録には拳に乗った質量がない。一方、ダミーへの `RecentHits` には `ImpactMass` がある。`Fighter.ArticulatedMass` 等は存在するが、袋の既存計測値として記録されたものではない。
+- 袋の質量を新たに評価して返すことは「既存の計測器の値をそのまま読む」という今回の指定と区別が必要なため、`play` は実装していない。指定順に従い `--demo` と録画も未実施。CT の骨・臓器の見え方は未確認。
