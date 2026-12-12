@@ -236,6 +236,26 @@ internal static class FighterMcpTools
         return new JsonObject { ["id"] = fighter.Id, ["kind"] = kind, ["measurement"] = JsonSerializer.SerializeToNode(value, MeasurementJson) };
     });
 
+    [McpServerTool(Name = "spar"), Description("窓なしで試合し結果を返す / Run a headless spar and return the result. dummy: still, guard, evade.")]
+    public static CallToolResult Spar(string red, string blue, double seconds = 30, int seed = 1, string? dummy = null, string? root = null) => Data("spar", () =>
+    {
+        if (!double.IsFinite(seconds) || seconds <= 0 || seconds > 300)
+        {
+            throw KitException.Usage("seconds は 0 より大きく 300 以下です。", "seconds must be greater than 0 and at most 300.");
+        }
+        DummyMode? mode = dummy switch
+        {
+            null => null, "still" => DummyMode.Still, "guard" => DummyMode.Guard, "evade" => DummyMode.Evade,
+            _ => throw KitException.Usage("dummy は still / guard / evade です。", "dummy must be still, guard or evade."),
+        };
+        var folder = Root(root);
+        var redFighter = FighterMcpData.Resolve(folder, red).Character;
+        var blueFighter = blue == "dummy" && mode is not null
+            ? CharacterRoster.All.First(c => c.Weapon is null)
+            : FighterMcpData.Resolve(folder, blue).Character;
+        return KitBout.Spar(redFighter, blueFighter, seed, (float)seconds, mode).ToJson();
+    });
+
     [McpServerTool(Name = "fighter_render"), Description("体の PNG / Render a fighter as PNG (front, side, oblique).")]
     public static CallToolResult Render(string id, string view = "front", int size = 512, string? root = null)
     {
