@@ -100,6 +100,13 @@ internal static class GuardLab
         new("StepDelay 0", SwordDefense.Adopted with { StepDelay = 0f }, CounterAttack: true),
         new("HeadTime 0.1", SwordDefense.Adopted with { HeadTime = 0.1f }, CounterAttack: true),
         new("早い読み(0.9)+Horizon0.6+遅れ0+頭0.1", SwordDefense.Adopted with { ThreatSpeed = 0.9f, Horizon = 0.6f, StepDelay = 0f, HeadTime = 0.1f }, CounterAttack: true),
+        new("ThreatSpeed 1.2", SwordDefense.Adopted with { ThreatSpeed = 1.2f }, CounterAttack: true),
+        new("ThreatSpeed 1.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f }, CounterAttack: true),
+        new("ThreatSpeed 2.2", SwordDefense.Adopted with { ThreatSpeed = 2.2f }, CounterAttack: true),
+        new("ThreatSpeed 2.7", SwordDefense.Adopted with { ThreatSpeed = 2.7f }, CounterAttack: true),
+        new("ThreatSpeed 1.5 Horizon 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Horizon = 0.5f }, CounterAttack: true),
+        new("ThreatSpeed 1.8 Horizon 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.8f, Horizon = 0.5f }, CounterAttack: true),
+        new("ThreatSpeed 1.8 Horizon 0.3", SwordDefense.Adopted with { ThreatSpeed = 1.8f, Horizon = 0.3f }, CounterAttack: true),
     ];
 
     /// <summary>
