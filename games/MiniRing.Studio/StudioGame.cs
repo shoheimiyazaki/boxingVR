@@ -19,9 +19,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public const float HighlightSeconds = 1.5f;
     private const float ErrorSeconds = 12f;
 
-    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, Vector3 RulerBase) : IDisposable
+    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase) : IDisposable
     {
-        public void Dispose() => Presentation.Dispose();
+        public void Dispose() { Presentation.Dispose(); Source.Dispose(); }
     }
 
     private readonly string _root;
@@ -38,6 +38,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private int _conditionIndex;
     private int _massPanel;
     private int _massPage;
+    private int _forceVisible;
     private bool _ctVisible;
     private CtAxis _ctAxis;
     private int _ctIndex = CtSection.SliceCount / 2;
@@ -90,6 +91,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void ToggleMassPanel() => Interlocked.Exchange(ref _massPanel, (Volatile.Read(ref _massPanel) + 1) % 3);
 
     public void NextMassPage() => Interlocked.Increment(ref _massPage);
+    public void ToggleForce() => Interlocked.Exchange(ref _forceVisible, Volatile.Read(ref _forceVisible) == 0 ? 1 : 0);
 
     public bool CtVisible => _ctVisible;
     public void ToggleCt() => _ctVisible = !_ctVisible;
@@ -176,8 +178,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         try
         {
             var ct = CtSection.Capture(game.Player);
-            var presentation = new SnapshotMatchGame(game, new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex)), () => 1f);
-            return new Loaded(fighter, game, presentation, game.Player.PelvisPosition);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0);
+            var presentation = new SnapshotMatchGame(game, source, () => 1f);
+            return new Loaded(fighter, game, presentation, source, game.Player.PelvisPosition);
         }
         catch
         {

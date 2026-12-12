@@ -22,6 +22,7 @@ var log = new ActivityLog();
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var initial = Option("--fighter") ?? CharacterRoster.All[0].Id;
 using var studio = new StudioGame(root, log, initial);
+if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
 string? pendingCamera = null;
 var cameraGate = new object();
@@ -106,6 +107,7 @@ try
         if (input.WasKeyPressed(Key.C)) { studio.NextCondition(); }
         if (input.WasKeyPressed(Key.M)) { studio.ToggleMassPanel(); }
         if (input.WasKeyPressed(Key.N)) { studio.NextMassPage(); }
+        if (input.WasKeyPressed(Key.F)) { studio.ToggleForce(); }
         if (input.WasKeyPressed(Key.T)) { studio.ToggleCt(); }
         if (studio.CtVisible)
         {

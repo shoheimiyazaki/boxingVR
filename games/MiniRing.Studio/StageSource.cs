@@ -14,8 +14,12 @@ namespace MiniRing.Studio;
 /// </summary>
 internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
     string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null,
-    CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null) : IGame<BoxingInput>
+    CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null,
+    Func<bool>? forceVisible = null) : IGame<BoxingInput>
 {
+    private BalanceLedger? _ledger;
+    private BalanceFrame? _force;
+    private float _time;
     public BoxingGame Game { get; } = game;
 
     public PhysicsWorld World => Game.World;
@@ -24,7 +28,22 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public bool IsOver => false;
 
-    public void Step(BoxingInput input, float dt) => Game.StepStage(dt, StagePose.Center);
+    public void Step(BoxingInput input, float dt)
+    {
+        if (forceVisible?.Invoke() == true)
+        {
+            _ledger ??= new BalanceLedger(Game, g => g.Player);
+        }
+        else if (_ledger is not null)
+        {
+            _ledger.Dispose();
+            _ledger = null;
+            _force = null;
+        }
+        Game.StepStage(dt, StagePose.Center);
+        _time += dt;
+        if (_ledger is not null) { _force = _ledger.Record(_time, dt); }
+    }
 
     public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables() => Game.BuildRenderables();
 
@@ -51,6 +70,14 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         var x = screenSizePixels.X - 345f;
         var white = new Vector4(0.94f, 0.96f, 1f, 1f);
         var red = new Vector4(1f, 0.35f, 0.3f, 1f);
+        if (_force is { } force)
+        {
+            var jointColor = new Vector4(0.3f, 0.75f, 1f, 1f);
+            var ghostColor = new Vector4(1f, 0.45f, 0.9f, 1f);
+            list.Add(new ScreenTextDraw($"脚の関節 → 上体 {force.LegsToTrunk.Y:0} N ({force.LegsToTrunk.Y / force.Weight:0.00} W)", new Vector2(20f, 250f), 17f, jointColor));
+            list.Add(new ScreenTextDraw($"直接支持 GhostForce {force.GhostForce.Y:0} N ({force.GhostForce.Y / force.Weight:0.00} W)", new Vector2(20f, 273f), 17f, ghostColor));
+            list.Add(new ScreenTextDraw($"体重 {force.Weight:0} N   帳簿残差 {force.ResidualForce.Length():0.0} N", new Vector2(20f, 296f), 17f, white));
+        }
         void Line(string text, float y, Vector4 color) => list.Add(new ScreenTextDraw(text, new Vector2(x + 12f, y), 16f, color));
         if (massPanel?.Invoke() == true)
         {
@@ -131,5 +158,9 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
 
 
-    public void Dispose() => Game.Dispose();
+    public void Dispose()
+    {
+        _ledger?.Dispose();
+        Game.Dispose();
+    }
 }
