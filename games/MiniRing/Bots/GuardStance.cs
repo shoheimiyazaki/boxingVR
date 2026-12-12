@@ -61,6 +61,7 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
     }
 
     /// <summary>範囲の検査（外なら <see cref="ArgumentOutOfRangeException"/>）。</summary>
+    /// <remarks>範囲は、試した値（±0.15 腕の長さ・±0.7 rad・0.08 沈み・0.4 rad の半身）を含む余裕。</remarks>
     public GuardStance Validated()
     {
         Check(Raise, -0.6f, 0.6f, nameof(Raise));
@@ -71,6 +72,11 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
         Check(Turn, -1.0f, 1.0f, nameof(Turn));
         Check(Near, 0f, 5f, nameof(Near));
         Check(Far, 0f, 8f, nameof(Far));
+        if (Far > 0f && Near > Far)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Near), Near, "GuardStance.Near は Far 以下（滑らかに寄せる区間が要る）。");
+        }
+
         return this;
     }
 

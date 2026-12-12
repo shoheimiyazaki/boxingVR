@@ -699,7 +699,7 @@ public sealed class SwordsmanBot : IFighterControl
         {
             return _block is { } block
                 ? MotionImitation.ToCommand(block, sense, face, 0f, _walkSpeed, _maxTwist)
-                : MotionImitation.ToCommand(_guardNow with { Head = new Vector3(0f, 0f, -0.15f) }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
+                : MotionImitation.ToCommand(_guardNow with { Head = new Vector3(0f, _guardNow.Head.Y - _guard.Head.Y, -0.15f) }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
         }
 
         // 打たない受け手: 間合いの取り合いが無ければその場で構え、あれば遠間を保って回るだけ。
