@@ -119,6 +119,12 @@ internal static class GuardLab
         new("半身 +0.4", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Turn: 0.4f)),
         new("半身 -0.4", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Turn: -0.4f)),
         new("上げ+沈め+剣先 距離で寄せる(1.2〜2.4 m)", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.1f, Tilt: 0.3f, Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 + 沈め 0.08 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.7", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.7f)),
+        new("剣先 -0.2", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.2f)),
+        new("沈め 0.08 のみ 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
+        new("上げ 0.1 + 剣先 +0.3 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.1f, Tilt: 0.3f, Near: 1.2f, Far: 2.4f)),
     ];
 
     /// <summary>
