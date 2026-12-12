@@ -18,3 +18,5 @@
 - `ForcePanelSeparatesJointAndGhostAndCanBeDisabled` と `TheBooksClose_WhileStandingAndWhenPushed` は成功。速い段全体の結果、最終の目視・配布形の検証は未確認。
 - bag / dummy、MCP play、ヒットの J 表示、全身の関節・接触の色、目標と軌跡、コマ送り・スロー・巻き戻し、打撃の表、指定の 4 動画とコマの目視、窓と頭なしの一致テストは未実装・未検証。S3 の完了条件は満たしていない。
 - 指定の ECC `tdd-workflow` とリポジトリ `code-reviewer` はこの環境の利用可能なスキル・ロールに見当たらなかった。独立レビューは未実施。
+
+- コミット 90c43b7e。窓を --no-link --force で起動し gdigrab を試したが、録画には前面の別ウィンドウが写り、スタジオ表示は目視できなかった。`py -3` も Python 未検出でコマ表を生成できなかった。速い段は実行中。
