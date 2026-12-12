@@ -173,7 +173,7 @@ public sealed class ContinuousDefenseTests
         var forms = SwordForms.Katana();
         var technique = new MotionTechnique(forms[0].Name, WeaponKind.Katana, forms[0], 1.127f);
         var library = new SwordLibraryLab.Library(new() { [WeaponKind.Katana] = forms[0].Frames[0] }, [technique]);
-        var attack = new GuardLab.Attack("突き", false, WeaponKind.Katana, true,
+        var attack = new MiniRing.Training.GuardTrial.Attack("突き", false, WeaponKind.Katana, true,
             seed => new SwordsmanBot([technique], forms[0].Frames[0], seed, 1.77f, rest: 1000f));
         var variant = GuardLab.Comparison[^1];
         Assert.AreEqual(GuardLab.Run(attack, library, variant, 31, 3.357f), GuardLab.Run(attack, library, variant, 31, 3.357f));
