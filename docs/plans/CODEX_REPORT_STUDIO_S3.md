@@ -10,7 +10,7 @@
 
 ## 場面の契約（S5 向け）
 
-現時点で再現できるのは従来の stand のみ。`vgv-studio --fighter <id> [--root <path>] [--no-link] [--force]` で表示し、MCP の `show(id, scene="stand", camera="front"|"side"|"top")` でも要求できる。stand は seed 1、構えのみの入力。`bag` / `dummy`、`play`、場面の記録・シークは未実装であり、S5 が呼べる契約はまだない。
+`vgv-studio --fighter <id> [--scene stand|bag|dummy] [--root <path>] [--no-link] [--force]`、または MCP の `show(id, scene="stand"|"bag"|"dummy", camera="front"|"side"|"top")` で場面を指定できる。既定は stand。seed 1、いずれも現在は構えのみの入力。bag は練習の HeavyBag と BagSession の配置、dummy は通常の対戦相手とドリルの配置を使う。いずれも `StepStage` で進み、打撃はまだ実行・記録しない。`play`、`--demo`、場面の記録・シークは未実装であり、打撃再現の契約はまだない。
 
 ## 確認と残り
 
@@ -20,3 +20,5 @@
 - 指定の ECC `tdd-workflow` とリポジトリ `code-reviewer` はこの環境の利用可能なスキル・ロールに見当たらなかった。独立レビューは未実施。
 
 - コミット 90c43b7e。窓を --no-link --force で起動し gdigrab を試したが、録画には前面の別ウィンドウが写り、スタジオ表示は目視できなかった。`py -3` も Python 未検出でコマ表を生成できなかった。速い段は実行中。
+
+- コミット 84c7015f で場面選択を追加。スタジオのビルドと `ScenesBuildAndSwitchWithoutChangingTheFighter` は成功。窓での見え方は未確認。`BagMeter` の `BagPunch` にあるのは J・衝突前の速度・力積で、有効質量は含まれない。`play` で返す質量の取得には接触時の既存の値を調べる必要がある。
