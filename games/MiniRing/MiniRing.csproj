@@ -14,25 +14,21 @@
     <InternalsVisibleTo Include="MiniRing.Tests" />
     <!-- 対戦場の台本つきの場面（breakdemo: 骨を断つ・折る・武器を折る）が、試合の内側の手（BoxingGame.BreakBone など）を使う。 -->
     <InternalsVisibleTo Include="miniring-arena" />
+    <!-- ファイターキット（vgv-fighter、リリースに同梱する AI エージェント向けの道具）が、判断の記録・打撃の年表の内側（BotTraceReport・HitLogReport）を使う。 -->
+    <InternalsVisibleTo Include="vgv-fighter" />
   </ItemGroup>
   <ItemGroup>
-    <!-- ゲームの CPU（champion）のスタイル。値が多い（防御技の表を含む）ので JSON のまま組み込む。docs/BOT_PDCA.md -->
-    <EmbeddedResource Include="Bots\karate.json" LogicalName="MiniRing.Bots.karate.json" />
-    <EmbeddedResource Include="Bots/taekwondo.json" LogicalName="MiniRing.Bots.taekwondo.json" />
-    <EmbeddedResource Include="Bots/muaythai.json" LogicalName="MiniRing.Bots.muaythai.json" />
+    <!-- 拳の教科書（BotCatalog.Styles の 13 本。2026-12-11 の P0 で C# の値だった 6 本も JSON へ移した: docs/plans/FIGHTER_PACKAGE_DESIGN.md）。 -->
+    <EmbeddedResource Include="Bots\*.json" LogicalName="MiniRing.Bots.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Bots/kicks/*.json" LogicalName="MiniRing.Bots.kicks.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Bots/tonfa.json" LogicalName="MiniRing.Bots.tonfa.json" />
-    <EmbeddedResource Include="Bots/jujutsu.json" LogicalName="MiniRing.Bots.jujutsu.json" />
-    <EmbeddedResource Include="Bots\champion.json" LogicalName="MiniRing.Bots.champion.json" />
-    <!-- インファイター。回避編で磨いた回避技と、回避からのカウンターの表を持つ（docs/BOT_PDCA.md 回避編）。 -->
-    <EmbeddedResource Include="Bots\swarmer.json" LogicalName="MiniRing.Bots.swarmer.json" />
     <!-- 武器の教科書（刀・ロングソード・こんぼうのボットの判断の値。CLAUDE.md §1.8、docs/CHARACTERS.md §5 の weaponBot が差分で重なる）。 -->
     <EmbeddedResource Include="Bots\weapons\*.json" LogicalName="MiniRing.Bots.weapons.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Bots\grapple\*.json" LogicalName="MiniRing.Bots.grapple.%(Filename)%(Extension)" />
     <!-- キャラクターの名簿（国籍・武器・肌の色・体格・名前。docs/CHARACTERS.md）。 -->
     <EmbeddedResource Include="Characters\countries.json" LogicalName="MiniRing.Characters.countries.json" />
     <EmbeddedResource Include="Characters\maker.json" LogicalName="MiniRing.Characters.maker.json" />
-    <EmbeddedResource Include="Characters\roster\*.json" LogicalName="MiniRing.Characters.roster.%(Filename)%(Extension)" />
+    <!-- 1 人 1 フォルダのパッケージ（roster/<id>/fighter.json と予約のフォルダ。自動の絵 card/ は組み込まない）。CharacterRoster・FighterPackage。 -->
+    <EmbeddedResource Include="Characters\roster\**\*" Exclude="Characters\roster\*\card\**" LogicalName="MiniRing.Characters.roster.%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Characters\conditions\*.json" LogicalName="MiniRing.Characters.conditions.%(Filename)%(Extension)" />
     <!-- 顔の部品の表（Codex の参考図から tools/face-parts/build_face_parts.py で作る。docs/CHARACTERS.md §2）。 -->
     <EmbeddedResource Include="Voxels\FaceParts\*.json" LogicalName="MiniRing.Voxels.FaceParts.%(Filename)%(Extension)" />

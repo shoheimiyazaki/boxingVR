@@ -9,11 +9,12 @@ using MiniRing.Weapons;
 namespace MiniRing.Characters;
 
 /// <summary>
-/// キャラクターの名簿。1 人 1 ファイル（組み込みは <c>Characters/roster/&lt;id&gt;.json</c>、国の旗の表は <c>countries.json</c>）。
-/// ファイルは体（<c>look</c>・<c>body</c>）＋ 教科書（<c>textbook</c>、スタイルの名前）＋ 教育（<c>education</c>、教科書からの差分）＋ 育ちの記録（<c>record</c>）。
+/// キャラクターの名簿。1 人 1 パッケージ（組み込みは <c>Characters/roster/&lt;id&gt;/fighter.json</c>、<see cref="FighterPackage"/>。国の旗の表は <c>countries.json</c>）。
+/// 目録は体（<c>look</c>・<c>body</c>）＋ 教科書（<c>textbook</c>、スタイルの名前）＋ 教育（<c>education</c>、教科書からの差分）＋ 育ちの記録（<c>record</c>）＋ 入力元（<c>mind</c>）。
+/// 1 つのファイルのキャラ（<c>&lt;id&gt;.json</c>: 新人・キャラメイクの保存）は、目録だけのパッケージとして同じ検証で読む。
 /// ここは読み込みと検証だけ（解決は <see cref="FighterCharacter.Resolve(string)"/>）。
 /// 値の範囲（体格・色・顔の部位）・教科書の名前・国・武器の名前・教育の鍵・<c>vs</c> の相手が壊れていれば、どの人のどの欄かを書いた例外で止める
-/// （黙って既定に直さない: 見た目と強さが食い違う）。ファイルのパスから読む入口（<see cref="LoadFile"/>・<see cref="LoadDirectory"/>）は、
+/// （黙って既定に直さない: 見た目と強さが食い違う）。ファイルのパスから読む入口（<see cref="LoadFile(string)"/>・<see cref="LoadDirectory"/>）は、
 /// プレイヤーが作ったキャラ・新人（アプリのデータの場所）を読むためのもの。
 /// </summary>
 public static class CharacterRoster
@@ -37,23 +38,76 @@ public static class CharacterRoster
     private static IReadOnlyList<FighterCharacter> LoadBuiltIn(string language)
     {
         var assembly = typeof(CharacterRoster).Assembly;
-        var files = new List<(string FileName, string Json)>();
+        var packages = new SortedDictionary<string, List<(string RelativePath, byte[] Bytes)>>(StringComparer.Ordinal);
         foreach (var resource in assembly.GetManifestResourceNames()
-                     .Where(n => n.StartsWith(RosterPrefix, StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal))
+                     .Where(n => n.StartsWith(RosterPrefix, StringComparison.Ordinal))
                      .Order(StringComparer.Ordinal))
         {
+            // 論理名は MiniRing.Characters.roster.<id>\<パッケージの中のパス>（MSBuild の RecursiveDir。区切りは \ か /）。
+            var name = resource[RosterPrefix.Length..].Replace('\\', '/');
+            var slash = name.IndexOf('/', StringComparison.Ordinal);
+            if (slash <= 0)
+            {
+                throw new InvalidOperationException($"組み込みの名簿の {name} はパッケージの中にありません（roster/<id>/{FighterPackage.ManifestName} にしてください）。");
+            }
+
             using var stream = assembly.GetManifestResourceStream(resource)!;
-            using var reader = new StreamReader(stream);
-            files.Add((resource[RosterPrefix.Length..], reader.ReadToEnd()));
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            var id = name[..slash];
+            if (!packages.TryGetValue(id, out var files))
+            {
+                packages[id] = files = [];
+            }
+
+            files.Add((name[(slash + 1)..], copy.ToArray()));
         }
 
-        if (files.Count == 0)
+        if (packages.Count == 0)
         {
-            throw new InvalidOperationException($"組み込みの名簿 {RosterPrefix}*.json が 1 つもありません（MiniRing.csproj の EmbeddedResource）。");
+            throw new InvalidOperationException($"組み込みの名簿 {RosterPrefix}<id>/{FighterPackage.ManifestName} が 1 つもありません（MiniRing.csproj の EmbeddedResource）。");
         }
 
-        return FromFiles(files, null, language);
+        var sources = new List<FighterSource>();
+        foreach (var (id, files) in packages)
+        {
+            try
+            {
+                FighterPackage.CheckFiles(id, files.Select(f => f.RelativePath));
+            }
+            catch (InvalidDataException ex)
+            {
+                throw new InvalidOperationException($"組み込みの名簿: {ex.Message}", ex);
+            }
+
+            var manifest = files.Single(f => f.RelativePath == FighterPackage.ManifestName).Bytes;
+            sources.Add(new FighterSource($"roster/{id}/{FighterPackage.ManifestName}", FighterPackage.DecodeText(manifest), FighterPackage.Hash(files), id));
+        }
+
+        return FromSources(sources, null, language);
     }
+
+    /// <summary>
+    /// 組み込みの名簿の id の目録（<c>fighter.json</c>）の文字そのまま（BOM を外す）。新しいパッケージの雛形にするため（ファイターキットの <c>new --from</c>）。
+    /// 組み込みに無い id は <see cref="ArgumentException"/>。
+    /// </summary>
+    public static string BuiltInManifest(string id)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        var assembly = typeof(CharacterRoster).Assembly;
+        var resource = assembly.GetManifestResourceNames()
+            .FirstOrDefault(n => n.StartsWith(RosterPrefix, StringComparison.Ordinal) && n[RosterPrefix.Length..].Replace('\\', '/') == $"{id}/{FighterPackage.ManifestName}")
+            ?? throw new ArgumentException($"組み込みのキャラクター '{id}' はいません。", nameof(id));
+        using var stream = assembly.GetManifestResourceStream(resource)!;
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return FighterPackage.DecodeText(copy.ToArray());
+    }
+
+    /// <summary>
+    /// 読み込む 1 人ぶんの元: 表示のためのファイル名・目録の JSON・パッケージの中身のハッシュ・パッケージの id（フォルダの名前。1 つのファイルのキャラなら null）。
+    /// </summary>
+    private sealed record FighterSource(string FileName, string Json, string Hash, string? PackageId);
 
     /// <summary>指定した言語の名簿（言語ごとに 1 回だけ読む。<c>locales.&lt;言語&gt;</c> が本体に重なる）。テストなど、全体の言語を触りたくないとき。</summary>
     public static IReadOnlyList<FighterCharacter> ForLanguage(string language)
@@ -120,11 +174,17 @@ public static class CharacterRoster
     public static IReadOnlyList<FighterCharacter> FromFiles(IEnumerable<(string FileName, string Json)> files, IReadOnlyCollection<string>? knownIds = null, string language = DisplayLanguage.Japanese)
     {
         ArgumentNullException.ThrowIfNull(files);
-        var parsed = new List<(string FileName, FileDto Dto)>();
+        return FromSources([.. files.Select(f => new FighterSource(f.FileName, f.Json ?? throw new ArgumentNullException(nameof(files)), FighterPackage.HashOfManifest(f.Json), null))],
+            knownIds, language);
+    }
+
+    private static IReadOnlyList<FighterCharacter> FromSources(IReadOnlyList<FighterSource> sources, IReadOnlyCollection<string>? knownIds, string language)
+    {
+        var parsed = new List<(string FileName, FileDto Dto, FighterSource Source)>();
         var ids = new HashSet<string>();
-        foreach (var (fileName, json) in files)
+        foreach (var source in sources)
         {
-            ArgumentNullException.ThrowIfNull(json);
+            var (fileName, json) = (source.FileName, source.Json);
             FileDto dto;
             try
             {
@@ -136,14 +196,24 @@ public static class CharacterRoster
             }
 
             var id = dto.Id ?? throw new InvalidDataException($"キャラクターのファイル {fileName} に id がありません。");
-            if (id.Length == 0 || !id.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
+            if (!FighterPackage.IsValidId(id))
             {
-                throw new InvalidDataException($"id '{id}'（{fileName}）は小文字・数字・-・_ だけにしてください。");
+                throw new InvalidDataException($"id '{id}'（{fileName}）は 1〜64 文字の小文字・数字・-・_ だけにしてください（リプレイの見出しのパッケージの印と同じ決まり）。");
             }
 
-            if (Path.GetFileNameWithoutExtension(fileName) != id)
+            if (source.PackageId is { } packageId ? packageId != id : Path.GetFileNameWithoutExtension(fileName) != id)
             {
-                throw new InvalidDataException($"ファイル名 {fileName} と id '{id}' が違います（<id>.json にしてください）。");
+                throw new InvalidDataException(source.PackageId is not null
+                    ? $"パッケージのフォルダ名 '{source.PackageId}' と id '{id}' が違います（<id>/{FighterPackage.ManifestName} にしてください）。"
+                    : $"ファイル名 {fileName} と id '{id}' が違います（<id>.json にしてください）。");
+            }
+
+            // 形式の版: パッケージの目録には必須。1 つのファイルのキャラ（パッケージより前の形）は無くてもよい（書くなら同じ版）。
+            if (dto.Format is { } format ? format != FighterPackage.Format : source.PackageId is not null)
+            {
+                throw new InvalidDataException(dto.Format is null
+                    ? $"{fileName} に format（パッケージの形式の版）がありません（\"format\": {FighterPackage.Format}）。"
+                    : $"{fileName} の format {dto.Format} は読めません（このビルドが読むのは {FighterPackage.Format}）。");
             }
 
             if (!ids.Add(id))
@@ -151,7 +221,7 @@ public static class CharacterRoster
                 throw new InvalidDataException($"id '{id}' が重複しています。");
             }
 
-            parsed.Add((fileName, dto));
+            parsed.Add((fileName, dto, source));
         }
 
         if (parsed.Count == 0)
@@ -162,12 +232,12 @@ public static class CharacterRoster
         var known = new HashSet<string>(ids);
         known.UnionWith(knownIds ?? []);
         var list = new List<(int Order, FighterCharacter Character)>();
-        foreach (var (fileName, dto) in parsed)
+        foreach (var (fileName, dto, source) in parsed)
         {
             try
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
-                var character = ToCharacter(dto, Countries);
+                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash };
                 ValidateEducation(character, known);
                 list.Add((order, character));
             }
@@ -181,7 +251,8 @@ public static class CharacterRoster
     }
 
     /// <summary>
-    /// ファイルのパスから 1 人読む（プレイヤーが作ったキャラ・新人。<c>education.vs</c> の相手は組み込みの名簿の id を認める）。
+    /// パスから 1 人読む（プレイヤーが作ったキャラ・新人。<c>education.vs</c> の相手は組み込みの名簿の id を認める）。
+    /// パスはパッケージのフォルダ・その目録（<c>&lt;id&gt;/fighter.json</c>）・1 つのファイルのキャラ（<c>&lt;id&gt;.json</c>）のどれでもよい。
     /// 組み込みの id と同じ id は断る。
     /// </summary>
     public static FighterCharacter LoadFile(string path)
@@ -190,7 +261,21 @@ public static class CharacterRoster
         return LoadFiles([path]).Single();
     }
 
-    /// <summary>ディレクトリの <c>*.json</c> を全部読む（<see cref="LoadFile"/> と同じ。名簿の並び順）。</summary>
+    /// <summary>
+    /// <see cref="LoadFile(string)"/> と同じ検証で 1 人読む。<paramref name="otherIds"/> は、組み込みの名簿のほかに <c>education.vs</c> の相手として認める id
+    /// （プレイヤーのフォルダにいる別のパッケージ。ファイターキットが使う）。
+    /// </summary>
+    public static FighterCharacter LoadFile(string path, IReadOnlyCollection<string> otherIds)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(otherIds);
+        return LoadFiles([path], otherIds).Single();
+    }
+
+    /// <summary>
+    /// ディレクトリの中を全部読む: 1 つのファイルのキャラ（<c>*.json</c>）と、目録を持つパッケージのフォルダ（<c>&lt;id&gt;/fighter.json</c>）。
+    /// <see cref="LoadFile(string)"/> と同じ検証。名簿の並び順。
+    /// </summary>
     public static IReadOnlyList<FighterCharacter> LoadDirectory(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
@@ -199,13 +284,42 @@ public static class CharacterRoster
             throw new DirectoryNotFoundException($"キャラクターのディレクトリ {directory} がありません。");
         }
 
-        return LoadFiles(Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal));
+        var packages = FighterPackage.Ids(directory).Select(id => FighterPackage.DirectoryOf(directory, id));
+        return LoadFiles(Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal).Concat(packages));
     }
 
-    private static IReadOnlyList<FighterCharacter> LoadFiles(IEnumerable<string> paths)
+    /// <summary>
+    /// 確かめるために 1 人読む（<c>fighter check</c>）: <see cref="LoadFile(string)"/> と同じ検証だが、組み込みの名簿と同じ id でも断らない
+    /// （ディスクの上の名簿のパッケージを、ビルドし直す前に確かめるため）。試合に出す名簿には入れない。
+    /// </summary>
+    public static FighterCharacter ReadForCheck(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        return FromSources([SourceOf(path)], All.Select(c => c.Id).ToHashSet(), DisplayLanguage.Japanese).Single();
+    }
+
+    /// <summary>パス（パッケージのフォルダ・目録・1 つのファイル）から読む元。</summary>
+    private static FighterSource SourceOf(string path)
+    {
+        var packageDirectory = Directory.Exists(path) ? path
+            : Path.GetFileName(path) == FighterPackage.ManifestName ? Path.GetDirectoryName(Path.GetFullPath(path))
+            : null;
+        if (packageDirectory is null)
+        {
+            var json = File.ReadAllText(path);
+            return new FighterSource(Path.GetFileName(path), json, FighterPackage.HashOfManifest(json), null);
+        }
+
+        var (manifest, hash) = FighterPackage.ReadDirectory(packageDirectory);
+        var id = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageDirectory)));
+        return new FighterSource($"{id}/{FighterPackage.ManifestName}", manifest, hash, id);
+    }
+
+    private static IReadOnlyList<FighterCharacter> LoadFiles(IEnumerable<string> paths, IReadOnlyCollection<string>? otherIds = null)
     {
         var builtIn = All.Select(c => c.Id).ToHashSet();
-        var loaded = FromFiles(paths.Select(p => (Path.GetFileName(p), File.ReadAllText(p))), builtIn);
+        var known = otherIds is null ? builtIn : builtIn.Union(otherIds).ToHashSet();
+        var loaded = FromSources([.. paths.Select(SourceOf)], known, DisplayLanguage.Japanese);
         if (loaded.FirstOrDefault(c => builtIn.Contains(c.Id)) is { } clash)
         {
             throw new InvalidDataException($"id '{clash.Id}' は組み込みの名簿と重複しています。");
@@ -221,7 +335,13 @@ public static class CharacterRoster
         _ = WeaponEducation.Resolve(character.Weapon, education.WeaponBot); // 武器の教科書に重ねて検査（鍵の綴り・値の範囲・武器にボットがあるか）
 
         var textbook = BotCatalog.Style(character.StyleName);
-        _ = EducationResolver.Resolve(textbook, education, null);
+        var resolved = EducationResolver.Resolve(textbook, education, null);
+        if (character.DeclaredController is { } declared)
+        {
+            // 目録で選んだ入力元は、体と解決したスタイル（教育で組み技の教科書を足し引きした後）が今動かすボットと合うときだけ（段 P0）
+            FighterPackage.CheckController(declared, FighterPackage.AutomaticController(character.Weapon, character.Build, resolved.Grapple));
+        }
+
         foreach (var opponent in education.Vs.Keys)
         {
             if (!known.Contains(opponent))
@@ -263,6 +383,13 @@ public static class CharacterRoster
 
         var look = new FaceLook(Color(face.Skin, "look.skin"), Color(face.Hair, "look.hair"), Color(face.Eyes, "look.eyes"),
             face.Hairstyle, face.Brows, face.Beard) { Parts = ValidParts(face.Parts) };
+        if (c.Extends is not null)
+        {
+            throw new InvalidDataException($"extends（テンプレート '{c.Extends}' からの差分）はまだ使えません（段 P1 以降の予定）。");
+        }
+
+        var declared = ReadMind(c.Mind); // 体と解決したスタイルとの照合は ValidateEducation（教育を重ねた後）
+
         var org = c.Org ?? FighterCharacter.DefaultOrg;
         if (org.Length == 0 || !org.All(ch => ch is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '-' or '_'))
         {
@@ -279,7 +406,24 @@ public static class CharacterRoster
             Order = c.Order ?? 0,
             Conditions = conditionIds,
             Tissues = ownTissues,
+            DeclaredController = declared,
         };
+    }
+
+    /// <summary>目録の <c>mind</c>: 入力元の名前（無ければ null = 体と教科書から自動）。スクリプト（Luau）は段 P4 まで断る。</summary>
+    private static FighterController? ReadMind(MindDto? mind)
+    {
+        if (mind is null)
+        {
+            return null;
+        }
+
+        if (mind.Scripts is { Length: > 0 } scripts)
+        {
+            throw new InvalidDataException(FighterPackage.ScriptsNotSupported($"mind.scripts（{string.Join(", ", scripts)}）"));
+        }
+
+        return mind.Controller is { } name ? FighterPackage.ParseController(name) : null;
     }
 
     private static CharacterEducation ToEducation(EducationDto? e)
@@ -463,8 +607,26 @@ public static class CharacterRoster
         public JsonObject? WeaponBot { get; init; }
     }
 
+    private sealed class MindDto
+    {
+        /// <summary>入力元の名前（<see cref="FighterController"/> の小文字）。</summary>
+        public string? Controller { get; init; }
+
+        /// <summary>予約: Luau のスクリプト（mind/*.luau、段 P4）。空でなければ断る。</summary>
+        public string[]? Scripts { get; init; }
+    }
+
     private sealed class FileDto
     {
+        /// <summary>パッケージの形式の版（<see cref="FighterPackage.Format"/>）。</summary>
+        public int? Format { get; init; }
+
+        /// <summary>予約: 基にするテンプレートのパッケージ（段 P1 以降）。書かれていれば断る。</summary>
+        public string? Extends { get; init; }
+
+        /// <summary>入力元の選び方（と予約のスクリプト）。</summary>
+        public MindDto? Mind { get; init; }
+
         public string? Id { get; init; }
         public int? Order { get; init; }
         public string? Name { get; init; }

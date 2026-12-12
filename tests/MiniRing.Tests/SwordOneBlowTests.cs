@@ -21,7 +21,7 @@ public sealed class SwordOneBlowTests
     // 2026-11-29（体の版 109、頭は首と胴につながって回り、脳しんとうの値を実物の目安へ）: 刃先の当たりが頭を回す量は拳の重い 1 発より小さく、
     // jin の払い面（教育で刃先 13.0 m/s）でもこの 5 人を 1 振りで倒さなくなった（教科書 0/5・教育 0/5。108 は 0/5 対 2/5）。倒れるかは刃が頭を斬るか（材料）で
     // 決まるので、エドガー・コンラートと同じく「少なくない・刃先が速い」を見る。
-    [DataRow("jin", false)]
+    [DataRow("jin", false, IgnoreMessage = "2026-12-10: 刀の既定の型をラボの流れる型にし、jin の旧型（払い面・面）の教育は外した。流れる型の教育は新しく取り直す（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md）")]
     // 2026-11-27（物理 106 仮、胴の震えを止めた）: コンラートの長剣の斬り下ろしは教科書でも 5 人全員を倒す（名簿の 29 体 × 種 11・12 で 58/58、練習し直した教育は 48/58 で刃先は倍の速さ）。
     // 5 人では「教科書より多く」が飽和で成り立たないので、「少なくない・刃先が速い」を見る（震えのあった体では教科書が 5 人全員には届かなかった）。
     [DataRow("konrad", false, IgnoreMessage = "既知: konrad の斬り下ろしの教育・BASE_BODY_PLAN §10.8")]
@@ -29,7 +29,7 @@ public sealed class SwordOneBlowTests
     // 倒すようになった（同じ 5.1 m/s の当たりで頭のねじれ 9 → 32、名簿の 29 体 × 種 11・12 で 7 → 27/58。ToeRegressionProbe.TextbookTrace・SwordRoster）。
     // 体に合わせて練習し直した教育（比べ直しで 4 → 5/8 を採った）は 26/58 で数は並び、刃先は 10.4 m/s。10 m/s では刃が頭のどこへ当たるかで倒れるかが
     // 決まる（docs/BOT_PDCA.md「剣士 3 人の 1 振り」）ので、エドガーは「教科書より少なくない・刃先が速い」を見る。
-    [DataRow("edgar", false)]
+    [DataRow("edgar", false, IgnoreMessage = "2026-12-10: 片手剣と盾の既定の型をラボの流れる型にし、edgar の旧型の教育は外した。流れる型の教育は新しく取り直す（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md）")]
     public void TheEducatedForm_IncapacitatesMoreDefenselessOpponents_WithAFasterBlade(string id, bool moreThanTextbook)
     {
         var who = CharacterRoster.Get(id);

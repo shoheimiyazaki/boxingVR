@@ -334,7 +334,7 @@ public sealed class OrganizationTests
     [TestMethod]
     public void Roster_OrgIsValidated()
     {
-        var jin = File.ReadAllText(Path.Combine(RosterDirectory(), "jin.json"));
+        var jin = File.ReadAllText(Characters.FighterPackage.ManifestPath(RosterDirectory(), "jin"));
         Assert.AreEqual("vfc", CharacterRoster.FromFiles([("jin.json", jin)]).Single().Org);
         var withoutOrg = System.Text.RegularExpressions.Regex.Replace(jin, "\"org\"\\s*:\\s*\"vfc\",?", "");
         Assert.AreEqual("wvc", CharacterRoster.FromFiles([("jin.json", withoutOrg)]).Single().Org, "所属が無ければ WVC");

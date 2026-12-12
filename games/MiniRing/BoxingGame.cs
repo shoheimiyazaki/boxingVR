@@ -45,6 +45,7 @@ public delegate IFighterControl ControlFactory(int roundSeed);
 /// <para><paramref name="Teams"/> は席ごとのチームの番号（赤・青・追加の席の順。null なら全員が敵）。味方は狙わず、最後に残ったチームの勝ち（当たりは味方にも同じ物理で当たる）。</para>
 /// <para><paramref name="Others"/> はバトルロイヤルの追加の席（3 人目から。<see cref="RoyaleEntrant"/>。どれもボット）。null か空なら 2 人の試合（docs/plans/VFC_ROYALE_PLAN.md）。</para>
 /// <para><paramref name="Referee"/> はレフェリーがいるか（既定はいる）。いないときもダウンは数える（10 カウントで K.O.）が、数えている間の攻撃も打撃に数え、立ち直った後の一呼吸も無い（ゲームの決まり。2026-11-16、ユーザーの指定）。</para>
+/// <para><paramref name="Training"/> は練習の場面（サンドバッグ。docs/plans/BOXER_TRAINING_PLAN.md）。null（既定）なら練習の物は置かず、試合の世界はそのまま。</para>
 public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFactory? Player = null, string? CpuStyleJson = null,
     Weapons.WeaponKind? CpuWeapon = null, Weapons.WeaponKind? PlayerWeapon = null, bool CpuTwoHanded = false, bool PlayerTwoHanded = false, bool VoxelGloves = true,
     Weapons.HandWear PlayerWear = Weapons.HandWear.Glove, Weapons.HandWear CpuWear = Weapons.HandWear.Glove,
@@ -54,10 +55,28 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     Bots.BotStyle? PlayerStyle = null, Bots.WeaponStyle? PlayerWeaponStyle = null, Bots.WeaponStyle? CpuWeaponStyle = null,
     bool BreakActions = true, Func<int, Fighter, Break.IBreakSource?>? BreakSource = null, float SettleSeconds = 0f,
     Voxels.FaceSpec? PlayerFaceSpec = null, Voxels.FaceSpec? CpuFaceSpec = null, bool PlayerWeaponFloats = false,
-    IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null)
+    IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null, Training.TrainingScene? Training = null)
 {
     /// <summary>席の数（赤・青 ＋ バトルロイヤルの追加の席 <see cref="Others"/>）。</summary>
     public int Seats => 2 + (Others?.Count ?? 0);
+
+    /// <summary>
+    /// 席ごとのファイターのパッケージの印（名簿のキャラから組んだ試合。リプレイの見出しに残す: <see cref="Characters.FighterPackageRef"/>）。
+    /// 試合の計算は読まない（印だけ）。キャラから組んでいない試合は null。
+    /// </summary>
+    public IReadOnlyList<Characters.FighterPackageRef>? Packages { get; init; }
+
+    /// <summary>
+    /// 赤の操作元 <see cref="Player"/> が <see cref="Bots.BotCatalog.Bot"/>（このスタイル）で作るボットのとき、そのスタイル（解決済みの全体）。
+    /// 試合の計算は読まない（記録だけが読む: <see cref="RedBotStyle"/> を持たないボット同士の試合 = 名簿のリーグ・ファイターキットを、記録から同じ操作元で作り直すため）。
+    /// </summary>
+    public Bots.BotStyle? RedControlStyle { get; init; }
+
+    /// <summary>
+    /// 青の操作元 <see cref="Cpu"/> が <see cref="Bots.BotCatalog.Bot"/>（このスタイル）で作るボットで、<see cref="CpuStyleJson"/> を持たないときのそのスタイル。
+    /// 試合の計算は読まない（<see cref="CpuStyleJson"/> は休みの動作・倒れた相手への攻めの好みに効くので、持たせると試合が変わる。記録だけのために別に持つ）。
+    /// </summary>
+    public Bots.BotStyle? CpuControlStyle { get; init; }
 
     /// <summary>席 <paramref name="seat"/> のチーム（<see cref="Teams"/> が無ければ席ごとに別のチーム = 全員が敵）。</summary>
     public int TeamOf(int seat) => Teams is { } teams && seat >= 0 && seat < teams.Count ? teams[seat] : seat;
@@ -289,6 +308,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>今のラウンド番号（1 から）。</summary>
     public int Round => _round;
     public Ring Ring => _ring;
+
+    /// <summary>練習の場面（<see cref="BoxingCorners.Training"/>）のサンドバッグ。試合では null（世界に何も足さない）。</summary>
+    public Training.HeavyBag? Bag { get; private set; }
     public Fighter Player { get; private set; } = null!;
     public Fighter Cpu { get; private set; } = null!;
 
@@ -1717,6 +1739,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         LivingRoom.AddColliders(_world, Layout);
         _ring = new Ring(_world, Layout, RingSurfaceHeight, LivingRoom.PhysicsStageBase);
         var surface = _ring.SurfaceCenter;
+        // 練習の場面だけ: サンドバッグを吊る（docs/plans/BOXER_TRAINING_PLAN.md）。試合（Training が null）の世界には何も足さない。
+        Bag = _corners.Training?.Bag is { } bag ? Training.HeavyBag.Build(_world, bag, surface) : null;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
         return surface;
     }
@@ -1889,9 +1913,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var previousCpu = _round > 1 ? _cpuControl : null;
         var previousPlayer = _playerControl;
         var cpuSeed = _seed + _round;
-        _cpuControl = WeaponBot(_corners.CpuWeapon, _corners.CpuWeaponStyle, Cpu, cpuSeed, _corners.CpuWear) ?? _corners.Cpu(cpuSeed);
+        _cpuControl = WeaponBot(_corners.CpuWeapon, _corners.CpuWeaponStyle, Cpu, cpuSeed, _corners.CpuWear, _corners.CpuTwoHanded) ?? _corners.Cpu(cpuSeed);
         var playerSeed = (_seed * 7919) + _round;
-        _playerControl = _corners.RedBotStyle is { } style ? WeaponBot(_corners.PlayerWeapon, _corners.PlayerWeaponStyle, Player, playerSeed, _corners.PlayerWear) ?? new Bots.BoxerBot(style, playerSeed) : _corners.Player?.Invoke(playerSeed);
+        _playerControl = _corners.RedBotStyle is { } style ? WeaponBot(_corners.PlayerWeapon, _corners.PlayerWeaponStyle, Player, playerSeed, _corners.PlayerWear, _corners.PlayerTwoHanded) ?? new Bots.BoxerBot(style, playerSeed) : _corners.Player?.Invoke(playerSeed);
         if (!_corners.Referee)
         {
             // レフェリーなし: ボットは倒れた相手への攻め（GroundStrike）を足す。レフェリーありの試合には何も足さない（振る舞いも記録も今のまま）。
@@ -1923,7 +1947,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         {
             var entrant = others[k];
             var seed = unchecked((_seed * 104729) + ((k + 2) * 7919) + _round);
-            IFighterControl control = WeaponBot(entrant.Weapon, entrant.WeaponStyle, _others[k], seed, entrant.Wear) ?? new Bots.BoxerBot(entrant.Style, seed);
+            IFighterControl control = WeaponBot(entrant.Weapon, entrant.WeaponStyle, _others[k], seed, entrant.Wear, entrant.TwoHanded) ?? new Bots.BoxerBot(entrant.Style, seed);
             if (!_corners.Referee)
             {
                 control = GroundStriking(control, _others[k], WithWeaponGround(GroundStyle(entrant.Style), entrant.WeaponStyle, entrant.Weapon), entrant.Weapon, entrant.TwoHanded, seed);
@@ -2114,13 +2138,15 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public FighterSense PlayerSense => ArmedSense(Player, Cpu);
 
     /// <summary>CPU の入力元が今見ている物（調べもの・テスト用）。</summary>
-    private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove) => !_corners.UseWeaponBots ? null : weapon switch
+    private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false) => !_corners.UseWeaponBots ? null : weapon switch
     {
         // 値は武器の教科書（style が null ならその武器の組み込みの教科書。キャラなら教育を重ねた物が corners に入っている）。
         MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo or MiniRing.Weapons.WeaponKind.Bat => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value)), // 刀・ロングソード・棒・バットは、その武器の型で
-        // 片手剣も型で動かす（右手の剣の経路 + 左手の物の経路）。左手の物（盾・グローブ）の見える大きさを、守りの覆う広さとして渡す。
-        MiniRing.Weapons.WeaponKind.IronSword => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
-        MiniRing.Weapons.WeaponKind.WoodenClub => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
+        // 片手剣・こん棒も型で動かす（右手の武器の経路 + 左手の物の経路）。左手の物（盾・グローブ）の見える大きさを、守りの覆う広さとして渡す。
+        // 両手で握るこん棒は今までのボット（ClubBot）のまま: 片手の型は左手を守りへ出すので、両手の握りを離してしまう（2026-12-10）。
+        // 片手のこん棒の ClubBot（振りの 3 型）は退避（2026-12-10、ラボの流れる型を既定に。ドリル・研究の道具は ClubBot を使い続ける）。
+        MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
+        MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
         _ => null,
     };
 

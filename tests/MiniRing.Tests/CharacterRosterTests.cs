@@ -17,7 +17,7 @@ public sealed class CharacterRosterTests
     private static readonly string[] KarateUsers = ["akira"];
 
     /// <summary>
-    /// 組み込みの 1 人ぶんのファイル（roster/&lt;id&gt;.json）の中身。名簿のファイルの教育には休みの動作の好み（<c>BreakLikes</c>）だけが入っているが、
+    /// 組み込みの 1 人ぶんの目録（roster/&lt;id&gt;/fighter.json）の中身。名簿のファイルの教育には休みの動作の好み（<c>BreakLikes</c>）だけが入っているが、
     /// 教育の差し替えを試すテストは「教育が空の人」から始めたいので、好みを外した形（<c>"style": {}</c>）で返す。
     /// </summary>
     internal static string RosterFileJson(string id)
@@ -26,7 +26,10 @@ public sealed class CharacterRosterTests
     /// <summary>組み込みの 1 人ぶんのファイルの生の中身（教育の好みを含む）。</summary>
     internal static string RawRosterFileJson(string id)
     {
-        using var stream = typeof(CharacterRoster).Assembly.GetManifestResourceStream($"MiniRing.Characters.roster.{id}.json")!;
+        // 論理名の区切りはビルドした OS の区切り（MSBuild の RecursiveDir）。
+        var assembly = typeof(CharacterRoster).Assembly;
+        var name = assembly.GetManifestResourceNames().Single(n => n.Replace('\\', '/') == $"MiniRing.Characters.roster.{id}/{FighterPackage.ManifestName}");
+        using var stream = assembly.GetManifestResourceStream(name)!;
         return new StreamReader(stream).ReadToEnd();
     }
 
@@ -68,8 +71,13 @@ public sealed class CharacterRosterTests
     {
         Assert.IsNotNull(resolved, message);
         // 2026-11-26: 剣士 3 人は型の経路の差分（Forms）と狙いの切り替え（AutoAim）も教育で持つ（docs/BOT_PDCA.md「剣士 3 人の 1 振り」）。
-        Assert.AreEqual(textbook.ToJson(), (resolved with { Ground = textbook.Ground, Forms = textbook.Forms, AutoAim = textbook.AutoAim }).ToJson(),
-            "apart from the ground finishing, the form tunes and the aiming, the weapon's textbook itself: " + message);
+        // 2026-12-11: 流れる型の選び方（TechniqueWeights）と振りかぶりを捨てる間合い（Overrun・CloseWindow）も（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 7 段）。どれも入力の側の値（§1.8）。
+        Assert.AreEqual(textbook.ToJson(), (resolved with
+        {
+            Ground = textbook.Ground, Forms = textbook.Forms, AutoAim = textbook.AutoAim,
+            TechniqueWeights = textbook.TechniqueWeights, Overrun = textbook.Overrun, CloseWindow = textbook.CloseWindow,
+        }).ToJson(),
+            "apart from the ground finishing, the form tunes and choice, the aiming and the overrun, the weapon's textbook itself: " + message);
     }
 
     /// <summary>決めた名簿（CLAUDE_BRIEF_ROSTER_MENU の表）: id・武器・はめる物・スタイル・身長/腕/脚/筋肉。</summary>

@@ -33,8 +33,8 @@ const TEXTBOOK = {
 const list = (a) => (a && a.length ? a.map((x) => `- ${x}`).join('\n') : '- （記載なし）');
 const row = (k, v) => (v === undefined || v === null || v === '' ? '' : `| ${k} | ${v} |\n`);
 
-const chars = fs.readdirSync(rosterDir).filter((f) => f.endsWith('.json'))
-  .map((f) => JSON.parse(fs.readFileSync(path.join(rosterDir, f), 'utf8')))
+const chars = fs.readdirSync(rosterDir).filter((d) => fs.existsSync(path.join(rosterDir, d, 'fighter.json'))) // 1 人 1 フォルダのパッケージ（FighterPackage）
+  .map((d) => JSON.parse(fs.readFileSync(path.join(rosterDir, d, 'fighter.json'), 'utf8')))
   .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
 
 const idx = [];

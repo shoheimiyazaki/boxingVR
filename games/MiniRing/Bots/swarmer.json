@@ -309,5 +309,18 @@
   "GuardReach": 0.6,
   "Telegraph": 0.1343,
   "Prediction": 0.6,
-  "EdgeRange": 0
+  "EdgeRange": 0,
+  "Training": {
+    "Focus": { "LeadHook": 3, "RearHook": 2, "LeadUppercut": 2, "RearUppercut": 2, "Cross": 1 },
+    "Values": { "Lateral": 2, "Low": 2, "HeadShiftX": 2, "HeadShiftY": 1, "Sweep": 1, "AttackRange": 1 },
+    "Step": 0.12,
+    "Stubbornness": 0,
+    "DefenseShare": 0.3,
+    "DefenseValues": { "HeadX": 2, "HeadY": 2, "VsStraight": 1, "DefenseRate": 2 },
+    "Caution": 0.5
+  },
+  "PunchDrive": 0.3,
+  "LungeRange": 0.6,
+  "LungeExit": 0,
+  "LungeCounter": 0.5
 }

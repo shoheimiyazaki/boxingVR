@@ -362,8 +362,9 @@ internal sealed class MakerServer
             }
         }
 
-        Directory.CreateDirectory(dir);
-        var path = Path.Combine(dir, character.Id + ".json"); // id は名簿の読み込みが小文字・数字・-・_ だけと確かめた
+        // 名簿はパッケージ（<id>/fighter.json、FighterPackage）、アプリのデータは 1 つのファイル（<id>.json）。id は名簿の読み込みが小文字・数字・-・_ だけと確かめた。
+        var path = target == "roster" ? FighterPackage.ManifestPath(dir, character.Id) : Path.Combine(dir, character.Id + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         if (File.Exists(path) && !overwrite)
         {
             return new JsonObject { ["exists"] = true, ["path"] = path };

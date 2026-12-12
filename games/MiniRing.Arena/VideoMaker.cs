@@ -991,24 +991,15 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
     /// <summary>
     /// 動画の試合の両コーナー。<paramref name="redControl"/> が null なら赤は外の入力（意図操作の台本）で動かす。
-    /// 武器を持たせた試合は、ゲームと同じ道（UseWeaponBots: 刀・ロングソードは武器の型の剣士）で撮る。
+    /// 組み立ては <see cref="MiniRing.Characters.CharacterBout.Corners"/> の 1 か所（ファイターキット <c>vgv-fighter</c> と同じ）。
     /// </summary>
     internal static BoxingCorners Corners(Contender red, Contender blue, int seed, MiniRing.Weapons.HandWear redWear, MiniRing.Weapons.HandWear blueWear,
         MiniRing.Weapons.WeaponKind? redWeapon, MiniRing.Weapons.WeaponKind? blueWeapon, ControlFactory blueControl, ControlFactory? redControl, bool referee = true)
-        => new BoxingCorners(blue.Name, blueControl, redControl,
-            CpuStyleJson: redControl is not null ? null : (blue.Create(seed) as BoxerBot)?.Style.ToJson(),
-            PlayerWear: redWear, CpuWear: blueWear, PlayerName: red.Name,
-            PlayerBody: red.Build, CpuBody: blue.Build, PlayerFace: red.Face, CpuFace: blue.Face,
-            CpuWeapon: blueWeapon, PlayerWeapon: redWeapon, CpuTwoHanded: FormSwordsman.Handles(blueWeapon), PlayerTwoHanded: FormSwordsman.Handles(redWeapon),
-            RedBotStyle: redWeapon is null && blueWeapon is null ? null : (red.Create(seed) as BoxerBot)?.Style ?? BotCatalog.Style("champion"),
-            UseWeaponBots: redWeapon is not null || blueWeapon is not null, Referee: referee).StartingAtCorners(); // 試合はコーナーから（動画・テレビ中継・名簿のリーグ）
+        => MiniRing.Characters.CharacterBout.Corners(red, blue, seed, redWear, blueWear, redWeapon, blueWeapon, blueControl, redControl, referee);
 
-    /// <summary>名簿のキャラクターは、体格・顔・表示名をそのキャラクターの値にする（ボットの性格はスタイル）。</summary>
+    /// <summary>名簿のキャラクターの体格・顔・表示名（<see cref="MiniRing.Characters.CharacterBout.WithCharacters"/>）。</summary>
     internal static BoxingCorners WithCharacters(BoxingCorners corners, MiniRing.Characters.FighterCharacter? red, MiniRing.Characters.FighterCharacter? blue)
-    {
-        corners = red is null ? corners : corners with { PlayerBody = red.Build, PlayerFace = red.Look.Parts, PlayerLook = red.Look, PlayerFaceSpec = red.Face, PlayerLabel = red.HudName, PlayerStyle = red.Resolve(blue?.Id), PlayerWeaponStyle = red.WeaponStyle };
-        return blue is null ? corners : corners with { CpuBody = blue.Build, CpuFace = blue.Look.Parts, CpuLook = blue.Look, CpuFaceSpec = blue.Face, CpuLabel = blue.HudName, CpuWeaponStyle = blue.WeaponStyle };
-    }
+        => MiniRing.Characters.CharacterBout.WithCharacters(corners, red, blue);
 
     /// <summary>紹介の板の中身を 1 行に（台本の資料）。</summary>
     private static string Profile(TvCorner corner) => $"{corner.Name}（{(corner.FullName.Length > 0 ? corner.FullName + "・" : "")}{corner.Discipline}・{corner.Detail}）";

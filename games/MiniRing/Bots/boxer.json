@@ -1,0 +1,23 @@
+{
+  "Name": "boxer",
+  "Telegraph": 0.1343,
+  "Prediction": 0.5,
+  "EdgeRange": 0.3,
+  "PunchDrive": 0.3,
+  "LungeRange": 0.3,
+  "LungeExit": 0.3,
+  "LungeCounter": 0,
+  "Defenses": {
+    "Slip": {
+      "Sweep": false,
+      "HeadX": 0.42,
+      "EndX": 0.42,
+      "HeadY": -0.1,
+      "HeadZ": 0.08,
+      "Duration": 0.5035,
+      "VsStraight": 1,
+      "CounterStraight": "2",
+      "CounterStraightAt": 0.65
+    }
+  }
+}

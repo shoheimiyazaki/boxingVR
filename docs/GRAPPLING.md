@@ -137,7 +137,7 @@
 | 組みの見え方 | `GrappleSense`（`FighterSense.Grapple`） | 相手の重心・その速さ・崩れ（重心が支えの外へ出た距離）・肘・手首・足首、自分が掴んでいるか、自分の肘の痛み（過伸展の力 / 降伏） |
 | 組み技の教科書 | `Bots/grapple/jujutsu.json`（`GrappleBook`） | 技 = 両手・片足の目標の経路。点は相手の体の見える所（袖 = 肘、襟 = 肩の下、手首、足首）。関節技の手は相手の腕の座標（肩 → 手首・肘を反らせる向き）でずらせる |
 | 柔術家のボット | `JujutsuBot`（`BotStyle.Grapple` があれば `BotCatalog.Bot` が包む） | 普段は打撃の教科書のボット、組める間合いで技を 1 つ選ぶ（教科書の重み ×「崩す向きと、相手の支えがいちばん狭い向き・重心の動く向きの合い具合」× 関節技なら相手の腕の伸び具合）。自分の肘が極められたら、拳を胸へ引いて寄る反射 |
-| 柔術家 | `Characters/roster/ren.json`（白石 蓮・レン、素手、教科書 `jujutsu`） | 体格 H1.0 A1.02 L1.0 M1.05 |
+| 柔術家 | `Characters/roster/ren/fighter.json`（白石 蓮・レン、素手、教科書 `jujutsu`） | 体格 H1.0 A1.02 L1.0 M1.05 |
 | ドリル | `miniring-arena throwlab [--only 技] [--victims stand,champion] [--bouts N] [--seconds S] [--trace yes] [--video out.mp4]` | 柔術家が 1 つの技だけを受けにかけ続け、かけた・掴めず・投げ・取りの転倒・受けの肘の荷重と靭帯・受けの崩れの最大を数える |
 
 ### 6.2 崩しの物理（`BalanceProbe`）

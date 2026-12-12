@@ -18,7 +18,8 @@ public sealed record ReplayMatchSettings(
     MatchRules? Rules, bool ExternalBlue = false, string? RedBotStyleJson = null, bool UseWeaponBots = false,
     FaceLook? PlayerLook = null, FaceLook? CpuLook = null, string? PlayerLabel = null, string? CpuLabel = null, bool Referee = true,
     string? PlayerStyleJson = null, string? PlayerWeaponStyleJson = null, string? CpuWeaponStyleJson = null, float SettleSeconds = 0f,
-    FaceSpec? PlayerFaceSpec = null, FaceSpec? CpuFaceSpec = null, IReadOnlyList<ReplayEntrant>? Others = null, bool BreakActions = true, IReadOnlyList<int>? Teams = null)
+    FaceSpec? PlayerFaceSpec = null, FaceSpec? CpuFaceSpec = null, IReadOnlyList<ReplayEntrant>? Others = null, bool BreakActions = true, IReadOnlyList<int>? Teams = null,
+    string? RedControlStyleJson = null, string? CpuControlStyleJson = null)
 {
     /// <summary>記録できるバトルロイヤルの追加の席の上限（壊れた記録で何百人も作らない）。</summary>
     public const int MaxOthers = 14;
@@ -29,7 +30,9 @@ public sealed record ReplayMatchSettings(
         corners.PlayerBody, corners.CpuBody, corners.PlayerFace, corners.CpuFace, rules, corners.ExternalBlue, corners.RedBotStyle?.ToJson(), corners.UseWeaponBots,
         corners.PlayerLook, corners.CpuLook, corners.PlayerLabel, corners.CpuLabel, corners.Referee, corners.PlayerStyle?.ToJson(),
         corners.PlayerWeaponStyle?.ToJson(), corners.CpuWeaponStyle?.ToJson(), corners.SettleSeconds, corners.PlayerFaceSpec, corners.CpuFaceSpec,
-        corners.Others is { Count: > 0 } others ? [.. others.Select(ReplayEntrant.From)] : null, corners.BreakActions, corners.Teams);
+        corners.Others is { Count: > 0 } others ? [.. others.Select(ReplayEntrant.From)] : null, corners.BreakActions, corners.Teams,
+        corners.RedBotStyle is null && corners.Player is not null ? corners.RedControlStyle?.ToJson() : null,
+        corners.CpuStyleJson is null ? corners.CpuControlStyle?.ToJson() : null);
 
     /// <summary>画面の名前の検証: あるなら空でなく、32 文字まで、制御文字なし（壊れた記録を画面に出さない）。</summary>
     private static void ValidateLabel(string? label, string field)
@@ -70,6 +73,19 @@ public sealed record ReplayMatchSettings(
         }
 
         var others = Others is { Count: > 0 } list ? list.Select(e => e.ToEntrant()).ToList() : null;
+        // ボット同士の試合で RedBotStyle・CpuStyleJson を持たない操作元（名簿のリーグ・ファイターキット）: 記録した同じスタイルの BotCatalog.Bot で作り直す（版 17 から）。
+        if (RedControlStyleJson is { } redControl)
+        {
+            var style = Bots.BotStyle.FromJson(redControl);
+            corners = corners with { Player = seed => Bots.BotCatalog.Bot(style, seed), RedControlStyle = style };
+        }
+
+        if (CpuControlStyleJson is { } cpuControl)
+        {
+            var style = Bots.BotStyle.FromJson(cpuControl);
+            corners = corners with { Cpu = seed => Bots.BotCatalog.Bot(style, seed), CpuControlStyle = style };
+        }
+
         return corners with { Others = others, BreakActions = BreakActions, Teams = Teams is { Count: > 0 } t ? [.. t] : null, CpuWeapon = CpuWeapon, PlayerWeapon = PlayerWeapon, CpuTwoHanded = CpuTwoHanded,
             PlayerTwoHanded = PlayerTwoHanded, VoxelGloves = VoxelGloves, PlayerWear = PlayerWear, CpuWear = CpuWear,
             PlayerName = PlayerName, Ring = Ring, PlayerBody = PlayerBody, CpuBody = CpuBody,

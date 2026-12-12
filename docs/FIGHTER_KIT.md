@@ -1,0 +1,291 @@
+# ファイターキット（vgv-fighter）
+
+AI エージェントがファイター（キャラクター）を **作る・確かめる・戦わせる・調べる・共有する** ための道具の説明書です。
+ユーザーの依頼（2026-12-11）:「キャラクターを作成するためのツール、デバッグやトレーニングも含めて AI エージェント用に整備して。ドキュメントも。リリースされても使えるようにして。」
+
+- 道具は **ゲームの横に置く 1 つの実行ファイル** `vgv-fighter`（`games/MiniRing.FighterKit`）。自己完結で発行するので、リリースでは .NET SDK もこのリポジトリも要りません。
+- ゲームの本体（`games/MiniRing`）だけを使います。開発用の対戦場（`games/MiniRing.Arena`）・`tools/*.py`・リポジトリのパスには依りません。
+- 試合は変えません（読むだけ）。体・材料・判断の版（`Fighter.BodyVersion`・`MaterialTable.Version`・`BoxerBot.LogicVersion`）は上げていません。
+- パッケージの形は [plans/FIGHTER_PACKAGE_DESIGN.md](plans/FIGHTER_PACKAGE_DESIGN.md)（段 P0 の記録は §8、キットの記録は §9）。
+
+目次: 1 考え方 ／ 2 置き場所 ／ 3 fighter.json の欄 ／ 4 答えの形と終わりの番号 ／ 5 コマンド ／ 6 エージェントの手順 ／ 7 発行（リリース） ／ 8 開発用だけの物 ／ 9 困ったとき
+
+---
+
+## 1. 考え方（ゲームの軸、CLAUDE.md §1。キットはこれを読み込みで守らせる）
+
+| 軸 | キットでの形 |
+|---|---|
+| 強さは体から（§1.7） | 体は `body.build` の比（0.6〜1.5）・はめる物・武器だけ。筋力は筋肉の断面、質量は体積から物理で出る。能力値の欄は無く、知らない欄は断る |
+| 教育は入力だけ（§1.8） | `education` は教科書（`textbook`）からの差分で、技の経路・タイミング・選び方・間合いだけ。威力の倍率は無い。`train` も `education.style` と `record` にしか書かない |
+| 場合分けをしない（§1.3） | ファイターごとの違いはファイルの値。キットにもキャラの名前・分岐は無い（相手の既定は「名簿の並びで最初の別の人」） |
+| 決定的（§1.6） | 同じパッケージ・同じ種・同じ版なら試合はビット単位で同じ。`check` が 2 回回して毎秒のチェックサムで確かめる。答えに時計の値を入れない（同じ引数なら同じ JSON・同じ zip） |
+| 組み込みは雛形 | 名簿の 29 人は読むだけ。`new --from` で写してから直す。組み込みと同じ id は作れない・取り込めない |
+
+## 2. 置き場所
+
+| 物 | 場所 |
+|---|---|
+| キット | ゲームのインストールのフォルダの中（`vgv-fighter.exe`・`AGENTS.md`・`schemas/fighter.schema.json`）。**キットはここに書かない**（`--root`・`--out` がここを指すと断る） |
+| 自分のパッケージ（ユーザーのフォルダ） | 既定 `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（キャラメイク・キャンペーンと同じ `MiniRing` の下）。`--root <フォルダ>` か環境変数 `VGV_FIGHTER_ROOT` で変える |
+| ゲームが読む | デスクトップのゲームは起動のときに同じユーザーのフォルダ（`VGV_FIGHTER_ROOT` も同じ）を同じ厳しい読み込みで読み、読めた人を **組み込みの後ろに並べて選びに出します**（`Characters/UserFighters.cs`）。読めない物は外し、メニューの知らせの行に何人をなぜ外したかを出します（落ちない）。直したらゲームを起動し直す |
+| 1 つのパッケージ | `<id>/fighter.json`（目録）と `<id>/card/`（`check` の報告。中身のハッシュの外）。`body/`・`moves/`・`mind/` は予約（置くと、どの段で使えるかを言って断る） |
+| 調べ道具の出力 | `--out` の接頭辞（無ければ今のフォルダ） |
+
+`<id>` を書く所には、パス（パッケージのフォルダ・`fighter.json`・`<id>.json`）も書けます。探す順は **パス → ユーザーのフォルダ → 組み込みの名簿**。
+
+## 3. fighter.json の欄（形式 1）
+
+形の写しは `schemas/fighter.schema.json`（JSON Schema 2020-12）。**最終の判定はゲームの読み込み**で、スキーマとの一致はテスト（`FighterKitSchemaTests`: 組み込みの 29 人・名前の表・欄・範囲・断る直し方）が確かめます。欄の名前はこの綴り（camelCase）で書きます（読み込みは大文字・小文字を区別しないが、スキーマは区別する）。
+
+| 欄 | 必須 | 意味・範囲 |
+|---|---|---|
+| `format` | ○ | `1`（このビルドが読む形式の版） |
+| `id` | ○ | フォルダ名と同じ。`^[a-z0-9_-]{1,64}$`。組み込みと重ねられない |
+| `order` | ○ | 名簿の並び（整数）。`new` は 1000 |
+| `name`・`reading`・`hudName`・`origin`・`tagline` | ○ | 表示名・読み・画面の短い名前・出身・一行紹介（空でない文字） |
+| `country` | ○ | 国の id（旗）: argentina・australia・brazil・cuba・france・germany・india・ireland・japan・kazakhstan・korea・mexico・philippines・russia・southafrica・thailand・uk・ukraine・usa・uzbekistan |
+| `org` | | 団体 `wvc`（既定）・`vfc`・`ivf`（docs/ORGS.md） |
+| `look` | ○ | `skin`・`hair`・`eyes`（RGB、各 0〜1）・`hairstyle`（Full・Bald・Crop・Mohawk・Afro）・`brows`・`beard`（真偽）・`parts`（顔の値、下の表）。見た目だけ |
+| `face` | | 顔の部品の重み `parts.{部位}.{部品 id: 重み}`・`values`（顔の値）・`skin`・`hair`・`iris`。無ければ id と look から決まる |
+| `body.build` | ○ | `height`・`arms`・`legs`・`muscle`（基準の体の比、0.6〜1.5）・`fourLegged`（四足）・`extraLegPairs`（四足だけ 0〜2）。**強さはここから** |
+| `body.wear` | ○ | glove・none・knuckles・katar・gauntlet・tonfa・shield・sickle-claw |
+| `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat |
+| `body.conditions`・`body.tissues` | | 体の状態の束（heart-failure・osteoporosis・trained-heart）と組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md） |
+| `textbook` | ○ | 教科書: boxer・outboxer・swarmer・counter・slugger・jabber・champion-v1・champion・karate・taekwondo・muaythai・tonfa・jujutsu |
+| `education.style` | | 教科書への上書き（鍵は `BotStyle` の欄の名前。綴り・範囲は読み込みが確かめる。docs/BOTS.md・docs/CHARACTERS.md §5） |
+| `education.vs` | | 相手の id ごとの上書き（組み込みか、同じユーザーのフォルダの id） |
+| `education.weaponBot` | | 武器のボットへの上書き（武器を握る人だけ） |
+| `mind.controller` | | 入力元 boxer・swordsman・club・claw・jujutsu。自動の選び方と同じか、組み技の教科書を持つ人の boxer だけ |
+| `mind.scripts`・`extends` | | 予約（段 P4・P1）。書くと断る |
+| `profile` | | 紹介と実況の資料。`age` 16〜70、`heightCm`・`weightKg` は **体から決まる値と同じ**（違えば断る。`fit-profile` で直る）、`fightRecord`（wins・losses・draws・kos、kos ≤ wins）、文字の欄と文字の並び（career・strengths・weaknesses・hobbies・episodes・commentaryNotes、どれも空でない） |
+| `record` | | 育ちの記録（`train` が 1 件ずつ足す: §5.5） |
+| `locales` | | 言語ごとの上書き（`en` など）。`new` は外す（雛形の名前が残るため） |
+
+顔の値（`look.parts`・`face.values`）の範囲: eyeSpacing 0.7〜1.4・nose 0.75〜1.3・jaw 0.75〜1.3・eyeSize 0.7〜1.35・eyeHeight −0.2〜0.2・eyeTilt −0.45〜0.45・browHeight −0.12〜0.12・browTilt −0.5〜0.5・browThickness 0.6〜1.8・noseWidth 0.6〜1.7・noseLength 0.5〜1.8・mouthWidth 0.5〜1.6・mouthHeight −0.14〜0.14・lips 0.4〜2.2・earSize 0.6〜1.5・earHeight −0.1〜0.1・jawWidth 0.7〜1.35・cheekbones 0.5〜1.8・hairline −0.25〜0.12・faceWidth 0.8〜1.25・browRidge 0〜2・freckles 0〜1。
+
+## 4. 答えの形と終わりの番号
+
+どのコマンドも `--json` で 1 つの JSON を書きます（形の版 `vgv-fighter-kit/1`。欄を消す・意味を変えるときだけ版を上げる）。
+
+```json
+{
+  "schema": "vgv-fighter-kit/1",
+  "command": "check",
+  "ok": false,
+  "exitCode": 1,
+  "versions": { "kit": "1.0.0+…", "packageFormat": 1, "body": 128, "material": 4, "logic": 82, "replay": 16 },
+  "result": { … コマンドごと … },
+  "warnings": [ { "code": "hits", "message": "…", "messageEn": "…" } ],
+  "errors": [ { "code": "schema", "message": "body.build.height = 1.9 は 1.5 以下にしてください。", "messageEn": "body.build.height = 1.9 must be <= 1.5.",
+                "file": "C:\\…\\kit-bad\\fighter.json", "field": "body.build.height" } ]
+}
+```
+
+| 終わりの番号 | 意味 |
+|---|---|
+| 0 | 成功 |
+| 1 | 確かめた結果が不合格（スキーマ・読み込み・ドリル・決定性・zip の検証） |
+| 2 | 使い方の誤り（引数・知らない id・組み込みと重なる id・既にある・インストールのフォルダに書こうとした） |
+| 3 | このビルドではまだ使えない（`bout --video`） |
+
+誤りの `code`: usage・schema・load・stand・bout・determinism・self-weapon・zip・hash・template・train-regressed・train-roundtrip・video-unavailable・io（書けない・読めない、1）・invalid（壊れた JSON・zip、1）。注意（`warnings`）の `code`: techniques・hits・self-weapon・no-bot・train-nothing-held。対話の問いは出しません。
+上書きは `--force` のときだけで、しかも上書きされる側が **パッケージ（fighter.json のあるフォルダ）のときだけ**（ほかのフォルダは `--force` でも消さない）。入れ替えは「古い物を `.old-<id>` へ → 新しい物を置く → 古い物を消す」で、途中で失敗したら古い物を戻します。書き出す先（`--out`・`--report`）の無い親のフォルダは作ります。
+
+## 5. コマンド
+
+共通: `--json`・`--root <ユーザーのフォルダ>`・`help`。
+
+### 5.1 new — 雛形から作る
+
+```
+vgv-fighter new <id> --from <組み込み|自分の id> [--textbook <名前>] [--name <表示名>] [--force]
+```
+
+雛形の目録を写し、`id`・`order`（1000）・`name`/`reading`/`hudName`（`--name` か id）を新しくし、`record` を空に、`locales` を外します。体・顔・紹介・教育は雛形のまま（直すのはエージェント）。
+`--textbook` なら教科書を替え、教育を空にし、`mind` を外します（前の教科書への差分は意味を失う）。書いた物を一時のフォルダで読み込んでから置きます（読めない物を残さない）。
+
+`result`: `fighter`（id・name・source・directory・hash・textbook・controller・weapon・wear）・`template`・`manifest`。
+
+### 5.2 check — 確かめる
+
+```
+vgv-fighter check <id|パス> [--vs <組み込みの id>] [--seconds 8] [--seed 1] [--stand-seconds 4] [--quick] [--report <フォルダ>]
+```
+
+| 段 | 合格 | 不合格・注意 |
+|---|---|---|
+| schema | スキーマに合う | 欄の場所つきで fail（読み込みが通っても、スキーマに合わなければ fail: 大文字・小文字の違いなど） |
+| load | ゲームの読み込みが通る | fail（文と、分かれば欄の場所） |
+| stand | 抵抗しない入力元（立って相手を向き、腕を下ろす）で `--stand-seconds` 秒、一度も倒れない | fail（体格・はめる物・武器を見直す） |
+| bout | `--vs`（既定は名簿で最初の別の人）と `--seconds` 秒、例外なく回る | fail（例外の文） |
+| techniques | 技ごとの出した数・当てた数（拳・蹴りのボットだけ。武器のボットは当たりの数だけ） | 何も出さない・当たらないなら warn（相手と種による。不合格にしない） |
+| self-weapon | 握った武器が自分の体を削らない | 削ったら fail、触れただけなら warn。武器が無ければ skip |
+| determinism | 同じ種の 2 回で、終わりと毎秒のチェックサムが全部同じ | fail（ゲームの不具合。パッケージでは直せない） |
+| cards | — | このビルドでは skip（絵は開発用、§8） |
+
+`--quick` は 4 秒の試合・2 秒の立つドリル。ユーザーのフォルダのパッケージなら報告を `card/check.json`・`card/check.md` に書きます（card/ はハッシュの外なので、確かめてもハッシュは変わらない）。
+
+`result`: `target`・`steps[]`（name・status・detail・data）・`fighter`・`opponent`・`bout`（§5.3 と同じ形）・`passed`・`report`。
+
+### 5.3 bout — 試合を回す
+
+```
+vgv-fighter bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json] [--replay x.mrrep]
+vgv-fighter replay <x.mrrep>
+```
+
+`--replay` は試合の記録（ゲームと同じ `.mrrep`）を書きます（記録しても試合は変わらない）。記録は解決済みの値（体・顔・教科書に教育を重ねたスタイル・武器の型）を持つので、**パッケージを消しても・受け取った人がパッケージを持っていなくても**再生できます（印としてパッケージの id とハッシュも持つ）。
+`replay` は記録を最後まで再生し、1 秒ごとのチェックサムが全部一致するか（ビット単位で同じ試合か）を確かめます（`result`: steps・checksums・checksumsMatched・firstDivergence・reproduced・packages）。ずれたら終わりの番号 1、体・材料・判断の版が違う記録は読めずに 1（code `replay`）。ゲームのリプレイの画面でも見られます（docs/REPLAY.md、記録の版 17）。
+
+名簿のリーグ（開発用の `rosterleague`）と同じ組み立て（`CharacterBout.For`、ゲームの中の 1 か所）で、描かずに回します。組み込みどうしならリーグと同じ試合です（テスト `FighterKitBoutTests`）。
+
+```json
+"bout": {
+  "red":  { "id": "rk-test", "roundsWon": 0, "hits": 8, "damage": 19.0, "knockdowns": 0, "bonesBroken": 0, "severs": 0,
+            "selfWeaponHits": 0, "selfWeaponCells": 0, "selfWeaponDamage": 0, "downSeconds": 0, "dead": false,
+            "techniques": { "Jab": { "thrown": 3, "landed": 1, "damage": 2.1 } } },
+  "blue": { … },
+  "seed": 2, "seconds": 10, "winner": "rk-test", "checksum": "88684647abba0995", "trail": "…毎秒のチェックサムの頭 4 桁…"
+}
+```
+
+勝ちは取ったラウンド（K.O.）の数、同じなら与えた量の差（5 % 以内は引き分け: `BoutResult.Winner`）。**1 本の勝ち負けは偶然が大きい**ので、比べるときは種を変えて何本も回します。`--video` はこのビルドでは使えません（終わりの番号 3）。
+
+### 5.4 debug — 調べる（試合を変えない）
+
+```
+vgv-fighter debug bottrace --red <id> --blue <id> [--who red|blue] [--seed 1] [--seconds 12] [--from s] [--to s] [--out <接頭辞>]
+vgv-fighter debug hitlog   --red <id> --blue <id> [--who red|blue|both] [--kinds hits,cuts,touches,bones,ko] [--seed] [--seconds] [--from] [--to] [--out <接頭辞>]
+vgv-fighter debug tools
+```
+
+- `bout` と同じ試合（同じ組み立て・同じ 1/60 s の刻み）なので、`bout` で見た時刻をそのまま見られます。
+- bottrace: 1 人のボットの毎歩の判断の材料（間合い・目指す間合い・危険度・開き・スタミナ・相手の読み）と、乱数で選んだ所（候補・重み・引いた値・結果）を `<接頭辞>.bottrace.jsonl`、要約を `.bottrace.txt`（中身の説明は docs/BOT_TRACE.md）。拳・蹴りのボットだけ（武器・爪のボットは記録が空 → warn `no-bot`）。時刻は 1/60 s 刻み。
+- hitlog: 打撃・接触（削れた材質・圧力・止まったか）・骨折・倒れの年表を `<接頭辞>.hits.csv`、要約（エネルギーの大きい打撃・倒れる前 2.5 秒・骨折の原因の見込み）を `.hits.txt`（docs/HIT_LOG.md）。
+- `debug tools` は、このビルドで使える物と開発用だけの物（§8）の一覧。
+
+### 5.5 train — 練習で教育を育てる
+
+```
+vgv-fighter train <自分の id> --drill bag|mitts [--steps N] [--evals N] [--heldout N] [--seconds S] [--seed N] [--dry-run]
+```
+
+対戦場の `trainlab`（docs/plans/BOXER_TRAINING_PLAN.md）と同じ練習を、自分のパッケージの体（`body.build`）と解決したスタイル（教科書 ＋ `education.style`）で回します（本体の `Training/DrillTraining.cs` の `BagTraining`・`MittTraining`。対戦場もここを呼ぶ）。
+
+| 引数 | bag の既定 | mitts の既定 | 意味 |
+|---|---|---|---|
+| `--steps` | 12 | 24 | 一歩の数（1〜200） |
+| `--evals` | 8 | 12 | 一歩ごとの新しい種の数（前後を同じ種で比べる。2〜64） |
+| `--heldout` | 16 | 24 | 比べ直しに使う、練習で使わなかった種の数（2〜64） |
+| `--seconds` | 15 | 12 | 1 回の測りの長さ [s]（2〜60。ミットの守りの一歩はこの 1.6 倍） |
+| `--seed` | 1 | 1 | 種の元（1〜20000。一歩 i の種は `seed×100000 (+50000: mitts) + i×evals` から、使わなかった種は `seed×1000 + 500`（bag）/`+700`（mitts）から） |
+
+- **bag**: 拳の値（技ごとの経路の値と打つ間合い `AttackRange`）を、袋に入る打った 1 本あたりのエネルギーへ。**mitts**: 拳の値はミットのエネルギーへ、守りの値（守りごとの時間・頭の動き・選び方と守りの率 `DefenseRate`）はトレーナーの返しをかわした割合へ、教科書の練習の個性（`Training.DefenseShare`）の割合で交互に。
+- 一歩ごとに新しい種で前後を測り、個性の慎重さ × 標準誤差を超えて良くなれば採る。採った一歩は、その一歩だけの前後を使わなかった種で比べ直す。**書くのは、使わなかった種でも良かった（差の 95 % 区間が 0 より上）一歩だけ**を採った順に重ねた物（CLAUDE.md §1.8: その種に合わせ込んだだけの教育を採らない）。値の範囲は練習と同じ関数で収める。
+- 書く所は `fighter.json` の `education.style`（深く重ねる: `{"Punches": {"Cross": {"StepIn": 0.43}}, "AttackRange": 0.95, "Defenses": {"Slip": {"Duration": 0.31}}}`。打つ間合いを上げると、スタイルの確かめが構えて待つ間合い `NeutralRange` も押し上げるので、そのときは `NeutralRange` も入る）と `record` の 1 件だけ。持ちこたえた一歩は「前 → 後」の幅として重ねる（間の捨てた一歩の分は持ち込まない）。体・材料・威力の倍率・名前・顔には触れない。値は丸めない（読み直したスタイルが練習の後とビット単位で同じ）。
+- `record` に足す 1 件（日時なし: 同じ引数・同じ版なら同じファイル）:
+  `{ "kind": "train", "drill", "seed", "steps", "evals", "seconds", "stepSeedBase", "heldOutSeeds": [...], "accepted", "held", "changes": [{ "key": "Punches.Cross.StepIn", "from", "to" }], "measures": [{ "name", "part", "unit", "before", "after", "diff", "ciLow", "ciHigh", "n" }], "kit", "body", "material", "logic" }`。
+  `measures` は書いた教育の前後を使わなかった種で比べた量: bag は変わった技ごとの `bagEnergyPerThrow`（J、`part` が null なら鍛える技の平均）、mitts は `mittEvadeRate`（割合）と `mittEnergyPerThrow`（J、ふつうの 1 セット）。
+- 書く前の目録を `card/train-backup.json` に写す（`card/` はハッシュに入らない。注釈は書き戻すと消えるので、元はここに残る）。一時のフォルダで読み込みと「読み直したスタイル = 練習の後」を確かめてから入れ替える（失敗したら何も変えない: `load`・`train-roundtrip`、1）。
+- 使わなかった種でも良かった一歩が無ければ、教育は変えず `record` だけ足して 0（注意 `train-nothing-held`）。持ちこたえた一歩を重ねた結果が使わなかった種ではっきり悪い（区間の上端 < 0）なら書かずに 1（`train-regressed`）。`--dry-run` は練習して差分と記録の案を `result` に出すだけ。
+- 断る（2）: 組み込みのファイター（`new --from` で写してから）、武器を握るファイター（袋とミットは拳の練習。`education.weaponBot` は手で）、引数の誤り。
+- 進み具合（一歩ごとの 1 行）は標準エラーに出す（`--json` の答えは標準出力の 1 つだけ）。
+- 時間: 一歩ごとに `--seconds` 秒の袋打ち（ミット打ち）を前後 2 × `--evals` 回、採った一歩ごとに 2 × `--heldout` 回回す（4 つずつ並べて）。`--steps 6 --evals 4 --heldout 8 --seconds 6` で約 1 分、既定の bag で 10 分ほど（見込み）、mitts はその数倍（2026-12-11、この PC）。短い練習は持ちこたえる一歩が少ない（種が少ないと区間が広い）。
+- 結果の `result`: `fighter`・`drill`・`educationDelta`・`record`・`dryRun`、書いたなら `manifest`・`backup`・`hash`（新しいパッケージのハッシュ）。練習の動画は開発用だけ（対戦場の `trainlab --video`、§8）。
+
+### 5.6 fit-profile — 紹介の身長・体重を体に合わせる
+
+```
+vgv-fighter fit-profile <自分の id>
+```
+
+`body.build` を直すと `profile.heightCm`・`weightKg` が体と合わなくなり、読み込みが断ります（見た目と強さを体から出すため）。これで体から決まる値に書き直します。
+
+### 5.7 pack / import — 共有の zip
+
+```
+vgv-fighter pack <自分の id> [--out <id>.zip]
+vgv-fighter import <zip> [--force]
+```
+
+- pack: 読み込みとスキーマを通る自分のパッケージだけ。zip の中身は `vgv-package.json`（`schema: vgv-fighter-package/1`・id・中身のハッシュ・形式・体と判断の版）と `<id>/…`（card/ を除く）。同じ中身なら同じ zip（時刻を固定・名前の順。ただし同じ OS・同じ .NET の中で。import が確かめるのは zip のバイトでなく中身のハッシュ）。`--out` はパッケージのフォルダの中に置けない（中に zip があると読めなくなる）。
+- import: 項目は `vgv-package.json` と `<id>/` の下だけ（親へ出るパス・絶対パスは断る）、項目 256 個・1 つ 8 MB・合計 32 MB まで、組み込みの id は断る、既にあれば `--force` が要る、スキーマ・読み込み・**ハッシュの一致**を確かめてから置く。どれかが駄目なら何も残さない。card/ は取り込まない（受け取った側で `check` し直す）。
+
+### 5.8 list・schema・version
+
+- `list`: 組み込みの名簿（雛形）・教科書・自分のパッケージ（読めない物は理由つき）。
+- `schema [--out <file>]`: 目録のスキーマ（実行ファイルに埋め込んだ物。横の `schemas/` と同じ）。
+- `version`: キット・パッケージの形式・体・材料・判断・記録の版。
+
+## 6. エージェントの手順
+
+```
+list → new → 直す → check（exit 0 まで）→ bout（種を変えて何本も）→ debug（なぜ）→ 直す → … → pack
+```
+
+1. `list --json` で雛形を選ぶ: 体格・はめる物・武器・教科書が近い人。
+2. `new <id> --from <雛形> [--textbook …] --name …`。
+3. `fighter.json` を直す: 名前・`profile`（紹介を新しい人に）・`look`・`face`。体（`body.build`）を変えたら `fit-profile <id>`。
+4. `check <id> --json`。`errors[].field` の欄を直す。exit 0 まで。
+5. `bout --red <id> --blue <相手> --seed 1..N --json` を何本か。勝率・当たり・ダウンを見る。
+6. 思うように動かなければ `debug hitlog`（何が当たったか・なぜ倒れたか）と `debug bottrace`（なぜその技・その間合いを選んだか）。
+7. `education` を直す（入力の側だけ）。直したら 4 から。**使っていない種でも比べ直してから**採る（その種に合わせ込んだだけの値を採らない、§1.8）。
+8. `pack <id>` で共有。受け取った側は `import` → `check`。
+
+やってはいけないこと: 能力値の欄を作る（断られる）・組み込みを直す（読むだけ）・インストールのフォルダに書く・1 本の試合で良し悪しを決める。
+
+## 7. 発行（リリース）
+
+```
+dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -r win-x64 --self-contained true -o <出力のフォルダ>
+```
+
+- 出力（約 240 ファイル・106 MB。.NET の実行環境ごと）: `vgv-fighter.exe`・`AGENTS.md`（どの AI エージェントにも向けた短い説明。中身は `games/MiniRing.FighterKit/release/AGENTS.md`）・`schemas/fighter.schema.json`・ゲーム本体の DLL。
+- ゲームのインストールのフォルダに一緒に置く想定（ゲームの発行の手順はまだ無い。§9 の未決）。
+- 本体が参照する `Aigis.Player` が実行ファイルの計画なので、`-r` つきの発行で同じ名前の出力が 2 つ出ます。キットはそれを使わないので `ErrorOnDuplicatePublishOutputFiles=false`（csproj に理由）。
+- 確かめ方（2026-12-11、§10）: 発行したフォルダだけで、`dotnet` を PATH から外し、リポジトリの外の新しいユーザーのフォルダで new → check → bout --replay → debug hitlog → pack → 別のフォルダへ import → check → 元のフォルダを消して replay（記録どおり）→ new（教科書 swarmer）→ train --drill bag（短い: `--steps 6 --evals 4 --heldout 8 --seconds 6 --seed 1`）→ check → bout → train --dry-run → 組み込みの train（2）→ 組み込みの id で new（2）。
+
+## 8. 開発用だけの物（リリースのキットに無い）
+
+| 道具 | 無い理由 | 代わり |
+|---|---|---|
+| motioncard・motionaudit | 絵は Python（`tools/motioncard.py`）、対戦場の道具 | check の段の数字 |
+| balance | 対戦場の道具と `tools/balancecard.py` | check の stand |
+| statedump | 対戦場の道具と `tools/statediff.py` | bout のチェックサムと毎秒の道筋 |
+| video・カードの絵 | GPU の描画と ffmpeg、対戦場の `video` | — |
+| attacklab・drill・formlab | 対戦場のドリル | check の techniques |
+| rosterleague・cmatune | 対戦場 | bout を種を変えて回す（練習の比べ直しは train が本体の PairedEvaluation で行う） |
+
+リポジトリの中のエージェントは、これらを `dotnet run --project games/MiniRing.Arena -c Release -- …` で使えます（docs/TOOLS.md）。キットの試合はリーグと同じ組み立てなので、時刻・種はそのまま持っていけます。
+
+## 9. 困ったとき
+
+| 症状 | 見る所 |
+|---|---|
+| `load` の fail「profile の身長・体重（…）が見えている体（…）と合いません」 | `fit-profile <id>` |
+| `schema` の fail「… は知らない欄です」 | 綴りと大文字・小文字（camelCase）。能力値の欄は作れない |
+| 「education.vs の相手 'x' は名簿にいません」 | 組み込みか、同じユーザーのフォルダの id だけ |
+| 「mind.controller 'x' はこの体と教科書では選べません」 | `mind` を外す（自動）。差し替えは段 P2 |
+| 「… は段 P1/P3/P4 のための予約」 | `extends`・`mind.scripts`・`body/`・`moves/`・`mind/` を外す |
+| stand の fail | 体格の比（脚・身長）・はめる物・武器を雛形に近づける |
+| techniques・hits の warn | `--vs`・`--seed` を変える。`debug bottrace` で間合い（`distR` と `desired`）を見る |
+| determinism の fail | ゲームの不具合。報告する（パッケージでは直せない） |
+| 終わりの番号 2「インストールのフォルダの中」 | `--root`・`--out` をユーザーのフォルダへ |
+| 終わりの番号 3 | `--video` はこのビルドでは使えない |
+| train が `train-nothing-held` | 短い練習では区間が広い。`--steps`・`--evals`・`--heldout` を増やすか別の `--seed` |
+
+---
+
+## 10. 記録
+
+- 2026-12-11（枝 `claude/fighter-kit`、P0 の `claude/fighter-package` の上）: 最初の版。new・check・bout・debug（bottrace・hitlog・tools）・train（口だけ）・fit-profile・pack・import・list・schema・version。
+  - 対戦場から本体へ移した物（重ねて書かない、§1.5）: 2 人のキャラの試合の組み立て（`Characters/CharacterBout.cs`。`VideoMaker.Corners`・`WithCharacters`・`RosterLeague.ContenderOf` はこれを呼ぶ）、判断の記録の書き出し（`Diagnostics/BotTraceReport.cs`）、打撃の年表の表と要約（`Diagnostics/HitLogReport.cs`）。`BotTraceReport.BotOf` は柔術のボットの中の拳のボットも見る（読むだけ。前は記録が空だった）。
+  - 発行の確かめ: 上の §7 の手順で全部が期待どおりの終わりの番号（0・0・0・0・0・0・0・3・2）。2 つのユーザーのフォルダで同じパッケージの check のチェックサムが同じ（`8a359eda9d4a2a02`）。
+  - テスト: `FighterKitTests`（16、速い）・`FighterKitSchemaTests`（7、速い）・`FighterKitBoutTests`（3、slow: check の合格・bout の決定性とリーグとの一致・debug の出力）。
+- 2026-12-11（続き）: ゲーム（デスクトップ）がユーザーのフォルダのファイターを読んで選びに出す（`Characters/UserFighters.cs`、読めない物は知らせの行）。`bout --replay`・`replay`（記録の版 17: 操作元のスタイルを記録だけが読む欄 `RedControlStyle`・`CpuControlStyle` に持つ。試合は変えない）。`CharacterBout.For` は相手をキャラそのもので引く（組み込み同士は今までと同じ試合: リーグとの一致のテストが通り、発行の確かめのチェックサムも前と同じ）。
+  - 発行の確かめ（2 回目）: `bout --replay` の後にユーザーのフォルダを消して `replay` → 600 歩・チェックサム 10 / 10 一致。テスト: `UserFightersTests`（3、速い）・`CharacterBoutReplayTests`（4、slow: 素手・組み技・武器の組）・`FighterKitBoutTests` に記録の往復（4 になった）。
+- 2026-12-11（続き 2）: `claude/boxer-training`（袋・ミットの練習）を枝へ入れ、`train` をつないだ（§5.5）。練習と対にした評価を本体へ移し（`Training/DrillTraining.cs`・`Statistics/PairedEvaluation.cs`）、対戦場の `trainlab` はそれを呼ぶ（版はそのまま。比べ直しの記録・表・動画だけ対戦場）。書くのは使わなかった種でも良かった一歩だけで、一歩は「前 → 後」の幅として重ねる（間の捨てた一歩の分は持ち込まない）。打つ間合いを動かして構えの間合い `NeutralRange` が押し上がったら、それも差分に入れる（入れないと読み直しで違うスタイルになる）。
+  - 発行の確かめ（3 回目）: 教科書 swarmer の新しいパッケージで `train --drill bag --steps 6 --evals 4 --heldout 8 --seconds 6 --seed 1` → 採った 4・持ちこたえた 2（リアフックの頭の横 0.12 → 0.216、リードアッパーの頭の横 −0.04 → −0.136。使わなかった 8 種で 0.454 → 0.502 J/本・0.218 → 0.244 J/本、どちらも区間が 0 より上）→ check 合格 → bout 0。Debug のビルドの dry-run と同じ数字（ビルドによらず同じ）。組み込みの train は 2。前からの check のチェックサム `8a359eda9d4a2a02`・bout の `88684647abba0995` は変わらない。
+  - テスト: `FighterKitTrainTests`（5、速い: 書き込みの往復・範囲・決定性・断る場合・捨てた一歩の幅・間合いの上げ下げ）・`FighterKitTrainRunTests`（1、slow: 実際の練習 2 回が同じファイル・教育と記録の外は変わらない・練習の後も check を通る）。
+  - 残した穴: `trainlab` の表の「教育の差分」は採った一歩の全部（持ちこたえなかった一歩も含む）で、`train` が書く物より多い。短い練習は持ちこたえる一歩が少ない。

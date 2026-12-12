@@ -50,6 +50,26 @@ public sealed class SwordDefenseTests
         Assert.IsGreaterThan(0f, command.Right.TargetLocal.Y, "and is raised to meet it");
     }
 
+    /// <summary>
+    /// 振りかぶりを捨てた歩（<see cref="SwordsmanBot.Overrun"/>）も、振り終えた技と同じ判断を通る: 相手の刀が来ていれば、今の距離に合う技があっても先に守る
+    /// （前は捨てたその歩で合う技を出し直し、守りと休みを飛ばしていた。レビュー 2026-12-11）。
+    /// </summary>
+    [TestMethod]
+    public void ADroppedWindUp_GoesThroughTheSameDefense_AsAFinishedTechnique()
+    {
+        var far = new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 2.0f);
+        var near = far with { Name = "men-near", Range = 1.408f };
+        var bot = new SwordsmanBot([far, near], Guard, seed: 1, rate: 1.055f, defense: new SwordDefense(BlockShare: 1f)) { Overrun = 0.2817f };
+        var quiet = Incoming(blade: false);
+        bot.Read(quiet with { OpponentChest = new Vector3(0f, 0f, 2.0f), OpponentHead = new Vector3(0f, 0.2817f, 2.0f) }, 1f / 60f);
+        Assert.AreEqual(far.Name, bot.Current?.Name, "starts the long cut at its own range");
+
+        bot.Read(Incoming(blade: true), 1f / 60f);
+        Assert.AreEqual(1, bot.Abandoned, "the opponent stepped inside the long cut's reach");
+        Assert.IsNull(bot.Current, "it does not throw the technique that fits the distance while a cut is coming");
+        Assert.IsTrue(bot.Blocking, "it blocks the incoming cut instead");
+    }
+
     [TestMethod]
     public void ASwordsman_StepsBack_ToEvade_WhenItDoesNotBlock()
     {

@@ -591,6 +591,12 @@ public sealed record BotStyle
     /// </summary>
     public GamePlanStyle? GamePlan { get; init; }
 
+    /// <summary>
+    /// 練習の個性（<see cref="TrainingStyle"/>、2026-12-11、docs/plans/BOXER_TRAINING_PLAN.md）: 練習で何を鍛えたがるか・一歩の大きさ・頑固さ・慎重さ。
+    /// 練習の道具（<c>trainlab</c>）だけが読み、試合の判断には響かない。null なら <see cref="TrainingStyle.Default"/>。
+    /// </summary>
+    public TrainingStyle? Training { get; init; }
+
     [System.Text.Json.Serialization.JsonIgnore]
     public Hand Lead => Southpaw ? Hand.Right : Hand.Left;
 
@@ -755,6 +761,7 @@ public sealed record BotStyle
             EvadeReach = float.IsFinite(EvadeReach) && EvadeReach > 0f ? Math.Clamp(EvadeReach, 0.732f, 1.918f) : 0f,
             ClinchRate = Unit(ClinchRate),
             GamePlan = GamePlan?.Validated(),
+            Training = Training?.Validated(),
         };
     }
 

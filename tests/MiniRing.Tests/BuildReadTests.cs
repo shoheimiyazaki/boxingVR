@@ -146,7 +146,10 @@ public sealed class BuildReadTests
     [TestMethod]
     public void SameStyle_LongArmsStandCloserInOwnReachThanShortArms()
     {
-        var style = BotCatalog.Style("boxer") with { BuildStandOff = 1f, BuildInside = 0f };
+        // 2026-12-11（LogicVersion 89）: boxer の教科書は飛び込む（LungeRange 0.3）。飛び込みは立つ間合いを脚のバネで一気に詰めて層の差を埋めるので、
+        // 層の働きだけを見るため、両方の版で飛び込みを外す（飛び込みは LungeTests が見る）。
+        var boxer = BotCatalog.Style("boxer") with { LungeRange = 0f, LungeExit = 0f, LungeCounter = 0f };
+        var style = boxer with { BuildStandOff = 1f, BuildInside = 0f };
         var longBuild = new BodyBuild(1f, 1.3f, 1f, 1f);
         var shortBuild = new BodyBuild(1f, 0.8f, 1f, 1f);
 
@@ -156,7 +159,7 @@ public sealed class BuildReadTests
         const float Seconds = 33.57f;
         var withLayerLong = MeanOverSeeds(style, longBuild, Seconds, Seeds);
         var withLayerShort = MeanOverSeeds(style, shortBuild, Seconds, Seeds);
-        var plain = BotCatalog.Style("boxer") with { BuildStandOff = 0f, BuildInside = 0f, BuildPush = 0f, BuildDuck = 0f, BuildAimBody = 0f }; // 層なし（従来）
+        var plain = boxer with { BuildStandOff = 0f, BuildInside = 0f, BuildPush = 0f, BuildDuck = 0f, BuildAimBody = 0f }; // 層なし（従来）
         var plainLong = MeanOverSeeds(plain, longBuild, Seconds, Seeds);
         var plainShort = MeanOverSeeds(plain, shortBuild, Seconds, Seeds);
 

@@ -1,0 +1,78 @@
+{
+  "Name": "counter",
+  "Aggression": 0.2,
+  "RangeGuard": 0.8,
+  "RangePress": 0.5,
+  "NeutralRange": 1.1999,
+  "ComboWeights": {
+    "1": 3,
+    "1-2": 2,
+    "f-2": 2,
+    "f-3": 1
+  },
+  "ExitAfterCombo": 0.5,
+  "ThrowRate": 0,
+  "Circling": 0.5,
+  "HeadMovement": 0.5,
+  "GuardHeight": 0.7,
+  "Telegraph": 0.1007,
+  "Prediction": 0.9,
+  "Aim": {
+    "Chin": 2,
+    "Temple": 0,
+    "ExposedBrain": 2,
+    "Liver": 0,
+    "SolarPlexus": 0,
+    "Heart": 0,
+    "GuardArm": 0,
+    "Eye": 0,
+    "BlindSide": 0
+  },
+  "EdgeRange": 0.6,
+  "DefenseRate": 0.8,
+  "BlockWeight": 0.6,
+  "DuckWeight": 0.8,
+  "SlipWeight": 1.3,
+  "SwayWeight": 1,
+  "StepBackWeight": 0.4,
+  "CounterRate": 0.95,
+  "PunchDrive": 0.3,
+  "LungeRange": 0.3,
+  "LungeExit": 0,
+  "LungeCounter": 0.6,
+  "Defenses": {
+    "Slip": {
+      "Sweep": false,
+      "HeadX": 0.42,
+      "EndX": 0.42,
+      "HeadY": -0.1,
+      "HeadZ": 0.08,
+      "Duration": 0.5035,
+      "VsStraight": 1,
+      "CounterStraight": "3b",
+      "CounterStraightAt": 0.65
+    },
+    "Duck": {
+      "Sweep": false,
+      "HeadY": -0.5,
+      "HeadZ": 0.18,
+      "Duration": 0.6714,
+      "VsStraight": 1,
+      "VsHook": 1,
+      "CounterHook": "6",
+      "CounterHookAt": 0.6
+    },
+    "Sway": {
+      "Sweep": false,
+      "HeadY": 0.02,
+      "HeadZ": -0.38,
+      "Move": -0.4,
+      "Duration": 0.5874,
+      "VsStraight": 1,
+      "VsHook": 1,
+      "VsUppercut": 1,
+      "CounterStraight": "2",
+      "CounterStraightAt": 0.7
+    }
+  }
+}

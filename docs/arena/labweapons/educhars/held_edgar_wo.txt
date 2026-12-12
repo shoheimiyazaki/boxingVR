@@ -1,0 +1,4 @@
+educonfirm edgar-wo: A = edgar education (wo: flow-form weights from selection bouts + Overrun 0.2817 CloseWindow 0.2254), B = edgar textbook (empty weaponBot choice); opponents sean,akira,ramon,dmitri; seeds 301,302,303,304,305,306; 40 s
+weighted score (per bout, mean over opponents): A 141.71 B 124.49 -> n=6 平均の差 +17.217 ± 6.054（95% 区間 1.654〜32.781）符号検定 p=0.0313（+6/-0/=0）ρ=0.87 → A が上
+win points: A 0.833 B 0.833 -> n=6 平均の差 0.000 ± 0.065（95% 区間 -0.166〜0.166）符号検定 p=1.0000（+1/-1/=4）ρ=0.25 → 差なし
+done in 129.3s

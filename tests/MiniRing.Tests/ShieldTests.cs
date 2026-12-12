@@ -142,12 +142,14 @@ public sealed class ShieldTests
     [TestMethod]
     public void TheThreeForms_AreTargetPaths_StartingAndEndingAtTheGuard_WithTheShieldHandStayingInFront()
     {
+        // 2026-12-10: 片手剣と盾の既定の型はラボの流れる型（SwordForms.SwordShieldFlow）。手作りの 3 つの型は退避（FormSwordsman.LegacySwordShieldForms）で、ここはその型を確かめる。
         var forms = SwordShieldForms.Forms();
         CollectionAssert.AreEqual(FormNames, forms.Select(f => f.Name).ToArray());
-        CollectionAssert.AreEqual(forms.Select(f => f.Name).ToArray(), FormSwordsman.Forms(WeaponKind.IronSword).Select(f => f.Name).ToArray());
+        CollectionAssert.AreEqual(forms.Select(f => f.Name).ToArray(), FormSwordsman.LegacySwordShieldForms.Select(f => f.Name).ToArray());
+        CollectionAssert.AreEqual(SwordForms.SwordShieldFlow().Select(f => f.Name).ToArray(), FormSwordsman.Forms(WeaponKind.IronSword).Select(f => f.Name).ToArray(), "the default forms are the lab flow forms");
         Assert.IsTrue(FormSwordsman.HasForms(WeaponKind.IronSword));
         Assert.IsFalse(FormSwordsman.Handles(WeaponKind.IronSword), "Handles stays the two-handed set (callers use it as 'two-handed')");
-        var guard = FormSwordsman.Guard(WeaponKind.IronSword);
+        var guard = SwordShieldForms.Guard();
         Assert.AreEqual(0f, FormSwordsman.Spacing(WeaponKind.IronSword));
         foreach (var form in forms)
         {
@@ -176,7 +178,7 @@ public sealed class ShieldTests
     {
         var technique = new MotionTechnique(form.Name, WeaponKind.IronSword, form, 1.408f);
         technique = technique with { Range = StrikeDrill.ReachOf(technique, ArmReach) };
-        return StrikeDrill.Run(technique, FormSwordsman.Guard(WeaponKind.IronSword), SwordStance.Rate, FighterTuning.Default, wear: wear);
+        return StrikeDrill.Run(technique, SwordShieldForms.Guard(), SwordStance.Rate, FighterTuning.Default, wear: wear); // 退避した手作りの型の構え
     }
 
     [TestMethod]
@@ -204,8 +206,8 @@ public sealed class ShieldTests
     /// </summary>
     private static (int BodyCells, int ShieldCells, int Hits) Attack(string technique, string mode, int seed)
     {
-        var tech = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach).First(t => t.Name == technique);
-        var red = new SwordsmanBot([tech], FormSwordsman.Guard(WeaponKind.Katana), seed, SwordStance.Rate, rest: 1000f, exact: true, tuning: SwordStance.Tuning,
+        var tech = LegacyKatana.Technique(technique, ArmReach);
+        var red = new SwordsmanBot([tech], LegacyKatana.Guard, seed, SwordStance.Rate, rest: 1000f, exact: true, tuning: SwordStance.Tuning,
             bladeLength: FormSwordsman.BladeLength(WeaponKind.Katana, ArmReach), spacing: FormSwordsman.Spacing(WeaponKind.Katana));
         var guard = SwordShieldForms.Guard();
         IFighterControl Blue(int s) => mode switch
@@ -292,6 +294,8 @@ public sealed class ShieldTests
 
     // ── 自傷 ──
 
+    // 2026-12-11（LogicVersion 88 仮、第 7 段）: 外していた（LogicVersion 85 の後ドリルで自傷 386 セル）のを戻した。この試合の自傷は教科書のままのエドガーで 107 セル、
+    // 流れる型の選び方の教育（逆袈裟・袈裟を減らし、近すぎる振りかぶりを捨てる）で 6 セル（触れた 126 → 31 回）。上限 150 はそのまま（教科書のままでも満たす）。ドリルの型ごとの自傷（剣 386 セル）は残る: DEBT「刀以外の武器の流れる型」。
     [TestMethod]
     public void TheSwordsmanWithAShield_DoesNotCutItselfOrItsShieldMuchWhileFighting()
     {
@@ -337,8 +341,8 @@ public sealed class ShieldTests
         var edu = WeaponEducation.Resolve(WeaponKind.IronSword, new JsonObject { ["Rest"] = 0.3 })!;
         Assert.AreEqual(0.3f, edu.Rest);
         Assert.IsTrue(edu.Defense.Cover);
-        var named = WeaponEducation.Resolve(WeaponKind.IronSword, new JsonObject { ["TechniqueWeights"] = new JsonObject { ["yoko-barai"] = 0 } })!;
-        Assert.AreEqual(0f, named.TechniqueWeights!["yoko-barai"]);
+        var named = WeaponEducation.Resolve(WeaponKind.IronSword, new JsonObject { ["TechniqueWeights"] = new JsonObject { ["flow-do"] = 0 } })!;
+        Assert.AreEqual(0f, named.TechniqueWeights!["flow-do"]);
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.IronSword, new JsonObject { ["TechniqueWeights"] = new JsonObject { ["oberhau"] = 1 } }), "a technique from another weapon's forms is refused");
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.IronSword, new JsonObject { ["Cove"] = 1 }), "a misspelt key is refused");
     }

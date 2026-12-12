@@ -1,6 +1,6 @@
 # テコンドー（2026-11-16）
 
-教科書 `Bots/taekwondo.json`（スタイル名 `taekwondo`）と、キャラクター 1 人 `Characters/roster/taeyun.json`（カン・テユン、韓国、素手、身長 1.1・脚 1.1・筋肉 0.92、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の最初の 1 つ（素手・足技が主）。
+教科書 `Bots/taekwondo.json`（スタイル名 `taekwondo`）と、キャラクター 1 人 `Characters/roster/taeyun/fighter.json`（カン・テユン、韓国、素手、身長 1.1・脚 1.1・筋肉 0.92、教育は空）。ユーザーの指示「トンファー、片手剣と盾、テコンドー、棒術」の最初の 1 つ（素手・足技が主）。
 
 ## 膝の制御（2026-11-17、PhysicsVersion 39・LogicVersion 39・記録の版 11）
 

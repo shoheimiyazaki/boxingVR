@@ -76,10 +76,10 @@ public sealed class VrMotionFormsTests
     public void EducationOverlaysVrFormsAndRejectsUnknownSwings()
     {
         Assert.IsTrue(VrMotionForms.Embedded.Contains(KoteVr), string.Join(", ", VrMotionForms.Embedded));
-        var good = new System.Text.Json.Nodes.JsonObject { ["VrForms"] = new System.Text.Json.Nodes.JsonObject { ["kote"] = KoteVr } };
+        var good = new System.Text.Json.Nodes.JsonObject { ["VrForms"] = new System.Text.Json.Nodes.JsonObject { ["flow-kote"] = KoteVr } };
         var style = WeaponEducation.Resolve(WeaponKind.Katana, good)!;
-        Assert.AreEqual(KoteVr, style.VrForms!["kote"]);
-        var unknownSwing = new System.Text.Json.Nodes.JsonObject { ["VrForms"] = new System.Text.Json.Nodes.JsonObject { ["kote"] = "no-such-swing" } };
+        Assert.AreEqual(KoteVr, style.VrForms!["flow-kote"]);
+        var unknownSwing = new System.Text.Json.Nodes.JsonObject { ["VrForms"] = new System.Text.Json.Nodes.JsonObject { ["flow-kote"] = "no-such-swing" } };
         Assert.ThrowsExactly<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, unknownSwing));
         var unknownForm = new System.Text.Json.Nodes.JsonObject { ["VrForms"] = new System.Text.Json.Nodes.JsonObject { ["no-such-form"] = KoteVr } };
         Assert.ThrowsExactly<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, unknownForm));
@@ -93,11 +93,11 @@ public sealed class VrMotionFormsTests
         var style = WeaponCatalog.Textbook(WeaponKind.Katana);
         var minReach = style.InnerMinReach ?? style.MinReach;
         var plain = FormSwordsman.Techniques(WeaponKind.Katana, reach, minReach).ToDictionary(t => t.Name);
-        var vr = FormSwordsman.TechniquesWithVrForms(WeaponKind.Katana, reach, minReach, new Dictionary<string, string> { ["kote"] = KoteVr }, FighterTuning.Default)
+        var vr = FormSwordsman.TechniquesWithVrForms(WeaponKind.Katana, reach, minReach, new Dictionary<string, string> { ["flow-kote"] = KoteVr }, FighterTuning.Default)
             .ToDictionary(t => t.Name);
-        Assert.IsTrue(vr.ContainsKey("kote"));
-        Assert.AreNotEqual(plain["kote"].Motion.Frames.Count, vr["kote"].Motion.Frames.Count);
-        foreach (var (name, technique) in plain.Where(p => p.Key != "kote"))
+        Assert.IsTrue(vr.ContainsKey("flow-kote"));
+        Assert.AreNotEqual(plain["flow-kote"].Motion.Frames.Count, vr["flow-kote"].Motion.Frames.Count);
+        foreach (var (name, technique) in plain.Where(p => p.Key != "flow-kote"))
         {
             Assert.AreSame(technique.Motion, vr[name].Motion, name);
             Assert.AreEqual(technique.Range, vr[name].Range, 1e-6f, name);

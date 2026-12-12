@@ -72,7 +72,21 @@ CPU とボット同士の対戦に使う、ボクシングの技を持つボッ�
 `PunchDrive`（0..1）は打ち出しから 80 ms 脚のバネを前へ放ち（溜めた拳は溜めの割合との大きい方。フェイントは蹴らない）、`Hikite`（0..1）は拳を出す間、出していない手をあごの前へ引きます（胴のひねりは両手の目標の差から出るので、打つ側へ先に回り、空いたあごも覆う）。
 `BodyLead`（s、上限 0.05）は拳の目標を構え（溜めた拳は引いた所）に留めて残りの時間に経路を詰めます。champion は `PunchDrive 0.5` と型 `1-2-5`・`1-1-2-3`・`1-2b-3`。`Hikite`・`BodyLead` はどの教科書も 0（測って採らなかった: BOT_PDCA.md 2026-12-08）。
 構えのリズム（ラボの見本 rhythm、LogicVersion 80）: `RhythmSide`・`RhythmFrontBack`（腕の長さ）・`RhythmBob`・`RhythmHz`（既定 1）・`RhythmLag`（既定 0.25）で、頭のずれを横・前後へ正弦で揺らし、荷重の乗る所で沈めます（`TechniqueExecution.RhythmHead`、ボットと意図操作で共有。危険度で `RangeHeadMove` の割合だけ大きく・速く、`MaxRhythm` 0.3 で切る）。どの教科書も 0（相手の拳の頭への当たりが減らず、総当たりで勝ちが減った: BOT_PDCA.md 2026-12-08 の構えのリズム）。教育で入れてよい（技の側の値）。
-**飛び込み**（2026-12-08、`LungeRange`・`LungeCounter`・`LungeExit`、既定 0）: 攻めたいときに拳の届く間合い（`AttackRange` × 1.15）の外でも、そこから腕の長さ × `LungeRange` の内なら、歩かずに脚のバネ（`FighterCommand.Step`、0.1343 s）を前へ放って連打を始めます。放つ割合は外へ出ている分 ÷ `LungeRange`（少し外なら少しだけ放ち、胸までぶつからない）。`LungeCounter` は前へ外す守り（頭が拳の通り道から外れ、足が下がらない）の始めに相手が外にいれば一緒に飛び込む割合、`LungeExit` は飛び込んで打った連打の最後の拳の後に後ろへ放って出る割合。予約した飛び込みは守り・ダウンで取り消し、蹴り・組み・投げの間は出しません（docs/plans/LAB_BOXER_MOVES_PLAN.md §8）。
+**飛び込み**（2026-12-08、`LungeRange`・`LungeCounter`・`LungeExit`、`BotStyle` の値の既定 0。2026-12-11 からボクサーの教科書は持つ: 下の表）: 攻めたいときに拳の届く間合い（`AttackRange` × 1.15）の外でも、そこから腕の長さ × `LungeRange` の内なら、歩かずに脚のバネ（`FighterCommand.Step`、0.1343 s）を前へ放って連打を始めます。放つ割合は外へ出ている分 ÷ `LungeRange`（少し外なら少しだけ放ち、胸までぶつからない）。`LungeCounter` は前へ外す守り（頭が拳の通り道から外れ、足が下がらない）の始めに相手が外にいれば一緒に飛び込む割合、`LungeExit` は飛び込んで打った連打の最後の拳の後に後ろへ放って出る割合。予約した飛び込みは守り・ダウンで取り消し、蹴り・組み・投げの間は出しません（docs/plans/LAB_BOXER_MOVES_PLAN.md §8）。
+
+**ボクサーの教科書の技の混ぜ方**（2026-12-11、ユーザーの判断で既定に入れた。LogicVersion 88。比べは BOT_PDCA.md 2026-12-11）: 値だけで、スタイルごとに違う混ぜ方。返しの「回避中」は守りの進みのその割合で、回避しながら打ち始める（`DefenseMove.Counter*At`）。
+
+| 教科書 | 飛び込み `LungeRange` | 打った後に出る `LungeExit` | 守りと一緒 `LungeCounter` | 後ろ足の蹴り `PunchDrive` | 回避しながらの返し |
+|---|---|---|---|---|---|
+| champion | 0.4 | 0.5 | 0.3 | 0.5 | スリップ × ストレート → 3b（0.65）、× フック → 2（0.65）。ダック・ウィーブは前から |
+| swarmer | 0.6 | 0 | 0.5 | 0.3 | 前からの表（スリップイン・ローリングなど） |
+| slugger | 0.4 | 0 | 0 | 0.7 | — |
+| outboxer | 0.3 | 0.8 | 0 | 0.3 | スウェー × ストレート → 2（0.6、引いて打つ） |
+| jabber | 0.5 | 0.8 | 0 | 0.5 | — |
+| counter | 0.3 | 0 | 0.6 | 0.3 | スリップ × ストレート → 3b（0.65）・ダック × フック → 6（0.6）・スウェー × ストレート → 2（0.7） |
+| boxer | 0.3 | 0.3 | 0 | 0.3 | スリップ × ストレート → 2（0.65） |
+
+boxer は意図操作（コントローラ）の既定の教科書でもあるので、プレイヤーも拳の届く少し外から弱・強攻撃を押すと飛び込む。
 
 蹴りの重みは後ろの足（`KickWeights`）と前の足（`LeadKickWeights`、ラボの見本 2026-12-08）の 1 つの表で選びます。muaythai は前の足のティープ・ロー・膝（docs/MUAYTHAI.md）。
 
@@ -310,7 +324,7 @@ run.cmd arena cmatune --target defense:Slip,defense:Duck   # 対象が複数な�
 | `Foe` | 相手の表: 試合の始めに相手のキャラの `Own` を入れる（`FighterCharacter.Resolve(相手)`。教育に書いてあればそれを使う）。名簿にいない相手は空で、自分の表だけで判断する |
 
 - **表の出どころ**: `docs/arena/maai_roster_ranges_bins.csv`（`miniring-arena maailab --ranges`、2026-11-18、PhysicsVersion 43・LogicVersion 42、ドリルの 1.2 m のリング・中央から始める試合、各組 4 試合 × 60 秒の総当たり。`docs/ROSTER_REPORT.md` §1.3）。全試合でその帯に **30 秒以上いた帯だけ**（短い帯は雑音）。
-- **書き込みの道具**: `node tools/roster-report/fill-gameplan.mjs [csv] [--min-seconds 30]`（名簿の `roster/<id>.json` の `education` だけを書き換える。値は小数 3 桁。性格の値と `Foe` は残す。何度回しても同じ）。測り直したら回し直す。
+- **書き込みの道具**: `node tools/roster-report/fill-gameplan.mjs [csv] [--min-seconds 30]`（名簿の `roster/<id>/fighter.json` の `education` だけを書き換える。値は小数 3 桁。性格の値と `Foe` は残す。何度回しても同じ）。測り直したら回し直す。
 - 性格は全員既定（1・1・8 秒・1）。柔術家 ren（2026-11-18 に名簿へ）の表は、同じ条件で ren の入る 17 組だけを測って足した（`maailab --focus ren --bouts 4 --seconds 60 --ranges ...`、PhysicsVersion 47 の体。ほかの選手の表は PhysicsVersion 43 のまま）。キャラごとの値は総当たりで比べてから入れる。
 - **層を使う選手**（`Weight` 1）: tsuyoshi・vikram・taeyun・akira・yoandry・marcus。2 つの種の A/B の両方で重みつきの点が上がった 6 人（`docs/BOT_PDCA.md`「戦略の層（GamePlan）をキャラごとに採る」）。gaston・narong・joao・ramon・dmitri・albert は `Weight` 0（表は相手の `Foe` として残す）。
 - 剣・棒・棍棒の選手（daichi・edgar・jin・konrad・sean）は剣士・こんぼうのボットで戦うので、この層は効かない。表は相手（拳の選手の `Foe`）として使う。

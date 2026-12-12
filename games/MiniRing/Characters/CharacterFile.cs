@@ -9,7 +9,7 @@ using MiniRing.Weapons;
 namespace MiniRing.Characters;
 
 /// <summary>
-/// キャラクターのファイル（名簿の <c>roster/&lt;id&gt;.json</c> と同じ形）を書く。読み込みは <see cref="CharacterRoster"/> だけで、ここは逆向き。
+/// キャラクターのファイル（名簿のパッケージの目録 <c>roster/&lt;id&gt;/fighter.json</c>・1 つのファイルの <c>&lt;id&gt;.json</c> と同じ形）を書く。読み込みは <see cref="CharacterRoster"/> だけで、ここは逆向き。
 /// 書いた物を <see cref="CharacterRoster.FromFiles"/> で読み直すと同じキャラになる（<c>CharacterMakerTests</c>）。新しい形式は作らない:
 /// 欄の名前・意味は読み込みの DTO と同じ。顔の値（<see cref="FaceParts"/>）は既定と違う値だけを書く（名簿の手書きのファイルと同じ）。
 /// </summary>
@@ -47,6 +47,7 @@ public static partial class CharacterFile
         ArgumentNullException.ThrowIfNull(character);
         var root = new JsonObject
         {
+            ["format"] = FighterPackage.Format,
             ["id"] = character.Id,
             ["order"] = character.Order,
             ["org"] = character.Org,
@@ -89,6 +90,12 @@ public static partial class CharacterFile
         if (BodyConditions.TissuesNode(character.Tissues) is { } tissues)
         {
             ((JsonObject)root["body"]!)["tissues"] = tissues;
+        }
+
+        // 入力元を目録で選んだ人だけ書く（選んでいない人は体と教科書から自動: FighterPackage.AutomaticController）。
+        if (character.DeclaredController is { } controller)
+        {
+            root["mind"] = new JsonObject { ["controller"] = FighterPackage.ControllerName(controller) };
         }
 
         root["textbook"] = character.StyleName;
