@@ -201,6 +201,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 - **武器で倒れた相手へのとどめ**（退避中、枝 `shelf/ground-weapon-finish`。本体には無い）: 再開は枝の中の `docs/plans/GROUND_WEAPON_FINISH_SHELVED.md` から。
 - **間の層（攻めの番・守りの番）**（退避中、枝 `shelf/rhythm-layer`。本体には無い）: 再開は `docs/plans/RHYTHM_LAYER_SHELVED.md` から。
 - **武器の重いフレームをなくす**（master に入った、2026-12-01）: katana・vfc2・royale の平均・p99 は目標内。残りは vfc2 の最大（握りの手が胸に付いた振り下ろしで柄が自分の胴に埋まる自傷。剣士の経路 B2）と royale の p99。`docs/plans/WEAPON_FRAME_BUDGET_PLAN.md`・`docs/PERFORMANCE.md` §12.16。
+- **16 人対戦・オンライン（Lite = 超軽量ボクセル破壊）**（止まっている、2026-12-05。コードは枝 `shelf/lite-voxel-codex`、本体には無い）: L0〜L6 と最適化まで。16 人の物理は平均 14 ms（目標 10 ms に届かず。残りは Bepu と制御）。L7（PC 間の同じさ・送る量）・L9（文書）と、オンライン本体（通信）は未着手。再開は `docs/plans/LITE_VOXEL_ONLINE_HANDOFF_2026-12-12.md` から。止まっていた枝の棚卸しは `docs/plans/STALE_BRANCHES_2026-12-12.md`。
 - **CT から体のボクセルを作る**（`claude/ct-body`）: 段 1（道具と 1 体・動脈）まで。次は段 2（左右の鏡・ゲームへ入れる）。`docs/plans/CT_BODY_PLAN.md`。
 - **関節トルクだけで立つ・歩く**（凍結、2026-12-08）: 試合の既定はホバーの体のまま（判定 `docs/arena/balance_judge_2026-12-08.md`）。枝は `media/balance_1208/frozen_balance_branches_2026-12-08.zip`、記録は `docs/archive/balance_2026-12/`。続けるのは枝 `claude/layers-boxing-1e2e27`（物理レイヤー整理。master へは入れない）と、動きの研究のラボ `E:/repos/ClaudeProjects/RagdollBalanceVGV` だけ。
 - **物理レイヤーの整理**（完了、2026-12-10。P2〜P6・P8・P9 の前半・V10 の①②・体の版 125〜128 は master に入った）: 材料の倍率 0.4（V6）はユーザーの判断で近道のまま残す（DEBT「実物大の相似の換算」）。拳の速さ・乗る質量を実物へ寄せる段は、再開するとき `docs/plans/PUNCH_SPEED_HANDOFF.md` から（測った数字・否定した仮説・道具・順の案）。経緯は `docs/plans/PHYSICS_LAYERS_REPLAN_2026-12-08.md`。
