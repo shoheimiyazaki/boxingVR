@@ -21,7 +21,9 @@ if (Option("--root") is not null) { Environment.SetEnvironmentVariable(UserFight
 var log = new ActivityLog();
 var clock = System.Diagnostics.Stopwatch.StartNew();
 var initial = Option("--fighter") ?? CharacterRoster.All[0].Id;
-using var studio = new StudioGame(root, log, initial);
+var scene = Option("--scene") ?? "stand";
+StudioGame.ValidateScene(scene);
+using var studio = new StudioGame(root, log, initial, scene);
 if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
 string? pendingCamera = null;
@@ -61,11 +63,11 @@ StudioReply Handle(StudioRequest request)
             return Status("ok");
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
-            if (request.Scene is not (null or "stand")) { return new StudioReply(false, Error: "場面は今は stand だけです / only the stand scene exists yet"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy")) { return new StudioReply(false, Error: "scene は stand / bag / dummy です"); }
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
-            studio.Request(request.Id);
+            studio.Request(request.Id, request.Scene ?? "stand");
             if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
             return Status("表示を要求しました / show requested");
         default:
@@ -73,7 +75,7 @@ StudioReply Handle(StudioRequest request)
     }
 }
 
-StudioReply Status(string message) => new(true, message, studio.FighterId, "stand", cameraPreset);
+StudioReply Status(string message) => new(true, message, studio.FighterId, studio.Scene, cameraPreset);
 
 void ApplyCamera(string preset)
 {

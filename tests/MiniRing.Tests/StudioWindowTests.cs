@@ -9,6 +9,25 @@ namespace MiniRing.Tests;
 public sealed class StudioWindowTests
 {
     [TestMethod]
+    public void ScenesBuildAndSwitchWithoutChangingTheFighter()
+    {
+        var id = CharacterRoster.All[0].Id;
+        using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), id);
+        studio.Step(default, 1f / 240f);
+        Assert.IsNull(studio.SceneGame!.Bag);
+        studio.Request(id, "bag");
+        studio.Step(default, 1f / 240f);
+        Assert.IsNotNull(studio.SceneGame!.Bag);
+        Assert.AreEqual(MiniRing.Training.BagSession.Ring, studio.SceneGame.Layout);
+        studio.Request(id, "dummy");
+        studio.Step(default, 1f / 240f);
+        Assert.IsNull(studio.SceneGame!.Bag);
+        Assert.AreEqual(RingLayout.DrillBoxing, studio.SceneGame.Layout);
+        Assert.AreEqual(id, studio.FighterId);
+        Assert.ThrowsExactly<ArgumentException>(() => studio.Request(id, "unknown"));
+    }
+
+    [TestMethod]
     public void ForcePanelSeparatesJointAndGhostAndCanBeDisabled()
     {
         var red = CharacterRoster.All[0];

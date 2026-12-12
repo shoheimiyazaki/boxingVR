@@ -6,6 +6,7 @@ using Aigis.Render;
 using Aigis.Render.Voxels;
 using MiniRing.Characters;
 using MiniRing.Presentation;
+using MiniRing.Training;
 
 namespace MiniRing.Studio;
 
@@ -29,6 +30,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly object _gate = new();
     private string? _requestedId;
+    private string _scene;
     private bool _reloadRequested;
     private Loaded? _current;
     private ChangedPart _highlight;
@@ -43,8 +45,10 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private CtAxis _ctAxis;
     private int _ctIndex = CtSection.SliceCount / 2;
 
-    public StudioGame(string root, ActivityLog log, string? initialId)
+    public StudioGame(string root, ActivityLog log, string? initialId, string scene = "stand")
     {
+        ValidateScene(scene);
+        _scene = scene;
         _root = root;
         _log = log;
         _requestedId = initialId;
@@ -52,6 +56,12 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     }
 
     public string? FighterId { get { lock (_gate) { return _current?.Fighter.Id ?? _requestedId; } } }
+    public string Scene { get { lock (_gate) { return _scene; } } }
+    internal BoxingGame? SceneGame => Current?.Game;
+    public static void ValidateScene(string scene)
+    {
+        if (scene is not ("stand" or "bag" or "dummy")) { throw new ArgumentException("scene は stand / bag / dummy です", nameof(scene)); }
+    }
 
     /// <summary>今の体の頭の位置・腰の位置（物理の空間）。まだ無ければ null。</summary>
     public (Vector3 Origin, Vector3 Head)? Pose
@@ -68,11 +78,13 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     }
 
     /// <summary>表示するファイターを替える（<paramref name="id"/> が null なら今のまま読み直す）。どのスレッドからでも。</summary>
-    public void Request(string? id)
+    public void Request(string? id, string? scene = null)
     {
+        if (scene is not null) { ValidateScene(scene); }
         lock (_gate)
         {
             if (id is not null) { _requestedId = id; }
+            if (scene is not null) { _scene = scene; }
             _reloadRequested = true;
         }
     }
@@ -173,7 +185,12 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private Loaded Build(FighterCharacter fighter, string conditionName)
     {
         var opponent = CharacterRoster.All.First(c => c.Id != fighter.Id);
-        var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with { Ring = RingLayout.BalanceStage };
+        var scene = Scene;
+        var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
+        {
+            Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
+            Training = scene == "bag" ? TrainingScene.HeavyBag : null,
+        };
         var game = new BoxingGame(seed: 1, corners: corners);
         try
         {
