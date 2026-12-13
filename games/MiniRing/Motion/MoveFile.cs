@@ -23,11 +23,13 @@ public sealed record MoveFile
     public float[]? Gaps { get; init; }
     public Dictionary<string, MoveRange>? Tunable { get; init; }
 
-    public static MoveFile Load(string path)
+    public static MoveFile Load(string path) => Parse(File.ReadAllText(path), path);
+
+    public static MoveFile Parse(string text, string path)
     {
         try
         {
-            var move = JsonSerializer.Deserialize<MoveFile>(File.ReadAllText(path), Json)
+            var move = JsonSerializer.Deserialize<MoveFile>(text, Json)
                 ?? throw new InvalidDataException("empty document");
             move.Validate();
             return move;
@@ -174,3 +176,4 @@ public sealed record MoveFile
 }
 
 public sealed record MoveRange(float Min, float Max);
+

@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -74,6 +74,7 @@ public static class CharacterRoster
             try
             {
                 FighterPackage.CheckFiles(id, files.Select(f => f.RelativePath));
+                FighterPackage.ValidateMoves(files);
             }
             catch (InvalidDataException ex)
             {
@@ -645,3 +646,4 @@ public static class CharacterRoster
         public CharacterProfile? Profile { get; init; }
     }
 }
+

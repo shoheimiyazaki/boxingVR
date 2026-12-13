@@ -1,7 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using MiniRing.Characters;
+using MiniRing.Motion;
 
 namespace MiniRing.FighterKit;
 
@@ -52,6 +53,24 @@ internal static class CheckCommand
         Step(report, steps, "schema", manifestText is null ? "skip" : schemaErrors.Count == 0 ? "ok" : "fail",
             manifestText is null ? "目録の文字が無い（skip）" : $"誤り {schemaErrors.Count}", new JsonObject { ["errors"] = schemaErrors.Count });
 
+        // Validate moves independently so invalid content has its own check result.
+        var moveDirectory = manifestFile is null ? null : Path.Combine(Path.GetDirectoryName(manifestFile)!, "moves");
+        try
+        {
+            var files = moveDirectory is not null && Directory.Exists(moveDirectory)
+                ? Directory.GetFiles(moveDirectory, "*.move.json").Order(StringComparer.Ordinal).ToArray() : [];
+            foreach (var file in files)
+            {
+                _ = MoveFile.Load(file);
+            }
+            Step(report, steps, "moves", "ok", $"技 {files.Length}", new JsonObject { ["count"] = files.Length });
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            report.Error("moves", e.Message, e.Message);
+            Step(report, steps, "moves", "fail", e.Message, null);
+            return Finish(report, steps, null, args);
+        }
         // 2. 読み込み（最終の判定）
         KitFighter fighter;
         try
@@ -319,3 +338,4 @@ internal static class CheckCommand
         return sb.ToString();
     }
 }
+

@@ -1,10 +1,11 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using MiniRing.Characters;
+using MiniRing.Motion;
 using MiniRing.Diagnostics;
 using MiniRing.Training;
 using MiniRing.Studio;
@@ -78,6 +79,43 @@ internal static class FighterMcpTools
         finally { Gate.Release(); }
     }
 
+    [McpServerTool(Name = "fighter_moves"), Description("List a fighter's move files.")]
+    public static CallToolResult Moves(string id, string? root = null) => Data("moves", () =>
+    {
+        var directory = MoveDirectory(id, root);
+        var names = directory is null || !Directory.Exists(directory) ? [] : Directory.GetFiles(directory, "*.move.json").Select(Path.GetFileName).Order(StringComparer.Ordinal).ToArray();
+        return new JsonObject { ["files"] = new JsonArray(names.Select(n => (JsonNode?)JsonValue.Create(n)).ToArray()) };
+    });
+
+    [McpServerTool(Name = "fighter_move_validate"), Description("Validate a fighter's move file.")]
+    public static CallToolResult MoveValidate(string id, string file, string? root = null) => Data("move_validate", () =>
+    {
+        var directory = MoveDirectory(id, root) ?? throw new InvalidDataException("No move directory.");
+        if (Path.GetFileName(file) != file || !file.EndsWith(".move.json", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException("file: expected a move filename.");
+        }
+        var move = MoveFile.Load(Path.Combine(directory, file));
+        return new JsonObject { ["id"] = move.Id, ["kind"] = move.Kind, ["file"] = file };
+    });
+
+    private static string? MoveDirectory(string id, string? root)
+    {
+        if (!FighterPackage.IsValidId(id))
+        {
+            throw new InvalidDataException("id: invalid fighter id");
+        }
+        var folder = Root(root);
+        if (Kit.UserIds(folder).Contains(id))
+        {
+            return Path.Combine(FighterPackage.DirectoryOf(folder, id), "moves");
+        }
+        if (CharacterRoster.Find(id) is not null)
+        {
+            return null;
+        }
+        throw new InvalidDataException($"Unknown fighter: {id}");
+    }
     [McpServerTool(Name = "fighter_list"), Description("名簿を一覧 / List fighters.")]
     public static Task<CallToolResult> List(string? root = null) => Command("list", null, [("root", root)]);
     [McpServerTool(Name = "kit_version"), Description("版を表示 / Show versions.")]
@@ -324,3 +362,4 @@ internal sealed class McpExecution(CancellationToken token, IProgress<ProgressNo
         }
     }
 }
+

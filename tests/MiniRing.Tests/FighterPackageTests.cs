@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json.Nodes;
 using MiniRing.Bots;
 using MiniRing.Characters;
@@ -163,7 +163,7 @@ public sealed class FighterPackageTests
             File.WriteAllBytes(Path.Combine(package, "card", "face.png"), [1, 2, 3]);
             Assert.AreEqual(plain.PackageHash, CharacterRoster.LoadFile(package).PackageHash, "card/ is outside the hash");
 
-            foreach (var (folder, file, stage) in new[] { ("moves", "jab.move.json", "P1"), ("mind", "mind.json", "P2"), ("body", "body.json", "P3"), ("mind", "plan.luau", "P4") })
+            foreach (var (folder, file, stage) in new[] { ("mind", "mind.json", "P2"), ("body", "body.json", "P3"), ("mind", "plan.luau", "P4") })
             {
                 Directory.CreateDirectory(Path.Combine(package, folder));
                 var path = Path.Combine(package, folder, file);
@@ -261,3 +261,4 @@ public sealed class FighterPackageTests
         }
     }
 }
+

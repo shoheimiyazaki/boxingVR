@@ -1,6 +1,7 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using MiniRing.Bots;
+using MiniRing.Motion;
 using MiniRing.Weapons;
 
 namespace MiniRing.Characters;
@@ -159,6 +160,10 @@ public static class FighterPackage
         foreach (var path in paths.Where(p => p != ManifestName && !InCard(p)).Order(StringComparer.Ordinal))
         {
             var top = path.Split('/')[0];
+            if (top == "moves" && path.Count(c => c == '/') == 1 && path.EndsWith(".move.json", StringComparison.Ordinal))
+            {
+                continue;
+            }
             if (top == "mind" && path.EndsWith(ScriptExtension, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidDataException(ScriptsNotSupported($"パッケージ '{id}' の {path}"));
@@ -192,6 +197,19 @@ public static class FighterPackage
         return HashPrefix + Convert.ToHexString(hash.GetHashAndReset()).ToLowerInvariant();
     }
 
+    /// <summary>Validate every move from the same bytes used to compute the package hash.</summary>
+    public static void ValidateMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files)
+    {
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (path, bytes) in files.Where(f => Normalize(f.RelativePath).StartsWith("moves/", StringComparison.Ordinal)).OrderBy(f => f.RelativePath, StringComparer.Ordinal))
+        {
+            var move = MoveFile.Parse(DecodeText(bytes), path);
+            if (!ids.Add(move.Id))
+            {
+                throw new InvalidDataException($"{path}: duplicate move id {move.Id}");
+            }
+        }
+    }
     /// <summary>目録だけのパッケージ（1 つのファイルのキャラ: 新人・キャラメイクの保存）のハッシュ。</summary>
     public static string HashOfManifest(string json)
     {
@@ -214,6 +232,7 @@ public static class FighterPackage
             .ToList();
         CheckFiles(id, files.Select(f => f.Path));
         var content = files.Where(f => !InCard(Normalize(f.Path))).Select(f => (f.Path, File.ReadAllBytes(f.Full))).ToList();
+        ValidateMoves(content);
         var manifest = content.Single(f => Normalize(f.Path) == ManifestName).Item2;
         return (DecodeText(manifest), Hash(content));
     }
@@ -306,3 +325,4 @@ public static class FighterPackage
         return [.. result];
     }
 }
+
