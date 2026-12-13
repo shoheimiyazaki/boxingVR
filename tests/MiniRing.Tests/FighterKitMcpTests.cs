@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json.Nodes;
 
@@ -65,7 +65,18 @@ public sealed class FighterKitMcpTests
             Assert.IsTrue(JsonNode.DeepEquals(cli, mcp), "CLI and MCP must return the same envelope.");
             var created = await Tool(4, "fighter_new", new JsonObject { ["id"] = "mcp-test", ["from"] = "akira" });
             Assert.IsTrue((bool)created["ok"]!, created.ToJsonString());
-            var read = await Tool(5, "fighter_read", new JsonObject { ["id"] = "mcp-test" });
+            var moveFolder = Path.Combine(root, "mcp-test", "moves");
+            Directory.CreateDirectory(moveFolder);
+            var movePath = Path.Combine(moveFolder, "jab.move.json");
+            new MiniRing.Motion.MoveFile { Id = "jab", Kind = "punch", Punch = MiniRing.Bots.PunchBook.Default.Jab }.Save(movePath);
+            var moves = await Tool(30, "fighter_moves", new JsonObject { ["id"] = "mcp-test" });
+            Assert.AreEqual("jab.move.json", (string?)moves["result"]!["files"]![0]);
+            var validMove = await Tool(31, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "jab.move.json" });
+            Assert.IsTrue((bool)validMove["ok"]!);
+            File.WriteAllText(movePath, "{}");
+            var invalidMove = await Tool(32, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "jab.move.json" });
+            Assert.IsFalse((bool)invalidMove["ok"]!);
+            File.Delete(movePath);            var read = await Tool(5, "fighter_read", new JsonObject { ["id"] = "mcp-test" });
             Assert.AreEqual("mcp-test", (string?)read["result"]!["manifest"]!["id"]);
             Assert.IsNotNull(read["result"]!["resolvedStyle"]);
             var manifest = Path.Combine(root, "mcp-test", "fighter.json");
@@ -92,4 +103,3 @@ public sealed class FighterKitMcpTests
         }
     }
 }
-

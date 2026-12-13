@@ -1,8 +1,8 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using MiniRing.Characters;
-using MiniRing.Motion;
+
 
 namespace MiniRing.FighterKit;
 
@@ -59,10 +59,7 @@ internal static class CheckCommand
         {
             var files = moveDirectory is not null && Directory.Exists(moveDirectory)
                 ? Directory.GetFiles(moveDirectory, "*.move.json").Order(StringComparer.Ordinal).ToArray() : [];
-            foreach (var file in files)
-            {
-                _ = MoveFile.Load(file);
-            }
+            FighterPackage.ValidateMoves(files.Select(file => ("moves/" + Path.GetFileName(file), File.ReadAllBytes(file))));
             Step(report, steps, "moves", "ok", $"技 {files.Length}", new JsonObject { ["count"] = files.Length });
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
@@ -338,4 +335,3 @@ internal static class CheckCommand
         return sb.ToString();
     }
 }
-

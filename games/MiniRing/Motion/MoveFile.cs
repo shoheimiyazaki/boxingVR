@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using MiniRing.Bots;
 using MiniRing.Characters;
@@ -29,12 +29,14 @@ public sealed record MoveFile
     {
         try
         {
+            using var document = JsonDocument.Parse(text);
+            CheckShape(document.RootElement);
             var move = JsonSerializer.Deserialize<MoveFile>(text, Json)
                 ?? throw new InvalidDataException("empty document");
             move.Validate();
             return move;
         }
-        catch (Exception e) when (e is JsonException or InvalidDataException or ArgumentException)
+        catch (Exception e) when (e is JsonException or InvalidDataException or ArgumentException or InvalidOperationException)
         {
             throw new InvalidDataException($"{path}: {e.Message}", e);
         }
@@ -122,6 +124,76 @@ public sealed record MoveFile
         }
     }
 
+    private static void CheckShape(JsonElement root)
+    {
+        CheckDuplicates(root, "$");
+        Require(root, "id", "kind");
+        if (root.TryGetProperty("tunable", out var tunable) && tunable.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var entry in tunable.EnumerateObject())
+            {
+                Require(entry.Value, "min", "max");
+            }
+        }        if (root.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "punch")
+        {
+            Require(root, "punch");
+            Require(root.GetProperty("punch"), "lead", "lateral", "low", "overshoot", "duration", "toBody", "headShiftX", "headShiftY", "headShiftZ", "stepIn", "extend", "sweep");
+        }
+        if (root.TryGetProperty("kind", out kind) && kind.ValueKind == JsonValueKind.String && kind.GetString() == "flow")
+        {
+            Require(root, "cuts", "gaps");
+            foreach (var cut in root.GetProperty("cuts").EnumerateArray())
+            {
+                Require(cut, "hand", "torso", "hip", "legs", "strikes");
+                foreach (var key in cut.GetProperty("hand").EnumerateArray())
+                {
+                    Require(key, "time", "fist", "axis", "side");
+                    foreach (var vector in new[] { "fist", "axis", "side" })
+                    {
+                        Require(key.GetProperty(vector), "x", "y", "z");
+                    }
+                }
+                foreach (var key in cut.GetProperty("torso").EnumerateArray()) { Require(key, "time", "lean", "twist"); }
+                foreach (var key in cut.GetProperty("hip").EnumerateArray()) { Require(key, "time", "hip"); }
+                foreach (var key in cut.GetProperty("legs").EnumerateArray()) { Require(key, "time", "drop", "shift"); }
+            }
+        }
+    }
+
+    private static void Require(JsonElement element, params string[] names)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException($"{string.Join('/', names)}: expected object");
+        }
+        foreach (var name in names)
+        {
+            if (!element.TryGetProperty(name, out _))
+            {
+                throw new InvalidDataException($"{name}: missing field");
+            }
+        }
+    }
+
+    private static void CheckDuplicates(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var property in element.EnumerateObject())
+            {
+                if (!names.Add(property.Name))
+                {
+                    throw new InvalidDataException($"{path}.{property.Name}: duplicate field");
+                }
+                CheckDuplicates(property.Value, path + "." + property.Name);
+            }
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var child in element.EnumerateArray()) { CheckDuplicates(child, path); }
+        }
+    }
     private static void CheckRange(string field, float value, float min, float max)
     {
         if (!float.IsFinite(value) || value < min || value > max)
@@ -176,4 +248,3 @@ public sealed record MoveFile
 }
 
 public sealed record MoveRange(float Min, float Max);
-
