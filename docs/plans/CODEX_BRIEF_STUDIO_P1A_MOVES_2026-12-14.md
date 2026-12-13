@@ -26,4 +26,4 @@
 
 ## 触ってよい所
 
-`games/MiniRing/Motion/**`（読み書きの追加のみ。既存の鍵の値・式は変えない）・`games/MiniRing/Fighters/**`（パッケージ）・`games/MiniRing.FighterKit/**`・Arena の小さな書き出しコマンド・テスト・文書。`Technique`・`PunchBook`・`TechniqueExecution`・`BoxerBot` の判断は触らない（並行の `claude/boxer-training` が変えている）。
+`games/MiniRing/Motion/**`（読み書きの追加のみ。既存の鍵の値・式は変えない）・`games/MiniRing/Characters/**`（パッケージ。`FighterPackage.cs` が今 `moves/` を予約領域として拒否しているので、許して読むように変える）・`games/MiniRing.FighterKit/**`・Arena の小さな書き出しコマンド・テスト・文書。`Technique`・`PunchBook`・`TechniqueExecution`・`BoxerBot` の判断は触らない（並行の `claude/boxer-training` が変えている）。
