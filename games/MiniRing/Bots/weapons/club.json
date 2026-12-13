@@ -4,7 +4,7 @@
     "Enabled": true,
     "BlockShare": 0.6,
     "Horizon": 0.4196,
-    "Margin": 0.7,
+    "Margin": 0.45,
     "ThreatSpeed": 1.5,
     "HoldTime": 0.5035,
     "Counter": true,
