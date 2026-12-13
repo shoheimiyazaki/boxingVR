@@ -411,6 +411,13 @@ public sealed partial class Fighter
         foreach (var arm in _arms)
         {
             var hand = command.For(arm.Hand);
+            if (!arm.Severed && !_world.HasConstraint(arm.ShoulderServo))
+            {
+                // 肩の筋が体から外れた（腕がつながっていた胴が割れて関節が付け替わった）のに腕が駆動したままだった: 駆動しなくなった腕として扱う
+                // （無い関節へ目標を書いて落ちていた、VFC の長い試合。2026-12-13）。
+                DisableArm(arm, arm.UpperArm, handGone: false);
+            }
+
             if (arm.Severed)
             {
                 // 折れた・切れた腕: 折れ目より体に近い側（残った肩・肘の筋肉）は、入力の拳の目標から決まる本来の形へ動く。その先は肉のバネで
