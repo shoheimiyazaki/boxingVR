@@ -30,12 +30,124 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
         new("attacker", s => new BoxerBot(attacker, s), s => new BoxerBot(Still, s), CpuStyleJson: attacker.ToJson(), Referee: false);
 
     /// <summary>技ごとの集計。<paramref name="MaxHit"/> はいちばん大きい 1 発のエネルギー [J]（外れ値を除いた 1 撃の平均 <see cref="TrimmedPerHit"/> に使う）。</summary>
-    internal readonly record struct Tally(int Started, int Hits, float Energy, int Falls, float MaxHit = 0f)
+    internal readonly record struct Tally(int Started, int Hits, float Energy, int Falls, float MaxHit = 0f, int Cells = 0, int SelfCells = 0)
     {
-        public static Tally operator +(Tally a, Tally b) => new(a.Started + b.Started, a.Hits + b.Hits, a.Energy + b.Energy, a.Falls + b.Falls, MathF.Max(a.MaxHit, b.MaxHit));
+        public static Tally operator +(Tally a, Tally b) => new(a.Started + b.Started, a.Hits + b.Hits, a.Energy + b.Energy, a.Falls + b.Falls, MathF.Max(a.MaxHit, b.MaxHit), a.Cells + b.Cells, a.SelfCells + b.SelfCells);
 
         /// <summary>いちばん大きい 1 発を除いた、1 撃あたりのエネルギー [J]（まれに出る飛び抜けた 1 発で練習の採否が決まらないように）。</summary>
         public float TrimmedPerHit => Hits > 1 ? (Energy - MaxHit) / (Hits - 1) : 0f;
+    }
+
+    /// <summary>
+    /// 名簿の武器のキャラ <paramref name="attackerId"/> が、気を失って倒れた <paramref name="victimId"/> を攻める（武器の倒れた相手への攻め、2026-12-13）。
+    /// 技 <c>cut</c>・<c>thrust</c> は今までの斬り下ろし・突き下ろし、<c>kesa</c>・<c>sweep</c>・<c>juji</c>・<c>sweep-cut</c> は <see cref="GroundTuning.Variety"/> でその技だけ選ばせる。
+    /// 数えるのは、打ち始め・当たり・渡したエネルギー・攻め手が倒れた回数、攻め手の自傷（自分の武器が自分の体を削った量）。
+    /// </summary>
+    public void RunWeapon(string attackerId, string victimId, IReadOnlyList<string> moves)
+    {
+        var attacker = MiniRing.Characters.CharacterRoster.Get(attackerId);
+        var victim = MiniRing.Characters.CharacterRoster.Get(victimId);
+        log($"## 武器で倒れた相手への攻め（{attackerId}（{attacker.Weapon}）→ {victimId}、{bouts} 本 × {seconds:0} 秒、受け手は気を失って倒れたまま、レフェリーなし、PhysicsVersion {Fighter.PhysicsVersion}）");
+        log("");
+        log("| 選ばせた技 | 技 | 打ち始め | 当たり | J/当たり | 削れたセル/打ち | 自傷セル/打ち | 攻め手が倒れた |");
+        log("|---|---|---|---|---|---|---|---|");
+        foreach (var move in moves)
+        {
+            var totals = new SortedDictionary<string, Tally>(StringComparer.Ordinal);
+            var falls = 0;
+            for (var b = 0; b < bouts; b++)
+            {
+                var corners = ForceMove(MiniRing.Characters.CharacterBout.For(victim, attacker, seed + b, referee: false), attacker, move);
+                falls += Bout(corners, seed + b, totals);
+            }
+
+            foreach (var (name, t) in totals)
+            {
+                log($"| {move} | {name} | {t.Started} | {t.Hits} | {(t.Hits > 0 ? t.Energy / t.Hits : 0f):0.00} | {(t.Started > 0 ? t.Cells / (float)t.Started : 0f):0.0} | {(t.Started > 0 ? t.SelfCells / (float)t.Started : 0f):0.0} | {falls} |");
+            }
+        }
+
+        log("");
+    }
+
+    /// <summary>武器のキャラの倒れた相手への攻めを、技 <paramref name="move"/> だけにする（cut・thrust は斬り下ろし・突き下ろし、ほかは <see cref="GroundTuning.Variety"/> の名前）。</summary>
+    internal static BoxingCorners ForceMove(BoxingCorners corners, MiniRing.Characters.FighterCharacter attacker, string move)
+    {
+        var weaponStyle = corners.CpuWeaponStyle ?? (WeaponCatalog.HasBot(attacker.Weapon) ? WeaponCatalog.Textbook(attacker.Weapon!.Value) : new WeaponStyle());
+        var ground = weaponStyle.Ground ?? GroundTuning.Default;
+        ground = ApplySet(ground);
+        ground = GroundTuning.VarietyNames.Contains(move)
+            ? ground with { Variety = new Dictionary<string, float> { [move] = 1f }, VarietyShare = 1f }
+            : ground with { Variety = null, VarietyShare = 0f };
+        var style = BotCatalog.Boxer with { GroundDrive = 1f, GroundCut = move == "thrust" ? 0f : 1f };
+        return corners with { CpuWeaponStyle = weaponStyle with { Ground = ground }, CpuStyleJson = style.ToJson() };
+    }
+
+    /// <summary>環境変数 GROUND_SET（"kesa.WindSide=-0.2,sweep.Lean=0.3,cut.Dip=0.1" など）で経路の寸法を上書きする（調整のため。試合は変えない）。</summary>
+    private static GroundTuning ApplySet(GroundTuning g)
+    {
+        if (Environment.GetEnvironmentVariable("GROUND_SET") is not { Length: > 0 } text)
+        {
+            return g;
+        }
+
+        foreach (var item in text.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = item.Split('=');
+            var path = kv[0].Split('.');
+            var v = float.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture);
+            GroundMove Edit(GroundMove m) => path[1] switch
+            {
+                "WindSide" => m with { WindSide = v },
+                "ThroughSide" => m with { ThroughSide = v },
+                "WindAzimuth" => m with { WindAzimuth = v },
+                "StrikeAzimuth" => m with { StrikeAzimuth = v },
+                "Lean" => m with { Lean = v },
+                "Dip" => m with { Dip = v },
+                "Rise" => m with { Rise = v },
+                "Pull" => m with { Pull = v },
+                "WindElevation" => m with { WindElevation = v },
+                "StrikeElevation" => m with { StrikeElevation = v },
+                "Overshoot" => m with { Overshoot = v },
+                "EdgeTravel" => m with { EdgeTravel = v },
+                "Duration" => m with { Duration = v },
+                "Stand" => m with { Stand = v },
+                "Reach" => m with { Reach = v },
+                "MaxSink" => m with { MaxSink = v },
+                _ => throw new ArgumentException($"GROUND_SET: 知らない欄 {path[1]}"),
+            };
+            g = path[0] switch
+            {
+                "kesa" => g with { Kesa = Edit(g.Kesa) },
+                "gyaku" => g with { GyakuKesa = Edit(g.GyakuKesa) },
+                "sweep" => g with { Sweep = Edit(g.Sweep) },
+                "cut" => g with { Cut = Edit(g.Cut) },
+                "thrust" => g with { Thrust = Edit(g.Thrust) },
+                _ => throw new ArgumentException($"GROUND_SET: 知らない技 {path[0]}"),
+            };
+        }
+
+        return g;
+    }
+
+    /// <summary>武器のキャラが倒れた相手を攻める動画（0.5 倍速）。</summary>
+    public static void VideoWeapon(string attackerId, string victimId, string move, int seed, float seconds, string output, TextWriter console)
+    {
+        var attacker = MiniRing.Characters.CharacterRoster.Get(attackerId);
+        var victim = MiniRing.Characters.CharacterRoster.Get(victimId);
+        var red = MiniRing.Characters.CharacterBout.ContenderOf(victim, attackerId);
+        var blue = MiniRing.Characters.CharacterBout.ContenderOf(attacker, victimId);
+        BoxingGame? game = null;
+        new VideoMaker(1280, 720, 30, speed: 0.5f).Make(red, blue, seed, seconds, output, console,
+            afterStep: time =>
+            {
+                if (time > 2.518f && game is not null)
+                {
+                    game.Player.Concussion = Out;
+                }
+            },
+            redWear: victim.Wear, blueWear: attacker.Wear, setup: g => game = g, redWeapon: victim.Weapon, blueWeapon: attacker.Weapon,
+            redCharacter: victim, blueCharacter: attacker, referee: false, editCorners: c => ForceMove(c, attacker, move));
     }
 
     public void Run(string styleName, IReadOnlyList<string> moves)
@@ -63,13 +175,17 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
     }
 
     /// <summary>1 本: 技ごとの集計（打ち始め・当たり・エネルギー・その技の間かその後 1.68 秒以内に攻め手が倒れた回数）を <paramref name="totals"/> へ足し、攻め手が倒れた回数を返す。</summary>
-    private int Bout(BotStyle attacker, int boutSeed, SortedDictionary<string, Tally> totals)
+    private int Bout(BotStyle attacker, int boutSeed, SortedDictionary<string, Tally> totals) => Bout(Corners(attacker), boutSeed, totals);
+
+    private int Bout(BoxingCorners corners, int boutSeed, SortedDictionary<string, Tally> totals)
     {
-        using var game = new BoxingGame(seed: boutSeed, corners: Corners(attacker));
+        using var game = new BoxingGame(seed: boutSeed, corners: corners);
         var victim = game.Player;
         var falls = 0;
         var wasStanding = true;
         var wasStriking = false;
+        var victimCells = Filled(victim);
+        var selfCells = Filled(game.Cpu);
         var last = "-";
         var since = float.PositiveInfinity;
         for (var t = 0f; t < seconds && !game.RoundOver; t += StepDt)
@@ -99,6 +215,16 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
             }
 
             wasStriking = striking;
+            // 武器の刃・棒の当たりは拳の打撃（HitEvent）にならないので、材料の欠け（受け手の体のセルの減り）でも数える。攻め手自身の減りは自傷。
+            var nowVictim = Filled(victim);
+            var nowSelf = Filled(game.Cpu);
+            if (since <= 0.3f)
+            {
+                totals[last] = totals.GetValueOrDefault(last) + new Tally(0, 0, 0f, 0, 0f, Math.Max(0, victimCells - nowVictim), Math.Max(0, selfCells - nowSelf));
+            }
+
+            victimCells = nowVictim;
+            selfCells = nowSelf;
             foreach (var hit in game.RecentHits)
             {
                 if (hit.Attacker == game.Cpu && hit.Victim == victim && striking)
@@ -156,6 +282,8 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
         "heel" => g with { HeelStomp = m },
         _ => g with { PunchDown = m },
     };
+
+    private static int Filled(Fighter f) => f.Voxels is { } v ? v.Parts.Sum(p => p.Body.Grid.FilledCount) : 0;
 
     internal static bool Trace { get; set; } = Environment.GetEnvironmentVariable("GROUND_TRACE") == "1";
 

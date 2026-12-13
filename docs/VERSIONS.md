@@ -158,6 +158,7 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
+- **97**（2026-12-13、枝 `claude/angry-babbage-517e47`、ラボの武器の技の取り込み W7）: 武器で倒れた相手を攻める技を、斬り下ろし・突き下ろしに足して袈裟・低い薙ぎ・十字（袈裟 → 逆袈裟）・薙ぎ → 打ち下ろしへ。経路は `GroundMove` に横ずれ（`WindSide`・`ThroughSide`）・刃の方位・進む向きへの刃の向き（`EdgeTravel`）・つなぎ（`Then`、`GroundTuning.ChainAt`）を足しただけで、種類での分岐は無い（重みの表 `GroundTuning.Variety` を武器の教科書 `Ground.Variety` に持つ）。groundlab `--char` で、薙ぎは斬り下ろしより削れたセルが多く自傷が少ない。docs/BOT_PDCA.md「ラボの武器の技 W7」。
 - **96**（2026-12-13、⚠ 92・94・95 が別枝で並行したので統合で 96、枝 `claude/upbeat-perlman-be07e7`（作業は claude/vibrant-bhabha-c874f8）、武器の守りの統合）: ThreatSpeed 1.5（92）・構え Stance（94、katana・longsword・swordshield）・Margin 0.7（95、7 本）を 1 本にした。`SwordDefense.Follow`（既定 0）も入る。採否は weaponexcitement 701〜704 の 4 構成（docs/WEAPON_DEFENSE.md）。
 - **94**（2026-12-12、⚠ 並行の案 A・C の枝と番号がぶつかる。統合で確定する、枝 `claude/upbeat-perlman-be07e7`、武器の守り案 B「構え」）: 武器の教科書（katana・longsword・swordshield）に `Stance`（`GuardStance`: 剣先を 0.4 rad 下げ・腰を 0.08 腕の長さ沈める。相手が 1.2 m 以内で全開、2.4 m で基の構え、間は smoothstep）。構えの目標だけを変える（体の強さ・倍率は変えない）。guardlab cycle4: 3 種（1・101・301）の合計で基準より打たれる本数・失うものが減った。`docs/WEAPON_DEFENSE.md` §14。
 - **95**（2026-12-12、⚠ 並行: 案 A・B も LogicVersion を上げる。統合で番号を確定する、枝 `claude/friendly-euler-4a6747`、武器の守り・間合いを切る退き）: 武器の教科書 7 本の守りの `Margin` を 0.45 → 0.7（足と頭で外すとき、相手の振りの届く範囲の球の外へ余裕を持って出る深さを測る）。guardlab（種 1・101・301）で確かめの組の打たれた本数 28・30・30 → 16・15・18/64。新しい調整値 `Follow`（既定 0）は効かず。docs/WEAPON_DEFENSE.md §14。

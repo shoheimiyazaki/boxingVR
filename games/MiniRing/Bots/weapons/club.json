@@ -39,5 +39,9 @@
   "ClubRest": 1.007,
   "ClubStandOff": 1.352,
   "ClubExact": false,
-  "ClubSwingWeights": null
+  "ClubSwingWeights": null,
+  "Ground": {
+    "Variety": { "kesa": 0.5, "sweep": 1, "sweep-cut": 0.5 },
+    "VarietyShare": 0.5
+  }
 }
