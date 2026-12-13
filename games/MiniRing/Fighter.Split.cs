@@ -68,6 +68,22 @@ public sealed partial class Fighter
             }
         }
 
+        foreach (var leg in AllLegs())
+        {
+            // つま先は関節の面のセルの組を持たない（JointHeld は見られない）ので、物質がすっかり無くなったとき（セルが 0 個: 質量は下限の 1e-4 kg）を
+            // 「そこから先は体の一部でない」とする。質量の無い剛体を蝶番とサーボで足につないだままにすると、慣性がほぼ 0 の物へ力が掛かって発散した
+            // （袈裟の振りが自分の足をそぎ切った試合、2026-12-13）。外した後は倒れた足先の破片と同じ扱い（体と別の物）。
+            if (_detached.Contains(leg.Toe) || _detached.Contains(leg.Heel) || voxels.PartOf(leg.Toe)?.Body.Grid.FilledCount != 0)
+            {
+                continue;
+            }
+
+            RemoveConstraints([leg.ToeHinge, leg.ToeServo]);
+            _detached.Add(leg.Toe);
+            SeparateCollisions(leg.Heel, null);
+            changed = true;
+        }
+
         if (changed)
         {
             AfterDetaching();
