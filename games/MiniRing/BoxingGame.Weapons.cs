@@ -598,6 +598,43 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
+    /// 片手で握ったこん棒に、持たない手（<see cref="SupportHand"/>）を添えて両手持ちにする（<paramref name="twoHanded"/> = true）／添えた手を放して片手に戻す
+    /// （試合の途中の持ち替え、2026-12-13、ラボの片手 ↔ 両手のこん棒 W6）。持つ手は握りの端のまま、添える手はその少し上（頭の側、<c>HandSpacing</c>）を握りに行き、
+    /// 拳が <see cref="FighterTuning.SupportGripReach"/> まで近づいたら玉継手でつながる（<see cref="Fighter.Support"/>）。放すと持つ手の手首のバネは片手の割合に戻る。
+    /// すでにその持ち方なら何もしない。持ち替えを<b>いつ</b>するかはこの口を呼ぶ側（ボット・台本）が決める（今のボットは呼ばない: 判断は未決）。
+    /// </summary>
+    public void Regrip(Fighter fighter, bool twoHanded)
+    {
+        ArgumentNullException.ThrowIfNull(fighter);
+        if (!_wielders.Any(p => p.Value == fighter && p.Key.Kind == WeaponKind.WoodenClub && _wieldHand[p.Key] == WeaponHand))
+        {
+            throw new InvalidOperationException("片手で握ったこん棒がありません。");
+        }
+
+        var supporting = fighter.BladeSupportGripOf(WeaponHand) is not null; // 握りに向かっている間も「添えている」
+        if (twoHanded == supporting)
+        {
+            return;
+        }
+
+        if (twoHanded)
+        {
+            if (fighter.ArmSevered(SupportHand) || fighter.Wields(SupportHand) || !BareHandFree(fighter, SupportHand))
+            {
+                throw new InvalidOperationException("添える手が切り落とされているか、もう何かを握っているか、グローブ以外をはめています。");
+            }
+
+            TakeOffBareFist(fighter, SupportHand); // 添える手は素手の拳（グローブ）を外して握りに行く（Arm の両手持ちと同じ）
+            fighter.Support(SupportHand, WeaponHand, Weapon.TwoHandGripsOf(WeaponKind.WoodenClub).Top);
+            SyncGripHands(fighter);
+        }
+        else
+        {
+            fighter.LetGoSupport(SupportHand);
+        }
+    }
+
+    /// <summary>
     /// <paramref name="fighter"/> の右手のグローブを外し、<paramref name="kind"/> の武器を握らせる（<see cref="Fighter.Wield"/>）。
     /// <paramref name="twoHanded"/> なら左手のグローブも外し、右手の下（握りの端の側）に添えさせる（<see cref="Fighter.Support"/>。
     /// 左手は握りに届いたときに握る）。握った本人の体とは、ボクセルでも当たらない。
