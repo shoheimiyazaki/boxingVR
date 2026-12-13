@@ -414,6 +414,12 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>テスト用: 全部の技（<see cref="Pool"/>）のうち、間合いが今の距離 <paramref name="distance"/> にいちばん近い技（<see cref="NearestByRange"/>）。</summary>
     internal MotionTechnique NearestAt(float distance) => NearestByRange(Pool, distance);
 
+    /// <summary>受けている間に見た滑りの割合（<see cref="WeaponDefense.SlideShare"/>）の最大。</summary>
+    public float MaxSlide { get; private set; }
+
+    /// <summary>受けを解く前に返しへ移った回数（<see cref="SwordDefense.CounterOverlap"/>）。</summary>
+    public int Overlaps { get; private set; }
+
     /// <summary>テスト用: 全部の技のうち、物打ちが今の距離 <paramref name="distance"/> へいちばん早く届く技（<see cref="EarliestReaching"/>。腕の長さは 1 歩読んでから）。</summary>
     internal MotionTechnique EarliestAt(float distance) => EarliestReaching(Pool, distance);
 
@@ -1132,12 +1138,18 @@ public sealed class SwordsmanBot : IFighterControl
             }
 
             // 受けの接触が相手の刃を流している間は、受けを解く前に返しへ移る（SwordDefense.CounterOverlap）。
+            if (_counter && _block is not null)
+            {
+                MaxSlide = MathF.Max(MaxSlide, WeaponDefense.SlideShare(sense, _defense));
+            }
+
             if (_counter && _block is not null && _defense.CounterOverlap > 0f && WeaponDefense.SlideShare(sense, _defense) is var slide and > 0f &&
                 WeaponDefense.CounterOpening(sense, _defense, _defense.CounterOverlap * slide))
             {
                 _defendUntil = _time;
                 _block = null;
                 _evade = _head = Vector3.Zero;
+                Overlaps++;
                 return null;
             }
 

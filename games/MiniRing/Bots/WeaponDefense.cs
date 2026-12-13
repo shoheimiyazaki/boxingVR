@@ -275,27 +275,44 @@ public static class WeaponDefense
     public static bool CounterOpening(in FighterSense sense, SwordDefense defense) => CounterOpening(sense, defense, 0f);
 
     /// <summary>
-    /// 受けの接触の滑り（<see cref="SwordDefense.CounterOverlap"/>）: 相手の剣先が自分の刃の上にあるとき（刃の線との離れが <see cref="SwordDefense.InterceptGap"/> 以内）、
-    /// 剣先の動き（相手の胴の動きは差し引く）のうち自分の刃に沿う成分の速さ s [腕の長さ/s] から s / (s + LoadSpeed)（0..1）。刃に触れていなければ 0。
+    /// 受けの接触の滑り（<see cref="SwordDefense.CounterOverlap"/>）: 相手の刃の線（握りから先）のうち自分の刃にいちばん近い所が、自分の刃から
+    /// <see cref="SwordDefense.InterceptGap"/> 以内にあるとき（触れている）、その所の動き（相手の胴の動きも含む線の速度）のうち自分の刃に沿う成分の速さ s [腕の長さ/s] から
+    /// s / (s + LoadSpeed)（0..1）。刃に触れていなければ 0。
     /// </summary>
     public static float SlideShare(in FighterSense sense, SwordDefense defense)
     {
         ArgumentNullException.ThrowIfNull(defense);
         var self = sense.SelfWeapon;
-        var blade = sense.OpponentBlade;
-        if (!self.Held || !blade.Present || self.Blade == default || sense.ArmReach <= 0f)
+        if (!self.Held || !sense.OpponentBlade.Present || self.Blade == default || sense.ArmReach <= 0f)
         {
             return 0f;
         }
 
         var axis = Vector3.Normalize(self.Blade);
         var tipSelf = self.Grip + (axis * self.Reach);
-        if (Vector3.Distance(blade.Tip, ClosestOnSegment(blade.Tip, self.Grip, tipSelf)) > defense.InterceptGap * sense.ArmReach)
+        var best = float.MaxValue;
+        var bestAlong = 0f;
+        foreach (var line in Lines(sense, watchFists: false))
+        {
+            for (var i = 0; i < LineSamples * 2; i++)
+            {
+                var along = i / (float)((LineSamples * 2) - 1);
+                var point = line.At(along);
+                var gap = Vector3.Distance(point, ClosestOnSegment(point, self.Grip, tipSelf));
+                if (gap < best)
+                {
+                    best = gap;
+                    bestAlong = MathF.Abs(Vector3.Dot(line.VelocityAt(along), axis));
+                }
+            }
+        }
+
+        if (best > defense.InterceptGap * sense.ArmReach)
         {
             return 0f;
         }
 
-        var slide = MathF.Abs(Vector3.Dot(blade.TipVelocity - sense.OpponentVelocity, axis)) / sense.ArmReach;
+        var slide = bestAlong / sense.ArmReach;
         return slide / (slide + defense.LoadSpeed);
     }
 

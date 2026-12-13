@@ -3966,8 +3966,16 @@ public sealed partial class Fighter
 
         public void SetStrength(PhysicsWorld world, FighterTuning tuning, float shoulderScale, float elbowScale)
         {
-            world.SetAngularServoSettings(ShoulderServo, tuning.ArmServoHz, tuning.ShoulderMaxTorque * tuning.TorqueScale * Math.Max(0.01f, shoulderScale));
-            world.SetTwistServoSettings(ElbowServo, tuning.ArmServoHz, tuning.ElbowMaxTorque * tuning.TorqueScale * Math.Max(0.01f, elbowScale));
+            // 腕が体から外れて関節が無いとき（Severed に移る前の 1 歩を含む）、無い関節の筋は動かさない（肩・肘ごと）。
+            if (world.HasConstraint(ShoulderServo))
+            {
+                world.SetAngularServoSettings(ShoulderServo, tuning.ArmServoHz, tuning.ShoulderMaxTorque * tuning.TorqueScale * Math.Max(0.01f, shoulderScale));
+            }
+
+            if (world.HasConstraint(ElbowServo))
+            {
+                world.SetTwistServoSettings(ElbowServo, tuning.ArmServoHz, tuning.ElbowMaxTorque * tuning.TorqueScale * Math.Max(0.01f, elbowScale));
+            }
         }
 
         /// <summary>
