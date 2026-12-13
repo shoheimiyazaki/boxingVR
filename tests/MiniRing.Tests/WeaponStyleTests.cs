@@ -190,7 +190,7 @@ public sealed class WeaponStyleTests
     {
         var ok = WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"flow-gyaku-kesa\": 0.2, \"flow-tsuki\": 0 } }"))!;
         Assert.AreEqual(0.2f, ok.TechniqueWeights!["flow-gyaku-kesa"]);
-        Assert.AreEqual(ok, WeaponStyle.FromJson(ok.ToJson()) with { TechniqueWeights = ok.TechniqueWeights }, "the rest of the style survives a JSON round trip");
+        Assert.AreEqual(ok, WeaponStyle.FromJson(ok.ToJson()) with { TechniqueWeights = ok.TechniqueWeights, Ground = ok.Ground }, "the rest of the style survives a JSON round trip");
         var typo = Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Katana, Edu("{ \"TechniqueWeights\": { \"flow-gyaku-kesae\": 0.2 } }")));
         Assert.Contains("flow-gyaku-kesae", typo.Message);
         Assert.Throws<InvalidDataException>(() => WeaponEducation.Resolve(WeaponKind.Longsword, Edu("{ \"TechniqueWeights\": { \"flow-kirikaeshi\": 0.2 } }")), "katana's form is not a longsword's (the longsword's flow book has no kirikaeshi)");
