@@ -159,6 +159,7 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
+- **99**: 倒れた相手への武器の攻め（`GroundTuning` の斬り下ろし `Cut`・袈裟 `Kesa`・逆袈裟・薙ぎ `Sweep`・突き下ろし `Thrust`）の経路を、ラボの大きな振りかぶりへ寄せた: 振りかぶりの手を高く（`Rise` 0.7→1.5 など）・立つ位置を遠く（`Stand` 0.8→1.3）・手を体の側へ引かない（`Pull` →0）。実測（jin・konrad、種 1〜4・51）で斬り下ろしの刃先の最高速 11.9→18.1 m/s・道のり 5.3→7.7 m・与えた削れ 46→475 セル、自傷の削れ 798→89。教科書 katana・longsword・swordshield の `Ground.Cut`・`Thrust` と gaston・tsuyoshi（教科書の写し）も同じ値。edgar・sean の教育の値は変えない。詳細 `docs/BOT_PDCA.md`「倒れた相手への攻めの大きさ」。
 - **98**（2026-12-13、枝 `claude/angry-babbage-517e47`、W5）: 刀・ロングソードを片手で握る（`TwoHanded = false`）剣士は、右手だけの流れる型（`SwordForms.KatanaOneHandFlow`・`LongswordOneHandFlow`: 持たない手は腰 `HipLead`、Tempo 刀 1.35・ロングソード 2.0、切り返し・近間・リヒテナウアーの型は両手だけ）で動く。両手の試合は変わらない（今までこの組は両手の型で片手の握りだった）。キャラのファイルには片手の欄をまだ持たない（`docs/plans/LAB_WEAPON_MOTIONS_PLAN.md` §5）。
 - **97**（2026-12-13、枝 `claude/angry-babbage-517e47`、ラボの武器の技の取り込み W7）: 武器で倒れた相手を攻める技を、斬り下ろし・突き下ろしに足して袈裟・低い薙ぎ・十字（袈裟 → 逆袈裟）・薙ぎ → 打ち下ろしへ。経路は `GroundMove` に横ずれ（`WindSide`・`ThroughSide`）・刃の方位・進む向きへの刃の向き（`EdgeTravel`）・つなぎ（`Then`、`GroundTuning.ChainAt`）を足しただけで、種類での分岐は無い（重みの表 `GroundTuning.Variety` を武器の教科書 `Ground.Variety` に持つ）。groundlab `--char` で、薙ぎは斬り下ろしより削れたセルが多く自傷が少ない。docs/BOT_PDCA.md「ラボの武器の技 W7」。
 - **96**（2026-12-13、⚠ 92・94・95 が別枝で並行したので統合で 96、枝 `claude/upbeat-perlman-be07e7`（作業は claude/vibrant-bhabha-c874f8）、武器の守りの統合）: ThreatSpeed 1.5（92）・構え Stance（94、katana・longsword・swordshield）・Margin 0.7（95、7 本）を 1 本にした。`SwordDefense.Follow`（既定 0）も入る。採否は weaponexcitement 701〜704 の 4 構成（docs/WEAPON_DEFENSE.md）。

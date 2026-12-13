@@ -227,26 +227,26 @@ public sealed record GroundTuning
     public HeelBarrage HeelBarrage { get; init; } = HeelBarrage.Default;
 
     /// <summary>片手・両手で握った武器: 上段から振りかぶって斬り下ろす（刀・ロングソード・棍棒。握りの先が頭の後ろへ寝るまで振りかぶる）。</summary>
-    public GroundMove Cut { get; init; } = new("cut", GroundLimb.Hand, 1.091f, 0.80f, 0.95f, 0.70f, 0.20f, 2.3f, -0.75f, 0.10f, 0.30f, 0.10f, 1f);
+    public GroundMove Cut { get; init; } = new("cut", GroundLimb.Hand, 1.091f, 1.30f, 0.95f, 1.50f, 0f, 2.3f, -0.75f, 0.10f, 0.30f, 0.10f, 1f);
 
     /// <summary>
     /// 袈裟の打ち下ろし（2026-12-13、ラボ <c>BoxingMoves.KatanaGround</c> の <c>KesaOroshi</c>）: 右肩の上へ振りかぶり、右上から左下の床へ斜めに両断する。
     /// 斬り下ろし（<see cref="Cut"/>）の経路に、振りかぶりの横ずれ（<see cref="GroundMove.WindSide"/>）と抜け（<see cref="GroundMove.ThroughSide"/>）・刃の方位を足しただけ。
     /// 狙いの点が横へずれても、斜めの線が体を横切る（的の置き方に強い）。値は手で決めた始めの値。
     /// </summary>
-    public GroundMove Kesa { get; init; } = new("kesa", GroundLimb.Hand, 1.091f, 0.80f, 0.95f, 0.40f, 0.15f, 1.5f, -0.75f, 0.12f, 0.15f, 0.05f, 1f,
+    public GroundMove Kesa { get; init; } = new("kesa", GroundLimb.Hand, 1.091f, 1.30f, 0.95f, 1.00f, 0f, 1.5f, -0.75f, 0.12f, 0.15f, 0.05f, 1f,
         WindSide: -0.30f, ThroughSide: 0.12f, WindAzimuth: -0.25f, StrikeAzimuth: 0.25f, EdgeTravel: 0.4f);
 
     /// <summary>逆の袈裟（<see cref="Kesa"/> の鏡写し: 左肩の上から右下へ）。十字斬りの 2 つ目。</summary>
-    public GroundMove GyakuKesa { get; init; } = new("gyaku-kesa", GroundLimb.Hand, 0.9f, 0.80f, 0.95f, 0.40f, 0.15f, 1.5f, -0.75f, 0.12f, 0.15f, 0.05f, 1f,
+    public GroundMove GyakuKesa { get; init; } = new("gyaku-kesa", GroundLimb.Hand, 0.9f, 1.30f, 0.95f, 1.00f, 0f, 1.5f, -0.75f, 0.12f, 0.15f, 0.05f, 1f,
         WindSide: 0.30f, ThroughSide: -0.12f, WindAzimuth: 0.25f, StrikeAzimuth: -0.25f, EdgeTravel: 0.4f);
 
     /// <summary>
     /// 低い薙ぎ払い（ラボの <c>Nagiharai</c>）: 武器を右の低い所へ引き、床すれすれを左へ水平に払う。倒れた体の長い向きを横切るので、前後のずれに強い。
     /// 振りかぶりは低く（<see cref="GroundMove.Rise"/> が小さい）、横へ大きく通る（<see cref="GroundMove.WindSide"/>・<see cref="GroundMove.ThroughSide"/>）。
     /// </summary>
-    public GroundMove Sweep { get; init; } = new("sweep", GroundLimb.Hand, 0.85f, 0.80f, 0.95f, 0.05f, 0.10f, -0.2f, -0.6f, 0.25f, 0.30f, 0.25f, 1f,
-        WindSide: -0.9f, ThroughSide: 0.45f, WindAzimuth: -0.5f, StrikeAzimuth: 0.5f, EdgeTravel: 1f);
+    public GroundMove Sweep { get; init; } = new("sweep", GroundLimb.Hand, 0.85f, 1.30f, 0.95f, 0.30f, 0f, -0.2f, -0.6f, 0.25f, 0.30f, 0.25f, 1f,
+        WindSide: -1.2f, ThroughSide: 0.45f, WindAzimuth: -0.5f, StrikeAzimuth: 0.5f, EdgeTravel: 1f);
 
     /// <summary>武器を握るときの、斬り下ろし・突き下ろしのほかの攻めの選ばれやすさ（名前 → 重み。<see cref="VarietyNames"/>）。null なら今まで通り斬り下ろしと突き下ろしだけ。</summary>
     public IReadOnlyDictionary<string, float>? Variety { get; init; }
@@ -268,7 +268,7 @@ public sealed record GroundTuning
     };
 
     /// <summary>刀・ロングソード: 切っ先を相手へ向けて高く構え、真上から突き下ろす（とどめ）。</summary>
-    public GroundMove Thrust { get; init; } = new("thrust-down", GroundLimb.Hand, 1.007f, 0.70f, 0.95f, 0.40f, 0.45f, -0.55f, -1.15f, 0.12f, 0.30f, 0.15f, 1f);
+    public GroundMove Thrust { get; init; } = new("thrust-down", GroundLimb.Hand, 1.007f, 1.10f, 0.95f, 1.00f, 0f, -0.55f, -1.15f, 0.12f, 0.30f, 0.15f, 1f);
 }
 
 /// <summary>入力元から倒れた相手への攻めへの呼びかけ。</summary>
