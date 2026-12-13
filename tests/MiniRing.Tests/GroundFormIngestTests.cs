@@ -1,0 +1,58 @@
+using MiniRing.Bots;
+using MiniRing.Characters;
+using MiniRing.Motion;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// ラボの動き（鍵の表）を本番の倒れた相手への攻めへ取り込めていることの検証（docs/plans/LAB_INGEST_PLAN.md）。金型（固定の測った値）は持たず、
+/// 同じビルドの中の比較（流れる型 vs 寸法の経路）と物理の関係（実際は目標より速くならない・頭の上へ上がる・自分を削らない・倒れない）で見る。
+/// 取り込みの劣化（経路を潰す・体が追えない・自分を削る）はここで落ちる。
+/// </summary>
+[TestClass]
+[TestCategory("slow")]
+public sealed class GroundFormIngestTests
+{
+    private static readonly int[] Seeds = [1, 3];
+
+    private static IReadOnlyList<GroundSwingMeter.Swing> Run(string attackerId, string move, bool forms) =>
+    [
+        .. Seeds.Select(seed => GroundSwingMeter.Measure(CharacterRoster.Get(attackerId), CharacterRoster.Get("daichi"), move, seed,
+            corners => corners with { CpuWeaponStyle = corners.CpuWeaponStyle! with { Ground = (corners.CpuWeaponStyle.Ground ?? GroundTuning.Default) with { UseForms = forms } } }))
+            .OfType<GroundSwingMeter.Swing>(),
+    ];
+
+    /// <summary>鍵の表の名前が全部、流れる型になる（手の鍵が経路として残る: 時間が 0.5 秒以上、フレームが 30 以上）。</summary>
+    [TestMethod]
+    public void EveryGroundFormNameBuildsAFlowingMotion()
+    {
+        foreach (var name in SwordForms.GroundFormNames)
+        {
+            var motion = SwordForms.KatanaGroundForm(name);
+            Assert.IsNotNull(motion, name);
+            Assert.IsTrue(motion.Duration > 0.5f && motion.Frames.Count > 30, $"{name}: {motion.Duration:0.00} s・{motion.Frames.Count} フレーム");
+            Assert.IsTrue(motion.Strikes is { Count: > 0 }, $"{name}: 当たりの時刻がある");
+        }
+    }
+
+    /// <summary>
+    /// 流れる型は、振りかぶりが頭の上へ 0.6 m 以上で寸法の経路と同じかそれ以上、寸法の経路より・道のりが寸法の経路以上で、刃先が速い。体は目標の刃先の速さの半分以上を追える。
+    /// 自分の体を削る量は寸法の経路の 3 倍 + 150 セルを超えず、攻め手は倒れない。
+    /// </summary>
+    [TestMethod]
+    [DataRow("jin", "cut")]
+    [DataRow("jin", "kesa")]
+    [DataRow("konrad", "cut")]
+    public void FormsSwingBiggerAndFasterThanDimensionsWithoutHurtingTheAttacker(string attacker, string move)
+    {
+        var form = Run(attacker, move, true);
+        var dims = Run(attacker, move, false);
+        Assert.IsTrue(form.Count > 0 && dims.Count > 0, "攻めが出ない");
+        Assert.IsTrue(form.Average(s => s.OverHead) >= 0.6f && form.Average(s => s.OverHead) >= dims.Average(s => s.OverHead) - 0.05f, $"振りかぶり（刃先が頭より上へ） 型 {form.Average(s => s.OverHead):0.00} / 寸法 {dims.Average(s => s.OverHead):0.00} m");
+        Assert.IsTrue(form.Average(s => s.TipPath) >= dims.Average(s => s.TipPath) * 0.95f, $"道のり 型 {form.Average(s => s.TipPath):0.0} / 寸法 {dims.Average(s => s.TipPath):0.0} m");
+        Assert.IsTrue(form.Average(s => s.TipSpeed) > dims.Average(s => s.TipSpeed) * 1.2f, $"刃先の最高速 型 {form.Average(s => s.TipSpeed):0.0} / 寸法 {dims.Average(s => s.TipSpeed):0.0} m/s");
+        Assert.IsTrue(form.Average(s => s.Follow) >= 0.5f, $"体が目標の刃先の速さの半分も追えない（追従 {form.Average(s => s.Follow):0.00}）");
+        Assert.IsTrue(form.Average(s => s.SelfCells) < 150f + (3f * dims.Average(s => s.SelfCells)), $"自傷 型 {form.Average(s => s.SelfCells):0} / 寸法 {dims.Average(s => s.SelfCells):0} セル");
+        Assert.IsFalse(form.Any(s => s.Fell), "攻め手が倒れた");
+    }
+}

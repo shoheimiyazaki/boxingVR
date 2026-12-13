@@ -46,7 +46,8 @@
   "ClubExact": false,
   "ClubSwingWeights": null,
   "Ground": {
-    "Cut": { "Name": "cut", "Limb": 0, "Duration": 1.091, "Stand": 1.3, "Reach": 0.95, "Rise": 1.5, "Pull": 0, "WindElevation": 2.3, "StrikeElevation": -0.75, "Overshoot": 0.1, "Dip": 0.3, "Lean": 0.1, "Spring": 1, "MaxSink": null, "StanceLean": 0, "Through": 0, "AimFrom": 1.5, "AimTo": 1.5 },
+    "FormTempo": 1.45,
+    "Cut": { "Name": "cut", "Limb": 0, "Duration": 1.091, "Stand": 1.3, "Reach": 0.95, "Rise": 1.5, "Pull": 0, "WindElevation": 2.3, "StrikeElevation": -0.75, "Overshoot": 0.1, "Dip": 0.3, "Lean": 0.1, "Spring": 1, "MaxSink": null, "StanceLean": 0, "Through": 0, "AimFrom": 1.5, "AimTo": 1.5, "Form": "uchi" },
     "Thrust": { "Name": "thrust-down", "Limb": 0, "Duration": 1.007, "Stand": 1.1, "Reach": 0.95, "Rise": 1.0, "Pull": 0, "WindElevation": -0.55, "StrikeElevation": -1.15, "Overshoot": 0.12, "Dip": 0.3, "Lean": 0.15, "Spring": 1, "MaxSink": null, "StanceLean": 0, "Through": 0, "AimFrom": 1.5, "AimTo": 1.5 },
     "Variety": { "kesa": 0.5, "sweep": 1 },
     "VarietyShare": 0.5

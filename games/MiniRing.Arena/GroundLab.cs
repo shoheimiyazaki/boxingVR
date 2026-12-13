@@ -97,6 +97,19 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
             var kv = item.Split('=');
             var path = kv[0].Split('.');
             var v = float.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture);
+            if (path[0] == "tune")
+            {
+                g = path[1] switch
+                {
+                    "FormSink" => g with { FormSink = v },
+                    "FormTempo" => g with { FormTempo = v },
+                    "FormMaxTwist" => g with { FormMaxTwist = v },
+                    "UseForms" => g with { UseForms = v > 0.5f },
+                    _ => throw new ArgumentException($"GROUND_SET: 知らない調整値 {path[1]}"),
+                };
+                continue;
+            }
+
             GroundMove Edit(GroundMove m) => path[1] switch
             {
                 "WindSide" => m with { WindSide = v },
@@ -114,6 +127,8 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
                 "Duration" => m with { Duration = v },
                 "Stand" => m with { Stand = v },
                 "Reach" => m with { Reach = v },
+                "AimFrom" => m with { AimFrom = v },
+                "AimTo" => m with { AimTo = v },
                 "MaxSink" => m with { MaxSink = v },
                 _ => throw new ArgumentException($"GROUND_SET: 知らない欄 {path[1]}"),
             };
