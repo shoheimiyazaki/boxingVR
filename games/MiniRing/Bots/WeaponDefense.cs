@@ -611,7 +611,8 @@ public static class WeaponDefense
                     {
                         // 届く範囲（肩から腕の長さ + 武器の長さの球）にどれだけ深く残っているか。弧を描く振りは直線の読みからずれるが、
                         // この球の外へは届かないので、球から出るのがいちばん確かな外し方。
-                        var shoulderGap = Vector3.Distance(line.Shoulder, ClosestOnSegment(line.Shoulder, a, b));
+                        var shoulder = line.Shoulder + (line.BodyVelocity * (defense.Follow * tau));
+                        var shoulderGap = Vector3.Distance(shoulder, ClosestOnSegment(shoulder, a, b));
                         depth += MathF.Max(0f, line.LimitAt(1f) + (defense.Margin * reach) - shoulderGap);
                         var samples = line.Length < 1e-4f ? 1 : LineSamples;
                         for (var i = 0; i < samples; i++)

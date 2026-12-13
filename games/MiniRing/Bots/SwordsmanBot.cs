@@ -38,12 +38,13 @@ namespace MiniRing.Bots;
 /// <param name="InterceptGap">届く範囲で来る線と自分の刀の線がこれより近づけなければ受けない [腕の長さ]（刃の厚みと余裕）。</param>
 /// <param name="Economy">受けの評価に足す、構えからの動きの大きさの重み（構えのままで足りるなら動かさない。<see cref="WeaponDefense.ReachableParry"/>）。</param>
 /// <param name="Arc">相手の振りを肩まわりの弧として読むか（<see cref="WeaponLine.Predict"/>。false なら今の速度のまま直線）。</param>
+/// <param name="Follow">相手の体の動き（歩み・踏み込み）に肩の位置がついてくる割合。0 は今の肩の位置のまま（旧）、1 は相手の体の速度のまま進む前提で、足と頭で外す動きの届く範囲（<see cref="WeaponDefense.BestStep"/>）を読む間じゅう動かして比べる（詰めてくる相手から、下がりながら離れる）。物理量: 相手の体の速度。</param>
 /// <param name="Cover">空いた手（左手）の物（盾・グローブ）を、来る線が体へ届く所へ差し入れて覆うか（<see cref="WeaponDefense.Cover"/>）。覆える広さは、その物の見える大きさ（<see cref="SwordsmanBot.OffhandRadius"/>）から。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
-    bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false)
+    bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -59,6 +60,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(BlockShare, 0f, 1f, "Defense.BlockShare");
         WeaponStyle.InRange(Horizon, 0.03357f, 1.678f, "Defense.Horizon");
         WeaponStyle.InRange(Margin, 0f, 1.5f, "Defense.Margin");
+        WeaponStyle.InRange(Follow, 0f, 2f, "Defense.Follow");
         WeaponStyle.InRange(ThreatSpeed, 0.2979f, 11.92f, "Defense.ThreatSpeed");
         WeaponStyle.InRange(HoldTime, 0f, 3.357f, "Defense.HoldTime");
         WeaponStyle.InRange(Deflect, -1.2f, 1.2f, "Defense.Deflect");
