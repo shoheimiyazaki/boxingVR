@@ -9,3 +9,5 @@
 拳の各欄は `PunchMove` と同じ。範囲は `PunchRanges` が唯一の定義。`tunable` は欄名をキー、`min` と `max` を値とする任意の調整範囲。
 
 `flow` は `cuts`（手 `hand`、胴 `torso`、腰 `hip`、脚 `legs`、的 `strikes` の鍵）と斬り間の秒数 `gaps` を持つ。鍵の時刻は正で増加する。鍵の座標は既存 `FlowForms` のラボの枠（メートル）であり、`Build` が体の枠へ変換する。
+
+`dotnet run --project tools/movesexport -- <出力先>` は既定の拳12種と刀の鍵の表17種を書き出す。flow の構えと握り間隔は呼び出し側から `FlowForms.Build` に渡す。刀以外の武器の流れる型は刀の鍵を武器別の時間・振り抜き・体の動きで変換し、リヒテナウアーや刀の近間の型も補助関数や共有の構えを使うため、現時点では C# に残す。蹴り・杖などの別の構築方式も C# のまま。

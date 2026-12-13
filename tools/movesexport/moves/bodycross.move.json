@@ -1,0 +1,21 @@
+{
+  "id": "bodycross",
+  "kind": "punch",
+  "punch": {
+    "lead": false,
+    "lateral": 0.1,
+    "low": 0.3,
+    "overshoot": 0.384,
+    "duration": 0.7049,
+    "toBody": true,
+    "headShiftX": 0.1,
+    "headShiftY": -0.35,
+    "headShiftZ": 0.14,
+    "stepIn": 0.4,
+    "extend": 1,
+    "sweep": 0
+  },
+  "cuts": null,
+  "gaps": null,
+  "tunable": null
+}

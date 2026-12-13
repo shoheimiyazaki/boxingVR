@@ -41,5 +41,27 @@ public sealed class MoveFileTests
             File.Delete(path);
         }
     }
+    [TestMethod]
+    public void ExportedKatanaCutsRebuildOriginalFrames()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            MoveExport.Write(dir);
+            Assert.AreEqual(29, Directory.GetFiles(dir, "*.move.json").Length);
+            var originals = SwordForms.KatanaFlow().ToDictionary(m => m.Name);
+            foreach (var path in Directory.GetFiles(dir, "flow-*.move.json"))
+            {
+                var move = MoveFile.Load(path);
+                var actual = FlowForms.Build(move.Id, SwordForms.KatanaFlowGuard, move.Cuts!, move.Gaps!, SwordForms.KatanaSpacing, singleEdge: true);
+                CollectionAssert.AreEqual(originals[move.Id].Frames.ToArray(), actual.Frames.ToArray());
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
 }
 

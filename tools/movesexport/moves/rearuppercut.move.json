@@ -1,0 +1,21 @@
+{
+  "id": "rearuppercut",
+  "kind": "punch",
+  "punch": {
+    "lead": false,
+    "lateral": 0.2,
+    "low": 1,
+    "overshoot": 0.284,
+    "duration": 0.7721,
+    "toBody": false,
+    "headShiftX": 0.06,
+    "headShiftY": -0.15,
+    "headShiftZ": 0.06,
+    "stepIn": 0.15,
+    "extend": 1,
+    "sweep": 0
+  },
+  "cuts": null,
+  "gaps": null,
+  "tunable": null
+}

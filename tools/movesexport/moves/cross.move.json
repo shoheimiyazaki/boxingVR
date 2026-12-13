@@ -1,0 +1,21 @@
+{
+  "id": "cross",
+  "kind": "punch",
+  "punch": {
+    "lead": false,
+    "lateral": 0.1,
+    "low": 0,
+    "overshoot": 0.434,
+    "duration": 0.6714,
+    "toBody": false,
+    "headShiftX": 0.12,
+    "headShiftY": -0.02,
+    "headShiftZ": 0.14,
+    "stepIn": 0.35,
+    "extend": 1,
+    "sweep": 0
+  },
+  "cuts": null,
+  "gaps": null,
+  "tunable": null
+}
