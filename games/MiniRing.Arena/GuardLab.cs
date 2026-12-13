@@ -219,6 +219,14 @@ internal static class GuardLab
     /// <summary>受け手を、右手に片手剣・左手に盾（<c>--defender swordshield</c>）にするか。false なら日本刀。</summary>
     public static bool Shielded { get; set; }
 
+    /// <summary>受け手の武器（既定は日本刀。<c>--defender longsword</c>）と、片手持ちか（<c>--defender katana-onehand</c>・<c>longsword-onehand</c>。左手を空けて腰の後ろ）。</summary>
+    public static WeaponKind DefenderWeapon { get; set; } = WeaponKind.Katana;
+
+    /// <summary>受け手が刀・ロングソードを片手で持つ型（OneHandForms）か。</summary>
+    public static bool DefenderOneHand { get; set; }
+
+    private static bool PlainKatana => DefenderWeapon == WeaponKind.Katana && !DefenderOneHand;
+
     /// <summary>剣と盾の受け手の守り方（<see cref="Variants"/> の代わり。盾の覆う守り <see cref="SwordDefense.Cover"/> の有無と、剣の受け流しの有無を比べる）。</summary>
     public static IReadOnlyList<Variant> ShieldVariants { get; } =
     [
@@ -242,8 +250,17 @@ internal static class GuardLab
             OffhandRadius = Weapon.CoverRadiusOf(WeaponKind.Shield) / SwordLibraryLab.ArmReachValue,
             Stance = variant.Stance,
         }
-        : new([.. library.Techniques.Where(t => t.Weapon == WeaponKind.Katana)], library.Guards[WeaponKind.Katana], seed, SwordStance.Rate,
+        : PlainKatana
+        ? new([.. library.Techniques.Where(t => t.Weapon == WeaponKind.Katana)], library.Guards[WeaponKind.Katana], seed, SwordStance.Rate,
             tuning: SwordStance.Tuning, defense: variant.Defense, bladeLength: SwordLibraryLab.BladeLength(WeaponKind.Katana), spacing: SwordForms.KatanaSpacing, opponentReach: 3f,
+            hitAndAway: variant.Away)
+        {
+            Passive = !variant.CounterAttack,
+            CounterOnly = variant.CounterAttack,
+            Stance = variant.Stance,
+        }
+        : new([.. FormSwordsman.Techniques(DefenderWeapon, SwordLibraryLab.ArmReachValue, FormSwordsman.MinReach, null, DefenderOneHand)], FormSwordsman.Guard(DefenderWeapon, DefenderOneHand), seed, SwordStance.Rate,
+            tuning: SwordStance.Tuning, defense: variant.Defense, bladeLength: SwordLibraryLab.BladeLength(DefenderWeapon), spacing: FormSwordsman.Spacing(DefenderWeapon, DefenderOneHand), opponentReach: 3f,
             hitAndAway: variant.Away)
         {
             Passive = !variant.CounterAttack,
@@ -257,7 +274,7 @@ internal static class GuardLab
         ArgumentNullException.ThrowIfNull(attack);
         var defender = Defender(library, variant, seed);
         using var game = new BoxingGame(VersusLab.Tuning, seed, new BoxingCorners("受け手", _ => defender, _ => attack.Create(seed),
-            CpuWeapon: Shielded ? WeaponKind.IronSword : WeaponKind.Katana, PlayerWeapon: attack.Weapon, CpuTwoHanded: !Shielded, PlayerTwoHanded: attack.TwoHanded,
+            CpuWeapon: Shielded ? WeaponKind.IronSword : DefenderWeapon, PlayerWeapon: attack.Weapon, CpuTwoHanded: !Shielded && !DefenderOneHand, PlayerTwoHanded: attack.TwoHanded,
             CpuWear: Shielded ? HandWear.Shield : HandWear.Glove,
             // 比較では種が入力条件を変えるよう、開始間隔を技の間合いの許容幅（±8 cm）だけ揺らす。全ての守りに同じ間隔を使う。
             Ring: variant.CounterAttack ? RingLayout.Weapons with { StartGap = RingLayout.Weapons.StartGap + (((2f * new Random(seed).NextSingle()) - 1f) * MotionTechnique.Window) } : null));

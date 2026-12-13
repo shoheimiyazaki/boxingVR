@@ -1874,6 +1874,10 @@ static int GuardLabCommand(Options o)
     // --only 名前の一部（打ち手を絞る）、--variants 0,4,7（守り方を番号で選ぶ）。
     // --defender swordshield: 受け手を片手剣と盾にする（--variants は GuardLab.ShieldVariants の番号）。
     GuardLab.Shielded = o.Get("defender") == "swordshield";
+    // --defender longsword / katana-onehand / longsword-onehand: 受け手の武器と持ち方（既定は日本刀の両手）。
+    var defenderName = o.Get("defender") ?? "";
+    GuardLab.DefenderWeapon = defenderName.StartsWith("longsword", StringComparison.Ordinal) ? MiniRing.Weapons.WeaponKind.Longsword : MiniRing.Weapons.WeaponKind.Katana;
+    GuardLab.DefenderOneHand = defenderName.EndsWith("-onehand", StringComparison.Ordinal);
     var library = SwordLibraryLab.Load("docs/arena/sword_library.json");
     var attacks = o.Get("forms") == "yes"
         ? GuardLab.DirectionalAttacks(SwingLab.Load("docs/arena/club_swings.json"))
