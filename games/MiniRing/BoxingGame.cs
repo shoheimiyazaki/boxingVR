@@ -2147,6 +2147,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         // 片手剣・こん棒も型で動かす（右手の武器の経路 + 左手の物の経路）。左手の物（盾・グローブ）の見える大きさを、守りの覆う広さとして渡す。
         // 両手で握るこん棒は今までのボット（ClubBot）のまま: 片手の型は左手を守りへ出すので、両手の握りを離してしまう（2026-12-10）。
         // 片手のこん棒の ClubBot（振りの 3 型）は退避（2026-12-10、ラボの流れる型を既定に。ドリル・研究の道具は ClubBot を使い続ける）。
+        // 持ち替える（教科書の GripSwitch。素手の戦士だけ）: 両手の ClubBot と片手の型の剣士を持ち、距離から握りの値の大小で持ち替える（GripSwitchBot）。
+        MiniRing.Weapons.WeaponKind.WoodenClub when (style ?? Bots.WeaponCatalog.Textbook(weapon.Value)) is { GripSwitch: { } switching } switchStyle =>
+            new Bots.GripSwitchBot(Bots.ClubBot.FromStyle(switchStyle, seed),
+                Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, switchStyle, MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+                switching, switchStyle.ClubRange, twoHanded),
         MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
         MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
         _ => null,

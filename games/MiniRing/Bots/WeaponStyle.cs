@@ -108,6 +108,12 @@ public sealed record WeaponStyle
     /// <summary>折れた武器を使い続ける、残った長さの下限 [腕の長さ]（<see cref="DisarmedFallback"/>）。</summary>
     public float KeepReach { get; init; } = DisarmedFallback.DefaultKeepReach;
 
+    /// <summary>
+    /// こん棒を試合中に持ち替える判断（<see cref="GripSwitch"/>）。null なら持ち替えない（今まで通り、始めの握りのまま）。素手の戦士だけが持ち替えられる
+    /// （グローブをはめた手は握れない）。握りの物理は <see cref="BoxingGame.Regrip"/> と同じ（玉継手で添える・放す）で、ボットは入力の契約（左手の <c>Grip</c>・<c>LetGo</c>）で持ち替える。
+    /// </summary>
+    public GripSwitch? GripSwitch { get; init; }
+
     // ── こんぼう ──
 
     /// <summary>振り始める間合い [m]（胸と胸の水平の距離）。</summary>
@@ -183,6 +189,7 @@ public sealed record WeaponStyle
             }
         }
         InRange(ClubRange, 0.2817f, 3.380f, nameof(ClubRange));
+        GripSwitch?.Validated();
         InRange(ClubRest, 0f, 8.392f, nameof(ClubRest));
         InRange(ClubStandOff, 0.2817f, 5.634f, nameof(ClubStandOff));
         CheckWeights(TechniqueWeights, nameof(TechniqueWeights), null);
