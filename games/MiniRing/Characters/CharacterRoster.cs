@@ -209,11 +209,16 @@ public static class CharacterRoster
             }
 
             // 形式の版: パッケージの目録には必須。1 つのファイルのキャラ（パッケージより前の形）は無くてもよい（書くなら同じ版）。
-            if (dto.Format is { } format ? format != FighterPackage.Format : source.PackageId is not null)
+            if (dto.Format is { } format ? format is < FighterPackage.OldestFormat or > FighterPackage.Format : source.PackageId is not null)
             {
                 throw new InvalidDataException(dto.Format is null
-                    ? $"{fileName} に format（パッケージの形式の版）がありません（\"format\": {FighterPackage.Format}）。"
-                    : $"{fileName} の format {dto.Format} は読めません（このビルドが読むのは {FighterPackage.Format}）。");
+                    ? $"{fileName} に format（パッケージの形式の版）がありません（\"format\": {FighterPackage.OldestFormat}〜{FighterPackage.Format}）。"
+                    : $"{fileName} の format {dto.Format} は読めません（このビルドが読むのは {FighterPackage.OldestFormat}〜{FighterPackage.Format}）。");
+            }
+
+            if (dto.Body?.OneHanded is not null && dto.Format != 2)
+            {
+                throw new InvalidDataException($"{fileName} の body.oneHanded は format 2 の欄です（\"format\": 2 にしてください）。");
             }
 
             if (!ids.Add(id))
@@ -370,6 +375,11 @@ public static class CharacterRoster
         var body = c.Body ?? throw new InvalidDataException("body がありません。");
         var wear = HandWears.Parse(Need(body.Wear, "body.wear"));
         var weapon = body.Weapon is null ? (WeaponKind?)null : ParseWeapon(body.Weapon);
+        if (body.OneHanded == true && !FormSwordsman.CanOneHand(weapon))
+        {
+            throw new InvalidDataException($"body.oneHanded は刀かロングソードだけです（武器は {body.Weapon ?? "なし"}）。");
+        }
+
         var build = (body.Build ?? throw new InvalidDataException("body.build がありません。")).ToBuild();
         // 体の組織の状態（2026-12-09）: 状態の束（body.conditions）とキャラだけの係数（body.tissues）を掛け合わせて体に乗せる。範囲の外はここで落とす。
         var conditionIds = body.Conditions ?? [];
@@ -400,6 +410,7 @@ public static class CharacterRoster
             Need(c.Origin, "origin"), country, wear, weapon, textbook, build, look, Need(c.Tagline, "tagline"),
             ToEducation(c.Education), ToRecord(c.Record))
         {
+            OneHanded = body.OneHanded == true,
             Profile = c.Profile?.Validate(build),
             Face = ReadFace(c.Face, c.Id!, look),
             Org = org,
@@ -598,6 +609,9 @@ public static class CharacterRoster
         public string[]? Conditions { get; init; }
         public string? Wear { get; init; }
         public string? Weapon { get; init; }
+
+        /// <summary>刀・ロングソードを片手で持つ（形式の版 2）。</summary>
+        public bool? OneHanded { get; init; }
     }
 
     private sealed class EducationDto

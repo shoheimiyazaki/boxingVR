@@ -45,8 +45,8 @@ public static class CharacterBout
     {
         ArgumentNullException.ThrowIfNull(corners);
         corners = red is null && blue is null ? corners : corners with { Packages = FighterPackageRef.Seats(red, blue) };
-        corners = red is null ? corners : corners with { PlayerBody = red.Build, PlayerFace = red.Look.Parts, PlayerLook = red.Look, PlayerFaceSpec = red.Face, PlayerLabel = red.HudName, PlayerStyle = red.Resolve(blue?.Id), PlayerWeaponStyle = red.WeaponStyle };
-        return blue is null ? corners : corners with { CpuBody = blue.Build, CpuFace = blue.Look.Parts, CpuLook = blue.Look, CpuFaceSpec = blue.Face, CpuLabel = blue.HudName, CpuWeaponStyle = blue.WeaponStyle };
+        corners = red is null ? corners : corners with { PlayerTwoHanded = corners.PlayerTwoHanded && !red.OneHanded, PlayerBody = red.Build, PlayerFace = red.Look.Parts, PlayerLook = red.Look, PlayerFaceSpec = red.Face, PlayerLabel = red.HudName, PlayerStyle = red.Resolve(blue?.Id), PlayerWeaponStyle = red.WeaponStyle };
+        return blue is null ? corners : corners with { CpuTwoHanded = corners.CpuTwoHanded && !blue.OneHanded, CpuBody = blue.Build, CpuFace = blue.Look.Parts, CpuLook = blue.Look, CpuFaceSpec = blue.Face, CpuLabel = blue.HudName, CpuWeaponStyle = blue.WeaponStyle };
     }
 
     /// <summary>

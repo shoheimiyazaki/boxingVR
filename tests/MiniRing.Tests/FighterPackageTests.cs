@@ -44,7 +44,7 @@ public sealed class FighterPackageTests
         foreach (var c in CharacterRoster.All)
         {
             Assert.IsTrue(FighterPackage.IsValidHash(c.PackageHash), c.Id);
-            Assert.AreEqual(FighterPackage.Format, JsonNode.Parse(Manifest(c.Id))!["format"]!.GetValue<int>(), c.Id);
+            Assert.IsTrue(JsonNode.Parse(Manifest(c.Id))!["format"]!.GetValue<int>() is >= FighterPackage.OldestFormat and <= FighterPackage.Format, c.Id);
         }
 
         Assert.AreEqual(CharacterRoster.All.Count, CharacterRoster.All.Select(c => c.PackageHash).Distinct().Count(), "every package has its own hash");
@@ -86,8 +86,8 @@ public sealed class FighterPackageTests
             File.WriteAllText(Path.Combine(dir, "rookie", FighterPackage.ManifestName), noFormat);
             Assert.Contains("format", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.LoadFile(Path.Combine(dir, "rookie"))).Message);
 
-            var future = Edit(RenamedTo(Manifest("marcus"), "rookie"), n => n["format"] = 2);
-            Assert.Contains("format 2", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.FromFiles([("rookie.json", future)], Known)).Message);
+            var future = Edit(RenamedTo(Manifest("marcus"), "rookie"), n => n["format"] = FighterPackage.Format + 1);
+            Assert.Contains($"format {FighterPackage.Format + 1}", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.FromFiles([("rookie.json", future)], Known)).Message);
         }
         finally
         {

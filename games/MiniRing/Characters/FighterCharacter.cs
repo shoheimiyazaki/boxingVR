@@ -52,6 +52,12 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
 
     private FaceSpec? _face;
 
+    /// <summary>
+    /// 刀・ロングソードを片手で持つか（ファイルの <c>body.oneHanded</c>、形式の版 2。2026-12-13）。左手は空けて腰の後ろへ引く型（<see cref="MiniRing.Bots.FormSwordsman.OneHandForms"/>）で戦う。
+    /// 片手で持てない武器（<see cref="MiniRing.Bots.FormSwordsman.CanOneHand"/>）に付けると読み込みが断る。体の強さは変えない（持ち方と型だけ。両手より刃先を使う腕が少ない分、物理で弱くなる）。
+    /// </summary>
+    public bool OneHanded { get; init; }
+
     /// <summary>所属の団体の id（<c>wvc</c>・<c>vfc</c>。ファイルの <c>org</c>、無ければ <see cref="DefaultOrg"/>）。中継の団体のファイル（Arena の <c>Orgs/&lt;id&gt;.json</c>）の id。強さは体から物理で出るので、所属は強さに響かない（中継の見せ方と対戦の組み合わせの印）。</summary>
     public string Org { get; init; } = DefaultOrg;
 

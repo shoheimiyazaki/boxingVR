@@ -69,7 +69,7 @@ internal static class PackCommand
             ["schema"] = PackageInfoSchema,
             ["id"] = id,
             ["hash"] = fighter.Character.PackageHash,
-            ["format"] = FighterPackage.Format,
+            ["format"] = FighterPackage.FormatFor(fighter.Character.OneHanded),
             ["body"] = Fighter.BodyVersion,
             ["logic"] = Bots.BoxerBot.LogicVersion,
         };

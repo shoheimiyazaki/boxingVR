@@ -27,7 +27,7 @@ public sealed record RoyaleEntrant(string Name, string Label, BotStyle Style,
     public static RoyaleEntrant From(FighterCharacter character)
     {
         ArgumentNullException.ThrowIfNull(character);
-        return new RoyaleEntrant(character.StyleName, character.HudName, character.Style, character.Weapon, FormSwordsman.Handles(character.Weapon),
+        return new RoyaleEntrant(character.StyleName, character.HudName, character.Style, character.Weapon, FormSwordsman.Handles(character.Weapon) && !character.OneHanded,
             character.Wear, character.WeaponStyle, character.Build, character.Look, character.Face);
     }
 }

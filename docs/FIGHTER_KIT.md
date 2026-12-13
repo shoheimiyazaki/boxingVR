@@ -40,7 +40,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 
 | 欄 | 必須 | 意味・範囲 |
 |---|---|---|
-| `format` | ○ | `1`（このビルドが読む形式の版） |
+| `format` | ○ | `1` か `2`（このビルドが読む形式の版。2 は `body.oneHanded` を使う目録。`new`・`pack` は使う欄に足りる古い方の版で書く） |
 | `id` | ○ | フォルダ名と同じ。`^[a-z0-9_-]{1,64}$`。組み込みと重ねられない |
 | `order` | ○ | 名簿の並び（整数）。`new` は 1000 |
 | `name`・`reading`・`hudName`・`origin`・`tagline` | ○ | 表示名・読み・画面の短い名前・出身・一行紹介（空でない文字） |
@@ -51,6 +51,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `body.build` | ○ | `height`・`arms`・`legs`・`muscle`（基準の体の比、0.6〜1.5）・`fourLegged`（四足）・`extraLegPairs`（四足だけ 0〜2）。**強さはここから** |
 | `body.wear` | ○ | glove・none・knuckles・katar・gauntlet・tonfa・shield・sickle-claw |
 | `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat |
+| `body.oneHanded` | | `true` で刀・ロングソードを片手持ち（左手は空けて腰の後ろ。型は片手の型）。**`"format": 2` が要る**。刀・ロングソード以外に付けると断る |
 | `body.conditions`・`body.tissues` | | 体の状態の束（heart-failure・osteoporosis・trained-heart）と組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md） |
 | `textbook` | ○ | 教科書: boxer・outboxer・swarmer・counter・slugger・jabber・champion-v1・champion・karate・taekwondo・muaythai・tonfa・jujutsu |
 | `education.style` | | 教科書への上書き（鍵は `BotStyle` の欄の名前。綴り・範囲は読み込みが確かめる。docs/BOTS.md・docs/CHARACTERS.md §5） |
