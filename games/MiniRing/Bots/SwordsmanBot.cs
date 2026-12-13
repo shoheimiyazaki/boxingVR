@@ -39,12 +39,16 @@ namespace MiniRing.Bots;
 /// <param name="Economy">受けの評価に足す、構えからの動きの大きさの重み（構えのままで足りるなら動かさない。<see cref="WeaponDefense.ReachableParry"/>）。</param>
 /// <param name="Arc">相手の振りを肩まわりの弧として読むか（<see cref="WeaponLine.Predict"/>。false なら今の速度のまま直線）。</param>
 /// <param name="Follow">相手の体の動き（歩み・踏み込み）に肩の位置がついてくる割合。0 は今の肩の位置のまま（旧）、1 は相手の体の速度のまま進む前提で、足と頭で外す動きの届く範囲（<see cref="WeaponDefense.BestStep"/>）を読む間じゅう動かして比べる（詰めてくる相手から、下がりながら離れる）。物理量: 相手の体の速度。</param>
+/// <param name="CounterByReach">受けた後の返しの技を、間合いの近さでなく「物打ちが今の相手の距離へ届く時刻」の早さで選ぶか（<see cref="SwordsmanBot"/>。刀の握りの届きの時間の表 <see cref="ReachCurve"/>。行き過ぎる技は深さの分だけ遅いと数える）。</param>
+/// <param name="CounterOverlap">受けの接触が相手の刃を流している間（滑り速さ s [腕の長さ/s]）、返しの隙の判定（<see cref="WeaponDefense.CounterOpening(in FighterSense, SwordDefense, float)"/>）の必要な離れを (1 − Overlap × s/(s + LoadSpeed)) 倍にして、受けを解く前に返しへ移る度合い。0 なら今まで通り（解いてから返す）。滑って流れている間は相手の刃が体へ戻らない、という物理量から。</param>
+/// <param name="CounterSpring">返しの打ちで、受けで開いた体（脚の沈み・胴のひねり）のバネの戻りを刀の手へ移す割合（<see cref="HandCommand.Spring"/>。体が持っているエネルギーまでで、移した分だけ体は止まる）。0 は移さない。</param>
 /// <param name="Cover">空いた手（左手）の物（盾・グローブ）を、来る線が体へ届く所へ差し入れて覆うか（<see cref="WeaponDefense.Cover"/>）。覆える広さは、その物の見える大きさ（<see cref="SwordsmanBot.OffhandRadius"/>）から。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
-    bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f)
+    bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
+    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -81,6 +85,8 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(TurnSpeed, 0.2979f, 59.58f, "Defense.TurnSpeed");
         WeaponStyle.InRange(InterceptGap, 0f, 1f, "Defense.InterceptGap");
         WeaponStyle.InRange(Economy, 0f, 5f, "Defense.Economy");
+        WeaponStyle.InRange(CounterOverlap, 0f, 1f, "Defense.CounterOverlap");
+        WeaponStyle.InRange(CounterSpring, 0f, 1f, "Defense.CounterSpring");
         return this;
     }
 
@@ -419,6 +425,52 @@ public sealed class SwordsmanBot : IFighterControl
         return ties.Count == 1 ? ties[0] : PickFrom(ties);
     }
 
+    /// <summary>
+    /// <paramref name="from"/> のうち、物打ちが今の距離 <paramref name="distance"/> へいちばん早く届く技（受けた後の返し。<see cref="SwordDefense.CounterByReach"/>）。
+    /// 技の届きの時間の表（<see cref="ReachCurve"/>）の打ちのうち、物打ちが距離に届く（足りない分が <see cref="MotionTechnique.Window"/> 以内）最初の打ちの時刻を、
+    /// 行き過ぎる深さ（腕の長さ）の分だけ遅いと数え、教科書の重みで割って比べる。重み 0 の技・蹴りは選ばない。届く技が 1 つも無ければ間合いの近さ（<see cref="NearestByRange"/>）。
+    /// 乱数は使わない（同じ値の技は並びの先）。
+    /// </summary>
+    private MotionTechnique EarliestReaching(IReadOnlyList<MotionTechnique> from, float distance)
+    {
+        if (_armReach <= 0f)
+        {
+            return NearestByRange(from, distance);
+        }
+
+        MotionTechnique? best = null;
+        var bestCost = float.MaxValue;
+        foreach (var technique in from)
+        {
+            var weight = Weights?.GetValueOrDefault(technique.Name, 1f) ?? 1f;
+            if (technique.Motion.Kick is not null || weight <= 0f)
+            {
+                continue;
+            }
+
+            var offset = RangeOf(technique) - (MotionAim.Landing(technique, _armReach).Point.Z * _armReach);
+            foreach (var (at, reach) in MotionAim.Curve(technique, _armReach).Strikes)
+            {
+                var depth = (reach * _armReach) + offset - distance; // 正 = 行き過ぎ
+                if (depth < -MotionTechnique.Window)
+                {
+                    continue;
+                }
+
+                var cost = at * (1f + (MathF.Max(0f, depth) / _armReach)) / weight;
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    best = technique;
+                }
+
+                break;
+            }
+        }
+
+        return best ?? NearestByRange(from, distance);
+    }
+
     /// <summary><paramref name="from"/> から 1 つ選ぶ（<see cref="Weights"/> が null なら同じ割合）。</summary>
     private MotionTechnique PickFrom(IReadOnlyList<MotionTechnique> from)
     {
@@ -678,7 +730,7 @@ public sealed class SwordsmanBot : IFighterControl
             {
                 var frame = technique.Motion.Sample(t);
                 _gate = technique.Motion.Kick is null ? GateOf(sense, frame) : 1f;
-                return MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense);
+                return Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense));
             }
 
             EndTechnique(technique);
@@ -723,7 +775,7 @@ public sealed class SwordsmanBot : IFighterControl
             _counter = false;
             _counterPlanned = true;
             _restUntil = _time;
-            _plan = NearestByRange(Pool, distance);
+            _plan = _defense.CounterByReach ? EarliestReaching(Pool, distance) : NearestByRange(Pool, distance);
             _plannedAt = _time;
             _attacking = _hitAndAway is not null;
             _retreating = false;
@@ -791,6 +843,10 @@ public sealed class SwordsmanBot : IFighterControl
         return _currentOffset + (next * _armReach) - distance > overrun;
     }
 
+    /// <summary>返しの打ちの間、受けで開いた体のバネの戻りを刀の手へ移す（<see cref="SwordDefense.CounterSpring"/>）。返しでなければそのまま。</summary>
+    private FighterCommand Sprung(FighterCommand command) =>
+        _counterStrike && _defense.CounterSpring > 0f ? command with { Right = command.Right with { Spring = _defense.CounterSpring } } : command;
+
     /// <summary>技 <paramref name="technique"/> を今の間合い <paramref name="distance"/> から出す。</summary>
     private FighterCommand Strike(MotionTechnique technique, in FighterSense sense, Vector3 face, float distance)
     {
@@ -822,7 +878,7 @@ public sealed class SwordsmanBot : IFighterControl
         UsedRange.Add(range);
         _cut.Cancel();
         _cutState = BladeCut is not null && technique.Motion.Kick is null ? CutState.Waiting : CutState.Off;
-        return MotionImitation.ToCommand(Clear(technique.Motion.Frames[0]), sense, face, _rate, _walkSpeed, _maxTwist);
+        return Sprung(MotionImitation.ToCommand(Clear(technique.Motion.Frames[0]), sense, face, _rate, _walkSpeed, _maxTwist));
     }
 
     /// <summary>
@@ -1070,6 +1126,16 @@ public sealed class SwordsmanBot : IFighterControl
                     adapted = adapted with { Left = WeaponDefense.Cover(sense, threat, adapted.Left, adapted.LeftFacing, OffhandRadius) };
                 }
                 _block = adapted;
+            }
+
+            // 受けの接触が相手の刃を流している間は、受けを解く前に返しへ移る（SwordDefense.CounterOverlap）。
+            if (_counter && _block is not null && _defense.CounterOverlap > 0f && WeaponDefense.SlideShare(sense, _defense) is var slide and > 0f &&
+                WeaponDefense.CounterOpening(sense, _defense, _defense.CounterOverlap * slide))
+            {
+                _defendUntil = _time;
+                _block = null;
+                _evade = _head = Vector3.Zero;
+                return null;
             }
 
             _threatHilt = threat.Line.Hilt;

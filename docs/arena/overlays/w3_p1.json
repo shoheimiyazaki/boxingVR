@@ -1,0 +1,27 @@
+{
+ "jin": {
+  "Defense": {
+   "CounterByReach": true
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "CounterByReach": true
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "CounterByReach": true
+  }
+ },
+ "sean": {
+  "Defense": {
+   "CounterByReach": true
+  }
+ },
+ "daichi": {
+  "Defense": {
+   "CounterByReach": true
+  }
+ }
+}

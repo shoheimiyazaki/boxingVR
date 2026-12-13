@@ -272,7 +272,37 @@ public static class WeaponDefense
     /// 返しの隙: 剣先の向きが体の外を向き、相手の胴の移動を含む先の速度も体から離れ、刃の線全体が CounterTime 秒先まで体を通らない。
     /// 武器を落とした相手にも返せる。攻撃の名前・種類は見ない。
     /// </summary>
-    public static bool CounterOpening(in FighterSense sense, SwordDefense defense)
+    public static bool CounterOpening(in FighterSense sense, SwordDefense defense) => CounterOpening(sense, defense, 0f);
+
+    /// <summary>
+    /// 受けの接触の滑り（<see cref="SwordDefense.CounterOverlap"/>）: 相手の剣先が自分の刃の上にあるとき（刃の線との離れが <see cref="SwordDefense.InterceptGap"/> 以内）、
+    /// 剣先の動き（相手の胴の動きは差し引く）のうち自分の刃に沿う成分の速さ s [腕の長さ/s] から s / (s + LoadSpeed)（0..1）。刃に触れていなければ 0。
+    /// </summary>
+    public static float SlideShare(in FighterSense sense, SwordDefense defense)
+    {
+        ArgumentNullException.ThrowIfNull(defense);
+        var self = sense.SelfWeapon;
+        var blade = sense.OpponentBlade;
+        if (!self.Held || !blade.Present || self.Blade == default || sense.ArmReach <= 0f)
+        {
+            return 0f;
+        }
+
+        var axis = Vector3.Normalize(self.Blade);
+        var tipSelf = self.Grip + (axis * self.Reach);
+        if (Vector3.Distance(blade.Tip, ClosestOnSegment(blade.Tip, self.Grip, tipSelf)) > defense.InterceptGap * sense.ArmReach)
+        {
+            return 0f;
+        }
+
+        var slide = MathF.Abs(Vector3.Dot(blade.TipVelocity - sense.OpponentVelocity, axis)) / sense.ArmReach;
+        return slide / (slide + defense.LoadSpeed);
+    }
+
+    /// <summary>
+    /// 返しの隙（<see cref="CounterOpening(in FighterSense, SwordDefense)"/>）。<paramref name="relax"/>（0..1）だけ、刃の線と体の線に必要な離れを縮める（受けの滑りで先に返す。0 は同じ）。
+    /// </summary>
+    public static bool CounterOpening(in FighterSense sense, SwordDefense defense, float relax)
     {
         ArgumentNullException.ThrowIfNull(defense);
         if (!sense.OpponentBlade.Present)
@@ -296,7 +326,7 @@ public static class WeaponDefense
                 var along = i / (float)(LineSamples - 1);
                 var start = line.At(along);
                 var end = start + (line.VelocityAt(along) * defense.CounterTime);
-                if (Nearest(start, end, top, bottom).Gap < defense.CounterClearance * sense.ArmReach)
+                if (Nearest(start, end, top, bottom).Gap < defense.CounterClearance * (1f - relax) * sense.ArmReach)
                 {
                     return false;
                 }

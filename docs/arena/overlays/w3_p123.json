@@ -1,0 +1,37 @@
+{
+ "jin": {
+  "Defense": {
+   "CounterByReach": true,
+   "CounterOverlap": 0.7,
+   "CounterSpring": 0.5
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "CounterByReach": true,
+   "CounterOverlap": 0.7,
+   "CounterSpring": 0.5
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "CounterByReach": true,
+   "CounterOverlap": 0.7,
+   "CounterSpring": 0.5
+  }
+ },
+ "sean": {
+  "Defense": {
+   "CounterByReach": true,
+   "CounterOverlap": 0.7,
+   "CounterSpring": 0.5
+  }
+ },
+ "daichi": {
+  "Defense": {
+   "CounterByReach": true,
+   "CounterOverlap": 0.7,
+   "CounterSpring": 0.5
+  }
+ }
+}
