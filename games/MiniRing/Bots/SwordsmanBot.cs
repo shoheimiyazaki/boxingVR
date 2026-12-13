@@ -414,6 +414,9 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>テスト用: 全部の技（<see cref="Pool"/>）のうち、間合いが今の距離 <paramref name="distance"/> にいちばん近い技（<see cref="NearestByRange"/>）。</summary>
     internal MotionTechnique NearestAt(float distance) => NearestByRange(Pool, distance);
 
+    /// <summary>テスト用: 全部の技のうち、物打ちが今の距離 <paramref name="distance"/> へいちばん早く届く技（<see cref="EarliestReaching"/>。腕の長さは 1 歩読んでから）。</summary>
+    internal MotionTechnique EarliestAt(float distance) => EarliestReaching(Pool, distance);
+
     /// <summary>
     /// <paramref name="from"/> のうち、間合いが今の距離 <paramref name="distance"/> にいちばん近い技。間合いが同じ（約 3 mm 以内）技が複数あるときは、
     /// 並びの順でなく教科書の重みで種付きの乱数から選ぶ（同じ間合いの技が並びの先頭へ偏らない。1 つだけなら乱数を使わない）。

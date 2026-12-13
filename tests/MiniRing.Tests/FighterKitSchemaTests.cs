@@ -131,7 +131,7 @@ public sealed class FighterKitSchemaTests
             ("身長の比が範囲の外", m => m["body"]!["build"]!["height"] = 1.6),
             ("筋肉の比が範囲の外", m => m["body"]!["build"]!["muscle"] = 0.5),
             ("format が無い", m => m.Remove("format")),
-            ("format が未来の版", m => m["format"] = FighterPackage.Format + 1),
+            ("format が未来の版", m => m["format"] = FighterPackage.Format + 1),
             ("知らない教科書", m => m["textbook"] = "ninja"),
             ("知らない国", m => m["country"] = "atlantis"),
             ("知らないはめる物", m => m["body"]!["wear"] = "claws"),
