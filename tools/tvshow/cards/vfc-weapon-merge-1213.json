@@ -1,0 +1,15 @@
+{
+  "_comment": "守りの統合（ThreatSpeed 1.5 + 構え、LogicVersion 96）の実況つき撮り。VFC の中継。種 701〜706 の下見から面白い試合を選ぶ。",
+  "org": "vfc",
+  "event": "VFC ファイトナイト",
+  "rounds": 3,
+  "break": 25,
+  "out": "media_tmp/tv/vfc-weapon-merge-1213",
+  "scoutSeeds": [701, 702, 703, 704, 705, 706],
+  "partLimitMiB": 29,
+  "commentary": { "writer": "prospective", "model": "haiku", "parallel": 2 },
+  "bouts": [
+    { "red": "jin", "blue": "konrad", "seed": "auto", "bout": "第1試合" },
+    { "red": "edgar", "blue": "jin", "seed": "auto", "bout": "第2試合" }
+  ]
+}
