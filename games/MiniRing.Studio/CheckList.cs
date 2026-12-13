@@ -21,7 +21,7 @@ internal static class CheckList
         return new CheckRow(name, color, detail, scene?.DeepClone().AsObject());
     }).ToArray();
     public static (Vector2 Center, Vector2 Size) Layout(Vector2 screen, int index)
-        => (new Vector2(screen.X / 2, (screen.Y / 2) - 105 + (index * 48)), new Vector2(520, 40));
+        => (new Vector2(300, (screen.Y / 2) - 20 + (index * 48)), new Vector2(520, 40)); // 左側（体は中央・体質カードは右）。上の活動の流れの下
     public static int HitTest(Vector2 point, Vector2 screen)
     {
         for (var i = 0; i < Names.Length; i++)

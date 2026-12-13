@@ -488,7 +488,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     {
         IReadOnlyList<CheckRow> rows; string progress;
         lock (_gate) { rows = _checkRows; progress = _checkProgress; }
-        var text = new List<ScreenTextDraw> { new("CHECKS  " + progress, new Vector2(screen.X / 2, screen.Y / 2 - 160), 18, new Vector4(1, .8f, .3f, 1), TextAnchor.Center) };
+        var text = new List<ScreenTextDraw> { new("CHECKS  " + progress, new Vector2(300, screen.Y / 2 - 75), 18, new Vector4(1, .8f, .3f, 1), TextAnchor.Center) };
         for (var i = 0; i < rows.Count; i++)
         {
             var (c, size) = CheckList.Layout(screen, i);
