@@ -132,14 +132,14 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
     }
 
     /// <summary>武器のキャラが倒れた相手を攻める動画（0.5 倍速）。</summary>
-    public static void VideoWeapon(string attackerId, string victimId, string move, int seed, float seconds, string output, TextWriter console, bool oneHand = false, bool fight = false)
+    public static void VideoWeapon(string attackerId, string victimId, string move, int seed, float seconds, string output, TextWriter console, bool oneHand = false, bool fight = false, bool sideView = false)
     {
         var attacker = MiniRing.Characters.CharacterRoster.Get(attackerId);
         var victim = MiniRing.Characters.CharacterRoster.Get(victimId);
         var red = MiniRing.Characters.CharacterBout.ContenderOf(victim, attackerId);
         var blue = MiniRing.Characters.CharacterBout.ContenderOf(attacker, victimId);
         BoxingGame? game = null;
-        new VideoMaker(1280, 720, 30, speed: 0.5f).Make(red, blue, seed, seconds, output, console,
+        new VideoMaker(1280, 720, 30, speed: 0.5f) { SideView = sideView }.Make(red, blue, seed, seconds, output, console,
             afterStep: time =>
             {
                 if (!fight && time > 2.518f && game is not null)
