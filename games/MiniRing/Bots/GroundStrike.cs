@@ -132,6 +132,12 @@ public sealed record GroundTuning
     /// <summary>ラボの流れる型（<see cref="GroundMove.Form"/>）を使うか（false なら寸法の経路。比べるための切り替え）。</summary>
     public bool UseForms { get; init; } = true;
 
+    /// <summary>ラボの型を流すとき、体が付いてくるのを待つ時計（<see cref="SwingPacing"/>）を使うか。刃先の速さが半分になる（斬り下ろし 27→14 m/s）ので既定は使わない。</summary>
+    public bool FormPacing { get; init; }
+
+    /// <summary>ラボの型を流すとき、刃の線を自分の頭・胴・脚から外へ傾ける通り道（<see cref="SelfClearance"/>）を使うか。ラボの体は自分に当たらないので、本番の体へ入れるには要る。</summary>
+    public bool FormClearance { get; init; } = true;
+
     /// <summary>ラボの型を流すとき、攻めの沈み（<see cref="SinkRate"/> で床へ届くまで頭を下げる量）を足す割合。型の腰の沈み（鍵の <c>Drop</c>）と二重にならないよう、試して決める。</summary>
     public float FormSink { get; init; } = 1f;
 
@@ -598,12 +604,6 @@ public sealed class GroundStrike
     private SwordMotion? FormOf(string name, GroundTool tool)
     {
         var key = (name, tool.Spacing, tool.TwoHanded);
-        // 十字（袈裟 → 逆袈裟）は両手で体の前を横切る。片手（剣と盾）は刃が自分の盾・体を通って削る（edgar の十字で自傷 3625 セル、6/7 本）ので、寸法の経路へ任せる（今後の課題）。
-        if (!tool.TwoHanded && name == "juji")
-        {
-            return null;
-        }
-
         if (!_forms.TryGetValue(key, out var motion))
         {
             var guard = SwordForms.GroundGuard(tool.Spacing, tool.TwoHanded);
@@ -621,7 +621,8 @@ public sealed class GroundStrike
     /// </summary>
     private FighterCommand FormStep(in FighterSense sense, GroundMove m, SwordMotion motion, FighterCommand result, in FighterCommand basis, GroundTool tool, Vector3 face, float dt, float reach)
     {
-        _time += dt;
+        // 体が目標に付いてくるのを待つ（時計の進む割合。立っている相手への型と同じ SwingPacing: 遅れた刃が目標から外れて自分を通るのを避ける）。
+        _time += dt * (_t.FormPacing && sense.SelfWeapon.Held && reach > 0f ? FormGate(sense, motion.Sample(MathF.Max(0f, _time)), reach) : 1f);
         var sinkHead = new Vector3(0f, -_sink * reach * _t.FormSink, 0f);
         if (_time >= motion.Duration)
         {
@@ -635,6 +636,12 @@ public sealed class GroundStrike
         }
 
         var frame = motion.Sample(MathF.Max(0f, _time));
+        if (_t.FormClearance)
+        {
+            // 刃の線が自分の頭・胴・脚から離れるよう、握りの回りで外へ傾ける（立っている相手への型と同じ SelfClearance。経路・手の位置は変えない）。
+            frame = SelfClearance.Adopted.Keep(frame, tool.Length);
+        }
+
         var cmd = MotionImitation.ToCommand(frame, sense, face, FlowForms.Rate, 1e6f, _t.FormMaxTwist);
         var spring = 0f;
         foreach (var strike in motion.Strikes ?? [])
@@ -654,6 +661,16 @@ public sealed class GroundStrike
         }
 
         return BoxingGame.WeaponHand == Hand.Right ? result with { Right = main } : result with { Left = main };
+    }
+
+    private static readonly SwingPacing FormPacing = new();
+
+    private static float FormGate(in FighterSense sense, MotionFrame target, float reach)
+    {
+        var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / reach;
+        var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
+        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
+        return FormPacing.Gate(Vector3.Distance(grip, target.Right), angle);
     }
 
     private GroundTool ToolOf(in FighterSense sense)

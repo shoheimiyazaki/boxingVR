@@ -96,7 +96,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
         {
             var kv = item.Split('=');
             var path = kv[0].Split('.');
-            var v = float.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture);
+            var v = path[^1] == "Form" ? 0f : float.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture);
             if (path[0] == "tune")
             {
                 g = path[1] switch
@@ -105,6 +105,8 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
                     "FormTempo" => g with { FormTempo = v },
                     "FormMaxTwist" => g with { FormMaxTwist = v },
                     "UseForms" => g with { UseForms = v > 0.5f },
+                    "FormPacing" => g with { FormPacing = v > 0.5f },
+                    "FormClearance" => g with { FormClearance = v > 0.5f },
                     _ => throw new ArgumentException($"GROUND_SET: 知らない調整値 {path[1]}"),
                 };
                 continue;
@@ -127,6 +129,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
                 "Duration" => m with { Duration = v },
                 "Stand" => m with { Stand = v },
                 "Reach" => m with { Reach = v },
+                "Form" => m with { Form = kv[1] == "-" ? null : kv[1] },
                 "AimFrom" => m with { AimFrom = v },
                 "AimTo" => m with { AimTo = v },
                 "MaxSink" => m with { MaxSink = v },
