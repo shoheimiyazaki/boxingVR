@@ -95,7 +95,7 @@ try
         "punchlab" => PunchLabCommand(Options.Parse(argv[1..], "study", "depths", "aim", "paths", "defenders", "ranges", "reach", "far", "seeds", "telegraph", "nocap", "log", "video", "slow", "width", "height", "fps")),
         "karatelab" => KarateLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log", "cues", "video", "handsheet")),
         "groundtime" => GroundTimeCommand(Options.Parse(argv[1..], "chars", "seeds", "rounds", "shard", "out", "compare", "labels", "log", "confirm", "drill", "victims", "seconds", "org", "set", "finish", "finish-practice", "practice", "hold-victims", "hold-seeds", "gens", "lambda", "seed", "video", "parallel", "teach", "recheck")),
-        "groundlab" => GroundLabCommand(Options.Parse(argv[1..], "char", "victim", "style", "moves", "bouts", "seconds", "seed", "log", "video", "practice", "candidates", "sigma", "validate")),
+        "groundlab" => GroundLabCommand(Options.Parse(argv[1..], "char", "victim", "one-hand", "fight", "style", "moves", "bouts", "seconds", "seed", "log", "video", "practice", "candidates", "sigma", "validate")),
         "kickbalance" => KickBalanceCommand(Options.Parse(argv[1..], "style", "kicks", "teachings", "bouts", "seconds", "seed", "confirm", "log", "video")),
         "stick" => StickCommand(Options.Parse(StickSwingLab.WithYes(argv[1..]), "style", "kicks", "teachings", "png", "design", "candidates", "seed", "log", "approach", "ground", "moves", "path", "out", "forms", "detail", "swing", "planes", "samples", "weights", "video", "polish", "iterations", "character", "limits", "bvh", "bvh-scale")),
         "clawlab" => ClawLabCommand(Options.Parse(argv[1..], "natural", "cards")),
@@ -1099,7 +1099,8 @@ static int GroundLabCommand(Options o)
     {
         var weaponOutput = Path.GetFullPath(weaponVideo);
         Directory.CreateDirectory(Path.GetDirectoryName(weaponOutput)!);
-        GroundLab.VideoWeapon(videoChar, o.Get("victim") ?? "marcus", o.List("moves", ["kesa"])[0], o.Int("seed", 1), o.Float("seconds", 12f, min: 2f), weaponOutput, Console.Out);
+        GroundLab.VideoWeapon(videoChar, o.Get("victim") ?? "marcus", o.List("moves", ["kesa"])[0], o.Int("seed", 1), o.Float("seconds", 12f, min: 2f), weaponOutput, Console.Out,
+            oneHand: o.Get("one-hand") == "yes", fight: o.Get("fight") == "yes");
         return 0;
     }
 
@@ -1114,7 +1115,7 @@ static int GroundLabCommand(Options o)
     var lab = new GroundLab(o.Int("bouts", 3, min: 1), o.Float("seconds", 20.14f, min: 2f), o.Int("seed", 1), Log);
     if (o.Get("char") is { } weaponChar)
     {
-        lab.RunWeapon(weaponChar, o.Get("victim") ?? "marcus", o.List("moves", ["cut", "thrust", "kesa", "sweep", "juji", "sweep-cut"]));
+        lab.RunWeapon(weaponChar, o.Get("victim") ?? "marcus", o.List("moves", ["cut", "thrust", "kesa", "sweep", "juji", "sweep-cut"]), o.Get("one-hand") == "yes");
         return 0;
     }
 

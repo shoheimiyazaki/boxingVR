@@ -43,7 +43,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
     /// 技 <c>cut</c>・<c>thrust</c> は今までの斬り下ろし・突き下ろし、<c>kesa</c>・<c>sweep</c>・<c>juji</c>・<c>sweep-cut</c> は <see cref="GroundTuning.Variety"/> でその技だけ選ばせる。
     /// 数えるのは、打ち始め・当たり・渡したエネルギー・攻め手が倒れた回数、攻め手の自傷（自分の武器が自分の体を削った量）。
     /// </summary>
-    public void RunWeapon(string attackerId, string victimId, IReadOnlyList<string> moves)
+    public void RunWeapon(string attackerId, string victimId, IReadOnlyList<string> moves, bool oneHand = false)
     {
         var attacker = MiniRing.Characters.CharacterRoster.Get(attackerId);
         var victim = MiniRing.Characters.CharacterRoster.Get(victimId);
@@ -58,6 +58,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
             for (var b = 0; b < bouts; b++)
             {
                 var corners = ForceMove(MiniRing.Characters.CharacterBout.For(victim, attacker, seed + b, referee: false), attacker, move);
+                corners = oneHand ? corners with { CpuTwoHanded = false } : corners;
                 falls += Bout(corners, seed + b, totals);
             }
 
@@ -131,7 +132,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
     }
 
     /// <summary>武器のキャラが倒れた相手を攻める動画（0.5 倍速）。</summary>
-    public static void VideoWeapon(string attackerId, string victimId, string move, int seed, float seconds, string output, TextWriter console)
+    public static void VideoWeapon(string attackerId, string victimId, string move, int seed, float seconds, string output, TextWriter console, bool oneHand = false, bool fight = false)
     {
         var attacker = MiniRing.Characters.CharacterRoster.Get(attackerId);
         var victim = MiniRing.Characters.CharacterRoster.Get(victimId);
@@ -141,13 +142,13 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
         new VideoMaker(1280, 720, 30, speed: 0.5f).Make(red, blue, seed, seconds, output, console,
             afterStep: time =>
             {
-                if (time > 2.518f && game is not null)
+                if (!fight && time > 2.518f && game is not null)
                 {
                     game.Player.Concussion = Out;
                 }
             },
             redWear: victim.Wear, blueWear: attacker.Wear, setup: g => game = g, redWeapon: victim.Weapon, blueWeapon: attacker.Weapon,
-            redCharacter: victim, blueCharacter: attacker, referee: false, editCorners: c => ForceMove(c, attacker, move));
+            redCharacter: victim, blueCharacter: attacker, referee: fight, editCorners: c => (oneHand ? c with { CpuTwoHanded = false } : c) is var one && fight ? one : ForceMove(one, attacker, move));
     }
 
     public void Run(string styleName, IReadOnlyList<string> moves)

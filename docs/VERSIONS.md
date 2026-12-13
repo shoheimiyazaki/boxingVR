@@ -158,6 +158,7 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
+- **98**（2026-12-13、枝 `claude/angry-babbage-517e47`、W5）: 刀・ロングソードを片手で握る（`TwoHanded = false`）剣士は、右手だけの流れる型（`SwordForms.KatanaOneHandFlow`・`LongswordOneHandFlow`: 持たない手は腰 `HipLead`、Tempo 刀 1.35・ロングソード 2.0、切り返し・近間・リヒテナウアーの型は両手だけ）で動く。両手の試合は変わらない（今までこの組は両手の型で片手の握りだった）。キャラのファイルには片手の欄をまだ持たない（`docs/plans/LAB_WEAPON_MOTIONS_PLAN.md` §5）。
 - **97**（2026-12-13、枝 `claude/angry-babbage-517e47`、ラボの武器の技の取り込み W7）: 武器で倒れた相手を攻める技を、斬り下ろし・突き下ろしに足して袈裟・低い薙ぎ・十字（袈裟 → 逆袈裟）・薙ぎ → 打ち下ろしへ。経路は `GroundMove` に横ずれ（`WindSide`・`ThroughSide`）・刃の方位・進む向きへの刃の向き（`EdgeTravel`）・つなぎ（`Then`、`GroundTuning.ChainAt`）を足しただけで、種類での分岐は無い（重みの表 `GroundTuning.Variety` を武器の教科書 `Ground.Variety` に持つ）。groundlab `--char` で、薙ぎは斬り下ろしより削れたセルが多く自傷が少ない。docs/BOT_PDCA.md「ラボの武器の技 W7」。
 - **96**（2026-12-13、⚠ 92・94・95 が別枝で並行したので統合で 96、枝 `claude/upbeat-perlman-be07e7`（作業は claude/vibrant-bhabha-c874f8）、武器の守りの統合）: ThreatSpeed 1.5（92）・構え Stance（94、katana・longsword・swordshield）・Margin 0.7（95、7 本）を 1 本にした。`SwordDefense.Follow`（既定 0）も入る。採否は weaponexcitement 701〜704 の 4 構成（docs/WEAPON_DEFENSE.md）。
 - **94**（2026-12-12、⚠ 並行の案 A・C の枝と番号がぶつかる。統合で確定する、枝 `claude/upbeat-perlman-be07e7`、武器の守り案 B「構え」）: 武器の教科書（katana・longsword・swordshield）に `Stance`（`GuardStance`: 剣先を 0.4 rad 下げ・腰を 0.08 腕の長さ沈める。相手が 1.2 m 以内で全開、2.4 m で基の構え、間は smoothstep）。構えの目標だけを変える（体の強さ・倍率は変えない）。guardlab cycle4: 3 種（1・101・301）の合計で基準より打たれる本数・失うものが減った。`docs/WEAPON_DEFENSE.md` §14。
