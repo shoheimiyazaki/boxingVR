@@ -27,6 +27,74 @@ public sealed class StudioWindowTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    [TestMethod]
+    public void MovePreviewUsesStandingControlForBothFighters()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        Directory.CreateDirectory(package);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            using var studio = new StudioGame(root, new ActivityLog(), "rookie", "move");
+            studio.Step(default, 1f / 240f);
+            Assert.IsInstanceOfType<StudioPunchScene>(studio.SceneGame!.PlayerControl);
+            Assert.IsInstanceOfType<StandGuard>(studio.SceneGame.CpuControl);
+            var control = new StudioPunchScene(MiniRing.FighterKit.StudioMoveEditor.Load(root, "rookie", "jab"), MiniRing.Hand.Left);
+            using var game = new BoxingGame(corners: CharacterBout.For(CharacterRoster.All[0], CharacterRoster.All[1], 1) with
+            {
+                Player = _ => control, Cpu = _ => new StandGuard(), CpuWeapon = null, RedBotStyle = null, Referee = true,
+            });
+            var start = game.Player.PelvisPosition;
+            var maxDistance = 0f;
+            for (var i = 0; i < 960; i++)
+            {
+                game.Step(default, 1f / 240f);
+                var delta = game.Player.PelvisPosition - start;
+                delta.Y = 0;
+                maxDistance = MathF.Max(maxDistance, delta.Length());
+            }
+            Assert.IsLessThan(.5f, maxDistance, $"preview drift: {maxDistance} m");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
+    public void MoveDragSavesOnceAndWatcherReloadDoesNotLoop()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        Directory.CreateDirectory(package);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            using var studio = new StudioGame(root, new ActivityLog(), "rookie", "move");
+            studio.Step(default, 1f / 240f);
+            var calls = 0;
+            using var watcher = new FighterWatcher(() => { Interlocked.Increment(ref calls); studio.Request(null); });
+            watcher.Watch(package);
+            studio.DragMove("duration", [2f]);
+            var path = Path.Combine(package, "moves", "jab.move.json");
+            Assert.IsTrue(File.Exists(path));
+            var move = MiniRing.Motion.MoveFile.Load(path);
+            Assert.AreEqual(MiniRing.Bots.PunchRanges.Duration.Max, move.Punch!.Duration, 1e-5f);
+            Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref calls) > 0, 5000));
+            studio.Step(default, 1f / 240f);
+            Thread.Sleep(FighterWatcher.Debounce * 4);
+            Assert.AreEqual(1, Volatile.Read(ref calls));
+            var queued = Task.Run(() => studio.RequestMoveDrag("through", [0f, .1f, 5f]));
+            Assert.IsTrue(SpinWait.SpinUntil(() => { studio.Step(default, 0f); return queued.IsCompleted; }, 5000));
+            queued.GetAwaiter().GetResult();
+            move = MiniRing.Motion.MoveFile.Load(path);
+            Assert.AreEqual(MiniRing.Bots.PunchRanges.Overshoot.Max, move.Punch!.Overshoot, 1e-5f);
+        }
+        finally { Directory.Delete(root, true); }
+    }
     [TestMethod]
     public void DummyModesAreValidatedAndInstalledInEveryScene()
     {

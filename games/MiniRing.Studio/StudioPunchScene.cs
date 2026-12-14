@@ -10,6 +10,7 @@ internal sealed class StudioPunchScene(MoveFile move, Hand lead) : IFighterContr
 {
     private readonly StandGuard _guard = new();
     private float _time;
+    private Vector3? _home;
     public MoveFile Saved { get; private set; } = move;
     public MoveFile Preview { get; private set; } = move;
     public bool Clamped { get; private set; }
@@ -30,12 +31,18 @@ internal sealed class StudioPunchScene(MoveFile move, Hand lead) : IFighterContr
     public FighterCommand Read(in FighterSense sense, float dt)
     {
         var command = _guard.Read(sense, dt);
+        _home ??= sense.Self.Origin;
+        var towardHome = _home.Value - sense.Self.Origin;
+        towardHome.Y = 0f;
+        var distance = towardHome.Length();
+        var rules = MatchRules.Tv;
+        var move = distance > rules.CornerArrive ? Vector3.Normalize(towardHome) * MathF.Min(1f, distance / rules.CornerSlowDown) * rules.RestWalk : Vector3.Zero;
         var spec = Saved.Punch!.ToSpec();
         _time = (_time + dt) % (spec.Duration + .6f);
         var hand = HandOf(Saved.Punch!);
         var target = spec.Evaluate(hand, MathF.Min(_time, spec.Duration), spec.Duration, Guard(hand, sense.ArmReach), Aim(sense.ArmReach), sense.ArmReach);
         var handCommand = new HandCommand(target, false);
-        return hand == Hand.Left ? command with { Left = handCommand } : command with { Right = handCommand };
+        return hand == Hand.Left ? command with { MoveWorld = move, Left = handCommand } : command with { MoveWorld = move, Right = handCommand };
     }
 
     private static Vector3 World(Fighter fighter, Vector3 local) => fighter.Frame.LocalToWorld(local) + Offset(fighter.Frame, fighter.ArmReach);
@@ -73,7 +80,24 @@ internal sealed class StudioPunchScene(MoveFile move, Hand lead) : IFighterContr
         _grabOffset = hit.Center - Intersection(origin, direction);
     }
 
-    public void BeginDuration() => _drag = 2;
+    public void BeginDuration() { Clamped = false; _drag = 2; }
+
+    public Vector3 HandleLocal(Fighter fighter, int handle) => Local(fighter, Handles(fighter)[handle]);
+
+    // 診断用も窓と同じ光線の選択・ドラッグを通す。
+    public void BeginAt(Fighter fighter, int handle, Vector3 destination)
+    {
+        var point = Handles(fighter)[handle];
+        var delta = World(fighter, destination) - point;
+        var axis = MathF.Abs(Vector3.Dot(Vector3.Normalize(delta == Vector3.Zero ? Vector3.UnitX : delta), Vector3.UnitY)) < .9f ? Vector3.UnitY : Vector3.UnitX;
+        var direction = Vector3.Normalize(Vector3.Cross(delta == Vector3.Zero ? Vector3.UnitX : delta, axis));
+        Begin(fighter, point - direction, direction);
+    }
+
+    public void DragTo(Fighter fighter, Vector3 local)
+    {
+        Drag(fighter, World(fighter, local) - _planeNormal, _planeNormal);
+    }
 
     public void DragDuration(float fraction)
     {

@@ -36,6 +36,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private string _scene;
     private string _moveName = "jab";
     private StudioPunchScene? _punchScene;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<(string Handle, float[] To, TaskCompletionSource<string> Completion)> _moveDrags = new();
+    private bool _disposed;
     private DummyMode? _dummy;
     private (string Combo, float Seconds, int Seed)? _play;
     private bool _reloadRequested;
@@ -173,6 +175,11 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void Step(BoxingInput input, float dt)
     {
         ApplyPending();
+        while (_moveDrags.TryDequeue(out var drag))
+        {
+            try { DragMove(drag.Handle, drag.To); drag.Completion.TrySetResult("ドラッグを完了しました"); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or InvalidDataException or UnauthorizedAccessException) { drag.Completion.TrySetException(e); }
+        }
         if (_checkPlayback?.Type == "drill-guard" && _guardTrial == 0 && Current?.Source.SceneFinished == true)
         {
             lock (_gate) { _guardTrial = 1; _reloadRequested = true; }
@@ -296,7 +303,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             Training = scene == "bag" ? TrainingScene.HeavyBag : null,
         };
         if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
-        if (punchScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), Player = _ => punchScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        if (punchScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => punchScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (checkScene is { Type: "spar" } check) { corners = CharacterBout.For(fighter, opponent, check.Seed); }
         if (checkScene?.Dummy is { } sparDummy) { corners = corners with { Cpu = _ => new DummyControl(sparDummy), CpuWeapon = null, CpuControlStyle = null }; }
         var game = checkScene?.Type switch
@@ -428,11 +435,54 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         else if (pressed) { punch.Begin(current.Game.Player, origin, direction); }
         if (down && punch.DurationDragging) { punch.DragDuration((pixel.X - 20) / 200); }
         else if (down) { punch.Drag(current.Game.Player, origin, direction); }
-        else if (punch.End() is { } edited)
+        else
+        {
+            try { SaveMove(current, punch); }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { ReportError("技を保存できません: " + e.Message); }
+        }
+    }
+
+    private void SaveMove(Loaded current, StudioPunchScene punch)
+    {
+        if (punch.End() is { } edited)
         {
             try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); }
-            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { punch.MarkSaved(punch.Saved); ReportError("技を保存できません: " + e.Message); }
+            catch { punch.MarkSaved(punch.Saved); throw; }
         }
+    }
+
+    internal void DragMove(string handle, float[] to)
+    {
+        if (Scene != "move" || Current is not { } current || _punchScene is not { } punch) { throw new InvalidOperationException("move 場面が必要です"); }
+        if (handle is not ("windup" or "through" or "duration") || to is null || to.Length != (handle == "duration" ? 1 : 3) || to.Any(v => !float.IsFinite(v) || MathF.Abs(v) > 100f))
+            { throw new ArgumentException("handle と to が不正です"); }
+        if (handle == "duration")
+        {
+            var range = MiniRing.Bots.PunchRanges.Duration;
+            var start = (punch.Preview.Punch!.Duration - range.Min) / (range.Max - range.Min);
+            punch.BeginDuration();
+            for (var i = 1; i <= 10; i++) { punch.DragDuration(start + ((to[0] - start) * i / 10f)); }
+        }
+        else
+        {
+            var target = new Vector3(to[0], to[1], to[2]);
+            var index = handle == "windup" ? 0 : 1;
+            var start = punch.HandleLocal(current.Game.Player, index);
+            punch.BeginAt(current.Game.Player, index, target);
+            for (var i = 1; i <= 10; i++) { punch.DragTo(current.Game.Player, Vector3.Lerp(start, target, i / 10f)); }
+        }
+        SaveMove(current, punch);
+    }
+
+    public string RequestMoveDrag(string handle, float[] to)
+    {
+        var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_gate)
+        {
+            if (_disposed) { throw new InvalidOperationException("スタジオは終了しました"); }
+            _moveDrags.Enqueue((handle, (float[])to.Clone(), completion));
+        }
+        return completion.Task.GetAwaiter().GetResult();
     }
 
     /// <summary>ユーザーが指した点のピン（言葉はチャットで受ける）。</summary>
@@ -547,7 +597,12 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void Dispose()
     {
         Loaded? old;
-        lock (_gate) { (old, _current) = (_current, null); }
+        lock (_gate)
+        {
+            _disposed = true;
+            (old, _current) = (_current, null);
+            while (_moveDrags.TryDequeue(out var drag)) { drag.Completion.TrySetException(new InvalidOperationException("スタジオは終了しました")); }
+        }
         old?.Dispose();
         Loaded? ghost;
         lock (_gate) { (ghost, _ghost) = (_ghost, null); }

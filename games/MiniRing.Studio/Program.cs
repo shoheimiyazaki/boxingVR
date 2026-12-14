@@ -86,6 +86,9 @@ StudioReply Handle(StudioRequest request)
         }
         case "feedback":
             return new StudioReply(true, "feedback", Pins: JsonSerializer.Serialize(studio.Pins.Drain()));
+        case "move_drag":
+            if (request.Handle is null || request.To is null) { return new StudioReply(false, Error: "handle と to が必要です"); }
+            return Status(studio.RequestMoveDrag(request.Handle, request.To));
         case "ask":
             if (string.IsNullOrWhiteSpace(request.Text) || request.Options is not { Length: > 0 }) { return new StudioReply(false, Error: "質問と選択肢が要ります / question and options required"); }
             var dialog = new AskDialog(request.Text, request.Options);
