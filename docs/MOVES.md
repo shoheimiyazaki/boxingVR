@@ -1,4 +1,4 @@
-# 技ファイル（P1a）
+# 技ファイル（P1b）
 
 `*.move.json` は `id`（小文字・数字・`-`・`_`）と `kind` を持つ。継承は未対応。威力の倍率は持たない。
 
@@ -7,6 +7,8 @@
 ```
 
 拳の各欄は `PunchMove` と同じ。範囲は `PunchRanges` が唯一の定義。`tunable` は欄名をキー、`min` と `max` を値とする任意の調整範囲。
+
+パッケージの `moves/` 内の拳は `id` で技を指定し、教科書と教育（相手別を含む）の後に重ねる。未指定の技はそのまま。拳の id は `jab`、`cross`、`leadhook`、`rearhook`、`leaduppercut`、`rearuppercut`、`bodyjab`、`bodycross`、`leadbodyhook`、`rearbodyhook`、`overhand`、`feint`。未知の拳の id や拳の id と flow の組み合わせは拒否する。値は読み込み時に固定し、試合開始時の技表をリプレイに保存する。`fighter_move_validate` は教育後の値と反映後の差分を返す。flow の実行への接続は未対応。
 
 `flow` は `cuts`（手 `hand`、胴 `torso`、腰 `hip`、脚 `legs`、的 `strikes` の鍵）と斬り間の秒数 `gaps` を持つ。鍵の時刻は正で増加する。鍵の座標は既存 `FlowForms` のラボの枠（メートル）であり、`Build` が体の枠へ変換する。
 
