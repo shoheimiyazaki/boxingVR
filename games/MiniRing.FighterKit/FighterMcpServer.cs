@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
@@ -96,7 +96,29 @@ internal static class FighterMcpTools
             throw new InvalidDataException("file: expected a move filename.");
         }
         var move = MoveFile.Load(Path.Combine(directory, file));
-        return new JsonObject { ["id"] = move.Id, ["kind"] = move.Kind, ["file"] = file };
+        var parsed = FighterPackage.ReadMoves([("moves/" + file, File.ReadAllBytes(Path.Combine(directory, file)))]);
+        var diff = new JsonObject();
+        if (move.Kind == "punch")
+        {
+            var fighter = CharacterRoster.LoadFile(Path.GetDirectoryName(directory)!, Kit.UserIds(Root(root)));
+            var technique = parsed.Keys.Single();
+            var before = (fighter with { PunchOverrides = null }).Style.Punches.MoveOf(technique);
+            var after = fighter.Style.Punches.MoveOf(technique);
+            foreach (var property in typeof(MiniRing.Bots.PunchMove).GetProperties())
+            {
+                var oldValue = property.GetValue(before);
+                var newValue = property.GetValue(after);
+                if (!Equals(oldValue, newValue))
+                {
+                    diff[property.Name] = new JsonObject
+                    {
+                        ["before"] = JsonSerializer.SerializeToNode(oldValue),
+                        ["after"] = JsonSerializer.SerializeToNode(newValue),
+                    };
+                }
+            }
+        }
+        return new JsonObject { ["id"] = move.Id, ["kind"] = move.Kind, ["file"] = file, ["diff"] = diff };
     });
 
     private static string? MoveDirectory(string id, string? root)
