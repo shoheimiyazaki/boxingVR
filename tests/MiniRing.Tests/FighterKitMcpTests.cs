@@ -74,6 +74,16 @@ public sealed class FighterKitMcpTests
             var validMove = await Tool(31, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "jab.move.json" });
             Assert.IsTrue((bool)validMove["ok"]!);
             Assert.AreEqual(1f, (float)validMove["result"]!["diff"]!["Duration"]!["after"]!);
+            var flowPath = Path.Combine(moveFolder, "flow-men.move.json");
+            var flow = MiniRing.Motion.MoveExport.KatanaFlows().Single(m => m.Id == "flow-men");
+            var cut = flow.Cuts![0];
+            var hand = cut.Hand.ToArray();
+            hand[1] = hand[1] with { Fist = hand[1].Fist + new System.Numerics.Vector3(0.2f, 0f, 0f) };
+            (flow with { Cuts = [cut with { Hand = hand }] }).Save(flowPath);
+            var validFlow = await Tool(33, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "flow-men.move.json" });
+            Assert.IsTrue((bool)validFlow["ok"]!, validFlow.ToJsonString());
+            Assert.IsNotNull(validFlow["result"]!["diff"]!["Cuts"]);
+            File.Delete(flowPath);
             File.WriteAllText(movePath, "{}");
             var invalidMove = await Tool(32, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "jab.move.json" });
             Assert.IsFalse((bool)invalidMove["ok"]!);

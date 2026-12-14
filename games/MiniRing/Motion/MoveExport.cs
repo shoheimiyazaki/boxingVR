@@ -13,6 +13,15 @@ public static class MoveExport
             new MoveFile { Id = id, Kind = "punch", Punch = PunchBook.Default.MoveOf(technique) }.Save(Path.Combine(directory, id + ".move.json"));
         }
 
+        foreach (var move in KatanaFlows())
+        {
+            move.Save(Path.Combine(directory, move.Id + ".move.json"));
+        }
+    }
+
+    public static IReadOnlyList<MoveFile> KatanaFlows()
+    {
+        var result = new List<MoveFile>();
         var b = SwordForms.KatanaFlowCuts;
         var cuts = new Dictionary<string, FlowForms.Cut>
         {
@@ -34,13 +43,14 @@ public static class MoveExport
         foreach (var (name, gap, sequence) in combos)
         {
             var id = "flow-" + name;
-            new MoveFile { Id = id, Kind = "flow", Cuts = sequence, Gaps = [.. sequence.Skip(1).Select(_ => gap)] }.Save(Path.Combine(directory, id + ".move.json"));
+            result.Add(new MoveFile { Id = id, Kind = "flow", Cuts = sequence, Gaps = [.. sequence.Skip(1).Select(_ => gap)] });
         }
         foreach (var (name, cut) in cuts)
         {
             var id = "flow-" + name;
-            new MoveFile { Id = id, Kind = "flow", Cuts = [cut], Gaps = [] }.Save(Path.Combine(directory, id + ".move.json"));
+            result.Add(new MoveFile { Id = id, Kind = "flow", Cuts = [cut], Gaps = [] });
         }
+        return result;
     }
 }
 

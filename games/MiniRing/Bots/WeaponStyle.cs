@@ -22,6 +22,8 @@ public sealed record WeaponStyle
 {
     public string Name { get; init; } = "weapon";
 
+    public IReadOnlyDictionary<string, MoveFile>? FlowMoves { get; init; }
+
     // ── 剣士（刀・ロングソード）──
 
     /// <summary>守り方（<see cref="SwordDefense"/>）。既定は練習試合で選んだ守り（足と頭で外す）。</summary>
@@ -145,6 +147,15 @@ public sealed record WeaponStyle
             throw new ArgumentOutOfRangeException(nameof(Defense), "Defense・Aim は null にできません。");
         }
 
+        foreach (var (id, move) in FlowMoves ?? new Dictionary<string, MoveFile>())
+        {
+            if (move is null || move.Id != id || move.Kind != "flow" || !FormSwordsman.Forms(WeaponKind.Katana).Any(form => form.Name == id))
+            {
+                throw new InvalidDataException($"FlowMoves: invalid flow '{id}'");
+            }
+            move.Validate();
+        }
+
         _ = Defense.Validated();
         _ = HitAndAway?.Validated();
         _ = Aim.Validated();
@@ -243,9 +254,9 @@ public sealed record WeaponStyle
     public static WeaponStyle FromJson(string json)
         => (JsonSerializer.Deserialize<WeaponStyle>(json, ReadOptions) ?? throw new JsonException("空の武器のスタイルです。")).Validated();
 
-    internal static readonly JsonSerializerOptions ReadOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    internal static readonly JsonSerializerOptions ReadOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, IncludeFields = true };
 
-    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true, IncludeFields = true };
 }
 
 /// <summary>

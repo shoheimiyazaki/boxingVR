@@ -118,6 +118,21 @@ internal static class FighterMcpTools
                 }
             }
         }
+        if (move.Kind == "flow")
+        {
+            var original = MoveExport.KatanaFlows().Single(m => m.Id == move.Id);
+            var options = new JsonSerializerOptions { IncludeFields = true };
+            foreach (var property in new[] { nameof(MoveFile.Cuts), nameof(MoveFile.Gaps) })
+            {
+                var info = typeof(MoveFile).GetProperty(property)!;
+                var before = JsonSerializer.SerializeToNode(info.GetValue(original), options);
+                var after = JsonSerializer.SerializeToNode(info.GetValue(move), options);
+                if (!JsonNode.DeepEquals(before, after))
+                {
+                    diff[property] = new JsonObject { ["before"] = before, ["after"] = after };
+                }
+            }
+        }
         return new JsonObject { ["id"] = move.Id, ["kind"] = move.Kind, ["file"] = file, ["diff"] = diff };
     });
 

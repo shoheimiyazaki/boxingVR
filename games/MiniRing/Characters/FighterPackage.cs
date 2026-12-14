@@ -219,12 +219,26 @@ public static class FighterPackage
             {
                 throw new InvalidDataException($"{path}: kind: expected punch for '{move.Id}'");
             }
+            else if (!FormSwordsman.Forms(WeaponKind.Katana).Any(form => form.Name == move.Id))
+            {
+                throw new InvalidDataException($"{path}: id: unknown flow name '{move.Id}'");
+            }
             if (!ids.Add(move.Id))
             {
                 throw new InvalidDataException($"{path}: duplicate move id {move.Id}");
             }
         }
         return new System.Collections.ObjectModel.ReadOnlyDictionary<Technique, PunchMove>(punches);
+    }
+
+    public static IReadOnlyDictionary<string, MoveFile> ReadFlowMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files)
+    {
+        var items = files.ToArray();
+        _ = ReadMoves(items);
+        return items.Where(f => Normalize(f.RelativePath).StartsWith("moves/", StringComparison.Ordinal))
+            .Select(f => MoveFile.Parse(DecodeText(f.Bytes), f.RelativePath))
+            .Where(m => m.Kind == "flow")
+            .ToDictionary(m => m.Id, StringComparer.Ordinal);
     }
     /// <summary>目録だけのパッケージ（1 つのファイルのキャラ: 新人・キャラメイクの保存）のハッシュ。</summary>
     public static string HashOfManifest(string json)
@@ -240,7 +254,7 @@ public static class FighterPackage
         return (result.Json, result.Hash);
     }
 
-    public static (string Json, string Hash, IReadOnlyDictionary<Technique, PunchMove> Moves) ReadDirectoryWithMoves(string directory)
+    public static (string Json, string Hash, IReadOnlyDictionary<Technique, PunchMove> Moves, IReadOnlyDictionary<string, MoveFile> Flows) ReadDirectoryWithMoves(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         if (!Directory.Exists(directory))
@@ -256,7 +270,7 @@ public static class FighterPackage
         var content = files.Where(f => !InCard(Normalize(f.Path))).Select(f => (f.Path, File.ReadAllBytes(f.Full))).ToList();
         var moves = ReadMoves(content);
         var manifest = content.Single(f => Normalize(f.Path) == ManifestName).Item2;
-        return (DecodeText(manifest), Hash(content), moves);
+        return (DecodeText(manifest), Hash(content), moves, ReadFlowMoves(content));
     }
 
     /// <summary>
