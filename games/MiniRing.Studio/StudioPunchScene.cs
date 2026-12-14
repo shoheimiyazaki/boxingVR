@@ -41,7 +41,7 @@ internal sealed class StudioPunchScene(MoveFile move, Hand lead) : IFighterContr
     private static Vector3 World(Fighter fighter, Vector3 local) => fighter.Frame.LocalToWorld(local) + Offset(fighter.Frame, fighter.ArmReach);
     private static Vector3 Local(Fighter fighter, Vector3 world) => fighter.Frame.WorldToLocal(world - Offset(fighter.Frame, fighter.ArmReach));
     private Vector3[] Handles(Fighter fighter) =>
-    [World(fighter, PunchHandles.Windup(Preview.Punch!, Hand, fighter.ArmReach)), World(fighter, PunchHandles.Through(Preview.Punch!, Aim(fighter.ArmReach), fighter.ArmReach))];
+    [World(fighter, PunchHandles.Windup(Preview.Punch!, Hand, fighter.ArmReach)), World(fighter, PunchHandles.Through(Preview.Punch!, Hand, Aim(fighter.ArmReach), fighter.ArmReach))];
 
     public IEnumerable<DebugLine> Lines(Fighter fighter)
     {
@@ -94,7 +94,7 @@ internal sealed class StudioPunchScene(MoveFile move, Hand lead) : IFighterContr
         if (_drag is < 0 or 2) { return; }
         var position = Local(fighter, Intersection(origin, direction) + _grabOffset);
         var punch = _drag == 0 ? PunchHandles.WithWindup(Preview.Punch!, Hand, fighter.ArmReach, position)
-            : PunchHandles.WithThrough(Preview.Punch!, Aim(fighter.ArmReach), fighter.ArmReach, position);
+            : PunchHandles.WithThrough(Preview.Punch!, Hand, Aim(fighter.ArmReach), fighter.ArmReach, position);
         if (_drag == 0)
         {
             var constrained = PunchHandles.Windup(punch, Hand, fighter.ArmReach);
@@ -104,7 +104,8 @@ internal sealed class StudioPunchScene(MoveFile move, Hand lead) : IFighterContr
         {
             var aim = PunchPath.Strikable(Aim(fighter.ArmReach), fighter.ArmReach);
             var directionOfPunch = Vector3.Normalize(aim);
-            var raw = Vector3.Dot(position - aim, directionOfPunch) / fighter.ArmReach;
+            var unswept = position + new Vector3(Hand.LocalSide() * Preview.Punch!.Sweep * fighter.ArmReach, 0f, 0f);
+            var raw = Vector3.Dot(unswept - aim, directionOfPunch) / fighter.ArmReach;
             Clamped = raw < PunchRanges.Overshoot.Min || raw > PunchRanges.Overshoot.Max;
         }
         Preview = Preview with { Punch = punch };

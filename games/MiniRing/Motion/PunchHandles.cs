@@ -19,16 +19,17 @@ public static class PunchHandles
         };
     }
 
-    public static Vector3 Through(PunchMove move, Vector3 aim, float reach)
-        => PunchPath.Through(aim, move.Overshoot, reach);
+    public static Vector3 Through(PunchMove move, Hand hand, Vector3 aim, float reach)
+        => PunchPath.Through(aim, move.Overshoot, reach) - new Vector3(hand.LocalSide() * move.Sweep * reach, 0f, 0f);
 
-    public static PunchMove WithThrough(PunchMove move, Vector3 aim, float reach, Vector3 position)
+    public static PunchMove WithThrough(PunchMove move, Hand hand, Vector3 aim, float reach, Vector3 position)
     {
         Check(reach, position);
         Check(reach, aim);
         var start = PunchPath.Strikable(aim, reach);
         var direction = start.LengthSquared() > 1e-8f ? Vector3.Normalize(start) : Vector3.UnitZ;
-        return move with { Overshoot = Math.Clamp(Vector3.Dot(position - start, direction) / reach, PunchRanges.Overshoot.Min, PunchRanges.Overshoot.Max) };
+        var unswept = position + new Vector3(hand.LocalSide() * move.Sweep * reach, 0f, 0f);
+        return move with { Overshoot = Math.Clamp(Vector3.Dot(unswept - start, direction) / reach, PunchRanges.Overshoot.Min, PunchRanges.Overshoot.Max) };
     }
 
     private static void Check(float reach, Vector3 position)
