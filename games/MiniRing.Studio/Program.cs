@@ -4,6 +4,7 @@ using System.Numerics;
 using Aigis.Player;
 using MiniRing;
 using MiniRing.Characters;
+using MiniRing.FighterKit;
 using MiniRing.Studio;
 using Silk.NET.Input;
 
@@ -29,6 +30,7 @@ var scene = Option("--scene") ?? "stand";
 StudioGame.ValidateScene(scene);
 var dummy = StudioGame.ParseDummy(Option("--dummy"));
 using var studio = new StudioGame(root, log, initial, scene, dummy);
+if (scene == "move") { studio.Request(initial, scene, move: Option("--move") ?? "jab"); }
 if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
 string? pendingCamera = null;
@@ -99,17 +101,29 @@ StudioReply Handle(StudioRequest request)
             finally { studio.CloseDialog(dialog); }
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
-            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks です"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks" or "move")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks / move です"); }
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
             var dummyMode = StudioGame.ParseDummy(request.Dummy);
-            studio.Request(request.Id, request.Scene ?? "stand", dummyMode);
+            if (request.Scene == "move") { _ = StudioMoveEditor.Load(root, request.Id, request.Move ?? "jab"); }
+            studio.Request(request.Id, request.Scene ?? "stand", dummyMode, request.Move ?? (request.Scene == "move" ? "jab" : null));
             if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
             return Status("表示を要求しました / show requested");
         case "play_scene":
             if (request.Text is null) { return new StudioReply(false, Error: "scene が必要です"); }
-            try { studio.PlayCheckScene(JsonNode.Parse(request.Text)?.AsObject() ?? throw new ArgumentException("scene が不正です")); }
+            try
+            {
+                var requestedScene = JsonNode.Parse(request.Text)?.AsObject() ?? throw new ArgumentException("scene が不正です");
+                if ((string?)requestedScene["type"] == "move")
+                {
+                    var id = (string?)requestedScene["fighter"] ?? throw new ArgumentException("fighter が必要です");
+                    var move = (string?)requestedScene["move"] ?? "jab";
+                    _ = StudioMoveEditor.Load(root, id, move);
+                    studio.Request(id, "move", move: move);
+                }
+                else { studio.PlayCheckScene(requestedScene); }
+            }
             catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException or FormatException) { return new StudioReply(false, Error: e.Message); }
             return Status("場面の再生を要求しました");
         case "play":
@@ -162,6 +176,7 @@ try
         Watch();
         if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
         studio.SetMouse(input.MousePosition);
+        if (studio.Dialog is null) { studio.MoveHandle(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Right), input.IsMouseButtonDown(MouseButton.Right)); }
         if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
         if ((input.WasKeyPressed(Key.P) || input.WasMouseButtonPressed(MouseButton.Middle)) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)

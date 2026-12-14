@@ -34,6 +34,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private readonly object _gate = new();
     private string? _requestedId;
     private string _scene;
+    private string _moveName = "jab";
+    private StudioPunchScene? _punchScene;
     private DummyMode? _dummy;
     private (string Combo, float Seconds, int Seed)? _play;
     private bool _reloadRequested;
@@ -72,7 +74,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     internal BoxingGame? SceneGame => Current?.Game;
     public static void ValidateScene(string scene)
     {
-        if (scene is not ("stand" or "bag" or "dummy" or "checks")) { throw new ArgumentException("scene は stand / bag / dummy / checks です", nameof(scene)); }
+        if (scene is not ("stand" or "bag" or "dummy" or "checks" or "move")) { throw new ArgumentException("scene は stand / bag / dummy / checks / move です", nameof(scene)); }
     }
 
     /// <summary>今の体の頭の位置・腰の位置（物理の空間）。まだ無ければ null。</summary>
@@ -90,13 +92,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     }
 
     /// <summary>表示するファイターを替える（<paramref name="id"/> が null なら今のまま読み直す）。どのスレッドからでも。</summary>
-    public void Request(string? id, string? scene = null, DummyMode? dummy = null)
+    public void Request(string? id, string? scene = null, DummyMode? dummy = null, string? move = null)
     {
         if (scene is not null) { ValidateScene(scene); }
         lock (_gate)
         {
             if (id is not null) { _requestedId = id; }
             if (scene is not null) { _scene = scene; }
+            if (move is not null) { _moveName = move; }
             if (scene is not null) { _dummy = dummy ?? (scene == "dummy" ? DummyMode.Still : null); _play = null; _checkPlayback = null; }
             _reloadRequested = true;
         }
@@ -266,7 +269,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             old?.Dispose();
             _log.Add($"表示: {fighter.Name} ({fighter.Id}) 身長比 {fighter.Build.Height:0.###}", _clock.Elapsed.TotalSeconds);
         }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or InvalidDataException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or InvalidDataException or UnauthorizedAccessException)
         {
             ReportError($"{id}: 世界を作れません: {e.Message}");
         }
@@ -286,12 +289,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
                 : FighterLoader.Load(_root, blue).Fighter ?? throw new ArgumentException("相手を読み込めません")
             : CharacterRoster.All.First(c => c.Id != fighter.Id);
         var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
+        var punchScene = scene == "move" && !ghost ? new StudioPunchScene(StudioMoveEditor.Load(_root, fighter.Id, _moveName), fighter.Style.Lead) : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
             Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
             Training = scene == "bag" ? TrainingScene.HeavyBag : null,
         };
         if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        if (punchScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), Player = _ => punchScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (checkScene is { Type: "spar" } check) { corners = CharacterBout.For(fighter, opponent, check.Seed); }
         if (checkScene?.Dummy is { } sparDummy) { corners = corners with { Cpu = _ => new DummyControl(sparDummy), CpuWeapon = null, CpuControlStyle = null }; }
         var game = checkScene?.Type switch
@@ -305,8 +310,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             var subject = trainee ? game.Cpu : game.Player;
             var ct = CtSection.Capture(subject);
-            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f);
             var presentation = new SnapshotMatchGame(game, source, () => 1f);
+            if (!ghost) { _punchScene = punchScene; }
             return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee);
         }
         catch
@@ -325,6 +331,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var extra = new List<DebugLine>(lines);
         var display = current.Game.Display;
         extra.AddRange(Ruler(current, display));
+        if (Scene == "move" && _punchScene is { } punch) { extra.AddRange(punch.Lines(current.Game.Player)); }
         ChangedPart parts;
         double start;
         lock (_gate) { (parts, start) = (_highlight, _highlightStart); }
@@ -373,6 +380,12 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var list = new List<ScreenTextDraw>(_log.Text(screenSizePixels));
         if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { list.AddRange(dialog.Build(screenSizePixels, _mouse).Texts); }
         if (Scene == "checks") { list.AddRange(CheckTexts(screenSizePixels)); }
+        if (Scene == "move" && _punchScene is { } punch)
+        {
+            list.Add(new ScreenTextDraw($"{_moveName}  右ドラッグ: ハンドル  L {punch.Preview.Punch!.Lateral:0.00}  Low {punch.Preview.Punch.Low:0.00}  奥 {punch.Preview.Punch.Overshoot:0.00}", new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
+            list.Add(new ScreenTextDraw($"時間 {punch.Preview.Punch.Duration:0.00} 秒", new Vector2(235, screenSizePixels.Y - 72), 16, new Vector4(1, .8f, .3f, 1)));
+            if (punch.Clamped) { list.Add(new ScreenTextDraw("範囲の端に収めています", new Vector2(400, screenSizePixels.Y - 72), 16, new Vector4(1, .5f, .3f, 1))); }
+        }
         var current = Current;
         if (current is not null)
         {
@@ -393,11 +406,34 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         _lastViewProjection = viewProjection;
         var shapes = new List<UiShapeDraw>(Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? []);
         if (Scene == "checks") { shapes.AddRange(CheckShapes(screenSizePixels)); }
+        if (Scene == "move" && _punchScene is { } punch)
+        {
+            var range = MiniRing.Bots.PunchRanges.Duration;
+            var fraction = (punch.Preview.Punch!.Duration - range.Min) / (range.Max - range.Min);
+            shapes.Add(new UiShapeDraw(new Vector2(120, screenSizePixels.Y - 60), new Vector2(200, 4), new Vector4(.3f, .6f, .8f, 1)));
+            shapes.Add(new UiShapeDraw(new Vector2(20 + (200 * fraction), screenSizePixels.Y - 60), new Vector2(12, 20), new Vector4(1, .7f, .2f, 1)));
+        }
         if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { shapes.AddRange(dialog.Build(screenSizePixels, _mouse).Shapes); }
         return shapes;
     }
 
     private Matrix4x4 _lastViewProjection = Matrix4x4.Identity;
+
+    public void MoveHandle(Vector2 pixel, Vector2 screen, bool pressed, bool down)
+    {
+        if (Scene != "move" || Current is not { } current || _punchScene is not { } punch) { return; }
+        var (origin, direction) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
+        origin = DisplaySpace.Standard.ToPhysics(origin);
+        if (pressed && pixel.X is >= 20 and <= 220 && MathF.Abs(pixel.Y - (screen.Y - 60)) <= 16) { punch.BeginDuration(); }
+        else if (pressed) { punch.Begin(current.Game.Player, origin, direction); }
+        if (down && punch.DurationDragging) { punch.DragDuration((pixel.X - 20) / 200); }
+        else if (down) { punch.Drag(current.Game.Player, origin, direction); }
+        else if (punch.End() is { } edited)
+        {
+            try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { punch.MarkSaved(punch.Saved); ReportError("技を保存できません: " + e.Message); }
+        }
+    }
 
     /// <summary>ユーザーが指した点のピン（言葉はチャットで受ける）。</summary>
     public FeedbackPins Pins { get; } = new();

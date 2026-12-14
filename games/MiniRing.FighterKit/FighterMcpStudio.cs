@@ -120,7 +120,7 @@ internal static class FighterMcpStudioTools
             StudioClient.Narrate($"{id}: {move} の経路を保存しました");
             return Json(new { ok = true, move = result });
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
             return Json(new { ok = false, error = e.Message }, true);
         }
@@ -141,9 +141,9 @@ internal static class FighterMcpStudioTools
     }
 
     [McpServerTool(Name = "show"), Description("窓に体を表示 / Show a fighter in the studio (scene: stand|bag|dummy|checks; camera: front|side|top; dummy: still|guard|evade).")]
-    public static CallToolResult Show(string id, string scene = "stand", string? camera = null, string? dummy = null)
+    public static CallToolResult Show(string id, string scene = "stand", string? camera = null, string? dummy = null, string? move = null)
     {
-        var reply = StudioClient.Send(t => new StudioRequest(t, "show", id, scene, camera, Dummy: dummy), TimeSpan.FromSeconds(10), out var why);
+        var reply = StudioClient.Send(t => new StudioRequest(t, "show", id, scene, camera, Dummy: dummy, Move: move), TimeSpan.FromSeconds(10), out var why);
         return Reply(reply, why);
     }
 

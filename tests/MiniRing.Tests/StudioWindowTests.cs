@@ -9,6 +9,25 @@ namespace MiniRing.Tests;
 public sealed class StudioWindowTests
 {
     [TestMethod]
+    public void MoveSceneLoadsPackageAndDrawsTargetPath()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        Directory.CreateDirectory(package);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            using var studio = new StudioGame(root, new ActivityLog(), "rookie", "move");
+            studio.Step(default, 1f / 240f);
+            Assert.IsNotNull(studio.SceneGame);
+            Assert.IsInstanceOfType<StudioPunchScene>(studio.SceneGame.PlayerControl);
+            Assert.IsGreaterThan(100, studio.BuildRenderables().Lines.Count);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+    [TestMethod]
     public void DummyModesAreValidatedAndInstalledInEveryScene()
     {
         foreach (var scene in new[] { "stand", "bag", "dummy" })

@@ -73,7 +73,8 @@ public sealed record StudioRequest(
     [property: JsonPropertyName("dummy")] string? Dummy = null,
     [property: JsonPropertyName("seconds")] double? Seconds = null,
     [property: JsonPropertyName("seed")] int? Seed = null,
-    [property: JsonPropertyName("root")] string? Root = null);
+    [property: JsonPropertyName("root")] string? Root = null,
+    [property: JsonPropertyName("move")] string? Move = null);
 
 /// <summary>窓の答え。</summary>
 public sealed record StudioReply(
