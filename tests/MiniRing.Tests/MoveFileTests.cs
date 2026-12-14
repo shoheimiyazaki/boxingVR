@@ -7,6 +7,27 @@ namespace MiniRing.Tests;
 public sealed class MoveFileTests
 {
     [TestMethod]
+    public void PackagePunchOverridesEducationAndRejectsUnknownNames()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        var moves = Path.Combine(package, "moves");
+        Directory.CreateDirectory(moves);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            var path = Path.Combine(moves, "jab.move.json");
+            new MoveFile { Id = "jab", Kind = "punch", Punch = PunchBook.Default.Jab with { Duration = 1f } }.Save(path);
+            var fighter = MiniRing.Characters.CharacterRoster.LoadFile(package);
+            Assert.AreEqual(1f, fighter.Style.Punches.Jab.Duration);
+            new MoveFile { Id = "unknown", Kind = "punch", Punch = PunchBook.Default.Jab }.Save(path);
+            Assert.ThrowsExactly<InvalidDataException>(() => MiniRing.Characters.CharacterRoster.LoadFile(package));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+    [TestMethod]
     public void PunchesRoundTrip()
     {
         var path = Path.GetTempFileName();

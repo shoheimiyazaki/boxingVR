@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -82,7 +82,7 @@ public static class CharacterRoster
             }
 
             var manifest = files.Single(f => f.RelativePath == FighterPackage.ManifestName).Bytes;
-            sources.Add(new FighterSource($"roster/{id}/{FighterPackage.ManifestName}", FighterPackage.DecodeText(manifest), FighterPackage.Hash(files), id));
+            sources.Add(new FighterSource($"roster/{id}/{FighterPackage.ManifestName}", FighterPackage.DecodeText(manifest), FighterPackage.Hash(files), id, FighterPackage.ReadMoves(files)));
         }
 
         return FromSources(sources, null, language);
@@ -108,7 +108,7 @@ public static class CharacterRoster
     /// <summary>
     /// 読み込む 1 人ぶんの元: 表示のためのファイル名・目録の JSON・パッケージの中身のハッシュ・パッケージの id（フォルダの名前。1 つのファイルのキャラなら null）。
     /// </summary>
-    private sealed record FighterSource(string FileName, string Json, string Hash, string? PackageId);
+    private sealed record FighterSource(string FileName, string Json, string Hash, string? PackageId, IReadOnlyDictionary<Technique, PunchMove>? Moves = null);
 
     /// <summary>指定した言語の名簿（言語ごとに 1 回だけ読む。<c>locales.&lt;言語&gt;</c> が本体に重なる）。テストなど、全体の言語を触りたくないとき。</summary>
     public static IReadOnlyList<FighterCharacter> ForLanguage(string language)
@@ -238,7 +238,7 @@ public static class CharacterRoster
             try
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
-                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash };
+                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves };
                 ValidateEducation(character, known);
                 list.Add((order, character));
             }
@@ -311,9 +311,9 @@ public static class CharacterRoster
             return new FighterSource(Path.GetFileName(path), json, FighterPackage.HashOfManifest(json), null);
         }
 
-        var (manifest, hash) = FighterPackage.ReadDirectory(packageDirectory);
+        var (manifest, hash, moves) = FighterPackage.ReadDirectoryWithMoves(packageDirectory);
         var id = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageDirectory)));
-        return new FighterSource($"{id}/{FighterPackage.ManifestName}", manifest, hash, id);
+        return new FighterSource($"{id}/{FighterPackage.ManifestName}", manifest, hash, id, moves);
     }
 
     private static IReadOnlyList<FighterCharacter> LoadFiles(IEnumerable<string> paths, IReadOnlyCollection<string>? otherIds = null)

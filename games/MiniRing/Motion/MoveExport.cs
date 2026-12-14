@@ -1,4 +1,4 @@
-﻿using MiniRing.Bots;
+using MiniRing.Bots;
 
 namespace MiniRing.Motion;
 
@@ -8,9 +8,8 @@ public static class MoveExport
     public static void Write(string directory)
     {
         Directory.CreateDirectory(directory);
-        foreach (var technique in Enum.GetValues<Technique>())
+        foreach (var (id, technique) in PunchBook.Names)
         {
-            var id = technique.ToString().ToLowerInvariant();
             new MoveFile { Id = id, Kind = "punch", Punch = PunchBook.Default.MoveOf(technique) }.Save(Path.Combine(directory, id + ".move.json"));
         }
 

@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using MiniRing.Bots;
 using MiniRing.Motion;
@@ -198,17 +198,33 @@ public static class FighterPackage
     }
 
     /// <summary>Validate every move from the same bytes used to compute the package hash.</summary>
-    public static void ValidateMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files)
+    public static void ValidateMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files) => _ = ReadMoves(files);
+
+    public static IReadOnlyDictionary<Technique, PunchMove> ReadMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files)
     {
         var ids = new HashSet<string>(StringComparer.Ordinal);
+        var punches = new Dictionary<Technique, PunchMove>();
         foreach (var (path, bytes) in files.Where(f => Normalize(f.RelativePath).StartsWith("moves/", StringComparison.Ordinal)).OrderBy(f => f.RelativePath, StringComparer.Ordinal))
         {
             var move = MoveFile.Parse(DecodeText(bytes), path);
+            if (move.Kind == "punch")
+            {
+                if (!PunchBook.Names.TryGetValue(move.Id, out var technique))
+                {
+                    throw new InvalidDataException($"{path}: id: unknown punch name '{move.Id}'");
+                }
+                punches[technique] = move.Punch!;
+            }
+            else if (PunchBook.Names.ContainsKey(move.Id))
+            {
+                throw new InvalidDataException($"{path}: kind: expected punch for '{move.Id}'");
+            }
             if (!ids.Add(move.Id))
             {
                 throw new InvalidDataException($"{path}: duplicate move id {move.Id}");
             }
         }
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<Technique, PunchMove>(punches);
     }
     /// <summary>目録だけのパッケージ（1 つのファイルのキャラ: 新人・キャラメイクの保存）のハッシュ。</summary>
     public static string HashOfManifest(string json)
@@ -219,6 +235,12 @@ public static class FighterPackage
 
     /// <summary>フォルダのパッケージを読む: ファイルの並びを確かめ、目録の中身とハッシュを返す。</summary>
     public static (string Json, string Hash) ReadDirectory(string directory)
+    {
+        var result = ReadDirectoryWithMoves(directory);
+        return (result.Json, result.Hash);
+    }
+
+    public static (string Json, string Hash, IReadOnlyDictionary<Technique, PunchMove> Moves) ReadDirectoryWithMoves(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         if (!Directory.Exists(directory))
@@ -232,9 +254,9 @@ public static class FighterPackage
             .ToList();
         CheckFiles(id, files.Select(f => f.Path));
         var content = files.Where(f => !InCard(Normalize(f.Path))).Select(f => (f.Path, File.ReadAllBytes(f.Full))).ToList();
-        ValidateMoves(content);
+        var moves = ReadMoves(content);
         var manifest = content.Single(f => Normalize(f.Path) == ManifestName).Item2;
-        return (DecodeText(manifest), Hash(content));
+        return (DecodeText(manifest), Hash(content), moves);
     }
 
     /// <summary>
