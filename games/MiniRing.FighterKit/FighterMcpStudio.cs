@@ -110,6 +110,22 @@ internal static class FighterMcpStudioTools
     private static CallToolResult Reply(StudioReply? reply, string why)
         => reply is null ? Json(new { ok = false, error = why }, true) : Json(reply, !reply.Ok);
 
+    [McpServerTool(Name = "studio_edit_move"), Description("拳の経路の値を検証して保存 / Validate and save punch path values.")]
+    public static CallToolResult EditMove(string id, string move, JsonElement values, string? root = null)
+    {
+        try
+        {
+            var folder = Kit.Root(KitArgs.Parse(root is null ? [] : ["--root", root]));
+            var result = StudioMoveEditor.Edit(folder, id, move, values);
+            StudioClient.Narrate($"{id}: {move} の経路を保存しました");
+            return Json(new { ok = true, move = result });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            return Json(new { ok = false, error = e.Message }, true);
+        }
+    }
+
     [McpServerTool(Name = "studio_open"), Description("スタジオの窓を開く（開いていればつなぐ）/ Open the studio window (or attach).")]
     public static CallToolResult Open(string? id = null, string? root = null)
     {
