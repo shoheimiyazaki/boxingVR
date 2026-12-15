@@ -254,9 +254,9 @@ public sealed record WeaponStyle
     public static WeaponStyle FromJson(string json)
         => (JsonSerializer.Deserialize<WeaponStyle>(json, ReadOptions) ?? throw new JsonException("空の武器のスタイルです。")).Validated();
 
-    internal static readonly JsonSerializerOptions ReadOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, IncludeFields = true };
+    internal static readonly JsonSerializerOptions ReadOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, Converters = { new Vector3JsonConverter() } };
 
-    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true, IncludeFields = true };
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true, Converters = { new Vector3JsonConverter() } };
 }
 
 /// <summary>
