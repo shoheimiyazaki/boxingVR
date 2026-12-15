@@ -72,8 +72,9 @@ public sealed class BalanceLedgerTests
 
         // 立っている間（押す前の 0.5 秒）は、重心がほとんど加速しないので、床と外の力の上向きの合計が体重になる（ニュートン）。
         var still = frames.Where(f => f.Time is > 0.75f and < 1.25f).ToList();
-        var lift = still.Average(f => (f.Ground.Y + f.GhostForce.Y + f.DampingForce.Y + f.Opponent.Y) / f.Weight);
-        Assert.AreEqual(1f, lift, 0.05f, "floor + outside lift carry the weight");
+        var lift = still.Average(f => (f.Ground.Y + f.Walls.Y + f.Objects.Y + f.Opponent.Y
+            + f.Disturbance.Y + f.DampingForce.Y + f.GhostForce.Y) / f.Weight);
+        Assert.AreEqual(1f, lift, 0.05f, "all external forces together carry the weight");
 
         // 押しは乱れとして分かれ、立たせる近道には入らない。
         var push = frames.First(f => f.Time > 300.5f * Dt);

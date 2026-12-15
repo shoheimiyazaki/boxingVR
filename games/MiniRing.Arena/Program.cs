@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using MiniRing.Arena;
 using MiniRing.Bots;
+using MiniRing.Training;
 
 // ボット同士の対戦場。使い方（コマンドと引数）は Usage.txt にある: `miniring-arena help [コマンド]`。
 // コマンドを足したら、下の switch と Usage.txt の両方に足す（ArenaUsageTests が確かめる）。
@@ -168,6 +169,7 @@ try
         "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "selffactor", "otherfactor", "out")),
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "out")),
+        "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
         "hitlog" => MiniRing.Arena.MotionTools.HitLogCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.HitLogCommand.OptionNames)),

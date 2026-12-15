@@ -55,6 +55,19 @@ internal static class FitProfileCommand
         return ExitCodes.Ok;
     }
 
+    /// <summary>
+    /// 体格（<c>body.build</c>）の編集の後、同じ編集で紹介の身長・体重が指定されていなければ、体から決まる値へ合わせる（エージェントの編集 1 回で通るように）。
+    /// 合わせたら true。紹介が無ければ何もしない。
+    /// </summary>
+    internal static bool FitInPlace(JsonObject manifest, string path)
+    {
+        if (manifest["profile"] is not JsonObject profile) { return false; }
+        var build = Build(manifest, path);
+        profile["heightCm"] = CharacterProfile.HeightOf(build);
+        profile["weightKg"] = CharacterProfile.WeightOf(build);
+        return true;
+    }
+
     private static BodyBuild Build(JsonObject manifest, string path)
     {
         var b = (manifest["body"] as JsonObject)?["build"] as JsonObject

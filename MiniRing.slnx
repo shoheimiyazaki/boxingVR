@@ -3,6 +3,7 @@
     <Project Path="games/MiniRing.Arena/MiniRing.Arena.csproj" />
     <Project Path="games/MiniRing.Desktop/MiniRing.Desktop.csproj" />
     <Project Path="games/MiniRing.FighterKit/MiniRing.FighterKit.csproj" />
+    <Project Path="games/MiniRing.Studio/MiniRing.Studio.csproj" />
     <Project Path="games/MiniRing.Vr/MiniRing.Vr.csproj" />
     <Project Path="games/MiniRing/MiniRing.csproj" />
   </Folder>

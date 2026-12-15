@@ -508,6 +508,13 @@ public sealed class Weapon
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
 
+    /// <summary>
+    /// 柄を上から添えて握る武器か（<see cref="GripHand"/>: 柄が掌を斜めに横切り、手首に人の可動域の止めが付く。体の版 131）。今は両手の剣（日本刀・ロングソード）だけ:
+    /// 片手剣・こん棒・バット・棒は前の握り（拳を柄に沿わせる、<see cref="AlongGripHand"/>）のまま。片手の構え・型の経路が手首の可動域の中に収まって
+    /// いない（こん棒の片手の構えで首・胸に触れ続け、片手剣の構えで胸を削った）ので、経路を測り直してから移す（DEBT「握る拳の形と向き」）。
+    /// </summary>
+    public static bool HeldFromAbove(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Longsword;
+
     /// <summary>両手で握れる武器か（棍棒・日本刀・ロングソード・棒。片手剣の握りは片手ぶんの長さ）。</summary>
     public static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo;
 

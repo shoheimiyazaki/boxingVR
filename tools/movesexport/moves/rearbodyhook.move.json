@@ -1,0 +1,21 @@
+{
+  "id": "rearbodyhook",
+  "kind": "punch",
+  "punch": {
+    "lead": false,
+    "lateral": 0.85,
+    "low": 0.35,
+    "overshoot": 0.234,
+    "duration": 0.8056,
+    "toBody": true,
+    "headShiftX": -0.08,
+    "headShiftY": -0.3,
+    "headShiftZ": 0.06,
+    "stepIn": 0.15,
+    "extend": 1,
+    "sweep": 0
+  },
+  "cuts": null,
+  "gaps": null,
+  "tunable": null
+}

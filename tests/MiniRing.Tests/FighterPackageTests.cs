@@ -163,7 +163,18 @@ public sealed class FighterPackageTests
             File.WriteAllBytes(Path.Combine(package, "card", "face.png"), [1, 2, 3]);
             Assert.AreEqual(plain.PackageHash, CharacterRoster.LoadFile(package).PackageHash, "card/ is outside the hash");
 
-            foreach (var (folder, file, stage) in new[] { ("moves", "jab.move.json", "P1"), ("mind", "mind.json", "P2"), ("body", "body.json", "P3"), ("mind", "plan.luau", "P4") })
+            var moves = Path.Combine(package, "moves");
+            Directory.CreateDirectory(moves);
+            var movePath = Path.Combine(moves, "jab.move.json");
+            new MiniRing.Motion.MoveFile { Id = "jab", Kind = "punch", Punch = PunchBook.Default.Jab }.Save(movePath);
+            var withMove = CharacterRoster.LoadFile(package).PackageHash;
+            Assert.AreNotEqual(plain.PackageHash, withMove);
+            new MiniRing.Motion.MoveFile { Id = "jab", Kind = "punch", Punch = PunchBook.Default.Jab with { Lateral = 0.1f } }.Save(movePath);
+            Assert.AreNotEqual(withMove, CharacterRoster.LoadFile(package).PackageHash);
+            File.WriteAllText(movePath, "{}");
+            Assert.Contains("jab.move.json", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.LoadFile(package)).Message);
+            File.Delete(movePath);
+            foreach (var (folder, file, stage) in new[] { ("mind", "mind.json", "P2"), ("body", "body.json", "P3"), ("mind", "plan.luau", "P4") })
             {
                 Directory.CreateDirectory(Path.Combine(package, folder));
                 var path = Path.Combine(package, folder, file);
