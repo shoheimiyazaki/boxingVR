@@ -481,6 +481,8 @@ public static class WeaponDefense
                 var normal = Vector3.Cross(axis, w);
                 normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : press;
                 normal = Vector3.Dot(normal, press) < 0f ? -normal : normal;
+                // 摩擦の円錐: 来る刃の動きの、受ける刃に沿う成分が押し合いの向きの成分の μ 倍を超えると、受ける刃の上を滑って抜ける。
+                var slip = fit.Friction > 0f ? MathF.Max(0f, MathF.Abs(Vector3.Dot(v, axis)) - (fit.Friction * MathF.Abs(Vector3.Dot(v, normal)))) : 0f;
                 var shapeCost = (Vector3.Dot(axis, current) < 0f ? fit.TurnCost : 0f)
                     + (fit.FaceCost * (1f - Vector3.Dot(normal, press)))
                     + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross));
@@ -493,7 +495,7 @@ public static class WeaponDefense
                     var wrist = armLength > 1e-6f ? MathF.Acos(Math.Clamp(Vector3.Dot(arm / armLength, axis), -1f, 1f)) : 0f;
                     // 両手で握る武器（間隔 > 0）は左手も左の肩から届く所に。片手の武器の左手は盾・グローブの所へ別に動く（SwordsmanBot が Left を置き直す）。
                     var leftReach = spacing > 0f ? Vector3.Distance(right - (axis * spacing), shoulderLeft) : 0f;
-                    var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist);
+                    var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist) + slip;
                     var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand));
                     // 条件の内の形が先。条件の内に無ければ、外れの重みを足した和で比べる（外れのわずかな差で、大きく回る形へ跳ばない）。
                     var feasible = violation <= 0f;
