@@ -6,54 +6,78 @@ using MiniRing.Weapons;
 namespace MiniRing.Tests;
 
 /// <summary>
-/// 2026-11-25（PhysicsVersion 100）: 武器を握る手は、素手と同じボクセルの握り拳（<see cref="GripHand"/>）。柄の上に置く位置の決め方。
+/// 2026-11-25（PhysicsVersion 100）: 武器を握る手は、素手と同じボクセルの握り拳（<see cref="GripHand"/>）。2026-12-16: 柄は掌を横切り、手は上から添える。柄の上に置く位置の決め方。
 /// </summary>
 [TestClass]
 public sealed class GripHandTests
 {
     [TestMethod]
-    public void TheFistSitsWithItsWristAtTheGrip_UnlessTheGuardIsInTheWay()
+    public void TheHandSitsOnItsGrip_UnlessTheGuardIsInTheWay()
     {
+        var (back, front) = GripHand.Extent;
         var span = Weapon.HandleSpanOf(WeaponKind.IronSword);
         var grip = Weapon.GripOf(WeaponKind.IronSword).X;
-        var wrist = GripHand.Wrists(span, [grip])[0];
-        Assert.IsLessThanOrEqualTo(span.Max + 1e-5f, wrist + GripHand.Length, "the fist stops behind the guard");
-        Assert.IsLessThanOrEqualTo(grip, wrist, "the fist is behind (or at) the grip");
-        Assert.IsGreaterThanOrEqualTo(grip, wrist + GripHand.Length, "and still holds the grip point");
+        var center = GripHand.Centers(span, [grip])[0];
+        Assert.IsLessThanOrEqualTo(span.Max + 1e-5f, center + front, "the hand stops behind the guard");
+        Assert.IsTrue(center - back <= grip + 1e-5f && grip <= center + front + 1e-5f, "and still holds the grip point");
 
-        // 棒（鍔が無い）: 手首は握る所そのもの（素手の拳と同じく前腕の先に続く）。
+        // 棒（鍔が無い）: 手は握る所そのものに。
         var staff = Weapon.HandleSpanOf(WeaponKind.Staff);
-        Assert.AreEqual(0.1f, GripHand.Wrists(staff, [0.1f])[0], 1e-6f);
+        Assert.AreEqual(0.1f, GripHand.Centers(staff, [0.1f])[0], 1e-6f);
     }
 
     [TestMethod]
-    public void TwoFistsOnOneHandle_DoNotOverlap_AndEachHoldsItsGrip()
+    public void TwoHandsOnOneHandle_DoNotOverlap_AndEachHoldsItsGrip()
     {
+        var (back, front) = GripHand.Extent;
         foreach (var kind in new[] { WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.WoodenClub, WeaponKind.Staff })
         {
             var (top, bottom) = Weapon.TwoHandGripsOf(kind);
             var span = Weapon.HandleSpanOf(kind);
-            var wrists = GripHand.Wrists(span, [top.X, bottom.X]);
-            var length = GripHand.Length;
-            Assert.IsGreaterThanOrEqualTo(wrists[1] + length - 1e-5f, wrists[0], $"{kind}: the top fist is above the bottom fist");
+            var centers = GripHand.Centers(span, [top.X, bottom.X]);
+            Assert.IsGreaterThanOrEqualTo(centers[1] + front - 1e-5f, centers[0] - back, $"{kind}: the top hand is above the bottom hand (back {back} front {front} centers {centers[0]} {centers[1]} grips {top.X} {bottom.X} span {span})");
             for (var i = 0; i < 2; i++)
             {
                 var grip = i == 0 ? top.X : bottom.X;
-                Assert.IsTrue(wrists[i] <= grip + 1e-5f && grip <= wrists[i] + length + 1e-5f, $"{kind}: fist {i} holds its grip");
-                Assert.IsTrue(wrists[i] >= span.Min - 1e-5f && wrists[i] + length <= span.Max + 1e-5f, $"{kind}: fist {i} stays on the handle");
+                Assert.IsTrue(centers[i] - back <= grip + 1e-5f && grip <= centers[i] + front + 1e-5f, $"{kind}: hand {i} holds its grip");
             }
         }
     }
 
     [TestMethod]
-    public void TheFistIsAsHeavyAsTheBareFist()
+    public void TheGrippingHandIsAsHeavyAsTheBareFist_InEitherHand()
     {
-        // 握る拳の質量 = 素手の拳と同じ組織の、密度 × 体積（見た目と質量が同じ: CLAUDE.md §1.7）。
-        _ = new BareHandState().Placed(GripHand.Pose, out var grip, GripHand.Held(Weapon.HandleRadiusAt(WeaponKind.IronSword, 0f)));
+        // 握る手の質量 = 素手の拳と同じ組織の、密度 × 体積（見た目と質量が同じ: CLAUDE.md §1.7）。柄を掌に横切らせて回しても（左手は鏡にしても）組織は減らない。
         var bare = Weapon.Build(WeaponKind.Fist);
-        Assert.AreEqual(bare.FilledCount, grip.FilledCount, "the handle pushes tissue aside, it does not remove any");
-        // 握る手の質量は素手の拳と同じ組織の密度 × 体積（物の剛体ではなく前腕の側に足される: 次のテスト）。
-        Assert.AreEqual(Weapon.MassOf(bare), Weapon.MassOf(grip), 1e-4f, "the gripping hand is the same tissue as the bare fist");
+        foreach (var hand in new[] { Hand.Right, Hand.Left })
+        {
+            _ = new BareHandState().Placed(GripHand.Pose, out var grip, GripHand.Held(Weapon.HandleRadiusAt(WeaponKind.IronSword, 0f)), GripHand.Placement(hand));
+            Assert.AreEqual(bare.FilledCount, grip.FilledCount, $"{hand}: the handle pushes tissue aside, it does not remove any");
+            Assert.AreEqual(Weapon.MassOf(bare), Weapon.MassOf(grip), 1e-4f, $"{hand}: the gripping hand is the same tissue as the bare fist");
+        }
+    }
+
+    [TestMethod]
+    public void TheHandleCrossesThePalm_TheBladeLeavesOnTheThumbSide_AndTheWristSitsOnTheSpineSide()
+    {
+        // 2026-12-16（ユーザーの指定「上から手を添えるような持ち方」）: 柄は掌を横切り（前腕の延長ではない）、刃は親指の側へ出る。手首の点は柄の峰（+Y）の側・
+        // 柄頭の側にあり、左右の手で横（Z）の側が鏡になる。
+        foreach (var hand in new[] { Hand.Right, Hand.Left })
+        {
+            var handle = GripHand.HandleInHand(hand);
+            var fingers = GripHand.ToWeapon(Vector3.UnitX, hand); // 指先の向き（物のローカル）
+            var blade = Vector3.UnitX;
+            var angle = MathF.Acos(Vector3.Dot(fingers, blade)) * 180f / MathF.PI;
+            Assert.AreEqual(90f - (GripHand.ObliqueRadians * 180f / MathF.PI), angle, 0.01f, $"{hand}: the handle crosses the palm, not along the forearm");
+            Assert.IsGreaterThan(0.9f, Vector3.Dot(handle, new Vector3(0f, 0f, GripHand.ThumbSign(hand))), $"{hand}: the blade leaves on the thumb side");
+            var wrist = GripHand.WristFromHandle(hand);
+            Assert.IsGreaterThan(0.05f, wrist.Y, $"{hand}: the wrist sits on the spine side of the handle (the hand rests on it from above)");
+            Assert.IsLessThan(0f, wrist.X, $"{hand}: and toward the pommel");
+            var q = GripHand.WeaponInHand(hand);
+            Assert.AreEqual(1f, Vector3.Dot(Vector3.Transform(Vector3.UnitX, q), handle), 1e-5f, $"{hand}: the weapon's X is the handle");
+        }
+
+        Assert.AreEqual(GripHand.WristFromHandle(Hand.Right).Z, -GripHand.WristFromHandle(Hand.Left).Z, 1e-6f, "the two hands are mirror images");
     }
 }
 
@@ -101,7 +125,7 @@ public sealed class GripHandMatchTests
 
         // 拳は柄の上で重ならない。
         var x = fists.Select(f => f.GridCenterLocal.X).Order().ToList();
-        Assert.IsGreaterThanOrEqualTo(GripHand.Length - (0.5f * HandSkeleton.Cell), x[1] - x[0]);
+        Assert.IsGreaterThanOrEqualTo(GripHand.Extent.Back + GripHand.Extent.Front - (0.5f * HandSkeleton.Cell), x[1] - x[0]);
 
         // 右の拳の骨を 1 つ削ってから両手を放す: 右手にはめ直す素手の拳は、削れたまま。
         var right = katana.GripHandFor(game.Player, Hand.Right, create: false)!;

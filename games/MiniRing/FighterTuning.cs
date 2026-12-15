@@ -714,6 +714,34 @@ public sealed record FighterTuning
     public float ElbowStopHz { get; init; } = 35.75f;
 
     /// <summary>
+    /// 柄を握った手首の関節（自在継手と、屈曲・偏りの可動域の止め: <c>Fighter.Arm.AddWristStops</c>）のばねの固有振動数 [Hz]。肘の止め
+    /// <see cref="ElbowStopHz"/> と同じ値（靭帯と骨の当たりで止まる関節。固さ ∝ 振動数²、240 Hz の歩で安定に解ける上限の内）。
+    /// </summary>
+    public float WristStopHz { get; init; } = 35.75f;
+
+    /// <summary>
+    /// 柄を握る手の肘の向き（<c>Fighter.Arm.GripSwivel</c>）を選ぶ手首の負担で、可動域の止めを越える分に掛ける重み（中は角の比の 2 乗、越えた分は
+    /// これ × 越えた比の 2 乗を足す）。骨と靭帯に当たる角を、楽な側の角より強く避ける。10 は「止めを 10 % 越える」が「止めの手前 30 % で曲げる」と
+    /// 同じくらいの負担になる値（2026-12-16。2 乗だけで数えると、刀の構えで回内外を止めの外へ 20° 越える肘の向きを選んだ: wristcard）。
+    /// </summary>
+    public float WristOverLimitWeight { get; init; } = 10f;
+
+    /// <summary>
+    /// 肘の向きの選びで、今までの肘の向き（<c>Pole</c>: 下・外・やや後ろ）から離れる分の負担（1 − cos の角）。同じ楽さの向きが 2 つあれば今までの向きを取る
+    /// だけの小さい値（手首の負担の 1 % 程度の差で入れ替わる）。
+    /// </summary>
+    public float GripSwivelDefaultBias { get; init; } = 0.05f;
+
+    /// <summary>
+    /// 前腕の回内（掌を下へ返す）の可動域 [rad]、回内外の中間（親指が上）から。人の値 80°（AAOS・Norkin &amp; White の標準値）。この体の肘は 1 自由度の
+    /// 蝶番で前腕がひねれないので、柄を握った手の関節（<c>Fighter.Arm.AddWristStops</c>）のねじりの止めに持たせる（DEBT「握る拳の形と向き」）。
+    /// </summary>
+    public float ForearmPronationRadians { get; init; } = 80f * MathF.PI / 180f;
+
+    /// <summary>前腕の回外（掌を上へ返す）の可動域 [rad]、回内外の中間から。人の値 80°（<see cref="ForearmPronationRadians"/> と同じ出どころ）。</summary>
+    public float ForearmSupinationRadians { get; init; } = 80f * MathF.PI / 180f;
+
+    /// <summary>
     /// 肘の関節（上腕と前腕をつなぐ位置の拘束）のバネの固さ [Hz]。物理エンジンの既定 8.94 Hz では、拳を打ち出す間に前腕が上腕から
     /// 最大 32 mm（セル 2 つ強）離れ、肘に隙間が見えた（右ストレート、punchlab。20 Hz で 9.5 mm・30 Hz で 4.8 mm・45 Hz で 2.5 mm）。
     /// 実際の肘は靭帯と関節包で隙間が開かないので、隙間がセルの半分（7 mm）を下回る固さにする。240 Hz の歩みで安定に解ける範囲

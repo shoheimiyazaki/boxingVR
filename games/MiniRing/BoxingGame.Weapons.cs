@@ -393,7 +393,7 @@ public sealed partial class BoxingGame
 
             if (count > 0)
             {
-                GripHand.Wrists(Weapon.HandleSpanOf(weapon.Kind), grips[..count], wrists[..count]);
+                GripHand.Centers(Weapon.HandleSpanOf(weapon.Kind), grips[..count], wrists[..count]);
             }
 
             foreach (var hand in Hands)
@@ -421,7 +421,7 @@ public sealed partial class BoxingGame
                 if (!gripHand.Occupied)
                 {
                     var ledger = _handLedgers.GetValueOrDefault((fighter, hand)) ?? new BareHandState();
-                    gripHand.Fill(ledger, GripHand.Pose, GripHand.Held(Weapon.HandleRadiusAt(weapon.Kind, grips[index])), center);
+                    gripHand.Fill(ledger, GripHand.Pose, GripHand.Held(Weapon.HandleRadiusAt(weapon.Kind, grips[index])), center, GripHand.Placement(hand));
                 }
                 else
                 {

@@ -127,11 +127,21 @@ public sealed class BareHandState
     /// <param name="grid">置いた格子。</param>
     /// <param name="held">握っている物が占める所（格子のローカルの点 → 中か）。null なら何も握っていない（素手の拳）。その所のセルは先に取ってあり、
     /// 手の組織は置かれない（指は柄の外を巻き、押しのけられた組織も柄の中へは入らない）。格子には書かない（柄は武器の側の格子）。</param>
+    /// <param name="place">骨格の点（手の座標）を格子の座標へ移す置き方（null なら手の座標のまま）。柄を掌に横切らせて握る手
+    /// （<see cref="GripHand.Placement"/>）は、手を回して（左手は鏡にして）柄の向きを格子の X にそろえる。<paramref name="held"/> は置いた後の格子の座標で見る。</param>
     /// <returns>台帳を新しい置き場に付け替えたもの（<see cref="Pose"/> = <paramref name="pose"/>）。</returns>
-    public BareHandState Placed(HandPose pose, out VoxelGrid grid, Func<Vector3, bool>? held = null)
+    public BareHandState Placed(HandPose pose, out VoxelGrid grid, Func<Vector3, bool>? held = null, Func<Vector3, Vector3>? place = null)
     {
         ArgumentNullException.ThrowIfNull(pose);
         var positions = HandSkeleton.Positions(pose);
+        if (place is not null)
+        {
+            for (var i = 0; i < positions.Length; i++)
+            {
+                positions[i] = place(positions[i]);
+            }
+        }
+
         const int Margin = 3;
         int Dim(Func<Vector3, float> axis) => 2 * ((int)MathF.Ceiling(positions.Max(p => MathF.Abs(axis(p))) / HandSkeleton.Cell) + Margin);
         var (nx, ny, nz) = (Dim(p => p.X), Dim(p => p.Y), Dim(p => p.Z));

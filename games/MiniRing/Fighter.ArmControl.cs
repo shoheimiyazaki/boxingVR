@@ -450,6 +450,14 @@ public sealed partial class Fighter
                 }
             }
 
+            if (arm.Support is null && arm.Held is { } handle && (handle.Socket is not null || arm.SlideSpan is not null) && !arm.Glove)
+            {
+                // （握りを滑らせている棒の手も同じ: 拳の点が手首のまま柄から同じずれにいれば、握り直す所 TryRegrip が柄の上の点で測れる。）
+                // 柄を握る手: 指令の目標は「柄を握る所」（型の鍵・VR のコントローラ・ボットの経路はどれも手が柄を持つ所を書く）。腕が引くのは前腕の先
+                // （手首の点: 柄から手首へのずれ GripHand.WristFromHandle）なので、武器の向きの目標（無ければ今の向き）で回したそのずれを足す。
+                target += HandleToWrist(arm.SocketOn(handle.GripLocal, handle: true) - handle.GripLocal, handle.Body, hand.Orientation, frame);
+            }
+
             arm.CarriedMass = CarriedMass(arm);
             arm.UpdateLead(_tuning.LeadSpringHz, _tuning.LeadSpringDamping, dt);
             var spring = State == FighterState.Standing && float.IsFinite(hand.Spring) ? Math.Clamp(hand.Spring, 0f, 1f) : 0f; // 倒れている間は移さない
@@ -463,13 +471,15 @@ public sealed partial class Fighter
                 arm.BodyStore = null; // 次の拳の出し始めで蓄え直す
             }
 
+            var orientation = arm.Support is { } held && arm.SlideSpan is null ? command.For(held.Main).Orientation : hand.Orientation;
+            arm.GripWeapon = GripWeapon(arm, frame, orientation);
             var drive = arm.Drive(_world, _tuning, frame, target, armScale * ArmStrength(arm.Hand), _inertia, com, torso, SupportedMass, dt, Parts.Chest, spring, HandSlownessOf(arm.Hand), hand.Tuck);
             if (!UsesJointDrive)
             {
                 ApplyArmDrive(arm, drive.Force, drive.ArmPart, drive.Internal, weightShift, dt);
             }
-            var orientation = arm.Support is { } held && arm.SlideSpan is null ? command.For(held.Main).Orientation : hand.Orientation;
             arm.DriveWrist(_world, frame, orientation);
+            arm.EngageWristStops(_world, _tuning); // 握ったが可動域の外だった手首は、中へ入った歩から止めが効く
             DriveBladeTip(arm, frame, frame.LocalToWorld(target), orientation, armScale * ArmStrength(arm.Hand), dt);
         }
 
@@ -508,7 +518,8 @@ public sealed partial class Fighter
         }
 
         var weapon = _world.GetState(held.Body);
-        var lever = tipLocal - held.GripLocal;
+        var pivot = arm.SocketOn(held.GripLocal, handle: true); // 物が回る点は前腕の先（手首の点）。拳の目標もこの点
+        var lever = tipLocal - pivot;
         var leverWorld = Vector3.Transform(lever, weapon.Orientation);
         arm.Tip = weapon.Position + Vector3.Transform(tipLocal, weapon.Orientation);
         if (orientationLocal is not { } q)
@@ -538,7 +549,7 @@ public sealed partial class Fighter
         var accel = (omega * omega * (targetLever - leverWorld)) + (2f * _tuning.BladeTipDampingRatio * omega * (targetRelative - leverVelocity));
         var length2 = MathF.Max(1e-4f, leverWorld.LengthSquared());
         var diagonal = _world.GetLocalInertiaDiagonal(held.Body);
-        var aboutGrip = (0.5f * (diagonal.Y + diagonal.Z)) + (_world.GetMass(held.Body) * held.GripLocal.LengthSquared());
+        var aboutGrip = (0.5f * (diagonal.Y + diagonal.Z)) + (_world.GetMass(held.Body) * pivot.LengthSquared());
         var torque = Vector3.Cross(leverWorld, accel * (aboutGrip / length2));
         var budget = arm.WristTorqueBudget(_tuning) * Math.Max(0.01f, scale);
         if (torque.LengthSquared() > budget * budget)
@@ -558,11 +569,12 @@ public sealed partial class Fighter
     private Vector3 SupportTarget(Arm arm, SupportGrip support, in FighterCommand command, BodyFrame frame)
     {
         var weapon = _world.GetState(support.Body);
-        var gripWorld = weapon.Position + Vector3.Transform(support.GripLocal, weapon.Orientation);
+        var gripWorld = weapon.Position + Vector3.Transform(arm.SocketOn(support.GripLocal, handle: true), weapon.Orientation); // 添える手の手首の点
         if (arm.SlideSpan is not null && !support.Reaching)
         {
-            // 滑らせられる武器（棒）: 握っていても滑っていても、添える手の目標はその手自身の指令（握りの位置は手に付いてくる）。
-            return command.For(arm.Hand).TargetLocal;
+            // 滑らせられる武器（棒）: 握っていても滑っていても、添える手の目標はその手自身の指令（握りの位置は手に付いてくる）。指令は柄を握る所なので、
+            // 利き手と同じく柄から手首へのずれ（棒の今の向きで回す）を足す。
+            return command.For(arm.Hand).TargetLocal + HandleToWrist(arm.SocketOn(Vector3.Zero, handle: true), support.Body, null, frame);
         }
 
         if (support.Socket is null)
@@ -591,11 +603,26 @@ public sealed partial class Fighter
         var main = command.For(support.Main);
         var mainArm = _arms[(int)support.Main];
         var mainTarget = frame.WorldToLocal(ArmIk.ClampReach(mainArm.ShoulderPosition(_world, Parts.Chest), frame.LocalToWorld(main.TargetLocal), mainArm.UpperLength + mainArm.LowerLength));
-        var offset = support.GripLocal - support.MainGrip;
-        var rotated = main.Orientation is { } q
-            ? Vector3.Transform(offset, q)
-            : frame.InverseRotate(Vector3.Transform(offset, weapon.Orientation));
-        return mainTarget + rotated;
+        // 利き手の目標は柄を握る所。添える手の目標は、その所から添える手の手首の点（握る所 + 柄から手首へのずれ）まで。
+        return mainTarget + HandleToWrist(arm.SocketOn(support.GripLocal, handle: true) - support.MainGrip, support.Body, main.Orientation, frame);
+    }
+
+    /// <summary>
+    /// 武器のローカルのずれ <paramref name="offset"/> を、武器の向きの目標 <paramref name="orientation"/>（体フレーム。無ければ武器 <paramref name="body"/> の今の向き）で
+    /// 回した体フレームのずれ。柄を握る所から手首の点までを、腕の目標へ足す。
+    /// </summary>
+    private Vector3 HandleToWrist(Vector3 offset, int body, Quaternion? orientation, BodyFrame frame) => orientation is { } q
+        ? Vector3.Transform(offset, q)
+        : frame.InverseRotate(Vector3.Transform(offset, _world.GetState(body).Orientation));
+
+    /// <summary>
+    /// 柄を握った手（握りが成立した利き手・添える手。滑らせる武器は除く）の、武器の向きの目標 <paramref name="orientation"/>（体フレーム）をワールドにしたもの。
+    /// 腕の IK が、手首がこの向きをいちばん楽に持てる肘の向きを選ぶ（<see cref="Arm.GripWeapon"/>）。向きの目標が無ければ null（今までの肘の向き）。
+    /// </summary>
+    private static Quaternion? GripWeapon(Arm arm, BodyFrame frame, Quaternion? orientation)
+    {
+        var gripping = !arm.Glove && arm.SlideSpan is null && (arm.Held is { Socket: not null } || arm.Support is { Socket: not null });
+        return gripping && orientation is { } q ? Quaternion.Concatenate(q, Quaternion.CreateFromAxisAngle(Vector3.UnitY, frame.YawRadians)) : null;
     }
 
     /// <summary>
@@ -637,7 +664,8 @@ public sealed partial class Fighter
     {
         var weapon = _world.GetState(body);
         var axis = Vector3.Transform(Vector3.UnitX, weapon.Orientation);
-        var fist = arm.GlovePosition(_world);
+        // 拳の点は手首（柄から峰の側へ GripHand.WristFromHandle ずれた所）なので、柄の上の握る所は手首からそのずれを戻した点で測る。
+        var fist = arm.GlovePosition(_world) - Vector3.Transform(arm.SocketOn(Vector3.Zero, handle: true), weapon.Orientation);
         var x = Math.Clamp(Vector3.Dot(fist - weapon.Position, axis), span.Min, span.Max);
         if (Vector3.Distance(fist, weapon.Position + (axis * x)) > _tuning.SupportGripReach)
         {

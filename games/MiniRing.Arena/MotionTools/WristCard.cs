@@ -1,0 +1,111 @@
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+using MiniRing.Characters;
+using MiniRing.Motion;
+using MiniRing.Weapons;
+
+namespace MiniRing.Arena.MotionTools;
+
+/// <summary>
+/// wristcard（2026-12-16、刀の握りと手首の可動域）: 名簿のキャラの剣の 1 振り（<see cref="SwordPractice.Swing"/>、motioncard --scene sword --char と同じ）で、
+/// 握る手ごとに、前腕と刃のなす角（手首の曲がり）・肘の角度と、刃先の速さの出どころを測る。読むだけで試合を変えない。
+/// <list type="bullet">
+/// <item>刃先の速さ v = 武器の剛体の速さ + ω_武器 × (刃先 − 武器の重心)。前腕に武器を固めたときの刃先の速さ（腕が運ぶ分）= 前腕の速さ + ω_前腕 × (刃先 − 前腕の重心)、
+/// 上腕に固めたときの速さ（肩・胴・脚が運ぶ分）も同じ式。手首の分 = v − 前腕の分、肘の分 = 前腕の分 − 上腕の分。割合は v への射影 (分 · v) / |v|²（足すと 1）。</item>
+/// <item>前腕と刃の角: 肘 → 手首（拳の中心）の向きと刃の向き（武器のローカル X）のなす角。0° は刃が前腕の延長、90° は直角。</item>
+/// </list>
+/// </summary>
+internal static class WristCard
+{
+    public static readonly string[] OptionNames = ["char", "form", "tune", "seed", "victim", "out", "label"];
+
+    private const float Dt = 1f / 240f;
+
+    private sealed record Row(float Time, bool Active, float TipSpeed, float ShoulderShare, float ElbowShare, float WristShare, float AngleR, float AngleL, float ElbowR, float ElbowL, float Elevation, bool GripL = false, Vector3 Wrist = default);
+
+    public static int Run(Options o)
+    {
+        ArgumentNullException.ThrowIfNull(o);
+        var who = CharacterRoster.Get(o.Get("char") ?? "jin");
+        var style = who.WeaponStyle ?? throw new ArgumentException($"{who.Id} は武器のボットを持ちません。");
+        var forms = (o.Get("form") ?? "flow-kesa").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var seed = o.Int("seed", 1);
+        var c = CultureInfo.InvariantCulture;
+        var summary = new StringBuilder();
+        summary.AppendLine(string.Create(c, $"# wristcard {who.Id} physics {Fighter.PhysicsVersion} logic {MiniRing.Bots.BoxerBot.LogicVersion} seed {seed} {o.Get("label") ?? ""}"));
+        summary.AppendLine("form\ttipPeak m/s\tshoulder+trunk\telbow\twrist\tangleR min..max deg\tangleR at peak\telbowR min..max\tcells\tself\timpact m/s");
+        foreach (var form in forms)
+        {
+            var tuneName = o.Get("tune") ?? "trained";
+            var tune = tuneName == "textbook" ? FormTune.Identity : style.Forms?.GetValueOrDefault(form) ?? FormTune.Identity;
+            var rows = new List<Row>();
+            var outcome = SwordPractice.Swing(who, style, SwordPractice.Technique(who, form, tune), seed, SwordPractice.Victim(o.Get("victim") ?? "standard"),
+                (game, t, active) => rows.Add(Measure(game, game.Player, t, active)));
+            var swing = rows.Where(r => r.Active).ToList();
+            if (swing.Count == 0)
+            {
+                summary.AppendLine(form + "\t(振らなかった)");
+                continue;
+            }
+
+            // 刃先の最速（構えから型の始めへ移る跳びを除くため、型の中の後ろ 3/4 で探す: 斬りの本体は振りかぶりの後）。
+            var search = swing.Skip(swing.Count / 4).ToList();
+            var peak = search.MaxBy(r => r.TipSpeed)!;
+            var fast = search.Where(r => r.TipSpeed >= 0.5f * peak.TipSpeed).ToList();
+            float Mean(Func<Row, float> f) => fast.Sum(r => f(r) * r.TipSpeed * r.TipSpeed) / fast.Sum(r => r.TipSpeed * r.TipSpeed);
+            summary.AppendLine(string.Create(c,
+                $"{form}\t{peak.TipSpeed:0.00}\t{Mean(r => r.ShoulderShare):0.00}\t{Mean(r => r.ElbowShare):0.00}\t{Mean(r => r.WristShare):0.00}\t{swing.Min(r => r.AngleR):0}..{swing.Max(r => r.AngleR):0}\t{peak.AngleR:0}\t{swing.Min(r => r.ElbowR):0}..{swing.Max(r => r.ElbowR):0}\t{outcome.Cells}\t{outcome.SelfCells}\t{outcome.ImpactSpeed:0.00}"));
+            if (o.Get("out") is { } outPath)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+                var tsv = new StringBuilder("time\tactive\ttip\tshoulder\telbow\twrist\tangleR\tangleL\telbowR\telbowL\televation\tgripL\tdorsalR\tradialR\ttwistR\n");
+                foreach (var r in rows.Where(r => r.Active))
+                {
+                    tsv.AppendLine(string.Create(c, $"{r.Time:0.000}\t{(r.Active ? 1 : 0)}\t{r.TipSpeed:0.000}\t{r.ShoulderShare:0.000}\t{r.ElbowShare:0.000}\t{r.WristShare:0.000}\t{r.AngleR:0.0}\t{r.AngleL:0.0}\t{r.ElbowR:0.0}\t{r.ElbowL:0.0}\t{r.Elevation:0.0}\t{(r.GripL ? 1 : 0)}\t{r.Wrist.X:0.0}\t{r.Wrist.Y:0.0}\t{r.Wrist.Z:0.0}"));
+                }
+
+                File.WriteAllText(outPath.Replace(".tsv", "", StringComparison.Ordinal) + "." + form + ".tsv", tsv.ToString());
+            }
+        }
+
+        Console.Write(summary.ToString());
+        return 0;
+    }
+
+    private static Row Measure(BoxingGame game, Fighter me, float t, bool active)
+    {
+        var world = game.World;
+        var hand = me.WieldedBody(Hand.Right) is not null ? Hand.Right : Hand.Left;
+        var weaponBody = me.WieldedBody(hand);
+        var weapon = game.WeaponOf(me);
+        if (weaponBody is not { } wb || weapon is null)
+        {
+            return new Row(t, active, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
+        }
+
+        var w = world.GetState(wb);
+        var f = world.GetState(me.ForearmId(hand));
+        var u = world.GetState(me.UpperArmId(hand));
+        var tip = w.Position + Vector3.Transform(Weapon.TipOf(weapon.Kind), w.Orientation);
+        var vTip = w.LinearVelocity + Vector3.Cross(w.AngularVelocity, tip - w.Position);
+        var vArm = f.LinearVelocity + Vector3.Cross(f.AngularVelocity, tip - f.Position);
+        var vUpper = u.LinearVelocity + Vector3.Cross(u.AngularVelocity, tip - u.Position);
+        var sq = MathF.Max(vTip.LengthSquared(), 1e-6f);
+        var blade = Vector3.Transform(Vector3.UnitX, w.Orientation);
+        return new Row(t, active, vTip.Length(), Vector3.Dot(vUpper, vTip) / sq, Vector3.Dot(vArm - vUpper, vTip) / sq, Vector3.Dot(vTip - vArm, vTip) / sq,
+            Angle(me, Hand.Right, blade), Angle(me, Hand.Left, blade), ElbowAngle(me, Hand.Right), ElbowAngle(me, Hand.Left),
+            MathF.Asin(Math.Clamp(blade.Y, -1f, 1f)) * 180f / MathF.PI, me.HandGripOn(Hand.Left) is not null,
+            me.WristAngles(Hand.Right) is { } a ? new Vector3(a.Dorsal, a.Radial, a.Twist) * (180f / MathF.PI) : new Vector3(float.NaN));
+    }
+
+    /// <summary>前腕（肘 → 拳の中心）と刃の向きのなす角 [deg]。</summary>
+    private static float Angle(Fighter me, Hand hand, Vector3 blade)
+    {
+        var forearm = me.GloveCenter(hand) - me.ElbowPosition(hand);
+        return forearm.LengthSquared() < 1e-8f ? 0f : MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(forearm), blade), -1f, 1f)) * 180f / MathF.PI;
+    }
+
+    /// <summary>肘の角度 [deg]（180° = 伸び切り）。</summary>
+    private static float ElbowAngle(Fighter me, Hand hand) => MotionMetrics.AngleAt(me.ShoulderPosition(hand), me.ElbowPosition(hand), me.GloveCenter(hand));
+}
