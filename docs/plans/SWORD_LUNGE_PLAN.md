@@ -125,6 +125,16 @@ lungelab（刀、種 1、右足前）: 踏み込み 5 技で放ったバネ 0.96
   - `FighterKitTrainRunTests.TrainBag_Short_…`（持ちこたえる一歩が無い）: 引数を選び直すテスト。jabber の種 1〜6 で 2・4 が持ちこたえる（49121a62 では 18 通りのうち 1 つだけ）。種を 2 に。
 - その後の全テスト（tower32、2076 件）で、ほかに 3 件が動いた: `VoxelDamageTests.TheCpusPunches_AreHeardAsSwings_OncePerPunch`（種 6 で 83 回 > 80。1 振り 1 回の上限なので 120 に）、
   `HighlightRegressionTests.Excitement_StaysAboveTodaysFloor`（緩急 21.9 < 22。48 試合では 49121a62 の 23.2 → 24.2 で減っていない。床を 21 に）、`CharacterFileTests`（記録の形式 18 の番号）。
+- **境・種を動かしたテストの一覧（統合の判断の前の確かめ用。どれも 49121a62 と同じ場面・同じ種で並べた数字）**:
+
+  | テスト | 動かした物 | 49121a62 | この枝 | 測り方 |
+  |---|---|---|---|---|
+  | `BotTests.Infighter_DoesNotFightCrouchedTheWholeTime` | 境 32 → 34 % | 16 種 31.6 %・32 種 31.2 %（最長 2.38 s） | 16 種 32.6 %・32 種 32.0 %（最長 3.28 s、境 3.357 s は不変） | swarmer 対 slugger 50.35 s、1 試合ごと 24〜41 %・32 種の標準誤差 約 0.8 % |
+  | `VoxelDamageTests.TheCpusPunches_AreHeardAsSwings_OncePerPunch` | 上限 80 → 120 回 | 種 1〜6 で 27〜41 回、立つ 1 秒あたり 1.72〜2.08 回 | 30〜86 回、1.71〜2.70 回（種 6: 27 → 86 回、立つ時間 13.8 → 31.9 s） | `SwingCountProbe`（テストと同じ場面、2014 フレーム） |
+  | `HighlightRegressionTests.Excitement_StaysAboveTodaysFloor` | 緩急の床 22 → 21 | 決めた 6 試合 22.7、48 試合 23.2（総合 162.7・ダウン 1.31/試合） | 6 試合 21.9、48 試合 24.2（総合 162.6・ダウン 1.23/試合） | 標準 3 組 × 種 1〜16、標準誤差 0.8 |
+  | `MittSessionTests.Defending_EvadesMoreReturns` | 種 3 → 12 本（境は不変） | 12 種で守る 92.9 %・守らない 83.3 % | 12 種で 94.0 %・91.7 %（3 種では 95 %・95 %） | 種 31〜42 |
+  | `FighterKitTrainRunTests.TrainBag_Short_…` | 種 1 → 2（引数を選び直すテスト） | jabber・swarmer・champion × 種 1〜6 で持ちこたえるのは jabber 1 だけ | jabber 2・4、swarmer 6、champion 1 | 同じ引数 |
+
 - **残り 1 件（未解決）**: `GroundFormIngestTests.FormsSwingBiggerAndFasterThanDimensionsWithoutHurtingTheAttacker("jin","cut")`。刀の構えを右足前にしたため（構えを外すと通る）、倒れた相手への流れる型の
   斬り下ろしの刃先が遅くなった（種 1・3・5・7 で 型 21.9〜34.1 → 18.0〜22.7 m/s、追従 0.78〜1.04 → 0.65〜0.72。寸法の経路は 17〜19 m/s で変わらない）。型はラボで左足前のまま録った鍵で、
   握り（前後の手）を直す枝が入ってから、着地に合わせた斬りと一緒に右足前で録り直す（ユーザーの順番の指定: 構え・握りの基礎の上に載る技は後）。期待値は緩めていない。
