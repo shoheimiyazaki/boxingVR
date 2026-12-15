@@ -38,6 +38,7 @@ var cameraGate = new object();
 string cameraPreset = "front";
 
 using var watcher = new FighterWatcher(() => studio.Request(null));
+studio.MoveSaved = watcher.MarkSaved;
 var watchedId = "";
 void Watch()
 {

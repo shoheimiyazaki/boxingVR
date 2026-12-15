@@ -12,6 +12,8 @@ public sealed class FighterWatcher : IDisposable
     private readonly object _gate = new();
     private FileSystemWatcher? _watcher;
     private Timer? _timer;
+    private readonly HashSet<string> _changed = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, byte[]> _saved = new(StringComparer.OrdinalIgnoreCase);
 
     public FighterWatcher(Action onChanged) => _onChanged = onChanged;
 
@@ -23,20 +25,27 @@ public sealed class FighterWatcher : IDisposable
             _watcher = null;
             if (!Directory.Exists(directory)) { return; }
             var watcher = new FileSystemWatcher(directory) { IncludeSubdirectories = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size };
-            FileSystemEventHandler handler = (_, _) => Schedule();
+            _changed.Clear(); _saved.Clear();
+            FileSystemEventHandler handler = (_, e) => Schedule(e.FullPath);
             watcher.Changed += handler;
             watcher.Created += handler;
             watcher.Deleted += handler;
-            watcher.Renamed += (_, _) => Schedule();
+            watcher.Renamed += (_, e) => Schedule(e.FullPath);
             watcher.EnableRaisingEvents = true;
             _watcher = watcher;
         }
     }
 
-    private void Schedule()
+    public void MarkSaved(string path, byte[] bytes)
+    {
+        lock (_gate) { _saved[Path.GetFullPath(path)] = bytes.ToArray(); }
+    }
+
+    private void Schedule(string path)
     {
         lock (_gate)
         {
+            _changed.Add(path);
             _timer ??= new Timer(_ => Fire(), null, Timeout.Infinite, Timeout.Infinite);
             _timer.Change(Debounce, Timeout.InfiniteTimeSpan);
         }
@@ -44,7 +53,17 @@ public sealed class FighterWatcher : IDisposable
 
     private void Fire()
     {
-        try { _onChanged(); }
+        try
+        {
+            lock (_gate)
+            {
+                var changed = _changed.ToArray();
+                _changed.Clear();
+                var external = changed.Any(path => !Directory.Exists(path) && (!_saved.TryGetValue(path, out var bytes) || !File.Exists(path) || !File.ReadAllBytes(path).SequenceEqual(bytes)));
+                if (!external) { return; }
+            }
+            _onChanged();
+        }
         catch (Exception e) { Console.Error.WriteLine("見張りの処理に失敗 / watcher callback failed: " + e.Message); }
     }
 

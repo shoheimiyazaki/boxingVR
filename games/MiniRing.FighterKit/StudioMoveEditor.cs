@@ -51,7 +51,7 @@ public static class StudioMoveEditor
         return Save(root, id, file with { Punch = punch });
     }
 
-    public static MoveFile Save(string root, string id, MoveFile file)
+    public static MoveFile Save(string root, string id, MoveFile file, Action<string, byte[]>? beforeReplace = null)
     {
         // 名前と既存パッケージを必ず検証してから書く。
         _ = Load(root, id, file.Id);
@@ -61,7 +61,7 @@ public static class StudioMoveEditor
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, file.Id + ".move.json");
         var temp = Path.Combine(root, "." + Guid.NewGuid().ToString("N") + ".tmp");
-        try { file.Save(temp); File.Move(temp, path, overwrite: true); }
+        try { file.Save(temp); beforeReplace?.Invoke(path, File.ReadAllBytes(temp)); File.Move(temp, path, overwrite: true); }
         finally { if (File.Exists(temp)) { File.Delete(temp); } }
         return file;
     }

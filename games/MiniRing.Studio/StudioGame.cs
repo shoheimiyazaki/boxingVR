@@ -23,7 +23,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public const float HighlightSeconds = 1.5f;
     private const float ErrorSeconds = 12f;
 
-    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee) : IDisposable
+    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene) : IDisposable
     {
         public void Dispose() { Presentation.Dispose(); Source.Dispose(); }
     }
@@ -35,7 +35,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private string? _requestedId;
     private string _scene;
     private string _moveName = "jab";
-    private StudioPunchScene? _punchScene;
+    internal Action<string, byte[]>? MoveSaved { get; set; }
     private readonly System.Collections.Concurrent.ConcurrentQueue<(string Handle, float[] To, TaskCompletionSource<string> Completion)> _moveDrags = new();
     private bool _disposed;
     private DummyMode? _dummy;
@@ -320,8 +320,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             var ct = CtSection.Capture(subject);
             var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f);
             var presentation = new SnapshotMatchGame(game, source, () => 1f);
-            if (!ghost) { _punchScene = punchScene; }
-            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee);
+            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee, punchScene);
         }
         catch
         {
@@ -339,7 +338,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var extra = new List<DebugLine>(lines);
         var display = current.Game.Display;
         extra.AddRange(Ruler(current, display));
-        if (Scene == "move" && _punchScene is { } punch) { extra.AddRange(punch.Lines(current.Game.Player)); }
+        if (Scene == "move" && current.PunchScene is { } punch) { extra.AddRange(punch.Lines(current.Game.Player)); }
         ChangedPart parts;
         double start;
         lock (_gate) { (parts, start) = (_highlight, _highlightStart); }
@@ -388,7 +387,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var list = new List<ScreenTextDraw>(_log.Text(screenSizePixels));
         if (Volatile.Read(ref _dialog) is { IsAnswered: false } dialog) { list.AddRange(dialog.Build(screenSizePixels, _mouse).Texts); }
         if (Scene == "checks") { list.AddRange(CheckTexts(screenSizePixels)); }
-        if (Scene == "move" && _punchScene is { } punch)
+        if (Scene == "move" && Current?.PunchScene is { } punch)
         {
             list.Add(new ScreenTextDraw($"{_moveName}  右ドラッグ: ハンドル  L {punch.Preview.Punch!.Lateral:0.00}  Low {punch.Preview.Punch.Low:0.00}  奥 {punch.Preview.Punch.Overshoot:0.00}", new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
             list.Add(new ScreenTextDraw($"時間 {punch.Preview.Punch.Duration:0.00} 秒", new Vector2(235, screenSizePixels.Y - 72), 16, new Vector4(1, .8f, .3f, 1)));
@@ -414,7 +413,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         _lastViewProjection = viewProjection;
         var shapes = new List<UiShapeDraw>(Current?.Presentation.BuildOverlayShapes(viewProjection, screenSizePixels) ?? []);
         if (Scene == "checks") { shapes.AddRange(CheckShapes(screenSizePixels)); }
-        if (Scene == "move" && _punchScene is { } punch)
+        if (Scene == "move" && Current?.PunchScene is { } punch)
         {
             var range = MiniRing.Bots.PunchRanges.Duration;
             var fraction = (punch.Preview.Punch!.Duration - range.Min) / (range.Max - range.Min);
@@ -429,7 +428,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     public void MoveHandle(Vector2 pixel, Vector2 screen, bool pressed, bool down)
     {
-        if (Scene != "move" || Current is not { } current || _punchScene is not { } punch) { return; }
+        if (Scene != "move" || Current is not { } current || current.PunchScene is not { } punch) { return; }
         var (origin, direction) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
         origin = DisplaySpace.Standard.ToPhysics(origin);
         if (pressed && pixel.X is >= 20 and <= 220 && MathF.Abs(pixel.Y - (screen.Y - 60)) <= 16) { punch.BeginDuration(); }
@@ -447,14 +446,14 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     {
         if (punch.End() is { } edited)
         {
-            try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); }
+            try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited, MoveSaved)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); }
             catch { punch.MarkSaved(punch.Saved); throw; }
         }
     }
 
     internal void DragMove(string handle, float[] to)
     {
-        if (Scene != "move" || Current is not { } current || _punchScene is not { } punch) { throw new InvalidOperationException("move 場面が必要です"); }
+        if (Scene != "move" || Current is not { } current || current.PunchScene is not { } punch) { throw new InvalidOperationException("move 場面が必要です"); }
         if (handle is not ("windup" or "through" or "duration") || to is null || to.Length != (handle == "duration" ? 1 : 3) || to.Any(v => !float.IsFinite(v) || MathF.Abs(v) > 100f))
             { throw new ArgumentException("handle と to が不正です"); }
         if (handle == "duration")
