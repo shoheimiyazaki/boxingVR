@@ -125,6 +125,22 @@ public sealed class WeaponDefenseTests
     }
 
     [TestMethod]
+    public void Exposure_ShrinksAsTheStepLeavesTheReach()
+    {
+        // 立ったままなら来る線の届く範囲の中にいる（受ける理由がある）。届く範囲から遠ざかる足では、残る深さは増えない（単調）。
+        var sense = ShaftComing();
+        var defense = new SwordDefense(Mode: DefenseMode.ParryAndStep, BlockWhenExposed: true);
+        var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
+        var still = WeaponDefense.Exposure(sense, threat, defense, Vector3.Zero, Vector3.Zero, 1.007f);
+        Assert.IsGreaterThan(0f, still, "standing still, the body is inside the reach");
+        var (move, head) = WeaponDefense.BestStep(sense, WeaponDefense.Lines(sense, false), defense, 1.007f, Vector3.UnitZ);
+        var stepped = WeaponDefense.Exposure(sense, threat, defense, move, head, 1.007f);
+        Assert.IsLessThanOrEqualTo(still, stepped, "the chosen step does not bring the body deeper into the reach");
+        var far = WeaponDefense.Exposure(sense, threat, defense, move, head, 100f);
+        Assert.AreEqual(0f, far, 1e-6f, "a step far enough leaves the reach entirely");
+    }
+
+    [TestMethod]
     public void NothingComing_NoStep()
     {
         var sense = Sense(default);
