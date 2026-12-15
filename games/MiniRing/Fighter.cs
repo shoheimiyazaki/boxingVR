@@ -3588,7 +3588,8 @@ public sealed partial class Fighter
             const int Steps = 8;
             for (var i = 0; i <= Steps; i++)
             {
-                var deviation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, lowDeviation + ((highDeviation - lowDeviation) * i / Steps)); // 手の甲の軸の周り
+                // 手の甲の軸の周り。+Y の回りの正の角は指先を −Z へ倒す: 右手（親指 −Z）では橈屈、左手（親指 +Z）では尺屈なので、左手は符号を返す。
+                var deviation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -GripHand.ThumbSign(Hand) * (lowDeviation + ((highDeviation - lowDeviation) * i / Steps)));
                 var inForearm = Quaternion.Concatenate(Quaternion.Concatenate(GripHand.WeaponInHand(Hand), deviation), AlongArm);
                 for (var j = 0; j <= 2 * Steps; j++)
                 {
@@ -4231,9 +4232,23 @@ public sealed partial class Fighter
 
         /// <summary>
         /// 柄を握った手の、武器の向きの目標（ワールド）。<see cref="Pole"/> が肘の向き（IK の極）をこれに合わせて選ぶ。
-        /// 武器の向きの指令が無い・柄を握っていない歩は null（<see cref="Fighter"/> が毎歩 <see cref="Drive"/> の前に決める）。
+        /// 武器の向きの指令が無い・柄を握っていない歩は null（<see cref="Fighter"/> が毎歩 <see cref="Drive"/> の前に決める）。null の歩は、肘の向きの
+        /// 前の歩の記憶（<see cref="GripSwivel"/> の粘り）も忘れる（放した・持ち替えた後の最初の握りが、前の握りの肘の向きに引かれない）。
         /// </summary>
-        public Quaternion? GripWeapon { get; set; }
+        public Quaternion? GripWeapon
+        {
+            get => _gripWeapon;
+            set
+            {
+                _gripWeapon = value;
+                if (value is null)
+                {
+                    _lastSwivel = null;
+                }
+            }
+        }
+
+        private Quaternion? _gripWeapon;
 
         /// <summary>柄を握った手の肘の向きを探す、肩 → 拳の軸の周りの候補の数（10° ごと）。</summary>
         private const int SwivelSamples = 36;
@@ -4331,6 +4346,8 @@ public sealed partial class Fighter
             var curvature = before - (2f * bestCost) + after;
             if (curvature > 1e-6f)
             {
+                // 負担は止めの所で折れる（Strain・符号の分かれ）ので、詰めた所が候補より少し悪い歩もある。それでも候補へ戻さない: 戻すと、そのたびに
+                // 肘の目標が最大 5° 跳び、片手の刀の振れ戻りが 12° の上限を越えた（14.8°、VrWeaponHandlingTests、2026-12-16）。
                 bestPhi += Math.Clamp(0.5f * (before - after) / curvature, -0.5f, 0.5f) * step;
             }
 
