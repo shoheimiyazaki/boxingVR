@@ -152,7 +152,8 @@ public sealed class VrWeaponHandlingTests
             jumps.Add(Vector3.Distance(World(top), before));
         }
 
-        var fistToPommelGrip = Vector3.Distance(game.Player.GloveCenter(Hand.Right), World(bottom));
+        // 拳の点は手首の点: 柄を上から握る手では握る所から峰の側へ GripHand.WristFromHandle ずれる（体の版 131）。
+        var fistToPommelGrip = Vector3.Distance(game.Player.GloveCenter(Hand.Right), World(bottom + GripHand.WristFromHandle(Hand.Right)));
         Console.WriteLine($"after the grasp: max guard step {jumps.Max() * 1000f:0.0} mm per 1/240 s, fist to the pommel-end grip {fistToPommelGrip * 100f:0.0} cm (grips {Vector3.Distance(top, bottom) * 100f:0.0} cm apart)");
         Assert.IsTrue(fistToPommelGrip < 0.05f, "掴んだ所（柄の端）を握っている");
         Assert.IsTrue(jumps.Max() < 0.02f, $"掴んだ直後に鍔元が 1 歩で {jumps.Max() * 1000f:0.0} mm 跳ぶ");

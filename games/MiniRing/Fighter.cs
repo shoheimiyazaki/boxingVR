@@ -3562,6 +3562,22 @@ public sealed partial class Fighter
         public Quaternion RestOrientation(bool handle) => handle && SlideSpan is null ? Quaternion.Concatenate(GripHand.WeaponInHand(Hand), AlongArm) : AlongArm;
 
         /// <summary>
+        /// 武器を手に置く（<see cref="Wield"/>）ときの、物の前腕に対する向き: 柄を握る手は手首を尺屈の止めの手前（<see cref="FighterTuning.WieldUlnarShare"/>）まで
+        /// 倒した向き（刃が前腕の延長に近い 50° ほど。中立の 75° のまま置くと、刃が胸の前を横切って構えへ下ろす間に自分の胸を削った）。
+        /// </summary>
+        private Quaternion WieldOrientation(bool handle, FighterTuning tuning)
+        {
+            if (!handle || SlideSpan is not null)
+            {
+                return RestOrientation(handle);
+            }
+
+            var (ulnar, _) = HandSkeleton.Range(1); // 負 = 尺屈
+            var deviation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -GripHand.ThumbSign(Hand) * ulnar * tuning.WieldUlnarShare); // 手の甲の軸の周り、刃を指先の側へ
+            return Quaternion.Concatenate(Quaternion.Concatenate(GripHand.WeaponInHand(Hand), deviation), AlongArm);
+        }
+
+        /// <summary>
         /// 握りの玉継手の物の側の点: 柄を握る手は握る所から手首の点へずらした所（<see cref="GripHand.WristFromHandle"/>）、はめる物と、握りを滑らせる物
         /// （棒・杖: <see cref="SlideSpan"/>）は握る所そのもの（棒の手は軸に沿って滑り、軸の周りに回る握りなので、手首を柄の脇へずらすと、滑らせる・
         /// 握り直す・両手の間隔を詰める近道が柄の軸の上の点で測るのと食い違う。DEBT「握る拳の形と向き」）。
@@ -3576,7 +3592,7 @@ public sealed partial class Fighter
         {
             var f = world.GetState(Forearm);
             var handle = !Glove;
-            var along = RestOrientation(handle);
+            var along = WieldOrientation(handle, tuning);
             var orientation = Quaternion.Concatenate(along, f.Orientation);
             var fist = GlovePosition(world);
             var socketPoint = SocketOn(gripLocal, handle);
@@ -4213,7 +4229,7 @@ public sealed partial class Fighter
         /// <see cref="WristAngles"/> と同じ量）がそれぞれの可動域に対していちばん小さくなる所に選ぶ。この体の肘は 1 自由度の蝶番なので、肘の向きが
         /// 前腕の向きと前腕のひねり（手の甲の中立 = 蝶番の軸）を決める。実の腕も肩の内旋・外旋で肘の向きを変えて、手首を楽な角に保ったまま刀の向きを
         /// 運ぶ（肘の向きを手首の楽さから選ぶのは、人の腕の到達の研究で知られた振る舞い）。肘を外へ張った今までの向きのままだと、刃の向きを手首だけで
-        /// 作ることになり、止めに当たって刀が横を向いた（2026-12-16）。今までの向きからの離れも小さく数え（同じ楽さなら今までの向き）、候補は 10° ごと。前の歩の向きへの粘りは入れていない（入れると逆袈裟で自分を斬るセルが 115 → 488 に増えた。肘が歩ごとに跳び得るのは DEBT「握る拳の形と向き」）。
+        /// 作ることになり、止めに当たって刀が横を向いた（2026-12-16）。今までの向き（<see cref="FighterTuning.GripSwivelDefaultBias"/>）と前の歩の向き（<see cref="FighterTuning.GripSwivelPreviousBias"/>: 肘が歩ごとに跳ぶと構えの切っ先が揺れ続ける）からの離れも数え、候補は 10° ごと。
         /// </summary>
         private Vector3 GripSwivel(Vector3 shoulder, Vector3 aim, Vector3 defaultPole, Quaternion weapon, float reach, FighterTuning tuning)
         {
@@ -4259,7 +4275,8 @@ public sealed partial class Fighter
                 var swungBack = Vector3.Transform(handBack, ShortestArc(handX, forearm));
                 var twist = MathF.Atan2(Vector3.Dot(Vector3.Cross(neutralBack, swungBack), forearm), Vector3.Dot(neutralBack, swungBack));
                 var cost = Strain(dorsal / (dorsal >= 0f ? -extension : flexion), over) + Strain(radialAngle / (radialAngle >= 0f ? radial : -ulnar), over)
-                    + Strain(twist / twistLimit, over) + (tuning.GripSwivelDefaultBias * (1f - MathF.Cos(phi)));
+                    + Strain(twist / twistLimit, over) + (tuning.GripSwivelDefaultBias * (1f - MathF.Cos(phi)))
+                    + (_lastSwivel is { } previous ? tuning.GripSwivelPreviousBias * (1f - Vector3.Dot(bend, previous)) : 0f);
                 if (cost < bestCost)
                 {
                     bestCost = cost;
@@ -4267,8 +4284,12 @@ public sealed partial class Fighter
                 }
             }
 
+            _lastSwivel = best;
             return shoulder + (best * reach);
         }
+
+        /// <summary>前の歩で <see cref="GripSwivel"/> が選んだ肘の向き（肩 → 拳の軸に垂直な単位ベクトル）。</summary>
+        private Vector3? _lastSwivel;
 
         /// <summary>
         /// 可動域に対する角の比 <paramref name="r"/>（1 = 止め）の手首の負担: 中では比の 2 乗、止めを越える分は骨と靭帯に当たるので

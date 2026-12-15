@@ -45,7 +45,8 @@ public sealed class ClubGripTests
     {
         var club = game.WeaponOf(game.Cpu)!;
         var s = game.World.GetState(club.Body.BodyId);
-        return s.Position + Vector3.Transform(Weapon.GripOf(club.Kind), s.Orientation);
+        // 拳の点（GloveCenter）は手首の点で、柄を上から握る手では握る所から峰の側へ GripHand.WristFromHandle ずれる（体の版 131）。
+        return s.Position + Vector3.Transform(Weapon.GripOf(club.Kind) + GripHand.WristFromHandle(BoxingGame.WeaponHand), s.Orientation);
     }
 
     [TestMethod]
@@ -127,7 +128,7 @@ public sealed class ClubGripTests
     private static float ToGrip(BoxingGame game, Hand hand, Vector3 gripLocal)
     {
         var s = game.World.GetState(game.WeaponOf(game.Cpu)!.Body.BodyId);
-        return Vector3.Distance(game.Cpu.GloveCenter(hand), s.Position + Vector3.Transform(gripLocal, s.Orientation));
+        return Vector3.Distance(game.Cpu.GloveCenter(hand), s.Position + Vector3.Transform(gripLocal + GripHand.WristFromHandle(hand), s.Orientation)); // 手首の点（体の版 131）
     }
 
     [TestMethod]

@@ -139,7 +139,10 @@ public sealed class VrFirstPersonPhysicsTests
         var marker = Vector3.Distance(game.Player.HandTargetWorld(Hand.Right), controller);
         var hand = Vector3.Distance(game.Player.GloveCenter(Hand.Right), controller);
         Console.WriteLine($"still controller: target marker {marker * 100f:0.00} cm, hand {hand * 100f:0.0} cm from the controller (arm reach {game.Player.ArmReach * 100f:0.0} cm)");
-        Assert.IsTrue(marker < 0.01f, $"描いている目標がコントローラから {marker * 100f:0.00} cm ずれる");
+        // コントローラの点は手が柄を握る所。体が引く目標（描いている玉）は前腕の先 = 手首の点なので、柄を上から握る手では握る所から
+        // GripHand.WristFromHandle（約 8 cm）ずれる（体の版 131）。そのずれの長さに 1 cm を足した所までに重なる。
+        var wristOffset = MiniRing.Weapons.GripHand.WristFromHandle(Hand.Right).Length();
+        Assert.IsTrue(marker < wristOffset + 0.01f, $"描いている目標がコントローラから {marker * 100f:0.00} cm ずれる（手首のずれ {wristOffset * 100f:0.0} cm）");
         Assert.IsTrue(hand < 0.1f * game.Player.ArmReach, $"体の手がコントローラへ来ない: {hand * 100f:0.0} cm");
     }
 }
