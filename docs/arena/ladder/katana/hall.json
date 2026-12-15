@@ -29,7 +29,14 @@
       "Parent": null,
       "Date": "2026-12-15",
       "Note": "founder: busy"
+    },
+    {
+      "Id": "jin-k1-t2",
+      "Generation": 1,
+      "Parent": "jin-k0-edgar-forms",
+      "Date": "2026-12-15",
+      "Note": ""
     }
   ],
-  "Gates": 3
+  "Gates": 4
 }
