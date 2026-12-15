@@ -301,7 +301,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 132; // 132: 枝の統合（claude/weapon-lunge-c4ed40 の 130 脚のバネの踏み込み・勢いで決める受け止め ＋ claude/katana-grip の 131 刀の柄を上から添える握り・手首の可動域）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 133; // 133: 刀・ロングソードの柄は掌を 35° 斜めに渡る（GripHand.ObliqueRadians、15° から）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -3666,7 +3666,7 @@ public sealed partial class Fighter
         /// <item>手の長軸の、前腕の長軸の周りのねじり = 回内外の角: ねじりの止め（<see cref="FighterTuning.ForearmPronationRadians"/>・
         /// <see cref="FighterTuning.ForearmSupinationRadians"/>）。中立（ねじり 0）は素手の拳と同じ向き（T の姿勢で掌が下 = 回内外の中間）。</item>
         /// </list>
-        /// 柄は掌を横切るので、刃と前腕のなす角は手首が中立で 90° − <see cref="GripHand.ObliqueRadians"/>、尺屈しきって 45° まで: 刃先を前腕の延長へ向けたり、
+        /// 柄は掌を横切るので、刃と前腕のなす角は手首が中立で 90° − <see cref="GripHand.ObliqueRadians"/>、尺屈しきって 25° まで: 刃先を前腕の延長へ向けたり、
         /// 前腕に対して真下へ向けたりするのは手首だけではできず、肩・肘が運ぶ。
         /// </summary>
         public void AddWristStops(PhysicsWorld world, FighterTuning tuning, int body)

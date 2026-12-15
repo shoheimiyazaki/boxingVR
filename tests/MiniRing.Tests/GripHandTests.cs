@@ -69,7 +69,7 @@ public sealed class GripHandTests
             var blade = Vector3.UnitX;
             var angle = MathF.Acos(Vector3.Dot(fingers, blade)) * 180f / MathF.PI;
             Assert.AreEqual(90f - (GripHand.ObliqueRadians * 180f / MathF.PI), angle, 0.01f, $"{hand}: the handle crosses the palm, not along the forearm");
-            Assert.IsGreaterThan(0.9f, Vector3.Dot(handle, new Vector3(0f, 0f, GripHand.ThumbSign(hand))), $"{hand}: the blade leaves on the thumb side");
+            Assert.IsGreaterThan(0.75f, Vector3.Dot(handle, new Vector3(0f, 0f, GripHand.ThumbSign(hand))), $"{hand}: the blade leaves on the thumb side (across the palm, cos 35° = 0.82)");
             var wrist = GripHand.WristFromHandle(hand);
             Assert.IsGreaterThan(0.05f, wrist.Y, $"{hand}: the wrist sits on the spine side of the handle (the hand rests on it from above)");
             Assert.IsLessThan(0f, wrist.X, $"{hand}: and toward the pommel");
@@ -106,7 +106,7 @@ public sealed class GripHandMatchTests
             }
         }
 
-        Run(1f, 1f, 1.7f);
+        Run(1f, 1f, 2.2f); // 柄が掌を 35° 斜めに渡る握り（体の版 133）では手首の点が柄頭の側へ 2.5 cm 下がり、横に置いた左の手が添えるまで 1.7 秒より少し長い
         Assert.IsTrue(game.Player.Wields(Hand.Left) && game.Player.Wields(Hand.Right), "両手で持つ");
         var katana = game.WeaponOf(game.Player)!;
         var fists = katana.Hands.Where(h => h.Occupied).ToList();

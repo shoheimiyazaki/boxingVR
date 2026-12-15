@@ -1,7 +1,7 @@
-form	targetTipPeak	targetGripPath	targetGripPeak	targetMinClear	duration	tipPeak	gripPath	gripPeak	momentumPeak	cells	selfCells	range	first
-shomen	7.499	1.431	2.308	0.612	1.883	7.587	1.998	2.706	4.034	2	0	1.408	Forearm
-flow-men	32.304	2.224	5.552	0.235	1.133	23.773	3.303	21.755	11.895	170	0	1.089	Forearm
-kesa	18.064	1.582	3.472	0.295	1.700	27.283	3.934	26.810	8.748	129	0	1.170	UpperArm
-flow-kesa	37.117	2.649	9.226	0.331	1.133	18.438	2.845	7.565	11.503	21	0	0.975	Pelvis
-nuki-do	12.602	1.777	3.384	0.391	1.783	12.662	2.337	4.568	7.177	20	0	1.446	Chest
-flow-do	24.727	2.090	6.597	0.548	1.083	21.277	2.644	21.132	7.884	213	0	0.985	Chest
+form	targetTipPeak	targetGripPath	targetGripPeak	targetMinClear	duration	tipPeak	gripPath	gripPeak	momentumPeak	cells	selfCells	range	first	selfCut	targetEdgeMin	targetSpine	cutSteps	spineSteps	entries	spineEntries	entryEdgeMin
+shomen	7.499	1.431	2.308	0.612	1.883	12.528	2.547	6.295	6.651	15	0	1.408	UpperArm	0	1.000	0	0	0	0	0	-
+flow-men	32.304	2.224	5.552	0.235	1.133	24.588	3.219	24.769	8.599	75	205	1.089	Forearm	0	1.000	0	0	0	0	0	-
+kesa	18.064	1.582	3.472	0.295	1.700	13.234	3.337	8.861	7.255	1	26	1.170	Chest	5	1.000	0	0	0	0	0	-
+flow-kesa	37.117	2.649	9.226	0.331	1.133	16.553	2.364	7.722	10.517	147	0	0.975	Chest	0	0.998	0	0	0	0	0	-
+nuki-do	12.602	1.777	3.384	0.391	1.783	10.608	2.354	4.028	6.433	0	0	1.446	-	0	1.000	0	0	0	0	0	-
+flow-do	24.857	2.103	6.982	0.548	1.083	13.558	2.307	6.057	8.233	14	9	1.001	Chest	9	0.999	0	0	0	0	0	-
