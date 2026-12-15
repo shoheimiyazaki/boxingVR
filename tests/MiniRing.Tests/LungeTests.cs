@@ -32,7 +32,9 @@ public sealed class LungeTests
         TestContext.WriteLine($"closed {with:0.000} m with step + punch ({lunges}), {without:0.000} m with the punch alone ({none})");
         Assert.AreEqual(1, lunges, "step + punch, one lunge");
         Assert.AreEqual(0, none, "the punch alone does not lunge, whatever the textbook says");
-        Assert.IsGreaterThan(without + 0.2f, with, "the leg spring carries the body in");
+        // 体の版 130 から、拳だけでも床を押す分（PunchGroundDrive）が同じ脚のバネを捨てずに使い 0.40 m 詰める（前は捨てていた）。ステップと一緒の拳は
+        // 前の足が蹴る前から宙にあって早く着き、着いた足が摩擦の上限で受け止めるので 0.47 m（体だけの踏み込み 0.89 m より短い。docs/plans/SWORD_LUNGE_PLAN.md §6）。
+        Assert.IsGreaterThan(without + 0.05f, with, "the leg spring carries the body in");
     }
 
     /// <summary>ボット: 攻めたいときに間合いの外なら飛び込み、打った後に後ろへ出る。値 0 では飛び込まない。</summary>

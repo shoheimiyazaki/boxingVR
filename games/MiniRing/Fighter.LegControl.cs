@@ -158,6 +158,8 @@ public sealed partial class Fighter
         _laggedMove = Vector3.Zero;
         _hoverIntegral = 0f;
         _glide = null;
+        Array.Clear(_swungInGlide);
+        _glideCoastTime = 0f;
     }
 
     /// <summary>

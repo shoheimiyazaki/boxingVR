@@ -36,6 +36,12 @@ public sealed partial class Fighter
 
     private float _stepDt = 1f / 240f;
 
+    /// <summary>蹴り出してからの、足ごとの「一度でも床を離れたか」（その後に着いた足だけが、勢いを受け止める足になる）。</summary>
+    private readonly bool[] _swungInGlide = new bool[2];
+
+    /// <summary>蹴り終えてから経った時間 [s]（構えのまま床を離れなかった前の足が、勢いを受け止める足になるまで）。</summary>
+    private float _glideCoastTime;
+
     /// <summary>脚のバネを放とうとしている水平の向き（指令のステップがあり、バネが残っているとき。無ければ 0）。足の運びが、蹴る足を持ち上げないため。</summary>
     private Vector2 Thrust(in FighterCommand command)
     {
@@ -164,7 +170,13 @@ public sealed partial class Fighter
         StepSpring = MathF.Max(0f, StepSpring - gain);
         StepEnergyReleased += gain;
         ApplySharedImpulse(direction * impulse);
+        if (_glide is null)
+        {
+            Array.Clear(_swungInGlide);
+        }
+
         _glide = direction;
+        _glideCoastTime = 0f;
         return true;
     }
 
@@ -229,6 +241,8 @@ public sealed partial class Fighter
             return along < -brake ? accel + (direction * (-brake - along)) : accel;
         }
 
+        _glideCoastTime += _stepDt;
+
         return accel + (direction * ((CaughtAhead(direction, pelvis) ? -brake : 0f) - along));
     }
 
@@ -247,13 +261,20 @@ public sealed partial class Fighter
     /// <summary>蹴り出した勢いを、体より前に着いた足が受け止めている（蹴り終えて、止まりつつある）。</summary>
     private bool GlideCaught => !_pushing && _glide is { } direction && CaughtAhead(direction, _world.GetState(Parts.Pelvis).Position);
 
-    /// <summary>蹴った向き <paramref name="direction"/> で、骨盤 <paramref name="pelvis"/> より前に床へ着いた足があるか（勢いを受け止められる足）。</summary>
+    /// <summary>
+    /// 蹴った向き <paramref name="direction"/> で、骨盤 <paramref name="pelvis"/> より前に床へ着いた、勢いを受け止める足があるか。受け止めるのは、蹴り出してから
+    /// 一度床を離れて着いた足（踏み出して受ける足）。構えのまま着いていた前の足は、体がその上を越えていく間は体に押されて抜けていく足で、足の運びが
+    /// 1 歩を踏む時間（<see cref="FootworkTuning.StepTimeMax"/>）を過ぎても床を離れなかったときだけ受け止める（踏み出せない間: 蹴り・倒れかけ）。
+    /// 構えで前に着いている足を受け止める足と数えると、ボクサーの踏み込みが蹴り終えた直後から摩擦の上限で止められた。
+    /// </summary>
     private bool CaughtAhead(Vector3 direction, Vector3 pelvis)
     {
         for (var foot = 0; foot < 2; foot++)
         {
             var pose = _footwork.Pose(foot);
-            if (!pose.Swinging && (((pose.Ball.X - pelvis.X) * direction.X) + ((pose.Ball.Z - pelvis.Z) * direction.Z)) > 0f)
+            _swungInGlide[foot] |= pose.Swinging;
+            var catching = _swungInGlide[foot] || _glideCoastTime > _tuning.Footwork.StepTimeMax;
+            if (!pose.Swinging && catching && (((pose.Ball.X - pelvis.X) * direction.X) + ((pose.Ball.Z - pelvis.Z) * direction.Z)) > 0f)
             {
                 return true;
             }

@@ -803,7 +803,9 @@ public sealed class SwordsmanBot : IFighterControl
         var command = Strike(technique, sense, face, distance);
         _lungeShare = share;
         _lungeFrom = _time + MathF.Max(0f, first - _lunge!.Landing);
-        // 脚のバネは、腰より後ろに床を蹴れる足があるときだけ放てる（歩いている最中は足の運びの位相しだい）: 最初の打ちの時刻まで放つ指令を出し続ける。
+        // 最初の打ちが放ってから Landing 後（前足の着地の頃）に来るよう、その時刻から最初の打ちまで放つ指令を出す（蹴る足は足の運びが持ち上げない: FootworkInput.Thrust）。
+        // 体はバネを割合 × 時定数で放ち、脚の線が立って渡せない分は残るので、打ちまで出し続けると割合によらずほぼ放ちきる: 割合は放つ速さで、量ではない
+        // （LungePulseSeconds だけにすると、構えの足の向きで放ったバネが 0.67〜0.89 に減り、袈裟が 0.26 m 届かなかった。docs/plans/SWORD_LUNGE_PLAN.md §6）。
         _lungeUntil = _time + MathF.Max(first, TechniqueExecution.LungePulseSeconds);
         UsedLunge[^1] = share;
         return Lunging(command, face);

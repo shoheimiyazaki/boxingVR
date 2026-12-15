@@ -487,13 +487,14 @@ public sealed class Footwork
         return Vector2.Distance(home, _to) - Vector2.Distance(home, now) > _tuning.StepThreshold * _legLength;
     }
 
+    /// <summary>この歩に、惰性の宙の足が着いたか。</summary>
+    private bool _caughtLanding;
+
     /// <summary>
     /// ステップの惰性の間（<see cref="FootworkInput.Coast"/>）、宙の足の着地点を、蹴りで上がっていく今の速さで見直す: 残りの宙の時間に体が進む分だけ先の構えの位置へ
     /// （届く範囲・1 歩の上限・足の開きの上限の内で）。惰性の向きへ先へ延ばすだけで、手前へは戻さない（踏み出した瞬間の遅い速さで決めた着地点では、
     /// 着いた所が体の後ろになって受け止められなかった。BodyVersion 130）。
     /// </summary>
-    private bool _caughtLanding;
-
     private void ExtendCoastSwing(in FootworkInput input)
     {
         var foot = _swinging;
@@ -620,7 +621,7 @@ public sealed class Footwork
         }
 
         // 脚のバネで床を蹴っている足は持ち上がらない: 蹴る向きで後ろの足を選んだら、前の足から出る（前の足が動けなければ待つ）。
-        var pusher = input.Thrust == Vector2.Zero ? -1 : Vector2.Dot(_ball[Lead] - _ball[Rear], input.Thrust) >= 0f ? Rear : Lead;
+        var pusher = input.Thrust == Vector2.Zero || falling ? -1 : Vector2.Dot(_ball[Lead] - _ball[Rear], input.Thrust) >= 0f ? Rear : Lead;
         if (foot0 == pusher)
         {
             foot0 = 1 - foot0;
