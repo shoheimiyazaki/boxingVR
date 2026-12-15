@@ -74,7 +74,7 @@ public sealed class FlowFormsTests
     public void KatanaFlow_StartsAndEndsAtTheGuard_AndHasEveryForm()
     {
         var forms = SwordForms.KatanaFlow();
-        Assert.HasCount(22, forms, "斬り 9 + つないだ 8 + 近間 5");
+        Assert.HasCount(23, forms, "斬り 9 + つないだ 8 + 近間 5 + 首斬り 1");
         Assert.AreEqual(forms.Count, forms.Select(f => f.Name).Distinct().Count());
         Assert.IsTrue(forms.All(f => f.Name.StartsWith(SwordForms.FlowPrefix, StringComparison.Ordinal)), "今の型と名前が重ならない");
         var guard = SwordForms.KatanaFlowGuard;
@@ -295,6 +295,30 @@ public sealed class FlowFormsTests
         var kick = SwordForms.KatanaFlow().Single(f => f.Name == "flow-mae-geri");
         Assert.AreEqual(KickTechnique.Front, kick.Kick!.Value.Technique, "前蹴りは本体の前蹴りの経路（退避した mae-geri と同じ口）");
         Assert.AreEqual(kick.Kick.Value.Duration * SwordStance.Rate, kick.Duration, 1.5f / FlowForms.Rate, "型の長さ = 蹴りの長さ");
+    }
+
+    /// <summary>
+    /// ラボ 31e924f の首斬り（docs/plans/LADDER_PLAN.md L2.5）: 胴の薙ぎを首の高さへ上げた型で、試合の技の集まりに入る届きがあり、拳は胴より高い所を通る。
+    /// 刀の教科書では重み 0（出さない: 既定の刀の試合は変わらない）。
+    /// </summary>
+    [TestMethod]
+    public void KubiGiri_IsAFullReachTechnique_HigherThanDo_AndOffInTheTextbook()
+    {
+        float arm;
+        using (var game = new BoxingGame(SwordStance.Tuning, seed: 1))
+        {
+            arm = game.Player.ArmReach;
+        }
+
+        var techniques = FormSwordsman.Techniques(WeaponKind.Katana, arm);
+        var kubi = techniques.SingleOrDefault(t => t.Name == "flow-kubi-giri");
+        Assert.IsNotNull(kubi, $"首斬りは物打ちの届きが MinReach {FormSwordsman.MinReach} 以上で技に入る");
+        Console.WriteLine($"kubi range={kubi.Range:0.000} do range={techniques.Single(t => t.Name == "flow-do").Range:0.000}");
+        var forms = SwordForms.KatanaFlow();
+        var kubiForm = forms.Single(f => f.Name == "flow-kubi-giri");
+        var doForm = forms.Single(f => f.Name == "flow-do");
+        Assert.IsGreaterThan(doForm.Frames.Max(f => f.Right.Y) + 0.1f, kubiForm.Frames.Max(f => f.Right.Y), "首の高さの薙ぎは胴より高い");
+        Assert.AreEqual(0f, WeaponCatalog.Textbook(WeaponKind.Katana).TechniqueWeights!["flow-kubi-giri"], "教科書では出さない");
     }
 
     [TestMethod]

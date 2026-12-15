@@ -36,7 +36,7 @@
     "Floor": 0.15
   },
   "Rest": 1.007,
-  "TechniqueWeights": {"flow-kote-men":0.5},
+  "TechniqueWeights": {"flow-kote-men":0.5,"flow-kubi-giri":0},
   "MinReach": 0.93,
   "InnerMinReach": 0.2817,
   "CloseWindow": 0.2254,

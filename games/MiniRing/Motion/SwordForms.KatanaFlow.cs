@@ -152,5 +152,5 @@ public static partial class SwordForms
     /// 刀は片刃なので、つなぐときに手を返して刃を返す（<see cref="FlowForms.Build"/> の singleEdge）。その後ろに近間の 5（柄当て・押し斬り・引き胴・前蹴り・片手突き:
     /// SwordForms.KatanaClose.cs、ラボ 7fc752f）。どれも刀の中段（<see cref="KatanaFlowGuard"/>）から出て中段へ戻る。
     /// </summary>
-    public static IReadOnlyList<SwordMotion> KatanaFlow() => [.. BladeFlow(KatanaLab, KatanaFlowGuard, KatanaSpacing), .. KatanaCloseFlow()]; // 倍率が全部 1 なので鍵の表のまま（ほかの武器と同じ組み立て: SwordForms.LabWeapons.cs）
+    public static IReadOnlyList<SwordMotion> KatanaFlow() => [.. BladeFlow(KatanaLab, KatanaFlowGuard, KatanaSpacing), .. KatanaCloseFlow(), .. KatanaKubiFlow()]; // 倍率が全部 1 なので鍵の表のまま（ほかの武器と同じ組み立て: SwordForms.LabWeapons.cs）
 }

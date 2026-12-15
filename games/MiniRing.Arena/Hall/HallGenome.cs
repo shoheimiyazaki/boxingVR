@@ -8,7 +8,7 @@ namespace MiniRing.Arena.Hall;
 /// <summary>
 /// 殿堂で磨く武器の教育の遺伝子（docs/plans/LADDER_PLAN.md の L2）。教育の値（入力の側: CLAUDE.md §1.8）だけで、体・材料・倍率は持たない。
 /// <list type="bullet">
-/// <item>型ごとの選ばれやすさ（<see cref="WeaponStyle.TechniqueWeights"/>、対数で 0.05〜4）。型の一覧はその武器の型（<see cref="FormSwordsman.Forms"/>）から取る（武器で分けない: §1.3）。</item>
+/// <item>型ごとの選ばれやすさ（<see cref="WeaponStyle.TechniqueWeights"/>、0〜4。正規化の空間の x から w = 4x²: x = 0 で出さない、x = 0.5 で教科書の既定 1。0 を含み、小さい重みほど細かく探せる）。型の一覧はその武器の型（<see cref="FormSwordsman.Forms"/>）から取る（武器で分けない: §1.3）。</item>
 /// <item>技の間（<see cref="WeaponStyle.Rest"/>）・近間の窓（<see cref="WeaponStyle.CloseWindow"/>）・振りを捨てる余り（<see cref="WeaponStyle.Overrun"/>）。</item>
 /// <item>守りの 4 値（<see cref="SwordDefense"/> の Horizon・Margin・ThreatSpeed・BlockShare）。</item>
 /// </list>
@@ -17,11 +17,10 @@ namespace MiniRing.Arena.Hall;
 /// </summary>
 internal sealed class HallGenome
 {
-    private const float MinWeight = 0.05f;
-    private const float MaxWeight = 4f;
+    private const double MaxWeight = 4d;
 
-    /// <summary>1 つの値: 名前・範囲・対数か。</summary>
-    internal sealed record Gene(string Name, double Low, double High, bool Log);
+    /// <summary>1 つの値: 名前・範囲・型の重みか（重みは範囲 0..<see cref="MaxWeight"/> を x² で写す）。</summary>
+    internal sealed record Gene(string Name, double Low, double High, bool Weight);
 
     private static readonly Gene[] Scalars =
     [
@@ -38,7 +37,7 @@ internal sealed class HallGenome
     {
         Weapon = weapon;
         FormNames = [.. FormSwordsman.Forms(weapon).Select(f => f.Name).Distinct(StringComparer.Ordinal)];
-        Genes = [.. FormNames.Select(n => new Gene("TechniqueWeights." + n, Math.Log(MinWeight), Math.Log(MaxWeight), true)), .. Scalars];
+        Genes = [.. FormNames.Select(n => new Gene("TechniqueWeights." + n, 0d, MaxWeight, true)), .. Scalars];
     }
 
     public WeaponKind Weapon { get; }
@@ -127,16 +126,20 @@ internal sealed class HallGenome
         "Defense.Margin" => style.Defense.Margin,
         "Defense.ThreatSpeed" => style.Defense.ThreatSpeed,
         "Defense.BlockShare" => style.Defense.BlockShare,
-        _ when g.Log => Math.Log(Math.Clamp(style.TechniqueWeights?.GetValueOrDefault(g.Name["TechniqueWeights.".Length..], 1f) ?? 1f, MinWeight, MaxWeight)),
+        _ when g.Weight => style.TechniqueWeights?.GetValueOrDefault(g.Name["TechniqueWeights.".Length..], 1f) ?? 1f,
         _ => throw new InvalidOperationException($"知らない遺伝子 {g.Name}"),
     };
 
-    private static double Normalize(Gene g, double value) => Math.Clamp((value - g.Low) / (g.High - g.Low), 0d, 1d);
+    private static double Normalize(Gene g, double value)
+    {
+        var u = Math.Clamp((value - g.Low) / (g.High - g.Low), 0d, 1d);
+        return g.Weight ? Math.Sqrt(u) : u;
+    }
 
     private static double Denormalize(Gene g, double x)
     {
-        var v = g.Low + (Math.Clamp(x, 0d, 1d) * (g.High - g.Low));
-        return g.Log ? Math.Exp(v) : v;
+        var u = Math.Clamp(x, 0d, 1d);
+        return g.Low + ((g.Weight ? u * u : u) * (g.High - g.Low));
     }
 
     // ファイルに書く値は 4 桁に丸める（読み書きで値が変わらないように、書いた値をそのまま試合に使う）
