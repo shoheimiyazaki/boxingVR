@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 105; // 105: 刀の突きの経路を新しい握りに合わせた（突き出す手を高く・前へ、刃の向きを下げる）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 106; // 106: 刀の逆袈裟・胴・逆胴の経路を新しい握りに合わせた（振りかぶりの手を前へ、斬りの手を低く・前へ）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
