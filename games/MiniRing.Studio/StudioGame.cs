@@ -177,8 +177,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         ApplyPending();
         while (_moveDrags.TryDequeue(out var drag))
         {
+            if (drag.Completion.Task.IsCompleted) { continue; }
             try { DragMove(drag.Handle, drag.To); drag.Completion.TrySetResult("ドラッグを完了しました"); }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or InvalidDataException or UnauthorizedAccessException) { drag.Completion.TrySetException(e); }
+            catch (Exception e) { drag.Completion.TrySetException(e); }
         }
         if (_checkPlayback?.Type == "drill-guard" && _guardTrial == 0 && Current?.Source.SceneFinished == true)
         {
@@ -482,7 +483,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             if (_disposed) { throw new InvalidOperationException("スタジオは終了しました"); }
             _moveDrags.Enqueue((handle, (float[])to.Clone(), completion));
         }
-        return completion.Task.GetAwaiter().GetResult();
+        try { return completion.Task.WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult(); }
+        catch (TimeoutException) { completion.TrySetException(new TimeoutException("????????")); throw new TimeoutException("????????"); }
     }
 
     /// <summary>ユーザーが指した点のピン（言葉はチャットで受ける）。</summary>

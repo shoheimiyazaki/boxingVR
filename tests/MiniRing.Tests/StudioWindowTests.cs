@@ -9,6 +9,17 @@ namespace MiniRing.Tests;
 public sealed class StudioWindowTests
 {
     [TestMethod]
+    public void ClosingStudioCompletesPendingDrag()
+    {
+        var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
+        var request = Task.Run(() => studio.RequestMoveDrag("duration", [0.5f]));
+        Thread.Sleep(100);
+        studio.Dispose();
+        Assert.IsTrue(SpinWait.SpinUntil(() => request.IsCompleted, 2000));
+        Assert.ThrowsExactly<InvalidOperationException>(() => request.GetAwaiter().GetResult());
+    }
+
+    [TestMethod]
     public void MoveSceneLoadsPackageAndDrawsTargetPath()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
