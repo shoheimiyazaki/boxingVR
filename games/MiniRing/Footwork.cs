@@ -35,11 +35,16 @@ public sealed record FootworkTuning
     /// <summary>1 歩の最大の歩幅。</summary>
     public float MaxStride { get; init; } = 0.8f;
 
+    /// <summary>両足の間の最大の開き（踏み込んだ瞬間・下がった瞬間に、構えより広がってよい幅）[脚の長さ]。</summary>
+    public float MaxSpread { get; init; } = 1.2f;
+
     /// <summary>
-    /// 両足の間の最大の開き（踏み込んだ瞬間・下がった瞬間に、構えより広がってよい幅）[脚の長さ]。1.5: 踏み込み（ランジ）の着地で、腰を落として両脚を 45° より
-    /// 少し開いた幅（2 sin 48° ≈ 1.5）。BodyVersion 130 で 1.2 から広げた（1.2 では蹴った後ろ足から前足が届かず、前足が体のすぐ前にしか着けずに止まれなかった）。
+    /// 脚のバネで跳んだ後の惰性の間（<see cref="FootworkInput.Coast"/>）の、両足の間の最大の開き [脚の長さ]。1.5: 踏み込み（ランジ）の着地で、腰を落として
+    /// 両脚を 45° より少し開いた幅（2 sin 48° ≈ 1.5）。BodyVersion 130。普段の足の運びの <see cref="MaxSpread"/> 1.2 では、蹴った後ろ足から前足が届かず、
+    /// 前足が体のすぐ前にしか着けずに止まれなかった（体だけの踏み込みが余分な 1 歩で 1.26 m 走った）。普段の開きまで広げると、盾の剣士の構えの直しが変わって
+    /// 試合で技が出なくなった（FlowFormsTests の IronSword）。
     /// </summary>
-    public float MaxSpread { get; init; } = 1.5f;
+    public float LungeSpread { get; init; } = 1.5f;
 
     /// <summary>1 歩にかける時間 [s]（小さな歩幅は短く、最大の歩幅は長く）。</summary>
     public float StepTimeMin { get; init; } = 0.151f;
@@ -407,6 +412,7 @@ public sealed class Footwork
         _legLength = MathF.Max(0.01f, input.LegLength);
         _sinceStep += dt;
         _caughtLanding = false;
+        _coasting = input.Coast.LengthSquared() > 1e-6f;
         Swing? aborted = null;
         if (_swinging >= 0)
         {
@@ -489,6 +495,9 @@ public sealed class Footwork
 
     /// <summary>この歩に、惰性の宙の足が着いたか。</summary>
     private bool _caughtLanding;
+
+    /// <summary>この歩が脚のバネで跳んだ後の惰性の間か（足の開きの上限を <see cref="FootworkTuning.LungeSpread"/> にする）。</summary>
+    private bool _coasting;
 
     /// <summary>
     /// ステップの惰性の間（<see cref="FootworkInput.Coast"/>）、宙の足の着地点を、蹴りで上がっていく今の速さで見直す: 残りの宙の時間に体が進む分だけ先の構えの位置へ
@@ -735,7 +744,7 @@ public sealed class Footwork
         var local = Unrotate(target - other, yaw);
         var minZ = 0.25f * _tuning.StanceLength * _legLength;
         var minX = 0.25f * _tuning.StanceWidth * _legLength;
-        var maxSpread = _tuning.MaxSpread * _legLength;
+        var maxSpread = (_coasting ? _tuning.LungeSpread : _tuning.MaxSpread) * _legLength;
         var sign = foot == Lead ? 1f : -1f; // 前足から見た相手の足は右後ろ、後ろ足から見れば左前
         local = new Vector2(sign * MathF.Max(sign * local.X, minX), sign * MathF.Max(sign * local.Y, minZ));
         local = ClampLength(local, maxSpread);
