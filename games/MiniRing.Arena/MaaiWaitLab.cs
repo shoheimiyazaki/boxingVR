@@ -140,12 +140,6 @@ internal static class MaaiWaitLab
         if (side.LungeSteps > 0)
         {
             var v = self.CenterOfMassVelocity;
-            if (Verbose && side.LungeD.Count <= 3)
-            {
-                var fw = self.Footwork;
-                var pel = self.PelvisPosition;
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    {side.Id} k={36 - side.LungeSteps} charge={self.StepCharge:0.00} swing={fw.Swinging} lead={Vector2.Dot(new Vector2(fw.Pose(0).Ball.X - pel.X, fw.Pose(0).Ball.Z - pel.Z), new Vector2(face.X, face.Z)):0.00} rear={Vector2.Dot(new Vector2(fw.Pose(1).Ball.X - pel.X, fw.Pose(1).Ball.Z - pel.Z), new Vector2(face.X, face.Z)):0.00} v={Vector3.Dot(v, face):0.00} cur={bot.Current?.Name} t={bot.Used.Count}"));
-            }
             side.MinCharge = MathF.Min(side.MinCharge, self.StepCharge);
             side.Peak = MathF.Max(side.Peak, MathF.Sqrt((v.X * v.X) + (v.Z * v.Z)));
             if (--side.LungeSteps == 0)

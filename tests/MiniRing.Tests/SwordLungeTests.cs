@@ -1,0 +1,117 @@
+using System.Numerics;
+using Aigis.Physics;
+using MiniRing.Bots;
+using MiniRing.Motion;
+using MiniRing.Weapons;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 踏み込み（docs/plans/SWORD_LUNGE_PLAN.md）: 脚のバネの踏み込みの速さが人の踏み込み（フェンシングのランジの重心の最高速 1.9〜2.4 m/s）の帯にあり、
+/// 倒れずに前足で止まること。刀の剣士が剣先の触れる間合いの際で待ち、そこから詰めて脚のバネを放って打つこと。
+/// </summary>
+[TestClass]
+[TestCategory("slow")]
+public sealed class SwordLungeTests
+{
+    private const float Dt = 1f / 240f;
+
+    [TestMethod]
+    public void FullLungeReachesHumanSpeedAndStops()
+    {
+        using var world = new PhysicsWorld();
+        world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
+        var f = Fighter.Spawn(world, FighterTuning.Default, "f", Vector3.Zero, 0f);
+        Run(world, f, Idle(f), 2.5f);
+        var forward = f.Frame.Forward;
+        var start = f.CenterOfMass;
+        var peak = 0f;
+        for (var t = 0f; t < 1.5f; t += Dt)
+        {
+            var command = Idle(f);
+            if (t < TechniqueExecution.LungePulseSeconds)
+            {
+                command = command with { Step = forward };
+            }
+
+            f.ApplyControl(command, Dt);
+            world.Step(Dt);
+            peak = MathF.Max(peak, Vector3.Dot(f.CenterOfMassVelocity, forward));
+        }
+
+        var covered = Vector3.Dot(f.CenterOfMass - start, forward);
+        // 人の帯（文献 1.88 ± 0.16・前進からのランジ 2.41 ± 0.20 m/s）。上は走り抜けない（止まれる）こと。
+        Assert.IsTrue(peak is > 1.8f and < 2.6f, $"重心の最高速 {peak:0.00} m/s が人の踏み込みの帯の外");
+        Assert.IsTrue(covered is > 0.6f and < 1.2f, $"詰めた距離 {covered:0.00} m（1 歩の踏み込みで止まる帯の外）");
+        Assert.AreEqual(FighterState.Standing, f.State);
+        Assert.IsTrue(Vector3.Dot(f.CenterOfMassVelocity, forward) < 0.3f, "1.5 秒後も前へ流れ続けている");
+    }
+
+    [TestMethod]
+    public void KatanaWaitsAtTipTouchAndLungesIntoRange()
+    {
+        var techniques = FormSwordsman.Techniques(WeaponKind.Katana, 0.58f);
+        var technique = techniques.First(t => t.Name == "flow-men");
+        var lunge = WeaponCatalog.Textbook(WeaponKind.Katana).Lunge;
+        Assert.IsNotNull(lunge, "刀の教科書に踏み込みが無い");
+        var bot = new SwordsmanBot([technique], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate, rest: 1000f) { Lunge = lunge, StartRest = 2f };
+        var target = new SwordsmanBot([technique], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate) { Passive = true };
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("stand", _ => target, _ => bot, CpuWeapon: WeaponKind.Katana, PlayerWeapon: WeaponKind.Katana,
+            CpuTwoHanded: true, PlayerTwoHanded: true));
+        var before = game.Cpu.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
+        float? waitGap = null;
+        var peak = 0f;
+        var started = -1f;
+        for (var t = 0f; t < 8f; t += Dt)
+        {
+            game.Step(default, Dt);
+            var toOpponent = game.Cpu.ChestPosition - game.Player.ChestPosition;
+            toOpponent.Y = 0f;
+            if (t is > 1.9f and < 1.9f + Dt)
+            {
+                // 休みの終わり: 自分の剣先と相手の剣先が、胸から相手の向きへ出た長さの和（剣先の触れる距離）と比べる。
+                var face = Vector3.Normalize(toOpponent);
+                waitGap = toOpponent.Length() - (TipOut(game, game.Player, face) + TipOut(game, game.Cpu, -face));
+            }
+
+            if (bot.Current is not null && started < 0f)
+            {
+                started = t;
+            }
+
+            if (started >= 0f && t - started < 0.8f)
+            {
+                peak = MathF.Max(peak, Vector3.Dot(game.Player.CenterOfMassVelocity, Vector3.Normalize(toOpponent)));
+            }
+        }
+
+        Assert.IsNotNull(waitGap);
+        Assert.IsTrue(MathF.Abs(waitGap.Value) < 0.25f, $"休む間の距離が剣先の触れる距離から {waitGap:+0.00;-0.00} m ずれている");
+        Assert.IsTrue(started >= 0f, "技を出さなかった");
+        Assert.IsTrue(bot.UsedLunge[0] > 0.5f, $"踏み込まずに打った（割合 {bot.UsedLunge[0]:0.00}）");
+        Assert.IsTrue(bot.UsedAt[0] - bot.UsedRange[0] > 0.3f, "技の間合いより十分外から打ち出していない");
+        Assert.IsTrue(peak > 1.5f, $"踏み込みの重心の最高速 {peak:0.00} m/s（脚のバネを放てていない）");
+        Assert.IsTrue(before - game.Cpu.Voxels.Parts.Sum(p => p.Body.Grid.FilledCount) > 0, "踏み込みの打ちが届いていない");
+    }
+
+    private static float TipOut(BoxingGame game, Fighter fighter, Vector3 face)
+    {
+        var weapon = game.WeaponOf(fighter)!;
+        var s = game.World.GetState(weapon.Body.BodyId);
+        var tip = s.Position + Vector3.Transform(Weapon.TipOf(weapon.Kind), s.Orientation);
+        return Vector3.Dot(tip - fighter.ChestPosition, face);
+    }
+
+    private static FighterCommand Idle(Fighter f) => new(Vector3.Zero, f.Frame.Forward,
+        new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false),
+        new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
+
+    private static void Run(PhysicsWorld world, Fighter fighter, FighterCommand command, float seconds)
+    {
+        for (var i = 0; i < (int)MathF.Round(seconds / Dt); i++)
+        {
+            fighter.ApplyControl(command, Dt);
+            world.Step(Dt);
+        }
+    }
+}

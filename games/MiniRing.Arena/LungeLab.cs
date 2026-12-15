@@ -43,6 +43,27 @@ internal static class LungeLab
             }
         }
 
+        if (o.Get("video") is { } video)
+        {
+            var shots = new List<SwingVideo.Shot>();
+            foreach (var name in names)
+            {
+                var technique = techniques.First(t => t.Name == name);
+                foreach (var withLunge in new[] { false, true })
+                {
+                    shots.Add(new SwingVideo.Shot(withLunge ? "間合いの際から踏み込んで打つ" : "歩いて詰めて打つ（今まで）", $"{weapon} {name}",
+                        withLunge ? string.Create(c, $"剣先の触れる所で待ち、踏み込みで届く所から脚のバネを放つ（打ちは前足の着地の頃）") : "遠間で構えて技の間合いへ歩いて詰める",
+                        afterStep =>
+                        {
+                            var r = RunOne(weapon, technique, withLunge ? lunge : null, seed, afterStep);
+                            return string.Create(c, $"launch {r.Launch:0.00} peak {r.Peak:0.00} miss {r.Miss:+0.00;-0.00} lost {r.Lost}");
+                        }));
+                }
+            }
+
+            new SwingVideo(1280, 720, 30, o.Float("slow", 4f, min: 1f)).Make(shots, video, Console.Out);
+        }
+
         var text = sb.ToString();
         Console.WriteLine(text);
         if (o.Get("out") is { } path)
@@ -56,7 +77,7 @@ internal static class LungeLab
 
     private readonly record struct Result(float Range, float Launch, float Share, float Released, float Peak, float Miss, int Monouchi, int Lost);
 
-    private static Result RunOne(WeaponKind weapon, MotionTechnique technique, SwordLunge? lunge, int seed)
+    private static Result RunOne(WeaponKind weapon, MotionTechnique technique, SwordLunge? lunge, int seed, Action<BoxingGame, float, bool>? afterStep = null)
     {
         // 始めは間合いの際（相手の剣先と触れる所）で構えて待ち、そこから狙う。相手は同じ武器を構えて立つだけ（打たない・守らない）。
         var twoHanded = weapon is not (WeaponKind.IronSword or WeaponKind.WoodenClub);
@@ -80,6 +101,7 @@ internal static class LungeLab
         for (var t = 0f; t < 10f && t < finished + 0.5f; t += Dt)
         {
             game.Step(default, Dt);
+            afterStep?.Invoke(game, t, bot.Current is not null);
             var toOpponent = game.Cpu.ChestPosition - game.Player.ChestPosition;
             toOpponent.Y = 0f;
             var d = toOpponent.Length();
@@ -92,20 +114,6 @@ internal static class LungeLab
             else if (bot.Current is null && started >= 0f && finished == float.MaxValue)
             {
                 finished = t;
-            }
-
-            if (Environment.GetEnvironmentVariable("LUNGELAB_TRACE") == "1" && (int)(t / Dt) % 24 == 0)
-            {
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  t={t:0.00} d={d:0.00} edge={bot.Edge:0.00} cur={bot.Current?.Name} charge={game.Player.StepCharge:0.00}"));
-            }
-
-            if (Environment.GetEnvironmentVariable("LUNGELAB_TRACE") == "2" && started >= 0f && t - started < 0.5f)
-            {
-                var fw = game.Player.Footwork;
-                var pel = game.Player.PelvisPosition;
-                var f2 = new Vector2(toOpponent.X, toOpponent.Z) / MathF.Max(1e-4f, d);
-                float Rel(int foot) => Vector2.Dot(new Vector2(fw.Pose(foot).Ball.X - pel.X, fw.Pose(foot).Ball.Z - pel.Z), f2);
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  dt={t - started:0.000} d={d:0.00} swing={fw.Swinging} lead={Rel(0):0.00} rear={Rel(1):0.00} charge={game.Player.StepCharge:0.00} cmdStep={game.Player.LastCommand.Step.Length():0.00}"));
             }
 
             if (started >= 0f && t - started < 0.8f)

@@ -233,18 +233,14 @@ public sealed partial class Fighter
     }
 
     /// <summary>蹴り出した後の惰性 [m/s]（水平）: 蹴った向きの速さのうち、まだ前に着いた足で受け止めていない分（足の運びが、着地までに進む分だけ先へ足を置く）。</summary>
-    internal float DiagCoast;
-
     private Vector2 GlideCoast(Vector3 velocity)
     {
-        DiagCoast = _glide is null ? -1f : -2f;
         if (_glide is not { } direction || CaughtAhead(direction, _world.GetState(Parts.Pelvis).Position))
         {
             return Vector2.Zero;
         }
 
         var speed = MathF.Max(0f, Vector3.Dot(velocity, direction));
-        DiagCoast = speed;
         return new Vector2(direction.X, direction.Z) * speed;
     }
 

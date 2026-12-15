@@ -77,7 +77,7 @@ public sealed class SwordLungeProbe
 
             if (Trace)
             {
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  t {t:0.00} v {v:0.00} x {Vector3.Dot(f.CenterOfMass - start, forward):0.00} swing {swinging} spring {f.StepCharge:0.00} pelvisY {f.PelvisPosition.Y:0.00} acc {f.DiagLocomotionAccel:0.00} des {f.DiagLocomotionDesired:0.00} lead {Vector3.Dot(f.Footwork.Pose(0).Ball - f.PelvisPosition, forward):0.00} rear {Vector3.Dot(f.Footwork.Pose(1).Ball - f.PelvisPosition, forward):0.00} frac {f.Footwork.SwingFraction:0.00} coast {f.DiagCoast:0.00} land {(f.Footwork.Landing is {} l ? Vector2.Dot(l.Ball - new Vector2(f.PelvisPosition.X, f.PelvisPosition.Z), new Vector2(forward.X, forward.Z)) : float.NaN):0.00}"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  t {t:0.00} v {v:0.00} x {Vector3.Dot(f.CenterOfMass - start, forward):0.00} swing {swinging} spring {f.StepCharge:0.00} pelvisY {f.PelvisPosition.Y:0.00} acc {f.DiagLocomotionAccel:0.00} des {f.DiagLocomotionDesired:0.00} lead {Vector3.Dot(f.Footwork.Pose(0).Ball - f.PelvisPosition, forward):0.00} rear {Vector3.Dot(f.Footwork.Pose(1).Ball - f.PelvisPosition, forward):0.00} frac {f.Footwork.SwingFraction:0.00} land {(f.Footwork.Landing is {} l ? Vector2.Dot(l.Ball - new Vector2(f.PelvisPosition.X, f.PelvisPosition.Z), new Vector2(forward.X, forward.Z)) : float.NaN):0.00}"));
             }
 
             if (float.IsNaN(covered04) && t >= preWalk + 0.4f)

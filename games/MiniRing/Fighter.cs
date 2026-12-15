@@ -294,7 +294,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 129; // 129: 物質がすっかり無くなったつま先は足から外す（慣性が 0 の剛体への蝶番・サーボの発散）・肩の筋が外れた腕は駆動しない腕として扱う（無い関節への書き込みで落ちていた）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 130; // 130: 脚のバネの踏み込みのエネルギーを保存（伸びられない分はバネに残す）・前に着いた足でだけ止める・宙の足は惰性の先へ置く・蹴る足は持ち上げない・バネ 6.5 J/kg。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
