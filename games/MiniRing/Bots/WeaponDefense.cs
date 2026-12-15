@@ -483,6 +483,8 @@ public static class WeaponDefense
                 normal = Vector3.Dot(normal, press) < 0f ? -normal : normal;
                 // 摩擦の円錐: 来る刃の動きの、受ける刃に沿う成分が押し合いの向きの成分の μ 倍を超えると、受ける刃の上を滑って抜ける。
                 var slip = fit.Friction > 0f ? MathF.Max(0f, MathF.Abs(Vector3.Dot(v, axis)) - (fit.Friction * MathF.Abs(Vector3.Dot(v, normal)))) : 0f;
+                // 手を刃の陰に: 刃が手から体の側（来る向きの先）へ向くと、来る刃は受ける刃より先に手・前腕を通る。
+                slip += fit.HandGuard * MathF.Max(0f, Vector3.Dot(axis, v));
                 var shapeCost = (Vector3.Dot(axis, current) < 0f ? fit.TurnCost : 0f)
                     + (fit.FaceCost * (1f - Vector3.Dot(normal, press)))
                     + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross));

@@ -19,8 +19,10 @@ namespace MiniRing.Bots;
 /// 外れのわずかな差で大きく回る形へ跳ばない。</param>
 /// <param name="Friction">刃と刃の摩擦の係数 μ。来る刃の動きのうち受ける刃に沿う成分が、押し合いの向きの成分の μ 倍を超えると、来る刃は受ける刃の上を滑って
 /// （手・体の側へ）抜ける。その超えた分を条件からの外れに数える（摩擦の円錐の外）。0 は摩擦の条件を見ない（ラボの式のまま）。</param>
+/// <param name="HandGuard">手を受ける刃の陰に置く重み: 受ける刃が手から来る向きの先（体の側）へ向く（刃の向き・来る向き &gt; 0）と、来る刃は受ける刃より先に握る手・前腕を通る。
+/// その余弦 × この値を条件からの外れに数える。0 は見ない（ラボの式のまま。ラボの物理の体で止められなかった 3 本は、握る手・腕へ入った）。</param>
 public sealed record ParryShape(float MinCross = 0.61f, float MaxWrist = 0.85f, float Extension = 0.95f, float BindSpan = 0.5f, float ContactSpan = 0.45f,
-    float MoveCost = 0.6f, float TurnCost = 0.4f, float FaceCost = 0.6f, float SquareCost = 0.15f, float ViolationCost = 3f, float Friction = 0f)
+    float MoveCost = 0.6f, float TurnCost = 0.4f, float FaceCost = 0.6f, float SquareCost = 0.15f, float ViolationCost = 3f, float Friction = 0f, float HandGuard = 0f)
 {
     /// <summary>既定（ラボの測りで選んだ値）。</summary>
     public static ParryShape Default { get; } = new();
@@ -40,5 +42,6 @@ public sealed record ParryShape(float MinCross = 0.61f, float MaxWrist = 0.85f, 
         WeaponStyle.InRange(SquareCost, 0f, 10f, "Defense.Shape.SquareCost");
         WeaponStyle.InRange(ViolationCost, 0f, 100f, "Defense.Shape.ViolationCost");
         WeaponStyle.InRange(Friction, 0f, 5f, "Defense.Shape.Friction");
+        WeaponStyle.InRange(HandGuard, 0f, 10f, "Defense.Shape.HandGuard");
     }
 }

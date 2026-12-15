@@ -150,15 +150,13 @@ internal static class GuardLab
         return
         [
             V("教科書 Step", step),
-            V("受け（Reach+H2）", block),
-            V("受け 弧 手 7.15 腕/s", block with { Arc = true, HandSpeed = 7.15f }),
             V("届く時だけ受け", exposed),
-            V("届く時だけ受け 弧", exposed with { Arc = true }),
-            V("届く時だけ受け 手 7.15", exposed with { HandSpeed = 7.15f }),
-            V("届く時だけ受け 弧 手 7.15", exposed with { Arc = true, HandSpeed = 7.15f }),
-            V("届く時だけ受け Margin 0.2", exposed with { Margin = 0.2f }),
-            V("届く時だけ受け 摩擦 0.5", exposed with { Shape = ParryShape.Default with { Friction = 0.5f } }),
-            V("届く時だけ受け MinCross 0.9", exposed with { Shape = ParryShape.Default with { MinCross = 0.9f } }),
+            V("届く時だけ受け 手を陰に 1", exposed with { Shape = ParryShape.Default with { HandGuard = 1f } }),
+            V("届く時だけ受け 手を陰に 3", exposed with { Shape = ParryShape.Default with { HandGuard = 3f } }),
+            V("届く時だけ受け 手を陰に 1 摩擦 0.5", exposed with { Shape = ParryShape.Default with { HandGuard = 1f, Friction = 0.5f } }),
+            V("届く時だけ受け 手を陰に 1 MinCross 0.9", exposed with { Shape = ParryShape.Default with { HandGuard = 1f, MinCross = 0.9f } }),
+            V("届く時だけ受け 手を陰に 1 手 7.15", exposed with { HandSpeed = 7.15f, Shape = ParryShape.Default with { HandGuard = 1f } }),
+            V("届く時だけ受け 手を陰に 1 Clearance 0.8", exposed with { Clearance = 0.8f, Shape = ParryShape.Default with { HandGuard = 1f } }),
         ];
     }
 
