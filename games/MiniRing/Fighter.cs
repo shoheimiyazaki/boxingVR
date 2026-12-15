@@ -3633,6 +3633,7 @@ public sealed partial class Fighter
             world.SetLinearVelocity(body, f.LinearVelocity);
             var socket = world.AddBallSocket(Forearm, body, GloveLocal, socketPoint, frequency: 17.87f, dampingRatio: 1f);
             HoldOrientation = null;
+            HoldsPlacement = handle && FromAbove;
             var wrist = world.AddAngularServo(Forearm, body, along, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             Held = new HeldWeapon(body, gripLocal, socket, wrist, along, world.GetMass(body));
             if (handle)
@@ -3647,6 +3648,8 @@ public sealed partial class Fighter
         /// </summary>
         public void Grasp(PhysicsWorld world, FighterTuning tuning, int body, Vector3 gripLocal)
         {
+            HoldOrientation = null; // 保つ向きは握った物ごと（前の物の向きを次の物へ持ち越さない）
+            HoldsPlacement = false;
             var socket = world.AddBallSocket(Forearm, body, GloveLocal, SocketOn(gripLocal, handle: true), frequency: 17.87f, dampingRatio: 1f);
             var relative = Quaternion.Concatenate(world.GetState(body).Orientation, Quaternion.Conjugate(world.GetState(Forearm).Orientation));
             var wrist = world.AddAngularServo(Forearm, body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
@@ -3799,6 +3802,8 @@ public sealed partial class Fighter
         /// <summary>添えて握っていた手を、その握りのまま武器を握る手（利き手）にする（関節と手首の筋肉はそのまま）。</summary>
         public void PromoteSupport(PhysicsWorld world)
         {
+            HoldOrientation = null; // 保つ向きは握った物ごと（前の物の向きを次の物へ持ち越さない）
+            HoldsPlacement = false;
             if (Support is not { Socket: not null } support)
             {
                 return;
@@ -3889,7 +3894,16 @@ public sealed partial class Fighter
         public Quaternion? HoldOrientation { get; set; }
 
         /// <summary>向きの指令が無い間に保つ武器の向き（体フレーム）: 無ければ今の武器の向きを取って保つ。</summary>
-        public Quaternion HeldInFrame(PhysicsWorld world, BodyFrame frame) =>
+        public Quaternion HeldInFrame(PhysicsWorld world, BodyFrame frame) => (HoldsPlacement && FromAbove && !Glove) || SlideSpan is not null || Held is not { } held
+            ? HeldOrientationInFrame(world, frame)
+            : Quaternion.Concatenate(Quaternion.Concatenate(held.Along, world.GetState(Forearm).Orientation), Quaternion.CreateFromAxisAngle(Vector3.UnitY, -frame.YawRadians));
+
+        /// <summary>
+        /// 柄を握る物の向きを選んである（手に置いた: <see cref="Wield"/>、または向きの指令を受けた）か: 指令の無い間、その向きを体フレームで保つ。拾ったばかりの物は選んでおらず、前腕に沿わせる。
+        /// </summary>
+        public bool HoldsPlacement { get; private set; }
+
+        private Quaternion HeldOrientationInFrame(PhysicsWorld world, BodyFrame frame) =>
             HoldOrientation ??= Quaternion.Concatenate(world.GetState(WeaponBody!.Value).Orientation, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -frame.YawRadians));
 
         /// <summary>手首の筋肉（角度のサーボ）が付いている。</summary>
@@ -3958,6 +3972,8 @@ public sealed partial class Fighter
         /// <summary>武器を放す。</summary>
         public void Unwield(PhysicsWorld world)
         {
+            HoldOrientation = null; // 保つ向きは握った物ごと（前の物の向きを次の物へ持ち越さない）
+            HoldsPlacement = false;
             if (Held is not { } held)
             {
                 return;
@@ -3995,10 +4011,11 @@ public sealed partial class Fighter
             var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, frame.YawRadians);
             if (orientationLocal is not { } local)
             {
-                // 向きの指令が無ければ、柄を握った手・滑らせられる武器は、指令が途切れた瞬間の（体フレームでの）向きを保つ（前腕が動いても、
-                // 武器が体に対して同じ向きになるよう、毎歩目標を求め直す。前腕に対して固定すると、構えへ手を上げる間に刃が胸を横切った）。
-                // 添える手は利き手と同じ向きを目標にする（Fighter.MainHandRest）。グローブにはめた物は前腕に沿わせる。
-                if ((SlideSpan is not null || (FromAbove && !Glove && Held is not null)) && WeaponBody is not null)
+                // 向きの指令が無ければ、柄を握った手は、選んだ向き（手に置いた向き: WieldOrientation か、最後の向きの指令が途切れた瞬間の向き）を
+                // 体フレームで保つ（前腕が動いても、武器が体に対して同じ向きになるよう、毎歩目標を求め直す。前腕に対して保つと、助走の構えへ手を
+                // 上げる間に刃が胸を横切った）。拾ったばかりで向きを選んでいない物は前腕に沿わせる（床に落ちていた向きを体に対して保つと、刃が
+                // 下を向いたまま添える手が届かなかった）。滑らせられる武器は握った瞬間の向きを保つ。添える手は利き手と同じ向きを目標にする（Fighter.MainHandRest）。
+                if ((SlideSpan is not null || (HoldsPlacement && FromAbove && !Glove && Held is not null)) && WeaponBody is not null)
                 {
                     local = HeldInFrame(world, frame);
                 }
@@ -4013,10 +4030,11 @@ public sealed partial class Fighter
                 }
             }
 
-            // 向きの指令があるときは、握った瞬間の向きは使わない。
+            // 向きの指令があるときは、握った瞬間の向きは使わない（手に置いた向きも、指令が来たらもう保たない）。
             if (orientationLocal is not null)
             {
                 HoldOrientation = null;
+                HoldsPlacement = true;
             }
 
             var desired = Quaternion.Concatenate(local, yaw);

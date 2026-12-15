@@ -616,7 +616,7 @@ public sealed partial class Fighter
         : frame.InverseRotate(Vector3.Transform(offset, _world.GetState(body).Orientation));
 
     /// <summary>
-    /// 向きの指令が無いとき、利き手の手首が武器を保つ向き（体フレーム）: 指令が途切れた瞬間の向き（<see cref="Arm.HeldInFrame"/>）。
+    /// 向きの指令が無いとき、利き手の手首が武器を保つ向き（体フレーム）: 手に置いた向きか、前腕に沿わせた向き（<see cref="Arm.HeldInFrame"/>）。
     /// 添える手も同じ武器の向きを目標にする（指令があるときに両手が同じ向きを追うのと同じ。別々の向きを持つと両手の手首が武器を取り合って震えた）。
     /// </summary>
     private Quaternion? MainHandRest(Hand main, BodyFrame frame)
