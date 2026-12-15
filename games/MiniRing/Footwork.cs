@@ -35,8 +35,11 @@ public sealed record FootworkTuning
     /// <summary>1 歩の最大の歩幅。</summary>
     public float MaxStride { get; init; } = 0.8f;
 
-    /// <summary>両足の間の最大の開き（踏み込んだ瞬間・下がった瞬間に、構えより広がってよい幅）。</summary>
-    public float MaxSpread { get; init; } = 1.2f;
+    /// <summary>
+    /// 両足の間の最大の開き（踏み込んだ瞬間・下がった瞬間に、構えより広がってよい幅）[脚の長さ]。1.5: 踏み込み（ランジ）の着地で、腰を落として両脚を 45° より
+    /// 少し開いた幅（2 sin 48° ≈ 1.5）。BodyVersion 130 で 1.2 から広げた（1.2 では蹴った後ろ足から前足が届かず、前足が体のすぐ前にしか着けずに止まれなかった）。
+    /// </summary>
+    public float MaxSpread { get; init; } = 1.5f;
 
     /// <summary>1 歩にかける時間 [s]（小さな歩幅は短く、最大の歩幅は長く）。</summary>
     public float StepTimeMin { get; init; } = 0.151f;
@@ -152,18 +155,19 @@ public sealed record FootworkTuning
 
     /// <summary>
     /// ステップの脚のバネに貯められるエネルギー [J/kg]（体が支える質量 1 kg あたり、無傷・基準体格の脚。脚の力 <see cref="Fighter.LegStrength"/> に比例）。
-    /// 人のボクシングの踏み込み（0.5〜0.8 m）を 1 回のステップで進むように合わせた値（StepTests、人形の単位: 3 J/kg で
-    /// 前へ 18 cm・後ろへ 24 cm、骨盤の速さの山 0.87・1.01 m/s。人の大きさでは 8.45 J/kg で 51 cm・68 cm、1.46・1.70 m/s。歩く指令を同じ時間出すと 14 cm）。蹴る脚の傾きの効率・腕や脚が引きずられる分・着地の減速で、
-    /// 貯めた分の一部だけが進む距離になる。
+    /// BodyVersion 130 から、脚が伸びられない分はバネに残る（消えない）ので、貯めた分のほとんどが体の運動エネルギーになる。値は人の踏み込みの重心の速さの山に合わせた:
+    /// フェンシングのランジで 1.88 ± 0.16 m/s（前進なし）・2.41 ± 0.20 m/s（前進つき）（熟練の大学生 14 人、Biomechanics 3(3):31, 2023）、エリートのサーブルで 2.6 ± 0.2 m/s。
+    /// 6.5 J/kg で全部を放つと、基準の体は重心の速さの山 2.16 m/s・0.86 m 進み、前の足が 0.29 秒で着く（SwordLungeProbe）。7.0 では止まりきれずに 1 歩多く出て 1.36 m、
+    /// 8.45（BodyVersion 129 までの値。脚の傾きの効率で 13 % しか進まなかった式に合わせた値）では 2.7 m 流れた。
     /// </summary>
-    public float StepSpringPerKg { get; init; } = 8.451f;
+    public float StepSpringPerKg { get; init; } = 6.5f;
 
     /// <summary>
     /// 脚のバネを縮め直す筋肉の仕事率 [W/kg]（体が支える質量 1 kg あたり、無傷の脚。脚の疲れ（<see cref="Fighter.VigorOf"/> の脚）と脚の力で下がる）。
-    /// 両足が着いていれば貯めきるまで 8.45 / 13.4 ≈ 0.63 秒（片足が宙にある間は半分の速さ）。蹴り出しから 95 % まで貯め直すのは測って 1.04 秒（StepTests の人形の単位の 0.62 秒。
+    /// 両足が着いていれば貯めきるまで 6.5 / 10.33 ≈ 0.63 秒（片足が宙にある間は半分の速さ。BodyVersion 130 で容量と同じ比で下げ、貯め直す時間は前のまま）。蹴り出しから 95 % まで貯め直すのは測って 1.04 秒（StepTests の人形の単位の 0.62 秒。
     /// 足を整え直しながら貯める）、人の踏み込みの間隔 1 秒前後に合わせた。仕事はスタミナから払う（疲れると 1.6 秒）。
     /// </summary>
-    public float StepLoadPowerPerKg { get; init; } = 13.43f;
+    public float StepLoadPowerPerKg { get; init; } = 10.33f;
 
     /// <summary>脚のバネを放つ時定数 [s]（床を蹴っている長さ。人の蹴り出し 0.1〜0.15 秒の、残り 1/e までの時間）。</summary>
     public float StepPushTime { get; init; } = 0.0587f;
@@ -172,10 +176,11 @@ public sealed record FootworkTuning
     public float StepFriction { get; init; } = 0.8f;
 
     /// <summary>
-    /// 蹴り出した後、体の勢いを足が受け止めて止める減速の上限 [m/s²]（普段の移動の上限 <see cref="FighterTuning.MaxMoveAccel"/> 6 の代わり）。
-    /// 着いた足の膝を柔らかく曲げて勢いを殺す近道（足で床を押して止める力の大きさを、着地の衝撃の上限として置いた値）。
+    /// 蹴り出した後、体より前に着いた足が勢いを受け止めて止める減速 [m/s²]（普段の移動の上限 <see cref="FighterTuning.MaxMoveAccel"/> 6 の代わり）。
+    /// 前に着いた足が床を押せる水平の力は摩擦まで: <see cref="StepFriction"/> 0.8 × 重力 9.81 ≈ 7.85（BodyVersion 130。129 までは 3 を蹴った直後から掛ける近道で、
+    /// 速い踏み込みでは足が体の前へ出られず止まらなかった）。前の足が宙にある間は掛けない（<c>Fighter.GlideBrake</c>）。
     /// </summary>
-    public float StepBrakeAccel { get; init; } = 3f;
+    public float StepBrakeAccel { get; init; } = 7.85f;
 
     /// <summary>
     /// 脚のバネが空のとき、構え（貯めきった脚）より腰が伸び上がる高さ（立つ高さの割合）。縮めた脚・伸びた脚が見える（§1.7）: 蹴り出した直後は伸び上がり、
@@ -229,11 +234,14 @@ public readonly record struct FootPose(Vector3 Ball, float Yaw, float HeelRaise,
 /// <param name="LeadLoadShare">測った前足の荷重の割合（両足の垂直抗力に対する割合 0..1）。null なら荷重を測っていない（荷重の門は使わない）。</param>
 /// <param name="RearLoadShare">測った後ろ足の荷重の割合。</param>
 /// <param name="UnloadedShare">足が「荷重が抜けた」と数える荷重の割合。踏み出す足がこれより重ければ（倒れていく間を除き）踏み出さずに待つ（<see cref="Footwork.WaitingFoot"/>）。0 なら門なし。</param>
+/// <param name="Coast">ステップで蹴り出した後の惰性 [m/s]: 蹴った向きの速さのうち、まだ前に着いた足で受け止めていない分。足が着くまでに体が進む分だけ先へ足を置く（既定 0: 今まで通り）。</param>
+/// <param name="Braking">ステップで蹴り出した勢いを、体より前に着いた足が受け止めている（止まりつつある）。その間は「倒れていく」と数えず、受け止めている足は踏み出さない
+/// （後ろの足を引き付ける。着いたばかりの前足をまた踏み出すと、受け止める足が無くなって走り続けた）。</param>
 /// <param name="LegHeld">どちらかの脚を膝の制御の指令（<see cref="LegCommand.IsKneeControl"/>）が動かしている。その間は新しい 1 歩を踏み出さない（残る足が軸足）。</param>
 public readonly record struct FootworkInput(float FacingYaw, Vector2 Body, Vector2 BodyVelocity, float Omega, Vector2 Intent, float Twist, float Weight, float LegLength,
     bool LeadOverreach = false, bool RearOverreach = false, Vector2? LeadBall = null, Vector2? RearBall = null, float Reach = 0f, float HipOffset = 0f, bool LeadFree = false, bool RearFree = false,
     Vector2? Com = null, Vector2? ComVelocity = null, bool LegHeld = false, Vector2 ComAcceleration = default, bool Travel = true,
-    float? LeadLoadShare = null, float? RearLoadShare = null, float UnloadedShare = 0f);
+    float? LeadLoadShare = null, float? RearLoadShare = null, float UnloadedShare = 0f, Vector2 Coast = default, bool Braking = false);
 
 /// <summary>
 /// 足の置き場所を決めるモデル（倒立振子 + 構え）。ボクサーは左足が常に前（オーソドックス）。
@@ -396,15 +404,22 @@ public sealed class Footwork
         _weight = Math.Clamp(float.IsFinite(input.Weight) ? input.Weight : 0f, -1f, 1f);
         _legLength = MathF.Max(0.01f, input.LegLength);
         _sinceStep += dt;
+        _caughtLanding = false;
         Swing? aborted = null;
         if (_swinging >= 0)
         {
             _swingTime += dt;
             if (_swingTime >= _swingDuration)
             {
+                // ステップの惰性の間に、体より前（惰性の向き）へ着いた足は、着いたこの歩から勢いを受け止める（同じ歩で計画し直して、また踏み出さない）。
+                _caughtLanding = input.Coast.LengthSquared() > 1e-6f && Vector2.Dot(_to - input.Body, input.Coast) > 0f;
                 _ball[_swinging] = _to;
                 _yaw[_swinging] = _toYaw;
                 _swinging = -1;
+            }
+            else if (input.Coast.LengthSquared() > 1e-6f)
+            {
+                ExtendCoastSwing(input);
             }
             else if (allowStep && canShiftLoad && _tuning.ReplanSwing && input.Travel && input.Intent != Vector2.Zero && SwingLeadsAway(input))
             {
@@ -470,6 +485,33 @@ public sealed class Footwork
         return Vector2.Distance(home, _to) - Vector2.Distance(home, now) > _tuning.StepThreshold * _legLength;
     }
 
+    /// <summary>
+    /// ステップの惰性の間（<see cref="FootworkInput.Coast"/>）、宙の足の着地点を、蹴りで上がっていく今の速さで見直す: 残りの宙の時間に体が進む分だけ先の構えの位置へ
+    /// （届く範囲・1 歩の上限・足の開きの上限の内で）。惰性の向きへ先へ延ばすだけで、手前へは戻さない（踏み出した瞬間の遅い速さで決めた着地点では、
+    /// 着いた所が体の後ろになって受け止められなかった。BodyVersion 130）。
+    /// </summary>
+    private bool _caughtLanding;
+    internal static bool DebugCoast;
+
+    private void ExtendCoastSwing(in FootworkInput input)
+    {
+        var foot = _swinging;
+        var remaining = MathF.Max(0f, _swingDuration - _swingTime);
+        var (center, _, _) = StanceCenter(input, foot == Lead ? _from : _ball[Lead], foot == Rear ? _from : _ball[Rear], remaining);
+        UpdateReach(input);
+        Span<Vector2> home = [center + Rotate(StanceOffset(Lead), input.FacingYaw), center + Rotate(StanceOffset(Rear), input.FacingYaw)];
+        var saved = _ball[foot];
+        _ball[foot] = _from;
+        var ok = TryTarget(foot, home, input.FacingYaw, out var target, out _);
+        _ball[foot] = saved;
+        var direction = Vector2.Normalize(input.Coast);
+        if (DebugCoast) { Console.WriteLine($"EXT ok={ok} center={center} home={home[foot]} target={target} to={_to} body={input.Body} from={_from} reachC={_reachCenter} reach={_reach}"); }
+        if (ok && Vector2.Dot(target - _to, direction) > 0f)
+        {
+            _to = target;
+        }
+    }
+
     /// <summary>踏み出している足の運びの状態（計画し直して同じ 1 歩になったら戻すため）。</summary>
     private readonly record struct Swing(int Foot, Vector2 From, Vector2 To, float FromYaw, float ToYaw, float Time, float Duration, Vector2 Ball, float Yaw, Vector2 Planted, int LastFoot, float SinceStep, int Steps);
 
@@ -482,7 +524,7 @@ public sealed class Footwork
     }
 
     /// <summary>構えの中心（両足の置き場所の真ん中）と、重心の捕捉点、捕捉点が両足の支えの外か（倒れていく）。</summary>
-    private (Vector2 Center, Vector2 Capture, bool Falling) StanceCenter(in FootworkInput input, Vector2 leadBall, Vector2 rearBall)
+    private (Vector2 Center, Vector2 Capture, bool Falling) StanceCenter(in FootworkInput input, Vector2 leadBall, Vector2 rearBall, float? coastSeconds = null)
     {
         var t = _tuning;
         var leg = _legLength;
@@ -496,13 +538,15 @@ public sealed class Footwork
         // 重心が両足の真ん中から静止のまま十数 cm ずれて釣り合う。それを「押された」と読んで足を重心の側へ 2 cm ずつ踏み直すと、
         // 体がそれを追って流れ続けた（構えを直す歩が止まらず、20 秒で 10 cm・15 歩）。倒れていく判定（falling）は重心の捕捉点のまま
         // （上体の傾きで支えの外へ出れば踏み出す）。
-        var drift = (input.Body + (input.BodyVelocity / omega)) - middle;
+        // ステップで蹴り出した後の惰性（Coast: 蹴った向きの、止める足がまだ無い速さ）は、踏み出す足が宙にある間も止まらずに進む:
+        // 足が着くまで（いちばん長い 1 歩の時間）に体が進む分だけ先へ置く（着いた所が体の後ろになって、受け止められずに走り続けた。BodyVersion 130）。
+        var drift = (input.Body + (input.BodyVelocity / omega) + (input.Coast * (coastSeconds ?? t.StepTimeMax))) - middle;
         var deadband = t.CaptureDeadband * leg;
         var center = middle + (drift.Length() > deadband ? drift * (1f - (deadband / drift.Length())) : Vector2.Zero)
             + ClampLength(input.Intent * t.Lookahead, t.MaxLookahead * leg);
         // 踏み直しが必要なら、置き先も重心の速度を止められる側に寄せる。
         var off = DistanceToSegment(capture, leadBall, rearBall);
-        var falling = off > t.CaptureMargin * leg;
+        var falling = off > t.CaptureMargin * leg && !input.Braking && !_caughtLanding;
         if (falling && t.CapturePlacementShare > 0f)
         {
             center = Vector2.Lerp(center, capture, t.CapturePlacementShare);

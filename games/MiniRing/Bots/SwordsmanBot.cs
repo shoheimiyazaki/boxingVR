@@ -644,6 +644,9 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>今、技の間合いへ詰めているか（打ちに出た）。</summary>
     public bool Attacking => _attacking;
 
+    /// <summary>今、技の型を出しているか（打ち始めてから型の終わりまで）。</summary>
+    public bool Striking => _current is not null;
+
     /// <summary>
     /// 相手の武器（無ければ拳）がこちらの胸に届く、胸と胸の距離の読み [m]: 武器の握りから先までの長さ + 腕の長さの 1.15 倍（肩の回り込み）
     /// + 踏み込み（<see cref="HitAndAway.Lunge"/>）。体の形は同じ人形なので、腕の長さは自分のもので読む。

@@ -198,7 +198,8 @@ public sealed partial class Fighter
             omega, new Vector2(intent.X, intent.Z), twist, weight, legLength,
             lead.ReachRatio > 0.995f, _legParts[Footwork.Rear].ReachRatio > 0.995f, BallOnGround(lead), BallOnGround(_legParts[Footwork.Rear]), MathF.Max(0.3f * legLength, reach),
             LeadFree: leadFree, RearFree: rearFree,
-            LegHeld: _legParts[0].Command is { IsKneeControl: true } || _legParts[1].Command is { IsKneeControl: true }, Travel: _travelCommanded);
+            LegHeld: _legParts[0].Command is { IsKneeControl: true } || _legParts[1].Command is { IsKneeControl: true }, Travel: _travelCommanded,
+            Coast: GlideCoast(pelvis.LinearVelocity), Braking: GlideCaught);
         if (_tuning.SupportFromGround)
         {
             // 支えが床から出る体では、倒れていくのは上体の傾きを含む全身の重心: 捕捉点を重心から出す（Fighter.Support.cs）。
@@ -350,7 +351,7 @@ public sealed partial class Fighter
         }
 
         var maxAccel = UsesHipDrive ? MathF.Max(_tuning.MaxMoveAccel, _tuning.HipDriveAccel) : _tuning.MaxMoveAccel;
-        var accel = GlideBrake(FighterMath.MoveAccel(pelvis.LinearVelocity, desired, _tuning.MoveGain, maxAccel), pelvis.LinearVelocity, desired);
+        var accel = GlideBrake(FighterMath.MoveAccel(pelvis.LinearVelocity, desired, _tuning.MoveGain, maxAccel), pelvis.LinearVelocity, walkVelocity, pelvis.Position);
         DiagLocomotionAccel = accel.Length();
         DiagLocomotionDesired = new Vector2(desired.X, desired.Z).Length();
         if (CanPushThroughFeet())

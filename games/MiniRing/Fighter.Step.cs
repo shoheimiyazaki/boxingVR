@@ -31,6 +31,11 @@ public sealed partial class Fighter
     /// <summary>蹴り出した向き（水平の単位ベクトル）。体の勢いを足が受け止め終わるまで（<see cref="FootworkTuning.StepBrakeAccel"/> で減速する間）持つ。</summary>
     private Vector3? _glide;
 
+    /// <summary>この歩に脚が床を蹴ったか（蹴っている間は勢いを止めない: <see cref="GlideBrake"/>）。</summary>
+    private bool _pushing;
+
+    private float _stepDt = 1f / 240f;
+
     /// <summary>
     /// 脚のバネを貯める・放つ（足の運びの歩ごと、体を足の上へ運ぶ前）。<paramref name="groundY"/> は床の高さ、<paramref name="legs"/> は脚の力の倍率。
     /// </summary>
@@ -58,6 +63,8 @@ public sealed partial class Fighter
         var releaseSeconds = FormValue(t.StepPushTime, FighterTuning.DynamicPunch.Footwork.StepPushTime);
         var release = 1f - MathF.Exp(-dt / MathF.Max(1e-4f, releaseSeconds));
         var pushed = share > 1e-4f && StepSpring > 1e-6f && Push(step / share, share, groundY, dt, release);
+        _pushing = pushed;
+        _stepDt = dt;
         if ((!pushed || _tuning.AdaptivePunchForm) && planted >= 1f && MathF.Abs(yawPush) > 1e-4f && StepSpring > 1e-6f)
         {
             // 両方に配分したときも、回旋へ使う分は踏み込み後に残った同じばねから払う。
@@ -127,7 +134,9 @@ public sealed partial class Fighter
         var released = StepSpring * share * release;
         var velocity = Vector3.Dot(pelvis.LinearVelocity, direction);
         var forward = MathF.Max(0f, velocity);
-        var gain = along * released; // 移動の向きへ渡る運動エネルギー（残りは脚の線の鉛直の成分: 体を支えるのに使われて消える）
+        // 移動の向きへ渡る運動エネルギー。脚は体が水平に動く分だけ（脚の線の水平の成分 along だけ）しか伸びられないので、この刻みに放てるのは
+        // 放とうとした分の along 倍まで。伸びられなかった残りはバネに残り、体が前へ出て脚の線が寝るほど次の刻みに多く放てる（湧かない・消えない。BodyVersion 130）。
+        var gain = along * released;
         var impulse = mass * (MathF.Sqrt((forward * forward) + (2f * gain / mass)) - forward);
         // 床の摩擦: 水平の力 ≤ μ × (体重 + 脚が押す力の鉛直の成分)。脚が立っているほど押し付けが増えて滑らない（μ × 鉛直 / 水平 ≥ 1 なら上限なし）。
         var horizontal = MathF.Sqrt(MathF.Max(1e-8f, 1f - (axis.Y * axis.Y)));
@@ -139,13 +148,13 @@ public sealed partial class Fighter
             {
                 // 滑って押しきれない分はバネに残る（渡した運動エネルギーから逆算）。
                 var reached = forward + (limit / mass);
-                released = 0.5f * mass * ((reached * reached) - (forward * forward)) / along;
+                gain = 0.5f * mass * ((reached * reached) - (forward * forward));
                 impulse = limit;
             }
         }
 
-        StepSpring = MathF.Max(0f, StepSpring - released);
-        StepEnergyReleased += along * released;
+        StepSpring = MathF.Max(0f, StepSpring - gain);
+        StepEnergyReleased += gain;
         ApplySharedImpulse(direction * impulse);
         _glide = direction;
         return true;
@@ -181,10 +190,17 @@ public sealed partial class Fighter
     }
 
     /// <summary>
-    /// 蹴り出した後の減速: 体を足の上へ運ぶ加速度 <paramref name="accel"/> のうち、蹴った向きの勢いを止める成分を <see cref="FootworkTuning.StepBrakeAccel"/> までにする
-    /// （着いた足が膝を柔らかく曲げて勢いを受け止める）。勢いが行きたい速さ <paramref name="desired"/> まで落ちたら、普段の足の運びへ戻る。
+    /// 蹴り出した後の勢い（BodyVersion 130）: 体を足の上へ運ぶ加速度 <paramref name="accel"/> の、蹴った向きの成分を決める。
+    /// <list type="bullet">
+    /// <item>蹴っている間（脚がまだ伸びている）: 今まで通り、止める向きは <see cref="FootworkTuning.StepBrakeAccel"/> まで。</item>
+    /// <item>蹴り終えて、体より前（蹴った向き）に着いた足が無い間（前の足が宙にある・後ろの足だけが着いている）: 何も止めない（体は勢いのまま進む）。
+    /// 後ろに着いた足は体を後ろから押せても前から止められない。</item>
+    /// <item>体より前に足が着いたら: その足が勢いを受け止め、蹴った向きの減速はちょうど <see cref="FootworkTuning.StepBrakeAccel"/>
+    /// （床の摩擦が許す上限）。体を足の上へ運ぶ目標（前へ出ていく捕捉点を追う）に任せると、速い踏み込みでは止まらなかった。</item>
+    /// </list>
+    /// 勢いが行きたい速さ <paramref name="desired"/>（移動の指令の歩く速さ）まで落ちたら、普段の足の運びへ戻る。
     /// </summary>
-    private Vector3 GlideBrake(Vector3 accel, Vector3 velocity, Vector3 desired)
+    private Vector3 GlideBrake(Vector3 accel, Vector3 velocity, Vector3 desired, Vector3 pelvis)
     {
         if (_glide is not { } direction)
         {
@@ -199,8 +215,47 @@ public sealed partial class Fighter
         }
 
         var along = Vector3.Dot(accel, direction);
-        var brake = _tuning.Footwork.StepBrakeAccel;
-        return along < -brake ? accel + (direction * (-brake - along)) : accel;
+        var brake = MathF.Min(_tuning.Footwork.StepBrakeAccel, excess / MathF.Max(1e-4f, _stepDt));
+        if (_pushing)
+        {
+            return along < -brake ? accel + (direction * (-brake - along)) : accel;
+        }
+
+        return accel + (direction * ((CaughtAhead(direction, pelvis) ? -brake : 0f) - along));
+    }
+
+    /// <summary>蹴り出した後の惰性 [m/s]（水平）: 蹴った向きの速さのうち、まだ前に着いた足で受け止めていない分（足の運びが、着地までに進む分だけ先へ足を置く）。</summary>
+    internal float DiagCoast;
+
+    private Vector2 GlideCoast(Vector3 velocity)
+    {
+        DiagCoast = _glide is null ? -1f : -2f;
+        if (_glide is not { } direction || CaughtAhead(direction, _world.GetState(Parts.Pelvis).Position))
+        {
+            return Vector2.Zero;
+        }
+
+        var speed = MathF.Max(0f, Vector3.Dot(velocity, direction));
+        DiagCoast = speed;
+        return new Vector2(direction.X, direction.Z) * speed;
+    }
+
+    /// <summary>蹴り出した勢いを、体より前に着いた足が受け止めている（蹴り終えて、止まりつつある）。</summary>
+    private bool GlideCaught => !_pushing && _glide is { } direction && CaughtAhead(direction, _world.GetState(Parts.Pelvis).Position);
+
+    /// <summary>蹴った向き <paramref name="direction"/> で、骨盤 <paramref name="pelvis"/> より前に床へ着いた足があるか（勢いを受け止められる足）。</summary>
+    private bool CaughtAhead(Vector3 direction, Vector3 pelvis)
+    {
+        for (var foot = 0; foot < 2; foot++)
+        {
+            var pose = _footwork.Pose(foot);
+            if (!pose.Swinging && (((pose.Ball.X - pelvis.X) * direction.X) + ((pose.Ball.Z - pelvis.Z) * direction.Z)) > 0f)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>脚のバネが空いている分だけ腰が伸び上がる高さ（立つ高さの割合、正。貯めきった構えでは 0）。</summary>
