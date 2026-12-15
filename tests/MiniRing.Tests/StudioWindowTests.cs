@@ -18,6 +18,37 @@ public sealed class StudioWindowTests
     }
 
     [TestMethod]
+    public void PauseHoldsTheWorldAndStepFramesAdvancesExactly()
+    {
+        using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
+        void Pump(int ms) { var end = Environment.TickCount64 + ms; while (Environment.TickCount64 < end) { studio.Step(default, 1f / 60f); Thread.Sleep(5); } }
+        var deadline = Environment.TickCount64 + 20000;
+        while (studio.AdvancedSteps < 30 && Environment.TickCount64 < deadline) { Pump(50); }
+        Assert.IsGreaterThanOrEqualTo(30, studio.AdvancedSteps, "running world advances");
+        studio.TogglePause();
+        Pump(150);
+        var held = studio.AdvancedSteps;
+        Pump(400);
+        Assert.AreEqual(held, studio.AdvancedSteps, "paused world does not advance");
+        studio.StepFrames(5);
+        Pump(400);
+        Assert.AreEqual(held + 5, studio.AdvancedSteps, "StepFrames advances exactly the requested fixed steps");
+        studio.TogglePause();
+        Pump(300);
+        Assert.IsGreaterThan(held + 20, studio.AdvancedSteps, "resume advances again");
+    }
+
+    [TestMethod]
+    public void SpeedStaysWithinSlowMotionRange()
+    {
+        using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
+        for (var i = 0; i < 10; i++) { studio.ChangeSpeed(false); }
+        Assert.AreEqual(StudioGame.MinimumSpeed, studio.Speed);
+        for (var i = 0; i < 10; i++) { studio.ChangeSpeed(true); }
+        Assert.AreEqual(1f, studio.Speed);
+    }
+
+    [TestMethod]
     public void ClosingStudioCompletesPendingDrag()
     {
         var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);

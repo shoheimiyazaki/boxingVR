@@ -135,6 +135,43 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public void ToggleMassPanel() => Interlocked.Exchange(ref _massPanel, (Volatile.Read(ref _massPanel) + 1) % 3);
 
     public void NextMassPage() => Interlocked.Increment(ref _massPage);
+    private int _paused;
+    private int _stepBudget;
+    private float _speedScale = 1f;
+
+    /// <summary>描画の時間の進め方だけ（物理の入力・式は変えない）: 一時停止・コマ送り・スロー。</summary>
+    public const float MinimumSpeed = 1f / 16f;
+
+    internal long AdvancedSteps => Current?.Source.AdvancedSteps ?? 0;
+
+    public bool Paused => Volatile.Read(ref _paused) != 0;
+
+    public float Speed => Volatile.Read(ref _speedScale);
+
+    public void TogglePause() => Interlocked.Exchange(ref _paused, Paused ? 0 : 1);
+
+    /// <summary>止まっているとき、固定ステップ（1/240 s）を <paramref name="steps"/> 回だけ進める。</summary>
+    public void StepFrames(int steps)
+    {
+        if (steps <= 0) { return; }
+        Interlocked.Exchange(ref _paused, 1);
+        Interlocked.Add(ref _stepBudget, steps);
+    }
+
+    public void ChangeSpeed(bool faster)
+        => Volatile.Write(ref _speedScale, Math.Clamp(Speed * (faster ? 2f : 0.5f), MinimumSpeed, 1f));
+
+    private bool AdvanceAllowed()
+    {
+        if (!Paused) { return true; }
+        while (true)
+        {
+            var budget = Volatile.Read(ref _stepBudget);
+            if (budget <= 0) { return false; }
+            if (Interlocked.CompareExchange(ref _stepBudget, budget - 1, budget) == budget) { return true; }
+        }
+    }
+
     public void ToggleForce() => Interlocked.Exchange(ref _forceVisible, Volatile.Read(ref _forceVisible) == 0 ? 1 : 0);
 
     public bool CtVisible => _ctVisible;
@@ -318,8 +355,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             var subject = trainee ? game.Cpu : game.Player;
             var ct = CtSection.Capture(subject);
-            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f);
-            var presentation = new SnapshotMatchGame(game, source, () => 1f);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f, AdvanceAllowed);
+            var presentation = new SnapshotMatchGame(game, source, () => Volatile.Read(ref _speedScale));
             return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee, punchScene);
         }
         catch
@@ -392,6 +429,10 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             list.Add(new ScreenTextDraw($"{_moveName}  右ドラッグ: ハンドル  L {punch.Preview.Punch!.Lateral:0.00}  Low {punch.Preview.Punch.Low:0.00}  奥 {punch.Preview.Punch.Overshoot:0.00}", new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
             list.Add(new ScreenTextDraw($"時間 {punch.Preview.Punch.Duration:0.00} 秒", new Vector2(235, screenSizePixels.Y - 72), 16, new Vector4(1, .8f, .3f, 1)));
             if (punch.Clamped) { list.Add(new ScreenTextDraw("範囲の端に収めています", new Vector2(400, screenSizePixels.Y - 72), 16, new Vector4(1, .5f, .3f, 1))); }
+        }
+        if (Paused || Speed < 1f)
+        {
+            list.Add(new ScreenTextDraw((Paused ? "停止中（. で 1 ステップ・, で 8 ステップ・Space で再開）" : "") + (Speed < 1f ? $"  速さ 1/{(int)MathF.Round(1f / Speed)}（↑↓）" : ""), new Vector2(20, screenSizePixels.Y - 100), 16, new Vector4(.6f, .9f, 1f, 1)));
         }
         var current = Current;
         if (current is not null)

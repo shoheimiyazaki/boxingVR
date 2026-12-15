@@ -16,11 +16,15 @@ namespace MiniRing.Studio;
 internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
     string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null,
     CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null,
-    Func<bool>? forceVisible = null, float? ghostOpacity = null, bool live = false, StudioBagPlayback? playback = null, float? sceneSeconds = null, bool sceneTrainee = false, float sceneDt = 1f / 240f) : IGame<BoxingInput>
+    Func<bool>? forceVisible = null, float? ghostOpacity = null, bool live = false, StudioBagPlayback? playback = null, float? sceneSeconds = null, bool sceneTrainee = false, float sceneDt = 1f / 240f, Func<bool>? advance = null) : IGame<BoxingInput>
 {
     private BalanceLedger? _ledger;
     private BalanceFrame? _force;
     private float _time;
+    private long _advancedSteps;
+
+    /// <summary>実際に世界を進めた回数（一時停止中の空回りは数えない）。</summary>
+    public long AdvancedSteps => Interlocked.Read(ref _advancedSteps);
     private float _sceneTime;
     private float _sceneAccumulator;
     private int _sceneSteps;
@@ -41,6 +45,8 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public void Step(BoxingInput input, float dt)
     {
+        if (advance is not null && !advance()) { return; } // 一時停止中（コマ送りの予算がある間だけ進む）
+        Interlocked.Increment(ref _advancedSteps);
         if (forceVisible?.Invoke() == true)
         {
             _ledger ??= new BalanceLedger(Game, g => playback is null && !sceneTrainee ? g.Player : g.Cpu);

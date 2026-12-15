@@ -193,6 +193,14 @@ try
         if (input.WasKeyPressed(Key.M)) { studio.ToggleMassPanel(); }
         if (input.WasKeyPressed(Key.N)) { studio.NextMassPage(); }
         if (input.WasKeyPressed(Key.F)) { studio.ToggleForce(); }
+        if (studio.Dialog is null)
+        {
+            if (input.WasKeyPressed(Key.Space)) { studio.TogglePause(); }
+            if (input.WasKeyPressed(Key.Period)) { studio.StepFrames(1); }
+            if (input.WasKeyPressed(Key.Comma)) { studio.StepFrames(8); }
+            if (input.WasKeyPressed(Key.Down)) { studio.ChangeSpeed(false); }
+            if (input.WasKeyPressed(Key.Up)) { studio.ChangeSpeed(true); }
+        }
         if (input.WasKeyPressed(Key.T)) { studio.ToggleCt(); }
         if (studio.CtVisible)
         {

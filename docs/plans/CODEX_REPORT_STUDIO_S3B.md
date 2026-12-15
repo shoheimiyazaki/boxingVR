@@ -23,3 +23,12 @@
 - `dotnet test tests/MiniRing.Tests --no-build --filter 'FullyQualifiedName~FighterKit'`: 48 件成功、1 件スキップ。
 - `dotnet test tests/MiniRing.Tests --no-build --filter 'FullyQualifiedName~HeavyBagTests'`: 4 件成功。
 - 実窓の目視は未実施。コードレビュー役と ECC の tdd-workflow はこの環境で見つからなかった。
+
+## 追記（Claude, 2026-12-15）: 一時停止・コマ送り・スロー
+
+Codex は実装を断念したので Claude が実装した（描画の時間の進め方だけ。物理の式・入力・版は変えない）。
+- 窓のキー: `Space` 一時停止／再開、`.` 1 ステップ（1/240 s）、`,` 8 ステップ、`↓`/`↑` で速さを半分／倍（1/16〜1 倍）。止まっている間 HUD に「停止中」。
+- 実装: `StageSource.Step` の先頭で `advance()`（`StudioGame.AdvancedSteps` に数える前の門）が偽なら世界を進めない。コマ送りは予算（`_stepBudget`）を 1 ステップずつ使う。スローは `SnapshotMatchGame` の時間倍率に渡す。
+- テスト: `PauseHoldsTheWorldAndStepFramesAdvancesExactly`（停止中は進まず、`StepFrames(5)` でちょうど 5 ステップ、再開で進む）・`SpeedStaysWithinSlowMotionRange`。
+- **巻き戻しは未実装**（入力の再生し直しが要る。固定ステップの作業スレッドを止めて初期状態から入力を再生する必要がある）。`,` は 1 ステップ戻りでなく 8 ステップ進む。
+- 力の色（`F`）は S3 から既にある（BalanceLedger）。実窓のキー操作（Space など）は SendKeys 禁止のため未確認。
