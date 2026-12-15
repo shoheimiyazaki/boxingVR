@@ -727,10 +727,10 @@ public sealed record FighterTuning
     public float WristOverLimitWeight { get; init; } = 10f;
 
     /// <summary>
-    /// 武器を手に置くとき（<c>Fighter.Arm.Wield</c>: 試合の始め・持ち替え）に手首を尺屈へ倒す割合（尺屈の可動域 30° に対して）。0.8 で 24°、刃と前腕の角は
-    /// 中立の 75° から 51° へ。止めの手前に置くので、止めは置いた歩から効く。
+    /// 武器を手に置くとき（<c>Fighter.Arm.Wield</c>: 試合の始め・持ち替え）に、刃先を体の前へ向ける手首の偏り・前腕の回内外を選ぶ範囲（可動域に対する割合）。
+    /// 止めの手前に置くので、手首の止めは置いた歩から効く（可動域の外で握ると止めを待つ: <c>Fighter.Arm.EngageWristStops</c>）。
     /// </summary>
-    public float WieldUlnarShare { get; init; } = 0.8f;
+    public float WieldRangeShare { get; init; } = 0.8f;
 
     /// <summary>
     /// 肘の向きの選びで、今までの肘の向き（<c>Pole</c>: 下・外・やや後ろ）から離れる分の負担（1 − cos の角）。同じ楽さの向きが 2 つあれば今までの向きを取る
@@ -741,10 +741,11 @@ public sealed record FighterTuning
     /// <summary>
     /// 肘の向きの選びで、前の歩に選んだ向きから離れる分の負担（1 − cos の角。半回転で 2 × これ）。手首の負担が近い 2 つの向きの間で肘が歩ごとに
     /// 跳ぶと、構えの刀の切っ先が止まらず（平均 1.4 m/s。前の握りで 0.5 m/s）、相手の守り（ThreatSpeed 0.48 m/s）が構えのまま打たれると読み続けて、
-    /// 刀どうしが 40 秒の間 1 つも技を出さなかった。0.5 で構えの切っ先の揺れが前の握りと同じ程度に戻り、刀の型の技を 13 種出した
-    /// （`FormSwordsmanTests`、2026-12-16）。肩の筋が一歩で腕を半回転させないことに当たる。
+    /// 刀どうしが 40 秒の間 1 つも技を出さなかった。0 では刀の技 1 種、0.1 で 8 種、0.25 で 10 種以上（`FormSwordsmanTests`、2026-12-16）。0.5 では刀の向きを
+    /// 大きく振った指令で、肘が逆の側へ回れずに前腕のねじりが止めを 59° 越えた（`WristRangeTests`。0.25 で許容の 30° の中）。
+    /// 肩の筋が一歩で腕を半回転させないことに当たる。
     /// </summary>
-    public float GripSwivelPreviousBias { get; init; } = 0.5f;
+    public float GripSwivelPreviousBias { get; init; } = 0.25f;
 
     /// <summary>
     /// 前腕の回内（掌を下へ返す）の可動域 [rad]、回内外の中間（親指が上）から。人の値 80°（AAOS・Norkin &amp; White の標準値）。この体の肘は 1 自由度の

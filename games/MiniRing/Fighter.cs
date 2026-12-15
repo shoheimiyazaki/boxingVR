@@ -1746,7 +1746,8 @@ public sealed partial class Fighter
     /// <param name="glove">はめるグローブ（武器と同じに拳へ付けるが、握るのではない: 素手にはならない）。</param>
     /// <param name="slideSpan">手の中で滑らせて握り直せる範囲（武器のローカル X。<see cref="Weapons.Weapon.SlideSpanOf"/>。null なら握りは固定）。</param>
     /// <param name="clench">片手で持つ武器の柄を握り込む（<see cref="Arm.OneHandHandle"/>）か、はめる物でも手首を固めて支える長い刃か（<see cref="Weapons.Weapon.ClenchesWrist"/>）。</param>
-    internal void Wield(Hand hand, int body, Vector3 gripLocal, bool glove = false, (float Min, float Max)? slideSpan = null, bool clench = false)
+    /// <param name="fromAbove">柄を上から添える握りか（<see cref="Arm.FromAbove"/>、<see cref="Weapons.Weapon.HeldFromAbove"/>）。</param>
+    internal void Wield(Hand hand, int body, Vector3 gripLocal, bool glove = false, (float Min, float Max)? slideSpan = null, bool clench = false, bool fromAbove = false)
     {
         var arm = _arms[(int)hand];
         if (arm.Severed || arm.Held is not null)
@@ -1762,8 +1763,9 @@ public sealed partial class Fighter
         arm.Glove = glove; // 手首の固さは、はめる物か握る物かで決まる（Arm.WristHz）ので、つなぐ前に
         arm.WornLever = glove && clench;
         arm.OneHandHandle = !glove && clench;
-        arm.SlideSpan = glove ? null : slideSpan; // 握りの点（Arm.SocketOn）が滑らせる物かで決まるので、つなぐ前に
-        arm.Wield(_world, _tuning, body, gripLocal);
+        arm.SlideSpan = glove ? null : slideSpan;
+        arm.FromAbove = !glove && slideSpan is null && fromAbove; // 握りの点（Arm.SocketOn）・手首の止めが握り方で決まるので、つなぐ前に
+        arm.Wield(_world, _tuning, body, gripLocal, Frame.Forward);
         arm.Bare |= !glove;
         arm.WristShare = 1f;
     }
@@ -1773,7 +1775,7 @@ public sealed partial class Fighter
     /// （ずれは関節が縮める。<see cref="Wield"/> のように武器を拳へ置き直さない）。手首の筋肉（角度のサーボ）は、拾った瞬間の
     /// （前腕に対する）向きを目標にする。両手持ちの武器を片手で拾ったときの手首のバネは <see cref="FighterTuning.OneHandWristShare"/>。
     /// </summary>
-    internal void Grasp(Hand hand, int body, Vector3 gripLocal, bool twoHandedKind, (float Min, float Max)? slideSpan)
+    internal void Grasp(Hand hand, int body, Vector3 gripLocal, bool twoHandedKind, (float Min, float Max)? slideSpan, bool fromAbove = false)
     {
         var arm = _arms[(int)hand];
         if (arm.Severed || arm.Held is not null || arm.Support is not null)
@@ -1789,7 +1791,8 @@ public sealed partial class Fighter
         arm.Glove = false;
         arm.WornLever = false;
         arm.OneHandHandle = !twoHandedKind && slideSpan is null;
-        arm.SlideSpan = slideSpan; // 握りの点（Arm.SocketOn）が滑らせる物かで決まるので、つなぐ前に
+        arm.SlideSpan = slideSpan;
+        arm.FromAbove = slideSpan is null && fromAbove; // 握りの点（Arm.SocketOn）・手首の止めが握り方で決まるので、つなぐ前に
         arm.Grasp(_world, _tuning, body, gripLocal);
         arm.Bare = true;
         arm.WristShare = twoHandedKind && slideSpan is null ? _tuning.OneHandWristShare : 1f;
@@ -1834,6 +1837,7 @@ public sealed partial class Fighter
 
         arm.Support = new SupportGrip(held.Body, gripLocal, main, held.GripLocal, Socket: null, Reaching: true);
         arm.SlideSpan = mainArm.SlideSpan;
+        arm.FromAbove = mainArm.FromAbove;
         arm.Bare = true;
     }
 
@@ -3512,6 +3516,7 @@ public sealed partial class Fighter
             OneHandHandle = false;
             Bare = false;
             SlideSpan = null;
+            FromAbove = false;
             WristShare = 1f;
             if (!keepHand)
             {
@@ -3559,22 +3564,45 @@ public sealed partial class Fighter
         /// 手首が中立のときの、握った物の前腕に対する向き（物のローカル → 前腕のローカル）。柄を握る手は柄が掌を横切る向き（<see cref="GripHand.WeaponInHand"/>）、
         /// はめる物は前腕に沿わせる（素手の拳と同じ向き）。
         /// </summary>
-        public Quaternion RestOrientation(bool handle) => handle && SlideSpan is null ? Quaternion.Concatenate(GripHand.WeaponInHand(Hand), AlongArm) : AlongArm;
+        public Quaternion RestOrientation(bool handle) => handle && FromAbove ? Quaternion.Concatenate(GripHand.WeaponInHand(Hand), AlongArm) : AlongArm;
 
         /// <summary>
-        /// 武器を手に置く（<see cref="Wield"/>）ときの、物の前腕に対する向き: 柄を握る手は手首を尺屈の止めの手前（<see cref="FighterTuning.WieldUlnarShare"/>）まで
-        /// 倒した向き（刃が前腕の延長に近い 50° ほど。中立の 75° のまま置くと、刃が胸の前を横切って構えへ下ろす間に自分の胸を削った）。
+        /// 武器を手に置く（<see cref="Wield"/>）ときの、物の前腕に対する向き。柄を握る手は、手首の偏り（橈屈・尺屈）と前腕の回内外を可動域の
+        /// <see cref="FighterTuning.WieldRangeShare"/> の中で選び、刃先が体の前 <paramref name="forward"/>（ワールド）へいちばん向く向きにする
+        /// （手首の可動域の中の 1 つを選ぶだけで、手首の止めはその歩から効く）。柄を上から握ると刃は前腕に対して 45〜75° 立つので、拳の今の向きのまま
+        /// 置くと、刃が顔・胸の側を向いて構えへ下ろす間に自分を削った（こん棒で首、ロングソード・片手剣で胸 20〜66 セル）。
         /// </summary>
-        private Quaternion WieldOrientation(bool handle, FighterTuning tuning)
+        private Quaternion WieldOrientation(bool handle, FighterTuning tuning, Quaternion forearm, Vector3 forward)
         {
-            if (!handle || SlideSpan is not null)
+            if (!handle || !FromAbove)
             {
                 return RestOrientation(handle);
             }
 
-            var (ulnar, _) = HandSkeleton.Range(1); // 負 = 尺屈
-            var deviation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -GripHand.ThumbSign(Hand) * ulnar * tuning.WieldUlnarShare); // 手の甲の軸の周り、刃を指先の側へ
-            return Quaternion.Concatenate(Quaternion.Concatenate(GripHand.WeaponInHand(Hand), deviation), AlongArm);
+            var (deviationA, deviationB) = HandSkeleton.Range(1);
+            var (lowDeviation, highDeviation) = (tuning.WieldRangeShare * MathF.Min(deviationA, deviationB), tuning.WieldRangeShare * MathF.Max(deviationA, deviationB));
+            var twistLimit = tuning.WieldRangeShare * MathF.Min(tuning.ForearmPronationRadians, tuning.ForearmSupinationRadians);
+            var axis = Vector3.Normalize(GloveLocal); // 前腕の長軸（前腕のローカル）
+            var best = RestOrientation(handle);
+            var bestScore = float.NegativeInfinity;
+            const int Steps = 8;
+            for (var i = 0; i <= Steps; i++)
+            {
+                var deviation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, lowDeviation + ((highDeviation - lowDeviation) * i / Steps)); // 手の甲の軸の周り
+                var inForearm = Quaternion.Concatenate(Quaternion.Concatenate(GripHand.WeaponInHand(Hand), deviation), AlongArm);
+                for (var j = 0; j <= 2 * Steps; j++)
+                {
+                    var twist = Quaternion.CreateFromAxisAngle(axis, twistLimit * ((j / (float)Steps) - 1f));
+                    var candidate = Quaternion.Concatenate(inForearm, twist);
+                    var score = Vector3.Dot(Vector3.Transform(Vector3.UnitX, Quaternion.Concatenate(candidate, forearm)), forward);
+                    if (score > bestScore + 1e-5f)
+                    {
+                        (best, bestScore) = (candidate, score);
+                    }
+                }
+            }
+
+            return best;
         }
 
         /// <summary>
@@ -3582,17 +3610,17 @@ public sealed partial class Fighter
         /// （棒・杖: <see cref="SlideSpan"/>）は握る所そのもの（棒の手は軸に沿って滑り、軸の周りに回る握りなので、手首を柄の脇へずらすと、滑らせる・
         /// 握り直す・両手の間隔を詰める近道が柄の軸の上の点で測るのと食い違う。DEBT「握る拳の形と向き」）。
         /// </summary>
-        public Vector3 SocketOn(Vector3 gripLocal, bool handle) => handle && SlideSpan is null ? gripLocal + GripHand.WristFromHandle(Hand) : gripLocal;
+        public Vector3 SocketOn(Vector3 gripLocal, bool handle) => handle && FromAbove ? gripLocal + GripHand.WristFromHandle(Hand) : gripLocal;
 
         /// <summary>
         /// 武器を握る: 手首を中立にした向き（<see cref="RestOrientation"/>）で、手首の点を拳（グローブの位置）に重ねて置き、玉継手で前腕の先へ、
         /// 手首の筋肉で前腕へつなぐ。柄を握る手は手首の関節（自在継手と可動域の止め: <see cref="AddWristStops"/>）も付ける。
         /// </summary>
-        public void Wield(PhysicsWorld world, FighterTuning tuning, int body, Vector3 gripLocal)
+        public void Wield(PhysicsWorld world, FighterTuning tuning, int body, Vector3 gripLocal, Vector3 forward)
         {
             var f = world.GetState(Forearm);
             var handle = !Glove;
-            var along = WieldOrientation(handle, tuning);
+            var along = WieldOrientation(handle, tuning, f.Orientation, forward);
             var orientation = Quaternion.Concatenate(along, f.Orientation);
             var fist = GlovePosition(world);
             var socketPoint = SocketOn(gripLocal, handle);
@@ -3643,9 +3671,9 @@ public sealed partial class Fighter
         public void AddWristStops(PhysicsWorld world, FighterTuning tuning, int body)
         {
             RemoveWristStops(world);
-            if (SlideSpan is not null)
+            if (!FromAbove)
             {
-                return; // 握りを滑らせる物（棒・杖）は前の握り（前腕に沿う・止めなし）のまま（SocketOn と同じ。DEBT「握る拳の形と向き」）
+                return; // 上から添える握りでない物（棒・片手剣・こん棒）は前の握り（前腕に沿う・止めなし）のまま（SocketOn と同じ。DEBT「握る拳の形と向き」）
             }
 
             _wristStopsBody = body;
@@ -3778,6 +3806,13 @@ public sealed partial class Fighter
         /// <summary>手の中で滑らせられる範囲（武器のローカル X。滑らせられない武器・素手・グローブは null）。</summary>
         public (float Min, float Max)? SlideSpan { get; set; }
 
+        /// <summary>
+        /// 柄を上から添える握り（<see cref="GripHand"/>: 柄が掌を斜めに横切り、手首の点は柄から峰の側へずれ、手首に人の可動域の止めが付く）か。
+        /// 体の版 131 では両手の剣（刀・ロングソード: <see cref="Weapons.Weapon.HeldFromAbove"/>）だけ。他の握る物（片手剣・こん棒・バット・棒）は
+        /// 前の握り（拳を柄に沿わせ、手首の点 = 握る所、止めなし）のまま（DEBT「握る拳の形と向き」）。
+        /// </summary>
+        public bool FromAbove { get; set; }
+
         /// <summary>いま武器を握っている（滑っていない）: 拳と武器をつなぐ玉継手がある。</summary>
         public bool Gripping => Held is { Socket: not null } || Support is { Socket: not null };
 
@@ -3904,6 +3939,7 @@ public sealed partial class Fighter
             Held = null;
             Support = null;
             SlideSpan = null;
+            FromAbove = false;
         }
 
         /// <summary>武器を放す。</summary>
@@ -3927,6 +3963,7 @@ public sealed partial class Fighter
             if (Support is null)
             {
                 SlideSpan = null;
+                FromAbove = false;
             }
         }
 
@@ -4023,6 +4060,7 @@ public sealed partial class Fighter
             if (Held is null)
             {
                 SlideSpan = null;
+                FromAbove = false;
             }
         }
 

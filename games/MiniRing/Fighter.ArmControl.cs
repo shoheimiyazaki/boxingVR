@@ -621,7 +621,7 @@ public sealed partial class Fighter
     /// </summary>
     private static Quaternion? GripWeapon(Arm arm, BodyFrame frame, Quaternion? orientation)
     {
-        var gripping = !arm.Glove && arm.SlideSpan is null && (arm.Held is { Socket: not null } || arm.Support is { Socket: not null });
+        var gripping = !arm.Glove && arm.FromAbove && (arm.Held is { Socket: not null } || arm.Support is { Socket: not null });
         return gripping && orientation is { } q ? Quaternion.Concatenate(q, Quaternion.CreateFromAxisAngle(Vector3.UnitY, frame.YawRadians)) : null;
     }
 

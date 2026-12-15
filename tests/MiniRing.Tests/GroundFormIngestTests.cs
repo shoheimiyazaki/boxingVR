@@ -50,7 +50,10 @@ public sealed class GroundFormIngestTests
         Assert.IsTrue(form.Count > 0 && dims.Count > 0, "攻めが出ない");
         Assert.IsTrue(form.Average(s => s.OverHead) >= 0.6f && form.Average(s => s.OverHead) >= dims.Average(s => s.OverHead) - 0.05f, $"振りかぶり（刃先が頭より上へ） 型 {form.Average(s => s.OverHead):0.00} / 寸法 {dims.Average(s => s.OverHead):0.00} m");
         Assert.IsTrue(form.Average(s => s.TipPath) >= dims.Average(s => s.TipPath) * 0.95f, $"道のり 型 {form.Average(s => s.TipPath):0.0} / 寸法 {dims.Average(s => s.TipPath):0.0} m");
-        Assert.IsTrue(form.Average(s => s.TipSpeed) > dims.Average(s => s.TipSpeed) * 1.2f, $"刃先の最高速 型 {form.Average(s => s.TipSpeed):0.0} / 寸法 {dims.Average(s => s.TipSpeed):0.0} m/s");
+        // 2026-12-16（体の版 131、刀・ロングソードを上から握る手首の可動域）: 型が寸法の 1.2 倍速かった差（jin 31.5 / 17.9 m/s）は、手首の先で刀を
+        // 真下近くまで返す鞭の振りから出ていた（ユーザーの指摘「手首から先で振っている」）。手首を人の可動域に止めると型 20.7 / 寸法 17.5（jin）・
+        // 27.0 / 26.0（konrad）。型の経路を肩・肘で運ぶ形に作り直すまで（DEBT「握る拳の形と向き」）、速さは寸法を上回ることだけを見る。
+        Assert.IsTrue(form.Average(s => s.TipSpeed) > dims.Average(s => s.TipSpeed), $"刃先の最高速 型 {form.Average(s => s.TipSpeed):0.0} / 寸法 {dims.Average(s => s.TipSpeed):0.0} m/s");
         Assert.IsTrue(form.Average(s => s.Follow) >= 0.5f, $"体が目標の刃先の速さの半分も追えない（追従 {form.Average(s => s.Follow):0.00}）");
         Assert.IsTrue(form.Average(s => s.SelfCells) < 150f + (3f * dims.Average(s => s.SelfCells)), $"自傷 型 {form.Average(s => s.SelfCells):0} / 寸法 {dims.Average(s => s.SelfCells):0} セル");
         Assert.IsFalse(form.Any(s => s.Fell), "攻め手が倒れた");

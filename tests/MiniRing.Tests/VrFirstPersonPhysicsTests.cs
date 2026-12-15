@@ -143,6 +143,6 @@ public sealed class VrFirstPersonPhysicsTests
         // GripHand.WristFromHandle（約 8 cm）ずれる（体の版 131）。そのずれの長さに 1 cm を足した所までに重なる。
         var wristOffset = MiniRing.Weapons.GripHand.WristFromHandle(Hand.Right).Length();
         Assert.IsTrue(marker < wristOffset + 0.01f, $"描いている目標がコントローラから {marker * 100f:0.00} cm ずれる（手首のずれ {wristOffset * 100f:0.0} cm）");
-        Assert.IsTrue(hand < 0.1f * game.Player.ArmReach, $"体の手がコントローラへ来ない: {hand * 100f:0.0} cm");
+        Assert.IsTrue(hand < (0.1f * game.Player.ArmReach) + wristOffset, $"体の手（手首の点）がコントローラへ来ない: {hand * 100f:0.0} cm");
     }
 }
