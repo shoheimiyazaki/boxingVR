@@ -35,10 +35,10 @@ internal static class HallCommand
     {
         if (argv.Length == 0)
         {
-            throw new ArgumentException("hall の後に init・add・fill・challenge・table のどれかを。");
+            throw new ArgumentException("hall の後に init・add・fill・challenge・table・train のどれかを。");
         }
 
-        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha");
+        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed");
         var dir = o.Get("dir") ?? throw new ArgumentException("--dir に殿堂のフォルダを。");
         return argv[0] switch
         {
@@ -47,7 +47,8 @@ internal static class HallCommand
             "fill" => Fill(HallStore.Open(dir), o),
             "challenge" => Challenge(HallStore.Open(dir), o),
             "table" => Table(HallStore.Open(dir), o),
-            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table）。"),
+            "train" => HallTrain.Run(HallStore.Open(dir), o),
+            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table・train）。"),
         };
     }
 
@@ -120,7 +121,7 @@ internal static class HallCommand
         var top = o.Int("top", 3, min: 1);
         var seedCount = o.Int("seeds", 40, min: 2);
         var alpha = o.Float("alpha", 0.05f, min: 1e-6f);
-        var ratings = Ratings(store);
+        var ratings = RatingsOf(store);
         var members = store.LoadMembers();
         if (members.Count == 0)
         {
@@ -203,7 +204,7 @@ internal static class HallCommand
     internal static string TableText(HallStore store)
     {
         ArgumentNullException.ThrowIfNull(store);
-        var ratings = Ratings(store);
+        var ratings = RatingsOf(store);
         var bouts = store.CurrentBouts();
         var members = store.Hall.Members.OrderByDescending(m => ratings[m.Id]).ThenBy(m => m.Id, StringComparer.Ordinal).ToList();
         var ids = members.Select(m => m.Id).ToHashSet(StringComparer.Ordinal);
@@ -246,7 +247,7 @@ internal static class HallCommand
         return text.ToString();
     }
 
-    private static IReadOnlyDictionary<string, double> Ratings(HallStore store)
+    internal static IReadOnlyDictionary<string, double> RatingsOf(HallStore store)
         => HallRating.Fit([.. store.Hall.Members.Select(m => m.Id)],
             store.CurrentBouts().Select(b => new HallRating.Result(b.Red, b.Blue, ScoreOf(b, b.Red))));
 
