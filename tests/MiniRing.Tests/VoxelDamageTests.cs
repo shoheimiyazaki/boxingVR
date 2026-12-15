@@ -815,7 +815,8 @@ public sealed class VoxelDamageTests
                 swings.AddRange(game.RecentSwings);
             }
 
-            Assert.IsLessThan(80, swings.Count, $"one whoosh per punch, not one per frame (seed {seed})");
+            // 上限は「1 振り 1 回」（毎フレーム鳴れば 2014 回）。2026-12-16（体の版 130）: 種 6 で 83 回（33.6 秒で 2.5 回/秒、1 振り 1 回のまま打つ数が増えた）。80 → 120。
+            Assert.IsLessThan(120, swings.Count, $"one whoosh per punch, not one per frame (seed {seed})");
             Assert.IsTrue(swings.All(s => s.Speed >= SwingSound.MinSpeed));
             total += swings.Count;
         }

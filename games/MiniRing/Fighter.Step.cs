@@ -243,13 +243,13 @@ public sealed partial class Fighter
 
         _glideCoastTime += _stepDt;
 
-        return accel + (direction * ((CaughtAhead(direction, pelvis) ? -brake : 0f) - along));
+        return CatchAccel(direction, pelvis, velocity) is { } catchAccel ? accel + (direction * (-MathF.Min(catchAccel, brake) - along)) : accel - (direction * along);
     }
 
     /// <summary>蹴り出した後の惰性 [m/s]（水平）: 蹴った向きの速さのうち、まだ前に着いた足で受け止めていない分（足の運びが、着地までに進む分だけ先へ足を置く）。</summary>
     private Vector2 GlideCoast(Vector3 velocity)
     {
-        if (_glide is not { } direction || CaughtAhead(direction, _world.GetState(Parts.Pelvis).Position))
+        if (_glide is not { } direction || CatchAccel(direction, _world.GetState(Parts.Pelvis).Position, velocity) is not null)
         {
             return Vector2.Zero;
         }
@@ -259,28 +259,48 @@ public sealed partial class Fighter
     }
 
     /// <summary>蹴り出した勢いを、体より前に着いた足が受け止めている（蹴り終えて、止まりつつある）。</summary>
-    private bool GlideCaught => !_pushing && _glide is { } direction && CaughtAhead(direction, _world.GetState(Parts.Pelvis).Position);
+    private bool GlideCaught => GlideCatchAccel is not null;
+
+    /// <summary>蹴り出した勢いを前に着いた足が受け止めているときの、蹴った向きの減速の大きさ [m/s²]（<see cref="CatchAccel"/>。受け止めていなければ null）。</summary>
+    private float? GlideCatchAccel => !_pushing && _glide is { } direction ? CatchAccel(direction, _world.GetState(Parts.Pelvis).Position, _world.GetState(Parts.Pelvis).LinearVelocity) : null;
 
     /// <summary>
-    /// 蹴った向き <paramref name="direction"/> で、骨盤 <paramref name="pelvis"/> より前に床へ着いた、勢いを受け止める足があるか。受け止めるのは、蹴り出してから
-    /// 一度床を離れて着いた足（踏み出して受ける足）。構えのまま着いていた前の足は、体がその上を越えていく間は体に押されて抜けていく足で、足の運びが
-    /// 1 歩を踏む時間（<see cref="FootworkTuning.StepTimeMax"/>）を過ぎても床を離れなかったときだけ受け止める（踏み出せない間: 蹴り・倒れかけ）。
-    /// 構えで前に着いている足を受け止める足と数えると、ボクサーの踏み込みが蹴り終えた直後から摩擦の上限で止められた。
+    /// 蹴った向き <paramref name="direction"/> で、骨盤 <paramref name="pelvis"/> より前に床へ着いた足が勢いを受け止める減速 [m/s²]（受け止める足が無ければ null）。
+    /// 蹴り出してから一度床を離れて着いた足（踏み出して受ける足）は、床の摩擦の上限（<see cref="FootworkTuning.StepBrakeAccel"/>、μg）で止める。構えのまま着いていた前の足は、
+    /// 体がその上へ届くまでに止まれる勢い（止めるのに要る減速 v² / 2d が μg 以下: d は足までの距離）なら、その要る分（脚を支柱にして、足の上で止まる分）だけ受け止める。
+    /// 越えていく勢いなら体に押されて抜けていく足で、1 歩を踏む時間（<see cref="FootworkTuning.StepTimeMax"/>）を過ぎても床を離れなかったとき（踏み出せない間: 蹴り・倒れかけ）
+    /// だけ μg で受け止める。構えの前の足を勢いを問わず μg で受け止めると、ボクサーの踏み込みが蹴り終えた直後から止められ、拳に乗せる小さな蹴り
+    /// （`PunchGroundDrive`）の体の勢いも消えた（ダウンが 6 試合で 11 → 4）。逆に勢いを問わず待たせると、小さな蹴りでも体が 1 歩の時間だけ止まらずに流れ、
+    /// 連打で拳が遅れていった（StaminaRushTests）。
     /// </summary>
-    private bool CaughtAhead(Vector3 direction, Vector3 pelvis)
+    private float? CatchAccel(Vector3 direction, Vector3 pelvis, Vector3 velocity)
     {
+        var speed = MathF.Max(0f, Vector3.Dot(velocity, direction));
+        var friction = _tuning.Footwork.StepBrakeAccel;
+        float? best = null;
         for (var foot = 0; foot < 2; foot++)
         {
             var pose = _footwork.Pose(foot);
             _swungInGlide[foot] |= pose.Swinging;
-            var catching = _swungInGlide[foot] || _glideCoastTime > _tuning.Footwork.StepTimeMax;
-            if (!pose.Swinging && catching && (((pose.Ball.X - pelvis.X) * direction.X) + ((pose.Ball.Z - pelvis.Z) * direction.Z)) > 0f)
+            var ahead = ((pose.Ball.X - pelvis.X) * direction.X) + ((pose.Ball.Z - pelvis.Z) * direction.Z);
+            if (pose.Swinging || ahead <= 0f)
             {
-                return true;
+                continue;
+            }
+
+            if (_swungInGlide[foot] || _glideCoastTime > _tuning.Footwork.StepTimeMax)
+            {
+                return friction;
+            }
+
+            var needed = speed * speed / (2f * ahead);
+            if (needed <= friction)
+            {
+                best = MathF.Max(best ?? 0f, needed);
             }
         }
 
-        return false;
+        return best;
     }
 
     /// <summary>脚のバネが空いている分だけ腰が伸び上がる高さ（立つ高さの割合、正。貯めきった構えでは 0）。</summary>

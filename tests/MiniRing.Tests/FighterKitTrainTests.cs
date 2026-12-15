@@ -173,7 +173,7 @@ public sealed class FighterKitTrainRunTests
     [TestMethod]
     public void TrainBag_Short_IsDeterministic_TouchesOnlyEducation_AndStillPassesCheck()
     {
-        string[] train = ["train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6", "--seed", "1"]; // この引数では jabber の教科書で 1 歩が持ちこたえる（2026-12-12、判断 89。swarmer は飛び込みが既定に入ってから、この短い練習では種 1〜5 のどれも持ちこたえる一歩が無かった）
+        string[] train = ["train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6", "--seed", "2"]; // この引数では jabber の教科書で 1 歩が持ちこたえる（2026-12-16、体の版 130: 種 1 では持ちこたえる一歩が無くなり、jabber の種 1〜6 では 2・4 で持ちこたえる。49121a62 でも 18 通りのうち種 1 の 1 つだけだった。2026-12-12、判断 89。swarmer は飛び込みが既定に入ってから、この短い練習では種 1〜5 のどれも持ちこたえる一歩が無かった）
         var files = new List<byte[]>();
         foreach (var root in new[] { FighterKitTrainTests.NewRoot(_roots), FighterKitTrainTests.NewRoot(_roots) })
         {

@@ -59,7 +59,7 @@ public sealed partial class Fighter
             var direction = new Vector2(glide.X, glide.Z);
             var excess = MathF.Max(0f, Vector2.Dot(new Vector2(velocity.X, velocity.Z) - planned, direction));
             planned += direction * excess;
-            plannedAccel = excess > 0f && GlideCaught ? -direction * _tuning.Footwork.StepBrakeAccel : Vector2.Zero; // 止めるのは前に着いた足が受け止める間だけ（GlideBrake と同じ）
+            plannedAccel = excess > 0f && GlideCatchAccel is { } catchAccel ? -direction * catchAccel : Vector2.Zero; // 止めるのは前に着いた足が受け止める間だけ（GlideBrake と同じ）
         }
 
         var accel = Vector2.Zero;
