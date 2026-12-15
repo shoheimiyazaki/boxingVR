@@ -1099,9 +1099,7 @@ public sealed class SwordsmanBot : IFighterControl
             var step = _defense.Mode is DefenseMode.Step or DefenseMode.ParryAndStep;
             var fresh = !Defending;
             // 受け流しの構えは、1 つの打ちに 1 度だけ決めて続ける（毎歩決め直すと刀の向きが揺れ、回る途中で自分を斬る）。
-            // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。比べるのは 1 歩前の線（握りの位置も向きも）: 1 つの振りは弧を描いて
-            // 向きを連続に変えるので、打ち始めの向きと比べると弧の途中で「別の打ち」と読み、受けの構えを決め直し続けて刃が通り道に落ち着かない（2026-12-15、handlelab の受けの行方）。
-            // 別の打ちは線の不連続（1 歩で握りが半腕跳ぶ・向きが 60° 変わる）として現れる。
+            // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。
             var direction = threat.Velocity.LengthSquared() > 1e-10f ? Vector3.Normalize(threat.Velocity) : _threatDirection;
             var newBlow = fresh || Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach || Vector3.Dot(direction, _threatDirection) < 0.5f;
             var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face) : (Move: Vector3.Zero, Head: Vector3.Zero);
@@ -1168,7 +1166,6 @@ public sealed class SwordsmanBot : IFighterControl
             }
 
             _threatHilt = threat.Line.Hilt;
-            _threatDirection = direction;
             (_evade, _head) = footwork;
             if (_defense.Adaptive && parry && step)
             {
