@@ -2,6 +2,7 @@ using MiniRing.Training;
 using MiniRing.Characters;
 namespace MiniRing.Tests;
 [TestClass]
+[TestCategory("slow")]
 public sealed class AttackLabMigrationTests
 {
     [TestMethod]

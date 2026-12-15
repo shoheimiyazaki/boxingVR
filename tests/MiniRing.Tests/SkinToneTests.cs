@@ -9,6 +9,7 @@ namespace MiniRing.Tests;
 /// 顔と体の肌の色が同じ出どころ（名簿の顔の肌 = <see cref="FaceSpec.Skin"/>）から来ること（見た目だけ。物理・チェックサムには関わらない）。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class SkinToneTests
 {
     private static BoxingGame Game(FighterCharacter c, HandWear wear)

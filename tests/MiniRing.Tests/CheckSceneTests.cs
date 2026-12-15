@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 namespace MiniRing.Tests;
 
 [TestClass]
+[TestCategory("slow")]
 public sealed class CheckSceneTests
 {
     [TestMethod]
