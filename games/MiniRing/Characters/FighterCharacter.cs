@@ -89,6 +89,16 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     public FighterController Controller => DeclaredController
         ?? FighterPackage.AutomaticController(Weapon, Build, EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, null).Grapple);
 
+    public IReadOnlyDictionary<Technique, PunchMove>? PunchOverrides { get; init; }
+
+    private BotStyle WithMoves(BotStyle style)
+    {
+        if (PunchOverrides is null || PunchOverrides.Count == 0) { return style; }
+        var book = style.Punches;
+        foreach (var (technique, move) in PunchOverrides) { book = book.With(technique, move); }
+        return style with { Punches = book.Validated() };
+    }
+
     public BotStyle Style => Resolve((string?)null);
 
     /// <summary>
@@ -99,13 +109,13 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// 名簿にいない相手・表の無い相手なら空のまま。</para>
     /// </summary>
     public BotStyle Resolve(string? opponentId = null)
-        => WithController(WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponentId), opponentId is null ? null : CharacterRoster.Find(opponentId)));
+        => WithController(WithFoe(WithMoves(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponentId)), opponentId is null ? null : CharacterRoster.Find(opponentId)));
 
     /// <summary>この相手（名簿にいない、プレイヤーが作ったキャラでもよい）と戦うときのスタイル（<see cref="Resolve(string)"/> と同じ重ね方。相手の表はこのキャラから）。</summary>
     public BotStyle Resolve(FighterCharacter opponent)
     {
         ArgumentNullException.ThrowIfNull(opponent);
-        return WithController(WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponent.Id), opponent));
+        return WithController(WithFoe(WithMoves(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponent.Id)), opponent));
     }
 
     /// <summary>

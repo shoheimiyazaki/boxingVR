@@ -93,6 +93,15 @@ public sealed partial class Fighter
     /// <summary>部位 <paramref name="region"/> へ前の歩で届いた酸素の速さ [W]。</summary>
     public float DeliveryOf(MuscleRegion region) => _regionDelivery[(int)region];
 
+    /// <summary>部位の酸素の容量 [J] と、現在の血管の流量上限 [W]。</summary>
+    public float OxygenCapacityOf(MuscleRegion region) => MeasureOxygenCapacity((int)region);
+
+    /// <summary>部位の血管の現在の流量上限 [W]。</summary>
+    public float VesselCapacityOf(MuscleRegion region) => VesselFlow((int)region);
+
+    /// <summary>血の酸素の容量 [J]。</summary>
+    public float BloodOxygenCapacity => BloodCapacity;
+
     /// <summary>部位 <paramref name="region"/> へ届く速さを前の歩で決めた所（蓄えが満ちていて欲しがっていなければ <see cref="OxygenLimit.None"/>）。</summary>
     public OxygenLimit LimitOf(MuscleRegion region) => _regionLimit[(int)region];
 

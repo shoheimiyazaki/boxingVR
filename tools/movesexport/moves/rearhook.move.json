@@ -1,0 +1,21 @@
+{
+  "id": "rearhook",
+  "kind": "punch",
+  "punch": {
+    "lead": false,
+    "lateral": 0.9,
+    "low": -0.3,
+    "overshoot": 0.134,
+    "duration": 0.7721,
+    "toBody": false,
+    "headShiftX": 0.12,
+    "headShiftY": -0.03,
+    "headShiftZ": 0.06,
+    "stepIn": 0.1,
+    "extend": 1,
+    "sweep": 0.3
+  },
+  "cuts": null,
+  "gaps": null,
+  "tunable": null
+}

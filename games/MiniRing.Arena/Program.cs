@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using MiniRing.Arena;
 using MiniRing.Bots;
+using MiniRing.Training;
 
 // ボット同士の対戦場。使い方（コマンドと引数）は Usage.txt にある: `miniring-arena help [コマンド]`。
 // コマンドを足したら、下の switch と Usage.txt の両方に足す（ArenaUsageTests が確かめる）。

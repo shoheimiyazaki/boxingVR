@@ -264,6 +264,12 @@ public sealed partial class Fighter
     /// <summary>体の剛体すべて（Aigis の 13 部位 + つま先 2 つ）。</summary>
     public IReadOnlyList<int> AllParts => _all;
 
+    /// <summary>診断用の、生成時に解決された体の設定。</summary>
+    public FighterTuning Tuning => _tuning;
+
+    /// <summary>体の剛体の現在の質量 [kg]。</summary>
+    public float PartMass(int part) => _world.GetMass(part);
+
     /// <summary>
     /// 体の +X 側（人の左。Aigis の Right）の腕・脚・足・つま先か。左右の腕・脚は 1 つの格子（−X 側の向き）を共有し、この側は X で鏡に写して使う
     /// （<see cref="Voxels.BoxerBody"/>）。
