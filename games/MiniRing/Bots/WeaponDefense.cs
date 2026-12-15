@@ -800,6 +800,27 @@ public static class WeaponDefense
     }
 
 
+    /// <summary>
+    /// 足と頭の動き（<paramref name="move"/>・<paramref name="head"/>、<see cref="BestStep"/> の答え）のあとも、来る線が着く時（<see cref="WeaponThreat.Time"/>）に
+    /// 体の線（頭から腰）がその武器の届く範囲（相手の肩から腕の長さ + 武器の長さ + <see cref="SwordDefense.Margin"/> の球）に残る深さ [腕の長さ]。
+    /// 0 なら足と頭だけで届く範囲の外へ出られる（刃を差し入れる要が無い）。体の動かし方は <see cref="BestStep"/> と同じ見積もり。
+    /// </summary>
+    public static float Exposure(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, Vector3 move, Vector3 head, float walkSpeed)
+    {
+        ArgumentNullException.ThrowIfNull(defense);
+        var reach = sense.ArmReach;
+        var (top, bottom) = BodyLine(sense);
+        var tau = MathF.Max(0f, threat.Time);
+        var shift = move * (walkSpeed * MathF.Max(0f, tau - defense.StepDelay));
+        var lean = sense.Self.Rotate(head * reach) * MathF.Min(1f, tau / defense.HeadTime);
+        var a = top + shift + lean;
+        var b = bottom + shift;
+        var line = threat.Line;
+        var shoulder = line.Shoulder + (line.BodyVelocity * (defense.Follow * tau));
+        var shoulderGap = Vector3.Distance(shoulder, ClosestOnSegment(shoulder, a, b));
+        return MathF.Max(0f, line.LimitAt(1f) + (defense.Margin * reach) - shoulderGap) / reach;
+    }
+
     /// <summary><paramref name="a"/> の、<paramref name="unit"/> に直角な成分。</summary>
     private static Vector3 Perp(Vector3 a, Vector3 unit) => a - (unit * Vector3.Dot(a, unit));
 

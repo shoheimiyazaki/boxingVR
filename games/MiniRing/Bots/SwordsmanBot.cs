@@ -44,13 +44,15 @@ namespace MiniRing.Bots;
 /// <param name="CounterOverlap">受けの接触が相手の刃を流している間（滑り速さ s [腕の長さ/s]）、返しの隙の判定（<see cref="WeaponDefense.CounterOpening(in FighterSense, SwordDefense, float)"/>）の必要な離れを (1 − Overlap × s/(s + LoadSpeed)) 倍にして、受けを解く前に返しへ移る度合い。0 なら今まで通り（解いてから返す）。滑って流れている間は相手の刃が体へ戻らない、という物理量から。</param>
 /// <param name="CounterSpring">返しの打ちで、受けで開いた体（脚の沈み・胴のひねり）のバネの戻りを刀の手へ移す割合（<see cref="HandCommand.Spring"/>。体が持っているエネルギーまでで、移した分だけ体は止まる）。0 は移さない。</param>
 /// <param name="Cover">空いた手（左手）の物（盾・グローブ）を、来る線が体へ届く所へ差し入れて覆うか（<see cref="WeaponDefense.Cover"/>）。覆える広さは、その物の見える大きさ（<see cref="SwordsmanBot.OffhandRadius"/>）から。</param>
+/// <param name="BlockWhenExposed">受け（ParryAndStep）は、足と頭で外したあとも来る線が着く時に体が武器の届く範囲に残るとき（<see cref="WeaponDefense.Exposure"/> &gt; 0）だけ刃を差し入れる。
+/// 届く範囲の外へ出られるなら刃を出さず足と頭だけ（刃と腕を来る線へ出すと、外せた打ちを自分から迎えて間合いが詰まる）。false なら、間に合う受けがあれば常に受ける。</param>
 /// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
-    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null)
+    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -1100,13 +1102,16 @@ public sealed class SwordsmanBot : IFighterControl
             // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。
             var direction = threat.Velocity.LengthSquared() > 1e-10f ? Vector3.Normalize(threat.Velocity) : _threatDirection;
             var newBlow = fresh || Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach || Vector3.Dot(direction, _threatDirection) < 0.5f;
+            var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face) : (Move: Vector3.Zero, Head: Vector3.Zero);
             if (newBlow)
             {
                 _parryThreat = threat;
                 _blowTime = _time;
                 // 折れて短くなった刀は、残った長さで受ける。
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
-                _block = parry ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
+                // 足と頭だけで届く範囲の外へ出られるなら、刃を出さない（BlockWhenExposed）。
+                var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;
+                _block = parry && exposed ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
                 if (_block is { } parried && _guardNow.LeftFacing != default)
                 {
                     _block = parried with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing }; // 左手は盾の位置（剣の握りの後ろではない）
@@ -1161,7 +1166,7 @@ public sealed class SwordsmanBot : IFighterControl
             }
 
             _threatHilt = threat.Line.Hilt;
-            (_evade, _head) = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face) : (Vector3.Zero, Vector3.Zero);
+            (_evade, _head) = footwork;
             if (_defense.Adaptive && parry && step)
             {
                 // 残り時間が短い・届く範囲へ深く入る・負荷が大きいほど、足と頭へ寄せる。

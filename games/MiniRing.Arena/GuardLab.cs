@@ -134,6 +134,8 @@ internal static class GuardLab
     /// <summary>
     /// 5 周目（武器で受ける守りを、足と頭で外す教科書に並ぶまで。<c>--compare cycle5</c>、2026-12-15）。土台は刀の教科書の守り（ThreatSpeed 1.5・構え）。
     /// 受けは間に合う受け（Reach）と足と頭（ParryAndStep）を 1 つの式で: 受けが間に合えば受け、遮れなければ足と頭だけ。受けの形の式の値（ParryShape）の掃引。
+    /// 1 回目（docs/arena/parry_block_2026-12-15.md）: MinCross・FaceCost・摩擦の円錐はどれも教科書の Step に届かず（失ったものが約 2 倍）、
+    /// 刃を出すと外せた打ちを迎えて間合いが詰まるのが主因と見て、足と頭で届く範囲の外へ出られないときだけ刃を出す（BlockWhenExposed）を足した。
     /// </summary>
     public static IReadOnlyList<Variant> Cycle5 { get; } = BuildCycle5();
 
@@ -142,22 +144,21 @@ internal static class GuardLab
         var textbook = WeaponCatalog.Textbook(WeaponKind.Katana);
         var step = textbook.Defense;
         var block = step with { Mode = DefenseMode.ParryAndStep, Deflect = 0.52f, Lead = 0.2f, Drive = 0.3f, Bind = 0.3f, Reach = true, Economy = 0.5f };
+        var exposed = block with { BlockWhenExposed = true };
         var stance = textbook.Stance;
         Variant V(string name, SwordDefense d) => new(name, d, CounterAttack: true, Stance: stance);
         return
         [
             V("教科書 Step", step),
             V("受け（Reach+H2）", block),
-            V("受け + 弧の読み", block with { Arc = true }),
-            V("受け 弧 MinCross 0.9", block with { Arc = true, Shape = ParryShape.Default with { MinCross = 0.9f } }),
-            V("受け 弧 MinCross 1.2", block with { Arc = true, Shape = ParryShape.Default with { MinCross = 1.2f } }),
-            V("受け 弧 FaceCost 2", block with { Arc = true, Shape = ParryShape.Default with { FaceCost = 2f } }),
-            V("受け 弧 摩擦 0.5", block with { Arc = true, Shape = ParryShape.Default with { Friction = 0.5f } }),
-            V("受け 弧 摩擦 0.3", block with { Arc = true, Shape = ParryShape.Default with { Friction = 0.3f } }),
-            V("受け 弧 摩擦 0.5 FaceCost 2", block with { Arc = true, Shape = ParryShape.Default with { Friction = 0.5f, FaceCost = 2f } }),
-            V("受け 弧 MinCross 1.2 FaceCost 2", block with { Arc = true, Shape = ParryShape.Default with { MinCross = 1.2f, FaceCost = 2f } }),
-            V("受け 弧 受けの間 0.25 腕", block with { Arc = true, InterceptGap = 0.25f }),
             V("受け 弧 手 7.15 腕/s", block with { Arc = true, HandSpeed = 7.15f }),
+            V("届く時だけ受け", exposed),
+            V("届く時だけ受け 弧", exposed with { Arc = true }),
+            V("届く時だけ受け 手 7.15", exposed with { HandSpeed = 7.15f }),
+            V("届く時だけ受け 弧 手 7.15", exposed with { Arc = true, HandSpeed = 7.15f }),
+            V("届く時だけ受け Margin 0.2", exposed with { Margin = 0.2f }),
+            V("届く時だけ受け 摩擦 0.5", exposed with { Shape = ParryShape.Default with { Friction = 0.5f } }),
+            V("届く時だけ受け MinCross 0.9", exposed with { Shape = ParryShape.Default with { MinCross = 0.9f } }),
         ];
     }
 
