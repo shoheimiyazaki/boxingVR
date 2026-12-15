@@ -31,7 +31,7 @@ public sealed class ReachableDefenseTests
     {
         var sense = Sense();
         var threat = OverheadCut(time);
-        var ideal = WeaponDefense.Parry(sense, threat, defense, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ);
+        var ideal = WeaponDefense.Parry(sense, threat, defense, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ, Rest.Right);
         return WeaponDefense.ReachableParry(sense, threat, defense, ideal, from, Vector3.UnitZ, Rest, 1.7f, SwordForms.KatanaSpacing);
     }
 
@@ -52,7 +52,7 @@ public sealed class ReachableDefenseTests
     {
         var from = new Vector3(0.3f, -0.3f, 0.4f);
         var sense = Sense();
-        var ideal = WeaponDefense.Parry(sense, OverheadCut(0.5035f), Open, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ);
+        var ideal = WeaponDefense.Parry(sense, OverheadCut(0.5035f), Open, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ, Rest.Right);
         var shortTime = Reachable(0.1007f, Open, from)!.Value;
         var longTime = Reachable(0.5035f, Open, from)!.Value;
         Assert.IsTrue(Vector3.Distance(longTime.Right, ideal.Right) <= Vector3.Distance(shortTime.Right, ideal.Right) + 1e-3f, "時間が長いほど理想の受けの所に近い");

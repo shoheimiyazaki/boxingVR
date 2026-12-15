@@ -14,6 +14,9 @@ public sealed class WeaponDefenseTests
 {
     private const float Reach = 0.4789f;
 
+    /// <summary>刀の構えの右手（受けの形は、ここからの動きが小さいものを選ぶ）。</summary>
+    private static readonly Vector3 KatanaGuard = FormSwordsman.Guard(WeaponKind.Katana).Right;
+
     /// <summary>自分は原点で +Z を向いて立つ。相手は 99 cm 前、肩は 85 cm 前。</summary>
     private static FighterSense Sense(BladeSense blade, GloveSense right = default, GloveSense left = default, float shoulderZ = 0.8451f) =>
         new(new BodyFrame(Vector3.Zero, 0f), Reach, new Vector3(0f, 0.2817f, 0.9859f), new Vector3(0f, 0f, 0.9859f), OpponentAlive: true,
@@ -72,7 +75,7 @@ public sealed class WeaponDefenseTests
         var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
         var guardBlade = Vector3.Normalize(new Vector3(0f, 0.6f, 0.8f));
         var bladeLength = 3f;
-        var frame = WeaponDefense.Parry(sense, threat, defense, bladeLength, SwordForms.KatanaSpacing, guardBlade);
+        var frame = WeaponDefense.Parry(sense, threat, defense, bladeLength, SwordForms.KatanaSpacing, guardBlade, KatanaGuard);
         var incoming = Vector3.Normalize(tip - hilt);
         Assert.IsLessThan(0.5f, MathF.Abs(Vector3.Dot(frame.Blade, incoming)), "the blade lies across the incoming line");
         Assert.IsGreaterThanOrEqualTo(0f, Vector3.Dot(frame.Blade, guardBlade), "it turns the shorter way from the guard");
@@ -100,10 +103,13 @@ public sealed class WeaponDefenseTests
         var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), straight)!.Value;
         foreach (var deflect in new[] { 0f, 0.9f })
         {
-            var frame = WeaponDefense.Parry(sense, threat, straight with { Deflect = deflect }, 3f, SwordForms.KatanaSpacing, Vector3.UnitZ);
-            // 刀の面が押す向き（Edge）: 突きは来る線と平行には押せないので、どちらでも横へ、体の外（-X）へ払う。
-            Assert.IsLessThan(-0.5f, frame.Edge.X, $"deflect {deflect}");
-            Assert.IsLessThan(0.3f, MathF.Abs(Vector3.Dot(frame.Blade, Vector3.Normalize(tip - hilt))), "the blade crosses the thrust");
+            var frame = WeaponDefense.Parry(sense, threat, straight with { Deflect = deflect }, 3f, SwordForms.KatanaSpacing, Vector3.UnitZ, KatanaGuard);
+            // 押す向きは体の外（-X）の側で、突きの線に直角。真横（-X）そのものではない: 迎える所は体の 1.7 腕の長さ前で、そこへ届く刀は前へ向くしかなく
+            // （来る刃と直角に横たえると、拳が肩から届かない）、押し合いの向きは外へ押し下げる向きになる（2026-12-15 の受けの形の式）。
+            Assert.IsLessThan(0f, frame.Edge.X, $"deflect {deflect}: pushes toward the outside");
+            Assert.AreEqual(0f, Vector3.Dot(frame.Edge, Vector3.Normalize(tip - hilt)), 0.02f, "the push is across the thrust line");
+            var cross = MathF.Acos(MathF.Abs(Vector3.Dot(frame.Blade, Vector3.Normalize(tip - hilt))));
+            Assert.IsGreaterThanOrEqualTo(straight.ParryFit.MinCross - 1e-4f, cross, "the blade crosses the thrust (not near parallel, where it would slide along)");
         }
     }
 

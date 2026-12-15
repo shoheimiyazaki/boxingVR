@@ -307,7 +307,7 @@ public sealed class BojutsuTests
             return best;
         }
 
-        var whole = WeaponDefense.Parry(sense, threat, defense, length, StaffForms.Spacing, guard, rear);
+        var whole = WeaponDefense.Parry(sense, threat, defense, length, StaffForms.Spacing, guard, FormSwordsman.Guard(WeaponKind.Staff).Right, rear);
         Assert.IsGreaterThanOrEqualTo(defense.Clearance - 0.03f, Closest(whole, rear), "the whole staff, rear end included, stays clear of the head-to-waist line");
     }
 

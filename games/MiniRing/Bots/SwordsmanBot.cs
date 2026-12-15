@@ -43,15 +43,19 @@ namespace MiniRing.Bots;
 /// <param name="CounterOverlap">受けの接触が相手の刃を流している間（滑り速さ s [腕の長さ/s]）、返しの隙の判定（<see cref="WeaponDefense.CounterOpening(in FighterSense, SwordDefense, float)"/>）の必要な離れを (1 − Overlap × s/(s + LoadSpeed)) 倍にして、受けを解く前に返しへ移る度合い。0 なら今まで通り（解いてから返す）。滑って流れている間は相手の刃が体へ戻らない、という物理量から。</param>
 /// <param name="CounterSpring">返しの打ちで、受けで開いた体（脚の沈み・胴のひねり）のバネの戻りを刀の手へ移す割合（<see cref="HandCommand.Spring"/>。体が持っているエネルギーまでで、移した分だけ体は止まる）。0 は移さない。</param>
 /// <param name="Cover">空いた手（左手）の物（盾・グローブ）を、来る線が体へ届く所へ差し入れて覆うか（<see cref="WeaponDefense.Cover"/>）。覆える広さは、その物の見える大きさ（<see cref="SwordsmanBot.OffhandRadius"/>）から。</param>
+/// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
-    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f)
+    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
+
+    /// <summary>受けの形を選ぶ式の値（<see cref="Shape"/>、無ければ既定）。</summary>
+    public ParryShape ParryFit => Shape ?? ParryShape.Default;
 
     /// <summary>範囲の検査をして自分を返す（外なら <see cref="ArgumentOutOfRangeException"/>）。範囲は、試して採った値（<see cref="Adopted"/>・<see cref="Parrying"/>・guardspar の探索）を含む余裕。</summary>
     public SwordDefense Validated()
@@ -87,6 +91,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Economy, 0f, 5f, "Defense.Economy");
         WeaponStyle.InRange(CounterOverlap, 0f, 1f, "Defense.CounterOverlap");
         WeaponStyle.InRange(CounterSpring, 0f, 1f, "Defense.CounterSpring");
+        Shape?.Validate();
         return this;
     }
 
@@ -1196,7 +1201,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// </summary>
     private MotionFrame? MakeParry(in FighterSense sense, in WeaponThreat threat, float blade, Vector3 currentBlade, WeaponDefense.ParryResponse? response)
     {
-        var ideal = WeaponDefense.Parry(sense, threat, _defense, blade, _spacing, currentBlade, RearLength ?? float.NaN, response);
+        var ideal = WeaponDefense.Parry(sense, threat, _defense, blade, _spacing, currentBlade, _guardNow.Right, RearLength ?? float.NaN, response);
         if (!_defense.Reach)
         {
             return ideal;

@@ -354,64 +354,145 @@ public static class WeaponDefense
     }
 
     /// <summary>
-    /// 受け流しの構え（体フレームのフレーム）: 読んだ所 <paramref name="threat"/> より <see cref="SwordDefense.Lead"/> だけ手前（来る向きの逆）で、
-    /// 自分の刀の <see cref="SwordDefense.Forte"/> の所（0 = 手元・1 = 先）が来る線と交わるように、刀を横たえる。
-    /// 刀の面が来る線を押す向き n は、来る向きの真逆から、体の外側（来る点が体の線からずれている側）へ <see cref="SwordDefense.Deflect"/> [rad]
-    /// 傾けた向き。刀の向きは来る線と n の両方に直角（2 本の線が交わる所の押し合いの向きが n になる）。来る線が n と平行（真っすぐの突き）なら、
-    /// 押す向きを横（体の外側）にする。
+    /// 受け流しの構え（体フレームのフレーム）。迎える点・押す向きは次の決まり: 来る線のうち、体へ来る点（Along）より握りの側
+    /// （<see cref="SwordDefense.Bind"/> まで）が、その点が体へ着く時にいる所 q を、<see cref="SwordDefense.Lead"/> だけ手前（来る向きの逆）で迎え、
+    /// 押す向き n（来る向きの真逆から体の外側へ <see cref="SwordDefense.Deflect"/> [rad] 傾けた向きの、来る線に直角な成分。真っすぐの突きなら横）へ
+    /// <see cref="SwordDefense.Drive"/> だけ先を目標にする。
+    /// 受ける刃の向き・迎える点・刃の上の接触点は、候補（刃の向き × 迎える点 × 接触点。<see cref="ParryShape"/>）のうち、腕の届き（肩から
+    /// <see cref="ParryShape.Extension"/>）・手首（<see cref="ParryShape.MaxWrist"/>）・交わる角（<see cref="ParryShape.MinCross"/> 以上）の条件を満たし、
+    /// 構えの手 <paramref name="restHand"/> からの動き・今の向きからの裏返し・押し合いの向きの n からのずれ・直角からのずれの重みの和が最も小さい形を選ぶ
+    /// （満たす形が無ければ、条件からの外れが最も小さい形）。来る刃と直角に決め打つと、拳が肩から腕の長さより遠くなって体が届かない（ラボの測り）。
+    /// 刃が押す向きは、2 本の線の共通の法線（押し合いの力の向き）の n の側。
     /// </summary>
-    /// <param name="sense">自分の見え方。</param>
+    /// <param name="sense">自分の見え方。肩は <see cref="FighterSense.SelfBody"/>（無ければ肩の中心 = 体フレームの原点）。</param>
     /// <param name="threat">読んだ脅威。</param>
     /// <param name="defense">守り方。</param>
     /// <param name="bladeLength">刀の右手から先までの長さ [腕の長さ]。</param>
-    /// <param name="spacing">両手の間隔 [腕の長さ]。</param>
+    /// <param name="spacing">両手の間隔 [腕の長さ]（左手は右手から刃の向きの逆へこれだけ。左手も左の肩から届く所に置く）。</param>
     /// <param name="current">今の刀の向き（体フレーム。構えの刀の向き）。</param>
+    /// <param name="restHand">構えの右手（体フレーム、腕の長さ = 1）。動きの小ささを測る基準。</param>
     /// <param name="rearLength">右手から後ろの端（棒の −X の端）までの長さ [腕の長さ]。無ければ（NaN）左手まで（刀・ロングソード）。棒は左手の後ろにも 1.4 腕の長さ伸びるので、
     /// 体から離す線（Clearance）は後ろの端まで見る。</param>
     /// <param name="response">迎える線を保ったまま毎歩追う負荷の量。null なら、その脅威から計算する。</param>
-    public static MotionFrame Parry(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, float bladeLength, float spacing, Vector3 current, float rearLength = float.NaN, ParryResponse? response = null)
+    public static MotionFrame Parry(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, float bladeLength, float spacing, Vector3 current, Vector3 restHand,
+        float rearLength = float.NaN, ParryResponse? response = null)
     {
         ArgumentNullException.ThrowIfNull(defense);
+        var solved = SolveParry(sense, threat, defense, bladeLength, spacing, current, restHand, response);
+        var right = KeepClear(sense, solved.Right, solved.Axis, bladeLength, spacing, rearLength, defense.Clearance);
+        // 刃の向き: Flat なら鎬（刀の平らな面）を来る線へ向けて受ける（刃と刃で受けると、同じ鉄同士の細い所に力が集まって両方が欠ける）。
+        var edge = defense.Flat ? Vector3.Normalize(Vector3.Cross(solved.Axis, solved.Press)) : solved.Press;
+        return SwordForms.Block(right, solved.Axis, edge, spacing);
+    }
+
+    /// <summary>受けの形の解（体フレーム、腕の長さ = 1）。</summary>
+    /// <param name="Right">右手の位置（体から離す前）。</param>
+    /// <param name="Axis">受ける刃の向き（右手から先、単位）。</param>
+    /// <param name="Press">受ける刃が来る線を押す向き（2 本の線の共通の法線、単位）。</param>
+    /// <param name="Violation">条件（腕の届き・手首）からの外れ [腕の長さ + rad]。0 なら条件の内。</param>
+    public readonly record struct ParrySolution(Vector3 Right, Vector3 Axis, Vector3 Press, float Violation);
+
+    /// <summary>受ける刃の向きの候補の刻み [度]（探索の細かさ。ラボと同じ 10°）。</summary>
+    private const int AxisStepDegrees = 10;
+
+    /// <summary>迎える点・接触点の候補の数。</summary>
+    private const int SpanSamples = 4;
+
+    /// <summary>
+    /// 受けの形を解く（<see cref="Parry"/> の本体。体から離す前）。種類の分岐は無く、候補の連続の比べ。同じ入力なら同じ答え（決まった順の探索）。
+    /// </summary>
+    public static ParrySolution SolveParry(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, float bladeLength, float spacing, Vector3 current, Vector3 restHand,
+        ParryResponse? response = null)
+    {
+        ArgumentNullException.ThrowIfNull(defense);
+        var fit = defense.ParryFit;
         var reach = sense.ArmReach;
         var action = response ?? Response(sense, threat, defense);
-        // 迎える所: 来る線のうち、体へ来る点（Along）より握りの側 Bind までの所が、その点が体へ着く時にいる所。振りは握りの側ほど遅い
-        // （回る物の速さは回る中心からの距離に比例）ので、握りの側で迎えるほど止める運動量が小さい。
-        var bind = MathF.Min(threat.Along, defense.Bind);
-        var q = sense.Self.WorldToLocal(threat.Line.Predict(bind, threat.Time, threat.Arc)) / reach;
         var body = sense.Self.WorldToLocal(threat.BodyPoint) / reach;
         var v = sense.Self.InverseRotate(threat.Velocity);
         v = v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : -Vector3.UnitZ;
-        // 体の外側: 来る点が体の線からずれている向き（来る向きに直角な成分）。真ん中へ来るなら、握りの側へ（武器は手の側へ戻すのがいちばん短い）。
-        var side = Perp(q - body, v);
-        if (side.LengthSquared() < 0.05f * 0.05f)
+        var hilt = (sense.Self.WorldToLocal(threat.Line.Hilt) / reach) - body;
+        // 肩（体フレーム、腕の長さ = 1）。見えないホストでは肩の中心（体フレームの原点）から測る。
+        var known = sense.SelfBody != default;
+        var shoulderRight = known ? sense.Self.WorldToLocal(sense.SelfBody.RightShoulder) / reach : Vector3.Zero;
+        var shoulderLeft = known ? sense.Self.WorldToLocal(sense.SelfBody.LeftShoulder) / reach : Vector3.Zero;
+        // 振りは握りの側ほど遅い（回る物の速さは回る中心からの距離に比例）ので、迎える点は Bind と体へ来る点の近い方より握りの側だけ。
+        var bindLimit = MathF.Min(threat.Along, defense.Bind);
+        var best = new ParrySolution(restHand, current, Vector3.UnitX, float.MaxValue);
+        var bestCost = float.MaxValue;
+        for (var b = 0; b < SpanSamples; b++)
         {
-            side = Perp((sense.Self.WorldToLocal(threat.Line.Hilt) / reach) - body, v);
+            var bind = bindLimit * (1f - (fit.BindSpan * b / (SpanSamples - 1)));
+            var q = sense.Self.WorldToLocal(threat.Line.Predict(bind, threat.Time, threat.Arc)) / reach;
+            // 体の外側: 来る点が体の線からずれている向き（来る向きに直角な成分）。真ん中へ来るなら、握りの側へ（武器は手の側へ戻すのがいちばん短い）。
+            var side = Perp(q - body, v);
+            if (side.LengthSquared() < 0.05f * 0.05f)
+            {
+                side = Perp(hilt, v);
+            }
+
+            side = side.LengthSquared() > 1e-8f ? Vector3.Normalize(side) : Vector3.UnitX;
+            var push = Vector3.Normalize((-v * MathF.Cos(action.Angle)) + (side * MathF.Sin(action.Angle)));
+            // 来る線の向き（拳は長さが無いので、来る向きと横の向きに直角な仮の向き）。
+            var w = threat.Line.Length > 1e-4f ? sense.Self.InverseRotate(threat.Line.Tip - threat.Line.Hilt) : Vector3.Cross(v, side);
+            w = w.LengthSquared() > 1e-10f ? Vector3.Normalize(w) : Vector3.UnitY;
+            // 押す向き: 線は線に沿っては押せないので、来る線に直角な成分。真っすぐの突き（押す向きが線と平行）なら横へ払う。
+            var press = Perp(push, w);
+            if (press.LengthSquared() < 0.2f * 0.2f)
+            {
+                press = Perp(side, w);
+            }
+
+            press = press.LengthSquared() > 1e-8f ? Vector3.Normalize(press) : side;
+            // 迎える所より押す向きへ Drive だけ先を目標にする: 腕のバネが当たる時にもまだ押していて、来る線を払う（置いただけの刀は押し負ける）。
+            // 負荷が大きいほど押し込みを弱め、来る向きへ手を逃がして刃の上を滑らせる。
+            var meet = q - (v * defense.Lead) + (press * action.Drive) + (v * action.Yield);
+            for (var az = -90; az <= 90; az += AxisStepDegrees)
+            {
+                for (var el = -90; el <= 90; el += AxisStepDegrees)
+                {
+                    var (sa, ca) = MathF.SinCos(az * MathF.PI / 180f);
+                    var (se, ce) = MathF.SinCos(el * MathF.PI / 180f);
+                    var grid = new Vector3(sa * ce, se, ca * ce);
+                    for (var sign = 1; sign >= -1; sign -= 2)
+                    {
+                        var axis = grid * sign;
+                        var cross = MathF.Acos(Math.Clamp(MathF.Abs(Vector3.Dot(axis, w)), 0f, 1f));
+                        if (cross < fit.MinCross)
+                        {
+                            continue;
+                        }
+
+                        // 押し合いの力の向き: 2 本の線の共通の法線を、押す向きの側へ。
+                        var normal = Vector3.Cross(axis, w);
+                        normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : press;
+                        normal = Vector3.Dot(normal, press) < 0f ? -normal : normal;
+                        var shapeCost = (Vector3.Dot(axis, current) < 0f ? fit.TurnCost : 0f)
+                            + (fit.FaceCost * (1f - Vector3.Dot(normal, press)))
+                            + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross));
+                        for (var c = 0; c < SpanSamples; c++)
+                        {
+                            var contact = Math.Clamp(defense.Forte + (fit.ContactSpan * ((c - 1f) / (SpanSamples - 1))), 0f, 1f);
+                            var right = meet - (axis * (contact * bladeLength));
+                            var arm = right - shoulderRight;
+                            var armLength = arm.Length();
+                            var wrist = armLength > 1e-6f ? MathF.Acos(Math.Clamp(Vector3.Dot(arm / armLength, axis), -1f, 1f)) : 0f;
+                            var leftReach = Vector3.Distance(right - (axis * spacing), shoulderLeft);
+                            var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist);
+                            var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand));
+                            // 条件の内の形が先（外れが小さい方）、同じ外れなら重みの和が小さい方。
+                            if (violation < best.Violation || (violation == best.Violation && cost < bestCost))
+                            {
+                                best = new ParrySolution(right, axis, normal, violation);
+                                bestCost = cost;
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        side = side.LengthSquared() > 1e-8f ? Vector3.Normalize(side) : Vector3.UnitX;
-        var push = Vector3.Normalize((-v * MathF.Cos(action.Angle)) + (side * MathF.Sin(action.Angle)));
-        // 来る線の向き（拳は長さが無いので、来る向きと横の向きに直角な仮の向き）。
-        var w = threat.Line.Length > 1e-4f ? sense.Self.InverseRotate(threat.Line.Tip - threat.Line.Hilt) : Vector3.Cross(v, side);
-        w = w.LengthSquared() > 1e-10f ? Vector3.Normalize(w) : Vector3.UnitY;
-        var normal = Perp(push, w);
-        if (normal.LengthSquared() < 0.2f * 0.2f)
-        {
-            normal = Perp(side, w); // 真っすぐの突き: 横へ払う
-        }
-
-        normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : side;
-        var axis = Vector3.Cross(w, normal);
-        axis = axis.LengthSquared() > 1e-8f ? Vector3.Normalize(axis) : Vector3.Normalize(Vector3.Cross(v, Vector3.UnitZ) + new Vector3(0f, 1e-3f, 0f));
-        // 刀の向きの 2 つのうち、今の刀の向き（構え）からの回りが少ない方（刀を大きく回すと、回る途中で自分の体を通る）。
-        axis = Vector3.Dot(axis, current) < 0f ? -axis : axis;
-        // 迎える所より押す向きへ Drive だけ先を目標にする: 腕のバネが当たる時にもまだ押していて、来る線を払う（置いただけの刀は押し負ける）。
-        // 負荷が大きいほど押し込みを弱め、来る向きへ手を逃がして刃の上を滑らせる。
-        var meet = q - (v * defense.Lead) + (normal * action.Drive) + (v * action.Yield);
-        var right = meet - (axis * (defense.Forte * bladeLength));
-        right = KeepClear(sense, right, axis, bladeLength, spacing, rearLength, defense.Clearance);
-        // 刃の向き: Flat なら鎬（刀の平らな面）を来る線へ向けて受ける（刃と刃で受けると、同じ鉄同士の細い所に力が集まって両方が欠ける）。
-        var edge = defense.Flat ? Vector3.Normalize(Vector3.Cross(axis, normal)) : normal;
-        return SwordForms.Block(right, axis, edge, spacing);
+        return best;
     }
 
     /// <summary>
