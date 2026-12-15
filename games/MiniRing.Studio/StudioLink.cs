@@ -73,7 +73,7 @@ public sealed class StudioLink : IDisposable
         if (request is null) { return new StudioReply(false, Error: "空の要求です / empty request"); }
         if (!TokenMatches(request.Token, token)) { return new StudioReply(false, Error: "合言葉が違います / bad token"); }
         try { return handler(request); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or InvalidDataException or UnauthorizedAccessException) { return new StudioReply(false, Error: e.Message); }
+        catch (Exception e) { return new StudioReply(false, Error: e.Message); }
     }
 
     internal static bool TokenMatches(string? given, string expected)

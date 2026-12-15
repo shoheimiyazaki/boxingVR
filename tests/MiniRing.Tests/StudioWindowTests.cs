@@ -9,6 +9,15 @@ namespace MiniRing.Tests;
 public sealed class StudioWindowTests
 {
     [TestMethod]
+    public void LinkReturnsTimeoutAsAnError()
+    {
+        var request = JsonSerializer.Serialize(new StudioRequest("secret", "move_drag"));
+        var reply = StudioLink.Dispatch(request, "secret", _ => throw new TimeoutException("????????"));
+        Assert.IsFalse(reply.Ok);
+        StringAssert.Contains(reply.Error!, "????????");
+    }
+
+    [TestMethod]
     public void ClosingStudioCompletesPendingDrag()
     {
         var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
