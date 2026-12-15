@@ -235,13 +235,15 @@ public readonly record struct FootPose(Vector3 Ball, float Yaw, float HeelRaise,
 /// <param name="RearLoadShare">測った後ろ足の荷重の割合。</param>
 /// <param name="UnloadedShare">足が「荷重が抜けた」と数える荷重の割合。踏み出す足がこれより重ければ（倒れていく間を除き）踏み出さずに待つ（<see cref="Footwork.WaitingFoot"/>）。0 なら門なし。</param>
 /// <param name="Coast">ステップで蹴り出した後の惰性 [m/s]: 蹴った向きの速さのうち、まだ前に着いた足で受け止めていない分。足が着くまでに体が進む分だけ先へ足を置く（既定 0: 今まで通り）。</param>
+/// <param name="Thrust">脚のバネを放っている向き（水平の単位ベクトル。放っていなければ 0）。その向きで後ろの足は、バネの力で床へ押し付けられて床を蹴っているので
+/// 持ち上がらない（構えを直す 1 歩は前の足から出る。蹴る足を先に振り出すと、蹴る足が無くなってバネを放てなかった: BodyVersion 130、docs/plans/SWORD_LUNGE_PLAN.md）。</param>
 /// <param name="Braking">ステップで蹴り出した勢いを、体より前に着いた足が受け止めている（止まりつつある）。その間は「倒れていく」と数えず、受け止めている足は踏み出さない
 /// （後ろの足を引き付ける。着いたばかりの前足をまた踏み出すと、受け止める足が無くなって走り続けた）。</param>
 /// <param name="LegHeld">どちらかの脚を膝の制御の指令（<see cref="LegCommand.IsKneeControl"/>）が動かしている。その間は新しい 1 歩を踏み出さない（残る足が軸足）。</param>
 public readonly record struct FootworkInput(float FacingYaw, Vector2 Body, Vector2 BodyVelocity, float Omega, Vector2 Intent, float Twist, float Weight, float LegLength,
     bool LeadOverreach = false, bool RearOverreach = false, Vector2? LeadBall = null, Vector2? RearBall = null, float Reach = 0f, float HipOffset = 0f, bool LeadFree = false, bool RearFree = false,
     Vector2? Com = null, Vector2? ComVelocity = null, bool LegHeld = false, Vector2 ComAcceleration = default, bool Travel = true,
-    float? LeadLoadShare = null, float? RearLoadShare = null, float UnloadedShare = 0f, Vector2 Coast = default, bool Braking = false);
+    float? LeadLoadShare = null, float? RearLoadShare = null, float UnloadedShare = 0f, Vector2 Coast = default, bool Braking = false, Vector2 Thrust = default);
 
 /// <summary>
 /// 足の置き場所を決めるモデル（倒立振子 + 構え）。ボクサーは左足が常に前（オーソドックス）。
@@ -491,7 +493,6 @@ public sealed class Footwork
     /// 着いた所が体の後ろになって受け止められなかった。BodyVersion 130）。
     /// </summary>
     private bool _caughtLanding;
-    internal static bool DebugCoast;
 
     private void ExtendCoastSwing(in FootworkInput input)
     {
@@ -505,7 +506,6 @@ public sealed class Footwork
         var ok = TryTarget(foot, home, input.FacingYaw, out var target, out _);
         _ball[foot] = saved;
         var direction = Vector2.Normalize(input.Coast);
-        if (DebugCoast) { Console.WriteLine($"EXT ok={ok} center={center} home={home[foot]} target={target} to={_to} body={input.Body} from={_from} reachC={_reachCenter} reach={_reach}"); }
         if (ok && Vector2.Dot(target - _to, direction) > 0f)
         {
             _to = target;
@@ -619,6 +619,17 @@ public sealed class Footwork
             foot0 = error[Lead] >= error[Rear] ? Lead : Rear;
         }
 
+        // 脚のバネで床を蹴っている足は持ち上がらない: 蹴る向きで後ろの足を選んだら、前の足から出る（前の足が動けなければ待つ）。
+        var pusher = input.Thrust == Vector2.Zero ? -1 : Vector2.Dot(_ball[Lead] - _ball[Rear], input.Thrust) >= 0f ? Rear : Lead;
+        if (foot0 == pusher)
+        {
+            foot0 = 1 - foot0;
+            if (!TryTarget(foot0, home, input.FacingYaw, out _, out _))
+            {
+                return;
+            }
+        }
+
         // 構えの制約（足を交差させない・開きすぎない）で先の足が動けなければ、もう一方の足から出る。
         if (!TryTarget(foot0, home, input.FacingYaw, out var target, out var targetYaw))
         {
@@ -676,6 +687,11 @@ public sealed class Footwork
                     targetYaw = otherYaw;
                 }
             }
+        }
+
+        if (foot0 == pusher)
+        {
+            return; // 入れ替えで蹴っている足に戻った: 待つ
         }
 
         // 荷重の門: 体重の乗った足は持ち上がらない（床との摩擦）。測った荷重が抜けるまで踏み出さずに待ち、体をもう一方の足の上へ寄せる。倒れていく間は待てない。

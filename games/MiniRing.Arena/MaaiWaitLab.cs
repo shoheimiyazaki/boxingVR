@@ -23,10 +23,26 @@ internal static class MaaiWaitLab
         public List<float> LaunchD { get; } = [];
         public List<float> LaunchGap { get; } = [];
         public int LastUsed { get; set; }
+        public List<float> LungeD { get; } = [];
+        public List<float> LungeShare { get; } = [];
+        public List<float> LungePeak { get; } = [];
+        public List<float> Edge { get; } = [];
+        public int LungeSteps { get; set; }
+        public float Peak { get; set; } = -1f;
+        public float Charge { get; set; }
+        public float MinCharge { get; set; }
+        public List<float> StrikeMiss { get; } = [];
+        public List<float> WalkMiss { get; } = [];
+        public bool WalkPending { get; set; }
+        public int StrikeSteps { get; set; } = -1;
+        public float StrikeRange { get; set; }
     }
+
+    private static bool Verbose;
 
     public static int Run(Options o)
     {
+        Verbose = o.Get("verbose") is "1";
         var chars = o.List("chars", ["jin", "konrad"]).Select(CharacterRoster.Get).ToList();
         var bouts = o.Int("bouts", 2, min: 1);
         var seconds = o.Float("seconds", 60f, min: 1f);
@@ -67,11 +83,23 @@ internal static class MaaiWaitLab
         sb2.AppendLine("距離は胸と胸の水平距離 [m]。剣先の出 = 自分の切っ先が自分の胸から相手の向きへ出ている長さ（待っている歩）。剣先が触れる距離 = 自分の剣先の出 + 相手の剣先の出（同じ歩）。");
         sb2.AppendLine("待っている = 剣士のボットが技を出していない・詰めていない・下がっていない歩。打ち出し = 技を始めた歩。差 = 打ち出しの距離 − その歩の剣先が触れる距離（負 = 剣先が交わった内側から打ち出した）。");
         sb2.AppendLine();
-        sb2.AppendLine("| 選手 | 待つ距離 中央 (P10〜P90) | 剣先の出 中央 | 剣先が触れる距離 中央 | 打ち出し 回 | 打ち出しの距離 中央 (P10〜P90) | 差 中央 |");
+        sb2.AppendLine("| 選手 | 待つ距離 中央 (P10〜P90) | 剣先の出 中央 | 剣先が触れる距離 中央 | ボットの際の読み 中央 | 打ち出し 回 | 打ち出しの距離 中央 (P10〜P90) | 差 中央 |");
+        sb2.AppendLine("|---|---|---|---|---|---|---|---|");
+        foreach (var s in sides.Values)
+        {
+            sb2.AppendLine(string.Create(c, $"| {s.Id} | {Q(s.WaitD, 0.5f):0.00} ({Q(s.WaitD, 0.1f):0.00}〜{Q(s.WaitD, 0.9f):0.00}) | {Q(s.TipOut, 0.5f):0.00} | {Q(s.TouchD, 0.5f):0.00} | {Q(s.Edge, 0.5f):0.00} | {s.LaunchD.Count} | {Q(s.LaunchD, 0.5f):0.00} ({Q(s.LaunchD, 0.1f):0.00}〜{Q(s.LaunchD, 0.9f):0.00}) | {Q(s.LaunchGap, 0.5f):+0.00;-0.00} |"));
+        }
+
+        sb2.AppendLine();
+        sb2.AppendLine("踏み込み（脚のバネを放って打ち出した技）: 割合 = 放った脚のバネの割合、最高速 = 打ち出しから 0.6 秒の重心の水平の速さの最大 [m/s]。");
+        sb2.AppendLine();
+        sb2.AppendLine("打ちの時の余り = 型の最初の打ちの時刻（録った時刻 ÷ 再生の速さ）の距離 − その技の間合い（正 = 届かない側、負 = 近すぎ）。");
+        sb2.AppendLine();
+        sb2.AppendLine("| 選手 | 踏み込み 回 / 打ち出し | 踏み込みの打ち出しの距離 中央 (P10〜P90) | 割合 中央 | 最高速 中央 (P10〜P90) | 打ちの時の余り 中央 (P10〜P90) | 歩いて出した技の打ちの時の余り 中央 (回) |");
         sb2.AppendLine("|---|---|---|---|---|---|---|");
         foreach (var s in sides.Values)
         {
-            sb2.AppendLine(string.Create(c, $"| {s.Id} | {Q(s.WaitD, 0.5f):0.00} ({Q(s.WaitD, 0.1f):0.00}〜{Q(s.WaitD, 0.9f):0.00}) | {Q(s.TipOut, 0.5f):0.00} | {Q(s.TouchD, 0.5f):0.00} | {s.LaunchD.Count} | {Q(s.LaunchD, 0.5f):0.00} ({Q(s.LaunchD, 0.1f):0.00}〜{Q(s.LaunchD, 0.9f):0.00}) | {Q(s.LaunchGap, 0.5f):+0.00;-0.00} |"));
+            sb2.AppendLine(string.Create(c, $"| {s.Id} | {s.LungeD.Count} / {s.LaunchD.Count} | {Q(s.LungeD, 0.5f):0.00} ({Q(s.LungeD, 0.1f):0.00}〜{Q(s.LungeD, 0.9f):0.00}) | {Q(s.LungeShare, 0.5f):0.00} | {Q(s.LungePeak, 0.5f):0.00} ({Q(s.LungePeak, 0.1f):0.00}〜{Q(s.LungePeak, 0.9f):0.00}) | {Q(s.StrikeMiss, 0.5f):+0.00;-0.00} ({Q(s.StrikeMiss, 0.1f):+0.00;-0.00}〜{Q(s.StrikeMiss, 0.9f):+0.00;-0.00}) | {Q(s.WalkMiss, 0.5f):+0.00;-0.00} ({s.WalkMiss.Count}) |"));
         }
 
         var text = sb2.ToString();
@@ -109,9 +137,58 @@ internal static class MaaiWaitLab
             return;
         }
 
+        if (side.LungeSteps > 0)
+        {
+            var v = self.CenterOfMassVelocity;
+            if (Verbose && side.LungeD.Count <= 3)
+            {
+                var fw = self.Footwork;
+                var pel = self.PelvisPosition;
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    {side.Id} k={36 - side.LungeSteps} charge={self.StepCharge:0.00} swing={fw.Swinging} lead={Vector2.Dot(new Vector2(fw.Pose(0).Ball.X - pel.X, fw.Pose(0).Ball.Z - pel.Z), new Vector2(face.X, face.Z)):0.00} rear={Vector2.Dot(new Vector2(fw.Pose(1).Ball.X - pel.X, fw.Pose(1).Ball.Z - pel.Z), new Vector2(face.X, face.Z)):0.00} v={Vector3.Dot(v, face):0.00} cur={bot.Current?.Name} t={bot.Used.Count}"));
+            }
+            side.MinCharge = MathF.Min(side.MinCharge, self.StepCharge);
+            side.Peak = MathF.Max(side.Peak, MathF.Sqrt((v.X * v.X) + (v.Z * v.Z)));
+            if (--side.LungeSteps == 0)
+            {
+                side.LungePeak.Add(side.Peak);
+                if (Verbose)
+                {
+                    Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  lunge {side.Id} d0={side.LungeD[^1]:0.00} share={side.LungeShare[^1]:0.00} charge0={side.Charge:0.00} min={side.MinCharge:0.00} abandoned={(bot.Current is null ? 1 : 0)} peak={side.Peak:0.00} d={d:0.00} {self.State}"));
+                }
+            }
+        }
+
+        if (side.StrikeSteps >= 0 && --side.StrikeSteps < 0)
+        {
+            (side.WalkPending ? side.WalkMiss : side.StrikeMiss).Add(d - side.StrikeRange);
+        }
+
         if (bot.Used.Count > side.LastUsed)
         {
             side.LastUsed = bot.Used.Count;
+            if (bot.UsedLunge[^1] <= 0f && bot.Current?.Motion.Strikes is { Count: > 0 } walkStrikes)
+            {
+                side.StrikeSteps = (int)MathF.Round(walkStrikes[0] / MiniRing.Motion.SwordStance.Rate / MaaiLab.StepDt);
+                side.StrikeRange = bot.UsedRange[^1];
+                side.WalkPending = true;
+            }
+
+            if (bot.UsedLunge[^1] > 0f)
+            {
+                side.WalkPending = false;
+                side.LungeD.Add(d);
+                side.LungeShare.Add(bot.UsedLunge[^1]);
+                side.LungeSteps = (int)(0.6f / MaaiLab.StepDt);
+                if (bot.Current?.Motion.Strikes is { Count: > 0 } strikes)
+                {
+                    side.StrikeSteps = (int)MathF.Round(strikes[0] / MiniRing.Motion.SwordStance.Rate / MaaiLab.StepDt);
+                    side.StrikeRange = bot.UsedRange[^1];
+                }
+                side.Peak = 0f;
+                side.Charge = self.StepCharge;
+                side.MinCharge = self.StepCharge;
+            }
+
             side.LaunchD.Add(d);
             if (float.IsFinite(myOut) && float.IsFinite(theirOut))
             {
@@ -123,6 +200,11 @@ internal static class MaaiWaitLab
         {
             side.WaitD.Add(d);
             side.TipOut.Add(myOut);
+            if (bot.Edge > 0f)
+            {
+                side.Edge.Add(bot.Edge);
+            }
+
             if (float.IsFinite(theirOut))
             {
                 side.TouchD.Add(myOut + theirOut);

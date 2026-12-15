@@ -17,6 +17,8 @@ public sealed class SwordLungeProbe
 
     [TestMethod]
     [DataRow(0.1343f, 0f, 0f, 1f, 0f, 0f, 0f)]
+    [DataRow(0.1343f, 0f, 0f, 1f, 0f, 0f, 7.5f)]
+    [DataRow(0.1343f, 0f, 0f, 1f, 0f, 0f, 8.45f)]
     [DataRow(0.1343f, 0f, 0f, 0.6f, 0f, 0f, 0f)]
     [DataRow(0.1343f, 0f, 0f, -1f, 0f, 0f, 0f)]
     [DataRow(0.1343f, 0f, 0f, -0.6f, 0f, 0f, 0f)]
@@ -84,7 +86,6 @@ public sealed class SwordLungeProbe
             }
         }
 
-        Footwork.DebugCoast = false;
         var com = Vector3.Dot(f.CenterOfMass - start, forward);
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"VARIANT spring={spring:0.0} spread={spread:0.0} brake={brake:0} share={share:0.00} pulse={pulse:0.00} pre={preWalk:0.00} crouch={crouch:0.00}: along0 {along0:0.00}, com {com:0.00} m (0.4 s after push {covered04:0.00}), peak {peak:0.00} m/s at {peakAt:0.00} s, lead lands {leadLand:0.00} s, steps {f.Footwork.Steps - steps0}, pelvis drop {(pelvis0 - minPelvis) * 100:0.0} cm, {f.State}"));
@@ -107,6 +108,19 @@ public sealed class SwordLungeProbe
         {
             fighter.ApplyControl(command, Dt);
             world.Step(Dt);
+        }
+    }
+
+    [TestMethod]
+    public void FormStrikeTimes()
+    {
+        foreach (var weapon in new[] { MiniRing.Weapons.WeaponKind.Katana, MiniRing.Weapons.WeaponKind.Longsword, MiniRing.Weapons.WeaponKind.IronSword })
+        {
+            foreach (var t in MiniRing.Bots.FormSwordsman.Techniques(weapon, 0.6f))
+            {
+                var s = t.Motion.Strikes is { Count: > 0 } k ? string.Join(",", k.Select(x => (x / MiniRing.Motion.SwordStance.Rate).ToString("0.00", CultureInfo.InvariantCulture))) : "-";
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"FORM {weapon} {t.Name} range={t.Range:0.00} dur={t.Motion.Duration / MiniRing.Motion.SwordStance.Rate:0.00} strikes={s}"));
+            }
         }
     }
 }

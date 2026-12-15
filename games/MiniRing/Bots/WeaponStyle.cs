@@ -33,6 +33,9 @@ public sealed record WeaponStyle
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら武器の基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 
+    /// <summary>間合いの際で待ち、脚のバネの踏み込みで技の間合いへ詰める（<see cref="SwordLunge"/>）。null なら歩いて詰める（今まで）。</summary>
+    public SwordLunge? Lunge { get; init; }
+
     /// <summary>狙いの付け方（通り道のずらし方）。</summary>
     public AimTuning Aim { get; init; } = new();
 
@@ -158,6 +161,7 @@ public sealed record WeaponStyle
         _ = HitAndAway?.Validated();
         _ = Aim.Validated();
         _ = Stance?.Validated();
+        _ = Lunge?.Validated();
         if (Clearance is { } clearance)
         {
             Check(clearance);

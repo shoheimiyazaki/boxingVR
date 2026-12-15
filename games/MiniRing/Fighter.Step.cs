@@ -36,6 +36,14 @@ public sealed partial class Fighter
 
     private float _stepDt = 1f / 240f;
 
+    /// <summary>脚のバネを放とうとしている水平の向き（指令のステップがあり、バネが残っているとき。無ければ 0）。足の運びが、蹴る足を持ち上げないため。</summary>
+    private Vector2 Thrust(in FighterCommand command)
+    {
+        var step = command.ClampedStep;
+        var flat = new Vector2(step.X, step.Z);
+        return flat.LengthSquared() > 1e-8f && StepSpring > 1e-6f ? Vector2.Normalize(flat) : Vector2.Zero;
+    }
+
     /// <summary>
     /// 脚のバネを貯める・放つ（足の運びの歩ごと、体を足の上へ運ぶ前）。<paramref name="groundY"/> は床の高さ、<paramref name="legs"/> は脚の力の倍率。
     /// </summary>
