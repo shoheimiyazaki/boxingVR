@@ -16,7 +16,10 @@ ARGS=
 while [ $# -gt 0 ]; do
   case "$1" in
     --host) HOST="$2"; shift 2 ;;
-    --) shift; ARGS="$*"; break ;;
+    --) shift
+        # keep arguments with spaces together for cmd (e.g. --note "a b")
+        for a in "$@"; do case "$a" in *" "*) ARGS="$ARGS \"$a\"" ;; *) ARGS="$ARGS $a" ;; esac; done
+        break ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -49,17 +52,29 @@ git branch -D "$SEND" >/dev/null
   echo 'git clean -fdq'
   echo 'dotnet build games\MiniRing.Arena -c Release -nologo -v q > %R%\build.log 2>&1 || exit /b 6'
   echo "dotnet games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.dll hall $ARGS --dir $HALL_WIN > %R%\\run.log 2> %R%\\err.log"
-  echo 'exit /b 0'
+  echo 'exit /b %ERRORLEVEL%'
 } | sed 's/$/\r/' > "$WORK/run.cmd"
 
 ssh "$HOST" "if not exist $REMOTE mkdir $REMOTE" >/dev/null
 scp -q "$WORK/run.cmd" "$WORK/rt.bundle" "$HOST:$REMOTE_FWD/"
 echo "remote-hall: $(git rev-parse --short HEAD) on $HOST ($(date +%H:%M)): hall $ARGS" >&2
+set +e
 ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$HOST" "$REMOTE\\run.cmd" < /dev/null
+RC=$?
+set -e
 scp -q "$HOST:$REMOTE_FWD/run.log" "$WORK/run.log"
 scp -q "$HOST:$REMOTE_FWD/err.log" "$WORK/err.log" || true
 grep -vE '^\s+\[[0-9]+/[0-9]+\]' "$WORK/err.log" >&2 || true
-rm -rf "$HALL"
-scp -q -r "$HOST:$REMOTE_FWD/src/$HALL" "$(dirname "$HALL")/"
-scp -q "$HOST:$REMOTE_FWD/src/docs/arena/confirm.jsonl" docs/arena/confirm.jsonl
 cat "$WORK/run.log"
+# 0 = done, 1 = a gate that did not pass (the hall state is still valid); anything else = the run failed: keep the local hall as it is
+if [ "$RC" -ne 0 ] && [ "$RC" -ne 1 ]; then
+  echo "remote-hall: the remote run failed (exit $RC); the local $HALL is left untouched" >&2
+  exit "$RC"
+fi
+mkdir -p "$WORK/back"
+scp -q -r "$HOST:$REMOTE_FWD/src/$HALL" "$WORK/back/"
+scp -q "$HOST:$REMOTE_FWD/src/docs/arena/confirm.jsonl" "$WORK/confirm.jsonl"
+rm -rf "$HALL"
+mv "$WORK/back/$(basename "$HALL")" "$HALL"
+mv "$WORK/confirm.jsonl" docs/arena/confirm.jsonl
+exit "$RC"

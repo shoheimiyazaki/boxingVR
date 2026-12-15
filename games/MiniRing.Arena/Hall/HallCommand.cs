@@ -18,8 +18,16 @@ namespace MiniRing.Arena.Hall;
 /// </summary>
 internal static class HallCommand
 {
-    /// <summary>関門の種の始まり（総当たりの種 1.. と重ならない。世代ごとに 1000 ずつずらし、同じ種を 2 度の関門に使わない）。</summary>
+    /// <summary>関門の種の始まり（総当たりの種 1.. と重ならない。関門の通し番号ごとに 1000 ずつずらし、同じ種を 2 度の関門に使わない）。</summary>
     public const int GateSeedBase = 700000;
+
+    /// <summary>関門の通し番号 <paramref name="gate"/>（1 から）の種。1 つの関門の種は 1000 まで。</summary>
+    internal static IReadOnlyList<int> GateSeeds(int gate, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(gate, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, 1000);
+        return [.. Enumerable.Range(0, count).Select(s => GateSeedBase + (gate * 1000) + s)];
+    }
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -56,6 +64,7 @@ internal static class HallCommand
         var (path, fighter) = Candidate(o);
         var id = o.Get("id") ?? throw new ArgumentException("--id に殿堂での id を。");
         RequireSameBody(store, fighter);
+        store.ValidateNewId(id);
         var record = new JsonObject
         {
             ["kind"] = "hall",
@@ -106,6 +115,7 @@ internal static class HallCommand
         var (path, challenger) = Candidate(o);
         var id = o.Get("id") ?? throw new ArgumentException("--id に入る時の id を。");
         RequireSameBody(store, challenger);
+        store.ValidateNewId(id);
         challenger = CharacterRoster.LoadFile(path) with { Id = id };
         var top = o.Int("top", 3, min: 1);
         var seedCount = o.Int("seeds", 40, min: 2);
@@ -119,7 +129,8 @@ internal static class HallCommand
 
         var opponents = members.OrderByDescending(m => ratings[m.Id]).ThenBy(m => m.Id, StringComparer.Ordinal).Take(top).ToList();
         var generation = store.Hall.Members.Max(m => m.Generation) + 1;
-        var seeds = Enumerable.Range(0, seedCount).Select(s => GateSeedBase + (generation * 1000) + s).ToList();
+        var gate = store.TakeGate();
+        var seeds = GateSeeds(gate, seedCount);
         var jobs = opponents.SelectMany(opp => seeds.SelectMany(s => new[] { (challenger, opp, s), (opp, challenger, s) })).ToList();
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var results = RunAll("gate", jobs, store.Hall.Seconds, o.Int("parallel", 2, min: 1));
@@ -127,7 +138,7 @@ internal static class HallCommand
         var samples = opponents.Select(opp => GateSample(id, opp.Id, seeds, results)).ToList();
         var verdict = HallGate.Judge(samples, alpha);
         var text = new StringBuilder();
-        text.AppendLine(Inv, $"### 関門: {id}（{path}）→ 殿堂 {store.Hall.Name}、世代 {generation}");
+        text.AppendLine(Inv, $"### 関門 {gate}: {id}（{path}）→ 殿堂 {store.Hall.Name}、世代 {generation}");
         text.AppendLine();
         text.AppendLine(Inv, $"上位 {opponents.Count} 人 × 種 {seeds[0]}..{seeds[^1]}（{seeds.Count} 種 × 両コーナー）、{store.Hall.Seconds:0} 秒、各 α = {verdict.Alpha:0.0000}（Bonferroni）。点 = 重みつきの点（与えた − 0.5 × 受けた）の種ごとの平均。{watch.Elapsed.TotalSeconds:0}s");
         text.AppendLine();
@@ -155,6 +166,7 @@ internal static class HallCommand
                 ["date"] = DateTime.UtcNow.ToString("yyyy-MM-dd", Inv),
                 ["hall"] = store.Hall.Name,
                 ["generation"] = generation,
+                ["gateIndex"] = gate,
                 ["parent"] = o.Get("parent"),
                 ["from"] = path,
                 ["gate"] = string.Join("; ", verdict.Rows.Select(r => string.Create(Inv, $"{r.Opponent} {r.Result.MeanDiff:+0.0;-0.0} [{r.Result.CiLow:+0.0;-0.0}, {r.Result.CiHigh:+0.0;-0.0}] win {r.WinPoints:0.00}"))),

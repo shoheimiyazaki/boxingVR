@@ -23,7 +23,42 @@ internal sealed class HallStore
     public sealed record Member(string Id, int Generation, string? Parent, string Date, string Note);
 
     /// <summary>目録。</summary>
-    public sealed record Manifest(string Name, float Seconds, IReadOnlyList<Member> Members);
+    /// <param name="Name">殿堂の名前。</param>
+    /// <param name="Seconds">試合の秒数。</param>
+    /// <param name="Members">入った人（入った順）。</param>
+    /// <param name="Gates">今までに始めた関門の数（通った・落ちたを問わない）。関門の種はこの通し番号から決め、2 度の関門に同じ種を使わない。</param>
+    public sealed record Manifest(string Name, float Seconds, IReadOnlyList<Member> Members, int Gates = 0);
+
+    /// <summary>次の関門の通し番号を取って目録に書く（試合を回す前に書く: 途中で止まっても同じ種を 2 度使わない）。</summary>
+    public int TakeGate()
+    {
+        Hall = Hall with { Gates = Hall.Gates + 1 };
+        Save();
+        return Hall.Gates;
+    }
+
+    /// <summary>
+    /// 新しく入る人の id を、試合を回す前に確かめる: 名簿の id・殿堂の人・一度でも試合の記録に出た id（落ちた挑戦者を含む）は断る
+    /// （別人の試合が同じ id のレーティングに混ざらないように）。
+    /// </summary>
+    public void ValidateNewId(string id)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+        if (CharacterRoster.Find(id) is not null)
+        {
+            throw new ArgumentException($"{id} は組み込みの名簿の id です。殿堂の人には別の id を（例: jin-k1）。");
+        }
+
+        if (Hall.Members.Any(m => m.Id == id))
+        {
+            throw new InvalidOperationException($"殿堂にはすでに {id} がいます。");
+        }
+
+        if (AllBouts().Any(b => b.Red == id || b.Blue == id))
+        {
+            throw new InvalidOperationException($"{id} は前の試合の記録に出ています（落ちた挑戦者の id は使い回さない。新しい id を）。");
+        }
+    }
 
     /// <summary>1 試合の記録。<see cref="Kind"/> は fill（総当たりの埋め）か gate（関門）。<see cref="Winner"/> は赤から見て 1・0・−1。</summary>
     public sealed record Bout(string Kind, string Red, string Blue, int Seed, float Seconds, int Winner, double RedScore, double BlueScore, int Body, int Material, int Logic);
@@ -101,7 +136,14 @@ internal sealed class HallStore
         root["record"] = records;
         records.Add(record);
         var path = MemberPath(id);
-        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var folder = Path.GetDirectoryName(path)!;
+        if (System.IO.Directory.Exists(folder))
+        {
+            // 目録に無いのにフォルダがある = 前の実行の残り。黙って上書きも削除もしない
+            throw new InvalidOperationException($"{folder} がすでにあります（目録にはいない前の残り）。中を見てから消してください。");
+        }
+
+        System.IO.Directory.CreateDirectory(folder);
         File.WriteAllText(path, root.ToJsonString(Pretty));
         FighterCharacter loaded;
         try
@@ -110,7 +152,7 @@ internal sealed class HallStore
         }
         catch
         {
-            System.IO.Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
+            System.IO.Directory.Delete(folder, recursive: true); // 今作ったフォルダだけ
             throw;
         }
 
@@ -128,6 +170,10 @@ internal sealed class HallStore
 
     /// <summary>今の体・材料・判断の版で回した試合だけ（版が変われば同じ教育でも別の試合: 古い試合はレーティングに混ぜない）。</summary>
     public IReadOnlyList<Bout> CurrentBouts()
+        => [.. AllBouts().Where(b => b.Body == Fighter.BodyVersion && b.Material == Materials.MaterialTable.Version && b.Logic == Bots.BoxerBot.LogicVersion)];
+
+    /// <summary>版を問わない全部の試合の記録。</summary>
+    public IReadOnlyList<Bout> AllBouts()
     {
         if (!File.Exists(BoutsPath))
         {
@@ -136,8 +182,7 @@ internal sealed class HallStore
 
         return [.. File.ReadLines(BoutsPath)
             .Where(l => l.Length > 0)
-            .Select(l => JsonSerializer.Deserialize<Bout>(l) ?? throw new InvalidDataException($"{BoutsPath} に読めない行があります: {l}"))
-            .Where(b => b.Body == Fighter.BodyVersion && b.Material == Materials.MaterialTable.Version && b.Logic == Bots.BoxerBot.LogicVersion)];
+            .Select(l => JsonSerializer.Deserialize<Bout>(l) ?? throw new InvalidDataException($"{BoutsPath} に読めない行があります: {l}"))];
     }
 
     private void Save() => File.WriteAllText(ManifestPath, JsonSerializer.Serialize(Hall, Pretty));

@@ -72,7 +72,7 @@ public sealed class HallTests
         var dir = Path.Combine(Path.GetTempPath(), $"hall-{Guid.NewGuid():N}");
         try
         {
-            var source = Path.Combine(dir, "source.json");
+            var source = Path.Combine(dir, "jin-src.json");
             Directory.CreateDirectory(dir);
             File.WriteAllText(source, CharacterFile.Write(CharacterRoster.Get("jin") with { Id = "jin-src" }));
             var store = HallStore.Create(Path.Combine(dir, "hall"), "katana", 45f);
@@ -103,6 +103,56 @@ public sealed class HallTests
                 new HallStore.Bout("fill", "a", "b", 1, 45f, 1, 1, 0, Fighter.BodyVersion - 1, Materials.MaterialTable.Version, Bots.BoxerBot.LogicVersion),
             ]);
             Assert.AreEqual(1, store.CurrentBouts().Count, "a bout from an older body is another match and is not mixed into the ratings");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void GateSeeds_NeverRepeat_AcrossGates_AndStayAwayFromTheRoundRobinSeeds()
+    {
+        var first = HallCommand.GateSeeds(1, 40);
+        var second = HallCommand.GateSeeds(2, 40);
+        Assert.AreEqual(0, first.Intersect(second).Count(), "a failed gate does not hand its seeds to the next challenger");
+        Assert.IsTrue(first.Min() > 1000, "round-robin seeds start at 1");
+    }
+
+    [TestMethod]
+    public void NewIds_AreChecked_BeforeAnyBoutIsRun()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"hall-{Guid.NewGuid():N}");
+        try
+        {
+            var store = HallStore.Create(dir, "katana", 45f);
+            store.Append([new HallStore.Bout("gate", "failed-one", "x", 701000, 45f, -1, 0, 1, 0, 0, 0)]);
+            Assert.ThrowsExactly<ArgumentException>(() => store.ValidateNewId("jin"));
+            Assert.ThrowsExactly<InvalidOperationException>(() => store.ValidateNewId("failed-one"), "a failed challenger's id is not reused: its old bouts would join the new fighter's rating");
+            store.ValidateNewId("fresh-one");
+            Assert.AreEqual(1, store.TakeGate());
+            Assert.AreEqual(2, HallStore.Open(dir).TakeGate(), "the gate counter is saved before the bouts run");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    public void Admit_RefusesALeftoverMemberFolder()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"hall-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var source = Path.Combine(dir, "jin-src.json");
+            File.WriteAllText(source, CharacterFile.Write(CharacterRoster.Get("jin") with { Id = "jin-src" }));
+            var store = HallStore.Create(Path.Combine(dir, "hall"), "katana", 45f);
+            Directory.CreateDirectory(Path.GetDirectoryName(store.MemberPath("jin-k9"))!);
+            File.WriteAllText(store.MemberPath("jin-k9"), "left over");
+            Assert.ThrowsExactly<InvalidOperationException>(() => store.Admit(source, "jin-k9", 1, null, "", []));
+            Assert.AreEqual("left over", File.ReadAllText(store.MemberPath("jin-k9")), "the leftover is neither overwritten nor deleted");
         }
         finally
         {
