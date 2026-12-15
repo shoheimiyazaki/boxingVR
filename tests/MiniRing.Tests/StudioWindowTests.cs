@@ -153,6 +153,15 @@ public sealed class StudioWindowTests
     }
 
     [TestMethod]
+    public void FistTrailKeepsOnlyHalfASecond()
+    {
+        using var game = new BoxingGame();
+        using var source = new StageSource(game, live: true);
+        for (var i = 0; i < 150; i++) { source.Step(default, 1f / 240f); }
+        Assert.AreEqual(240, source.TrailLines().Count);
+    }
+
+    [TestMethod]
     public void ForceToggleChangesTheVisibleSnapshot()
     {
         using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);

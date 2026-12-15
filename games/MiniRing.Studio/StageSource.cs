@@ -24,6 +24,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     private float _sceneAccumulator;
     private int _sceneSteps;
     private int _sceneFinished;
+    private readonly Queue<(float Time, Vector3 Left, Vector3 Right)> _trail = new();
     public bool SceneFinished => Volatile.Read(ref _sceneFinished) != 0;
     public BoxingGame Game { get; } = game;
 
@@ -63,10 +64,34 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         else if (live) { Game.Step(default, dt); }
         else { Game.StepStage(dt, StagePose.Center); }
         _time += dt;
+        if (dt > 0f)
+        {
+            var subject = playback is null && !sceneTrainee ? Game.Player : Game.Cpu;
+            _trail.Enqueue((_time, subject.GloveCenter(Hand.Left), subject.GloveCenter(Hand.Right)));
+            while (_trail.Count > 1 && _time - _trail.Peek().Time > 0.5f + 1e-5f) { _trail.Dequeue(); }
+        }
         if (_ledger is not null) { _force = _ledger.Record(_time, dt); }
     }
 
-    public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables() => Game.BuildRenderables();
+    internal IReadOnlyList<DebugLine> TrailLines()
+    {
+        var points = _trail.ToArray();
+        var lines = new List<DebugLine>();
+        for (var i = 1; i < points.Length; i++)
+        {
+            var alpha = Math.Clamp(1f - (_time - points[i].Time) / 0.5f, 0f, 1f);
+            var color = new Vector4(1f, 0.8f, 0.2f, alpha);
+            lines.Add(new DebugLine(Game.Display.Point(points[i - 1].Left), Game.Display.Point(points[i].Left), color));
+            lines.Add(new DebugLine(Game.Display.Point(points[i - 1].Right), Game.Display.Point(points[i].Right), color));
+        }
+        return lines;
+    }
+
+    public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables()
+    {
+        var (instances, lines) = Game.BuildRenderables();
+        return (instances, lines.Concat(TrailLines()).ToArray());
+    }
 
     /// <summary>
     /// ゴースト（<c>ghostOpacity</c> が指定されたとき）は、体の層だけを半透明で返す（部屋・床・相手は本物の世界が描くので重ねない）。
