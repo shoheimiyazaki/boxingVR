@@ -8,8 +8,8 @@ namespace MiniRing.Weapons;
 /// （<see cref="BareHandState"/>）の手を、握っている間だけ物の剛体に重ねる（<see cref="Weapon.GripHandFor"/>）。
 /// <list type="bullet">
 /// <item>形は柄を巻く握り（<see cref="HandSkeleton.GripPose"/>: 指の 3 関節を曲げて柄を巻き、親指は反対から巻く）。柄は掌を横切り
-/// （人さし指の側から小指の側へ。前腕の延長ではない）、刃は親指・人さし指の側へ出る。柄は掌を斜めに渡る（<see cref="ObliqueRadians"/>:
-/// 人さし指の側の端が指先の側、小指の側の端が手首の側。手の格子の人さし指・中指の付け根の段（約 10°）より深い 35°）。</item>
+/// （人さし指の側から小指の側へ。前腕の延長ではない）、刃は親指・人さし指の側へ出る。柄は掌を斜めに渡る（<see cref="Weapon.HandleObliqueOf"/>:
+/// 人さし指の側の端が指先の側、小指の側の端が手首の側。手の格子の人さし指・中指の付け根の段（約 10°）より深い。ロングソード 15°・刀 35°）。</item>
 /// <item>親指と人さし指の付け根の V が柄の峰（刀の反りの側 = 物のローカル +Y）に乗り、指が刃の側（−Y）を包む（<see cref="SpineInHand"/>）: 手首が柄の上・後ろに来る、上から手を添える握り（2026-12-16、ユーザーの指定
 /// 「両手を左右から挟むように持つのではなく、上から手を添えるような持ち方」）。左手は右手の鏡（親指が反対の側）。</item>
 /// <item>握りの関節（前腕の先と物をつなぐ玉継手）は前腕の先（手首の点 <see cref="HandSkeleton.Wrist"/>）で、物の側は柄の上の握る所から手首の点への
@@ -24,14 +24,12 @@ namespace MiniRing.Weapons;
 internal static class GripHand
 {
     /// <summary>
-    /// 柄が掌を斜めに渡る角 [rad]: 柄の向きは、前腕に直角（親指の向き）から指先の側へこれだけ倒れる（手首が中立のとき、刃と前腕のなす角は 90° − この角）。
-    /// 握り込んだ柄は小指の付け根の膨らみ（小指球）から人さし指の基節へ斜めに渡る（Napier の power grip）。手の格子では人さし指・中指の付け根が
-    /// 薬指・小指より 1 セル（10.6 mm）先で、指 3 本の幅（63 mm）で約 10°。刀の柄は掌をさらに深く斜めに渡る（人さし指の第 2 関節から小指球へ）ので 35°:
-    /// 15° では刃と前腕のなす角が尺屈しきっても 45° より狭まらず、切先を前へ向ける構え・突きで前腕のひねりが止め（80°）に張り付き、逆袈裟・逆胴の
-    /// 振りかぶりで刃が自分の脚・胴へ向いた（自傷 51・76 セル）。35° で 2・8 セル、肩と胴の割合は面 .49 → .66・小手 .62 → .79・逆胴 .67 → .80
-    /// （wristcard jin 種 1、25°・45° より良い、2026-12-16）。人の手の測りの出典は見つけていない（DEBT「握る拳の形と向き」）。
+    /// 柄が掌を斜めに渡る角 [rad] の既定（ロングソード）: 柄の向きは、前腕に直角（親指の向き）から指先の側へこれだけ倒れる（手首が中立のとき、
+    /// 刃と前腕のなす角は 90° − この角）。握り込んだ柄は小指の付け根の膨らみ（小指球）から人さし指の基節へ斜めに渡る（Napier の power grip）。
+    /// 手の格子では人さし指・中指の付け根が薬指・小指より 1 セル（10.6 mm）先で、指 3 本の幅（63 mm）で約 10°。武器ごとの角は
+    /// <see cref="Weapon.HandleObliqueOf"/>。
     /// </summary>
-    public const float ObliqueRadians = 35f * MathF.PI / 180f;
+    public const float DefaultObliqueRadians = 15f * MathF.PI / 180f;
 
     /// <summary>握る手の関節の姿勢（柄を巻く握り）。</summary>
     public static HandPose Pose => HandSkeleton.GripPose;
@@ -40,51 +38,51 @@ internal static class GripHand
     public static float ThumbSign(Hand hand) => hand == Hand.Left ? 1f : -1f;
 
     /// <summary>柄（刃へ向く向き）の、手の中立の枠での向き（手首が中立のとき）。</summary>
-    public static Vector3 HandleInHand(Hand hand) => new(MathF.Sin(ObliqueRadians), 0f, ThumbSign(hand) * MathF.Cos(ObliqueRadians));
+    public static Vector3 HandleInHand(Hand hand, float oblique) => new(MathF.Sin(oblique), 0f, ThumbSign(hand) * MathF.Cos(oblique));
 
     /// <summary>
     /// 柄の峰（物のローカル +Y: 刀の反りの側・片刃の峰）の、手の中立の枠での向き: 柄に直角で、手首の側（指先と反対）。親指と人さし指の付け根の V が
     /// 柄の峰の線に乗り、刃（−Y）は指先の側（拳頭の並ぶ側）を向く（剣道の握り。上から手を添えると、手首は柄の上・後ろに来る）。
     /// </summary>
-    public static Vector3 SpineInHand(Hand hand) => new(-MathF.Cos(ObliqueRadians), 0f, ThumbSign(hand) * MathF.Sin(ObliqueRadians));
+    public static Vector3 SpineInHand(Hand hand, float oblique) => new(-MathF.Cos(oblique), 0f, ThumbSign(hand) * MathF.Sin(oblique));
 
     /// <summary>手の中立の枠のベクトルを、握った物のローカルへ（物の X = 柄の向き、Y = 峰、Z = X × Y = 右手は手の甲・左手は掌の側）。</summary>
-    public static Vector3 ToWeapon(Vector3 inHand, Hand hand)
+    public static Vector3 ToWeapon(Vector3 inHand, Hand hand, float oblique)
     {
-        var x = HandleInHand(hand);
-        var y = SpineInHand(hand);
+        var x = HandleInHand(hand, oblique);
+        var y = SpineInHand(hand, oblique);
         return new Vector3(Vector3.Dot(inHand, x), Vector3.Dot(inHand, y), Vector3.Dot(inHand, Vector3.Cross(x, y)));
     }
 
     /// <summary>握った物の、手の中立の枠での向き（物のローカル → N の回転: 物の X が柄の向き、Y が峰）。</summary>
-    public static Quaternion WeaponInHand(Hand hand)
+    public static Quaternion WeaponInHand(Hand hand, float oblique)
     {
-        var x = HandleInHand(hand);
-        var y = SpineInHand(hand);
+        var x = HandleInHand(hand, oblique);
+        var y = SpineInHand(hand, oblique);
         var z = Vector3.Cross(x, y);
         return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new Matrix4x4(x.X, x.Y, x.Z, 0f, y.X, y.Y, y.Z, 0f, z.X, z.Y, z.Z, 0f, 0f, 0f, 0f, 1f)));
     }
 
     /// <summary>手の骨格の点（右手の座標）を、握った物のローカルの、柄の上の握る所から見た位置へ（左手は鏡）。</summary>
-    public static Vector3 Place(Vector3 skeletonPoint, Hand hand)
+    public static Vector3 Place(Vector3 skeletonPoint, Hand hand, float oblique)
     {
         var p = hand == Hand.Left ? skeletonPoint with { Z = -skeletonPoint.Z } : skeletonPoint;
-        return ToWeapon(p - HandSkeleton.GripCenter, hand);
+        return ToWeapon(p - HandSkeleton.GripCenter, hand, oblique);
     }
 
     /// <summary>柄の上の握る所から、前腕の先（手首の点）までのずれ（握った物のローカル）。握りの玉継手の物の側はこの分ずれた所。</summary>
-    public static Vector3 WristFromHandle(Hand hand) => Place(HandSkeleton.Wrist, hand);
+    public static Vector3 WristFromHandle(Hand hand, float oblique) => Place(HandSkeleton.Wrist, hand, oblique);
 
     /// <summary>半径 <paramref name="radius"/> [m] の柄が占める所（握る手の格子の座標: 格子の中心 = 握る所を通り、物の X に沿う）。</summary>
     public static Func<Vector3, bool> Held(float radius) => p => (p.Y * p.Y) + (p.Z * p.Z) <= radius * radius;
 
     /// <summary>握る手 <paramref name="hand"/> の手形の置き方（骨格の点 → 握る手の格子の座標）。</summary>
-    public static Func<Vector3, Vector3> Placement(Hand hand) => p => Place(p, hand);
+    public static Func<Vector3, Vector3> Placement(Hand hand, float oblique) => p => Place(p, hand, oblique);
 
     /// <summary>空の握り手の格子（置いたときと同じ大きさ。握っていない間の物の剛体に重ねておく。左右で同じ大きさ）。</summary>
-    public static VoxelGrid EmptyGrid()
+    public static VoxelGrid EmptyGrid(float oblique)
     {
-        _ = new BareHandState().Placed(Pose, out var grid, Held(0f), Placement(Hand.Right));
+        _ = new BareHandState().Placed(Pose, out var grid, Held(0f), Placement(Hand.Right, oblique));
         return new VoxelGrid(grid.Palette, grid.HalfExtents, grid.Dimensions, (_, _) => 0);
     }
 
@@ -92,27 +90,29 @@ internal static class GripHand
     public static Vector3 CenterLocal(float x) => new(x, 0f, 0f);
 
     /// <summary>握る手が柄に沿って占める範囲 [m]: 握る所から柄頭の側（小指の側、Back）と刃の側（人さし指・親指の側、Front）。左右で同じ。</summary>
-    public static (float Back, float Front) Extent { get; } = MeasureExtent();
+    public static (float Back, float Front) Extent(float oblique) => Extents.GetOrAdd(oblique, MeasureExtent);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<float, (float Back, float Front)> Extents = new();
 
     /// <summary>
     /// 柄の上の握る手の中心（物のローカル X）。握る所 <paramref name="grips"/>（手ごと、昇順でなくてよい）に手を置き、手（<see cref="Extent"/>）が
     /// 鍔・刃の側で柄の範囲 <paramref name="span"/> を出る・もう一方の手と重なるときだけずらす（見た目の格子だけ。握りの玉継手は握る所のまま。柄頭の側ははみ出してよい）。どの手も握る所を包む範囲で動かす。
     /// </summary>
-    public static float[] Centers((float Min, float Max) span, IReadOnlyList<float> grips)
+    public static float[] Centers((float Min, float Max) span, IReadOnlyList<float> grips, float oblique)
     {
         var g = grips.ToArray();
         var centers = new float[g.Length];
-        Centers(span, g, centers);
+        Centers(span, g, centers, oblique);
         return centers;
     }
 
     /// <summary>上の手の中心の、割り当てをしない形（手は 1 つか 2 つ。答えは <paramref name="centers"/> へ）。</summary>
-    public static void Centers((float Min, float Max) span, ReadOnlySpan<float> grips, Span<float> centers)
+    public static void Centers((float Min, float Max) span, ReadOnlySpan<float> grips, Span<float> centers, float oblique)
     {
-        var (back, front) = Extent;
+        var (back, front) = Extent(oblique);
         for (var i = 0; i < grips.Length; i++)
         {
-            centers[i] = Fit(grips[i], span);
+            centers[i] = Fit(grips[i], span, back, front);
         }
 
         if (grips.Length == 2)
@@ -131,17 +131,16 @@ internal static class GripHand
         }
     }
 
-    private static float Fit(float grip, (float Min, float Max) span)
+    private static float Fit(float grip, (float Min, float Max) span, float back, float front)
     {
-        var (back, front) = Extent;
         // 鍔・刃の側（span.Max）へは食い込ませない。柄頭の側は手の付け根（小指球）がはみ出してよい（剣道の左手も小指を柄頭に掛け、掌の付け根は柄の外）。
         var center = MathF.Min(grip, span.Max - front);
         return Math.Clamp(center, grip - front, grip + back); // 握る所は手の中に残す
     }
 
-    private static (float Back, float Front) MeasureExtent()
+    private static (float Back, float Front) MeasureExtent(float oblique)
     {
-        _ = new BareHandState().Placed(Pose, out var grid, Held(0f), Placement(Hand.Right));
+        _ = new BareHandState().Placed(Pose, out var grid, Held(0f), Placement(Hand.Right, oblique));
         var (min, max) = (float.MaxValue, float.MinValue);
         for (var i = 0; i < grid.CellCount; i++)
         {

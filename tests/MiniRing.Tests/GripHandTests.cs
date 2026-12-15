@@ -14,27 +14,27 @@ public sealed class GripHandTests
     [TestMethod]
     public void TheHandSitsOnItsGrip_UnlessTheGuardIsInTheWay()
     {
-        var (back, front) = GripHand.Extent;
+        var (back, front) = GripHand.Extent(GripHand.DefaultObliqueRadians);
         var span = Weapon.HandleSpanOf(WeaponKind.IronSword);
         var grip = Weapon.GripOf(WeaponKind.IronSword).X;
-        var center = GripHand.Centers(span, [grip])[0];
+        var center = GripHand.Centers(span, [grip], GripHand.DefaultObliqueRadians)[0];
         Assert.IsLessThanOrEqualTo(span.Max + 1e-5f, center + front, "the hand stops behind the guard");
         Assert.IsTrue(center - back <= grip + 1e-5f && grip <= center + front + 1e-5f, "and still holds the grip point");
 
         // 棒（鍔が無い）: 手は握る所そのものに。
         var staff = Weapon.HandleSpanOf(WeaponKind.Staff);
-        Assert.AreEqual(0.1f, GripHand.Centers(staff, [0.1f])[0], 1e-6f);
+        Assert.AreEqual(0.1f, GripHand.Centers(staff, [0.1f], GripHand.DefaultObliqueRadians)[0], 1e-6f);
     }
 
     [TestMethod]
     public void TwoHandsOnOneHandle_DoNotOverlap_AndEachHoldsItsGrip()
     {
-        var (back, front) = GripHand.Extent;
         foreach (var kind in new[] { WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.WoodenClub, WeaponKind.Staff })
         {
             var (top, bottom) = Weapon.TwoHandGripsOf(kind);
             var span = Weapon.HandleSpanOf(kind);
-            var centers = GripHand.Centers(span, [top.X, bottom.X]);
+            var (back, front) = GripHand.Extent(Weapon.HandleObliqueOf(kind));
+            var centers = GripHand.Centers(span, [top.X, bottom.X], Weapon.HandleObliqueOf(kind));
             Assert.IsGreaterThanOrEqualTo(centers[1] + front - 1e-5f, centers[0] - back, $"{kind}: the top hand is above the bottom hand (back {back} front {front} centers {centers[0]} {centers[1]} grips {top.X} {bottom.X} span {span})");
             for (var i = 0; i < 2; i++)
             {
@@ -51,7 +51,7 @@ public sealed class GripHandTests
         var bare = Weapon.Build(WeaponKind.Fist);
         foreach (var hand in new[] { Hand.Right, Hand.Left })
         {
-            _ = new BareHandState().Placed(GripHand.Pose, out var grip, GripHand.Held(Weapon.HandleRadiusAt(WeaponKind.IronSword, 0f)), GripHand.Placement(hand));
+            _ = new BareHandState().Placed(GripHand.Pose, out var grip, GripHand.Held(Weapon.HandleRadiusAt(WeaponKind.IronSword, 0f)), GripHand.Placement(hand, Weapon.HandleObliqueOf(WeaponKind.Katana)));
             Assert.AreEqual(bare.FilledCount, grip.FilledCount, $"{hand}: the handle pushes tissue aside, it does not remove any");
             Assert.AreEqual(Weapon.MassOf(bare), Weapon.MassOf(grip), 1e-4f, $"{hand}: the gripping hand is the same tissue as the bare fist");
         }
@@ -64,20 +64,20 @@ public sealed class GripHandTests
         // 柄頭の側にあり、左右の手で横（Z）の側が鏡になる。
         foreach (var hand in new[] { Hand.Right, Hand.Left })
         {
-            var handle = GripHand.HandleInHand(hand);
-            var fingers = GripHand.ToWeapon(Vector3.UnitX, hand); // 指先の向き（物のローカル）
+            var handle = GripHand.HandleInHand(hand, Weapon.HandleObliqueOf(WeaponKind.Katana));
+            var fingers = GripHand.ToWeapon(Vector3.UnitX, hand, Weapon.HandleObliqueOf(WeaponKind.Katana)); // 指先の向き（物のローカル）
             var blade = Vector3.UnitX;
             var angle = MathF.Acos(Vector3.Dot(fingers, blade)) * 180f / MathF.PI;
-            Assert.AreEqual(90f - (GripHand.ObliqueRadians * 180f / MathF.PI), angle, 0.01f, $"{hand}: the handle crosses the palm, not along the forearm");
+            Assert.AreEqual(90f - (Weapon.HandleObliqueOf(WeaponKind.Katana) * 180f / MathF.PI), angle, 0.01f, $"{hand}: the handle crosses the palm, not along the forearm");
             Assert.IsGreaterThan(0.75f, Vector3.Dot(handle, new Vector3(0f, 0f, GripHand.ThumbSign(hand))), $"{hand}: the blade leaves on the thumb side (across the palm, cos 35° = 0.82)");
-            var wrist = GripHand.WristFromHandle(hand);
+            var wrist = GripHand.WristFromHandle(hand, Weapon.HandleObliqueOf(WeaponKind.Katana));
             Assert.IsGreaterThan(0.05f, wrist.Y, $"{hand}: the wrist sits on the spine side of the handle (the hand rests on it from above)");
             Assert.IsLessThan(0f, wrist.X, $"{hand}: and toward the pommel");
-            var q = GripHand.WeaponInHand(hand);
+            var q = GripHand.WeaponInHand(hand, Weapon.HandleObliqueOf(WeaponKind.Katana));
             Assert.AreEqual(1f, Vector3.Dot(Vector3.Transform(Vector3.UnitX, q), handle), 1e-5f, $"{hand}: the weapon's X is the handle");
         }
 
-        Assert.AreEqual(GripHand.WristFromHandle(Hand.Right).Z, -GripHand.WristFromHandle(Hand.Left).Z, 1e-6f, "the two hands are mirror images");
+        Assert.AreEqual(GripHand.WristFromHandle(Hand.Right, Weapon.HandleObliqueOf(WeaponKind.Katana)).Z, -GripHand.WristFromHandle(Hand.Left, Weapon.HandleObliqueOf(WeaponKind.Katana)).Z, 1e-6f, "the two hands are mirror images");
     }
 }
 
@@ -125,7 +125,7 @@ public sealed class GripHandMatchTests
 
         // 拳は柄の上で重ならない。
         var x = fists.Select(f => f.GridCenterLocal.X).Order().ToList();
-        Assert.IsGreaterThanOrEqualTo(GripHand.Extent.Back + GripHand.Extent.Front - (0.5f * HandSkeleton.Cell), x[1] - x[0]);
+        Assert.IsGreaterThanOrEqualTo(GripHand.Extent(Weapon.HandleObliqueOf(WeaponKind.Katana)).Back + GripHand.Extent(Weapon.HandleObliqueOf(WeaponKind.Katana)).Front - (0.5f * HandSkeleton.Cell), x[1] - x[0]);
 
         // 右の拳の骨を 1 つ削ってから両手を放す: 右手にはめ直す素手の拳は、削れたまま。
         var right = katana.GripHandFor(game.Player, Hand.Right, create: false)!;

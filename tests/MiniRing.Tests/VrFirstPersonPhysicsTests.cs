@@ -139,7 +139,7 @@ public sealed class VrFirstPersonPhysicsTests
         // コントローラの点は手が柄を握る所。体が引く目標（描いている玉）は前腕の先 = 手首の点なので、柄を上から握る手では握る所から
         // GripHand.WristFromHandle（約 8 cm、刀の向きで回す）ずれた所にある（体の版 131）。
         var katana = game.World.GetState(game.WeaponOf(game.Player)!.Body.BodyId);
-        var wrist = controller + Vector3.Transform(MiniRing.Weapons.GripHand.WristFromHandle(Hand.Right), katana.Orientation);
+        var wrist = controller + Vector3.Transform(MiniRing.Weapons.GripHand.WristFromHandle(Hand.Right, MiniRing.Weapons.Weapon.HandleObliqueOf(MiniRing.Weapons.WeaponKind.Katana)), katana.Orientation);
         var marker = Vector3.Distance(game.Player.HandTargetWorld(Hand.Right), wrist);
         var hand = Vector3.Distance(game.Player.GloveCenter(Hand.Right), wrist);
         Console.WriteLine($"still controller: target marker {marker * 100f:0.00} cm, hand {hand * 100f:0.0} cm from the controller (arm reach {game.Player.ArmReach * 100f:0.0} cm)");

@@ -471,7 +471,7 @@ public sealed partial class Fighter
                 arm.BodyStore = null; // 次の拳の出し始めで蓄え直す
             }
 
-            var orientation = arm.Support is { } held && arm.SlideSpan is null ? command.For(held.Main).Orientation : hand.Orientation;
+            var orientation = arm.Support is { } held && arm.SlideSpan is null ? command.For(held.Main).Orientation ?? MainHandRest(held.Main, frame) : hand.Orientation;
             arm.GripWeapon = GripWeapon(arm, frame, orientation);
             var drive = arm.Drive(_world, _tuning, frame, target, armScale * ArmStrength(arm.Hand), _inertia, com, torso, SupportedMass, dt, Parts.Chest, spring, HandSlownessOf(arm.Hand), hand.Tuck);
             if (!UsesJointDrive)
@@ -614,6 +614,16 @@ public sealed partial class Fighter
     private Vector3 HandleToWrist(Vector3 offset, int body, Quaternion? orientation, BodyFrame frame) => orientation is { } q
         ? Vector3.Transform(offset, q)
         : frame.InverseRotate(Vector3.Transform(offset, _world.GetState(body).Orientation));
+
+    /// <summary>
+    /// 向きの指令が無いとき、利き手の手首が武器を保つ向き（体フレーム）: 指令が途切れた瞬間の向き（<see cref="Arm.HeldInFrame"/>）。
+    /// 添える手も同じ武器の向きを目標にする（指令があるときに両手が同じ向きを追うのと同じ。別々の向きを持つと両手の手首が武器を取り合って震えた）。
+    /// </summary>
+    private Quaternion? MainHandRest(Hand main, BodyFrame frame)
+    {
+        var mainArm = _arms[(int)main];
+        return mainArm.Held is { Socket: not null } && !mainArm.Severed && mainArm.FromAbove && !mainArm.Glove ? mainArm.HeldInFrame(_world, frame) : null;
+    }
 
     /// <summary>
     /// 柄を握った手（握りが成立した利き手・添える手。滑らせる武器は除く）の、武器の向きの目標 <paramref name="orientation"/>（体フレーム）をワールドにしたもの。
