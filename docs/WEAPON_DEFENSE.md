@@ -410,3 +410,11 @@ H2 の重みと手の速さ、H3 の分け方の追加掃引（種 1..8、`sword
 - 値は `SwordDefense.Shape`（`ParryShape`、JSON の欄 `Shape`。無ければ既定 = ラボの値）。武器を選ばない（刃の長さ・両手の間隔だけが武器の違い）。
 - 測り（[arena/parry_solver_2026-12-15.md](arena/parry_solver_2026-12-15.md)）: 教科書の守りはどれも Step なので名簿の試合は変わらない。guardlab では、理想の受けのまま使う守り（固定角・連続）が悪化、間に合う受け（Reach）は使っていない種で良く練習の種で同じ、自傷は減る。
 - **採らない**。master へは入れていない（枝だけ）。次に試すことは arena の記録の §4。
+
+## 17. 外し切れない時だけ刃で受ける（2026-12-15、LogicVersion 102、枝 `claude/parry-solver-456e76`、途中）
+
+- `SwordDefense.BlockWhenExposed`: Mode 3 で、足と頭の答え（`BestStep`）のあとも、来る線が着く時に体の線が来る線の届く球（`LimitAt(1) + Margin`）の中に残る深さ（`WeaponDefense.Exposure`、腕の長さ）が正の時だけ刃を出す。足の動きの式は `BestStep` と同じ。
+  届く球は武器全体の長さなので、読んだ時にはたいてい中にいる: 刃を出さないのは、相手が届く端にいる時くらい（粗い門）。
+- `ParryShape.Friction`（刃と刃の摩擦の円錐の外を条件の外れに数える）・`HandGuard`（受ける刃が手の側から来る向きへ向く形を外す）: どちらも条件（入り切り）で既定 0。guardlab で効かず教科書には入れていない。
+- 剣士の守りの「別の打ち」は、1 歩前の線との不連続（握りが半腕跳ぶ・向きが 60° 変わる）で読む。
+- 刀の教科書は Mode 3・Reach・BlockWhenExposed。測りと残りは `docs/arena/parry_block_2026-12-15.md`。
