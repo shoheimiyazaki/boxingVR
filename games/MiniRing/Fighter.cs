@@ -3569,7 +3569,7 @@ public sealed partial class Fighter
         /// <summary>
         /// 武器を手に置く（<see cref="Wield"/>）ときの、物の前腕に対する向き。柄を握る手は、手首の偏り（橈屈・尺屈）と前腕の回内外を可動域の
         /// <see cref="FighterTuning.WieldRangeShare"/> の中で選び、刃先が体の前 <paramref name="forward"/>（ワールド）へいちばん向く向きにする
-        /// （手首の可動域の中の 1 つを選ぶだけで、手首の止めはその歩から効く）。柄を上から握ると刃は前腕に対して 45〜75° 立つので、拳の今の向きのまま
+        /// （手首の可動域の中の 1 つを選ぶだけで、手首の止めはその歩から効く）。柄を上から握ると刃は前腕に対して 25〜55° 立つ（柄が掌を渡る斜めの角 35°・尺屈 30°）ので、拳の今の向きのまま
         /// 置くと、刃が顔・胸の側を向いて構えへ下ろす間に自分を削った（こん棒で首、ロングソード・片手剣で胸 20〜66 セル）。
         /// </summary>
         private Quaternion WieldOrientation(bool handle, FighterTuning tuning, Quaternion forearm, Vector3 forward)
