@@ -163,6 +163,21 @@ public sealed class StudioWindowTests
     }
 
     [TestMethod]
+    [TestCategory("slow")]
+    public void BagImpactPopupUsesThePlaybackMeasurement()
+    {
+        var fighter = CharacterRoster.All.First(c => c.Weapon is null);
+        var playback = new StudioBagPlayback(fighter, "1", 6f, 1);
+        using var source = new StageSource(playback.Game, playback: playback);
+        while (playback.Punches.Count == 0 && !playback.Finished) { source.Step(default, 1f / 240f); }
+        var punch = playback.Punches[0];
+        var popup = source.Impacts.Single();
+        Assert.AreEqual(punch.Point, popup.Point);
+        StringAssert.Contains(popup.Text, $"{punch.Impulse:0.0}");
+        StringAssert.Contains(popup.Text, $"{punch.ImpactMass:0.0} kg");
+    }
+
+    [TestMethod]
     public void ForceToggleChangesTheVisibleSnapshot()
     {
         using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);

@@ -5,6 +5,7 @@ using Aigis.Player;
 using Aigis.Render;
 using Aigis.Render.Voxels;
 using MiniRing.Characters;
+using MiniRing.Training;
 
 namespace MiniRing.Studio;
 
@@ -25,6 +26,10 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     private int _sceneSteps;
     private int _sceneFinished;
     private readonly Queue<(float Time, Vector3 Left, Vector3 Right)> _trail = new();
+    private readonly BagMeter _bagMeter = new();
+    private readonly List<(float Time, Vector3 Point, string Text)> _impacts = [];
+    private int _bagPunchCount;
+    internal IReadOnlyList<(float Time, Vector3 Point, string Text)> Impacts => _impacts;
     public bool SceneFinished => Volatile.Read(ref _sceneFinished) != 0;
     public BoxingGame Game { get; } = game;
 
@@ -67,6 +72,18 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         if (dt > 0f)
         {
             var subject = playback is null && !sceneTrainee ? Game.Player : Game.Cpu;
+            if (playback is null && Game.Bag is not null) { _bagMeter.Observe(Game, subject, null, _time); }
+            var punches = playback?.Punches ?? _bagMeter.Punches;
+            while (_bagPunchCount < punches.Count)
+            {
+                var punch = punches[_bagPunchCount++];
+                _impacts.Add((_time, punch.Point, $"袋  J {punch.Impulse:0.0} N·s  {punch.Speed:0.0} m/s  {punch.ImpactMass:0.0} kg"));
+            }
+            foreach (var hit in Game.RecentHits)
+            {
+                _impacts.Add((_time, hit.Point, $"{hit.Zone}  J {hit.Momentum:0.0} N·s  {hit.Speed:0.0} m/s  {hit.ImpactMass:0.0} kg"));
+            }
+            _impacts.RemoveAll(impact => _time - impact.Time > 3f);
             _trail.Enqueue((_time, subject.GloveCenter(Hand.Left), subject.GloveCenter(Hand.Right)));
             while (_trail.Count > 1 && _time - _trail.Peek().Time > 0.5f + 1e-5f) { _trail.Dequeue(); }
         }
@@ -120,6 +137,13 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
         var list = new List<ScreenTextDraw>();
+        foreach (var impact in _impacts)
+        {
+            if (Camera.TryWorldToScreen(viewProjection, Game.Display.Point(impact.Point), screenSizePixels, out var pixel))
+            {
+                list.Add(new ScreenTextDraw(impact.Text, pixel, 16f, new Vector4(1f, 0.9f, 0.4f, 1f)));
+            }
+        }
         if (ct is not null && ctState?.Invoke() is { Visible: true } state)
         {
             list.AddRange(CtView.Text(ct, state.Axis, state.Index, screenSizePixels));
