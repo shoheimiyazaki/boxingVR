@@ -77,6 +77,8 @@ try
         "handlelab" => HandleLabCommand(Options.Parse(argv[1..], "pairs", "fist", "bouts", "seconds", "seed", "referee", "parallel", "out", "style-katana", "style-longsword", "style-club", "style-staff", "style-swordshield", "style-bat", "title")),
         "swordpractice" => SwordPracticeCommand(Options.Parse(argv[1..], "who", "forms", "gens", "lambda", "sigma", "seed", "seeds", "victims", "held-seeds", "held-victims", "parallel", "baseline", "write", "out", "video", "tunes", "victim", "slow")),
         "handlespar" => HandleSparCommand(Options.Parse(argv[1..], "trainee", "opponents", "held-out", "gens", "lambda", "bouts", "seconds", "seed", "referee", "parallel", "start", "best", "out")),
+        "maaiwait" => MaiWait(argv),
+        "lungelab" => MiniRing.Arena.LungeLab.Run(Options.Parse(argv[1..], "weapon", "forms", "seed", "out", "landing", "reach", "video", "slow")),
         "maailab" => MaaiLabCommand(Options.Parse(argv[1..], "chars", "focus", "bouts", "seconds", "seed", "referee", "parallel", "out", "json", "csv", "ranges")),
         "educonfirm" => EduConfirm.Run(Options.Parse(argv[1..], "a", "b", "opponents", "seeds", "seconds", "parallel", "label-a", "label-b", "question", "out", "log")),
         "rosterleague" => RosterLeagueCommand(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "referee", "out", "parallel", "set", "ab", "layered", "plain", "wear", "matrix", "gameplan")),
@@ -321,6 +323,8 @@ static IReadOnlyDictionary<string, float> SetOf(Options o)
     => o.List("set", []).Select(p => p.Split('=')).ToDictionary(p => p.Length == 2 ? p[0] : throw new ArgumentException("--set は 名前=値 をカンマで区切ってください。"), p => float.Parse(p[1], CultureInfo.InvariantCulture));
 
 // 技ごとの間合いとダメージの曲線（名簿の総当たり）。--out は Markdown、--json は集計（HTML のレポート用）、--csv は 1 打ずつの生の記録。
+static int MaiWait(string[] argv) => MiniRing.Arena.MaaiWaitLab.Run(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "out", "verbose"));
+
 static int MaaiLabCommand(Options o)
 {
     var all = MiniRing.Characters.CharacterRoster.All;

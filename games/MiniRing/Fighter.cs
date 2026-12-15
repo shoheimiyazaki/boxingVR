@@ -301,7 +301,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 131; // 131: 刀の柄を上から添える握り（柄は掌を斜めに横切り、手首は柄の峰の側）・手首の可動域の止め（掌屈 80・背屈 70・橈屈 20・尺屈 30・回内外 80）・柄を握る手は肘の向きを手首が楽な所へ。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 132; // 132: 枝の統合（claude/weapon-lunge-c4ed40 の 130 脚のバネの踏み込み・勢いで決める受け止め ＋ claude/katana-grip の 131 刀の柄を上から添える握り・手首の可動域）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

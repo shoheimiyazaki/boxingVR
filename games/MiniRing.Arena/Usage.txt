@@ -80,6 +80,10 @@
   handlelab [--pairs] [--fist] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--style-katana] [--style-longsword] [--style-club] [--style-staff] [--style-swordshield] [--style-bat] [--title]
   handlespar [--trainee] [--opponents] [--held-out] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--start] [--best] [--out]
   maailab [--chars] [--focus id,..] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--json] [--csv] [--ranges]
+  maaiwait [--chars jin,konrad] [--bouts] [--seconds] [--seed] [--out] [--verbose 1]
+      武器の選手の待つ距離・打ち出しの距離を剣先の触れる距離と比べ、踏み込みの割合・重心の最高速・打ちの時の余りを測る（docs/plans/SWORD_LUNGE_PLAN.md）
+  lungelab [--weapon Katana] [--forms flow-men,..] [--seed] [--reach 腕] [--landing s] [--out] [--video out.mp4 --slow 4]
+      1 技を、歩いて詰めて打つ・間合いの際から踏み込んで打つの 2 通りで出して比べる（打ち出しの距離・放ったバネ・最高速・打ちの余り・削れ）
   educonfirm --a <id|file> --b <id|file> --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel] [--label-a] [--label-b] [--question] [--out] [--log yes|no]
   staminalab [--variants] [--bots] [--bouts] [--seconds] [--seed] [--tv] [--out]
   learnlab [--first] [--second] [--seeds] [--seconds] [--seed] [--prior] [--scale] [--combos] [--defender] [--out]
