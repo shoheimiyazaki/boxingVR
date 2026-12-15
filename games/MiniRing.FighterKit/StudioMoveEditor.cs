@@ -60,7 +60,7 @@ public static class StudioMoveEditor
         var directory = Path.Combine(FighterPackage.DirectoryOf(root, id), "moves");
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, file.Id + ".move.json");
-        var temp = Path.Combine(directory, "." + Guid.NewGuid().ToString("N") + ".tmp");
+        var temp = Path.Combine(root, "." + Guid.NewGuid().ToString("N") + ".tmp");
         try { file.Save(temp); File.Move(temp, path, overwrite: true); }
         finally { if (File.Exists(temp)) { File.Delete(temp); } }
         return file;

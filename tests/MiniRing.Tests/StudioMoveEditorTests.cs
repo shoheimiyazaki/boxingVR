@@ -21,6 +21,8 @@ public sealed class StudioMoveEditorTests
             File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
             using var valid = JsonDocument.Parse("{\"lateral\":0.4,\"low\":0.2,\"overshoot\":0.3}");
             StudioMoveEditor.Edit(root, "rookie", "jab", valid.RootElement);
+            File.WriteAllText(Path.Combine(root, ".abandoned.tmp"), "partial");
+            _ = MiniRing.Characters.CharacterRoster.LoadFile(package);
             var path = Path.Combine(package, "moves", "jab.move.json");
             Assert.AreEqual(.4f, MoveFile.Load(path).Punch!.Lateral, 1e-6f);
             var before = File.ReadAllText(path);
