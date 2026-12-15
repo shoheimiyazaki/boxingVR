@@ -814,7 +814,8 @@ public static class WeaponDefense
         var (top, bottom) = BodyLine(sense);
         var tau = MathF.Max(0f, threat.Time);
         var shift = move * (walkSpeed * MathF.Max(0f, tau - defense.StepDelay));
-        var lean = sense.Self.Rotate(head * reach) * MathF.Min(1f, tau / defense.HeadTime);
+        // 頭を振り切る時間が 0 なら、頭はすぐ振り切っている（0/0 の NaN で「外れた」と読まない）。
+        var lean = sense.Self.Rotate(head * reach) * (defense.HeadTime > 0f ? MathF.Min(1f, tau / defense.HeadTime) : 1f);
         var a = top + shift + lean;
         var b = bottom + shift;
         var line = threat.Line;

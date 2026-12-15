@@ -125,19 +125,21 @@ public sealed class WeaponDefenseTests
     }
 
     [TestMethod]
-    public void Exposure_ShrinksAsTheStepLeavesTheReach()
+    public void Exposure_IsOrderedByHowFarTheStepTakesTheBody()
     {
-        // 立ったままなら来る線の届く範囲の中にいる（受ける理由がある）。届く範囲から遠ざかる足では、残る深さは増えない（単調）。
+        // 立ったままなら来る線の届く範囲の中にいる（受ける理由がある）。来る線から遠ざかる足ほど残る深さは小さく、近づく足ほど大きい（形からの順）。
+        // 十分に遠くへ出る足では 0（刃を出さない）。
         var sense = ShaftComing();
         var defense = new SwordDefense(Mode: DefenseMode.ParryAndStep, BlockWhenExposed: true);
         var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
-        var still = WeaponDefense.Exposure(sense, threat, defense, Vector3.Zero, Vector3.Zero, 1.007f);
+        var away = Vector3.Normalize(sense.Self.Rotate(Vector3.UnitZ) * -1f);
+        float At(Vector3 move, float walkSpeed) => WeaponDefense.Exposure(sense, threat, defense, move, Vector3.Zero, walkSpeed);
+        var still = At(Vector3.Zero, 1.007f);
         Assert.IsGreaterThan(0f, still, "standing still, the body is inside the reach");
-        var (move, head) = WeaponDefense.BestStep(sense, WeaponDefense.Lines(sense, false), defense, 1.007f, Vector3.UnitZ);
-        var stepped = WeaponDefense.Exposure(sense, threat, defense, move, head, 1.007f);
-        Assert.IsLessThanOrEqualTo(still, stepped, "the chosen step does not bring the body deeper into the reach");
-        var far = WeaponDefense.Exposure(sense, threat, defense, move, head, 100f);
-        Assert.AreEqual(0f, far, 1e-6f, "a step far enough leaves the reach entirely");
+        Assert.IsLessThanOrEqualTo(still, At(away, 1.007f), "stepping back does not go deeper");
+        Assert.IsGreaterThanOrEqualTo(still, At(-away, 1.007f), "stepping in does not get shallower");
+        Assert.AreEqual(0f, At(away, 100f), 1e-6f, "a step far enough leaves the reach entirely");
+        Assert.IsFalse(float.IsNaN(WeaponDefense.Exposure(sense, threat, defense with { HeadTime = 0f }, Vector3.Zero, Vector3.UnitX, 1.007f)), "no 0/0 when the head turns at once");
     }
 
     [TestMethod]
