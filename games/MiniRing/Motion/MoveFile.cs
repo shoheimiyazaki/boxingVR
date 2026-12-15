@@ -62,14 +62,13 @@ public sealed record MoveFile
                 throw new InvalidDataException("punch: expected punch only");
             }
 
-            if (!PunchBook.Names.TryGetValue(Id, out var technique))
+            if (PunchBook.Names.TryGetValue(Id, out var technique))
             {
-                throw new InvalidDataException($"id: unknown punch name '{Id}'");
+                var original = PunchBook.Default.MoveOf(technique);
+                if (Punch.Lead != original.Lead) { throw new InvalidDataException($"lead: expected {original.Lead}, got {Punch.Lead}"); }
+                if (Punch.ToBody != original.ToBody) { throw new InvalidDataException($"toBody: expected {original.ToBody}, got {Punch.ToBody}"); }
+                if (technique != Technique.Feint && Punch.Extend != 1f) { throw new InvalidDataException($"extend: expected 1, got {Punch.Extend}"); }
             }
-            var original = PunchBook.Default.MoveOf(technique);
-            if (Punch.Lead != original.Lead) { throw new InvalidDataException($"lead: expected {original.Lead}, got {Punch.Lead}"); }
-            if (Punch.ToBody != original.ToBody) { throw new InvalidDataException($"toBody: expected {original.ToBody}, got {Punch.ToBody}"); }
-            if (technique != Technique.Feint && Punch.Extend != 1f) { throw new InvalidDataException($"extend: expected 1, got {Punch.Extend}"); }
 
             foreach (var range in PunchRanges.Tunable)
             {
