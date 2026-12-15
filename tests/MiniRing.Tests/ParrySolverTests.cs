@@ -101,8 +101,22 @@ public sealed class ParrySolverTests
     }
 
     [TestMethod]
+    public void AOneHandedWeapon_IsNotHeldToTheLeftShoulder()
+    {
+        // 片手の武器（両手の間隔 0）の左手は盾・グローブの所へ別に動くので、右手を左の肩から届く所に縛らない: 体の右（-X）遠くへの受けでも、
+        // 右の肩から届けば条件の内（2026-12-15 のレビュー: 左手の届きを片手でも数えて、右への受けを外れと見ていた）。
+        var defense = SwordDefense.Parrying;
+        var sense = Sense();
+        var threat = Blow(new Vector3(-0.7f, 0.1f, 0.8f), new Vector3(-0.75f, 0.15f, 0.1f), new Vector3(0f, 0f, -6f), new Vector3(-0.1f, 0f, 0f));
+        var oneHanded = WeaponDefense.SolveParry(sense, threat, defense, BladeLength, 0f, Guard.Blade, Guard.Right);
+        Assert.AreEqual(0f, oneHanded.Violation, "片手なら右の肩からの届きと手首だけが条件");
+        Assert.IsGreaterThan(defense.ParryFit.Extension, Vector3.Distance(oneHanded.Right, LeftShoulder / Reach), "右手は左の肩から腕の届きより遠くてよい");
+    }
+
+    [TestMethod]
     public void TheShapeValues_RoundTripThroughTheTextbookJson()
     {
+        Assert.IsFalse(WeaponCatalog.Textbook(WeaponKind.Katana).ToJson().Contains("ParryFit", StringComparison.Ordinal), "ファイルの欄は Shape だけ（ParryFit は読み出しの便利な口）");
         var style = WeaponCatalog.Textbook(WeaponKind.Katana) with { Defense = SwordDefense.Parrying with { Shape = ParryShape.Default with { MinCross = 0.7f } } };
         var back = WeaponStyle.FromJson(style.ToJson());
         Assert.AreEqual(0.7f, back.Defense.ParryFit.MinCross);

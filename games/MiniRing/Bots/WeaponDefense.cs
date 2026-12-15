@@ -398,6 +398,27 @@ public static class WeaponDefense
     /// <summary>迎える点・接触点の候補の数。</summary>
     private const int SpanSamples = 4;
 
+    /// <summary>受ける刃の向きの候補（球の全体を方位 × 仰角の格子で。決まった順）。</summary>
+    private static readonly Vector3[] AxisGrid = BuildAxisGrid();
+
+    private static Vector3[] BuildAxisGrid()
+    {
+        var axes = new List<Vector3>();
+        for (var az = -90; az <= 90; az += AxisStepDegrees)
+        {
+            for (var el = -90; el <= 90; el += AxisStepDegrees)
+            {
+                var (sa, ca) = MathF.SinCos(az * MathF.PI / 180f);
+                var (se, ce) = MathF.SinCos(el * MathF.PI / 180f);
+                var grid = new Vector3(sa * ce, se, ca * ce);
+                axes.Add(grid);
+                axes.Add(-grid);
+            }
+        }
+
+        return [.. axes];
+    }
+
     /// <summary>
     /// 受けの形を解く（<see cref="Parry"/> の本体。体から離す前）。種類の分岐は無く、候補の連続の比べ。同じ入力なら同じ答え（決まった順の探索）。
     /// </summary>
@@ -418,8 +439,9 @@ public static class WeaponDefense
         var shoulderLeft = known ? sense.Self.WorldToLocal(sense.SelfBody.LeftShoulder) / reach : Vector3.Zero;
         // 振りは握りの側ほど遅い（回る物の速さは回る中心からの距離に比例）ので、迎える点は Bind と体へ来る点の近い方より握りの側だけ。
         var bindLimit = MathF.Min(threat.Along, defense.Bind);
-        var best = new ParrySolution(restHand, current, Vector3.UnitX, float.MaxValue);
-        var bestCost = float.MaxValue;
+        // 候補が 1 つも無いとき（交わる角の下限が格子より厳しい）の答え: 構えのまま、刃に直角な向きへ押す。
+        var best = new ParrySolution(restHand, current, SwordMotion.Perpendicular(Vector3.UnitX, current), float.PositiveInfinity);
+        var bestScore = float.MaxValue;
         for (var b = 0; b < SpanSamples; b++)
         {
             var bind = bindLimit * (1f - (fit.BindSpan * b / (SpanSamples - 1)));
@@ -447,46 +469,40 @@ public static class WeaponDefense
             // 迎える所より押す向きへ Drive だけ先を目標にする: 腕のバネが当たる時にもまだ押していて、来る線を払う（置いただけの刀は押し負ける）。
             // 負荷が大きいほど押し込みを弱め、来る向きへ手を逃がして刃の上を滑らせる。
             var meet = q - (v * defense.Lead) + (press * action.Drive) + (v * action.Yield);
-            for (var az = -90; az <= 90; az += AxisStepDegrees)
+            foreach (var axis in AxisGrid)
             {
-                for (var el = -90; el <= 90; el += AxisStepDegrees)
+                var cross = MathF.Acos(Math.Clamp(MathF.Abs(Vector3.Dot(axis, w)), 0f, 1f));
+                if (cross < fit.MinCross)
                 {
-                    var (sa, ca) = MathF.SinCos(az * MathF.PI / 180f);
-                    var (se, ce) = MathF.SinCos(el * MathF.PI / 180f);
-                    var grid = new Vector3(sa * ce, se, ca * ce);
-                    for (var sign = 1; sign >= -1; sign -= 2)
-                    {
-                        var axis = grid * sign;
-                        var cross = MathF.Acos(Math.Clamp(MathF.Abs(Vector3.Dot(axis, w)), 0f, 1f));
-                        if (cross < fit.MinCross)
-                        {
-                            continue;
-                        }
+                    continue;
+                }
 
-                        // 押し合いの力の向き: 2 本の線の共通の法線を、押す向きの側へ。
-                        var normal = Vector3.Cross(axis, w);
-                        normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : press;
-                        normal = Vector3.Dot(normal, press) < 0f ? -normal : normal;
-                        var shapeCost = (Vector3.Dot(axis, current) < 0f ? fit.TurnCost : 0f)
-                            + (fit.FaceCost * (1f - Vector3.Dot(normal, press)))
-                            + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross));
-                        for (var c = 0; c < SpanSamples; c++)
-                        {
-                            var contact = Math.Clamp(defense.Forte + (fit.ContactSpan * ((c - 1f) / (SpanSamples - 1))), 0f, 1f);
-                            var right = meet - (axis * (contact * bladeLength));
-                            var arm = right - shoulderRight;
-                            var armLength = arm.Length();
-                            var wrist = armLength > 1e-6f ? MathF.Acos(Math.Clamp(Vector3.Dot(arm / armLength, axis), -1f, 1f)) : 0f;
-                            var leftReach = Vector3.Distance(right - (axis * spacing), shoulderLeft);
-                            var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist);
-                            var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand));
-                            // 条件の内の形が先（外れが小さい方）、同じ外れなら重みの和が小さい方。
-                            if (violation < best.Violation || (violation == best.Violation && cost < bestCost))
-                            {
-                                best = new ParrySolution(right, axis, normal, violation);
-                                bestCost = cost;
-                            }
-                        }
+                // 押し合いの力の向き: 2 本の線の共通の法線を、押す向きの側へ。
+                var normal = Vector3.Cross(axis, w);
+                normal = normal.LengthSquared() > 1e-8f ? Vector3.Normalize(normal) : press;
+                normal = Vector3.Dot(normal, press) < 0f ? -normal : normal;
+                var shapeCost = (Vector3.Dot(axis, current) < 0f ? fit.TurnCost : 0f)
+                    + (fit.FaceCost * (1f - Vector3.Dot(normal, press)))
+                    + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross));
+                for (var c = 0; c < SpanSamples; c++)
+                {
+                    var contact = Math.Clamp(defense.Forte + (fit.ContactSpan * ((c - 1f) / (SpanSamples - 1))), 0f, 1f);
+                    var right = meet - (axis * (contact * bladeLength));
+                    var arm = right - shoulderRight;
+                    var armLength = arm.Length();
+                    var wrist = armLength > 1e-6f ? MathF.Acos(Math.Clamp(Vector3.Dot(arm / armLength, axis), -1f, 1f)) : 0f;
+                    // 両手で握る武器（間隔 > 0）は左手も左の肩から届く所に。片手の武器の左手は盾・グローブの所へ別に動く（SwordsmanBot が Left を置き直す）。
+                    var leftReach = spacing > 0f ? Vector3.Distance(right - (axis * spacing), shoulderLeft) : 0f;
+                    var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist);
+                    var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand));
+                    // 条件の内の形が先。条件の内に無ければ、外れの重みを足した和で比べる（外れのわずかな差で、大きく回る形へ跳ばない）。
+                    var feasible = violation <= 0f;
+                    var score = feasible ? cost : cost + (fit.ViolationCost * violation);
+                    var bestFeasible = best.Violation <= 0f;
+                    if ((feasible && !bestFeasible) || (feasible == bestFeasible && score < bestScore))
+                    {
+                        best = new ParrySolution(right, axis, normal, violation);
+                        bestScore = score;
                     }
                 }
             }

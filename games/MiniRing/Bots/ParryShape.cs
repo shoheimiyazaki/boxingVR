@@ -15,8 +15,10 @@ namespace MiniRing.Bots;
 /// <param name="TurnCost">受ける刃を今の向きから裏返す（逆向きに回す）ときに足す重み（回る途中で自分の体を通る）。</param>
 /// <param name="FaceCost">押し合いの向き（2 本の線の共通の法線）が、押したい向きからずれる重み（1 − |cos|）。</param>
 /// <param name="SquareCost">交わる角の、直角からのずれ [rad] の重み（直角に近いほど押す力が刃の上を滑らない）。</param>
+/// <param name="ViolationCost">条件の内の形が無いとき、条件からの外れ [腕の長さ + rad] に掛ける重み（ラボの 5/m を腕の長さで写した値）。外れの小さい形を選びつつ、
+/// 外れのわずかな差で大きく回る形へ跳ばない。</param>
 public sealed record ParryShape(float MinCross = 0.61f, float MaxWrist = 0.85f, float Extension = 0.95f, float BindSpan = 0.5f, float ContactSpan = 0.45f,
-    float MoveCost = 0.6f, float TurnCost = 0.4f, float FaceCost = 0.6f, float SquareCost = 0.15f)
+    float MoveCost = 0.6f, float TurnCost = 0.4f, float FaceCost = 0.6f, float SquareCost = 0.15f, float ViolationCost = 3f)
 {
     /// <summary>既定（ラボの測りで選んだ値）。</summary>
     public static ParryShape Default { get; } = new();
@@ -24,7 +26,8 @@ public sealed record ParryShape(float MinCross = 0.61f, float MaxWrist = 0.85f, 
     /// <summary>範囲の検査（外なら <see cref="ArgumentOutOfRangeException"/>）。</summary>
     public void Validate()
     {
-        WeaponStyle.InRange(MinCross, 0f, 1.5f, "Defense.Shape.MinCross");
+        // 上限 1.4 rad（80°）: 刃の向きの候補は 10° 刻みなので、来る線と直角の帯がこれより細いと候補が無くなる。
+        WeaponStyle.InRange(MinCross, 0f, 1.4f, "Defense.Shape.MinCross");
         WeaponStyle.InRange(MaxWrist, 0.1f, 3.2f, "Defense.Shape.MaxWrist");
         WeaponStyle.InRange(Extension, 0.3f, 1.5f, "Defense.Shape.Extension");
         WeaponStyle.InRange(BindSpan, 0f, 1f, "Defense.Shape.BindSpan");
@@ -33,5 +36,6 @@ public sealed record ParryShape(float MinCross = 0.61f, float MaxWrist = 0.85f, 
         WeaponStyle.InRange(TurnCost, 0f, 10f, "Defense.Shape.TurnCost");
         WeaponStyle.InRange(FaceCost, 0f, 10f, "Defense.Shape.FaceCost");
         WeaponStyle.InRange(SquareCost, 0f, 10f, "Defense.Shape.SquareCost");
+        WeaponStyle.InRange(ViolationCost, 0f, 100f, "Defense.Shape.ViolationCost");
     }
 }

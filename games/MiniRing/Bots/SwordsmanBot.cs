@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 using MiniRing.Motion;
 
 namespace MiniRing.Bots;
@@ -54,7 +55,8 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
 
-    /// <summary>受けの形を選ぶ式の値（<see cref="Shape"/>、無ければ既定）。</summary>
+    /// <summary>受けの形を選ぶ式の値（<see cref="Shape"/>、無ければ既定）。JSON には書かない（ファイルの欄は <see cref="Shape"/>）。</summary>
+    [JsonIgnore]
     public ParryShape ParryFit => Shape ?? ParryShape.Default;
 
     /// <summary>範囲の検査をして自分を返す（外なら <see cref="ArgumentOutOfRangeException"/>）。範囲は、試して採った値（<see cref="Adopted"/>・<see cref="Parrying"/>・guardspar の探索）を含む余裕。</summary>
