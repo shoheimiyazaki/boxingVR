@@ -7,7 +7,7 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class FighterKitMcpTests
 {
-    private static readonly string[] ExpectedTools = ["fighter_moves", "fighter_move_validate", "fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "fighter_history", "fighter_restore", "ask_user", "get_feedback", "compare_versions", "ct", "studio_open", "studio_status", "show", "narrate", "capture", "measure", "play", "spar", "drill_scene", "studio_play_scene", "studio_edit_move"];
+    private static readonly string[] ExpectedTools = ["fighter_moves", "fighter_move_validate", "fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "fighter_history", "fighter_restore", "ask_user", "get_feedback", "compare_versions", "ct", "studio_open", "studio_status", "show", "narrate", "capture", "measure", "play", "spar", "drill_scene", "studio_play_scene", "studio_edit_move", "studio_undo_move"];
 
     [TestMethod]
     public async Task Stdio_ListsToolsAndPreservesCliEnvelopeAndFailedEdits()
@@ -75,6 +75,8 @@ public sealed class FighterKitMcpTests
             Assert.IsTrue((bool)validMove["ok"]!);
             var editedMove = await Tool(32, "studio_edit_move", new JsonObject { ["id"] = "mcp-test", ["move"] = "jab", ["values"] = new JsonObject { ["lateral"] = 0.4 } });
             Assert.IsTrue((bool)editedMove["ok"]!);
+            Assert.IsNotNull(editedMove["measure"], editedMove.ToJsonString());
+            Assert.IsNotNull(editedMove["measure"]!["before"]!["impulseNs"]);
             Assert.AreEqual(.4f, MiniRing.Motion.MoveFile.Load(movePath).Punch!.Lateral, 1e-6f);
             var beforeInvalidMove = File.ReadAllText(movePath);
             var rejectedEdit = await Tool(33, "studio_edit_move", new JsonObject { ["id"] = "mcp-test", ["move"] = "jab", ["values"] = new JsonObject { ["lateral"] = 999 } });

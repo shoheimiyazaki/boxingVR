@@ -247,7 +247,7 @@ internal static class FighterMcpTools
     public static CallToolResult Read(string id, string? root = null) => Data("read", () => FighterMcpData.Read(Root(root), id));
 
     /// <summary>play の技の名前 → 袋打ちの型（<c>Combo.All</c> の名前。手から技が 1 つに決まる単発）。</summary>
-    private static readonly Dictionary<string, string> PlayCombos = new(StringComparer.Ordinal)
+    internal static readonly Dictionary<string, string> PlayCombos = new(StringComparer.Ordinal)
     {
         ["jab"] = "1", ["cross"] = "2", ["lead-hook"] = "3", ["rear-hook"] = "4", ["lead-uppercut"] = "5", ["rear-uppercut"] = "6", ["one-two"] = "1-2",
     };

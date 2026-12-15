@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using MiniRing.Studio;
+using MiniRing.Training;
 
 namespace MiniRing.FighterKit;
 
@@ -116,9 +117,51 @@ internal static class FighterMcpStudioTools
         try
         {
             var folder = Kit.Root(KitArgs.Parse(root is null ? [] : ["--root", root]));
+            var before = MeasureBag(folder, id, move);
             var result = StudioMoveEditor.Edit(folder, id, move, values);
-            StudioClient.Narrate($"{id}: {move} の経路を保存しました");
-            return Json(new { ok = true, move = result });
+            var after = MeasureBag(folder, id, move);
+            StudioClient.Narrate($"{id}: {move} の経路を保存しました" + (before is { } b && after is { } a ? $"（J {b.Impulse:0.0} → {a.Impulse:0.0}）" : ""));
+            return Json(new { ok = true, move = result, measure = Compare(before, after) });
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+            return Json(new { ok = false, error = e.Message }, true);
+        }
+    }
+
+    private readonly record struct BagMean(double Impulse, double Energy, double Speed, double Mass, int Landed);
+
+    /// <summary>同じ種・同じ体で袋を 8 秒打たせた平均（play と同じ BagSession）。測れない技・武器持ちは null。</summary>
+    private static BagMean? MeasureBag(string root, string id, string move)
+    {
+        if (!FighterMcpTools.PlayCombos.TryGetValue(move, out var combo)) { return null; }
+        var fighter = FighterMcpData.Resolve(root, id).Character;
+        if (fighter.Weapon is not null) { return null; }
+        var run = BagSession.Run(fighter.Style, fighter.Build, [new BagRound(combo, 8f)], 1);
+        if (run.Punches.Count == 0) { return new BagMean(0, 0, 0, 0, 0); }
+        return new BagMean(run.Punches.Average(p => p.Impulse), run.Punches.Average(p => p.Energy), run.Punches.Average(p => p.Speed), run.Punches.Average(p => p.ImpactMass), run.Punches.Count);
+    }
+
+    private static object? Compare(BagMean? before, BagMean? after)
+        => before is { } b && after is { } a
+            ? new
+            {
+                seed = 1, seconds = 8,
+                before = new { impulseNs = Math.Round(b.Impulse, 3), energyJ = Math.Round(b.Energy, 3), approachSpeedMs = Math.Round(b.Speed, 3), impactMassKg = Math.Round(b.Mass, 3), landed = b.Landed },
+                after = new { impulseNs = Math.Round(a.Impulse, 3), energyJ = Math.Round(a.Energy, 3), approachSpeedMs = Math.Round(a.Speed, 3), impactMassKg = Math.Round(a.Mass, 3), landed = a.Landed },
+                deltaImpulseNs = Math.Round(a.Impulse - b.Impulse, 3),
+            }
+            : null;
+
+    [McpServerTool(Name = "studio_undo_move"), Description("直前の拳の経路の保存を取り消す（履歴は窓・MCPで共有、20 件）/ Undo the last saved punch path edit.")]
+    public static CallToolResult UndoMove(string id, string move, string? root = null)
+    {
+        try
+        {
+            var folder = Kit.Root(KitArgs.Parse(root is null ? [] : ["--root", root]));
+            if (!StudioMoveEditor.Undo(folder, id, move)) { return Json(new { ok = false, error = "元に戻す履歴がありません" }, true); }
+            StudioClient.Narrate($"{id}: {move} の経路を元に戻しました");
+            return Json(new { ok = true });
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
