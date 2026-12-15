@@ -817,7 +817,18 @@ public sealed class SwordsmanBot : IFighterControl
         : _time >= _lungeFrom ? command with { Step = face * _lungeShare, MoveWorld = Vector3.Zero }
         : command with { MoveWorld = Vector3.Zero };
 
-    public FighterCommand Read(in FighterSense sense, float dt)
+    /// <summary>構えの足の置き方（教科書の <see cref="WeaponStyle.Feet"/>）。null なら体の調整の構え。どの指令にも同じ値を載せる。</summary>
+    public FootStance? Feet
+    {
+        get => _feet;
+        init => _feet = value?.Validated();
+    }
+
+    private readonly FootStance? _feet;
+
+    public FighterCommand Read(in FighterSense sense, float dt) => ReadCore(sense, dt) with { Stance = _feet };
+
+    private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
         _time += dt;
         _armReach = sense.ArmReach;

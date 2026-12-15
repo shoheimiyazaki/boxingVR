@@ -8,7 +8,7 @@ namespace MiniRing.Tests;
 
 /// <summary>
 /// 踏み込み（docs/plans/SWORD_LUNGE_PLAN.md）: 脚のバネの踏み込みの速さが人の踏み込み（フェンシングのランジの重心の最高速 1.9〜2.4 m/s）の帯にあり、
-/// 倒れずに前足で止まること。刀の剣士が剣先の触れる間合いの際で待ち、そこから詰めて脚のバネを放って打つこと。
+/// 倒れずに前足で止まること。刀の剣士が右足を前に構え、剣先の触れる間合いの際で待ち、そこから詰めて脚のバネを放って打つこと。
 /// </summary>
 [TestClass]
 [TestCategory("slow")]
@@ -54,12 +54,14 @@ public sealed class SwordLungeTests
         var technique = techniques.First(t => t.Name == "flow-men");
         var lunge = WeaponCatalog.Textbook(WeaponKind.Katana).Lunge;
         Assert.IsNotNull(lunge, "刀の教科書に踏み込みが無い");
-        var bot = new SwordsmanBot([technique], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate, rest: 1000f) { Lunge = lunge, StartRest = 2f };
-        var target = new SwordsmanBot([technique], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate) { Passive = true };
+        var feet = WeaponCatalog.Textbook(WeaponKind.Katana).Feet;
+        var bot = new SwordsmanBot([technique], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate, rest: 1000f) { Lunge = lunge, StartRest = 2f, Feet = feet };
+        var target = new SwordsmanBot([technique], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate) { Passive = true, Feet = feet };
         using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("stand", _ => target, _ => bot, CpuWeapon: WeaponKind.Katana, PlayerWeapon: WeaponKind.Katana,
             CpuTwoHanded: true, PlayerTwoHanded: true));
         var before = game.Cpu.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
         float? waitGap = null;
+        float? rightAhead = null;
         var peak = 0f;
         var started = -1f;
         for (var t = 0f; t < 8f; t += Dt)
@@ -72,6 +74,9 @@ public sealed class SwordLungeTests
                 // 休みの終わり: 自分の剣先と相手の剣先が、胸から相手の向きへ出た長さの和（剣先の触れる距離）と比べる。
                 var face = Vector3.Normalize(toOpponent);
                 waitGap = toOpponent.Length() - (TipOut(game, game.Player, face) + TipOut(game, game.Cpu, -face));
+                // 刀の構えは右足が前（教科書の Feet）。足の運びの [Lead] は本人の左足、[Rear] は右足。
+                var footwork = game.Player.Footwork;
+                rightAhead = Vector3.Dot(footwork.Pose(Footwork.Rear).Ball - footwork.Pose(Footwork.Lead).Ball, face);
             }
 
             if (bot.Current is not null && started < 0f)
@@ -87,11 +92,21 @@ public sealed class SwordLungeTests
 
         Assert.IsNotNull(waitGap);
         Assert.IsTrue(MathF.Abs(waitGap.Value) < 0.25f, $"休む間の距離が剣先の触れる距離から {waitGap:+0.00;-0.00} m ずれている");
+        Assert.IsTrue(rightAhead > 0.15f, $"刀の構えで右足が左足より前に無い（{rightAhead:0.00} m）");
         Assert.IsTrue(started >= 0f, "技を出さなかった");
         Assert.IsTrue(bot.UsedLunge[0] > 0.5f, $"踏み込まずに打った（割合 {bot.UsedLunge[0]:0.00}）");
         Assert.IsTrue(bot.UsedAt[0] - bot.UsedRange[0] > 0.3f, "技の間合いより十分外から打ち出していない");
         Assert.IsTrue(peak > 1.5f, $"踏み込みの重心の最高速 {peak:0.00} m/s（脚のバネを放てていない）");
         Assert.IsTrue(before - game.Cpu.Voxels.Parts.Sum(p => p.Body.Grid.FilledCount) > 0, "踏み込みの打ちが届いていない");
+    }
+
+    /// <summary>刀の構えは右足が前（教科書の Feet）。名簿の刀の選手（jin）の教育を通っても残り、刀以外の教科書はボクサーと同じ構え（null）のまま。</summary>
+    [TestMethod]
+    public void KatanaStance_PutsTheRightFootForward_ForTheRosterToo()
+    {
+        Assert.IsTrue(WeaponCatalog.Textbook(WeaponKind.Katana).Feet is { Length: < 0f }, "刀の教科書の構えが右足前でない");
+        Assert.IsTrue(MiniRing.Characters.CharacterRoster.Get("jin").WeaponStyle?.Feet is { Length: < 0f }, "jin の教育を通った構えが右足前でない");
+        Assert.IsNull(WeaponCatalog.Textbook(WeaponKind.Longsword).Feet, "ロングソードの構えは変えていない");
     }
 
     private static float TipOut(BoxingGame game, Fighter fighter, Vector3 face)

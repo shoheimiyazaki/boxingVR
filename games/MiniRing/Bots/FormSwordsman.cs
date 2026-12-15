@@ -266,6 +266,7 @@ public static class FormSwordsman
             Clearance = style.Clearance,
             Stance = style.Stance,
             Lunge = style.Lunge,
+            Feet = style.Feet,
             Pacing = style.Pacing,
             Weights = style.TechniqueWeights,
             PlanMinReach = style.InnerMinReach is null ? 0f : style.MinReach,

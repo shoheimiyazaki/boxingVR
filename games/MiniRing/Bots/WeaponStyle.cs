@@ -36,6 +36,9 @@ public sealed record WeaponStyle
     /// <summary>間合いの際で待ち、脚のバネの踏み込みで技の間合いへ詰める（<see cref="SwordLunge"/>）。null なら歩いて詰める（今まで）。</summary>
     public SwordLunge? Lunge { get; init; }
 
+    /// <summary>構えの足の置き方（<see cref="FootStance"/>、刀は右足が前）。null なら体の調整の構え（ボクサーと同じ左足が前）。</summary>
+    public FootStance? Feet { get; init; }
+
     /// <summary>狙いの付け方（通り道のずらし方）。</summary>
     public AimTuning Aim { get; init; } = new();
 
@@ -162,6 +165,7 @@ public sealed record WeaponStyle
         _ = Aim.Validated();
         _ = Stance?.Validated();
         _ = Lunge?.Validated();
+        _ = Feet?.Validated();
         if (Clearance is { } clearance)
         {
             Check(clearance);

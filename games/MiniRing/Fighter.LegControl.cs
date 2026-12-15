@@ -201,7 +201,7 @@ public sealed partial class Fighter
             lead.ReachRatio > 0.995f, _legParts[Footwork.Rear].ReachRatio > 0.995f, BallOnGround(lead), BallOnGround(_legParts[Footwork.Rear]), MathF.Max(0.3f * legLength, reach),
             LeadFree: leadFree, RearFree: rearFree,
             LegHeld: _legParts[0].Command is { IsKneeControl: true } || _legParts[1].Command is { IsKneeControl: true }, Travel: _travelCommanded,
-            Coast: GlideCoast(pelvis.LinearVelocity), Braking: GlideCaught, Thrust: Thrust(command));
+            Coast: GlideCoast(pelvis.LinearVelocity), Braking: GlideCaught, Thrust: Thrust(command), Stance: command.Stance);
         if (_tuning.SupportFromGround)
         {
             // 支えが床から出る体では、倒れていくのは上体の傾きを含む全身の重心: 捕捉点を重心から出す（Fighter.Support.cs）。

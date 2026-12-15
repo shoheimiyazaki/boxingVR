@@ -244,11 +244,32 @@ public readonly record struct FootPose(Vector3 Ball, float Yaw, float HeelRaise,
 /// 持ち上がらない（構えを直す 1 歩は前の足から出る。蹴る足を先に振り出すと、蹴る足が無くなってバネを放てなかった: BodyVersion 130、docs/plans/SWORD_LUNGE_PLAN.md）。</param>
 /// <param name="Braking">ステップで蹴り出した勢いを、体より前に着いた足が受け止めている（止まりつつある）。その間は「倒れていく」と数えず、受け止めている足は踏み出さない
 /// （後ろの足を引き付ける。着いたばかりの前足をまた踏み出すと、受け止める足が無くなって走り続けた）。</param>
+/// <param name="Stance">構えの足の置き方（指令の <see cref="FighterCommand.Stance"/>）。null なら体の調整の構え。</param>
 /// <param name="LegHeld">どちらかの脚を膝の制御の指令（<see cref="LegCommand.IsKneeControl"/>）が動かしている。その間は新しい 1 歩を踏み出さない（残る足が軸足）。</param>
 public readonly record struct FootworkInput(float FacingYaw, Vector2 Body, Vector2 BodyVelocity, float Omega, Vector2 Intent, float Twist, float Weight, float LegLength,
     bool LeadOverreach = false, bool RearOverreach = false, Vector2? LeadBall = null, Vector2? RearBall = null, float Reach = 0f, float HipOffset = 0f, bool LeadFree = false, bool RearFree = false,
     Vector2? Com = null, Vector2? ComVelocity = null, bool LegHeld = false, Vector2 ComAcceleration = default, bool Travel = true,
-    float? LeadLoadShare = null, float? RearLoadShare = null, float UnloadedShare = 0f, Vector2 Coast = default, bool Braking = false, Vector2 Thrust = default);
+    float? LeadLoadShare = null, float? RearLoadShare = null, float UnloadedShare = 0f, Vector2 Coast = default, bool Braking = false, Vector2 Thrust = default,
+    FootStance? Stance = null);
+
+/// <summary>
+/// 構えの足の置き方（入力の側の目標: <see cref="FighterCommand.Stance"/>）。教科書の構えが決める（刀は右足が前）。体の足の運びはこの置き場所へ足を運ぶ。
+/// null の間は体の調整（<see cref="FootworkTuning.StanceLength"/> など、ボクサーの左足が前の構え）。
+/// </summary>
+/// <param name="Length">左足の母指球が右足の母指球より前に出る長さ [脚の長さ]。負なら右足が前（刀の構え）。</param>
+/// <param name="Width">左右の幅 [脚の長さ]（左足が左）。</param>
+/// <param name="LeftToeDegrees">左足のつま先の向き [度]（向いている方向から。正で左 = 外へ開く）。</param>
+/// <param name="RightToeDegrees">右足のつま先の向き [度]（負で右 = 外へ開く）。</param>
+public readonly record struct FootStance(float Length, float Width, float LeftToeDegrees = 0f, float RightToeDegrees = 0f)
+{
+    /// <summary>有限で、人が立てる範囲の値か。</summary>
+    public bool IsValid =>
+        float.IsFinite(Length) && float.IsFinite(Width) && float.IsFinite(LeftToeDegrees) && float.IsFinite(RightToeDegrees)
+        && MathF.Abs(Length) <= 1f && Width is >= 0f and <= 1f && MathF.Abs(LeftToeDegrees) <= 60f && MathF.Abs(RightToeDegrees) <= 60f;
+
+    /// <summary>形の検査をして自分を返す。</summary>
+    public FootStance Validated() => IsValid ? this : throw new ArgumentOutOfRangeException(nameof(Length), "構えの足の置き方が範囲の外です。");
+}
 
 /// <summary>
 /// 足の置き場所を決めるモデル（倒立振子 + 構え）。ボクサーは左足が常に前（オーソドックス）。
@@ -292,6 +313,7 @@ public sealed class Footwork
     {
         ArgumentNullException.ThrowIfNull(tuning);
         _tuning = tuning;
+        _stance = new FootStance(tuning.StanceLength, tuning.StanceWidth, tuning.LeadYawDegrees, tuning.RearYawDegrees);
     }
 
     /// <summary>踏み出している足（<see cref="Lead"/> / <see cref="Rear"/>）。両足が着いていれば −1。</summary>
@@ -413,6 +435,7 @@ public sealed class Footwork
         _sinceStep += dt;
         _caughtLanding = false;
         _coasting = input.Coast.LengthSquared() > 1e-6f;
+        _stance = input.Stance is { IsValid: true } stance ? stance : new FootStance(_tuning.StanceLength, _tuning.StanceWidth, _tuning.LeadYawDegrees, _tuning.RearYawDegrees);
         Swing? aborted = null;
         if (_swinging >= 0)
         {
@@ -472,12 +495,15 @@ public sealed class Footwork
     /// <summary>構えの位置（向きの座標で、前足 = 左前・後ろ足 = 右後ろ）。</summary>
     private Vector2 StanceOffset(int foot)
     {
-        var x = 0.5f * _tuning.StanceWidth * _legLength;
-        var z = 0.5f * _tuning.StanceLength * _legLength;
+        var x = 0.5f * _stance.Width * _legLength;
+        var z = 0.5f * _stance.Length * _legLength;
         return foot == Lead ? new Vector2(x, z) : new Vector2(-x, -z);
     }
 
-    private float StanceYaw(int foot) => (foot == Lead ? _tuning.LeadYawDegrees : _tuning.RearYawDegrees) * MathF.PI / 180f;
+    private float StanceYaw(int foot) => (foot == Lead ? _stance.LeftToeDegrees : _stance.RightToeDegrees) * MathF.PI / 180f;
+
+    /// <summary>この歩の構えの足の置き方（指令の <see cref="FootworkInput.Stance"/>、無ければ体の調整の構え）。</summary>
+    private FootStance _stance;
 
     /// <summary>
     /// 踏み出している足を運び終えると、今の構えの位置（足の置き場所）から、ここで下ろすより <see cref="FootworkTuning.StepThreshold"/> 以上遠くなるか
@@ -742,11 +768,14 @@ public sealed class Footwork
     private Vector2 KeepStance(int foot, Vector2 target, Vector2 other, float yaw)
     {
         var local = Unrotate(target - other, yaw);
-        var minZ = 0.25f * _tuning.StanceLength * _legLength;
-        var minX = 0.25f * _tuning.StanceWidth * _legLength;
+        // 前後は構えの向きのまま（左足が前の構えなら左足が右足より前、右足が前の構えなら右足が前）に保つ。
+        var front = _stance.Length >= 0f ? 1f : -1f;
+        var minZ = 0.25f * MathF.Abs(_stance.Length) * _legLength;
+        var minX = 0.25f * _stance.Width * _legLength;
         var maxSpread = (_coasting ? _tuning.LungeSpread : _tuning.MaxSpread) * _legLength;
         var sign = foot == Lead ? 1f : -1f; // 前足から見た相手の足は右後ろ、後ろ足から見れば左前
-        local = new Vector2(sign * MathF.Max(sign * local.X, minX), sign * MathF.Max(sign * local.Y, minZ));
+        var along = sign * front;
+        local = new Vector2(sign * MathF.Max(sign * local.X, minX), along * MathF.Max(along * local.Y, minZ));
         local = ClampLength(local, maxSpread);
         return other + Rotate(local, yaw);
     }

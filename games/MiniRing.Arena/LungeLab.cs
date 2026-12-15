@@ -81,8 +81,9 @@ internal static class LungeLab
     {
         // 始めは間合いの際（相手の剣先と触れる所）で構えて待ち、そこから狙う。相手は同じ武器を構えて立つだけ（打たない・守らない）。
         var twoHanded = weapon is not (WeaponKind.IronSword or WeaponKind.WoodenClub);
-        var bot = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), seed, SwordStance.Rate, rest: 1000f) { Lunge = lunge, StartRest = 2f }; // 歩く: 踏み込み無し（今までの、遠間で構えて技の間合いへ歩いて詰める）
-        var target = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), seed, SwordStance.Rate) { Passive = true };
+        var feet = WeaponCatalog.Textbook(weapon).Feet; // 構えの足は教科書のまま（刀は右足が前）
+        var bot = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), seed, SwordStance.Rate, rest: 1000f) { Lunge = lunge, StartRest = 2f, Feet = feet }; // 歩く: 踏み込み無し（今までの、遠間で構えて技の間合いへ歩いて詰める）
+        var target = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), seed, SwordStance.Rate) { Passive = true, Feet = feet };
         using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("stand", _ => target, _ => bot, CpuWeapon: weapon, PlayerWeapon: weapon,
             CpuTwoHanded: twoHanded, PlayerTwoHanded: twoHanded));
         var victim = game.Cpu.Voxels!;
