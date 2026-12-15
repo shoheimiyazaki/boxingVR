@@ -4299,11 +4299,8 @@ public sealed partial class Fighter
             var (ulnar, radial) = HandSkeleton.Range(1);
             var twistLimit = MathF.Min(tuning.ForearmPronationRadians, tuning.ForearmSupinationRadians);
             var over = tuning.WristOverLimitWeight;
-            var best = e1;
-            var bestCost = float.MaxValue;
-            for (var i = 0; i < SwivelSamples; i++)
+            float Cost(float phi)
             {
-                var phi = 2f * MathF.PI * i / SwivelSamples;
                 var bend = (MathF.Cos(phi) * e1) + (MathF.Sin(phi) * e2);
                 var forearm = Vector3.Normalize(hand - (shoulder + (d * a) + (bend * h)));
                 var normal = Vector3.Cross(bend, d); // = ArmIk.BendNormal（極の向きと肩 → 拳の軸から）
@@ -4312,16 +4309,32 @@ public sealed partial class Fighter
                 var radialAngle = AngleBetween(forearm, thumb) - (MathF.PI / 2f);
                 var swungBack = Vector3.Transform(handBack, ShortestArc(handX, forearm));
                 var twist = MathF.Atan2(Vector3.Dot(Vector3.Cross(neutralBack, swungBack), forearm), Vector3.Dot(neutralBack, swungBack));
-                var cost = Strain(dorsal / (dorsal >= 0f ? -extension : flexion), over) + Strain(radialAngle / (radialAngle >= 0f ? radial : -ulnar), over)
+                return Strain(dorsal / (dorsal >= 0f ? -extension : flexion), over) + Strain(radialAngle / (radialAngle >= 0f ? radial : -ulnar), over)
                     + Strain(twist / twistLimit, over) + (tuning.GripSwivelDefaultBias * (1f - MathF.Cos(phi)))
                     + (_lastSwivel is { } previous ? tuning.GripSwivelPreviousBias * (1f - Vector3.Dot(bend, previous)) : 0f);
+            }
+
+            var step = 2f * MathF.PI / SwivelSamples;
+            var bestPhi = 0f;
+            var bestCost = float.MaxValue;
+            for (var i = 0; i < SwivelSamples; i++)
+            {
+                var cost = Cost(step * i);
                 if (cost < bestCost)
                 {
-                    bestCost = cost;
-                    best = bend;
+                    (bestCost, bestPhi) = (cost, step * i);
                 }
             }
 
+            // 候補の刻み（10°）のまま選ぶと、構えの間も肘の目標が 10° ずつ跳んで切っ先が揺れ続けるので、前後の候補との放物線で最小の所まで詰める。
+            var (before, after) = (Cost(bestPhi - step), Cost(bestPhi + step));
+            var curvature = before - (2f * bestCost) + after;
+            if (curvature > 1e-6f)
+            {
+                bestPhi += Math.Clamp(0.5f * (before - after) / curvature, -0.5f, 0.5f) * step;
+            }
+
+            var best = (MathF.Cos(bestPhi) * e1) + (MathF.Sin(bestPhi) * e2);
             _lastSwivel = best;
             return shoulder + (best * reach);
         }
