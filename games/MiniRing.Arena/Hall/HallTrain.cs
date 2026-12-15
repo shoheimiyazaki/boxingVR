@@ -22,6 +22,7 @@ internal static class HallTrain
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     private static readonly bool[] Corners = [true, false];
+    private static readonly System.Text.Json.JsonSerializerOptions Pretty = new() { WriteIndented = true };
 
     public static int Run(HallStore store, Options o)
     {
@@ -51,11 +52,20 @@ internal static class HallTrain
         var parentNode = JsonNode.Parse(File.ReadAllText(parentPath))!.AsObject();
         var parentBot = parentNode["education"]?["weaponBot"] as JsonObject;
 
+        if (parent.WeaponStyle?.Overrun is null)
+        {
+            // 遺伝子は Overrun を必ず値で書く。null（技を最後まで出す）の親を値へ写すと、始めの平均が親と違う教育になる
+            throw new InvalidOperationException($"{parentId} の武器のスタイルは Overrun が null です（遺伝子は値で書くので、親と同じ所から始められない）。");
+        }
+
         var ratings = HallCommand.RatingsOf(store);
         var members = store.LoadMembers();
-        var opponents = members.OrderByDescending(m => ratings[m.Id]).ThenBy(m => m.Id, StringComparer.Ordinal).Take(opponentCount).ToList();
-
+        var fresh = new TrainArgs(parentId, gens, lambda, seedsPerGen, sigma, cmaSeed, store.Hall.Seconds, genome.Dimension,
+            [.. members.OrderByDescending(m => ratings[m.Id]).ThenBy(m => m.Id, StringComparer.Ordinal).Take(opponentCount).Select(m => m.Id)]);
+        var argsPath = Path.Combine(work, "args.json");
         var statePath = Path.Combine(work, "cma.json");
+        var args = TrainArgs.Resume(argsPath, statePath, fresh);
+        var opponents = args.Opponents.Select(x => members.Single(m => m.Id == x)).ToList();
         var cma = File.Exists(statePath)
             ? CmaEs.LoadState(File.ReadAllText(statePath))
             : new CmaEs(genome.Encode(parent.WeaponStyle ?? throw new InvalidOperationException("親の武器のスタイルが解決できません。")), cmaSeed, sigma, maximize: true, lambda: lambda, maxGenerations: gens);
@@ -108,6 +118,34 @@ internal static class HallTrain
         return 0;
     }
 
+    /// <summary>
+    /// 練習の引数（最初の回で <c>args.json</c> に書く）。再開は同じ引数でだけ続ける: 相手・種の数・λ などが違えば、同じ分布に別の目的の点が混ざる。
+    /// 相手は最初の回のレーティングの上位で決め、以後は書いた id を読む（間に関門が入っても変わらない）。
+    /// </summary>
+    internal sealed record TrainArgs(string Parent, int Gens, int Lambda, int Seeds, float Sigma, int CmaSeed, float Seconds, int Dimension, IReadOnlyList<string> Opponents)
+    {
+        /// <summary>最初の回なら <paramref name="fresh"/> を書いて返す。続きなら書いてある引数を返す（相手以外が <paramref name="fresh"/> と違えば断る）。</summary>
+        public static TrainArgs Resume(string argsPath, string statePath, TrainArgs fresh)
+        {
+            if (!File.Exists(argsPath))
+            {
+                if (File.Exists(statePath))
+                {
+                    throw new InvalidOperationException($"{statePath} はあるのに {argsPath} がありません（引数の分からない状態からは続けない）。別の id で始め直してください。");
+                }
+
+                File.WriteAllText(argsPath, System.Text.Json.JsonSerializer.Serialize(fresh, Pretty));
+                return fresh;
+            }
+
+            var saved = System.Text.Json.JsonSerializer.Deserialize<TrainArgs>(File.ReadAllText(argsPath)) ?? throw new InvalidDataException($"{argsPath} が読めません。");
+            var same = saved.Parent == fresh.Parent && saved.Gens == fresh.Gens && saved.Lambda == fresh.Lambda && saved.Seeds == fresh.Seeds
+                && saved.Sigma == fresh.Sigma && saved.CmaSeed == fresh.CmaSeed && saved.Seconds == fresh.Seconds && saved.Dimension == fresh.Dimension;
+            return same ? saved : throw new InvalidOperationException(
+                $"続きの引数が最初の回と違います（{argsPath}: 親 {saved.Parent}・世代 {saved.Gens}・λ {saved.Lambda}・種 {saved.Seeds}・σ {saved.Sigma}・CMA の種 {saved.CmaSeed}・{saved.Seconds} 秒・次元 {saved.Dimension}）。同じ引数で続けるか、別の id で始め直してください。");
+        }
+    }
+
     /// <summary>親のファイルの教育を <paramref name="weaponBot"/> に替えた候補を <c>&lt;id&gt;.json</c> に書く（名簿の決まり: ファイル名 = id）。</summary>
     internal static string Write(string work, string id, JsonObject parentNode, JsonObject weaponBot, JsonObject? record = null)
     {
@@ -124,7 +162,7 @@ internal static class HallTrain
         }
 
         var path = Path.Combine(work, id + ".json");
-        File.WriteAllText(path, node.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        File.WriteAllText(path, node.ToJsonString(Pretty));
         return path;
     }
 
