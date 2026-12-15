@@ -7,6 +7,24 @@ namespace MiniRing.Tests;
 public sealed class MoveFileTests
 {
     [TestMethod]
+    public void FlowMovesAreRejectedForOtherWeapons()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        Directory.CreateDirectory(package);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            MoveExport.Write(Path.Combine(package, "moves"));
+            var error = Assert.ThrowsExactly<InvalidDataException>(() => MiniRing.Characters.CharacterRoster.LoadFile(package));
+            StringAssert.Contains(error.Message, "????????????");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
     public void PunchIdentityMustMatchTechniqueDefaults()
     {
         var original = PunchBook.Default.MoveOf(Technique.Jab);

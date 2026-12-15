@@ -240,6 +240,10 @@ public static class CharacterRoster
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
                 var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves, FlowOverrides = source.Flows };
+                if (character.FlowOverrides is { Count: > 0 } && (character.Weapon != WeaponKind.Katana || character.WeaponStyle is null))
+                {
+                    throw new InvalidDataException("flow ????????????????");
+                }
                 ValidateEducation(character, known);
                 list.Add((order, character));
             }
