@@ -15,7 +15,7 @@ public sealed class ComboStepsJsonConverter : JsonConverter<IReadOnlyList<Techni
         var steps = new List<Technique>();
         while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
         {
-            if (reader.TokenType == JsonTokenType.String && PunchBook.Names.TryGetValue(reader.GetString()!, out var named))
+            if (reader.TokenType == JsonTokenType.String && PunchBook.Names.TryGetValue(reader.GetString()!.ToLowerInvariant(), out var named))
             {
                 steps.Add(named);
             }
@@ -25,7 +25,8 @@ public sealed class ComboStepsJsonConverter : JsonConverter<IReadOnlyList<Techni
             }
             else
             {
-                throw new JsonException("Unknown combo move name or technique value.");
+                using var invalid = JsonDocument.ParseValue(ref reader);
+                throw new JsonException($"Unknown combo move {invalid.RootElement.GetRawText()} at steps[{steps.Count}].");
             }
         }
         if (reader.TokenType != JsonTokenType.EndArray)
