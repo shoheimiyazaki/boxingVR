@@ -23,7 +23,7 @@ internal sealed class StudioPunchScene(MoveFile move, Hand lead) : IFighterContr
     private static readonly Vector4 HandleColor = new(1f, .7f, .2f, 1f);
 
     private Hand Hand => HandOf(Preview.Punch!);
-    private Hand HandOf(PunchMove punch) => punch.Lead ? lead : lead == Hand.Left ? Hand.Right : Hand.Left;
+    private Hand HandOf(PunchMove punch) => PunchBook.Default.MoveOf(PunchBook.Names[Saved.Id]).Lead ? lead : lead == Hand.Left ? Hand.Right : Hand.Left;
     private static Vector3 Guard(Hand hand, float reach) => new Vector3(hand.LocalSide() * .15f, .1f, .45f) * reach;
     private static Vector3 Aim(float reach) => new Vector3(0f, .1f, 1f) * reach;
     private static Vector3 Offset(BodyFrame frame, float reach) => frame.Rotate(new Vector3(1.3f * reach, 0, 0));

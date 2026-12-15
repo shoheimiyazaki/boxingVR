@@ -7,6 +7,21 @@ namespace MiniRing.Tests;
 public sealed class MoveFileTests
 {
     [TestMethod]
+    public void PunchIdentityMustMatchTechniqueDefaults()
+    {
+        var original = PunchBook.Default.MoveOf(Technique.Jab);
+        var file = new MoveFile { Id = "jab", Kind = "punch", Punch = original };
+        foreach (var (bad, field) in new[] { (original with { Lead = !original.Lead }, "lead"), (original with { ToBody = !original.ToBody }, "toBody"), (original with { Extend = .5f }, "extend") })
+        {
+            var error = Assert.ThrowsExactly<InvalidDataException>(() => (file with { Punch = bad }).Validate());
+            StringAssert.Contains(error.Message, field);
+        }
+        var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try { MoveExport.Write(dir); foreach (var path in Directory.GetFiles(dir)) { _ = MoveFile.Load(path); } }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [TestMethod]
     public void KatanaPackageDefaultsPreserveBoutAndEditedFlowMovesBladeTip()
     {
         var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
