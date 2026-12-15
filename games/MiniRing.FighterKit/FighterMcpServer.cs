@@ -285,6 +285,7 @@ internal static class FighterMcpTools
                 ["impulseNs"] = Math.Round(punch.Impulse, 3),
                 ["energyJ"] = Math.Round(punch.Energy, 3),
                 ["approachSpeedMs"] = Math.Round(punch.Speed, 3),
+                ["impactMassKg"] = Math.Round(punch.ImpactMass, 3),
             });
         }
         var thrown = result.Thrown.Values.Sum();

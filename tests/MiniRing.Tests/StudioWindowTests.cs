@@ -145,6 +145,7 @@ public sealed class StudioWindowTests
         const int seed = 1;
         var expected = MiniRing.Training.BagSession.Run(fighter.Style, fighter.Build, [new MiniRing.Training.BagRound("1", seconds)], seed);
         Assert.IsTrue(expected.Punches.Count > 0, "the set must land a punch");
+        Assert.IsTrue(expected.Punches.All(p => p.ImpactMass > 0f && float.IsFinite(p.ImpactMass)));
         var playback = new StudioBagPlayback(fighter, "1", seconds, seed);
         using var game = playback.Game;
         while (!playback.Finished) { playback.Step(); }
