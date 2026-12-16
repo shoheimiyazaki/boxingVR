@@ -22,7 +22,7 @@ internal static class WristCard
 
     private const float Dt = 1f / 240f;
 
-    private sealed record Row(float Time, bool Active, float TipSpeed, float ShoulderShare, float ElbowShare, float WristShare, float AngleR, float AngleL, float ElbowR, float ElbowL, float Elevation, bool GripL = false, Vector3 Wrist = default, float ReachCmd = 0f, float ReachAct = 0f, float Axial = 0f, float ThetaR = 0f, int OwnCells = 0);
+    private sealed record Row(float Time, bool Active, float TipSpeed, float ShoulderShare, float ElbowShare, float WristShare, float AngleR, float AngleL, float ElbowR, float ElbowL, float Elevation, bool GripL = false, Vector3 Wrist = default, float ReachCmd = 0f, float ReachAct = 0f, float Axial = 0f, float ThetaR = 0f, int OwnCells = 0, int FoeCells = 0);
 
     public static int Run(Options o)
     {
@@ -34,7 +34,7 @@ internal static class WristCard
         var c = CultureInfo.InvariantCulture;
         var summary = new StringBuilder();
         summary.AppendLine(string.Create(c, $"# wristcard {who.Id} physics {Fighter.PhysicsVersion} logic {MiniRing.Bots.BoxerBot.LogicVersion} seed {seed} {o.Get("label") ?? ""}"));
-        summary.AppendLine("form\ttipPeak m/s\tshoulder+trunk\telbow\twrist\tangleR min..max deg\tangleR at peak\telbowR min..max\tcells\tself\timpact m/s\tthrust m/s\tinward elbow max deg\tinward share");
+        summary.AppendLine("form\ttipPeak m/s\tshoulder+trunk\telbow\twrist\tangleR min..max deg\tangleR at peak\telbowR min..max\tcells\tself\timpact m/s\tthrust m/s\tinward elbow max deg\tinward share\tcutting m/s\tcontact m/s\tcontact s");
         foreach (var form in forms)
         {
             var tuneName = o.Get("tune") ?? "trained";
@@ -51,18 +51,28 @@ internal static class WristCard
 
             // 刃先の最速（構えから型の始めへ移る跳びを除くため、型の中の後ろ 3/4 で探す: 斬りの本体は振りかぶりの後）。
             var search = swing.Skip(swing.Count / 4).ToList();
+
+            // 斬っている間の刃先の速さ: 相手のセルが減った歩ごとの刃先の速さを、その歩で減ったセルの数で重みづけた平均（構えから型へ移る途中のかすりより、深く斬った歩が効く）。
+            // 当たった時の最速: 相手のセルが減った歩それぞれの、直前 0.05 秒（SwordPractice.ImpactWindow）の刃先の最速のうち、いちばん速いもの（刃が相手に入った瞬間の速さ。
+            // 押し込んで削り続ける歩は直前も遅いので選ばれない）。その歩の時刻も出す。
+            var window = (int)MathF.Round(SwordPractice.ImpactWindow / Dt);
+            var cut = swing.Select((r, i) => i == 0 ? 0 : Math.Max(0, swing[i - 1].FoeCells - r.FoeCells)).ToArray();
+            var cutting = cut.Sum() == 0 ? 0f : swing.Select((r, i) => r.TipSpeed * cut[i]).Sum() / cut.Sum();
+            var contacts = Enumerable.Range(0, cut.Length).Where(i => cut[i] > 0)
+                .Select(i => (Speed: swing.Skip(Math.Max(0, i - window)).Take(Math.Min(i, window) + 1).Max(r => r.TipSpeed), At: swing[i].Time)).ToList();
+            var (mainHit, mainAt) = contacts.Count == 0 ? (0f, 0f) : contacts.MaxBy(x => x.Speed);
             var peak = search.MaxBy(r => r.TipSpeed)!;
             var fast = search.Where(r => r.TipSpeed >= 0.5f * peak.TipSpeed).ToList();
             float Mean(Func<Row, float> f) => fast.Sum(r => f(r) * r.TipSpeed * r.TipSpeed) / fast.Sum(r => r.TipSpeed * r.TipSpeed);
             summary.AppendLine(string.Create(c,
-                $"{form}\t{peak.TipSpeed:0.00}\t{Mean(r => r.ShoulderShare):0.00}\t{Mean(r => r.ElbowShare):0.00}\t{Mean(r => r.WristShare):0.00}\t{swing.Min(r => r.AngleR):0}..{swing.Max(r => r.AngleR):0}\t{peak.AngleR:0}\t{swing.Min(r => r.ElbowR):0}..{swing.Max(r => r.ElbowR):0}\t{outcome.Cells}\t{outcome.SelfCells}\t{outcome.ImpactSpeed:0.00}\t{search.Max(r => r.Axial):0.00}\t{swing.Max(r => r.ThetaR):0}\t{swing.Count(r => r.ThetaR > ElbowCard.InwardDegrees) / (float)swing.Count:0.00}"));
+                $"{form}\t{peak.TipSpeed:0.00}\t{Mean(r => r.ShoulderShare):0.00}\t{Mean(r => r.ElbowShare):0.00}\t{Mean(r => r.WristShare):0.00}\t{swing.Min(r => r.AngleR):0}..{swing.Max(r => r.AngleR):0}\t{peak.AngleR:0}\t{swing.Min(r => r.ElbowR):0}..{swing.Max(r => r.ElbowR):0}\t{outcome.Cells}\t{outcome.SelfCells}\t{outcome.ImpactSpeed:0.00}\t{search.Max(r => r.Axial):0.00}\t{swing.Max(r => r.ThetaR):0}\t{swing.Count(r => r.ThetaR > ElbowCard.InwardDegrees) / (float)swing.Count:0.00}\t{cutting:0.00}\t{mainHit:0.00}\t{mainAt:0.000}"));
             if (o.Get("out") is { } outPath)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
-                var tsv = new StringBuilder("time\tactive\ttip\tshoulder\telbow\twrist\tangleR\tangleL\telbowR\telbowL\televation\tgripL\tdorsalR\tradialR\ttwistR\treachCmd\treachAct\tthetaR\townCells\n");
+                var tsv = new StringBuilder("time\tactive\ttip\tshoulder\telbow\twrist\tangleR\tangleL\telbowR\telbowL\televation\tgripL\tdorsalR\tradialR\ttwistR\treachCmd\treachAct\tthetaR\townCells\tfoeCells\n");
                 foreach (var r in rows.Where(r => r.Active))
                 {
-                    tsv.AppendLine(string.Create(c, $"{r.Time:0.000}\t{(r.Active ? 1 : 0)}\t{r.TipSpeed:0.000}\t{r.ShoulderShare:0.000}\t{r.ElbowShare:0.000}\t{r.WristShare:0.000}\t{r.AngleR:0.0}\t{r.AngleL:0.0}\t{r.ElbowR:0.0}\t{r.ElbowL:0.0}\t{r.Elevation:0.0}\t{(r.GripL ? 1 : 0)}\t{r.Wrist.X:0.0}\t{r.Wrist.Y:0.0}\t{r.Wrist.Z:0.0}\t{r.ReachCmd:0.00}\t{r.ReachAct:0.00}\t{r.ThetaR:0.0}\t{r.OwnCells}"));
+                    tsv.AppendLine(string.Create(c, $"{r.Time:0.000}\t{(r.Active ? 1 : 0)}\t{r.TipSpeed:0.000}\t{r.ShoulderShare:0.000}\t{r.ElbowShare:0.000}\t{r.WristShare:0.000}\t{r.AngleR:0.0}\t{r.AngleL:0.0}\t{r.ElbowR:0.0}\t{r.ElbowL:0.0}\t{r.Elevation:0.0}\t{(r.GripL ? 1 : 0)}\t{r.Wrist.X:0.0}\t{r.Wrist.Y:0.0}\t{r.Wrist.Z:0.0}\t{r.ReachCmd:0.00}\t{r.ReachAct:0.00}\t{r.ThetaR:0.0}\t{r.OwnCells}\t{r.FoeCells}"));
                 }
 
                 File.WriteAllText(outPath.Replace(".tsv", "", StringComparison.Ordinal) + "." + form + ".tsv", tsv.ToString());
@@ -99,7 +109,7 @@ internal static class WristCard
             me.WristAngles(Hand.Right) is { } a ? new Vector3(a.Dorsal, a.Radial, a.Twist) * (180f / MathF.PI) : new Vector3(float.NaN),
             Vector3.Distance(me.HandTargetWorld(Hand.Right), me.ShoulderPosition(Hand.Right)) / me.ArmReach,
             Vector3.Distance(me.GloveCenter(Hand.Right), me.ShoulderPosition(Hand.Right)) / me.ArmReach, Vector3.Dot(vTip, blade),
-            ElbowCard.Theta(me, Hand.Right), me.Voxels?.Parts.Sum(p => p.Body.Grid.FilledCount) ?? 0);
+            ElbowCard.Theta(me, Hand.Right), me.Voxels?.Parts.Sum(p => p.Body.Grid.FilledCount) ?? 0, game.Cpu.Voxels?.Parts.Sum(p => p.Body.Grid.FilledCount) ?? 0);
     }
 
     /// <summary>前腕（肘 → 拳の中心）と刃の向きのなす角 [deg]。</summary>

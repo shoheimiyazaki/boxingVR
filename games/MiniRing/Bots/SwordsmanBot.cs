@@ -253,6 +253,7 @@ public sealed class SwordsmanBot : IFighterControl
         var t = tuning ?? FighterTuning.Default;
         _walkSpeed = t.WalkSpeed;
         _maxTwist = t.MaxTorsoTwistRadians;
+        _handClosing = t.HandKd / 2f;
         _defense = defense ?? SwordDefense.None;
         _bladeLength = bladeLength;
         _spacing = spacing;
@@ -367,7 +368,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>直近の技の時計の進む割合（<see cref="Pacing"/>。調べ物用）。</summary>
     public float Gate => _gate;
 
-    /// <summary>直近の握りの目標からのずれ [腕の長さ] と、剣の向きのずれ [rad]（<see cref="Pacing"/> の時計を遅らせる量。調べ物用）。</summary>
+    /// <summary>直近の握りの今の目標からのずれ [腕の長さ] と、剣の向きのずれ [rad]（<see cref="Pacing"/> の時計を遅らせる量。経路の上の遅れは数えない。調べ物用）。</summary>
     public float GateGrip { get; private set; }
 
     /// <inheritdoc cref="GateGrip"/>
@@ -378,6 +379,9 @@ public sealed class SwordsmanBot : IFighterControl
 
     /// <summary>今守っているか（受けている・外している）。</summary>
     public bool Defending => _time < _defendUntil;
+
+    /// <summary>守りの足の外し方（ワールド、長さ 1 = 歩く速さ。調べ物用）。</summary>
+    public Vector3 Evade => _evade;
 
     /// <summary>今受けているか（守っていて、受けを選んだ）。</summary>
     public bool Blocking => Defending && _block is not null;
@@ -588,11 +592,11 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>技の中の時計（録った速さの秒）。</summary>
     private float _phase;
 
-    /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate"/>）。</summary>
+    /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate(SwordMotion, float, Vector3, Vector3)"/>）。</summary>
     private float _gate = 1f;
 
-    /// <summary>体が今の目標のフレームにどれだけ付いてきているかから、時計の進む割合を出す。</summary>
-    private float GateOf(in FighterSense sense, MotionFrame target)
+    /// <summary>体が今の目標と、ここまでの経路にどれだけ付いてきているか（<see cref="SwingPacing"/>）から、時計の進む割合を出す。</summary>
+    private float GateOf(in FighterSense sense, SwordMotion motion, float time)
     {
         if (Pacing is not { } pacing || !sense.SelfWeapon.Held || sense.ArmReach <= 0f)
         {
@@ -601,11 +605,60 @@ public sealed class SwordsmanBot : IFighterControl
 
         var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach;
         var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
-        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
+        var target = motion.Sample(time);
         GateGrip = Vector3.Distance(grip, target.Right);
-        GateAngle = angle;
-        return pacing.Gate(GateGrip, angle);
+        GateAngle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
+        // 時計を遅らせるずれ: 今の目標と、ここまでの経路の点（Lag 秒、斬る区間だけ）のうち最も近い点から（経路の上で遅れて追う体は待たない）。
+        var now = pacing.Nearest(motion, time, grip, blade);
+        var lag = pacing.Error(now.Grip, now.Angle);
+        // 体が目標へ近づいた速さ: 前の歩の握りと剣の向きから同じ目標（今の目標とそこまでの経路）までのずれと、今のずれの差。目標の進みは含まない（目標が逃げても体が動いていれば近づく）。
+        // 何も止めていない腕は、ずれを手のバネの減衰の速さ（ζω = HandKd / 2）で縮める: その速さで割った値が 1 なら自由に追っていて、0 なら止まっている。
+        if (_lastBlade is { } lastBlade && _lastGrip is { } lastGrip && _stepDt > 0f && lag > 0f)
+        {
+            var then = pacing.Nearest(motion, time, lastGrip, lastBlade);
+            var before = pacing.Error(then.Grip, then.Angle);
+            Progress = (before - lag) / _stepDt / (_handClosing * lag);
+        }
+
+        _lastBlade = blade;
+        _lastGrip = grip;
+        return pacing.Gate(now.Grip, now.Angle);
     }
+
+    /// <summary>
+    /// 刃が止められている: 技の時計が、体が目標へ近づいていないのに待った時間（Σ 歩 × (1 − 進む割合) × (1 − <see cref="Progress"/>)、Progress は ±1 で切る）が、
+    /// その技の型の長さ（型の時間 ÷ 時計の速さ）を越えた。自由に追う腕（<see cref="Progress"/> = 1）を待つ時間は数えないので、遅くても動いている振りは捨てない。
+    /// 型を進めれば刃は止めている物（多くは自分の体）を通るので、技を捨てて別の技を選び直す（捨て方は間合いが合わない技と同じ）。
+    /// </summary>
+    private bool Blocked(MotionTechnique running)
+    {
+        if (Pacing is null || _unproductive <= running.Motion.Duration / _rate)
+        {
+            return false;
+        }
+
+        Stalls++;
+        return true;
+    }
+
+    /// <summary>刃が止められて捨てた技の数（<see cref="Blocked"/>）。</summary>
+    public int Stalls { get; private set; }
+
+    /// <summary>今の技で、体が目標へ近づいていないのに時計が待った時間 [s]（<see cref="Blocked"/>）。</summary>
+    private float _unproductive;
+
+    /// <summary>手のバネがずれを縮める速さ ζω [1/s]（<see cref="FighterTuning.HandKd"/> / 2）。</summary>
+    private readonly float _handClosing;
+
+    private Vector3? _lastBlade;
+    private Vector3? _lastGrip;
+    private float _stepDt;
+
+    /// <summary>技の時計の速さ（型の 1 秒を何秒で進めるかの逆数。調べ物用）。</summary>
+    public float Rate => _rate;
+
+    /// <summary>直近の歩で体が目標へ近づいた速さ ÷ 何も止めていない腕が縮める速さ（1 = 自由に追う、0 = 止まっている、負 = 離れていく）。</summary>
+    public float Progress { get; private set; }
 
     /// <summary>
     /// 相手の構えでいちばん空いている部位: 部位ごとに、相手の拳と剣（握りから先までの線）からの近さ（守られている度合い）と、その部位を打てる
@@ -855,6 +908,7 @@ public sealed class SwordsmanBot : IFighterControl
         toOpponent.Y = 0f;
         var distance = toOpponent.Length();
         _distanceRate = _distance < float.MaxValue && dt > 0f ? (distance - _distance) / dt : 0f;
+        _stepDt = dt;
         _distance = distance;
         _guardNow = Stance is { } stance ? stance.Apply(_guard, stance.Weight(distance), _spacing) : _guard;
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
@@ -880,7 +934,7 @@ public sealed class SwordsmanBot : IFighterControl
             return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }
 
-        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance)))
+        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance) || Blocked(running)))
         {
             // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨てる。振り終えた技と同じ所（休み・下がり → 守り → 間合いの取り方 → 次の技）を通り、
             // 休みの間でも相手が近ければ（下の pressed）今の距離に合う技を選び直す。
@@ -894,6 +948,7 @@ public sealed class SwordsmanBot : IFighterControl
         {
             // 技の時計は、体が目標に付いてきている間だけ進む（付いてこられない振りは、体の追いつきを待つ）。
             _phase += dt * _rate * _gate;
+            _unproductive += dt * (1f - _gate) * (1f - Math.Clamp(Progress, -1f, 1f)); // 離れていく歩は待ちを増やす: 行って戻る揺れは差し引き 0 の進み
             var t = Pacing is null ? (_time - _start) * _rate : _phase;
             // 刃の通り道: 型の足が間合いへ運んだ所（型の打ちの始めから、構えに入る時間だけ前）で、狙いと面を選んで円弧を計画する。
             if (BladeCut is { } cutStyle && _cutState == CutState.Waiting && Preference(technique) is { } preference &&
@@ -931,7 +986,7 @@ public sealed class SwordsmanBot : IFighterControl
             if (t < technique.Motion.Duration)
             {
                 var frame = technique.Motion.Sample(t);
-                _gate = technique.Motion.Kick is null ? GateOf(sense, frame) : 1f;
+                _gate = technique.Motion.Kick is null ? GateOf(sense, technique.Motion, t) : 1f;
                 return Lunging(Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense)), face);
             }
 
@@ -1118,6 +1173,9 @@ public sealed class SwordsmanBot : IFighterControl
         _start = _time;
         _phase = 0f;
         _gate = 1f;
+        _lastBlade = _lastGrip = null;
+        Progress = 0f;
+        _unproductive = 0f;
         Used.Add(technique.Name);
         UsedAt.Add(distance);
         UsedRange.Add(range);
@@ -1488,12 +1546,15 @@ public sealed class SwordsmanBot : IFighterControl
             return null;
         }
 
-        var guarded = MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
+        // 外す足もロープを背負わない足の運び（Footing）を通す: 背中側のロープが近いほど下がる分を空いている横へ替え、ロープ際では中へ戻る向きを足す
+        // （ほかの足の運びと同じ 1 つのモデル。BestStep の「リングの中に残るか」は終わりの点の二択で、ロープを背負うと横へ出る足も外になり、前か止まるかしか残らなかった）。
+        var evade = Footing(sense, _evade, face, sense.ArmReach);
+        var guarded = MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, evade);
         // 相手の遠間の内で受けながら、外し方が下がる向きなら、歩いて下がらず脚のバネを放って一気に下がる（踏み込みの逆。詰めてくる拳の相手は
         // 歩く速さが同じで、歩いて下がるだけでは離れない）。バネが縮め直されるまでの弱さは体（足の運びと筋肉の仕事）から出る。
         var gap = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
-        return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
-            ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = Vector3.Zero }
+        return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(evade, face) < 0f
+            ? guarded with { Step = Vector3.Normalize(evade), MoveWorld = Vector3.Zero }
             : guarded;
     }
 

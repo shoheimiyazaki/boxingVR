@@ -20,6 +20,9 @@ internal static class CloseLab
     private sealed class Tally
     {
         public float Standing { get; set; }
+
+        /// <summary>そのうち、自分が武器を握っていなかった時間 [s]（失った・折れて捨てた・初めから素手）。</summary>
+        public float Unarmed { get; set; }
         public float Inside { get; set; }
         public float Close { get; set; }
         public int Entries { get; set; }
@@ -53,7 +56,24 @@ internal static class CloseLab
 
         /// <summary>自傷のセルを、そのとき出していた技（技でなければ状態）ごとに。</summary>
         public Dictionary<string, int> SelfBy { get; } = [];
+
+        /// <summary>出し終えた・捨てた技の、出してから終わるまでの時間 [s]（ダウンを数えている間は除く: その間ボットは読まれず、技は止まったまま残る）と、型の時間 ÷ 時計の速さ。</summary>
+        public List<(float Took, float Form)> Durations { get; } = [];
+
+        public (MiniRing.Motion.MotionTechnique? Technique, float Took) Running { get; set; }
+
+        /// <summary>自傷のセルを、削られた部位ごとに。</summary>
+        public Dictionary<string, int> SelfByPart { get; } = [];
+
+        /// <summary>自傷のセルのうち、自分の武器が相手の体を打ってから <see cref="ReboundSeconds"/> 秒の内（打った跳ね返り・押し返し）。</summary>
+        public int SelfAfterHit { get; set; }
+
+        /// <summary>最後に自分の武器が相手の体を打った時刻 [s]（その試合の中。無ければ負の無限）。</summary>
+        public float LastHitAt { get; set; } = float.NegativeInfinity;
     }
+
+    /// <summary>自傷を「打った跳ね返り」と数える、相手の体を打ってからの時間 [s]（刃が相手に止められて返ってくる時間の目安）。</summary>
+    private const float ReboundSeconds = 0.25f;
 
     public static int Run(Options o)
     {
@@ -70,13 +90,15 @@ internal static class CloseLab
         var c = CultureInfo.InvariantCulture;
         var tallies = new Dictionary<string, Tally>();
         var lost = new List<string>();
-        var series = o.Get("series") is { } seriesPath ? new StringBuilder("bout\tt\td\ttouch\tred_v\tblue_v\tred_state\tblue_state\tred_technique\tblue_technique\tred_hits\tblue_hits\n") : null;
+        var series = o.Get("series") is { } seriesPath ? new StringBuilder("bout\tt\td\ttouch\tred_v\tblue_v\tred_state\tblue_state\tred_technique\tblue_technique\tred_hits\tblue_hits\tred_ropes\tblue_ropes\n") : null;
         foreach (var (red, blue) in new[] { (chars[0], chars[1]), (chars[1], chars[0]) })
         {
             for (var b = 0; b < bouts; b++)
             {
                 var r = Get(tallies, red.Id);
                 var bl = Get(tallies, blue.Id);
+                r.LastHitAt = float.NegativeInfinity;
+                bl.LastHitAt = float.NegativeInfinity;
                 var window = new Queue<(float Dt, string RedState, float RedApproach, string BlueState, float BlueApproach)>();
                 var wasClose = false;
                 var unarmedRed = false;
@@ -85,10 +107,40 @@ internal static class CloseLab
                 MaaiLab.RunBout(red, blue, seed + b, seconds, referee: true, onStep: (game, now) =>
                 {
                     var dt = MaaiLab.StepDt;
+                    var counting = game.Player.IsKnockedDown || game.Cpu.IsKnockedDown;
+                    foreach (var (control, tally) in new[] { (game.PlayerControl, r), (game.CpuControl, bl) })
+                    {
+                        var sword = SwordOf(control);
+                        var now_ = sword?.Current;
+                        if (!ReferenceEquals(now_, tally.Running.Technique))
+                        {
+                            if (tally.Running.Technique is { } ended)
+                            {
+                                tally.Durations.Add((tally.Running.Took, ended.Motion.Duration / (sword?.Rate ?? 1f)));
+                            }
+
+                            tally.Running = (now_, 0f);
+                        }
+                        else if (now_ is not null && !counting)
+                        {
+                            tally.Running = (now_, tally.Running.Took + dt);
+                        }
+                    }
+
+                    foreach (var hit in game.WeaponHits)
+                    {
+                        (hit.Attacker == game.Player ? r : bl).LastHitAt = now;
+                    }
+
                     foreach (var cut in game.SelfTouches)
                     {
                         var mine = cut.Fighter == game.Player ? r : bl;
                         mine.SelfCells += cut.Removed;
+                        mine.SelfByPart[cut.Part.ToString()] = mine.SelfByPart.GetValueOrDefault(cut.Part.ToString()) + cut.Removed;
+                        if (now - mine.LastHitAt <= ReboundSeconds)
+                        {
+                            mine.SelfAfterHit += cut.Removed;
+                        }
                         var control = cut.Fighter == game.Player ? game.PlayerControl : game.CpuControl;
                         var other = cut.Fighter == game.Player ? game.Cpu : game.Player;
                         var doing = (cut.Fighter.State != FighterState.Standing ? "倒れている" : SwordOf(control)?.Current?.Name ?? StateOf(control))
@@ -157,6 +209,7 @@ internal static class CloseLab
                     foreach (var (t, state, isInside) in new[] { (r, redState, inside), (bl, blueState, inside) })
                     {
                         t.Standing += dt;
+                        t.Unarmed += state == "武器なし" ? dt : 0f;
                         if (isInside)
                         {
                             t.Inside += dt;
@@ -201,7 +254,7 @@ internal static class CloseLab
                         }
                     }
 
-                    series?.Append(string.Create(c, $"{bout}\t{now:0.000}\t{d:0.000}\t{touch:0.000}\t{redV:0.000}\t{blueV:0.000}\t{redState}\t{blueState}\t{Technique(game.PlayerControl)}\t{Technique(game.CpuControl)}\t{game.WeaponHits.Count(h => h.Attacker == game.Player)}\t{game.WeaponHits.Count(h => h.Attacker == game.Cpu)}\n"));
+                    series?.Append(string.Create(c, $"{bout}\t{now:0.000}\t{d:0.000}\t{touch:0.000}\t{redV:0.000}\t{blueV:0.000}\t{redState}\t{blueState}\t{Technique(game.PlayerControl)}\t{Technique(game.CpuControl)}\t{game.WeaponHits.Count(h => h.Attacker == game.Player)}\t{game.WeaponHits.Count(h => h.Attacker == game.Cpu)}\t{Pinned(game.PlayerControl, game.PlayerSense, face)}\t{Pinned(game.CpuControl, game.CpuSense, -face)}\n"));
                 });
                 Console.WriteLine($"[{bout}] done");
             }
@@ -213,11 +266,25 @@ internal static class CloseLab
         sb.AppendLine(string.Create(c, $"両方が立っている歩だけ。間合いの内側 = 胸と胸の距離が、その歩の剣先が触れる距離（両方の切っ先の出の和）より近い。近間 = 胸と胸が {close:0.00} m より近い。"));
         sb.AppendLine("近づいた道のり = 近間へ入った各回の、入る前 1 秒にその選手の胸が相手の方へ動いた道のり（離れる向きは 0）の和。状態ごとの内訳つき。");
         sb.AppendLine();
-        sb.AppendLine("| 選手 | 立っている [s] | 間合いの内側 | 近間 | 近間へ入った回 | 近づいた道のり [m] | 自傷のセル |");
-        sb.AppendLine("|---|---|---|---|---|---|---|");
+        sb.AppendLine("| 選手 | 立っている [s] | 間合いの内側 | 近間 | 近間へ入った回 | 近づいた道のり [m] | 自傷のセル | 武器なし [s] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|");
         foreach (var (id, t) in tallies)
         {
-            sb.AppendLine(string.Create(c, $"| {id} | {t.Standing:0} | {Pct(t.Inside, t.Standing)} | {Pct(t.Close, t.Standing)} | {t.Entries} | {t.Approach:0.00} | {t.SelfCells} |"));
+            sb.AppendLine(string.Create(c, $"| {id} | {t.Standing:0} | {Pct(t.Inside, t.Standing)} | {Pct(t.Close, t.Standing)} | {t.Entries} | {t.Approach:0.00} | {t.SelfCells} | {t.Unarmed:0} |"));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("技を出してから終わる（打ち終える・捨てる）までの時間（剣士だけ）:");
+        sb.AppendLine();
+        sb.AppendLine("ダウンを数えている間は除く。延び = かかった時間 ÷ 型の時間（型の時間 ÷ 時計の速さ）。捨てた技も数える。");
+        sb.AppendLine();
+        sb.AppendLine("| 選手 | 技の数 | 中央 [s] | P90 [s] | 3 秒を越える | いちばん長い [s] | 延び 中央 | 延び P90 | 延び 2 倍を越える |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
+        foreach (var (id, t) in tallies.Where(x => x.Value.Durations.Count > 0))
+        {
+            var d = t.Durations.Select(x => x.Took).Order().ToList();
+            var s = t.Durations.Select(x => x.Took / MathF.Max(1e-3f, x.Form)).Order().ToList();
+            sb.AppendLine(string.Create(c, $"| {id} | {d.Count} | {d[d.Count / 2]:0.00} | {d[9 * d.Count / 10]:0.00} | {d.Count(x => x > 3f)} | {d[^1]:0.00} | {s[s.Count / 2]:0.00} | {s[9 * s.Count / 10]:0.00} | {s.Count(x => x > 2f)} |"));
         }
 
         sb.AppendLine();
@@ -226,6 +293,14 @@ internal static class CloseLab
         foreach (var (id, t) in tallies.Where(x => x.Value.SelfCells > 0))
         {
             sb.AppendLine($"- {id}: " + string.Join("、", t.SelfBy.OrderByDescending(x => x.Value).Take(8).Select(x => $"{x.Key} {x.Value}")));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("自傷のセルを部位ごとに・自分の武器が相手の体を打ってから 0.25 秒の内（跳ね返り）の分:");
+        sb.AppendLine();
+        foreach (var (id, t) in tallies.Where(x => x.Value.SelfCells > 0))
+        {
+            sb.AppendLine($"- {id}: 跳ね返り {t.SelfAfterHit} / {t.SelfCells}。" + string.Join("、", t.SelfByPart.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
         }
 
         sb.AppendLine();
@@ -330,7 +405,19 @@ internal static class CloseLab
     private static string Technique(IFighterControl? control)
     {
         var bot = control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
-        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00} spin {Spin(control):0.0} hand {(control is not null && GripSpeed.TryGetValue(control, out var hs) ? hs : 0f):0.00}");
+        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00} prog {bot.Progress:0.00} spin {Spin(control):0.0} hand {(control is not null && GripSpeed.TryGetValue(control, out var hs) ? hs : 0f):0.00}");
+    }
+
+    /// <summary>
+    /// 調べ物: 背中側のロープの近さ（<see cref="BoxerBot.RopeBehind"/> の Behind: 2 腕で 0、0 で 1）と、剣士の守りの足の外し方を相手の向き（前 +）と横に分けた値。
+    /// </summary>
+    private static string Pinned(IFighterControl? control, in FighterSense sense, Vector3 toward)
+    {
+        var side = Vector3.Cross(Vector3.UnitY, toward);
+        var behind = BoxerBot.RopeBehind(sense.Self.Origin, toward, side, sense.ArmReach, sense.Arena).Behind;
+        var bot = control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
+        var evade = bot?.Evade ?? Vector3.Zero;
+        return string.Create(CultureInfo.InvariantCulture, $"{behind:0.00} {Vector3.Dot(evade, toward):0.00} {Vector3.Dot(evade, side):0.00}");
     }
 
     private static readonly Dictionary<IFighterControl, Vector3> LastBlade = [];

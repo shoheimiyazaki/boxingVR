@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 116; // 116: 倒れた相手への袈裟の振り下ろしの終わりを前へ・刀の踏み込みの打ちの着く時を 0.5 → 0.3（体の版 137 で測り直し）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 119; // 119: lunge 枝の 117（刃が止められた技を捨てる）と握りの枝の 118（刀の技の時計が経路の上の遅れを待たない）を合わせ、止められたかも経路の上の最も近い点からのずれで測る。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
