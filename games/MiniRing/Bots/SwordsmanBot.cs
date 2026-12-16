@@ -1170,6 +1170,9 @@ public sealed class SwordsmanBot : IFighterControl
 
     private bool _opponentHeld;
 
+    /// <summary>守りの外し方に数える相手の遠間 [m]（自分の方が遠くまで届く間だけ <see cref="HoldTheirs"/>、ほかは 0）。</summary>
+    private float _keepAway;
+
     private void SeeReach(in FighterSense sense)
     {
         // 相手が武器を手放した（落とした・捨てた・腕ごと失った）ら、その武器で見て覚えた届く距離は忘れる（拳の届きを見直す）。
@@ -1447,7 +1450,9 @@ public sealed class SwordsmanBot : IFighterControl
             }
 
             _threatHilt = threat.Line.Hilt;
-            (_evade, _head) = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face) : (Vector3.Zero, Vector3.Zero);
+            // 自分の方が遠くまで届く（間合いを保つ、Outreaches）間は、相手の遠間の外へ出る向きも外し方に数える。
+            _keepAway = _hitAndAway is null && Outreaches(sense) ? HoldTheirs : 0f;
+            (_evade, _head) = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway) : (Vector3.Zero, Vector3.Zero);
             if (_defense.Adaptive && parry && step)
             {
                 // 残り時間が短い・届く範囲へ深く入る・負荷が大きいほど、足と頭へ寄せる。
@@ -1478,9 +1483,18 @@ public sealed class SwordsmanBot : IFighterControl
             }
         }
 
-        return Defending
-            ? MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade)
-            : null;
+        if (!Defending)
+        {
+            return null;
+        }
+
+        var guarded = MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
+        // 相手の遠間の内で受けながら、外し方が下がる向きなら、歩いて下がらず脚のバネを放って一気に下がる（踏み込みの逆。詰めてくる拳の相手は
+        // 歩く速さが同じで、歩いて下がるだけでは離れない）。バネが縮め直されるまでの弱さは体（足の運びと筋肉の仕事）から出る。
+        var gap = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
+        return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
+            ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = Vector3.Zero }
+            : guarded;
     }
 
     /// <summary>

@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 112; // 112: 自分の間合いを保つ剣士は、連続技の続きの打ちも同じ比べで読み直し、相手の遠間の内から出るなら技を終えて遠間へ下がる。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 113; // 113: 自分の間合いを保つ剣士の足で外す守りは、相手の遠間の外へ出る向きも数え（WeaponDefense.BestStep の keepAway）、遠間の内で下がる向きなら脚のバネを後ろへ放つ。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

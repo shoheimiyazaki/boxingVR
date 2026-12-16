@@ -243,4 +243,31 @@ public sealed class HitAndAwayTests
         Assert.AreEqual(0, Breaks(armed: true));
         Assert.AreEqual(1, Breaks(armed: false));
     }
+
+    [TestMethod]
+    public void GuardingInsideAShorterReach_ItSpringsBackOutOfIt_ButAgainstASwordItOnlySteps()
+    {
+        // 足で外す守り（Step）を持ち、遠い技（1.268 m）と近間の技を持つ剣士。相手は胸と胸 0.6 m で、右の拳をこちらへ速く突き出してくる。
+        static SwordsmanBot Bot() =>
+            new([new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 1.268f), new MotionTechnique("inner", WeaponKind.Katana, SwordForms.Katana()[0], 0.5f)],
+                Guard, seed: 1, rate: 1.055f, defense: new SwordDefense(Mode: DefenseMode.Step, WatchFists: true)) { PlanMinReach = 0.93f };
+        var punch = Facing(0.6f) with
+        {
+            OpponentRight = new GloveSense(RingLayout.Weapons.Center with { Y = 2.957f } + new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, -6f)),
+            OpponentLeft = new GloveSense(RingLayout.Weapons.Center with { Y = 2.957f } + new Vector3(0.2f, 0f, 0.5f), Vector3.Zero),
+        };
+
+        // 素手の相手（届く距離が自分より短い）: 受けながら脚のバネを後ろへ放って、相手の届く所から一気に出る。
+        var bare = Bot();
+        var command = bare.Read(punch with { OpponentBlade = default }, 1f / 60f);
+        Assert.IsTrue(bare.Defending, "it guards against the punch");
+        Assert.IsLessThan(0f, command.Step.Z, "it releases the leg spring backward, out of the shorter reach");
+
+        // 剣を持つ相手（届く距離が同じくらい）: 今までの守り（歩いて外す）。脚のバネは放たない。
+        var armed = Bot();
+        var parried = armed.Read(punch, 1f / 60f);
+        Assert.IsTrue(armed.Defending, "it guards against the punch");
+        Assert.AreEqual(Vector3.Zero, parried.Step, "against a sword the guard only walks");
+    }
 }
+
