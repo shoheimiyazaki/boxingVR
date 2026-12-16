@@ -173,6 +173,17 @@ internal static class CloseLab
                     }
 
                     wasClose = isClose;
+                    foreach (var (control, weapon) in new[] { (game.PlayerControl, game.PlayerSense.SelfWeapon), (game.CpuControl, game.CpuSense.SelfWeapon) })
+                    {
+                        if (control is not null && weapon.Held && weapon.Blade.LengthSquared() > 0.5f)
+                        {
+                            BladeSpin[control] = LastBlade.TryGetValue(control, out var before) ? MathF.Acos(Math.Clamp(Vector3.Dot(before, weapon.Blade), -1f, 1f)) / dt : 0f;
+                            LastBlade[control] = weapon.Blade;
+                            GripSpeed[control] = LastGrip.TryGetValue(control, out var was) ? Vector3.Distance(was, weapon.Grip) / dt : 0f;
+                            LastGrip[control] = weapon.Grip;
+                        }
+                    }
+
                     series?.Append(string.Create(c, $"{bout}\t{now:0.000}\t{d:0.000}\t{touch:0.000}\t{redV:0.000}\t{blueV:0.000}\t{redState}\t{blueState}\t{Technique(game.PlayerControl)}\t{Technique(game.CpuControl)}\t{game.WeaponHits.Count(h => h.Attacker == game.Player)}\t{game.WeaponHits.Count(h => h.Attacker == game.Cpu)}\n"));
                 });
                 Console.WriteLine($"[{bout}] done");
@@ -294,8 +305,21 @@ internal static class CloseLab
     private static string Technique(IFighterControl? control)
     {
         var bot = control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
-        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00}");
+        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00} spin {Spin(control):0.0} hand {(control is not null && GripSpeed.TryGetValue(control, out var hs) ? hs : 0f):0.00}");
     }
+
+    private static readonly Dictionary<IFighterControl, Vector3> LastBlade = [];
+
+    /// <summary>調べ物: 握った剣の向きが前の歩から回った角速度 [rad/s]（closelab の歩 1/60 秒）。</summary>
+    private static float Spin(IFighterControl? control) => control is not null && BladeSpin.TryGetValue(control, out var blade) ? blade : 0f;
+
+    /// <summary>調べ物: 剣の向きの角速度 [rad/s]（歩ごとに書く）。</summary>
+    private static readonly Dictionary<IFighterControl, float> BladeSpin = [];
+
+    private static readonly Dictionary<IFighterControl, Vector3> LastGrip = [];
+
+    /// <summary>調べ物: 握りの点の速さ [m/s]（歩ごとに書く）。</summary>
+    private static readonly Dictionary<IFighterControl, float> GripSpeed = [];
 
     /// <summary>ボットの今の状態（剣士のボットでなければ「武器なし」）。踏み込んで打つ = 打っている技が脚のバネを放った技。</summary>
     private static string StateOf(IFighterControl? control)
