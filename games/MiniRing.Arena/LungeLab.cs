@@ -112,7 +112,7 @@ internal static class LungeLab
         var sb = new StringBuilder();
         sb.AppendLine(string.Create(c, $"# 間合いの掃き（{weapon}、種 {seed}、PhysicsVersion {Fighter.PhysicsVersion}・LogicVersion {BoxerBot.LogicVersion}）"));
         sb.AppendLine();
-        sb.AppendLine("各列 = その胸の距離から歩いて打ったときの物打ちの削れ。表 = 表が言う最初の打ちの物打ちが届く胸の距離。始めの中央 = 始めの距離の、物打ちの削れで重みをつけた中央値。斬った時の中央 = 物打ちが斬った瞬間の胸と胸の距離の、削れで重みをつけた中央値。詰めた = 始めから斬った時までに縮んだ距離の中央値。差 = 斬った時の中央 − 表。書く Reach = 今の教科書の Forms.<技>.Reach + 差（最初の打ちの物打ちが斬れた距離へ表を寄せる）。最初の打ちの斬りだけ数え、始めより 0.05 m を越えて遠くで斬った分（体どうしが当たって押し離れてからの斬り）は中央値から除く。");
+        sb.AppendLine("各列 = その胸の距離から歩いて打ったときの物打ちの削れ。表 = 表が言う最初の打ちの物打ちが届く胸の距離。始めの中央 = 設定した始めの距離（各列）の、物打ちの削れで重みをつけた中央値（参考。押し離れも含む）。斬った時の中央 = 物打ちが斬った瞬間の胸と胸の距離の、削れで重みをつけた中央値。詰めた = 始めから斬った時までに縮んだ距離の中央値。差 = 斬った時の中央 − 表。書く Reach = 今の教科書の Forms.<技>.Reach + 差（最初の打ちの物打ちが斬れた距離へ表を寄せる。物打ちで 1 つも斬れなければ NaN で、書かない）。最初の打ちの斬りだけ数え、始めより 0.05 m を越えて遠くで斬った分（体どうしが当たって押し離れてからの斬り）は中央値から除く。");
         sb.AppendLine();
         sb.AppendLine("| 技 | 表 | " + string.Join(" | ", distances.Select(d => d.ToString("0.00", c))) + " | 始めの中央 | 斬った時の中央 | 詰めた | 差 | 書く Reach |");
         sb.AppendLine("|---|---|" + string.Concat(distances.Select(_ => "---|")) + "---|---|---|---|---|");
@@ -127,7 +127,8 @@ internal static class LungeLab
                 cells[i] = r.Monouchi;
                 all[i] = [.. r.Cuts];
             });
-            // 押し合って間が開いてから斬った分（始めより遠くで斬った）は、打ちが前へ届いた距離ではないので除く（近すぎる始めの距離では体どうしが当たって離れる）
+            // 押し合って間が開いてから斬った分（始めより遠くで斬った）は、打ちが前へ届いた距離ではないので除く（近すぎる始めの距離では体どうしが当たって離れる）。
+            // 0.05 m は胸の位置の揺れ（構えの息・足の踏み直し）より大きく、押し離れ（0.7〜0.8 m）よりずっと小さい幅（`--pushed` で変えられる）
             var flat = all.SelectMany(x => x).Where(x => x.Closure >= -o.Float("pushed", 0.05f)).ToList();
             var cutAt = WeightedMedian(flat.Select(x => (x.Distance, x.Cells)));
             var closure = WeightedMedian(flat.Select(x => (x.Closure, x.Cells)));

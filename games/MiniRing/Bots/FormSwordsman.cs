@@ -253,7 +253,8 @@ public static class FormSwordsman
             style = style with
             {
                 TechniqueWeights = style.TechniqueWeights?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
-                Forms = style.Forms?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
+                // 間合いの差分（Reach）は両手の握りで測った値なので、片手の型には足さない（docs/DEBT.md「刀の技の間合いの表の差分」）。
+                Forms = style.Forms?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value with { Reach = 0f }),
                 VrForms = null,
             };
         }
