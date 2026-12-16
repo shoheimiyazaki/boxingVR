@@ -925,7 +925,7 @@ public sealed class SwordsmanBot : IFighterControl
             return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }
 
-        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance)))
+        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance) || Blocked(running)))
         {
             // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨てる。振り終えた技と同じ所（休み・下がり → 守り → 間合いの取り方 → 次の技）を通り、
             // 休みの間でも相手が近ければ（下の pressed）今の距離に合う技を選び直す。
