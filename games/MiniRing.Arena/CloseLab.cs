@@ -47,6 +47,9 @@ internal static class CloseLab
 
         /// <summary>そのうち、自分の武器が相手に触れた歩ごと（削れの無い当たりも）: 胸と胸の距離 [m]・削ったセル・当たりの速さ [m/s]・刃の上の位置（0 = 握り、1 = 先）。</summary>
         public List<(float D, int Cells, float Speed, float Along)> AheadContacts { get; } = [];
+
+        /// <summary>自分の武器が自分の体を削ったセル（立っていない歩も。<see cref="BoxingGame.SelfTouches"/>）。</summary>
+        public int SelfCells { get; set; }
     }
 
     public static int Run(Options o)
@@ -79,6 +82,11 @@ internal static class CloseLab
                 MaaiLab.RunBout(red, blue, seed + b, seconds, referee: true, onStep: (game, now) =>
                 {
                     var dt = MaaiLab.StepDt;
+                    foreach (var cut in game.SelfTouches)
+                    {
+                        (cut.Fighter == game.Player ? r : bl).SelfCells += cut.Removed;
+                    }
+
                     unarmedRed = NoteDisarm(lost, bout, red.Id, now, game.Player, game.PlayerControl, game.PlayerSense, unarmedRed);
                     unarmedBlue = NoteDisarm(lost, bout, blue.Id, now, game.Cpu, game.CpuControl, game.CpuSense, unarmedBlue);
                     if (game.Player.State != FighterState.Standing || game.Cpu.State != FighterState.Standing)
@@ -196,11 +204,11 @@ internal static class CloseLab
         sb.AppendLine(string.Create(c, $"両方が立っている歩だけ。間合いの内側 = 胸と胸の距離が、その歩の剣先が触れる距離（両方の切っ先の出の和）より近い。近間 = 胸と胸が {close:0.00} m より近い。"));
         sb.AppendLine("近づいた道のり = 近間へ入った各回の、入る前 1 秒にその選手の胸が相手の方へ動いた道のり（離れる向きは 0）の和。状態ごとの内訳つき。");
         sb.AppendLine();
-        sb.AppendLine("| 選手 | 立っている [s] | 間合いの内側 | 近間 | 近間へ入った回 | 近づいた道のり [m] |");
-        sb.AppendLine("|---|---|---|---|---|---|");
+        sb.AppendLine("| 選手 | 立っている [s] | 間合いの内側 | 近間 | 近間へ入った回 | 近づいた道のり [m] | 自傷のセル |");
+        sb.AppendLine("|---|---|---|---|---|---|---|");
         foreach (var (id, t) in tallies)
         {
-            sb.AppendLine(string.Create(c, $"| {id} | {t.Standing:0} | {Pct(t.Inside, t.Standing)} | {Pct(t.Close, t.Standing)} | {t.Entries} | {t.Approach:0.00} |"));
+            sb.AppendLine(string.Create(c, $"| {id} | {t.Standing:0} | {Pct(t.Inside, t.Standing)} | {Pct(t.Close, t.Standing)} | {t.Entries} | {t.Approach:0.00} | {t.SelfCells} |"));
         }
 
         sb.AppendLine();

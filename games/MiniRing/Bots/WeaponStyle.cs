@@ -246,6 +246,8 @@ public sealed record WeaponStyle
         InRange(p.GripSlack, 0.02f, 2f, "Pacing.GripSlack");
         InRange(p.AngleSlack, 0.05f, 3f, "Pacing.AngleSlack");
         InRange(p.Floor, 0.01f, 1f, "Pacing.Floor");
+        InRange(p.TurnRate, 0.5f, 100f, "Pacing.TurnRate");
+        InRange(p.GripSpeed, 0.1f, 30f, "Pacing.GripSpeed");
     }
 
     internal static void InRange(float value, float min, float max, string name)

@@ -9,9 +9,19 @@ namespace MiniRing.Motion;
 /// </summary>
 /// <param name="GripSlack">握りの位置のずれがこれ [腕の長さ] で、時計が 1/2 の速さになる。</param>
 /// <param name="AngleSlack">剣の向きのずれがこれ [rad] で、時計が 1/2 の速さになる。</param>
-/// <param name="Floor">時計の進む割合の下限（待ちすぎて振りが止まらないように）。</param>
-public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f)
+/// <param name="Floor">1 歩の時計の進む割合の下限。待つ長さの上限は <see cref="WaitLimit"/>（体の速さの限り）が決める。</param>
+/// <param name="TurnRate">手首と前腕が剣の向きを回せる速さの限り [rad/s]。closelab（jin 対 konrad、判断の版 114）で握った剣の向きの角速度の
+/// P99 が刀・ロングソードとも 10.9 rad/s（P95 7.8〜8.3）。</param>
+/// <param name="GripSpeed">握りの手を動かせる速さの限り [m/s]。同じ測りで握りの点の速さの P99 が 5.0〜5.8 m/s。</param>
+public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f, float TurnRate = 10.9f, float GripSpeed = 5f)
 {
+    /// <summary>
+    /// 技の時計が待ってよい時間の合計 [s]: 剣の向きの遅れ <paramref name="angleError"/> [rad] を <see cref="TurnRate"/> で、握りの遅れ
+    /// <paramref name="gripError"/> [腕の長さ] を <see cref="GripSpeed"/> で詰める時間の和。体が速さの限りで追えば、この間に目標へ着く。
+    /// これより長く待っても付いてこない刃は、遅いのではなく止められている（自分の体・関節の可動域・相手）ので、待たずに型を進める。
+    /// </summary>
+    public float WaitLimit(float gripError, float angleError, float armReach) => (angleError / TurnRate) + (gripError * armReach / GripSpeed);
+
     /// <summary>握りのずれ <paramref name="gripError"/> [腕の長さ] と剣の向きのずれ <paramref name="angleError"/> [rad] から、時計の進む割合（0..1）。</summary>
     public float Gate(float gripError, float angleError)
     {

@@ -591,6 +591,9 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate"/>）。</summary>
     private float _gate = 1f;
 
+    /// <summary>今の技で時計が待った時間 [s]（Σ (1 − 進む割合) × 歩）。<see cref="SwingPacing.WaitLimit"/> を越えたら待たない。</summary>
+    private float _waited;
+
     /// <summary>体が今の目標のフレームにどれだけ付いてきているかから、時計の進む割合を出す。</summary>
     private float GateOf(in FighterSense sense, MotionFrame target)
     {
@@ -894,6 +897,7 @@ public sealed class SwordsmanBot : IFighterControl
         {
             // 技の時計は、体が目標に付いてきている間だけ進む（付いてこられない振りは、体の追いつきを待つ）。
             _phase += dt * _rate * _gate;
+            _waited += dt * (1f - _gate);
             var t = Pacing is null ? (_time - _start) * _rate : _phase;
             // 刃の通り道: 型の足が間合いへ運んだ所（型の打ちの始めから、構えに入る時間だけ前）で、狙いと面を選んで円弧を計画する。
             if (BladeCut is { } cutStyle && _cutState == CutState.Waiting && Preference(technique) is { } preference &&
@@ -932,6 +936,12 @@ public sealed class SwordsmanBot : IFighterControl
             {
                 var frame = technique.Motion.Sample(t);
                 _gate = technique.Motion.Kick is null ? GateOf(sense, frame) : 1f;
+                // 待つのは、体が今の遅れを手首・前腕の回せる速さと手の動かせる速さで詰めるのに要る時間まで。それより長く待っても付いてこない
+                // 刃は、遅いのではなく止められている（自分の体・関節の可動域・相手）ので、型を進める。
+                if (Pacing is { } pacing && _waited >= pacing.WaitLimit(GateGrip, GateAngle, sense.ArmReach))
+                {
+                    _gate = 1f;
+                }
                 return Lunging(Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense)), face);
             }
 
@@ -1118,6 +1128,7 @@ public sealed class SwordsmanBot : IFighterControl
         _start = _time;
         _phase = 0f;
         _gate = 1f;
+        _waited = 0f;
         Used.Add(technique.Name);
         UsedAt.Add(distance);
         UsedRange.Add(range);
