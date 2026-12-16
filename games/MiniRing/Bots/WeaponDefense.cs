@@ -837,7 +837,7 @@ public static class WeaponDefense
     /// 足で外すときにロープ（檻の面）から取りたい余裕 [腕の長さ]。腕の長さの半分より縁に近い所は、背中や横に逃げる場が無く打たれ続ける
     /// （前の二択の「中に残る」と同じ境目）。
     /// </summary>
-    internal const float RopeMargin = 0.5f;
+    internal const float RopeMargin = 1f;
 
     /// <summary>
     /// <paramref name="origin"/> から <paramref name="shift"/> だけ動こうとして、実際に動ける分。縁（ロープ・檻の面）の向きごとに、縁から
