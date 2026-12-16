@@ -13,8 +13,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 
 plt.rcParams["font.family"] = ["Yu Gothic", "Meiryo", "MS Gothic", "sans-serif"]
 
-STATES = ["待つ", "詰める", "打つ", "踏み込んで打つ", "守る", "下がる", "武器なし"]
-COLORS = ["#d9d9d9", "#9ecae1", "#fdae6b", "#e6550d", "#74c476", "#9e9ac8", "#636363"]
+STATES = ["待つ", "詰める", "打つ", "踏み込んで打つ", "守る", "下がる", "間合いを保つ", "武器なし"]
+COLORS = ["#d9d9d9", "#9ecae1", "#fdae6b", "#e6550d", "#74c476", "#9e9ac8", "#c51b8a", "#636363"]
 
 
 def main():
