@@ -2872,6 +2872,7 @@ static int Video(Options o)
         tvProgram: o.Get("program") is { } programPath ? TvProgram.FromJson(File.ReadAllText(programPath), TvProgram.RosterName) : null,
         org: OrgOption(o), belt: (o.Get("belt") ?? "off") switch { "on" => true, "off" => false, _ => throw new ArgumentException("--belt は on か off にしてください。") },
         ring: BalanceStage.Layout(o) is { } stage ? (o.Get("ring") is null ? stage : throw new ArgumentException("--stage と --ring は一緒に使えません。")) : RingOption(o.Get("ring")),
+        rules: PlainRules(o, tv),
         cameraScale: o.Float("camera-scale", 1f, min: 0.3f), focusRed: (o.Get("camera-focus") ?? "both") switch { "both" => false, "red" => true, _ => throw new ArgumentException("--camera-focus は both か red にしてください。") })
         { BalanceView = BalanceStage.Layout(o) is not null }
         .Make(red, blue, o.Int("seed", 4), o.Float("seconds", 45f, min: 1f), output, Console.Out, untilKo: (o.Get("until-ko") ?? "no") switch { "yes" => true, "no" => false, _ => throw new ArgumentException("--until-ko は yes か no にしてください。") },
@@ -3096,6 +3097,15 @@ static int TvDigestCommand(Options o)
 }
 
 // 中継の主催団体（--org wvc|vfc|ivf）。指定が無ければ null（動画・下見は WVC、台本の道具は記録の org に従う）。
+// --rules vfc: 中継でない動画（テストの HUD のまま）を VFC の試合の決まり（ダウンを数えず死まで、MatchRules.Vfc）で撮る。中継（--tv on）は団体の決まりを番組が持つので一緒に使えない。
+static MiniRing.MatchRules? PlainRules(Options o, bool tv) => o.Get("rules") switch
+{
+    null or "standard" => null,
+    "vfc" when tv => throw new ArgumentException("--rules は中継でない動画（--tv off）だけです。中継の決まりは --org で選びます。"),
+    "vfc" => MiniRing.MatchRules.Vfc,
+    var other => throw new ArgumentException($"--rules '{other}' はありません（standard か vfc）。"),
+};
+
 static Organization? OrgOption(Options o) => o.Get("org") is { } id ? Organizations.Get(id) : null;
 
 // 場（--ring cage | weaponscage | boxing | weapons）: 団体・武器から決まる既定の場の代わりに使う（例: 狭い檻で武器どうしを撮る）。
