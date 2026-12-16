@@ -13,7 +13,7 @@ namespace MiniRing.Tests;
 [TestCategory("Probe")]
 public sealed class GroundSelfCutProbe
 {
-    private static readonly int[] VideoSeeds = [3, 8];
+    private static readonly int[] VideoSeeds = [3, 6];
 
     private static readonly int[] TraceSeeds = [1, 3];
 
@@ -100,7 +100,7 @@ public sealed class GroundSelfCutProbe
         return (0, 0, $"seed {seed}: no strike");
     }
 
-    /// <summary>動画（4 倍スロー）: 種 3・8 の倒れた相手への斬り下ろし。出力は media_tmp/ground/ground_selfcut.mp4。</summary>
+    /// <summary>動画（2 倍スロー、測りと同じ 1/60 秒の歩み）: 種 3・6 の倒れた相手への斬り下ろし。出力は media_tmp/ground/ground_selfcut.mp4。</summary>
     [TestMethod]
     public void VideoOfTheWorstSeeds()
     {
@@ -109,14 +109,14 @@ public sealed class GroundSelfCutProbe
             var corners = GroundLab.ForceMove(CharacterBout.For(CharacterRoster.Get("daichi"), CharacterRoster.Get("jin"), seed, referee: false), CharacterRoster.Get("jin"), "cut");
             using var game = new BoxingGame(seed: seed, corners: corners);
             var was = false;
-            for (var t = 0f; t < 8f; t += 1f / 240f)
+            for (var t = 0f; t < 8f; t += 1f / 60f)
             {
                 if (t > 2.518f)
                 {
                     game.Player.Concussion = 0.97f;
                 }
 
-                game.Step(default, 1f / 240f);
+                game.Step(default, 1f / 60f);
                 var striking = (game.CpuControl as GroundStriker)?.Ground.Striking == true;
                 if (t > 2.3f)
                 {
@@ -142,7 +142,7 @@ public sealed class GroundSelfCutProbe
         Assert.IsNotNull(root);
         var dir = Path.Combine(root.FullName, "media_tmp", "ground");
         Directory.CreateDirectory(dir);
-        new SwingVideo(1280, 720, 30, 4f).Make(shots, Path.Combine(dir, "ground_selfcut.mp4"), Console.Out);
+        new SwingVideo(1280, 720, 30, 2f).Make(shots, Path.Combine(dir, Environment.GetEnvironmentVariable("GROUND_VIDEO") ?? "ground_selfcut.mp4"), Console.Out);
     }
 
     /// <summary>種 1（自傷なし）と 3（自傷が多い）の振りの、体の枠（肩の中心・向き）での握り・切先・相手の腰と、指令の右手の目標（4 歩ごと）。</summary>
