@@ -72,7 +72,7 @@ internal static class BleedVideo
 
         ffmpeg.StandardInput.Close();
         ffmpeg.WaitForExit();
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, stain {game.Spill.StainCoverage}"));
         return 0;
     }
 
@@ -154,7 +154,7 @@ internal static class BleedVideo
         }
 
         var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, middle, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
-        return renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), lighting: game.BuildLighting(),
+        return renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), decals: game.BuildDecals(), lighting: game.BuildLighting(),
             shadow: game.BuildShadow(), cameraPosition: displayEye, shapes: [], postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
     }
 }

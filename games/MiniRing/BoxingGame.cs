@@ -175,6 +175,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     private readonly List<VoxelChunk> _chunks = [];
     private readonly List<VoxelCutFace> _cutFaces = [];
     private readonly WoundGlow _wounds = new();
+    private readonly BloodSpill _blood = new(); // 傷口の血と床の染み（描画だけ）
     private readonly VoxelDebris _debris = new(capacity: 9000);
     private readonly ImpactEffects _impacts = new();
     private readonly List<ShatterEvent> _recentShatters = [];
@@ -268,6 +269,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         Layout = _corners.Layout;
+        _blood.Place(Layout.Center, Layout.Size, RingSurfaceHeight);
         _lighting = ArenaLook.Lighting(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight), mood); // 部屋の照明は表示の空間
         _screenFinish = mood is null || mood == ArenaMood.Default ? ArenaLook.ScreenFinish : ArenaLook.ScreenFinishFor(mood);
         _fx = new Random(seed ^ 0x5eed);
@@ -424,6 +426,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _impacts.Step(dt);
         var woundsStart = StepProfile.Begin();
         _wounds.Step(dt);
+        _blood.Step(_fighters, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
         _lookTime += dt;
         var swingsStart = StepProfile.Begin();
@@ -1249,6 +1252,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>削られた体の、光っている断面（描画用）。</summary>
     public WoundGlow Wounds => _wounds;
 
+    /// <summary>傷口の血と床の染み（描画・テスト用）。</summary>
+    public BloodSpill Spill => _blood;
+
     private void UpdateRound(float dt)
     {
         if (Rules is { } rules)
@@ -1839,6 +1845,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _debris.Clear();
         _impacts.Clear();
         _wounds.Clear();
+        _blood.ClearDrops();
         _debris.GroundAt = p => LivingRoom.GroundAt(p, Layout, RingSurfaceHeight);
         _debris.Gravity = 9.81f * _tuning.DebrisGravityScale;
         _fighters = [Player, Cpu, .. _others];

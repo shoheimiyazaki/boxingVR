@@ -1,3 +1,5 @@
+using System.Numerics;
+using Aigis.Foundation.Voxels;
 using MiniRing.Voxels;
 
 namespace MiniRing;
@@ -45,6 +47,11 @@ public sealed partial class Fighter
         public float PressureShare { get; } = pressureShare;
         public float Plug { get; set; }
         public float Rate { get; set; }
+
+        // 描画用の傷の場所の覚え（試合に効かない）。
+        public Vector3 Wound { get; set; }
+        public int WoundVersion { get; set; } = -1;
+        public VoxelPart? WoundPart { get; set; }
     }
 
     private bool _circulationReady;
@@ -317,6 +324,111 @@ public sealed partial class Fighter
         return found;
     }
 
+    /// <summary>
+    /// 描画用（試合に効かない）: 今血が出ている所ごとの、傷の場所（世界の点）・外向き（部位の中心から傷へ）・出る速さ [m³/s]・その部位の速さ。
+    /// 傷の場所は、その出血する所の失われたセル（動脈なら管の壁、臓器なら臓器のセル）の重心。格子が変わったときだけ数え直す。
+    /// </summary>
+    internal void WriteBleedOutlets(List<BleedOutlet> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        if (Voxels is not { } body || IsDead)
+        {
+            return;
+        }
+
+        foreach (var source in _bleeds)
+        {
+            if (source.Rate <= 0f)
+            {
+                continue;
+            }
+
+            var part = source.Part ?? WoundPartOf(source, body);
+            if (part is null || _detached.Contains(part.Body.BodyId))
+            {
+                continue;
+            }
+
+            var local = WoundCentroid(source, part, body);
+            var toWorld = part.Body.GridToWorld();
+            var point = Vector3.Transform(local, toWorld);
+            var center = Vector3.Transform(Vector3.Zero, toWorld);
+            var outward = point - center;
+            outward = outward.LengthSquared() > 1e-8f ? Vector3.Normalize(outward) : Vector3.UnitY;
+            var state = _world.GetState(part.Body.BodyId);
+            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity));
+        }
+    }
+
+    /// <summary>臓器の出血が、どの部位の傷から出ているか（その臓器を失った量のいちばん多い部位）。</summary>
+    private static VoxelPart? WoundPartOf(BleedSource source, BoxerBody body)
+    {
+        VoxelPart? best = null;
+        var most = 0;
+        foreach (var part in body.Parts)
+        {
+            var grid = part.Body.Grid;
+            var lost = grid.Initial(source.Organ) - grid.Remaining(source.Organ);
+            if (lost > most)
+            {
+                most = lost;
+                best = part;
+            }
+        }
+
+        return best;
+    }
+
+    private static void CountLost(VoxelGrid grid, ReadOnlySpan<byte> original, int index, ref Vector3 sum, ref int n)
+    {
+        var dims = grid.Dimensions;
+        var x = index % dims.X;
+        var y = index / dims.X % dims.Y;
+        var z = index / (dims.X * dims.Y);
+        if (grid.At(x, y, z) != original[index])
+        {
+            sum += grid.CellCenter(x, y, z);
+            n++;
+        }
+    }
+
+    /// <summary>出血する所の失われたセルの重心（格子の局所）。格子の版が変わるまでは前の答えを使う。</summary>
+    private Vector3 WoundCentroid(BleedSource source, VoxelPart part, BoxerBody body)
+    {
+        var grid = part.Body.Grid;
+        if (source.WoundVersion == grid.Version && ReferenceEquals(source.WoundPart, part))
+        {
+            return source.Wound;
+        }
+
+        var original = body.OriginalMaterials(part);
+        var sum = Vector3.Zero;
+        var n = 0;
+        if (source.Part is not null)
+        {
+            foreach (var index in _vasculature!.CellsOf(part))
+            {
+                CountLost(grid, original.Span, index, ref sum, ref n);
+            }
+        }
+        else
+        {
+            var span = original.Span;
+            for (var i = 0; i < span.Length; i++)
+            {
+                if (span[i] == source.Organ)
+                {
+                    CountLost(grid, span, i, ref sum, ref n);
+                }
+            }
+        }
+
+        source.Wound = n > 0 ? sum / n : Vector3.Zero;
+        source.WoundVersion = grid.Version;
+        source.WoundPart = part;
+        return source.Wound;
+    }
+
     /// <summary>調べもの用: 出血する所ごとの名前・今の速さ [m³/s]・開いた断面 [m²]・塞がった断面 [m²]。</summary>
     internal IEnumerable<(string Name, float Rate, float Open, float Plug)> BleedSources()
     {
@@ -332,3 +444,6 @@ public sealed partial class Fighter
         }
     }
 }
+
+/// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。</summary>
+internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity);

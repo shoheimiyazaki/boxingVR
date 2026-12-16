@@ -235,7 +235,7 @@ internal sealed class SparVideo(int width, int height, int fps)
                 new(string.Create(CultureInfo.InvariantCulture, $"間合い（胸と胸） {distance * 100f:0} cm"), new Vector2(40f, 152f), 26f, Grey, TextAnchor.Left),
                 new(string.Create(CultureInfo.InvariantCulture, $"{t:0.0} s"), new Vector2(width - 40f, height - 40f), 26f, Grey, TextAnchor.Right),
             ];
-            var rgba = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), lighting: game.BuildLighting(),
+            var rgba = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), decals: game.BuildDecals(), lighting: game.BuildLighting(),
                 shadow: game.BuildShadow(), cameraPosition: displayEye, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
             ffmpeg.StandardInput.BaseStream.Write(rgba);
             frames++;

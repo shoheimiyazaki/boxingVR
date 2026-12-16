@@ -310,7 +310,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         var face = withFace && (scene is null || ReferenceEquals(scene, stage)) ? faceOverride ?? _faceCam : null;
                         var facePaneRenderer = faceOverride is not null && ReferenceEquals(faceOverride, faceOffCam) ? faceOffRenderer : paneRenderer;
                         var renderStart = Stopwatch.GetTimestamp();
-                        var rgba = renderer!.RenderPrimitiveScene(ArenaLook.Background, viewProjection, instances, lines, text, particles: g.BuildParticles(), lighting: g.BuildLighting(),
+                        var rgba = renderer!.RenderPrimitiveScene(ArenaLook.Background, viewProjection, instances, lines, text, particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
                             shadow: g.BuildShadow(), cameraPosition: eye, shapes: face is null ? shapes : [.. shapes, .. face.Frames(g, screen)], postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
                         if (face is not null && facePaneRenderer is not null)
                         {
@@ -318,7 +318,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             {
                                 var at = facePane.Panel;
                                 var (faceViewProjection, faceEye) = face.Camera(g, facePane.Fighter, at.AspectRatio);
-                                var pane = facePaneRenderer.RenderPrimitiveScene(ArenaLook.Background, faceViewProjection, instances, lines, [], particles: g.BuildParticles(), lighting: g.BuildLighting(),
+                                var pane = facePaneRenderer.RenderPrimitiveScene(ArenaLook.Background, faceViewProjection, instances, lines, [], particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
                                     shadow: g.BuildShadow(), cameraPosition: faceEye, postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
                                 for (var row = 0; row < at.HeightPx; row++)
                                 {
