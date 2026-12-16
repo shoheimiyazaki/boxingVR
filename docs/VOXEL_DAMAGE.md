@@ -321,6 +321,7 @@ master のシンプルな顔（PhysicsVersion 62、あごのふくらみが無�
   - WVC・IVF ではダウンの数えで試合が止まるので、失血で死ぬより先に K.O. で決まる。死まで続くのは VFC。
   - 刀の試合 jin 対 albert（`KatanaLethalProbe.BoutBleeding`、種 12023〜12026）: VFC の決まり（ダウンを数えない）では 4 試合とも albert が失血で死ぬ（55 %、心臓・大動脈・上腕・腹の傷）。WVC の決まりでは 4 試合とも albert が倒れ、種 12024 は脳しんとう 0 のまま失血で倒れた（26.5 秒、血の 53 % を失い脳の働き 0.07）。前（139 まで）はダウン 3 試合・倒れない 1 試合、死は無かった。
   - rosterleague jin 対 albert（8 試合 × 40 秒、種 11986、tower32）: jin の K.O. 1 → 5。
+  - 拳の総当たり（rosterleague 8 人: albert・marcus・dmitri・joao・galva・yoandry・narong・akira、各組 4 試合 × 60 秒、種 11986、tower32、前 4071101f / 後 815ad3ab の次）: 上位 3 人（marcus・galva・dmitri）の順は同じで、4・5 位（joao・yoandry）と 6・7 位（narong・albert）が入れ替わった。K.O. の合計 73 → 86。体の版が変われば試合の流れは 1 歩目から分かれるので、組ごとの差は揺れが大きい。鎌（galva）・メリケンサック（joao）は動脈を切るので、そこは出血が効く。
   - 弱っていく様子を見る: `... bleedvideo --wound heart|carotid|arm --seconds 30 --out media_tmp/bleedvideo/heart.mp4`（構えて立つ体を横やや前から。左上に失った血・圧・脳の働き・意識・心臓の酸素）。心臓の 44 % では 6 秒まで立ったまま、8.8 秒で脳の働き 59 %、11 秒で膝をつき、18 秒で倒れる。
 
 ### ボット同士での確かめ（champion 対 jabber、120 秒 × 4 試合、5mm のボクセル）
