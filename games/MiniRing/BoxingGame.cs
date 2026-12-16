@@ -2059,7 +2059,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             opponent.ChestVelocity,
             new BodySense(opponent.ShoulderPosition(Hand.Left), opponent.ShoulderPosition(Hand.Right), opponent.PelvisPosition),
             self.Faintness, OpponentTargets: opponent.AsTarget, SelfStamina: self.Stamina,
-            SelfVision: self.Voxels?.Vision ?? VisionState.Healthy, OpponentVision: opponent.Voxels?.Vision ?? VisionState.Healthy,
+            SelfVision: self.Vision, OpponentVision: opponent.Vision,
             OpponentArmReach: opponent.ArmReach, OpponentDowned: opponent.State != FighterState.Standing, SelfDowned: self.State != FighterState.Standing,
             SelfBuild: self.SeenBuild, OpponentBuild: opponent.SeenBuild, // 組織の状態は見えない（寸法だけ）
             SelfLegLeft: self.LegBodyOf(Hand.Left), SelfLegRight: self.LegBodyOf(Hand.Right),

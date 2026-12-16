@@ -53,6 +53,8 @@ internal static class TvLocale
             case "リングの外へ": return "out of the ring";
             case "10 カウント": return "10-count";
             case "失神": return "knocked out cold";
+            case "失血": return "blood loss";
+            case "酸欠": return "brain hypoxia";
         }
 
         const string Suffix = "の破壊";
@@ -75,6 +77,8 @@ internal static class TvLocale
         "肝臓" => "liver",
         "内臓" => "organs",
         "首" => "neck",
+        "失血" => "blood loss",
+        "酸欠" => "brain hypoxia",
         _ => organ,
     };
 
@@ -87,7 +91,12 @@ internal static class TvLocale
             return result.DeathPhrase;
         }
 
-        return result.DeathOrgan == "首" ? "NECK SEVERED" : $"{Organ(result.DeathOrgan).ToUpperInvariant()} DESTROYED";
+        return result.DeathOrgan switch
+        {
+            "首" => "NECK SEVERED",
+            "失血" or "酸欠" => Organ(result.DeathOrgan).ToUpperInvariant(),
+            var organ => $"{Organ(organ).ToUpperInvariant()} DESTROYED",
+        };
     }
 
     /// <summary>

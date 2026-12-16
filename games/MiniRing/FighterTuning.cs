@@ -1202,6 +1202,98 @@ public sealed record FighterTuning
     /// <summary>臓器がこの割合より少なくなったら死ぬ。</summary>
     public float OrganDeathFraction { get; init; } = 0.5f;
 
+    // ── 出血と脳の酸素（2026-12-16、Fighter.Circulation.cs・docs/VOXEL_DAMAGE.md「出血と脳の酸素」）。値は人の生理学の値。合わせた値は WoundDischarge だけ。
+
+    /// <summary>体重 1 kg あたりの血の量 [m³/kg]: 成人男性 70 ml/kg（教科書の 65〜75 ml/kg の中ほど）。</summary>
+    public float BloodVolumePerKg { get; init; } = 70e-6f;
+
+    /// <summary>無傷の平均動脈圧 [Pa]: 93 mmHg（120/80 の平均）。傷から血が噴き出す速さ √(2P/ρ) の元。</summary>
+    public float MeanArterialPressure { get; init; } = 12_400f;
+
+    /// <summary>血の密度 [kg/m³]。</summary>
+    public float BloodDensity { get; init; } = 1060f;
+
+    /// <summary>大動脈の半径 [m]（成人の上行大動脈の径 25 mm）。動脈の太さは、これと養う組織の流れから Murray の法則で出す。</summary>
+    public float AortaRadius { get; init; } = 0.0125f;
+
+    /// <summary>大動脈の半径に対応する安静の心拍出 [m³/s]: 5 L/分。</summary>
+    public float ReferenceCardiacOutput { get; init; } = 83e-6f;
+
+    /// <summary>
+    /// 傷の流量係数（0..1）: 開いた動脈の断面から、圧で決まる噴き出す速さで出る流れに対する、実際の出血の割合。鋭い穴の流量係数 0.6 に、傷の通り道と
+    /// 周りの組織が押さえる（タンポナーデ）分を含めた実効値。0.08 は合わせた値: 大腿動脈が断たれて、手当てが無ければ 2〜3 分で血の 4 割を失う
+    /// （外傷学の「大腿動脈の出血で数分で死ぬ」）ように選んだ（docs/DEBT.md「出血と脳の酸素」）。
+    /// </summary>
+    public float WoundDischarge { get; init; } = 0.08f;
+
+    /// <summary>肺の循環の平均の圧の、体の動脈の圧に対する割合: 15 mmHg ÷ 93 mmHg。肺の傷は太い通り道でも低い圧で出る。</summary>
+    public float PulmonaryPressureShare { get; init; } = 0.16f;
+
+    /// <summary>
+    /// 断たれきった動脈が縮んでけいれんする分（0..1）: 開き c の出血は c ×（1 − これ × c²）。1 まで断たれると半分、途中まで（c ≈ 0.8）がいちばん多い
+    /// （外傷学: 完全に断たれた動脈は縮んで血栓ができやすく、一部の裂け目のほうが出血が続く）。
+    /// </summary>
+    public float ArteryRetraction { get; init; } = 0.5f;
+
+    /// <summary>細い流れが固まって止まる時定数 [s]: 小さな動脈・毛細血管は 1 分ほどで血小板と血管の収縮で止まる（皮膚の出血時間の 2〜7 分の短い側）。</summary>
+    public float ClotSeconds { get; init; } = 60f;
+
+    /// <summary>固まりにくさの目安の流れ [m³/s]（1 ml/s）: これより速い流れほど、固まる時定数が比例して長い（太い動脈の噴き出す血は固まらない）。</summary>
+    public float ClotFlow { get; init; } = 1e-6f;
+
+    /// <summary>代償で圧を保てる血の喪失の割合: 3 割（ATLS の出血の分類 II まで、収縮期の圧は保たれる）。</summary>
+    public float CompensatedLoss { get; init; } = 0.3f;
+
+    /// <summary>代償の範囲で下がる圧の割合: 1 割。</summary>
+    public float CompensatedDrop { get; init; } = 0.1f;
+
+    /// <summary>血が心臓を満たせず心臓が止まる喪失の割合: 55%（分類 IV の 4 割を超えると圧が保てず、5〜6 割で心停止）。</summary>
+    public float ArrestLoss { get; init; } = 0.55f;
+
+    /// <summary>脳の血の流れの自己調節の下限（平均動脈圧の割合）: 60 mmHg ÷ 93 mmHg。これより上では脳の流れは一定、下では圧に比例して落ちる。</summary>
+    public float AutoregulationFloor { get; init; } = 0.65f;
+
+    /// <summary>頭へ入る流れのうち首の動脈（頸動脈）が運ぶ割合: 8 割（残りは背骨の中の椎骨動脈で、ボクセルに無い）。</summary>
+    public float CarotidShare { get; init; } = 0.8f;
+
+    /// <summary>
+    /// 脳の組織の酸素の蓄えを、無傷の脳が使う速さで使い切る時間 [s]。脳の流れが止まると 6〜10 秒で意識が無くなる（失神・頸の圧迫の観察）: 8 秒で、
+    /// 流れが 0 になって 6〜7 秒、無傷の 3 割に落ちて 10 秒ほどで意識がダウンの線を割る（BleedingProbe）。
+    /// </summary>
+    public float BrainOxygenSeconds { get; init; } = 8f;
+
+    /// <summary>
+    /// 心臓の筋肉の酸素の蓄えを、無傷の心臓が使う速さで使い切る時間 [s]（使い方・取り込みの余地は脳と同じ式: <see cref="BrainBasalDemand"/>・<see cref="BrainExtractionReserve"/>）。
+    /// 冠動脈の流れが止まると心筋は 1 分ほどで縮めなくなる（虚血の 60 秒で収縮が止まる観察）: 30 秒。</summary>
+    public float HeartOxygenSeconds { get; init; } = 30f;
+
+    /// <summary>
+    /// 脳が働かなくても使う酸素の割合（無傷の脳の使う量に対する）: 0.4。脳のエネルギーの 5〜6 割はシナプスの働き（電気の活動）に使い、残りは細胞を保つ分
+    /// （電気が止まっても使う）。
+    /// </summary>
+    public float BrainBasalDemand { get; init; } = 0.4f;
+
+    /// <summary>
+    /// 組織の酸素が減ったときに血から取り込む割合を増やせる余地: 1（取り込みの割合は無傷の 35% から最大でおよそ 2 倍の 70% まで上がる。流れが落ちた脳は
+    /// 取り込みを増やして保つ）。組織の酸素が 0 のとき、入る量は流れ × 2。
+    /// </summary>
+    public float BrainExtractionReserve { get; init; } = 1f;
+
+    /// <summary>脳の働きが満ちている組織の酸素の割合: 0.5（流れでは無傷の半分の 25 ml/(100 g·分) で症状が出始める所に対応）。</summary>
+    public float BrainFullFlow { get; init; } = 0.5f;
+
+    /// <summary>脳の電気の働きが止まる組織の酸素の割合: 0.3（流れでは 15〜20 ml/(100 g·分) で脳波が平らになる所）。ここで意識は 0、下回った分が借りになる。</summary>
+    public float BrainSilentFlow { get; init; } = 0.3f;
+
+    /// <summary>脳の酸素の借りの限り [s]: 流れが完全に止まって 5 分（4〜6 分で脳が戻らなくなる）。借りがこれを超えたら死ぬ。</summary>
+    public float BrainDebtSeconds { get; init; } = 300f;
+
+    /// <summary>
+    /// 血の酸素（肺と筋肉のあいだの蓄え、<see cref="BloodOxygenStore"/> に対する割合）がこれより上なら、脳へ運ぶ酸素は満ちている（飽和の曲線の平らな所）。
+    /// 下ではこの割合に比例して落ちる。全力で打ち合っても肺が追いつく無傷の体では下回らない値（測定: docs/VOXEL_DAMAGE.md「出血と脳の酸素」）。
+    /// </summary>
+    public float BrainBloodOxygenFloor { get; init; } = 0.2f;
+
     /// <summary>
     /// 関節で 2 つの部位の格子が接しているとみなすセルの中心の距離の余裕 [セル]: 作ったときに中心の距離が「2 つのセルの大きさの半分の和
     /// （面で接する距離）＋ この値 × 大きい方のセル」以内だった親と子のセルの組が、関節で体をつないでいる物質（<see cref="Voxels.BoxerBody.JointHeld"/>）。

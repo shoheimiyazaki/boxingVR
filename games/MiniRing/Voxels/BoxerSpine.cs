@@ -96,6 +96,28 @@ public static class BoxerSpine
 
             return c.Z == cz - 1 || c.Z == cz + 2 ? BoxerAnatomy.Bone : BoxerAnatomy.Cord;
         });
+
+        // 頸動脈（2026-12-16、出血のモデル）: 頸椎の左右の列（x = 柱の外の隣）の、首の段ごとに脊髄より前（体の前 = +Z）で頸椎にいちばん近い内側の筋肉の
+        // セル 1 つずつ（首の前の外側は顔の層へ移るので、骨の柱の脇の深い所）。CT の頭の部位は頭蓋の底より上で首の動脈が写っていないので、頸椎と同じくゲームの作りで置く。壁は肉と同じ物性（動脈の材質）なので、
+        // 当たり・質量は変わらない。
+        var front = new Dictionary<(int X, int Y), int>();
+        var placed = new HashSet<(int X, int Y)>();
+        grid.Remap((c, material, surface) =>
+        {
+            if (material == BoxerAnatomy.Artery)
+            {
+                placed.Add((c.X, c.Y)); // 2 度目に呼ばれても、もう動脈のある列には重ねて置かない
+            }
+
+            if (!surface && material == BoxerAnatomy.Muscle && c.Y >= NeckFirstRow && c.Y < NeckFirstRow + NeckRows
+                && (c.X == cx - 2 || c.X == cx + 1) && c.Z > cz)
+            {
+                front[(c.X, c.Y)] = front.TryGetValue((c.X, c.Y), out var z) ? Math.Min(z, c.Z) : c.Z;
+            }
+
+            return material;
+        });
+        grid.Remap((c, material, _) => !placed.Contains((c.X, c.Y)) && front.TryGetValue((c.X, c.Y), out var z) && z == c.Z ? BoxerAnatomy.Artery : material);
     }
 
     private static void PlaceCord(VoxelGrid grid)

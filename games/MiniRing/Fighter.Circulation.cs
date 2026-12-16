@@ -1,0 +1,307 @@
+using MiniRing.Voxels;
+
+namespace MiniRing;
+
+/// <summary>
+/// 出血と脳の酸素（2026-12-16、ユーザーの設計「壊れる物（ボクセル）と止まる物（脳へ届く酸素）を分けて、時間でつなぐ」。docs/VOXEL_DAMAGE.md「出血と脳の酸素」）。
+/// <code>
+/// 見えている傷（ボクセル）→ 切れた動脈・臓器の残りだけ
+/// → 血の量・心臓が押し出す圧・肺（時間で失う）
+/// → 脳へ届く酸素 → 足りない分は脳の酸素の蓄えを減らし、尽きたままの時間を「酸素の借り」として積む
+/// → 意識 → 体の張り → 腰を上げられる高さ → ダウン → 死（今までの鎖へつなぐ）
+/// </code>
+/// <list type="bullet">
+/// <item>出血の速さ: 動脈の開き（<see cref="Vasculature.OpenFraction"/>）× 動脈の太さの断面 × 圧で決まる噴き出す速さ（オリフィスの式 √(2P/ρ)）× 傷の流量係数
+/// （<see cref="FighterTuning.WoundDischarge"/>）。動脈の太さは、その動脈が養う下流の組織の安静の流れから Murray の法則（流れ ∝ 半径³）で出す。
+/// 断たれきった動脈は縮んでけいれんするので、途中まで切れた動脈より出血が少ない（<see cref="FighterTuning.ArteryRetraction"/>）。
+/// 細い流れほど早く固まって止まる（<see cref="FighterTuning.ClotSeconds"/>）。臓器（心臓・肺・肝臓・腸）は、失った割合だけ血の通り道が開く。</item>
+/// <item>圧: 心臓の残り × 血の量で決まる戻り（交感神経の代償で 3 割の喪失までは保ち、そこから崩れる連続の関数 <see cref="PressureOfLoss"/>）。
+/// 圧が 0（血が心臓を満たせない）なら心臓が止まって死ぬ。</item>
+/// <item>脳: 脳の血の流れは圧が自己調節の下限（<see cref="FighterTuning.AutoregulationFloor"/>）より上なら一定、下では圧に比例。首の動脈が切れた分だけ頭へ入る流れが減る。
+/// 脳の組織の酸素（蓄え）は、入る量（流れ × 取り込む割合。組織の酸素が減るほど血から多く取る）と使う量（働いている脳の分 ＋ 働かなくても使う分）の差で
+/// 増減する（<see cref="FighterTuning.BrainOxygenSeconds"/>）ので、心臓を突かれても数秒は振れる。蓄えが電気の働きの止まる線（<see cref="FighterTuning.BrainSilentFlow"/>）
+/// に近づくほど意識が落ち、その線を下回っている間は、下回った深さ × 時間を借りとして積み、限り（<see cref="FighterTuning.BrainDebtSeconds"/>、人の脳で完全に
+/// 止まって 4〜6 分）を超えたら死ぬ。</item>
+/// </list>
+/// 段で状態を切り替えない（すべて連続の量）。腕を失っただけでは弱らない（切り株の動脈の出血だけが、秒〜分で効く）。
+/// </summary>
+public sealed partial class Fighter
+{
+    private Vasculature? _vasculature;
+
+    /// <summary>出血する所（動脈のある部位と、血の通り道を持つ臓器）。作った後の最初の歩で、ボクセルの体から 1 度だけ作る。</summary>
+    private readonly List<BleedSource> _bleeds = [];
+
+    /// <summary>
+    /// 出血する所: 動脈の部位（<c>Part</c>）か臓器（<c>Organ</c>）。<c>Area</c> は通り道の断面 [m²]（Murray の法則）、
+    /// <c>PressureShare</c> は体の動脈の圧に対する、そこの圧の割合（肺の循環は低い）。<c>Plug</c> は固まって塞がった開きの割合。
+    /// </summary>
+    private sealed class BleedSource(VoxelPart? part, byte organ, float area, float pressureShare)
+    {
+        public VoxelPart? Part { get; } = part;
+        public byte Organ { get; } = organ;
+        public float Area { get; } = area;
+        public float PressureShare { get; } = pressureShare;
+        public float Plug { get; set; }
+        public float Rate { get; set; }
+    }
+
+    private bool _circulationReady;
+
+    /// <summary>体の血の量 [m³]（作ったとき: 体重 × <see cref="FighterTuning.BloodVolumePerKg"/>）。</summary>
+    public float BloodVolume { get; private set; }
+
+    /// <summary>失った血 [m³]。</summary>
+    public float BloodLost { get; private set; }
+
+    /// <summary>失った血の割合（0..1）。</summary>
+    public float BloodLoss => BloodVolume > 0f ? Math.Clamp(BloodLost / BloodVolume, 0f, 1f) : 0f;
+
+    /// <summary>今の出血の速さ [m³/s]（全部の傷の和）。</summary>
+    public float BleedRate { get; private set; }
+
+    /// <summary>体の動脈の圧（平均動脈圧の、無傷のときに対する割合、0..1）: 心臓の残り × 血の量の戻り（<see cref="PressureOfLoss"/>）。</summary>
+    public float ArterialPressure { get; private set; } = 1f;
+
+    /// <summary>脳へ届く酸素（無傷を 1 とした割合）: 脳の血の流れ × 血の酸素。</summary>
+    public float BrainSupply { get; private set; } = 1f;
+
+    /// <summary>心臓の筋肉の酸素の蓄え（0..1、無傷で 1）: 冠動脈の流れで入り、押し出す仕事で使う。0 で心臓が止まる。</summary>
+    public float HeartOxygen { get; private set; } = 1f;
+
+    /// <summary>脳の組織の酸素の蓄え（0..1、無傷で 1）: 入る量と使う量の差で増減する。</summary>
+    public float BrainOxygen { get; private set; } = 1f;
+
+    /// <summary>脳の酸素の借り [s]（組織の酸素が電気の働きの止まる線を下回った深さ × 時間の和。<see cref="FighterTuning.BrainDebtSeconds"/> で死ぬ）。</summary>
+    public float BrainDebt { get; private set; }
+
+    /// <summary>脳の酸素の蓄えで決まる脳の働き（0..1）: 意識に掛かる（<see cref="Consciousness"/>）。</summary>
+    public float BrainPerfusion { get; private set; } = 1f;
+
+    /// <summary>
+    /// 見える度合い（左右の目、0..1）: 目の残り（<see cref="BoxerBody.Vision"/>）× 脳の酸素で決まる脳の働き（<see cref="BrainPerfusion"/>）。脳へ届く酸素が減ると、
+    /// 気を失う前に見えが暗く狭くなる（失神の前の視野の暗転）。脳が満ちていれば目の残りそのもの（無傷なら <see cref="VisionState.Healthy"/>）。
+    /// ボットの読みの遅れ・ぶれ（<see cref="VisionPerception"/>）と、プレイヤーの見えの HUD が読む。
+    /// </summary>
+    public VisionState Vision
+    {
+        get
+        {
+            var eyes = Voxels?.Vision ?? VisionState.Healthy;
+            return BrainPerfusion >= 1f ? eyes : new VisionState(eyes.Left * BrainPerfusion, eyes.Right * BrainPerfusion);
+        }
+    }
+
+    /// <summary>出血・脳の酸素を 1 歩進める（<see cref="TickCondition"/> から、疲れの後に）。</summary>
+    private void UpdateCirculation(float dt)
+    {
+        if (Voxels is not { } body || IsDead)
+        {
+            return;
+        }
+
+        if (!_circulationReady)
+        {
+            BuildCirculation(body);
+        }
+
+        var t = _tuning;
+        var heartLeft = BoxerBody.BrainFunctionOf(body.OrganLoss(BoxerAnatomy.Heart), t.OrganHalvingLoss);
+        var pressure = heartLeft * PressureOfLoss(BloodLoss, t);
+        ArterialPressure = pressure;
+
+        // 心臓の筋肉の酸素: 冠動脈の流れ（圧の自己調節の下限より下では圧に比例）で入り、押し出す仕事（圧）に応じて使う。圧が落ちて心臓が自分を
+        // 養えなくなると蓄えが尽き、心臓が止まる（血を失った体の心停止・心臓を突かれた体の心停止は、同じ 1 つの量で決まる）。
+        var coronary = MathF.Min(1f, pressure / MathF.Max(1e-3f, t.AutoregulationFloor));
+        var heartIn = coronary * (1f + (t.BrainExtractionReserve * (1f - HeartOxygen)));
+        var heartUse = t.BrainBasalDemand + ((1f - t.BrainBasalDemand) * pressure);
+        HeartOxygen = Math.Clamp(HeartOxygen + ((heartIn - heartUse) * dt / MathF.Max(1e-3f, t.HeartOxygenSeconds)), 0f, 1f);
+        if (pressure <= 0f || HeartOxygen <= 0f)
+        {
+            Die(BloodLoss >= t.CompensatedLoss ? "blood" : "heart"); // 心停止: 血を失ってか、心臓そのものが押し出せずに
+            return;
+        }
+
+        // 噴き出す速さ √(2P/ρ)（無傷の平均動脈圧で）。
+        var jet = MathF.Sqrt(2f * t.MeanArterialPressure / t.BloodDensity);
+        var total = 0f;
+        foreach (var source in _bleeds)
+        {
+            var open = OpeningOf(source, body);
+            source.Plug = MathF.Min(source.Plug, open);
+            var rate = t.WoundDischarge * source.Area * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug);
+            // 固まる: 細い流れほど早く塞がる（時定数 = ClotSeconds × (1 + 流れ / ClotFlow)）。
+            var clot = 1f - MathF.Exp(-dt / (t.ClotSeconds * (1f + (rate / t.ClotFlow))));
+            source.Plug += (open - source.Plug) * clot;
+            source.Rate = rate;
+            total += rate;
+        }
+
+        BleedRate = total;
+        BloodLost = MathF.Min(BloodVolume, BloodLost + (total * dt));
+
+        // 脳: 首の動脈が切れた分だけ頭へ入る流れが減り、残った流れは圧の自己調節の下限までは保つ。
+        var neck = Parts.Head is var head && body.PartOf(head) is { } headPart ? _vasculature!.OpenFraction(headPart) : 0f;
+        var patency = 1f - (t.CarotidShare * neck);
+        var flow = MathF.Min(1f, pressure * patency / MathF.Max(1e-3f, t.AutoregulationFloor));
+        var supply = flow * BrainBloodOxygen;
+        BrainSupply = supply;
+        // 脳の酸素の蓄え: 入る = 流れ × 取り込む割合（組織の酸素が減るほど血から多く取る: 1 → 1 + ExtractionReserve）、出る = 使う量
+        // （電気の働きの分 × 脳の働き ＋ 働かなくても使う分 BrainBasalDemand）。どちらも無傷の脳の使う量を 1 とした割合。
+        var inflow = supply * (1f + (t.BrainExtractionReserve * (1f - BrainOxygen)));
+        var demand = t.BrainBasalDemand + ((1f - t.BrainBasalDemand) * BrainPerfusion);
+        BrainOxygen = Math.Clamp(BrainOxygen + ((inflow - demand) * dt / MathF.Max(1e-3f, t.BrainOxygenSeconds)), 0f, 1f);
+        BrainPerfusion = BrainWorkOf(BrainOxygen, t);
+        BrainDebt += Math.Clamp((t.BrainSilentFlow - BrainOxygen) / MathF.Max(1e-3f, t.BrainSilentFlow), 0f, 1f) * dt;
+        if (BrainDebt >= t.BrainDebtSeconds)
+        {
+            Die(BloodLoss > 0.1f ? "blood" : "oxygen");
+        }
+    }
+
+    /// <summary>血の酸素（肺が取り込み、筋肉が使う蓄え）で脳へ運べる酸素の割合（0..1）。飽和の曲線のように、蓄えが大きく減るまでは保つ。</summary>
+    private float BrainBloodOxygen => Math.Clamp(_blood / MathF.Max(1e-3f, _tuning.BrainBloodOxygenFloor), 0f, 1f);
+
+    /// <summary>脳の酸素の蓄え <paramref name="oxygen"/> での脳の働き: 電気の働きが止まる線（<see cref="FighterTuning.BrainSilentFlow"/>）で 0、十分な線（<see cref="FighterTuning.BrainFullFlow"/>）で 1、その間はなめらか。</summary>
+    internal static float BrainWorkOf(float oxygen, FighterTuning tuning)
+    {
+        var x = Math.Clamp((oxygen - tuning.BrainSilentFlow) / MathF.Max(1e-3f, tuning.BrainFullFlow - tuning.BrainSilentFlow), 0f, 1f);
+        return x * x * (3f - (2f * x));
+    }
+
+    /// <summary>
+    /// 血を <paramref name="loss"/>（割合）失ったときの動脈の圧の割合（心臓が無傷として）: 交感神経の代償（心拍・血管の締まり）で <see cref="FighterTuning.CompensatedLoss"/>
+    /// までは <see cref="FighterTuning.CompensatedDrop"/> しか下がらず、そこから <see cref="FighterTuning.ArrestLoss"/> で 0 へ崩れる（ATLS の出血の分類 I〜IV を
+    /// なめらかな 1 本の関数にしたもの）。
+    /// </summary>
+    internal static float PressureOfLoss(float loss, FighterTuning tuning)
+    {
+        static float Smooth(float x)
+        {
+            x = Math.Clamp(x, 0f, 1f);
+            return x * x * (3f - (2f * x));
+        }
+
+        var held = 1f - (tuning.CompensatedDrop * Smooth(loss / MathF.Max(1e-3f, tuning.CompensatedLoss)));
+        var collapse = Smooth((loss - tuning.CompensatedLoss) / MathF.Max(1e-3f, tuning.ArrestLoss - tuning.CompensatedLoss));
+        return held * (1f - collapse);
+    }
+
+    /// <summary>動脈の開き <paramref name="open"/>（断たれた断面の割合）での出血の開き: <c>c × (1 − retraction × c²)</c>。断たれきると縮んでけいれんし、途中まで切れた動脈より少ない。</summary>
+    internal static float ArteryOpening(float open, float retraction) => open * (1f - (retraction * open * open));
+
+    /// <summary>出血する所の今の開き（0..1）: 動脈は開きを縮みで減らした値、臓器は失った割合。体から外れた部位の動脈は数えない（血はこの体から出ない）。</summary>
+    private float OpeningOf(BleedSource source, BoxerBody body)
+    {
+        if (source.Part is { } part)
+        {
+            if (_detached.Contains(part.Body.BodyId))
+            {
+                return 0f;
+            }
+
+            return ArteryOpening(_vasculature!.OpenFraction(part), _tuning.ArteryRetraction);
+        }
+
+        return body.OrganLoss(source.Organ);
+    }
+
+    /// <summary>
+    /// 出血する所を作る（1 度）: 動脈のある部位ごとに、関節の木で下流の部位の組織の流れを足し、Murray の法則で断面にする。臓器は、心臓・肺は心臓の拍出の全部
+    /// （肺は肺の循環の低い圧）、肝臓・腸は自分の組織の流れから。
+    /// </summary>
+    private void BuildCirculation(BoxerBody body)
+    {
+        _circulationReady = true;
+        _vasculature = Vasculature.Of(body);
+        BloodVolume = TotalMass * _tuning.BloodVolumePerKg;
+        var partFlow = new Dictionary<int, float>();
+        var output = 0f;
+        foreach (var part in body.Parts)
+        {
+            var flow = Vasculature.TissueFlow(part.Body.Grid, body.OriginalMaterials(part).Span);
+            partFlow[part.Body.BodyId] = flow;
+            output += flow;
+        }
+
+        CardiacOutput = output;
+        foreach (var part in body.Parts)
+        {
+            if (!_vasculature.HasArtery(part))
+            {
+                continue;
+            }
+
+            var down = 0f;
+            foreach (var id in DownstreamOf(part.Body.BodyId))
+            {
+                down += partFlow.GetValueOrDefault(id);
+            }
+
+            _bleeds.Add(new BleedSource(part, 0, LumenArea(down), 1f));
+        }
+
+        foreach (var organ in BoxerBody.TrunkOrgans)
+        {
+            var (flow, share) = organ switch
+            {
+                BoxerAnatomy.Heart => (output, 1f),
+                BoxerAnatomy.Lung => (output, _tuning.PulmonaryPressureShare),
+                _ => (body.Parts.Sum(p => Vasculature.TissueFlow(p.Body.Grid, body.OriginalMaterials(p).Span, organ)), 1f),
+            };
+            if (flow > 0f && body.Parts.Any(p => p.Body.Grid.Initial(organ) > 0))
+            {
+                _bleeds.Add(new BleedSource(null, organ, LumenArea(flow), share));
+            }
+        }
+    }
+
+    /// <summary>体の組織の安静の血の流れの和 [m³/s]（作ったときのボクセルから。調べもの・出血の断面の元）。</summary>
+    public float CardiacOutput { get; private set; }
+
+    /// <summary>安静の流れ <paramref name="flow"/> [m³/s] を通す動脈の断面 [m²]: Murray の法則（流れ ∝ 半径³）で、大動脈（<see cref="FighterTuning.AortaRadius"/>、
+    /// 安静の心拍出 <see cref="FighterTuning.ReferenceCardiacOutput"/>）から縮める。</summary>
+    private float LumenArea(float flow)
+    {
+        var radius = _tuning.AortaRadius * MathF.Cbrt(MathF.Max(0f, flow) / MathF.Max(1e-9f, _tuning.ReferenceCardiacOutput));
+        return MathF.PI * radius * radius;
+    }
+
+    /// <summary>部位 <paramref name="part"/> とその下流（関節の木で心臓のある胸から遠い側）の部位。作ったときの関節で数える。</summary>
+    private List<int> DownstreamOf(int part)
+    {
+        if (part == Parts.Chest)
+        {
+            return [.. _all]; // 胸の動脈は大動脈の弓と胸の大動脈: 全身を養う
+        }
+
+        var found = new List<int> { part };
+        for (var i = 0; i < found.Count; i++)
+        {
+            foreach (var joint in _joints)
+            {
+                if (joint.ParentPart == found[i] && !found.Contains(joint.ChildPart))
+                {
+                    found.Add(joint.ChildPart);
+                }
+            }
+        }
+
+        return found;
+    }
+
+    /// <summary>調べもの用: 出血する所ごとの名前・今の速さ [m³/s]・開き・塞がった割合。</summary>
+    internal IEnumerable<(string Name, float Rate, float Open, float Plug)> BleedSources()
+    {
+        if (Voxels is not { } body)
+        {
+            yield break;
+        }
+
+        foreach (var s in _bleeds)
+        {
+            var name = s.Part is { } p ? $"{p.Kind}#{p.Body.BodyId}" : BoxerAnatomy.Palette[s.Organ].Name;
+            yield return (name, s.Rate, OpeningOf(s, body), s.Plug);
+        }
+    }
+}

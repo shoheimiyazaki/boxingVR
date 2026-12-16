@@ -185,7 +185,7 @@ public static class FaceLayer
         // （首が折れたとき、頭をつなぐ肉の橋は 14 mm の格子の肉で数える: BoxerBody.BreakAt）。
         if (y <= BoxerSpine.NeckSlices.High)
         {
-            return material is BoxerAnatomy.Bone or BoxerAnatomy.Muscle
+            return material is BoxerAnatomy.Bone or BoxerAnatomy.Muscle or BoxerAnatomy.Artery // 頸動脈（BoxerSpine）も首の肉と同じく残す
                 || (material == BoxerAnatomy.Skin && Covered(composed, x, y, z) * 2 <= Subdivision * Subdivision * Subdivision && !InFrontOfFace(composed, x, y, z));
         }
 

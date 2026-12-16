@@ -115,4 +115,31 @@ public sealed class KatanaLethalProbe
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"== thrust {speed} m/s: first touch f={firstTouch}, deepest past the surface {deepest * 100f:0.0} cm, speed left {after:0.00} m/s, lost [{string.Join(' ', lost.Select(kv => $"{kv.Key}:{kv.Value}"))}]"));
     }
+
+    /// <summary>首の段（頭の格子の下の段）の材質の断面を字で出す（頸動脈を置く所を見る）。</summary>
+    [TestMethod]
+    public void NeckRows_Map()
+    {
+        var red = CharacterRoster.Get("albert");
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red, red, 1));
+        var head = game.Cpu.Voxels!.PartOf(game.Cpu.Parts.Head)!;
+        var grid = head.Body.Grid;
+        var (nx, ny, nz) = grid.Dimensions;
+        Console.WriteLine($"head dims {nx}x{ny}x{nz} cell {grid.CellSize}");
+        for (var y = 0; y < 7; y++)
+        {
+            Console.WriteLine($"-- y={y}");
+            for (var z = nz - 1; z >= 0; z--)
+            {
+                var row = new System.Text.StringBuilder();
+                for (var x = 0; x < nx; x++)
+                {
+                    var m = grid.At(x, y, z);
+                    row.Append(m switch { 0 => '.', BoxerAnatomy.Skin => 's', BoxerAnatomy.Muscle => 'm', BoxerAnatomy.Bone => 'B', BoxerAnatomy.Cord => 'C', BoxerAnatomy.Artery => 'A', BoxerAnatomy.Brain => 'b', _ => '?' });
+                }
+
+                Console.WriteLine($"z{z,2} {row}");
+            }
+        }
+    }
 }

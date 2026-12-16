@@ -301,7 +301,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 137; // 137: 肘の向きの選びで、肩の回旋の可動域を越えた分の重みを手首の 10 から 2 へ（肩の可動域は楽に回せる範囲で骨の止めではない）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 140; // 140: 出血と脳の酸素（切れた動脈・臓器 → 血の量・圧 → 脳・心臓の酸素 → 意識・心停止）と首の頸動脈。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -2023,6 +2023,7 @@ public sealed partial class Fighter
         var staminaStart = StepProfile.Begin();
         UpdateStamina(dt);
         StepProfile.End(StepProfile.Slot.FighterStamina, staminaStart);
+        UpdateCirculation(dt);
         RelaxDeadGrips(dt);
         StrainLigaments(dt); // 前の物理の歩で関節の制限が受けた荷重で靭帯を伸ばす
         UpdateCord(dt);
@@ -2097,7 +2098,7 @@ public sealed partial class Fighter
     /// <summary>
     /// 意識（0..1）= 脳の働き（脳のボクセルの残り）− 脳しんとう。打撃の部位で場合分けせず、脳を削られたか・頭がどれだけねじられたかだけで決まる。
     /// </summary>
-    public float Consciousness => IsDead ? 0f : Math.Clamp((Voxels?.BrainFunction(_tuning.BrainHalvingLoss) ?? 1f) - Concussion, 0f, 1f);
+    public float Consciousness => IsDead ? 0f : Math.Clamp(((Voxels?.BrainFunction(_tuning.BrainHalvingLoss) ?? 1f) * BrainPerfusion) - Concussion, 0f, 1f);
 
     /// <summary>
     /// 体の張り（0..1）: 意識が薄れると体を支える力・動かす力が抜ける（崩れ落ちる・腰が落ちるのは物理）。
@@ -2259,7 +2260,7 @@ public sealed partial class Fighter
                 return false;
             }
 
-            var clear = Math.Clamp(Voxels?.BrainFunction(_tuning.BrainHalvingLoss) ?? 1f, 0f, 1f);
+            var clear = Math.Clamp((Voxels?.BrainFunction(_tuning.BrainHalvingLoss) ?? 1f) * BrainPerfusion, 0f, 1f);
             return clear >= _tuning.KnockoutConsciousness && StandReachAt(ToneAt(clear) * CoreTone) + _tuning.StirReach >= _tuning.RecoverHeightRatio;
         }
     }
