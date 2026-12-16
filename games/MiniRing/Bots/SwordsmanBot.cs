@@ -1415,6 +1415,9 @@ public sealed class SwordsmanBot : IFighterControl
             // 足と頭だけで届く範囲の外へ出られるなら、刃を出さない（BlockWhenExposed）。打ちの途中でも毎歩読み直す: 打ち始めには外せた打ちも、
             // 相手が踏み込む・振りが伸びると外し切れなくなる。そうなった歩で刃を出す（受けない決めを打ちの終わりまで持ち越さない）。
             var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;
+            // 今 BlockWhenExposed を使うのは刀（Cover・Adaptive なし）だけ。盾（Cover）と組むと受けない時も左手の差し入れで _block が非 null になり、
+            // Adaptive と組むと実際の足は StepShare で縮むのに Exposure は縮めない足で測る。どちらかと組む前にここを直す（docs/WEAPON_DEFENSE.md §19）。
+            // 届かない（MakeParry が null）間は毎歩受けの形を探し直す（外し切れない短い間だけ）。
             var cornered = !newBlow && parry && _block is null && _defense.BlockWhenExposed && step && exposed;
             if (newBlow || cornered)
             {
