@@ -103,6 +103,7 @@ internal sealed class ImitationVideo(int width, int height, int fps, float slow,
         {
             // 何を撮ったか（コマンド・種・版）を左下に焼き込む（ShotLabel）
             var label = ShotLabel.Text(1);
+            _shotBacking = ShotLabel.Backing(label, height); // 明るい床でも読めるよう暗い下地（Emit が敷く）
             emit = (g, text, extra, dim) => inner(g, [.. text, ShotLabel.Draw(label, height)], extra, dim);
         }
 
@@ -235,6 +236,9 @@ internal sealed class ImitationVideo(int width, int height, int fps, float slow,
         lines.Add(new DebugLine(l, r + (Vector3.Normalize(r - l + new Vector3(1e-6f)) * (MotionRetarget.BladeLength / MotionRetarget.Inch * scale)), Ghost));
     }
 
+    /// <summary>左下の撮った物の 1 行の下地（<see cref="ShotLabel.Backing"/>。絵を出す Run の間だけ）。</summary>
+    private UiShapeDraw? _shotBacking;
+
     private void Emit(HeadlessRenderer renderer, Process ffmpeg, BoxingGame game, IReadOnlyList<ScreenTextDraw> text, IReadOnlyList<DebugLine> extra, float dim)
     {
         var instances = new List<PrimitiveInstance>();
@@ -247,6 +251,7 @@ internal sealed class ImitationVideo(int width, int height, int fps, float slow,
         var eye = center + (frame.Right * 2.676f) + (frame.Forward * 0.704f) + new Vector3(0f, 0.338f, 0f);
         var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, center, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
         UiShapeDraw[] shapes = dim > 0f ? [new UiShapeDraw(new Vector2(width * 0.5f, height * 0.5f), new Vector2(width, height), new Vector4(0f, 0f, 0f, dim))] : [];
+        shapes = _shotBacking is { } backing ? [.. shapes, backing] : shapes;
         var rgba = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), lighting: game.BuildLighting(),
             shadow: game.BuildShadow(), cameraPosition: displayEye, shapes: shapes, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
         ffmpeg.StandardInput.BaseStream.Write(rgba);
