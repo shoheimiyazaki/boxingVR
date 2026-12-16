@@ -20,6 +20,9 @@ internal static class CloseLab
     private sealed class Tally
     {
         public float Standing { get; set; }
+
+        /// <summary>そのうち、自分が武器を握っていなかった時間 [s]（失った・折れて捨てた・初めから素手）。</summary>
+        public float Unarmed { get; set; }
         public float Inside { get; set; }
         public float Close { get; set; }
         public int Entries { get; set; }
@@ -206,6 +209,7 @@ internal static class CloseLab
                     foreach (var (t, state, isInside) in new[] { (r, redState, inside), (bl, blueState, inside) })
                     {
                         t.Standing += dt;
+                        t.Unarmed += state == "武器なし" ? dt : 0f;
                         if (isInside)
                         {
                             t.Inside += dt;
@@ -262,11 +266,11 @@ internal static class CloseLab
         sb.AppendLine(string.Create(c, $"両方が立っている歩だけ。間合いの内側 = 胸と胸の距離が、その歩の剣先が触れる距離（両方の切っ先の出の和）より近い。近間 = 胸と胸が {close:0.00} m より近い。"));
         sb.AppendLine("近づいた道のり = 近間へ入った各回の、入る前 1 秒にその選手の胸が相手の方へ動いた道のり（離れる向きは 0）の和。状態ごとの内訳つき。");
         sb.AppendLine();
-        sb.AppendLine("| 選手 | 立っている [s] | 間合いの内側 | 近間 | 近間へ入った回 | 近づいた道のり [m] | 自傷のセル |");
-        sb.AppendLine("|---|---|---|---|---|---|---|");
+        sb.AppendLine("| 選手 | 立っている [s] | 間合いの内側 | 近間 | 近間へ入った回 | 近づいた道のり [m] | 自傷のセル | 武器なし [s] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|");
         foreach (var (id, t) in tallies)
         {
-            sb.AppendLine(string.Create(c, $"| {id} | {t.Standing:0} | {Pct(t.Inside, t.Standing)} | {Pct(t.Close, t.Standing)} | {t.Entries} | {t.Approach:0.00} | {t.SelfCells} |"));
+            sb.AppendLine(string.Create(c, $"| {id} | {t.Standing:0} | {Pct(t.Inside, t.Standing)} | {Pct(t.Close, t.Standing)} | {t.Entries} | {t.Approach:0.00} | {t.SelfCells} | {t.Unarmed:0} |"));
         }
 
         sb.AppendLine();
