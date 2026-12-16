@@ -620,7 +620,7 @@ public sealed class SwordsmanBot : IFighterControl
     }
 
     /// <summary>
-    /// 刃が止められている: 技の時計が、体が目標へ近づいていないのに待った時間（Σ 歩 × (1 − 進む割合) × (1 − <see cref="Progress"/>)）が、
+    /// 刃が止められている: 技の時計が、体が目標へ近づいていないのに待った時間（Σ 歩 × (1 − 進む割合) × (1 − <see cref="Progress"/>)、Progress は ±1 で切る）が、
     /// その技の型の長さ（型の時間 ÷ 時計の速さ）を越えた。自由に追う腕（<see cref="Progress"/> = 1）を待つ時間は数えないので、遅くても動いている振りは捨てない。
     /// 型を進めれば刃は止めている物（多くは自分の体）を通るので、技を捨てて別の技を選び直す（捨て方は間合いが合わない技と同じ）。
     /// </summary>
@@ -942,7 +942,7 @@ public sealed class SwordsmanBot : IFighterControl
         {
             // 技の時計は、体が目標に付いてきている間だけ進む（付いてこられない振りは、体の追いつきを待つ）。
             _phase += dt * _rate * _gate;
-            _unproductive += dt * (1f - _gate) * (1f - Math.Clamp(Progress, 0f, 1f));
+            _unproductive += dt * (1f - _gate) * (1f - Math.Clamp(Progress, -1f, 1f)); // 離れていく歩は待ちを増やす: 行って戻る揺れは差し引き 0 の進み
             var t = Pacing is null ? (_time - _start) * _rate : _phase;
             // 刃の通り道: 型の足が間合いへ運んだ所（型の打ちの始めから、構えに入る時間だけ前）で、狙いと面を選んで円弧を計画する。
             if (BladeCut is { } cutStyle && _cutState == CutState.Waiting && Preference(technique) is { } preference &&

@@ -31,8 +31,8 @@ public sealed class SwingPacingTests
             SelfArmed: true, SelfWeapon: weapon));
     }
 
-    /// <summary>技を出し始めてから出し終えるまでの読みの回数。</summary>
-    private static int Steps(SwingPacing? pacing, WeaponSense weapon)
+    /// <summary>技を出し始めてから出し終える（か捨てる）までの読みの回数と、終わる直前の技の進み・刃が止められて捨てた数。</summary>
+    private static (int Steps, float Progress, int Stalls) Run(SwingPacing? pacing, WeaponSense weapon)
     {
         var bot = new SwordsmanBot([Men], Guard, seed: 1, rate: 1.055f, exact: true) { Pacing = pacing };
         var sense = Sense(weapon);
@@ -43,14 +43,18 @@ public sealed class SwingPacingTests
 
         Assert.IsNotNull(bot.Current, "the swordsman starts the technique");
         var steps = 0;
+        var progress = 0f;
         while (bot.Current is not null && steps < 3357)
         {
+            progress = bot.TechniqueProgress;
             _ = bot.Read(sense, Dt);
             steps++;
         }
 
-        return steps;
+        return (steps, progress, bot.Stalls);
     }
+
+    private static int Steps(SwingPacing? pacing, WeaponSense weapon) => Run(pacing, weapon).Steps;
 
     [TestMethod]
     public void TheClockRunsAtFullSpeed_WhenTheBodyIsOnTarget_AndHalfSpeedAtTheSlack()
@@ -77,13 +81,28 @@ public sealed class SwingPacingTests
     }
 
     [TestMethod]
-    public void ABodyFarFromItsTarget_FinishesTheTechniqueLater_WithTheSamePath()
+    public void ABladeHeldStillFarFromItsTarget_IsWaitedForAboutOneFormLength_ThenGivenUp()
     {
-        // 握りが体から遠く離れた所にある（目標に付いてきていない）剣。
-        var lagging = new WeaponSense(true, 1.127f, 1.127f, new Vector3(1.690f, 4.507f, 0.5634f), Vector3.UnitY);
-        var free = Steps(null, lagging);
-        var paced = Steps(new SwingPacing(), lagging);
-        Assert.IsGreaterThan(free * 1.5f, paced, "the clock waits for the body");
+        // 握りが体から遠く離れた所で動かない（何かに止められて目標へ近づけない）剣。
+        var stuck = new WeaponSense(true, 1.127f, 1.127f, new Vector3(1.690f, 4.507f, 0.5634f), Vector3.UnitY);
+        var free = Run(null, stuck);
+        var paced = Run(new SwingPacing(), stuck);
+        Assert.AreEqual(0, free.Stalls, "without the clock nothing waits, so nothing is given up");
+        Assert.IsGreaterThan(free.Steps, paced.Steps, "the clock waits for the body");
+        Assert.IsLessThan(free.Steps * 1.5f, paced.Steps, "but a blade that does not move toward its target is not waited for much longer than the form itself");
+        Assert.AreEqual(1, paced.Stalls, "the stuck technique is given up");
+        Assert.IsLessThan(0.5f, paced.Progress, "before its path drives the blade through whatever holds it");
+    }
+
+    [TestMethod]
+    public void TheLagThatSlowsTheClock_IsTheLagTheStallIsMeasuredIn()
+    {
+        var pacing = new SwingPacing();
+        foreach (var (grip, angle) in new[] { (0f, 0f), (0.1f, 0.9f), (0.5f, 0.2f), (2f, 3f) })
+        {
+            var lag = pacing.Lag(grip, angle);
+            Assert.AreEqual(MathF.Max(pacing.Floor, 1f / (1f + (lag * lag))), pacing.Gate(grip, angle), 1e-6f);
+        }
     }
 
     [TestMethod]
