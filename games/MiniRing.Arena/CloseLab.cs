@@ -50,6 +50,9 @@ internal static class CloseLab
 
         /// <summary>自分の武器が自分の体を削ったセル（立っていない歩も。<see cref="BoxingGame.SelfTouches"/>）。</summary>
         public int SelfCells { get; set; }
+
+        /// <summary>自傷のセルを、そのとき出していた技（技でなければ状態）ごとに。</summary>
+        public Dictionary<string, int> SelfBy { get; } = [];
     }
 
     public static int Run(Options o)
@@ -84,7 +87,13 @@ internal static class CloseLab
                     var dt = MaaiLab.StepDt;
                     foreach (var cut in game.SelfTouches)
                     {
-                        (cut.Fighter == game.Player ? r : bl).SelfCells += cut.Removed;
+                        var mine = cut.Fighter == game.Player ? r : bl;
+                        mine.SelfCells += cut.Removed;
+                        var control = cut.Fighter == game.Player ? game.PlayerControl : game.CpuControl;
+                        var other = cut.Fighter == game.Player ? game.Cpu : game.Player;
+                        var doing = (cut.Fighter.State != FighterState.Standing ? "倒れている" : SwordOf(control)?.Current?.Name ?? StateOf(control))
+                            + (other.State != FighterState.Standing ? "（相手が倒れている）" : "");
+                        mine.SelfBy[doing] = mine.SelfBy.GetValueOrDefault(doing) + cut.Removed;
                     }
 
                     unarmedRed = NoteDisarm(lost, bout, red.Id, now, game.Player, game.PlayerControl, game.PlayerSense, unarmedRed);
@@ -212,6 +221,14 @@ internal static class CloseLab
         }
 
         sb.AppendLine();
+        sb.AppendLine("自傷のセルを、そのとき出していた技（技でなければ状態）ごとに（多い順に 8 つ）:");
+        sb.AppendLine();
+        foreach (var (id, t) in tallies.Where(x => x.Value.SelfCells > 0))
+        {
+            sb.AppendLine($"- {id}: " + string.Join("、", t.SelfBy.OrderByDescending(x => x.Value).Take(8).Select(x => $"{x.Key} {x.Value}")));
+        }
+
+        sb.AppendLine();
         sb.AppendLine("相手だけが武器を握っていない間（握っている側から。失った後・初めから素手）: 間合いの内側 = 胸と胸が、自分の切っ先の出 + 相手の拳の出より近い。拳の届く内 = 胸と胸が、相手の腕の長さ × 肩から拳の届く比（踏み込まずに拳が届く距離）より近い。ロープ際 = 背中側のロープまでが自分の腕の長さより近い。斬った距離 = 自分の武器が相手を削った歩の胸と胸の距離（削ったセルで数えず、当たりの歩ごと）。");
         sb.AppendLine();
         sb.AppendLine("| 選手 | 相手だけが武器なし [s] | 間合いの内側 | 拳の届く内 | 近間 | ロープ際 | 斬ったセル | 当たりの歩 | 斬った距離 中央 (P10〜P90) [m] |");
@@ -328,6 +345,8 @@ internal static class CloseLab
 
     /// <summary>調べ物: 握りの点の速さ [m/s]（歩ごとに書く）。</summary>
     private static readonly Dictionary<IFighterControl, float> GripSpeed = [];
+
+    private static SwordsmanBot? SwordOf(IFighterControl? control) => control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
 
     /// <summary>ボットの今の状態（剣士のボットでなければ「武器なし」）。踏み込んで打つ = 打っている技が脚のバネを放った技。</summary>
     private static string StateOf(IFighterControl? control)

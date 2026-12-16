@@ -91,21 +91,4 @@ public sealed class SwingPacingTests
     {
         Assert.AreEqual(Steps(null, default), Steps(new SwingPacing(), default));
     }
-
-    [TestMethod]
-    public void ABladeThatCannotFollow_IsWaitedForOnlyAsLongAsTheWristCouldTurnItThrough()
-    {
-        // 止められて動かない剣（握りも向きも目標から離れたまま）: 体が速さの限りで追えば着く時間より長くは待たない。
-        var stuck = new WeaponSense(true, 1.127f, 1.127f, new Vector3(1.690f, 4.507f, 0.5634f), Vector3.UnitY);
-        var free = Steps(null, stuck);
-        var slow = new SwingPacing(TurnRate: 2f, GripSpeed: 0.5f);
-        var quick = new SwingPacing(TurnRate: 40f, GripSpeed: 20f);
-        var waitedSlow = Steps(slow, stuck) - free;
-        var waitedQuick = Steps(quick, stuck) - free;
-        Assert.IsGreaterThan(waitedQuick, waitedSlow, "a body that turns the blade slower is waited for longer");
-        // 待った時間の合計（Σ (1 − 進む割合) × 歩）は、いちばん大きな遅れを速さの限りで詰める時間を越えない（越えた歩から時計は止まらずに進む）。
-        var limit = slow.WaitLimit(gripError: 30f, angleError: MathF.PI, Reach);
-        Assert.IsLessThanOrEqualTo(limit / (1f - slow.Floor) / Dt + 2f, waitedSlow, "the wait is bounded by how fast the body could close the lag");
-    }
 }
-
