@@ -1417,14 +1417,16 @@ public sealed class SwordsmanBot : IFighterControl
             // 受けるか（Exposure）と実際の足の運びは同じ足の運びで読む（一つの現象に一つのモデル）。
             _keepAway = _hitAndAway is null && Outreaches(sense) ? HoldTheirs : 0f;
             var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway) : (Move: Vector3.Zero, Head: Vector3.Zero);
-            if (newBlow)
+            // 足と頭だけで届く範囲の外へ出られるなら、刃を出さない（BlockWhenExposed）。打ちの途中でも毎歩読み直す: 打ち始めには外せた打ちも、
+            // 相手が踏み込む・振りが伸びると外し切れなくなる。そうなった歩で刃を出す（受けない決めを打ちの終わりまで持ち越さない）。
+            var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;
+            var cornered = !newBlow && parry && _block is null && _defense.BlockWhenExposed && step && exposed;
+            if (newBlow || cornered)
             {
                 _parryThreat = threat;
                 _blowTime = _time;
                 // 折れて短くなった刀は、残った長さで受ける。
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
-                // 足と頭だけで届く範囲の外へ出られるなら、刃を出さない（BlockWhenExposed）。
-                var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;
                 _block = parry && exposed ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
                 if (_block is { } parried && _guardNow.LeftFacing != default)
                 {
@@ -1440,18 +1442,25 @@ public sealed class SwordsmanBot : IFighterControl
                 }
 
                 var attempted = _block is not null;
-                if (!fresh)
+                if (cornered)
+                {
+                    BlockChange = attempted ? "外し切れなくなった・受けた" : null;
+                }
+                else if (!fresh)
                 {
                     var why = (hiltMoved ? "握りが動いた" : "向きが変わった") + (fist != _threatFist ? "（刃↔拳）" : fist ? "（拳）" : string.Empty);
                     BlockChange = why + "・" + (attempted ? "受け直した" : exposed ? "届かないので解いた" : "外せるので解いた");
                 }
 
-                _threatFist = fist;
-                _threatAxis = axis;
                 _counter = attempted && _defense.Counter && !Passive;
                 Blocks += attempted ? 1 : 0;
-                _threatDirection = direction;
-                _evadedThisBlow = false;
+                if (newBlow)
+                {
+                    _threatFist = fist;
+                    _threatAxis = axis;
+                    _threatDirection = direction;
+                    _evadedThisBlow = false;
+                }
             }
 
             if (_defense.Adaptive && parry && _block is not null)
