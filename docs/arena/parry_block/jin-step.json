@@ -263,7 +263,17 @@
       }
     },
     "vs": {},
-    "weaponBot": null
+    "weaponBot": {
+      "Defense": {
+        "Mode": 2,
+        "Deflect": 0.5,
+        "Lead": 0.1,
+        "Drive": 0,
+        "Bind": 1,
+        "Reach": false,
+        "BlockWhenExposed": false
+      }
+    }
   },
   "record": [
     {
