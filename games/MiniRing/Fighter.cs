@@ -301,7 +301,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 140; // 140: 出血と脳の酸素（切れた動脈・臓器 → 血の量・圧 → 脳・心臓の酸素 → 意識・心停止）と首の頸動脈。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 141; // 141: 統合（枝 claude/katana-lethal の 140 = 出血と脳の酸素 と 枝 claude/weapon-lunge-c4ed40 の 137 = 握り・ステップ）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

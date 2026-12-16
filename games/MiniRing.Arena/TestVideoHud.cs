@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Numerics;
-using System.Reflection;
 using Aigis.Render;
 using MiniRing.Bots;
 
@@ -24,22 +23,19 @@ internal sealed record TestCorner(string Name, string Country, string Textbook, 
 internal sealed record TestBoutInfo(string Tool, TestCorner Red, TestCorner Blue, string Rules, int Seed, float Speed);
 
 /// <summary>
-/// 出血のモデル（体の版 140、枝 claude/katana-lethal）の値を、体にあるときだけ読む。今の master の <see cref="Fighter"/> にはまだ無いので、
-/// 名前で探して無ければ null を返す（行を出さない）。読むだけで試合には触れない。モデルが master に入ったら、ここを直接の読み出しに替える。
+/// 出血のモデル（体の版 140〜、<c>Fighter.Circulation.cs</c>）の値。読むだけで試合には触れない。
+/// 戻り値を null 許容にしているのは、行を出すかの判断を描く側に残すため（今はどの体もモデルを持つので常に値がある）。
 /// </summary>
 internal static class FighterVitals
 {
-    private static readonly PropertyInfo? BloodLossProperty = typeof(Fighter).GetProperty("BloodLoss", BindingFlags.Public | BindingFlags.Instance);
-    private static readonly PropertyInfo? BrainOxygenProperty = typeof(Fighter).GetProperty("BrainOxygen", BindingFlags.Public | BindingFlags.Instance);
+    /// <summary>失った血の割合（0..1）。</summary>
+    public static float? BloodLoss(Fighter fighter) => fighter.BloodLoss;
 
-    /// <summary>失った血の割合（0..1）。モデルが無ければ null。</summary>
-    public static float? BloodLoss(Fighter fighter) => BloodLossProperty?.GetValue(fighter) is float value ? value : null;
-
-    /// <summary>脳の酸素の蓄え（0..1）。モデルが無ければ null。</summary>
-    public static float? BrainOxygen(Fighter fighter) => BrainOxygenProperty?.GetValue(fighter) is float value ? value : null;
+    /// <summary>脳の酸素の蓄え（0..1）。</summary>
+    public static float? BrainOxygen(Fighter fighter) => fighter.BrainOxygen;
 
     /// <summary>出血のモデルがある体か。</summary>
-    public static bool HasCirculation => BloodLossProperty is not null;
+    public static bool HasCirculation => true;
 }
 
 /// <summary>出来事の帯の 1 行。</summary>
