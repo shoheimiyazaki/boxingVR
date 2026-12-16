@@ -203,6 +203,7 @@ public sealed class SwordsmanBot : IFighterControl
     private Vector3 _threatHilt;
     private Vector3 _threatDirection;
     private bool _threatFist;
+    private Vector3 _threatAxis;
     private WeaponThreat _parryThreat;
 
     /// <summary>いまの打ちを読み始めた時 [s]（受けの残り時間を、読み直す間も減らして見るため）。</summary>
@@ -1402,10 +1403,14 @@ public sealed class SwordsmanBot : IFighterControl
             var step = _defense.Mode is DefenseMode.Step or DefenseMode.ParryAndStep;
             var fresh = !Defending;
             // 受け流しの構えは、1 つの打ちに 1 度だけ決めて続ける（毎歩決め直すと刀の向きが揺れ、回る途中で自分を斬る）。
-            // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。
+            // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。弧を描く振りは速度の向きが回り続けるので、
+            // 肩まわりに回っている間は、回る面と向き（WeaponLine.TurnAxis）が 60° 以上変わったかで比べる（同じ振りの途中で決め直さない）。
             var direction = threat.Velocity.LengthSquared() > 1e-10f ? Vector3.Normalize(threat.Velocity) : _threatDirection;
+            var axis = threat.Line.TurnAxis(threat.Along);
             var hiltMoved = Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach;
-            var turned = Vector3.Dot(direction, _threatDirection) < 0.5f;
+            var turned = axis != Vector3.Zero && _threatAxis != Vector3.Zero
+                ? Vector3.Dot(axis, _threatAxis) < 0.5f
+                : Vector3.Dot(direction, _threatDirection) < 0.5f;
             var newBlow = fresh || hiltMoved || turned;
             var fist = threat.Line.Length < 1e-4f;
             // 自分の方が遠くまで届く（間合いを保つ、Outreaches）間は、相手の遠間の外へ出る向きも外し方に数える。
@@ -1442,6 +1447,7 @@ public sealed class SwordsmanBot : IFighterControl
                 }
 
                 _threatFist = fist;
+                _threatAxis = axis;
                 _counter = attempted && _defense.Counter && !Passive;
                 Blocks += attempted ? 1 : 0;
                 _threatDirection = direction;

@@ -91,6 +91,20 @@ public readonly record struct WeaponLine(Vector3 Hilt, Vector3 Tip, Vector3 Hilt
         return omega > 1e-4f;
     }
 
+    /// <summary>
+    /// 線の上の点（<paramref name="s"/>）が肩まわりに回る向き（回りの軸、単位）。胴の動きを引いた速度が肩からの向きと直角に近い
+    /// （回る成分が半分 = sin 30° より大きい）ときだけ。肩へ向かう・離れる動き（突き）は回っていないので 0。弧を描く振りでは
+    /// 速度の向きは回り続けるが、回る面と向き（この軸）は 1 つの打ちの間は変わらない。
+    /// </summary>
+    public Vector3 TurnAxis(float s)
+    {
+        var r = At(s) - Shoulder;
+        var v = VelocityAt(s) - BodyVelocity;
+        var w = Vector3.Cross(r, v);
+        var scale = r.Length() * v.Length();
+        return scale > 1e-8f && w.Length() > 0.5f * scale ? Vector3.Normalize(w) : Vector3.Zero;
+    }
+
     /// <summary>振っている速さ: 胴の動きを差し引いた、いちばん速い点（先か握り）の速さ [m/s]。</summary>
     public float SwingSpeed => MathF.Max((TipVelocity - BodyVelocity).Length(), (HiltVelocity - BodyVelocity).Length());
 }
