@@ -364,6 +364,15 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>今出している技（出していなければ null）。</summary>
     public MotionTechnique? Current => _current;
 
+    /// <summary>直近の技の時計の進む割合（<see cref="Pacing"/>。調べ物用）。</summary>
+    public float Gate => _gate;
+
+    /// <summary>直近の握りの目標からのずれ [腕の長さ] と、剣の向きのずれ [rad]（<see cref="Pacing"/> の時計を遅らせる量。調べ物用）。</summary>
+    public float GateGrip { get; private set; }
+
+    /// <inheritdoc cref="GateGrip"/>
+    public float GateAngle { get; private set; }
+
     /// <summary>出している技の型の進み（0 = 始め、1 = 終わり。技を出していなければ 0）。体が付いてこない間は時計が遅れる（<see cref="Pacing"/>）。</summary>
     public float TechniqueProgress => _current is { } c && c.Motion.Duration > 0f ? ((Pacing is null ? (_time - _start) * _rate : _phase) / c.Motion.Duration) : 0f;
 
@@ -593,7 +602,9 @@ public sealed class SwordsmanBot : IFighterControl
         var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach;
         var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
         var angle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
-        return pacing.Gate(Vector3.Distance(grip, target.Right), angle);
+        GateGrip = Vector3.Distance(grip, target.Right);
+        GateAngle = angle;
+        return pacing.Gate(GateGrip, angle);
     }
 
     /// <summary>
@@ -869,7 +880,7 @@ public sealed class SwordsmanBot : IFighterControl
             return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }
 
-        if (_current is { } running && Overran(running, distance))
+        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance)))
         {
             // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨てる。振り終えた技と同じ所（休み・下がり → 守り → 間合いの取り方 → 次の技）を通り、
             // 休みの間でも相手が近ければ（下の pressed）今の距離に合う技を選び直す。
@@ -1046,6 +1057,36 @@ public sealed class SwordsmanBot : IFighterControl
 
         return _currentOffset + (next * _armReach) - distance > overrun;
     }
+
+    /// <summary>
+    /// 自分の間合いを保つ剣士（<see cref="Outreaches"/>、歩ごとに同じ比べを読み直す）の続きの打ち（技の最初の打ちを終えた後、まだ打ちが残る）が、
+    /// 相手の遠間（<see cref="HoldTheirs"/>）の内から出るか。出るなら、その打ちを出さずに技を終え、遠間へ下がる歩へ戻る（連続技の途中でも、
+    /// 届く距離の短い相手の届く所に留まって打ち続けない）。刃の通り道で振っている間・蹴り・最初の打ちの前（遠間から踏み込んで出す打ち）は見ない。
+    /// </summary>
+    private bool InsideTheirReach(MotionTechnique technique, in FighterSense sense, float distance)
+    {
+        if (_hitAndAway is not null || _currentCurve is not { } curve || _cutState == CutState.Running || technique.Motion.Kick is not null || curve.Strikes.Count == 0)
+        {
+            return false;
+        }
+
+        var time = Pacing is null ? (_time - _start) * _rate : _phase;
+        if (time < curve.Strikes[0].Time || curve.Next(time) is null || !Outreaches(sense))
+        {
+            return false;
+        }
+
+        if (distance >= HoldTheirs)
+        {
+            return false;
+        }
+
+        HoldBreaks++;
+        return true;
+    }
+
+    /// <summary>自分の間合いを保つ剣士が、相手の遠間の内で続きの打ちを捨てた回数（<see cref="InsideTheirReach"/>）。</summary>
+    public int HoldBreaks { get; private set; }
 
     /// <summary>返しの打ちの間、受けで開いた体のバネの戻りを刀の手へ移す（<see cref="SwordDefense.CounterSpring"/>）。返しでなければそのまま。</summary>
     private FighterCommand Sprung(FighterCommand command) =>

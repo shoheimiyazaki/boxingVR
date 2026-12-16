@@ -38,9 +38,15 @@ internal static class CloseLab
         /// <summary>そのうち、相手の拳が踏み込まずに届く距離（相手の腕の長さ × 肩から拳の届く比）より内にいた時間 [s]。</summary>
         public float AheadFist { get; set; }
 
+        /// <summary>そのうち、背中側のロープまでが自分の腕の長さより近かった時間 [s]（ロープを背負った）。</summary>
+        public float AheadRopes { get; set; }
+
         public int AheadCells { get; set; }
 
         public List<float> AheadCutDistance { get; } = [];
+
+        /// <summary>そのうち、自分の武器が相手に触れた歩ごと（削れの無い当たりも）: 胸と胸の距離 [m]・削ったセル・当たりの速さ [m/s]・刃の上の位置（0 = 握り、1 = 先）。</summary>
+        public List<(float D, int Cells, float Speed, float Along)> AheadContacts { get; } = [];
     }
 
     public static int Run(Options o)
@@ -58,7 +64,7 @@ internal static class CloseLab
         var c = CultureInfo.InvariantCulture;
         var tallies = new Dictionary<string, Tally>();
         var lost = new List<string>();
-        var series = o.Get("series") is { } seriesPath ? new StringBuilder("bout\tt\td\ttouch\tred_v\tblue_v\tred_state\tblue_state\tred_technique\tblue_technique\n") : null;
+        var series = o.Get("series") is { } seriesPath ? new StringBuilder("bout\tt\td\ttouch\tred_v\tblue_v\tred_state\tblue_state\tred_technique\tblue_technique\tred_hits\tblue_hits\n") : null;
         foreach (var (red, blue) in new[] { (chars[0], chars[1]), (chars[1], chars[0]) })
         {
             for (var b = 0; b < bouts; b++)
@@ -100,10 +106,10 @@ internal static class CloseLab
                     // 片方だけが武器を失った間: 握っている側が、自分の届く距離（自分の切っ先の出 + 相手の拳の出）より内へ入られた時間と、斬った量・距離。
                     var redUnarmed = game.PlayerSense.SelfArmed != true;
                     var blueUnarmed = game.CpuSense.SelfArmed != true;
-                    foreach (var (t, self, selfUnarmed, otherUnarmed, mineOut, theirOut, theirArm) in new[]
+                    foreach (var (t, self, selfUnarmed, otherUnarmed, mineOut, theirOut, theirArm, weapon, selfSense, toward) in new[]
                     {
-                        (r, game.Player, redUnarmed, blueUnarmed, TipOut(game.PlayerSense, game.Player.ChestPosition, face), FistOut(game.PlayerSense, game.Cpu.ChestPosition, -face), game.CpuSense.ArmReach),
-                        (bl, game.Cpu, blueUnarmed, redUnarmed, TipOut(game.CpuSense, game.Cpu.ChestPosition, -face), FistOut(game.CpuSense, game.Player.ChestPosition, face), game.PlayerSense.ArmReach),
+                        (r, game.Player, redUnarmed, blueUnarmed, TipOut(game.PlayerSense, game.Player.ChestPosition, face), FistOut(game.PlayerSense, game.Cpu.ChestPosition, -face), game.CpuSense.ArmReach, game.PlayerSense.SelfWeapon, game.PlayerSense, face),
+                        (bl, game.Cpu, blueUnarmed, redUnarmed, TipOut(game.CpuSense, game.Cpu.ChestPosition, -face), FistOut(game.CpuSense, game.Player.ChestPosition, face), game.PlayerSense.ArmReach, game.CpuSense.SelfWeapon, game.CpuSense, -face),
                     })
                     {
                         if (selfUnarmed || !otherUnarmed || !float.IsFinite(mineOut))
@@ -115,10 +121,18 @@ internal static class CloseLab
                         t.AheadInside += d < mineOut + theirOut ? dt : 0f;
                         t.AheadClose += d < close ? dt : 0f;
                         t.AheadFist += d < theirArm * WeaponDefense.ShoulderReach ? dt : 0f;
+                        // 背中側（相手と反対）のロープまでの残り（BoxerBot.RopeBehind: 2 腕で 0、0 で 1）が腕の長さより近い = Behind > 0.5。
+                        t.AheadRopes += BoxerBot.RopeBehind(selfSense.Self.Origin, toward, Vector3.Cross(Vector3.UnitY, toward), selfSense.ArmReach, selfSense.Arena).Behind > 0.5f ? dt : 0f;
                         foreach (var hit in game.WeaponHits.Where(h => h.Attacker == self && h.Cells > 0))
                         {
                             t.AheadCells += hit.Cells;
                             t.AheadCutDistance.Add(d);
+                        }
+
+                        foreach (var hit in game.WeaponHits.Where(h => h.Attacker == self))
+                        {
+                            var along = weapon.Reach > 0f ? Vector3.Dot(hit.Point - weapon.Grip, weapon.Blade) / weapon.Reach : float.NaN;
+                            t.AheadContacts.Add((d, hit.Cells, hit.Speed, along));
                         }
                     }
 
@@ -159,7 +173,7 @@ internal static class CloseLab
                     }
 
                     wasClose = isClose;
-                    series?.Append(string.Create(c, $"{bout}\t{now:0.000}\t{d:0.000}\t{touch:0.000}\t{redV:0.000}\t{blueV:0.000}\t{redState}\t{blueState}\t{Technique(game.PlayerControl)}\t{Technique(game.CpuControl)}\n"));
+                    series?.Append(string.Create(c, $"{bout}\t{now:0.000}\t{d:0.000}\t{touch:0.000}\t{redV:0.000}\t{blueV:0.000}\t{redState}\t{blueState}\t{Technique(game.PlayerControl)}\t{Technique(game.CpuControl)}\t{game.WeaponHits.Count(h => h.Attacker == game.Player)}\t{game.WeaponHits.Count(h => h.Attacker == game.Cpu)}\n"));
                 });
                 Console.WriteLine($"[{bout}] done");
             }
@@ -179,15 +193,36 @@ internal static class CloseLab
         }
 
         sb.AppendLine();
-        sb.AppendLine("相手だけが武器を握っていない間（握っている側から。失った後・初めから素手）: 間合いの内側 = 胸と胸が、自分の切っ先の出 + 相手の拳の出より近い。拳の届く内 = 胸と胸が、相手の腕の長さ × 肩から拳の届く比（踏み込まずに拳が届く距離）より近い。斬った距離 = 自分の武器が相手を削った歩の胸と胸の距離（削ったセルで数えず、当たりの歩ごと）。");
+        sb.AppendLine("相手だけが武器を握っていない間（握っている側から。失った後・初めから素手）: 間合いの内側 = 胸と胸が、自分の切っ先の出 + 相手の拳の出より近い。拳の届く内 = 胸と胸が、相手の腕の長さ × 肩から拳の届く比（踏み込まずに拳が届く距離）より近い。ロープ際 = 背中側のロープまでが自分の腕の長さより近い。斬った距離 = 自分の武器が相手を削った歩の胸と胸の距離（削ったセルで数えず、当たりの歩ごと）。");
         sb.AppendLine();
-        sb.AppendLine("| 選手 | 相手だけが武器なし [s] | 間合いの内側 | 拳の届く内 | 近間 | 斬ったセル | 当たりの歩 | 斬った距離 中央 (P10〜P90) [m] |");
-        sb.AppendLine("|---|---|---|---|---|---|---|---|");
+        sb.AppendLine("| 選手 | 相手だけが武器なし [s] | 間合いの内側 | 拳の届く内 | 近間 | ロープ際 | 斬ったセル | 当たりの歩 | 斬った距離 中央 (P10〜P90) [m] |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var (id, t) in tallies)
         {
             var cuts = t.AheadCutDistance.Order().ToList();
             string Q(float q) => cuts.Count == 0 ? "-" : cuts[(int)MathF.Min(cuts.Count - 1, MathF.Floor(q * cuts.Count))].ToString("0.00", c);
-            sb.AppendLine(string.Create(c, $"| {id} | {t.Ahead:0} | {Pct(t.AheadInside, t.Ahead)} | {Pct(t.AheadFist, t.Ahead)} | {Pct(t.AheadClose, t.Ahead)} | {t.AheadCells} | {cuts.Count} | {Q(0.5f)} ({Q(0.1f)}〜{Q(0.9f)}) |"));
+            sb.AppendLine(string.Create(c, $"| {id} | {t.Ahead:0} | {Pct(t.AheadInside, t.Ahead)} | {Pct(t.AheadFist, t.Ahead)} | {Pct(t.AheadClose, t.Ahead)} | {Pct(t.AheadRopes, t.Ahead)} | {t.AheadCells} | {cuts.Count} | {Q(0.5f)} ({Q(0.1f)}〜{Q(0.9f)}) |"));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("相手だけが武器を握っていない間の、自分の武器の当たり（削れの無い触れも数える）を胸と胸の距離で分けた: 当たりの歩・削れた歩の割合・1 歩の削ったセル・当たりの速さの中央・刃の上の位置の中央（0 = 握り、1 = 先）。");
+        sb.AppendLine();
+        sb.AppendLine("| 選手 | 距離 [m] | 当たりの歩 | 削れた | セル / 歩 | 速さ 中央 [m/s] | 刃の上の位置 中央 |");
+        sb.AppendLine("|---|---|---|---|---|---|---|");
+        foreach (var (id, t) in tallies)
+        {
+            foreach (var group in t.AheadContacts.GroupBy(x => MathF.Min(4f, MathF.Floor(x.D / 0.3f))).OrderBy(g => g.Key))
+            {
+                var list = group.ToList();
+                float Median(IEnumerable<float> xs)
+                {
+                    var o = xs.Where(float.IsFinite).Order().ToList();
+                    return o.Count == 0 ? float.NaN : o[o.Count / 2];
+                }
+
+                var band = group.Key >= 4f ? "1.2〜" : string.Create(c, $"{group.Key * 0.3f:0.0}〜{(group.Key + 1f) * 0.3f:0.0}");
+                sb.AppendLine(string.Create(c, $"| {id} | {band} | {list.Count} | {Pct(list.Count(x => x.Cells > 0), list.Count)} | {(float)list.Sum(x => x.Cells) / list.Count:0.0} | {Median(list.Select(x => x.Speed)):0.0} | {Median(list.Select(x => x.Along)):0.00} |"));
+            }
         }
 
         foreach (var (title, pick, total) in new (string, Func<Tally, Dictionary<string, float>>, Func<Tally, float>)[]
@@ -259,7 +294,7 @@ internal static class CloseLab
     private static string Technique(IFighterControl? control)
     {
         var bot = control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
-        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00}");
+        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00}");
     }
 
     /// <summary>ボットの今の状態（剣士のボットでなければ「武器なし」）。踏み込んで打つ = 打っている技が脚のバネを放った技。</summary>

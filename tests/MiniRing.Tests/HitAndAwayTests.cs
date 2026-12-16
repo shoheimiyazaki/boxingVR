@@ -209,4 +209,38 @@ public sealed class HitAndAwayTests
         _ = bot.Read(Facing(1.972f) with { OpponentBlade = default }, 1f / 60f);
         Assert.AreEqual(0f, bot.SeenReach);
     }
+
+    [TestMethod]
+    public void InAComboAgainstAShorterReach_ItStopsBeforeTheNextStrikeInsideHisReach()
+    {
+        using var game = new BoxingGame();
+        var reach = game.Player.ArmReach;
+        var combo = FormSwordsman.Techniques(WeaponKind.Katana, reach, WeaponCatalog.Textbook(WeaponKind.Katana).InnerMinReach!.Value).Single(t => t.Name == "flow-men-do-tsuki");
+        var curve = MotionAim.Curve(combo, reach);
+        Assert.IsGreaterThan(1, curve.Strikes.Count, "the combo has more than one strike");
+        var start = game.PlayerSense;
+        var at = start with { OpponentChest = start.Self.Origin + (start.Self.Forward * combo.Range) };
+
+        // 剣を持つ相手から始めた連続技を、最初の打ちの後まで進め、相手が胸の付く近さ（0.6 m）へ詰めてくる。
+        int Breaks(bool armed)
+        {
+            var bot = new SwordsmanBot([combo], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate);
+            _ = bot.Read(HeldSword.With(at), 1f / 60f);
+            Assert.AreEqual(combo.Name, bot.Current?.Name, "starts the combo at its own range against a sword");
+            var first = curve.Strikes[0].Time / combo.Motion.Duration;
+            for (var i = 0; i < 600 && bot.TechniqueProgress <= first + 0.02f; i++)
+            {
+                _ = bot.Read(HeldSword.With(at), 1f / 60f);
+            }
+
+            Assert.AreEqual(combo.Name, bot.Current?.Name, "still in the combo after the first strike");
+            var close = start with { OpponentChest = start.Self.Origin + (start.Self.Forward * 0.6f) };
+            _ = bot.Read(armed ? HeldSword.With(close) : close, 1f / 60f);
+            return bot.HoldBreaks;
+        }
+
+        // 剣を持つ相手（届く距離が同じくらい）: 連続技を続ける（今までの立ち合い）。素手の相手（届く距離が短い）: 同じ比べで、相手の届く内から次の打ちを出さず技を終える。
+        Assert.AreEqual(0, Breaks(armed: true));
+        Assert.AreEqual(1, Breaks(armed: false));
+    }
 }
