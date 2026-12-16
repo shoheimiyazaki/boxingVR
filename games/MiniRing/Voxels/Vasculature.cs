@@ -7,8 +7,8 @@ namespace MiniRing.Voxels;
 /// 「切れた動脈」と「臓器の残り」だけ。ここはそれをボクセルから読む口で、血の量・血圧・意識へつなぐのは <see cref="Fighter"/>（Circulation）。
 /// <list type="bullet">
 /// <item>動脈の開き（<see cref="OpenFraction"/>）: 部位の動脈をつながった管に分け、管ごとに、管がいちばん長く伸びた軸で薄切りにして、いちばん多く失った薄切りの
-/// 失った割合を取り、管の流れ（断面^1.5）で重み付けして平均する。管は直列に血を通すので、どこか 1 か所が断たれれば、そこから血が出る（脊髄の
-/// <see cref="BoxerBody.CordFunction"/> と同じ形）。左右の頸動脈の片方が断たれれば 0.5。
+/// 失った割合を取る（<see cref="Openings"/>）。管は直列に血を通すので、どこか 1 か所が断たれれば、そこから血が出る（脊髄の
+/// <see cref="BoxerBody.CordFunction"/> と同じ形）。部位の動脈が養う流れは、管の断面^1.5（Murray の法則）の比で管に分ける: 細い枝の傷は細い出血。
 /// 骨が断たれて先が破片へ移った部位は、移ったセルも失った数に入る（切り株の動脈が開いている）。</item>
 /// <item>組織の血の流れ（<see cref="TissueFlow"/>）: 部位の作ったときのセルの、材質ごとの安静の灌流（<see cref="PerfusionOf"/>）× 質量の和 [m³/s]。
 /// 動脈の太さ（出血の速さ）は、その動脈が養う下流の組織の流れから決まる（Murray の法則、<see cref="Fighter"/> 側）。</item>
@@ -27,10 +27,18 @@ public sealed class Vasculature
     {
         public Tube[] Tubes { get; } = tubes;
         public int Version { get; set; } = -1;
-        public float Open { get; set; }
+        public float[] Open { get; } = new float[tubes.Length];
     }
 
-    private sealed record Tube(int[][] Slices, float Weight);
+    private sealed record Tube(int[][] Slices, float Weight)
+    {
+        public int Cells => Slices.Sum(slice => slice.Length);
+
+        public int Thickest => Slices.Max(slice => slice.Length);
+    }
+
+    /// <summary>調べもの用の管の形: セルの数・薄切りの数・いちばん太い薄切りのセルの数・部位の動脈の流れに占める割合。</summary>
+    public readonly record struct TubeShape(int Cells, int Slices, int Thickest, float Share);
 
     private Vasculature()
     {
@@ -55,30 +63,68 @@ public sealed class Vasculature
     /// <summary>部位 <paramref name="part"/> に動脈があるか。</summary>
     public bool HasArtery(VoxelPart part) => _arteries.ContainsKey(part);
 
-    /// <summary>
-    /// 部位 <paramref name="part"/> の動脈の開き（0..1）: いちばん多く失った薄切りの、失った割合。無傷で 0、どこかの薄切りの動脈が全部失われていれば 1。
-    /// 動脈の無い部位は 0。格子が変わったときだけ数え直す。
-    /// </summary>
-    public float OpenFraction(VoxelPart part)
+    /// <summary>部位 <paramref name="part"/> の動脈の管の形（調べもの用）。</summary>
+    public IEnumerable<TubeShape> TubesOf(VoxelPart part)
     {
         ArgumentNullException.ThrowIfNull(part);
         if (!_arteries.TryGetValue(part, out var artery))
         {
-            return 0f;
+            yield break;
         }
 
+        var total = artery.Tubes.Sum(t => t.Weight);
+        foreach (var tube in artery.Tubes)
+        {
+            yield return new TubeShape(tube.Cells, tube.Slices.Length, tube.Thickest, tube.Weight / total);
+        }
+    }
+
+    /// <summary>
+    /// 部位 <paramref name="part"/> の動脈の管ごとの、流れに占める割合（Murray の法則: 断面^1.5 の比）と開き（0..1: いちばん多く失った薄切りの、失った割合）。
+    /// 動脈の無い部位は空。格子が変わったときだけ数え直す。
+    /// </summary>
+    public IEnumerable<(float Share, float Open)> Openings(VoxelPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        if (!_arteries.TryGetValue(part, out var artery))
+        {
+            yield break;
+        }
+
+        Refresh(part, artery);
+        var total = artery.Tubes.Sum(t => t.Weight);
+        for (var i = 0; i < artery.Tubes.Length; i++)
+        {
+            yield return (artery.Tubes[i].Weight / total, artery.Open[i]);
+        }
+    }
+
+    /// <summary>
+    /// 部位 <paramref name="part"/> の動脈の開き（0..1）: 管ごとの開きを、管の流れの割合で重み付けした和。左右の頸動脈の片方が断たれれば 0.5。動脈の無い部位は 0。
+    /// </summary>
+    public float OpenFraction(VoxelPart part)
+    {
+        var open = 0f;
+        foreach (var (share, tubeOpen) in Openings(part))
+        {
+            open += share * tubeOpen;
+        }
+
+        return open;
+    }
+
+    private static void Refresh(VoxelPart part, Artery artery)
+    {
         var grid = part.Body.Grid;
         if (artery.Version == grid.Version)
         {
-            return artery.Open;
+            return;
         }
 
-        var open = 0f;
-        var weight = 0f;
-        foreach (var tube in artery.Tubes)
+        for (var i = 0; i < artery.Tubes.Length; i++)
         {
             var worst = 0f;
-            foreach (var slice in tube.Slices)
+            foreach (var slice in artery.Tubes[i].Slices)
             {
                 var left = 0;
                 foreach (var index in slice)
@@ -89,14 +135,10 @@ public sealed class Vasculature
                 worst = MathF.Max(worst, 1f - ((float)left / slice.Length));
             }
 
-            open += tube.Weight * worst;
-            weight += tube.Weight;
+            artery.Open[i] = worst;
         }
 
-        var worstOpen = weight > 0f ? open / weight : 0f;
         artery.Version = grid.Version;
-        artery.Open = worstOpen;
-        return worstOpen;
     }
 
     /// <summary>

@@ -142,4 +142,68 @@ public sealed class KatanaLethalProbe
             }
         }
     }
+
+    /// <summary>
+    /// 刀の試合の出血（2026-12-16）: jin 対 albert（rosterleague の種）を、ダウンを数える決まり（WVC）と数えない決まり（VFC: 死まで）で回し、
+    /// 両者の血の喪失・脳の働き・意識の内訳を数秒ごとと、倒れた時刻・死んだ時刻と死因を出す。
+    /// </summary>
+    [TestMethod]
+    [DataRow(12023)]
+    [DataRow(12024)]
+    [DataRow(12025)]
+    [DataRow(12026)]
+    public void BoutBleeding(int seed)
+    {
+        foreach (var counts in new[] { true, false })
+        {
+            var red = CharacterRoster.Get("jin");
+            var blue = CharacterRoster.Get("albert");
+            MatchRules? rules = counts ? null : new MatchRules(RoundSeconds: 180f, Rounds: 1) { CountsDowns = false, JudgesDecision = false };
+            using var game = new BoxingGame(seed: seed, corners: CharacterBout.For(red, blue, seed), rules: rules);
+            var seconds = counts ? 60f : 180f;
+            var downAt = float.NaN;
+            Console.WriteLine($"== seed {seed} {(counts ? "WVC (downs count, 60 s)" : "VFC (to the death, 180 s)")}");
+            for (var t = 0f; t < seconds && !game.MatchOver; t += 1f / 60f)
+            {
+                game.Step(default, 1f / 60f);
+                var b = game.Cpu;
+                if (float.IsNaN(downAt) && b.State == FighterState.Down)
+                {
+                    downAt = t;
+                    Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"   albert down at {t:F1}: concussion={b.Concussion:F2} brain={b.Voxels!.BrainFunction(FighterTuning.Default.BrainHalvingLoss):F2} perfusion={b.BrainPerfusion:F2} lost={b.BloodLoss:P1} P={b.ArterialPressure:F2}"));
+                }
+
+                if (MathF.Abs(t % 15f) < 0.5f / 60f)
+                {
+                    Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"   t={t,5:F0} albert lost={b.BloodLoss:P1} bleed={b.BleedRate * 1e6f:F1}ml/s P={b.ArterialPressure:F2} perf={b.BrainPerfusion:F2} c={b.Consciousness:F2} conc={b.Concussion:F2} heartO2={b.HeartOxygen:F2} state={b.State} | jin lost={game.Player.BloodLoss:P1}"));
+                }
+            }
+
+            var a = game.Cpu;
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"   end: albert dead={a.IsDead} ({a.DeathCause}) lost={a.BloodLoss:P1} heartLoss={a.Voxels!.OrganLoss(BoxerAnatomy.Heart):P0} lungLoss={a.Voxels.OrganLoss(BoxerAnatomy.Lung):P0} finish={game.FinishReason ?? "-"}"));
+            foreach (var src in a.BleedSources().Where(s => s.Open > 0f))
+            {
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"     {src.Name,-14} open={src.Open:F2} plug={src.Plug:F2}"));
+            }
+        }
+    }
+
+    /// <summary>部位ごとの動脈の管（つながった動脈のセル）の数・セルの数・いちばん太い薄切りを出す（出血の管の分け方を見る）。</summary>
+    [TestMethod]
+    public void ArteryTubes()
+    {
+        var red = CharacterRoster.Get("albert");
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(red, red, 1));
+        var body = game.Cpu.Voxels!;
+        var map = Vasculature.Of(body);
+        foreach (var part in body.Parts)
+        {
+            foreach (var tube in map.TubesOf(part))
+            {
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{part.Kind,-9} cells={tube.Cells,3} slices={tube.Slices,3} thickest={tube.Thickest} share={tube.Share:F3}"));
+            }
+        }
+    }
 }

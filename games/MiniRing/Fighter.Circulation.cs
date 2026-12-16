@@ -11,7 +11,7 @@ namespace MiniRing;
 /// → 意識 → 体の張り → 腰を上げられる高さ → ダウン → 死（今までの鎖へつなぐ）
 /// </code>
 /// <list type="bullet">
-/// <item>出血の速さ: 動脈の開き（<see cref="Vasculature.OpenFraction"/>）× 動脈の太さの断面 × 圧で決まる噴き出す速さ（オリフィスの式 √(2P/ρ)）× 傷の流量係数
+/// <item>出血の速さ: 管ごとの動脈の開き（<see cref="Vasculature.Openings"/>）× その管の断面 × 圧で決まる噴き出す速さ（オリフィスの式 √(2P/ρ)）× 傷の流量係数
 /// （<see cref="FighterTuning.WoundDischarge"/>）。動脈の太さは、その動脈が養う下流の組織の安静の流れから Murray の法則（流れ ∝ 半径³）で出す。
 /// 断たれきった動脈は縮んでけいれんするので、途中まで切れた動脈より出血が少ない（<see cref="FighterTuning.ArteryRetraction"/>）。
 /// 細い流れほど早く固まって止まる（<see cref="FighterTuning.ClotSeconds"/>）。臓器（心臓・肺・肝臓・腸）は、失った割合だけ血の通り道が開く。</item>
@@ -33,12 +33,13 @@ public sealed partial class Fighter
     private readonly List<BleedSource> _bleeds = [];
 
     /// <summary>
-    /// 出血する所: 動脈の部位（<c>Part</c>）か臓器（<c>Organ</c>）。<c>Area</c> は通り道の断面 [m²]（Murray の法則）、
-    /// <c>PressureShare</c> は体の動脈の圧に対する、そこの圧の割合（肺の循環は低い）。<c>Plug</c> は固まって塞がった開きの割合。
+    /// 出血する所: 動脈の部位（<c>Part</c>。<c>Flow</c> はその部位の動脈が養う下流の安静の流れ [m³/s]）か臓器（<c>Organ</c>。<c>Area</c> は通り道の断面 [m²]、Murray の法則）。
+    /// <c>PressureShare</c> は体の動脈の圧に対する、そこの圧の割合（肺の循環は低い）。<c>Plug</c> は固まって塞がった断面 [m²]。
     /// </summary>
-    private sealed class BleedSource(VoxelPart? part, byte organ, float area, float pressureShare)
+    private sealed class BleedSource(VoxelPart? part, byte organ, float area, float pressureShare, float flow = 0f)
     {
         public VoxelPart? Part { get; } = part;
+        public float Flow { get; } = flow;
         public byte Organ { get; } = organ;
         public float Area { get; } = area;
         public float PressureShare { get; } = pressureShare;
@@ -95,8 +96,19 @@ public sealed partial class Fighter
     /// <summary>出血・脳の酸素を 1 歩進める（<see cref="TickCondition"/> から、疲れの後に）。</summary>
     private void UpdateCirculation(float dt)
     {
-        if (Voxels is not { } body || IsDead)
+        if (Voxels is not { } body)
         {
+            return;
+        }
+
+        if (IsDead)
+        {
+            BleedRate = 0f; // 心臓が止まれば噴き出さない（中継・調べものが死んだ体の出血を読まない）
+            foreach (var source in _bleeds)
+            {
+                source.Rate = 0f;
+            }
+
             return;
         }
 
@@ -127,11 +139,11 @@ public sealed partial class Fighter
         var total = 0f;
         foreach (var source in _bleeds)
         {
-            var open = OpeningOf(source, body);
+            var open = OpenAreaOf(source, body);
             source.Plug = MathF.Min(source.Plug, open);
-            var rate = t.WoundDischarge * source.Area * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug);
+            var rate = t.WoundDischarge * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug);
             // 固まる: 細い流れほど早く塞がる（時定数 = ClotSeconds × (1 + 流れ / ClotFlow)）。
-            var clot = 1f - MathF.Exp(-dt / (t.ClotSeconds * (1f + (rate / t.ClotFlow))));
+            var clot = 1f - MathF.Exp(-dt / (MathF.Max(1e-3f, t.ClotSeconds) * (1f + (rate / MathF.Max(1e-12f, t.ClotFlow)))));
             source.Plug += (open - source.Plug) * clot;
             source.Rate = rate;
             total += rate;
@@ -190,8 +202,11 @@ public sealed partial class Fighter
     /// <summary>動脈の開き <paramref name="open"/>（断たれた断面の割合）での出血の開き: <c>c × (1 − retraction × c²)</c>。断たれきると縮んでけいれんし、途中まで切れた動脈より少ない。</summary>
     internal static float ArteryOpening(float open, float retraction) => open * (1f - (retraction * open * open));
 
-    /// <summary>出血する所の今の開き（0..1）: 動脈は開きを縮みで減らした値、臓器は失った割合。体から外れた部位の動脈は数えない（血はこの体から出ない）。</summary>
-    private float OpeningOf(BleedSource source, BoxerBody body)
+    /// <summary>
+    /// 出血する所の今の開いた断面 [m²]: 動脈は管ごとに 開き（縮みで減らした <see cref="ArteryOpening"/>）× その管の断面（部位の流れを管の割合で分けた流れから Murray の法則）の和、
+    /// 臓器は 失った割合 × 通り道の断面。体から外れた部位の動脈は数えない（血はこの体から出ない）。
+    /// </summary>
+    private float OpenAreaOf(BleedSource source, BoxerBody body)
     {
         if (source.Part is { } part)
         {
@@ -200,10 +215,16 @@ public sealed partial class Fighter
                 return 0f;
             }
 
-            return ArteryOpening(_vasculature!.OpenFraction(part), _tuning.ArteryRetraction);
+            var area = 0f;
+            foreach (var (share, open) in _vasculature!.Openings(part))
+            {
+                area += ArteryOpening(open, _tuning.ArteryRetraction) * LumenArea(source.Flow * share);
+            }
+
+            return area;
         }
 
-        return body.OrganLoss(source.Organ);
+        return body.OrganLoss(source.Organ) * source.Area;
     }
 
     /// <summary>
@@ -238,7 +259,7 @@ public sealed partial class Fighter
                 down += partFlow.GetValueOrDefault(id);
             }
 
-            _bleeds.Add(new BleedSource(part, 0, LumenArea(down), 1f));
+            _bleeds.Add(new BleedSource(part, 0, 0f, 1f, down));
         }
 
         foreach (var organ in BoxerBody.TrunkOrgans)
@@ -290,7 +311,7 @@ public sealed partial class Fighter
         return found;
     }
 
-    /// <summary>調べもの用: 出血する所ごとの名前・今の速さ [m³/s]・開き・塞がった割合。</summary>
+    /// <summary>調べもの用: 出血する所ごとの名前・今の速さ [m³/s]・開いた断面 [m²]・塞がった断面 [m²]。</summary>
     internal IEnumerable<(string Name, float Rate, float Open, float Plug)> BleedSources()
     {
         if (Voxels is not { } body)
@@ -301,7 +322,7 @@ public sealed partial class Fighter
         foreach (var s in _bleeds)
         {
             var name = s.Part is { } p ? $"{p.Kind}#{p.Body.BodyId}" : BoxerAnatomy.Palette[s.Organ].Name;
-            yield return (name, s.Rate, OpeningOf(s, body), s.Plug);
+            yield return (name, s.Rate, OpenAreaOf(s, body), s.Plug);
         }
     }
 }
