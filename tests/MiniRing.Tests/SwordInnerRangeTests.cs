@@ -95,7 +95,7 @@ public sealed class SwordInnerRangeTests
         foreach (var overrun in new float?[] { null, 0.2817f })
         {
             var bot = new SwordsmanBot([men, close], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate) { PlanMinReach = 0.93f, Overrun = overrun };
-            var sense = game.PlayerSense;
+            var sense = HeldSword.With(game.PlayerSense);
             bot.Read(sense with { OpponentChest = sense.Self.Origin + (sense.Self.Forward * men.Range) }, 1f / 60f);
             Assert.AreEqual(men.Name, bot.Current?.Name, "starts the long cut at its own range");
 

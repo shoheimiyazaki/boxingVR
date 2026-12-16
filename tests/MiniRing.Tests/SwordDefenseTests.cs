@@ -61,7 +61,8 @@ public sealed class SwordDefenseTests
         var near = far with { Name = "men-near", Range = 1.408f };
         var bot = new SwordsmanBot([far, near], Guard, seed: 1, rate: 1.055f, defense: new SwordDefense(BlockShare: 1f)) { Overrun = 0.2817f };
         var quiet = Incoming(blade: false);
-        bot.Read(quiet with { OpponentChest = new Vector3(0f, 0f, 2.0f), OpponentHead = new Vector3(0f, 0.2817f, 2.0f) }, 1f / 60f);
+        // 相手も同じくらい届く武器（長い打ちの間合いと同じ長さ）を持つ: 届く距離の短い相手なら遠間に立ち、すぐには打たない（判断の版 111）。
+        bot.Read(HeldSword.With(quiet with { OpponentChest = new Vector3(0f, 0f, 2.0f), OpponentHead = new Vector3(0f, 0.2817f, 2.0f) }, far.Range), 1f / 60f);
         Assert.AreEqual(far.Name, bot.Current?.Name, "starts the long cut at its own range");
 
         bot.Read(Incoming(blade: true), 1f / 60f);
