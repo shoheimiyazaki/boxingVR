@@ -54,10 +54,10 @@ internal static class CloseLab
         /// <summary>自傷のセルを、そのとき出していた技（技でなければ状態）ごとに。</summary>
         public Dictionary<string, int> SelfBy { get; } = [];
 
-        /// <summary>出し終えた・捨てた技の、出してから終わるまでの時間 [s]（試合の時計）。</summary>
-        public List<float> Durations { get; } = [];
+        /// <summary>出し終えた・捨てた技の、出してから終わるまでの時間 [s]（ダウンを数えている間は除く: その間ボットは読まれず、技は止まったまま残る）と、型の時間 ÷ 時計の速さ。</summary>
+        public List<(float Took, float Form)> Durations { get; } = [];
 
-        public (MiniRing.Motion.MotionTechnique? Technique, float Start) Running { get; set; }
+        public (MiniRing.Motion.MotionTechnique? Technique, float Took) Running { get; set; }
     }
 
     public static int Run(Options o)
@@ -90,17 +90,23 @@ internal static class CloseLab
                 MaaiLab.RunBout(red, blue, seed + b, seconds, referee: true, onStep: (game, now) =>
                 {
                     var dt = MaaiLab.StepDt;
+                    var counting = game.Player.IsKnockedDown || game.Cpu.IsKnockedDown;
                     foreach (var (control, tally) in new[] { (game.PlayerControl, r), (game.CpuControl, bl) })
                     {
-                        var now_ = SwordOf(control)?.Current;
+                        var sword = SwordOf(control);
+                        var now_ = sword?.Current;
                         if (!ReferenceEquals(now_, tally.Running.Technique))
                         {
-                            if (tally.Running.Technique is not null)
+                            if (tally.Running.Technique is { } ended)
                             {
-                                tally.Durations.Add(now - tally.Running.Start);
+                                tally.Durations.Add((tally.Running.Took, ended.Motion.Duration / (sword?.Rate ?? 1f)));
                             }
 
-                            tally.Running = (now_, now);
+                            tally.Running = (now_, 0f);
+                        }
+                        else if (now_ is not null && !counting)
+                        {
+                            tally.Running = (now_, tally.Running.Took + dt);
                         }
                     }
 
@@ -242,12 +248,15 @@ internal static class CloseLab
         sb.AppendLine();
         sb.AppendLine("技を出してから終わる（打ち終える・捨てる）までの時間（剣士だけ）:");
         sb.AppendLine();
-        sb.AppendLine("| 選手 | 技の数 | 中央 [s] | P90 [s] | 3 秒を越える | いちばん長い [s] |");
-        sb.AppendLine("|---|---|---|---|---|---|");
+        sb.AppendLine("ダウンを数えている間は除く。延び = かかった時間 ÷ 型の時間（型の時間 ÷ 時計の速さ）。捨てた技も数える。");
+        sb.AppendLine();
+        sb.AppendLine("| 選手 | 技の数 | 中央 [s] | P90 [s] | 3 秒を越える | いちばん長い [s] | 延び 中央 | 延び P90 | 延び 2 倍を越える |");
+        sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
         foreach (var (id, t) in tallies.Where(x => x.Value.Durations.Count > 0))
         {
-            var d = t.Durations.Order().ToList();
-            sb.AppendLine(string.Create(c, $"| {id} | {d.Count} | {d[d.Count / 2]:0.00} | {d[9 * d.Count / 10]:0.00} | {d.Count(x => x > 3f)} | {d[^1]:0.00} |"));
+            var d = t.Durations.Select(x => x.Took).Order().ToList();
+            var s = t.Durations.Select(x => x.Took / MathF.Max(1e-3f, x.Form)).Order().ToList();
+            sb.AppendLine(string.Create(c, $"| {id} | {d.Count} | {d[d.Count / 2]:0.00} | {d[9 * d.Count / 10]:0.00} | {d.Count(x => x > 3f)} | {d[^1]:0.00} | {s[s.Count / 2]:0.00} | {s[9 * s.Count / 10]:0.00} | {s.Count(x => x > 2f)} |"));
         }
 
         sb.AppendLine();

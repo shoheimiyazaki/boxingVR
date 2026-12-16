@@ -648,6 +648,9 @@ public sealed class SwordsmanBot : IFighterControl
     private Vector3? _lastGrip;
     private float _stepDt;
 
+    /// <summary>技の時計の速さ（型の 1 秒を何秒で進めるかの逆数。調べ物用）。</summary>
+    public float Rate => _rate;
+
     /// <summary>直近の歩で体が目標へ近づいた速さ ÷ 何も止めていない腕が縮める速さ（1 = 自由に追う、0 = 止まっている、負 = 離れていく）。</summary>
     public float Progress { get; private set; }
 
@@ -925,7 +928,7 @@ public sealed class SwordsmanBot : IFighterControl
             return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }
 
-        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance) || Blocked(running)))
+        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance)))
         {
             // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨てる。振り終えた技と同じ所（休み・下がり → 守り → 間合いの取り方 → 次の技）を通り、
             // 休みの間でも相手が近ければ（下の pressed）今の距離に合う技を選び直す。
