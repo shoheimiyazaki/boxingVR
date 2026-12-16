@@ -1,60 +1,167 @@
 using System.Numerics;
+using MiniRing.Bots;
 using MiniRing.Motion;
+using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
 
 /// <summary>
-/// 技の時計（<see cref="SwingPacing"/>）: 経路から外れた遅れでは時計を待たせ、経路の上で遅れて追う体（バネが伸びて貯めている）では待たせない。
+/// 技の時計の進め方（<see cref="SwingPacing"/>）: 体は目標をバネで追うので速い振りは目標から遅れ、遅れた剣が自分の体を通る。
+/// 経路は変えず、体が付いてこられない間は技の時計を遅らせる（体が追えた分だけ振りが進む）。
 /// </summary>
 [TestClass]
 public sealed class SwingPacingTests
 {
-    /// <summary>握りが 1 秒で x を 0 → 1 へ等速で進み、剣は +Z を向いたままの経路。</summary>
-    private static MotionFrame Path(float t) =>
-        new(new Vector3(MathF.Min(1f, MathF.Max(0f, t)), 0f, 0.5f), Vector3.Zero, Vector3.UnitZ, Vector3.UnitY, Vector3.Zero, 0f, Vector3.Zero);
+    private const float Reach = 0.4789f;
+    private const float Dt = 1f / 60f;
+
+    private static readonly MotionFrame Guard = new(new Vector3(-0.2f, -0.57f, 0.78f), new Vector3(0.03f, -0.86f, 0.5f), Vector3.Normalize(new Vector3(0f, 0.6f, 0.8f)),
+        Vector3.Normalize(new Vector3(0f, -0.8f, 0.6f)), Vector3.Zero, 0f, Vector3.Zero);
+
+    private static readonly MotionTechnique Men = new("men", WeaponKind.Katana, SwordForms.Katana()[0], 1.268f);
+
+    private static FighterSense Sense(WeaponSense weapon)
+    {
+        var at = RingLayout.Boxing.Center with { Y = 2.817f };
+        var chest = at + new Vector3(0f, 0f, 1.268f);
+        return HeldSword.With(new(new BodyFrame(at, 0f), Reach, chest with { Y = 3.099f }, chest, OpponentAlive: true,
+            OpponentLeft: new GloveSense(chest + new Vector3(0.0845f, 0.0563f, -0.2254f), Vector3.Zero),
+            OpponentRight: new GloveSense(chest + new Vector3(-0.0845f, 0.0563f, -0.2254f), Vector3.Zero),
+            OpponentBody: new BodySense(chest + new Vector3(0.1408f, 0.0845f, 0f), chest + new Vector3(-0.1408f, 0.0845f, 0f), chest - new Vector3(0f, 0.4225f, 0f)),
+            SelfArmed: true, SelfWeapon: weapon));
+    }
+
+    /// <summary>技を出し始めてから出し終えるまでの読みの回数。</summary>
+    private static int Steps(SwingPacing? pacing, WeaponSense weapon)
+    {
+        var bot = new SwordsmanBot([Men], Guard, seed: 1, rate: 1.055f, exact: true) { Pacing = pacing };
+        var sense = Sense(weapon);
+        for (var i = 0; i < 34 && bot.Current is null; i++)
+        {
+            _ = bot.Read(sense, Dt);
+        }
+
+        Assert.IsNotNull(bot.Current, "the swordsman starts the technique");
+        var steps = 0;
+        while (bot.Current is not null && steps < 3357)
+        {
+            _ = bot.Read(sense, Dt);
+            steps++;
+        }
+
+        return steps;
+    }
+
+    [TestMethod]
+    public void TheClockRunsAtFullSpeed_WhenTheBodyIsOnTarget_AndHalfSpeedAtTheSlack()
+    {
+        var pacing = new SwingPacing(GripSlack: 0.25f, AngleSlack: 0.6f, Floor: 0.15f);
+        Assert.AreEqual(1f, pacing.Gate(0f, 0f), 1e-6f);
+        Assert.AreEqual(0.5f, pacing.Gate(0.25f, 0f), 1e-6f);
+        Assert.AreEqual(0.5f, pacing.Gate(0f, 0.6f), 1e-6f);
+    }
+
+    [TestMethod]
+    public void TheClock_SlowsAsTheBodyFallsBehind_ButNeverStops()
+    {
+        var pacing = new SwingPacing();
+        var last = 1f;
+        foreach (var error in new[] { 0f, 0.1f, 0.25f, 0.5f, 1f, 3f })
+        {
+            var gate = pacing.Gate(error, 0f);
+            Assert.IsLessThanOrEqualTo(last, gate, "the farther behind, the slower");
+            last = gate;
+        }
+
+        Assert.AreEqual(pacing.Floor, pacing.Gate(100f, 100f), 1e-6f, "the swing is never held still");
+    }
+
+    [TestMethod]
+    public void ABodyFarFromItsTarget_FinishesTheTechniqueLater_WithTheSamePath()
+    {
+        // 握りが体から遠く離れた所にある（目標に付いてきていない）剣。
+        var lagging = new WeaponSense(true, 1.127f, 1.127f, new Vector3(1.690f, 4.507f, 0.5634f), Vector3.UnitY);
+        var free = Steps(null, lagging);
+        var paced = Steps(new SwingPacing(), lagging);
+        Assert.IsGreaterThan(free * 1.5f, paced, "the clock waits for the body");
+    }
+
+    [TestMethod]
+    public void WithoutASwordInHand_PacingChangesNothing()
+    {
+        Assert.AreEqual(Steps(null, default), Steps(new SwingPacing(), default));
+    }
+
+    /// <summary>握りが 1 秒で x を 0 → 1 へ等速で進み、剣は +Z を向いたままの経路（60 フレーム / s）。</summary>
+    private static readonly SwordMotion Line = new("line", 1f / 60f,
+        [.. Enumerable.Range(0, 61).Select(i => new MotionFrame(new Vector3(i / 60f, 0f, 0.5f), Vector3.Zero, Vector3.UnitZ, Vector3.UnitY, Vector3.Zero, 0f, Vector3.Zero))]);
+
+    private static Vector3 GripAt(float t) => Line.Sample(t).Right;
 
     [TestMethod]
     public void BodyBehindOnThePath_DoesNotSlowTheClock_WhenWithinTheLagWindow()
     {
-        var pacing = new SwingPacing(GripSlack: 0.25f, AngleSlack: 0.6f, Floor: 0.15f, Lag: 0.2f);
-        var behind = Path(0.4f).Right; // 目標（t = 0.5）より 0.1 秒ぶん後ろの経路の上
-        var gate = pacing.Gate(Path, 0.5f, behind, Vector3.UnitZ);
-        var without = new SwingPacing(0.25f, 0.6f, 0.15f).Gate(Path, 0.5f, behind, Vector3.UnitZ);
+        var behind = GripAt(0.4f); // 目標（t = 0.5）より 0.1 秒ぶん後ろの経路の上
+        var gate = new SwingPacing(Lag: 0.2f).Gate(Line, 0.5f, behind, Vector3.UnitZ);
+        var without = new SwingPacing().Gate(Line, 0.5f, behind, Vector3.UnitZ);
 
         Assert.AreEqual(1f, gate, 1e-4f, "経路の上の遅れはバネが伸びている分で、待たない");
-        Assert.IsTrue(without < 0.9f, $"遅れの窓が 0 なら前と同じく待つ（{without:F3}）");
+        Assert.IsLessThan(0.9f, without, "遅れの窓が 0 なら前と同じく待つ");
+    }
+
+    [TestMethod]
+    public void WithoutALagWindow_TheGateIsTheOldOneFromTheCurrentTarget()
+    {
+        var pacing = new SwingPacing();
+        var grip = GripAt(0.3f) + new Vector3(0f, 0.1f, 0f);
+        var blade = Vector3.Normalize(new Vector3(0f, 0.3f, 1f));
+        var target = Line.Sample(0.5f);
+        var old = pacing.Gate(Vector3.Distance(grip, target.Right), MathF.Acos(Vector3.Dot(blade, target.Blade)));
+
+        Assert.AreEqual(old, pacing.Gate(Line, 0.5f, grip, blade), 1e-6f);
     }
 
     [TestMethod]
     public void BodyOffThePath_SlowsTheClock_EvenWithTheLagWindow()
     {
-        var pacing = new SwingPacing(0.25f, 0.6f, 0.15f, Lag: 0.2f);
-        var off = Path(0.5f).Right + new Vector3(0f, 0.25f, 0f); // 経路から横へ GripSlack ぶん外れた
+        var off = GripAt(0.45f) + new Vector3(0f, 0.25f, 0f); // 経路から横へ GripSlack ぶん外れた
 
-        var gate = pacing.Gate(Path, 0.5f, off, Vector3.UnitZ);
-
-        Assert.AreEqual(0.5f, gate, 1e-3f, "経路から横へ外れた遅れは前と同じく待つ（GripSlack で 1/2）");
+        Assert.AreEqual(0.5f, new SwingPacing(Lag: 0.2f).Gate(Line, 0.5f, off, Vector3.UnitZ), 1e-3f, "横へ外れた遅れは前と同じく待つ（GripSlack で 1/2）");
     }
 
     [TestMethod]
     public void LagBeyondTheWindow_StillSlowsTheClock()
     {
-        var pacing = new SwingPacing(0.25f, 0.6f, 0.15f, Lag: 0.1f);
-        var farBehind = Path(0.1f).Right; // 0.4 秒ぶん後ろ: 窓（0.1 秒）の外
+        Assert.IsLessThan(0.5f, new SwingPacing(Lag: 0.1f).Gate(Line, 0.5f, GripAt(0.1f), Vector3.UnitZ), "窓より大きい遅れは追いつきを待つ");
+    }
 
-        var gate = pacing.Gate(Path, 0.5f, farBehind, Vector3.UnitZ);
-
-        Assert.IsTrue(gate < 0.5f, $"窓より大きい遅れは追いつきを待つ（{gate:F3}）");
+    [TestMethod]
+    public void EarlyInTheTechnique_TheWindowStopsAtTheStart()
+    {
+        // 型の始めから 0.1 秒（窓 0.5 秒より短い）: 始めより前の経路は無いので、始めの点に合う体は待たない、経路の外は待つ。
+        var pacing = new SwingPacing(Lag: 0.5f);
+        Assert.AreEqual(1f, pacing.Gate(Line, 0.1f, GripAt(0f), Vector3.UnitZ), 1e-4f);
+        Assert.IsLessThan(0.5f, pacing.Gate(Line, 0.1f, GripAt(0f) - new Vector3(0.4f, 0f, 0f), Vector3.UnitZ));
     }
 
     [TestMethod]
     public void BladeAngleOffThePath_SlowsTheClock()
     {
-        var pacing = new SwingPacing(0.25f, 0.6f, 0.15f, Lag: 0.2f);
         var tilted = Vector3.Normalize(new Vector3(0f, MathF.Sin(0.6f), MathF.Cos(0.6f)));
+        Assert.AreEqual(0.5f, new SwingPacing(Lag: 0.2f).Gate(Line, 0.5f, GripAt(0.5f), tilted), 1e-3f, "剣の向きが AngleSlack ずれれば 1/2");
+    }
 
-        var gate = pacing.Gate(Path, 0.5f, Path(0.5f).Right, tilted);
+    [TestMethod]
+    public void TheKatanaTextbook_WaitsOnlyForLagOffThePath()
+    {
+        var pacing = WeaponCatalog.Textbook(WeaponKind.Katana).Pacing;
+        Assert.IsNotNull(pacing);
+        Assert.IsGreaterThan(0f, pacing.Lag, "刀の教科書は経路の上の遅れを待たない");
+    }
 
-        Assert.AreEqual(0.5f, gate, 1e-3f, "剣の向きが AngleSlack ずれれば 1/2");
+    [TestMethod]
+    public void ALagWindowOutOfRange_IsRejected()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => WeaponStyle.Check(new SwingPacing(Lag: 0.6f)));
     }
 }

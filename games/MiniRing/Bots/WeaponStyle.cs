@@ -241,7 +241,7 @@ public sealed record WeaponStyle
         InRange(c.MaxTilt, 0f, 1.6f, "Clearance.MaxTilt");
     }
 
-    private static void Check(SwingPacing p)
+    internal static void Check(SwingPacing p)
     {
         InRange(p.GripSlack, 0.02f, 2f, "Pacing.GripSlack");
         InRange(p.AngleSlack, 0.05f, 3f, "Pacing.AngleSlack");

@@ -367,7 +367,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>直近の技の時計の進む割合（<see cref="Pacing"/>。調べ物用）。</summary>
     public float Gate => _gate;
 
-    /// <summary>直近の握りの目標からのずれ [腕の長さ] と、剣の向きのずれ [rad]（<see cref="Pacing"/> の時計を遅らせる量。調べ物用）。</summary>
+    /// <summary>直近の握りの今の目標からのずれ [腕の長さ] と、剣の向きのずれ [rad]（<see cref="Pacing"/> の時計を遅らせる量。経路の上の遅れは数えない。調べ物用）。</summary>
     public float GateGrip { get; private set; }
 
     /// <inheritdoc cref="GateGrip"/>
@@ -588,10 +588,10 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>技の中の時計（録った速さの秒）。</summary>
     private float _phase;
 
-    /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate(Func{float, MotionFrame}, float, Vector3, Vector3)"/>）。</summary>
+    /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate(SwordMotion, float, Vector3, Vector3)"/>）。</summary>
     private float _gate = 1f;
 
-    /// <summary>体が今の目標のフレームにどれだけ付いてきているかから、時計の進む割合を出す。</summary>
+    /// <summary>体が今の目標と、ここまでの経路にどれだけ付いてきているか（<see cref="SwingPacing"/>）から、時計の進む割合を出す。</summary>
     private float GateOf(in FighterSense sense, SwordMotion motion, float time)
     {
         if (Pacing is not { } pacing || !sense.SelfWeapon.Held || sense.ArmReach <= 0f)
@@ -601,8 +601,10 @@ public sealed class SwordsmanBot : IFighterControl
 
         var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach;
         var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
-        (GateGrip, GateAngle) = pacing.Nearest(motion.Sample, time, grip, blade);
-        return pacing.Gate(GateGrip, GateAngle);
+        var target = motion.Sample(time);
+        GateGrip = Vector3.Distance(grip, target.Right);
+        GateAngle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
+        return pacing.Gate(motion, time, grip, blade);
     }
 
     /// <summary>

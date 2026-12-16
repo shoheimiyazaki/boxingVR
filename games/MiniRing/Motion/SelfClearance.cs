@@ -18,8 +18,6 @@ namespace MiniRing.Motion;
 /// </param>
 public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f, float Lag = 0f)
 {
-    /// <summary>遅れの窓の中で経路を見る点の数（今の目標を除く）。</summary>
-    private const int LagSamples = 8;
 
     /// <summary>握りのずれ <paramref name="gripError"/> [腕の長さ] と剣の向きのずれ <paramref name="angleError"/> [rad] から、時計の進む割合（0..1）。</summary>
     public float Gate(float gripError, float angleError)
@@ -29,29 +27,66 @@ public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6
     }
 
     /// <summary>
-    /// 型の時刻 <paramref name="time"/> の目標と、そこまでの <see cref="Lag"/> 秒の経路（<paramref name="sample"/>）のうち、体の握り <paramref name="grip"/>
-    /// [体フレーム・腕の長さ] と剣の向き <paramref name="blade"/>（単位ベクトル）に最も近い点からのずれで、時計の進む割合（0..1）を出す。
+    /// 型 <paramref name="motion"/> の時刻 <paramref name="time"/> の目標と、そこまでの <see cref="Lag"/> 秒の経路のうち、体の握り <paramref name="grip"/>
+    /// [体フレーム・腕の長さ] と剣の向き <paramref name="blade"/>（単位ベクトル）にそれぞれ最も近い点からのずれ（握り [腕の長さ]・剣の向き [rad]）と、
+    /// 握りが合う経路の時刻 <c>Matched</c> [型の秒]（体が経路のどこまで進んだか。フレームの間は線分へ射影して補う）。
+    /// 握りと剣の向きは別々に比べる: 速い振りの刃は手より遅れて付いてくる（手首が返る前の鞭の形）ので、握りが合う点と向きが合う点は同じ時刻ではない。
     /// </summary>
-    public float Gate(Func<float, MotionFrame> sample, float time, Vector3 grip, Vector3 blade) => Gate(Nearest(sample, time, grip, blade));
-
-    /// <summary><see cref="Gate(Func{float, MotionFrame}, float, Vector3, Vector3)"/> のずれ（握り [腕の長さ]・剣の向き [rad]）。</summary>
-    public (float Grip, float Angle) Nearest(Func<float, MotionFrame> sample, float time, Vector3 grip, Vector3 blade)
+    public (float Grip, float Angle, float Matched) Nearest(SwordMotion motion, float time, Vector3 grip, Vector3 blade)
     {
-        ArgumentNullException.ThrowIfNull(sample);
-        // 握りと剣の向きは別々に経路の点と比べる: 速い振りの刃は手より遅れて付いてくる（手首が返る前の鞭の形）ので、握りが合う点と向きが合う点は同じ時刻ではない。
-        var best = (Grip: float.MaxValue, Angle: float.MaxValue);
-        var steps = Lag > 0f ? LagSamples : 0;
-        for (var i = 0; i <= steps; i++)
+        ArgumentNullException.ThrowIfNull(motion);
+        var now = motion.Sample(time);
+        var best = (Grip: Vector3.Distance(grip, now.Right), Angle: AngleBetween(blade, now.Blade), Matched: time);
+        if (Lag <= 0f || motion.Frames.Count < 2)
         {
-            var target = sample(MathF.Max(0f, time - (Lag * i / LagSamples)));
-            best.Grip = MathF.Min(best.Grip, Vector3.Distance(grip, target.Right));
-            best.Angle = MathF.Min(best.Angle, MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f)));
+            return best;
+        }
+
+        // 今の目標から、Lag 秒前の経路の点まで、フレームの線分ごとに（今の目標 → 直前のフレーム → … の順）。
+        var frames = motion.Frames;
+        var ft = motion.FrameTime;
+        var from = MathF.Max(0f, time - Lag);
+        var prevPoint = now;
+        var prevTime = time;
+        for (var k = Math.Min((int)(time / ft), frames.Count - 1); k >= 0 && prevTime > from; k--)
+        {
+            var frameTime = k * ft;
+            if (frameTime >= prevTime)
+            {
+                continue;
+            }
+
+            var frame = frames[k];
+            var a = frame.Right;
+            var b = prevPoint.Right;
+            var ab = b - a;
+            var u = ab.LengthSquared() < 1e-12f ? 0f : Math.Clamp(Vector3.Dot(grip - a, ab) / ab.LengthSquared(), 0f, 1f);
+            var g = Vector3.Distance(grip, a + (ab * u));
+            if (g < best.Grip)
+            {
+                best.Grip = g;
+                best.Matched = frameTime + ((prevTime - frameTime) * u);
+            }
+
+            best.Angle = MathF.Min(best.Angle, AngleBetween(blade, frame.Blade));
+            prevPoint = frame;
+            prevTime = frameTime;
         }
 
         return best;
     }
 
-    private float Gate((float Grip, float Angle) error) => Gate(error.Grip, error.Angle);
+    /// <summary>
+    /// 時計の進む割合（0..1）。今の目標からのずれと、ここまでの <see cref="Lag"/> 秒の経路の点からのずれ（<see cref="Nearest"/>）の小さい方で決める
+    /// （経路の上で遅れて追う体は待たない。横へ外れたずれは待つ）。
+    /// </summary>
+    public float Gate(SwordMotion motion, float time, Vector3 grip, Vector3 blade)
+    {
+        var onPath = Nearest(motion, time, grip, blade);
+        return Gate(onPath.Grip, onPath.Angle);
+    }
+
+    private static float AngleBetween(Vector3 a, Vector3 b) => MathF.Acos(Math.Clamp(Vector3.Dot(a, b), -1f, 1f));
 }
 
 /// <summary>
