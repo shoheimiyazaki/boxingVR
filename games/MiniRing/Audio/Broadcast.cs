@@ -633,7 +633,7 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
     }
 
     /// <summary>部位の種類と位置から、左右の剛体 id を決める（近い方）。</summary>
-    private static int PartId(Fighter f, BodyPartKind kind, System.Numerics.Vector3 point)
+    internal static int PartId(Fighter f, BodyPartKind kind, System.Numerics.Vector3 point)
     {
         var p = f.Parts;
         var (left, right) = kind switch
