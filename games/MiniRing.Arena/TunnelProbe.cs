@@ -48,13 +48,18 @@ internal static class TunnelProbe
             log.WriteLine($"{pair}: misses {results.Sum(r => r.Item1.Count)}");
         }
 
+        return Report(all, [.. totals.Select(t => (t.Key, t.Value.Steps, t.Value.Checks))]);
+    }
+
+    private static string Report(List<Miss> all, IReadOnlyList<(string Pair, int Steps, int Checks)> totals)
+    {
         var report = new StringBuilder();
         report.AppendLine("| 組 | 物理の歩 | 調べた（剣 × 部位 × 歩） | すり抜け（途中から入った） | 刺さったまま（歩の前から埋まっていた） |");
         report.AppendLine("|---|---:|---:|---:|---:|");
-        foreach (var (pair, t) in totals)
+        foreach (var (pair, steps, checks) in totals)
         {
             var mine = all.Where(m => m.Pair == pair).ToList();
-            report.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {pair} | {t.Steps} | {t.Checks} | {mine.Count(m => !m.AlreadyInside)} | {mine.Count(m => m.AlreadyInside)} |"));
+            report.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {pair} | {steps} | {checks} | {mine.Count(m => !m.AlreadyInside)} | {mine.Count(m => m.AlreadyInside)} |"));
         }
 
         foreach (var (label, group) in new[] { ("すり抜け（途中から入った）", all.Where(m => !m.AlreadyInside).ToList()), ("刺さったまま接触が無い", all.Where(m => m.AlreadyInside).ToList()) })
@@ -83,11 +88,32 @@ internal static class TunnelProbe
         return report.ToString();
     }
 
+    /// <summary>名簿のキャラどうしの試合（rosterleague と同じ組み方: <see cref="RosterLeague.CornersOf"/>）で数える。<paramref name="seeds"/> の種ごとに 1 試合。</summary>
+    public static string RunCharacters(string redId, string blueId, IReadOnlyList<int> seeds, float seconds, TextWriter log)
+    {
+        var red = MiniRing.Characters.CharacterRoster.Get(redId);
+        var blue = MiniRing.Characters.CharacterRoster.Get(blueId);
+        var pair = $"{redId}-{blueId}";
+        var results = new (List<Miss>, int, int)[seeds.Count];
+        Parallel.For(0, seeds.Count, i =>
+        {
+            using var game = new BoxingGame(seed: seeds[i], corners: RosterLeague.CornersOf(red, blue, seeds[i], referee: true).Corners);
+            results[i] = Bout(game, seconds, $"{pair} 種{seeds[i]}");
+        });
+        log.WriteLine($"{pair}: misses {results.Sum(r => r.Item1.Count)}");
+        return Report(results.SelectMany(r => r.Item1).ToList(), seeds.Select((s, i) => ($"{pair} 種{s}", results[i].Item2, results[i].Item3)).ToList());
+    }
+
     private static (List<Miss>, int, int) Bout(Contender red, Contender blue, int seed, float seconds, string pair)
     {
         IFighterControl Make(Contender c, int s) => c.Weapon is null ? c.Create(s) : DisarmedFallback.WithFists(c.Create(s), s);
         using var game = new BoxingGame(VersusLab.Tuning, seed, new BoxingCorners(blue.Name, s => Make(blue, s), s => Make(red, s),
             CpuWeapon: blue.Weapon, PlayerWeapon: red.Weapon, CpuTwoHanded: blue.TwoHanded, PlayerTwoHanded: red.TwoHanded));
+        return Bout(game, seconds, pair);
+    }
+
+    private static (List<Miss>, int, int) Bout(BoxingGame game, float seconds, string pair)
+    {
         game.MaxContactPasses = Passes;
         game.SubstepRate = Hz;
         var misses = new List<Miss>();
