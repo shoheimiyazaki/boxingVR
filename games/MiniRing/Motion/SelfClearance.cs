@@ -10,17 +10,115 @@ namespace MiniRing.Motion;
 /// <param name="GripSlack">握りの位置のずれがこれ [腕の長さ] で、時計が 1/2 の速さになる。</param>
 /// <param name="AngleSlack">剣の向きのずれがこれ [rad] で、時計が 1/2 の速さになる。</param>
 /// <param name="Floor">時計の進む割合の下限（待ちすぎて振りが止まらないように）。</param>
-public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f)
+/// <param name="Lag">
+/// 経路の上の遅れとして待たない時間 [型の秒]。体は目標をバネで追うので、速い振りの体は経路の少し前の点にいる（目標が体より先へ出て、腕と胴のバネが伸びて
+/// エネルギーを貯めている）。その遅れは経路から外れていないので自傷の元ではなく、待つと目標が体より先へ出られず、刀は加速せずに体が追える速さのまま進む
+/// （2026-12-16、wristcard: 面の当たりの刃先 7.2 m/s、待たなければ 13.8 m/s）。握りのずれと剣の向きのずれは、今の目標と、ここまでの <c>Lag</c> 秒の経路の点のうち、それぞれ最も近い点から測る。
+/// 0 なら今の目標だけから測る（前の振る舞い）。
+/// </param>
+/// <param name="Lead">
+/// 経路の上の遅れを待たないのは、型の的を通る時刻（<see cref="SwordMotion.Strikes"/>）の前この秒の間だけ（振り下ろし・薙ぎの斬る区間）。振りかぶりは前と同じく
+/// 体の追いつきを待つ: 振りかぶりは刀を頭・肩の上へ回す区間で、目標が先へ出ると刃が速く回って自分の頭を通った（2026-12-16、closelab jin 対 konrad 48 試合:
+/// 窓を型の全部に掛けると自傷の増えた分の 9 割が頭）。0 なら型の全部（的の無い型でも）。
+/// </param>
+public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f, float Lag = 0f, float Lead = 0f)
 {
     /// <summary>握りのずれ <paramref name="gripError"/> [腕の長さ] と剣の向きのずれ <paramref name="angleError"/> [rad] から、時計の進む割合（0..1）。</summary>
     public float Gate(float gripError, float angleError)
     {
-        var e = Lag(gripError, angleError);
+        var e = Error(gripError, angleError);
         return MathF.Max(Floor, 1f / (1f + (e * e)));
     }
 
-    /// <summary>遅れの大きさ（握りのずれ ÷ <see cref="GripSlack"/> と剣の向きのずれ ÷ <see cref="AngleSlack"/> の大きい方。1 で時計が 1/2）。</summary>
-    public float Lag(float gripError, float angleError) => MathF.Max(gripError / GripSlack, angleError / AngleSlack);
+    /// <summary>ずれの大きさ（握りのずれ ÷ <see cref="GripSlack"/> と剣の向きのずれ ÷ <see cref="AngleSlack"/> の大きい方。1 で時計が 1/2）。</summary>
+    public float Error(float gripError, float angleError) => MathF.Max(gripError / GripSlack, angleError / AngleSlack);
+
+    /// <summary>
+    /// 型 <paramref name="motion"/> の時刻 <paramref name="time"/> の目標と、そこまでの <see cref="Lag"/> 秒の経路のうち、体の握り <paramref name="grip"/>
+    /// [体フレーム・腕の長さ] と剣の向き <paramref name="blade"/>（単位ベクトル）にそれぞれ最も近い点からのずれ（握り [腕の長さ]・剣の向き [rad]）と、
+    /// 握りが合う経路の時刻 <c>Matched</c> [型の秒]（体が経路のどこまで進んだか。フレームの間は線分へ射影して補う）。
+    /// 握りと剣の向きは別々に比べる: 速い振りの刃は手より遅れて付いてくる（手首が返る前の鞭の形）ので、握りが合う点と向きが合う点は同じ時刻ではない。
+    /// </summary>
+    public (float Grip, float Angle, float Matched) Nearest(SwordMotion motion, float time, Vector3 grip, Vector3 blade)
+    {
+        ArgumentNullException.ThrowIfNull(motion);
+        var now = motion.Sample(time);
+        var best = (Grip: Vector3.Distance(grip, now.Right), Angle: AngleBetween(blade, now.Blade), Matched: time);
+        if (Lag <= 0f || motion.Frames.Count < 2 || !Cutting(motion, time))
+        {
+            return best;
+        }
+
+        // 今の目標から、Lag 秒前の経路の点まで、フレームの線分ごとに（今の目標 → 直前のフレーム → … の順）。
+        var frames = motion.Frames;
+        var ft = motion.FrameTime;
+        var from = MathF.Max(0f, time - Lag);
+        var prevPoint = now;
+        var prevTime = time;
+        for (var k = Math.Min((int)(time / ft), frames.Count - 1); k >= 0 && prevTime > from; k--)
+        {
+            var frameTime = k * ft;
+            if (frameTime >= prevTime)
+            {
+                continue;
+            }
+
+            var frame = frames[k];
+            var a = frame.Right;
+            var b = prevPoint.Right;
+            var ab = b - a;
+            var u = ab.LengthSquared() < 1e-12f ? 0f : Math.Clamp(Vector3.Dot(grip - a, ab) / ab.LengthSquared(), 0f, 1f);
+            var g = Vector3.Distance(grip, a + (ab * u));
+            if (g < best.Grip)
+            {
+                best.Grip = g;
+                best.Matched = frameTime + ((prevTime - frameTime) * u);
+            }
+
+            best.Angle = MathF.Min(best.Angle, AngleBetween(blade, frame.Blade));
+            prevPoint = frame;
+            prevTime = frameTime;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// 時計の進む割合（0..1）。今の目標からのずれと、ここまでの <see cref="Lag"/> 秒の経路の点からのずれ（<see cref="Nearest"/>）の小さい方で決める
+    /// （経路の上で遅れて追う体は待たない。横へ外れたずれは待つ）。
+    /// </summary>
+    public float Gate(SwordMotion motion, float time, Vector3 grip, Vector3 blade)
+    {
+        var onPath = Nearest(motion, time, grip, blade);
+        return Gate(onPath.Grip, onPath.Angle);
+    }
+
+    /// <summary>時刻 <paramref name="time"/> が、型の的を通る時刻の前 <see cref="Lead"/> 秒の間か（<see cref="Lead"/> が 0 なら型の全部）。</summary>
+    private bool Cutting(SwordMotion motion, float time)
+    {
+        if (Lead <= 0f)
+        {
+            return true;
+        }
+
+        if (motion.Strikes is not { } strikes)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < strikes.Count; i++) // 毎歩呼ぶので列挙子を作らない（IReadOnlyList の foreach は割り当てる）
+        {
+            var strike = strikes[i];
+            if (time >= strike - Lead && time <= strike)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static float AngleBetween(Vector3 a, Vector3 b) => MathF.Acos(Math.Clamp(Vector3.Dot(a, b), -1f, 1f));
 }
 
 /// <summary>

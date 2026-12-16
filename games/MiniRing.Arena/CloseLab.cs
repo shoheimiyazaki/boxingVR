@@ -58,7 +58,19 @@ internal static class CloseLab
         public List<(float Took, float Form)> Durations { get; } = [];
 
         public (MiniRing.Motion.MotionTechnique? Technique, float Took) Running { get; set; }
+
+        /// <summary>自傷のセルを、削られた部位ごとに。</summary>
+        public Dictionary<string, int> SelfByPart { get; } = [];
+
+        /// <summary>自傷のセルのうち、自分の武器が相手の体を打ってから <see cref="ReboundSeconds"/> 秒の内（打った跳ね返り・押し返し）。</summary>
+        public int SelfAfterHit { get; set; }
+
+        /// <summary>最後に自分の武器が相手の体を打った時刻 [s]（その試合の中。無ければ負の無限）。</summary>
+        public float LastHitAt { get; set; } = float.NegativeInfinity;
     }
+
+    /// <summary>自傷を「打った跳ね返り」と数える、相手の体を打ってからの時間 [s]（刃が相手に止められて返ってくる時間の目安）。</summary>
+    private const float ReboundSeconds = 0.25f;
 
     public static int Run(Options o)
     {
@@ -82,6 +94,8 @@ internal static class CloseLab
             {
                 var r = Get(tallies, red.Id);
                 var bl = Get(tallies, blue.Id);
+                r.LastHitAt = float.NegativeInfinity;
+                bl.LastHitAt = float.NegativeInfinity;
                 var window = new Queue<(float Dt, string RedState, float RedApproach, string BlueState, float BlueApproach)>();
                 var wasClose = false;
                 var unarmedRed = false;
@@ -110,10 +124,20 @@ internal static class CloseLab
                         }
                     }
 
+                    foreach (var hit in game.WeaponHits)
+                    {
+                        (hit.Attacker == game.Player ? r : bl).LastHitAt = now;
+                    }
+
                     foreach (var cut in game.SelfTouches)
                     {
                         var mine = cut.Fighter == game.Player ? r : bl;
                         mine.SelfCells += cut.Removed;
+                        mine.SelfByPart[cut.Part.ToString()] = mine.SelfByPart.GetValueOrDefault(cut.Part.ToString()) + cut.Removed;
+                        if (now - mine.LastHitAt <= ReboundSeconds)
+                        {
+                            mine.SelfAfterHit += cut.Removed;
+                        }
                         var control = cut.Fighter == game.Player ? game.PlayerControl : game.CpuControl;
                         var other = cut.Fighter == game.Player ? game.Cpu : game.Player;
                         var doing = (cut.Fighter.State != FighterState.Standing ? "倒れている" : SwordOf(control)?.Current?.Name ?? StateOf(control))
@@ -265,6 +289,14 @@ internal static class CloseLab
         foreach (var (id, t) in tallies.Where(x => x.Value.SelfCells > 0))
         {
             sb.AppendLine($"- {id}: " + string.Join("、", t.SelfBy.OrderByDescending(x => x.Value).Take(8).Select(x => $"{x.Key} {x.Value}")));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("自傷のセルを部位ごとに・自分の武器が相手の体を打ってから 0.25 秒の内（跳ね返り）の分:");
+        sb.AppendLine();
+        foreach (var (id, t) in tallies.Where(x => x.Value.SelfCells > 0))
+        {
+            sb.AppendLine($"- {id}: 跳ね返り {t.SelfAfterHit} / {t.SelfCells}。" + string.Join("、", t.SelfByPart.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
         }
 
         sb.AppendLine();
