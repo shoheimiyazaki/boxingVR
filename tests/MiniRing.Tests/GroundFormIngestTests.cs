@@ -13,7 +13,9 @@ namespace MiniRing.Tests;
 [TestCategory("slow")]
 public sealed class GroundFormIngestTests
 {
-    private static readonly int[] Seeds = [1, 3];
+    // 2026-12-16（判断の版 114、握りの枝を合わせた後）: 種 2 つの平均では、倒れるまでの流れで振りかぶりの高さが種ごとに 0.68〜0.95 m と揺れ、型と寸法の
+    // どちらが高いかが揺らぎで決まっていた（jin・cut 種 1・3: 型 0.69 / 寸法 0.85。種 1〜6: 型 0.79 / 寸法 0.79）。条件はそのまま、種を 4 つにして平均を測る。
+    private static readonly int[] Seeds = [1, 2, 3, 4];
 
     private static IReadOnlyList<GroundSwingMeter.Swing> Run(string attackerId, string move, bool forms) =>
     [

@@ -33,7 +33,7 @@ public sealed class GroundSelfCutProbe
     private static (int Self, int Victim, string Line) Measure(int seed)
     {
         {
-            var corners = GroundLab.ForceMove(CharacterBout.For(CharacterRoster.Get("daichi"), CharacterRoster.Get("jin"), seed, referee: false), CharacterRoster.Get("jin"), "cut");
+            var corners = GroundLab.ForceMove(CharacterBout.For(CharacterRoster.Get("daichi"), CharacterRoster.Get("jin"), seed, referee: false), CharacterRoster.Get("jin"), Environment.GetEnvironmentVariable("GSC_MOVE") ?? "cut");
             using var game = new BoxingGame(seed: seed, corners: corners);
             var was = false;
             var start = 0f;
@@ -106,7 +106,7 @@ public sealed class GroundSelfCutProbe
     {
         var shots = VideoSeeds.Select(seed => new SwingVideo.Shot("倒れた相手への斬り下ろし", $"jin cut seed {seed}", "自分の体を削る所", afterStep =>
         {
-            var corners = GroundLab.ForceMove(CharacterBout.For(CharacterRoster.Get("daichi"), CharacterRoster.Get("jin"), seed, referee: false), CharacterRoster.Get("jin"), "cut");
+            var corners = GroundLab.ForceMove(CharacterBout.For(CharacterRoster.Get("daichi"), CharacterRoster.Get("jin"), seed, referee: false), CharacterRoster.Get("jin"), Environment.GetEnvironmentVariable("GSC_MOVE") ?? "cut");
             using var game = new BoxingGame(seed: seed, corners: corners);
             var was = false;
             for (var t = 0f; t < 8f; t += 1f / 60f)
@@ -151,7 +151,7 @@ public sealed class GroundSelfCutProbe
     {
         foreach (var seed in TraceSeeds)
         {
-            var corners = GroundLab.ForceMove(CharacterBout.For(CharacterRoster.Get("daichi"), CharacterRoster.Get("jin"), seed, referee: false), CharacterRoster.Get("jin"), "cut");
+            var corners = GroundLab.ForceMove(CharacterBout.For(CharacterRoster.Get("daichi"), CharacterRoster.Get("jin"), seed, referee: false), CharacterRoster.Get("jin"), Environment.GetEnvironmentVariable("GSC_MOVE") ?? "cut");
             using var game = new BoxingGame(seed: seed, corners: corners);
             var was = false;
             var start = 0f;
