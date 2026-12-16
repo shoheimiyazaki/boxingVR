@@ -320,6 +320,8 @@ master のシンプルな顔（PhysicsVersion 62、あごのふくらみが無�
   - 拳の試合（傷の無い体、champion 対 swarmer ほか 120 秒）: 脳の働きは 1 のままで、血の酸素の最小は 0.53（脳へ運ぶ酸素が減り始める下限 0.2 より上）。
   - WVC・IVF ではダウンの数えで試合が止まるので、失血で死ぬより先に K.O. で決まる。死まで続くのは VFC。
   - 刀の試合 jin 対 albert（`KatanaLethalProbe.BoutBleeding`、種 12023〜12026）: VFC の決まり（ダウンを数えない、180 秒）では 3 試合で albert が失血で死に、残りの 1 試合も 180 秒で血の 55 % 近く（54.7 %）を失っていた（心臓・肺・大動脈・腕の傷）。WVC の決まり（60 秒）では 3 試合で倒れ（種 12024 は K.O.）、1 試合は倒れなかった。前（139 まで）はダウン 3 試合・倒れない 1 試合で、死は無かった。
+  - 速い振りの枝（`claude/weapon-lunge-c4ed40`: 握り・ステップの速さ、判断の版 119）と合わせた体の版 141 で同じ 4 種を比べ直した（2026-12-17）: VFC では 4 試合とも albert が失血で死んだ（種 12025 では jin も血の 54 % 近くを失った）。WVC（60 秒）では種 12023・12024・12026 で倒れ、12025 は倒れなかった。
+    動画は `video --red-char jin --blue-char albert --seed 12023 --seconds 150 --org vfc --rules vfc`（テストの HUD に血と脳の酸素のバー。albert の血は 2 分で 50 %、脳の酸素は 2 分 19 秒で 0）。
   - rosterleague jin 対 albert（8 試合 × 40 秒、種 11986、tower32）: jin の K.O. 1 → 3。
   - 拳の総当たり（rosterleague 8 人: albert・marcus・dmitri・joao・galva・yoandry・narong・akira、各組 4 試合 × 60 秒、種 11986、tower32）: 順位は 1・2 位（marcus・galva）と 7・8 位（albert・akira）が入れ替わり、他は同じ。K.O. の合計 73 → 83。傷の無い体の形と当たりは前と同じだが、拳・鎌（galva）・メリケンサック（joao）で動脈や臓器のセルが削れると出血が効き、そこから試合が分かれる。
   - 弱っていく様子を見る: `... bleedvideo --wound heart|carotid|arm --seconds 30 --out media_tmp/bleedvideo/heart.mp4`（構えて立つ体を横やや前から。左上に失った血・圧・脳の働き・意識・心臓の酸素）。心臓の 44 % では 6 秒まで立ったまま、8.8 秒で脳の働き 59 %、11 秒で膝をつき、18 秒で倒れる。
