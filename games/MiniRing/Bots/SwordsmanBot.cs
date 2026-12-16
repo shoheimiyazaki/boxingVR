@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 using MiniRing.Motion;
 
 namespace MiniRing.Bots;
@@ -43,15 +44,22 @@ namespace MiniRing.Bots;
 /// <param name="CounterOverlap">受けの接触が相手の刃を流している間（滑り速さ s [腕の長さ/s]）、返しの隙の判定（<see cref="WeaponDefense.CounterOpening(in FighterSense, SwordDefense, float)"/>）の必要な離れを (1 − Overlap × s/(s + LoadSpeed)) 倍にして、受けを解く前に返しへ移る度合い。0 なら今まで通り（解いてから返す）。滑って流れている間は相手の刃が体へ戻らない、という物理量から。</param>
 /// <param name="CounterSpring">返しの打ちで、受けで開いた体（脚の沈み・胴のひねり）のバネの戻りを刀の手へ移す割合（<see cref="HandCommand.Spring"/>。体が持っているエネルギーまでで、移した分だけ体は止まる）。0 は移さない。</param>
 /// <param name="Cover">空いた手（左手）の物（盾・グローブ）を、来る線が体へ届く所へ差し入れて覆うか（<see cref="WeaponDefense.Cover"/>）。覆える広さは、その物の見える大きさ（<see cref="SwordsmanBot.OffhandRadius"/>）から。</param>
+/// <param name="BlockWhenExposed">受け（ParryAndStep）は、足と頭で外したあとも来る線が着く時に体が武器の届く範囲に残るとき（<see cref="WeaponDefense.Exposure"/> &gt; 0）だけ刃を差し入れる。
+/// 届く範囲の外へ出られるなら刃を出さず足と頭だけ（刃と腕を来る線へ出すと、外せた打ちを自分から迎えて間合いが詰まる）。false なら、間に合う受けがあれば常に受ける。</param>
+/// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
-    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f)
+    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
+
+    /// <summary>受けの形を選ぶ式の値（<see cref="Shape"/>、無ければ既定）。JSON には書かない（ファイルの欄は <see cref="Shape"/>）。</summary>
+    [JsonIgnore]
+    public ParryShape ParryFit => Shape ?? ParryShape.Default;
 
     /// <summary>範囲の検査をして自分を返す（外なら <see cref="ArgumentOutOfRangeException"/>）。範囲は、試して採った値（<see cref="Adopted"/>・<see cref="Parrying"/>・guardspar の探索）を含む余裕。</summary>
     public SwordDefense Validated()
@@ -87,6 +95,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Economy, 0f, 5f, "Defense.Economy");
         WeaponStyle.InRange(CounterOverlap, 0f, 1f, "Defense.CounterOverlap");
         WeaponStyle.InRange(CounterSpring, 0f, 1f, "Defense.CounterSpring");
+        Shape?.Validate();
         return this;
     }
 
@@ -193,6 +202,7 @@ public sealed class SwordsmanBot : IFighterControl
     private IReadOnlyList<WeaponLine> _lines = [];
     private Vector3 _threatHilt;
     private Vector3 _threatDirection;
+    private bool _threatFist;
     private WeaponThreat _parryThreat;
 
     /// <summary>いまの打ちを読み始めた時 [s]（受けの残り時間を、読み直す間も減らして見るため）。</summary>
@@ -400,6 +410,12 @@ public sealed class SwordsmanBot : IFighterControl
 
     /// <summary>足で外した回数。</summary>
     public int Evasions { get; private set; }
+
+    /// <summary>
+    /// 調べる道具向け（試合を変えない）: 受けの構えを決め直した・解いた直近の理由。決め直しのきっかけ（握りが動いた・向きが変わった、
+    /// 見ている線が刃と拳の間で替わったか）と、その結果（受け直した・外せるので解いた・届かないので解いた・返しへ）。
+    /// </summary>
+    public string? BlockChange { get; private set; }
 
     /// <summary>返しとして技を出している間か（ドリルで返しの当たりを数える）。</summary>
     public bool Countering => _current is not null && _counterStrike;
@@ -1446,14 +1462,28 @@ public sealed class SwordsmanBot : IFighterControl
             // 受け流しの構えは、1 つの打ちに 1 度だけ決めて続ける（毎歩決め直すと刀の向きが揺れ、回る途中で自分を斬る）。
             // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。
             var direction = threat.Velocity.LengthSquared() > 1e-10f ? Vector3.Normalize(threat.Velocity) : _threatDirection;
-            var newBlow = fresh || Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach || Vector3.Dot(direction, _threatDirection) < 0.5f;
-            if (newBlow)
+            var hiltMoved = Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach;
+            var turned = Vector3.Dot(direction, _threatDirection) < 0.5f;
+            var newBlow = fresh || hiltMoved || turned;
+            var fist = threat.Line.Length < 1e-4f;
+            // 自分の方が遠くまで届く（間合いを保つ、Outreaches）間は、相手の遠間の外へ出る向きも外し方に数える。
+            // 受けるか（Exposure）と実際の足の運びは同じ足の運びで読む（一つの現象に一つのモデル）。
+            _keepAway = _hitAndAway is null && Outreaches(sense) ? HoldTheirs : 0f;
+            var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway) : (Move: Vector3.Zero, Head: Vector3.Zero);
+            // 足と頭だけで届く範囲の外へ出られるなら、刃を出さない（BlockWhenExposed）。打ちの途中でも毎歩読み直す: 打ち始めには外せた打ちも、
+            // 相手が踏み込む・振りが伸びると外し切れなくなる。そうなった歩で刃を出す（受けない決めを打ちの終わりまで持ち越さない）。
+            var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;
+            // 今 BlockWhenExposed を使うのは刀（Cover・Adaptive なし）だけ。盾（Cover）と組むと受けない時も左手の差し入れで _block が非 null になり、
+            // Adaptive と組むと実際の足は StepShare で縮むのに Exposure は縮めない足で測る。どちらかと組む前にここを直す（docs/WEAPON_DEFENSE.md §19）。
+            // 届かない（MakeParry が null）間は毎歩受けの形を探し直す（外し切れない短い間だけ）。
+            var cornered = !newBlow && parry && _block is null && _defense.BlockWhenExposed && step && exposed;
+            if (newBlow || cornered)
             {
                 _parryThreat = threat;
                 _blowTime = _time;
                 // 折れて短くなった刀は、残った長さで受ける。
                 var blade = MathF.Max(0.1f, _bladeLength - (_lost / MathF.Max(1e-3f, sense.ArmReach)));
-                _block = parry ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
+                _block = parry && exposed ? MakeParry(sense, threat, blade, _guardNow.Blade, null) : null;
                 if (_block is { } parried && _guardNow.LeftFacing != default)
                 {
                     _block = parried with { Left = _guardNow.Left, LeftFacing = _guardNow.LeftFacing }; // 左手は盾の位置（剣の握りの後ろではない）
@@ -1468,10 +1498,24 @@ public sealed class SwordsmanBot : IFighterControl
                 }
 
                 var attempted = _block is not null;
+                if (cornered)
+                {
+                    BlockChange = attempted ? "外し切れなくなった・受けた" : BlockChange;
+                }
+                else if (!fresh)
+                {
+                    var why = (hiltMoved ? "握りが動いた" : "向きが変わった") + (fist != _threatFist ? "（刃↔拳）" : fist ? "（拳）" : string.Empty);
+                    BlockChange = why + "・" + (attempted ? "受け直した" : exposed ? "届かないので解いた" : "外せるので解いた");
+                }
+
                 _counter = attempted && _defense.Counter && !Passive;
                 Blocks += attempted ? 1 : 0;
-                _threatDirection = direction;
-                _evadedThisBlow = false;
+                if (newBlow)
+                {
+                    _threatFist = fist;
+                    _threatDirection = direction;
+                    _evadedThisBlow = false;
+                }
             }
 
             if (_defense.Adaptive && parry && _block is not null)
@@ -1504,13 +1548,12 @@ public sealed class SwordsmanBot : IFighterControl
                 _block = null;
                 _evade = _head = Vector3.Zero;
                 Overlaps++;
+                BlockChange = "返しへ（流しの重なり）";
                 return null;
             }
 
             _threatHilt = threat.Line.Hilt;
-            // 自分の方が遠くまで届く（間合いを保つ、Outreaches）間は、相手の遠間の外へ出る向きも外し方に数える。
-            _keepAway = _hitAndAway is null && Outreaches(sense) ? HoldTheirs : 0f;
-            (_evade, _head) = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway) : (Vector3.Zero, Vector3.Zero);
+            (_evade, _head) = footwork;
             if (_defense.Adaptive && parry && step)
             {
                 // 残り時間が短い・届く範囲へ深く入る・負荷が大きいほど、足と頭へ寄せる。
@@ -1534,6 +1577,7 @@ public sealed class SwordsmanBot : IFighterControl
                 _defendUntil = _time;
                 _block = null;
                 _evade = _head = Vector3.Zero;
+                BlockChange = "返しへ（開いた）";
             }
             else if (!Defending)
             {
@@ -1561,7 +1605,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// </summary>
     private MotionFrame? MakeParry(in FighterSense sense, in WeaponThreat threat, float blade, Vector3 currentBlade, WeaponDefense.ParryResponse? response)
     {
-        var ideal = WeaponDefense.Parry(sense, threat, _defense, blade, _spacing, currentBlade, RearLength ?? float.NaN, response);
+        var ideal = WeaponDefense.Parry(sense, threat, _defense, blade, _spacing, currentBlade, _guardNow.Right, RearLength ?? float.NaN, response);
         if (!_defense.Reach)
         {
             return ideal;

@@ -14,6 +14,9 @@ public sealed class WeaponDefenseTests
 {
     private const float Reach = 0.4789f;
 
+    /// <summary>刀の構えの右手（受けの形は、ここからの動きが小さいものを選ぶ）。</summary>
+    private static readonly Vector3 KatanaGuard = FormSwordsman.Guard(WeaponKind.Katana).Right;
+
     /// <summary>自分は原点で +Z を向いて立つ。相手は 99 cm 前、肩は 85 cm 前。</summary>
     private static FighterSense Sense(BladeSense blade, GloveSense right = default, GloveSense left = default, float shoulderZ = 0.8451f) =>
         new(new BodyFrame(Vector3.Zero, 0f), Reach, new Vector3(0f, 0.2817f, 0.9859f), new Vector3(0f, 0f, 0.9859f), OpponentAlive: true,
@@ -72,7 +75,7 @@ public sealed class WeaponDefenseTests
         var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
         var guardBlade = Vector3.Normalize(new Vector3(0f, 0.6f, 0.8f));
         var bladeLength = 3f;
-        var frame = WeaponDefense.Parry(sense, threat, defense, bladeLength, SwordForms.KatanaSpacing, guardBlade);
+        var frame = WeaponDefense.Parry(sense, threat, defense, bladeLength, SwordForms.KatanaSpacing, guardBlade, KatanaGuard);
         var incoming = Vector3.Normalize(tip - hilt);
         Assert.IsLessThan(0.5f, MathF.Abs(Vector3.Dot(frame.Blade, incoming)), "the blade lies across the incoming line");
         Assert.IsGreaterThanOrEqualTo(0f, Vector3.Dot(frame.Blade, guardBlade), "it turns the shorter way from the guard");
@@ -100,10 +103,13 @@ public sealed class WeaponDefenseTests
         var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), straight)!.Value;
         foreach (var deflect in new[] { 0f, 0.9f })
         {
-            var frame = WeaponDefense.Parry(sense, threat, straight with { Deflect = deflect }, 3f, SwordForms.KatanaSpacing, Vector3.UnitZ);
-            // 刀の面が押す向き（Edge）: 突きは来る線と平行には押せないので、どちらでも横へ、体の外（-X）へ払う。
-            Assert.IsLessThan(-0.5f, frame.Edge.X, $"deflect {deflect}");
-            Assert.IsLessThan(0.3f, MathF.Abs(Vector3.Dot(frame.Blade, Vector3.Normalize(tip - hilt))), "the blade crosses the thrust");
+            var frame = WeaponDefense.Parry(sense, threat, straight with { Deflect = deflect }, 3f, SwordForms.KatanaSpacing, Vector3.UnitZ, KatanaGuard);
+            // 押す向きは体の外（-X）の側で、突きの線に直角。真横（-X）そのものではない: 迎える所は体の 1.7 腕の長さ前で、そこへ届く刀は前へ向くしかなく
+            // （来る刃と直角に横たえると、拳が肩から届かない）、押し合いの向きは外へ押し下げる向きになる（2026-12-15 の受けの形の式）。
+            Assert.IsLessThan(0f, frame.Edge.X, $"deflect {deflect}: pushes toward the outside");
+            Assert.AreEqual(0f, Vector3.Dot(frame.Edge, Vector3.Normalize(tip - hilt)), 0.02f, "the push is across the thrust line");
+            var cross = MathF.Acos(MathF.Abs(Vector3.Dot(frame.Blade, Vector3.Normalize(tip - hilt))));
+            Assert.IsGreaterThanOrEqualTo(straight.ParryFit.MinCross - 1e-4f, cross, "the blade crosses the thrust (not near parallel, where it would slide along)");
         }
     }
 
@@ -116,6 +122,24 @@ public sealed class WeaponDefenseTests
         var (move, head) = WeaponDefense.BestStep(sense, lines, defense, walkSpeed: 1.007f, face: Vector3.UnitZ);
         Assert.IsTrue(move != Vector3.Zero || head != Vector3.Zero, "standing still is hit, so it moves");
         Assert.IsLessThanOrEqualTo(0f, Vector3.Dot(move, Vector3.UnitZ), "it does not step into the swing");
+    }
+
+    [TestMethod]
+    public void Exposure_IsOrderedByHowFarTheStepTakesTheBody()
+    {
+        // 立ったままなら来る線の届く範囲の中にいる（受ける理由がある）。来る線から遠ざかる足ほど残る深さは小さく、近づく足ほど大きい（形からの順）。
+        // 十分に遠くへ出る足では 0（刃を出さない）。
+        var sense = ShaftComing();
+        var defense = new SwordDefense(Mode: DefenseMode.ParryAndStep, BlockWhenExposed: true);
+        var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
+        var away = Vector3.Normalize(sense.Self.Rotate(Vector3.UnitZ) * -1f);
+        float At(Vector3 move, float walkSpeed) => WeaponDefense.Exposure(sense, threat, defense, move, Vector3.Zero, walkSpeed);
+        var still = At(Vector3.Zero, 1.007f);
+        Assert.IsGreaterThan(0f, still, "standing still, the body is inside the reach");
+        Assert.IsLessThanOrEqualTo(still, At(away, 1.007f), "stepping back does not go deeper");
+        Assert.IsGreaterThanOrEqualTo(still, At(-away, 1.007f), "stepping in does not get shallower");
+        Assert.AreEqual(0f, At(away, 100f), 1e-6f, "a step far enough leaves the reach entirely");
+        Assert.IsFalse(float.IsNaN(WeaponDefense.Exposure(sense, threat, defense with { HeadTime = 0f }, Vector3.Zero, Vector3.UnitX, 1.007f)), "no 0/0 when the head turns at once");
     }
 
     [TestMethod]
@@ -159,5 +183,51 @@ public sealed class WeaponDefenseTests
         var still = new SwordsmanBot([new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 0.45f)], guard, seed: 1, rate: 1.055f);
         _ = still.Read(sense with { OpponentBlade = sense.OpponentBlade with { TipVelocity = Vector3.Zero } }, 1f / 60f);
         Assert.AreEqual(0f, still.SeenReach);
+    }
+
+    [TestMethod]
+    public void AWithheldBlock_IsMade_WhenTheSameBlowCanNoLongerBeStepped()
+    {
+        // 打ち始めは足で届く範囲の外へ出られる（受けない）。同じ打ちのまま相手が踏み込んで外し切れなくなったら、その歩で刃を出す
+        // （受けない決めを打ちの終わりまで持ち越さない）。足で外した数は 1 つの打ちで 1 回のまま。
+        var guard = new MotionFrame(new Vector3(-0.2f, -0.57f, 0.78f), new Vector3(0.03f, -0.86f, 0.5f), Vector3.Normalize(new Vector3(0f, 0.6f, 0.8f)),
+            Vector3.Normalize(new Vector3(0f, -0.8f, 0.6f)), Vector3.Zero, 0f, Vector3.Zero);
+        var defense = new SwordDefense(Mode: DefenseMode.ParryAndStep, BlockWhenExposed: true, Counter: false);
+        var bot = new SwordsmanBot([new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 0.45f)], guard, seed: 1, rate: 1.055f, defense: defense);
+        var far = Thrust(1.55f);
+        var near = Thrust(1.4f);
+        Assert.AreEqual(0f, Exposure(far, defense), 1e-6f, "far: the step clears the reach");
+        Assert.IsGreaterThan(0f, Exposure(near, defense), "near: the step no longer clears it");
+
+        _ = bot.Read(far, 1f / 240f);
+        Assert.AreEqual(0, bot.Blocks, "no blade while the feet can clear the blow");
+        Assert.IsTrue(bot.Defending);
+        _ = bot.Read(near, 1f / 240f);
+        Assert.AreEqual(1, bot.Blocks, "the same blow, now cornered: the blade goes in");
+        Assert.IsTrue(bot.Blocking);
+        Assert.AreEqual(1, bot.Evasions, "still one evasion for one blow");
+    }
+
+    /// <summary>ボットが足の運びに使う歩く速さ（体の既定）。</summary>
+    private static readonly float Walk = new FighterTuning().WalkSpeed;
+
+    private static float Exposure(FighterSense sense, SwordDefense defense)
+    {
+        var lines = WeaponDefense.Lines(sense, defense.WatchFists);
+        var threat = WeaponDefense.Read(sense, lines, defense)!.Value;
+        var (move, head) = WeaponDefense.BestStep(sense, lines, defense, Walk, Vector3.UnitZ);
+        return WeaponDefense.Exposure(sense, threat, defense, move, head, Walk);
+    }
+
+    /// <summary>相手は <paramref name="d"/> 前に立ち、胸の高さから刀を真っすぐこちらへ突き出してくる（先は握りの 0.7 m 前）。</summary>
+    private static FighterSense Thrust(float d)
+    {
+        var hilt = new Vector3(0f, 0.1408f, d - 0.3f);
+        var tip = hilt - new Vector3(0f, 0f, 0.7f);
+        var v = new Vector3(0f, 0f, -2f);
+        return new(new BodyFrame(Vector3.Zero, 0f), Reach, new Vector3(0f, 0.2817f, d), new Vector3(0f, 0f, d), OpponentAlive: true,
+            OpponentRight: new GloveSense(hilt, v), SelfHead: new Vector3(0f, 0.2254f, 0f),
+            OpponentBody: new BodySense(new Vector3(0.1408f, 0.1408f, d - 0.14f), new Vector3(-0.1408f, 0.1408f, d - 0.14f), new Vector3(0f, -0.4225f, d)),
+            OpponentBlade: new BladeSense(true, hilt, tip, v), SelfArmed: true, Ring: RingLayout.Weapons);
     }
 }
