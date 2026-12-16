@@ -15,9 +15,12 @@ public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6
     /// <summary>握りのずれ <paramref name="gripError"/> [腕の長さ] と剣の向きのずれ <paramref name="angleError"/> [rad] から、時計の進む割合（0..1）。</summary>
     public float Gate(float gripError, float angleError)
     {
-        var e = MathF.Max(gripError / GripSlack, angleError / AngleSlack);
+        var e = Lag(gripError, angleError);
         return MathF.Max(Floor, 1f / (1f + (e * e)));
     }
+
+    /// <summary>遅れの大きさ（握りのずれ ÷ <see cref="GripSlack"/> と剣の向きのずれ ÷ <see cref="AngleSlack"/> の大きい方。1 で時計が 1/2）。</summary>
+    public float Lag(float gripError, float angleError) => MathF.Max(gripError / GripSlack, angleError / AngleSlack);
 }
 
 /// <summary>

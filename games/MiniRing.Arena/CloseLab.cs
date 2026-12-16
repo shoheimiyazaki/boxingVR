@@ -53,6 +53,11 @@ internal static class CloseLab
 
         /// <summary>自傷のセルを、そのとき出していた技（技でなければ状態）ごとに。</summary>
         public Dictionary<string, int> SelfBy { get; } = [];
+
+        /// <summary>出し終えた・捨てた技の、出してから終わるまでの時間 [s]（試合の時計）。</summary>
+        public List<float> Durations { get; } = [];
+
+        public (MiniRing.Motion.MotionTechnique? Technique, float Start) Running { get; set; }
     }
 
     public static int Run(Options o)
@@ -85,6 +90,20 @@ internal static class CloseLab
                 MaaiLab.RunBout(red, blue, seed + b, seconds, referee: true, onStep: (game, now) =>
                 {
                     var dt = MaaiLab.StepDt;
+                    foreach (var (control, tally) in new[] { (game.PlayerControl, r), (game.CpuControl, bl) })
+                    {
+                        var now_ = SwordOf(control)?.Current;
+                        if (!ReferenceEquals(now_, tally.Running.Technique))
+                        {
+                            if (tally.Running.Technique is not null)
+                            {
+                                tally.Durations.Add(now - tally.Running.Start);
+                            }
+
+                            tally.Running = (now_, now);
+                        }
+                    }
+
                     foreach (var cut in game.SelfTouches)
                     {
                         var mine = cut.Fighter == game.Player ? r : bl;
@@ -221,6 +240,17 @@ internal static class CloseLab
         }
 
         sb.AppendLine();
+        sb.AppendLine("技を出してから終わる（打ち終える・捨てる）までの時間（剣士だけ）:");
+        sb.AppendLine();
+        sb.AppendLine("| 選手 | 技の数 | 中央 [s] | P90 [s] | 3 秒を越える | いちばん長い [s] |");
+        sb.AppendLine("|---|---|---|---|---|---|");
+        foreach (var (id, t) in tallies.Where(x => x.Value.Durations.Count > 0))
+        {
+            var d = t.Durations.Order().ToList();
+            sb.AppendLine(string.Create(c, $"| {id} | {d.Count} | {d[d.Count / 2]:0.00} | {d[9 * d.Count / 10]:0.00} | {d.Count(x => x > 3f)} | {d[^1]:0.00} |"));
+        }
+
+        sb.AppendLine();
         sb.AppendLine("自傷のセルを、そのとき出していた技（技でなければ状態）ごとに（多い順に 8 つ）:");
         sb.AppendLine();
         foreach (var (id, t) in tallies.Where(x => x.Value.SelfCells > 0))
@@ -330,7 +360,7 @@ internal static class CloseLab
     private static string Technique(IFighterControl? control)
     {
         var bot = control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
-        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00} spin {Spin(control):0.0} hand {(control is not null && GripSpeed.TryGetValue(control, out var hs) ? hs : 0f):0.00}");
+        return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00} prog {bot.Progress:0.00} spin {Spin(control):0.0} hand {(control is not null && GripSpeed.TryGetValue(control, out var hs) ? hs : 0f):0.00}");
     }
 
     private static readonly Dictionary<IFighterControl, Vector3> LastBlade = [];
