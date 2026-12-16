@@ -1,4 +1,3 @@
-using MiniRing.Voxels;
 using MiniRing.Weapons;
 
 namespace MiniRing.Tests;

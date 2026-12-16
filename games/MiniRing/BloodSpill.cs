@@ -1,7 +1,7 @@
 using System.Numerics;
 using Aigis.Render;
 
-namespace MiniRing.Voxels;
+namespace MiniRing;
 
 /// <summary>
 /// 傷口から出る血を見せ、床に落ちた血を床の染みとして残す（描画だけ。試合に効かない: 試合の乱数・物理を読まず、書かない）。

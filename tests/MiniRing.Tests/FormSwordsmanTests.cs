@@ -15,10 +15,10 @@ public sealed class FormSwordsmanTests
     private const float Dt = 1f / 60f;
 
     private static readonly string[] KatanaNames = ["flow-men", "flow-kesa", "flow-gyaku-kesa", "flow-do", "flow-gyaku-do", "flow-kote", "flow-tsuki", "flow-tsubame", "flow-kirikaeshi", "flow-men-tsuki", "flow-kesa-gyaku-kesa", "flow-men-do", "flow-kote-men", "flow-do-gyaku-do", "flow-men-do-tsuki", "flow-kesa-gyaku-kesa-men", "flow-tsuki-gyaku-kesa",
-        "flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki"];
+        "flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki", "flow-kubi-giri"];
 
     // 刀だけの近間の技（ラボ 7fc752f: ほかの武器へ使い回さない）。
-    private static readonly string[] KatanaCloseNames = ["flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki"];
+    private static readonly string[] KatanaCloseNames = ["flow-tsuka-ate", "flow-oshi-giri", "flow-hiki-do", "flow-mae-geri", "flow-katate-tsuki", "flow-kubi-giri"];
 
     // ロングソードの既定の型もラボの流れる型（2026-12-10）: 刀の技の表から切り返し・近間の技を除いた同じ名前（退避した型は FormSwordsman.LegacyLongswordForms）。
     // 2026-12-11（第 6 段）: ロングソードだけのリヒテナウアーの 10 型（ラボ 47ea1aa）を足した。

@@ -341,6 +341,7 @@
     "Katana/flow-hiki-do":  {"Head":1,"Chest":0,"Pelvis":0,"UpperArm":0,"Forearm":0.4,"Thigh":0.4,"Shin":0},
     "Katana/flow-mae-geri":  {"Head":0.6,"Chest":0.4,"Pelvis":0,"UpperArm":0,"Forearm":0,"Thigh":0,"Shin":0},
     "Katana/flow-katate-tsuki":  {"Head":0.2,"Chest":0.4,"Pelvis":1,"UpperArm":0.2,"Forearm":0.2,"Thigh":0.8,"Shin":0},
+    "Katana/flow-kubi-giri":  {"Head":0.2,"Chest":0,"Pelvis":0.2,"UpperArm":0,"Forearm":0.2,"Thigh":0.2,"Shin":0},
     "Longsword/flow-men":  {"Head":0,"Chest":0,"Pelvis":0,"UpperArm":0,"Forearm":0,"Thigh":0.6,"Shin":0.2},
     "Longsword/flow-kesa":  {"Head":0,"Chest":0.6,"Pelvis":0,"UpperArm":0,"Forearm":0.2,"Thigh":0.4,"Shin":0},
     "Longsword/flow-gyaku-kesa":  {"Head":0,"Chest":0.6,"Pelvis":0,"UpperArm":0,"Forearm":0,"Thigh":0,"Shin":0},
