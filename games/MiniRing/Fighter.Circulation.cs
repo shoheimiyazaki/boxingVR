@@ -153,8 +153,7 @@ public sealed partial class Fighter
         BloodLost = MathF.Min(BloodVolume, BloodLost + (total * dt));
 
         // 脳: 首の動脈が切れた分だけ頭へ入る流れが減り、残った流れは圧の自己調節の下限までは保つ。
-        var neck = Parts.Head is var head && body.PartOf(head) is { } headPart ? _vasculature!.OpenFraction(headPart) : 0f;
-        var patency = 1f - (t.CarotidShare * neck);
+        var patency = NeckPatency(body);
         var flow = MathF.Min(1f, pressure * patency / MathF.Max(1e-3f, t.AutoregulationFloor));
         var supply = flow * BrainBloodOxygen;
         BrainSupply = supply;
@@ -169,6 +168,13 @@ public sealed partial class Fighter
         {
             Die(BloodLoss > 0.1f ? "blood" : "oxygen");
         }
+    }
+
+    /// <summary>頭へ入る流れの通り（0..1）: 首の動脈が切れた分（<see cref="Vasculature.OpenFraction"/> × <see cref="FighterTuning.CarotidShare"/>）だけ減る。</summary>
+    private float NeckPatency(BoxerBody body)
+    {
+        var neck = _vasculature is { } vessels && body.PartOf(Parts.Head) is { } headPart ? vessels.OpenFraction(headPart) : 0f;
+        return 1f - (_tuning.CarotidShare * neck);
     }
 
     /// <summary>血の酸素（肺が取り込み、筋肉が使う蓄え）で脳へ運べる酸素の割合（0..1）。飽和の曲線のように、蓄えが大きく減るまでは保つ。</summary>

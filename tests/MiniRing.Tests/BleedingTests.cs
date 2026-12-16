@@ -156,6 +156,57 @@ public sealed class BleedingTests
         Assert.AreEqual(0f, Fighter.PressureOfLoss(t.ArrestLoss, t), "血が心臓を満たせなければ圧は 0（心停止）");
     }
 
+    [TestMethod]
+    public void ConsciousnessBreakdown_SplitsTheSameFormula_AndNamesWhatHoldsItDown()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        Run(game, 0.5f);
+        var tuning = FighterTuning.Default;
+        var whole = cpu.ConsciousnessBreakdown();
+        Assert.AreEqual("none", whole.Limiter, "傷の無い体に足かせは無い");
+        Assert.AreEqual(cpu.Consciousness, Math.Clamp(whole.Clear - whole.Concussion, 0f, 1f), 1e-6f, "内訳は意識の式そのもの");
+
+        // 脳しんとう: 待てば抜ける。待つ秒 = 線を越えるまでに抜ける量 ÷ 抜ける速さ。
+        cpu.Concussion = 1f;
+        var dazed = cpu.ConsciousnessBreakdown();
+        Assert.AreEqual("concussion", dazed.Limiter);
+        var shed = 1f - (dazed.Clear - dazed.RecoverLine);
+        Assert.AreEqual(shed, dazed.ConcussionToShed, 1e-5f);
+        Assert.AreEqual(shed / tuning.ConcussionRecoveryRate, dazed.WaitSeconds, 1e-3f);
+        cpu.Concussion = 0f;
+
+        // 両方の頸動脈: 脳へ届く酸素が足かせになり、待っても戻らない（届く量が 0 から戻すのに要る量より少ない）。
+        BleedWound.CutArtery(cpu, cpu.Parts.Head, 1f, axis: 1);
+        for (var t = 0f; t < 40f && cpu.Consciousness >= tuning.KnockoutConsciousness; t += Step)
+        {
+            game.Step(default, Step);
+        }
+
+        var faint = cpu.ConsciousnessBreakdown();
+        Assert.AreEqual("oxygen", faint.Limiter, $"意識 {faint.Consciousness}");
+        Assert.IsTrue(float.IsPositiveInfinity(faint.WaitSeconds), "酸素が足かせなら、待っても戻らない");
+        Assert.IsTrue(faint.BrainSupply < faint.SupplyNeeded, "届く酸素が使う量に足りず、蓄えが減っている");
+        Assert.IsTrue(faint.NeckPatency < 1f, "首の通りが減っている");
+    }
+
+    [TestMethod]
+    public void SupplyToWake_IsWhereTheBrainOxygenSettlesAtTheRecoverLine()
+    {
+        var tuning = FighterTuning.Default;
+        var line = tuning.KnockoutConsciousness;
+        var oxygen = Fighter.OxygenForWork(line, tuning);
+        Assert.AreEqual(line, Fighter.BrainWorkOf(oxygen, tuning), 1e-4f, "働きの逆は働きへ戻る");
+
+        // 0 から戻すのに要る届く量で、蓄えはちょうど線の働きの所で入る = 使うになる（それより多ければ線を越え、少なければ届かない）。
+        using var game = WeaponDrills.StillMatch();
+        var toWake = game.Cpu.ConsciousnessBreakdown().SupplyToWake;
+        var inflow = toWake * (1f + (tuning.BrainExtractionReserve * (1f - oxygen)));
+        var demand = tuning.BrainBasalDemand + ((1f - tuning.BrainBasalDemand) * line);
+        Assert.AreEqual(demand, inflow, 1e-4f);
+        Assert.IsTrue(toWake is > 0f and < 1f, $"立ち直りの線へ戻すのに要る届く量は無傷より少ない（{toWake}）");
+    }
+
     private static void Run(BoxingGame game, float seconds)
     {
         for (var t = 0f; t < seconds; t += Step)
