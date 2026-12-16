@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 109; // 109: 刀の技の間合いの表を、物理で物打ちが斬った胸の距離へ寄せた（教科書の Forms.<技>.Reach、lungelab --sweep）・内側の技かは型の形の間合い（MotionTechnique.FormRange）で分ける・踏み込みの Reach 0.86（体の踏み込みの距離 1 つ）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 110; // 110: 倒れた相手への刀の打ち下ろし（地の型 uchi）の振りかぶりの手を前へ・振り下ろしの終わりを前へ（握り 35°・右足前で自分の腿を断っていた）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
