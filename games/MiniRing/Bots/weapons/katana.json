@@ -36,7 +36,8 @@
     "GripSlack": 0.25,
     "AngleSlack": 0.6,
     "Floor": 0.15,
-    "Lag": 0.5
+    "Lag": 0.5,
+    "Lead": 0.25
   },
   "Rest": 1.007,
   "TechniqueWeights": {"flow-kote-men":0.5},

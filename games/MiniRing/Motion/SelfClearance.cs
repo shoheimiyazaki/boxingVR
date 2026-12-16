@@ -16,7 +16,12 @@ namespace MiniRing.Motion;
 /// （2026-12-16、wristcard: 面の当たりの刃先 7.2 m/s、待たなければ 13.8 m/s）。握りのずれと剣の向きのずれは、今の目標と、ここまでの <c>Lag</c> 秒の経路の点のうち、それぞれ最も近い点から測る。
 /// 0 なら今の目標だけから測る（前の振る舞い）。
 /// </param>
-public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f, float Lag = 0f)
+/// <param name="Lead">
+/// 経路の上の遅れを待たないのは、型の的を通る時刻（<see cref="SwordMotion.Strikes"/>）の前この秒の間だけ（振り下ろし・薙ぎの斬る区間）。振りかぶりは前と同じく
+/// 体の追いつきを待つ: 振りかぶりは刀を頭・肩の上へ回す区間で、目標が先へ出ると刃が速く回って自分の頭を通った（2026-12-16、closelab jin 対 konrad 48 試合:
+/// 窓を型の全部に掛けると自傷の増えた分の 9 割が頭）。0 なら型の全部（的の無い型でも）。
+/// </param>
+public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f, float Lag = 0f, float Lead = 0f)
 {
 
     /// <summary>握りのずれ <paramref name="gripError"/> [腕の長さ] と剣の向きのずれ <paramref name="angleError"/> [rad] から、時計の進む割合（0..1）。</summary>
@@ -37,7 +42,7 @@ public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6
         ArgumentNullException.ThrowIfNull(motion);
         var now = motion.Sample(time);
         var best = (Grip: Vector3.Distance(grip, now.Right), Angle: AngleBetween(blade, now.Blade), Matched: time);
-        if (Lag <= 0f || motion.Frames.Count < 2)
+        if (Lag <= 0f || motion.Frames.Count < 2 || !Cutting(motion, time))
         {
             return best;
         }
@@ -84,6 +89,30 @@ public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6
     {
         var onPath = Nearest(motion, time, grip, blade);
         return Gate(onPath.Grip, onPath.Angle);
+    }
+
+    /// <summary>時刻 <paramref name="time"/> が、型の的を通る時刻の前 <see cref="Lead"/> 秒の間か（<see cref="Lead"/> が 0 なら型の全部）。</summary>
+    private bool Cutting(SwordMotion motion, float time)
+    {
+        if (Lead <= 0f)
+        {
+            return true;
+        }
+
+        if (motion.Strikes is not { } strikes)
+        {
+            return false;
+        }
+
+        foreach (var strike in strikes)
+        {
+            if (time >= strike - Lead && time <= strike)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static float AngleBetween(Vector3 a, Vector3 b) => MathF.Acos(Math.Clamp(Vector3.Dot(a, b), -1f, 1f));

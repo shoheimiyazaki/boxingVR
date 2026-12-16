@@ -247,6 +247,7 @@ public sealed record WeaponStyle
         InRange(p.AngleSlack, 0.05f, 3f, "Pacing.AngleSlack");
         InRange(p.Floor, 0.01f, 1f, "Pacing.Floor");
         InRange(p.Lag, 0f, 0.5f, "Pacing.Lag");
+        InRange(p.Lead, 0f, 1f, "Pacing.Lead");
     }
 
     internal static void InRange(float value, float min, float max, string name)
