@@ -113,6 +113,23 @@ public sealed class BleedingTests
         Assert.IsTrue(arm > 0f && arm < thigh && thigh < aorta, $"養う組織が多い（太い）動脈ほど速く出る: 上腕 {arm}・腿 {thigh}・大動脈 {aorta} m³/s");
     }
 
+    /// <summary>
+    /// 首の頸動脈は肉の材質のまま、出血のモデルだけが数える（回帰: 動脈の材質で塗ると当たりの形の分け方が変わり、傷の無い刀の試合まで変わって
+    /// WristRangeTests などが落ちた）。左右に 1 本ずつの管がある。
+    /// </summary>
+    [TestMethod]
+    public void Carotids_AreCountedByTheBloodModel_ButTheNeckStaysMuscle()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var body = game.Cpu.Voxels!;
+        var head = body.PartOf(game.Cpu.Parts.Head)!;
+        var map = Vasculature.Of(body);
+        var cells = map.CellsOf(head).ToList();
+        Assert.AreEqual(2, map.TubesOf(head).Count(), "左右の頸動脈");
+        Assert.IsTrue(cells.All(i => head.Body.Grid.AtIndex(i) == BoxerAnatomy.Muscle), "頸動脈の壁は肉の材質");
+        Assert.AreEqual(0, head.Body.Grid.Initial(BoxerAnatomy.Artery), "頭の格子に動脈の材質を塗らない");
+    }
+
     [TestMethod]
     public void ArteryOpening_PartialCutBleedsMoreThanAFullTransection()
     {

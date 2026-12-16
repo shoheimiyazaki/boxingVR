@@ -96,28 +96,42 @@ public static class BoxerSpine
 
             return c.Z == cz - 1 || c.Z == cz + 2 ? BoxerAnatomy.Bone : BoxerAnatomy.Cord;
         });
+    }
 
-        // 頸動脈（2026-12-16、出血のモデル）: 頸椎の左右の列（x = 柱の外の隣）の、首の段ごとに脊髄より前（体の前 = +Z）で頸椎にいちばん近い内側の筋肉の
-        // セル 1 つずつ（首の前の外側は顔の層へ移るので、骨の柱の脇の深い所）。CT の頭の部位は頭蓋の底より上で首の動脈が写っていないので、頸椎と同じくゲームの作りで置く。壁は肉と同じ物性（動脈の材質）なので、
-        // 当たり・質量は変わらない。
-        var front = new Dictionary<(int X, int Y), int>();
-        var placed = new HashSet<(int X, int Y)>();
-        grid.Remap((c, material, surface) =>
+    /// <summary>
+    /// 頭の格子 <paramref name="grid"/>（作ったときの材質 <paramref name="original"/>）の頸動脈の位置（2026-12-16、出血のモデル）: 頸椎の左右の列（x = 柱の外の隣）の、首の段ごとに
+    /// 脊髄より前（体の前 = +Z）で頸椎にいちばん近い内側の筋肉のセル 1 つずつ（首の前の外側は顔の層へ移るので、骨の柱の脇の深い所）。CT の頭の部位は頭蓋の底より上で
+    /// 首の動脈が写っていないので、頸椎と同じくゲームの作りで決める。材質は肉のまま（動脈の材質で塗ると、当たりの形の分け方が変わり、傷の無い試合まで変わった）:
+    /// 出血のモデル（<see cref="Vasculature"/>）だけが、ここの肉を頸動脈の壁として数える。首の段の無い格子なら空。
+    /// </summary>
+    public static IReadOnlyList<int> CarotidCells(VoxelGrid grid, ReadOnlySpan<byte> original)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var (nx, ny, nz) = grid.Dimensions;
+        if (ny < NeckFirstRow + NeckRows + 4)
         {
-            if (material == BoxerAnatomy.Artery)
+            return [];
+        }
+
+        var cx = nx / 2;
+        var cz = nz * 4 / 10;
+        var front = new SortedDictionary<(int Y, int X), int>();
+        for (var i = 0; i < original.Length; i++)
+        {
+            if (original[i] != BoxerAnatomy.Muscle || grid.IsOriginalSurfaceAt(i))
             {
-                placed.Add((c.X, c.Y)); // 2 度目に呼ばれても、もう動脈のある列には重ねて置かない
+                continue;
             }
 
-            if (!surface && material == BoxerAnatomy.Muscle && c.Y >= NeckFirstRow && c.Y < NeckFirstRow + NeckRows
-                && (c.X == cx - 2 || c.X == cx + 1) && c.Z > cz)
+            var (x, y, z) = grid.Coordinates(i);
+            if (y >= NeckFirstRow && y < NeckFirstRow + NeckRows && (x == cx - 2 || x == cx + 1) && z > cz
+                && (!front.TryGetValue((y, x), out var best) || grid.Coordinates(best).Z > z))
             {
-                front[(c.X, c.Y)] = front.TryGetValue((c.X, c.Y), out var z) ? Math.Min(z, c.Z) : c.Z;
+                front[(y, x)] = i;
             }
+        }
 
-            return material;
-        });
-        grid.Remap((c, material, _) => !placed.Contains((c.X, c.Y)) && front.TryGetValue((c.X, c.Y), out var z) && z == c.Z ? BoxerAnatomy.Artery : material);
+        return [.. front.Values];
     }
 
     private static void PlaceCord(VoxelGrid grid)

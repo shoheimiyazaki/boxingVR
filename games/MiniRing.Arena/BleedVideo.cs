@@ -97,11 +97,11 @@ internal static class BleedVideo
     /// <summary>部位の動脈を、伸びた軸（か <paramref name="axis"/>）の真ん中の薄切りで断つ（BleedingProbe の BleedWound と同じ）。</summary>
     private static void CutArtery(Fighter f, int part, int? axis)
     {
-        var grid = f.Voxels!.PartOf(part)!.Body.Grid;
+        var voxelPart = f.Voxels!.PartOf(part)!;
+        var grid = voxelPart.Body.Grid;
         var cells = new List<(int Index, int X, int Y, int Z)>();
-        for (var i = 0; i < grid.CellCount; i++)
+        foreach (var i in Vasculature.Of(f.Voxels).CellsOf(voxelPart))
         {
-            if (grid.AtIndex(i) == BoxerAnatomy.Artery)
             {
                 var (x, y, z) = grid.Coordinates(i);
                 cells.Add((i, x, y, z));

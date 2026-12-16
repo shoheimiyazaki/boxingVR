@@ -138,11 +138,11 @@ internal static class BleedWound
     /// </summary>
     public static int CutArtery(Fighter f, int part, float share, int side = 0, int? axis = null)
     {
-        var grid = f.Voxels!.PartOf(part)!.Body.Grid;
+        var voxelPart = f.Voxels!.PartOf(part)!;
+        var grid = voxelPart.Body.Grid;
         var cells = new List<(int Index, int X, int Y, int Z)>();
-        for (var i = 0; i < grid.CellCount; i++)
+        foreach (var i in Vasculature.Of(f.Voxels).CellsOf(voxelPart))
         {
-            if (grid.AtIndex(i) == BoxerAnatomy.Artery)
             {
                 var (x, y, z) = grid.Coordinates(i);
                 if (side == 0 || (side < 0 ? x < grid.Dimensions.X / 2 : x >= grid.Dimensions.X / 2))

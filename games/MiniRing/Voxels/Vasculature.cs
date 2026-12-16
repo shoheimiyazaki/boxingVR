@@ -51,7 +51,9 @@ public sealed class Vasculature
         var map = new Vasculature();
         foreach (var part in body.Parts)
         {
-            if (ReadArtery(part.Body.Grid, body.OriginalMaterials(part).Span) is { } artery)
+            var original = body.OriginalMaterials(part).Span;
+            var carotids = part.Kind == BodyPartKind.Head ? BoxerSpine.CarotidCells(part.Body.Grid, original) : [];
+            if (ReadArtery(part.Body.Grid, original, carotids) is { } artery)
             {
                 map._arteries[part] = artery;
             }
@@ -62,6 +64,13 @@ public sealed class Vasculature
 
     /// <summary>部位 <paramref name="part"/> に動脈があるか。</summary>
     public bool HasArtery(VoxelPart part) => _arteries.ContainsKey(part);
+
+    /// <summary>部位 <paramref name="part"/> の動脈の壁のセルの番号（作ったときの位置。調べもの・傷を入れるテスト用）。</summary>
+    public IEnumerable<int> CellsOf(VoxelPart part)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        return _arteries.TryGetValue(part, out var artery) ? artery.Tubes.SelectMany(t => t.Slices.SelectMany(slice => slice)).Order() : [];
+    }
 
     /// <summary>部位 <paramref name="part"/> の動脈の管の形（調べもの用）。</summary>
     public IEnumerable<TubeShape> TubesOf(VoxelPart part)
@@ -129,7 +138,7 @@ public sealed class Vasculature
                 var left = 0;
                 foreach (var index in slice)
                 {
-                    left += grid.AtIndex(index) == BoxerAnatomy.Artery ? 1 : 0;
+                    left += grid.AtIndex(index) != 0 ? 1 : 0; // 削れて空いたセル（破片へ移ったセルを含む）が失った壁
                 }
 
                 worst = MathF.Max(worst, 1f - ((float)left / slice.Length));
@@ -191,12 +200,13 @@ public sealed class Vasculature
     /// <summary>ml/(100 g·分) → m³/(kg·s)。</summary>
     private static float PerMinute(float mlPer100gPerMinute) => mlPer100gPerMinute * 1e-6f * 10f / 60f;
 
-    private static Artery? ReadArtery(VoxelGrid grid, ReadOnlySpan<byte> original)
+    private static Artery? ReadArtery(VoxelGrid grid, ReadOnlySpan<byte> original, IReadOnlyList<int> extra)
     {
         var cells = new List<(int Index, int X, int Y, int Z)>();
+        var marked = new HashSet<int>(extra);
         for (var i = 0; i < original.Length; i++)
         {
-            if (original[i] == BoxerAnatomy.Artery)
+            if (original[i] == BoxerAnatomy.Artery || marked.Contains(i))
             {
                 var (x, y, z) = grid.Coordinates(i);
                 cells.Add((i, x, y, z));
