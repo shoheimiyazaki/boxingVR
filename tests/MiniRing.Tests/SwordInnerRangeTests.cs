@@ -24,13 +24,13 @@ public sealed class SwordInnerRangeTests
     public void Katana_FarAway_PlansOnlyFromSwordReachForms_AndClose_PicksAFormThatFitsTheDistance()
     {
         var style = WeaponCatalog.Textbook(WeaponKind.Katana);
-        var all = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach, style.InnerMinReach!.Value);
-        Assert.IsTrue(all.Any(t => t.Range < style.MinReach), "内側の技が技の集まりに入っている");
+        var all = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach, style.InnerMinReach!.Value, style.Forms); // 試合と同じ表（教科書の型の差分の Reach を足した間合い）
+        Assert.IsTrue(all.Any(t => t.KindRange < style.MinReach), "内側の技が技の集まりに入っている");
 
         for (var seed = 1; seed <= 40; seed++)
         {
             var far = Bot(WeaponKind.Katana, seed).PlanAt(3.380f);
-            Assert.IsGreaterThanOrEqualTo(style.MinReach, far.Range, $"遠間では剣の間合いの技だけ（seed {seed}: {far.Name}）");
+            Assert.IsGreaterThanOrEqualTo(style.MinReach, far.KindRange, $"遠間では剣の間合いの技だけ（型の形の間合いで分ける。seed {seed}: {far.Name}）");
         }
 
         // 近い距離では、重みが 0 でない技のうち、間合いが今の距離の窓（教科書の CloseWindow）に入る技（1 つも無ければいちばん近い技）から選ぶ。
@@ -59,6 +59,26 @@ public sealed class SwordInnerRangeTests
     }
 
     /// <summary>
+    /// 内側の技か（計画の候補か）は、型の形の間合い（<see cref="MotionTechnique.FormRange"/>）で分ける。教科書の型の差分の Reach で表を体が斬る距離へ寄せても
+    /// （袈裟は近く、押し斬りはそのまま）、袈裟は剣の間合いの技のまま・押し斬りは内側の技のまま（docs/plans/SWORD_LUNGE_PLAN.md §9）。
+    /// </summary>
+    [TestMethod]
+    public void ShiftingTheTableByFormReach_KeepsWhichFormsAreInsideTheSwordRange()
+    {
+        var style = WeaponCatalog.Textbook(WeaponKind.Katana);
+        var plain = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach, style.InnerMinReach!.Value);
+        var shifted = FormSwordsman.Techniques(WeaponKind.Katana, ArmReach, style.InnerMinReach!.Value,
+            new Dictionary<string, FormTune> { ["flow-kesa"] = new(Reach: -0.4f), ["flow-oshi-giri"] = new(Reach: 0.3f) });
+        var kesa = shifted.Single(t => t.Name == "flow-kesa");
+        var oshi = shifted.Single(t => t.Name == "flow-oshi-giri");
+        Assert.IsLessThan(oshi.Range, kesa.Range, "寄せた表では袈裟の方が押し斬りより近い");
+        Assert.AreEqual(plain.Single(t => t.Name == "flow-kesa").Range, kesa.KindRange, 1e-6f, "型の形の間合いは差分を足す前のまま");
+        Assert.IsGreaterThanOrEqualTo(style.MinReach, kesa.KindRange, "袈裟は剣の間合いの技");
+        Assert.IsLessThan(style.MinReach, oshi.KindRange, "押し斬りは内側の技");
+        CollectionAssert.AreEqual(plain.Select(t => t.Name).ToList(), shifted.Select(t => t.Name).ToList(), "差分で技の集まりから落ちる技は無い");
+    }
+
+    /// <summary>
     /// 相手が詰めてきて、出している技の次の打ちが物打ちで届かなくなった（届く距離 − 今の距離 &gt; 教科書の Overrun）ら、振りかぶりを続けず、
     /// 今の距離に間合いが合う技を出し直す（技の種類でなく、距離と技の届きの差だけで決まる。2026-12-11、LogicVersion 86）。Overrun が無ければ最後まで出す。
     /// </summary>
@@ -75,7 +95,7 @@ public sealed class SwordInnerRangeTests
         foreach (var overrun in new float?[] { null, 0.2817f })
         {
             var bot = new SwordsmanBot([men, close], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate) { PlanMinReach = 0.93f, Overrun = overrun };
-            var sense = game.PlayerSense;
+            var sense = HeldSword.With(game.PlayerSense);
             bot.Read(sense with { OpponentChest = sense.Self.Origin + (sense.Self.Forward * men.Range) }, 1f / 60f);
             Assert.AreEqual(men.Name, bot.Current?.Name, "starts the long cut at its own range");
 

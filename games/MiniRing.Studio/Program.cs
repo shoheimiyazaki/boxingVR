@@ -1,0 +1,209 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Numerics;
+using Aigis.Player;
+using MiniRing;
+using MiniRing.Characters;
+using MiniRing.Studio;
+using Silk.NET.Input;
+
+// ファイター・スタジオの窓（vgv-studio）。docs/FIGHTER_KIT.md の「スタジオ」節。
+//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link]
+//   マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面 / 横 / 上・Escape で終了。
+// 表示中のパッケージの fighter.json が変わると自動で読み直す。MCP の口（vgv-fighter mcp）からは名前付きパイプでつながる。
+
+string? Option(string name)
+{
+    var i = Array.IndexOf(args, name);
+    return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+}
+
+var root = Option("--root") is { } r ? Path.GetFullPath(r) : UserFighters.Root;
+if (Option("--root") is not null) { Environment.SetEnvironmentVariable(UserFighters.RootVariable, root); }
+var log = new ActivityLog();
+var clock = System.Diagnostics.Stopwatch.StartNew();
+var initial = Option("--fighter") ?? CharacterRoster.All[0].Id;
+var demo = Option("--demo");
+if (demo is not null and not "ct") { throw new ArgumentException($"未知のデモ: {demo}"); }
+var scene = Option("--scene") ?? "stand";
+StudioGame.ValidateScene(scene);
+var dummy = StudioGame.ParseDummy(Option("--dummy"));
+using var studio = new StudioGame(root, log, initial, scene, dummy);
+if (args.Contains("--force")) { studio.ToggleForce(); }
+var camera = new OrbitCamera(initialDistance: 3f);
+string? pendingCamera = null;
+var cameraGate = new object();
+string cameraPreset = "front";
+
+using var watcher = new FighterWatcher(() => studio.Request(null));
+var watchedId = "";
+void Watch()
+{
+    var id = studio.FighterId;
+    if (id is null || id == watchedId) { return; }
+    watchedId = id;
+    watcher.Watch(FighterPackage.DirectoryOf(root, id));
+}
+
+StudioSession? session = null;
+StudioLink? link = null;
+if (!args.Contains("--no-link"))
+{
+    session = StudioSession.Create();
+    session.Write();
+    link = new StudioLink(session, Handle);
+    link.Start();
+    log.Add("スタジオを開きました", clock.Elapsed.TotalSeconds);
+}
+
+StudioReply Handle(StudioRequest request)
+{
+    switch (request.Cmd)
+    {
+        case "ping":
+        case "status":
+            return Status("ok");
+        case "narrate":
+            log.Add(request.Text ?? "", clock.Elapsed.TotalSeconds);
+            return Status("ok");
+        case "ghost":
+            if (string.IsNullOrWhiteSpace(request.Text) || request.Text == "off") { studio.SetGhost(null); return Status("ゴーストを消しました"); }
+            if (!FighterPackage.IsValidHash(request.Text)) { return new StudioReply(false, Error: "hash は sha256:… の形です / invalid hash"); }
+            if (studio.FighterId is not { } ghostId || FighterLoader.LoadHistory(root, ghostId, request.Text).Fighter is null)
+            {
+                return new StudioReply(false, Error: "表示中のファイターの履歴に、読める版がありません / no loadable history version for the shown fighter");
+            }
+            studio.SetGhost(request.Text);
+            return Status("ゴースト: " + request.Text);
+        case "ct":
+        {
+            // text: off | axial | coronal | sagittal、camera に断面の番号（0〜119）を文字で
+            var text = request.Text ?? "";
+            if (text is "" or "off") { studio.SetCt(false, null, null); return Status("CT を消しました"); }
+            CtAxis? axisPick = text switch { "axial" => CtAxis.Axial, "coronal" => CtAxis.Coronal, "sagittal" => CtAxis.Sagittal, _ => null };
+            if (axisPick is null) { return new StudioReply(false, Error: "ct は off / axial / coronal / sagittal です"); }
+            int? slice = int.TryParse(request.Camera, out var parsed) ? parsed : null;
+            studio.SetCt(true, axisPick, slice);
+            return Status($"CT {text} {slice?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "-"}");
+        }
+        case "feedback":
+            return new StudioReply(true, "feedback", Pins: JsonSerializer.Serialize(studio.Pins.Drain()));
+        case "ask":
+            if (string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > 300 || request.Options is not { Length: > 0 and <= AskDialog.MaxOptions }
+                || request.Options.Any(o => string.IsNullOrWhiteSpace(o) || o.Length > 80))
+            {
+                return new StudioReply(false, Error: "質問（300 字まで）と、1〜4 個の選択肢（各 80 字まで）が要ります / question and 1-4 options required");
+            }
+            var dialog = new AskDialog(request.Text, request.Options);
+            if (!studio.TryOpenDialog(dialog)) { return new StudioReply(false, Error: "別の質問が表示中です / another question is showing"); }
+            log.Add("質問: " + request.Text, clock.Elapsed.TotalSeconds);
+            try
+            {
+                var index = dialog.Wait(TimeSpan.FromSeconds(Math.Clamp(request.TimeoutSeconds ?? 120, 5, 600)));
+                if (index is not { } picked) { return new StudioReply(true, "timeout", TimedOut: true); }
+                log.Add($"答え: {dialog.Options[picked]}", clock.Elapsed.TotalSeconds);
+                return new StudioReply(true, "answered", Choice: dialog.Options[picked], ChoiceIndex: picked);
+            }
+            finally { studio.CloseDialog(dialog); }
+        case "show":
+            if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks です"); }
+            if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
+            var (fighter, error) = FighterLoader.Load(root, request.Id);
+            if (fighter is null) { return new StudioReply(false, Error: error); }
+            var dummyMode = StudioGame.ParseDummy(request.Dummy);
+            studio.Request(request.Id, request.Scene ?? "stand", dummyMode);
+            if (request.Camera is not null) { lock (cameraGate) { pendingCamera = request.Camera; } }
+            return Status("表示を要求しました / show requested");
+        case "play_scene":
+            if (request.Text is null) { return new StudioReply(false, Error: "scene が必要です"); }
+            try { studio.PlayCheckScene(JsonNode.Parse(request.Text)?.AsObject() ?? throw new ArgumentException("scene が不正です")); }
+            catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException or FormatException) { return new StudioReply(false, Error: e.Message); }
+            return Status("場面の再生を要求しました");
+        case "play":
+            if (request.Id is null || request.Text is null || request.Seconds is not { } seconds || request.Seed is not { } seed)
+                { return new StudioReply(false, Error: "再生の引数が足りません / missing playback arguments"); }
+            if (request.Root is null || !string.Equals(Path.GetFullPath(request.Root).TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                { return new StudioReply(false, Error: "ファイターのフォルダが窓と違います / fighter root differs from studio"); }
+            var (trainee, loadError) = FighterLoader.Load(root, request.Id);
+            if (trainee is null) { return new StudioReply(false, Error: loadError); }
+            if (trainee.Weapon is not null) { return new StudioReply(false, Error: "武器を持つファイターは袋を打てません / weapon-equipped fighter"); }
+            studio.Play(request.Id, request.Text, (float)seconds, seed);
+            return Status("袋打ちの再生を要求しました / bag playback requested");
+        default:
+            return new StudioReply(false, Error: $"未知の要求: {request.Cmd} / unknown command");
+    }
+}
+
+StudioReply Status(string message) => new(true, message, studio.FighterId, studio.Scene, cameraPreset);
+
+void ApplyCamera(string preset)
+{
+    if (studio.Pose is not { } pose) { return; }
+    var display = DisplaySpace.Standard;
+    var height = MathF.Max(1f, pose.Head.Y - BoxingGame.RingSurfaceHeight);
+    var target = display.Point(new Vector3(pose.Origin.X, BoxingGame.RingSurfaceHeight + (height * 0.5f), pose.Origin.Z));
+    var distance = display.Length((height * 1.4f) + 1.2f);
+    var offset = preset switch
+    {
+        "side" => new Vector3(distance, 0.05f * distance, 0f),
+        "top" => new Vector3(0f, distance, 0.001f * distance),
+        _ => Vector3.Normalize(new Vector3(0.9f, 0.12f, 1f)) * distance, // 正面に近い斜め（正面の真ん中には相手が立つ）
+    };
+    camera.SetView(target + offset, target);
+    cameraPreset = preset;
+}
+
+var keys = new (Key Key, string Preset)[] { (Key.Number1, "front"), (Key.Number2, "side"), (Key.Number3, "top") };
+var cameraPlaced = false;
+var demoWindowPlaced = false;
+var profiler = new StartupProfiler();
+profiler.Mark("process start");
+var options = new GameHost.Options("ファイター・スタジオ",
+    "左ドラッグ: 回る / 1-3: カメラ / C: 体質 / M: 詳細 / T: CT / Tab: 方向 / [ ]・右ドラッグ: 断面 / Escape: 終了。",
+    camera, "vgv-studio", OrbitButton: MouseButton.Left);
+try
+{
+    GameHost.Run(profiler, options, studio, (input, _, size) =>
+    {
+        if (demo is not null && !demoWindowPlaced) { demoWindowPlaced = DemoWindow.Place(); }
+        Watch();
+        if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
+        studio.SetMouse(input.MousePosition);
+        if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
+        if ((input.WasKeyPressed(Key.P) || input.WasMouseButtonPressed(MouseButton.Middle)) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
+        if (studio.Dialog is { IsAnswered: false } open)
+        {
+            var keys = new[] { Key.Number1, Key.Number2, Key.Number3, Key.Number4 };
+            for (var i = 0; i < keys.Length; i++) { if (input.WasKeyPressed(keys[i])) { open.Answer(i); } }
+            if (input.WasMouseButtonPressed(MouseButton.Left) && open.HitTest(input.MousePosition, size) is >= 0 and var hit) { open.Answer(hit); }
+        }
+        if (input.WasKeyPressed(Key.C)) { studio.NextCondition(); }
+        if (input.WasKeyPressed(Key.M)) { studio.ToggleMassPanel(); }
+        if (input.WasKeyPressed(Key.N)) { studio.NextMassPage(); }
+        if (input.WasKeyPressed(Key.F)) { studio.ToggleForce(); }
+        if (input.WasKeyPressed(Key.T)) { studio.ToggleCt(); }
+        if (studio.CtVisible)
+        {
+            if (input.WasKeyPressed(Key.Tab)) { studio.NextCtAxis(); }
+            if (input.WasKeyPressed(Key.LeftBracket)) { studio.MoveCt(-1); }
+            if (input.WasKeyPressed(Key.RightBracket)) { studio.MoveCt(1); }
+            if (input.IsMouseButtonDown(MouseButton.Right)) { studio.DragCt(input.MousePosition, size); }
+        }
+        string? requested = null;
+        lock (cameraGate) { (requested, pendingCamera) = (pendingCamera, null); }
+        foreach (var (key, preset) in keys)
+        {
+            if (input.WasKeyPressed(key) && studio.Dialog is not { IsAnswered: false }) { requested = preset; } // 質問カードの番号キーで、カメラまで替えない
+        }
+        if (requested is null && !cameraPlaced && studio.Pose is not null) { requested = "front"; }
+        if (requested is not null) { ApplyCamera(requested); cameraPlaced = true; }
+        return new BoxingInput(default);
+    });
+}
+finally
+{
+    link?.Dispose();
+    session?.Delete();
+}
+return 0;

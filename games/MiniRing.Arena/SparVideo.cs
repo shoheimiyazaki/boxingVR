@@ -113,7 +113,7 @@ internal sealed class SparVideo(int width, int height, int fps)
     }
 
     /// <summary>守りのドリル（<see cref="GuardLab"/>）の何本かを続けて撮る。画面には打ち手と、受け手の今の守り（受け・外し）。</summary>
-    public void MakeGuard(SwordLibraryLab.Library library, IReadOnlyList<GuardLab.Attack> attacks, GuardLab.Variant variant, int seed, float seconds, string outPath, TextWriter log) =>
+    public void MakeGuard(SwordLibraryLab.Library library, IReadOnlyList<MiniRing.Training.GuardTrial.Attack> attacks, GuardLab.Variant variant, int seed, float seconds, string outPath, TextWriter log) =>
         Render($"守りのドリル（青: 日本刀・{variant.Name}）", step =>
         {
             var summary = new List<string>();

@@ -320,13 +320,16 @@ public sealed partial class Fighter
             var lostLift = 1f - VerticalBalance;
             var horizontalForce = new Vector3(_supportForce.X, 0f, _supportForce.Z);
             var lift = new Vector3(0f, _supportForce.Y, 0f);
-            ApplySharedImpulse(-(horizontalForce * lost) - (lift * lostLift));
+            // ステップの勢いを体より前に着いた足が受け止めている間（GlideCaught）は、水平の力（その足の床の摩擦のブレーキ）を減らさない: 前に着いた足は、
+            // 捕捉点がその先にあっても床を押して体を止める（1 歩で止まりきれないだけ）。摩擦の上限は下で掛かる。減らすと速い踏み込みが止まらなかった（BodyVersion 130）。
+            var lostHorizontal = GlideCaught ? 0f : lost;
+            ApplySharedImpulse(-(horizontalForce * lostHorizontal) - (lift * lostLift));
             // 減らすのは体を傾ける水平軸まわりのねじりだけ。縦軸まわり（体の向きを回す）のねじりは足の裏と床の摩擦で出るので、
             // CoP の位置には縛られない（下の CoP の制限も縦軸の分は残す）。縦軸まで減らすと、片脚で立つ間に骨盤の向きが保てず、
             // 腿のねじりの目標（股の関節の角）が骨盤ごと流れた。
             var tilt = new Vector3(_supportTorque.X, 0f, _supportTorque.Z);
             SplitTorque(-tilt * lost);
-            _supportForce -= (horizontalForce * lost) + (lift * lostLift);
+            _supportForce -= (horizontalForce * lostHorizontal) + (lift * lostLift);
             _supportTorque -= tilt * lost;
         }
 

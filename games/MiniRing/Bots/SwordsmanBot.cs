@@ -137,6 +137,32 @@ public sealed record HitAndAway(float Margin = 0.169f, float Lunge = 0.35f, floa
 }
 
 /// <summary>
+/// 間合いの際からの踏み込み（docs/plans/SWORD_LUNGE_PLAN.md）: 剣先どうしが触れる距離（間合いの際）で構えて待ち、技を出すときは
+/// 脚のバネを放つ踏み込み（<see cref="FighterCommand.Step"/>）で技の間合いまで一気に詰める。型は踏み込みと同時に始まり（振りかぶりが跳ぶ間に入る）、
+/// 脚のバネは型の最初の打ちが前足の着地に合う時刻に放つ。踏み込みの速さ・距離は体（脚のバネ・質量）から出る（§1.1）。ここの値は、自分の踏み込みが
+/// どれだけ運ぶか・いつ着くかの見積もりで、技（入力の側）の値（§1.8）。
+/// </summary>
+/// <param name="Reach">脚のバネを全部放った踏み込みが胸を運ぶ距離の見積もり [腕の長さ]（基準の体で 0.89 m = 腕 0.581 m の 1.53 倍、SwordLungeProbe で測った）。
+/// 技の間合いとの差 ÷ これが放つ割合。差がこれより大きければ、歩いてこの距離まで詰めてから踏み込む。</param>
+/// <param name="Landing">脚のバネを放ってから打ちを合わせる時刻 [s]: 前足の着地（基準の体で 0.29 s）の少し前。剣道の打突は踏み込み足の着地の
+/// 約 0.04 s 前に当たる（docs/plans/SWORD_LUNGE_PLAN.md の文献）。型の最初の打ちまでの時間より長くすると、型を始めると同時に放つ（振りかぶりながら跳ぶ）。
+/// 刀の教科書は 0.5（面・袈裟の最初の打ちは型の始めから 0.47 s）: 0.28 では振りかぶる間に体が後ろへ流れて放つのが遅れ、打ちが着く前に下りた（体の版 132、lungelab）。</param>
+/// <param name="Settle">間合いの際（自分と相手の剣先が胸から前へ出た長さの和）を読む時定数 [s]。振っている剣先の一瞬の伸びで待つ所を揺らさない。</param>
+/// <param name="Ready">歩くのを止めてから踏み込むまでの間 [s]。脚のバネは腰より後ろの足でしか床を蹴れないので、歩いて詰めた直後（足が体の前に揃っている）には
+/// 放てない。止まって足が構え（後ろ足が腰の後ろ）に戻るのを待つ（剣道の攻めてから打つ間）。</param>
+/// <param name="Ease">止まる所の手前で歩く指令を弱め始める残りの距離 [m]（残り ÷ これを指令の大きさにする）。</param>
+/// <param name="Damping">止まる所へ歩くとき、距離の縮む速さを見越す時間 [s]（残り + 速さ × これ で指令を決める。体は歩く指令に遅れて付いてくるので、
+/// 残りだけで決めると行き過ぎて行ったり来たりする）。</param>
+public sealed record SwordLunge(float Reach = 0.85f, float Landing = 0.28f, float Settle = 0.3f, float Ready = 0.3f, float Ease = 0.3f, float Damping = 0.5f)
+{
+    /// <summary>形の検査をして自分を返す。</summary>
+    public SwordLunge Validated() =>
+        Reach is > 0f and <= 4f && Landing is >= 0f and <= 1f && Settle is > 0f and <= 3f && Ready is >= 0f and <= 2f && Ease is > 0f and <= 2f && Damping is >= 0f and <= 2f
+            ? this
+            : throw new ArgumentOutOfRangeException(nameof(Reach), "踏み込みの値が範囲の外です。");
+}
+
+/// <summary>
 /// 両手で剣を握って戦うボット。技は動きの区間（<see cref="MotionTechnique"/>）で、構え（コンストラクタに渡すフレーム）から出す:
 /// <list type="bullet">
 /// <item>構えのまま、遠間（いちばん遠い技の間合いの少し外、<see cref="StandOff"/>）で相手と向き合う。</item>
@@ -249,8 +275,39 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 
-    /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。</summary>
+    /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。踏み込み（<see cref="Lunge"/>）があれば、休む間は間合いの際（<see cref="Edge"/>）で待つ。</summary>
     public float StandOff { get; }
+
+    /// <summary>始めに休む時間 [s]（技を出し終えた後と同じく、休む間の距離で構えて待ってから狙い始める。ドリル用。既定 0）。</summary>
+    public float StartRest
+    {
+        init => _restUntil = value;
+    }
+
+    /// <summary>間合いの際からの踏み込み（<see cref="SwordLunge"/>）。null なら歩いて技の間合いへ詰める（今まで）。</summary>
+    public SwordLunge? Lunge
+    {
+        get => _lunge;
+        init => _lunge = value?.Validated();
+    }
+
+    private readonly SwordLunge? _lunge;
+
+    /// <summary>
+    /// 間合いの際の読み [m]: 自分の剣先・握りが胸から相手の向きへ出た長さと、相手の剣先・握り・拳がその胸からこちらへ出た長さの和
+    /// （<see cref="SwordLunge.Settle"/> で慣らした値。剣先どうしが触れる胸と胸の距離）。まだ読んでいなければ 0。
+    /// </summary>
+    public float Edge { get; private set; }
+
+    /// <summary>技を出したときに放った脚のバネの割合（踏み込まなければ 0。<see cref="Used"/> と同じ順）。</summary>
+    public List<float> UsedLunge { get; } = [];
+
+    private float _seenBlade;
+    private float _movedAt;
+    private float _distanceRate;
+    private float _lungeFrom;
+    private float _lungeUntil;
+    private float _lungeShare;
 
     /// <summary>技を出し終えてから次を狙うまでの間 [s]。</summary>
     public float Rest { get; }
@@ -316,6 +373,18 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>今出している技（出していなければ null）。</summary>
     public MotionTechnique? Current => _current;
 
+    /// <summary>直近の技の時計の進む割合（<see cref="Pacing"/>。調べ物用）。</summary>
+    public float Gate => _gate;
+
+    /// <summary>直近の握りの目標からのずれ [腕の長さ] と、剣の向きのずれ [rad]（<see cref="Pacing"/> の時計を遅らせる量。調べ物用）。</summary>
+    public float GateGrip { get; private set; }
+
+    /// <inheritdoc cref="GateGrip"/>
+    public float GateAngle { get; private set; }
+
+    /// <summary>出している技の型の進み（0 = 始め、1 = 終わり。技を出していなければ 0）。体が付いてこない間は時計が遅れる（<see cref="Pacing"/>）。</summary>
+    public float TechniqueProgress => _current is { } c && c.Motion.Duration > 0f ? ((Pacing is null ? (_time - _start) * _rate : _phase) / c.Motion.Duration) : 0f;
+
     /// <summary>今守っているか（受けている・外している）。</summary>
     public bool Defending => _time < _defendUntil;
 
@@ -369,7 +438,7 @@ public sealed class SwordsmanBot : IFighterControl
         : _techniques.Where(t => Weights.GetValueOrDefault(t.Name, 1f) > 0f).ToList() is { Count: > 0 } positive ? positive : _techniques;
 
     /// <summary>
-    /// 技を決めて歩いて詰める（計画）の候補にする技の間合いの下限 [m]（<see cref="MotionTechnique.Range"/>）。
+    /// 技を決めて歩いて詰める（計画）の候補にする技の間合いの下限 [m]（型の形の間合い <see cref="MotionTechnique.KindRange"/>）。
     /// これより間合いが短い技（柄頭打ち・前蹴り・押し斬りなど、剣の間合いの内側の技）は、自分から近づいて出す技にはならず、
     /// 相手がすでに近い（今の距離が計画の候補でいちばん短い技の間合いより短い）とき、または相手が詰めてきて迎え撃つときだけ、
     /// 全部の技の中から今の距離に間合いが合う技として選ばれる。0 なら全部が計画の候補（今までの選び方）。
@@ -381,7 +450,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>計画の候補: <see cref="Pool"/> のうち間合いが <see cref="PlanMinReach"/> 以上の技（内側の技が <see cref="Pool"/> に無ければ <see cref="Pool"/> そのもの）。</summary>
     private IReadOnlyList<MotionTechnique> PlanPool => _planPool ??= PlanMinReach <= 0f
         ? Pool
-        : Pool.Where(t => t.Range >= PlanMinReach).ToList() is { Count: > 0 } far && far.Count < Pool.Count ? far : Pool;
+        : Pool.Where(t => t.KindRange >= PlanMinReach).ToList() is { Count: > 0 } far && far.Count < Pool.Count ? far : Pool;
 
     /// <summary>テスト用: 相手が距離 <paramref name="distance"/> [m] にいるときに決める計画の技（<see cref="ChoosePlan"/> と同じ）。</summary>
     internal MotionTechnique PlanAt(float distance)
@@ -542,7 +611,9 @@ public sealed class SwordsmanBot : IFighterControl
         var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach;
         var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
         var angle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
-        return pacing.Gate(Vector3.Distance(grip, target.Right), angle);
+        GateGrip = Vector3.Distance(grip, target.Right);
+        GateAngle = angle;
+        return pacing.Gate(GateGrip, angle);
     }
 
     /// <summary>
@@ -653,6 +724,12 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>今、技の間合いへ詰めているか（打ちに出た）。</summary>
     public bool Attacking => _attacking;
 
+    /// <summary>今、相手より遠くまで届くので、相手の遠間に立って自分の間合いを保っているか（<see cref="Outreaches"/>）。</summary>
+    public bool Holding { get; private set; }
+
+    /// <summary>今、技の型を出しているか（打ち始めてから型の終わりまで）。</summary>
+    public bool Striking => _current is not null;
+
     /// <summary>
     /// 相手の武器（無ければ拳）がこちらの胸に届く、胸と胸の距離の読み [m]: 武器の握りから先までの長さ + 腕の長さの 1.15 倍（肩の回り込み）
     /// + 踏み込み（<see cref="HitAndAway.Lunge"/>）。体の形は同じ人形なので、腕の長さは自分のもので読む。
@@ -664,7 +741,121 @@ public sealed class SwordsmanBot : IFighterControl
         return weapon + (sense.ArmReach * (WeaponDefense.ShoulderReach + lunge));
     }
 
-    public FighterCommand Read(in FighterSense sense, float dt)
+    /// <summary>今の間合いの際（自分と相手の出ている長さの和）を読み、<see cref="Edge"/> を慣らす。</summary>
+    private void ReadEdge(in FighterSense sense, Vector3 face, float dt)
+    {
+        if (_lunge is not { } lunge)
+        {
+            return;
+        }
+
+        var weapon = sense.SelfWeapon;
+        var mine = weapon.Held ? Out(sense.Self.Origin, face, weapon.Grip, weapon.Grip + (weapon.Blade * weapon.Reach)) : 0f;
+
+        var theirs = Out(sense.OpponentChest, -face, sense.OpponentLeft.Position, sense.OpponentRight.Position);
+        if (sense.OpponentBlade is { Present: true } blade)
+        {
+            // 見えている「切っ先」は速く動いている端なので、構えでは柄頭（握りのすぐ後ろ）と入れ替わることがある。握りから見た端までの長さの
+            // いちばん長かったもの（振ったときに見た剣の長さ）を覚え、今の端がその半分より近ければ柄頭と読んで、剣先は握りから逆の向きへその長さの所に読む。
+            var along = blade.Tip - blade.Hilt;
+            var length = along.Length();
+            _seenBlade = MathF.Max(_seenBlade, length);
+            if (length > 1e-4f)
+            {
+                var tip = blade.Hilt + (along / length * (length >= 0.5f * _seenBlade ? _seenBlade : -_seenBlade));
+                theirs = MathF.Max(theirs, Out(sense.OpponentChest, -face, blade.Hilt, tip));
+            }
+        }
+
+        var now = mine + theirs;
+        Edge = Edge <= 0f ? now : Edge + ((now - Edge) * MathF.Min(1f, dt / lunge.Settle));
+    }
+
+    /// <summary>点 <paramref name="a"/>・<paramref name="b"/> の、<paramref name="from"/> から <paramref name="toward"/> の向きへ水平に出た長さの大きい方。</summary>
+    private static float Out(Vector3 from, Vector3 toward, Vector3 a, Vector3 b)
+    {
+        var flat = new Vector3(toward.X, 0f, toward.Z);
+        return MathF.Max(Vector3.Dot(a - from, flat), Vector3.Dot(b - from, flat));
+    }
+
+    /// <summary>
+    /// 距離 <paramref name="want"/> へ歩く指令（± 5.6 cm の内は止まる）。踏み込むなら、残りが <see cref="SwordLunge.Ease"/> より短くなったら歩く指令を
+    /// 残りに比例して弱める（全速で歩いて行き過ぎ、行ったり来たりして止まれないと、足が構えに戻らず踏み込めない）。止まる幅の外にいた最後の時刻を覚える。
+    /// </summary>
+    private Vector3 Approach(float distance, float want, Vector3 face)
+    {
+        var off = distance - want;
+        if (_lunge is { } lunge)
+        {
+            // 距離の変わる速さ（相手の動きも入る。間合いは相対の量なので）を見越して、行き過ぎる前に弱める（PD）。
+            var ahead = off + (lunge.Damping * _distanceRate);
+            if (MathF.Abs(off) <= 0.05634f && MathF.Abs(_distanceRate) * lunge.Damping <= 0.05634f)
+            {
+                return Vector3.Zero;
+            }
+
+            _movedAt = _time;
+            return face * Math.Clamp(ahead / lunge.Ease, -1f, 1f);
+        }
+
+        if (MathF.Abs(off) <= 0.05634f)
+        {
+            return Vector3.Zero;
+        }
+
+        _movedAt = _time;
+        return face * MathF.Sign(off);
+    }
+
+    /// <summary>踏み込みで技の間合いへ届く距離か（技の間合いとの差が窓の外で、踏み込みの見積もり + 窓の内）。届くなら放つ割合。</summary>
+    private float? LungeShare(MotionTechnique plan, float distance)
+    {
+        if (_lunge is not { } lunge || _armReach <= 0f || plan.Motion.Kick is not null)
+        {
+            return null;
+        }
+
+        var gap = distance - RangeOf(plan);
+        var reach = lunge.Reach * _armReach;
+        return gap > MotionTechnique.Window && gap <= reach + MotionTechnique.Window && _time - _movedAt >= lunge.Ready ? MathF.Min(1f, gap / reach) : null;
+    }
+
+    /// <summary>
+    /// 技を踏み込みながら出す: 型は今始め、脚のバネは型の最初の打ちが <see cref="SwordLunge.Landing"/> 後に来る時刻に放つ
+    /// （最初の打ちが Landing より早い型は今すぐ放つ）。
+    /// </summary>
+    private FighterCommand LungeStrike(MotionTechnique technique, float share, in FighterSense sense, Vector3 face, float distance)
+    {
+        var first = technique.Motion.Strikes is { Count: > 0 } strikes ? strikes[0] / _rate : 0f;
+        var command = Strike(technique, sense, face, distance);
+        _lungeShare = share;
+        _lungeFrom = _time + MathF.Max(0f, first - _lunge!.Landing);
+        // 最初の打ちが放ってから Landing 後（前足の着地の頃）に来るよう、その時刻から最初の打ちまで放つ指令を出す（蹴る足は足の運びが持ち上げない: FootworkInput.Thrust）。
+        // 体はバネを割合 × 時定数で放ち、脚の線が立って渡せない分は残るので、打ちまで出し続けると割合によらずほぼ放ちきる: 割合は放つ速さで、量ではない
+        // （LungePulseSeconds だけにすると、構えの足の向きで放ったバネが 0.67〜0.89 に減り、袈裟が 0.26 m 届かなかった。docs/plans/SWORD_LUNGE_PLAN.md §6）。
+        _lungeUntil = _time + MathF.Max(first, TechniqueExecution.LungePulseSeconds);
+        UsedLunge[^1] = share;
+        return Lunging(command, face);
+    }
+
+    /// <summary>踏み込みの間（<see cref="LungeStrike"/> が決めた時刻）だけ、脚のバネを相手の向きへ放つ指令を足す。</summary>
+    private FighterCommand Lunging(FighterCommand command, Vector3 face) =>
+        _time >= _lungeUntil ? command
+        : _time >= _lungeFrom ? command with { Step = face * _lungeShare, MoveWorld = Vector3.Zero }
+        : command with { MoveWorld = Vector3.Zero };
+
+    /// <summary>構えの足の置き方（教科書の <see cref="WeaponStyle.Feet"/>）。null なら体の調整の構え。どの指令にも同じ値を載せる。</summary>
+    public FootStance? Feet
+    {
+        get => _feet;
+        init => _feet = value?.Validated();
+    }
+
+    private readonly FootStance? _feet;
+
+    public FighterCommand Read(in FighterSense sense, float dt) => ReadCore(sense, dt) with { Stance = _feet };
+
+    private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
         _time += dt;
         _armReach = sense.ArmReach;
@@ -672,9 +863,11 @@ public sealed class SwordsmanBot : IFighterControl
         var toOpponent = sense.OpponentChest - sense.Self.Origin;
         toOpponent.Y = 0f;
         var distance = toOpponent.Length();
+        _distanceRate = _distance < float.MaxValue && dt > 0f ? (distance - _distance) / dt : 0f;
         _distance = distance;
         _guardNow = Stance is { } stance ? stance.Apply(_guard, stance.Weight(distance), _spacing) : _guard;
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
+        ReadEdge(sense, face, dt);
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists);
         WatchOpponent(sense, distance);
         _openTarget = AutoAim ? OpenTarget(sense) : null;
@@ -696,7 +889,7 @@ public sealed class SwordsmanBot : IFighterControl
             return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }
 
-        if (_current is { } running && Overran(running, distance))
+        if (_current is { } running && (Overran(running, distance) || InsideTheirReach(running, sense, distance)))
         {
             // 相手が近すぎて、次の打ちが物打ちで届かない: 技を捨てる。振り終えた技と同じ所（休み・下がり → 守り → 間合いの取り方 → 次の技）を通り、
             // 休みの間でも相手が近ければ（下の pressed）今の距離に合う技を選び直す。
@@ -736,7 +929,7 @@ public sealed class SwordsmanBot : IFighterControl
                 var body = MotionImitation.WithKick(MotionImitation.ToCommand(Clear(technique.Motion.Sample(MathF.Min(t, technique.Motion.Duration))), sense, face, _rate, _walkSpeed, _maxTwist, step), technique.Motion, t, sense);
                 if (_cut.TryRead(sense, body, dt, out var cut))
                 {
-                    return cut;
+                    return Lunging(cut, face);
                 }
 
                 // 振り抜いて構えへ戻った（か、握りが変わって計画が切れた）: 型の残りは振らずに技を終える。
@@ -748,7 +941,7 @@ public sealed class SwordsmanBot : IFighterControl
             {
                 var frame = technique.Motion.Sample(t);
                 _gate = technique.Motion.Kick is null ? GateOf(sense, frame) : 1f;
-                return Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense));
+                return Lunging(Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense)), face);
             }
 
             EndTechnique(technique);
@@ -799,9 +992,13 @@ public sealed class SwordsmanBot : IFighterControl
             _retreating = false;
         }
 
-        if ((_hitAndAway ?? (_retreating ? CloseRecovery : null)) is { } h)
+        var outreach = _hitAndAway is null && Outreaches(sense);
+        Holding = outreach;
+        if ((_hitAndAway ?? (outreach ? HoldingRead : _retreating ? CloseRecovery : null)) is { } h)
         {
-            return HitAndAwayStep(sense, h, distance, face);
+            // 間合いの取り合いの型を持たない剣士も、自分の届く距離が相手の遠間（相手の届く距離 + 余裕）より遠ければ、その遠間に立って
+            // 自分の間合いから打つ（遠い技だけで。相手が詰めてきても近間の技で迎えず下がる）。
+            return HitAndAwayStep(sense, h, distance, face, outreach ? PlanPool : Pool, outreach);
         }
 
         var resting = _time < _restUntil;
@@ -820,11 +1017,18 @@ public sealed class SwordsmanBot : IFighterControl
             {
                 return Strike(fits.Contains(_plan) ? _plan : PickFrom(fits), sense, face, distance);
             }
+
+            if (!pressed && LungeShare(_plan, distance) is { } share)
+            {
+                return LungeStrike(_plan, share, sense, face, distance);
+            }
         }
 
-        var want = resting ? StandOff - _lost : RangeOf(_plan!);
-        var move = distance > want + 0.05634f ? face : distance < want - 0.05634f ? -face : Vector3.Zero;
-        return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, move);
+        // 休む間は遠間（踏み込むなら間合いの際）、狙う間は技の間合い（踏み込むなら、踏み込みで届く所）まで歩く。
+        var want = _lunge is { } lunge && !Exact
+            ? resting ? Edge - _lost : MathF.Min(Edge, RangeOf(_plan!) + (lunge.Reach * _armReach))
+            : resting ? StandOff - _lost : RangeOf(_plan!);
+        return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, Approach(distance, want, face));
     }
 
     /// <summary>
@@ -835,9 +1039,11 @@ public sealed class SwordsmanBot : IFighterControl
     {
         _current = null;
         _plan = null;
+        _lungeUntil = 0f;
         _restUntil = _time + Rest;
         _attacking = false;
-        _retreating = _hitAndAway is not null || technique.Motion.Kick is not null;
+        // 打って離れる剣士・自分の間合いを保つ剣士（相手より遠くまで届く）・蹴った後は、打ち終えたら遠間へ下がる。
+        _retreating = _hitAndAway is not null || Holding || technique.Motion.Kick is not null;
         _retreatStart = _time;
     }
 
@@ -860,6 +1066,36 @@ public sealed class SwordsmanBot : IFighterControl
 
         return _currentOffset + (next * _armReach) - distance > overrun;
     }
+
+    /// <summary>
+    /// 自分の間合いを保つ剣士（<see cref="Outreaches"/>、歩ごとに同じ比べを読み直す）の続きの打ち（技の最初の打ちを終えた後、まだ打ちが残る）が、
+    /// 相手の遠間（<see cref="HoldTheirs"/>）の内から出るか。出るなら、その打ちを出さずに技を終え、遠間へ下がる歩へ戻る（連続技の途中でも、
+    /// 届く距離の短い相手の届く所に留まって打ち続けない）。刃の通り道で振っている間・蹴り・最初の打ちの前（遠間から踏み込んで出す打ち）は見ない。
+    /// </summary>
+    private bool InsideTheirReach(MotionTechnique technique, in FighterSense sense, float distance)
+    {
+        if (_hitAndAway is not null || _currentCurve is not { } curve || _cutState == CutState.Running || technique.Motion.Kick is not null || curve.Strikes.Count == 0)
+        {
+            return false;
+        }
+
+        var time = Pacing is null ? (_time - _start) * _rate : _phase;
+        if (time < curve.Strikes[0].Time || curve.Next(time) is null || !Outreaches(sense))
+        {
+            return false;
+        }
+
+        if (distance >= HoldTheirs)
+        {
+            return false;
+        }
+
+        HoldBreaks++;
+        return true;
+    }
+
+    /// <summary>自分の間合いを保つ剣士が、相手の遠間の内で続きの打ちを捨てた回数（<see cref="InsideTheirReach"/>）。</summary>
+    public int HoldBreaks { get; private set; }
 
     /// <summary>返しの打ちの間、受けで開いた体のバネの戻りを刀の手へ移す（<see cref="SwordDefense.CounterSpring"/>）。返しでなければそのまま。</summary>
     private FighterCommand Sprung(FighterCommand command) =>
@@ -894,6 +1130,8 @@ public sealed class SwordsmanBot : IFighterControl
         Used.Add(technique.Name);
         UsedAt.Add(distance);
         UsedRange.Add(range);
+        UsedLunge.Add(0f);
+        _lungeUntil = 0f;
         _cut.Cancel();
         _cutState = BladeCut is not null && technique.Motion.Kick is null ? CutState.Waiting : CutState.Off;
         return Sprung(MotionImitation.ToCommand(Clear(technique.Motion.Frames[0]), sense, face, _rate, _walkSpeed, _maxTwist));
@@ -939,8 +1177,21 @@ public sealed class SwordsmanBot : IFighterControl
     /// </summary>
     public float SeenReach { get; private set; }
 
+    private bool _opponentHeld;
+
+    /// <summary>守りの外し方に数える相手の遠間 [m]（自分の方が遠くまで届く間だけ <see cref="HoldTheirs"/>、ほかは 0）。</summary>
+    private float _keepAway;
+
     private void SeeReach(in FighterSense sense)
     {
+        // 相手が武器を手放した（落とした・捨てた・腕ごと失った）ら、その武器で見て覚えた届く距離は忘れる（拳の届きを見直す）。
+        if (_opponentHeld && !sense.OpponentBlade.Present)
+        {
+            SeenReach = 0f;
+            _seenBlade = 0f;
+        }
+
+        _opponentHeld = sense.OpponentBlade.Present;
         var toMe = sense.Self.Origin - sense.OpponentChest;
         toMe.Y = 0f;
         // 立っている相手の振りだけを覚える（倒れる時・武器を落とす時の暴れた動きで遠間を広げない）。
@@ -959,17 +1210,52 @@ public sealed class SwordsmanBot : IFighterControl
         }
     }
 
+    /// <summary>
+    /// 自分の届く距離 [m]: 計画の技（遠い技）のいちばん遠い間合い + 踏み込みが胸を運ぶ距離（<see cref="SwordLunge.Reach"/>。踏み込まなければ 0）。
+    /// 折れて短くなった武器は <see cref="RangeOf"/> が失った長さだけ縮める。
+    /// </summary>
+    private float MyReach => PlanPool.Max(RangeOf) + (_lunge is { } lunge && !Exact ? lunge.Reach * _armReach : 0f);
+
+    /// <summary>
+    /// 自分の届く距離が、相手の遠間（<see cref="HoldTheirs"/>）より遠いか。武器の種類・素手かで分けず、相手の届く距離（武器の長さ、無ければ拳の届き）と
+    /// 自分の届く距離の差だけで決める。剣どうしで届く距離が同じくらいなら false で、今までの立ち合い。
+    /// </summary>
+    private bool Outreaches(in FighterSense sense)
+    {
+        var h = HoldingRead;
+        HoldMine = _armReach > 0f ? MyReach : 0f;
+        // 相手の遠間 = 相手の体と武器から読む届く距離（踏み込みを含む）+ 余裕。見て覚えた距離（SeenReach）は使わない: 飛んだ腕の拳・手放した武器の振りが
+        // 残り、届かない相手を遠く見る。相手の武器の長さは、握っている間に見たいちばん長い長さ _seenBlade も見る（構えでは見えている先が柄頭と
+        // 入れ替わって短く見え、剣どうしで保つ・保たないが歩ごとに入れ替わっていた）。
+        var weapon = sense.OpponentBlade.Present ? MathF.Max(_seenBlade, Vector3.Distance(sense.OpponentBlade.Hilt, sense.OpponentBlade.Tip)) : 0f;
+        HoldTheirs = weapon + (sense.ArmReach * (WeaponDefense.ShoulderReach + h.Lunge)) + h.Margin;
+        return _armReach > 0f && HoldMine > HoldTheirs;
+    }
+
+    /// <summary>直近の <see cref="Outreaches"/> の比べ: 自分の届く距離 [m] と、相手の遠間 [m]（調べ物用）。</summary>
+    public float HoldMine { get; private set; }
+
+    public float HoldTheirs { get; private set; }
+
+    /// <summary>
+    /// 自分の間合いを保つときの読み: 下がる・待つ・余裕は <see cref="CloseRecovery"/> のまま、相手の踏み込みの見積もりは自分の踏み込み（<see cref="SwordLunge.Reach"/>）と同じ
+    /// （同じ人形の体。自分の届く距離 <see cref="MyReach"/> と同じ踏み込みで比べる。踏み込まない剣士は <see cref="HitAndAway.Lunge"/> の既定）。
+    /// </summary>
+    private HitAndAway HoldingRead => _lunge is { } lunge && !Exact ? CloseRecovery with { Lunge = lunge.Reach } : CloseRecovery;
+
     /// <summary>遠間（打たれない距離）[m]: 相手の届く距離の読みと、見て覚えた距離（<see cref="SeenReach"/> + 踏み込み）の大きい方 + 余裕。</summary>
     private float SafeDistance(in FighterSense sense, HitAndAway h) =>
         MathF.Max(OpponentReach(sense, h.Lunge), SeenReach + (h.Lunge * sense.ArmReach)) + h.Margin;
 
     /// <summary>
     /// 打って離れる 1 歩（<see cref="HitAndAway"/>）: 遠間で待つ → 隙・待ちきれない・出端で打ちに出る → 技の間合いで打つ → 遠間へ下がる。
+    /// 自分の間合いを保つとき（<c>hold</c>、<see cref="Outreaches"/>）は、技を <c>pool</c>（遠い技）から選び、出端は相手の届く距離（遠間 − 余裕）の外にいる間だけ打つ
+    /// （内へ入られたら打たずに下がる）。
     /// </summary>
-    private FighterCommand HitAndAwayStep(in FighterSense sense, HitAndAway h, float distance, Vector3 face)
+    private FighterCommand HitAndAwayStep(in FighterSense sense, HitAndAway h, float distance, Vector3 face, IReadOnlyList<MotionTechnique> pool, bool hold = false)
     {
         var reach = sense.ArmReach;
-        var safe = SafeDistance(sense, h);
+        var safe = hold ? HoldTheirs : SafeDistance(sense, h);
         // 遠間まで下がれたら待つ。追われて下がりきれないまま（ロープ際など）長く続いたら、下がるのをやめて待ち直す。
         if (_retreating && (distance >= safe - 0.05634f || _time - _retreatStart > PlanPatience))
         {
@@ -982,8 +1268,10 @@ public sealed class SwordsmanBot : IFighterControl
         {
             // 出端: 相手がこちらへ歩いて詰めてきて、今の間合いで出せる技がある（下がっている最中に追ってきた相手にも）。
             var advancing = Vector3.Dot(sense.OpponentVelocity, -face) > 0.25f * _walkSpeed;
-            var ready = Pool.Where(x => Fits(x, distance)).ToList();
-            if (h.Debana && advancing && ready.Count > 0 && !Passive)
+            // 間合いを保つ剣士は、詰めてくる相手を、相手が踏み込まずに届く距離（相手の届く距離、踏み込み 0）へ入る前に、今の間合いで出せるどの技でも迎える。
+            var ready = (hold ? Pool : pool).Where(x => Fits(x, distance)).ToList();
+            var outside = !hold || distance >= OpponentReach(sense, 0f);
+            if (h.Debana && advancing && outside && ready.Count > 0 && !Passive)
             {
                 Debanas++;
                 _attacking = true;
@@ -1013,15 +1301,22 @@ public sealed class SwordsmanBot : IFighterControl
 
         if (_attacking && _plan is { } plan)
         {
-            var fits = Pool.Where(x => Fits(x, distance)).ToList();
+            var fits = pool.Where(x => Fits(x, distance)).ToList();
             if (fits.Count > 0 && (fits.Contains(plan) || distance < RangeOf(plan) - MotionTechnique.Window))
             {
                 return Strike(fits.Contains(plan) ? plan : PickFrom(fits), sense, face, distance);
             }
 
+            if (LungeShare(plan, distance) is { } share)
+            {
+                return LungeStrike(plan, share, sense, face, distance);
+            }
+
             if (_time - _plannedAt <= PlanPatience)
             {
-                var step = distance > RangeOf(plan) + 0.05634f ? face : distance < RangeOf(plan) - 0.05634f ? -face : Vector3.Zero;
+                // 踏み込むなら、踏み込みで届く所まで歩いて止まる（そこで足が構えに戻ってから踏み込む）。
+                var target = RangeOf(plan) + (_lunge is { } lunge ? lunge.Reach * reach : 0f);
+                var step = Approach(distance, target, face);
                 return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, Footing(sense, step, face, reach));
             }
 
@@ -1047,6 +1342,7 @@ public sealed class SwordsmanBot : IFighterControl
         }
 
         var circle = _retreating ? Vector3.Zero : lateral * (h.Circle * _circleSide);
+        _movedAt = keep + circle == Vector3.Zero ? _movedAt : _time;
         return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, Footing(sense, keep + circle, face, reach));
     }
 
@@ -1102,7 +1398,10 @@ public sealed class SwordsmanBot : IFighterControl
             // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。
             var direction = threat.Velocity.LengthSquared() > 1e-10f ? Vector3.Normalize(threat.Velocity) : _threatDirection;
             var newBlow = fresh || Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach || Vector3.Dot(direction, _threatDirection) < 0.5f;
-            var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face) : (Move: Vector3.Zero, Head: Vector3.Zero);
+            // 自分の方が遠くまで届く（間合いを保つ、Outreaches）間は、相手の遠間の外へ出る向きも外し方に数える。
+            // 受けるか（Exposure）と実際の足の運びは同じ足の運びで読む（一つの現象に一つのモデル）。
+            _keepAway = _hitAndAway is null && Outreaches(sense) ? HoldTheirs : 0f;
+            var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway) : (Move: Vector3.Zero, Head: Vector3.Zero);
             if (newBlow)
             {
                 _parryThreat = threat;
@@ -1197,9 +1496,18 @@ public sealed class SwordsmanBot : IFighterControl
             }
         }
 
-        return Defending
-            ? MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade)
-            : null;
+        if (!Defending)
+        {
+            return null;
+        }
+
+        var guarded = MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
+        // 相手の遠間の内で受けながら、外し方が下がる向きなら、歩いて下がらず脚のバネを放って一気に下がる（踏み込みの逆。詰めてくる拳の相手は
+        // 歩く速さが同じで、歩いて下がるだけでは離れない）。バネが縮め直されるまでの弱さは体（足の運びと筋肉の仕事）から出る。
+        var gap = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
+        return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
+            ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = Vector3.Zero }
+            : guarded;
     }
 
     /// <summary>

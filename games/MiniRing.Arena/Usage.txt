@@ -80,6 +80,12 @@
   handlelab [--pairs] [--fist] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--style-katana] [--style-longsword] [--style-club] [--style-staff] [--style-swordshield] [--style-bat] [--title]
   handlespar [--trainee] [--opponents] [--held-out] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--start] [--best] [--out]
   maailab [--chars] [--focus id,..] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--json] [--csv] [--ranges]
+  maaiwait [--chars jin,konrad] [--bouts] [--seconds] [--seed] [--out] [--verbose 1]
+      武器の選手の待つ距離・打ち出しの距離を剣先の触れる距離と比べ、踏み込みの割合・重心の最高速・打ちの時の余りを測る（docs/plans/SWORD_LUNGE_PLAN.md）
+  closelab [--chars jin,konrad] [--bouts 4] [--seconds 60] [--seed] [--close 0.7] [--out] [--series x.tsv]
+      剣士どうしが胸の付くほど近づく理由: 胸と胸の距離の時系列・間合いの内側 / 近間の時間の割合・詰めたのはどちらのどの状態か・武器を失った理由（絵は tools/closeplot.py）
+  lungelab [--weapon Katana] [--forms flow-men,..] [--seed] [--reach 腕] [--landing s] [--out] [--video out.mp4 --slow 4]
+      1 技を、歩いて詰めて打つ・間合いの際から踏み込んで打つの 2 通りで出して比べる（打ち出しの距離・放ったバネ・最高速・打ちの余り・削れ）
   educonfirm --a <id|file> --b <id|file> --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel] [--label-a] [--label-b] [--question] [--out] [--log yes|no]
   staminalab [--variants] [--bots] [--bouts] [--seconds] [--seed] [--tv] [--out]
   learnlab [--first] [--second] [--seeds] [--seconds] [--seed] [--prior] [--scale] [--combos] [--defender] [--out]
@@ -135,6 +141,8 @@
   intentvideo [--script] [--blue] [--seed] [--seconds] [--width] [--height] [--out]
   motioncard [--scene jab|bout|sword|kick|claw|replay] [--style] [--weapon] [--form] [--kick] [--body] [--victim] [--rear] [--opponent] [--aim] [--gap] [--hand] [--red] [--blue] [--red-char] [--blue-char] [--who] [--seed] [--seconds] [--replay] [--char] [--tune textbook|trained] [--from] [--to] [--hit] [--out] [--card] [--audit-cards] [--every]   動きの 1 枚（3 面の残像と軌跡・時系列・動きの言葉。docs/plans/MOTION_TOOLS_PLAN.md） [--stage balance]（jab・bout の場面を釣り合いの舞台の床で）
   hipcompare [<ラベル>] [<出力フォルダ>] [<間合い: 腕の長さ倍 | chin>]   腰の比べ: 同じ右ストレートを強い腰・弱い腰で、横と上から撮る（胸と骨盤の向きの線つき、BASE_BODY_PLAN）
+  wristcard [--char] [--form a,b] [--tune textbook|trained] [--seed] [--victim] [--out] [--label]   刀の振りの刃先の速さを肩と胴・肘・手首の分に分け、刃と前腕の角・手首の角の時系列（docs/VOXEL_WEAPONS.md §4.1.1）
+  elbowcard [--red] [--blue] [--seeds 3,5] [--seconds 25] [--out]   名簿のキャラ同士の試合で、柄を握った肘が自然な向きから体の内・外へ回る角を毎歩測り、内へ入った時間の割合と最大（docs/VOXEL_WEAPONS.md §4.1.1）
   motionaudit （motioncard と同じ引数）   不自然な瞬間（引っかかり・滑り・関節の隙間・震え・支えの外…）の一覧と、その瞬間ごとの絵
   hitlog [--scene bout|fist|katana|replay] [--replay x.mrrep] [--red] [--blue] [--who red|blue|both] [--seed] [--seconds 20] [--from] [--to] [--kinds hits,cuts,bones,ko[,touches]] [--out]   試合の出来事の年表: 打撃・接触（切った・止まった）・骨折・倒れ・死を、速さ・エネルギー・圧力・力・削れた材質・被害者の脳しんとうの変化つきで書く（読むだけ。docs/HIT_LOG.md）
   balance [--scene stand|walk|velwalk|push|bout|replay] [--vel-dir front|back|left|right] [--vel-speed 0.25] [--vel-from 3] [--vel-seconds 3] [--replay x.mrrep] [--style] [--red] [--blue] [--who red|blue] [--seed] [--seconds] [--push 0.6] [--push-at 1.5] [--push-dir back|front|left|right] [--from] [--to] [--every 4] [--tuning HybridPunch] [--out]   釣り合いの帳簿: 重心の動きを床（足ごと）・外から足す力（出どころの名前つき）・相手に分け、要る作用点と支え・脚の関節のモーメント（docs/BALANCE_LEDGER.md。絵は tools/balancecard.py） [--stage balance]（釣り合いの舞台の床で。replay には使えない）

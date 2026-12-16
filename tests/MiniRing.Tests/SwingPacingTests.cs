@@ -24,11 +24,11 @@ public sealed class SwingPacingTests
     {
         var at = RingLayout.Boxing.Center with { Y = 2.817f };
         var chest = at + new Vector3(0f, 0f, 1.268f);
-        return new(new BodyFrame(at, 0f), Reach, chest with { Y = 3.099f }, chest, OpponentAlive: true,
+        return HeldSword.With(new(new BodyFrame(at, 0f), Reach, chest with { Y = 3.099f }, chest, OpponentAlive: true,
             OpponentLeft: new GloveSense(chest + new Vector3(0.0845f, 0.0563f, -0.2254f), Vector3.Zero),
             OpponentRight: new GloveSense(chest + new Vector3(-0.0845f, 0.0563f, -0.2254f), Vector3.Zero),
             OpponentBody: new BodySense(chest + new Vector3(0.1408f, 0.0845f, 0f), chest + new Vector3(-0.1408f, 0.0845f, 0f), chest - new Vector3(0f, 0.4225f, 0f)),
-            SelfArmed: true, SelfWeapon: weapon);
+            SelfArmed: true, SelfWeapon: weapon));
     }
 
     /// <summary>技を出し始めてから出し終えるまでの読みの回数。</summary>

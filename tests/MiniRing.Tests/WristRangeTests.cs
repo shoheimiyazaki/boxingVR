@@ -1,0 +1,81 @@
+using System.Numerics;
+using MiniRing.Bots;
+using MiniRing.Weapons;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 柄を握った手首の可動域（体の版 131、<see cref="GripHand"/>・手首の止め）: 刀を両手で握ると両方の手首に止めが付き、刃を前腕の延長へ向ける・
+/// 振り回すような指令を出しても、手首の角（背屈・橈屈・回内外）は人の可動域の中にとどまる（止めはバネなので数度の行き過ぎは許す）。
+/// </summary>
+[TestClass]
+[TestCategory("slow")]
+public sealed class WristRangeTests
+{
+    private const float Dt = 1f / 60f;
+
+    /// <summary>屈曲・偏りの止め（円錐）のバネが許す行き過ぎ [deg]。この指令で測った最大は 3°。</summary>
+    private const float SlackDegrees = 12f;
+
+    /// <summary>
+    /// 回内外の止め（ねじり）が許す行き過ぎ [deg]。添える手（左）が偏りの止めにも当たっている角（背屈 −66°・橈屈 21° など）で、両手が一本の刀で
+    /// つながった輪の力が軽い前腕のねじりに掛かり、ねじりの止めのバネ（35.75 Hz）が 24° 沈んだ（試合の型の振りでは 8° まで。DEBT「握る拳の形と向き」）。
+    /// 止めが無い前の体はねじりが ±180° 回っていた。
+    /// </summary>
+    private const float TwistSlackDegrees = 30f;
+
+    private sealed class Scripted(Func<FighterSense, FighterCommand> read) : IFighterControl
+    {
+        public FighterCommand Read(in FighterSense sense, float dt) => read(sense);
+    }
+
+    [TestMethod]
+    public void BothHandsOnTheKatana_GetWristStops_AndTheWristStaysInItsHumanRange_UnderWildBladeCommands()
+    {
+        var step = 0;
+        FighterCommand Command(FighterSense s)
+        {
+            var guard = FormSwordsman.GuardCommand(WeaponKind.Katana, s, Vector3.UnitZ, 1.007f, 0.5f);
+            if (step < 120)
+            {
+                return guard;
+            }
+
+            // 刃の向きを前腕の延長（真っすぐ前）・真下・後ろへ回し続ける: 手首だけでは届かない向きを含む。
+            var t = (step - 120) * Dt;
+            var orientation = WeaponSwing.Orientation(2.5f * MathF.Sin(1.7f * t), 1.4f * MathF.Sin(2.3f * t), 1.2f * MathF.Sin(1.1f * t));
+            return guard with { Left = guard.Left with { Orientation = orientation }, Right = guard.Right with { Orientation = orientation } };
+        }
+
+        using var game = new BoxingGame(FighterTuning.Default, seed: 1, corners: new BoxingCorners("wrist",
+            _ => new Scripted(Command), _ => new StandGuard(), CpuWeapon: WeaponKind.Katana, CpuTwoHanded: true));
+        var (extension, flexion) = HandSkeleton.Range(0);
+        var (ulnar, radial) = HandSkeleton.Range(1);
+        var twistLimit = FighterTuning.Default.ForearmPronationRadians;
+        var worst = new Vector3();
+        var gripped = 0;
+        for (; step < 600; step++)
+        {
+            game.Step(default, Dt);
+            foreach (var hand in new[] { Hand.Left, Hand.Right })
+            {
+                if (game.Cpu.WristAngles(hand) is not { } a || !game.Cpu.HasWristStops(hand))
+                {
+                    continue;
+                }
+
+                gripped++;
+                var over = new Vector3(
+                    MathF.Max(a.Dorsal - (-extension), -flexion - a.Dorsal),
+                    MathF.Max(a.Radial - radial, ulnar - a.Radial),
+                    MathF.Abs(a.Twist) - twistLimit) * (180f / MathF.PI);
+                worst = Vector3.Max(worst, over);
+            }
+        }
+
+        Assert.IsTrue(game.Cpu.HasWristStops(Hand.Right) && game.Cpu.HasWristStops(Hand.Left), "both hands on the handle carry the wrist stops");
+        Assert.IsTrue(gripped > 600, $"the hands held the handle with stops for most steps ({gripped})");
+        Assert.IsTrue(worst.X < SlackDegrees && worst.Y < SlackDegrees && worst.Z < TwistSlackDegrees,
+            $"the wrist stays within its range (worst overshoot dorsal/radial/twist = {worst.X:0.0}/{worst.Y:0.0}/{worst.Z:0.0} deg)");
+    }
+}

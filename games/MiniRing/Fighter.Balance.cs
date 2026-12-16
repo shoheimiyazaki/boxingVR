@@ -55,11 +55,11 @@ public sealed partial class Fighter
         var plannedAccel = Vector2.Zero;
         if (_glide is { } glide)
         {
-            // ステップの後の滑り（Fighter.Step.cs）: 蹴り出した勢いは自分で出した動きなので、その向きの速さは予定どおり。体を運ぶ力は StepBrakeAccel で減速させる。
+            // ステップの後の滑り（Fighter.Step.cs）: 蹴り出した勢いは自分で出した動きなので、その向きの速さは予定どおり。体を運ぶ力は、前に足が着いて受け止める間だけ StepBrakeAccel で減速させる。
             var direction = new Vector2(glide.X, glide.Z);
             var excess = MathF.Max(0f, Vector2.Dot(new Vector2(velocity.X, velocity.Z) - planned, direction));
             planned += direction * excess;
-            plannedAccel = excess > 0f ? -direction * _tuning.Footwork.StepBrakeAccel : Vector2.Zero;
+            plannedAccel = excess > 0f && GlideCatchAccel is { } catchAccel ? -direction * catchAccel : Vector2.Zero; // 止めるのは前に着いた足が受け止める間だけ（GlideBrake と同じ）
         }
 
         var accel = Vector2.Zero;

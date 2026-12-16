@@ -38,9 +38,9 @@ public sealed class WeaponHand
     /// 握り手に台帳 <paramref name="ledger"/>（傷のまま）の手を、姿勢 <paramref name="pose"/> で、握る物 <paramref name="held"/> を避けて置き、
     /// 格子の中心を武器のローカルの <paramref name="gridCenterLocal"/> へ動かす。剛体の質量と当たりの箱は手の分だけ増える。
     /// </summary>
-    internal void Fill(BareHandState ledger, HandPose pose, Func<Vector3, bool> held, Vector3 gridCenterLocal)
+    internal void Fill(BareHandState ledger, HandPose pose, Func<Vector3, bool> held, Vector3 gridCenterLocal, Func<Vector3, Vector3>? placement = null)
     {
-        State = ledger.Placed(pose, out var grid, held);
+        State = ledger.Placed(pose, out var grid, held, placement);
         Body.ReplaceGrid(grid);
         Volume = VoxelVolume.For(grid);
         Occupied = true;

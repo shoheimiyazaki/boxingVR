@@ -299,6 +299,7 @@ public sealed class ArchitectureRulesTests
         "games/MiniRing/Fighter.cs", // SeenBuild: 感覚へ渡す体格から状態を消す
         "games/MiniRing/Voxels/BodyMassTable.cs", // 質量の表の鍵の体（状態の密度を数える）
         "games/MiniRing.Arena/BoutStat.cs", // 調べもの（--redconditions: 試合の前に赤の体を作る）
+        "games/MiniRing.Studio/StudioGame.cs", // プレビューの世界を作る前に体質を重ねる。既存の試合中の体は変更しない
     ];
 
     [TestMethod]

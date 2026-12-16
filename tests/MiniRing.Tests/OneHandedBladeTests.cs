@@ -69,4 +69,34 @@ public sealed class OneHandedBladeTests
         Assert.AreEqual(two, game.Cpu.Wields(BoxingGame.SupportHand), "the other hand holds the sword only when it is two-handed");
         Assert.IsGreaterThan(0, attacks, "the one-handed bot swings at the standing opponent");
     }
+
+    /// <summary>
+    /// 教科書の型の間合いの差分（Forms.Reach）は両手の握りで測った値なので、片手の剣士の技の間合いは型の形の間合いのまま（docs/DEBT.md「刀の技の間合いの表の差分」）。
+    /// 両手の剣士には差分が届いている（同じビルドの中の比較）。
+    /// </summary>
+    [TestMethod]
+    public void OneHandedKatana_DoesNotTakeTheTwoHandedRangeShift()
+    {
+        var style = WeaponCatalog.Textbook(WeaponKind.Katana);
+        Assert.IsTrue(style.Forms?.Values.Any(f => f.Reach != 0f), "the katana textbook shifts some ranges");
+        foreach (var oneHanded in new[] { true, false })
+        {
+            var bot = (SwordsmanBot)FormSwordsman.Bot(WeaponKind.Katana, 1, 0.58f, FighterTuning.Default, style, oneHanded: oneHanded).Armed;
+            var shifted = 0;
+            foreach (var distance in new[] { 0.9f, 1.2f, 1.6f, 2.4f })
+            {
+                var plan = bot.PlanAt(distance);
+                shifted += plan.Range != plan.KindRange ? 1 : 0;
+                if (oneHanded)
+                {
+                    Assert.AreEqual(plan.KindRange, plan.Range, 1e-6f, $"one-handed {plan.Name} keeps the form range");
+                }
+            }
+
+            if (!oneHanded)
+            {
+                Assert.IsGreaterThan(0, shifted, "two-handed plans use the shifted ranges");
+            }
+        }
+    }
 }

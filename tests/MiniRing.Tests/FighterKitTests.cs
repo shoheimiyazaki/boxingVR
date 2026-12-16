@@ -157,6 +157,17 @@ public sealed class FighterKitTests
     }
 
     [TestMethod]
+    public void Check_InvalidMovesReportsMovesFailure()
+    {
+        Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-move", "--from", "akira").Code);
+        var directory = Path.Combine(_root, "kit-move", "moves");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "bad.move.json"), "{}");
+        var (code, json) = Run("check", "kit-move", "--quick");
+        Assert.AreEqual(ExitCodes.CheckFailed, code);
+        Assert.IsTrue(json["result"]!["steps"]!.AsArray().Any(s => (string?)s!["name"] == "moves" && (string?)s["status"] == "fail"), json.ToJsonString());
+    }
+    [TestMethod]
     public void PackImport_RoundTrip_KeepsHash_AndZipIsDeterministic()
     {
         Assert.AreEqual(ExitCodes.Ok, Run("new", "kit-share", "--from", "akira").Code);

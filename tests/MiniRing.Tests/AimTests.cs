@@ -23,11 +23,11 @@ public sealed class AimTests
     {
         var at = RingLayout.Boxing.Center with { Y = 2.817f };
         var chest = at + new Vector3(0f, 0f, distance);
-        return new(new BodyFrame(at, 0f), Reach, chest with { Y = headY }, chest, OpponentAlive: true,
+        return HeldSword.With(new(new BodyFrame(at, 0f), Reach, chest with { Y = headY }, chest, OpponentAlive: true,
             OpponentLeft: new GloveSense(leftFist ?? chest + new Vector3(0.0845f, 0.0563f, -0.2254f), Vector3.Zero),
             OpponentRight: new GloveSense(rightFist ?? chest + new Vector3(-0.0845f, 0.0563f, -0.2254f), Vector3.Zero),
             OpponentBody: new BodySense(chest + new Vector3(0.1408f, 0.0845f, 0f), chest + new Vector3(-0.1408f, 0.0845f, 0f), chest - new Vector3(0f, 0.4225f, 0f)),
-            SelfArmed: true);
+            SelfArmed: true));
     }
 
     [TestMethod]

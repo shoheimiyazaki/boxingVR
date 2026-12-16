@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using MiniRing.Characters;
 
+
 namespace MiniRing.FighterKit;
 
 /// <summary>
@@ -21,6 +22,7 @@ namespace MiniRing.FighterKit;
 /// </summary>
 internal static class CheckCommand
 {
+    internal static readonly AsyncLocal<Action<string>?> Progress = new();
     public static int Run(KitArgs args, KitReport report)
     {
         args.Allow(1, "vs", "seconds", "seed", "stand-seconds", "quick", "report");
@@ -51,6 +53,21 @@ internal static class CheckCommand
         Step(report, steps, "schema", manifestText is null ? "skip" : schemaErrors.Count == 0 ? "ok" : "fail",
             manifestText is null ? "目録の文字が無い（skip）" : $"誤り {schemaErrors.Count}", new JsonObject { ["errors"] = schemaErrors.Count });
 
+        // Validate moves independently so invalid content has its own check result.
+        var moveDirectory = manifestFile is null ? null : Path.Combine(Path.GetDirectoryName(manifestFile)!, "moves");
+        try
+        {
+            var files = moveDirectory is not null && Directory.Exists(moveDirectory)
+                ? Directory.GetFiles(moveDirectory, "*.move.json").Order(StringComparer.Ordinal).ToArray() : [];
+            FighterPackage.ValidateMoves(files.Select(file => ("moves/" + Path.GetFileName(file), File.ReadAllBytes(file))));
+            Step(report, steps, "moves", "ok", $"技 {files.Length}", new JsonObject { ["count"] = files.Length });
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            report.Error("moves", e.Message, e.Message);
+            Step(report, steps, "moves", "fail", e.Message, null);
+            return Finish(report, steps, null, args);
+        }
         // 2. 読み込み（最終の判定）
         KitFighter fighter;
         try
@@ -75,6 +92,21 @@ internal static class CheckCommand
 
         var opponent = Opponent(args.Get("vs"), c);
         report.Result["opponent"] = opponent.Id;
+
+        foreach (var kind in new[] { "drill-attack", "drill-guard" })
+        {
+            Guard(report, steps, kind, () =>
+            {
+                const float drillSeconds = 4f;
+                var data = DrillScene.Measure(c, kind, seed, drillSeconds);
+                Step(report, steps, kind, "ok", $"種 {seed}・{drillSeconds} 秒", data);
+                steps[^1]!["scene"] = new JsonObject
+                {
+                    ["type"] = kind, ["fighter"] = File.Exists(target) ? Path.GetFullPath(target) : fighter.Directory is null ? target : Path.GetFullPath(fighter.Directory),
+                    ["seed"] = seed, ["seconds"] = drillSeconds,
+                };
+            });
+        }
 
         // 3. 立つ
         Guard(report, steps, "stand", () =>
@@ -215,7 +247,7 @@ internal static class CheckCommand
         {
             run();
         }
-        catch (Exception e) when (e is not KitException)
+        catch (Exception e) when (e is not (KitException or OperationCanceledException))
         {
             report.Error(name, $"試合の中で例外: {e.GetType().Name}: {e.Message}", $"Exception during the {name} step: {e.GetType().Name}: {e.Message}");
             Step(report, steps, name, "fail", $"{e.GetType().Name}: {e.Message}", null);
@@ -231,13 +263,28 @@ internal static class CheckCommand
         }
 
         steps.Add(step);
+        Progress.Value?.Invoke($"{name}: {status}");
         report.Line($"  {status.ToUpperInvariant(),-4} {name}: {detail}");
     }
 
     private static int Finish(KitReport report, JsonArray steps, KitFighter? fighter, KitArgs args)
     {
+        // 試合由来の段は、S4 の spar と同じ条件で再現できる。
+        if (FighterPackage.IsValidId((string?)report.Result["target"] ?? "") && report.Result["bout"] is not null && report.Result["opponent"] is { } opponent && args.Float("seconds", args.Has("quick") ? 4f : 8f, 1f, 600f) <= 300f)
+        {
+            foreach (var step in steps.OfType<JsonObject>().Where(s => (string?)s["name"] is "bout" or "techniques" or "self-weapon" or "determinism"))
+            {
+                step["scene"] = new JsonObject
+                {
+                    ["type"] = "spar", ["red"] = (string?)report.Result["target"], ["blue"] = (string?)opponent,
+                    ["seed"] = args.Int("seed", 1), ["seconds"] = args.Float("seconds", args.Has("quick") ? 4f : 8f, 1f, 600f),
+                };
+            }
+        }
+
         var failed = steps.Any(s => (string?)s!["status"] == "fail") || report.ErrorCount > 0;
         report.Result["passed"] = !failed;
+        McpExecution.Check();
         var folder = args.Get("report") is { } explicitFolder ? Path.GetFullPath(explicitFolder)
             : fighter is { Source: "user", Directory: { } dir } ? Path.Combine(dir, FighterPackage.CardFolder)
             : null;

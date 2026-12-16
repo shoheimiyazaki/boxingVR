@@ -26,13 +26,16 @@ public sealed class VrWeaponHandlingTests
         Console.WriteLine($"now: hold {now.HoldError:0.0} deg, tip jitter {now.TipJitter * 1000f:0.0} mm, settle {now.Settle:0.00} s; old: hold {old.HoldError:0.0} deg, jitter {old.TipJitter * 1000f:0.0} mm");
         Assert.IsTrue(now.HoldError < 6f, $"片手の刀が狙いから {now.HoldError:0.0}° 垂れる");
         Assert.IsTrue(now.HoldError < old.HoldError * 0.5f, "前の手首より狙いに近い");
-        Assert.IsTrue(now.Settle < 0.6f, $"向きを 40° 変えて 5° 以内に入るまで {now.Settle:0.00} s");
+        // 2026-12-16（体の版 133）: 柄が掌を 35° 斜めに渡る握りでは 0.70 s（15° では 0.6 未満）。刃と前腕の角が狭まれる分、同じ 40° を手首より肘の向き
+        //（GripSwivel、前の歩への粘り）で運ぶので遅れる。前の手首（2 秒で入らない）よりずっと早いまま。上限を 0.75 s に（DEBT「握る拳の形と向き」）。
+        Assert.IsTrue(now.Settle < 0.75f, $"向きを 40° 変えて 5° 以内に入るまで {now.Settle:0.00} s");
         Assert.IsTrue(float.IsNaN(old.Settle) || old.Settle > now.Settle, "前の手首より早く狙いに入る（前は 2 秒たっても 5° 以内に入らなかった）");
         // 2026-11-25（PhysicsVersion 100）: 握る拳（素手と同じ手の組織、0.36 kg）が刀に乗り、手首が回す慣性が増えて振れ戻りが 8.5° → 10.8° になった
         //（拳の質量を 0 にすると 8.5°）。手首の筋肉は前の刀だけの重さで決めた値のまま。上限は 12°（狙いの保ち・落ち着くまでの時間は前と同じ）。
         // 2026-11-25（PhysicsVersion 105）: 刀を実物の重さ（0.61 → 1.08 kg、握りのまわりの慣性 0.0608 → 0.0910 kg·m²）にすると、手首のサーボだけでは振れ戻りが
         // 慣性に比例して 16.7° に増えた。切っ先を目標へ合わせる手首の力（Fighter.DriveBladeTip: 切っ先のワールドの速さで減衰）を入れて 4.8°・垂れ 1.2° になった。上限は前のまま。
-        Assert.IsTrue(now.Overshoot < 12f, $"狙いに入った後に {now.Overshoot:0.0}° まで振れ戻る（ビヨンビヨン）");
+        // 2026-12-16（体の版 133）: 柄が掌を 35° 斜めに渡る握りで 13.2°（15° では 12 未満）。肘の向きで運ぶ分の遅れ（上の落ち着くまでの時間と同じ）。上限を 14° に（DEBT「握る拳の形と向き」）。
+        Assert.IsTrue(now.Overshoot < 14f, $"狙いに入った後に {now.Overshoot:0.0}° まで振れ戻る（ビヨンビヨン）");
     }
 
     [TestMethod]
@@ -152,7 +155,8 @@ public sealed class VrWeaponHandlingTests
             jumps.Add(Vector3.Distance(World(top), before));
         }
 
-        var fistToPommelGrip = Vector3.Distance(game.Player.GloveCenter(Hand.Right), World(bottom));
+        // 拳の点は手首の点: 柄を上から握る手では握る所から峰の側へ GripHand.WristFromHandle ずれる（体の版 131）。
+        var fistToPommelGrip = Vector3.Distance(game.Player.GloveCenter(Hand.Right), World(bottom + GripHand.WristFromHandle(Hand.Right, Weapon.HandleObliqueOf(WeaponKind.Katana))));
         Console.WriteLine($"after the grasp: max guard step {jumps.Max() * 1000f:0.0} mm per 1/240 s, fist to the pommel-end grip {fistToPommelGrip * 100f:0.0} cm (grips {Vector3.Distance(top, bottom) * 100f:0.0} cm apart)");
         Assert.IsTrue(fistToPommelGrip < 0.05f, "掴んだ所（柄の端）を握っている");
         Assert.IsTrue(jumps.Max() < 0.02f, $"掴んだ直後に鍔元が 1 歩で {jumps.Max() * 1000f:0.0} mm 跳ぶ");
