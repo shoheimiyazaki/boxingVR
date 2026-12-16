@@ -1439,7 +1439,7 @@ public sealed class SwordsmanBot : IFighterControl
                 var attempted = _block is not null;
                 if (cornered)
                 {
-                    BlockChange = attempted ? "外し切れなくなった・受けた" : null;
+                    BlockChange = attempted ? "外し切れなくなった・受けた" : BlockChange;
                 }
                 else if (!fresh)
                 {

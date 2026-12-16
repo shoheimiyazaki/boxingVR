@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 117; // 117: 刀の教科書の守りを外し切れない時だけ刃で受ける（Mode 3・Reach・BlockWhenExposed）へ（102 を 116 の上に合わせた）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 118; // 118: 受けない決め（BlockWhenExposed）を打ちの途中でも毎歩読み直し、外し切れなくなった歩で刃を出す。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
