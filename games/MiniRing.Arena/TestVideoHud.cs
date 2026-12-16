@@ -358,7 +358,8 @@ internal sealed class TestVideoHud(int width, int height)
     /// <summary>右の出来事の帯: 直近の出来事（試合の秒・誰が・何を）。新しいものほど下。</summary>
     private void Feed(List<ScreenTextDraw> text, List<UiShapeDraw> shapes, TestHudLedger ledger, float time, float top)
     {
-        var recent = ledger.Events.Where(e => e.Time <= time).TakeLast(FeedRows).ToArray();
+        var events = ledger.Events;
+        var recent = events.Skip(Math.Max(0, events.Count - FeedRows)).ToArray(); // 毎コマ全部をなめない（出来事は時刻の順に足される）
         if (recent.Length == 0)
         {
             return;

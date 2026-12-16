@@ -1179,6 +1179,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var redDealt = game.Cpu.Condition.TotalDamage;
         var blueDealt = game.Player.Condition.TotalDamage;
         var rules = game.Rules ?? new MatchRules();
+        // K.O. の後は世界ごと作り直す（選手も新しい体で TotalDamage は 0 から）: 長さを決めた動画が K.O. を越えて続いたら、取った K.O. の数で決める。
+        koWinner ??= game.PlayerWins != game.CpuWins ? Math.Sign(game.PlayerWins - game.CpuWins) : null;
         var winner = koWinner ?? (MathF.Abs(redDealt - blueDealt) <= MathF.Max(rules.DrawMinimum, rules.DrawShare * (redDealt + blueDealt) / 2f) ? 0 : MathF.Sign(redDealt - blueDealt));
         TestVideoHud.ResultColumn Column(Fighter f, string name, float dealt, int hits, int downs) =>
             new(name, dealt, hits, downs, f.Consciousness, FighterVitals.BloodLoss(f), ledger.Bodies.Of(f).Wounds(), f.IsDead);
