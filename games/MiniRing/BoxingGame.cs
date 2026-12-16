@@ -793,7 +793,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         BareFreeHands(self);
         foreach (var hand in Hands)
         {
-            GloveOf(self, hand)?.SetHandShape(command.For(hand).Shape, dt);
+            if (!self.ArmSevered(hand)) // 力の抜けた手（切れた腕の先にはめた拳）は指令で指を動かさない
+            {
+                GloveOf(self, hand)?.SetHandShape(command.For(hand).Shape, dt);
+            }
         }
 
         self.ApplyControl(command, dt);
@@ -854,6 +857,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>
     /// 何も握っていない・はめていない手（武器を放した・握っていた武器を失った）に、ボクセルの素手の拳をはめる: 拳の打撃はいつも、はめた物と
     /// 相手の体のボクセル同士の接触（圧力のモデル）で起きる（古い、運動エネルギーで掘る拳に戻さない）。拳の試合では両手ともグローブなので何もしない。
+    /// 切れた・折れた腕の手（武器を握っていた手が、腕が切れた後に武器を放した）も同じ素手の拳: 破片の先にぶら下がる力の抜けた手にはめる
+    /// （腕が切れる前からはめていた物と同じつなぎ。2026-12-16、切られた腕の先に古い球の拳が残っていた不具合）。
+    /// 拳は放したその歩にはめる。放した瞬間の拳の所には柄があるので、重なっている自分の物とは、離れるまで当てない（<see cref="KeepApartUntilClear"/>）。
     /// </summary>
     private void BareFreeHands(Fighter self)
     {
@@ -862,49 +868,147 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return;
         }
 
+        ReleaseClearedPairs();
+        TakeBackLooseFists(self);
         foreach (var hand in Hands)
         {
-            if (!self.ArmSevered(hand) && !self.Wields(hand) && !self.WearsGlove(hand) && ClearOfDroppedWeapon(self, hand))
+            if (self.ArmSevered(hand) && !self.FistCovered(hand) && !HandTissueOnItem(self, hand))
             {
-                Wear(self, MiniRing.Weapons.HandWear.None);
-                return; // Wear は空いている手すべてにはめる
+                KeepApartUntilClear(self, BareDeadHand(self, hand));
+            }
+        }
+
+        foreach (var hand in Hands)
+        {
+            if (!self.ArmSevered(hand) && !self.Wields(hand) && !self.WearsGlove(hand) && !HandTissueOnItem(self, hand))
+            {
+                KeepApartUntilClear(self, WearOn(self, MiniRing.Weapons.WeaponKind.Fist, hand));
             }
         }
     }
 
     /// <summary>
-    /// 手 <paramref name="hand"/> が、放した武器から離れたか: 素手の拳（それを囲む球）が、武器の格子の箱（向きの付いた箱）から 1 cm 以上離れている。
-    /// 放した瞬間の拳の所には武器があるので、そこに素手の拳を作ると重なったまま始まる（押し出しの跳ねと、重なった所からの接触）。
-    /// 2026-11-25 までは格子を囲む球（刀なら半径 46 cm）の外かで見ていたので、もう一方の手で持った刀が垂れて近くにあると、柄から離れた手もいつまでも
-    /// 素手に戻らなかった（実物の重さの刀: WeaponGraspTests。docs/plans/FORM_DECAY_STUDY.md）。
+    /// 今はめた素手の拳 <paramref name="fist"/> と、それに重なっている持ち主の手に持つ物（放したばかりの柄・もう一方の手で持つ物）の組を、離れるまで
+    /// ボクセルの接触で当てない（<see cref="_untilApart"/>）。拳が重なったまま始まると、重なった所からの接触で削れる。剛体どうしは、はめる物と
+    /// 武器はもともと当たらない（<see cref="Track"/>）。
+    /// 2026-12-16 までは、手が物から離れるまで拳をはめずに待っていたが、柄を握った形のまま床で柄の上に止まった切られた手はいつまでも離れず、
+    /// その間は手が無い（描画は古い球）ままだった。
     /// </summary>
-    private bool ClearOfDroppedWeapon(Fighter self, Hand hand)
+    private void KeepApartUntilClear(Fighter self, MiniRing.Weapons.Weapon fist)
     {
-        if (WeaponOf(self) is not { } weapon)
+        var center = fist.Body.GridToWorld().Translation;
+        foreach (var (item, holder) in _wielders)
         {
-            return true;
+            if (holder == self && !MiniRing.Weapons.Weapon.IsWorn(item.Kind) && Touches(center, item))
+            {
+                _untilApart.Add((fist, item));
+            }
+        }
+    }
+
+    /// <summary>
+    /// 離れた組（<see cref="KeepApartUntilClear"/>）を、また当たるようにする。拳か物が片付けられた組は捨てる。歩に 1 回（選手ごとに呼ばれるので、
+    /// 同じ時刻にはもう一度見ない: 柄の上に止まった切られた手の組は試合の終わりまで残ることがあり、毎回セルを調べる）。
+    /// </summary>
+    private void ReleaseClearedPairs()
+    {
+        if (_untilApart.Count == 0 || _apartCheckedAt == _time)
+        {
+            return;
         }
 
-        var s = _world.GetState(weapon.Body.BodyId);
-        var glove = self.GloveCenter(hand);
-        var inverse = Quaternion.Conjugate(s.Orientation);
-        for (var i = 0; i < weapon.Grids.Count; i++)
+        _apartCheckedAt = _time;
+        for (var i = _untilApart.Count - 1; i >= 0; i--)
         {
-            if (weapon.IsHandGrid(i))
+            var (fist, item) = _untilApart[i];
+            if (_weapons.Contains(fist) && _weapons.Contains(item) && Touches(fist.Body.GridToWorld().Translation, item))
             {
-                continue; // 握る拳（放した手の空の格子・まだ握っているもう一方の拳）は手の物で、放した物ではない
+                continue;
             }
 
-            var grid = weapon.Grids[i];
-            var local = Vector3.Transform(glove - s.Position, inverse) - grid.GridCenterLocal;
+            _untilApart.RemoveAt(i);
+        }
+    }
+
+    /// <summary>はめた素手の拳と、それに重なって始まった持ち主の物の組（離れるまでボクセルの接触で当てない）。</summary>
+    private readonly List<(MiniRing.Weapons.Weapon Fist, MiniRing.Weapons.Weapon Item)> _untilApart = [];
+
+    /// <summary><see cref="ReleaseClearedPairs"/> が最後に見た試合の時刻。</summary>
+    private float _apartCheckedAt = -1f;
+
+    /// <summary>ボクセルの接触で、組 <paramref name="a"/>・<paramref name="b"/> を、離れるまで当てないか（<see cref="KeepApartUntilClear"/>）。</summary>
+    private bool KeptApart(MiniRing.Weapons.Weapon a, MiniRing.Weapons.Weapon b)
+    {
+        foreach (var (fist, item) in _untilApart)
+        {
+            if ((fist == a && item == b) || (fist == b && item == a))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// ワールドの点 <paramref name="center"/> を中心とする素手の拳（それを囲む球、1 cm の余裕）が、物 <paramref name="item"/> の詰まったセルに触れるか
+    /// （握る拳の格子は手の物なので見ない）。格子の箱で先に絞り、箱に近いときだけセルを見る（<see cref="TouchesFilledCell"/>）。
+    /// </summary>
+    private static bool Touches(Vector3 center, MiniRing.Weapons.Weapon item)
+    {
+        var radius = BareFistRadius.Value + 0.01f;
+        for (var i = 0; i < item.Grids.Count; i++)
+        {
+            if (item.IsHandGrid(i))
+            {
+                continue;
+            }
+
+            var grid = item.Grids[i];
+            var local = grid.WorldToGrid(center);
             var outside = Vector3.Max(Vector3.Abs(local) - grid.Grid.HalfExtents, Vector3.Zero);
-            if (outside.Length() <= BareFistRadius.Value + 0.01f)
+            if (outside.Length() <= radius && TouchesFilledCell(grid.Grid, local, radius))
             {
-                return false;
+                return true;
             }
         }
 
-        return true;
+        return false;
+    }
+
+    /// <summary>
+    /// 格子のローカルの点 <paramref name="local"/> を中心とする半径 <paramref name="radius"/> の球が、詰まったセル（の立方体）に触れるか。
+    /// 格子の箱だけで見ると、床で刃の横に寝た切られた腕（刃から数 cm、箱の中）がいつまでも離れていない扱いになった（2026-12-16、種 6 の jin 対 konrad:
+    /// 26 秒、手が空のまま）ので、箱に近いときだけ、球の届く範囲のセルを調べる。
+    /// </summary>
+    private static bool TouchesFilledCell(Aigis.Foundation.Voxels.VoxelGrid grid, Vector3 local, float radius)
+    {
+        var size = grid.CellSize;
+        var half = 0.5f * size;
+        var (nx, ny, nz) = grid.Dimensions;
+        var low = Vector3.Max(Vector3.Zero, (local - new Vector3(radius) + grid.HalfExtents) / size);
+        var high = Vector3.Min(new Vector3(nx - 1, ny - 1, nz - 1), (local + new Vector3(radius) + grid.HalfExtents) / size);
+        for (var z = (int)low.Z; z <= (int)high.Z; z++)
+        {
+            for (var y = (int)low.Y; y <= (int)high.Y; y++)
+            {
+                for (var x = (int)low.X; x <= (int)high.X; x++)
+                {
+                    if (grid.At(x, y, z) == 0)
+                    {
+                        continue;
+                    }
+
+                    var gap = Vector3.Max(Vector3.Abs(grid.CellCenter(x, y, z) - local) - half, Vector3.Zero);
+                    if (gap.LengthSquared() <= radius * radius)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>素手の拳の格子を囲む球の半径 [m]。</summary>
@@ -1844,6 +1948,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _fighters = [Player, Cpu, .. _others];
         _wielders.Clear();
         _handLedgers.Clear(); // 選手は作り直した（手の傷も新しい体のもの）
+        _deadHands.Clear();
+        _untilApart.Clear();
+        _apartCheckedAt = -1f;
         _reach.Clear();
         _fullReach.Clear();
         _wieldHand.Clear();

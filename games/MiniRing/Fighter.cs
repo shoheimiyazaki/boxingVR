@@ -294,7 +294,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 129; // 129: 物質がすっかり無くなったつま先は足から外す（慣性が 0 の剛体への蝶番・サーボの発散）・肩の筋が外れた腕は駆動しない腕として扱う（無い関節への書き込みで落ちていた）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 135; // 135: 腕が切れた後に武器を放した手は、破片の先に素手のボクセルの拳をはめる（古い球の拳を描いていた）・放した手の拳はすぐはめ、重なる自分の物とは離れるまで当てない。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1826,6 +1826,33 @@ public sealed partial class Fighter
             other.ReleaseSupport(_world);
         }
     }
+
+    /// <summary>
+    /// 力の抜けた手（腕が切れた・折れた後の手。切れたら破片の先）に、はめる物 <paramref name="body"/>（素手の拳）を付ける: 物の
+    /// <paramref name="gripLocal"/> を手の点に置き、腕が切れる前からはめていた物と同じ玉継手でつなぐ（<see cref="LoosenGrip"/> の、はめた物）。
+    /// 武器を握っていた手が、腕が切れた後に武器を放したとき、その手を素手と同じボクセルの手に戻す（球を描かない: <see cref="FistCovered"/>）。
+    /// 駆動しない手なので、握り・手首の筋肉は付けない。本人の体（切り離された破片を含む）とはぶつけない。
+    /// </summary>
+    internal void WearOnDeadHand(Hand hand, int body, Vector3 gripLocal)
+    {
+        var arm = _arms[(int)hand];
+        if (!arm.Severed || arm.HandGone || arm.WornLoose || arm.Held is not null || HandGripOn(hand) is not null)
+        {
+            throw new InvalidOperationException($"{hand} の手は力の抜けた空の手ではありません。");
+        }
+
+        foreach (var id in _all.Concat(_detached).Append(arm.GloveBody))
+        {
+            _world.SetPairCollisionEnabled(body, id, false);
+        }
+
+        var link = arm.WearLoose(_world, body, gripLocal);
+        _deadGrips.Add(new DeadGrip(link, body, arm.GloveBody, gripLocal, 0f, Worn: true, hand));
+        arm.WornLoose = true;
+    }
+
+    /// <summary>手の組織そのものが無い（手のある先まで削り取られた）。</summary>
+    public bool HandLost(Hand hand) => _arms[(int)hand].HandGone;
 
     /// <summary>
     /// 添えていた手 <paramref name="arm"/> が武器を放す（その腕が落ちたなど）。利き手はまだ握っていれば、片手で持つことになる: 武器を支える
@@ -3547,6 +3574,20 @@ public sealed partial class Fighter
             var socket = world.AddBallSocket(Forearm, body, GloveLocal, gripLocal, frequency: 17.87f, dampingRatio: 1f);
             var wrist = world.AddAngularServo(Forearm, body, along, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             Held = new HeldWeapon(body, gripLocal, socket, wrist, along, world.GetMass(body));
+        }
+
+        /// <summary>
+        /// 力の抜けた手（今の手の剛体 <see cref="GloveBody"/>。切れたら破片）に物を付ける: <see cref="Wield"/> と同じ向き（物の X = 手の剛体の
+        /// 前腕の向き）で手の点へ置き、同じ固さの玉継手でつなぐ。手首の筋肉は付けない（駆動しない手）。つないだ玉継手を返す。
+        /// </summary>
+        public int WearLoose(PhysicsWorld world, int body, Vector3 gripLocal)
+        {
+            var h = world.GetState(GloveBody);
+            var along = Side > 0f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI);
+            var orientation = Quaternion.Concatenate(along, h.Orientation);
+            world.SetDynamicPose(body, GlovePosition(world) - Vector3.Transform(gripLocal, orientation), orientation);
+            world.SetLinearVelocity(body, h.LinearVelocity);
+            return world.AddBallSocket(GloveBody, body, GloveLocal, gripLocal, frequency: 17.87f, dampingRatio: 1f);
         }
 
         /// <summary>

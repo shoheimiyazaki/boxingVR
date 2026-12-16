@@ -69,12 +69,13 @@ public static class BoxingRenderer
     /// <summary>物理の空間の描画（体・武器・破片・傷・息・手の目標）。</summary>
     private static void FillArena(BoxingGame game, bool showTargetGhosts, List<PrimitiveInstance> instances, List<DebugLine> lines)
     {
-        AddFighter(instances, game.World, game.Player, game.Model, game.PlayerSkin, PlayerGlove);
-        AddFighter(instances, game.World, game.Cpu, game.Model, game.CpuSkin, CpuGlove);
+        var voxelHands = game.InitialCorners.VoxelGloves;
+        AddFighter(instances, game.World, game.Player, game.Model, game.PlayerSkin, PlayerGlove, voxelHands);
+        AddFighter(instances, game.World, game.Cpu, game.Model, game.CpuSkin, CpuGlove, voxelHands);
         for (var seat = 2; seat < game.AllFighters.Count; seat++)
         {
             var other = game.AllFighters[seat];
-            AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove); // バトルロイヤルの追加の席
+            AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove, voxelHands); // バトルロイヤルの追加の席
         }
 
         foreach (var weapon in game.Weapons)
@@ -154,7 +155,7 @@ public static class BoxingRenderer
     /// ボクセルの体の、ボクセル以外: グローブ（付いている剛体の先 — 前腕、切れたらその破片）。体そのものは
     /// <see cref="FillVoxels"/> の 3D テクスチャから GPU が描く。目は頭のボクセルにある。
     /// </summary>
-    private static void AddVoxelFighter(List<PrimitiveInstance> instances, Fighter fighter, Voxels.BoxerBody voxels, Vector4 glove)
+    private static void AddVoxelFighter(List<PrimitiveInstance> instances, Fighter fighter, Voxels.BoxerBody voxels, Vector4 glove, bool voxelHands)
     {
         // ボクセルの体は影の計算に入らないので、部位と切り落とされた破片ごとに、残っているボクセルを囲む見えない箱で影だけ落とす
         // （キャンバスに立つ人の影。切れた腕の付け根は短い影、床に落ちた腕にも影）。
@@ -168,8 +169,10 @@ public static class BoxingRenderer
 
         foreach (var hand in new[] { Hand.Left, Hand.Right })
         {
-            // 武器を握る手はグローブを外した素手（肌色の小さな拳）。
-            if (fighter.FistCovered(hand))
+            // ボクセルの手の試合（BoxingCorners.VoxelGloves）では、手はいつもボクセルの物（はめた物・握る拳・切られた手にはめた素手の拳）で、
+            // 球は描かない: 何にも覆われないのは、放した歩から素手の拳をはめる歩までの 1〜2 歩だけ（手の組織は台帳にある）。
+            // 球（グローブ・肌色の小さな拳）は、はめる物の無い古い試合のためだけ。
+            if (voxelHands || fighter.FistCovered(hand))
             {
                 continue; // ボクセルのグローブ（武器と同じに描く。腕が折れた後もぶら下がる）か、手が無い
             }
@@ -276,11 +279,11 @@ public static class BoxingRenderer
     /// へこんだ部位は三角形ごとに直角三角形のインスタンスへ分解して、変形した形と変形量の色（白 → 赤）で描く。
     /// 体が白一色なので、どちらのファイターかはグローブの色で見分ける。
     /// </summary>
-    private static void AddFighter(List<PrimitiveInstance> instances, PhysicsWorld world, Fighter fighter, BoxerModel model, BoxerSkin skin, Vector4 glove)
+    private static void AddFighter(List<PrimitiveInstance> instances, PhysicsWorld world, Fighter fighter, BoxerModel model, BoxerSkin skin, Vector4 glove, bool voxelHands)
     {
         if (fighter.Voxels is { } voxels)
         {
-            AddVoxelFighter(instances, fighter, voxels, glove);
+            AddVoxelFighter(instances, fighter, voxels, glove, voxelHands);
             return;
         }
 
@@ -304,8 +307,10 @@ public static class BoxingRenderer
 
         foreach (var hand in new[] { Hand.Left, Hand.Right })
         {
-            // 武器を握る手はグローブを外した素手（肌色の小さな拳）。
-            if (fighter.FistCovered(hand))
+            // ボクセルの手の試合（BoxingCorners.VoxelGloves）では、手はいつもボクセルの物（はめた物・握る拳・切られた手にはめた素手の拳）で、
+            // 球は描かない: 何にも覆われないのは、放した歩から素手の拳をはめる歩までの 1〜2 歩だけ（手の組織は台帳にある）。
+            // 球（グローブ・肌色の小さな拳）は、はめる物の無い古い試合のためだけ。
+            if (voxelHands || fighter.FistCovered(hand))
             {
                 continue; // ボクセルのグローブ（武器と同じに描く。腕が折れた後もぶら下がる）か、手が無い
             }
