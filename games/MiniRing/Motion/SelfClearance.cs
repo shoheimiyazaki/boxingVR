@@ -104,8 +104,9 @@ public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6
             return false;
         }
 
-        foreach (var strike in strikes)
+        for (var i = 0; i < strikes.Count; i++) // 毎歩呼ぶので列挙子を作らない（IReadOnlyList の foreach は割り当てる）
         {
+            var strike = strikes[i];
             if (time >= strike - Lead && time <= strike)
             {
                 return true;

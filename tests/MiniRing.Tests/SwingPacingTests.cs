@@ -176,4 +176,24 @@ public sealed class SwingPacingTests
         Assert.IsLessThan(0.9f, pacing.Gate(struck, 0.4f, GripAt(0.3f), Vector3.UnitZ), "振りかぶりの遅れは待つ");
         Assert.IsLessThan(0.9f, pacing.Gate(Line, 0.7f, GripAt(0.6f), Vector3.UnitZ), "的の無い型は待つ");
     }
+
+    [TestMethod]
+    public void TheLeadWindow_CoversEveryStrikeAndItsEdges()
+    {
+        // 2 つの的（0.4・0.8 s）。窓は各打ちの前 0.1 s の両端を含み、打ちを過ぎたら今の目標から測る（振り抜きは待つ）。
+        var struck = Line with { Strikes = [0.4f, 0.8f] };
+        var pacing = new SwingPacing(Lag: 0.2f, Lead: 0.1f);
+
+        Assert.AreEqual(1f, pacing.Gate(struck, 0.35f, GripAt(0.25f), Vector3.UnitZ), 1e-4f, "1 つ目の打ちの前");
+        Assert.AreEqual(1f, pacing.Gate(struck, 0.8f, GripAt(0.7f), Vector3.UnitZ), 1e-4f, "2 つ目の打ちの時刻ちょうど");
+        Assert.IsLessThan(0.9f, pacing.Gate(struck, 0.6f, GripAt(0.5f), Vector3.UnitZ), "打ちの間（窓の外）は待つ");
+        Assert.IsLessThan(0.9f, pacing.Gate(struck, 0.85f, GripAt(0.75f), Vector3.UnitZ), "打ちを過ぎたら待つ");
+    }
+
+    [TestMethod]
+    public void ALeadOutOfRange_IsRejected()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => WeaponStyle.Check(new SwingPacing(Lag: 0.5f, Lead: 1.5f)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => WeaponStyle.Check(new SwingPacing(Lag: 0.5f, Lead: -0.1f)));
+    }
 }
