@@ -301,7 +301,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 135; // 135: 柄を握った肘の向きの選びに肩の負担（肘を自然な向きから内・外へ回す回旋の可動域の比、肘が軸から離れている度合いで重み）を手首と同じ式で入れた。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 136; // 136: 肘の向きの選びの肩の可動域を、内・外のはっきりしない向き（手が体の前を横切る）でなめらかにつなぐ。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -4344,7 +4344,7 @@ public sealed partial class Fighter
             // 肩の負担の重み: 肘が肩 → 拳の軸から離れている度合いの 2 乗（伸ばした腕は 0: 肘の向きを回しても肘はほとんど動かず、肩もほとんど回らない。
             // 曲げた腕 = 刀を体の近くに置いた構え・引きつけでは 1）。
             var fold = (h / UpperLength) * (h / UpperLength);
-            var inwardSign = Vector3.Dot(e2, inward) >= 0f ? 1f : -1f; // e2 の向きへ回すのが肘を体の内へ入れる向きなら +1
+            var inwardness = Vector3.Dot(e2, inward); // e2 の向きへ回すと肘が体の内へ入る度合い（手が体の前を横切ると 0 に近く、内・外の区別がつかない）
             var handX = Vector3.Transform(GripHand.ToWeapon(Vector3.UnitX, Hand, Oblique), weapon);
             var handBack = Vector3.Transform(GripHand.ToWeapon(Vector3.UnitY, Hand, Oblique), weapon);
             var thumb = Vector3.Transform(GripHand.ToWeapon(new Vector3(0f, 0f, GripHand.ThumbSign(Hand)), Hand, Oblique), weapon);
@@ -4363,7 +4363,7 @@ public sealed partial class Fighter
                 var swungBack = Vector3.Transform(handBack, ShortestArc(handX, forearm));
                 var twist = MathF.Atan2(Vector3.Dot(Vector3.Cross(neutralBack, swungBack), forearm), Vector3.Dot(neutralBack, swungBack));
                 return Strain(dorsal / (dorsal >= 0f ? -extension : flexion), over) + Strain(radialAngle / (radialAngle >= 0f ? radial : -ulnar), over)
-                    + Strain(twist / twistLimit, over) + (fold * ShoulderStrain(inwardSign * MathF.Atan2(MathF.Sin(phi), MathF.Cos(phi)), tuning))
+                    + Strain(twist / twistLimit, over) + (fold * ShoulderStrain(MathF.Atan2(MathF.Sin(phi), MathF.Cos(phi)), inwardness, tuning))
                     + (_lastSwivel is { } previous ? tuning.GripSwivelPreviousBias * (1f - Vector3.Dot(bend, previous)) : 0f);
             }
 
@@ -4395,10 +4395,20 @@ public sealed partial class Fighter
         }
 
         /// <summary>
-        /// 肘を既定の極から肩 → 拳の軸の周りに <paramref name="swivel"/> [rad]（正 = 体の内へ）回したときの肩の負担: 回旋の可動域に対する比を手首と同じ <see cref="Strain"/> で数える。
+        /// 肘を既定の極から肩 → 拳の軸の周りに <paramref name="swivel"/> [rad] 回したときの肩の負担: 回旋の可動域に対する比を手首と同じ <see cref="Strain"/> で数える。
+        /// <paramref name="inwardness"/> は正の向きへ回すと肘が体の内へ入る度合い（−1〜1）。可動域は内（<see cref="FighterTuning.GripSwivelInwardRadians"/>）と
+        /// 外（<see cref="FighterTuning.GripSwivelOutwardRadians"/>）の間を、内・外のはっきりする度合いでなめらかにつなぐ（手が体の前を横切って内・外が決まらない所で、
+        /// 歩ごとに可動域が入れ替わって負担が跳ばないように）。
         /// </summary>
-        private static float ShoulderStrain(float swivel, FighterTuning tuning) =>
-            Strain(swivel / (swivel >= 0f ? tuning.GripSwivelInwardRadians : tuning.GripSwivelOutwardRadians), tuning.WristOverLimitWeight);
+        private static float ShoulderStrain(float swivel, float inwardness, FighterTuning tuning)
+        {
+            var side = Math.Clamp(MathF.Sign(swivel) * inwardness * ShoulderSideSharpness, -1f, 1f); // 1 = 内へ回す、−1 = 外へ回す
+            var limit = (0.5f * (tuning.GripSwivelInwardRadians + tuning.GripSwivelOutwardRadians)) + (0.5f * side * (tuning.GripSwivelInwardRadians - tuning.GripSwivelOutwardRadians));
+            return Strain(swivel / limit, tuning.WristOverLimitWeight);
+        }
+
+        /// <summary>内・外の度合い（e2 と体の内の向きの内積）がこれの逆数（0.25）を越えれば、可動域を内・外の値そのままにする（それより小さい所だけつなぐ）。</summary>
+        private const float ShoulderSideSharpness = 4f;
 
         /// <summary>前の歩で <see cref="GripSwivel"/> が選んだ肘の向き（肩 → 拳の軸に垂直な単位ベクトル）。</summary>
         private Vector3? _lastSwivel;
