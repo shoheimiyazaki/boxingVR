@@ -87,7 +87,7 @@ internal static class CloseLab
         var c = CultureInfo.InvariantCulture;
         var tallies = new Dictionary<string, Tally>();
         var lost = new List<string>();
-        var series = o.Get("series") is { } seriesPath ? new StringBuilder("bout\tt\td\ttouch\tred_v\tblue_v\tred_state\tblue_state\tred_technique\tblue_technique\tred_hits\tblue_hits\n") : null;
+        var series = o.Get("series") is { } seriesPath ? new StringBuilder("bout\tt\td\ttouch\tred_v\tblue_v\tred_state\tblue_state\tred_technique\tblue_technique\tred_hits\tblue_hits\tred_ropes\tblue_ropes\n") : null;
         foreach (var (red, blue) in new[] { (chars[0], chars[1]), (chars[1], chars[0]) })
         {
             for (var b = 0; b < bouts; b++)
@@ -250,7 +250,7 @@ internal static class CloseLab
                         }
                     }
 
-                    series?.Append(string.Create(c, $"{bout}\t{now:0.000}\t{d:0.000}\t{touch:0.000}\t{redV:0.000}\t{blueV:0.000}\t{redState}\t{blueState}\t{Technique(game.PlayerControl)}\t{Technique(game.CpuControl)}\t{game.WeaponHits.Count(h => h.Attacker == game.Player)}\t{game.WeaponHits.Count(h => h.Attacker == game.Cpu)}\n"));
+                    series?.Append(string.Create(c, $"{bout}\t{now:0.000}\t{d:0.000}\t{touch:0.000}\t{redV:0.000}\t{blueV:0.000}\t{redState}\t{blueState}\t{Technique(game.PlayerControl)}\t{Technique(game.CpuControl)}\t{game.WeaponHits.Count(h => h.Attacker == game.Player)}\t{game.WeaponHits.Count(h => h.Attacker == game.Cpu)}\t{Pinned(game.PlayerControl, game.PlayerSense, face)}\t{Pinned(game.CpuControl, game.CpuSense, -face)}\n"));
                 });
                 Console.WriteLine($"[{bout}] done");
             }
@@ -402,6 +402,18 @@ internal static class CloseLab
     {
         var bot = control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
         return bot is null ? "" : string.Create(CultureInfo.InvariantCulture, $"{bot.Current?.Name}@{bot.TechniqueProgress:0.00} {bot.HoldMine:0.00}/{bot.HoldTheirs:0.00} seen {bot.SeenReach:0.00} gate {bot.Gate:0.00} grip {bot.GateGrip:0.00} angle {bot.GateAngle:0.00} prog {bot.Progress:0.00} spin {Spin(control):0.0} hand {(control is not null && GripSpeed.TryGetValue(control, out var hs) ? hs : 0f):0.00}");
+    }
+
+    /// <summary>
+    /// 調べ物: 背中側のロープの近さ（<see cref="BoxerBot.RopeBehind"/> の Behind: 2 腕で 0、0 で 1）と、剣士の守りの足の外し方を相手の向き（前 +）と横に分けた値。
+    /// </summary>
+    private static string Pinned(IFighterControl? control, in FighterSense sense, Vector3 toward)
+    {
+        var side = Vector3.Cross(Vector3.UnitY, toward);
+        var behind = BoxerBot.RopeBehind(sense.Self.Origin, toward, side, sense.ArmReach, sense.Arena).Behind;
+        var bot = control is DisarmedFallback { Disarmed: false } df ? df.Armed as SwordsmanBot : control as SwordsmanBot;
+        var evade = bot?.Evade ?? Vector3.Zero;
+        return string.Create(CultureInfo.InvariantCulture, $"{behind:0.00} {Vector3.Dot(evade, toward):0.00} {Vector3.Dot(evade, side):0.00}");
     }
 
     private static readonly Dictionary<IFighterControl, Vector3> LastBlade = [];

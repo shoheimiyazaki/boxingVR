@@ -380,6 +380,9 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>今守っているか（受けている・外している）。</summary>
     public bool Defending => _time < _defendUntil;
 
+    /// <summary>守りの足の外し方（ワールド、長さ 1 = 歩く速さ。調べ物用）。</summary>
+    public Vector3 Evade => _evade;
+
     /// <summary>今受けているか（守っていて、受けを選んだ）。</summary>
     public bool Blocking => Defending && _block is not null;
 
@@ -1543,12 +1546,15 @@ public sealed class SwordsmanBot : IFighterControl
             return null;
         }
 
-        var guarded = MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
+        // 外す足もロープを背負わない足の運び（Footing）を通す: 背中側のロープが近いほど下がる分を空いている横へ替え、ロープ際では中へ戻る向きを足す
+        // （ほかの足の運びと同じ 1 つのモデル。BestStep の「リングの中に残るか」は終わりの点の二択で、ロープを背負うと横へ出る足も外になり、前か止まるかしか残らなかった）。
+        var evade = Footing(sense, _evade, face, sense.ArmReach);
+        var guarded = MotionImitation.ToCommand((_block ?? _guardNow) with { Head = _guardNow.Head + _head }, sense, face, 0f, _walkSpeed, _maxTwist, evade);
         // 相手の遠間の内で受けながら、外し方が下がる向きなら、歩いて下がらず脚のバネを放って一気に下がる（踏み込みの逆。詰めてくる拳の相手は
         // 歩く速さが同じで、歩いて下がるだけでは離れない）。バネが縮め直されるまでの弱さは体（足の運びと筋肉の仕事）から出る。
         var gap = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
-        return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
-            ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = Vector3.Zero }
+        return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(evade, face) < 0f
+            ? guarded with { Step = Vector3.Normalize(evade), MoveWorld = Vector3.Zero }
             : guarded;
     }
 
