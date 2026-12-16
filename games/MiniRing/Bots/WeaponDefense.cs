@@ -720,10 +720,12 @@ public static class WeaponDefense
     /// <summary>
     /// 足と頭で外す動き方: 足の向き（顔の向きから 45° ずつの 8 方向と、止まる）× 頭（<see cref="HeadMoves"/>）の候補ごとに、体の線を
     /// 歩く速さ <paramref name="walkSpeed"/> で（<see cref="SwordDefense.StepDelay"/> 秒遅れて）動かし、頭を <see cref="SwordDefense.HeadTime"/> 秒で
-    /// ずらして比べる。決め手は順に: (1) リングの中に残る、(2) 振られている武器の届く範囲（相手の肩から腕の長さ + 武器の長さの球）に
-    /// 体の線が残る深さの、読む間の平均が小さい（振りは弧を描くので直線の読みはずれるが、この球の外へは届かない。ドリルで直線の読みだけに
-    /// 頼ると屈んで打たれた）、(3) 直線に進めた来る線の点のうち体の線へ <see cref="SwordDefense.Margin"/> より近づくものの速さの 2 乗が小さい、
-    /// (4) 来る線からいちばん離れる。
+    /// ずらして比べる。足はロープ（檻の面）を越えて進まない（<see cref="Reachable"/>）。決め手は順に: (1) 振られている武器の届く範囲
+    /// （相手の肩から腕の長さ + 武器の長さの球）に体の線が残る深さと、ロープの際（縁から腕の長さの半分）へ入り込む深さの和の、読む間の平均が小さい
+    /// （振りは弧を描くので直線の読みはずれるが、この球の外へは届かない。ドリルで直線の読みだけに頼ると屈んで打たれた。ロープの際は連続の量:
+    /// 終わりの点が中か外かの二択だと、ロープを背負うとロープ沿いの横も外になり、前か止まるしか残らなかった）、
+    /// (2) 直線に進めた来る線の点のうち体の線へ <see cref="SwordDefense.Margin"/> より近づくものの速さの 2 乗が小さい、
+    /// (3) 来る線からいちばん離れる。
     /// <paramref name="keepAway"/> が正なら、相手の胸を中心にその半径の球（相手の届く距離 + 踏み込み + 余裕。自分の方が遠くまで届く剣士が保つ遠間、
     /// <c>SwordsmanBot.HoldTheirs</c>）も、(2) の届く範囲と同じ深さに数える: 来る 1 本の線から外すだけでなく、相手の届く所から出る向きを選ぶ。
     /// </summary>
@@ -737,13 +739,12 @@ public static class WeaponDefense
         var ring = sense.Arena;
         var side = Vector3.Cross(Vector3.UnitY, face);
         var swinging = lines.Where(l => l.SwingSpeed >= defense.ThreatSpeed * reach).ToList();
+        var ropeMargin = RopeMargin * reach;
         var best = (Move: Vector3.Zero, Head: Vector3.Zero);
-        var bestKey = (Inside: false, Depth: float.MaxValue, Severity: float.MaxValue, Gap: float.MinValue);
+        var bestKey = (Depth: float.MaxValue, Severity: float.MaxValue, Gap: float.MinValue);
         for (var d = -1; d < 8; d++)
         {
             var move = d < 0 ? Vector3.Zero : (face * MathF.Cos(d * MathF.PI / 4f)) + (side * MathF.Sin(d * MathF.PI / 4f));
-            var end = sense.Self.Origin + (move * (walkSpeed * defense.Horizon)) - ring.Center;
-            var inside = MathF.Max(MathF.Abs(end.X), MathF.Abs(end.Z)) < ring.Half - (0.5f * reach);
             foreach (var head in HeadMoves)
             {
                 var headWorld = sense.Self.Rotate(head * reach);
@@ -753,10 +754,11 @@ public static class WeaponDefense
                 for (var k = 0; k <= TimeSamples; k++)
                 {
                     var tau = defense.Horizon * k / TimeSamples;
-                    var shift = move * (walkSpeed * MathF.Max(0f, tau - defense.StepDelay));
+                    var shift = Reachable(ring, sense.Self.Origin, move * (walkSpeed * MathF.Max(0f, tau - defense.StepDelay)), ropeMargin);
                     var lean = headWorld * MathF.Min(1f, tau / defense.HeadTime);
                     var a = top + shift + lean;
                     var b = bottom + shift;
+                    depth += MathF.Max(0f, ropeMargin - ring.EdgeDistance(sense.Self.Origin + shift));
                     if (keepAway > 0f)
                     {
                         var chest = sense.OpponentChest + (sense.OpponentVelocity * (defense.Follow * tau));
@@ -791,7 +793,7 @@ public static class WeaponDefense
                     }
                 }
 
-                var key = (inside, depth / (TimeSamples + 1), severity, gap);
+                var key = (depth / (TimeSamples + 1), severity, gap);
                 if (Better(key, bestKey))
                 {
                     bestKey = key;
@@ -802,9 +804,8 @@ public static class WeaponDefense
 
         return best;
 
-        static bool Better((bool Inside, float Depth, float Severity, float Gap) a, (bool Inside, float Depth, float Severity, float Gap) b) =>
-            a.Inside != b.Inside ? a.Inside
-            : MathF.Abs(a.Depth - b.Depth) > 2.817e-4f ? a.Depth < b.Depth
+        static bool Better((float Depth, float Severity, float Gap) a, (float Depth, float Severity, float Gap) b) =>
+            MathF.Abs(a.Depth - b.Depth) > 2.817e-4f ? a.Depth < b.Depth
             : MathF.Abs(a.Severity - b.Severity) > 2.817e-6f ? a.Severity < b.Severity
             : a.Gap > b.Gap + 2.817e-5f;
     }
@@ -821,7 +822,7 @@ public static class WeaponDefense
         var reach = sense.ArmReach;
         var (top, bottom) = BodyLine(sense);
         var tau = MathF.Max(0f, threat.Time);
-        var shift = move * (walkSpeed * MathF.Max(0f, tau - defense.StepDelay));
+        var shift = Reachable(sense.Arena, sense.Self.Origin, move * (walkSpeed * MathF.Max(0f, tau - defense.StepDelay)), RopeMargin * reach);
         // 頭を振り切る時間が 0 なら、頭はすぐ振り切っている（0/0 の NaN で「外れた」と読まない）。
         var lean = sense.Self.Rotate(head * reach) * (defense.HeadTime > 0f ? MathF.Min(1f, tau / defense.HeadTime) : 1f);
         var a = top + shift + lean;
@@ -830,6 +831,34 @@ public static class WeaponDefense
         var shoulder = line.Shoulder + (line.BodyVelocity * (defense.Follow * tau));
         var shoulderGap = Vector3.Distance(shoulder, ClosestOnSegment(shoulder, a, b));
         return MathF.Max(0f, line.LimitAt(1f) + (defense.Margin * reach) - shoulderGap) / reach;
+    }
+
+    /// <summary>
+    /// 足で外すときにロープ（檻の面）から取りたい余裕 [腕の長さ]。腕の長さの半分より縁に近い所は、背中や横に逃げる場が無く打たれ続ける
+    /// （前の二択の「中に残る」と同じ境目）。
+    /// </summary>
+    internal const float RopeMargin = 0.5f;
+
+    /// <summary>
+    /// <paramref name="origin"/> から <paramref name="shift"/> だけ動こうとして、実際に動ける分。縁（ロープ・檻の面）の向きごとに、縁から
+    /// <paramref name="margin"/> より内側へ入り込む分、すでに入り込んでいるなら今より縁へ寄る分だけを削る（ロープは体を通さないが、沿って滑る:
+    /// ロープを背負って下がる足は止まっているのと同じで、ロープ沿いの横の足はそのまま横へ動く）。
+    /// </summary>
+    internal static Vector3 Reachable(RingLayout ring, Vector3 origin, Vector3 shift, float margin)
+    {
+        var from = origin - ring.Center;
+        var to = from + shift;
+        foreach (var normal in ring.EdgeNormals())
+        {
+            var limit = MathF.Max(MathF.Abs(Vector3.Dot(from, normal)), ring.Half - margin);
+            var along = Vector3.Dot(to, normal);
+            if (MathF.Abs(along) > limit)
+            {
+                to -= normal * (along - (MathF.Sign(along) * limit));
+            }
+        }
+
+        return to - from;
     }
 
     /// <summary><paramref name="a"/> の、<paramref name="unit"/> に直角な成分。</summary>

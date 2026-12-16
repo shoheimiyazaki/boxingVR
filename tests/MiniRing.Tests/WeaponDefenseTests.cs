@@ -17,13 +17,16 @@ public sealed class WeaponDefenseTests
     /// <summary>刀の構えの右手（受けの形は、ここからの動きが小さいものを選ぶ）。</summary>
     private static readonly Vector3 KatanaGuard = FormSwordsman.Guard(WeaponKind.Katana).Right;
 
-    /// <summary>自分は原点で +Z を向いて立つ。相手は 99 cm 前、肩は 85 cm 前。</summary>
-    private static FighterSense Sense(BladeSense blade, GloveSense right = default, GloveSense left = default, float shoulderZ = 0.8451f) =>
+    /// <summary>
+    /// 自分はリングの真ん中で +Z を向いて立つ（形は原点で書き、<see cref="Moved"/> で真ん中へ移す。足の見積もりはロープまでの距離を連続に数えるので、
+    /// リングの外に立たせると前へ出るほど良く見えた）。相手は 99 cm 前、肩は 85 cm 前。
+    /// </summary>
+    private static FighterSense Sense(BladeSense blade, GloveSense right = default, GloveSense left = default, float shoulderZ = 0.8451f) => Moved(
         new(new BodyFrame(Vector3.Zero, 0f), Reach, new Vector3(0f, 0.2817f, 0.9859f), new Vector3(0f, 0f, 0.9859f), OpponentAlive: true,
             OpponentLeft: left, OpponentRight: right,
             SelfHead: new Vector3(0f, 0.2254f, 0f),
             OpponentBody: new BodySense(new Vector3(0.1408f, 0.1408f, shoulderZ), new Vector3(-0.1408f, 0.1408f, shoulderZ), new Vector3(0f, -0.4225f, 0.9859f)),
-            OpponentBlade: blade, SelfArmed: true, Ring: RingLayout.Weapons);
+            OpponentBlade: blade, SelfArmed: true, Ring: RingLayout.Weapons), RingLayout.Weapons.Center);
 
     /// <summary>
     /// 横に寝かせた棍棒が、握りから先まで平行にこちらへ来る: 先は体の横 127 cm を通り過ぎるが、線の中ほどが胸へ当たる。
@@ -208,6 +211,58 @@ public sealed class WeaponDefenseTests
         Assert.AreEqual(1, bot.Evasions, "still one evasion for one blow");
     }
 
+    [TestMethod]
+    public void AStepAtTheRope_SlidesAlongIt_AndDoesNotGoThrough()
+    {
+        // ロープを背負った体: ロープへ向かう成分は削られ（下がる足は止まるのと同じ）、ロープ沿いの成分はそのまま動く。中へ戻る足は削られない。
+        foreach (var ring in new[] { RingLayout.Weapons, RingLayout.WeaponsCage })
+        {
+            var margin = WeaponDefense.RopeMargin * Reach;
+            var atRope = ring.Center + new Vector3(0f, 0f, -(ring.Half - (0.3f * margin)));
+            var back = WeaponDefense.Reachable(ring, atRope, new Vector3(0f, 0f, -0.4f), margin);
+            Assert.AreEqual(0f, back.Length(), 1e-5f, $"{ring.Shape}: stepping back into the rope does not move the body");
+            var slide = WeaponDefense.Reachable(ring, atRope, new Vector3(0.4f, 0f, -0.2f), margin);
+            Assert.AreEqual(0.4f, slide.X, 1e-5f, $"{ring.Shape}: the part along the rope is kept");
+            Assert.IsGreaterThanOrEqualTo(ring.EdgeDistance(atRope) - 1e-5f, ring.EdgeDistance(atRope + slide), $"{ring.Shape}: no nearer the rope than before");
+            var inward = new Vector3(0.1f, 0f, 0.4f);
+            Assert.AreEqual(0f, (WeaponDefense.Reachable(ring, atRope, inward, margin) - inward).Length(), 1e-5f, $"{ring.Shape}: stepping in is free");
+            var middle = ring.Center;
+            var toward = new Vector3(0f, 0f, -ring.Half);
+            Assert.AreEqual(ring.Half - margin, -WeaponDefense.Reachable(ring, middle, toward, margin).Z, 1e-4f, $"{ring.Shape}: from the middle, the step stops at the margin");
+        }
+    }
+
+    [TestMethod]
+    public void WithTheRopeBehind_TheStepGoesSideways_NotIntoTheSwing()
+    {
+        // 正面から突きが来て、背中にロープ: 下がる足はロープで止まるので、届く範囲の外へ出るには横へ回る（前の二択では前の斜めか止まるしか残らなかった）。
+        var ring = RingLayout.Weapons;
+        var at = ring.Center + new Vector3(0f, 0f, -(ring.Half - 0.1f));
+        var sense = Thrust(1.4f);
+        sense = Moved(sense, at) with { Ring = ring };
+        var defense = new SwordDefense(Mode: DefenseMode.Step);
+        var (move, _) = WeaponDefense.BestStep(sense, WeaponDefense.Lines(sense, defense.WatchFists), defense, Walk, Vector3.UnitZ);
+        Assert.IsGreaterThan(0.5f, MathF.Abs(move.X), $"it steps along the rope ({move})");
+        Assert.IsLessThanOrEqualTo(0.1f, move.Z, $"it does not step into the thrust ({move})");
+    }
+
+    /// <summary>感覚の全部の位置を <paramref name="to"/> − 自分の位置だけずらす（形はそのまま）。</summary>
+    private static FighterSense Moved(FighterSense s, Vector3 to)
+    {
+        var d = to - s.Self.Origin;
+        return s with
+        {
+            Self = s.Self with { Origin = to },
+            OpponentHead = s.OpponentHead + d,
+            OpponentChest = s.OpponentChest + d,
+            SelfHead = s.SelfHead + d,
+            OpponentLeft = s.OpponentLeft with { Position = s.OpponentLeft.Position + d },
+            OpponentRight = s.OpponentRight with { Position = s.OpponentRight.Position + d },
+            OpponentBody = new BodySense(s.OpponentBody.LeftShoulder + d, s.OpponentBody.RightShoulder + d, s.OpponentBody.Pelvis + d),
+            OpponentBlade = s.OpponentBlade with { Hilt = s.OpponentBlade.Hilt + d, Tip = s.OpponentBlade.Tip + d },
+        };
+    }
+
     /// <summary>ボットが足の運びに使う歩く速さ（体の既定）。</summary>
     private static readonly float Walk = new FighterTuning().WalkSpeed;
 
@@ -225,9 +280,9 @@ public sealed class WeaponDefenseTests
         var hilt = new Vector3(0f, 0.1408f, d - 0.3f);
         var tip = hilt - new Vector3(0f, 0f, 0.7f);
         var v = new Vector3(0f, 0f, -2f);
-        return new(new BodyFrame(Vector3.Zero, 0f), Reach, new Vector3(0f, 0.2817f, d), new Vector3(0f, 0f, d), OpponentAlive: true,
+        return Moved(new(new BodyFrame(Vector3.Zero, 0f), Reach, new Vector3(0f, 0.2817f, d), new Vector3(0f, 0f, d), OpponentAlive: true,
             OpponentRight: new GloveSense(hilt, v), SelfHead: new Vector3(0f, 0.2254f, 0f),
             OpponentBody: new BodySense(new Vector3(0.1408f, 0.1408f, d - 0.14f), new Vector3(-0.1408f, 0.1408f, d - 0.14f), new Vector3(0f, -0.4225f, d)),
-            OpponentBlade: new BladeSense(true, hilt, tip, v), SelfArmed: true, Ring: RingLayout.Weapons);
+            OpponentBlade: new BladeSense(true, hilt, tip, v), SelfArmed: true, Ring: RingLayout.Weapons), RingLayout.Weapons.Center);
     }
 }

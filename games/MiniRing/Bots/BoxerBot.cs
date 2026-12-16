@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 121; // 121: 統合（worktree-ladder）: 枝 claude/katana-lethal（120）に、受けを打ちの途中でも毎歩読み直す枝 claude/parry-solver-456e76（117・118）を合わせた。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 122; // 122: 剣士の足で外す守りが、ロープまでの距離を連続に数え、ロープを越える足だけを削る（ロープ沿いに滑る）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
