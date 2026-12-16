@@ -139,10 +139,19 @@ public sealed class GripSwitchTests
         using (game)
         {
             Assert.IsNull(game.Cpu.SupportOf(BoxingGame.WeaponHand), "starts in one hand");
-            Play(game, 4f);
+            // 試合の距離が揺れるので、ボットは 4 秒の間にも両手・片手を何度か持ち替える（master の体の版 129 でも 5 回: 2026-12-16 に測った）。
+            // 最後の歩の握りでなく、両手へ持ち替えた後に空いた手が柄を握り、握りが続いた（0.25 秒以上。止めのバネで弾かれて外れるのでない）かを見る。
+            var run = 0;
+            var longest = 0;
+            for (var t = 0f; t < 4f; t += 1f / 60f)
+            {
+                game.Step(default, 1f / 60f);
+                run = game.Cpu.SupportOf(BoxingGame.WeaponHand) == BoxingGame.SupportHand ? run + 1 : 0;
+                longest = Math.Max(longest, run);
+            }
+
             Assert.IsGreaterThan(0, bot.Switches);
-            Assert.IsTrue(bot.TwoHanded);
-            Assert.AreEqual(BoxingGame.SupportHand, game.Cpu.SupportOf(BoxingGame.WeaponHand), "the free hand reached the handle and gripped it (Grip in the contract)");
+            Assert.IsGreaterThanOrEqualTo(15, longest, $"the free hand reached the handle and kept its grip (Grip in the contract; longest {longest / 60f:0.00} s)");
         }
     }
 

@@ -815,6 +815,10 @@ public sealed partial class BoxerBody
 
     private readonly Dictionary<VoxelPart, Original> _originals = [];
 
+    /// <summary>生成時の材質（治癒にも使う履歴）。表示などから読み取るための口。</summary>
+    public ReadOnlyMemory<byte> OriginalMaterials(VoxelPart part) =>
+        _originals.TryGetValue(part, out var original) ? original.Materials : ReadOnlyMemory<byte>.Empty;
+
     /// <summary>部位ごとの、治し切った時の格子の版（<see cref="Regenerate"/> が飛ばす目印）。</summary>
     private readonly Dictionary<VoxelPart, int> _healedAt = new(ReferenceEqualityComparer.Instance);
 

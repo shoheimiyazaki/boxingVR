@@ -96,6 +96,12 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
     private float ResultSeconds => tv ? _resultSeconds : 5f;
 
+    /// <summary>テストの動画（中継でも顔の窓でもない）か。画面は <see cref="TestVideoHud"/>。</summary>
+    private bool Plain => TestHud && !tv && _faceCam is null;
+
+    /// <summary>テストの動画に新しい画面（<see cref="TestVideoHud"/>）を使うか（既定 真）。偽なら前の画面（HUD が試合を変えないことを比べるテストのため）。</summary>
+    internal bool TestHud { get; init; } = true;
+
     /// <summary>K.O. の後、結果へ進むまでに撮る長さ [試合の s]。ゲームが次のラウンドを始める（5.87 s）より短く。</summary>
     private const float AftermathSeconds = 5.035f;
 
@@ -161,6 +167,10 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var blueRing = blueCharacter?.HudName ?? BotNames.RingNameOf(blue.Name);
         using var game = new BoxingGame(seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
         setup?.Invoke(game);
+        // テストの動画の画面（中継・顔の窓でない動画。docs/plans/TEST_VIDEO_HUD_DESIGN.md）: 描くだけで試合には触れない。
+        var testHud = Plain ? new TestVideoHud(width, height) : null;
+        var testLedger = new TestHudLedger(BigHitDamage, redRing, blueRing);
+        var testInfo = Plain ? BoutInfo(red, blue, redCharacter, blueCharacter, redWear, blueWear, redWeapon, blueWeapon, game.Rules, seed, seconds, untilKo, referee) : null;
         var intent = intentScript is null ? null : new IntentControl();
         var intentRound = game.Round;
         using var recordingFile = intentScript is null ? null : File.Create(Path.ChangeExtension(outPath, ".mrrep"));
@@ -352,7 +362,16 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (card is null)
                         {
                             var (plainView, plainEye) = CameraAt(game, t * 0.15f, frame);
-                            Emit(plainView, plainEye, Title(redRing, blueRing, MathF.Min(1f, t / 0.6f)), Dim(0.6f));
+                            if (testHud is not null)
+                            {
+                                var (titleText, titleShapes) = testHud.Title(testInfo!, MathF.Min(1f, t / 0.4f));
+                                Emit(plainView, plainEye, [.. titleText, ShotLabel.Draw(_shot, height)], [.. titleShapes, ShotLabel.Backing(_shot, height)]);
+                            }
+                            else
+                            {
+                                Emit(plainView, plainEye, Title(redRing, blueRing, MathF.Min(1f, t / 0.6f)), Dim(0.6f));
+                            }
+
                             continue;
                         }
 
@@ -481,6 +500,10 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         var at = TitleSeconds + (time / speed); // 映像の時刻（音を置く所）
                         broadcast?.Observe(game, at, step);
                         excitement.Observe(game, time, stepDt);
+                        if (testHud is not null)
+                        {
+                            testLedger.Observe(game, time);
+                        }
                         director.Observe(game, step);
                         if (redHitsByRound.Count > 0)
                         {
@@ -615,6 +638,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             koWinner = game.PlayerWins > game.CpuWins ? 1 : -1;
                             endAt = time + AftermathSeconds;
                             flashes.Add(("K.O.", Gold, endAt.Value));
+                            testLedger.Note(time, koWinner > 0, "K.O.");
                         }
                         if (audioOn && VoxelBreakSound.Landings(game.RecentLandings, step, breakStyle) is { } landingPcm && impactAudio.LimitBackground(time, landingPcm) is { } landed)
                         {
@@ -788,7 +812,16 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         };
                         var overlay = MatchOverlay(redRing, blueRing, redCaption, blueCaption, flashes, redDamage, blueDamage, time, untilKo || tv ? null : seconds, game, vp);
                         IEnumerable<UiShapeDraw> hudShapes = tv ? TvHud.Shapes(game, screen) : StaminaBars(game);
-                        if (!tv && _faceCam is not null)
+                        if (testHud is not null)
+                        {
+                            // テストの動画: 上の名前・ダメージ・時計・スタミナの代わりに、選手の札・時計・出来事・当たりの印（重い一撃の字は出来事の帯へ）。
+                            var (roundLabel, clock) = ClockOf(game, time, untilKo ? null : seconds);
+                            var (testText, testShapes) = testHud.Match(game, testLedger, redRing, blueRing, GearName(redWeapon), GearName(blueWeapon), time, roundLabel, clock, vp);
+                            overlay.InsertRange(0, testText);
+                            overlay.Add(ShotLabel.Draw(_shot, height));
+                            hudShapes = [.. testShapes, ShotLabel.Backing(_shot, height)];
+                        }
+                        else if (!tv && _faceCam is not null)
                         {
                             // 練習試合: WVC の中継と同じ配置（顔の窓は左下・右下、窓の下に名札とスタミナ、窓の内側に酸素の体の図）。
                             var (cornerText, cornerShapes) = practiceGraphics.MatchHud(game, _faceCam.Panel(screen, FaceSide.Left), _faceCam.Panel(screen, FaceSide.Right), redRing, blueRing, practiceClock: time);
@@ -894,6 +927,10 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         broadcast.Outcome = outcomeFields;
                     }
                     BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
+                    // テストの動画の結果: 勝敗は判定と同じ量（与えたダメージ = 相手の体の TotalDamage。拳・蹴り・武器のすべて）で決め、終わりのチェックサムを出す。
+                    var testResult = testHud is null ? default : TestResult(game, testLedger, redRing, blueRing, koWinner);
+                    log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"final checksum {game.StateChecksum():x16} at {time:0.000} s"));
+
                     for (var t = 0f; t < ResultSeconds; t += 1f / fps)
                     {
                         var (vp, eye) = CameraAt(game, ((TitleSeconds + (time / speed)) * 0.15f) + (t * 0.15f), frame);
@@ -903,6 +940,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                                 RoundScores(redRoundStart, game.Cpu.Condition.TotalDamage), RoundScores(blueRoundStart, game.Player.Condition.TotalDamage));
                             var (resultText, resultShapes) = show.Result(card, result, t, game, bodies);
                             Emit(vp, eye, resultText, resultShapes);
+                        }
+                        else if (testHud is not null)
+                        {
+                            var (resultText, resultShapes) = testHud.Result(testResult.Winner, finish, time, testResult.Red, testResult.Blue, testResult.Checksum, seed, MathF.Min(1f, t / 0.4f));
+                            Emit(vp, eye, [.. resultText, ShotLabel.Draw(_shot, height)], [.. resultShapes, ShotLabel.Backing(_shot, height)]);
                         }
                         else
                         {
@@ -1125,6 +1167,65 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     private static float[] RoundScores(List<float> roundStart, float now)
         => [.. roundStart.Select((start, i) => (i + 1 < roundStart.Count ? roundStart[i + 1] : now) - start)];
 
+    /// <summary>テストの動画の結果の中身（勝者 +1 赤 / −1 青 / 0 引き分け、左右の列、終わりのチェックサム）。</summary>
+    private readonly record struct TestOutcome(int Winner, TestVideoHud.ResultColumn Red, TestVideoHud.ResultColumn Blue, ulong Checksum);
+
+    /// <summary>
+    /// テストの動画の結果を試合から読む。K.O. ならその勝者、そうでなければ判定と同じ量（与えたダメージ = 相手の TotalDamage）の差が
+    /// 決まりの引き分けの幅（<see cref="MatchRules.DrawShare"/>・<see cref="MatchRules.DrawMinimum"/>、決まりが無ければ既定の値）より大きい側。
+    /// </summary>
+    private static TestOutcome TestResult(BoxingGame game, TestHudLedger ledger, string red, string blue, int? koWinner)
+    {
+        var redDealt = game.Cpu.Condition.TotalDamage;
+        var blueDealt = game.Player.Condition.TotalDamage;
+        var rules = game.Rules ?? new MatchRules();
+        // K.O. の後は世界ごと作り直す（選手も新しい体で TotalDamage は 0 から）: 長さを決めた動画が K.O. を越えて続いたら、取った K.O. の数で決める。
+        koWinner ??= game.PlayerWins != game.CpuWins ? Math.Sign(game.PlayerWins - game.CpuWins) : null;
+        var winner = koWinner ?? (MathF.Abs(redDealt - blueDealt) <= MathF.Max(rules.DrawMinimum, rules.DrawShare * (redDealt + blueDealt) / 2f) ? 0 : MathF.Sign(redDealt - blueDealt));
+        TestVideoHud.ResultColumn Column(Fighter f, string name, float dealt, int hits, int downs) =>
+            new(name, dealt, hits, downs, f.Consciousness, FighterVitals.BloodLoss(f), ledger.Bodies.Of(f).Wounds(), f.IsDead);
+        return new TestOutcome(winner, Column(game.Player, red, redDealt, ledger.RedHits, ledger.RedDowns), Column(game.Cpu, blue, blueDealt, ledger.BlueHits, ledger.BlueDowns), game.StateChecksum());
+    }
+
+    /// <summary>テストの動画の時計: 決まりがあればラウンドと残り（休みは BREAK）、長さを決めた試合は残り、K.O. までなら経過。</summary>
+    private static (string Label, string Clock) ClockOf(BoxingGame game, float time, float? seconds)
+    {
+        static string Minutes(float s)
+        {
+            var whole = (int)MathF.Ceiling(MathF.Max(0f, s));
+            return string.Create(CultureInfo.InvariantCulture, $"{whole / 60}:{whole % 60:00}");
+        }
+
+        if (game.Rules is { } rules)
+        {
+            return game.MatchOver ? ("FINAL", $"R{game.MatchRound}")
+                : game.InBreak ? ("BREAK", Minutes(game.BreakLeft))
+                : (string.Create(CultureInfo.InvariantCulture, $"ROUND {game.MatchRound}/{rules.Rounds}"), Minutes(game.RoundLeft));
+        }
+
+        return seconds is { } limit ? ("TEST", Minutes(limit - time)) : ("UNTIL K.O.", string.Create(CultureInfo.InvariantCulture, $"{(int)time / 60}:{(int)time % 60:00}"));
+    }
+
+    /// <summary>テストの動画のタイトルの札の中身（コーナーの名前・国・教科書・持つ物・身長、決まり・種・速さ）。</summary>
+    private TestBoutInfo BoutInfo(Contender red, Contender blue, MiniRing.Characters.FighterCharacter? redCharacter, MiniRing.Characters.FighterCharacter? blueCharacter,
+        MiniRing.Weapons.HandWear redWear, MiniRing.Weapons.HandWear blueWear, MiniRing.Weapons.WeaponKind? redWeapon, MiniRing.Weapons.WeaponKind? blueWeapon,
+        MatchRules? matchRules, int seed, float seconds, bool untilKo, bool referee)
+    {
+        static TestCorner Corner(Contender who, MiniRing.Characters.FighterCharacter? character, MiniRing.Weapons.HandWear wear, MiniRing.Weapons.WeaponKind? weapon) => new(
+            character?.HudName ?? BotNames.RingNameOf(who.Name),
+            character?.Country.Name ?? "",
+            character?.StyleName ?? who.Name,
+            weapon is { } kind ? MiniRing.Characters.FighterCharacter.WeaponLabel(kind) : MiniRing.Characters.FighterCharacter.WearLabel(wear, character?.StyleName ?? who.Name),
+            character?.Profile?.HeightCm ?? 0);
+
+        var length = matchRules is { } r
+            ? string.Create(CultureInfo.InvariantCulture, $"{r.Rounds} R × {r.RoundSeconds:0.#} s{(r.CountsDowns ? "" : "  ·  ダウンなし")}")
+            : untilKo ? string.Create(CultureInfo.InvariantCulture, $"K.O. まで（上限 {seconds:0} s）") : string.Create(CultureInfo.InvariantCulture, $"{seconds:0} s");
+        var rulesText = $"{_org.Name}  ·  {length}  ·  {(referee ? "レフェリーあり" : "レフェリーなし")}";
+        var tool = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(a => !a.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) ?? "video";
+        return new TestBoutInfo(tool, Corner(red, redCharacter, redWear, redWeapon), Corner(blue, blueCharacter, blueWear, blueWeapon), rulesText, seed, speed);
+    }
+
     /// <summary>名前とダメージの下のスタミナのメーター（左右）。</summary>
     private IEnumerable<UiShapeDraw> StaminaBars(BoxingGame game)
         => [.. TvHud.StaminaBar(new Vector2(28f, 92f), 140f, 8f, game.Player), .. TvHud.StaminaBar(new Vector2(width - 28f - 140f, 92f), 140f, 8f, game.Cpu)];
@@ -1286,7 +1387,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             new(seconds is { } limit ? string.Create(CultureInfo.InvariantCulture, $"{MathF.Max(0f, limit - time):0}") : string.Create(CultureInfo.InvariantCulture, $"{(int)time / 60}:{(int)time % 60:00}"), new Vector2(w * 0.5f, 22f), 34f, White, TextAnchor.Center),
         };
         list.AddRange(DownCountHud.Text(game, viewProjection, new Vector2(w, h), f => f == game.Player ? red : blue, f => f == game.Player ? Red : Blue));
-        if (game.Rules is not null)
+        if (Plain)
+        {
+            list.RemoveRange(0, 5); // テストの動画: 上の名前・ダメージ・時計は TestVideoHud の札（撮った物の 1 行も呼ぶ側が下地と一緒に足す）
+        }
+        else if (game.Rules is not null)
         {
             // テレビ中継: 上の名前・ダメージ・時間の代わりに、得点表と時計。
             list.RemoveRange(0, 5);
@@ -1300,11 +1405,6 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             list.RemoveRange(0, 5); // 練習試合の顔の窓つき: 上の名前・ダメージの代わりに、窓の下の名札と時計（TvShowGraphics.MatchHud）
         }
 
-        if (game.Rules is null && _faceCam is null && !tv && _shot.Length > 0)
-        {
-            list.Add(ShotLabel.Draw(_shot, h));
-        }
-
         // 顔の窓を左下・右下に置くときは、字幕を窓の内側へずらす。
         var captionInset = _faceCam is not null
             ? _faceCam.Panel(new Vector2(w, h), FaceSide.Left).WidthPx + 48f + (tv ? 0f : TvShowGraphics.StaminaFigureWidth(_faceCam.Panel(new Vector2(w, h), FaceSide.Left).HeightPx) + 14f)
@@ -1312,7 +1412,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var captionY = tv || _faceCam is not null ? _captionY : h - 96f;
         AddCaption(list, redCaption, new Vector2(captionInset, captionY), TextAnchor.Left, Red, time);
         AddCaption(list, blueCaption, new Vector2(w - captionInset, captionY), TextAnchor.Right, Blue, time);
-        for (var i = 0; i < flashes.Count; i++)
+        for (var i = 0; i < (Plain ? 0 : flashes.Count); i++) // テストの動画の重い一撃・骨折・K.O. は出来事の帯（TestVideoHud）
         {
             var (text, color, until) = flashes[i];
             var age = 0.7f - (until - time);

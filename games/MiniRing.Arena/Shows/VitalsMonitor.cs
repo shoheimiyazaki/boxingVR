@@ -52,7 +52,7 @@ internal sealed class VitalsMonitor
     }
 
     /// <summary>
-    /// 動脈圧 [mmHg] の値（0..1 に正規化した縦の位置は ÷ <see cref="PressureScale"/>）。拡張期は心臓の働きに比例（75 mmHg）、脈の振れ幅は心臓の働き × 送りきれている割合（45 mmHg）。死ねば 0。
+    /// 動脈圧 [mmHg] の値（0..1 に正規化した縦の位置は ÷ <see cref="PressureScale"/>）。拡張期は心臓の働きと体の動脈の圧（出血で下がる）の小さい方に比例（75 mmHg）、脈の振れ幅は心臓の働き × 送りきれている割合（45 mmHg）。死ねば 0。
     /// </summary>
     internal static float ArterialPressure(Fighter f)
     {
@@ -61,7 +61,7 @@ internal sealed class VitalsMonitor
             return 0f;
         }
 
-        var heart = f.HeartFunction;
+        var heart = MathF.Min(f.HeartFunction, f.ArterialPressure); // 体の動脈の圧（心臓の残り × 血の量: Fighter.Circulation）。出血で下がる
         var swing = 45f * heart * (1f - (0.6f * f.Pallor));
         return (75f * heart) + (swing * PressureShape(f.HeartPhase));
     }

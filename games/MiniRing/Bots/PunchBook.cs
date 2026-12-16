@@ -168,6 +168,11 @@ public sealed record PunchBook
         float extend = 1f, float sweep = 0f)
         => PunchMove.From(new PunchSpec(lead, lateral, low, overshoot, duration, toBody, headShift, stepIn, extend, sweep));
 
+    /// <summary>Names used by move files and the exporter.</summary>
+    public static IReadOnlyDictionary<string, Technique> Names { get; } =
+        new System.Collections.ObjectModel.ReadOnlyDictionary<string, Technique>(
+            Enum.GetValues<Technique>().ToDictionary(t => t.ToString().ToLowerInvariant(), t => t, StringComparer.Ordinal));
+
     public PunchMove MoveOf(Technique technique) => technique switch
     {
         Technique.Jab => Jab,

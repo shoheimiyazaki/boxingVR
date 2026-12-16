@@ -34,11 +34,15 @@ internal sealed class CornerTally
 
     public bool Dead { get; set; }
 
+    public SortedDictionary<string, float> DamageByZone { get; } = new(StringComparer.Ordinal);
+
     public SortedDictionary<string, TechniqueCount> Techniques { get; } = new(StringComparer.Ordinal);
 
     public JsonObject ToJson()
     {
         var techniques = new JsonObject();
+        var zones = new JsonObject();
+        foreach (var (zone, damage) in DamageByZone) { zones[zone] = Round(damage); }
         foreach (var (name, c) in Techniques)
         {
             techniques[name] = new JsonObject { ["thrown"] = c.Thrown, ["landed"] = c.Landed, ["damage"] = Round(c.Damage) };
@@ -58,6 +62,7 @@ internal sealed class CornerTally
             ["selfWeaponDamage"] = Round(SelfDamage),
             ["downSeconds"] = Round(DownSeconds),
             ["dead"] = Dead,
+            ["damageTakenByZone"] = zones,
             ["techniques"] = techniques,
         };
     }
@@ -124,6 +129,19 @@ internal static class KitBout
         return Count(game, fighter.Id, opponent.Id, seed, seconds, null, null);
     }
 
+    public static BoutSummary Spar(FighterCharacter red, FighterCharacter blue, int seed, float seconds, DummyMode? dummy)
+    {
+        var corners = CharacterBout.For(red, blue, seed);
+        if (dummy is { } mode)
+        {
+            // 青の武器を外し、赤の操作元は通常のキャラ解決を維持する。
+            corners = corners with { Cpu = _ => new DummyControl(mode), CpuWeapon = null,
+                CpuControlStyle = null };
+        }
+        using var game = new BoxingGame(seed: seed, corners: corners);
+        return Count(game, red.Id, dummy is null ? blue.Id : $"dummy:{dummy.Value.ToString().ToLowerInvariant()}", seed, seconds, null, null);
+    }
+
     private static BoutSummary Count(BoxingGame game, string redId, string blueId, int seed, float seconds, Action<BoxingGame, float>? observe, Action<BoxingGame, float>? beforeStep,
         Replay.ReplayRecorder? recorder = null)
     {
@@ -137,6 +155,8 @@ internal static class KitBout
         var steps = (int)MathF.Ceiling(seconds / StepDt);
         for (var i = 0; i < steps; i++)
         {
+            McpExecution.Check();
+            if (i % 60 == 0) { McpExecution.Report($"試合 {i / 60}/{seconds:0} 秒 / Bout"); }
             beforeStep?.Invoke(game, (i + 1) * StepDt);
             if (recorder is null) { game.Step(default, StepDt); } else { recorder.Step(game, default, StepDt); }
             observe?.Invoke(game, (i + 1) * StepDt);
@@ -145,11 +165,13 @@ internal static class KitBout
             foreach (var hit in game.RecentHits)
             {
                 Add(hit.Attacker == game.Player ? red : blue, hit.Damage);
+                AddZone(hit.Victim == game.Player ? red : blue, hit.Zone, hit.Damage);
             }
 
             foreach (var hit in game.WeaponHits)
             {
                 Add(hit.Attacker == game.Player ? red : blue, hit.Damage);
+                AddZone(hit.Victim == game.Player ? red : blue, hit.Zone, hit.Damage);
             }
 
             foreach (var own in game.SelfWeaponHits)
@@ -223,6 +245,12 @@ internal static class KitBout
     {
         attacker.Hits++;
         attacker.Damage += damage;
+    }
+
+    private static void AddZone(CornerTally victim, HitZone zone, float damage)
+    {
+        var key = zone.ToString();
+        victim.DamageByZone[key] = victim.DamageByZone.GetValueOrDefault(key) + damage;
     }
 
     private static void Merge(CornerTally tally, BotStats stats)

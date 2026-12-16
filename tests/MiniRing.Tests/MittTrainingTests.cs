@@ -143,7 +143,9 @@ public sealed class MittSessionTests
         var champion = BotCatalog.Style("champion") with { LungeRange = 0f, LungeCounter = 0f, LungeExit = 0f, PunchDrive = 0f };
         var guarded = champion with { DefenseRate = 1f };
         var open = champion with { DefenseRate = 0f };
-        int[] seeds = [31, 32, 33];
+        // 2026-12-16（体の版 130、脚のバネを捨てなくなった）: 種 31〜33 の 3 本では守る・守らないとも 95 % で並んだ（1 本 7 発の返しで、種ごとに 57〜100 % と揺れる）。
+        // 12 本では守る 94.0 %・守らない 91.7 %（49121a62 では 92.9 % と 83.3 %）。守りの率の効き目は残っていて、3 本の平均では揺れに埋もれるので 12 本で見る。
+        int[] seeds = [.. Enumerable.Range(31, 12)];
         IReadOnlyList<BagRound> plan = [new("1-2", 20f)];
         var withDefense = seeds.Average(s => MittSession.Run(guarded, null, plan, s).EvadeRate);
         var without = seeds.Average(s => MittSession.Run(open, null, plan, s).EvadeRate);

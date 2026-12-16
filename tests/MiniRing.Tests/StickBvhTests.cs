@@ -89,7 +89,9 @@ public sealed class StickBvhTests
             slip += Vector3.Distance(frame.Tip(other), positions[gripEnd]);
         }
 
-        Assert.IsTrue(slip / result.Frames.Count < 0.0845f, $"もう一方の手首は握りの点の近く（平均 {slip / result.Frames.Count * 100f:0.0} cm）");
+        // 柄を上から握る手の手首は、柄の握る所から峰の側へ GripHand.WristFromHandle（約 8 cm）ずれた所にある（体の版 131）。
+        var wristOffset = MiniRing.Weapons.GripHand.WristFromHandle(Hand.Left, MiniRing.Weapons.Weapon.HandleObliqueOf(MiniRing.Weapons.WeaponKind.Katana)).Length();
+        Assert.IsTrue(slip / result.Frames.Count < 0.0845f + wristOffset, $"もう一方の手首は握りの点の近く（平均 {slip / result.Frames.Count * 100f:0.0} cm、手首のずれ {wristOffset * 100f:0.0} cm）");
     }
 
     [TestMethod]

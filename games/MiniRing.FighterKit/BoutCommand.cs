@@ -26,14 +26,31 @@ internal static class BoutCommand
         var seed = args.Int("seed", 1);
         var replayPath = args.Get("replay") is { } replayRequested ? Kit.OutputPath(replayRequested, "--replay") : null;
         BoutSummary bout;
+        var stagedReplay = replayPath is not null && McpExecution.Current.Value is not null
+            ? Path.Combine(Path.GetDirectoryName(replayPath)!, ".vgv-replay-" + Guid.NewGuid().ToString("N"))
+            : null;
         try
         {
-            using var replay = replayPath is null ? null : new FileStream(replayPath, FileMode.Create, FileAccess.Write, FileShare.Read);
-            bout = KitBout.Run(red.Character, blue.Character, seed, seconds, replay: replay);
+            using (var replay = replayPath is null ? null : new FileStream(stagedReplay ?? replayPath, FileMode.Create, FileAccess.Write, FileShare.Read))
+            {
+                bout = KitBout.Run(red.Character, blue.Character, seed, seconds, replay: replay);
+            }
+            McpExecution.Check();
+            if (stagedReplay is not null)
+            {
+                File.Move(stagedReplay, replayPath!, overwrite: true);
+            }
         }
-        catch (Exception e) when (e is not (KitException or IOException or UnauthorizedAccessException))
+        catch (Exception e) when (e is not (KitException or IOException or UnauthorizedAccessException or OperationCanceledException))
         {
             throw new KitException(ExitCodes.CheckFailed, "bout", $"試合の中で例外: {e.GetType().Name}: {e.Message}", $"Exception during the bout: {e.GetType().Name}: {e.Message}");
+        }
+        finally
+        {
+            if (stagedReplay is not null && File.Exists(stagedReplay))
+            {
+                File.Delete(stagedReplay);
+            }
         }
 
         if (replayPath is not null)

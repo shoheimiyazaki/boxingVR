@@ -623,9 +623,11 @@ public static class WeaponDefense
     /// 体の線が残る深さの、読む間の平均が小さい（振りは弧を描くので直線の読みはずれるが、この球の外へは届かない。ドリルで直線の読みだけに
     /// 頼ると屈んで打たれた）、(3) 直線に進めた来る線の点のうち体の線へ <see cref="SwordDefense.Margin"/> より近づくものの速さの 2 乗が小さい、
     /// (4) 来る線からいちばん離れる。
+    /// <paramref name="keepAway"/> が正なら、相手の胸を中心にその半径の球（相手の届く距離 + 踏み込み + 余裕。自分の方が遠くまで届く剣士が保つ遠間、
+    /// <c>SwordsmanBot.HoldTheirs</c>）も、(2) の届く範囲と同じ深さに数える: 来る 1 本の線から外すだけでなく、相手の届く所から出る向きを選ぶ。
     /// </summary>
     /// <returns>移動の指令（ワールド、長さ 1 = 歩く速さ）と、頭のずれ [腕の長さ]。</returns>
-    public static (Vector3 Move, Vector3 Head) BestStep(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed, Vector3 face)
+    public static (Vector3 Move, Vector3 Head) BestStep(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed, Vector3 face, float keepAway = 0f)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(defense);
@@ -654,6 +656,12 @@ public static class WeaponDefense
                     var lean = headWorld * MathF.Min(1f, tau / defense.HeadTime);
                     var a = top + shift + lean;
                     var b = bottom + shift;
+                    if (keepAway > 0f)
+                    {
+                        var chest = sense.OpponentChest + (sense.OpponentVelocity * (defense.Follow * tau));
+                        depth += MathF.Max(0f, keepAway - Vector3.Distance(chest with { Y = 0f }, ClosestOnSegment(chest, a, b) with { Y = 0f }));
+                    }
+
                     foreach (var line in swinging)
                     {
                         // 届く範囲（肩から腕の長さ + 武器の長さの球）にどれだけ深く残っているか。弧を描く振りは直線の読みからずれるが、

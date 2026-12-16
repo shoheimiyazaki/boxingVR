@@ -86,7 +86,8 @@ public static class BoxerAnatomy
 
     /// <summary>
     /// 動脈（大動脈と、その枝のうち CT で管として追える太さのもの。<c>tools/ct-body</c> が CT から置く。生成の体には無い）。
-    /// 壁は肉と同じ強さ・密度の柔らかい組織で、致命的ではない（出血のモデルが無いので、切れても死なない。近道: docs/DEBT.md「左右の部位の格子と CT の体」）。
+    /// 壁は肉と同じ強さ・密度の柔らかい組織。切れると血が出る（<see cref="Vasculature"/>・<c>Fighter.Circulation</c>）: 残りの割合では死なず、失った血と脳へ届く酸素で倒れ・死ぬ。
+    /// 首の頸動脈は CT に写っていないので、肉の材質のまま <see cref="BoxerSpine.CarotidCells"/> の位置を出血のモデルが数える。
     /// 血の染みは乗せない（削れて出てきた管が赤い線のまま見えるように）。
     /// </summary>
     public const byte Artery = 26;

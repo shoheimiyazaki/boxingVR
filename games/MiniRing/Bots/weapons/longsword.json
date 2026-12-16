@@ -21,6 +21,7 @@
     "Flat": false
   },
   "HitAndAway": null,
+  "Lunge": { "Reach": 0.85, "Landing": 0.28, "Settle": 0.3, "Ready": 0, "Ease": 0.3, "Damping": 0.5 },
   "Aim": {
     "Gain": 1,
     "Lead": 0.6,

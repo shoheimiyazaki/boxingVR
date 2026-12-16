@@ -33,6 +33,12 @@ public sealed record WeaponStyle
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら武器の基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 
+    /// <summary>間合いの際で待ち、脚のバネの踏み込みで技の間合いへ詰める（<see cref="SwordLunge"/>）。null なら歩いて詰める（今まで）。</summary>
+    public SwordLunge? Lunge { get; init; }
+
+    /// <summary>構えの足の置き方（<see cref="FootStance"/>、刀は右足が前）。null なら体の調整の構え（ボクサーと同じ左足が前）。</summary>
+    public FootStance? Feet { get; init; }
+
     /// <summary>狙いの付け方（通り道のずらし方）。</summary>
     public AimTuning Aim { get; init; } = new();
 
@@ -158,6 +164,8 @@ public sealed record WeaponStyle
         _ = HitAndAway?.Validated();
         _ = Aim.Validated();
         _ = Stance?.Validated();
+        _ = Lunge?.Validated();
+        _ = Feet?.Validated();
         if (Clearance is { } clearance)
         {
             Check(clearance);
@@ -233,11 +241,13 @@ public sealed record WeaponStyle
         InRange(c.MaxTilt, 0f, 1.6f, "Clearance.MaxTilt");
     }
 
-    private static void Check(SwingPacing p)
+    internal static void Check(SwingPacing p)
     {
         InRange(p.GripSlack, 0.02f, 2f, "Pacing.GripSlack");
         InRange(p.AngleSlack, 0.05f, 3f, "Pacing.AngleSlack");
         InRange(p.Floor, 0.01f, 1f, "Pacing.Floor");
+        InRange(p.Lag, 0f, 0.5f, "Pacing.Lag");
+        InRange(p.Lead, 0f, 1f, "Pacing.Lead");
     }
 
     internal static void InRange(float value, float min, float max, string name)
