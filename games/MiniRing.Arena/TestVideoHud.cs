@@ -253,8 +253,10 @@ internal sealed class TestVideoHud(int width, int height)
         var wounds = bodies.Of(fighter).Wounds().Take(2).ToArray();
         var bloodLoss = FighterVitals.BloodLoss(fighter);
         var brain = FighterVitals.BrainOxygen(fighter);
+        var parts = fighter.ConsciousnessBreakdown();
+        var note = fighter.IsDead ? null : ConsciousNote(parts);
         var rows = 2 + (bloodLoss is null ? 0 : 1) + (brain is null ? 0 : 1);
-        var h = (66f + (rows * 21f) + (wounds.Length > 0 ? 6f + (wounds.Length * 17f) : 0f) + 8f) * s;
+        var h = (66f + (rows * 21f) + (note is null ? 0f : NoteHeight) + (wounds.Length > 0 ? 6f + (wounds.Length * 17f) : 0f) + 8f) * s;
         shapes.Add(new UiShapeDraw(new Vector2(x + (w / 2f), y + (h / 2f)), new Vector2(w, h), Panel, new Vector4(10f * s), PanelEdge, 1.2f, 1f));
         shapes.Add(UiShapeDraw.Rounded(new Vector2(x + (w / 2f), y + (2.5f * s)), new Vector2(w - (20f * s), 3f * s), 1.5f * s, color));
 
@@ -275,8 +277,15 @@ internal sealed class TestVideoHud(int width, int height)
         text.Add(new ScreenTextDraw(stats, new Vector2(nameX, y + (38f * s)), 14f * s, Gold, anchor));
 
         var rowY = y + (66f * s);
-        Bar(text, shapes, x, rowY, w, left, "意識", fighter.Consciousness, ConsciousColor(fighter.Consciousness));
+        ConsciousRow(text, shapes, x, rowY, w, left, parts, note);
         rowY += 21f * s;
+        if (note is { } why)
+        {
+            // 意識が立ち直れる線の下にいる訳: 脳しんとうなら抜けるまでの秒（減っていく）、酸素・脳の組織なら ✕（待っても戻らない）。
+            text.Add(new ScreenTextDraw(why.Text, new Vector2(nameX, rowY - (9f * s)), 13f * s, why.Hopeless ? Hurt : Gold, anchor));
+            rowY += NoteHeight * s;
+        }
+
         StaminaRow(text, shapes, x, rowY, w, left, fighter);
         rowY += 21f * s;
         if (bloodLoss is { } loss)
@@ -315,6 +324,70 @@ internal sealed class TestVideoHud(int width, int height)
         var fill = MathF.Max(8f * s, Math.Clamp(value, 0f, 1f) * barWidth);
         var fillCenter = left ? barLeft + (fill / 2f) : barLeft + barWidth - (fill / 2f);
         shapes.Add(UiShapeDraw.Rounded(new Vector2(fillCenter, cy), new Vector2(fill, 8f * s), 4f * s, value <= 0.001f ? Track : color));
+    }
+
+    /// <summary>意識の訳の 1 行の高さ（札の単位）。</summary>
+    private const float NoteHeight = 18f;
+
+    /// <summary>
+    /// 意識の行: バーは今の意識、その奥の淡いバーは脳しんとうが全部抜けたら届く上限（脳の組織 × 脳の酸素の働き）、細い縦の線は立ち直れる線。
+    /// 意識が 0 でも上限が満ちていれば「脳しんとうで押さえられているだけ（待てば戻る）」と見える。待っても戻らないときは数字の所が ✕。
+    /// </summary>
+    private void ConsciousRow(List<ScreenTextDraw> text, List<UiShapeDraw> shapes, float x, float rowY, float w, bool left, ConsciousnessParts parts, ConsciousnessNote? note)
+    {
+        var s = S;
+        var (barLeft, barWidth) = BarSpan(x, w);
+        var value = parts.Consciousness;
+        Label(text, x, w, rowY, "意識", note is { Hopeless: true } ? "✕" : string.Create(CultureInfo.InvariantCulture, $"{value * 100f:0}"));
+        shapes.Add(UiShapeDraw.Rounded(new Vector2(barLeft + (barWidth / 2f), rowY), new Vector2(barWidth, 8f * s), 4f * s, Track));
+        float Center(float fill) => left ? barLeft + (fill / 2f) : barLeft + barWidth - (fill / 2f);
+        var ceiling = Math.Clamp(parts.Clear, 0f, 1f);
+        if (ceiling > value + 0.005f)
+        {
+            var ghost = MathF.Max(8f * s, ceiling * barWidth);
+            var tint = ConsciousColor(ceiling);
+            shapes.Add(UiShapeDraw.Rounded(new Vector2(Center(ghost), rowY), new Vector2(ghost, 8f * s), 4f * s, tint with { W = 0.28f }));
+        }
+
+        if (value > 0.001f)
+        {
+            var fill = MathF.Max(8f * s, Math.Clamp(value, 0f, 1f) * barWidth);
+            shapes.Add(UiShapeDraw.Rounded(new Vector2(Center(fill), rowY), new Vector2(fill, 8f * s), 4f * s, ConsciousColor(value)));
+        }
+
+        var lineX = left ? barLeft + (parts.RecoverLine * barWidth) : barLeft + barWidth - (parts.RecoverLine * barWidth);
+        shapes.Add(UiShapeDraw.Rounded(new Vector2(lineX, rowY), new Vector2(1.5f * s, 13f * s), 0.75f * s, White with { W = 0.7f }));
+    }
+
+    /// <summary>意識の訳の 1 行（文と、待っても戻らないか）。</summary>
+    internal readonly record struct ConsciousnessNote(string Text, bool Hopeless);
+
+    /// <summary>
+    /// 意識が立ち直れる線の下にいる訳（線より上なら null）。脳しんとうは今の量と、抜けて線へ届くまでの秒（毎秒減る）。
+    /// 脳へ届く酸素・脳の組織が足かせなら ✕ と、今の値と要る値（待っても戻らない）。読む値は <see cref="Fighter.ConsciousnessBreakdown"/> だけ。
+    /// </summary>
+    internal static ConsciousnessNote? ConsciousNote(ConsciousnessParts p)
+    {
+        var c = CultureInfo.InvariantCulture;
+        if (p.Limiter == "none")
+        {
+            return null;
+        }
+
+        if (p.Limiter == "concussion")
+        {
+            return new ConsciousnessNote(string.Create(c, $"脳しんとう {p.Concussion:0.00}  立てるまで {MathF.Ceiling(p.WaitSeconds):0} 秒"), false);
+        }
+
+        // 脳しんとうが抜けても線に届かない: 脳の組織が線より下か、脳へ届く酸素が 0 から戻すのに要る量より少なければ、待っても戻らない。
+        if (p.BrainTissue < p.RecoverLine)
+        {
+            return new ConsciousnessNote(string.Create(c, $"✕ 戻らない: 脳の組織 {p.BrainTissue * 100f:0}%（要る {p.RecoverLine * 100f:0}%）"), true);
+        }
+
+        return p.BrainSupply < p.SupplyToWake
+            ? new ConsciousnessNote(string.Create(c, $"✕ 戻らない: 脳へ届く酸素 {p.BrainSupply * 100f:0}%（要る {p.SupplyToWake * 100f:0}%）"), true)
+            : new ConsciousnessNote(string.Create(c, $"脳の酸素が戻っている  脳 O₂ {p.BrainOxygen * 100f:0}%（届く {p.BrainSupply * 100f:0}%）"), false);
     }
 
     /// <summary>スタミナの行: 中継と同じメーター（鈍る・危ないの区域、尽きかけの点滅。<see cref="TvHud.StaminaBar(Vector2, float, float, Fighter)"/>）。</summary>

@@ -23,6 +23,30 @@ public sealed partial class TestVideoHudTests
     }
 
     [TestMethod]
+    public void ConsciousNote_CountsDownAConcussion_AndCrossesOutWhatWaitingCannotFix()
+    {
+        static ConsciousnessParts Parts(float clear, float concussion, float tissue = 1f, float supply = 1f, float toWake = 0.36f)
+        {
+            var line = FighterTuning.Default.KnockoutConsciousness;
+            var shed = MathF.Max(0f, concussion - (clear - line));
+            var wait = clear < line ? float.PositiveInfinity : shed / FighterTuning.Default.ConcussionRecoveryRate;
+            return new ConsciousnessParts(Math.Clamp(clear - concussion, 0f, 1f), tissue, clear / tissue, clear, concussion, line, shed, wait,
+                clear, supply, 1f, toWake, 1f, 1f, 1f, 0f, 1f, 0f, true);
+        }
+
+        Assert.IsNull(TestVideoHud.ConsciousNote(Parts(1f, 0f)), "立ち直れる線より上なら訳は出さない");
+
+        var early = TestVideoHud.ConsciousNote(Parts(1f, 1.9f))!.Value;
+        var later = TestVideoHud.ConsciousNote(Parts(1f, 1.5f))!.Value;
+        Assert.IsFalse(early.Hopeless, "脳しんとうは待てば抜ける");
+        Assert.AreNotEqual(early.Text, later.Text, "脳しんとうが抜けるにつれ、立てるまでの秒が減っていく");
+
+        Assert.IsTrue(TestVideoHud.ConsciousNote(Parts(0f, 0f, supply: 0.1f))!.Value.Hopeless, "脳へ届く酸素が戻すのに要る量より少なければ ✕");
+        Assert.IsFalse(TestVideoHud.ConsciousNote(Parts(0.1f, 0f, supply: 0.8f))!.Value.Hopeless, "届く酸素が足りていれば、蓄えは戻っていく（✕ にしない）");
+        Assert.IsTrue(TestVideoHud.ConsciousNote(Parts(0.2f, 0f, tissue: 0.2f))!.Value.Hopeless, "脳の組織が線より下なら ✕");
+    }
+
+    [TestMethod]
     public void Ledger_CountsHitsAndOwnsWoundsOnlyFromEvents()
     {
         using var game = new BoxingGame(seed: 5, corners: new BoxingCorners("swarmer",
