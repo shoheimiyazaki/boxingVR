@@ -171,6 +171,7 @@ try
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "out")),
         "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
+        "elbowcard" => MiniRing.Arena.MotionTools.ElbowCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.ElbowCard.OptionNames)),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
         "hitlog" => MiniRing.Arena.MotionTools.HitLogCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.HitLogCommand.OptionNames)),

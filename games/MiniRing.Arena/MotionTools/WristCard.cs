@@ -22,7 +22,7 @@ internal static class WristCard
 
     private const float Dt = 1f / 240f;
 
-    private sealed record Row(float Time, bool Active, float TipSpeed, float ShoulderShare, float ElbowShare, float WristShare, float AngleR, float AngleL, float ElbowR, float ElbowL, float Elevation, bool GripL = false, Vector3 Wrist = default, float ReachCmd = 0f, float ReachAct = 0f, float Axial = 0f);
+    private sealed record Row(float Time, bool Active, float TipSpeed, float ShoulderShare, float ElbowShare, float WristShare, float AngleR, float AngleL, float ElbowR, float ElbowL, float Elevation, bool GripL = false, Vector3 Wrist = default, float ReachCmd = 0f, float ReachAct = 0f, float Axial = 0f, float ThetaR = 0f, int OwnCells = 0);
 
     public static int Run(Options o)
     {
@@ -34,7 +34,7 @@ internal static class WristCard
         var c = CultureInfo.InvariantCulture;
         var summary = new StringBuilder();
         summary.AppendLine(string.Create(c, $"# wristcard {who.Id} physics {Fighter.PhysicsVersion} logic {MiniRing.Bots.BoxerBot.LogicVersion} seed {seed} {o.Get("label") ?? ""}"));
-        summary.AppendLine("form\ttipPeak m/s\tshoulder+trunk\telbow\twrist\tangleR min..max deg\tangleR at peak\telbowR min..max\tcells\tself\timpact m/s\tthrust m/s");
+        summary.AppendLine("form\ttipPeak m/s\tshoulder+trunk\telbow\twrist\tangleR min..max deg\tangleR at peak\telbowR min..max\tcells\tself\timpact m/s\tthrust m/s\tinward elbow max deg\tinward share");
         foreach (var form in forms)
         {
             var tuneName = o.Get("tune") ?? "trained";
@@ -55,14 +55,14 @@ internal static class WristCard
             var fast = search.Where(r => r.TipSpeed >= 0.5f * peak.TipSpeed).ToList();
             float Mean(Func<Row, float> f) => fast.Sum(r => f(r) * r.TipSpeed * r.TipSpeed) / fast.Sum(r => r.TipSpeed * r.TipSpeed);
             summary.AppendLine(string.Create(c,
-                $"{form}\t{peak.TipSpeed:0.00}\t{Mean(r => r.ShoulderShare):0.00}\t{Mean(r => r.ElbowShare):0.00}\t{Mean(r => r.WristShare):0.00}\t{swing.Min(r => r.AngleR):0}..{swing.Max(r => r.AngleR):0}\t{peak.AngleR:0}\t{swing.Min(r => r.ElbowR):0}..{swing.Max(r => r.ElbowR):0}\t{outcome.Cells}\t{outcome.SelfCells}\t{outcome.ImpactSpeed:0.00}\t{search.Max(r => r.Axial):0.00}"));
+                $"{form}\t{peak.TipSpeed:0.00}\t{Mean(r => r.ShoulderShare):0.00}\t{Mean(r => r.ElbowShare):0.00}\t{Mean(r => r.WristShare):0.00}\t{swing.Min(r => r.AngleR):0}..{swing.Max(r => r.AngleR):0}\t{peak.AngleR:0}\t{swing.Min(r => r.ElbowR):0}..{swing.Max(r => r.ElbowR):0}\t{outcome.Cells}\t{outcome.SelfCells}\t{outcome.ImpactSpeed:0.00}\t{search.Max(r => r.Axial):0.00}\t{swing.Max(r => r.ThetaR):0}\t{swing.Count(r => r.ThetaR > ElbowCard.InwardDegrees) / (float)swing.Count:0.00}"));
             if (o.Get("out") is { } outPath)
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
-                var tsv = new StringBuilder("time\tactive\ttip\tshoulder\telbow\twrist\tangleR\tangleL\telbowR\telbowL\televation\tgripL\tdorsalR\tradialR\ttwistR\treachCmd\treachAct\n");
+                var tsv = new StringBuilder("time\tactive\ttip\tshoulder\telbow\twrist\tangleR\tangleL\telbowR\telbowL\televation\tgripL\tdorsalR\tradialR\ttwistR\treachCmd\treachAct\tthetaR\townCells\n");
                 foreach (var r in rows.Where(r => r.Active))
                 {
-                    tsv.AppendLine(string.Create(c, $"{r.Time:0.000}\t{(r.Active ? 1 : 0)}\t{r.TipSpeed:0.000}\t{r.ShoulderShare:0.000}\t{r.ElbowShare:0.000}\t{r.WristShare:0.000}\t{r.AngleR:0.0}\t{r.AngleL:0.0}\t{r.ElbowR:0.0}\t{r.ElbowL:0.0}\t{r.Elevation:0.0}\t{(r.GripL ? 1 : 0)}\t{r.Wrist.X:0.0}\t{r.Wrist.Y:0.0}\t{r.Wrist.Z:0.0}\t{r.ReachCmd:0.00}\t{r.ReachAct:0.00}"));
+                    tsv.AppendLine(string.Create(c, $"{r.Time:0.000}\t{(r.Active ? 1 : 0)}\t{r.TipSpeed:0.000}\t{r.ShoulderShare:0.000}\t{r.ElbowShare:0.000}\t{r.WristShare:0.000}\t{r.AngleR:0.0}\t{r.AngleL:0.0}\t{r.ElbowR:0.0}\t{r.ElbowL:0.0}\t{r.Elevation:0.0}\t{(r.GripL ? 1 : 0)}\t{r.Wrist.X:0.0}\t{r.Wrist.Y:0.0}\t{r.Wrist.Z:0.0}\t{r.ReachCmd:0.00}\t{r.ReachAct:0.00}\t{r.ThetaR:0.0}\t{r.OwnCells}"));
                 }
 
                 File.WriteAllText(outPath.Replace(".tsv", "", StringComparison.Ordinal) + "." + form + ".tsv", tsv.ToString());
@@ -98,7 +98,8 @@ internal static class WristCard
             MathF.Asin(Math.Clamp(blade.Y, -1f, 1f)) * 180f / MathF.PI, me.HandGripOn(Hand.Left) is not null,
             me.WristAngles(Hand.Right) is { } a ? new Vector3(a.Dorsal, a.Radial, a.Twist) * (180f / MathF.PI) : new Vector3(float.NaN),
             Vector3.Distance(me.HandTargetWorld(Hand.Right), me.ShoulderPosition(Hand.Right)) / me.ArmReach,
-            Vector3.Distance(me.GloveCenter(Hand.Right), me.ShoulderPosition(Hand.Right)) / me.ArmReach, Vector3.Dot(vTip, blade));
+            Vector3.Distance(me.GloveCenter(Hand.Right), me.ShoulderPosition(Hand.Right)) / me.ArmReach, Vector3.Dot(vTip, blade),
+            ElbowCard.Theta(me, Hand.Right), me.Voxels?.Parts.Sum(p => p.Body.Grid.FilledCount) ?? 0);
     }
 
     /// <summary>前腕（肘 → 拳の中心）と刃の向きのなす角 [deg]。</summary>
