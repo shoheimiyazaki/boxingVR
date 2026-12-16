@@ -164,4 +164,16 @@ public sealed class SwingPacingTests
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => WeaponStyle.Check(new SwingPacing(Lag: 0.6f)));
     }
+
+    [TestMethod]
+    public void TheWindowAppliesOnlyBeforeAStrike_WhenLeadIsSet()
+    {
+        // 的を通る時刻 0.8 s、その前 0.25 s だけ経路の上の遅れを待たない。振りかぶり（0.4 s）は今の目標から測って待つ。
+        var struck = Line with { Strikes = [0.8f] };
+        var pacing = new SwingPacing(Lag: 0.2f, Lead: 0.25f);
+
+        Assert.AreEqual(1f, pacing.Gate(struck, 0.7f, GripAt(0.6f), Vector3.UnitZ), 1e-4f, "斬る区間の遅れは待たない");
+        Assert.IsLessThan(0.9f, pacing.Gate(struck, 0.4f, GripAt(0.3f), Vector3.UnitZ), "振りかぶりの遅れは待つ");
+        Assert.IsLessThan(0.9f, pacing.Gate(Line, 0.7f, GripAt(0.6f), Vector3.UnitZ), "的の無い型は待つ");
+    }
 }
