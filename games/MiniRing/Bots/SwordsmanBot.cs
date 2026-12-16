@@ -417,7 +417,7 @@ public sealed class SwordsmanBot : IFighterControl
         : _techniques.Where(t => Weights.GetValueOrDefault(t.Name, 1f) > 0f).ToList() is { Count: > 0 } positive ? positive : _techniques;
 
     /// <summary>
-    /// 技を決めて歩いて詰める（計画）の候補にする技の間合いの下限 [m]（<see cref="MotionTechnique.Range"/>）。
+    /// 技を決めて歩いて詰める（計画）の候補にする技の間合いの下限 [m]（型の形の間合い <see cref="MotionTechnique.KindRange"/>）。
     /// これより間合いが短い技（柄頭打ち・前蹴り・押し斬りなど、剣の間合いの内側の技）は、自分から近づいて出す技にはならず、
     /// 相手がすでに近い（今の距離が計画の候補でいちばん短い技の間合いより短い）とき、または相手が詰めてきて迎え撃つときだけ、
     /// 全部の技の中から今の距離に間合いが合う技として選ばれる。0 なら全部が計画の候補（今までの選び方）。
@@ -429,7 +429,7 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>計画の候補: <see cref="Pool"/> のうち間合いが <see cref="PlanMinReach"/> 以上の技（内側の技が <see cref="Pool"/> に無ければ <see cref="Pool"/> そのもの）。</summary>
     private IReadOnlyList<MotionTechnique> PlanPool => _planPool ??= PlanMinReach <= 0f
         ? Pool
-        : Pool.Where(t => t.Range >= PlanMinReach).ToList() is { Count: > 0 } far && far.Count < Pool.Count ? far : Pool;
+        : Pool.Where(t => t.KindRange >= PlanMinReach).ToList() is { Count: > 0 } far && far.Count < Pool.Count ? far : Pool;
 
     /// <summary>テスト用: 相手が距離 <paramref name="distance"/> [m] にいるときに決める計画の技（<see cref="ChoosePlan"/> と同じ）。</summary>
     internal MotionTechnique PlanAt(float distance)

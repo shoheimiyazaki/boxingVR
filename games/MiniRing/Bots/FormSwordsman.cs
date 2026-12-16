@@ -136,14 +136,19 @@ public static class FormSwordsman
 
     /// <summary>
     /// <see cref="Techniques(WeaponKind, float, float)"/> に、型ごとの経路の差分 <paramref name="tunes"/>（<see cref="WeaponStyle.Forms"/>）を掛けた版。
-    /// 間合いは差分を掛けた後の型の動きから出し（<see cref="StrikeDrill.ReachOf"/>）、<see cref="FormTune.Reach"/> を足す。null か空なら教科書のまま。
+    /// 間合いは差分を掛けた後の型の動きから出し（<see cref="StrikeDrill.ReachOf"/>）、<see cref="FormTune.Reach"/> を足す（体が実際に物打ちを届かせる距離へ寄せる）。
+    /// <paramref name="minReach"/> で除くのは型の形の間合い（<see cref="MotionTechnique.FormRange"/>）が短い技。null か空なら教科書のまま。
     /// </summary>
     public static IReadOnlyList<MotionTechnique> Techniques(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, FormTune>? tunes, bool oneHanded = false) =>
     [
         .. Forms(weapon, oneHanded).Select(f => (Form: f, Tune: tunes?.GetValueOrDefault(f.Name) ?? FormTune.Identity))
             .Select(x => new MotionTechnique(x.Form.Name, weapon, x.Tune.Apply(x.Form), 1.408f, Skill: SwordFormSkills.For(weapon, x.Form.Name)))
-            .Select(t => t with { Range = StrikeDrill.ReachOf(t, armReach) + (tunes?.GetValueOrDefault(t.Name)?.Reach ?? 0f), HeadFollow = tunes?.GetValueOrDefault(t.Name)?.Follow ?? 0f })
-            .Where(t => t.Range >= minReach),
+            .Select(t =>
+            {
+                var reach = StrikeDrill.ReachOf(t, armReach);
+                return t with { Range = reach + (tunes?.GetValueOrDefault(t.Name)?.Reach ?? 0f), FormRange = reach, HeadFollow = tunes?.GetValueOrDefault(t.Name)?.Follow ?? 0f };
+            })
+            .Where(t => t.KindRange >= minReach), // 内側の技かは型の形で分ける（差分で寄せた間合いでは分けない）
     ];
 
     /// <summary>型の経路の差分の鍵が、その武器の型の名前にあるか確かめる（綴りの誤りを黙って無視しない）。</summary>
