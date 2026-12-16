@@ -35,7 +35,8 @@
   "Pacing": {
     "GripSlack": 0.25,
     "AngleSlack": 0.6,
-    "Floor": 0.15
+    "Floor": 0.15,
+    "Lag": 0.5
   },
   "Rest": 1.007,
   "TechniqueWeights": {"flow-kote-men":0.5},

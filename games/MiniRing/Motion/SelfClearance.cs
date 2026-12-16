@@ -10,14 +10,48 @@ namespace MiniRing.Motion;
 /// <param name="GripSlack">握りの位置のずれがこれ [腕の長さ] で、時計が 1/2 の速さになる。</param>
 /// <param name="AngleSlack">剣の向きのずれがこれ [rad] で、時計が 1/2 の速さになる。</param>
 /// <param name="Floor">時計の進む割合の下限（待ちすぎて振りが止まらないように）。</param>
-public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f)
+/// <param name="Lag">
+/// 経路の上の遅れとして待たない時間 [型の秒]。体は目標をバネで追うので、速い振りの体は経路の少し前の点にいる（目標が体より先へ出て、腕と胴のバネが伸びて
+/// エネルギーを貯めている）。その遅れは経路から外れていないので自傷の元ではなく、待つと目標が体より先へ出られず、刀は加速せずに体が追える速さのまま進む
+/// （2026-12-16、wristcard: 面の当たりの刃先 7.2 m/s、待たなければ 13.8 m/s）。握りのずれと剣の向きのずれは、今の目標と、ここまでの <c>Lag</c> 秒の経路の点のうち、それぞれ最も近い点から測る。
+/// 0 なら今の目標だけから測る（前の振る舞い）。
+/// </param>
+public sealed record SwingPacing(float GripSlack = 0.25f, float AngleSlack = 0.6f, float Floor = 0.15f, float Lag = 0f)
 {
+    /// <summary>遅れの窓の中で経路を見る点の数（今の目標を除く）。</summary>
+    private const int LagSamples = 8;
+
     /// <summary>握りのずれ <paramref name="gripError"/> [腕の長さ] と剣の向きのずれ <paramref name="angleError"/> [rad] から、時計の進む割合（0..1）。</summary>
     public float Gate(float gripError, float angleError)
     {
         var e = MathF.Max(gripError / GripSlack, angleError / AngleSlack);
         return MathF.Max(Floor, 1f / (1f + (e * e)));
     }
+
+    /// <summary>
+    /// 型の時刻 <paramref name="time"/> の目標と、そこまでの <see cref="Lag"/> 秒の経路（<paramref name="sample"/>）のうち、体の握り <paramref name="grip"/>
+    /// [体フレーム・腕の長さ] と剣の向き <paramref name="blade"/>（単位ベクトル）に最も近い点からのずれで、時計の進む割合（0..1）を出す。
+    /// </summary>
+    public float Gate(Func<float, MotionFrame> sample, float time, Vector3 grip, Vector3 blade) => Gate(Nearest(sample, time, grip, blade));
+
+    /// <summary><see cref="Gate(Func{float, MotionFrame}, float, Vector3, Vector3)"/> のずれ（握り [腕の長さ]・剣の向き [rad]）。</summary>
+    public (float Grip, float Angle) Nearest(Func<float, MotionFrame> sample, float time, Vector3 grip, Vector3 blade)
+    {
+        ArgumentNullException.ThrowIfNull(sample);
+        // 握りと剣の向きは別々に経路の点と比べる: 速い振りの刃は手より遅れて付いてくる（手首が返る前の鞭の形）ので、握りが合う点と向きが合う点は同じ時刻ではない。
+        var best = (Grip: float.MaxValue, Angle: float.MaxValue);
+        var steps = Lag > 0f ? LagSamples : 0;
+        for (var i = 0; i <= steps; i++)
+        {
+            var target = sample(MathF.Max(0f, time - (Lag * i / LagSamples)));
+            best.Grip = MathF.Min(best.Grip, Vector3.Distance(grip, target.Right));
+            best.Angle = MathF.Min(best.Angle, MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f)));
+        }
+
+        return best;
+    }
+
+    private float Gate((float Grip, float Angle) error) => Gate(error.Grip, error.Angle);
 }
 
 /// <summary>

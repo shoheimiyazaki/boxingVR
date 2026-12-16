@@ -588,11 +588,11 @@ public sealed class SwordsmanBot : IFighterControl
     /// <summary>技の中の時計（録った速さの秒）。</summary>
     private float _phase;
 
-    /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate"/>）。</summary>
+    /// <summary>今の歩で時計を進める割合（<see cref="SwingPacing.Gate(Func{float, MotionFrame}, float, Vector3, Vector3)"/>）。</summary>
     private float _gate = 1f;
 
     /// <summary>体が今の目標のフレームにどれだけ付いてきているかから、時計の進む割合を出す。</summary>
-    private float GateOf(in FighterSense sense, MotionFrame target)
+    private float GateOf(in FighterSense sense, SwordMotion motion, float time)
     {
         if (Pacing is not { } pacing || !sense.SelfWeapon.Held || sense.ArmReach <= 0f)
         {
@@ -601,10 +601,8 @@ public sealed class SwordsmanBot : IFighterControl
 
         var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach;
         var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
-        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
-        GateGrip = Vector3.Distance(grip, target.Right);
-        GateAngle = angle;
-        return pacing.Gate(GateGrip, angle);
+        (GateGrip, GateAngle) = pacing.Nearest(motion.Sample, time, grip, blade);
+        return pacing.Gate(GateGrip, GateAngle);
     }
 
     /// <summary>
@@ -931,7 +929,7 @@ public sealed class SwordsmanBot : IFighterControl
             if (t < technique.Motion.Duration)
             {
                 var frame = technique.Motion.Sample(t);
-                _gate = technique.Motion.Kick is null ? GateOf(sense, frame) : 1f;
+                _gate = technique.Motion.Kick is null ? GateOf(sense, technique.Motion, t) : 1f;
                 return Lunging(Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense)), face);
             }
 
