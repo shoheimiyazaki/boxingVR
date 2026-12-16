@@ -82,6 +82,8 @@
   maailab [--chars] [--focus id,..] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--json] [--csv] [--ranges]
   maaiwait [--chars jin,konrad] [--bouts] [--seconds] [--seed] [--out] [--verbose 1]
       武器の選手の待つ距離・打ち出しの距離を剣先の触れる距離と比べ、踏み込みの割合・重心の最高速・打ちの時の余りを測る（docs/plans/SWORD_LUNGE_PLAN.md）
+  closelab [--chars jin,konrad] [--bouts 4] [--seconds 60] [--seed] [--close 0.7] [--out] [--series x.tsv]
+      剣士どうしが胸の付くほど近づく理由: 胸と胸の距離の時系列・間合いの内側 / 近間の時間の割合・詰めたのはどちらのどの状態か・武器を失った理由（絵は tools/closeplot.py）
   lungelab [--weapon Katana] [--forms flow-men,..] [--seed] [--reach 腕] [--landing s] [--out] [--video out.mp4 --slow 4]
       1 技を、歩いて詰めて打つ・間合いの際から踏み込んで打つの 2 通りで出して比べる（打ち出しの距離・放ったバネ・最高速・打ちの余り・削れ）
   educonfirm --a <id|file> --b <id|file> --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel] [--label-a] [--label-b] [--question] [--out] [--log yes|no]
