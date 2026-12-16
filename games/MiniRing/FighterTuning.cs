@@ -733,10 +733,16 @@ public sealed record FighterTuning
     public float WieldRangeShare { get; init; } = 0.8f;
 
     /// <summary>
-    /// 肘の向きの選びで、今までの肘の向き（<c>Pole</c>: 下・外・やや後ろ）から離れる分の負担（1 − cos の角）。同じ楽さの向きが 2 つあれば今までの向きを取る
-    /// だけの小さい値（手首の負担の 1 % 程度の差で入れ替わる）。
+    /// 柄を握る手の肘の向きの選び（<c>Fighter.Arm.GripSwivel</c>）で、肘を今までの向き（<c>Pole</c>: 下・外・やや後ろ）から体の内へ回せる肩の回旋の可動域 [rad]。
+    /// 負担は手首と同じ式（比の 2 乗、越えた分は <see cref="WristOverLimitWeight"/> 倍）で、手首の負担と 1 つの式で比べる。人の肩は腕を前へ出したまま肘を内へ
+    /// 入れると内旋の止め（約 70°、上腕を体から離した姿勢では残りが少ない）に当たり、胸の前へ肘が入る形は打つ・斬る力を出せない。
     /// </summary>
-    public float GripSwivelDefaultBias { get; init; } = 0.05f;
+    public float GripSwivelInwardRadians { get; init; } = 45f * MathF.PI / 180f;
+
+    /// <summary>
+    /// 肘の向きの選びで、肘を今までの向きから外・上へ張れる肩の回旋の可動域 [rad]（<see cref="GripSwivelInwardRadians"/> の反対の側。外旋と肩の外転で内より広い）。
+    /// </summary>
+    public float GripSwivelOutwardRadians { get; init; } = 90f * MathF.PI / 180f;
 
     /// <summary>
     /// 肘の向きの選びで、前の歩に選んだ向きから離れる分の負担（1 − cos の角。半回転で 2 × これ）。手首の負担が近い 2 つの向きの間で肘が歩ごとに
