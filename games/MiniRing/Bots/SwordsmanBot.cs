@@ -202,6 +202,7 @@ public sealed class SwordsmanBot : IFighterControl
     private IReadOnlyList<WeaponLine> _lines = [];
     private Vector3 _threatHilt;
     private Vector3 _threatDirection;
+    private bool _threatFist;
     private WeaponThreat _parryThreat;
 
     /// <summary>いまの打ちを読み始めた時 [s]（受けの残り時間を、読み直す間も減らして見るため）。</summary>
@@ -405,6 +406,12 @@ public sealed class SwordsmanBot : IFighterControl
 
     /// <summary>足で外した回数。</summary>
     public int Evasions { get; private set; }
+
+    /// <summary>
+    /// 調べる道具向け（試合を変えない）: 受けの構えを決め直した・解いた直近の理由。決め直しのきっかけ（握りが動いた・向きが変わった、
+    /// 見ている線が刃と拳の間で替わったか）と、その結果（受け直した・外せるので解いた・届かないので解いた・返しへ）。
+    /// </summary>
+    public string? BlockChange { get; private set; }
 
     /// <summary>返しとして技を出している間か（ドリルで返しの当たりを数える）。</summary>
     public bool Countering => _current is not null && _counterStrike;
@@ -1397,7 +1404,10 @@ public sealed class SwordsmanBot : IFighterControl
             // 受け流しの構えは、1 つの打ちに 1 度だけ決めて続ける（毎歩決め直すと刀の向きが揺れ、回る途中で自分を斬る）。
             // 別の打ち（別の武器・拳、来る向きが 60° 以上変わった）が来たら決め直す。
             var direction = threat.Velocity.LengthSquared() > 1e-10f ? Vector3.Normalize(threat.Velocity) : _threatDirection;
-            var newBlow = fresh || Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach || Vector3.Dot(direction, _threatDirection) < 0.5f;
+            var hiltMoved = Vector3.Distance(threat.Line.Hilt, _threatHilt) > 0.5f * sense.ArmReach;
+            var turned = Vector3.Dot(direction, _threatDirection) < 0.5f;
+            var newBlow = fresh || hiltMoved || turned;
+            var fist = threat.Line.Length < 1e-4f;
             // 自分の方が遠くまで届く（間合いを保つ、Outreaches）間は、相手の遠間の外へ出る向きも外し方に数える。
             // 受けるか（Exposure）と実際の足の運びは同じ足の運びで読む（一つの現象に一つのモデル）。
             _keepAway = _hitAndAway is null && Outreaches(sense) ? HoldTheirs : 0f;
@@ -1425,6 +1435,13 @@ public sealed class SwordsmanBot : IFighterControl
                 }
 
                 var attempted = _block is not null;
+                if (!fresh)
+                {
+                    var why = (hiltMoved ? "握りが動いた" : "向きが変わった") + (fist != _threatFist ? "（刃↔拳）" : fist ? "（拳）" : string.Empty);
+                    BlockChange = why + "・" + (attempted ? "受け直した" : exposed ? "届かないので解いた" : "外せるので解いた");
+                }
+
+                _threatFist = fist;
                 _counter = attempted && _defense.Counter && !Passive;
                 Blocks += attempted ? 1 : 0;
                 _threatDirection = direction;
@@ -1461,6 +1478,7 @@ public sealed class SwordsmanBot : IFighterControl
                 _block = null;
                 _evade = _head = Vector3.Zero;
                 Overlaps++;
+                BlockChange = "返しへ（流しの重なり）";
                 return null;
             }
 
@@ -1489,6 +1507,7 @@ public sealed class SwordsmanBot : IFighterControl
                 _defendUntil = _time;
                 _block = null;
                 _evade = _head = Vector3.Zero;
+                BlockChange = "返しへ（開いた）";
             }
             else if (!Defending)
             {

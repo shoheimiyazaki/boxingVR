@@ -64,6 +64,8 @@ internal static class HandleLab
         public int Blocks, Evasions;
         /// <summary>刃の受けの試み（<see cref="SwordsmanBot.Blocks"/> が増えた時）ごとの行方: 刃が触れた・打たれた・自分の技へ移った・何も起きずに解いた。</summary>
         public Dictionary<string, int> BlockOutcomes = [];
+        /// <summary>「何も起きずに解いた」「次の受けへ」の内訳（<see cref="SwordsmanBot.BlockChange"/>、守りの時間切れ）。</summary>
+        public Dictionary<string, int> BlockDetails = [];
         public float BlockSeconds;
         public int HitsTaken;
         public int SelfCuts, SelfCells;
@@ -127,7 +129,7 @@ internal static class HandleLab
         /// <summary>受けの試みが開いている間に、相手の武器が自分に当たった。</summary>
         public void Struck(float t) => CloseAttempt(t, "打たれた");
 
-        private void CloseAttempt(float t, string outcome)
+        private void CloseAttempt(float t, string outcome, string? detail = null)
         {
             if (float.IsNaN(_attemptStart))
             {
@@ -135,6 +137,12 @@ internal static class HandleLab
             }
 
             Side.BlockOutcomes[outcome] = Side.BlockOutcomes.GetValueOrDefault(outcome) + 1;
+            if (detail is not null)
+            {
+                var key = outcome + " / " + detail;
+                Side.BlockDetails[key] = Side.BlockDetails.GetValueOrDefault(key) + 1;
+            }
+
             Side.BlockSeconds += t - _attemptStart;
             _attemptStart = float.NaN;
         }
@@ -174,7 +182,7 @@ internal static class HandleLab
             {
                 if (counted.Blocks > _lastBlocks)
                 {
-                    CloseAttempt(t, "次の受けへ");
+                    CloseAttempt(t, "次の受けへ", counted.BlockChange ?? "?");
                     _attemptStart = t;
                 }
                 else if (counted.Current is not null)
@@ -183,7 +191,7 @@ internal static class HandleLab
                 }
                 else if (!counted.Blocking)
                 {
-                    CloseAttempt(t, "何も起きずに解いた");
+                    CloseAttempt(t, "何も起きずに解いた", counted.Defending ? counted.BlockChange ?? "?" : "守りの時間切れ");
                 }
 
                 (_lastBlocks, _lastEvasions) = (counted.Blocks, counted.Evasions);
@@ -626,6 +634,19 @@ internal static class HandleLab
 
             var cells = string.Join(" | ", outcomes.Select(o => g.Sum(s => s.BlockOutcomes.GetValueOrDefault(o)).ToString(CultureInfo.InvariantCulture)));
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {Label(g.Key.Weapon)} | {g.Key.OpponentClass} | {total} | {cells} | {g.Sum(s => s.BlockSeconds) / total:0.00} |"));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("#### 解いた・受け直した理由（握る側の合計、SwordsmanBot.BlockChange）");
+        sb.AppendLine();
+        sb.AppendLine("| 武器 | 行方 / 理由 | 数 |");
+        sb.AppendLine("|---|---|---:|");
+        foreach (var g in groups.GroupBy(g => g.Key.Weapon))
+        {
+            foreach (var d in g.SelectMany(x => x).SelectMany(s => s.BlockDetails).GroupBy(kv => kv.Key).OrderByDescending(d => d.Sum(kv => kv.Value)))
+            {
+                sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {Label(g.Key)} | {d.Key} | {d.Sum(kv => kv.Value)} |"));
+            }
         }
 
         return sb.ToString();
