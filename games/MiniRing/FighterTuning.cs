@@ -745,6 +745,14 @@ public sealed record FighterTuning
     public float GripSwivelOutwardRadians { get; init; } = 90f * MathF.PI / 180f;
 
     /// <summary>
+    /// 肘の向きの選びで、肩の回旋が可動域（<see cref="GripSwivelInwardRadians"/>・<see cref="GripSwivelOutwardRadians"/>）を越えた分に掛ける重み（越えた比の 2 乗 × これを足す）。
+    /// 肩の可動域は楽に回せる範囲で、手首のような骨と靭帯の止めではないので、手首（<see cref="WristOverLimitWeight"/> 10）より軽い。10 では刀の向きを大きく振った指令で
+    /// 肘が回れず、前腕のねじりが止めを 98° 越えた（`WristRangeTests`、許容 30°）。6 で 77°、4 以下で許容の中。2 は試合の中で肘が内へ 45° を越える時間が
+    /// いちばん少なかった（elbowcard jin 対 jin: 1〜5 %。4 で 3〜18 %）。
+    /// </summary>
+    public float GripSwivelShoulderOverLimitWeight { get; init; } = 2f;
+
+    /// <summary>
     /// 肘の向きの選びで、前の歩に選んだ向きから離れる分の負担（1 − cos の角。半回転で 2 × これ）。手首の負担が近い 2 つの向きの間で肘が歩ごとに
     /// 跳ぶと、構えの刀の切っ先が止まらず（平均 1.4 m/s。前の握りで 0.5 m/s）、相手の守り（ThreatSpeed 0.48 m/s）が構えのまま打たれると読み続けて、
     /// 刀どうしが 40 秒の間 1 つも技を出さなかった。候補の刻み（10°）を放物線で詰めた上で、0 では刀の技 0 種、0.25 で 10 種以上（`FormSwordsmanTests`、2026-12-16）。0.5 では刀の向きを

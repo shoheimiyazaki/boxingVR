@@ -301,7 +301,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 136; // 136: 肘の向きの選びの肩の可動域を、内・外のはっきりしない向き（手が体の前を横切る）でなめらかにつなぐ。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 137; // 137: 肘の向きの選びで、肩の回旋の可動域を越えた分の重みを手首の 10 から 2 へ（肩の可動域は楽に回せる範囲で骨の止めではない）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -4395,7 +4395,7 @@ public sealed partial class Fighter
         }
 
         /// <summary>
-        /// 肘を既定の極から肩 → 拳の軸の周りに <paramref name="swivel"/> [rad] 回したときの肩の負担: 回旋の可動域に対する比を手首と同じ <see cref="Strain"/> で数える。
+        /// 肘を既定の極から肩 → 拳の軸の周りに <paramref name="swivel"/> [rad] 回したときの肩の負担: 回旋の可動域に対する比を手首と同じ <see cref="Strain"/> で数える（越えた分の重みは手首より軽い: <see cref="FighterTuning.GripSwivelShoulderOverLimitWeight"/>）。
         /// <paramref name="inwardness"/> は正の向きへ回すと肘が体の内へ入る度合い（−1〜1）。可動域は内（<see cref="FighterTuning.GripSwivelInwardRadians"/>）と
         /// 外（<see cref="FighterTuning.GripSwivelOutwardRadians"/>）の間を、内・外のはっきりする度合いでなめらかにつなぐ（手が体の前を横切って内・外が決まらない所で、
         /// 歩ごとに可動域が入れ替わって負担が跳ばないように）。
@@ -4404,7 +4404,7 @@ public sealed partial class Fighter
         {
             var side = Math.Clamp(MathF.Sign(swivel) * inwardness * ShoulderSideSharpness, -1f, 1f); // 1 = 内へ回す、−1 = 外へ回す
             var limit = (0.5f * (tuning.GripSwivelInwardRadians + tuning.GripSwivelOutwardRadians)) + (0.5f * side * (tuning.GripSwivelInwardRadians - tuning.GripSwivelOutwardRadians));
-            return Strain(swivel / limit, tuning.WristOverLimitWeight);
+            return Strain(swivel / limit, tuning.GripSwivelShoulderOverLimitWeight);
         }
 
         /// <summary>内・外の度合い（e2 と体の内の向きの内積）がこれの逆数（0.25）を越えれば、可動域を内・外の値そのままにする（それより小さい所だけつなぐ）。</summary>
