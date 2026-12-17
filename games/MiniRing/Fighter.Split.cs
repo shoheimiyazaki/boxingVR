@@ -40,7 +40,7 @@ public sealed partial class Fighter
         for (var i = 0; i < _joints.Count; i++)
         {
             var joint = _joints[i];
-            if (joint.ParentPart < 0 || _detached.Contains(joint.ChildPart) || !voxels.HoldsFarEnd(joint.ParentPart)
+            if (joint.ParentPart < 0 || _detached.Contains(joint.ChildPart) || !voxels.TearsByFlesh(joint.ParentPart)
                 || !_world.HasConstraint(joint.PrimaryConstraintId))
             {
                 continue;

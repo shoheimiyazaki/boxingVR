@@ -117,6 +117,12 @@ public sealed partial class BoxerBody
     public bool HoldsFarEnd(int bodyId) => _holdsFarEnd.Contains(bodyId);
 
     /// <summary>
+    /// 肉の保持力で関節が引きちぎれる部位か（今は上腕の肘だけ）。膝・足首は、蹴りの振りが関節に掛ける引き（すね＋足 4 kg が先端 15 m/s で振れて 2 kN 超）が、
+    /// 材質の強さ（圧縮の降伏）から出した保持力（約 700 N）を越えて、健康な脚が蹴りで外れた（回し蹴りの試験）。脚の関節の引張の値が材質に無い間は、脚は骨の断ちでだけ外れる（docs/DEBT.md「関節の保持力」）。
+    /// </summary>
+    public bool TearsByFlesh(int bodyId) => _byBody.TryGetValue(bodyId, out var part) && part.Kind == BodyPartKind.UpperArm && _holdsFarEnd.Contains(bodyId);
+
+    /// <summary>
     /// 遠い側の関節の今の保持力 [N]（<see cref="JointHold"/>。両側の格子が削れていない間は前の値を返す: 毎歩の確認が割り当てを起こさない）。
     /// 知らない関節・作ったときに肉の組が無かった関節（保持力を数えられない）は <see cref="float.PositiveInfinity"/>（ちぎれない）。
     /// </summary>
