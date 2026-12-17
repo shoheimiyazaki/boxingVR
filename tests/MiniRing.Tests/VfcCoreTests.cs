@@ -122,7 +122,7 @@ public sealed class VfcCoreTests
         // 意識の 0 を数える決まりを外した VFC（UnconsciousCountSeconds = 0）: 倒れたままでも、ダウンの 10 カウント・動かないままの K.O. では決着しない。死は決着。
         using var game = CageGame(MatchRules.Vfc with { UnconsciousCountSeconds = 0f }, referee: true);
         Settle(game);
-        game.Cpu.Concussion = 3f; // 意識 0 が 40 秒以上続く深さ（立てず動かない）
+        game.Cpu.Concussion = 3f; // 意識を失った線の下が 40 秒以上続く深さ（立てず動かない）
         var longestDown = 0f;
         var longestStill = 0f;
         for (var t = 0f; t < 26.85f; t += Dt)
@@ -150,10 +150,10 @@ public sealed class VfcCoreTests
     [TestMethod]
     public void Vfc_ConsciousnessAtZeroForTheTenCount_LosesTheFight_WithNoRefereeToStopIt()
     {
-        // 2026-12-17（ユーザーの指定）: 意識 0 のまま 10 カウント（試合の時間 16.78 秒）で負け。レフェリーはおらず、数える間も試合は止まらない。
+        // 2026-12-17（ユーザーの指定）: 意識を失って倒れたまま 10 カウント（試合の時間 16.78 秒）で負け。レフェリーはおらず、数える間も試合は止まらない。
         using var game = CageGame(MatchRules.Vfc, referee: true);
         Settle(game);
-        game.Cpu.Concussion = 3f; // 意識 0 が 40 秒以上続く深さ
+        game.Cpu.Concussion = 3f; // 意識を失った線の下が 40 秒以上続く深さ
         float? endedAt = null;
         for (var t = 0f; t < 26.85f && endedAt is null; t += Dt)
         {
@@ -177,10 +177,11 @@ public sealed class VfcCoreTests
     [TestMethod]
     public void Vfc_WakingBeforeTheTenCount_StartsTheCountOver()
     {
-        // 意識が少しでも戻れば数え直し: 脳しんとうが短い間だけ意識を 0 にする深さなら、10 カウントに届かず、決着しない。
+        // 意識が線へ戻れば数え直し: 脳しんとうが短い間（11 秒）だけ意識を失った線の下に置く深さなら、10 カウントに届かず、決着しない。
         using var game = CageGame(MatchRules.Vfc, referee: true);
         Settle(game);
-        game.Cpu.Concussion = 1.03f;
+        var tuning = FighterTuning.Default;
+        game.Cpu.Concussion = 1f - tuning.KnockoutConsciousness + (11f * tuning.ConcussionRecoveryRate);
         var longest = 0f;
         for (var t = 0f; t < 26.85f; t += Dt)
         {
