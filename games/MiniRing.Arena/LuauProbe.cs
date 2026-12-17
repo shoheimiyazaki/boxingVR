@@ -25,18 +25,24 @@ internal static class LuauProbe
         var same = 0;
         double plainTime = 0, brainTime = 0;
         long calls = 0, ticks = 0;
+        double diffPlain = 0, diffBrain = 0;
         for (var seed = 1; seed <= seeds; seed++)
         {
             var w = Stopwatch.StartNew();
             var plain = RosterLeague.RunBout(red, blue, seed, seconds, referee: true);
             plainTime += w.Elapsed.TotalSeconds;
-            var brains = new List<(LuauBrain Brain, BrainControl Control)>();
+            var brains = new List<(LuauBrain? Brain, BrainControl Control)>();
             w.Restart();
-            var withBrain = RosterLeague.RunBout(red, blue, seed, seconds, referee: true, mind: (inner, _) =>
+            var redOnly = o.Get("red-only") is not null;
+            var withBrain = RosterLeague.RunBout(red, blue, seed, seconds, referee: true, mind: (inner, isRed) =>
             {
-                var brain = new LuauBrain(script, BrainControl.SenseFields);
-                var control = new BrainControl(inner, brain);
-                brains.Add((brain, control));
+                if (redOnly && !isRed)
+                {
+                    return inner;
+                }
+
+                var control = BrainControl.Wrap(inner, script, seed + (isRed ? 7919 : 0));
+                brains.Add((null!, control));
                 return control;
             });
             brainTime += w.Elapsed.TotalSeconds;
@@ -44,16 +50,20 @@ internal static class LuauProbe
             {
                 calls += control.Calls;
                 ticks += control.Ticks;
-                brain.Dispose();
             }
 
             var ok = plain.Checksum == withBrain.Checksum;
             same += ok ? 1 : 0;
-            Console.WriteLine(string.Create(Inv, $"seed {seed}: plain {plain.Checksum:x16} brain {withBrain.Checksum:x16} {(ok ? "same" : "DIFFERENT")}"));
+            var plainDiff = plain.RedTally.WeightedScore - plain.BlueTally.WeightedScore;
+            var brainDiff = withBrain.RedTally.WeightedScore - withBrain.BlueTally.WeightedScore;
+            diffPlain += plainDiff;
+            diffBrain += brainDiff;
+            Console.WriteLine(string.Create(Inv, $"seed {seed}: plain {plain.Checksum:x16} brain {withBrain.Checksum:x16} {(ok ? "same" : "DIFFERENT")}  red−blue points: plain {plainDiff:+0.0;-0.0} brain {brainDiff:+0.0;-0.0}"));
         }
 
         var perCall = calls > 0 ? ticks * 1e6 / Stopwatch.Frequency / calls : 0;
         Console.WriteLine(string.Create(Inv, $"same {same}/{seeds}; brain calls {calls}, {perCall:0.00} µs per call; bout time plain {plainTime:0.0} s, with brain {brainTime:0.0} s ({(brainTime / plainTime - 1) * 100:+0.0;-0.0}%)"));
-        return same == seeds ? 0 : 1;
+        Console.WriteLine(string.Create(Inv, $"mean red−blue weighted points: plain {diffPlain / seeds:+0.0;-0.0}, with brain {diffBrain / seeds:+0.0;-0.0}"));
+        return same == seeds || o.Get("red-only") is not null || o.Get("script") is not null ? 0 : 1;
     }
 }

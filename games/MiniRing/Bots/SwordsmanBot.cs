@@ -938,6 +938,14 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// <summary>脳の hold(): このフレームは新しく打たない（打っている技と守りはそのまま、構えて待つ）。</summary>
     public void HoldThisFrame() => _hold = true;
 
+    /// <summary>脳の busy: 技の型を出している間。</summary>
+    public bool Busy => Striking;
+
+    /// <summary>技の間合い [m]（脳の <c>ranges</c>）。</summary>
+    public IReadOnlyDictionary<string, float> TechniqueRanges => _ranges ??= Pool.GroupBy(t => t.Name).ToDictionary(g => g.Key, g => RangeOf(g.First()), StringComparer.Ordinal);
+
+    private Dictionary<string, float>? _ranges;
+
     private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
         var holding = _hold;

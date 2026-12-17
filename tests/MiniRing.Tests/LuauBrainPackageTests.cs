@@ -136,4 +136,16 @@ public sealed class LuauBrainPackageTests
         Assert.AreNotEqual(plain, first, "連打を選ぶ脳は、教科書の選び方と違う試合になる");
         Assert.AreEqual(first, Bout(brain, opponent, 14), "拍子は試合の時間で数える: 同じ種なら同じ試合");
     }
+
+    [TestMethod]
+    public void ThePolicyBrain_PlaysDifferentBoutsOnDifferentSeeds_AndTheSameOnTheSameSeed()
+    {
+        // 連続の関数の見本（Brains/examples/policy.luau）: 毎回 rand() で引くので、種が違えば試合が分かれる（殿堂の関門で 40 種が 1 試合になった問題の逆）。
+        var script = File.ReadAllText(Path.Combine(RepoRoot(), "games", "MiniRing", "Brains", "examples", "policy.luau"));
+        var brain = Jin("jin-policy", script);
+        var konrad = CharacterRoster.Get("konrad");
+        var a = Bout(brain, konrad, 21);
+        Assert.AreEqual(a, Bout(brain, konrad, 21), "同じ種なら同じ試合");
+        Assert.AreNotEqual(a, Bout(brain, konrad, 22), "種が違えば違う試合");
+    }
 }

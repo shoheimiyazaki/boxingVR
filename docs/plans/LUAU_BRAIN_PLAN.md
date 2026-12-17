@@ -61,9 +61,18 @@ end
 - キット: スキーマの `mind.scripts` = `mind/*.luau` の 1 本、説明書 `FIGHTER_KIT.md` §3.1。`fighter check` は脳つきのパッケージで合格（突きだけの jin）。
 - テスト: 拳の脳が連打を選び、拍子つきでも同じ種で同じ試合（`LuauBrainPackageTests`）、拍子の値と範囲（`LuauBrainTests`）。
 
+## 段 5（2026-12-18）: 状況と行動を増やす・連続の関数の部品
+
+- sense を 24 欄に: 足したのは `weaponReach`・`weaponLost`（自分の武器の長さと折れて失った長さ）、`opponentArmed`・`bladeDistance`・`bladeSpeed`・`bladeApproach`（相手の刃の先の位置と速さから。刃が無ければ 0 / 99 m）、`opponentSpeed`、`edge`・`opponentEdge`（場の縁まで [m]）、`busy`（技の途中か）。
+- 行動 `move(forward, right)`（−1〜1、相手へ向かう前と右）と、その近道 `approach()`・`retreat()`・`circle(side)`。新しく打たず、技を出していない間だけ足を脳の向きへ（手・顔・守りはボットのまま。技の途中は足を上書きしない）。
+- 全局 `ranges`（技の間合い [m]、刀などの型の技だけ）、`params`（目録の `mind.params`: 名前 → 数。殿堂の練習で鍛える係数の置き場所）。
+- 連続の関数の部品: `linear(sense, w)`（重み × 欄の和 + bias）、`pick(scores, temperature)`（softmax の確率で 1 つ引く。名前の順で数えるので決定的。温度 0 は最高点）。
+- 見本 `games/MiniRing/Brains/examples/policy.luau`: 技ごとに打つ・構える・詰める・下がる・回るの点数を `linear` で出し、`pick` で引く（if で場合分けしない）。係数は全部 `params` から（既定は手で置いた値）。
+- 測定（`luauprobe --red jin --blue jin --red-only 1 --script …/policy.luau --seeds 8 --seconds 30`、赤だけ脳）: 赤 − 青の重みつきの点の平均は、脳なし −21.0、見本の脳 −38.0（同じ組でも赤が不利な鏡の組）。**係数を鍛えていない見本は教科書より弱い**。種ごとに違う試合になる（8/8 で別）。判断 1 回 47 µs（0.15 s ごと）。
+- テスト: move・linear・params・pick の確率（温度 1 で点の差 log 3 → 約 3 : 1、温度 0 は最高点）、見本の脳は種が違えば違う試合・同じ種で同じ試合。
+
 ## 残り
 
 1. Android（arm64、VR）の DLL（zig には Android の C ライブラリが無い。NDK か別の道）と、Windows と同じ判断の数になるか。
-2. sense の欄を増やす（相手の刃・自分の部位の傷・リングの端など。感覚を通る値だけ）。技の層の行動を増やす（詰める・下がる・回る）。
-3. `POLICY_FIELD_DESIGN.md` の連続の関数を、Luau の部品として書く。
+2. 殿堂の練習（CMA-ES）で `mind.params` を鍛える（殿堂の道具は枝 `worktree-ladder` にある。この枝を入れてから）。
 4. リリースのキットに DLL を同梱する手順（発行の §7）。`pack` で脳つきのパッケージが zip に入るかを確かめる。

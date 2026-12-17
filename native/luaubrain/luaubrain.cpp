@@ -35,6 +35,7 @@ constexpr int KindRules = 1;  // rules(sense): 教科書と教育のボットの
 constexpr int KindRaw = 2;    // 数の配列: 生の層（FighterCommand の数）
 constexpr int KindStrike = 3; // strike(name): 次の技をこれに
 constexpr int KindHold = 4;   // hold(): 新しく打たず、構えて守る
+constexpr int KindMove = 5;   // move(forward, right): 新しく打たず、足だけ脳が決める
 
 // 行動を作る関数（スクリプトから呼ぶ）。全局を読みだけにする前に、Luau で定義する。
 const char* Prelude = R"lua(
@@ -44,6 +45,41 @@ strike = function(name)
   return { kind = 3, name = name }
 end
 hold = function() return { kind = 4 } end
+move = function(forward, right) return { kind = 5, forward or 0, right or 0 } end
+approach = function() return move(1, 0) end
+retreat = function() return move(-1, 0) end
+circle = function(side) return move(0, side or 1) end
+-- 連続の関数の部品（docs/plans/POLICY_FIELD_DESIGN.md）
+-- linear(sense, w): w の各欄の重み × sense の同じ名前の値の和 + w.bias（sense に無い名前は 0）
+linear = function(s, w)
+  local total = w.bias or 0
+  for k, c in w do
+    if k ~= "bias" then total += c * (s[k] or 0) end
+  end
+  return total
+end
+-- pick(scores, temperature): 点数の表（名前 → 点）から softmax の確率で 1 つ引く（rand()、名前の順で数える: 決定的）
+pick = function(scores, temperature)
+  local t = temperature or 1
+  local names = {}
+  for k in scores do table.insert(names, k) end
+  table.sort(names)
+  local top = -math.huge
+  for _, k in names do if scores[k] > top then top = scores[k] end end
+  local total = 0
+  local weights = {}
+  for i, k in names do
+    local w = if t <= 0 then (if scores[k] == top then 1 else 0) else math.exp((scores[k] - top) / t)
+    weights[i] = w
+    total += w
+  end
+  local r = rand() * total
+  for i, k in names do
+    r -= weights[i]
+    if r < 0 then return k end
+  end
+  return names[#names]
+end
 )lua";
 
 Brain* Of(lua_State* L)
@@ -76,6 +112,23 @@ void Interrupt(lua_State* L, int gc)
     }
 }
 
+// 名前（'\n' 区切り）と数から、全局の表を作る。
+void SetTable(lua_State* L, const char* global, const char* names, const double* values, int count)
+{
+    std::string all = names != nullptr ? names : "";
+    lua_createtable(L, 0, count);
+    size_t start = 0;
+    for (int i = 0; i < count; i++)
+    {
+        size_t end = all.find('\n', start);
+        std::string one = all.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        lua_pushnumber(L, values[i]);
+        lua_setfield(L, -2, one.c_str());
+        start = end == std::string::npos ? all.size() : end + 1;
+    }
+    lua_setglobal(L, global);
+}
+
 bool Run(lua_State* L, const char* chunk, size_t length, const char* chunkName)
 {
     size_t bytecodeSize = 0;
@@ -97,7 +150,8 @@ void Copy(char* to, int size, const std::string& s)
 
 // 脳を作る: スクリプトを読み、`return function(sense) ... end` の関数を取っておく。fields = sense の欄の名前、techniques = 技の名前（どちらも '\n' 区切り）。
 // seed = rand() の種（ボットの種から。試合の決定性 §1.6）。
-BRAIN_API void* brain_new(const char* source, int length, const char* fields, const char* techniques, unsigned long long seed, long long budget, char* error, int errorSize)
+BRAIN_API void* brain_new(const char* source, int length, const char* fields, const char* techniques, unsigned long long seed, long long budget,
+    const char* paramNames, const double* paramValues, int paramCount, const char* rangeNames, const double* rangeValues, int rangeCount, char* error, int errorSize)
 {
     auto* b = new Brain();
     b->budget = budget;
@@ -139,6 +193,9 @@ BRAIN_API void* brain_new(const char* source, int length, const char* fields, co
         }
         lua_setglobal(L, "techniques");
     }
+    // params（目録の mind.params: 教育として鍛える数）と ranges（技の間合い [m]）
+    SetTable(L, "params", paramNames, paramValues, paramCount);
+    SetTable(L, "ranges", rangeNames, rangeValues, rangeCount);
     luaL_sandbox(L);
     lua_callbacks(L)->interrupt = Interrupt;
 
@@ -222,6 +279,17 @@ BRAIN_API int brain_decide(void* handle, const double* values, double* out, int 
         {
             result = kind;
         }
+        else if (kind == KindMove)
+        {
+            for (int i = 0; i < 2 && i < outSize; i++)
+            {
+                lua_rawgeti(L, -1, i + 1);
+                out[i] = lua_tonumber(L, -1);
+                lua_pop(L, 1);
+            }
+            *count = 2;
+            result = KindMove;
+        }
         else if (kind == KindStrike)
         {
             lua_getfield(L, -1, "name");
@@ -245,7 +313,7 @@ BRAIN_API int brain_decide(void* handle, const double* values, double* out, int 
     }
     if (result < 0)
     {
-        Copy(error, errorSize, "brain: decide must return rules(), strike(name), hold() or an array of numbers");
+        Copy(error, errorSize, "brain: decide must return rules(), strike(name), hold(), move(f, r) or an array of numbers");
     }
     lua_pop(L, 1);
     return result;

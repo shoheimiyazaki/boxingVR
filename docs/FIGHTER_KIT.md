@@ -82,8 +82,9 @@ return {
 ```
 
 - スクリプトは `function(sense)` か `{ decide = function(sense), interval = 0〜5 }` を返す。`interval` は判断の拍子 [s]（0 = 毎フレーム）。拍子の間は前の判断を続ける。
-- 返す物: `rules()`（教科書と教育のボットに任せる）・`strike(name)`（次の技をこれに。剣士は型の名前、拳は連打の表の名前）・`hold()`（新しく打たずに構える）・12 個の数の配列（生の層。`BrainControl.RawFields`）。
-- 読める物: `sense` の 14 欄（`distance`・`closing`・`armReach`・`opponentArmReach`・`stamina`・`faintness`・`injury`・`opponentInjury`・`opponentWinded`・`opponentDowned`・`downed`・`roundProgress`・`damageLead`・`time`）、全局 `techniques`（使える技の名前）、`rand()`（試合の種から決まる 0〜1）。
+- 返す物: `rules()`（教科書と教育のボットに任せる）・`strike(name)`（次の技をこれに。剣士は型の名前、拳は連打の表の名前）・`hold()`（新しく打たずに構える）・`move(forward, right)` と `approach()`・`retreat()`・`circle(side)`（打たずに足だけ）・12 個の数の配列（生の層。`BrainControl.RawFields`）。
+- 部品: `linear(sense, w)`（重みの和）・`pick(scores, temperature)`（softmax で引く）。見本は `games/MiniRing/Brains/examples/policy.luau`。目録の `mind.params`（名前 → 数）がスクリプトの `params` になる。
+- 読める物: `sense` の 24 欄（`BrainControl.SenseFields`: 間合い・自分と相手の体・相手の刃の先・場の縁・技の途中か）、全局 `techniques`（使える技の名前）・`ranges`（技の間合い [m]）・`params`、`rand()`（試合の種から決まる 0〜1）。
 - 砂場: 時計（`os`）・`math.random` は無い（試合が同じ種で同じになるように）。全局は書き換えられない。1 回の判断の命令の数に上限（無限ループは止まる）。
 - 読み込みのときに組んで確かめる。組めない・知らない技の名前は、理由（と使える技の一覧）つきで止まる。スクリプトはパッケージのハッシュに入る（記録の再生は同じ脳でだけ一致）。
 

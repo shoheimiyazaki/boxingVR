@@ -89,6 +89,9 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// <summary>脳のスクリプト（パッケージの mind/*.luau の中身。無ければ null = 教科書と教育のボットのまま）。docs/plans/LUAU_BRAIN_PLAN.md。</summary>
     public string? MindScript { get; init; }
 
+    /// <summary>脳の数（目録の mind.params、スクリプトの全局 params）。</summary>
+    public IReadOnlyDictionary<string, double>? MindParams { get; init; }
+
     /// <summary>この人の入力元: 目録で選んだ物、無ければ体と解決したスタイル（教科書 ＋ 相手を決めない教育）から決まる今までの物（<see cref="FighterPackage.AutomaticController"/>）。</summary>
     public FighterController Controller => DeclaredController
         ?? FighterPackage.AutomaticController(Weapon, Build, EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, null).Grapple);

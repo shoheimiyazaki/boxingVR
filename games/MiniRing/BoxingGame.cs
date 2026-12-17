@@ -56,7 +56,8 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     bool BreakActions = true, Func<int, Fighter, Break.IBreakSource?>? BreakSource = null, float SettleSeconds = 0f,
     Voxels.FaceSpec? PlayerFaceSpec = null, Voxels.FaceSpec? CpuFaceSpec = null, bool PlayerWeaponFloats = false,
     IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null, Training.TrainingScene? Training = null,
-    Func<IFighterControl, bool, IFighterControl>? Mind = null, string? PlayerScript = null, string? CpuScript = null)
+    Func<IFighterControl, bool, IFighterControl>? Mind = null, string? PlayerScript = null, string? CpuScript = null,
+    IReadOnlyDictionary<string, double>? PlayerMindParams = null, IReadOnlyDictionary<string, double>? CpuMindParams = null)
 {
     /// <summary>席の数（赤・青 ＋ バトルロイヤルの追加の席 <see cref="Others"/>）。</summary>
     public int Seats => 2 + (Others?.Count ?? 0);
@@ -1972,12 +1973,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         // 外から入れる入力（プレイヤー・ホスト・抵抗しない相手）は脳で包まない: 脳はキャラのボットの判断を差し替える物。
         if (_corners.CpuScript is { } cpuScript && _cpuControl is not (IntentControl or ExternalControl or Bots.PassiveControl or StandGuard))
         {
-            _cpuControl = Brains.BrainControl.Wrap(_cpuControl, cpuScript, cpuSeed);
+            _cpuControl = Brains.BrainControl.Wrap(_cpuControl, cpuScript, cpuSeed, _corners.CpuMindParams);
         }
 
         if (_corners.PlayerScript is { } playerScript && _playerControl is not (null or IntentControl or ExternalControl or Bots.PassiveControl or StandGuard))
         {
-            _playerControl = Brains.BrainControl.Wrap(_playerControl, playerScript, playerSeed);
+            _playerControl = Brains.BrainControl.Wrap(_playerControl, playerScript, playerSeed, _corners.PlayerMindParams);
         }
 
         // 脳（ファイターのスクリプト、docs/plans/LUAU_BRAIN_PLAN.md）: 作った操作元を包む（赤は true）。包みは CarryOver を中へ渡す。

@@ -27,6 +27,9 @@ public sealed class LuauBrain : IDisposable
 
         /// <summary>新しく打たず、構えて守る: hold()。</summary>
         Hold = 4,
+
+        /// <summary>新しく打たず、足だけ脳が決める: move(forward, right)（<see cref="Output"/> の 2 つの数、相手へ向かう前と右 −1〜1）。</summary>
+        Move = 5,
     }
 
     private nint _handle;
@@ -53,13 +56,18 @@ public sealed class LuauBrain : IDisposable
     /// スクリプトを読んで脳を作る。読めなければ理由つきで <see cref="InvalidDataException"/>。
     /// <paramref name="techniques"/> はスクリプトの全局 <c>techniques</c>（使える技の名前）、<paramref name="seed"/> は <c>rand()</c> の種。
     /// </summary>
-    public LuauBrain(string source, IReadOnlyList<string> fields, IReadOnlyList<string>? techniques = null, ulong seed = 1, long budget = 200_000)
+    public LuauBrain(string source, IReadOnlyList<string> fields, IReadOnlyList<string>? techniques = null, ulong seed = 1, long budget = 200_000,
+        IReadOnlyDictionary<string, double>? parameters = null, IReadOnlyDictionary<string, float>? ranges = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         Fields = fields;
         _values = new double[fields.Count];
         var bytes = Encoding.UTF8.GetBytes(source);
-        _handle = brain_new(bytes, bytes.Length, Zero(string.Join('\n', fields)), Zero(string.Join('\n', techniques ?? [])), seed, budget, _error, ErrorSize);
+        var p = parameters?.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList() ?? [];
+        var r = ranges?.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToList() ?? [];
+        _handle = brain_new(bytes, bytes.Length, Zero(string.Join('\n', fields)), Zero(string.Join('\n', techniques ?? [])), seed, budget,
+            Zero(string.Join('\n', p.Select(kv => kv.Key))), [.. p.Select(kv => kv.Value)], p.Count,
+            Zero(string.Join('\n', r.Select(kv => kv.Key))), [.. r.Select(kv => (double)kv.Value)], r.Count, _error, ErrorSize);
         if (_handle == 0)
         {
             throw new InvalidDataException("脳のスクリプトを読めない: " + ErrorText());
@@ -111,7 +119,8 @@ public sealed class LuauBrain : IDisposable
 
     // DllImport（LibraryImport は unsafe のコンパイルを要るので、本体のプロジェクトを unsafe にしないためにこちら）。引数は blittable な配列と数だけ。
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    private static extern nint brain_new(byte[] source, int length, byte[] fields, byte[] techniques, ulong seed, long budget, byte[] error, int errorSize);
+    private static extern nint brain_new(byte[] source, int length, byte[] fields, byte[] techniques, ulong seed, long budget,
+        byte[] paramNames, double[] paramValues, int paramCount, byte[] rangeNames, double[] rangeValues, int rangeCount, byte[] error, int errorSize);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int brain_decide(nint handle, double[] values, double[] output, int outSize, out int count, byte[] name, int nameSize, byte[] error, int errorSize);
@@ -136,6 +145,12 @@ public interface ITechniqueControl
 
     /// <summary>このフレームは新しく打たない（打っている技・守りはそのまま）。</summary>
     public void HoldThisFrame();
+
+    /// <summary>今、技を出している（打っている・連打の途中）。脳の move はこの間は足を上書きしない（技の足を壊さない）。</summary>
+    public bool Busy { get; }
+
+    /// <summary>技の間合い [m]（胸と胸の距離。分かる技だけ）。スクリプトの全局 <c>ranges</c>。</summary>
+    public IReadOnlyDictionary<string, float> TechniqueRanges { get; }
 }
 
 /// <summary>
@@ -145,11 +160,16 @@ public interface ITechniqueControl
 /// </summary>
 public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFighterControl
 {
-    /// <summary>sense の欄（感覚を通った値だけ）。距離は胸と胸の水平 [m]、速さ [m/s]、ほかは 0〜1 か点。</summary>
+    /// <summary>
+    /// sense の欄（感覚を通った値だけ。真の値を読まない）。距離 [m]・速さ [m/s]、ほかは 0〜1 か点。
+    /// 相手の刃は先の位置と速さから: <c>bladeDistance</c> = 刃の先から自分の胸まで、<c>bladeApproach</c> = 刃の先がこちらへ向かう速さ（離れるなら負）。
+    /// </summary>
     public static readonly string[] SenseFields =
     [
         "distance", "closing", "armReach", "opponentArmReach", "stamina", "faintness", "injury",
         "opponentInjury", "opponentWinded", "opponentDowned", "downed", "roundProgress", "damageLead", "time",
+        "weaponReach", "weaponLost", "opponentArmed", "bladeDistance", "bladeSpeed", "bladeApproach",
+        "opponentSpeed", "edge", "opponentEdge", "busy",
     ];
 
     /// <summary>
@@ -166,6 +186,10 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
     private readonly float _interval = (float)brain.Interval;
     private float _untilNext;
     private LuauBrain.Outcome _last = LuauBrain.Outcome.Rules;
+    private float? _moveForward;
+    private float _moveRight;
+
+    private static float Clamp(double x) => double.IsFinite(x) ? Math.Clamp((float)x, -1f, 1f) : 0f;
     private FighterCommand _lastRaw;
 
     public IFighterControl Inner => inner;
@@ -189,10 +213,11 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
     /// <summary>
     /// 試合の組み立て（<c>BoxingGame</c>）が使う: キャラのスクリプトで操作元を包む。rand() の種はボットの種から、技の名前は実行部から。
     /// </summary>
-    public static BrainControl Wrap(IFighterControl inner, string script, int seed)
+    public static BrainControl Wrap(IFighterControl inner, string script, int seed, IReadOnlyDictionary<string, double>? parameters = null)
     {
-        var names = Executor(inner)?.TechniqueNames ?? [];
-        return new BrainControl(inner, new LuauBrain(script, SenseFields, names, unchecked((ulong)seed * 0x9E3779B97F4A7C15UL ^ 0xB4A1)));
+        var executor = Executor(inner);
+        return new BrainControl(inner, new LuauBrain(script, SenseFields, executor?.TechniqueNames ?? [], unchecked((ulong)seed * 0x9E3779B97F4A7C15UL ^ 0xB4A1),
+            parameters: parameters, ranges: executor?.TechniqueRanges));
     }
 
     public FighterCommand Read(in FighterSense sense, float dt)
@@ -203,20 +228,36 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
         var closing = float.IsNaN(_lastDistance) || dt <= 0f ? 0f : (_lastDistance - distance) / dt;
         _lastDistance = distance;
         _time += dt;
-        _values[0] = distance;
-        _values[1] = closing;
-        _values[2] = sense.ArmReach;
-        _values[3] = sense.OpponentArmReach;
-        _values[4] = sense.SelfStamina;
-        _values[5] = sense.SelfFaintness;
-        _values[6] = sense.SelfInjury;
-        _values[7] = sense.OpponentInjury;
-        _values[8] = sense.OpponentWinded;
-        _values[9] = sense.OpponentDowned ? 1 : 0;
-        _values[10] = sense.SelfDowned ? 1 : 0;
-        _values[11] = sense.Match.RoundProgress;
-        _values[12] = sense.Match.DamageLead;
-        _values[13] = _time;
+        var me = sense.Self.Origin;
+        var blade = sense.OpponentBlade;
+        var bladeTo = me - blade.Tip;
+        var bladeDistance = blade.Present ? bladeTo.Length() : 99f;
+        var opponentVelocity = sense.OpponentVelocity with { Y = 0f };
+        var v = _values;
+        v[0] = distance;
+        v[1] = closing;
+        v[2] = sense.ArmReach;
+        v[3] = sense.OpponentArmReach;
+        v[4] = sense.SelfStamina;
+        v[5] = sense.SelfFaintness;
+        v[6] = sense.SelfInjury;
+        v[7] = sense.OpponentInjury;
+        v[8] = sense.OpponentWinded;
+        v[9] = sense.OpponentDowned ? 1 : 0;
+        v[10] = sense.SelfDowned ? 1 : 0;
+        v[11] = sense.Match.RoundProgress;
+        v[12] = sense.Match.DamageLead;
+        v[13] = _time;
+        v[14] = sense.SelfWeapon.Held ? sense.SelfWeapon.Reach : 0f;
+        v[15] = sense.SelfWeapon.Lost;
+        v[16] = blade.Present ? 1 : 0;
+        v[17] = bladeDistance;
+        v[18] = blade.Present ? blade.TipVelocity.Length() : 0f;
+        v[19] = blade.Present && bladeDistance > 1e-4f ? System.Numerics.Vector3.Dot(blade.TipVelocity, bladeTo / bladeDistance) : 0f;
+        v[20] = opponentVelocity.Length();
+        v[21] = sense.Arena.EdgeDistance(me);
+        v[22] = sense.Arena.EdgeDistance(sense.OpponentChest);
+        v[23] = Techniques is { Busy: true } ? 1 : 0;
         // 判断の拍子: 拍子の間は前の判断を続ける（strike は計画に入ったので rules、hold・生の層は同じ物を）。時計は試合の dt の和なので決定的。
         LuauBrain.Outcome outcome;
         if (_untilNext > 0f)
@@ -236,6 +277,7 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
             Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
             Calls++;
             _last = outcome;
+            _moveForward = null;
         }
 
         switch (outcome)
@@ -251,6 +293,27 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
             case LuauBrain.Outcome.Hold:
                 (Techniques ?? throw new InvalidOperationException("hold(): この操作元は技の層を持たない。")).HoldThisFrame();
                 return inner.Read(sense, dt);
+            case LuauBrain.Outcome.Move:
+                var mover = Techniques ?? throw new InvalidOperationException("move(): この操作元は技の層を持たない。");
+                if (_untilNext <= 0f || _moveForward is null)
+                {
+                    _moveForward = Clamp(brain.Output.Length > 0 ? brain.Output[0] : 0);
+                    _moveRight = Clamp(brain.Output.Length > 1 ? brain.Output[1] : 0);
+                }
+
+                // 新しく打たず（守りはボットのまま）、技を出していない間だけ足を脳の向きへ。手・顔・頭・胴はボットのまま。
+                var busy = mover.Busy;
+                mover.HoldThisFrame();
+                var command = inner.Read(sense, dt);
+                if (busy || mover.Busy)
+                {
+                    return command;
+                }
+
+                var ahead = distance > 1e-4f ? flat / distance : sense.Self.Forward;
+                var side = new System.Numerics.Vector3(ahead.Z, 0f, -ahead.X); // 上 × 前
+                var move = (ahead * _moveForward.Value) + (side * _moveRight);
+                return command with { MoveWorld = move.Length() > 1f ? System.Numerics.Vector3.Normalize(move) : move };
             case LuauBrain.Outcome.Values:
                 return _lastRaw = Raw(brain.Output, sense, flat, distance);
             default:

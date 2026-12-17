@@ -67,4 +67,41 @@ public sealed class LuauBrainTests
         Assert.AreEqual(0.15, paced.Interval, 1e-9);
         Assert.ThrowsExactly<InvalidDataException>(() => new LuauBrain("return { decide = function(s) return rules() end, interval = -1 }", Fields));
     }
+
+    [TestMethod]
+    public void MoveAndItsHelpers_ReturnTheDirection()
+    {
+        using var brain = new LuauBrain("return function(s) if s.distance > 1 then return approach() end return circle(-1) end", Fields);
+        Assert.AreEqual(LuauBrain.Outcome.Move, brain.Decide([2.0, 1.0]));
+        Assert.AreEqual(1.0, brain.Output[0]);
+        Assert.AreEqual(LuauBrain.Outcome.Move, brain.Decide([0.5, 1.0]));
+        Assert.AreEqual(-1.0, brain.Output[1]);
+    }
+
+    [TestMethod]
+    public void Linear_SumsTheWeightedSense_AndParamsReachTheScript()
+    {
+        var parameters = new Dictionary<string, double> { ["gain"] = 3.0 };
+        using var brain = new LuauBrain("return function(s) return { linear(s, { bias = 1, distance = params.gain, stamina = -2 }) } end", Fields, parameters: parameters);
+        brain.Decide([2.0, 0.5]);
+        Assert.AreEqual(1 + (3 * 2.0) - (2 * 0.5), brain.Output[0], 1e-12);
+    }
+
+    [TestMethod]
+    public void Pick_FollowsTheSoftmax_AndColdPicksTheBest()
+    {
+        // 温度 0 はいちばん高い点だけ。温度 1 で点の差が log 3 なら、引く割合はおよそ 3 : 1（rand は種から: 同じ種で同じ並び）。
+        using var cold = new LuauBrain("return function(s) return { if pick({ a = 1, b = 2 }, 0) == \"b\" then 1 else 0 } end", Fields);
+        cold.Decide([0, 0]);
+        Assert.AreEqual(1.0, cold.Output[0]);
+        using var warm = new LuauBrain("""
+            return function(s)
+              local n = 0
+              for i = 1, 4000 do if pick({ a = math.log(3), b = 0 }, 1) == "a" then n += 1 end end
+              return { n / 4000 }
+            end
+            """, Fields, seed: 7);
+        warm.Decide([0, 0]);
+        Assert.AreEqual(0.75, warm.Output[0], 0.03);
+    }
 }

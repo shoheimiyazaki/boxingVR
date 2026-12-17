@@ -1375,6 +1375,12 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// <summary>脳の hold(): このフレームは新しく攻めに出ない（打っている連打と守りは続く）。</summary>
     public void HoldThisFrame() => _hold = true;
 
+    /// <summary>脳の busy: 拳・蹴り・肘・連打・投げ・組みの途中。</summary>
+    public bool Busy => AnyPunchActive || _combo is not null || _kick is not null || _elbow is not null || _throwTime >= 0f || _clinchTime >= 0f;
+
+    /// <summary>連打の間合いは表に無い（拳の間合いは体の腕の長さから）: 空。</summary>
+    public IReadOnlyDictionary<string, float> TechniqueRanges { get; } = new Dictionary<string, float>();
+
     private Combo PickCombo()
     {
         if (_requested is { } requested)

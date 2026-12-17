@@ -245,7 +245,7 @@ public static class CharacterRoster
             try
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
-                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves, FlowOverrides = source.Flows, MindScript = MindScriptOf(dto.Mind, source) };
+                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves, FlowOverrides = source.Flows, MindScript = MindScriptOf(dto.Mind, source), MindParams = MindParamsOf(dto.Mind) };
                 if (character.FlowOverrides is { Count: > 0 } && (character.Weapon != WeaponKind.Katana || character.WeaponStyle is null))
                 {
                     throw new InvalidDataException("flow ????????????????");
@@ -443,6 +443,29 @@ public static class CharacterRoster
     /// 目録の <c>mind.scripts</c>: 脳のスクリプト（docs/plans/LUAU_BRAIN_PLAN.md）。今は入口の 1 本だけ。パッケージ（フォルダ）の中の mind/*.luau を指す。
     /// 読み込みのときに一度組んで確かめる（試合の途中で初めて壊れるのを避ける）。
     /// </summary>
+    private static SortedDictionary<string, double>? MindParamsOf(MindDto? mind)
+    {
+        if (mind?.Params is not { Count: > 0 } p)
+        {
+            return null;
+        }
+
+        if (mind.Scripts is not { Length: > 0 })
+        {
+            throw new InvalidDataException("mind.params は脳のスクリプト（mind.scripts）の数: スクリプトが無ければ使えない。");
+        }
+
+        foreach (var (k, v) in p)
+        {
+            if (!double.IsFinite(v) || k.Length == 0 || !k.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '.'))
+            {
+                throw new InvalidDataException($"mind.params の '{k}' = {v}: 名前は英数字・_・.、値は有限の数。");
+            }
+        }
+
+        return new SortedDictionary<string, double>(p, StringComparer.Ordinal);
+    }
+
     private static string? MindScriptOf(MindDto? mind, FighterSource source)
     {
         if (mind?.Scripts is not { Length: > 0 } scripts)
@@ -466,7 +489,7 @@ public static class CharacterRoster
             throw new InvalidDataException($"mind.scripts（{path}）: パッケージに無い（mind/ の .luau: {string.Join(", ", source.Scripts.Keys)}）。");
         }
 
-        using var check = new Brains.LuauBrain(text, Brains.BrainControl.SenseFields);
+        using var check = new Brains.LuauBrain(text, Brains.BrainControl.SenseFields, parameters: mind.Params);
         return text;
     }
 
@@ -661,6 +684,9 @@ public static class CharacterRoster
 
         /// <summary>脳のスクリプト（mind/*.luau の入口の 1 本、docs/plans/LUAU_BRAIN_PLAN.md）。</summary>
         public string[]? Scripts { get; init; }
+
+        /// <summary>脳の数（スクリプトの全局 <c>params</c>）: 教育として鍛える係数。有限の数だけ。</summary>
+        public Dictionary<string, double>? Params { get; init; }
     }
 
     private sealed class FileDto
