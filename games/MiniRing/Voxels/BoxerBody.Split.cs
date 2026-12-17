@@ -98,8 +98,63 @@ public sealed partial class BoxerBody
             }
         }
 
-        _jointContacts[(parent.Body.BodyId, child.Body.BodyId)] = [.. pairs];
+        var key = (parent.Body.BodyId, child.Body.BodyId);
+        _jointContacts[key] = [.. pairs];
+        // 作ったときの保持力（傷む前）。遠い側の関節を受ける部位の子だけ（肘・膝・足首）。
+        _holdCache.Remove(key);
+        if (_holdsFarEnd.Contains(key.Item1))
+        {
+            _holdFull[key] = JointHold(key.Item1, key.Item2);
+            _holdParent[key.Item2] = key.Item1;
+        }
     }
+
+    private readonly Dictionary<(int Parent, int Child), float> _holdFull = [];
+    private readonly Dictionary<int, int> _holdParent = [];
+    private readonly Dictionary<(int Parent, int Child), (long Stamp, float Hold)> _holdCache = [];
+
+    /// <summary>部位 <paramref name="bodyId"/> が、遠い側の関節（肘・膝・足首）を受けているか。</summary>
+    public bool HoldsFarEnd(int bodyId) => _holdsFarEnd.Contains(bodyId);
+
+    /// <summary>
+    /// 遠い側の関節の今の保持力 [N]（<see cref="JointHold"/>。両側の格子が削れていない間は前の値を返す: 毎歩の確認が割り当てを起こさない）。
+    /// 知らない関節・作ったときに肉の組が無かった関節（保持力を数えられない）は <see cref="float.PositiveInfinity"/>（ちぎれない）。
+    /// </summary>
+    public float JointHoldNow(int parent, int child)
+    {
+        var key = (parent, child);
+        if (!_holdFull.TryGetValue(key, out var full) || full <= 0f || !_byBody.TryGetValue(parent, out var p) || !_byBody.TryGetValue(child, out var c))
+        {
+            return float.PositiveInfinity;
+        }
+
+        long stamp = p.Body.Grid.GeometryVersion;
+        stamp = (stamp << 20) + c.Body.Grid.GeometryVersion;
+        if (_holdCache.TryGetValue(key, out var cached) && cached.Stamp == stamp)
+        {
+            return cached.Hold;
+        }
+
+        var hold = JointHold(parent, child);
+        _holdCache[key] = (stamp, hold);
+        return hold;
+    }
+
+    /// <summary>
+    /// 部位 <paramref name="child"/>（前腕・すね・足）を遠い側の関節で受ける肉の、残りの割合（今の保持力 ÷ 作ったときの保持力、0..1）。
+    /// 受ける関節の無い部位は 1。傷んだつなぎの先の腕・脚は、見えている断面の分だけ力が落ちる（<see cref="Fighter.Strength"/>）。
+    /// </summary>
+    public float JointHoldRatio(int child)
+    {
+        if (!_holdParent.TryGetValue(child, out var parent) || !_holdFull.TryGetValue((parent, child), out var full) || full <= 0f)
+        {
+            return 1f;
+        }
+
+        var now = JointHoldNow(parent, child);
+        return float.IsPositiveInfinity(now) ? 1f : Math.Clamp(now / full, 0f, 1f);
+    }
+
 
     /// <summary>
     /// 関節（親 <paramref name="parent"/>・子 <paramref name="child"/>）を作り直した（生え直した芽をつないだ: <see cref="Fighter.Rebud"/>）: 接しているセルの組を、
@@ -143,6 +198,51 @@ public sealed partial class BoxerBody
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 関節（親 <paramref name="parent"/>・子 <paramref name="child"/>）を、組織がちぎれずに耐える力 [N]（保持力）: 作ったときに関節で接していた
+    /// セルの組のうち、両方が残っている**肉**（皮膚・筋肉・靭帯。骨の端どうしは関節をつなぐ物ではない）のセルが、関節をまたいで持つ断面の
+    /// 強さの和。親の側と子の側を別々に数え（それぞれ、残った相手が 1 つでもあるセルだけ。1 つの先端のセルが多くの組に入っていても、その
+    /// 1 セル分しか数えない）、弱い方を採る（直列: つなぎは細い側で切れる）。セルの断面積は体積の 2/3 乗（立方のセルの面積）。強さは
+    /// <paramref name="tensile"/> が偽なら材質の <c>Strength</c>（圧縮の降伏。<see cref="FleshBridge"/> の <c>TearForce</c> と同じ値）、真なら引張で
+    /// 結ぶ値（<c>PassiveTie</c> と <c>ActiveTie</c> の和。持たない材質は <c>Strength</c>）。知らない関節・組の無い関節は 0。
+    /// </summary>
+    public float JointHold(int parent, int child, bool tensile = false)
+    {
+        if (!_jointContacts.TryGetValue((parent, child), out var pairs) || pairs.Length == 0)
+        {
+            return 0f;
+        }
+
+        var parentCells = new Dictionary<(VoxelBody, int), float>();
+        var childCells = new Dictionary<(VoxelBody, int), float>();
+        foreach (var pair in pairs)
+        {
+            if (!pair.Held || !IsFlesh(pair.ParentLayer, pair.ParentCell) || !IsFlesh(pair.ChildLayer, pair.ChildCell))
+            {
+                continue;
+            }
+
+            parentCells[(pair.ParentLayer, pair.ParentCell)] = CellHold(pair.ParentLayer, pair.ParentCell, tensile);
+            childCells[(pair.ChildLayer, pair.ChildCell)] = CellHold(pair.ChildLayer, pair.ChildCell, tensile);
+        }
+
+        return MathF.Min(parentCells.Values.Sum(), childCells.Values.Sum());
+    }
+
+    private static bool IsFlesh(VoxelBody layer, int cell)
+    {
+        var grid = layer.Grid;
+        return grid.Palette[grid.MaterialAt(cell)].Tissue == VoxelTissue.Flesh;
+    }
+
+    private static float CellHold(VoxelBody layer, int cell, bool tensile)
+    {
+        var grid = layer.Grid;
+        var mechanics = grid.Palette[grid.MaterialAt(cell)].MechanicsOrDefault;
+        var stress = tensile && (mechanics.PassiveTie is not null || mechanics.ActiveTie is not null) ? (mechanics.PassiveTie ?? 0f) + (mechanics.ActiveTie ?? 0f) : mechanics.Strength;
+        return stress * MathF.Pow(grid.CellVolume, 2f / 3f);
     }
 
     /// <summary>関節で作ったときに接していたセルの組の数と、そのうち両方が残っている数（調べもの・テスト用）。</summary>
