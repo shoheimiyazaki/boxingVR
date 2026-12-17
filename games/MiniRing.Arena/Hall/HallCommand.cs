@@ -38,7 +38,7 @@ internal static class HallCommand
             throw new ArgumentException("hall の後に init・add・fill・challenge・table・train のどれかを。");
         }
 
-        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed");
+        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed", "first-points", "first-grace");
         var dir = o.Get("dir") ?? throw new ArgumentException("--dir に殿堂のフォルダを。");
         return argv[0] switch
         {
@@ -48,8 +48,66 @@ internal static class HallCommand
             "challenge" => Challenge(HallStore.Open(dir), o),
             "table" => Table(HallStore.Open(dir), o),
             "train" => HallTrain.Run(HallStore.Open(dir), o),
-            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table・train）。"),
+            "firstcheck" => FirstCheck(HallStore.Open(dir), o),
+            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table・train・firstcheck）。"),
         };
+    }
+
+    /// <summary>
+    /// 練習を最初の一撃で終える決まり（<see cref="RosterLeague.FirstBlow"/>）が、全長の試合と同じ答えを出すかを測る: 殿堂の全員の総当たりを全長で回し、
+    /// 同じ試合の中で決まりが来た時の点の差と、終わりの点の差を比べる（符号の一致・相関・選手ごとの平均の順位）。種は練習・関門と重ならない 900000 から。
+    /// </summary>
+    private static int FirstCheck(HallStore store, Options o)
+    {
+        var rule = new RosterLeague.FirstBlow(o.Float("first-points", 20f, min: 0.1f), o.Float("first-grace", 2f, min: 0f));
+        var seedCount = o.Int("seeds", 4, min: 1);
+        var parallel = o.Int("parallel", 2, min: 1);
+        var members = store.LoadMembers();
+        var jobs = (from a in Enumerable.Range(0, members.Count)
+                    from b in Enumerable.Range(0, members.Count)
+                    where a != b
+                    from s in Enumerable.Range(0, seedCount)
+                    select (Red: a, Blue: b, Seed: 900000 + s)).ToList();
+        var outcomes = new RosterLeague.BoutOutcome[jobs.Count];
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel }, i =>
+            outcomes[i] = RosterLeague.RunBout(members[jobs[i].Red], members[jobs[i].Blue], jobs[i].Seed, store.Hall.Seconds, referee: true, firstBlow: rule));
+        var full = outcomes.Select(x => x.RedTally.WeightedScore - x.BlueTally.WeightedScore).ToArray();
+        var early = outcomes.Select((x, i) => x.Early?.Diff ?? full[i]).ToArray();
+        var stop = outcomes.Select(x => x.Early?.Time ?? store.Hall.Seconds).ToArray();
+        var signs = Enumerable.Range(0, full.Length).Count(i => Math.Sign(full[i]) == Math.Sign(early[i])) / (double)full.Length;
+        double Mean(IEnumerable<double> v) => v.Average();
+        var mf = Mean(full);
+        var me = Mean(early);
+        var cov = Enumerable.Range(0, full.Length).Sum(i => (full[i] - mf) * (early[i] - me));
+        var corr = cov / Math.Sqrt(full.Sum(v => (v - mf) * (v - mf)) * early.Sum(v => (v - me) * (v - me)));
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Create(Inv, $"### 最初の一撃で終える決まりの比べ（殿堂 {store.Hall.Name}、与えた点 {rule.Points:0} の {rule.Grace:0.#} 秒後、{jobs.Count} 試合 × {store.Hall.Seconds:0} 秒、{watch.Elapsed.TotalSeconds:0} s）"));
+        sb.AppendLine();
+        sb.AppendLine(string.Create(Inv, $"決まりが来た試合 {outcomes.Count(x => x.Early is not null)} / {jobs.Count}、止まる時刻 中央 {Median(stop):0.0} s・平均 {stop.Average():0.0} s（全長 {store.Hall.Seconds:0} s の {stop.Average() / store.Hall.Seconds:P0}）。"));
+        sb.AppendLine(string.Create(Inv, $"1 試合の点の差（赤 − 青）: 符号の一致 {signs:P0}、相関 {corr:0.00}。"));
+        sb.AppendLine();
+        sb.AppendLine("| 選手 | 全長の点の差の平均 | 最初の一撃の点の差の平均 |");
+        sb.AppendLine("|---|---|---|");
+        foreach (var (m, k) in members.Select((m, k) => (m, k)))
+        {
+            double Own(double[] d) => Enumerable.Range(0, jobs.Count).Where(i => jobs[i].Red == k || jobs[i].Blue == k).Average(i => jobs[i].Red == k ? d[i] : -d[i]);
+            sb.AppendLine(string.Create(Inv, $"| {m.Id} | {Own(full):+0.0;-0.0} | {Own(early):+0.0;-0.0} |"));
+        }
+
+        Console.WriteLine(sb.ToString());
+        if (o.Get("out") is { } path)
+        {
+            File.WriteAllText(path, sb.ToString());
+        }
+
+        return 0;
+
+        static double Median(float[] v)
+        {
+            var sorted = v.Order().ToArray();
+            return sorted[sorted.Length / 2];
+        }
     }
 
     private static int Init(string dir, Options o)

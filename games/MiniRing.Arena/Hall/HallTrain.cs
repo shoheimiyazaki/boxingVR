@@ -43,6 +43,8 @@ internal static class HallTrain
         var parallel = o.Int("parallel", 2, min: 1);
         var sigma = o.Float("sigma", 0.15f, min: 0.01f);
         var cmaSeed = o.Int("seed", 1);
+        var firstPoints = o.Float("first-points", 0f, min: 0f);
+        var firstGrace = o.Float("first-grace", 2f, min: 0f);
         var work = Path.Combine(store.Directory, "train", id);
         Directory.CreateDirectory(work);
         var parentPath = store.MemberPath(parentId);
@@ -61,7 +63,11 @@ internal static class HallTrain
         var ratings = HallCommand.RatingsOf(store);
         var members = store.LoadMembers();
         var fresh = new TrainArgs(parentId, gens, lambda, seedsPerGen, sigma, cmaSeed, store.Hall.Seconds, genome.Dimension,
-            [.. members.OrderByDescending(m => ratings[m.Id]).ThenBy(m => m.Id, StringComparer.Ordinal).Take(opponentCount).Select(m => m.Id)]);
+            [.. members.OrderByDescending(m => ratings[m.Id]).ThenBy(m => m.Id, StringComparer.Ordinal).Take(opponentCount).Select(m => m.Id)])
+        {
+            FirstPoints = firstPoints,
+            FirstGrace = firstPoints > 0f ? firstGrace : 0f,
+        };
         var argsPath = Path.Combine(work, "args.json");
         var statePath = Path.Combine(work, "cma.json");
         var args = TrainArgs.Resume(argsPath, statePath, fresh);
@@ -78,7 +84,7 @@ internal static class HallTrain
         if (!File.Exists(logPath))
         {
             File.WriteAllText(logPath, string.Create(Inv,
-                $"### 練習 {id}（親 {parentId}、殿堂 {store.Hall.Name}）\n\n相手 {string.Join(", ", opponents.Select(x => x.Id))}、λ {cma.Lambda}、種 {seedsPerGen}/世代 × 両コーナー、{store.Hall.Seconds:0} 秒、σ0 {sigma}、CMA の種 {cmaSeed}、次元 {genome.Dimension}。点 = 重みつきの点の差（自分 − 相手）の平均。\n\n| 世代 | σ | 最良 | 平均 | 最悪 | 秒 |\n|---|---|---|---|---|---|\n"));
+                $"### 練習 {id}（親 {parentId}、殿堂 {store.Hall.Name}）\n\n相手 {string.Join(", ", opponents.Select(x => x.Id))}、λ {cma.Lambda}、種 {seedsPerGen}/世代 × 両コーナー、{store.Hall.Seconds:0} 秒{(args.FirstPoints > 0f ? $"（最初の一撃で終える: 与えた点 {args.FirstPoints:0} の {args.FirstGrace:0.#} 秒後）" : "")}、σ0 {sigma}、CMA の種 {cmaSeed}、次元 {genome.Dimension}。点 = 重みつきの点の差（自分 − 相手）の平均。\n\n| 世代 | σ | 最良 | 平均 | 最悪 | 秒 |\n|---|---|---|---|---|---|\n"));
         }
 
         while (cma.Generation < gens && cma.StopReason == CmaStop.None)
@@ -89,7 +95,7 @@ internal static class HallTrain
             var points = cma.Ask();
             var candidates = points.Select((x, k) => Write(work, $"{id}-g{g}-c{k}", parentNode, HallGenome.Overlay(parentBot, genome.Decode(x)))).ToList();
             var fighters = candidates.Select(CharacterRoster.LoadFile).ToList();
-            var scores = Score(fighters, opponents, seeds, store.Hall.Seconds, parallel);
+            var scores = Score(fighters, opponents, seeds, store.Hall.Seconds, parallel, args.FirstPoints > 0f ? new RosterLeague.FirstBlow(args.FirstPoints, args.FirstGrace) : null);
             cma.Tell(scores);
             File.WriteAllText(statePath, cma.SaveState());
             foreach (var c in candidates)
@@ -109,7 +115,7 @@ internal static class HallTrain
             ["hall"] = store.Hall.Name,
             ["parent"] = parentId,
             ["opponents"] = string.Join(",", opponents.Select(x => x.Id)),
-            ["search"] = string.Create(Inv, $"CMA-ES lambda {cma.Lambda}, {cma.Generation} gens, sigma0 {sigma}, cma seed {cmaSeed}, {seedsPerGen} seeds/gen x both corners, seeds {TrainSeedBase}+gen*100+s, {store.Hall.Seconds:0} s"),
+            ["search"] = string.Create(Inv, $"CMA-ES lambda {cma.Lambda}, {cma.Generation} gens, sigma0 {sigma}, cma seed {cmaSeed}, {seedsPerGen} seeds/gen x both corners, seeds {TrainSeedBase}+gen*100+s, {store.Hall.Seconds:0} s{(args.FirstPoints > 0f ? $", ends {args.FirstGrace:0.#} s after the first blow of {args.FirstPoints:0} points" : "")}"),
             ["genes"] = genome.Describe(mean),
             ["versions"] = $"body {Fighter.BodyVersion}, material {Materials.MaterialTable.Version}, logic {Bots.BoxerBot.LogicVersion}",
         });
@@ -124,6 +130,12 @@ internal static class HallTrain
     /// </summary>
     internal sealed record TrainArgs(string Parent, int Gens, int Lambda, int Seeds, float Sigma, int CmaSeed, float Seconds, int Dimension, IReadOnlyList<string> Opponents)
     {
+        /// <summary>練習の試合を最初の一撃で終える点（0 = 終えない。<see cref="RosterLeague.FirstBlow"/>）。</summary>
+        public float FirstPoints { get; init; }
+
+        /// <summary>最初の一撃の後に続ける秒。</summary>
+        public float FirstGrace { get; init; }
+
         /// <summary>最初の回なら <paramref name="fresh"/> を書いて返す。続きなら書いてある引数を返す（相手以外が <paramref name="fresh"/> と違えば断る）。</summary>
         public static TrainArgs Resume(string argsPath, string statePath, TrainArgs fresh)
         {
@@ -140,7 +152,8 @@ internal static class HallTrain
 
             var saved = System.Text.Json.JsonSerializer.Deserialize<TrainArgs>(File.ReadAllText(argsPath)) ?? throw new InvalidDataException($"{argsPath} が読めません。");
             var same = saved.Parent == fresh.Parent && saved.Gens == fresh.Gens && saved.Lambda == fresh.Lambda && saved.Seeds == fresh.Seeds
-                && saved.Sigma == fresh.Sigma && saved.CmaSeed == fresh.CmaSeed && saved.Seconds == fresh.Seconds && saved.Dimension == fresh.Dimension;
+                && saved.Sigma == fresh.Sigma && saved.CmaSeed == fresh.CmaSeed && saved.Seconds == fresh.Seconds && saved.Dimension == fresh.Dimension
+                && saved.FirstPoints == fresh.FirstPoints && saved.FirstGrace == fresh.FirstGrace;
             return same ? saved : throw new InvalidOperationException(
                 $"続きの引数が最初の回と違います（{argsPath}: 親 {saved.Parent}・世代 {saved.Gens}・λ {saved.Lambda}・種 {saved.Seeds}・σ {saved.Sigma}・CMA の種 {saved.CmaSeed}・{saved.Seconds} 秒・次元 {saved.Dimension}）。同じ引数で続けるか、別の id で始め直してください。");
         }
@@ -167,7 +180,7 @@ internal static class HallTrain
     }
 
     /// <summary>候補ごとの点: 相手・種・両コーナーの全試合の（自分の重みつきの点 − 相手の）の平均。試合は並列に回し、添字の位置に書く（決定的）。</summary>
-    private static double[] Score(List<FighterCharacter> candidates, IReadOnlyList<FighterCharacter> opponents, IReadOnlyList<int> seeds, float seconds, int parallel)
+    private static double[] Score(List<FighterCharacter> candidates, IReadOnlyList<FighterCharacter> opponents, IReadOnlyList<int> seeds, float seconds, int parallel, RosterLeague.FirstBlow? firstBlow)
     {
         var jobs = (from c in Enumerable.Range(0, candidates.Count)
                     from opp in opponents
@@ -179,8 +192,10 @@ internal static class HallTrain
         {
             var j = jobs[i];
             var me = candidates[j.Candidate];
-            var outcome = j.Red ? RosterLeague.RunBout(me, j.Opp, j.Seed, seconds, referee: true) : RosterLeague.RunBout(j.Opp, me, j.Seed, seconds, referee: true);
-            diff[i] = j.Red ? outcome.RedTally.WeightedScore - outcome.BlueTally.WeightedScore : outcome.BlueTally.WeightedScore - outcome.RedTally.WeightedScore;
+            var outcome = j.Red ? RosterLeague.RunBout(me, j.Opp, j.Seed, seconds, referee: true, firstBlow: firstBlow, stopAtFirstBlow: true)
+                : RosterLeague.RunBout(j.Opp, me, j.Seed, seconds, referee: true, firstBlow: firstBlow, stopAtFirstBlow: true);
+            var redMinusBlue = outcome.Early?.Diff ?? (outcome.RedTally.WeightedScore - outcome.BlueTally.WeightedScore);
+            diff[i] = j.Red ? redMinusBlue : -redMinusBlue;
         });
         return [.. Enumerable.Range(0, candidates.Count).Select(c => Enumerable.Range(0, jobs.Count).Where(i => jobs[i].Candidate == c).Average(i => diff[i]))];
     }
