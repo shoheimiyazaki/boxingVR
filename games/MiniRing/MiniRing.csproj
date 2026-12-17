@@ -44,6 +44,6 @@
   </ItemGroup>
   <!-- 脳（Luau）のネイティブの部品。native/luaubrain/build.sh で組む（Luau 0.705、zig 0.17.1）。 -->
   <ItemGroup>
-    <None Include="..\..\native\luaubrain\bin\win-x64\luaubrain.dll" Link="luaubrain.dll" CopyToOutputDirectory="PreserveNewest" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+    <None Include="..\..\native\luaubrain\prebuilt\win-x64\luaubrain.dll" Link="luaubrain.dll" CopyToOutputDirectory="PreserveNewest" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
 </Project>
