@@ -360,7 +360,7 @@ public sealed partial class Fighter
             var outward = source.Opening.LengthSquared() > 1e-8f ? Vector3.TransformNormal(source.Opening, toWorld) : point - center;
             outward = outward.LengthSquared() > 1e-8f ? Vector3.Normalize(outward) : Vector3.UnitY;
             var state = _world.GetState(part.Body.BodyId);
-            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity, HeartPhase, HeartRate / 60f));
+            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity, HeartPhase, HeartRate / 60f, part, local));
         }
     }
 
@@ -492,4 +492,4 @@ public sealed partial class Fighter
 }
 
 /// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。</summary>
-internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond);
+internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond, VoxelPart Part, Vector3 LocalWound);

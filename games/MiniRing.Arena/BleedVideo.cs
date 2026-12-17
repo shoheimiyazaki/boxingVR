@@ -87,7 +87,7 @@ internal static class BleedVideo
 
         ffmpeg.StandardInput.Close();
         ffmpeg.WaitForExit();
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, stain {game.Spill.StainCoverage}"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, wet {game.Spill.WetCells}, pools {game.Spill.Pools}, stain {game.Spill.StainCoverage}"));
         return 0;
     }
 
@@ -97,7 +97,12 @@ internal static class BleedVideo
         var side = Vector3.Cross(Vector3.UnitY, toward);
         switch (wound)
         {
+            case "liver":
+                OpenOrganToFront(f, BoxerAnatomy.Liver, toward);
+                RemoveOrgan(f, BoxerAnatomy.Liver, 0.3f);
+                return "肝臓の 30 % を失った体";
             case "heart":
+                OpenOrganToFront(f, BoxerAnatomy.Heart, toward);
                 RemoveOrgan(f, BoxerAnatomy.Heart, 0.44f);
                 return "心臓の 44 % を失った体";
             case "carotid":
@@ -107,7 +112,7 @@ internal static class BleedVideo
                 CutArtery(f, f.Parts.LeftUpperArm, axis: null, opening: -side);
                 return "上腕の動脈を断たれた体";
             default:
-                throw new ArgumentException("--wound は heart・carotid・arm のどれかにしてください。");
+                throw new ArgumentException("--wound は heart・liver・carotid・arm のどれかにしてください。");
         }
     }
 
@@ -156,9 +161,23 @@ internal static class BleedVideo
         var size = grid.CellSize;
         var reach = (grid.HalfExtents.Length() * 2f) / size.X;
         var (w, h, d) = grid.Dimensions;
+        var seen = false;
         for (var t = 0f; t < reach; t += 0.5f)
         {
             var p = from + (direction * t * size.X);
+            var cx = (int)MathF.Round(((p.X + grid.HalfExtents.X) / size.X) - 0.5f);
+            var cy = (int)MathF.Round(((p.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
+            var cz = (int)MathF.Round(((p.Z + grid.HalfExtents.Z) / size.Z) - 0.5f);
+            var solid = cx >= 0 && cy >= 0 && cz >= 0 && cx < w && cy < h && cz < d && grid.At(cx, cy, cz) != 0;
+            if (solid)
+            {
+                seen = true;
+            }
+            else if (seen)
+            {
+                break; // 体の外へ出た: 反対側まで貫かない（外へ開く片側の切り傷）
+            }
+
             for (var dz = -1; dz <= 1; dz++)
             {
                 for (var dy = -1; dy <= 1; dy++)
@@ -176,6 +195,45 @@ internal static class BleedVideo
                 }
             }
         }
+    }
+
+    /// <summary>臓器の場所から体の前（相手の側）へ、外へ開く道を掘る（臓器を失う前に。傷が外から見えるように）。臓器がいちばん多い部位に掘る。</summary>
+    private static void OpenOrganToFront(Fighter f, byte organ, Vector3 toward)
+    {
+        VoxelPart? best = null;
+        var most = 0;
+        foreach (var part in f.Voxels!.Parts)
+        {
+            var count = 0;
+            var grid = part.Body.Grid;
+            for (var i = 0; i < grid.CellCount; i++)
+            {
+                count += grid.AtIndex(i) == organ ? 1 : 0;
+            }
+
+            if (count > most)
+            {
+                (most, best) = (count, part);
+            }
+        }
+
+        if (best is null)
+        {
+            return;
+        }
+
+        var g = best.Body.Grid;
+        var sum = Vector3.Zero;
+        for (var i = 0; i < g.CellCount; i++)
+        {
+            if (g.AtIndex(i) == organ)
+            {
+                var (x, y, z) = g.Coordinates(i);
+                sum += g.CellCenter(x, y, z);
+            }
+        }
+
+        Carve(g, best.Body.GridToWorld(), sum / most, toward);
     }
 
     private static void RemoveOrgan(Fighter f, byte organ, float share)

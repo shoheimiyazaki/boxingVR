@@ -15,11 +15,14 @@ namespace MiniRing;
 /// </summary>
 internal sealed class BloodStreams
 {
+    /// <summary>出てから体に当たるか調べ始めるまでの時間 [s]（傷の口の周りの壁に出た瞬間に付かないように）。</summary>
+    public const float CatchAfter = 0.025f;
+
     /// <summary>空中の塊の上限（超えたら新しく出さない）。</summary>
     public const int Capacity = 2600;
 
     /// <summary>臓器・静脈から出る血の速さ [m/s]（圧が下がれば遅くなる）。</summary>
-    public const float WellSpeed = 0.45f;
+    public const float WellSpeed = 0.12f;
 
     /// <summary>動脈の噴流の向きの揺らぎ。</summary>
     public const float JetSpread = 0.05f;
@@ -51,7 +54,7 @@ internal sealed class BloodStreams
     }
 
     /// <summary>傷口 <paramref name="key"/> から、この小さな歩（<paramref name="h"/>）に出る血を塊にして列へ足す。</summary>
-    public void Emit(object key, in BleedOutlet outlet, float phase, float h)
+    public float Emit(object key, in BleedOutlet outlet, float phase, float h)
     {
         if (!_streams.TryGetValue(key, out var stream))
         {
@@ -80,19 +83,22 @@ internal sealed class BloodStreams
         speed = MathF.Max(0.05f, speed);
         var radius = MathF.Sqrt(flow / (MathF.PI * speed)); // 筋の太さ = 流量 / 速さ
         stream.Owed += flow * h;
-        // 噴流か滴りか: 筋の勢い（ウェーバー数 ρ v² r / σ）が 1 を超えれば連続した筋として出る。超えなければ表面張力が勝ち、
-        // 傷の口に溜まって 1 滴（タテの法則の体積）ずつ離れる。
-        var jet = BloodFluid.Density * speed * speed * radius / BloodFluid.SurfaceTension >= 1f;
-        if (!jet && stream.Owed < BloodFluid.DripVolume)
+        // 噴流か流れか: 出た血が傷の口の縁を越えて空中へ出られるか（飛び上がる高さ v² / 2g が傷の口の半径を超えるか）。
+        // 超えなければ表面に沿って流れる（体の面を濡らして下る）。血圧が下がると噴流が弱まって、傷から流れ出る血に変わる。
+        var jet = speed * speed / (2f * BloodFluid.Gravity) >= BloodFluid.WoundMouthRadius;
+        if (!jet)
         {
-            return; // まだ 1 滴に足りない（傷の口に溜まっている）
+            // 勢いが無ければ飛ばずに、傷の周りの体の面を濡らして流れる（呼ぶ側が体の表面の血に足す）。
+            var surface = stream.Owed;
+            stream.Owed = 0f;
+            return surface;
         }
 
         var volume = stream.Owed;
         stream.Owed = 0f;
         if (_count >= Capacity)
         {
-            return;
+            return 0f;
         }
 
         stream.Wobble = Vector3.Lerp(stream.Wobble, _noise.Jitter(), 0.12f); // ゆっくり揺れる向き（毎歩ばらばらだと糸がちぎれて見える）
@@ -104,20 +110,21 @@ internal sealed class BloodStreams
         var breakAge = BloodFluid.BreakupTime(radius) * (0.75f + (0.5f * _noise.Unit()));
         stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + (direction * speed), volume, 0f, breakAge, linked, BloodKind.Body));
         _count++;
+        return 0f;
     }
 
     /// <summary>
     /// 塊を 1 歩進める。床（<paramref name="floor"/>）に着いたものを <paramref name="landed"/> に入れて列から外す
     /// （床の染みにするのは呼ぶ側）。
     /// </summary>
-    public void Step(float h, float floor, List<Parcel> landed)
+    public void Step(float h, float floor, List<Parcel> landed, BodyBlood? body)
     {
         foreach (var stream in _streams.Values)
         {
-            Advance(stream, h, floor, landed);
+            Advance(stream, h, floor, landed, body);
         }
 
-        Advance(_loose, h, floor, landed);
+        Advance(_loose, h, floor, landed, body);
         if (_satellites.Count > 0)
         {
             var room = Math.Max(0, Capacity - _count);
@@ -131,7 +138,7 @@ internal sealed class BloodStreams
         }
     }
 
-    private void Advance(Stream stream, float h, float floor, List<Parcel> landed)
+    private void Advance(Stream stream, float h, float floor, List<Parcel> landed, BodyBlood? body)
     {
         var items = stream.Items;
         var write = 0;
@@ -145,6 +152,13 @@ internal sealed class BloodStreams
             var velocity = p.Velocity + (((Vector3.UnitY * -BloodFluid.Gravity) - (p.Velocity * drag)) * h);
             var position = p.Position + (velocity * h);
             var age = p.Age + h;
+            if (body is not null && age > CatchAfter && body.Catch(position, p.Volume))
+            {
+                _count--; // 体に当たって付いた（体の表面の血になる）
+                previousKept = false;
+                continue;
+            }
+
             if (position.Y <= floor)
             {
                 landed.Add(p with { Position = position with { Y = floor }, Velocity = velocity });

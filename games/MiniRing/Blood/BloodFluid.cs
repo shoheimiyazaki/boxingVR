@@ -11,6 +11,9 @@ internal static class BloodFluid
     /// <summary>表面張力 [N/m]（血は水より少し小さい）。</summary>
     public const float SurfaceTension = 0.055f;
 
+    /// <summary>粘度 [Pa·s]（血は水の約 4 倍。体の表面を流れる薄膜の速さを決める）。</summary>
+    public const float Viscosity = 3.5e-3f;
+
     /// <summary>空気の密度 [kg/m³]。</summary>
     public const float AirDensity = 1.2f;
 

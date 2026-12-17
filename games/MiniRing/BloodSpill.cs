@@ -76,6 +76,8 @@ public sealed class BloodSpill
     private readonly List<BleedOutlet> _outlets = [];
     private readonly List<(object Key, BleedOutlet Outlet)> _emitters = [];
     private readonly BloodPools _pools = new();
+    private readonly BodyBlood _body = new();
+    private readonly Action<Vector3, float> _drip;
     private readonly List<BloodPools.Stamp> _stamps = [];
     private readonly List<Voxels.VoxelPart> _falling = [];
     private readonly Dictionary<Voxels.VoxelPart, FragmentTrack> _fragments = [];
@@ -85,7 +87,14 @@ public sealed class BloodSpill
     private float _floor;
     private float _time;
 
-    public BloodSpill() => _streams = new BloodStreams(_rng);
+    public BloodSpill()
+    {
+        _streams = new BloodStreams(_rng);
+        _drip = (at, volume) => _streams.AddLoose(at, Vector3.Zero, volume, BloodKind.Body);
+    }
+
+    /// <summary>体の表面で濡れているセルの数（調べもの・テスト用）。</summary>
+    public int WetCells => _body.WetCells;
 
     /// <summary>血の色・光沢・乾く速さ・見やすさの倍率（外から差し替えられる）。</summary>
     public BloodLook Look { get; set; } = BloodLook.Default;
@@ -125,6 +134,7 @@ public sealed class BloodSpill
         var sub = Math.Max(1, (int)MathF.Ceiling(dt / SubStep - 1e-3f));
         var h = dt / sub;
         _emitters.Clear();
+        _body.Prepare(fighters);
         foreach (var fighter in fighters)
         {
             _outlets.Clear();
@@ -164,17 +174,22 @@ public sealed class BloodSpill
                 // 小さな歩ごとに「出す → 進める」を交互に行う（まとめて出すと塊が同じ場所に重なって数珠になる）。
                 // 傷の場所は歩の終わりの値なので、部位の速さで小さな歩の分だけ戻す。心拍の位相も小さな歩ごとに進める。
                 var here = outlet with { Point = outlet.Point - (outlet.PartVelocity * ((sub - k) * h)) };
-                _streams.Emit(key, here, outlet.HeartPhase + (k * h * outlet.BeatsPerSecond), h);
+                var surface = _streams.Emit(key, here, outlet.HeartPhase + (k * h * outlet.BeatsPerSecond), h);
+                if (surface > 0f)
+                {
+                    _body.DepositAtWound(outlet.Part, outlet.LocalWound, surface);
+                }
             }
 
             _landed.Clear();
-            _streams.Step(h, _floor, _landed);
+            _streams.Step(h, _floor, _landed, _body);
             foreach (var parcel in _landed)
             {
                 Land(parcel);
             }
         }
 
+        _body.Step(dt, _time, _drip);
         StepPools(dt);
     }
 
@@ -415,6 +430,7 @@ public sealed class BloodSpill
         ArgumentNullException.ThrowIfNull(into);
         _streams.WriteInstances(into, Look);
         _pools.WriteInstances(into, Look, _floor, _time);
+        _body.WriteInstances(into, Look, _time);
     }
 
     /// <summary>床の染みの布（物理の空間。表示の空間へは呼ぶ側が直す）。まだ何も落ちていなければ空。</summary>
@@ -435,6 +451,7 @@ public sealed class BloodSpill
     public void ClearDrops()
     {
         _streams.Clear();
+        _body.Clear();
         _fragments.Clear();
     }
 
