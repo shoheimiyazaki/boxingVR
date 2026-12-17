@@ -84,4 +84,4 @@
 
 - 型・役・個性の層: `docs/commentary/README.md`、型ごとの決まり: `docs/commentary/styles/*.md`（プロスペクティブ制は `prospective.md`）
 - 中継の道具（札・段・生配信）: `docs/TV_BROADCAST.md`
-- 実装: `tools/tvshow/prospective/run.js`（席・マイク・出来事・生の情報）、`games/MiniRing.Arena/TvTelemetry.cs`（生の記録）
+- 実装: `tools/tvshow/prospective/run.js`（席・マイク・出来事・生の情報）、`games/MiniRing/Commentary/CommentaryTelemetry.cs`（生の記録）

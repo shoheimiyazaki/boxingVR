@@ -136,6 +136,16 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
     /// <summary>出来事の数（ホストが増えた分だけ見るため）。</summary>
     public int EventCount => _events.Count;
 
+    /// <summary>ここまでの出来事（時刻の順。書き出す <see cref="WriteEvents"/> の <c>events</c> と同じ中身）。実行時の実況の状態（<see cref="MiniRing.Commentary.CommentaryState"/>）が読む。</summary>
+    public IReadOnlyList<MiniRing.Commentary.BroadcastEvent> Events => _events.OrderBy(e => (float)e["t"]).Select(e => new MiniRing.Commentary.BroadcastEvent(
+        (float)e["t"], (string)e["for"], (string)e["type"], (string)e["who"], (string)e["text"], e.ContainsKey("prefight"))).ToList();
+
+    /// <summary>赤コーナーの呼び名。</summary>
+    public string RedName => redName;
+
+    /// <summary>青コーナーの呼び名。</summary>
+    public string BlueName => blueName;
+
     /// <summary>1 歩ごとに試合を見る。<paramref name="at"/> は映像の時刻 [s]、<paramref name="step"/> は歓声の揺らぎの種。</summary>
     public void Observe(BoxingGame game, float at, int step)
     {

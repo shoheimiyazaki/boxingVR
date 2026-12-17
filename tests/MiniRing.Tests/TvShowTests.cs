@@ -480,15 +480,15 @@ public sealed class TvShowTests
     public void BodyWords_NameTheFineRegionsOfTheHeadAndTrunk_WithTheFightersOwnLeftAndRight()
     {
         // 部位の箱の中の点（+X が本人の左・+Y が上・+Z が前）から、実況・解説に渡す細かい呼び名。
-        Assert.AreEqual("おでこ", TvBodyWords.Region(BodyPartKind.Head, new(0f, 0.6f, 0.8f), "頭"));
-        Assert.AreEqual("左の目", TvBodyWords.Region(BodyPartKind.Head, new(0.4f, 0.25f, 0.9f), "頭"));
-        Assert.AreEqual("右の頬", TvBodyWords.Region(BodyPartKind.Head, new(-0.5f, -0.1f, 0.8f), "頭"));
-        Assert.AreEqual("左のこめかみ", TvBodyWords.Region(BodyPartKind.Head, new(0.9f, 0.3f, 0.1f), "頭"));
-        Assert.AreEqual("あご", TvBodyWords.Region(BodyPartKind.Head, new(0f, -0.8f, 0.7f), "頭"));
-        Assert.AreEqual("後頭部", TvBodyWords.Region(BodyPartKind.Head, new(0f, 0.2f, -0.8f), "頭"));
-        Assert.AreEqual("みぞおち", TvBodyWords.Region(BodyPartKind.Chest, new(0f, -0.5f, 0.9f), "胸"));
-        Assert.AreEqual("右の脇腹", TvBodyWords.Region(BodyPartKind.Chest, new(-0.5f, -0.5f, 0.6f), "胸"));
-        Assert.AreEqual("右前腕", TvBodyWords.Region(BodyPartKind.Forearm, new(0.3f, 0.2f, 0.1f), "右前腕"), "手足は部位の名前");
-        Assert.AreEqual("皮膚", TvBodyWords.Material(MiniRing.Voxels.BoxerAnatomy.Skin));
+        Assert.AreEqual("おでこ", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Head, new(0f, 0.6f, 0.8f), "頭"));
+        Assert.AreEqual("左の目", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Head, new(0.4f, 0.25f, 0.9f), "頭"));
+        Assert.AreEqual("右の頬", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Head, new(-0.5f, -0.1f, 0.8f), "頭"));
+        Assert.AreEqual("左のこめかみ", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Head, new(0.9f, 0.3f, 0.1f), "頭"));
+        Assert.AreEqual("あご", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Head, new(0f, -0.8f, 0.7f), "頭"));
+        Assert.AreEqual("後頭部", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Head, new(0f, 0.2f, -0.8f), "頭"));
+        Assert.AreEqual("みぞおち", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Chest, new(0f, -0.5f, 0.9f), "胸"));
+        Assert.AreEqual("右の脇腹", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Chest, new(-0.5f, -0.5f, 0.6f), "胸"));
+        Assert.AreEqual("右前腕", MiniRing.Commentary.BodyWords.Region(BodyPartKind.Forearm, new(0.3f, 0.2f, 0.1f), "右前腕"), "手足は部位の名前");
+        Assert.AreEqual("皮膚", MiniRing.Commentary.BodyWords.Material(MiniRing.Voxels.BoxerAnatomy.Skin));
     }
 }

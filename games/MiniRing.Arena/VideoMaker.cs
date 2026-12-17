@@ -229,7 +229,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             BlueDossier = blueCharacter?.Profile?.Briefing(blueCharacter.Name, blueCharacter.HudName, blueCharacter.Tagline),
         };
         // 実況・解説の LLM に渡す生の記録（姿勢・当たりの中身・削れた場所。*.telemetry.json）。読むだけで試合には触れない。
-        var telemetry = broadcast is null ? null : new TvTelemetry(redRing, blueRing, redCharacter?.Profile?.HeightCm ?? 0, blueCharacter?.Profile?.HeightCm ?? 0);
+        var telemetry = broadcast is null ? null : new MiniRing.Commentary.CommentaryTelemetry(redRing, blueRing, redCharacter?.Profile?.HeightCm ?? 0, blueCharacter?.Profile?.HeightCm ?? 0);
         // 見どころ（MiniRing.Highlights。読むだけ）: 映像の秒で <out>.highlights.txt に書く。目で確かめる時刻の表（docs/EXCITEMENT.md）。
         var excitement = new MiniRing.Highlights.MatchHighlights(matchSeconds: seconds);
         // 武器の見どころ（受け・返し・踏み込み…、weaponexcitement と同じ。読むだけ）は <out>.weapon.txt へ。
