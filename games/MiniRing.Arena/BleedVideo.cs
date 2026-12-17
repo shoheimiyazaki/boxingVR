@@ -16,6 +16,7 @@ internal static class BleedVideo
     private static Vector3? _aim;
     private static float _distance;
     private static bool _follow;
+    private static bool _floorCam;
     private static bool _fromFront;
 
     public static int Run(Options o)
@@ -25,7 +26,8 @@ internal static class BleedVideo
         var speed = o.Float("speed", 1f, min: 0.1f);
         var fps = (int)o.Float("fps", 30f, min: 10f);
         _distance = o.Float("dist", 0.9f, min: 0.2f);
-        _follow = (o.Get("camera") ?? "follow") != "fixed"; // 既定は傷を横から追う（--camera fixed で従来の固定カメラ）
+        _floorCam = o.Get("camera") == "floor"; // --camera floor: 倒れた体と床の血だまりを斜め上から（血だまりの広がりと乾きを見る。--speed を上げて早回し）
+        _follow = (o.Get("camera") ?? "follow") == "follow"; // 既定は傷を横から追う（--camera fixed で従来の固定カメラ）
         _fromFront = (o.Get("from") ?? "side") == "front"; // --from front: 噴き出す向きの正面から（血が手前へ来る）
         var width = (int)o.Float("width", 960f, min: 160f);
         var height = (int)o.Float("height", 540f, min: 120f);
@@ -37,6 +39,11 @@ internal static class BleedVideo
         for (var f = 0; f < 101; f++)
         {
             game.Step(default, 1f / 60f);
+        }
+
+        if (o.Get("dry") is { } dry)
+        {
+            game.Spill.Look = BloodLook.Default with { DryingSeconds = float.Parse(dry, CultureInfo.InvariantCulture) }; // 乾く時間（早回しの動画で乾く様子を見るため短くする）
         }
 
         var victim = game.Cpu;
@@ -195,6 +202,17 @@ internal static class BleedVideo
         BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
         var v = victim.ChestPosition;
         var middle = v with { Y = MathF.Max(0.3f, v.Y - 0.3f) };
+        if (_floorCam)
+        {
+            var aimAt = new Vector3(v.X, BoxingGame.RingSurfaceHeight + 0.05f, v.Z);
+            var eyeAt = aimAt + new Vector3(_distance * 0.3f, _distance * 1.1f, _distance * 0.45f);
+            _aim = _aim is { } a0 ? Vector3.Lerp(a0, aimAt, 0.05f) : aimAt;
+            _eye = _eye is { } e0 ? Vector3.Lerp(e0, eyeAt, 0.05f) : eyeAt;
+            var (floorVp, floorEye) = DisplaySpace.Standard.Camera(_eye.Value, _aim.Value, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
+            return renderer.RenderPrimitiveScene(ArenaLook.Background, floorVp, instances, lines, text, particles: game.BuildParticles(), decals: game.BuildDecals(), lighting: game.BuildLighting(),
+                shadow: game.BuildShadow(), cameraPosition: floorEye, shapes: [], postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
+        }
+
         if (_follow)
         {
             var outlets = new List<BleedOutlet>();

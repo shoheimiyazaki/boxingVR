@@ -15,9 +15,9 @@ namespace MiniRing;
 /// <para>
 /// 床の跡は 3 種類（2026-12-17、ユーザーの指定。細かい点のまだらをやめてメリハリを付ける）:
 /// <list type="number">
-/// <item>体から滴った血（<see cref="BloodKind.Body"/>）: 近くに落ちた滴は 1 つの血だまりに集め、集まった量が <see cref="MinPoolVolume"/> を超え、
-/// <see cref="MinPoolDrops"/> 滴以上が溜まったら、
-/// 量の膜（<see cref="PoolFilm"/>）の広さの縁の揺れた丸として描く。それより少ない散った滴は描かない（細かい点を残さない）。</item>
+/// <item>体から滴った血（<see cref="BloodKind.Body"/>）: 近くに落ちた滴は 1 つの血だまりに集め、集まった量が <see cref="BloodPools.MinVolume"/> を超え、
+/// <see cref="BloodPools.MinDrops"/> 滴以上が溜まったら、
+/// 量の膜（<see cref="BloodPools.Depth"/>）の広さの縁の揺れた丸として描く。それより少ない散った滴は描かない（細かい点を残さない）。</item>
 /// <item>武器から飛んだ血（<see cref="BloodKind.CastOff"/>）: 刃が肉を断った瞬間（<see cref="WeaponHitEvent"/>）、当たった点の武器の速度で、振りの向きへ血を飛ばす。
 /// 量は壊したセルの数、速さは振りの速さから。床に寝て当たるほど細長い筋（頭の丸 + 進む向きへ伸びる尾 + 先の小さな飛沫）になり、
 /// 筋の向き = 振った向き、長さ = 振りの速さ、本数と太さ = ダメージの量が床から読める。</item>
@@ -33,20 +33,8 @@ public sealed class BloodSpill
     /// <summary>床に広がった血の膜の厚さ [m]（キャンバスの布に染みた薄い膜）。染みの丸の大きさ = 体積 / 厚さ。</summary>
     public const float FilmThickness = 6e-4f;
 
-    /// <summary>血だまりの膜の厚さ [m]（溜まった血。キャンバスに薄く染みた <see cref="FilmThickness"/> より厚い）。</summary>
-    public const float PoolFilm = 1.5e-3f;
-
     /// <summary>刃から飛んで床に寝て当たった血の膜の厚さ [m]（勢いで薄く伸びる）。</summary>
     public const float CastFilm = 2e-4f;
-
-    /// <summary>血だまりを描き始める量 [m³]（6 mL。1.5 mL では噴いた滴が別々の小さな丸として床一面に散った）。これより少なく散った滴は床に残さない。</summary>
-    public const float MinPoolVolume = 6e-6f;
-
-    /// <summary>血だまりを描き始める滴の数（同じ所へ何滴も落ちて溜まった所だけが血だまり。4 滴では、動いている体から噴いた血が床一面に小さな丸を 62 個残した: 種 701100）。</summary>
-    public const int MinPoolDrops = 20;
-
-    /// <summary>落ちた滴をその血だまりに集める距離 [m]（血だまりの縁からの余り。床の血は流れて寄り合う: 0.1 m では噴いた血が別々の丸として散った）。</summary>
-    public const float PoolGather = 0.5f;
 
     /// <summary>刃から飛ぶ血の量 [m³/セル]（断った 1 セルあたり 0.5 mL）。</summary>
     public const float CastOffPerCell = 5e-7f;
@@ -87,7 +75,8 @@ public sealed class BloodSpill
     private readonly List<BloodStreams.Parcel> _landed = [];
     private readonly List<BleedOutlet> _outlets = [];
     private readonly List<(object Key, BleedOutlet Outlet)> _emitters = [];
-    private readonly List<Pool> _pools = [];
+    private readonly BloodPools _pools = new();
+    private readonly List<BloodPools.Stamp> _stamps = [];
     private readonly List<Voxels.VoxelPart> _falling = [];
     private readonly Dictionary<Voxels.VoxelPart, FragmentTrack> _fragments = [];
     private DynamicTexture? _sheet;
@@ -108,7 +97,7 @@ public sealed class BloodSpill
     public int TissueMarks { get; private set; }
 
     /// <summary>描いた血だまりの数（調べもの・テスト用）。</summary>
-    public int Pools => _pools.Count(p => p.Drawn > 0f);
+    public int Pools => _pools.Drawn;
 
     /// <summary>今飛んでいる滴の数。</summary>
     public int Count => _streams.Count;
@@ -185,6 +174,8 @@ public sealed class BloodSpill
                 Land(parcel);
             }
         }
+
+        StepPools(dt);
     }
 
     /// <summary>
@@ -391,90 +382,39 @@ public sealed class BloodSpill
         }
     }
 
-    /// <summary>体から落ちた滴を近くの血だまりに足す（無ければ作る）。<see cref="MinPoolVolume"/> を超えた血だまりだけ、量の広さで描く。</summary>
-    private void Pour(Vector3 at, float volume)
+    /// <summary>体から落ちた滴を血だまりに足す（広がり・融合・乾きは <see cref="BloodPools"/>）。</summary>
+    private void Pour(Vector3 at, float volume) => _pools.Add(new Vector2(at.X, at.Z), volume, _time);
+
+    /// <summary>血だまりを進め、乾いた・広がった分を床の布に焼き付ける（濡れている間は光沢のある円盤が上に重なる）。</summary>
+    private void StepPools(float dt)
     {
-        var point = new Vector2(at.X, at.Z);
-        var index = -1;
-        var best = float.MaxValue;
-        for (var i = 0; i < _pools.Count; i++)
+        _stamps.Clear();
+        _pools.Step(_time, dt, Look, _stamps);
+        foreach (var stamp in _stamps)
         {
-            var gap = Vector2.Distance(_pools[i].Center, point) - PoolRadius(_pools[i].Volume);
-            if (gap < PoolGather && gap < best)
-            {
-                (best, index) = (gap, i);
-            }
-        }
-
-        if (index < 0)
-        {
-            _pools.Add(new Pool(point, volume, 0f, 1));
-            index = _pools.Count - 1;
-        }
-        else
-        {
-            var p = _pools[index];
-            _pools[index] = p with { Volume = p.Volume + volume, Drops = p.Drops + 1 };
-        }
-
-        index = MergeInto(index);
-        var pool = _pools[index];
-        var r = PoolRadius(pool.Volume);
-        if (pool.Volume < MinPoolVolume || pool.Drops < MinPoolDrops || r < pool.Drawn * 1.04f)
-        {
-            return; // まだ小さい、または描いた広さから増えていない（描き直さない）
-        }
-
-        _pools[index] = pool with { Drawn = r };
-        if (!ToPixels(new Vector3(pool.Center.X, _floor, pool.Center.Y), out var c))
-        {
-            return;
-        }
-
-        var px = r / _sheetSize * SheetPixels;
-        _sheet!.StampOver(c, px, PoolColor, 0.95f);
-        for (var i = 0; i < 4; i++)
-        {
-            // 縁の揺れ: 少しずらした丸を重ねて、真円でない血だまりに
-            var angle = Unit() * MathF.Tau;
-            _sheet.StampOver(c + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * px * 0.35f), px * (0.55f + (0.25f * Unit())), PoolColor, 0.95f);
-        }
-    }
-
-    /// <summary>広がって重なった血だまりを 1 つにする（量を足し、中心は量の重み）。残った血だまりの添字を返す。</summary>
-    private int MergeInto(int index)
-    {
-        for (var i = _pools.Count - 1; i >= 0; i--)
-        {
-            if (i == index)
+            if (!ToPixels(new Vector3(stamp.Center.X, _floor, stamp.Center.Y), out var c))
             {
                 continue;
             }
 
-            var a = _pools[index];
-            var b = _pools[i];
-            if (Vector2.Distance(a.Center, b.Center) < PoolRadius(a.Volume) + PoolRadius(b.Volume))
+            var px = stamp.Radius / _sheetSize * SheetPixels;
+            var color = stamp.Dry ? stamp.Color : Vector3.Lerp(stamp.Color, PoolColor, 0.5f);
+            _sheet!.StampOver(c, px, color, 0.95f);
+            for (var i = 0; i < 4; i++)
             {
-                var volume = a.Volume + b.Volume;
-                _pools[index] = new Pool(((a.Center * a.Volume) + (b.Center * b.Volume)) / volume, volume, MathF.Max(a.Drawn, b.Drawn), a.Drops + b.Drops);
-                _pools.RemoveAt(i);
-                if (i < index)
-                {
-                    index--;
-                }
+                // 縁の揺れ: 少しずらした丸を重ねて、真円でない血だまりに
+                var angle = Unit() * MathF.Tau;
+                _sheet.StampOver(c + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * px * 0.35f), px * (0.55f + (0.25f * Unit())), color, 0.95f);
             }
         }
-
-        return index;
     }
-
-    private static float PoolRadius(float volume) => MathF.Sqrt(volume / (MathF.PI * PoolFilm));
 
     /// <summary>空中の血（液体の糸と伸びた滴）を、光沢のある立体として描く（物理の空間。表示の空間へは呼ぶ側が直す）。</summary>
     public void WriteInstances(ICollection<PrimitiveInstance> into)
     {
         ArgumentNullException.ThrowIfNull(into);
         _streams.WriteInstances(into, Look);
+        _pools.WriteInstances(into, Look, _floor, _time);
     }
 
     /// <summary>床の染みの布（物理の空間。表示の空間へは呼ぶ側が直す）。まだ何も落ちていなければ空。</summary>
@@ -501,8 +441,6 @@ public sealed class BloodSpill
     private float Unit() => _rng.Unit();
 
     private Vector3 Jitter() => _rng.Jitter();
-
-    private readonly record struct Pool(Vector2 Center, float Volume, float Drawn, int Drops);
 
     private readonly record struct FragmentTrack(Vector3 Position, float Falling, bool Landed);
 }
