@@ -98,4 +98,6 @@ powershell -ExecutionPolicy Bypass -File tools/tvshow/tvshow.ps1 -Card tools/tvs
 node tools/tvshow/prospective/run.js --card tools/tvshow/cards/wvc-rematch-prospective.json --bout b1
 ```
 
+画像なし（`--vision state`、2026-12-18）: 画像を渡さず、出来事と生の記録だけで話す（動画は要らない。`video --render off` の出来事と生の記録で動く）。見せる物は実行時の実況の状態（`games/MiniRing/Commentary/CommentaryState.cs`）と同じ範囲で、オフラインの実況の学習のデータを集めるのに使う（`docs/plans/OFFLINE_COMMENTARY_PLAN.md` §3.2）。記録と台本は `<out>/prospective-state/bN/`（本番の `bN.extras.json` は触らない）。どちらの見せ方でも、呼び出しの記録には試合の時刻 `t`・費用 `cost`・トークン `usage` が付き、終わりに声に出た台詞 `lines.json` を書く。
+
 `--driver mock` は決まった答えで仕組みだけを確かめる。`--driver relay` は呼び出しをファイルに書いて止まる（CLI が使えないとき、エージェントが答えを置いて続ける）。

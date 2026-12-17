@@ -11,7 +11,7 @@
 | もの | 場所 | 使い道 |
 |---|---|---|
 | 試合の出来事（当たり・ダウン・カウント・ラウンド・骨折・切断…、`for` 実況 / 解説） | `games/MiniRing/Audio/Broadcast.cs`（**ゲーム本体**。デスクトップのホストでも作っている: `games/MiniRing.Desktop/Program.cs`） | 実行時の入力。ゲームの中にもう流れている |
-| 生の記録（姿勢・当たりの中身・削れた場所の細かい呼び名） | `games/MiniRing.Arena/TvTelemetry.cs`（**Arena だけ**） | 先生の LLM が見ている。実行時に使うならゲーム本体へ寄せる（§3.1） |
+| 生の記録（姿勢・当たりの中身・削れた場所の細かい呼び名） | `games/MiniRing/Commentary/CommentaryTelemetry.cs`（2026-12-18 に Arena からゲーム本体へ移した。§3.1） | 先生の LLM が見ている。実行時の実況も同じ物を読む |
 | 先生: 2 エージェントプロスペクティブ制 | `tools/tvshow/prospective/run.js`、`docs/commentary/styles/prospective.md` | マイクを渡した瞬間の状態 → 台詞。呼び出しを記録すれば（状態, 台詞）の組になる。Haiku で 1 試合 約 $0.09 |
 | 規則の下書き | `games/MiniRing.Arena/TvDraft.cs`・`TvAnalyst.cs` | 今ある一番軽い実況。比べの下限 |
 | 盛り上がりの量（見どころ・驚き・はらはら） | `docs/EXCITEMENT.md` | 状態の特徴に入れる |
@@ -40,12 +40,13 @@
 
 - 実行時と学習のデータで**同じ物**を使う。ゲームの中で作れない情報で学習すると、生徒は根拠の無いことを言う（先生だけが見た画像の中身を生徒が真似る = 事実の誤り）。
 - 中身（事実だけ。文にしない、`LLM_CONTENT.md` §2）: 出来事の種類・誰が・どの手足 / 武器のどこ・当たった部位（細かい呼び名の辞書の番号）・速さとエネルギーの段・意識 / スタミナ / 部位の残りの変化・倒れている選手・点差・ラウンドと時刻・直近の打撃の密度・盛り上がりの量・団体・武器の種類・選手の id。
-- `Broadcast` が出来事と一緒に `CommentaryState` を出す。`TvTelemetry` の中身のうち実行時に要る物は、ゲーム本体へ寄せる（Arena はそれを読むだけにする。1 つの現象に 1 つのモデル、§1.5）。
-- 道具: `... cstate --replay x.mrrep --out bN.cstate.jsonl`（出来事ごと＋0.25 秒ごとの状態の並び）。
+- **作ったもの（2026-12-18）**: 生の記録（旧 `TvTelemetry`）をゲーム本体の `CommentaryTelemetry` へ移し、型のある記録（`TelemetryRecords.cs`）にした（書き出す `*.telemetry.json` はバイト単位で同じ: 3 試合で確かめた）。`CommentaryState.At(元, 時刻, 前に聞いた時刻, 席)` が、出来事（`Broadcast.Events`）と生の記録から、その時刻にその席に見えている物を作る: 段階・ラウンド・倒れている選手・直近 3 秒の打撃の数・前に聞いてから今までの出来事 / 当たり / 骨折と切断・両者の今と 1 秒前の姿勢・失った所。選手は呼び名でなくコーナー（`red`・`blue`）で持つ。実況の席には体の中（運動量・エネルギー・意識・臓器の打撲・臓器の削れ）を見せない（LLM の中継の席の分け方と同じ）。
+- 元（`CommentarySource`）は、実行時は `Broadcast` と `CommentaryTelemetry.Log` から、学習のデータは書き出したファイルから作り、同じ `At` を通る。両方から作った状態が JSON で一致することをテスト（`CommentaryStateLiveTests`）が確かめる。
+- 文に直した LLM への問い（run.js）と `CommentaryState` は、同じ記録から作る 2 つの見せ方。中身の範囲は揃えたが、文の作り方は run.js にある（学習のデータの側は、呼び出しの時刻と席から C# で状態を作り直す）。
 
 ### 3.2 K1: 先生の記録（コーパス）
 
-- `run.js` に、マイクの呼び出しごとに 1 行を書き出す口を足す: 時刻・席・その時刻の `CommentaryState`（`bN.cstate.jsonl` から引く）・答え（now / then / excited / exclaim / pass）・声に出た所・それまでの台詞の id。
+- **作ったもの（2026-12-18）**: `run.js --vision state`（画像なし）。呼び出しの記録 `calls.jsonl` に試合の時刻 `t`・費用 `cost`・トークン `usage` を足し、終わりに声に出た台詞 `lines.json` を書く。`... commentarycorpus --dir <out>` が呼び出しごとに `CommentaryState` を作り直して `corpus-state.jsonl`（1 行 = 呼び出し ＋ 答え ＋ 状態）と `corpus-state.voiced.jsonl`（声に出た台詞）を書く。まとめて回すのは `tools/commentary/corpus/collect.js`、物差しは `tools/commentary/corpus/stats.py`。
 - **先生に見せる情報を 2 通り**で取る:
   - S（既定）: 状態と台詞の履歴だけ（画像なし・生の記録は `CommentaryState` と同じ範囲）。生徒が見られる物と揃う。
   - F: 今の中継と同じ（画像・生の記録の全部）。S と比べて、画像が台詞をどれだけ良くしているか、生徒が真似できない台詞がどれだけ混ざるかを測る。
