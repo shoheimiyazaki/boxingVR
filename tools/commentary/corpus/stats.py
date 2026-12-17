@@ -80,6 +80,9 @@ def main():
     kinds = collections.Counter(c["kind"] for c in calls)
     w(f"- 呼び出しの種類: {', '.join(f'{k} {v}' for k, v in kinds.most_common())}")
     lens = [len(v["said"]) for v in voiced if v.get("said", "").strip()]
+    if not lens:
+        print("\n".join(out) + "\n- 声に出た台詞がありません")
+        return
     w(f"- 台詞の長さ（字）: 中央値 {statistics.median(lens):.0f}・90 % 点 {sorted(lens)[int(len(lens) * 0.9)]}・最長 {max(lens)}")
     excited = sum(1 for v in voiced if v.get("excited"))
     cut = sum(1 for v in voiced if v.get("cutBy"))

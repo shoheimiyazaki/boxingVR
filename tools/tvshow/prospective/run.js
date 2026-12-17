@@ -183,7 +183,12 @@ class Drivers {
     // 同じ指示・同じ問い・同じ席・同じ書き手とモデルなら、記録の答えを使う。
     const hash = crypto.createHash('sha256').update([this.args.driver, this.args.model, seat, this.system[seat] || '', prompt].join('\n')).digest('hex').slice(0, 16);
     const cached = this.cache[n];
-    if (!this.live && cached && cached.hash === hash) return cached.reply;
+    if (!this.live && cached && cached.hash === hash) {
+      // 記録をたどるときも、試合の時刻は今の正確な値に直しておく（前の版は 0.1 秒に丸めていた。学習のデータで状態と組にする時刻）。
+      const t = this.clock ? this.clock() : undefined;
+      if (t !== undefined && cached.t !== t) { cached.t = t; this.retimed = true; }
+      return cached.reply;
+    }
     if (!this.live && cached) {
       // 問いが変わった（資料・決まりを直した）。席の会話は前の続きを含んでいて途中から分けられないので、
       // 記録を脇へ寄せて、試合の頭から聞き直す（main が受ける）。
@@ -199,7 +204,7 @@ class Drivers {
     else ({ raw, session, cost, usage } = await this.stream(seat, prompt, fresh));
     const reply = validate(kind, extractJson(raw || ''));
     if (reply.invalid) console.warn(`${n}: ${seat} の答えが読めません（パスとして扱う）: ${String(raw).slice(0, 200)}`);
-    const record = { n, seat, kind, hash, driver: this.args.driver, model: this.args.model, session, t: this.clock ? round1(this.clock()) : undefined, cost, usage, prompt, raw, reply };
+    const record = { n, seat, kind, hash, driver: this.args.driver, model: this.args.model, session, t: this.clock ? this.clock() : undefined, cost, usage, prompt, raw, reply };
     fs.appendFileSync(this.cachePath, JSON.stringify(record) + '\n');
     this.cache[n] = record;
     return reply;
@@ -262,6 +267,8 @@ class Drivers {
   close() {
     for (const s of Object.values(this.procs)) s.proc.stdin.end();
     this.procs = {};
+    // たどった記録の時刻を直したら書き直す（答え・問い・鍵は変えない）。
+    if (this.retimed) { fs.writeFileSync(this.cachePath, this.cache.map((r) => JSON.stringify(r)).join('\n') + '\n'); this.retimed = false; }
   }
 }
 
@@ -288,6 +295,8 @@ async function main() {
   // そのまま渡すと 2 人がその言い回しを写して同じ形の台詞が並ぶので、事実だけにして、言葉にするのは 2 人に任せる。
   // 当たりは誰の何がどこへ（強さの形容は、生の情報の速さ・エネルギー・削れで分かる）。体の中の様子を一文で言い切った解釈
   // （効いている・膝が落ちやすい）は、生の情報（意識・スタミナ・臓器の打撲）があれば渡さない。
+  // この 2 つの決まり（強さの形容を外す・生の記録があれば体の中の解釈の文を渡さない）は、実行時の実況の状態（games/MiniRing/Commentary/CommentaryState.cs の
+  // StrengthWords・Interpreted）と同じにしておく（学習のデータが、先生に見せた物と同じ範囲になるように）。
   const STRENGTH = /(強烈な|重い|いい)(?=左|右|蹴り|肘|ひじ|膝|一撃|拳)/g;
   const interpreted = new Set(['condition', 'body_hurt', 'effect']);
   const factual = (e) => {

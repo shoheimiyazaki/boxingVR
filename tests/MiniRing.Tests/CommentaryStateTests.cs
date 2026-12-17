@@ -20,7 +20,7 @@ public sealed class CommentaryStateTests
         {
             new(0f, Broadcast.Announcer, "round_start", "", "第1ラウンド開始", false),
             new(2f, Broadcast.Announcer, "hit", "赤", "赤の左が、青のあごに入った", false),
-            new(2f, Broadcast.Analyst, "effect", "青", "青のあごが効いている", false),
+            new(2f, Broadcast.Analyst, "tired", "青", "青はスタミナが尽きかけている", false),
             new(3f, Broadcast.Announcer, "knockdown", "青", "青、ダウン", false),
             new(6f, Broadcast.Announcer, "get_up", "青", "青が立ち上がった（カウント 2）", false),
             new(9f, Broadcast.Announcer, "round_end", "", "第1ラウンド終了", false),
@@ -38,12 +38,13 @@ public sealed class CommentaryStateTests
     {
         var state = CommentaryState.At(Source(), 4f, -1f, CommentaryState.Announcer);
 
-        Assert.IsFalse(state.Events.Any(e => e.For == Broadcast.Analyst), "解説だけの出来事（体の中の解釈）は実況に届かない");
+        Assert.IsFalse(state.Events.Any(e => e.For == Broadcast.Analyst), "解説だけの出来事は実況に届かない");
         var hit = state.Hits.Single();
         Assert.IsNull(hit.Momentum, "運動量は解説だけ");
         Assert.IsNull(hit.Energy, "エネルギーは解説だけ");
         Assert.IsNull(hit.VictimConsciousness, "意識は解説だけ");
         Assert.IsNull(hit.Bruise, "臓器の打撲は解説だけ");
+        Assert.IsNull(hit.VictimStamina, "当たりのスタミナは解説だけ（姿勢では両方に見える）");
         Assert.AreEqual("あごの皮膚", hit.Carved.Keys.Single(), "外から見えない脳の削れは実況に届かない");
         Assert.AreEqual("あごの皮膚", state.Blue.Lost.Keys.Single());
         Assert.AreEqual(CommentaryState.HiddenConsciousness, state.Blue.Now!.Consciousness, "姿勢の意識も隠す（0 % と見分けられる値で）");
@@ -54,12 +55,30 @@ public sealed class CommentaryStateTests
     {
         var state = CommentaryState.At(Source(), 4f, -1f, CommentaryState.Commentator);
 
-        Assert.IsTrue(state.Events.Any(e => e.Type == "effect"));
+        Assert.IsTrue(state.Events.Any(e => e.Type == "tired"), "解説だけの出来事が届く");
         var hit = state.Hits.Single();
         Assert.AreEqual(3.2f, hit.Momentum);
         Assert.AreEqual(35f, hit.VictimConsciousness);
         Assert.IsTrue(hit.Carved.ContainsKey("頭の脳"));
         Assert.AreEqual(40f, state.Blue.Now!.Consciousness);
+    }
+
+    [TestMethod]
+    public void Events_LeaveOutInterpretationsAndStrengthWordsLikeTheLlmBroadcast()
+    {
+        var source = Source() with
+        {
+            Events = [.. Source().Events,
+                new(4f, Broadcast.Announcer, "fracture", "青", "赤の強烈な右で、青の左前腕が折れた", false),
+                new(4f, Broadcast.Analyst, "knockdown", "青", "あごへの一撃で意識が飛んだ", false),
+                new(4f, Broadcast.Analyst, "tired", "青", "青はスタミナが尽きかけている", false)],
+        };
+
+        var state = CommentaryState.At(source, 5f, 3.5f, CommentaryState.Commentator);
+
+        Assert.IsFalse(state.Events.Any(e => e.For == Broadcast.Analyst && e.Type is "knockdown" or "effect"), "体の中を言い切った解釈の文は渡さない（生の記録がある）");
+        Assert.AreEqual("赤の右で、青の左前腕が折れた", state.Events.Single(e => e.Type == "fracture").Text, "強さの形容は外す");
+        Assert.IsTrue(state.Events.Any(e => e.Type == "tired"), "解釈でない解説の出来事は残る");
     }
 
     [TestMethod]

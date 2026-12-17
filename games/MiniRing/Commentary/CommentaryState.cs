@@ -42,10 +42,10 @@ public sealed record CommentarySource(string Red, string Blue, IReadOnlyList<Bro
 /// <summary>席（実況・解説）に見えた出来事。選手は呼び名でなくコーナーで持つ（名前は空欄にして学ぶ）。当たりの文は持たない（中身は <see cref="StateHit"/>）。</summary>
 public sealed record StateEvent(float T, string Type, string Corner, string For, string? Text, bool Prefight);
 
-/// <summary>席に見えた当たり 1 つ。実況には外から見えること（速さ・削れた外側）だけで、運動量・エネルギー・意識・臓器は解説だけ（null）。</summary>
+/// <summary>席に見えた当たり 1 つ。実況には外から見えること（速さ・削れた外側）だけで、運動量・エネルギー・打たれた側のスタミナと意識・臓器は解説だけ（null。スタミナは姿勢で両方の席に見える）。</summary>
 public sealed record StateHit(
     float T, string Attacker, string? Technique, string Limb, string Victim, string Region, string Zone, float Speed, float? Momentum, float? Energy,
-    IReadOnlyDictionary<string, int> Carved, float VictimStamina, float? VictimConsciousness, IReadOnlyDictionary<string, float>? Bruise);
+    IReadOnlyDictionary<string, int> Carved, float? VictimStamina, float? VictimConsciousness, IReadOnlyDictionary<string, float>? Bruise);
 
 /// <summary>席に見えた骨折・切断。</summary>
 public sealed record StateBreak(float T, string Kind, string Corner, string Part);
@@ -70,7 +70,7 @@ public sealed record StateFighter(TelemetryPose? Now, TelemetryPose? SecondAgo, 
 /// <param name="Breaks">前に聞いてから今までの骨折・切断。</param>
 /// <param name="Red">赤コーナーの今の様子。</param>
 /// <param name="Blue">青コーナーの今の様子。</param>
-public sealed record CommentaryState(
+public sealed partial record CommentaryState(
     float T, string Seat, float Since, string Phase, int Round, IReadOnlyList<string> Down, int HitsLast3s,
     IReadOnlyList<StateEvent> Events, IReadOnlyList<StateHit> Hits, IReadOnlyList<StateBreak> Breaks, StateFighter Red, StateFighter Blue)
 {
@@ -90,6 +90,18 @@ public sealed record CommentaryState(
 
     /// <summary>実況には見せない体の中の材質（外から見えない）。</summary>
     private static readonly string[] Organs = ["脳", "心臓", "肺", "肝臓", "腸"];
+
+    /// <summary>
+    /// 体の中を一文で言い切った解釈（効いている・膝が落ちやすい）。生の記録（意識・スタミナ・臓器）があるので渡さない（docs/LLM_CONTENT.md §2。
+    /// LLM の中継 run.js の <c>interpreted</c> と同じ）。解説のダウンの文（倒れた理由の解釈）も同じ。
+    /// </summary>
+    private static readonly string[] InterpretedTypes = ["condition", "body_hurt", "effect", "knockdown"];
+
+    private static bool Interpreted(BroadcastEvent e) => e.For == MiniRing.Audio.Broadcast.Analyst && InterpretedTypes.Contains(e.Type);
+
+    /// <summary>出来事の文の強さの形容（決まり文句の形。言葉にするのは話し手に任せる。run.js の <c>STRENGTH</c> と同じ）。</summary>
+    [System.Text.RegularExpressions.GeneratedRegex("(強烈な|重い|いい)(?=左|右|蹴り|肘|ひじ|膝|一撃|拳)")]
+    private static partial System.Text.RegularExpressions.Regex StrengthWords();
 
     private static readonly string[] PhaseEvents = ["round_start", "round_end", "ko", "decision", "result"];
 
@@ -119,8 +131,8 @@ public sealed record CommentaryState(
             shown.LastOrDefault(e => e.Type is "knockdown" or "get_up" && source.CornerOf(e.Who) == corner)?.Type == "knockdown").ToList();
         var hits3 = shown.Count(e => e.Type is "hit" or "weapon_hit" && e.T > t - RecentHitsSeconds);
 
-        var events = past.Where(e => e.T > since + Eps && Sees(e))
-            .Select(e => new StateEvent(e.T, e.Type, source.CornerOf(e.Who), e.For, e.Type is "hit" or "weapon_hit" ? null : e.Text, e.Prefight)).ToList();
+        var events = past.Where(e => e.T > since + Eps && Sees(e) && !Interpreted(e))
+            .Select(e => new StateEvent(e.T, e.Type, source.CornerOf(e.Who), e.For, e.Type is "hit" or "weapon_hit" ? null : StrengthWords().Replace(e.Text, ""), e.Prefight)).ToList();
         var tele = source.Telemetry;
         var hits = tele.Hits.Where(h => h.T > since + Eps && h.T <= t + Eps).Select(h => View(source, h, analyst)).ToList();
         var breaks = tele.Breaks.Where(b => b.T > since + Eps && b.T <= t + Eps).Select(b => new StateBreak(b.T, b.Kind, source.CornerOf(b.Who), b.Part)).ToList();
@@ -142,7 +154,7 @@ public sealed record CommentaryState(
         var carved = (h.Carved ?? new Dictionary<string, int>()).Where(p => analyst || Outside(p.Key)).ToDictionary(p => p.Key, p => p.Value);
         return new StateHit(
             h.T, source.CornerOf(h.Attacker), h.Technique, h.Limb, source.CornerOf(h.Victim), h.Region, h.Zone, h.Speed,
-            analyst ? h.Momentum : null, analyst ? h.Energy : null, carved, h.VictimAfter.Stamina,
+            analyst ? h.Momentum : null, analyst ? h.Energy : null, carved, analyst ? h.VictimAfter.Stamina : null,
             analyst ? h.VictimAfter.Consciousness : null, analyst ? h.VictimAfter.Bruise : null);
     }
 

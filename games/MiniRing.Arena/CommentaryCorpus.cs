@@ -20,7 +20,7 @@ internal static partial class CommentaryCorpus
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    [GeneratedRegex(@"いま ([\d.]+) 秒")]
+    [GeneratedRegex(@"いま ([\d.]+) 秒（残り")]
     private static partial Regex NowInPrompt();
 
     public static int Run(Options o)
@@ -99,7 +99,7 @@ internal static partial class CommentaryCorpus
         return bouts > 0 ? 0 : 1;
     }
 
-    // 前の記録（呼び出しに t が無い）は、問いの頭の「いま X 秒」から読む。
+    // 前の記録（呼び出しに t が無い）は、問いの「いま X 秒（残り …）」から読む（0.1 秒に丸めてある。新しい記録は t を持つ）。
     private static float TimeInPrompt(string? prompt, string path)
         => prompt is not null && NowInPrompt().Match(prompt) is { Success: true } m
             ? float.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)
