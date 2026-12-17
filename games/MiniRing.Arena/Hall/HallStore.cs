@@ -27,7 +27,14 @@ internal sealed class HallStore
     /// <param name="Seconds">試合の秒数。</param>
     /// <param name="Members">入った人（入った順）。</param>
     /// <param name="Gates">今までに始めた関門の数（通った・落ちたを問わない）。関門の種はこの通し番号から決め、2 度の関門に同じ種を使わない。</param>
-    public sealed record Manifest(string Name, float Seconds, IReadOnlyList<Member> Members, int Gates = 0);
+    /// <param name="FirstPoints">0 でなければ、殿堂の全部の試合（総当たり・関門・練習）を最初の決定的な一撃で終える（<see cref="RosterLeague.FirstBlow"/>）。
+    /// 間合い・拍子・立ち回りを測る殿堂（2026-12-17、ユーザーの判断）。</param>
+    /// <param name="FirstGrace">最初の一撃の後に続ける秒。</param>
+    public sealed record Manifest(string Name, float Seconds, IReadOnlyList<Member> Members, int Gates = 0, float FirstPoints = 0f, float FirstGrace = 0f)
+    {
+        /// <summary>試合を終える決まり（無ければ全長）。</summary>
+        public RosterLeague.FirstBlow? FirstBlow => FirstPoints > 0f ? new RosterLeague.FirstBlow(FirstPoints, FirstGrace) : null;
+    }
 
     /// <summary>次の関門の通し番号を取って目録に書く（試合を回す前に書く: 途中で止まっても同じ種を 2 度使わない）。</summary>
     public int TakeGate()
@@ -80,7 +87,7 @@ internal sealed class HallStore
     public string MemberPath(string id) => Path.Combine(Directory, "members", id, "fighter.json");
 
     /// <summary>新しい殿堂を作る。すでにあれば断る（黙って上書きしない）。</summary>
-    public static HallStore Create(string directory, string name, float seconds)
+    public static HallStore Create(string directory, string name, float seconds, float firstPoints = 0f, float firstGrace = 0f)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         if (File.Exists(Path.Combine(directory, "hall.json")))
@@ -89,7 +96,7 @@ internal sealed class HallStore
         }
 
         System.IO.Directory.CreateDirectory(directory);
-        var store = new HallStore(directory, new Manifest(name, seconds, []));
+        var store = new HallStore(directory, new Manifest(name, seconds, [], 0, firstPoints, firstPoints > 0f ? firstGrace : 0f));
         store.Save();
         return store;
     }

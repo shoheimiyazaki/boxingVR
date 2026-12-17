@@ -43,8 +43,9 @@ internal static class HallTrain
         var parallel = o.Int("parallel", 2, min: 1);
         var sigma = o.Float("sigma", 0.15f, min: 0.01f);
         var cmaSeed = o.Int("seed", 1);
-        var firstPoints = o.Float("first-points", 0f, min: 0f);
-        var firstGrace = o.Float("first-grace", 2f, min: 0f);
+        // 殿堂が最初の一撃で終えるなら、練習も同じ決まり（目的と関門を同じ物差しに）。
+        var firstPoints = o.Float("first-points", store.Hall.FirstPoints, min: 0f);
+        var firstGrace = o.Float("first-grace", store.Hall.FirstPoints > 0f ? store.Hall.FirstGrace : 2f, min: 0f);
         var work = Path.Combine(store.Directory, "train", id);
         Directory.CreateDirectory(work);
         var parentPath = store.MemberPath(parentId);

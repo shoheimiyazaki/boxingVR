@@ -113,7 +113,7 @@ internal static class HallCommand
     private static int Init(string dir, Options o)
     {
         var name = o.Get("name") ?? throw new ArgumentException("--name に殿堂の名前を（例: katana）。");
-        HallStore.Create(dir, name, o.Float("seconds", 45f, min: 1f));
+        HallStore.Create(dir, name, o.Float("seconds", 45f, min: 1f), o.Float("first-points", 0f, min: 0f), o.Float("first-grace", 2f, min: 0f));
         Console.WriteLine($"殿堂 {name} を {dir} に作った。");
         return 0;
     }
@@ -163,7 +163,7 @@ internal static class HallCommand
         }
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var results = RunAll("fill", jobs, store.Hall.Seconds, o.Int("parallel", 2, min: 1));
+        var results = RunAll("fill", jobs, store.Hall.Seconds, store.Hall.FirstBlow, o.Int("parallel", 2, min: 1));
         store.Append(results);
         Console.WriteLine($"fill: {results.Count} 試合を足した（{watch.Elapsed.TotalSeconds:0}s）。");
         return Table(store, o);
@@ -192,7 +192,7 @@ internal static class HallCommand
         var seeds = GateSeeds(gate, seedCount);
         var jobs = opponents.SelectMany(opp => seeds.SelectMany(s => new[] { (challenger, opp, s), (opp, challenger, s) })).ToList();
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var results = RunAll("gate", jobs, store.Hall.Seconds, o.Int("parallel", 2, min: 1));
+        var results = RunAll("gate", jobs, store.Hall.Seconds, store.Hall.FirstBlow, o.Int("parallel", 2, min: 1));
         store.Append(results);
         var samples = opponents.Select(opp => GateSample(id, opp.Id, seeds, results)).ToList();
         var verdict = HallGate.Judge(samples, alpha);
@@ -339,18 +339,20 @@ internal static class HallCommand
     }
 
     /// <summary>試合を並列に回し、渡した順に並べて返す（並列の数に依らず同じ記録）。</summary>
-    private static List<HallStore.Bout> RunAll(string kind, IReadOnlyList<(FighterCharacter Red, FighterCharacter Blue, int Seed)> jobs, float seconds, int parallel)
+    private static List<HallStore.Bout> RunAll(string kind, IReadOnlyList<(FighterCharacter Red, FighterCharacter Blue, int Seed)> jobs, float seconds, RosterLeague.FirstBlow? firstBlow, int parallel)
     {
         var results = new HallStore.Bout[jobs.Count];
         var done = 0;
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel }, i =>
         {
             var (red, blue, seed) = jobs[i];
-            var outcome = RosterLeague.RunBout(red, blue, seed, seconds, referee: true);
-            results[i] = new HallStore.Bout(kind, red.Id, blue.Id, seed, seconds, outcome.Winner, outcome.RedTally.WeightedScore, outcome.BlueTally.WeightedScore,
+            var outcome = RosterLeague.RunBout(red, blue, seed, seconds, referee: true, firstBlow: firstBlow, stopAtFirstBlow: true);
+            // 最初の一撃で止めた試合の勝ちは、止めた時の重みつきの点の上の側（+1 赤・−1 青・同点は引き分け 0）。
+            var winner = outcome.Early is { } early ? Math.Sign(early.Diff) : outcome.Winner;
+            results[i] = new HallStore.Bout(kind, red.Id, blue.Id, seed, seconds, winner, outcome.RedTally.WeightedScore, outcome.BlueTally.WeightedScore,
                 Fighter.BodyVersion, Materials.MaterialTable.Version, Bots.BoxerBot.LogicVersion);
             var n = Interlocked.Increment(ref done);
-            Console.Error.WriteLine(string.Create(Inv, $"  [{n}/{jobs.Count}] {red.Id} vs {blue.Id} seed {seed}: winner {outcome.Winner}"));
+            Console.Error.WriteLine(string.Create(Inv, $"  [{n}/{jobs.Count}] {red.Id} vs {blue.Id} seed {seed}: winner {winner}"));
         });
         return [.. results];
     }
