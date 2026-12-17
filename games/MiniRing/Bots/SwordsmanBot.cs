@@ -174,7 +174,7 @@ public sealed record SwordLunge(float Reach = 0.85f, float Landing = 0.28f, floa
 /// </list>
 /// 技の選び方・守り方の選び方だけが乱数で、種が同じなら同じ試合になる。
 /// </summary>
-public sealed class SwordsmanBot : IFighterControl
+public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
 {
     // 前蹴りの後は、通常の HitAndAway と同じ読み・余裕・下がりを使う。
     private static readonly HitAndAway CloseRecovery = new();
@@ -915,8 +915,33 @@ public sealed class SwordsmanBot : IFighterControl
 
     public FighterCommand Read(in FighterSense sense, float dt) => ReadCore(sense, dt) with { Stance = _feet };
 
+    /// <summary>使える技の名前（脳の <c>techniques</c>、docs/plans/LUAU_BRAIN_PLAN.md）。</summary>
+    public IReadOnlyList<string> TechniqueNames => _techniqueNames ??= [.. Pool.Select(t => t.Name)];
+
+    private IReadOnlyList<string>? _techniqueNames;
+    private bool _hold;
+
+    /// <summary>脳の strike(name): 次の計画をこの技にする（間合いへの歩き・踏み込み・型はこのボットのまま）。</summary>
+    public bool Request(string technique)
+    {
+        var chosen = Pool.FirstOrDefault(t => t.Name == technique);
+        if (chosen is null)
+        {
+            return false;
+        }
+
+        _plan = chosen;
+        _plannedAt = _time;
+        return true;
+    }
+
+    /// <summary>脳の hold(): このフレームは新しく打たない（打っている技と守りはそのまま、構えて待つ）。</summary>
+    public void HoldThisFrame() => _hold = true;
+
     private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
+        var holding = _hold;
+        _hold = false;
         _time += dt;
         _armReach = sense.ArmReach;
         _lost = sense.SelfWeapon.Lost;
@@ -1037,7 +1062,7 @@ public sealed class SwordsmanBot : IFighterControl
             _plan = null;
             _attacking = false;
         }
-        if ((Passive || (CounterOnly && !_counter && !_counterPlanned)) && _hitAndAway is null)
+        if (holding || ((Passive || (CounterOnly && !_counter && !_counterPlanned)) && _hitAndAway is null))
         {
             return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
         }

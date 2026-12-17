@@ -25,10 +25,42 @@ struct Brain
     std::string* names = nullptr;
     long long budget = 0;    // 1 回の decide で許す割り込みの回数
     long long left = 0;
-    std::string error;
+    unsigned long long rng = 0; // rand() の状態（splitmix64。整数だけなのでプラットフォームで同じ）
+    std::string name;           // strike(name) の技の名前（decide の結果）
 };
 
-constexpr int RulesToken = 1; // rules(sense) が返す印: ホストが教科書と教育のボットの行動を使う
+// decide の結果の種類（ホストの LuauBrain.Outcome と同じ番号）。
+constexpr int KindRules = 1;  // rules(sense): 教科書と教育のボットの行動
+constexpr int KindRaw = 2;    // 数の配列: 生の層（FighterCommand の数）
+constexpr int KindStrike = 3; // strike(name): 次の技をこれに
+constexpr int KindHold = 4;   // hold(): 新しく打たず、構えて守る
+
+// 行動を作る関数（スクリプトから呼ぶ）。全局を読みだけにする前に、Luau で定義する。
+const char* Prelude = R"lua(
+rules = function() return { kind = 1 } end
+strike = function(name)
+  if type(name) ~= "string" then error("strike(name): name must be a technique name (string)") end
+  return { kind = 3, name = name }
+end
+hold = function() return { kind = 4 } end
+)lua";
+
+Brain* Of(lua_State* L)
+{
+    return static_cast<Brain*>(lua_getthreaddata(lua_mainthread(L)));
+}
+
+// rand(): 0 以上 1 未満。ボットの種から始まる splitmix64（ホストが種を渡す）。
+int Rand(lua_State* L)
+{
+    auto* b = Of(L);
+    unsigned long long z = (b->rng += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    z ^= z >> 31;
+    lua_pushnumber(L, static_cast<double>(z >> 11) * (1.0 / 9007199254740992.0));
+    return 1;
+}
 
 void Interrupt(lua_State* L, int gc)
 {
@@ -36,17 +68,20 @@ void Interrupt(lua_State* L, int gc)
     {
         return;
     }
-    auto* b = static_cast<Brain*>(lua_getthreaddata(lua_mainthread(L)));
+    auto* b = Of(L);
     if (b != nullptr && b->budget > 0 && --b->left < 0)
     {
         luaL_errorL(L, "brain: instruction budget exceeded");
     }
 }
 
-int Rules(lua_State* L)
+bool Run(lua_State* L, const char* chunk, size_t length, const char* chunkName)
 {
-    lua_pushinteger(L, RulesToken);
-    return 1;
+    size_t bytecodeSize = 0;
+    char* bytecode = luau_compile(chunk, length, nullptr, &bytecodeSize);
+    int loaded = luau_load(L, chunkName, bytecode, bytecodeSize, 0);
+    std::free(bytecode);
+    return loaded == 0 && lua_pcall(L, 0, 1, 0) == 0;
 }
 
 void Copy(char* to, int size, const std::string& s)
@@ -59,11 +94,13 @@ void Copy(char* to, int size, const std::string& s)
 }
 }
 
-// 脳を作る: スクリプトを読み、`return function(sense) ... end` の関数を取っておく。fields = sense の欄の名前（'\n' 区切り）。
-BRAIN_API void* brain_new(const char* source, int length, const char* fields, long long budget, char* error, int errorSize)
+// 脳を作る: スクリプトを読み、`return function(sense) ... end` の関数を取っておく。fields = sense の欄の名前、techniques = 技の名前（どちらも '\n' 区切り）。
+// seed = rand() の種（ボットの種から。試合の決定性 §1.6）。
+BRAIN_API void* brain_new(const char* source, int length, const char* fields, const char* techniques, unsigned long long seed, long long budget, char* error, int errorSize)
 {
     auto* b = new Brain();
     b->budget = budget;
+    b->rng = seed;
     lua_State* L = luaL_newstate();
     b->L = L;
     lua_setthreaddata(L, b);
@@ -77,17 +114,35 @@ BRAIN_API void* brain_new(const char* source, int length, const char* fields, lo
     lua_pushnil(L);
     lua_setfield(L, -2, "randomseed");
     lua_pop(L, 1);
-    lua_pushcfunction(L, Rules, "rules");
-    lua_setglobal(L, "rules");
+    lua_pushcfunction(L, Rand, "rand");
+    lua_setglobal(L, "rand");
+    Run(L, Prelude, std::strlen(Prelude), "=prelude");
+    lua_pop(L, 1);
+    // 技の名前の配列 techniques（教科書と教育で使える技）
+    {
+        std::string all = techniques != nullptr ? techniques : "";
+        lua_newtable(L);
+        int i = 1;
+        size_t start = 0;
+        while (!all.empty() && start <= all.size())
+        {
+            size_t end = all.find('\n', start);
+            std::string one = all.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            lua_pushlstring(L, one.c_str(), one.size());
+            lua_rawseti(L, -2, i++);
+            if (end == std::string::npos)
+            {
+                break;
+            }
+            start = end + 1;
+        }
+        lua_setglobal(L, "techniques");
+    }
     luaL_sandbox(L);
     lua_callbacks(L)->interrupt = Interrupt;
 
-    size_t bytecodeSize = 0;
-    char* bytecode = luau_compile(source, static_cast<size_t>(length), nullptr, &bytecodeSize);
-    int loaded = luau_load(L, "=brain", bytecode, bytecodeSize, 0);
-    std::free(bytecode);
     b->left = b->budget;
-    if (loaded != 0 || lua_pcall(L, 0, 1, 0) != 0)
+    if (!Run(L, source, static_cast<size_t>(length), "=brain"))
     {
         Copy(error, errorSize, lua_tostring(L, -1) ? lua_tostring(L, -1) : "brain: load failed");
         lua_close(L);
@@ -126,11 +181,13 @@ BRAIN_API void* brain_new(const char* source, int length, const char* fields, lo
     return b;
 }
 
-// 1 回の判断: sense の値を表へ書いて decide(sense) を呼ぶ。返り値: rules の印なら 1、数の配列なら書いた個数を負にせず out へ（2 + 個数）、誤りは −1。
-BRAIN_API int brain_decide(void* handle, const double* values, double* out, int outSize, char* error, int errorSize)
+// 1 回の判断: sense の値を表へ書いて decide(sense) を呼ぶ。返り値は種類（KindRules・KindRaw・KindStrike・KindHold）、誤りは −1。
+// KindRaw は数を out へ（個数は *count）、KindStrike は技の名前を name へ。
+BRAIN_API int brain_decide(void* handle, const double* values, double* out, int outSize, int* count, char* name, int nameSize, char* error, int errorSize)
 {
     auto* b = static_cast<Brain*>(handle);
     lua_State* L = b->L;
+    *count = 0;
     lua_getref(L, b->decide);
     lua_getref(L, b->sense);
     for (int i = 0; i < b->fieldCount; i++)
@@ -145,27 +202,40 @@ BRAIN_API int brain_decide(void* handle, const double* values, double* out, int 
         lua_pop(L, 1);
         return -1;
     }
-    int result;
-    if (lua_isnumber(L, -1) && lua_tointeger(L, -1) == RulesToken)
+    int result = -1;
+    if (lua_istable(L, -1))
     {
-        result = RulesToken;
-    }
-    else if (lua_istable(L, -1))
-    {
-        int n = lua_objlen(L, -1);
-        n = n < outSize ? n : outSize;
-        for (int i = 0; i < n; i++)
+        lua_getfield(L, -1, "kind");
+        int kind = lua_isnumber(L, -1) ? static_cast<int>(lua_tointeger(L, -1)) : 0;
+        lua_pop(L, 1);
+        if (kind == KindRules || kind == KindHold)
         {
-            lua_rawgeti(L, -1, i + 1);
-            out[i] = lua_tonumber(L, -1);
-            lua_pop(L, 1);
+            result = kind;
         }
-        result = 2 + n;
+        else if (kind == KindStrike)
+        {
+            lua_getfield(L, -1, "name");
+            Copy(name, nameSize, lua_tostring(L, -1) ? lua_tostring(L, -1) : "");
+            lua_pop(L, 1);
+            result = KindStrike;
+        }
+        else
+        {
+            int n = lua_objlen(L, -1);
+            n = n < outSize ? n : outSize;
+            for (int i = 0; i < n; i++)
+            {
+                lua_rawgeti(L, -1, i + 1);
+                out[i] = lua_tonumber(L, -1);
+                lua_pop(L, 1);
+            }
+            *count = n;
+            result = n > 0 ? KindRaw : -1;
+        }
     }
-    else
+    if (result < 0)
     {
-        Copy(error, errorSize, "brain: decide must return rules(sense) or an array of numbers");
-        result = -1;
+        Copy(error, errorSize, "brain: decide must return rules(), strike(name), hold() or an array of numbers");
     }
     lua_pop(L, 1);
     return result;

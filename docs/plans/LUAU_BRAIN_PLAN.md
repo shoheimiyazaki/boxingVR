@@ -27,10 +27,36 @@
 - 1 回の判断 **3.2 µs**（sense 13 欄の表を書いて呼ぶ）。物理の 1 歩（約 0.7 ms）に対して 2 人分で約 1%（完了の条件 5% 以内）。
 - 砂場のテスト 6 本（時計・乱数が無い、無限ループが予算で止まる、全局を書き換えられない、関数を返さないスクリプトは理由つきで断る）。
 
+## 段 2・3（2026-12-17）: 技の層・rand・パッケージから読む
+
+スクリプトの書き方（パッケージの `mind/brain.luau`、目録に `"mind": { "scripts": ["mind/brain.luau"] }`）:
+
+```lua
+-- 突きだけの剣士: 間合いの外では構えて待ち、近づいたら突く
+return function(s)
+  if s.distance > 2.4 then return hold() end
+  return strike("flow-tsuki")
+end
+```
+
+| 返す物 | 意味 |
+|---|---|
+| `rules()` | 教科書と教育のボットにそのまま任せる（試合は脳なしと同じ） |
+| `strike(name)` | 次の技をこれに（`techniques` の名前。間合いへの歩き・踏み込み・型・守りはボットのまま）。知らない名前は一覧つきで止まる |
+| `hold()` | このフレームは新しく打たない（打っている技と守りは続く） |
+| 数 12 個の配列 | 生の層（`BrainControl.RawFields`: 前・右への移動、顔の向き、両手の目標 [m] と握り、胴のひねり）。ボットを呼ばない |
+
+- 全局: `techniques`（使える技の名前）、`rand()`（0〜1、ボットの種から splitmix64。整数だけなのでプラットフォームで同じ）。
+- `sense` の欄: `distance`・`closing`・`armReach`・`opponentArmReach`・`stamina`・`faintness`・`injury`・`opponentInjury`・`opponentWinded`・`opponentDowned`・`downed`・`roundProgress`・`damageLead`・`time`（`BrainControl.SenseFields`）。
+- 技の層を持つのは型で動く武器のボット（`SwordsmanBot`、`ITechniqueControl`）だけ。拳のボットは rules と生の層だけ。
+- 読み込みのときにスクリプトを組んで確かめる（組めなければパッケージを読めない）。1 つの json のファイルではスクリプトを読めない（フォルダの mind/ に置く）。
+- 記録: スクリプトはパッケージのハッシュに入る（`mind/*.luau` も数える）ので、記録の再生は同じ脳でだけ一致する。
+- テスト: `LuauBrainTests`（砂場）・`LuauBrainPackageTests`（rules の脳 ≡ 脳なし、strike の脳は違う試合で同じ種なら同じ、知らない技・組めないスクリプトは理由つきで止まる）。動画: 突きだけの jin 対 konrad（種 5）で、間合いの外で構えて待ち、近づいたところで突いた。
+
 ## 残り
 
 1. Android（arm64、VR）の DLL を同じ build.sh で組み、Windows と同じ判断の数になるかを確かめる。
-2. 技の層の部品と `rand()`（ボットの種付きの乱数）を渡す。生の層を `FighterCommand` にする。
-3. パッケージの `mind/*.luau` を読む（今は「scripts not supported yet」で断る）。記録にスクリプトの中身を持つ（再生の一致）。
+2. 技の層を拳のボット（`BoxerBot`）にも。脳の判断の拍子（毎フレームでなく）を選べるように。
+3. `fighter check`・キットの説明書（`FIGHTER_KIT.md`）・スキーマに脳の書き方を足す。
 4. sense の欄を増やす（相手の刃・自分の傷など。感覚を通る値だけ）。
 5. `POLICY_FIELD_DESIGN.md` の連続の関数を、Luau の部品として書く。
