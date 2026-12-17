@@ -1277,6 +1277,29 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         CheckFinish();
     }
 
+    /// <summary>選手ごとの、意識が 0 のまま続いている時間 [s]（<see cref="MatchRules.UnconsciousCountSeconds"/>）。意識が戻れば 0 に戻す。</summary>
+    private readonly Dictionary<Fighter, float> _blackout = [];
+
+    /// <summary>意識が 0 のまま続いている時間 [s]（数えない決まりなら 0）。</summary>
+    internal float BlackoutSeconds(Fighter fighter) => _blackout.GetValueOrDefault(fighter);
+
+    /// <summary>
+    /// 意識が 0 の時間を進める（ラウンド中の歩ごと）。死んだ体は数えない（死はその場で決着）。意識が少しでもあれば 0 に戻す。
+    /// 次の歩の <see cref="CheckFinish"/> が、決まりの秒数に届いたかを見る。
+    /// </summary>
+    private void AdvanceBlackout(MatchRules rules, float dt)
+    {
+        if (rules.UnconsciousCountSeconds <= 0f || IsRoyale)
+        {
+            return;
+        }
+
+        foreach (var fighter in Fighters)
+        {
+            _blackout[fighter] = !fighter.IsDead && fighter.Consciousness <= 0f ? BlackoutSeconds(fighter) + dt : 0f;
+        }
+    }
+
     /// <summary>決着（死・動かない K.O.・リングアウト・10 カウント）を調べ、ついていればラウンドを終える。</summary>
     private void CheckFinish()
     {
@@ -1290,6 +1313,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         {
             var dead = Player.IsDead ? Player : Cpu;
             EndRound(cpuWon: dead == Player, $"K.O. — {dead.DeathCause!.ToUpperInvariant()} DESTROYED");
+        }
+        else if (Rules is { UnconsciousCountSeconds: > 0f } count && Fighters.FirstOrDefault(f => BlackoutSeconds(f) >= count.UnconsciousCountSeconds) is { } blackedOut)
+        {
+            EndRound(cpuWon: blackedOut == Player, "K.O. — OUT COLD"); // 意識 0 のまま 10 カウント（VFC）。数えている間も試合は止まらない
         }
         else if (CountsDowns && Fighters.FirstOrDefault(f => f.StillTime > StillKoSeconds) is { } still)
         {
@@ -1533,6 +1560,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         RegrowWhileStuck(rules, dt);
+        AdvanceBlackout(rules, dt);
         RoundLeft -= dt;
         if (RoundLeft > 0f)
         {
@@ -1739,6 +1767,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         RestartContactIntervals();
         _resumeHold = 0f;
         _wasCounted.Clear();
+        _blackout.Clear();
         _neutralCorners.Clear();
         _round++;
         _world = new PhysicsWorld(conserveAngularMomentum: _tuning.JointDrive, totalFriction: _tuning.TotalFriction);
@@ -2380,6 +2409,13 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     /// </summary>
     public int KnockdownLimit { get; init; }
 
+    /// <summary>
+    /// 意識が 0 のまま（<see cref="Fighter.Consciousness"/> が 0。完全に意識が無い）この秒数続いた選手の負け（0 なら無い、既定）。ダウンを数えない団体
+    /// （<see cref="CountsDowns"/> が false）の決着: レフェリーはおらず、数えている間も打てる（止めない）。意識が少しでも戻れば数え直す。
+    /// 数えるのはラウンド中だけ（休みの間は止まる。数はラウンドをまたいで持ち越す）。死は数えず、その場で決着。ルールの値（物理量ではない）。
+    /// </summary>
+    public float UnconsciousCountSeconds { get; init; }
+
     /// <summary>テレビ中継の標準: 50.35 秒 × 5 ラウンド、休み 16.78 秒（人形の単位の 30 秒・10 秒を実物大の時間へ ×√L）。</summary>
     public static MatchRules Tv { get; } = new();
 
@@ -2405,5 +2441,6 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
         RegrowthTickSeconds = 0.4196f,
         StuckDoublingSeconds = 5.035f,
         ResupplyWeapons = true,
+        UnconsciousCountSeconds = BoxingGame.CountSeconds, // 2026-12-17、ユーザーの指定: 意識 0 のまま 10 カウント（レフェリー無し・数える間も打てる）で負け
     };
 }

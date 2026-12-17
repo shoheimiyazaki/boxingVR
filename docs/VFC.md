@@ -7,6 +7,7 @@
 | 値 | 既定（WVC） | `MatchRules.Vfc` | 意味 |
 |---|---|---|---|
 | `CountsDowns` | true | false | false なら「動かないままの K.O.」と「10 カウント K.O.」で決着しない。死・リングアウトは今のまま。倒れた状態（`DownTime` など）は体の状態として残り、レフェリーの一呼吸（`_resumeHold`）も起きない。10 カウントの HUD（`DownCountHud`）も出さない |
+| `UnconsciousCountSeconds` | 0（無い） | 16.78（= `BoxingGame.CountSeconds`、10 カウント） | 意識（`Fighter.Consciousness`）が 0 のまま、この秒数（試合の時間）続いた選手の負け（`"K.O. — OUT COLD"`）。2026-12-17、ユーザーの指定「床に伏した選手にとどめを刺せないまま時間が過ぎるのが面白くない。死亡か意識 0 で 10 カウント。レフェリー無しでカウント中も攻撃可能」。数えるのは試合の時計（`BoxingGame.AdvanceBlackout`）で、人は止めない（`Holding` は起きない）。意識が少しでも戻れば 0 から数え直す。数えるのはラウンド中だけ（休みの間は止まり、数はラウンドをまたいで持ち越す）。死はその場で決着。`CountsDowns` が false のままなので、ダウンの 10 カウント・動かないままの K.O. はやはり無い |
 | `JudgesDecision` | true | false | false なら最終ラウンドの終わりは判定せず `"DRAW — BOTH SURVIVE"`（勝ち数は増やさない） |
 | `RegenVoxelsPerSecond` | 89.37（標準・IVF。WVC は団体のファイルで 1.79） | 0 | 予算で内側から治す再生（`Regenerate`）。治る量は休みの長さ × これ。団体の値は `Orgs/<id>.json` の `match.regenVoxelsPerSecond`（2026-11-24）。VFC は使わず、下の前線の再生で治る |
 | `RegrowthSpeed` / `RegrowthTickSeconds` | 0 / 0.42 s | 0.00126 m/s / 0.42 s（実物大。2026-11-24 に 0.00084 から 1.5 倍） | 前線の再生（`BoxerBody.Regrow`）。0 ならしない。下の「再生」 |
