@@ -7,7 +7,7 @@ namespace MiniRing;
 /// 床の血（描画だけ。試合に効かない）: 床に落ちた血はすべて 1 つのモデルを通る。小さな滴の着地の跡も、何滴も落ちて溜まった血だまりも、
 /// 刃から飛んだ筋の跡も、同じ「濡れた血の溜まり」で、光沢のある濡れた状態から連続に乾いて床の布に焼き付く（途中で消えたり、別の絵に切り替わったりしない）。
 /// <list type="bullet">
-/// <item>量 → 面積: 面積 = 量 / 深さ。量が少ないほど膜は薄い（深さ ∝ √量、<see cref="Depth"/> が上限）ので、1 滴は数 mm の薄い跡、溜まれば深い血だまり。</item>
+/// <item>量 → 面積: 面積 = 量 / 深さ。量が少ないほど膜は薄い（深さ ∝ ∛量、<see cref="Depth"/> が上限。滴は相似に潰れて広がる）ので、1 滴は数 mm の薄い跡、溜まれば深い血だまり。</item>
 /// <item>形: 床に寝て当たった滴は進む向きに細長い（<see cref="Pool.Stretch"/>）。面積は量で決まり、広がっても形は変わらない。融合すれば丸へ近づく。</item>
 /// <item>広がり方: 粘い液体なので目標の広さへ指数的に近づく（<see cref="SpreadSeconds"/>）。</item>
 /// <item>融合: 縁が触れた溜まりは 1 つになる（量を足し、中心は量の重み）。</item>
@@ -20,8 +20,11 @@ internal sealed class BloodPools
     /// <summary>血だまりの膜の深さの上限 [m]（溜まった血。布に染みた薄い膜より厚い）。</summary>
     public const float Depth = 1.5e-3f;
 
-    /// <summary>この量 [m³]（6 mL）より少ない溜まりは、膜が薄い（深さ = <see cref="Depth"/> × √(量 / これ)）。</summary>
+    /// <summary>この量 [m³]（6 mL）より少ない溜まりは、膜が薄い（深さ = <see cref="Depth"/> × ∛(量 / これ)、半径は量の 1/3 乗で小さくなる）。</summary>
     public const float ThickFrom = 6e-6f;
+
+    /// <summary>これ [m³] より小さい滴（直径 約 1.4 mm 未満の霧）は、床に濡れた跡を残さない（細かすぎて見えず、数だけが増えて床が水玉になる）。</summary>
+    public const float MinMark = 3e-9f;
 
     /// <summary>落ちた滴をその溜まりに集める距離 [m]（溜まりの縁からの余り。ほぼ接したものだけ）。</summary>
     public const float Gather = 0.03f;
@@ -62,6 +65,11 @@ internal sealed class BloodPools
     /// </summary>
     public void Add(Vector2 at, float volume, float now, Vector2 slide, float fall)
     {
+        if (volume < MinMark)
+        {
+            return;
+        }
+
         var stretch = slide.LengthSquared() < 1e-6f ? 1f : Math.Clamp(slide.Length() / MathF.Max(0.5f, fall), 1f, MaxStretch);
         var dir = stretch > 1f ? Vector2.Normalize(slide) : Vector2.UnitX;
         var index = -1;
@@ -222,10 +230,10 @@ internal sealed class BloodPools
     /// <summary>乾き具合（0 = 濡れ、1 = 乾いた）: 血が止まってから <see cref="DryDelay"/> 経って、<see cref="BloodLook.DryingSeconds"/> かけて 1 へ。</summary>
     private static float DryOf(Pool p, float now, BloodLook look) => Math.Clamp((now - p.Fed - DryDelay) / MathF.Max(1f, look.DryingSeconds), 0f, 1f);
 
-    /// <summary>量から出る、同じ面積の円の半径。少量は膜が薄い（深さ ∝ √量）ので、1 滴でも数 mm の跡になる。</summary>
+    /// <summary>量から出る、同じ面積の円の半径。少量は膜が薄い（深さ ∝ ∛量）ので、1 滴でも数 mm の跡になる。</summary>
     private static float RadiusOf(float volume)
     {
-        var depth = Depth * MathF.Min(1f, MathF.Sqrt(volume / ThickFrom));
+        var depth = Depth * MathF.Min(1f, MathF.Cbrt(volume / ThickFrom));
         return MathF.Sqrt(volume / (MathF.PI * MathF.Max(depth, 1e-6f)));
     }
 

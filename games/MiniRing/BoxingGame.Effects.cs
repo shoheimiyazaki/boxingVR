@@ -90,7 +90,7 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>肉の体積のうち、血として飛ぶ割合（肉の血の含み。残りは肉片）。</summary>
-    private const float BloodPerFleshVolume = 0.25f;
+    private const float BloodPerFleshVolume = 0.12f;
 
     /// <summary>
     /// 金属と金属がぶつかった所の火花: 白く光って黄・赤へ冷める小さな粒が、光の尾を引いて飛ぶ。数と速さは、ぶつかった所の
