@@ -36,7 +36,7 @@ internal static class HallSense
         foreach (var (name, patch) in variants)
         {
             var bot = Merge(parentBot, patch as JsonObject ?? throw new InvalidDataException($"変種 {name} の差分がオブジェクトではありません。"));
-            var file = HallTrain.Write(work, $"{parentId}-s-{name}", parentNode, bot);
+            var file = HallTrain.Write(work, $"{parentId}-s-{name.Replace('.', '_')}", parentNode, bot);
             names.Add(name);
             fighters.Add(CharacterRoster.LoadFile(file)); // 読めない値（範囲の外）はここで落ちる
         }
