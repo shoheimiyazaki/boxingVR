@@ -76,6 +76,12 @@ public sealed partial class BoxingGame
     public bool HidePlayerHead { get; set; }
 
     /// <summary>
+    /// 見る AI（tools/vlm）向けの単色の見た目: 体は選手ごとに 1 色（赤の側・青の側）、傷で出た面だけ黄、部屋を描かない。
+    /// 描画だけの設定で、物理・当たり・試合の計算・記録には響かない。
+    /// </summary>
+    public bool FlatBodies { get; set; }
+
+    /// <summary>
     /// 自分の体（プレイヤーの付いている部位のボクセル）を描く不透明度（1 = 不透明、既定）。一人称（VR の <c>--first-person</c>）では
     /// <see cref="BoxingRenderer.FirstPersonBodyOpacity"/> にして、目の前の自分の腕・胴越しに相手が見えるようにする。描画だけの設定で、
     /// 物理・当たり・相手から見た姿・試合の計算・記録には響かない。手（グローブ・素手の拳）・握った武器・切り落とされた部位は不透明のまま。
