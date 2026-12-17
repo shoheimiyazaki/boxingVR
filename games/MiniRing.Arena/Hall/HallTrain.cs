@@ -52,10 +52,13 @@ internal static class HallTrain
         var parent = CharacterRoster.LoadFile(parentPath);
         var weapon = parent.Weapon ?? throw new InvalidOperationException($"{parentId} は武器を持っていません（殿堂の練習は武器の教育を磨く）。");
         var genome = new HallGenome(weapon);
+        // 脳の数を磨く（--brain spec.json、docs/plans/LUAU_BRAIN_PLAN.md）: 遺伝子は mind.params、候補は脳つきのパッケージ。
+        var brain = o.Get("brain") is { } spec ? new BrainGenome(spec) : null;
+        var dimension = brain?.Dimension ?? genome.Dimension;
         var parentNode = JsonNode.Parse(File.ReadAllText(parentPath))!.AsObject();
         var parentBot = parentNode["education"]?["weaponBot"] as JsonObject;
 
-        if (parent.WeaponStyle?.Overrun is null)
+        if (brain is null && parent.WeaponStyle?.Overrun is null)
         {
             // 遺伝子は Overrun を必ず値で書く。null（技を最後まで出す）の親を値へ写すと、始めの平均が親と違う教育になる
             throw new InvalidOperationException($"{parentId} の武器のスタイルは Overrun が null です（遺伝子は値で書くので、親と同じ所から始められない）。");
@@ -63,7 +66,7 @@ internal static class HallTrain
 
         var ratings = HallCommand.RatingsOf(store);
         var members = store.LoadMembers();
-        var fresh = new TrainArgs(parentId, gens, lambda, seedsPerGen, sigma, cmaSeed, store.Hall.Seconds, genome.Dimension,
+        var fresh = new TrainArgs(parentId, gens, lambda, seedsPerGen, sigma, cmaSeed, store.Hall.Seconds, dimension,
             [.. members.OrderByDescending(m => ratings[m.Id]).ThenBy(m => m.Id, StringComparer.Ordinal).Take(opponentCount).Select(m => m.Id)])
         {
             FirstPoints = firstPoints,
@@ -75,17 +78,18 @@ internal static class HallTrain
         var opponents = args.Opponents.Select(x => members.Single(m => m.Id == x)).ToList();
         var cma = File.Exists(statePath)
             ? CmaEs.LoadState(File.ReadAllText(statePath))
-            : new CmaEs(genome.Encode(parent.WeaponStyle ?? throw new InvalidOperationException("親の武器のスタイルが解決できません。")), cmaSeed, sigma, maximize: true, lambda: lambda, maxGenerations: gens);
-        if (cma.Dimension != genome.Dimension)
+            : new CmaEs(brain is not null ? brain.Encode(parent.MindParams)
+                : genome.Encode(parent.WeaponStyle ?? throw new InvalidOperationException("親の武器のスタイルが解決できません。")), cmaSeed, sigma, maximize: true, lambda: lambda, maxGenerations: gens);
+        if (cma.Dimension != dimension)
         {
-            throw new InvalidOperationException($"{statePath} の次元 {cma.Dimension} が今の遺伝子の {genome.Dimension} と違います（型の数が変わった）。別の id で始め直してください。");
+            throw new InvalidOperationException($"{statePath} の次元 {cma.Dimension} が今の遺伝子の {dimension} と違います（型の数が変わった）。別の id で始め直してください。");
         }
 
         var logPath = Path.Combine(work, "log.md");
         if (!File.Exists(logPath))
         {
             File.WriteAllText(logPath, string.Create(Inv,
-                $"### 練習 {id}（親 {parentId}、殿堂 {store.Hall.Name}）\n\n相手 {string.Join(", ", opponents.Select(x => x.Id))}、λ {cma.Lambda}、種 {seedsPerGen}/世代 × 両コーナー、{store.Hall.Seconds:0} 秒{(args.FirstPoints > 0f ? $"（最初の一撃で終える: 与えた点 {args.FirstPoints:0} の {args.FirstGrace:0.#} 秒後）" : "")}、σ0 {sigma}、CMA の種 {cmaSeed}、次元 {genome.Dimension}。点 = 重みつきの点の差（自分 − 相手）の平均。\n\n| 世代 | σ | 最良 | 平均 | 最悪 | 秒 |\n|---|---|---|---|---|---|\n"));
+                $"### 練習 {id}（親 {parentId}、殿堂 {store.Hall.Name}）\n\n相手 {string.Join(", ", opponents.Select(x => x.Id))}、λ {cma.Lambda}、種 {seedsPerGen}/世代 × 両コーナー、{store.Hall.Seconds:0} 秒{(args.FirstPoints > 0f ? $"（最初の一撃で終える: 与えた点 {args.FirstPoints:0} の {args.FirstGrace:0.#} 秒後）" : "")}、σ0 {sigma}、CMA の種 {cmaSeed}、次元 {dimension}{(brain is null ? "" : "（脳の数 mind.params）")}。点 = 重みつきの点の差（自分 − 相手）の平均。\n\n| 世代 | σ | 最良 | 平均 | 最悪 | 秒 |\n|---|---|---|---|---|---|\n"));
         }
 
         while (cma.Generation < gens && cma.StopReason == CmaStop.None)
@@ -94,14 +98,23 @@ internal static class HallTrain
             var g = cma.Generation;
             var seeds = Enumerable.Range(0, seedsPerGen).Select(s => TrainSeedBase + (g * 100) + s).ToList();
             var points = cma.Ask();
-            var candidates = points.Select((x, k) => Write(work, $"{id}-g{g}-c{k}", parentNode, HallGenome.Overlay(parentBot, genome.Decode(x)))).ToList();
+            var candidates = points.Select((x, k) => brain is not null
+                ? brain.WritePackage(Path.Combine(work, "candidates"), $"{id}-g{g}-c{k}", parentNode, brain.Decode(x, parent.MindParams))
+                : Write(work, $"{id}-g{g}-c{k}", parentNode, HallGenome.Overlay(parentBot, genome.Decode(x)))).ToList();
             var fighters = candidates.Select(CharacterRoster.LoadFile).ToList();
             var scores = Score(fighters, opponents, seeds, store.Hall.Seconds, parallel, args.FirstPoints > 0f ? new RosterLeague.FirstBlow(args.FirstPoints, args.FirstGrace) : null);
             cma.Tell(scores);
             File.WriteAllText(statePath, cma.SaveState());
             foreach (var c in candidates)
             {
-                File.Delete(c);
+                if (Directory.Exists(c))
+                {
+                    Directory.Delete(c, recursive: true);
+                }
+                else
+                {
+                    File.Delete(c);
+                }
             }
 
             File.AppendAllText(logPath, string.Create(Inv, $"| {g} | {cma.Sigma:0.000} | {scores.Max():+0.0;-0.0} | {scores.Average():+0.0;-0.0} | {scores.Min():+0.0;-0.0} | {watch.Elapsed.TotalSeconds:0} |\n"));
@@ -109,7 +122,7 @@ internal static class HallTrain
         }
 
         var mean = cma.Best;
-        var final = Write(work, id, parentNode, HallGenome.Overlay(parentBot, genome.Decode(mean)), new JsonObject
+        var record = new JsonObject
         {
             ["kind"] = "halltrain",
             ["date"] = DateTime.UtcNow.ToString("yyyy-MM-dd", Inv),
@@ -117,10 +130,13 @@ internal static class HallTrain
             ["parent"] = parentId,
             ["opponents"] = string.Join(",", opponents.Select(x => x.Id)),
             ["search"] = string.Create(Inv, $"CMA-ES lambda {cma.Lambda}, {cma.Generation} gens, sigma0 {sigma}, cma seed {cmaSeed}, {seedsPerGen} seeds/gen x both corners, seeds {TrainSeedBase}+gen*100+s, {store.Hall.Seconds:0} s{(args.FirstPoints > 0f ? $", ends {args.FirstGrace:0.#} s after the first blow of {args.FirstPoints:0} points" : "")}"),
-            ["genes"] = genome.Describe(mean),
+            ["genes"] = brain?.Describe(mean) ?? genome.Describe(mean),
             ["versions"] = $"body {Fighter.BodyVersion}, material {Materials.MaterialTable.Version}, logic {Bots.BoxerBot.LogicVersion}",
-        });
-        File.AppendAllText(logPath, $"\n分布の平均 m: {genome.Describe(mean)}\n\n候補: {final}（止めた理由 {cma.StopReason}）。採るかは hall challenge で。\n");
+        };
+        var final = brain is not null
+            ? brain.WritePackage(work, id, parentNode, brain.Decode(mean, parent.MindParams), record)
+            : Write(work, id, parentNode, HallGenome.Overlay(parentBot, genome.Decode(mean)), record);
+        File.AppendAllText(logPath, $"\n分布の平均 m: {brain?.Describe(mean) ?? genome.Describe(mean)}\n\n候補: {final}（止めた理由 {cma.StopReason}）。採るかは hall challenge で。\n");
         Console.WriteLine($"候補 {final}");
         return 0;
     }

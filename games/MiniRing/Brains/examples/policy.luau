@@ -18,8 +18,8 @@ local function weights(prefix, defaults)
   return w
 end
 
-local wAttack = weights("attack", { bias = 0.5, stamina = 0.5, opponentInjury = 1.0, bladeApproach = -0.3 })
-local wHold = weights("hold", { bias = 0.0, bladeApproach = 0.4, injury = 0.5, busy = 2.0 })
+local wAttack = weights("attack", { bias = 0.5, stamina = 0.5, opponentInjury = 1.0, bladeApproach = -0.3, distance = 0 })
+local wHold = weights("hold", { bias = 0.0, bladeApproach = 0.4, injury = 0.5, busy = 2.0, distance = 0 })
 local wApproach = weights("approach", { bias = -0.5, distance = 0.6, damageLead = -0.02 })
 local wRetreat = weights("retreat", { bias = -1.0, bladeApproach = 0.3, faintness = 2.0, edge = 0.3 })
 local wCircle = weights("circle", { bias = -1.5, edge = -0.5 })
