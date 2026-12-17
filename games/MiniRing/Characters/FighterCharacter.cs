@@ -1,5 +1,6 @@
 using System.Numerics;
 using MiniRing.Bots;
+using MiniRing.Motion;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -90,6 +91,7 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
         ?? FighterPackage.AutomaticController(Weapon, Build, EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, null).Grapple);
 
     public IReadOnlyDictionary<Technique, PunchMove>? PunchOverrides { get; init; }
+    public IReadOnlyDictionary<string, MoveFile>? FlowOverrides { get; init; }
 
     private BotStyle WithMoves(BotStyle style)
     {
@@ -134,7 +136,14 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// 握る武器のボットの判断の値: 武器の教科書（<see cref="WeaponCatalog"/>）に教育の <c>weaponBot</c> を重ねた結果（<see cref="WeaponEducation"/>）。
     /// 刀・ロングソード・こんぼうを握っていなければ null。教育が空なら教科書そのもの。
     /// </summary>
-    public WeaponStyle? WeaponStyle => WeaponEducation.Resolve(Weapon, Education.WeaponBot);
+    public WeaponStyle? WeaponStyle
+    {
+        get
+        {
+            var style = WeaponEducation.Resolve(Weapon, Education.WeaponBot);
+            return style is not null && FlowOverrides is { Count: > 0 } ? style with { FlowMoves = FlowOverrides } : style;
+        }
+    }
 
     /// <summary>空手の構え（素手で、スタイルが空手）か。デスクトップの操作の割り当て（蹴り）に使う。</summary>
     public bool IsKarate => StyleName == BotCatalog.Karate.Name && Wear == HandWear.None && Weapon is null;

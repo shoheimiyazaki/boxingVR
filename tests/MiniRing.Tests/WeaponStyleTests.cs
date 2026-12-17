@@ -24,6 +24,16 @@ public sealed class WeaponStyleTests
     private static JsonObject Edu(string json) => JsonNode.Parse(json)!.AsObject();
 
     [TestMethod]
+    public void EveryWeaponTextbookRoundTrips()
+    {
+        foreach (var kind in Kinds)
+        {
+            var json = WeaponCatalog.Textbook(kind).ToJson();
+            Assert.AreEqual(json, WeaponStyle.FromJson(json).ToJson(), kind.ToString());
+        }
+    }
+
+    [TestMethod]
     public void Json_RoundTripsEveryValue_IncludingTheOptionalSections()
     {
         var style = new WeaponStyle

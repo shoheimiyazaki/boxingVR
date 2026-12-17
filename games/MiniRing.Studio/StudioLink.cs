@@ -78,7 +78,7 @@ public sealed class StudioLink : IDisposable
         if (request is null) { return new StudioReply(false, Error: "空の要求です / empty request"); }
         if (!TokenMatches(request.Token, token)) { return new StudioReply(false, Error: "合言葉が違います / bad token"); }
         try { return handler(request); }
-        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException) { return new StudioReply(false, Error: e.Message); }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or IOException or TimeoutException) { return new StudioReply(false, Error: e.Message); }
         catch (Exception e)
         {
             Console.Error.WriteLine("窓の処理でエラー / studio handler error: " + e);

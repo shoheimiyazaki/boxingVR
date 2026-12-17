@@ -1,4 +1,5 @@
 using System.Numerics;
+using MiniRing.Bots;
 
 namespace MiniRing;
 
@@ -10,6 +11,15 @@ namespace MiniRing;
 /// </summary>
 public static class PunchPath
 {
+    /// <summary>実行と同じ目標を技の開始から終了まで等間隔に取る（体フレーム）。</summary>
+    public static IReadOnlyList<Vector3> Sample(PunchSpec spec, Hand hand, Vector3 guard, Vector3 aim, float reach, int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 2);
+        if (!float.IsFinite(spec.Duration) || spec.Duration <= 0f) { throw new ArgumentOutOfRangeException(nameof(spec)); }
+        return Enumerable.Range(0, count)
+            .Select(i => spec.Evaluate(hand, spec.Duration * i / (count - 1), spec.Duration, guard, aim, reach))
+            .ToArray();
+    }
     /// <summary>溜めの位置。lateral: 0 = まっすぐ … 1 = 大きく横から ／ low: 0 = 構えの高さ … 1 = 大きく下から。</summary>
     public static Vector3 Windup(Hand hand, float lateral, float low, float reach)
         => new Vector3(hand.LocalSide() * (0.2f + (0.6f * lateral)), -0.1f - (0.5f * low), 0.45f - (0.15f * lateral)) * reach;
