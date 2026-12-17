@@ -2009,7 +2009,7 @@ public sealed partial class BoxingGame
                 victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
                 WeaponHits.Add(new WeaponHitEvent(swinger, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed,
                     delivered, part.Kind == BodyPartKind.Head ? victim.LastHeadTwist : 0f, damage, hit.FaceA,
-                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null));
+                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity));
             }
         }
 
@@ -2929,8 +2929,9 @@ public sealed partial class BoxingGame
 /// <param name="Damage">得点（拳と同じ物差し）。</param>
 /// <param name="Face">打面の材質。表示・音専用。</param>
 /// <param name="Sound">形状・支持・接触力積から読む音専用メタデータ。</param>
+/// <param name="Swing">当たった点の武器の速度 [m/s]（向きつき。表示専用: 刃から飛ぶ血の向き・速さ）。</param>
 public readonly record struct WeaponHitEvent(Fighter Attacker, Fighter Victim, BodyPartKind Part, HitZone Zone, Vector3 Point, int Cells, float Speed, float Momentum, float HeadTwist, float Damage,
-    byte Face = 0, ContactSoundEvent? Sound = null);
+    byte Face = 0, ContactSoundEvent? Sound = null, Vector3 Swing = default);
 
 /// <summary>握った武器が握った本人の体に触れた 1 回（<see cref="BoxingGame.SelfTouches"/>）。<paramref name="Removed"/> は削れたセルの数。</summary>
 public readonly record struct SelfTouchEvent(Fighter Fighter, Weapon Weapon, BodyPartKind Part, int Removed, Vector3 Point);

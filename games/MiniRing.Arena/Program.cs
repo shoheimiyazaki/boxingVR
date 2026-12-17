@@ -2904,6 +2904,8 @@ static int Video(Options o)
             var off = string.Join(",", fighter.AllParts.Where(id => !fighter.Owns(id)).Select(id => fighter.KindOf(id).ToString()).Distinct());
             Console.WriteLine($"body {name}: torso/head pieces {torso} off [{off}] dead {fighter.DeathCause ?? "-"}");
         }
+
+        Console.WriteLine($"blood: pools {finished.Spill.Pools} cast-offs {finished.Spill.CastOffs} tissue marks {finished.Spill.TissueMarks}");
     }
 
     return 0;
