@@ -36,7 +36,6 @@ public sealed partial class BoxingGame
         _impacts.WriteParticles(_renderParticles);
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
-        _blood.WriteParticles(_renderParticles);
         Display.Particles(_renderParticles, arena); // 物理の空間 → 表示の空間
         return _renderParticles;
     }

@@ -50,6 +50,10 @@ public sealed partial class Fighter
 
         // 描画用の傷の場所の覚え（試合に効かない）。
         public Vector3 Wound { get; set; }
+
+        /// <summary>傷の口の向き（格子の局所）: 傷の周りの空いたセルの向きの和。ゼロなら口の向きが読めない。</summary>
+        public Vector3 Opening { get; set; }
+
         public int WoundVersion { get; set; } = -1;
         public VoxelPart? WoundPart { get; set; }
     }
@@ -353,10 +357,10 @@ public sealed partial class Fighter
             var toWorld = part.Body.GridToWorld();
             var point = Vector3.Transform(local, toWorld);
             var center = Vector3.Transform(Vector3.Zero, toWorld);
-            var outward = point - center;
+            var outward = source.Opening.LengthSquared() > 1e-8f ? Vector3.TransformNormal(source.Opening, toWorld) : point - center;
             outward = outward.LengthSquared() > 1e-8f ? Vector3.Normalize(outward) : Vector3.UnitY;
             var state = _world.GetState(part.Body.BodyId);
-            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity));
+            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity, HeartPhase, HeartRate / 60f));
         }
     }
 
@@ -424,9 +428,51 @@ public sealed partial class Fighter
         }
 
         source.Wound = n > 0 ? sum / n : Vector3.Zero;
+        source.Opening = n > 0 ? OpeningDirection(grid, source.Wound) : Vector3.Zero;
         source.WoundVersion = grid.Version;
         source.WoundPart = part;
         return source.Wound;
+    }
+
+    /// <summary>傷を見る範囲（セルの数）。傷の口がこの内側で外へ開いていれば、血はその向きへ出る。</summary>
+    private const int OpeningReach = 5;
+
+    /// <summary>
+    /// 傷の口の向き（描画用、試合に効かない）: 傷の重心の周り <see cref="OpeningReach"/> セルの中の、空いたセル（格子の外を含む）の重心への向き。
+    /// 血は体の中を通らず、傷が外へ開いている側へ出る。周りが埋まっていて読めなければゼロ（呼ぶ側は部位の中心からの向きで代える）。
+    /// </summary>
+    private static Vector3 OpeningDirection(VoxelGrid grid, Vector3 center)
+    {
+        var (w, h, d) = grid.Dimensions;
+        var size = grid.CellSize;
+        var cx = (int)MathF.Round(((center.X + grid.HalfExtents.X) / size.X) - 0.5f);
+        var cy = (int)MathF.Round(((center.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
+        var cz = (int)MathF.Round(((center.Z + grid.HalfExtents.Z) / size.Z) - 0.5f);
+        var sum = Vector3.Zero;
+        for (var z = cz - OpeningReach; z <= cz + OpeningReach; z++)
+        {
+            for (var y = cy - OpeningReach; y <= cy + OpeningReach; y++)
+            {
+                for (var x = cx - OpeningReach; x <= cx + OpeningReach; x++)
+                {
+                    var inside = x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d;
+                    if (inside && grid.At(x, y, z) != 0)
+                    {
+                        continue;
+                    }
+
+                    var dx = x - cx;
+                    var dy = y - cy;
+                    var dz = z - cz;
+                    if ((dx * dx) + (dy * dy) + (dz * dz) <= OpeningReach * OpeningReach)
+                    {
+                        sum += new Vector3(dx * size.X, dy * size.Y, dz * size.Z);
+                    }
+                }
+            }
+        }
+
+        return sum.LengthSquared() > 1e-10f ? Vector3.Normalize(sum) : Vector3.Zero;
     }
 
     /// <summary>調べもの用: 出血する所ごとの名前・今の速さ [m³/s]・開いた断面 [m²]・塞がった断面 [m²]。</summary>
@@ -446,4 +492,4 @@ public sealed partial class Fighter
 }
 
 /// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。</summary>
-internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity);
+internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond);

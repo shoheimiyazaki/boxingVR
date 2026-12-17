@@ -100,6 +100,7 @@ public static class BoxingRenderer
 
         game.Debris.WriteInstances(instances);
         game.Wounds.WriteInstances(instances);
+        game.Spill.WriteInstances(instances); // 空中の血: 液体の糸と伸びた滴（光沢のある立体）
         TiredLook.WriteInstances(game, instances); // 息が上がった側の口から白い息（見た目だけ）
         Break.BreakVaporLook.WriteInstances(game, instances); // たばこの煙・口に含んで吐いた水の飛沫（見た目だけ）
 
