@@ -23,18 +23,37 @@ public sealed class BloodSpillTests
     }
 
     [TestMethod]
-    public void CutArtery_SpraysDrops_AndTheStainGrowsOverTime()
+    public void CutArtery_SpraysDrops_AndTheBloodGathersOnTheBodyAndFloor()
     {
         using var game = WeaponDrills.StillMatch();
         BleedWound.CutArtery(game.Cpu, game.Cpu.Parts.LeftUpperArm, 1f);
         Run(game, 3f);
-        var early = game.Spill.StainCoverage;
-        Assert.IsTrue(game.Spill.Count > 0, "切れた動脈から滴が飛んでいる");
-        Run(game, 5f);
-        var late = game.Spill.StainCoverage;
-        Assert.IsTrue(early > 0L, "3 秒で床に血が落ちている");
-        Assert.IsTrue(late > early, $"出血が続けば染みは広がる（{early} → {late}）");
-        Assert.AreEqual(1, game.BuildDecals().Count, "床の染みの布を 1 枚描く");
+        Assert.IsTrue(game.Spill.Count > 0 || game.Spill.WetCells > 0, "切れた動脈から血が出ている（空中の血か体の表面の血）");
+        Run(game, 12f);
+        // 濡れた血は、床では溜まり（乾くまで描く）、体では濡れたセルとして残る。乾いて染みに焼き付くのは後（DryingSeconds）。
+        Assert.IsTrue(game.Spill.Pools > 0 || game.Spill.StainCoverage > 0L, "出血が続けば床に血の溜まりができる");
+    }
+
+    [TestMethod]
+    public void WeakBleeding_WetsTheBodySurfaceInsteadOfFlying()
+    {
+        // 勢いの無い出血（静脈・毛細血管の染み出し）は、傷の口の縁を越えられず、体の面を濡らす（体表の血）。
+        using var game = WeaponDrills.StillMatch();
+        BleedWound.CutArtery(game.Cpu, game.Cpu.Parts.LeftUpperArm, 0.05f);
+        Run(game, 6f);
+        Assert.IsTrue(game.Spill.WetCells > 0, "弱い出血は傷の周りの面を濡らす");
+    }
+
+    [TestMethod]
+    public void TheSplashOfAHit_ScattersVolumeIntoDropsOfDifferentSizes()
+    {
+        var spill = new BloodSpill();
+        spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
+        spill.Splash(new System.Numerics.Vector3(0f, 1.2f, 0f), new System.Numerics.Vector3(2f, 0.5f, 0f), 3e-6f);
+        Assert.IsTrue(spill.Count >= 4, "命中の飛沫は大小いくつもの滴になる");
+        var instances = new List<Aigis.Render.PrimitiveInstance>();
+        spill.WriteInstances(instances);
+        Assert.IsTrue(instances.Count >= 4, "滴は描かれる");
     }
 
     [TestMethod]

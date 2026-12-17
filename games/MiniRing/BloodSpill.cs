@@ -220,6 +220,23 @@ public sealed class BloodSpill
         Stain(parcel.Position, parcel.Velocity, volume, parcel.Kind);
     }
 
+    /// <summary>
+    /// 命中した瞬間の飛沫（持続する出血とは別の系）: 肉の削れた所から、体積 <paramref name="volume"/> の血を、大きな滴と細かな霧に分けて
+    /// 速度 <paramref name="velocity"/>（当たった向きと体の動きを含む）の向きに散らして飛ばす。大きさも速さもばらつかせる。
+    /// 滴は空中で重力・空気抵抗を受け、体・床に当たれば付着・跳ね返りを通る（持続する出血と同じ <see cref="BloodStreams"/>）。
+    /// </summary>
+    public void Splash(Vector3 position, Vector3 velocity, float volume)
+    {
+        // 大きな滴 1 つ・中くらい 2 つ・細かな霧 3 つ（体積の 45 %・35 %・20 %）
+        ReadOnlySpan<float> shares = [0.45f, 0.175f, 0.175f, 0.0667f, 0.0667f, 0.0667f];
+        foreach (var share in shares)
+        {
+            var scatter = _rng.Jitter() * (0.35f * velocity.Length());
+            var speed = 0.6f + (0.8f * _rng.Unit()); // 速さのばらつき（細かい滴ほど空気抵抗で遅れる）
+            _streams.AddLoose(position, (velocity * speed) + scatter, volume * share, BloodKind.Body);
+        }
+    }
+
     /// <summary>刃が肉を断った 1 回: 当たった点から、武器の速度（振りの向き）で血を飛ばす。量はセルの数、本数はダメージの点で決まる。</summary>
     private void CastOff(WeaponHitEvent hit)
     {
