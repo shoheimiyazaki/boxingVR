@@ -15,7 +15,7 @@ namespace MiniRing.Bots;
 /// </list>
 /// 決めるのは指令（拳の目標・頭の位置・移動）だけで、当たるか・どれだけ効くかは物理が決める。乱数は種付きで決定的。
 /// </summary>
-public sealed class BoxerBot : IFighterControl
+public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
 {
     /// <summary>
     /// 「向かってくる」とみなす拳の速さ [腕の長さ/s]。腕の長さの単位で見る（PDCA サイクル 1、人形の単位のころ: 絶対の速さ 0.7 m/s では
@@ -1305,7 +1305,9 @@ public sealed class BoxerBot : IFighterControl
             return;
         }
 
-        if (!Style.Attacks || _cooldown > 0f || distance > EngageRange * reach || AnyPunchActive)
+        var holding = _hold;
+        _hold = false;
+        if (holding || !Style.Attacks || _cooldown > 0f || distance > EngageRange * reach || AnyPunchActive)
         {
             return;
         }
@@ -1355,8 +1357,33 @@ public sealed class BoxerBot : IFighterControl
 
     private static readonly Combo StopJabCombo = new("stop-jab", [Technique.Jab]);
 
+    /// <summary>使える技の名前 = 連打の表の名前（脳の <c>techniques</c>、docs/plans/LUAU_BRAIN_PLAN.md）。</summary>
+    public IReadOnlyList<string> TechniqueNames => _techniqueNames ??= [.. _comboTable.Concat(_finishTable).Select(c => c.Combo.Name).Distinct()];
+
+    private IReadOnlyList<string>? _techniqueNames;
+    private Combo? _requested;
+    private bool _hold;
+
+    /// <summary>脳の strike(name): 次に打つ連打をこれにする（間合いへの詰め・打つ拍子・守りはこのボットのまま）。</summary>
+    public bool Request(string technique)
+    {
+        var chosen = _comboTable.Concat(_finishTable).Select(c => c.Combo).FirstOrDefault(c => c.Name == technique);
+        _requested = chosen ?? _requested;
+        return chosen is not null;
+    }
+
+    /// <summary>脳の hold(): このフレームは新しく攻めに出ない（打っている連打と守りは続く）。</summary>
+    public void HoldThisFrame() => _hold = true;
+
     private Combo PickCombo()
     {
+        if (_requested is { } requested)
+        {
+            // 脳が選んだ連打（乱数を引かない）。
+            _requested = null;
+            return requested;
+        }
+
         // フィニッシュの表: 開きに比例した割合でこの表から選ぶ（表が空なら乱数を引かない: 教育の無いキャラの判断は従来のまま）。
         var table = _finishTable.Length > 0 && Draw("finish-table", FinishShare) < FinishShare ? _finishTable : _comboTable;
         if (table.Length == 0)

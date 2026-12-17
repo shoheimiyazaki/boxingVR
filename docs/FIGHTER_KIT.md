@@ -29,7 +29,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | キット | ゲームのインストールのフォルダの中（`vgv-fighter.exe`・`AGENTS.md`・`schemas/fighter.schema.json`）。**キットはここに書かない**（`--root`・`--out` がここを指すと断る） |
 | 自分のパッケージ（ユーザーのフォルダ） | 既定 `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（キャラメイク・キャンペーンと同じ `MiniRing` の下）。`--root <フォルダ>` か環境変数 `VGV_FIGHTER_ROOT` で変える |
 | ゲームが読む | デスクトップのゲームは起動のときに同じユーザーのフォルダ（`VGV_FIGHTER_ROOT` も同じ）を同じ厳しい読み込みで読み、読めた人を **組み込みの後ろに並べて選びに出します**（`Characters/UserFighters.cs`）。読めない物は外し、メニューの知らせの行に何人をなぜ外したかを出します（落ちない）。直したらゲームを起動し直す |
-| 1 つのパッケージ | `<id>/fighter.json`（目録）と `<id>/card/`（`check` の報告。中身のハッシュの外）。`body/`・`moves/`・`mind/` は予約（置くと、どの段で使えるかを言って断る） |
+| 1 つのパッケージ | `<id>/fighter.json`（目録）と `<id>/card/`（`check` の報告。中身のハッシュの外）。`mind/*.luau` は脳のスクリプト（§3.1）。`body/` と `mind/` の .luau 以外は予約（置くと、どの段で使えるかを言って断る） |
 | 調べ道具の出力 | `--out` の接頭辞（無ければ今のフォルダ） |
 
 `<id>` を書く所には、パス（パッケージのフォルダ・`fighter.json`・`<id>.json`）も書けます。探す順は **パス → ユーザーのフォルダ → 組み込みの名簿**。
@@ -58,12 +58,34 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `education.vs` | | 相手の id ごとの上書き（組み込みか、同じユーザーのフォルダの id） |
 | `education.weaponBot` | | 武器のボットへの上書き（武器を握る人だけ） |
 | `mind.controller` | | 入力元 boxer・swordsman・club・claw・jujutsu。自動の選び方と同じか、組み技の教科書を持つ人の boxer だけ |
-| `mind.scripts`・`extends` | | 予約（段 P4・P1）。書くと断る |
+| `mind.scripts` | | 脳のスクリプト（Luau）の入口 1 本 `["mind/brain.luau"]`（§3.1）。パッケージ（フォルダ）でだけ読める |
+| `extends` | | 予約（段 P1）。書くと断る |
 | `profile` | | 紹介と実況の資料。`age` 16〜70、`heightCm`・`weightKg` は **体から決まる値と同じ**（違えば断る。`fit-profile` で直る）、`fightRecord`（wins・losses・draws・kos、kos ≤ wins）、文字の欄と文字の並び（career・strengths・weaknesses・hobbies・episodes・commentaryNotes、どれも空でない） |
 | `record` | | 育ちの記録（`train` が 1 件ずつ足す: §5.5） |
 | `locales` | | 言語ごとの上書き（`en` など）。`new` は外す（雛形の名前が残るため） |
 
 顔の値（`look.parts`・`face.values`）の範囲: eyeSpacing 0.7〜1.4・nose 0.75〜1.3・jaw 0.75〜1.3・eyeSize 0.7〜1.35・eyeHeight −0.2〜0.2・eyeTilt −0.45〜0.45・browHeight −0.12〜0.12・browTilt −0.5〜0.5・browThickness 0.6〜1.8・noseWidth 0.6〜1.7・noseLength 0.5〜1.8・mouthWidth 0.5〜1.6・mouthHeight −0.14〜0.14・lips 0.4〜2.2・earSize 0.6〜1.5・earHeight −0.1〜0.1・jawWidth 0.7〜1.35・cheekbones 0.5〜1.8・hairline −0.25〜0.12・faceWidth 0.8〜1.25・browRidge 0〜2・freckles 0〜1。
+
+### 3.1 脳のスクリプト（mind/brain.luau）
+
+ファイターは「状況を入れて行動を出す」箱で、中身を Luau で書ける（計画と記録は `docs/plans/LUAU_BRAIN_PLAN.md`）。書かなければ教科書と教育のボットのまま。
+
+```lua
+-- 突きだけの剣士: 遠いうちは構えて待ち、近づいたら突く。0.15 秒ごとに考える。
+return {
+  interval = 0.15,
+  decide = function(s)
+    if s.distance > 2.4 then return hold() end
+    return strike("flow-tsuki")
+  end,
+}
+```
+
+- スクリプトは `function(sense)` か `{ decide = function(sense), interval = 0〜5 }` を返す。`interval` は判断の拍子 [s]（0 = 毎フレーム）。拍子の間は前の判断を続ける。
+- 返す物: `rules()`（教科書と教育のボットに任せる）・`strike(name)`（次の技をこれに。剣士は型の名前、拳は連打の表の名前）・`hold()`（新しく打たずに構える）・12 個の数の配列（生の層。`BrainControl.RawFields`）。
+- 読める物: `sense` の 14 欄（`distance`・`closing`・`armReach`・`opponentArmReach`・`stamina`・`faintness`・`injury`・`opponentInjury`・`opponentWinded`・`opponentDowned`・`downed`・`roundProgress`・`damageLead`・`time`）、全局 `techniques`（使える技の名前）、`rand()`（試合の種から決まる 0〜1）。
+- 砂場: 時計（`os`）・`math.random` は無い（試合が同じ種で同じになるように）。全局は書き換えられない。1 回の判断の命令の数に上限（無限ループは止まる）。
+- 読み込みのときに組んで確かめる。組めない・知らない技の名前は、理由（と使える技の一覧）つきで止まる。スクリプトはパッケージのハッシュに入る（記録の再生は同じ脳でだけ一致）。
 
 ## 4. 答えの形と終わりの番号
 
@@ -270,7 +292,7 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
 | `schema` の fail「… は知らない欄です」 | 綴りと大文字・小文字（camelCase）。能力値の欄は作れない |
 | 「education.vs の相手 'x' は名簿にいません」 | 組み込みか、同じユーザーのフォルダの id だけ |
 | 「mind.controller 'x' はこの体と教科書では選べません」 | `mind` を外す（自動）。差し替えは段 P2 |
-| 「… は段 P1/P3/P4 のための予約」 | `extends`・`mind.scripts`・`body/`・`moves/`・`mind/` を外す |
+| 「… は段 P1/P3 のための予約」 | `extends`・`body/`・`mind/mind.json` を外す |
 | stand の fail | 体格の比（脚・身長）・はめる物・武器を雛形に近づける |
 | techniques・hits の warn | `--vs`・`--seed` を変える。`debug bottrace` で間合い（`distR` と `desired`）を見る |
 | determinism の fail | ゲームの不具合。報告する（パッケージでは直せない） |

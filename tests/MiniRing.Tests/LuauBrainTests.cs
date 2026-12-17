@@ -57,4 +57,14 @@ public sealed class LuauBrainTests
         using var brain = new LuauBrain("return function(s) math.floor = nil return rules(s) end", Fields);
         Assert.ThrowsExactly<InvalidOperationException>(() => brain.Decide([0, 0]));
     }
+
+    [TestMethod]
+    public void ABrainCanSetItsDecisionInterval()
+    {
+        using var every = new LuauBrain("return function(s) return rules() end", Fields);
+        Assert.AreEqual(0.0, every.Interval, "関数だけなら毎フレーム");
+        using var paced = new LuauBrain("return { decide = function(s) return rules() end, interval = 0.15 }", Fields);
+        Assert.AreEqual(0.15, paced.Interval, 1e-9);
+        Assert.ThrowsExactly<InvalidDataException>(() => new LuauBrain("return { decide = function(s) return rules() end, interval = -1 }", Fields));
+    }
 }

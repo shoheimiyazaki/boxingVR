@@ -27,6 +27,7 @@ struct Brain
     long long left = 0;
     unsigned long long rng = 0; // rand() の状態（splitmix64。整数だけなのでプラットフォームで同じ）
     std::string name;           // strike(name) の技の名前（decide の結果）
+    double interval = 0;        // 判断の拍子 [s]（0 = 毎フレーム）。スクリプトが { decide = ..., interval = 0.15 } を返したとき
 };
 
 // decide の結果の種類（ホストの LuauBrain.Outcome と同じ番号）。
@@ -149,9 +150,18 @@ BRAIN_API void* brain_new(const char* source, int length, const char* fields, co
         delete b;
         return nullptr;
     }
-    if (!lua_isfunction(L, -1))
+    if (lua_istable(L, -1))
     {
-        Copy(error, errorSize, "brain: the script must return a function(sense)");
+        // { decide = function(sense) ... end, interval = 0.15 }
+        lua_getfield(L, -1, "interval");
+        b->interval = lua_isnumber(L, -1) ? lua_tonumber(L, -1) : 0;
+        lua_pop(L, 1);
+        lua_getfield(L, -1, "decide");
+        lua_remove(L, -2);
+    }
+    if (!lua_isfunction(L, -1) || !(b->interval >= 0 && b->interval <= 5))
+    {
+        Copy(error, errorSize, "brain: the script must return a function(sense) or { decide = function(sense), interval = 0..5 }");
         lua_close(L);
         delete b;
         return nullptr;
@@ -239,6 +249,12 @@ BRAIN_API int brain_decide(void* handle, const double* values, double* out, int 
     }
     lua_pop(L, 1);
     return result;
+}
+
+// 判断の拍子 [s]（0 = 毎フレーム）。
+BRAIN_API double brain_interval(void* handle)
+{
+    return static_cast<Brain*>(handle)->interval;
 }
 
 BRAIN_API void brain_free(void* handle)

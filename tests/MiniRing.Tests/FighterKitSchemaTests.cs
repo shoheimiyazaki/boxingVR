@@ -135,7 +135,7 @@ public sealed class FighterKitSchemaTests
             ("知らない教科書", m => m["textbook"] = "ninja"),
             ("知らない国", m => m["country"] = "atlantis"),
             ("知らないはめる物", m => m["body"]!["wear"] = "claws"),
-            ("スクリプト（段 P4）", m => m["mind"] = new JsonObject { ["scripts"] = new JsonArray("plan.luau") }),
+            ("mind/ の外のスクリプト", m => m["mind"] = new JsonObject { ["scripts"] = new JsonArray("plan.luau") }),
             ("extends（段 P1）", m => m["extends"] = "akira"),
             ("色が 0〜1 の外", m => m["look"]!["skin"] = new JsonArray(1.2, 0.5, 0.5)),
             ("名前が空", m => m["name"] = " "),

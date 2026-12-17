@@ -43,6 +43,9 @@ public sealed class LuauBrain : IDisposable
 
     private int _outCount;
 
+    /// <summary>判断の拍子 [s]: スクリプトが <c>{ decide = ..., interval = 0.15 }</c> を返したとき。0 = 毎フレーム。</summary>
+    public double Interval => _handle == 0 ? 0 : brain_interval(_handle);
+
     /// <summary>直前に <see cref="Outcome.Strike"/> で返った技の名前。</summary>
     public string Technique { get; private set; } = "";
 
@@ -115,6 +118,9 @@ public sealed class LuauBrain : IDisposable
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void brain_free(nint handle);
+
+    [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
+    private static extern double brain_interval(nint handle);
 }
 
 /// <summary>
@@ -157,6 +163,10 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
     private readonly double[] _values = new double[SenseFields.Length];
     private float _lastDistance = float.NaN;
     private float _time;
+    private readonly float _interval = (float)brain.Interval;
+    private float _untilNext;
+    private LuauBrain.Outcome _last = LuauBrain.Outcome.Rules;
+    private FighterCommand _lastRaw;
 
     public IFighterControl Inner => inner;
 
@@ -207,10 +217,27 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
         _values[11] = sense.Match.RoundProgress;
         _values[12] = sense.Match.DamageLead;
         _values[13] = _time;
-        var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var outcome = brain.Decide(_values);
-        Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
-        Calls++;
+        // 判断の拍子: 拍子の間は前の判断を続ける（strike は計画に入ったので rules、hold・生の層は同じ物を）。時計は試合の dt の和なので決定的。
+        LuauBrain.Outcome outcome;
+        if (_untilNext > 0f)
+        {
+            _untilNext -= dt;
+            outcome = _last == LuauBrain.Outcome.Strike ? LuauBrain.Outcome.Rules : _last;
+            if (outcome == LuauBrain.Outcome.Values)
+            {
+                return _lastRaw;
+            }
+        }
+        else
+        {
+            _untilNext = _interval - dt;
+            var start = System.Diagnostics.Stopwatch.GetTimestamp();
+            outcome = brain.Decide(_values);
+            Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+            Calls++;
+            _last = outcome;
+        }
+
         switch (outcome)
         {
             case LuauBrain.Outcome.Strike:
@@ -225,7 +252,7 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
                 (Techniques ?? throw new InvalidOperationException("hold(): この操作元は技の層を持たない。")).HoldThisFrame();
                 return inner.Read(sense, dt);
             case LuauBrain.Outcome.Values:
-                return Raw(brain.Output, sense, flat, distance);
+                return _lastRaw = Raw(brain.Output, sense, flat, distance);
             default:
                 return inner.Read(sense, dt);
         }

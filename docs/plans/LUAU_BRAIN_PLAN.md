@@ -53,10 +53,17 @@ end
 - 記録: スクリプトはパッケージのハッシュに入る（`mind/*.luau` も数える）ので、記録の再生は同じ脳でだけ一致する。
 - テスト: `LuauBrainTests`（砂場）・`LuauBrainPackageTests`（rules の脳 ≡ 脳なし、strike の脳は違う試合で同じ種なら同じ、知らない技・組めないスクリプトは理由つきで止まる）。動画: 突きだけの jin 対 konrad（種 5）で、間合いの外で構えて待ち、近づいたところで突いた。
 
+## 段 4（2026-12-18）: 拳の技の層・判断の拍子・キット
+
+- 拳のボット（`BoxerBot`）も `ITechniqueControl`: 技の名前 = 連打の表（と仕留めの表）の名前、`strike(name)` で次の連打を選ぶ（乱数を引かない）、`hold()` で新しく攻めに出ない。
+- 判断の拍子: スクリプトが `{ decide = ..., interval = 0.15 }` を返すと、その間隔ごとに考え、間は前の判断を続ける（strike は計画に入ったので rules、hold・生の層は同じ物）。時計は試合の dt の和なので決定的。
+- 外から入れる入力（プレイヤー・ホスト・`PassiveControl`・`StandGuard`）は脳で包まない。キットの立つドリル・人形の相手も脳を外す（`fighter check` の stand が脳の hold で止まった）。
+- キット: スキーマの `mind.scripts` = `mind/*.luau` の 1 本、説明書 `FIGHTER_KIT.md` §3.1。`fighter check` は脳つきのパッケージで合格（突きだけの jin）。
+- テスト: 拳の脳が連打を選び、拍子つきでも同じ種で同じ試合（`LuauBrainPackageTests`）、拍子の値と範囲（`LuauBrainTests`）。
+
 ## 残り
 
-1. Android（arm64、VR）の DLL を同じ build.sh で組み、Windows と同じ判断の数になるかを確かめる。
-2. 技の層を拳のボット（`BoxerBot`）にも。脳の判断の拍子（毎フレームでなく）を選べるように。
-3. `fighter check`・キットの説明書（`FIGHTER_KIT.md`）・スキーマに脳の書き方を足す。
-4. sense の欄を増やす（相手の刃・自分の傷など。感覚を通る値だけ）。
-5. `POLICY_FIELD_DESIGN.md` の連続の関数を、Luau の部品として書く。
+1. Android（arm64、VR）の DLL（zig には Android の C ライブラリが無い。NDK か別の道）と、Windows と同じ判断の数になるか。
+2. sense の欄を増やす（相手の刃・自分の部位の傷・リングの端など。感覚を通る値だけ）。技の層の行動を増やす（詰める・下がる・回る）。
+3. `POLICY_FIELD_DESIGN.md` の連続の関数を、Luau の部品として書く。
+4. リリースのキットに DLL を同梱する手順（発行の §7）。`pack` で脳つきのパッケージが zip に入るかを確かめる。

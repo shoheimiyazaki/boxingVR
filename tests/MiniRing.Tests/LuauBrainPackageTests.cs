@@ -22,12 +22,15 @@ public sealed class LuauBrainPackageTests
     public static void Cleanup() => Directory.Delete(_root, recursive: true);
 
     /// <summary>jin のパッケージを別の id で写し、脳のスクリプトを足す。</summary>
-    private static FighterCharacter Jin(string id, string? script)
+    private static FighterCharacter Jin(string id, string? script) => Copy("jin", id, script);
+
+    /// <summary>名簿のパッケージを別の id で写し、脳のスクリプトを足す。</summary>
+    private static FighterCharacter Copy(string source, string id, string? script)
     {
-        var from = Path.Combine(AppContext.BaseDirectory, "Characters", "roster", "jin");
+        var from = Path.Combine(AppContext.BaseDirectory, "Characters", "roster", source);
         if (!Directory.Exists(from))
         {
-            from = Path.Combine(RepoRoot(), "games", "MiniRing", "Characters", "roster", "jin");
+            from = Path.Combine(RepoRoot(), "games", "MiniRing", "Characters", "roster", source);
         }
 
         var to = Path.Combine(_root, id);
@@ -114,5 +117,23 @@ public sealed class LuauBrainPackageTests
     {
         var e = Assert.ThrowsExactly<InvalidDataException>(() => Jin("jin-broken", "return function(s) return rules( end"));
         StringAssert.Contains(e.Message, "brain");
+    }
+
+    [TestMethod]
+    public void ABoxerBrain_PicksItsCombos_AtItsOwnPace()
+    {
+        // 拳のボットの技 = 連打の表の名前。0.25 s ごとに考え、表の最後の連打だけを打つ。
+        const string Script = """
+            return {
+              interval = 0.25,
+              decide = function(s) return strike(techniques[#techniques]) end,
+            }
+            """;
+        var opponent = CharacterRoster.Get("marcus");
+        var brain = Copy("marcus", "marcus-brain", Script);
+        var plain = Bout(Copy("marcus", "marcus-plain", null), opponent, 14);
+        var first = Bout(brain, opponent, 14);
+        Assert.AreNotEqual(plain, first, "連打を選ぶ脳は、教科書の選び方と違う試合になる");
+        Assert.AreEqual(first, Bout(brain, opponent, 14), "拍子は試合の時間で数える: 同じ種なら同じ試合");
     }
 }

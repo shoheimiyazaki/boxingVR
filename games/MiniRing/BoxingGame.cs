@@ -1969,12 +1969,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         // キャラの脳（パッケージの mind/*.luau）: 教科書と教育のボットを包む。rand() の種はボットの種から（§1.6）。
-        if (_corners.CpuScript is { } cpuScript)
+        // 外から入れる入力（プレイヤー・ホスト・抵抗しない相手）は脳で包まない: 脳はキャラのボットの判断を差し替える物。
+        if (_corners.CpuScript is { } cpuScript && _cpuControl is not (IntentControl or ExternalControl or Bots.PassiveControl or StandGuard))
         {
             _cpuControl = Brains.BrainControl.Wrap(_cpuControl, cpuScript, cpuSeed);
         }
 
-        if (_corners.PlayerScript is { } playerScript && _playerControl is not null)
+        if (_corners.PlayerScript is { } playerScript && _playerControl is not (null or IntentControl or ExternalControl or Bots.PassiveControl or StandGuard))
         {
             _playerControl = Brains.BrainControl.Wrap(_playerControl, playerScript, playerSeed);
         }
