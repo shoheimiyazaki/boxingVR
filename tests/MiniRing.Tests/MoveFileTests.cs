@@ -75,7 +75,9 @@ public sealed class MoveFileTests
             var changed = MiniRing.Characters.CharacterRoster.LoadFile(package);
             var restored = WeaponStyle.FromJson(changed.WeaponStyle!.ToJson());
             Assert.AreEqual(hand[1].Fist, restored.FlowMoves!["flow-men"].Cuts![0].Hand[1].Fist);
-            var weights = new Dictionary<string, float> { ["flow-men"] = 1f };
+            // 重みが書いていない技は既定の 1 で選ばれる（SwordsmanBot.Pool）ので、ほかの型を 0 にして flow-men だけを出させる
+            // （刀の型が増えると flow-men が 25 秒出ないことがあり、編集が刃先に出るかを確かめられなかった）。
+            var weights = MiniRing.Bots.FormSwordsman.Forms(MiniRing.Weapons.WeaponKind.Katana).ToDictionary(f => f.Name, f => f.Name == "flow-men" ? 1f : 0f);
             var baseCorners = MiniRing.Characters.CharacterBout.For(exported, opponent, seed);
             var changedCorners = MiniRing.Characters.CharacterBout.For(changed, opponent, seed);
             baseCorners = baseCorners with { PlayerWeaponStyle = baseCorners.PlayerWeaponStyle! with { TechniqueWeights = weights } };
