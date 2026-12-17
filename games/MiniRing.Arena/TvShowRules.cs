@@ -77,6 +77,7 @@ internal static class TvShowRules
             ConcussionSpinScale = org.Match.ConcussionSpinScale,
             LimbBendStrengthScale = org.Match.LimbBendStrengthScale,
             KnockdownLimit = org.Match.KnockdownLimit,
+            UnconsciousCountSeconds = org.Match.UnconsciousCountSeconds,
         };
     }
 
