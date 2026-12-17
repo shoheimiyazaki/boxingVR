@@ -36,9 +36,20 @@ public sealed partial class BoxingGame
         _impacts.WriteParticles(_renderParticles);
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
+        _blood.WriteParticles(_renderParticles);
         Display.Particles(_renderParticles, arena); // 物理の空間 → 表示の空間
         return _renderParticles;
     }
+
+    /// <summary>床に落ちた血の染み（表示の空間。布は試合ごとに 1 枚を使い回す）。</summary>
+    public IReadOnlyList<DecalQuadDraw> BuildDecals()
+    {
+        _renderDecals.Clear();
+        _blood.WriteDecals(_renderDecals, Display);
+        return _renderDecals;
+    }
+
+    private readonly List<DecalQuadDraw> _renderDecals = [];
 
     /// <summary>会場の照明（<see cref="ArenaLook"/>）。</summary>
     public SceneLighting BuildLighting() => _lighting;

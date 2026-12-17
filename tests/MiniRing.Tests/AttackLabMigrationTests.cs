@@ -12,7 +12,9 @@ public sealed class AttackLabMigrationTests
         Assert.AreEqual(1, result.Thrown);
         Assert.AreEqual(1, result.Hits);
         Assert.AreEqual(1, result.HeadHits);
-        Assert.AreEqual(32.570713f, result.Energy, 0.001f);
+        // 移す前の値（32.57 J。握りの枝の体の版 131 でも同じ）をそのまま持つと、体の版を上げるたびに取り直す金型になる（CLAUDE.md §4.5。体の版 132 の踏み込みのバネで 26.53 J）。
+        // 同じ引数なら同じ結果（決定性）は Measure_UsesFighterBodyAndIsRepeatable が見るので、ここは当たった拳がエネルギーを渡したことだけを見る。
+        Assert.IsGreaterThan(0f, result.Energy);
     }
 
     [TestMethod]

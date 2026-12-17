@@ -115,7 +115,7 @@ internal static class BalanceCommand
         var summary = BalanceSummary.Format(frames, from, o.Float("to", float.MaxValue), title);
         File.WriteAllText(output + ".balance.txt", summary, Encoding.UTF8);
         WriteCsv(output + ".balance.csv", frames);
-        WriteJson(output + ".balance.json", frames, o.Int("every", 4, min: 1), title, scene is "push" or "lean" ? pushAt : null);
+        WriteJson(output + ".balance.json", frames, o.Int("every", 4, min: 1), title, scene is "push" or "lean" or "lunge" ? pushAt : null);
         Console.WriteLine(summary);
         Console.WriteLine($"書いた: {output}.balance.txt / .csv / .json");
         Console.WriteLine(NextSteps(o, scene, output, frames, from));
@@ -194,7 +194,8 @@ internal static class BalanceCommand
             "march" => _ => new MarchPattern(o.Float("rhythm", 0.6f, min: 0.1f), o.Float("speed", 0.3f, min: 0f), sway: false),
             "sway" => _ => new MarchPattern(o.Float("rhythm", 2f, min: 0.1f), o.Float("speed", 0.15f, min: 0f), sway: true),
             "onefoot" => _ => new OneFootPattern(),
-            _ => throw new ArgumentException($"--scene は stand / walk / walk8 / push / lean / march / sway / onefoot / bout / replay のどれかです（{scene}）。"),
+            "lunge" => _ => new LungePattern(o.Float("push-at", 1.5f), o.Float("push", 1f, min: 0f)),
+            _ => throw new ArgumentException($"--scene は stand / walk / walk8 / push / lean / march / sway / onefoot / lunge / bout / replay のどれかです（{scene}）。"),
         };
         return (new BoxingCorners("stand", _ => new StandGuard(), player, PlayerBody: style.Build, PlayerFace: style.Face), $"{scene} {style.Name}");
     }
@@ -259,6 +260,23 @@ internal static class BalanceCommand
             _ => -forward,
         };
         game.World.ApplyLinearImpulse(me.Parts.Chest, direction * (speed * game.World.GetMass(me.Parts.Chest)));
+    }
+
+    /// <summary>
+    /// 踏み込みの場面（<c>lunge</c>、docs/plans/SWORD_LUNGE_PLAN.md）: 構えたまま、<c>--push-at</c> 秒（既定 1.5）に相手へ向けて脚のバネを割合 <c>--push</c>（既定 1）で
+    /// <see cref="TechniqueExecution.LungePulseSeconds"/> 秒だけ放つ（ステップの指令。コントローラのステップと同じ長さ）。
+    /// </summary>
+    private sealed class LungePattern(float at, float share) : IFighterControl
+    {
+        private readonly StandGuard _guard = new();
+        private float _time;
+
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            _time += dt;
+            var command = _guard.Read(sense, dt);
+            return _time >= at && _time < at + TechniqueExecution.LungePulseSeconds ? command with { Step = command.FaceDirection * share } : command;
+        }
     }
 
     /// <summary>

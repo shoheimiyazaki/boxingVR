@@ -76,18 +76,25 @@ internal static class RosterLeague
         public double Share(long n) => Samples > 0 ? (double)n / Samples : 0;
     }
 
-    internal sealed record BoutOutcome(string Red, string Blue, int Winner, Tally RedTally, Tally BlueTally, double Seconds, string? Layered = null);
+    internal sealed record BoutOutcome(string Red, string Blue, int Winner, Tally RedTally, Tally BlueTally, double Seconds, string? Layered = null)
+    {
+        /// <summary>早めの決着（<see cref="FirstBlow"/>）が来た時の重みつきの点の差（赤 − 青）と時刻 [s]。来なければ null（試合の終わりの差を使う）。</summary>
+        public (double Diff, float Time)? Early { get; init; }
+    }
 
-    public static BoutOutcome RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, bool referee, IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On)
+    /// <summary>
+    /// 練習の試合を最初の決定的な一撃で終える決まり: どちらかの与えた側の点（<see cref="Tally.GivenPoints"/>: ダメージ・骨折・切断の重みつき）が
+    /// <paramref name="Points"/> に達してから <paramref name="Grace"/> 秒（相打ち・返しの一太刀を数える間）で止める。
+    /// 間合い・拍子・立ち回り（最初の一太刀まで）を鍛える練習のためで、組み合ってからの削り合いは点に入らない。関門の試合は使わない。
+    /// </summary>
+    internal sealed record FirstBlow(float Points, float Grace);
+
+    public static BoutOutcome RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, bool referee, IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On, FirstBlow? firstBlow = null, bool stopAtFirstBlow = false)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        var redContender = ContenderOf(red, blue.Id, redLayered ? set : null, KeepsGamePlan(gamePlan, redLayered));
-        var blueContender = ContenderOf(blue, red.Id, blueLayered ? set : null, KeepsGamePlan(gamePlan, blueLayered));
         var redBots = new List<IFighterControl>();
         var blueBots = new List<IFighterControl>();
-        var corners = VideoMaker.Corners(redContender, blueContender, seed, red.Wear, blue.Wear, red.Weapon, blue.Weapon,
-            s => Keep(blueBots, blueContender.Create(s)), s => Keep(redBots, redContender.Create(s)), referee);
-        corners = VideoMaker.WithCharacters(corners, red, blue);
+        var (corners, redContender, blueContender) = CornersOf(red, blue, seed, referee, set, redLayered, blueLayered, gamePlan, redBots, blueBots);
         using var game = new BoxingGame(seed: seed, corners: corners);
         var redT = new Tally();
         var blueT = new Tally();
@@ -96,8 +103,24 @@ internal static class RosterLeague
         var blueDown = false;
         var threat = new BotStyle().RangeThreat;
         var steps = (int)MathF.Ceiling(seconds / StepDt);
+        float? blowAt = null;
+        (double Diff, float Time)? early = null;
         for (var i = 0; i < steps; i++)
         {
+            if (firstBlow is not null && early is null)
+            {
+                var now = i * StepDt;
+                blowAt ??= Math.Max(redT.GivenPoints, blueT.GivenPoints) >= firstBlow.Points ? now : null;
+                if (blowAt is { } at && now >= at + firstBlow.Grace)
+                {
+                    early = (redT.WeightedScore - blueT.WeightedScore, now);
+                    if (stopAtFirstBlow)
+                    {
+                        break;
+                    }
+                }
+            }
+
             game.Step(default, StepDt);
             var bothUp = game.Player.State == FighterState.Standing && game.Cpu.State == FighterState.Standing;
             var redChance = bothUp && game.Cpu.Faintness > ChanceFaint;
@@ -187,7 +210,21 @@ internal static class RosterLeague
         FillStats(blueT, blueBots);
         var result = new BoutResult(new BoutSpec(redContender, blueContender, seed, seconds), new CornerResult(game.PlayerWins, redT.DamageDealt, redT.HitsDealt, 0, redT.Knockdowns, new BotStats()),
             new CornerResult(game.CpuWins, blueT.DamageDealt, blueT.HitsDealt, 0, blueT.Knockdowns, new BotStats()));
-        return new BoutOutcome(red.Id, blue.Id, result.Winner, redT, blueT, watch.Elapsed.TotalSeconds, redLayered == blueLayered ? null : redLayered ? red.Id : blue.Id);
+        return new BoutOutcome(red.Id, blue.Id, result.Winner, redT, blueT, watch.Elapsed.TotalSeconds, redLayered == blueLayered ? null : redLayered ? red.Id : blue.Id) { Early = early };
+    }
+
+    /// <summary>総当たりの 1 試合と同じ組み方（hitlog の chars の場面も同じ試合を撮るのに使う）。</summary>
+    internal static (BoxingCorners Corners, Contender Red, Contender Blue) CornersOf(FighterCharacter red, FighterCharacter blue, int seed, bool referee,
+        IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On,
+        List<IFighterControl>? redBots = null, List<IFighterControl>? blueBots = null)
+    {
+        var redContender = ContenderOf(red, blue.Id, redLayered ? set : null, KeepsGamePlan(gamePlan, redLayered));
+        var blueContender = ContenderOf(blue, red.Id, blueLayered ? set : null, KeepsGamePlan(gamePlan, blueLayered));
+        redBots ??= [];
+        blueBots ??= [];
+        var corners = VideoMaker.Corners(redContender, blueContender, seed, red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+            s => Keep(blueBots, blueContender.Create(s)), s => Keep(redBots, redContender.Create(s)), referee);
+        return (VideoMaker.WithCharacters(corners, red, blue), redContender, blueContender);
     }
 
     /// <summary>

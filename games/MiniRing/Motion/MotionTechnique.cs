@@ -21,6 +21,16 @@ public sealed record MotionTechnique(string Name, WeaponKind Weapon, SwordMotion
     /// <summary>型を出す瞬間に相手の頭の高さを追う割合（<see cref="FormTune.Follow"/>。0 なら追わない）。</summary>
     public float HeadFollow { get; init; }
 
+    /// <summary>
+    /// 型の目標の経路で物打ちが届く間合い [m]（<see cref="StrikeDrill.ReachOf"/>。教科書・教育の型の差分 <see cref="FormTune.Reach"/> を足す前）。
+    /// 剣の間合いの内側の技か（<c>FormSwordsman.MinReach</c>・<c>SwordsmanBot.PlanMinReach</c>）は型の形で決まるので、これで分ける。
+    /// <see cref="Range"/> は体が実際に物打ちを届かせる距離へ差分で寄せた値（docs/plans/SWORD_LUNGE_PLAN.md §9）で、内側の技と外の技の順が入れ替わりうる。null なら <see cref="Range"/>。
+    /// </summary>
+    public float? FormRange { get; init; }
+
+    /// <summary>内側の技かを分ける間合い（<see cref="FormRange"/>、無ければ <see cref="Range"/>）。</summary>
+    public float KindRange => FormRange ?? Range;
+
     /// <summary>間合い <paramref name="distance"/> で出せる技か。</summary>
     public bool Fits(float distance) => MathF.Abs(distance - Range) <= Window;
 }

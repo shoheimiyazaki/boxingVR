@@ -391,9 +391,17 @@ public sealed partial class BoxingGame
                 continue; // この人の手が触れたことの無い物（毎歩、全ての物を見るので早く抜ける）
             }
 
+            var along = !Weapon.HeldFromAbove(weapon.Kind); // 上から添える握りでない物は前の握りの手（AlongGripHand）
             if (count > 0)
             {
-                GripHand.Wrists(Weapon.HandleSpanOf(weapon.Kind), grips[..count], wrists[..count]);
+                if (along)
+                {
+                    AlongGripHand.Wrists(Weapon.HandleSpanOf(weapon.Kind), grips[..count], wrists[..count]);
+                }
+                else
+                {
+                    GripHand.Centers(Weapon.HandleSpanOf(weapon.Kind), grips[..count], wrists[..count], Weapon.HandleObliqueOf(weapon.Kind));
+                }
             }
 
             foreach (var hand in Hands)
@@ -417,11 +425,20 @@ public sealed partial class BoxingGame
 
                 // 拳の位置は半セルの刻み（滑らせている間に、細かいずれのたびに当たりの箱を作り直さない）。
                 var step = 0.5f * HandSkeleton.Cell;
-                var center = GripHand.CenterLocal(MathF.Round(wrists[index] / step) * step);
+                var snapped = MathF.Round(wrists[index] / step) * step;
+                var center = along ? AlongGripHand.CenterLocal(snapped) : GripHand.CenterLocal(snapped);
                 if (!gripHand.Occupied)
                 {
                     var ledger = _handLedgers.GetValueOrDefault((fighter, hand)) ?? new BareHandState();
-                    gripHand.Fill(ledger, GripHand.Pose, GripHand.Held(Weapon.HandleRadiusAt(weapon.Kind, grips[index])), center);
+                    var radius = Weapon.HandleRadiusAt(weapon.Kind, grips[index]);
+                    if (along)
+                    {
+                        gripHand.Fill(ledger, AlongGripHand.Pose, AlongGripHand.Held(radius), center);
+                    }
+                    else
+                    {
+                        gripHand.Fill(ledger, GripHand.Pose, GripHand.Held(radius), center, GripHand.Placement(hand, Weapon.HandleObliqueOf(weapon.Kind)));
+                    }
                 }
                 else
                 {
@@ -656,12 +673,12 @@ public sealed partial class BoxingGame
         if (twoHanded)
         {
             var (top, bottom) = Weapon.TwoHandGripsOf(kind);
-            fighter.Wield(WeaponHand, weapon.Body.BodyId, top, slideSpan: Weapon.SlideSpanOf(kind));
+            fighter.Wield(WeaponHand, weapon.Body.BodyId, top, slideSpan: Weapon.SlideSpanOf(kind), fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind));
             fighter.Support(SupportHand, WeaponHand, bottom);
         }
         else
         {
-            fighter.Wield(WeaponHand, weapon.Body.BodyId, Weapon.GripOf(kind), slideSpan: Weapon.SlideSpanOf(kind), clench: true); // 片手で握る柄（片手剣・片手のこんぼう）は握り込んだ手首
+            fighter.Wield(WeaponHand, weapon.Body.BodyId, Weapon.GripOf(kind), slideSpan: Weapon.SlideSpanOf(kind), clench: true, fromAbove: Weapon.HeldFromAbove(kind), oblique: Weapon.HandleObliqueOf(kind)); // 片手で握る柄（片手剣・片手のこんぼう）は握り込んだ手首
         }
 
         _wielders[weapon] = fighter;
@@ -815,7 +832,7 @@ public sealed partial class BoxingGame
         RetireWorn(self, hand);
         Unfloat(best);
         var kind = best.Kind;
-        self.Grasp(hand, best.Body.BodyId, bestGrip, Weapon.CanTwoHand(kind), Weapon.SlideSpanOf(kind));
+        self.Grasp(hand, best.Body.BodyId, bestGrip, Weapon.CanTwoHand(kind), Weapon.SlideSpanOf(kind), Weapon.HeldFromAbove(kind), Weapon.HandleObliqueOf(kind));
         _wielders[best] = self;
         _wieldHand[best] = hand;
         SyncGripHands(self);
@@ -888,7 +905,7 @@ public sealed partial class BoxingGame
     /// <see cref="Sense"/> に、握った武器の見え方を足したもの: 自分が武器を握っているか、相手の武器の握り・先・先の速度。
     /// </summary>
     private FighterSense ArmedSense(Fighter self, Fighter opponent)
-        => (self.Voxels?.Vision ?? VisionState.Healthy) != VisionState.Healthy && _perceived.TryGetValue(self, out var sense) ? sense : RawArmedSense(self, opponent); // 両目が無事なら遅れもぶれも無い: 今の状態をそのまま渡す（見えが傷んだときだけ、1 歩ごとに更新した遅れ・ぶれの写しを使う）
+        => self.Vision != VisionState.Healthy && _perceived.TryGetValue(self, out var sense) ? sense : RawArmedSense(self, opponent); // 両目が無事なら遅れもぶれも無い: 今の状態をそのまま渡す（見えが傷んだときだけ、1 歩ごとに更新した遅れ・ぶれの写しを使う）
 
     private readonly Dictionary<Fighter, VisionPerception> _perception = [];
     private readonly Dictionary<Fighter, FighterSense> _perceived = [];
@@ -903,7 +920,7 @@ public sealed partial class BoxingGame
                 _perception.Add(self, filter);
             }
             var raw = RawArmedSense(self, TargetOf(self));
-            _perceived[self] = filter.Update(raw, self.Voxels?.Vision ?? VisionState.Healthy, dt);
+            _perceived[self] = filter.Update(raw, self.Vision, dt);
         }
     }
 

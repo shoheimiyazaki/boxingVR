@@ -119,6 +119,35 @@ internal static class GuardLab
     ];
 
     /// <summary>
+    /// 5 周目（武器で受ける守りを、足と頭で外す教科書に並ぶまで。<c>--compare cycle5</c>、2026-12-15）。土台は刀の教科書の守り（ThreatSpeed 1.5・構え）。
+    /// 受けは間に合う受け（Reach）と足と頭（ParryAndStep）を 1 つの式で: 受けが間に合えば受け、遮れなければ足と頭だけ。受けの形の式の値（ParryShape）の掃引。
+    /// 1 回目（docs/arena/parry_block_2026-12-15.md）: MinCross・FaceCost・摩擦の円錐はどれも教科書の Step に届かず（失ったものが約 2 倍）、
+    /// 刃を出すと外せた打ちを迎えて間合いが詰まるのが主因と見て、足と頭で届く範囲の外へ出られないときだけ刃を出す（BlockWhenExposed）を足した。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle5 { get; } = BuildCycle5();
+
+    private static Variant[] BuildCycle5()
+    {
+        var textbook = WeaponCatalog.Textbook(WeaponKind.Katana);
+        var step = textbook.Defense;
+        var block = step with { Mode = DefenseMode.ParryAndStep, Deflect = 0.52f, Lead = 0.2f, Drive = 0.3f, Bind = 0.3f, Reach = true, Economy = 0.5f };
+        var exposed = block with { BlockWhenExposed = true };
+        var stance = textbook.Stance;
+        Variant V(string name, SwordDefense d) => new(name, d, CounterAttack: true, Stance: stance);
+        return
+        [
+            V("教科書 Step", step),
+            V("届く時だけ受け", exposed),
+            V("届く時だけ受け 手を陰に 1", exposed with { Shape = ParryShape.Default with { HandGuard = 1f } }),
+            V("届く時だけ受け 手を陰に 3", exposed with { Shape = ParryShape.Default with { HandGuard = 3f } }),
+            V("届く時だけ受け 手を陰に 1 摩擦 0.5", exposed with { Shape = ParryShape.Default with { HandGuard = 1f, Friction = 0.5f } }),
+            V("届く時だけ受け 手を陰に 1 MinCross 0.9", exposed with { Shape = ParryShape.Default with { HandGuard = 1f, MinCross = 0.9f } }),
+            V("届く時だけ受け 手を陰に 1 手 7.15", exposed with { HandSpeed = 7.15f, Shape = ParryShape.Default with { HandGuard = 1f } }),
+            V("届く時だけ受け 手を陰に 1 Clearance 0.8", exposed with { Clearance = 0.8f, Shape = ParryShape.Default with { HandGuard = 1f } }),
+        ];
+    }
+
+    /// <summary>
     /// 4 周目（間合いを切る退き。<c>--compare cycle4margin</c>）。土台は ThreatSpeed 1.5（3 周目で採った教科書の値）。0 土台、Margin（外れ方の余裕）と Follow（相手の体の動きに肩がついてくる）の掃引。
     /// </summary>
     public static IReadOnlyList<Variant> Cycle4Margin { get; } =

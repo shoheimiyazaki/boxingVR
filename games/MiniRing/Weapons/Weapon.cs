@@ -181,7 +181,7 @@ public sealed class Weapon
             throw new InvalidOperationException($"{Kind} は手にはめる物で、手を中に持っています。");
         }
 
-        var empty = GripHand.EmptyGrid();
+        var empty = GripHand.EmptyGrid(HandleObliqueOf(Kind));
         var added = AddHand(empty, new BareHandState(), GripHand.CenterLocal(GripOf(Kind).X));
         added.Body.CarriesNoMass = true; // 握る手の質量は前腕の側（BoxerBody.SetHandMass）
         Body.UpdateMass();
@@ -507,6 +507,23 @@ public sealed class Weapon
         WeaponKind.Staff or WeaponKind.Jo => RodOf(kind).Radius,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
+
+    /// <summary>
+    /// 柄を上から添えて握る武器か（<see cref="GripHand"/>: 柄が掌を斜めに横切り、手首に人の可動域の止めが付く。体の版 131）。今は両手の剣（日本刀・ロングソード）だけ:
+    /// 片手剣・こん棒・バット・棒は前の握り（拳を柄に沿わせる、<see cref="AlongGripHand"/>）のまま。片手の構え・型の経路が手首の可動域の中に収まって
+    /// いない（こん棒の片手の構えで首・胸に触れ続け、片手剣の構えで胸を削った）ので、経路を測り直してから移す（DEBT「握る拳の形と向き」）。
+    /// </summary>
+    public static bool HeldFromAbove(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Longsword;
+
+    /// <summary>
+    /// 上から添える握り（<see cref="HeldFromAbove"/>）で、柄が掌を斜めに渡る角 [rad]（<see cref="GripHand"/>: 手首が中立のとき刃と前腕のなす角は 90° − この角）。
+    /// 刀の柄は掌を深く斜めに渡る（人さし指の第 2 関節から小指球へ）ので 35°: 15° では刃と前腕のなす角が尺屈しきっても 45° より狭まらず、切先を前へ
+    /// 向ける構え・突きで前腕のひねりが止め（80°）に張り付き、逆袈裟・逆胴の振りかぶりで刃が自分の脚・胴へ向いた（自傷 51・76 セル）。35° で 0 セル、
+    /// 肩と胴の割合は面 .49 → .66・小手 .62 → .79（wristcard jin 種 1、25°・45° より良い、2026-12-16）。ロングソードは手の格子の段からの 15°
+    /// （<see cref="GripHand.DefaultObliqueRadians"/>）のまま: 型の経路（26 型）が 15° で作ってあり、35° にすると面の肩と胴の割合 .62 → .42・突き .57 → .19 と
+    /// 手首で振る形に落ち、床の相手への振りかぶりが頭の上へ出なかった（wristcard konrad 種 1）。経路を作り直すまで（DEBT「握る拳の形と向き」）。
+    /// </summary>
+    public static float HandleObliqueOf(WeaponKind kind) => kind == WeaponKind.Katana ? 35f * MathF.PI / 180f : GripHand.DefaultObliqueRadians;
 
     /// <summary>両手で握れる武器か（棍棒・日本刀・ロングソード・棒。片手剣の握りは片手ぶんの長さ）。</summary>
     public static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo;
