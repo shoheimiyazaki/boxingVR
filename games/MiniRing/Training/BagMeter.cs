@@ -8,7 +8,7 @@ namespace MiniRing.Training;
 /// <paramref name="Energy"/> はその力積が止まった袋に与える運動エネルギー J²/(2M) [J]（袋の揺れの今の向きに依らない、拳の重さの物差し）。
 /// <paramref name="Speed"/> は触れる直前の歩の、袋に対する拳の近づく速さ [m/s]。
 /// </summary>
-public readonly record struct BagPunch(float Time, Hand Hand, Technique? Technique, int Round, float Impulse, float Energy, float Speed);
+public readonly record struct BagPunch(float Time, Hand Hand, Technique? Technique, int Round, float Impulse, float Energy, float Speed, Vector3 Point = default, float ImpactMass = 0f);
 
 /// <summary>
 /// 袋に入った力積を 1 発ごとに数える（読むだけ: 世界を変えない。<see cref="Aigis.Physics.PhysicsWorld.ContactForcesOn"/>）。毎歩の後に <see cref="Observe"/> を呼ぶ。
@@ -60,6 +60,7 @@ public sealed class BagMeter
         var bagState = bag.State;
         Span<Vector3> impulse = [Vector3.Zero, Vector3.Zero];
         Span<bool> touched = [false, false];
+        Span<Vector3> points = [Vector3.Zero, Vector3.Zero];
         foreach (var contact in game.World.ContactForcesOn([bag.BodyId]))
         {
             var onBag = contact.A == bag.BodyId ? contact.Impulse : -contact.Impulse;
@@ -67,6 +68,7 @@ public sealed class BagMeter
             if (hand is { } h)
             {
                 impulse[(int)h] += onBag;
+                if (!touched[(int)h]) { points[(int)h] = contact.Point; }
                 touched[(int)h] = true;
             }
         }
@@ -90,7 +92,8 @@ public sealed class BagMeter
                     // 近づく速さは、触れる前の歩（前の Observe）の値: 触れた歩の後では、接触がもう拳を止め・袋を動かしている。
                     var speed = _approach[h];
                     var round = control?.RoundIndex ?? 0;
-                    _open[h] = new Open(time, time, impulse[h], speed, round, control?.TechniqueOf(round, hand));
+                    var mass = trainee.ArticulatedMass(trainee.GloveBody(hand), points[h], impulse[h], speed);
+                    _open[h] = new Open(time, time, impulse[h], speed, round, control?.TechniqueOf(round, hand), points[h], mass);
                 }
             }
             else if (_open[h] is { } open && time - open.Last > Gap)
@@ -133,7 +136,7 @@ public sealed class BagMeter
         }
 
         var j = open.Impulse.Length();
-        _punches.Add(new BagPunch(open.Start, (Hand)h, open.Technique, open.Round, j, j * j / (2f * bagMass), open.Speed));
+        _punches.Add(new BagPunch(open.Start, (Hand)h, open.Technique, open.Round, j, j * j / (2f * bagMass), open.Speed, open.Point, open.ImpactMass));
     }
 
     private static Hand? NearestHand(Fighter trainee, Vector3 point)
@@ -144,5 +147,5 @@ public sealed class BagMeter
         return d2 <= HandRadius * HandRadius ? hand : null;
     }
 
-    private readonly record struct Open(float Start, float Last, Vector3 Impulse, float Speed, int Round, Technique? Technique);
+    private readonly record struct Open(float Start, float Last, Vector3 Impulse, float Speed, int Round, Technique? Technique, Vector3 Point, float ImpactMass);
 }

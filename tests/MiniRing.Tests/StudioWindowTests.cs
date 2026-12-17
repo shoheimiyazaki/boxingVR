@@ -9,6 +9,150 @@ namespace MiniRing.Tests;
 public sealed class StudioWindowTests
 {
     [TestMethod]
+    public void LinkReturnsTimeoutAsAnError()
+    {
+        var request = JsonSerializer.Serialize(new StudioRequest("secret", "move_drag"));
+        var reply = StudioLink.Dispatch(request, "secret", _ => throw new TimeoutException("????????"));
+        Assert.IsFalse(reply.Ok);
+        StringAssert.Contains(reply.Error!, "????????");
+    }
+
+    [TestMethod]
+    public void PauseHoldsTheWorldAndStepFramesAdvancesExactly()
+    {
+        using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
+        void Pump(int ms) { var end = Environment.TickCount64 + ms; while (Environment.TickCount64 < end) { studio.Step(default, 1f / 60f); Thread.Sleep(5); } }
+        var deadline = Environment.TickCount64 + 20000;
+        while (studio.AdvancedSteps < 30 && Environment.TickCount64 < deadline) { Pump(50); }
+        Assert.IsGreaterThanOrEqualTo(30, studio.AdvancedSteps, "running world advances");
+        studio.TogglePause();
+        Pump(150);
+        var held = studio.AdvancedSteps;
+        Pump(400);
+        Assert.AreEqual(held, studio.AdvancedSteps, "paused world does not advance");
+        studio.StepFrames(5);
+        Pump(400);
+        Assert.AreEqual(held + 5, studio.AdvancedSteps, "StepFrames advances exactly the requested fixed steps");
+        studio.TogglePause();
+        Pump(300);
+        Assert.IsGreaterThan(held + 20, studio.AdvancedSteps, "resume advances again");
+    }
+
+    [TestMethod]
+    public void SpeedStaysWithinSlowMotionRange()
+    {
+        using var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
+        for (var i = 0; i < 10; i++) { studio.ChangeSpeed(false); }
+        Assert.AreEqual(StudioGame.MinimumSpeed, studio.Speed);
+        for (var i = 0; i < 10; i++) { studio.ChangeSpeed(true); }
+        Assert.AreEqual(1f, studio.Speed);
+    }
+
+    [TestMethod]
+    public void ClosingStudioCompletesPendingDrag()
+    {
+        var studio = new StudioGame(Path.GetTempPath(), new ActivityLog(), CharacterRoster.All[0].Id);
+        var request = Task.Run(() => studio.RequestMoveDrag("duration", [0.5f]));
+        Thread.Sleep(100);
+        studio.Dispose();
+        Assert.IsTrue(SpinWait.SpinUntil(() => request.IsCompleted, 2000));
+        Assert.ThrowsExactly<InvalidOperationException>(() => request.GetAwaiter().GetResult());
+    }
+
+    [TestMethod]
+    public void MoveSceneLoadsPackageAndDrawsTargetPath()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        Directory.CreateDirectory(package);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            using var studio = new StudioGame(root, new ActivityLog(), "rookie", "move");
+            studio.Step(default, 1f / 240f);
+            Assert.IsNotNull(studio.SceneGame);
+            Assert.IsInstanceOfType<StudioPunchScene>(studio.SceneGame.PlayerControl);
+            Assert.IsGreaterThan(100, studio.BuildRenderables().Lines.Count);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
+    public void MovePreviewUsesStandingControlForBothFighters()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        Directory.CreateDirectory(package);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            using var studio = new StudioGame(root, new ActivityLog(), "rookie", "move");
+            studio.Step(default, 1f / 240f);
+            Assert.IsInstanceOfType<StudioPunchScene>(studio.SceneGame!.PlayerControl);
+            Assert.IsInstanceOfType<StandGuard>(studio.SceneGame.CpuControl);
+            var control = new StudioPunchScene(MiniRing.FighterKit.StudioMoveEditor.Load(root, "rookie", "jab"), MiniRing.Hand.Left);
+            using var game = new BoxingGame(corners: CharacterBout.For(CharacterRoster.All[0], CharacterRoster.All[1], 1) with
+            {
+                Player = _ => control, Cpu = _ => new StandGuard(), CpuWeapon = null, RedBotStyle = null, Referee = true,
+            });
+            var start = game.Player.PelvisPosition;
+            var maxDistance = 0f;
+            for (var i = 0; i < 960; i++)
+            {
+                game.Step(default, 1f / 240f);
+                var delta = game.Player.PelvisPosition - start;
+                delta.Y = 0;
+                maxDistance = MathF.Max(maxDistance, delta.Length());
+            }
+            Assert.IsLessThan(.5f, maxDistance, $"preview drift: {maxDistance} m");
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
+    public void MoveDragSavesOnceAndWatcherReloadDoesNotLoop()
+    {
+        var root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var package = Path.Combine(root, "rookie");
+        Directory.CreateDirectory(package);
+        try
+        {
+            var manifest = System.Text.Json.Nodes.JsonNode.Parse(CharacterRosterTests.RawRosterFileJson("marcus"))!.AsObject();
+            manifest["id"] = "rookie";
+            File.WriteAllText(Path.Combine(package, "fighter.json"), manifest.ToJsonString());
+            using var studio = new StudioGame(root, new ActivityLog(), "rookie", "move");
+            studio.Step(default, 1f / 240f);
+            var calls = 0;
+            using var watcher = new FighterWatcher(() => { Interlocked.Increment(ref calls); studio.Request(null); });
+            watcher.Watch(package);
+            studio.MoveSaved = watcher.MarkSaved;
+            var originalGame = studio.SceneGame;
+            studio.DragMove("duration", [2f]);
+            var path = Path.Combine(package, "moves", "jab.move.json");
+            Assert.IsTrue(File.Exists(path));
+            var move = MiniRing.Motion.MoveFile.Load(path);
+            Assert.AreEqual(MiniRing.Bots.PunchRanges.Duration.Max, move.Punch!.Duration, 1e-5f);
+            Thread.Sleep(FighterWatcher.Debounce * 4);
+            studio.Step(default, 1f / 240f);
+            Assert.AreEqual(0, Volatile.Read(ref calls));
+            Assert.AreSame(originalGame, studio.SceneGame);
+            File.AppendAllText(Path.Combine(package, "fighter.json"), " ");
+            Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref calls) > 0, 5000));
+            studio.Step(default, 1f / 240f);
+            Assert.AreNotSame(originalGame, studio.SceneGame);
+            var queued = Task.Run(() => studio.RequestMoveDrag("through", [0f, .1f, 5f]));
+            Assert.IsTrue(SpinWait.SpinUntil(() => { studio.Step(default, 0f); return queued.IsCompleted; }, 5000));
+            queued.GetAwaiter().GetResult();
+            move = MiniRing.Motion.MoveFile.Load(path);
+            Assert.AreEqual(MiniRing.Bots.PunchRanges.Overshoot.Max, move.Punch!.Overshoot, 1e-5f);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+    [TestMethod]
     public void DummyModesAreValidatedAndInstalledInEveryScene()
     {
         foreach (var scene in new[] { "stand", "bag", "dummy" })
@@ -32,11 +176,36 @@ public sealed class StudioWindowTests
         const int seed = 1;
         var expected = MiniRing.Training.BagSession.Run(fighter.Style, fighter.Build, [new MiniRing.Training.BagRound("1", seconds)], seed);
         Assert.IsTrue(expected.Punches.Count > 0, "the set must land a punch");
+        Assert.IsTrue(expected.Punches.All(p => p.ImpactMass > 0f && float.IsFinite(p.ImpactMass)));
         var playback = new StudioBagPlayback(fighter, "1", seconds, seed);
         using var game = playback.Game;
         while (!playback.Finished) { playback.Step(); }
         CollectionAssert.AreEqual(expected.Punches.ToArray(), playback.Punches.ToArray());
         CollectionAssert.AreEquivalent(expected.Thrown.ToArray(), playback.Thrown.ToArray());
+    }
+
+    [TestMethod]
+    public void FistTrailKeepsOnlyHalfASecond()
+    {
+        using var game = new BoxingGame();
+        using var source = new StageSource(game, live: true);
+        for (var i = 0; i < 150; i++) { source.Step(default, 1f / 240f); }
+        Assert.AreEqual(240, source.TrailLines().Count);
+    }
+
+    [TestMethod]
+    [TestCategory("slow")]
+    public void BagImpactPopupUsesThePlaybackMeasurement()
+    {
+        var fighter = CharacterRoster.All.First(c => c.Weapon is null);
+        var playback = new StudioBagPlayback(fighter, "1", 6f, 1);
+        using var source = new StageSource(playback.Game, playback: playback);
+        while (playback.Punches.Count == 0 && !playback.Finished) { source.Step(default, 1f / 240f); }
+        var punch = playback.Punches[0];
+        var popup = source.Impacts.Single();
+        Assert.AreEqual(punch.Point, popup.Point);
+        StringAssert.Contains(popup.Text, $"{punch.Impulse:0.0}");
+        StringAssert.Contains(popup.Text, $"{punch.ImpactMass:0.0} kg");
     }
 
     [TestMethod]

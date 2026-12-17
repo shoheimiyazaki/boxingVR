@@ -80,6 +80,9 @@ internal static class RosterLeague
     {
         /// <summary>早めの決着（<see cref="FirstBlow"/>）が来た時の重みつきの点の差（赤 − 青）と時刻 [s]。来なければ null（試合の終わりの差を使う）。</summary>
         public (double Diff, float Time)? Early { get; init; }
+
+        /// <summary>試合の終わりの状態のチェックサム（同じ試合かを比べる）。</summary>
+        public ulong Checksum { get; init; }
     }
 
     /// <summary>
@@ -89,13 +92,14 @@ internal static class RosterLeague
     /// </summary>
     internal sealed record FirstBlow(float Points, float Grace);
 
-    public static BoutOutcome RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, bool referee, IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On, FirstBlow? firstBlow = null, bool stopAtFirstBlow = false)
+    public static BoutOutcome RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, bool referee, IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On, FirstBlow? firstBlow = null, bool stopAtFirstBlow = false,
+        Func<IFighterControl, bool, IFighterControl>? mind = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var redBots = new List<IFighterControl>();
         var blueBots = new List<IFighterControl>();
         var (corners, redContender, blueContender) = CornersOf(red, blue, seed, referee, set, redLayered, blueLayered, gamePlan, redBots, blueBots);
-        using var game = new BoxingGame(seed: seed, corners: corners);
+        using var game = new BoxingGame(seed: seed, corners: mind is null ? corners : corners with { Mind = mind });
         var redT = new Tally();
         var blueT = new Tally();
         var round = game.Round;
@@ -210,7 +214,7 @@ internal static class RosterLeague
         FillStats(blueT, blueBots);
         var result = new BoutResult(new BoutSpec(redContender, blueContender, seed, seconds), new CornerResult(game.PlayerWins, redT.DamageDealt, redT.HitsDealt, 0, redT.Knockdowns, new BotStats()),
             new CornerResult(game.CpuWins, blueT.DamageDealt, blueT.HitsDealt, 0, blueT.Knockdowns, new BotStats()));
-        return new BoutOutcome(red.Id, blue.Id, result.Winner, redT, blueT, watch.Elapsed.TotalSeconds, redLayered == blueLayered ? null : redLayered ? red.Id : blue.Id) { Early = early };
+        return new BoutOutcome(red.Id, blue.Id, result.Winner, redT, blueT, watch.Elapsed.TotalSeconds, redLayered == blueLayered ? null : redLayered ? red.Id : blue.Id) { Early = early, Checksum = game.StateChecksum() };
     }
 
     /// <summary>総当たりの 1 試合と同じ組み方（hitlog の chars の場面も同じ試合を撮るのに使う）。</summary>

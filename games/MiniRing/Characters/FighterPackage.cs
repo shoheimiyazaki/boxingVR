@@ -126,8 +126,6 @@ public static class FighterPackage
     /// <summary>Luau のスクリプトの拡張子（段 P4 の予定。今は読まない）。</summary>
     public const string ScriptExtension = ".luau";
 
-    /// <summary>スクリプトを読まないことを伝える言葉（目録の <c>mind.scripts</c> と mind/*.luau で同じ）。</summary>
-    public static string ScriptsNotSupported(string what) => $"{what}: スクリプトはまだ使えません（scripts not supported yet、Luau は段 P4 の予定）。";
 
     /// <summary>id の形（小文字・数字・-・_、1〜64 文字）。</summary>
     public static bool IsValidId(string? id)
@@ -173,9 +171,9 @@ public static class FighterPackage
             {
                 continue;
             }
-            if (top == "mind" && path.EndsWith(ScriptExtension, StringComparison.OrdinalIgnoreCase))
+            if (top == "mind" && path.Count(c => c == '/') == 1 && path.EndsWith(ScriptExtension, StringComparison.Ordinal))
             {
-                throw new InvalidDataException(ScriptsNotSupported($"パッケージ '{id}' の {path}"));
+                continue; // 脳のスクリプト（docs/plans/LUAU_BRAIN_PLAN.md）。目録の mind.scripts が指す
             }
 
             throw new InvalidDataException(path.Contains('/') && ReservedFolders.TryGetValue(top, out var stage)
@@ -228,12 +226,26 @@ public static class FighterPackage
             {
                 throw new InvalidDataException($"{path}: kind: expected punch for '{move.Id}'");
             }
+            else if (!FormSwordsman.Forms(WeaponKind.Katana).Any(form => form.Name == move.Id))
+            {
+                throw new InvalidDataException($"{path}: id: unknown flow name '{move.Id}'");
+            }
             if (!ids.Add(move.Id))
             {
                 throw new InvalidDataException($"{path}: duplicate move id {move.Id}");
             }
         }
         return new System.Collections.ObjectModel.ReadOnlyDictionary<Technique, PunchMove>(punches);
+    }
+
+    public static IReadOnlyDictionary<string, MoveFile> ReadFlowMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files)
+    {
+        var items = files.ToArray();
+        _ = ReadMoves(items);
+        return items.Where(f => Normalize(f.RelativePath).StartsWith("moves/", StringComparison.Ordinal))
+            .Select(f => MoveFile.Parse(DecodeText(f.Bytes), f.RelativePath))
+            .Where(m => m.Kind == "flow")
+            .ToDictionary(m => m.Id, StringComparer.Ordinal);
     }
     /// <summary>目録だけのパッケージ（1 つのファイルのキャラ: 新人・キャラメイクの保存）のハッシュ。</summary>
     public static string HashOfManifest(string json)
@@ -249,7 +261,13 @@ public static class FighterPackage
         return (result.Json, result.Hash);
     }
 
-    public static (string Json, string Hash, IReadOnlyDictionary<Technique, PunchMove> Moves) ReadDirectoryWithMoves(string directory)
+    /// <summary>パッケージの脳のスクリプト（mind/*.luau、相対パス → 中身。改行は LF・BOM なし）。</summary>
+    public static IReadOnlyDictionary<string, string> ReadScripts(IEnumerable<(string RelativePath, byte[] Bytes)> files)
+        => files.Select(f => (Path: Normalize(f.RelativePath), f.Bytes))
+            .Where(f => f.Path.StartsWith("mind/", StringComparison.Ordinal) && f.Path.EndsWith(ScriptExtension, StringComparison.Ordinal))
+            .ToDictionary(f => f.Path, f => DecodeText(NormalizeText(f.Bytes)), StringComparer.Ordinal);
+
+    public static (string Json, string Hash, IReadOnlyDictionary<Technique, PunchMove> Moves, IReadOnlyDictionary<string, MoveFile> Flows, IReadOnlyDictionary<string, string> Scripts) ReadDirectoryWithMoves(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         if (!Directory.Exists(directory))
@@ -265,7 +283,7 @@ public static class FighterPackage
         var content = files.Where(f => !InCard(Normalize(f.Path))).Select(f => (f.Path, File.ReadAllBytes(f.Full))).ToList();
         var moves = ReadMoves(content);
         var manifest = content.Single(f => Normalize(f.Path) == ManifestName).Item2;
-        return (DecodeText(manifest), Hash(content), moves);
+        return (DecodeText(manifest), Hash(content), moves, ReadFlowMoves(content), ReadScripts(content));
     }
 
     /// <summary>

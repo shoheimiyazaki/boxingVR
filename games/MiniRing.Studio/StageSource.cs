@@ -5,6 +5,7 @@ using Aigis.Player;
 using Aigis.Render;
 using Aigis.Render.Voxels;
 using MiniRing.Characters;
+using MiniRing.Training;
 
 namespace MiniRing.Studio;
 
@@ -15,15 +16,24 @@ namespace MiniRing.Studio;
 internal sealed class StageSource(BoxingGame game, string conditionName = "追加なし", Func<bool>? massPanel = null, Func<int>? massPage = null,
     string fighterName = "", FighterCategory category = FighterCategory.Boxer, Func<bool>? detail = null,
     CtSection? ct = null, Func<(bool Visible, CtAxis Axis, int Index)>? ctState = null,
-    Func<bool>? forceVisible = null, float? ghostOpacity = null, bool live = false, StudioBagPlayback? playback = null, float? sceneSeconds = null, bool sceneTrainee = false, float sceneDt = 1f / 240f) : IGame<BoxingInput>
+    Func<bool>? forceVisible = null, float? ghostOpacity = null, bool live = false, StudioBagPlayback? playback = null, float? sceneSeconds = null, bool sceneTrainee = false, float sceneDt = 1f / 240f, Func<bool>? advance = null) : IGame<BoxingInput>
 {
     private BalanceLedger? _ledger;
     private BalanceFrame? _force;
     private float _time;
+    private long _advancedSteps;
+
+    /// <summary>実際に世界を進めた回数（一時停止中の空回りは数えない）。</summary>
+    public long AdvancedSteps => Interlocked.Read(ref _advancedSteps);
     private float _sceneTime;
     private float _sceneAccumulator;
     private int _sceneSteps;
     private int _sceneFinished;
+    private readonly Queue<(float Time, Vector3 Left, Vector3 Right)> _trail = new();
+    private readonly BagMeter _bagMeter = new();
+    private readonly List<(float Time, Vector3 Point, string Text)> _impacts = [];
+    private int _bagPunchCount;
+    internal IReadOnlyList<(float Time, Vector3 Point, string Text)> Impacts => _impacts;
     public bool SceneFinished => Volatile.Read(ref _sceneFinished) != 0;
     public BoxingGame Game { get; } = game;
 
@@ -35,6 +45,8 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public void Step(BoxingInput input, float dt)
     {
+        if (advance is not null && !advance()) { return; } // 一時停止中（コマ送りの予算がある間だけ進む）
+        Interlocked.Increment(ref _advancedSteps);
         if (forceVisible?.Invoke() == true)
         {
             _ledger ??= new BalanceLedger(Game, g => playback is null && !sceneTrainee ? g.Player : g.Cpu);
@@ -63,10 +75,46 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
         else if (live) { Game.Step(default, dt); }
         else { Game.StepStage(dt, StagePose.Center); }
         _time += dt;
+        if (dt > 0f)
+        {
+            var subject = playback is null && !sceneTrainee ? Game.Player : Game.Cpu;
+            if (playback is null && Game.Bag is not null) { _bagMeter.Observe(Game, subject, null, _time); }
+            var punches = playback?.Punches ?? _bagMeter.Punches;
+            while (_bagPunchCount < punches.Count)
+            {
+                var punch = punches[_bagPunchCount++];
+                _impacts.Add((_time, punch.Point, $"袋  J {punch.Impulse:0.0} N·s  {punch.Speed:0.0} m/s  {punch.ImpactMass:0.0} kg"));
+            }
+            foreach (var hit in Game.RecentHits)
+            {
+                _impacts.Add((_time, hit.Point, $"{hit.Zone}  J {hit.Momentum:0.0} N·s  {hit.Speed:0.0} m/s  {hit.ImpactMass:0.0} kg"));
+            }
+            _impacts.RemoveAll(impact => _time - impact.Time > 3f);
+            _trail.Enqueue((_time, subject.GloveCenter(Hand.Left), subject.GloveCenter(Hand.Right)));
+            while (_trail.Count > 1 && _time - _trail.Peek().Time > 0.5f + 1e-5f) { _trail.Dequeue(); }
+        }
         if (_ledger is not null) { _force = _ledger.Record(_time, dt); }
     }
 
-    public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables() => Game.BuildRenderables();
+    internal IReadOnlyList<DebugLine> TrailLines()
+    {
+        var points = _trail.ToArray();
+        var lines = new List<DebugLine>();
+        for (var i = 1; i < points.Length; i++)
+        {
+            var alpha = Math.Clamp(1f - (_time - points[i].Time) / 0.5f, 0f, 1f);
+            var color = new Vector4(1f, 0.8f, 0.2f, alpha);
+            lines.Add(new DebugLine(Game.Display.Point(points[i - 1].Left), Game.Display.Point(points[i].Left), color));
+            lines.Add(new DebugLine(Game.Display.Point(points[i - 1].Right), Game.Display.Point(points[i].Right), color));
+        }
+        return lines;
+    }
+
+    public (IReadOnlyList<PrimitiveInstance> Instances, IReadOnlyList<DebugLine> Lines) BuildRenderables()
+    {
+        var (instances, lines) = Game.BuildRenderables();
+        return (instances, lines.Concat(TrailLines()).ToArray());
+    }
 
     /// <summary>
     /// ゴースト（<c>ghostOpacity</c> が指定されたとき）は、体の層だけを半透明で返す（部屋・床・相手は本物の世界が描くので重ねない）。
@@ -95,6 +143,13 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     public IReadOnlyList<ScreenTextDraw> BuildOverlayText(Matrix4x4 viewProjection, Vector2 screenSizePixels)
     {
         var list = new List<ScreenTextDraw>();
+        foreach (var impact in _impacts)
+        {
+            if (Camera.TryWorldToScreen(viewProjection, Game.Display.Point(impact.Point), screenSizePixels, out var pixel))
+            {
+                list.Add(new ScreenTextDraw(impact.Text, pixel, 16f, new Vector4(1f, 0.9f, 0.4f, 1f)));
+            }
+        }
         if (ct is not null && ctState?.Invoke() is { Visible: true } state)
         {
             list.AddRange(CtView.Text(ct, state.Axis, state.Index, screenSizePixels));

@@ -139,9 +139,9 @@ public static class FormSwordsman
     /// 間合いは差分を掛けた後の型の動きから出し（<see cref="StrikeDrill.ReachOf"/>）、<see cref="FormTune.Reach"/> を足す（体が実際に物打ちを届かせる距離へ寄せる）。
     /// <paramref name="minReach"/> で除くのは型の形の間合い（<see cref="MotionTechnique.FormRange"/>）が短い技。null か空なら教科書のまま。
     /// </summary>
-    public static IReadOnlyList<MotionTechnique> Techniques(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, FormTune>? tunes, bool oneHanded = false) =>
+    public static IReadOnlyList<MotionTechnique> Techniques(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, FormTune>? tunes, bool oneHanded = false, IReadOnlyDictionary<string, MoveFile>? flows = null) =>
     [
-        .. Forms(weapon, oneHanded).Select(f => (Form: f, Tune: tunes?.GetValueOrDefault(f.Name) ?? FormTune.Identity))
+        .. ResolvedForms(weapon, flows, oneHanded).Select(f => (Form: f, Tune: tunes?.GetValueOrDefault(f.Name) ?? FormTune.Identity))
             .Select(x => new MotionTechnique(x.Form.Name, weapon, x.Tune.Apply(x.Form), 1.408f, Skill: SwordFormSkills.For(weapon, x.Form.Name)))
             .Select(t =>
             {
@@ -150,6 +150,18 @@ public static class FormSwordsman
             })
             .Where(t => t.KindRange >= minReach), // 内側の技かは型の形で分ける（差分で寄せた間合いでは分けない）
     ];
+
+    private static IReadOnlyList<SwordMotion> ResolvedForms(WeaponKind weapon, IReadOnlyDictionary<string, MoveFile>? flows, bool oneHanded = false)
+    {
+        var forms = Forms(weapon, oneHanded);
+        if (weapon != WeaponKind.Katana || oneHanded || flows is null || flows.Count == 0)
+        {
+            return forms;
+        }
+        return [.. forms.Select(form => flows.TryGetValue(form.Name, out var move)
+            ? FlowForms.Build(form.Name, SwordForms.KatanaFlowGuard, move.Cuts!, move.Gaps!, SwordForms.KatanaSpacing, singleEdge: true)
+            : form)];
+    }
 
     /// <summary>型の経路の差分の鍵が、その武器の型の名前にあるか確かめる（綴りの誤りを黙って無視しない）。</summary>
     public static void CheckFormNames(WeaponKind? weapon, IReadOnlyDictionary<string, FormTune>? tunes)
@@ -175,14 +187,14 @@ public static class FormSwordsman
     /// 武器の型のうち <paramref name="vrForms"/>（型の名前 → 組み込みの VR の振りの名前）に書いた型の目標の経路を、VR の稽古の振りにした技の一覧
     /// （<see cref="VrMotionForms.ToSwordMotion"/>）。間合いは型と同じく、その動きで物打ちが届く距離で決め、<paramref name="minReach"/> より短い技は除く。
     /// </summary>
-    public static IReadOnlyList<MotionTechnique> TechniquesWithVrForms(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, string> vrForms, FighterTuning tuning)
+    public static IReadOnlyList<MotionTechnique> TechniquesWithVrForms(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, string> vrForms, FighterTuning tuning, IReadOnlyDictionary<string, MoveFile>? flows = null)
     {
         ArgumentNullException.ThrowIfNull(vrForms);
         ArgumentNullException.ThrowIfNull(tuning);
         var guard = Guard(weapon);
         return
         [
-            .. Forms(weapon)
+            .. ResolvedForms(weapon, flows)
                 .Select(f => vrForms.TryGetValue(f.Name, out var id)
                     ? VrMotionForms.ToSwordMotion(VrMotionForms.Load(id), f.Name, guard, tuning.WalkSpeed, armReach, SwordStance.Rate, tuning.MaxTorsoTwistRadians)
                     : f)
@@ -264,7 +276,7 @@ public static class FormSwordsman
         CheckFormNames(weapon, oneHanded ? null : style.Forms);
         var minReach = style.InnerMinReach ?? style.MinReach;
         // VR の振り（VrForms）に差し替えた型は VR の経路のまま、ほかの型は教科書に型ごとの差分（Forms）を当てる。
-        techniques ??= style.VrForms is { Count: > 0 } vrForms ? TechniquesWithVrForms(weapon, armReach, minReach, vrForms, tuning) : Techniques(weapon, armReach, minReach, style.Forms, oneHanded);
+        techniques ??= style.VrForms is { Count: > 0 } vrForms ? TechniquesWithVrForms(weapon, armReach, minReach, vrForms, tuning, style.FlowMoves) : Techniques(weapon, armReach, minReach, style.Forms, oneHanded, style.FlowMoves);
         var bot = new SwordsmanBot([.. techniques], Guard(weapon, oneHanded), seed, SwordStance.Rate, rest: style.Rest, tuning: tuning,
             defense: style.Defense, bladeLength: BladeLength(weapon, armReach), spacing: Spacing(weapon, oneHanded), opponentReach: 3f, hitAndAway: style.HitAndAway, aim: style.Aim)
         {

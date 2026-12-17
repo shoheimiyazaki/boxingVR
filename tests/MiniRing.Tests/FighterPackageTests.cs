@@ -101,10 +101,10 @@ public sealed class FighterPackageTests
         var marcus = Manifest("marcus");
         Assert.Contains("P1", Assert.ThrowsExactly<InvalidDataException>(
             () => CharacterRoster.FromFiles([("marcus.json", Edit(marcus, n => n["extends"] = "human-boxer"))], Known)).Message);
+        // 脳のスクリプトはパッケージ（フォルダ）の mind/ に置く物: 1 つの json のファイルでは読めない（LuauBrainPackageTests がフォルダの側を見る）。
         var scripts = Assert.ThrowsExactly<InvalidDataException>(
             () => CharacterRoster.FromFiles([("marcus.json", Edit(marcus, n => n["mind"] = new JsonObject { ["scripts"] = new JsonArray("mind/plan.luau") }))], Known)).Message;
-        Assert.Contains("scripts not supported yet", scripts);
-        Assert.Contains("P4", scripts);
+        Assert.Contains("mind/", scripts);
         Assert.Contains("controller", Assert.ThrowsExactly<InvalidDataException>(
             () => CharacterRoster.FromFiles([("marcus.json", Edit(marcus, n => n["mind"] = new JsonObject { ["controller"] = "wizard" }))], Known)).Message);
         Assert.ThrowsExactly<InvalidDataException>(
@@ -174,7 +174,7 @@ public sealed class FighterPackageTests
             File.WriteAllText(movePath, "{}");
             Assert.Contains("jab.move.json", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.LoadFile(package)).Message);
             File.Delete(movePath);
-            foreach (var (folder, file, stage) in new[] { ("mind", "mind.json", "P2"), ("body", "body.json", "P3"), ("mind", "plan.luau", "P4") })
+            foreach (var (folder, file, stage) in new[] { ("mind", "mind.json", "P2"), ("body", "body.json", "P3") })
             {
                 Directory.CreateDirectory(Path.Combine(package, folder));
                 var path = Path.Combine(package, folder, file);

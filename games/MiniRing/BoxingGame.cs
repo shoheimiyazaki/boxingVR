@@ -55,7 +55,9 @@ public sealed record BoxingCorners(string CpuName, ControlFactory Cpu, ControlFa
     Bots.BotStyle? PlayerStyle = null, Bots.WeaponStyle? PlayerWeaponStyle = null, Bots.WeaponStyle? CpuWeaponStyle = null,
     bool BreakActions = true, Func<int, Fighter, Break.IBreakSource?>? BreakSource = null, float SettleSeconds = 0f,
     Voxels.FaceSpec? PlayerFaceSpec = null, Voxels.FaceSpec? CpuFaceSpec = null, bool PlayerWeaponFloats = false,
-    IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null, Training.TrainingScene? Training = null)
+    IReadOnlyList<RoyaleEntrant>? Others = null, IReadOnlyList<int>? Teams = null, Training.TrainingScene? Training = null,
+    Func<IFighterControl, bool, IFighterControl>? Mind = null, string? PlayerScript = null, string? CpuScript = null,
+    IReadOnlyDictionary<string, double>? PlayerMindParams = null, IReadOnlyDictionary<string, double>? CpuMindParams = null)
 {
     /// <summary>席の数（赤・青 ＋ バトルロイヤルの追加の席 <see cref="Others"/>）。</summary>
     public int Seats => 2 + (Others?.Count ?? 0);
@@ -1277,6 +1279,30 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         CheckFinish();
     }
 
+    /// <summary>選手ごとの、倒れて意識を失ったまま続いている時間 [s]（<see cref="MatchRules.UnconsciousCountSeconds"/>）。立てば・意識が線へ戻れば 0 に戻す。</summary>
+    private readonly Dictionary<Fighter, float> _blackout = [];
+
+    /// <summary>倒れて意識を失ったまま続いている時間 [s]（数えない決まりなら 0）。</summary>
+    internal float BlackoutSeconds(Fighter fighter) => _blackout.GetValueOrDefault(fighter);
+
+    /// <summary>
+    /// 意識を失った時間を進める（ラウンド中の歩ごと）。倒れていて、意識が失った線を下回っている（<see cref="Fighter.FaintTime"/> が進んでいる）間だけ数え、
+    /// 立っている体・線へ戻った体は 0 に戻す。死んだ体は数えない（死はその場で決着）。
+    /// 次の歩の <see cref="CheckFinish"/> が、決まりの秒数に届いたかを見る。
+    /// </summary>
+    private void AdvanceBlackout(MatchRules rules, float dt)
+    {
+        if (rules.UnconsciousCountSeconds <= 0f || IsRoyale)
+        {
+            return;
+        }
+
+        foreach (var fighter in Fighters)
+        {
+            _blackout[fighter] = !fighter.IsDead && fighter.State != FighterState.Standing && fighter.FaintTime > 0f ? BlackoutSeconds(fighter) + dt : 0f;
+        }
+    }
+
     /// <summary>決着（死・動かない K.O.・リングアウト・10 カウント）を調べ、ついていればラウンドを終える。</summary>
     private void CheckFinish()
     {
@@ -1290,6 +1316,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         {
             var dead = Player.IsDead ? Player : Cpu;
             EndRound(cpuWon: dead == Player, $"K.O. — {dead.DeathCause!.ToUpperInvariant()} DESTROYED");
+        }
+        else if (Rules is { UnconsciousCountSeconds: > 0f } count && Fighters.FirstOrDefault(f => BlackoutSeconds(f) >= count.UnconsciousCountSeconds) is { } blackedOut)
+        {
+            EndRound(cpuWon: blackedOut == Player, "K.O. — OUT COLD"); // 意識を失って倒れたまま 10 カウント（VFC）。数えている間も試合は止まらない
         }
         else if (CountsDowns && Fighters.FirstOrDefault(f => f.StillTime > StillKoSeconds) is { } still)
         {
@@ -1533,6 +1563,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         RegrowWhileStuck(rules, dt);
+        AdvanceBlackout(rules, dt);
         RoundLeft -= dt;
         if (RoundLeft > 0f)
         {
@@ -1739,6 +1770,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         RestartContactIntervals();
         _resumeHold = 0f;
         _wasCounted.Clear();
+        _blackout.Clear();
         _neutralCorners.Clear();
         _round++;
         _world = new PhysicsWorld(conserveAngularMomentum: _tuning.JointDrive, totalFriction: _tuning.TotalFriction);
@@ -1935,6 +1967,25 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             {
                 _playerControl = GroundStriking(_playerControl, Player, WithWeaponGround(GroundStyle(_corners.RedBotStyle ?? _corners.PlayerStyle), _corners.PlayerWeaponStyle, _corners.PlayerWeapon), _corners.PlayerWeapon, _corners.PlayerTwoHanded, playerSeed);
             }
+        }
+
+        // キャラの脳（パッケージの mind/*.luau）: 教科書と教育のボットを包む。rand() の種はボットの種から（§1.6）。
+        // 外から入れる入力（プレイヤー・ホスト・抵抗しない相手）は脳で包まない: 脳はキャラのボットの判断を差し替える物。
+        if (_corners.CpuScript is { } cpuScript && _cpuControl is not (IntentControl or ExternalControl or Bots.PassiveControl or StandGuard))
+        {
+            _cpuControl = Brains.BrainControl.Wrap(_cpuControl, cpuScript, cpuSeed, _corners.CpuMindParams);
+        }
+
+        if (_corners.PlayerScript is { } playerScript && _playerControl is not (null or IntentControl or ExternalControl or Bots.PassiveControl or StandGuard))
+        {
+            _playerControl = Brains.BrainControl.Wrap(_playerControl, playerScript, playerSeed, _corners.PlayerMindParams);
+        }
+
+        // 脳（ファイターのスクリプト、docs/plans/LUAU_BRAIN_PLAN.md）: 作った操作元を包む（赤は true）。包みは CarryOver を中へ渡す。
+        if (_corners.Mind is { } mind)
+        {
+            _cpuControl = mind(_cpuControl, false);
+            _playerControl = _playerControl is null ? null : mind(_playerControl, true);
         }
 
         if (previousCpu is not null)
@@ -2380,6 +2431,16 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     /// </summary>
     public int KnockdownLimit { get; init; }
 
+    /// <summary>
+    /// 倒れて意識を失ったまま（意識 <see cref="Fighter.Consciousness"/> が体の「意識を失った線」<see cref="FighterTuning.KnockoutConsciousness"/> を下回ったまま。
+    /// 体の側の <see cref="Fighter.FaintTime"/> と同じ線）この秒数続いた選手の負け（0 なら無い、既定）。ダウンを数えない団体
+    /// （<see cref="CountsDowns"/> が false）の決着: レフェリーはおらず、数えている間も打てる（止めない）。立てば・意識が線へ戻れば数え直す。
+    /// 2026-12-17: 初めは「意識がちょうど 0」で数えたが、意識を失った体は 0 と 1% の間を行き来して数え直しになり、30 秒伏したままでも決着しなかった（中継 b2）。
+    /// 意識を失った線は体の側がすでに持つ物理量（立ち直れない・張りが抜ける線）なので、それを使う。
+    /// 数えるのはラウンド中だけ（休みの間は止まる。数はラウンドをまたいで持ち越す）。死は数えず、その場で決着。ルールの値（物理量ではない）。
+    /// </summary>
+    public float UnconsciousCountSeconds { get; init; }
+
     /// <summary>テレビ中継の標準: 50.35 秒 × 5 ラウンド、休み 16.78 秒（人形の単位の 30 秒・10 秒を実物大の時間へ ×√L）。</summary>
     public static MatchRules Tv { get; } = new();
 
@@ -2405,5 +2466,6 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
         RegrowthTickSeconds = 0.4196f,
         StuckDoublingSeconds = 5.035f,
         ResupplyWeapons = true,
+        UnconsciousCountSeconds = BoxingGame.CountSeconds, // 2026-12-17、ユーザーの指定: 意識を失って倒れたまま 10 カウント（レフェリー無し・数える間も打てる）で負け
     };
 }

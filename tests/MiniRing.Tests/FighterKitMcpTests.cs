@@ -7,7 +7,7 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class FighterKitMcpTests
 {
-    private static readonly string[] ExpectedTools = ["fighter_moves", "fighter_move_validate", "fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "fighter_history", "fighter_restore", "ask_user", "get_feedback", "compare_versions", "ct", "studio_open", "studio_status", "show", "narrate", "capture", "measure", "play", "spar", "drill_scene", "studio_play_scene"];
+    private static readonly string[] ExpectedTools = ["fighter_moves", "fighter_move_validate", "fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "fighter_history", "fighter_restore", "ask_user", "get_feedback", "compare_versions", "ct", "studio_open", "studio_status", "show", "narrate", "capture", "measure", "play", "spar", "drill_scene", "studio_play_scene", "studio_edit_move", "studio_undo_move"];
 
     [TestMethod]
     public async Task Stdio_ListsToolsAndPreservesCliEnvelopeAndFailedEdits()
@@ -73,7 +73,26 @@ public sealed class FighterKitMcpTests
             Assert.AreEqual("jab.move.json", (string?)moves["result"]!["files"]![0]);
             var validMove = await Tool(31, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "jab.move.json" });
             Assert.IsTrue((bool)validMove["ok"]!);
+            var editedMove = await Tool(32, "studio_edit_move", new JsonObject { ["id"] = "mcp-test", ["move"] = "jab", ["values"] = new JsonObject { ["lateral"] = 0.4 } });
+            Assert.IsTrue((bool)editedMove["ok"]!);
+            Assert.IsNotNull(editedMove["measure"], editedMove.ToJsonString());
+            Assert.IsNotNull(editedMove["measure"]!["before"]!["impulseNs"]);
+            Assert.AreEqual(.4f, MiniRing.Motion.MoveFile.Load(movePath).Punch!.Lateral, 1e-6f);
+            var beforeInvalidMove = File.ReadAllText(movePath);
+            var rejectedEdit = await Tool(33, "studio_edit_move", new JsonObject { ["id"] = "mcp-test", ["move"] = "jab", ["values"] = new JsonObject { ["lateral"] = 999 } });
+            Assert.IsFalse((bool)rejectedEdit["ok"]!);
+            Assert.AreEqual(beforeInvalidMove, File.ReadAllText(movePath));
             Assert.AreEqual(1f, (float)validMove["result"]!["diff"]!["Duration"]!["after"]!);
+            var flowPath = Path.Combine(moveFolder, "flow-men.move.json");
+            var flow = MiniRing.Motion.MoveExport.KatanaFlows().Single(m => m.Id == "flow-men");
+            var cut = flow.Cuts![0];
+            var hand = cut.Hand.ToArray();
+            hand[1] = hand[1] with { Fist = hand[1].Fist + new System.Numerics.Vector3(0.2f, 0f, 0f) };
+            (flow with { Cuts = [cut with { Hand = hand }] }).Save(flowPath);
+            var validFlow = await Tool(33, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "flow-men.move.json" });
+            Assert.IsTrue((bool)validFlow["ok"]!, validFlow.ToJsonString());
+            Assert.IsNotNull(validFlow["result"]!["diff"]!["Cuts"]);
+            File.Delete(flowPath);
             File.WriteAllText(movePath, "{}");
             var invalidMove = await Tool(32, "fighter_move_validate", new JsonObject { ["id"] = "mcp-test", ["file"] = "jab.move.json" });
             Assert.IsFalse((bool)invalidMove["ok"]!);

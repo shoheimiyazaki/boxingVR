@@ -42,4 +42,8 @@
     <!-- 同じく、直した武器・はめる物の中身（無ければ生成のまま）。組み込むと武器の質量・接触が変わるので PhysicsVersion を上げる。 -->
     <EmbeddedResource Include="Voxels\weapons.vox" LogicalName="MiniRing.Voxels.weapons.vox" Condition="Exists('Voxels\weapons.vox')" />
   </ItemGroup>
+  <!-- 脳（Luau）のネイティブの部品。native/luaubrain/build.sh で組む（Luau 0.705、zig 0.17.1）。 -->
+  <ItemGroup>
+    <None Include="..\..\native\luaubrain\bin\win-x64\luaubrain.dll" Link="luaubrain.dll" CopyToOutputDirectory="PreserveNewest" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
+  </ItemGroup>
 </Project>
