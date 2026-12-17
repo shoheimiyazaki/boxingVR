@@ -9,8 +9,8 @@ namespace MiniRing.Arena.Hall;
 /// 殿堂で磨く武器の教育の遺伝子（docs/plans/LADDER_PLAN.md の L2）。教育の値（入力の側: CLAUDE.md §1.8）だけで、体・材料・倍率は持たない。
 /// <list type="bullet">
 /// <item>型ごとの選ばれやすさ（<see cref="WeaponStyle.TechniqueWeights"/>、0〜4。正規化の空間の x から w = 4x²: x = 0 で出さない、x = 0.5 で教科書の既定 1。0 を含み、小さい重みほど細かく探せる）。型の一覧はその武器の型（<see cref="FormSwordsman.Forms"/>）から取る（武器で分けない: §1.3）。</item>
-/// <item>技の間（<see cref="WeaponStyle.Rest"/>）・近間の窓（<see cref="WeaponStyle.CloseWindow"/>）・振りを捨てる余り（<see cref="WeaponStyle.Overrun"/>）。</item>
-/// <item>守りの 4 値（<see cref="SwordDefense"/> の Horizon・Margin・ThreatSpeed・BlockShare）。</item>
+/// <item>近間の窓（<see cref="WeaponStyle.CloseWindow"/>）・振りを捨てる余り（<see cref="WeaponStyle.Overrun"/>）。</item>
+/// <item>守りの 2 値（<see cref="SwordDefense"/> の Margin・BlockShare。技の間 Rest・Horizon・ThreatSpeed は hall sense で効かず、CMA-ES の次元の上限 30 に収めるため外した）。</item>
 /// <item>間合いと踏み込み（<see cref="WeaponStyle.MinReach"/>・<see cref="SwordLunge"/> の Reach・Landing。Ready は 0 が最良で端なので磨かない）。</item>
 /// </list>
 /// CMA-ES の空間は各値を範囲で [0, 1] に正規化したもの。書き出すのは教育の差分（<c>education.weaponBot</c> の鍵）だけで、ほかの鍵（倒れた相手への攻めなど）は親のまま。
@@ -25,12 +25,9 @@ internal sealed class HallGenome
 
     private static readonly Gene[] Scalars =
     [
-        new("Rest", 0.3, 1.6, false),          // 技の間 [s]（教科書 1.007）
         new("CloseWindow", 0.1, 0.6, false),   // 近間の窓 [m]（刀 0.2254）
         new("Overrun", 0.1, 0.6, false),       // 振りかぶりを捨てる余り [m]（刀 0.2817）
-        new("Defense.Horizon", 0.15, 0.9, false),     // 守りの見込みの先 [s]（0.4196）
         new("Defense.Margin", 0.1, 1.0, false),       // 外す余り [m]（0.45）
-        new("Defense.ThreatSpeed", 0.6, 4.0, false),  // 脅威と見る振りの速さ [腕/s]（1.5）
         new("Defense.BlockShare", 0.0, 1.0, false),   // 受ける割合（0.6）
         // 最初の一太刀までの間合い・踏み込み（hall sense で効くと測った: docs/arena/ladder/katana-first/sense/spacing1.md）
         new("MinReach", 0.6, 1.4, false),             // これより短い間合いの型は計画に入れない [m]（刀 0.93）
