@@ -14,7 +14,7 @@
 | 部品 | 場所 |
 |---|---|
 | C の層（4 関数: `brain_new`・`brain_decide`・`brain_free`、スクリプトへ `rules`） | `native/luaubrain/luaubrain.cpp` |
-| 組み立て（zig 0.17.1 の `zig c++`、Luau 0.705、`-ffp-contract=off`） | `native/luaubrain/build.sh`、出来た DLL は `native/luaubrain/bin/win-x64/` |
+| 組み立て（zig 0.17.1 の `zig c++`、Luau 0.705、`-ffp-contract=off`） | `native/luaubrain/build.sh`、出来た DLL は `native/luaubrain/prebuilt/win-x64/` |
 | .NET の包み・操作元の包み | `games/MiniRing/Brains/LuauBrain.cs`（`LuauBrain`・`BrainControl`） |
 | 試合へ差し込む口 | `BoxingCorners.Mind`（作った操作元を包む。無ければ今のまま） |
 | 確かめ | `... luauprobe --red jin --blue konrad --seeds 3 --seconds 20`、`LuauBrainTests` |
