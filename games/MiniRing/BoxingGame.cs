@@ -1277,14 +1277,15 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         CheckFinish();
     }
 
-    /// <summary>選手ごとの、意識が 0 のまま続いている時間 [s]（<see cref="MatchRules.UnconsciousCountSeconds"/>）。意識が戻れば 0 に戻す。</summary>
+    /// <summary>選手ごとの、倒れて意識を失ったまま続いている時間 [s]（<see cref="MatchRules.UnconsciousCountSeconds"/>）。立てば・意識が線へ戻れば 0 に戻す。</summary>
     private readonly Dictionary<Fighter, float> _blackout = [];
 
-    /// <summary>意識が 0 のまま続いている時間 [s]（数えない決まりなら 0）。</summary>
+    /// <summary>倒れて意識を失ったまま続いている時間 [s]（数えない決まりなら 0）。</summary>
     internal float BlackoutSeconds(Fighter fighter) => _blackout.GetValueOrDefault(fighter);
 
     /// <summary>
-    /// 意識が 0 の時間を進める（ラウンド中の歩ごと）。死んだ体は数えない（死はその場で決着）。意識が少しでもあれば 0 に戻す。
+    /// 意識を失った時間を進める（ラウンド中の歩ごと）。倒れていて、意識が失った線を下回っている（<see cref="Fighter.FaintTime"/> が進んでいる）間だけ数え、
+    /// 立っている体・線へ戻った体は 0 に戻す。死んだ体は数えない（死はその場で決着）。
     /// 次の歩の <see cref="CheckFinish"/> が、決まりの秒数に届いたかを見る。
     /// </summary>
     private void AdvanceBlackout(MatchRules rules, float dt)
@@ -1296,7 +1297,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         foreach (var fighter in Fighters)
         {
-            _blackout[fighter] = !fighter.IsDead && fighter.Consciousness <= 0f ? BlackoutSeconds(fighter) + dt : 0f;
+            _blackout[fighter] = !fighter.IsDead && fighter.State != FighterState.Standing && fighter.FaintTime > 0f ? BlackoutSeconds(fighter) + dt : 0f;
         }
     }
 
@@ -1316,7 +1317,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
         else if (Rules is { UnconsciousCountSeconds: > 0f } count && Fighters.FirstOrDefault(f => BlackoutSeconds(f) >= count.UnconsciousCountSeconds) is { } blackedOut)
         {
-            EndRound(cpuWon: blackedOut == Player, "K.O. — OUT COLD"); // 意識 0 のまま 10 カウント（VFC）。数えている間も試合は止まらない
+            EndRound(cpuWon: blackedOut == Player, "K.O. — OUT COLD"); // 意識を失って倒れたまま 10 カウント（VFC）。数えている間も試合は止まらない
         }
         else if (CountsDowns && Fighters.FirstOrDefault(f => f.StillTime > StillKoSeconds) is { } still)
         {
@@ -2410,8 +2411,11 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
     public int KnockdownLimit { get; init; }
 
     /// <summary>
-    /// 意識が 0 のまま（<see cref="Fighter.Consciousness"/> が 0。完全に意識が無い）この秒数続いた選手の負け（0 なら無い、既定）。ダウンを数えない団体
-    /// （<see cref="CountsDowns"/> が false）の決着: レフェリーはおらず、数えている間も打てる（止めない）。意識が少しでも戻れば数え直す。
+    /// 倒れて意識を失ったまま（意識 <see cref="Fighter.Consciousness"/> が体の「意識を失った線」<see cref="FighterTuning.KnockoutConsciousness"/> を下回ったまま。
+    /// 体の側の <see cref="Fighter.FaintTime"/> と同じ線）この秒数続いた選手の負け（0 なら無い、既定）。ダウンを数えない団体
+    /// （<see cref="CountsDowns"/> が false）の決着: レフェリーはおらず、数えている間も打てる（止めない）。立てば・意識が線へ戻れば数え直す。
+    /// 2026-12-17: 初めは「意識がちょうど 0」で数えたが、意識を失った体は 0 と 1% の間を行き来して数え直しになり、30 秒伏したままでも決着しなかった（中継 b2）。
+    /// 意識を失った線は体の側がすでに持つ物理量（立ち直れない・張りが抜ける線）なので、それを使う。
     /// 数えるのはラウンド中だけ（休みの間は止まる。数はラウンドをまたいで持ち越す）。死は数えず、その場で決着。ルールの値（物理量ではない）。
     /// </summary>
     public float UnconsciousCountSeconds { get; init; }
@@ -2441,6 +2445,6 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
         RegrowthTickSeconds = 0.4196f,
         StuckDoublingSeconds = 5.035f,
         ResupplyWeapons = true,
-        UnconsciousCountSeconds = BoxingGame.CountSeconds, // 2026-12-17、ユーザーの指定: 意識 0 のまま 10 カウント（レフェリー無し・数える間も打てる）で負け
+        UnconsciousCountSeconds = BoxingGame.CountSeconds, // 2026-12-17、ユーザーの指定: 意識を失って倒れたまま 10 カウント（レフェリー無し・数える間も打てる）で負け
     };
 }

@@ -88,7 +88,7 @@ internal sealed record OrgCast(OrgSeat Announcer, OrgSeat Commentator);
 /// 団体の試合の決まり（ルールの値。体・物理は団体によらず同じ）: 最終ラウンドの終わりに判定するか（<see cref="MatchRules.JudgesDecision"/>）・
 /// 休みの間に削れた体が予算で内側から治る速さ [ボクセル/s]（<see cref="RegenVoxelsPerSecond"/> = <see cref="MatchRules.RegenVoxelsPerSecond"/>。治る量は休みの長さ × これ。0 なら治さない）・レフェリーがいるか（<see cref="BoxingCorners.Referee"/>）・場の形（<see cref="ArenaShape"/>）・
 /// 傷の前線の再生（<see cref="Regrowth"/>、VFC。書かなければしない）・休みに失った武器を支給するか（<see cref="ResupplyWeapons"/>）。
-/// ダウンを数えるかは <see cref="Organization.CountsDowns"/>（下書き・画面と共有）。意識が 0 のまま続くと負けになる秒数は <see cref="UnconsciousCountSeconds"/>（VFC。0 なら無い）。
+/// ダウンを数えるかは <see cref="Organization.CountsDowns"/>（下書き・画面と共有）。倒れて意識を失ったまま続くと負けになる秒数は <see cref="UnconsciousCountSeconds"/>（VFC。0 なら無い）。
 /// 1 ラウンドにこの数のダウンで TKO（<see cref="Organization"/> の <c>KnockdownLimit</c> = <see cref="MatchRules.KnockdownLimit"/>。0 なら無い、IVF は 3）。
 /// </summary>
 internal sealed record OrgMatch(bool JudgesDecision, [property: System.Text.Json.Serialization.JsonRequired] float RegenVoxelsPerSecond, bool Referee, ArenaShape Arena, OrgRegrowth? Regrowth = null, bool ResupplyWeapons = false,
@@ -318,7 +318,7 @@ internal static class Organizations
 
             if (!(float.IsFinite(Match.UnconsciousCountSeconds) && Match.UnconsciousCountSeconds >= 0f))
             {
-                throw new InvalidDataException("match.unconsciousCountSeconds は 0 以上の有限の値にしてください（意識が 0 のまま続くとその選手の負けになる秒数。0 なら無い）。");
+                throw new InvalidDataException("match.unconsciousCountSeconds は 0 以上の有限の値にしてください（倒れて意識を失ったまま続くとその選手の負けになる秒数。0 なら無い）。");
             }
 
             if (Match.Regrowth is { } regrowth && !(regrowth.Speed >= 0f && regrowth.TickSeconds > 0f && regrowth.StuckDoublingSeconds >= 0f))
