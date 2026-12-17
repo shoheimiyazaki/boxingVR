@@ -71,6 +71,12 @@ end
 - 測定（`luauprobe --red jin --blue jin --red-only 1 --script …/policy.luau --seeds 8 --seconds 30`、赤だけ脳）: 赤 − 青の重みつきの点の平均は、脳なし −21.0、見本の脳 −38.0（同じ組でも赤が不利な鏡の組）。**係数を鍛えていない見本は教科書より弱い**。種ごとに違う試合になる（8/8 で別）。判断 1 回 47 µs（0.15 s ごと）。
 - テスト: move・linear・params・pick の確率（温度 1 で点の差 log 3 → 約 3 : 1、温度 0 は最高点）、見本の脳は種が違えば違う試合・同じ種で同じ試合。
 
+## 段 6（2026-12-18）: 殿堂で脳の数を鍛える
+
+- `hall train --brain <spec.json>`: 遺伝子を脳の数（`mind.params`）にする。仕様のファイル = `{ "script": 脳のスクリプト（仕様からの相対パス）, "params": [{ name, low, high, start }] }`（1〜30 個）。候補は脳つきのパッケージ（`train/<id>/candidates/<候補>/`）で、終わりの候補は `train/<id>/<id>/`（`hall challenge --fighter` にそのフォルダを渡す）。殿堂に入れると `mind/*.luau` も一緒に凍結する。
+- 刀の殿堂の仕様: `docs/arena/ladder/katana-first/brain/policy-spec.json`（見本 `policy.luau` の係数 19 個。技ごとの好み w.* は次元の上限のため外した）。
+- 練習 jin-b1（親 jin-f1-t2 の体と教育、脳は見本、30 世代 × λ 12 × 8 種 × 上位 4 人）を tower32 で回している。
+
 ## 残り
 
 1. Android（arm64、VR）の DLL（zig には Android の C ライブラリが無い。NDK か別の道）と、Windows と同じ判断の数になるか。
