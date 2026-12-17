@@ -52,6 +52,12 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     public bool SideView { get; init; }
 
     /// <summary>
+    /// 見る AI（tools/vlm の Qwen）向けの絵: 試合の間は字・帯・印を一切描かず、カメラは回り込まない横から（<see cref="SideView"/> と同じ高さ）。
+    /// 始めと終わりの札は残るので、試合だけを読ませるときは切り出す（tools/vlm/README.md）。描くだけで試合には触れない。
+    /// </summary>
+    public bool Bare { get; init; }
+
+    /// <summary>
     /// 釣り合いの撮影の舞台（<c>--stage balance</c>）で撮るか。真なら試合の絵のカメラは <see cref="BalanceStageCamera"/>（被写体の全身を真横から水平に。
     /// 被写体は青、<c>--camera-focus red</c> なら赤）。場は <c>--ring</c> の代わりに <see cref="RingLayout.BalanceStage"/> を渡す（<see cref="BalanceStage.Layout"/>）。
     /// </summary>
@@ -859,7 +865,15 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             hudShapes = [.. hudShapes, .. board.Shapes];
                         }
 
-                        Emit(vp, eye, overlay, [.. Bars(), .. hudShapes, .. DownCountHud.Shapes(game, vp, screen), .. wipe], withFace: true);
+                        if (Bare)
+                        {
+                            Emit(vp, eye, [], [], withFace: false); // 見る AI 向け: 字も帯も描かない（tools/vlm）
+                        }
+                        else
+                        {
+                            Emit(vp, eye, overlay, [.. Bars(), .. hudShapes, .. DownCountHud.Shapes(game, vp, screen), .. wipe], withFace: true);
+                        }
+
                         if (frame % (fps * 5) == 0)
                         {
                             log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {time:0}s / {seconds:0}s ({watch.Elapsed.TotalSeconds:0}s elapsed)"));
@@ -1289,7 +1303,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var mid = (min + max) * 0.5f;
         var spread = MathF.Max(focusRed ? 0f : axis.Length(), MathF.Max(max.X - min.X, max.Z - min.Z));
         var reach = MathF.Max(2.535f, (spread + 1.408f) / 1.4f) * cameraScale; // cameraScale < 1 で寄る（--camera-scale。既定 1）
-        var lying = SideView ? 0f : MathF.Max(TvDirector.Lying(game.Player), TvDirector.Lying(game.Cpu));
+        var lying = SideView || Bare ? 0f : MathF.Max(TvDirector.Lying(game.Player), TvDirector.Lying(game.Cpu));
         var sideYaw = MathF.Atan2(side.X, side.Z);
         var continuing = frame == _mainFrame + 1;
         _mainFrame = frame;
@@ -1318,7 +1332,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
         var smoothSide = new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw));
         // 離れている間は回り込みを小さくする（斜めから見ると手前の 1 人が画面の外へ出る）。
-        var angle = 0.6f * MathF.Sin(orbit) * (2.535f / _mainReach);
+        var angle = Bare ? 0f : 0.6f * MathF.Sin(orbit) * (2.535f / _mainReach);
         var direction = Vector3.Transform(smoothSide, Quaternion.CreateFromAxisAngle(Vector3.UnitY, angle));
         // 見下ろす高さ: 立ち合いは手前のロープ越し（1.070 / 2.535 ≈ 23°）、倒れた選手がいるほど高く俯瞰する（最大で約 48°）。横たわった体は低い角度では重なって見えない。
         var horizontal = _mainReach * (1f - (0.3f * _mainLying));
