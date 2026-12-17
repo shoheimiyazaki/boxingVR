@@ -57,6 +57,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     public bool Bare { get; init; }
 
+    /// <summary>見る AI 向けの絵の背景（部屋を描かない所の色。体の赤・青・傷の黄と離れた暗い灰）。</summary>
+    private const float BarePad = 0.75f; // 体の点（頭・胸・腰・手）の外に要る余り [m]: 足・剣の先
+
+    private static readonly Vector4 BareBackground = new(0.12f, 0.12f, 0.12f, 1f);
+
     /// <summary>
     /// 釣り合いの撮影の舞台（<c>--stage balance</c>）で撮るか。真なら試合の絵のカメラは <see cref="BalanceStageCamera"/>（被写体の全身を真横から水平に。
     /// 被写体は青、<c>--camera-focus red</c> なら赤）。場は <c>--ring</c> の代わりに <see cref="RingLayout.BalanceStage"/> を渡す（<see cref="BalanceStage.Layout"/>）。
@@ -184,6 +189,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var redRing = redCharacter?.HudName ?? BotNames.RingNameOf(red.Name);
         var blueRing = blueCharacter?.HudName ?? BotNames.RingNameOf(blue.Name);
         using var game = new BoxingGame(seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
+        game.FlatBodies = Bare; // 見る AI 向け: 単色の体・傷だけ黄・部屋なし（描くだけ）
         setup?.Invoke(game);
         // テストの動画の画面（中継・顔の窓でない動画。docs/plans/TEST_VIDEO_HUD_DESIGN.md）: 描くだけで試合には触れない。
         var testHud = Plain ? new TestVideoHud(width, height) : null;
@@ -330,8 +336,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         var face = withFace && (scene is null || ReferenceEquals(scene, stage)) ? faceOverride ?? _faceCam : null;
                         var facePaneRenderer = faceOverride is not null && ReferenceEquals(faceOverride, faceOffCam) ? faceOffRenderer : paneRenderer;
                         var renderStart = Stopwatch.GetTimestamp();
-                        var rgba = renderer!.RenderPrimitiveScene(ArenaLook.Background, viewProjection, instances, lines, text, particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
-                            shadow: g.BuildShadow(), cameraPosition: eye, shapes: face is null ? shapes : [.. shapes, .. face.Frames(g, screen)], postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
+                        var rgba = Bare
+                            ? renderer!.RenderPrimitiveScene(BareBackground, viewProjection, instances, [], text, particles: [], decals: [], lighting: g.BuildLighting() with { SpotLights = [], PointLights = [] },
+                                shadow: g.BuildShadow(), cameraPosition: eye, shapes: shapes, postProcess: null, voxels: g.BuildVoxelVolumes())
+                            : renderer!.RenderPrimitiveScene(ArenaLook.Background, viewProjection, instances, lines, text, particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
+                                shadow: g.BuildShadow(), cameraPosition: eye, shapes: face is null ? shapes : [.. shapes, .. face.Frames(g, screen)], postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
                         if (face is not null && facePaneRenderer is not null)
                         {
                             foreach (var facePane in face.Panes(g, screen))
@@ -1283,6 +1292,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     private (Matrix4x4 ViewProjection, Vector3 Eye) CameraAt(BoxingGame game, float orbit, int frame)
     {
+        if (Bare)
+        {
+            return BareCamera(game, frame);
+        }
+
         if (BalanceView)
         {
             // 釣り合いの舞台: 被写体の全身を真横から水平に（ロープの無い床）。コマが続いていなければその場へ置く。
@@ -1339,6 +1353,45 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var eye = TvDirector.InsideCage(game.Layout, _mainMid + (direction * horizontal) + new Vector3(0f, (1.070f / 2.535f + (0.7f * _mainLying)) * _mainReach, 0f)); // 檻なら金網の内側から（手前の金網で隠れない）
         var target = _mainMid - new Vector3(0f, 0.169f, 0f);
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f, TvDirector.CameraMargin); // 物理の空間で決めた目 → 表示の空間（部屋の内側へ寄せる）
+    }
+
+    /// <summary>
+    /// 見る AI 向けのカメラ: 真上から少し傾けた俯瞰（向きはリングに固定して回さない）で、両者の全身（頭・胸・腰・手・足と握った武器の先）が
+    /// ちょうど収まる距離に。寄り引きは急がないよう時定数で追う（コマが続かなければその場へ）。
+    /// </summary>
+    private (Matrix4x4 ViewProjection, Vector3 Eye) BareCamera(BoxingGame game, int frame)
+    {
+        var points = new List<Vector3>();
+        foreach (var f in new[] { game.Player, game.Cpu })
+        {
+            points.AddRange([f.HeadPosition, f.ChestPosition, f.PelvisPosition, f.GloveCenter(Hand.Left), f.GloveCenter(Hand.Right)]);
+        }
+
+        var min = points.Aggregate(Vector3.Min);
+        var max = points.Aggregate(Vector3.Max);
+        var mid = (min + max) * 0.5f;
+        mid.Y = game.Ring.SurfaceHeight + 0.5f;
+        // 要る広がり: 体の点の広がりの半分 + 手足・武器の余り。画面の縦（奥行き Z）は 45° の画角、横（X）は横の画角で収める。
+        var half = MathF.Tan(22.5f * MathF.PI / 180f);
+        var distance = MathF.Max(((max.Z - min.Z) * 0.5f) + BarePad, (((max.X - min.X) * 0.5f) + BarePad) / ((float)width / height)) / half;
+        var continuing = frame == _mainFrame + 1;
+        _mainFrame = frame;
+        if (!continuing)
+        {
+            _mainMid = mid;
+            _mainReach = distance;
+        }
+        else
+        {
+            var dt = 1f / fps;
+            _mainMid = CameraFollow.DampTarget(_mainMid, mid, MainFollow, dt);
+            _mainReach += (distance - _mainReach) * CameraFollow.Blend(distance > _mainReach ? MainPullOut : MainPushIn, dt);
+        }
+
+        // 真上から 25° 傾けた向き（リングの手前の辺の側から。真上だけでは立った体の高さが読めない）。
+        var tilt = 25f * MathF.PI / 180f;
+        var eye = _mainMid + new Vector3(0f, MathF.Cos(tilt), MathF.Sin(tilt)) * _mainReach;
+        return DisplaySpace.Standard.Camera(eye, _mainMid, -Vector3.UnitZ, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 60f); // 部屋が無いので内側へ寄せない
     }
 
     /// <summary>いつものカメラが横へ回る速さ [1/s]（時定数 2.5 秒。2 人が回り込んでも、ゆっくり付いていく。見て決めた値）。</summary>

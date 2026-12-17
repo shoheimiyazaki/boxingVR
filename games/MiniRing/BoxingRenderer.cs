@@ -57,7 +57,11 @@ public static class BoxingRenderer
         lines.Clear();
         instances.AddRange(game.Ring.Visuals);
         var roomStart = instances.Count;
-        instances.AddRange(Dressing(game.Layout, game.Mood.Window));
+        if (!game.FlatBodies)
+        {
+            instances.AddRange(Dressing(game.Layout, game.Mood.Window)); // 単色の見た目では部屋を描かない
+        }
+
         var roomEnd = instances.Count;
         FillArena(game, showTargetGhosts, instances, lines);
         var display = DisplaySpace.Standard;
@@ -228,7 +232,7 @@ public static class BoxingRenderer
                     continue; // 一人称: 自分の頭は目の描画に入れない（カメラが頭の中にある）
                 }
 
-                var draw = part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity); // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
+                var draw = Flatten(game, fighter, part, part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity)); // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
                 voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw); // 一人称: 自分の体は半透明
             }
 
@@ -236,7 +240,7 @@ public static class BoxingRenderer
             var fragmentsStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             foreach (var fragment in body.Fragments)
             {
-                voxels.Add(fragment.Draw());
+                voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()));
             }
 
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.RenderFragments, fragmentsStart);
@@ -250,7 +254,8 @@ public static class BoxingRenderer
                 if (fighter.JointIntact(parent, child) && body.JointHeld(parent, child)
                     && !(game.HidePlayerHead && ReferenceEquals(fighter, game.Player) && bridge.Child.Kind == BodyPartKind.Head))
                 {
-                    var draw = bridge.View().Draw();
+                    var view = bridge.View();
+                    var draw = Flatten(game, fighter, view, view.Draw());
                     voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw);
                 }
             }
@@ -269,6 +274,28 @@ public static class BoxingRenderer
         }
 
         DisplaySpace.Standard.Voxels(voxels); // 物理の空間 → 表示の空間
+    }
+
+    /// <summary>単色の見た目（<see cref="BoxingGame.FlatBodies"/>）の体の色: 赤の側・青の側（元の表面）と、傷で出た面（両者同じ）。見た目だけ。</summary>
+    public static readonly Vector4 FlatRed = new(0.85f, 0.18f, 0.16f, 1f);
+
+    /// <inheritdoc cref="FlatRed"/>
+    public static readonly Vector4 FlatBlue = new(0.16f, 0.32f, 0.88f, 1f);
+
+    /// <inheritdoc cref="FlatRed"/>
+    public static readonly Vector4 FlatWound = new(1f, 0.92f, 0.1f, 1f);
+
+    /// <summary>単色の見た目なら、部位の 3D テクスチャを「表面 = 選手の色・傷で出た面 = 黄」に塗り替えた描く指示（そうでなければそのまま）。</summary>
+    private static Aigis.Render.Voxels.VoxelVolumeDraw Flatten(BoxingGame game, Fighter fighter, Voxels.VoxelPart part, Aigis.Render.Voxels.VoxelVolumeDraw draw)
+    {
+        if (!game.FlatBodies)
+        {
+            return draw;
+        }
+
+        var red = game.InitialCorners.RedKit(game.AllFighters.ToList().IndexOf(fighter));
+        part.Volume.Paint(part.Body.Grid, red ? FlatRed : FlatBlue, FlatWound);
+        return draw;
     }
 
     /// <summary>
