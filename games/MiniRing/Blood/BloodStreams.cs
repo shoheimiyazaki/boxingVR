@@ -54,7 +54,7 @@ internal sealed class BloodStreams
     }
 
     /// <summary>傷口 <paramref name="key"/> から、この小さな歩（<paramref name="h"/>）に出る血を塊にして列へ足す。</summary>
-    public float Emit(object key, in BleedOutlet outlet, float phase, float h)
+    public float Emit(object key, in BleedOutlet outlet, float phase, float h, BloodLook look)
     {
         if (!_streams.TryGetValue(key, out var stream))
         {
@@ -69,9 +69,9 @@ internal sealed class BloodStreams
         if (outlet.Artery)
         {
             // 脈の深さ: 血圧が高いほど拍ごとの差が大きい（血を失って圧が下がれば、弱く細い脈になる）。
-            var depth = Math.Clamp(0.25f + (0.4f * pressure), 0.25f, 0.65f);
+            var depth = Math.Clamp(0.25f + (0.4f * pressure), 0.25f, 0.65f) * look.PulseDepthScale * look.PulseRetention(outlet.BeatsPerSecond);
             pulse = BloodFluid.Pulse(phase, depth);
-            speed = BloodFluid.JetVelocityCoefficient * MathF.Sqrt(2f * FighterTuning.Default.MeanArterialPressure * pressure * pulse / BloodFluid.Density);
+            speed = look.JetSpeedScale * MathF.Sqrt(2f * FighterTuning.Default.MeanArterialPressure * pressure * pulse / BloodFluid.Density);
         }
         else
         {
@@ -81,25 +81,23 @@ internal sealed class BloodStreams
 
         var flow = outlet.Rate * pulse; // 平均が Rate（脈は平均を保つ）
         speed = MathF.Max(0.05f, speed);
-        var radius = MathF.Sqrt(flow / (MathF.PI * speed)); // 筋の太さ = 流量 / 速さ
+        speed *= MathF.Sqrt(Math.Clamp(outlet.Openness, 0f, 1f)); // 出口が開いていないほど、傷の壁に当たって速さを失う
         stream.Owed += flow * h;
-        // 噴流か流れか: 出た血が傷の口の縁を越えて空中へ出られるか（飛び上がる高さ v² / 2g が傷の口の半径を超えるか）。
-        // 超えなければ表面に沿って流れる（体の面を濡らして下る）。血圧が下がると噴流が弱まって、傷から流れ出る血に変わる。
-        var jet = speed * speed / (2f * BloodFluid.Gravity) >= BloodFluid.WoundMouthRadius;
-        if (!jet)
+        // 空中へ出る分と、表面を伝う分に分ける（出血量・初速度・方向・粒の大きさは別々の値）:
+        // 出る速さのウェーバー数が境（JetWeber）を超えた分だけが噴流になり、超えない分は粘性・表面張力に負けて傷の周りの面を濡らす。
+        // 境から 1.6 倍の速さまでなめらかに移るので、拍動は噴射の ON/OFF でなく、流れの強弱になる。
+        // 噴くかどうかは、血圧（血の残り × 心臓）・傷の口の太さ・出口の開きで決まる（血を失って圧が下がる・傷が塞がって細くなる・口が埋まれば、噴流は流れと滴りに変わる）。
+        var onset = look.JetOnsetSpeed(outlet.MouthRadius > 0f ? outlet.MouthRadius : BloodFluid.WoundMouthRadius);
+        var share = Smooth((speed - onset) / (0.6f * onset));
+        var volume = stream.Owed * share;
+        var surface = stream.Owed - volume;
+        stream.Owed = 0f;
+        if (volume <= 0f || _count >= Capacity)
         {
-            // 勢いが無ければ飛ばずに、傷の周りの体の面を濡らして流れる（呼ぶ側が体の表面の血に足す）。
-            var surface = stream.Owed;
-            stream.Owed = 0f;
             return surface;
         }
 
-        var volume = stream.Owed;
-        stream.Owed = 0f;
-        if (_count >= Capacity)
-        {
-            return 0f;
-        }
+        var radius = MathF.Sqrt(flow * share / (MathF.PI * speed)); // 筋の太さ = 噴く流量 / 速さ
 
         stream.Wobble = Vector3.Lerp(stream.Wobble, _noise.Jitter(), 0.12f); // ゆっくり揺れる向き（毎歩ばらばらだと糸がちぎれて見える）
         var spread = outlet.Artery ? JetSpread : WellSpread;
@@ -110,7 +108,13 @@ internal sealed class BloodStreams
         var breakAge = BloodFluid.BreakupTime(radius) * (0.75f + (0.5f * _noise.Unit()));
         stream.Items.Add(new Parcel(outlet.Point, outlet.PartVelocity + (direction * speed), volume, 0f, breakAge, linked, BloodKind.Body));
         _count++;
-        return 0f;
+        return surface;
+    }
+
+    private static float Smooth(float x)
+    {
+        x = Math.Clamp(x, 0f, 1f);
+        return x * x * (3f - (2f * x));
     }
 
     /// <summary>

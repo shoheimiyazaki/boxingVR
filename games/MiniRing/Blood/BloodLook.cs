@@ -53,8 +53,50 @@ public sealed record BloodLook
     /// <summary>滴の伸びの上限（長さ / 幅）。</summary>
     public float MaxStretch { get; init; } = 3.2f;
 
-    /// <summary>描く血の初期値（指定の値）。</summary>
+    /// <summary>
+    /// 噴き出す勢い（動脈の血圧から出る速さ √(2P/ρ) に掛ける）。<b>描画の初速度</b>だけを決め、出血量・血の減る速さには効かない。
+    /// 傷の口で速さが失われる分（口の損失）と、見た目の控えめさをまとめた値。噴流になるかどうかは、この速さに、血圧（血の残りと心臓から）・
+    /// 傷の口の太さ・出口の開きが効いて決まる（<see cref="JetOnsetSpeed"/>）。
+    /// </summary>
+    public float JetSpeedScale { get; init; } = 0.3f;
+
+    /// <summary>
+    /// 噴流になる境のウェーバー数（ρ v² R / σ、R = 傷の口の半径）。出る血の速さがこれを超えた分だけが空中へ噴き出し、
+    /// 超えない分（粘性・表面張力に負ける）は傷の周りの面を濡らして伝い、滴る。境は 1.6 倍の速さまでなめらかに移る（断続的な ON/OFF にしない）。
+    /// 速さ（血圧 = 血の残り × 心臓、出口の開き）と口の太さが決めるので、傷ごと・時刻ごとに噴流になるかが変わる。
+    /// </summary>
+    public float JetWeber { get; init; } = 60f;
+
+    /// <summary>
+    /// 脈の波の深さに掛ける（0 = 脈なし、1 = 心臓の波形のまま）。拍動は噴射のオン・オフでなく、流れのゆるやかな強弱として出る
+    /// （心拍が速いほど動脈のしなやかさで波が均される: <see cref="PulseSmoothing"/>）。
+    /// </summary>
+    public float PulseDepthScale { get; init; } = 0.6f;
+
+    /// <summary>命中の瞬間の飛沫の量に掛ける（持続する出血とは独立）。</summary>
+    public float SplashScale { get; init; } = 0.8f;
+
+    /// <summary>命中の瞬間の飛沫の速さに掛ける（持続する出血とは独立）。</summary>
+    public float SplashSpeedScale { get; init; } = 0.8f;
+
+    /// <summary>描く血の初期値（控えめ: 噴流は収縮期のピークだけ。普段は傷の周りの溢れ・体表の流れ・滴り）。</summary>
     public static BloodLook Default { get; } = new();
+
+    /// <summary>派手な設定（動脈が常に強く噴き、脈も深い。見せ場の比較・デバッグ用）。</summary>
+    public static BloodLook Dramatic { get; } = new() { JetSpeedScale = 0.45f, JetWeber = 8f, PulseDepthScale = 1f, SplashScale = 1.3f, SplashSpeedScale = 1.2f };
+
+    /// <summary>動脈壁のしなやかさの時定数 [s]（脈の波が、心拍が速いほど均される: 振れ幅 × 1 / √(1 + (2π f τ)²)）。</summary>
+    public float PulseSmoothing { get; init; } = 0.15f;
+
+    /// <summary>口の半径 <paramref name="mouthRadius"/> [m] の傷が噴流になり始める速さ [m/s]（<see cref="JetWeber"/> から。太い口ほど低い速さで噴く）。</summary>
+    public float JetOnsetSpeed(float mouthRadius) => MathF.Sqrt(JetWeber * BloodFluid.SurfaceTension / (BloodFluid.Density * Math.Clamp(mouthRadius, 5e-4f, 6e-3f)));
+
+    /// <summary>心拍 <paramref name="beatsPerSecond"/> [Hz] での脈の波の残り（0..1）。</summary>
+    public float PulseRetention(float beatsPerSecond)
+    {
+        var x = MathF.Tau * beatsPerSecond * PulseSmoothing;
+        return 1f / MathF.Sqrt(1f + (x * x));
+    }
 
     /// <summary>厚さ <paramref name="film"/> [m] の濡れた血の色（薄い色 → 厚い色）。</summary>
     public Vector3 WetColor(float film) => Vector3.Lerp(ThinColor, ThickColor, Math.Clamp(film / ThickFilm, 0f, 1f));

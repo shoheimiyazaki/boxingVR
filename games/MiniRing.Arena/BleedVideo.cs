@@ -41,10 +41,16 @@ internal static class BleedVideo
             game.Step(default, 1f / 60f);
         }
 
-        if (o.Get("dry") is { } dry)
+        // 描画の設定（試合の計算には効かない。同じ出血で見え方だけを比べる）: style = restrained（既定）| dramatic、個別の上書きは jet / pulse / splash / dry
+        var look = o.Get("style") == "dramatic" ? BloodLook.Dramatic : BloodLook.Default;
+        look = look with
         {
-            game.Spill.Look = BloodLook.Default with { DryingSeconds = float.Parse(dry, CultureInfo.InvariantCulture) }; // 乾く時間（早回しの動画で乾く様子を見るため短くする）
-        }
+            JetSpeedScale = Num(o, "jet") ?? look.JetSpeedScale,
+            PulseDepthScale = Num(o, "pulse") ?? look.PulseDepthScale,
+            SplashScale = Num(o, "splash") ?? look.SplashScale,
+            DryingSeconds = Num(o, "dry") ?? look.DryingSeconds, // 乾く時間（早回しの動画で乾く様子を見るため短くする）
+        };
+        game.Spill.Look = look;
 
         var victim = game.Cpu;
         _eye = null;
@@ -87,7 +93,15 @@ internal static class BleedVideo
 
         ffmpeg.StandardInput.Close();
         ffmpeg.WaitForExit();
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, wet {game.Spill.WetCells}, pools {game.Spill.Pools}, stain {game.Spill.StainCoverage}"));
+        var outlets = new List<BleedOutlet>();
+        victim.WriteBleedOutlets(outlets);
+        foreach (var w in outlets)
+        {
+            var onset = game.Spill.Look.JetOnsetSpeed(w.MouthRadius);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  傷: 口の半径 {w.MouthRadius * 1000f:0.0} mm、出口の開き {w.Openness:0.00}、圧 {w.Pressure:0.00}、噴流になる速さ {onset:0.00} m/s、今の最大の速さ {game.Spill.Look.JetSpeedScale * MathF.Sqrt(2f * 12400f * w.Pressure / 1060f) * MathF.Sqrt(w.Openness):0.00} m/s"));
+        }
+
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, wet {game.Spill.WetCells}, pools {game.Spill.Pools}, stain {game.Spill.StainCoverage}, checksum {game.StateChecksum():x16}"));
         return 0;
     }
 
@@ -198,6 +212,8 @@ internal static class BleedVideo
     }
 
     /// <summary>臓器の場所から体の前（相手の側）へ、外へ開く道を掘る（臓器を失う前に。傷が外から見えるように）。臓器がいちばん多い部位に掘る。</summary>
+    private static float? Num(Options o, string name) => o.Get(name) is { } v ? float.Parse(v, CultureInfo.InvariantCulture) : null;
+
     private static void OpenOrganToFront(Fighter f, byte organ, Vector3 toward)
     {
         VoxelPart? best = null;

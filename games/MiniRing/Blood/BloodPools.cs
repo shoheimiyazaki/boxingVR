@@ -4,28 +4,27 @@ using Aigis.Render;
 namespace MiniRing;
 
 /// <summary>
-/// 床の血だまり（描画だけ。試合に効かない）: 落ちた血が溜まって広がり、近い血だまりと融合し、血が止まれば乾く。
+/// 床の血（描画だけ。試合に効かない）: 床に落ちた血はすべて 1 つのモデルを通る。小さな滴の着地の跡も、何滴も落ちて溜まった血だまりも、
+/// 刃から飛んだ筋の跡も、同じ「濡れた血の溜まり」で、光沢のある濡れた状態から連続に乾いて床の布に焼き付く（途中で消えたり、別の絵に切り替わったりしない）。
 /// <list type="bullet">
-/// <item>量 → 面積: 深さ <see cref="Depth"/> の膜として面積 = 量 / 深さ。量が増えれば（出血が続けば）広がる。</item>
-/// <item>広がり方: 粘い液体なので目標の広さへ指数的に近づく（<see cref="SpreadSeconds"/>）。落ちた瞬間に丸が出るのでなく、にじんで広がる。</item>
-/// <item>融合: 縁が触れた血だまりは 1 つになる（量を足し、中心は量の重み）。</item>
-/// <item>見た目: 濡れている間は光沢のある薄い円盤を重ねる（縁は明るい薄膜、内側は暗い赤、芯は黒に近い赤。縁は揺れた丸の和）。
-/// 乾く（<see cref="BloodLook.DryingSeconds"/> かけて、赤褐色・つや消しへ連続に変わる）と床の布へ焼き付けて円盤を消す。</item>
+/// <item>量 → 面積: 面積 = 量 / 深さ。量が少ないほど膜は薄い（深さ ∝ √量、<see cref="Depth"/> が上限）ので、1 滴は数 mm の薄い跡、溜まれば深い血だまり。</item>
+/// <item>形: 床に寝て当たった滴は進む向きに細長い（<see cref="Pool.Stretch"/>）。面積は量で決まり、広がっても形は変わらない。融合すれば丸へ近づく。</item>
+/// <item>広がり方: 粘い液体なので目標の広さへ指数的に近づく（<see cref="SpreadSeconds"/>）。</item>
+/// <item>融合: 縁が触れた溜まりは 1 つになる（量を足し、中心は量の重み）。</item>
+/// <item>見た目: 濡れている間は光沢のある薄い円盤（縁は明るい薄膜、内側は暗い赤、芯は黒に近い赤。縁は揺れた丸の和）。
+/// 乾く（<see cref="BloodLook.DryingSeconds"/> かけて赤褐色・つや消しへ連続に変わる）と、<b>同じ形・同じ色</b>で床の布へ焼き付けて円盤を消す。</item>
 /// </list>
 /// </summary>
 internal sealed class BloodPools
 {
-    /// <summary>血だまりの膜の深さ [m]（溜まった血。布に染みた薄い膜より厚い）。</summary>
+    /// <summary>血だまりの膜の深さの上限 [m]（溜まった血。布に染みた薄い膜より厚い）。</summary>
     public const float Depth = 1.5e-3f;
 
-    /// <summary>血だまりとして描き始める量 [m³]（6 mL）。これより少なく散った滴は床に残さない。</summary>
-    public const float MinVolume = 6e-6f;
+    /// <summary>この量 [m³]（6 mL）より少ない溜まりは、膜が薄い（深さ = <see cref="Depth"/> × √(量 / これ)）。</summary>
+    public const float ThickFrom = 6e-6f;
 
-    /// <summary>血だまりとして描き始める滴の数（同じ所へ何滴も落ちて溜まった所だけが血だまり）。</summary>
-    public const int MinDrops = 20;
-
-    /// <summary>落ちた滴をその血だまりに集める距離 [m]（血だまりの縁からの余り。床の血は流れて寄り合う）。</summary>
-    public const float Gather = 0.5f;
+    /// <summary>落ちた滴をその溜まりに集める距離 [m]（溜まりの縁からの余り。ほぼ接したものだけ）。</summary>
+    public const float Gather = 0.03f;
 
     /// <summary>目標の広さへ近づく時間の目安 [s]（粘性: 血の粘度は水の約 4 倍。広がるのに数秒かかる）。</summary>
     public const float SpreadSeconds = 1.6f;
@@ -33,28 +32,38 @@ internal sealed class BloodPools
     /// <summary>血が止まってから乾き始めるまでの時間 [s]。</summary>
     public const float DryDelay = 8f;
 
-    /// <summary>量が <see cref="MinVolume"/> に届かないまま放っておかれた血だまりを捨てる時間 [s]（数えるだけの血だまりが増え続けないように）。</summary>
-    public const float StrayLifetime = 20f;
+    /// <summary>同時に濡れて描く溜まりの上限（超えたら古いものから、今の色のまま焼き付ける）。</summary>
+    public const int MaxWet = 220;
 
-    /// <summary>同時に濡れて描く血だまりの上限（超えたら古いものから乾いたことにして焼き付ける）。</summary>
-    public const int MaxWet = 20;
+    /// <summary>この半径 [m] より小さい溜まりは、縁・内側・芯の層に分けず、1 枚の円盤で描く（描く数を抑える）。</summary>
+    public const float SimpleBelow = 0.012f;
+
+    /// <summary>床に寝て当たる向きの伸び（横の速さ / 落ちる速さ）の上限。</summary>
+    public const float MaxStretch = 6f;
 
     /// <summary>円盤を床の布から浮かせる高さ [m]（物理の空間。布は 0.03 浮いている）と、層ごとの重ね高さ。</summary>
     private const float Lift = 0.0315f;
     private const float Layer = 0.0012f;
+    private const int Lobes = 7;
 
     private readonly List<Pool> _pools = [];
+    private readonly List<Footprint> _scratch = [];
     private int _nextSeed = 1;
 
-    /// <summary>描いている（<see cref="MinVolume"/> を超えた）血だまりの数。</summary>
-    public int Drawn => _pools.Count(p => p.Radius > 0f);
+    /// <summary>描いている溜まりの数。</summary>
+    public int Drawn => _pools.Count;
 
-    /// <summary>血だまりに焼き付ける指示（床の布の上の丸）。</summary>
-    public readonly record struct Stamp(Vector2 Center, float Radius, Vector3 Color, bool Dry);
+    /// <summary>床の布に焼き付ける丸（<paramref name="From"/> から <paramref name="To"/> までの太さ <paramref name="Radius"/> の線。同じ点なら丸）。</summary>
+    public readonly record struct Stamp(Vector2 From, Vector2 To, float Radius, Vector3 Color, bool Dry);
 
-    /// <summary>落ちた滴（体積 <paramref name="volume"/>）を近くの血だまりに足す（無ければ作る）。</summary>
-    public void Add(Vector2 at, float volume, float now)
+    /// <summary>
+    /// 落ちた滴（体積 <paramref name="volume"/>）を近くの溜まりに足す（無ければ作る）。<paramref name="slide"/> は床に着いたときの横の速さ、
+    /// <paramref name="fall"/> は落ちる速さで、横の速さが勝つほど進む向きに細長い跡になる。
+    /// </summary>
+    public void Add(Vector2 at, float volume, float now, Vector2 slide, float fall)
     {
+        var stretch = slide.LengthSquared() < 1e-6f ? 1f : Math.Clamp(slide.Length() / MathF.Max(0.5f, fall), 1f, MaxStretch);
+        var dir = stretch > 1f ? Vector2.Normalize(slide) : Vector2.UnitX;
         var index = -1;
         var best = float.MaxValue;
         for (var i = 0; i < _pools.Count; i++)
@@ -68,69 +77,62 @@ internal sealed class BloodPools
 
         if (index < 0)
         {
-            _pools.Add(new Pool(at, volume, 0f, 0f, 1, now, _nextSeed++));
+            _pools.Add(new Pool(at, volume, 0f, now, _nextSeed++, dir, stretch));
             index = _pools.Count - 1;
         }
         else
         {
             var p = _pools[index];
-            _pools[index] = p with { Volume = p.Volume + volume, Drops = p.Drops + 1, Fed = now };
+            var total = p.Volume + volume;
+            var blended = 1f + ((((p.Stretch - 1f) * p.Volume) + ((stretch - 1f) * volume)) / total); // 混ざれば丸へ近づく
+            _pools[index] = p with { Volume = total, Fed = now, Stretch = blended, Dir = volume > p.Volume ? dir : p.Dir };
         }
 
         MergeInto(index);
     }
 
-    /// <summary>血だまりを時間で進める: 広がる・乾く。床の布に焼き付ける丸を <paramref name="stamps"/> に入れる。</summary>
+    /// <summary>溜まりを時間で進める: 広がる・乾く。床の布に焼き付ける丸を <paramref name="stamps"/> に入れる。</summary>
     public void Step(float now, float dt, BloodLook look, List<Stamp> stamps)
     {
         var spread = 1f - MathF.Exp(-dt / SpreadSeconds);
         for (var i = _pools.Count - 1; i >= 0; i--)
         {
             var p = _pools[i];
-            var drawable = p.Volume >= MinVolume && p.Drops >= MinDrops;
-            if (!drawable)
-            {
-                if (now - p.Fed > StrayLifetime)
-                {
-                    _pools.RemoveAt(i);
-                }
-
-                continue;
-            }
-
             var target = RadiusOf(p.Volume);
             var radius = p.Radius <= 0f ? target * 0.3f : p.Radius + ((target - p.Radius) * spread); // 初めは小さく、にじんで広がる
-            var dry = DryOf(p, now, look);
-            if (dry >= 1f)
+            p = p with { Radius = radius };
+            if (DryOf(p, now, look) >= 1f)
             {
-                stamps.Add(new Stamp(p.Center, radius, look.DryColor, Dry: true));
+                Bake(p, look, 1f, stamps);
                 _pools.RemoveAt(i);
                 continue;
             }
 
-            if (radius > p.Stamped * 1.04f)
-            {
-                stamps.Add(new Stamp(p.Center, radius, look.WetColor(Depth), Dry: false));
-                p = p with { Stamped = radius };
-            }
-
-            _pools[i] = p with { Radius = radius };
+            _pools[i] = p;
         }
 
-        while (_pools.Count(p => p.Radius > 0f) > MaxWet)
+        while (_pools.Count > MaxWet)
         {
-            var oldest = _pools.Select((p, i) => (p, i)).Where(x => x.p.Radius > 0f).MinBy(x => x.p.Fed);
-            stamps.Add(new Stamp(oldest.p.Center, oldest.p.Radius, look.DryColor, Dry: true));
-            _pools.RemoveAt(oldest.i);
+            var oldest = 0;
+            for (var i = 1; i < _pools.Count; i++)
+            {
+                if (_pools[i].Fed < _pools[oldest].Fed)
+                {
+                    oldest = i;
+                }
+            }
+
+            Bake(_pools[oldest], look, DryOf(_pools[oldest], now, look), stamps);
+            _pools.RemoveAt(oldest);
         }
     }
 
-    /// <summary>濡れている血だまりを、光沢のある薄い円盤の重ね（物理の空間）で描く。</summary>
+    /// <summary>濡れている溜まりを、光沢のある薄い円盤の重ね（物理の空間）で描く。</summary>
     public void WriteInstances(ICollection<PrimitiveInstance> into, BloodLook look, float floor, float now)
     {
         foreach (var p in _pools)
         {
-            if (p.Radius <= 0.01f)
+            if (p.Radius <= 0.0005f)
             {
                 continue;
             }
@@ -138,42 +140,96 @@ internal sealed class BloodPools
             var dry = DryOf(p, now, look);
             var finish = new SurfaceFinish(look.Roughness(dry), look.Metallic);
             var baseY = floor + Lift;
-            var rng = new Seeded((uint)p.Seed);
-            // 縁の揺れた丸: 中心の円盤に、ずらした丸を重ねる（形は血だまりごとに決まり、広がっても変わらない）
-            const int lobes = 7;
+            if (p.Radius < SimpleBelow)
+            {
+                var color = new Vector4(look.Aged(LayerColor(look, 1), dry), 1f);
+                AddFootprints(into, p, 1f, false, baseY, color, finish);
+                continue;
+            }
+
             for (var layer = 0; layer < 3; layer++)
             {
-                // 縁は細い薄膜（明るめ）、内側は厚い膜（暗い赤）、芯は黒に近い赤。内側の層ほど小さく、縁から内へ色が深くなる。
-                var scale = layer switch { 0 => 1f, 1 => 0.88f, _ => 0.5f };
-                var wet = layer switch { 0 => Vector3.Lerp(look.ThinColor, look.ThickColor, 0.55f), 1 => look.ThickColor, _ => Vector3.Lerp(look.ThickColor, look.CoreColor, 0.7f) };
-                var color = new Vector4(look.Aged(wet, dry), 1f);
-                var y = baseY + (layer * Layer);
-                AddDisc(into, p.Center, y, p.Radius * scale * 0.7f, color, finish);
-                for (var k = 0; k < lobes; k++)
-                {
-                    // 同じ種で全部の層が同じ形になる（層ごとに縮めた相似形）。縁は丸の和なので真円にならない。
-                    rng = new Seeded((uint)(p.Seed * 31) + (uint)k);
-                    var angle = rng.Next() * MathF.Tau;
-                    var reach = p.Radius * scale * (0.28f + (0.14f * rng.Next()));
-                    var size = p.Radius * scale * (0.5f + (0.16f * rng.Next()));
-                    AddDisc(into, p.Center + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * reach), y, size, color, finish);
-                }
+                // 縁は細い薄膜（明るめ）、内側は厚い膜（暗い赤）、芯は黒に近い赤。内側の層ほど小さい相似形（縁から内へ色が深くなる）。
+                var color = new Vector4(look.Aged(LayerColor(look, layer), dry), 1f);
+                AddFootprints(into, p, LayerScale(layer), true, baseY + (layer * Layer), color, finish);
             }
         }
     }
 
-    private static void AddDisc(ICollection<PrimitiveInstance> into, Vector2 center, float y, float radius, Vector4 color, SurfaceFinish finish)
+    private static float LayerScale(int layer) => layer switch { 0 => 1f, 1 => 0.88f, _ => 0.5f };
+
+    private static Vector3 LayerColor(BloodLook look, int layer) => layer switch
     {
-        var model = Matrix4x4.CreateScale(radius * 2f, Layer, radius * 2f) * Matrix4x4.CreateTranslation(center.X, y + (Layer * 0.5f), center.Y);
-        into.Add(new PrimitiveInstance(PrimitiveKind.Cylinder, model, Vector3.Zero, color, Finish: finish));
+        0 => Vector3.Lerp(look.ThinColor, look.ThickColor, 0.55f),
+        1 => look.ThickColor,
+        _ => Vector3.Lerp(look.ThickColor, look.CoreColor, 0.7f),
+    };
+
+    /// <summary>濡れた溜まりの最外層と同じ形を、床の布へ焼き付ける（色は乾き具合 <paramref name="dry"/> での最外層の色。乾ききれば乾いた血の色）。</summary>
+    private void Bake(Pool p, BloodLook look, float dry, List<Stamp> stamps)
+    {
+        var color = look.Aged(LayerColor(look, 0), dry);
+        _scratch.Clear();
+        Footprints(p, 1f, p.Radius >= SimpleBelow, _scratch);
+        foreach (var f in _scratch)
+        {
+            var half = MathF.Max(0f, f.Along - f.Across);
+            var axis = f.Direction * half;
+            stamps.Add(new Stamp(f.Center - axis, f.Center + axis, f.Across, color, Dry: dry >= 1f));
+        }
+    }
+
+    private void AddFootprints(ICollection<PrimitiveInstance> into, Pool p, float scale, bool lobes, float y, Vector4 color, SurfaceFinish finish)
+    {
+        _scratch.Clear();
+        Footprints(p, scale, lobes, _scratch);
+        foreach (var f in _scratch)
+        {
+            var angle = MathF.Atan2(-f.Direction.Y, f.Direction.X);
+            var model = Matrix4x4.CreateScale(f.Along * 2f, Layer, f.Across * 2f) * Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateTranslation(f.Center.X, y + (Layer * 0.5f), f.Center.Y);
+            into.Add(new PrimitiveInstance(PrimitiveKind.Cylinder, model, Vector3.Zero, color, Finish: finish));
+        }
+    }
+
+    /// <summary>
+    /// 溜まりの形 = 中心の楕円に、ずらした楕円を重ねたもの（縁が真円にならない）。面積は量で決まり、細長さは <see cref="Pool.Stretch"/>
+    /// （長い半径 = r√s、短い半径 = r/√s）。同じ種で全部の層が同じ形になる（層ごとに縮めた相似形）ので、焼き付けても形が変わらない。
+    /// </summary>
+    private static void Footprints(Pool p, float scale, bool lobes, List<Footprint> into)
+    {
+        var root = MathF.Sqrt(p.Stretch);
+        var along = p.Radius * scale * root;
+        var across = p.Radius * scale / root;
+        var dir = p.Dir;
+        var side = new Vector2(-dir.Y, dir.X);
+        into.Add(new Footprint(p.Center, along * 0.7f, across * 0.7f, dir));
+        if (!lobes)
+        {
+            return;
+        }
+
+        for (var k = 0; k < Lobes; k++)
+        {
+            var rng = new Seeded((uint)(p.Seed * 31) + (uint)k);
+            var angle = rng.Next() * MathF.Tau;
+            var reach = 0.28f + (0.14f * rng.Next());
+            var size = 0.5f + (0.16f * rng.Next());
+            var offset = (dir * (MathF.Cos(angle) * reach * along)) + (side * (MathF.Sin(angle) * reach * across));
+            into.Add(new Footprint(p.Center + offset, along * size, across * size, dir));
+        }
     }
 
     /// <summary>乾き具合（0 = 濡れ、1 = 乾いた）: 血が止まってから <see cref="DryDelay"/> 経って、<see cref="BloodLook.DryingSeconds"/> かけて 1 へ。</summary>
     private static float DryOf(Pool p, float now, BloodLook look) => Math.Clamp((now - p.Fed - DryDelay) / MathF.Max(1f, look.DryingSeconds), 0f, 1f);
 
-    private static float RadiusOf(float volume) => MathF.Sqrt(volume / (MathF.PI * Depth));
+    /// <summary>量から出る、同じ面積の円の半径。少量は膜が薄い（深さ ∝ √量）ので、1 滴でも数 mm の跡になる。</summary>
+    private static float RadiusOf(float volume)
+    {
+        var depth = Depth * MathF.Min(1f, MathF.Sqrt(volume / ThickFrom));
+        return MathF.Sqrt(volume / (MathF.PI * MathF.Max(depth, 1e-6f)));
+    }
 
-    /// <summary>広がって重なった血だまりを 1 つにする（量を足し、中心は量の重み）。</summary>
+    /// <summary>広がって重なった溜まりを 1 つにする（量を足し、中心は量の重み、形は丸へ近づく）。</summary>
     private void MergeInto(int index)
     {
         for (var i = _pools.Count - 1; i >= 0; i--)
@@ -188,7 +244,9 @@ internal sealed class BloodPools
             if (Vector2.Distance(a.Center, b.Center) < RadiusOf(a.Volume) + RadiusOf(b.Volume))
             {
                 var volume = a.Volume + b.Volume;
-                _pools[index] = new Pool(((a.Center * a.Volume) + (b.Center * b.Volume)) / volume, volume, MathF.Max(a.Radius, b.Radius), MathF.Max(a.Stamped, b.Stamped), a.Drops + b.Drops, MathF.Max(a.Fed, b.Fed), a.Seed);
+                var stretch = 1f + ((((a.Stretch - 1f) * a.Volume) + ((b.Stretch - 1f) * b.Volume)) / volume);
+                var big = a.Volume >= b.Volume ? a : b;
+                _pools[index] = new Pool(((a.Center * a.Volume) + (b.Center * b.Volume)) / volume, volume, MathF.Max(a.Radius, b.Radius), MathF.Max(a.Fed, b.Fed), a.Seed, big.Dir, stretch);
                 _pools.RemoveAt(i);
                 if (i < index)
                 {
@@ -198,7 +256,9 @@ internal sealed class BloodPools
         }
     }
 
-    private readonly record struct Pool(Vector2 Center, float Volume, float Radius, float Stamped, int Drops, float Fed, int Seed);
+    private readonly record struct Pool(Vector2 Center, float Volume, float Radius, float Fed, int Seed, Vector2 Dir, float Stretch);
+
+    private readonly record struct Footprint(Vector2 Center, float Along, float Across, Vector2 Direction);
 
     private struct Seeded(uint state)
     {

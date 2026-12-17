@@ -32,12 +32,6 @@ internal static class BloodFluid
     /// <summary>落ちて跳ねるか（飛沫になるか）のウェーバー数（ρ v² d / σ）の境。これ以上の速さで床・体に当たった滴は、小さな滴に砕けて跳ねる。</summary>
     public const float SplashWeber = 80f;
 
-    /// <summary>
-    /// 噴流の速度係数（実際の速さ / ベルヌーイの √(2P/ρ)）。血管・傷の口の中の損失で、実物の動脈の噴出はベルヌーイの 4〜5 m/s でなく 1〜2 m/s ほど
-    /// （大腿動脈の噴出が届く高さ 0.5〜1 m）。流量は体のモデルの値のままで、速さだけが遅くなるので、筋は太くなる（太さ = 流量 / 速さ）。
-    /// </summary>
-    public const float JetVelocityCoefficient = 0.45f;
-
     /// <summary>傷の口の半径 [m]（滴が 1 つずつ離れる大きさ: タテの法則 V = 2π r σ / (ρ g) の r。傷から出る血が筋になるか、ぽたぽた落ちるかの分かれ目）。</summary>
     public const float WoundMouthRadius = 3e-3f;
 

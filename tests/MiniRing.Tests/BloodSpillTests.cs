@@ -86,7 +86,7 @@ public sealed class BloodSpillTests
             spill.Step([], [], Step);
         }
 
-        Assert.IsTrue(spill.StainCoverage > 0L, "飛んだ血は床に跡を残す");
+        Assert.IsTrue(spill.Pools > 0 || spill.StainCoverage > 0L, "飛んだ血は床に跡（濡れた溜まり、乾けば染み）を残す");
         Assert.AreEqual(0, spill.Count, "1.5 秒で全部落ちた");
     }
 

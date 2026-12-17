@@ -13,16 +13,10 @@ namespace MiniRing;
 /// 動脈から出る滴は √(2P/ρ) の速さ（今の圧で）を心拍で脈打たせて噴き出し、臓器からの血は傷からにじみ出る。
 /// </para>
 /// <para>
-/// 床の跡は 3 種類（2026-12-17、ユーザーの指定。細かい点のまだらをやめてメリハリを付ける）:
-/// <list type="number">
-/// <item>体から滴った血（<see cref="BloodKind.Body"/>）: 近くに落ちた滴は 1 つの血だまりに集め、集まった量が <see cref="BloodPools.MinVolume"/> を超え、
-/// <see cref="BloodPools.MinDrops"/> 滴以上が溜まったら、
-/// 量の膜（<see cref="BloodPools.Depth"/>）の広さの縁の揺れた丸として描く。それより少ない散った滴は描かない（細かい点を残さない）。</item>
-/// <item>武器から飛んだ血（<see cref="BloodKind.CastOff"/>）: 刃が肉を断った瞬間（<see cref="WeaponHitEvent"/>）、当たった点の武器の速度で、振りの向きへ血を飛ばす。
-/// 量は壊したセルの数、速さは振りの速さから。床に寝て当たるほど細長い筋（頭の丸 + 進む向きへ伸びる尾 + 先の小さな飛沫）になり、
-/// 筋の向き = 振った向き、長さ = 振りの速さ、本数と太さ = ダメージの量が床から読める。</item>
-/// <item>破片の血（<see cref="BloodKind.Tissue"/>）: 切り落とされた破片が床に落ちた所に、血と、破片の断面の組織（肉・脂・骨）の色を混ぜたまだらの跡を焼き付ける。</item>
-/// </list>
+/// 床の血は 1 つのモデル（<see cref="BloodPools"/>）を通る（2026-12-18）: 体から滴った血（<see cref="BloodKind.Body"/>）も、
+/// 武器から飛んだ血（<see cref="BloodKind.CastOff"/>: 断った瞬間に刃の速度で振りの向きへ飛ぶ。量は壊したセルの数）も、床に着けば濡れた光る溜まりになる。
+/// 1 滴の跡も溜まりも同じで、床に寝て当たるほど進む向きに細長く、乾けば同じ形・同じ色で布に焼き付く（途中で消えない）。
+/// 破片の血（<see cref="BloodKind.Tissue"/>）だけは、切り落とされた破片の断面の組織（肉・脂・骨）の色を混ぜたまだらの跡を布に直接焼き付ける。
 /// </para>
 /// </summary>
 public sealed class BloodSpill
@@ -32,9 +26,6 @@ public sealed class BloodSpill
 
     /// <summary>床に広がった血の膜の厚さ [m]（キャンバスの布に染みた薄い膜）。染みの丸の大きさ = 体積 / 厚さ。</summary>
     public const float FilmThickness = 6e-4f;
-
-    /// <summary>刃から飛んで床に寝て当たった血の膜の厚さ [m]（勢いで薄く伸びる）。</summary>
-    public const float CastFilm = 2e-4f;
 
     /// <summary>刃から飛ぶ血の量 [m³/セル]（断った 1 セルあたり 0.5 mL）。</summary>
     public const float CastOffPerCell = 5e-7f;
@@ -65,7 +56,6 @@ public sealed class BloodSpill
 
     private static readonly Vector3 StainColor = new(0.33f, 0.01f, 0.015f);
     private static readonly Vector3 PoolColor = new(0.24f, 0.005f, 0.01f); // 溜まって暗い
-    private static readonly Vector3 CastColor = new(0.45f, 0.02f, 0.025f); // 薄く伸びて明るい
 
     /// <summary>血を出して飛ばす歩の大きさ [s]（240 Hz。糸の間隔が 1 つの歩で進む長さになる）。</summary>
     public const float SubStep = 1f / 240f;
@@ -174,7 +164,7 @@ public sealed class BloodSpill
                 // 小さな歩ごとに「出す → 進める」を交互に行う（まとめて出すと塊が同じ場所に重なって数珠になる）。
                 // 傷の場所は歩の終わりの値なので、部位の速さで小さな歩の分だけ戻す。心拍の位相も小さな歩ごとに進める。
                 var here = outlet with { Point = outlet.Point - (outlet.PartVelocity * ((sub - k) * h)) };
-                var surface = _streams.Emit(key, here, outlet.HeartPhase + (k * h * outlet.BeatsPerSecond), h);
+                var surface = _streams.Emit(key, here, outlet.HeartPhase + (k * h * outlet.BeatsPerSecond), h, Look);
                 if (surface > 0f)
                 {
                     _body.DepositAtWound(outlet.Part, outlet.LocalWound, surface);
@@ -217,7 +207,7 @@ public sealed class BloodSpill
             volume *= 1f - share;
         }
 
-        Stain(parcel.Position, parcel.Velocity, volume, parcel.Kind);
+        Stain(parcel.Position, parcel.Velocity, volume);
     }
 
     /// <summary>
@@ -232,8 +222,8 @@ public sealed class BloodSpill
         foreach (var share in shares)
         {
             var scatter = _rng.Jitter() * (0.35f * velocity.Length());
-            var speed = 0.6f + (0.8f * _rng.Unit()); // 速さのばらつき（細かい滴ほど空気抵抗で遅れる）
-            _streams.AddLoose(position, (velocity * speed) + scatter, volume * share, BloodKind.Body);
+            var speed = (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale; // 速さのばらつき（細かい滴ほど空気抵抗で遅れる）
+            _streams.AddLoose(position, (velocity * speed) + scatter, volume * share * Look.SplashScale, BloodKind.Body);
         }
     }
 
@@ -369,53 +359,19 @@ public sealed class BloodSpill
         return true;
     }
 
-    private void Stain(Vector3 at, Vector3 velocity, float volume, BloodKind kind)
-    {
-        if (!ToPixels(at, out var center))
-        {
-            return;
-        }
-
-        if (kind == BloodKind.CastOff)
-        {
-            CastMark(center, velocity, volume);
-            return;
-        }
-
-        Pour(at, volume);
-    }
-
     /// <summary>
-    /// 刃から飛んだ滴の跡: 床に寝て当たるほど（横の速さ / 落ちる速さ）細長い。頭の丸（当たった所）から、進む向きへ細る尾を伸ばし、
-    /// 尾の先に小さな飛沫を落とす（飛んだ血の跡の尾は進む向きを指す）。面積は滴の体積の膜の広さに保つ。
+    /// 床に着いた血: 滴でも刃から飛んだ筋でも、同じ溜まりのモデル（<see cref="BloodPools"/>）に入る。床に寝て当たるほど（横の速さ / 落ちる速さ）
+    /// 進む向きに細長い跡になる。濡れて光る間も、乾いて布に焼き付いた後も、同じ形・同じ色でつながる。
     /// </summary>
-    private void CastMark(Vector2 center, Vector3 velocity, float volume)
+    private void Stain(Vector3 at, Vector3 velocity, float volume)
     {
-        var radius = MathF.Sqrt(volume / (MathF.PI * CastFilm));
-        var pixels = MathF.Max(1.5f, radius / _sheetSize * SheetPixels);
-        var slide = new Vector2(velocity.X, velocity.Z);
-        var fall = MathF.Max(0.5f, -velocity.Y);
-        var stretch = MathF.Min(9f, slide.Length() / fall);
-        if (stretch < 0.4f || slide.LengthSquared() < 1e-6f)
+        if (!ToPixels(at, out _))
         {
-            _sheet!.StampOver(center, pixels, CastColor, 0.9f);
             return;
         }
 
-        var dir = slide / slide.Length();
-        var head = pixels / MathF.Sqrt(1f + (0.5f * stretch));
-        var tail = center + (dir * pixels * stretch * 1.6f);
-        _sheet!.StampOver(center, head, CastColor, 0.9f);
-        _sheet.StampStrokeMax(center, center + (dir * pixels * stretch * 0.8f), head * 0.6f, CastColor, 0.85f);
-        _sheet.StampStrokeMax(center + (dir * pixels * stretch * 0.8f), tail, head * 0.3f, CastColor, 0.75f);
-        if (stretch > 2f)
-        {
-            _sheet.StampOver(tail + (dir * head * 2.5f), head * 0.45f, CastColor, 0.8f); // 先へ跳ねた小さな飛沫
-        }
+        _pools.Add(new Vector2(at.X, at.Z), volume, _time, new Vector2(velocity.X, velocity.Z), -velocity.Y);
     }
-
-    /// <summary>体から落ちた滴を血だまりに足す（広がり・融合・乾きは <see cref="BloodPools"/>）。</summary>
-    private void Pour(Vector3 at, float volume) => _pools.Add(new Vector2(at.X, at.Z), volume, _time);
 
     /// <summary>血だまりを進め、乾いた・広がった分を床の布に焼き付ける（濡れている間は光沢のある円盤が上に重なる）。</summary>
     private void StepPools(float dt)
@@ -424,19 +380,19 @@ public sealed class BloodSpill
         _pools.Step(_time, dt, Look, _stamps);
         foreach (var stamp in _stamps)
         {
-            if (!ToPixels(new Vector3(stamp.Center.X, _floor, stamp.Center.Y), out var c))
+            if (!ToPixels(new Vector3((stamp.From.X + stamp.To.X) * 0.5f, _floor, (stamp.From.Y + stamp.To.Y) * 0.5f), out var c))
             {
                 continue;
             }
 
-            var px = stamp.Radius / _sheetSize * SheetPixels;
-            var color = stamp.Dry ? stamp.Color : Vector3.Lerp(stamp.Color, PoolColor, 0.5f);
-            _sheet!.StampOver(c, px, color, 0.95f);
-            for (var i = 0; i < 4; i++)
+            var px = MathF.Max(1f, stamp.Radius / _sheetSize * SheetPixels);
+            if (stamp.From == stamp.To)
             {
-                // 縁の揺れ: 少しずらした丸を重ねて、真円でない血だまりに
-                var angle = Unit() * MathF.Tau;
-                _sheet.StampOver(c + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * px * 0.35f), px * (0.55f + (0.25f * Unit())), color, 0.95f);
+                _sheet!.StampOver(c, px, stamp.Color, 0.95f);
+            }
+            else if (ToPixels(new Vector3(stamp.To.X, _floor, stamp.To.Y), out var d) && ToPixels(new Vector3(stamp.From.X, _floor, stamp.From.Y), out var f))
+            {
+                _sheet!.StampStrokeMax(f, d, px, stamp.Color, 0.95f);
             }
         }
     }
