@@ -54,6 +54,34 @@ public sealed class BloodSpillTests
         Assert.AreEqual(plain.StateChecksum(), wiped.StateChecksum(), "血の見た目は試合の計算に戻らない");
     }
 
+    [TestMethod]
+    public void ABladeThatCutsFlesh_CastsBloodThatLandsOnTheFloor()
+    {
+        var spill = new BloodSpill();
+        spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
+        var cut = new WeaponHitEvent(null!, null!, BodyPartKind.Chest, default, new System.Numerics.Vector3(0f, 1.2f, 0f), 20, 8f, 5f, 0f, 15f, Swing: new System.Numerics.Vector3(8f, 0f, 0f));
+        spill.Step([], [cut], Step);
+        Assert.AreEqual(1, spill.CastOffs, "肉を断った当たりは刃から血を飛ばす");
+        for (var t = 0f; t < 1.5f; t += Step)
+        {
+            spill.Step([], [], Step);
+        }
+
+        Assert.IsTrue(spill.StainCoverage > 0L, "飛んだ血は床に跡を残す");
+        Assert.AreEqual(0, spill.Count, "1.5 秒で全部落ちた");
+    }
+
+    [TestMethod]
+    public void ABlowThatCutsNothing_CastsNoBlood()
+    {
+        var spill = new BloodSpill();
+        spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
+        var block = new WeaponHitEvent(null!, null!, BodyPartKind.Forearm, default, new System.Numerics.Vector3(0f, 1.2f, 0f), 0, 8f, 5f, 0f, 3f, Swing: new System.Numerics.Vector3(8f, 0f, 0f));
+        spill.Step([], [block], Step);
+        Assert.AreEqual(0, spill.CastOffs, "肉を断っていない当たり（受け）は血を飛ばさない");
+        Assert.AreEqual(0, spill.Count);
+    }
+
     private static void Run(BoxingGame game, float seconds)
     {
         for (var t = 0f; t < seconds; t += Step)

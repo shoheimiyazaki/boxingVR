@@ -426,7 +426,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _impacts.Step(dt);
         var woundsStart = StepProfile.Begin();
         _wounds.Step(dt);
-        _blood.Step(_fighters, dt);
+        _blood.Step(_fighters, WeaponHits, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
         _lookTime += dt;
         var swingsStart = StepProfile.Begin();
