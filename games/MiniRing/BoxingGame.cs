@@ -913,7 +913,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         foreach (var hand in Hands)
         {
-            if (!self.ArmSevered(hand) && !self.Wields(hand) && !self.WearsGlove(hand) && !HandTissueOnItem(self, hand))
+            // 生きた手は、持っていた武器の格子の箱から離れてからはめる（master と同じ。2026-12-18 の統合: 枝 claude/severed-fist-b8b3f9 の「放した歩にはめる」は、
+            // VR で片手持ちに替えた左手が刀の箱の中にある間に拳ができ、刀が狙いの後に 38° 振れた（VrWeaponHandlingTests。拳と刀の接触を外しても同じで、
+            // 原因は未解明）。力の抜けた手（切れた腕の先）は上で、離れるのを待たずにはめる。
+            if (!self.ArmSevered(hand) && !self.Wields(hand) && !self.WearsGlove(hand) && !HandTissueOnItem(self, hand) && ClearOfDroppedWeapon(self, hand))
             {
                 KeepApartUntilClear(self, WearOn(self, MiniRing.Weapons.WeaponKind.Fist, hand));
             }
@@ -981,6 +984,39 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 手 <paramref name="hand"/> が、放した武器から離れたか: 素手の拳（それを囲む球）が、武器の格子の箱（向きの付いた箱）から 1 cm 以上離れている
+    /// （握る拳の格子は手の物なので見ない）。
+    /// </summary>
+    private bool ClearOfDroppedWeapon(Fighter self, Hand hand)
+    {
+        if (WeaponOf(self) is not { } weapon)
+        {
+            return true;
+        }
+
+        var s = _world.GetState(weapon.Body.BodyId);
+        var glove = self.GloveCenter(hand);
+        var inverse = Quaternion.Conjugate(s.Orientation);
+        for (var i = 0; i < weapon.Grids.Count; i++)
+        {
+            if (weapon.IsHandGrid(i))
+            {
+                continue;
+            }
+
+            var grid = weapon.Grids[i];
+            var local = Vector3.Transform(glove - s.Position, inverse) - grid.GridCenterLocal;
+            var outside = Vector3.Max(Vector3.Abs(local) - grid.Grid.HalfExtents, Vector3.Zero);
+            if (outside.Length() <= BareFistRadius.Value + 0.01f)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
