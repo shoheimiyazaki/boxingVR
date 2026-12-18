@@ -204,6 +204,7 @@ try
         if (studio.Dialog is null)
         {
             if (input.WasKeyPressed(Key.Space)) { studio.TogglePause(); }
+            if (input.WasKeyPressed(Key.Z) && (input.IsKeyDown(Key.ControlLeft) || input.IsKeyDown(Key.ControlRight))) { studio.UndoMove(); }
             if (input.WasKeyPressed(Key.Period)) { studio.StepFrames(1); }
             if (input.WasKeyPressed(Key.Comma)) { studio.StepFrames(8); }
             if (input.WasKeyPressed(Key.Down)) { studio.ChangeSpeed(false); }

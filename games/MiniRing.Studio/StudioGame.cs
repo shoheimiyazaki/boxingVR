@@ -429,6 +429,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             list.Add(new ScreenTextDraw($"{_moveName}  右ドラッグ: ハンドル  L {punch.Preview.Punch!.Lateral:0.00}  Low {punch.Preview.Punch.Low:0.00}  奥 {punch.Preview.Punch.Overshoot:0.00}", new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
             list.Add(new ScreenTextDraw($"時間 {punch.Preview.Punch.Duration:0.00} 秒", new Vector2(235, screenSizePixels.Y - 72), 16, new Vector4(1, .8f, .3f, 1)));
+            if (_moveMeasure.Length > 0) { list.Add(new ScreenTextDraw(_moveMeasure, new Vector2(20, screenSizePixels.Y - 52), 16, new Vector4(.6f, 1, .6f, 1))); }
             if (punch.Clamped) { list.Add(new ScreenTextDraw("範囲の端に収めています", new Vector2(400, screenSizePixels.Y - 72), 16, new Vector4(1, .5f, .3f, 1))); }
         }
         if (Paused || Speed < 1f)
@@ -484,11 +485,52 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
+    private string _moveMeasure = "";
+    private int _measureGeneration;
+
+    /// <summary>直近の保存の前後の袋の測定を裏で出す（play と同じ BagSession、種 1・8 秒）。結果は HUD の 1 行。</summary>
+    private void MeasureMove(string id, string name, MoveFile? before)
+    {
+        if (!StudioMoveEditor.CanMeasure(name)) { return; }
+        var generation = Interlocked.Increment(ref _measureGeneration);
+        _moveMeasure = "J を測定中…";
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var after = StudioMoveEditor.MeanImpulse(_root, id, name);
+                var text = after is not { } v ? "" : double.IsNaN(_moveBaseline) ? $"J {v:0.0}" : $"J {_moveBaseline:0.0} → {v:0.0} ({v - _moveBaseline:+0.0;-0.0;0.0})";
+                if (generation == Volatile.Read(ref _measureGeneration)) { _moveMeasure = text; }
+                if (after is { } kept) { _moveBaseline = kept; }
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                if (generation == Volatile.Read(ref _measureGeneration)) { _moveMeasure = ""; }
+            }
+        });
+    }
+
+    private double _moveBaseline = double.NaN;
+
+    /// <summary>Ctrl+Z: 直前の経路の保存を取り消す（履歴は MCP と共有）。ファイルの見張りが体を読み直す。</summary>
+    public void UndoMove()
+    {
+        if (Scene != "move" || Current is not { } current) { return; }
+        try
+        {
+            if (!StudioMoveEditor.Undo(_root, current.Fighter.Id, _moveName)) { _log.Add("元に戻す履歴がありません", _clock.Elapsed.TotalSeconds); return; }
+            _log.Add($"{_moveName} の経路を元に戻しました", _clock.Elapsed.TotalSeconds);
+            Request(null);
+            MeasureMove(current.Fighter.Id, _moveName, null);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { ReportError("元に戻せません: " + e.Message); }
+    }
+
     private void SaveMove(Loaded current, StudioPunchScene punch)
     {
         if (punch.End() is { } edited)
         {
-            try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited, MoveSaved)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); }
+            try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited, MoveSaved)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); MeasureMove(current.Fighter.Id, _moveName, null); }
             catch { punch.MarkSaved(punch.Saved); throw; }
         }
     }
