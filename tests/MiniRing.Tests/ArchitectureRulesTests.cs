@@ -229,7 +229,8 @@ public sealed class ArchitectureRulesTests
         ["OpponentVelocity"] = "SeenDelayed", ["OpponentBody"] = "SeenDelayed", ["OpponentBlade"] = "SeenDelayed",
         ["OpponentAlive"] = "Seen", ["OpponentTargets"] = "Seen", ["OpponentVision"] = "Seen", ["OpponentArmReach"] = "Seen", ["OpponentDowned"] = "Seen",
         ["OpponentBuild"] = "Seen", ["OpponentInjury"] = "Seen", ["OpponentWinded"] = "Seen",
-        ["Ring"] = "Match", ["MayStrikeDowned"] = "Match", ["Match"] = "Match",
+        ["Ring"] = "Match", ["Terrain"] = "Match", // 会場の足の下の面（静的な形と材質。段 S1）
+        ["MayStrikeDowned"] = "Match", ["Match"] = "Match",
         ["Bag"] = "Seen", // 練習の場面のサンドバッグ（真の値。試合では null）
     };
 

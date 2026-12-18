@@ -43,3 +43,13 @@
 - 技の踏み込み（`GroundDrive`・肘・掴み）は足運びの後に足されるので、読みは指令ができた最後の 1 か所で掛ける。
 - 会場のファイルは // の注釈つき（Python の json では読めない）。会場の Id は小文字の英数字とハイフンだけ。
 - 背景で回したプロセスが Release の dll を掴むと build が落ちる: 動画は `-o <scratch>/nbin` の別の出力で作った。
+
+## 再開の記録（2026-12-18）
+
+- master 3b2f9cec を取り込んだ（マージのコミット 3fec1c2c）。版は master の次へ: 体 129 → **144**・判断 91 → **123**・記録の形式 18 → **19**（master の 18 = 構えの足。会場の欄はその次）。⚠ 枝 `claude/stage-g-grab-ecc446` も同じ番号を使いうる: 統合で決め直す。
+  - 衝突の解き方: `BoxingGame` の引数は master の `Mind`・台本の後ろに `Venue`。破片の床は地形の面のまま、master の `_blood.ClearDrops()` を足した。部屋の飾りは `HasRing && !FlatBodies`。動画は master の見る AI 向けの `--look bare`（`BareCamera`）と横から映す `SideStageCamera` を両方残し、背景は bare でなければ `ArenaLook.BackgroundOf(g)`。
+  - 血の染み（master の `BloodSpill`、描画だけ）はリングの面の高さの 1 枚の床にだけ落ちる: 足場の会場で下の階・地上へ落ちた体の血は宙に残る（見た目だけ。足場の段の残り）。
+- venuebout（最終の読み・足場、docs/arena/venuebout.md）: 読むと 自分から 0・流れて 1・倒れて転げ落ちた 3・押し出されて 0・落ちて死んだ 1。読まないと 23・0・29・40・13。**体が流れて落ちる不具合は master でも残っている**（1 回）。
+- 全テスト（tower32、3fec1c2c）: 2305 件のうち 2303 通過、落ちた 2 件はどちらも master で増えた規則の検査に S1 の分が無かった所（`ArenaUsageTests`: Usage.txt に `falllab`・`venuebout` を足した／`ArchitectureRulesTests.EverySenseField_IsClassified`: `FighterSense.Terrain` を Match（会場の静的な形）に分類した）。直した後、その 2 クラスの 19 件が通った。
+- 動画 `media_tmp/stage/building_60s.mp4`（種 1・60 s、体 144・判断 123、空と縁に沿った足場）を撮り直して見た: 2 人とも床の上で 60 秒、ジャブ・ストレート・フック・回避が出て、赤の判定勝ち（49.6 s に赤の上腕の骨折）。ユーザーへ送った。
+- 次の一歩（S1 の外）は上の「次の一歩」のまま: 体が流れて落ちる不具合（master でも残る）、武器の型のボットの地形の読み、落ちた体を追う撮り方、下の階に落ちる血の染み。
