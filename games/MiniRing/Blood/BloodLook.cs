@@ -119,6 +119,12 @@ public sealed record BloodLook
     /// <summary>切れた筋の塊が両端の速さをそろえる時間 [s]（粘性で塊の中の速さの差がならされる）。</summary>
     public float SlugSettleSeconds { get; init; } = 0.06f;
 
+    /// <summary>切り離された破片が抱えている、にじみ出る血の割合（破片の肉の体積に対して）。実物では灌流した肉の血は体積の数 %。</summary>
+    public float FragmentBloodFraction { get; init; } = 0.03f;
+
+    /// <summary>破片の血が断面からにじみ出て尽きるまでの時定数 [s]（指数で減る）。</summary>
+    public float FragmentDrainSeconds { get; init; } = 8f;
+
     /// <summary>命中の瞬間の飛沫の量に掛ける（持続する出血とは独立）。</summary>
     public float SplashScale { get; init; } = 0.8f;
 

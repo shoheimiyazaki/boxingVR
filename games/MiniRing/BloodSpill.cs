@@ -176,6 +176,7 @@ public sealed class BloodSpill
                 }
 
                 TrackFragments(_falling, dt);
+                _body.TrackDetached(_falling, Look);
             }
         }
 

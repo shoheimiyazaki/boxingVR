@@ -22,6 +22,9 @@ internal sealed class BodyBlood
     /// <summary>セルの表面に残る血の膜の厚さ [m]（濡れた面が保つ厚さ。これを超えた分だけ流れる）。</summary>
     public const float Retain = 1.5e-4f;
 
+    /// <summary>1 つの破片の断面で、血がにじみ出るセルの上限（多ければ間引く）。</summary>
+    public const int MaxSeepCells = 120;
+
     /// <summary>描く濡れたセルの上限（超えたら古いものから捨てる）。</summary>
     public const int Capacity = 1800;
 
@@ -45,6 +48,7 @@ internal sealed class BodyBlood
     private readonly Dictionary<VoxelPart, Dictionary<int, WetCell>> _wet = [];
     private readonly Dictionary<(VoxelPart, int), (int Version, int Cell)> _woundCells = [];
     private readonly List<Bound> _bounds = [];
+    private readonly Dictionary<VoxelPart, Reservoir> _reservoirs = [];
     private readonly List<Move> _moves = [];
     private readonly List<int> _gone = [];
     private float _flowClock;
@@ -76,6 +80,104 @@ internal sealed class BodyBlood
                 _bounds.Add(new Bound(part, Vector3.Transform(Vector3.Zero, toWorld), grid.HalfExtents.Length() + (grid.CellSize.X * 0.5f), inverse));
             }
         }
+    }
+
+    /// <summary>
+    /// 切り離された物（つながりで分かれた破片・関節から外れた部位）に、本体と同じ膜を持たせる: 初めて見たとき、破片が抱えている血
+    /// （肉の体積 × <see cref="BloodLook.FragmentBloodFraction"/> × 見た目の倍率）を溜めておき、断面（元の表面でない露出したセル）から
+    /// 時定数 <see cref="BloodLook.FragmentDrainSeconds"/> で膜へにじみ出させる。そこから先は体と同じ流れ・滴り・不透明度・光沢。
+    /// 飛んできた血の塊も当たる（<see cref="Catch"/>）。
+    /// </summary>
+    public void TrackDetached(IEnumerable<VoxelPart> detached, BloodLook look)
+    {
+        foreach (var part in detached)
+        {
+            var grid = part.Body.Grid;
+            var toWorld = part.Body.GridToWorld();
+            if (!Matrix4x4.Invert(toWorld, out var inverse))
+            {
+                continue;
+            }
+
+            if (!_reservoirs.ContainsKey(part))
+            {
+                var (w, h, d) = grid.Dimensions;
+                var occupied = 0;
+                for (var i = 0; i < w * h * d; i++)
+                {
+                    occupied += grid.AtIndex(i) != 0 ? 1 : 0;
+                }
+
+                var cell = grid.CellSize;
+                _reservoirs[part] = new Reservoir(occupied * cell.X * cell.Y * cell.Z * look.FragmentBloodFraction * VolumeScale, -1, []);
+            }
+
+            if (!_bounds.Exists(b => b.Part == part))
+            {
+                _bounds.Add(new Bound(part, Vector3.Transform(Vector3.Zero, toWorld), grid.HalfExtents.Length() + (grid.CellSize.X * 0.5f), inverse));
+            }
+        }
+    }
+
+    /// <summary>破片の血を断面のセルへにじませる（流れの計算の前、<see cref="FlowStep"/> ごと）。</summary>
+    private void Seep(float dt, BloodLook look)
+    {
+        foreach (var (part, reservoir) in _reservoirs)
+        {
+            if (reservoir.Volume <= 1e-12f)
+            {
+                continue;
+            }
+
+            var grid = part.Body.Grid;
+            var cutCells = reservoir.CutCells;
+            if (reservoir.Version != grid.Version)
+            {
+                cutCells = CutCells(grid);
+            }
+
+            if (cutCells.Length == 0)
+            {
+                _reservoirs[part] = reservoir with { Version = grid.Version, CutCells = cutCells };
+                continue;
+            }
+
+            var released = reservoir.Volume * (1f - MathF.Exp(-dt / MathF.Max(0.1f, look.FragmentDrainSeconds)));
+            foreach (var cell in cutCells)
+            {
+                Deposit(part, cell, released / cutCells.Length);
+            }
+
+            _reservoirs[part] = new Reservoir(reservoir.Volume - released, grid.Version, cutCells);
+        }
+    }
+
+    /// <summary>断面のセル（元の表面でなく、露出しているセル）。多すぎれば等間隔に間引く（<see cref="MaxSeepCells"/>）。</summary>
+    private static int[] CutCells(VoxelGrid grid)
+    {
+        var (w, h, d) = grid.Dimensions;
+        var all = new List<int>();
+        for (var z = 0; z < d; z++)
+        {
+            for (var y = 0; y < h; y++)
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    if (grid.At(x, y, z) != 0 && !grid.IsOriginalSurface(x, y, z) && Exposed(grid, x, y, z))
+                    {
+                        all.Add(grid.Index(x, y, z));
+                    }
+                }
+            }
+        }
+
+        if (all.Count <= MaxSeepCells)
+        {
+            return [.. all];
+        }
+
+        var stride = (float)all.Count / MaxSeepCells;
+        return [.. Enumerable.Range(0, MaxSeepCells).Select(i => all[(int)(i * stride)])];
     }
 
     /// <summary>
@@ -168,6 +270,7 @@ internal sealed class BodyBlood
 
         var step = _flowClock;
         _flowClock = 0f;
+        Seep(step, look);
         foreach (var (part, cells) in _wet)
         {
             if (cells.Count == 0)
@@ -315,6 +418,7 @@ internal sealed class BodyBlood
     {
         _wet.Clear();
         _woundCells.Clear();
+        _reservoirs.Clear();
         _total = 0;
     }
 
@@ -394,6 +498,8 @@ internal sealed class BodyBlood
 
         return [.. list];
     }
+
+    private readonly record struct Reservoir(float Volume, int Version, int[] CutCells);
 
     private readonly record struct WetCell(float Volume, float Fed);
 
