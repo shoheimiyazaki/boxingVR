@@ -74,3 +74,9 @@ git worktree prune
 git branch -d <枝>                       # -d は master に入っていない枝を拒む（安全弁）。-D は使わない
 ```
 `hipbase` は先に `git branch shelf/hipbase-1204 1a3ea509` で枝にしてから。
+
+## 5. 実行の記録（ユーザーの確認後、同じ日）
+
+- 消した worktree: detached 14 本・`codex/studio-s0`・`guard-miss`・`stage-s1-building-21058f`・`weapon-lunge`・`video-hud`・`severed-fist-diag`・`studio-s3`・prunable の 1 本。`hipbase` は先に枝 `shelf/hipbase-1204`（`1a3ea509`）にした。
+- 消した枝: §1 の「参考」の 17 本・`studio-*` 6 本・`guard-miss`・`stage-s1-building`・`weapon-lunge`・`studio-s3`。master の祖先でない 4 本（`severed-fist-diag` `f5a91e4b`・`parry-solver-456e76` `308ae31a`・`wip/severed-fist-merge-142` `f5a91e4b`・`wip/studio-s7-merge-on-severed` `51d096b2`）は、内容が master にあると確かめたうえで `-D` で消した（戻すときはこの SHA から `git branch <名> <sha>`）。
+- **消さなかった**: `stages-plan`（セッションが使用中）、未コミットの変更がある `elastic-engelbart-2c11c1`（未追跡のカード）・`wfb-a`（`Fighter.JointDrive.cs` の変更）・`tv-newphysics-6e9eb2`（未追跡の文書）。持ち主が見てから。
