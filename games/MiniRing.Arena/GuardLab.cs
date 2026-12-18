@@ -148,6 +148,30 @@ internal static class GuardLab
     }
 
     /// <summary>
+    /// 6 周目（予備動作を読む。<c>--compare cycle6</c>、2026-12-18）。土台は刀の教科書の守り（届く時だけ受け・足と頭・構え）。
+    /// 体から離れていく武器（振りかぶり・引き）を、止まって返ってくる打ちとして読む（<see cref="SwingForecast"/>）。打ちの速さの読み（StrikeSpeed）と読む時間の掃引。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle6 { get; } = BuildCycle6();
+
+    private static Variant[] BuildCycle6()
+    {
+        var textbook = WeaponCatalog.Textbook(WeaponKind.Katana);
+        var basis = textbook.Defense;
+        var stance = textbook.Stance;
+        Variant V(string name, SwordDefense d) => new(name, d, CounterAttack: true, Stance: stance);
+        return
+        [
+            V("教科書", basis),
+            V("予備動作 V6", basis with { Forecast = true, StrikeSpeed = 6f }),
+            V("予備動作 V10", basis with { Forecast = true, StrikeSpeed = 10f }),
+            V("予備動作 V15", basis with { Forecast = true, StrikeSpeed = 15f }),
+            V("予備動作 V10 読み 0.6 s", basis with { Forecast = true, StrikeSpeed = 10f, Horizon = 0.6f }),
+            V("足と頭だけ", basis with { Mode = DefenseMode.Step }),
+            V("足と頭だけ 予備動作 V10", basis with { Mode = DefenseMode.Step, Forecast = true, StrikeSpeed = 10f }),
+        ];
+    }
+
+    /// <summary>
     /// 4 周目（間合いを切る退き。<c>--compare cycle4margin</c>）。土台は ThreatSpeed 1.5（3 周目で採った教科書の値）。0 土台、Margin（外れ方の余裕）と Follow（相手の体の動きに肩がついてくる）の掃引。
     /// </summary>
     public static IReadOnlyList<Variant> Cycle4Margin { get; } =

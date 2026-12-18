@@ -46,13 +46,17 @@ namespace MiniRing.Bots;
 /// <param name="Cover">空いた手（左手）の物（盾・グローブ）を、来る線が体へ届く所へ差し入れて覆うか（<see cref="WeaponDefense.Cover"/>）。覆える広さは、その物の見える大きさ（<see cref="SwordsmanBot.OffhandRadius"/>）から。</param>
 /// <param name="BlockWhenExposed">受け（ParryAndStep）は、足と頭で外したあとも来る線が着く時に体が武器の届く範囲に残るとき（<see cref="WeaponDefense.Exposure"/> &gt; 0）だけ刃を差し入れる。
 /// 届く範囲の外へ出られるなら刃を出さず足と頭だけ（刃と腕を来る線へ出すと、外せた打ちを自分から迎えて間合いが詰まる）。false なら、間に合う受けがあれば常に受ける。</param>
+/// <param name="Forecast">予備動作を読むか（<see cref="SwingForecast"/>）: 体から離れていく武器（振りかぶり・引き）を、止まって肩を中心に回りながら体へ返ってくる打ちとして読み、
+/// その軌道で受けの置き所・足と頭の外し方を決める。false なら、体へ向かって動き出した線だけを読む（旧）。</param>
+/// <param name="StrikeSpeed">予備動作の読みで、頂きから一様に加速して着く時の先の速さの読み [腕の長さ/s]（相手の打ちの速さの見積もり。速いほど早く来ると読む）。</param>
 /// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
     float Lead = 0.1f, float StepDelay = 0.08392f, float HeadTime = 0.2518f, float Clearance = 0.6f, float Drive = 0f, float Bind = 1f, bool Flat = false, bool Cover = false,
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
-    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false)
+    bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
+    bool Forecast = false, float StrikeSpeed = 12f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -95,6 +99,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Economy, 0f, 5f, "Defense.Economy");
         WeaponStyle.InRange(CounterOverlap, 0f, 1f, "Defense.CounterOverlap");
         WeaponStyle.InRange(CounterSpring, 0f, 1f, "Defense.CounterSpring");
+        WeaponStyle.InRange(StrikeSpeed, 0.5f, 60f, "Defense.StrikeSpeed");
         Shape?.Validate();
         return this;
     }

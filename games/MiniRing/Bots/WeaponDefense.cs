@@ -103,7 +103,150 @@ public readonly record struct WeaponLine(Vector3 Hilt, Vector3 Tip, Vector3 Hilt
 /// <param name="Along">武器の線のどこか（0 = 握り、1 = 先）。</param>
 /// <param name="Line">その武器の線。</param>
 /// <param name="Arc">肩まわりの弧で読んだ脅威か（<see cref="WeaponLine.Predict"/>）。迎える所の見積もりも同じ読み方にそろえる。</param>
-public readonly record struct WeaponThreat(Vector3 Point, Vector3 Velocity, float Time, Vector3 BodyPoint, float Along, WeaponLine Line, bool Arc = false);
+/// <param name="Swing">予備動作から読んだ打ち（<see cref="SwingForecast"/>）。あれば、迎える所・来る線の見積もりはこの軌道で読む。</param>
+public readonly record struct WeaponThreat(Vector3 Point, Vector3 Velocity, float Time, Vector3 BodyPoint, float Along, WeaponLine Line, bool Arc = false, SwingForecast? Swing = null)
+{
+    /// <summary>来る線の上の点（<paramref name="s"/>: 0 = 握り、1 = 先）の <paramref name="tau"/> 秒後の位置。読んだのと同じ読み方（予備動作の軌道・弧・直線）で。</summary>
+    public Vector3 PointAt(float s, float tau) => Swing is { } swing ? swing.At(s, tau) : Line.Predict(s, tau, Arc);
+}
+
+/// <summary>
+/// 予備動作（振りかぶり・引き）から読む打ちの軌道。重い・慣性の大きい物は向きをすぐには変えられないので、体から離れていく武器は
+/// (1) 今の動きのまま一様に減速して止まり（振りかぶりの頂き）、(2) そこから相手（自分）の体へ、肩を中心に回りながら腕を伸ばして一様に加速して来る、と読む。
+/// 振りの面は、頂きの先の向きと狙われる所（自分の体の線のうち、頂きからの回りが小さく、今の回りの面に近い所）が張る面（肩を通る）。
+/// 頂きの向きと狙われる所が肩から見て同じ向きなら、回らずに腕を伸ばすだけの突き。武器の種類・技の名前は見ない（線と速さと体の位置だけ）。
+/// 打ちの速さ <see cref="SwordDefense.StrikeSpeed"/> は「止まった頂きから一様に加速して着く時の先の速さ」の読み（教育の値）。
+/// </summary>
+/// <param name="Pivot">回る中心（相手の肩、今の位置）。</param>
+/// <param name="Hilt">今の握り。</param>
+/// <param name="Tip">今の先。</param>
+/// <param name="HiltTop">頂きの握り。</param>
+/// <param name="TipTop">頂きの先。</param>
+/// <param name="Axis">振りの面の法線（回る向き、単位）。突きなら 0。</param>
+/// <param name="Turn">頂きから狙われる所まで回る角 [rad]。</param>
+/// <param name="Extend">腕を伸ばして握りが肩から遠ざかる割合（頂きの握りの肩からの距離に対する増し分）。</param>
+/// <param name="TopTime">頂きまでの時間 [s]。</param>
+/// <param name="StrikeTime">頂きから狙われる所までの時間 [s]。</param>
+/// <param name="BodyVelocity">相手の胴の速度（肩ごと運ぶ）。</param>
+public readonly record struct SwingForecast(Vector3 Pivot, Vector3 Hilt, Vector3 Tip, Vector3 HiltTop, Vector3 TipTop, Vector3 Axis, float Turn, float Extend, float TopTime, float StrikeTime,
+    Vector3 BodyVelocity)
+{
+    /// <summary>振り抜く回りの上限 [rad]（狙われる所を過ぎても肩の可動域の内で回り続ける。<see cref="WeaponLine.MaxArcAngle"/> と同じ考え）。</summary>
+    private const float FollowThrough = 0.6f;
+
+    /// <summary>着くまでの時間 [s]。</summary>
+    public float Arrival => TopTime + StrikeTime;
+
+    /// <summary>線の上の点（0 = 握り、1 = 先）の <paramref name="tau"/> 秒後の位置。</summary>
+    public Vector3 At(float s, float tau)
+    {
+        var drift = BodyVelocity * tau;
+        if (tau < TopTime)
+        {
+            // 一様な減速: 進む割合は 1 − (1 − t/T)²。
+            var f = 1f - ((1f - (tau / TopTime)) * (1f - (tau / TopTime)));
+            return Vector3.Lerp(Vector3.Lerp(Hilt, Tip, s), Vector3.Lerp(HiltTop, TipTop, s), f) + drift;
+        }
+
+        var t = (tau - TopTime) / MathF.Max(1e-4f, StrikeTime);
+        // 一様な加速で着き（割合 t²）、その先は着いた時の速さのまま振り抜く（割合 1 + 2(t − 1)）。
+        var u = t < 1f ? t * t : 1f + (2f * (t - 1f));
+        var hilt = (HiltTop - Pivot) * (1f + (Extend * MathF.Min(1f, u)));
+        var point = hilt + ((TipTop - HiltTop) * s);
+        if (Turn > 1e-4f)
+        {
+            point = Rotate(point, Axis, MathF.Min(u * Turn, Turn + FollowThrough));
+        }
+
+        return Pivot + drift + point;
+    }
+
+    /// <summary>線の上の点の <paramref name="tau"/> 秒後の速度（位置の差から）。</summary>
+    public Vector3 VelocityAt(float s, float tau)
+    {
+        const float h = 1f / 240f;
+        return (At(s, tau + h) - At(s, MathF.Max(0f, tau - h))) / (tau + h - MathF.Max(0f, tau - h));
+    }
+
+    private static Vector3 Rotate(Vector3 r, Vector3 axis, float theta) =>
+        (r * MathF.Cos(theta)) + (Vector3.Cross(axis, r) * MathF.Sin(theta)) + (axis * Vector3.Dot(axis, r) * (1f - MathF.Cos(theta)));
+
+    /// <summary>体の線の上で狙われる所を探す刻みの数。</summary>
+    private const int TargetSamples = 9;
+
+    /// <summary>
+    /// 体から離れていく線（予備動作）の打ちを読む。<paramref name="strikeSpeed"/> は着く時の先の速さ [m/s]。止まれない（速さが 0）・
+    /// 打ちの速さが無いなら null。頂きまでの減速と、頂きからの加速は同じ大きさ（同じ腕が引いて、同じ腕が振る）: a = V² / (2L)、L は頂きから着くまでの先の道のり。
+    /// 頂きは a に、a は頂きからの道のりに依るので、3 回つり合わせる。
+    /// </summary>
+    public static SwingForecast? Read(in WeaponLine line, Vector3 top, Vector3 bottom, float strikeSpeed)
+    {
+        var tipVelocity = line.TipVelocity - line.BodyVelocity;
+        var speed = MathF.Max(tipVelocity.Length(), (line.HiltVelocity - line.BodyVelocity).Length());
+        if (strikeSpeed <= 0f)
+        {
+            return null;
+        }
+
+        var pivot = line.Shoulder;
+        var hiltNow = line.Hilt - pivot;
+        var spin = hiltNow.LengthSquared() > 1e-8f ? Vector3.Cross(hiltNow, line.HiltVelocity - line.BodyVelocity) : default;
+        var tipNow = line.Tip - pivot;
+        var tipSpin = tipNow.LengthSquared() > 1e-8f ? Vector3.Cross(tipNow, tipVelocity) : default;
+        // 今の回りの面の法線（先の回りが見えればそれ、拳のように長さが無ければ握りの回り）。
+        var windupAxis = tipSpin.LengthSquared() > spin.LengthSquared() ? tipSpin : spin;
+        windupAxis = windupAxis.LengthSquared() > 1e-10f ? Vector3.Normalize(windupAxis) : default;
+        var path = MathF.Max(0.05f, Vector3.Distance(line.Tip, WeaponDefense.ClosestOnSegment(line.Tip, top, bottom)));
+        SwingForecast? result = null;
+        for (var iteration = 0; iteration < 3; iteration++)
+        {
+            var accel = strikeSpeed * strikeSpeed / (2f * path);
+            var topTime = speed / accel;
+            var hiltTop = line.Predict(0f, topTime / 2f, arc: true) - (line.BodyVelocity * (topTime / 2f));
+            var tipTop = line.Predict(1f, topTime / 2f, arc: true) - (line.BodyVelocity * (topTime / 2f));
+            var reachTip = tipTop - pivot;
+            if (reachTip.LengthSquared() < 1e-8f)
+            {
+                return null;
+            }
+
+            var reachDir = Vector3.Normalize(reachTip);
+            var bestScore = float.MaxValue;
+            var target = Vector3.Zero;
+            for (var i = 0; i < TargetSamples; i++)
+            {
+                var x = Vector3.Lerp(top, bottom, i / (float)(TargetSamples - 1)) - pivot;
+                if (x.LengthSquared() < 1e-8f)
+                {
+                    continue;
+                }
+
+                var dir = Vector3.Normalize(x);
+                var turn = MathF.Acos(Math.Clamp(Vector3.Dot(reachDir, dir), -1f, 1f));
+                var outOfPlane = windupAxis == default ? 0f : MathF.Asin(Math.Clamp(MathF.Abs(Vector3.Dot(windupAxis, dir)), 0f, 1f));
+                var score = turn + outOfPlane;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    target = x;
+                }
+            }
+
+            var targetDir = Vector3.Normalize(target);
+            var normal = Vector3.Cross(reachDir, targetDir);
+            var sin = normal.Length();
+            var angle = MathF.Atan2(sin, Vector3.Dot(reachDir, targetDir));
+            var axis = sin > 1e-4f ? normal / sin : default;
+            angle = sin > 1e-4f ? angle : 0f;
+            var hiltRadius = (hiltTop - pivot).Length();
+            var extend = hiltRadius > 1e-4f ? MathF.Max(0f, (line.ArmLimit / hiltRadius) - 1f) : 0f;
+            path = MathF.Max(0.05f, MathF.Sqrt((angle * reachTip.Length() * angle * reachTip.Length()) + (extend * hiltRadius * extend * hiltRadius)));
+            result = new SwingForecast(pivot, line.Hilt, line.Tip, hiltTop, tipTop, axis, angle, extend, topTime, 2f * path / strikeSpeed, line.BodyVelocity);
+        }
+
+        return result;
+    }
+}
 
 /// <summary>
 /// 武器を選ばない守り。相手の武器（剣・棍棒・バット・これから足す武器、拳も）を「握りから先までの硬い線」として読むので、
@@ -198,6 +341,14 @@ public static class WeaponDefense
             }
 
             var samples = line.Length < 1e-4f ? 1 : LineSamples;
+            // 予備動作: 先が体から離れていく線は、止まって返ってくる打ちとして読む（SwordDefense.Forecast）。
+            var tipAway = Vector3.Dot(line.TipVelocity - line.BodyVelocity, ClosestOnSegment(line.Tip, top, bottom) - line.Tip) <= 0f;
+            if (defense.Forecast && tipAway && SwingForecast.Read(line, top, bottom, defense.StrikeSpeed * reach) is { } swing)
+            {
+                ReadSwing(swing, line, samples, top, bottom, defense, reach, ref best, ref bestGap);
+                continue;
+            }
+
             for (var i = 0; i < samples; i++)
             {
                 var s = samples == 1 ? 1f : i / (float)(samples - 1);
@@ -239,6 +390,42 @@ public static class WeaponDefense
         }
 
         return best;
+    }
+
+    /// <summary>予備動作から読んだ軌道（<see cref="SwingForecast"/>）の上の点を <see cref="SwordDefense.Horizon"/> 秒先まで進め、体の線へ近づく初めての所を <see cref="Read"/> と同じ決まりで比べる。</summary>
+    private static void ReadSwing(in SwingForecast swing, in WeaponLine line, int samples, Vector3 top, Vector3 bottom, SwordDefense defense, float reach, ref WeaponThreat? best, ref float bestGap)
+    {
+        for (var i = 0; i < samples; i++)
+        {
+            var s = samples == 1 ? 1f : i / (float)(samples - 1);
+            for (var k = 0; k <= TimeSamples; k++)
+            {
+                var tau = defense.Horizon * k / TimeSamples;
+                if (best is { } b && tau > b.Time)
+                {
+                    break;
+                }
+
+                var p = swing.At(s, tau);
+                if (Vector3.Distance(p, line.Shoulder + (line.BodyVelocity * tau)) > line.LimitAt(s) + (defense.Margin * reach))
+                {
+                    continue; // まだ（減速して頂きへ向かう間は）届く範囲の外にいることがある
+                }
+
+                var at = ClosestOnSegment(p, top, bottom);
+                var gap = Vector3.Distance(p, at);
+                if (gap < defense.Margin * reach)
+                {
+                    if (best is null || tau < best.Value.Time || gap < bestGap)
+                    {
+                        best = new WeaponThreat(p, swing.VelocityAt(s, tau), tau, at, s, line, Swing: swing);
+                        bestGap = gap;
+                    }
+
+                    break;
+                }
+            }
+        }
     }
 
     /// <summary>受けの連続量。傾き [rad]、押し込み・引き [腕の長さ]、流す割合・足へ寄せる割合 [0..1]。</summary>
@@ -445,7 +632,7 @@ public static class WeaponDefense
         for (var b = 0; b < SpanSamples; b++)
         {
             var bind = bindLimit * (1f - (fit.BindSpan * b / (SpanSamples - 1)));
-            var q = sense.Self.WorldToLocal(threat.Line.Predict(bind, threat.Time, threat.Arc)) / reach;
+            var q = sense.Self.WorldToLocal(threat.PointAt(bind, threat.Time)) / reach;
             // 体の外側: 来る点が体の線からずれている向き（来る向きに直角な成分）。真ん中へ来るなら、握りの側へ（武器は手の側へ戻すのがいちばん短い）。
             var side = Perp(q - body, v);
             if (side.LengthSquared() < 0.05f * 0.05f)
@@ -576,7 +763,7 @@ public static class WeaponDefense
         for (var j = 0; j < incoming.Length; j++)
         {
             var tau = time * (0.6f + (0.2f * j));
-            incoming[j] = (sense.Self.WorldToLocal(threat.Line.Predict(0f, tau, threat.Arc)) / reach, sense.Self.WorldToLocal(threat.Line.Predict(1f, tau, threat.Arc)) / reach);
+            incoming[j] = (sense.Self.WorldToLocal(threat.PointAt(0f, tau)) / reach, sense.Self.WorldToLocal(threat.PointAt(1f, tau)) / reach);
         }
 
         float Gap(Vector3 right)
