@@ -38,7 +38,7 @@ internal static class HallCommand
             throw new ArgumentException("hall の後に init・add・fill・challenge・table・train のどれかを。");
         }
 
-        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed", "first-points", "first-grace", "variants", "brain", "focus", "ippon");
+        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed", "first-points", "first-grace", "variants", "brain", "focus", "ippon", "base", "scripts", "seed-base");
         var dir = o.Get("dir") ?? throw new ArgumentException("--dir に殿堂のフォルダを。");
         return argv[0] switch
         {
@@ -50,7 +50,8 @@ internal static class HallCommand
             "train" => HallTrain.Run(HallStore.Open(dir), o),
             "firstcheck" => FirstCheck(HallStore.Open(dir), o),
             "sense" => HallSense.Run(HallStore.Open(dir), o),
-            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table・train・firstcheck）。"),
+            "pool" => HallPool.Run(HallStore.Open(dir), o),
+            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table・train・firstcheck・sense・pool）。"),
         };
     }
 
