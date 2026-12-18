@@ -34,7 +34,11 @@ internal static class MaaiWaitLab
         public List<float> StrikeMiss { get; } = [];
         public List<float> WalkMiss { get; } = [];
         public bool WalkPending { get; set; }
-        public int StrikeSteps { get; set; } = -1;
+        /// <summary>最初の打ちの型の時刻 [s]（録った時刻）。負なら待っていない。型の時計（遅れ・振りかぶりながら詰める間の遅れも入る）がここへ来た歩で余りを測る。</summary>
+        public float StrikeAt { get; set; } = -1f;
+
+        /// <summary>踏み込みの技を出し、まだ脚のバネを放ち始めていない。</summary>
+        public bool LungeArmed { get; set; }
         public float StrikeRange { get; set; }
     }
 
@@ -91,9 +95,9 @@ internal static class MaaiWaitLab
         }
 
         sb2.AppendLine();
-        sb2.AppendLine("踏み込み（脚のバネを放って打ち出した技）: 割合 = 放った脚のバネの割合、最高速 = 打ち出しから 0.6 秒の重心の水平の速さの最大 [m/s]。");
+        sb2.AppendLine("踏み込み（脚のバネを放って打ち出した技）: 割合 = 放った脚のバネの割合、最高速 = 脚のバネを放ち始めてから 0.6 秒の重心の水平の速さの最大 [m/s]（振りかぶりながら詰める間は数えない）。");
         sb2.AppendLine();
-        sb2.AppendLine("打ちの時の余り = 型の最初の打ちの時刻（録った時刻 ÷ 再生の速さ）の距離 − その技の間合い（正 = 届かない側、負 = 近すぎ）。");
+        sb2.AppendLine("打ちの時の余り = 型の時計（体の遅れ・振りかぶりながら詰める間の遅れを含む）が最初の打ちの時刻へ来た歩の距離 − その技の間合い（正 = 届かない側、負 = 近すぎ）。");
         sb2.AppendLine();
         sb2.AppendLine("| 選手 | 踏み込み 回 / 打ち出し | 踏み込みの打ち出しの距離 中央 (P10〜P90) | 割合 中央 | 最高速 中央 (P10〜P90) | 打ちの時の余り 中央 (P10〜P90) | 歩いて出した技の打ちの時の余り 中央 (回) |");
         sb2.AppendLine("|---|---|---|---|---|---|---|");
@@ -152,9 +156,29 @@ internal static class MaaiWaitLab
             }
         }
 
-        if (side.StrikeSteps >= 0 && --side.StrikeSteps < 0)
+        if (side.LungeArmed && bot.IsLunging)
+        {
+            // 脚のバネを放ち始めた歩から 0.6 秒の重心の最高速（振りかぶりながら詰める間は数えない）。
+            side.LungeArmed = false;
+            side.LungeSteps = (int)(0.6f / MaaiLab.StepDt);
+            side.Peak = 0f;
+            side.Charge = self.StepCharge;
+            side.MinCharge = self.StepCharge;
+        }
+
+        if (side.StrikeAt >= 0f && bot.Current is { } running && running.Motion.Duration > 0f && bot.TechniqueProgress * running.Motion.Duration >= side.StrikeAt)
         {
             (side.WalkPending ? side.WalkMiss : side.StrikeMiss).Add(d - side.StrikeRange);
+            if (Verbose)
+            {
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  strike {side.Id} {running.Name} launch d={side.LaunchD[^1]:0.00} strike d={d:0.00} range={side.StrikeRange:0.00} miss={d - side.StrikeRange:+0.00;-0.00} lunge={(side.WalkPending ? 0 : 1)}"));
+            }
+
+            side.StrikeAt = -1f;
+        }
+        else if (side.StrikeAt >= 0f && bot.Current is null)
+        {
+            side.StrikeAt = -1f; // 最初の打ちの前に技を捨てた
         }
 
         if (bot.Used.Count > side.LastUsed)
@@ -162,7 +186,7 @@ internal static class MaaiWaitLab
             side.LastUsed = bot.Used.Count;
             if (bot.UsedLunge[^1] <= 0f && bot.Current?.Motion.Strikes is { Count: > 0 } walkStrikes)
             {
-                side.StrikeSteps = (int)MathF.Round(walkStrikes[0] / MiniRing.Motion.SwordStance.Rate / MaaiLab.StepDt);
+                side.StrikeAt = walkStrikes[0];
                 side.StrikeRange = bot.UsedRange[^1];
                 side.WalkPending = true;
             }
@@ -172,15 +196,13 @@ internal static class MaaiWaitLab
                 side.WalkPending = false;
                 side.LungeD.Add(d);
                 side.LungeShare.Add(bot.UsedLunge[^1]);
-                side.LungeSteps = (int)(0.6f / MaaiLab.StepDt);
+                side.LungeArmed = true;
+                side.LungeSteps = 0;
                 if (bot.Current?.Motion.Strikes is { Count: > 0 } strikes)
                 {
-                    side.StrikeSteps = (int)MathF.Round(strikes[0] / MiniRing.Motion.SwordStance.Rate / MaaiLab.StepDt);
+                    side.StrikeAt = strikes[0];
                     side.StrikeRange = bot.UsedRange[^1];
                 }
-                side.Peak = 0f;
-                side.Charge = self.StepCharge;
-                side.MinCharge = self.StepCharge;
             }
 
             side.LaunchD.Add(d);
