@@ -8,17 +8,17 @@ namespace MiniRing;
 /// </summary>
 public sealed record BloodLook
 {
-    /// <summary>薄い血の膜・空中の筋と滴の色（#8F1019。2026-12-19 に暗く濃くした。元は #C72C3B）。</summary>
-    public Vector3 ThinColor { get; init; } = new(0.560f, 0.063f, 0.098f);
+    /// <summary>薄い血の膜・空中の筋と滴の色（#780A12。2026-12-19 に 2 度暗く濃くした。元は #C72C3B）。</summary>
+    public Vector3 ThinColor { get; init; } = new(0.470f, 0.040f, 0.070f);
 
-    /// <summary>厚い血の膜の色（#2E070C）。</summary>
-    public Vector3 ThickColor { get; init; } = new(0.180f, 0.027f, 0.047f);
+    /// <summary>厚い血の膜の色（#240509）。</summary>
+    public Vector3 ThickColor { get; init; } = new(0.140f, 0.018f, 0.035f);
 
     /// <summary>乾いた血の色（#622E24）。</summary>
     public Vector3 DryColor { get; init; } = new(0.384f, 0.180f, 0.141f);
 
     /// <summary>血だまりの芯の色（黒に近い赤）。</summary>
-    public Vector3 CoreColor { get; init; } = new(0.075f, 0.006f, 0.012f);
+    public Vector3 CoreColor { get; init; } = new(0.060f, 0.004f, 0.009f);
 
     /// <summary>金属度（血は誘電体: 0）。</summary>
     public float Metallic { get; init; }

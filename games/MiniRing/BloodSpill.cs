@@ -69,7 +69,7 @@ public sealed class BloodSpill
     /// <summary>染みの布を床から浮かせる高さ [m]（物理の空間。表示で 1 cm ほど: 床の面と深度で負けない）。</summary>
     private const float StainLift = 0.03f;
 
-    private static readonly Vector3 StainColor = new(0.33f, 0.01f, 0.015f);
+    private static readonly Vector3 StainColor = new(0.24f, 0.008f, 0.012f);
     private static readonly Vector3 PoolColor = new(0.24f, 0.005f, 0.01f); // 溜まって暗い
 
     /// <summary>血を出して飛ばす歩の大きさ [s]（240 Hz。糸の間隔が 1 つの歩で進む長さになる）。</summary>

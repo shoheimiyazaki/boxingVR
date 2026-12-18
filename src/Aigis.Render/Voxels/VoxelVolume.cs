@@ -96,7 +96,7 @@ public sealed class VoxelVolume
     private int _colorKey;
 
     /// <summary>What a fully stained cell looks like (dried blood by default) — see <see cref="VoxelGrid.Stain"/>.</summary>
-    public Vector4 StainColor { get; init; } = new(0.45f, 0.02f, 0.03f, 1f);
+    public Vector4 StainColor { get; init; } = new(0.30f, 0.01f, 0.02f, 1f);
 
     /// <summary>A volume the size of <paramref name="grid"/>, filled from it.</summary>
     public static VoxelVolume For(VoxelGrid grid)
