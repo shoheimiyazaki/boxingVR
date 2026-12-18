@@ -47,7 +47,7 @@ internal static class MaaiWaitLab
     public static int Run(Options o)
     {
         Verbose = o.Get("verbose") is "1";
-        var chars = o.List("chars", ["jin", "konrad"]).Select(CharacterRoster.Get).ToList();
+        var chars = o.List("chars", ["jin", "konrad"]).Select(id => CharacterRoster.Find(id) ?? CharacterRoster.LoadFile(id)).ToList();
         var bouts = o.Int("bouts", 2, min: 1);
         var seconds = o.Float("seconds", 60f, min: 1f);
         var seed = o.Int("seed", 1);
