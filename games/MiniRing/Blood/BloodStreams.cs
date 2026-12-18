@@ -81,6 +81,8 @@ internal sealed class BloodStreams
 
         var flow = outlet.Rate * pulse; // 平均が Rate（脈は平均を保つ）
         speed = MathF.Max(0.05f, speed);
+        stream.Age += h;
+        speed *= look.JetFadeFloor + ((1f - look.JetFadeFloor) * MathF.Exp(-stream.Age / MathF.Max(0.01f, look.JetFadeSeconds))); // 切られた直後が最も強い
         speed *= MathF.Sqrt(Math.Clamp(outlet.Openness, 0f, 1f)); // 出口が開いていないほど、傷の壁に当たって速さを失う
         stream.Owed += flow * h;
         // 空中へ出る分と、表面を伝う分に分ける（出血量・初速度・方向・粒の大きさは別々の値）:
@@ -288,6 +290,7 @@ internal sealed class BloodStreams
         public readonly List<Parcel> Items = [];
         public float Owed;
         public float Gap;
+        public float Age; // この傷が出血を始めてからの時間（噴流の勢いが落ちていく: BloodLook.JetFadeSeconds）
         public Vector3 Wobble;
     }
 }

@@ -73,6 +73,15 @@ public sealed record BloodLook
     /// </summary>
     public float PulseDepthScale { get; init; } = 0.6f;
 
+    /// <summary>
+    /// 噴流の勢いが落ちる時定数 [s]（傷ができた直後が最も強く、血管が縮み・血が固まり始めて口が細り、噴く力が <see cref="JetFadeFloor"/> へ指数的に落ちる）。
+    /// 切られた直後の噴流は見せ場、出続ける噴流は目障りなので、時間とともに流れと滴りへ移す。描画の初速度だけに効き、出血量には効かない。
+    /// </summary>
+    public float JetFadeSeconds { get; init; } = 1.8f;
+
+    /// <summary>噴流の勢いが十分に時間が経ったときに残る割合（0..1。口の損失の見た目の値）。</summary>
+    public float JetFadeFloor { get; init; } = 0.45f;
+
     /// <summary>命中の瞬間の飛沫の量に掛ける（持続する出血とは独立）。</summary>
     public float SplashScale { get; init; } = 0.8f;
 
@@ -83,7 +92,7 @@ public sealed record BloodLook
     public static BloodLook Default { get; } = new();
 
     /// <summary>派手な設定（動脈が常に強く噴き、脈も深い。見せ場の比較・デバッグ用）。</summary>
-    public static BloodLook Dramatic { get; } = new() { JetSpeedScale = 0.45f, JetWeber = 8f, PulseDepthScale = 1f, SplashScale = 1.3f, SplashSpeedScale = 1.2f };
+    public static BloodLook Dramatic { get; } = new() { JetSpeedScale = 0.45f, JetWeber = 8f, PulseDepthScale = 1f, JetFadeFloor = 1f, SplashScale = 1.3f, SplashSpeedScale = 1.2f };
 
     /// <summary>動脈壁のしなやかさの時定数 [s]（脈の波が、心拍が速いほど均される: 振れ幅 × 1 / √(1 + (2π f τ)²)）。</summary>
     public float PulseSmoothing { get; init; } = 0.15f;

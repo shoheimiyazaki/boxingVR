@@ -27,7 +27,20 @@ internal sealed class BloodPools
     public const float MinMark = 3e-9f;
 
     /// <summary>落ちた滴をその溜まりに集める距離 [m]（溜まりの縁からの余り。ほぼ接したものだけ）。</summary>
-    public const float Gather = 0.03f;
+    public const float Gather = 0.05f;
+
+    /// <summary>
+    /// これ [m³]（直径 約 6.6 mm）より小さい滴は、単独では床に跡を作らない（点々のまだらになる）。近くの溜まりに落ちれば、その血に混ざって量を足す
+    /// （<see cref="FeedReach"/> まで）。ひとまとまりの液体として溜まるのは、大きな滴か、何滴も落ちて寄った所だけ。
+    /// </summary>
+    public const float MinSeed = 1.5e-7f;
+
+    /// <summary>種に届かない小さな滴を同じ所へ合わせる距離 [m] と、覚えておく数の上限。</summary>
+    public const float PendingReach = 0.04f;
+    public const int MaxPending = 64;
+
+    /// <summary>小さな滴が近くの溜まりに引き寄せられて混ざる距離 [m]（縁からの余り。濡れた縁が表面張力で滴を引き込む）。</summary>
+    public const float FeedReach = 0.2f;
 
     /// <summary>目標の広さへ近づく時間の目安 [s]（粘性: 血の粘度は水の約 4 倍。広がるのに数秒かかる）。</summary>
     public const float SpreadSeconds = 1.6f;
@@ -51,6 +64,7 @@ internal sealed class BloodPools
 
     private readonly List<Pool> _pools = [];
     private readonly List<Footprint> _scratch = [];
+    private readonly List<(Vector2 At, float Volume)> _pending = [];
     private int _nextSeed = 1;
 
     /// <summary>描いている溜まりの数。</summary>
@@ -74,10 +88,11 @@ internal sealed class BloodPools
         var dir = stretch > 1f ? Vector2.Normalize(slide) : Vector2.UnitX;
         var index = -1;
         var best = float.MaxValue;
+        var reach = volume < MinSeed ? FeedReach : Gather;
         for (var i = 0; i < _pools.Count; i++)
         {
             var gap = Vector2.Distance(_pools[i].Center, at) - RadiusOf(_pools[i].Volume);
-            if (gap < Gather && gap < best)
+            if (gap < reach && gap < best)
             {
                 (best, index) = (gap, i);
             }
@@ -85,6 +100,11 @@ internal sealed class BloodPools
 
         if (index < 0)
         {
+            if (volume < MinSeed && !Accumulate(at, ref volume))
+            {
+                return;
+            }
+
             _pools.Add(new Pool(at, volume, 0f, now, _nextSeed++, dir, stretch));
             index = _pools.Count - 1;
         }
@@ -93,16 +113,57 @@ internal sealed class BloodPools
             var p = _pools[index];
             var total = p.Volume + volume;
             var blended = 1f + ((((p.Stretch - 1f) * p.Volume) + ((stretch - 1f) * volume)) / total); // 混ざれば丸へ近づく
-            _pools[index] = p with { Volume = total, Fed = now, Stretch = blended, Dir = volume > p.Volume ? dir : p.Dir };
+            var center = p.Center + ((at - p.Center) * (volume / total)); // 引き込んだ滴の方へ、量の重みで中心が寄る（筋になって伸びる）
+            _pools[index] = p with { Center = center, Volume = total, Fed = now, Stretch = blended, Dir = volume > p.Volume ? dir : p.Dir };
         }
 
         MergeInto(index);
+    }
+
+    /// <summary>
+    /// 小さな滴（<see cref="MinSeed"/> 未満）を、近くの落ちた滴と合わせる。合計が <see cref="MinSeed"/> に届けば true（<paramref name="volume"/> を合計にして、新しい溜まりの種にする）。
+    /// 届かないうちは跡を作らない（滴り続ける血は、同じ所に落ちて溜まる）。
+    /// </summary>
+    private bool Accumulate(Vector2 at, ref float volume)
+    {
+        for (var i = 0; i < _pending.Count; i++)
+        {
+            if (Vector2.Distance(_pending[i].At, at) < PendingReach)
+            {
+                var total = _pending[i].Volume + volume;
+                if (total >= MinSeed)
+                {
+                    volume = total;
+                    _pending.RemoveAt(i);
+                    return true;
+                }
+
+                _pending[i] = (_pending[i].At + ((at - _pending[i].At) * (volume / total)), total);
+                return false;
+            }
+        }
+
+        if (_pending.Count >= MaxPending)
+        {
+            _pending.RemoveAt(0);
+        }
+
+        _pending.Add((at, volume));
+        return false;
     }
 
     /// <summary>溜まりを時間で進める: 広がる・乾く。床の布に焼き付ける丸を <paramref name="stamps"/> に入れる。</summary>
     public void Step(float now, float dt, BloodLook look, List<Stamp> stamps)
     {
         var spread = 1f - MathF.Exp(-dt / SpreadSeconds);
+        for (var i = _pools.Count - 1; i >= 0; i--)
+        {
+            if (i < _pools.Count)
+            {
+                MergeInto(i); // 広がって縁が触れた溜まりは 1 つになる
+            }
+        }
+
         for (var i = _pools.Count - 1; i >= 0; i--)
         {
             var p = _pools[i];

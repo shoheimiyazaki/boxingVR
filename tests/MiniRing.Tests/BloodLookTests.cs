@@ -69,7 +69,7 @@ public sealed class BloodLookTests
     public void ALandedDrop_StaysAsAWetMarkInsteadOfVanishing()
     {
         var pools = new BloodPools();
-        pools.Add(new Vector2(1f, 1f), 4e-9f, 0f, new Vector2(6f, 0f), 1.5f);
+        pools.Add(new Vector2(1f, 1f), 3e-7f, 0f, new Vector2(6f, 0f), 1.5f);
         var stamps = new List<BloodPools.Stamp>();
         pools.Step(0.1f, 0.1f, BloodLook.Default, stamps);
         Assert.AreEqual(1, pools.Drawn, "1 滴でも濡れた跡として描く");
@@ -78,6 +78,20 @@ public sealed class BloodLookTests
         Assert.AreEqual(0, pools.Drawn, "乾いたら円盤を消す");
         Assert.IsTrue(stamps.Count > 0, "同時に同じ形を布へ焼き付ける");
         Assert.IsTrue(stamps.Any(s => s.From != s.To), "横へ速く着いた滴は進む向きに細長い");
+    }
+
+    [TestMethod]
+    public void TinyDrops_LeaveNoDots_ButDrippingBloodGathersIntoOnePool()
+    {
+        var pools = new BloodPools();
+        pools.Add(new Vector2(1f, 1f), 4e-8f, 0f, Vector2.Zero, 3f);
+        Assert.AreEqual(0, pools.Drawn, "1 つの小さな滴は点の跡を作らない");
+        for (var i = 0; i < 6; i++)
+        {
+            pools.Add(new Vector2(1f + (0.005f * i), 1f), 4e-8f, i * 0.2f, Vector2.Zero, 3f);
+        }
+
+        Assert.AreEqual(1, pools.Drawn, "同じ所に滴り続ければ、1 つの血だまりにまとまる");
     }
 
     [TestMethod]
