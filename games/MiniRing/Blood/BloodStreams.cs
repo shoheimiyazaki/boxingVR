@@ -147,7 +147,9 @@ internal sealed class BloodStreams
             stream.Seg++;
             stream.SegVolume = 0f;
             stream.SegTarget = MathF.PI * radius * radius * BloodFluid.SegmentLength(radius, viscosity) * (0.8f + (0.4f * _noise.Unit()));
-            stream.SegBreak = BloodFluid.BreakupTime(radius, viscosity) * (0.85f + (0.3f * _noise.Unit()));
+            // 区間ごとに切れる時間が大きくばらつく: 早く切れた所は途切れ、遅い所はつながったまま（ところどころ途切れるひも）。
+            var unit = _noise.Unit();
+            stream.SegBreak = BloodFluid.BreakupTime(radius, viscosity) * (0.2f + (0.9f * unit * unit));
         }
 
         var along = Math.Clamp((stream.SegVolume + (0.5f * volume)) / MathF.Max(1e-12f, stream.SegTarget), 0f, 1f);

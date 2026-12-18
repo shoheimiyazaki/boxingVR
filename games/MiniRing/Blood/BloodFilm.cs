@@ -26,7 +26,7 @@ internal sealed class BloodFilm
     public const float StepSeconds = 1f / 30f;
 
     /// <summary>血だまりの膜の深さの上限の目安 [m]（落ちた滴が広がる初めの深さ）。</summary>
-    public const float Depth = 1.5e-3f;
+    public const float Depth = 1.0e-3f;
 
     /// <summary>広がる速さ <see cref="BloodLook.PoolSpreadRate"/> を測った膜の厚さ [m]。</summary>
     public const float ReferenceDepth = 1.5e-3f;
@@ -554,7 +554,13 @@ internal sealed class BloodFilm
                 // 光沢: 厚さの勾配から出した法線（縁は盛り上がった弯月面）と、固定の光のハーフベクトルの鏡面反射。乾くほど消える。
                 var gx = (_smooth[s + 1] - _smooth[s - 1]) / (2f * _cell);
                 var gz = (_smooth[s + stride] - _smooth[s - stride]) / (2f * _cell);
-                var normal = Vector3.Normalize(new Vector3(-gx * Meniscus, 1f, -gz * Meniscus));
+                var slope = new Vector2(gx, gz) * Meniscus;
+                if (slope.LengthSquared() > 0.36f)
+                {
+                    slope *= 0.6f / slope.Length(); // 傾きの上限: 厚い血だまりの広い斜面が大きな光の面にならない（実物大の薄い液体に見える）
+                }
+
+                var normal = Vector3.Normalize(new Vector3(-slope.X, 1f, -slope.Y));
                 var facing = Vector3.Dot(normal, lightHalf);
                 var specular = facing > 0.9f ? MathF.Pow(facing, exponent) * (1f - dry) : 0f; // 0.9 未満は鏡面の裾（無視できる）
                 var sheen = 0.07f * (1f - dry) * thick * (1f - dry);
@@ -573,7 +579,7 @@ internal sealed class BloodFilm
     }
 
     /// <summary>縁の傾きの強調（実物の厚さの勾配は緩すぎて光らない。縁の接触角の見た目の誇張）。</summary>
-    private const float Meniscus = 38f;
+    private const float Meniscus = 12f;
 
     private float Blurred(int x, int y)
     {

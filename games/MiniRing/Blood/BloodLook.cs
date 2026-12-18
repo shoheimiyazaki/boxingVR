@@ -87,7 +87,7 @@ public sealed record BloodLook
     /// 実物では 1 L の出血が 1 m² 近い血だまりになるが、画面の人形は小さく、滴は細かい点にばらけて見えにくいので、床と体表に溜まる量を増やして損傷の深刻さを伝える。
     /// 近道（DEBT「血の液膜」）。
     /// </summary>
-    public float VisualBloodVolumeMultiplier { get; init; } = 3f;
+    public float VisualBloodVolumeMultiplier { get; init; } = 1.5f;
 
     /// <summary>
     /// 床の液膜の広がる速さ [m²/s]（厚さ <see cref="BloodFilm.ReferenceDepth"/> の膜での拡散係数。薄い膜ほど厚さの 3 乗で遅く、縁で止まる）。
