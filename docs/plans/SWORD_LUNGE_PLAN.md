@@ -526,9 +526,10 @@ tower32（d2564877）: 2149 件中 2148 通り、1 件（`ArenaUsageTests`: clos
 
 **総当たり**（`rosterleague --chars daichi,edgar,jin,konrad,sean,tsuyoshi --bouts 8 --seconds 60`、種 7301・7401、勝ち点 / 80、master → この枝）: sean 58 → 67.5・konrad 60.5 → 61・edgar 59 → 51.5・daichi 34 → 33・jin 27.5 → 24・tsuyoshi 1 → 3。
 
-**動画**: `forecastaudit --who <jin の写し> --opponents konrad --seeds 105 --seconds 14 --video`（`media_tmp/maai/v2_jin_konrad.mp4`）。konrad が 1.5〜2.0 秒に遠くから振りかぶりながら詰め、腕を伸ばして打つ。jin も 2.4〜2.8 秒に打ちながら入って胴を斬る。
+**動画**: `forecastaudit --who <jin の写し> --opponents konrad --seeds 105 --seconds 14 --video`（`media_tmp/maai/v2_jin_konrad.mp4`）。konrad が 1.5〜2.0 秒に遠くから振りかぶりながら詰め、腕を伸ばして打つ。jin も 2.4〜2.8 秒に打ちながら入って胴を斬る。ユーザーの評価（2026-12-18）:「最初のジンのカウンターは完璧。完璧な間合いで初撃をかわしながら相手に切りつけている」。見本の場面として残す（`forecastaudit --who <jin の写し> --opponents konrad --seeds 105`、判断の版 124・体の版は master の今の値）。種に依る 1 試合なのでテストの金型にはしない（§4.5）。
 
 **残り**:
+- テスト: 持ち替え（`GripSwitchTests`）と倒れた相手への型（`GroundFormIngestTests`）は、立ち合いの距離・流れを前提にしていたので、教科書の踏み込み / 振りかぶりながら詰めるを外して測る。
 - edgar（剣と盾）が 2 つの種で弱くなった（59 → 51.5）。打って離れる型（`HitAndAway`）と踏み込みの組み合わせを、edgar の教育で比べ直す（`Approach` を 0 にする・`Lunge` を外す）。
 - konrad は踏み込みが行き過ぎる（打ちの時 −0.47 m）。体格（1.15 倍の背・強い脚）で踏み込みが運ぶ距離が教科書の見積もり（`Reach` 0.85 腕）より長い。konrad の教育で `Reach` を合わせる（§1.8: 見積もりは技の側の値）。
 - 足の運びの側: 歩いたまま放てるようにするなら、脚のバネの指令が来たとき、蹴る後ろ足を腰の後ろへ運ぶ（人の送り足 → 踏み切り）のは体の側の仕事（体の版）。今は判断の側で、手前で弱めて止まって待つ。
