@@ -403,6 +403,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         RecentRegrowths.Clear();
         _recentEliminations.Clear();
         BrokenBones.Clear();
+        foreach (var fighter in Fighters)
+        {
+            fighter.BeginStepObservations();
+        }
+
         _recentContacts.Clear();
         _recentContactBodies.Clear();
         QuietContacts(dt);

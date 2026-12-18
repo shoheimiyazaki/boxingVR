@@ -2118,8 +2118,19 @@ public sealed partial class Fighter
         }
 
         LastHeadTwist = HeadSpinOf(blow).Length();
-        Concussion += ConcussionOf(LastHeadTwist, _tuning.ConcussionSpin);
+        var dealt = ConcussionOf(LastHeadTwist, _tuning.ConcussionSpin);
+        Concussion += dealt;
+        StepConcussion += dealt;
     }
+
+    /// <summary>
+    /// 直近の歩で頭のねじれが飛ばした意識の量（<see cref="ConcussionOf"/> の和。1 で意識が全部飛ぶ量）。音・演出が読むだけで、試合の計算には使わない。
+    /// 拳・蹴り・武器・床のどれで回されても同じ量（1 つの頭のモデル）。歩の初めに 0 へ戻す（<see cref="BeginStepObservations"/>）。
+    /// </summary>
+    public float StepConcussion { get; private set; }
+
+    /// <summary>歩ごとの観測（<see cref="StepConcussion"/>）を 0 に戻す。試合の状態は変えない。</summary>
+    internal void BeginStepObservations() => StepConcussion = 0f;
 
     /// <summary>頭が回転の速さ <paramref name="spin"/> [rad/s] でねじられたときの脳しんとう: (ω ÷ <paramref name="knockout"/>)²（1 で意識が全部飛ぶ）。</summary>
     internal static float ConcussionOf(float spin, float knockout) => spin * spin / (knockout * knockout);

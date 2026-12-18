@@ -153,7 +153,7 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
             var sound = frame.Sound;
             if (sound.IsSilent) { continue; }
             var sounds = _sounds;
-            var cues = sounds.PlayHits ? sound.Cues : [.. sound.Cues.Where(c => c.Hit is null)];
+            var cues = sounds.PlayHits ? sound.Cues : [.. sound.Cues.Where(c => c.Hit is null).Select(c => c with { Wound = default })];
             _soundWorker.Enqueue(() =>
             {
                 sounds.PlayImpactCues(sound.Dt, cues, sound.Shatters);
