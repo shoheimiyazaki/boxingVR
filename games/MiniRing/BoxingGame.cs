@@ -2209,6 +2209,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             PlaceAtCorner(_fighters[seat], seat);
         }
 
+        // 会場の床の拾える物（docs/GRAB.md）: 選手の持ち物の後に、並びの順で置く。物の無い会場は何も足さない。
+        foreach (var prop in _corners.Venue?.Props ?? [])
+        {
+            AddWeapon(prop.WeaponKind, _ring.SurfaceCenter + prop.CenterVector, prop.Orientation);
+        }
+
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
     }
 
@@ -2459,7 +2465,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             opponent.ElbowPosition(Hand.Left), opponent.ElbowPosition(Hand.Right), opponent.WristPosition(Hand.Left), opponent.WristPosition(Hand.Right),
             opponent.AnklePosition(Hand.Left), opponent.AnklePosition(Hand.Right),
             self.IsHolding(Hand.Left), self.IsHolding(Hand.Right), self.IsGrabbed, Load(self, Hand.Left), Load(self, Hand.Right),
-            Load(opponent, Hand.Left), Load(opponent, Hand.Right), self.SupportMargin);
+            Load(opponent, Hand.Left), Load(opponent, Hand.Right), self.SupportMargin,
+            self.GrabGap(Hand.Left, opponent), self.GrabGap(Hand.Right, opponent));
     }
 
     public FighterSense PlayerSense => ArmedSense(Player, Cpu);

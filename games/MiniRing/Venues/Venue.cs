@@ -26,7 +26,8 @@ namespace MiniRing.Venues;
 /// ラウンドが終わる。止まるまで待つのは、落ちた衝撃を体へ効かせ終えてから決めるため（死ぬか生き残るかは材料から出る。キルラインではない）。
 /// null なら、リングの会場はリングの縁、リングの無い会場は落ちても終わらない。</param>
 /// <param name="View">横から映すカメラ（2.5D）の、見る側の水平の向き（X, Z。会場から目への向き）。null なら今までのカメラ。描画だけ（試合に響かない）。</param>
-public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null)
+/// <param name="Props">床に置く拾える物（<see cref="VenueProp"/>、docs/GRAB.md）。無ければ置かない。置く順は物を足す順。</param>
+public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null)
 {
     /// <summary>既定の会場（部品の無い今までの部屋とリング）の名前。</summary>
     public const string DefaultId = "living-room";
@@ -105,6 +106,8 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             throw new ArgumentException($"会場 {Id} の View は 0 でない水平の向き（X, Z の数 2 つ）です。", nameof(View));
         }
 
+        VenueProp.ValidateAll(Id, Props);
+
         return this;
     }
 
@@ -121,7 +124,8 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         other is not null && Id == other.Id && Name == other.Name && Pieces.SequenceEqual(other.Pieces)
         && Ring == other.Ring && Nullable.Equals(OutBelow, other.OutBelow)
         && (View is null ? other.View is null : other.View is not null && View.SequenceEqual(other.View))
-        && (Starts is null ? other.Starts is null : other.Starts is not null && Starts.Length == other.Starts.Length && Starts.Zip(other.Starts).All(p => p.First.SequenceEqual(p.Second)));
+        && (Starts is null ? other.Starts is null : other.Starts is not null && Starts.Length == other.Starts.Length && Starts.Zip(other.Starts).All(p => p.First.SequenceEqual(p.Second)))
+        && (Props ?? []).SequenceEqual(other.Props ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }
