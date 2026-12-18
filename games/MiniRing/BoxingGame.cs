@@ -913,7 +913,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         foreach (var hand in Hands)
         {
-            if (!self.ArmSevered(hand) && !self.Wields(hand) && !self.WearsGlove(hand) && !HandTissueOnItem(self, hand))
+            // 生きた手は、自分の持つ物（放したばかりの柄・もう一方の手の物）から離れてからはめる（2026-12-18 の統合: 放した歩にはめると、VR で片手持ちに
+            // 替えた左の拳が柄の横にでき、柄とこすれ合って刀が 38° 振れた。VrWeaponHandlingTests）。力の抜けた手は上で、離れるのを待たずにはめる。
+            if (!self.ArmSevered(hand) && !self.Wields(hand) && !self.WearsGlove(hand) && !HandTissueOnItem(self, hand) && ClearOfOwnItems(self, hand))
             {
                 KeepApartUntilClear(self, WearOn(self, MiniRing.Weapons.WeaponKind.Fist, hand));
             }
@@ -987,6 +989,21 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// ワールドの点 <paramref name="center"/> を中心とする素手の拳（それを囲む球、1 cm の余裕）が、物 <paramref name="item"/> の詰まったセルに触れるか
     /// （握る拳の格子は手の物なので見ない）。格子の箱で先に絞り、箱に近いときだけセルを見る（<see cref="TouchesFilledCell"/>）。
     /// </summary>
+    /// <summary>手 <paramref name="hand"/> の拳の所（それを囲む球）が、自分の持つ物（はめる物でない）の詰まったセルから 1 cm 以上離れている。</summary>
+    private bool ClearOfOwnItems(Fighter self, Hand hand)
+    {
+        var center = self.GloveCenter(hand);
+        foreach (var (item, holder) in _wielders)
+        {
+            if (holder == self && !MiniRing.Weapons.Weapon.IsWorn(item.Kind) && Touches(center, item))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static bool Touches(Vector3 center, MiniRing.Weapons.Weapon item)
     {
         var radius = BareFistRadius.Value + 0.01f;
