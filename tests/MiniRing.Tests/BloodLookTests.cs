@@ -8,6 +8,7 @@ namespace MiniRing.Tests;
 /// 描画の設定を変えても試合の状態は同じ。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class BloodLookTests
 {
     private static BleedOutlet Outlet(float pressure, float phase, float mouth = 3e-3f, float openness = 1f) =>
