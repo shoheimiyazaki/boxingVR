@@ -40,6 +40,16 @@ public sealed partial class BoxingGame
         return _renderParticles;
     }
 
+    /// <summary>床に落ちた血の染み（表示の空間。布は試合ごとに 1 枚を使い回す）。</summary>
+    public IReadOnlyList<DecalQuadDraw> BuildDecals()
+    {
+        _renderDecals.Clear();
+        _blood.WriteDecals(_renderDecals, Display);
+        return _renderDecals;
+    }
+
+    private readonly List<DecalQuadDraw> _renderDecals = [];
+
     /// <summary>会場の照明（<see cref="ArenaLook"/>）。</summary>
     public SceneLighting BuildLighting() => _lighting;
 
@@ -79,6 +89,12 @@ public sealed partial class BoxingGame
     /// 目の前に自分の頭が来て邪魔になるのを避ける描画だけの設定: 物理・当たり・相手から見た姿・試合の計算・記録には響かない。切り落とされた頭（破片）は描く。
     /// </summary>
     public bool HidePlayerHead { get; set; }
+
+    /// <summary>
+    /// 見る AI（tools/vlm）向けの単色の見た目: 体は選手ごとに 1 色（赤の側・青の側）、傷で出た面だけ黄、部屋を描かない。
+    /// 描画だけの設定で、物理・当たり・試合の計算・記録には響かない。
+    /// </summary>
+    public bool FlatBodies { get; set; }
 
     /// <summary>
     /// 自分の体（プレイヤーの付いている部位のボクセル）を描く不透明度（1 = 不透明、既定）。一人称（VR の <c>--first-person</c>）では

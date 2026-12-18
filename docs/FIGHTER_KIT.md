@@ -29,7 +29,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | キット | ゲームのインストールのフォルダの中（`vgv-fighter.exe`・`AGENTS.md`・`schemas/fighter.schema.json`）。**キットはここに書かない**（`--root`・`--out` がここを指すと断る） |
 | 自分のパッケージ（ユーザーのフォルダ） | 既定 `%LOCALAPPDATA%\MiniRing\fighters\<id>\`（キャラメイク・キャンペーンと同じ `MiniRing` の下）。`--root <フォルダ>` か環境変数 `VGV_FIGHTER_ROOT` で変える |
 | ゲームが読む | デスクトップのゲームは起動のときに同じユーザーのフォルダ（`VGV_FIGHTER_ROOT` も同じ）を同じ厳しい読み込みで読み、読めた人を **組み込みの後ろに並べて選びに出します**（`Characters/UserFighters.cs`）。読めない物は外し、メニューの知らせの行に何人をなぜ外したかを出します（落ちない）。直したらゲームを起動し直す |
-| 1 つのパッケージ | `<id>/fighter.json`（目録）と `<id>/card/`（`check` の報告。中身のハッシュの外）。`body/`・`moves/`・`mind/` は予約（置くと、どの段で使えるかを言って断る） |
+| 1 つのパッケージ | `<id>/fighter.json`（目録）と `<id>/card/`（`check` の報告。中身のハッシュの外）。`mind/*.luau` は脳のスクリプト（§3.1）。`body/` と `mind/` の .luau 以外は予約（置くと、どの段で使えるかを言って断る） |
 | 調べ道具の出力 | `--out` の接頭辞（無ければ今のフォルダ） |
 
 `<id>` を書く所には、パス（パッケージのフォルダ・`fighter.json`・`<id>.json`）も書けます。探す順は **パス → ユーザーのフォルダ → 組み込みの名簿**。
@@ -40,7 +40,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 
 | 欄 | 必須 | 意味・範囲 |
 |---|---|---|
-| `format` | ○ | `1`（このビルドが読む形式の版） |
+| `format` | ○ | `1` か `2`（このビルドが読む形式の版。2 は `body.oneHanded` を使う目録。`new`・`pack` は使う欄に足りる古い方の版で書く） |
 | `id` | ○ | フォルダ名と同じ。`^[a-z0-9_-]{1,64}$`。組み込みと重ねられない |
 | `order` | ○ | 名簿の並び（整数）。`new` は 1000 |
 | `name`・`reading`・`hudName`・`origin`・`tagline` | ○ | 表示名・読み・画面の短い名前・出身・一行紹介（空でない文字） |
@@ -51,18 +51,42 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `body.build` | ○ | `height`・`arms`・`legs`・`muscle`（基準の体の比、0.6〜1.5）・`fourLegged`（四足）・`extraLegPairs`（四足だけ 0〜2）。**強さはここから** |
 | `body.wear` | ○ | glove・none・knuckles・katar・gauntlet・tonfa・shield・sickle-claw |
 | `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat |
+| `body.oneHanded` | | `true` で刀・ロングソードを片手持ち（左手は空けて腰の後ろ。型は片手の型）。**`"format": 2` が要る**。刀・ロングソード以外に付けると断る |
 | `body.conditions`・`body.tissues` | | 体の状態の束（heart-failure・osteoporosis・trained-heart）と組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md） |
 | `textbook` | ○ | 教科書: boxer・outboxer・swarmer・counter・slugger・jabber・champion-v1・champion・karate・taekwondo・muaythai・tonfa・jujutsu |
 | `education.style` | | 教科書への上書き（鍵は `BotStyle` の欄の名前。綴り・範囲は読み込みが確かめる。docs/BOTS.md・docs/CHARACTERS.md §5） |
 | `education.vs` | | 相手の id ごとの上書き（組み込みか、同じユーザーのフォルダの id） |
 | `education.weaponBot` | | 武器のボットへの上書き（武器を握る人だけ） |
 | `mind.controller` | | 入力元 boxer・swordsman・club・claw・jujutsu。自動の選び方と同じか、組み技の教科書を持つ人の boxer だけ |
-| `mind.scripts`・`extends` | | 予約（段 P4・P1）。書くと断る |
+| `mind.scripts` | | 脳のスクリプト（Luau）の入口 1 本 `["mind/brain.luau"]`（§3.1）。パッケージ（フォルダ）でだけ読める |
+| `extends` | | 予約（段 P1）。書くと断る |
 | `profile` | | 紹介と実況の資料。`age` 16〜70、`heightCm`・`weightKg` は **体から決まる値と同じ**（違えば断る。`fit-profile` で直る）、`fightRecord`（wins・losses・draws・kos、kos ≤ wins）、文字の欄と文字の並び（career・strengths・weaknesses・hobbies・episodes・commentaryNotes、どれも空でない） |
 | `record` | | 育ちの記録（`train` が 1 件ずつ足す: §5.5） |
 | `locales` | | 言語ごとの上書き（`en` など）。`new` は外す（雛形の名前が残るため） |
 
 顔の値（`look.parts`・`face.values`）の範囲: eyeSpacing 0.7〜1.4・nose 0.75〜1.3・jaw 0.75〜1.3・eyeSize 0.7〜1.35・eyeHeight −0.2〜0.2・eyeTilt −0.45〜0.45・browHeight −0.12〜0.12・browTilt −0.5〜0.5・browThickness 0.6〜1.8・noseWidth 0.6〜1.7・noseLength 0.5〜1.8・mouthWidth 0.5〜1.6・mouthHeight −0.14〜0.14・lips 0.4〜2.2・earSize 0.6〜1.5・earHeight −0.1〜0.1・jawWidth 0.7〜1.35・cheekbones 0.5〜1.8・hairline −0.25〜0.12・faceWidth 0.8〜1.25・browRidge 0〜2・freckles 0〜1。
+
+### 3.1 脳のスクリプト（mind/brain.luau）
+
+ファイターは「状況を入れて行動を出す」箱で、中身を Luau で書ける（計画と記録は `docs/plans/LUAU_BRAIN_PLAN.md`）。書かなければ教科書と教育のボットのまま。
+
+```lua
+-- 突きだけの剣士: 遠いうちは構えて待ち、近づいたら突く。0.15 秒ごとに考える。
+return {
+  interval = 0.15,
+  decide = function(s)
+    if s.distance > 2.4 then return hold() end
+    return strike("flow-tsuki")
+  end,
+}
+```
+
+- スクリプトは `function(sense)` か `{ decide = function(sense), interval = 0〜5 }` を返す。`interval` は判断の拍子 [s]（0 = 毎フレーム）。拍子の間は前の判断を続ける。
+- 返す物: `rules()`（教科書と教育のボットに任せる）・`strike(name)`（次の技をこれに。剣士は型の名前、拳は連打の表の名前）・`hold()`（新しく打たずに構える）・`move(forward, right)` と `approach()`・`retreat()`・`circle(side)`（打たずに足だけ）・12 個の数の配列（生の層。`BrainControl.RawFields`）。
+- 部品: `linear(sense, w)`（重みの和）・`pick(scores, temperature)`（softmax で引く）。見本は `games/MiniRing/Brains/examples/policy.luau`。目録の `mind.params`（名前 → 数）がスクリプトの `params` になる。
+- 読める物: `sense` の 24 欄（`BrainControl.SenseFields`: 間合い・自分と相手の体・相手の刃の先・場の縁・技の途中か）、全局 `techniques`（使える技の名前）・`ranges`（技の間合い [m]）・`params`、`rand()`（試合の種から決まる 0〜1）。
+- 砂場: 時計（`os`）・`math.random` は無い（試合が同じ種で同じになるように）。全局は書き換えられない。1 回の判断の命令の数に上限（無限ループは止まる）。
+- 読み込みのときに組んで確かめる。組めない・知らない技の名前は、理由（と使える技の一覧）つきで止まる。スクリプトはパッケージのハッシュに入る（記録の再生は同じ脳でだけ一致）。
 
 ## 4. 答えの形と終わりの番号
 
@@ -126,7 +150,9 @@ vgv-fighter check <id|パス> [--vs <組み込みの id>] [--seconds 8] [--seed 
 
 `--quick` は 4 秒の試合・2 秒の立つドリル。ユーザーのフォルダのパッケージなら報告を `card/check.json`・`card/check.md` に書きます（card/ はハッシュの外なので、確かめてもハッシュは変わらない）。
 
-`result`: `target`・`steps[]`（name・status・detail・data）・`fighter`・`opponent`・`bout`（§5.3 と同じ形）・`passed`・`report`。
+`result`: `target`・`steps[]`（name・status・detail・data）・`fighter`・`opponent`・`bout`（§5.3 と同じ形）・`passed`・`report`。試合由来の段には、ID 指定かつ 300 秒以下のとき `scene`（spar の red・blue・seed・seconds）を足します。同じルートのパッケージが必要です。立つ・読み込み・スキーマの場面は未対応です。MCP の `fighter_check` は `scenes` 引数を受け付け、場面が利用可能なら返します。
+
+`drill-attack` は対象の体とスタイルで攻撃ドリルの技 1・溜め 0.08・間合い 1.05 を 1 本、標準の受け手に対して計測します。`drill-guard` は既存の刀の型 kesa による頭・胸への各 1 試行を集計します（照準 Gain 1・Lead 0.4・MaxShift 1.4・ForwardGain 0.5）。各試行は 4 秒、種は check の指定値です。対象のスタイルに従うため守り手も攻撃する場合があります。各段の `scene` の `type`, `fighter`, `seed`, `seconds` を MCP の `drill_scene` に渡すと窓なしで同じ `data` を再計算できます。パッケージの内容とゲームの版は計測時と同じものが必要です。
 
 ### 5.3 bout — 試合を回す
 
@@ -267,7 +293,7 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
 | `schema` の fail「… は知らない欄です」 | 綴りと大文字・小文字（camelCase）。能力値の欄は作れない |
 | 「education.vs の相手 'x' は名簿にいません」 | 組み込みか、同じユーザーのフォルダの id だけ |
 | 「mind.controller 'x' はこの体と教科書では選べません」 | `mind` を外す（自動）。差し替えは段 P2 |
-| 「… は段 P1/P3/P4 のための予約」 | `extends`・`mind.scripts`・`body/`・`moves/`・`mind/` を外す |
+| 「… は段 P1/P3 のための予約」 | `extends`・`body/`・`mind/mind.json` を外す |
 | stand の fail | 体格の比（脚・身長）・はめる物・武器を雛形に近づける |
 | techniques・hits の warn | `--vs`・`--seed` を変える。`debug bottrace` で間合い（`distR` と `desired`）を見る |
 | determinism の fail | ゲームの不具合。報告する（パッケージでは直せない） |
@@ -276,6 +302,44 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
 | train が `train-nothing-held` | 短い練習では区間が広い。`--steps`・`--evals`・`--heldout` を増やすか別の `--seed` |
 
 ---
+
+
+## MCP（S0）
+
+`vgv-fighter mcp` は標準入出力の MCP サーバー。標準出力は JSON-RPC 専用、ログは標準エラー。公式 C# SDK `ModelContextProtocol 2.3.1` を使う。パスは配布した実行ファイルに合わせる。
+
+```sh
+claude mcp add vgv-fighter -- "C:\path\to\vgv-fighter.exe" mcp
+```
+
+Claude Desktop の `claude_desktop_config.json`（他のクライアントも stdio の command / args は同じ）:
+
+```json
+{"mcpServers":{"vgv-fighter":{"command":"C:\\path\\to\\vgv-fighter.exe","args":["mcp"],"env":{"VGV_FIGHTER_ROOT":"C:\\Users\\me\\fighters"}}}}
+```
+
+`tools/list` が各引数の JSON Schema を返す。引数の `root` は任意で、CLI の `--root` と同じ。MCP の pack と debug は output を省略するとユーザーフォルダ内（それぞれ <id>.zip と <red>_vs_<blue>_<kind>）へ書く。CLI のカレントディレクトリ既定とは異なる。出力先を使うツールの `output` は CLI の `--out`。
+
+| ツール | 主な引数 |
+|---|---|
+| `fighter_list`, `kit_version` | `root`（一覧のみ） |
+| `fighter_new` | `id`, `from`, `textbook?`, `name?`, `force?` |
+| `fighter_read` | `id`。目録と解決済みスタイルを返す |
+| `fighter_edit` | `id`, `edits: [{path, value}]` |
+| `fighter_render` | `id`, `view: front\|side\|oblique`, `size: 128..1024`（正方形） |
+| `fighter_check` | `id`, `quick?`, `vs?`, `seconds?`, `standSeconds?`, `seed?`, `report?` |
+| `drill_scene` | `type: drill-attack\|drill-guard`, `fighter`, `seed`, `seconds`, `root?` |
+| `fighter_bout` | `red`, `blue`, `seconds?`, `seed?`, `output?`, `replay?` |
+| `fighter_train` | `id`, `drill: bag\|mitts`, `steps?`, `evals?`, `heldout?`, `seconds?`, `seed?`, `dryRun?` |
+| `fighter_pack`, `fighter_import` | `id`, `output?` / `path`, `force?` |
+| `fighter_replay`, `fighter_fit_profile`, `fighter_schema` | `path` / `id` / `output?` |
+| `fighter_debug` | `kind: bottrace\|hitlog`, `red`, `blue`, `who?`, `seed?`, `seconds?`, `from?`, `to?`, `kinds?`（hitlog）, `output?` |
+
+編集パスはドット区切り。例: `{"id":"my-boxer","edits":[{"path":"name","value":"My Boxer"}]}`。既存の親オブジェクトと配列の添字をたどる。組み込み・`id`・`format`・`order` は編集できない。全変更後にスキーマとゲームの厳格な読み込みを通してから置き換え、失敗時は元の目録を残す。体格の変更は `profile.heightCm`・`profile.weightKg` と整合する値を同じ edits に含める。
+
+通常の道具は CLI と同じ `vgv-fighter-kit/1` の JSON 封筒を MCP の text content に返し、失敗時は `isError` と `errors[].field/message/messageEn` を返す。画像は `image/png` の image content。GPU の画面外描画を使い、失敗時は正面だけ既存の CPU 肖像へ切り替える（横・斜めは理由を返す）。check の cards は従来どおり作らない。
+
+`fighter_check`・`fighter_bout`・`fighter_train` は progress token があると通知する。取消し時、試合の一時リプレイと練習の一時コピーは片付け、練習対象の目録を変更しない。練習のコピーと確定処理中は短い処理単位で取消しを確認し、確定中は最後まで完了する。
 
 ## 10. 記録
 
@@ -289,3 +353,63 @@ dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -
   - 発行の確かめ（3 回目）: 教科書 swarmer の新しいパッケージで `train --drill bag --steps 6 --evals 4 --heldout 8 --seconds 6 --seed 1` → 採った 4・持ちこたえた 2（リアフックの頭の横 0.12 → 0.216、リードアッパーの頭の横 −0.04 → −0.136。使わなかった 8 種で 0.454 → 0.502 J/本・0.218 → 0.244 J/本、どちらも区間が 0 より上）→ check 合格 → bout 0。Debug のビルドの dry-run と同じ数字（ビルドによらず同じ）。組み込みの train は 2。前からの check のチェックサム `8a359eda9d4a2a02`・bout の `88684647abba0995` は変わらない。
   - テスト: `FighterKitTrainTests`（5、速い: 書き込みの往復・範囲・決定性・断る場合・捨てた一歩の幅・間合いの上げ下げ）・`FighterKitTrainRunTests`（1、slow: 実際の練習 2 回が同じファイル・教育と記録の外は変わらない・練習の後も check を通る）。
   - 残した穴: `trainlab` の表の「教育の差分」は採った一歩の全部（持ちこたえなかった一歩も含む）で、`train` が書く物より多い。短い練習は持ちこたえる一歩が少ない。
+
+## スタジオの窓（vgv-studio、S1）
+
+AI エージェントがファイターを組み上げていく様子を 3D の窓で見る。`vgv-fighter` と同じフォルダに `vgv-studio.exe` を置く（`dotnet publish games/MiniRing.Studio -c Release -r win-x64 --self-contained true` を同じ出力先へ）。窓だけでも開ける: `vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link]`。
+
+- **場面 `stand`**: 試合と同じ `BoxingGame`（`StepStage`: 構えて立つ指令だけ）で、ロープの無い台（`RingLayout.BalanceStage`）に立つ。相手（組み込みの 1 人）も向かい合って立つ（S4 でダミーにする）。マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面寄りの斜め / 横 / 上。右に 10 cm 刻みの背丈の物差し。
+- **ファイルの見張り**: 表示中のパッケージの `fighter.json` が変わると、200 ms 待ってから厳しい読み込みを通し、通れば世界を作り直す。通らなければ前の体のまま、画面上に赤で理由を出す。**変わった部位は 1.5 秒、黄色い枠が光る**（寸法・はめる物・武器だけを前の体と比べる。描画だけ）。
+- **活動の流れ**: 画面左の帯（新しい行が上、最大 8 行、古い行は薄く）。MCP の道具を呼ぶと自動で 1 行出る（`fighter_edit …: body.build.height = 1.08`、長い道具の進捗は 1 秒に 1 回まで）。
+- **つなぎ**: 窓は起動すると名前付きパイプ（このユーザーだけ・この PC の中だけ）を開き、起動ごとの合言葉とともに `<ユーザーのフォルダの隣>\studio\session.json`（既定 `%LOCALAPPDATA%\MiniRing\studio`）へ書く（終わるとき消す）。合言葉が違う要求は拒む。やり取りは JSON の 1 行ずつ（`games/MiniRing/Studio/StudioSession.cs`）。
+
+MCP の道具（`vgv-fighter mcp --studio auto|always|never`、既定 auto = `studio_open` を呼んだら開く）:
+
+| 道具 | 中身 |
+|---|---|
+| `studio_open(id?, root?)` | 窓を起動してつながるまで待つ（開いていればつなぐだけ）。窓が無い・起動できないときは理由を返す |
+| `studio_status` | 開いているか・表示中のファイター・場面・カメラ |
+| `show(id, scene="stand", camera?)` | 窓に表示（camera: front / side / top） |
+| `narrate(text)` | 活動の流れに 1 行（窓が無ければ何もしない） |
+| `capture(id?, view="oblique", width=512)` | 体の PNG。**窓の画素そのものではなく、窓が表示中のファイター（または `id`）を画面外で描いた絵**（S0 の `fighter_render` と同じ描画） |
+
+`fighter_edit` は、`body.build` を編集して `profile.heightCm`・`profile.weightKg` を同じ編集で指定していなければ、体から決まる値へ**自動で合わせる**（`fit-profile` と同じ式）。体格 1 項目の編集で厳しい読み込みを通る。
+
+## スタジオの測定（S2 作業途中）
+
+MCP の `measure(id, kind)` は `kind` に `body`・`circulation`・`materials` を指定する。窓がなくても、ファイターを試合と同じ経路で生成し、生成直後の体を読む。項目名の `Meters`・`Kg`・`Watts`・`Joules`・`Bpm` は単位、`Fraction`・`Ratio` は無次元の割合。心拍数は見た目の換算である。例えば `{"id":"<id>","kind":"circulation"}` は JSON 封筒の `result.measurement` に `heartCapacityWatts`・`bloodOxygenFraction`・`regions` などを返す。
+
+窓の C キーは組み込みの体質を順に表示用の体に重ねる。ファイルは保存しない。M キーで循環と部位ごとの剛体質量を切り替え、N キーで質量表を次ページに送る。剛体 ID は左右や多足の位置を直接示さない。CT と配布版の MCP 接続確認は未完了。
+
+### ファイターカード（窓の右上、2026-12-12）
+
+窓の既定の表示は、一目で分かる 1 枚のカード。主役は **体重と階級**（`WeightClasses`: IVF の 5 階級、階級の目盛りと「次の階級まで あと何 kg」）と **基礎性能 4 本**（`BaseStats`: パワー = 筋の断面、脚力 = 脚のトルク、リーチ = 腕の長さ、体力 = 心臓の上限。基準の体 = 100、バーの真ん中が標準）。どれも見えている体から出る値で、手で書いた能力値は無い（§1.7）。身長・体質（変えたときだけ）は脚注に小さく。酸素の鎖・部位の質量のような細かい値は **M キー**で順に切り替える詳細（カード → 酸素の鎖 → 部位の質量 → カード）に回した。
+階級の表は `games/MiniRing.Arena/Orgs/ivf.json` と同じ値（`StudioCardTests` が一致を確かめる）。
+
+CT の試作は T キーでカードとは独立に表示する。Tab で横断・前額・矢状を切り替え、`[`・`]` または CT 板上の右ドラッグで位置を動かす。桃色は損傷・欠損。読み込み時の姿勢を基準とし、分離した破片の追跡と実画面の確認は未完了。
+
+### 版の履歴（S6、MCP）
+
+`fighter_edit`・`fighter_train`・`fighter_restore` が目録を書き換えるたびに、書き換える前の目録を `card/history/<中身のハッシュ（sha256: の後ろ）>.json` に残す（card はハッシュと読み込みの外なので、パッケージの中身は変わらない）。同じ中身は 1 つにまとまり、上限は 50 版（古い物から消す）。
+- `fighter_history(id)`: 新しい順の一覧（`hash`・`savedUtc`・`bytes`・`isCurrent`）と今の中身のハッシュ。
+- `fighter_restore(id, hash)`: 別の所に作って厳しい読み込みを通ってから置き換える（失敗したら書かない）。置き換える前の今の目録も履歴に残るので、戻すのも 1 つの版（戻し直せる）。戻した後の中身のハッシュは、その版のハッシュと同じ。今と同じ中身なら何もしない（`changed: false`）。組み込みのファイターには履歴がない。
+- 残り（S6）: 窓の `ask_user`・指摘 `get_feedback`・2 版のゴースト重ね。`fighter_new --force` の履歴は未対応。
+
+### 窓で聞く・指す（S6、MCP）
+
+- `ask_user(question, options[1〜4], timeoutSeconds=120)`: 窓の真ん中に質問のカード（暗い紺と金、FighterCard と同じ雰囲気）を出し、クリックか番号キー 1〜4 で答える。答え `{answered, choice, choiceIndex}`、時間切れ `{timedOut}`、窓が無い・使わない設定なら `{unavailable, reason}`（エージェントはチャットで聞く）。待つ間もほかの要求（narrate など）は受ける。文字入力欄は作っていない（エンジンに文字入力の口が無い。自由な答えはチャットで受ける）。
+- `get_feedback()`: ユーザーが窓で **P キーか中ボタン**を押した位置の部位（光線に最も近い部位の中心、`FeedbackPins.PickRadiusMeters` 内だけ）が「ピン」として溜まる。`{n, t, fighter, scene, part, position, speed, distanceFromRay}` を返して空にする。言葉はチャットで受け、エージェントはピンで「どこを指したか」を知る。画像は `capture`、時刻の記録・目標の手や関節の値・J は S3 の記録ができてから足す。
+- `compare_versions(hash?)`: 履歴の版（`fighter_history` の hash）の体を、今の体に**半透明（0.35）で重ねる**（ゴースト）。ゴーストは別の世界（同じ場面）で同じ入力を受けるので、互いに当たらず、重ねて描くだけ。描くのは体の層だけで、部屋・床・相手は本物の世界のまま。hash を省くか `off` で消す。編集しても、ゴーストは選んだ版のまま（前と今の比べに使う）。今の体のほうが小さいと、ゴーストの大きい体が周りに出る（大きい体に重ねると内側に隠れる）。窓の中の版の一覧から選ぶ操作は未実装（MCP から指定）。
+# 窓なしスパーリング（S4 中核）
+
+窓では `vgv-studio --scene dummy --dummy guard` または `show(id, scene="dummy", dummy="guard")` のように、`still`・`guard`・`evade` の入力を相手に使える。`--dummy` / `dummy` は stand・bag にも指定できる。省略時は dummy 場面だけ still、ほかは従来の立ち姿。`play` は窓が接続されていれば、同じ技・秒数・種で bag 場面を作り直して再生する。窓がない場合は従来どおり数字だけ返す。窓と MCP は同じファイターフォルダを使う必要がある。
+
+MCP `spar(red, blue, seconds=30, seed=1, dummy=null, root=null)` は同じ試合の `BoxingGame` を描画せずに進める。`red` と `blue` は名簿またはユーザーのファイター ID。`dummy` に `still`・`guard`・`evade` を指定すると青の入力だけを置き換える。`blue="dummy"` の場合は標準の素手の体を使う。時間は 0 より大きく 300 秒以下。勝者、取ったラウンド、与えた損傷点・ダウン、被弾部位別の損傷点、チェックサムを返す。勝者は既存の `fighter_bout` と同じ集計上の判定で、部位別はボクセルの欠損量ではなく被弾イベントの点数。同じ版・ファイター・種・時間なら再現できる。
+
+窓での試合表示、ユーザー操作と記録、動画はまだ対応していない。
+
+### check の一覧と場面（S5W）
+
+`vgv-studio --fighter <id> --scene checks` または MCP `show(id, scene="checks")` で check を別の仕事として実行し、窓に進みと結果を出す。bout・techniques・self-weapon・determinism・drill-attack・drill-guard の順で、成功は緑、注意は黄、失敗は赤、場面が無い・再生できない項目は理由付きの灰色。項目をクリックすると同じ種・秒・ファイターの場面を再生する。守りドリルは頭と胸の 2 試行を順に表示する。一覧に戻るにはもう一度 `show(id, scene="checks")` を呼ぶ。
+
+MCP `studio_play_scene(scene)` は `fighter_check` の結果にある `scene` オブジェクトをそのまま受け取る。窓が無い、無効な scene、またはドリルのファイターフォルダが窓と違う場合はエラーを返す。場面はファイルのスナップショットではなく再生時のファイターを読み直すため、check 後にファイルを編集すると結果が変わり得る。

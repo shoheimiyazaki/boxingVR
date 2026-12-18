@@ -21,7 +21,7 @@ public static class BlindHud
     public static IReadOnlyList<UiShapeDraw> Shapes(BoxingGame game, Vector2 screenSizePixels)
     {
         ArgumentNullException.ThrowIfNull(game);
-        var vision = game.Player.Voxels?.Vision ?? VisionState.Healthy;
+        var vision = game.Player.Vision;
         var shapes = new List<UiShapeDraw>();
         foreach (var (loss, onLeft) in new[] { (1f - vision.Left, true), (1f - vision.Right, false) })
         {

@@ -57,6 +57,16 @@ public sealed record FighterTuning
         Foot: new Vector3(0.05f, 0.04f, 0.135f));
 
     /// <summary>
+    /// 関節をまたぐ肉が引かれて裂けるまでに、引きが続く時間 [s]（体の版 142、<see cref="Fighter.FindTornJoints"/>）。関節の拘束が 1 歩（1/240 秒）だけ
+    /// 出す衝撃の力は、肉を裂く応力ではなく接触の数値的なはね返りの混じった尖りで、健康な肘（保持力 500〜1700 N）でも一歩だけ保持力を越えた
+    /// （2 つの VFC 試合 8 種 × 3 組の測定: 引き ÷ 保持力の 99.99 パーセンタイル 0.4〜0.7、最大 1.3〜3.3。尖りを引きとして数えると健康な腕が落ちた）。
+    /// 引きを、この時間の一次の遅れ（指数平均）に通してから保持力と比べる: 尖りは薄まり、引きずられ続ける（杖や棍棒に捕まれた腕）引きだけが残る。
+    /// 組織が裂けるのは力を受けた時間の積み重ねで、数ミリ秒の尖りでは裂けない（実物の肉・腱の裂けは、荷重の立ち上がりが 10 ms の桁より速いと強さが上がる）。
+    /// 値 0.02 は 5 歩分で、拘束の 1 歩の尖り（3 倍まで）を保持力の 6〜7 割へ薄める最小の長さ。
+    /// </summary>
+    public float JointLoadSeconds { get; init; } = 0.02f;
+
+    /// <summary>
     /// 関節の重なり代 [m]: 子の部位の箱が、関節から親の側へはみ出す長さ。Aigis の既定（3cm）は 1.7m の体用で、60cm の体では
     /// 前腕が肘から後ろへ 3cm（前腕の 1/4）飛び出していた。体の縮尺に合わせる。
     /// </summary>
@@ -714,6 +724,63 @@ public sealed record FighterTuning
     public float ElbowStopHz { get; init; } = 35.75f;
 
     /// <summary>
+    /// 柄を握った手首の関節（自在継手と、屈曲・偏りの可動域の止め: <c>Fighter.Arm.AddWristStops</c>）のばねの固有振動数 [Hz]。肘の止め
+    /// <see cref="ElbowStopHz"/> と同じ値（靭帯と骨の当たりで止まる関節。固さ ∝ 振動数²、240 Hz の歩で安定に解ける上限の内）。
+    /// </summary>
+    public float WristStopHz { get; init; } = 35.75f;
+
+    /// <summary>
+    /// 柄を握る手の肘の向き（<c>Fighter.Arm.GripSwivel</c>）を選ぶ手首の負担で、可動域の止めを越える分に掛ける重み（中は角の比の 2 乗、越えた分は
+    /// これ × 越えた比の 2 乗を足す）。骨と靭帯に当たる角を、楽な側の角より強く避ける。10 は「止めを 10 % 越える」が「止めの手前 30 % で曲げる」と
+    /// 同じくらいの負担になる値（2026-12-16。2 乗だけで数えると、刀の構えで回内外を止めの外へ 20° 越える肘の向きを選んだ: wristcard）。
+    /// </summary>
+    public float WristOverLimitWeight { get; init; } = 10f;
+
+    /// <summary>
+    /// 武器を手に置くとき（<c>Fighter.Arm.Wield</c>: 試合の始め・持ち替え）に、刃先を体の前へ向ける手首の偏り・前腕の回内外を選ぶ範囲（可動域に対する割合）。
+    /// 止めの手前に置くので、手首の止めは置いた歩から効く（可動域の外で握ると止めを待つ: <c>Fighter.Arm.EngageWristStops</c>）。
+    /// </summary>
+    public float WieldRangeShare { get; init; } = 0.8f;
+
+    /// <summary>
+    /// 柄を握る手の肘の向きの選び（<c>Fighter.Arm.GripSwivel</c>）で、肘を今までの向き（<c>Pole</c>: 下・外・やや後ろ）から体の内へ回せる肩の回旋の可動域 [rad]。
+    /// 負担は手首と同じ式（比の 2 乗、越えた分は <see cref="WristOverLimitWeight"/> 倍）で、手首の負担と 1 つの式で比べる。人の肩は腕を前へ出したまま肘を内へ
+    /// 入れると内旋の止め（約 70°、上腕を体から離した姿勢では残りが少ない）に当たり、胸の前へ肘が入る形は打つ・斬る力を出せない。
+    /// </summary>
+    public float GripSwivelInwardRadians { get; init; } = 45f * MathF.PI / 180f;
+
+    /// <summary>
+    /// 肘の向きの選びで、肘を今までの向きから外・上へ張れる肩の回旋の可動域 [rad]（<see cref="GripSwivelInwardRadians"/> の反対の側。外旋と肩の外転で内より広い）。
+    /// </summary>
+    public float GripSwivelOutwardRadians { get; init; } = 90f * MathF.PI / 180f;
+
+    /// <summary>
+    /// 肘の向きの選びで、肩の回旋が可動域（<see cref="GripSwivelInwardRadians"/>・<see cref="GripSwivelOutwardRadians"/>）を越えた分に掛ける重み（越えた比の 2 乗 × これを足す）。
+    /// 肩の可動域は楽に回せる範囲で、手首のような骨と靭帯の止めではないので、手首（<see cref="WristOverLimitWeight"/> 10）より軽い。10 では刀の向きを大きく振った指令で
+    /// 肘が回れず、前腕のねじりが止めを 98° 越えた（`WristRangeTests`、許容 30°）。6 で 77°、4 以下で許容の中。2 は試合の中で肘が内へ 45° を越える時間が
+    /// いちばん少なかった（elbowcard jin 対 jin: 1〜5 %。4 で 3〜18 %）。
+    /// </summary>
+    public float GripSwivelShoulderOverLimitWeight { get; init; } = 2f;
+
+    /// <summary>
+    /// 肘の向きの選びで、前の歩に選んだ向きから離れる分の負担（1 − cos の角。半回転で 2 × これ）。手首の負担が近い 2 つの向きの間で肘が歩ごとに
+    /// 跳ぶと、構えの刀の切っ先が止まらず（平均 1.4 m/s。前の握りで 0.5 m/s）、相手の守り（ThreatSpeed 0.48 m/s）が構えのまま打たれると読み続けて、
+    /// 刀どうしが 40 秒の間 1 つも技を出さなかった。候補の刻み（10°）を放物線で詰めた上で、0 では刀の技 0 種、0.25 で 10 種以上（`FormSwordsmanTests`、2026-12-16）。0.5 では刀の向きを
+    /// 大きく振った指令で、肘が逆の側へ回れずに前腕のねじりが止めを 59° 越えた（`WristRangeTests`。0.25 で許容の 30° の中）。
+    /// 肩の筋が一歩で腕を半回転させないことに当たる。
+    /// </summary>
+    public float GripSwivelPreviousBias { get; init; } = 0.25f;
+
+    /// <summary>
+    /// 前腕の回内（掌を下へ返す）の可動域 [rad]、回内外の中間（親指が上）から。人の値 80°（AAOS・Norkin &amp; White の標準値）。この体の肘は 1 自由度の
+    /// 蝶番で前腕がひねれないので、柄を握った手の関節（<c>Fighter.Arm.AddWristStops</c>）のねじりの止めに持たせる（DEBT「握る拳の形と向き」）。
+    /// </summary>
+    public float ForearmPronationRadians { get; init; } = 80f * MathF.PI / 180f;
+
+    /// <summary>前腕の回外（掌を上へ返す）の可動域 [rad]、回内外の中間から。人の値 80°（<see cref="ForearmPronationRadians"/> と同じ出どころ）。</summary>
+    public float ForearmSupinationRadians { get; init; } = 80f * MathF.PI / 180f;
+
+    /// <summary>
     /// 肘の関節（上腕と前腕をつなぐ位置の拘束）のバネの固さ [Hz]。物理エンジンの既定 8.94 Hz では、拳を打ち出す間に前腕が上腕から
     /// 最大 32 mm（セル 2 つ強）離れ、肘に隙間が見えた（右ストレート、punchlab。20 Hz で 9.5 mm・30 Hz で 4.8 mm・45 Hz で 2.5 mm）。
     /// 実際の肘は靭帯と関節包で隙間が開かないので、隙間がセルの半分（7 mm）を下回る固さにする。240 Hz の歩みで安定に解ける範囲
@@ -1151,6 +1218,98 @@ public sealed record FighterTuning
 
     /// <summary>臓器がこの割合より少なくなったら死ぬ。</summary>
     public float OrganDeathFraction { get; init; } = 0.5f;
+
+    // ── 出血と脳の酸素（2026-12-16、Fighter.Circulation.cs・docs/VOXEL_DAMAGE.md「出血と脳の酸素」）。値は人の生理学の値。合わせた値は WoundDischarge だけ。
+
+    /// <summary>体重 1 kg あたりの血の量 [m³/kg]: 成人男性 70 ml/kg（教科書の 65〜75 ml/kg の中ほど）。</summary>
+    public float BloodVolumePerKg { get; init; } = 70e-6f;
+
+    /// <summary>無傷の平均動脈圧 [Pa]: 93 mmHg（120/80 の平均）。傷から血が噴き出す速さ √(2P/ρ) の元。</summary>
+    public float MeanArterialPressure { get; init; } = 12_400f;
+
+    /// <summary>血の密度 [kg/m³]。</summary>
+    public float BloodDensity { get; init; } = 1060f;
+
+    /// <summary>大動脈の半径 [m]（成人の上行大動脈の径 25 mm）。動脈の太さは、これと養う組織の流れから Murray の法則で出す。</summary>
+    public float AortaRadius { get; init; } = 0.0125f;
+
+    /// <summary>大動脈の半径に対応する安静の心拍出 [m³/s]: 5 L/分。</summary>
+    public float ReferenceCardiacOutput { get; init; } = 83e-6f;
+
+    /// <summary>
+    /// 傷の流量係数（0..1）: 開いた動脈の断面から、圧で決まる噴き出す速さで出る流れに対する、実際の出血の割合。鋭い穴の流量係数 0.6 に、傷の通り道と
+    /// 周りの組織が押さえる（タンポナーデ）分を含めた実効値。0.08 は合わせた値: 大腿動脈が断たれて、手当てが無ければ 2〜3 分で血の 4 割を失う
+    /// （外傷学の「大腿動脈の出血で数分で死ぬ」）ように選んだ（docs/DEBT.md「出血と脳の酸素」）。
+    /// </summary>
+    public float WoundDischarge { get; init; } = 0.08f;
+
+    /// <summary>肺の循環の平均の圧の、体の動脈の圧に対する割合: 15 mmHg ÷ 93 mmHg。肺の傷は太い通り道でも低い圧で出る。</summary>
+    public float PulmonaryPressureShare { get; init; } = 0.16f;
+
+    /// <summary>
+    /// 断たれきった動脈が縮んでけいれんする分（0..1）: 開き c の出血は c ×（1 − これ × c²）。1 まで断たれると半分、途中まで（c ≈ 0.8）がいちばん多い
+    /// （外傷学: 完全に断たれた動脈は縮んで血栓ができやすく、一部の裂け目のほうが出血が続く）。
+    /// </summary>
+    public float ArteryRetraction { get; init; } = 0.5f;
+
+    /// <summary>細い流れが固まって止まる時定数 [s]: 小さな動脈・毛細血管は 1 分ほどで血小板と血管の収縮で止まる（皮膚の出血時間の 2〜7 分の短い側）。</summary>
+    public float ClotSeconds { get; init; } = 60f;
+
+    /// <summary>固まりにくさの目安の流れ [m³/s]（1 ml/s）: これより速い流れほど、固まる時定数が比例して長い（太い動脈の噴き出す血は固まらない）。</summary>
+    public float ClotFlow { get; init; } = 1e-6f;
+
+    /// <summary>代償で圧を保てる血の喪失の割合: 3 割（ATLS の出血の分類 II まで、収縮期の圧は保たれる）。</summary>
+    public float CompensatedLoss { get; init; } = 0.3f;
+
+    /// <summary>代償の範囲で下がる圧の割合: 1 割。</summary>
+    public float CompensatedDrop { get; init; } = 0.1f;
+
+    /// <summary>血が心臓を満たせず心臓が止まる喪失の割合: 55%（分類 IV の 4 割を超えると圧が保てず、5〜6 割で心停止）。</summary>
+    public float ArrestLoss { get; init; } = 0.55f;
+
+    /// <summary>脳の血の流れの自己調節の下限（平均動脈圧の割合）: 60 mmHg ÷ 93 mmHg。これより上では脳の流れは一定、下では圧に比例して落ちる。</summary>
+    public float AutoregulationFloor { get; init; } = 0.65f;
+
+    /// <summary>頭へ入る流れのうち首の動脈（頸動脈）が運ぶ割合: 8 割（残りは背骨の中の椎骨動脈で、ボクセルに無い）。</summary>
+    public float CarotidShare { get; init; } = 0.8f;
+
+    /// <summary>
+    /// 脳の組織の酸素の蓄えを、無傷の脳が使う速さで使い切る時間 [s]。脳の流れが止まると 6〜10 秒で意識が無くなる（失神・頸の圧迫の観察）: 8 秒で、
+    /// 流れが 0 になって 6〜7 秒、無傷の 3 割に落ちて 10 秒ほどで意識がダウンの線を割る（BleedingProbe）。
+    /// </summary>
+    public float BrainOxygenSeconds { get; init; } = 8f;
+
+    /// <summary>
+    /// 心臓の筋肉の酸素の蓄えを、無傷の心臓が使う速さで使い切る時間 [s]（使い方・取り込みの余地は脳と同じ式: <see cref="BrainBasalDemand"/>・<see cref="BrainExtractionReserve"/>）。
+    /// 冠動脈の流れが止まると心筋は 1 分ほどで縮めなくなる（虚血の 60 秒で収縮が止まる観察）: 30 秒。</summary>
+    public float HeartOxygenSeconds { get; init; } = 30f;
+
+    /// <summary>
+    /// 脳が働かなくても使う酸素の割合（無傷の脳の使う量に対する）: 0.4。脳のエネルギーの 5〜6 割はシナプスの働き（電気の活動）に使い、残りは細胞を保つ分
+    /// （電気が止まっても使う）。
+    /// </summary>
+    public float BrainBasalDemand { get; init; } = 0.4f;
+
+    /// <summary>
+    /// 組織の酸素が減ったときに血から取り込む割合を増やせる余地: 1（取り込みの割合は無傷の 35% から最大でおよそ 2 倍の 70% まで上がる。流れが落ちた脳は
+    /// 取り込みを増やして保つ）。組織の酸素が 0 のとき、入る量は流れ × 2。
+    /// </summary>
+    public float BrainExtractionReserve { get; init; } = 1f;
+
+    /// <summary>脳の働きが満ちている組織の酸素の割合: 0.5（流れでは無傷の半分の 25 ml/(100 g·分) で症状が出始める所に対応）。</summary>
+    public float BrainFullFlow { get; init; } = 0.5f;
+
+    /// <summary>脳の電気の働きが止まる組織の酸素の割合: 0.3（流れでは 15〜20 ml/(100 g·分) で脳波が平らになる所）。ここで意識は 0、下回った分が借りになる。</summary>
+    public float BrainSilentFlow { get; init; } = 0.3f;
+
+    /// <summary>脳の酸素の借りの限り [s]: 流れが完全に止まって 5 分（4〜6 分で脳が戻らなくなる）。借りがこれを超えたら死ぬ。</summary>
+    public float BrainDebtSeconds { get; init; } = 300f;
+
+    /// <summary>
+    /// 血の酸素（肺と筋肉のあいだの蓄え、<see cref="BloodOxygenStore"/> に対する割合）がこれより上なら、脳へ運ぶ酸素は満ちている（飽和の曲線の平らな所）。
+    /// 下ではこの割合に比例して落ちる。全力で打ち合っても肺が追いつく無傷の体では下回らない値（測定: docs/VOXEL_DAMAGE.md「出血と脳の酸素」）。
+    /// </summary>
+    public float BrainBloodOxygenFloor { get; init; } = 0.2f;
 
     /// <summary>
     /// 関節で 2 つの部位の格子が接しているとみなすセルの中心の距離の余裕 [セル]: 作ったときに中心の距離が「2 つのセルの大きさの半分の和

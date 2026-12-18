@@ -13,6 +13,9 @@ public sealed class ContinuousDefenseTests
 {
     private const float Reach = 0.4789f;
 
+    /// <summary>刀の構えの右手（受けの形は、ここからの動きが小さいものを選ぶ）。</summary>
+    private static readonly Vector3 KatanaGuard = FormSwordsman.Guard(WeaponKind.Katana).Right;
+
     private static FighterSense Sense(BladeSense blade = default, Vector3 hiltVelocity = default) =>
         new(new BodyFrame(Vector3.Zero, 0f), Reach, new Vector3(0f, 0.2817f, 0.9859f), new Vector3(0f, 0f, 0.9859f), OpponentAlive: true,
             SelfHead: new Vector3(0f, 0.2254f, 0f), OpponentBlade: blade, SelfArmed: true, Ring: RingLayout.Weapons,
@@ -54,17 +57,23 @@ public sealed class ContinuousDefenseTests
     }
 
     [TestMethod]
-    public void OverheadBlow_IsMetByANearlyHorizontalBlade_AboveTheHead()
+    public void OverheadBlow_IsMetAboveTheHead_ByABladeAcrossTheIncomingLine()
     {
         var hilt = new Vector3(0f, 0.7042f, 0.6197f);
         var tip = new Vector3(0f, 0.8451f, 0.1408f);
         var sense = Sense(new BladeSense(true, hilt, tip, new Vector3(0f, -5.035f, -0.8392f)), new Vector3(0f, -1.678f, 0f));
         var defense = SwordDefense.Continuous;
         var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
-        var frame = WeaponDefense.Parry(sense, threat, defense, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ);
-        var contact = frame.Right + (frame.Blade * (defense.Forte * 1.7f));
-        Assert.IsTrue(MathF.Abs(frame.Blade.Y) < 0.25f, "上からという種類の分岐を使わず、幾何から刀が水平になる");
-        Assert.IsTrue(contact.Y * Reach > sense.SelfHead.Y, "迎える所は頭の上");
+        var frame = WeaponDefense.Parry(sense, threat, defense, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ, KatanaGuard);
+        // 上からという種類の分岐を使わず、幾何から: 自分の刀のうち、着く時の来る線にいちばん近い所（迎える所）は頭の上で、刀は来る線と交わる。
+        // （2026-12-15 まで刀は来る線と直角・頭の上で水平に決め打ちだった。今は腕の届き・手首の内で構えから近い形を選ぶので、刀の傾きは固定しない。）
+        var a = threat.Line.Predict(0f, threat.Time, threat.Arc) / Reach;
+        var b = threat.Line.Predict(1f, threat.Time, threat.Arc) / Reach;
+        var meet = Enumerable.Range(0, 41).Select(i => frame.Right + (frame.Blade * (1.7f * i / 40f)))
+            .MinBy(p => Vector3.Distance(p, WeaponDefense.ClosestOnSegment(p, a, b)));
+        Assert.IsTrue(meet.Y * Reach > sense.SelfHead.Y, "迎える所は頭の上");
+        var cross = MathF.Acos(MathF.Abs(Vector3.Dot(frame.Blade, Vector3.Normalize(tip - hilt))));
+        Assert.IsGreaterThanOrEqualTo(defense.ParryFit.MinCross - 1e-4f, cross, "刀は来る線と交わる（平行に近くない）");
     }
 
     [TestMethod]
@@ -78,8 +87,9 @@ public sealed class ContinuousDefenseTests
             var sense = Sense(new BladeSense(true, hilt, tip, velocity), velocity);
             var line = WeaponDefense.Lines(sense, false)[0];
             var threat = new WeaponThreat(tip, velocity, 0.1678f, Vector3.Zero, 1f, line);
-            var frame = WeaponDefense.Parry(sense, threat, SwordDefense.Continuous, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ);
-            Assert.IsTrue(frame.Edge.X < -0.9f, "突きは体の外側へ横に押す");
+            var frame = WeaponDefense.Parry(sense, threat, SwordDefense.Continuous, 1.7f, SwordForms.KatanaSpacing, Vector3.UnitZ, KatanaGuard);
+            // 押す向き（刃の面の向き）は突きの線に直角（線に沿っては押せない）で、体の外側（-X）へ。真横からの傾きは、腕の届きの内で構えから近い形を選んだ分。
+            Assert.IsTrue(frame.Edge.X < -0.5f, "突きは体の外側へ押す");
             Assert.IsTrue(MathF.Abs(frame.Edge.Z) < 0.01f);
         }
     }
@@ -173,7 +183,7 @@ public sealed class ContinuousDefenseTests
         var forms = SwordForms.Katana();
         var technique = new MotionTechnique(forms[0].Name, WeaponKind.Katana, forms[0], 1.127f);
         var library = new SwordLibraryLab.Library(new() { [WeaponKind.Katana] = forms[0].Frames[0] }, [technique]);
-        var attack = new GuardLab.Attack("突き", false, WeaponKind.Katana, true,
+        var attack = new MiniRing.Training.GuardTrial.Attack("突き", false, WeaponKind.Katana, true,
             seed => new SwordsmanBot([technique], forms[0].Frames[0], seed, 1.77f, rest: 1000f));
         var variant = GuardLab.Comparison[^1];
         Assert.AreEqual(GuardLab.Run(attack, library, variant, 31, 3.357f), GuardLab.Run(attack, library, variant, 31, 3.357f));

@@ -172,4 +172,102 @@ public sealed class HitAndAwayTests
 
         Assert.IsGreaterThan(used, bot.Used.Count, "within a few seconds it strikes again instead of backing away for good");
     }
+
+    /// <summary>遠い技（面、1.27 m）と近間の技（0.5 m）を持ち、近間の技は計画に入れない（<see cref="SwordsmanBot.PlanMinReach"/>）剣士。間合いの取り合いの型は持たない。</summary>
+    private static SwordsmanBot TwoRangeBot() =>
+        new([new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 1.268f), new MotionTechnique("inner", WeaponKind.Katana, SwordForms.Katana()[0], 0.5f)],
+            Guard, seed: 1, rate: 1.055f, defense: SwordDefense.None) { PlanMinReach = 0.93f };
+
+    [TestMethod]
+    public void AgainstAShorterReach_ItBacksOutToItsOwnRange_InsteadOfMeetingHimUpClose()
+    {
+        // 相手が剣を持っていれば（届く距離が同じくらい）、胸の付く近さ（0.5 m）では近間の技で迎える（今までの立ち合い）。
+        var armed = TwoRangeBot();
+        _ = armed.Read(Facing(0.5f), 1f / 60f);
+        Assert.AreEqual("inner", armed.Current?.Name, "against a sword it meets a close opponent with its close technique");
+
+        // 相手が素手なら（届く距離が自分より短い）、近間の技で迎えず、相手の届く距離の外の自分の間合いへ下がる。式は同じ（届く距離の差）。
+        var bot = TwoRangeBot();
+        var command = bot.Read(Facing(0.5f) with { OpponentBlade = default }, 1f / 60f);
+        Assert.IsNull(bot.Current, "against bare hands it does not strike from inside their reach");
+        Assert.IsLessThan(-0.5f, command.MoveWorld.Z, "it steps back out of their reach");
+    }
+
+    [TestMethod]
+    public void WhenTheOpponentLetsGoOfHisWeapon_TheReachItSawIsForgotten()
+    {
+        // 相手の振りを読む（見て覚える）のは守りの読みなので、守りを持つ剣士。
+        var bot = new SwordsmanBot([new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 1.268f)], Guard, seed: 1, rate: 1.055f, defense: new SwordDefense());
+        // 相手が剣を速く振る。
+        for (var i = 0; i < 5; i++)
+        {
+            _ = bot.Read(Facing(1.972f, tipVelocity: new Vector3(6.714f, 0f, 0f)), 1f / 60f);
+        }
+
+        Assert.IsGreaterThan(0.2f, bot.SeenReach, "it remembers how far the swung sword came toward it (0.28 m here)");
+        // 剣を手放した: その剣の届きを忘れる。
+        _ = bot.Read(Facing(1.972f) with { OpponentBlade = default }, 1f / 60f);
+        Assert.AreEqual(0f, bot.SeenReach);
+    }
+
+    [TestMethod]
+    public void InAComboAgainstAShorterReach_ItStopsBeforeTheNextStrikeInsideHisReach()
+    {
+        using var game = new BoxingGame();
+        var reach = game.Player.ArmReach;
+        var combo = FormSwordsman.Techniques(WeaponKind.Katana, reach, WeaponCatalog.Textbook(WeaponKind.Katana).InnerMinReach!.Value).Single(t => t.Name == "flow-men-do-tsuki");
+        var curve = MotionAim.Curve(combo, reach);
+        Assert.IsGreaterThan(1, curve.Strikes.Count, "the combo has more than one strike");
+        var start = game.PlayerSense;
+        var at = start with { OpponentChest = start.Self.Origin + (start.Self.Forward * combo.Range) };
+
+        // 剣を持つ相手から始めた連続技を、最初の打ちの後まで進め、相手が胸の付く近さ（0.6 m）へ詰めてくる。
+        int Breaks(bool armed)
+        {
+            var bot = new SwordsmanBot([combo], FormSwordsman.Guard(WeaponKind.Katana), 1, SwordStance.Rate);
+            _ = bot.Read(HeldSword.With(at), 1f / 60f);
+            Assert.AreEqual(combo.Name, bot.Current?.Name, "starts the combo at its own range against a sword");
+            var first = curve.Strikes[0].Time / combo.Motion.Duration;
+            for (var i = 0; i < 600 && bot.TechniqueProgress <= first + 0.02f; i++)
+            {
+                _ = bot.Read(HeldSword.With(at), 1f / 60f);
+            }
+
+            Assert.AreEqual(combo.Name, bot.Current?.Name, "still in the combo after the first strike");
+            var close = start with { OpponentChest = start.Self.Origin + (start.Self.Forward * 0.6f) };
+            _ = bot.Read(armed ? HeldSword.With(close) : close, 1f / 60f);
+            return bot.HoldBreaks;
+        }
+
+        // 剣を持つ相手（届く距離が同じくらい）: 連続技を続ける（今までの立ち合い）。素手の相手（届く距離が短い）: 同じ比べで、相手の届く内から次の打ちを出さず技を終える。
+        Assert.AreEqual(0, Breaks(armed: true));
+        Assert.AreEqual(1, Breaks(armed: false));
+    }
+
+    [TestMethod]
+    public void GuardingInsideAShorterReach_ItSpringsBackOutOfIt_ButAgainstASwordItOnlySteps()
+    {
+        // 足で外す守り（Step）を持ち、遠い技（1.268 m）と近間の技を持つ剣士。相手は胸と胸 0.6 m で、右の拳をこちらへ速く突き出してくる。
+        static SwordsmanBot Bot() =>
+            new([new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 1.268f), new MotionTechnique("inner", WeaponKind.Katana, SwordForms.Katana()[0], 0.5f)],
+                Guard, seed: 1, rate: 1.055f, defense: new SwordDefense(Mode: DefenseMode.Step, WatchFists: true)) { PlanMinReach = 0.93f };
+        var punch = Facing(0.6f) with
+        {
+            OpponentRight = new GloveSense(RingLayout.Weapons.Center with { Y = 2.957f } + new Vector3(0f, 0f, 0.3f), new Vector3(0f, 0f, -6f)),
+            OpponentLeft = new GloveSense(RingLayout.Weapons.Center with { Y = 2.957f } + new Vector3(0.2f, 0f, 0.5f), Vector3.Zero),
+        };
+
+        // 素手の相手（届く距離が自分より短い）: 受けながら脚のバネを後ろへ放って、相手の届く所から一気に出る。
+        var bare = Bot();
+        var command = bare.Read(punch with { OpponentBlade = default }, 1f / 60f);
+        Assert.IsTrue(bare.Defending, "it guards against the punch");
+        Assert.IsLessThan(0f, command.Step.Z, "it releases the leg spring backward, out of the shorter reach");
+
+        // 剣を持つ相手（届く距離が同じくらい）: 今までの守り（歩いて外す）。脚のバネは放たない。
+        var armed = Bot();
+        var parried = armed.Read(punch, 1f / 60f);
+        Assert.IsTrue(armed.Defending, "it guards against the punch");
+        Assert.AreEqual(Vector3.Zero, parried.Step, "against a sword the guard only walks");
+    }
 }
+

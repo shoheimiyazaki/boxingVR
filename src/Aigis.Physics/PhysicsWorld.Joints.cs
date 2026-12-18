@@ -568,6 +568,47 @@ public sealed partial class PhysicsWorld
         return _simulation.Solver.GetAccumulatedImpulseMagnitude(_constraints[id]);
     }
 
+    /// <summary>
+    /// The force [N], world space, the position-pinning part of a solved <see cref="AddBallSocket"/> or <see cref="AddHinge"/> joint put on its body B
+    /// over the last step of length <paramref name="dt"/> (the accumulated linear impulse the solver applied, divided by the step; the pull on a hanging
+    /// body points toward A). A hinge's own angular rows are not counted. False, and a zero force, if <paramref name="id"/> is neither.
+    /// </summary>
+    public bool TryGetPinForceOnB(int id, float dt, out Vector3 force)
+    {
+        ThrowIfDisposed();
+        force = Vector3.Zero;
+        var handle = _constraints[id];
+        var type = _simulation.Solver.HandleToConstraint[handle.Value].TypeId;
+        if (dt <= 0f || (type != BallSocketTypeProcessor.BatchTypeId && type != HingeTypeProcessor.BatchTypeId))
+        {
+            return false;
+        }
+
+        var impulses = new LinearImpulseComponents();
+        _simulation.Solver.EnumerateAccumulatedImpulses(handle, ref impulses);
+        force = -impulses.Value / dt; // the solver's impulse is the one on body A
+        return true;
+    }
+
+    /// <summary>The first three accumulated impulses of a ball socket or hinge: its linear (position-pinning) rows, world space.</summary>
+    private struct LinearImpulseComponents : IForEach<float>
+    {
+        private int _count;
+        private Vector3 _value = Vector3.Zero;
+        public LinearImpulseComponents() { }
+        public readonly Vector3 Value => _value;
+
+        public void LoopBody(float impulse)
+        {
+            if (_count < 3)
+            {
+                _value[_count] = impulse;
+            }
+
+            _count++;
+        }
+    }
+
     /// <summary>World-space angular impulse on body A from a solved angular or twist servo.</summary>
     public Vector3 GetAngularServoImpulse(int id, Quaternion orientationA, Quaternion orientationB)
     {

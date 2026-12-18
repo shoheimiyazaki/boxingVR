@@ -11,6 +11,23 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class PunchPathTests
 {
+    [TestMethod]
+    public void SamplesMatchExecutionForEveryPunch()
+    {
+        foreach (var technique in Enum.GetValues<Technique>())
+        {
+            var spec = PunchSpec.Of(technique);
+            var hand = spec.Lead ? Hand.Left : Hand.Right;
+            var samples = PunchPath.Sample(spec, hand, GuardLocal, AimLocal, Reach, 51);
+            Assert.AreEqual(51, samples.Count);
+            for (var i = 0; i < samples.Count; i++)
+            {
+                var time = spec.Duration * i / (samples.Count - 1);
+                var action = new PunchAction(technique, spec, time, spec.Duration, false);
+                Assert.IsLessThan(1e-6f, Vector3.Distance(samples[i], TechniqueExecution.Punch(action, hand, Hand.Left, GuardLocal, AimLocal, Reach)));
+            }
+        }
+    }
     private const float Reach = 0.5352f;
     private static readonly Vector3 GuardLocal = new(-0.0704f, 0f, 0.1972f);
     private static readonly Vector3 AimLocal = new(0f, 0.0845f, 0.5634f);

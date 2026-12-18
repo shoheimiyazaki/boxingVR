@@ -3,6 +3,8 @@ using System.Text;
 using MiniRing.Bots;
 using MiniRing.Motion;
 using MiniRing.Weapons;
+using MiniRing.Training;
+using static MiniRing.Training.GuardTrial;
 
 namespace MiniRing.Arena;
 
@@ -14,23 +16,8 @@ namespace MiniRing.Arena;
 /// </summary>
 internal static class GuardLab
 {
-    private const float Dt = 1f / 240f;
-
-    /// <summary>打ち手 1 つ: 名前・組（練習 / 確かめ）・武器・作り方。</summary>
-    internal sealed record Attack(string Name, bool Holdout, WeaponKind? Weapon, bool TwoHanded, Func<int, IFighterControl> Create, string Direction = "未分類", string? Technique = null);
-
-    /// <summary>1 本の結果。</summary>
-    internal sealed record Trial(Attack Attack, int Seed, int Cells, int Severed, bool Killed, float Concussion, int ClashSteps, int Blocks, int Evasions, int SelfCells = 0, int BladeLost = 0, int TheirLost = 0, int BladeCarved = 0, int BladeSnaps = 0, int ShieldClashSteps = 0, int ShieldLost = 0, int Hits = 0, int HeadCells = 0, int TorsoCells = 0, int ArmCells = 0, int ClashEpisodes = 0, int CounterHits = 0, int TheirCarved = 0, int TheirSnaps = 0, int Attempted = 0, int Intercepted = 0)
-    {
-        /// <summary>失ったものの重さ: ボクセル / 60 + 切り落とし × 2 + 死 × 3 + 脳しんとう（<see cref="StrikeResult.Effect"/> と同じ物差し）。</summary>
-        public float Harm => (Cells / 60f) + (2f * Severed) + (Killed ? 3f : 0f) + Concussion;
-
-        /// <summary>打たれた（ボクセルを 6 つ以上失った・脳しんとう 0.05 以上）。</summary>
-        public bool Struck => Cells > 5 || Concussion > 0.05f || Severed > 0 || Killed;
-    }
-
     /// <summary>守り方 1 つ: 名前・守り・間合いの取り合い（null ならその場で構えて動かない。あれば遠間を保って回る。打ちには出ない）。</summary>
-    internal sealed record Variant(string Name, SwordDefense Defense, HitAndAway? Away = null, bool CounterAttack = false);
+    internal sealed record Variant(string Name, SwordDefense Defense, HitAndAway? Away = null, bool CounterAttack = false, GuardStance? Stance = null);
 
     /// <summary>比べる守り方。</summary>
     public static IReadOnlyList<Variant> Variants { get; } =
@@ -81,6 +68,125 @@ internal static class GuardLab
     ];
 
     /// <summary>
+    /// 3 周目（頭と足で外す・構え。<c>--compare cycle3</c>）の比べる守り。0 旧の既定（ThreatSpeed 3.575。教科書は 92 から 1.5）と、脅威と見る速さ・読む時間・遅れの掃引。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle3 { get; } =
+    [
+        new("旧 ThreatSpeed 3.575", SwordDefense.Adopted, CounterAttack: true),
+        new("ThreatSpeed 1.8", SwordDefense.Adopted with { ThreatSpeed = 1.8f }, CounterAttack: true),
+        new("ThreatSpeed 0.9", SwordDefense.Adopted with { ThreatSpeed = 0.9f }, CounterAttack: true),
+        new("Horizon 0.6", SwordDefense.Adopted with { Horizon = 0.6f }, CounterAttack: true),
+        new("StepDelay 0", SwordDefense.Adopted with { StepDelay = 0f }, CounterAttack: true),
+        new("HeadTime 0.1", SwordDefense.Adopted with { HeadTime = 0.1f }, CounterAttack: true),
+        new("早い読み(0.9)+Horizon0.6+遅れ0+頭0.1", SwordDefense.Adopted with { ThreatSpeed = 0.9f, Horizon = 0.6f, StepDelay = 0f, HeadTime = 0.1f }, CounterAttack: true),
+        new("ThreatSpeed 1.2", SwordDefense.Adopted with { ThreatSpeed = 1.2f }, CounterAttack: true),
+        new("ThreatSpeed 1.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f }, CounterAttack: true),
+        new("ThreatSpeed 2.2", SwordDefense.Adopted with { ThreatSpeed = 2.2f }, CounterAttack: true),
+        new("ThreatSpeed 2.7", SwordDefense.Adopted with { ThreatSpeed = 2.7f }, CounterAttack: true),
+        new("ThreatSpeed 1.5 Horizon 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Horizon = 0.5f }, CounterAttack: true),
+        new("ThreatSpeed 1.8 Horizon 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.8f, Horizon = 0.5f }, CounterAttack: true),
+        new("ThreatSpeed 1.8 Horizon 0.3", SwordDefense.Adopted with { ThreatSpeed = 1.8f, Horizon = 0.3f }, CounterAttack: true),
+    ];
+
+    /// <summary>
+    /// 4 周目（構えを防御力の高いものにする。<c>--compare cycle4</c>）の比べる構え。0 は基の構え（現行の教科書の守り）、あとは <see cref="GuardStance"/> の 1 つの値ずつと、距離で寄せる重み。
+    /// 守りの判断（Adopted）は全部同じで、構えだけが違う。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle4 { get; } =
+    [
+        new("基の構え", SwordDefense.Adopted, CounterAttack: true),
+        new("手を上げる +0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.15f)),
+        new("手を下げる -0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: -0.15f)),
+        new("剣先を上げる +0.5", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: 0.5f)),
+        new("剣先を下げる -0.4（下段寄り）", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f)),
+        new("手を前へ +0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Forward: 0.15f)),
+        new("手を引く -0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Forward: -0.15f)),
+        new("手を中心へ 0.15", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Inward: 0.15f)),
+        new("腰を沈める 0.1", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Sink: 0.1f)),
+        new("半身 +0.4", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Turn: 0.4f)),
+        new("半身 -0.4", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Turn: -0.4f)),
+        new("上げ+沈め+剣先 距離で寄せる(1.2〜2.4 m)", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.1f, Tilt: 0.3f, Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 + 沈め 0.08 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.7", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.7f)),
+        new("剣先 -0.2", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.2f)),
+        new("沈め 0.08 のみ 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
+        new("上げ 0.1 + 剣先 +0.3 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Raise: 0.1f, Tilt: 0.3f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 + 沈め 0.05 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.05f, Near: 1.2f, Far: 2.4f)),
+        new("剣先 -0.4 + 沈め 0.08 近くだけ(0.8〜1.6 m)", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.08f, Near: 0.8f, Far: 1.6f)),
+        new("剣先 -0.4 + 沈め 0.08 遠くから(1.6〜3.0 m)", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.4f, Sink: 0.08f, Near: 1.6f, Far: 3.0f)),
+        new("剣先 -0.25 + 沈め 0.08 距離で寄せる", SwordDefense.Adopted, CounterAttack: true, Stance: new GuardStance(Tilt: -0.25f, Sink: 0.08f, Near: 1.2f, Far: 2.4f)),
+    ];
+
+    /// <summary>
+    /// 5 周目（武器で受ける守りを、足と頭で外す教科書に並ぶまで。<c>--compare cycle5</c>、2026-12-15）。土台は刀の教科書の守り（ThreatSpeed 1.5・構え）。
+    /// 受けは間に合う受け（Reach）と足と頭（ParryAndStep）を 1 つの式で: 受けが間に合えば受け、遮れなければ足と頭だけ。受けの形の式の値（ParryShape）の掃引。
+    /// 1 回目（docs/arena/parry_block_2026-12-15.md）: MinCross・FaceCost・摩擦の円錐はどれも教科書の Step に届かず（失ったものが約 2 倍）、
+    /// 刃を出すと外せた打ちを迎えて間合いが詰まるのが主因と見て、足と頭で届く範囲の外へ出られないときだけ刃を出す（BlockWhenExposed）を足した。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle5 { get; } = BuildCycle5();
+
+    private static Variant[] BuildCycle5()
+    {
+        var textbook = WeaponCatalog.Textbook(WeaponKind.Katana);
+        var step = textbook.Defense;
+        var block = step with { Mode = DefenseMode.ParryAndStep, Deflect = 0.52f, Lead = 0.2f, Drive = 0.3f, Bind = 0.3f, Reach = true, Economy = 0.5f };
+        var exposed = block with { BlockWhenExposed = true };
+        var stance = textbook.Stance;
+        Variant V(string name, SwordDefense d) => new(name, d, CounterAttack: true, Stance: stance);
+        return
+        [
+            V("教科書 Step", step),
+            V("届く時だけ受け", exposed),
+            V("届く時だけ受け 手を陰に 1", exposed with { Shape = ParryShape.Default with { HandGuard = 1f } }),
+            V("届く時だけ受け 手を陰に 3", exposed with { Shape = ParryShape.Default with { HandGuard = 3f } }),
+            V("届く時だけ受け 手を陰に 1 摩擦 0.5", exposed with { Shape = ParryShape.Default with { HandGuard = 1f, Friction = 0.5f } }),
+            V("届く時だけ受け 手を陰に 1 MinCross 0.9", exposed with { Shape = ParryShape.Default with { HandGuard = 1f, MinCross = 0.9f } }),
+            V("届く時だけ受け 手を陰に 1 手 7.15", exposed with { HandSpeed = 7.15f, Shape = ParryShape.Default with { HandGuard = 1f } }),
+            V("届く時だけ受け 手を陰に 1 Clearance 0.8", exposed with { Clearance = 0.8f, Shape = ParryShape.Default with { HandGuard = 1f } }),
+        ];
+    }
+
+    /// <summary>
+    /// 6 周目（予備動作を読む。<c>--compare cycle6</c>、2026-12-18）。土台は刀の教科書の守り（届く時だけ受け・足と頭・構え）。
+    /// 体から離れていく武器（振りかぶり・引き）を、止まって返ってくる打ちとして読む（<see cref="SwingForecast"/>）。打ちの速さの読み（StrikeSpeed）と読む時間の掃引。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle6 { get; } = BuildCycle6();
+
+    private static Variant[] BuildCycle6()
+    {
+        var textbook = WeaponCatalog.Textbook(WeaponKind.Katana);
+        var basis = textbook.Defense;
+        var stance = textbook.Stance;
+        Variant V(string name, SwordDefense d) => new(name, d, CounterAttack: true, Stance: stance);
+        return
+        [
+            V("教科書", basis),
+            V("予備動作 V6", basis with { Forecast = true, StrikeSpeed = 6f }),
+            V("予備動作 V10", basis with { Forecast = true, StrikeSpeed = 10f }),
+            V("予備動作 V15", basis with { Forecast = true, StrikeSpeed = 15f }),
+            V("予備動作 V10 読み 0.6 s", basis with { Forecast = true, StrikeSpeed = 10f, Horizon = 0.6f }),
+            V("足と頭だけ", basis with { Mode = DefenseMode.Step }),
+            V("足と頭だけ 予備動作 V10", basis with { Mode = DefenseMode.Step, Forecast = true, StrikeSpeed = 10f }),
+        ];
+    }
+
+    /// <summary>
+    /// 4 周目（間合いを切る退き。<c>--compare cycle4margin</c>）。土台は ThreatSpeed 1.5（3 周目で採った教科書の値）。0 土台、Margin（外れ方の余裕）と Follow（相手の体の動きに肩がついてくる）の掃引。
+    /// </summary>
+    public static IReadOnlyList<Variant> Cycle4Margin { get; } =
+    [
+        new("土台 TS1.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f }, CounterAttack: true),
+        new("Margin 0.25", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Margin = 0.25f }, CounterAttack: true),
+        new("Margin 0.7", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Margin = 0.7f }, CounterAttack: true),
+        new("Margin 0.95", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Margin = 0.95f }, CounterAttack: true),
+        new("Follow 0.5", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 0.5f }, CounterAttack: true),
+        new("Follow 1", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 1f }, CounterAttack: true),
+        new("Follow 1 Margin 0.7", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 1f, Margin = 0.7f }, CounterAttack: true),
+        new("Follow 1 Horizon 0.6", SwordDefense.Adopted with { ThreatSpeed = 1.5f, Follow = 1f, Horizon = 0.6f }, CounterAttack: true),
+    ];
+
+    /// <summary>
     /// 型の技を名前で選べる打ち手。方向の分類は報告の見出しだけに使い、守りの判断には渡さない。
     /// 型に技が増えたら、この列挙へ自動的に入り、--techniques でその名前を指定できる。
     /// </summary>
@@ -104,6 +210,11 @@ internal static class GuardLab
                 };
                 foreach (var target in new[] { BodyPartKind.Head, BodyPartKind.Chest })
                 {
+                    if (weapon == WeaponKind.Katana)
+                    {
+                        list.Add(GuardTrial.KatanaAttack(motion.Name, target, AimDefaults.Tuning) with { Direction = direction });
+                        continue;
+                    }
                     list.Add(new Attack($"{weapon} {motion.Name} → {(target == BodyPartKind.Head ? "頭" : "胸")}", weapon != WeaponKind.Katana, weapon, true,
                         seed => new SwordsmanBot([technique], motion.Frames[0], seed, SwordStance.Rate, rest: 1000f, exact: true,
                             tuning: SwordStance.Tuning, aim: AimDefaults.Tuning) { Aim = target }, direction, motion.Name));
@@ -153,6 +264,14 @@ internal static class GuardLab
     /// <summary>受け手を、右手に片手剣・左手に盾（<c>--defender swordshield</c>）にするか。false なら日本刀。</summary>
     public static bool Shielded { get; set; }
 
+    /// <summary>受け手の武器（既定は日本刀。<c>--defender longsword</c>）と、片手持ちか（<c>--defender katana-onehand</c>・<c>longsword-onehand</c>。左手を空けて腰の後ろ）。</summary>
+    public static WeaponKind DefenderWeapon { get; set; } = WeaponKind.Katana;
+
+    /// <summary>受け手が刀・ロングソードを片手で持つ型（OneHandForms）か。</summary>
+    public static bool DefenderOneHand { get; set; }
+
+    private static bool PlainKatana => DefenderWeapon == WeaponKind.Katana && !DefenderOneHand;
+
     /// <summary>剣と盾の受け手の守り方（<see cref="Variants"/> の代わり。盾の覆う守り <see cref="SwordDefense.Cover"/> の有無と、剣の受け流しの有無を比べる）。</summary>
     public static IReadOnlyList<Variant> ShieldVariants { get; } =
     [
@@ -174,94 +293,28 @@ internal static class GuardLab
             Passive = !variant.CounterAttack,
             CounterOnly = variant.CounterAttack,
             OffhandRadius = Weapon.CoverRadiusOf(WeaponKind.Shield) / SwordLibraryLab.ArmReachValue,
+            Stance = variant.Stance,
         }
-        : new([.. library.Techniques.Where(t => t.Weapon == WeaponKind.Katana)], library.Guards[WeaponKind.Katana], seed, SwordStance.Rate,
+        : PlainKatana
+        ? new([.. library.Techniques.Where(t => t.Weapon == WeaponKind.Katana)], library.Guards[WeaponKind.Katana], seed, SwordStance.Rate,
             tuning: SwordStance.Tuning, defense: variant.Defense, bladeLength: SwordLibraryLab.BladeLength(WeaponKind.Katana), spacing: SwordForms.KatanaSpacing, opponentReach: 3f,
             hitAndAway: variant.Away)
         {
             Passive = !variant.CounterAttack,
             CounterOnly = variant.CounterAttack,
+            Stance = variant.Stance,
+        }
+        : new([.. FormSwordsman.Techniques(DefenderWeapon, SwordLibraryLab.ArmReachValue, FormSwordsman.MinReach, null, DefenderOneHand)], FormSwordsman.Guard(DefenderWeapon, DefenderOneHand), seed, SwordStance.Rate,
+            tuning: SwordStance.Tuning, defense: variant.Defense, bladeLength: SwordLibraryLab.BladeLength(DefenderWeapon), spacing: FormSwordsman.Spacing(DefenderWeapon, DefenderOneHand), opponentReach: 3f,
+            hitAndAway: variant.Away)
+        {
+            Passive = !variant.CounterAttack,
+            CounterOnly = variant.CounterAttack,
+            Stance = variant.Stance,
         };
 
-    /// <summary>1 本: 打ち手が受け手へ打ち込み、<paramref name="seconds"/> 秒のうちに受け手が失ったものを数える。</summary>
-    public static Trial Run(Attack attack, SwordLibraryLab.Library library, Variant variant, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep = null)
-    {
-        ArgumentNullException.ThrowIfNull(attack);
-        var defender = Defender(library, variant, seed);
-        using var game = new BoxingGame(VersusLab.Tuning, seed, new BoxingCorners("受け手", _ => defender, _ => attack.Create(seed),
-            CpuWeapon: Shielded ? WeaponKind.IronSword : WeaponKind.Katana, PlayerWeapon: attack.Weapon, CpuTwoHanded: !Shielded, PlayerTwoHanded: attack.TwoHanded,
-            CpuWear: Shielded ? HandWear.Shield : HandWear.Glove,
-            // 比較では種が入力条件を変えるよう、開始間隔を技の間合いの許容幅（±8 cm）だけ揺らす。全ての守りに同じ間隔を使う。
-            Ring: variant.CounterAttack ? RingLayout.Weapons with { StartGap = RingLayout.Weapons.StartGap + (((2f * new Random(seed).NextSingle()) - 1f) * MotionTechnique.Window) } : null));
-        var victim = game.Cpu.Voxels!;
-        var start = victim.Parts.Sum(p => p.Body.Grid.FilledCount);
-        var partStart = victim.Parts.GroupBy(p => p.Kind).ToDictionary(g => g.Key, g => g.Sum(p => p.Body.Grid.FilledCount));
-        var katana = game.WeaponOf(game.Cpu)!;
-        var shield = Shielded ? game.GloveOf(game.Cpu, Hand.Left) : null;
-        var shieldStart = shield?.Body.Grid.FilledCount ?? 0;
-        var shieldClashes = 0;
-        var bladeStart = katana.Body.Grid.FilledCount;
-        var theirWeapon = game.WeaponOf(game.Player);
-        var theirStart = theirWeapon?.Body.Grid.FilledCount ?? 0;
-        // 相手の持ち物と、その破片だけ。自分のグローブとの接触を受けと数えない。
-        var theirs = new[] { theirWeapon, game.GloveOf(game.Player, Hand.Left), game.GloveOf(game.Player, Hand.Right) }
-            .Where(w => w is not null).Select(w => w!.Body).ToHashSet();
-        var clashes = 0;
-        var selfCells = 0;
-        var bladeCarved = 0;
-        var bladeSnaps = 0;
-        int hits = 0, episodes = 0, counterHits = 0, theirCarved = 0, theirSnaps = 0;
-        var wasClashing = false;
-        int step = 0, firstClash = -1, firstHit = -1;
-        var parts = victim.Parts.Select(p => p.Body).ToHashSet();
-        for (var t = 0f; t < seconds; t += Dt)
-        {
-            game.Step(default, Dt);
-            foreach (var body in theirs.ToArray())
-            {
-                foreach (var cut in game.RecentCuts)
-                {
-                    if (cut.SnappedFor(body) is { } fragment)
-                    {
-                        theirs.Add(fragment);
-                    }
-                }
-            }
-            shieldClashes += shield is not null && game.RecentCuts.Any(c => (c.A == shield.Body && theirs.Contains(c.B)) || (c.B == shield.Body && theirs.Contains(c.A))) ? 1 : 0;
-            var clashing = game.RecentCuts.Any(c => (c.A == katana.Body && theirs.Contains(c.B)) || (c.B == katana.Body && theirs.Contains(c.A)));
-            firstClash = clashing && firstClash < 0 ? step : firstClash;
-            clashes += clashing ? 1 : 0;
-            episodes += clashing && !wasClashing ? 1 : 0;
-            wasClashing = clashing;
-            var stepHits = game.WeaponHits.Count(h => h.Attacker == game.Player) + game.RecentHits.Count(h => h.Attacker == game.Player);
-            firstHit = stepHits > 0 && firstHit < 0 ? step : firstHit;
-            hits += stepHits;
-            step++;
-            counterHits += defender.Countering ? game.WeaponHits.Count(h => h.Attacker == game.Cpu) : 0;
-            if (theirWeapon is not null)
-            {
-                theirCarved += game.RecentCuts.Sum(c => c.RemovedFor(theirWeapon.Body).Count);
-                theirSnaps += game.RecentCuts.Count(c => c.SnappedFor(theirWeapon.Body) is not null);
-            }
-            selfCells += game.RecentCuts.Where(c => c.A == katana.Body && parts.Contains(c.B)).Sum(c => c.RemovedB.Count);
-            bladeCarved += game.RecentCuts.Sum(c => c.RemovedFor(katana.Body).Count);
-            bladeSnaps += game.RecentCuts.Count(c => c.SnappedFor(katana.Body) is not null);
-            afterStep?.Invoke(game, t, defender);
-            if (game.Cpu.IsDead)
-            {
-                break;
-            }
-        }
-
-        var lost = start - victim.Parts.Sum(p => p.Body.Grid.FilledCount);
-        // 受けを試みた本のうち、相手の武器との接触が体への当たりより先（同じ歩を含む）に起きた本 = 来る線を遮った。
-        var attempted = defender.Blocks > 0 ? 1 : 0;
-        var intercepted = attempted == 1 && firstClash >= 0 && (firstHit < 0 || firstClash <= firstHit) ? 1 : 0;
-        int Lost(BodyPartKind kind) => partStart.GetValueOrDefault(kind) - victim.Parts.Where(p => p.Kind == kind).Sum(p => p.Body.Grid.FilledCount);
-        return new Trial(attack, seed, lost, victim.Fragments.Count, game.Cpu.IsDead, game.Cpu.Concussion, clashes, defender.Blocks, defender.Evasions, selfCells, bladeStart - katana.Body.Grid.FilledCount, theirStart - (theirWeapon?.Body.Grid.FilledCount ?? 0), bladeCarved, bladeSnaps,
-            shieldClashes, shield is null ? 0 : shieldStart - shield.Body.Grid.FilledCount, hits, Lost(BodyPartKind.Head),
-            Lost(BodyPartKind.Chest) + Lost(BodyPartKind.Pelvis), Lost(BodyPartKind.UpperArm) + Lost(BodyPartKind.Forearm), episodes, counterHits, theirCarved, theirSnaps, attempted, intercepted);
-    }
+    public static Trial Run(Attack attack, SwordLibraryLab.Library library, Variant variant, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep = null) =>
+        GuardTrial.Run(attack, Defender(library, variant, seed), Shielded, variant.CounterAttack, VersusLab.Tuning, seed, seconds, afterStep, DefenderWeapon, DefenderOneHand);
 
     /// <summary>守り方ごとに全ての打ち手を回し、Markdown の表を返す。<paramref name="pick"/> は選んだ守り方の名前（練習の組で失ったものがいちばん少ない）。</summary>
     public static string Run(SwordLibraryLab.Library library, IReadOnlyList<Attack> attacks, IReadOnlyList<Variant> variants, int seeds, float seconds,
@@ -314,6 +367,19 @@ internal static class GuardLab
             {
                 text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {name} | {trials.Count(t => t.ShieldClashSteps > 0)}/{trials.Count} | {trials.Average(t => t.ShieldLost):0} | {trials.Count(t => t.ClashSteps > 0)}/{trials.Count} |"));
             }
+        }
+
+        text.AppendLine();
+        text.AppendLine("返しの出だし（受け手が返しの技を出した本数 / 出してから最初に相手へ当たるまでの平均 [s] と当てた本数。構えが次の動き出しを遅らせていないかを見る）。");
+        text.AppendLine();
+        text.AppendLine("| 守り方 | 返しを出した本 | 当てた本 | 出してから当たるまで [s] | 出すまでの平均時刻 [s] |");
+        text.AppendLine("|---|---:|---:|---:|---:|");
+        foreach (var (name, trials) in byVariant)
+        {
+            var started = trials.Where(t => t.CounterStart >= 0f).ToList();
+            var landed = started.Where(t => t.CounterHit >= 0f).ToList();
+            text.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                $"| {name} | {started.Count}/{trials.Count} | {landed.Count} | {(landed.Count == 0 ? "-" : landed.Average(t => t.CounterHit - t.CounterStart).ToString("0.00", CultureInfo.InvariantCulture))} | {(started.Count == 0 ? "-" : started.Average(t => t.CounterStart).ToString("0.00", CultureInfo.InvariantCulture))} |"));
         }
 
         text.AppendLine();

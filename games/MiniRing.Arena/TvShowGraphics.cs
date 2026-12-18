@@ -98,7 +98,7 @@ internal sealed record TvResult(int Winner, string? Finish, int Round, float Rou
         "10 COUNT K.O." => "10 カウント",
         "K.O. — OUT COLD" => "失神",
         { } tko when tko.StartsWith("TKO — ", StringComparison.Ordinal) => $"1 ラウンドに {tko["TKO — ".Length..].Split(' ')[0]} 度のダウン",
-        { } ko when ko.StartsWith("K.O. — ", StringComparison.Ordinal) => Organ(ko["K.O. — ".Length..].Replace(" DESTROYED", "", StringComparison.Ordinal)) + "の破壊",
+        { } ko when ko.StartsWith("K.O. — ", StringComparison.Ordinal) => Organ(ko["K.O. — ".Length..].Replace(" DESTROYED", "", StringComparison.Ordinal)) is var organ && organ is "失血" or "酸欠" ? organ : organ + "の破壊",
         _ => "",
     };
 
@@ -112,6 +112,8 @@ internal sealed record TvResult(int Winner, string? Finish, int Round, float Rou
     {
         "" => "",
         "首" => "首を断たれて",
+        "失血" => "血を失って",
+        "酸欠" => "脳の酸素が尽きて",
         var organ => $"{organ}を壊されて",
     };
 
@@ -123,6 +125,8 @@ internal sealed record TvResult(int Winner, string? Finish, int Round, float Rou
         "LIVER" => "肝臓",
         "GUT" => "内臓",
         "NECK" => "首", // 首の骨折・切断で頭が離れた死（Fighter.Die("neck")）
+        "BLOOD" => "失血", // 血を失って心臓が止まった・脳の酸素の借りが尽きた（Fighter.Die("blood")、Fighter.Circulation）
+        "OXYGEN" => "酸欠", // 出血は少ないが脳の酸素の借りが尽きた（息が止まった、Fighter.Die("oxygen")）
         _ => cause,
     };
 }

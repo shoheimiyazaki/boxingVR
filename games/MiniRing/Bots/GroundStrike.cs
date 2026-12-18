@@ -48,9 +48,17 @@ public readonly record struct GroundTool(float Length, bool TwoHanded = false, f
 /// <param name="Through">相手の点より前（自分の向き）へ抜ける量 [腕の長さ]。0 なら真下へだけ抜ける（踏みつけ・打ち下ろし）。正なら後ろから前へ振り抜く（倒れた相手を蹴る）。</param>
 /// <param name="AimFrom">狙う範囲の始め: 倒れた体の軸の上の位置（0 = 腰、1 = 両肩の真ん中、2 = 頭。間は直線）。範囲の中で水平にいちばん近い点を狙う。</param>
 /// <param name="AimTo">狙う範囲の終わり（<paramref name="AimFrom"/> と同じ物差し）。首は 1.5 あたり（両肩の真ん中と頭の真ん中）。</param>
+/// <param name="WindSide">振りかぶりの手を、打つ手の位置より横（体フレームの +X = 左）へずらす量 [腕の長さ]。負なら右（袈裟の振りかぶり・低い薙ぎの引き）。0 なら真上・真後ろから落とす。</param>
+/// <param name="ThroughSide">打つ手の終わりを、相手の点より横へ抜ける量 [腕の長さ]。正なら左（右から左へ斜めに・水平に通り抜ける）。</param>
+/// <param name="WindAzimuth">振りかぶりの武器の向きの方位角 [rad]（+ = 左）。</param>
+/// <param name="StrikeAzimuth">打つときの武器の向きの方位角 [rad]。</param>
+/// <param name="EdgeTravel">刃の向き（刃を向ける側）を、前（0）から手の進む向き（1）へ寄せる割合。横へ薙ぐ技は 1（刃を進む向きへ）、真下へ落とす技は 0。</param>
+/// <param name="Then">この技の打ち終わりに、構えへ戻らず続けて出す技（つないだ技）。振りかぶりは前の技の終わりの手の位置から始める。</param>
+/// <param name="Form">ラボの鍵の表から取り込んだ流れる型の名前（<see cref="SwordForms.GroundFormNames"/>）。あれば経路は寸法（<see cref="Rise"/>・<see cref="Pull"/>…）でなく、この型の時間の関数（手・刃の向き・胴・腰の沈みの全部）をそのまま指令へ流す。寸法は立つ位置・沈みの目安・型が無い道具の代わりにだけ使う。</param>
 public sealed record GroundMove(string Name, GroundLimb Limb, float Duration, float Stand, float Reach, float Rise, float Pull,
     float WindElevation, float StrikeElevation, float Overshoot, float Dip, float Lean, float Spring, float? MaxSink = null, float StanceLean = 0f,
-    float Through = 0f, float AimFrom = 0f, float AimTo = 2f)
+    float Through = 0f, float AimFrom = 0f, float AimTo = 2f, float WindSide = 0f, float ThroughSide = 0f, float WindAzimuth = 0f, float StrikeAzimuth = 0f,
+    float EdgeTravel = 0f, GroundMove? Then = null, string? Form = null)
 {
     /// <summary>この道具で出せる攻めの 2 系統: 振り下ろす系（<see cref="GroundTuning.Hammer"/> / <see cref="GroundTuning.Cut"/>）と突き下ろす系（<see cref="GroundTuning.PunchDown"/> / <see cref="GroundTuning.Thrust"/>）。棍棒は振り下ろす系だけ。</summary>
     public static (GroundMove Swing, GroundMove? Thrust) For(GroundTool tool, GroundTuning tuning, bool club = false)
@@ -78,6 +86,12 @@ public sealed record GroundMove(string Name, GroundLimb Limb, float Duration, fl
             Through = R(Through, -0.5f, 1f, fallback.Through),
             AimFrom = R(MathF.Min(AimFrom, AimTo), 0f, 2f, fallback.AimFrom),
             AimTo = R(MathF.Max(AimFrom, AimTo), 0f, 2f, fallback.AimTo),
+            WindSide = R(WindSide, -2f, 2f, fallback.WindSide),
+            ThroughSide = R(ThroughSide, -1f, 1f, fallback.ThroughSide),
+            WindAzimuth = R(WindAzimuth, -MathF.PI, MathF.PI, fallback.WindAzimuth),
+            StrikeAzimuth = R(StrikeAzimuth, -MathF.PI, MathF.PI, fallback.StrikeAzimuth),
+            EdgeTravel = R(EdgeTravel, 0f, 1f, fallback.EdgeTravel),
+            Then = Then?.Validated(fallback),
         };
     }
 }
@@ -104,11 +118,37 @@ public sealed record GroundTuning
             HeelBarrage = (HeelBarrage ?? d.HeelBarrage).Validated(),
             Cut = (Cut ?? d.Cut).Validated(d.Cut),
             Thrust = (Thrust ?? d.Thrust).Validated(d.Thrust),
+            Kesa = (Kesa ?? d.Kesa).Validated(d.Kesa),
+            GyakuKesa = (GyakuKesa ?? d.GyakuKesa).Validated(d.GyakuKesa),
+            Sweep = (Sweep ?? d.Sweep).Validated(d.Sweep),
+            Variety = Variety?.Where(kv => float.IsFinite(kv.Value) && kv.Value > 0f && VarietyNames.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value),
+            VarietyShare = float.IsFinite(VarietyShare) ? Math.Clamp(VarietyShare, 0f, 1f) : 0f,
         };
     }
 
+    /// <summary>ラボの流れる型（<see cref="GroundMove.Form"/>）の時間の倍率（ラボ <c>WeaponSpec.Tempo</c>: 刀 1・ロングソード 1.45・片手剣と盾 1.3・こん棒 1.5）。武器の重さに応じた体の追いつける速さで、大きいほどゆっくり。</summary>
+    public float FormTempo { get; init; } = 1f;
+
+    /// <summary>ラボの流れる型（<see cref="GroundMove.Form"/>）を使うか（false なら寸法の経路。比べるための切り替え）。</summary>
+    public bool UseForms { get; init; } = true;
+
+    /// <summary>ラボの型を流すとき、体が付いてくるのを待つ時計（<see cref="SwingPacing"/>）を使うか。刃先の速さが半分になる（斬り下ろし 27→14 m/s）ので既定は使わない。</summary>
+    public bool FormPacing { get; init; }
+
+    /// <summary>ラボの型を流すとき、刃の線を自分の頭・胴・脚から外へ傾ける通り道（<see cref="SelfClearance"/>）を使うか。ラボの体は自分に当たらないので、本番の体へ入れるには要る。</summary>
+    public bool FormClearance { get; init; } = true;
+
+    /// <summary>ラボの型を流すとき、攻めの沈み（<see cref="SinkRate"/> で床へ届くまで頭を下げる量）を足す割合。型の腰の沈み（鍵の <c>Drop</c>）と二重にならないよう、試して決める。</summary>
+    public float FormSink { get; init; } = 1f;
+
+    /// <summary>ラボの型の胴のひねりを指令にするときの可動域 [rad]（<see cref="FighterTuning.MaxTorsoTwistRadians"/> と同じ）。</summary>
+    public float FormMaxTwist { get; init; } = 35f * MathF.PI / 180f;
+
     /// <summary>1 回の攻めの時間のうち、振りかぶりが占める割合（0..この値で構えから振りかぶりへ）。</summary>
     public float WindShare { get; init; } = 0.40f;
+
+    /// <summary>つないだ技（<see cref="GroundMove.Then"/>）へ移る時刻（1 回の攻めの時間の割合）。打つ区間の終わり（<see cref="StrikeShare"/>）の直後だと、打った刃を止めて振り上げ直すので、振り抜いて戻り始めた所で移る。</summary>
+    public float ChainAt { get; init; } = 0.78f;
 
     /// <summary>振りかぶりの後、打つ（落とす）区間の終わり（この値まで。以降は構えへ戻す）。</summary>
     public float StrikeShare { get; init; } = 0.62f;
@@ -206,10 +246,48 @@ public sealed record GroundTuning
     public HeelBarrage HeelBarrage { get; init; } = HeelBarrage.Default;
 
     /// <summary>片手・両手で握った武器: 上段から振りかぶって斬り下ろす（刀・ロングソード・棍棒。握りの先が頭の後ろへ寝るまで振りかぶる）。</summary>
-    public GroundMove Cut { get; init; } = new("cut", GroundLimb.Hand, 1.091f, 0.80f, 0.95f, 0.70f, 0.20f, 2.3f, -0.75f, 0.10f, 0.30f, 0.10f, 1f);
+    public GroundMove Cut { get; init; } = new("cut", GroundLimb.Hand, 1.091f, 1.30f, 0.95f, 1.50f, 0f, 2.3f, -0.75f, 0.10f, 0.30f, 0.10f, 1f, Form: "uchi");
+
+    /// <summary>
+    /// 袈裟の打ち下ろし（2026-12-13、ラボ <c>BoxingMoves.KatanaGround</c> の <c>KesaOroshi</c>）: 右肩の上へ振りかぶり、右上から左下の床へ斜めに両断する。
+    /// 斬り下ろし（<see cref="Cut"/>）の経路に、振りかぶりの横ずれ（<see cref="GroundMove.WindSide"/>）と抜け（<see cref="GroundMove.ThroughSide"/>）・刃の方位を足しただけ。
+    /// 狙いの点が横へずれても、斜めの線が体を横切る（的の置き方に強い）。値は手で決めた始めの値。
+    /// </summary>
+    public GroundMove Kesa { get; init; } = new("kesa", GroundLimb.Hand, 1.091f, 1.30f, 0.95f, 1.00f, 0f, 1.5f, -0.75f, 0.12f, 0.15f, 0.05f, 1f,
+        WindSide: -0.30f, ThroughSide: 0.12f, WindAzimuth: -0.25f, StrikeAzimuth: 0.25f, EdgeTravel: 0.4f, Form: "kesa");
+
+    /// <summary>逆の袈裟（<see cref="Kesa"/> の鏡写し: 左肩の上から右下へ）。十字斬りの 2 つ目。</summary>
+    public GroundMove GyakuKesa { get; init; } = new("gyaku-kesa", GroundLimb.Hand, 0.9f, 1.30f, 0.95f, 1.00f, 0f, 1.5f, -0.75f, 0.12f, 0.15f, 0.05f, 1f,
+        WindSide: 0.30f, ThroughSide: -0.12f, WindAzimuth: 0.25f, StrikeAzimuth: -0.25f, EdgeTravel: 0.4f, Form: "gyaku-kesa");
+
+    /// <summary>
+    /// 低い薙ぎ払い（ラボの <c>Nagiharai</c>）: 武器を右の低い所へ引き、床すれすれを左へ水平に払う。倒れた体の長い向きを横切るので、前後のずれに強い。
+    /// 振りかぶりは低く（<see cref="GroundMove.Rise"/> が小さい）、横へ大きく通る（<see cref="GroundMove.WindSide"/>・<see cref="GroundMove.ThroughSide"/>）。
+    /// </summary>
+    public GroundMove Sweep { get; init; } = new("sweep", GroundLimb.Hand, 0.85f, 1.30f, 0.95f, 0.30f, 0f, -0.2f, -0.6f, 0.25f, 0.30f, 0.25f, 1f,
+        WindSide: -1.2f, ThroughSide: 0.45f, WindAzimuth: -0.5f, StrikeAzimuth: 0.5f, EdgeTravel: 1f);
+
+    /// <summary>武器を握るときの、斬り下ろし・突き下ろしのほかの攻めの選ばれやすさ（名前 → 重み。<see cref="VarietyNames"/>）。null なら今まで通り斬り下ろしと突き下ろしだけ。</summary>
+    public IReadOnlyDictionary<string, float>? Variety { get; init; }
+
+    /// <summary>斬り下ろし・突き下ろしを選んだあと、<see cref="Variety"/> の中から選び直す割合（0 なら使わない）。</summary>
+    public float VarietyShare { get; init; }
+
+    /// <summary>選べる名前: 袈裟・薙ぎ・十字（袈裟 → 逆袈裟）・薙ぎ → 打ち下ろし。</summary>
+    public static IReadOnlySet<string> VarietyNames { get; } = new HashSet<string> { "kesa", "sweep", "juji", "sweep-cut" };
+
+    /// <summary>名前で引く（つないだ技はここで組む）。</summary>
+    public GroundMove? Named(string name) => name switch
+    {
+        "kesa" => Kesa,
+        "sweep" => Sweep,
+        "juji" => Kesa with { Name = "juji", Then = GyakuKesa, Form = "juji" },
+        "sweep-cut" => Sweep with { Name = "sweep-cut", Then = Cut },
+        _ => null,
+    };
 
     /// <summary>刀・ロングソード: 切っ先を相手へ向けて高く構え、真上から突き下ろす（とどめ）。</summary>
-    public GroundMove Thrust { get; init; } = new("thrust-down", GroundLimb.Hand, 1.007f, 0.70f, 0.95f, 0.40f, 0.45f, -0.55f, -1.15f, 0.12f, 0.30f, 0.15f, 1f);
+    public GroundMove Thrust { get; init; } = new("thrust-down", GroundLimb.Hand, 1.007f, 1.10f, 0.95f, 1.00f, 0f, -0.55f, -1.15f, 0.12f, 0.30f, 0.15f, 1f);
 }
 
 /// <summary>入力元から倒れた相手への攻めへの呼びかけ。</summary>
@@ -254,6 +332,12 @@ public sealed class GroundStrike
     private Hand _hand;
     private Hand _nextHand;
     private bool _armed;
+
+    /// <summary>つないだ技の 2 つ目の振りかぶりの始め（前の技の終わりに指令した手の位置・刃の向き）。null なら構えから。</summary>
+    private Vector3? _chainPos;
+    private Vector3? _chainBlade;
+    private Vector3 _lastPos;
+    private Vector3 _lastBlade = Vector3.UnitZ;
 
     /// <summary>踏みつけの足（打ち始めた歩で決め、踏み終えるまで変えない。毎歩選び直すと左右がちらついて両足が床から離れた）。</summary>
     private Hand _foot;
@@ -311,6 +395,8 @@ public sealed class GroundStrike
     {
         _move = null;
         _plan = null;
+        _chainPos = null;
+        _chainBlade = null;
         _heelLeft = 0;
         _switchLeft = 0;
         _sink = 0f;
@@ -430,6 +516,11 @@ public sealed class GroundStrike
             return Heel(sense, m, result, basis, aimLocal, reach, dt);
         }
 
+        if (_t.UseForms && m.Form is { } formName && tool.Armed && FormOf(formName, tool) is { } motion)
+        {
+            return FormStep(sense, m, motion, result, basis, tool, face, dt, reach);
+        }
+
         // 打ち下ろしの途中: 打つ位置まで届かない間は、打ち始めの手前（振りかぶり）で待つ。
         var hold = _time >= m.Duration * _t.WindShare && gap > _t.ReadyGap && _waited < _t.MaxWait;
         if (hold)
@@ -446,8 +537,22 @@ public sealed class GroundStrike
             _waited = 0f; // 振りかぶりの間は待ちを数え直す（打つ位置の手前で待つ上限は、打ち始めの手前だけ）
         }
 
+        if (m.Then is { } next && _time >= m.Duration * _t.ChainAt)
+        {
+            // つないだ技: 構えへ戻さず、今の手の位置・刃から次の技の振りかぶりへ。
+            _chainPos = _lastPos;
+            _chainBlade = _lastBlade;
+            _move = next;
+            _plan = next;
+            _time = 0f;
+            Started++;
+            return result with { HeadOffset = basis.HeadOffset + new Vector3(0f, -_sink * reach, _t.ApproachLean * MathF.Min(_sink, 1f) * reach) };
+        }
+
         if (_time >= m.Duration)
         {
+            _chainPos = null;
+            _chainBlade = null;
             _move = null;
             _plan = null;
             _nextAt = _clock + _style.GroundRest;
@@ -474,6 +579,8 @@ public sealed class GroundStrike
         }
 
         var right = HandPath(m, tool, basis, t, aimLocal, reach);
+        _lastPos = right.Position;
+        _lastBlade = right.Blade;
         if (tool.Armed)
         {
             var hand = tool.TwoHanded ? Hand.Right : BoxingGame.WeaponHand;
@@ -489,6 +596,81 @@ public sealed class GroundStrike
 
         var fist = new HandCommand(right.Position, false, spring, Shape: basis.For(_hand).Shape);
         return _hand == Hand.Left ? result with { Left = fist } : result with { Right = fist };
+    }
+
+    private readonly Dictionary<(string Name, float Spacing, bool TwoHanded), SwordMotion?> _forms = [];
+
+    /// <summary>ラボの鍵の表から作った流れる型（道具の握りの間隔・両手か片手かごとに 1 回だけ作る）。</summary>
+    private SwordMotion? FormOf(string name, GroundTool tool)
+    {
+        var key = (name, tool.Spacing, tool.TwoHanded);
+        if (!_forms.TryGetValue(key, out var motion))
+        {
+            var guard = SwordForms.GroundGuard(tool.Spacing, tool.TwoHanded);
+            motion = SwordForms.GroundForm(name, guard, tool.Spacing, _t.FormTempo, 1f, tool.TwoHanded ? null : SwordForms.ClubLead);
+            _forms[key] = motion;
+        }
+
+        return motion;
+    }
+
+    /// <summary>
+    /// ラボの鍵の表（<see cref="SwordForms.GroundForm"/>）をそのまま指令へ流す 1 歩: 時刻 <c>_time</c> のフレームの手・刃の向き・頭（前傾と腰の沈み）・胴のひねりを
+    /// <see cref="MotionImitation.ToCommand"/> で指令にする（FormSwordsman と同じ変換）。歩く速さの指令は立つ位置への歩きに任せる。
+    /// 寸法の経路（<see cref="HandPath"/>）と違い、振りかぶりの高さ・胴・腰の時間変化は表の値のまま。
+    /// </summary>
+    private FighterCommand FormStep(in FighterSense sense, GroundMove m, SwordMotion motion, FighterCommand result, in FighterCommand basis, GroundTool tool, Vector3 face, float dt, float reach)
+    {
+        // 体が目標に付いてくるのを待つ（時計の進む割合。立っている相手への型と同じ SwingPacing: 遅れた刃が目標から外れて自分を通るのを避ける）。
+        _time += dt * (_t.FormPacing && sense.SelfWeapon.Held && reach > 0f ? FormGate(sense, motion.Sample(MathF.Max(0f, _time)), reach) : 1f);
+        var sinkHead = new Vector3(0f, -_sink * reach * _t.FormSink, 0f);
+        if (_time >= motion.Duration)
+        {
+            _chainPos = null;
+            _chainBlade = null;
+            _move = null;
+            _plan = null;
+            _nextAt = _clock + _style.GroundRest;
+            _time = 0f;
+            return result with { HeadOffset = basis.HeadOffset + sinkHead };
+        }
+
+        var frame = motion.Sample(MathF.Max(0f, _time));
+        if (_t.FormClearance)
+        {
+            // 刃の線が自分の頭・胴・脚から離れるよう、握りの回りで外へ傾ける（立っている相手への型と同じ SelfClearance。経路・手の位置は変えない）。
+            frame = SelfClearance.Adopted.Keep(frame, tool.Length);
+        }
+
+        var cmd = MotionImitation.ToCommand(frame, sense, face, FlowForms.Rate, 1e6f, _t.FormMaxTwist);
+        var spring = 0f;
+        foreach (var strike in motion.Strikes ?? [])
+        {
+            if (_time >= strike - 0.25f && _time < strike + 0.05f)
+            {
+                spring = m.Spring;
+            }
+        }
+
+        var main = cmd.Right with { Spring = spring };
+        result = result with { HeadOffset = basis.HeadOffset + cmd.HeadOffset + sinkHead, TwistBias = cmd.TwistBias };
+        if (tool.TwoHanded)
+        {
+            var other = cmd.Left with { Spring = spring };
+            return result with { Left = other, Right = main };
+        }
+
+        return BoxingGame.WeaponHand == Hand.Right ? result with { Right = main } : result with { Left = main };
+    }
+
+    private static readonly SwingPacing FormPacing = new();
+
+    private static float FormGate(in FighterSense sense, MotionFrame target, float reach)
+    {
+        var grip = sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / reach;
+        var blade = sense.Self.InverseRotate(sense.SelfWeapon.Blade);
+        var angle = MathF.Acos(Math.Clamp(Vector3.Dot(blade, target.Blade), -1f, 1f));
+        return FormPacing.Gate(Vector3.Distance(grip, target.Right), angle);
     }
 
     private GroundTool ToolOf(in FighterSense sense)
@@ -512,7 +694,23 @@ public sealed class GroundStrike
             return _random.NextDouble() < _style.GroundKick ? _t.Kick : _random.NextDouble() < _style.GroundHeel ? _t.HeelStomp : _t.Stomp;
         }
 
-        return catalog.Thrust is null || _random.NextDouble() < _style.GroundCut ? catalog.Swing : catalog.Thrust;
+        var basic = catalog.Thrust is null || _random.NextDouble() < _style.GroundCut ? catalog.Swing : catalog.Thrust;
+        if (armed && _t.Variety is { Count: > 0 } variety && _random.NextDouble() < _t.VarietyShare)
+        {
+            // 重みで選ぶ（名前順に並べて、決定的に）。
+            var total = variety.Values.Sum();
+            var pick = _random.NextDouble() * total;
+            foreach (var kv in variety.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            {
+                pick -= kv.Value;
+                if (pick <= 0f && _t.Named(kv.Key) is { } chosen)
+                {
+                    return chosen;
+                }
+            }
+        }
+
+        return basic;
     }
 
     /// <summary>
@@ -559,8 +757,8 @@ public sealed class GroundStrike
     /// <summary>打つ瞬間: 先が相手の点の少し奥（下）へ届く、手の位置と武器の向き。手の位置は先の位置から武器の長さだけ戻した所（届かなければ <c>handStrike</c> が肩から遠い）。</summary>
     private static (Vector3 Tip, Vector3 Blade, Vector3 Hand) Strike(GroundMove m, GroundTool tool, Vector3 aimLocal, float reach)
     {
-        var tip = aimLocal + (new Vector3(0f, -m.Overshoot, m.Through) * reach);
-        var blade = tool.Armed ? SwordForms.Direction(0f, m.StrikeElevation) : Vector3.UnitZ;
+        var tip = aimLocal + (new Vector3(m.ThroughSide, -m.Overshoot, m.Through) * reach);
+        var blade = tool.Armed ? SwordForms.Direction(m.StrikeAzimuth, m.StrikeElevation) : Vector3.UnitZ;
         var hand = tool.Armed ? tip - (blade * (tool.Length * reach)) : tip;
         return (tip, blade, hand);
     }
@@ -568,17 +766,20 @@ public sealed class GroundStrike
     private (Vector3 Position, Quaternion? Orientation, Vector3 Blade) HandPath(GroundMove m, GroundTool tool, in FighterCommand basis, float t, Vector3 aimLocal, float reach)
     {
         var (_, bladeStrike, handStrike) = Strike(m, tool, aimLocal, reach);
-        var handWind = handStrike + (new Vector3(0f, m.Rise, -m.Pull) * reach);
-        var bladeWind = tool.Armed ? SwordForms.Direction(0f, m.WindElevation) : Vector3.UnitZ;
+        var handWind = handStrike + (new Vector3(m.WindSide, m.Rise, -m.Pull) * reach);
+        var bladeWind = tool.Armed ? SwordForms.Direction(m.WindAzimuth, m.WindElevation) : Vector3.UnitZ;
         var guardPos = basis.For(tool.TwoHanded ? Hand.Right : tool.Armed ? BoxingGame.WeaponHand : Hand.Right).TargetLocal;
         var guardBlade = tool.Armed ? SwordForms.Direction(_t.GuardBladeAzimuth, _t.GuardBladeElevation) : Vector3.UnitZ;
+        // つないだ技の 2 つ目は、前の技の終わりの手・刃から振りかぶる（構えへ戻らない）。
+        var startPos = _chainPos ?? guardPos;
+        var startBlade = _chainBlade ?? guardBlade;
         Vector3 pos;
         Vector3 blade;
         if (t < _t.WindShare)
         {
             var u = Smooth(MathF.Max(0f, t) / _t.WindShare);
-            pos = Vector3.Lerp(guardPos, handWind, u);
-            blade = SwordForms.Slerp(guardBlade, bladeWind, u);
+            pos = Vector3.Lerp(startPos, handWind, u);
+            blade = SwordForms.Slerp(startBlade, bladeWind, u);
         }
         else if (t < _t.StrikeShare)
         {
@@ -604,7 +805,10 @@ public sealed class GroundStrike
         Quaternion? orientation = null;
         if (tool.Armed)
         {
-            var edge = SwordMotion.Perpendicular(Vector3.UnitZ, blade);
+            // 刃を向ける側: 前（真下へ落とす技）から手の進む向き（横へ薙ぐ技）へ、EdgeTravel の割合で寄せる。
+            var travel = handStrike - handWind;
+            var reference = m.EdgeTravel > 0f && travel.LengthSquared() > 1e-8f ? Vector3.Normalize(Vector3.Lerp(Vector3.UnitZ, Vector3.Normalize(travel), m.EdgeTravel)) : Vector3.UnitZ;
+            var edge = SwordMotion.Perpendicular(reference, blade);
             orientation = new MotionFrame(Vector3.Zero, Vector3.Zero, blade, edge, Vector3.Zero, 0f, Vector3.Zero).Orientation;
         }
 

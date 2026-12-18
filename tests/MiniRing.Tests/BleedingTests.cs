@@ -1,0 +1,217 @@
+using MiniRing.Voxels;
+using MiniRing.Weapons;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 出血と脳の酸素（2026-12-16、<see cref="Fighter"/> の Circulation・docs/VOXEL_DAMAGE.md「出血と脳の酸素」）: 見えている傷（切れた動脈・臓器の残り）だけが
+/// 血の量・圧・脳へ届く酸素を通って意識へつながること。値の写しは持たず、傷の無い体との比べ・傷の大きさの順・時間の順で確かめる。
+/// </summary>
+[TestClass]
+[TestCategory("slow")]
+public sealed class BleedingTests
+{
+    private const float Step = 1f / 60f;
+
+    [TestMethod]
+    public void UnhurtBody_DoesNotBleed_AndTheBrainStaysFull()
+    {
+        using var game = WeaponDrills.StillMatch();
+        Run(game, 5f);
+        var cpu = game.Cpu;
+        Assert.AreEqual(0f, cpu.BloodLoss, "傷の無い体は血を失わない");
+        Assert.AreEqual(0f, cpu.BleedRate);
+        Assert.AreEqual(1f, cpu.BrainPerfusion, "傷の無い体の脳の働きは満ちている（意識は今までと同じ）");
+        Assert.AreEqual(0f, cpu.BrainDebt);
+        Assert.IsTrue(cpu.CardiacOutput > 0f && cpu.BloodVolume > 0f);
+    }
+
+    [TestMethod]
+    public void CutArmArtery_BleedsSteadily_ButTheFighterKeepsGoing()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        BleedWound.CutArtery(cpu, cpu.Parts.LeftUpperArm, 1f);
+        var losses = new List<float>();
+        for (var i = 0; i < 4; i++)
+        {
+            Run(game, 5f);
+            losses.Add(cpu.BloodLoss);
+        }
+
+        Assert.IsTrue(losses[0] > 0f, "上腕の動脈が断たれれば血が出る");
+        for (var i = 1; i < losses.Count; i++)
+        {
+            Assert.IsTrue(losses[i] > losses[i - 1], $"出血は続く: {string.Join(", ", losses)}");
+        }
+
+        Assert.IsTrue(cpu.Consciousness >= FighterTuning.Default.FullToneConsciousness,
+            $"腕の動脈の出血は秒〜分で効く: 20 秒ではまだ戦える（意識 {cpu.Consciousness}、喪失 {cpu.BloodLoss:P1}）");
+        Assert.IsFalse(cpu.IsDead);
+    }
+
+    [TestMethod]
+    public void BothCarotidsCut_StillSwingsForSeconds_ThenFaints()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        BleedWound.CutArtery(cpu, cpu.Parts.Head, 1f, axis: 1);
+        Run(game, 2f);
+        var knockout = FighterTuning.Default.KnockoutConsciousness;
+        Assert.IsTrue(cpu.Consciousness >= knockout, $"脳の酸素の蓄えで数秒はまだ意識がある（2 秒で {cpu.Consciousness}）");
+        var faintAt = float.NaN;
+        for (var t = 2f; t < 40f; t += Step)
+        {
+            game.Step(default, Step);
+            if (cpu.Consciousness < knockout)
+            {
+                faintAt = t;
+                break;
+            }
+        }
+
+        Assert.IsFalse(float.IsNaN(faintAt), "両方の頸動脈が断たれれば数十秒のうちに意識を失う");
+        Assert.IsTrue(cpu.BrainSupply < 1f, "頭へ入る流れが減っている");
+    }
+
+    [TestMethod]
+    public void HeartWound_FaintsBeforeTheBloodRunsOut()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        BleedWound.RemoveOrgan(cpu, BoxerAnatomy.Heart, 0.44f);
+        var faintAt = float.NaN;
+        for (var t = 0f; t < 60f; t += Step)
+        {
+            game.Step(default, Step);
+            if (cpu.Consciousness < FighterTuning.Default.KnockoutConsciousness)
+            {
+                faintAt = t;
+                break;
+            }
+        }
+
+        Assert.IsFalse(float.IsNaN(faintAt), "心臓の 4 割を失えば、押し出す圧が落ちて 1 分のうちに意識を失う");
+        Assert.IsTrue(cpu.BloodLoss < FighterTuning.Default.ArrestLoss, "倒れるのは血が尽きる前（圧が落ちた脳の酸素の不足で）");
+        Assert.IsTrue(cpu.BleedRate > 0f, "心臓の傷からも血が出る");
+    }
+
+    [TestMethod]
+    public void BiggerArteries_BleedFaster()
+    {
+        float FirstRate(Func<Fighter, int> part)
+        {
+            using var game = WeaponDrills.StillMatch();
+            BleedWound.CutArtery(game.Cpu, part(game.Cpu), 1f);
+            Run(game, 0.1f);
+            return game.Cpu.BleedRate;
+        }
+
+        var arm = FirstRate(f => f.Parts.LeftUpperArm);
+        var thigh = FirstRate(f => f.Parts.LeftThigh);
+        var aorta = FirstRate(f => f.Parts.Chest);
+        Assert.IsTrue(arm > 0f && arm < thigh && thigh < aorta, $"養う組織が多い（太い）動脈ほど速く出る: 上腕 {arm}・腿 {thigh}・大動脈 {aorta} m³/s");
+    }
+
+    /// <summary>
+    /// 首の頸動脈は肉の材質のまま、出血のモデルだけが数える（回帰: 動脈の材質で塗ると当たりの形の分け方が変わり、傷の無い刀の試合まで変わって
+    /// WristRangeTests などが落ちた）。左右に 1 本ずつの管がある。
+    /// </summary>
+    [TestMethod]
+    public void Carotids_AreCountedByTheBloodModel_ButTheNeckStaysMuscle()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var body = game.Cpu.Voxels!;
+        var head = body.PartOf(game.Cpu.Parts.Head)!;
+        var map = Vasculature.Of(body);
+        var cells = map.CellsOf(head).ToList();
+        Assert.AreEqual(2, map.TubesOf(head).Count(), "左右の頸動脈");
+        Assert.IsTrue(cells.All(i => head.Body.Grid.AtIndex(i) == BoxerAnatomy.Muscle), "頸動脈の壁は肉の材質");
+        Assert.AreEqual(0, head.Body.Grid.Initial(BoxerAnatomy.Artery), "頭の格子に動脈の材質を塗らない");
+    }
+
+    [TestMethod]
+    public void ArteryOpening_PartialCutBleedsMoreThanAFullTransection()
+    {
+        var retraction = FighterTuning.Default.ArteryRetraction;
+        Assert.AreEqual(0f, Fighter.ArteryOpening(0f, retraction));
+        Assert.IsTrue(Fighter.ArteryOpening(0.8f, retraction) > Fighter.ArteryOpening(1f, retraction), "断たれきった動脈は縮んで、途中まで切れた動脈より少ない");
+        Assert.IsTrue(Fighter.ArteryOpening(0.2f, retraction) < Fighter.ArteryOpening(0.5f, retraction), "小さな裂け目ほど少ない");
+    }
+
+    [TestMethod]
+    public void PressureOfLoss_HoldsWhileCompensated_ThenCollapsesToZero()
+    {
+        var t = FighterTuning.Default;
+        Assert.AreEqual(1f, Fighter.PressureOfLoss(0f, t));
+        var last = 1f;
+        for (var loss = 0f; loss <= 1f; loss += 0.01f)
+        {
+            var p = Fighter.PressureOfLoss(loss, t);
+            Assert.IsTrue(p <= last + 1e-6f, $"血を失うほど圧は下がるか同じ（喪失 {loss}）");
+            last = p;
+        }
+
+        Assert.IsTrue(Fighter.PressureOfLoss(t.CompensatedLoss, t) >= 1f - t.CompensatedDrop - 1e-6f, "代償の範囲では圧を保つ");
+        Assert.AreEqual(0f, Fighter.PressureOfLoss(t.ArrestLoss, t), "血が心臓を満たせなければ圧は 0（心停止）");
+    }
+
+    [TestMethod]
+    public void ConsciousnessBreakdown_SplitsTheSameFormula_AndNamesWhatHoldsItDown()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        Run(game, 0.5f);
+        var tuning = FighterTuning.Default;
+        var whole = cpu.ConsciousnessBreakdown();
+        Assert.AreEqual("none", whole.Limiter, "傷の無い体に足かせは無い");
+        Assert.AreEqual(cpu.Consciousness, Math.Clamp(whole.Clear - whole.Concussion, 0f, 1f), 1e-6f, "内訳は意識の式そのもの");
+
+        // 脳しんとう: 待てば抜ける。待つ秒 = 線を越えるまでに抜ける量 ÷ 抜ける速さ。
+        cpu.Concussion = 1f;
+        var dazed = cpu.ConsciousnessBreakdown();
+        Assert.AreEqual("concussion", dazed.Limiter);
+        var shed = 1f - (dazed.Clear - dazed.RecoverLine);
+        Assert.AreEqual(shed, dazed.ConcussionToShed, 1e-5f);
+        Assert.AreEqual(shed / tuning.ConcussionRecoveryRate, dazed.WaitSeconds, 1e-3f);
+        cpu.Concussion = 0f;
+
+        // 両方の頸動脈: 脳へ届く酸素が足かせになり、待っても戻らない（届く量が 0 から戻すのに要る量より少ない）。
+        BleedWound.CutArtery(cpu, cpu.Parts.Head, 1f, axis: 1);
+        for (var t = 0f; t < 40f && cpu.Consciousness >= tuning.KnockoutConsciousness; t += Step)
+        {
+            game.Step(default, Step);
+        }
+
+        var faint = cpu.ConsciousnessBreakdown();
+        Assert.AreEqual("oxygen", faint.Limiter, $"意識 {faint.Consciousness}");
+        Assert.IsTrue(float.IsPositiveInfinity(faint.WaitSeconds), "酸素が足かせなら、待っても戻らない");
+        Assert.IsTrue(faint.BrainSupply < faint.SupplyNeeded, "届く酸素が使う量に足りず、蓄えが減っている");
+        Assert.IsTrue(faint.NeckPatency < 1f, "首の通りが減っている");
+    }
+
+    [TestMethod]
+    public void SupplyToWake_IsWhereTheBrainOxygenSettlesAtTheRecoverLine()
+    {
+        var tuning = FighterTuning.Default;
+        var line = tuning.KnockoutConsciousness;
+        var oxygen = Fighter.OxygenForWork(line, tuning);
+        Assert.AreEqual(line, Fighter.BrainWorkOf(oxygen, tuning), 1e-4f, "働きの逆は働きへ戻る");
+
+        // 0 から戻すのに要る届く量で、蓄えはちょうど線の働きの所で入る = 使うになる（それより多ければ線を越え、少なければ届かない）。
+        using var game = WeaponDrills.StillMatch();
+        var toWake = game.Cpu.ConsciousnessBreakdown().SupplyToWake;
+        var inflow = toWake * (1f + (tuning.BrainExtractionReserve * (1f - oxygen)));
+        var demand = tuning.BrainBasalDemand + ((1f - tuning.BrainBasalDemand) * line);
+        Assert.AreEqual(demand, inflow, 1e-4f);
+        Assert.IsTrue(toWake is > 0f and < 1f, $"立ち直りの線へ戻すのに要る届く量は無傷より少ない（{toWake}）");
+    }
+
+    private static void Run(BoxingGame game, float seconds)
+    {
+        for (var t = 0f; t < seconds; t += Step)
+        {
+            game.Step(default, Step);
+        }
+    }
+}

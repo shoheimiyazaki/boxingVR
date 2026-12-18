@@ -62,6 +62,11 @@ internal static class HandleLab
         public List<Swing> Swings = [];
         public int OutsideHits;       // 技を出していない間の当たり（受け流し・構え・倒れた相手への打ち下ろし）
         public int Blocks, Evasions;
+        /// <summary>刃の受けの試み（<see cref="SwordsmanBot.Blocks"/> が増えた時）ごとの行方: 刃が触れた・打たれた・自分の技へ移った・何も起きずに解いた。</summary>
+        public Dictionary<string, int> BlockOutcomes = [];
+        /// <summary>「何も起きずに解いた」「次の受けへ」の内訳（<see cref="SwordsmanBot.BlockChange"/>、守りの時間切れ）。</summary>
+        public Dictionary<string, int> BlockDetails = [];
+        public float BlockSeconds;
         public int HitsTaken;
         public int SelfCuts, SelfCells;
         public List<SelfEpisode> SelfEpisodes = [];
@@ -116,6 +121,32 @@ internal static class HandleLab
 
         public Swing? Open => _open;
 
+        private float _attemptStart = float.NaN;
+
+        /// <summary>受けの試みが開いている間に、武器どうしが触れた（受けが相手の刃を捉えた）。</summary>
+        public void Contact(float t) => CloseAttempt(t, "刃が触れた");
+
+        /// <summary>受けの試みが開いている間に、相手の武器が自分に当たった。</summary>
+        public void Struck(float t) => CloseAttempt(t, "打たれた");
+
+        private void CloseAttempt(float t, string outcome, string? detail = null)
+        {
+            if (float.IsNaN(_attemptStart))
+            {
+                return;
+            }
+
+            Side.BlockOutcomes[outcome] = Side.BlockOutcomes.GetValueOrDefault(outcome) + 1;
+            if (detail is not null)
+            {
+                var key = outcome + " / " + detail;
+                Side.BlockDetails[key] = Side.BlockDetails.GetValueOrDefault(key) + 1;
+            }
+
+            Side.BlockSeconds += t - _attemptStart;
+            _attemptStart = float.NaN;
+        }
+
         /// <summary>この歩のボットの状態を見て、振りの始まりと終わりを決める。</summary>
         public void Observe(IFighterControl? control, float t, float distance)
         {
@@ -149,6 +180,20 @@ internal static class HandleLab
 
             if (bot is SwordsmanBot counted)
             {
+                if (counted.Blocks > _lastBlocks)
+                {
+                    CloseAttempt(t, "次の受けへ", counted.BlockChange ?? "?");
+                    _attemptStart = t;
+                }
+                else if (counted.Current is not null)
+                {
+                    CloseAttempt(t, "自分の技へ");
+                }
+                else if (!counted.Blocking)
+                {
+                    CloseAttempt(t, "何も起きずに解いた", counted.Defending ? counted.BlockChange ?? "?" : "守りの時間切れ");
+                }
+
                 (_lastBlocks, _lastEvasions) = (counted.Blocks, counted.Evasions);
             }
 
@@ -268,8 +313,18 @@ internal static class HandleLab
                 theirs.HitsTaken++;
             }
 
+            foreach (var contact in game.RecentContacts)
+            {
+                if (contact.Pair is Audio.ContactPair.MetalMetal or Audio.ContactPair.MetalWood or Audio.ContactPair.WoodWood)
+                {
+                    redTrack.Contact(t);
+                    blueTrack.Contact(t);
+                }
+            }
+
             foreach (var hit in game.WeaponHits)
             {
+                (hit.Attacker == game.Player ? blueTrack : redTrack).Struck(t);
                 var attackerIsRed = hit.Attacker == game.Player;
                 var (mine, theirs, track) = attackerIsRed ? (redSide, blueSide, redTrack) : (blueSide, redSide, blueTrack);
                 mine.DamageDealt += hit.Damage;
@@ -561,6 +616,37 @@ internal static class HandleLab
             var oppHits = g.Sum(s => s.OpponentHitSwings);
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture,
                 $"| {Label(g.Key.Weapon)} | {g.Key.OpponentClass} | {n} | {g.Count(s => s.Result > 0)}-{g.Count(s => s.Result == 0)}-{g.Count(s => s.Result < 0)} | {g.Count(s => s.Result > 0 && s.OpponentDied)} | {g.Average(s => s.DamageDealt):0} | {g.Average(s => s.DamageTaken):0} | {g.Average(s => s.CellsLost):0} | {g.Average(s => s.Blocks):0.0} | {g.Average(s => s.Evasions):0.0} | {g.Average(s => s.HitsTaken):0.0} | {F(oppSwings == 0 ? double.NaN : 100.0 * oppHits / oppSwings, "0")}% | {g.Average(s => s.SelfCuts):0.0} / {g.Average(s => s.SelfCells):0} |"));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("#### 刃の受けの試みの行方（握る側の合計。試み = 受けの構えを決めた打ち 1 つ。開いてから最初に起きたこと）");
+        sb.AppendLine();
+        var outcomes = new[] { "刃が触れた", "打たれた", "自分の技へ", "何も起きずに解いた", "次の受けへ" };
+        sb.AppendLine(CultureInfo.InvariantCulture, $"| 武器 | 相手 | 試み | {string.Join(" | ", outcomes)} | 1 試みの長さ [s] |");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"|---|---|---:|{string.Concat(outcomes.Select(_ => "---:|"))}---:|");
+        foreach (var g in groups)
+        {
+            var total = g.Sum(s => s.BlockOutcomes.Values.Sum());
+            if (total == 0)
+            {
+                continue;
+            }
+
+            var cells = string.Join(" | ", outcomes.Select(o => g.Sum(s => s.BlockOutcomes.GetValueOrDefault(o)).ToString(CultureInfo.InvariantCulture)));
+            sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {Label(g.Key.Weapon)} | {g.Key.OpponentClass} | {total} | {cells} | {g.Sum(s => s.BlockSeconds) / total:0.00} |"));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("#### 解いた・受け直した理由（握る側の合計、SwordsmanBot.BlockChange）");
+        sb.AppendLine();
+        sb.AppendLine("| 武器 | 行方 / 理由 | 数 |");
+        sb.AppendLine("|---|---|---:|");
+        foreach (var g in groups.GroupBy(g => g.Key.Weapon))
+        {
+            foreach (var d in g.SelectMany(x => x).SelectMany(s => s.BlockDetails).GroupBy(kv => kv.Key).OrderByDescending(d => d.Sum(kv => kv.Value)))
+            {
+                sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {Label(g.Key)} | {d.Key} | {d.Sum(kv => kv.Value)} |"));
+            }
         }
 
         return sb.ToString();

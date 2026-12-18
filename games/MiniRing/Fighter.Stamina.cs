@@ -93,6 +93,15 @@ public sealed partial class Fighter
     /// <summary>部位 <paramref name="region"/> へ前の歩で届いた酸素の速さ [W]。</summary>
     public float DeliveryOf(MuscleRegion region) => _regionDelivery[(int)region];
 
+    /// <summary>部位の酸素の容量 [J] と、現在の血管の流量上限 [W]。</summary>
+    public float OxygenCapacityOf(MuscleRegion region) => MeasureOxygenCapacity((int)region);
+
+    /// <summary>部位の血管の現在の流量上限 [W]。</summary>
+    public float VesselCapacityOf(MuscleRegion region) => VesselFlow((int)region);
+
+    /// <summary>血の酸素の容量 [J]。</summary>
+    public float BloodOxygenCapacity => BloodCapacity;
+
     /// <summary>部位 <paramref name="region"/> へ届く速さを前の歩で決めた所（蓄えが満ちていて欲しがっていなければ <see cref="OxygenLimit.None"/>）。</summary>
     public OxygenLimit LimitOf(MuscleRegion region) => _regionLimit[(int)region];
 
@@ -178,13 +187,13 @@ public sealed partial class Fighter
     internal (float Capacity, float Budget) OxygenBudgetOf(MuscleRegion region) => (_capacity[(int)region], _budget[(int)region]);
 
     /// <summary>心臓が全部位へ送れる速さ [W]（死ねば 0）。</summary>
-    public float HeartCapacity => IsDead ? 0f : _tuning.HeartPower * _tuning.Tissue.HeartPower * MuscleMassRatio * HeartFunction;
+    public float HeartCapacity => IsDead ? 0f : _tuning.HeartPower * _tuning.Tissue.HeartPower * MuscleMassRatio * HeartFunction * PressureOfLoss(BloodLoss, _tuning);
 
     /// <summary>肺が血へ取り込める速さ [W]（横隔膜を動かす頸の脊髄を含む。死ねば 0）。</summary>
     public float LungCapacity => IsDead ? 0f : _tuning.LungPower * _tuning.Tissue.LungPower * MuscleMassRatio * LungFunction * _cord[0];
 
     /// <summary>血の酸素の容量 [J]。</summary>
-    private float BloodCapacity => MathF.Max(1e-3f, _tuning.BloodOxygenStore * _tuning.Tissue.BloodStore * MuscleMassRatio);
+    private float BloodCapacity => MathF.Max(1e-3f, _tuning.BloodOxygenStore * _tuning.Tissue.BloodStore * MuscleMassRatio * (1f - BloodLoss));
 
     /// <summary>
     /// 血管が部位へ流せる速さ [W]: 部位の質量 × 残った筋肉 × 1 kg あたり × 持久力。働いている筋肉は自分の血管を押しつぶすので、直近の仕事率 P が
@@ -444,7 +453,10 @@ public sealed partial class Fighter
     /// </summary>
     public float Pallor => IsDead ? MathF.Max(Lividity, LivePallor) : LivePallor;
 
-    private float LivePallor => Smooth(Math.Clamp(_heartShortfall / PallorFull, 0f, 1f));
+    private float LivePallor => Smooth(Math.Clamp(MathF.Max(_heartShortfall / PallorFull, BloodLoss / BloodLossPallorFull), 0f, 1f));
+
+    /// <summary>血をこの割合だけ失うと、顔の青白さがいちばん強い（出血の分類 III〜IV の蒼白）。</summary>
+    private const float BloodLossPallorFull = 0.4f;
 
     /// <summary>死んでからの時間 [s]（見た目だけ。試合の計算・チェックサムに入れない）。</summary>
     public float DeadTime { get; private set; }

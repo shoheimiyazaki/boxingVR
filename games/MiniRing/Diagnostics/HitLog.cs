@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics.Voxels;
@@ -197,10 +198,31 @@ public sealed class HitLog
         var faceVictim = aIsAttacker ? c.FaceB : c.FaceA;
         var last = removedVic.Count > 0 ? MaterialName(removedVic[^1].Material) : "";
         var note = $"toolPart={atk.Part} approach={c.ApproachSpeed:0.0}m/s" + (c.Stopped && last.Length > 0 ? $" lastRemoved={last}" : "")
-            + (c.SnappedA is not null || c.SnappedB is not null ? " snapped" : "");
+            + (c.SnappedA is not null || c.SnappedB is not null ? " snapped" : "")
+            + (atk.IsTool ? BladeMotion(aIsAttacker ? c.A : c.B, aIsAttacker ? c.B : c.A, c.Point, aIsAttacker ? c.Direction : -c.Direction) : "");
         return Make(time, HitLogKind.Cut, atk.Owner, vic.Owner, part: vic.Part, tool: atk.Part, speed: c.ApproachSpeed, pressure: c.Pressure, force: c.Force,
             spent: c.EnergySpent, stopped: c.Stopped, removedVictim: Tally(removedVic), removedTool: Tally(removedAtk), crushed: Tally(crushedVic ?? []),
             bent: bent?.Ratio ?? float.NaN, passed: c.PassedForce, face: MaterialName(faceVictim), note: note, point: c.Point);
+    }
+
+    /// <summary>
+    /// 道具の動き（突きと斬りを分ける）: 接触の点での道具と相手の相対の速さ <c>vrel</c> [m/s] と、そのうち道具の長さの向き
+    /// （武器のローカルの X、切っ先へ正）の成分 <c>axial</c> [m/s]、長さの向きと動きのなす角 <c>axisDeg</c>（0° = 真っすぐ突く、90° = 真横に斬る）は、
+    /// 歩の終わりの剛体の状態から読む（接触が速さを取った後の値）。<c>blowDeg</c> は接触の掃きが見た打ち込みの向きと切っ先の向きの角
+    /// （0° = 切っ先から突き込む、90° = 刃・峰で斬る、180° = 柄頭の側へ引く）。
+    /// </summary>
+    private string BladeMotion(VoxelBody tool, VoxelBody victim, Vector3 point, Vector3 blow)
+    {
+        var t = _game.World.GetState(tool.BodyId);
+        var v = _game.World.GetState(victim.BodyId);
+        var rel = t.LinearVelocity + Vector3.Cross(t.AngularVelocity, point - t.Position) - (v.LinearVelocity + Vector3.Cross(v.AngularVelocity, point - v.Position));
+        var axis = Vector3.Transform(Vector3.UnitX, t.Orientation);
+        var speed = rel.Length();
+        var axial = Vector3.Dot(rel, axis);
+        var deg = speed > 1e-4f ? MathF.Acos(Math.Clamp(MathF.Abs(axial) / speed, 0f, 1f)) * 180f / MathF.PI : float.NaN;
+        // 接触が見た打ち込みの向き（道具が相手に対して動いた向き、歩の中の掃き）と長さの向きの角。
+        var blowDeg = blow.LengthSquared() > 1e-8f ? MathF.Acos(Math.Clamp(Vector3.Dot(Vector3.Normalize(blow), axis), -1f, 1f)) * 180f / MathF.PI : float.NaN;
+        return string.Create(CultureInfo.InvariantCulture, $" vrel={speed:0.00} axial={axial:0.00} axisDeg={deg:0} blowDeg={blowDeg:0}");
     }
 
     private string ToolOf(Fighter f)

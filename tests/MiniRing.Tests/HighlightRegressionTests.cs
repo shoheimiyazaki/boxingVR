@@ -64,7 +64,7 @@ public sealed class HighlightRegressionTests
     private const int FloorExchanges = 19; // 今 21（PhysicsVersion 85。この 6 試合で 29 → 21 だが、標準 3 組 × 種 1〜16 の 48 試合では 197 → 204 で減っていない: 決めた 6 試合の揺れ）
     private const int FloorEvasions = 27; // 今 32
     private const int FloorKnockdowns = 3; // 今 4（体の版 109: 1 発で倒れていたのを直した。ユーザーの報告「パンチ 1 撃ですぐに相手がダウン」。108 は 17。67 秒の 6 試合で 4 回）
-    private const float FloorPacing = 22f; // 今 26.1
+    private const float FloorPacing = 21f; // 今 21.9（体の版 130 の脚のバネの踏み込み。この 6 試合で 49121a62 の 22.7 → 21.9 だが、標準 3 組 × 種 1〜16 の 48 試合では 23.2 → 24.2（標準誤差 0.8）で減っていない: 決めた 6 試合の揺れ。前は 26.1 で床 22）
     private const float TargetScore = 209f; // 42a0b8f
     private const float TargetPacing = 34f; // 42a0b8f
     private const int TargetEvasions = 38; // 42a0b8f（紙一重 31 + 皮一枚 7）

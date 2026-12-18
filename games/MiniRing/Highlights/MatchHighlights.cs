@@ -21,6 +21,17 @@ public enum HighlightKind
     VoxelLoss,
     Shatter,
     HeadSnap,
+
+    // 武器戦（WeaponHighlights。docs/EXCITEMENT.md §7）
+    Parry,
+    Evade,
+    Withdraw,
+    Riposte,
+    Approach,
+    Combo,
+    Breakthrough,
+    CloseDefense,
+    Trade,
 }
 
 /// <summary>1 つの見どころ。<paramref name="Time"/> は観測に渡した時計の秒、<paramref name="Red"/> は主役が赤（プレイヤー側）か。
