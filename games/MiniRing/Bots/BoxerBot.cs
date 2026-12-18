@@ -250,11 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-<<<<<<< HEAD
-    public const int LogicVersion = 124; // 124: 剣士が間合いの際から振りかぶりながら詰めて踏み込み、打ちで腕を伸ばしきる。こん棒・盾・棒も踏み込む。履歴は docs/VERSIONS.md
-=======
-    public const int LogicVersion = 123; // 123（枝 claude/stage-s1-building-21058f の 91）: 足場の会場（リングの無い会場）で、歩く指令とステップ（技の踏み込みも）に地形の読み（TerrainRead: 足の下の支えと落ちた先の危なさの連続のコスト）を掛ける。リングの試合は同じ（段 S1）。履歴は docs/VERSIONS.md
->>>>>>> claude/stages-plan
+    public const int LogicVersion = 125; // 125: 統合（master の 124 = 剣士が間合いの際から詰めながら振りかぶる ＋ 枝 stages-plan の 123 = 足場の会場の地形の読み TerrainRead）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
