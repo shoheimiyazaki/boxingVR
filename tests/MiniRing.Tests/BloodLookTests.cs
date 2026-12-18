@@ -66,6 +66,50 @@ public sealed class BloodLookTests
     }
 
     [TestMethod]
+    public void AJet_BreaksIntoFewBigBlobs_NotAFineSpray_AndKeepsItsVolume()
+    {
+        // 粘い（見かけの粘度が大きい）筋は、塊ごとに切れて少数の滴になる。細かい粒にばらけず、体積は保たれる。
+        var look = BloodLook.Default with { JetFadeFloor = 1f };
+        var streams = new BloodStreams(new BloodNoise());
+        var landed = new List<BloodStreams.Parcel>();
+        const float h = 1f / 240f;
+        var emitted = 0f;
+        var parcels = 0;
+        for (var i = 0; i < 240; i++)
+        {
+            var before = streams.Count;
+            var volumeBefore = streams.AirborneVolume();
+            streams.Emit("k", Outlet(1f, i / 240f * 1.2f), i / 240f * 1.2f, h, look);
+            emitted += streams.AirborneVolume() - volumeBefore; // 空中へ出た分（残りは体表を伝う）
+            parcels += streams.Count - before;
+            streams.Step(h, -50f, landed, null, look);
+        }
+
+        for (var i = 0; i < 480; i++)
+        {
+            streams.Step(h, -50f, landed, null, look); // 出血が止まった後、残りの区間も塊になる
+        }
+
+        Assert.IsTrue(parcels > 80, $"筋は細かい塊の列として出る（{parcels}）");
+        Assert.IsTrue(streams.Count > 0 && streams.Count < parcels / 3, $"切れた筋は少数の塊になる（出た {parcels} → 空中 {streams.Count}）");
+        Assert.AreEqual(emitted, streams.AirborneVolume(), emitted * 0.02f, "ひもが塊になっても体積は保たれる");
+    }
+
+    [TestMethod]
+    public void TheFilm_TakeMovesBloodOffTheFloor_AndTheTotalIsKept()
+    {
+        var film = new BloodFilm(256);
+        film.Place(new Vector2(0f, 0f), 2f);
+        film.Deposit(Vector2.Zero, 2e-6f, 0f, Vector2.Zero, 2f, BloodLook.Default);
+        var before = film.Volume();
+        var taken = film.Take(Vector2.Zero, 0.05f, 0.5f, 0f);
+        Assert.IsTrue(taken > 0f, "足の下の血を取れる");
+        Assert.AreEqual(before, film.Volume() + taken, before * 0.001f, "取った分だけ床から減る（消えない）");
+        film.Deposit(new Vector2(0.3f, 0f), taken, 0f, new Vector2(0.1f, 0f), 2f, BloodLook.Default);
+        Assert.AreEqual(before, film.Volume(), before * 0.001f, "運んで塗れば元の総量に戻る");
+    }
+
+    [TestMethod]
     public void TheLook_DoesNotChangeTheBout()
     {
         using var restrained = WeaponDrills.StillMatch();

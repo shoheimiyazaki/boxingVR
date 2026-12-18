@@ -43,6 +43,36 @@ internal sealed class BloodStreams
     /// <summary>空中の塊の数。</summary>
     public int Count => _count;
 
+    /// <summary>空中にある血の体積の合計 [m³]（調べもの・テスト用）。</summary>
+    public float AirborneVolume()
+    {
+        var sum = 0f;
+        foreach (var stream in _streams.Values)
+        {
+            foreach (var p in stream.Items)
+            {
+                sum += p.Volume;
+            }
+        }
+
+        foreach (var p in _loose.Items)
+        {
+            sum += p.Volume;
+        }
+
+        foreach (var p in _satellites)
+        {
+            sum += p.Volume;
+        }
+
+        foreach (var slug in _slugs)
+        {
+            sum += slug.Volume;
+        }
+
+        return sum;
+    }
+
     /// <summary>勝手に飛ぶ塊（飛沫・刃から飛んだ血・跳ね返り）を足す。</summary>
     public void AddLoose(Vector3 position, Vector3 velocity, float volume, BloodKind kind)
     {

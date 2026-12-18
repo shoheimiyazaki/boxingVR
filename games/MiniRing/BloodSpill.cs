@@ -45,6 +45,21 @@ public sealed class BloodSpill
     /// <summary>跳ねるとき、塊の体積のうち小さな滴になる割合の最大。</summary>
     public const float SplashShare = 0.3f;
 
+    /// <summary>足が床に着いていると見る、かかとの床からの高さ [m]。</summary>
+    public const float FootContactHeight = 0.05f;
+
+    /// <summary>足が血を拾う円の半径 [m]。</summary>
+    public const float FootRadius = 0.07f;
+
+    /// <summary>足が踏んだ血を拾う割合 [1/s]（足の下の膜のうち、1 秒あたりに足へ移る割合）。</summary>
+    public const float FootPickUp = 4f;
+
+    /// <summary>足に付いて運べる血の量の上限 [m³]（3 mL）。</summary>
+    public const float FootCarryMax = 3e-6f;
+
+    /// <summary>足の血が床へ塗られて 1/e になるまでに動く距離 [m]。</summary>
+    public const float FootSmearLength = 0.45f;
+
     /// <summary>床の布の解像度 [px]（一辺）。</summary>
     public const int SheetPixels = 1024;
 
@@ -66,6 +81,7 @@ public sealed class BloodSpill
     private readonly List<BleedOutlet> _outlets = [];
     private readonly List<(object Key, BleedOutlet Outlet)> _emitters = [];
     private readonly BloodFilm _film = new(SheetPixels);
+    private readonly Dictionary<(Fighter, int), FootBlood> _feet = [];
     private readonly BodyBlood _body = new();
     private readonly Action<Vector3, float> _drip;
     private readonly List<Voxels.VoxelPart> _falling = [];
@@ -167,6 +183,8 @@ public sealed class BloodSpill
         {
             CastOff(hit);
         }
+
+        StepFootTrails(fighters, dt);
 
         for (var k = 1; k <= sub; k++)
         {
@@ -404,6 +422,49 @@ public sealed class BloodSpill
         _film.Deposit(new Vector2(at.X, at.Z), volume, _time, new Vector2(velocity.X, velocity.Z), -velocity.Y, Look);
     }
 
+    /// <summary>足が床の血を踏むと取り、歩く道に沿って塗り広げる: 血を帯びた足から、動いた距離に応じて血が床へ移り、細くなって消える連続した跡になる。</summary>
+    private void StepFootTrails(IEnumerable<Fighter> fighters, float dt)
+    {
+        foreach (var fighter in fighters)
+        {
+            foreach (var leg in new[] { Hand.Left, Hand.Right })
+            {
+                Vector3 heel;
+                try
+                {
+                    heel = fighter.HeelPosition(leg);
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    continue; // 脚の数が足りない体
+                }
+
+                var at = new Vector2(heel.X, heel.Z);
+                var key = (fighter, (int)leg);
+                _feet.TryGetValue(key, out var state);
+                var onFloor = heel.Y - _floor < FootContactHeight;
+                if (onFloor && state.Seen)
+                {
+                    var moved = Vector2.Distance(at, state.At);
+                    var carry = state.Carry;
+                    if (carry > 0f && moved > 1e-3f)
+                    {
+                        var put = carry * (1f - MathF.Exp(-moved / FootSmearLength)); // 動いた距離に応じて塗られ、血が尽きれば跡も尽きる
+                        carry -= put;
+                        _film.Deposit(at, put, _time, at - state.At, 2f, Look);
+                    }
+
+                    carry = MathF.Min(FootCarryMax, carry + _film.Take(at, FootRadius, MathF.Min(0.5f, FootPickUp * dt), _time));
+                    _feet[key] = new FootBlood(at, carry, true);
+                }
+                else
+                {
+                    _feet[key] = new FootBlood(at, state.Carry, onFloor);
+                }
+            }
+        }
+    }
+
     /// <summary>床の液膜を進め（広がる・縁で止まる・つながる）、変わった所を床の布へ描き直す。</summary>
     private void StepPools(float dt)
     {
@@ -457,6 +518,8 @@ public sealed class BloodSpill
     private Vector3 Jitter() => _rng.Jitter();
 
     private readonly record struct FragmentTrack(Vector3 Position, float Falling, bool Landed);
+
+    private readonly record struct FootBlood(Vector2 At, float Carry, bool Seen);
 }
 
 /// <summary>床の血の跡の種類（<see cref="BloodSpill"/>）。</summary>
