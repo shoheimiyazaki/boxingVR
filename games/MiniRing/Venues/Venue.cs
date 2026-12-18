@@ -28,9 +28,11 @@ namespace MiniRing.Venues;
 /// <param name="View">横から映すカメラ（2.5D）の、見る側の水平の向き（X, Z。会場から目への向き）。null なら今までのカメラ。描画だけ（試合に響かない）。</param>
 /// <param name="Props">床に置く拾える物（<see cref="VenueProp"/>、docs/GRAB.md）。無ければ置かない。置く順は物を足す順。</param>
 /// <param name="Scenery">当たりの無い景色のモデル（遠くのビル・工場・工事の柵など、<see cref="VenueScenery"/>）。描画だけ（試合に響かない）。</param>
+/// <param name="Presses">周期で下りる油圧プレス（<see cref="VenuePress"/>、段 S1b）。無ければ置かない。置く順は剛体を足す順（試合の再現がこの順に依る）。</param>
 /// <param name="Crowd">会場にいる NPC（店員・野次馬、<see cref="VenueExtra"/>。段 S4）。無ければ誰もいない。並びの順で生む（試合の再現がこの順に依る）。</param>
 public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
-    IReadOnlyList<VenueScenery>? Scenery = null, IReadOnlyList<VenueExtra>? Crowd = null)
+    IReadOnlyList<VenueScenery>? Scenery = null,
+    IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null)
 {
     /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
     public const int MaxScenery = 256;
@@ -115,6 +117,19 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         VenueProp.ValidateAll(Id, Props);
         VenueExtra.ValidateAll(Id, Crowd);
 
+        if (Presses is not null)
+        {
+            if (Presses.Count > VenuePress.MaxPresses)
+            {
+                throw new ArgumentException($"会場 {Id} のプレスは 0〜{VenuePress.MaxPresses} 台です。", nameof(Presses));
+            }
+
+            foreach (var press in Presses)
+            {
+                (press ?? throw new ArgumentException($"会場 {Id} に空のプレスがあります。", nameof(Presses))).Validate(Id);
+            }
+        }
+
         if (Scenery is not null)
         {
             if (Scenery.Count > MaxScenery)
@@ -147,6 +162,7 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && (Starts is null ? other.Starts is null : other.Starts is not null && Starts.Length == other.Starts.Length && Starts.Zip(other.Starts).All(p => p.First.SequenceEqual(p.Second)))
         && (Props ?? []).SequenceEqual(other.Props ?? [])
         && (Scenery ?? []).SequenceEqual(other.Scenery ?? [])
+        && (Presses ?? []).SequenceEqual(other.Presses ?? [])
         && (Crowd ?? []).SequenceEqual(other.Crowd ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
@@ -166,7 +182,9 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
 /// <param name="Look">貼る面のテクスチャ（<see cref="RoomAssets.SurfaceNames"/>: concrete・steel・planks・asphalt・facade-a〜c）。null なら材質の見た目
 /// （コンクリート → concrete、鋼 → steel、木 → planks。ネット・砂・キャンバスは色だけ）: 見えている面が材質を伝える（CLAUDE.md §1.7）。"none" で貼らない。描画だけ。</param>
 /// <param name="Tile">テクスチャの 1 枚の大きさ [m]（物理の空間）。描画だけ。</param>
-public sealed record VenuePiece(string Name, float[] Center, float[] Half, float YawDegrees = 0f, float[]? Color = null, bool Solid = true, string? Material = null,
+/// <param name="Belt">動く床（ベルトコンベア、段 S1b）: 上面が動く速さ [m/s]（水平 X, Z。箱を回した後の世界の向き）。null は動かない面。
+/// 上に乗った体の足は、ベルトと足の相対速度の向きに摩擦力を受ける（クーロンの法則: 上限は μ N。<c>BoxingGame.Machines.cs</c>）。足がベルトに逆らって歩けば運ばれにくい。</param>
+public sealed record VenuePiece(string Name, float[] Center, float[] Half, float YawDegrees = 0f, float[]? Color = null, bool Solid = true, string? Material = null, float[]? Belt = null,
     string? Look = null, float Tile = 2f)
 {
     /// <summary>貼らないことを示す <see cref="Look"/> の値。</summary>
@@ -181,6 +199,10 @@ public sealed record VenuePiece(string Name, float[] Center, float[] Half, float
         null => Material switch { "concrete" => "concrete", "steel" => "steel", "wood" => "planks", _ => null },
     };
 
+    /// <summary>ベルトの上面の水平の速さ（動かない面は <see cref="Vector2.Zero"/>）。</summary>
+    [JsonIgnore]
+    public Vector2 BeltVelocity => Belt is { } b ? new Vector2(b[0], b[1]) : Vector2.Zero;
+
     /// <summary>上面の材質。</summary>
     [JsonIgnore]
     public SurfaceMaterial SurfaceMaterial => Material is { } name ? SurfaceMaterials.Get(name) : SurfaceMaterials.Wood;
@@ -190,6 +212,9 @@ public sealed record VenuePiece(string Name, float[] Center, float[] Half, float
 
     /// <summary>部品の半分の大きさの上限 [m]。</summary>
     public const float MaxHalf = 100f;
+
+    /// <summary>ベルトの速さの上限 [m/s]（壊れた値で体を撃ち出さない。実物の工場のコンベアは 0.1〜3 m/s）。</summary>
+    public const float MaxBeltSpeed = 10f;
 
     /// <summary>部品の半分の大きさの下限 [m]（5 mm: これより薄い箱は物理の当たりをすり抜ける）。</summary>
     public const float MinHalf = 0.005f;
@@ -240,6 +265,11 @@ public sealed record VenuePiece(string Name, float[] Center, float[] Half, float
             throw new ArgumentException($"{Where()}: Color は 0〜1 の数 3 つです。");
         }
 
+        if (Belt is not null && (Belt.Length != 2 || !Belt.All(v => float.IsFinite(v) && MathF.Abs(v) <= MaxBeltSpeed) || !Solid))
+        {
+            throw new ArgumentException($"{Where()}: Belt は ±{MaxBeltSpeed} m/s 以内の数 2 つ（X, Z）で、当たりを持つ部品だけに付けます。");
+        }
+
         if (Material is not null && !SurfaceMaterials.Names.Contains(Material))
         {
             throw new ArgumentException($"{Where()}: Material は {string.Join("・", SurfaceMaterials.Names)} のどれかです（{Material}）。");
@@ -260,6 +290,7 @@ public sealed record VenuePiece(string Name, float[] Center, float[] Half, float
     public bool Equals(VenuePiece? other) =>
         other is not null && Name == other.Name && Center.SequenceEqual(other.Center) && Half.SequenceEqual(other.Half)
         && YawDegrees.Equals(other.YawDegrees) && Solid == other.Solid && Material == other.Material && Look == other.Look && Tile.Equals(other.Tile)
+        && (Belt is null ? other.Belt is null : other.Belt is not null && Belt.SequenceEqual(other.Belt))
         && (Color is null ? other.Color is null : other.Color is not null && Color.SequenceEqual(other.Color));
 
     public override int GetHashCode() => HashCode.Combine(Name, YawDegrees, Solid);
