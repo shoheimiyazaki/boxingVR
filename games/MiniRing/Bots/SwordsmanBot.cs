@@ -52,6 +52,8 @@ namespace MiniRing.Bots;
 /// <param name="Race">打ちの競り: 技を出している最中にも相手の打ちを読み（<see cref="WeaponDefense.Read"/>、<paramref name="Forecast"/> なら予備動作から）、相手の打ちが着く時間が
 /// 自分の次の打ちが着く時間（型の打ちの時刻の表の残り。振り抜いた後は無限）より <paramref name="RaceLead"/> 秒以上早ければ、技を捨てて守りへ移る。false なら技の最中は守らない（旧）。
 /// 比べるのは 2 つの到着の時間だけ（技の種類・相手の武器は見ない）。</param>
+/// <param name="StepWalks">相手の遠間の内で下がって外すとき、脚のバネを放つのに加えて、外す向きへ歩く指令も出す（docs/WEAPON_DEFENSE.md §20.4）。
+/// 切ると歩く指令は 0（バネだけ）: バネが空（自分の踏み込みの直後）か蹴れる足が無い歩では、0 の歩く指令が体をその場に止め、外しが動かない。</param>
 /// <param name="RaceLead">打ちの競りで、相手が先に着くとみなす時間の差 [s]（相手が先に打っても、自分の打ちがこの時間のうちに着くなら打ち切らない）。</param>
 /// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
@@ -60,7 +62,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
-    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f)
+    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -1706,7 +1708,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
         // 歩く速さが同じで、歩いて下がるだけでは離れない）。バネが縮め直されるまでの弱さは体（足の運びと筋肉の仕事）から出る。
         var gap = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
         return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
-            ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = Vector3.Zero }
+            ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = _defense.StepWalks ? guarded.MoveWorld : Vector3.Zero }
             : guarded;
     }
 
