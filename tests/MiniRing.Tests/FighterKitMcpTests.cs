@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 namespace MiniRing.Tests;
 
 [TestClass]
+[TestCategory("slow")]
 public sealed class FighterKitMcpTests
 {
     private static readonly string[] ExpectedTools = ["fighter_moves", "fighter_move_validate", "fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "fighter_history", "fighter_restore", "ask_user", "get_feedback", "compare_versions", "ct", "studio_open", "studio_status", "show", "narrate", "capture", "measure", "play", "spar", "drill_scene", "studio_play_scene", "studio_edit_move", "studio_undo_move"];

@@ -11,6 +11,7 @@ namespace MiniRing.Tests;
 /// 引退の規則の単調性、組み合わせ、記録の読み書き、名簿のプロフィールの戦績 = 基の戦績 + 記録の集計。試合を回す決定性は <see cref="CircuitBoutTests"/>。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class CircuitTests
 {
     private static Organization Ivf => Organization.Of("ivf");
