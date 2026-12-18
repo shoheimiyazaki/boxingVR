@@ -74,7 +74,8 @@ internal static class ForecastAudit
     internal sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, string State, string StateAtRead,
         GuardMiss Guard = default)
     {
-        public string Class => LeadForecast < 0f && LeadPlain < 0f ? "unread" : LeadForecast > LeadPlain + Earlier ? "windup" : "motion";
+        /// <summary>読めた区分。武器を失って拳のボットに替わった後の打ちは "disarmed"（剣士の守りの読みの外）。</summary>
+        public string Class => State == "disarmed" ? "disarmed" : LeadForecast < 0f && LeadPlain < 0f ? "unread" : LeadForecast > LeadPlain + Earlier ? "windup" : "motion";
     }
 
     public static int Run(Options o)
@@ -283,10 +284,10 @@ internal static class ForecastAudit
             var head = string.Create(Inv, $"{b.Time:0.00} s に {b.Zone} {b.Damage:0}: ");
             return b.Guard.Class switch
             {
-                "hopeless" => head + string.Create(Inv, $"外せない見込み（{b.Guard.Decided:0.00} s 前に守りを決めた。予備動作なら {MathF.Max(0f, b.LeadForecast):0.00} s 前に読めた）"),
+                "hopeless" => head + string.Create(Inv, $"気づいた時にはもう外せない（{b.Guard.Decided:0.00} s 前に守りを決めた。予備動作なら {MathF.Max(0f, b.LeadForecast):0.00} s 前に読めた）"),
                 "misread" => head + string.Create(Inv, $"読み違い: 計画どおり動いても刃の道に残る（体のずれ 計画 {b.Guard.Planned:0.00}・実際 {b.Guard.Moved:0.00} 腕）"),
                 "lagged" => head + string.Create(Inv, $"体が遅れた: 計画どおりなら外れた（体のずれ 計画 {b.Guard.Planned:0.00}・実際 {b.Guard.Moved:0.00} 腕）"),
-                _ => head + (b.State == "strike" ? "技の最中（守りは動いていない）" : b.Class == "unread" ? "読めなかった" : "構えのまま"),
+                _ => head + (b.State == "strike" ? "技の最中（守りは動いていない）" : b.Class == "disarmed" ? "武器を失って素手" : b.Class == "unread" ? "読めなかった" : "構えのまま"),
             };
         }
     }
@@ -347,7 +348,7 @@ internal static class ForecastAudit
     {
         var damage = blows.Sum(b => b.Damage);
         text.AppendLine(Inv, $"{title}: {blows.Count} blows, damage {damage:0.0}");
-        foreach (var cls in new[] { "windup", "motion", "unread" })
+        foreach (var cls in new[] { "windup", "motion", "unread", "disarmed" })
         {
             var part = blows.Where(b => b.Class == cls).ToList();
             var leadF = part.Where(b => b.LeadForecast >= 0f).Select(b => b.LeadForecast).DefaultIfEmpty(0f).Average();
