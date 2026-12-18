@@ -44,6 +44,8 @@ internal static class HallTrain
         var sigma = o.Float("sigma", 0.15f, min: 0.01f);
         var cmaSeed = o.Int("seed", 1);
         // 殿堂が最初の一撃で終えるなら、練習も同じ決まり（目的と関門を同じ物差しに）。
+        // 1 位の相手の試合の重み（1 = 均等）。下位に大勝ちして 1 位への負けを隠さないため。
+        var focus = o.Float("focus", 1f, min: 1f);
         var firstPoints = o.Float("first-points", store.Hall.FirstPoints, min: 0f);
         var firstGrace = o.Float("first-grace", store.Hall.FirstPoints > 0f ? store.Hall.FirstGrace : 2f, min: 0f);
         var work = Path.Combine(store.Directory, "train", id);
@@ -71,6 +73,7 @@ internal static class HallTrain
         {
             FirstPoints = firstPoints,
             FirstGrace = firstPoints > 0f ? firstGrace : 0f,
+            Focus = focus,
         };
         var argsPath = Path.Combine(work, "args.json");
         var statePath = Path.Combine(work, "cma.json");
@@ -102,7 +105,7 @@ internal static class HallTrain
                 ? brain.WritePackage(Path.Combine(work, "candidates"), $"{id}-g{g}-c{k}", parentNode, brain.Decode(x, parent.MindParams))
                 : Write(work, $"{id}-g{g}-c{k}", parentNode, HallGenome.Overlay(parentBot, genome.Decode(x)))).ToList();
             var fighters = candidates.Select(CharacterRoster.LoadFile).ToList();
-            var scores = Score(fighters, opponents, seeds, store.Hall.Seconds, parallel, args.FirstPoints > 0f ? new RosterLeague.FirstBlow(args.FirstPoints, args.FirstGrace) : null);
+            var scores = Score(fighters, opponents, seeds, store.Hall.Seconds, parallel, args.FirstPoints > 0f ? new RosterLeague.FirstBlow(args.FirstPoints, args.FirstGrace) : null, args.Focus);
             cma.Tell(scores);
             File.WriteAllText(statePath, cma.SaveState());
             foreach (var c in candidates)
@@ -153,6 +156,9 @@ internal static class HallTrain
         /// <summary>最初の一撃の後に続ける秒。</summary>
         public float FirstGrace { get; init; }
 
+        /// <summary>1 位の相手（Opponents[0]）の試合の重み（1 = 均等）。</summary>
+        public float Focus { get; init; } = 1f;
+
         /// <summary>最初の回なら <paramref name="fresh"/> を書いて返す。続きなら書いてある引数を返す（相手以外が <paramref name="fresh"/> と違えば断る）。</summary>
         public static TrainArgs Resume(string argsPath, string statePath, TrainArgs fresh)
         {
@@ -170,7 +176,7 @@ internal static class HallTrain
             var saved = System.Text.Json.JsonSerializer.Deserialize<TrainArgs>(File.ReadAllText(argsPath)) ?? throw new InvalidDataException($"{argsPath} が読めません。");
             var same = saved.Parent == fresh.Parent && saved.Gens == fresh.Gens && saved.Lambda == fresh.Lambda && saved.Seeds == fresh.Seeds
                 && saved.Sigma == fresh.Sigma && saved.CmaSeed == fresh.CmaSeed && saved.Seconds == fresh.Seconds && saved.Dimension == fresh.Dimension
-                && saved.FirstPoints == fresh.FirstPoints && saved.FirstGrace == fresh.FirstGrace;
+                && saved.FirstPoints == fresh.FirstPoints && saved.Focus == fresh.Focus && saved.FirstGrace == fresh.FirstGrace;
             return same ? saved : throw new InvalidOperationException(
                 $"続きの引数が最初の回と違います（{argsPath}: 親 {saved.Parent}・世代 {saved.Gens}・λ {saved.Lambda}・種 {saved.Seeds}・σ {saved.Sigma}・CMA の種 {saved.CmaSeed}・{saved.Seconds} 秒・次元 {saved.Dimension}）。同じ引数で続けるか、別の id で始め直してください。");
         }
@@ -197,7 +203,7 @@ internal static class HallTrain
     }
 
     /// <summary>候補ごとの点: 相手・種・両コーナーの全試合の（自分の重みつきの点 − 相手の）の平均。試合は並列に回し、添字の位置に書く（決定的）。</summary>
-    private static double[] Score(List<FighterCharacter> candidates, IReadOnlyList<FighterCharacter> opponents, IReadOnlyList<int> seeds, float seconds, int parallel, RosterLeague.FirstBlow? firstBlow)
+    private static double[] Score(List<FighterCharacter> candidates, List<FighterCharacter> opponents, IReadOnlyList<int> seeds, float seconds, int parallel, RosterLeague.FirstBlow? firstBlow, float focus = 1f)
     {
         var jobs = (from c in Enumerable.Range(0, candidates.Count)
                     from opp in opponents
@@ -214,6 +220,11 @@ internal static class HallTrain
             var redMinusBlue = outcome.Early?.Diff ?? (outcome.RedTally.WeightedScore - outcome.BlueTally.WeightedScore);
             diff[i] = j.Red ? redMinusBlue : -redMinusBlue;
         });
-        return [.. Enumerable.Range(0, candidates.Count).Select(c => Enumerable.Range(0, jobs.Count).Where(i => jobs[i].Candidate == c).Average(i => diff[i]))];
+        double WeightOf(int i) => jobs[i].Opp == opponents[0] ? focus : 1d;
+        return [.. Enumerable.Range(0, candidates.Count).Select(c =>
+        {
+            var mine = Enumerable.Range(0, jobs.Count).Where(i => jobs[i].Candidate == c).ToList();
+            return mine.Sum(i => WeightOf(i) * diff[i]) / mine.Sum(WeightOf);
+        })];
     }
 }
