@@ -13,9 +13,9 @@ namespace MiniRing;
 /// 動脈から出る滴は √(2P/ρ) の速さ（今の圧で）を心拍で脈打たせて噴き出し、臓器からの血は傷からにじみ出る。
 /// </para>
 /// <para>
-/// 床の血は 1 つのモデル（<see cref="BloodPools"/>）を通る（2026-12-18）: 体から滴った血（<see cref="BloodKind.Body"/>）も、
-/// 武器から飛んだ血（<see cref="BloodKind.CastOff"/>: 断った瞬間に刃の速度で振りの向きへ飛ぶ。量は壊したセルの数）も、床に着けば濡れた光る溜まりになる。
-/// 1 滴の跡も溜まりも同じで、床に寝て当たるほど進む向きに細長く、乾けば同じ形・同じ色で布に焼き付く（途中で消えない）。
+/// 床の血は 1 つの液膜（<see cref="BloodFilm"/>: 床を切った格子のセルごとの膜の厚さ）に溜まる（2026-12-18）: 体から滴った血（<see cref="BloodKind.Body"/>）も、
+/// 武器から飛んだ血（<see cref="BloodKind.CastOff"/>: 断った瞬間に刃の速度で振りの向きへ飛ぶ。量は壊したセルの数）も、床に着けば同じ格子へ足される。
+/// 独立した円の跡は貼らない。近い滴は混ざり、粘い液体として縁が不規則に広がって 1 つの血だまりになり、足し続ければ面積も厚みも増す。厚さから色・不透明度・光沢が出る。
 /// 破片の血（<see cref="BloodKind.Tissue"/>）だけは、切り落とされた破片の断面の組織（肉・脂・骨）の色を混ぜたまだらの跡を布に直接焼き付ける。
 /// </para>
 /// </summary>
@@ -65,13 +65,13 @@ public sealed class BloodSpill
     private readonly List<BloodStreams.Parcel> _landed = [];
     private readonly List<BleedOutlet> _outlets = [];
     private readonly List<(object Key, BleedOutlet Outlet)> _emitters = [];
-    private readonly BloodPools _pools = new();
+    private readonly BloodFilm _film = new(SheetPixels);
     private readonly BodyBlood _body = new();
     private readonly Action<Vector3, float> _drip;
-    private readonly List<BloodPools.Stamp> _stamps = [];
     private readonly List<Voxels.VoxelPart> _falling = [];
     private readonly Dictionary<Voxels.VoxelPart, FragmentTrack> _fragments = [];
     private DynamicTexture? _sheet;
+    private DynamicTexture? _filmSheet;
     private Vector3 _sheetCenter;
     private float _sheetSize;
     private float _floor;
@@ -80,7 +80,7 @@ public sealed class BloodSpill
     public BloodSpill()
     {
         _streams = new BloodStreams(_rng);
-        _drip = (at, volume) => _streams.AddLoose(at, Vector3.Zero, volume, BloodKind.Body);
+        _drip = (at, volume) => _streams.AddLoose(at, Vector3.Zero, volume, BloodKind.BodyDrip);
     }
 
     /// <summary>体の表面で濡れているセルの数（調べもの・テスト用）。</summary>
@@ -95,14 +95,23 @@ public sealed class BloodSpill
     /// <summary>破片の落ちた跡を付けた回数（調べもの・テスト用）。</summary>
     public int TissueMarks { get; private set; }
 
-    /// <summary>描いた血だまりの数（調べもの・テスト用）。</summary>
-    public int Pools => _pools.Drawn;
+    /// <summary>床の血の液膜の濡れている面積 [m²]（調べもの・テスト用）。</summary>
+    public float WetArea => _film.WetArea();
+
+    /// <summary>床の血の液膜の体積 [m³]（調べもの・テスト用）。</summary>
+    public float FilmVolume => _film.Volume();
+
+    /// <summary>床の血の液膜の最も厚い所 [m]（調べもの・テスト用）。</summary>
+    public float FilmMaxThickness => _film.MaxThickness();
+
+    /// <summary>床の液膜の位置 <paramref name="at"/>（XZ）の厚さ [m]（調べもの・テスト用）。</summary>
+    public float FilmThicknessAt(Vector2 at) => _film.ThicknessAt(at);
 
     /// <summary>今飛んでいる滴の数。</summary>
     public int Count => _streams.Count;
 
     /// <summary>床に描いた染みの量（テスト・調べもの用: 布の覆いの和）。</summary>
-    public long StainCoverage => _sheet?.CoverageSum ?? 0;
+    public long StainCoverage => (_sheet?.CoverageSum ?? 0) + (_filmSheet?.CoverageSum ?? 0);
 
     /// <summary>床の布をリングに合わせて作る（試合ごとに 1 度。染みはラウンドをまたいで残す）。</summary>
     public void Place(Vector3 ringCenter, float ringSize, float floorHeight)
@@ -111,6 +120,8 @@ public sealed class BloodSpill
         _sheetSize = ringSize * SheetSpan;
         _floor = floorHeight;
         _sheet ??= new DynamicTexture(SheetPixels, SheetPixels);
+        _filmSheet ??= new DynamicTexture(SheetPixels, SheetPixels);
+        _film.Place(new Vector2(ringCenter.X, ringCenter.Z), _sheetSize);
     }
 
     /// <summary>出血を滴にし、滴を飛ばし、床に着いた滴を染みにする（武器の打撃は無し）。</summary>
@@ -125,6 +136,7 @@ public sealed class BloodSpill
         var h = dt / sub;
         _emitters.Clear();
         _body.Prepare(fighters);
+        _body.VolumeScale = Look.VisualBloodVolumeMultiplier; // 体に溜まる量の見た目の倍率（描画だけ）
         foreach (var fighter in fighters)
         {
             _outlets.Clear();
@@ -172,14 +184,14 @@ public sealed class BloodSpill
             }
 
             _landed.Clear();
-            _streams.Step(h, _floor, _landed, _body);
+            _streams.Step(h, _floor, _landed, _body, Look);
             foreach (var parcel in _landed)
             {
                 Land(parcel);
             }
         }
 
-        _body.Step(dt, _time, _drip);
+        _body.Step(dt, _time, _drip, Look);
         StepPools(dt);
     }
 
@@ -192,10 +204,11 @@ public sealed class BloodSpill
         var volume = parcel.Volume;
         var speed = parcel.Velocity.Length();
         var weber = BloodFluid.Density * speed * speed * 2f * BloodFluid.SphereRadius(volume) / BloodFluid.SurfaceTension;
-        var pieces = Math.Min(MaxSplashPieces, (int)(weber / BloodFluid.SplashWeber));
+        var share = SplashShare * Math.Min(1f, weber / (4f * BloodFluid.SplashWeber));
+        // 跳ねる滴は、描く下限（BloodLook.MinDropVolume）より小さくなるほどには砕けない（細かい飛沫の点描にしない）。
+        var pieces = Math.Min(Math.Min(MaxSplashPieces, (int)(weber / BloodFluid.SplashWeber)), (int)(volume * share / Look.MinDropVolume));
         if (pieces > 0)
         {
-            var share = SplashShare * Math.Min(1f, weber / (4f * BloodFluid.SplashWeber));
             var side = new Vector3(parcel.Velocity.X, 0f, parcel.Velocity.Z);
             for (var i = 0; i < pieces; i++)
             {
@@ -207,7 +220,9 @@ public sealed class BloodSpill
             volume *= 1f - share;
         }
 
-        Stain(parcel.Position, parcel.Velocity, volume);
+        // 床に溜まる量は見た目の倍率（描画だけ）。体の表面で倍率を掛け済みの血（体から滴った分）は掛け直さない。
+        var visual = parcel.Kind == BloodKind.BodyDrip ? 1f : Look.VisualBloodVolumeMultiplier;
+        Stain(parcel.Position, parcel.Velocity, volume * visual);
     }
 
     /// <summary>
@@ -217,13 +232,29 @@ public sealed class BloodSpill
     /// </summary>
     public void Splash(Vector3 position, Vector3 velocity, float volume)
     {
-        // 大きな滴 1 つ・中くらい 2 つ・細かな霧 3 つ（体積の 45 %・35 %・20 %）
-        ReadOnlySpan<float> shares = [0.45f, 0.175f, 0.175f, 0.0667f, 0.0667f, 0.0667f];
-        foreach (var share in shares)
+        // 大きな滴 1 つ・中くらい 2 つ（体積の 50 %・25 %・25 %）。描く下限（BloodLook.MinDropVolume）より小さくなる分は、いちばん大きな滴に混ぜる
+        // （細かな霧に砕けず、まとまった血が数個の滴になって飛ぶ）。
+        ReadOnlySpan<float> shares = [0.5f, 0.25f, 0.25f];
+        var total = volume * Look.SplashScale;
+        var carried = 0f;
+        for (var i = shares.Length - 1; i >= 1; i--)
         {
+            var piece = total * shares[i];
+            if (piece < Look.MinDropVolume)
+            {
+                carried += piece;
+                continue;
+            }
+
             var scatter = _rng.Jitter() * (0.35f * velocity.Length());
-            var speed = (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale; // 速さのばらつき（細かい滴ほど空気抵抗で遅れる）
-            _streams.AddLoose(position, (velocity * speed) + scatter, volume * share * Look.SplashScale, BloodKind.Body);
+            var speed = (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale; // 速さのばらつき
+            _streams.AddLoose(position, (velocity * speed) + scatter, piece, BloodKind.Body);
+        }
+
+        var main = (total * shares[0]) + carried;
+        if (main >= Look.MinDropVolume)
+        {
+            _streams.AddLoose(position, velocity * (0.6f + (0.8f * _rng.Unit())) * Look.SplashSpeedScale + (_rng.Jitter() * (0.35f * velocity.Length())), main, BloodKind.Body);
         }
     }
 
@@ -360,7 +391,7 @@ public sealed class BloodSpill
     }
 
     /// <summary>
-    /// 床に着いた血: 滴でも刃から飛んだ筋でも、同じ溜まりのモデル（<see cref="BloodPools"/>）に入る。床に寝て当たるほど（横の速さ / 落ちる速さ）
+    /// 床に着いた血: 滴でも刃から飛んだ筋でも、同じ溜まりのモデル（<see cref="BloodFilm"/>）に入る。床に寝て当たるほど（横の速さ / 落ちる速さ）
     /// 進む向きに細長い跡になる。濡れて光る間も、乾いて布に焼き付いた後も、同じ形・同じ色でつながる。
     /// </summary>
     private void Stain(Vector3 at, Vector3 velocity, float volume)
@@ -370,30 +401,16 @@ public sealed class BloodSpill
             return;
         }
 
-        _pools.Add(new Vector2(at.X, at.Z), volume, _time, new Vector2(velocity.X, velocity.Z), -velocity.Y);
+        _film.Deposit(new Vector2(at.X, at.Z), volume, _time, new Vector2(velocity.X, velocity.Z), -velocity.Y, Look);
     }
 
-    /// <summary>血だまりを進め、乾いた・広がった分を床の布に焼き付ける（濡れている間は光沢のある円盤が上に重なる）。</summary>
+    /// <summary>床の液膜を進め（広がる・縁で止まる・つながる）、変わった所を床の布へ描き直す。</summary>
     private void StepPools(float dt)
     {
-        _stamps.Clear();
-        _pools.Step(_time, dt, Look, _stamps);
-        foreach (var stamp in _stamps)
+        _film.Step(_time, dt, Look);
+        if (_filmSheet is not null)
         {
-            if (!ToPixels(new Vector3((stamp.From.X + stamp.To.X) * 0.5f, _floor, (stamp.From.Y + stamp.To.Y) * 0.5f), out var c))
-            {
-                continue;
-            }
-
-            var px = MathF.Max(1f, stamp.Radius / _sheetSize * SheetPixels);
-            if (stamp.From == stamp.To)
-            {
-                _sheet!.StampOver(c, px, stamp.Color, 0.95f);
-            }
-            else if (ToPixels(new Vector3(stamp.To.X, _floor, stamp.To.Y), out var d) && ToPixels(new Vector3(stamp.From.X, _floor, stamp.From.Y), out var f))
-            {
-                _sheet!.StampStrokeMax(f, d, px, stamp.Color, 0.95f);
-            }
+            _film.Render(_time, Look, _filmSheet);
         }
     }
 
@@ -402,7 +419,6 @@ public sealed class BloodSpill
     {
         ArgumentNullException.ThrowIfNull(into);
         _streams.WriteInstances(into, Look);
-        _pools.WriteInstances(into, Look, _floor, _time);
         _body.WriteInstances(into, Look, _time);
     }
 
@@ -410,14 +426,22 @@ public sealed class BloodSpill
     public void WriteDecals(ICollection<DecalQuadDraw> into, DisplaySpace display)
     {
         ArgumentNullException.ThrowIfNull(into);
-        if (_sheet is null || _sheet.CoverageSum == 0)
+        if (_sheet is null || _filmSheet is null)
         {
             return;
         }
 
         var center = display.Point(_sheetCenter + new Vector3(0f, StainLift, 0f)); // 床の面とちらつかないよう、わずかに上
         var half = display.Length(_sheetSize * 0.5f);
-        into.Add(new DecalQuadDraw(_sheet, center, new Vector2(half, half)));
+        if (_sheet.CoverageSum > 0)
+        {
+            into.Add(new DecalQuadDraw(_sheet, center, new Vector2(half, half))); // 破片の跡
+        }
+
+        if (_filmSheet.CoverageSum > 0)
+        {
+            into.Add(new DecalQuadDraw(_filmSheet, display.Point(_sheetCenter + new Vector3(0f, StainLift + 0.002f, 0f)), new Vector2(half, half))); // 液膜は破片の跡の上
+        }
     }
 
     /// <summary>飛んでいる滴を消す（ラウンドの作り直し）。床の染みは残す。</summary>
@@ -446,4 +470,7 @@ public enum BloodKind
 
     /// <summary>落ちた破片の血と組織。</summary>
     Tissue,
+
+    /// <summary>体の表面に溜まって滴った血: 量は体の表面で見た目の倍率を掛け済み（床では掛け直さない）。</summary>
+    BodyDrip,
 }

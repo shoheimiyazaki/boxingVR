@@ -160,6 +160,40 @@ public sealed class DynamicTexture
         Revision++;
     }
 
+    /// <summary>
+    /// Replaces a rectangle of pixels with <paramref name="rgba"/> (row-major, <c>width * height * 4</c> bytes) and bumps
+    /// <see cref="Revision"/>. For a surface whose picture is computed (a liquid film shaded from a thickness grid): only the
+    /// tiles that changed are written, and <see cref="CoverageSum"/> follows the alpha bytes that were replaced.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The rectangle is not inside the image.</exception>
+    /// <exception cref="ArgumentException">The span is not exactly <c>width * height * 4</c> bytes.</exception>
+    public void PaintRegion(int x, int y, int width, int height, ReadOnlySpan<byte> rgba)
+    {
+        if (width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > Width || y + height > Height)
+        {
+            throw new ArgumentOutOfRangeException(nameof(x), "The region must lie inside the image.");
+        }
+
+        if (rgba.Length != width * height * 4)
+        {
+            throw new ArgumentException($"Expected {width * height * 4} bytes ({width}x{height} RGBA), got {rgba.Length}.", nameof(rgba));
+        }
+
+        for (var row = 0; row < height; row++)
+        {
+            var source = rgba.Slice(row * width * 4, width * 4);
+            var target = ((y + row) * Width + x) * 4;
+            for (var i = 3; i < source.Length; i += 4)
+            {
+                CoverageSum += source[i] - _rgba[target + i];
+            }
+
+            source.CopyTo(_rgba.AsSpan(target, width * 4));
+        }
+
+        Revision++;
+    }
+
     /// <summary>Wipes the surface back to clean (fully transparent). The level-change path — the
     /// reference's own <c>ClearBlood()</c>.</summary>
     public void Clear()

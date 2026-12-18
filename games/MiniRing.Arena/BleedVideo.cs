@@ -101,7 +101,7 @@ internal static class BleedVideo
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  傷: 口の半径 {w.MouthRadius * 1000f:0.0} mm、出口の開き {w.Openness:0.00}、圧 {w.Pressure:0.00}、噴流になる速さ {onset:0.00} m/s、今の最大の速さ {game.Spill.Look.JetSpeedScale * MathF.Sqrt(2f * 12400f * w.Pressure / 1060f) * MathF.Sqrt(w.Openness):0.00} m/s"));
         }
 
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, wet {game.Spill.WetCells}, pools {game.Spill.Pools}, stain {game.Spill.StainCoverage}, checksum {game.StateChecksum():x16}"));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, wet {game.Spill.WetCells}, wet {game.Spill.WetArea:0.00} m2, stain {game.Spill.StainCoverage}, checksum {game.StateChecksum():x16}"));
         return 0;
     }
 

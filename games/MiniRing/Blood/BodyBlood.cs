@@ -13,7 +13,8 @@ namespace MiniRing;
 /// セルの膜が保てる厚さ（<see cref="Retain"/>）を超えた分だけ流れる。</item>
 /// <item>滴り: 流れの行き止まりで下が空いているセルに <see cref="BloodFluid.DripVolume"/> 以上溜まると、1 滴が離れて落ちる。</item>
 /// <item>壊れたボクセル: セルが空になればそのセルの血は消える。露出しなくなったセル（周りが埋まった）も消す。</item>
-/// <item>見た目: 濡れたセルを少し大きな光沢のある立方体で覆う（膜の厚さで薄い赤 → 暗い赤、血が止まって時間が経つと赤褐色・つや消し）。</item>
+/// <item>見た目: 濡れたセルを、体の組織の色とは別に決めた血の膜の色（厚さで薄い赤 → 暗い赤、血が止まって時間が経つと赤褐色・つや消し）で覆う。
+/// 膜の不透明度は厚さで決まり（<see cref="BloodLook.BloodFilmOpacity"/>）、薄い膜は下の皮膚の色が透け、厚くなるほど血の色になる。</item>
 /// </list>
 /// </summary>
 internal sealed class BodyBlood
@@ -32,6 +33,9 @@ internal sealed class BodyBlood
 
     /// <summary>1 つのセルから 1 回の流れの計算で離れる滴の上限。</summary>
     public const int MaxDripsPerStep = 4;
+
+    /// <summary>膜の不透明度が 1 − 1/e になる厚さ [m]（これより薄い膜は皮膚が透ける）。</summary>
+    public const float OpaqueDepth = 9e-5f;
 
     /// <summary>流れを数える間隔 [s]（30 Hz）。</summary>
     public const float FlowStep = 1f / 30f;
@@ -99,7 +103,7 @@ internal sealed class BodyBlood
                 continue;
             }
 
-            Deposit(b.Part, grid.Index(x, y, z), volume);
+            Deposit(b.Part, grid.Index(x, y, z), volume * VolumeScale);
             return true;
         }
 
@@ -119,7 +123,7 @@ internal sealed class BodyBlood
 
         if (found.Cell >= 0)
         {
-            Deposit(part, found.Cell, volume);
+            Deposit(part, found.Cell, volume * VolumeScale);
         }
     }
 
@@ -143,13 +147,18 @@ internal sealed class BodyBlood
     }
 
     private float _flowClockNow;
+    private BloodLook _look = BloodLook.Default;
+
+    /// <summary>体に溜まる量の見た目の倍率（<see cref="BloodLook.VisualBloodVolumeMultiplier"/>。描画だけ）。</summary>
+    public float VolumeScale { get; set; } = 1f;
 
     /// <summary>
     /// 血を流す: 重力の向きの斜面を下り、行き止まりで溜まれば滴が離れる（<paramref name="drip"/> に位置と体積を入れる）。
     /// 壊れたセル・露出しなくなったセルは捨てる。
     /// </summary>
-    public void Step(float dt, float now, Action<Vector3, float> drip)
+    public void Step(float dt, float now, Action<Vector3, float> drip, BloodLook look)
     {
+        _look = look;
         _flowClockNow = now;
         _flowClock += dt;
         if (_flowClock < FlowStep)
@@ -182,7 +191,7 @@ internal sealed class BodyBlood
         var down = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitY, inverse)); // 局所の重力の向き
         var size = grid.CellSize;
         var area = size.X * size.Y;
-        var retain = Retain * area;
+        var retain = Retain * _look.SurfaceAdhesion * area; // 付着しやすいほど厚い膜が流れずに残る
         _moves.Clear();
         _gone.Clear();
         foreach (var (index, cell) in cells)
@@ -223,7 +232,7 @@ internal sealed class BodyBlood
             if (best >= 0)
             {
                 var h = excess / area;
-                var speed = BloodFluid.Density * BloodFluid.Gravity * h * h * bestSlope / (3f * BloodFluid.Viscosity);
+                var speed = _look.SurfaceFlowSpeed * BloodFluid.Density * BloodFluid.Gravity * h * h * bestSlope / (3f * BloodFluid.Viscosity);
                 var moved = excess * MathF.Min(1f, speed * dt / size.X);
                 _moves.Add(new Move(index, best, moved));
             }
@@ -287,9 +296,16 @@ internal sealed class BodyBlood
                 var (x, y, z) = grid.Coordinates(index);
                 var thickness = cell.Volume / area;
                 var dry = Math.Clamp((now - cell.Fed - DryDelay) / MathF.Max(1f, look.DryingSeconds), 0f, 1f);
-                var color = new Vector4(look.Aged(look.WetColor(thickness * 5f), dry), 1f);
-                var model = Matrix4x4.CreateScale(size * 1.35f) * Matrix4x4.CreateTranslation(grid.CellCenter(x, y, z)) * toWorld;
-                into.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, Finish: new SurfaceFinish(look.Roughness(dry), look.Metallic)));
+                // 組織の色と血の膜は別に決めて、膜の不透明度で重ねる（薄い膜は皮膚が透ける）。
+                var tissue = grid.Palette[grid.AtIndex(index)].Color;
+                var tissueColor = new Vector3(tissue.X, tissue.Y, tissue.Z);
+                var opacity = look.BloodFilmOpacity * (1f - MathF.Exp(-thickness / OpaqueDepth));
+                var blood = look.Aged(look.WetColor(thickness * 8f), dry);
+                var color = new Vector4(Vector3.Lerp(tissueColor, blood, opacity), 1f);
+                var grow = 1.04f + (0.3f * Math.Clamp(thickness / 6e-4f, 0f, 1f)); // 厚い膜ほど盛り上がる
+                var model = Matrix4x4.CreateScale(size * grow) * Matrix4x4.CreateTranslation(grid.CellCenter(x, y, z)) * toWorld;
+                var roughness = float.Lerp(0.7f, look.Roughness(dry), opacity);
+                into.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, Finish: new SurfaceFinish(roughness, look.Metallic)));
             }
         }
     }
