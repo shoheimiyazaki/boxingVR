@@ -49,10 +49,14 @@ public sealed class WeaponDropTests
         drop = true;
         Play(game, 1f / 60f);
         Assert.IsFalse(game.Cpu.Wields(BoxingGame.WeaponHand), "the hand let go");
-        Assert.IsFalse(game.Cpu.WearsGlove(BoxingGame.WeaponHand), "no fist is made inside the club it just dropped");
+        // 2026-12-16（体の版 135）から、空いた手は握る拳の組織が戻った次の歩に素手の拳になる（前は棍棒から離れるまで待ち、その間は手が無かった）。
+        // 拳は落とした棍棒に重なって始まるので、離れるまで棍棒と打ち合わない: 拳は削れず、棍棒は拳に引っかからずに落ちる。
+        Assert.IsTrue(game.Cpu.WearsGlove(BoxingGame.WeaponHand), "the empty hand is a bare voxel fist at once");
+        var fist = game.GloveOf(game.Cpu, BoxingGame.WeaponHand)!;
+        Assert.AreEqual(MiniRing.Weapons.HandWear.None.Kind(), fist.Kind);
+        var cells = fist.Body.Grid.FilledCount;
         Play(game, 1.007f);
-        Assert.IsTrue(game.Cpu.WearsGlove(BoxingGame.WeaponHand), "once the club has fallen clear, the empty hand is a bare voxel fist");
-        Assert.AreEqual(MiniRing.Weapons.HandWear.None.Kind(), game.GloveOf(game.Cpu, BoxingGame.WeaponHand)!.Kind);
+        Assert.AreEqual(cells, fist.Body.Grid.FilledCount, "the fist that starts inside the dropped club is not cut by it");
         Assert.IsFalse(game.CpuSense.SelfArmed);
 
         Assert.IsLessThan(held - 0.1408f, game.World.GetState(club.Body.BodyId).Position.Y, "the club fell");
