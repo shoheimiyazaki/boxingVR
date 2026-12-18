@@ -54,6 +54,13 @@ namespace MiniRing.Bots;
 /// 比べるのは 2 つの到着の時間だけ（技の種類・相手の武器は見ない）。</param>
 /// <param name="StepWalks">相手の遠間の内で下がって外すとき、脚のバネを放つのに加えて、外す向きへ歩く指令も出す（docs/WEAPON_DEFENSE.md §20.4）。
 /// 切ると歩く指令は 0（バネだけ）: バネが空（自分の踏み込みの直後）か蹴れる足が無い歩では、0 の歩く指令が体をその場に止め、外しが動かない。</param>
+/// <param name="Guess">見込みの守り（あてずっぽう、ユーザーの指定 2026-12-18）: 読み（<see cref="WeaponDefense.Read"/>）が打ちを見つけていない間も、相手の武器の線が
+/// 「今から振られたら」（止まった所からの予備動作の読み <see cref="SwingForecast"/> と同じ式）着くまでの時間が、自分が相手の届く範囲の外へ歩いて出る時間
+/// （<paramref name="GuessAccel"/> で加速し歩く速さで進む）より短ければ、その見込みの打ちを守る（<see cref="WeaponDefense.Guess"/>）。読めてからでは外せない打ち
+/// （docs/WEAPON_DEFENSE.md §20.3 の「外せない見込み」）に、確かな読みを待たずに守りを始めるため。2 つの時間の比べだけで、技の種類は見ない。</param>
+/// <param name="Early">早く決める守り（20 の (6)）: 予備動作から読んだ打ち（<paramref name="Forecast"/>）は、読みの地平 <paramref name="Horizon"/> で切らず、
+/// 読んだ軌道の着く時（<see cref="SwingForecast.Arrival"/>）まで見る。振りかぶりの頂きの前に読めた打ちで、外しの足を早く始める。</param>
+/// <param name="GuessAccel">見込みの守りで、自分の体を歩いて運ぶ加速度の見込み [m/s²]（体の歩く加速度の上限 <see cref="FighterTuning.MaxMoveAccel"/> と同じ 6）。</param>
 /// <param name="RaceLead">打ちの競りで、相手が先に着くとみなす時間の差 [s]（相手が先に打っても、自分の打ちがこの時間のうちに着くなら打ち切らない）。</param>
 /// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
@@ -62,7 +69,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
-    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false)
+    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -107,6 +114,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(CounterSpring, 0f, 1f, "Defense.CounterSpring");
         WeaponStyle.InRange(StrikeSpeed, 0.5f, 60f, "Defense.StrikeSpeed");
         WeaponStyle.InRange(RaceLead, -0.5f, 1f, "Defense.RaceLead");
+        WeaponStyle.InRange(GuessAccel, 0.5f, 60f, "Defense.GuessAccel");
         Shape?.Validate();
         return this;
     }
@@ -540,6 +548,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
 
     /// <summary>出している技を、相手が近すぎて捨てた回数（<see cref="Overrun"/>）。</summary>
     public int Abandoned { get; private set; }
+
+    /// <summary>この歩の守りは、読みでなく見込みの打ち（<see cref="SwordDefense.Guess"/>）を守っている。</summary>
+    public bool Guessing { get; private set; }
 
     /// <summary>打ちの競りで、相手の打ちが先に着くと読んで技を捨てた回数（<see cref="SwordDefense.Race"/>）。</summary>
     public int Conceded { get; private set; }
@@ -1642,7 +1653,10 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     private FighterCommand? Guard(in FighterSense sense, Vector3 face)
     {
         var lines = _lines;
-        if (WeaponDefense.Read(sense, lines, _defense) is { } threat)
+        var read = WeaponDefense.Read(sense, lines, _defense);
+        var guessed = read is null && _defense.Guess ? WeaponDefense.Guess(sense, lines, _defense, _walkSpeed) : null;
+        Guessing = guessed is not null;
+        if ((read ?? guessed) is { } threat)
         {
             // 返しの間合いを詰める途中でも、新しい脅威が来たらその計画を取り消す。
             if (_counterPlanned)
