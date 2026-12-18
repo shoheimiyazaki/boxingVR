@@ -4,6 +4,7 @@
 
 - 初回（2026-11-18、PhysicsVersion 43・LogicVersion 42、17 人）のレポート: https://claude.ai/artifact/3TvMt5VwWjaeAfh7qk1jA1 （勝率だけの古い版: https://claude.ai/artifact/G8aLR3jtEShUYDpKV8vGa8）
 - 初回の生の記録: `docs/arena/league_roster_pv43*`（総当たり）・`docs/arena/maai_roster*`（間合い）。初回の考察の文と使ったコマの選び: `tools/roster-report/examples/2026-11-18/`
+- 2026-12-19（PhysicsVersion 145・LogicVersion 125、29 人）の測り直し: 記録は `docs/arena/roster_report_2026-12-19.md`（Artifact: https://claude.ai/artifact/8Vq4UL9ZinMquLDno5RQfD 、非公開。Data 型ではなく自己完結の通常ページ）。名簿が 29 人になったので 406 組・8,120 試合（tower32 で約 4 時間）、間合いは raytrek で約 1.1 時間。手順中の「17 人で約 2 時間」は人数の 2 乗で伸びる。run-raytrek.sh を 2 台に分けるときは `HOST`・`REMOTE`・`PHASE`・`PARALLEL` を環境変数で切り替えた複製を使った（スクリプト本体は raytrek の 1 台用のまま）。
 
 ---
 
