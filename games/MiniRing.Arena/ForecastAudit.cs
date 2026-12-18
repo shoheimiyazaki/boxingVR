@@ -31,10 +31,14 @@ internal static class ForecastAudit
     public static readonly string[] OptionNames = ["who", "opponents", "seeds", "seconds", "strike-speed", "parallel", "out"];
 
     /// <summary>1 歩の読み。</summary>
-    internal readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, bool Defending);
+    /// <param name="Plain">今の読み（Forecast = false）で脅威を読んだ。</param>
+    /// <param name="Forecast">予備動作の読み（Forecast = true）で脅威を読んだ。</param>
+    /// <param name="Swing">そのうち振りかぶりからの軌道の読みだった。</param>
+    /// <param name="State">ボットのしていたこと: strike（技の最中。守りは技を出していない間だけ）・block（刃を差し入れて受けている）・evade（守っているが刃は出さず足と頭だけ）・idle。</param>
+    internal readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, string? State);
 
     /// <summary>受けた 1 打ち。</summary>
-    internal sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, bool Defending)
+    internal sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, string State, string StateAtRead)
     {
         public string Class => LeadForecast < 0f && LeadPlain < 0f ? "unread" : LeadForecast > LeadPlain + Earlier ? "windup" : "motion";
     }
@@ -116,7 +120,9 @@ internal static class ForecastAudit
             var plain = Lead(samples, at, s => s.Plain);
             var forecast = Lead(samples, at, s => s.Forecast);
             var swing = Lead(samples, at, s => s.Swing) >= 0f;
-            result.Add(new Blow(opp.Id, seed, time, kind, zone, damage, range, plain, forecast, swing, samples[at].Defending));
+            var first = MathF.Max(plain, forecast);
+            var readAt = first < 0f ? at : Math.Max(0, at - (int)MathF.Round(first / StepDt) + 1);
+            result.Add(new Blow(opp.Id, seed, time, kind, zone, damage, range, plain, forecast, swing, samples[at].State ?? "idle", first < 0f ? "-" : samples[readAt].State ?? "idle"));
         }
 
         var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing));
@@ -165,10 +171,10 @@ internal static class ForecastAudit
             Table(text, "kind " + kind, blows.Where(b => b.Kind.Split(':')[0] == kind).ToList());
         }
 
-        text.AppendLine("blows (opponent seed time kind zone damage range[arm] leadPlain leadForecast swing defending class):");
+        text.AppendLine("blows (opponent seed time kind zone damage range[arm] leadPlain leadForecast swing stateAtContact stateAtFirstRead class):");
         foreach (var b in blows.OrderBy(b => b.Opponent).ThenBy(b => b.Seed).ThenBy(b => b.Time))
         {
-            text.AppendLine(Inv, $"  {b.Opponent} {b.Seed} {b.Time:0.000} {b.Kind} {b.Zone} {b.Damage:0.00} {b.Range:0.00} {b.LeadPlain:0.000} {b.LeadForecast:0.000} {(b.SwingRead ? 1 : 0)} {(b.Defending ? 1 : 0)} {b.Class}");
+            text.AppendLine(Inv, $"  {b.Opponent} {b.Seed} {b.Time:0.000} {b.Kind} {b.Zone} {b.Damage:0.00} {b.Range:0.00} {b.LeadPlain:0.000} {b.LeadForecast:0.000} {(b.SwingRead ? 1 : 0)} {b.State} {b.StateAtRead} {b.Class}");
         }
 
         return text.ToString();
@@ -184,10 +190,19 @@ internal static class ForecastAudit
             var leadF = part.Where(b => b.LeadForecast >= 0f).Select(b => b.LeadForecast).DefaultIfEmpty(0f).Average();
             var leadP = part.Where(b => b.LeadPlain >= 0f).Select(b => b.LeadPlain).DefaultIfEmpty(0f).Average();
             text.AppendLine(Inv, $"  {cls,-7} {part.Count,4} blows ({Share(part.Count, blows.Count)}), damage {part.Sum(b => b.Damage),7:0.0} ({Share(part.Sum(b => b.Damage), damage)}), " +
-                $"lead forecast {leadF:0.000} s, plain {leadP:0.000} s, defending at contact {Share(part.Count(b => b.Defending), part.Count)}");
+                $"lead forecast {leadF:0.000} s, plain {leadP:0.000} s");
+            text.AppendLine(Inv, $"          at contact {States(part.Select(b => b.State), part.Count)}; at first read {States(part.Select(b => b.StateAtRead), part.Count)}");
         }
 
         text.AppendLine();
+    }
+
+    private static readonly string[] StateNames = ["strike", "block", "evade", "idle"];
+
+    private static string States(IEnumerable<string> states, int count)
+    {
+        var list = states.ToList();
+        return string.Join(' ', StateNames.Select(k => $"{k} {Share(list.Count(s => s == k), count)}"));
     }
 
     private static string Share(double part, double whole) => whole > 0 ? (part / whole).ToString("0%", Inv) : "-";
@@ -210,10 +225,16 @@ internal static class ForecastAudit
                 var lines = WeaponDefense.Lines(sense, defense.WatchFists);
                 var plain = WeaponDefense.Read(sense, lines, defense with { Forecast = false });
                 var forecast = WeaponDefense.Read(sense, lines, defense with { Forecast = true, StrikeSpeed = defense.Forecast ? defense.StrikeSpeed : strikeSpeed });
-                Last = new ReadSample(Last.Plain || plain is not null, Last.Forecast || forecast is not null, Last.Swing || forecast?.Swing is not null, _bot.Defending);
+                Last = new ReadSample(Last.Plain || plain is not null, Last.Forecast || forecast is not null, Last.Swing || forecast?.Swing is not null, Last.State);
             }
 
-            return inner.Read(sense, dt);
+            var command = inner.Read(sense, dt);
+            if (_bot is not null)
+            {
+                Last = Last with { State = _bot.Striking ? "strike" : _bot.Blocking ? "block" : _bot.Defending ? "evade" : "idle" };
+            }
+
+            return command;
         }
 
         public void OnPunchLanded(Hand hand, float damage) => inner.OnPunchLanded(hand, damage);
