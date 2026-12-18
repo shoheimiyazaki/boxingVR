@@ -2483,7 +2483,7 @@ public sealed partial class BoxingGame
             var strut = attacker.KickImpactMass(side, hit.Point, hit.Direction, out _,
                 BodyFactor(attacker, velocity, hit.Point, attacker.HipPosition(side), attacker.Parts.Pelvis, struck, hit.Direction));
             return ArticulatedStrike(attacker, side, victim, part, hit, contactTwist, velocity, speed, kicker.Body.BodyId, attacker.KickingMass(side), _kickCooldown,
-                kick: true, kickerPart: attacker.KickPartOf(side, kicker.Body.BodyId), strutMass: _tuning.KickStrutShare * strut);
+                kick: true, kickerPart: attacker.KickPartOf(side, kicker.Body.BodyId), strutMass: _tuning.KickStrutShare * PunchMechanics.Sharpness(speed) * strut);
         }
 
         var drive = BodyFactor(attacker, velocity, hit.Point, attacker.HipPosition(side), attacker.Parts.Pelvis, struck, hit.Direction);
