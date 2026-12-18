@@ -93,7 +93,7 @@ public sealed class PropGrabTests
     [TestCategory("slow")]
     public void GrabIntent_PicksUpAVenueProp_AndTheRecordingReplays()
     {
-        var venue = new Venue("test-junk", "test", [], [new VenueProp("plank", [0f, 0.02f, 0f])]).Validated();
+        var venue = new Venue("test-junk", "test", [], Props: [new VenueProp("plank", [0f, 0.02f, 0f])]).Validated();
         var corners = Bots.BotCatalog.Corners("boxer") with
         {
             Referee = false, PlayerWear = HandWear.None, CpuWear = HandWear.None, Venue = venue, Ring = RingLayout.BalanceStage,

@@ -133,6 +133,8 @@ public readonly record struct BodySense(Vector3 LeftShoulder, Vector3 RightShoul
 /// <para><paramref name="SelfBody"/> は自分の両肩と腰、<paramref name="SelfChin"/> は自分のあご（ワールド）。拳の間合いを肩からあごまでで測るため（<see cref="Bots.ReachGap"/>）。既定値なら胸・頭から測る。</para>
 /// <para><paramref name="Prop"/> は手に取れる物（自分が握っている物か、いちばん近い誰も握っていない物。無ければ null。<see cref="Grab.PropSense"/>、docs/GRAB.md）。</para>
 /// <para><paramref name="Bag"/> は練習の場面（<see cref="BoxingCorners.Training"/>）のサンドバッグの見え方（試合では null）。練習の入力元（<see cref="Training.BagWorkControl"/>）が袋を打つ相手として見る。</para>
+/// <para><paramref name="Terrain"/> は足場だけの会場（リングもロープも無い: <see cref="Venues.Venue.Ring"/> が偽）の足の下の面（<see cref="Venues.Terrain"/>）。ボットが端の危なさを読む
+/// （docs/plans/STAGES_PLAN.md §1.2）。ロープのあるリングの試合では null（縁はロープ: <paramref name="Ring"/>）。</para>
 /// </summary>
 public readonly record struct FighterSense(
     BodyFrame Self, float ArmReach, Vector3 OpponentHead, Vector3 OpponentChest, bool OpponentAlive,
@@ -146,7 +148,7 @@ public readonly record struct FighterSense(
     bool SelfDowned = false, float SelfLegOxygenLeft = 1f, float SelfLegOxygenRight = 1f, BodySense SelfBody = default, Vector3 SelfChin = default,
     Motion.BladeArm? SelfBladeArmLeft = null, Motion.BladeArm? SelfBladeArmRight = null,
     Motion.BladeGripSense? SelfBladeGripLeft = null, Motion.BladeGripSense? SelfBladeGripRight = null, Training.BagSense? Bag = null,
-    Grab.PropSense? Prop = null)
+    Venues.Terrain? Terrain = null, Grab.PropSense? Prop = null)
 {
     public Motion.BladeArm? BladeArm(Hand hand) => hand == Hand.Left ? SelfBladeArmLeft : SelfBladeArmRight;
 

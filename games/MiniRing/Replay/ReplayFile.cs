@@ -48,8 +48,8 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 ///                | v5: 左右の手形 int32 | 左右の脚指令（有無、目標、膝目標・向きの有無と値、Spring）
 ///   0x02 Checksum: int32 step（そのステップを終えた直後）| uint64 BoxingGame.StateChecksum()
 /// </code>
-/// 版 19: 並びは版 18 と同じで、matchSettings の JSON に Venue（会場の定義の全体。<see cref="Venues.Venue"/>）が入りうる。部品の当たりは試合を変えるので、前の版のビルドが黙って部品なしで再生しないよう版を上げた。
 /// 版 18: Step の最後に構えの足の置き方（bool 有無 + float × 4。<see cref="FighterCommand.Stance"/>。版 17 までの記録は null = 体の調整の構え）。
+/// 版 19（枝 claude/stage-s1-building-21058f の 18）: 並びは版 18 と同じで、matchSettings の JSON に Venue（会場の定義の全体。<see cref="Venues.Venue"/>）が入りうる。部品の当たりは試合を変えるので、前の版のビルドが黙って部品なしで再生しないよう版を上げた。
 /// 版 17: 並びは版 16 と同じで、matchSettings の JSON に RedControlStyleJson・CpuControlStyleJson（<see cref="BoxingCorners.RedBotStyle"/>・CpuStyleJson を持たないボット同士の試合の、
 /// 操作元 <see cref="Bots.BotCatalog.Bot"/> のスタイル。名簿のリーグ・ファイターキットの試合）が入りうる。前の版のビルドが黙って別のボットで再生しないよう版を上げた。
 /// 版 16: 見出しの最後（material の後）に席ごとのファイターのパッケージの印（int32 数 | 数 × (int32 席 | string id | string ハッシュ)。<see cref="Characters.FighterPackageRef"/>）。
