@@ -121,16 +121,41 @@ public sealed class InjurySoundTests
     {
         ShatterGrain[] grains = [new(BoxerAnatomy.Bone, 0f), new(BoxerAnatomy.Bone, 0f), new(BoxerAnatomy.Bone, 0f), new(BoxerAnatomy.Bone, 0f), new(BoxerAnatomy.Muscle, 0f)];
         ShatterGrain[] flesh = [new(BoxerAnatomy.Muscle, 0f), new(BoxerAnatomy.Skin, 0f)];
+        ShatterGrain[] chips = [new(BoxerAnatomy.Wood, 0f), new(BoxerAnatomy.Iron, 0f)];
         var cut = new ShatterEvent(Vector3.Zero, grains, false);
-        var graze = new ShatterEvent(new Vector3(2f, 0f, 0f), flesh, false);
-        var cues = ImpactAudio.Gather([], [], [cut, graze]);
+        var graze = new ShatterEvent(new Vector3(2f, 0f, 0f), flesh, false, Cut: true);
+        var crushed = new ShatterEvent(new Vector3(0f, 2f, 0f), flesh, false, Cut: false);
+        var splinters = new ShatterEvent(new Vector3(-2f, 0f, 0f), chips, false, Cut: true);
+        var cues = ImpactAudio.Gather([], [], [cut, graze, crushed, splinters]);
+        // 骨は骨の層。接触の圧力が断った肉・皮膚は斬る量。潰して掘った肉（床に倒れた・打撲）と武器の木・鉄のかけらは傷ではない。
         Assert.AreEqual(new Injury(0f, 4, 0), cues.Single(c => c.Shatter == cut).Wound);
-        Assert.IsTrue(cues.Single(c => c.Shatter == graze).Wound.IsNone);
+        Assert.AreEqual(new Injury(CutCells: 2), cues.Single(c => c.Shatter == graze).Wound);
+        Assert.IsTrue(cues.Single(c => c.Shatter == crushed).Wound.IsNone);
+        Assert.IsTrue(cues.Single(c => c.Shatter == splinters).Wound.IsNone);
 
         var voices = new ImpactAudio().Push(0, cues);
         var wound = voices.Single(v => v.Cue.Shatter == cut);
         Assert.IsGreaterThan(ImpactAudio.BackgroundPeakBudget, SoundAnalysis.PeakOf(wound.Pcm), "主音: 背景の予算より大きい");
-        Assert.IsLessThan(0.061f, SoundAnalysis.PeakOf(voices.Single(v => v.Cue.Shatter == graze).Pcm), "肉だけの砕けは今まで通り背景");
+        Assert.IsLessThan(0.061f, SoundAnalysis.PeakOf(voices.Single(v => v.Cue.Shatter == splinters).Pcm), "武器のかけらは今まで通り背景");
+    }
+
+    /// <summary>刃が肉を断つ音: お手本（2 kHz より上が 7 割以上・250 Hz より下が 1 割未満・0.15〜0.5 s）に寄り、断った量が多いほど打撃の低い「ゴッ」が引く。</summary>
+    [TestMethod]
+    public void CuttingFleshSoundsLikeASliceNotAThud()
+    {
+        var blow = new HitTone(0.6f, 0.7f, HitTarget.Body, HitSurface.Metal);
+        var plain = Render(blow);
+        var shallow = Render(blow with { Injury = new Injury(CutCells: 2) });
+        var deep = Render(blow with { Injury = new Injury(CutCells: 30) });
+        var lowPlain = SoundAnalysis.BandShare(plain, Rate, 0, 100, 0, 250);
+        var lowShallow = SoundAnalysis.BandShare(shallow, Rate, 0, 100, 0, 250);
+        var lowDeep = SoundAnalysis.BandShare(deep, Rate, 0, 100, 0, 250);
+        Assert.IsGreaterThan(lowShallow, lowPlain);
+        Assert.IsGreaterThan(lowDeep, lowShallow);
+        Assert.IsLessThan(0.1f, lowDeep);
+        Assert.IsGreaterThan(0.7f, SoundAnalysis.BandShare(deep, Rate, 0, 100, 2000, 22050));
+        Assert.IsGreaterThan(EffectiveSeconds(plain) + 0.1f, EffectiveSeconds(deep));
+        Assert.IsLessThan(0.5f, EffectiveSeconds(deep));
     }
 
     [TestMethod]
@@ -156,6 +181,23 @@ public sealed class InjurySoundTests
         Assert.IsTrue(next.All(v => SoundAnalysis.PeakOf(v.Pcm) <= 0.061f));
         var later = audio.Push(2d, ImpactAudio.Gather([], [], [At(0.05f)]));
         Assert.AreEqual(1, later.Count(v => !v.Cue.Wound.IsNone), "前の傷の声が終われば、また鳴る");
+    }
+
+    /// <summary>刃がかすっただけの打撃（浅い断ち）は、そのあと同じ所で砕けた骨・臓器の傷の声を抑えない。深く断った打撃は抑える（同じ傷を 2 度鳴らさない）。</summary>
+    [TestMethod]
+    public void AGrazingCutDoesNotSilenceTheBoneWoundThatFollows()
+    {
+        ShatterGrain[] bone = [new(BoxerAnatomy.Bone, 0f), new(BoxerAnatomy.Bone, 0f)];
+        ImpactCue Blow(int cut) => new(Vector3.Zero, 0, new HitTone(0.6f, 0.7f, HitTarget.Body, HitSurface.Metal, Injury: new Injury(CutCells: cut)));
+        ImpactCue[] Later() => ImpactAudio.Gather([], [], [new ShatterEvent(new Vector3(0.05f, 0f, 0f), bone, false, Cut: true)]).ToArray();
+
+        var grazed = new ImpactAudio();
+        grazed.Push(0, [Blow(1)]);
+        Assert.AreEqual(1, grazed.Push(0.05d, Later()).Count(v => !v.Cue.Wound.IsNone), "かすった刃の後の骨は、傷の声として鳴る");
+
+        var deep = new ImpactAudio();
+        deep.Push(0, [Blow(30)]);
+        Assert.IsTrue(deep.Push(0.05d, Later()).All(v => v.Cue.Wound.IsNone), "深く断った打撃の声が鳴っている間は背景");
     }
 
     [TestMethod]

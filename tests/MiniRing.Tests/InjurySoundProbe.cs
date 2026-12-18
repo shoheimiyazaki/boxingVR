@@ -53,6 +53,15 @@ public sealed class InjurySoundProbe
             }
         }
 
+        // 刃の当たり（打面は鉄）: 断ったセルの数を増やす。
+        var blade = new HitTone(0.6f, 0.7f, HitTarget.Body, HitSurface.Metal);
+        Write("metal_body_plain", blade);
+        foreach (var n in new[] { 2, 8, 30 })
+        {
+            Write($"metal_body_cut{n}", blade with { Injury = new Injury(CutCells: n) });
+        }
+
+        Write("metal_body_cut30_bone6", blade with { Injury = new Injury(BoneCells: 6, CutCells: 30) });
         File.WriteAllText(Path.Combine(dir, "index.csv"), index.ToString());
         Console.WriteLine($"wrote {dir}");
     }

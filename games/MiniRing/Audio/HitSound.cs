@@ -118,7 +118,7 @@ public static class HitSound
             // 傷の層は飽和の後に重ね、形（割れの角・低い響きの雑音）を潰さない。傷が大きい一撃は、ダメージの数字が小さくても小さく鳴らさない
             // （傷の量に比べて連続に持ち上げる。傷の小さい軽い当たりはほとんど持ち上げない）。
             samples = InjurySound.Layer(samples, tone.Injury, seed);
-            loudness = Lerp(loudness, 0.95f, InjurySound.Severity(tone.Injury));
+            loudness = InjurySound.CutLoudness(Lerp(loudness, 0.95f, InjurySound.Severity(tone.Injury)), tone.Injury);
         }
 
         return ToPcm16(samples, loudness);

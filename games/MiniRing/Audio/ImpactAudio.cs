@@ -24,13 +24,16 @@ public sealed class ImpactAudio
     public const float RadiusMeters = 0.1972f; // 同じ打撃とみなす距離 [m]（人形の単位で 0.07 m）
     public const int MaxBackgroundVoices = 2;
     public const float BackgroundPeakBudget = 0.12f;
+
+    /// <summary>背景の 1 声の上限のピーク。</summary>
+    public const float BackgroundVoicePeak = 0.06f;
     // 衝撃の基準エネルギー[J]（人形の単位で 0.08 J）。半分の音量になる値で、発音を切る閾値ではない。
     public const float ContactEnergyScale = 2.254f;
     private sealed record Background(double Ends, float Peak);
     private IReadOnlyList<Background> _background = [];
 
-    /// <summary>鳴っている、打撃に属さない傷の声（終わる時刻と場所）。同じ所で鳴っている間に届く次の砕けは、傷の層を重ねず普通の破片として鳴らす。</summary>
-    private IReadOnlyList<(double Ends, Vector3 Position)> _wounds = [];
+    /// <summary>鳴っている傷の声（打撃に属さない砕けと、断った・砕いたセルのある打撃。終わる時刻と場所）。同じ所で鳴っている間に届く次の砕けは、傷の層を重ねず普通の破片として鳴らす。</summary>
+    private IReadOnlyList<(double Ends, Vector3 Position, bool Grave)> _wounds = [];
     private double _time;
     private int _seed;
 
@@ -42,7 +45,7 @@ public sealed class ImpactAudio
     public static float HitGain(HitTone tone)
     {
         var gain = HitGain(tone.Intensity);
-        return gain + ((1f - gain) * InjurySound.Severity(tone.Injury));
+        return gain + ((1f - gain) * MathF.Max(InjurySound.Severity(tone.Injury), InjurySound.CutAmount(tone.Injury))); // 速さの遅い当たりでも、断った量の分は鳴らす
     }
 
     public static float ContactGain(ContactSoundEvent contact) => contact.Energy >= 0
@@ -62,7 +65,7 @@ public sealed class ImpactAudio
             ? [.. hits.Select(h => new ImpactCue(h.Point, h.Attacker.ForearmId(h.Hand) + 1, HitTone.Of(h))),
                .. (weaponHits ?? []).Select(h => new ImpactCue(h.Point, h.Attacker.ForearmId(BoxingGame.WeaponHand) + 1,
                    HitTone.Of(new HitEvent(h.Attacker, BoxingGame.WeaponHand, h.Victim, h.Zone, h.Point, h.Speed,
-                       h.Momentum / MathF.Max(h.Speed, 1e-6f), 0f, h.Damage, h.Face)), h.Sound))]
+                       h.Momentum / MathF.Max(h.Speed, 1e-6f), 0f, h.Damage, h.Face)) with { Injury = new Injury(CutCells: h.CutCells) }, h.Sound))]
             : [];
         Fighter[] victims = playHits ? [.. hits.Select(h => h.Victim), .. (weaponHits ?? []).Select(h => h.Victim)] : [];
         var cells = shatters.Select(CellsOf).ToArray();
@@ -81,39 +84,50 @@ public sealed class ImpactAudio
     /// 打撃に属さない砕けの傷: 同じ歩で <see cref="InjuryRadiusMeters"/> 以内の砕けは 1 つの傷にまとめ（セルの数を足す）、最初の砕けに持たせる。
     /// 刃が肉と骨を数か所で同時に断つと、砕けが何個も届くので、1 つの声にする。
     /// </summary>
-    private static Injury[] UnclaimedWounds(IReadOnlyList<ShatterEvent> shatters, (int Bone, int Organ)[] cells, int[] owner)
+    private static Injury[] UnclaimedWounds(IReadOnlyList<ShatterEvent> shatters, (int Bone, int Organ, int Flesh)[] cells, int[] owner)
     {
         var wounds = new Injury[shatters.Count];
         var taken = new bool[shatters.Count];
         for (var i = 0; i < shatters.Count; i++)
         {
-            if (taken[i] || owner[i] >= 0 || cells[i].Bone + cells[i].Organ == 0)
+            if (taken[i] || owner[i] >= 0 || Total(cells[i]) == 0)
             {
                 continue;
             }
 
-            var (bone, organ) = cells[i];
+            var (bone, organ, flesh) = cells[i];
             for (var j = i + 1; j < shatters.Count; j++)
             {
-                if (!taken[j] && owner[j] < 0 && cells[j].Bone + cells[j].Organ > 0
+                if (!taken[j] && owner[j] < 0 && Total(cells[j]) > 0
                     && Vector3.DistanceSquared(shatters[i].Point, shatters[j].Point) <= InjuryRadiusMeters * InjuryRadiusMeters)
                 {
                     taken[j] = true;
                     bone += cells[j].Bone;
                     organ += cells[j].Organ;
+                    flesh += cells[j].Flesh;
                 }
             }
 
-            wounds[i] = new Injury(0f, bone, organ);
+            // 打撃の確定しない砕けは、接触の圧力がセルを取った（断った）分: 肉・皮膚のセルは斬る量（音量も斬る量から: InjurySound.Synthesize）。
+            // 肉だけの断ちで、その音が背景の 1 声より小さい（刃が触れたまま 1 セル削れた）ものは、主音にせず今まで通り背景の破片。
+            var wound = new Injury(0f, bone, organ, CutCells: flesh);
+            wounds[i] = bone + organ > 0 || InjurySound.CutLoudness(0f, wound) >= BackgroundVoicePeak ? wound : default;
         }
 
         return wounds;
     }
 
-    /// <summary>砕けた骨（骨・手の骨）と臓器（心臓・肺・肝臓・腸・脳）のセルの数。</summary>
-    private static (int Bone, int Organ) CellsOf(ShatterEvent shatter)
+    /// <summary>断ったときに斬る層に数える材質: 骨・臓器（傷の層が別に数える）と武器の鉄・木を除いた体（皮膚・肉・服・髪など）。</summary>
+    public static bool IsCutFlesh(byte material) =>
+        material is not (BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or 0)
+        && VoxelBreakSound.KindOf(material) is not (GrainKind.Organ or GrainKind.Brain);
+
+    private static int Total((int Bone, int Organ, int Flesh) cells) => cells.Bone + cells.Organ + cells.Flesh;
+
+    /// <summary>砕けた骨（骨・手の骨）・臓器（心臓・肺・肝臓・腸・脳）のセルの数と、接触が断った（<see cref="ShatterEvent.Cut"/>）それ以外の体（皮膚・肉・服など）のセルの数。武器の鉄・木は数えない。</summary>
+    private static (int Bone, int Organ, int Flesh) CellsOf(ShatterEvent shatter)
     {
-        int bone = 0, organ = 0;
+        int bone = 0, organ = 0, flesh = 0;
         foreach (var grain in shatter.Grains)
         {
             if (grain.Material is BoxerAnatomy.Bone or BoxerAnatomy.HandBone)
@@ -124,9 +138,13 @@ public sealed class ImpactAudio
             {
                 organ++;
             }
+            else if (shatter.Cut && IsCutFlesh(grain.Material))
+            {
+                flesh++; // 接触の圧力が断った肉・皮膚（潰して掘った砕けは斬る量に数えない）
+            }
         }
 
-        return (bone, organ);
+        return (bone, organ, flesh);
     }
 
     /// <summary><paramref name="point"/> にいちばん近い打撃の番号（<paramref name="radius"/> より遠ければ −1）。</summary>
@@ -151,16 +169,18 @@ public sealed class ImpactAudio
     /// 打撃の主音に、その歩の傷を割り当てる（種類で分けず、量だけ）: 砕けた骨・臓器のセルはいちばん近い打撃へ（<see cref="InjuryRadiusMeters"/> 以内、<paramref name="owner"/>）、
     /// 打たれた人の頭のねじれで飛んだ意識（<see cref="Fighter.StepConcussion"/>）は、その人への打撃のうち頭にいちばん近いものへ。
     /// </summary>
-    private static IEnumerable<ImpactCue> WithInjuries(ImpactCue[] struck, Fighter[] victims, (int Bone, int Organ)[] cells, int[] owner)
+    private static IEnumerable<ImpactCue> WithInjuries(ImpactCue[] struck, Fighter[] victims, (int Bone, int Organ, int Flesh)[] cells, int[] owner)
     {
         var bone = new int[struck.Length];
         var organ = new int[struck.Length];
+        var cut = new int[struck.Length];
         for (var s = 0; s < owner.Length; s++)
         {
             if (owner[s] >= 0)
             {
                 bone[owner[s]] += cells[s].Bone;
                 organ[owner[s]] += cells[s].Organ;
+                cut[owner[s]] += cells[s].Flesh;
             }
         }
 
@@ -178,8 +198,9 @@ public sealed class ImpactAudio
             concussion[nearest] += victim.StepConcussion;
         }
 
-        return struck.Select((cue, i) => cue.Hit is { } tone && (bone[i] > 0 || organ[i] > 0 || concussion[i] > 0f)
-            ? cue with { Hit = tone with { Injury = new Injury(concussion[i], bone[i], organ[i]) } }
+        // 武器の打撃は、断った肉・皮膚のセルを自分で数えている（WeaponHitEvent.CutCells）。同じ歩の断った砕けはその同じセルなので、大きい方だけ（二重に数えない）。
+        return struck.Select((cue, i) => cue.Hit is { } tone && (bone[i] > 0 || organ[i] > 0 || concussion[i] > 0f || cut[i] > 0)
+            ? cue with { Hit = tone with { Injury = tone.Injury with { Concussion = concussion[i], BoneCells = bone[i], OrganCells = organ[i], CutCells = Math.Max(tone.Injury.CutCells, cut[i]) } } }
             : cue);
     }
 
@@ -206,7 +227,9 @@ public sealed class ImpactAudio
         var ready = new List<ImpactVoice>();
         _wounds = [.. _wounds.Where(w => w.Ends > time)];
         // 刃が何歩もかけて骨・臓器を断つと、歩ごとに砕けが届く。鳴っている傷の声の近くの砕けは傷の層を重ねず背景へ（声が積み重なって割れない）。
-        cues = [.. cues.Select(c => c.Hit is null && !c.Wound.IsNone && _wounds.Any(w => Vector3.DistanceSquared(w.Position, c.Position) <= InjuryRadiusMeters * InjuryRadiusMeters)
+        // 骨・臓器の砕けを抑えるのは、骨・臓器を砕いたか深く断った声（Grave）だけ。肉だけの断ちは、どの傷の声の近くでも重ねない。
+        cues = [.. cues.Select(c => c.Hit is null && !c.Wound.IsNone && _wounds.Any(w => Vector3.DistanceSquared(w.Position, c.Position) <= InjuryRadiusMeters * InjuryRadiusMeters
+                && (w.Grave || c.Wound.BoneCells + c.Wound.OrganCells == 0))
             ? c with { Wound = default } : c)];
         var hits = cues.Where(c => c.IsPrimary).ToArray();
         // HitEvent は打撃側で確定済み。近接した別の拳や次の歩の打撃を潰さない。
@@ -216,9 +239,13 @@ public sealed class ImpactAudio
             if (Render(hit with { Contact = contact }, ++_seed, style) is { } voice)
             {
                 ready.Add(voice with { OccurredAt = time });
-                if (hit.Hit is null)
+                // 傷のある声は、鳴っている間その近くの傷を抑える。骨・臓器を砕いたか深く断った（斬る量が半分を超えた）声だけが骨・臓器の傷まで抑える
+                // （かすった刃の後に続く骨・臓器の砕けを消さない）。
+                var injury = hit.Hit?.Injury ?? hit.Wound;
+                if (!injury.IsNone)
                 {
-                    _wounds = [.. _wounds, (time + (voice.Pcm.Length / (2d * HitSound.SampleRate)), hit.Position)];
+                    var grave = injury.BoneCells + injury.OrganCells > 0 || InjurySound.CutAmount(injury) >= 0.5f;
+                    _wounds = [.. _wounds, (time + (voice.Pcm.Length / (2d * HitSound.SampleRate)), hit.Position, grave)];
                 }
             }
         }
@@ -271,7 +298,7 @@ public sealed class ImpactAudio
         {
             return null;
         }
-        var gain = MathF.Min(0.06f, budget) / MathF.Max(Peak(pcm), 1e-6f);
+        var gain = MathF.Min(BackgroundVoicePeak, budget) / MathF.Max(Peak(pcm), 1e-6f);
         var scaled = Scale(pcm, MathF.Min(1f, gain));
         _background = [.. _background, new Background(time + scaled.Length / (2d * HitSound.SampleRate), Peak(scaled))];
         return scaled;

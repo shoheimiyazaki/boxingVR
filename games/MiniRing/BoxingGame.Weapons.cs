@@ -2106,7 +2106,7 @@ public sealed partial class BoxingGame
                 victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
                 WeaponHits.Add(new WeaponHitEvent(swinger, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed,
                     delivered, part.Kind == BodyPartKind.Head ? victim.LastHeadTwist : 0f, damage, hit.FaceA,
-                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity));
+                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity, CutCellsOf(weapon, hit)));
             }
         }
 
@@ -2135,7 +2135,7 @@ public sealed partial class BoxingGame
                 }
 
                 selfHit = new WeaponHitEvent(victim, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed, delivered, 0f, damage, hit.FaceA,
-                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null);
+                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, CutCells: CutCellsOf(weapon, hit));
             }
         }
 
@@ -2180,6 +2180,13 @@ public sealed partial class BoxingGame
         _recentSevers.Add(new SeverEvent(broken.Point, strength, victim, broken.Part.Body.BodyId));
         ShowMessage(arm ? "ARM OFF!" : broken.Part.Kind == BodyPartKind.Head ? "HEAD OFF!" : "LEG OFF!", 1.2f);
     }
+
+    /// <summary>
+    /// 刃のある武器の接触が断った肉・皮膚のセルの数（音の斬る層の量。<see cref="WeaponHitEvent.CutCells"/>）。骨・臓器は傷の層が別に数えるので入れない。
+    /// 刃の無い武器（打撲）が取ったセルは潰したもので、断ってはいない（Wound と同じ区別）。
+    /// </summary>
+    private static int CutCellsOf(Weapon weapon, VoxelContactResult hit) =>
+        Weapon.IsBlunt(weapon.Kind) ? 0 : hit.RemovedB.Count(v => Audio.ImpactAudio.IsCutFlesh(v.Material));
 
     /// <summary>直近の <see cref="Step"/> で骨が折れて、肉だけでつながった所（切り落とされたものは <see cref="RecentSevers"/>）。</summary>
     public List<BoneBreakEvent> BrokenBones { get; } = [];
@@ -2895,7 +2902,7 @@ public sealed partial class BoxingGame
             grains[i] = new ShatterGrain(materials[i], MathF.Min(0.3f, (i * 0.0035f) + (0.002f * (1f + Jitter()))));
         }
 
-        _recentShatters.Add(new ShatterEvent(hit.Point, grains, fatal));
+        _recentShatters.Add(new ShatterEvent(hit.Point, grains, fatal, Cut: blade is not null)); // 刃のある武器の接触が取ったセルは断った（音の斬る層）。打撲の武器・蹴り・刃どうしは潰した・欠けた
     }
 
     /// <summary>
@@ -3027,8 +3034,9 @@ public sealed partial class BoxingGame
 /// <param name="Face">打面の材質。表示・音専用。</param>
 /// <param name="Sound">形状・支持・接触力積から読む音専用メタデータ。</param>
 /// <param name="Swing">当たった点の武器の速度 [m/s]（向きつき。表示専用: 刃から飛ぶ血の向き・速さ）。</param>
+/// <param name="CutCells">接触そのもの（圧力の集中）が断ったセルの数（<paramref name="Cells"/> のうち、打撲で潰したものを除いた分）。音専用: 斬る音の量。</param>
 public readonly record struct WeaponHitEvent(Fighter Attacker, Fighter Victim, BodyPartKind Part, HitZone Zone, Vector3 Point, int Cells, float Speed, float Momentum, float HeadTwist, float Damage,
-    byte Face = 0, ContactSoundEvent? Sound = null, Vector3 Swing = default);
+    byte Face = 0, ContactSoundEvent? Sound = null, Vector3 Swing = default, int CutCells = 0);
 
 /// <summary>握った武器が握った本人の体に触れた 1 回（<see cref="BoxingGame.SelfTouches"/>）。<paramref name="Removed"/> は削れたセルの数。</summary>
 public readonly record struct SelfTouchEvent(Fighter Fighter, Weapon Weapon, BodyPartKind Part, int Removed, Vector3 Point);

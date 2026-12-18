@@ -6,9 +6,10 @@ namespace MiniRing.Audio;
 /// <param name="Concussion">その歩で頭のねじれが飛ばした意識の量（<see cref="Fighter.StepConcussion"/>。1 で意識が全部飛ぶ）。</param>
 /// <param name="BoneCells">この一撃で砕けた骨のセルの数。</param>
 /// <param name="OrganCells">この一撃で砕けた臓器（心臓・肺・肝臓・腸・脳）のセルの数。</param>
-public readonly record struct Injury(float Concussion = 0f, int BoneCells = 0, int OrganCells = 0)
+/// <param name="CutCells">刃（圧力を狭い所へ集めた接触）が断ったセルの数（<see cref="WeaponHitEvent.CutCells"/>。打撲で潰したセルは数えない）。</param>
+public readonly record struct Injury(float Concussion = 0f, int BoneCells = 0, int OrganCells = 0, int CutCells = 0)
 {
-    public bool IsNone => !(Concussion > 0f) && BoneCells <= 0 && OrganCells <= 0;
+    public bool IsNone => !(Concussion > 0f) && BoneCells <= 0 && OrganCells <= 0 && CutCells <= 0;
 }
 
 /// <summary>
@@ -18,6 +19,8 @@ public readonly record struct Injury(float Concussion = 0f, int BoneCells = 0, i
 /// <item>骨が砕ける（骨折）: 0.3〜0.45 s に、2 kHz より上が多い鋭い割れが 3〜4 個連なる。</item>
 /// <item>意識が飛ぶ（あごへのクリーンヒット）: 0.5 s 前後の、250 Hz より下が 8 割の音程の無い低い響き（周期のある「ブーン」は声に聞こえたので使わない）。</item>
 /// <item>臓器が潰れる: 0.35〜0.55 s の、重心 300〜600 Hz の湿った音。</item>
+/// <item>刃が肉を断つ: 0.15〜0.5 s の、2 kHz より上が 7 割以上・250 Hz より下が 1 割未満の「シュッ」（お手本: 刀で斬る・断ち切る・突く・引き抜く・鎌…）。
+/// 断ったセルが多いほど、打撃の低い「ゴッ」を弱める（刃は体を押すより断って通り抜ける）。</item>
 /// </list>
 /// どの層も量が 0 なら何も足さない（普通の当たりの音は前と同じ）。量が増えるほど大きく・少し長くなるだけで、段差は無い。
 /// </summary>
@@ -34,6 +37,31 @@ public static class InjurySound
     private const float BoneHalf = 3f;
 
     private const float OrganHalf = 4f;
+
+    /// <summary>斬る量の半分の点 [セル]（刃が皮膚をかすめて数セル断つ当たりは小さく、肉を深く断つ当たりで頭打ち）。</summary>
+    private const float CutHalf = 8f;
+
+    /// <summary>斬る層の大きさと、斬る量 1 のときに打撃の芯（低い「ゴッ」と鋭い層）を弱める割合（刃が通り抜けても、当たった瞬間の衝撃は少し残る）。</summary>
+    private const float SliceGain = 1.0f;
+
+    private const float CoreYield = 0.75f;
+
+    /// <summary>断った量 1 のときの「シュッ」の音量（ピーク）。主音の上限 0.95 の半分ほど: 刃が肉を通る音は骨が砕ける・意識が飛ぶ音より小さい（お手本でも静か）。</summary>
+    private const float SliceLoudness = 0.4f;
+
+    /// <summary>「シュッ」の長さ [s]（浅い 0.15 → 深い 0.45）、高域通過の下端 [Hz]、帯の中心 [Hz]（深く断つほど少し下がる: 4.5 → 2.8 kHz。お手本の重心 3〜5.5 kHz に合わせた）。</summary>
+    private const float ShallowSliceSeconds = 0.15f;
+
+    private const float DeepSliceSeconds = 0.45f;
+
+    private const float SliceCutHz = 2000f;
+
+    private const float ShallowSliceHz = 4500f;
+
+    private const float DeepSliceHz = 2800f;
+
+    /// <summary>濡れた肉が裂ける中域の帯 [Hz]（お手本の刀で斬る音は 0.4〜2 kHz にも 4〜9 割）。</summary>
+    private const float SliceWetHz = 1200f;
 
     /// <summary>層の大きさ（主音のピークを 1 としたとき）。主音より目立つ大きさにして、聞き分けられるようにする。</summary>
     private const float BoomGain = 1.4f;
@@ -98,6 +126,8 @@ public static class InjurySound
 
     public static float OrganAmount(Injury injury) => Amount(injury.OrganCells, OrganHalf);
 
+    public static float CutAmount(Injury injury) => Amount(injury.CutCells, CutHalf);
+
     /// <summary>
     /// 主音 <paramref name="core"/>（ピークが 1 前後）に傷の層を足した新しい列を返す（長さは長い方）。傷が無ければ <paramref name="core"/> をそのまま返す。
     /// 乱数は主音とは別の種から（傷が無いときの主音を変えない）。
@@ -113,6 +143,7 @@ public static class InjurySound
         var boom = ConcussionAmount(injury);
         var bone = BoneAmount(injury);
         var organ = OrganAmount(injury);
+        var cut = CutAmount(injury);
         var random = new Random(unchecked((seed * 7919) + 104729));
         var layers = new List<float[]>();
         if (boom > 0f)
@@ -130,6 +161,11 @@ public static class InjurySound
             layers.Add(Scaled(Squish(organ, random), SquishGain * organ));
         }
 
+        if (cut > 0f)
+        {
+            layers.Add(Scaled(Slice(cut, random), SliceGain * cut));
+        }
+
         if (layers.Count == 0)
         {
             return core;
@@ -137,7 +173,12 @@ public static class InjurySound
 
         var length = Math.Max(core.Length, layers.Max(l => l.Length));
         var mixed = new float[length];
-        Array.Copy(core, mixed, core.Length);
+        var coreGain = 1f - (CoreYield * cut);
+        for (var n = 0; n < core.Length; n++)
+        {
+            mixed[n] = core[n] * coreGain;
+        }
+
         foreach (var layer in layers)
         {
             for (var n = 0; n < layer.Length; n++)
@@ -154,7 +195,18 @@ public static class InjurySound
     /// </summary>
     public static byte[] Synthesize(Injury injury, int seed) => injury.IsNone
         ? []
-        : HitSound.ToPcm16(Layer([], injury, seed), 0.35f + (0.6f * Severity(injury)));
+        : HitSound.ToPcm16(Layer([], injury, seed), CutLoudness(Severity(injury) > 0f ? 0.35f + (0.6f * Severity(injury)) : 0f, injury)); // 肉だけの断ちは断った量だけで（数セルなら背景ほど）
+
+    /// <summary>
+    /// 刃の当たりの音量: 断った量 c で、打撃の大きさ（当たりの速さ・運動量から）を c に比べて弱め、断った量の分を足す
+    /// （<c>L·(1 − 0.75c) + 0.4c</c>）。かすった当たりは打撃のまま小さく、深く断つほど断った量で決まる（速く振っても断たなければ大きく鳴らない）。
+    /// c = 0 で打撃のまま（連続）。
+    /// </summary>
+    public static float CutLoudness(float loudness, Injury injury)
+    {
+        var cut = CutAmount(injury);
+        return (loudness * (1f - (CoreYield * cut))) + (SliceLoudness * cut);
+    }
 
     /// <summary>傷の層だけの大きさ 0..1（いちばん大きい層の量）。主音の音量を、傷が大きい一撃では軽い当たりでも下げすぎないのに使う。</summary>
     public static float Severity(Injury injury) =>
@@ -248,6 +300,40 @@ public static class InjurySound
             y2 = y1;
             y1 = y;
             samples[n] = ((y * 0.12f) + (body.Process(white) * 1.8f)) * grain * envelope;
+        }
+
+        return Normalized(samples);
+    }
+
+    /// <summary>
+    /// 刃が肉を断つ「シュッ」: 白色雑音を高域通過と、深さで下がる帯に通し、肉の繊維が切れていく細かい粒（2〜8 ms の音量の跳ね）で刻む。
+    /// 頭は 3 ms で立ち上がり（v7: 当たった瞬間に始める）、断ち終わるまで細くなって消える。ピークを 1 にそろえて返す。
+    /// </summary>
+    internal static float[] Slice(float amount, Random random)
+    {
+        var seconds = Lerp(ShallowSliceSeconds, DeepSliceSeconds, amount);
+        var samples = new float[(int)(SampleRate * seconds)];
+        var high1 = Biquad.HighPass(SliceCutHz);
+        var high2 = Biquad.HighPass(SliceCutHz);
+        var band = Biquad.BandPass(HitSound.LogLerp(ShallowSliceHz, DeepSliceHz, amount), 0.8f);
+        var wet = Biquad.BandPass(SliceWetHz, 0.7f);
+        var grainAlpha = 1f - MathF.Exp(-2f * MathF.PI * 400f / SampleRate);
+        float grain = 0f, grainTarget = 1f;
+        var nextGrain = 0;
+        for (var n = 0; n < samples.Length; n++)
+        {
+            var t = n / (float)samples.Length;
+            if (n >= nextGrain)
+            {
+                grainTarget = 0.35f + (0.65f * random.NextSingle());
+                nextGrain = n + (int)(SampleRate * (0.002f + (0.006f * random.NextSingle())));
+            }
+
+            grain += grainAlpha * (grainTarget - grain);
+            var envelope = (1f - MathF.Exp(-n / (0.003f * SampleRate))) * MathF.Pow(1f - t, 1.3f);
+            var white = (random.NextSingle() * 2f) - 1f;
+            var hiss = high2.Process(high1.Process(white));
+            samples[n] = ((hiss * 0.25f) + (band.Process(white) * 1.2f) + (wet.Process(white) * 0.5f)) * grain * envelope;
         }
 
         return Normalized(samples);
