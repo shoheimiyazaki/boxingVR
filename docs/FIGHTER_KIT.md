@@ -326,6 +326,9 @@ Claude Desktop の `claude_desktop_config.json`（他のクライアントも st
 | `fighter_new` | `id`, `from`, `textbook?`, `name?`, `force?` |
 | `fighter_read` | `id`。目録と解決済みスタイルを返す |
 | `fighter_edit` | `id`, `edits: [{path, value}]` |
+| `fighter_brain` | `id`（脳のスクリプトと sense / 生の層の欄を読む） |
+| `fighter_brain_write` | `id`, `script`（組んで確かめてから `mind/brain.luau` に書く。空文字で脳を外す。失敗は元のまま。以前のスクリプトは `card/history/brain-*.luau`） |
+| `studio_edit_move` / `studio_undo_move` | `id`, `move`, `values` / 拳の経路を保存（返事に前後の袋の J）・直前を取り消す（履歴 20 件。窓の Ctrl+Z と共有） |
 | `fighter_render` | `id`, `view: front\|side\|oblique`, `size: 128..1024`（正方形） |
 | `fighter_check` | `id`, `quick?`, `vs?`, `seconds?`, `standSeconds?`, `seed?`, `report?` |
 | `drill_scene` | `type: drill-attack\|drill-guard`, `fighter`, `seed`, `seconds`, `root?` |

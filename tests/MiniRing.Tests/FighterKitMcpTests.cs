@@ -8,7 +8,7 @@ namespace MiniRing.Tests;
 [TestCategory("slow")]
 public sealed class FighterKitMcpTests
 {
-    private static readonly string[] ExpectedTools = ["fighter_moves", "fighter_move_validate", "fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "fighter_history", "fighter_restore", "ask_user", "get_feedback", "compare_versions", "ct", "studio_open", "studio_status", "show", "narrate", "capture", "measure", "play", "spar", "drill_scene", "studio_play_scene", "studio_edit_move", "studio_undo_move"];
+    private static readonly string[] ExpectedTools = ["fighter_moves", "fighter_move_validate", "fighter_list", "fighter_new", "fighter_check", "fighter_bout", "fighter_train", "fighter_pack", "fighter_import", "fighter_replay", "fighter_debug", "fighter_fit_profile", "fighter_schema", "kit_version", "fighter_read", "fighter_edit", "fighter_render", "fighter_history", "fighter_restore", "ask_user", "get_feedback", "compare_versions", "ct", "studio_open", "studio_status", "show", "narrate", "capture", "measure", "play", "spar", "drill_scene", "studio_play_scene", "studio_edit_move", "studio_undo_move", "fighter_brain", "fighter_brain_write"];
 
     [TestMethod]
     public async Task Stdio_ListsToolsAndPreservesCliEnvelopeAndFailedEdits()
@@ -109,6 +109,21 @@ public sealed class FighterKitMcpTests
             Assert.IsFalse((bool)builtin["ok"]!);
             var good = await Tool(8, "fighter_edit", JsonNode.Parse("""{"id":"mcp-test","edits":[{"path":"name","value":"MCP Test"}]}""")!.AsObject());
             Assert.IsTrue((bool)good["ok"]!, good.ToJsonString());
+            var noBrain = await Tool(40, "fighter_brain", new JsonObject { ["id"] = "mcp-test" });
+            Assert.IsFalse((bool)noBrain["result"]!["hasBrain"]!, noBrain.ToJsonString());
+            var brainPath = Path.Combine(root, "mcp-test", "mind", "brain.luau");
+            var wrote = await Tool(41, "fighter_brain_write", new JsonObject { ["id"] = "mcp-test", ["script"] = "return function(s) return rules() end" });
+            Assert.IsTrue((bool)wrote["ok"]!, wrote.ToJsonString());
+            Assert.IsTrue(File.Exists(brainPath));
+            var withBrain = await Tool(42, "fighter_brain", new JsonObject { ["id"] = "mcp-test" });
+            Assert.IsTrue((bool)withBrain["result"]!["hasBrain"]!);
+            var goodBytes = File.ReadAllBytes(brainPath);
+            var broken = await Tool(43, "fighter_brain_write", new JsonObject { ["id"] = "mcp-test", ["script"] = "return function(s" });
+            Assert.IsFalse((bool)broken["ok"]!, broken.ToJsonString());
+            CollectionAssert.AreEqual(goodBytes, File.ReadAllBytes(brainPath), "壊れたスクリプトは元を変えない");
+            var removed = await Tool(44, "fighter_brain_write", new JsonObject { ["id"] = "mcp-test", ["script"] = "" });
+            Assert.IsTrue((bool)removed["ok"]!, removed.ToJsonString());
+            Assert.IsFalse(File.Exists(brainPath));
             var pack = await Tool(9, "fighter_pack", new JsonObject { ["id"] = "mcp-test" });
             Assert.IsTrue((bool)pack["ok"]!, pack.ToJsonString());
             Assert.AreEqual(Path.Combine(root, "mcp-test.zip"), (string?)pack["result"]!["zip"]);
