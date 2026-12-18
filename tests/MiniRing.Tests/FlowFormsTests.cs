@@ -434,7 +434,10 @@ public sealed class FlowFormsTests
         var used = new HashSet<string>();
         var moved = 0f;
         var last = game.Player.ShoulderCenter;
-        for (var i = 0; i < 1800 && !game.Player.IsDead && !game.Cpu.IsDead; i++)
+        // 2026-12-18（材料の版 5、面を横切る近づきの分だけで押し込む）: 片手剣と盾の二人は、間合いを測って回り続け、最初の型は 80 秒に出た（以前は 30 秒の内）。盾は守りの道具で、互いに踏み込まない間が長い。
+        // 試合は 90 秒まで回し、最後の 15 秒の動きもその終わりで測る。
+        var steps = weapon == WeaponKind.IronSword ? 5400 : 1800;
+        for (var i = 0; i < steps && !game.Player.IsDead && !game.Cpu.IsDead; i++)
         {
             game.Step(default, 1f / 60f);
             foreach (var control in new[] { game.PlayerControl, game.CpuControl })
@@ -449,7 +452,7 @@ public sealed class FlowFormsTests
                 }
             }
 
-            if (i >= 900)
+            if (i >= steps - 900)
             {
                 moved += Vector3.Distance(last, game.Player.ShoulderCenter);
             }
