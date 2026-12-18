@@ -43,7 +43,11 @@ async function main() {
   const card = JSON.parse(fs.readFileSync(cardPath, 'utf8'));
   const out = path.resolve(repo, card.out);
   fs.mkdirSync(out, { recursive: true });
-  if (!fs.existsSync(arena)) throw new Error(`先に dotnet build games/MiniRing.Arena -c Release: ${arena}`);
+  // 古いビルドの arena で学習のデータを作ると、いまの状態の型と違う物が混ざる（2026-12-18 に一度起きた）。毎回ビルドしてから使う。
+  if (args.driver !== 'mock' || !fs.existsSync(arena)) {
+    const code = await run('dotnet', ['build', 'games/MiniRing.Arena', '-c', 'Release', '-v', 'q', '-nologo'], path.join(out, 'build.log'));
+    if (code !== 0) throw new Error(`arena をビルドできません（${path.join(out, 'build.log')}）`);
+  }
   const started = Date.now();
   const since = () => `${Math.round((Date.now() - started) / 1000)}s`;
 
