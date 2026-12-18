@@ -2423,8 +2423,12 @@ public sealed partial class BoxingGame
 
         if (attacker.UsesArticulatedImpact)
         {
+            // 脚が突っ張りになる当たり（腰から当たる点への線が当たる向きに揃い、体自身がその向きへ近づいている）では、体の質量が足へ乗る。関節の有効質量は足首・膝の筋のたわみで頭打ちになるので、
+            // 突っ張りの式（連結度 × 体の有効質量 × 体自身の近づく速さの割合。運動量は体の動き以上に湧かない）を下限に足す（DEBT「踏みつけ・蹴りの体重」）。
+            var strut = attacker.KickImpactMass(side, hit.Point, hit.Direction, out _,
+                BodyFactor(attacker, velocity, hit.Point, attacker.HipPosition(side), attacker.Parts.Pelvis, struck, hit.Direction));
             return ArticulatedStrike(attacker, side, victim, part, hit, contactTwist, velocity, speed, kicker.Body.BodyId, attacker.KickingMass(side), _kickCooldown,
-                kick: true, kickerPart: attacker.KickPartOf(side, kicker.Body.BodyId));
+                kick: true, kickerPart: attacker.KickPartOf(side, kicker.Body.BodyId), strutMass: _tuning.KickStrutShare * strut);
         }
 
         var drive = BodyFactor(attacker, velocity, hit.Point, attacker.HipPosition(side), attacker.Parts.Pelvis, struck, hit.Direction);
@@ -2730,10 +2734,10 @@ public sealed partial class BoxingGame
     /// <paramref name="cooldown"/> は同じ道具の連続した当たりを数えない間隔の表。
     /// </summary>
     private bool ArticulatedStrike(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist, Vector3 velocity, float speed,
-        int strikerBody, float ownMass, Dictionary<(Fighter, Hand), float> cooldown, bool elbow = false, bool kick = false, KickPart kickerPart = KickPart.None)
+        int strikerBody, float ownMass, Dictionary<(Fighter, Hand), float> cooldown, bool elbow = false, bool kick = false, KickPart kickerPart = KickPart.None, float strutMass = 0f)
     {
         var direction = hit.Direction.LengthSquared() > 1e-12f ? Vector3.Normalize(hit.Direction) : Vector3.Normalize(velocity);
-        var striker = attacker.ArticulatedMass(strikerBody, hit.Point, direction, speed);
+        var striker = MathF.Max(attacker.ArticulatedMass(strikerBody, hit.Point, direction, speed), strutMass);
         var struckMass = victim.ArticulatedMass(part.Body.BodyId, hit.Point, direction, speed);
         var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, struckMass)));
         var impulse = (1f + VoxelContact.Restitution) * speed * reduced;

@@ -473,6 +473,14 @@ public sealed record FighterTuning
     public float ImpactContactSeconds { get; init; } = 0.012f;
 
     /// <summary>
+    /// 蹴り・踏みつけの突っ張りの下限の効き（0..1、既定 1。0 なら下限なし = 体の版 145 まで）。関節の有効質量（<see cref="Fighter.ArticulatedMass"/>）は足首・膝の筋が受け止めきれない分を
+    /// 足から切るので、脚を突っ張って（腰から当たる点への線が当たる向きに揃って）打ち込む蹴り・踏みつけでも、脚そのものの質量の 3 分の 1 ほどしか乗らなかった。
+    /// 脚の質量 + 連結度 × 体の有効質量 × 体自身が近づく割合（<see cref="PunchMechanics.ImpactMass"/>。拳の旧式と同じ式）を下限にする。体が動いていなければ体の分は 0 で、
+    /// 運動量は体の動き以上に湧かない。外から足す近道（docs/DEBT.md「踏みつけ・蹴りの体重」）。
+    /// </summary>
+    public float KickStrutShare { get; init; } = 1f;
+
+    /// <summary>
     /// 腰から打つ体（<see cref="HipDrive"/>）で、前へ打ち込む拳が腰を支えの中心から前へ運ぶ距離の上限 [m]（体重移動）。打ち込みの度合い（手の目標が足の基準より前へ出た割合）に比例。
     /// 捕捉点が足で受け止められる範囲（<c>KeepCaptureOverFeet</c>）で頭打ちになる。
     /// </summary>
