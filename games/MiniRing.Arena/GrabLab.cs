@@ -47,6 +47,8 @@ internal static class GrabLab
                 }
 
                 return 0;
+            case "throw":
+                return ThrowScene(o, seed, recorder);
             case "shapes":
                 // 物と武器の見える形の量と、物ごとにいちばん近い武器（NearestWeapon）。
                 foreach (var kind in Enum.GetValues<MiniRing.Weapons.WeaponKind>().Where(k => MiniRing.Weapons.Weapon.IsProp(k) || NearestWeapon.Candidates.Contains(k)))
@@ -64,10 +66,132 @@ internal static class GrabLab
 
                 return 0;
             default:
-                Console.Error.WriteLine($"--scene は ground・shapes です（'{scene}'）。");
+                Console.Error.WriteLine($"--scene は ground・props・throw・shapes です（'{scene}'）。");
                 return 2;
         }
     }
+
+    /// <summary>
+    /// 離れた所から投げて当てる（<see cref="ThrowDrill"/>）。<c>--distances</c> の距離 × <c>--props</c> の物 × <c>--seeds</c> 個の種（<c>--seed</c> から）を投げて当たりを数える。
+    /// <c>--practice yes</c> なら練習: 投げの調整値（仰角・距離ぶんの仰角・狙う高さ）を、練習の種で 1 つずつ動かして当たりの多い値へ寄せ、
+    /// 最後に使っていない種（<c>--confirm</c> から）で始めの値と比べ直す（その種に合わせ込んだだけの値を採らない、CLAUDE.md §1.8）。
+    /// </summary>
+    private static int ThrowScene(Options o, int seed, FrameRecorder? recorder)
+    {
+        var props = (o.Get("props") ?? "pipe,chair,bottle,plank").Split(',').Select(n => (Name: n, Kind: new MiniRing.Venues.VenueProp(n, [0f, 0f, 0f]).WeaponKind)).ToArray();
+        var distances = (o.Get("distances") ?? "2,3,4").Split(',').Select(s => float.Parse(s, CultureInfo.InvariantCulture)).ToArray();
+        var seeds = Enumerable.Range(seed, o.Int("seeds", 1, min: 1)).ToArray();
+        var start = GrabTuning.Default with
+        {
+            ThrowLaunchDegrees = o.Float("launch", GrabTuning.Default.ThrowLaunchDegrees),
+            ThrowLaunchPerMetre = o.Float("permetre", GrabTuning.Default.ThrowLaunchPerMetre),
+            ThrowAimLift = o.Float("aimlift", GrabTuning.Default.ThrowAimLift),
+            ThrowAimYaw = o.Float("aimyaw", GrabTuning.Default.ThrowAimYaw),
+            ThrowTipTurn = o.Float("tipturn", GrabTuning.Default.ThrowTipTurn),
+            ThrowOverheadHeight = o.Float("overhead", GrabTuning.Default.ThrowOverheadHeight),
+            ThrowLiftForward = o.Float("liftforward", GrabTuning.Default.ThrowLiftForward),
+            ThrowLiftAbove = o.Float("liftabove", GrabTuning.Default.ThrowLiftAbove),
+        };
+
+        (int Hits, int Count, float Miss, double[] PerSeed) Score(GrabTuning tuning, int[] useSeeds, bool print)
+        {
+            var perSeed = new double[useSeeds.Length];
+            var hits = 0;
+            var count = 0;
+            var miss = 0f;
+            foreach (var (name, kind) in props)
+            {
+                foreach (var distance in distances)
+                {
+                    for (var i = 0; i < useSeeds.Length; i++)
+                    {
+                        var s = useSeeds[i];
+                        var title = FormattableString.Invariant($"離れて投げる  {name}  {distance:0.0} m");
+                        var r = ThrowDrill.Run(kind, distance, s, tuning,
+                            afterStep: recorder is null ? null : (game, phase, t, label) => recorder.Frame(game, t, title, ThrowPhaseLabel(phase), label));
+                        count++;
+                        hits += r.Hit ? 1 : 0;
+                        perSeed[i] += r.Hit ? 1 : 0;
+                        // 外れの大きさ: 胸の所を過ぎたときの高さ・横のずれ（届かなければ胸にいちばん近づいた距離）。
+                        miss += r.Hit ? 0f : float.IsNaN(r.HeightError) ? r.Closest : MathF.Sqrt((r.HeightError * r.HeightError) + (r.SideError * r.SideError));
+                        if (print)
+                        {
+                            Console.WriteLine(FormattableString.Invariant(
+                                $"{name,-6} {distance:0.0} m seed {s}: held {r.Held} thrown {r.Thrown} hit {r.Hit} at {r.Distance:0.00} m release {r.ReleaseSpeed:0.00} m/s impact {r.ImpactSpeed:0.00} m/s height {r.HeightError:+0.00;-0.00} m side {r.SideError:+0.00;-0.00} m closest {r.Closest:0.00} m"));
+                        }
+                    }
+                }
+            }
+
+            return (hits, count, miss / Math.Max(1, count), perSeed);
+        }
+
+        string Describe(GrabTuning t) => FormattableString.Invariant($"launch {t.ThrowLaunchDegrees:0.#}° + {t.ThrowLaunchPerMetre:0.#}°/m aimlift {t.ThrowAimLift:+0.00;-0.00} m aimyaw {t.ThrowAimYaw:0.#}° tipturn {t.ThrowTipTurn:0.00} overhead {t.ThrowOverheadHeight:0.00} lift {t.ThrowLiftForward:0.00}/{t.ThrowLiftAbove:0.00}");
+        if (o.Get("practice") is not { } practice || practice is "no")
+        {
+            var (hits, count, miss, _) = Score(start, seeds, print: true);
+            Console.WriteLine(FormattableString.Invariant($"{Describe(start)}: hits {hits}/{count} mean miss {miss:0.00} m"));
+            return 0;
+        }
+
+        // 練習: 1 つずつ値を動かし、当たりが増えた（同じなら外れが小さい）方へ寄せる。歩幅は 2 巡目で半分。
+        var best = start;
+        var bestScore = Score(best, seeds, print: false);
+        Console.WriteLine(FormattableString.Invariant($"start {Describe(best)}: hits {bestScore.Hits}/{bestScore.Count} miss {bestScore.Miss:0.00} m"));
+        bool Better((int Hits, int Count, float Miss, double[] PerSeed) a, (int Hits, int Count, float Miss, double[] PerSeed) b) => a.Hits > b.Hits || (a.Hits == b.Hits && a.Miss < b.Miss - 0.005f);
+        var steps = new (string Name, float Step, Func<GrabTuning, float, GrabTuning> Move)[]
+        {
+            ("launch", 6f, (t, d) => t with { ThrowLaunchDegrees = t.ThrowLaunchDegrees + d }),
+            ("permetre", 2f, (t, d) => t with { ThrowLaunchPerMetre = t.ThrowLaunchPerMetre + d }),
+            ("aimlift", 0.12f, (t, d) => t with { ThrowAimLift = t.ThrowAimLift + d }),
+            ("aimyaw", 6f, (t, d) => t with { ThrowAimYaw = t.ThrowAimYaw + d }),
+            ("tipturn", 0.2f, (t, d) => t with { ThrowTipTurn = Math.Clamp(t.ThrowTipTurn + d, 0f, 1f) }),
+            ("overhead", 0.15f, (t, d) => t with { ThrowOverheadHeight = t.ThrowOverheadHeight + d }),
+            ("liftforward", 0.15f, (t, d) => t with { ThrowLiftForward = t.ThrowLiftForward + d }),
+            ("liftabove", 0.15f, (t, d) => t with { ThrowLiftAbove = t.ThrowLiftAbove + d }),
+        };
+        for (var round = 0; round < o.Int("rounds", 2, min: 1); round++)
+        {
+            var scale = MathF.Pow(0.5f, round);
+            foreach (var (name, step, move) in steps)
+            {
+                foreach (var sign in new[] { 1f, -1f })
+                {
+                    var trial = move(best, sign * step * scale);
+                    var score = Score(trial, seeds, print: false);
+                    Console.WriteLine(FormattableString.Invariant($"  try {Describe(trial)}: hits {score.Hits}/{score.Count} miss {score.Miss:0.00} m"));
+                    if (Better(score, bestScore))
+                    {
+                        best = trial;
+                        bestScore = score;
+                        break;
+                    }
+                }
+            }
+
+            Console.WriteLine(FormattableString.Invariant($"round {round + 1}: {Describe(best)} hits {bestScore.Hits}/{bestScore.Count} miss {bestScore.Miss:0.00} m"));
+        }
+
+        var confirm = Enumerable.Range(o.Int("confirm", 101), seeds.Length).ToArray();
+        var before = Score(start, confirm, print: false);
+        var after = Score(best, confirm, print: false);
+        Console.WriteLine(FormattableString.Invariant(
+            $"confirm seeds {confirm[0]}..{confirm[^1]}: start {Describe(start)} hits {before.Hits}/{before.Count} miss {before.Miss:0.00} m → practiced {Describe(best)} hits {after.Hits}/{after.Count} miss {after.Miss:0.00} m"));
+        // 種ごとの当たりの数（物 × 距離ぶん）を組にして比べ、台帳に残す（CLAUDE.md §4.8）。
+        var paired = MiniRing.Statistics.PairedEvaluation.Compute(before.PerSeed, after.PerSeed);
+        Console.WriteLine(FormattableString.Invariant($"paired: mean {paired.MeanA:0.00} → {paired.MeanB:0.00} hits per seed, diff {paired.MeanDiff:+0.00;-0.00} [{paired.CiLow:0.00}, {paired.CiHigh:0.00}]"));
+        ConfirmLog.Append("grablab-throw", "練習で選んだ投げの調整値は、使っていない種でも当たりを増やすか（種ごとの当たりの数）", Describe(start), Describe(best), confirm, paired,
+            new Dictionary<string, string> { ["props"] = string.Join(",", props.Select(p => p.Name)), ["distances"] = string.Join(",", distances) });
+        return 0;
+    }
+
+    private static string ThrowPhaseLabel(ThrowDrill.Phase phase) => phase switch
+    {
+        ThrowDrill.Phase.Settle => "構え",
+        ThrowDrill.Phase.PickUp => "拾う",
+        ThrowDrill.Phase.Position => "間合いを取る",
+        _ => "投げる",
+    };
 
     private static string PropPhaseLabel(PropDrill.Phase phase) => phase switch
     {

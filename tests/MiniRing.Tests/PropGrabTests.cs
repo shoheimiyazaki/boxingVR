@@ -139,4 +139,65 @@ public sealed class PropGrabTests
             Assert.IsGreaterThan(0.1f, r.ThrowDistance, $"{kind}: 放した所から動いた");
         }
     }
+
+    /// <summary>
+    /// 床の物は、拳が握る所の <see cref="FighterTuning.FloorGraspReach"/> まで来れば握れて、握った関節のバネが物を手へ引き寄せる（DEBT「拾える物」(12)）。
+    /// 長い物（パイプ・板）も、腰を落としきる前に 1 秒かからずに握れる（近道を入れる前は 2.6〜3 秒）。握った物は手の届く所まで寄っている。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void LongProps_AreGraspedFromTheFloorWithinASecond_AndPulledIntoTheHand()
+    {
+        foreach (var kind in new[] { WeaponKind.IronPipe, WeaponKind.Plank })
+        {
+            var r = PropDrill.Run(kind, seed: 1);
+            Assert.IsTrue(r.Held, $"{kind}: 拾えた");
+            Assert.IsLessThan(1f, r.SecondsToHold, $"{kind}: 拾うまで");
+        }
+    }
+
+    /// <summary>
+    /// 離れた所から投げて当てる（<see cref="ThrowDrill"/>）: 片手で投げる瓶は 2・3・4 m のどれからも青の体に当たる。
+    /// 放す歩は、振りの速さの山を越えてから、見積もった高さが的まで下りた所（物は放した瞬間の速さのまま飛ぶ）。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void ThrowDrill_BottleHitsFromTwoToFourMetres()
+    {
+        var hits = 0;
+        foreach (var distance in new[] { 2f, 3f, 4f })
+        {
+            var r = ThrowDrill.Run(WeaponKind.Bottle, distance, seed: 1);
+            Assert.IsTrue(r.Held && r.Thrown, $"{distance} m: 拾って投げた");
+            Assert.IsGreaterThan(5f, r.ReleaseSpeed, $"{distance} m: 放した直後の瓶の速さ");
+            hits += r.Hit ? 1 : 0;
+        }
+
+        Assert.AreEqual(3, hits, "瓶は 2・3・4 m のどれからも当たる");
+    }
+
+    /// <summary>
+    /// 投げの経路は物の種類で分けない（両手で握れるかの形の量だけで両手・片手が決まる）: 4 つの物とも 3 m から投げると握りを開いて手を離れ、
+    /// 軽い物（瓶・板・パイプ）は当たる。同じ経路・同じ腕なので、重い物ほど遅く放れる（椅子 4.9 kg は瓶 0.83 kg より遅い。椅子が届かないのは
+    /// 重さの結果で、種類での分岐ではない）。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void ThrowDrill_EveryPropLeavesTheHand_TheLightOnesHit_AndHeavierFliesSlower()
+    {
+        var release = new Dictionary<WeaponKind, float>();
+        foreach (var kind in Props)
+        {
+            var r = ThrowDrill.Run(kind, 3f, seed: 1);
+            Assert.IsTrue(r.Held && r.Thrown, $"{kind}: 拾って投げた");
+            Assert.IsGreaterThan(2f, r.ReleaseSpeed, $"{kind}: 放した直後の速さ");
+            release[kind] = r.ReleaseSpeed;
+            if (kind != WeaponKind.Chair)
+            {
+                Assert.IsTrue(r.Hit, $"{kind}: 3 m から当たる（胸から {r.Closest:0.00} m）");
+            }
+        }
+
+        Assert.IsGreaterThan(release[WeaponKind.Chair], release[WeaponKind.Bottle], "重い椅子は軽い瓶より遅く放れる");
+    }
 }

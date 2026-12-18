@@ -6,7 +6,7 @@ namespace MiniRing.Grab;
 /// <summary>
 /// 床の物を拾って振り、投げるドリル（docs/GRAB.md。テスト・Arena の <c>grablab --scene props</c> が同じ物を使う）。
 /// 赤（素手）の足元の前に物を 1 つ置き、<see cref="PropHandling"/>（意図の操作と同じ実行部）で拾い、強・弱の技で立っている青へ振り、
-/// もう 1 度拾って強の技の途中で放して投げる。どの技かは物の形から選ぶ（<see cref="NearestWeapon"/>）。
+/// 握ったまま青の胸を狙って投げる（<see cref="PropHandling.ThrowAt"/>）。どの技で振るかは物の形から選ぶ（<see cref="NearestWeapon"/>）。
 /// </summary>
 public static class PropDrill
 {
@@ -28,7 +28,7 @@ public static class PropDrill
     /// <param name="SecondsToHold">拾うまでの時間 [s]。</param>
     /// <param name="Heavy">強の技（形から選んだ武器の型）。</param>
     /// <param name="SwingTipSpeed">強・弱の振りの間の、物の打つ端の速さの最大 [m/s]。</param>
-    /// <param name="Rethrown">投げる前にもう 1 度拾えたか。</param>
+    /// <param name="Rethrown">握ったまま投げに移り、手を離れたか。</param>
     /// <param name="ReleaseSpeed">放した直後の物の中心の速さ [m/s]（ワールド）。</param>
     /// <param name="ReleaseHandSpeed">放した歩の、握っていた手（右の拳）の速さ [m/s]。</param>
     /// <param name="ThrowDistance">放した所から、物が止まった所までの水平の距離 [m]。</param>
@@ -93,19 +93,19 @@ public static class PropDrill
             tipSpeed = MathF.Max(tipSpeed, SwingOnce(game, handling, script, Step, technique, prop));
         }
 
-        // 投げ: もう 1 度拾い直す必要は無い（握ったまま）。強の技の途中で放す。
+        // 投げ: 握ったまま、技が届く距離から相手の胸を狙って投げる（PropHandling.ThrowAt、離れた所からの練習は ThrowDrill）。
         label = $"詰める: {kind}";
         Approach(handling, script, Step, kind);
-        label = $"投げ: {heavy.Name}";
+        label = $"投げる: {kind}";
         var release = default(Vector3);
         var releaseSpeed = 0f;
         var releaseHand = 0f;
         var time = 0f;
         var released = false;
         handling.Reset();
-        script.Next = (s, _) => handling.Throw(s, heavy, time, s.OpponentChest - s.Self.Origin);
+        script.Next = (s, dt) => handling.ThrowAt(s, s.OpponentChest, time, dt);
         var rethrown = Holds(me, prop);
-        for (; time < heavy.Motion.Duration + 2.5f; time += Dt)
+        for (; time < handling.ThrowSeconds + 2.5f; time += Dt)
         {
             var before = Holds(me, prop);
             var hand = me.GloveVelocity(Hand.Right).Length();
@@ -127,7 +127,7 @@ public static class PropDrill
     }
 
     /// <summary>赤の前（体の向きに 0.62 m、右へ 0.12 m）の床に、長い向きを前へ向けて物を置く（握る端が手前）。椅子は立てて置く。</summary>
-    private static Weapon Place(BoxingGame game, WeaponKind kind)
+    internal static Weapon Place(BoxingGame game, WeaponKind kind)
     {
         var me = game.Player.Frame;
         var forward = me.Forward with { Y = 0f };
@@ -142,7 +142,7 @@ public static class PropDrill
         return game.AddWeapon(kind, at, orientation);
     }
 
-    private static (bool Held, float Seconds) PickUp(PropHandling handling, GroundGrabDrill.ScriptControl script, Action<Phase> step, Action setLabel,
+    internal static (bool Held, float Seconds) PickUp(PropHandling handling, GroundGrabDrill.ScriptControl script, Action<Phase> step, Action setLabel,
         Func<FighterSense, bool> held)
     {
         setLabel();
@@ -206,10 +206,10 @@ public static class PropDrill
     }
 
     /// <summary>赤のどちらかの手が物を握っているか。</summary>
-    private static bool Holds(Fighter me, Weapon prop) =>
+    internal static bool Holds(Fighter me, Weapon prop) =>
         me.WieldedBody(Hand.Right) == prop.Body.BodyId || me.WieldedBody(Hand.Left) == prop.Body.BodyId;
 
-    private static FighterCommand Idle(in FighterSense s) => new(Vector3.Zero, s.OpponentChest - s.Self.Origin,
+    internal static FighterCommand Idle(in FighterSense s) => new(Vector3.Zero, s.OpponentChest - s.Self.Origin,
         new HandCommand(AiControl.Guard(Hand.Left, s.ArmReach), false),
         new HandCommand(AiControl.Guard(Hand.Right, s.ArmReach), false));
 }

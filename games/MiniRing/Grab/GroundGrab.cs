@@ -61,16 +61,71 @@ public sealed record GrabTuning
     /// </summary>
     public (float Min, float Max) FormScaleRange { get; init; } = (0.5f, 1.5f);
 
-    /// <summary>
-    /// 投げるとき、借りた型の的を通る時刻のこの割合より前には放さない（<see cref="PropTechnique.ReleaseAt"/>。振りかぶりの途中の速さで放さない）。
-    /// </summary>
-    public float ThrowEarliest { get; init; } = 0.5f;
+    /// <summary>狙って投げる（<see cref="PropHandling.ThrowAt"/>）振りかぶりの時間 [s]: 手を肩の後ろ上へ引き、胴を右肩が後ろへひねる。</summary>
+    public float ThrowWindupSeconds { get; init; } = 0.4f;
+
+    /// <summary>狙って投げる腕の振り出しの時間 [s]: 手の目標が肩の後ろから狙う向きの前へ抜ける。</summary>
+    public float ThrowDriveSeconds { get; init; } = 0.22f;
+
+    /// <summary>放した後の振り抜きの時間 [s]。</summary>
+    public float ThrowFollowSeconds { get; init; } = 0.45f;
+
+    /// <summary>振りかぶった手の、右肩から狙う向きの逆への距離 [腕の長さ倍]（深いほど振り出しの道が長い）。</summary>
+    public float ThrowWindupDepth { get; init; } = 0.6f;
+
+    /// <summary>振りかぶった手の、右肩からの高さ [腕の長さ倍]（頭の横の後ろ）。</summary>
+    public float ThrowWindupHeight { get; init; } = 0.35f;
+
+    /// <summary>両手で頭の上から投げる道の、肩の中心からの高さ [腕の長さ倍]（頭の上を通す）。</summary>
+    public float ThrowOverheadHeight { get; init; } = 0.8f;
+
+    /// <summary>構えから振りかぶりへ手を運ぶ曲線の、頭の前上の制御点の、振り出しの道の点からの前への距離 [腕の長さ倍]。</summary>
+    public float ThrowLiftForward { get; init; } = 0.2f;
+
+    /// <summary>同じ制御点の、振り出しの道の点からの上への距離 [腕の長さ倍]。</summary>
+    public float ThrowLiftAbove { get; init; } = 0.25f;
+
+    /// <summary>振り出しで手の目標が抜ける、右肩から狙う向きへの距離 [腕の長さ倍]（腕の長さを超えて打ち抜く）。</summary>
+    public float ThrowReach { get; init; } = 1.3f;
+
+    /// <summary>右肩の、肩の中心から右への距離 [腕の長さ倍]（狙う向きを右肩から取る）。</summary>
+    public float ThrowShoulder { get; init; } = 0.27f;
 
     /// <summary>
-    /// 投げるとき、手の中の物の速さが振りの中の最大のこの割合まで落ちたら放す（<see cref="PropHandling.Throw"/>）。いちばん速い瞬間の直後で、
-    /// 手首が返って物が前へ向かう速さのまま飛ぶ（入力の側の判断の値。飛び方は物理から出る）。
+    /// 振り出しの道の仰角 [°]: 的まで水平に 0 m のときの値。遠い的ほど <see cref="ThrowLaunchPerMetre"/> だけ上へ向ける（遠くへ届かせる）。
+    /// 練習（<c>grablab --scene throw --practice</c>）で選ぶ（docs/GRAB.md §3.4）。
     /// </summary>
-    public float ReleaseDrop { get; init; } = 0.9f;
+    public float ThrowLaunchDegrees { get; init; } = 16f;
+
+    /// <summary>的までの水平の距離 1 m あたりに足す仰角 [°]（練習で選ぶ）。</summary>
+    public float ThrowLaunchPerMetre { get; init; } = 3f;
+
+    /// <summary>狙う高さの、相手の胸からのずれ [m]（放す判断の遅れ・物の回りのぶんを足す。練習で選ぶ）。</summary>
+    public float ThrowAimLift { get; init; }
+
+    /// <summary>投げる向きを、的より右へ向ける角 [°]（上手投げで左へ流れるぶん。練習で選ぶ）。</summary>
+    public float ThrowAimYaw { get; init; } = 15f;
+
+    /// <summary>振りかぶりで物の先を立てる向きの、真上から後ろへの傾き（真上 + 投げる向きの逆 × これ、を正規化）。</summary>
+    public float ThrowTipBack { get; init; } = 0.5f;
+
+    /// <summary>
+    /// 振り出しの間に、物の先を立てた向きから投げる道の向きへ倒す割合（0 = 立てたまま放す、1 = 道の向きまで倒す）。長い物は先を倒すほど
+    /// 中心が手の周りに下へ回り、放した物が下へ向かった（パイプ・椅子が届かなかった）。
+    /// </summary>
+    public float ThrowTipTurn { get; init; } = 0.5f;
+
+    /// <summary>振りかぶりの胴のひねり [rad]（右肩が後ろ）。振り出しで同じ大きさだけ逆（右肩が前）へ回す。</summary>
+    public float ThrowTwist { get; init; } = 0.5f;
+
+    /// <summary>投げの振りの速さの山と見なす、的へ近づく水平の速さの下限 [m/s]（振りかぶりの揺れを山と取り違えない）。</summary>
+    public float ThrowMinSpeed { get; init; } = 1.5f;
+
+    /// <summary>振り出しのこの割合より前の速さの山は、放す山と見なさない（振りかぶりの跳ね返りの揺れ）。</summary>
+    public float ThrowPeakAfter { get; init; } = 0.5f;
+
+    /// <summary>放す判断が見積もる重力の加速度 [m/s²]（入力の側の知識。物の飛び方は物理の世界の重力のまま）。</summary>
+    public float ThrowGravity { get; init; } = 9.81f;
 
     public static GrabTuning Default { get; } = new();
 }
