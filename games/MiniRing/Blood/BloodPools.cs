@@ -30,17 +30,13 @@ internal sealed class BloodPools
     public const float Gather = 0.05f;
 
     /// <summary>
-    /// これ [m³]（直径 約 6.6 mm）より小さい滴は、単独では床に跡を作らない（点々のまだらになる）。近くの溜まりに落ちれば、その血に混ざって量を足す
-    /// （<see cref="FeedReach"/> まで）。ひとまとまりの液体として溜まるのは、大きな滴か、何滴も落ちて寄った所だけ。
+    /// これ [m³]（直径 約 6.6 mm）より小さい滴は、近くに溜まりがあれば <see cref="FeedReach"/> まで引き込まれてその血に混ざる（噴流が落ち続ける所は 1 つの帯・血だまりになる）。
+    /// 近くに無ければ、その滴は小さな点の跡になる（消えない: 空中の血と床の血が対応する）。
     /// </summary>
     public const float MinSeed = 1.5e-7f;
 
-    /// <summary>種に届かない小さな滴を同じ所へ合わせる距離 [m] と、覚えておく数の上限。</summary>
-    public const float PendingReach = 0.04f;
-    public const int MaxPending = 64;
-
     /// <summary>小さな滴が近くの溜まりに引き寄せられて混ざる距離 [m]（縁からの余り。濡れた縁が表面張力で滴を引き込む）。</summary>
-    public const float FeedReach = 0.2f;
+    public const float FeedReach = 0.12f;
 
     /// <summary>目標の広さへ近づく時間の目安 [s]（粘性: 血の粘度は水の約 4 倍。広がるのに数秒かかる）。</summary>
     public const float SpreadSeconds = 1.6f;
@@ -64,7 +60,6 @@ internal sealed class BloodPools
 
     private readonly List<Pool> _pools = [];
     private readonly List<Footprint> _scratch = [];
-    private readonly List<(Vector2 At, float Volume)> _pending = [];
     private int _nextSeed = 1;
 
     /// <summary>描いている溜まりの数。</summary>
@@ -100,11 +95,8 @@ internal sealed class BloodPools
 
         if (index < 0)
         {
-            if (volume < MinSeed && !Accumulate(at, ref volume))
-            {
-                return;
-            }
-
+            // 着地の勢い・滴の形で広がりは同じ量でもまちまち（同じ大きさの点が揃わない）。種ごとに決まる、見た目だけのばらつき。
+            volume *= SizeVariety(_nextSeed);
             _pools.Add(new Pool(at, volume, 0f, now, _nextSeed++, dir, stretch));
             index = _pools.Count - 1;
         }
@@ -118,38 +110,6 @@ internal sealed class BloodPools
         }
 
         MergeInto(index);
-    }
-
-    /// <summary>
-    /// 小さな滴（<see cref="MinSeed"/> 未満）を、近くの落ちた滴と合わせる。合計が <see cref="MinSeed"/> に届けば true（<paramref name="volume"/> を合計にして、新しい溜まりの種にする）。
-    /// 届かないうちは跡を作らない（滴り続ける血は、同じ所に落ちて溜まる）。
-    /// </summary>
-    private bool Accumulate(Vector2 at, ref float volume)
-    {
-        for (var i = 0; i < _pending.Count; i++)
-        {
-            if (Vector2.Distance(_pending[i].At, at) < PendingReach)
-            {
-                var total = _pending[i].Volume + volume;
-                if (total >= MinSeed)
-                {
-                    volume = total;
-                    _pending.RemoveAt(i);
-                    return true;
-                }
-
-                _pending[i] = (_pending[i].At + ((at - _pending[i].At) * (volume / total)), total);
-                return false;
-            }
-        }
-
-        if (_pending.Count >= MaxPending)
-        {
-            _pending.RemoveAt(0);
-        }
-
-        _pending.Add((at, volume));
-        return false;
     }
 
     /// <summary>溜まりを時間で進める: 広がる・乾く。床の布に焼き付ける丸を <paramref name="stamps"/> に入れる。</summary>
@@ -290,6 +250,14 @@ internal sealed class BloodPools
 
     /// <summary>乾き具合（0 = 濡れ、1 = 乾いた）: 血が止まってから <see cref="DryDelay"/> 経って、<see cref="BloodLook.DryingSeconds"/> かけて 1 へ。</summary>
     private static float DryOf(Pool p, float now, BloodLook look) => Math.Clamp((now - p.Fed - DryDelay) / MathF.Max(1f, look.DryingSeconds), 0f, 1f);
+
+    /// <summary>新しい跡の大きさのばらつき（0.45〜2.2 倍。小さい方に寄る: 細かい点が多く、ときどき大きな跡）。</summary>
+    private static float SizeVariety(int seed)
+    {
+        var rng = new Seeded((uint)seed * 7919u);
+        var u = rng.Next();
+        return 0.45f + (1.75f * u * u);
+    }
 
     /// <summary>量から出る、同じ面積の円の半径。少量は膜が薄い（深さ ∝ ∛量）ので、1 滴でも数 mm の跡になる。</summary>
     private static float RadiusOf(float volume)

@@ -81,17 +81,17 @@ public sealed class BloodLookTests
     }
 
     [TestMethod]
-    public void TinyDrops_LeaveNoDots_ButDrippingBloodGathersIntoOnePool()
+    public void TinyDrops_JoinANearbyPool_AndStillLeaveAMarkWhenAlone()
     {
         var pools = new BloodPools();
         pools.Add(new Vector2(1f, 1f), 4e-8f, 0f, Vector2.Zero, 3f);
-        Assert.AreEqual(0, pools.Drawn, "1 つの小さな滴は点の跡を作らない");
+        Assert.AreEqual(1, pools.Drawn, "単独の滴も消えずに小さな跡になる（空中の血と床の血が対応する）");
         for (var i = 0; i < 6; i++)
         {
-            pools.Add(new Vector2(1f + (0.005f * i), 1f), 4e-8f, i * 0.2f, Vector2.Zero, 3f);
+            pools.Add(new Vector2(1f + (0.01f * i), 1f), 4e-8f, i * 0.2f, Vector2.Zero, 3f);
         }
 
-        Assert.AreEqual(1, pools.Drawn, "同じ所に滴り続ければ、1 つの血だまりにまとまる");
+        Assert.AreEqual(1, pools.Drawn, "同じ所へ落ち続ければ、1 つの血だまり（帯）にまとまる");
     }
 
     [TestMethod]

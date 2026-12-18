@@ -80,12 +80,12 @@ public sealed partial class BoxingGame
 
     /// <summary>
     /// 肉の欠片から血しぶき: 見えるのは血の滴（<see cref="BloodSpill.Splash"/>: 大きさも速さもばらつく液体）。
-    /// 落ちたときの血の音（<see cref="VoxelBreakSound.BloodTag"/> の破片）のために、小さな赤い破片を 1 つだけ残す。
+    /// 落ちたときの血の音（<see cref="VoxelBreakSound.BloodTag"/> の破片）のために、描かない粒を 1 つだけ残す（単一ボクセルの赤い粒は床に同じ大きさの点を散らすので描かない）。
     /// </summary>
     private void Blood(VoxelChip chip, Func<float, float, Vector3> fly, Func<float, Vector3> spin)
     {
         var velocity = fly(2.1f, 0.3f);
-        _debris.Spawn(chip.Position, velocity, chip.Orientation, chip.Size * 0.15f, spin(35.75f), BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag);
+        _debris.Spawn(chip.Position, velocity, chip.Orientation, chip.Size * 0.15f, spin(35.75f), BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag, trail: 0f, hidden: true);
         _blood.Splash(chip.Position, velocity, chip.Size.X * chip.Size.Y * chip.Size.Z * BloodPerFleshVolume);
     }
 
@@ -134,7 +134,7 @@ public sealed partial class BoxingGame
             for (var k = 0; k < Math.Min(4, flesh / 2); k++)
             {
                 var drop = (velocity * 1.2f) + (new Vector3(Jitter(), Jitter(), Jitter()) * (0.3f * velocity.Length()));
-                _debris.Spawn(chunk.Position, drop, chunk.Orientation, chunk.CellSize * 0.35f, new Vector3(Jitter(), Jitter(), Jitter()) * 35.75f, BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag);
+                _debris.Spawn(chunk.Position, drop, chunk.Orientation, chunk.CellSize * 0.35f, new Vector3(Jitter(), Jitter(), Jitter()) * 35.75f, BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag, trail: 0f, hidden: true);
             }
         }
     }
