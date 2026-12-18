@@ -20,7 +20,8 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
     internal static BotStyle Attacker(string styleName, string move, GroundTuning? ground = null) => (BotCatalog.Style(styleName) with
     {
         GroundDrive = 1f,
-        GroundStomp = move is "stomp" or "heel" ? 1f : 0f,
+        GroundStomp = move is "stomp" or "heel" or "kick" ? 1f : 0f,
+        GroundKick = move == "kick" ? 1f : 0f, // kick = 倒れた相手を蹴る（床に近い高さを前へ振り抜く）
         GroundHeel = move == "heel" ? 1f : 0f, // stomp = 足裏の踏みつけ、heel = かかとの踏み下ろしの連打
         GroundCut = move == "hammer" ? 1f : 0f,
         Ground = ground ?? BotCatalog.Style(styleName).Ground,
@@ -30,9 +31,9 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
         new("attacker", s => new BoxerBot(attacker, s), s => new BoxerBot(Still, s), CpuStyleJson: attacker.ToJson(), Referee: false);
 
     /// <summary>技ごとの集計。<paramref name="MaxHit"/> はいちばん大きい 1 発のエネルギー [J]（外れ値を除いた 1 撃の平均 <see cref="TrimmedPerHit"/> に使う）。</summary>
-    internal readonly record struct Tally(int Started, int Hits, float Energy, int Falls, float MaxHit = 0f, int Cells = 0, int SelfCells = 0)
+    internal readonly record struct Tally(int Started, int Hits, float Energy, int Falls, float MaxHit = 0f, int Cells = 0, int SelfCells = 0, float Speed = 0f, float Mass = 0f, float Share = 0f)
     {
-        public static Tally operator +(Tally a, Tally b) => new(a.Started + b.Started, a.Hits + b.Hits, a.Energy + b.Energy, a.Falls + b.Falls, MathF.Max(a.MaxHit, b.MaxHit), a.Cells + b.Cells, a.SelfCells + b.SelfCells);
+        public static Tally operator +(Tally a, Tally b) => new(a.Started + b.Started, a.Hits + b.Hits, a.Energy + b.Energy, a.Falls + b.Falls, MathF.Max(a.MaxHit, b.MaxHit), a.Cells + b.Cells, a.SelfCells + b.SelfCells, a.Speed + b.Speed, a.Mass + b.Mass, a.Share + b.Share);
 
         /// <summary>いちばん大きい 1 発を除いた、1 撃あたりのエネルギー [J]（まれに出る飛び抜けた 1 発で練習の採否が決まらないように）。</summary>
         public float TrimmedPerHit => Hits > 1 ? (Energy - MaxHit) / (Hits - 1) : 0f;
@@ -173,8 +174,8 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
     {
         log($"## 倒れた相手への攻め（{styleName}、{bouts} 本 × {seconds:0} 秒、受け手は気を失って倒れたまま、レフェリーなし、PhysicsVersion {Fighter.PhysicsVersion}）");
         log("");
-        log("| 選ばせた技 | 技 | 打ち始め | 当たり | J/当たり | J/打ち | 攻め手が倒れた |");
-        log("|---|---|---|---|---|---|---|");
+        log("| 選ばせた技 | 技 | 打ち始め | 当たり | J/当たり | J/打ち | 攻め手が倒れた | 当たる速さ m/s | 乗る質量 kg | 体の分 |");
+        log("|---|---|---|---|---|---|---|---|---|---|");
         foreach (var move in moves)
         {
             var totals = new SortedDictionary<string, Tally>(StringComparer.Ordinal);
@@ -186,7 +187,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
 
             foreach (var (name, t) in totals)
             {
-                log($"| {move} | {name} | {t.Started} | {t.Hits} | {(t.Hits > 0 ? t.Energy / t.Hits : 0f):0.00} | {(t.Started > 0 ? t.Energy / t.Started : 0f):0.00} | {falls} |");
+                log($"| {move} | {name} | {t.Started} | {t.Hits} | {(t.Hits > 0 ? t.Energy / t.Hits : 0f):0.00} | {(t.Started > 0 ? t.Energy / t.Started : 0f):0.00} | {falls} | {(t.Hits > 0 ? t.Speed / t.Hits : 0f):0.0} | {(t.Hits > 0 ? t.Mass / t.Hits : 0f):0.0} | {(t.Hits > 0 ? t.Share / t.Hits : 0f):0.00} |");
             }
         }
 
@@ -248,7 +249,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
             {
                 if (hit.Attacker == game.Cpu && hit.Victim == victim && striking)
                 {
-                    totals[name] = totals.GetValueOrDefault(name) + new Tally(0, 1, hit.Energy, 0, hit.Energy);
+                    totals[name] = totals.GetValueOrDefault(name) + new Tally(0, 1, hit.Energy, 0, hit.Energy, Speed: hit.Speed, Mass: hit.ImpactMass, Share: hit.BodyShare);
                 }
             }
 
@@ -291,6 +292,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
         "hammer" => g.Hammer,
         "stomp" => g.Stomp,
         "heel" => g.HeelStomp,
+        "kick" => g.Kick,
         _ => g.PunchDown,
     };
 
@@ -299,6 +301,7 @@ internal sealed class GroundLab(int bouts, float seconds, int seed, Action<strin
         "hammer" => g with { Hammer = m },
         "stomp" => g with { Stomp = m },
         "heel" => g with { HeelStomp = m },
+        "kick" => g with { Kick = m },
         _ => g with { PunchDown = m },
     };
 
