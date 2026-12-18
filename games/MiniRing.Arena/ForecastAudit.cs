@@ -16,7 +16,8 @@ namespace MiniRing.Arena;
 internal static class ForecastAudit
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    private const float StepDt = 1f / 240f;
+    /// <summary><see cref="RosterLeague.RunBout"/> の 1 歩 [s]（中で物理を 240 Hz で 4 回回す。読みはその 4 回のどれかで読めたら読めた）。</summary>
+    private const float StepDt = 1f / 60f;
 
     /// <summary>当たる前に、この秒数まで遡って読みを探す [s]。刀の振りかぶりから打ちまでがおよそ 0.5〜0.8 s。</summary>
     private const float LookBack = 1.2f;
@@ -30,10 +31,10 @@ internal static class ForecastAudit
     public static readonly string[] OptionNames = ["who", "opponents", "seeds", "seconds", "strike-speed", "parallel", "out"];
 
     /// <summary>1 歩の読み。</summary>
-    private readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, bool Defending);
+    internal readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, bool Defending);
 
     /// <summary>受けた 1 打ち。</summary>
-    private sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, bool Defending)
+    internal sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, bool Defending)
     {
         public string Class => LeadForecast < 0f && LeadPlain < 0f ? "unread" : LeadForecast > LeadPlain + Earlier ? "windup" : "motion";
     }
@@ -58,7 +59,7 @@ internal static class ForecastAudit
         var reads = new (int Steps, int Plain, int Forecast, int Swing)[jobs.Count];
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel }, j =>
         {
-            (results[j], reads[j]) = Audit(who, jobs[j].Opp, jobs[j].Seed, seconds, strikeSpeed);
+            (results[j], reads[j], _) = Audit(who, jobs[j].Opp, jobs[j].Seed, seconds, strikeSpeed);
             Console.Error.WriteLine(string.Create(Inv, $"  {who.Id} vs {jobs[j].Opp.Id} seed {jobs[j].Seed}: {results[j].Count} blows taken"));
         });
 
@@ -72,12 +73,13 @@ internal static class ForecastAudit
         return 0;
     }
 
-    private static (List<Blow> Blows, (int, int, int, int) Reads) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed)
+    /// <summary>1 試合を回し、赤が受けた打ちと、読みのあった歩の数（全部・今の読み・予備動作の読み・そのうち振りかぶりの読み）と、試合の結果を返す。</summary>
+    internal static (List<Blow> Blows, (int Steps, int Plain, int Forecast, int Swing) Reads, RosterLeague.BoutOutcome Outcome) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed)
     {
         var samples = new List<ReadSample>();
         AuditControl? red = null;
         var blows = new List<(float Time, string Kind, string Zone, float Damage, float Range)>();
-        RosterLeague.RunBout(who, opp, seed, seconds, referee: true,
+        var outcome = RosterLeague.RunBout(who, opp, seed, seconds, referee: true,
             mind: (inner, isRed) => isRed ? red = new AuditControl(inner, strikeSpeed, red) : inner,
             observe: (game, i) =>
             {
@@ -118,7 +120,7 @@ internal static class ForecastAudit
         }
 
         var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing));
-        return (result, reads);
+        return (result, reads, outcome);
     }
 
     /// <summary>当たった歩から遡り、読みが途切れずに（<see cref="Gap"/> まで許す）続いていた最も早い時刻までの長さ [s]。当たる直前 <see cref="Gap"/> に読みが無ければ −1。</summary>
@@ -208,7 +210,7 @@ internal static class ForecastAudit
                 var lines = WeaponDefense.Lines(sense, defense.WatchFists);
                 var plain = WeaponDefense.Read(sense, lines, defense with { Forecast = false });
                 var forecast = WeaponDefense.Read(sense, lines, defense with { Forecast = true, StrikeSpeed = defense.Forecast ? defense.StrikeSpeed : strikeSpeed });
-                Last = new ReadSample(plain is not null, forecast is not null, forecast?.Swing is not null, _bot.Defending);
+                Last = new ReadSample(Last.Plain || plain is not null, Last.Forecast || forecast is not null, Last.Swing || forecast?.Swing is not null, _bot.Defending);
             }
 
             return inner.Read(sense, dt);
