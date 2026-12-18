@@ -2857,7 +2857,7 @@ public sealed partial class BoxingGame
             for (var k = 0; k < Math.Min(4, flesh / 3); k++)
             {
                 _debris.Spawn(position, PointVelocity(position) + (Heading(0.2f, 0.1f) * fling * (0.9f + (0.2f * Jitter()))), s.Orientation, cell * 0.35f,
-                    new Vector3(Jitter(), Jitter(), Jitter()) * 23.83f, BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag);
+                    new Vector3(Jitter(), Jitter(), Jitter()) * 23.83f, BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag, trail: 0f, hidden: true);
             }
         }
 

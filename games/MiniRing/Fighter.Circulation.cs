@@ -50,6 +50,16 @@ public sealed partial class Fighter
 
         // 描画用の傷の場所の覚え（試合に効かない）。
         public Vector3 Wound { get; set; }
+
+        /// <summary>傷の口の向き（格子の局所）: 傷の周りの空いたセルの向きの和。ゼロなら口の向きが読めない。</summary>
+        public Vector3 Opening { get; set; }
+
+        /// <summary>傷の口がどれだけ外へ開いているか（0 = 周りが埋まっていて出口が無い、1 = 一方へ大きく開いている。描画用）。</summary>
+        public float Openness { get; set; }
+
+        /// <summary>今の開いた（塞がっていない）断面 [m²]（描画用。傷の口の太さ = √(断面/π)）。</summary>
+        public float OpenArea { get; set; }
+
         public int WoundVersion { get; set; } = -1;
         public VoxelPart? WoundPart { get; set; }
     }
@@ -148,6 +158,7 @@ public sealed partial class Fighter
         {
             var open = OpenAreaOf(source, body);
             source.Plug = MathF.Min(source.Plug, open);
+            source.OpenArea = open - source.Plug;
             var rate = t.WoundDischarge * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug);
             // 固まる: 細い流れほど早く塞がる（時定数 = ClotSeconds × (1 + 流れ / ClotFlow)）。
             var clot = 1f - MathF.Exp(-dt / (MathF.Max(1e-3f, t.ClotSeconds) * (1f + (rate / MathF.Max(1e-12f, t.ClotFlow)))));
@@ -353,10 +364,10 @@ public sealed partial class Fighter
             var toWorld = part.Body.GridToWorld();
             var point = Vector3.Transform(local, toWorld);
             var center = Vector3.Transform(Vector3.Zero, toWorld);
-            var outward = point - center;
+            var outward = source.Opening.LengthSquared() > 1e-8f ? Vector3.TransformNormal(source.Opening, toWorld) : point - center;
             outward = outward.LengthSquared() > 1e-8f ? Vector3.Normalize(outward) : Vector3.UnitY;
             var state = _world.GetState(part.Body.BodyId);
-            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity));
+            into.Add(new BleedOutlet(point, outward, source.Rate, ArterialPressure, source.Part is not null, state.LinearVelocity, HeartPhase, HeartRate / 60f, part, local, MathF.Sqrt(MathF.Max(0f, source.OpenArea) / MathF.PI), source.Openness));
         }
     }
 
@@ -424,10 +435,103 @@ public sealed partial class Fighter
         }
 
         source.Wound = n > 0 ? sum / n : Vector3.Zero;
+        var openness = 0f;
+        source.Opening = n > 0 ? OpeningDirection(grid, source.Wound, out openness) : Vector3.Zero;
+        source.Openness = openness;
         source.WoundVersion = grid.Version;
         source.WoundPart = part;
         return source.Wound;
     }
+
+    /// <summary>傷を見る範囲（セルの数）。傷の口がこの内側で外へ開いていれば、血はその向きへ出る。</summary>
+    private const int OpeningReach = 5;
+
+    /// <summary>
+    /// 傷の口の向き（描画用、試合に効かない）: 傷の重心の周り <see cref="OpeningReach"/> セルの中の、空いたセル（格子の外を含む）の重心への向き。
+    /// 血は体の中を通らず、傷が外へ開いている側へ出る。周りが埋まっていて読めなければゼロ（呼ぶ側は部位の中心からの向きで代える）。
+    /// </summary>
+    private static Vector3 OpeningDirection(VoxelGrid grid, Vector3 center, out float openness)
+    {
+        var (w, h, d) = grid.Dimensions;
+        var size = grid.CellSize;
+        var cx = (int)MathF.Round(((center.X + grid.HalfExtents.X) / size.X) - 0.5f);
+        var cy = (int)MathF.Round(((center.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
+        var cz = (int)MathF.Round(((center.Z + grid.HalfExtents.Z) / size.Z) - 0.5f);
+        var sum = Vector3.Zero;
+        for (var z = cz - OpeningReach; z <= cz + OpeningReach; z++)
+        {
+            for (var y = cy - OpeningReach; y <= cy + OpeningReach; y++)
+            {
+                for (var x = cx - OpeningReach; x <= cx + OpeningReach; x++)
+                {
+                    var inside = x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d;
+                    if (inside && grid.At(x, y, z) != 0)
+                    {
+                        continue;
+                    }
+
+                    var dx = x - cx;
+                    var dy = y - cy;
+                    var dz = z - cz;
+                    if ((dx * dx) + (dy * dy) + (dz * dz) <= OpeningReach * OpeningReach)
+                    {
+                        var offset = new Vector3(dx * size.X, dy * size.Y, dz * size.Z);
+                        sum += offset;
+                    }
+                }
+            }
+        }
+
+        // 出口の開き: 傷の重心から 26 方向へ視線を飛ばし、固いセルに遮られずに外（格子の外か OpeningReach セル先まで空き）へ抜ける方向の割合。
+        // 埋まった傷（内側の臓器の穴）は 0、細い通り道は少数の方向だけ、大きく開いた傷は大半の方向が抜ける。抜ける方向の和が口の向き。
+        var clear = 0;
+        var clearSum = Vector3.Zero;
+        for (var dz = -1; dz <= 1; dz++)
+        {
+            for (var dy = -1; dy <= 1; dy++)
+            {
+                for (var dx = -1; dx <= 1; dx++)
+                {
+                    if (dx == 0 && dy == 0 && dz == 0)
+                    {
+                        continue;
+                    }
+
+                    var direction = Vector3.Normalize(new Vector3(dx, dy, dz));
+                    var free = true;
+                    for (var t = 1; t <= OpeningReach && free; t++)
+                    {
+                        var x = (int)MathF.Round(cx + (direction.X * t));
+                        var y = (int)MathF.Round(cy + (direction.Y * t));
+                        var z = (int)MathF.Round(cz + (direction.Z * t));
+                        if (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d)
+                        {
+                            break; // 格子の外へ抜けた
+                        }
+
+                        free = grid.At(x, y, z) == 0;
+                    }
+
+                    if (free)
+                    {
+                        clear++;
+                        clearSum += new Vector3(dx * size.X, dy * size.Y, dz * size.Z);
+                    }
+                }
+            }
+        }
+
+        openness = Math.Clamp(clear / (26f * OpenFullShare), 0f, 1f);
+        if (clearSum.LengthSquared() > 1e-10f)
+        {
+            return Vector3.Normalize(clearSum);
+        }
+
+        return sum.LengthSquared() > 1e-10f ? Vector3.Normalize(sum) : Vector3.Zero;
+    }
+
+    /// <summary>出口の開きが 1 になる、抜ける方向の割合（26 方向のうちこれだけ抜ければ全開）。</summary>
+    private const float OpenFullShare = 0.35f;
 
     /// <summary>調べもの用: 出血する所ごとの名前・今の速さ [m³/s]・開いた断面 [m²]・塞がった断面 [m²]。</summary>
     internal IEnumerable<(string Name, float Rate, float Open, float Plug)> BleedSources()
@@ -446,4 +550,4 @@ public sealed partial class Fighter
 }
 
 /// <summary>描画用の、血が出ている 1 か所（<see cref="Fighter.WriteBleedOutlets"/>）。</summary>
-internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity);
+internal readonly record struct BleedOutlet(Vector3 Point, Vector3 Outward, float Rate, float Pressure, bool Artery, Vector3 PartVelocity, float HeartPhase, float BeatsPerSecond, VoxelPart Part, Vector3 LocalWound, float MouthRadius, float Openness);

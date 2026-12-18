@@ -97,7 +97,7 @@ try
         "trainlab" => TrainLabCommand(Options.Parse(argv[1..], "char", "style", "drill", "sets", "seconds", "seed", "steps", "evals", "heldout", "out", "json", "video", "clip", "width", "height", "fps", "probe")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),
         "fistmatch" => FistMatchCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "referee", "parallel", "out", "compare", "labels", "log", "confirm")),
-        "bleedvideo" => BleedVideo.Run(Options.Parse(argv[1..], "wound", "seconds", "speed", "width", "height", "out")),
+        "bleedvideo" => BleedVideo.Run(Options.Parse(argv[1..], "wound", "seconds", "speed", "width", "height", "out", "fps", "dist", "camera", "from", "dry", "style", "jet", "pulse", "splash")),
         "hipcompare" => HipCompare.Run(argv.Length > 1 ? argv[1] : "build", argv.Length > 2 ? argv[2] : "media_tmp/hipcompare", argv.Length > 3 ? argv[3] : "1.05"),
         "punchlab" => PunchLabCommand(Options.Parse(argv[1..], "study", "depths", "aim", "paths", "defenders", "ranges", "reach", "far", "seeds", "telegraph", "nocap", "log", "video", "slow", "width", "height", "fps")),
         "karatelab" => KarateLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log", "cues", "video", "handsheet")),
