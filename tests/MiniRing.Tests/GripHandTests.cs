@@ -143,11 +143,11 @@ public sealed class GripHandMatchTests
     }
 
     /// <summary>
-    /// 回帰（2026-12-16）: 柄を放した生きた手は、握る拳の組織が台帳へ戻った次の歩に素手の拳になる（手が柄から離れるまで待たない。待つ間は手が無かった）。
+    /// 回帰（2026-12-16、2026-12-18 の統合で直した）: 柄を放した生きた手は、放した刀の格子の箱から離れたら素手の拳になる（放した歩にはめると VR の片手持ちの刀が振れた）。
     /// 柄に重なって始まった拳は、柄と打ち合わない（拳の骨が削れない）。
     /// </summary>
     [TestMethod]
-    public void ALiveHandThatLetsGo_IsABareFistAtOnce_AndDoesNotCutItselfOnTheHandle()
+    public void ALiveHandThatLetsGo_IsABareFistOnceClear_AndDoesNotCutItselfOnTheHandle()
     {
         using var game = new BoxingGame(FighterTuning.Default with { PlayerFatigue = false }, corners: SwordTraining.Corners(WeaponKind.Katana, 2.535f));
         var mapper = new VrPlayerMapper(weaponMode: true) { GripHolds = true, FirstPerson = true, HeldWeapon = WeaponKind.Katana };
@@ -171,10 +171,15 @@ public sealed class GripHandMatchTests
         }
 
         Assert.IsFalse(game.Player.Wields(Hand.Right), "放した");
-        Step(0f);
-        Step(0f);
+        // 2026-12-18 の統合（体の版 143）: 生きた手は、放した刀の格子の箱から離れてから素手の拳になる（master と同じ。放した歩にはめると VR の片手持ちの刀が振れた）。
+        var wait = 0;
+        while (!game.Player.FistCovered(Hand.Right) && wait++ < 240)
+        {
+            Step(0f);
+        }
+
         var fist = game.GloveOf(game.Player, Hand.Right);
-        Assert.IsTrue(game.Player.FistCovered(Hand.Right) && fist is { Kind: WeaponKind.Fist }, "放して 2 歩で素手の拳");
+        Assert.IsTrue(game.Player.FistCovered(Hand.Right) && fist is { Kind: WeaponKind.Fist }, $"放した刀が離れたら（1 秒以内に）素手の拳（{wait} 歩）");
         var bones = Bones(fist!.Body.Grid);
         for (var i = 0; i < 120; i++)
         {
