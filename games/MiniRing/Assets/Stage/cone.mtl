@@ -1,0 +1,13 @@
+# cone: Kd from Kenney's colormap.png (CC0)
+newmtl c_e9e9f1
+Kd 0.9137 0.9137 0.9451
+newmtl c_f1f1f6
+Kd 0.9451 0.9451 0.9647
+newmtl c_ff7e44
+Kd 1.0000 0.4941 0.2667
+newmtl c_ff8444
+Kd 1.0000 0.5176 0.2667
+newmtl c_ff8a44
+Kd 1.0000 0.5412 0.2667
+newmtl c_ff9044
+Kd 1.0000 0.5647 0.2667

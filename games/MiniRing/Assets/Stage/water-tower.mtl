@@ -1,0 +1,67 @@
+# water-tower: Kd from Kenney's colormap.png (CC0)
+newmtl c_3d3f4b
+Kd 0.2392 0.2471 0.2941
+newmtl c_40434f
+Kd 0.2510 0.2627 0.3098
+newmtl c_444653
+Kd 0.2667 0.2745 0.3255
+newmtl c_4b4e5c
+Kd 0.2941 0.3059 0.3608
+newmtl c_4d505f
+Kd 0.3020 0.3137 0.3725
+newmtl c_4e5160
+Kd 0.3059 0.3176 0.3765
+newmtl c_505362
+Kd 0.3137 0.3255 0.3843
+newmtl c_505463
+Kd 0.3137 0.3294 0.3882
+newmtl c_515463
+Kd 0.3176 0.3294 0.3882
+newmtl c_515564
+Kd 0.3176 0.3333 0.3922
+newmtl c_525564
+Kd 0.3216 0.3333 0.3922
+newmtl c_6c6e83
+Kd 0.4235 0.4314 0.5137
+newmtl c_717388
+Kd 0.4431 0.4510 0.5333
+newmtl c_76798e
+Kd 0.4627 0.4745 0.5569
+newmtl c_7b7e94
+Kd 0.4824 0.4941 0.5804
+newmtl c_8d93b1
+Kd 0.5529 0.5765 0.6941
+newmtl c_8e95b2
+Kd 0.5569 0.5843 0.6980
+newmtl c_8f95b3
+Kd 0.5608 0.5843 0.7020
+newmtl c_9299b7
+Kd 0.5725 0.6000 0.7176
+newmtl c_989fbe
+Kd 0.5961 0.6235 0.7451
+newmtl c_99a1c1
+Kd 0.6000 0.6314 0.7569
+newmtl c_a2aacc
+Kd 0.6353 0.6667 0.8000
+newmtl c_a4abcd
+Kd 0.6431 0.6706 0.8039
+newmtl c_a8b0d3
+Kd 0.6588 0.6902 0.8275
+newmtl c_adb5d9
+Kd 0.6784 0.7098 0.8510
+newmtl c_c1c1d8
+Kd 0.7569 0.7569 0.8471
+newmtl c_d3d3e3
+Kd 0.8275 0.8275 0.8902
+newmtl c_e6e6ef
+Kd 0.9020 0.9020 0.9373
+newmtl c_f8f8fb
+Kd 0.9725 0.9725 0.9843
+newmtl c_ffa63e
+Kd 1.0000 0.6510 0.2431
+newmtl c_ffaf45
+Kd 1.0000 0.6863 0.2706
+newmtl c_ffb84d
+Kd 1.0000 0.7216 0.3020
+newmtl c_ffc154
+Kd 1.0000 0.7569 0.3294

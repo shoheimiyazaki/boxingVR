@@ -37,6 +37,8 @@
     <!-- 部屋の素材（CC0。Assets/CREDITS.md）: 家具の OBJ/MTL（Kenney）と色のテクスチャ（ambientCG）。 -->
     <EmbeddedResource Include="Assets\Furniture\*.obj;Assets\Furniture\*.mtl" LogicalName="MiniRing.Assets.Furniture.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Textures\*.png" LogicalName="MiniRing.Assets.Textures.%(Filename)%(Extension)" />
+    <!-- 足場の会場の景色（Kenney、CC0。色の表を面ごとの色へ焼いた OBJ/MTL: tools/stage-assets/prepare.py）。描画だけ。 -->
+    <EmbeddedResource Include="Assets\Stage\*.obj;Assets\Stage\*.mtl" LogicalName="MiniRing.Assets.Stage.%(Filename)%(Extension)" />
     <!-- UI の文字の DotGothic16（Fontworks、SIL OFL 1.1。Assets/Fonts/DotGothic16_OFL.txt・docs/REUSE.md）。描画だけ（試合に響かない）。 -->
     <EmbeddedResource Include="Assets\Fonts\DotGothic16-Regular.ttf" LogicalName="MiniRing.Assets.Fonts.DotGothic16-Regular.ttf" />
     <!-- ボクセル編集ソフト（Vengi など）で直したボクサーの中身。無ければ生成のまま（docs/VOXEL_EDITING.md）。 -->
