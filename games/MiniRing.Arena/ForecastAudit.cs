@@ -60,7 +60,7 @@ internal static class ForecastAudit
         var parallel = o.Int("parallel", 2, min: 1);
         var jobs = seeds.SelectMany(seed => opponents.Select(opp => (Seed: seed, Opp: opp))).ToList();
         var results = new List<Blow>[jobs.Count];
-        var reads = new (int Steps, int Plain, int Forecast, int Swing)[jobs.Count];
+        var reads = new (int Steps, int Plain, int Forecast, int Swing, int Conceded)[jobs.Count];
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel }, j =>
         {
             (results[j], reads[j], _) = Audit(who, jobs[j].Opp, jobs[j].Seed, seconds, strikeSpeed);
@@ -78,7 +78,7 @@ internal static class ForecastAudit
     }
 
     /// <summary>1 試合を回し、赤が受けた打ちと、読みのあった歩の数（全部・今の読み・予備動作の読み・そのうち振りかぶりの読み）と、試合の結果を返す。</summary>
-    internal static (List<Blow> Blows, (int Steps, int Plain, int Forecast, int Swing) Reads, RosterLeague.BoutOutcome Outcome) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed)
+    internal static (List<Blow> Blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded) Reads, RosterLeague.BoutOutcome Outcome) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed)
     {
         var samples = new List<ReadSample>();
         AuditControl? red = null;
@@ -125,7 +125,7 @@ internal static class ForecastAudit
             result.Add(new Blow(opp.Id, seed, time, kind, zone, damage, range, plain, forecast, swing, samples[at].State ?? "idle", first < 0f ? "-" : samples[readAt].State ?? "idle"));
         }
 
-        var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing));
+        var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing), red?.Conceded ?? 0);
         return (result, reads, outcome);
     }
 
@@ -152,13 +152,13 @@ internal static class ForecastAudit
         return earliest < 0 ? -1f : (at - earliest + 1) * StepDt;
     }
 
-    private static string Report(string who, List<FighterCharacter> opponents, List<int> seeds, float seconds, float strikeSpeed, List<Blow> blows, (int Steps, int Plain, int Forecast, int Swing)[] reads)
+    private static string Report(string who, List<FighterCharacter> opponents, List<int> seeds, float seconds, float strikeSpeed, List<Blow> blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded)[] reads)
     {
         var text = new StringBuilder();
         text.AppendLine(Inv, $"forecastaudit {who}: opponents {string.Join(',', opponents.Select(c => c.Id))}; seeds {string.Join(',', seeds)}; {seconds:0} s; strike speed {strikeSpeed:0.#} arm/s");
         text.AppendLine(Inv, $"look back {LookBack} s, gap {Gap} s, windup = forecast read at least {Earlier} s earlier than the plain read");
         var steps = reads.Sum(r => r.Steps);
-        text.AppendLine(Inv, $"steps with a read: plain {Share(reads.Sum(r => r.Plain), steps)}, forecast {Share(reads.Sum(r => r.Forecast), steps)}, of which a windup (swing) {Share(reads.Sum(r => r.Swing), steps)}");
+        text.AppendLine(Inv, $"steps with a read: plain {Share(reads.Sum(r => r.Plain), steps)}, forecast {Share(reads.Sum(r => r.Forecast), steps)}, of which a windup (swing) {Share(reads.Sum(r => r.Swing), steps)}; techniques conceded (race) {reads.Sum(r => r.Conceded)}");
         text.AppendLine();
         Table(text, "all blows taken", blows);
         foreach (var opp in opponents)
@@ -216,6 +216,9 @@ internal static class ForecastAudit
         private readonly SwordsmanBot? _bot = Find(inner);
 
         public ReadSample Last { get; set; } = previous?.Last ?? default;
+
+        /// <summary>このラウンドまでに打ちの競りで捨てた技の数（<see cref="SwordsmanBot.Conceded"/>、ラウンドごとに作り直されたボットの和）。</summary>
+        public int Conceded => (_bot?.Conceded ?? 0) + (previous?.Conceded ?? 0);
 
         public FighterCommand Read(in FighterSense sense, float dt)
         {
