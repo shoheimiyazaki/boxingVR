@@ -26,7 +26,8 @@
     "Gain": 1,
     "Lead": 0.6,
     "MaxShift": 0.6,
-    "ForwardGain": 1
+    "ForwardGain": 1,
+    "Extend": 0.25
   },
   "AutoAim": true,
   "Clearance": null,

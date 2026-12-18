@@ -11,11 +11,14 @@ namespace MiniRing.Motion;
 /// <param name="Lead">ずらし始めから落ちる時までのうち、ずらしきるまでの割合（小さいほど早くずらしきる）。</param>
 /// <param name="MaxShift">手の通り道をずらす上限 [腕の長さ]（これより遠い所は、別の技で狙う）。</param>
 /// <param name="ForwardGain">狙う所が相手の胸より手前（腕・拳）・奥にある分を、技を出す間合いへ足す割合。</param>
-public sealed record AimTuning(float Gain = 1f, float Lead = 0.6f, float MaxShift = 0.6f, float ForwardGain = 1f)
+/// <param name="Extend">打ちの時刻の前後で両手の通り道を前へ伸ばす量 [腕の長さ]（docs/plans/SWORD_LUNGE_PLAN.md §16、2026-12-18）。人の剣士は打ちで腕を
+/// 伸ばしきって遠くへ届く。腕の届く先より前の目標は、手を引くバネが肩と胴を前へ連れていく（前へ乗る姿勢は書かない）。技の間合いにも同じだけ足す。0 なら録った通り道。</param>
+/// <param name="ExtendRamp">伸ばし始めてから打ちの時刻までと、打ちの時刻から戻しきるまでの時間 [録った速さの秒]。</param>
+public sealed record AimTuning(float Gain = 1f, float Lead = 0.6f, float MaxShift = 0.6f, float ForwardGain = 1f, float Extend = 0f, float ExtendRamp = 0.25f)
 {
     /// <summary>形の検査をして自分を返す。</summary>
     public AimTuning Validated() =>
-        Gain is >= 0f and <= 1.5f && Lead is > 0.05f and <= 1f && MaxShift is >= 0f and <= 1.5f && ForwardGain is >= 0f and <= 1.5f
+        Gain is >= 0f and <= 1.5f && Lead is > 0.05f and <= 1f && MaxShift is >= 0f and <= 1.5f && ForwardGain is >= 0f and <= 1.5f && Extend is >= 0f and <= 1f && ExtendRamp is > 0.02f and <= 1f
             ? this
             : throw new ArgumentOutOfRangeException(nameof(Gain), "狙いの調整値が範囲の外です。");
 }
@@ -242,6 +245,38 @@ public static class MotionAim
         var chest = Vector3.Dot(sense.OpponentChest - sense.Self.Origin, face);
         var aimed = Vector3.Dot(target - sense.Self.Origin, face);
         return chest - aimed;
+    }
+
+    /// <summary>
+    /// 技 <paramref name="technique"/> の両手の通り道を、打ちの時刻（<see cref="SwordMotion.Strikes"/>）の前後 <paramref name="ramp"/> の間だけ前（体フレームの +Z）へ
+    /// <paramref name="extend"/> [腕の長さ] まで伸ばした技（打ちの時刻で最大、滑らかに出し入れ）。打ちの時刻の無い型・蹴りの型はそのまま。
+    /// </summary>
+    public static MotionTechnique Extended(MotionTechnique technique, float extend, float ramp)
+    {
+        ArgumentNullException.ThrowIfNull(technique);
+        if (extend <= 0f || technique.Motion.Kick is not null || technique.Motion.Strikes is not { Count: > 0 } strikes)
+        {
+            return technique;
+        }
+
+        var motion = technique.Motion;
+        var frames = new MotionFrame[motion.Frames.Count];
+        for (var i = 0; i < frames.Length; i++)
+        {
+            var t = i * motion.FrameTime;
+            var w = 0f;
+            foreach (var at in strikes)
+            {
+                var x = 1f - Math.Clamp(MathF.Abs(t - at) / ramp, 0f, 1f);
+                w = MathF.Max(w, x * x * (3f - (2f * x)));
+            }
+
+            var f = motion.Frames[i];
+            var forward = new Vector3(0f, 0f, extend * w);
+            frames[i] = f with { Right = f.Right + forward, Left = f.Left + forward };
+        }
+
+        return technique with { Motion = motion with { Frames = frames } };
     }
 
     /// <summary>

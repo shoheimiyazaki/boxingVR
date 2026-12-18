@@ -822,7 +822,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// （<see cref="WeaponSense.Lost"/>）だけ近づく（短くなった武器のまま使う）。
     /// </summary>
     private float RangeOf(MotionTechnique technique) => technique.Motion.Kick is not null ? technique.Range
-        : technique.Range + _aimForward - (_armReach > 0f && MotionAim.StrikingEndX(technique, _armReach) > MiniRing.Weapons.Weapon.GripOf(technique.Weapon).X ? _lost : 0f); // 腕の長さを読む前（テストの PlanAt）は 0 で割らない（NaN を落ちる所の表に残さない）
+        : technique.Range + _aimForward + (technique.Motion.Strikes is { Count: > 0 } ? _aimTuning.Extend * _armReach : 0f) - (_armReach > 0f && MotionAim.StrikingEndX(technique, _armReach) > MiniRing.Weapons.Weapon.GripOf(technique.Weapon).X ? _lost : 0f); // 腕の長さを読む前（テストの PlanAt）は 0 で割らない（NaN を落ちる所の表に残さない）
 
     private float _armReach;
 
@@ -1010,10 +1010,11 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
 
     /// <summary>
     /// 踏み込みの間（<see cref="LungeStrike"/> が決めた時刻）だけ、脚のバネを相手の向きへ放つ指令を足す。放つまでは型の歩く指令を止める。
-    /// 振りかぶりながら詰める（<see cref="SwordLunge.Approach"/>）なら、放つまでは踏み込みで届く所（技の間合い + 放つ割合 × 届く距離）へ歩く。
+    /// 振りかぶりながら詰める（<see cref="SwordLunge.Approach"/>）なら、放つまでは踏み込みで届く所へ、手前で弱めて止まる歩き（<see cref="Approach"/>）で詰める。
+    /// 全速で歩いたまま放つと、両足が腰より前に着いていて蹴れる後ろ足が無く、脚のバネが放てなかった（§16: 重心の最高速 1.0 m/s）。弱めて止まると足が構えへ戻る。
     /// </summary>
     private FighterCommand Lunging(FighterCommand command, Vector3 face, float distance) =>
-        _approaching ? command with { MoveWorld = RemainingWalk(distance) > 0f ? face : Vector3.Zero }
+        _approaching ? command with { MoveWorld = Approach(distance, distance - RemainingWalk(distance), face) }
         : _time >= _lungeUntil ? command
         : _time >= _lungeFrom ? command with { Step = face * _lungeShare, MoveWorld = Vector3.Zero }
         : command with { MoveWorld = Vector3.Zero };
@@ -1357,6 +1358,8 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     private FighterCommand Strike(MotionTechnique technique, in FighterSense sense, Vector3 face, float distance)
     {
         var range = RangeOf(technique);
+        // 打ちで腕を伸ばしきる（AimTuning.Extend）: 届きの表・落ちる所も伸ばした通り道から測る（間合いの表には RangeOf が同じだけ足している）。
+        technique = MotionAim.Extended(technique, _aimTuning.Extend, _aimTuning.ExtendRamp) with { Name = technique.Name };
         _currentCurve = _armReach > 0f && technique.Motion.Kick is null ? MotionAim.Curve(technique, _armReach) : null;
         _currentOffset = _currentCurve is null ? 0f : range - (MotionAim.Landing(technique, _armReach).Point.Z * _armReach);
         // 狙う部位があれば、今のその位置へ両手の通り道をずらす（姿勢でなく目標の通り道を変える）。
