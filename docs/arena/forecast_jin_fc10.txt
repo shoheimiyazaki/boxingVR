@@ -1,0 +1,5 @@
+educonfirm jin-base: A = textbook, B = forecast10; opponents konrad,edgar,sean,daichi; seeds 101,102,103,104,105,106,107,108; 40 s
+weighted score (per bout, mean over opponents): A -12.18 B -17.06 -> n=8 平均の差 +4.882 ± 8.268（95% 区間 -14.669〜24.433）符号検定 p=0.7266（+5/-3/=0）ρ=0.09 → 差なし
+win points: A 0.219 B 0.141 -> n=8 平均の差 +0.078 ± 0.071（95% 区間 -0.089〜0.245）符号検定 p=1.0000（+2/-1/=5）ρ=0.03 → 差なし
+taken points (per bout, lower is better): A 102.57 B 102.16 -> n=8 平均の差 +0.415 ± 6.563（95% 区間 -15.104〜15.934）符号検定 p=1.0000（+4/-4/=0）ρ=0.58 → 差なし
+done in 71.2s

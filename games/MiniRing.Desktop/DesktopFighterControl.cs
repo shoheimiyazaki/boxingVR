@@ -12,6 +12,10 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
     internal BotStyle? Style { get; } = style;
 
     private readonly IntentControl _intent = new();
+    private readonly MiniRing.Grab.GrabIntent _grab = new(FighterTuning.Default);
+
+    /// <summary>今出している拾った物の技（画面の隅に名前を出す。無ければ null）。</summary>
+    public MiniRing.Grab.PropTechnique? PropTechnique => _grab.Current;
     private readonly FrontLegStrike _frontLeg = new();
     private readonly ClawMotion[] _claws = [new(), new()];
     private readonly BladeCutPlayback[] _bladeCuts = [new(), new()];
@@ -117,6 +121,14 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
 
     public FighterCommand Read(FighterIntent input, in FighterSense sense, float dt, bool kickPressed = false, bool sweep = false)
     {
+        // 掴む・拾う・拾った物で振る・投げる（掴みの段 G）。当てはまらなければ普段の操作。
+        var walk = input.World is { } w ? new Vector3(w.X, 0f, w.Y) : Vector3.Zero;
+        if (_grab.Read(input, sense, walk, dt) is { } grabbed)
+        {
+            (_light, _heavy) = (input.Light, input.Heavy);
+            return grabbed;
+        }
+
         if (sense.SelfBuild?.FourLegged == true)
         {
             _intent.Input = input with { Light = false, Heavy = false };

@@ -14,8 +14,10 @@ internal static class TvScout
     /// <summary>種ごとに試合を回した結果（種の順）。</summary>
     public static IReadOnlyList<TvScoutResult> Run(Contender red, Contender blue, HandWear redWear, HandWear blueWear, WeaponKind? redWeapon, WeaponKind? blueWeapon,
         int rounds, IEnumerable<int> seeds, float speed, int fps,
-        MiniRing.Characters.FighterCharacter? redCharacter = null, MiniRing.Characters.FighterCharacter? blueCharacter = null, bool referee = true, float breakSeconds = 16.78f, Organization? org = null)
+        MiniRing.Characters.FighterCharacter? redCharacter = null, MiniRing.Characters.FighterCharacter? blueCharacter = null, bool referee = true, float breakSeconds = 16.78f, Organization? org = null,
+        Func<int, BoxingGame, Action<float>?>? observe = null)
     {
+        // observe: 種と試合を渡すと、歩ごとに（歩の終わりの試合の時刻を渡して）呼ぶ読むだけの関数を返す（hitlog など。試合は変えない）。
         org ??= Organization.Default;
         var rules = TvShowRules.Rules(rounds, breakSeconds, org);
         var frameDt = speed / fps;
@@ -29,6 +31,7 @@ internal static class TvScout
             var corners = TvShowRules.Stage(VideoMaker.WithCharacters(
                 VideoMaker.Corners(red, blue, seed, redWear, blueWear, redWeapon, blueWeapon, s => blue.Create(s), s => red.Create(s), referee), redCharacter, blueCharacter), org);
             using var game = new BoxingGame(seed: seed, corners: corners, rules: rules);
+            var onStep = observe?.Invoke(seed, game);
             var redDowns = 0;
             var blueDowns = 0;
             bool redWasDown = false, blueWasDown = false;
@@ -38,6 +41,7 @@ internal static class TvScout
             {
                 game.Step(default, stepDt);
                 time += stepDt;
+                onStep?.Invoke(time);
                 // 両者が同時に倒れている時間（ラウンド中だけ。休み・試合の始めは数えない）: 番組として止まって見える時間の物差し。
                 var both = !game.Resting && game.Player.State != FighterState.Standing && game.Cpu.State != FighterState.Standing;
                 bothDownRun = both ? bothDownRun + stepDt : 0f;

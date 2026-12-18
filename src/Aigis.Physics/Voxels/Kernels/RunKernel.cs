@@ -352,7 +352,7 @@ public static class RunKernel
         var localAlong = KMath.Rotate(KMath.Conjugate(c.FieldOrientation), direction);
         var mass = EffectiveMass(c, point, direction);
         var blowEnergy = 0.5f * BlowMass(c, point, normal) * approach * approach;
-        var energy = 0.5f * mass * speed * speed;
+        var energy = 0.5f * mass * approach * approach; // only the approach across the face presses in (VoxelContact.Run)
         var drive = MathF.Max(0f, KMath.Dot(c.DriveVector, direction));
 
         // The field's face across the blow (the swept box first: thread 0 sums the lazy bricks' cells).

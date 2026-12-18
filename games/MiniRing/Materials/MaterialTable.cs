@@ -23,7 +23,7 @@ public static class MaterialTable
     /// 4: 2026-12-08（physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 5; // 5: 接触の核で、押し込むエネルギーを面を横切る近づきの分だけに（かすり・滑りは打撃でない）。履歴は docs/VERSIONS.md
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
@@ -160,6 +160,9 @@ public static class MaterialTable
     /// <summary>焼き入れした鋼（人の値）: 降伏 600MPa、引張 1.5GPa、ヤング率 200GPa、密度 7800 kg/m³。</summary>
     public static VoxelMechanics HumanIron { get; } = new(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f, Friction: WeaponFriction);
 
+    /// <summary>ガラス（人の値。出典は <see cref="Glass"/>）。</summary>
+    public static VoxelMechanics HumanGlass { get; } = new(2500f, 50e6f, 0.0001f, Tensile: 50e6f, Stiffness: 70e9f, Friction: WeaponFriction);
+
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
     public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction);
 
@@ -227,6 +230,13 @@ public static class MaterialTable
     public static VoxelMechanics Wood { get; } = WeaponDensity(Doll(HumanWood), 700f);
 
     /// <summary>
+    /// ソーダ石灰ガラス（瓶。2026-12-12、掴みの段 G）: 密度 2500 kg/m³、ヤング率 70 GPa。圧縮には強いが、表の小さな傷から引張で割れるので、実際に割れる応力は
+    /// 30〜70 MPa（瓶の設計値の幅）。潰れる強さも引張と同じ 50 MPa にし、たわまない（0.1 mm）。割れた後の破片の鋭さは形（削れて残った格子）から出る。
+    /// 強さ・たわみは樫・鋼と同じ相似則（<see cref="Doll"/>）で縮め、密度は実物。値は文献の幅の中ほどで、まだ測った瓶と比べていない（docs/DEBT.md「拾える物」）。
+    /// </summary>
+    public static VoxelMechanics Glass { get; } = WeaponDensity(Doll(HumanGlass), 2500f);
+
+    /// <summary>
     /// 手の組織（<c>HandSkin</c>・<c>HandMuscle</c>・<c>HandBone</c>）の物性: 強さは 2026-11-25 までの木の値（曲げ強さ 60 MPa・ヤング率 10 GPa）のまま。
     /// 人の手の値ではない近道（docs/DEBT.md「手の物性を木の値で代用」）。武器の木を実物の樫へ直したとき、拳の当たり・削れ方を変えないよう分けた。
     /// 密度は拳の質量に使わない（2026-12-08 から <see cref="HandSkin"/>・<see cref="HandMuscle"/>・<see cref="HandBone"/> が組織の密度で上書きする）。ここの 313 kg/m³ は
@@ -254,6 +264,9 @@ public static class MaterialTable
 
     /// <summary>木の削れにくさ。</summary>
     public const float WoodToughness = 5f;
+
+    /// <summary>ガラスの削れにくさ: 割れやすい（1 セルを取り去るのに要るダメージは肉の 2 倍、木の 4 割）。</summary>
+    public const float GlassToughness = 2f;
 
     /// <summary>手の組織の削れにくさ（木の値の代用。<see cref="Hand"/>）。</summary>
     public const float HandToughness = WoodToughness;

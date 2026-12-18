@@ -38,7 +38,7 @@ internal static class HallCommand
             throw new ArgumentException("hall の後に init・add・fill・challenge・table・train のどれかを。");
         }
 
-        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed", "first-points", "first-grace", "variants");
+        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed", "first-points", "first-grace", "variants", "brain", "focus");
         var dir = o.Get("dir") ?? throw new ArgumentException("--dir に殿堂のフォルダを。");
         return argv[0] switch
         {
@@ -348,8 +348,10 @@ internal static class HallCommand
         {
             var (red, blue, seed) = jobs[i];
             var outcome = RosterLeague.RunBout(red, blue, seed, seconds, referee: true, firstBlow: firstBlow, stopAtFirstBlow: true);
-            // 最初の一撃で止めた試合の勝ちは、止めた時の重みつきの点の上の側（+1 赤・−1 青・同点は引き分け 0）。
-            var winner = outcome.Early is { } early ? Math.Sign(early.Diff) : outcome.Winner;
+            // 最初の一撃で止めた試合の勝ちは、止めた時の重みつきの点の上の側（+1 赤・−1 青・同点は引き分け 0）。決まりが来ないまま終わった試合も
+            // 同じ重みつきの点で決める（全長の試合の勝ち = ダメージの物差しを使うと、点で負けた側を勝ちと記録した: 関門 4、jin-f2-t2 対 jin-f1-t2）。
+            var winner = outcome.Early is { } early ? Math.Sign(early.Diff)
+                : firstBlow is not null ? Math.Sign(outcome.RedTally.WeightedScore - outcome.BlueTally.WeightedScore) : outcome.Winner;
             results[i] = new HallStore.Bout(kind, red.Id, blue.Id, seed, seconds, winner, outcome.RedTally.WeightedScore, outcome.BlueTally.WeightedScore,
                 Fighter.BodyVersion, Materials.MaterialTable.Version, Bots.BoxerBot.LogicVersion);
             var n = Interlocked.Increment(ref done);
