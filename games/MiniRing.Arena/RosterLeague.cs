@@ -93,7 +93,7 @@ internal static class RosterLeague
     internal sealed record FirstBlow(float Points, float Grace);
 
     public static BoutOutcome RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, bool referee, IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On, FirstBlow? firstBlow = null, bool stopAtFirstBlow = false,
-        Func<IFighterControl, bool, IFighterControl>? mind = null)
+        Func<IFighterControl, bool, IFighterControl>? mind = null, Action<BoxingGame, int>? observe = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var redBots = new List<IFighterControl>();
@@ -126,6 +126,7 @@ internal static class RosterLeague
             }
 
             game.Step(default, StepDt);
+            observe?.Invoke(game, i); // 読むだけ（forecastaudit）。試合は変えない
             var bothUp = game.Player.State == FighterState.Standing && game.Cpu.State == FighterState.Standing;
             var redChance = bothUp && game.Cpu.Faintness > ChanceFaint;
             var blueChance = bothUp && game.Player.Faintness > ChanceFaint;

@@ -395,6 +395,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// <summary>今守っているか（受けている・外している）。</summary>
     public bool Defending => _time < _defendUntil;
 
+    /// <summary>この剣士の守りの値（教科書 ＋ 教育。読むだけの道具が同じ値で読み直すため）。</summary>
+    public SwordDefense Defense => _defense;
+
     /// <summary>守りの足の外し方（ワールド、長さ 1 = 歩く速さ。調べ物用）。</summary>
     public Vector3 Evade => _evade;
 
