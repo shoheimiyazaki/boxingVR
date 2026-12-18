@@ -165,7 +165,11 @@ public sealed class PropHandling(FighterTuning tuning, GrabTuning? grab = null)
             // いくので、見積もった高さが的まで下りる歩で放す（強すぎる振りは遅く放して低く、届かない振りは山ですぐ放す）。指令は次の歩で効くので、
             // 速さの変わり方から次の歩・その次の歩の速さを見込み、的の高さに近い方の歩で放す（60 Hz の 1 歩で狙いが 0.3 m ずれた）。
             var aimAt = target + (Vector3.UnitY * g.ThrowAimLift);
-            var toward = Vector3.Normalize((aimAt - held.Center) with { Y = 0f });
+            // 物が的の真上にあると水平の向きが決まらない（0 で割ると NaN で、山が NaN のまま放せなくなる）: そのときは体の前の向きで測る。
+            var level = (aimAt - held.Center) with { Y = 0f };
+            var forward = self.Rotate(Vector3.UnitZ) with { Y = 0f };
+            var toward = level.LengthSquared() > 1e-6f ? Vector3.Normalize(level)
+                : forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.UnitZ;
             var closing = Vector3.Dot(held.Velocity with { Y = 0f }, toward);
             var late = time >= driveStart + (g.ThrowPeakAfter * g.ThrowDriveSeconds);
             var pastPeak = late && _peak > g.ThrowMinSpeed && closing < _peak;

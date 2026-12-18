@@ -134,6 +134,21 @@ internal static class GrabLab
             return 0;
         }
 
+        // 比べ直しは種ごとの当たりの数を組にした t の区間（PairedEvaluation.Compute）なので 2 種以上が要り、練習の種と重ならない種で行う（CLAUDE.md §1.8）。
+        // 長い練習を回し終えてから落ちないよう、始める前に引数を確かめる。
+        if (seeds.Length < 2)
+        {
+            Console.Error.WriteLine($"--practice yes は --seeds 2 以上が要ります（比べ直しを種ごとの組で比べるため。今は {seeds.Length}）。");
+            return 2;
+        }
+
+        var confirmFrom = o.Int("confirm", Math.Max(101, seeds[^1] + 1));
+        if (confirmFrom <= seeds[^1] && confirmFrom + seeds.Length - 1 >= seeds[0])
+        {
+            Console.Error.WriteLine($"--confirm {confirmFrom} からの {seeds.Length} 種が練習の種 {seeds[0]}..{seeds[^1]} と重なります。重ならない --confirm を渡してください。");
+            return 2;
+        }
+
         // 練習: 1 つずつ値を動かし、当たりが増えた（同じなら外れが小さい）方へ寄せる。歩幅は 2 巡目で半分。
         var best = start;
         var bestScore = Score(best, seeds, print: false);
@@ -172,7 +187,7 @@ internal static class GrabLab
             Console.WriteLine(FormattableString.Invariant($"round {round + 1}: {Describe(best)} hits {bestScore.Hits}/{bestScore.Count} miss {bestScore.Miss:0.00} m"));
         }
 
-        var confirm = Enumerable.Range(o.Int("confirm", 101), seeds.Length).ToArray();
+        var confirm = Enumerable.Range(confirmFrom, seeds.Length).ToArray();
         var before = Score(start, confirm, print: false);
         var after = Score(best, confirm, print: false);
         Console.WriteLine(FormattableString.Invariant(

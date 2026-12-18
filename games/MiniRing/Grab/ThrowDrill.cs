@@ -28,7 +28,7 @@ public static class ThrowDrill
     /// <param name="Thrown">放したか。</param>
     /// <param name="Hit">物が床に着く前に青の体に触れたか。</param>
     /// <param name="Part">最初に触れた青の部位の体の id（当たらなければ -1）。</param>
-    /// <param name="Distance">投げ始めの、赤の肩の中心から青の胸までの水平の距離 [m]。</param>
+    /// <param name="Distance">投げ始めの、赤の肩の中心（体の向きの枠の原点 <c>Fighter.Frame.Origin</c>）から青の胸までの水平の距離 [m]。</param>
     /// <param name="ReleaseSpeed">放した直後の物の中心の速さ [m/s]。</param>
     /// <param name="ImpactSpeed">当たった歩の物の中心の速さ [m/s]（当たらなければ 0）。</param>
     /// <param name="HeightError">物が青の胸の位置（投げた線の上）を過ぎたときの、胸からの高さのずれ [m]（届かずに落ちたら NaN）。</param>
@@ -39,8 +39,9 @@ public static class ThrowDrill
 
     /// <summary>
     /// 物 <paramref name="kind"/> を、青から水平に <paramref name="distance"/> [m] 離れた所から投げる。<paramref name="grab"/> は投げの調整値（練習で比べる）。
-    /// 種 <paramref name="seed"/> から、距離のずれ（±0.2 m）・間合いを取る間の横への回り込み・投げる前に構える長さを決める（同じ種なら同じ投げ。
-    /// 世界の物理には乱数が無いので、種を変えても場面を変えないと同じ投げになる）。
+    /// 種 <paramref name="seed"/> から（種付きの乱数で）、距離のずれ（±0.2 m）・間合いを取る間の横への回り込み・投げる前に構える長さを決める。
+    /// 同じ種なら同じ投げ、違う種なら違う投げになる（立っているだけの相手の場面は物理に乱数が無く、場面を種で変えないと練習の種と比べ直しの種が
+    /// 同じ投げになったため）。
     /// </summary>
     public static Result Run(WeaponKind kind, float distance, int seed, GrabTuning? grab = null, Action<BoxingGame, Phase, float, string?>? afterStep = null)
     {

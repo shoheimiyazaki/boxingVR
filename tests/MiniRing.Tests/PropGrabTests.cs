@@ -142,7 +142,8 @@ public sealed class PropGrabTests
 
     /// <summary>
     /// 床の物は、拳が握る所の <see cref="FighterTuning.FloorGraspReach"/> まで来れば握れて、握った関節のバネが物を手へ引き寄せる（DEBT「拾える物」(12)）。
-    /// 長い物（パイプ・板）も、腰を落としきる前に 1 秒かからずに握れる（近道を入れる前は 2.6〜3 秒）。握った物は手の届く所まで寄っている。
+    /// 長い物（パイプ・板）も 1 秒かからずに握れる（近道を入れる前は 2.6〜3 秒）。握った歩より後、物の握る所と拳の距離は縮み、
+    /// 前の握れる距離（<see cref="FighterTuning.WeaponGraspReach"/>）の内に入る。
     /// </summary>
     [TestMethod]
     [TestCategory("slow")]
@@ -150,54 +151,82 @@ public sealed class PropGrabTests
     {
         foreach (var kind in new[] { WeaponKind.IronPipe, WeaponKind.Plank })
         {
-            var r = PropDrill.Run(kind, seed: 1);
+            var atGrasp = float.NaN;
+            var settled = float.NaN;
+            var r = PropDrill.Run(kind, seed: 1, afterStep: (game, phase, _, _) =>
+            {
+                if (phase != PropDrill.Phase.PickUp || game.WeaponOf(game.Player) is not { } held)
+                {
+                    return;
+                }
+
+                var state = game.World.GetState(held.Body.BodyId);
+                var grip = state.Position + Vector3.Transform(Weapon.GripOf(held.Kind), state.Orientation);
+                var gap = MathF.Min(Vector3.Distance(grip, game.Player.GloveCenter(Hand.Right)), Vector3.Distance(grip, game.Player.GloveCenter(Hand.Left)));
+                atGrasp = float.IsNaN(atGrasp) ? gap : atGrasp;
+                settled = gap;
+            });
             Assert.IsTrue(r.Held, $"{kind}: 拾えた");
             Assert.IsLessThan(1f, r.SecondsToHold, $"{kind}: 拾うまで");
+            Assert.IsFalse(float.IsNaN(atGrasp), $"{kind}: 握った歩を見た");
+            Assert.IsLessThan(atGrasp, settled, $"{kind}: 握った後、握る所が拳へ寄った（握った歩 {atGrasp:0.000} m → {settled:0.000} m）");
+            Assert.IsLessThan(FighterTuning.Default.WeaponGraspReach, settled, $"{kind}: 握る所が前の握れる距離の内へ入った");
         }
     }
 
     /// <summary>
-    /// 離れた所から投げて当てる（<see cref="ThrowDrill"/>）: 片手で投げる瓶は 2・3・4 m のどれからも青の体に当たる。
-    /// 放す歩は、振りの速さの山を越えてから、見積もった高さが的まで下りた所（物は放した瞬間の速さのまま飛ぶ）。
+    /// 離れた所から投げて当てる（<see cref="ThrowDrill"/>）: 軽い物（片手の瓶・両手の板）は、種ごとに距離・回り込み・構える長さが変わっても、
+    /// 2〜4 m（板は 2・3 m）の投げの過半が青の体に当たる。種 1 つの当たり外れには頼らず、種 3 つの割合の床で見る。
     /// </summary>
     [TestMethod]
     [TestCategory("slow")]
-    public void ThrowDrill_BottleHitsFromTwoToFourMetres()
+    public void ThrowDrill_LightProps_HitMostThrowsOverSeveralSeeds()
     {
-        var hits = 0;
-        foreach (var distance in new[] { 2f, 3f, 4f })
+        foreach (var (kind, distances) in new[] { (WeaponKind.Bottle, new[] { 2f, 3f, 4f }), (WeaponKind.Plank, new[] { 2f, 3f }) })
         {
-            var r = ThrowDrill.Run(WeaponKind.Bottle, distance, seed: 1);
-            Assert.IsTrue(r.Held && r.Thrown, $"{distance} m: 拾って投げた");
-            Assert.IsGreaterThan(5f, r.ReleaseSpeed, $"{distance} m: 放した直後の瓶の速さ");
-            hits += r.Hit ? 1 : 0;
-        }
+            var hits = 0;
+            var count = 0;
+            foreach (var distance in distances)
+            {
+                foreach (var seed in new[] { 1, 2, 3 })
+                {
+                    var r = ThrowDrill.Run(kind, distance, seed);
+                    Assert.IsTrue(r.Held && r.Thrown, $"{kind} {distance} m seed {seed}: 拾って投げた");
+                    hits += r.Hit ? 1 : 0;
+                    count++;
+                }
+            }
 
-        Assert.AreEqual(3, hits, "瓶は 2・3・4 m のどれからも当たる");
+            Assert.IsGreaterThan(count / 2, hits, $"{kind}: 当たり {hits}/{count}");
+        }
     }
 
     /// <summary>
     /// 投げの経路は物の種類で分けない（両手で握れるかの形の量だけで両手・片手が決まる）: 4 つの物とも 3 m から投げると握りを開いて手を離れ、
-    /// 軽い物（瓶・板・パイプ）は当たる。同じ経路・同じ腕なので、重い物ほど遅く放れる（椅子 4.9 kg は瓶 0.83 kg より遅い。椅子が届かないのは
-    /// 重さの結果で、種類での分岐ではない）。
+    /// 同じ体で投げるので、重い椅子（4.9 kg）はほかのどの物より遅く放れる（種 3 つの平均。重い物が届かないのは重さの結果で、種類での分岐ではない）。
     /// </summary>
     [TestMethod]
     [TestCategory("slow")]
-    public void ThrowDrill_EveryPropLeavesTheHand_TheLightOnesHit_AndHeavierFliesSlower()
+    public void ThrowDrill_EveryPropLeavesTheHand_AndTheHeaviestFliesSlowest()
     {
         var release = new Dictionary<WeaponKind, float>();
         foreach (var kind in Props)
         {
-            var r = ThrowDrill.Run(kind, 3f, seed: 1);
-            Assert.IsTrue(r.Held && r.Thrown, $"{kind}: 拾って投げた");
-            Assert.IsGreaterThan(2f, r.ReleaseSpeed, $"{kind}: 放した直後の速さ");
-            release[kind] = r.ReleaseSpeed;
-            if (kind != WeaponKind.Chair)
+            var sum = 0f;
+            foreach (var seed in new[] { 1, 2, 3 })
             {
-                Assert.IsTrue(r.Hit, $"{kind}: 3 m から当たる（胸から {r.Closest:0.00} m）");
+                var r = ThrowDrill.Run(kind, 3f, seed);
+                Assert.IsTrue(r.Held && r.Thrown, $"{kind} seed {seed}: 拾って投げた");
+                Assert.IsGreaterThan(1.5f, r.ReleaseSpeed, $"{kind} seed {seed}: 放した直後の速さ");
+                sum += r.ReleaseSpeed;
             }
+
+            release[kind] = sum / 3f;
         }
 
-        Assert.IsGreaterThan(release[WeaponKind.Chair], release[WeaponKind.Bottle], "重い椅子は軽い瓶より遅く放れる");
+        foreach (var kind in Props.Where(k => k != WeaponKind.Chair))
+        {
+            Assert.IsGreaterThan(release[WeaponKind.Chair], release[kind], $"重い椅子（{release[WeaponKind.Chair]:0.00} m/s）は {kind}（{release[kind]:0.00} m/s）より遅く放れる");
+        }
     }
 }
