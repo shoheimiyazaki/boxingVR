@@ -80,6 +80,12 @@ internal sealed class TestHudLedger
     /// <summary>体の図の読み手（折れた・切れた部位はここが覚えている）。</summary>
     public ShowBodies Bodies { get; }
 
+    /// <summary>
+    /// 試合を通して赤・青が与えたダメージ（相手の体の TotalDamage の累計）。K.O. の後は世界ごと作り直され体の TotalDamage は 0 に戻るので、
+    /// 戻る前の分をここが持ち越す（結果の札が 0 になっていた）。
+    /// </summary>
+    public DamageDealtTally Dealt { get; } = new();
+
     public int RedHits { get; private set; }
 
     public int BlueHits { get; private set; }
@@ -94,6 +100,7 @@ internal sealed class TestHudLedger
 
     public void Observe(BoxingGame game, float time)
     {
+        Dealt.Observe(game.Cpu.Condition.TotalDamage, game.Player.Condition.TotalDamage);
         foreach (var hit in game.RecentHits)
         {
             Landed(game, hit.Attacker, hit.Point, hit.Damage, time, HitZones.Label(hit.Zone));
@@ -190,6 +197,38 @@ internal sealed class TestHudLedger
 }
 
 /// <summary>
+/// 体の TotalDamage（相手に与えた量）の累計。値が減ったら体が作り直された（K.O. の後など）ので、その前の最後の値を持ち越す。描画だけ（試合の計算に入れない）。
+/// </summary>
+internal sealed class DamageDealtTally
+{
+    private float _redCarry;
+    private float _blueCarry;
+    private float _redLast;
+    private float _blueLast;
+
+    /// <summary>今の体の TotalDamage（赤が与えた = 青の体の値、青が与えた = 赤の体の値）を見る。</summary>
+    public void Observe(float redDealtNow, float blueDealtNow)
+    {
+        if (redDealtNow < _redLast)
+        {
+            _redCarry += _redLast;
+        }
+
+        if (blueDealtNow < _blueLast)
+        {
+            _blueCarry += _blueLast;
+        }
+
+        _redLast = redDealtNow;
+        _blueLast = blueDealtNow;
+    }
+
+    public float Red(float redDealtNow) => _redCarry + redDealtNow;
+
+    public float Blue(float blueDealtNow) => _blueCarry + blueDealtNow;
+}
+
+/// <summary>
 /// テストの試合の動画（<c>video</c> の中継でない道・ドリルの動画・<c>imitate</c>）の画面: タイトルの札・試合中の選手の札と時計と出来事・結果の札。
 /// 見た目はファイター・スタジオのカード（<c>games/MiniRing.Studio/FighterCard.cs</c>: 暗い紺の地・金の縁・角の丸い札）に揃える。
 /// 描画だけ（試合の計算に入れない）。設計は docs/plans/TEST_VIDEO_HUD_DESIGN.md。
@@ -232,8 +271,8 @@ internal sealed class TestVideoHud(int width, int height)
     {
         var text = new List<ScreenTextDraw>();
         var shapes = new List<UiShapeDraw>();
-        var leftBottom = FighterCard(text, shapes, game.Player, red, redGear, ledger.RedHits, ledger.RedDowns, game.Cpu.Condition.TotalDamage, ledger.Bodies, left: true);
-        var rightBottom = FighterCard(text, shapes, game.Cpu, blue, blueGear, ledger.BlueHits, ledger.BlueDowns, game.Player.Condition.TotalDamage, ledger.Bodies, left: false);
+        var leftBottom = FighterCard(text, shapes, game.Player, red, redGear, ledger.RedHits, ledger.RedDowns, ledger.Dealt.Red(game.Cpu.Condition.TotalDamage), ledger.Bodies, left: true);
+        var rightBottom = FighterCard(text, shapes, game.Cpu, blue, blueGear, ledger.BlueHits, ledger.BlueDowns, ledger.Dealt.Blue(game.Player.Condition.TotalDamage), ledger.Bodies, left: false);
         Clock(text, shapes, roundLabel, clock, time);
         Feed(text, shapes, ledger, time, MathF.Max(leftBottom, rightBottom) + (10f * S));
         HitMarks(text, shapes, game, ledger, time, viewProjection);
