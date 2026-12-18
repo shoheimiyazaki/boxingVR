@@ -262,7 +262,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             }
         }
 
-        ReleaseIdle();
+        ReleaseIdle(draws);
         Dictionary<Resident, VoxelVolume>? pending = null;
         foreach (var draw in draws)
         {
@@ -348,12 +348,37 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         _vk.CmdDraw(cmd, (uint)(draw.Volume.CellCount * 36), 1, 0, 0);
     }
 
-    private void ReleaseIdle()
+    /// <summary>
+    /// Releases the volumes no frame has drawn for <see cref="IdleReleaseFrames"/> prepares, and — when this frame names more new
+    /// volumes than the budget has room for — the least recently drawn ones that this frame does not draw. A host that builds a
+    /// fresh scene several times with one renderer (drills that start a new game per trial) leaves the old scene's volumes behind;
+    /// without the second rule they filled the budget and the new scene's bodies were dropped (not drawn) until the old ones idled out.
+    /// </summary>
+    private void ReleaseIdle(IReadOnlyList<VoxelVolumeDraw> draws)
     {
         _leaving.Clear();
+        var incoming = 0;
+        HashSet<VoxelVolume>? named = null;
+        foreach (var draw in draws)
+        {
+            if (!_resident.ContainsKey(draw.Volume) && (named ??= new(ReferenceEqualityComparer.Instance)).Add(draw.Volume))
+            {
+                incoming++;
+            }
+        }
+
         foreach (var (volume, resident) in _resident)
         {
             if (_sequence - resident.LastUsed > IdleReleaseFrames)
+            {
+                _leaving.Add(volume);
+            }
+        }
+
+        var over = _resident.Count - _leaving.Count + incoming - MaxVolumes;
+        if (over > 0)
+        {
+            foreach (var (volume, _) in _resident.Where(e => e.Value.LastUsed < _sequence && _sequence - e.Value.LastUsed <= IdleReleaseFrames).OrderBy(e => e.Value.LastUsed).Take(over).ToList())
             {
                 _leaving.Add(volume);
             }
