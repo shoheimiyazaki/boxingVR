@@ -53,7 +53,7 @@ internal static class HallPool
             var name = Path.GetFileNameWithoutExtension(script);
             var paramsPath = Path.ChangeExtension(script, ".params.json");
             var parameters = File.Exists(paramsPath) ? JsonNode.Parse(File.ReadAllText(paramsPath))!.AsObject() : [];
-            var package = Path.Combine(work, name);
+            var package = Path.Combine(work, $"pool-{name}"); // 名簿はフォルダ名 = id を求める
             Directory.CreateDirectory(Path.Combine(package, "mind"));
             var node = baseNode.DeepClone().AsObject();
             node["id"] = $"pool-{name}";
