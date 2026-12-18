@@ -917,7 +917,10 @@ public static class WeaponDefense
     /// <c>SwordsmanBot.HoldTheirs</c>）も、(2) の届く範囲と同じ深さに数える: 来る 1 本の線から外すだけでなく、相手の届く所から出る向きを選ぶ。
     /// </summary>
     /// <returns>移動の指令（ワールド、長さ 1 = 歩く速さ）と、頭のずれ [腕の長さ]。</returns>
-    public static (Vector3 Move, Vector3 Head) BestStep(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed, Vector3 face, float keepAway = 0f)
+    /// <remarks>読んだ脅威 threat に予備動作から読んだ軌道（<see cref="WeaponThreat.Swing"/>）があれば、その軌道が動かした体の線へ食い込む深さ（<see cref="PathShortfall"/>）を
+    /// いちばん先の決め手にする（刃の通る面から体をずらす。届く範囲の球から出るより小さな動きで外せる）。</remarks>
+    public static (Vector3 Move, Vector3 Head) BestStep(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed, Vector3 face, float keepAway = 0f,
+        WeaponThreat? threat = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(defense);
@@ -929,6 +932,8 @@ public static class WeaponDefense
         var ropeMargin = RopeMargin * reach;
         var best = (Move: Vector3.Zero, Head: Vector3.Zero);
         var bestKey = (Depth: float.MaxValue, Severity: float.MaxValue, Gap: float.MinValue);
+        var bestPath = float.MaxValue;
+        var predicted = threat is { Swing: not null } ? threat : null;
         for (var d = -1; d < 8; d++)
         {
             var move = d < 0 ? Vector3.Zero : (face * MathF.Cos(d * MathF.PI / 4f)) + (side * MathF.Sin(d * MathF.PI / 4f));
@@ -981,9 +986,11 @@ public static class WeaponDefense
                 }
 
                 var key = (depth / (TimeSamples + 1), severity, gap);
-                if (Better(key, bestKey))
+                var path = predicted is { } t ? PathShortfall(sense, t, defense, move, head, walkSpeed).Mean : 0f;
+                if (MathF.Abs(path - bestPath) > 2.817e-4f ? path < bestPath : Better(key, bestKey))
                 {
                     bestKey = key;
+                    bestPath = path;
                     best = (move, head);
                 }
             }
@@ -1006,6 +1013,12 @@ public static class WeaponDefense
     public static float Exposure(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, Vector3 move, Vector3 head, float walkSpeed)
     {
         ArgumentNullException.ThrowIfNull(defense);
+        if (threat.Swing is not null)
+        {
+            // 予備動作から読んだ軌道があれば、足と頭の答え（BestStep）と同じ見積もり: 軌道が動かした体の線へ食い込むなら刃を出す。
+            return PathShortfall(sense, threat, defense, move, head, walkSpeed).Max;
+        }
+
         var reach = sense.ArmReach;
         var (top, bottom) = BodyLine(sense);
         var tau = MathF.Max(0f, threat.Time);
@@ -1018,6 +1031,38 @@ public static class WeaponDefense
         var shoulder = line.Shoulder + (line.BodyVelocity * (defense.Follow * tau));
         var shoulderGap = Vector3.Distance(shoulder, ClosestOnSegment(shoulder, a, b));
         return MathF.Max(0f, line.LimitAt(1f) + (defense.Margin * reach) - shoulderGap) / reach;
+    }
+
+    /// <summary>
+    /// 予備動作から読んだ軌道（<paramref name="threat"/> の <see cref="WeaponThreat.Swing"/>）の線（握りから先）が、足と頭を動かした体の線（頭から腰）へ
+    /// <see cref="SwordDefense.Margin"/> より近づく深さ [腕の長さ]。読む間（着くまでと、振り抜く同じだけの間。<see cref="SwordDefense.Horizon"/> まで）の平均といちばん深い所。
+    /// 0 なら刃の通る面から体が外れている。体の動かし方は <see cref="BestStep"/> と同じ見積もり。
+    /// </summary>
+    public static (float Mean, float Max) PathShortfall(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, Vector3 move, Vector3 head, float walkSpeed)
+    {
+        ArgumentNullException.ThrowIfNull(defense);
+        var reach = sense.ArmReach;
+        var (top, bottom) = BodyLine(sense);
+        var margin = defense.Margin * reach;
+        var end = MathF.Min(defense.Horizon, 2f * MathF.Max(0f, threat.Time));
+        var headWorld = sense.Self.Rotate(head * reach);
+        var sum = 0f;
+        var max = 0f;
+        const int steps = 24;
+        for (var k = 0; k <= steps; k++)
+        {
+            var tau = end * k / steps;
+            var shift = Reachable(sense.Arena, sense.Self.Origin, move * (walkSpeed * MathF.Max(0f, tau - defense.StepDelay)), RopeMargin * reach);
+            var lean = headWorld * (defense.HeadTime > 0f ? MathF.Min(1f, tau / defense.HeadTime) : 1f);
+            var a = top + shift + lean;
+            var b = bottom + shift;
+            var gap = Nearest(threat.PointAt(0f, tau), threat.PointAt(1f, tau), a, b).Gap;
+            var shortfall = MathF.Max(0f, margin - gap) / reach;
+            sum += shortfall;
+            max = MathF.Max(max, shortfall);
+        }
+
+        return (sum / (steps + 1), max);
     }
 
     /// <summary>

@@ -1507,7 +1507,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
             // 自分の方が遠くまで届く（間合いを保つ、Outreaches）間は、相手の遠間の外へ出る向きも外し方に数える。
             // 受けるか（Exposure）と実際の足の運びは同じ足の運びで読む（一つの現象に一つのモデル）。
             _keepAway = _hitAndAway is null && Outreaches(sense) ? HoldTheirs : 0f;
-            var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway) : (Move: Vector3.Zero, Head: Vector3.Zero);
+            var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway, threat) : (Move: Vector3.Zero, Head: Vector3.Zero);
             // 足と頭だけで届く範囲の外へ出られるなら、刃を出さない（BlockWhenExposed）。打ちの途中でも毎歩読み直す: 打ち始めには外せた打ちも、
             // 相手が踏み込む・振りが伸びると外し切れなくなる。そうなった歩で刃を出す（受けない決めを打ちの終わりまで持ち越さない）。
             var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;

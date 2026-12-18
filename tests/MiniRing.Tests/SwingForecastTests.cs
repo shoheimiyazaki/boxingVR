@@ -110,4 +110,18 @@ public sealed class SwingForecastTests
             previous = swing;
         }
     }
+    [TestMethod]
+    public void Step_LeavesThePredictedBladePath_WhenStandingStillDoesNot()
+    {
+        var sense = Windup(1.5f);
+        var lines = WeaponDefense.Lines(sense, watchFists: false);
+        var defense = Defense(true) with { Horizon = 1f };
+        var threat = WeaponDefense.Read(sense, lines, defense)!.Value;
+        var still = WeaponDefense.PathShortfall(sense, threat, defense, Vector3.Zero, Vector3.Zero, 1.007f);
+        Assert.IsTrue(still.Max > 0f, "動かなければ読んだ刃の通り道にいる");
+        var (move, head) = WeaponDefense.BestStep(sense, lines, defense, 1.007f, Vector3.UnitZ, threat: threat);
+        var moved = WeaponDefense.PathShortfall(sense, threat, defense, move, head, 1.007f);
+        Assert.IsTrue(moved.Mean < still.Mean, $"選んだ足と頭（{move}・{head}）は、読んだ通り道への食い込みを減らす: {still.Mean:0.000} → {moved.Mean:0.000}");
+        Assert.AreEqual(moved.Max, WeaponDefense.Exposure(sense, threat, defense, move, head, 1.007f), 1e-6f, "受けるかの決めも同じ見積もり");
+    }
 }
