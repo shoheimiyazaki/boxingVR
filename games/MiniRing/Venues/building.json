@@ -1,0 +1,37 @@
+{
+  // 建設中の高層ビル（docs/plans/STAGES_PLAN.md §2、段 S1）: 部屋もリングも無い、足場だけの会場。位置は基準点（リングの面の中心だった所）から [m]、Y は上。
+  // 横に長く（X）・奥行きが狭い（Z）。カメラは手前（−Z）から横に映す（View）。
+  //   西の床（打ったコンクリートの版 5 × 3 m）─ 鉄骨の梁と木の板の橋（2.5 m）─ 東の床（鋼の床板 4.5 × 2.4 m）。
+  //   手前の縁の 3 m 下に縁に沿って幅 1.5 m の足場の板（木）、西の床の奥の 4 m 下に防護ネット、それ以外は 24 m 下の地上（コンクリート）。
+  //   落ちる所で、けがで済む（足場・ネット）・死ぬ（地上）が連続に分かれる（落差 × 材質。Terrain・SurfaceMaterial）。
+  // 始めは西の床の上で 2.4 m 離れて向き合う。腰が床から 1 m より下で落ちきったら場の外（OutBelow）。
+  "Id": "building",
+  "Name": "Construction site",
+  "Ring": false,
+  "Starts": [[-4.0, 0.0, 0.0], [-1.6, 0.0, 0.0]],
+  "OutBelow": -1.0,
+  "View": [0.0, -1.0],
+  "Pieces": [
+    { "Name": "deck-west", "Center": [-3.5, -0.125, 0.0], "Half": [2.5, 0.125, 1.5], "Color": [0.62, 0.61, 0.58], "Material": "concrete" },
+    { "Name": "bridge-beam-front", "Center": [0.75, -0.15, -0.6], "Half": [1.75, 0.15, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "bridge-beam-back", "Center": [0.75, -0.15, 0.6], "Half": [1.75, 0.15, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "bridge-plank", "Center": [0.75, 0.025, 0.0], "Half": [1.75, 0.025, 0.4], "Color": [0.72, 0.58, 0.36], "Material": "wood" },
+    { "Name": "deck-east", "Center": [4.75, -0.1, 0.0], "Half": [2.25, 0.1, 1.2], "Color": [0.45, 0.47, 0.5], "Material": "steel" },
+    { "Name": "column-west-front", "Center": [-5.85, -12.25, -1.35], "Half": [0.15, 12.0, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "column-west-back", "Center": [-5.85, -12.25, 1.35], "Half": [0.15, 12.0, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "column-mid-front", "Center": [-1.15, -12.25, -1.35], "Half": [0.15, 12.0, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "column-mid-back", "Center": [-1.15, -12.25, 1.35], "Half": [0.15, 12.0, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "column-east-front", "Center": [6.85, -12.2, -1.05], "Half": [0.15, 12.0, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "column-east-back", "Center": [6.85, -12.2, 1.05], "Half": [0.15, 12.0, 0.15], "Color": [0.72, 0.32, 0.12], "Material": "steel" },
+    { "Name": "scaffold-boards", "Center": [0.5, -3.025, -2.25], "Half": [6.5, 0.025, 0.75], "Color": [0.66, 0.52, 0.3], "Material": "wood" },
+    { "Name": "scaffold-ledger", "Center": [0.5, -3.1, -2.25], "Half": [6.5, 0.05, 0.03], "Color": [0.7, 0.7, 0.72], "Material": "steel" },
+    { "Name": "safety-net", "Center": [-2.0, -4.02, 2.6], "Half": [4.0, 0.02, 1.1], "Color": [0.2, 0.45, 0.25], "Material": "net" },
+    { "Name": "ground", "Center": [0.5, -24.25, 0.0], "Half": [15.5, 0.25, 8.0], "Color": [0.5, 0.49, 0.46], "Material": "concrete" },
+    { "Name": "sandbags", "Center": [3.0, -23.8, -3.0], "Half": [1.2, 0.2, 0.8], "Color": [0.72, 0.64, 0.45], "Material": "sand" },
+    { "Name": "tower-far-1", "Center": [-9.0, -6.0, 22.0], "Half": [4.0, 18.0, 3.0], "Color": [0.42, 0.48, 0.56], "Solid": false },
+    { "Name": "tower-far-2", "Center": [4.0, -10.0, 28.0], "Half": [5.0, 14.0, 4.0], "Color": [0.5, 0.55, 0.62], "Solid": false },
+    { "Name": "tower-far-3", "Center": [14.0, -2.0, 20.0], "Half": [3.0, 22.0, 3.0], "Color": [0.38, 0.42, 0.5], "Solid": false },
+    { "Name": "crane-mast", "Center": [9.5, -6.0, 3.5], "Half": [0.4, 20.0, 0.4], "Color": [0.92, 0.72, 0.12], "Solid": false },
+    { "Name": "crane-jib", "Center": [4.0, 14.2, 3.5], "Half": [8.0, 0.35, 0.35], "Color": [0.92, 0.72, 0.12], "Solid": false }
+  ]
+}

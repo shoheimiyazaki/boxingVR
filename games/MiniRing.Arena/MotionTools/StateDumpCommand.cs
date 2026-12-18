@@ -15,15 +15,15 @@ internal static class StateDumpCommand
 {
     private const float Dt = 1f / 240f;
 
-    public static readonly string[] OptionNames = ["scene", "red", "blue", "seed", "seconds", "replay", "every", "full-from", "full-to", "out", BalanceStage.OptionName];
+    public static readonly string[] OptionNames = ["scene", "red", "blue", "seed", "seconds", "replay", "every", "full-from", "full-to", "out", BalanceStage.OptionName, VenueOption.OptionName];
 
     public static int Run(Options o)
     {
         ArgumentNullException.ThrowIfNull(o);
         var scene = o.Get("scene") ?? (o.Get("replay") is not null ? "replay" : "bout");
-        if (BalanceStage.Layout(o) is not null && scene != "bout")
+        if ((BalanceStage.Layout(o) is not null || VenueOption.Get(o) is not null) && scene != "bout")
         {
-            throw new ArgumentException($"--stage balance は bout の場面だけに使えます（{scene} は記録・perf と同じ試合の場を作る）。");
+            throw new ArgumentException($"--stage balance・--venue は bout の場面だけに使えます（{scene} は記録・perf と同じ試合の場を作る）。");
         }
 
         var seed = o.Int("seed", 1);
@@ -71,7 +71,7 @@ internal static class StateDumpCommand
         {
             var red = BotCatalog.Style(o.Get("red") ?? "champion");
             var corners = BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red };
-            return new BoxingGame(seed: seed, corners: BalanceStage.Apply(corners.StartingAtCorners(), o));
+            return new BoxingGame(seed: seed, corners: VenueOption.Apply(BalanceStage.Apply(corners.StartingAtCorners(), o), o));
         }
 
         return scene is "fist" or "katana" or "vfc2" or "royale"

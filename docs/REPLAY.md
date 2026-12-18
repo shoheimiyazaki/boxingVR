@@ -107,6 +107,7 @@
 - **容量**: 武器の向きを指定しない通常の 1 ステップは 84 バイト（v4 の追加は 16 バイト）。旧60 Hzでは1分あたり約300KB、新しい固定240 Hzではその約4倍です。
 - **ファイターのパッケージの印**（v16、2026-12-11）: 見出しの最後（材料の版の後）に、名簿のキャラから組んだ試合の席ごとの印（int32 数 | 席・id・中身のハッシュ）。再生は記録の解決済みの値で回るので、パッケージが後で変わっても同じ試合になり、印は断る理由にしません（どの版のパッケージで撮ったかを見分けるだけ: `FighterPackageRef.Compare`）。v15 までの記録は印なしで、今までどおり読めます。docs/CHARACTERS.md §5「パッケージ」。
 - **ボット同士の操作元のスタイル**（v17、2026-12-11）: matchSettings の JSON に `RedControlStyleJson`・`CpuControlStyleJson`。`RedBotStyle`・`CpuStyleJson` を持たずに `BotCatalog.Bot(スタイル)` の操作元で組んだ試合（`CharacterBout.For`: ファイターキットの `bout --replay`）を、記録から同じボット（組み技の包みも同じ）で作り直す。`CpuStyleJson` は休みの動作・倒れた相手への攻めに効くので、記録のためだけに持たせると試合が変わる。だから記録だけが読む別の欄（`BoxingCorners.RedControlStyle`・`CpuControlStyle`）にした。前の版のビルドが別のボットで黙って再生しないよう版を上げた。テスト `CharacterBoutReplayTests`（素手・組み技・武器の組）。
+- **会場**（v18、2026-12-12）: matchSettings の JSON に `Venue`（会場の定義の全体: 名前と静的な箱の部品の並び。`games/MiniRing/Venues/`、docs/plans/STAGES_PLAN.md S0）。部品の当たりは試合を変えるので、会場のファイルが後で変わっても同じ試合を再生できるよう丸ごと持つ。無い記録は会場なし（部品の無い今までの部屋とリング）。前の版のビルドが部品なしで黙って再生しないよう版を上げた。テスト `VenueTests.VenueMatch_Replays`。
 - **旧形式**: v3 も、物理と CPU の版が一致すれば読めます。追加されたバネ伝達・胴のひねりは 0、武器の向きは null として読みます。v1/v2 は物理版を持たないため現在の体では再現できず、読み込みを拒否します。
 
 ## 注意
