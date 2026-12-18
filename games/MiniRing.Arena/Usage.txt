@@ -158,6 +158,7 @@
   tvmerge [--draft] [--extras] [--out]
   tvlint [--script] [--events] [--manifest] [--org]
   tvdigest [--events] [--out] [--org]
+  commentarycorpus [--dir] [--vision state|full] [--out]                         オフラインの実況の学習のデータ（呼び出しと状態の組、docs/plans/OFFLINE_COMMENTARY_PLAN.md）
   tvscout [--red] [--blue] [--red-wear] [--blue-wear] [--red-weapon] [--blue-weapon] [--rounds] [--seeds] [--speed] [--fps] [--red-char] [--blue-char] [--referee] [--break] [--org]
   portraits [--out] [--scale]
   maker [--port 5180] [--save-dir DIR] [--open yes|no]                           キャラメイクの画面（localhost の Web。体・顔・写真・スタイルから 1 ファイルを作る）
