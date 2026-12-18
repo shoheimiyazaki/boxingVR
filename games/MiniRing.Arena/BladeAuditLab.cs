@@ -84,6 +84,14 @@ internal static class BladeAuditLab
         var step = 0;
         for (var t = 0f; t < seconds; t += dt, step++)
         {
+            if (!ReferenceEquals(world, game.World))
+            {
+                // ラウンドが替わるとワールドごと作り直される: 開いた斬り込みは閉じて、新しいワールドで続ける。
+                done.AddRange(open.Values);
+                open.Clear();
+                world = game.World;
+            }
+
             // 歩の前の状態（武器・相手の全部位）。
             var weaponBefore = new Dictionary<Fighter, (Weapon W, BodyState S)>();
             var partBefore = new Dictionary<int, BodyState>();
