@@ -1,0 +1,185 @@
+{
+  "script": "../../../../../games/MiniRing/Brains/examples/policy.luau",
+  "params": [
+    {
+      "name": "attack.bias",
+      "low": -2,
+      "high": 3,
+      "start": 0.6409
+    },
+    {
+      "name": "attack.stamina",
+      "low": -2,
+      "high": 2,
+      "start": -0.0718
+    },
+    {
+      "name": "attack.opponentInjury",
+      "low": -2,
+      "high": 3,
+      "start": 0.5636
+    },
+    {
+      "name": "attack.bladeApproach",
+      "low": -1,
+      "high": 1,
+      "start": -0.1135
+    },
+    {
+      "name": "attack.distance",
+      "low": -2,
+      "high": 2,
+      "start": -1.9444
+    },
+    {
+      "name": "hold.bias",
+      "low": -2,
+      "high": 2,
+      "start": 0.5196
+    },
+    {
+      "name": "hold.bladeApproach",
+      "low": -1,
+      "high": 1,
+      "start": 0.6208
+    },
+    {
+      "name": "hold.injury",
+      "low": -2,
+      "high": 2,
+      "start": 0.8296
+    },
+    {
+      "name": "hold.busy",
+      "low": 0,
+      "high": 4,
+      "start": 3.684
+    },
+    {
+      "name": "hold.distance",
+      "low": -2,
+      "high": 2,
+      "start": 0.0422
+    },
+    {
+      "name": "approach.bias",
+      "low": -3,
+      "high": 2,
+      "start": 0.0733
+    },
+    {
+      "name": "approach.distance",
+      "low": -1,
+      "high": 2,
+      "start": 1.7303
+    },
+    {
+      "name": "retreat.bias",
+      "low": -3,
+      "high": 2,
+      "start": -2.2191
+    },
+    {
+      "name": "retreat.bladeApproach",
+      "low": -1,
+      "high": 1,
+      "start": 0.6837
+    },
+    {
+      "name": "retreat.faintness",
+      "low": 0,
+      "high": 4,
+      "start": 2.4407
+    },
+    {
+      "name": "retreat.edge",
+      "low": -1,
+      "high": 1,
+      "start": -0.0354
+    },
+    {
+      "name": "circle.bias",
+      "low": -4,
+      "high": 1,
+      "start": -3.4158
+    },
+    {
+      "name": "range",
+      "low": 0.5,
+      "high": 6,
+      "start": 3.4574
+    },
+    {
+      "name": "temperature",
+      "low": 0.05,
+      "high": 2,
+      "start": 0.146
+    },
+    {
+      "name": "w.flow-men-do",
+      "low": -2,
+      "high": 2,
+      "start": -1.9528
+    },
+    {
+      "name": "w.flow-hiki-do",
+      "low": -2,
+      "high": 2,
+      "start": -1.1993
+    },
+    {
+      "name": "w.flow-kote-men",
+      "low": -2,
+      "high": 2,
+      "start": 0.9877
+    },
+    {
+      "name": "w.flow-men-do-tsuki",
+      "low": -2,
+      "high": 2,
+      "start": 0.8299
+    },
+    {
+      "name": "w.flow-men-tsuki",
+      "low": -2,
+      "high": 2,
+      "start": -0.0307
+    },
+    {
+      "name": "w.flow-do",
+      "low": -2,
+      "high": 2,
+      "start": 0.3014
+    },
+    {
+      "name": "w.flow-tsuki-gyaku-kesa",
+      "low": -2,
+      "high": 2,
+      "start": 0.0352
+    },
+    {
+      "name": "w.flow-katate-tsuki",
+      "low": -2,
+      "high": 2,
+      "start": -0.1893
+    },
+    {
+      "name": "w.flow-men",
+      "low": -2,
+      "high": 2,
+      "start": 1.3839
+    },
+    {
+      "name": "w.flow-do-gyaku-do",
+      "low": -2,
+      "high": 2,
+      "start": -0.7597
+    },
+    {
+      "name": "w.flow-tsuka-ate",
+      "low": -2,
+      "high": 2,
+      "start": -1.6994
+    }
+  ]
+}
