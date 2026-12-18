@@ -409,12 +409,13 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// <param name="Time">決めた時刻（ボットの時計）[s]。</param>
     /// <param name="BlowStart">この打ちの守りを始めた時刻（同じ打ちの計画は同じ値）[s]。</param>
     /// <param name="Move">足の向き（ワールド、長さ 1 = 歩く速さ）。</param>
+    /// <param name="Head">頭のずれ（体の向き、腕の長さ。<see cref="WeaponDefense.BestStep"/> の答え）。</param>
     /// <param name="HeadWorld">頭を振り切った時のずれ（ワールド）[m]。</param>
     /// <param name="Exposed">足と頭の答えのあとも、自分の見積もりで来る線に残る（<see cref="WeaponDefense.Exposure"/> &gt; 0）。</param>
     /// <param name="Blocked">刃（空いた手の物）を差し入れた。</param>
     /// <param name="Threat">読んだ脅威。</param>
     /// <param name="WalkSpeed">歩く速さ [m/s]。</param>
-    public readonly record struct GuardPlan(float Time, float BlowStart, Vector3 Move, Vector3 HeadWorld, bool Exposed, bool Blocked, WeaponThreat Threat, float WalkSpeed);
+    public readonly record struct GuardPlan(float Time, float BlowStart, Vector3 Move, Vector3 Head, Vector3 HeadWorld, bool Exposed, bool Blocked, WeaponThreat Threat, float WalkSpeed);
 
     /// <summary>最後に決めた守りの計画（<see cref="GuardPlan"/>）。守っていなければ前のまま。</summary>
     public GuardPlan? Plan { get; private set; }
@@ -1676,7 +1677,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
                 _evadedThisBlow = true;
             }
 
-            Plan = new GuardPlan(_time, _blowTime, _evade, sense.Self.Rotate(_head * sense.ArmReach), exposed, _block is not null, threat, _walkSpeed);
+            Plan = new GuardPlan(_time, _blowTime, _evade, _head, sense.Self.Rotate(_head * sense.ArmReach), exposed, _block is not null, threat, _walkSpeed);
             _defendUntil = _time + _defense.HoldTime;
         }
         else if (_defense.Adaptive && _counter)

@@ -41,11 +41,11 @@ internal static class ForecastAudit
 
     /// <summary>1 歩の終わりの、赤が感じた形（守りの分け方に使う）: 体の線・相手の刃と拳・自分の刃・守りの計画。</summary>
     internal readonly record struct Pose(Vector3 Origin, Vector3 Top, Vector3 Bottom, bool Blade, Vector3 Hilt, Vector3 Tip, Vector3 FistLeft, Vector3 FistRight,
-        bool Held, Vector3 Grip, Vector3 GripTip, SwordsmanBot.GuardPlan? Plan, SwordDefense Defense, float Reach, RingLayout Ring);
+        bool Held, Vector3 Grip, Vector3 GripTip, SwordsmanBot.GuardPlan? Plan, SwordDefense Defense, float Reach, RingLayout Ring, float PlanShortfall = float.NaN);
 
     /// <summary>
     /// 守っている最中（受け・外し）に受けた打ちの分け方（docs/WEAPON_DEFENSE.md §20.3）。
-    /// hopeless = 守りを決めた時の自分の見積もりでも外せなかった（予告が短い・足が遅い）、misread = 見積もりでは外せたが、計画どおり体を動かしても
+    /// hopeless = 守りを決めた時の自分の見積もり（読んだ線を計画どおりの体で迎える <see cref="WeaponDefense.PathShortfall"/> の深さ &gt; 0）でも外せなかった（予告が短い・足が遅い）、misread = 見積もりでは外せたが、計画どおり体を動かしても
     /// 実際の刃（拳）の通り道に残った（読み違い）、lagged = 計画どおり動けば外れていたが、体が計画ほど動かなかった（体が遅れた）。
     /// </summary>
     /// <param name="Class">hopeless・misread・lagged（守っていなかった打ちは "-"）。</param>
@@ -203,7 +203,7 @@ internal static class ForecastAudit
             block /= reach;
         }
 
-        var cls = plan.Exposed ? "hopeless" : planGap < defense.Margin * reach ? "misread" : "lagged";
+        var cls = first.PlanShortfall > 0f ? "hopeless" : planGap < defense.Margin * reach ? "misread" : "lagged";
         return new GuardMiss(cls, (at - start + 1) * StepDt, planned.Length() / reach, along / reach, planGap / reach, block);
 
         // 相手の刃（拳の打ちなら近い方の拳）の線と、線分 ab のいちばん近い距離 [m]。
@@ -351,7 +351,8 @@ internal static class ForecastAudit
                 var weapon = sense.SelfWeapon;
                 var blade = sense.OpponentBlade;
                 var pose = new Pose(sense.Self.Origin, top, bottom, blade.Present, blade.Hilt, blade.Tip, sense.OpponentLeft.Position, sense.OpponentRight.Position,
-                    weapon.Held, weapon.Grip, weapon.Grip + (weapon.Blade * weapon.Reach), _bot.Defending ? _bot.Plan : null, _bot.Defense, sense.ArmReach, sense.Arena);
+                    weapon.Held, weapon.Grip, weapon.Grip + (weapon.Blade * weapon.Reach), _bot.Defending ? _bot.Plan : null, _bot.Defense, sense.ArmReach, sense.Arena,
+                    _bot.Defending && _bot.Plan is { } plan ? WeaponDefense.PathShortfall(sense, plan.Threat, _bot.Defense, plan.Move, plan.Head, plan.WalkSpeed).Max : float.NaN);
                 Last = Last with { State = _bot.Striking ? "strike" : _bot.Blocking ? "block" : _bot.Defending ? "evade" : "idle", Pose = pose };
             }
 
