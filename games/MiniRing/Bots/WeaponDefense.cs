@@ -392,6 +392,9 @@ public static class WeaponDefense
         return best;
     }
 
+    /// <summary>予備動作から読んだ軌道を先読みする時間 [s]（<see cref="SwordDefense.ForecastReach"/> が 0 なら <see cref="SwordDefense.Horizon"/>）。</summary>
+    internal static float SwingWindow(SwordDefense defense) => MathF.Max(defense.Horizon, defense.ForecastReach);
+
     /// <summary>予備動作から読んだ軌道（<see cref="SwingForecast"/>）の上の点を <see cref="SwordDefense.Horizon"/> 秒先まで進め、体の線へ近づく初めての所を <see cref="Read"/> と同じ決まりで比べる。</summary>
     private static void ReadSwing(in SwingForecast swing, in WeaponLine line, int samples, Vector3 top, Vector3 bottom, SwordDefense defense, float reach, ref WeaponThreat? best, ref float bestGap)
     {
@@ -400,7 +403,7 @@ public static class WeaponDefense
             var s = samples == 1 ? 1f : i / (float)(samples - 1);
             for (var k = 0; k <= TimeSamples; k++)
             {
-                var tau = defense.Horizon * k / TimeSamples;
+                var tau = SwingWindow(defense) * k / TimeSamples;
                 if (best is { } b && tau > b.Time)
                 {
                     break;
@@ -1044,7 +1047,7 @@ public static class WeaponDefense
         var reach = sense.ArmReach;
         var (top, bottom) = BodyLine(sense);
         var margin = defense.Margin * reach;
-        var end = MathF.Min(defense.Horizon, 2f * MathF.Max(0f, threat.Time));
+        var end = MathF.Min(SwingWindow(defense), 2f * MathF.Max(0f, threat.Time));
         var headWorld = sense.Self.Rotate(head * reach);
         var sum = 0f;
         var max = 0f;

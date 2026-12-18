@@ -52,6 +52,7 @@ namespace MiniRing.Bots;
 /// <param name="Race">打ちの競り: 技を出している最中にも相手の打ちを読み（<see cref="WeaponDefense.Read"/>、<paramref name="Forecast"/> なら予備動作から）、相手の打ちが着く時間が
 /// 自分の次の打ちが着く時間（型の打ちの時刻の表の残り。振り抜いた後は無限）より <paramref name="RaceLead"/> 秒以上早ければ、技を捨てて守りへ移る。false なら技の最中は守らない（旧）。
 /// 比べるのは 2 つの到着の時間だけ（技の種類・相手の武器は見ない）。</param>
+/// <param name="ForecastReach">予備動作の読み（<paramref name="Forecast"/>）が、着くまでの時間をこの秒数まで先読みする [s]。0 なら <paramref name="Horizon"/> のまま（旧）。予備動作は 0.5〜0.7 s 前から読めるが、<paramref name="Horizon"/> の窓（0.42 s）では着く 0.02〜0.14 s 前にしか脅威が見えず、外しの足が間に合わない（docs/WEAPON_DEFENSE.md §20.3・20.4b）。読んだ軌道は頂きの時間と着く時間を持つので、窓を延ばすのは時間の尺を延ばすだけ（種類の分岐ではない）。</param>
 /// <param name="StepWalks">相手の遠間の内で下がって外すとき、脚のバネを放つのに加えて、外す向きへ歩く指令も出す（docs/WEAPON_DEFENSE.md §20.4）。
 /// 切ると歩く指令は 0（バネだけ）: バネが空（自分の踏み込みの直後）か蹴れる足が無い歩では、0 の歩く指令が体をその場に止め、外しが動かない。</param>
 /// <param name="RaceLead">打ちの競りで、相手が先に着くとみなす時間の差 [s]（相手が先に打っても、自分の打ちがこの時間のうちに着くなら打ち切らない）。</param>
@@ -62,7 +63,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
-    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false)
+    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, float ForecastReach = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -107,6 +108,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(CounterSpring, 0f, 1f, "Defense.CounterSpring");
         WeaponStyle.InRange(StrikeSpeed, 0.5f, 60f, "Defense.StrikeSpeed");
         WeaponStyle.InRange(RaceLead, -0.5f, 1f, "Defense.RaceLead");
+        WeaponStyle.InRange(ForecastReach, 0f, 3f, "Defense.ForecastReach");
         Shape?.Validate();
         return this;
     }
