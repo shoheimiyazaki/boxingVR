@@ -123,11 +123,9 @@ master を取り込んだ後（2026-12-18）:
 - 倒れた相手の掴みは、足の置き場所を選ばない（種 2 の横からの掴み）。
 - 2 人用の操作（`MatchSelection`）に掴むは無い。
 
-## 5. 引き継ぎ（2026-12-12、利用量の残りで止めた）
+## 5. 引き継ぎ（2026-12-18、master を取り込んで仕上げた）
 
-- **済んだこと**: 段 1（倒れた相手、コミット 6a7331a2）と、段 2〜5（拾える物・会場の `Props`・投げる・形から近い武器の型・意図操作の G）を、この節と同じコミットに入れた。体の版 129（VERSIONS.md）、DEBT 3 項目、REUSE（`GetBallSocketImpulse`）、CLAUDE.md の表と §8 の項目名、STAGES_PLAN §6.4a の 1 行。
-- **確かめた数字**: §3 の表（倒れた相手は腰の落とし方を直した後に測り直した値）。テスト: `GroundGrabTests`（2 件）・`PropGrabTests`（速い 4 件・ドリル・記録の再生）はローカルで通った（最後の編集の後でクラス全部を通しては回していない）。動画 `media_tmp/grab/props_final.mp4`・`ground_final.mp4`（縮めた `_small` をユーザーへ送った）をコマの格子で見た: 拾う・詰める・振る・投げるが見え、右下に「IronPipe → Staff uchi-oroshi」などの技の名前が出る。
-- **途中のこと**: (1) tower32 の全テスト（`bash tools/remote-test.sh all`、14:24 に 6a7331a2 ＋ 未コミットの差分で開始）の結果を見ていない。`TestResults/remote/` の trx か、もう一度回して確かめる。(2) エージェントによるコードレビューは止めた（結果なし）。やり直す: 決定性（`NearestWeapon` の静的なキャッシュ）、新しい `WeaponKind` が他の switch の既定（例外）に落ちないか、`PropSenseOf` が読むだけか、`Venue` の JSON と Equals/GetHashCode の整合。(3) README のテスト件数・`docs/TOOLS.md` の grablab・`docs/INTENT_CONTROL.md` の G キーはまだ。
-- **全テストの結果（tower32、6a7331a2 ＋ 差分）**: 2088 件中 2054 合格・2 失敗。(a) `ArenaUsageTests.EveryDispatchedCommand_IsInUsage...`: Arena の Usage.txt に `grablab` の行が無い → 足す。(b) `ArchitectureRulesTests.EverySenseField_IsClassified`: 新しい感覚の欄（`FighterSense.Prop`、`GrappleSense.GapLeft/GapRight`）が感覚の分類の表に無い → テストの表へ分類を足す（どれも見える量）。どちらも掴みの物理の失敗ではない。
-- **次の一歩**: 全テストの結果 → レビュー → 指摘を直す → README の件数 → 枝にコミットして統合役へ報告。
-- **落とし穴**: 記録の再生のテストで `Cpu` を差し替えると再生で作り直せず（記録は CPU を名前から作る）、60 歩目でずれる。1 セルの輪の管は破片に分かれる（肉厚 1.75 セル）。遠くから深くかがむと歩けない（`CrouchLead`）。
+- **済んだこと**: 段 1〜5（コミット 6a7331a2・1fc1b950）。master（3b2f9cec、体 143・判断 122）の取り込み（74c1152d）: 体の版 129 → 144、記録の形式 18（会場）→ 19（master の 18 は構えの足）、手の重さは master の `PhysicsWorld.TryGetPinForceOnB` で測る（自分で足した `GetBallSocketImpulse` は捨てた）。全テストで落ちた 2 件（Arena の Usage.txt の `grablab`・感覚の欄 `FighterSense.Prop` の分類 = SeenTrue）を直した。レビュー（別のエージェント）の指摘のうち、拾える物でない武器を握って G を押すと武器の操作が止まる・投げた直後に G を押したままだと投げた物を拾い直す、を直した（ae904779）。残りの指摘は DEBT「拾える物」(9)〜(11)。
+- **取り込みで見つけた落とし穴（直した、060ec823）**: エイリアンの牙の材質は「人の表の最後の次」の番号（`GloveTrim + 1` = 30）に決め打ちしていて、ガラスを 30 に足すとガルヴァの牙がガラスになった（`AlienTests.PointedFrontLeg_CarvesWithItsTip` が落ちた）。牙の番号を人の表の数から出すようにした。人の表（`BoxerAnatomy.Palette`）に材質を足すときは、表を写して後ろに足す表（`AlienAnatomy`・`SickleClawShape`）を見ること。
+- **確かめた数字**: §3 の「master を取り込んだ後」の表。tower32 の全テスト（060ec823）: 2333 件、2301 件が通り、0 件が落ち、32 件は実行されない（README の件数は統合役が書く）。
+- **次の一歩**: 統合（master へ）。そのあと、足の置き場所を物と倒れた体の形から選ぶ（種 2 の横からの掴み）、狙った所へ投げる経路、瓶が割れて鋭くなるかの確かめ。
