@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using Aigis.Render;
@@ -676,6 +676,16 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             flashes.Add(("K.O.", Gold, endAt.Value));
                             testLedger.Note(time, koWinner > 0, "K.O.");
                         }
+
+                        if (!tv && endAt is null && game.IpponResult is { } ippon)
+                        {
+                            // 一本勝負（--rules ippon）: 一本・相打ち・時間切れで試合が終わる。余韻を撮って結果へ。
+                            finish = game.Decision;
+                            koWinner = game.PlayerWins > game.CpuWins ? 1 : game.CpuWins > game.PlayerWins ? -1 : 0;
+                            endAt = time + AftermathSeconds;
+                            flashes.Add((ippon, Gold, endAt.Value));
+                        }
+
                         if (audioOn && VoxelBreakSound.Landings(game.RecentLandings, step, breakStyle) is { } landingPcm && impactAudio.LimitBackground(time, landingPcm) is { } landed)
                         {
                             Mix(audio, landed, at, 1f);

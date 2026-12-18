@@ -3267,13 +3267,15 @@ static int TvDigestCommand(Options o)
 }
 
 // 中継の主催団体（--org wvc|vfc|ivf）。指定が無ければ null（動画・下見は WVC、台本の道具は記録の org に従う）。
-// --rules vfc: 中継でない動画（テストの HUD のまま）を VFC の試合の決まり（ダウンを数えず死まで、MatchRules.Vfc）で撮る。中継（--tv on）は団体の決まりを番組が持つので一緒に使えない。
+// --rules vfc|ippon: 中継でない動画（テストの HUD のまま）を VFC の試合の決まり（ダウンを数えず死まで、MatchRules.Vfc）で撮る。中継（--tv on）は団体の決まりを番組が持つので一緒に使えない。
 static MiniRing.MatchRules? PlainRules(Options o, bool tv) => o.Get("rules") switch
 {
     null or "standard" => null,
     "vfc" when tv => throw new ArgumentException("--rules は中継でない動画（--tv off）だけです。中継の決まりは --org で選びます。"),
     "vfc" => MiniRing.MatchRules.Vfc,
-    var other => throw new ArgumentException($"--rules '{other}' はありません（standard か vfc）。"),
+    "ippon" when tv => throw new ArgumentException("--rules ippon は中継でない動画（--tv off）だけです。"),
+    "ippon" => MiniRing.MatchRules.Ippon(o.Float("seconds", 45f, min: 1f)), // 一本勝負（剣の練習用）: 先に有効打 1 本、返されたら相打ち
+    var other => throw new ArgumentException($"--rules '{other}' はありません（standard・vfc・ippon）。"),
 };
 
 static Organization? OrgOption(Options o) => o.Get("org") is { } id ? Organizations.Get(id) : null;

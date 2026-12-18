@@ -1,0 +1,64 @@
+{
+  "Name": "katana-ippon",
+  "Seconds": 45,
+  "Members": [
+    {
+      "Id": "jin-b6",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-18",
+      "Note": "from katana-first: jin-b6"
+    },
+    {
+      "Id": "jin-f1-t2",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-18",
+      "Note": "from katana-first: jin-f1-t2"
+    },
+    {
+      "Id": "jin-k0-busy",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-18",
+      "Note": "from katana-first: jin-k0-busy"
+    },
+    {
+      "Id": "jin-k0-edgar-forms",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-18",
+      "Note": "from katana-first: jin-k0-edgar-forms"
+    },
+    {
+      "Id": "jin-k0-formchoice",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-18",
+      "Note": "from katana-first: jin-k0-formchoice"
+    },
+    {
+      "Id": "jin-k0-textbook",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-18",
+      "Note": "from katana-first: jin-k0-textbook"
+    },
+    {
+      "Id": "jin-k1-t2",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-18",
+      "Note": "from katana-first: jin-k1-t2"
+    }
+  ],
+  "Gates": 0,
+  "FirstPoints": 0,
+  "FirstGrace": 0,
+  "Ippon": 3,
+  "FirstBlow": {
+    "Points": 0,
+    "Grace": 0,
+    "Ippon": 3
+  }
+}
