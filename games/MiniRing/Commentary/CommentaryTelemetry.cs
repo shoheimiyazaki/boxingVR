@@ -3,82 +3,7 @@ using System.Text.Json;
 using Aigis.Physics.Voxels;
 using MiniRing.Voxels;
 
-namespace MiniRing.Arena;
-
-/// <summary>
-/// 体の細かい場所の呼び名（中継の言葉）。部位の箱の中の点（各軸 −1..1、+X が本人の左・+Y が上・+Z が前）から、
-/// おでこ・目・頬・こめかみ・みぞおち…ぐらいの細かさで名前を付ける。手足は部位の名前（右前腕など）。
-/// </summary>
-internal static class TvBodyWords
-{
-    public static string Region(BodyPartKind kind, Vector3 n, string partName)
-    {
-        var side = n.X > 0f ? "左" : "右";
-        switch (kind)
-        {
-            case BodyPartKind.Head:
-                if (n.Y > 0.75f)
-                {
-                    return "頭のてっぺん";
-                }
-
-                if (n.Z < -0.35f)
-                {
-                    return "後頭部";
-                }
-
-                if (MathF.Abs(n.X) > 0.65f)
-                {
-                    return n.Y > 0.15f ? $"{side}のこめかみ" : n.Y > -0.35f ? $"{side}の耳" : $"{side}のあご";
-                }
-
-                return n.Y > 0.4f ? "おでこ"
-                    : n.Y > 0.1f ? (MathF.Abs(n.X) > 0.25f ? $"{side}の目" : "眉間")
-                    : n.Y > -0.3f ? (MathF.Abs(n.X) > 0.35f ? $"{side}の頬" : "鼻")
-                    : n.Y > -0.6f ? (MathF.Abs(n.X) > 0.4f ? $"{side}の頬の下" : "口")
-                    : "あご";
-            case BodyPartKind.Chest:
-                if (n.Z < -0.4f)
-                {
-                    return $"背中の{side}";
-                }
-
-                if (MathF.Abs(n.X) > 0.7f)
-                {
-                    return $"{side}のわき";
-                }
-
-                return n.Y > 0.35f ? (MathF.Abs(n.X) < 0.3f ? "鎖骨の下" : $"{side}の胸の上")
-                    : n.Y > -0.25f ? (MathF.Abs(n.X) < 0.3f ? "胸の真ん中" : $"{side}の胸")
-                    : MathF.Abs(n.X) < 0.35f ? "みぞおち"
-                    : $"{side}の脇腹";
-            case BodyPartKind.Pelvis:
-                return n.Z < -0.4f ? "腰" : MathF.Abs(n.X) > 0.6f ? $"{side}の脇腹の下" : n.Y > 0f ? "へその上" : "下腹";
-            default:
-                return partName;
-        }
-    }
-
-    public static string Material(byte m) => m switch
-    {
-        BoxerAnatomy.Skin => "皮膚",
-        BoxerAnatomy.Muscle => "筋肉",
-        BoxerAnatomy.Bone => "骨",
-        BoxerAnatomy.Brain => "脳",
-        BoxerAnatomy.Heart => "心臓",
-        BoxerAnatomy.Lung => "肺",
-        BoxerAnatomy.Liver => "肝臓",
-        BoxerAnatomy.Gut => "腸",
-        BoxerAnatomy.Eye or BoxerAnatomy.Pupil => "目",
-        BoxerAnatomy.Hair => "髪",
-        BoxerAnatomy.RedTrunks or BoxerAnatomy.BlueTrunks or BoxerAnatomy.Waistband => "トランクス",
-        BoxerAnatomy.Boot => "シューズ",
-        BoxerAnatomy.RedGlove or BoxerAnatomy.BlueGlove or BoxerAnatomy.RedGloveThumb or BoxerAnatomy.BlueGloveThumb or BoxerAnatomy.GloveTrim or BoxerAnatomy.Padding => "グローブ",
-        BoxerAnatomy.Iron => "鉄",
-        BoxerAnatomy.Wood => "木",
-        _ => "装備",
-    };
-}
+namespace MiniRing.Commentary;
 
 /// <summary>
 /// テレビ中継の生の記録（<c>*.telemetry.json</c>、描画・音と同じく試合には触れない。読むだけ）: 実況・解説の LLM に渡す、言葉で
@@ -91,26 +16,31 @@ internal static class TvBodyWords
 /// <item>骨折・切断。積み上げた損傷（場所 × 材質の失ったセル）と臓器の打撲は、当たりの記録に打たれた側の今の値として付ける。</item>
 /// </list>
 /// </summary>
-internal sealed class TvTelemetry
+public sealed class CommentaryTelemetry
 {
     private const float SampleSeconds = 0.168f;
 
-    private static readonly JsonSerializerOptions JsonOptions = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
 
     private readonly string _redName;
     private readonly string _blueName;
     private readonly int _redHeightCm;
     private readonly int _blueHeightCm;
-    private readonly List<object> _samples = [];
-    private readonly List<object> _hits = [];
-    private readonly List<object> _breaks = [];
+    private readonly List<TelemetrySample> _samples = [];
+    private readonly List<TelemetryHit> _hits = [];
+    private readonly List<TelemetryBreak> _breaks = [];
     private readonly Dictionary<VoxelBody, (int Version, byte[] Cells)> _snapshots = [];
     private readonly Dictionary<Fighter, Dictionary<string, int>> _lost = [];
     private readonly Dictionary<Fighter, float> _scale = [];
     private float _canvas = float.NaN;
     private float _nextSample;
 
-    public TvTelemetry(string redName, string blueName, int redHeightCm, int blueHeightCm)
+    public CommentaryTelemetry(string redName, string blueName, int redHeightCm, int blueHeightCm)
     {
         _redName = redName;
         _blueName = blueName;
@@ -148,19 +78,19 @@ internal sealed class TvTelemetry
 
         foreach (var broken in game.BrokenBones)
         {
-            _breaks.Add(new { t = R(at, 2), kind = "骨折", who = Name(game, broken.Victim), part = broken.Body >= 0 ? MiniRing.Audio.Broadcast.PartName(broken.Victim, broken.Body) : "" });
+            _breaks.Add(new TelemetryBreak(R(at, 2), "骨折", Name(game, broken.Victim), broken.Body >= 0 ? MiniRing.Audio.Broadcast.PartName(broken.Victim, broken.Body) : ""));
         }
 
         foreach (var sever in game.RecentSevers)
         {
             var victim = sever.Victim ?? (Vector3.DistanceSquared(sever.Position, game.Player.PelvisPosition) < Vector3.DistanceSquared(sever.Position, game.Cpu.PelvisPosition) ? game.Player : game.Cpu);
-            _breaks.Add(new { t = R(at, 2), kind = "切断", who = Name(game, victim), part = sever.Body >= 0 ? MiniRing.Audio.Broadcast.PartName(victim, sever.Body) : "" });
+            _breaks.Add(new TelemetryBreak(R(at, 2), "切断", Name(game, victim), sever.Body >= 0 ? MiniRing.Audio.Broadcast.PartName(victim, sever.Body) : ""));
         }
 
         if (matchTime + 1e-4f >= _nextSample)
         {
             _nextSample = matchTime + SampleSeconds;
-            _samples.Add(new { t = R(at, 2), red = Pose(game, game.Player, game.Cpu, red), blue = Pose(game, game.Cpu, game.Player, blue) });
+            _samples.Add(new TelemetrySample(R(at, 2), Pose(game, game.Player, game.Cpu, red), Pose(game, game.Cpu, game.Player, blue)));
         }
     }
 
@@ -247,8 +177,8 @@ internal sealed class TvTelemetry
                         }
 
                         var center = grid.CellCenter(i % dx, i / dx % dy, i / (dx * dy));
-                        var region = TvBodyWords.Region(part.Kind, center / grid.HalfExtents, partName);
-                        var key = $"{region}の{TvBodyWords.Material(old[i])}";
+                        var region = BodyWords.Region(part.Kind, center / grid.HalfExtents, partName);
+                        var key = $"{region}の{BodyWords.Material(old[i])}";
                         var step = result.TryGetValue(f, out var d) ? d : result[f] = [];
                         step[key] = step.GetValueOrDefault(key) + 1;
                         var total = _lost.TryGetValue(f, out var l) ? l : _lost[f] = [];
@@ -277,36 +207,32 @@ internal sealed class TvTelemetry
 
             var part = voxels.Parts.MinBy(p => Outside(p.Body, point))!;
             var n = Vector3.Clamp(part.Body.WorldToGrid(point) / part.Body.Grid.HalfExtents, -Vector3.One, Vector3.One);
-            region = TvBodyWords.Region(part.Kind, n, MiniRing.Audio.Broadcast.PartName(victim, part.Body.BodyId));
+            region = BodyWords.Region(part.Kind, n, MiniRing.Audio.Broadcast.PartName(victim, part.Body.BodyId));
         }
 
         var scale = _scale.GetValueOrDefault(attacker, 1f);
-        _hits.Add(new
-        {
-            t = R(at, 2),
-            attacker = Name(game, attacker),
-            technique = caption.Technique,
-            limb,
-            victim = Name(game, victim),
-            region,
-            zone = MiniRing.Audio.Broadcast.ZoneName(zone),
-            speed = R(speed * scale / 100f, 2), // 人の大きさに直した速さ [m/s]
-            momentum = R(momentum, 3),
-            energy = float.IsNaN(energy) ? (float?)null : R(energy, 2),
-            damage = R(damage),
-            carved = cut.GetValueOrDefault(victim),
-            victimAfter = new
-            {
-                stamina = R(victim.Stamina * 100f, 0),
-                consciousness = R(victim.Consciousness * 100f, 0),
-                lostTotal = _lost.GetValueOrDefault(victim)?.OrderByDescending(p => p.Value).Take(8).ToDictionary(p => p.Key, p => p.Value),
-                bruise = victim.Voxels is { } v ? BoxerBody.TrunkOrgans.Where(o => v.BruiseOf(o) > 0.05f).ToDictionary(o => TvBodyWords.Material(o), o => R(v.BruiseOf(o) * 100f, 0)) : null,
-            },
-        });
+        _hits.Add(new TelemetryHit(
+            T: R(at, 2),
+            Attacker: Name(game, attacker),
+            Technique: caption.Technique,
+            Limb: limb,
+            Victim: Name(game, victim),
+            Region: region,
+            Zone: MiniRing.Audio.Broadcast.ZoneName(zone),
+            Speed: R(speed * scale / 100f, 2), // 人の大きさに直した速さ [m/s]
+            Momentum: R(momentum, 3),
+            Energy: float.IsNaN(energy) ? null : R(energy, 2),
+            Damage: R(damage),
+            Carved: cut.GetValueOrDefault(victim),
+            VictimAfter: new TelemetryVictim(
+                Stamina: R(victim.Stamina * 100f, 0),
+                Consciousness: R(victim.Consciousness * 100f, 0),
+                LostTotal: _lost.GetValueOrDefault(victim)?.OrderByDescending(p => p.Value).Take(8).ToDictionary(p => p.Key, p => p.Value),
+                Bruise: victim.Voxels is { } v ? BoxerBody.TrunkOrgans.Where(o => v.BruiseOf(o) > 0.05f).ToDictionary(o => BodyWords.Material(o), o => R(v.BruiseOf(o) * 100f, 0)) : null)));
     }
 
     /// <summary>姿勢: 自分の腰を原点に、相手の方を前・左・床からの高さ（人の大きさの cm）。</summary>
-    private object Pose(BoxingGame game, Fighter f, Fighter opponent, (string? Technique, string? Defense) caption)
+    private TelemetryPose Pose(BoxingGame game, Fighter f, Fighter opponent, (string? Technique, string? Defense) caption)
     {
         var s = _scale.GetValueOrDefault(f, 1f);
         var pelvis = f.PelvisPosition;
@@ -318,35 +244,30 @@ internal sealed class TvTelemetry
         var torsoUp = Vector3.Transform(Vector3.UnitY, f.TorsoOrientation);
         var torsoFront = Vector3.Transform(Vector3.UnitZ, f.TorsoOrientation);
         var facing = MathF.Atan2(Vector3.Dot(torsoFront, left), Vector3.Dot(torsoFront, forward)) * 180f / MathF.PI;
-        return new
-        {
-            head = At(f.HeadPosition),
-            leftFist = At(f.GloveCenter(Hand.Left)),
-            rightFist = At(f.GloveCenter(Hand.Right)),
-            pelvisHeight = R((pelvis.Y - _canvas) * s, 0),
-            leanForward = R(MathF.Asin(Math.Clamp(Vector3.Dot(torsoUp, forward), -1f, 1f)) * 180f / MathF.PI, 0),
-            leanLeft = R(MathF.Asin(Math.Clamp(Vector3.Dot(torsoUp, left), -1f, 1f)) * 180f / MathF.PI, 0),
-            facing = R(facing, 0), // 胸の向きと相手の方向のずれ [度]（+ は左を向いている）
-            distance = R(Vector3.Distance(new Vector3(f.ChestPosition.X, 0f, f.ChestPosition.Z), new Vector3(opponent.ChestPosition.X, 0f, opponent.ChestPosition.Z)) * s, 0),
-            stamina = R(f.Stamina * 100f, 0),
-            consciousness = R(f.Consciousness * 100f, 0),
-            down = f.IsKnockedDown,
-            technique = caption.Technique,
-            defense = caption.Defense,
-        };
+        return new TelemetryPose(
+            Head: At(f.HeadPosition),
+            LeftFist: At(f.GloveCenter(Hand.Left)),
+            RightFist: At(f.GloveCenter(Hand.Right)),
+            PelvisHeight: R((pelvis.Y - _canvas) * s, 0),
+            LeanForward: R(MathF.Asin(Math.Clamp(Vector3.Dot(torsoUp, forward), -1f, 1f)) * 180f / MathF.PI, 0),
+            LeanLeft: R(MathF.Asin(Math.Clamp(Vector3.Dot(torsoUp, left), -1f, 1f)) * 180f / MathF.PI, 0),
+            Facing: R(facing, 0), // 胸の向きと相手の方向のずれ [度]（+ は左を向いている）
+            Distance: R(Vector3.Distance(new Vector3(f.ChestPosition.X, 0f, f.ChestPosition.Z), new Vector3(opponent.ChestPosition.X, 0f, opponent.ChestPosition.Z)) * s, 0),
+            Stamina: R(f.Stamina * 100f, 0),
+            Consciousness: R(f.Consciousness * 100f, 0),
+            Down: f.IsKnockedDown,
+            Technique: caption.Technique,
+            Defense: caption.Defense);
     }
 
-    public void Write(string path)
-    {
-        var json = JsonSerializer.Serialize(new
-        {
-            units = "長さは選手の身長に合わせた人の大きさの cm（前 = 相手の方、左 = 本人の左、高さ = マットから）。speed は人の大きさの m/s。momentum・energy は試合の中の値。",
-            red = _redName,
-            blue = _blueName,
-            samples = _samples,
-            hits = _hits,
-            breaks = _breaks,
-        }, JsonOptions);
-        File.WriteAllText(path, json);
-    }
+    /// <summary>ここまでの記録（実行時の実況が読む。書き出す <see cref="Write"/> と同じ中身）。</summary>
+    public TelemetryLog Log => new(Units, _redName, _blueName, _samples, _hits, _breaks);
+
+    private const string Units = "長さは選手の身長に合わせた人の大きさの cm（前 = 相手の方、左 = 本人の左、高さ = マットから）。speed は人の大きさの m/s。momentum・energy は試合の中の値。";
+
+    public void Write(string path) => File.WriteAllText(path, JsonSerializer.Serialize(Log, JsonOptions));
+
+    /// <summary>書き出した記録（<c>*.telemetry.json</c>）を読む。</summary>
+    public static TelemetryLog Read(string path)
+        => JsonSerializer.Deserialize<TelemetryLog>(File.ReadAllText(path), JsonOptions) ?? throw new InvalidDataException($"生の記録が読めません: {path}");
 }
