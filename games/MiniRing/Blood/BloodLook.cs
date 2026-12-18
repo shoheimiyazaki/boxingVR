@@ -8,17 +8,17 @@ namespace MiniRing;
 /// </summary>
 public sealed record BloodLook
 {
-    /// <summary>薄い血の膜の色（#C72C3B）。</summary>
-    public Vector3 ThinColor { get; init; } = new(0.780f, 0.172f, 0.231f);
+    /// <summary>薄い血の膜・空中の筋と滴の色（#780A12。2026-12-19 に 2 度暗く濃くした。元は #C72C3B）。</summary>
+    public Vector3 ThinColor { get; init; } = new(0.470f, 0.040f, 0.070f);
 
-    /// <summary>厚い血の膜の色（#38090F）。</summary>
-    public Vector3 ThickColor { get; init; } = new(0.220f, 0.035f, 0.059f);
+    /// <summary>厚い血の膜の色（#240509）。</summary>
+    public Vector3 ThickColor { get; init; } = new(0.140f, 0.018f, 0.035f);
 
     /// <summary>乾いた血の色（#622E24）。</summary>
     public Vector3 DryColor { get; init; } = new(0.384f, 0.180f, 0.141f);
 
     /// <summary>血だまりの芯の色（黒に近い赤）。</summary>
-    public Vector3 CoreColor { get; init; } = new(0.090f, 0.008f, 0.016f);
+    public Vector3 CoreColor { get; init; } = new(0.060f, 0.004f, 0.009f);
 
     /// <summary>金属度（血は誘電体: 0）。</summary>
     public float Metallic { get; init; }
@@ -81,6 +81,49 @@ public sealed record BloodLook
 
     /// <summary>噴流の勢いが十分に時間が経ったときに残る割合（0..1。口の損失の見た目の値）。</summary>
     public float JetFadeFloor { get; init; } = 0.45f;
+
+    /// <summary>
+    /// 床・体表に溜める血の量の見た目の倍率（失った血の量に対して、見える液体の量）。<b>描画の量だけ</b>に効き、出血量・血の減る速さ・噴流の速さや飛ぶ距離には効かない。
+    /// 実物では 1 L の出血が 1 m² 近い血だまりになるが、画面の人形は小さく、滴は細かい点にばらけて見えにくいので、床と体表に溜まる量を増やして損傷の深刻さを伝える。
+    /// 近道（DEBT「血の液膜」）。
+    /// </summary>
+    public float VisualBloodVolumeMultiplier { get; init; } = 1.5f;
+
+    /// <summary>
+    /// 床の液膜の広がる速さ [m²/s]（厚さ <see cref="BloodFilm.ReferenceDepth"/> の膜での拡散係数。薄い膜ほど厚さの 3 乗で遅く、縁で止まる）。
+    /// 粘い液体が自分の重さで広がる式（薄膜の潤滑近似）の係数を、見た目の速さに合わせた値。
+    /// </summary>
+    public float PoolSpreadRate { get; init; } = 4e-3f;
+
+    /// <summary>小さな滴が、近くの濡れた膜に引き寄せられて混ざる距離 [m]（縁の毛管力で滴が膜へ引き込まれる）。</summary>
+    public float PoolMergeRadius { get; init; } = 0.06f;
+
+    /// <summary>体表の膜が流れずに保つ厚さの倍率（濡れ・付着のしやすさ。大きいほど血が体に残って溜まる）。</summary>
+    public float SurfaceAdhesion { get; init; } = 1.6f;
+
+    /// <summary>体表を伝う速さの倍率（薄膜が斜面を下る速さ ρ g h² sinθ / 3μ に掛ける）。</summary>
+    public float SurfaceFlowSpeed { get; init; } = 1f;
+
+    /// <summary>血の液膜の最大の不透明度（0..1）。薄い膜は厚さに応じて下の色（床・皮膚）が透け、これを上限に濃くなる。</summary>
+    public float BloodFilmOpacity { get; init; } = 0.95f;
+
+    /// <summary>
+    /// 空中の血の筋の見かけの粘度の倍率（血の粘度 3.5 mPa·s に掛ける）。筋が細かい粒にちぎれず、粘い液体のようにゆっくり括れて、
+    /// 長い塊（ひも）に分かれる。粘度が上がると筋が滴に分かれる時間と波長が伸びる（オーネゾルゲ数: <see cref="BloodFluid.Ohnesorge"/>）。描画だけに効く近道（DEBT「血の液膜」）。
+    /// </summary>
+    public float ThreadViscosityScale { get; init; } = 120f;
+
+    /// <summary>描く滴の体積の下限 [m³]。これより小さい滴（霧・小さな付随滴）は描かず、近くの大きな滴・床の膜に混ぜる。細かい粒の点描にならないための値。</summary>
+    public float MinDropVolume { get; init; } = 6e-8f;
+
+    /// <summary>切れた筋の塊が両端の速さをそろえる時間 [s]（粘性で塊の中の速さの差がならされる）。</summary>
+    public float SlugSettleSeconds { get; init; } = 0.06f;
+
+    /// <summary>切り離された破片が抱えている、にじみ出る血の割合（破片の肉の体積に対して）。実物では灌流した肉の血は体積の数 %。</summary>
+    public float FragmentBloodFraction { get; init; } = 0.03f;
+
+    /// <summary>破片の血が断面からにじみ出て尽きるまでの時定数 [s]（指数で減る）。</summary>
+    public float FragmentDrainSeconds { get; init; } = 8f;
 
     /// <summary>命中の瞬間の飛沫の量に掛ける（持続する出血とは独立）。</summary>
     public float SplashScale { get; init; } = 0.8f;

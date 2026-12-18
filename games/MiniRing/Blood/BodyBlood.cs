@@ -13,13 +13,17 @@ namespace MiniRing;
 /// セルの膜が保てる厚さ（<see cref="Retain"/>）を超えた分だけ流れる。</item>
 /// <item>滴り: 流れの行き止まりで下が空いているセルに <see cref="BloodFluid.DripVolume"/> 以上溜まると、1 滴が離れて落ちる。</item>
 /// <item>壊れたボクセル: セルが空になればそのセルの血は消える。露出しなくなったセル（周りが埋まった）も消す。</item>
-/// <item>見た目: 濡れたセルを少し大きな光沢のある立方体で覆う（膜の厚さで薄い赤 → 暗い赤、血が止まって時間が経つと赤褐色・つや消し）。</item>
+/// <item>見た目: 濡れたセルを、体の組織の色とは別に決めた血の膜の色（厚さで薄い赤 → 暗い赤、血が止まって時間が経つと赤褐色・つや消し）で覆う。
+/// 膜の不透明度は厚さで決まり（<see cref="BloodLook.BloodFilmOpacity"/>）、薄い膜は下の皮膚の色が透け、厚くなるほど血の色になる。</item>
 /// </list>
 /// </summary>
 internal sealed class BodyBlood
 {
     /// <summary>セルの表面に残る血の膜の厚さ [m]（濡れた面が保つ厚さ。これを超えた分だけ流れる）。</summary>
     public const float Retain = 1.5e-4f;
+
+    /// <summary>1 つの破片の断面で、血がにじみ出るセルの上限（多ければ間引く）。</summary>
+    public const int MaxSeepCells = 120;
 
     /// <summary>描く濡れたセルの上限（超えたら古いものから捨てる）。</summary>
     public const int Capacity = 1800;
@@ -33,6 +37,9 @@ internal sealed class BodyBlood
     /// <summary>1 つのセルから 1 回の流れの計算で離れる滴の上限。</summary>
     public const int MaxDripsPerStep = 4;
 
+    /// <summary>膜の不透明度が 1 − 1/e になる厚さ [m]（これより薄い膜は皮膚が透ける）。</summary>
+    public const float OpaqueDepth = 9e-5f;
+
     /// <summary>流れを数える間隔 [s]（30 Hz）。</summary>
     public const float FlowStep = 1f / 30f;
 
@@ -41,6 +48,7 @@ internal sealed class BodyBlood
     private readonly Dictionary<VoxelPart, Dictionary<int, WetCell>> _wet = [];
     private readonly Dictionary<(VoxelPart, int), (int Version, int Cell)> _woundCells = [];
     private readonly List<Bound> _bounds = [];
+    private readonly Dictionary<VoxelPart, Reservoir> _reservoirs = [];
     private readonly List<Move> _moves = [];
     private readonly List<int> _gone = [];
     private float _flowClock;
@@ -75,6 +83,104 @@ internal sealed class BodyBlood
     }
 
     /// <summary>
+    /// 切り離された物（つながりで分かれた破片・関節から外れた部位）に、本体と同じ膜を持たせる: 初めて見たとき、破片が抱えている血
+    /// （肉の体積 × <see cref="BloodLook.FragmentBloodFraction"/> × 見た目の倍率）を溜めておき、断面（元の表面でない露出したセル）から
+    /// 時定数 <see cref="BloodLook.FragmentDrainSeconds"/> で膜へにじみ出させる。そこから先は体と同じ流れ・滴り・不透明度・光沢。
+    /// 飛んできた血の塊も当たる（<see cref="Catch"/>）。
+    /// </summary>
+    public void TrackDetached(IEnumerable<VoxelPart> detached, BloodLook look)
+    {
+        foreach (var part in detached)
+        {
+            var grid = part.Body.Grid;
+            var toWorld = part.Body.GridToWorld();
+            if (!Matrix4x4.Invert(toWorld, out var inverse))
+            {
+                continue;
+            }
+
+            if (!_reservoirs.ContainsKey(part))
+            {
+                var (w, h, d) = grid.Dimensions;
+                var occupied = 0;
+                for (var i = 0; i < w * h * d; i++)
+                {
+                    occupied += grid.AtIndex(i) != 0 ? 1 : 0;
+                }
+
+                var cell = grid.CellSize;
+                _reservoirs[part] = new Reservoir(occupied * cell.X * cell.Y * cell.Z * look.FragmentBloodFraction * VolumeScale, -1, []);
+            }
+
+            if (!_bounds.Exists(b => b.Part == part))
+            {
+                _bounds.Add(new Bound(part, Vector3.Transform(Vector3.Zero, toWorld), grid.HalfExtents.Length() + (grid.CellSize.X * 0.5f), inverse));
+            }
+        }
+    }
+
+    /// <summary>破片の血を断面のセルへにじませる（流れの計算の前、<see cref="FlowStep"/> ごと）。</summary>
+    private void Seep(float dt, BloodLook look)
+    {
+        foreach (var (part, reservoir) in _reservoirs)
+        {
+            if (reservoir.Volume <= 1e-12f)
+            {
+                continue;
+            }
+
+            var grid = part.Body.Grid;
+            var cutCells = reservoir.CutCells;
+            if (reservoir.Version != grid.Version)
+            {
+                cutCells = CutCells(grid);
+            }
+
+            if (cutCells.Length == 0)
+            {
+                _reservoirs[part] = reservoir with { Version = grid.Version, CutCells = cutCells };
+                continue;
+            }
+
+            var released = reservoir.Volume * (1f - MathF.Exp(-dt / MathF.Max(0.1f, look.FragmentDrainSeconds)));
+            foreach (var cell in cutCells)
+            {
+                Deposit(part, cell, released / cutCells.Length);
+            }
+
+            _reservoirs[part] = new Reservoir(reservoir.Volume - released, grid.Version, cutCells);
+        }
+    }
+
+    /// <summary>断面のセル（元の表面でなく、露出しているセル）。多すぎれば等間隔に間引く（<see cref="MaxSeepCells"/>）。</summary>
+    private static int[] CutCells(VoxelGrid grid)
+    {
+        var (w, h, d) = grid.Dimensions;
+        var all = new List<int>();
+        for (var z = 0; z < d; z++)
+        {
+            for (var y = 0; y < h; y++)
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    if (grid.At(x, y, z) != 0 && !grid.IsOriginalSurface(x, y, z) && Exposed(grid, x, y, z))
+                    {
+                        all.Add(grid.Index(x, y, z));
+                    }
+                }
+            }
+        }
+
+        if (all.Count <= MaxSeepCells)
+        {
+            return [.. all];
+        }
+
+        var stride = (float)all.Count / MaxSeepCells;
+        return [.. Enumerable.Range(0, MaxSeepCells).Select(i => all[(int)(i * stride)])];
+    }
+
+    /// <summary>
     /// 空中の血の塊（位置 <paramref name="position"/>、体積 <paramref name="volume"/>）が体のボクセルに当たっていれば、
     /// 当たったセルの膜に足して true を返す（塊は消える）。
     /// </summary>
@@ -99,7 +205,7 @@ internal sealed class BodyBlood
                 continue;
             }
 
-            Deposit(b.Part, grid.Index(x, y, z), volume);
+            Deposit(b.Part, grid.Index(x, y, z), volume * VolumeScale);
             return true;
         }
 
@@ -119,7 +225,7 @@ internal sealed class BodyBlood
 
         if (found.Cell >= 0)
         {
-            Deposit(part, found.Cell, volume);
+            Deposit(part, found.Cell, volume * VolumeScale);
         }
     }
 
@@ -143,13 +249,18 @@ internal sealed class BodyBlood
     }
 
     private float _flowClockNow;
+    private BloodLook _look = BloodLook.Default;
+
+    /// <summary>体に溜まる量の見た目の倍率（<see cref="BloodLook.VisualBloodVolumeMultiplier"/>。描画だけ）。</summary>
+    public float VolumeScale { get; set; } = 1f;
 
     /// <summary>
     /// 血を流す: 重力の向きの斜面を下り、行き止まりで溜まれば滴が離れる（<paramref name="drip"/> に位置と体積を入れる）。
     /// 壊れたセル・露出しなくなったセルは捨てる。
     /// </summary>
-    public void Step(float dt, float now, Action<Vector3, float> drip)
+    public void Step(float dt, float now, Action<Vector3, float> drip, BloodLook look)
     {
+        _look = look;
         _flowClockNow = now;
         _flowClock += dt;
         if (_flowClock < FlowStep)
@@ -159,6 +270,7 @@ internal sealed class BodyBlood
 
         var step = _flowClock;
         _flowClock = 0f;
+        Seep(step, look);
         foreach (var (part, cells) in _wet)
         {
             if (cells.Count == 0)
@@ -182,7 +294,7 @@ internal sealed class BodyBlood
         var down = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitY, inverse)); // 局所の重力の向き
         var size = grid.CellSize;
         var area = size.X * size.Y;
-        var retain = Retain * area;
+        var retain = Retain * _look.SurfaceAdhesion * area; // 付着しやすいほど厚い膜が流れずに残る
         _moves.Clear();
         _gone.Clear();
         foreach (var (index, cell) in cells)
@@ -223,7 +335,7 @@ internal sealed class BodyBlood
             if (best >= 0)
             {
                 var h = excess / area;
-                var speed = BloodFluid.Density * BloodFluid.Gravity * h * h * bestSlope / (3f * BloodFluid.Viscosity);
+                var speed = _look.SurfaceFlowSpeed * BloodFluid.Density * BloodFluid.Gravity * h * h * bestSlope / (3f * BloodFluid.Viscosity);
                 var moved = excess * MathF.Min(1f, speed * dt / size.X);
                 _moves.Add(new Move(index, best, moved));
             }
@@ -287,9 +399,16 @@ internal sealed class BodyBlood
                 var (x, y, z) = grid.Coordinates(index);
                 var thickness = cell.Volume / area;
                 var dry = Math.Clamp((now - cell.Fed - DryDelay) / MathF.Max(1f, look.DryingSeconds), 0f, 1f);
-                var color = new Vector4(look.Aged(look.WetColor(thickness * 5f), dry), 1f);
-                var model = Matrix4x4.CreateScale(size * 1.35f) * Matrix4x4.CreateTranslation(grid.CellCenter(x, y, z)) * toWorld;
-                into.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, Finish: new SurfaceFinish(look.Roughness(dry), look.Metallic)));
+                // 組織の色と血の膜は別に決めて、膜の不透明度で重ねる（薄い膜は皮膚が透ける）。
+                var tissue = grid.Palette[grid.AtIndex(index)].Color;
+                var tissueColor = new Vector3(tissue.X, tissue.Y, tissue.Z);
+                var opacity = look.BloodFilmOpacity * (1f - MathF.Exp(-thickness / OpaqueDepth));
+                var blood = look.Aged(look.WetColor(thickness * 8f), dry);
+                var color = new Vector4(Vector3.Lerp(tissueColor, blood, opacity), 1f);
+                var grow = 1.04f + (0.3f * Math.Clamp(thickness / 6e-4f, 0f, 1f)); // 厚い膜ほど盛り上がる
+                var model = Matrix4x4.CreateScale(size * grow) * Matrix4x4.CreateTranslation(grid.CellCenter(x, y, z)) * toWorld;
+                var roughness = float.Lerp(0.7f, look.Roughness(dry), opacity);
+                into.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, Finish: new SurfaceFinish(roughness, look.Metallic)));
             }
         }
     }
@@ -299,6 +418,7 @@ internal sealed class BodyBlood
     {
         _wet.Clear();
         _woundCells.Clear();
+        _reservoirs.Clear();
         _total = 0;
     }
 
@@ -378,6 +498,8 @@ internal sealed class BodyBlood
 
         return [.. list];
     }
+
+    private readonly record struct Reservoir(float Volume, int Version, int[] CutCells);
 
     private readonly record struct WetCell(float Volume, float Fed);
 
