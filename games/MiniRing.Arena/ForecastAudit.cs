@@ -37,7 +37,8 @@ internal static class ForecastAudit
     /// <param name="Swing">そのうち振りかぶりからの軌道の読みだった。</param>
     /// <param name="State">ボットのしていたこと: strike（技の最中。守りは技を出していない間だけ）・block（刃を差し入れて受けている）・evade（守っているが刃は出さず足と頭だけ）・idle。</param>
     /// <param name="Pose">歩の終わりの形（守りの分け方に使う）。</param>
-    internal readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, string? State, Pose? Pose = null);
+    /// <param name="Guess">守りは読みでなく見込みの打ち（<see cref="SwordDefense.Guess"/>）を守っていた。</param>
+    internal readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, string? State, Pose? Pose = null, bool Guess = false);
 
     /// <summary>1 歩の終わりの、赤が感じた形（守りの分け方に使う）: 体の線・相手の刃と拳・自分の刃・守りの計画。</summary>
     internal readonly record struct Pose(Vector3 Origin, Vector3 Top, Vector3 Bottom, bool Blade, Vector3 Hilt, Vector3 Tip, Vector3 FistLeft, Vector3 FistRight,
@@ -101,7 +102,7 @@ internal static class ForecastAudit
         var parallel = o.Int("parallel", 2, min: 1);
         var jobs = seeds.SelectMany(seed => opponents.Select(opp => (Seed: seed, Opp: opp))).ToList();
         var results = new List<Blow>[jobs.Count];
-        var reads = new (int Steps, int Plain, int Forecast, int Swing, int Conceded)[jobs.Count];
+        var reads = new (int Steps, int Plain, int Forecast, int Swing, int Conceded, int Striking, int Guarding, int Guessing)[jobs.Count];
         Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = parallel }, j =>
         {
             (results[j], reads[j], _) = Audit(who, jobs[j].Opp, jobs[j].Seed, seconds, strikeSpeed);
@@ -119,7 +120,7 @@ internal static class ForecastAudit
     }
 
     /// <summary>1 試合を回し、赤が受けた打ちと、読みのあった歩の数（全部・今の読み・予備動作の読み・そのうち振りかぶりの読み）と、試合の結果を返す。</summary>
-    internal static (List<Blow> Blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded) Reads, RosterLeague.BoutOutcome Outcome) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed,
+    internal static (List<Blow> Blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded, int Striking, int Guarding, int Guessing) Reads, RosterLeague.BoutOutcome Outcome) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed,
         Action<BoxingGame, float, string>? frame = null)
     {
         var samples = new List<ReadSample>();
@@ -169,7 +170,8 @@ internal static class ForecastAudit
                 Classify(samples, at, readAt, kind)));
         }
 
-        var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing), red?.Conceded ?? 0);
+        var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing), red?.Conceded ?? 0,
+            samples.Count(s => s.State == "strike"), samples.Count(s => s.State is "block" or "evade"), samples.Count(s => s.Guess));
         return (result, reads, outcome);
     }
 
@@ -315,13 +317,14 @@ internal static class ForecastAudit
         return earliest < 0 ? -1f : (at - earliest + 1) * StepDt;
     }
 
-    private static string Report(string who, List<FighterCharacter> opponents, List<int> seeds, float seconds, float strikeSpeed, List<Blow> blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded)[] reads)
+    private static string Report(string who, List<FighterCharacter> opponents, List<int> seeds, float seconds, float strikeSpeed, List<Blow> blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded, int Striking, int Guarding, int Guessing)[] reads)
     {
         var text = new StringBuilder();
         text.AppendLine(Inv, $"forecastaudit {who}: opponents {string.Join(',', opponents.Select(c => c.Id))}; seeds {string.Join(',', seeds)}; {seconds:0} s; strike speed {strikeSpeed:0.#} arm/s");
         text.AppendLine(Inv, $"look back {LookBack} s, gap {Gap} s, windup = forecast read at least {Earlier} s earlier than the plain read");
         var steps = reads.Sum(r => r.Steps);
         text.AppendLine(Inv, $"steps with a read: plain {Share(reads.Sum(r => r.Plain), steps)}, forecast {Share(reads.Sum(r => r.Forecast), steps)}, of which a windup (swing) {Share(reads.Sum(r => r.Swing), steps)}; techniques conceded (race) {reads.Sum(r => r.Conceded)}");
+        text.AppendLine(Inv, $"steps striking {Share(reads.Sum(r => r.Striking), steps)}, guarding {Share(reads.Sum(r => r.Guarding), steps)}, of which on a guess (SwordDefense.Guess) {Share(reads.Sum(r => r.Guessing), steps)}");
         text.AppendLine();
         Table(text, "all blows taken", blows);
         foreach (var opp in opponents)
@@ -449,7 +452,7 @@ internal static class ForecastAudit
                     weapon.Held, weapon.Grip, weapon.Grip + (weapon.Blade * weapon.Reach), _bot.Defending ? _bot.Plan : null, _bot.Defense, sense.ArmReach, sense.Arena,
                     _bot.Defending && _bot.Plan is { } plan ? WeaponDefense.PathShortfall(sense, plan.Threat, _bot.Defense, plan.Move, plan.Head, plan.WalkSpeed).Max : float.NaN,
                     command.MoveWorld, command.Step);
-                Last = Last with { State = _bot.Striking ? "strike" : _bot.Blocking ? "block" : _bot.Defending ? "evade" : "idle", Pose = pose };
+                Last = Last with { State = _bot.Striking ? "strike" : _bot.Blocking ? "block" : _bot.Defending ? "evade" : "idle", Pose = pose, Guess = _bot.Guessing && _bot.Defending };
             }
 
             return command;
