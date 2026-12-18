@@ -62,9 +62,10 @@ internal static class ForecastAudit
     /// <param name="FromStrike">守りを決める直前（0.1 s 以内）に技の最中だった。</param>
     /// <param name="WalkSpeed">歩く速さ [m/s]。</param>
     /// <param name="PlanMove">最初の計画の足の指令の大きさ（1 = 歩く速さ）。</param>
+    /// <param name="Striking">守りの計画がある歩のうち、技を続けていた（打ちの競りで打ち切らなかった）歩の割合。</param>
     /// <param name="Sprang">守りの間に脚のバネの一気の動き（<see cref="FighterCommand.Step"/>）を出した。</param>
     internal readonly record struct GuardMiss(string Class, float Decided, float Planned, float Moved, float PlanGap, float BlockGap,
-        float Command = float.NaN, float Steady = float.NaN, float StartSpeed = float.NaN, float MeanSpeed = float.NaN, bool FromStrike = false, bool Sprang = false, float WalkSpeed = float.NaN, float PlanMove = float.NaN)
+        float Command = float.NaN, float Steady = float.NaN, float StartSpeed = float.NaN, float MeanSpeed = float.NaN, bool FromStrike = false, bool Sprang = false, float WalkSpeed = float.NaN, float PlanMove = float.NaN, float Striking = float.NaN)
     {
         public static GuardMiss None { get; } = new("-", float.NaN, float.NaN, float.NaN, float.NaN, float.NaN);
     }
@@ -229,6 +230,7 @@ internal static class ForecastAudit
         var dir = dirSource.LengthSquared() > 1e-8f ? Vector3.Normalize(dirSource) : planned.LengthSquared() > 1e-8f ? Vector3.Normalize(planned) : Vector3.Zero;
         float command = 0f, steady = 0f, speed = 0f;
         var sprang = false;
+        var striking = 0;
         var n = at - start + 1;
         for (var k = start; k <= at; k++)
         {
@@ -237,13 +239,14 @@ internal static class ForecastAudit
             var m = (now.Plan?.Move ?? Vector3.Zero) with { Y = 0f };
             steady += m.LengthSquared() > 1e-8f ? Vector3.Dot(Vector3.Normalize(m), dir) : 0f;
             sprang |= now.Step != Vector3.Zero;
+            striking += samples[k].State == "strike" ? 1 : 0;
             speed += k > 0 && samples[k - 1].Pose is { } before ? Vector3.Dot((now.Origin - before.Origin) with { Y = 0f }, dir) / StepDt : 0f;
         }
 
         var startSpeed = start > 0 && samples[start - 1].Pose is { } prev ? Vector3.Dot((first.Origin - prev.Origin) with { Y = 0f }, dir) / StepDt : float.NaN;
         var fromStrike = Enumerable.Range(Math.Max(0, start - 6), Math.Min(6, start)).Any(k => samples[k].State == "strike");
         return new GuardMiss(cls, n * StepDt, planned.Length() / reach, along / reach, planGap / reach, block,
-            command / n, steady / n, startSpeed, speed / n, fromStrike, sprang, plan.WalkSpeed, (plan.Move with { Y = 0f }).Length());
+            command / n, steady / n, startSpeed, speed / n, fromStrike, sprang, plan.WalkSpeed, (plan.Move with { Y = 0f }).Length(), striking / (float)n);
 
         // 相手の刃（拳の打ちなら近い方の拳）の線と、線分 ab のいちばん近い距離 [m]。
         static float Gap(Pose now, bool weapon, Vector3 a, Vector3 b) =>
@@ -382,7 +385,7 @@ internal static class ForecastAudit
                 var feet = timed.Count == 0 ? string.Empty : string.Create(Inv,
                     $"\n             decided >= 0.15 s ({timed.Count}): command along the plan {timed.Average(b => b.Guard.Command):0.00} walk, plan steady {timed.Average(b => b.Guard.Steady):0.00}, " +
                     $"body speed along the plan at the decision {timed.Where(b => !float.IsNaN(b.Guard.StartSpeed)).Select(b => b.Guard.StartSpeed).DefaultIfEmpty(0f).Average():0.00} m/s, mean {timed.Average(b => b.Guard.MeanSpeed):0.00} m/s, " +
-                    $"plan move {timed.Average(b => b.Guard.PlanMove):0.00} walk, walk speed {timed.Average(b => b.Guard.WalkSpeed):0.00} m/s, right after a technique {Share(timed.Count(b => b.Guard.FromStrike), timed.Count)}, spring step {Share(timed.Count(b => b.Guard.Sprang), timed.Count)}");
+                    $"plan move {timed.Average(b => b.Guard.PlanMove):0.00} walk, walk speed {timed.Average(b => b.Guard.WalkSpeed):0.00} m/s, right after a technique {Share(timed.Count(b => b.Guard.FromStrike), timed.Count)}, spring step {Share(timed.Count(b => b.Guard.Sprang), timed.Count)}, still striking {timed.Average(b => b.Guard.Striking):P0} of the steps");
                 text.AppendLine(Inv, $"    {cls,-8} {c.Count,4} ({Share(c.Count, part.Count)}), damage {c.Sum(b => b.Damage),6:0.0} ({Share(c.Sum(b => b.Damage), damage)}), decided {c.Average(b => b.Guard.Decided):0.000} s before, " +
                     $"planned shift {planned:0.00} arm, moved {moved:0.00} arm, plan gap {c.Average(b => b.Guard.PlanGap):0.00} arm{blockText}; zones {string.Join(' ', c.GroupBy(b => b.Zone).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}"))}{feet}");
             }
@@ -409,6 +412,9 @@ internal static class ForecastAudit
     {
         private readonly SwordsmanBot? _bot = Find(inner);
 
+        /// <summary>武器を失ったら拳のボットへ替える包み。替わった後は剣士のボットが読まれず、守りの状態が止まったまま残るので、監査から外す。</summary>
+        private readonly DisarmedFallback? _fallback = FindFallback(inner);
+
         public ReadSample Last { get; set; } = previous?.Last ?? default;
 
         /// <summary>このラウンドまでに打ちの競りで捨てた技の数（<see cref="SwordsmanBot.Conceded"/>、ラウンドごとに作り直されたボットの和）。</summary>
@@ -416,6 +422,13 @@ internal static class ForecastAudit
 
         public FighterCommand Read(in FighterSense sense, float dt)
         {
+            if (_bot is not null && _fallback is { Disarmed: true })
+            {
+                var fists = inner.Read(sense, dt);
+                Last = Last with { State = "disarmed", Pose = null };
+                return fists;
+            }
+
             if (_bot is not null)
             {
                 var defense = _bot.Defense;
@@ -450,6 +463,28 @@ internal static class ForecastAudit
         private IFighterControl Inner => inner;
 
         /// <summary>包み（脳・倒れた相手への攻め・組み技）を、操作元の型の欄をたどってほどき、中の剣士を探す（道具だけの近道）。</summary>
+        private static DisarmedFallback? FindFallback(IFighterControl control)
+        {
+            for (var depth = 0; depth < 8; depth++)
+            {
+                if (control is DisarmedFallback fallback)
+                {
+                    return fallback;
+                }
+
+                var next = control.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                    .Where(f => typeof(IFighterControl).IsAssignableFrom(f.FieldType)).Select(f => f.GetValue(control) as IFighterControl).FirstOrDefault(c => c is not null);
+                if (next is null)
+                {
+                    return null;
+                }
+
+                control = next;
+            }
+
+            return null;
+        }
+
         private static SwordsmanBot? Find(IFighterControl control)
         {
             for (var depth = 0; depth < 8; depth++)
