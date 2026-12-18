@@ -457,9 +457,9 @@ public static class CharacterRoster
 
         foreach (var (k, v) in p)
         {
-            if (!double.IsFinite(v) || k.Length == 0 || !k.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '.'))
+            if (!double.IsFinite(v) || k.Length == 0 || !k.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '.' or '-'))
             {
-                throw new InvalidDataException($"mind.params の '{k}' = {v}: 名前は英数字・_・.、値は有限の数。");
+                throw new InvalidDataException($"mind.params の '{k}' = {v}: 名前は英数字・_・.・-、値は有限の数。");
             }
         }
 
