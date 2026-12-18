@@ -152,6 +152,17 @@ internal sealed class HallStore
 
         System.IO.Directory.CreateDirectory(folder);
         File.WriteAllText(path, root.ToJsonString(Pretty));
+        // 脳のスクリプト（パッケージの mind/*.luau）も一緒に凍結する（docs/plans/LUAU_BRAIN_PLAN.md）
+        var mind = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(source))!, "mind");
+        if (System.IO.Directory.Exists(mind))
+        {
+            System.IO.Directory.CreateDirectory(Path.Combine(folder, "mind"));
+            foreach (var script in System.IO.Directory.GetFiles(mind, "*.luau"))
+            {
+                File.Copy(script, Path.Combine(folder, "mind", Path.GetFileName(script)));
+            }
+        }
+
         FighterCharacter loaded;
         try
         {

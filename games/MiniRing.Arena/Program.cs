@@ -82,6 +82,7 @@ try
         "lungelab" => MiniRing.Arena.LungeLab.Run(Options.Parse(argv[1..], "weapon", "forms", "seed", "out", "landing", "reach", "video", "slow", "sweep", "threads", "pushed")),
         "maailab" => MaaiLabCommand(Options.Parse(argv[1..], "chars", "focus", "bouts", "seconds", "seed", "referee", "parallel", "out", "json", "csv", "ranges")),
         "hall" => MiniRing.Arena.Hall.HallCommand.Run(argv[1..]),
+        "luauprobe" => MiniRing.Arena.LuauProbe.Run(Options.Parse(argv[1..], "red", "blue", "seeds", "seconds", "script", "red-only")),
         "educonfirm" => EduConfirm.Run(Options.Parse(argv[1..], "a", "b", "opponents", "seeds", "seconds", "parallel", "label-a", "label-b", "question", "out", "log")),
         "rosterleague" => RosterLeagueCommand(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "referee", "out", "parallel", "set", "ab", "layered", "plain", "wear", "matrix", "gameplan")),
         "staminalab" => StaminaLabCommand(Options.Parse(argv[1..], "variants", "bots", "bouts", "seconds", "seed", "tv", "out")),
@@ -2904,6 +2905,8 @@ static int Video(Options o)
             var off = string.Join(",", fighter.AllParts.Where(id => !fighter.Owns(id)).Select(id => fighter.KindOf(id).ToString()).Distinct());
             Console.WriteLine($"body {name}: torso/head pieces {torso} off [{off}] dead {fighter.DeathCause ?? "-"}");
         }
+
+        Console.WriteLine($"blood: pools {finished.Spill.Pools} cast-offs {finished.Spill.CastOffs} tissue marks {finished.Spill.TissueMarks}");
     }
 
     return 0;

@@ -124,6 +124,8 @@ internal static class KitBout
             RedControlStyle = null,
             CpuControlStyle = null,
             UseWeaponBots = false,
+            PlayerScript = null, // 入力元を差し替えたので、キャラの脳（mind/*.luau）も使わない
+            CpuScript = null,
         };
         using var game = new BoxingGame(seed: seed, corners: corners);
         return Count(game, fighter.Id, opponent.Id, seed, seconds, null, null);
@@ -136,7 +138,7 @@ internal static class KitBout
         {
             // 青の武器を外し、赤の操作元は通常のキャラ解決を維持する。
             corners = corners with { Cpu = _ => new DummyControl(mode), CpuWeapon = null,
-                CpuControlStyle = null };
+                CpuControlStyle = null, CpuScript = null };
         }
         using var game = new BoxingGame(seed: seed, corners: corners);
         return Count(game, red.Id, dummy is null ? blue.Id : $"dummy:{dummy.Value.ToString().ToLowerInvariant()}", seed, seconds, null, null);

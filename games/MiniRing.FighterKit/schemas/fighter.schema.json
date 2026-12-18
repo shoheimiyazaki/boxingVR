@@ -17,7 +17,8 @@
       "description": "入力元（ボット）の選び方。無ければ体と教科書から自動。Controller selection; omit for automatic.",
       "properties": {
         "controller": { "enum": ["boxer", "swordsman", "club", "claw", "jujutsu"], "description": "自動と同じか、組み技の教科書を持つ人の boxer だけ受け付ける。Must match the automatic choice (or boxer for a grappler)." },
-        "scripts": { "type": "array", "maxItems": 0, "items": { "type": "string" }, "description": "予約（段 P4: Luau）。空でなければ断る。Reserved; must be empty." }
+        "scripts": { "type": "array", "maxItems": 1, "items": { "type": "string", "pattern": "^mind/[^/]+\\.luau$" }, "description": "脳のスクリプト（Luau）の入口 1 本。パッケージの mind/ に置く。Entry Luau brain script inside the package's mind/ folder." },
+        "params": { "type": "object", "additionalProperties": { "type": "number" }, "propertyNames": { "pattern": "^[A-Za-z0-9_.-]+$" }, "description": "脳の数（スクリプトの全局 params）。教育として鍛える係数。Brain parameters exposed to the script as params." }
       }
     },
     "org": { "type": "string", "pattern": "^[a-z0-9_-]+$", "description": "団体の id（wvc・vfc・ivf）。無ければ wvc。Organisation id." },
