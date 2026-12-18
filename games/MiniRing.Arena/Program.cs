@@ -193,7 +193,7 @@ try
         "title" => TitleCommand(Options.Parse(argv[1..], "org", "winner", "loser", "out")),
         "circuit" => MiniRing.Arena.Circuit.CircuitCommand.Run(argv[1..]),
         "fighter" => MiniRing.Arena.FighterPackageCommand.Run(argv[1..]),
-        "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org")),
+        "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org", "hitlog")),
         "video" => Video(Options.Parse(argv[1..], "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", BalanceStage.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
         "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster")),
@@ -3008,9 +3008,110 @@ static int TvScoutCommand(Options o)
     var blueWeapon = o.Get("blue-weapon") is { } bw ? Enum.Parse<MiniRing.Weapons.WeaponKind>(bw, ignoreCase: true) : blueCharacter?.Weapon;
     Console.WriteLine($"{redCharacter?.Id ?? red.Name}({redWear}{(redWeapon is null ? "" : "+" + redWeapon)}) vs {blueCharacter?.Id ?? blue.Name}({blueWear}{(blueWeapon is null ? "" : "+" + blueWeapon)}), {rounds} R");
     var org = OrgOption(o) ?? Organization.Default;
+    // --hitlog <接頭辞>: 種ごとに、その試合の当たり・骨・切断の年表（hitlog と同じ形）を <接頭辞>_seed<種>.hits.csv / .hits.txt に書く（読むだけ。試合は変えない）。
+    var hitlogPrefix = o.Get("hitlog");
+    var hitlogs = new Dictionary<int, MiniRing.Diagnostics.HitLog>();
+    var cellLogs = new Dictionary<int, System.Text.StringBuilder>();
+    var holdLogs = new Dictionary<int, System.Text.StringBuilder>();
+    var accelLogs = new Dictionary<int, Dictionary<string, List<float>>>();
     var results = TvScout.Run(red, blue, redWear, blueWear, redWeapon, blueWeapon,
         rounds, o.List("seeds", ["1", "2", "3", "4", "5", "6", "7", "8"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)), speed, o.Int("fps", 30, min: 10),
-        redCharacter, blueCharacter, Referee(o), o.Float("break", MiniRing.MatchRules.Tv.BreakSeconds, min: 1f), org);
+        redCharacter, blueCharacter, Referee(o), o.Float("break", MiniRing.MatchRules.Tv.BreakSeconds, min: 1f), org,
+        hitlogPrefix is null ? null : (Func<int, MiniRing.BoxingGame, Action<float>?>)((seed, game) =>
+        {
+            var log = new MiniRing.Diagnostics.HitLog(game);
+            hitlogs[seed] = log;
+            // 腕の部位ごとの残りセル（肉・骨）を 0.05 秒ごとに残す: 削れたセル数を数字で見る（読むだけ）。
+            var cells = new System.Text.StringBuilder("time\tfighter\tpart\tbody\tflesh\tbone\twields\n");
+            cellLogs[seed] = cells;
+            var next = 0f;
+            // 肘の保持力（組織がちぎれずに耐える力）の最初の値と、前腕の加速度の幅（読むだけ）。
+            var holdLog = new System.Text.StringBuilder();
+            holdLogs[seed] = holdLog;
+            var accel = new Dictionary<string, List<float>>();
+            accelLogs[seed] = accel;
+            var lastVelocity = new Dictionary<string, System.Numerics.Vector3>();
+            var lastTime = 0f;
+            var first = true;
+            return time =>
+            {
+                log.Record(time);
+                var step = time - lastTime;
+                lastTime = time;
+                foreach (var (who, fighter) in new[] { ("red", game.Player), ("blue", game.Cpu) })
+                {
+                    foreach (var hand in new[] { MiniRing.Hand.Left, MiniRing.Hand.Right })
+                    {
+                        var key = $"{who}.{hand}";
+                        var forearmId = fighter.ForearmId(hand);
+                        var upperId = fighter.UpperArmId(hand);
+                        if (first && fighter.Voxels is { } vox)
+                        {
+                            holdLog.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                                $"{key}: forearm mass {game.World.GetMass(forearmId):0.00} kg, upper {game.World.GetMass(upperId):0.00} kg, elbow hold F0 {vox.JointHold(upperId, forearmId):0} N"));
+                        }
+
+                        var v = game.World.GetState(forearmId).LinearVelocity;
+                        if (!first && step > 0f && lastVelocity.TryGetValue(key, out var previous))
+                        {
+                            if (!accel.TryGetValue(key, out var list)) { accel[key] = list = []; }
+                            list.Add((v - previous).Length() / step);
+                        }
+
+                        lastVelocity[key] = v;
+                    }
+                }
+
+                first = false;
+                if (time < next) { return; }
+                next = time + 0.05f;
+                foreach (var (name, fighter) in new[] { ("red", game.Player), ("blue", game.Cpu) })
+                {
+                    if (fighter.Voxels is not { } voxels) { continue; }
+                    foreach (var part in voxels.Parts.Where(q => q.Kind is MiniRing.BodyPartKind.UpperArm or MiniRing.BodyPartKind.Forearm))
+                    {
+                        var grid = part.Body.Grid;
+                        int flesh = 0, bone = 0;
+                        for (var i = 0; i < grid.CellCount; i++)
+                        {
+                            var m = grid.MaterialAt(i);
+                            if (m == 0) { continue; }
+                            if (grid.Palette[m].Tissue == Aigis.Foundation.Voxels.VoxelTissue.Bone) { bone++; } else { flesh++; }
+                        }
+                        var wield = part.Kind == MiniRing.BodyPartKind.Forearm ? (MiniRing.Hand.Left, MiniRing.Hand.Right) is var hs && ((fighter.ForearmId(hs.Item1) == part.Body.BodyId && fighter.Wields(hs.Item1)) || (fighter.ForearmId(hs.Item2) == part.Body.BodyId && fighter.Wields(hs.Item2))) ? 1 : 0 : -1;
+                        cells.Append(string.Create(CultureInfo.InvariantCulture, $"{time:0.000}\t{name}\t{part.Kind}\t{part.Body.BodyId}\t{flesh}\t{bone}\t{wield}\n"));
+                    }
+                }
+            };
+        }));
+    foreach (var (seed, text) in holdLogs)
+    {
+        // 前腕の重心の加速度（歩ごとの速度の差 ÷ 刻み）の幅: 保持力が耐えるべき慣性の力の目安（前腕の質量 × (g + a)）。
+        foreach (var (key, list) in accelLogs[seed].OrderBy(k => k.Key))
+        {
+            list.Sort();
+            float At(double q) => list[Math.Min(list.Count - 1, (int)(q * list.Count))];
+            text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{key}: forearm accel [m/s^2] p50 {At(0.5):0} p90 {At(0.9):0} p99 {At(0.99):0} p99.9 {At(0.999):0} max {list[^1]:0} (n={list.Count})"));
+        }
+
+        File.WriteAllText($"{hitlogPrefix}_seed{seed}.hold.txt", text.ToString(), System.Text.Encoding.UTF8);
+        Console.WriteLine(text.ToString());
+    }
+
+    foreach (var (seed, text) in cellLogs)
+    {
+        File.WriteAllText($"{hitlogPrefix}_seed{seed}.cells.tsv", text.ToString(), System.Text.Encoding.UTF8);
+    }
+    foreach (var (seed, log) in hitlogs)
+    {
+        var path = $"{hitlogPrefix}_seed{seed}";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var all = log.Events;
+        File.WriteAllText(path + ".hits.csv", MiniRing.Diagnostics.HitLogReport.Csv(all), System.Text.Encoding.UTF8);
+        File.WriteAllText(path + ".hits.txt", MiniRing.Diagnostics.HitLogReport.Summary(all, $"hitlog (tvscout): {redCharacter?.Id ?? red.Name} vs {blueCharacter?.Id ?? blue.Name}, org {org.Id}, 種 {seed}", all), System.Text.Encoding.UTF8);
+        Console.WriteLine($"hitlog: {path}.hits.txt / .csv（{all.Count} 行）");
+    }
+
     var roundSeconds = MiniRing.MatchRules.Tv.RoundSeconds;
     Console.WriteLine($"org {org.Id}");
     TvScout.Print(results, rounds, roundSeconds, Console.Out, org.Drama);

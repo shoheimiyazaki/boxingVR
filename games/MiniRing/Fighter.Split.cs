@@ -15,8 +15,65 @@ public sealed partial class Fighter
 {
     /// <summary>つながりを調べ終えた格子の形の版（変わっていない格子は調べ直さない）。</summary>
     private readonly Dictionary<VoxelBody, int> _connectedAt = [];
-
     private readonly List<VoxelPart> _splitScratch = [];
+
+    /// <summary>
+    /// 遠い側の関節（肘・膝・足首）が、掛かる力にちぎれたか（docs/plans/ELBOW_SEVER_DESIGN.md）。関節をまたぐ肉が耐える力（<see cref="BoxerBody.JointHold"/>）が、
+    /// 関節の拘束（玉継手）が先の部位を親の側へ引いている力（引っぱり。押す力は骨が受けるので数えない）を下回った関節の親の部位を
+    /// <paramref name="torn"/> に入れる。先の部位の質量・手に握った武器・打撃で止められた勢いは、どれも拘束が運ぶ力に入っている
+    /// （質量 × 加速度と推定すると、拳が当たって止まった一歩の減速を引っぱりと数えて、ふつうのパンチで腕が落ちた）。保持力は両側の格子が削れるまで
+    /// 前の値のまま（毎歩の確認が割り当てを起こさない）。
+    /// </summary>
+    internal void FindTornJoints(float dt, List<int> torn)
+    {
+        torn.Clear();
+        if (_jointLoad.Length != _joints.Count)
+        {
+            _jointLoad = new float[_joints.Count];
+        }
+
+        if (Voxels is not { } voxels || dt <= 0f)
+        {
+            return;
+        }
+
+        for (var i = 0; i < _joints.Count; i++)
+        {
+            var joint = _joints[i];
+            if (joint.ParentPart < 0 || _detached.Contains(joint.ChildPart) || !voxels.TearsByFlesh(joint.ParentPart)
+                || !_world.HasConstraint(joint.PrimaryConstraintId))
+            {
+                continue;
+            }
+
+            var hold = voxels.JointHoldNow(joint.ParentPart, joint.ChildPart);
+            if (float.IsPositiveInfinity(hold) || _world.GetJointAnchors(joint.PrimaryConstraintId)?.AnchorA is not { } anchor)
+            {
+                continue;
+            }
+
+            var towardParent = anchor - _world.GetState(joint.ChildPart).Position;
+            var length = towardParent.Length();
+            if (length < 1e-6f)
+            {
+                continue;
+            }
+
+            if (!_world.TryGetPinForceOnB(joint.PrimaryConstraintId, dt, out var force))
+            {
+                continue; // 玉継手でない拘束（関節を付け替えた後など）は、引っぱりを読めない
+            }
+
+            // 一歩の尖りを薄める: 引きを JointLoadSeconds の一次の遅れに通す（FighterTuning.JointLoadSeconds）。
+            var pull = Vector3.Dot(force, towardParent / length);
+            var blend = 1f - MathF.Exp(-dt / MathF.Max(_tuning.JointLoadSeconds, 1e-4f));
+            _jointLoad[i] += (pull - _jointLoad[i]) * blend;
+            if (_jointLoad[i] > hold)
+            {
+                torn.Add(joint.ParentPart);
+            }
+        }
+    }
 
     /// <summary>
     /// この歩で削れた部位（と破片）のつながりを調べ、分かれた物質を別の剛体にし、関節の面が断たれた関節を外す。打撃・武器・蹴りの後始末の後に、

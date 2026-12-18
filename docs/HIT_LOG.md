@@ -58,3 +58,7 @@ dotnet run --project games/MiniRing.Arena -c Release -- hitlog [--scene bout|fis
 要約の終わりに、目立つ出来事（最大エネルギーの打撃・最初の倒れ・最初の骨折）の時刻を、同じ試合で別の道具へつなぐコマンドが出る
 （`DiagnosisLinks`、bout と replay の場面）: `motioncard --scene bout ... --from --to`（3 面の残像と軌跡）、`balance --scene bout ... --from --to`（釣り合いの帳簿）。
 `motioncard` の `--hit N` は、記録した体の「N 回目の当たり」で窓を選ぶ別の数え方なので、ここでは時刻（`--from/--to`）を渡す。
+
+## tvscout --hitlog <接頭辞>
+
+`tvscout`（団体・キャラ・種を指定して試合を回す道具）に `--hitlog <接頭辞>` を付けると、種ごとに `<接頭辞>_seed<N>.hits.csv/.hits.txt`（hitlog と同じ形）・`.cells.tsv`（腕の部位の残りセル、0.05 秒ごと）・`.hold.txt`（肘の保持力と前腕の加速度）を書く。読むだけで試合は変えない。

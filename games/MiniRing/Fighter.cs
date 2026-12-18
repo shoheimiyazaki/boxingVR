@@ -136,6 +136,7 @@ public sealed partial class Fighter
     /// <summary>起き上がらない（死んだ・投げで起き上がれない・脚が支えられなくなった）。</summary>
     private bool StaysDown => _stayDown || _legsGaveOut;
     private readonly List<HumanoidRagdoll.JointGroup> _joints;
+    private float[] _jointLoad = []; // 関節ごとの、一次の遅れに通した引き [N]（FindTornJoints）
 
     /// <summary>
     /// 切り落とされて体から外れた部位（切れた所より先にぶら下がっていた部位: 上腕が切れたら前腕、腿が切れたらすねと足）。
@@ -301,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 141; // 141: 統合（枝 claude/katana-lethal の 140 = 出血と脳の酸素 と 枝 claude/weapon-lunge-c4ed40 の 137 = 握り・ステップ）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 142; // 142: 肘・膝・足首の関節が外れる条件を、骨の端の先の 1 セルの有無から、つなぐ肉が耐える力（JointHold）と関節の拘束が引く力の比べに。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1019,7 +1020,8 @@ public sealed partial class Fighter
         }
 
         var m = _tuning.MinMuscleStrength;
-        return Voxels is null ? 1f : m + ((1f - m) * Voxels.Muscle(part) * Innervation(part));
+        // 遠い側の関節（肘・膝・足首）を受ける肉が傷んだ先の部位は、残った断面の割合だけ力が落ちる（保持力の残り。\n        // 見えている欠損と力を揃える: docs/plans/ELBOW_SEVER_DESIGN.md）。
+        return Voxels is null ? 1f : m + ((1f - m) * Voxels.Muscle(part) * Innervation(part) * Voxels.JointHoldRatio(part));
     }
 
     /// <summary>

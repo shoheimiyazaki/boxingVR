@@ -681,12 +681,40 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
         }
 
+        foreach (var fighter in Fighters)
+        {
+            TearJoints(fighter, dt);
+        }
+
         StepProfile.End(StepProfile.Slot.FighterSplit, splitStart);
         var afterStart = StepProfile.Begin();
         DetectGrazes();
         WatchRecoveries();
         CountMatchClock(live && !RoundOver, dt);
         StepProfile.End(StepProfile.Slot.After, afterStart);
+    }
+
+    private readonly List<int> _tornScratch = [];
+
+    /// <summary>
+    /// 遠い側の関節（肘・膝・足首）をつなぐ肉が、関節の拘束が引く力に耐えきれなければちぎれて、先が落ちる
+    /// （<see cref="Fighter.FindTornJoints"/>・<see cref="Voxels.BoxerBody.BreakJointTorn"/>。骨の断ち・折れと同じ <see cref="BreakBone"/> の後始末）。
+    /// </summary>
+    private void TearJoints(Fighter fighter, float dt)
+    {
+        if (fighter.Voxels is not { } body)
+        {
+            return;
+        }
+
+        fighter.FindTornJoints(dt, _tornScratch);
+        for (var i = 0; i < _tornScratch.Count; i++)
+        {
+            if (body.BreakJointTorn(_tornScratch[i]) is { } torn)
+            {
+                BreakBone(fighter, torn, 1f, "joint-torn");
+            }
+        }
     }
 
     /// <summary>

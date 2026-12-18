@@ -1757,31 +1757,28 @@ public sealed partial class BoxerBody
         int? far = _holdsFarEnd.Contains(bodyId) ? (part.DistalHigh ? span.High + 1 : span.Low - 1) : null;
         var (low, high) = part.DistalHigh ? ((int?)near, far) : (far, (int?)near);
         var grid = part.Body.Grid;
-        var slice = grid.FindBoneBreak(axis, fromHigh: !part.DistalHigh, low, high) ?? EmptyJointSlice(grid, _originals[part].Materials, axis, span, part.DistalHigh, far is not null);
+        var slice = grid.FindBoneBreak(axis, fromHigh: !part.DistalHigh, low, high);
         return slice is { } at ? BreakAt(part, axis, at, bent: false) : null;
     }
 
     /// <summary>
-    /// 遠い側の関節（肘・膝・足首）を受けている、骨の端のすぐ先のスライス（骨と関節の間の肉と靭帯）が、まるごと無くなっていればそのスライス
-    /// （無ければ null）。そこでは関節が何も受けていない（肘の肉が斬り取られた上腕の先に、前腕が付いていてはいけない）。
-    /// 骨の端に接したスライスだけを見る: その先の丸い端のスライスは数セルしかなく、かすっただけで空になる（それで腕が外れてはいけない）。
-    /// 体に近い側（肩・股）は見ない: そこで分けると、関節とサーボに付いた元の部位に数セルしか残らない（骨の端が削られれば FindBoneBreak が見る）。
+    /// 遠い側の関節（肘・膝・足首）をつなぐ肉が、掛かる力に耐えきれずにちぎれた（<see cref="JointHold"/> が下回った）: 骨の端のすぐ先の
+    /// スライスで部位を分けて関節を外す（骨の断ちと同じ <see cref="BreakAt"/> の道。先の端のセルは数セルしかなく、破片は無いのがふつう。
+    /// 肉の橋は無い: つなぎはちぎれた）。部位が遠い側の関節を受けていない・先のスライスが格子の外なら null。
+    /// （2026-12-17: 以前は骨の端の先の 1 スライスが空になれば切っていた `EmptyJointSlice`。そのスライスは 1 セルしか無く、肘の保持力の 8% を担う
+    /// だけのセルが削れただけで腕が落ちた: docs/plans/ELBOW_SEVER_DESIGN.md）
     /// </summary>
-    private static int? EmptyJointSlice(VoxelGrid grid, byte[] original, int axis, (int Low, int High) span, bool distalHigh, bool holdsFarEnd)
+    public BoneBreak? BreakJointTorn(int bodyId)
     {
-        var slices = axis == 0 ? grid.Dimensions.X : axis == 1 ? grid.Dimensions.Y : grid.Dimensions.Z;
-        var filled = new int[slices];
-        var had = new int[slices];
-        for (var i = 0; i < grid.CellCount; i++)
+        if (!_byBody.TryGetValue(bodyId, out var part) || part.SeverAxis is not { } axis || !_boneSpan.TryGetValue(bodyId, out var span) || !_holdsFarEnd.Contains(bodyId))
         {
-            var (x, y, z) = grid.Coordinates(i);
-            var s = axis == 0 ? x : axis == 1 ? y : z;
-            filled[s] += grid.MaterialAt(i) != 0 ? 1 : 0;
-            had[s] += original[i] != 0 ? 1 : 0;
+            return null;
         }
 
-        var next = distalHigh ? span.High + 1 : span.Low - 1;
-        return holdsFarEnd && next >= 0 && next < slices && filled[next] == 0 && had[next] > 0 ? next : null;
+        var grid = part.Body.Grid;
+        var slices = axis == 0 ? grid.Dimensions.X : axis == 1 ? grid.Dimensions.Y : grid.Dimensions.Z;
+        var next = part.DistalHigh ? span.High + 1 : span.Low - 1;
+        return next >= 0 && next < slices ? BreakAt(part, axis, next, bent: false) : null;
     }
 
     /// <summary>

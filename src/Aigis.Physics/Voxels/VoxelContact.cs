@@ -2616,7 +2616,10 @@ public static class VoxelContact
             // own blow, calibrated so), only how hard a face that held presses on what lies beneath it.
             // Only the part of the blow that comes in across the face presses beneath it (a glancing, sliding touch does not).
             var blowEnergy = 0.5f * BlowMass(point, normal) * approach * approach;
-            var energy = 0.5f * mEff * speed * speed;
+            // Only the part of the motion that comes in across the face pays for pressing into it (cos² of the angle of incidence): a graze or a slide
+            // (a held staff brushing an arm, a club dragged over skin at a few m/s with almost no push in) is friction, not a blow: counting its
+            // whole kinetic energy through the give made a 0.1 m/s approach at 3 m/s sideways press with hundreds of newtons and shave skin.
+            var energy = 0.5f * mEff * approach * approach;
             var drive = MathF.Max(0f, Vector3.Dot(_drive, direction)); // only the push along the blow drives it on
             var left = energy;
             var frontStart = StepProfile.Begin();
