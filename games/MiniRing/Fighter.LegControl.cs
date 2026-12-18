@@ -1,4 +1,4 @@
-﻿using MiniRing.Body;
+using MiniRing.Body;
 using System.Numerics;
 using Aigis.Physics;
 

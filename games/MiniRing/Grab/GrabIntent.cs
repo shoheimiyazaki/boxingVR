@@ -22,6 +22,9 @@ public sealed class GrabIntent(FighterTuning tuning, GrabTuning? grab = null)
     private bool _throwing;
     private bool _wasGrabbing;
 
+    /// <summary>投げた後、掴むを一度離すまで掴みに行かない（押したままだと、投げたばかりの物へ手を伸ばす）。</summary>
+    private bool _waitForRelease;
+
     /// <summary>今出している拾った物の技（無ければ null）。画面の隅に名前を出す。</summary>
     public PropTechnique? Current => _swing;
 
@@ -42,6 +45,7 @@ public sealed class GrabIntent(FighterTuning tuning, GrabTuning? grab = null)
             if (_swing is null && (grabPressed || lightPressed || heavyPressed))
             {
                 _throwing = grabPressed;
+                _waitForRelease |= grabPressed;
                 _swing = _props.Technique(held.Kind, heavy: grabPressed || heavyPressed);
                 _swingClock = 0f;
                 _props.Reset();
@@ -62,7 +66,22 @@ public sealed class GrabIntent(FighterTuning tuning, GrabTuning? grab = null)
             return _props.Guard(sense, held.Kind, face) with { MoveWorld = move };
         }
 
+        if (sense.Prop is { Held: true })
+        {
+            return null; // 拾える物でない武器を握っている: 武器の操作のまま（掴むは効かない）
+        }
+
         _swing = null;
+        if (_waitForRelease)
+        {
+            if (input.Grab)
+            {
+                return null;
+            }
+
+            _waitForRelease = false;
+        }
+
         if (!input.Grab)
         {
             if (_wasGrabbing)
