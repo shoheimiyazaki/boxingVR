@@ -901,7 +901,7 @@ public sealed partial class BoxingGame
         }
 
         Weapon? best = null;
-        var bestDistance = reach;
+        var bestDistance = _tuning.FloorGraspReach; // 床の物は遠めから握れる（握った関節のバネが物を手へ引き寄せる。DEBT「拾える物」(12)）
         var bestGrip = Vector3.Zero;
         foreach (var weapon in _weapons)
         {
@@ -1071,7 +1071,7 @@ public sealed partial class BoxingGame
 
         var state = _world.GetState(best.Body.BodyId);
         return new Grab.PropSense(best.Kind, state.Position + Vector3.Transform(Weapon.GripOf(best.Kind), state.Orientation), state.Position, state.LinearVelocity,
-            GraspPoint(best, self.GloveCenter(Hand.Left)).Distance - _tuning.WeaponGraspReach, GraspPoint(best, self.GloveCenter(Hand.Right)).Distance - _tuning.WeaponGraspReach, held);
+            GraspPoint(best, self.GloveCenter(Hand.Left)).Distance - _tuning.FloorGraspReach, GraspPoint(best, self.GloveCenter(Hand.Right)).Distance - _tuning.FloorGraspReach, held);
     }
 
     private FighterSense RawArmedSense(Fighter self, Fighter opponent)

@@ -116,7 +116,8 @@
                                                                                   姿勢のモデルを比べる: 立つ・引く・歩く・蹴る・投げ・試合で倒れた回数・浮いた時間
   throwlab [--only sasae-tsurikomi-ashi] [--victims stand,champion] [--bouts] [--seconds] [--seed] [--log] [--trace yes] [--video] [--speed] [--width] [--height]
                                                                                   組み技のドリル: 1 技をかけ続け、投げ・掴めず・取りの転倒・肘の荷重と靭帯（docs/GRAPPLING.md §6）
-  grablab [--scene ground|props|shapes] [--seed 1] [--ratios 0.6,1,1.5] [--props pipe,chair,bottle,plank] [--video] [--width] [--height] [--fps]
+  grablab [--scene ground|props|throw|shapes] [--seed 1] [--ratios 0.6,1,1.5] [--props pipe,chair,bottle,plank] [--video] [--width] [--height] [--fps]
+          [--distances 2,3,4] [--seeds 1] [--practice yes (--seeds 2 以上)] [--rounds 1] [--confirm 101 か練習の種の次] [--launch] [--permetre] [--aimlift] [--aimyaw] [--tipturn] [--overhead] [--liftforward] [--liftabove]
                                                                                   掴みの段 G: 倒れた相手を掴んで持ち上げる・引きずる、床の物を拾って振る・投げる、物の形と選んだ武器（docs/GRAB.md）
   kickvideo [--body] [--kick] [--distances] [--side] [--slow] [--width] [--height] [--fps] [--out]
   kickmocap [--dir] [--export] [--log] [--video] [--doll] [--durations] [--distances] [--export-mid] [--body]

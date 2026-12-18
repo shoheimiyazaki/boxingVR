@@ -6,7 +6,7 @@ namespace MiniRing.Grab;
 /// 意図の操作の「掴む」（<see cref="FighterIntent.Grab"/>、掴みの段 G の段 5、docs/GRAB.md）を指令にする選択部。実行部はドリルと同じ
 /// <see cref="PropHandling"/>・<see cref="GroundGrab"/>（CLAUDE.md §2: 意図 → 技の選択 → 目標の経路。§1.5: 実行部は一つ）。
 /// <list type="bullet">
-/// <item>拾える物（<see cref="Weapons.Weapon.IsProp"/>）を握っている間（武器を握っている間は武器の操作のまま）: 弱・強で、物の形から選んだ武器の型の弱・強（<see cref="PropHandling.Technique"/>）。掴むを押すと強の型で投げる。何も押さなければ構えて歩く。</item>
+/// <item>拾える物（<see cref="Weapons.Weapon.IsProp"/>）を握っている間（武器を握っている間は武器の操作のまま）: 弱・強で、物の形から選んだ武器の型の弱・強（<see cref="PropHandling.Technique"/>）。掴むを押すと相手の胸を狙って投げる（<see cref="PropHandling.ThrowAt"/>）。何も押さなければ構えて歩く。</item>
 /// <item>掴むを押している間（物を握っていない）: 手に取れる物（<see cref="FighterSense.Prop"/>）と倒れた相手の胸の近い方へ手を伸ばして握る。
 /// 相手を掴んだら、強を押している間は持ち上げ（押さなければ低く持って）、方向へ引きずる。</item>
 /// </list>
@@ -42,19 +42,28 @@ public sealed class GrabIntent(FighterTuning tuning, GrabTuning? grab = null)
         if (sense.Prop is { Held: true } held && Weapons.Weapon.IsProp(held.Kind))
         {
             _wasGrabbing = false;
-            if (_swing is null && (grabPressed || lightPressed || heavyPressed))
+            if (_swing is null && !_throwing && (grabPressed || lightPressed || heavyPressed))
             {
                 _throwing = grabPressed;
                 _waitForRelease |= grabPressed;
-                _swing = _props.Technique(held.Kind, heavy: grabPressed || heavyPressed);
+                _swing = grabPressed ? null : _props.Technique(held.Kind, heavy: heavyPressed);
                 _swingClock = 0f;
                 _props.Reset();
+            }
+
+            if (_throwing)
+            {
+                // 投げは相手の胸を狙う経路（PropHandling.ThrowAt）。放した後は物を握っていないので、下の「握っていない」へ移る。
+                _swingClock += dt;
+                var thrown = _props.ThrowAt(sense, sense.OpponentChest, _swingClock, dt);
+                _throwing = _swingClock < _props.ThrowSeconds;
+                return thrown;
             }
 
             if (_swing is { } technique)
             {
                 _swingClock += dt;
-                var command = _throwing ? _props.Throw(sense, technique, _swingClock, face) : _props.Swing(sense, technique, _swingClock, face);
+                var command = _props.Swing(sense, technique, _swingClock, face);
                 if (_swingClock >= technique.Motion.Duration)
                 {
                     _swing = null;
@@ -72,6 +81,7 @@ public sealed class GrabIntent(FighterTuning tuning, GrabTuning? grab = null)
         }
 
         _swing = null;
+        _throwing = false;
         if (_waitForRelease)
         {
             if (input.Grab)
