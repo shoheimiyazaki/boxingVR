@@ -128,7 +128,7 @@ py -3 tools/motioncard.py x.motion.json [--from S --to S] [--ghosts 6] [--audit-
 - **A3 並べ比べ**: `tools/motioncard.py --compare a,b[,c] --labels …`。各記録の `alignTime`（区間の最初の当たり、無ければ末端の最高速: `MotionCommand.AlignTime`）でそろえ、3 面に太線（その瞬間）・薄線（−0.2/−0.1/+0.1 s）・末端と刃先の軌跡を重ね、末端の速さの帯と、自然さの数（最高速・躍度・連鎖の順・頭の揺れ・ひねりの幅・軌道面・U 字）の表と差・人の幅の ○↓↑ を出す。
   名簿の教育で撮る: `motioncard --scene sword --char jin --form shomen --tune textbook|trained`（`SwordPractice.Swing` と同じ 1 振り）。手本: `motionhuman --export <名前>` が mocap の蹴りを .motion.json にする（.vrmotion を記録にする口はまだ）。
   例: jin の shomen、教科書 vs 教育（Tempo 1.51・Twist 0.13）。教育の方は刃先が床近くまで落ちる（U 字 85 cm 対 26 cm、ひねり 29° 対 12°）。jin の教育に kesa の差分は無い（kesa の比べは同じ 2 本になる）。
-- **動画の焼き込み**: `ShotLabel`。`video`（中継の体裁・顔の窓を除く）と `imitate` の左下に、コマンド・種・物理と判断の版の 1 行。
+- **動画の焼き込み**: `ShotLabel`。`video`（中継の体裁・顔の窓を除く）と `imitate` の左下に、コマンド・種・物理と判断の版の 1 行。2026-12-16 から暗い下地を敷く（`ShotLabel.Backing`）。テストの動画の画面全体は docs/plans/TEST_VIDEO_HUD_DESIGN.md。
 - **D8 練習の共通の枠**: `PracticeFrame<TCandidate, TCase>`（練習の条件で選ぶ → held-out で基準と対で比べる → 採るのは差 > 0 かつ 95% 区間の下端 ≥ 0 → `ConfirmLog.Append` → 前後の motioncard）。clawlab を移した（採る条件は前の「平均の差 > 0」より厳しくなった）。swordpractice（CMA-ES の世代・並列・相手の体の表）と kickshin（高さごとの JSON・世代）はまだ。点の式と held-out の作り方が道具ごとに違うので、`Score`・`Train`・`HeldOut` を渡す形のまま移せるが、世代の回し方（ES）は枠の外に置く。
 - **四足の記録**: 後ろ脚の腿・すね・かかと・つま先（`rthighL` … `rtoeR`）と後ろ脚の接地 4 つ、鎌の刃先（両手 `tip`・`tipL`: 握り + 刃の弦、ClawLab と同じ点）。支えの凸包・浮き・滑りは後ろ脚も数える。`Fighter.RearLegBodies`（観測だけの読み出し、物理は変えない）。
   ガルヴァで見えたこと: 鎌の振りの間、後ろ脚はほとんど床から浮き（5〜8 cm）、重心が支えの外へ 20 cm 出たまま。前の左の足首の関節が始めから終わりまで 8.7 cm 開いている（動きでなく形の隙間。足の物理を直している別の作業へ渡す）。後ろ脚の股・膝の関節（`RearRig.Joints`）の隙間はまだ記録に無い。

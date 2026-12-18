@@ -36,6 +36,7 @@
     <ProjectReference Include="..\..\games\MiniRing.Arena\MiniRing.Arena.csproj" />
     <!-- ファイターキット（vgv-fighter）: 引数・JSON の答え・終わりの番号・スキーマ・zip を同じ入口（Kit.Run）で確かめる。 -->
     <ProjectReference Include="..\..\games\MiniRing.FighterKit\MiniRing.FighterKit.csproj" />
+    <ProjectReference Include="..\..\games\MiniRing.Studio\MiniRing.Studio.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.7.0" />

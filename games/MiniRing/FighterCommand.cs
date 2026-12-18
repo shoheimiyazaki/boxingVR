@@ -48,8 +48,10 @@ public readonly record struct HandCommand(Vector3 TargetLocal, bool Grip, float 
 /// 拳の <see cref="HandCommand.Spring"/> と同じく「体のバネをどこへ移すか」の目標で、位置や速さは書かない。前へ放てば後ろ足が床を蹴って一気に詰め、
 /// 後ろへ放てば前足が蹴って下がる（どちらの足が蹴るかは、向きに対して腰より後ろにある足: 脚が押せる向きの幾何から）。放った後は足が体を受け止めて構えを整え直し、
 /// 両足が床に着いてから脚の筋肉がバネを縮め直すまでは次のステップは弱い（クールダウンは時計ではなく、足の運びと筋肉の仕事から出る）。</para>
+/// <para><paramref name="Stance"/>（2026-12-16）は構えの足の置き方の目標（<see cref="FootStance"/>: 前後・左右の幅とつま先の向き。刀は右足が前）。足の運びがこの置き場所へ
+/// 足を運ぶ。null なら体の調整の構え（ボクサーの左足が前）。</para>
 /// </summary>
-public readonly record struct FighterCommand(Vector3 MoveWorld, Vector3 FaceDirection, HandCommand Left, HandCommand Right, Vector3 HeadOffset = default, float TwistBias = 0f, LegCommand? LeftLeg = null, LegCommand? RightLeg = null, Vector3 Step = default)
+public readonly record struct FighterCommand(Vector3 MoveWorld, Vector3 FaceDirection, HandCommand Left, HandCommand Right, Vector3 HeadOffset = default, float TwistBias = 0f, LegCommand? LeftLeg = null, LegCommand? RightLeg = null, Vector3 Step = default, FootStance? Stance = null)
 {
     /// <summary>水平・長さ 1 以下に正規化したステップの指令（有限でなければ 0）。</summary>
     public Vector3 ClampedStep
@@ -130,6 +132,8 @@ public readonly record struct BodySense(Vector3 LeftShoulder, Vector3 RightShoul
 /// 支給された新しい武器を握ったと知るため（<see cref="Bots.DisarmedFallback"/>）。</para>
 /// <para><paramref name="SelfBody"/> は自分の両肩と腰、<paramref name="SelfChin"/> は自分のあご（ワールド）。拳の間合いを肩からあごまでで測るため（<see cref="Bots.ReachGap"/>）。既定値なら胸・頭から測る。</para>
 /// <para><paramref name="Bag"/> は練習の場面（<see cref="BoxingCorners.Training"/>）のサンドバッグの見え方（試合では null）。練習の入力元（<see cref="Training.BagWorkControl"/>）が袋を打つ相手として見る。</para>
+/// <para><paramref name="Terrain"/> は足場だけの会場（リングもロープも無い: <see cref="Venues.Venue.Ring"/> が偽）の足の下の面（<see cref="Venues.Terrain"/>）。ボットが端の危なさを読む
+/// （docs/plans/STAGES_PLAN.md §1.2）。ロープのあるリングの試合では null（縁はロープ: <paramref name="Ring"/>）。</para>
 /// </summary>
 public readonly record struct FighterSense(
     BodyFrame Self, float ArmReach, Vector3 OpponentHead, Vector3 OpponentChest, bool OpponentAlive,
@@ -142,7 +146,8 @@ public readonly record struct FighterSense(
     float SelfInjury = 0f, float OpponentInjury = 0f, float OpponentWinded = 0f, MatchSense Match = default, int SelfSupplies = 0, GrappleSense? Grapple = null,
     bool SelfDowned = false, float SelfLegOxygenLeft = 1f, float SelfLegOxygenRight = 1f, BodySense SelfBody = default, Vector3 SelfChin = default,
     Motion.BladeArm? SelfBladeArmLeft = null, Motion.BladeArm? SelfBladeArmRight = null,
-    Motion.BladeGripSense? SelfBladeGripLeft = null, Motion.BladeGripSense? SelfBladeGripRight = null, Training.BagSense? Bag = null)
+    Motion.BladeGripSense? SelfBladeGripLeft = null, Motion.BladeGripSense? SelfBladeGripRight = null, Training.BagSense? Bag = null,
+    Venues.Terrain? Terrain = null)
 {
     public Motion.BladeArm? BladeArm(Hand hand) => hand == Hand.Left ? SelfBladeArmLeft : SelfBladeArmRight;
 

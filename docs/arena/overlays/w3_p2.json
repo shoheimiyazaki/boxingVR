@@ -1,0 +1,72 @@
+{
+ "jin": {
+  "Defense": {
+   "Mode": 3,
+   "Deflect": 0.52,
+   "Lead": 0.2,
+   "Drive": 0.3,
+   "Bind": 0.3,
+   "Counter": true,
+   "Reach": true,
+   "Economy": 0.5,
+   "CounterByReach": true,
+   "CounterOverlap": 0.7
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Mode": 3,
+   "Deflect": 0.52,
+   "Lead": 0.2,
+   "Drive": 0.3,
+   "Bind": 0.3,
+   "Counter": true,
+   "Reach": true,
+   "Economy": 0.5,
+   "CounterByReach": true,
+   "CounterOverlap": 0.7
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Mode": 3,
+   "Deflect": 0.52,
+   "Lead": 0.2,
+   "Drive": 0.3,
+   "Bind": 0.3,
+   "Counter": true,
+   "Reach": true,
+   "Economy": 0.5,
+   "CounterByReach": true,
+   "CounterOverlap": 0.7
+  }
+ },
+ "sean": {
+  "Defense": {
+   "Mode": 3,
+   "Deflect": 0.52,
+   "Lead": 0.2,
+   "Drive": 0.3,
+   "Bind": 0.3,
+   "Counter": true,
+   "Reach": true,
+   "Economy": 0.5,
+   "CounterByReach": true,
+   "CounterOverlap": 0.7
+  }
+ },
+ "daichi": {
+  "Defense": {
+   "Mode": 3,
+   "Deflect": 0.52,
+   "Lead": 0.2,
+   "Drive": 0.3,
+   "Bind": 0.3,
+   "Counter": true,
+   "Reach": true,
+   "Economy": 0.5,
+   "CounterByReach": true,
+   "CounterOverlap": 0.7
+  }
+ }
+}

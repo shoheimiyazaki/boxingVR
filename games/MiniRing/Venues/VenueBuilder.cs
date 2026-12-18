@@ -50,19 +50,6 @@ public static class VenueBuilder
     public static float SpawnHeight(Venue venue, Vector3 surface, Vector3 feet)
     {
         ArgumentNullException.ThrowIfNull(venue);
-        var height = surface.Y;
-        foreach (var piece in venue.Pieces.Where(p => p.Solid))
-        {
-            var center = surface + piece.CenterVector;
-            var local = Vector3.Transform(new Vector3(feet.X - center.X, 0f, feet.Z - center.Z), Quaternion.Conjugate(piece.Orientation));
-            var half = piece.HalfVector;
-            var nearest = new Vector2(Math.Clamp(local.X, -half.X, half.X), Math.Clamp(local.Z, -half.Z, half.Z));
-            if (Vector2.Distance(nearest, new Vector2(local.X, local.Z)) <= SpawnFootprintRadius)
-            {
-                height = MathF.Max(height, center.Y + half.Y);
-            }
-        }
-
-        return height;
+        return Terrain.For(venue, RingLayout.DrillBoxing, surface).SpawnHeight(feet, surface.Y); // 足の下の面は Terrain の 1 つのモデル
     }
 }

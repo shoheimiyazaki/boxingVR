@@ -7,7 +7,8 @@ namespace MiniRing.Arena;
 /// <summary>
 /// キャラの教育の 2 案（A・B: 名簿の id か、キャラのファイル / パッケージのフォルダ）を、同じ相手・同じ種の試合で対にして比べる（<c>educonfirm</c>、CLAUDE.md §1.8:
 /// 最適化は使っていない種・使っていない相手で比べ直してから採る）。種ごとの点は、相手の全員との試合の平均（A・B とも赤のコーナー）:
-/// 主の点は重みつきの点（<see cref="RosterLeague.Tally.WeightedScore"/>: 与えた − 0.5 × 受けた、K.O.・骨折・切断の重みつき）、副の点は勝ち点（勝ち 1・引き分け 0.5・負け 0）。
+/// 主の点は重みつきの点（<see cref="RosterLeague.Tally.WeightedScore"/>: 与えた − 0.5 × 受けた、K.O.・骨折・切断の重みつき）、副の点は勝ち点（勝ち 1・引き分け 0.5・負け 0）と
+/// 受けた点（<see cref="RosterLeague.Tally.TakenPoints"/>。守りを比べるとき）。
 /// 主の点を <see cref="PairedEvaluation.Confirm"/> で比べ、結果を <see cref="ConfirmLog"/> へ足す（<c>--log no</c> で足さない: 候補を選ぶ段）。
 /// 試合は種と教育で決定的（同じ引数なら同じ点）。
 /// </summary>
@@ -16,7 +17,7 @@ internal static class EduConfirm
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     /// <summary>1 つの案の、種ごとの点（主・副）。</summary>
-    private sealed record Scores(double[] Weighted, double[] Win);
+    private sealed record Scores(double[] Weighted, double[] Win, double[] Taken);
 
     public static int Run(Options o)
     {
@@ -57,10 +58,12 @@ internal static class EduConfirm
         var sb = Score(b, opponents, seeds, seconds, parallel);
         var weighted = PairedEvaluation.Compute(sa.Weighted, sb.Weighted);
         var win = PairedEvaluation.Compute(sa.Win, sb.Win);
+        var taken = PairedEvaluation.Compute(sa.Taken, sb.Taken);
         var text = new StringBuilder();
         text.AppendLine(Inv, $"educonfirm {a.Id}: A = {labelA}, B = {labelB}; opponents {string.Join(',', opponents.Select(c => c.Id))}; seeds {string.Join(',', seeds)}; {seconds:0} s");
         text.AppendLine(Inv, $"weighted score (per bout, mean over opponents): A {weighted.MeanA:0.00} B {weighted.MeanB:0.00} -> {weighted}");
         text.AppendLine(Inv, $"win points: A {win.MeanA:0.000} B {win.MeanB:0.000} -> {win}");
+        text.AppendLine(Inv, $"taken points (per bout, lower is better): A {taken.MeanA:0.00} B {taken.MeanB:0.00} -> {taken}");
         text.AppendLine(Inv, $"done in {watch.Elapsed.TotalSeconds:0.0}s");
         Console.WriteLine(text.ToString());
         if (o.Get("out") is { } path)
@@ -77,6 +80,7 @@ internal static class EduConfirm
                     ["seconds"] = seconds.ToString("0", Inv),
                     ["score"] = "weighted score per bout (dealt - 0.5 x taken, KO/break/sever weighted), A and B in the red corner",
                     ["win"] = win.ToString(),
+                    ["taken"] = taken.ToString(),
                 });
         }
 
@@ -98,12 +102,14 @@ internal static class EduConfirm
         });
         var weighted = new double[seeds.Count];
         var win = new double[seeds.Count];
+        var taken = new double[seeds.Count];
         for (var i = 0; i < jobs.Count; i++)
         {
             weighted[jobs[i].Index] += outcomes[i].RedTally.WeightedScore / opponents.Count;
             win[jobs[i].Index] += (outcomes[i].Winner > 0 ? 1d : outcomes[i].Winner == 0 ? 0.5d : 0d) / opponents.Count;
+            taken[jobs[i].Index] += outcomes[i].RedTally.TakenPoints / opponents.Count;
         }
 
-        return new Scores(weighted, win);
+        return new Scores(weighted, win, taken);
     }
 }

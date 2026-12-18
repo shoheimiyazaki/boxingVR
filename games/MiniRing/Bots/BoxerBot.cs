@@ -15,7 +15,7 @@ namespace MiniRing.Bots;
 /// </list>
 /// 決めるのは指令（拳の目標・頭の位置・移動）だけで、当たるか・どれだけ効くかは物理が決める。乱数は種付きで決定的。
 /// </summary>
-public sealed class BoxerBot : IFighterControl
+public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
 {
     /// <summary>
     /// 「向かってくる」とみなす拳の速さ [腕の長さ/s]。腕の長さの単位で見る（PDCA サイクル 1、人形の単位のころ: 絶対の速さ 0.7 m/s では
@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 90; // 意図操作の飛び込みはプレイヤーが決める: ステップの最中の拳が飛び込み、自動の飛び込みは外した・ステップの間は歩かせない（90）。ボクサーの教科書の既定に飛び込み・溜めない拳の後ろ足の蹴り・回避しながらの返しを入れた（スタイルごとに違う混ぜ方、値だけ、89、枝 claude/boxer-moves-default）。ロングソードの既定の型にリヒテナウアーの 10 型（ラボ 47ea1aa、88）。捨てた振りかぶりも振り終えた技と同じ守り・休みを通り、届きの表は的の時刻だけから（87）。剣士は次の打ちが物打ちで届かないほど相手が近いと振りかぶりを捨てて近間の技へ（WeaponStyle.Overrun・CloseWindow、86）。刀の流れる型を片刃に（つなぎで手を返す）・胴 / 逆胴の届き・逆袈裟の自傷の道・近間の 5 技（85、ラボ 4b90eaa・7fc752f）。ロングソード・片手剣と盾・こん棒・バットの既定の型もラボの流れる型へ（84）。刀の既定の型をラボの流れる型へ（83）。枝 claude/lab-weapon-motions。飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。蹴りの長さは技の値（82、P9）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 123; // 123（枝 claude/stage-s1-building-21058f の 91）: 足場の会場（リングの無い会場）で、歩く指令とステップ（技の踏み込みも）に地形の読み（TerrainRead: 足の下の支えと落ちた先の危なさの連続のコスト）を掛ける。リングの試合は同じ（段 S1）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -454,7 +454,7 @@ public sealed class BoxerBot : IFighterControl
             }
         }
 
-        var move = Footwork(self, dir, distance, reach, sense.Arena, dt);
+        var move = Footwork(self, dir, distance, reach, sense.Arena, sense.Terrain, dt);
         if (_defense != Defense.None)
         {
             DefenseGloves(sense, reach, headLocal, self.Origin.Y, ref left, ref right);
@@ -525,6 +525,14 @@ public sealed class BoxerBot : IFighterControl
         var command = new FighterCommand(move, kickFace, leftHand, rightHand, head, LoadTwist() + kickTwist + elbowTwist, LeftLeg: _kickSide == Hand.Left ? leg : null, RightLeg: _kickSide == Hand.Right ? leg : null,
             Step: _kick is null && _clinchTime < 0f && _throwTime < 0f ? _step + TechniqueExecution.GroundDrive(_hands[(int)Hand.Left], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive)
                 + TechniqueExecution.GroundDrive(_hands[(int)Hand.Right], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive) : Vector3.Zero);
+        if (sense.Terrain is { } terrain)
+        {
+            // 足場の会場: 足運び・技の踏み込み（拳・肘・掴み）を足した後の歩く指令とステップの全部を、地形の読みで曲げる（どの動きも同じ式を通る）。
+            var step = command.Step;
+            var steered = TerrainRead.Steer(terrain, self.Origin, Drift(self.Origin, dt), command.MoveWorld, ref step);
+            command = command with { MoveWorld = steered, Step = step };
+        }
+
         return _claws?.Read(command, sense, dt, Style) ?? command;
     }
 
@@ -1305,7 +1313,9 @@ public sealed class BoxerBot : IFighterControl
             return;
         }
 
-        if (!Style.Attacks || _cooldown > 0f || distance > EngageRange * reach || AnyPunchActive)
+        var holding = _hold;
+        _hold = false;
+        if (holding || !Style.Attacks || _cooldown > 0f || distance > EngageRange * reach || AnyPunchActive)
         {
             return;
         }
@@ -1355,8 +1365,39 @@ public sealed class BoxerBot : IFighterControl
 
     private static readonly Combo StopJabCombo = new("stop-jab", [Technique.Jab]);
 
+    /// <summary>使える技の名前 = 連打の表の名前（脳の <c>techniques</c>、docs/plans/LUAU_BRAIN_PLAN.md）。</summary>
+    public IReadOnlyList<string> TechniqueNames => _techniqueNames ??= [.. _comboTable.Concat(_finishTable).Select(c => c.Combo.Name).Distinct()];
+
+    private IReadOnlyList<string>? _techniqueNames;
+    private Combo? _requested;
+    private bool _hold;
+
+    /// <summary>脳の strike(name): 次に打つ連打をこれにする（間合いへの詰め・打つ拍子・守りはこのボットのまま）。</summary>
+    public bool Request(string technique)
+    {
+        var chosen = _comboTable.Concat(_finishTable).Select(c => c.Combo).FirstOrDefault(c => c.Name == technique);
+        _requested = chosen ?? _requested;
+        return chosen is not null;
+    }
+
+    /// <summary>脳の hold(): このフレームは新しく攻めに出ない（打っている連打と守りは続く）。</summary>
+    public void HoldThisFrame() => _hold = true;
+
+    /// <summary>脳の busy: 拳・蹴り・肘・連打・投げ・組みの途中。</summary>
+    public bool Busy => AnyPunchActive || _combo is not null || _kick is not null || _elbow is not null || _throwTime >= 0f || _clinchTime >= 0f;
+
+    /// <summary>連打の間合いは表に無い（拳の間合いは体の腕の長さから）: 空。</summary>
+    public IReadOnlyDictionary<string, float> TechniqueRanges { get; } = new Dictionary<string, float>();
+
     private Combo PickCombo()
     {
+        if (_requested is { } requested)
+        {
+            // 脳が選んだ連打（乱数を引かない）。
+            _requested = null;
+            return requested;
+        }
+
         // フィニッシュの表: 開きに比例した割合でこの表から選ぶ（表が空なら乱数を引かない: 教育の無いキャラの判断は従来のまま）。
         var table = _finishTable.Length > 0 && Draw("finish-table", FinishShare) < FinishShare ? _finishTable : _comboTable;
         if (table.Length == 0)
@@ -1611,7 +1652,7 @@ public sealed class BoxerBot : IFighterControl
 
     // ── 足と頭 ──
 
-    private Vector3 Footwork(BodyFrame self, Vector3 dir, float distance, float reach, RingLayout ring, float dt)
+    private Vector3 Footwork(BodyFrame self, Vector3 dir, float distance, float reach, RingLayout ring, Venues.Terrain? terrain, float dt)
     {
         _circleTimer -= dt;
         if (_circleTimer <= 0f)
@@ -1689,7 +1730,8 @@ public sealed class BoxerBot : IFighterControl
         // 守らない受け手の 0% に対し、バックステップで回避する受け手は 63%、被ダメージは 3.6 倍）。
         // 逃げる側は、ロープを感じた時に決めて、離れるまで変えない（毎回「広い側」を選び直すと、ロープの真ん中で左右が
         // 入れ替わり続けて離れられない）。守りの最中は、来る拳から離れる側へ逃げる（拳の方へ寄らない）。レビュー指摘。
-        var (behind, roomySide) = RopeBehind(self.Origin, dir, lateral, reach, ring);
+        // ロープの無い足場の会場（terrain がある）では、背中側の「縁」は足場の端の危なさ（地形の読み、docs/plans/STAGES_PLAN.md §1.2）。
+        var (behind, roomySide) = terrain is null ? RopeBehind(self.Origin, dir, lateral, reach, ring) : TerrainRead.Behind(terrain, self.Origin, dir, lateral, reach);
         if (behind <= 0f)
         {
             _ropeEscapeSide = 0f;
@@ -1735,7 +1777,8 @@ public sealed class BoxerBot : IFighterControl
             }
         }
 
-        return move + StayInside(self.Origin, reach, ring);
+        // リングは縁から中央へ戻る向きを足す。足場の会場は、危なさの勾配で歩く向きとステップを曲げる（場合分けしない連続のコスト）。
+        return terrain is null ? move + StayInside(self.Origin, reach, ring) : move; // 足場の会場では、技の踏み込みも足した最後の指令に地形の読みを掛ける（Read）
     }
 
     /// <summary>飛び込みで放つ脚のバネの割合: 拳の届く間合いから外へ出ている分を、<see cref="BotStyle.LungeRange"/> の幅で割る（幅いっぱいで全部。少し外なら少しだけ放ち、詰めすぎない）。</summary>
@@ -1777,6 +1820,22 @@ public sealed class BoxerBot : IFighterControl
 
     /// <summary>この歩のステップの指令（<see cref="FighterCommand.Step"/>）。</summary>
     private Vector3 _step;
+
+    /// <summary>体の流れの見積もり（胴の水平の速さ、<see cref="DriftSmoothing"/> でならす）と、その前の歩の胴の位置。足場の会場だけで使う（<see cref="Drift"/>）。</summary>
+    private Vector3 _drift;
+    private Vector3? _lastOrigin;
+
+    /// <summary>体の流れの見積もりをならす時間 [s]（拳を出す胴のひねりで肩の中点が揺れる 0.1 s 程度を均す）。</summary>
+    private const float DriftSmoothing = 0.1f;
+
+    /// <summary>胴の位置の歩ごとの変化から、体の流れ（水平の速さ）を見積もる。見え方に自分の速さが無いので、自分の位置の変化から読む（自分の体の感覚）。</summary>
+    private Vector3 Drift(Vector3 origin, float dt)
+    {
+        var raw = _lastOrigin is { } last && dt > 0f ? (origin - last) / dt : Vector3.Zero;
+        _lastOrigin = origin;
+        _drift = Vector3.Lerp(_drift, raw with { Y = 0f }, 1f - MathF.Exp(-dt / DriftSmoothing));
+        return _drift;
+    }
 
     /// <summary>
     /// 背中側のロープの近さ（0 = 遠い … 1 = すぐ後ろ。腕の長さの 2 倍より近づくと効き始める）と、横のどちらが空いているか

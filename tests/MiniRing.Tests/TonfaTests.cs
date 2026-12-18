@@ -272,7 +272,11 @@ public sealed class TonfaTests
         // 2026-11-24（PhysicsVersion 90、手の実寸化）: 棒を前腕の外の面の外へ出した（掌幅 84 mm が前腕 90 mm より狭くなり、手の幅の外では棒が前腕の箱に食い込んでいた）。
         // 小手は前腕の切れが手袋 6 → トンファー 2（木の削れ 47）で棒が前腕を守るが、同じ 1 発の振り抜きで上腕が 10 セル切られ（腕の合計 12、手袋 7）、
         // 上腕は棒の守る所ではないので、「棒の後ろの腕」の比べは腕の外側で棒が受ける払い面で見る（手袋 2、トンファー 0。木の削れ 270）。
-        foreach (var technique in new[] { "harai-men" })
+        // 2026-12-16（体の版 131、刀を上から握る手首の可動域）: 払い面は刃が棒を越えて上腕を切るようになった（木 2・腕 10）。技の一覧
+        // （SwordAtTheGuard_TechniqueScan_Probe）から、同じく腕の外側を横に払う左薙ぎ（hidari-nagi）に取り直した: 手袋の腕 0・トンファーの木 88・腕 0。期待値は変えていない。
+        // 2026-12-16（体の版 133、柄が掌を 35° 斜めに渡る握り）: 左薙ぎは棒に届かなくなった（木 0・腕 0）。同じ一覧から、腕の外側を横に払う抜き胴（nuki-do）に
+        // 取り直した: 手袋の腕 0・トンファーの木 10・腕 0。期待値は変えていない。
+        foreach (var technique in new[] { "nuki-do" })
         {
             var g = SwordAtTheGuard(HandWear.Glove, 1, technique);
             var t = SwordAtTheGuard(HandWear.Tonfa, 1, technique);

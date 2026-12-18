@@ -1,4 +1,4 @@
-# キャラクター（体格・顔・目）
+﻿# キャラクター（体格・顔・目）
 
 キャラ 1 人は「スタイル JSON（ボットの性格）＋ 体格（`Build`）＋ 顔（`Face`）」で決まる。体格と顔は **見える寸法** で、強さはそこから出る（CLAUDE.md §1.7 見た目が脅威を伝える）。
 
@@ -183,7 +183,7 @@
 roster/<id>/
   fighter.json   目録（必須。"format": 1）
   body/          予約: 段 P3（体のボクセルと部位の表）
-  moves/         予約: 段 P1（技の経路 *.move.json）
+  moves/         技の経路 *.move.json（検証と保存。実行への接続は P1b）
   mind/          予約: 段 P2（判断の表 mind.json）・段 P4（Luau のスクリプト *.luau）
   card/          自動で作る絵（読み込み・ハッシュの外。組み込まない）
 ```
@@ -331,3 +331,4 @@ dotnet run --project games/MiniRing.Arena -c Release -- maker [--port 5180] [--s
 | `PhotoFaceTests` | 合成の顔の絵から描いた肌・髪・瞳の色を読む、暗いあご = ひげ・肌色の髪 = 坊主、広い口・あごの点 → 大きい値、同じ入力から同じ顔、点が足りない・外なら断る |
 
 2026-11-24 に、ツールで「トマス・ルイス」（メキシコ・ラテンアメリカの顔・リーチ型・`outboxer`・グローブ。作ったときの紙の式で 183 cm 76 kg、物理の体では約 152 cm・74 kg）を作ってキャラの場所へ保存し、`video --red-char <tomas.json> --blue-char marcus` で撮った（名簿には入れていない）。
+

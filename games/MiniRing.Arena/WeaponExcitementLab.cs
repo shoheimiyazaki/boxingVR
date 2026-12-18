@@ -1,0 +1,176 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json.Nodes;
+using MiniRing.Characters;
+using MiniRing.Highlights;
+
+namespace MiniRing.Arena;
+
+/// <summary>
+/// 武器戦の面白さを測る（docs/EXCITEMENT.md §7）。
+/// <c>weaponexcitement --chars jin,konrad,edgar,sean,daichi --bouts 2 --seconds 90 --seed 1 --parallel 3 --out docs/arena/weapon_excitement_日付.md [--events 1] [--only jin:konrad]</c>。
+/// 名簿の武器を持つキャラどうしの総当たり（赤青を入れ替えて --bouts 試合）を、決着（最初のダウン・死・ラウンドの終わり）か上限の秒まで回し、
+/// 試合ごとの点（技・守り・間合い・緩急・ドラマ・長さ・無謀）と、組ごと・全体の平均を出す。試合は読むだけで変えない。
+/// </summary>
+internal static class WeaponExcitementLab
+{
+    public const float StepDt = 1f / 60f;
+
+    /// <summary>診断: 序盤の胸と胸の距離を標準エラーへ出す（<c>--dist 秒</c>）。</summary>
+    internal static bool TraceDistance { get; set; }
+
+    internal static float TraceUntil { get; set; } = 6f;
+
+    public sealed record BoutScore(string Red, string Blue, int Seed, WeaponExcitement Score, string EventList, string Winner);
+
+    public static int Command(Options o)
+    {
+        var all = CharacterRoster.All;
+        List<FighterCharacter> chars = o.Get("chars") is null ? [.. all.Where(c => c.Weapon is not null)] : [.. o.List("chars", []).Select(CharacterRoster.Get)];
+        if (chars.Count < 2)
+        {
+            throw new ArgumentException("--chars には 2 人以上が必要です。");
+        }
+
+        chars = [.. chars.Select(c => WithOverlay(c, o.Get("overlay")))];
+
+        var pairs = new List<(FighterCharacter A, FighterCharacter B)>();
+        if (o.Get("only") is { } only)
+        {
+            var p = only.Split(':');
+            pairs.Add((WithOverlay(CharacterRoster.Get(p[0]), o.Get("overlay")), WithOverlay(CharacterRoster.Get(p[1]), o.Get("overlay"))));
+        }
+        else
+        {
+            for (var i = 0; i < chars.Count; i++)
+            {
+                for (var j = i + 1; j < chars.Count; j++)
+                {
+                    pairs.Add((chars[i], chars[j]));
+                }
+            }
+        }
+
+        TraceDistance = o.Float("dist", 0f) > 0f;
+        TraceUntil = o.Float("dist", 0f);
+        var bouts = o.Int("bouts", 2, min: 1);
+        var seconds = o.Float("seconds", 90f, min: 5f);
+        var seed = o.Int("seed", 1);
+        var jobs = new List<(FighterCharacter Red, FighterCharacter Blue, int Seed)>();
+        foreach (var (a, b) in pairs)
+        {
+            for (var k = 0; k < bouts; k++)
+            {
+                jobs.Add(k % 2 == 0 ? (a, b, seed + k) : (b, a, seed + k));
+            }
+        }
+
+        var results = new BoutScore?[jobs.Count];
+        Parallel.For(0, jobs.Count, new ParallelOptions { MaxDegreeOfParallelism = o.Int("parallel", 2, min: 1) }, i =>
+        {
+            results[i] = RunBout(jobs[i].Red, jobs[i].Blue, jobs[i].Seed, seconds);
+            Console.Error.WriteLine($"{jobs[i].Red.Id} vs {jobs[i].Blue.Id} seed {jobs[i].Seed}: {results[i]!.Score.Score:0.0}");
+        });
+        var text = Report([.. results.Select(r => r!)], seconds, seed, o.Int("events", 0) != 0);
+        Console.WriteLine(text);
+        if (o.Get("out") is { } outPath)
+        {
+            File.WriteAllText(outPath, text);
+        }
+
+        return 0;
+    }
+
+    /// <summary>
+    /// <c>--overlay file.json</c>（キャラ id → <c>education.weaponBot</c> と同じ書き方の差分）を、そのキャラの教育へ重ねる（候補の教育を試す比べもの。ファイルは書き換えない）。
+    /// 差分の鍵だけが、そのキャラのいまの教育を上書きする。
+    /// </summary>
+    internal static FighterCharacter WithOverlay(FighterCharacter c, string? path)
+    {
+        if (path is null || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject all || all[c.Id] is not JsonObject overlay)
+        {
+            return c;
+        }
+
+        var merged = c.Education.WeaponBot is { } own ? (JsonObject)own.DeepClone() : [];
+        EducationResolver.Merge(merged, overlay); // 入れ子の鍵も深く重ねる（Defense の一部だけ変えられる）
+
+        return c with { Education = c.Education with { WeaponBot = merged } };
+    }
+
+    private static string Who(object? control) => (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is MiniRing.Bots.SwordsmanBot b
+        ? $"攻め={b.Attacking} 退き={b.Retreating} 隙={b.Openings} 圧={b.Pressures} 出端={b.Debanas} 見た届き={b.SeenReach:0.00}"
+        : control?.GetType().Name ?? "-";
+
+    public static BoutScore RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, WeaponExcitementTuning? scoring = null,
+        Func<FighterCharacter, FighterCharacter, BoxingCorners>? corners = null)
+    {
+        var made = corners?.Invoke(red, blue) ?? CharacterBout.For(red, blue, seed);
+        using var game = new BoxingGame(seed: seed, corners: made);
+        var match = new MatchHighlights(null, seconds);
+        var weapons = new WeaponHighlights();
+        var steps = (int)MathF.Ceiling(seconds / StepDt);
+        var end = seconds;
+        var decided = false;
+        for (var i = 0; i < steps; i++)
+        {
+            game.Step(default, StepDt);
+            var t = (i + 1) * StepDt;
+            match.Observe(game, t, StepDt);
+            weapons.Observe(game, t, StepDt);
+            if (TraceDistance && i % 15 == 0 && t < TraceUntil)
+            {
+                var d = new System.Numerics.Vector2(game.Player.ChestPosition.X - game.Cpu.ChestPosition.X, game.Player.ChestPosition.Z - game.Cpu.ChestPosition.Z).Length();
+                Console.Error.WriteLine(FormattableString.Invariant($"  t={t:0.00} 胸と胸 {d:0.00} m  {Who(game.PlayerControl)} | {Who(game.CpuControl)}"));
+            }
+
+            // 決着 = 最初のダウン・死・ラウンドの終わり（数えの後は追い打ちで、勝負はもうついている）
+            if (game.Player.IsDead || game.Cpu.IsDead || game.Player.IsKnockedDown || game.Cpu.IsKnockedDown || game.RoundOver)
+            {
+                end = t;
+                decided = true;
+                break;
+            }
+        }
+
+        match.Finish();
+        weapons.Finish();
+        var score = WeaponExcitement.From(match, weapons, end, decided, null, scoring);
+        var list = new StringBuilder();
+        foreach (var e in match.Events.Concat(weapons.Events).OrderBy(e => e.Time))
+        {
+            list.Append(CultureInfo.InvariantCulture, $"{e.Time,6:0.00}s  {e.Kind,-12} {(e.Red ? red.Id : blue.Id),-12} 強さ {e.Intensity:0.00}  {e.Note}\n");
+        }
+
+        var winner = match.Winner > 0 ? red.Id : match.Winner < 0 ? blue.Id : "-";
+        return new BoutScore(red.Id, blue.Id, seed, score, list.ToString(), winner);
+    }
+
+    public static string Report(IReadOnlyList<BoutScore> all, float seconds, int seed, bool events)
+    {
+        var sb = new StringBuilder();
+        sb.Append(CultureInfo.InvariantCulture, $"# 武器戦の面白さ（上限 {seconds:0} 秒、種 {seed}〜、{all.Count} 試合）\n\n");
+        sb.Append("| 赤 | 青 | 種 | 面白さ | 技 | 守り | 間合い | 緩急 | ドラマ | 長さ | 無謀 | 秒 | 決着 | 勝ち |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        foreach (var b in all)
+        {
+            var s = b.Score;
+            sb.Append(CultureInfo.InvariantCulture, $"| {b.Red} | {b.Blue} | {b.Seed} | {s.Score:0.0} | {s.Technique:0} | {s.Defense:0} | {s.Rhythm:0} | {s.Pacing:0} | {s.Drama:0} | {s.Length:0.00} | {s.Reckless:0.00} | {s.Seconds:0.0} | {(s.Decided ? "○" : "")} | {b.Winner} |\n");
+        }
+
+        float Avg(Func<WeaponExcitement, float> f) => all.Count == 0 ? 0f : all.Average(b => f(b.Score));
+        sb.Append(CultureInfo.InvariantCulture, $"\n**平均**: 面白さ {Avg(s => s.Score):0.0}（技 {Avg(s => s.Technique):0}・守り {Avg(s => s.Defense):0}・間合い {Avg(s => s.Rhythm):0}・緩急 {Avg(s => s.Pacing):0}・ドラマ {Avg(s => s.Drama):0}・長さ {Avg(s => s.Length):0.00}・無謀 {Avg(s => s.Reckless):0.00}）、")
+            .Append(CultureInfo.InvariantCulture, $"決着 {all.Count(b => b.Score.Decided) * 100f / Math.Max(1, all.Count):0}%、平均 {Avg(s => s.Seconds):0.0} 秒、間合いの中 {Avg(s => s.InShare) * 100f:0}%、往復 {Avg(s => s.CyclesPerMinute):0.0}/分、守りなしの被弾 {all.Sum(b => b.Score.UndefendedHits)}/{all.Sum(b => b.Score.Hits)}、相打ち {all.Sum(b => b.Score.Trades)}\n\n");
+        sb.Append("出来事の合計: ").Append(string.Join(" ", WeaponExcitement.TechniqueKinds.Append(HighlightKind.Trade).Select(k => $"{k}={all.Sum(b => b.Score.Counts.GetValueOrDefault(k))}"))).Append("\n\n");
+        var perChar = all.SelectMany(b => new[] { (b.Red, b.Score), (b.Blue, b.Score) }).GroupBy(p => p.Item1).OrderByDescending(g => g.Average(p => p.Item2.Score));
+        sb.Append("キャラごと（出た試合の平均）: ").Append(string.Join("、", perChar.Select(g => $"{g.Key} {g.Average(p => p.Item2.Score):0.0}"))).Append("\n\n");
+        if (events)
+        {
+            foreach (var b in all)
+            {
+                sb.Append(CultureInfo.InvariantCulture, $"### {b.Red} vs {b.Blue} 種 {b.Seed}\n\n{b.Score.Line()}\n\n```\n{b.EventList}```\n\n");
+            }
+        }
+
+        return sb.ToString();
+    }
+}

@@ -246,27 +246,100 @@ public sealed class BoneBreakTests
         Assert.IsGreaterThan(Vector3.Distance(elbowBefore, shoulder) + 0.1408f, Vector3.Distance(forearm, game.World.GetState(upper).Position), "away from the stump");
     }
 
+    /// <summary>上腕の肘の側の端から、肉のセルを <paramref name="cells"/> 個（0 以下なら保持力が 0 になるまで）削る。骨は残す。削ったセルの数を返す。</summary>
+    private static int CarveElbowFlesh(BoxingGame game, int upper, int forearm, int cells)
+    {
+        var body = game.Cpu.Voxels!;
+        var part = body.PartOf(upper)!;
+        var grid = part.Body.Grid;
+        var n = grid.Dimensions.X;
+        var removed = new List<RemovedVoxel>();
+        var order = Enumerable.Range(0, grid.CellCount).Where(i => grid.MaterialAt(i) != 0 && grid.Palette[grid.MaterialAt(i)].Tissue == VoxelTissue.Flesh)
+            .OrderBy(i => part.DistalHigh ? n - 1 - grid.Coordinates(i).X : grid.Coordinates(i).X).ToList();
+        var count = 0;
+        foreach (var i in order)
+        {
+            if (cells > 0 ? count >= cells : body.JointHold(upper, forearm) == 0f)
+            {
+                break;
+            }
+
+            grid.Break(i, removed);
+            count++;
+        }
+
+        return count;
+    }
+
     [TestMethod]
-    public void TheElbowsFleshCutAway_BeyondTheEndOfTheBone_TheForearmFalls()
+    public void TheElbowsFleshTornAway_TheForearmFalls_LikeABoneCut()
+    {
+        // 肘をつなぐ肉（皮膚・筋肉・靭帯）が耐える力（保持力）が無くなれば、骨が残っていても、前腕は落ちる（骨の端のすぐ先の 1 セルではなく、つなぐ肉の断面で決まる）。
+        using var game = TwoHandedClub();
+        Play(game, 1.678f);
+        var hand = BoxingGame.WeaponHand;
+        var upper = game.Cpu.UpperArmId(hand);
+        var forearm = game.Cpu.ForearmId(hand);
+        Assert.IsGreaterThan(0f, game.Cpu.Voxels!.JointHold(upper, forearm), "an undamaged elbow holds");
+        var carved = CarveElbowFlesh(game, upper, forearm, cells: 0);
+        Assert.IsGreaterThan(1, carved, "more than the one cell at the tip");
+        Assert.AreEqual(0f, game.Cpu.Voxels.JointHold(upper, forearm));
+        Assert.IsGreaterThan(0, game.Cpu.Voxels.JointContactCount(upper, forearm).Held, "bone ends still touch: they do not hold the joint");
+
+        // 肘が引っぱられなければ（押す力は骨が受ける）、保持力が 0 でも落ちない: 前腕を肘から引き離す向きへ勢いを与える。
+        for (var i = 0; i < 60 && !game.Cpu.ArmSevered(hand); i++)
+        {
+            var away = Vector3.Normalize(game.World.GetState(forearm).Position - game.World.GetState(upper).Position);
+            game.World.SetLinearVelocity(forearm, away * 6f);
+            game.Step(default, 1f / 60f);
+        }
+
+        Assert.IsTrue(game.Cpu.ArmSevered(hand), "pulled away, nothing holds the forearm");
+        Assert.IsFalse(game.Cpu.Owns(forearm), "the forearm is no longer part of the body");
+        Assert.AreEqual("ARM OFF!", game.Message, "the same ending as a bone cut");
+    }
+
+    [TestMethod]
+    public void OneCellOfTheElbowsTip_IsNotWhatHoldsTheArmOn()
+    {
+        // 元のバグ（2026-12-17、鈍器でも腕が落ちる）: 骨の端の先の 1 スライスは 1 セルしか無く、それが削れただけで腕が落ちていた。
+        using var game = TwoHandedClub();
+        Play(game, 1.678f);
+        var hand = BoxingGame.WeaponHand;
+        var upper = game.Cpu.UpperArmId(hand);
+        var forearm = game.Cpu.ForearmId(hand);
+        var before = game.Cpu.Voxels!.JointHold(upper, forearm);
+        Assert.AreEqual(1, CarveElbowFlesh(game, upper, forearm, cells: 1));
+        Assert.IsGreaterThan(0.8f * before, game.Cpu.Voxels.JointHold(upper, forearm), "one cell is a small share of what the joint holds");
+
+        Play(game, 1.0f);
+        Assert.IsFalse(game.Cpu.ArmSevered(hand), "the arm stays on");
+        Assert.IsTrue(game.Cpu.Owns(forearm));
+    }
+
+    [TestMethod]
+    public void TheElbowsHold_FallsAsItsFleshIsCarved_AndSoDoesTheForearmsStrength()
     {
         using var game = TwoHandedClub();
         Play(game, 1.678f);
-        var upper = game.Cpu.UpperArmId(BoxingGame.WeaponHand);
-        var part = game.Cpu.Voxels!.PartOf(upper)!;
-        var grid = part.Body.Grid;
-        var n = Slices(game, upper);
-        bool HasBone(int s) => Enumerable.Range(0, grid.CellCount).Any(i => grid.Coordinates(i).X == s && grid.MaterialAt(i) != 0 && grid.Palette[grid.MaterialAt(i)].Tissue == VoxelTissue.Bone);
-        // 骨の端より先（肘を包む肉）の 1 スライスだけを、まるごと斬り取る。骨には触れない。
+        var hand = BoxingGame.WeaponHand;
+        var upper = game.Cpu.UpperArmId(hand);
+        var forearm = game.Cpu.ForearmId(hand);
+        var body = game.Cpu.Voxels!;
+        var previousHold = body.JointHold(upper, forearm);
+        var strengthBefore = game.Cpu.Strength(forearm);
+        var half = 0;
+        for (var cells = 1; cells <= 6; cells++)
+        {
+            CarveElbowFlesh(game, upper, forearm, cells: 1);
+            var hold = body.JointHold(upper, forearm);
+            Assert.IsLessThanOrEqualTo(previousHold, hold, "more carved, never more held");
+            previousHold = hold;
+            half = cells;
+        }
 
-        var beyondBone = part.DistalHigh ? Enumerable.Range(0, n).Last(HasBone) + 1 : Enumerable.Range(0, n).First(HasBone) - 1;
-        Assert.AreNotEqual(part.DistalHigh ? n : -1, beyondBone, "the bone stops short of the elbow end");
-
-        var cut = Cut(game, game.Cpu, upper, [beyondBone]);
-        Assert.IsNotNull(cut, "nothing joins the bone to the elbow any more");
-        Assert.IsFalse(cut.Hangs);
-        Assert.IsTrue(game.Cpu.ArmSevered(BoxingGame.WeaponHand));
-        Assert.IsFalse(game.Cpu.Owns(game.Cpu.ForearmId(BoxingGame.WeaponHand)));
-
+        Assert.IsGreaterThan(0, half);
+        Assert.IsLessThan(strengthBefore, game.Cpu.Strength(forearm), "the forearm is as strong as the flesh that is left of its elbow");
     }
 
     [TestMethod]

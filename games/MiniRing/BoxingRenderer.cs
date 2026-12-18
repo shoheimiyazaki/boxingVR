@@ -58,7 +58,11 @@ public static class BoxingRenderer
         instances.AddRange(game.Ring.Visuals);
         instances.AddRange(game.VenueVisuals); // 会場の部品（物理の空間。リングと同じく後で表示の空間へ移す）
         var roomStart = instances.Count;
-        instances.AddRange(Dressing(game.Layout, game.Mood.Window));
+        if (game.HasRing && !game.FlatBodies)
+        {
+            instances.AddRange(Dressing(game.Layout, game.Mood.Window)); // 単色の見た目・足場だけの会場では部屋を描かない
+        }
+
         var roomEnd = instances.Count;
         FillArena(game, showTargetGhosts, instances, lines);
         var display = DisplaySpace.Standard;
@@ -70,12 +74,13 @@ public static class BoxingRenderer
     /// <summary>物理の空間の描画（体・武器・破片・傷・息・手の目標）。</summary>
     private static void FillArena(BoxingGame game, bool showTargetGhosts, List<PrimitiveInstance> instances, List<DebugLine> lines)
     {
-        AddFighter(instances, game.World, game.Player, game.Model, game.PlayerSkin, PlayerGlove);
-        AddFighter(instances, game.World, game.Cpu, game.Model, game.CpuSkin, CpuGlove);
+        var voxelHands = game.InitialCorners.VoxelGloves;
+        AddFighter(instances, game.World, game.Player, game.Model, game.PlayerSkin, PlayerGlove, voxelHands);
+        AddFighter(instances, game.World, game.Cpu, game.Model, game.CpuSkin, CpuGlove, voxelHands);
         for (var seat = 2; seat < game.AllFighters.Count; seat++)
         {
             var other = game.AllFighters[seat];
-            AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove); // バトルロイヤルの追加の席
+            AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove, voxelHands); // バトルロイヤルの追加の席
         }
 
         foreach (var weapon in game.Weapons)
@@ -97,6 +102,7 @@ public static class BoxingRenderer
 
         game.Debris.WriteInstances(instances);
         game.Wounds.WriteInstances(instances);
+        game.Spill.WriteInstances(instances); // 空中の血: 液体の糸と伸びた滴（光沢のある立体）
         TiredLook.WriteInstances(game, instances); // 息が上がった側の口から白い息（見た目だけ）
         Break.BreakVaporLook.WriteInstances(game, instances); // たばこの煙・口に含んで吐いた水の飛沫（見た目だけ）
 
@@ -155,7 +161,7 @@ public static class BoxingRenderer
     /// ボクセルの体の、ボクセル以外: グローブ（付いている剛体の先 — 前腕、切れたらその破片）。体そのものは
     /// <see cref="FillVoxels"/> の 3D テクスチャから GPU が描く。目は頭のボクセルにある。
     /// </summary>
-    private static void AddVoxelFighter(List<PrimitiveInstance> instances, Fighter fighter, Voxels.BoxerBody voxels, Vector4 glove)
+    private static void AddVoxelFighter(List<PrimitiveInstance> instances, Fighter fighter, Voxels.BoxerBody voxels, Vector4 glove, bool voxelHands)
     {
         // ボクセルの体は影の計算に入らないので、部位と切り落とされた破片ごとに、残っているボクセルを囲む見えない箱で影だけ落とす
         // （キャンバスに立つ人の影。切れた腕の付け根は短い影、床に落ちた腕にも影）。
@@ -169,8 +175,10 @@ public static class BoxingRenderer
 
         foreach (var hand in new[] { Hand.Left, Hand.Right })
         {
-            // 武器を握る手はグローブを外した素手（肌色の小さな拳）。
-            if (fighter.FistCovered(hand))
+            // ボクセルの手の試合（BoxingCorners.VoxelGloves）では、手はいつもボクセルの物（はめた物・握る拳・切られた手にはめた素手の拳）で、
+            // 球は描かない: 何にも覆われないのは、放した歩から素手の拳をはめる歩までの 1〜2 歩だけ（手の組織は台帳にある）。
+            // 球（グローブ・肌色の小さな拳）は、はめる物の無い古い試合のためだけ。
+            if (voxelHands || fighter.FistCovered(hand))
             {
                 continue; // ボクセルのグローブ（武器と同じに描く。腕が折れた後もぶら下がる）か、手が無い
             }
@@ -229,7 +237,7 @@ public static class BoxingRenderer
                     continue; // 一人称: 自分の頭は目の描画に入れない（カメラが頭の中にある）
                 }
 
-                var draw = part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity); // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
+                var draw = Flatten(game, fighter, part, part.Draw(fighter.Cyanosis, eyes, fighter.Pallor, fighter.Lividity)); // 血の酸素が減ると青紫に、心臓が送りきれないと青白く（見た目だけ）。顔の層も同じ
                 voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw); // 一人称: 自分の体は半透明
             }
 
@@ -237,7 +245,7 @@ public static class BoxingRenderer
             var fragmentsStart = Aigis.Foundation.Voxels.StepProfile.Begin();
             foreach (var fragment in body.Fragments)
             {
-                voxels.Add(fragment.Draw());
+                voxels.Add(Flatten(game, fighter, fragment, fragment.Draw()));
             }
 
             Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.RenderFragments, fragmentsStart);
@@ -251,7 +259,8 @@ public static class BoxingRenderer
                 if (fighter.JointIntact(parent, child) && body.JointHeld(parent, child)
                     && !(game.HidePlayerHead && ReferenceEquals(fighter, game.Player) && bridge.Child.Kind == BodyPartKind.Head))
                 {
-                    var draw = bridge.View().Draw();
+                    var view = bridge.View();
+                    var draw = Flatten(game, fighter, view, view.Draw());
                     voxels.Add(ReferenceEquals(fighter, game.Player) ? draw with { Opacity = game.PlayerBodyOpacity } : draw);
                 }
             }
@@ -272,16 +281,38 @@ public static class BoxingRenderer
         DisplaySpace.Standard.Voxels(voxels); // 物理の空間 → 表示の空間
     }
 
+    /// <summary>単色の見た目（<see cref="BoxingGame.FlatBodies"/>）の体の色: 赤の側・青の側（元の表面）と、傷で出た面（両者同じ）。見た目だけ。</summary>
+    public static readonly Vector4 FlatRed = new(0.85f, 0.18f, 0.16f, 1f);
+
+    /// <inheritdoc cref="FlatRed"/>
+    public static readonly Vector4 FlatBlue = new(0.16f, 0.32f, 0.88f, 1f);
+
+    /// <inheritdoc cref="FlatRed"/>
+    public static readonly Vector4 FlatWound = new(1f, 0.92f, 0.1f, 1f);
+
+    /// <summary>単色の見た目なら、部位の 3D テクスチャを「表面 = 選手の色・傷で出た面 = 黄」に塗り替えた描く指示（そうでなければそのまま）。</summary>
+    private static Aigis.Render.Voxels.VoxelVolumeDraw Flatten(BoxingGame game, Fighter fighter, Voxels.VoxelPart part, Aigis.Render.Voxels.VoxelVolumeDraw draw)
+    {
+        if (!game.FlatBodies)
+        {
+            return draw;
+        }
+
+        var red = game.InitialCorners.RedKit(game.AllFighters.ToList().IndexOf(fighter));
+        part.Volume.Paint(part.Body.Grid, red ? FlatRed : FlatBlue, FlatWound);
+        return draw;
+    }
+
     /// <summary>
     /// 体はローポリのメッシュ（<see cref="BoxerModel"/>）。へこんでいない部位は静的メッシュ 1 個、
     /// へこんだ部位は三角形ごとに直角三角形のインスタンスへ分解して、変形した形と変形量の色（白 → 赤）で描く。
     /// 体が白一色なので、どちらのファイターかはグローブの色で見分ける。
     /// </summary>
-    private static void AddFighter(List<PrimitiveInstance> instances, PhysicsWorld world, Fighter fighter, BoxerModel model, BoxerSkin skin, Vector4 glove)
+    private static void AddFighter(List<PrimitiveInstance> instances, PhysicsWorld world, Fighter fighter, BoxerModel model, BoxerSkin skin, Vector4 glove, bool voxelHands)
     {
         if (fighter.Voxels is { } voxels)
         {
-            AddVoxelFighter(instances, fighter, voxels, glove);
+            AddVoxelFighter(instances, fighter, voxels, glove, voxelHands);
             return;
         }
 
@@ -305,8 +336,10 @@ public static class BoxingRenderer
 
         foreach (var hand in new[] { Hand.Left, Hand.Right })
         {
-            // 武器を握る手はグローブを外した素手（肌色の小さな拳）。
-            if (fighter.FistCovered(hand))
+            // ボクセルの手の試合（BoxingCorners.VoxelGloves）では、手はいつもボクセルの物（はめた物・握る拳・切られた手にはめた素手の拳）で、
+            // 球は描かない: 何にも覆われないのは、放した歩から素手の拳をはめる歩までの 1〜2 歩だけ（手の組織は台帳にある）。
+            // 球（グローブ・肌色の小さな拳）は、はめる物の無い古い試合のためだけ。
+            if (voxelHands || fighter.FistCovered(hand))
             {
                 continue; // ボクセルのグローブ（武器と同じに描く。腕が折れた後もぶら下がる）か、手が無い
             }

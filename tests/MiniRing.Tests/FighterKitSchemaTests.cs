@@ -49,7 +49,7 @@ public sealed class FighterKitSchemaTests
             .Where(n => n.StartsWith("MiniRing.Characters.conditions.", StringComparison.Ordinal))
             .Select(n => n["MiniRing.Characters.conditions.".Length..^".json".Length]).ToList();
         CollectionAssert.AreEquivalent(conditions, Enum(p["body"]!["properties"]!["conditions"]!["items"]!), "体の状態");
-        Assert.AreEqual(FighterPackage.Format, (int)p["format"]!["const"]!);
+        CollectionAssert.AreEqual(Enumerable.Range(FighterPackage.OldestFormat, FighterPackage.Format - FighterPackage.OldestFormat + 1).ToList(), p["format"]!["enum"]!.AsArray().Select(n => (int)n!).ToList(), "format");
         Assert.AreEqual(BodyBuild.MaxExtraLegPairs, (int)p["body"]!["properties"]!["build"]!["properties"]!["extraLegPairs"]!["maximum"]!);
     }
 
@@ -131,11 +131,11 @@ public sealed class FighterKitSchemaTests
             ("身長の比が範囲の外", m => m["body"]!["build"]!["height"] = 1.6),
             ("筋肉の比が範囲の外", m => m["body"]!["build"]!["muscle"] = 0.5),
             ("format が無い", m => m.Remove("format")),
-            ("format が 2", m => m["format"] = 2),
+            ("format が未来の版", m => m["format"] = FighterPackage.Format + 1),
             ("知らない教科書", m => m["textbook"] = "ninja"),
             ("知らない国", m => m["country"] = "atlantis"),
             ("知らないはめる物", m => m["body"]!["wear"] = "claws"),
-            ("スクリプト（段 P4）", m => m["mind"] = new JsonObject { ["scripts"] = new JsonArray("plan.luau") }),
+            ("mind/ の外のスクリプト", m => m["mind"] = new JsonObject { ["scripts"] = new JsonArray("plan.luau") }),
             ("extends（段 P1）", m => m["extends"] = "akira"),
             ("色が 0〜1 の外", m => m["look"]!["skin"] = new JsonArray(1.2, 0.5, 0.5)),
             ("名前が空", m => m["name"] = " "),

@@ -1,0 +1,21 @@
+{
+  "id": "jab",
+  "kind": "punch",
+  "punch": {
+    "lead": true,
+    "lateral": 0,
+    "low": 0,
+    "overshoot": 0.334,
+    "duration": 0.5035,
+    "toBody": false,
+    "headShiftX": 0.05,
+    "headShiftY": 0,
+    "headShiftZ": 0.08,
+    "stepIn": 0.6,
+    "extend": 1,
+    "sweep": 0
+  },
+  "cuts": null,
+  "gaps": null,
+  "tunable": null
+}

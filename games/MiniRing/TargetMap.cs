@@ -47,7 +47,7 @@ public enum AimGoal
 public sealed class TargetMap(Fighter target)
 {
     private readonly IReadOnlyDictionary<AimGoal, Vector3?>? _snapshot;
-    public VisionState Vision => _snapshot is null ? target.Voxels?.Vision ?? VisionState.Healthy : _observedVision;
+    public VisionState Vision => _snapshot is null ? target.Vision : _observedVision;
     private readonly VisionState _observedVision = VisionState.Healthy;
 
     private TargetMap(IReadOnlyDictionary<AimGoal, Vector3?> snapshot, VisionState vision) : this(null!)

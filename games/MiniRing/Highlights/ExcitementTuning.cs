@@ -201,5 +201,15 @@ public sealed record ExcitementTuning
         [HighlightKind.VoxelLoss] = 2f, // 見た目の欠け
         [HighlightKind.Shatter] = 1.5f, // 見た目の派手さ
         [HighlightKind.HeadSnap] = 2f, // 見た目の派手さ（首が持っていかれる）
+        // 武器戦（WeaponHighlights）: 守りと間合いの技を重く、無謀な相打ちは引く。
+        [HighlightKind.Parry] = 1.5f, // 受け
+        [HighlightKind.Evade] = 3f, // ぎりぎりのよけ
+        [HighlightKind.Withdraw] = 2.5f, // 間合いの外へ逃げる
+        [HighlightKind.Riposte] = 5f, // 受け・よけからの返し
+        [HighlightKind.Approach] = 1.5f, // 攻めのための踏み込み
+        [HighlightKind.Combo] = 3f, // 連続の振り
+        [HighlightKind.Breakthrough] = 6f, // 守りをかいくぐった当たり
+        [HighlightKind.CloseDefense] = 4f, // 間合いの中で守り続ける
+        [HighlightKind.Trade] = -2f, // 相打ち（無謀）
     };
 }

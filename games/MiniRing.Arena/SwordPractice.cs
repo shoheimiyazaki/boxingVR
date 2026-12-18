@@ -97,6 +97,7 @@ internal static class SwordPractice
         {
             AutoAim = style.AutoAim, // 試合のボットと同じく、空いている部位へ通り道を向けるか（教科書・教育の値）
             Clearance = style.Clearance,
+            Stance = style.Stance,
             Pacing = style.Pacing,
             RearLength = FormSwordsman.RearLength(weapon, arm),
             OffhandRadius = offhand,

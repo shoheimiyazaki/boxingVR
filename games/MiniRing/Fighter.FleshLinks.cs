@@ -241,11 +241,11 @@ public sealed partial class Fighter
         var worn = arm.Glove;
         if (arm.Held is { Socket: { } heldSocket } held)
         {
-            (body, socket, grip, wrist) = (held.Body, heldSocket, held.GripLocal, held.Wrist);
+            (body, socket, grip, wrist) = (held.Body, heldSocket, arm.SocketOn(held.GripLocal, !worn), held.Wrist);
         }
         else if (arm.Support is { Socket: { } supportSocket } support)
         {
-            (body, socket, grip, wrist) = (support.Body, supportSocket, support.GripLocal, support.Wrist);
+            (body, socket, grip, wrist) = (support.Body, supportSocket, arm.SocketOn(support.GripLocal, handle: true), support.Wrist);
             var main = _arms[(int)support.Main];
             if (main.Held is not null && !main.Severed)
             {
@@ -271,6 +271,7 @@ public sealed partial class Fighter
             _world.RemoveConstraint(socket, forget: true);
         }
 
+        arm.RemoveWristStops(_world); // 力の抜けた手首は止めも無い（握りは玉継手だけ）
         arm.Abandon();
         if (handGone)
         {

@@ -1,0 +1,387 @@
+using System.Numerics;
+using Aigis.Foundation.Voxels;
+using Aigis.Render;
+using MiniRing.Voxels;
+
+namespace MiniRing;
+
+/// <summary>
+/// 体の表面の血（描画だけ。試合に効かない）: 体のボクセルの、外に露出したセルごとに血の量 [m³] を持つ。
+/// <list type="bullet">
+/// <item>入る所: 傷の口（滴りの出血は飛ばずに傷の周りの面を濡らす）と、飛んできて当たった滴（<see cref="Catch"/>）。</item>
+/// <item>流れ: 薄い膜が重力で斜面を下る速さ u = ρ g h² sinθ / (3 μ)（粘性の薄膜）で、体の姿勢が変われば、局所の重力の向きが変わって流れる向きも変わる。
+/// セルの膜が保てる厚さ（<see cref="Retain"/>）を超えた分だけ流れる。</item>
+/// <item>滴り: 流れの行き止まりで下が空いているセルに <see cref="BloodFluid.DripVolume"/> 以上溜まると、1 滴が離れて落ちる。</item>
+/// <item>壊れたボクセル: セルが空になればそのセルの血は消える。露出しなくなったセル（周りが埋まった）も消す。</item>
+/// <item>見た目: 濡れたセルを少し大きな光沢のある立方体で覆う（膜の厚さで薄い赤 → 暗い赤、血が止まって時間が経つと赤褐色・つや消し）。</item>
+/// </list>
+/// </summary>
+internal sealed class BodyBlood
+{
+    /// <summary>セルの表面に残る血の膜の厚さ [m]（濡れた面が保つ厚さ。これを超えた分だけ流れる）。</summary>
+    public const float Retain = 1.5e-4f;
+
+    /// <summary>描く濡れたセルの上限（超えたら古いものから捨てる）。</summary>
+    public const int Capacity = 1800;
+
+    /// <summary>流れの向きに使う斜面の下がり（sinθ）の下限（これより緩い面は流れない: 平らな所に血が溜まる）。</summary>
+    public const float MinSlope = 0.2f;
+
+    /// <summary>血が止まってから乾き始めるまでの時間 [s]。</summary>
+    public const float DryDelay = 6f;
+
+    /// <summary>1 つのセルから 1 回の流れの計算で離れる滴の上限。</summary>
+    public const int MaxDripsPerStep = 4;
+
+    /// <summary>流れを数える間隔 [s]（30 Hz）。</summary>
+    public const float FlowStep = 1f / 30f;
+
+    private static readonly (int X, int Y, int Z)[] Neighbours = BuildNeighbours();
+
+    private readonly Dictionary<VoxelPart, Dictionary<int, WetCell>> _wet = [];
+    private readonly Dictionary<(VoxelPart, int), (int Version, int Cell)> _woundCells = [];
+    private readonly List<Bound> _bounds = [];
+    private readonly List<Move> _moves = [];
+    private readonly List<int> _gone = [];
+    private float _flowClock;
+    private int _total;
+
+    /// <summary>濡れているセルの数。</summary>
+    public int WetCells => _total;
+
+    /// <summary>この歩で体の位置を読む（滴が当たるか調べるための、部位ごとの外接球と世界 → 格子の変換）。</summary>
+    public void Prepare(IEnumerable<Fighter> fighters)
+    {
+        _bounds.Clear();
+        foreach (var fighter in fighters)
+        {
+            if (fighter.Voxels is not { } body)
+            {
+                continue;
+            }
+
+            foreach (var part in body.Parts)
+            {
+                var grid = part.Body.Grid;
+                var toWorld = part.Body.GridToWorld();
+                if (!Matrix4x4.Invert(toWorld, out var inverse))
+                {
+                    continue;
+                }
+
+                _bounds.Add(new Bound(part, Vector3.Transform(Vector3.Zero, toWorld), grid.HalfExtents.Length() + (grid.CellSize.X * 0.5f), inverse));
+            }
+        }
+    }
+
+    /// <summary>
+    /// 空中の血の塊（位置 <paramref name="position"/>、体積 <paramref name="volume"/>）が体のボクセルに当たっていれば、
+    /// 当たったセルの膜に足して true を返す（塊は消える）。
+    /// </summary>
+    public bool Catch(Vector3 position, float volume)
+    {
+        foreach (var b in _bounds)
+        {
+            if (Vector3.DistanceSquared(position, b.Center) > b.Radius * b.Radius)
+            {
+                continue;
+            }
+
+            var grid = b.Part.Body.Grid;
+            var local = Vector3.Transform(position, b.ToGrid);
+            var size = grid.CellSize;
+            var x = (int)MathF.Floor((local.X + grid.HalfExtents.X) / size.X);
+            var y = (int)MathF.Floor((local.Y + grid.HalfExtents.Y) / size.Y);
+            var z = (int)MathF.Floor((local.Z + grid.HalfExtents.Z) / size.Z);
+            var (w, h, d) = grid.Dimensions;
+            if (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d || grid.At(x, y, z) == 0)
+            {
+                continue;
+            }
+
+            Deposit(b.Part, grid.Index(x, y, z), volume);
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>傷の口（<paramref name="part"/> の局所の <paramref name="wound"/>）の周りの面に、体積 <paramref name="volume"/> の血を足す。</summary>
+    public void DepositAtWound(VoxelPart part, Vector3 wound, float volume)
+    {
+        var grid = part.Body.Grid;
+        var key = (part, (int)MathF.Round(wound.X * 1e4f) ^ ((int)MathF.Round(wound.Y * 1e4f) << 10) ^ ((int)MathF.Round(wound.Z * 1e4f) << 20));
+        if (!_woundCells.TryGetValue(key, out var found) || found.Version != grid.Version)
+        {
+            found = (grid.Version, NearestSurfaceCell(grid, wound));
+            _woundCells[key] = found;
+        }
+
+        if (found.Cell >= 0)
+        {
+            Deposit(part, found.Cell, volume);
+        }
+    }
+
+    private void Deposit(VoxelPart part, int cell, float volume)
+    {
+        if (!_wet.TryGetValue(part, out var cells))
+        {
+            cells = [];
+            _wet[part] = cells;
+        }
+
+        if (cells.TryGetValue(cell, out var c))
+        {
+            cells[cell] = c with { Volume = c.Volume + volume, Fed = _flowClockNow };
+        }
+        else if (_total < Capacity)
+        {
+            cells[cell] = new WetCell(volume, _flowClockNow);
+            _total++;
+        }
+    }
+
+    private float _flowClockNow;
+
+    /// <summary>
+    /// 血を流す: 重力の向きの斜面を下り、行き止まりで溜まれば滴が離れる（<paramref name="drip"/> に位置と体積を入れる）。
+    /// 壊れたセル・露出しなくなったセルは捨てる。
+    /// </summary>
+    public void Step(float dt, float now, Action<Vector3, float> drip)
+    {
+        _flowClockNow = now;
+        _flowClock += dt;
+        if (_flowClock < FlowStep)
+        {
+            return;
+        }
+
+        var step = _flowClock;
+        _flowClock = 0f;
+        foreach (var (part, cells) in _wet)
+        {
+            if (cells.Count == 0)
+            {
+                continue;
+            }
+
+            Flow(part, cells, step, drip);
+        }
+    }
+
+    private void Flow(VoxelPart part, Dictionary<int, WetCell> cells, float dt, Action<Vector3, float> drip)
+    {
+        var grid = part.Body.Grid;
+        var toWorld = part.Body.GridToWorld();
+        if (!Matrix4x4.Invert(toWorld, out var inverse))
+        {
+            return;
+        }
+
+        var down = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitY, inverse)); // 局所の重力の向き
+        var size = grid.CellSize;
+        var area = size.X * size.Y;
+        var retain = Retain * area;
+        _moves.Clear();
+        _gone.Clear();
+        foreach (var (index, cell) in cells)
+        {
+            var (x, y, z) = grid.Coordinates(index);
+            if (grid.AtIndex(index) == 0 || !Exposed(grid, x, y, z))
+            {
+                _gone.Add(index); // 削れた・埋まった: そのセルの血は消える
+                continue;
+            }
+
+            var excess = cell.Volume - retain;
+            if (excess <= 0f)
+            {
+                continue;
+            }
+
+            var best = -1;
+            var bestSlope = MinSlope;
+            foreach (var (nx, ny, nz) in Neighbours)
+            {
+                var ax = x + nx;
+                var ay = y + ny;
+                var az = z + nz;
+                if (!Inside(grid, ax, ay, az) || grid.At(ax, ay, az) == 0 || !Exposed(grid, ax, ay, az))
+                {
+                    continue;
+                }
+
+                var step = new Vector3(nx * size.X, ny * size.Y, nz * size.Z);
+                var slope = Vector3.Dot(step, down) / step.Length();
+                if (slope > bestSlope)
+                {
+                    (bestSlope, best) = (slope, grid.Index(ax, ay, az));
+                }
+            }
+
+            if (best >= 0)
+            {
+                var h = excess / area;
+                var speed = BloodFluid.Density * BloodFluid.Gravity * h * h * bestSlope / (3f * BloodFluid.Viscosity);
+                var moved = excess * MathF.Min(1f, speed * dt / size.X);
+                _moves.Add(new Move(index, best, moved));
+            }
+            else if (cell.Volume >= BloodFluid.DripVolume + retain && AirBelow(grid, x, y, z, down))
+            {
+                // 溜まった分だけ続けて離れる（多く出る傷では、1 歩に複数の滴。上限 <see cref="MaxDripsPerStep"/>）
+                var drops = Math.Min(MaxDripsPerStep, (int)((cell.Volume - retain) / BloodFluid.DripVolume));
+                var at = Vector3.Transform(grid.CellCenter(x, y, z) + (down * size.X * 0.5f), toWorld);
+                for (var i = 0; i < drops; i++)
+                {
+                    drip(at, BloodFluid.DripVolume);
+                }
+
+                _moves.Add(new Move(index, -1, drops * BloodFluid.DripVolume));
+            }
+        }
+
+        foreach (var move in _moves)
+        {
+            var source = cells[move.From];
+            cells[move.From] = source with { Volume = source.Volume - move.Volume };
+            if (move.To >= 0)
+            {
+                cells[move.To] = cells.TryGetValue(move.To, out var to)
+                    ? to with { Volume = to.Volume + move.Volume, Fed = _flowClockNow }
+                    : AddCell(move.Volume);
+            }
+        }
+
+        foreach (var index in _gone)
+        {
+            if (cells.Remove(index))
+            {
+                _total--;
+            }
+        }
+    }
+
+    private WetCell AddCell(float volume)
+    {
+        _total++;
+        return new WetCell(volume, _flowClockNow);
+    }
+
+    /// <summary>濡れたセルを、少し大きな光沢のある立方体で描く（物理の空間）。</summary>
+    public void WriteInstances(ICollection<PrimitiveInstance> into, BloodLook look, float now)
+    {
+        foreach (var (part, cells) in _wet)
+        {
+            if (cells.Count == 0)
+            {
+                continue;
+            }
+
+            var grid = part.Body.Grid;
+            var toWorld = part.Body.GridToWorld();
+            var size = grid.CellSize;
+            var area = size.X * size.Y;
+            foreach (var (index, cell) in cells)
+            {
+                var (x, y, z) = grid.Coordinates(index);
+                var thickness = cell.Volume / area;
+                var dry = Math.Clamp((now - cell.Fed - DryDelay) / MathF.Max(1f, look.DryingSeconds), 0f, 1f);
+                var color = new Vector4(look.Aged(look.WetColor(thickness * 5f), dry), 1f);
+                var model = Matrix4x4.CreateScale(size * 1.35f) * Matrix4x4.CreateTranslation(grid.CellCenter(x, y, z)) * toWorld;
+                into.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, Finish: new SurfaceFinish(look.Roughness(dry), look.Metallic)));
+            }
+        }
+    }
+
+    /// <summary>全部忘れる（試合の作り直し。体が新しくなるので）。</summary>
+    public void Clear()
+    {
+        _wet.Clear();
+        _woundCells.Clear();
+        _total = 0;
+    }
+
+    private static int NearestSurfaceCell(VoxelGrid grid, Vector3 local)
+    {
+        var size = grid.CellSize;
+        var cx = (int)MathF.Round(((local.X + grid.HalfExtents.X) / size.X) - 0.5f);
+        var cy = (int)MathF.Round(((local.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
+        var cz = (int)MathF.Round(((local.Z + grid.HalfExtents.Z) / size.Z) - 0.5f);
+        var best = -1;
+        var bestDistance = int.MaxValue;
+        const int reach = 5;
+        for (var dz = -reach; dz <= reach; dz++)
+        {
+            for (var dy = -reach; dy <= reach; dy++)
+            {
+                for (var dx = -reach; dx <= reach; dx++)
+                {
+                    var x = cx + dx;
+                    var y = cy + dy;
+                    var z = cz + dz;
+                    var distance = (dx * dx) + (dy * dy) + (dz * dz);
+                    if (distance < bestDistance && Inside(grid, x, y, z) && grid.At(x, y, z) != 0 && Exposed(grid, x, y, z))
+                    {
+                        (bestDistance, best) = (distance, grid.Index(x, y, z));
+                    }
+                }
+            }
+        }
+
+        return best;
+    }
+
+    private static bool Inside(VoxelGrid grid, int x, int y, int z)
+    {
+        var (w, h, d) = grid.Dimensions;
+        return x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d;
+    }
+
+    /// <summary>6 面のどれかが空いている（格子の外を含む）セル。</summary>
+    private static bool Exposed(VoxelGrid grid, int x, int y, int z) =>
+        !Inside(grid, x - 1, y, z) || grid.At(x - 1, y, z) == 0
+        || !Inside(grid, x + 1, y, z) || grid.At(x + 1, y, z) == 0
+        || !Inside(grid, x, y - 1, z) || grid.At(x, y - 1, z) == 0
+        || !Inside(grid, x, y + 1, z) || grid.At(x, y + 1, z) == 0
+        || !Inside(grid, x, y, z - 1) || grid.At(x, y, z - 1) == 0
+        || !Inside(grid, x, y, z + 1) || grid.At(x, y, z + 1) == 0;
+
+    /// <summary>重力の向きの隣が空いている（滴が離れて落ちられる）。</summary>
+    private static bool AirBelow(VoxelGrid grid, int x, int y, int z, Vector3 down)
+    {
+        var ax = Math.Abs(down.X);
+        var ay = Math.Abs(down.Y);
+        var az = Math.Abs(down.Z);
+        var nx = x + (ax >= ay && ax >= az ? Math.Sign(down.X) : 0);
+        var ny = y + (ay > ax && ay >= az ? Math.Sign(down.Y) : 0);
+        var nz = z + (az > ax && az > ay ? Math.Sign(down.Z) : 0);
+        return !Inside(grid, nx, ny, nz) || grid.At(nx, ny, nz) == 0;
+    }
+
+    private static (int, int, int)[] BuildNeighbours()
+    {
+        var list = new List<(int, int, int)>();
+        for (var z = -1; z <= 1; z++)
+        {
+            for (var y = -1; y <= 1; y++)
+            {
+                for (var x = -1; x <= 1; x++)
+                {
+                    if ((x, y, z) != (0, 0, 0) && Math.Abs(x) + Math.Abs(y) + Math.Abs(z) <= 2)
+                    {
+                        list.Add((x, y, z)); // 面と辺の隣（角は含めない）
+                    }
+                }
+            }
+        }
+
+        return [.. list];
+    }
+
+    private readonly record struct WetCell(float Volume, float Fed);
+
+    private readonly record struct Move(int From, int To, float Volume);
+
+    private readonly record struct Bound(VoxelPart Part, Vector3 Center, float Radius, Matrix4x4 ToGrid);
+}

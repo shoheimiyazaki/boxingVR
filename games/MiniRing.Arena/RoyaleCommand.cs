@@ -435,6 +435,8 @@ internal sealed class RoyaleVideo(int width, int height, int fps, IReadOnlyList<
             "spine" or "cord" => "脊髄",
             "gut" => "腸",
             "artery" => "動脈",
+            "blood" => "失血",
+            "oxygen" => "酸欠",
             "eye" => "目",
             var other => other,
         },

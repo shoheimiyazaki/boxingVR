@@ -179,6 +179,50 @@ public sealed class VoxelVolume
         }
     }
 
+    /// <summary>
+    /// Overwrites every texel with two flat colours: cells on the grid's original outer surface in <paramref name="surface"/>, every other
+    /// filled cell (exposed by damage: cuts, craters, severed faces) in <paramref name="exposed"/>. A plain look for a video model
+    /// (tools/vlm): the body reads as one colour and only the damage stands out. The next <see cref="Sync(VoxelGrid, int, VoxelRecolor?)"/>
+    /// rewrites the whole volume from the grid again. Rewrites all cells, so it is for offline video, not the per-frame game path.
+    /// </summary>
+    public void Paint(VoxelGrid grid, Vector4 surface, Vector4 exposed)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        if (grid.Dimensions != (Width, Height, Depth))
+        {
+            throw new ArgumentException($"Grid {grid.Dimensions} does not match the volume ({Width}, {Height}, {Depth}).", nameof(grid));
+        }
+
+        var cell = 0;
+        for (var z = 0; z < Depth; z++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                for (var x = 0; x < Width; x++, cell++)
+                {
+                    var t = 4 * cell;
+                    var m = grid.At(x, y, z);
+                    if (m == 0)
+                    {
+                        Rgba[t] = Rgba[t + 1] = Rgba[t + 2] = Rgba[t + 3] = 0;
+                        continue;
+                    }
+
+                    var c = grid.IsOriginalSurface(x, y, z) ? surface : exposed;
+                    Rgba[t] = ToByte(c.X);
+                    Rgba[t + 1] = ToByte(c.Y);
+                    Rgba[t + 2] = ToByte(c.Z);
+                    Rgba[t + 3] = 255;
+                }
+            }
+        }
+
+        _source = null; // the next Sync rewrites everything from the grid
+        _snapshot = null;
+        _lastChange = new(0, 0, 0, Width, Height, Depth);
+        Revision++;
+    }
+
     /// <summary>What each texel was last written from (for <see cref="Sync(VoxelGrid, int, VoxelRecolor?)"/> to rewrite only changed cells).</summary>
     private sealed class Snapshot(int cells)
     {

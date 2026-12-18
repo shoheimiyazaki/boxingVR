@@ -40,11 +40,37 @@ public sealed partial class BoxingGame
         return _renderParticles;
     }
 
+    /// <summary>床に落ちた血の染み（表示の空間。布は試合ごとに 1 枚を使い回す）。</summary>
+    public IReadOnlyList<DecalQuadDraw> BuildDecals()
+    {
+        _renderDecals.Clear();
+        _blood.WriteDecals(_renderDecals, Display);
+        return _renderDecals;
+    }
+
+    private readonly List<DecalQuadDraw> _renderDecals = [];
+
     /// <summary>会場の照明（<see cref="ArenaLook"/>）。</summary>
     public SceneLighting BuildLighting() => _lighting;
 
     /// <summary>リングに落ちる影。</summary>
-    public ShadowMapConfig? BuildShadow() => ArenaLook.Shadow(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight));
+    public ShadowMapConfig? BuildShadow() => HasRing
+        ? ArenaLook.Shadow(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight))
+        : StageShadow();
+
+    /// <summary>
+    /// 足場だけの会場の影の範囲（表示の空間）: 基準の面の中心から水平に ±<see cref="StageShadowHalf"/>、上下は面の 5 m 下（下の足場・ネット）から 2.5 m 上まで。
+    /// 地上までは覆わない（影の地図の細かさを足場に使う）。見た目だけ。
+    /// </summary>
+    private ShadowMapConfig StageShadow()
+    {
+        var c = Display.Point(_ring.SurfaceCenter);
+        var half = Display.Length(StageShadowHalf);
+        return new ShadowMapConfig(new Vector3(c.X - half, c.Y - Display.Length(5f), c.Z - half), new Vector3(c.X + half, c.Y + Display.Length(2.5f), c.Z + half));
+    }
+
+    /// <summary>足場だけの会場で影を落とす水平の半分の幅 [m]（建設中のビルの床と橋 ≈ 13 m が入る）。</summary>
+    private const float StageShadowHalf = 8f;
 
     /// <summary>物理の空間 → 表示の空間の変換（描画・カメラ・HUD が通す。試合の計算には入らない）。</summary>
     public DisplaySpace Display { get; } = DisplaySpace.Standard;
@@ -63,6 +89,12 @@ public sealed partial class BoxingGame
     /// 目の前に自分の頭が来て邪魔になるのを避ける描画だけの設定: 物理・当たり・相手から見た姿・試合の計算・記録には響かない。切り落とされた頭（破片）は描く。
     /// </summary>
     public bool HidePlayerHead { get; set; }
+
+    /// <summary>
+    /// 見る AI（tools/vlm）向けの単色の見た目: 体は選手ごとに 1 色（赤の側・青の側）、傷で出た面だけ黄、部屋を描かない。
+    /// 描画だけの設定で、物理・当たり・試合の計算・記録には響かない。
+    /// </summary>
+    public bool FlatBodies { get; set; }
 
     /// <summary>
     /// 自分の体（プレイヤーの付いている部位のボクセル）を描く不透明度（1 = 不透明、既定）。一人称（VR の <c>--first-person</c>）では

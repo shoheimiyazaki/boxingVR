@@ -1,0 +1,42 @@
+{
+  "Name": "katana",
+  "Seconds": 45,
+  "Members": [
+    {
+      "Id": "jin-k0-textbook",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-15",
+      "Note": "founder: textbook"
+    },
+    {
+      "Id": "jin-k0-formchoice",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-15",
+      "Note": "founder: formchoice"
+    },
+    {
+      "Id": "jin-k0-edgar-forms",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-15",
+      "Note": "founder: edgar-forms"
+    },
+    {
+      "Id": "jin-k0-busy",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-15",
+      "Note": "founder: busy"
+    },
+    {
+      "Id": "jin-k1-t2",
+      "Generation": 1,
+      "Parent": "jin-k0-edgar-forms",
+      "Date": "2026-12-15",
+      "Note": ""
+    }
+  ],
+  "Gates": 5
+}

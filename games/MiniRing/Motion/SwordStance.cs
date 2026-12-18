@@ -4,7 +4,9 @@ namespace MiniRing.Motion;
 public static class SwordStance
 {
     /// <summary>
-    /// 剣の構え: 足は剣道の構えに近く、右足を半歩前（ボクサーの構えより前後も左右も狭い）、両足のつま先は前、後ろ足のかかとを少し上げる。
+    /// 剣の構え（ドリルの体）: ボクサーの構えより前後も左右も狭く、両足のつま先は前、後ろ足のかかとを少し上げる。前の足は体の調整のまま左足
+    /// （前は「右足を半歩前」と書いていたが、足の運びの前足は本人の左で、左足が前だった）。刀の右足が前の構えは教科書の <see cref="Bots.WeaponStyle.Feet"/>
+    /// が指令（<see cref="FighterCommand.Stance"/>）で渡す。
     /// 両手で柄を締めた手首の固さは、試合の体と同じ握り込んだ手首（<see cref="FighterTuning.GripWristServoHz"/>、Fighter の Arm.Clenched）。
     /// 2026-11-25 まではここだけ 17.9 Hz にしていた（ドリルと試合で手首が違った）。
     /// </summary>

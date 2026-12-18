@@ -1,0 +1,496 @@
+{
+  "format": 1,
+  "id": "jin-k2-t1",
+  "order": 1,
+  "org": "vfc",
+  "name": "\u9B3C\u585A \u8FC5",
+  "reading": "\u30AA\u30CB\u30C5\u30AB \u30B8\u30F3",
+  "hudName": "\u30B8\u30F3",
+  "origin": "\u65E5\u672C",
+  "country": "japan",
+  "tagline": "\u5C45\u5408\u306E\u5263\u58EB",
+  "profile": {
+    "age": 29,
+    "heightCm": 175,
+    "weightKg": 68,
+    "birthplace": "\u9AD8\u77E5\u5E02\u3001\u9AD8\u77E5\u770C\u3001\u65E5\u672C",
+    "hometown": "\u9AD8\u77E5\u770C\u9AD8\u77E5\u5E02",
+    "stance": "\u30AA\u30FC\u30BD\u30C9\u30C3\u30AF\u30B9",
+    "nicknameStory": "\u30EA\u30F3\u30B0\u30CD\u30FC\u30E0\u306F\u540D\u524D\u306E\u300C\u8FC5\u300D\u304B\u3089\u3002\u5C45\u5408\u306E\u629C\u304D\u6253\u3061\u306E\u901F\u3055\u304B\u3089\u305D\u306E\u307E\u307E\u547C\u3070\u308C\u308B\u3088\u3046\u306B\u306A\u3063\u305F\u3002\u300C\u8FC5\u300D\u306F\u901F\u3044\u3068\u3044\u3046\u610F\u5473\u3067\u3001\u9053\u5834\u306E\u5E2B\u7BC4\u304C\u4ED8\u3051\u305F\u540D\u3067\u3082\u3042\u308B\u3002",
+    "fightRecord": {
+      "wins": 17,
+      "losses": 2,
+      "draws": 1,
+      "kos": 12
+    },
+    "career": [
+      "2005\u5E74: 8\u6B73\u3067\u53D4\u7236\u306E\u5C45\u5408\u9053\u5834\u306B\u5165\u9580\u3002\u6700\u521D\u306E1\u5E74\u306F\u9798\u306E\u6301\u3061\u65B9\u3060\u3051\u3060\u3063\u305F",
+      "2012\u5E74: \u770C\u306E\u5C45\u5408\u9053\u5927\u4F1A\u3067\u5C11\u5E74\u306E\u90E8\u512A\u52DD",
+      "2015\u5E74: \u9AD8\u6821\u3067\u5263\u9053\u90E8\u3068\u5C45\u5408\u3092\u639B\u3051\u6301\u3061\u3002\u7D20\u624B\u306E\u76F8\u624B\u3068\u306E\u8DDD\u96E2\u306E\u611F\u899A\u3092\u5B66\u3076",
+      "2018\u5E74: \u521D\u3081\u3066VFC\uFF08Voxel Fighting\uFF09\u306E\u8A66\u5408\u3092\u898B\u3066\u3001\u65E5\u672C\u5200\u304C\u901A\u7528\u3059\u308B\u304B\u78BA\u304B\u3081\u305F\u304F\u306A\u308B",
+      "2019\u5E74: VFC\u3078\u5165\u56E3\u3057\u3001\u5200\u3092\u4F7F\u3046\u9078\u624B\u3068\u3057\u3066\u51FA\u5834\u3002\u30B0\u30ED\u30FC\u30D6\u3082\u4ED8\u3051\u3066\u76F8\u624B\u306E\u62F3\u306B\u5BFE\u5FDC",
+      "2021\u5E74: \u7121\u6557\u306E\u307E\u307E\u30E9\u30F3\u30AD\u30F3\u30B0\u5165\u308A\u3002\u629C\u304D\u6253\u3061\u3067\u4E00\u77AC\u306E\u52DD\u8CA0\u3092\u3064\u3051\u308B",
+      "2023\u5E74: \u9577\u5263\u306E\u30B3\u30F3\u30E9\u30FC\u30C8\u3068\u6771\u897F\u306E\u5263\u5BFE\u6C7A\u3002\u5224\u5B9A\u3067\u6557\u308C\u308B",
+      "2025\u5E74: \u30B3\u30F3\u30E9\u30FC\u30C8\u3068\u518D\u6226\u3002\u5F15\u304D\u5206\u3051\u306B\u6301\u3061\u8FBC\u307F\u3001\u4E8C\u4EBA\u306E\u6226\u3044\u304C\u6CE8\u76EE\u3055\u308C\u308B"
+    ],
+    "trainer": "\u53D4\u7236\u306E\u9B3C\u585A \u7384\u658E\u3002\u571F\u4F50\u306B\u53E4\u304F\u304B\u3089\u4F1D\u308F\u308B\u5C45\u5408\u306E\u6D41\u6D3E\u306E\u5E2B\u7BC4",
+    "fightingStyle": "\u6A19\u6E96\u7684\u306A\u4F53\u683C\u3067\u3001\u629C\u304D\u6253\u3061\u306E\u4E00\u77AC\u306B\u5168\u3066\u3092\u304B\u3051\u308B\u5C45\u5408\u306E\u5263\u58EB\u3002\u9593\u5408\u3044\u3092\u8AAD\u307F\u3001\u76F8\u624B\u304C\u8E0F\u307F\u8FBC\u3093\u3060\u3068\u3053\u308D\u3067\u9798\u304B\u3089\u4E00\u6C17\u306B\u5200\u3092\u629C\u3044\u3066\u65AC\u308B\u3002\u62F3\u306E\u8DDD\u96E2\u306B\u5165\u3089\u308C\u308C\u3070\u3001\u30B0\u30ED\u30FC\u30D6\u306E\u62F3\u3067\u3082\u5BFE\u5FDC\u3059\u308B\u3002",
+    "strengths": [
+      "\u629C\u304D\u6253\u3061\u306E\u901F\u3055\u3068\u6B63\u78BA\u3055",
+      "\u9593\u5408\u3044\u3092\u8AAD\u3080\u843D\u3061\u7740\u304D",
+      "\u4E00\u77AC\u3067\u52DD\u8CA0\u3092\u6C7A\u3081\u308B\u96C6\u4E2D\u529B",
+      "\u5200\u306E\u6271\u3044\u306B\u6163\u308C\u305F\u8DB3\u3055\u3070\u304D"
+    ],
+    "weaknesses": [
+      "\u6700\u521D\u306E\u4E00\u592A\u5200\u3092\u5916\u3059\u3068\u7ACB\u3066\u76F4\u3057\u304C\u96E3\u3057\u3044",
+      "\u7B4B\u8089\u306F\u6A19\u6E96\u3088\u308A\u5C11\u306A\u304F\u3001\u62BC\u3057\u5408\u3044\u3067\u4E0D\u5229",
+      "\u9577\u3044\u5263\u3084\u68D2\u306B\u9593\u5408\u3044\u3067\u8CA0\u3051\u308B"
+    ],
+    "personality": "\u7269\u9759\u304B\u3067\u7121\u99C4\u53E3\u3092\u53E9\u304B\u306A\u3044\u3002\u3057\u304B\u3057\u8CA0\u3051\u305A\u5ACC\u3044\u3067\u3001\u8CA0\u3051\u305F\u8A66\u5408\u306F\u4F55\u5EA6\u3067\u3082\u898B\u8FD4\u3059\u3002",
+    "hobbies": [
+      "\u58A8\u7D75",
+      "\u91E3\u308A",
+      "\u548C\u83D3\u5B50\u3081\u3050\u308A",
+      "\u5200\u306E\u624B\u5165\u308C"
+    ],
+    "family": "\u9AD8\u77E5\u306E\u53E4\u3044\u5BB6\u306B\u80B2\u3064\u3002\u7236\u306F\u4F1A\u793E\u54E1\u3001\u6BCD\u306F\u66F8\u9053\u306E\u5148\u751F\u3002\u53D4\u7236\u304C\u5C45\u5408\u306E\u5E2B\u3002",
+    "episodes": [
+      "\u671D\u306F\u5FC5\u305A\u5200\u3092\u62ED\u304F\u3053\u3068\u304B\u3089\u59CB\u3081\u308B\u3002\u9053\u5177\u306E\u624B\u5165\u308C\u304C\u96C6\u4E2D\u3092\u4F5C\u308B\u3068\u8A71\u3059",
+      "\u7709\u3092\u5243\u3063\u3066\u3044\u308B\u306E\u306F\u3001\u5B50\u3069\u3082\u306E\u9803\u306E\u9858\u639B\u3051\u3092\u7D9A\u3051\u3066\u3044\u308B\u305F\u3081",
+      "\u30B3\u30F3\u30E9\u30FC\u30C8\u3068\u306F\u6771\u897F\u306E\u5263\u3068\u3057\u3066\u4F55\u5EA6\u3082\u6BD4\u3079\u3089\u308C\u308B\u3002\u4E92\u3044\u306E\u5200\u3068\u5263\u3092\u4EA4\u63DB\u3057\u3066\u898B\u305B\u5408\u3063\u305F",
+      "\u8A66\u5408\u524D\u306E\u63A7\u5BA4\u3067\u306F\u3001\u58A8\u3067\u300C\u7121\u300D\u3068\u4E00\u6587\u5B57\u66F8\u304F",
+      "\u521D\u3081\u3066\u306EKO\u306E\u5F8C\u3001\u5200\u306B\u6DF1\u304F\u4E00\u793C\u3057\u3066\u304B\u3089\u76F8\u624B\u306B\u982D\u3092\u4E0B\u3052\u305F",
+      "\u571F\u4F50\u306E\u540D\u7269\u30AB\u30C4\u30AA\u306E\u305F\u305F\u304D\u304C\u597D\u7269\u3002\u6E1B\u91CF\u524D\u306B\u5FC5\u305A\u98DF\u3079\u308B",
+      "\u30C0\u30A4\u30C1\u3084\u30C4\u30E8\u30B7\u306A\u3069\u53E4\u6B66\u9053\u306E\u9078\u624B\u3068\u3082\u6D41\u6D3E\u3092\u8D85\u3048\u3066\u4EF2\u304C\u826F\u3044"
+    ],
+    "quote": "\u4E00\u592A\u5200\u3067\u3001\u7D42\u308F\u3089\u305B\u308B\u3002",
+    "commentaryNotes": [
+      "\u5C45\u5408\u306E\u629C\u304D\u6253\u3061\u306F\u4E00\u77AC\u306E\u52DD\u8CA0",
+      "\u9593\u5408\u3044\u306E\u8AAD\u307F\u5408\u3044\u304C\u898B\u3069\u3053\u308D",
+      "\u30B3\u30F3\u30E9\u30FC\u30C8\u3068\u6771\u897F\u306E\u5263\u5BFE\u6C7A\u306E\u56E0\u7E01",
+      "\u6700\u521D\u306E\u4E00\u592A\u5200\u3092\u5916\u3057\u305F\u6642\u304C\u52DD\u8CA0\u306E\u5206\u304B\u308C\u76EE",
+      "\u7269\u9759\u304B\u306A\u898B\u305F\u76EE\u306B\u53CD\u3057\u3066\u8CA0\u3051\u305A\u5ACC\u3044"
+    ]
+  },
+  "look": {
+    "skin": [
+      0.88,
+      0.7,
+      0.55
+    ],
+    "hair": [
+      0.05,
+      0.05,
+      0.05
+    ],
+    "hairstyle": "Full",
+    "eyes": [
+      0.12,
+      0.07,
+      0.03
+    ],
+    "brows": false,
+    "beard": false
+  },
+  "face": {
+    "parts": {
+      "hair": {
+        "hair.13": 1.0
+      },
+      "brows": {
+        "brows.1": 1.0
+      },
+      "eyes": {
+        "eyes.1": 1.0
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "mouth": {
+        "mouth.7": 0.6,
+        "mouth.8": 0.4
+      },
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.1": 0.5
+      },
+      "ears": {
+        "ears.1": 1.0
+      },
+      "beard": {},
+      "browridge": {
+        "browridge.1": 1.0
+      }
+    },
+    "values": {
+      "cheekbones": 1.2,
+      "noseWidth": 0.85,
+      "faceWidth": 0.95,
+      "browTilt": 0.08,
+      "eyeSize": 0.95
+    },
+    "skin": [
+      0.835,
+      0.714,
+      0.604
+    ],
+    "hair": [
+      0.09,
+      0.11,
+      0.133
+    ],
+    "iris": [
+      0.188,
+      0.125,
+      0.09
+    ]
+  },
+  "body": {
+    "build": {
+      "height": 1,
+      "arms": 1,
+      "legs": 1,
+      "muscle": 0.95
+    },
+    "wear": "glove",
+    "weapon": "katana"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "BreakLikes": {
+        "bow": 3,
+        "coffee": 2,
+        "onigiri": 1.5,
+        "deepbreath": 2,
+        "fixgloves": 1.5,
+        "shakehead": 2,
+        "slamfist": 2,
+        "handshake": 1.5,
+        "roar": 0.3,
+        "blowkiss": 0,
+        "wavetwo": 0.4
+      },
+      "GamePlan": {
+        "Weight": 1,
+        "Boldness": 1,
+        "Caution": 1,
+        "Patience": 13.43,
+        "Pressure": 1,
+        "Own": [
+          {
+            "Cm": 42.25,
+            "Dealt": 0.355,
+            "Taken": 7.907
+          },
+          {
+            "Cm": 47.89,
+            "Dealt": 1.151,
+            "Taken": 8.717
+          },
+          {
+            "Cm": 53.52,
+            "Dealt": 1.578,
+            "Taken": 7.995
+          },
+          {
+            "Cm": 59.15,
+            "Dealt": 1.565,
+            "Taken": 7.482
+          },
+          {
+            "Cm": 64.79,
+            "Dealt": 1.637,
+            "Taken": 5.727
+          },
+          {
+            "Cm": 70.42,
+            "Dealt": 2.42,
+            "Taken": 4.135
+          },
+          {
+            "Cm": 76.06,
+            "Dealt": 2.442,
+            "Taken": 3.736
+          },
+          {
+            "Cm": 81.69,
+            "Dealt": 1.743,
+            "Taken": 3.745
+          },
+          {
+            "Cm": 87.32,
+            "Dealt": 1.008,
+            "Taken": 1.098
+          },
+          {
+            "Cm": 92.96,
+            "Dealt": 1.42,
+            "Taken": 0.337
+          },
+          {
+            "Cm": 98.59,
+            "Dealt": 1.008,
+            "Taken": 0.353
+          },
+          {
+            "Cm": 104.23,
+            "Dealt": 0.931,
+            "Taken": 0.628
+          },
+          {
+            "Cm": 109.86,
+            "Dealt": 0.633,
+            "Taken": 0.307
+          },
+          {
+            "Cm": 115.49,
+            "Dealt": 0.293,
+            "Taken": 0.283
+          },
+          {
+            "Cm": 121.13,
+            "Dealt": 0.066,
+            "Taken": 0.156
+          },
+          {
+            "Cm": 126.76,
+            "Dealt": 0.03,
+            "Taken": 0.305
+          }
+        ]
+      }
+    },
+    "vs": {},
+    "weaponBot": {
+      "TechniqueWeights": {
+        "flow-men": 0.5861,
+        "flow-kesa": 0.037,
+        "flow-gyaku-kesa": 0.2751,
+        "flow-do": 0.0005,
+        "flow-gyaku-do": 1.0619,
+        "flow-kote": 1.5739,
+        "flow-tsuki": 3.5539,
+        "flow-tsubame": 0.4617,
+        "flow-kirikaeshi": 0.4623,
+        "flow-men-tsuki": 2.3301,
+        "flow-kesa-gyaku-kesa": 0.02,
+        "flow-men-do": 2.7526,
+        "flow-kote-men": 2.4484,
+        "flow-do-gyaku-do": 0.1188,
+        "flow-men-do-tsuki": 1.2854,
+        "flow-kesa-gyaku-kesa-men": 0.019,
+        "flow-tsuki-gyaku-kesa": 1.7513,
+        "flow-tsuka-ate": 1.3178,
+        "flow-oshi-giri": 0.2191,
+        "flow-hiki-do": 0.9021,
+        "flow-mae-geri": 2.2898,
+        "flow-katate-tsuki": 1.7918,
+        "flow-kubi-giri": 0.5804
+      },
+      "Overrun": 0.2769,
+      "CloseWindow": 0.3428,
+      "Rest": 0.8932,
+      "Defense": {
+        "Horizon": 0.2298,
+        "Margin": 0.27,
+        "ThreatSpeed": 3.4597,
+        "BlockShare": 0.3577
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-29",
+      "physicsVersion": 110,
+      "form": "shomen",
+      "from": "Tempo 1.94 Twist 1.44 Lift 0.33 Lean 0.00 Reach -0.03 Follow -0.04",
+      "search": "swordpractice --gens 20 --victims standard,heavy",
+      "held": "seeds 11,12,13 x ramon,dmitri: incapacitated 0/6 -\u003E 0/6, score -6.6 -\u003E 2.3, blade 1.9 -\u003E 7.8 m/s",
+      "adopted": true,
+      "note": "\u80CC\u9AA8\u30FB\u80A9\u30FB\u8098\u306E\u95A2\u7BC0\u3092\u56FA\u304F\u3057\u305F\u4F53\uFF08\u4F53\u306E\u7248 110\u3001\u6BB5 2a\uFF09\u306B\u5408\u308F\u305B\u3066\u7DF4\u7FD2\u3057\u76F4\u3057\u305F: \u524D\u306E\u6559\u80B2\u306E\u9762\u306F\u6559\u79D1\u66F8\u3088\u308A\u5203\u5148\u304C\u9045\u304F\u306A\u3063\u3066\u3044\u305F\uFF08SwordOneBlowTests: \u6559\u79D1\u66F8 5.1\u30FB\u6559\u80B2 4.9 m/s\uFF09\u3002Follow \u306F\u63A2\u7D22\u306E\u4E0B\u9650 -0.5 \u306B\u5F53\u305F\u3063\u3066\u3044\u308B\uFF08\u7BC4\u56F2\u3092\u5E83\u3052\u308B\u3068\u5148\u304C\u3042\u308B\uFF09\u3002docs/arena/swordpractice_jin.json"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-26",
+      "physicsVersion": 103,
+      "form": "shomen",
+      "from": "Tempo 1.51 Twist 0.13 Lift -0.02 Lean 0.05 Reach -0.10",
+      "search": "(1\u002B12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -\u003E 2/8, score 2.2 -\u003E 3.1",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 3.2 m/s, before 22/58 at 8.5 m/s, adopted 40/58 at 8.7 m/s",
+      "adopted": true,
+      "note": "\u3064\u307E\u5148\u306E\u8776\u756A\u3092\u56FA\u304F\u3057\u305F\u4F53\uFF08\u7269\u7406 103\uFF09\u306B\u5408\u308F\u305B\u3066\u7DF4\u7FD2\u3057\u76F4\u3057\u305F\uFF08\u56FA\u3044\u3064\u307E\u5148\u3067 36 -\u003E 22/58 \u306B\u843D\u3061\u3066\u3044\u305F\uFF09\u3002docs/BOT_PDCA.md"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-26",
+      "physicsVersion": 103,
+      "form": "harai-men",
+      "from": "Tempo 1.23 Twist 0.08 Lift 0.06 Lean 0.00 Reach 0.02",
+      "search": "(1\u002B12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 2/8 -\u003E 4/8, score 7.1 -\u003E 11.2",
+      "roster": "seeds 11,12 x 29 bodies: textbook 2/58 at 6.9 m/s, current 30/58 at 9.4 m/s, candidate 28/58 at 9.4 m/s",
+      "adopted": false,
+      "note": "\u6BD4\u3079\u76F4\u3057\u306F\u4E0A\u56DE\u3063\u305F\u304C\u540D\u7C3F\u306E\u5168\u90E8\u3067\u306F\u4ECA\u306E\u6559\u80B2\uFF0830/58\uFF09\u3092\u4E0A\u56DE\u3089\u306A\u304B\u3063\u305F\u306E\u3067\u63A1\u3089\u306A\u3044\uFF08Tempo 1.22 Twist 0.17 Lift 0.09 Lean -0.04 Reach -0.01\uFF09"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "harai-men",
+      "from": "Tempo 1.23 Twist 0.08 Lift 0.06 Lean 0.00 Reach 0.02",
+      "search": "(1\u002B12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -\u003E 3/8, score 8.5 -\u003E 8.8",
+      "roster": "seeds 11,12 x 29 bodies: textbook 2/58 at 7.3 m/s, current 7/58 at 9.3 m/s, adopted 19/58 at 10.4 m/s",
+      "adopted": true,
+      "note": "\u80F4\u306E\u9707\u3048\u3092\u6B62\u3081\u305F\u4F53\uFF08\u7269\u7406 106 \u4EEE\uFF09\u306B\u5408\u308F\u305B\u3066\u7DF4\u7FD2\u3057\u76F4\u3057\u305F\u3002\u9707\u3048\u304C\u5200\u3068\u982D\u306E\u63A5\u89E6\u306E\u529B\u7A4D\u3092\u6C34\u5897\u3057\u3057\u3066\u3044\u3066\u3001\u9707\u3048\u306E\u7121\u3044\u4F53\u3067\u306F\u4ECA\u306E\u6559\u80B2\u306E\u4E00\u6483\u304C\u5012\u3055\u306A\u304F\u306A\u3063\u305F\uFF08docs/BOXING.md \u00A71-28\uFF09\u3002SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "shomen",
+      "from": "Tempo 1.88 Twist 0.40 Lift 0.19 Lean -0.02 Reach -0.09",
+      "search": "(1\u002B12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -\u003E 4/8, score 3.4 -\u003E 6.0",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 3.7 m/s, current 0/58 at 8.8 m/s, adopted 50/58 at 9.0 m/s",
+      "adopted": true,
+      "note": "\u80F4\u306E\u9707\u3048\u3092\u6B62\u3081\u305F\u4F53\uFF08\u7269\u7406 106 \u4EEE\uFF09\u306B\u5408\u308F\u305B\u3066\u7DF4\u7FD2\u3057\u76F4\u3057\u305F\u3002\u9707\u3048\u304C\u5200\u3068\u982D\u306E\u63A5\u89E6\u306E\u529B\u7A4D\u3092\u6C34\u5897\u3057\u3057\u3066\u3044\u3066\u3001\u9707\u3048\u306E\u7121\u3044\u4F53\u3067\u306F\u4ECA\u306E\u6559\u80B2\u306E\u4E00\u6483\u304C\u5012\u3055\u306A\u304F\u306A\u3063\u305F\uFF08docs/BOXING.md \u00A71-28\uFF09\u3002SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "harai-men",
+      "from": "Tempo 1.47 Twist 0.48 Lift 0.09 Lean 0.10 Reach 0.02 Follow 0.13",
+      "search": "(1\u002B12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "the best candidate did not beat the current form",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 7.5 m/s, current 40/58 at 10.2 m/s",
+      "adopted": false,
+      "note": "\u80F4\u306E\u9707\u3048\u3092\u6B62\u3081\u3001\u5207\u3063\u5148\u3092\u5408\u308F\u305B\u308B\u624B\u9996\u306E\u7C98\u308A\u3092\u524D\u8155\u306B\u5BFE\u3059\u308B\u76F8\u5BFE\u306B\u3057\u305F\u4F53\uFF08\u7269\u7406 106 \u4EEE\uFF09\u3067\u7DF4\u7FD2\u3057\u76F4\u3057\u305F\u3002SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 107,
+      "form": "harai-men",
+      "from": "Tempo 1.47 Twist 0.48 Lift 0.09 Lean 0.10 Reach 0.02 Follow 0.13",
+      "search": "(1\u002B12) x 25, seed 5, practice seeds 1,2 x standard,heavy; held-out ramon,dmitri",
+      "held": "seeds 11,12,13 x ramon,dmitri: incapacitated 0/6 -\u003E 3/6, score 0.1 -\u003E 10.2",
+      "adopted": true,
+      "note": "\u57FA\u6E96\u306E\u4F53\uFF08\u7269\u7406 107\uFF09\u306B\u5408\u308F\u305B\u3066\u6255\u3044\u9762\u3060\u3051\u7DF4\u7FD2\u3057\u76F4\u3057\u305F\uFF08\u6559\u79D1\u66F8 1/5\u30FB\u6559\u80B2 0/5 \u3067 SwordOneBlowTests \u304C\u843D\u3061\u305F\uFF09\u3002docs/plans/BASE_BODY_PLAN.md \u00A710.5"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "shomen",
+      "from": "Tempo 2.21 Twist 1.45 Lift 0.25 Lean -0.06 Reach -0.11 Follow 0.01",
+      "search": "(1\u002B12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -\u003E 0/8, score 0.7 -\u003E 4.9",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 3.4 m/s, current 0/58 at 8.6 m/s, adopted 11/58 at 8.3 m/s",
+      "adopted": true,
+      "note": "\u80F4\u306E\u9707\u3048\u3092\u6B62\u3081\u3001\u5207\u3063\u5148\u3092\u5408\u308F\u305B\u308B\u624B\u9996\u306E\u7C98\u308A\u3092\u524D\u8155\u306B\u5BFE\u3059\u308B\u76F8\u5BFE\u306B\u3057\u305F\u4F53\uFF08\u7269\u7406 106 \u4EEE\uFF09\u3067\u7DF4\u7FD2\u3057\u76F4\u3057\u305F\u3002SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "formchoice",
+      "date": "2026-12-11",
+      "logicVersion": 88,
+      "forms": "lab flow forms (longsword \u002B10 Lichtenauer, lab 47ea1aa)",
+      "from": {
+        "TechniqueWeights": {
+          "flow-do": 0.7,
+          "flow-do-gyaku-do": 0.25,
+          "flow-gyaku-do": 0.25,
+          "flow-hiki-do": 0.7,
+          "flow-katate-tsuki": 0.6,
+          "flow-kesa": 1.05,
+          "flow-kesa-gyaku-kesa": 1.05,
+          "flow-kesa-gyaku-kesa-men": 1.75,
+          "flow-kirikaeshi": 0.9,
+          "flow-kote": 0.7,
+          "flow-kote-men": 2.5,
+          "flow-mae-geri": 1.3,
+          "flow-men": 0.45,
+          "flow-men-do": 1.75,
+          "flow-men-do-tsuki": 0.9,
+          "flow-men-tsuki": 1.45,
+          "flow-tsubame": 0.8,
+          "flow-tsuka-ate": 0.9,
+          "flow-tsuki": 0.8,
+          "flow-tsuki-gyaku-kesa": 1.1
+        }
+      },
+      "search": "maailab seed 201, 4 bouts x konrad,edgar,marcus; weight = damage per throw / mean (0.25..2.5; thrown 3\u002B and never landed -\u003E 0.25; own-blade self cells \u003E 20 per throw halved; thrown \u003C 2 keeps 1) (the katana textbook already has Overrun)",
+      "selection": "single candidate",
+      "held": "educonfirm seeds 301-306 x sean,akira,ramon,dmitri: weighted score 99.1 -\u003E 94.2 (-4.9, 95% CI -36.1..26.3, \u002B3/-3), win points 0.750 -\u003E 0.667",
+      "adopted": false,
+      "note": "\u5200\u306E\u6559\u79D1\u66F8\uFF08\u6D41\u308C\u308B\u578B 22\u3001\u5C0F\u624B\u9762 0.5\uFF09\u306E\u307E\u307E\u3002docs/plans/LAB_WEAPON_MOTIONS_PLAN.md \u00A75 \u7B2C 7 \u6BB5"
+    },
+    {
+      "kind": "note",
+      "date": "2026-12-15",
+      "note": "ladder founder: edgar\uFF08\u5263\u3068\u76FE\uFF09\u306E\u578B\u306E\u91CD\u307F\u3092\u5200\u3067"
+    },
+    {
+      "kind": "hall",
+      "date": "2026-12-15",
+      "hall": "katana",
+      "generation": 0,
+      "gate": "founder (no gate)",
+      "from": "docs/arena/ladder/katana-founders/jin-edgar-forms.json",
+      "note": "founder: edgar-forms"
+    },
+    {
+      "kind": "halltrain",
+      "date": "2026-12-15",
+      "hall": "katana",
+      "parent": "jin-k0-edgar-forms",
+      "opponents": "jin-k0-edgar-forms,jin-k0-busy,jin-k0-formchoice,jin-k0-textbook",
+      "search": "CMA-ES lambda 12, 24 gens, sigma0 0.15, cma seed 1, 8 seeds/gen x both corners, seeds 100000\u002Bgen*100\u002Bs, 45 s",
+      "genes": "w.flow-men 1.168, w.flow-kesa 0.072, w.flow-gyaku-kesa 0.915, w.flow-do 0.456, w.flow-gyaku-do 1.935, w.flow-kote 0.738, w.flow-tsuki 0.047, w.flow-tsubame 0.401, w.flow-kirikaeshi 0.289, w.flow-men-tsuki 3.108, w.flow-kesa-gyaku-kesa 0.013, w.flow-men-do 2.664, w.flow-kote-men 2.253, w.flow-do-gyaku-do 1.492, w.flow-men-do-tsuki 1.873, w.flow-kesa-gyaku-kesa-men 0.414, w.flow-tsuki-gyaku-kesa 2.317, w.flow-tsuka-ate 0.96, w.flow-oshi-giri 0.289, w.flow-hiki-do 1.769, w.flow-mae-geri 0.085, w.flow-katate-tsuki 1.791, w.flow-kubi-giri 0.007, Rest 1.278, CloseWindow 0.174, Overrun 0.283, Defense.Horizon 0.569, Defense.Margin 0.226, Defense.ThreatSpeed 3.988, Defense.BlockShare 0.259",
+      "versions": "body 129, material 4, logic 100"
+    },
+    {
+      "kind": "hall",
+      "date": "2026-12-15",
+      "hall": "katana",
+      "generation": 1,
+      "gateIndex": 4,
+      "parent": "jin-k0-edgar-forms",
+      "from": "docs/arena/ladder/katana/train/jin-k1-t2/jin-k1-t2.json",
+      "gate": "jin-k0-edgar-forms \u002B31.9 [\u002B14.8, \u002B49.1] win 0.62; jin-k0-busy \u002B44.6 [\u002B23.3, \u002B66.0] win 0.67; jin-k0-formchoice \u002B31.9 [\u002B13.7, \u002B50.1] win 0.61",
+      "seeds": "704000..704119",
+      "versions": "body 129, material 4, logic 100",
+      "note": ""
+    },
+    {
+      "kind": "halltrain",
+      "date": "2026-12-17",
+      "hall": "katana",
+      "parent": "jin-k1-t2",
+      "opponents": "jin-k0-formchoice,jin-k1-t2,jin-k0-edgar-forms,jin-k0-busy",
+      "search": "CMA-ES lambda 12, 20 gens, sigma0 0.15, cma seed 1, 4 seeds/gen x both corners, seeds 100000\u002Bgen*100\u002Bs, 45 s",
+      "genes": "w.flow-men 0.586, w.flow-kesa 0.037, w.flow-gyaku-kesa 0.275, w.flow-do 0.001, w.flow-gyaku-do 1.062, w.flow-kote 1.574, w.flow-tsuki 3.554, w.flow-tsubame 0.462, w.flow-kirikaeshi 0.462, w.flow-men-tsuki 2.33, w.flow-kesa-gyaku-kesa 0.02, w.flow-men-do 2.753, w.flow-kote-men 2.448, w.flow-do-gyaku-do 0.119, w.flow-men-do-tsuki 1.285, w.flow-kesa-gyaku-kesa-men 0.019, w.flow-tsuki-gyaku-kesa 1.751, w.flow-tsuka-ate 1.318, w.flow-oshi-giri 0.219, w.flow-hiki-do 0.902, w.flow-mae-geri 2.29, w.flow-katate-tsuki 1.792, w.flow-kubi-giri 0.58, Rest 0.893, CloseWindow 0.343, Overrun 0.277, Defense.Horizon 0.23, Defense.Margin 0.27, Defense.ThreatSpeed 3.46, Defense.BlockShare 0.358",
+      "versions": "body 141, material 4, logic 122"
+    }
+  ],
+  "locales": {
+    "en": {
+      "name": "Jin Onizuka",
+      "reading": "Jin Onizuka",
+      "hudName": "Jin",
+      "origin": "Japan",
+      "tagline": "Iai swordsman",
+      "profile": {
+        "birthplace": "Kochi, Kochi Prefecture, Japan",
+        "hometown": "Kochi, Kochi Prefecture",
+        "stance": "Orthodox",
+        "quote": "One cut, and it is over."
+      }
+    }
+  }
+}

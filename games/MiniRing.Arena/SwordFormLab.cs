@@ -11,7 +11,7 @@ internal static class SwordFormLab
     {
         using var game = new BoxingGame(SwordStance.Tuning);
         var weapons = new[] { WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.Bat, WeaponKind.IronSword, WeaponKind.WoodenClub }; // 片手剣・こん棒も型を持つ（2026-12-10、ラボの流れる型）
-        return new(weapons.ToDictionary(w => w, FormSwordsman.Guard),
+        return new(weapons.ToDictionary(w => w, w => FormSwordsman.Guard(w)),
             [.. weapons.SelectMany(w => FormSwordsman.Techniques(w, game.Player.ArmReach, 0f))]);
     }
 }

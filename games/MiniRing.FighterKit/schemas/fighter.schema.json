@@ -7,7 +7,7 @@
   "additionalProperties": false,
   "required": ["format", "id", "order", "name", "reading", "hudName", "origin", "country", "tagline", "look", "body", "textbook"],
   "properties": {
-    "format": { "const": 1, "description": "パッケージの形式の版。このビルドは 1 だけ読む。Package format version (only 1)." },
+    "format": { "enum": [1, 2], "description": "パッケージの形式の版。このビルドは 1 と 2 を読む（2 は body.oneHanded を使う目録）。Package format version (1 or 2; 2 is needed for body.oneHanded)." },
     "id": { "type": "string", "pattern": "^[a-z0-9_-]{1,64}$", "description": "フォルダ名と同じ id（小文字・数字・-・_、1〜64 文字）。組み込みの id とは重ねられない。Must equal the folder name; must not clash with a built-in id." },
     "order": { "type": "integer", "description": "名簿の並び順（小さいほど前）。Roster sort order." },
     "extends": { "type": "null", "description": "予約（段 P1: テンプレートからの差分）。書くと読み込みが断る。Reserved; must be absent or null." },
@@ -17,7 +17,8 @@
       "description": "入力元（ボット）の選び方。無ければ体と教科書から自動。Controller selection; omit for automatic.",
       "properties": {
         "controller": { "enum": ["boxer", "swordsman", "club", "claw", "jujutsu"], "description": "自動と同じか、組み技の教科書を持つ人の boxer だけ受け付ける。Must match the automatic choice (or boxer for a grappler)." },
-        "scripts": { "type": "array", "maxItems": 0, "items": { "type": "string" }, "description": "予約（段 P4: Luau）。空でなければ断る。Reserved; must be empty." }
+        "scripts": { "type": "array", "maxItems": 1, "items": { "type": "string", "pattern": "^mind/[^/]+\\.luau$" }, "description": "脳のスクリプト（Luau）の入口 1 本。パッケージの mind/ に置く。Entry Luau brain script inside the package's mind/ folder." },
+        "params": { "type": "object", "additionalProperties": { "type": "number" }, "propertyNames": { "pattern": "^[A-Za-z0-9_.-]+$" }, "description": "脳の数（スクリプトの全局 params）。教育として鍛える係数。Brain parameters exposed to the script as params." }
       }
     },
     "org": { "type": "string", "pattern": "^[a-z0-9_-]+$", "description": "団体の id（wvc・vfc・ivf）。無ければ wvc。Organisation id." },
@@ -77,7 +78,8 @@
         "tissues": { "type": "object", "additionalProperties": { "type": "object", "additionalProperties": { "type": "number" } }, "description": "組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md）。Per-tissue factors." },
         "conditions": { "type": "array", "items": { "enum": ["heart-failure", "osteoporosis", "trained-heart"] }, "description": "体の状態の束。Body condition bundles." },
         "wear": { "enum": ["glove", "none", "knuckles", "katar", "gauntlet", "tonfa", "shield", "sickle-claw"], "description": "両手にはめる物。Hand wear." },
-        "weapon": { "enum": [null, "katana", "longsword", "ironSword", "club", "staff", "jo", "bat"], "description": "握る武器（無ければ null）。Held weapon or null." }
+        "weapon": { "enum": [null, "katana", "longsword", "ironSword", "club", "staff", "jo", "bat"], "description": "握る武器（無ければ null）。Held weapon or null." },
+        "oneHanded": { "type": "boolean", "description": "刀かロングソードを片手で持つ（format 2 の欄。左手は空けて腰の後ろ）。Hold a katana or longsword one-handed (format 2 only)." }
       }
     },
     "textbook": { "enum": ["boxer", "outboxer", "swarmer", "counter", "slugger", "jabber", "champion-v1", "champion", "karate", "taekwondo", "muaythai", "tonfa", "jujutsu"], "description": "教科書（基にするスタイル）。Base style (textbook)." },

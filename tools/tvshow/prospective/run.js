@@ -3,7 +3,12 @@
 // 実況と解説の 2 つの LLM（既定 Haiku、別々の会話）が、試合の進行に合わせてマイク 1 本を取り合いながら話す。
 // 試合の時計は LLM が考えている間は止まる（記録した試合の上で時計を進めるので、考える時間は動画に入らない）。
 //
-//   node tools/tvshow/prospective/run.js --card tools/tvshow/cards/wvc-rematch-prospective.json --bout b1 [--driver cli|relay|mock] [--model haiku] [--fresh]
+//   node tools/tvshow/prospective/run.js --card tools/tvshow/cards/wvc-rematch-prospective.json --bout b1 [--driver cli|relay|mock] [--model haiku] [--fresh] [--vision full|state]
+//
+// 見せる物（--vision）:
+//   full   今の中継（画像・生の記録の全部）。台本は <out>/bN.extras.json、記録は <out>/prospective/bN/
+//   state  画像なし（出来事と生の記録だけ。ゲームの中で作れる物 = 実行時の実況の状態 CommentaryState と同じ範囲）。動画は要らない。
+//          オフラインの実況の学習のデータを集める（docs/plans/OFFLINE_COMMENTARY_PLAN.md §3.2）。記録も台本も <out>/prospective-state/bN/ に置き、本番の台本は触らない
 //
 // 書き手（--driver）:
 //   cli    claude -p（席ごとに 1 つの会話を --resume で続ける）。CLI のログインが要る
@@ -22,7 +27,7 @@ const pacing = require('./pacing');
 const { stakesOf } = require('./stakes');
 
 function parseArgs(argv) {
-  const args = { driver: 'cli', model: 'haiku', fresh: false };
+  const args = { driver: 'cli', model: 'haiku', fresh: false, vision: 'full' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--fresh') { args.fresh = true; continue; }
@@ -31,11 +36,15 @@ function parseArgs(argv) {
   }
   if (!args.card || !args.bout) throw new Error('--card <札> と --bout bN を渡してください');
   if (!['cli', 'relay', 'mock'].includes(args.driver)) throw new Error(`--driver は cli / relay / mock: ${args.driver}`);
+  if (!['full', 'state'].includes(args.vision)) throw new Error(`--vision は full / state: ${args.vision}`);
   return args;
 }
 
 // 試合の前以外の画面の出来事の種類（試合の前の場面は prefight の印で見分ける）。
 const SCREEN = ['round_start', 'replay', 'cut', 'wound_cam', 'result', 'end'];
+
+// 記録の置き場所（見せる物ごとに分ける: 画像なしの記録で本番の記録を上書きしない）。
+const workDir = (out, args) => path.join(out, args.vision === 'state' ? 'prospective-state' : 'prospective', args.bout);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));
 // 団体のファイル（games/MiniRing.Arena/Orgs/<id>.json）。// の行コメントがあるので、行ごと外してから読む。
@@ -174,7 +183,12 @@ class Drivers {
     // 同じ指示・同じ問い・同じ席・同じ書き手とモデルなら、記録の答えを使う。
     const hash = crypto.createHash('sha256').update([this.args.driver, this.args.model, seat, this.system[seat] || '', prompt].join('\n')).digest('hex').slice(0, 16);
     const cached = this.cache[n];
-    if (!this.live && cached && cached.hash === hash) return cached.reply;
+    if (!this.live && cached && cached.hash === hash) {
+      // 記録をたどるときも、試合の時刻は今の正確な値に直しておく（前の版は 0.1 秒に丸めていた。学習のデータで状態と組にする時刻）。
+      const t = this.clock ? this.clock() : undefined;
+      if (t !== undefined && cached.t !== t) { cached.t = t; this.retimed = true; }
+      return cached.reply;
+    }
     if (!this.live && cached) {
       // 問いが変わった（資料・決まりを直した）。席の会話は前の続きを含んでいて途中から分けられないので、
       // 記録を脇へ寄せて、試合の頭から聞き直す（main が受ける）。
@@ -183,12 +197,14 @@ class Drivers {
     this.live = true;
     let raw;
     let session;
+    let cost;
+    let usage;
     if (this.args.driver === 'mock') raw = JSON.stringify(mockReply());
     else if (this.args.driver === 'relay') raw = this.relay(n, seat, prompt);
-    else ({ raw, session } = await this.stream(seat, prompt, fresh));
+    else ({ raw, session, cost, usage } = await this.stream(seat, prompt, fresh));
     const reply = validate(kind, extractJson(raw || ''));
     if (reply.invalid) console.warn(`${n}: ${seat} の答えが読めません（パスとして扱う）: ${String(raw).slice(0, 200)}`);
-    const record = { n, seat, kind, hash, driver: this.args.driver, model: this.args.model, session, prompt, raw, reply };
+    const record = { n, seat, kind, hash, driver: this.args.driver, model: this.args.model, session, t: this.clock ? this.clock() : undefined, cost, usage, prompt, raw, reply };
     fs.appendFileSync(this.cachePath, JSON.stringify(record) + '\n');
     this.cache[n] = record;
     return reply;
@@ -245,12 +261,14 @@ class Drivers {
       state.proc.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: prompt } }) + '\n');
     });
     if (out.is_error) throw new Error(`claude が失敗しました: ${out.result}（ログインが切れていたら、端末で claude を開いて /login）`);
-    return { raw: out.result || '', session: out.session_id };
+    return { raw: out.result || '', session: out.session_id, cost: out.total_cost_usd, usage: out.usage };
   }
 
   close() {
     for (const s of Object.values(this.procs)) s.proc.stdin.end();
     this.procs = {};
+    // たどった記録の時刻を直したら書き直す（答え・問い・鍵は変えない）。
+    if (this.retimed) { fs.writeFileSync(this.cachePath, this.cache.map((r) => JSON.stringify(r)).join('\n') + '\n'); this.retimed = false; }
   }
 }
 
@@ -261,7 +279,8 @@ async function main() {
   const out = path.resolve(repo, card.out);
   const key = args.bout;
   const events = readJson(path.join(out, `${key}.events.json`));
-  const work = path.join(out, 'prospective', key);
+  const work = workDir(out, args);
+  const pictures = args.vision === 'full';
   fs.mkdirSync(work, { recursive: true });
   const rel = (p) => path.relative(repo, p).replace(/\\/g, '/');
 
@@ -269,13 +288,15 @@ async function main() {
   const zoomed = events.events.filter((e) => e.type === 'wound_cam').map((e) => ({
     ...e, t: e.t + ((config.frameOffsets || {}).wound_cam ?? config.frameOffset), type: 'wound_zoom', text: e.text.replace('にズームで寄る', 'に寄り切った'),
   }));
-  // 撮影のときの生の記録（姿勢・当たりの中身・削れた場所。TvTelemetry）。無い動画（前の撮影）では使わない。
+  // 撮影のときの生の記録（姿勢・当たりの中身・削れた場所。CommentaryTelemetry）。無い動画（前の撮影）では使わない。
   const telemetryPath = path.join(out, `${key}.telemetry.json`);
   const tele = fs.existsSync(telemetryPath) ? readJson(telemetryPath) : null;
   // 出来事の文は、もとは決まり文句で読み上げる中継（Broadcast）のために書かれた台詞の形（「X のいい左が、Y のこめかみに入った」）。
   // そのまま渡すと 2 人がその言い回しを写して同じ形の台詞が並ぶので、事実だけにして、言葉にするのは 2 人に任せる。
   // 当たりは誰の何がどこへ（強さの形容は、生の情報の速さ・エネルギー・削れで分かる）。体の中の様子を一文で言い切った解釈
   // （効いている・膝が落ちやすい）は、生の情報（意識・スタミナ・臓器の打撲）があれば渡さない。
+  // この 2 つの決まり（強さの形容を外す・生の記録があれば体の中の解釈の文を渡さない）は、実行時の実況の状態（games/MiniRing/Commentary/CommentaryState.cs の
+  // StrengthWords・Interpreted）と同じにしておく（学習のデータが、先生に見せた物と同じ範囲になるように）。
   const STRENGTH = /(強烈な|重い|いい)(?=左|右|蹴り|肘|ひじ|膝|一撃|拳)/g;
   const interpreted = new Set(['condition', 'body_hurt', 'effect']);
   const factual = (e) => {
@@ -325,7 +346,7 @@ async function main() {
   fs.mkdirSync(frameDir, { recursive: true });
   const video = path.join(out, `${key}.mp4`);
   const frames = [];
-  for (const e of all.filter((x) => (x.prefight || config.frames.includes(x.type)) && x.for === '実況')) {
+  for (const e of pictures ? all.filter((x) => (x.prefight || config.frames.includes(x.type)) && x.for === '実況') : []) {
     const t = Math.min(length - 0.1, e.t + ((config.frameOffsets || {})[e.type] ?? config.frameOffset));
     const file = path.join(frameDir, `t${t.toFixed(1).padStart(6, '0')}.jpg`);
     if (frames.some((f) => f.file === file)) continue;
@@ -337,6 +358,7 @@ async function main() {
   }
 
   const drivers = new Drivers(args, work);
+  drivers.clock = () => T; // 呼び出しの記録に試合の時刻を残す（学習のデータで状態と組にする）
   for (const s of seats) drivers.system[s] = intro(s);
   drivers.recapFor = (s) => recap(s);
   const measure = makeMeasure(work, args.driver, speakers);
@@ -397,7 +419,7 @@ async function main() {
       '- マイクは 1 本で、ふつうの言葉を話せるのは 1 人ずつ。あなたにマイクが来たら、話すか、パスするかを決めます。考えている間、試合は止まっています。',
       '- 思わず出る短い感嘆（exclaim）だけは、マイクの順番の外です。どの答えにも付けられ、相方が話していても重ねて声になります。',
       '- 話すなら、何秒くらい話すつもりか（seconds）と、話す言葉を決めます。言葉は 2 段: 今この瞬間に画面で起きていることの一言（now）と、その続き（then、無くてもよい）。now が先に声になります。長さの決まりはありません。言葉が長ければ、そのぶん時間を使います。',
-      '- マイクが来るたびに、いまの様子（試合の段階・倒れている選手・映っているカメラ）と、いまの画面の画像と、番組の予定（いまの場面があと何秒続くか、その先に決まっている場面: タイトル・選手の比較・リプレイ・傷のアップ・次のラウンドの開始・勝敗の画面）が届きます。',
+      `- マイクが来るたびに、いまの様子（試合の段階・倒れている選手・映っているカメラ）と、${pictures ? 'いまの画面の画像と、' : ''}番組の予定（いまの場面があと何秒続くか、その先に決まっている場面: タイトル・選手の比較・リプレイ・傷のアップ・次のラウンドの開始・勝敗の画面）が届きます。`,
       `- 「生の情報」も届きます: 前に聞いてから今までの当たり（誰が何の技で、どの手足で、相手の体のどこ（おでこ・目・頬・こめかみ・みぞおち…）に、どれだけの速さ・重さで当てたか、そこが何セル削れたか）と、直近 1 秒の 2 人の動き（頭と両拳の位置と動き、腰の高さ、体の傾き、相手との距離）。長さは選手の身長に合わせた人の大きさの cm。${seat === 'commentator' ? 'あなたには体の中（意識・スタミナ・臓器の打撲・これまでに失った場所）も届きます。' : '体の外から見える損傷（これまでに削れた場所）と、疲れの見え方も届きます。'}数字はそのまま言わなくてよい。情景を思い描くのに使ってください。`,
       `- 話している途中で出来事が起きると、その瞬間にマイクがあなたに戻ってきます。どこまで言えたか、何が起きたか、今の言葉を終えられる所（いま止める・次の区切り・文の終わり・最後まで。それぞれあと何秒か）が届きます。終える所（stop）と、そこへ足す短い締めの言葉（close、無くてもよい）、その後に新しく言うことがあるかを決めます。今話していることの大事さ、新しく伝えることの大事さと急ぎ具合、言葉の途中で切れる聞き苦しさを比べて、あなたが決めてください。`,
       '- 相方が話し始めると、その言葉と、言葉の中の区切りが何秒目にあるかがあなたに届きます。途中で割り込む（何秒後か）、話し終わってから返す、何もしない、から選べます。割り込まれた相方の言葉は、その瞬間で切れます。あなたが話しているときも、相方は同じように割り込めます。返すと決めてから声に出すまでに試合が進んでいたら、言う前にもう一度聞きます（そのまま言う・言い直す・やめる）。',
@@ -439,7 +461,7 @@ async function main() {
 
   // いまの様子（その席に見えている記録から、今この瞬間の状態だけ。未来は入れない）: 試合の段階・倒れている選手・映っているカメラ・
   // 直近の打ち合いの密度。
-  // 生の情報（撮影の記録 TvTelemetry から）: 前に聞いてから今までの当たりと骨折・切断、直近 1 秒の 2 人の動き、今の損傷と疲れ。
+  // 生の情報（撮影の記録 CommentaryTelemetry から）: 前に聞いてから今までの当たりと骨折・切断、直近 1 秒の 2 人の動き、今の損傷と疲れ。
   // 言葉と数字を組み合わせて、言葉だけで情景をほぼ思い描けるように（2026-11-17、ユーザーの指定）。解説だけに体の中（意識・臓器）。
   const corner = (name) => (tele && name === tele.red ? 'red' : 'blue');
   // 立った時の腰の高さ: 始めの 2 秒でいちばん高い所（始めの 1 コマが中腰のこともある）。
@@ -551,7 +573,7 @@ async function main() {
     const screen = !camera || camera.type === 'round_start' ? '中継カメラ' : camera.text;
     const hits = past.filter((e) => (e.type === 'hit' || e.type === 'weapon_hit') && e.t > T - 3).length;
     const plan = scheduleNow();
-    return `いまの様子: ${phase}・倒れている選手: ${down.length ? down.join('、') : 'なし'}・画面: ${screen}・直近 3 秒の打撃 ${hits} 発\n${plan ? plan + '\n' : ''}いまの画面（見たければ Read で開ける）: ${rel(frameNow())}`;
+    return `いまの様子: ${phase}・倒れている選手: ${down.length ? down.join('、') : 'なし'}・画面: ${screen}・直近 3 秒の打撃 ${hits} 発\n${plan ? plan + '\n' : ''}${pictures ? `いまの画面（見たければ Read で開ける）: ${rel(frameNow())}` : ''}`.replace(/\n$/, '');
   }
 
   // 会話を作り直したときの、それまでの流れ（その席に見えた大きな出来事と、ここまでの 2 人の台詞の全部）。
@@ -892,7 +914,11 @@ async function main() {
     .concat(overlaps.map((o) => ({ at: round1(o.start), speaker: o.seat, text: o.text, excited: true, overlap: true })))
     .sort((a, b) => a.at - b.at);
   const extras = { style: 'prospective', useDraft: false, placed: true, speakers, lines: out_lines };
-  fs.writeFileSync(path.join(out, `${key}.extras.json`), JSON.stringify(extras, null, 2) + '\n');
+  const extrasPath = pictures ? path.join(out, `${key}.extras.json`) : path.join(work, 'extras.json');
+  fs.writeFileSync(extrasPath, JSON.stringify(extras, null, 2) + '\n');
+  // 声に出た台詞（切れた所まで）。学習のデータで、呼び出しの答えのうち実際に声になった所を見る。
+  fs.writeFileSync(path.join(work, 'lines.json'), JSON.stringify(lines.map((l) => ({ seat: l.seat, start: round1(l.start), end: round1(l.end), text: l.text, said: l.said, cutBy: l.cutBy || '', excited: !!l.excited }))
+    .concat(overlaps.map((o) => ({ seat: o.seat, start: round1(o.start), end: round1(o.start), text: o.text, said: o.text, cutBy: '', excited: true, overlap: true }))), null, 1) + '\n');
   const transcript = [
     `# ${events.bout || key} 2 エージェントのプロスペクティブ制（${args.driver}・${args.model}）`, '',
     `呼び出し ${drivers.n} 回、台詞 ${out_lines.length}（実況 ${out_lines.filter((l) => l.speaker === 'announcer').length}・解説 ${out_lines.filter((l) => l.speaker === 'commentator').length}）、話した時間 ${fmt(lines.reduce((s, l) => s + (l.end - l.start), 0))} / ${fmt(length)} 秒`, '',
@@ -905,7 +931,7 @@ async function main() {
   ].join('\n');
   fs.writeFileSync(path.join(work, 'transcript.md'), transcript);
   drivers.close();
-  console.log(`${key}: 呼び出し ${drivers.n} 回・台詞 ${out_lines.length} → ${rel(path.join(out, key + '.extras.json'))}・${rel(path.join(work, 'transcript.md'))}`);
+  console.log(`${key}: 呼び出し ${drivers.n} 回・台詞 ${out_lines.length} → ${rel(extrasPath)}・${rel(path.join(work, 'transcript.md'))}`);
 }
 
 // ---- 決まった答え（仕組みの確かめ用） ----
@@ -937,7 +963,7 @@ async function run() {
     // 問いが変わった: 記録を脇へ寄せて、頭から聞き直す。
     const args = parseArgs(process.argv.slice(2));
     const card = readJson(path.resolve(repo, args.card));
-    const cache = path.join(path.resolve(repo, card.out), 'prospective', args.bout, 'calls.jsonl');
+    const cache = path.join(workDir(path.resolve(repo, card.out), args), 'calls.jsonl');
     fs.renameSync(cache, cache + '.' + Date.now() + '.old');
     console.warn(`${e.message}: 前の記録を脇へ寄せて、頭から聞き直します`);
     await main();
