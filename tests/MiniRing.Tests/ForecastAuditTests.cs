@@ -30,4 +30,34 @@ public sealed class ForecastAuditTests
             Assert.AreEqual(blow.LeadForecast < 0f && blow.LeadPlain < 0f ? "unread" : blow.LeadForecast > blow.LeadPlain + 0.05f ? "windup" : "motion", blow.Class);
         }
     }
+
+    /// <summary>
+    /// 打ちの競り（<see cref="MiniRing.Bots.SwordDefense.Race"/>）: 既定（切）では技の最中に守りへ移らず、入れた教育では相手の打ちが先に着くと読んだ技を捨てる。
+    /// 案のファイルは教育だけが違う（docs/arena/cand/forecast）。
+    /// </summary>
+    [TestMethod]
+    public void TheRace_ConcedesTechniques_OnlyWhenTheEducationTurnsItOn()
+    {
+        var root = RepoRoot();
+        var sean = CharacterRoster.Get("sean");
+        var off = ForecastAudit.Audit(CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-fc10")), sean, 102, 20f, strikeSpeed: 10f);
+        var on = ForecastAudit.Audit(CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-racefc")), sean, 102, 20f, strikeSpeed: 10f);
+
+        Assert.AreEqual(0, off.Reads.Conceded, "競りを入れなければ技は捨てない");
+        Assert.IsTrue(on.Reads.Conceded > 0, $"競りを入れると、相手が先に着く技を捨てる（{on.Reads.Conceded}）");
+        Assert.AreNotEqual(off.Outcome.Checksum, on.Outcome.Checksum, "捨てた技の分、試合が変わる");
+    }
+
+    private static string RepoRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "CLAUDE.md")) && Directory.Exists(Path.Combine(dir.FullName, "games")))
+            {
+                return dir.FullName;
+            }
+        }
+
+        throw new InvalidOperationException("リポジトリの根が見つからない。");
+    }
 }
