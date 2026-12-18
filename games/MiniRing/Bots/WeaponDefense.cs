@@ -451,12 +451,14 @@ public static class WeaponDefense
     /// <summary>予備動作から読んだ軌道（<see cref="SwingForecast"/>）の上の点を <see cref="SwordDefense.Horizon"/> 秒先まで進め、体の線へ近づく初めての所を <see cref="Read"/> と同じ決まりで比べる。</summary>
     private static void ReadSwing(in SwingForecast swing, in WeaponLine line, int samples, Vector3 top, Vector3 bottom, SwordDefense defense, float reach, ref WeaponThreat? best, ref float bestGap)
     {
+        // 早く決める守り（SwordDefense.Early）: 読んだ軌道の着く時（と振り抜き 1 割）まで見る。刻みの数は同じなので、地平が長いほど刻みは粗い。
+        var horizon = defense.Early ? MathF.Max(defense.Horizon, swing.Arrival * 1.1f) : defense.Horizon;
         for (var i = 0; i < samples; i++)
         {
             var s = samples == 1 ? 1f : i / (float)(samples - 1);
             for (var k = 0; k <= TimeSamples; k++)
             {
-                var tau = defense.Horizon * k / TimeSamples;
+                var tau = horizon * k / TimeSamples;
                 if (best is { } b && tau > b.Time)
                 {
                     break;
