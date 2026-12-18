@@ -1,0 +1,19 @@
+{
+  "Parent": "jin-f1-t2",
+  "Gens": 30,
+  "Lambda": 12,
+  "Seeds": 12,
+  "Sigma": 0.06,
+  "CmaSeed": 4,
+  "Seconds": 45,
+  "Dimension": 30,
+  "Opponents": [
+    "jin-f1-t2",
+    "jin-k1-t2",
+    "jin-k0-formchoice",
+    "jin-k0-busy"
+  ],
+  "FirstPoints": 25,
+  "FirstGrace": 2,
+  "Focus": 1
+}
