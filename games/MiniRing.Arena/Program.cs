@@ -2912,7 +2912,7 @@ static int Video(Options o)
             Console.WriteLine($"body {name}: torso/head pieces {torso} off [{off}] dead {fighter.DeathCause ?? "-"}");
         }
 
-        Console.WriteLine($"blood: pools {finished.Spill.Pools} cast-offs {finished.Spill.CastOffs} tissue marks {finished.Spill.TissueMarks}");
+        Console.WriteLine($"blood: wet area {finished.Spill.WetArea:0.00} m2 cast-offs {finished.Spill.CastOffs} tissue marks {finished.Spill.TissueMarks}");
     }
 
     return 0;

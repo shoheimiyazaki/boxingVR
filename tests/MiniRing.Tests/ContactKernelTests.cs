@@ -11,6 +11,7 @@ namespace MiniRing.Tests;
 /// 試合のチェックサムが動かないことは <see cref="VoxelShortcutTests"/>（参照の道と比べる）と ReplayTests が見る。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 [TestCategory("L1")]
 public sealed class ContactKernelTests
 {

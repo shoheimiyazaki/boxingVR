@@ -5,6 +5,7 @@ using MiniRing.Motion;
 namespace MiniRing.Tests;
 
 [TestClass]
+[TestCategory("slow")]
 public sealed class GalvaAnimationTests
 {
     [TestMethod]

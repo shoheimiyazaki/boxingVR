@@ -31,7 +31,7 @@ public sealed class BloodSpillTests
         Assert.IsTrue(game.Spill.Count > 0 || game.Spill.WetCells > 0, "切れた動脈から血が出ている（空中の血か体の表面の血）");
         Run(game, 12f);
         // 濡れた血は、床では溜まり（乾くまで描く）、体では濡れたセルとして残る。乾いて染みに焼き付くのは後（DryingSeconds）。
-        Assert.IsTrue(game.Spill.Pools > 0 || game.Spill.StainCoverage > 0L, "出血が続けば床に血の溜まりができる");
+        Assert.IsTrue(game.Spill.WetArea > 0f || game.Spill.StainCoverage > 0L, "出血が続けば床に血の溜まりができる");
     }
 
     [TestMethod]
@@ -50,10 +50,13 @@ public sealed class BloodSpillTests
         var spill = new BloodSpill();
         spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
         spill.Splash(new System.Numerics.Vector3(0f, 1.2f, 0f), new System.Numerics.Vector3(2f, 0.5f, 0f), 3e-6f);
-        Assert.IsTrue(spill.Count >= 4, "命中の飛沫は大小いくつもの滴になる");
+        // 細かな霧には砕けない（描く下限 BloodLook.MinDropVolume より小さい分は大きな滴に混ざる）: まとまった血が少数の大小の滴になる。
+        Assert.IsTrue(spill.Count is >= 2 and <= 3, "命中の飛沫は大小いくつかの滴になる（細かい粒にばらけない）");
         var instances = new List<Aigis.Render.PrimitiveInstance>();
         spill.WriteInstances(instances);
-        Assert.IsTrue(instances.Count >= 4, "滴は描かれる");
+        Assert.AreEqual(spill.Count, instances.Count, "滴は 1 つずつ描かれる");
+        var radii = instances.Select(i => i.Dimensions.X).ToList();
+        Assert.IsTrue(radii.Max() > radii.Min() * 1.1f, "大きさはそろっていない");
     }
 
     [TestMethod]
@@ -86,7 +89,7 @@ public sealed class BloodSpillTests
             spill.Step([], [], Step);
         }
 
-        Assert.IsTrue(spill.Pools > 0 || spill.StainCoverage > 0L, "飛んだ血は床に跡（濡れた溜まり、乾けば染み）を残す");
+        Assert.IsTrue(spill.WetArea > 0f || spill.StainCoverage > 0L, "飛んだ血は床に跡（濡れた溜まり、乾けば染み）を残す");
         Assert.AreEqual(0, spill.Count, "1.5 秒で全部落ちた");
     }
 
