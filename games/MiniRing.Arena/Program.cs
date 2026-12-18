@@ -151,7 +151,7 @@ try
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
         "tunnel" => TunnelCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out", "passes", "hz", "sample", "chars", "seeds")),
-        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "masses", "drives", "tilts", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
+        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "masses", "drives", "tilts", "slides", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
@@ -2243,11 +2243,38 @@ static int BladeCutCommand(Options o)
             var masses = o.List("masses", ["1"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
             var drives = o.List("drives", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
             var tilts = o.List("tilts", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var slides = o.List("slides", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
             var imposed = o.Get("imposed") == "on" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free;
-            var cases = (from w in blades from t in targets from v in speeds from m in masses from d in drives from tilt in tilts
-                         select new BladeCutLab.Case(w, t, v, d, m, o.Float("fromtip", 0.12f, min: 0f), imposed, tilt)).ToList();
+            var cases = (from w in blades from t in targets from v in speeds from m in masses from d in drives from tilt in tilts from sl in slides
+                         select new BladeCutLab.Case(w, t, v, d, m, o.Float("fromtip", 0.12f, min: 0f), imposed, tilt, sl)).ToList();
             var rows = BladeCutLab.RunAll(cases, parallel, Console.Out);
             File.WriteAllText(o.Get("out") ?? "docs/arena/bladecut_plan.csv", BladeCutLab.Csv(rows));
+            return 0;
+        }
+
+        case "tiltcheck":
+        {
+            // 斬り込みの記録（audit）の刃筋の傾きの式が、計測台の傾き（--tilt）と合うかの確かめ。
+            foreach (var tilt in new[] { 0f, 10f, 20f, 35f })
+            {
+                var done = false;
+                BladeCutLab.Run(new BladeCutLab.Case(MiniRing.Weapons.WeaponKind.Katana, BladeCutLab.Target.Neck, 12f, 0f, 1f, 0.12f, BladeCutLab.Mode.Free, tilt), (game, stage, since) =>
+                {
+                    if (done || since < 0f)
+                    {
+                        return;
+                    }
+
+                    done = true;
+                    var st = game.World.GetState(stage.Weapon.Body.BodyId);
+                    var d = System.Numerics.Vector3.Normalize(st.LinearVelocity + System.Numerics.Vector3.Cross(st.AngularVelocity, stage.Aim.Point - st.Position));
+                    var x = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX, st.Orientation);
+                    var edge = System.Numerics.Vector3.Transform(-System.Numerics.Vector3.UnitY, st.Orientation);
+                    var flat = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, st.Orientation);
+                    Console.WriteLine($"lab tilt {tilt}: audit-formula {MathF.Atan2(MathF.Abs(System.Numerics.Vector3.Dot(d, flat)), System.Numerics.Vector3.Dot(d, edge)) * 180f / MathF.PI:0.0} deg, slide {MathF.Abs(System.Numerics.Vector3.Dot(d, x)):0.00}");
+                });
+            }
+
             return 0;
         }
 
