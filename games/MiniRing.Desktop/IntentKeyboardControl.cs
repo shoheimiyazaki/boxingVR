@@ -37,7 +37,8 @@ internal sealed class IntentKeyboardControl(WeaponKind? weapon = null, bool kara
             input.IsKeyDown(Key.J) || input.IsMouseButtonDown(MouseButton.Right) || pad.Light,
             input.IsKeyDown(Key.K) || input.IsMouseButtonDown(MouseButton.Left) || pad.Heavy,
             input.IsKeyDown(Key.Space) || pad.Evade, movement,
-            Step: input.IsKeyDown(Key.L) || input.IsKeyDown(Key.ShiftLeft) || input.IsGamepadButtonDown(GamepadButton.East));
+            Step: input.IsKeyDown(Key.L) || input.IsKeyDown(Key.ShiftLeft) || input.IsGamepadButtonDown(GamepadButton.East),
+            Grab: input.IsKeyDown(Key.G) || input.IsGamepadButtonDown(GamepadButton.RightShoulder));
         return new BoxingInput(_control.Read(intent, sense, dt, input.IsKeyDown(Key.F), input.IsKeyDown(Key.ControlLeft)), reset);
     }
 }

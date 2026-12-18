@@ -239,7 +239,7 @@ public sealed partial class BoxingGame
                 continue;
             }
 
-            var cause = fighter.IsDead ? $"{fighter.DeathCause!.ToUpperInvariant()} DESTROYED" : _ring.IsOut(fighter.PelvisPosition) ? "OUT OF THE CAGE" : null;
+            var cause = fighter.IsDead ? $"{fighter.DeathCause!.ToUpperInvariant()} DESTROYED" : IsOut(fighter) ? (HasRing ? "OUT OF THE CAGE" : "FELL") : null;
             if (cause is null)
             {
                 continue;

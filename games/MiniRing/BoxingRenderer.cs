@@ -56,10 +56,12 @@ public static class BoxingRenderer
         instances.Clear();
         lines.Clear();
         instances.AddRange(game.Ring.Visuals);
+        instances.AddRange(game.VenueVisuals); // 会場の部品（物理の空間。リングと同じく後で表示の空間へ移す）
+        AddPresses(game, instances); // 動くプレスの板と予告のランプ
         var roomStart = instances.Count;
-        if (!game.FlatBodies)
+        if (game.HasRing && !game.FlatBodies)
         {
-            instances.AddRange(Dressing(game.Layout, game.Mood.Window)); // 単色の見た目では部屋を描かない
+            instances.AddRange(Dressing(game.Layout, game.Mood.Window)); // 単色の見た目・足場だけの会場では部屋を描かない
         }
 
         var roomEnd = instances.Count;
@@ -121,7 +123,30 @@ public static class BoxingRenderer
         }
     }
 
-    private static readonly Vector4 BagLeather = new(0.42f, 0.07f, 0.06f, 1f);
+    private static readonly Vector4 PressRod = new(0.55f, 0.56f, 0.6f, 1f);
+    private static readonly Vector4 LampOn = new(1f, 0.15f, 0.05f, 1f);
+    private static readonly Vector4 LampOff = new(0.25f, 0.04f, 0.03f, 1f);
+
+    /// <summary>
+    /// 会場のプレス（物理の空間）: 動く板、板から上へ伸びるピストンの棒（上がりきった高さまで）、板の横の予告のランプ（予告の間だけ赤く光る）。描画だけ。
+    /// </summary>
+    private static void AddPresses(BoxingGame game, List<PrimitiveInstance> instances)
+    {
+        foreach (var view in game.Presses)
+        {
+            var half = view.Half;
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
+                Matrix4x4.CreateScale(half * 2f) * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Press.ColorVector));
+            var rodHalf = new Vector3(MathF.Min(half.X, half.Z) * 0.18f, 4f, MathF.Min(half.X, half.Z) * 0.18f);
+            var rodCenter = view.Center + new Vector3(0f, half.Y + rodHalf.Y, 0f);
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(rodHalf * 2f) * Matrix4x4.CreateTranslation(rodCenter), Vector3.Zero, PressRod));
+            var lamp = view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + half.Y + 0.25f } + new Vector3(half.X + 0.25f, 0f, 0f);
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
+                view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
+        }
+    }
+
+    private static readonly Vector4 BagLeather =new(0.42f, 0.07f, 0.06f, 1f);
     private static readonly Vector4 BagBand = new(0.12f, 0.11f, 0.11f, 1f);
     private static readonly Vector4 BagChain = new(0.55f, 0.56f, 0.6f, 1f);
 

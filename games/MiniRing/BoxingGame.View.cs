@@ -54,7 +54,23 @@ public sealed partial class BoxingGame
     public SceneLighting BuildLighting() => _lighting;
 
     /// <summary>リングに落ちる影。</summary>
-    public ShadowMapConfig? BuildShadow() => ArenaLook.Shadow(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight));
+    public ShadowMapConfig? BuildShadow() => HasRing
+        ? ArenaLook.Shadow(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight))
+        : StageShadow();
+
+    /// <summary>
+    /// 足場だけの会場の影の範囲（表示の空間）: 基準の面の中心から水平に ±<see cref="StageShadowHalf"/>、上下は面の 5 m 下（下の足場・ネット）から 2.5 m 上まで。
+    /// 地上までは覆わない（影の地図の細かさを足場に使う）。見た目だけ。
+    /// </summary>
+    private ShadowMapConfig StageShadow()
+    {
+        var c = Display.Point(_ring.SurfaceCenter);
+        var half = Display.Length(StageShadowHalf);
+        return new ShadowMapConfig(new Vector3(c.X - half, c.Y - Display.Length(5f), c.Z - half), new Vector3(c.X + half, c.Y + Display.Length(2.5f), c.Z + half));
+    }
+
+    /// <summary>足場だけの会場で影を落とす水平の半分の幅 [m]（建設中のビルの床と橋 ≈ 13 m が入る）。</summary>
+    private const float StageShadowHalf = 8f;
 
     /// <summary>物理の空間 → 表示の空間の変換（描画・カメラ・HUD が通す。試合の計算には入らない）。</summary>
     public DisplaySpace Display { get; } = DisplaySpace.Standard;
