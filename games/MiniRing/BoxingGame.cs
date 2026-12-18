@@ -985,6 +985,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         return false;
     }
 
+    /// <summary>
+    /// ワールドの点 <paramref name="center"/> を中心とする素手の拳（それを囲む球、1 cm の余裕）が、物 <paramref name="item"/> の詰まったセルに触れるか
+    /// （握る拳の格子は手の物なので見ない）。格子の箱で先に絞り、箱に近いときだけセルを見る（<see cref="TouchesFilledCell"/>）。
+    /// </summary>
     /// <summary>手 <paramref name="hand"/> の拳の所（それを囲む球）が、自分の持つ物（はめる物でない）の詰まったセルから 1 cm 以上離れている。</summary>
     private bool ClearOfOwnItems(Fighter self, Hand hand)
     {
@@ -1000,10 +1004,6 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         return true;
     }
 
-    /// <summary>
-    /// ワールドの点 <paramref name="center"/> を中心とする素手の拳（それを囲む球、1 cm の余裕）が、物 <paramref name="item"/> の詰まったセルに触れるか
-    /// （握る拳の格子は手の物なので見ない）。格子の箱で先に絞り、箱に近いときだけセルを見る（<see cref="TouchesFilledCell"/>）。
-    /// </summary>
     private static bool Touches(Vector3 center, MiniRing.Weapons.Weapon item)
     {
         var radius = BareFistRadius.Value + 0.01f;
