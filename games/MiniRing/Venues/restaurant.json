@@ -1,0 +1,63 @@
+{
+  // レストラン（docs/plans/STAGES_PLAN.md §5、段 S4。カオスの担当）: リングの無い会場。位置は基準点（リングの面の中心だった所）から [m]、Y は上。
+  // 横に長く（X 16 m）・奥行き 8 m。カメラは手前（−Z）から横に映す（View）。床は木、奥と左右は壁（当たりあり）、左奥は厨房の鋼のカウンター、右はバーカウンター（高い障害物）。
+  // 机 5 つ・椅子 10 脚・皿・コップは動く物（拾える物と同じボクセルの物: 押せば滑り・倒れ、圧力のモデルで脚が折れ・皿が割れる。docs/GRAB.md）。
+  // 店員 2 人は厨房とバーの間を道に沿って往復し、トレイに皿とコップを載せて運ぶ。野次馬 2 人は奥から始めて（手前はカメラの側なので空ける）、戦いの中点から 2.4 m の輪を保つ（Crowd、docs/plans/STAGES_PLAN.md §5.1）。人数は物理の速さの予算で 4 人（NPC 1 人あたり tower32 で +3.4 ms、docs/PERFORMANCE.md §14）。
+  // 机は戦う場所のすぐ周り（真ん中 X −2.2〜2.2 を空ける。横のカメラの画角に入る近さ）: 始めは真ん中で 2.4 m 離れて向き合う。床の外へは落ちない（OutBelow なし）。
+  "Id": "restaurant",
+  "Name": "Diner",
+  "Ring": false,
+  "Starts": [[-1.2, 0.0, 0.0], [1.2, 0.0, 0.0]],
+  "View": [0.0, -1.0],
+  "Pieces": [
+    {"Name": "floor", "Center": [0.0, -0.1, -1.0], "Half": [8.0, 0.1, 5.0], "Color": [0.55, 0.38, 0.24], "Material": "wood", "Tile": 1.5},
+    {"Name": "wall-back", "Center": [0.0, 1.6, 4.1], "Half": [8.0, 1.6, 0.1], "Color": [0.86, 0.8, 0.68], "Material": "concrete", "Look": "none"},
+    {"Name": "wainscot-back", "Center": [0.0, 0.5, 3.98], "Half": [8.0, 0.5, 0.02], "Color": [0.42, 0.26, 0.16], "Solid": false, "Look": "planks", "Tile": 1},
+    {"Name": "wall-west", "Center": [-8.1, 1.6, 0.0], "Half": [0.1, 1.6, 4.2], "Color": [0.82, 0.76, 0.64], "Material": "concrete", "Look": "none"},
+    {"Name": "wall-east", "Center": [8.1, 1.6, 0.0], "Half": [0.1, 1.6, 4.2], "Color": [0.82, 0.76, 0.64], "Material": "concrete", "Look": "none"},
+    {"Name": "kitchen-counter", "Center": [-6.4, 0.5, 2.6], "Half": [1.5, 0.5, 0.45], "Color": [0.7, 0.71, 0.73], "Material": "steel"},
+    {"Name": "kitchen-hood", "Center": [-6.4, 2.5, 3.4], "Half": [1.4, 0.3, 0.6], "Color": [0.75, 0.76, 0.78], "Solid": false, "Look": "steel", "Tile": 1},
+    {"Name": "bar-counter", "Center": [6.6, 0.55, 0.8], "Half": [0.45, 0.55, 2.2], "Color": [0.36, 0.2, 0.12], "Material": "wood", "Look": "planks", "Tile": 0.8},
+    {"Name": "bar-top", "Center": [6.6, 1.12, 0.8], "Half": [0.55, 0.03, 2.3], "Color": [0.2, 0.12, 0.08], "Solid": false, "Look": "none"},
+    {"Name": "shelf-back", "Center": [7.6, 1.6, 0.8], "Half": [0.3, 1.0, 2.0], "Color": [0.3, 0.18, 0.1], "Solid": false, "Look": "planks", "Tile": 0.8},
+    {"Name": "ceiling", "Center": [0.0, 3.25, 0.0], "Half": [8.0, 0.05, 4.2], "Color": [0.92, 0.9, 0.85], "Solid": false, "Look": "none"}
+  ],
+  "Props": [
+    {"Kind": "table", "Center": [-2.9, 0.38, -1.2]},
+    {"Kind": "table", "Center": [-2.7, 0.38, 1.4]},
+    {"Kind": "table", "Center": [2.8, 0.38, -1.2]},
+    {"Kind": "table", "Center": [2.6, 0.38, 1.5]},
+    {"Kind": "table", "Center": [0.0, 0.38, 2.6]},
+    {"Kind": "chair", "Center": [-3.52, 0.43, -1.2], "YawDegrees": 90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [-2.28, 0.43, -1.2], "YawDegrees": -90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [-3.32, 0.43, 1.4], "YawDegrees": 90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [-2.08, 0.43, 1.4], "YawDegrees": -90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [2.18, 0.43, -1.2], "YawDegrees": 90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [3.42, 0.43, -1.2], "YawDegrees": -90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [1.98, 0.43, 1.5], "YawDegrees": 90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [3.22, 0.43, 1.5], "YawDegrees": -90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [-0.62, 0.43, 2.6], "YawDegrees": 90, "PitchDegrees": 90},
+    {"Kind": "chair", "Center": [0.62, 0.43, 2.6], "YawDegrees": -90, "PitchDegrees": 90},
+    {"Kind": "plate", "Center": [-3.08, 0.762, -1.32]},
+    {"Kind": "plate", "Center": [-2.72, 0.762, -1.08]},
+    {"Kind": "cup", "Center": [-2.75, 0.8, -1.4], "PitchDegrees": 90},
+    {"Kind": "plate", "Center": [-2.88, 0.762, 1.28]},
+    {"Kind": "plate", "Center": [-2.52, 0.762, 1.52]},
+    {"Kind": "cup", "Center": [-2.55, 0.8, 1.2], "PitchDegrees": 90},
+    {"Kind": "plate", "Center": [2.62, 0.762, -1.32]},
+    {"Kind": "plate", "Center": [2.98, 0.762, -1.08]},
+    {"Kind": "cup", "Center": [2.95, 0.8, -1.4], "PitchDegrees": 90},
+    {"Kind": "plate", "Center": [2.42, 0.762, 1.38]},
+    {"Kind": "plate", "Center": [2.78, 0.762, 1.62]},
+    {"Kind": "cup", "Center": [2.75, 0.8, 1.3], "PitchDegrees": 90},
+    {"Kind": "plate", "Center": [-0.18, 0.762, 2.48]},
+    {"Kind": "plate", "Center": [0.18, 0.762, 2.72]},
+    {"Kind": "cup", "Center": [0.15, 0.8, 2.4], "PitchDegrees": 90},
+  ],
+  "Crowd": [
+    {"Role": "waiter", "Start": [-5.0, 0.0, 0.9], "Path": [[-5.0, 0.9], [-1.5, 0.7], [1.5, 0.5], [3.4, 0.3]], "Tray": ["plate", "cup", "plate"]},
+    {"Role": "waiter", "Start": [5.4, 0.0, -0.4], "Path": [[5.4, -0.4], [2.0, -0.5], [-1.5, -0.5], [-3.6, 0.0]], "Tray": ["cup", "plate", "cup"]},
+    {"Role": "onlooker", "Start": [-1.9, 0.0, 1.9], "Ring": 2.4},
+    {"Role": "onlooker", "Start": [1.9, 0.0, 1.9], "Ring": 2.4}
+  ]
+}

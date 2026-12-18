@@ -29,9 +29,10 @@ namespace MiniRing.Venues;
 /// <param name="Props">床に置く拾える物（<see cref="VenueProp"/>、docs/GRAB.md）。無ければ置かない。置く順は物を足す順。</param>
 /// <param name="Scenery">当たりの無い景色のモデル（遠くのビル・工場・工事の柵など、<see cref="VenueScenery"/>）。描画だけ（試合に響かない）。</param>
 /// <param name="Presses">周期で下りる油圧プレス（<see cref="VenuePress"/>、段 S1b）。無ければ置かない。置く順は剛体を足す順（試合の再現がこの順に依る）。</param>
+/// <param name="Crowd">会場にいる NPC（店員・野次馬、<see cref="VenueExtra"/>。段 S4）。無ければ誰もいない。並びの順で生む（試合の再現がこの順に依る）。</param>
 public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
     IReadOnlyList<VenueScenery>? Scenery = null,
-    IReadOnlyList<VenuePress>? Presses = null)
+    IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null)
 {
     /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
     public const int MaxScenery = 256;
@@ -114,6 +115,7 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         }
 
         VenueProp.ValidateAll(Id, Props);
+        VenueExtra.ValidateAll(Id, Crowd);
 
         if (Presses is not null)
         {
@@ -160,7 +162,8 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && (Starts is null ? other.Starts is null : other.Starts is not null && Starts.Length == other.Starts.Length && Starts.Zip(other.Starts).All(p => p.First.SequenceEqual(p.Second)))
         && (Props ?? []).SequenceEqual(other.Props ?? [])
         && (Scenery ?? []).SequenceEqual(other.Scenery ?? [])
-        && (Presses ?? []).SequenceEqual(other.Presses ?? []);
+        && (Presses ?? []).SequenceEqual(other.Presses ?? [])
+        && (Crowd ?? []).SequenceEqual(other.Crowd ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }

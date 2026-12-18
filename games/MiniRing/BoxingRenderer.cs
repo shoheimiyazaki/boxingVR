@@ -87,6 +87,11 @@ public static class BoxingRenderer
             AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove, voxelHands); // バトルロイヤルの追加の席
         }
 
+        foreach (var npc in game.Crowd)
+        {
+            AddFighter(instances, game.World, npc, game.Model, game.CrowdSkinOf(npc), CpuGlove, voxelHands); // 会場の NPC（店員・野次馬）
+        }
+
         foreach (var weapon in game.Weapons)
         {
             // 武器もボクセルなので影の計算に入らない: 残っているボクセルを囲む見えない箱で影だけ落とす。
@@ -243,7 +248,7 @@ public static class BoxingRenderer
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(voxels);
         voxels.Clear();
-        foreach (var fighter in game.AllFighters)
+        foreach (var fighter in game.AllFighters.Concat(game.Crowd)) // 選手と会場の NPC
         {
             if (fighter.Voxels is not { } body)
             {

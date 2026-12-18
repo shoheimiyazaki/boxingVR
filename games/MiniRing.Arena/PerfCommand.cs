@@ -39,6 +39,13 @@ internal static class PerfCommand
         Aigis.Physics.Voxels.VoxelContact.ReferencePath = o.Get("reference") is "1" or "true";
         // 2026-12-01: 握った刃が自分の体に当たる判定を切る（`--self 0`。天井の測り用。試合の結果は変わる: docs/PERFORMANCE.md §7）。
         _hitHolder = o.Get("self") is not ("0" or "false");
+        // 2026-12-19: 会場（`--venue restaurant` か会場のファイルの道）。fist・fistpair の場面だけが読む（段 S4: NPC・店の物の費用を同じ組で比べる）。
+        _venue = o.Get("venue") is { Length: > 0 } venueName ? MiniRing.Venues.VenueCatalog.Load(venueName) : null;
+        // `--crowd N`: 会場の NPC を並びの先頭 N 人に絞る（人数ごとの 1 体あたりの費用を測る。段 S4）。
+        if (_venue is { Crowd: { } crowd } && o.Get("crowd") is { } crowdText)
+        {
+            _venue = _venue with { Crowd = [.. crowd.Take(Math.Clamp(int.Parse(crowdText, CultureInfo.InvariantCulture), 0, crowd.Count))] };
+        }
         // 2026-12-04: 立つ層の調整値を上書きする（`--set SplitHullVerticesOnly=false`。fistpair・standpair だけが読む。同じビルドで前後を比べる）。
         _locomotionSet = o.Get("set") is { Length: > 0 } setText ? [.. setText.Split(',', StringSplitOptions.RemoveEmptyEntries)] : [];
 
@@ -305,8 +312,11 @@ internal static class PerfCommand
 
     private static BoxingGame Fist(int seed, FighterTuning tuning) => new(tuning, seed, BoxingCorners.Default with
     {
-        CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s),
+        CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s), Venue = _venue,
     });
+
+    /// <summary>`--venue` の会場（無ければ null = 今までの部屋とリング）。</summary>
+    private static MiniRing.Venues.Venue? _venue;
 
     private static BoxingGame Vfc(int seed, IReadOnlyList<string> ids)
     {
