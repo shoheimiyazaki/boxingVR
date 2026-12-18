@@ -88,6 +88,8 @@ public sealed class GripSwitchTests
             {
                 ClubRange = oneHandFits ? distance - Weapon.HandSpacing : distance,
                 GripSwitch = new GripSwitch(OneHandPower: 1f, FitWidth: 0.25f, Margin: 0.1f, Hold: 0.5f),
+                // 持ち替えの判断だけを見る: 距離は始めの立ち位置のまま（教科書の踏み込み（判断の版 124）は際から詰めて距離を変え、片手 / 両手の合う距離の前提が崩れる）。
+                Lunge = null,
             };
         }
 

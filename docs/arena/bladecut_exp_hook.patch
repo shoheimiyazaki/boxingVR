@@ -1,0 +1,43 @@
+diff --git a/games/MiniRing/Materials/MaterialTable.cs b/games/MiniRing/Materials/MaterialTable.cs
+index 14732727..7aafb16d 100644
+--- a/games/MiniRing/Materials/MaterialTable.cs
++++ b/games/MiniRing/Materials/MaterialTable.cs
+@@ -169,25 +169,32 @@ public static class MaterialTable
+     /// <summary>手の組織（2026-11-25 までの木の値。近道: <see cref="Hand"/>）。</summary>
+     public static VoxelMechanics HumanHand { get; } = new(313f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f);
+ 
++    // 実験用（コミットしない）: 環境変数で体の強さ・たわみを掛け直す。
++    private static VoxelMechanics Exp(VoxelMechanics m, string kind)
++    {
++        static float E(string n) => float.TryParse(Environment.GetEnvironmentVariable(n), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 1f;
++        return m with { Strength = m.Strength * E(kind == "bone" ? "BLADE_EXP_BONE" : "BLADE_EXP_FLESH"), Give = m.Give * E("BLADE_EXP_GIVE") };
++    }
++
+     // ── 試合で使う値（人の値 × 相似の倍率）。
+ 
+     /// <summary>皮膚（髪・唇も同じ値）。</summary>
+-    public static VoxelMechanics Skin { get; } = Doll(HumanSkin);
++    public static VoxelMechanics Skin { get; } = Exp(Doll(HumanSkin), "flesh");
+ 
+     /// <summary>骨格筋（動脈の壁も同じ値）。</summary>
+-    public static VoxelMechanics Muscle { get; } = Doll(HumanMuscle);
++    public static VoxelMechanics Muscle { get; } = Exp(Doll(HumanMuscle), "flesh");
+ 
+     /// <summary>皮質骨。</summary>
+-    public static VoxelMechanics Bone { get; } = Doll(HumanBone);
++    public static VoxelMechanics Bone { get; } = Exp(Doll(HumanBone), "bone");
+ 
+     /// <summary>脊髄。</summary>
+-    public static VoxelMechanics Cord { get; } = Doll(HumanCord);
++    public static VoxelMechanics Cord { get; } = Exp(Doll(HumanCord), "flesh");
+ 
+     /// <summary>臓器。</summary>
+-    public static VoxelMechanics Organ { get; } = Doll(HumanOrgan);
++    public static VoxelMechanics Organ { get; } = Exp(Doll(HumanOrgan), "flesh");
+ 
+     /// <summary>脳・目。</summary>
+-    public static VoxelMechanics Brain { get; } = Doll(HumanBrain);
++    public static VoxelMechanics Brain { get; } = Exp(Doll(HumanBrain), "flesh");
+ 
+     /// <summary>布。</summary>
+     public static VoxelMechanics Cloth { get; } = Doll(HumanCloth);

@@ -41,6 +41,8 @@
   punchlab [--aim chin|center] [--paths standard,instant,instantthrough] [--defenders still,guard] [--ranges reach,far] [--reach 1.05] [--far 1.3] [--seeds 1,2,3] [--telegraph 0.08] [--nocap true] [--log f.md] [--video out.mp4 --slow 8] [--study beyond --depths 0.05,0.1,0.2,0.4]（--study beyond: 伸びきりであごの間合いで、頭の向こう側へ目標を置く・指令の目標を縮める前の体（62 まで）と比べる。動画は決まった場面の並び。--paths・--nocap は動画では使わない）
   fistmatch [--pairs champion:swarmer,counter:slugger] [--seeds 4-7,8-15] [--seconds 60] [--parallel 2] --out f.jsonl / fistmatch --compare before.jsonl,after.jsonl [--labels 62,63] [--seeds 4-7,8-15] [--confirm 8-15] [--log f.md]（拳の打ち合いの物差し: 当たった瞬間の拳・打ち出しの最高速・エネルギー・光・あざ・倒れ。--confirm は docs/arena/confirm.jsonl に残す）
                                                                                   攻撃のドリル: 単発・連打 × 溜めの長さで、拳の速さ・体重の乗り・威力
+  falllab [--heights 1,2,3,5,10,20,30] [--materials concrete,wood,sand,net] [--seeds 1,2,3] [--after S] [--verbose 1] [--out f.md]（落下のドリル: 台の端から歩いて落ち、止まって 5 秒後の意識・傷み・死。落差 × 床の材質。docs/TOOLS.md）
+  venuebout [--red A] [--blue B] [--venue building] [--bouts N] [--seconds S] [--seed X] [--blind 1] [--verbose 1] [--frames from,to,red|blue] [--out f.md]（足場の会場の試合で落ちた回数を数える: 自分から・流れて・倒れて・押し出されて。--blind は地形を読まないボット）
   karatelab [--only shapes,parry,kicks,video] [--cues 0,0.06] [--bouts N] [--seconds S] [--seed X] [--log f.md] [--video media_tmp/karate_vitals]
                                                                                   空手のドリル: 手の形 × 急所、パリー（拳の曲がり）、5 種の蹴り
   clawlab [--natural yes] [--cards yes]        鎌の試振りと、練習に使わなかった相手での比較（練習の共通の枠。--natural で自然さの代価も引く）。
@@ -87,6 +89,7 @@
   lungelab [--weapon Katana] [--forms flow-men,..] [--seed] [--reach 腕] [--landing s] [--out] [--video out.mp4 --slow 4]
       1 技を、歩いて詰めて打つ・間合いの際から踏み込んで打つの 2 通りで出して比べる（打ち出しの距離・放ったバネ・最高速・打ちの余り・削れ）
   educonfirm --a <id|file> --b <id|file> --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel] [--label-a] [--label-b] [--question] [--out] [--log yes|no]
+  forecastaudit --who <id|file> --opponents id,.. [--seeds 101,..] [--seconds 40] [--strike-speed 10] [--parallel] [--out]
   hall init|add|fill|challenge|table|train --dir <殿堂> [--name] [--seconds 45] [--fighter <file>] [--id] [--note] [--bouts 4] [--top 3] [--seeds 40] [--parent] [--alpha 0.05] [--gens 20] [--lambda 12] [--sigma 0.15] [--seed 1] [--parallel] [--out]
   luauprobe --red <id|file> --blue <id|file> [--seeds 3] [--seconds 20] [--script brain.luau] [--red-only 1]   Luau の脳で包んだ試合（--red-only は赤だけ）と包まない試合のチェックサムと、脳の 1 回の時間を比べる（docs/plans/LUAU_BRAIN_PLAN.md）
       殿堂のランキング（docs/plans/LADDER_PLAN.md）: 同じ体で教育だけが違う人を凍結して入れ、総当たりの Bradley–Terry の Elo と、上位 K 人に使っていない種で有意に勝ち越す関門で王座を替える。train は殿堂の上位を相手に親の武器の教育を CMA-ES で磨き、分布の平均を候補のファイルにする
@@ -113,6 +116,8 @@
                                                                                   姿勢のモデルを比べる: 立つ・引く・歩く・蹴る・投げ・試合で倒れた回数・浮いた時間
   throwlab [--only sasae-tsurikomi-ashi] [--victims stand,champion] [--bouts] [--seconds] [--seed] [--log] [--trace yes] [--video] [--speed] [--width] [--height]
                                                                                   組み技のドリル: 1 技をかけ続け、投げ・掴めず・取りの転倒・肘の荷重と靭帯（docs/GRAPPLING.md §6）
+  grablab [--scene ground|props|shapes] [--seed 1] [--ratios 0.6,1,1.5] [--props pipe,chair,bottle,plank] [--video] [--width] [--height] [--fps]
+                                                                                  掴みの段 G: 倒れた相手を掴んで持ち上げる・引きずる、床の物を拾って振る・投げる、物の形と選んだ武器（docs/GRAB.md）
   kickvideo [--body] [--kick] [--distances] [--side] [--slow] [--width] [--height] [--fps] [--out]
   kickmocap [--dir] [--export] [--log] [--video] [--doll] [--durations] [--distances] [--export-mid] [--body]
   kickshin [--body] [--kick] [--standoff] [--seconds] [--diag] [--log] [--heights] [--practice] [--gens] [--lambda] [--parallel] [--json] [--video] [--victim] [--dir]
@@ -158,6 +163,7 @@
   tvmerge [--draft] [--extras] [--out]
   tvlint [--script] [--events] [--manifest] [--org]
   tvdigest [--events] [--out] [--org]
+  commentarycorpus [--dir] [--vision state|full] [--out]                         オフラインの実況の学習のデータ（呼び出しと状態の組、docs/plans/OFFLINE_COMMENTARY_PLAN.md）
   tvscout [--red] [--blue] [--red-wear] [--blue-wear] [--red-weapon] [--blue-weapon] [--rounds] [--seeds] [--speed] [--fps] [--red-char] [--blue-char] [--referee] [--break] [--org]
   portraits [--out] [--scale]
   maker [--port 5180] [--save-dir DIR] [--open yes|no]                           キャラメイクの画面（localhost の Web。体・顔・写真・スタイルから 1 ファイルを作る）

@@ -21,7 +21,7 @@ public static class HighlightSource
 
         foreach (var h in game.WeaponHits)
         {
-            // 武器の当たりのエネルギーは運動量 × 速さ ÷ 2 の見積もり（TvTelemetry と同じ）。
+            // 武器の当たりのエネルギーは運動量 × 速さ ÷ 2 の見積もり（CommentaryTelemetry と同じ）。
             yield return new ObservedHit(h.Attacker, h.Victim, h.Zone, h.Point, h.Speed, 0.5f * h.Momentum * h.Speed, h.Damage);
         }
     }

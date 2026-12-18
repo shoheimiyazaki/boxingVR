@@ -70,9 +70,15 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
     private BalanceStageCamera? _balanceCamera;
 
-    /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。</summary>
-    private BoxingCorners Staged(BoxingCorners corners) =>
-        TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring.IsOpenFloor ? ring : ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org); // 釣り合いの撮影の床は中央から（コーナーに合わせない）
+    /// <summary>会場（<c>--venue</c>、<see cref="VenueOption"/>）。null なら会場なし（部品の無い今までの部屋とリング）。</summary>
+    public Venues.Venue? Venue { get; init; }
+
+    /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。<c>--venue</c> の会場を置く。</summary>
+    private BoxingCorners Staged(BoxingCorners corners)
+    {
+        var staged = TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring.IsOpenFloor ? ring : ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org); // 釣り合いの撮影の床は中央から（コーナーに合わせない）
+        return Venue is null ? staged : staged with { Venue = Venue };
+    }
 
     private readonly bool _off = live is not null && !render
         ? throw new ArgumentException("--live と --render off は一緒に使えません（生配信は描かないと流せません）。")
@@ -241,7 +247,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             BlueDossier = blueCharacter?.Profile?.Briefing(blueCharacter.Name, blueCharacter.HudName, blueCharacter.Tagline),
         };
         // 実況・解説の LLM に渡す生の記録（姿勢・当たりの中身・削れた場所。*.telemetry.json）。読むだけで試合には触れない。
-        var telemetry = broadcast is null ? null : new TvTelemetry(redRing, blueRing, redCharacter?.Profile?.HeightCm ?? 0, blueCharacter?.Profile?.HeightCm ?? 0);
+        var telemetry = broadcast is null ? null : new MiniRing.Commentary.CommentaryTelemetry(redRing, blueRing, redCharacter?.Profile?.HeightCm ?? 0, blueCharacter?.Profile?.HeightCm ?? 0);
         // 見どころ（MiniRing.Highlights。読むだけ）: 映像の秒で <out>.highlights.txt に書く。目で確かめる時刻の表（docs/EXCITEMENT.md）。
         var excitement = new MiniRing.Highlights.MatchHighlights(matchSeconds: seconds);
         // 武器の見どころ（受け・返し・踏み込み…、weaponexcitement と同じ。読むだけ）は <out>.weapon.txt へ。
@@ -339,7 +345,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         var rgba = Bare
                             ? renderer!.RenderPrimitiveScene(BareBackground, viewProjection, instances, [], text, particles: [], decals: [], lighting: g.BuildLighting() with { SpotLights = [], PointLights = [] },
                                 shadow: g.BuildShadow(), cameraPosition: eye, shapes: shapes, postProcess: null, voxels: g.BuildVoxelVolumes())
-                            : renderer!.RenderPrimitiveScene(ArenaLook.Background, viewProjection, instances, lines, text, particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
+                            : renderer!.RenderPrimitiveScene(ArenaLook.BackgroundOf(g), viewProjection, instances, lines, text, particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
                                 shadow: g.BuildShadow(), cameraPosition: eye, shapes: face is null ? shapes : [.. shapes, .. face.Frames(g, screen)], postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
                         if (face is not null && facePaneRenderer is not null)
                         {
@@ -347,7 +353,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             {
                                 var at = facePane.Panel;
                                 var (faceViewProjection, faceEye) = face.Camera(g, facePane.Fighter, at.AspectRatio);
-                                var pane = facePaneRenderer.RenderPrimitiveScene(ArenaLook.Background, faceViewProjection, instances, lines, [], particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
+                                var pane = facePaneRenderer.RenderPrimitiveScene(ArenaLook.BackgroundOf(g), faceViewProjection, instances, lines, [], particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
                                     shadow: g.BuildShadow(), cameraPosition: faceEye, postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
                                 for (var row = 0; row < at.HeightPx; row++)
                                 {
@@ -1305,6 +1311,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             return (_balanceCamera ??= new BalanceStageCamera((float)width / height)).View(focusRed ? game.Player : game.Cpu, game.Ring.SurfaceHeight, 1f / fps);
         }
 
+        if (game.Venue?.ViewDirection is { } stageView)
+        {
+            return SideStageCamera(game, stageView, frame);
+        }
+
         var axis = game.Cpu.ChestPosition - game.Player.ChestPosition;
         axis.Y = 0f;
         // 赤（プレイヤー側）が画面の左、青が右に映る側から見る（字幕の左右と合わせる）。
@@ -1353,6 +1364,44 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var eye = TvDirector.InsideCage(game.Layout, _mainMid + (direction * horizontal) + new Vector3(0f, (1.070f / 2.535f + (0.7f * _mainLying)) * _mainReach, 0f)); // 檻なら金網の内側から（手前の金網で隠れない）
         var target = _mainMid - new Vector3(0f, 0.169f, 0f);
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f, TvDirector.CameraMargin); // 物理の空間で決めた目 → 表示の空間（部屋の内側へ寄せる）
+    }
+
+    /// <summary>
+    /// 横から映す 2.5D のカメラ（docs/plans/STAGES_PLAN.md §1.1、会場の <see cref="Venues.Venue.View"/>）: 会場の見る側から、2 人の真ん中を低い角度（約 12°）で横に追う。
+    /// 向きは 2 人を結ぶ線に直角な向きへ最大 30° まで（<see cref="CameraFollow.SideStageDirection"/>）、ゆっくり回る。回り込み（orbit）はしない。
+    /// 足場から落ちた体は、足場の 4 m 下より下を追わない（下の足場・ネットまでは映し、地上まで落ちた体を追って画面が空になるのを避ける。残った体に留まる）。
+    /// 部屋が無いので、目を部屋の内側へ寄せない。見た目だけ。
+    /// </summary>
+    private (Matrix4x4 ViewProjection, Vector3 Eye) SideStageCamera(BoxingGame game, Vector3 stageView, int frame)
+    {
+        var floor = game.Ring.SurfaceHeight - 4f;
+        Vector3 Kept(Vector3 p) => p with { Y = MathF.Max(p.Y, floor) };
+        Vector3[] points = [Kept(game.Player.HeadPosition), Kept(game.Player.PelvisPosition), Kept(game.Cpu.HeadPosition), Kept(game.Cpu.PelvisPosition)];
+        var min = points.Aggregate(Vector3.Min);
+        var max = points.Aggregate(Vector3.Max);
+        var mid = (min + max) * 0.5f;
+        var spread = MathF.Max(max.X - min.X, MathF.Max(max.Z - min.Z, (max.Y - min.Y) * 1.6f));
+        var reach = MathF.Max(4.5f, (spread + 2.4f) / 1.1f) * cameraScale; // 足場の広がり（端・下の足場）まで入る引き
+        var direction = CameraFollow.SideStageDirection(stageView, game.Cpu.ChestPosition - game.Player.ChestPosition, 0.52f);
+        var sideYaw = MathF.Atan2(direction.X, direction.Z);
+        var continuing = frame == _mainFrame + 1;
+        _mainFrame = frame;
+        if (!continuing)
+        {
+            (_mainMid, _mainReach, _mainYaw) = (mid, reach, sideYaw);
+        }
+        else
+        {
+            var dt = 1f / fps;
+            _mainYaw = CameraFollow.DampYaw(_mainYaw, sideYaw, MainTurn, dt);
+            _mainMid = CameraFollow.DampTarget(_mainMid, mid, MainFollow, dt);
+            _mainReach += (reach - _mainReach) * CameraFollow.Blend(reach > _mainReach ? MainPullOut : MainPushIn, dt);
+        }
+
+        // 見る点を 2 人の真ん中より 0.9 m 下げ、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。
+        var target = _mainMid - new Vector3(0f, 0.9f, 0f);
+        var eye = target + (new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw)) * _mainReach) + new Vector3(0f, 0.14f * _mainReach, 0f);
+        return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 60f);
     }
 
     /// <summary>
