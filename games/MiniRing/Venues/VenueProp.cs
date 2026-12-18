@@ -8,14 +8,14 @@ namespace MiniRing.Venues;
 /// 会場の床に置く拾える物（掴みの段 G、docs/GRAB.md）: 鉄パイプ・椅子・瓶・板。武器と同じボクセルの動く物として置き、手が触れて握れば持てる
 /// （<see cref="Weapon"/>。拾い方・振り方・投げ方は武器と同じ）。位置はリングの面の中心から測る（<see cref="VenuePiece"/> と同じ）。
 /// </summary>
-/// <param name="Kind">物の種類: <c>pipe</c>・<c>chair</c>・<c>bottle</c>・<c>plank</c>。</param>
+/// <param name="Kind">物の種類: <c>pipe</c>・<c>chair</c>・<c>bottle</c>・<c>plank</c>、店の物（段 S4）の <c>table</c>・<c>plate</c>・<c>cup</c>・<c>tray</c>。</param>
 /// <param name="Center">物の中心 [m]（X, Y, Z。リングの面の中心から。Y は上）。床に寝かせるなら Y は物の半分の太さ。</param>
 /// <param name="YawDegrees">Y 軸まわりの回転 [度]（<see cref="VenuePiece.YawDegrees"/> と同じ向き）。</param>
 /// <param name="PitchDegrees">物の長い向き（ローカル X）を水平から下へ傾ける角 [度]。90 で長い向きが真下（椅子を立てて置く）。</param>
 public sealed record VenueProp(string Kind, float[] Center, float YawDegrees = 0f, float PitchDegrees = 0f)
 {
     /// <summary>1 つの会場に置ける物の上限。</summary>
-    public const int MaxProps = 64;
+    public const int MaxProps = 96;
 
     private static readonly IReadOnlyDictionary<string, WeaponKind> Kinds = new Dictionary<string, WeaponKind>
     {
@@ -23,6 +23,10 @@ public sealed record VenueProp(string Kind, float[] Center, float YawDegrees = 0
         ["chair"] = WeaponKind.Chair,
         ["bottle"] = WeaponKind.Bottle,
         ["plank"] = WeaponKind.Plank,
+        ["table"] = WeaponKind.Table,
+        ["plate"] = WeaponKind.Plate,
+        ["cup"] = WeaponKind.Cup,
+        ["tray"] = WeaponKind.Tray,
     };
 
     /// <summary>物の種類（武器の種類の一覧の、拾える物）。</summary>

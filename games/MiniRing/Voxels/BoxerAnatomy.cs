@@ -47,7 +47,7 @@ public static class BoxerAnatomy
     public const byte Pupil = 15;
 
     /// <summary>身なりの材質（布と革）か。皮膚の代わりの層なので、音・見え方の扱いは皮膚に合わせる。</summary>
-    public static bool IsClothing(byte material) => material is >= RedTrunks and <= Boot;
+    public static bool IsClothing(byte material) => material is (>= RedTrunks and <= Boot) or (>= WhiteShirt and <= GreenShirt);
 
     // 武器の材質（体と同じ表に置き、破片の色・音・染みを体と同じ仕組みで扱う）: 鉄（剣の刃・鍔・柄頭）と木（棍棒・剣の握り）。
     public const byte Iron = 16;
@@ -65,6 +65,14 @@ public static class BoxerAnatomy
 
     /// <summary>ガラス（拾える物の瓶: docs/GRAB.md）。物性は <see cref="MaterialTable.Glass"/>。</summary>
     public const byte Glass = 30;
+
+    /// <summary>陶器（店の皿・コップ: docs/plans/STAGES_PLAN.md §5.2）。物性は <see cref="MaterialTable.Ceramic"/>。</summary>
+    public const byte Ceramic = 31;
+
+    // 会場の NPC の身なり（docs/plans/STAGES_PLAN.md §5.1）: 店員の白いシャツ・黒いズボン、客の色のシャツ。物性はトランクスと同じ布（皮膚の代わりの外側の 1 層）。
+    public const byte WhiteShirt = 32;
+    public const byte DarkTrousers = 33;
+    public const byte GreenShirt = 34;
 
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
@@ -143,6 +151,10 @@ public static class BoxerAnatomy
         new VoxelMaterial("blue glove thumb", VoxelTissue.Solid, MaterialTable.SkinToughness, false, Rgb(0.06f, 0.16f, 0.58f), Rgb(0.06f, 0.16f, 0.58f), Stainable: 0.6f, Mechanics: MaterialTable.GloveLeather),
         new VoxelMaterial("glove trim", VoxelTissue.Solid, MaterialTable.SkinToughness, false, Rgb(0.97f, 0.97f, 0.94f), Rgb(0.97f, 0.97f, 0.94f), Stainable: 0.8f, Mechanics: MaterialTable.GloveLeather),
         new VoxelMaterial("glass", VoxelTissue.Solid, MaterialTable.GlassToughness, false, Rgb(0.35f, 0.6f, 0.38f), Rgb(0.55f, 0.78f, 0.58f), Stainable: 0.3f, Mechanics: MaterialTable.Glass),
+        new VoxelMaterial("ceramic", VoxelTissue.Solid, MaterialTable.CeramicToughness, false, Rgb(0.93f, 0.92f, 0.88f), Rgb(0.98f, 0.97f, 0.94f), Stainable: 0.6f, Mechanics: MaterialTable.Ceramic),
+        new VoxelMaterial("white shirt", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.92f, 0.92f, 0.9f), Rgb(0.92f, 0.92f, 0.9f), Stainable: 0.9f, Mechanics: MaterialTable.Cloth),
+        new VoxelMaterial("dark trousers", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.12f, 0.12f, 0.15f), Rgb(0.12f, 0.12f, 0.15f), Stainable: 0.4f, Mechanics: MaterialTable.Cloth),
+        new VoxelMaterial("green shirt", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.2f, 0.45f, 0.32f), Rgb(0.2f, 0.45f, 0.32f), Stainable: 0.6f, Mechanics: MaterialTable.Cloth),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>
@@ -513,6 +525,16 @@ public static class BoxerAnatomy
     public static byte Dress(BodyPartKind kind, Vector3 n, Outfit outfit)
     {
         ArgumentNullException.ThrowIfNull(outfit);
+        if (outfit.Shirt is { } shirt && kind is BodyPartKind.Chest or BodyPartKind.Abdomen or BodyPartKind.UpperArm)
+        {
+            return shirt; // 胴と上腕（半袖）
+        }
+
+        if (outfit.Trousers is { } trousers && (kind is BodyPartKind.Pelvis or BodyPartKind.Thigh || (kind == BodyPartKind.Shin && n.Y >= BootTopAt)))
+        {
+            return trousers; // 腰から靴の上まで
+        }
+
         return kind switch
         {
             BodyPartKind.Pelvis => n.Y > WaistbandFrom ? Waistband : outfit.Trunks,
@@ -727,11 +749,28 @@ public static class BoxerAnatomy
 
 /// <summary>
 /// ボクサーの身なり。トランクスの色はコーナーの色（ブーツと腰のゴムは共通）。作れるのは赤と青の 2 つだけ
-/// （ほかの材質をトランクスにすると、腰の削れにくさが変わってしまう）。
+/// （ほかの材質をトランクスにすると、腰の削れにくさが変わってしまう）。会場の NPC は、同じ布の材質でシャツとズボンを着る（<see cref="Waiter"/>・<see cref="Casual"/>）。
 /// </summary>
 public sealed record Outfit
 {
-    private Outfit(byte trunks) => Trunks = trunks;
+    private Outfit(byte trunks, byte? shirt = null, byte? trousers = null)
+    {
+        Trunks = trunks;
+        Shirt = shirt;
+        Trousers = trousers;
+    }
+
+    /// <summary>シャツの材質（胴と上腕）。無ければ裸。</summary>
+    public byte? Shirt { get; }
+
+    /// <summary>ズボンの材質（腰から靴の上まで）。無ければトランクス。</summary>
+    public byte? Trousers { get; }
+
+    /// <summary>店員: 白いシャツと黒いズボン。</summary>
+    public static Outfit Waiter { get; } = new(BoxerAnatomy.RedTrunks, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers);
+
+    /// <summary>客（野次馬）: 緑のシャツと黒いズボン。</summary>
+    public static Outfit Casual { get; } = new(BoxerAnatomy.BlueTrunks, BoxerAnatomy.GreenShirt, BoxerAnatomy.DarkTrousers);
 
     /// <summary>トランクスの材質（<see cref="BoxerAnatomy.RedTrunks"/> か <see cref="BoxerAnatomy.BlueTrunks"/>）。</summary>
     public byte Trunks { get; }

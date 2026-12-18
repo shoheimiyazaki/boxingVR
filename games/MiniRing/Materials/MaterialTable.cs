@@ -163,6 +163,9 @@ public static class MaterialTable
     /// <summary>ガラス（人の値。出典は <see cref="Glass"/>）。</summary>
     public static VoxelMechanics HumanGlass { get; } = new(2500f, 50e6f, 0.0001f, Tensile: 50e6f, Stiffness: 70e9f, Friction: WeaponFriction);
 
+    /// <summary>陶器（人の値。出典は <see cref="Ceramic"/>）。</summary>
+    public static VoxelMechanics HumanCeramic { get; } = new(2400f, 45e6f, 0.0001f, Tensile: 45e6f, Stiffness: 80e9f, Friction: WeaponFriction);
+
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
     public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction);
 
@@ -237,6 +240,14 @@ public static class MaterialTable
     public static VoxelMechanics Glass { get; } = WeaponDensity(Doll(HumanGlass), 2500f);
 
     /// <summary>
+    /// 釉薬をかけた陶器（店の皿・コップ。2026-12-19、段 S4 のレストラン）: 密度 2400 kg/m³（磁器 2300〜2500、炻器 2300〜2400）、ヤング率 80 GPa（磁器 70〜100 GPa）。
+    /// 圧縮には強い（数百 MPa）が、ガラスと同じく表の小さな傷から引張で割れる: 食器の磁器・炻器の曲げ強さは 40〜70 MPa なので、潰れる強さも引張と同じ 45 MPa にし、
+    /// たわまない（0.1 mm）。割れた後の破片の形は、削れて残った格子から出る（ガラスと同じ扱い）。
+    /// 強さ・たわみはガラス・樫と同じ相似則（<see cref="Doll"/>）で縮め、密度は実物。値は文献の幅の中ほどで、まだ測った皿と比べていない（docs/DEBT.md「拾える物」）。
+    /// </summary>
+    public static VoxelMechanics Ceramic { get; } = WeaponDensity(Doll(HumanCeramic), 2400f);
+
+    /// <summary>
     /// 手の組織（<c>HandSkin</c>・<c>HandMuscle</c>・<c>HandBone</c>）の物性: 強さは 2026-11-25 までの木の値（曲げ強さ 60 MPa・ヤング率 10 GPa）のまま。
     /// 人の手の値ではない近道（docs/DEBT.md「手の物性を木の値で代用」）。武器の木を実物の樫へ直したとき、拳の当たり・削れ方を変えないよう分けた。
     /// 密度は拳の質量に使わない（2026-12-08 から <see cref="HandSkin"/>・<see cref="HandMuscle"/>・<see cref="HandBone"/> が組織の密度で上書きする）。ここの 313 kg/m³ は
@@ -267,6 +278,9 @@ public static class MaterialTable
 
     /// <summary>ガラスの削れにくさ: 割れやすい（1 セルを取り去るのに要るダメージは肉の 2 倍、木の 4 割）。</summary>
     public const float GlassToughness = 2f;
+
+    /// <summary>陶器の削れにくさ: ガラスと同じく割れやすい（肉の 2 倍、木の 4 割）。</summary>
+    public const float CeramicToughness = 2f;
 
     /// <summary>手の組織の削れにくさ（木の値の代用。<see cref="Hand"/>）。</summary>
     public const float HandToughness = WoodToughness;

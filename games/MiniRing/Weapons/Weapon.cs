@@ -101,6 +101,18 @@ public enum WeaponKind
 
     /// <summary>拾える物: 樫の板（長さ 1 m・幅 9 cm・厚さ 2.1 cm）。</summary>
     Plank,
+
+    /// <summary>店の物: 木の机（天板 80 × 80 cm・高さ 75 cm、4 本脚）。天板の縁を握る（docs/plans/STAGES_PLAN.md §5.2）。</summary>
+    Table,
+
+    /// <summary>店の物: 陶器の皿（直径 24 cm）。縁を握る。</summary>
+    Plate,
+
+    /// <summary>店の物: 陶器のコップ（直径 8 cm・高さ 9 cm、口は開き、底は閉じる）。胴を握る。</summary>
+    Cup,
+
+    /// <summary>店の物: 木のトレイ（44 × 32 cm、縁 1.5 cm）。店員が両手で運ぶ。</summary>
+    Tray,
 }
 
 /// <summary>
@@ -487,7 +499,7 @@ public sealed class Weapon
         WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat => TwoHandGripsOf(kind).Top,
         WeaponKind.Glove => new Vector3(GloveWristAt, 0f, 0f) - GloveBounds.Center, // 手首（腕の先が手を握る点）。拳の代わりの芯は手首の前（GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Grip,
-        WeaponKind.IronPipe or WeaponKind.Chair or WeaponKind.Bottle or WeaponKind.Plank => PropShapes.Grip(kind),
+        _ when PropShapes.IsProp(kind) => PropShapes.Grip(kind),
         WeaponKind.Fist => HandSkeleton.Wrist, // 腕の先が手を握る所（手首）
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => HandSkeleton.Wrist - WornBoundsOf(kind, mirrored).Center, // 中の手の手首（腕の先が手を握る点）
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "知らない武器です。"),
@@ -504,7 +516,7 @@ public sealed class Weapon
         WeaponKind.Longsword => (-LongHalfLength, LongGuardAt - LongGuardHalfThick),
         WeaponKind.WoodenClub or WeaponKind.Bat => (-ClubHalfLength, ClubHalfLength),
         WeaponKind.Staff or WeaponKind.Jo => (-RodOf(kind).HalfLength, RodOf(kind).HalfLength),
-        WeaponKind.IronPipe or WeaponKind.Chair or WeaponKind.Bottle or WeaponKind.Plank => PropShapes.HandleSpan(kind),
+        _ when PropShapes.IsProp(kind) => PropShapes.HandleSpan(kind),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
 
@@ -519,7 +531,7 @@ public sealed class Weapon
         WeaponKind.Longsword => LongGripRadius,
         WeaponKind.WoodenClub or WeaponKind.Bat => ClubGripRadius + ((ClubHeadRadius - ClubGripRadius) * MathF.Pow(Math.Clamp((x + ClubHalfLength) / (2f * ClubHalfLength), 0f, 1f), 2f)),
         WeaponKind.Staff or WeaponKind.Jo => RodOf(kind).Radius,
-        WeaponKind.IronPipe or WeaponKind.Chair or WeaponKind.Bottle or WeaponKind.Plank => PropShapes.HandleRadius(kind),
+        _ when PropShapes.IsProp(kind) => PropShapes.HandleRadius(kind),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
 
@@ -637,10 +649,10 @@ public sealed class Weapon
             case WeaponKind.Staff or WeaponKind.Jo:
                 // 棒の真ん中をはさんで、両手を肩幅ほど離す（右手が +X 側、左手が −X 側。棒は対称で、どちらの端も打つ）。
                 return (new Vector3(0.5f * StaffHandSpacing, 0f, 0f), new Vector3(-0.5f * StaffHandSpacing, 0f, 0f));
-            case WeaponKind.IronPipe or WeaponKind.Plank or WeaponKind.Chair:
-                // 上の手（利き手）は片手で握る所、下の手はその 1 拳ぶん端の側（刀・バットと同じ向き）。
+            case var _ when PropShapes.CanTwoHand(kind):
+                // 上の手（利き手）は片手で握る所、下の手は柄に沿って端の側（棒の形は 1 拳ぶん、机・トレイの縁は肩幅ほど）。
                 var top = PropShapes.Grip(kind);
-                return (top, top - new Vector3(HandSpacing, 0f, 0f));
+                return (top, top - new Vector3(PropShapes.TwoHandSpacing(kind), 0f, 0f));
             default:
                 throw new ArgumentException($"{kind} は両手で握れません。", nameof(kind));
         }
@@ -656,7 +668,7 @@ public sealed class Weapon
         WeaponKind.Staff or WeaponKind.Jo => new Vector3(RodOf(kind).HalfLength - StaffTipInset, 0f, 0f),
         WeaponKind.Glove => new Vector3(GloveFront, 0f, 0f) - GloveBounds.Center, // 拳頭の前の詰め物の外の面（手首の約 12 cm 前: GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Tip,
-        WeaponKind.IronPipe or WeaponKind.Chair or WeaponKind.Bottle or WeaponKind.Plank => PropShapes.Tip(kind),
+        _ when PropShapes.IsProp(kind) => PropShapes.Tip(kind),
         WeaponKind.Fist => HandSkeleton.SeikenTip,
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => WornTipInHand(kind) - WornBoundsOf(kind).Center, // 手の座標の打つ所を、物の格子の座標へ
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "知らない武器です。"),
@@ -721,7 +733,7 @@ public sealed class Weapon
         WeaponKind.Staff or WeaponKind.Jo => Rod(kind),
         WeaponKind.Glove => Glove(leather),
         WeaponKind.SickleClaw => SickleClawShape.Build(mirrored),
-        WeaponKind.IronPipe or WeaponKind.Chair or WeaponKind.Bottle or WeaponKind.Plank => PropShapes.Build(kind),
+        _ when PropShapes.IsProp(kind) => PropShapes.Build(kind),
         WeaponKind.Fist => BareHandState.InitialGrid(),
         WeaponKind.KnuckleDuster => Worn(kind, WornCell, KnuckleDusterAt),
         WeaponKind.Katar => Worn(kind, KatarCell, KatarAt),

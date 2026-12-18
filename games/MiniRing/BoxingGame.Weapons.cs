@@ -1009,7 +1009,7 @@ public sealed partial class BoxingGame
 
     private void UpdatePerception(float dt)
     {
-        foreach (var self in Fighters)
+        foreach (var self in _fighters)
         {
             if (!_perception.TryGetValue(self, out var filter))
             {
