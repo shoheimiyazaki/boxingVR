@@ -27,8 +27,13 @@ namespace MiniRing.Venues;
 /// null なら、リングの会場はリングの縁、リングの無い会場は落ちても終わらない。</param>
 /// <param name="View">横から映すカメラ（2.5D）の、見る側の水平の向き（X, Z。会場から目への向き）。null なら今までのカメラ。描画だけ（試合に響かない）。</param>
 /// <param name="Props">床に置く拾える物（<see cref="VenueProp"/>、docs/GRAB.md）。無ければ置かない。置く順は物を足す順。</param>
-public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null)
+/// <param name="Scenery">当たりの無い景色のモデル（遠くのビル・工場・工事の柵など、<see cref="VenueScenery"/>）。描画だけ（試合に響かない）。</param>
+public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
+    IReadOnlyList<VenueScenery>? Scenery = null)
 {
+    /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
+    public const int MaxScenery = 256;
+
     /// <summary>既定の会場（部品の無い今までの部屋とリング）の名前。</summary>
     public const string DefaultId = "living-room";
 
@@ -108,6 +113,19 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
 
         VenueProp.ValidateAll(Id, Props);
 
+        if (Scenery is not null)
+        {
+            if (Scenery.Count > MaxScenery)
+            {
+                throw new ArgumentException($"会場 {Id} の景色は 0〜{MaxScenery} 個です。", nameof(Scenery));
+            }
+
+            foreach (var item in Scenery)
+            {
+                (item ?? throw new ArgumentException($"会場 {Id} に空の景色があります。", nameof(Scenery))).Validate(Id);
+            }
+        }
+
         return this;
     }
 
@@ -125,7 +143,8 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && Ring == other.Ring && Nullable.Equals(OutBelow, other.OutBelow)
         && (View is null ? other.View is null : other.View is not null && View.SequenceEqual(other.View))
         && (Starts is null ? other.Starts is null : other.Starts is not null && Starts.Length == other.Starts.Length && Starts.Zip(other.Starts).All(p => p.First.SequenceEqual(p.Second)))
-        && (Props ?? []).SequenceEqual(other.Props ?? []);
+        && (Props ?? []).SequenceEqual(other.Props ?? [])
+        && (Scenery ?? []).SequenceEqual(other.Scenery ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }
@@ -141,8 +160,24 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
 /// <param name="Solid">当たりを持つか（偽なら見た目だけの飾り）。</param>
 /// <param name="Material">上面の材質（<see cref="SurfaceMaterials"/> の名前: canvas・concrete・steel・wood・net・sand）。null は木（<see cref="SurfaceMaterials.Wood"/>）。
 /// 落ちた体がこの面で止まったときの潰れ方を決める（<see cref="SurfaceMaterial"/>）。</param>
-public sealed record VenuePiece(string Name, float[] Center, float[] Half, float YawDegrees = 0f, float[]? Color = null, bool Solid = true, string? Material = null)
+/// <param name="Look">貼る面のテクスチャ（<see cref="RoomAssets.SurfaceNames"/>: concrete・steel・planks・asphalt・facade-a〜c）。null なら材質の見た目
+/// （コンクリート → concrete、鋼 → steel、木 → planks。ネット・砂・キャンバスは色だけ）: 見えている面が材質を伝える（CLAUDE.md §1.7）。"none" で貼らない。描画だけ。</param>
+/// <param name="Tile">テクスチャの 1 枚の大きさ [m]（物理の空間）。描画だけ。</param>
+public sealed record VenuePiece(string Name, float[] Center, float[] Half, float YawDegrees = 0f, float[]? Color = null, bool Solid = true, string? Material = null,
+    string? Look = null, float Tile = 2f)
 {
+    /// <summary>貼らないことを示す <see cref="Look"/> の値。</summary>
+    public const string NoLook = "none";
+
+    /// <summary>描画で貼る面の名前（<see cref="Look"/> か材質の見た目）。無ければ null。</summary>
+    [JsonIgnore]
+    public string? SurfaceLook => Look switch
+    {
+        NoLook => null,
+        { } look => look,
+        null => Material switch { "concrete" => "concrete", "steel" => "steel", "wood" => "planks", _ => null },
+    };
+
     /// <summary>上面の材質。</summary>
     [JsonIgnore]
     public SurfaceMaterial SurfaceMaterial => Material is { } name ? SurfaceMaterials.Get(name) : SurfaceMaterials.Wood;
@@ -206,13 +241,70 @@ public sealed record VenuePiece(string Name, float[] Center, float[] Half, float
         {
             throw new ArgumentException($"{Where()}: Material は {string.Join("・", SurfaceMaterials.Names)} のどれかです（{Material}）。");
         }
+
+        if (Look is not null && Look != NoLook && !RoomAssets.SurfaceNames.Contains(Look))
+        {
+            throw new ArgumentException($"{Where()}: Look は {NoLook}・{string.Join("・", RoomAssets.SurfaceNames)} のどれかです（{Look}）。");
+        }
+
+        if (!float.IsFinite(Tile) || Tile is < 0.05f or > MaxHalf)
+        {
+            throw new ArgumentException($"{Where()}: Tile は 0.05〜{MaxHalf} m です。");
+        }
     }
 
     /// <summary>配列の中身まで値で比べる。</summary>
     public bool Equals(VenuePiece? other) =>
         other is not null && Name == other.Name && Center.SequenceEqual(other.Center) && Half.SequenceEqual(other.Half)
-        && YawDegrees.Equals(other.YawDegrees) && Solid == other.Solid && Material == other.Material
+        && YawDegrees.Equals(other.YawDegrees) && Solid == other.Solid && Material == other.Material && Look == other.Look && Tile.Equals(other.Tile)
         && (Color is null ? other.Color is null : other.Color is not null && Color.SequenceEqual(other.Color));
 
     public override int GetHashCode() => HashCode.Combine(Name, YawDegrees, Solid);
+}
+
+/// <summary>
+/// 会場の景色のモデル 1 つ（当たりの無い飾り。描画だけで試合に響かない）: モデルの底の真ん中を <see cref="Position"/> に置き、高さ <see cref="Height"/> になるよう
+/// 縦横を同じ倍率で大きくする（モデルの元の単位に依らず、実物の高さで書く）。
+/// </summary>
+/// <param name="Model">モデルの名前（<see cref="RoomAssets.SceneryNames"/>）。</param>
+/// <param name="Position">底の真ん中の位置 [m]（X, Y, Z。リングの面の中心から）。</param>
+/// <param name="Height">高さ [m]。</param>
+/// <param name="YawDegrees">Y 軸まわりの回転 [度]（0 でモデルの正面が +Z）。</param>
+public sealed record VenueScenery(string Model, float[] Position, float Height, float YawDegrees = 0f)
+{
+    /// <summary>景色の置ける遠さ [m]（遠景のビルの並び）。</summary>
+    public const float MaxReach = 600f;
+
+    /// <summary>底の真ん中（リングの面の中心から）。</summary>
+    [JsonIgnore]
+    public Vector3 PositionVector => new(Position[0], Position[1], Position[2]);
+
+    internal void Validate(string venue)
+    {
+        if (Model is null || !RoomAssets.SceneryNames.Contains(Model))
+        {
+            throw new ArgumentException($"会場 {venue} の景色の Model は {string.Join("・", RoomAssets.SceneryNames)} のどれかです（{Model}）。");
+        }
+
+        if (Position is not { Length: 3 } || !Position.All(float.IsFinite) || PositionVector.Length() > MaxReach)
+        {
+            throw new ArgumentException($"会場 {venue} の景色 {Model}: Position は有限の数 3 つで、{MaxReach} m 以内です。");
+        }
+
+        if (!float.IsFinite(Height) || Height is < 0.05f or > 300f)
+        {
+            throw new ArgumentException($"会場 {venue} の景色 {Model}: Height は 0.05〜300 m です。");
+        }
+
+        if (!float.IsFinite(YawDegrees) || MathF.Abs(YawDegrees) > 360f)
+        {
+            throw new ArgumentException($"会場 {venue} の景色 {Model}: YawDegrees は −360〜360 です。");
+        }
+    }
+
+    /// <summary>配列の中身まで値で比べる。</summary>
+    public bool Equals(VenueScenery? other) =>
+        other is not null && Model == other.Model && Position.SequenceEqual(other.Position) && Height.Equals(other.Height) && YawDegrees.Equals(other.YawDegrees);
+
+    public override int GetHashCode() => HashCode.Combine(Model, Height, YawDegrees);
 }

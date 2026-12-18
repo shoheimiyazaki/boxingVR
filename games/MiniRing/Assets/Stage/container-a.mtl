@@ -1,0 +1,85 @@
+# container-a: Kd from Kenney's colormap.png (CC0)
+newmtl c_7d829c
+Kd 0.4902 0.5098 0.6118
+newmtl c_7e849f
+Kd 0.4941 0.5176 0.6235
+newmtl c_8086a0
+Kd 0.5020 0.5255 0.6275
+newmtl c_878da9
+Kd 0.5294 0.5529 0.6627
+newmtl c_888eaa
+Kd 0.5333 0.5569 0.6667
+newmtl c_888fab
+Kd 0.5333 0.5608 0.6706
+newmtl c_8a90ad
+Kd 0.5412 0.5647 0.6784
+newmtl c_8d93b1
+Kd 0.5529 0.5765 0.6941
+newmtl c_949bb9
+Kd 0.5804 0.6078 0.7255
+newmtl c_989fbe
+Kd 0.5961 0.6235 0.7451
+newmtl c_9ca3c4
+Kd 0.6118 0.6392 0.7686
+newmtl c_9ea5c6
+Kd 0.6196 0.6471 0.7765
+newmtl c_a2aacc
+Kd 0.6353 0.6667 0.8000
+newmtl c_a6aed0
+Kd 0.6510 0.6824 0.8157
+newmtl c_adb5d9
+Kd 0.6784 0.7098 0.8510
+newmtl c_b0b8dd
+Kd 0.6902 0.7216 0.8667
+newmtl c_b2badf
+Kd 0.6980 0.7294 0.8745
+newmtl c_bac3ea
+Kd 0.7294 0.7647 0.9176
+newmtl c_bbc4eb
+Kd 0.7333 0.7686 0.9216
+newmtl c_bdc6ee
+Kd 0.7412 0.7765 0.9333
+newmtl c_cacadd
+Kd 0.7922 0.7922 0.8667
+newmtl c_d3d3e3
+Kd 0.8275 0.8275 0.8902
+newmtl c_d4564e
+Kd 0.8314 0.3373 0.3059
+newmtl c_d6574d
+Kd 0.8392 0.3412 0.3020
+newmtl c_d8584c
+Kd 0.8471 0.3451 0.2980
+newmtl c_da594c
+Kd 0.8549 0.3490 0.2980
+newmtl c_dcdce9
+Kd 0.8627 0.8627 0.9137
+newmtl c_ddddea
+Kd 0.8667 0.8667 0.9176
+newmtl c_e05d4a
+Kd 0.8784 0.3647 0.2902
+newmtl c_e35e49
+Kd 0.8902 0.3686 0.2863
+newmtl c_e4e4ee
+Kd 0.8941 0.8941 0.9333
+newmtl c_e6e6ef
+Kd 0.9020 0.9020 0.9373
+newmtl c_eb6346
+Kd 0.9216 0.3882 0.2745
+newmtl c_ed6445
+Kd 0.9294 0.3922 0.2706
+newmtl c_f06545
+Kd 0.9412 0.3961 0.2706
+newmtl c_f46843
+Kd 0.9569 0.4078 0.2627
+newmtl c_f56843
+Kd 0.9608 0.4078 0.2627
+newmtl c_f66943
+Kd 0.9647 0.4118 0.2627
+newmtl c_f76942
+Kd 0.9686 0.4118 0.2588
+newmtl c_f86a42
+Kd 0.9725 0.4157 0.2588
+newmtl c_f96a42
+Kd 0.9765 0.4157 0.2588
+newmtl c_fa6b41
+Kd 0.9804 0.4196 0.2549
