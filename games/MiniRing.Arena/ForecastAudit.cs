@@ -146,7 +146,7 @@ internal static class ForecastAudit
             var first = MathF.Max(plain, forecast);
             var readAt = first < 0f ? at : Math.Max(0, at - (int)MathF.Round(first / StepDt) + 1);
             result.Add(new Blow(opp.Id, seed, time, kind, zone, damage, range, plain, forecast, swing, samples[at].State ?? "idle", first < 0f ? "-" : samples[readAt].State ?? "idle",
-                Classify(samples, at, kind)));
+                Classify(samples, at, readAt, kind)));
         }
 
         var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing), red?.Conceded ?? 0);
@@ -154,11 +154,12 @@ internal static class ForecastAudit
     }
 
     /// <summary>
-    /// 守っている最中に受けた打ちを分ける（<see cref="GuardMiss"/>）。この打ちの守りを決めた歩（同じ <see cref="SwordsmanBot.GuardPlan.BlowStart"/> の最初の歩）の
+    /// 守っている最中に受けた打ちを分ける（<see cref="GuardMiss"/>）。この打ちの守りを決めた歩（同じ <see cref="SwordsmanBot.GuardPlan.BlowStart"/> の守りが続いた歩のうち、
+    /// この打ちを読み始めた歩 <paramref name="readAt"/> より後の最初。守りは途切れずに何秒も続くことがあるので、読み始めより前の計画は別の打ちへのもの）の
     /// 計画で、体の線を当たるまで動かし（足の遅れ・頭を振り切る時間・ロープは <see cref="WeaponDefense.BestStep"/> と同じ見積もり）、実際の刃（拳の打ちなら拳）の線との
     /// いちばん近い距離を測る。
     /// </summary>
-    internal static GuardMiss Classify(List<ReadSample> samples, int at, string kind)
+    internal static GuardMiss Classify(List<ReadSample> samples, int at, int readAt, string kind)
     {
         if (samples[at].State is not ("evade" or "block") || samples[at].Pose is not { Plan: { } last } pose)
         {
@@ -166,7 +167,8 @@ internal static class ForecastAudit
         }
 
         var start = at;
-        while (start > 0 && samples[start - 1].Pose?.Plan is { } p && p.BlowStart == last.BlowStart)
+        var earliest = Math.Max(readAt, at - (int)(LookBack / StepDt));
+        while (start > earliest && samples[start - 1].Pose?.Plan is { } p && p.BlowStart == last.BlowStart)
         {
             start--;
         }
