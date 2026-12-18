@@ -2225,6 +2225,15 @@ static int BladeCutCommand(Options o)
             return 0;
         }
 
+        case "audit":
+        {
+            // 試合の中の刃の斬り込みを 1 回ずつ記録する調べもの（docs/BLADE_CUT_STUDY.md §9）。
+            var pairs = o.List("pairs", ["jin-konrad", "jin-edgar", "konrad-jin"]).Select(p => p.Split('-')).Select(p => (p[0], p[1])).ToList();
+            var csv = BladeAuditLab.Run(pairs, o.Int("seeds", 4, min: 1), o.Float("seconds", 60f, min: 1f), o.Int("parallel", 3, min: 1), Console.Out);
+            File.WriteAllText(o.Get("out") ?? "docs/arena/bladeaudit.csv", csv);
+            return 0;
+        }
+
         case "perf":
         {
             // 胴を 1 本の腕の剣で斬り抜く 1 振りの、物理 1 フレームの時間（docs/PERFORMANCE.md §12.9）。
