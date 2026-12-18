@@ -658,6 +658,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         CoolWeapons(dt);
         RememberCanvasVelocities();
         UpdateCarriedLoads();
+        AdvanceMachines(dt);
         StepProfile.End(StepProfile.Slot.PreBepu, preStart);
         var bepuStart = StepProfile.Begin();
         _world.Step(dt);
@@ -667,6 +668,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return; // 影の試合（StepStage）は打撃を数えない（映像のための立ち姿だけ）
         }
 
+        ResolveMachines(dt);
         var canvasStart = StepProfile.Begin();
         DetectCanvasImpacts(dt);
         StepProfile.End(StepProfile.Slot.CanvasImpacts, canvasStart);
@@ -1980,6 +1982,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         // 会場の部品（docs/plans/STAGES_PLAN.md）: リングの後に、並びの順で静的な箱を足す。部品の無い会場は何も足さない（今までの試合と同じ）。
         VenueVisuals = _corners.Venue is { } venue ? Venues.VenueBuilder.AddPieces(_world, venue, surface) : [];
         Terrain = Venues.Terrain.For(_corners.Venue, Layout, surface);
+        BuildMachines(_corners.Venue, surface); // 動く物（ベルト・プレス。段 S1b）
         // 練習の場面だけ: サンドバッグを吊る（docs/plans/BOXER_TRAINING_PLAN.md）。試合（Training が null）の世界には何も足さない。
         Bag = _corners.Training?.Bag is { } bag ? Training.HeavyBag.Build(_world, bag, surface) : null;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
