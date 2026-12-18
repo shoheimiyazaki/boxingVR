@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using System.Reflection;
 using System.Text;
 using MiniRing.Bots;
@@ -35,10 +36,32 @@ internal static class ForecastAudit
     /// <param name="Forecast">予備動作の読み（Forecast = true）で脅威を読んだ。</param>
     /// <param name="Swing">そのうち振りかぶりからの軌道の読みだった。</param>
     /// <param name="State">ボットのしていたこと: strike（技の最中。守りは技を出していない間だけ）・block（刃を差し入れて受けている）・evade（守っているが刃は出さず足と頭だけ）・idle。</param>
-    internal readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, string? State);
+    /// <param name="Pose">歩の終わりの形（守りの分け方に使う）。</param>
+    internal readonly record struct ReadSample(bool Plain, bool Forecast, bool Swing, string? State, Pose? Pose = null);
+
+    /// <summary>1 歩の終わりの、赤が感じた形（守りの分け方に使う）: 体の線・相手の刃と拳・自分の刃・守りの計画。</summary>
+    internal readonly record struct Pose(Vector3 Origin, Vector3 Top, Vector3 Bottom, bool Blade, Vector3 Hilt, Vector3 Tip, Vector3 FistLeft, Vector3 FistRight,
+        bool Held, Vector3 Grip, Vector3 GripTip, SwordsmanBot.GuardPlan? Plan, SwordDefense Defense, float Reach, RingLayout Ring);
+
+    /// <summary>
+    /// 守っている最中（受け・外し）に受けた打ちの分け方（docs/WEAPON_DEFENSE.md §20.3）。
+    /// hopeless = 守りを決めた時の自分の見積もりでも外せなかった（予告が短い・足が遅い）、misread = 見積もりでは外せたが、計画どおり体を動かしても
+    /// 実際の刃（拳）の通り道に残った（読み違い）、lagged = 計画どおり動けば外れていたが、体が計画ほど動かなかった（体が遅れた）。
+    /// </summary>
+    /// <param name="Class">hopeless・misread・lagged（守っていなかった打ちは "-"）。</param>
+    /// <param name="Decided">この打ちの守りを決めてから当たるまで [s]。</param>
+    /// <param name="Planned">計画の体のずれ（当たる時）[腕の長さ]。</param>
+    /// <param name="Moved">実際の体のずれの、計画の向きの成分 [腕の長さ]。</param>
+    /// <param name="PlanGap">計画どおり動いた体の線と、実際の刃（拳）の線のいちばん近い距離 [腕の長さ]（Margin より近ければ読み違い）。</param>
+    /// <param name="BlockGap">受けていたなら、当たる直前の自分の刃と相手の刃（拳）のいちばん近い距離 [腕の長さ]。受けていなければ NaN。</param>
+    internal readonly record struct GuardMiss(string Class, float Decided, float Planned, float Moved, float PlanGap, float BlockGap)
+    {
+        public static GuardMiss None { get; } = new("-", float.NaN, float.NaN, float.NaN, float.NaN, float.NaN);
+    }
 
     /// <summary>受けた 1 打ち。</summary>
-    internal sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, string State, string StateAtRead)
+    internal sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, string State, string StateAtRead,
+        GuardMiss Guard = default)
     {
         public string Class => LeadForecast < 0f && LeadPlain < 0f ? "unread" : LeadForecast > LeadPlain + Earlier ? "windup" : "motion";
     }
@@ -122,11 +145,71 @@ internal static class ForecastAudit
             var swing = Lead(samples, at, s => s.Swing) >= 0f;
             var first = MathF.Max(plain, forecast);
             var readAt = first < 0f ? at : Math.Max(0, at - (int)MathF.Round(first / StepDt) + 1);
-            result.Add(new Blow(opp.Id, seed, time, kind, zone, damage, range, plain, forecast, swing, samples[at].State ?? "idle", first < 0f ? "-" : samples[readAt].State ?? "idle"));
+            result.Add(new Blow(opp.Id, seed, time, kind, zone, damage, range, plain, forecast, swing, samples[at].State ?? "idle", first < 0f ? "-" : samples[readAt].State ?? "idle",
+                Classify(samples, at, kind)));
         }
 
         var reads = (samples.Count, samples.Count(s => s.Plain), samples.Count(s => s.Forecast), samples.Count(s => s.Swing), red?.Conceded ?? 0);
         return (result, reads, outcome);
+    }
+
+    /// <summary>
+    /// 守っている最中に受けた打ちを分ける（<see cref="GuardMiss"/>）。この打ちの守りを決めた歩（同じ <see cref="SwordsmanBot.GuardPlan.BlowStart"/> の最初の歩）の
+    /// 計画で、体の線を当たるまで動かし（足の遅れ・頭を振り切る時間・ロープは <see cref="WeaponDefense.BestStep"/> と同じ見積もり）、実際の刃（拳の打ちなら拳）の線との
+    /// いちばん近い距離を測る。
+    /// </summary>
+    internal static GuardMiss Classify(List<ReadSample> samples, int at, string kind)
+    {
+        if (samples[at].State is not ("evade" or "block") || samples[at].Pose is not { Plan: { } last } pose)
+        {
+            return GuardMiss.None;
+        }
+
+        var start = at;
+        while (start > 0 && samples[start - 1].Pose?.Plan is { } p && p.BlowStart == last.BlowStart)
+        {
+            start--;
+        }
+
+        var first = samples[start].Pose!.Value;
+        var plan = first.Plan!.Value;
+        var defense = pose.Defense;
+        var reach = first.Reach;
+        var weapon = kind.StartsWith("weapon", StringComparison.Ordinal);
+        var planGap = float.MaxValue;
+        for (var k = start; k <= at; k++)
+        {
+            var now = samples[k].Pose!.Value;
+            var tau = (k - start) * StepDt;
+            var shift = WeaponDefense.Reachable(first.Ring, first.Origin, plan.Move * (plan.WalkSpeed * MathF.Max(0f, tau - defense.StepDelay)), WeaponDefense.RopeMargin * reach);
+            var lean = plan.HeadWorld * (defense.HeadTime > 0f ? MathF.Min(1f, tau / defense.HeadTime) : 1f);
+            planGap = MathF.Min(planGap, Gap(now, weapon, first.Top + shift + lean, first.Bottom + shift));
+        }
+
+        var shiftAt = WeaponDefense.Reachable(first.Ring, first.Origin, plan.Move * (plan.WalkSpeed * MathF.Max(0f, ((at - start) * StepDt) - defense.StepDelay)), WeaponDefense.RopeMargin * reach);
+        var planned = shiftAt with { Y = 0f };
+        var moved = (pose.Origin - first.Origin) with { Y = 0f };
+        var along = planned.LengthSquared() > 1e-8f ? Vector3.Dot(moved, Vector3.Normalize(planned)) : 0f;
+        var block = float.NaN;
+        if (samples[at].State == "block" && pose.Held)
+        {
+            block = float.MaxValue;
+            for (var k = Math.Max(start, at - 3); k <= at; k++)
+            {
+                var now = samples[k].Pose!.Value;
+                block = MathF.Min(block, Gap(now, weapon, now.Grip, now.GripTip));
+            }
+
+            block /= reach;
+        }
+
+        var cls = plan.Exposed ? "hopeless" : planGap < defense.Margin * reach ? "misread" : "lagged";
+        return new GuardMiss(cls, (at - start + 1) * StepDt, planned.Length() / reach, along / reach, planGap / reach, block);
+
+        // 相手の刃（拳の打ちなら近い方の拳）の線と、線分 ab のいちばん近い距離 [m]。
+        static float Gap(Pose now, bool weapon, Vector3 a, Vector3 b) =>
+            weapon && now.Blade ? WeaponDefense.Nearest(now.Hilt, now.Tip, a, b).Gap
+            : MathF.Min(Vector3.Distance(now.FistLeft, WeaponDefense.ClosestOnSegment(now.FistLeft, a, b)), Vector3.Distance(now.FistRight, WeaponDefense.ClosestOnSegment(now.FistRight, a, b)));
     }
 
     /// <summary>当たった歩から遡り、読みが途切れずに（<see cref="Gap"/> まで許す）続いていた最も早い時刻までの長さ [s]。当たる直前 <see cref="Gap"/> に読みが無ければ −1。</summary>
@@ -171,10 +254,11 @@ internal static class ForecastAudit
             Table(text, "kind " + kind, blows.Where(b => b.Kind.Split(':')[0] == kind).ToList());
         }
 
-        text.AppendLine("blows (opponent seed time kind zone damage range[arm] leadPlain leadForecast swing stateAtContact stateAtFirstRead class):");
+        GuardTable(text, blows);
+        text.AppendLine("blows (opponent seed time kind zone damage range[arm] leadPlain leadForecast swing stateAtContact stateAtFirstRead class | guard decided planned moved planGap blockGap):");
         foreach (var b in blows.OrderBy(b => b.Opponent).ThenBy(b => b.Seed).ThenBy(b => b.Time))
         {
-            text.AppendLine(Inv, $"  {b.Opponent} {b.Seed} {b.Time:0.000} {b.Kind} {b.Zone} {b.Damage:0.00} {b.Range:0.00} {b.LeadPlain:0.000} {b.LeadForecast:0.000} {(b.SwingRead ? 1 : 0)} {b.State} {b.StateAtRead} {b.Class}");
+            text.AppendLine(Inv, $"  {b.Opponent} {b.Seed} {b.Time:0.000} {b.Kind} {b.Zone} {b.Damage:0.00} {b.Range:0.00} {b.LeadPlain:0.000} {b.LeadForecast:0.000} {(b.SwingRead ? 1 : 0)} {b.State} {b.StateAtRead} {b.Class} | {b.Guard.Class} {b.Guard.Decided:0.000} {b.Guard.Planned:0.00} {b.Guard.Moved:0.00} {b.Guard.PlanGap:0.00} {b.Guard.BlockGap:0.00}");
         }
 
         return text.ToString();
@@ -192,6 +276,35 @@ internal static class ForecastAudit
             text.AppendLine(Inv, $"  {cls,-7} {part.Count,4} blows ({Share(part.Count, blows.Count)}), damage {part.Sum(b => b.Damage),7:0.0} ({Share(part.Sum(b => b.Damage), damage)}), " +
                 $"lead forecast {leadF:0.000} s, plain {leadP:0.000} s");
             text.AppendLine(Inv, $"          at contact {States(part.Select(b => b.State), part.Count)}; at first read {States(part.Select(b => b.StateAtRead), part.Count)}");
+        }
+
+        text.AppendLine();
+    }
+
+    /// <summary>守っている最中に受けた打ちの分け方の表（受け・外しごと）。</summary>
+    private static void GuardTable(StringBuilder text, List<Blow> blows)
+    {
+        text.AppendLine("blows taken while guarding (hopeless = own estimate could not clear; misread = the planned move would still meet the actual blade; lagged = the plan cleared it but the body fell short):");
+        foreach (var state in new[] { "evade", "block" })
+        {
+            var part = blows.Where(b => b.State == state && b.Guard.Class != "-").ToList();
+            var damage = part.Sum(b => b.Damage);
+            text.AppendLine(Inv, $"  {state}: {part.Count} blows, damage {damage:0.0}");
+            foreach (var cls in new[] { "hopeless", "misread", "lagged" })
+            {
+                var c = part.Where(b => b.Guard.Class == cls).ToList();
+                if (c.Count == 0)
+                {
+                    text.AppendLine(Inv, $"    {cls,-8}    0");
+                    continue;
+                }
+
+                var planned = c.Average(b => b.Guard.Planned);
+                var moved = c.Average(b => b.Guard.Moved);
+                var blockText = state == "block" ? string.Create(Inv, $", own blade within 0.1 arm of theirs {Share(c.Count(b => b.Guard.BlockGap < 0.1f), c.Count)}") : string.Empty;
+                text.AppendLine(Inv, $"    {cls,-8} {c.Count,4} ({Share(c.Count, part.Count)}), damage {c.Sum(b => b.Damage),6:0.0} ({Share(c.Sum(b => b.Damage), damage)}), decided {c.Average(b => b.Guard.Decided):0.000} s before, " +
+                    $"planned shift {planned:0.00} arm, moved {moved:0.00} arm, plan gap {c.Average(b => b.Guard.PlanGap):0.00} arm{blockText}; zones {string.Join(' ', c.GroupBy(b => b.Zone).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}"))}");
+            }
         }
 
         text.AppendLine();
@@ -234,7 +347,12 @@ internal static class ForecastAudit
             var command = inner.Read(sense, dt);
             if (_bot is not null)
             {
-                Last = Last with { State = _bot.Striking ? "strike" : _bot.Blocking ? "block" : _bot.Defending ? "evade" : "idle" };
+                var (top, bottom) = WeaponDefense.BodyLine(sense);
+                var weapon = sense.SelfWeapon;
+                var blade = sense.OpponentBlade;
+                var pose = new Pose(sense.Self.Origin, top, bottom, blade.Present, blade.Hilt, blade.Tip, sense.OpponentLeft.Position, sense.OpponentRight.Position,
+                    weapon.Held, weapon.Grip, weapon.Grip + (weapon.Blade * weapon.Reach), _bot.Defending ? _bot.Plan : null, _bot.Defense, sense.ArmReach, sense.Arena);
+                Last = Last with { State = _bot.Striking ? "strike" : _bot.Blocking ? "block" : _bot.Defending ? "evade" : "idle", Pose = pose };
             }
 
             return command;

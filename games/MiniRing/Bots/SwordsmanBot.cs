@@ -403,6 +403,22 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// <summary>この剣士の守りの値（教科書 ＋ 教育。読むだけの道具が同じ値で読み直すため）。</summary>
     public SwordDefense Defense => _defense;
 
+    /// <summary>
+    /// 守りの 1 歩の計画（読むだけの道具 <c>forecastaudit</c> が、受けた打ちを「見込みで外せない・読み違い・体が遅れた」に分けるため。試合は変えない）。
+    /// </summary>
+    /// <param name="Time">決めた時刻（ボットの時計）[s]。</param>
+    /// <param name="BlowStart">この打ちの守りを始めた時刻（同じ打ちの計画は同じ値）[s]。</param>
+    /// <param name="Move">足の向き（ワールド、長さ 1 = 歩く速さ）。</param>
+    /// <param name="HeadWorld">頭を振り切った時のずれ（ワールド）[m]。</param>
+    /// <param name="Exposed">足と頭の答えのあとも、自分の見積もりで来る線に残る（<see cref="WeaponDefense.Exposure"/> &gt; 0）。</param>
+    /// <param name="Blocked">刃（空いた手の物）を差し入れた。</param>
+    /// <param name="Threat">読んだ脅威。</param>
+    /// <param name="WalkSpeed">歩く速さ [m/s]。</param>
+    public readonly record struct GuardPlan(float Time, float BlowStart, Vector3 Move, Vector3 HeadWorld, bool Exposed, bool Blocked, WeaponThreat Threat, float WalkSpeed);
+
+    /// <summary>最後に決めた守りの計画（<see cref="GuardPlan"/>）。守っていなければ前のまま。</summary>
+    public GuardPlan? Plan { get; private set; }
+
     /// <summary>守りの足の外し方（ワールド、長さ 1 = 歩く速さ。調べ物用）。</summary>
     public Vector3 Evade => _evade;
 
@@ -1660,6 +1676,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
                 _evadedThisBlow = true;
             }
 
+            Plan = new GuardPlan(_time, _blowTime, _evade, sense.Self.Rotate(_head * sense.ArmReach), exposed, _block is not null, threat, _walkSpeed);
             _defendUntil = _time + _defense.HoldTime;
         }
         else if (_defense.Adaptive && _counter)

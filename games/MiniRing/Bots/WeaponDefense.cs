@@ -886,7 +886,7 @@ public static class WeaponDefense
     }
 
     /// <summary>線分 ab（刀）と線分 cd（体の線）のいちばん近い 2 点と、その距離（ab を細かく分けて求める）。OnBody は cd の上、OnBlade は ab の上。</summary>
-    private static (float Gap, Vector3 OnBody, Vector3 OnBlade) Nearest(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+    internal static (float Gap, Vector3 OnBody, Vector3 OnBlade) Nearest(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
     {
         var best = (Gap: float.MaxValue, OnBody: c, OnBlade: a);
         for (var i = 0; i <= 16; i++)
