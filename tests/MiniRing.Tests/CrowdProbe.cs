@@ -33,6 +33,8 @@ public sealed class CrowdProbe
                 var line = string.Join(" ", game.Crowd.Select((f, k) =>
                     $"{k}:{f.State.ToString()[0]}{(f.IsDead ? "x" : "")} p{f.PelvisPosition.Y - game.Ring.SurfaceHeight:0.00}@({f.PelvisPosition.X - game.Ring.SurfaceCenter.X:0.0},{f.PelvisPosition.Z - game.Ring.SurfaceCenter.Z:0.0}){(f.Wields(Hand.Right) ? "T" : "")}"));
                 Console.WriteLine($"t={i / 60f:0} {watch.Elapsed.TotalMilliseconds / i:0.0} ms/frame R{game.Player.State.ToString()[0]} B{game.Cpu.State.ToString()[0]} | {line}");
+                var c = game.Ring.SurfaceCenter;
+                Console.WriteLine("  props " + string.Join(" ", game.Weapons.Where(w => w.Kind is Weapons.WeaponKind.Table or Weapons.WeaponKind.Chair).Select(w => game.World.GetState(w.Body.BodyId).Position - c).Select(p => $"({p.X:0.0},{p.Y:0.00},{p.Z:0.0})")));
             }
         }
     }

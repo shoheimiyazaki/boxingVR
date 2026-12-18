@@ -42,6 +42,27 @@ public sealed class StageRestaurantTests
     /// NPC の体は選手と同じ体の式でボクセルを粗くしただけ: 質量はボクセルの体積から出るので選手とほぼ同じ（見た目の大きさと重さが合う、§1.7）、
     /// セルの数は 1 辺 2 倍で数分の 1。立っている間は脚の関節トルクの層が体を持つ。店員は両手でトレイを持ち、助走の後にトレイの物が載る。
     /// </summary>
+    /// <summary>
+    /// 選手の拳・蹴りが会場の NPC に当たっても試合は落ちない（打たれた NPC の肌は NPC の肌: 2026-12-19 のレビューで、選手の席を探して例外を投げていた）。
+    /// 戦いの真ん中に立つ野次馬（輪 0.5 m、2 人の間）を置き、20 秒打ち合わせて、NPC が打たれた当たりが出ることを確かめる。
+    /// </summary>
+    [TestMethod]
+    public void FightersHittingAnNpc_DoNotBreakTheMatch()
+    {
+        var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Onlooker, [0f, 0f, 0.05f], Ring: 0.5f)] };
+        using var game = new BoxingGame(seed: 2, corners: Corners(venue));
+        var npc = game.Crowd[0];
+        Assert.AreSame(game.CrowdSkinOf(npc), game.SkinOf(npc), "NPC の肌は NPC の肌");
+        var npcHits = 0;
+        for (var i = 0; i < 20 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+            npcHits += game.RecentHits.Count(h => h.Victim == npc) + game.WeaponHits.Count(h => h.Victim == npc);
+        }
+
+        Assert.IsGreaterThan(0, npcHits, "戦いの真ん中に立つ NPC は選手の拳か蹴りを受ける");
+    }
+
     [TestMethod]
     public void CrowdBodies_WeighLikeFighters_WithFewerCells()
     {

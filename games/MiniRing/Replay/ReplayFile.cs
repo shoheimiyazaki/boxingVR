@@ -50,6 +50,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </code>
 /// 版 18: Step の最後に構えの足の置き方（bool 有無 + float × 4。<see cref="FighterCommand.Stance"/>。版 17 までの記録は null = 体の調整の構え）。
 /// 版 19（枝 claude/stage-s1-building-21058f の 18）: 並びは版 18 と同じで、matchSettings の JSON に Venue（会場の定義の全体。<see cref="Venues.Venue"/>）が入りうる。部品の当たりは試合を変えるので、前の版のビルドが黙って部品なしで再生しないよう版を上げた。
+/// 版 20（枝 claude/stage-s4-restaurant-1063e4）: 並びは版 19 と同じで、会場の JSON に Crowd（店員・野次馬の NPC。<see cref="Venues.VenueExtra"/>）と新しい物（机・皿・コップ・トレイ）が入りうる。前の版のビルドが黙って NPC なしで再生しないよう版を上げた。
 /// 版 17: 並びは版 16 と同じで、matchSettings の JSON に RedControlStyleJson・CpuControlStyleJson（<see cref="BoxingCorners.RedBotStyle"/>・CpuStyleJson を持たないボット同士の試合の、
 /// 操作元 <see cref="Bots.BotCatalog.Bot"/> のスタイル。名簿のリーグ・ファイターキットの試合）が入りうる。前の版のビルドが黙って別のボットで再生しないよう版を上げた。
 /// 版 16: 見出しの最後（material の後）に席ごとのファイターのパッケージの印（int32 数 | 数 × (int32 席 | string id | string ハッシュ)。<see cref="Characters.FighterPackageRef"/>）。
@@ -68,7 +69,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 19;
+    public const int Version = 20;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>

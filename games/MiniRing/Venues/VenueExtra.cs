@@ -85,6 +85,11 @@ public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = nu
         {
             throw new ArgumentException($"会場 {venue} の NPC {Role}: Tray は {MaxTray} 個までの plate・cup・bottle です。");
         }
+
+        if (Tray is { Count: > 0 } && (Role != Waiter || (Path?.Length ?? 0) == 0))
+        {
+            throw new ArgumentException($"会場 {venue} の NPC {Role}: Tray を持てるのは道（Path）を歩く店員だけです（黙って捨てない）。");
+        }
     }
 
     /// <summary>配列の中身まで値で比べる。</summary>

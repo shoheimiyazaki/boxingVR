@@ -192,9 +192,9 @@ public sealed partial class BoxingGame
     private void Land(CanvasEpisode episode)
     {
         var fighter = episode.Fighter;
-        if (SeatOf(fighter) < 0)
+        if (SeatOf(fighter) < 0 && Array.IndexOf(_crowd, fighter) < 0)
         {
-            return; // ラウンドが替わって作り直された前の体
+            return; // ラウンドが替わって作り直された前の体（会場の NPC は席を持たないが、床の衝撃は選手と同じに受ける）
         }
 
         // 床の材質: 止めたエネルギーのうち体が受け持つ割合（直列のばね、Venues.SurfaceMaterial）を、手の値を合わせたキャンバスに対する比で掛ける（キャンバスでちょうど 1）。

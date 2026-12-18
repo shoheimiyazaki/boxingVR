@@ -41,6 +41,7 @@ public sealed class CrowdMindTests
     [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Crowd":[{"Role":"waiter","Start":[0,0,0],"Path":[[0]]}]}""", DisplayName = "short path point")]
     [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Crowd":[{"Role":"onlooker","Start":[0,0,0],"Ring":0.1}]}""", DisplayName = "tiny ring")]
     [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Crowd":[{"Role":"waiter","Start":[0,0,0],"Tray":["chair"]}]}""", DisplayName = "chair on a tray")]
+    [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Crowd":[{"Role":"onlooker","Start":[0,0,0],"Tray":["cup"]}]}""", DisplayName = "onlooker with a tray")]
     public void FromJson_RejectsBrokenCrowd(string json)
     {
         Assert.ThrowsExactly<ArgumentException>(() => Venue.FromJson(json));

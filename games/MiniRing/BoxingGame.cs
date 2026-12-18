@@ -336,6 +336,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public BoxerSkin SkinOf(Fighter fighter) => fighter == Player ? PlayerSkin
         : fighter == Cpu ? CpuSkin
         : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherSkins[k]
+        : Array.IndexOf(_crowd, fighter) >= 0 ? CrowdSkinOf(fighter) // 会場の NPC（選手に打たれる・物に当たる）
         : throw new ArgumentException($"この試合のファイターではありません: {fighter?.Name}", nameof(fighter));
     public int PlayerWins { get; private set; }
     public int CpuWins { get; private set; }
@@ -2384,7 +2385,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     private IFighterControl? ControlOf(Fighter fighter) => fighter == Cpu ? _cpuControl
-        : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherControls[k] : _playerControl;
+        : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherControls[k]
+        : Array.IndexOf(_crowd, fighter) >= 0 ? null // 会場の NPC の頭は当たりを聞かない（赤の入力元に NPC の当たりを伝えない）
+        : _playerControl;
 
     /// <summary>入力元に渡す、<paramref name="self"/> から見た状況。</summary>
     public static FighterSense Sense(Fighter self, Fighter opponent)
