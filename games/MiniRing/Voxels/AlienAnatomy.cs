@@ -5,7 +5,8 @@ namespace MiniRing.Voxels;
 
 internal static class AlienAnatomy
 {
-    private const byte Fang = BoxerAnatomy.GloveTrim + 1;
+    /// <summary>牙の材質: 人の表の後ろに足す 1 つ（番号は人の表の数。人の表に材質が増えても、その番号を取らない）。</summary>
+    private static readonly byte Fang = (byte)BoxerAnatomy.Palette.Count;
 
     public static VoxelPalette Palette { get; } = ArmorPalette();
 

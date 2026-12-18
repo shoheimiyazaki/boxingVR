@@ -747,7 +747,8 @@ public sealed partial class Fighter
         var lifted = walking ? SupportedMass : SupportedMass - SupportedLegMass;
         // 背負った相手の重さ（CarriedLoad、脚で感じる）・掴んだ手にぶら下がる重さ（HandLoad、docs/GRAB.md）も先に足して支える（重さを感じて脚に力を込める）。張りの分だけ。
         // 背負う間は重さが胴の接触と手の両方に分かれて出るので、二重に数えないよう大きい方（近道: docs/DEBT.md「手にぶら下げた重さ」）。
-        var carried = MathF.Max(CarriedLoad, HandLoad) / MathF.Max(1e-3f, lifted) * Math.Clamp(Tone / MathF.Max(1e-3f, _tuning.FaintTone), 0f, 1f);
+        var handLoad = HandLoad; // 掴んでいなければ 0。そのときは今まで通り CarriedLoad だけ（負の値も丸めない）
+        var carried = (handLoad > 0f ? MathF.Max(CarriedLoad, handLoad) : CarriedLoad) / MathF.Max(1e-3f, lifted) * Math.Clamp(Tone / MathF.Max(1e-3f, _tuning.FaintTone), 0f, 1f);
         // 脚が押し上げられる上限: 体重の LegLiftCapacity 倍 × 脚の力（脚の重さは床が支えるので、上体へ出せる加速度に直す）。
         var capacity = MathF.Max(_tuning.MaxHoverAccel,
             ((_tuning.LegLiftCapacity * SupportedMass) - (walking ? 0f : SupportedLegMass)) * -_world.Gravity.Y / MathF.Max(1e-3f, lifted) * MathF.Max(0f, scale));
