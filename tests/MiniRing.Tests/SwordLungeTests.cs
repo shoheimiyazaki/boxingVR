@@ -64,6 +64,7 @@ public sealed class SwordLungeTests
         float? rightAhead = null;
         var peak = 0f;
         var started = -1f;
+        var lunged = -1f;
         for (var t = 0f; t < 8f; t += Dt)
         {
             game.Step(default, Dt);
@@ -84,7 +85,13 @@ public sealed class SwordLungeTests
                 started = t;
             }
 
-            if (started >= 0f && t - started < 0.8f)
+            if (bot.IsLunging && lunged < 0f)
+            {
+                lunged = t;
+            }
+
+            // 踏み込みの重心の最高速は、脚のバネを放ち始めてから 0.8 秒で見る（振りかぶりながら歩いて詰める間は歩く速さ）。
+            if (lunged >= 0f && t - lunged < 0.8f)
             {
                 peak = MathF.Max(peak, Vector3.Dot(game.Player.CenterOfMassVelocity, Vector3.Normalize(toOpponent)));
             }
@@ -96,6 +103,10 @@ public sealed class SwordLungeTests
         Assert.IsTrue(started >= 0f, "技を出さなかった");
         Assert.IsTrue(bot.UsedLunge[0] > 0.5f, $"踏み込まずに打った（割合 {bot.UsedLunge[0]:0.00}）");
         Assert.IsTrue(bot.UsedAt[0] - bot.UsedRange[0] > 0.3f, "技の間合いより十分外から打ち出していない");
+        // 振りかぶりながら詰める（SwordLunge.Approach）: 1 歩の踏み込みで届く所より外（剣先の触れる距離の近く）で型を始め、止まらずに詰めてから放つ。
+        Assert.IsTrue(bot.UsedAt[0] - bot.UsedRange[0] > (lunge!.Reach * 0.58f) + 0.1f,
+            $"踏み込みで届く所まで構えて詰めてから型を始めた（技の間合いの外 {bot.UsedAt[0] - bot.UsedRange[0]:0.00} m）");
+        Assert.IsTrue(lunged > started, "脚のバネを放たなかった");
         Assert.IsTrue(peak > 1.5f, $"踏み込みの重心の最高速 {peak:0.00} m/s（脚のバネを放てていない）");
         Assert.IsTrue(before - game.Cpu.Voxels.Parts.Sum(p => p.Body.Grid.FilledCount) > 0, "踏み込みの打ちが届いていない");
     }
