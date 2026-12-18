@@ -1,0 +1,21 @@
+{
+  "id": "leadhook",
+  "kind": "punch",
+  "punch": {
+    "lead": true,
+    "lateral": 0.85,
+    "low": -0.3,
+    "overshoot": 0.134,
+    "duration": 0.7049,
+    "toBody": false,
+    "headShiftX": -0.1,
+    "headShiftY": -0.03,
+    "headShiftZ": 0.05,
+    "stepIn": 0.1,
+    "extend": 1,
+    "sweep": 0.3
+  },
+  "cuts": null,
+  "gaps": null,
+  "tunable": null
+}

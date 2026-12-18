@@ -223,7 +223,7 @@ public sealed class ArchitectureRulesTests
     {
         ["Self"] = "Own", ["ArmReach"] = "Own", ["SelfHead"] = "Own", ["SelfFaintness"] = "Own", ["SelfArmed"] = "Own", ["SelfWeapon"] = "Own",
         ["SelfStamina"] = "Own", ["SelfVision"] = "Own", ["SelfBuild"] = "Own", ["SelfLegLeft"] = "Own", ["SelfLegRight"] = "Own", ["SelfInjury"] = "Own",
-        ["SelfSupplies"] = "Own", ["Grapple"] = "SeenTrue", ["SelfDowned"] = "Own", ["SelfLegOxygenLeft"] = "Own", ["SelfLegOxygenRight"] = "Own",
+        ["SelfSupplies"] = "Own", ["Grapple"] = "SeenTrue", ["Prop"] = "SeenTrue", ["SelfDowned"] = "Own", ["SelfLegOxygenLeft"] = "Own", ["SelfLegOxygenRight"] = "Own",
         ["SelfBody"] = "Own", ["SelfChin"] = "Own", ["SelfBladeArmLeft"] = "Own", ["SelfBladeArmRight"] = "Own", ["SelfBladeGripLeft"] = "Own", ["SelfBladeGripRight"] = "Own",
         ["OpponentHead"] = "SeenDelayed", ["OpponentChest"] = "SeenDelayed", ["OpponentLeft"] = "SeenDelayed", ["OpponentRight"] = "SeenDelayed",
         ["OpponentVelocity"] = "SeenDelayed", ["OpponentBody"] = "SeenDelayed", ["OpponentBlade"] = "SeenDelayed",
@@ -299,6 +299,7 @@ public sealed class ArchitectureRulesTests
         "games/MiniRing/Fighter.cs", // SeenBuild: 感覚へ渡す体格から状態を消す
         "games/MiniRing/Voxels/BodyMassTable.cs", // 質量の表の鍵の体（状態の密度を数える）
         "games/MiniRing.Arena/BoutStat.cs", // 調べもの（--redconditions: 試合の前に赤の体を作る）
+        "games/MiniRing.Studio/StudioGame.cs", // プレビューの世界を作る前に体質を重ねる。既存の試合中の体は変更しない
     ];
 
     [TestMethod]

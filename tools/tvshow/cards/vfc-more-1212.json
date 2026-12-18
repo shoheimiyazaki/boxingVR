@@ -1,0 +1,8 @@
+{ "org": "vfc", "event": "VFC ファイトナイト", "rounds": 3, "break": 25, "out": "media_tmp/tv/vfc-more-1212",
+  "scoutSeeds": [11,12,13,14,15,16], "partLimitMiB": 29,
+  "commentary": { "writer": "prospective", "model": "haiku", "parallel": 2 },
+  "bouts": [
+    { "red": "edgar", "blue": "konrad", "seed": "auto", "bout": "第1試合" },
+    { "red": "daichi", "blue": "sean", "seed": "auto", "bout": "第2試合" },
+    { "red": "jin", "blue": "edgar", "seed": "auto", "bout": "第3試合" }
+  ] }

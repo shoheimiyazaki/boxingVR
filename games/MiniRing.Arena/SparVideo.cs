@@ -113,7 +113,7 @@ internal sealed class SparVideo(int width, int height, int fps)
     }
 
     /// <summary>守りのドリル（<see cref="GuardLab"/>）の何本かを続けて撮る。画面には打ち手と、受け手の今の守り（受け・外し）。</summary>
-    public void MakeGuard(SwordLibraryLab.Library library, IReadOnlyList<GuardLab.Attack> attacks, GuardLab.Variant variant, int seed, float seconds, string outPath, TextWriter log) =>
+    public void MakeGuard(SwordLibraryLab.Library library, IReadOnlyList<MiniRing.Training.GuardTrial.Attack> attacks, GuardLab.Variant variant, int seed, float seconds, string outPath, TextWriter log) =>
         Render($"守りのドリル（青: 日本刀・{variant.Name}）", step =>
         {
             var summary = new List<string>();
@@ -235,7 +235,7 @@ internal sealed class SparVideo(int width, int height, int fps)
                 new(string.Create(CultureInfo.InvariantCulture, $"間合い（胸と胸） {distance * 100f:0} cm"), new Vector2(40f, 152f), 26f, Grey, TextAnchor.Left),
                 new(string.Create(CultureInfo.InvariantCulture, $"{t:0.0} s"), new Vector2(width - 40f, height - 40f), 26f, Grey, TextAnchor.Right),
             ];
-            var rgba = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), lighting: game.BuildLighting(),
+            var rgba = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), decals: game.BuildDecals(), lighting: game.BuildLighting(),
                 shadow: game.BuildShadow(), cameraPosition: displayEye, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
             ffmpeg.StandardInput.BaseStream.Write(rgba);
             frames++;

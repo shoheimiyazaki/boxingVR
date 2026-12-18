@@ -15,7 +15,7 @@ namespace MiniRing.Bots;
 /// </list>
 /// 決めるのは指令（拳の目標・頭の位置・移動）だけで、当たるか・どれだけ効くかは物理が決める。乱数は種付きで決定的。
 /// </summary>
-public sealed class BoxerBot : IFighterControl
+public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
 {
     /// <summary>
     /// 「向かってくる」とみなす拳の速さ [腕の長さ/s]。腕の長さの単位で見る（PDCA サイクル 1、人形の単位のころ: 絶対の速さ 0.7 m/s では
@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 90; // 意図操作の飛び込みはプレイヤーが決める: ステップの最中の拳が飛び込み、自動の飛び込みは外した・ステップの間は歩かせない（90）。ボクサーの教科書の既定に飛び込み・溜めない拳の後ろ足の蹴り・回避しながらの返しを入れた（スタイルごとに違う混ぜ方、値だけ、89、枝 claude/boxer-moves-default）。ロングソードの既定の型にリヒテナウアーの 10 型（ラボ 47ea1aa、88）。捨てた振りかぶりも振り終えた技と同じ守り・休みを通り、届きの表は的の時刻だけから（87）。剣士は次の打ちが物打ちで届かないほど相手が近いと振りかぶりを捨てて近間の技へ（WeaponStyle.Overrun・CloseWindow、86）。刀の流れる型を片刃に（つなぎで手を返す）・胴 / 逆胴の届き・逆袈裟の自傷の道・近間の 5 技（85、ラボ 4b90eaa・7fc752f）。ロングソード・片手剣と盾・こん棒・バットの既定の型もラボの流れる型へ（84）。刀の既定の型をラボの流れる型へ（83）。枝 claude/lab-weapon-motions。飛び込み（攻めの外から・前へ外す守りと一緒に・打った後に出る: BotStyle.Lunge*、既定 0）（81）。蹴りの長さは技の値（82、P9）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 122; // 122: 剣士の足で外す守りが、ロープまでの距離を連続に数え、ロープを越える足だけを削る（ロープ沿いに滑る）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -1305,7 +1305,9 @@ public sealed class BoxerBot : IFighterControl
             return;
         }
 
-        if (!Style.Attacks || _cooldown > 0f || distance > EngageRange * reach || AnyPunchActive)
+        var holding = _hold;
+        _hold = false;
+        if (holding || !Style.Attacks || _cooldown > 0f || distance > EngageRange * reach || AnyPunchActive)
         {
             return;
         }
@@ -1355,8 +1357,39 @@ public sealed class BoxerBot : IFighterControl
 
     private static readonly Combo StopJabCombo = new("stop-jab", [Technique.Jab]);
 
+    /// <summary>使える技の名前 = 連打の表の名前（脳の <c>techniques</c>、docs/plans/LUAU_BRAIN_PLAN.md）。</summary>
+    public IReadOnlyList<string> TechniqueNames => _techniqueNames ??= [.. _comboTable.Concat(_finishTable).Select(c => c.Combo.Name).Distinct()];
+
+    private IReadOnlyList<string>? _techniqueNames;
+    private Combo? _requested;
+    private bool _hold;
+
+    /// <summary>脳の strike(name): 次に打つ連打をこれにする（間合いへの詰め・打つ拍子・守りはこのボットのまま）。</summary>
+    public bool Request(string technique)
+    {
+        var chosen = _comboTable.Concat(_finishTable).Select(c => c.Combo).FirstOrDefault(c => c.Name == technique);
+        _requested = chosen ?? _requested;
+        return chosen is not null;
+    }
+
+    /// <summary>脳の hold(): このフレームは新しく攻めに出ない（打っている連打と守りは続く）。</summary>
+    public void HoldThisFrame() => _hold = true;
+
+    /// <summary>脳の busy: 拳・蹴り・肘・連打・投げ・組みの途中。</summary>
+    public bool Busy => AnyPunchActive || _combo is not null || _kick is not null || _elbow is not null || _throwTime >= 0f || _clinchTime >= 0f;
+
+    /// <summary>連打の間合いは表に無い（拳の間合いは体の腕の長さから）: 空。</summary>
+    public IReadOnlyDictionary<string, float> TechniqueRanges { get; } = new Dictionary<string, float>();
+
     private Combo PickCombo()
     {
+        if (_requested is { } requested)
+        {
+            // 脳が選んだ連打（乱数を引かない）。
+            _requested = null;
+            return requested;
+        }
+
         // フィニッシュの表: 開きに比例した割合でこの表から選ぶ（表が空なら乱数を引かない: 教育の無いキャラの判断は従来のまま）。
         var table = _finishTable.Length > 0 && Draw("finish-table", FinishShare) < FinishShare ? _finishTable : _comboTable;
         if (table.Length == 0)

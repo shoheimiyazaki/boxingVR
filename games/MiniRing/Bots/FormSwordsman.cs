@@ -52,7 +52,7 @@ public static class FormSwordsman
     /// ロングソード・片手剣と盾・こん棒・バットもラボの流れる型（刀の技の表を武器ごとの倍率で回したもの: <see cref="SwordForms.LongswordFlow"/>・<see cref="SwordForms.SwordShieldFlow"/>・
     /// <see cref="SwordForms.ClubFlow"/>・<see cref="SwordForms.BatFlow"/>。名前は刀と同じ <c>flow-…</c>、バットは振り <c>flow-bat-swing…</c> を足す）。
     /// </summary>
-    public static IReadOnlyList<SwordMotion> Forms(WeaponKind weapon) => weapon switch
+    public static IReadOnlyList<SwordMotion> Forms(WeaponKind weapon, bool oneHanded = false) => oneHanded ? OneHandForms(weapon) : weapon switch
     {
         WeaponKind.Katana => KatanaForms.Value,
         WeaponKind.Longsword => LongswordFlowForms.Value,
@@ -81,8 +81,21 @@ public static class FormSwordsman
         }
     }
 
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> KatanaOneHand = new(SwordForms.KatanaOneHandFlow);
+    private static readonly Lazy<IReadOnlyList<SwordMotion>> LongswordOneHand = new(SwordForms.LongswordOneHandFlow);
+
+    /// <summary>刀・ロングソードを右手だけで握って振る型（持たない手は腰: <see cref="SwordForms.HipLead"/>。刀 Tempo 1.35・ロングソード 2.0）。</summary>
+    public static bool CanOneHand(WeaponKind? weapon) => weapon is WeaponKind.Katana or WeaponKind.Longsword;
+
+    private static IReadOnlyList<SwordMotion> OneHandForms(WeaponKind weapon) => weapon switch
+    {
+        WeaponKind.Katana => KatanaOneHand.Value,
+        WeaponKind.Longsword => LongswordOneHand.Value,
+        _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "片手で振る型は刀・ロングソードだけ。"),
+    };
+
     /// <summary>構え（技を出していない間のフレーム）。ラボの流れる型の武器はラボの中段（速さ 0 の純粋な構え。型の最初のフレームは寄せの微分が付く）、棒は棒の型の構え。</summary>
-    public static MotionFrame Guard(WeaponKind weapon) => weapon switch
+    public static MotionFrame Guard(WeaponKind weapon, bool oneHanded = false) => oneHanded && CanOneHand(weapon) ? SwordForms.OneHandFlowGuard : weapon switch
     {
         WeaponKind.Katana => SwordForms.KatanaFlowGuard,
         WeaponKind.Longsword => SwordForms.LongswordFlowGuard,
@@ -94,7 +107,7 @@ public static class FormSwordsman
     };
 
     /// <summary>両手の間隔 [腕の長さ]。</summary>
-    public static float Spacing(WeaponKind weapon) => weapon switch
+    public static float Spacing(WeaponKind weapon, bool oneHanded = false) => oneHanded && CanOneHand(weapon) ? 0f : weapon switch
     {
         WeaponKind.Longsword => SwordForms.LongswordSpacing,
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Spacing,
@@ -123,15 +136,32 @@ public static class FormSwordsman
 
     /// <summary>
     /// <see cref="Techniques(WeaponKind, float, float)"/> に、型ごとの経路の差分 <paramref name="tunes"/>（<see cref="WeaponStyle.Forms"/>）を掛けた版。
-    /// 間合いは差分を掛けた後の型の動きから出し（<see cref="StrikeDrill.ReachOf"/>）、<see cref="FormTune.Reach"/> を足す。null か空なら教科書のまま。
+    /// 間合いは差分を掛けた後の型の動きから出し（<see cref="StrikeDrill.ReachOf"/>）、<see cref="FormTune.Reach"/> を足す（体が実際に物打ちを届かせる距離へ寄せる）。
+    /// <paramref name="minReach"/> で除くのは型の形の間合い（<see cref="MotionTechnique.FormRange"/>）が短い技。null か空なら教科書のまま。
     /// </summary>
-    public static IReadOnlyList<MotionTechnique> Techniques(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, FormTune>? tunes) =>
+    public static IReadOnlyList<MotionTechnique> Techniques(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, FormTune>? tunes, bool oneHanded = false, IReadOnlyDictionary<string, MoveFile>? flows = null) =>
     [
-        .. Forms(weapon).Select(f => (Form: f, Tune: tunes?.GetValueOrDefault(f.Name) ?? FormTune.Identity))
+        .. ResolvedForms(weapon, flows, oneHanded).Select(f => (Form: f, Tune: tunes?.GetValueOrDefault(f.Name) ?? FormTune.Identity))
             .Select(x => new MotionTechnique(x.Form.Name, weapon, x.Tune.Apply(x.Form), 1.408f, Skill: SwordFormSkills.For(weapon, x.Form.Name)))
-            .Select(t => t with { Range = StrikeDrill.ReachOf(t, armReach) + (tunes?.GetValueOrDefault(t.Name)?.Reach ?? 0f), HeadFollow = tunes?.GetValueOrDefault(t.Name)?.Follow ?? 0f })
-            .Where(t => t.Range >= minReach),
+            .Select(t =>
+            {
+                var reach = StrikeDrill.ReachOf(t, armReach);
+                return t with { Range = reach + (tunes?.GetValueOrDefault(t.Name)?.Reach ?? 0f), FormRange = reach, HeadFollow = tunes?.GetValueOrDefault(t.Name)?.Follow ?? 0f };
+            })
+            .Where(t => t.KindRange >= minReach), // 内側の技かは型の形で分ける（差分で寄せた間合いでは分けない）
     ];
+
+    private static IReadOnlyList<SwordMotion> ResolvedForms(WeaponKind weapon, IReadOnlyDictionary<string, MoveFile>? flows, bool oneHanded = false)
+    {
+        var forms = Forms(weapon, oneHanded);
+        if (weapon != WeaponKind.Katana || oneHanded || flows is null || flows.Count == 0)
+        {
+            return forms;
+        }
+        return [.. forms.Select(form => flows.TryGetValue(form.Name, out var move)
+            ? FlowForms.Build(form.Name, SwordForms.KatanaFlowGuard, move.Cuts!, move.Gaps!, SwordForms.KatanaSpacing, singleEdge: true)
+            : form)];
+    }
 
     /// <summary>型の経路の差分の鍵が、その武器の型の名前にあるか確かめる（綴りの誤りを黙って無視しない）。</summary>
     public static void CheckFormNames(WeaponKind? weapon, IReadOnlyDictionary<string, FormTune>? tunes)
@@ -157,14 +187,14 @@ public static class FormSwordsman
     /// 武器の型のうち <paramref name="vrForms"/>（型の名前 → 組み込みの VR の振りの名前）に書いた型の目標の経路を、VR の稽古の振りにした技の一覧
     /// （<see cref="VrMotionForms.ToSwordMotion"/>）。間合いは型と同じく、その動きで物打ちが届く距離で決め、<paramref name="minReach"/> より短い技は除く。
     /// </summary>
-    public static IReadOnlyList<MotionTechnique> TechniquesWithVrForms(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, string> vrForms, FighterTuning tuning)
+    public static IReadOnlyList<MotionTechnique> TechniquesWithVrForms(WeaponKind weapon, float armReach, float minReach, IReadOnlyDictionary<string, string> vrForms, FighterTuning tuning, IReadOnlyDictionary<string, MoveFile>? flows = null)
     {
         ArgumentNullException.ThrowIfNull(vrForms);
         ArgumentNullException.ThrowIfNull(tuning);
         var guard = Guard(weapon);
         return
         [
-            .. Forms(weapon)
+            .. ResolvedForms(weapon, flows)
                 .Select(f => vrForms.TryGetValue(f.Name, out var id)
                     ? VrMotionForms.ToSwordMotion(VrMotionForms.Load(id), f.Name, guard, tuning.WalkSpeed, armReach, SwordStance.Rate, tuning.MaxTorsoTwistRadians)
                     : f)
@@ -224,20 +254,37 @@ public static class FormSwordsman
     /// <paramref name="techniques"/> は技の一覧の差し替え（VR の記録から作った型を試すとき: <see cref="VrMotionForms"/>、Arena の <c>vrforms</c>）。null なら武器の型。
     /// </summary>
     public static DisarmedFallback Bot(WeaponKind weapon, int seed, float armReach, FighterTuning tuning, WeaponStyle style, float offhandRadius = 0f,
-        IReadOnlyList<MotionTechnique>? techniques = null)
+        IReadOnlyList<MotionTechnique>? techniques = null, bool oneHanded = false)
     {
         ArgumentNullException.ThrowIfNull(style);
-        CheckTechniqueNames(weapon, style.TechniqueWeights);
+        oneHanded &= CanOneHand(weapon);
+        if (oneHanded)
+        {
+            // 片手の型の一覧は両手の一覧の部分（切り返し・近間・リヒテナウアーの型は無い）。教科書の技の重み・型の差分のうち、片手の型にある名前だけ使う。
+            var names = Forms(weapon, true).Select(f => f.Name).ToHashSet();
+            style = style with
+            {
+                TechniqueWeights = style.TechniqueWeights?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
+                // 間合いの差分（Reach）は両手の握りで測った値なので、片手の型には足さない（docs/DEBT.md「刀の技の間合いの表の差分」）。
+                Forms = style.Forms?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value with { Reach = 0f }),
+                VrForms = null,
+            };
+        }
+
+        CheckTechniqueNames(weapon, oneHanded ? null : style.TechniqueWeights);
         CheckTechniqueNames(weapon, style.VrForms?.ToDictionary(p => p.Key, _ => 0f));
-        CheckFormNames(weapon, style.Forms);
+        CheckFormNames(weapon, oneHanded ? null : style.Forms);
         var minReach = style.InnerMinReach ?? style.MinReach;
         // VR の振り（VrForms）に差し替えた型は VR の経路のまま、ほかの型は教科書に型ごとの差分（Forms）を当てる。
-        techniques ??= style.VrForms is { Count: > 0 } vrForms ? TechniquesWithVrForms(weapon, armReach, minReach, vrForms, tuning) : Techniques(weapon, armReach, minReach, style.Forms);
-        var bot = new SwordsmanBot([.. techniques], Guard(weapon), seed, SwordStance.Rate, rest: style.Rest, tuning: tuning,
-            defense: style.Defense, bladeLength: BladeLength(weapon, armReach), spacing: Spacing(weapon), opponentReach: 3f, hitAndAway: style.HitAndAway, aim: style.Aim)
+        techniques ??= style.VrForms is { Count: > 0 } vrForms ? TechniquesWithVrForms(weapon, armReach, minReach, vrForms, tuning, style.FlowMoves) : Techniques(weapon, armReach, minReach, style.Forms, oneHanded, style.FlowMoves);
+        var bot = new SwordsmanBot([.. techniques], Guard(weapon, oneHanded), seed, SwordStance.Rate, rest: style.Rest, tuning: tuning,
+            defense: style.Defense, bladeLength: BladeLength(weapon, armReach), spacing: Spacing(weapon, oneHanded), opponentReach: 3f, hitAndAway: style.HitAndAway, aim: style.Aim)
         {
             AutoAim = style.AutoAim,
             Clearance = style.Clearance,
+            Stance = style.Stance,
+            Lunge = style.Lunge,
+            Feet = style.Feet,
             Pacing = style.Pacing,
             Weights = style.TechniqueWeights,
             PlanMinReach = style.InnerMinReach is null ? 0f : style.MinReach,

@@ -76,11 +76,15 @@ public sealed partial class Fighter
             {
                 if (arm.GrabConstraint is { } id && _world.HasConstraint(id))
                 {
-                    load += MathF.Max(0f, -_world.GetBallSocketImpulse(id).Y);
+                    // 拘束が相手の部位（体 B）を上へ引いた力 = 拳を下へ引いた力。
+                    if (_world.TryGetPinForceOnB(id, _lastDt, out var onGrabbed))
+                    {
+                        load += MathF.Max(0f, onGrabbed.Y);
+                    }
                 }
             }
 
-            return load / MathF.Max(1e-6f, _lastDt);
+            return load;
         }
     }
 

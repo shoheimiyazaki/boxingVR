@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Serialization;
 
 namespace MiniRing.Bots;
 
@@ -120,8 +121,12 @@ public enum Defense
 /// コンビネーション（連打）。<see cref="Steps"/> の各パンチは、前のパンチを始めてから <see cref="Gap"/> × そのパンチの時間
 /// だけ後に始める（同じ手が続くときはその手が空くまで待つ）。
 /// </summary>
-public sealed record Combo(string Name, IReadOnlyList<Technique> Steps, float Gap = 0.55f)
+public sealed record Combo(string Name, [property: JsonConverter(typeof(ComboStepsJsonConverter))] IReadOnlyList<Technique> Steps, float Gap = 0.55f)
 {
+    public static Combo FromNames(string name, IEnumerable<string> steps, float gap = 0.55f) =>
+        new(name, steps.Select(step => PunchBook.Names.TryGetValue(step, out var technique)
+            ? technique : throw new ArgumentException($"Unknown move name '{step}'.", nameof(steps))).ToArray(), gap);
+
     public bool HasBodyShot => Steps.Any(t => PunchSpec.Of(t).ToBody);
 
     /// <summary>

@@ -48,8 +48,10 @@ public readonly record struct HandCommand(Vector3 TargetLocal, bool Grip, float 
 /// 拳の <see cref="HandCommand.Spring"/> と同じく「体のバネをどこへ移すか」の目標で、位置や速さは書かない。前へ放てば後ろ足が床を蹴って一気に詰め、
 /// 後ろへ放てば前足が蹴って下がる（どちらの足が蹴るかは、向きに対して腰より後ろにある足: 脚が押せる向きの幾何から）。放った後は足が体を受け止めて構えを整え直し、
 /// 両足が床に着いてから脚の筋肉がバネを縮め直すまでは次のステップは弱い（クールダウンは時計ではなく、足の運びと筋肉の仕事から出る）。</para>
+/// <para><paramref name="Stance"/>（2026-12-16）は構えの足の置き方の目標（<see cref="FootStance"/>: 前後・左右の幅とつま先の向き。刀は右足が前）。足の運びがこの置き場所へ
+/// 足を運ぶ。null なら体の調整の構え（ボクサーの左足が前）。</para>
 /// </summary>
-public readonly record struct FighterCommand(Vector3 MoveWorld, Vector3 FaceDirection, HandCommand Left, HandCommand Right, Vector3 HeadOffset = default, float TwistBias = 0f, LegCommand? LeftLeg = null, LegCommand? RightLeg = null, Vector3 Step = default)
+public readonly record struct FighterCommand(Vector3 MoveWorld, Vector3 FaceDirection, HandCommand Left, HandCommand Right, Vector3 HeadOffset = default, float TwistBias = 0f, LegCommand? LeftLeg = null, LegCommand? RightLeg = null, Vector3 Step = default, FootStance? Stance = null)
 {
     /// <summary>水平・長さ 1 以下に正規化したステップの指令（有限でなければ 0）。</summary>
     public Vector3 ClampedStep

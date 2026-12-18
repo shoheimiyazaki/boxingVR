@@ -22,6 +22,8 @@ public sealed record WeaponStyle
 {
     public string Name { get; init; } = "weapon";
 
+    public IReadOnlyDictionary<string, MoveFile>? FlowMoves { get; init; }
+
     // ── 剣士（刀・ロングソード）──
 
     /// <summary>守り方（<see cref="SwordDefense"/>）。既定は練習試合で選んだ守り（足と頭で外す）。</summary>
@@ -29,6 +31,15 @@ public sealed record WeaponStyle
 
     /// <summary>間合いの取り合い（打って離れる）。null なら、遠間で構えて技を 1 つずつ狙って詰める（今の試合の既定）。</summary>
     public HitAndAway? HitAndAway { get; init; }
+
+    /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら武器の基の構えのまま。</summary>
+    public GuardStance? Stance { get; init; }
+
+    /// <summary>間合いの際で待ち、脚のバネの踏み込みで技の間合いへ詰める（<see cref="SwordLunge"/>）。null なら歩いて詰める（今まで）。</summary>
+    public SwordLunge? Lunge { get; init; }
+
+    /// <summary>構えの足の置き方（<see cref="FootStance"/>、刀は右足が前）。null なら体の調整の構え（ボクサーと同じ左足が前）。</summary>
+    public FootStance? Feet { get; init; }
 
     /// <summary>狙いの付け方（通り道のずらし方）。</summary>
     public AimTuning Aim { get; init; } = new();
@@ -105,6 +116,12 @@ public sealed record WeaponStyle
     /// <summary>折れた武器を使い続ける、残った長さの下限 [腕の長さ]（<see cref="DisarmedFallback"/>）。</summary>
     public float KeepReach { get; init; } = DisarmedFallback.DefaultKeepReach;
 
+    /// <summary>
+    /// こん棒を試合中に持ち替える判断（<see cref="GripSwitch"/>）。null なら持ち替えない（今まで通り、始めの握りのまま）。素手の戦士だけが持ち替えられる
+    /// （グローブをはめた手は握れない）。握りの物理は <see cref="BoxingGame.Regrip"/> と同じ（玉継手で添える・放す）で、ボットは入力の契約（左手の <c>Grip</c>・<c>LetGo</c>）で持ち替える。
+    /// </summary>
+    public GripSwitch? GripSwitch { get; init; }
+
     // ── こんぼう ──
 
     /// <summary>振り始める間合い [m]（胸と胸の水平の距離）。</summary>
@@ -145,9 +162,21 @@ public sealed record WeaponStyle
             throw new ArgumentOutOfRangeException(nameof(Defense), "Defense・Aim は null にできません。");
         }
 
+        foreach (var (id, move) in FlowMoves ?? new Dictionary<string, MoveFile>())
+        {
+            if (move is null || move.Id != id || move.Kind != "flow" || !FormSwordsman.Forms(WeaponKind.Katana).Any(form => form.Name == id))
+            {
+                throw new InvalidDataException($"FlowMoves: invalid flow '{id}'");
+            }
+            move.Validate();
+        }
+
         _ = Defense.Validated();
         _ = HitAndAway?.Validated();
         _ = Aim.Validated();
+        _ = Stance?.Validated();
+        _ = Lunge?.Validated();
+        _ = Feet?.Validated();
         if (Clearance is { } clearance)
         {
             Check(clearance);
@@ -179,6 +208,7 @@ public sealed record WeaponStyle
             }
         }
         InRange(ClubRange, 0.2817f, 3.380f, nameof(ClubRange));
+        GripSwitch?.Validated();
         InRange(ClubRest, 0f, 8.392f, nameof(ClubRest));
         InRange(ClubStandOff, 0.2817f, 5.634f, nameof(ClubStandOff));
         CheckWeights(TechniqueWeights, nameof(TechniqueWeights), null);
@@ -222,11 +252,13 @@ public sealed record WeaponStyle
         InRange(c.MaxTilt, 0f, 1.6f, "Clearance.MaxTilt");
     }
 
-    private static void Check(SwingPacing p)
+    internal static void Check(SwingPacing p)
     {
         InRange(p.GripSlack, 0.02f, 2f, "Pacing.GripSlack");
         InRange(p.AngleSlack, 0.05f, 3f, "Pacing.AngleSlack");
         InRange(p.Floor, 0.01f, 1f, "Pacing.Floor");
+        InRange(p.Lag, 0f, 0.5f, "Pacing.Lag");
+        InRange(p.Lead, 0f, 1f, "Pacing.Lead");
     }
 
     internal static void InRange(float value, float min, float max, string name)
@@ -243,9 +275,9 @@ public sealed record WeaponStyle
     public static WeaponStyle FromJson(string json)
         => (JsonSerializer.Deserialize<WeaponStyle>(json, ReadOptions) ?? throw new JsonException("空の武器のスタイルです。")).Validated();
 
-    internal static readonly JsonSerializerOptions ReadOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+    internal static readonly JsonSerializerOptions ReadOptions = new() { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, Converters = { new Vector3JsonConverter() } };
 
-    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
+    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true, Converters = { new Vector3JsonConverter() } };
 }
 
 /// <summary>

@@ -102,7 +102,7 @@ internal static class NewCommand
         var source = JsonNode.Parse(templateJson, documentOptions: new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip }) as JsonObject
             ?? throw new KitException(ExitCodes.CheckFailed, "template", "雛形の目録がオブジェクトではありません。", "The template manifest is not a JSON object.");
         var display = string.IsNullOrWhiteSpace(name) ? id : name.Trim();
-        var result = new JsonObject { ["format"] = FighterPackage.Format, ["id"] = id, ["order"] = Kit.UserOrder };
+        var result = new JsonObject { ["format"] = FighterPackage.OldestFormat, ["id"] = id, ["order"] = Kit.UserOrder };
         foreach (var (key, value) in source)
         {
             if (key is "format" or "id" or "order" or "locales")

@@ -36,3 +36,7 @@ description: ファイター（キャラクター）のパッケージを作る�
 - 速い: `dotnet test tests/MiniRing.Tests --filter "FullyQualifiedName~FighterKit&TestCategory!=slow"`。slow: `FighterKitBoutTests`・`FighterKitTrainRunTests`。
 - リリースの形: `dotnet publish games/MiniRing.FighterKit/MiniRing.FighterKit.csproj -c Release -r win-x64 --self-contained true -o <リポジトリの外>` → 発行したフォルダの exe だけで、新しい `--root` で new → check → bout → pack → 別の root へ import（docs/FIGHTER_KIT.md §7）。
 - `train` は対戦場の trainlab と同じ練習（本体の `Training/DrillTraining.cs`）。練習の中身を変えたら両方が変わる。書き込みの往復は `FighterKitTrainTests`（速い）、実際に回すのは `FighterKitTrainRunTests`（slow）。
+
+## 5. MCP から使う
+
+vgv-fighter mcp を stdio サーバーとして登録する。tools/list に作成・読取・編集・画像・検証・試合・練習・共有の道具が出る（docs/FIGHTER_KIT.md の MCP 節）。fighter_edit はドット区切りの edits をまとめて検証してから保存し、体格とプロフィールの整合も確かめる。fighter_render は PNG を返す。長い処理は進捗と取消しを使える。

@@ -27,6 +27,30 @@ public static partial class SwordForms
     /// <summary>ロングソード（ラボ <c>WeaponSpec.Longsword</c>: Tempo 1.45・FollowThrough 0.6。柄頭の重りで重心が手に近く、振り抜きが短い）。</summary>
     internal static LabBladeSpec LongswordLab { get; } = new(1.45f, 0.6f, 1f, false);
 
+    /// <summary>
+    /// 片手の刀（ラボ 2026-12-10 の片手持ち <c>KatateKatana</c>: Tempo 1.35。片手の剣と盾 1.3・片手のこん棒 1.5 の間の重さ。切り返しは両手の刀だけ。刃は片刃）。
+    /// 走査で、Tempo 1.2〜1.6 は全部の斬りが両足で的に届いた。
+    /// </summary>
+    internal static LabBladeSpec KatanaOneHandLab { get; } = new(1.35f, 1f, 1f, false, SingleEdge: true);
+
+    /// <summary>片手のロングソード（ラボ <c>KatateLongsword</c>: Tempo 2.0・振り抜き 0.6。柄頭の重りのぶん慣性が大きい。根拠: 刀に対する比 1.45 × 片手 1.35 ≒ 2.0）。</summary>
+    internal static LabBladeSpec LongswordOneHandLab { get; } = new(2.0f, 0.6f, 1f, false);
+
+    /// <summary>
+    /// 持たない手（左）を腰の脇へ引いた位置（ラボ <c>FreeHandHip</c> (+0.24, −0.22, −0.02) m。構えの枠）。木刀の片手打ち・片手突きの「持たない手は腰へ引く」使い方で、
+    /// 振る腕と反対側の釣り合いを取る。構えから斬りの終わりまで動かさない（ラボは振りかぶりまでに引き、残心の間に戻す。本体は終始腰）。向きの指令は出さない。
+    /// </summary>
+    internal static LeadGuard HipLead { get; } = new(new Vector3(0.24f, -0.22f, -0.02f), Vector3.Zero);
+
+    /// <summary>片手の刀・ロングソードの構え（持つ手は刀の中段、持たない手は腰 <see cref="HipLead"/>）。</summary>
+    public static MotionFrame OneHandFlowGuard { get; } = LabGuardFrame(0f, HipLead);
+
+    /// <summary>片手の刀の流れる型: 刀の斬り 8（切り返しを除く）+ つないだ 8 を Tempo 1.35 で、右手だけで。近間の型（<see cref="KatanaCloseFlow"/>）は両手の刀だけ。</summary>
+    public static IReadOnlyList<SwordMotion> KatanaOneHandFlow() => BladeFlow(KatanaOneHandLab, OneHandFlowGuard, 0f, HipLead);
+
+    /// <summary>片手のロングソードの流れる型: 刀の斬り 8 + つないだ 8 を Tempo 2.0・振り抜き 0.6 で、右手だけで。リヒテナウアーの型は両手の剣だけ。</summary>
+    public static IReadOnlyList<SwordMotion> LongswordOneHandFlow() => BladeFlow(LongswordOneHandLab, OneHandFlowGuard, 0f, HipLead);
+
     /// <summary>片手剣と盾（ラボ <c>WeaponSpec.SwordAndShield</c>: Tempo 1.3）。</summary>
     internal static LabBladeSpec SwordShieldLab { get; } = new(1.3f, 1f, 1f, false);
 

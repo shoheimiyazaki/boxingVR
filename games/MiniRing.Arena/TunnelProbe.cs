@@ -25,7 +25,8 @@ internal static class TunnelProbe
     public static int Passes { get; set; } = 3;
     private static int SubSteps => (int)MathF.Round(16f * 240f / Hz); // 歩が長いほど姿勢の補いを細かく（既定は 16）
 
-    internal sealed record Miss(string Pair, float At, string Weapon, string Victim, BodyPartKind Part, bool AlreadyInside, int Cells, float Speed, string Materials);
+    // Chord: 掃く区間（BoxingGame.WeaponContactEvery 歩）の始めと終わりを結ぶ直線の姿勢では体に入らないが、区間の途中の歩の実際の姿勢では入っていた（区間の掃きが見ない曲がった通り道）。
+    internal sealed record Miss(string Pair, float At, string Weapon, string Victim, BodyPartKind Part, bool AlreadyInside, int Cells, float Speed, string Materials, bool Chord = false);
 
     public static string Run(IReadOnlyList<Contender> contenders, string[] pairs, int bouts, float seconds, TextWriter log)
     {
@@ -48,16 +49,21 @@ internal static class TunnelProbe
             log.WriteLine($"{pair}: misses {results.Sum(r => r.Item1.Count)}");
         }
 
+        return Report(all, [.. totals.Select(t => (t.Key, t.Value.Steps, t.Value.Checks))]);
+    }
+
+    private static string Report(List<Miss> all, IReadOnlyList<(string Pair, int Steps, int Checks)> totals)
+    {
         var report = new StringBuilder();
-        report.AppendLine("| 組 | 物理の歩 | 調べた（剣 × 部位 × 歩） | すり抜け（途中から入った） | 刺さったまま（歩の前から埋まっていた） |");
-        report.AppendLine("|---|---:|---:|---:|---:|");
-        foreach (var (pair, t) in totals)
+        report.AppendLine("| 組 | 物理の歩 | 調べた（剣 × 部位 × 掃く歩） | すり抜け（区間の途中から入った） | 刺さったまま（区間の始めから埋まっていた） | 区間の直線の外（途中の歩でだけ入っていた） |");
+        report.AppendLine("|---|---:|---:|---:|---:|---:|");
+        foreach (var (pair, steps, checks) in totals)
         {
             var mine = all.Where(m => m.Pair == pair).ToList();
-            report.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {pair} | {t.Steps} | {t.Checks} | {mine.Count(m => !m.AlreadyInside)} | {mine.Count(m => m.AlreadyInside)} |"));
+            report.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {pair} | {steps} | {checks} | {mine.Count(m => !m.AlreadyInside && !m.Chord)} | {mine.Count(m => m.AlreadyInside)} | {mine.Count(m => m.Chord)} |"));
         }
 
-        foreach (var (label, group) in new[] { ("すり抜け（途中から入った）", all.Where(m => !m.AlreadyInside).ToList()), ("刺さったまま接触が無い", all.Where(m => m.AlreadyInside).ToList()) })
+        foreach (var (label, group) in new[] { ("すり抜け（区間の途中から入った）", all.Where(m => !m.AlreadyInside && !m.Chord).ToList()), ("刺さったまま接触が無い", all.Where(m => m.AlreadyInside).ToList()), ("区間の直線の外（途中の歩でだけ入っていた）", all.Where(m => m.Chord).ToList()) })
         {
             report.AppendLine();
             report.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{label}: {group.Count} 歩。部位別:"));
@@ -83,49 +89,82 @@ internal static class TunnelProbe
         return report.ToString();
     }
 
+    /// <summary>名簿のキャラどうしの試合（rosterleague と同じ組み方: <see cref="RosterLeague.CornersOf"/>）で数える。<paramref name="seeds"/> の種ごとに 1 試合。</summary>
+    public static string RunCharacters(string redId, string blueId, IReadOnlyList<int> seeds, float seconds, TextWriter log)
+    {
+        var red = MiniRing.Characters.CharacterRoster.Get(redId);
+        var blue = MiniRing.Characters.CharacterRoster.Get(blueId);
+        var pair = $"{redId}-{blueId}";
+        var results = new (List<Miss>, int, int)[seeds.Count];
+        Parallel.For(0, seeds.Count, i =>
+        {
+            using var game = new BoxingGame(seed: seeds[i], corners: RosterLeague.CornersOf(red, blue, seeds[i], referee: true).Corners);
+            results[i] = Bout(game, seconds, $"{pair} 種{seeds[i]}");
+        });
+        log.WriteLine($"{pair}: misses {results.Sum(r => r.Item1.Count)}");
+        return Report(results.SelectMany(r => r.Item1).ToList(), seeds.Select((s, i) => ($"{pair} 種{s}", results[i].Item2, results[i].Item3)).ToList());
+    }
+
     private static (List<Miss>, int, int) Bout(Contender red, Contender blue, int seed, float seconds, string pair)
     {
         IFighterControl Make(Contender c, int s) => c.Weapon is null ? c.Create(s) : DisarmedFallback.WithFists(c.Create(s), s);
         using var game = new BoxingGame(VersusLab.Tuning, seed, new BoxingCorners(blue.Name, s => Make(blue, s), s => Make(red, s),
             CpuWeapon: blue.Weapon, PlayerWeapon: red.Weapon, CpuTwoHanded: blue.TwoHanded, PlayerTwoHanded: red.TwoHanded));
+        return Bout(game, seconds, pair);
+    }
+
+    private static (List<Miss>, int, int) Bout(BoxingGame game, float seconds, string pair)
+    {
         game.MaxContactPasses = Passes;
         game.SubstepRate = Hz;
         var misses = new List<Miss>();
         int steps = 0, checks = 0;
         var round = game.Round;
         var before = new Dictionary<int, BodyState>();
+        // 手に持つ武器の当たりは WeaponContactEvery 歩に 1 度、区間の始めの姿勢から掃く（docs/DEBT.md「武器の当たりの刻み」）ので、こちらも同じ区間で比べる:
+        // 区間の始めの姿勢を覚え、掃く歩（HeldContactSweptThisStep）でだけ、始めから今までの姿勢を刻んで調べる。途中の歩は、実際の姿勢で体に入っていたかだけ覚える。
+        var intervalStart = true;
+        var insideSeen = new HashSet<(int Weapon, int Part)>();
+        var filledBefore = new Dictionary<VoxelBody, int>();
         for (var t = 0f; t < seconds && !game.Player.IsDead && !game.Cpu.IsDead; t += Dt)
         {
-            before.Clear();
             var held = game.Weapons.Where(w => !Weapon.IsWorn(w.Kind) && Holder(game, w) is not null).ToList();
-            foreach (var w in held)
+            if (intervalStart)
             {
-                before[w.Body.BodyId] = game.World.GetState(w.Body.BodyId);
-            }
-
-            foreach (var f in new[] { game.Player, game.Cpu })
-            {
-                foreach (var part in f.Voxels!.Parts)
+                before.Clear();
+                insideSeen.Clear();
+                foreach (var w in held)
                 {
-                    before[part.Body.BodyId] = game.World.GetState(part.Body.BodyId);
+                    before[w.Body.BodyId] = game.World.GetState(w.Body.BodyId);
                 }
-            }
 
-            // 歩の前の、部位の埋まったセルの数（歩の中で削れたら、そのぶん触れていたはず）。
-            var filledBefore = new Dictionary<VoxelBody, int>();
-            foreach (var f in new[] { game.Player, game.Cpu })
-            {
-                foreach (var part in f.Voxels!.Parts)
+                foreach (var f in new[] { game.Player, game.Cpu })
                 {
-                    filledBefore[part.Body] = part.Body.Grid.FilledCount;
+                    foreach (var part in f.Voxels!.Parts)
+                    {
+                        before[part.Body.BodyId] = game.World.GetState(part.Body.BodyId);
+                    }
+                }
+
+                // 区間の始めの、部位の埋まったセルの数（区間の中で削れたら、そのぶん触れていたはず）。
+                filledBefore.Clear();
+                foreach (var f in new[] { game.Player, game.Cpu })
+                {
+                    foreach (var part in f.Voxels!.Parts)
+                    {
+                        filledBefore[part.Body] = part.Body.Grid.FilledCount;
+                    }
                 }
             }
 
             game.Step(default, Dt);
             steps++;
+            var due = game.HeldContactSweptThisStep;
+            intervalStart = due;
             if (game.Round != round)
             {
                 round = game.Round;
+                intervalStart = true;
                 continue;
             }
 
@@ -147,12 +186,27 @@ internal static class TunnelProbe
                             continue; // 握っている腕は握りで触れている
                         }
 
-                        var pb = before[part.Body.BodyId];
+                        if (!before.TryGetValue(part.Body.BodyId, out var pb))
+                        {
+                            continue; // 区間の途中で生まれた部位（破片）は、次の区間から
+                        }
+
                         var pNow = game.World.GetState(part.Body.BodyId);
                         var reach = Radius(w.Body) + Radius(part.Body);
                         var moved = Vector3.Distance(wb.Position, wNow.Position) + Vector3.Distance(pb.Position, pNow.Position) + 0.0563f;
                         if (MathF.Min(Vector3.Distance(wb.Position, pb.Position), Vector3.Distance(wNow.Position, pNow.Position)) - moved > reach)
                         {
+                            continue;
+                        }
+
+                        if (!due)
+                        {
+                            // 途中の歩: 実際の姿勢（歩の終わり）で、剣のセルが部位の埋まったセルに入っているかだけ覚える。
+                            if (Brute(w.Body, wNow, wNow, part.Body, pNow, pNow).Cells > 0)
+                            {
+                                insideSeen.Add((w.Body.BodyId, part.Body.BodyId));
+                            }
+
                             continue;
                         }
 
@@ -169,6 +223,13 @@ internal static class TunnelProbe
                         }
 
                         var (cells, first, materials) = Brute(w.Body, wb, wNow, part.Body, pb, pNow);
+                        if (cells == 0 && insideSeen.Contains((w.Body.BodyId, part.Body.BodyId)))
+                        {
+                            var chordSpeed = (wNow.LinearVelocity + Vector3.Cross(wNow.AngularVelocity, Weapon.TipOf(w.Kind))).Length();
+                            misses.Add(new Miss(pair, t, $"{(holder == game.Player ? "赤" : "青")}{w.Kind}", victim == holder ? "自分" : "相手", part.Kind, false, 0, chordSpeed, "区間の途中の姿勢でだけ入っていた", Chord: true));
+                            continue;
+                        }
+
                         if (cells > 0)
                         {
                             var speed = (wNow.LinearVelocity + Vector3.Cross(wNow.AngularVelocity, Weapon.TipOf(w.Kind))).Length();

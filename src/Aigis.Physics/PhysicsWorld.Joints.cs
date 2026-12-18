@@ -569,22 +569,44 @@ public sealed partial class PhysicsWorld
     }
 
     /// <summary>
-    /// World-space linear impulse a solved ball socket (<see cref="AddBallSocket"/>) applied to body A over the last step
-    /// (body B received the opposite). Divide by the step for the force through the joint — its direction, not only the
-    /// magnitude <see cref="GetConstraintImpulseMagnitude"/> gives (e.g. how much weight a hand holding something carries).
+    /// The force [N], world space, the position-pinning part of a solved <see cref="AddBallSocket"/> or <see cref="AddHinge"/> joint put on its body B
+    /// over the last step of length <paramref name="dt"/> (the accumulated linear impulse the solver applied, divided by the step; the pull on a hanging
+    /// body points toward A). A hinge's own angular rows are not counted. False, and a zero force, if <paramref name="id"/> is neither.
     /// </summary>
-    public Vector3 GetBallSocketImpulse(int id)
+    public bool TryGetPinForceOnB(int id, float dt, out Vector3 force)
     {
         ThrowIfDisposed();
+        force = Vector3.Zero;
         var handle = _constraints[id];
-        if (_simulation.Solver.HandleToConstraint[handle.Value].TypeId != BallSocketTypeProcessor.BatchTypeId)
+        var type = _simulation.Solver.HandleToConstraint[handle.Value].TypeId;
+        if (dt <= 0f || (type != BallSocketTypeProcessor.BatchTypeId && type != HingeTypeProcessor.BatchTypeId))
         {
-            throw new ArgumentException("Expected a ball socket.", nameof(id));
+            return false;
         }
 
-        var impulses = new AngularImpulseComponents();
+        var impulses = new LinearImpulseComponents();
         _simulation.Solver.EnumerateAccumulatedImpulses(handle, ref impulses);
-        return impulses.Value;
+        force = -impulses.Value / dt; // the solver's impulse is the one on body A
+        return true;
+    }
+
+    /// <summary>The first three accumulated impulses of a ball socket or hinge: its linear (position-pinning) rows, world space.</summary>
+    private struct LinearImpulseComponents : IForEach<float>
+    {
+        private int _count;
+        private Vector3 _value = Vector3.Zero;
+        public LinearImpulseComponents() { }
+        public readonly Vector3 Value => _value;
+
+        public void LoopBody(float impulse)
+        {
+            if (_count < 3)
+            {
+                _value[_count] = impulse;
+            }
+
+            _count++;
+        }
     }
 
     /// <summary>World-space angular impulse on body A from a solved angular or twist servo.</summary>

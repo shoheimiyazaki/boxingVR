@@ -30,6 +30,46 @@ public sealed class GroundMoveTests
     }
 
     [TestMethod]
+    public void Variety_NamesResolveToMovesAndChainsAreBuiltFromTheTuning()
+    {
+        var g = GroundTuning.Default;
+        foreach (var name in GroundTuning.VarietyNames)
+        {
+            Assert.IsNotNull(g.Named(name), name);
+        }
+
+        Assert.IsNull(g.Named("nonsense"));
+        Assert.AreEqual(g.GyakuKesa.Name, g.Named("juji")!.Then!.Name, "the cross cut is the diagonal then its mirror image");
+        Assert.AreEqual(g.Cut.Name, g.Named("sweep-cut")!.Then!.Name);
+        // 鏡写し: 横の量が逆符号（袈裟と逆の袈裟）。
+        Assert.AreEqual(-g.Kesa.WindSide, g.GyakuKesa.WindSide, 1e-6f);
+        Assert.AreEqual(-g.Kesa.ThroughSide, g.GyakuKesa.ThroughSide, 1e-6f);
+    }
+
+    [TestMethod]
+    public void Variety_ValidatedDropsUnknownNamesAndBadWeights_AndClampsTheShare()
+    {
+        var v = (GroundTuning.Default with
+        {
+            Variety = new Dictionary<string, float> { ["kesa"] = 1f, ["nonsense"] = 1f, ["sweep"] = -1f, ["juji"] = float.NaN },
+            VarietyShare = 3f,
+        }).Validated();
+        Assert.AreEqual("kesa", v.Variety!.Keys.Single());
+        Assert.AreEqual(1f, v.VarietyShare);
+    }
+
+    [TestMethod]
+    public void WeaponTextbooks_CarryTheLabGroundAttackVariety()
+    {
+        foreach (var kind in new[] { MiniRing.Weapons.WeaponKind.Katana, MiniRing.Weapons.WeaponKind.Longsword, MiniRing.Weapons.WeaponKind.IronSword, MiniRing.Weapons.WeaponKind.WoodenClub, MiniRing.Weapons.WeaponKind.Staff })
+        {
+            var ground = WeaponCatalog.Textbook(kind).Ground;
+            Assert.IsNotNull(ground?.Variety, kind.ToString());
+            Assert.IsGreaterThan(0f, ground!.VarietyShare, kind.ToString());
+        }
+    }
+
+    [TestMethod]
     public void KickWeightShift_IsInTheKarateAndTaekwondoTextbooks()
     {
         // kickbalance（docs/TAEKWONDO.md「軸足に乗って蹴る」）で採った教育の値。ほかのスタイルは今までどおり（0）。

@@ -66,7 +66,7 @@
 
 ## 生の情報（2026-11-17、ユーザーの指定: 言葉だけで情景をほぼ思い描けるように）
 
-撮影のとき、描画・音と同じく試合に触れずに生の記録 bN.telemetry.json を書く（games/MiniRing.Arena/TvTelemetry.cs）: 0.1 秒ごとの 2 人の姿勢（頭・両拳の位置、腰の高さ、前傾・横の傾き、相手への向き、相手との距離、スタミナ・意識・ダウン、いまの技と守り）、当たりごとの中身（打った側・技・手足・打たれた場所の細かい呼び名・急所・速さ・運動量・エネルギー・その歩で削れたセルの場所と材質・打たれた側の積み上げた損傷と臓器の打撲）、骨折・切断。長さは選手の身長に合わせた人の大きさの cm。
+撮影のとき、描画・音と同じく試合に触れずに生の記録 bN.telemetry.json を書く（games/MiniRing/Commentary/CommentaryTelemetry.cs）: 0.1 秒ごとの 2 人の姿勢（頭・両拳の位置、腰の高さ、前傾・横の傾き、相手への向き、相手との距離、スタミナ・意識・ダウン、いまの技と守り）、当たりごとの中身（打った側・技・手足・打たれた場所の細かい呼び名・急所・速さ・運動量・エネルギー・その歩で削れたセルの場所と材質・打たれた側の積み上げた損傷と臓器の打撲）、骨折・切断。長さは選手の身長に合わせた人の大きさの cm。
 
 細かい場所の呼び名は辞書 TvBodyWords（頭: おでこ・目・眉間・鼻・頬・口・あご・こめかみ・耳・後頭部・頭のてっぺん、胸: 鎖骨の下・胸・胸の真ん中・みぞおち・脇腹・わき・背中、腰: へその上・下腹・腰、手足は部位の名前）。部位の箱の中の点（+X が本人の左・+Y が上・+Z が前）から引く。
 
@@ -97,5 +97,7 @@ powershell -ExecutionPolicy Bypass -File tools/tvshow/tvshow.ps1 -Card tools/tvs
 ```bash
 node tools/tvshow/prospective/run.js --card tools/tvshow/cards/wvc-rematch-prospective.json --bout b1
 ```
+
+画像なし（`--vision state`、2026-12-18）: 画像を渡さず、出来事と生の記録だけで話す（動画は要らない。`video --render off` の出来事と生の記録で動く）。見せる物は実行時の実況の状態（`games/MiniRing/Commentary/CommentaryState.cs`）と同じ範囲で、オフラインの実況の学習のデータを集めるのに使う（`docs/plans/OFFLINE_COMMENTARY_PLAN.md` §3.2）。記録と台本は `<out>/prospective-state/bN/`（本番の `bN.extras.json` は触らない）。どちらの見せ方でも、呼び出しの記録には試合の時刻 `t`・費用 `cost`・トークン `usage` が付き、終わりに声に出た台詞 `lines.json` を書く。
 
 `--driver mock` は決まった答えで仕組みだけを確かめる。`--driver relay` は呼び出しをファイルに書いて止まる（CLI が使えないとき、エージェントが答えを置いて続ける）。

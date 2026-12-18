@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using MiniRing.Arena;
+using MiniRing.Training;
 
 namespace MiniRing.Tests;
 

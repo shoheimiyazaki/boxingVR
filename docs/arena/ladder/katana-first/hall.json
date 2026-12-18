@@ -1,0 +1,55 @@
+{
+  "Name": "katana-first",
+  "Seconds": 45,
+  "Members": [
+    {
+      "Id": "jin-k0-textbook",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-17",
+      "Note": "from katana: jin-k0-textbook"
+    },
+    {
+      "Id": "jin-k0-formchoice",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-17",
+      "Note": "from katana: jin-k0-formchoice"
+    },
+    {
+      "Id": "jin-k0-edgar-forms",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-17",
+      "Note": "from katana: jin-k0-edgar-forms"
+    },
+    {
+      "Id": "jin-k0-busy",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-17",
+      "Note": "from katana: jin-k0-busy"
+    },
+    {
+      "Id": "jin-k1-t2",
+      "Generation": 0,
+      "Parent": null,
+      "Date": "2026-12-17",
+      "Note": "from katana: jin-k1-t2"
+    },
+    {
+      "Id": "jin-f1-t2",
+      "Generation": 1,
+      "Parent": "jin-k1-t2",
+      "Date": "2026-12-17",
+      "Note": ""
+    }
+  ],
+  "Gates": 5,
+  "FirstPoints": 25,
+  "FirstGrace": 2,
+  "FirstBlow": {
+    "Points": 25,
+    "Grace": 2
+  }
+}

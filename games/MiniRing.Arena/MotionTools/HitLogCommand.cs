@@ -95,6 +95,11 @@ internal static class HitLogCommand
                 var red = BotCatalog.Style(o.Get("red") ?? "champion");
                 var corners = BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red };
                 return (corners.StartingAtCorners(), $"bout {red.Name} vs {o.Get("blue") ?? "swarmer"}");
+            case "chars":
+                // 名簿のキャラどうし（rosterleague の 1 試合と同じ組み方・レフェリーあり）。--red / --blue は名簿の id。
+                var redChar = MiniRing.Characters.CharacterRoster.Get(o.Get("red") ?? "jin");
+                var blueChar = MiniRing.Characters.CharacterRoster.Get(o.Get("blue") ?? "albert");
+                return (RosterLeague.CornersOf(redChar, blueChar, o.Int("seed", 1), referee: true).Corners, $"chars {redChar.Id} vs {blueChar.Id}");
             case "fist":
                 return (BoxingCorners.Default with { CpuName = "swarmer", Cpu = s => BotCatalog.Create("swarmer", s), Player = s => BotCatalog.Create("champion", s) }, "fist champion vs swarmer");
             case "katana":
@@ -105,7 +110,7 @@ internal static class HitLogCommand
                     PlayerTwoHanded = true, CpuTwoHanded = true,
                 }, "katana vs katana");
             default:
-                throw new ArgumentException($"--scene は bout / fist / katana / replay のどれかです（{scene}）。");
+                throw new ArgumentException($"--scene は bout / chars / fist / katana / replay のどれかです（{scene}）。");
         }
     }
 

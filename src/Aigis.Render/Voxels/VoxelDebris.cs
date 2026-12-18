@@ -75,8 +75,9 @@ public sealed class VoxelDebris
     /// While "hot" it keeps its own colour instead of glowing white-hot: the piece is drawn as it is, and its streak is a soft
     /// line of its own colour that fades over <paramref name="heat"/> seconds (a chip of skin or bone, not a spark).
     /// </param>
+    /// <param name="hidden">It is not drawn (it still flies, lands and sounds): a particle only for the landing sound.</param>
     public void Spawn(Vector3 position, Vector3 velocity, Quaternion orientation, Vector3 size, Vector3 spin, Vector4 color, float life = 0f, bool glow = false, byte tag = 0, float heat = 0f, Vector4? hotColor = null,
-        float trail = 1f, bool ownColor = false)
+        float trail = 1f, bool ownColor = false, bool hidden = false)
     {
         var piece = new Piece(position, velocity, orientation, spin, size, color, 0f)
         {
@@ -87,6 +88,7 @@ public sealed class VoxelDebris
             HotColor = hotColor ?? Vector4.One,
             Trail = MathF.Max(0f, trail),
             OwnColor = ownColor,
+            Hidden = hidden,
         };
         Add(piece);
     }
@@ -214,6 +216,11 @@ public sealed class VoxelDebris
         for (var i = 0; i < _count; i++)
         {
             var p = _pieces[i];
+            if (p.Hidden)
+            {
+                continue; // 音と物理だけの粒（描かない）
+            }
+
             var fade = FadeOf(p);
             if (p.Cells is not null)
             {
@@ -398,6 +405,7 @@ public sealed class VoxelDebris
         public Vector4 HotColor;
         public float Trail;
         public bool OwnColor;
+        public bool Hidden;
 
         /// <summary>A chunk's cells (null for a single cube): <see cref="Size"/> is then one cell.</summary>
         public DebrisCell[]? Cells;

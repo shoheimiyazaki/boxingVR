@@ -43,7 +43,7 @@ git branch -D "$SEND" >/dev/null
   echo 'set DOTNET_CLI_UI_LANGUAGE=en'
   echo 'if not exist %R%\src\.git git init -q %R%\src'
   echo 'cd /d %R%\src || exit /b 3'
-  echo "git fetch -q %R%\\rt.bundle +refs/heads/$SEND:refs/rt/incoming || exit /b 4"
+  echo "git fetch -q ..\\rt.bundle +refs/heads/$SEND:refs/rt/incoming || exit /b 4"
   echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
   echo 'git clean -fdq'
   echo 'del /q %R%\perf.md 2>nul'

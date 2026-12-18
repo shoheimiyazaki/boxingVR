@@ -44,7 +44,7 @@ public sealed class FighterPackageTests
         foreach (var c in CharacterRoster.All)
         {
             Assert.IsTrue(FighterPackage.IsValidHash(c.PackageHash), c.Id);
-            Assert.AreEqual(FighterPackage.Format, JsonNode.Parse(Manifest(c.Id))!["format"]!.GetValue<int>(), c.Id);
+            Assert.IsTrue(JsonNode.Parse(Manifest(c.Id))!["format"]!.GetValue<int>() is >= FighterPackage.OldestFormat and <= FighterPackage.Format, c.Id);
         }
 
         Assert.AreEqual(CharacterRoster.All.Count, CharacterRoster.All.Select(c => c.PackageHash).Distinct().Count(), "every package has its own hash");
@@ -86,8 +86,8 @@ public sealed class FighterPackageTests
             File.WriteAllText(Path.Combine(dir, "rookie", FighterPackage.ManifestName), noFormat);
             Assert.Contains("format", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.LoadFile(Path.Combine(dir, "rookie"))).Message);
 
-            var future = Edit(RenamedTo(Manifest("marcus"), "rookie"), n => n["format"] = 2);
-            Assert.Contains("format 2", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.FromFiles([("rookie.json", future)], Known)).Message);
+            var future = Edit(RenamedTo(Manifest("marcus"), "rookie"), n => n["format"] = FighterPackage.Format + 1);
+            Assert.Contains($"format {FighterPackage.Format + 1}", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.FromFiles([("rookie.json", future)], Known)).Message);
         }
         finally
         {
@@ -101,10 +101,10 @@ public sealed class FighterPackageTests
         var marcus = Manifest("marcus");
         Assert.Contains("P1", Assert.ThrowsExactly<InvalidDataException>(
             () => CharacterRoster.FromFiles([("marcus.json", Edit(marcus, n => n["extends"] = "human-boxer"))], Known)).Message);
+        // 脳のスクリプトはパッケージ（フォルダ）の mind/ に置く物: 1 つの json のファイルでは読めない（LuauBrainPackageTests がフォルダの側を見る）。
         var scripts = Assert.ThrowsExactly<InvalidDataException>(
             () => CharacterRoster.FromFiles([("marcus.json", Edit(marcus, n => n["mind"] = new JsonObject { ["scripts"] = new JsonArray("mind/plan.luau") }))], Known)).Message;
-        Assert.Contains("scripts not supported yet", scripts);
-        Assert.Contains("P4", scripts);
+        Assert.Contains("mind/", scripts);
         Assert.Contains("controller", Assert.ThrowsExactly<InvalidDataException>(
             () => CharacterRoster.FromFiles([("marcus.json", Edit(marcus, n => n["mind"] = new JsonObject { ["controller"] = "wizard" }))], Known)).Message);
         Assert.ThrowsExactly<InvalidDataException>(
@@ -163,7 +163,18 @@ public sealed class FighterPackageTests
             File.WriteAllBytes(Path.Combine(package, "card", "face.png"), [1, 2, 3]);
             Assert.AreEqual(plain.PackageHash, CharacterRoster.LoadFile(package).PackageHash, "card/ is outside the hash");
 
-            foreach (var (folder, file, stage) in new[] { ("moves", "jab.move.json", "P1"), ("mind", "mind.json", "P2"), ("body", "body.json", "P3"), ("mind", "plan.luau", "P4") })
+            var moves = Path.Combine(package, "moves");
+            Directory.CreateDirectory(moves);
+            var movePath = Path.Combine(moves, "jab.move.json");
+            new MiniRing.Motion.MoveFile { Id = "jab", Kind = "punch", Punch = PunchBook.Default.Jab }.Save(movePath);
+            var withMove = CharacterRoster.LoadFile(package).PackageHash;
+            Assert.AreNotEqual(plain.PackageHash, withMove);
+            new MiniRing.Motion.MoveFile { Id = "jab", Kind = "punch", Punch = PunchBook.Default.Jab with { Lateral = 0.1f } }.Save(movePath);
+            Assert.AreNotEqual(withMove, CharacterRoster.LoadFile(package).PackageHash);
+            File.WriteAllText(movePath, "{}");
+            Assert.Contains("jab.move.json", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.LoadFile(package)).Message);
+            File.Delete(movePath);
+            foreach (var (folder, file, stage) in new[] { ("mind", "mind.json", "P2"), ("body", "body.json", "P3") })
             {
                 Directory.CreateDirectory(Path.Combine(package, folder));
                 var path = Path.Combine(package, folder, file);

@@ -133,6 +133,21 @@ public sealed record RingLayout(float Size, float StartGap, ArenaShape Shape = A
 
     private static readonly float[] CageNormalAngles = [MathF.PI / 6f, -MathF.PI / 6f];
 
+    private static readonly Vector3[] SquareNormals = [Vector3.UnitX, Vector3.UnitZ];
+
+    private static readonly Vector3[] CageNormals =
+    [
+        Vector3.UnitZ,
+        new(MathF.Cos(CageNormalAngles[0]), 0f, MathF.Sin(CageNormalAngles[0])),
+        new(MathF.Cos(CageNormalAngles[1]), 0f, MathF.Sin(CageNormalAngles[1])),
+    ];
+
+    /// <summary>
+    /// 場の縁の向かい合う面の対の法線（水平の単位ベクトル。四角は X・Z の 2 つ、檻は 90°・30°・−30° の 3 つ）。どの対も中心から <see cref="Half"/> の所にある
+    /// （<see cref="EdgeDistance"/> と同じ形）。メソッド: 記録の JSON に書かれないよう。毎歩の足の見積もりで呼ぶので割り当てない Span で返す。
+    /// </summary>
+    public ReadOnlySpan<Vector3> EdgeNormals() => IsCage ? CageNormals : SquareNormals;
+
     /// <summary>
     /// 場の縁（四角は 4 つの辺、檻は 6 つの面）までの内側の距離 [m]（水平。負なら外）。点が縁から何 m 内側にいるか。
     /// 檻は、面の法線が 90°・30°・−30°（X 軸から Z 軸の向きへ測る）の 3 方向の軸への射影の最大から出す。

@@ -1,5 +1,6 @@
 using System.Numerics;
 using MiniRing.Bots;
+using MiniRing.Motion;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -52,6 +53,12 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
 
     private FaceSpec? _face;
 
+    /// <summary>
+    /// 刀・ロングソードを片手で持つか（ファイルの <c>body.oneHanded</c>、形式の版 2。2026-12-13）。左手は空けて腰の後ろへ引く型（<see cref="MiniRing.Bots.FormSwordsman.OneHandForms"/>）で戦う。
+    /// 片手で持てない武器（<see cref="MiniRing.Bots.FormSwordsman.CanOneHand"/>）に付けると読み込みが断る。体の強さは変えない（持ち方と型だけ。両手より刃先を使う腕が少ない分、物理で弱くなる）。
+    /// </summary>
+    public bool OneHanded { get; init; }
+
     /// <summary>所属の団体の id（<c>wvc</c>・<c>vfc</c>。ファイルの <c>org</c>、無ければ <see cref="DefaultOrg"/>）。中継の団体のファイル（Arena の <c>Orgs/&lt;id&gt;.json</c>）の id。強さは体から物理で出るので、所属は強さに響かない（中継の見せ方と対戦の組み合わせの印）。</summary>
     public string Org { get; init; } = DefaultOrg;
 
@@ -79,9 +86,26 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// <summary>目録の <c>mind.controller</c> で選んだ入力元（書かれていなければ null）。読み込みで、この体と教科書で動かせると確かめてある。</summary>
     public FighterController? DeclaredController { get; init; }
 
+    /// <summary>脳のスクリプト（パッケージの mind/*.luau の中身。無ければ null = 教科書と教育のボットのまま）。docs/plans/LUAU_BRAIN_PLAN.md。</summary>
+    public string? MindScript { get; init; }
+
+    /// <summary>脳の数（目録の mind.params、スクリプトの全局 params）。</summary>
+    public IReadOnlyDictionary<string, double>? MindParams { get; init; }
+
     /// <summary>この人の入力元: 目録で選んだ物、無ければ体と解決したスタイル（教科書 ＋ 相手を決めない教育）から決まる今までの物（<see cref="FighterPackage.AutomaticController"/>）。</summary>
     public FighterController Controller => DeclaredController
         ?? FighterPackage.AutomaticController(Weapon, Build, EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, null).Grapple);
+
+    public IReadOnlyDictionary<Technique, PunchMove>? PunchOverrides { get; init; }
+    public IReadOnlyDictionary<string, MoveFile>? FlowOverrides { get; init; }
+
+    private BotStyle WithMoves(BotStyle style)
+    {
+        if (PunchOverrides is null || PunchOverrides.Count == 0) { return style; }
+        var book = style.Punches;
+        foreach (var (technique, move) in PunchOverrides) { book = book.With(technique, move); }
+        return style with { Punches = book.Validated() };
+    }
 
     public BotStyle Style => Resolve((string?)null);
 
@@ -93,13 +117,13 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// 名簿にいない相手・表の無い相手なら空のまま。</para>
     /// </summary>
     public BotStyle Resolve(string? opponentId = null)
-        => WithController(WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponentId), opponentId is null ? null : CharacterRoster.Find(opponentId)));
+        => WithController(WithFoe(WithMoves(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponentId)), opponentId is null ? null : CharacterRoster.Find(opponentId)));
 
     /// <summary>この相手（名簿にいない、プレイヤーが作ったキャラでもよい）と戦うときのスタイル（<see cref="Resolve(string)"/> と同じ重ね方。相手の表はこのキャラから）。</summary>
     public BotStyle Resolve(FighterCharacter opponent)
     {
         ArgumentNullException.ThrowIfNull(opponent);
-        return WithController(WithFoe(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponent.Id), opponent));
+        return WithController(WithFoe(WithMoves(EducationResolver.Resolve(BotCatalog.Style(StyleName), Education, opponent.Id)), opponent));
     }
 
     /// <summary>
@@ -118,7 +142,14 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
     /// 握る武器のボットの判断の値: 武器の教科書（<see cref="WeaponCatalog"/>）に教育の <c>weaponBot</c> を重ねた結果（<see cref="WeaponEducation"/>）。
     /// 刀・ロングソード・こんぼうを握っていなければ null。教育が空なら教科書そのもの。
     /// </summary>
-    public WeaponStyle? WeaponStyle => WeaponEducation.Resolve(Weapon, Education.WeaponBot);
+    public WeaponStyle? WeaponStyle
+    {
+        get
+        {
+            var style = WeaponEducation.Resolve(Weapon, Education.WeaponBot);
+            return style is not null && FlowOverrides is { Count: > 0 } ? style with { FlowMoves = FlowOverrides } : style;
+        }
+    }
 
     /// <summary>空手の構え（素手で、スタイルが空手）か。デスクトップの操作の割り当て（蹴り）に使う。</summary>
     public bool IsKarate => StyleName == BotCatalog.Karate.Name && Wear == HandWear.None && Weapon is null;

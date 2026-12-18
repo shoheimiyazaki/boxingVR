@@ -126,3 +126,18 @@
 - サンドバッグとミット（`BagMeter`・J の計測・練習の HUD）: 枝 `claude/boxer-training`（`claude/fighter-kit` に入った）。
 - キャラメイクの Web 画面（`maker`、CPU で肖像を写す）・当たりの記録（`hitlog`）・判断の記録（`bottrace`）・脚の関節の力（`BalanceLedger`）・動きのカード（`motioncard`）。
 - 物理の拘束の力を読む口（`PhysicsWorld.GetConstraintImpulseMagnitude`）。
+
+## 8. 実装の記録
+
+- 2026-12-12 S4W: 窓のダミー入力、窓への袋打ち再生、力表示の頭なしテストを追加。窓の撮影・目視は未実施。詳細は `CODEX_REPORT_STUDIO_S4W.md`。
+
+- 2026-12-12 S4 中核（枝 claude/studio-s4）: 通常の体に付ける still / guard / evade の入力と、窓なし MCP `spar` を追加。試合・被弾点・チェックサムは既存の `BoxingGame` と集計を使う。窓での操作・記録・動画は未着手。詳細は `CODEX_REPORT_STUDIO_S4.md`。
+
+- 2026-12-12 S0（枝 codex/studio-s0）: 公式 SDK ModelContextProtocol 2.3.1 の stdio サーバー、既存コマンドの MCP 化、読取・検証付き編集・GPU 画像と CPU 正面フォールバックを追加。長い操作は進捗と取消しに対応。試合のリプレイは一時ファイル、練習は一時コピーで実行して正常終了時だけ反映する。
+- 実際の stdio 通信で 15 道具を確認。配布版を .NET のない PATH と空のユーザーフォルダで起動し、身長比 0.95→0.96（プロフィール 167 cm / 72 kg に同時修正）、PNG、quick check、1 秒 bout、pack、袋の練習（dry-run と保存）を通した。正面・横・斜め画像を目視した。
+- 独立レビューでリンク検査、ID の曖昧な解決、取消し時のリプレイ、練習時の他カードの保全を修正。プロセス外の同時更新との競合は比較によって大半を検出するが、確認後から置換までの競合は排除できない。
+- 2026-12-12 S1（枝 claude/studio-s1、Codex の利用制限の間は Claude が実装）: `games/MiniRing.Studio`（vgv-studio）に stand 場面・ファイルの見張り（200 ms）・変わった部位の枠の光り（1.5 秒）・活動の流れ・背丈の物差し・名前付きパイプのつなぎ（合言葉）。MCP に `studio_open`・`studio_status`・`show`・`narrate`・`capture` と、道具を呼ぶと自動で窓へ 1 行を足した。`fighter_edit` は体格編集で紹介の身長・体重を自動で合わせる。実機で new → studio_open → show → fighter_edit ×3（身長・腕・筋肉）→ 範囲外の値 → 壊れたファイルを撮り、体の変化・黄色い枠・赤いエラー（前の体のまま）を目で確認。残り: 窓の画素そのままの capture（今は画面外の描画で代用）・相手を出さない stand（今は組み込み 1 人が向かい合う）・配布の形（self-contained 2 つを同じフォルダ）の確かめ。
+
+- 2026-12-12 S2 作業途中（枝 claude/studio-s2）: 体の質量・寸法・筋断面比・材質数と循環を読み、窓なし MCP `measure` に公開。窓の測定表示と C キーの体質プレビューを追加。CT、目視、配布確認および速い段の全通過は未完了。詳細は `CODEX_REPORT_STUDIO_S2.md`。
+
+- 2026-12-12 S2 続き: 設計検査を修正し、剛体の質量表を追加。最前面の窓を撮影して循環と質量を目視。自己完結型の両実行ファイルを同じフォルダへ出し、SDK を PATH から外して起動を確認。CT、関節上限、配布版 MCP の接続などは未完了。詳細と検証範囲は `CODEX_REPORT_STUDIO_S2.md`。
