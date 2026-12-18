@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 143; // 143: 統合（枝 claude/graze-no-carve の 142 = 肘の関節は肉の保持力で外れる と 枝 claude/severed-fist-b8b3f9 の 135 = 切れた手が武器を放すと素手のボクセルの拳）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 145; // 145: 統合（枝 claude/stage-s1-building-21058f の 144 = 床の衝撃を足の下の面の材質で・床の衝撃に上限なし・打撲の越えた分で臓器が裂ける、と 枝 claude/stage-g-grab-ecc446 の 144 = 脚の支えが握った手にぶら下がる重さ（Fighter.HandLoad）も持つ）。143: 統合（枝 claude/graze-no-carve の 142 = 肘の関節は肉の保持力で外れる と 枝 claude/severed-fist-b8b3f9 の 135 = 切れた手が武器を放すと素手のボクセルの拳）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -2223,7 +2223,7 @@ public sealed partial class Fighter
             return;
         }
 
-        var added = body.Bruise(point, energy, _tuning.BruisePerJoule, _tuning.BruiseFalloff);
+        var added = body.Bruise(point, energy, _tuning.BruisePerJoule, _tuning.BruiseFalloff, _tuning.OrganRupturePerExcess);
         var total = 0f;
         foreach (var amount in added.Values)
         {
@@ -2422,6 +2422,7 @@ public sealed partial class Fighter
         _world.MakeBreakable(constraint, _tuning.GrabBreakForce);
         arm.GrabConstraint = constraint;
         arm.Grabbed = opponent;
+        arm.GrabbedPart = best;
         opponent.SetGrabbed(true);
     }
 
@@ -2440,6 +2441,7 @@ public sealed partial class Fighter
         arm.GrabConstraint = null;
         var victim = arm.Grabbed ?? opponent;
         arm.Grabbed = null;
+        arm.GrabbedPart = -1;
         victim.SetGrabbed(false);
     }
 
@@ -3209,6 +3211,7 @@ public sealed partial class Fighter
             arm.GrabConstraint = null;
             arm.Grabbed?.SetGrabbed(false);
             arm.Grabbed = null;
+            arm.GrabbedPart = -1;
         }
     }
 
@@ -3587,6 +3590,9 @@ public sealed partial class Fighter
         public Vector3 PlannedTarget { get; private set; }
         public int? GrabConstraint { get; set; }
         public Fighter? Grabbed { get; set; }
+
+        /// <summary>掴んでいる相手の部位の剛体 id（掴んでいなければ −1）。</summary>
+        public int GrabbedPart { get; set; } = -1;
 
         /// <summary>握っている武器: 剛体、拳とつなぐ玉継手、手首の筋肉（角度のサーボ）、前腕に沿わせたときの相対の向き。</summary>
         public HeldWeapon? Held { get; private set; }

@@ -42,6 +42,7 @@ Aigis の CLAUDE.md の規約「別のゲームを作るならリポジトリを
 | `src/Aigis.Foundation/Voxels/VoxelGrid.cs`・`src/Aigis.Physics/Voxels/VoxelBody.cs`（2026-12-04、体の版 117） | `VoxelMechanics.Friction`（材質の表面の摩擦係数）と `VoxelGrid.IsOriginalSurfaceAt`。`VoxelBody` が、もとの外側の面のセルの摩擦の平均を `PhysicsWorld.SetFriction` で体へ入れる（質量を数える体は `MassAndInertia`、数えない体は生成と `UpdateMass`）。言う材質を持たない体は世界の既定のまま |
 | `src/Aigis.Render/Voxels/VoxelSnapshot.cs` | `VoxelSnapshot.Blend`（同じボクセルの体の 2 枚の間の置き場所を補間。色は近い方）。リプレイが貯めた場面の間を描く（docs/REPLAY.md） |
 | `src/Aigis.Physics/PhysicsWorld.Joints.cs`（2026-11-17） | `SetTwistLimitRange`（動いている TwistLimit の角度の範囲を変える: 靭帯が伸び・切れた肘）、`SetTwistLimitSpring`（TwistLimit のばねの固さ: 肘の止まり）、`GetTwistAngle`（関節が測るのと同じねじれ角）。`docs/GRAPPLING.md` §6 |
+| `src/Aigis.Physics/PhysicsWorld.Joints.cs`（2026-12-12、掴みの段 G） | `GetBallSocketImpulse`（球関節が前の解きで出した撃力の和）。握った手が持ち上げている重さ `Fighter.HandLoad` を測る（`docs/GRAB.md`） |
 
 - `PhysicsWorld.SetAngularServoSettings` / `SetTwistServoSettings` に任意の `maxSpeed`（サーボの最大の速さ）を足した（2026-11-17。MiniRing が膝の制御で蹴る脚のサーボの速さの上限だけを上げるため。渡さなければ今まで通り速さの上限は変えない）。
 既存の呼び出しの挙動は変わりません（既定の経路は従来どおり）。

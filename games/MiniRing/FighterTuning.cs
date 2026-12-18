@@ -700,6 +700,12 @@ public sealed record FighterTuning
     /// <summary>部位の箱の角がこの高さ [m] より床に近ければ、床に着いている（支えに数える）。マットに着いた判定（CanvasTouch 3.4 cm）と同じ大きさ。</summary>
     public float SupportContactGap { get; init; } = 0.0282f;
 
+    /// <summary>ベルトコンベア（段 S1b）と足の摩擦係数: ゴム底の靴と、ゴムのベルト。<see cref="Materials.MaterialTable.ShoeFriction"/>（靴の値。床との接触は底が支配する）と同じ。</summary>
+    public float BeltFriction { get; init; } = Materials.MaterialTable.ShoeFriction;
+
+    /// <summary>ベルトとの摩擦が飽和する滑りの速さ [m/s]: これより相対速度が小さければ、摩擦はその比で小さい（クーロンの法則をなめらかに。足を踏み替える歩き 0.3〜1 m/s の 1 割）。</summary>
+    public float BeltSlipSpeed { get; init; } = 0.05f;
+
     /// <summary>足の裏とマットの摩擦係数（ゴム底とキャンバスで 0.8〜1）。床が体を水平に押せる力の上限 = これ × 垂直抗力。</summary>
     public float SoleFriction { get; init; } = 0.9f;
 
@@ -1160,6 +1166,13 @@ public sealed record FighterTuning
     /// 打撲はほぼいっぱいになる。
     /// </summary>
     public float BruisePerJoule { get; init; } = 0.004615f;
+
+    /// <summary>
+    /// 1 回の打撲の量が上限の 1 を越えた分 1 あたりに、その置き場所の臓器が裂けて失う割合（<see cref="Voxels.BoxerBody.Bruise"/>。2026-12-12、段 S1）。
+    /// 高い所から落ちた kJ の衝撃で内臓が破れて死ぬ道（材料の壊れ方: 組織が伸びきって裂ける）。値は落下のドリル（<c>falllab</c>、docs/arena/falllab.md）で、
+    /// コンクリートへの落下で死ぬ高さが人の目安（半数が死ぬ落差 ≈ 10〜12 m、4 階ほど。2〜3 m はまず生き残る）に入るよう選んだ。
+    /// </summary>
+    public float OrganRupturePerExcess { get; init; } = 0.2f;
 
     /// <summary>衝撃が組織を伝わって減る距離 [m]（この深さごとに 1/e）。胸の厚み約 25 cm の体で、真上の 1 発は効き、反対側には届かない。</summary>
     public float BruiseFalloff { get; init; } = 0.0704f;

@@ -24,13 +24,15 @@ public sealed partial class BoxingGame
     {
         var footprint = MeasureFootprint(fighter);
         _footprints[fighter] = footprint;
-        if (!Layout.FromCorners && _fighters.Length <= 2)
+        if ((!Layout.FromCorners && _fighters.Length <= 2) || VenueStart(seat) is not null)
         {
-            return; // バトルロイヤルはいつも席の頂点から
+            return; // バトルロイヤルはいつも席の頂点から。会場の始めの立ち位置があれば、生んだ所のまま
         }
 
-        var shift = Layout.SeatCorner(seat, _fighters.Length, footprint) - fighter.PelvisPosition;
-        shift.Y = 0f;
+        var target = Layout.SeatCorner(seat, _fighters.Length, footprint);
+        var shift = target - fighter.PelvisPosition;
+        // 高さは、会場の部品の上面の違いだけ動かす（会場が無ければ 0: 今までと同じ）。
+        shift.Y = OnVenue(target with { Y = _ring.SurfaceHeight }).Y - OnVenue(fighter.PelvisPosition with { Y = _ring.SurfaceHeight }).Y;
         foreach (var id in BodiesOf(fighter))
         {
             var s = _world.GetState(id);

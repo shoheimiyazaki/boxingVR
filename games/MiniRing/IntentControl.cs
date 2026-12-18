@@ -10,7 +10,9 @@ namespace MiniRing;
 /// </summary>
 /// <para><paramref name="Step"/>（2026-11-18）はステップ: 押した瞬間の方向へ、構えで縮めた脚のバネを放つ（前なら後ろ足で蹴って一気に詰め、後ろなら前足で蹴って下がる。
 /// <see cref="FighterCommand.Step"/>）。方向を入れていなければ何もしない。続けて押しても、脚がバネを縮め直すまでは弱い（クールダウンは体から出る）。</para>
-public readonly record struct FighterIntent(Vector2 Direction, bool Light = false, bool Heavy = false, bool Evade = false, Vector2? World = null, bool Step = false);
+/// <para><paramref name="Grab"/>（2026-12-12、掴みの段 G）は掴む: 押している間、手に取れる物か倒れた相手へ手を伸ばして握る。拾える物を握っていれば、押した瞬間に投げる
+/// （<see cref="Grab.GrabIntent"/>。デスクトップの操作が読む。<see cref="IntentControl"/> 自身は読まない）。</para>
+public readonly record struct FighterIntent(Vector2 Direction, bool Light = false, bool Heavy = false, bool Evade = false, Vector2? World = null, bool Step = false, bool Grab = false);
 
 /// <summary>操作の時間・間合いの設定。威力の倍率は持たない。</summary>
 public sealed record IntentTuning

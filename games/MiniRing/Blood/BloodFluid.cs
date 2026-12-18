@@ -41,6 +41,22 @@ internal static class BloodFluid
     /// <summary>筋が滴に分かれるまでの時間 [s]（半径 <paramref name="radius"/> [m] の筋）。細い筋ほど早く切れる。</summary>
     public static float BreakupTime(float radius) => BreakupFactor * MathF.Sqrt(Density * radius * radius * radius / SurfaceTension);
 
+    /// <summary>オーネゾルゲ数 Oh = μ / √(ρ σ r)（粘性と表面張力の比。大きいほど粘性が勝ち、筋はゆっくり括れて大きな塊になる）。</summary>
+    public static float Ohnesorge(float radius, float viscosity) => viscosity / MathF.Sqrt(Density * SurfaceTension * MathF.Max(radius, 1e-4f));
+
+    /// <summary>粘性のある筋（粘度 <paramref name="viscosity"/> [Pa·s]）が滴に分かれるまでの時間 [s]。成長率が 1 / (1 + 2.12 Oh) に落ちる（Oh が大きい極限では σ / (6 μ r)）。</summary>
+    public static float BreakupTime(float radius, float viscosity) => BreakupTime(radius) * (1f + (2.12f * Ohnesorge(radius, viscosity)));
+
+    /// <summary>粘性のある筋が滴に分かれるときの波長 [m]（ウェーバーの式 λ = 2π r √(2 + 3√2 Oh)。粘いほど長い塊に分かれる）。</summary>
+    public static float SegmentLength(float radius, float viscosity) => MathF.Tau * radius * MathF.Sqrt(2f + (3f * MathF.Sqrt(2f) * Ohnesorge(radius, viscosity)));
+
+    /// <summary>切れた筋の塊が、表面張力で丸く縮む速さ [m/s]（粘性のない極限 √(2σ/(ρ r)) と、粘性の極限 σ/(3μ) をつないだ値）。</summary>
+    public static float RetractionSpeed(float radius, float viscosity)
+    {
+        var inviscid = MathF.Sqrt(2f * SurfaceTension / (Density * MathF.Max(radius, 1e-4f)));
+        return 1f / ((1f / inviscid) + (3f * viscosity / SurfaceTension));
+    }
+
     /// <summary>体積 <paramref name="volume"/> [m³] の球の半径。</summary>
     public static float SphereRadius(float volume) => MathF.Cbrt(3f * volume / (4f * MathF.PI));
 

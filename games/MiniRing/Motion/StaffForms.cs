@@ -48,7 +48,7 @@ public static class StaffForms
 
     /// <summary>
     /// 型に的を通る時刻（<see cref="SwordMotion.Strikes"/>）を付ける。手作りの型は踏み込む鍵（<c>Step</c> の付いた鍵: 先の端が前へ出きって的を通る所）の時刻。
-    /// 届きの時間の表・打ちで腕を伸ばしきる通り道（<see cref="MotionAim.Extended"/>）・打ちの時の余りの測定がこの時刻を使う（2026-12-18、判断の版 125）。
+    /// 届きの時間の表・打ちで腕を伸ばしきる通り道（<see cref="MotionAim.Extended"/>）・打ちの時の余りの測定がこの時刻を使う（2026-12-18、判断の版 126）。
     /// </summary>
     private static SwordMotion Struck(SwordMotion motion, params float[] strikes) => motion with { Strikes = strikes };
 

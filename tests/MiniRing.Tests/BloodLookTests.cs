@@ -8,6 +8,7 @@ namespace MiniRing.Tests;
 /// 描画の設定を変えても試合の状態は同じ。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class BloodLookTests
 {
     private static BleedOutlet Outlet(float pressure, float phase, float mouth = 3e-3f, float openness = 1f) =>
@@ -66,32 +67,47 @@ public sealed class BloodLookTests
     }
 
     [TestMethod]
-    public void ALandedDrop_StaysAsAWetMarkInsteadOfVanishing()
+    public void AJet_BreaksIntoFewBigBlobs_NotAFineSpray_AndKeepsItsVolume()
     {
-        var pools = new BloodPools();
-        pools.Add(new Vector2(1f, 1f), 3e-7f, 0f, new Vector2(6f, 0f), 1.5f);
-        var stamps = new List<BloodPools.Stamp>();
-        pools.Step(0.1f, 0.1f, BloodLook.Default, stamps);
-        Assert.AreEqual(1, pools.Drawn, "1 滴でも濡れた跡として描く");
-        var look = BloodLook.Default with { DryingSeconds = 10f };
-        pools.Step(BloodPools.DryDelay + 11f, 1f, look, stamps);
-        Assert.AreEqual(0, pools.Drawn, "乾いたら円盤を消す");
-        Assert.IsTrue(stamps.Count > 0, "同時に同じ形を布へ焼き付ける");
-        Assert.IsTrue(stamps.Any(s => s.From != s.To), "横へ速く着いた滴は進む向きに細長い");
+        // 粘い（見かけの粘度が大きい）筋は、塊ごとに切れて少数の滴になる。細かい粒にばらけず、体積は保たれる。
+        var look = BloodLook.Default with { JetFadeFloor = 1f };
+        var streams = new BloodStreams(new BloodNoise());
+        var landed = new List<BloodStreams.Parcel>();
+        const float h = 1f / 240f;
+        var emitted = 0f;
+        var parcels = 0;
+        for (var i = 0; i < 240; i++)
+        {
+            var before = streams.Count;
+            var volumeBefore = streams.AirborneVolume();
+            streams.Emit("k", Outlet(1f, i / 240f * 1.2f), i / 240f * 1.2f, h, look);
+            emitted += streams.AirborneVolume() - volumeBefore; // 空中へ出た分（残りは体表を伝う）
+            parcels += streams.Count - before;
+            streams.Step(h, -50f, landed, null, look);
+        }
+
+        for (var i = 0; i < 480; i++)
+        {
+            streams.Step(h, -50f, landed, null, look); // 出血が止まった後、残りの区間も塊になる
+        }
+
+        Assert.IsTrue(parcels > 80, $"筋は細かい塊の列として出る（{parcels}）");
+        Assert.IsTrue(streams.Count > 0 && streams.Count < parcels / 3, $"切れた筋は少数の塊になる（出た {parcels} → 空中 {streams.Count}）");
+        Assert.AreEqual(emitted, streams.AirborneVolume(), emitted * 0.02f, "ひもが塊になっても体積は保たれる");
     }
 
     [TestMethod]
-    public void TinyDrops_JoinANearbyPool_AndStillLeaveAMarkWhenAlone()
+    public void TheFilm_TakeMovesBloodOffTheFloor_AndTheTotalIsKept()
     {
-        var pools = new BloodPools();
-        pools.Add(new Vector2(1f, 1f), 4e-8f, 0f, Vector2.Zero, 3f);
-        Assert.AreEqual(1, pools.Drawn, "単独の滴も消えずに小さな跡になる（空中の血と床の血が対応する）");
-        for (var i = 0; i < 6; i++)
-        {
-            pools.Add(new Vector2(1f + (0.01f * i), 1f), 4e-8f, i * 0.2f, Vector2.Zero, 3f);
-        }
-
-        Assert.AreEqual(1, pools.Drawn, "同じ所へ落ち続ければ、1 つの血だまり（帯）にまとまる");
+        var film = new BloodFilm(256);
+        film.Place(new Vector2(0f, 0f), 2f);
+        film.Deposit(Vector2.Zero, 2e-6f, 0f, Vector2.Zero, 2f, BloodLook.Default);
+        var before = film.Volume();
+        var taken = film.Take(Vector2.Zero, 0.05f, 0.5f, 0f);
+        Assert.IsTrue(taken > 0f, "足の下の血を取れる");
+        Assert.AreEqual(before, film.Volume() + taken, before * 0.001f, "取った分だけ床から減る（消えない）");
+        film.Deposit(new Vector2(0.3f, 0f), taken, 0f, new Vector2(0.1f, 0f), 2f, BloodLook.Default);
+        Assert.AreEqual(before, film.Volume(), before * 0.001f, "運んで塗れば元の総量に戻る");
     }
 
     [TestMethod]

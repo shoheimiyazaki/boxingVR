@@ -46,6 +46,29 @@ public static class CameraFollow
         var target = mid - new Vector3(0f, 0.169f, 0f);
         return (target + (side * 2.535f * ringScale) + (Vector3.UnitY * 1.408f * ringScale), target);
     }
+
+    /// <summary>
+    /// 横から映す 2.5D のカメラ（docs/plans/STAGES_PLAN.md §1.1、描画だけ）の向き: 会場の見る側 <paramref name="view"/>（会場から目への水平の向き）を基準に、
+    /// 2 人を結ぶ線 <paramref name="axis"/> に直角な向きへ、最大 <paramref name="maxTurn"/> [rad] まで回した向き（2 人が奥へ回り込んでも横顔が映る。
+    /// 回りすぎて会場の横長の見え方を崩さない）。目へ向かう水平の単位ベクトルを返す。
+    /// </summary>
+    public static Vector3 SideStageDirection(Vector3 view, Vector3 axis, float maxTurn)
+    {
+        var flat = new Vector3(view.X, 0f, view.Z);
+        flat = flat.LengthSquared() > 1e-8f ? Vector3.Normalize(flat) : -Vector3.UnitZ;
+        axis.Y = 0f;
+        if (axis.LengthSquared() < 1e-6f)
+        {
+            return flat;
+        }
+
+        var side = Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitY));
+        side = Vector3.Dot(side, flat) < 0f ? -side : side; // 会場の見る側に近い方の直角
+        var baseYaw = MathF.Atan2(flat.X, flat.Z);
+        var turn = Math.Clamp(MathF.IEEERemainder(MathF.Atan2(side.X, side.Z) - baseYaw, 2f * MathF.PI), -maxTurn, maxTurn);
+        return new Vector3(MathF.Sin(baseYaw + turn), 0f, MathF.Cos(baseYaw + turn));
+    }
+
     /// <summary>減衰のバネ（指数的に近づく。フレーム間隔に依らず同じ軌跡）。</summary>
     public static float Blend(float rate, float dt) => 1f - MathF.Exp(-MathF.Max(0f, rate) * MathF.Max(0f, dt));
 
