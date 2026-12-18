@@ -41,7 +41,8 @@ internal static class ForecastAudit
 
     /// <summary>1 歩の終わりの、赤が感じた形（守りの分け方に使う）: 体の線・相手の刃と拳・自分の刃・守りの計画。</summary>
     internal readonly record struct Pose(Vector3 Origin, Vector3 Top, Vector3 Bottom, bool Blade, Vector3 Hilt, Vector3 Tip, Vector3 FistLeft, Vector3 FistRight,
-        bool Held, Vector3 Grip, Vector3 GripTip, SwordsmanBot.GuardPlan? Plan, SwordDefense Defense, float Reach, RingLayout Ring, float PlanShortfall = float.NaN);
+        bool Held, Vector3 Grip, Vector3 GripTip, SwordsmanBot.GuardPlan? Plan, SwordDefense Defense, float Reach, RingLayout Ring, float PlanShortfall = float.NaN,
+        Vector3 Move = default, Vector3 Step = default);
 
     /// <summary>
     /// 守っている最中（受け・外し）に受けた打ちの分け方（docs/WEAPON_DEFENSE.md §20.3）。
@@ -54,7 +55,17 @@ internal static class ForecastAudit
     /// <param name="Moved">実際の体のずれの、計画の向きの成分 [腕の長さ]。</param>
     /// <param name="PlanGap">計画どおり動いた体の線と、実際の刃（拳）の線のいちばん近い距離 [腕の長さ]（Margin より近ければ読み違い）。</param>
     /// <param name="BlockGap">受けていたなら、当たる直前の自分の刃と相手の刃（拳）のいちばん近い距離 [腕の長さ]。受けていなければ NaN。</param>
-    internal readonly record struct GuardMiss(string Class, float Decided, float Planned, float Moved, float PlanGap, float BlockGap)
+    /// <param name="Command">守りの間の歩く指令の、最初の計画の向きの成分の平均（1 = 歩く速さで計画の向き）。</param>
+    /// <param name="Steady">守りの間の毎歩の計画の足の向きと、最初の計画の向きの cos の平均（1 = 変わらない）。</param>
+    /// <param name="StartSpeed">守りを決めた時の体の速さの、計画の向きの成分 [m/s]（負 = 計画の逆へ流れている。技を捨てた直後の踏み込みの勢いなど）。</param>
+    /// <param name="MeanSpeed">守りの間の体の速さの、計画の向きの成分の平均 [m/s]。</param>
+    /// <param name="FromStrike">守りを決める直前（0.1 s 以内）に技の最中だった。</param>
+    /// <param name="WalkSpeed">歩く速さ [m/s]。</param>
+    /// <param name="PlanMove">最初の計画の足の指令の大きさ（1 = 歩く速さ）。</param>
+    /// <param name="Striking">守りの計画がある歩のうち、技を続けていた（打ちの競りで打ち切らなかった）歩の割合。</param>
+    /// <param name="Sprang">守りの間に脚のバネの一気の動き（<see cref="FighterCommand.Step"/>）を出した。</param>
+    internal readonly record struct GuardMiss(string Class, float Decided, float Planned, float Moved, float PlanGap, float BlockGap,
+        float Command = float.NaN, float Steady = float.NaN, float StartSpeed = float.NaN, float MeanSpeed = float.NaN, bool FromStrike = false, bool Sprang = false, float WalkSpeed = float.NaN, float PlanMove = float.NaN, float Striking = float.NaN)
     {
         public static GuardMiss None { get; } = new("-", float.NaN, float.NaN, float.NaN, float.NaN, float.NaN);
     }
@@ -63,7 +74,8 @@ internal static class ForecastAudit
     internal sealed record Blow(string Opponent, int Seed, float Time, string Kind, string Zone, float Damage, float Range, float LeadPlain, float LeadForecast, bool SwingRead, string State, string StateAtRead,
         GuardMiss Guard = default)
     {
-        public string Class => LeadForecast < 0f && LeadPlain < 0f ? "unread" : LeadForecast > LeadPlain + Earlier ? "windup" : "motion";
+        /// <summary>読めた区分。武器を失って拳のボットに替わった後の打ちは "disarmed"（剣士の守りの読みの外）。</summary>
+        public string Class => State == "disarmed" ? "disarmed" : LeadForecast < 0f && LeadPlain < 0f ? "unread" : LeadForecast > LeadPlain + Earlier ? "windup" : "motion";
     }
 
     public static int Run(Options o)
@@ -214,7 +226,28 @@ internal static class ForecastAudit
         }
 
         var cls = first.PlanShortfall > 0f ? "hopeless" : planGap < defense.Margin * reach ? "misread" : "lagged";
-        return new GuardMiss(cls, (at - start + 1) * StepDt, planned.Length() / reach, along / reach, planGap / reach, block);
+        // 足の運び: 計画の向き（最初の計画の足の向き。無ければ実際の計画のずれの向き）へ、指令・計画・体がどれだけ揃っていたか。
+        var dirSource = plan.Move with { Y = 0f };
+        var dir = dirSource.LengthSquared() > 1e-8f ? Vector3.Normalize(dirSource) : planned.LengthSquared() > 1e-8f ? Vector3.Normalize(planned) : Vector3.Zero;
+        float command = 0f, steady = 0f, speed = 0f;
+        var sprang = false;
+        var striking = 0;
+        var n = at - start + 1;
+        for (var k = start; k <= at; k++)
+        {
+            var now = samples[k].Pose!.Value;
+            command += Vector3.Dot(now.Move with { Y = 0f }, dir);
+            var m = (now.Plan?.Move ?? Vector3.Zero) with { Y = 0f };
+            steady += m.LengthSquared() > 1e-8f ? Vector3.Dot(Vector3.Normalize(m), dir) : 0f;
+            sprang |= now.Step != Vector3.Zero;
+            striking += samples[k].State == "strike" ? 1 : 0;
+            speed += k > 0 && samples[k - 1].Pose is { } before ? Vector3.Dot((now.Origin - before.Origin) with { Y = 0f }, dir) / StepDt : 0f;
+        }
+
+        var startSpeed = start > 0 && samples[start - 1].Pose is { } prev ? Vector3.Dot((first.Origin - prev.Origin) with { Y = 0f }, dir) / StepDt : float.NaN;
+        var fromStrike = Enumerable.Range(Math.Max(0, start - 6), Math.Min(6, start)).Any(k => samples[k].State == "strike");
+        return new GuardMiss(cls, n * StepDt, planned.Length() / reach, along / reach, planGap / reach, block,
+            command / n, steady / n, startSpeed, speed / n, fromStrike, sprang, plan.WalkSpeed, (plan.Move with { Y = 0f }).Length(), striking / (float)n);
 
         // 相手の刃（拳の打ちなら近い方の拳）の線と、線分 ab のいちばん近い距離 [m]。
         static float Gap(Pose now, bool weapon, Vector3 a, Vector3 b) =>
@@ -251,10 +284,10 @@ internal static class ForecastAudit
             var head = string.Create(Inv, $"{b.Time:0.00} s に {b.Zone} {b.Damage:0}: ");
             return b.Guard.Class switch
             {
-                "hopeless" => head + string.Create(Inv, $"外せない見込み（{b.Guard.Decided:0.00} s 前に守りを決めた。予備動作なら {MathF.Max(0f, b.LeadForecast):0.00} s 前に読めた）"),
+                "hopeless" => head + string.Create(Inv, $"気づいた時にはもう外せない（{b.Guard.Decided:0.00} s 前に守りを決めた。予備動作なら {MathF.Max(0f, b.LeadForecast):0.00} s 前に読めた）"),
                 "misread" => head + string.Create(Inv, $"読み違い: 計画どおり動いても刃の道に残る（体のずれ 計画 {b.Guard.Planned:0.00}・実際 {b.Guard.Moved:0.00} 腕）"),
                 "lagged" => head + string.Create(Inv, $"体が遅れた: 計画どおりなら外れた（体のずれ 計画 {b.Guard.Planned:0.00}・実際 {b.Guard.Moved:0.00} 腕）"),
-                _ => head + (b.State == "strike" ? "技の最中（守りは動いていない）" : b.Class == "unread" ? "読めなかった" : "構えのまま"),
+                _ => head + (b.State == "strike" ? "技の最中（守りは動いていない）" : b.Class == "disarmed" ? "武器を失って素手" : b.Class == "unread" ? "読めなかった" : "構えのまま"),
             };
         }
     }
@@ -315,7 +348,7 @@ internal static class ForecastAudit
     {
         var damage = blows.Sum(b => b.Damage);
         text.AppendLine(Inv, $"{title}: {blows.Count} blows, damage {damage:0.0}");
-        foreach (var cls in new[] { "windup", "motion", "unread" })
+        foreach (var cls in new[] { "windup", "motion", "unread", "disarmed" })
         {
             var part = blows.Where(b => b.Class == cls).ToList();
             var leadF = part.Where(b => b.LeadForecast >= 0f).Select(b => b.LeadForecast).DefaultIfEmpty(0f).Average();
@@ -349,8 +382,13 @@ internal static class ForecastAudit
                 var planned = c.Average(b => b.Guard.Planned);
                 var moved = c.Average(b => b.Guard.Moved);
                 var blockText = state == "block" ? string.Create(Inv, $", own blade within 0.1 arm of theirs {Share(c.Count(b => b.Guard.BlockGap < 0.1f), c.Count)}") : string.Empty;
+                var timed = c.Where(b => b.Guard.Decided >= 0.15f).ToList();
+                var feet = timed.Count == 0 ? string.Empty : string.Create(Inv,
+                    $"\n             decided >= 0.15 s ({timed.Count}): command along the plan {timed.Average(b => b.Guard.Command):0.00} walk, plan steady {timed.Average(b => b.Guard.Steady):0.00}, " +
+                    $"body speed along the plan at the decision {timed.Where(b => !float.IsNaN(b.Guard.StartSpeed)).Select(b => b.Guard.StartSpeed).DefaultIfEmpty(0f).Average():0.00} m/s, mean {timed.Average(b => b.Guard.MeanSpeed):0.00} m/s, " +
+                    $"plan move {timed.Average(b => b.Guard.PlanMove):0.00} walk, walk speed {timed.Average(b => b.Guard.WalkSpeed):0.00} m/s, right after a technique {Share(timed.Count(b => b.Guard.FromStrike), timed.Count)}, spring step {Share(timed.Count(b => b.Guard.Sprang), timed.Count)}, still striking {timed.Average(b => b.Guard.Striking):P0} of the steps");
                 text.AppendLine(Inv, $"    {cls,-8} {c.Count,4} ({Share(c.Count, part.Count)}), damage {c.Sum(b => b.Damage),6:0.0} ({Share(c.Sum(b => b.Damage), damage)}), decided {c.Average(b => b.Guard.Decided):0.000} s before, " +
-                    $"planned shift {planned:0.00} arm, moved {moved:0.00} arm, plan gap {c.Average(b => b.Guard.PlanGap):0.00} arm{blockText}; zones {string.Join(' ', c.GroupBy(b => b.Zone).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}"))}");
+                    $"planned shift {planned:0.00} arm, moved {moved:0.00} arm, plan gap {c.Average(b => b.Guard.PlanGap):0.00} arm{blockText}; zones {string.Join(' ', c.GroupBy(b => b.Zone).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}"))}{feet}");
             }
         }
 
@@ -375,6 +413,9 @@ internal static class ForecastAudit
     {
         private readonly SwordsmanBot? _bot = Find(inner);
 
+        /// <summary>武器を失ったら拳のボットへ替える包み。替わった後は剣士のボットが読まれず、守りの状態が止まったまま残るので、監査から外す。</summary>
+        private readonly DisarmedFallback? _fallback = FindFallback(inner);
+
         public ReadSample Last { get; set; } = previous?.Last ?? default;
 
         /// <summary>このラウンドまでに打ちの競りで捨てた技の数（<see cref="SwordsmanBot.Conceded"/>、ラウンドごとに作り直されたボットの和）。</summary>
@@ -382,6 +423,13 @@ internal static class ForecastAudit
 
         public FighterCommand Read(in FighterSense sense, float dt)
         {
+            if (_bot is not null && _fallback is { Disarmed: true })
+            {
+                var fists = inner.Read(sense, dt);
+                Last = Last with { State = "disarmed", Pose = null };
+                return fists;
+            }
+
             if (_bot is not null)
             {
                 var defense = _bot.Defense;
@@ -399,7 +447,8 @@ internal static class ForecastAudit
                 var blade = sense.OpponentBlade;
                 var pose = new Pose(sense.Self.Origin, top, bottom, blade.Present, blade.Hilt, blade.Tip, sense.OpponentLeft.Position, sense.OpponentRight.Position,
                     weapon.Held, weapon.Grip, weapon.Grip + (weapon.Blade * weapon.Reach), _bot.Defending ? _bot.Plan : null, _bot.Defense, sense.ArmReach, sense.Arena,
-                    _bot.Defending && _bot.Plan is { } plan ? WeaponDefense.PathShortfall(sense, plan.Threat, _bot.Defense, plan.Move, plan.Head, plan.WalkSpeed).Max : float.NaN);
+                    _bot.Defending && _bot.Plan is { } plan ? WeaponDefense.PathShortfall(sense, plan.Threat, _bot.Defense, plan.Move, plan.Head, plan.WalkSpeed).Max : float.NaN,
+                    command.MoveWorld, command.Step);
                 Last = Last with { State = _bot.Striking ? "strike" : _bot.Blocking ? "block" : _bot.Defending ? "evade" : "idle", Pose = pose };
             }
 
@@ -415,6 +464,28 @@ internal static class ForecastAudit
         private IFighterControl Inner => inner;
 
         /// <summary>包み（脳・倒れた相手への攻め・組み技）を、操作元の型の欄をたどってほどき、中の剣士を探す（道具だけの近道）。</summary>
+        private static DisarmedFallback? FindFallback(IFighterControl control)
+        {
+            for (var depth = 0; depth < 8; depth++)
+            {
+                if (control is DisarmedFallback fallback)
+                {
+                    return fallback;
+                }
+
+                var next = control.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                    .Where(f => typeof(IFighterControl).IsAssignableFrom(f.FieldType)).Select(f => f.GetValue(control) as IFighterControl).FirstOrDefault(c => c is not null);
+                if (next is null)
+                {
+                    return null;
+                }
+
+                control = next;
+            }
+
+            return null;
+        }
+
         private static SwordsmanBot? Find(IFighterControl control)
         {
             for (var depth = 0; depth < 8; depth++)

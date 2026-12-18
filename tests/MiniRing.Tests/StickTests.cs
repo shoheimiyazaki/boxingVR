@@ -5,6 +5,7 @@ namespace MiniRing.Tests;
 
 /// <summary>棒人形でモーションを考える道具（docs/STICK_MOTION.md）が、ゲームの体と同じ物を表し、力学が保存則を守るか。</summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class StickTests
 {
     private static readonly Lazy<StickBody> Body = new(() => StickBody.Standard());

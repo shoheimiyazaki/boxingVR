@@ -20,7 +20,16 @@ public sealed class GroundFormIngestTests
     private static IReadOnlyList<GroundSwingMeter.Swing> Run(string attackerId, string move, bool forms) =>
     [
         .. Seeds.Select(seed => GroundSwingMeter.Measure(CharacterRoster.Get(attackerId), CharacterRoster.Get("daichi"), move, seed,
-            corners => corners with { CpuWeaponStyle = corners.CpuWeaponStyle! with { Ground = (corners.CpuWeaponStyle.Ground ?? GroundTuning.Default) with { UseForms = forms } } }))
+            corners => corners with
+            {
+                // 倒れた相手への型だけを比べる: 倒すまでの立ち合いは振りかぶりながら詰める踏み込み（判断の版 124、SwordLunge.Approach）の前のまま。
+                // 詰め方が変わると倒れ方・受け手の腕が変わり、型と寸法の振りかぶりの標本が入れ替わる（jin の cut で型 0.70 / 寸法 0.80 m）。
+                CpuWeaponStyle = corners.CpuWeaponStyle! with
+                {
+                    Ground = (corners.CpuWeaponStyle.Ground ?? GroundTuning.Default) with { UseForms = forms },
+                    Lunge = corners.CpuWeaponStyle.Lunge is { } lunge ? lunge with { Approach = 0f } : null,
+                },
+            }))
             .OfType<GroundSwingMeter.Swing>(),
     ];
 
