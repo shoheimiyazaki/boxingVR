@@ -29,7 +29,7 @@ internal static class ForecastAudit
     /// <summary>予備動作の読みが今の読みより、この秒数以上早ければ「予備動作で早く読めた」 [s]（反応の 1 段 ≈ 12 歩）。</summary>
     private const float Earlier = 0.05f;
 
-    public static readonly string[] OptionNames = ["who", "opponents", "seeds", "seconds", "strike-speed", "parallel", "out"];
+    public static readonly string[] OptionNames = ["who", "opponents", "seeds", "seconds", "strike-speed", "parallel", "out", "video", "fps"];
 
     /// <summary>1 歩の読み。</summary>
     /// <param name="Plain">今の読み（Forecast = false）で脅威を読んだ。</param>
@@ -79,6 +79,12 @@ internal static class ForecastAudit
 
         var seeds = o.List("seeds", ["101", "102", "103", "104"]).Select(s => int.Parse(s, Inv)).ToList();
         var seconds = o.Float("seconds", 40f, min: 1f);
+        if (o.Get("video") is { } videoPath)
+        {
+            MakeVideo(who, opponents[0], seeds[0], seconds, o.Float("strike-speed", 10f, min: 0.5f), videoPath, o.Int("fps", 60, min: 10));
+            return 0;
+        }
+
         var strikeSpeed = o.Float("strike-speed", 10f, min: 0.5f);
         var parallel = o.Int("parallel", 2, min: 1);
         var jobs = seeds.SelectMany(seed => opponents.Select(opp => (Seed: seed, Opp: opp))).ToList();
@@ -101,7 +107,8 @@ internal static class ForecastAudit
     }
 
     /// <summary>1 試合を回し、赤が受けた打ちと、読みのあった歩の数（全部・今の読み・予備動作の読み・そのうち振りかぶりの読み）と、試合の結果を返す。</summary>
-    internal static (List<Blow> Blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded) Reads, RosterLeague.BoutOutcome Outcome) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed)
+    internal static (List<Blow> Blows, (int Steps, int Plain, int Forecast, int Swing, int Conceded) Reads, RosterLeague.BoutOutcome Outcome) Audit(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed,
+        Action<BoxingGame, float, string>? frame = null)
     {
         var samples = new List<ReadSample>();
         AuditControl? red = null;
@@ -111,6 +118,7 @@ internal static class ForecastAudit
             observe: (game, i) =>
             {
                 samples.Add(red?.Last ?? default);
+                frame?.Invoke(game, (i + 1) * StepDt, samples[^1].State ?? "idle");
                 if (red is not null)
                 {
                     red.Last = default;
@@ -212,6 +220,43 @@ internal static class ForecastAudit
         static float Gap(Pose now, bool weapon, Vector3 a, Vector3 b) =>
             weapon && now.Blade ? WeaponDefense.Nearest(now.Hilt, now.Tip, a, b).Gap
             : MathF.Min(Vector3.Distance(now.FistLeft, WeaponDefense.ClosestOnSegment(now.FistLeft, a, b)), Vector3.Distance(now.FistRight, WeaponDefense.ClosestOnSegment(now.FistRight, a, b)));
+    }
+
+    /// <summary>
+    /// 1 試合（<paramref name="opp"/>・<paramref name="seed"/>）を、監査と同じ試合のまま動画に撮る（<c>--video</c>）。先に 1 度回して受けた打ちを分け、2 度目に撮りながら、
+    /// 赤の行に赤のしていること、青の行に近くの受けた打ち（当たる 1 秒前から 0.6 秒後まで）の分け方・守りを決めてからの時間・計画と実際の体のずれを書く。
+    /// </summary>
+    private static void MakeVideo(FighterCharacter who, FighterCharacter opp, int seed, float seconds, float strikeSpeed, string path, int fps)
+    {
+        var (blows, _, _) = Audit(who, opp, seed, seconds, strikeSpeed);
+        foreach (var b in blows)
+        {
+            Console.Error.WriteLine(string.Create(Inv, $"  {b.Time:0.000} {b.Kind} {b.Zone} {b.Damage:0.0} {b.State} {b.Class} | {b.Guard.Class} {b.Guard.Decided:0.000} {b.Guard.Planned:0.00} {b.Guard.Moved:0.00}"));
+        }
+
+        new SparVideo(1920, 1080, fps).MakeCustom($"守りの監査: 赤 {who.Id}（剣士の守り）対 青 {opp.Id}・種 {seed}", step =>
+        {
+            Audit(who, opp, seed, seconds, strikeSpeed, (game, t, state) =>
+            {
+                var near = blows.Where(b => b.Time > t - 0.6f && b.Time < t + 1f).OrderBy(b => MathF.Abs(b.Time - t)).FirstOrDefault();
+                step(game, t, string.Create(Inv, $"{t:0.00} s  赤（守り）: {StateWord(state)}"), near is null ? "" : Describe(near));
+            });
+            return string.Create(Inv, $"{blows.Count} blows");
+        }, null, path, Console.Error);
+
+        static string StateWord(string state) => state switch { "strike" => "技の最中", "block" => "受け", "evade" => "外し（足と頭）", _ => "構え" };
+
+        static string Describe(Blow b)
+        {
+            var head = string.Create(Inv, $"{b.Time:0.00} s に {b.Zone} {b.Damage:0}: ");
+            return b.Guard.Class switch
+            {
+                "hopeless" => head + string.Create(Inv, $"外せない見込み（{b.Guard.Decided:0.00} s 前に守りを決めた。予備動作なら {MathF.Max(0f, b.LeadForecast):0.00} s 前に読めた）"),
+                "misread" => head + string.Create(Inv, $"読み違い: 計画どおり動いても刃の道に残る（体のずれ 計画 {b.Guard.Planned:0.00}・実際 {b.Guard.Moved:0.00} 腕）"),
+                "lagged" => head + string.Create(Inv, $"体が遅れた: 計画どおりなら外れた（体のずれ 計画 {b.Guard.Planned:0.00}・実際 {b.Guard.Moved:0.00} 腕）"),
+                _ => head + (b.State == "strike" ? "技の最中（守りは動いていない）" : b.Class == "unread" ? "読めなかった" : "構えのまま"),
+            };
+        }
     }
 
     /// <summary>当たった歩から遡り、読みが途切れずに（<see cref="Gap"/> まで許す）続いていた最も早い時刻までの長さ [s]。当たる直前 <see cref="Gap"/> に読みが無ければ −1。</summary>
