@@ -46,37 +46,43 @@ public static class StaffForms
 
     private static readonly Lazy<IReadOnlyList<SwordMotion>> FormList = new(Make);
 
+    /// <summary>
+    /// 型に的を通る時刻（<see cref="SwordMotion.Strikes"/>）を付ける。手作りの型は踏み込む鍵（<c>Step</c> の付いた鍵: 先の端が前へ出きって的を通る所）の時刻。
+    /// 届きの時間の表・打ちで腕を伸ばしきる通り道（<see cref="MotionAim.Extended"/>）・打ちの時の余りの測定がこの時刻を使う（2026-12-18、判断の版 125）。
+    /// </summary>
+    private static SwordMotion Struck(SwordMotion motion, params float[] strikes) => motion with { Strikes = strikes };
+
     private static IReadOnlyList<SwordMotion> Make() =>
     [
-        SwordForms.FromKeys("tsuki", [
+        Struck(SwordForms.FromKeys("tsuki", [
             Hold(0f, Chudan), Hold(0.2f, Chudan),
             new(0.5f, new Vector3(-0.35f, 0.00f, 0.61f), 0.35f, 0.15f, Twist: -0.1f),
             new(0.72f, new Vector3(-0.26f, 0.09f, 0.90f), 0.25f, 0.10f, Step: 1.8f, Lean: 0.15f, Twist: 0.2f),
             new(0.92f, new Vector3(-0.26f, 0.08f, 0.90f), 0.25f, 0.10f, Lean: 0.12f, Twist: 0.2f),
             Hold(1.5f, Chudan),
-        ], Spacing),
-        SwordForms.FromKeys("uchi-oroshi", [
+        ], Spacing), 0.72f),
+        Struck(SwordForms.FromKeys("uchi-oroshi", [
             Hold(0f, Chudan), Hold(0.2f, Chudan),
             new(0.8f, new Vector3(-0.47f, 0.50f, 0.40f), 0.36f, 1.42f, Twist: -0.2f),
             new(1.3f, new Vector3(-0.30f, 0.00f, 0.90f), 0.30f, -0.15f, Step: 1.6f, Lean: 0.12f, Twist: 0.2f),
             new(1.55f, new Vector3(-0.30f, -0.20f, 0.85f), 0.30f, -0.30f, Lean: 0.1f, Twist: 0.15f),
             Hold(2.3f, Chudan),
-        ], Spacing),
-        SwordForms.FromKeys("yoko-uchi", [
+        ], Spacing), 1.3f),
+        Struck(SwordForms.FromKeys("yoko-uchi", [
             Hold(0f, Chudan), Hold(0.2f, Chudan),
             new(0.6f, new Vector3(-0.75f, 0.13f, 0.28f), -0.63f, 0.14f, Twist: -0.35f),
             new(0.88f, new Vector3(-0.11f, 0.11f, 0.78f), 0.81f, 0.12f, Step: 1.4f, Lean: 0.08f, Twist: 0.35f),
             new(1.1f, new Vector3(-0.01f, 0.07f, 0.69f), 1.07f, 0.14f, Twist: 0.3f),
             Hold(1.8f, Chudan),
-        ], Spacing),
-        SwordForms.FromKeys("ashi-barai", [
+        ], Spacing), 0.88f),
+        Struck(SwordForms.FromKeys("ashi-barai", [
             Hold(0f, Chudan), Hold(0.2f, Chudan),
             new(0.6f, new Vector3(-0.75f, -0.60f, 0.37f), -0.52f, -0.42f, Twist: -0.3f, Lean: 0.1f),
             new(0.9f, new Vector3(-0.27f, -0.60f, 0.71f), 0.46f, -0.53f, Step: 1.2f, Lean: 0.2f, Twist: 0.3f),
             new(1.1f, new Vector3(-0.16f, -0.57f, 0.54f), 0.83f, -0.48f, Lean: 0.15f, Twist: 0.3f),
             Hold(1.8f, Chudan),
-        ], Spacing),
-        SwordForms.FromKeys("gaeshi", [
+        ], Spacing), 0.9f),
+        Struck(SwordForms.FromKeys("gaeshi", [
             Hold(0f, Chudan), Hold(0.2f, Chudan),
             // 前の端で打ち下ろし、そのまま棒を縦に回し続けて（右の脇の縦の面）、後ろの端が頭の上から前へ打ち下ろす。
             // 打ち終えたら棒を縦に立てて（ほぼ真上）、前後を持ち直さずに向きを戻す。
@@ -89,6 +95,6 @@ public static class StaffForms
             new(2.05f, new Vector3(-0.45f, 0.38f, 0.41f), 3.43f, 1.27f),
             new(2.25f, new Vector3(-0.46f, 0.40f, 0.49f), 0.45f, 1.27f),
             Hold(2.9f, Chudan),
-        ], Spacing),
+        ], Spacing), 0.95f, 1.62f),
     ];
 }

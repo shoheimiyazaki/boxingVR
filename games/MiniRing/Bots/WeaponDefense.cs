@@ -392,6 +392,62 @@ public static class WeaponDefense
         return best;
     }
 
+    /// <summary>
+    /// 見込みの守り（<see cref="SwordDefense.Guess"/>）: 相手の武器の線（と拳）のそれぞれを「今から振られたら」と読み（止まった所・今の動きからの
+    /// <see cref="SwingForecast"/>。打ちの速さは <see cref="SwordDefense.StrikeSpeed"/>）、着くまでの時間が、自分がその線の届く範囲（肩からの球）の外へ
+    /// 歩いて出る時間より短いものの中で、いちばん早く着くものを返す。どれも外へ出られる間に合うなら null（確かな読みを待ってよい）。
+    /// 出る時間は、止まった所から加速度 <see cref="SwordDefense.GuessAccel"/> で歩く速さ <paramref name="walkSpeed"/> まで上げて進む時間（自分の速度は感覚に無いので、止まっていると見込む）。
+    /// </summary>
+    public static WeaponThreat? Guess(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed)
+    {
+        ArgumentNullException.ThrowIfNull(lines);
+        ArgumentNullException.ThrowIfNull(defense);
+        var reach = sense.ArmReach;
+        var (top, bottom) = BodyLine(sense);
+        WeaponThreat? best = null;
+        foreach (var line in lines)
+        {
+            var near = ClosestOnSegment(line.Shoulder, top, bottom);
+            var outward = near - line.Shoulder;
+            var inside = line.LimitAt(1f) + (defense.Margin * reach) - outward.Length();
+            if (inside <= 0f || SwingForecast.Read(line, top, bottom, defense.StrikeSpeed * reach) is not { } swing)
+            {
+                continue; // 届く範囲の外にいる（見込みの打ちも着かない）か、読めない
+            }
+
+            WeaponThreat? hit = null;
+            var gap = float.MaxValue;
+            ReadSwing(swing, line, line.Length < 1e-4f ? 1 : LineSamples, top, bottom, defense, reach, ref hit, ref gap);
+            if (hit is not { } threat)
+            {
+                continue;
+            }
+
+            var escape = EscapeTime(inside, 0f, walkSpeed, defense.GuessAccel);
+            if (threat.Time < escape && (best is null || threat.Time < best.Value.Time))
+            {
+                best = threat;
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>距離 <paramref name="distance"/> を、速さ <paramref name="speed"/> から加速度 <paramref name="accel"/> で <paramref name="top"/> まで上げて進む時間 [s]。</summary>
+    public static float EscapeTime(float distance, float speed, float top, float accel)
+    {
+        if (top <= speed)
+        {
+            return distance / MathF.Max(1e-3f, speed);
+        }
+
+        var rampTime = (top - speed) / accel;
+        var rampDistance = (speed + top) * 0.5f * rampTime;
+        return distance <= rampDistance
+            ? (-speed + MathF.Sqrt((speed * speed) + (2f * accel * distance))) / accel
+            : rampTime + ((distance - rampDistance) / top);
+    }
+
     /// <summary>予備動作から読んだ軌道（<see cref="SwingForecast"/>）の上の点を <see cref="SwordDefense.Horizon"/> 秒先まで進め、体の線へ近づく初めての所を <see cref="Read"/> と同じ決まりで比べる。</summary>
     private static void ReadSwing(in SwingForecast swing, in WeaponLine line, int samples, Vector3 top, Vector3 bottom, SwordDefense defense, float reach, ref WeaponThreat? best, ref float bestGap)
     {
