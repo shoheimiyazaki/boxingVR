@@ -182,6 +182,8 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | 動きの並べ比べ・人の幅 | `... motioncard --scene sword --char jin --form shomen --tune textbook\|trained --card no --out media_tmp/motion/<名前>` を 2〜3 本撮って `py -3 tools/motioncard.py --compare a.motion.json,b.motion.json --labels 教科書,教育`。人の幅は `... motionhuman`。動画（`video`・`imitate`）の左下に撮った物（コマンド・種・版）が焼き込まれる |
 | 動画を 1 枚で見る | `py -3 tools/sheet.py docs/video/<名前>.mp4 --count 12`（`<名前>.sheet.png`。区間は `--from/--to`、決まった時刻は `--times`） |
 
+**動画・画像の出力先（2026-12-19、ユーザーの指定）**: ワークツリーを消すと中の動画も消えるので、動画・撮影物・大きな生の記録は **リポジトリより上の `E:/repos/ClaudeProjects/vgv-media/<題>/`**（git の外・ワークツリーの外）へ出す（`--out` にその絶対パスを渡す。ワークツリーの中の `media_tmp/` は使わない）。報告にはそのパスを書く。
+
 撮った動画・記録は、世代を区切るときに `media/<世代>/` へ移し、`docs/MEDIA.md` に足す。動画を縮めるときは**音を残す**: `ffmpeg -i in.mp4 -vcodec libx264 -crf 30 -preset slow -vf scale=960:-2 -c:a aac -b:a 96k out_small.mp4`（`-an` は音を消す）。
 
 ## 6. 過去の失敗から（同じことをしない）
