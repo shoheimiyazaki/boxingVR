@@ -33,3 +33,4 @@
 ## 4. 記録
 
 - g0（2026-12-19）: jin-b6 の脳（b6-policy）＋ 戦術の考えの違う 8 本。結果は `docs/arena/ladder/katana-ippon/evo/g0/pool.md`。
+- g1〜g4・jin-i1 / nt1 / gs1 / gs2 / ss1 / lr1（2026-12-19）: 1 位 jin-f1-t2 との試合は同じ教育の同時の飛び込みで全部相打ち。間合いの外から首切り・前蹴りを先に出すと 1 位には全勝（使っていない種でも）、2〜4 位には教育のまま以下。続きと数字は [HANDOFF_KATANA_IPPON_EVOLUTION_2026-12-19.md](HANDOFF_KATANA_IPPON_EVOLUTION_2026-12-19.md)。
