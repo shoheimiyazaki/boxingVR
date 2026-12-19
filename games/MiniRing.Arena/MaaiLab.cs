@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using MiniRing.Bots;
@@ -253,7 +253,9 @@ internal static class MaaiLab
         {
             if (!_open.TryGetValue("W", out var o))
             {
-                Start("W?", "(構えの武器が自分を斬った)", "other", now, d).SelfCells = cells;
+                // 削れた（cells > 0）接触だけを「斬った」と数える。削れ無しの触れ合い（棒が自分の肘に触れ続ける・刀が腹に添う）は別の行にする
+                // （2026-12-19: jin・daichi の接触の 98% は <5 m/s の削れ無しで、回数だけでは武器の動きの質を測れなかった。docs/arena/roster_followup_2026-12-19.md §2）。
+                Start("W?", cells > 0 ? "(構えの武器が自分を斬った)" : "(構えの武器が自分に触れた: 削れ無し)", "other", now, d).SelfCells = cells;
                 Close("W?");
                 return;
             }
