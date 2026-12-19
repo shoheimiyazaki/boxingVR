@@ -2890,6 +2890,9 @@ public sealed partial class Fighter
         return IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegTorqueGain : 1f;
     }
 
+    /// <summary>脚のサーボの最大の速さ [rad/s]（歩く足は 5.958 = Aigis の既定 10 を人形の単位から実物大へ。膝の制御で蹴っている脚は <see cref="FootworkTuning.KickLegServoSpeed"/>）。</summary>
+    private float KneeKickSpeed(bool aigisLeft) => IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegServoSpeed : LegServoSpeed;
+
     /// <summary>この脚が膝の制御（蹴り）で動かされているか。倍率（<see cref="FootworkTuning.KickLegTorqueGain"/>）が 1 でも蹴りと分かるよう、倍率の値で見分けない。</summary>
     private bool IsKneeKicking(bool aigisLeft)
     {
@@ -2904,8 +2907,7 @@ public sealed partial class Fighter
         return false;
     }
 
-    /// <summary>脚の股・膝のサーボの最大の速さ [rad/s]（<see cref="FootworkTuning.LegServoSpeed"/>）。</summary>
-    private float LegServoSpeed => _tuning.Footwork.LegServoSpeed;
+    private const float LegServoSpeed = 5.958f;
 
     /// <summary>直前の <see cref="SetServoScale"/> の強さの倍率（蹴る脚のサーボの取り置き <see cref="BudgetKickLegServos"/> が同じ値を使う）。</summary>
     private float _servoScale = 1f;
@@ -2933,16 +2935,16 @@ public sealed partial class Fighter
         var left = t * MathF.Max(0.01f, LegStrength(true)) * KneeKickTorque(true);
         if (!UsesJointDrive && Changed(0, left))
         {
-            SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, LegServoSpeed);
-            SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, LegServoSpeed);
+            SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, KneeKickSpeed(true));
+            SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, KneeKickSpeed(true));
             SetTwistStrength(_legParts[Footwork.Rear].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * left);
         }
 
         var right = t * MathF.Max(0.01f, LegStrength(false)) * KneeKickTorque(false);
         if (!UsesJointDrive && Changed(4, right))
         {
-            SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, LegServoSpeed);
-            SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, LegServoSpeed);
+            SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, KneeKickSpeed(false));
+            SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, KneeKickSpeed(false));
             SetTwistStrength(_legParts[Footwork.Lead].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * right);
         }
 
@@ -3011,7 +3013,7 @@ public sealed partial class Fighter
         var region = LegRegion(leg);
         var allowance = _budget[(int)region] * _tuning.StaminaServoShare * 0.5f;
         var strength = _tuning.TorqueScale * _servoScale * MathF.Max(0.01f, LegStrength(leg.AigisLeft)) * KneeKickTorque(leg.AigisLeft) * VigorOf(region);
-        var speed = LegServoSpeed;
+        var speed = KneeKickSpeed(leg.AigisLeft);
         if (_world.HasConstraint(leg.HipServo))
         {
             SetAngularStrength(leg.HipServo, _tuning.LegServoHz, ReserveServo(region, leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque * strength, allowance, dt), speed);

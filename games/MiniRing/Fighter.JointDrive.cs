@@ -206,7 +206,7 @@ public sealed partial class Fighter
             var index = (int)region;
             var unassigned = 4;
             var strength = scale * _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(region);
-            var speed = LegServoSpeed;
+            var speed = KneeKickSpeed(leg.AigisLeft);
             Set(leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque, angular: true);
             Set(leg.KneeServo, leg.Thigh, leg.Shin, _tuning.KneeMaxTorque);
             Set(leg.AnkleServo, leg.Shin, leg.Heel, _tuning.AnkleMaxTorque);
