@@ -403,7 +403,7 @@ public sealed class VoxelContactTests
     }
 
     /// <summary>板の縁（厚さ 2.5 mm の板の薄い縁）から当てて、ゲルから斬り取ったセルの数と、使ったエネルギーの合計。<paramref name="edge"/> は縁の楔（無ければ whole cell の縁）。</summary>
-    private static (int Removed, float Spent) Struck(float speed, bool edgeOn, EdgeSection? edge, float behind = 0f, bool behindInBlow = false, int steps = 30)
+    private static (int Removed, float Spent) Struck(float speed, bool edgeOn, EdgeSection? edge, float behind = 0f, float blowBehind = 0f, int steps = 30)
     {
         using var world = World();
         var gel = GelBlock(world);
@@ -417,7 +417,7 @@ public sealed class VoxelContactTests
             var sp = world.GetState(plate.BodyId);
             var sg = world.GetState(gel.BodyId);
             world.Step(Dt);
-            var r = VoxelContact.Resolve(plate, sp, gel, sg, massBehindA: behind, behindInBlow: behindInBlow);
+            var r = VoxelContact.Resolve(plate, sp, gel, sg, massBehindA: behind, blowBehindA: blowBehind);
             removed += r.RemovedB.Count;
             spent += r.EnergySpent;
         }
@@ -497,10 +497,10 @@ public sealed class VoxelContactTests
     public void TheMassBehindABlade_AddsToTheEnergyItCutsWith_OnlyWhenAsked_AndNeverBeyondTheStruckSide()
     {
         var alone = Struck(1.5f, edgeOn: true, edge: null);
-        var pressedOnly = Struck(1.5f, edgeOn: true, edge: null, behind: 3f, behindInBlow: false);
-        var carried = Struck(1.5f, edgeOn: true, edge: null, behind: 3f, behindInBlow: true);
-        var carriedNothing = Struck(1.5f, edgeOn: true, edge: null, behind: 0f, behindInBlow: true);
-        var carriedMore = Struck(1.5f, edgeOn: true, edge: null, behind: 30f, behindInBlow: true);
+        var pressedOnly = Struck(1.5f, edgeOn: true, edge: null, behind: 3f);
+        var carried = Struck(1.5f, edgeOn: true, edge: null, blowBehind: 3f);
+        var carriedNothing = Struck(1.5f, edgeOn: true, edge: null, blowBehind: 0f);
+        var carriedMore = Struck(1.5f, edgeOn: true, edge: null, blowBehind: 30f);
         Assert.AreEqual(alone.Spent, pressedOnly.Spent, "a mass that only presses beneath a held face does not change what the blow cuts");
         Assert.AreEqual(alone.Spent, carriedNothing.Spent, "no mass behind adds nothing");
         Assert.IsGreaterThan(alone.Spent, carried.Spent, "the arm behind the blade cuts more than the blade alone");

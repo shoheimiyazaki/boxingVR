@@ -259,7 +259,7 @@ public static class VoxelContact
     /// One pair for <see cref="ResolveFirst"/>: the arguments of <see cref="Resolve"/>.
     /// </summary>
     public readonly record struct Pair(VoxelBody A, BodyState ABefore, VoxelBody B, BodyState BBefore, Vector3 DriveA = default, Vector3 DriveB = default,
-        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true, float SpacingFactor = 1f, bool BehindInBlow = false);
+        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true, float SpacingFactor = 1f, float BlowBehindA = 0f);
 
     /// <summary>
     /// Resolves the pairs from <paramref name="from"/> on, in order, and stops at the first that touches (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-5 の 4):
@@ -281,7 +281,7 @@ public static class VoxelContact
         for (var p = from; p < pairs.Count; p++)
         {
             var pair = pairs[p];
-            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor, pair.BehindInBlow);
+            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor, pair.BlowBehindA);
             if (hit.Touched)
             {
                 return (p, hit);
@@ -445,17 +445,18 @@ public static class VoxelContact
     /// summary). It acts on the field (the coarser grid); a caller whose two bodies are both solid things (two weapons, two gloves:
     /// which of them is the field is only which grid is coarser) passes false.</param>
     /// <param name="spacingFactor">How many times coarser than usual the sweep's samples are (1 = as always; only the number of samples changes, not the push-out step).</param>
-    /// <param name="behindInBlow">
-    /// Whether the mass joined behind each side (<paramref name="massBehindA"/>, <paramref name="massBehindB"/>) also counts in the energy the blow
-    /// spends cutting (false = as always: it only presses beneath a face that held). A held blade passes true: the arm and the body behind it
-    /// (the chain's effective mass at the point struck, along the blow) move on with the blade into the cut, in place of a steady push (drive).
-    /// The energy is that of the blade and the chain over the struck side's own mass in series (the sweep's BlowMass), so a light
+    /// <param name="blowBehindA">
+    /// Mass [kg] joined behind <paramref name="a"/> that counts only in the energy the blow spends cutting (0 = as always; the mass of
+    /// <paramref name="massBehindA"/> only presses beneath a face that held). A held blade passes the arm and the body behind it (the chain's
+    /// effective mass at the point struck, along the blow), which move on with the blade into the cut in place of a steady push (drive). It is kept apart
+    /// from <paramref name="massBehindA"/> so that the contact's momentum exchange and its pressing beneath a face stay as they were (the reaction on the
+    /// blade is its own). The energy is that of the blade and the chain over the struck side's own mass in series (the sweep's BlowMass), so a light
     /// thing struck (a head) caps what the arm can add.
     /// </param>
     public static VoxelContactResult Resolve(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore, Vector3 driveA = default, Vector3 driveB = default,
-        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f, bool behindInBlow = false)
+        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindA = 0f)
     {
-        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, behindInBlow));
+        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, blowBehindA));
         var runStart = StepProfile.Begin();
         var hit = open.Sweep.Run();
         StepProfile.End(StepProfile.Slot.SweepRun, runStart);
@@ -484,7 +485,7 @@ public static class VoxelContact
         // The sweep moves the probe into the field: what pushes it on is the probe's drive less the field's.
         var setupStart = StepProfile.Begin();
         var sweep = new Sweep(probe, probeBefore, field, fieldBefore, aFiner ? pair.DriveA - pair.DriveB : pair.DriveB - pair.DriveA,
-            aFiner ? pair.MassBehindA : pair.MassBehindB, aFiner ? pair.MassBehindB : pair.MassBehindA, pair.PressBeneath, pair.SpacingFactor, pair.BehindInBlow);
+            aFiner ? pair.MassBehindA : pair.MassBehindB, aFiner ? pair.MassBehindB : pair.MassBehindA, pair.PressBeneath, pair.SpacingFactor, aFiner ? pair.BlowBehindA : 0f, aFiner ? 0f : pair.BlowBehindA);
         StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
         return new Opened(pair, sweep, aFiner);
     }
@@ -915,8 +916,9 @@ public static class VoxelContact
         /// <summary>Whether a face of the field that held passes the blow on beneath it (see <see cref="Resolve"/>'s pressBeneath).</summary>
         private readonly bool _pressBeneath;
 
-        /// <summary>Whether the mass behind each side also counts in the energy spent cutting (see <see cref="Resolve"/>'s behindInBlow).</summary>
-        private readonly bool _behindInBlow;
+        /// <summary>Mass behind each side that counts only in the energy spent cutting (see <see cref="Resolve"/>'s blowBehindA).</summary>
+        private readonly float _blowBehindProbe;
+        private readonly float _blowBehindField;
 
         /// <summary>The probe's edge wedge (<see cref="VoxelBody.Edge"/>) when the field is not a blade too (two edges meeting keep the whole-cell contact), else null.</summary>
         private readonly EdgeSection? _edge;
@@ -949,9 +951,10 @@ public static class VoxelContact
         /// <summary>The overlap kernel's constants for this sweep (<see cref="OverlapKernel"/>).</summary>
         private readonly OverlapKernel.Sweep _kernelSweep;
 
-        public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true, float spacingFactor = 1f, bool behindInBlow = false)
+        public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindProbe = 0f, float blowBehindField = 0f)
         {
-            _behindInBlow = behindInBlow;
+            _blowBehindProbe = MathF.Max(0f, blowBehindProbe);
+            _blowBehindField = MathF.Max(0f, blowBehindField);
             _edge = field.Edge is null ? probe.Edge : null;
             _pressBeneath = pressBeneath;
             _drive = drive;
@@ -2163,7 +2166,8 @@ public static class VoxelContact
                 SampleSpacing = _sample,
                 MaxPushOut = MaxPushOut,
                 PressBeneath = _pressBeneath ? 1 : 0,
-                BehindInBlow = _behindInBlow ? 1 : 0,
+                BlowBehindProbe = _blowBehindProbe,
+                BlowBehindField = _blowBehindField,
                 EdgeOn = _edge is null ? 0 : 1,
                 EdgeAxis = _edge?.ThinAxis ?? 0,
                 EdgeTan = _edge?.TanHalfAngle ?? 0f,
@@ -2689,7 +2693,7 @@ public static class VoxelContact
             // Only the part of the motion that comes in across the face pays for pressing into it (cos² of the angle of incidence): a graze or a slide
             // (a held staff brushing an arm, a club dragged over skin at a few m/s with almost no push in) is friction, not a blow: counting its
             // whole kinetic energy through the give made a 0.1 m/s approach at 3 m/s sideways press with hundreds of newtons and shave skin.
-            var energy = 0.5f * (_behindInBlow ? BlowMass(point, direction) : mEff) * approach * approach;
+            var energy = 0.5f * (_blowBehindProbe > 0f || _blowBehindField > 0f ? BlowMass(point, direction, _blowBehindProbe, _blowBehindField) : mEff) * approach * approach;
             var drive = MathF.Max(0f, Vector3.Dot(_drive, direction)); // only the push along the blow drives it on
             var left = energy;
             var frontStart = StepProfile.Begin();
@@ -3910,11 +3914,11 @@ public static class VoxelContact
         /// The blow's effective mass along <paramref name="direction"/> at <paramref name="point"/>: as <see cref="EffectiveMass"/>,
         /// with the mass joined behind each side added to that side (a side that cannot move stays immovable).
         /// </summary>
-        private float BlowMass(Vector3 point, Vector3 direction)
+        private float BlowMass(Vector3 point, Vector3 direction, float extraProbe = 0f, float extraField = 0f)
         {
             static float Side(float inverse, float behind) => inverse <= 1e-12f ? 0f : 1f / ((1f / inverse) + behind);
-            var inverse = Side(InverseMass(_probe.BodyId, _probeNow, point, direction), _probeBehind)
-                + Side(InverseMass(_field.BodyId, _fieldNow, point, direction), _fieldBehind);
+            var inverse = Side(InverseMass(_probe.BodyId, _probeNow, point, direction), _probeBehind + extraProbe)
+                + Side(InverseMass(_field.BodyId, _fieldNow, point, direction), _fieldBehind + extraField);
             return inverse > 1e-12f ? 1f / inverse : 0f;
         }
 

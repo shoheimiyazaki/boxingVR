@@ -87,8 +87,8 @@ public static class RunKernel
         /// <summary>Beneath a held face: on (1) or off, the column step and reach [m], a field cell's volume [m³], the stain of a crushed cell's neighbours.</summary>
         public int PressBeneath;
 
-        /// <summary>1 if the mass behind each side also counts in the energy spent cutting (VoxelContact's behindInBlow).</summary>
-        public int BehindInBlow;
+        /// <summary>Mass behind each side that counts only in the energy spent cutting (VoxelContact's blowBehindA).</summary>
+        public float BlowBehindProbe, BlowBehindField;
 
         /// <summary>The probe's edge wedge (VoxelContact's _edge; EdgeSection): on or off, the thin axis, the wedge's tangent and radius, the cell's size along the axis;
         /// and, per blow, the blow's direction across the thin axis (EdgeThin) and along the others (EdgeSide) in the probe's frame.</summary>
@@ -365,7 +365,7 @@ public static class RunKernel
         var localAlong = KMath.Rotate(KMath.Conjugate(c.FieldOrientation), direction);
         var mass = EffectiveMass(c, point, direction);
         var blowEnergy = 0.5f * BlowMass(c, point, normal) * approach * approach;
-        var energy = 0.5f * (c.BehindInBlow != 0 ? BlowMass(c, point, direction) : mass) * approach * approach; // only the approach across the face presses in (VoxelContact.Run)
+        var energy = 0.5f * (c.BlowBehindProbe > 0f || c.BlowBehindField > 0f ? BlowMass(c, point, direction, c.BlowBehindProbe, c.BlowBehindField) : mass) * approach * approach; // only the approach across the face presses in (VoxelContact.Run)
         var drive = MathF.Max(0f, KMath.Dot(c.DriveVector, direction));
 
         // The field's face across the blow (the swept box first: thread 0 sums the lazy bricks' cells).
@@ -509,9 +509,9 @@ public static class RunKernel
     }
 
     /// <summary>As <see cref="EffectiveMass"/>, with the mass joined behind each side added to that side (VoxelContact's BlowMass).</summary>
-    private static float BlowMass(in Consts c, KVec3 point, KVec3 direction)
+    private static float BlowMass(in Consts c, KVec3 point, KVec3 direction, float extraProbe = 0f, float extraField = 0f)
     {
-        var inverse = Side(c.ProbeBody.InverseMass(point, direction), c.ProbeBody.Behind) + Side(c.FieldBody.InverseMass(point, direction), c.FieldBody.Behind);
+        var inverse = Side(c.ProbeBody.InverseMass(point, direction), c.ProbeBody.Behind + extraProbe) + Side(c.FieldBody.InverseMass(point, direction), c.FieldBody.Behind + extraField);
         return inverse > 1e-12f ? 1f / inverse : 0f;
     }
 
