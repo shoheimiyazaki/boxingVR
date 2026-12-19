@@ -684,15 +684,8 @@ public sealed partial class Fighter
         leg.LastError = ankleTarget - ankle;
         var mass = _world.GetMass(leg.Heel) + _world.GetMass(leg.Toe) + _world.GetMass(leg.Shin);
         var kickScale = leg.Command is null ? 1f : LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg)) * Tone;
-        // 力の上限: 着いている足は床に留める分（MaxFootForce: 床の摩擦に勝つ値）。足の運びで宙を運ぶ足は、脚を振る股の筋が足首に出せる力
-        // （股の筋のトルク ÷ 股から足首までの長さ。蹴りの膝の点を引く上限と同じ考え、傷み・疲れ・張りで下がる）。体の版 153: 宙の足も留める値（150 N）で切っていたので、
-        // 大きく動くと足が上限に張り付いたまま計画の経路に遅れ、着く直前に着地点まで脚長の 0.2〜0.5 倍が残った（footlag、docs/BOXING.md §1-5）。
-        var cap = leg.Command is not null
-            ? t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale * kickScale * t.KickFootForceGain
-            : swinging
-                ? _tuning.HipMaxTorque * _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg)) * Tone / MathF.Max(1e-3f, LegIk.MaxLength(leg.ThighToKnee, leg.ShinLength))
-                : t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale;
-        var force = ClampLength(FighterMath.HandAccel(ankle, velocity, ankleTarget, targetVelocity, t.FootKp, t.FootKd) * mass, cap * strength);
+        var force = ClampLength(FighterMath.HandAccel(ankle, velocity, ankleTarget, targetVelocity, t.FootKp, t.FootKd) * mass,
+            t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale * kickScale * strength * (leg.Command is null ? 1f : t.KickFootForceGain));
         if (!swinging)
         {
             // 着いている足は床から持ち上げない（上向きに引くと、その反作用で骨盤が下へ引かれ、体が目標より沈んでいた）。
