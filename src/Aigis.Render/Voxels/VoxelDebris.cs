@@ -76,8 +76,9 @@ public sealed class VoxelDebris
     /// line of its own colour that fades over <paramref name="heat"/> seconds (a chip of skin or bone, not a spark).
     /// </param>
     /// <param name="hidden">It is not drawn (it still flies, lands and sounds): a particle only for the landing sound.</param>
+    /// <param name="coolTint">Cools through this hue instead of hot metal's yellow and red: white, then a light tint, then the hue, then black (<see cref="TintCooling"/>).</param>
     public void Spawn(Vector3 position, Vector3 velocity, Quaternion orientation, Vector3 size, Vector3 spin, Vector4 color, float life = 0f, bool glow = false, byte tag = 0, float heat = 0f, Vector4? hotColor = null,
-        float trail = 1f, bool ownColor = false, bool hidden = false)
+        float trail = 1f, bool ownColor = false, bool hidden = false, Vector3? coolTint = null)
     {
         var piece = new Piece(position, velocity, orientation, spin, size, color, 0f)
         {
@@ -89,6 +90,7 @@ public sealed class VoxelDebris
             Trail = MathF.Max(0f, trail),
             OwnColor = ownColor,
             Hidden = hidden,
+            CoolTint = coolTint,
         };
         Add(piece);
     }
@@ -232,7 +234,7 @@ public sealed class VoxelDebris
             var cooling = CoolingOf(p);
             if (cooling >= 0f && !p.OwnColor)
             {
-                var color = HeatColor(p.HotColor, p.Color, cooling) with { W = p.Color.W };
+                var color = (p.CoolTint is { } tint ? TintCooling(tint, cooling) : HeatColor(p.HotColor, p.Color, cooling)) with { W = p.Color.W };
                 into.Add(new PrimitiveInstance(PrimitiveKind.Cube, model, Vector3.Zero, color, MaterialKind.Emissive));
                 continue;
             }
@@ -269,7 +271,7 @@ public sealed class VoxelDebris
             // Its light is the piece's own, at the same point of cooling (white, then yellow, then red).
             var left = 1f - cooling;
             // A piece that keeps its own colour leaves a streak of that colour; a hot one, of its cooling light.
-            var color = (p.OwnColor ? p.Color : HeatColor(p.HotColor, p.Color, cooling)) * TrailBrightness;
+            var color = (p.OwnColor ? p.Color : p.CoolTint is { } tint ? TintCooling(tint, cooling) : HeatColor(p.HotColor, p.Color, cooling)) * TrailBrightness;
             for (var k = 0; k < dots; k++)
             {
                 var f = k / (float)(dots - 1);
@@ -380,6 +382,30 @@ public sealed class VoxelDebris
                 : Vector4.Lerp(red, cold, Ease(YellowToRed, 1f, t));
     }
 
+    /// <summary>
+    /// The colour of something cooling through <paramref name="hue"/> (a plasma blade's colour): white-hot at first, then a light tint of the hue,
+    /// then the hue itself, then black as it goes out. Brighter than 1 while hot, so it blooms.
+    /// </summary>
+    public static Vector4 TintCooling(Vector3 hue, float cooling)
+    {
+        var t = Math.Clamp(cooling, 0f, 1f);
+        var white = new Vector3(1.8f);
+        var light = Vector3.Lerp(hue, Vector3.One, 0.45f) * 1.7f;
+        var main = hue * 1.4f;
+        static float Ease(float a, float b, float x)
+        {
+            var u = Math.Clamp((x - a) / (b - a), 0f, 1f);
+            return u * u * (3f - (2f * u));
+        }
+
+        var c = t < 0.2f
+            ? Vector3.Lerp(white, light, Ease(0f, 0.2f, t))
+            : t < 0.55f
+                ? Vector3.Lerp(light, main, Ease(0.2f, 0.55f, t))
+                : Vector3.Lerp(main, Vector3.Zero, Ease(0.55f, 1f, t));
+        return new Vector4(c, 1f);
+    }
+
     /// <summary>Where on its cooling (0..1) it has turned yellow, and then red.</summary>
     private const float WhiteToYellow = 0.2f;
     private const float YellowToRed = 0.5f;
@@ -406,6 +432,7 @@ public sealed class VoxelDebris
         public float Trail;
         public bool OwnColor;
         public bool Hidden;
+        public Vector3? CoolTint;
 
         /// <summary>A chunk's cells (null for a single cube): <see cref="Size"/> is then one cell.</summary>
         public DebrisCell[]? Cells;
