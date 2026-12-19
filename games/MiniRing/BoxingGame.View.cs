@@ -93,7 +93,7 @@ public sealed partial class BoxingGame
     private float BladeFlicker() => 1f + (0.12f * MathF.Sin(_plasmaClock * 83f)) + (0.08f * MathF.Sin((_plasmaClock * 37f) + 1.3f)) + (0.05f * MathF.Sin(_plasmaClock * 151f));
 
     /// <summary>刃のまわりの熱いにじみ（加算の光の玉を刃に沿って並べる）: 根元から先まで、先ほど大きく、脈動する。触れたら焼かれそうな熱を見せる。</summary>
-    private void WriteBladeHalos(ICollection<ParticleInstance> into)
+    private void WriteBladeHalos(List<ParticleInstance> into)
     {
         var flicker = BladeFlicker();
         foreach (var blade in PlasmaBlades())
