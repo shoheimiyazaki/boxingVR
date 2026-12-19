@@ -231,7 +231,6 @@ public sealed partial class BoxingGame
             _plasmaLastSound[key] = _plasmaClock;
             var along = Vector3.Cross(normal, ea1 - ra1);
             along = along.LengthSquared() > 1e-10f ? Vector3.Normalize(along) : Vector3.Zero;
-            MetalSparks(point, normal, along, MathF.Max(1.5f, MathF.Abs(approach)));
             PlasmaClashBurst(point, normal, MathF.Max(0f, approach), fresh, a.Weapon.Plasma?.Hue ?? PlasmaBlade.BlueHue, b.Weapon.Plasma?.Hue ?? PlasmaBlade.BlueHue);
         }
 
