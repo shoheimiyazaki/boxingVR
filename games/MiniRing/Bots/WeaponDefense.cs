@@ -431,14 +431,26 @@ public static class WeaponDefense
             var near = ClosestOnSegment(line.Shoulder, top, bottom);
             var outward = near - line.Shoulder;
             var inside = line.LimitAt(1f) + (defense.Margin * reach) - outward.Length();
-            if (inside <= 0f || SwingForecast.Read(line, top, bottom, defense.StrikeSpeed * reach) is not { } swing)
+            // 振りかぶって間合いへ入り込む打ちは、入ってから読むのでは遅い。相手が体ごと（最大 Closing 腕分）こちらへ踏み込んだ所から振られる、と見る
+            // （踏み込む時間は数えない = 最悪の見込み）。
+            var seen = line;
+            if (defense.Closing > 0f && outward.LengthSquared() > 1e-8f)
+            {
+                var step = Math.Clamp(outward.Length() - line.LimitAt(1f), 0f, defense.Closing * reach);
+                var shift = Vector3.Normalize(outward) * step;
+                seen = line with { Hilt = line.Hilt + shift, Tip = line.Tip + shift, Shoulder = line.Shoulder + shift };
+                outward -= shift;
+                inside = seen.LimitAt(1f) + (defense.Margin * reach) - outward.Length();
+            }
+
+            if (inside <= 0f || SwingForecast.Read(seen, top, bottom, defense.StrikeSpeed * reach) is not { } swing)
             {
                 continue; // 届く範囲の外にいる（見込みの打ちも着かない）か、読めない
             }
 
             WeaponThreat? hit = null;
             var gap = float.MaxValue;
-            ReadSwing(swing, line, line.Length < 1e-4f ? 1 : LineSamples, top, bottom, defense, reach, ref hit, ref gap);
+            ReadSwing(swing, seen, line.Length < 1e-4f ? 1 : LineSamples, top, bottom, defense, reach, ref hit, ref gap);
             if (hit is not { } threat)
             {
                 continue;
@@ -458,6 +470,23 @@ public static class WeaponDefense
         }
 
         return new GuessReading(earliest, earliestEscape, guard);
+    }
+
+    /// <summary>道具用（読むだけ）: 相手の武器の線のうち、届く範囲（<see cref="SwordDefense.Closing"/> の先読みを含む）にいちばん深く入っているものの、範囲の内側への深さ [m]。</summary>
+    public static float ProbeInside(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense)
+    {
+        var best = float.NegativeInfinity;
+        var (top, bottom) = BodyLine(sense);
+        foreach (var line in lines)
+        {
+            var outward = ClosestOnSegment(line.Shoulder, top, bottom) - line.Shoulder;
+            var inside = line.LimitAt(1f) + (defense.Margin * sense.ArmReach) - outward.Length();
+            inside += defense.Closing * sense.ArmReach;
+
+            best = MathF.Max(best, inside);
+        }
+
+        return best;
     }
 
     /// <summary>距離 <paramref name="distance"/> を、速さ <paramref name="speed"/> から加速度 <paramref name="accel"/> で <paramref name="top"/> まで上げて進む時間 [s]。</summary>
