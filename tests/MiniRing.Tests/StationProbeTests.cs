@@ -61,3 +61,46 @@ public sealed class StationProbeTests
         Console.WriteLine($"{where} train={train}: nan {nan} maxPartSpeed {maxPart:0.0} step ms mean {times.Average():0.000} p99 {times[(int)(times.Count * 0.99)]:0.000} max {times[^1]:0.000}");
     }
 }
+
+/// <summary>ボットが電車をよけるか: 同じ場所（段の下の通り道の端）から、ボット・動かない相手のそれぞれで、電車が通り過ぎるまでの衝撃と、電車が来たときの Z（通り道の外 Z &lt; 1.75 + 2.7）を出す。</summary>
+[TestClass]
+[TestCategory("Probe")]
+public sealed class StationDodgeProbeTests
+{
+    private const float Dt = 1f / 240f;
+
+    [TestMethod]
+    [DataRow("station-ramp", true)]
+    [DataRow("station-ramp", false)]
+    [DataRow("station-track", true)]
+    [DataRow("station-track", false)]
+    public void Probe_BotsVersusDummies(string venueId, bool bots)
+    {
+        foreach (var seed in new[] { 1, 2, 3, 4 })
+        {
+            var venue = VenueCatalog.Get(venueId);
+            var corners = bots
+                ? Bots.BotCatalog.Corners("swarmer") with { RedBotStyle = Bots.BotCatalog.Style("champion"), Venue = venue }
+                : new BoxingCorners("bout", s => new StationaryControl(Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(Bots.BotCatalog.Create("champion", s)), VoxelGloves: true) with { Venue = venue };
+            using var game = new BoxingGame(seed: seed, corners: corners);
+            var energy = 0f;
+            var zAtFront = new float[2];
+            var captured = false;
+            var minZ = new float[] { 99f, 99f };
+            for (var i = 0; i < (int)(16f / Dt); i++)
+            {
+                game.Step(default, Dt);
+                foreach (var impact in game.TrainImpacts) { energy += impact.Energy; }
+                if (game.Trains.Count > 0 && game.Trains[0].Running && game.Trains[0].Center.X > -12f && !captured)
+                {
+                    captured = true;
+                    for (var f = 0; f < 2; f++) { zAtFront[f] = game.AllFighters[f].CenterOfMass.Z - game.Ring.SurfaceCenter.Z; }
+                }
+
+                for (var f = 0; f < 2; f++) { minZ[f] = MathF.Min(minZ[f], game.AllFighters[f].CenterOfMass.Z - game.Ring.SurfaceCenter.Z); }
+            }
+
+            Console.WriteLine($"{venueId} bots={bots} seed {seed}: train energy {energy:0} J, relZ when train near [{zAtFront[0]:0.00}, {zAtFront[1]:0.00}], min relZ [{minZ[0]:0.00}, {minZ[1]:0.00}], dead [{game.AllFighters[0].IsDead}, {game.AllFighters[1].IsDead}]");
+        }
+    }
+}
