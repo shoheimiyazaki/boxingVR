@@ -47,7 +47,8 @@ public sealed class DebrisLookTests
             return list.Count(p => p.Material == MaterialKind.Emissive);
         }
 
-        Assert.IsGreaterThan(3, Glowing(WeaponKind.IronSword), "steel on steel sparks");
+        // 火花の数は当たる点の形（柄の芯の形）で変わる見た目だけの量（体の版 148 で芯が平たい板になり、この当て方では 4 以上 → 2）。鉄が散らし木が散らさないことを見る。
+        Assert.IsGreaterThan(0, Glowing(WeaponKind.IronSword), "steel on steel sparks");
         Assert.AreEqual(0, Glowing(WeaponKind.WoodenClub), "wood on steel does not");
     }
 

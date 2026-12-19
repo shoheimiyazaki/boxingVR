@@ -800,22 +800,24 @@ public sealed class Weapon
                 return BoxerAnatomy.Iron;
             }
 
-            return RoundTang(p, GripRadius) ? BoxerAnatomy.Iron : (p.Y * p.Y) + (p.Z * p.Z) <= GripRadius * GripRadius ? BoxerAnatomy.Wood : (byte)0;
+            return FlatTang(p, GripRadius) ? BoxerAnatomy.Iron : (p.Y * p.Y) + (p.Z * p.Z) <= GripRadius * GripRadius ? BoxerAnatomy.Wood : (byte)0;
         });
     }
 
     /// <summary>
-    /// 柄の中を通る鉄の芯（茎・タング）の断面の割合: 握りの半径に対する芯の半径。実物の片手剣・長剣のタングは握りの木の中を柄頭まで通り、
-    /// 柄頭で留める（芯の太さは握りの太さの 4〜5 割）。握りの曲げの強さは断面二次モーメント（半径の 4 乗）で効くので、
-    /// 木だけの断面より鉄の芯（木よりずっと引張が強い）が曲げを受け持つ。指示書 docs/plans/CODEX_BRIEF_WEAPON_TANG_AND_SPLIT.md、docs/VOXEL_WEAPONS.md「柄の芯」。
+    /// 柄の中を通る鉄の芯（茎・タング）の寸法: 握りの半径に対する芯の半幅（刃の幅の向き Y）と半厚（刃の厚みの向き Z）。
+    /// 実物のタングは丸棒でなく平たい板で、刃の幅の向きに広く厚みの向きに薄い（長剣で幅 2 cm・厚さ 6〜10 mm ほど）。
+    /// 握りの曲げの強さは断面二次モーメントで効く（幅の向きの曲げは幅の 3 乗に比例）ので、半径が握りの 4.5 割の丸棒より、
+    /// 刃の縁へ打ち込まれる向き（幅の向き）の曲げに強い。角（半幅・半厚）が握りの円に収まる大きさ。
+    /// 指示書 docs/plans/CODEX_BRIEF_WEAPON_TANG_AND_SPLIT.md、docs/VOXEL_WEAPONS.md「柄の芯」。
     /// </summary>
-    private const float TangRadiusShare = 0.45f;
+    private const float TangHalfWidthShare = 0.6f;
+    private const float TangHalfThickShare = 0.4f;
 
-    /// <summary>握りの丸い芯: 軸（X）から半径 <paramref name="gripRadius"/> × <see cref="TangRadiusShare"/> 以内の点か。</summary>
-    private static bool RoundTang(Vector3 p, float gripRadius)
+    /// <summary>握りの平たい芯: 幅（Y）が握りの半径 × <see cref="TangHalfWidthShare"/>、厚み（Z）が × <see cref="TangHalfThickShare"/> 以内の点か。</summary>
+    private static bool FlatTang(Vector3 p, float gripRadius)
     {
-        var r = gripRadius * TangRadiusShare;
-        return (p.Y * p.Y) + (p.Z * p.Z) <= r * r;
+        return MathF.Abs(p.Y) <= gripRadius * TangHalfWidthShare && MathF.Abs(p.Z) <= gripRadius * TangHalfThickShare;
     }
 
     // ── 棍棒（長さ 59cm、握りの太さ 3.9cm から頭の太さ 6.8cm。人形の単位では 21cm・1.4cm・2.4cm）。刃がないので 7mm のセル。
@@ -1022,7 +1024,7 @@ public sealed class Weapon
                 return BoxerAnatomy.Iron;
             }
 
-            return RoundTang(p, LongGripRadius) ? BoxerAnatomy.Iron : (p.Y * p.Y) + (p.Z * p.Z) <= LongGripRadius * LongGripRadius ? BoxerAnatomy.Wood : (byte)0;
+            return FlatTang(p, LongGripRadius) ? BoxerAnatomy.Iron : (p.Y * p.Y) + (p.Z * p.Z) <= LongGripRadius * LongGripRadius ? BoxerAnatomy.Wood : (byte)0;
         });
     }
 
