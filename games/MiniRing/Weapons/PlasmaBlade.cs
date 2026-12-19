@@ -23,6 +23,15 @@ public sealed class PlasmaBlade
     /// <summary>刃の格子（描くためだけ。セルは減らない）。中心は武器の原点（柄の格子と同じ局所の座標）。</summary>
     public VoxelGrid Grid { get; }
 
+    /// <summary>青い刃の色（刃の材質の縁の色と同じ）。</summary>
+    public static readonly Vector3 BlueHue = new(0.45f, 0.82f, 1f);
+
+    /// <summary>赤い刃の色。</summary>
+    public static readonly Vector3 RedHue = new(1f, 0.2f, 0.14f);
+
+    /// <summary>刃の色（縁・光・火花の色。芯は白熱）。握った選手の角で決まる（赤の角は赤、青の角は青）。見た目だけ。</summary>
+    public Vector3 Hue { get; set; } = BlueHue;
+
     /// <summary>刃が出ているか。消えた刃は何にも触れず、描かれず、光らない。</summary>
     public bool Lit { get; set; } = true;
 
@@ -42,10 +51,16 @@ public sealed class PlasmaBlade
     public static (Vector3 Root, Vector3 End) AxisWorld(Vector3 position, Quaternion orientation) =>
         (position + Vector3.Transform(new Vector3(From, 0f, 0f), orientation), position + Vector3.Transform(new Vector3(AxisEnd, 0f, 0f), orientation));
 
+    private VoxelRecolor Recolor => (_, color, _, _, _) => color.X < 0.6f
+        ? new Vector4(Hue, color.W)
+        : Vector4.Lerp(color, new Vector4(Hue, color.W), 0.2f);
+
     /// <summary>刃を描く指示（<paramref name="gridToWorld"/> は武器の格子の局所 → ワールド）。</summary>
     public VoxelVolumeDraw Draw(Matrix4x4 gridToWorld)
     {
-        _volume.Sync(Grid);
+        // 青は材質の色のまま。赤は縁のセル（青い色）を赤へ、芯（白）は赤みを少し足す。
+        var red = Hue == RedHue;
+        _volume.Sync(Grid, red ? 1 : 0, red ? Recolor : null);
         return new VoxelVolumeDraw(_volume, VoxelVolume.CellToWorld(Grid, gridToWorld));
     }
 }
