@@ -127,8 +127,13 @@ public sealed record FootworkTuning
     /// </summary>
     public float KickLegTorqueGain { get; init; } = 1f;
 
-    /// <summary>膝の制御で蹴っている脚の、股・膝のサーボの最大の速さ [rad/s]（歩く足は 5.96）。すねを振る速さの上限（足首 1 点の近道の代わりに、関節の速さの上限で決める）。</summary>
-    public float KickLegServoSpeed { get; init; } = 17.87f;
+    /// <summary>
+    /// 脚の股・膝のサーボの最大の速さ [rad/s]。歩く脚も蹴る脚も同じ筋なので 1 つの値（体の版 153。それまでは蹴る脚だけ 17.87 で、歩く脚は 5.958
+    /// = Aigis の既定 10 を人形の単位から実物大へ換えただけの値で、筋の速さではなかった）。人の股・膝の角速度の山は、蹴り・全力の踏み込みで 10〜20 rad/s。
+    /// 5.958 では大きく動くとき脚がこの速さで止められ、足を引く力が上限に張り付いたまま足が計画の着地点に届かずに着いた（剣の試合 jin 対 edgar で、着く直前の残り
+    /// p95 0.27 脚長 → 17.87 で 0.07、docs/BOXING.md §1-5「足が体に付いていく」、<c>footlag</c>）。すねを振る速さの上限（足首 1 点の近道の代わりに、関節の速さの上限で決める）。
+    /// </summary>
+    public float LegServoSpeed { get; init; } = 17.87f;
 
     /// <summary>立っているときの膝の曲げ（骨盤の高さの上限を決める）。</summary>
     public float KneeBendDegrees { get; init; } = 30f;
