@@ -8,7 +8,7 @@
 |---|---|---|
 | 柄 | 鉄。刀の柄と同じ太さ・長さの楕円の握り ＋ 刃の口（半径 16 mm・長さ 14 mm の筒）。セル 3.5 mm | `Weapon.LightsaberHilt` |
 | 刃 | 半径 10.5 mm の円柱 ＋ 半球の先。刀身と同じ長さ（鍔の先から刀の先まで） | `Weapon.LightsaberBlade`・`PlasmaBlade` |
-| 刃の材質 | `plasma`（番号 35、`BoxerAnatomy.Plasma`）。質量はほぼ 0（密度 0.001）。色の W = 0.5 で自分で光るセル | `MaterialTable.Plasma` |
+| 刃の材質 | `plasma`（番号 38、`BoxerAnatomy.Plasma`）。質量はほぼ 0（密度 0.001）。色の W = 0.5 で自分で光るセル | `MaterialTable.Plasma` |
 | 持ち方・型・ボット | 刀と同じ（`Weapon.HandlingOf(Lightsaber) == Katana`: 握り・両手持ち・型・教科書・`FormSwordsman`） | `Weapon.HandlingOf` |
 
 刃は**当たり判定の格子ではない**（描くだけの格子 `PlasmaBlade.Grid`）。刃の効き目はすべて `BoxingGame.ResolvePlasma`（毎歩、武器の接触の後）で、刃の軸（線分）と半径から出す。柄は普通の鉄の武器として当たる（柄で殴れば鉄の打撃）。
