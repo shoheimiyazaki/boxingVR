@@ -420,7 +420,7 @@ async function main() {
       '- 思わず出る短い感嘆（exclaim）だけは、マイクの順番の外です。どの答えにも付けられ、相方が話していても重ねて声になります。',
       '- 話すなら、何秒くらい話すつもりか（seconds）と、話す言葉を決めます。言葉は 2 段: 今この瞬間に画面で起きていることの一言（now）と、その続き（then、無くてもよい）。now が先に声になります。長さの決まりはありません。言葉が長ければ、そのぶん時間を使います。',
       `- マイクが来るたびに、いまの様子（試合の段階・倒れている選手・映っているカメラ）と、${pictures ? 'いまの画面の画像と、' : ''}番組の予定（いまの場面があと何秒続くか、その先に決まっている場面: タイトル・選手の比較・リプレイ・傷のアップ・次のラウンドの開始・勝敗の画面）が届きます。`,
-      `- 「生の情報」も届きます: 前に聞いてから今までの当たり（誰が何の技で、どの手足で、相手の体のどこ（おでこ・目・頬・こめかみ・みぞおち…）に、どれだけの速さ・重さで当てたか、そこが何セル削れたか）と、直近 1 秒の 2 人の動き（頭と両拳の位置と動き、腰の高さ、体の傾き、相手との距離）。長さは選手の身長に合わせた人の大きさの cm。${seat === 'commentator' ? 'あなたには体の中（意識・スタミナ・臓器の打撲・これまでに失った場所）も届きます。' : '体の外から見える損傷（これまでに削れた場所）と、疲れの見え方も届きます。'}数字はそのまま言わなくてよい。情景を思い描くのに使ってください。`,
+      `- 「生の情報」も届きます: 前に聞いてから今までの当たり（誰が何の技で、どの手足で、相手の体のどこ（おでこ・目・頬・こめかみ・みぞおち…）に、どれだけの速さ・重さで当てたか、そこが何セル削れたか）と、直近 1 秒の 2 人の動き（頭と両拳の位置と動き、腰の高さ、体の傾き、相手との距離）。長さは選手の身長に合わせた人の大きさの cm。${seat === 'commentator' ? 'あなたには体の中（意識・スタミナ・臓器の内側の傷み・これまでに失った場所。数字は 100 が満タン）も届きます。' : '体の外から見える損傷（これまでに削れた場所）と、疲れの見え方も届きます。'}数字はそのまま言わなくてよい。情景を思い描くのに使ってください。`,
       `- 話している途中で出来事が起きると、その瞬間にマイクがあなたに戻ってきます。どこまで言えたか、何が起きたか、今の言葉を終えられる所（いま止める・次の区切り・文の終わり・最後まで。それぞれあと何秒か）が届きます。終える所（stop）と、そこへ足す短い締めの言葉（close、無くてもよい）、その後に新しく言うことがあるかを決めます。今話していることの大事さ、新しく伝えることの大事さと急ぎ具合、言葉の途中で切れる聞き苦しさを比べて、あなたが決めてください。`,
       '- 相方が話し始めると、その言葉と、言葉の中の区切りが何秒目にあるかがあなたに届きます。途中で割り込む（何秒後か）、話し終わってから返す、何もしない、から選べます。割り込まれた相方の言葉は、その瞬間で切れます。あなたが話しているときも、相方は同じように割り込めます。返すと決めてから声に出すまでに試合が進んでいたら、言う前にもう一度聞きます（そのまま言う・言い直す・やめる）。',
       `- 誰も話さないまま ${config.silenceSeconds} 秒たつと、マイクが渡ります。${config.maxSilenceSeconds} 秒を超える無音は作りません（パスしても、無音が続けば「ここで N 秒の無音があります」と警告が来ます。そのときは必ず話してください）。`,
@@ -487,8 +487,8 @@ async function main() {
         if (analyst) line += `・運動量 ${h.momentum}${h.energy != null ? `・エネルギー ${h.energy} J` : ''}`;
         line += `。${carved}`;
         if (analyst && h.victimAfter) {
-          const bruise = h.victimAfter.bruise && Object.keys(h.victimAfter.bruise).length ? `・臓器の打撲 ${Object.entries(h.victimAfter.bruise).map(([o, v]) => `${o} ${v}%`).join('・')}` : '';
-          line += `。${h.victim}の意識 ${h.victimAfter.consciousness}%・スタミナ ${h.victimAfter.stamina}%${bruise}`;
+          const bruise = h.victimAfter.bruise && Object.keys(h.victimAfter.bruise).length ? `・臓器の内側の傷み（100 が満タン。言葉にするときは数字を使わず「奥に響いている」など） ${Object.entries(h.victimAfter.bruise).map(([o, v]) => `${o} ${v}`).join('・')}` : '';
+          line += `。${h.victim}の意識 ${h.victimAfter.consciousness}/100・スタミナ ${h.victimAfter.stamina}/100${bruise}`;
         }
         out.push(line);
       }
@@ -522,7 +522,7 @@ async function main() {
           `前傾 ${p1.leanForward}°${Math.abs(p1.leanLeft) >= 8 ? `・${p1.leanLeft > 0 ? '左' : '右'}へ ${Math.abs(p1.leanLeft)}° 傾く` : ''}${Math.abs(p1.facing) >= 25 ? `・相手から ${Math.abs(p1.facing)}° 体が${p1.facing > 0 ? '左' : '右'}を向いている` : ''}`,
           p1.down ? '倒れている' : '',
           p1.technique ? `いまの技: ${p1.technique}` : '', p1.defense ? `守り: ${p1.defense}` : '',
-          `スタミナ ${p1.stamina}%`, analyst ? `意識 ${p1.consciousness}%` : '',
+          `スタミナ ${p1.stamina}/100`, analyst ? `意識 ${p1.consciousness}/100` : '',
         ].filter(Boolean);
         out.push(`- ${name}: ${parts.join('、')}`);
         const lastHit = [...tele.hits].reverse().find((h) => h.t <= T + 1e-6 && corner(h.victim) === c && h.victimAfter && h.victimAfter.lostTotal);
