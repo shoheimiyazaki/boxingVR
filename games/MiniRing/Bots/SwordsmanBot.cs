@@ -660,6 +660,36 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// </summary>
     public SelfClearance? Clearance { get; init; }
 
+    /// <summary>
+    /// 剣の向きの目標を、いま握っている剣の実際の向きとの食い違いの分だけ先へ送る（手首の止め・柄の斜め・添える手の輪で、向きの目標に届かない分を補う。
+    /// 目標を送るだけで、体はこれまでどおり目標をサーボで追う）。
+    /// </summary>
+    private static MotionFrame CorrectedAim(MotionFrame frame, in FighterSense sense)
+    {
+        var gain = float.TryParse(Environment.GetEnvironmentVariable("BLADE_AIM"), out var g) ? g : 0f;
+        var weapon = sense.SelfWeapon;
+        if (gain <= 0f || !weapon.Held || weapon.Edge == default)
+        {
+            return frame;
+        }
+
+        var bladeNow = sense.Self.InverseRotate(weapon.Blade);
+        var velocity = sense.Self.InverseRotate(weapon.TipVelocity);
+        var across = velocity - (Vector3.Dot(velocity, bladeNow) * bladeNow);
+        var speed = across.Length();
+        var follow = Math.Clamp((speed - 4f) / 6f, 0f, 1f) * gain;
+        if (follow <= 0f)
+        {
+            return frame;
+        }
+
+        var want = Vector3.Normalize(across);
+        var edgeNow = SwordMotion.Perpendicular(sense.Self.InverseRotate(weapon.Edge), bladeNow);
+        var roll = MathF.Atan2(Vector3.Dot(Vector3.Cross(edgeNow, want), bladeNow), Vector3.Dot(edgeNow, want));
+        var edge = SwordMotion.Perpendicular(Vector3.Transform(frame.Edge, Quaternion.CreateFromAxisAngle(frame.Blade, follow * roll)), frame.Blade);
+        return frame with { Edge = edge };
+    }
+
     private MotionFrame Clear(MotionFrame frame) => Clearance is { } c ? c.Keep(frame, _bladeLength) : frame;
 
     /// <summary>
@@ -1201,7 +1231,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
 
             if (t < technique.Motion.Duration)
             {
-                var frame = technique.Motion.Sample(t);
+                var frame = CorrectedAim(technique.Motion.Sample(t), sense);
                 _gate = technique.Motion.Kick is null ? GateOf(sense, technique.Motion, t) : 1f;
                 return Lunging(Sprung(MotionImitation.WithKick(MotionImitation.ToCommand(Clear(frame), sense, face, _rate * _gate, _walkSpeed, _maxTwist), technique.Motion, t, sense)), face, distance);
             }
