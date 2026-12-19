@@ -24,6 +24,16 @@ public sealed partial class BoxingGame
     public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
     {
         BoxingRenderer.FillVoxels(this, _renderVoxels);
+        if (HasLightsaber)
+        {
+            // ボクセルは固定の舞台の光で描かれ、部屋の明るさ（会場の照明）を受けない。暗い部屋の体が明るいままにならないよう、受ける光を絞る
+            // （刃・目の白目は明るい面なので自分の色のまま光る）。
+            for (var i = 0; i < _renderVoxels.Count; i++)
+            {
+                _renderVoxels[i] = _renderVoxels[i] with { Shade = SaberBodyShade };
+            }
+        }
+
         return _renderVoxels;
     }
 
@@ -76,7 +86,7 @@ public sealed partial class BoxingGame
         foreach (var (position, strength, color, age) in _plasmaFlashes)
         {
             var fade = 1f - (age / PlasmaFlashSeconds);
-            lights.Add(new PointLight(Display.Point(position), color, strength * fade * fade, Display.Length(PlasmaFlashRange)));
+            lights.Add(new PointLight(Display.Point(position), color, strength * fade * fade * 0.7f, Display.Length(PlasmaFlashRange)));
         }
 
         return room with { PointLights = lights.ToImmutable() };
@@ -84,7 +94,7 @@ public sealed partial class BoxingGame
 
     // 刃の光（見た目だけ。試合に響かない）: 刃 1 本に点光源 3 つ（根元・中・先）。色は刃のプラズマの表の色、届く距離 1.6 m（リングの床と近くの物を照らす）。
     private const int SaberLightsPerBlade = 5;
-    private const float SaberLightIntensity = 0.6f;
+    private const float SaberLightIntensity = 0.35f;
     private const float SaberLightRange = 2.4f;
 
     /// <summary>当たった所の一瞬の光の届く距離 [m]。</summary>
@@ -99,6 +109,9 @@ public sealed partial class BoxingGame
     /// <summary>ライトセーバーの試合の部屋の明るさの倍率（主光・環境光・天井の灯り・窓の光）。刃の光が映えるよう控えめにする。ほかの試合・会場は変えない。</summary>
     private const float SaberRoomDim = 0.3f;
 
+    /// <summary>ライトセーバーの試合でボクセル（体・武器）が受ける固定の舞台の光の割合（部屋の暗さに合わせる。0.4 で顔や肌の色の違いは読める）。</summary>
+    private const float SaberBodyShade = 0.4f;
+
     private static SceneLighting DimmedForSaber(SceneLighting lighting) => lighting with
     {
         Sun = lighting.Sun with { Intensity = lighting.Sun.Intensity * SaberRoomDim },
@@ -109,7 +122,7 @@ public sealed partial class BoxingGame
 
     /// <summary>ライトセーバーの試合の画面の仕上げ: 明るい所のにじみ（ブルーム）を強く・広くして、刃の暈を出す。</summary>
     private PostProcessSettings? SaberFinish(PostProcessSettings? finish) =>
-        finish is { } f && HasLightsaber ? f with { BloomIntensity = f.BloomIntensity * 1.8f, BloomRadiusPixels = f.BloomRadiusPixels * 1.4f, BloomThreshold = f.BloomThreshold * 1.15f, Exposure = f.Exposure * 0.85f } : finish;
+        finish is { } f && HasLightsaber ? f with { BloomIntensity = f.BloomIntensity * 2.8f, BloomRadiusPixels = f.BloomRadiusPixels * 1.7f, BloomThreshold = f.BloomThreshold * 1.15f, Exposure = f.Exposure * 0.85f } : finish;
 
     /// <summary>刃のまわりの熱いにじみ（加算の光の玉を刃に沿って並べる）: 根元から先まで、先ほど大きく、脈動する。触れたら焼かれそうな熱を見せる。</summary>
     private void WriteBladeHalos(List<ParticleInstance> into)
@@ -122,9 +135,9 @@ public sealed partial class BoxingGame
             {
                 var u = (k + 0.5f) / count;
                 var at = Vector3.Lerp(blade.Root, blade.End, u);
-                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(SaberLightColor, 0.05f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
-                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(SaberLightColor, 0.15f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
-                into.Add(new ParticleInstance(at, 0.045f, new Vector4(0.95f, 0.98f, 1f, 0.26f * flicker), Blend: ParticleBlend.Additive)); // 白い芯
+                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(SaberLightColor, 0.10f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
+                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(SaberLightColor, 0.28f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
+                into.Add(new ParticleInstance(at, 0.045f, new Vector4(0.95f, 0.98f, 1f, 0.4f * flicker), Blend: ParticleBlend.Additive)); // 白い芯
             }
 
             into.Add(new ParticleInstance(blade.End, 0.14f, new Vector4(0.7f, 0.9f, 1f, 0.22f * flicker), Blend: ParticleBlend.Additive)); // 先の熱い玉
