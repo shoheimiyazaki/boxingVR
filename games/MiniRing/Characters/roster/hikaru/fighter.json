@@ -264,6 +264,10 @@
         "StrikeSpeed": 10,
         "Early": true,
         "Guess": true
+      },
+      "Lunge": {
+        "Approach": 0.0,
+        "Ready": 0.6
       }
     }
   },
@@ -275,6 +279,16 @@
       "defense": "Forecast + StrikeSpeed 10 + Early + Guess (docs/WEAPON_DEFENSE.md §20.6: the best of the four combinations for jin and konrad, received points 114 -> 103 / 90 -> 84 on held-out seeds 301-308, not significant at 8 seeds)",
       "adopted": true,
       "note": "ジンの体と教育を写し、武器をライトセーバーにした。守りは防御の枝（claude/maai-tune・claude/gallant-kirch-5b73fb）の最新の知見のうち、試合で受けた点がいちばん減る向きだった組を入れた（どれも差なしなので、試合で比べ直すまで仮）。docs/LIGHTSABER.md"
+    },
+    {
+      "kind": "education",
+      "date": "2026-12-19",
+      "from": "origin (Forecast+StrikeSpeed 10+Early+Guess); weaponBot.Lunge Approach 0 (walk-while-winding-up off), Ready 0.6 s",
+      "goal": "the share of burnt cells that are Hikaru's own body (user decision (a), 2026-12-19): the first self-burn in half to three quarters of the bouts came in the opening exchange (< 1.5 s, 0.5-1.5 m apart), while rushing in with the blade up",
+      "selection": "seeds 301-312 x konrad,jin,edgar,sean, 40 s: self-burn share base 8.3% -> 4.7%, win points 0.583 -> 0.771, taken 85 -> 53. Form tweaks (Reach/Lift/Twist/Lean on the culprit forms, TechniqueWeights, Stance) did not move it (6.5-10.5%)",
+      "heldOut": "seeds 401-412 (not used to choose): self-burn share 6.9% -> 6.5%; pooled over 96 bouts bouts with any self-burn 60 -> 36, paired less 52 / more 23, mean cells per bout 457 -> 339 (heavy tailed, not significant). educonfirm: weighted 147.9 -> 175.1 (no significant difference), win points 0.854 -> 0.750 (no significant difference), taken 71.5 -> 54.1 (no significant difference)",
+      "adopted": true,
+      "note": "Education only (Lunge is a value file the bot reads; no body, physics or bot code change). Commands in docs/LIGHTSABER.md section 'Hikaru self-burn'. Re-run after the weapon block/parry defence branch lands."
     }
   ],
   "locales": {
