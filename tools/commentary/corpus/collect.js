@@ -122,7 +122,7 @@ async function main() {
   // 先生が Codex なら、記録は prospective-state-<モデル> にあり、学習のデータも別のファイルに出す（混ぜるのは比べた後）。
   const teacher = args.driver === 'codex' || args.model !== 'haiku' ? ['--teacher', args.model] : [];
   const code = await run(arena, ['commentarycorpus', '--dir', out, '--vision', 'state', ...teacher], path.join(out, `corpus${teacher.length ? '-' + args.model : ''}.log`));
-  console.log(`${since()} 学習のデータ: ${code === 0 ? path.join(card.out, 'corpus-state.jsonl') : '作れません（corpus.log）'}${failed.length ? `。止まった試合: ${failed.join(' ')}` : ''}`);
+  console.log(`${since()} 学習のデータ: ${code === 0 ? path.join(card.out, `corpus-state${teacher.length ? '-' + args.model : ''}.jsonl`) : '作れません（corpus.log）'}${failed.length ? `。止まった試合: ${failed.join(' ')}` : ''}`);
   process.exit(code === 0 && !failed.length ? 0 : 1);
 }
 
