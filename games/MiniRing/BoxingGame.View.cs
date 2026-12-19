@@ -97,7 +97,7 @@ public sealed partial class BoxingGame
     private bool HasLightsaber => _weapons.Exists(w => w.Plasma is not null);
 
     /// <summary>ライトセーバーの試合の部屋の明るさの倍率（主光・環境光・天井の灯り・窓の光）。刃の光が映えるよう控えめにする。ほかの試合・会場は変えない。</summary>
-    private const float SaberRoomDim = 0.55f;
+    private const float SaberRoomDim = 0.3f;
 
     private static SceneLighting DimmedForSaber(SceneLighting lighting) => lighting with
     {
@@ -109,7 +109,7 @@ public sealed partial class BoxingGame
 
     /// <summary>ライトセーバーの試合の画面の仕上げ: 明るい所のにじみ（ブルーム）を強く・広くして、刃の暈を出す。</summary>
     private PostProcessSettings? SaberFinish(PostProcessSettings? finish) =>
-        finish is { } f && HasLightsaber ? f with { BloomIntensity = f.BloomIntensity * 2.2f, BloomRadiusPixels = f.BloomRadiusPixels * 1.6f, BloomThreshold = f.BloomThreshold * 0.9f } : finish;
+        finish is { } f && HasLightsaber ? f with { BloomIntensity = f.BloomIntensity * 1.8f, BloomRadiusPixels = f.BloomRadiusPixels * 1.4f, BloomThreshold = f.BloomThreshold * 1.15f, Exposure = f.Exposure * 0.85f } : finish;
 
     /// <summary>刃のまわりの熱いにじみ（加算の光の玉を刃に沿って並べる）: 根元から先まで、先ほど大きく、脈動する。触れたら焼かれそうな熱を見せる。</summary>
     private void WriteBladeHalos(List<ParticleInstance> into)
@@ -122,8 +122,8 @@ public sealed partial class BoxingGame
             {
                 var u = (k + 0.5f) / count;
                 var at = Vector3.Lerp(blade.Root, blade.End, u);
-                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(SaberLightColor, 0.07f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
-                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(SaberLightColor, 0.2f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
+                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(SaberLightColor, 0.05f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
+                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(SaberLightColor, 0.15f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
                 into.Add(new ParticleInstance(at, 0.045f, new Vector4(0.95f, 0.98f, 1f, 0.26f * flicker), Blend: ParticleBlend.Additive)); // 白い芯
             }
 
