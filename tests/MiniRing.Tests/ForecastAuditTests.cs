@@ -40,7 +40,7 @@ public sealed class ForecastAuditTests
     {
         var root = RepoRoot();
         var sean = CharacterRoster.Get("sean");
-        // 2026-12-19（体の版 148、手首のトルクの上限 20 → 30）: 種 102 の 1 試合では、相手の打ちの先着が変わって捨てる技が 0 になった。種を 4 つ（102〜105）見て、
+        // 2026-12-19（体の版 149、手首のトルクの上限 20 → 30）: 種 102 の 1 試合では、相手の打ちの先着が変わって捨てる技が 0 になった。種を 4 つ（102〜105）見て、
         // 競りを入れた教育がどれかで捨てる（入れない教育は 1 つも捨てない）ことを見る（主張は「教育でだけ捨てる」で、1 つの種の 1 試合の数ではない）。
         var offFile = CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-fc10"));
         var onFile = CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-racefc"));
