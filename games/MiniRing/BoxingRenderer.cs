@@ -156,7 +156,7 @@ public static class BoxingRenderer
         }
     }
 
-    private static readonly Vector4 TrainWindow = new(0.08f, 0.1f, 0.14f, 1f);
+    private static readonly Vector4 TrainWindow = new(1f, 0.74f, 0.36f, 1f); // 車内の明かり（コンセプトアート: 窓が暖色に光る）
     private static readonly Vector4 TrainStripe = new(0.1f, 0.35f, 0.75f, 1f);
     private static readonly Vector4 HeadLight = new(1f, 0.96f, 0.8f, 1f);
     private static readonly Vector4 Beacon = new(1f, 0.55f, 0.05f, 1f);
@@ -182,7 +182,7 @@ public static class BoxingRenderer
                 instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(half * 2f) * rotation * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Train.ColorVector));
                 // 窓の帯と色の帯は、ホームの側の面（箱の局所の ±Z のうちホームへ向く側）に、車体より 1 cm 外へ貼る。
                 var sideSign = Vector3.Dot(Vector3.Transform(Vector3.UnitZ, view.Orientation), platformSide) >= 0f ? 1f : -1f;
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X - 0.4f, 0.55f, 0.01f), new Vector3(0f, 0.55f, sideSign * (half.Z + 0.01f))), Vector3.Zero, TrainWindow));
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X - 0.4f, 0.55f, 0.01f), new Vector3(0f, 0.55f, sideSign * (half.Z + 0.01f))), Vector3.Zero, TrainWindow, MaterialKind.Emissive));
                 instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X, 0.12f, 0.01f), new Vector3(0f, -0.25f, sideSign * (half.Z + 0.011f))), Vector3.Zero, TrainStripe));
                 var light = Box(new Vector3(0.05f, 0.18f, 0.18f), new Vector3(half.X + 0.05f, -0.3f, 0f));
                 instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, light, Vector3.Zero, HeadLight, MaterialKind.Emissive));
