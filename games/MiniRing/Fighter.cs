@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 153; // 153: 倒れた相手を真上から蹴る・踏むとき、床が当たる部位を支える（FighterTuning.FloorSupportShare、枝 claude/intelligent-torvalds-4606b8）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 155; // 155: 関節でちぎれた・関節の面で断たれた手足から、つなぎ目を越える動脈が出血する。骨だけ折れて肉でぶら下がる手足は出血しない。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

@@ -1548,6 +1548,46 @@ public sealed partial class BoxerBody
     /// <summary>切り落とされた破片。</summary>
     public IReadOnlyList<VoxelPart> Fragments => _fragments;
 
+    /// <summary>骨が断たれて部位から分かれた破片の、元の部位・切った軸・破片の格子の 0 が元の格子のどの薄切りか（VoxelGrid.Split と同じ写し方）。</summary>
+    private readonly Dictionary<VoxelPart, (VoxelPart Source, int Axis, int From)> _brokenFrom = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>部位 <paramref name="part"/> から骨が断たれて分かれた破片があるか。</summary>
+    public bool HasBrokenOff(VoxelPart part) => _brokenFrom.Values.Any(o => ReferenceEquals(o.Source, part));
+
+    /// <summary>
+    /// 部位 <paramref name="part"/> の作ったときのセル <paramref name="index"/> が、骨が断たれて分かれた破片へ移り、そこにまだ物質として残っていれば、その破片
+    /// （出血のモデルが、肉でぶら下がる先へ移った動脈の壁を、まだつながっていると数えるため）。移っていない・残っていなければ null。
+    /// </summary>
+    public VoxelPart? MovedCellHolder(VoxelPart part, int index)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        if (_brokenFrom.Count == 0)
+        {
+            return null;
+        }
+
+        var (x, y, z) = part.Body.Grid.Coordinates(index);
+        foreach (var (piece, origin) in _brokenFrom)
+        {
+            if (!ReferenceEquals(origin.Source, part))
+            {
+                continue;
+            }
+
+            var grid = piece.Body.Grid;
+            var (w, h, d) = grid.Dimensions;
+            var px = origin.Axis == 0 ? x - origin.From : x;
+            var py = origin.Axis == 1 ? y - origin.From : y;
+            var pz = origin.Axis == 2 ? z - origin.From : z;
+            if (px >= 0 && py >= 0 && pz >= 0 && px < w && py < h && pz < d && grid.AtIndex(grid.Index(px, py, pz)) != 0)
+            {
+                return piece;
+            }
+        }
+
+        return null;
+    }
+
     public VoxelPart? PartOf(int bodyId) => _byBody.GetValueOrDefault(bodyId);
 
     /// <summary>前腕 <paramref name="forearmId"/> の横向きの慣性が、握る手の質量で何倍になったか（手が無ければ 1）。</summary>
@@ -1921,6 +1961,7 @@ public sealed partial class BoxerBody
             piece.BeamAxis = axis; // 破片も骨で曲げを受ける梁（武器のように Snap で飛ばない。破片はそれ以上は分けない）
             fragment = new VoxelPart(part.Kind, piece, VoxelVolume.For(piece.Grid), axis, part.DistalHigh, body.BodyId);
             _fragments.Add(fragment);
+            _brokenFrom[fragment] = (part, axis, part.DistalHigh ? slice + 1 : 0);
             NeckBroken |= part.Kind == BodyPartKind.Head; // 首は 1 度だけ折れる（つながりで分かれた頭の欠片は数えない: SplitDisconnected）
             _originals[fragment] = Original.Slice(parentOriginal, grid, piece.Grid, axis, part.DistalHigh ? slice + 1 : 0, earlierCut, part.DistalHigh);
             Matrix4x4.Invert(piece.GridToWorld(), out var toPiece);
