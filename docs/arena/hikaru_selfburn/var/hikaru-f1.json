@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "id": "hikaru-w30",
+  "id": "hikaru-f1",
   "order": 18,
   "org": "vfc",
   "name": "鬼塚 光",
@@ -265,11 +265,19 @@
         "Early": true,
         "Guess": true
       },
-      "TechniqueWeights": {
-        "flow-kote-men": 0.5,
-        "flow-kubi-giri": 0,
-        "flow-tsubame": 0.3,
-        "flow-gyaku-kesa": 0.3
+      "Forms": {
+        "flow-gyaku-kesa": {
+          "Reach": -0.11
+        },
+        "flow-do": {
+          "Reach": -0.11
+        },
+        "flow-katate-tsuki": {
+          "Reach": -0.25
+        },
+        "flow-tsubame": {
+          "Reach": 0.02
+        }
       }
     }
   },
