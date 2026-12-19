@@ -45,7 +45,7 @@ internal static class SelfBurnLab
                     if (game.WeaponOf(b.Victim) == b.Blade)
                     {
                         self += b.Cells;
-                        var form = (MiniRing.Brains.BrainControl.Executor(game.PlayerControl!) as MiniRing.Bots.SwordsmanBot)?.Current?.Name ?? "-";
+                        var form = (MiniRing.Brains.BrainControl.Executor(game.PlayerControl!) as MiniRing.Bots.SwordsmanBot)?.Current?.Name ?? (b.Victim.State != FighterState.Standing ? "-down" : b.Victim.Consciousness < 0.5f ? "-faint" : "-idle");
                         var part = $"{form}>{b.Part}";
                         parts[part] = parts.GetValueOrDefault(part) + b.Cells;
                         if (times.Count < 12)
