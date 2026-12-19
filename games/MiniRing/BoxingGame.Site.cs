@@ -24,7 +24,7 @@ namespace MiniRing;
 public sealed partial class BoxingGame
 {
     /// <summary>
-    /// 鉄球の吊り具（玉継手）のばねの固さ [Hz]（物理の質量で割ったばね）。8.9 Hz の既定では 510 kg の球が振れるたびに吊り具が数 cm 伸び縮みしたので、
+    /// 鉄球の吊り具（玉継手）のばねの固さ [Hz]（物理の質量で割ったばね）。8.9 Hz の既定では 500 kg 級の球が振れるたびに吊り具が数 cm 伸び縮みしたので、
     /// ワイヤーとして伸びない側（歩 240 Hz の 1/8）にした。
     /// </summary>
     private const float SwingCableFrequency = 30f;
@@ -39,7 +39,7 @@ public sealed partial class BoxingGame
     private const float SwingDriveSpeed = 0.5f;
 
     /// <summary>
-    /// クレーンがフックを横へずらせる幅 [m]: 球を横へ押す力の上限は、吊り具が傾いた分の重力の横の成分 m g × これ / L（L = 5 m・510 kg で約 500 N）。
+    /// クレーンがフックを横へずらせる幅 [m]: 球を横へ押す力の上限は、吊り具が傾いた分の重力の横の成分 m g × これ / L（L = 5 m・1400 kg で約 1.4 kN）。
     /// 球を壁へ押し当て続ける力はこれまで（振りは共振で少しずつ大きくする）。
     /// </summary>
     private const float SwingHookTravel = 0.5f;

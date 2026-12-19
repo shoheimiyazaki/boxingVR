@@ -36,6 +36,7 @@ public sealed class StageDemolitionTerrainTests
     [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Swings":[{"Name":"b","Pivot":[0,5,0],"Length":5,"Radius":0.3,"Amplitude":30,"Direction":[0,0],"Start":0}]}""", DisplayName = "no swing direction")]
     [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Walls":[{"Name":"w","Center":[0,1,0],"Half":[1,1,0.1],"Material":"jelly"}]}""", DisplayName = "unknown wall material")]
     [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Walls":[{"Name":"w","Center":[0,1,0],"Half":[5,5,1],"Cell":0.02}]}""", DisplayName = "too many wall cells")]
+    [DataRow("""{"Id":"bad","Name":"x","Pieces":[],"Walls":[{"Name":"a","Center":[0,1,0],"Half":[1,1,0.3]},{"Name":"b","Center":[0,1,2],"Half":[1,1,0.3]},{"Name":"c","Center":[0,1,4],"Half":[1,1,0.3]},{"Name":"d","Center":[0,1,6],"Half":[1,1,0.3]}]}""", DisplayName = "too many cells in all walls")]
     public void FromJson_RejectsBrokenWallsAndSwings(string json)
     {
         Assert.ThrowsExactly<ArgumentException>(() => Venue.FromJson(json));

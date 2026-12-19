@@ -7,7 +7,7 @@ namespace MiniRing.Venues;
 /// <summary>
 /// クレーンから吊った鉄球（解体現場、docs/plans/STAGES_PLAN.md 段 S1c・§10.2 の 2）。会場のファイルの値だけで決まり、コードに会場の名前での分岐は無い。
 /// <para>
-/// 球は鉄のボクセルの物（武器・拾える物と同じ材料のモデル）で、質量は見える大きさ × 鉄の密度（半径 0.25 m で約 510 kg）。吊り点（クレーンのフック）とは
+/// 球は鉄のボクセルの物（武器・拾える物と同じ材料のモデル）で、質量は見える大きさ × 鉄の密度（半径 0.35 m で約 1400 kg）。吊り点（クレーンのフック）とは
 /// 長さ <see cref="Length"/> の伸びない吊り具（物理の玉継手）でつながり、重力で振り子として振れる（周期は 2π√(L/g) から出る。決めた時計ではない）。
 /// クレーンの運転は、振りのエネルギーが振れ幅 <see cref="Amplitude"/> のエネルギーに届かない分を、モーターの力の上限 <see cref="Power"/> [W] までで足す
 /// （<c>BoxingGame.Site.cs</c>）。当たった体・壁とは他の物と同じボクセルの当たり（運動量の受け渡しと、材料の強さで潰れる）。
@@ -94,7 +94,7 @@ public sealed record VenueSwing(string Name, float[] Pivot, float Length, float 
 }
 
 /// <summary>
-/// 壊せる壁（解体現場、段 S1c）: コンクリートかれんが（目地のモルタル入り）のボクセルの板。床に立てて置く（基礎への留めは無い: docs/DEBT.md「解体現場」）。
+/// 壊せる壁（解体現場、段 S1c）: コンクリートかれんが（目地のモルタル入り）のボクセルの板。床に立てて置き、足元を動かない点へ切れない溶接で留める（近道: docs/DEBT.md「解体現場」）。
 /// 鉄球・体・物の打撃で、他の物と同じボクセルの当たり（応力と材質の強さ）で削れ、つながりの切れた塊は落ちて床に残る（武器が折れるのと同じ道）。
 /// </summary>
 /// <param name="Name">名前（試合には響かない）。</param>
@@ -110,6 +110,9 @@ public sealed record VenueWall(string Name, float[] Center, float[] Half, float 
 
     /// <summary>壁 1 枚のセルの数の上限（当たりの計算の重さを抑える。docs/PERFORMANCE.md）。</summary>
     public const int MaxCells = 20000;
+
+    /// <summary>1 つの会場の壁のセルの合計の上限（壁 1 枚の上限の 3 倍: 解体現場の 2 枚で約 1 万。崩れた塊どうしの接触が毎歩の時間に効く、docs/PERFORMANCE.md §15）。</summary>
+    public const int MaxVenueCells = 3 * MaxCells;
 
     /// <summary>板の中心（リングの面の中心から）。</summary>
     [JsonIgnore]

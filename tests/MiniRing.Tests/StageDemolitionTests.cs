@@ -75,17 +75,18 @@ public sealed class StageDemolitionTests
     [TestMethod]
     public void HeavierBalls_AndWeakerWalls_BreakMore_AndRubbleStaysOnTheFloor()
     {
-        var bigBrick = Broken(radius: 0.35f, material: "brick", out var rubbleBottom);
-        var smallBrick = Broken(radius: 0.2f, material: "brick", out _);
-        var bigConcrete = Broken(radius: 0.35f, material: "concrete", out _);
+        var bigBrick = Broken(radius: 0.35f, material: "brick", out var rubbleBottom, out var rubble);
+        var smallBrick = Broken(radius: 0.2f, material: "brick", out _, out _);
+        var bigConcrete = Broken(radius: 0.35f, material: "concrete", out _, out _);
         Assert.IsGreaterThan(0, bigBrick, "鉄球はれんがの壁を崩す");
         Assert.IsLessThan(bigBrick, smallBrick, "軽い球は重い球より崩さない");
         Assert.IsLessThan(bigBrick, bigConcrete, "コンクリートの壁はれんがの壁より崩れない");
+        Assert.IsGreaterThan(0, rubble, "崩れて離れた塊がある");
         Assert.IsGreaterThan(-4f, rubbleBottom, "崩れた塊は床に残る（下の地面 −3.5 m より下へ落ち続けない）");
     }
 
     /// <summary>鉄球の通り道に立てた 1 枚の壁を 20 秒打たせ、元の壁から減ったセルの数（崩れて離れた分を含む）と、離れた塊のいちばん低い高さ（床からの相対）を返す。</summary>
-    private static int Broken(float radius, string material, out float rubbleBottom)
+    private static int Broken(float radius, string material, out float rubbleBottom, out int rubble)
     {
         var baseVenue = VenueCatalog.Get("demolition");
         var swing = baseVenue.Swings![0] with { Radius = radius };
@@ -100,6 +101,7 @@ public sealed class StageDemolitionTests
 
         var surface = game.Ring.SurfaceCenter.Y;
         var pieces = game.Weapons.Where(w => w.Kind == WeaponKind.Wall && w.IsPiece).ToList();
+        rubble = pieces.Count;
         rubbleBottom = pieces.Count == 0 ? 0f : pieces.Min(p => game.World.GetState(p.Body.BodyId).Position.Y) - surface;
         return before - game.Walls[0].Body.Grid.FilledCount;
     }

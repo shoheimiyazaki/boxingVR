@@ -680,11 +680,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
         SplitDisconnectedWeapons();
-        HoldSwingCables();
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
         StepProfile.End(StepProfile.Slot.LimbContacts, elbowStart);
+        HoldSwingCables(); // 当たりの全部（武器・蹴り・肘）が球を動かした後
         var splitStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {

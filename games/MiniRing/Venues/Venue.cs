@@ -144,6 +144,12 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             {
                 (wall ?? throw new ArgumentException($"会場 {Id} に空の壁があります。", nameof(Walls))).Validate(Id);
             }
+
+            var cells = Walls.Sum(w => w.CellCount);
+            if (cells > VenueWall.MaxVenueCells)
+            {
+                throw new ArgumentException($"会場 {Id} の壁のセルは合わせて {cells} 個です（{VenueWall.MaxVenueCells} 個まで: 壁の当たりは毎歩の重さ）。", nameof(Walls));
+            }
         }
 
         if (Swings is not null)
