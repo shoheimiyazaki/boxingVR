@@ -76,13 +76,13 @@ public static class InjurySound
     /// </summary>
     private const float WetResonanceHz = 650f;
 
-    private const float WetResonanceGain = 0.55f;
+    private const float WetResonanceGain = 1.3f;
 
-    private const float WetGrainFloor = 0.15f;
+    private const float WetGrainFloor = 0.05f;
 
     private const float WetTailShallowSeconds = 0.05f;
 
-    private const float WetTailDeepSeconds = 0.2f;
+    private const float WetTailDeepSeconds = 0.3f;
 
     /// <summary>「シュッ」の長さ [s]（浅い 0.15 → 深い 0.45）、高域通過の下端 [Hz]、帯の中心 [Hz]（深く断つほど少し下がる: 4.5 → 2.8 kHz。お手本の重心 3〜5.5 kHz に合わせた）。</summary>
     private const float ShallowSliceSeconds = 0.15f;
