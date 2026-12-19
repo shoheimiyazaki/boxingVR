@@ -84,9 +84,6 @@
   "Defense": {
    "BlockMargin": 0.0,
    "BlockStay": 0.0,
-   "Forecast": false,
-   "Early": false,
-   "StrikeSpeed": 12,
    "HandSpeed": 3.575,
    "TurnSpeed": 5.958,
    "ReactDelay": 0.05035,
