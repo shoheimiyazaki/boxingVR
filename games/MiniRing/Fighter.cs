@@ -1629,6 +1629,8 @@ public sealed partial class Fighter
     internal Vector3 HandLead(Hand hand) => _arms[(int)hand].Lead;
 
     internal Vector3 PelvisVelocity => _world.GetState(Parts.Pelvis).LinearVelocity;
+    internal float HoverHeightTarget => _hoverHeight;
+    internal float CrouchForProbe => _crouch;
 
     public bool IsHolding(Hand hand) => _arms[(int)hand].GrabConstraint is not null;
 
