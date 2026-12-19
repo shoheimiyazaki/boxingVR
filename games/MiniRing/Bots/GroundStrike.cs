@@ -575,9 +575,9 @@ public sealed class GroundStrike
         {
             var side = _foot;
             var leg = Foot(m, side, t, aimLocal, reach);
-            // 軸足を折って腰を落とす: 踏み下ろしの間に滑らかに落とし、踏み終えたら戻す。
+            // 軸足を折って腰を落とす: 踏み下ろしの間は目標を下げたまま、踏み終えたら戻す。
             var fall = t < _t.WindShare ? 0f
-                : t < _t.StrikeShare ? Smooth((t - _t.WindShare) / (_t.StrikeShare - _t.WindShare))
+                : t < _t.StrikeShare ? 1f // 足を振り下ろし始める所で腰の目標を下げ、体は重力と股・腹で落ちる（目標へ近づくほどブレーキが戻る）
                 : 1f - Smooth((t - _t.StrikeShare) / (1f - _t.StrikeShare));
             result = result with { HeadOffset = result.HeadOffset + new Vector3(0f, -m.Drop * fall * reach, 0f) };
             // 体重を軸足（踏まない側）の上へ寄せる: 振りかぶる間に満ち、踏み終えて戻すときに抜ける。
