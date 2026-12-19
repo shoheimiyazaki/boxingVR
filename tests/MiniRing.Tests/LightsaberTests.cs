@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Foundation.Voxels;
 using MiniRing.Audio;
 using MiniRing.Bots;
 using MiniRing.Characters;
@@ -62,6 +63,102 @@ public sealed class LightsaberTests
     }
 
     private static MiniRing.Voxels.VoxelPart Chest(Fighter f) => f.Voxels!.Parts.First(p => p.Kind == BodyPartKind.Chest);
+
+    /// <summary>口の筒の、軸に近い 1 列のセル（どの輪切りにも 1 つずつ入る）を全部壊す。</summary>
+    private static int BreakMouthColumn(Weapon saber)
+    {
+        var grid = saber.Body.Grid;
+        var (nx, ny, nz) = grid.Dimensions;
+        var removed = new List<RemovedVoxel>();
+        var count = 0;
+        for (var x = 0; x < nx; x++)
+        {
+            for (var y = 0; y < ny; y++)
+            {
+                for (var z = 0; z < nz; z++)
+                {
+                    var c = grid.CellCenter(x, y, z);
+                    var inMouth = c.X <= Weapon.SaberBladeFrom && c.X >= Weapon.SaberBladeFrom - 0.014f;
+                    if (inMouth && grid.At(x, y, z) != 0 && MathF.Abs(c.Y) <= grid.CellSize.X && MathF.Abs(c.Z) <= grid.CellSize.X)
+                    {
+                        grid.Break(grid.Index(x, y, z), removed);
+                        count++;
+                    }
+                }
+            }
+        }
+
+        return count;
+    }
+
+    [TestMethod]
+    [TestCategory("slow")]
+    public void ASaberWhoseMouthIsBroken_BurnsNothing_AndItsBladeGoesOut()
+    {
+        // 口のセルの有無で決まる（材料で壊れる）: 口が無事な間は焼き、口の筒の軸の列を壊すと刃が消えて何も焼かない。
+        int Run(bool breakMouth, out bool lit)
+        {
+            using var game = Game();
+            Steps(game, 60);
+            var chest = Chest(game.Player);
+            var s = game.World.GetState(chest.Body.BodyId);
+            var side = Vector3.Transform(Vector3.UnitX, s.Orientation);
+            var orientation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(BasisWithX(side)));
+            var saber = game.AddWeapon(WeaponKind.Lightsaber, s.Position - (side * 0.12f), orientation);
+            Assert.IsTrue(saber.MouthIntact, "a new hilt's mouth is whole");
+            if (breakMouth)
+            {
+                Assert.IsGreaterThan(0, BreakMouthColumn(saber));
+                Assert.IsFalse(saber.MouthIntact, "no slice of the mouth is whole once the axis column is gone");
+            }
+
+            var before = chest.Body.Grid.FilledCount;
+            Steps(game, 2);
+            lit = saber.Plasma!.Lit;
+            return before - chest.Body.Grid.FilledCount;
+        }
+
+        var whole = Run(false, out var litWhole);
+        var broken = Run(true, out var litBroken);
+        Assert.IsTrue(litWhole);
+        Assert.IsGreaterThan(20, whole);
+        Assert.IsFalse(litBroken, "the blade goes out with its mouth");
+        Assert.AreEqual(0, broken, "a blade that is out burns nothing");
+    }
+
+    [TestMethod]
+    [TestCategory("slow")]
+    public void ASaberLetGoOf_GoesOut_AndLightsAgainWhenGripped()
+    {
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => new StandGuard(), PlayerWeapon: WeaponKind.Lightsaber, PlayerTwoHanded: true));
+        Steps(game, 30);
+        var saber = game.WeaponOf(game.Player)!;
+        Assert.IsTrue(saber.Plasma!.Lit, "held: lit");
+        Assert.AreSame(saber, game.WeaponOf(game.Player));
+        game.Player.Unwield(BoxingGame.WeaponHand);
+        Steps(game, 3);
+        Assert.IsFalse(saber.Plasma.Lit, "dropped from the hand: the blade goes out");
+        Assert.AreEqual(0, game.PlasmaBlades().Count, "an out blade is not drawn, lit or listed");
+    }
+
+    [TestMethod]
+    public void AHeatSealedCell_IsDrawnCharred_WithoutChangingTheGrid()
+    {
+        var grid = new Aigis.Foundation.Voxels.VoxelGrid(BoxerAnatomy.Palette, new Vector3(0.02f, 0.02f, 0.02f), 0.01f, (_, _) => BoxerAnatomy.Iron);
+        var volume = Aigis.Render.Voxels.VoxelVolume.For(grid);
+        volume.Sync(grid);
+        var index = grid.Index(1, 1, 1);
+        var plain = volume.Rgba[(4 * index)..((4 * index) + 3)].Select(b => (int)b).Sum();
+        var version = grid.Version;
+        grid.Seal(index);
+        grid.Seal(grid.Index(2, 1, 1));
+        volume.Sync(grid); // Seal は版を変えないので、別の変更と同じ歩に起きる。今は印だけ付けて、版を進めた後に描き直す
+        grid.Break(grid.Index(0, 0, 0), new List<RemovedVoxel>());
+        volume.Sync(grid);
+        var charred = volume.Rgba[(4 * index)..((4 * index) + 3)].Select(b => (int)b).Sum();
+        Assert.IsLessThan(plain, charred, "a sealed cell is drawn darker (charred)");
+        Assert.AreEqual(version + 1, grid.Version, "drawing and sealing leave the grid as it is (only the Break changed it)");
+    }
 
     [TestMethod]
     [TestCategory("slow")]

@@ -1985,6 +1985,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _perceived.Clear();
         _world?.Dispose();
         _weapons.Clear(); // 武器は世界ごと消える
+        _plasmaGripped.Clear();
         _connectedAt.Clear();
         EndBreakActions(); // 休みの小物・入力元も世界と一緒に捨てる
         _recentCuts.Clear();
@@ -2175,6 +2176,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _debris.Clear();
         _impacts.Clear();
         _wounds.Clear();
+        _plasmaFlashes.Clear();
         _blood.ClearDrops();
         var terrain = Terrain;
         _debris.GroundAt = terrain.GroundAt; // 部品の無いリングの会場では LivingRoom.GroundAt と同じ値

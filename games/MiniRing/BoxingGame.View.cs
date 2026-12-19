@@ -36,6 +36,7 @@ public sealed partial class BoxingGame
         _impacts.WriteParticles(_renderParticles);
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
+        WriteBladeHalos(_renderParticles);
         Display.Particles(_renderParticles, arena); // 物理の空間 → 表示の空間
         return _renderParticles;
     }
@@ -54,28 +55,61 @@ public sealed partial class BoxingGame
     public SceneLighting BuildLighting()
     {
         var blades = PlasmaBlades();
-        if (blades.Count == 0)
+        if (blades.Count == 0 && _plasmaFlashes.Count == 0)
         {
             return _lighting;
         }
 
         var lights = _lighting.PointLights.ToBuilder();
+        var flicker = BladeFlicker();
         foreach (var blade in blades)
         {
             for (var k = 0; k < SaberLightsPerBlade; k++)
             {
                 var at = Vector3.Lerp(blade.Root, blade.End, (k + 0.5f) / SaberLightsPerBlade);
-                lights.Add(new PointLight(Display.Point(at), SaberLightColor, SaberLightIntensity, Display.Length(SaberLightRange)));
+                lights.Add(new PointLight(Display.Point(at), SaberLightColor, SaberLightIntensity * flicker, Display.Length(SaberLightRange)));
             }
+        }
+
+        // 当たった所の一瞬の光（焼き切り・刃どうしのぶつかり）。強く始まり、すばやく消える。
+        foreach (var (position, strength, color, age) in _plasmaFlashes)
+        {
+            var fade = 1f - (age / PlasmaFlashSeconds);
+            lights.Add(new PointLight(Display.Point(position), color, strength * fade * fade, Display.Length(PlasmaFlashRange)));
         }
 
         return _lighting with { PointLights = lights.ToImmutable() };
     }
 
     // 刃の光（見た目だけ。試合に響かない）: 刃 1 本に点光源 3 つ（根元・中・先）。色は刃のプラズマの表の色、届く距離 1.6 m（リングの床と近くの物を照らす）。
-    private const int SaberLightsPerBlade = 3;
-    private const float SaberLightIntensity = 0.55f;
-    private const float SaberLightRange = 1.6f;
+    private const int SaberLightsPerBlade = 5;
+    private const float SaberLightIntensity = 0.9f;
+    private const float SaberLightRange = 2.4f;
+
+    /// <summary>当たった所の一瞬の光の届く距離 [m]。</summary>
+    private const float PlasmaFlashRange = 3f;
+
+    /// <summary>刃の光のゆらぎ（1 前後。閉じ込めの場の脈動: 試合の時計から出す、描くだけ）。</summary>
+    private float BladeFlicker() => 1f + (0.12f * MathF.Sin(_plasmaClock * 83f)) + (0.08f * MathF.Sin((_plasmaClock * 37f) + 1.3f)) + (0.05f * MathF.Sin(_plasmaClock * 151f));
+
+    /// <summary>刃のまわりの熱いにじみ（加算の光の玉を刃に沿って並べる）: 根元から先まで、先ほど大きく、脈動する。触れたら焼かれそうな熱を見せる。</summary>
+    private void WriteBladeHalos(List<ParticleInstance> into)
+    {
+        var flicker = BladeFlicker();
+        foreach (var blade in PlasmaBlades())
+        {
+            const int count = 9;
+            for (var k = 0; k < count; k++)
+            {
+                var u = (k + 0.5f) / count;
+                var at = Vector3.Lerp(blade.Root, blade.End, u);
+                into.Add(new ParticleInstance(at, 0.075f + (0.03f * u), new Vector4(0.45f, 0.8f, 1f, 0.2f * flicker), Blend: ParticleBlend.Additive));
+            }
+
+            into.Add(new ParticleInstance(blade.End, 0.14f, new Vector4(0.7f, 0.9f, 1f, 0.22f * flicker), Blend: ParticleBlend.Additive)); // 先の熱い玉
+            into.Add(new ParticleInstance(blade.Root, 0.11f, new Vector4(0.8f, 0.95f, 1f, 0.2f * flicker), Blend: ParticleBlend.Additive)); // 口の白熱
+        }
+    }
     private static readonly Vector3 SaberLightColor = new(0.45f, 0.82f, 1f);
 
     /// <summary>リングに落ちる影。</summary>

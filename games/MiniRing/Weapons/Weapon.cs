@@ -440,6 +440,91 @@ public sealed class Weapon
         }
     }
 
+    private int[][]? _mouthSlices;
+    private int _mouthVersion = -1;
+    private bool _mouthIntact = true;
+
+    /// <summary>
+    /// 刃の口（柄の先の鋼の筒、<c>SaberEmitterLength</c> の長さ）が刃を閉じ込められるか: 筒の輪切り（セルの 1 層）のうち、作ったときの形のまま
+    /// 1 つでも全セルが残っている層があれば閉じ込められる。層のセルが 1 つでも欠ければその層は閉じ込められず、どの層も欠ければ刃は保てない
+    /// （口が焼かれる・斬られる・折れて飛ぶ）。格子が変わったときだけ数え直す。ライトセーバー以外は常に true。
+    /// </summary>
+    public bool MouthIntact
+    {
+        get
+        {
+            if (_mouthSlices is not { } slices)
+            {
+                return true;
+            }
+
+            var grid = Body.Grid;
+            if (grid.Version == _mouthVersion)
+            {
+                return _mouthIntact;
+            }
+
+            _mouthVersion = grid.Version;
+            _mouthIntact = false;
+            foreach (var slice in slices)
+            {
+                var whole = true;
+                foreach (var index in slice)
+                {
+                    if (grid.MaterialAt(index) == 0)
+                    {
+                        whole = false;
+                        break;
+                    }
+                }
+
+                if (whole)
+                {
+                    _mouthIntact = true;
+                    break;
+                }
+            }
+
+            return _mouthIntact;
+        }
+    }
+
+    /// <summary>作ったときの口の筒の、輪切りごとのセルの番号（筒の半径の中に中心があるセル）。</summary>
+    private static int[][] MouthSlices(VoxelGrid grid)
+    {
+        var (nx, ny, nz) = grid.Dimensions;
+        var slices = new List<int[]>();
+        for (var x = 0; x < nx; x++)
+        {
+            var cells = new List<int>();
+            var inSpan = false;
+            for (var z = 0; z < nz; z++)
+            {
+                for (var y = 0; y < ny; y++)
+                {
+                    var c = grid.CellCenter(x, y, z);
+                    inSpan = c.X <= SaberBladeFrom && c.X >= SaberBladeFrom - SaberEmitterLength;
+                    if (!inSpan)
+                    {
+                        continue;
+                    }
+
+                    if ((c.Y * c.Y) + (c.Z * c.Z) <= SaberEmitterRadius * SaberEmitterRadius && grid.At(x, y, z) != 0)
+                    {
+                        cells.Add(grid.Index(x, y, z));
+                    }
+                }
+            }
+
+            if (cells.Count > 0)
+            {
+                slices.Add([.. cells]);
+            }
+        }
+
+        return [.. slices];
+    }
+
     /// <summary>ライトセーバーの刃（<see cref="WeaponKind.Lightsaber"/> の、折れていない物だけ）。ほかは null。</summary>
     public PlasmaBlade? Plasma { get; private set; }
 
@@ -487,7 +572,13 @@ public sealed class Weapon
         var id = world.AddDynamicBox(position, orientation, grid.HalfExtents, MassOf(grid));
         if (WornHandOf(kind) is not { } spec)
         {
-            return new Weapon(kind, new VoxelBody(world, id, grid)) { Plasma = kind == WeaponKind.Lightsaber ? new PlasmaBlade() : null };
+            var plain = new Weapon(kind, new VoxelBody(world, id, grid)) { Plasma = kind == WeaponKind.Lightsaber ? new PlasmaBlade() : null };
+            if (plain.Plasma is not null)
+            {
+                plain._mouthSlices = MouthSlices(grid);
+            }
+
+            return plain;
         }
 
         // 手にはめる物: 物の格子と中の手の格子（素手と同じ手のモデル）を同じ剛体に重ねる。質量は材質の密度 × 体積の和
