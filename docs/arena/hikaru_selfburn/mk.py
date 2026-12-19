@@ -27,3 +27,10 @@ make('l10', {'Forms': tune(Lift=0.10)})
 make('l20', {'Forms': tune(Lift=0.20)})
 make('t60', {'Forms': tune(Twist=0.6)})
 make('n10', {'Forms': tune(Lean=-0.10)})
+
+def stance(**kw):
+    return {'Stance': {kk: vv for kk, vv in kw.items()}}
+make('s0', stance(Tilt=0.0))
+make('s2', stance(Tilt=0.2))
+make('s3', stance(Forward=0.15))
+make('s4', stance(Raise=0.15))
