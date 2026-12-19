@@ -62,6 +62,8 @@ namespace MiniRing.Bots;
 /// 読んだ軌道の着く時（<see cref="SwingForecast.Arrival"/>）まで見る。振りかぶりの頂きの前に読めた打ちで、外しの足を早く始める。</param>
 /// <param name="GuessAccel">見込みの守りで、自分の体を歩いて運ぶ加速度の見込み [m/s²]（体の歩く加速度の上限 <see cref="FighterTuning.MaxMoveAccel"/> と同じ 6）。</param>
 /// <param name="RaceLead">打ちの競りで、相手が先に着くとみなす時間の差 [s]（相手が先に打っても、自分の打ちがこの時間のうちに着くなら打ち切らない）。</param>
+/// <param name="BlockMargin">足と頭で外せると読む打ちでも、届く範囲の外へ出る余裕がこの深さ [腕の長さ] に満たない（ぎりぎり間に合う）なら刃を出す（<see cref="BlockWhenExposed"/> の判定を、届く範囲の縁を <paramref name="BlockMargin"/> だけ広げて測る）。
+/// 外し切れるかは足の見積もりの誤差を含むので、余裕の無い外しは当てにしない、という物理量（受けの機会を増やす重み。0 は旧: 外せると読めば刃を出さない）。武器の種類・技は見ない。</param>
 /// <param name="Shape">受けの形を選ぶ式の値（腕の届き・手首・交わる角の条件と、構えからの動きの重み。<see cref="ParryShape"/>）。null は <see cref="ParryShape.Default"/>。</param>
 public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, float Horizon = 0.4196f, float Margin = 0.45f, float ThreatSpeed = 3.575f,
     float HoldTime = 0.5035f, bool Counter = true, bool WatchFists = true, DefenseMode Mode = DefenseMode.Legacy, float Deflect = 0.5f, float Forte = 0.35f,
@@ -69,7 +71,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
-    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false)
+    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -90,6 +92,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Horizon, 0.03357f, 1.678f, "Defense.Horizon");
         WeaponStyle.InRange(Margin, 0f, 1.5f, "Defense.Margin");
         WeaponStyle.InRange(Follow, 0f, 2f, "Defense.Follow");
+        WeaponStyle.InRange(BlockMargin, 0f, 2f, "Defense.BlockMargin");
         WeaponStyle.InRange(ThreatSpeed, 0.2979f, 11.92f, "Defense.ThreatSpeed");
         WeaponStyle.InRange(HoldTime, 0f, 3.357f, "Defense.HoldTime");
         WeaponStyle.InRange(Deflect, -1.2f, 1.2f, "Defense.Deflect");
@@ -1697,7 +1700,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             var footwork = step ? WeaponDefense.BestStep(sense, lines, _defense, _walkSpeed, face, _keepAway, threat) : (Move: Vector3.Zero, Head: Vector3.Zero);
             // 足と頭だけで届く範囲の外へ出られるなら、刃を出さない（BlockWhenExposed）。打ちの途中でも毎歩読み直す: 打ち始めには外せた打ちも、
             // 相手が踏み込む・振りが伸びると外し切れなくなる。そうなった歩で刃を出す（受けない決めを打ちの終わりまで持ち越さない）。
-            var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;
+            var exposed = !_defense.BlockWhenExposed || !step || WeaponDefense.Exposure(sense, threat, _defense.BlockMargin > 0f ? _defense with { Margin = _defense.Margin + _defense.BlockMargin } : _defense, footwork.Move, footwork.Head, _walkSpeed) > 0f;
             // 今 BlockWhenExposed を使うのは刀（Cover・Adaptive なし）だけ。盾（Cover）と組むと受けない時も左手の差し入れで _block が非 null になり、
             // Adaptive と組むと実際の足は StepShare で縮むのに Exposure は縮めない足で測る。どちらかと組む前にここを直す（docs/WEAPON_DEFENSE.md §19）。
             // 届かない（MakeParry が null）間は毎歩受けの形を探し直す（外し切れない短い間だけ）。
