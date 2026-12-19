@@ -17,7 +17,7 @@ def roster():
     out = {}
     for f in sorted((REPO / "games/MiniRing/Characters/roster").glob("*/fighter.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
-        out[f.parent.name] = {"kg": d.get("profile", {}).get("weightKg"), "weapon": d.get("weapon"), "textbook": d.get("textbook")}
+        out[f.parent.name] = {"kg": d.get("profile", {}).get("weightKg"), "weapon": d.get("body", {}).get("weapon"), "textbook": d.get("textbook")}
     return out
 
 
