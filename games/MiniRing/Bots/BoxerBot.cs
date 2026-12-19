@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 128; // 128: 踏みつけで軸足を折って腰を落とす（GroundMove.Drop・GroundTuning.DropLead）（枝 claude/intelligent-torvalds-4606b8）。127: 足場の会場で、振れている鉄球の通り道の先読みを地形の読みと同じ危なさに合わせる（段 S1c）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 130; // 130: 武器のボット（DisarmedFallback の武器の側・ClubBot）も拳のボットと同じ地形の曲げ（TerrainFooting）を通す。迫る物の先読みにプレスの板を入れる（HazardField、段 S1c の 3 番）（枝 claude/gallant-almeida-5f4b9e、仮番号）。128: 踏みつけで軸足を折って腰を落とす（GroundMove.Drop・GroundTuning.DropLead）（枝 claude/intelligent-torvalds-4606b8）。127: 足場の会場で、振れている鉄球の通り道の先読みを地形の読みと同じ危なさに合わせる（段 S1c）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -525,13 +525,8 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         var command = new FighterCommand(move, kickFace, leftHand, rightHand, head, LoadTwist() + kickTwist + elbowTwist, LeftLeg: _kickSide == Hand.Left ? leg : null, RightLeg: _kickSide == Hand.Right ? leg : null,
             Step: _kick is null && _clinchTime < 0f && _throwTime < 0f ? _step + TechniqueExecution.GroundDrive(_hands[(int)Hand.Left], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive)
                 + TechniqueExecution.GroundDrive(_hands[(int)Hand.Right], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive) : Vector3.Zero);
-        if (sense.Terrain is { } terrain)
-        {
-            // 足場の会場: 足運び・技の踏み込み（拳・肘・掴み）を足した後の歩く指令とステップの全部を、地形の読みで曲げる（どの動きも同じ式を通る）。
-            var step = command.Step;
-            var steered = TerrainRead.Steer(terrain, self.Origin, Drift(self.Origin, dt), command.MoveWorld, ref step, sense.Hazards);
-            command = command with { MoveWorld = steered, Step = step };
-        }
+        // 足場の会場: 足運び・技の踏み込み（拳・肘・掴み）を足した後の歩く指令とステップの全部を、地形の読みで曲げる（どの動きも同じ式を通る。武器のボットも同じ <see cref="TerrainFooting"/>）。
+        command = _footing.Apply(sense, command, dt);
 
         return _claws?.Read(command, sense, dt, Style) ?? command;
     }
@@ -1821,21 +1816,8 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// <summary>この歩のステップの指令（<see cref="FighterCommand.Step"/>）。</summary>
     private Vector3 _step;
 
-    /// <summary>体の流れの見積もり（胴の水平の速さ、<see cref="DriftSmoothing"/> でならす）と、その前の歩の胴の位置。足場の会場だけで使う（<see cref="Drift"/>）。</summary>
-    private Vector3 _drift;
-    private Vector3? _lastOrigin;
-
-    /// <summary>体の流れの見積もりをならす時間 [s]（拳を出す胴のひねりで肩の中点が揺れる 0.1 s 程度を均す）。</summary>
-    private const float DriftSmoothing = 0.1f;
-
-    /// <summary>胴の位置の歩ごとの変化から、体の流れ（水平の速さ）を見積もる。見え方に自分の速さが無いので、自分の位置の変化から読む（自分の体の感覚）。</summary>
-    private Vector3 Drift(Vector3 origin, float dt)
-    {
-        var raw = _lastOrigin is { } last && dt > 0f ? (origin - last) / dt : Vector3.Zero;
-        _lastOrigin = origin;
-        _drift = Vector3.Lerp(_drift, raw with { Y = 0f }, 1f - MathF.Exp(-dt / DriftSmoothing));
-        return _drift;
-    }
+    /// <summary>足場の会場の足運びの曲げ（体の流れの見積もりを持つ）。</summary>
+    private readonly TerrainFooting _footing = new();
 
     /// <summary>
     /// 背中側のロープの近さ（0 = 遠い … 1 = すぐ後ろ。腕の長さの 2 倍より近づくと効き始める）と、横のどちらが空いているか

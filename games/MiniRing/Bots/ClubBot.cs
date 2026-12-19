@@ -109,7 +109,12 @@ public sealed class ClubBot : IFighterControl
         return last;
     }
 
-    public FighterCommand Read(in FighterSense sense, float dt)
+    /// <summary>足場の会場の足運びの曲げ（拳・剣のボットと同じ <see cref="TerrainFooting"/>）。</summary>
+    private readonly TerrainFooting _footing = new();
+
+    public FighterCommand Read(in FighterSense sense, float dt) => _footing.Apply(sense, ReadCore(sense, dt), dt);
+
+    private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
         _time += dt;
         var toOpponent = sense.OpponentChest - sense.Self.Origin;

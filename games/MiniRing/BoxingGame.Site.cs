@@ -244,7 +244,7 @@ public sealed partial class BoxingGame
     private HazardField? _hazards;
 
     /// <summary>ボットが読む、迫る鉄球の先読み（<see cref="HazardField"/>）。この歩で初めて読むときに作る（全員で同じ物）。鉄球の無い会場では null。</summary>
-    private HazardField? HazardsNow() => _swings.Count == 0 ? null : _hazards ??= HazardField.Forecast(Swings, _world.Gravity);
+    private HazardField? HazardsNow() => _swings.Count == 0 && _presses.Count == 0 ? null : _hazards ??= HazardField.Forecast(Swings, _world.Gravity, Presses);
 }
 
 /// <summary>
