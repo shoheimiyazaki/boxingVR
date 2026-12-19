@@ -78,7 +78,7 @@ public sealed partial class BoxingGame
             for (var k = 0; k < SaberLightsPerBlade; k++)
             {
                 var at = Vector3.Lerp(blade.Root, blade.End, (k + 0.5f) / SaberLightsPerBlade);
-                lights.Add(new PointLight(Display.Point(at), SaberLightColor, SaberLightIntensity * flicker, Display.Length(SaberLightRange)));
+                lights.Add(new PointLight(Display.Point(at), blade.Weapon.Plasma?.Hue ?? SaberLightColor, SaberLightIntensity * flicker, Display.Length(SaberLightRange)));
             }
         }
 
@@ -95,10 +95,10 @@ public sealed partial class BoxingGame
     // 刃の光（見た目だけ。試合に響かない）: 刃 1 本に点光源 3 つ（根元・中・先）。色は刃のプラズマの表の色、届く距離 1.6 m（リングの床と近くの物を照らす）。
     private const int SaberLightsPerBlade = 5;
     private const float SaberLightIntensity = 0.35f;
-    private const float SaberLightRange = 2.4f;
+    private const float SaberLightRange = 1.5f;
 
     /// <summary>当たった所の一瞬の光の届く距離 [m]。</summary>
-    private const float PlasmaFlashRange = 3f;
+    private const float PlasmaFlashRange = 2f;
 
     /// <summary>刃の光のゆらぎ（1 前後。閉じ込めの場の脈動: 試合の時計から出す、描くだけ）。</summary>
     private float BladeFlicker() => 1f + (0.12f * MathF.Sin(_plasmaClock * 83f)) + (0.08f * MathF.Sin((_plasmaClock * 37f) + 1.3f)) + (0.05f * MathF.Sin(_plasmaClock * 151f));
@@ -107,10 +107,10 @@ public sealed partial class BoxingGame
     private bool HasLightsaber => _weapons.Exists(w => w.Plasma is not null);
 
     /// <summary>ライトセーバーの試合の部屋の明るさの倍率（主光・環境光・天井の灯り・窓の光）。刃の光が映えるよう控えめにする。ほかの試合・会場は変えない。</summary>
-    private const float SaberRoomDim = 0.3f;
+    private const float SaberRoomDim = 0.42f;
 
     /// <summary>ライトセーバーの試合でボクセル（体・武器）が受ける固定の舞台の光の割合（部屋の暗さに合わせる。0.4 で顔や肌の色の違いは読める）。</summary>
-    private const float SaberBodyShade = 0.4f;
+    private const float SaberBodyShade = 0.52f;
 
     private static SceneLighting DimmedForSaber(SceneLighting lighting) => lighting with
     {
@@ -130,18 +130,19 @@ public sealed partial class BoxingGame
         var flicker = BladeFlicker();
         foreach (var blade in PlasmaBlades())
         {
+            var hue = blade.Weapon.Plasma?.Hue ?? SaberLightColor;
             const int count = 12;
             for (var k = 0; k < count; k++)
             {
                 var u = (k + 0.5f) / count;
                 var at = Vector3.Lerp(blade.Root, blade.End, u);
-                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(SaberLightColor, 0.10f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
-                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(SaberLightColor, 0.28f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
+                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(hue, 0.10f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
+                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(hue, 0.28f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
                 into.Add(new ParticleInstance(at, 0.045f, new Vector4(0.95f, 0.98f, 1f, 0.4f * flicker), Blend: ParticleBlend.Additive)); // 白い芯
             }
 
-            into.Add(new ParticleInstance(blade.End, 0.14f, new Vector4(0.7f, 0.9f, 1f, 0.22f * flicker), Blend: ParticleBlend.Additive)); // 先の熱い玉
-            into.Add(new ParticleInstance(blade.Root, 0.11f, new Vector4(0.8f, 0.95f, 1f, 0.2f * flicker), Blend: ParticleBlend.Additive)); // 口の白熱
+            into.Add(new ParticleInstance(blade.End, 0.14f, new Vector4(Vector3.Lerp(hue, Vector3.One, 0.5f), 0.22f * flicker), Blend: ParticleBlend.Additive)); // 先の熱い玉
+            into.Add(new ParticleInstance(blade.Root, 0.11f, new Vector4(Vector3.Lerp(hue, Vector3.One, 0.6f), 0.2f * flicker), Blend: ParticleBlend.Additive)); // 口の白熱
         }
     }
     private static readonly Vector3 SaberLightColor = new(0.45f, 0.82f, 1f);
