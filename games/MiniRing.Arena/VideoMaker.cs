@@ -73,10 +73,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// <summary>会場（<c>--venue</c>、<see cref="VenueOption"/>）。null なら会場なし（部品の無い今までの部屋とリング）。</summary>
     public Venues.Venue? Venue { get; init; }
 
+    /// <summary>
+    /// 試合の時計の前の助走の秒（null なら <see cref="TvShowRules.SettleSeconds"/>）。0 にすると殿堂・リーグの試合（<see cref="RosterLeague.RunBout"/>、助走なし）と
+    /// 同じ種で同じ試合になる（殿堂の判定どおりの試合を見せるとき: <c>video --settle 0</c>）。
+    /// </summary>
+    public float? Settle { get; init; }
+
     /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。<c>--venue</c> の会場を置く。</summary>
     private BoxingCorners Staged(BoxingCorners corners)
     {
         var staged = TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring.IsOpenFloor ? ring : ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org); // 釣り合いの撮影の床は中央から（コーナーに合わせない）
+        staged = Settle is { } settle ? staged with { SettleSeconds = settle } : staged;
         return Venue is null ? staged : staged with { Venue = Venue };
     }
 

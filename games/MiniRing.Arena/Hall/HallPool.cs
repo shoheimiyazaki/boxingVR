@@ -28,7 +28,9 @@ internal static class HallPool
     /// <param name="NoIppon">時間内に一本なしの割合。</param>
     /// <param name="Seconds">決着までの平均の秒。</param>
     /// <param name="Bouts">回した試合の数。</param>
-    internal sealed record Entry(string Name, double Score, double Won, double Lost, double Aiuchi, double NoIppon, double Seconds, int Bouts);
+    /// <param name="ByOpponent">相手ごとの点の差の平均（相手の id → 点。上位の相手の並び）。</param>
+    internal sealed record Entry(string Name, double Score, double Won, double Lost, double Aiuchi, double NoIppon, double Seconds, int Bouts,
+        IReadOnlyDictionary<string, double> ByOpponent);
 
     public static int Run(HallStore store, Options o)
     {
@@ -95,7 +97,8 @@ internal static class HallPool
             var mine = Enumerable.Range(0, jobs.Count).Where(i => jobs[i].V == v).ToArray();
             double Share(Func<int, bool> f) => mine.Count(f) / (double)mine.Length;
             return new Entry(names[v], mine.Average(i => diff[i]), Share(i => diff[i] > 0), Share(i => diff[i] < 0),
-                Share(i => call[i] == "AIUCHI"), Share(i => call[i] == "NO IPPON"), mine.Average(i => stop[i]), mine.Length);
+                Share(i => call[i] == "AIUCHI"), Share(i => call[i] == "NO IPPON"), mine.Average(i => stop[i]), mine.Length,
+                opponents.Select((x, k) => (x.Id, Score: mine.Where(i => jobs[i].Opp == k).Average(i => diff[i]))).ToDictionary(t => t.Id, t => t.Score));
         }).OrderByDescending(e => e.Score).ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
 
         var text = new StringBuilder();
@@ -103,11 +106,11 @@ internal static class HallPool
         text.AppendLine();
         text.AppendLine(Inv, $"相手 {string.Join(", ", opponents.Select(x => x.Id))}、種 {seeds[0]}..{seeds[^1]} × 両コーナー、{store.Hall.Seconds:0} 秒{(store.Hall.Ippon > 0f ? $"、一本勝負（有効打 {store.Hall.Ippon:0.#}）" : "")}。{watch.Elapsed.TotalSeconds:0}s");
         text.AppendLine();
-        text.AppendLine("| 脳 | 点 | 一本 | 取られた | 相打ち | 一本なし | 決着 [s] |");
-        text.AppendLine("|---|---|---|---|---|---|---|");
+        text.AppendLine(Inv, $"| 脳 | 点 | 一本 | 取られた | 相打ち | 一本なし | 決着 [s] | {string.Join(" | ", opponents.Select(x => x.Id))} |");
+        text.AppendLine(Inv, $"|---|---|---|---|---|---|---|{string.Concat(opponents.Select(_ => "---|"))}");
         foreach (var e in entries)
         {
-            text.AppendLine(Inv, $"| {e.Name} | {e.Score:+0.000;-0.000} | {e.Won:P0} | {e.Lost:P0} | {e.Aiuchi:P0} | {e.NoIppon:P0} | {e.Seconds:0.0} |");
+            text.AppendLine(Inv, $"| {e.Name} | {e.Score:+0.000;-0.000} | {e.Won:P0} | {e.Lost:P0} | {e.Aiuchi:P0} | {e.NoIppon:P0} | {e.Seconds:0.0} | {string.Join(" | ", opponents.Select(x => e.ByOpponent[x.Id].ToString("+0.00;-0.00", Inv)))} |");
         }
 
         File.WriteAllText(Path.Combine(folder, "pool.json"), JsonSerializer.Serialize(entries, Pretty));

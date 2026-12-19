@@ -38,6 +38,8 @@ REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 HALL_WIN=$(printf '%s' "$HALL" | tr '/' '\\')
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+SENT=$(git rev-parse HEAD)
+SENT_CONFIRM=$(git show HEAD:docs/arena/confirm.jsonl | wc -l)
 SEND=rt-send-$$; git branch -f "$SEND" HEAD >/dev/null
 git bundle create -q "$WORK/rt.bundle" "$SEND"
 git branch -D "$SEND" >/dev/null
@@ -50,6 +52,7 @@ git branch -D "$SEND" >/dev/null
   echo "git fetch -q ..\\rt.bundle +refs/heads/$SEND:refs/rt/incoming || exit /b 4"
   echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
   echo 'git clean -fdq'
+  echo 'del /q %R%\run.log %R%\err.log 2>nul'  # a failed build must not leave the last run's log to be shown as this one's
   echo 'dotnet build games\MiniRing.Arena -c Release -nologo -v q > %R%\build.log 2>&1 || exit /b 6'
   echo "dotnet games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.dll hall $ARGS --dir $HALL_WIN > %R%\\run.log 2> %R%\\err.log"
   echo 'exit /b %ERRORLEVEL%'
@@ -74,7 +77,18 @@ fi
 mkdir -p "$WORK/back"
 scp -q -r "$HOST:$REMOTE_FWD/src/$HALL" "$WORK/back/"
 scp -q "$HOST:$REMOTE_FWD/src/docs/arena/confirm.jsonl" "$WORK/confirm.jsonl"
-rm -rf "$HALL"
-mv "$WORK/back/$(basename "$HALL")" "$HALL"
-mv "$WORK/confirm.jsonl" docs/arena/confirm.jsonl
+# Lay the remote hall over the local one instead of replacing it: another run on another host (or local work) may have added files
+# to the hall since this run was sent, and replacing the folder deleted them (2026-12-19: evo/ and brain/ were lost that way).
+# Only files this run changed (differ from the sent commit, or are new) are copied: an unchanged file carries the sent state and
+# would undo what happened locally meanwhile (2026-12-19: a training run's return reverted hall.json and bouts.jsonl past two gates).
+BACK="$WORK/back/$(basename "$HALL")"
+(cd "$BACK" && find . -type f) | while IFS= read -r f; do
+  rel="${f#./}"
+  if ! git show "$SENT:$HALL/$rel" 2>/dev/null | cmp -s - "$BACK/$rel"; then
+    mkdir -p "$(dirname "$HALL/$rel")"
+    cp "$BACK/$rel" "$HALL/$rel"
+  fi
+done
+# confirm.jsonl is an append-only log: append only the lines this run added after the sent commit's copy.
+tail -n +"$((SENT_CONFIRM + 1))" "$WORK/confirm.jsonl" >> docs/arena/confirm.jsonl
 exit "$RC"

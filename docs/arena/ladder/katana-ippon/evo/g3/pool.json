@@ -1,0 +1,932 @@
+[
+  {
+    "Name": "r21-32",
+    "Score": 1,
+    "Won": 1,
+    "Lost": 0,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 4.950000286102295,
+    "Bouts": 8
+  },
+  {
+    "Name": "r23-28",
+    "Score": 1,
+    "Won": 1,
+    "Lost": 0,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.1500000953674316,
+    "Bouts": 8
+  },
+  {
+    "Name": "r23-32",
+    "Score": 1,
+    "Won": 1,
+    "Lost": 0,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.1500000953674316,
+    "Bouts": 8
+  },
+  {
+    "Name": "r23-36",
+    "Score": 1,
+    "Won": 1,
+    "Lost": 0,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.1500000953674316,
+    "Bouts": 8
+  },
+  {
+    "Name": "r16-28",
+    "Score": 0.5,
+    "Won": 0.5,
+    "Lost": 0,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.1583335399627686,
+    "Bouts": 8
+  },
+  {
+    "Name": "r16-32",
+    "Score": 0.5,
+    "Won": 0.5,
+    "Lost": 0,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.1583335399627686,
+    "Bouts": 8
+  },
+  {
+    "Name": "r16-36",
+    "Score": 0.5,
+    "Won": 0.5,
+    "Lost": 0,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.1583335399627686,
+    "Bouts": 8
+  },
+  {
+    "Name": "r4-28",
+    "Score": 0.5,
+    "Won": 0.5,
+    "Lost": 0,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.541666865348816,
+    "Bouts": 8
+  },
+  {
+    "Name": "r4-32",
+    "Score": 0.5,
+    "Won": 0.5,
+    "Lost": 0,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.541666865348816,
+    "Bouts": 8
+  },
+  {
+    "Name": "r4-36",
+    "Score": 0.5,
+    "Won": 0.5,
+    "Lost": 0,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.541666865348816,
+    "Bouts": 8
+  },
+  {
+    "Name": "r1-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r10-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r11-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r12-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r13-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r13-28",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.3500001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r13-32",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.3500001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r13-36",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.3500001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r14-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r15-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r16-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r17-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r18-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r19-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r2-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r2-28",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.191666841506958,
+    "Bouts": 8
+  },
+  {
+    "Name": "r2-32",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.191666841506958,
+    "Bouts": 8
+  },
+  {
+    "Name": "r2-36",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.191666841506958,
+    "Bouts": 8
+  },
+  {
+    "Name": "r20-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r21-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r21-28",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 6.4833338260650635,
+    "Bouts": 8
+  },
+  {
+    "Name": "r21-36",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 4.483333587646484,
+    "Bouts": 8
+  },
+  {
+    "Name": "r22-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r22-28",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r22-32",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r22-36",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r23-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r3-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r4-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r5-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r5-28",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.116666793823242,
+    "Bouts": 8
+  },
+  {
+    "Name": "r5-32",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.116666793823242,
+    "Bouts": 8
+  },
+  {
+    "Name": "r5-36",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.116666793823242,
+    "Bouts": 8
+  },
+  {
+    "Name": "r6-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r6-28",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4583336114883423,
+    "Bouts": 8
+  },
+  {
+    "Name": "r6-32",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4583336114883423,
+    "Bouts": 8
+  },
+  {
+    "Name": "r6-36",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4583336114883423,
+    "Bouts": 8
+  },
+  {
+    "Name": "r7-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r8-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r8-28",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 2.566666841506958,
+    "Bouts": 8
+  },
+  {
+    "Name": "r8-32",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 2.566666841506958,
+    "Bouts": 8
+  },
+  {
+    "Name": "r8-36",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 2.566666841506958,
+    "Bouts": 8
+  },
+  {
+    "Name": "r9-24",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "rules-only",
+    "Score": 0,
+    "Won": 0,
+    "Lost": 0,
+    "Aiuchi": 1,
+    "NoIppon": 0,
+    "Seconds": 3.4833335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r18-28",
+    "Score": -0.5,
+    "Won": 0,
+    "Lost": 0.5,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.3416668176651,
+    "Bouts": 8
+  },
+  {
+    "Name": "r18-32",
+    "Score": -0.5,
+    "Won": 0,
+    "Lost": 0.5,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.3416668176651,
+    "Bouts": 8
+  },
+  {
+    "Name": "r18-36",
+    "Score": -0.5,
+    "Won": 0,
+    "Lost": 0.5,
+    "Aiuchi": 0.5,
+    "NoIppon": 0,
+    "Seconds": 3.3416668176651,
+    "Bouts": 8
+  },
+  {
+    "Name": "r1-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.7333335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r1-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.7333335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r1-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.7333335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r10-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.9000000953674316,
+    "Bouts": 8
+  },
+  {
+    "Name": "r10-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.9000000953674316,
+    "Bouts": 8
+  },
+  {
+    "Name": "r10-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.9000000953674316,
+    "Bouts": 8
+  },
+  {
+    "Name": "r11-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 5.2250001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r11-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 5.2250001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r11-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 5.2250001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r12-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.7333335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r12-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.7333335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r12-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.7333335876464844,
+    "Bouts": 8
+  },
+  {
+    "Name": "r14-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.8416668176651,
+    "Bouts": 8
+  },
+  {
+    "Name": "r14-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.8416668176651,
+    "Bouts": 8
+  },
+  {
+    "Name": "r14-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.8416668176651,
+    "Bouts": 8
+  },
+  {
+    "Name": "r15-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.633333444595337,
+    "Bouts": 8
+  },
+  {
+    "Name": "r15-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.633333444595337,
+    "Bouts": 8
+  },
+  {
+    "Name": "r15-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 2.633333444595337,
+    "Bouts": 8
+  },
+  {
+    "Name": "r17-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.7166669368743896,
+    "Bouts": 8
+  },
+  {
+    "Name": "r17-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.7166669368743896,
+    "Bouts": 8
+  },
+  {
+    "Name": "r17-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.7166669368743896,
+    "Bouts": 8
+  },
+  {
+    "Name": "r19-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.4666669368743896,
+    "Bouts": 8
+  },
+  {
+    "Name": "r19-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.4666669368743896,
+    "Bouts": 8
+  },
+  {
+    "Name": "r19-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.4666669368743896,
+    "Bouts": 8
+  },
+  {
+    "Name": "r20-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 6.641667127609253,
+    "Bouts": 8
+  },
+  {
+    "Name": "r20-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 6.641667127609253,
+    "Bouts": 8
+  },
+  {
+    "Name": "r20-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 6.641667127609253,
+    "Bouts": 8
+  },
+  {
+    "Name": "r3-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.633333444595337,
+    "Bouts": 8
+  },
+  {
+    "Name": "r3-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.633333444595337,
+    "Bouts": 8
+  },
+  {
+    "Name": "r3-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.633333444595337,
+    "Bouts": 8
+  },
+  {
+    "Name": "r7-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.3500001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r7-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.3500001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r7-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.3500001430511475,
+    "Bouts": 8
+  },
+  {
+    "Name": "r9-28",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.266666889190674,
+    "Bouts": 8
+  },
+  {
+    "Name": "r9-32",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.266666889190674,
+    "Bouts": 8
+  },
+  {
+    "Name": "r9-36",
+    "Score": -1,
+    "Won": 0,
+    "Lost": 1,
+    "Aiuchi": 0,
+    "NoIppon": 0,
+    "Seconds": 3.266666889190674,
+    "Bouts": 8
+  }
+]
