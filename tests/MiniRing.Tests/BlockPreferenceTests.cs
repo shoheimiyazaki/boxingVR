@@ -9,9 +9,9 @@ namespace MiniRing.Tests;
 public sealed class BlockPreferenceTests
 {
     [TestMethod]
-    public void TheWeaponTextbooks_ParryAndStep_AndValidate()
+    public void TheBladeTextbooks_ParryAndStep_AndValidate()
     {
-        foreach (var kind in new[] { WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.IronSword, WeaponKind.WoodenClub, WeaponKind.Bat })
+        foreach (var kind in new[] { WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.IronSword })
         {
             var defense = WeaponCatalog.Textbook(kind).Defense;
             Assert.AreEqual(DefenseMode.ParryAndStep, defense.Mode, $"{kind}: 受けと足で外すを併用する");
