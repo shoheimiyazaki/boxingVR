@@ -47,6 +47,8 @@ class Context:
     org: str
     pair: tuple    # (赤の呼び名, 青の呼び名)
     winner: str | None
+    recent: set = dataclasses.field(default_factory=set)        # 前の 5 台詞の 8 字の組（A1 の繰り返しの下げに使う）
+    render: object = None  # render(項目) → いまの試合の名前・番号を入れた台詞（ライブラリの項目を言う前の形で見る）
 # 部位の言い方（K2 と同じ一覧）。当たっていない部位を言った台詞を数える。
 BODY_WORDS = sorted(chunks.BODY_WORDS, key=len, reverse=True)
 NGRAM = 8              # 繰り返しを見る字の長さ（stats.py と同じ）
@@ -219,10 +221,16 @@ GROUND_WEIGHT = 4.0  # 場面に結びついた言葉が全部いまの場面に
 
 
 def engine_a1(lib, row, rng, used, recent, ctx, org, tech_ctx, pair):
+    scored = a1_scored(lib.by_seat, row, used, recent, ctx, org, tech_ctx, pair)
+    return rng.choice(scored[:TOP_K])[2]
+
+
+def a1_scored(by_seat, row, used, recent, ctx, org, tech_ctx, pair):
+    """A1 の点で並べた候補 [(点, 鍵, 項目)]（高い順）。B3 などが上位を選び直すのにも使う。"""
     f = features(row["state"])
     ctx_grams = grams2(tech_ctx + " " + ctx + " " + source_context(row["state"]))
     scored = []
-    for it in lib.by_seat[row["seat"]]:
+    for it in by_seat[row["seat"]]:
         if it["text"] in used or it["org"] != org:  # 団体で場の決まり（檻・レフェリー・ダウンの数え方）が違う
             continue
         if it["dossier"] and set(it["pair"]) != set(pair):  # 資料の事実は、同じ 2 人の台詞からだけ
@@ -238,7 +246,7 @@ def engine_a1(lib, row, rng, used, recent, ctx, org, tech_ctx, pair):
             s -= GROUND_WEIGHT * len(it["grounded"] - ctx_grams) / len(it["grounded"])
         scored.append((s, it["key"], it))
     scored.sort(key=lambda x: (-x[0], x[1]))
-    return rng.choice(scored[:TOP_K])[2]
+    return scored
 
 
 def swap_corners(item, state, winner, pair=None):
@@ -399,7 +407,8 @@ def main():
                         it = engine_a1(lib, r, st["rng"], st["used"], recent, ctxs[bout][-1], names["org"], tech_ctx, pair)
                     else:
                         cx = Context(row=r, rng=st["rng"], used=st["used"], history=st["recent"], parts=ctxs[bout][-1], techs=tech_ctx,
-                                     org=names["org"], pair=pair, winner=names["winner"])
+                                     org=names["org"], pair=pair, winner=names["winner"], recent=recent,
+                                     render=lambda it, r=r, names=names, pair=pair: fill(it["text"], names, swap_corners(it, r["state"], names["winner"], pair), r["state"]))
                         it = plugins[e].say(cx)
                     st["used"].add(it["text"])
                     swap = False if it.get("current") else swap_corners(it, r["state"], names["winner"], pair)
