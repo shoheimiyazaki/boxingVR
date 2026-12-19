@@ -19,7 +19,7 @@
     {"Name": "platform-back-wall", "Center": [0.0, -0.7, -2.9], "Half": [9.0, 0.4, 0.1], "Color": [0.5, 0.5, 0.48], "Material": "concrete"},
     {"Name": "platform-pillar-west", "Center": [-6.0, -0.7, -1.2], "Half": [0.12, 0.4, 0.12], "Color": [0.5, 0.5, 0.48], "Material": "concrete"},
     {"Name": "platform-pillar-east", "Center": [6.0, -0.7, -1.2], "Half": [0.12, 0.4, 0.12], "Color": [0.5, 0.5, 0.48], "Material": "concrete"},
-    {"Name": "track-bed", "Center": [0.0, -1.35, 0.0], "Half": [60.0, 0.25, 9.0], "Color": [0.42, 0.4, 0.38], "Material": "gravel", "Look": "asphalt", "Tile": 2},
+    {"Name": "track-bed", "Center": [0.0, -1.35, 0.0], "Half": [60.0, 0.25, 9.0], "Color": [0.42, 0.4, 0.38], "Material": "gravel", "Look": "gravel", "Tile": 8},
     {"Name": "rail-near", "Center": [0.0, -1.03, 3.17], "Half": [60.0, 0.035, 0.035], "Color": [0.55, 0.55, 0.57], "Solid": false},
     {"Name": "rail-far", "Center": [0.0, -1.03, 4.23], "Half": [60.0, 0.035, 0.035], "Color": [0.55, 0.55, 0.57], "Solid": false},
     {"Name": "edge-strip", "Center": [0.0, 0.006, 1.35], "Half": [9.0, 0.006, 0.15], "Color": [0.95, 0.8, 0.1], "Solid": false},
@@ -158,6 +158,6 @@
     {"Name": "niche-lamp", "Center": [0.0, -0.42, 1.35], "Half": [0.1, 0.07, 0.05], "Color": [1.0, 0.8, 0.4], "Solid": false}
   ],
   "Trains": [
-    {"Name": "local", "Center": [0.0, 0.925, -5.4], "Half": [10.0, 1.825, 1.4], "Axis": [1.0, 0.0], "Speed": 14.0, "Mass": 120000.0, "Travel": 45.0, "FirstAt": 9.0, "Interval": 24.0, "Jitter": 3.0, "Warn": 7.0, "Color": [0.78, 0.8, 0.82], "Material": "steel", "Gap": 1.0}
+    {"Name": "local", "Center": [0.0, 0.925, -5.4], "Half": [10.0, 1.825, 1.4], "Axis": [1.0, 0.0], "Speed": 14.0, "Mass": 120000.0, "Travel": 45.0, "FirstAt": 9.0, "Interval": 24.0, "Jitter": 3.0, "Warn": 7.0, "Color": [0.78, 0.8, 0.82], "Material": "steel", "Gap": 1.0, "Look": "city"}
   ]
 }

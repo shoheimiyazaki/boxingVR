@@ -295,7 +295,9 @@ public delegate Vector4 VoxelRecolor(byte material, Vector4 color, int x, int y,
 /// <param name="Opacity">How much of what lies behind the surface it hides (1 = opaque, the default). Below 1 the volume is drawn
 /// after every opaque volume: a depth-only pass first, so only its nearest surface shows, then blended over the scene
 /// (<see cref="VoxelVolumePipeline"/>). Clamped to 0..1 when drawn.</param>
-public readonly record struct VoxelVolumeDraw(VoxelVolume Volume, Matrix4x4 CellToWorld, float Opacity = 1f)
+/// <param name="Shade">How much of the surface's fixed stage light it gets (1 = as lit; below 1 for a dim room). Bright cells (eye whites, glowing
+/// plasma) keep reading near their own colour. Clamped to 0..1 when drawn.</param>
+public readonly record struct VoxelVolumeDraw(VoxelVolume Volume, Matrix4x4 CellToWorld, float Opacity = 1f, float Shade = 1f)
 {
     /// <summary>Drawn in the translucent passes (<see cref="Opacity"/> below 1).</summary>
     public bool IsTranslucent => Opacity < 1f;

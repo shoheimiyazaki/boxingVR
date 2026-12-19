@@ -1,0 +1,17 @@
+{
+ "jin": {
+  "Defense": {
+   "Forte": 0.5
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Forte": 0.5
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Forte": 0.5
+  }
+ }
+}

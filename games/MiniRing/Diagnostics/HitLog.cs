@@ -85,6 +85,14 @@ public sealed class HitLog
     /// <summary>選手の名前（赤 = Player、青 = Cpu、ほかは Name）。</summary>
     public string Label(Fighter? f) => f is null ? "" : f == _game.Player ? "red" : f == _game.Cpu ? "blue" : f.Name;
 
+
+    /// <summary>折れた先の質量（調べもの）: 打つ道具の側 / 打たれた側のどちらが折れたか、折れて飛んだ欠片の質量 [g]。</summary>
+    private static string SnapNote(Aigis.Physics.Voxels.VoxelBody? tool, Aigis.Physics.Voxels.VoxelBody? other)
+    {
+        static string Mass(Aigis.Physics.Voxels.VoxelBody b) => (b.World.GetMass(b.BodyId) * 1000f).ToString("0", System.Globalization.CultureInfo.InvariantCulture);
+        return (tool is null ? "" : $"=tool({Mass(tool)}g)") + (other is null ? "" : $"{(tool is null ? "=" : "+")}victim({Mass(other)}g)");
+    }
+
     private static (float Concussion, float Damage, bool Down, bool Dead) Snapshot(Fighter f) => (f.Concussion, f.Condition.TotalDamage, f.IsKnockedDown, f.IsDead);
 
     /// <summary>直前の <see cref="BoxingGame.Step"/> の出来事を足す。<paramref name="time"/> はその歩の終わりの時刻 [s]。</summary>
@@ -198,7 +206,7 @@ public sealed class HitLog
         var faceVictim = aIsAttacker ? c.FaceB : c.FaceA;
         var last = removedVic.Count > 0 ? MaterialName(removedVic[^1].Material) : "";
         var note = $"toolPart={atk.Part} approach={c.ApproachSpeed:0.0}m/s" + (c.Stopped && last.Length > 0 ? $" lastRemoved={last}" : "")
-            + (c.SnappedA is not null || c.SnappedB is not null ? " snapped" : "")
+            + (c.SnappedA is not null || c.SnappedB is not null ? " snapped" + SnapNote(aIsAttacker ? c.SnappedA : c.SnappedB, aIsAttacker ? c.SnappedB : c.SnappedA) : "")
             + (atk.IsTool ? BladeMotion(aIsAttacker ? c.A : c.B, aIsAttacker ? c.B : c.A, c.Point, aIsAttacker ? c.Direction : -c.Direction) : "");
         return Make(time, HitLogKind.Cut, atk.Owner, vic.Owner, part: vic.Part, tool: atk.Part, speed: c.ApproachSpeed, pressure: c.Pressure, force: c.Force,
             spent: c.EnergySpent, stopped: c.Stopped, removedVictim: Tally(removedVic), removedTool: Tally(removedAtk), crushed: Tally(crushedVic ?? []),

@@ -295,6 +295,22 @@ public sealed record BotStyle
     /// </summary>
     public float LungeCounter { get; init; }
 
+    /// <summary>
+    /// 武器の届く距離を読んで入る（2026-12-19、枝 rt/boxer-reach）: 相手が握った武器の長さ（腕の長さ単位。素手なら 0）× 相手の武器の先が遅い度合い（<see cref="ReachSwing"/> で測る）に比例して、
+    /// 打ちに入る間合い・飛び込みの幅を、腕の長さ × これ だけ広げる。武器の相手は自分の届く外へ下がって待ち、振った後の隙にだけ届くので、その隙に一気に入る。
+    /// 素手の相手では武器の長さが 0 なので何も変わらない（種類で分けない）。既定 0（使わない）。0..1。
+    /// </summary>
+    public float ReachEntry { get; init; }
+
+    /// <summary>
+    /// 武器の届く距離を読んで待つ（枝 rt/boxer-reach）: 相手の武器の先が速い（振っている最中）ほど、普段の立ち位置を相手の届く外（相手の腕 + 武器の長さ + 境目）へ寄せる割合。
+    /// 先が遅い（振り終わり・構え）ほど寄せず、打つ間合いのまま。武器の長さが腕より短いほど効かない。既定 0。0..1。
+    /// </summary>
+    public float ReachWait { get; init; }
+
+    /// <summary>武器の先の速さ [m/s]: <see cref="ReachEntry"/>・<see cref="ReachWait"/> の「隙」の度合い 1 / (1 + (先の速さ / これ)²) の物差し。これより速く振っている間は隙とみなさない。</summary>
+    public float ReachSwing { get; init; } = 3f;
+
     /// <summary><see cref="LungeRange"/> の上限（腕の長さ）。本体のステップが詰められるのは腕の長さの 1 倍ほどまで（LAB_BOXER_MOVES_PLAN §8）。</summary>
     public const float MaxLungeRange = 1f;
 
@@ -691,6 +707,9 @@ public sealed record BotStyle
             LungeRange = Range(LungeRange, 0f, MaxLungeRange, 0f),
             LungeExit = Unit(LungeExit),
             LungeCounter = Unit(LungeCounter),
+            ReachEntry = Unit(ReachEntry),
+            ReachWait = Unit(ReachWait),
+            ReachSwing = Range(ReachSwing, 0.5f, 20f, 3f),
             RopeEscape = Unit(RopeEscape),
             HeadMovement = Unit(HeadMovement),
             GuardHeight = Range(GuardHeight, 0f, MaxGuardHeight, 0.5f),

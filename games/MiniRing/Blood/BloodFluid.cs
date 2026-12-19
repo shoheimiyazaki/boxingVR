@@ -36,7 +36,13 @@ internal static class BloodFluid
     public const float WoundMouthRadius = 3e-3f;
 
     /// <summary>傷の口から 1 つずつ離れる滴の体積 [m³]（タテの法則）。</summary>
-    public static readonly float DripVolume = 2f * MathF.PI * WoundMouthRadius * SurfaceTension / (Density * Gravity);
+    public static readonly float DripVolume = DripVolumeAt(WoundMouthRadius);
+
+    /// <summary>
+    /// 濡れた面の接触の半径 <paramref name="contactRadius"/> [m] にぶら下がった滴が、重さで離れるときの体積 [m³]（タテの法則 V = 2π r σ / (ρ g)）。
+    /// 接触の面が広いほど滴は大きく育ってから落ちる（体表の血は、濡れたセルの面ぜんたいで支えられて 1 つの大きな滴になる）。
+    /// </summary>
+    public static float DripVolumeAt(float contactRadius) => 2f * MathF.PI * contactRadius * SurfaceTension / (Density * Gravity);
 
     /// <summary>筋が滴に分かれるまでの時間 [s]（半径 <paramref name="radius"/> [m] の筋）。細い筋ほど早く切れる。</summary>
     public static float BreakupTime(float radius) => BreakupFactor * MathF.Sqrt(Density * radius * radius * radius / SurfaceTension);

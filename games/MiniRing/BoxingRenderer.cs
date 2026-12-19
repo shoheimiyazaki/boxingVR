@@ -179,13 +179,25 @@ public static class BoxingRenderer
             {
                 var half = view.Half;
                 Matrix4x4 Box(Vector3 size, Vector3 offset) => Matrix4x4.CreateScale(size * 2f) * Matrix4x4.CreateTranslation(offset) * rotation * Matrix4x4.CreateTranslation(view.Center);
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(half * 2f) * rotation * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Train.ColorVector));
-                // 窓の帯と色の帯は、ホームの側の面（箱の局所の ±Z のうちホームへ向く側）に、車体より 1 cm 外へ貼る。
-                var sideSign = Vector3.Dot(Vector3.Transform(Vector3.UnitZ, view.Orientation), platformSide) >= 0f ? 1f : -1f;
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X - 0.4f, 0.55f, 0.01f), new Vector3(0f, 0.55f, sideSign * (half.Z + 0.01f))), Vector3.Zero, TrainWindow, MaterialKind.Emissive));
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X, 0.12f, 0.01f), new Vector3(0f, -0.25f, sideSign * (half.Z + 0.011f))), Vector3.Zero, TrainStripe));
-                var light = Box(new Vector3(0.05f, 0.18f, 0.18f), new Vector3(half.X + 0.05f, -0.3f, 0f));
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, light, Vector3.Zero, HeadLight, MaterialKind.Emissive));
+                var cars = view.Train.Look == Venues.VenueTrain.CityLook;
+                if (cars)
+                {
+                    AddCityCars(instances, view, rotation);
+                }
+                else
+                {
+                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(half * 2f) * rotation * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Train.ColorVector));
+                }
+
+                if (!cars) // モデルの電車は窓・色の帯を持つ
+                {
+                    // 窓の帯と色の帯は、ホームの側の面（箱の局所の ±Z のうちホームへ向く側）に、車体より 1 cm 外へ貼る。
+                    var sideSign = Vector3.Dot(Vector3.Transform(Vector3.UnitZ, view.Orientation), platformSide) >= 0f ? 1f : -1f;
+                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X - 0.4f, 0.55f, 0.01f), new Vector3(0f, 0.55f, sideSign * (half.Z + 0.01f))), Vector3.Zero, TrainWindow, MaterialKind.Emissive));
+                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X, 0.12f, 0.01f), new Vector3(0f, -0.25f, sideSign * (half.Z + 0.011f))), Vector3.Zero, TrainStripe));
+                    var light = Box(new Vector3(0.05f, 0.18f, 0.18f), new Vector3(half.X + 0.05f, -0.3f, 0f));
+                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, light, Vector3.Zero, HeadLight, MaterialKind.Emissive));
+                }
             }
 
             var lampOn = view.Cue;
@@ -197,6 +209,40 @@ public static class BoxingRenderer
                 var lamp = pole + new Vector3(0f, 1.0f, 0f);
                 instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.24f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
                     lampOn ? (along < 0f ? LampOn : Beacon) : LampOff, lampOn ? MaterialKind.Emissive : MaterialKind.Standard));
+            }
+        }
+    }
+
+    /// <summary>
+    /// 通勤電車のモデル（Kenney Train Kit、CC0）を箱の長さいっぱいに並べる（先頭と後ろが先頭車、間が中間車）。描画だけ（当たりは箱のまま）。
+    /// 倍率は箱の高さに合わせ、モデルの底を箱の底に合わせる。
+    /// </summary>
+    private static void AddCityCars(List<PrimitiveInstance> instances, TrainView view, Matrix4x4 rotation)
+    {
+        var assets = RoomAssets.Instance;
+        var head = assets.Scenery("train-city-a");
+        var middle = assets.Scenery("train-city-c");
+        var (min, max) = head.Bounds;
+        var scale = (view.Half.Y * 2f) / (max.Y - min.Y);
+        var carLength = (max.Z - min.Z) * scale;
+        var count = Math.Max(2, (int)MathF.Round(view.Half.X * 2f / carLength));
+        var step = view.Half.X * 2f / count;
+        var fit = step / carLength; // 長さを箱にぴったり合わせる（横・高さは変えない）
+        for (var i = 0; i < count; i++)
+        {
+            var model = i == 0 || i == count - 1 ? head : middle;
+            var (lo, hi) = model.Bounds;
+            var pivot = new Vector3((lo.X + hi.X) * 0.5f, lo.Y, (lo.Z + hi.Z) * 0.5f);
+            // モデルの長さは Z（正面が +Z）。箱の長さは局所の X なので、Y 軸まわりに 90° 回す。先頭車の鼻は進む向き（+X）、後ろの先頭車は逆向き。
+            var yaw = i == count - 1 ? -MathF.PI / 2f : MathF.PI / 2f;
+            var local = Matrix4x4.CreateTranslation(-pivot)
+                * Matrix4x4.CreateScale(scale, scale, scale * fit)
+                * Matrix4x4.CreateRotationY(yaw)
+                * Matrix4x4.CreateTranslation(-view.Half.X + ((i + 0.5f) * step), -view.Half.Y, 0f);
+            var world = local * rotation * Matrix4x4.CreateTranslation(view.Center);
+            foreach (var part in model.Parts)
+            {
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, world, Vector3.Zero, part.Color, Mesh: part.Mesh));
             }
         }
     }
