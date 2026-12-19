@@ -127,3 +127,4 @@ bash tools/remote-arena.sh <out.md> --host raytrek -- educonfirm --a docs/arena/
 - 部屋は `SaberRoomDim` 0.42・体は `SaberBodyShade` 0.52、刃の点光源の届く距離 1.5 m（床の光だまりを小さく）・一瞬の光 2 m。
 - 火花の粒は、体を焼いたとき・振る刃のこぼれ・刃どうしの橙の金属火花とも出さない（ユーザーの指示）。代わりに焼いた切り口の面を `WoundGlow.Add(..., gain 3.5, 刃の色)` で強く光らせる: 白熱 → 刃の色 → 体の色へ冷め、光の玉は大きく濃くブルームでにじむ。焼き切った歩の一瞬の点光源は残す。刃どうしのぶつかりの刃の色の爆ぜ（`PlasmaClashBurst`）は残している。
 - （追記）体を焼いたときの火花は少量だけ戻した（焼き切った歩に 2〜8 個、刃と同じ色。`PlasmaSparkMin`・`PlasmaSparkMax`）。
+- （追記）火花は刃の色で冷める: 白熱 → 水色（刃の色を白へ 45 % 寄せた色）→ 刃の色 → 黒（`VoxelDebris.TintCooling`、`Spawn(coolTint:)`。粒は寿命で冷めきる）。体を焼く火花は刃の動いた向き（歩の前後の根元・先の動き）へ細く速く飛ぶ（向きに ±0.3 だけ散らす）。
