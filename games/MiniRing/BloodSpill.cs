@@ -292,12 +292,20 @@ public sealed class BloodSpill
         var side = Vector3.Cross(along, Vector3.UnitY);
         side = side.LengthSquared() > 1e-6f ? Vector3.Normalize(side) : Vector3.UnitX;
         var speed = hit.Swing.Length();
+        var carried = 0f;
         for (var i = 0; i < count; i++)
         {
             // 刃に乗った血は振りの面の中で、刃の速さの 0.25〜0.8 倍で離れる（刃の根元ほど遅く先ほど速い）。刃の速さのままだと 5 m 飛んでリングの外に落ち、
             // 0.5 倍以下では高さ 1.2 m から真上近くに落ちて丸い点になり、振りの向きが床から読めなかった。
             var v = (along * speed * (0.25f + (0.55f * Unit()))) + (side * speed * 0.06f * ((Unit() * 2f) - 1f)) + new Vector3(0f, 0.6f * Unit(), 0f);
-            var volume = total / count * (0.4f + (1.2f * Unit() * Unit() * 2f));
+            var volume = (total / count * (0.4f + (1.2f * Unit() * Unit() * 2f))) + carried;
+            if (volume < Look.MinDropVolume)
+            {
+                carried = volume; // 描く下限より小さい滴は、次の滴に混ぜる（細かい霧にならず、まとまった滴になる）
+                continue;
+            }
+
+            carried = 0f;
             _streams.AddLoose(hit.Point, v, volume, BloodKind.CastOff);
         }
     }
