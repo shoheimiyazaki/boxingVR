@@ -80,12 +80,19 @@ public sealed class JointDriveTests
         Assert.IsTrue(fighter.PelvisPosition.Y > 0.55f);
     }
 
+    /// <summary>
+    /// 立っていた歩を数える上限（4 秒）。2026-12-20（足の追従の枝、歩く脚のサーボ 5.958 → 17.87 rad/s・宙の足を引く力の上限を股の筋のトルクに）: 2 秒（480 歩）では、足の釣り合いを切った比べる側も
+    /// 2 秒立ち通して両方 480 になった。12 秒まで見ると比べる側 527 歩・釣り合いあり 610 歩で倒れる（延ばす量は同じ）ので、両方が倒れ終わる 4 秒で比べる。
+    /// </summary>
+    private const int HoldSteps = 960;
+
     [TestMethod]
     public void JointBalanceControlExtendsTheInitialGuard()
     {
         var candidate = FighterTuning.MomentumPunch;
         var baseline = candidate with { JointStanceHipShare = 0f, JointStanceAnkleGain = 0f, Footwork = candidate.Footwork with { CapturePlacementShare = 0f } };
-        Assert.IsGreaterThan(Hold(baseline), Hold(candidate));
+        var held = Hold(baseline);
+        Assert.IsGreaterThan(held, Hold(candidate));
 
         static int Hold(FighterTuning tuning)
         {
@@ -94,7 +101,7 @@ public sealed class JointDriveTests
             var fighter = Fighter.Spawn(world, tuning, "grounded hip", Vector3.Zero, 0f);
             var input = Command(fighter, rightReach: 0.48f);
             var steps = 0;
-            for (; steps < 480 && fighter.State == FighterState.Standing; steps++)
+            for (; steps < HoldSteps && fighter.State == FighterState.Standing; steps++)
             {
                 fighter.ApplyControl(input, Dt);
                 world.Step(Dt);
