@@ -1931,7 +1931,7 @@ public sealed partial class BoxingGame
                         }
 
                         var selfPair = holds || deadHand is not null;
-                        var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && !_holderPushOnSelf);
+                        var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && (!_holderPushOnSelf || carry)); // 腕の質量を足す武器は、握った本人の体への押す力も無し（腕が自分の体を押す力は内力。刃先が楔になって自傷が増えたのを戻した）
                         var carried = carry && !noPush && !selfPair ? CarriedBehind(weapon, weaponBefore, part.Body.BodyId, partBefore) : 0f; // 握った本人の体に当たるときは足さない（腕と当たる体が同じ連なり: その有効質量は意味を持たない）
                         pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor, BlowBehindA: carried));
                         pairAt.Add((pi, gi));
