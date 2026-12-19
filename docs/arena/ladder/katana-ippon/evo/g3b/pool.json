@@ -7,7 +7,13 @@
     "Aiuchi": 0.4270833333333333,
     "NoIppon": 0.020833333333333332,
     "Seconds": 3.3673613046606383,
-    "Bouts": 96
+    "Bouts": 96,
+    "ByOpponent": {
+      "jin-f1-t2": 0,
+      "jin-k1-t2": 0.9166666666666666,
+      "jin-k0-edgar-forms": 0.7083333333333334,
+      "jin-k0-busy": 0.5833333333333334
+    }
   },
   {
     "Name": "r21-32",
@@ -17,7 +23,13 @@
     "Aiuchi": 0.4166666666666667,
     "NoIppon": 0,
     "Seconds": 5.111632185677688,
-    "Bouts": 96
+    "Bouts": 96,
+    "ByOpponent": {
+      "jin-f1-t2": 1,
+      "jin-k1-t2": 0.20833333333333334,
+      "jin-k0-edgar-forms": 0.16666666666666666,
+      "jin-k0-busy": 0.125
+    }
   },
   {
     "Name": "r16-32",
@@ -27,7 +39,13 @@
     "Aiuchi": 0.4895833333333333,
     "NoIppon": 0,
     "Seconds": 3.9951390946904817,
-    "Bouts": 96
+    "Bouts": 96,
+    "ByOpponent": {
+      "jin-f1-t2": 0.5,
+      "jin-k1-t2": 0.16666666666666666,
+      "jin-k0-edgar-forms": 0.041666666666666664,
+      "jin-k0-busy": 0
+    }
   },
   {
     "Name": "r23-28",
@@ -37,7 +55,13 @@
     "Aiuchi": 0.2604166666666667,
     "NoIppon": 0,
     "Seconds": 3.7265626887480416,
-    "Bouts": 96
+    "Bouts": 96,
+    "ByOpponent": {
+      "jin-f1-t2": 1,
+      "jin-k1-t2": 0,
+      "jin-k0-edgar-forms": -0.16666666666666666,
+      "jin-k0-busy": -0.375
+    }
   },
   {
     "Name": "r23-32",
@@ -47,7 +71,13 @@
     "Aiuchi": 0.2604166666666667,
     "NoIppon": 0,
     "Seconds": 3.7265626887480416,
-    "Bouts": 96
+    "Bouts": 96,
+    "ByOpponent": {
+      "jin-f1-t2": 1,
+      "jin-k1-t2": 0,
+      "jin-k0-edgar-forms": -0.16666666666666666,
+      "jin-k0-busy": -0.375
+    }
   },
   {
     "Name": "r23-36",
@@ -57,7 +87,13 @@
     "Aiuchi": 0.2604166666666667,
     "NoIppon": 0,
     "Seconds": 3.7265626887480416,
-    "Bouts": 96
+    "Bouts": 96,
+    "ByOpponent": {
+      "jin-f1-t2": 1,
+      "jin-k1-t2": 0,
+      "jin-k0-edgar-forms": -0.16666666666666666,
+      "jin-k0-busy": -0.375
+    }
   },
   {
     "Name": "r4-32",
@@ -67,6 +103,12 @@
     "Aiuchi": 0.53125,
     "NoIppon": 0,
     "Seconds": 4.362847462296486,
-    "Bouts": 96
+    "Bouts": 96,
+    "ByOpponent": {
+      "jin-f1-t2": 0.5,
+      "jin-k1-t2": -0.20833333333333334,
+      "jin-k0-edgar-forms": -0.125,
+      "jin-k0-busy": -0.041666666666666664
+    }
   }
 ]
