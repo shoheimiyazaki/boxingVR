@@ -1150,8 +1150,7 @@ public sealed partial class BoxingGame
         var state = _world.GetState(held.Body.BodyId);
         var grip = (holder.WieldedGrip(HandOf(held)) ?? Weapon.GripOf(held.Kind));
         return new WeaponSense(true, ReachOf(held, holder), FullReachOf(held, holder),
-            state.Position + Vector3.Transform(grip, state.Orientation), Vector3.Transform(Vector3.UnitX, state.Orientation), Vector3.Transform(-Vector3.UnitY, state.Orientation),
-            state.LinearVelocity + Vector3.Cross(state.AngularVelocity, Vector3.Transform(Weapon.TipOf(held.Kind), state.Orientation)));
+            state.Position + Vector3.Transform(grip, state.Orientation), Vector3.Transform(Vector3.UnitX, state.Orientation));
     }
 
     /// <summary>武器ごとの、いちばん先のセルの端（武器のローカル X。格子の版が変わったときだけ数え直す）。</summary>

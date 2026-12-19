@@ -88,22 +88,6 @@ public sealed record SwordMotion(string Name, float FrameTime, IReadOnlyList<Mot
     /// <summary>長さ [s]（録った速さ）。</summary>
     public float Duration => (Frames.Count - 1) * FrameTime;
 
-    /// <summary>
-    /// 時刻 <paramref name="time"/> のフレームで、剣の向き（<see cref="MotionFrame.Blade"/>・<see cref="MotionFrame.Edge"/>）だけ <paramref name="lead"/> 秒先の値にしたもの。
-    /// 手首のサーボは向きの目標を遅れて追うので、向きの目標を先へ送って、刃が当たる瞬間に刃筋が斬る向きに揃うようにする（位置・胴・足は時刻のまま）。
-    /// </summary>
-    public MotionFrame SampleLeading(float time, float lead)
-    {
-        var now = Sample(time);
-        if (lead <= 0f)
-        {
-            return now;
-        }
-
-        var ahead = Sample(time + lead);
-        return now with { Edge = Perpendicular(ahead.Edge, now.Blade) };
-    }
-
     /// <summary>時刻 <paramref name="time"/> [s]（録った速さ）のフレーム（前後のフレームの間を補う。範囲の外は端）。</summary>
     public MotionFrame Sample(float time)
     {
