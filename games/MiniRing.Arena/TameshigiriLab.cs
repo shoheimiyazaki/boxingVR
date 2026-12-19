@@ -27,7 +27,7 @@ internal static class TameshigiriLab
     private const float AfterSwing = 0.75f;
 
     public static readonly string[] OptionNames =
-        ["probe", "speeds", "tilts", "char", "form", "forms", "tune", "tune-set", "count", "spacing", "diameter", "height", "base", "node", "angle", "distance", "weld", "seed", "seeds", "out", "label", "video", "slow", "width", "height-px", "fps"];
+        ["probe", "speeds", "tilts", "char", "form", "forms", "tune", "tune-set", "jobs", "parallel", "count", "spacing", "diameter", "height", "base", "node", "angle", "distance", "weld", "seed", "seeds", "out", "label", "video", "slow", "width", "height-px", "fps"];
 
     /// <summary>
     /// 相手の見え方を、本物の相手の位置から <paramref name="shift"/> だけ手前へずらして渡す操作元（本物の相手は遠く、ボットには間合いの所に見える）。
@@ -203,6 +203,11 @@ internal static class TameshigiriLab
             return Probe(o, probe);
         }
 
+        if (o.Get("jobs") is { } jobs)
+        {
+            return Batch(o, jobs);
+        }
+
         var who = CharacterRoster.Get(o.Get("char") ?? "jin");
         var forms = o.List("forms", o.List("form", ["flow-kesa"]));
         var seeds = o.Int("seeds", 1, min: 1);
@@ -282,6 +287,73 @@ internal static class TameshigiriLab
             Console.WriteLine($"動画: {video}");
         }
 
+        return 0;
+    }
+
+    /// <summary>
+    /// 一括（<c>--jobs file --parallel N --out csv</c>）: 1 回の起動で多数の振りを並列に回す（型の値を広く探すため。決定的: 1 つの振りの結果は並べ方に依らない）。
+    /// 行: <c>名前|型|tune-set|的の差分</c>（的の差分は <c>diameter=0.12,distance=0.05,base=1.03,count=2</c> のように、<c>--count</c> などと同じ名前。無い値は引数の的）。# で始まる行は飛ばす。
+    /// </summary>
+    private static int Batch(Options o, string jobsPath)
+    {
+        var who = CharacterRoster.Get(o.Get("char") ?? "jin");
+        var baseSpec = SpecFrom(o, TameshigiriSpec.Standard);
+        var tuneName = o.Get("tune") ?? "trained";
+        var c = CultureInfo.InvariantCulture;
+        var lines = File.ReadAllLines(jobsPath).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToArray();
+        var jobs = lines.Select(line =>
+        {
+            var f = line.Split('|');
+            if (f.Length < 2)
+            {
+                throw new ArgumentException($"--jobs の行は 名前|型|tune-set|的の差分 です（'{line}'）。");
+            }
+
+            var form = f[1].Trim();
+            var start = tuneName == "textbook" ? FormTune.Identity : who.WeaponStyle?.Forms?.GetValueOrDefault(form) ?? FormTune.Identity;
+            var tune = Overridden(start, f.Length > 2 ? f[2] : null);
+            var spec = baseSpec;
+            foreach (var kv in (f.Length > 3 ? f[3] : "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split('=', 2, StringSplitOptions.TrimEntries)))
+            {
+                var v = float.Parse(kv[1], c);
+                spec = kv[0] switch
+                {
+                    "count" => spec with { Count = (int)v },
+                    "spacing" => spec with { Spacing = v },
+                    "diameter" => spec with { Diameter = v },
+                    "height" => spec with { Height = v },
+                    "base" => spec with { BaseHeight = v },
+                    "node" => spec with { NodeSpacing = v },
+                    "angle" => spec with { RowAngle = v },
+                    "distance" => spec with { Distance = v },
+                    _ => throw new ArgumentException($"的の差分の名前が違います（'{kv[0]}'）。"),
+                };
+            }
+
+            return (Label: f[0].Trim(), Form: form, Tune: tune, Spec: spec.Validated());
+        }).ToArray();
+        var rows = new string[jobs.Length];
+        var done = 0;
+        var tipLength = Weapon.TipOf(who.Weapon!.Value).X - Weapon.GripOf(who.Weapon!.Value).X;
+        Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = o.Int("parallel", Environment.ProcessorCount, min: 1) }, i =>
+        {
+            var j = jobs[i];
+            var (r, _, contacts) = Run(who, j.Form, j.Tune, j.Spec, o.Int("seed", 1));
+            string Each(Func<Contact, string> f) => string.Join(' ', Enumerable.Range(0, j.Spec.Count).Select(k => contacts.FirstOrDefault(x => x.Index == k) is { } x ? f(x) : "-"));
+            rows[i] = string.Create(c,
+                $"{j.Label},{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Spec.Count},{j.Spec.Diameter:0.###},{j.Spec.Distance:0.###},{j.Spec.BaseHeight:0.###},"
+                + $"{r.Cut},{r.CutMidway},{r.Stopped},{r.TipPeak:0.0},{r.EdgeDegrees:0},\"{string.Join(' ', r.Stalks.Select(s => s.Cut ? s.Top.ToString("0.00", c) : "-"))}\",\"{Each(x => x.Height.ToString("0.00", c))}\",\"{Each(x => x.Speed.ToString("0.0", c))}\","
+                + $"\"{Each(x => x.Across.ToString("0.0", c))}\",\"{Each(x => (x.Along / tipLength).ToString("0.00", c))}\",\"{Each(x => x.EdgeDegrees.ToString("0", c))}\",\"{string.Join(' ', r.Stalks.Select(s => s.CellsLost))}\"");
+            var n = Interlocked.Increment(ref done);
+            if (n % 20 == 0 || n == jobs.Length)
+            {
+                Console.Error.WriteLine($"{n}/{jobs.Length}");
+            }
+        });
+        var outPath = o.Get("out") ?? throw new ArgumentException("--jobs には --out が要ります。");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+        File.WriteAllText(outPath, "label,form,tempo,twist,lift,lean,reach,follow,count,diameter,distance,base,cut,cutMidway,stopped,tipPeakMps,edgeDeg,cutHeights,contactHeights,contactSpeeds,acrossSpeeds,alongFrac,contactEdgeDeg,cellsLost\n" + string.Join('\n', rows) + "\n");
+        Console.WriteLine($"書いた: {outPath}（{jobs.Length} 振り）");
         return 0;
     }
 
