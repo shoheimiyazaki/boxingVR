@@ -372,6 +372,17 @@ internal static class FighterMcpTools
         return result;
     }
 
+    [McpServerTool(Name = "fighter_brain"), Description("脳の Luau スクリプトと使える欄を読む / Read the fighter's Luau brain script and the sense/raw fields.")]
+    public static CallToolResult Brain(string id, string? root = null) => Data("brain", () => FighterMcpBrain.Read(Root(root), id));
+
+    [McpServerTool(Name = "fighter_brain_write"), Description("脳の Luau スクリプトを組んで確かめてから mind/brain.luau に書く（空なら脳を外す）。失敗したら元のまま / Compile-check then write mind/brain.luau (empty removes the brain); unchanged on failure.")]
+    public static CallToolResult BrainWrite(string id, string script, string? root = null)
+    {
+        var result = Data("brain_write", () => FighterMcpBrain.Write(Root(root), id, script));
+        StudioClient.Narrate($"fighter_brain_write {id}: " + (string.IsNullOrWhiteSpace(script) ? "脳を外した" : $"{script.Length} 文字") + (result.IsError == true ? "（失敗）" : ""));
+        return result;
+    }
+
     [McpServerTool(Name = "fighter_edit"), Description("検証して編集 / Validate and edit fields (dot paths).")]
     public static CallToolResult Edit(string id, McpEdit[] edits, string? root = null)
     {

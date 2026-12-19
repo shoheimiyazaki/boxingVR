@@ -13,6 +13,18 @@ public static class StudioMoveEditor
     private static readonly Dictionary<string, List<byte[]?>> History = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object HistoryLock = new();
 
+    public static bool CanMeasure(string name) => FighterMcpTools.PlayCombos.ContainsKey(name);
+
+    /// <summary>袋を 8 秒（種 1）打たせた 1 発ごとの J の平均。武器持ち・型の無い技は null。窓と MCP が同じ測りを使う。</summary>
+    public static double? MeanImpulse(string root, string id, string name)
+    {
+        if (!FighterMcpTools.PlayCombos.TryGetValue(name, out var combo)) { return null; }
+        var fighter = FighterMcpData.Resolve(root, id).Character;
+        if (fighter.Weapon is not null) { return null; }
+        var run = MiniRing.Training.BagSession.Run(fighter.Style, fighter.Build, [new MiniRing.Training.BagRound(combo, 8f)], 1);
+        return run.Punches.Count == 0 ? 0 : run.Punches.Average(p => p.Impulse);
+    }
+
     private static string PathOf(string root, string id, string name)
         => Path.Combine(FighterPackage.DirectoryOf(root, id), "moves", name + ".move.json");
 
