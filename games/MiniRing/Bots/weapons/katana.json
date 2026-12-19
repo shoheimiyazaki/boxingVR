@@ -21,7 +21,9 @@
     "Flat": false,
     "Reach": true,
     "Economy": 0.5,
-    "BlockWhenExposed": true
+    "BlockWhenExposed": true,
+    "BlockMargin": 0.3,
+    "BlockStay": 0.5
   },
   "HitAndAway": null,
   "Lunge": { "Reach": 0.86, "Landing": 0.3, "Settle": 0.3, "Ready": 0, "Ease": 0.3, "Damping": 0.5, "Approach": 1.2 },
