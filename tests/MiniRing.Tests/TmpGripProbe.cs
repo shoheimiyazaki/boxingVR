@@ -1,3 +1,4 @@
+using MiniRing.Motion;
 using MiniRing.Bots;
 using MiniRing.Weapons;
 namespace MiniRing.Tests;
