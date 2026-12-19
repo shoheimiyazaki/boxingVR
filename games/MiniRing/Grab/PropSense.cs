@@ -11,7 +11,7 @@ namespace MiniRing.Grab;
 /// <param name="Grip">片手で握る所（ワールド）。</param>
 /// <param name="Center">物の中心（ワールド）。</param>
 /// <param name="Velocity">物の中心の速さ（ワールド）。</param>
-/// <param name="GapLeft">左の拳の中心から、いちばん近い握れる所までの距離が、握れる距離（<see cref="FighterTuning.WeaponGraspReach"/>）をどれだけ超えているか [m]。0 以下なら握れば持てる。</param>
+/// <param name="GapLeft">左の拳の中心から、いちばん近い握れる所までの距離が、床の物を握れる距離（<see cref="FighterTuning.FloorGraspReach"/>）をどれだけ超えているか [m]。0 以下なら握れば持てる。</param>
 /// <param name="GapRight">右の拳の同じ量 [m]。</param>
 /// <param name="Held">自分が握っているか。</param>
 public readonly record struct PropSense(WeaponKind Kind, Vector3 Grip, Vector3 Center, Vector3 Velocity, float GapLeft, float GapRight, bool Held)

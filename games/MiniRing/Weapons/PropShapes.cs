@@ -55,6 +55,42 @@ internal static class PropShapes
     /// <summary>椅子の柱を握る指が巻く太さ（2.8 cm 角の柱）。</summary>
     internal const float ChairPostRadius = 0.016f;
 
+    // ── 店の物（段 S4 のレストラン、docs/plans/STAGES_PLAN.md §5.2）。
+    // 机（木のカフェの机: 天板 80 × 80 cm・厚さ 4 cm、高さ 75 cm、脚 4 cm 角）。セル 2 cm（天板の厚さ 2 セル: 1 セルの板は面の隣でつながっても、削れ 1 つで割れ目が通る）。
+    // ローカル X = 天板の手前の縁に沿う向き、Y = 上（天板が +Y、脚の先が −Y）、Z = 奥行き（手前が −Z）。置くときは回さない（Pitch 0）。手前の縁を両手で握る。
+    private const float TableCell = 0.02f;
+    internal const float TableHalfWidth = 0.4f;
+    internal const float TableHalfHeight = 0.375f;
+    private const float TableTop = 0.04f;
+    private const float TableLeg = 0.04f;
+
+    /// <summary>机の手前の縁の芯（ローカル Y・Z）。</summary>
+    internal static Vector3 TableEdgeAxis => new(0f, TableHalfHeight - (0.5f * TableTop), -TableHalfWidth + (0.5f * TableTop));
+
+    // 皿（陶器: 直径 24 cm、底 7 mm・縁の高さ 14 mm）。ローカル X・Z = 皿の面、Y = 上。縁（−X）を握り、+X の縁で打つ。セルは 7 mm（底 1 セル）: 瓶の 3.5 mm では机に載った皿の
+    // 接触が 1 枚で約 1.5 ms/フレームかかった（物どうしの接触はセルの数で重い。docs/plans/STAGES_PLAN.md §11 の S4）。底が実物（3〜5 mm）より厚い近道は docs/DEBT.md「会場の NPC と店の物」。
+    private const float PlateCell = 0.007f;
+    internal const float PlateRadius = 0.12f;
+    private const float PlateRimFrom = 0.1f;
+    private const float PlateHalfHeight = PlateCell;
+
+    // コップ（陶器: 直径 8 cm・高さ 9 cm、肉厚 1.75 セル = 12 mm（厚手のマグ。セル 7 mm は皿と同じ理由）、口は開き、底は閉じる）。ローカル X = 軸（口が −X、底が +X）。立てて置くときは Pitch 90。胴を握る。
+    private const float CupCell = 0.007f;
+    internal const float CupHalfLength = 0.045f;
+    private const float CupRadius = 0.04f;
+    private const float CupWall = 1.75f * CupCell;
+
+    // トレイ（木: 44 × 32 cm、底 1.4 cm、縁の高さ 2.8 cm・幅 1.4 cm）。ローカル X = 長い辺、Y = 上、Z = 奥行き。+Z の縁を両手で握る（体の前へ持つと、ローカル X・Z が体の右・手前を向く: Y 軸まわりに半回転）。
+    private const float TrayCell = 0.007f;
+    internal const float TrayHalfLength = 0.22f;
+    private const float TrayHalfDepth = 0.16f;
+    private const float TrayHalfHeight = 0.014f;
+    private const float TrayBottom = 0.014f;
+    private const float TrayRim = 0.014f;
+
+    /// <summary>トレイの手前の縁の芯（ローカル Y・Z）。</summary>
+    internal static Vector3 TrayEdgeAxis => new(0f, 0f, TrayHalfDepth - (0.5f * TrayRim));
+
     /// <summary>床からの高さ [m] → 椅子のローカル X。</summary>
     private static float ChairX(float height) => ChairHalfHeight - height;
 
@@ -65,11 +101,16 @@ internal static class PropShapes
         WeaponKind.Bottle => Bottle(),
         WeaponKind.Plank => Plank(),
         WeaponKind.Chair => Chair(),
+        WeaponKind.Table => Table(),
+        WeaponKind.Plate => Plate(),
+        WeaponKind.Cup => Cup(),
+        WeaponKind.Tray => Tray(),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
     /// <summary>拾える物か。</summary>
-    internal static bool IsProp(WeaponKind kind) => kind is WeaponKind.IronPipe or WeaponKind.Bottle or WeaponKind.Plank or WeaponKind.Chair;
+    internal static bool IsProp(WeaponKind kind) => kind is WeaponKind.IronPipe or WeaponKind.Bottle or WeaponKind.Plank or WeaponKind.Chair
+        or WeaponKind.Table or WeaponKind.Plate or WeaponKind.Cup or WeaponKind.Tray;
 
     /// <summary>
     /// 片手で握る所（ローカル）: 瓶は首。両手で握れる物（パイプ・板・椅子の柱）は、刀と同じく上の手（利き手）の所: 端から 4 cm に下の手、
@@ -81,6 +122,10 @@ internal static class PropShapes
         WeaponKind.Bottle => new Vector3(-BottleHalfLength + 0.04f, 0f, 0f),
         WeaponKind.Plank => new Vector3(-PlankHalfLength + EndInset + Weapon.HandSpacing, 0f, 0f),
         WeaponKind.Chair => ChairPostAxis + new Vector3(-ChairHalfHeight + EndInset + Weapon.HandSpacing, 0f, 0f),
+        WeaponKind.Table => TableEdgeAxis + new Vector3(0.5f * TwoHandSpacing(kind), 0f, 0f),
+        WeaponKind.Plate => new Vector3(-PlateRadius + 0.02f, 0f, 0f),
+        WeaponKind.Cup => Vector3.Zero,
+        WeaponKind.Tray => TrayEdgeAxis + new Vector3(0.5f * TwoHandSpacing(kind), 0f, 0f),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
@@ -88,7 +133,15 @@ internal static class PropShapes
     private const float EndInset = 0.04f;
 
     /// <summary>両手で握れるか（瓶の首は片手ぶん）。</summary>
-    internal static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.IronPipe or WeaponKind.Plank or WeaponKind.Chair;
+    internal static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.IronPipe or WeaponKind.Plank or WeaponKind.Chair or WeaponKind.Table or WeaponKind.Tray;
+
+    /// <summary>両手で握るときの、上の手から下の手までの柄に沿った距離 [m]: 棒の形は 1 拳ぶん（<see cref="Weapon.HandSpacing"/>）、机とトレイの縁は肩幅ほど（縁の両側を持つ）。</summary>
+    internal static float TwoHandSpacing(WeaponKind kind) => kind switch
+    {
+        WeaponKind.Table => 0.4f,
+        WeaponKind.Tray => 0.3f,
+        _ => Weapon.HandSpacing,
+    };
 
     /// <summary>握る拳が置ける柄の範囲（ローカル X）。</summary>
     internal static (float Min, float Max) HandleSpan(WeaponKind kind) => kind switch
@@ -97,6 +150,10 @@ internal static class PropShapes
         WeaponKind.Bottle => (-BottleHalfLength, BottleNeckTo),
         WeaponKind.Plank => (-PlankHalfLength, PlankHalfLength),
         WeaponKind.Chair => (-ChairHalfHeight, ChairX(ChairSeatTo)),
+        WeaponKind.Table => (-TableHalfWidth, TableHalfWidth),
+        WeaponKind.Plate => (-PlateRadius, -PlateRadius + 0.05f),
+        WeaponKind.Cup => (-CupHalfLength, CupHalfLength),
+        WeaponKind.Tray => (-TrayHalfLength, TrayHalfLength),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
@@ -107,11 +164,21 @@ internal static class PropShapes
         WeaponKind.Bottle => BottleNeckRadius,
         WeaponKind.Plank => PlankGripRadius,
         WeaponKind.Chair => ChairPostRadius,
+        WeaponKind.Table => 0.5f * TableTop,
+        WeaponKind.Plate => PlateHalfHeight,
+        WeaponKind.Cup => CupRadius,
+        WeaponKind.Tray => 0.5f * TrayRim,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
     /// <summary>握る柄の芯がローカル X の軸からずれている量（Y・Z）。椅子の柱だけがずれている。</summary>
-    internal static Vector3 HandleAxis(WeaponKind kind) => kind == WeaponKind.Chair ? ChairPostAxis : Vector3.Zero;
+    internal static Vector3 HandleAxis(WeaponKind kind) => kind switch
+    {
+        WeaponKind.Chair => ChairPostAxis,
+        WeaponKind.Table => TableEdgeAxis,
+        WeaponKind.Tray => TrayEdgeAxis,
+        _ => Vector3.Zero,
+    };
 
     /// <summary>打つ端（ローカル）: パイプ・板の先、瓶の底、椅子の前の脚（握る柱の向かい側）の先。</summary>
     internal static Vector3 Tip(WeaponKind kind) => kind switch
@@ -120,6 +187,10 @@ internal static class PropShapes
         WeaponKind.Bottle => new Vector3(BottleHalfLength - 0.02f, 0f, 0f),
         WeaponKind.Plank => new Vector3(PlankHalfLength - 0.02f, 0f, 0f),
         WeaponKind.Chair => new Vector3(ChairX(0.02f), ChairHalfDepth - (0.5f * ChairLeg), ChairHalfWidth - (0.5f * ChairLeg)),
+        WeaponKind.Table => new Vector3(TableHalfWidth - (0.5f * TableLeg), -TableHalfHeight + 0.02f, TableHalfWidth - (0.5f * TableLeg)), // 奥の脚の先
+        WeaponKind.Plate => new Vector3(PlateRadius - 0.01f, 0f, 0f),
+        WeaponKind.Cup => new Vector3(CupHalfLength - 0.01f, 0f, 0f),
+        WeaponKind.Tray => new Vector3(TrayHalfLength - 0.01f, 0f, -TrayHalfDepth + 0.01f),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
@@ -163,5 +234,49 @@ internal static class PropShapes
             var seat = height >= ChairSeatFrom && height <= ChairSeatTo;
             var rail = back && height >= ChairRailFrom; // 背の上の横木
             return leg || seat || rail ? BoxerAnatomy.Wood : (byte)0;
+        });
+
+    private static VoxelGrid Table() =>
+        new(BoxerAnatomy.Palette, new Vector3(TableHalfWidth, TableHalfHeight, TableHalfWidth), TableCell, (p, _) =>
+        {
+            var top = p.Y >= TableHalfHeight - TableTop;
+            var leg = MathF.Abs(p.X) >= TableHalfWidth - TableLeg - 0.04f && MathF.Abs(p.X) <= TableHalfWidth - 0.04f
+                && MathF.Abs(p.Z) >= TableHalfWidth - TableLeg - 0.04f && MathF.Abs(p.Z) <= TableHalfWidth - 0.04f; // 4 本の脚（天板の縁から 4 cm 内側）
+            return top || leg ? BoxerAnatomy.Wood : (byte)0;
+        });
+
+    private static VoxelGrid Plate() =>
+        new(BoxerAnatomy.Palette, new Vector3(PlateRadius, PlateHalfHeight, PlateRadius), PlateCell, (p, _) =>
+        {
+            var r = MathF.Sqrt((p.X * p.X) + (p.Z * p.Z));
+            if (r > PlateRadius)
+            {
+                return 0;
+            }
+
+            var floor = p.Y <= -PlateHalfHeight + PlateCell; // 底 1 セル
+            var rim = r >= PlateRimFrom; // 縁は高さいっぱい
+            return floor || rim ? BoxerAnatomy.Ceramic : (byte)0;
+        });
+
+    private static VoxelGrid Cup() =>
+        new(BoxerAnatomy.Palette, new Vector3(CupHalfLength, CupRadius, CupRadius), CupCell, (p, _) =>
+        {
+            var r = MathF.Sqrt((p.Y * p.Y) + (p.Z * p.Z));
+            if (r > CupRadius)
+            {
+                return 0;
+            }
+
+            var bottom = p.X >= CupHalfLength - CupWall; // 閉じた底
+            return bottom || r >= CupRadius - CupWall ? BoxerAnatomy.Ceramic : (byte)0;
+        });
+
+    private static VoxelGrid Tray() =>
+        new(BoxerAnatomy.Palette, new Vector3(TrayHalfLength, TrayHalfHeight, TrayHalfDepth), TrayCell, (p, _) =>
+        {
+            var bottom = p.Y <= -TrayHalfHeight + TrayBottom;
+            var rim = MathF.Abs(p.X) >= TrayHalfLength - TrayRim || MathF.Abs(p.Z) >= TrayHalfDepth - TrayRim;
+            return bottom || rim ? BoxerAnatomy.Wood : (byte)0;
         });
 }

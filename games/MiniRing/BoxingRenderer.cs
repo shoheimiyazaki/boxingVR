@@ -56,7 +56,10 @@ public static class BoxingRenderer
         instances.Clear();
         lines.Clear();
         instances.AddRange(game.Ring.Visuals);
-        instances.AddRange(game.VenueVisuals); // 会場の部品（物理の空間。リングと同じく後で表示の空間へ移す）
+        // 会場の部品と景色（物理の空間。リングと同じく後で表示の空間へ移す）: 材質の面を貼り、当たりの無い景色を足す（Venues.VenueLook、描画だけ）。
+        instances.AddRange(game.Venue is { } venue && !game.FlatBodies
+            ? Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
+            : game.VenueVisuals);
         AddPresses(game, instances); // 動くプレスの板と予告のランプ
         var roomStart = instances.Count;
         if (game.HasRing && !game.FlatBodies)
@@ -82,6 +85,11 @@ public static class BoxingRenderer
         {
             var other = game.AllFighters[seat];
             AddFighter(instances, game.World, other, game.Model, game.SkinOf(other), game.InitialCorners.RedKit(seat) ? PlayerGlove : CpuGlove, voxelHands); // バトルロイヤルの追加の席
+        }
+
+        foreach (var npc in game.Crowd)
+        {
+            AddFighter(instances, game.World, npc, game.Model, game.CrowdSkinOf(npc), CpuGlove, voxelHands); // 会場の NPC（店員・野次馬）
         }
 
         foreach (var weapon in game.Weapons)
@@ -240,7 +248,7 @@ public static class BoxingRenderer
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(voxels);
         voxels.Clear();
-        foreach (var fighter in game.AllFighters)
+        foreach (var fighter in game.AllFighters.Concat(game.Crowd)) // 選手と会場の NPC
         {
             if (fighter.Voxels is not { } body)
             {

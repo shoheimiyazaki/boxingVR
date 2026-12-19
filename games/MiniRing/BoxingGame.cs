@@ -336,6 +336,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public BoxerSkin SkinOf(Fighter fighter) => fighter == Player ? PlayerSkin
         : fighter == Cpu ? CpuSkin
         : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherSkins[k]
+        : Array.IndexOf(_crowd, fighter) >= 0 ? CrowdSkinOf(fighter) // 会場の NPC（選手に打たれる・物に当たる）
         : throw new ArgumentException($"この試合のファイターではありません: {fighter?.Name}", nameof(fighter));
     public int PlayerWins { get; private set; }
     public int CpuWins { get; private set; }
@@ -454,7 +455,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// </summary>
     private void DetectSwings()
     {
-        foreach (var fighter in Fighters)
+        foreach (var fighter in _fighters)
         {
             var opponent = TargetOf(fighter);
             foreach (var hand in Hands)
@@ -489,7 +490,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return; // 休み・決着の後・ダウンの後の一呼吸は数えない
         }
 
-        foreach (var fighter in Fighters)
+        foreach (var fighter in _fighters)
         {
             var opponent = TargetOf(fighter);
             foreach (var hand in Hands)
@@ -631,6 +632,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
         }
 
+        DriveCrowd(dt); // 会場の NPC（試合の決まりに入らない: 休み・ダウンの間も自分の頭で動く）
         var tailStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {
@@ -769,7 +771,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>ダウンの数えから立ち直った（立って構えた）ファイターがいたら、試合を <see cref="ResumePause"/> だけ止める。</summary>
     private void WatchRecoveries()
     {
-        foreach (var fighter in Fighters)
+        foreach (var fighter in _fighters)
         {
             if (_corners.Referee && CountsDowns && _wasCounted.Contains(fighter) && fighter.State == FighterState.Standing && !Resting)
             {
@@ -1475,7 +1477,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return;
         }
 
-        foreach (var fighter in Fighters)
+        foreach (var fighter in _fighters)
         {
             _blackout[fighter] = !fighter.IsDead && fighter.State != FighterState.Standing && fighter.FaintTime > 0f ? BlackoutSeconds(fighter) + dt : 0f;
         }
@@ -1495,15 +1497,15 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var dead = Player.IsDead ? Player : Cpu;
             EndRound(cpuWon: dead == Player, $"K.O. — {dead.DeathCause!.ToUpperInvariant()} DESTROYED");
         }
-        else if (Rules is { UnconsciousCountSeconds: > 0f } count && Fighters.FirstOrDefault(f => BlackoutSeconds(f) >= count.UnconsciousCountSeconds) is { } blackedOut)
+        else if (Rules is { UnconsciousCountSeconds: > 0f } count && _fighters.FirstOrDefault(f => BlackoutSeconds(f) >= count.UnconsciousCountSeconds) is { } blackedOut)
         {
             EndRound(cpuWon: blackedOut == Player, "K.O. — OUT COLD"); // 意識を失って倒れたまま 10 カウント（VFC）。数えている間も試合は止まらない
         }
-        else if (CountsDowns && Fighters.FirstOrDefault(f => f.StillTime > StillKoSeconds) is { } still)
+        else if (CountsDowns && _fighters.FirstOrDefault(f => f.StillTime > StillKoSeconds) is { } still)
         {
             EndRound(cpuWon: still == Player, "K.O. — OUT COLD");
         }
-        else if (CountsDowns && Rules?.KnockdownLimit is > 0 and var limit && Fighters.FirstOrDefault(f => RoundKnockdowns(f) >= limit) is { } floored)
+        else if (CountsDowns && Rules?.KnockdownLimit is > 0 and var limit && _fighters.FirstOrDefault(f => RoundKnockdowns(f) >= limit) is { } floored)
         {
             EndRound(cpuWon: floored == Player, $"TKO — {limit} KNOCKDOWNS"); // 1 ラウンドに limit 回のダウンで止める（団体の決まり）
         }
@@ -1596,7 +1598,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         while (_regrowClock >= rules.RegrowthTickSeconds)
         {
             _regrowClock -= rules.RegrowthTickSeconds;
-            foreach (var fighter in Fighters)
+            foreach (var fighter in _fighters)
             {
                 var report = fighter.Regrow(_regrowRandom, rules.RegrowthSpeed * rules.RegrowthTickSeconds * rate);
                 foreach (var piece in report.NewPieces)
@@ -1695,7 +1697,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
 
             BreakLeft -= dt;
-            foreach (var fighter in Fighters)
+            foreach (var fighter in _fighters)
             {
                 // 削れた体は一定の速さで治る（RegenVoxelsPerSecond 個/秒）。皮膚のあざも休みの間だけ少しずつ引く（見た目だけ）。
                 // 規則は速さを環境の値として渡すだけで、材料の更新は体の側（Fighter.RegenerateDuringBreak）が行う。
@@ -1715,7 +1717,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 MatchRound++;
                 RoundLeft = rules.RoundSeconds;
                 RestartMatchClock();
-                foreach (var fighter in Fighters)
+                foreach (var fighter in _fighters)
                 {
                     fighter.ResetCount(); // 倒れたまま休みに入っても、次のラウンドで数え直す
                 }
@@ -2098,6 +2100,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _others[k] = Fighter.Spawn(_world, otherTunings[k], $"seat{k + 2}", feet, FacingCenter(feet));
         }
 
+        _crowdTunings = SpawnCrowd(surface); // 会場の NPC（段 S4。いなければ何も足さない）
         StepProfile.End(StepProfile.Slot.RoundSpawn, spawnStart);
         return (playerTuning, cpuTuning, otherTunings);
     }
@@ -2134,6 +2137,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             _others[k].RefreshVoxelMass();
             _otherSkins[k] = new BoxerSkin(model, _others[k], otherTunings[k]);
         }
+        BuildCrowdBodies(_crowdTunings, limbBendStrength);
         StepProfile.End(StepProfile.Slot.RoundBodies, bodiesStart);
         CpuSkin = new BoxerSkin(cpuModel, Cpu, cpuTuning);
     }
@@ -2150,6 +2154,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _debris.GroundAt = terrain.GroundAt; // 部品の無いリングの会場では LivingRoom.GroundAt と同じ値
         _debris.Gravity = 9.81f * _tuning.DebrisGravityScale;
         _fighters = [Player, Cpu, .. _others];
+        _bodies = [.. _fighters, .. _crowd]; // 物理と当たりを回す並び: 選手の後に会場の NPC
         _wielders.Clear();
         _handLedgers.Clear(); // 選手は作り直した（手の傷も新しい体のもの）
         _deadHands.Clear();
@@ -2217,6 +2222,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         {
             AddWeapon(prop.WeaponKind, _ring.SurfaceCenter + prop.CenterVector, prop.Orientation);
         }
+
+        ArmCrowd(); // 会場の NPC の持ち物（店員のトレイ）と素手
 
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
     }
@@ -2381,7 +2388,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     private IFighterControl? ControlOf(Fighter fighter) => fighter == Cpu ? _cpuControl
-        : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherControls[k] : _playerControl;
+        : Array.IndexOf(_others, fighter) is var k and >= 0 ? _otherControls[k]
+        : Array.IndexOf(_crowd, fighter) >= 0 ? null // 会場の NPC の頭は当たりを聞かない（赤の入力元に NPC の当たりを伝えない）
+        : _playerControl;
 
     /// <summary>入力元に渡す、<paramref name="self"/> から見た状況。</summary>
     public static FighterSense Sense(Fighter self, Fighter opponent)
@@ -2496,7 +2505,6 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
     public FighterSense CpuSense => ArmedSense(Cpu, Player);
 
-    private Fighter[] Fighters => _fighters;
 
     /// <summary>
     /// 試合の状態のチェックサム（FNV-1a 64）: 全剛体の位置・姿勢・速度、両者の受けたダメージ、勝敗。

@@ -30,4 +30,23 @@ public sealed class VoxelVolumeBudgetVisualTests
 
         Assert.IsTrue(dropped.All(d => d == 0), $"voxel volumes dropped per fresh game: {string.Join(',', dropped)}");
     }
+
+    /// <summary>
+    /// 人の多い会場（レストラン: 選手 2 人 ＋ NPC 8 人の部位とつなぎ目、机・椅子・皿・トレイ）でも、1 コマの体積が置き場に収まる
+    /// （置き場が 256 だったとき、後から並ぶ物とグローブがすべて描かれなかった。2026-12-19）。
+    /// </summary>
+    [TestMethod]
+    public void CrowdedVenue_DropsNoVoxelVolumes()
+    {
+        using var renderer = new HeadlessRenderer(160, 90);
+        var corners = Bots.BotCatalog.Corners("champion") with { Venue = Venues.VenueCatalog.Load("restaurant") };
+        using var game = new BoxingGame(seed: 1, corners: corners);
+        game.Step(default, 1f / 60f);
+        var (instances, lines) = game.BuildRenderables();
+        var mid = (game.Player.ChestPosition + game.Cpu.ChestPosition) * 0.5f;
+        var (vp, eye) = game.Display.Camera(mid + new Vector3(0f, 1.5f, -5f), mid, Vector3.UnitY, 45f * MathF.PI / 180f, 16f / 9f, 0.02f, 60f);
+        var voxels = game.BuildVoxelVolumes();
+        renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, [], cameraPosition: eye, voxels: voxels);
+        Assert.AreEqual(0, renderer.VoxelVolumesDroppedLastFrame, $"{voxels.Count} volumes named");
+    }
 }

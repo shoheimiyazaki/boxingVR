@@ -1,0 +1,87 @@
+# dumpster: Kd from Kenney's colormap.png (CC0)
+newmtl c_20896b
+Kd 0.1255 0.5373 0.4196
+newmtl c_228b6c
+Kd 0.1333 0.5451 0.4235
+newmtl c_238c6d
+Kd 0.1373 0.5490 0.4275
+newmtl c_248d6d
+Kd 0.1412 0.5529 0.4275
+newmtl c_258e6e
+Kd 0.1451 0.5569 0.4314
+newmtl c_268f6e
+Kd 0.1490 0.5608 0.4314
+newmtl c_27906e
+Kd 0.1529 0.5647 0.4314
+newmtl c_28916f
+Kd 0.1569 0.5686 0.4353
+newmtl c_2b9471
+Kd 0.1686 0.5804 0.4431
+newmtl c_2c9571
+Kd 0.1725 0.5843 0.4431
+newmtl c_2e9872
+Kd 0.1804 0.5961 0.4471
+newmtl c_2f9873
+Kd 0.1843 0.5961 0.4510
+newmtl c_319a74
+Kd 0.1922 0.6039 0.4549
+newmtl c_329c74
+Kd 0.1961 0.6118 0.4549
+newmtl c_339c75
+Kd 0.2000 0.6118 0.4588
+newmtl c_36a076
+Kd 0.2118 0.6275 0.4627
+newmtl c_3da679
+Kd 0.2392 0.6510 0.4745
+newmtl c_3ea77a
+Kd 0.2431 0.6549 0.4784
+newmtl c_42ab7c
+Kd 0.2588 0.6706 0.4863
+newmtl c_43ad7c
+Kd 0.2627 0.6784 0.4863
+newmtl c_45af7e
+Kd 0.2706 0.6863 0.4941
+newmtl c_47b07e
+Kd 0.2784 0.6902 0.4941
+newmtl c_4cb581
+Kd 0.2980 0.7098 0.5059
+newmtl c_4cb681
+Kd 0.2980 0.7137 0.5059
+newmtl c_4db681
+Kd 0.3020 0.7137 0.5059
+newmtl c_4db781
+Kd 0.3020 0.7176 0.5059
+newmtl c_515566
+Kd 0.3176 0.3333 0.4000
+newmtl c_51ba83
+Kd 0.3176 0.7294 0.5137
+newmtl c_53bd84
+Kd 0.3255 0.7412 0.5176
+newmtl c_54be85
+Kd 0.3294 0.7451 0.5216
+newmtl c_56c086
+Kd 0.3373 0.7529 0.5255
+newmtl c_57c186
+Kd 0.3412 0.7569 0.5255
+newmtl c_58c287
+Kd 0.3451 0.7608 0.5294
+newmtl c_59c387
+Kd 0.3490 0.7647 0.5294
+newmtl c_5ac487
+Kd 0.3529 0.7686 0.5294
+newmtl c_c1c1d8
+Kd 0.7569 0.7569 0.8471
+newmtl c_c4c4da
+Kd 0.7686 0.7686 0.8549
+newmtl c_c8c8dc
+Kd 0.7843 0.7843 0.8627
+newmtl c_d6d6e5
+Kd 0.8392 0.8392 0.8980
+newmtl c_e3e3ed
+Kd 0.8902 0.8902 0.9294
+newmtl c_f2f2f7
+Kd 0.9490 0.9490 0.9686
+newmtl c_f5f5f9
+Kd 0.9608 0.9608 0.9765
+newmtl c_f8f8fb
+Kd 0.9725 0.9725 0.9843

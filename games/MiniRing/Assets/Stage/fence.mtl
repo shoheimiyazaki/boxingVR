@@ -1,0 +1,53 @@
+# fence: Kd from Kenney's colormap.png (CC0)
+newmtl c_7d829c
+Kd 0.4902 0.5098 0.6118
+newmtl c_858ca7
+Kd 0.5216 0.5490 0.6549
+newmtl c_868ca8
+Kd 0.5255 0.5490 0.6588
+newmtl c_878da9
+Kd 0.5294 0.5529 0.6627
+newmtl c_8e95b2
+Kd 0.5569 0.5843 0.6980
+newmtl c_8f96b4
+Kd 0.5608 0.5882 0.7059
+newmtl c_9097b5
+Kd 0.5647 0.5922 0.7098
+newmtl c_9299b7
+Kd 0.5725 0.6000 0.7176
+newmtl c_969dbd
+Kd 0.5882 0.6157 0.7412
+newmtl c_989fbe
+Kd 0.5961 0.6235 0.7451
+newmtl c_9da5c5
+Kd 0.6157 0.6471 0.7725
+newmtl c_9fa7c8
+Kd 0.6235 0.6549 0.7843
+newmtl c_a0a8c9
+Kd 0.6275 0.6588 0.7882
+newmtl c_a2aacc
+Kd 0.6353 0.6667 0.8000
+newmtl c_a4abcd
+Kd 0.6431 0.6706 0.8039
+newmtl c_a8b0d3
+Kd 0.6588 0.6902 0.8275
+newmtl c_a9b1d4
+Kd 0.6627 0.6941 0.8314
+newmtl c_aab2d5
+Kd 0.6667 0.6980 0.8353
+newmtl c_aeb6db
+Kd 0.6824 0.7137 0.8588
+newmtl c_afb7db
+Kd 0.6863 0.7176 0.8588
+newmtl c_b0b8dc
+Kd 0.6902 0.7216 0.8627
+newmtl c_b0b8dd
+Kd 0.6902 0.7216 0.8667
+newmtl c_b3bbe0
+Kd 0.7020 0.7333 0.8784
+newmtl c_b6bfe5
+Kd 0.7137 0.7490 0.8980
+newmtl c_b8c0e6
+Kd 0.7216 0.7529 0.9020
+newmtl c_bac3ea
+Kd 0.7294 0.7647 0.9176

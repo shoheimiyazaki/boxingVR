@@ -139,4 +139,94 @@ public sealed class PropGrabTests
             Assert.IsGreaterThan(0.1f, r.ThrowDistance, $"{kind}: 放した所から動いた");
         }
     }
+
+    /// <summary>
+    /// 床の物は、拳が握る所の <see cref="FighterTuning.FloorGraspReach"/> まで来れば握れて、握った関節のバネが物を手へ引き寄せる（DEBT「拾える物」(12)）。
+    /// 長い物（パイプ・板）も 1 秒かからずに握れる（近道を入れる前は 2.6〜3 秒）。握った歩より後、物の握る所と拳の距離は縮み、
+    /// 前の握れる距離（<see cref="FighterTuning.WeaponGraspReach"/>）の内に入る。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void LongProps_AreGraspedFromTheFloorWithinASecond_AndPulledIntoTheHand()
+    {
+        foreach (var kind in new[] { WeaponKind.IronPipe, WeaponKind.Plank })
+        {
+            var atGrasp = float.NaN;
+            var settled = float.NaN;
+            var r = PropDrill.Run(kind, seed: 1, afterStep: (game, phase, _, _) =>
+            {
+                if (phase != PropDrill.Phase.PickUp || game.WeaponOf(game.Player) is not { } held)
+                {
+                    return;
+                }
+
+                var state = game.World.GetState(held.Body.BodyId);
+                var grip = state.Position + Vector3.Transform(Weapon.GripOf(held.Kind), state.Orientation);
+                var gap = MathF.Min(Vector3.Distance(grip, game.Player.GloveCenter(Hand.Right)), Vector3.Distance(grip, game.Player.GloveCenter(Hand.Left)));
+                atGrasp = float.IsNaN(atGrasp) ? gap : atGrasp;
+                settled = gap;
+            });
+            Assert.IsTrue(r.Held, $"{kind}: 拾えた");
+            Assert.IsLessThan(1f, r.SecondsToHold, $"{kind}: 拾うまで");
+            Assert.IsFalse(float.IsNaN(atGrasp), $"{kind}: 握った歩を見た");
+            Assert.IsLessThan(atGrasp, settled, $"{kind}: 握った後、握る所が拳へ寄った（握った歩 {atGrasp:0.000} m → {settled:0.000} m）");
+            Assert.IsLessThan(FighterTuning.Default.WeaponGraspReach, settled, $"{kind}: 握る所が前の握れる距離の内へ入った");
+        }
+    }
+
+    /// <summary>
+    /// 離れた所から投げて当てる（<see cref="ThrowDrill"/>）: 軽い物（片手の瓶・両手の板）は、種ごとに距離・回り込み・構える長さが変わっても、
+    /// 2〜4 m（板は 2・3 m）の投げの過半が青の体に当たる。種 1 つの当たり外れには頼らず、種 3 つの割合の床で見る。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void ThrowDrill_LightProps_HitMostThrowsOverSeveralSeeds()
+    {
+        foreach (var (kind, distances) in new[] { (WeaponKind.Bottle, new[] { 2f, 3f, 4f }), (WeaponKind.Plank, new[] { 2f, 3f }) })
+        {
+            var hits = 0;
+            var count = 0;
+            foreach (var distance in distances)
+            {
+                foreach (var seed in new[] { 1, 2, 3 })
+                {
+                    var r = ThrowDrill.Run(kind, distance, seed);
+                    Assert.IsTrue(r.Held && r.Thrown, $"{kind} {distance} m seed {seed}: 拾って投げた");
+                    hits += r.Hit ? 1 : 0;
+                    count++;
+                }
+            }
+
+            Assert.IsGreaterThan(count / 2, hits, $"{kind}: 当たり {hits}/{count}");
+        }
+    }
+
+    /// <summary>
+    /// 投げの経路は物の種類で分けない（両手で握れるかの形の量だけで両手・片手が決まる）: 4 つの物とも 3 m から投げると握りを開いて手を離れ、
+    /// 同じ体で投げるので、重い椅子（4.9 kg）はほかのどの物より遅く放れる（種 3 つの平均。重い物が届かないのは重さの結果で、種類での分岐ではない）。
+    /// </summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void ThrowDrill_EveryPropLeavesTheHand_AndTheHeaviestFliesSlowest()
+    {
+        var release = new Dictionary<WeaponKind, float>();
+        foreach (var kind in Props)
+        {
+            var sum = 0f;
+            foreach (var seed in new[] { 1, 2, 3 })
+            {
+                var r = ThrowDrill.Run(kind, 3f, seed);
+                Assert.IsTrue(r.Held && r.Thrown, $"{kind} seed {seed}: 拾って投げた");
+                Assert.IsGreaterThan(1.5f, r.ReleaseSpeed, $"{kind} seed {seed}: 放した直後の速さ");
+                sum += r.ReleaseSpeed;
+            }
+
+            release[kind] = sum / 3f;
+        }
+
+        foreach (var kind in Props.Where(k => k != WeaponKind.Chair))
+        {
+            Assert.IsGreaterThan(release[WeaponKind.Chair], release[kind], $"重い椅子（{release[WeaponKind.Chair]:0.00} m/s）は {kind}（{release[kind]:0.00} m/s）より遅く放れる");
+        }
+    }
 }

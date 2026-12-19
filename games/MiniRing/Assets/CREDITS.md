@@ -10,7 +10,10 @@
 | `Textures/Fabric026.png` | [ambientCG Fabric026](https://ambientcg.com/view?id=Fabric026) | CC0 | 同上 |
 | `Textures/Wood049.png` | [ambientCG Wood049](https://ambientcg.com/view?id=Wood049) | CC0 | 同上 |
 
-元のファイル（zip）はリポジトリに入れない（`assets-src/`、.gitignore）。
+| `Textures/Concrete034.png`・`Metal063.png`・`Planks037A.png`・`Asphalt031.png`・`Facade021A.png`・`Facade024A.png`・`Facade025A.png` | [ambientCG](https://ambientcg.com/)（Concrete034・Metal063・Planks037A・Asphalt031・Facade021A・Facade024A・Facade025A、2026-12-19 に取得） | CC0 | 1K の Color を 512 px に縮小（`tools/stage-assets/prepare.py`）。足場の会場の材質の面と遠景のビルの窓 |
+| `Stage/*.obj`・`*.mtl` | [Kenney Modular Buildings](https://kenney.nl/assets/modular-buildings)・[City Kit (Industrial)](https://kenney.nl/assets/city-kit-industrial)・[City Kit (Roads)](https://kenney.nl/assets/city-kit-roads)（Kenney、2026-12-19 に取得） | CC0 | OBJ format から 18 点。色の表（colormap.png）を面ごとの色（MTL の Kd）へ焼いた（`tools/stage-assets/prepare.py`。形は元のまま、UV は外した） |
+
+元のファイル（zip）はリポジトリに入れない（`assets-src/`、.gitignore）。足場の会場の素材は `assets-src/stage/x/<zip の名前>/` へ解いて `py -3 tools/stage-assets/prepare.py` で作り直せる。
 
 # 体の中身（骨・臓器・筋肉・動脈・気管）の出典
 

@@ -61,6 +61,23 @@ public sealed class OutfitTests
         }
     }
 
+    /// <summary>会場の NPC の服（シャツとズボン）も、外側の皮膚の層を布に替えるだけ: 中身は裸と同じで、胴は シャツ・脚はズボン。</summary>
+    [TestMethod]
+    public void ShirtAndTrousers_OnlyReplaceTheSkin()
+    {
+        foreach (var (kind, cloth) in new[] { (BodyPartKind.Chest, BoxerAnatomy.WhiteShirt), (BodyPartKind.UpperArm, BoxerAnatomy.WhiteShirt), (BodyPartKind.Pelvis, BoxerAnatomy.DarkTrousers), (BodyPartKind.Thigh, BoxerAnatomy.DarkTrousers) })
+        {
+            var bare = Build(kind, null);
+            var dressed = Build(kind, Outfit.Waiter);
+            Assert.IsGreaterThan(0, dressed.Initial(cloth), $"{kind} wears {BoxerAnatomy.Palette[cloth].Name}");
+            Assert.AreEqual(bare.Initial(BoxerAnatomy.Skin), dressed.Initial(BoxerAnatomy.Skin) + dressed.Initial(cloth) + dressed.Initial(BoxerAnatomy.Boot), kind.ToString());
+            for (var m = BoxerAnatomy.Muscle; m <= BoxerAnatomy.Eye; m++)
+            {
+                Assert.AreEqual(bare.Initial(m), dressed.Initial(m), $"{kind}: {BoxerAnatomy.Palette[m].Name}");
+            }
+        }
+    }
+
     [TestMethod]
     public void ACutInTheClothes_ShowsInAnotherColor()
     {
@@ -68,7 +85,7 @@ public sealed class OutfitTests
         Vector3 Rgb(byte m) => new(palette[m].Color.X, palette[m].Color.Y, palette[m].Color.Z);
         var clothes = Enumerable.Range(0, palette.Count).Select(m => (byte)m).Where(BoxerAnatomy.IsClothing).ToList();
 
-        CollectionAssert.AreEquivalent(new[] { BoxerAnatomy.RedTrunks, BoxerAnatomy.BlueTrunks, BoxerAnatomy.Waistband, BoxerAnatomy.Boot }, clothes);
+        CollectionAssert.AreEquivalent(new[] { BoxerAnatomy.RedTrunks, BoxerAnatomy.BlueTrunks, BoxerAnatomy.Waistband, BoxerAnatomy.Boot, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers, BoxerAnatomy.GreenShirt }, clothes);
         foreach (var cloth in clothes)
         {
             Assert.IsGreaterThan(0.2f, Vector3.Distance(Rgb(cloth), Rgb(BoxerAnatomy.Muscle)), $"{palette[cloth].Name} vs the muscle under it");

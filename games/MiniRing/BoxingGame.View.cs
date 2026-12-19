@@ -139,7 +139,7 @@ public sealed partial class BoxingGame
 
         if (LastHit is { } hit)
         {
-            var who = hit.Attacker == Player ? RedLabel : BlueLabel;
+            var who = hit.Attacker == Player ? RedLabel : hit.Attacker == Cpu ? BlueLabel : hit.Attacker.Name; // 会場の NPC の当たりはその名前で
             var text = $"{who} {(hit.Hand == Hand.Left ? "L" : "R")} > {HitZones.Label(hit.Zone)}  {hit.Damage:0}  " +
                 $"{hit.ImpactMass:0.0}kg x {hit.Speed:0.0}m/s  BODY {Percent(hit.BodyShare)}";
             list.Add(HudText(text, new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y - 56f), 32f, white, TextAnchor.Center));

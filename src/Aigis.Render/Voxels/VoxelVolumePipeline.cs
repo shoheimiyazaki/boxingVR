@@ -23,8 +23,11 @@ namespace Aigis.Render.Voxels;
 /// </summary>
 internal sealed unsafe class VoxelVolumePipeline : IDisposable
 {
-    /// <summary>Volumes resident at once (one descriptor set each).</summary>
-    internal const int MaxVolumes = 256;
+    /// <summary>
+    /// Volumes resident at once (one descriptor set each). 1024: a crowded venue (2 fighters + 8 NPCs, each ~30 parts and joint
+    /// bridges, plus ~50 props) names ~400 at once; 256 dropped every prop and glove (2026-12-19, restaurant stage).
+    /// </summary>
+    internal const int MaxVolumes = 1024;
 
     /// <summary>A volume no frame has drawn for this many prepares is released (see <see cref="WorldDecalPipeline"/>).</summary>
     internal const long IdleReleaseFrames = 600;

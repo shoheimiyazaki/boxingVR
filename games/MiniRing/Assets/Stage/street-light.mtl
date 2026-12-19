@@ -1,0 +1,37 @@
+# street-light: Kd from Kenney's colormap.png (CC0)
+newmtl c_8d93b1
+Kd 0.5529 0.5765 0.6941
+newmtl c_949bb9
+Kd 0.5804 0.6078 0.7255
+newmtl c_9ba3c3
+Kd 0.6078 0.6392 0.7647
+newmtl c_9ca3c4
+Kd 0.6118 0.6392 0.7686
+newmtl c_9da4c4
+Kd 0.6157 0.6431 0.7686
+newmtl c_a6aed0
+Kd 0.6510 0.6824 0.8157
+newmtl c_a9b1d4
+Kd 0.6627 0.6941 0.8314
+newmtl c_abb3d7
+Kd 0.6706 0.7020 0.8431
+newmtl c_acb4d7
+Kd 0.6745 0.7059 0.8431
+newmtl c_acb4d8
+Kd 0.6745 0.7059 0.8471
+newmtl c_adb5d9
+Kd 0.6784 0.7098 0.8510
+newmtl c_bac3ea
+Kd 0.7294 0.7647 0.9176
+newmtl c_bbc3ea
+Kd 0.7333 0.7647 0.9176
+newmtl c_bbc4eb
+Kd 0.7333 0.7686 0.9216
+newmtl c_bcc5ec
+Kd 0.7373 0.7725 0.9255
+newmtl c_bdc5ed
+Kd 0.7412 0.7725 0.9294
+newmtl c_bdc6ee
+Kd 0.7412 0.7765 0.9333
+newmtl c_ffffff
+Kd 1.0000 1.0000 1.0000
