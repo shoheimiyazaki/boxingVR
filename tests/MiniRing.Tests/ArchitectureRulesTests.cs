@@ -230,6 +230,7 @@ public sealed class ArchitectureRulesTests
         ["OpponentAlive"] = "Seen", ["OpponentTargets"] = "Seen", ["OpponentVision"] = "Seen", ["OpponentArmReach"] = "Seen", ["OpponentDowned"] = "Seen",
         ["OpponentBuild"] = "Seen", ["OpponentInjury"] = "Seen", ["OpponentWinded"] = "Seen",
         ["Ring"] = "Match", ["Terrain"] = "Match", // 会場の足の下の面（静的な形と材質。段 S1）
+        ["Hazards"] = "SeenTrue", // 振れている鉄球の通り道の先読み（球の真の位置・速さから。目を通らない: docs/DEBT.md「解体現場」(6)。段 S1c）
         ["MayStrikeDowned"] = "Match", ["Match"] = "Match",
         ["Bag"] = "Seen", // 練習の場面のサンドバッグ（真の値。試合では null）
     };

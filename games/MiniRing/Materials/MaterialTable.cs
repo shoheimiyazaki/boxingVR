@@ -166,6 +166,15 @@ public static class MaterialTable
     /// <summary>陶器（人の値。出典は <see cref="Ceramic"/>）。</summary>
     public static VoxelMechanics HumanCeramic { get; } = new(2400f, 45e6f, 0.0001f, Tensile: 45e6f, Stiffness: 80e9f, Friction: WeaponFriction);
 
+    /// <summary>コンクリート（人の値。出典は <see cref="Concrete"/>）。</summary>
+    public static VoxelMechanics HumanConcrete { get; } = new(2400f, 3e6f, 0.0001f, Tensile: 3e6f, Stiffness: 30e9f, Friction: 0.6f);
+
+    /// <summary>れんが（人の値。出典は <see cref="Brick"/>）。</summary>
+    public static VoxelMechanics HumanBrick { get; } = new(1900f, 2.5e6f, 0.0001f, Tensile: 2.5e6f, Stiffness: 15e9f, Friction: 0.6f);
+
+    /// <summary>目地のモルタル（人の値。出典は <see cref="Mortar"/>）。</summary>
+    public static VoxelMechanics HumanMortar { get; } = new(1900f, 0.6e6f, 0.0002f, Tensile: 0.6e6f, Stiffness: 8e9f, Friction: 0.6f);
+
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
     public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction);
 
@@ -248,6 +257,26 @@ public static class MaterialTable
     public static VoxelMechanics Ceramic { get; } = WeaponDensity(Doll(HumanCeramic), 2400f);
 
     /// <summary>
+    /// 鉄筋の無いコンクリート（解体現場の壁、2026-12-19、段 S1c）: 密度 2400 kg/m³、ヤング率 30 GPa、圧縮の強さ 20〜40 MPa・引張の強さ 2〜4 MPa（普通コンクリート）。
+    /// 打撃で壊れるのは引張の割れ（裏面の剥がれ・ひび）が先なので、ガラス・陶器と同じ考えで潰れる強さも引張の 3 MPa にし、たわまない（0.1 mm）。摩擦 0.6（コンクリートと靴・皮膚 0.5〜0.7）。
+    /// 強さは体・武器と同じ相似則（<see cref="Doll"/>）で縮め、密度は実物。値は文献の幅の中ほどで、まだ測った壁と比べていない（docs/DEBT.md「解体現場」）。
+    /// 皮膚（1.2 MPa）より強く骨（25 MPa）より弱い: 素手で打てば皮膚が先に潰れ、拳頭の骨が残れば角を欠く。
+    /// </summary>
+    public static VoxelMechanics Concrete { get; } = WeaponDensity(Doll(HumanConcrete), 2400f);
+
+    /// <summary>
+    /// 焼いたれんが（解体現場の壁、段 S1c）: 密度 1900 kg/m³（普通れんが 1800〜2000）、ヤング率 15 GPa、圧縮の強さ 10〜30 MPa・曲げ（引張）の強さ 2〜3 MPa。
+    /// コンクリートと同じく引張の 2.5 MPa で潰れる。目地（<see cref="Mortar"/>）より強いので、壁は目地から割れる（形と材質から出る。分岐は無い）。
+    /// </summary>
+    public static VoxelMechanics Brick { get; } = WeaponDensity(Doll(HumanBrick), 1900f);
+
+    /// <summary>
+    /// 目地のセメントモルタル（れんが壁、段 S1c）: 密度 1900 kg/m³、ヤング率 8 GPa、れんがとの付着（引張）の強さ 0.3〜1 MPa。潰れる強さも付着の 0.6 MPa にする:
+    /// れんが壁が打撃で壊れるのは、れんがでなく目地の剥がれから。
+    /// </summary>
+    public static VoxelMechanics Mortar { get; } = WeaponDensity(Doll(HumanMortar), 1900f);
+
+    /// <summary>
     /// 手の組織（<c>HandSkin</c>・<c>HandMuscle</c>・<c>HandBone</c>）の物性: 強さは 2026-11-25 までの木の値（曲げ強さ 60 MPa・ヤング率 10 GPa）のまま。
     /// 人の手の値ではない近道（docs/DEBT.md「手の物性を木の値で代用」）。武器の木を実物の樫へ直したとき、拳の当たり・削れ方を変えないよう分けた。
     /// 密度は拳の質量に使わない（2026-12-08 から <see cref="HandSkin"/>・<see cref="HandMuscle"/>・<see cref="HandBone"/> が組織の密度で上書きする）。ここの 313 kg/m³ は
@@ -281,6 +310,12 @@ public static class MaterialTable
 
     /// <summary>陶器の削れにくさ: ガラスと同じく割れやすい（肉の 2 倍、木の 4 割）。</summary>
     public const float CeramicToughness = 2f;
+
+    /// <summary>コンクリート・れんがの削れにくさ: 割れる物（ガラス・陶器と同じ 2）。</summary>
+    public const float MasonryToughness = 2f;
+
+    /// <summary>目地のモルタルの削れにくさ: もろい（肉と同じ 1）。</summary>
+    public const float MortarToughness = 1f;
 
     /// <summary>手の組織の削れにくさ（木の値の代用。<see cref="Hand"/>）。</summary>
     public const float HandToughness = WoodToughness;

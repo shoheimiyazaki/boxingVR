@@ -1,0 +1,106 @@
+using System.Numerics;
+
+namespace MiniRing.Venues;
+
+/// <summary>
+/// 迫る物の危なさ（docs/plans/STAGES_PLAN.md §1.2「迫る物」、段 S1c）: 振れている鉄球の、これから <see cref="Horizon"/> 秒の通り道を先読みし、
+/// 立ち位置ごとの危なさ（0..1）を連続の値で出す。足場の危なさ（<see cref="Terrain.Cost"/>）と同じ形の値で、ボットは 2 つを独立の危なさとして
+/// 1 − (1 − 足場)(1 − 迫る物) に合わせて、同じ足運びの曲げ（<c>Bots.TerrainRead</c>）に通す。「鉄球が来たら逃げる」と場合分けしない。
+/// <para>
+/// 先読みは、今の球の位置と速さから、吊り点のまわりの長さ L の振り子（重力だけ。クレーンの運転と空気は入れない）を刻み <see cref="ForecastStep"/> で進めたもの。
+/// 見えている物（球の位置・速さ・大きさ）と、見える吊り具の長さだけから出る（入力の側の読み。体の物理には響かない）。
+/// </para>
+/// </summary>
+public sealed class HazardField
+{
+    /// <summary>先読みする長さ [s]: 振り子の半周期（L = 5 m で 2.2 s）より短く、一歩の踏み出し（0.3 s）の数倍。来る球からよける一歩を間に合わせる長さ。</summary>
+    public const float Horizon = 1.2f;
+
+    /// <summary>先読みの刻み [s]（球が 4 m/s で 0.2 m 進む: 球の半径ほど）。</summary>
+    public const float ForecastStep = 0.05f;
+
+    /// <summary>
+    /// 体が通り道から離れていたい距離の尺度 [m]: 体の柱（胴の半分の幅 0.2 m ＋ 打たれて流れる一歩の半分 ≈ 0.15 m）。球の表面からこの距離で危なさが e⁻¹ に落ちる。
+    /// </summary>
+    public const float Clearance = 0.35f;
+
+    /// <summary>
+    /// 当たったときに体が傷む見込みの尺度 [J]: 球の運動エネルギーがこれで 1 − e⁻¹。床に落ちた衝撃で、立てなくなり始める大きさ（数百 J、docs/arena/falllab.md）。
+    /// </summary>
+    public const float EnergyScale = 300f;
+
+    /// <summary>先の危なさを割り引く時間 [s]: この時間先に通る所は、今通る所の e⁻¹ 倍（遠い先は、そのときまでに動ける）。</summary>
+    public const float Discount = 0.8f;
+
+    /// <summary>体の柱の高さ [m]: 立っている面から、すね（0.1 m）から頭の上（1.8 m）まで。</summary>
+    private const float ColumnLow = 0.1f;
+
+    private const float ColumnHigh = 1.8f;
+
+    /// <summary>先読みした通り道の 1 点: 球の中心・半径・その時の運動エネルギーの危なさ（0..1）× 時間の割り引き。</summary>
+    private readonly record struct Sample(Vector3 Center, float Radius, float Weight);
+
+    private readonly Sample[] _samples;
+
+    private HazardField(Sample[] samples) => _samples = samples;
+
+    /// <summary>先読みした点の数（試験用）。</summary>
+    public int Count => _samples.Length;
+
+    /// <summary>
+    /// 鉄球の今の様子 <paramref name="swings"/> から、通り道を先読みする（重力 <paramref name="gravity"/>）。
+    /// </summary>
+    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity)
+    {
+        ArgumentNullException.ThrowIfNull(swings);
+        var steps = (int)MathF.Round(Horizon / ForecastStep);
+        var samples = new List<Sample>(swings.Count * (steps + 1));
+        foreach (var s in swings)
+        {
+            var length = Vector3.Distance(s.Center, s.Pivot);
+            var position = s.Center;
+            var velocity = s.Velocity;
+            for (var k = 0; k <= steps; k++)
+            {
+                var t = k * ForecastStep;
+                var energy = 0.5f * s.Mass * velocity.LengthSquared();
+                var weight = (1f - MathF.Exp(-energy / EnergyScale)) * MathF.Exp(-t / Discount);
+                samples.Add(new Sample(position, s.Radius, weight));
+
+                // 振り子を 1 刻み進める: 重力で速さを変え、吊り具の長さの球面へ戻し、速さは動いた分から（半陰的）。
+                var next = position + ((velocity + (gravity * ForecastStep)) * ForecastStep);
+                var arm = next - s.Pivot;
+                next = s.Pivot + (arm * (length / MathF.Max(arm.Length(), 1e-6f)));
+                velocity = (next - position) / ForecastStep;
+                position = next;
+            }
+        }
+
+        return new HazardField([.. samples]);
+    }
+
+    /// <summary>
+    /// 立ち位置 <paramref name="p"/>（水平の位置）、立っている面の高さ <paramref name="standY"/> の危なさ（0..1）: 先読みの各点で、球の表面から体の柱
+    /// （面の上 <see cref="ColumnLow"/>〜<see cref="ColumnHigh"/>）までの距離 d の近さ e^(−(d/<see cref="Clearance"/>)²) × その点の重み、のいちばん大きい値。
+    /// </summary>
+    public float Cost(Vector3 p, float standY)
+    {
+        var worst = 0f;
+        foreach (var s in _samples)
+        {
+            if (s.Weight <= worst)
+            {
+                continue; // 重みより大きくはならない（結果は変わらない: 安い振り分け）
+            }
+
+            var dx = s.Center.X - p.X;
+            var dz = s.Center.Z - p.Z;
+            var dy = s.Center.Y - Math.Clamp(s.Center.Y, standY + ColumnLow, standY + ColumnHigh);
+            var d = MathF.Max(0f, MathF.Sqrt((dx * dx) + (dy * dy) + (dz * dz)) - s.Radius);
+            var near = MathF.Exp(-(d * d) / (Clearance * Clearance)) * s.Weight;
+            worst = MathF.Max(worst, near);
+        }
+
+        return worst;
+    }
+}
