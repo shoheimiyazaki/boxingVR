@@ -88,6 +88,9 @@ internal static class FootLagCommand
                     var mid = (game.Player.PelvisPosition + game.Cpu.PelvisPosition) * 0.5f;
                     var axis = (game.Cpu.PelvisPosition - game.Player.PelvisPosition) with { Y = 0f };
                     var side = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitY)) : Vector3.UnitX;
+                    // リングの中心の側から撮る（ロープ際でカメラがコーナーの柱・壁に入らない）。
+                    var toCenter = (game.Layout.Center - mid) with { Y = 0f };
+                    side = Vector3.Dot(side, toCenter) < 0f ? -side : side;
                     var floor = BoxingGame.RingSurfaceHeight;
                     var distance = MathF.Max(3.2f, 1.4f * axis.Length());
                     return (new Vector3(mid.X, floor + 0.75f, mid.Z) + (side * distance), new Vector3(mid.X, floor + 0.6f, mid.Z), Vector3.UnitY);
