@@ -78,4 +78,49 @@ public sealed class WristRangeTests
         Assert.IsTrue(worst.X < SlackDegrees && worst.Y < SlackDegrees && worst.Z < TwistSlackDegrees,
             $"the wrist stays within its range (worst overshoot dorsal/radial/twist = {worst.X:0.0}/{worst.Y:0.0}/{worst.Z:0.0} deg)");
     }
+
+    /// <summary>
+    /// 柄を握り込んだ手首のトルクの上限（体の版 148、<see cref="FighterTuning.GripWristMaxTorque"/>）: 刃の向きを速く回し続ける指令に対して、上限が高いほど刀の向きが
+    /// 速く追う（同じビルドの中で 20 N·m と 30 N·m を比べる。上限で頭打ちになる間は、回る速さが上限で決まる）。刃筋が通る割合の改善（試合の audit）の物理の根。
+    /// </summary>
+    [TestMethod]
+    public void AHigherGripWristTorqueCap_TurnsTheKatanaFasterAfterAFastBladeCommand()
+    {
+        var low = MeanBladeSpin(FighterTuning.Default with { GripWristMaxTorque = 20f });
+        var high = MeanBladeSpin(FighterTuning.Default with { GripWristMaxTorque = 30f });
+        Assert.IsTrue(high > low * 1.02f, $"mean blade spin: 20 N·m {low:0.00} rad/s, 30 N·m {high:0.00} rad/s");
+    }
+
+    private static float MeanBladeSpin(FighterTuning tuning)
+    {
+        var step = 0;
+        FighterCommand Command(FighterSense s)
+        {
+            var guard = FormSwordsman.GuardCommand(WeaponKind.Katana, s, Vector3.UnitZ, 1.007f, 0.5f);
+            if (step < 120)
+            {
+                return guard;
+            }
+
+            var t = (step - 120) * Dt;
+            var orientation = WeaponSwing.Orientation(2.5f * MathF.Sin(5f * t), 1.4f * MathF.Sin(6f * t), 1.2f * MathF.Sin(4f * t));
+            return guard with { Left = guard.Left with { Orientation = orientation }, Right = guard.Right with { Orientation = orientation } };
+        }
+
+        using var game = new BoxingGame(tuning, seed: 1, corners: new BoxingCorners("wrist",
+            _ => new Scripted(Command), _ => new StandGuard(), CpuWeapon: WeaponKind.Katana, CpuTwoHanded: true));
+        double sum = 0;
+        var n = 0;
+        for (; step < 480; step++)
+        {
+            game.Step(default, Dt);
+            if (step >= 120 && game.WeaponOf(game.Cpu) is { } weapon)
+            {
+                sum += game.World.GetState(weapon.Body.BodyId).AngularVelocity.Length();
+                n++;
+            }
+        }
+
+        return n == 0 ? 0f : (float)(sum / n);
+    }
 }
