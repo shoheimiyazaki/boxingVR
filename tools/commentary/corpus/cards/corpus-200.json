@@ -5,8 +5,8 @@
  "note": "オフラインの実況の学習のデータ（make_card.py --wvc 100 --vfc 60 --ivf 40 --seed0 201）。",
  "bouts": [
   {
-   "red": "daichi",
-   "blue": "ren",
+   "red": "anan-inthasorn",
+   "blue": "andre-bishop",
    "org": "ivf",
    "seed": 201
   },
@@ -37,33 +37,33 @@
    "break": 25
   },
   {
-   "red": "yoandry",
-   "blue": "gaston",
+   "red": "mauricio-villegas",
+   "blue": "konrad",
    "org": "ivf",
    "seed": 206
   },
   {
-   "red": "gaston",
-   "blue": "prasert-rattanakul",
+   "red": "narong",
+   "blue": "gaston",
    "org": "vfc",
    "seed": 207,
    "break": 25
   },
   {
-   "red": "vikram",
+   "red": "takumi-ishiguro",
    "blue": "ivan-escobedo",
    "org": "wvc",
    "seed": 208
   },
   {
-   "red": "ramon",
+   "red": "sipho-van-wyk",
    "blue": "ivan-escobedo",
    "org": "wvc",
    "seed": 209
   },
   {
-   "red": "dmitri",
-   "blue": "ramon",
+   "red": "ramon",
+   "blue": "prasert-rattanakul",
    "org": "vfc",
    "seed": 210,
    "break": 25
@@ -83,8 +83,8 @@
    "break": 25
   },
   {
-   "red": "takumi-ishiguro",
-   "blue": "edgar",
+   "red": "mauricio-villegas",
+   "blue": "dmitri",
    "org": "ivf",
    "seed": 213
   },
@@ -147,8 +147,8 @@
    "break": 25
   },
   {
-   "red": "daichi",
-   "blue": "ivan-escobedo",
+   "red": "sipho-van-wyk",
+   "blue": "vikram",
    "org": "ivf",
    "seed": 223
   },
@@ -167,1100 +167,1100 @@
    "break": 25
   },
   {
-   "red": "ren",
-   "blue": "ivan-escobedo",
+   "red": "takumi-ishiguro",
+   "blue": "konrad",
    "org": "ivf",
    "seed": 226
   },
   {
    "red": "anan-inthasorn",
-   "blue": "akira",
+   "blue": "konrad",
    "org": "wvc",
    "seed": 227
   },
   {
-   "red": "daniyar-seitkali",
-   "blue": "narong",
+   "red": "gaston",
+   "blue": "yoandry",
    "org": "ivf",
    "seed": 228
   },
   {
-   "red": "dmitri",
-   "blue": "yoandry",
+   "red": "yoandry",
+   "blue": "ramon",
    "org": "wvc",
    "seed": 229
   },
   {
-   "red": "jin",
-   "blue": "sipho-van-wyk",
+   "red": "ren",
+   "blue": "prasert-rattanakul",
    "org": "wvc",
    "seed": 230
   },
   {
-   "red": "albert",
-   "blue": "daniyar-seitkali",
+   "red": "yoandry",
+   "blue": "daichi",
    "org": "ivf",
    "seed": 231
   },
   {
-   "red": "abel-navarrete",
-   "blue": "galva",
+   "red": "sean",
+   "blue": "albert",
    "org": "wvc",
    "seed": 232
   },
   {
-   "red": "gaston",
-   "blue": "ivan-escobedo",
+   "red": "vikram",
+   "blue": "joao",
    "org": "ivf",
    "seed": 233
   },
   {
-   "red": "galva",
-   "blue": "daniyar-seitkali",
+   "red": "daichi",
+   "blue": "gaston",
    "org": "ivf",
    "seed": 234
   },
   {
-   "red": "gaston",
-   "blue": "ren",
+   "red": "joao",
+   "blue": "albert",
    "org": "ivf",
    "seed": 235
   },
   {
-   "red": "daichi",
-   "blue": "prasert-rattanakul",
+   "red": "sean",
+   "blue": "ivan-escobedo",
    "org": "wvc",
    "seed": 236
   },
   {
-   "red": "vikram",
+   "red": "daichi",
    "blue": "prasert-rattanakul",
    "org": "wvc",
    "seed": 237
   },
   {
+   "red": "vikram",
+   "blue": "prasert-rattanakul",
+   "org": "wvc",
+   "seed": 238
+  },
+  {
    "red": "ramon",
    "blue": "taeyun",
    "org": "wvc",
-   "seed": 238
+   "seed": 239
   },
   {
    "red": "narong",
    "blue": "ulugbek-nazarov",
    "org": "wvc",
-   "seed": 239
+   "seed": 240
   },
   {
    "red": "ivan-escobedo",
    "blue": "albert",
    "org": "wvc",
-   "seed": 240
+   "seed": 241
   },
   {
    "red": "ulugbek-nazarov",
    "blue": "sipho-van-wyk",
    "org": "wvc",
-   "seed": 241
+   "seed": 242
   },
   {
    "red": "albert",
    "blue": "narong",
    "org": "wvc",
-   "seed": 242
+   "seed": 243
   },
   {
    "red": "ren",
    "blue": "anan-inthasorn",
-   "org": "wvc",
-   "seed": 243
+   "org": "vfc",
+   "seed": 244,
+   "break": 25
   },
   {
    "red": "daichi",
    "blue": "takumi-ishiguro",
    "org": "vfc",
-   "seed": 244,
+   "seed": 245,
    "break": 25
   },
   {
    "red": "mauricio-villegas",
    "blue": "konrad",
    "org": "vfc",
-   "seed": 245,
+   "seed": 246,
    "break": 25
   },
   {
    "red": "gaston",
    "blue": "albert",
-   "org": "vfc",
-   "seed": 246,
-   "break": 25
-  },
-  {
-   "red": "takumi-ishiguro",
-   "blue": "ramon",
    "org": "wvc",
    "seed": 247
   },
   {
-   "red": "ulugbek-nazarov",
-   "blue": "sipho-van-wyk",
+   "red": "takumi-ishiguro",
+   "blue": "ramon",
    "org": "vfc",
    "seed": 248,
    "break": 25
   },
   {
-   "red": "prasert-rattanakul",
-   "blue": "jin",
+   "red": "ulugbek-nazarov",
+   "blue": "sipho-van-wyk",
    "org": "wvc",
    "seed": 249
   },
   {
-   "red": "joao",
-   "blue": "mauricio-villegas",
+   "red": "prasert-rattanakul",
+   "blue": "jin",
    "org": "vfc",
    "seed": 250,
    "break": 25
   },
   {
-   "red": "abel-navarrete",
-   "blue": "vikram",
+   "red": "joao",
+   "blue": "mauricio-villegas",
    "org": "vfc",
    "seed": 251,
    "break": 25
   },
   {
-   "red": "ivan-escobedo",
-   "blue": "daniyar-seitkali",
+   "red": "abel-navarrete",
+   "blue": "vikram",
    "org": "wvc",
    "seed": 252
   },
   {
-   "red": "ramon",
-   "blue": "gaston",
+   "red": "ivan-escobedo",
+   "blue": "daniyar-seitkali",
    "org": "wvc",
    "seed": 253
   },
   {
-   "red": "ren",
-   "blue": "akira",
+   "red": "ramon",
+   "blue": "gaston",
    "org": "vfc",
    "seed": 254,
    "break": 25
   },
   {
+   "red": "ren",
+   "blue": "akira",
+   "org": "wvc",
+   "seed": 255
+  },
+  {
    "red": "albert",
    "blue": "takumi-ishiguro",
    "org": "wvc",
-   "seed": 255
+   "seed": 256
   },
   {
    "red": "jin",
    "blue": "prasert-rattanakul",
    "org": "wvc",
-   "seed": 256
+   "seed": 257
   },
   {
    "red": "ramon",
    "blue": "anan-inthasorn",
-   "org": "wvc",
-   "seed": 257
-  },
-  {
-   "red": "taeyun",
-   "blue": "vikram",
    "org": "vfc",
    "seed": 258,
    "break": 25
   },
   {
+   "red": "taeyun",
+   "blue": "vikram",
+   "org": "wvc",
+   "seed": 259
+  },
+  {
    "red": "vikram",
    "blue": "konrad",
    "org": "wvc",
-   "seed": 259
+   "seed": 260
   },
   {
    "red": "abel-navarrete",
    "blue": "yoandry",
    "org": "wvc",
-   "seed": 260
+   "seed": 261
   },
   {
    "red": "sipho-van-wyk",
    "blue": "vikram",
    "org": "wvc",
-   "seed": 261
-  },
-  {
-   "red": "albert",
-   "blue": "gaston",
-   "org": "wvc",
    "seed": 262
   },
   {
-   "red": "ivan-escobedo",
-   "blue": "prasert-rattanakul",
+   "red": "vikram",
+   "blue": "sipho-van-wyk",
    "org": "ivf",
    "seed": 263
   },
   {
-   "red": "marcus",
-   "blue": "galva",
+   "red": "konrad",
+   "blue": "jin",
    "org": "wvc",
    "seed": 264
   },
   {
-   "red": "taeyun",
-   "blue": "prasert-rattanakul",
+   "red": "sipho-van-wyk",
+   "blue": "joao",
    "org": "ivf",
    "seed": 265
+  },
+  {
+   "red": "joao",
+   "blue": "akira",
+   "org": "wvc",
+   "seed": 266
   },
   {
    "red": "abel-navarrete",
    "blue": "narong",
    "org": "wvc",
-   "seed": 266
+   "seed": 267
   },
   {
    "red": "yoandry",
    "blue": "takumi-ishiguro",
    "org": "wvc",
-   "seed": 267
+   "seed": 268
   },
   {
    "red": "ulugbek-nazarov",
    "blue": "galva",
-   "org": "wvc",
-   "seed": 268
-  },
-  {
-   "red": "marcus",
-   "blue": "sipho-van-wyk",
    "org": "vfc",
    "seed": 269,
    "break": 25
   },
   {
-   "red": "taeyun",
-   "blue": "ren",
+   "red": "marcus",
+   "blue": "sipho-van-wyk",
    "org": "vfc",
    "seed": 270,
    "break": 25
   },
   {
-   "red": "akira",
-   "blue": "ramon",
+   "red": "konrad",
+   "blue": "takumi-ishiguro",
    "org": "ivf",
    "seed": 271
+  },
+  {
+   "red": "vikram",
+   "blue": "akira",
+   "org": "wvc",
+   "seed": 272
   },
   {
    "red": "sipho-van-wyk",
    "blue": "abel-navarrete",
    "org": "wvc",
-   "seed": 272
+   "seed": 273
   },
   {
    "red": "prasert-rattanakul",
    "blue": "akira",
-   "org": "wvc",
-   "seed": 273
-  },
-  {
-   "red": "andre-bishop",
-   "blue": "gaston",
    "org": "vfc",
    "seed": 274,
    "break": 25
   },
   {
-   "red": "joao",
-   "blue": "edgar",
+   "red": "andre-bishop",
+   "blue": "gaston",
    "org": "wvc",
    "seed": 275
   },
   {
-   "red": "galva",
-   "blue": "albert",
+   "red": "joao",
+   "blue": "edgar",
    "org": "vfc",
    "seed": 276,
    "break": 25
   },
   {
-   "red": "prasert-rattanakul",
-   "blue": "marcus",
+   "red": "galva",
+   "blue": "albert",
    "org": "wvc",
    "seed": 277
   },
   {
-   "red": "ren",
-   "blue": "ramon",
+   "red": "prasert-rattanakul",
+   "blue": "marcus",
    "org": "vfc",
    "seed": 278,
    "break": 25
   },
   {
-   "red": "ulugbek-nazarov",
-   "blue": "andre-bishop",
+   "red": "ren",
+   "blue": "ramon",
    "org": "wvc",
    "seed": 279
   },
   {
-   "red": "konrad",
-   "blue": "dmitri",
+   "red": "albert",
+   "blue": "sipho-van-wyk",
    "org": "ivf",
    "seed": 280
   },
   {
-   "red": "ren",
-   "blue": "marcus",
+   "red": "marcus",
+   "blue": "takumi-ishiguro",
    "org": "wvc",
    "seed": 281
   },
   {
-   "red": "vikram",
-   "blue": "ramon",
+   "red": "ren",
+   "blue": "marcus",
    "org": "vfc",
    "seed": 282,
    "break": 25
   },
   {
-   "red": "dmitri",
-   "blue": "anan-inthasorn",
+   "red": "vikram",
+   "blue": "ramon",
    "org": "wvc",
    "seed": 283
   },
   {
    "red": "dmitri",
-   "blue": "ren",
+   "blue": "anan-inthasorn",
    "org": "vfc",
    "seed": 284,
    "break": 25
   },
   {
-   "red": "abel-navarrete",
-   "blue": "yoandry",
+   "red": "dmitri",
+   "blue": "ren",
    "org": "wvc",
    "seed": 285
   },
   {
-   "red": "sipho-van-wyk",
-   "blue": "daichi",
+   "red": "abel-navarrete",
+   "blue": "yoandry",
    "org": "wvc",
    "seed": 286
   },
   {
-   "red": "konrad",
-   "blue": "sean",
+   "red": "mauricio-villegas",
+   "blue": "konrad",
    "org": "ivf",
    "seed": 287
   },
   {
-   "red": "gaston",
-   "blue": "joao",
+   "red": "ren",
+   "blue": "prasert-rattanakul",
    "org": "wvc",
    "seed": 288
   },
   {
-   "red": "marcus",
-   "blue": "dmitri",
+   "red": "andre-bishop",
+   "blue": "anan-inthasorn",
    "org": "ivf",
    "seed": 289
+  },
+  {
+   "red": "marcus",
+   "blue": "dmitri",
+   "org": "wvc",
+   "seed": 290
   },
   {
    "red": "tsuyoshi",
    "blue": "anan-inthasorn",
    "org": "wvc",
-   "seed": 290
+   "seed": 291
   },
   {
    "red": "jin",
    "blue": "takumi-ishiguro",
    "org": "wvc",
-   "seed": 291
+   "seed": 292
   },
   {
    "red": "joao",
    "blue": "sipho-van-wyk",
    "org": "wvc",
-   "seed": 292
-  },
-  {
-   "red": "konrad",
-   "blue": "taeyun",
-   "org": "wvc",
    "seed": 293
   },
   {
-   "red": "konrad",
-   "blue": "marcus",
+   "red": "gaston",
+   "blue": "yoandry",
    "org": "ivf",
    "seed": 294
   },
   {
-   "red": "edgar",
-   "blue": "andre-bishop",
+   "red": "sipho-van-wyk",
+   "blue": "tsuyoshi",
    "org": "wvc",
    "seed": 295
   },
   {
-   "red": "tsuyoshi",
-   "blue": "joao",
+   "red": "edgar",
+   "blue": "tsuyoshi",
    "org": "wvc",
    "seed": 296
   },
   {
-   "red": "sean",
-   "blue": "ren",
+   "red": "andre-bishop",
+   "blue": "joao",
    "org": "vfc",
    "seed": 297,
    "break": 25
   },
   {
-   "red": "abel-navarrete",
-   "blue": "sipho-van-wyk",
+   "red": "yoandry",
+   "blue": "ren",
    "org": "wvc",
    "seed": 298
   },
   {
-   "red": "jin",
-   "blue": "sipho-van-wyk",
+   "red": "vikram",
+   "blue": "abel-navarrete",
    "org": "wvc",
    "seed": 299
   },
   {
-   "red": "ivan-escobedo",
+   "red": "sipho-van-wyk",
    "blue": "dmitri",
    "org": "vfc",
    "seed": 300,
    "break": 25
   },
   {
-   "red": "ivan-escobedo",
-   "blue": "ren",
+   "red": "dmitri",
+   "blue": "akira",
    "org": "vfc",
    "seed": 301,
    "break": 25
   },
   {
-   "red": "akira",
-   "blue": "dmitri",
+   "red": "vikram",
+   "blue": "ivan-escobedo",
    "org": "wvc",
    "seed": 302
   },
   {
-   "red": "vikram",
-   "blue": "narong",
+   "red": "sipho-van-wyk",
+   "blue": "albert",
    "org": "ivf",
    "seed": 303
   },
   {
-   "red": "marcus",
-   "blue": "edgar",
+   "red": "takumi-ishiguro",
+   "blue": "konrad",
    "org": "ivf",
    "seed": 304
   },
   {
    "red": "akira",
-   "blue": "takumi-ishiguro",
+   "blue": "galva",
    "org": "wvc",
    "seed": 305
   },
   {
-   "red": "daichi",
-   "blue": "ulugbek-nazarov",
+   "red": "marcus",
+   "blue": "akira",
    "org": "vfc",
    "seed": 306,
    "break": 25
   },
   {
-   "red": "jin",
-   "blue": "edgar",
+   "red": "ulugbek-nazarov",
+   "blue": "konrad",
    "org": "wvc",
    "seed": 307
   },
   {
-   "red": "andre-bishop",
-   "blue": "daichi",
+   "red": "prasert-rattanakul",
+   "blue": "jin",
    "org": "wvc",
    "seed": 308
   },
   {
-   "red": "gaston",
-   "blue": "taeyun",
+   "red": "marcus",
+   "blue": "sean",
    "org": "ivf",
    "seed": 309
   },
   {
-   "red": "albert",
-   "blue": "gaston",
+   "red": "daniyar-seitkali",
+   "blue": "andre-bishop",
    "org": "vfc",
    "seed": 310,
    "break": 25
   },
   {
-   "red": "marcus",
-   "blue": "gaston",
+   "red": "yoandry",
+   "blue": "mauricio-villegas",
    "org": "wvc",
    "seed": 311
   },
   {
-   "red": "jin",
-   "blue": "ren",
+   "red": "marcus",
+   "blue": "gaston",
    "org": "vfc",
    "seed": 312,
    "break": 25
   },
   {
-   "red": "ulugbek-nazarov",
-   "blue": "ramon",
+   "red": "jin",
+   "blue": "ren",
    "org": "vfc",
    "seed": 313,
    "break": 25
   },
   {
+   "red": "ulugbek-nazarov",
+   "blue": "ramon",
+   "org": "wvc",
+   "seed": 314
+  },
+  {
    "red": "tsuyoshi",
    "blue": "sipho-van-wyk",
    "org": "wvc",
-   "seed": 314
+   "seed": 315
   },
   {
    "red": "albert",
    "blue": "konrad",
    "org": "wvc",
-   "seed": 315
-  },
-  {
-   "red": "jin",
-   "blue": "narong",
-   "org": "wvc",
    "seed": 316
   },
   {
-   "red": "marcus",
-   "blue": "edgar",
+   "red": "daichi",
+   "blue": "prasert-rattanakul",
    "org": "ivf",
    "seed": 317
   },
   {
-   "red": "sipho-van-wyk",
-   "blue": "marcus",
+   "red": "joao",
+   "blue": "sipho-van-wyk",
    "org": "vfc",
    "seed": 318,
    "break": 25
   },
   {
-   "red": "takumi-ishiguro",
-   "blue": "yoandry",
+   "red": "tsuyoshi",
+   "blue": "sipho-van-wyk",
    "org": "wvc",
    "seed": 319
   },
   {
-   "red": "joao",
-   "blue": "narong",
+   "red": "sean",
+   "blue": "andre-bishop",
    "org": "vfc",
    "seed": 320,
    "break": 25
   },
   {
-   "red": "galva",
-   "blue": "tsuyoshi",
+   "red": "narong",
+   "blue": "ramon",
    "org": "wvc",
    "seed": 321
   },
   {
-   "red": "sean",
-   "blue": "takumi-ishiguro",
+   "red": "galva",
+   "blue": "tsuyoshi",
    "org": "wvc",
    "seed": 322
   },
   {
-   "red": "tsuyoshi",
-   "blue": "mauricio-villegas",
+   "red": "sean",
+   "blue": "takumi-ishiguro",
    "org": "vfc",
    "seed": 323,
    "break": 25
   },
   {
-   "red": "prasert-rattanakul",
-   "blue": "gaston",
+   "red": "dmitri",
+   "blue": "konrad",
    "org": "ivf",
    "seed": 324
   },
   {
-   "red": "mauricio-villegas",
-   "blue": "takumi-ishiguro",
+   "red": "tsuyoshi",
+   "blue": "gaston",
    "org": "wvc",
    "seed": 325
   },
   {
-   "red": "konrad",
-   "blue": "narong",
+   "red": "joao",
+   "blue": "mauricio-villegas",
    "org": "wvc",
    "seed": 326
   },
   {
-   "red": "takumi-ishiguro",
-   "blue": "taeyun",
+   "red": "daniyar-seitkali",
+   "blue": "konrad",
    "org": "wvc",
    "seed": 327
   },
   {
-   "red": "marcus",
-   "blue": "tsuyoshi",
+   "red": "albert",
+   "blue": "takumi-ishiguro",
    "org": "wvc",
    "seed": 328
   },
   {
-   "red": "mauricio-villegas",
-   "blue": "daichi",
+   "red": "dmitri",
+   "blue": "marcus",
    "org": "wvc",
    "seed": 329
   },
   {
-   "red": "narong",
-   "blue": "edgar",
+   "red": "edgar",
+   "blue": "daichi",
    "org": "wvc",
    "seed": 330
   },
   {
-   "red": "daniyar-seitkali",
-   "blue": "sipho-van-wyk",
+   "red": "narong",
+   "blue": "abel-navarrete",
    "org": "wvc",
    "seed": 331
   },
   {
-   "red": "ulugbek-nazarov",
-   "blue": "abel-navarrete",
+   "red": "abel-navarrete",
+   "blue": "ulugbek-nazarov",
    "org": "ivf",
    "seed": 332
   },
   {
-   "red": "joao",
-   "blue": "albert",
+   "red": "galva",
+   "blue": "daniyar-seitkali",
    "org": "ivf",
    "seed": 333
   },
   {
-   "red": "jin",
-   "blue": "ivan-escobedo",
+   "red": "ivan-escobedo",
+   "blue": "abel-navarrete",
    "org": "wvc",
    "seed": 334
   },
   {
-   "red": "edgar",
-   "blue": "konrad",
+   "red": "narong",
+   "blue": "anan-inthasorn",
    "org": "wvc",
    "seed": 335
   },
   {
-   "red": "joao",
-   "blue": "tsuyoshi",
+   "red": "gaston",
+   "blue": "akira",
    "org": "vfc",
    "seed": 336,
    "break": 25
   },
   {
-   "red": "anan-inthasorn",
-   "blue": "ulugbek-nazarov",
+   "red": "akira",
+   "blue": "jin",
    "org": "vfc",
    "seed": 337,
    "break": 25
   },
   {
-   "red": "ren",
-   "blue": "daniyar-seitkali",
+   "red": "andre-bishop",
+   "blue": "prasert-rattanakul",
    "org": "wvc",
    "seed": 338
   },
   {
-   "red": "taeyun",
-   "blue": "prasert-rattanakul",
+   "red": "daniyar-seitkali",
+   "blue": "sipho-van-wyk",
    "org": "ivf",
    "seed": 339
   },
   {
-   "red": "takumi-ishiguro",
-   "blue": "prasert-rattanakul",
+   "red": "marcus",
+   "blue": "taeyun",
    "org": "vfc",
    "seed": 340,
    "break": 25
   },
   {
-   "red": "akira",
-   "blue": "anan-inthasorn",
+   "red": "joao",
+   "blue": "jin",
    "org": "wvc",
    "seed": 341
   },
   {
-   "red": "mauricio-villegas",
-   "blue": "dmitri",
+   "red": "dmitri",
+   "blue": "takumi-ishiguro",
    "org": "ivf",
    "seed": 342
   },
   {
-   "red": "gaston",
-   "blue": "taeyun",
+   "red": "takumi-ishiguro",
+   "blue": "marcus",
    "org": "ivf",
    "seed": 343
   },
   {
-   "red": "dmitri",
-   "blue": "konrad",
+   "red": "konrad",
+   "blue": "sean",
    "org": "ivf",
    "seed": 344
   },
   {
-   "red": "daniyar-seitkali",
-   "blue": "prasert-rattanakul",
+   "red": "marcus",
+   "blue": "vikram",
    "org": "wvc",
    "seed": 345
   },
   {
-   "red": "mauricio-villegas",
-   "blue": "taeyun",
+   "red": "vikram",
+   "blue": "jin",
    "org": "vfc",
    "seed": 346,
    "break": 25
   },
   {
-   "red": "takumi-ishiguro",
-   "blue": "daichi",
+   "red": "ren",
+   "blue": "ivan-escobedo",
    "org": "vfc",
    "seed": 347,
    "break": 25
   },
   {
-   "red": "marcus",
-   "blue": "edgar",
+   "red": "daichi",
+   "blue": "gaston",
    "org": "ivf",
    "seed": 348
   },
   {
-   "red": "ramon",
-   "blue": "abel-navarrete",
+   "red": "edgar",
+   "blue": "dmitri",
    "org": "ivf",
    "seed": 349
   },
   {
-   "red": "yoandry",
-   "blue": "narong",
+   "red": "takumi-ishiguro",
+   "blue": "daichi",
    "org": "wvc",
    "seed": 350
   },
   {
-   "red": "yoandry",
-   "blue": "prasert-rattanakul",
+   "red": "konrad",
+   "blue": "dmitri",
    "org": "ivf",
    "seed": 351
   },
   {
-   "red": "gaston",
-   "blue": "ren",
+   "red": "abel-navarrete",
+   "blue": "tsuyoshi",
    "org": "wvc",
    "seed": 352
   },
   {
-   "red": "sean",
-   "blue": "edgar",
+   "red": "yoandry",
+   "blue": "narong",
    "org": "vfc",
    "seed": 353,
    "break": 25
   },
   {
-   "red": "albert",
-   "blue": "ren",
+   "red": "anan-inthasorn",
+   "blue": "konrad",
    "org": "wvc",
    "seed": 354
   },
   {
-   "red": "taeyun",
-   "blue": "sean",
+   "red": "gaston",
+   "blue": "ren",
    "org": "vfc",
    "seed": 355,
    "break": 25
   },
   {
-   "red": "abel-navarrete",
-   "blue": "sipho-van-wyk",
+   "red": "sean",
+   "blue": "edgar",
    "org": "wvc",
    "seed": 356
   },
   {
-   "red": "ulugbek-nazarov",
-   "blue": "ramon",
+   "red": "albert",
+   "blue": "ren",
    "org": "vfc",
    "seed": 357,
    "break": 25
   },
   {
-   "red": "ramon",
-   "blue": "gaston",
+   "red": "taeyun",
+   "blue": "sean",
    "org": "wvc",
    "seed": 358
   },
   {
-   "red": "gaston",
-   "blue": "taeyun",
+   "red": "abel-navarrete",
+   "blue": "jin",
    "org": "ivf",
    "seed": 359
   },
   {
-   "red": "edgar",
-   "blue": "marcus",
+   "red": "joao",
+   "blue": "sipho-van-wyk",
    "org": "ivf",
    "seed": 360
   },
   {
-   "red": "joao",
+   "red": "dmitri",
    "blue": "abel-navarrete",
    "org": "vfc",
    "seed": 361,
    "break": 25
   },
   {
-   "red": "tsuyoshi",
-   "blue": "daniyar-seitkali",
+   "red": "narong",
+   "blue": "sean",
    "org": "vfc",
    "seed": 362,
    "break": 25
   },
   {
-   "red": "ramon",
-   "blue": "jin",
+   "red": "ren",
+   "blue": "tsuyoshi",
    "org": "wvc",
    "seed": 363
   },
   {
-   "red": "ulugbek-nazarov",
-   "blue": "takumi-ishiguro",
+   "red": "abel-navarrete",
+   "blue": "daichi",
    "org": "vfc",
    "seed": 364,
    "break": 25
   },
   {
-   "red": "akira",
-   "blue": "jin",
+   "red": "tsuyoshi",
+   "blue": "sean",
    "org": "wvc",
    "seed": 365
   },
   {
-   "red": "taeyun",
-   "blue": "daichi",
+   "red": "anan-inthasorn",
+   "blue": "andre-bishop",
    "org": "ivf",
    "seed": 366
   },
   {
-   "red": "daniyar-seitkali",
-   "blue": "sean",
+   "red": "ulugbek-nazarov",
+   "blue": "takumi-ishiguro",
    "org": "wvc",
    "seed": 367
   },
   {
-   "red": "dmitri",
-   "blue": "albert",
+   "red": "akira",
+   "blue": "vikram",
    "org": "wvc",
    "seed": 368
   },
   {
-   "red": "ramon",
-   "blue": "sipho-van-wyk",
+   "red": "ivan-escobedo",
+   "blue": "ulugbek-nazarov",
    "org": "vfc",
    "seed": 369,
    "break": 25
   },
   {
-   "red": "konrad",
-   "blue": "galva",
+   "red": "joao",
+   "blue": "vikram",
    "org": "wvc",
    "seed": 370
+  },
+  {
+   "red": "akira",
+   "blue": "daniyar-seitkali",
+   "org": "wvc",
+   "seed": 371
+  },
+  {
+   "red": "abel-navarrete",
+   "blue": "albert",
+   "org": "wvc",
+   "seed": 372
+  },
+  {
+   "red": "galva",
+   "blue": "sipho-van-wyk",
+   "org": "wvc",
+   "seed": 373
   },
   {
    "red": "vikram",
    "blue": "sipho-van-wyk",
    "org": "wvc",
-   "seed": 371
+   "seed": 374
   },
   {
    "red": "sipho-van-wyk",
    "blue": "joao",
    "org": "wvc",
-   "seed": 372
+   "seed": 375
   },
   {
    "red": "ramon",
    "blue": "dmitri",
    "org": "wvc",
-   "seed": 373
+   "seed": 376
   },
   {
    "red": "andre-bishop",
    "blue": "galva",
-   "org": "wvc",
-   "seed": 374
+   "org": "vfc",
+   "seed": 377,
+   "break": 25
   },
   {
    "red": "ren",
    "blue": "galva",
    "org": "wvc",
-   "seed": 375
+   "seed": 378
   },
   {
    "red": "narong",
    "blue": "akira",
-   "org": "wvc",
-   "seed": 376
+   "org": "vfc",
+   "seed": 379,
+   "break": 25
   },
   {
    "red": "abel-navarrete",
    "blue": "marcus",
    "org": "vfc",
-   "seed": 377,
+   "seed": 380,
    "break": 25
   },
   {
    "red": "ivan-escobedo",
    "blue": "ulugbek-nazarov",
    "org": "wvc",
-   "seed": 378
+   "seed": 381
   },
   {
    "red": "jin",
    "blue": "ulugbek-nazarov",
    "org": "vfc",
-   "seed": 379,
+   "seed": 382,
    "break": 25
   },
   {
    "red": "andre-bishop",
    "blue": "abel-navarrete",
    "org": "vfc",
-   "seed": 380,
+   "seed": 383,
    "break": 25
   },
   {
    "red": "anan-inthasorn",
    "blue": "ren",
-   "org": "wvc",
-   "seed": 381
-  },
-  {
-   "red": "joao",
-   "blue": "dmitri",
-   "org": "vfc",
-   "seed": 382,
-   "break": 25
-  },
-  {
-   "red": "taeyun",
-   "blue": "ramon",
-   "org": "vfc",
-   "seed": 383,
-   "break": 25
-  },
-  {
-   "red": "narong",
-   "blue": "sipho-van-wyk",
    "org": "vfc",
    "seed": 384,
    "break": 25
   },
   {
-   "red": "mauricio-villegas",
-   "blue": "vikram",
+   "red": "joao",
+   "blue": "dmitri",
    "org": "vfc",
    "seed": 385,
    "break": 25
   },
   {
-   "red": "akira",
-   "blue": "gaston",
+   "red": "taeyun",
+   "blue": "ramon",
    "org": "vfc",
    "seed": 386,
    "break": 25
   },
   {
    "red": "narong",
-   "blue": "jin",
+   "blue": "sipho-van-wyk",
    "org": "wvc",
    "seed": 387
   },
   {
-   "red": "daniyar-seitkali",
-   "blue": "akira",
+   "red": "mauricio-villegas",
+   "blue": "vikram",
    "org": "vfc",
    "seed": 388,
    "break": 25
   },
   {
-   "red": "sipho-van-wyk",
-   "blue": "ramon",
+   "red": "akira",
+   "blue": "gaston",
    "org": "vfc",
    "seed": 389,
    "break": 25
   },
   {
-   "red": "ulugbek-nazarov",
-   "blue": "jin",
+   "red": "daichi",
+   "blue": "yoandry",
    "org": "ivf",
    "seed": 390
   },
   {
-   "red": "galva",
-   "blue": "narong",
+   "red": "sean",
+   "blue": "dmitri",
    "org": "ivf",
    "seed": 391
   },
   {
-   "red": "prasert-rattanakul",
-   "blue": "gaston",
+   "red": "mauricio-villegas",
+   "blue": "dmitri",
    "org": "ivf",
    "seed": 392
   },
   {
-   "red": "daichi",
-   "blue": "prasert-rattanakul",
+   "red": "sean",
+   "blue": "konrad",
    "org": "ivf",
    "seed": 393
   },
   {
-   "red": "taeyun",
-   "blue": "ivan-escobedo",
+   "red": "ulugbek-nazarov",
+   "blue": "jin",
    "org": "ivf",
    "seed": 394
   },
   {
-   "red": "akira",
-   "blue": "sean",
+   "red": "daniyar-seitkali",
+   "blue": "jin",
    "org": "wvc",
    "seed": 395
   },
   {
-   "red": "albert",
-   "blue": "ren",
+   "red": "ren",
+   "blue": "takumi-ishiguro",
    "org": "wvc",
    "seed": 396
   },
   {
-   "red": "sean",
+   "red": "tsuyoshi",
    "blue": "gaston",
    "org": "vfc",
    "seed": 397,
    "break": 25
   },
   {
-   "red": "ivan-escobedo",
-   "blue": "abel-navarrete",
+   "red": "konrad",
+   "blue": "joao",
    "org": "wvc",
    "seed": 398
   },
   {
-   "red": "yoandry",
-   "blue": "daichi",
+   "red": "konrad",
+   "blue": "marcus",
    "org": "ivf",
    "seed": 399
   },
   {
-   "red": "daichi",
-   "blue": "albert",
+   "red": "albert",
+   "blue": "ren",
    "org": "wvc",
    "seed": 400
   }

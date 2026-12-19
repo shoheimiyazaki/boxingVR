@@ -17,8 +17,7 @@ def roster():
     out = {}
     for f in sorted((REPO / "games/MiniRing/Characters/roster").glob("*/fighter.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
-        kg = d.get("profile", {}).get("weightKg")
-        out[f.parent.name] = kg
+        out[f.parent.name] = {"kg": d.get("profile", {}).get("weightKg"), "weapon": d.get("weapon"), "textbook": d.get("textbook")}
     return out
 
 
@@ -39,7 +38,7 @@ def main():
     a = ap.parse_args()
 
     fighters = roster()
-    missing = [k for k, v in fighters.items() if v is None]
+    missing = [k for k, v in fighters.items() if v["kg"] is None or v["textbook"] is None]
     if missing:
         raise SystemExit(f"体重の無いファイター: {missing}")
     # 団体のファイルは // の注釈つきの JSON。行の注釈だけ外して読む（文字列の中に // は無い）。
@@ -48,9 +47,13 @@ def main():
     limits = [d["limitKg"] for d in org["divisions"]]
     rng = random.Random(a.seed0)
     ids = list(fighters)
+    # 出場の条件は団体のファイルから（武器を持てるか・出られる教科書）。決め打ちしない。
+    entry = org["entry"]
+    eligible = [k for k in ids if (entry.get("weapons", True) or fighters[k]["weapon"] is None)
+                and fighters[k]["textbook"] in entry.get("textbooks", [fighters[k]["textbook"]])]
     by_class = {}
-    for k in ids:
-        by_class.setdefault(ivf_class(fighters[k], limits), []).append(k)
+    for k in eligible:
+        by_class.setdefault(ivf_class(fighters[k]["kg"], limits), []).append(k)
     ivf_classes = [c for c, v in by_class.items() if len(v) >= 2]
     ivf_pairs = [(x, y) for v in by_class.values() for i, x in enumerate(v) for y in v[i + 1:]]
 
@@ -74,7 +77,7 @@ def main():
     }
     path = REPO / f"tools/commentary/corpus/cards/{a.name}.json"
     path.write_text(json.dumps(card, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{path.relative_to(REPO)}: {len(bouts)} 試合、ファイター {len(ids)} 人、IVF の階級 {sorted(ivf_classes)}")
+    print(f"{path.relative_to(REPO)}: {len(bouts)} 試合、ファイター {len(ids)} 人（IVF に出られる {len(eligible)} 人、組 {len(ivf_pairs)}）")
 
 
 if __name__ == "__main__":
