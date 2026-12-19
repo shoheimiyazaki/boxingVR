@@ -89,6 +89,11 @@ public static class RunKernel
 
         /// <summary>1 if the mass behind each side also counts in the energy spent cutting (VoxelContact's behindInBlow).</summary>
         public int BehindInBlow;
+
+        /// <summary>The probe's edge wedge (VoxelContact's _edge; EdgeSection): on or off, the thin axis, the wedge's tangent and radius, the cell's size along the axis;
+        /// and, per blow, the blow's direction across the thin axis (EdgeThin) and along the others (EdgeSide) in the probe's frame.</summary>
+        public int EdgeOn, EdgeAxis;
+        public float EdgeTan, EdgeRadius, EdgeCell, EdgeThin, EdgeSide;
         public float CrushStep, CrushReach, CellVolume, BruiseStain;
 
         /// <summary>The commonest materials of the first touching sample (the faces reported if no patch replaces them).</summary>
@@ -424,6 +429,17 @@ public static class RunKernel
         rc.Along = localAlong;
         rc.ContactOnProbe = KMath.Rotate(KMath.Conjugate(qFirst), KMath.Sub(localPoint, PoseT(ref v.R, first)));
         rc.FirstRotation = qFirst;
+        if (c.EdgeOn != 0)
+        {
+            var d = KMath.Rotate(KMath.Conjugate(qFirst), localAlong);
+            (rc.EdgeThin, rc.EdgeSide) = c.EdgeAxis switch
+            {
+                0 => (MathF.Abs(d.X), MathF.Abs(d.Y) + MathF.Abs(d.Z)),
+                1 => (MathF.Abs(d.Y), MathF.Abs(d.X) + MathF.Abs(d.Z)),
+                _ => (MathF.Abs(d.Z), MathF.Abs(d.X) + MathF.Abs(d.Y)),
+            };
+        }
+
         rc.Energy = energy;
         rc.Drive = drive;
         rc.BlowEnergy = blowEnergy;
@@ -716,6 +732,14 @@ public static class RunKernel
         var probeHold = bins > 0 ? HoldKernel.Hold(hold, ref v.H, ref v.P.PatchProbe, bins, probeSide: true) : HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: true, binMark++);
         var fieldHold = bins > 0 ? HoldKernel.Hold(hold, ref v.H, ref v.P.PatchField, bins, probeSide: false) : HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: false, binMark++);
         var patchArea = bins > 0 ? bins * hold.Bin * hold.Bin : HoldKernel.Area(hold, ref v.H, c.Along, binMark++);
+        var edgeScale = 1f;
+        if (c.EdgeOn != 0)
+        {
+            // An edge cell touches only the wedge's share of its face (VoxelContact's Run): the area, and strength × area, shrink with it.
+            edgeScale = EdgeScaleOf(c, give);
+            (probeHold, fieldHold, patchArea) = (probeHold * edgeScale, fieldHold * edgeScale, patchArea * edgeScale);
+        }
+
         var force = MathF.Min(push, MathF.Min(probeHold, fieldHold) * c.FlowMargin);
         var probeYields = force > probeHold;
         var fieldYields = force > fieldHold;
@@ -747,6 +771,11 @@ public static class RunKernel
             through = HoldKernel.Resistance(hold, ref v.H, c.Along, probeYields, binMark++);
         }
 
+        if (c.EdgeOn != 0)
+        {
+            through *= edgeScale;
+        }
+
         var advance = Advance(c, ref v.R, k);
         var cost = through * advance;
         var driven = c.Drive * advance;
@@ -768,6 +797,13 @@ public static class RunKernel
         r.Left -= MathF.Max(0f, cost - driven);
         CutInto(c, ref v, ref r, count, probeYields, fieldYields, advance, cutMark++);
         return false;
+    }
+
+    /// <summary>The fraction of an edge cell's area touching at this give (EdgeSection.Scale, the same arithmetic).</summary>
+    private static float EdgeScaleOf(in Consts c, float give)
+    {
+        var fill = MathF.Min(1f, 2f * ((give * c.EdgeTan) + c.EdgeRadius) / c.EdgeCell);
+        return MathF.Min(1f, c.EdgeThin + (fill * c.EdgeSide));
     }
 
     /// <summary>After the samples (thread 0): the push and separation (<paramref name="pushOut"/>: how far the group found the probe must move out, when it stopped at its first sample).</summary>

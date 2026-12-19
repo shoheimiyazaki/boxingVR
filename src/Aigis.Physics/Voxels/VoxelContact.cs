@@ -918,6 +918,9 @@ public static class VoxelContact
         /// <summary>Whether the mass behind each side also counts in the energy spent cutting (see <see cref="Resolve"/>'s behindInBlow).</summary>
         private readonly bool _behindInBlow;
 
+        /// <summary>The probe's edge wedge (<see cref="VoxelBody.Edge"/>) when the field is not a blade too (two edges meeting keep the whole-cell contact), else null.</summary>
+        private readonly EdgeSection? _edge;
+
         /// <summary>Mass joined behind the probe / the field through joints (see <see cref="Resolve"/>'s massBehind).</summary>
         private readonly float _probeBehind;
         private readonly float _fieldBehind;
@@ -949,6 +952,7 @@ public static class VoxelContact
         public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true, float spacingFactor = 1f, bool behindInBlow = false)
         {
             _behindInBlow = behindInBlow;
+            _edge = field.Edge is null ? probe.Edge : null;
             _pressBeneath = pressBeneath;
             _drive = drive;
             _probeBehind = MathF.Max(0f, probeBehind);
@@ -2160,6 +2164,11 @@ public static class VoxelContact
                 MaxPushOut = MaxPushOut,
                 PressBeneath = _pressBeneath ? 1 : 0,
                 BehindInBlow = _behindInBlow ? 1 : 0,
+                EdgeOn = _edge is null ? 0 : 1,
+                EdgeAxis = _edge?.ThinAxis ?? 0,
+                EdgeTan = _edge?.TanHalfAngle ?? 0f,
+                EdgeRadius = _edge?.Radius ?? 0f,
+                EdgeCell = _edge?.Cell ?? 1f,
                 CrushStep = 0.25f * MinCell(fieldGrid),
                 CrushReach = MaxCell(fieldGrid),
                 CellVolume = fieldGrid.CellSize.X * fieldGrid.CellSize.Y * fieldGrid.CellSize.Z,
@@ -2689,6 +2698,18 @@ public static class VoxelContact
             // The contact point riding on the probe: how far it moves along the blow from sample to sample is how far the cut
             // advances (a turning blade's tip moves further than the place it cuts with).
             var (qFirst, tFirst) = Pose(first);
+            // The blow's direction in the probe's own frame, split into what runs across its thin axis and along the rest: how much of a cell's face an edge cell shows (EdgeSection).
+            float edgeThin = 1f, edgeSide = 0f;
+            if (_edge is { } edgeShape)
+            {
+                var d = Vector3.Transform(localAlong, Quaternion.Conjugate(qFirst));
+                (edgeThin, edgeSide) = edgeShape.ThinAxis switch
+                {
+                    0 => (MathF.Abs(d.X), MathF.Abs(d.Y) + MathF.Abs(d.Z)),
+                    1 => (MathF.Abs(d.Y), MathF.Abs(d.X) + MathF.Abs(d.Z)),
+                    _ => (MathF.Abs(d.Z), MathF.Abs(d.X) + MathF.Abs(d.Y)),
+                };
+            }
             var contactOnProbe = Vector3.Transform(localPoint - tFirst, Quaternion.Conjugate(qFirst));
             float peakPressure = 0f, peakForce = 0f;
             var stoppedAt = -1;
@@ -2711,6 +2732,7 @@ public static class VoxelContact
                 // first and leave the load on the harder ones, so a little bone under the blade carries the whole blow).
                 var holdStart = StepProfile.Begin();
                 var give = GiveReference(now);
+                var edgeScale = _edge is { } edgeNow ? EdgeSection.Scale(edgeThin, edgeSide, give, edgeNow.TanHalfAngle, edgeNow.Radius, edgeNow.Cell) : 1f;
                 var push = (left / give) + drive;
                 StepProfile.End(StepProfile.Slot.RunHold, holdStart);
                 var patchStart = StepProfile.Begin();
@@ -2726,6 +2748,11 @@ public static class VoxelContact
                 var probeHold = bins.Count > 0 ? HoldReference(bins, probeSide: true) : ResistanceReference(now, probeSide: true, localAlong);
                 var fieldHold = bins.Count > 0 ? HoldReference(bins, probeSide: false) : ResistanceReference(now, probeSide: false, localAlong);
                 var patchArea = bins.Count > 0 ? bins.Count * _bin * _bin : AreaReference(now, localAlong);
+                if (_edge is not null)
+                {
+                    // An edge cell touches only the wedge's share of its face: the area, and the force it takes to push through that area (strength × area), shrink with it.
+                    (probeHold, fieldHold, patchArea) = (probeHold * edgeScale, fieldHold * edgeScale, patchArea * edgeScale);
+                }
                 // At the contact the force cannot go much past what the softer side bears: it flows first.
                 var force = MathF.Min(push, MathF.Min(probeHold, fieldHold) * FlowMargin);
                 var probeYields = force > probeHold;
@@ -2751,6 +2778,11 @@ public static class VoxelContact
                 var through = probeYields && fieldYields
                     ? MathF.Max(ResistanceReference(now, probeSide: true, localAlong), ResistanceReference(now, probeSide: false, localAlong))
                     : ResistanceReference(now, probeSide: probeYields, localAlong);
+                if (_edge is not null)
+                {
+                    through *= edgeScale;
+                }
+
                 // A steady drive pays for its share of the advance first; the blow's own energy pays the rest.
                 var advance = Advance(contactOnProbe, k, localAlong);
                 var cost = through * advance;

@@ -487,7 +487,7 @@ public sealed class Weapon
         var id = world.AddDynamicBox(position, orientation, grid.HalfExtents, MassOf(grid));
         if (WornHandOf(kind) is not { } spec)
         {
-            return new Weapon(kind, new VoxelBody(world, id, grid)) { Plasma = kind == WeaponKind.Lightsaber ? new PlasmaBlade() : null };
+            return new Weapon(kind, new VoxelBody(world, id, grid) { Edge = EdgeOf(kind) }) { Plasma = kind == WeaponKind.Lightsaber ? new PlasmaBlade() : null };
         }
 
         // 手にはめる物: 物の格子と中の手の格子（素手と同じ手のモデル）を同じ剛体に重ねる。質量は材質の密度 × 体積の和
@@ -946,6 +946,27 @@ public sealed class Weapon
         });
     }
 
+    /// <summary>
+    /// 研いだ刃先の半径 [m]。刃の縁は 3.5 mm のセルより細く、研いだ刃先の幅は半径 数十 µm（砥石で研いだ鋼の刃は 20〜100 µm と言われる一般的な値。
+    /// 出典は取れていない: docs/DEBT.md「刃先の幅」）。刃先の楔の先の太さ 2r として <see cref="EdgeSection"/> に入る。
+    /// </summary>
+    internal const float BladeEdgeRadius = 5e-5f;
+
+    /// <summary>
+    /// 刃のセルより細い刃先の楔（<see cref="VoxelBody.Edge"/>）: 刃の断面の寸法（作る式に使っている値）から出す。刃先からその厚みになる所までの距離と厚みの比が楔の角。
+    /// 刃物でない武器（棒・こん棒・グローブ・ライトセーバーの柄）は null（セルの面がそのまま面）。
+    /// </summary>
+    internal static EdgeSection? EdgeOf(WeaponKind kind) => kind switch
+    {
+        // 日本刀: 重ね（元 7 mm）になる鎬筋は、刃の縁から身幅の 2/3（峰から 1/3）の所。厚みの向きは Z。
+        WeaponKind.Katana => new EdgeSection(2, 0.5f * KatanaKasaneBase / (KatanaMotohaba * KatanaShinogiFromEdge), BladeEdgeRadius, KatanaCell),
+        // 片手剣: 菱形の断面、中央の鎬（厚さ BladeSpine）から縁（半幅 BladeHalfWidth）へ薄くなる。
+        WeaponKind.IronSword => new EdgeSection(2, 0.5f * BladeSpine / BladeHalfWidth, BladeEdgeRadius, SwordCell),
+        // ロングソード: 厚さ LongSpine が縁（根元の半幅 = LongBladeBase）へ線形に 0 へ。
+        WeaponKind.Longsword => new EdgeSection(2, 0.5f * LongSpine / LongBladeBase, BladeEdgeRadius, LongCell),
+        _ => null,
+    };
+
     // ── 日本刀（刃長 66 cm、柄 24 cm、反り 1.7 cm。人形の単位では実物（72・27・1.8 cm）の 0.32 倍で書いていたので、換算すると実物より 1 割短い）。3.5mm のセル。
     private const float KatanaCell = 0.003521f;
     private const float KatanaHalfLength = 0.4479f;
@@ -960,6 +981,7 @@ public sealed class Weapon
     private const float KatanaKasaneBase = 0.007f;
     private const float KatanaKasaneTip = 0.005f;
     private const float KatanaSectionShare = 0.8f;
+    private const float KatanaShinogiFromEdge = 2f / 3f; // 鎬筋の位置: 刃の縁から身幅の 2/3（峰から 1/3）
     private const float KatanaSori = 0.0169f;
     private const float KatanaPoint = 0.05634f;
     private const float KatanaTsubaRadius = 0.03662f;
