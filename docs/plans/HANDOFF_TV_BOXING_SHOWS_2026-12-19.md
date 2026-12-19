@@ -23,3 +23,7 @@
 ## 場所
 - 元データ: `media_tmp/tv/<札の名前>/`（git の外）。確認用のコピー: `E:/repos/ClaudeProjects/vgv-media/tv-boxing-shows-1219/<番組>/`（broadcast_part*.mp4 と b*.sheet.png）。
 - 枝: `worktree-tv-boxing-shows`（master f31bd64e から。コミットは札と本書だけ）。
+
+## 追記: テクニシャン b2 の語りを直した（2026-12-19）
+- 原因は入力: 解説に渡す生の情報の見出しが「臓器の打撲 …%」「意識 85%」で、解説がそのまま口にした。`prospective/run.js` で「臓器の内側の傷み」「/100」へ言い換えた（言ってはいけない言葉を入力にも置かない）。
+- b2 を新しいテイクで書き直し（`run.js --fresh`）→ dub → package。`tvlint`（声入れ後のずれの検査つき）は「点検 OK」（違反 0・ずれ 0）。動画は `vgv-media/tv-boxing-shows-1219/wvc-technicians-1219/`。音声は聞いていない（コマと台詞の書き起こしで確認）。
