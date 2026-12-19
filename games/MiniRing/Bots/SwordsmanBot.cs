@@ -432,6 +432,20 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>今守っているか（受けている・外している）。</summary>
     public bool Defending => _time < _defendUntil;
 
+    /// <summary>いま刃を差し入れる受けの構えを持っているか（読むだけの道具用。足と頭で外すだけの守りは false）。</summary>
+    public bool HasBlock => _block is not null;
+
+    /// <summary>いま目指している受けの構え（体フレーム。読むだけの道具用。無ければ null）。</summary>
+    public MiniRing.Motion.MotionFrame? BlockFrame => _block;
+
+    /// <summary>いまの受けの構えを決めてからの時間 [s]（読むだけの道具用）。</summary>
+    public float BlockAge => _time - _blowTime;
+
+    /// <summary>いまの打ちを読み始めてからの時間 [s]（別の打ちと読み直すまで。読むだけの道具用）。</summary>
+    public float ReadAge => _time - _readStart;
+
+    private float _readStart;
+
     /// <summary>この剣士の守りの値（教科書 ＋ 教育。読むだけの道具が同じ値で読み直すため）。</summary>
     public SwordDefense Defense => _defense;
 
@@ -1742,6 +1756,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
                 Blocks += attempted ? 1 : 0;
                 if (newBlow)
                 {
+                    _readStart = _time;
                     _threatFist = fist;
                     _threatDirection = direction;
                     _evadedThisBlow = false;
