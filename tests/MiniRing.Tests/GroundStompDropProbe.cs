@@ -12,7 +12,7 @@ public sealed class GroundStompDropProbe
 
     [TestMethod]
     [DataRow(0f)]
-    [DataRow(0.3f)]
+    [DataRow(0.45f)]
     [DataRow(0.6f)]
     public void Trace(float drop)
     {
