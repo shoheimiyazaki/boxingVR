@@ -116,6 +116,8 @@ internal static class WeaponExcitementLab
         var steps = (int)MathF.Ceiling(seconds / StepDt);
         var end = seconds;
         var clashes = 0;
+        var headHits = new List<(float T, bool VictimRed, float Speed, float Down, string Part, bool Defending, int Blocks, int Index)>();
+        var hitIndex = new Dictionary<bool, int>();
         var decided = false;
         for (var i = 0; i < steps; i++)
         {
@@ -124,6 +126,15 @@ internal static class WeaponExcitementLab
             match.Observe(game, t, StepDt);
             weapons.Observe(game, t, StepDt);
             clashes += game.PlasmaClashes.Count(c => c.Fresh);
+            foreach (var h in game.WeaponHits)
+            {
+                var victimRed = ReferenceEquals(h.Victim, game.Player);
+                hitIndex[victimRed] = hitIndex.GetValueOrDefault(victimRed) + 1;
+                var control = victimRed ? game.PlayerControl : game.CpuControl;
+                var bot = (control is MiniRing.Bots.DisarmedFallback dd ? dd.Armed : control) as MiniRing.Bots.SwordsmanBot;
+                var swing = h.Swing.LengthSquared() > 1e-8f ? System.Numerics.Vector3.Normalize(h.Swing) : default;
+                headHits.Add((t, victimRed, h.Speed, -swing.Y, h.Part.ToString(), bot?.Defending ?? false, bot?.Blocks ?? 0, hitIndex[victimRed]));
+            }
             if (TraceDistance && i % 15 == 0 && t < TraceUntil)
             {
                 var d = new System.Numerics.Vector2(game.Player.ChestPosition.X - game.Cpu.ChestPosition.X, game.Player.ChestPosition.Z - game.Cpu.ChestPosition.Z).Length();
@@ -154,6 +165,22 @@ internal static class WeaponExcitementLab
             if ((control is MiniRing.Bots.DisarmedFallback d2 ? d2.Armed : control) is MiniRing.Bots.SwordsmanBot guard)
             {
                 list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  守り         {who,-12} 受けの試み {guard.Blocks} 外し {guard.Evasions}\n");
+            }
+        }
+
+        // 決着の打ち: 最初のダウン・死の直前 1 秒の、倒れた側が受けた武器の打ち（部位・上からか・守りの状態・その試合で何番目の被弾か）
+        var down = game.Player.IsDead || game.Player.IsKnockedDown ? true : game.Cpu.IsDead || game.Cpu.IsKnockedDown ? false : (bool?)null;
+        if (down is { } fell)
+        {
+            var deciding = headHits.Where(h => h.VictimRed == fell && h.T > end - 1f).ToList();
+            foreach (var h in deciding)
+            {
+                list.Append(CultureInfo.InvariantCulture, $"{h.T,6:0.00}s  決着の打ち   {(fell ? red.Id : blue.Id),-12} 部位 {h.Part} 上から {h.Down:0.00} 速さ {h.Speed:0.0} 守り中 {(h.Defending ? 1 : 0)} 受けの試み {h.Blocks} 被弾の番号 {h.Index}\n");
+            }
+
+            if (deciding.Count == 0)
+            {
+                list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  決着の打ち   {(fell ? red.Id : blue.Id),-12} 武器の打ち無し\n");
             }
         }
 
