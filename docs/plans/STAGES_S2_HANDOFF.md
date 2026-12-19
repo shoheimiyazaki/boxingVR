@@ -30,3 +30,8 @@
 - 調べ: `bash tools/remote-test.sh probe:StationProbeTests`・`probe:StationDodgeProbeTests`（標準出力は trx の中）
 - 速さ: `bash tools/remote-perf.sh <out.md> --host tower32 --scenes "fist|--seconds 40 --seeds 1 --venue station-track"`
 - 動画: `tools/remote-arena.sh` は出力を文字として追記するので mp4 には使えない（`--out` が perf.md になる）。`perf.md` を `out.mp4` に変えた写しで raytrek に回した（`video --venue station-track --seed 4 --seconds 12`）。
+
+## 追記（2026-12-19、最終の配置）
+- 配置は**島式ホーム**に変更済み（コンセプトアート `docs/concept/station.png` に合わせた）: ホームの面 Z −3.0..1.6、電車は奥（−Z）の線路、手前（+Z）の線路は空で、カメラは手前の線路側。ホームと電車の間は 70 cm（`Gap`）。スロープは両端の階段（0.18 m × 6 段）。ホームの下の隙間（高さ 0.8 m）は中央が開いている。上の「Z」「70 cm」の記述はこの配置が正。
+- `StationProbeTests.Probe_TrainHitsStandingBodies` の Starts は島式の前の座標のまま（古い。使うなら直す）。
+- 版（記録 24・判断 131）は仮。`tools/.remote-video.sh` は動画を raytrek で撮って返すための私用の写し。
