@@ -957,6 +957,63 @@ public sealed partial class PhysicsWorld
         SetPlanarDatum(id, _planarY.TryGetValue(id, out var y) ? y + delta.Y : body.Pose.Position.Y);
     }
 
+    /// <summary>Whether any joint (any constraint that is not a contact) ties this body to another: a ragdoll's part, a held or worn
+    /// object, a weight on a cable. A loose object (a prop, a dropped weapon, a broken piece) has none.</summary>
+    /// <exception cref="ArgumentException">No such body.</exception>
+    public bool IsJointed(int id)
+    {
+        ThrowIfDisposed();
+        if (!_masses.ContainsKey(id))
+        {
+            throw new ArgumentException("No such body.", nameof(id));
+        }
+
+        ref var constraints = ref _simulation.Bodies[new BodyHandle(id)].Constraints;
+        for (var i = 0; i < constraints.Count; i++)
+        {
+            var type = _simulation.Solver.HandleToConstraint[constraints[i].ConnectingConstraintHandle.Value].TypeId;
+            if (!BepuPhysics.CollisionDetection.NarrowPhase.IsContactConstraintType(type))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Moves a body by <paramref name="delta"/> and turns it by <paramref name="turn"/> about its centre, without touching its velocity:
+    /// <see cref="TranslateBody"/> with a turn (the voxel contact's push-apart, which moves the contact point out by moving and turning the
+    /// body in the shares its mass and its inertia give, so a tilted body is turned back rather than lifted).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="delta"/> or <paramref name="turn"/> is not finite.</exception>
+    /// <exception cref="ArgumentException">No such body.</exception>
+    public void MoveBody(int id, Vector3 delta, Quaternion turn)
+    {
+        ThrowIfDisposed();
+        if (!IsFinitePose(delta) || !IsFinitePose(turn))
+        {
+            throw new ArgumentOutOfRangeException(nameof(delta));
+        }
+
+        if (!_masses.ContainsKey(id))
+        {
+            throw new ArgumentException("No such body.", nameof(id));
+        }
+
+        if (turn == Quaternion.Identity)
+        {
+            TranslateBody(id, delta);
+            return;
+        }
+
+        var body = _simulation.Bodies[new BodyHandle(id)];
+        body.Pose.Position += delta;
+        body.Pose.Orientation = Quaternion.Normalize(turn * body.Pose.Orientation);
+        body.Awake = true;
+        SetPlanarDatum(id, _planarY.TryGetValue(id, out var y) ? y + delta.Y : body.Pose.Position.Y);
+    }
+
     /// <summary>
     /// Fills <paramref name="into"/> with every movable (dynamic or kinematic) body id, in insertion
     /// order.

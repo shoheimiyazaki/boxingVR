@@ -29,6 +29,9 @@ public sealed class HitSoundGame : IGame<BoxingInput>
     public bool DeferredPlayback { get; init; }
     public Func<float, IReadOnlyList<CrowdCue>>? CaptureCrowd { get; init; }
 
+    /// <summary>1 歩の長さ [s] を受けて、その歩のライトセーバーの音の合図を返す（<see cref="PlasmaAudio.Gather"/>）。無ければ鳴らさない。</summary>
+    public Func<float, IReadOnlyList<PlasmaCue>>? CapturePlasma { get; init; }
+
     /// <param name="inner">包む試合。</param>
     /// <param name="hits">直前の <see cref="Step"/> で起きた打撃。</param>
     /// <param name="sounds">鳴らす先。これはこのオブジェクトと一緒に破棄する。</param>
@@ -79,6 +82,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
             var bell = _bells?.Invoke() ?? RoundBell.None;
             var severs = (_severs?.Invoke() ?? []).ToArray();
             var crowd = CaptureCrowd?.Invoke(dt).ToArray() ?? [];
+            var plasma = CapturePlasma?.Invoke(dt).ToArray() ?? [];
             _pendingSounds.Enqueue(() =>
             {
                 _sounds.PlayImpactCues(dt, cues, shatters);
@@ -86,6 +90,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
                 _sounds.PlaySwings(swings);
                 _sounds.PlayBell(bell);
                 _sounds.PlaySevers(severs);
+                _sounds.PlayPlasma(plasma);
                 foreach (var cue in crowd) { _sounds.PlayCrowd(cue); }
             });
             return;
@@ -112,6 +117,11 @@ public sealed class HitSoundGame : IGame<BoxingInput>
         if (_severs is not null)
         {
             _sounds.PlaySevers(_severs());
+        }
+
+        if (CapturePlasma is not null)
+        {
+            _sounds.PlayPlasma(CapturePlasma(dt));
         }
 
         _afterStep?.Invoke(_sounds, dt); // 会場の歓声など、包んだ側が足す音

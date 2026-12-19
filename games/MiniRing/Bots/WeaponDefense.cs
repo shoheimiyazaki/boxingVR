@@ -95,6 +95,16 @@ public readonly record struct WeaponLine(Vector3 Hilt, Vector3 Tip, Vector3 Hilt
     public float SwingSpeed => MathF.Max((TipVelocity - BodyVelocity).Length(), (HiltVelocity - BodyVelocity).Length());
 }
 
+/// <summary>見込みの読み（<see cref="WeaponDefense.ReadGuess"/>）の答え。</summary>
+/// <param name="Earliest">今から振られたらいちばん早く着く見込みの打ち（届く範囲の外なら null）。</param>
+/// <param name="Escape">その打ちの線の届く範囲の外へ、止まった所から歩いて出る時間 [s]。</param>
+/// <param name="Guard">出る前に着く見込みの打ちのうち、いちばん早いもの（無ければ null）。</param>
+public readonly record struct GuessReading(WeaponThreat? Earliest, float Escape, WeaponThreat? Guard)
+{
+    /// <summary>いちばん早い見込みの打ちが着くまでの時間 [s]（無ければ +∞）。</summary>
+    public float Arrival => Earliest?.Time ?? float.PositiveInfinity;
+}
+
 /// <summary>読んだ脅威: 武器の線のどこか（<paramref name="Along"/>）が <paramref name="Time"/> 秒後に体の線へ近づく所と、その時の速度。</summary>
 /// <param name="Point">近づく所（ワールド）。</param>
 /// <param name="Velocity">その点の速度。</param>
@@ -398,13 +408,24 @@ public static class WeaponDefense
     /// 歩いて出る時間より短いものの中で、いちばん早く着くものを返す。どれも外へ出られる間に合うなら null（確かな読みを待ってよい）。
     /// 出る時間は、止まった所から加速度 <see cref="SwordDefense.GuessAccel"/> で歩く速さ <paramref name="walkSpeed"/> まで上げて進む時間（自分の速度は感覚に無いので、止まっていると見込む）。
     /// </summary>
-    public static WeaponThreat? Guess(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed)
+    public static WeaponThreat? Guess(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed) =>
+        ReadGuess(sense, lines, defense, walkSpeed).Guard;
+
+    /// <summary>
+    /// 見込みの読み（<see cref="Guess"/> の中身）: 線ごとに「今から振られたら」の打ちと、その線の届く範囲の外へ歩いて出る時間を求め、
+    /// いちばん早く着く見込みの打ち（<see cref="GuessReading.Earliest"/>、その着く時間と出る時間）と、出る前に着く打ちのうちいちばん早いもの
+    /// （<see cref="GuessReading.Guard"/>: 教育の <see cref="SwordDefense.Guess"/> が守る打ち）を返す。Luau の脳はこの 2 つの時間を sense で読み、
+    /// 見込みの守りを使うかを自分で決める（<c>guess(action, on)</c>、docs/FIGHTER_KIT.md §3.1）。
+    /// </summary>
+    public static GuessReading ReadGuess(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense, float walkSpeed)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(defense);
         var reach = sense.ArmReach;
         var (top, bottom) = BodyLine(sense);
-        WeaponThreat? best = null;
+        WeaponThreat? earliest = null;
+        var earliestEscape = 0f;
+        WeaponThreat? guard = null;
         foreach (var line in lines)
         {
             var near = ClosestOnSegment(line.Shoulder, top, bottom);
@@ -424,13 +445,19 @@ public static class WeaponDefense
             }
 
             var escape = EscapeTime(inside, 0f, walkSpeed, defense.GuessAccel);
-            if (threat.Time < escape && (best is null || threat.Time < best.Value.Time))
+            if (earliest is null || threat.Time < earliest.Value.Time)
             {
-                best = threat;
+                earliest = threat;
+                earliestEscape = escape;
+            }
+
+            if (threat.Time < escape && (guard is null || threat.Time < guard.Value.Time))
+            {
+                guard = threat;
             }
         }
 
-        return best;
+        return new GuessReading(earliest, earliestEscape, guard);
     }
 
     /// <summary>距離 <paramref name="distance"/> を、速さ <paramref name="speed"/> から加速度 <paramref name="accel"/> で <paramref name="top"/> まで上げて進む時間 [s]。</summary>

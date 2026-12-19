@@ -14,7 +14,7 @@ namespace MiniRing.Tests;
 [TestCategory("L4")]
 public sealed class CharacterRosterTests
 {
-    private static readonly string[] WeaponUsers = ["jin", "konrad", "sean", "daichi", "edgar"];
+    private static readonly string[] WeaponUsers = ["jin", "konrad", "sean", "daichi", "edgar", "hikaru"];
     private static readonly string[] KarateUsers = ["akira"];
 
     /// <summary>
@@ -102,15 +102,16 @@ public sealed class CharacterRosterTests
         ("edgar", WeaponKind.IronSword, HandWear.Shield, "boxer", 1.05f, 1.0f, 1.0f, 1.15f),
         ("narong", null, HandWear.Glove, "muaythai", 1.02f, 1.02f, 1.05f, 0.96f),
         ("ren", null, HandWear.None, "jujutsu", 1.0f, 1.02f, 1.0f, 1.05f), // 2026-11-17: 柔術家（組み技の教科書、docs/GRAPPLING.md）
+        ("hikaru", WeaponKind.Lightsaber, HandWear.Glove, "champion", 1.0f, 1.0f, 1.0f, 0.95f), // 2026-12-19: ジンを基にしたライトセーバー使い（docs/LIGHTSABER.md）
     ];
 
     [TestMethod]
     public void Roster_HoldsTheDecidedTwelve_WithTheirEquipmentStyleAndBody()
     {
-        // 手で作った名簿（新人リーグで作られ登録された選手 = record の kind: generated を除く）。2026-11-18: 柔術家 ren を足して 18 人、2026-11-25: 四足の異星人 galva を足して 19 人。
+        // 手で作った名簿（新人リーグで作られ登録された選手 = record の kind: generated を除く）。2026-11-18: 柔術家 ren を足して 18 人、2026-11-25: 四足の異星人 galva を足して 19 人、2026-12-19: hikaru で 20 人。
         var handMade = MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All).ToHashSet();
         var all = CharacterRoster.All.Where(c => handMade.Contains(c.Id)).ToList();
-        Assert.HasCount(19, all);
+        Assert.HasCount(20, all);
         // 2026-11-25: IVF の新人リーグの上位 10 人を登録（docs/arena/ivf_prospects.md）。所属は IVF、グローブ、ボクシングの教科書。
         var league = CharacterRoster.All.Where(c => !handMade.Contains(c.Id)).ToList();
         Assert.HasCount(10, league);
@@ -136,7 +137,7 @@ public sealed class CharacterRosterTests
         Assert.HasCount(all.Count, all.Select(c => c.Name).Distinct().ToList());
         Assert.HasCount(all.Count, all.Select(c => c.HudName).Distinct().ToList());
         Assert.HasCount(all.Count, all.Select(c => (c.Look.Skin, c.Look.Hair, c.Build)).Distinct().ToList());
-        // 武器はキャラクターごとに固定: 握る武器のある人は 5 人だけ。
+        // 武器はキャラクターごとに固定: 握る武器のある人は 6 人だけ。
         CollectionAssert.AreEquivalent(WeaponUsers, all.Where(c => c.Weapon is not null).Select(c => c.Id).ToArray());
     }
 

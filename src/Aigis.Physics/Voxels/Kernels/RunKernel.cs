@@ -73,6 +73,11 @@ public static class RunKernel
         public float NormalMass, Approach, Mass, Speed, Restitution, FlowMargin;
         public KVec3 Normal, Direction;
 
+        /// <summary>The pair's Coulomb friction coefficient (VoxelContact.PairFriction), and whether the pair is loose (VoxelContact.LoosePair: 1
+        /// refines the push-out inside the last sample).</summary>
+        public float Friction;
+        public int Loose;
+
         /// <summary>The separation: whether either body can move (1) or neither (0), the field's turn (world), one sample's spacing [m], the most samples to push out.</summary>
         public int Separate;
         public KQuat FieldOrientation;
@@ -428,6 +433,13 @@ public static class RunKernel
         rc.FaceProbe = faceProbe;
         rc.FaceField = faceField;
         var r = Run(rc, ref v, g);
+        if (r.StoppedAt == first && r.HasImpulse != 0)
+        {
+            // The push across the face as Finish worked it out (the same product as VoxelContact's, not read back off the impulse: bit for bit).
+            var j = rc.NormalMass * (1f + rc.Restitution) * rc.Approach;
+            r.Impulse = KMath.Add(r.Impulse, FrictionImpulse(c, point, normal, relative, j));
+        }
+
         b.Kind = Struck;
         b.Direction = direction;
         b.Approach = approach;
@@ -486,6 +498,22 @@ public static class RunKernel
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Side(float inverse, float behind) => inverse <= 1e-12f ? 0f : 1f / ((1f / inverse) + behind);
+
+    /// <summary>The Coulomb friction on the probe where the face held at the first touch (VoxelContact.FrictionImpulse): against the slip across the face, as much as stops
+    /// it, but no more than the friction coefficient times the push across the face.</summary>
+    private static KVec3 FrictionImpulse(in Consts c, KVec3 point, KVec3 normal, KVec3 relative, float normalImpulse)
+    {
+        var slip = KMath.Add(relative, KMath.Scale(normal, -KMath.Dot(relative, normal)));
+        var slipSpeed = KMath.Length(slip.X, slip.Y, slip.Z);
+        if (slipSpeed <= 1e-6f || normalImpulse <= 0f)
+        {
+            return new KVec3(0f, 0f, 0f);
+        }
+
+        var across = KMath.Divide(slip, slipSpeed);
+        var stop = EffectiveMass(c, point, across) * slipSpeed;
+        return KMath.Scale(across, -MathF.Min(stop, c.Friction * normalImpulse));
+    }
 
     /// <summary>The impulse on the probe at <paramref name="point"/> and its opposite on the field (VoxelContact's Push; a kinematic body takes none).</summary>
     private static void Push(in Consts c, ref BlowResult b, KVec3 point, KVec3 impulse)
@@ -1063,31 +1091,61 @@ public static class RunKernel
         }
 
         g.Barrier();
-        var field = c.Overlap.Field;
         for (var n = 1; n <= c.MaxPushOut; n++)
         {
-            var offset = KMath.Scale(localNormal, n * c.SampleSpacing);
-            var touches = 0;
-            for (var i = g.Id; i < cells && touches == 0; i += g.Size)
+            if (AnyTouches(c, ref v, localNormal, n * c.SampleSpacing, g) == 0)
             {
-                if (v.O.ProbeMaterial[v.O.CellIndex[i]] == 0)
+                // The overlap ends inside the last sample: halve the step down to the depth where they part (VoxelContact.PushOutRefine).
+                var clear = n * c.SampleSpacing;
+                var touching = (n - 1) * c.SampleSpacing;
+                for (var h = 0; h < (c.Loose != 0 ? VoxelContact.PushOutRefine : 0); h++)
                 {
-                    continue;
+                    var middle = 0.5f * (touching + clear);
+                    if (AnyTouches(c, ref v, localNormal, middle, g) != 0)
+                    {
+                        touching = middle;
+                    }
+                    else
+                    {
+                        clear = middle;
+                    }
                 }
 
-                var p = new KVec3(v.R.PushPoints[3 * i] + offset.X, v.R.PushPoints[(3 * i) + 1] + offset.Y, v.R.PushPoints[(3 * i) + 2] + offset.Z);
-                var cell = field.CellAt(p);
-                touches = cell >= 0 && (v.O.FieldMaterial[cell] != 0 || v.O.BrokenStamp[cell] == c.Overlap.BrokenStamp) ? 1 : 0;
-            }
-
-            g.ExclusiveSum(touches, out var any);
-            if (any == 0)
-            {
-                return n * c.SampleSpacing;
+                return clear;
             }
         }
 
         return c.MaxPushOut * c.SampleSpacing;
+    }
+
+    /// <summary>The group's: how many threads found a probe cell (at <see cref="PushOutDepth"/>'s points) moved out by <paramref name="depth"/> along <paramref name="localNormal"/> touching a filled field cell (or one broken this sweep).</summary>
+    private static int AnyTouches<TI, TF, TB, TV, TU, TE, TG>(in Consts c, ref Views<TI, TF, TB, TV, TU, TE> v, KVec3 localNormal, float depth, TG g)
+        where TI : struct, IKView<int>
+        where TF : struct, IKView<float>
+        where TB : struct, IKView<byte>
+        where TV : struct, IKView<KVec3>
+        where TU : struct, IKView<ulong>
+        where TE : struct, IKView<int>
+        where TG : struct, IKGroup
+    {
+        var field = c.Overlap.Field;
+        var cells = c.Overlap.CellCount;
+        var offset = KMath.Scale(localNormal, depth);
+        var touches = 0;
+        for (var i = g.Id; i < cells && touches == 0; i += g.Size)
+        {
+            if (v.O.ProbeMaterial[v.O.CellIndex[i]] == 0)
+            {
+                continue;
+            }
+
+            var p = new KVec3(v.R.PushPoints[3 * i] + offset.X, v.R.PushPoints[(3 * i) + 1] + offset.Y, v.R.PushPoints[(3 * i) + 2] + offset.Z);
+            var cell = field.CellAt(p);
+            touches = cell >= 0 && (v.O.FieldMaterial[cell] != 0 || v.O.BrokenStamp[cell] == c.Overlap.BrokenStamp) ? 1 : 0;
+        }
+
+        g.ExclusiveSum(touches, out var any);
+        return any;
     }
 
     /// <summary>

@@ -73,10 +73,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// <summary>会場（<c>--venue</c>、<see cref="VenueOption"/>）。null なら会場なし（部品の無い今までの部屋とリング）。</summary>
     public Venues.Venue? Venue { get; init; }
 
+    /// <summary>
+    /// 試合の時計の前の助走の秒（null なら <see cref="TvShowRules.SettleSeconds"/>）。0 にすると殿堂・リーグの試合（<see cref="RosterLeague.RunBout"/>、助走なし）と
+    /// 同じ種で同じ試合になる（殿堂の判定どおりの試合を見せるとき: <c>video --settle 0</c>）。
+    /// </summary>
+    public float? Settle { get; init; }
+
     /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。<c>--venue</c> の会場を置く。</summary>
     private BoxingCorners Staged(BoxingCorners corners)
     {
         var staged = TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring.IsOpenFloor ? ring : ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org); // 釣り合いの撮影の床は中央から（コーナーに合わせない）
+        staged = Settle is { } settle ? staged with { SettleSeconds = settle } : staged;
         return Venue is null ? staged : staged with { Venue = Venue };
     }
 
@@ -302,6 +309,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         }
 
         var impactAudio = new ImpactAudio();
+        var plasmaAudio = new PlasmaAudio();
         var audioTimeline = new ImpactTimeline();
         var videoPath = Path.ChangeExtension(outPath, ".video.mp4");
         var wavPath = Path.ChangeExtension(outPath, ".wav");
@@ -659,12 +667,27 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             Mix(audio, SeverSound.Synthesize(sever.Strength, step), at, 1f);
                         }
 
+                        foreach (var pcm in audioOn ? plasmaAudio.Step(game, stepDt, step) : [])
+                        {
+                            Mix(audio, pcm, at, 1f);
+                        }
+
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。
                         foreach (var broken in game.BrokenBones)
                         {
                             flashes.Add(("BROKEN!", Gold, time + (1.2f * speed)));
                             log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
                                 $"bone broken at {time:0.0} s (video {at:0.0} s): {(broken.Victim == game.Player ? "red" : "blue")} {broken.Part}"));
+                        }
+
+                        // ライトセーバーの刃どうしが触れ合った（新しく触れた瞬間だけ）: 動画のどこを見ればよいか。
+                        foreach (var clash in game.PlasmaClashes)
+                        {
+                            if (clash.Fresh)
+                            {
+                                log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                    $"plasma clash at {time:0.00} s (video {at:0.0} s): approach {clash.ApproachSpeed:0.0} m/s"));
+                            }
                         }
 
                         if (untilKo && endAt is null && game.RoundOver)
@@ -1211,6 +1234,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         MiniRing.Weapons.WeaponKind.Jo => "杖",
         MiniRing.Weapons.WeaponKind.Bat => "バット",
         MiniRing.Weapons.WeaponKind.IronSword => "剣",
+        MiniRing.Weapons.WeaponKind.Lightsaber => "ライトセーバー",
         _ => null,
     };
 

@@ -15,7 +15,7 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class FaceLayerTests
 {
-    internal static readonly string[] Ids = ["akira", "albert", "daichi", "dmitri", "edgar", "gaston", "jin", "joao", "konrad", "marcus", "narong", "ramon", "ren", "sean", "taeyun", "tsuyoshi", "vikram", "yoandry"];
+    internal static readonly string[] Ids = ["akira", "albert", "daichi", "dmitri", "edgar", "gaston", "hikaru", "jin", "joao", "konrad", "marcus", "narong", "ramon", "ren", "sean", "taeyun", "tsuyoshi", "vikram", "yoandry"];
 
     /// <summary>名簿のキャラの、試合と同じ手順で作った頭の格子（顔の層へ分ける前の 5 mm）。</summary>
     internal static VoxelGrid FullHead(FighterCharacter c)

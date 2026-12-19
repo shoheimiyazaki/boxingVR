@@ -1,0 +1,71 @@
+{
+  "script": "../evo/g4/reach-kubi.luau",
+  "params": [
+    {
+      "name": "rs.interval",
+      "low": 0.003,
+      "high": 1.03,
+      "start": 0.03
+    },
+    {
+      "name": "rs.distance",
+      "low": -1.6,
+      "high": 8.0,
+      "start": 3.2
+    },
+    {
+      "name": "rs.soft",
+      "low": 0.005,
+      "high": 1.05,
+      "start": 0.05
+    },
+    {
+      "name": "rs.band",
+      "low": -0.6,
+      "high": 1.4,
+      "start": 0.4
+    },
+    {
+      "name": "rs.bias",
+      "low": -0.5,
+      "high": 2.5,
+      "start": 1.0
+    },
+    {
+      "name": "rs.closing",
+      "low": -0.5,
+      "high": 2.5,
+      "start": 1.0
+    },
+    {
+      "name": "rs.speed",
+      "low": 0.01,
+      "high": 1.0,
+      "start": 0.01
+    },
+    {
+      "name": "rs.approach",
+      "low": -1.0,
+      "high": 1.0,
+      "start": 0.0
+    },
+    {
+      "name": "rs.busy",
+      "low": -3.0,
+      "high": 15.0,
+      "start": 6.0
+    },
+    {
+      "name": "rs.outside",
+      "low": -4.0,
+      "high": 20.0,
+      "start": 8.0
+    },
+    {
+      "name": "rs.temperature",
+      "low": 0.03,
+      "high": 1.3,
+      "start": 0.3
+    }
+  ]
+}

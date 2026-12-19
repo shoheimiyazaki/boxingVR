@@ -16,6 +16,7 @@ public sealed class CharacterBoutReplayTests
     [DataRow("ren", "akira")]
     [DataRow("jin", "akira")]
     [DataRow("akira", "konrad")]
+    [DataRow("hikaru", "konrad")] // ライトセーバーの焼き切り・焼灼も記録からビット単位で同じ
     public void RosterBout_RecordsAndReplaysBitIdentically(string redId, string blueId)
     {
         var red = CharacterRoster.Get(redId);

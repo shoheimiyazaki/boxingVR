@@ -1164,9 +1164,14 @@ public sealed partial class BoxingGame
         // 既定値の FarEdge は格子の全セルを歩くので、無いときだけ求める（引数に書くと毎回歩く）。
         MathF.Max(0f, (_fullReach.TryGetValue(weapon, out var full) ? full : FarEdge(weapon)) - (holder.WieldedGrip(HandOf(weapon)) ?? Weapon.GripOf(weapon.Kind)).X);
 
-    /// <summary>武器の今のいちばん先のセルの端（武器のローカル X）。</summary>
+    /// <summary>武器の今のいちばん先のセルの端（武器のローカル X）。出ているプラズマの刃は、柄の格子の外でも届く物（刃の先）として数える。</summary>
     private static float FarEdge(Weapon weapon)
     {
+        if (weapon.Plasma is { Lit: true })
+        {
+            return PlasmaBlade.Tip;
+        }
+
         var grid = weapon.Body.Grid;
         // 端の値はセルの x だけで決まり（x が大きいほど小さくならない）、いちばん大きい x の埋まったスライスの値が最大になる: 先のスライスから見て、
         // 最初に埋まったセルがあるスライスで止める（全セルを割り算で座標に戻して歩くのと同じビット列の答え）。

@@ -77,6 +77,13 @@ end
 - 刀の殿堂の仕様: `docs/arena/ladder/katana-first/brain/policy-spec.json`（見本 `policy.luau` の係数 19 個。技ごとの好み w.* は次元の上限のため外した）。
 - 練習 jin-b1（親 jin-f1-t2 の体と教育、脳は見本、30 世代 × λ 12 × 8 種 × 上位 4 人）を tower32 で回している。
 
+## 段 7（2026-12-19）: 見込みの守りを脳が決める（ユーザーの指定「見込みを使うかどうかはファイターの luau の脳に任せる」）
+
+- 行動に添える `guess(action, on)`: 剣士のボットの見込みの守り（docs/WEAPON_DEFENSE.md §20.6）を、この判断から次の判断まで脳の決めにする（`SwordsmanBot.GuessThisFrame`、口は `IGuessControl`）。添えなければ教育の `SwordDefense.Guess` のまま。`true` のときは、読みが打ちを見つけていない間、いちばん早く着く見込みの打ちを守る（出る時間との比べは脳がした）。
+- sense を 26 欄に: `guessTime`（今から振られたらいちばん早く着く時間 [s]）・`escapeTime`（その線の届く範囲の外へ止まった所から歩いて出る時間 [s]）。届く範囲の外・拳のファイターは 99。判断のときだけ求める（`WeaponDefense.ReadGuess`。線ごとに予備動作の読みを回すので拍子の間は求めない）。読むだけで試合は変えないので判断の版は上げない（脳を使わないファイターの試合は同じ）。
+- C の層: `brain_decide` が `*guess`（1 / 0 / −1 = 添えていない）を返す。DLL を zig 0.17.1・Luau 0.705 で組み直した（`build.sh` のまま。前の DLL とハッシュは違うが、脳のテスト 29 件は入れ替えただけで同じに通った）。
+- テスト: `LuauBrainTests.Guess_AddsTheGuessChoiceToAnAction`、`GuessGuardTests.ReadGuess_*`・`TheBrainDecidesTheGuess_OverTheEducation`（教育で切でも脳の true で見込む、教育で入でも脳の false で見込まない）。
+
 ## 残り
 
 1. Android（arm64、VR）の DLL（zig には Android の C ライブラリが無い。NDK か別の道）と、Windows と同じ判断の数になるか。

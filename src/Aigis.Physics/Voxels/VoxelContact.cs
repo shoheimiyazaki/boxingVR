@@ -209,6 +209,53 @@ public static class VoxelContact
     private const int MaxPushOut = 64;
 
     /// <summary>
+    /// How many halvings the push-out depth is refined by inside the last sample (to 1/2^this of a sample). Pushing out by whole samples lifted
+    /// a resting body by up to a sample (half a cell: 3.5 mm for a plate) when it overlapped by the 0.2 mm gravity sinks it in one step, so
+    /// it fell that far again each step: the lift added m g h every step, and the landings off its centre set plates, cups and broken
+    /// blades spinning and climbing off the table (2026-12-19). 4 halvings leave at most 1/16 of a sample (0.2 mm for a plate).
+    /// </summary>
+    internal const int PushOutRefine = 4;
+
+    /// <summary>
+    /// Moves the contact point <paramref name="point"/> riding on body <paramref name="id"/> by <paramref name="shift"/>, sharing the move between
+    /// the body's travel and its turn as its mass and its inertia take a push there (the position step of an impulse solver: a pseudo-impulse P
+    /// along the shift, the body moves P/m and turns I⁻¹(r × P), the point moves by the whole shift to first order). A body leaning on one edge is
+    /// turned back level instead of being lifted clear: lifting its centre by the depth its lowest edge sank added m g h every step, so a cup
+    /// lying on a table, a plate or a broken blade rocked higher and higher until it spun and climbed off (2026-12-19, the user's report).
+    /// </summary>
+    internal static void MoveApart(PhysicsWorld world, int id, Vector3 shift, Vector3 point, bool turns)
+    {
+        var distance = shift.Length();
+        if (distance <= 0f)
+        {
+            return;
+        }
+
+        if (!turns)
+        {
+            // A pair with a jointed body (a ragdoll's part, a worn or held object) is held where it is by its joints, not by its own mass and
+            // inertia alone: turning it as if it were free wedged elbows and fists into what they hit (no elbow landed). It is moved apart as
+            // before (docs/DEBT.md「ボクセルの接触の摩擦」).
+            world.TranslateBody(id, shift);
+            return;
+        }
+
+        var state = world.GetState(id);
+        var along = shift / distance;
+        var lever = point - state.Position;
+        var inertia = Vector3.Max(world.GetLocalInertiaDiagonal(id), new Vector3(1e-12f));
+        var conjugate = Quaternion.Conjugate(state.Orientation);
+        var turnPerPush = Vector3.Transform(Vector3.Transform(Vector3.Cross(lever, along), conjugate) / inertia, state.Orientation);
+        var inverseMass = 1f / world.GetMass(id);
+        var inverse = inverseMass + Vector3.Dot(Vector3.Cross(turnPerPush, lever), along);
+        var push = distance / inverse;
+        var angle = turnPerPush * push;
+        var turnAngle = angle.Length();
+        var turn = turnAngle > 1e-9f ? Quaternion.CreateFromAxisAngle(angle / turnAngle, turnAngle) : Quaternion.Identity;
+        world.MoveBody(id, along * (push * inverseMass), turn);
+    }
+
+    /// <summary>
     /// One pair for <see cref="ResolveFirst"/>: the arguments of <see cref="Resolve"/>.
     /// </summary>
     public readonly record struct Pair(VoxelBody A, BodyState ABefore, VoxelBody B, BodyState BBefore, Vector3 DriveA = default, Vector3 DriveB = default,
@@ -2006,11 +2053,11 @@ public static class VoxelContact
             var separateStart = StepProfile.Begin();
             if (r.MoveProbe != 0)
             {
-                _probe.World.TranslateBody(_probe.BodyId, r.ProbeShift.ToVector3());
+                MoveApart(_probe.World, _probe.BodyId, r.ProbeShift.ToVector3(), r.Point.ToVector3(), LoosePair);
             }
             else
             {
-                _field.World.TranslateBody(_field.BodyId, r.FieldShift.ToVector3());
+                MoveApart(_field.World, _field.BodyId, r.FieldShift.ToVector3(), r.Point.ToVector3(), LoosePair);
             }
 
             StepProfile.End(StepProfile.Slot.RunSeparate, separateStart);
@@ -2093,6 +2140,8 @@ public static class VoxelContact
                 ProbeCell = KVec3.From(probeGrid.CellSize),
                 FieldCell = KVec3.From(fieldGrid.CellSize),
                 Restitution = Restitution,
+                Friction = PairFriction,
+                Loose = LoosePair ? 1 : 0,
                 FlowMargin = FlowMargin,
                 Separate = BothKinematic ? 0 : 1,
                 FieldOrientation = KQuat.From(_fieldNow.Orientation),
@@ -2601,7 +2650,7 @@ public static class VoxelContact
                 if (first == 0)
                 {
                     var separateStart = StepProfile.Begin();
-                    Separate(Vector3.Zero, normal, 0);
+                    Separate(Vector3.Zero, normal, 0, point);
                     StepProfile.End(StepProfile.Slot.RunSeparate, separateStart);
                 }
 
@@ -2724,9 +2773,11 @@ public static class VoxelContact
             {
                 // An inelastic collision along the face, and back to where the blow stopped.
                 var j = mEffNormal * (1f + Restitution) * approach;
-                Push(point, normal * j);
+                // Friction only where the faces held at the first touch: a face the blow went into gave way, and what it would have
+                // gripped with went into the cut (a drawn edge slices; it does not drag the arm along).
+                Push(point, stoppedAt == first ? (normal * j) + FrictionImpulse(point, normal, relative, j) : normal * j);
                 var separateStart = StepProfile.Begin();
-                Separate(contactOnProbe, normal, Math.Max(0, stoppedAt - 1));
+                Separate(contactOnProbe, normal, Math.Max(0, stoppedAt - 1), point);
                 StepProfile.End(StepProfile.Slot.RunSeparate, separateStart);
             }
             else if (left < energy)
@@ -3725,7 +3776,7 @@ public static class VoxelContact
         /// where it was at sample <paramref name="k"/> relative to the field (the turn is left as it is). At sample 0 there is no
         /// earlier free place to go back to: pushes them apart along the face by as far as they overlap now (<see cref="PushOutDepth"/>).
         /// </summary>
-        private void Separate(Vector3 onProbe, Vector3 normal, int k)
+        private void Separate(Vector3 onProbe, Vector3 normal, int k, Vector3 point)
         {
             var world = _probe.World;
             if (world.IsKinematic(_probe.BodyId) && world.IsKinematic(_field.BodyId))
@@ -3742,11 +3793,11 @@ public static class VoxelContact
             var moveProbe = !world.IsKinematic(_probe.BodyId) && (world.IsKinematic(_field.BodyId) || probeMass <= fieldMass);
             if (moveProbe)
             {
-                world.TranslateBody(_probe.BodyId, shift);
+                MoveApart(world, _probe.BodyId, shift, point, LoosePair);
             }
             else if (!world.IsKinematic(_field.BodyId))
             {
-                world.TranslateBody(_field.BodyId, -shift);
+                MoveApart(world, _field.BodyId, -shift, point, LoosePair);
             }
         }
 
@@ -3770,10 +3821,25 @@ public static class VoxelContact
 
             for (var n = 1; n <= MaxPushOut; n++)
             {
-                var offset = localNormal * (n * _sample);
-                if (!Touches(offset))
+                if (!Touches(localNormal * (n * _sample)))
                 {
-                    return n * _sample;
+                    // The overlap ends inside the last sample: halve the step down to the depth where they part (PushOutRefine).
+                    var clear = n * _sample;
+                    var touching = (n - 1) * _sample;
+                    for (var h = 0; h < (LoosePair ? PushOutRefine : 0); h++)
+                    {
+                        var middle = 0.5f * (touching + clear);
+                        if (Touches(localNormal * middle))
+                        {
+                            touching = middle;
+                        }
+                        else
+                        {
+                            clear = middle;
+                        }
+                    }
+
+                    return clear;
                 }
             }
 
@@ -3806,6 +3872,40 @@ public static class VoxelContact
             var inverse = Side(InverseMass(_probe.BodyId, _probeNow, point, direction), _probeBehind)
                 + Side(InverseMass(_field.BodyId, _fieldNow, point, direction), _fieldBehind);
             return inverse > 1e-12f ? 1f / inverse : 0f;
+        }
+
+        /// <summary>
+        /// The pair's Coulomb friction coefficient: the lower of the two bodies' (their surfaces' materials, VoxelBody), as the physics combines
+        /// a pair it touches itself; 0 for a pair the physics does touch itself (its contact already has that friction: one model per pair, §1.5).
+        /// The voxel contact is the only contact of a weapon or a prop (their box colliders are kept off every other body). Only between loose
+        /// bodies for now: between jointed ones (a ragdoll's parts, worn gloves, a held weapon) the repeated push-out of overlapping soft parts
+        /// made the friction far too strong (a downed body could no longer be dragged: 1 m → 0.33 m in 12 s), a shortcut in docs/DEBT.md. Without it two voxel bodies met face to face slid on each other with nothing to stop them: a cup, a plate or a
+        /// broken blade left on a table crept a few millimetres a second and walked off the edge (2026-12-19).
+        /// </summary>
+        private float PairFriction => LoosePair ? MathF.Min(_probe.World.GetFriction(_probe.BodyId), _field.World.GetFriction(_field.BodyId)) : 0f;
+
+        /// <summary>
+        /// Whether the voxel contact is this pair's only contact and neither body is jointed: a prop, a dropped weapon or a broken piece against
+        /// another (a cup on a table, a blade on the floor's props). Such a pair is pushed apart by turning as well as moving (<see cref="MoveApart"/>),
+        /// to the depth inside the last sample (<see cref="PushOutRefine"/>), and has friction; a pair the physics touches itself, or one with a
+        /// jointed body (a ragdoll's part, worn gloves, a held weapon), keeps the whole-sample parallel push and no friction (docs/DEBT.md).
+        /// </summary>
+        private bool LoosePair => !_probe.World.MakesContacts(_probe.BodyId, _field.BodyId)
+            && !_probe.World.IsJointed(_probe.BodyId) && !_field.World.IsJointed(_field.BodyId);
+
+        /// <summary>The Coulomb friction on the probe at a stop: against the slip across the face (<paramref name="relative"/>: the probe's
+        /// velocity on the field's at the contact), as much as stops it, but no more than the friction coefficient times the push across the face.</summary>
+        private Vector3 FrictionImpulse(Vector3 point, Vector3 normal, Vector3 relative, float normalImpulse)
+        {
+            var slip = relative - (normal * Vector3.Dot(relative, normal));
+            var slipSpeed = slip.Length();
+            if (slipSpeed <= 1e-6f || normalImpulse <= 0f)
+            {
+                return Vector3.Zero;
+            }
+
+            var across = slip / slipSpeed;
+            return -across * MathF.Min(EffectiveMass(point, across) * slipSpeed, PairFriction * normalImpulse);
         }
 
         /// <summary>The two bodies' effective mass for a push along <paramref name="direction"/> at <paramref name="point"/>

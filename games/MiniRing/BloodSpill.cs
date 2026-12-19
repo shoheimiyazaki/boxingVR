@@ -329,15 +329,23 @@ public sealed class BloodSpill
             if (near && track.Falling > TissueImpactSpeed && fall < 0.3f * track.Falling)
             {
                 var extent = Vector3.TransformNormal(bounds.HalfExtents, toWorld);
-                TissueMark(new Vector3(center.X, _floor, center.Z), MathF.Max(MathF.Abs(extent.X), MathF.Abs(extent.Z)), track.Falling, ExposedColors(grid));
+                var (tissue, sealedOnly) = ExposedColors(grid);
+                if (!sealedOnly)
+                {
+                    // 断面が全部熱で塞がれた破片（ライトセーバーで断った、VoxelGrid.IsSealed）は血も組織も床に残さない。
+                    TissueMark(new Vector3(center.X, _floor, center.Z), MathF.Max(MathF.Abs(extent.X), MathF.Abs(extent.Z)), track.Falling, tissue);
+                }
             }
 
             _fragments[part] = new FragmentTrack(center, fall, track.Landed || near);
         }
     }
 
-    /// <summary>破片の断面（元の表面でないセル）の材質の色を最大 3 つ（多い順）。肉・脂・骨の混ざり。</summary>
-    private static Vector3[] ExposedColors(Aigis.Foundation.Voxels.VoxelGrid grid)
+    /// <summary>
+    /// 破片の断面（元の表面でないセル）の材質の色を最大 3 つ（多い順）。肉・脂・骨の混ざり。
+    /// <c>SealedOnly</c> は、外に出た断面のセルが全部熱で塞がれていたとき（ライトセーバーで断った: 血がにじむ断面が無い）。
+    /// </summary>
+    private static (Vector3[] Colors, bool SealedOnly) ExposedColors(Aigis.Foundation.Voxels.VoxelGrid grid)
     {
         var counts = new Dictionary<byte, int>();
         var (w, h, d) = grid.Dimensions;
@@ -356,7 +364,37 @@ public sealed class BloodSpill
             }
         }
 
-        return [.. counts.OrderByDescending(c => c.Value).Take(3).Select(c => { var k = grid.Palette[c.Key].Color; return new Vector3(k.X, k.Y, k.Z); })];
+        Vector3[] colors = [.. counts.OrderByDescending(c => c.Value).Take(3).Select(c => { var k = grid.Palette[c.Key].Color; return new Vector3(k.X, k.Y, k.Z); })];
+        return (colors, CutIsSealed(grid));
+    }
+
+    /// <summary>外に出た断面（元の表面でない、空いた隣のあるセル）が 1 つ以上あり、その全部が熱で塞がれている。</summary>
+    private static bool CutIsSealed(Aigis.Foundation.Voxels.VoxelGrid grid)
+    {
+        var (w, h, d) = grid.Dimensions;
+        var sealedCells = 0;
+        for (var z = 0; z < d; z++)
+        {
+            for (var y = 0; y < h; y++)
+            {
+                for (var x = 0; x < w; x++)
+                {
+                    if (grid.At(x, y, z) == 0 || grid.IsOriginalSurface(x, y, z) || !grid.IsExposed(x, y, z))
+                    {
+                        continue;
+                    }
+
+                    if (!grid.IsSealed(grid.Index(x, y, z)))
+                    {
+                        return false;
+                    }
+
+                    sealedCells++;
+                }
+            }
+        }
+
+        return sealedCells > 0;
     }
 
     /// <summary>破片の落ちた跡: 破片の広さの血の丸に、組織の色の小さなかけらを散らす（血と組織が混ざった跡）。落ちる速さが大きいほど広く跳ねる。</summary>
