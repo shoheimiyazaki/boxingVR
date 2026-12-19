@@ -61,10 +61,12 @@ def read_jsonl(path):
         return [json.loads(line) for line in f if line.strip()]
 
 
-def load(folder):
-    """フォルダの呼び出し（話した物だけ）と、試合ごとの呼び名。"""
+def load(spec):
+    """フォルダの呼び出し（話した物だけ）と、試合ごとの呼び名。
+    spec は「フォルダ」か「フォルダ#ファイル」（2 人目の先生: corpus-200#corpus-state-gpt-6-luna.jsonl）。"""
+    folder, _, file = str(spec).partition("#")
     folder = Path(folder)
-    rows = [r for r in read_jsonl(folder / "corpus-state.jsonl")
+    rows = [r for r in read_jsonl(folder / (file or "corpus-state.jsonl"))
             if r["kind"] in SPEAK_KINDS and isinstance(r.get("reply"), dict) and r["reply"].get("action") == "speak"
             and (r["reply"].get("text") or "").strip()]
     names = {}
@@ -343,7 +345,7 @@ def judge(items, model):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--library", action="append", required=True)
+    ap.add_argument("--library", action="append", required=True, help="フォルダか フォルダ#学習のデータのファイル（別の先生）")
     ap.add_argument("--heldout", required=True)
     ap.add_argument("--heldout-bouts", required=True, help="b1,b2,...（この試合は引く元から外す）")
     ap.add_argument("--engines", default="teacher,random,a1")
@@ -358,7 +360,7 @@ def main():
     lib_rows, lib_names = [], {}
     for folder in a.library:
         rows, names = load(folder)
-        src = str(Path(folder))
+        src = str(Path(folder.partition("#")[0]))
         keep = [r for r in rows if not (Path(r["src"]) == Path(a.heldout) and r["bout"] in held)
                 and (not a.library_limit or int(r["bout"][1:]) <= a.library_limit)]
         lib_rows += keep
