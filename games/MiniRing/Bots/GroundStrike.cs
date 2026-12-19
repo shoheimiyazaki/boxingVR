@@ -54,11 +54,12 @@ public readonly record struct GroundTool(float Length, bool TwoHanded = false, f
 /// <param name="StrikeAzimuth">打つときの武器の向きの方位角 [rad]。</param>
 /// <param name="EdgeTravel">刃の向き（刃を向ける側）を、前（0）から手の進む向き（1）へ寄せる割合。横へ薙ぐ技は 1（刃を進む向きへ）、真下へ落とす技は 0。</param>
 /// <param name="Then">この技の打ち終わりに、構えへ戻らず続けて出す技（つないだ技）。振りかぶりは前の技の終わりの手の位置から始める。</param>
+/// <param name="Drop">踏みつけ（足の技）で、踏み下ろす間に軸足を折って腰（頭の目標）を落とす量 [腕の長さ]。落ちる体の運動量が踏む足を通って当たる（体の分。姿勢は書かない: 目標を下げ、体が重力と脚のバネで落ちる）。踏み下ろしの始まりから u² で落とし、踏み終えたら戻す。0 で落とさない。</param>
 /// <param name="Form">ラボの鍵の表から取り込んだ流れる型の名前（<see cref="SwordForms.GroundFormNames"/>）。あれば経路は寸法（<see cref="Rise"/>・<see cref="Pull"/>…）でなく、この型の時間の関数（手・刃の向き・胴・腰の沈みの全部）をそのまま指令へ流す。寸法は立つ位置・沈みの目安・型が無い道具の代わりにだけ使う。</param>
 public sealed record GroundMove(string Name, GroundLimb Limb, float Duration, float Stand, float Reach, float Rise, float Pull,
     float WindElevation, float StrikeElevation, float Overshoot, float Dip, float Lean, float Spring, float? MaxSink = null, float StanceLean = 0f,
     float Through = 0f, float AimFrom = 0f, float AimTo = 2f, float WindSide = 0f, float ThroughSide = 0f, float WindAzimuth = 0f, float StrikeAzimuth = 0f,
-    float EdgeTravel = 0f, GroundMove? Then = null, string? Form = null)
+    float EdgeTravel = 0f, GroundMove? Then = null, string? Form = null, float Drop = 0f)
 {
     /// <summary>この道具で出せる攻めの 2 系統: 振り下ろす系（<see cref="GroundTuning.Hammer"/> / <see cref="GroundTuning.Cut"/>）と突き下ろす系（<see cref="GroundTuning.PunchDown"/> / <see cref="GroundTuning.Thrust"/>）。棍棒は振り下ろす系だけ。</summary>
     public static (GroundMove Swing, GroundMove? Thrust) For(GroundTool tool, GroundTuning tuning, bool club = false)
@@ -91,6 +92,7 @@ public sealed record GroundMove(string Name, GroundLimb Limb, float Duration, fl
             WindAzimuth = R(WindAzimuth, -MathF.PI, MathF.PI, fallback.WindAzimuth),
             StrikeAzimuth = R(StrikeAzimuth, -MathF.PI, MathF.PI, fallback.StrikeAzimuth),
             EdgeTravel = R(EdgeTravel, 0f, 1f, fallback.EdgeTravel),
+            Drop = R(Drop, 0f, 0.8f, fallback.Drop),
             Then = Then?.Validated(fallback),
         };
     }
@@ -225,7 +227,7 @@ public sealed record GroundTuning
     /// 踏みつけ（足裏で踏み下ろす、2026-11-17 に立ったまま踏む形へ）: 体重を軸足へ寄せながら膝を高く上げ、足裏を下へ向けたまま（足首の向きは立つときと同じ）
     /// 狙いの真上から真下へ踏み抜く。沈みはほとんど無し（立ったまま）。値は groundlab の練習（40 候補、使わなかった種で 4 本の渡したエネルギー 56→192 J・攻め手の転倒 0。docs/arena/groundlab_practice.md）。
     /// </summary>
-    public GroundMove Stomp { get; init; } = new("stomp", GroundLimb.Foot, 1.208f, 0.23f, 1.70f, 1.15f, 0f, 0f, 0f, 0.06f, 0.09f, 0.43f, 1f, MaxSink: 0.03f, StanceLean: 0.17f, AimFrom: 1.5f);
+    public GroundMove Stomp { get; init; } = new("stomp", GroundLimb.Foot, 1.208f, 0.23f, 1.70f, 1.15f, 0f, 0f, 0f, 0.06f, 0.09f, 0.43f, 1f, MaxSink: 0.03f, StanceLean: 0.17f, AimFrom: 1.5f, Drop: 0.3f);
 
     /// <summary>
     /// 倒れた相手を蹴る（2026-11-24、ユーザーの指定「蹴りや踏みつけを連続で」）: 体重を軸足へ寄せ、蹴る足を後ろへ引いてから（<see cref="GroundMove.Pull"/>）、
@@ -573,6 +575,11 @@ public sealed class GroundStrike
         {
             var side = _foot;
             var leg = Foot(m, side, t, aimLocal, reach);
+            // 軸足を折って腰を落とす: 踏み下ろしの間に u² で落とし（足が当たる時に体が最も速く落ちる）、踏み終えたら戻す。
+            var fall = t < _t.WindShare ? 0f
+                : t < _t.StrikeShare ? MathF.Pow((t - _t.WindShare) / (_t.StrikeShare - _t.WindShare), 2f)
+                : 1f - Smooth((t - _t.StrikeShare) / (1f - _t.StrikeShare));
+            result = result with { HeadOffset = result.HeadOffset + new Vector3(0f, -m.Drop * fall * reach, 0f) };
             // 体重を軸足（踏まない側）の上へ寄せる: 振りかぶる間に満ち、踏み終えて戻すときに抜ける。
             result = result with { HeadOffset = result.HeadOffset + new Vector3(-side.LocalSide() * m.StanceLean * envelope * reach, 0f, 0f) };
             return side == Hand.Left ? result with { LeftLeg = leg } : result with { RightLeg = leg };
