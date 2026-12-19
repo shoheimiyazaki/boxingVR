@@ -9,12 +9,33 @@ namespace MiniRing.Tests;
 [TestCategory("Probe")]
 public sealed class EdgeSlipProbeTests
 {
+    private FighterCommand _last;
+
+    private sealed class Recorder(IFighterControl inner, Action<FighterCommand> sink) : IFighterControl
+    {
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            var c = inner.Read(sense, dt);
+            sink(c);
+            return c;
+        }
+
+        public void OnPunchLanded(Hand hand, float damage) => inner.OnPunchLanded(hand, damage);
+
+        public void CarryOver(IFighterControl previous) => inner.CarryOver(previous is Recorder r ? r.Inner : previous);
+
+        public void OnPunchTaken(in HitEvent hit) => inner.OnPunchTaken(in hit);
+
+        private IFighterControl Inner => inner;
+    }
+
     [TestMethod]
     public void Probe_SlipSeed5()
     {
         var cpu = Bots.BotCatalog.Corners("champion");
         var corners = cpu with
         {
+            Cpu = s => new Recorder(cpu.Cpu(s), c => _last = c),
             Player = s => Bots.BotCatalog.Create("swarmer", s),
             PlayerName = "swarmer",
             Venue = VenueCatalog.Get("building"),
@@ -43,7 +64,7 @@ public sealed class EdgeSlipProbeTests
             }
 
             var danger = game.Terrain is { } t ? t.Danger(p, p.Y) : 0f;
-            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"t {i * dt:0.00} pelvis ({p.X:0.00},{p.Z:0.00}) h {p.Y:0.00} v {speed:0.00} lead {Foot(0)} rear {Foot(1)} danger {danger:0.00} state {f.State}"));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"t {i * dt:0.00} pelvis ({p.X:0.00},{p.Z:0.00}) h {p.Y:0.00} v {speed:0.00} lead {Foot(0)} rear {Foot(1)} danger {danger:0.00} move ({_last.MoveWorld.X:0.00},{_last.MoveWorld.Z:0.00}) step ({_last.Step.X:0.00},{_last.Step.Z:0.00}) state {f.State}"));
         }
     }
 }
