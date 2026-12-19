@@ -74,7 +74,7 @@ try
     {
         "help" or "--help" or "-h" => Help(argv.Length > 1 ? argv[1] : null),
         "league" => League(Options.Parse(argv[1..], "bots", "bouts", "seconds", "seed", "out", "hz", "passes", "sample", "referee")),
-        "handlelab" => HandleLabCommand(Options.Parse(argv[1..], "pairs", "fist", "bouts", "seconds", "seed", "referee", "parallel", "out", "style-katana", "style-longsword", "style-club", "style-staff", "style-swordshield", "style-bat", "title")),
+        "handlelab" => HandleLabCommand(Options.Parse(argv[1..], "overlay", "pairs", "fist", "bouts", "seconds", "seed", "referee", "parallel", "out", "style-katana", "style-longsword", "style-club", "style-staff", "style-swordshield", "style-bat", "title")),
         "swordpractice" => SwordPracticeCommand(Options.Parse(argv[1..], "who", "forms", "gens", "lambda", "sigma", "seed", "seeds", "victims", "held-seeds", "held-victims", "parallel", "baseline", "write", "out", "video", "tunes", "victim", "slow")),
         "handlespar" => HandleSparCommand(Options.Parse(argv[1..], "trainee", "opponents", "held-out", "gens", "lambda", "bouts", "seconds", "seed", "referee", "parallel", "start", "best", "out")),
         "maaiwait" => MaiWait(argv),
@@ -428,6 +428,7 @@ static int RosterLeagueCommand(Options o)
 // 武器の扱いの物差し（docs/arena/weapon_handling_*.md）。--style-katana 等は、その武器を握る全員に渡す WeaponStyle の JSON。
 static int HandleLabCommand(Options o)
 {
+    HandleLab.Overlay = o.Get("overlay");
     var matchups = o.Get("pairs") is { } pairs
         ? [.. pairs.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(':') is { Length: 2 } ab ? new HandleLab.Matchup(ab[0], ab[1]) : throw new ArgumentException($"--pairs は a:b,c:d の形です（{p}）。"))]
         : HandleLab.DefaultMatchups(o.Get("fist") ?? "marcus");

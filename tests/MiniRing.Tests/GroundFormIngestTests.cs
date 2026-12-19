@@ -15,7 +15,11 @@ public sealed class GroundFormIngestTests
 {
     // 2026-12-16（判断の版 114、握りの枝を合わせた後）: 種 2 つの平均では、倒れるまでの流れで振りかぶりの高さが種ごとに 0.68〜0.95 m と揺れ、型と寸法の
     // どちらが高いかが揺らぎで決まっていた（jin・cut 種 1・3: 型 0.69 / 寸法 0.85。種 1〜6: 型 0.79 / 寸法 0.79）。条件はそのまま、種を 4 つにして平均を測る。
-    private static readonly int[] Seeds = [1, 2, 3, 4];
+    // 2026-12-19（判断の版 129〜130 の後、切り分け: 1468d2cb・feada532 は通り、5b323a79（判断 129、刀の受けの教科書）から 4 種では jin の cut が 型 0.73 / 寸法 0.83 m で落ちた）:
+    // 型と寸法は同じ種・同じ立ち合いから分かれるので、落ちた原因は振りそのものではなく、jin の受けが変わって倒れるまでの流れ（受け手の腕の位置）の標本が入れ替わったこと。
+    // 種を 12 にして測ると jin の cut は 型 0.80 / 寸法 0.81 m、kesa は 0.66 / 0.67 m、konrad の cut は 1.20 / 0.95 m で、型が寸法より小さく振る偏りは無い（種ごとの差は ±0.1 m ほど揺れる）。
+    // 主張は変えず、標本を 4 → 12 にして揺らぎを平均で消す（以前の 2026-12-16 と同じ直し方）。
+    private static readonly int[] Seeds = Enumerable.Range(1, 12).ToArray();
 
     private static IReadOnlyList<GroundSwingMeter.Swing> Run(string attackerId, string move, bool forms) =>
     [

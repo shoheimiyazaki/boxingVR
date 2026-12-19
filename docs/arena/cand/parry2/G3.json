@@ -1,0 +1,17 @@
+{
+ "jin": {
+  "Defense": {
+   "Bind": 1.0
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Bind": 1.0
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Bind": 1.0
+  }
+ }
+}
