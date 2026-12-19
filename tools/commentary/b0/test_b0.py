@@ -32,6 +32,15 @@ class FirstChoice:
         return [population[0]]
 
 
+class CaptureChoice:
+    def __init__(self):
+        self.calls = []
+
+    def choices(self, population, weights, k):
+        self.calls.append((list(population), list(weights)))
+        return [population[0]]
+
+
 def run():
     engine = B0Engine([item("{red}が攻める、{blue}が守る。", actor="red")])
     # 倒れている側を A にし、現場の倒れている側（青）へ戻す。
@@ -55,6 +64,30 @@ def run():
     corpus = [item("{red}が攻める、{blue}が守る。"), item("{red}が攻める、{blue}が下がる。")]
     one, two = B0Engine(corpus).say(Context(19)), B0Engine(corpus).say(Context(19))
     assert one == two
+
+    # Sentence endings are required; a six phrase cap rolls back to the last complete sentence.
+    capped = B0Engine([item("完了。続き、二つ、三つ、四つ、五つ、六つ、")])
+    capped_ctx = Context()
+    capped_ctx.rng = FirstChoice()
+    assert capped.say(capped_ctx)["text"] == "完了。"
+
+    # A broad phase fallback cannot introduce a phrase never observed in the current phase.
+    fallback = B0Engine([item("開始、限定。", phase="round"), item("開始、終了。", phase="after"),
+                         item("開始、別の終わり。", phase="after")])
+    fallback_ctx = Context()
+    fallback_ctx.rng = FirstChoice()
+    assert fallback.say(fallback_ctx)["text"] == "開始、限定。"
+
+    # Phrases used in the last five utterances receive one quarter weight.
+    varied = B0Engine([item("導入、短句。"), item("導入、別句。"), item("導入、別句。"),
+                       item("導入、別句。"), item("導入、別句。")])
+    weighted_ctx = Context()
+    weighted_ctx.history = ["短句。"]
+    capture = CaptureChoice()
+    weighted_ctx.rng = capture
+    varied.say(weighted_ctx)
+    weighted = dict(zip(capture.calls[1][0], capture.calls[1][1]))
+    assert weighted == {"短句。": 0.25, "別句。": 4}
     print("B0 tests passed")
 
 

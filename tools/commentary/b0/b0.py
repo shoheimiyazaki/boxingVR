@@ -15,6 +15,7 @@ TECH_WORDS = (
     "トンファー", "こん棒", "カウンター", "連打", "ボディ", "タックル", "投げ", "関節",
 )
 DOSSIER = re.compile(r"[0-9０-９一二三四五六七八九十百]+勝|センチ|キロ|歳|[ァ-ヶー]+級|王者|王座|ベルト|出身|戦績|防衛")
+SENTENCE_END = re.compile(r"[。！？…]$")
 
 
 def _mentioned_parts(phrase):
@@ -75,6 +76,7 @@ class B0Engine:
         self.starts_any_phase = defaultdict(Counter)
         self.transitions = defaultdict(Counter)
         self.transitions_any_phase = defaultdict(Counter)
+        self.phrase_phases = defaultdict(set)
         for item in library_items:
             phase = item.get("f", {}).get("phase", "unknown")
             seat, org = item.get("seat", ""), item.get("org", "")
@@ -88,6 +90,7 @@ class B0Engine:
             self.starts_any_type[scope][phrases[0]] += 1
             self.starts_any_phase[(seat, org)][phrases[0]] += 1
             for left, right in zip(phrases, phrases[1:] + [END]):
+                self.phrase_phases[left].add(phase)
                 self.transitions[scope + (left,)][right] += 1
                 self.transitions_any_phase[(seat, org, left)][right] += 1
 
@@ -143,21 +146,36 @@ class B0Engine:
 
         phrases = []
         used_texts = set(cx.used)
+        recent_phrases = set()
+        for old in list(cx.history)[-5:]:
+            recent_phrases.update(p for p in chunks.split_phrases(old) if len(p) >= 3)
         for _ in range(10):
             phrases = []
+            completed = []
             phrase = _draw(cx.rng, start)
-            while phrase is not None and phrase != END and len(phrases) < 3:
+            while phrase is not None and phrase != END and len(phrases) < 6:
                 phrases.append(phrase)
+                if SENTENCE_END.search(phrase):
+                    completed = list(phrases)
                 next_counts = self.transitions.get(scope + (phrase,))
                 eligible = Counter({value: count for value, count in (next_counts or {}).items()
                                     if value == END or context_allows(value)})
                 if sum(eligible.values()) < 2:
                     fallback = self.transitions_any_phase.get((scope[0], scope[1], phrase), {})
                     broad = Counter({value: count for value, count in fallback.items()
-                                     if value == END or context_allows(value)})
+                                     if value == END or (context_allows(value) and phase in self.phrase_phases[value])})
                     if broad:
                         eligible = broad
+                eligible = Counter({value: count * (0.25 if value in recent_phrases else 1)
+                                    for value, count in eligible.items()})
                 phrase = _draw(cx.rng, eligible)
+            # A sentence ending is required. If the six phrase cap is reached, keep the last complete sentence.
+            if completed:
+                phrases = completed
+            else:
+                if _ < 9:
+                    continue
+                phrases = []
             candidate = "".join(phrases)
             if candidate not in used_texts or _ == 9:
                 if phase == "after" and cx.winner in ("red", "blue"):
