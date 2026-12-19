@@ -60,7 +60,12 @@ public sealed class JointTearBleedProbe
                 var dims = body.PartOf(id)!.Body.Grid.Dimensions;
                 var broken = body.BreakBent(id, new Aigis.Physics.Voxels.VoxelBreak(leg ? 1 : 0, (leg ? dims.Y : dims.X) / 2, true, 2f))!;
                 game.BreakBone(cpu, broken, 1f);
-                Report(game, "after break (hanging)");
+                for (var k = 0; k < 60; k++)
+                {
+                    game.Step(default, 1f / 60f);
+                }
+
+                Report(game, "1 s after break (hanging)");
                 var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
                 foreach (var cell in broken.Bridge!.Cells)
                 {

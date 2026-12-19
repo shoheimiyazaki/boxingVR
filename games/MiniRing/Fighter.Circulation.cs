@@ -290,7 +290,7 @@ public sealed partial class Fighter
             {
                 // つなぎ目を越える管: 子の部位が体から外れた（関節がちぎれた・関節の面が断たれた・その上で断たれた）なら、管は断たれきっている（縮みで減らす）。
                 // 親の部位の中で管がもう断たれていれば、その先へ流れは届かない（二重に数えない: 上流の開きの分だけ減らす）。
-                if (!_detached.Contains(source.Child))
+                if (!ChildSeparated(source))
                 {
                     return 0f;
                 }
@@ -376,6 +376,79 @@ public sealed partial class Fighter
         }
     }
 
+    /// <summary>
+    /// つなぎ目を越える管の子の部位が、体から離れたか: 体から外れていて（<see cref="_detached"/>）、関節が付いている物（親の部位か、そこから骨が断たれて
+    /// 分かれた破片）が、肉か骨で親の部位へつながっていない。骨だけが折れて肉でぶら下がる腕の先（肘から先）は、管も肉の中でつながっているので離れていない。
+    /// </summary>
+    private bool ChildSeparated(BleedSource source)
+    {
+        if (!_detached.Contains(source.Child))
+        {
+            return false;
+        }
+
+        var index = _joints.FindIndex(j => j.ChildPart == source.Child);
+        if (index < 0 || _joints[index].ParentPart < 0)
+        {
+            return true; // 関節を受ける物が無い（関節の面ごと断たれた・ちぎれた）
+        }
+
+        var holder = _joints[index].ParentPart;
+        var parent = source.Part!.Body.BodyId;
+        return holder != parent && !FleshJoined(holder, parent);
+    }
+
+    /// <summary>剛体 <paramref name="a"/> と <paramref name="b"/> が、折れ目をつなぐ肉（<see cref="_fleshLinks"/>）か、つながった骨（<see cref="_welds"/>）をたどってつながっているか。</summary>
+    private bool FleshJoined(int a, int b)
+    {
+        if (a == b)
+        {
+            return true;
+        }
+
+        if (_fleshLinks.Count == 0 && _welds.Count == 0)
+        {
+            return false;
+        }
+
+        var seen = new HashSet<int> { a };
+        var queue = new Queue<int>();
+        queue.Enqueue(a);
+        while (queue.Count > 0)
+        {
+            var at = queue.Dequeue();
+            foreach (var link in _fleshLinks)
+            {
+                if (Step(at, link.Stub, link.Fragment) is { } next && seen.Add(next))
+                {
+                    if (next == b)
+                    {
+                        return true;
+                    }
+
+                    queue.Enqueue(next);
+                }
+            }
+
+            foreach (var weld in _welds)
+            {
+                if (Step(at, weld.Stub, weld.Fragment) is { } next && seen.Add(next))
+                {
+                    if (next == b)
+                    {
+                        return true;
+                    }
+
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        return false;
+
+        static int? Step(int at, int x, int y) => at == x ? y : at == y ? x : null;
+    }
+
     /// <summary>つなぎ目を越える管を焼いて塞ぐのは、関節の中心からこのセルの数の内を焼いたとき（管は関節の肉の真ん中を通る。部位の太さの半分ほど）。</summary>
     private const float JointSealCells = 4f;
 
@@ -383,6 +456,8 @@ public sealed partial class Fighter
     {
         _circulationReady = true;
         _vasculature = Vasculature.Of(body);
+        _vasculature.LooksElsewhere = body.HasBrokenOff;
+        _vasculature.HeldElsewhere = (part, index) => body.MovedCellHolder(part, index) is { } piece && FleshJoined(piece.Body.BodyId, part.Body.BodyId);
         BloodVolume = TotalMass * _tuning.BloodVolumePerKg;
         var partFlow = new Dictionary<int, float>();
         var output = 0f;
@@ -565,7 +640,7 @@ public sealed partial class Fighter
                 continue;
             }
 
-            if (source.Child >= 0 && !_detached.Contains(source.Child))
+            if (source.Child >= 0 && !ChildSeparated(source))
             {
                 source.Drain = null; // 生え直してつながった（Rebud）: 外れた側はもう無い
                 source.DrainSought = 0f;
@@ -697,7 +772,10 @@ public sealed partial class Fighter
         {
             foreach (var index in _vasculature!.CellsOf(part))
             {
-                CountLost(grid, original.Span, index, ref sum, ref n);
+                if (_vasculature.Lost(part, index))
+                {
+                    CountLost(grid, original.Span, index, ref sum, ref n); // 肉でつながった破片へ移って残っている壁は傷でない
+                }
             }
         }
         else

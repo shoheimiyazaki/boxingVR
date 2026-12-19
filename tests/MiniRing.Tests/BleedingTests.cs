@@ -237,6 +237,38 @@ public sealed class BleedingTests
         Assert.IsTrue(tornOutlets.Any(o => !o.Artery && o.Rate > 0f), "外れた腕の側からも、中の血が重さで滴る");
     }
 
+    /// <summary>
+    /// 骨だけが折れて肉でぶら下がる手足は、動脈も肉の中でつながっているので出血しない（2026-12-20、ユーザーの指定）。折れ目をつなぐ肉を断ち切って
+    /// ぶら下がる先が落ちれば、そこで動脈が断たれて出血する（落ちた先へ移った動脈の壁は、つながりが切れた時に失ったものになる）。
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ABoneBrokenButHangingByFlesh_DoesNotBleed_UntilTheFleshIsCut(bool leg)
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        var part = leg ? cpu.Parts.LeftShin : cpu.Parts.LeftUpperArm;
+        var axis = leg ? 1 : 0;
+        var dims = cpu.Voxels!.PartOf(part)!.Body.Grid.Dimensions;
+        var broken = cpu.Voxels.BreakBent(part, new Aigis.Physics.Voxels.VoxelBreak(axis, (leg ? dims.Y : dims.X) / 2, true, 2f))!;
+        game.BreakBone(cpu, broken, 1f);
+        Assert.IsTrue(broken.Hangs);
+        Run(game, 1f);
+        Assert.IsTrue(cpu.HangsByFlesh(broken.Fragment!.Body.BodyId), "まだぶら下がっている");
+        Assert.AreEqual(0f, cpu.BleedRate, $"骨だけが折れた手足は出血しない: {string.Join(", ", cpu.BleedSources().Where(s => s.Rate > 0f).Select(s => s.Name))}");
+
+        var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+        foreach (var cell in broken.Bridge!.Cells)
+        {
+            broken.Bridge.Stub.Grid.Break(cell.StubIndex, removed);
+        }
+
+        Run(game, 0.5f);
+        Assert.IsFalse(cpu.HangsByFlesh(broken.Fragment.Body.BodyId));
+        Assert.IsTrue(cpu.BleedRate > 0f, "折れ目の肉を断てば、落ちた先との間で動脈が断たれて出血する");
+    }
+
     /// <summary>上腕の真ん中を断てば、上腕の動脈の口から出て、肘のつなぎ目を越える管は数えない（前腕は外れているが、流れは上流で断たれている: 二重に数えない）。</summary>
     [TestMethod]
     public void ArmCutAboveTheElbow_DoesNotAlsoBleedFromTheElbow()

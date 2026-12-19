@@ -132,11 +132,18 @@ internal static class BleedVideo
             case "forearm-cut":
                 Sever(f.Voxels!.PartOf(f.Parts.LeftForearm)!);
                 return "前腕を断たれた体（刃の代わりに真ん中の 2 枚を消す）";
+            case "arm-broken":
+            {
+                var upper = f.Voxels!.PartOf(f.Parts.LeftUpperArm)!;
+                var broken = f.Voxels.BreakBent(upper.Body.BodyId, new Aigis.Physics.Voxels.VoxelBreak(0, upper.Body.Grid.Dimensions.X / 2, true, 2f))!;
+                game.BreakBone(f, broken, 1f, "bent");
+                return "上腕の骨だけが折れて、肉でぶら下がる体";
+            }
             case "elbow-tear":
                 _tearAt = 0.5f;
                 return "肘がちぎれた体（0.5 秒に。落ちて腕が外れたのと同じ後始末）";
             default:
-                throw new ArgumentException("--wound は heart・liver・carotid・arm・forearm-cut・elbow-tear のどれかにしてください。");
+                throw new ArgumentException("--wound は heart・liver・carotid・arm・arm-broken・forearm-cut・elbow-tear のどれかにしてください。");
         }
     }
 
