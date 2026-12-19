@@ -68,7 +68,7 @@ def load(spec):
     folder = Path(folder)
     rows = [r for r in read_jsonl(folder / (file or "corpus-state.jsonl"))
             if r["kind"] in SPEAK_KINDS and isinstance(r.get("reply"), dict) and r["reply"].get("action") == "speak"
-            and (r["reply"].get("text") or "").strip()]
+            and (r["reply"].get("text") or "").strip() and not INTERNAL_NUMBER.search(r["reply"]["text"])]
     names = {}
     for b in sorted({r["bout"] for r in rows}):
         ev = json.loads((folder / f"{b}.events.json").read_text(encoding="utf-8"))
@@ -94,6 +94,8 @@ def slot(text, names):
     return text
 
 
+# 体の中の量を割合で言った台詞（「スタミナは4割」）。先生への指示に反するので引く元に入れない（Haiku の 2.2 %、2026-12-19）。
+INTERNAL_NUMBER = re.compile(r"[一二三四五六七八九十0-9０-９]+割|[0-9０-９]+\s*[%％]|パーセント")
 ROUND = re.compile(r"第([0-9０-９一二三四五]+)ラウンド")
 BOUT_NO = re.compile(r"第[0-9０-９]+試合")
 # 選手の資料の事実（戦績・体格・階級・王座・出身）。その選手のことでなければ誤りになる。
