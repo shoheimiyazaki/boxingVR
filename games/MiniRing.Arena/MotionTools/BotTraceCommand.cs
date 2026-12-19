@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using MiniRing.Bots;
 using MiniRing.Diagnostics;
 using MiniRing.Replay;
@@ -15,7 +15,7 @@ internal static class BotTraceCommand
 {
     private const float Dt = 1f / 240f;
 
-    public static readonly string[] OptionNames = ["red", "blue", "who", "seed", "seconds", "replay", "from", "to", "out"];
+    public static readonly string[] OptionNames = ["red", "blue", "red-char", "blue-char", "who", "seed", "seconds", "replay", "from", "to", "out"];
 
     public static int Run(Options o)
     {
@@ -47,9 +47,29 @@ internal static class BotTraceCommand
         }
         else
         {
-            var red = BotCatalog.Style(o.Get("red") ?? "champion");
-            var corners = (BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red }).StartingAtCorners();
-            label = $"bout {red.Name} vs {o.Get("blue") ?? "swarmer"}";
+            BoxingCorners corners;
+            var redChar = Character(o.Get("red-char"));
+            var blueChar = Character(o.Get("blue-char"));
+            if (redChar is not null && blueChar is not null)
+            {
+                // 名簿のキャラ（体・教科書・教育・武器）。tvscout・maailab と同じ決め方（VideoMaker.WithCharacters）。
+                var redContender = RosterLeague.ContenderOf(redChar, blueChar.Id, null);
+                var blueContender = RosterLeague.ContenderOf(blueChar, redChar.Id, null);
+                corners = VideoMaker.WithCharacters(VideoMaker.Corners(redContender, blueContender, seed, redChar.Wear, blueChar.Wear, redChar.Weapon, blueChar.Weapon,
+                    s => blueContender.Create(s), s => redContender.Create(s), referee: false), redChar, blueChar);
+                label = $"bout {redChar.Id} vs {blueChar.Id}";
+            }
+            else if (redChar is not null || blueChar is not null)
+            {
+                throw new ArgumentException("--red-char と --blue-char は両方渡してください。");
+            }
+            else
+            {
+                var red = BotCatalog.Style(o.Get("red") ?? "champion");
+                corners = (BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red }).StartingAtCorners();
+                label = $"bout {red.Name} vs {o.Get("blue") ?? "swarmer"}";
+            }
+
             using var game = new BoxingGame(seed: seed, corners: corners);
             var steps = (int)MathF.Round(seconds / Dt);
             for (var i = 0; i < steps; i++)
@@ -77,6 +97,9 @@ internal static class BotTraceCommand
         Console.WriteLine(NextSteps(o, scene, output, steps2, choices, from, to));
         return 0;
     }
+
+    private static MiniRing.Characters.FighterCharacter? Character(string? id) => id is null ? null
+        : id.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Directory.Exists(id) ? MiniRing.Characters.CharacterRoster.LoadFile(id) : MiniRing.Characters.CharacterRoster.Get(id);
 
     /// <summary>その側のボット（包まれていても中身の <see cref="BoxerBot"/>。<see cref="BotTraceReport.BotOf"/>）。ボットでなければ null。</summary>
     internal static BoxerBot? BotOf(IFighterControl? control) => BotTraceReport.BotOf(control);
