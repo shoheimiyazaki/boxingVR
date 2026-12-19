@@ -14,7 +14,7 @@
 - C#: `LuauBrain.Guess`（bool?）、`IGuessControl`（`ReadGuess`・`GuessThisFrame`、剣士のボットが持つ）、`BrainControl` の sense に `guessTime`・`escapeTime`（26 欄。判断のときだけ求める。拳・届く範囲の外は 99）。決めた値は次の判断まで続く。
 - `WeaponDefense.ReadGuess` → `GuessReading(Earliest, Escape, Guard)`。`Guess` はその `Guard`（前と同じ値）。脳が true なら `Earliest` を守る。
 - 判断の版は上げない（読むだけで、脳を使わないファイターの試合は同じ）。
-- テスト: `LuauBrainTests.Guess_AddsTheGuessChoiceToAnAction`、`GuessGuardTests.ReadGuess_*`・`TheBrainDecidesTheGuess_OverTheEducation`（5 件、通る）。全テスト（tower32）の結果は下。
+- テスト: `LuauBrainTests.Guess_AddsTheGuessChoiceToAnAction`、`GuessGuardTests.ReadGuess_*`・`TheBrainDecidesTheGuess_OverTheEducation`（5 件、通る）。全テスト（tower32、結果の docs のコミットで）2340 合格・失敗 0（スキップ 32）。
 - 文書: FIGHTER_KIT §3.1、LUAU_BRAIN_PLAN 段 7、WEAPON_DEFENSE §20.6 の末尾、BOT_PDCA の末尾。
 
 ## 測った数字（educonfirm、jin の「予備動作 + 早く決める」= B、相手 konrad・edgar・sean・daichi、40 秒）
@@ -41,7 +41,7 @@
 
 ## 再開の順
 1. `git -C .claude/worktrees/maai-entry log --oneline -4` で枝を見る。
-2. 全テストの結果（下）を見る。通っていれば統合役が master へ。
+2. 全テストは通っている（2340 合格・失敗 0）。統合役が master へ入れる。
 3. 上の「次にやること」の 1 から。
 
 ## コマンド例
