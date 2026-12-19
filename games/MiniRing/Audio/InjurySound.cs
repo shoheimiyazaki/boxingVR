@@ -69,6 +69,21 @@ public static class InjurySound
 
     private const float FleshBodyGain = 9f;
 
+    /// <summary>
+    /// 濡れた「グチュッ」（ユーザー 2026-12-19「もっと湿った音に」）: 肉の厚みに、揺れる 2 極の共鳴（臓器の湿った音と同じ作り）を、
+    /// 10〜30 ms の粒で刻んで重ねる。帯の中心 [Hz]（揺れる幅 ±40 %）・大きさ・粒の音量の下限（粒の間で一度ほぼ無音になる = ぬめりの切れ目）・
+    /// 尾の長さ（深いほど長い: 肉から刃が抜けるまでぬめる）。大きさは断った量の 1.3 乗（かすりには付かない）。
+    /// </summary>
+    private const float WetResonanceHz = 650f;
+
+    private const float WetResonanceGain = 0.55f;
+
+    private const float WetGrainFloor = 0.15f;
+
+    private const float WetTailShallowSeconds = 0.05f;
+
+    private const float WetTailDeepSeconds = 0.2f;
+
     /// <summary>「シュッ」の長さ [s]（浅い 0.15 → 深い 0.45）、高域通過の下端 [Hz]、帯の中心 [Hz]（深く断つほど少し下がる: 4.5 → 2.8 kHz。お手本の重心 3〜5.5 kHz に合わせた）。</summary>
     private const float ShallowSliceSeconds = 0.15f;
 
@@ -342,6 +357,12 @@ public static class InjurySound
         var bodyLow = Biquad.LowPass(bodyHz * 2.2f);
         var bodyDecay = Lerp(FleshBodyShallowDecay, FleshBodyDeepDecay, amount);
         var bodyGain = FleshBodyGain * MathF.Pow(amount, 1.3f);
+        var wetGain = WetResonanceGain * bodyGain;
+        var wetTail = Lerp(WetTailShallowSeconds, WetTailDeepSeconds, amount);
+        var wobble = 6f + (5f * random.NextSingle());
+        var squishAlpha = 1f - MathF.Exp(-2f * MathF.PI * 150f / SampleRate);
+        float y1 = 0f, y2 = 0f, squish = 1f, squishTarget = 1f;
+        var nextSquish = 0;
         var grainAlpha = 1f - MathF.Exp(-2f * MathF.PI * 400f / SampleRate);
         float grain = 0f, grainTarget = 1f;
         var nextGrain = 0;
@@ -361,6 +382,19 @@ public static class InjurySound
             // 肉の厚み: 雑音の低中域を 3 ms で立ち上げ、指数で消す（粒では刻まない: 押し分ける連続した重さ）。
             var elapsed = n / (float)SampleRate;
             var flesh = bodyLow.Process(bodyBand.Process(white)) * (1f - MathF.Exp(-elapsed / 0.003f)) * MathF.Exp(-elapsed / bodyDecay) * bodyGain;
+            if (n >= nextSquish)
+            {
+                squishTarget = random.NextSingle() < 0.65f ? 0.5f + (0.5f * random.NextSingle()) : WetGrainFloor;
+                nextSquish = n + (int)(SampleRate * (0.01f + (0.02f * random.NextSingle())));
+            }
+
+            squish += squishAlpha * (squishTarget - squish);
+            var frequency = WetResonanceHz * (1f + (0.4f * MathF.Sin(2f * MathF.PI * wobble * elapsed))) * (1.15f - (0.35f * t));
+            const float r = 0.92f;
+            var y = white + (2f * r * MathF.Cos(2f * MathF.PI * frequency / SampleRate) * y1) - (r * r * y2);
+            y2 = y1;
+            y1 = y;
+            flesh += y * 0.1f * wetGain * squish * (1f - MathF.Exp(-elapsed / 0.004f)) * MathF.Exp(-elapsed / wetTail);
             samples[n] = (((hiss * 0.25f) + (band.Process(white) * 1.2f) + (wet.Process(white) * 0.5f)) * grain * envelope) + flesh;
         }
 

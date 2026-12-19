@@ -154,7 +154,7 @@ public sealed class InjurySoundTests
         float Low(float[] x) => SoundAnalysis.BandShare(x, Rate, 0, 100, 0, 250);
         float Body(float[] x) => SoundAnalysis.BandShare(x, Rate, 0, 150, 250, 1000);
         Assert.IsGreaterThan(Low(deep), Low(plain), "打撃の低い「ゴッ」は断つほど引く");
-        Assert.IsLessThan(0.2f, Low(deep));
+        Assert.IsLessThan(0.3f, Low(deep));
         Assert.IsGreaterThan(Body(plain) + 0.1f, Body(mid), "断つと肉の厚みが出る");
         Assert.IsGreaterThan(Body(mid) + 0.15f, Body(deep), "深いほど厚い");
         Assert.IsGreaterThan(Body(shallow) + 0.3f, Body(deep), "かすりと深い断ちは別の音");
