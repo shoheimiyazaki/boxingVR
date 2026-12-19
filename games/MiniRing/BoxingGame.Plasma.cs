@@ -504,7 +504,7 @@ public sealed partial class BoxingGame
         }
 
         var tissue = CountTissue(grid, _ablated);
-        PlasmaEjecta(point, carved, blade.Plasma?.Hue ?? PlasmaBlade.BlueHue, sounding);
+        PlasmaEjecta(point, Vector3.Normalize((end1 - end0) + (root1 - root0) + new Vector3(1e-4f)), carved, blade.Plasma?.Hue ?? PlasmaBlade.BlueHue, sounding);
         return new PlasmaBurn(point, carved, heat, tipSpeed, blade, null, null, null, sounding, tissue);
     }
 
@@ -592,11 +592,22 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
-    /// 焼き切った歩の一瞬の光（点光源）。火花の粒は出さない（ユーザーの指示 2026-12-19）: 焼かれた切り口そのものが激しく光る（<see cref="PlasmaWoundGain"/>、
+    /// 焼き切った歩の一瞬の光（点光源）。火花は少量（ユーザーの指示 2026-12-19）にして、焼かれた切り口そのものが激しく光る（<see cref="PlasmaWoundGain"/>、
     /// <see cref="WoundGlow"/>）。
     /// </summary>
-    private void PlasmaEjecta(Vector3 point, int cells, Vector3 hue, bool sounding)
+    private void PlasmaEjecta(Vector3 point, Vector3 swing, int cells, Vector3 hue, bool sounding)
     {
+        // 少量の火花（刃と同じ色。多くは出さない: 光るのは切り口）。
+        var count = cells == 0 ? 0 : Math.Min(PlasmaSparkMax, PlasmaSparkMin + (cells / 6));
+        for (var k = 0; k < count; k++)
+        {
+            // 斬りつける向き（刃の動いた向き）へ細く飛ぶ火花: 向きに少しだけ散らす。白熱 → 水色（刃の色の薄め）→ 刃の色 → 黒と冷める。
+            var dir = Vector3.Normalize((swing * 1f) + (new Vector3(Jitter(), Jitter(), Jitter()) * 0.3f) + new Vector3(1e-4f));
+            var life = 0.3f + (0.4f * MathF.Abs(Jitter()));
+            _debris.Spawn(point, dir * (3f + (6f * MathF.Abs(Jitter()))), Quaternion.Identity, new Vector3(0.0028f + (0.002f * MathF.Abs(Jitter()))), Vector3.Zero, SparkOf(hue),
+                life: life, glow: true, tag: VoxelBreakSound.SparkTag, heat: life, trail: 1.6f, coolTint: hue);
+        }
+
         if (cells > 0 && sounding)
         {
             AddPlasmaFlash(point, 0.9f + MathF.Min(1.2f, cells / 40f), hue);
@@ -605,6 +616,11 @@ public sealed partial class BoxingGame
 
     /// <summary>焼いた切り口の光の強さの倍率（普通の断面の熱の光に対して。明るさ・光の玉の大きさと濃さ）。</summary>
     private const float PlasmaWoundGain = 3.5f;
+
+    /// <summary>焼き切った歩に出す火花の数（少量: 最小〜最大。消えたセルが多いほど増える）。</summary>
+    private const int PlasmaSparkMin = 2;
+
+    private const int PlasmaSparkMax = 8;
 
     /// <summary>刃どうしがぶつかった所の爆ぜ: 四方へ高速で飛ぶ青白い火花と、強い一瞬の光（始まりの歩は一回り強い）。</summary>
     private void PlasmaClashBurst(Vector3 point, Vector3 normal, float approach, bool fresh, Vector3 hueA, Vector3 hueB)
@@ -615,9 +631,10 @@ public sealed partial class BoxingGame
         {
             var dir = Vector3.Normalize(new Vector3(Jitter(), Jitter(), Jitter()) + (normal * 0.35f * Jitter()) + new Vector3(1e-4f));
             var speed = 3f + (9f * strength * MathF.Abs(Jitter())) + (2f * MathF.Abs(Jitter()));
-            var color = Vector4.Lerp(SparkOf(k % 2 == 0 ? hueA : hueB), PlasmaWhite, 0.6f * MathF.Abs(Jitter())); // 2 本の刃の色を半々に
-            _debris.Spawn(point, dir * speed, Quaternion.Identity, new Vector3(0.003f + (0.003f * MathF.Abs(Jitter()))), Vector3.Zero, color,
-                life: 0.3f + (0.5f * MathF.Abs(Jitter())), glow: true, tag: VoxelBreakSound.SparkTag, heat: 1f, trail: BoneTrail);
+            var life = 0.3f + (0.5f * MathF.Abs(Jitter()));
+            var hue = k % 2 == 0 ? hueA : hueB; // 2 本の刃の色を半々に
+            _debris.Spawn(point, dir * speed, Quaternion.Identity, new Vector3(0.003f + (0.003f * MathF.Abs(Jitter()))), Vector3.Zero, SparkOf(hue),
+                life: life, glow: true, tag: VoxelBreakSound.SparkTag, heat: life, trail: BoneTrail, coolTint: hue);
         }
 
         AddPlasmaFlash(point, (1.8f + (2.2f * strength)) * (fresh ? 1.3f : 1f), Vector3.Normalize(hueA + hueB));
