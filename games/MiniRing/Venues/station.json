@@ -21,7 +21,7 @@
     { "Name": "track-bed", "Center": [0.0, -1.35, 2.0], "Half": [60.0, 0.25, 5.0], "Color": [0.42, 0.4, 0.38], "Material": "gravel", "Look": "asphalt", "Tile": 2 },
     { "Name": "rail-near", "Center": [0.0, -1.03, 2.5], "Half": [60.0, 0.035, 0.035], "Color": [0.55, 0.55, 0.57], "Solid": false },
     { "Name": "rail-far", "Center": [0.0, -1.03, 3.95], "Half": [60.0, 0.035, 0.035], "Color": [0.55, 0.55, 0.57], "Solid": false },
-    { "Name": "edge-strip", "Center": [0.0, 0.004, 1.35], "Half": [9.0, 0.004, 0.15], "Color": [0.95, 0.8, 0.1], "Solid": false },
+    { "Name": "edge-strip", "Center": [0.0, 0.006, 1.35], "Half": [9.0, 0.006, 0.15], "Color": [0.95, 0.8, 0.1], "Solid": false },
     { "Name": "step-west-1", "Center": [-9.225, -0.09, 0.2], "Half": [0.225, 0.09, 1.4], "Color": [0.58, 0.58, 0.56], "Material": "concrete" },
     { "Name": "step-west-2", "Center": [-9.675, -0.27, 0.2], "Half": [0.225, 0.09, 1.4], "Color": [0.58, 0.58, 0.56], "Material": "concrete" },
     { "Name": "step-west-3", "Center": [-10.125, -0.45, 0.2], "Half": [0.225, 0.09, 1.4], "Color": [0.58, 0.58, 0.56], "Material": "concrete" },
