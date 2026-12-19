@@ -13,7 +13,7 @@ namespace MiniRing.Arena.MotionTools;
 /// </summary>
 internal static class FootLagCommand
 {
-    public static readonly string[] OptionNames = ["scene", "red", "blue", "style", "seed", "seeds", "seconds", "push", "push-at", "out"];
+    public static readonly string[] OptionNames = ["scene", "red", "blue", "style", "seed", "seeds", "seconds", "push", "push-at", "out", "video", "slow", "from", "to", BalanceStage.OptionName];
 
     private const float Dt = 1f / 240f;
     private static readonly float[] SpeedBins = [0f, 0.5f, 1f, 1.5f, 2.5f, float.PositiveInfinity];
@@ -48,14 +48,50 @@ internal static class FootLagCommand
             var red = CharacterRoster.Get(o.Get("red") ?? "jin");
             var blue = CharacterRoster.Get(o.Get("blue") ?? "edgar");
             label = $"bout {red.Id} vs {blue.Id}";
-            foreach (var seed in seeds)
+            void Bouts(Action<BoxingGame, float>? frame)
             {
-                var prev = new Dictionary<Fighter, (int Swing, float ToLanding)>();
-                RosterLeague.RunBout(red, blue, seed, seconds, referee: true, observe: (game, i) =>
+                foreach (var seed in seeds)
                 {
-                    Sample(game.Player, "red", seed, (i + 1) / 60f, tally, csv, prev, 1f / 60f);
-                    Sample(game.Cpu, "blue", seed, (i + 1) / 60f, tally, csv, prev, 1f / 60f);
-                });
+                    var prev = new Dictionary<Fighter, (int Swing, float ToLanding)>();
+                    RosterLeague.RunBout(red, blue, seed, seconds, referee: true, observe: (game, i) =>
+                    {
+                        Sample(game.Player, "red", seed, (i + 1) / 60f, tally, csv, prev, 1f / 60f);
+                        Sample(game.Cpu, "blue", seed, (i + 1) / 60f, tally, csv, prev, 1f / 60f);
+                        frame?.Invoke(game, (i + 1) / 60f);
+                    });
+                }
+            }
+
+            if (o.Get("video") is not { } boutVideo)
+            {
+                Bouts(null);
+            }
+            else
+            {
+                // 同じ試合の --from〜--to 秒だけを、二人の足元を真横から低く（slow 倍のスロー、既定 2）。試合は撮っても変わらない（読むだけ）。
+                var from = o.Float("from", 0f);
+                var to = o.Float("to", seconds);
+                var slow = o.Float("slow", 2f, min: 1f);
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(boutVideo))!);
+                new SparVideo(1280, 720, 30).MakeCustom($"{red.Id} 対 {blue.Id}（種 {seeds[0]}、{from:0.0}〜{to:0.0} 秒、{slow:0} 倍スロー）", step =>
+                {
+                    Bouts((game, t) =>
+                    {
+                        if (t >= from && t <= to)
+                        {
+                            step(game, (t - from) * slow, $"{t:0.00} s", null);
+                        }
+                    });
+                    return "";
+                }, game =>
+                {
+                    var mid = (game.Player.PelvisPosition + game.Cpu.PelvisPosition) * 0.5f;
+                    var axis = (game.Cpu.PelvisPosition - game.Player.PelvisPosition) with { Y = 0f };
+                    var side = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitY)) : Vector3.UnitX;
+                    var floor = BoxingGame.RingSurfaceHeight;
+                    var distance = MathF.Max(3.2f, 1.4f * axis.Length());
+                    return (new Vector3(mid.X, floor + 0.75f, mid.Z) + (side * distance), new Vector3(mid.X, floor + 0.6f, mid.Z), Vector3.UnitY);
+                }, Path.GetFullPath(boutVideo), Console.Out);
             }
         }
         else if (scene == "lunge")
@@ -64,16 +100,48 @@ internal static class FootLagCommand
             var at = o.Float("push-at", 1.5f);
             var share = o.Float("push", 1f, min: 0f);
             label = $"lunge {style.Name}";
-            foreach (var seed in seeds)
+            var video = o.Get("video");
+            var slow = o.Float("slow", 4f, min: 1f);
+            Vector3? origin = null;
+            void Lunges(Action<BoxingGame, float>? frame)
             {
-                var corners = new BoxingCorners("stand", _ => new StandGuard(), _ => new Lunge(at, share), PlayerBody: style.Build, PlayerFace: style.Face);
-                using var game = new BoxingGame(seed: seed, corners: corners);
-                var prev = new Dictionary<Fighter, (int Swing, float ToLanding)>();
-                for (var i = 0; i < (int)MathF.Round(seconds / Dt); i++)
+                foreach (var seed in seeds)
                 {
-                    game.Step(default, Dt);
-                    Sample(game.Player, "red", seed, (i + 1) * Dt, tally, csv, prev, Dt);
+                    var corners = BalanceStage.Apply(new BoxingCorners("stand", _ => new StandGuard(), _ => new Lunge(at, share), PlayerBody: style.Build, PlayerFace: style.Face), o);
+                    using var game = new BoxingGame(seed: seed, corners: corners);
+                    origin = game.Player.PelvisPosition;
+                    var prev = new Dictionary<Fighter, (int Swing, float ToLanding)>();
+                    for (var i = 0; i < (int)MathF.Round(seconds / Dt); i++)
+                    {
+                        game.Step(default, Dt);
+                        Sample(game.Player, "red", seed, (i + 1) * Dt, tally, csv, prev, Dt);
+                        frame?.Invoke(game, (i + 1) * Dt);
+                    }
                 }
+            }
+
+            if (video is null)
+            {
+                Lunges(null);
+            }
+            else
+            {
+                // 足元を真横から（始めの位置に据えて、踏み込む向きの中ほどを見る。動いた量が見える）、slow 倍のスロー。
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(video))!);
+                new SparVideo(1280, 720, 30).MakeCustom($"踏み込み（{style.Name}、{slow:0} 倍スロー）", step =>
+                {
+                    Lunges((game, t) => step(game, t * slow, $"{t:0.00} s", null));
+                    return "";
+                }, game =>
+                {
+                    var start = origin ?? game.Player.PelvisPosition;
+                    var forward = game.Player.Frame.Forward with { Y = 0f };
+                    forward = forward.LengthSquared() > 1e-6f ? Vector3.Normalize(forward) : Vector3.UnitZ;
+                    var side = Vector3.Cross(Vector3.UnitY, forward);
+                    var look = start + (forward * 0.6f);
+                    var floor = BoxingGame.RingSurfaceHeight;
+                    return (new Vector3(look.X, floor + 0.7f, look.Z) + (side * 3.4f), new Vector3(look.X, floor + 0.55f, look.Z), Vector3.UnitY);
+                }, Path.GetFullPath(video), Console.Out);
             }
         }
         else
