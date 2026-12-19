@@ -1434,7 +1434,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
         // 見る点を 2 人の真ん中より 0.9 m 下げ、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。
         var target = _mainMid - new Vector3(0f, 0.9f, 0f);
-        var eye = target + (new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw)) * _mainReach) + new Vector3(0f, 0.14f * _mainReach, 0f);
+        var eye = target + (new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw)) * _mainReach) + new Vector3(0f, (0.14f * _mainReach) + (game.Venue?.ViewLift ?? 0f), 0f);
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.05f, 160f); // 遠景のビル（〜400 m 先）まで映す
     }
 

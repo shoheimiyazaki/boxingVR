@@ -12,7 +12,7 @@
   "Ring": false,
   "Starts": [[-1.6, 0.0, 0.0], [0.8, 0.0, 0.0]],
   "OutBelow": -4.0,
-  "View": [0.0, -1.0],
+  "View": [0.0, -1.0, 2.4],
   "Pieces": [
     { "Name": "platform-deck", "Center": [0.0, -0.15, -0.7], "Half": [9.0, 0.15, 2.3], "Color": [0.62, 0.62, 0.6], "Material": "concrete", "Tile": 2.5 },
     { "Name": "platform-back-wall", "Center": [0.0, -0.7, -2.9], "Half": [9.0, 0.4, 0.1], "Color": [0.5, 0.5, 0.48], "Material": "concrete" },

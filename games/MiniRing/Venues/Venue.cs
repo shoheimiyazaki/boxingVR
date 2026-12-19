@@ -113,7 +113,7 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             throw new ArgumentException($"会場 {Id} の OutBelow は有限で ±{VenuePiece.MaxReach} m 以内です。", nameof(OutBelow));
         }
 
-        if (View is not null && (View.Length != 2 || !View.All(float.IsFinite) || (View[0] * View[0]) + (View[1] * View[1]) < 1e-6f))
+        if (View is not null && (View.Length is not (2 or 3) || !View.All(float.IsFinite) || (View[0] * View[0]) + (View[1] * View[1]) < 1e-6f))
         {
             throw new ArgumentException($"会場 {Id} の View は 0 でない水平の向き（X, Z の数 2 つ）です。", nameof(View));
         }
@@ -202,6 +202,10 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
     /// <summary>横から映すカメラの、会場から目への水平の向き（長さ 1）。無ければ null。</summary>
     [JsonIgnore]
     public Vector3? ViewDirection => View is { } v ? Vector3.Normalize(new Vector3(v[0], 0f, v[1])) : null;
+
+    /// <summary>横から映すカメラの目を上げる高さ [m]（<see cref="View"/> の 3 つ目の数。無ければ 0）。ホームのように手前の部品が低い目線を遮る会場で、目をその上へ出す。描画だけ。</summary>
+    [JsonIgnore]
+    public float ViewLift => View is { Length: 3 } v ? v[2] : 0f;
 
     /// <summary>部品の並びまで値で比べる（記録の往復・同じ会場かの判定）。</summary>
     public bool Equals(Venue? other) =>
