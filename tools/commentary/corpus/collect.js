@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // オフラインの実況の学習のデータを集める（docs/plans/OFFLINE_COMMENTARY_PLAN.md §3.2）。
 //
-//   node tools/commentary/corpus/collect.js --card tools/commentary/corpus/cards/pilot-20.json [--parallel 3] [--driver cli|mock] [--model haiku]
+//   node tools/commentary/corpus/collect.js --card tools/commentary/corpus/cards/pilot-20.json [--parallel 3] [--sim 1] [--driver cli|mock] [--model haiku]
 //
 // 札の試合ごとに: 描かずに試合を回して出来事と生の記録を作る（video --render off）→ LLM の中継を画像なしで回す
 // （tools/tvshow/prospective/run.js --vision state、席 2 つ）→ 全部そろったら、呼び出しと状態の組を書く（commentarycorpus）。
@@ -25,6 +25,16 @@ function parseArgs(argv) {
   }
   if (!args.card) throw new Error('--card <札> を渡してください');
   return args;
+}
+
+/** 同時に n 本までしか走らせない口。 */
+function slots(n) {
+  let free = n;
+  const waiting = [];
+  return async (job) => {
+    if (free > 0) free--; else await new Promise((r) => waiting.push(r));
+    try { return await job(); } finally { const next = waiting.shift(); if (next) next(); else free++; }
+  };
 }
 
 function run(cmd, cmdArgs, log) {
@@ -51,39 +61,36 @@ async function main() {
   const started = Date.now();
   const since = () => `${Math.round((Date.now() - started) / 1000)}s`;
 
-  // 1. 出来事と生の記録（CPU を使うので 1 本ずつ）。
-  const ready = [];
-  for (const [i, b] of card.bouts.entries()) {
+  // 1 と 2 を流れ作業で: 試合ができた順に LLM の中継へ渡す（200 試合で、全部の試合を待ってから中継を始めると数時間むだになる）。
+  // 試合は CPU を使うので sim 本ずつ（既定 1。RAM の少ない PC で増やさない）、中継は parallel 本ずつ。
+  const simSlots = slots(Math.max(1, Number(args.sim ?? 1)));
+  const llmSlots = slots(Math.max(1, Number(args.parallel)));
+  const failed = [];
+  async function bout(b, i) {
     const key = `b${i + 1}`;
     const events = path.join(out, `${key}.events.json`);
     if (!fs.existsSync(events) || !fs.existsSync(path.join(out, `${key}.telemetry.json`))) {
-      const code = await run(arena, ['video', '--tv', 'on', '--facecam', 'on', '--render', 'off',
+      const code = await simSlots(() => run(arena, ['video', '--tv', 'on', '--facecam', 'on', '--render', 'off',
         '--rounds', String(b.rounds ?? card.rounds ?? 3), '--break', String(b.break ?? card.break ?? 20), '--org', b.org ?? card.org ?? 'wvc',
         '--event', b.event ?? card.event ?? 'ファイトナイト', '--bout', b.bout ?? `第${i + 1}試合`,
-        '--red-char', b.red, '--blue-char', b.blue, '--seed', String(b.seed), '--out', path.join(out, `${key}.mp4`)], path.join(out, `${key}.arena.log`));
-      if (code !== 0 || !fs.existsSync(events)) { console.error(`${since()} ${key}: 試合を回せません（${key}.arena.log）`); continue; }
+        '--red-char', b.red, '--blue-char', b.blue, '--seed', String(b.seed), '--out', path.join(out, `${key}.mp4`)], path.join(out, `${key}.arena.log`)));
+      if (code !== 0 || !fs.existsSync(events)) { console.error(`${since()} ${key}: 試合を回せません（${key}.arena.log）`); failed.push(key); return; }
     }
     console.log(`${since()} ${key}: 出来事 ${b.red} 対 ${b.blue}（${b.org ?? card.org ?? 'wvc'}、種 ${b.seed}）`);
-    ready.push(key);
-  }
-
-  // 2. LLM の中継（画像なし）。parallel 本ずつ。止まった試合は 1 回だけやり直す（記録の答えを使うので止まった所から）。
-  const queue = [...ready];
-  const failed = [];
-  async function worker() {
-    while (queue.length) {
-      const key = queue.shift();
+    // 止まった試合は 1 回だけやり直す（記録の答えを使うので止まった所から）。
+    const code = await llmSlots(async () => {
       const log = path.join(out, `${key}.prospective.log`);
-      let code = 1;
-      for (let attempt = 0; attempt < 2 && code !== 0; attempt++) {
-        code = await run('node', [path.join(repo, 'tools', 'tvshow', 'prospective', 'run.js'), '--card', cardPath, '--bout', key,
+      let c = 1;
+      for (let attempt = 0; attempt < 2 && c !== 0; attempt++) {
+        c = await run('node', [path.join(repo, 'tools', 'tvshow', 'prospective', 'run.js'), '--card', cardPath, '--bout', key,
           '--driver', args.driver, '--model', args.model, '--vision', 'state'], log);
       }
-      console.log(`${since()} ${key}: 中継 ${code === 0 ? '済み' : `止まった（${key}.prospective.log）`}`);
-      if (code !== 0) failed.push(key);
-    }
+      return c;
+    });
+    console.log(`${since()} ${key}: 中継 ${code === 0 ? '済み' : `止まった（${key}.prospective.log）`}`);
+    if (code !== 0) failed.push(key);
   }
-  await Promise.all(Array.from({ length: Math.max(1, Number(args.parallel)) }, worker));
+  await Promise.all(card.bouts.map(bout));
 
   // 3. 呼び出しと状態の組。
   const code = await run(arena, ['commentarycorpus', '--dir', out, '--vision', 'state'], path.join(out, 'corpus.log'));
