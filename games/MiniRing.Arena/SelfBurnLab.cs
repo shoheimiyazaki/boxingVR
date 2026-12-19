@@ -14,7 +14,7 @@ internal static class SelfBurnLab
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
-    private sealed record Row(string Who, string Foe, int Seed, int Self, int FoeCells, string Parts, string Times, int Winner, double Weighted, double Taken);
+    private sealed record Row(string Who, string Foe, int Seed, int Self, int FoeCells, string Parts, string Times, int Winner, double Weighted, double Taken, string Note);
 
     public static int Run(Options o)
     {
@@ -33,6 +33,7 @@ internal static class SelfBurnLab
             var foe = 0;
             var parts = new SortedDictionary<string, int>();
             var times = new List<string>();
+            var note = "";
             var outcome = RosterLeague.RunBout(who, opp, seed, seconds, referee: true, observe: (game, step) =>
             {
                 foreach (var b in game.PlasmaBurns)
@@ -48,6 +49,14 @@ internal static class SelfBurnLab
                         var form = (MiniRing.Brains.BrainControl.Executor(game.PlayerControl!) as MiniRing.Bots.SwordsmanBot)?.Current?.Name ?? (b.Victim.State != FighterState.Standing ? "-down" : b.Victim.Consciousness < 0.5f ? "-faint" : "-idle");
                         var part = $"{form}>{b.Part}";
                         parts[part] = parts.GetValueOrDefault(part) + b.Cells;
+                        if (note.Length == 0)
+                        {
+                            var foeNow = game.Cpu;
+                            var bf = (MiniRing.Brains.BrainControl.Executor(game.CpuControl) as MiniRing.Bots.SwordsmanBot)?.Current?.Name ?? "-";
+                            var d = System.Numerics.Vector3.Distance(game.Player.ChestPosition * new System.Numerics.Vector3(1, 0, 1), foeNow.ChestPosition * new System.Numerics.Vector3(1, 0, 1));
+                            note = string.Create(Inv, $"t{step / 240f:0.00} dist {d:0.00} m, red chest speed {game.Player.ChestVelocity.Length():0.0} m/s, foe form {bf}, red down {game.Player.State}");
+                        }
+
                         if (times.Count < 12)
                         {
                             times.Add(string.Create(Inv, $"{step / 240f:0.00}s"));
@@ -60,17 +69,17 @@ internal static class SelfBurnLab
                 }
             });
             rows[i] = new Row(who.Id, opp.Id, seed, self, foe, string.Join(' ', parts.Select(p => $"{p.Key}:{p.Value}")), string.Join(' ', times),
-                outcome.Winner, outcome.RedTally.WeightedScore, outcome.RedTally.TakenPoints);
+                outcome.Winner, outcome.RedTally.WeightedScore, outcome.RedTally.TakenPoints, note);
         });
 
         var text = new StringBuilder();
         text.AppendLine(Inv, $"selfburn: opponents {string.Join(',', opponents.Select(c => c.Id))}; seeds {string.Join(',', seeds)}; {seconds:0} s");
-        text.AppendLine("| who | foe | seed | self cells | foe cells | self % | winner | weighted | taken | parts | times |");
-        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|");
+        text.AppendLine("| who | foe | seed | self cells | foe cells | self % | winner | weighted | taken | parts | times | first burn |");
+        text.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var r in rows)
         {
             var share = r.Self + r.FoeCells == 0 ? 0 : 100.0 * r.Self / (r.Self + r.FoeCells);
-            text.AppendLine(Inv, $"| {r.Who} | {r.Foe} | {r.Seed} | {r.Self} | {r.FoeCells} | {share:0.0} | {r.Winner} | {r.Weighted:0.0} | {r.Taken:0.0} | {r.Parts} | {r.Times} |");
+            text.AppendLine(Inv, $"| {r.Who} | {r.Foe} | {r.Seed} | {r.Self} | {r.FoeCells} | {share:0.0} | {r.Winner} | {r.Weighted:0.0} | {r.Taken:0.0} | {r.Parts} | {r.Times} | {r.Note} |");
         }
 
         text.AppendLine();
