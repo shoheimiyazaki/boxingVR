@@ -18,7 +18,7 @@ public sealed class StationTests
     private static BoxingCorners Standing(Venue venue) =>
         new BoxingCorners("bout", s => new StationaryControl(Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(Bots.BotCatalog.Create("champion", s)), VoxelGloves: true) with { Venue = venue };
 
-    /// <summary>電車の通り道（Z = 2.6 は箱の幅の中）に立たせ、最初の電車が通り過ぎるまで回して、電車が体へ与えた衝撃の合計と生死を返す。</summary>
+    /// <summary>電車の通り道（Z = 3.4 は箱の幅の中）に立たせ、最初の電車が通り過ぎるまで回して、電車が体へ与えた衝撃の合計と生死を返す。</summary>
     private static (float Energy, bool AnyDead, int Impacts) RunOnTrack(float speed, float z, float x = -2f, float y = -1.1f)
     {
         var train = Station.Trains![0] with { Speed = speed, FirstAt = 3f, Interval = 60f, Travel = 30f };
@@ -85,9 +85,9 @@ public sealed class StationTests
     [TestMethod]
     public void TrainImpact_GrowsWithSpeedSquared_AndKillsOnThePath()
     {
-        var slow = RunOnTrack(7f, 2.6f);
-        var fast = RunOnTrack(14f, 2.6f);
-        var express = RunOnTrack(28f, 2.6f);
+        var slow = RunOnTrack(7f, 3.4f);
+        var fast = RunOnTrack(14f, 3.4f);
+        var express = RunOnTrack(28f, 3.4f);
         Assert.IsGreaterThan(0, fast.Impacts, "通り道の上の体は電車に当たる");
         Assert.IsGreaterThan(slow.Energy, fast.Energy, "速いほど衝撃は大きい");
         Assert.IsGreaterThan(fast.Energy, express.Energy);
@@ -105,6 +105,15 @@ public sealed class StationTests
         var beside = RunOnTrack(14f, 0.5f, x: 13.5f);
         Assert.AreEqual(0, beside.Impacts, "通り道の外には当たらない");
         Assert.IsFalse(beside.AnyDead);
+    }
+
+    /// <summary>ホームの壁に張り付いた体（線路の上でも電車の側面から 0.4 m 以上の外。Z = 1.9: 縁 1.6 + 体の厚みの半分 + 余り）は、電車が通り過ぎても轢かれない。</summary>
+    [TestMethod]
+    public void HuggingThePlatformWall_Survives()
+    {
+        var hugging = RunOnTrack(14f, 1.9f);
+        Assert.AreEqual(0, hugging.Impacts, "壁際は電車の幅の外");
+        Assert.IsFalse(hugging.AnyDead);
     }
 
     /// <summary>時刻の来ない電車（FirstAt が試合の長さより後）を置いても、試合は電車の無い会場と同じ（電車は別の剛体で、来るまで何にも触れない）。</summary>
