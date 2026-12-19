@@ -23,7 +23,14 @@
     "Economy": 0.5,
     "BlockWhenExposed": true,
     "BlockMargin": 0.3,
-    "BlockStay": 0.5
+    "BlockStay": 0.5,
+    "Forecast": true,
+    "StrikeSpeed": 10,
+    "Early": true,
+    "HandSpeed": 7.15,
+    "TurnSpeed": 11.9,
+    "ReactDelay": 0.03,
+    "InterceptGap": 0.4
   },
   "HitAndAway": null,
   "Lunge": { "Reach": 0.86, "Landing": 0.3, "Settle": 0.3, "Ready": 0, "Ease": 0.3, "Damping": 0.5, "Approach": 1.2 },
