@@ -129,7 +129,7 @@ public sealed class WoundGlow
     /// <summary>その断面の面が、体の格子のどこにどちら向きにあるか。削れてもう無ければ false。</summary>
     private bool TryPlace(Wound wound, out PlacedFace placed)
     {
-        var (part, face, _) = wound;
+        var (part, face, _, _, _) = wound;
         var grid = part.Body.Grid;
         if (grid.At(face.X, face.Y, face.Z) == 0)
         {
