@@ -129,6 +129,7 @@ internal sealed class MakerServer
             {
                 "/api/new" => New(body),
                 "/api/root" => Root(body),
+                "/api/random" => Random(body),
                 "/api/weight" => Weight(body),
                 "/api/preview" => Preview(body),
                 "/api/save" => Save(body),
@@ -274,6 +275,33 @@ internal sealed class MakerServer
         var draft = CharacterMaker.NewDraft(body["bodyType"]?.GetValue<string>() ?? "standard", body["root"]?.GetValue<string>() ?? CharacterMaker.Roots[0].Id,
             body["heightCm"]?.GetValue<int>() ?? CharacterProfile.StandardHeightCm);
         return new JsonObject { ["draft"] = JsonSerializer.SerializeToNode(draft, Json) };
+    }
+
+    /// <summary>
+    /// ランダム生成（ゲームの作成画面と同じ <see cref="CharacterGenerator"/>）。scope = all / face / name / body（組み合わせは "face,name"）、seed があれば再現、
+    /// root は顔のルーツ（無ければ種から）、draft は範囲の外を保つ元の下書き（無ければ新しい下書き）。使えない id は名簿とキャラの場所の id。
+    /// </summary>
+    private static JsonObject Random(JsonNode body)
+    {
+        var scope = GenerateScope.None;
+        foreach (var part in (body["scope"]?.GetValue<string>() ?? "all").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            scope |= part switch
+            {
+                "all" => GenerateScope.All,
+                "face" => GenerateScope.Face,
+                "name" => GenerateScope.Name,
+                "body" => GenerateScope.Body,
+                _ => throw new InvalidDataException($"scope '{part}' は all / face / name / body のどれかです。"),
+            };
+        }
+
+        // 種は呼ぶ側が決めてもよい。無ければ時計から（この口は作る道具の側で、試合の計算には入らない）。
+        var seed = body["seed"] is { } given ? given.GetValue<ulong>() : (ulong)DateTime.UtcNow.Ticks;
+        var basis = body["draft"] is { } draftNode ? DraftOf(draftNode) : null;
+        var taken = CharacterRoster.All.Select(c => c.Id).ToList();
+        var draft = CharacterGenerator.Generate(seed, scope, basis, body["root"]?.GetValue<string>(), taken);
+        return new JsonObject { ["draft"] = JsonSerializer.SerializeToNode(draft, Json), ["seed"] = seed };
     }
 
     /// <summary>この骨格で作れる人のボクサーの体重の幅 [kg]（太さの比が <see cref="CharacterMaker.Range"/> の中。キャンペーンの <c>CampaignBoxer.WeightRange</c> と同じ式）。</summary>

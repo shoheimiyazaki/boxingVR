@@ -29,6 +29,7 @@
     <!-- 会場（docs/plans/STAGES_PLAN.md）: Venues/<id>.json。VenueCatalog。 -->
     <EmbeddedResource Include="Venues\*.json" LogicalName="MiniRing.Venues.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Characters\maker.json" LogicalName="MiniRing.Characters.maker.json" />
+    <EmbeddedResource Include="Characters\generator.json" LogicalName="MiniRing.Characters.generator.json" />
     <!-- 1 人 1 フォルダのパッケージ（roster/<id>/fighter.json と予約のフォルダ。自動の絵 card/ は組み込まない）。CharacterRoster・FighterPackage。 -->
     <EmbeddedResource Include="Characters\roster\**\*" Exclude="Characters\roster\*\card\**" LogicalName="MiniRing.Characters.roster.%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Characters\conditions\*.json" LogicalName="MiniRing.Characters.conditions.%(Filename)%(Extension)" />

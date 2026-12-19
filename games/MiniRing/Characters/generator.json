@@ -1,0 +1,214 @@
+{
+  // ランダム生成（CharacterGenerator）の表。顔の部品・値の幅は FaceParts / FacePartLibrary、ルーツと体型は maker.json が持つ。ここは「生成の味付け」と名前の表だけ。
+  // 名前は全員架空の組み合わせ（実在の有名人の名前は避けた）。コードに名前を書かない: 名前を足すのはこの表（地域の entries）だけ。
+  // 名前の 1 項目は [表示, 読み（カタカナ）, id 用の英字] か、カタカナの表示なら [カタカナ, id 用の英字]（表示 = 読み）。英字は小文字・数字・-。
+
+  // ランダムのとき選ぶ教科書（グローブの拳のボクシングの教科書。武器・空手・蹴りは体と武器が合わないので入れない）。
+  "textbooks": ["champion", "swarmer", "counter", "slugger", "jabber", "outboxer", "boxer"],
+
+  // 顔: ルーツの部品の組み（maker.json）を残す確率。残さない部位は、その部位の部品から 1 つ選び直す（顔の幅が出る）。目と眉は 1 部品。
+  "keepRootPartChance": 0.6,
+  // 顔: 2 つ混ぜる確率（目・眉以外）。
+  "blendPartChance": 0.3,
+  // 顔: 空にできる部位が「ある」確率（髪・眉・ひげ・眉の張り出し）。
+  "presentChance": { "hair": 0.94, "brows": 0.92, "beard": 0.22, "browridge": 1.0 },
+  // 顔の値のばらつき: 値の幅（FaceParts.Fields の最小〜最大）に対する標準偏差の割合。±2 標準偏差で切る。
+  "faceSpread": 0.09,
+  // そばかすが出る確率（出れば 0.2〜0.8）。
+  "frecklesChance": 0.18,
+  // 肌・髪・瞳の色: ルーツの候補の 2 色の間を混ぜる。髪・瞳の色のずれ（RGB 各 ±）。
+  "colorJitter": 0.025,
+
+  // 体: 身長 [cm] の正規分布（作れる範囲 maker.json の boxerRange で切る）。体型は表からランダム、太さは体型の値のまわりでばらつかせる。
+  "heightCm": { "mean": 175, "sd": 7 },
+  "muscleSd": 0.05,
+  "limbSd": 0.02,
+
+  // ルーツ → その見た目の人が普通にいる国（国の表 countries.json の id）。アメリカは多様な国なので複数のルーツへ。
+  "roots": {
+    "east-asia": ["japan", "korea", "usa"],
+    "southeast-asia": ["thailand", "philippines"],
+    "south-asia": ["india"],
+    "middle-east": ["uzbekistan", "kazakhstan"],
+    "europe-north": ["russia", "ukraine", "germany", "uk", "ireland", "usa"],
+    "europe-south": ["france", "ireland", "germany", "usa"],
+    "africa": ["southafrica", "usa", "uk"],
+    "latin-america": ["mexico", "cuba", "argentina", "brazil", "usa"],
+    "pacific": ["australia", "usa"]
+  },
+
+  // 作成画面の色の選び（ルーツに依らない共通の自然な色）。
+  "hairPalette": [
+    { "label": "黒", "color": [0.09, 0.082, 0.078] },
+    { "label": "濃い茶", "color": [0.2, 0.15, 0.115] },
+    { "label": "茶", "color": [0.318, 0.22, 0.165] },
+    { "label": "栗", "color": [0.569, 0.286, 0.157] },
+    { "label": "赤毛", "color": [0.62, 0.25, 0.12] },
+    { "label": "金", "color": [0.788, 0.659, 0.416] },
+    { "label": "淡い金", "color": [0.88, 0.8, 0.55] },
+    { "label": "灰", "color": [0.62, 0.62, 0.62] },
+    { "label": "白", "color": [0.9, 0.9, 0.9] }
+  ],
+  "irisPalette": [
+    { "label": "濃い茶", "color": [0.188, 0.125, 0.09] },
+    { "label": "茶", "color": [0.396, 0.255, 0.153] },
+    { "label": "ヘーゼル", "color": [0.533, 0.451, 0.243] },
+    { "label": "緑", "color": [0.376, 0.451, 0.306] },
+    { "label": "青", "color": [0.349, 0.49, 0.608] },
+    { "label": "灰", "color": [0.482, 0.522, 0.533] }
+  ],
+
+  // 作成画面の部品の日本語名（FacePartLibrary の id）。全部品に付ける（テストが見る）。
+  "partLabels": {
+    "beard.1": "無精ひげ", "beard.2": "口ひげ（カイゼル）", "beard.3": "あごひげ", "beard.4": "短いひげ", "beard.5": "長いひげ", "beard.6": "もみあげ＋あごひも", "beard.7": "頬まである全体のひげ", "beard.8": "細い口ひげ",
+    "browridge.1": "平らで低い", "browridge.2": "ふつう", "browridge.3": "高くて細い", "browridge.4": "張り出している",
+    "brows.1": "細い（まっすぐ）", "brows.2": "太い（まっすぐ）", "brows.3": "アーチ", "brows.4": "上がり眉", "brows.5": "下がり眉", "brows.6": "ぼさぼさ",
+    "ears.1": "小さく平ら", "ears.2": "大きい", "ears.3": "立っている", "ears.4": "つぶれた耳", "ears.5": "耳たぶが長い", "ears.6": "先がとがる",
+    "eyes.1": "一重", "eyes.2": "内側に覆いかぶさるまぶた", "eyes.3": "二重", "eyes.4": "奥目", "eyes.5": "大きく開いた", "eyes.6": "厚いまぶた",
+    "hair.1": "坊主に近い短髪", "hair.2": "短い刈り上げ", "hair.3": "つるつる", "hair.4": "モヒカン", "hair.5": "ポニーテール", "hair.6": "アフロ", "hair.7": "まっすぐ", "hair.8": "うねり", "hair.9": "ゆるい巻き", "hair.10": "細かい縮れ", "hair.11": "縮れのハイトップ", "hair.12": "肩までの長髪", "hair.13": "長髪を結う",
+    "jaw.1": "細くとがったあご", "jaw.2": "四角く広いあご", "jaw.3": "丸いあご", "jaw.4": "長いあご", "jaw.5": "強く出たあご先", "jaw.6": "高い頬骨とこけた頬", "jaw.7": "広い顔", "jaw.8": "長い顔", "jaw.9": "四角い顔", "jaw.10": "卵形の顔", "jaw.11": "下顎が前",
+    "mouth.1": "薄い", "mouth.2": "ふっくら", "mouth.3": "広い", "mouth.4": "小さい", "mouth.5": "への字", "mouth.6": "かすかな笑み", "mouth.7": "薄い唇", "mouth.8": "ふつうの唇", "mouth.9": "厚い唇", "mouth.10": "とても厚い唇", "mouth.11": "人中が短い", "mouth.12": "人中が長い",
+    "nose.1": "まっすぐ", "nose.2": "幅広で低い（ボクサー鼻）", "nose.3": "わし鼻", "nose.4": "小さな丸い鼻", "nose.5": "長く細い", "nose.6": "曲がった鼻"
+  },
+
+  // 名前の表（地域）。order: given-family = 名 → 姓、family-given = 姓 → 名。joiner: 表示の名と姓のあいだ（読みは常に空白）。
+  // 国の表示名は countries.json。ここの countries は、この表の名前がふつうにある国。
+  "regions": [
+    {
+      "id": "japanese", "countries": ["japan"], "order": "family-given", "joiner": " ",
+      "family": [
+        ["佐藤", "サトウ", "sato"], ["鈴木", "スズキ", "suzuki"], ["高橋", "タカハシ", "takahashi"], ["田中", "タナカ", "tanaka"], ["伊藤", "イトウ", "ito"], ["渡辺", "ワタナベ", "watanabe"],
+        ["山本", "ヤマモト", "yamamoto"], ["中村", "ナカムラ", "nakamura"], ["小林", "コバヤシ", "kobayashi"], ["加藤", "カトウ", "kato"], ["吉田", "ヨシダ", "yoshida"], ["山田", "ヤマダ", "yamada"],
+        ["松本", "マツモト", "matsumoto"], ["井上", "イノウエ", "inoue"], ["木村", "キムラ", "kimura"], ["清水", "シミズ", "shimizu"], ["池田", "イケダ", "ikeda"], ["橋本", "ハシモト", "hashimoto"]
+      ],
+      "given": [
+        ["大樹", "ダイキ", "daiki"], ["翔太", "ショウタ", "shota"], ["健", "ケン", "ken"], ["悠斗", "ユウト", "yuto"], ["隼人", "ハヤト", "hayato"], ["誠", "マコト", "makoto"],
+        ["浩二", "コウジ", "koji"], ["亮", "リョウ", "ryo"], ["颯太", "ソウタ", "sota"], ["勇気", "ユウキ", "yuki"], ["陸", "リク", "riku"], ["瑛太", "エイタ", "eita"],
+        ["真司", "シンジ", "shinji"], ["龍", "リュウ", "ryu"], ["航", "ワタル", "wataru"], ["雅人", "マサト", "masato"], ["拳", "ケン", "ken-2"], ["岳", "ガク", "gaku"]
+      ]
+    },
+    {
+      "id": "korean", "countries": ["korea"], "order": "family-given", "joiner": "・",
+      "family": [
+        ["キム", "kim"], ["イ", "lee"], ["パク", "park"], ["チェ", "choi"], ["チョン", "jung"], ["チョ", "jo"], ["ユン", "yoon"], ["チャン", "jang"],
+        ["イム", "lim"], ["ハン", "han"], ["オ", "oh"], ["ソ", "seo"], ["シン", "shin"], ["クォン", "kwon"], ["ファン", "hwang"], ["ペク", "baek"]
+      ],
+      "given": [
+        ["ミンジュン", "minjun"], ["ジフン", "jihun"], ["ヒョンウ", "hyunwoo"], ["ソンミン", "seongmin"], ["ドユン", "doyun"], ["ジュノ", "juno"], ["テホ", "taeho"], ["ウジン", "woojin"],
+        ["ジョンホ", "jongho"], ["スンヒョン", "seunghyun"], ["ヨンス", "youngsu"], ["ミンホ", "minho"], ["ジェヨン", "jaeyoung"], ["ハンソル", "hansol"], ["ドンヒョク", "donghyuk"], ["ジス", "jisu"]
+      ]
+    },
+    {
+      "id": "thai", "countries": ["thailand"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["スリワン", "suriwan"], ["チャンタラ", "chantara"], ["ワンナシリ", "wannasiri"], ["ペッチャラット", "phetcharat"], ["ラタナコーン", "rattanakorn"], ["ブンチュー", "boonchu"],
+        ["シーサイ", "sisai"], ["チャルンポン", "charoenphon"], ["クンチャイ", "kunchai"], ["タナサーン", "thanasan"], ["ミーサワット", "meesawat"], ["ポーンサック", "phonsak"]
+      ],
+      "given": [
+        ["ソムチャイ", "somchai"], ["ウィチャイ", "wichai"], ["タナポン", "thanapon"], ["カムポン", "kamphon"], ["サクチャイ", "sakchai"], ["チャイヤ", "chaiya"],
+        ["ピチット", "phichit"], ["ブンミー", "boonmee"], ["ソムサック", "somsak"], ["アピチャート", "apichat"], ["ナタポン", "nattapon"], ["プラサート", "prasat"]
+      ]
+    },
+    {
+      "id": "spanish", "countries": ["mexico", "cuba", "argentina", "philippines"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["ヘルナンデス", "hernandez"], ["ロペス", "lopez"], ["ゴンサレス", "gonzalez"], ["ペレス", "perez"], ["サンチェス", "sanchez"], ["ラミレス", "ramirez"], ["フローレス", "flores"], ["トーレス", "torres"],
+        ["ベガ", "vega"], ["アギラール", "aguilar"], ["ロハス", "rojas"], ["ディアス", "diaz"], ["ブスタマンテ", "bustamante"], ["レイエス", "reyes"], ["クルス", "cruz"], ["ナバロ", "navarro"],
+        ["ビリャヌエバ", "villanueva"], ["メンドーサ", "mendoza"]
+      ],
+      "given": [
+        ["ミゲル", "miguel"], ["カルロス", "carlos"], ["ルイス", "luis"], ["ホルヘ", "jorge"], ["ハビエル", "javier"], ["アルフレド", "alfredo"], ["エミリアーノ", "emiliano"], ["ディエゴ", "diego"],
+        ["ラウル", "raul"], ["ヘクトル", "hector"], ["ロベルト", "roberto"], ["サンティアゴ", "santiago"], ["ニコラス", "nicolas"], ["フェルナンド", "fernando"], ["イグナシオ", "ignacio"], ["パブロ", "pablo"]
+      ]
+    },
+    {
+      "id": "brazilian", "countries": ["brazil"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["オリヴェイラ", "oliveira"], ["ソウザ", "souza"], ["ペレイラ", "pereira"], ["コスタ", "costa"], ["ロドリゲス", "rodrigues"], ["アルメイダ", "almeida"], ["ノゲイラ", "nogueira"], ["カルドーゾ", "cardoso"],
+        ["テイシェイラ", "teixeira"], ["モンテイロ", "monteiro"], ["ヒベイロ", "ribeiro"], ["バルボーザ", "barbosa"], ["ホーシャ", "rocha"], ["サントス", "santos"]
+      ],
+      "given": [
+        ["ペドロ", "pedro"], ["ルーカス", "lucas"], ["ガブリエウ", "gabriel"], ["マテウス", "mateus"], ["ティアゴ", "thiago"], ["ブルーノ", "bruno"], ["ロドリゴ", "rodrigo"],
+        ["ファビオ", "fabio"], ["レオナルド", "leonardo"], ["フェリペ", "felipe"], ["カイオ", "caio"], ["ダヴィ", "davi"], ["エドゥアルド", "eduardo"], ["ジェゼ", "jose"]
+      ]
+    },
+    {
+      "id": "indian", "countries": ["india"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["シン", "singh"], ["シャルマ", "sharma"], ["ヴェルマ", "verma"], ["グプタ", "gupta"], ["ヤーダヴ", "yadav"], ["ミシュラ", "mishra"], ["ジョーシ", "joshi"], ["デーシュムク", "deshmukh"],
+        ["ナイル", "nair"], ["レッディ", "reddy"], ["パテル", "patel"], ["チョウドリー", "chaudhary"], ["バット", "bhatt"], ["クマール", "kumar"], ["ラオ", "rao"]
+      ],
+      "given": [
+        ["アルジュン", "arjun"], ["ロヒト", "rohit"], ["ヴィジャイ", "vijay"], ["アニル", "anil"], ["サンジャイ", "sanjay"], ["ラジェシュ", "rajesh"], ["カビール", "kabir"], ["ディネシュ", "dinesh"],
+        ["マヘシュ", "mahesh"], ["プラカシュ", "prakash"], ["スレシュ", "suresh"], ["ヴィノド", "vinod"], ["ラヴィ", "ravi"], ["アショーク", "ashok"], ["ハリシュ", "harish"]
+      ]
+    },
+    {
+      "id": "central-asian", "countries": ["uzbekistan", "kazakhstan"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["ユスポフ", "yusupov"], ["アフメドフ", "akhmedov"], ["ラヒモフ", "rakhimov"], ["ハサノフ", "khasanov"], ["イスマイロフ", "ismailov"], ["ムラトフ", "muratov"], ["スレイメノフ", "suleimenov"],
+        ["オスマノフ", "osmanov"], ["カセノフ", "kasenov"], ["ジュマベコフ", "zhumabekov"], ["アブドゥラエフ", "abdullaev"], ["トゥルスノフ", "tursunov"], ["サファロフ", "safarov"]
+      ],
+      "given": [
+        ["ティムール", "timur"], ["ラスル", "rasul"], ["ジャスラン", "zhaslan"], ["アスカル", "askar"], ["ベクザト", "bekzat"], ["ヌルラン", "nurlan"], ["サルドル", "sardor"],
+        ["ジャムシド", "jamshid"], ["ボブル", "bobur"], ["ルスラン", "ruslan"], ["アザマト", "azamat"], ["ファルホド", "farkhod"], ["オルジャス", "olzhas"]
+      ]
+    },
+    {
+      "id": "german", "countries": ["germany"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["ミュラー", "muller"], ["シュミット", "schmidt"], ["シュナイダー", "schneider"], ["フィッシャー", "fischer"], ["ヴェーバー", "weber"], ["ヴァーグナー", "wagner"], ["ベッカー", "becker"], ["ホフマン", "hoffmann"],
+        ["ケラー", "keller"], ["ブラウン", "braun"], ["クリューガー", "kruger"], ["ロート", "roth"], ["ヴォルフ", "wolf"], ["ハルトマン", "hartmann"], ["ツィンマー", "zimmer"], ["ヴィンクラー", "winkler"]
+      ],
+      "given": [
+        ["ヨハン", "johann"], ["ルーカス", "lukas"], ["フェリックス", "felix"], ["マクシミリアン", "maximilian"], ["ヤン", "jan"], ["ティル", "till"], ["ハンス", "hans"], ["クラウス", "klaus"],
+        ["シュテファン", "stefan"], ["マティアス", "matthias"], ["ディーター", "dieter"], ["ゲルト", "gerd"], ["ベルント", "bernd"], ["ライナー", "rainer"], ["オットー", "otto"]
+      ]
+    },
+    {
+      "id": "english", "countries": ["uk", "ireland", "usa", "australia"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["ハーグリーブス", "hargreaves"], ["ペンバートン", "pemberton"], ["ホイットモア", "whitmore"], ["ブラックウッド", "blackwood"], ["アシュフォード", "ashford"], ["カーライル", "carlisle"],
+        ["ロックハート", "lockhart"], ["オコナー", "oconnor"], ["マーフィー", "murphy"], ["ケリー", "kelly"], ["ウォルシュ", "walsh"], ["ブレナン", "brennan"], ["ドイル", "doyle"],
+        ["ギャラガー", "gallagher"], ["ホーソーン", "hawthorne"], ["ウェストン", "weston"], ["ブルックフィールド", "brookfield"], ["ラングフォード", "langford"]
+      ],
+      "given": [
+        ["オリバー", "oliver"], ["ハリー", "harry"], ["ジャック", "jack"], ["チャーリー", "charlie"], ["ジョージ", "george"], ["トーマス", "thomas"], ["ヘンリー", "henry"], ["ウィリアム", "william"],
+        ["ダニエル", "daniel"], ["ルーク", "luke"], ["ネイサン", "nathan"], ["デクラン", "declan"], ["ケビン", "kevin"], ["ブレンダン", "brendan"], ["エイドリアン", "adrian"], ["ローガン", "logan"]
+      ]
+    },
+    {
+      "id": "french", "countries": ["france"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["デュボワ", "dubois"], ["モロー", "moreau"], ["ルロワ", "leroy"], ["ベルトラン", "bertrand"], ["ガルニエ", "garnier"], ["フォンテーヌ", "fontaine"], ["ラクロワ", "lacroix"], ["ルフェーブル", "lefebvre"],
+        ["ブシェ", "boucher"], ["ペルティエ", "pelletier"], ["ロベール", "robert"], ["シモン", "simon"], ["デュラン", "durand"], ["フルニエ", "fournier"], ["ブーランジェ", "boulanger"]
+      ],
+      "given": [
+        ["ジャン", "jean"], ["ピエール", "pierre"], ["ルイ", "louis"], ["アントワーヌ", "antoine"], ["ジュール", "jules"], ["ミシェル", "michel"], ["ニコラ", "nicolas"], ["ベルナール", "bernard"],
+        ["ティボー", "thibault"], ["ロマン", "romain"], ["クロード", "claude"], ["ジェラール", "gerard"], ["ラファエル", "raphael"], ["オリヴィエ", "olivier"], ["セバスチャン", "sebastien"]
+      ]
+    },
+    {
+      "id": "slavic", "countries": ["russia", "ukraine"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["イワノフ", "ivanov"], ["ペトロフ", "petrov"], ["スミルノフ", "smirnov"], ["ソコロフ", "sokolov"], ["ヴォロビヨフ", "vorobyov"], ["カザコフ", "kazakov"], ["ポポフ", "popov"], ["ルキン", "lukin"],
+        ["ベリャーエフ", "belyaev"], ["クズネツォフ", "kuznetsov"], ["コワレンコ", "kovalenko"], ["ボイコ", "boyko"], ["ネステレンコ", "nesterenko"], ["タラセンコ", "tarasenko"]
+      ],
+      "given": [
+        ["アレクセイ", "alexei"], ["セルゲイ", "sergei"], ["ミハイル", "mikhail"], ["ニコライ", "nikolai"], ["パーヴェル", "pavel"], ["ヴィクトル", "viktor"], ["アンドレイ", "andrei"], ["イーゴリ", "igor"],
+        ["オレグ", "oleg"], ["ボリス", "boris"], ["ロマン", "roman"], ["マクシム", "maxim"], ["タラス", "taras"], ["ボフダン", "bohdan"], ["ヤロスラフ", "yaroslav"]
+      ]
+    },
+    {
+      "id": "southafrican", "countries": ["southafrica"], "order": "given-family", "joiner": "・",
+      "family": [
+        ["ナイドゥー", "naidoo"], ["ンコシ", "nkosi"], ["ドラミニ", "dlamini"], ["モコエナ", "mokoena"], ["プレトリウス", "pretorius"], ["ボタ", "botha"], ["ファン・デル・メルウェ", "van-der-merwe"],
+        ["ヤンセ・ファン・ルーエン", "jansen-van-rooyen"], ["ムタンブ", "mthembu"], ["ンゴベニ", "ngobeni"], ["デ・ヴィリエ", "de-villiers"], ["スミット", "smit"]
+      ],
+      "given": [
+        ["テボホ", "tebogo"], ["テンバ", "themba"], ["シヤボンガ", "siyabonga"], ["ヤコブス", "jakobus"], ["ヘルマン", "herman"], ["ピーテル", "pieter"], ["ヨハネス", "johannes"],
+        ["ヘンドリク", "hendrik"], ["ウィレム", "willem"], ["ルンギ", "lungi"], ["カレブ", "caleb"], ["タボ", "tabo"]
+      ]
+    }
+  ]
+}

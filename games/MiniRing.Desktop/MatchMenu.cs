@@ -20,12 +20,14 @@ internal sealed class MatchMenu : IDisposable
     private readonly Action<bool>? _playCue;
     private readonly PortraitSet _portraits;
     private readonly PreviewPortraits _previews;
+    private readonly HeadPreviews _heads;
+    private readonly string _userRoot;
     private readonly MenuView _view;
     private readonly MenuScript? _script;
     private string[] _files = [];
     private Vector2 _pad;
     private Vector2 _pad2;
-    private bool _confirm, _back, _confirm2, _back2;
+    private bool _confirm, _back, _confirm2, _back2, _lb, _rb;
     private readonly CampaignStore _campaign;
     private CampaignTicket? _pendingBout;
     private MatchSelection? _lastMatch;
@@ -38,10 +40,13 @@ internal sealed class MatchMenu : IDisposable
     /// <param name="script">決めた順の操作（<see cref="MenuScript"/>。null なら手の入力だけ）。</param>
     /// <param name="campaignDirectory">キャンペーンのボクサーの置き場（1 人 1 ファイル）。null なら設定のファイルと同じ場所の <c>campaign</c>（テスト用。ゲームは <see cref="CampaignStore.DefaultDirectory"/> の %LOCALAPPDATA% を渡す）。</param>
     /// <param name="startupNotice">始めに知らせの行へ出す 1 行（読めないユーザーのファイターを外した、など。<see cref="UserFighterLoad.Notice"/>）。</param>
+    /// <param name="userFighterRoot">ユーザーのファイターの置き場（作成画面の保存先。既定は <see cref="UserFighters.Root"/>）。</param>
     public MatchMenu(string replayDirectory, string settingsPath, Action<bool>? playCue = null,
         IReadOnlyList<FighterCharacter>? roster = null, bool loadPortraits = true, MenuScript? script = null, string? campaignDirectory = null,
-        string? startupNotice = null)
+        string? startupNotice = null, string? userFighterRoot = null)
     {
+        _userRoot = userFighterRoot ?? UserFighters.Root;
+        var makerSeed0 = (ulong)DateTime.UtcNow.Ticks;
         _script = script;
         _replayDirectory = replayDirectory;
         _settingsPath = settingsPath;
@@ -56,7 +61,9 @@ internal sealed class MatchMenu : IDisposable
         _portraits = new PortraitSet(roster);
         if (loadPortraits) { _portraits.Start(); }
         _previews = new PreviewPortraits(loadPortraits);
-        _view = new MenuView(State, _portraits, () => _files.Select(Path.GetFileNameWithoutExtension).OfType<string>().ToArray(), _previews);
+        _heads = new HeadPreviews(loadPortraits);
+        State.SeedMaker(makerSeed0);
+        _view = new MenuView(State, _portraits, () => _files.Select(Path.GetFileNameWithoutExtension).OfType<string>().ToArray(), _previews) { Heads = _heads };
         ReloadBoxers(); // 壊れたファイルは知らせの行へ（_view の後）
         if (startupNotice is not null)
         {
@@ -113,6 +120,9 @@ internal sealed class MatchMenu : IDisposable
                 break;
             case MenuAction.OpenReplay:
                 return OpenReplay(outcome.ReplayIndex);
+            case MenuAction.SaveFighter when outcome.Draft is { } draft:
+                SaveFighter(draft);
+                break;
         }
 
         return default;
@@ -238,8 +248,28 @@ internal sealed class MatchMenu : IDisposable
     /// <summary>見込みの全身の絵（作る・減量 / 増量）。</summary>
     public PreviewPortraits Previews => _previews;
 
+    /// <summary>作成画面の頭の絵（テスト・撮影が Synchronous にする）。</summary>
+    internal HeadPreviews Heads => _heads;
+
+    /// <summary>作成画面で決めた下書きをユーザーのフォルダへ書く。できたら名簿へ足して次の人を作り、失敗は理由を知らせの行へ出す（画面は止めない）。</summary>
+    private void SaveFighter(CharacterDraft draft)
+    {
+        try
+        {
+            var (fighter, _) = UserFighters.Save(draft, _userRoot);
+            State.FighterSaved(fighter);
+            _portraits.Add(fighter);
+            _view.Notice = $"「{fighter.Name}」を保存しました。フリーバトルで選べます。";
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            _view.Notice = $"保存できませんでした: {ex.Message}";
+        }
+    }
+
     public void Dispose()
     {
+        _heads.Dispose();
         _portraits.Dispose();
         _previews.Dispose();
     }
@@ -251,13 +281,15 @@ internal sealed class MatchMenu : IDisposable
         var pad = DirectionOf(input, 0);
         var confirm = input.IsGamepadButtonDown(GamepadButton.South);
         var back = input.IsGamepadButtonDown(GamepadButton.East);
-        var x = (input.WasKeyPressed(Key.Right) || input.WasKeyPressed(Key.D) || (pad.X > 0 && _pad.X <= 0) ? 1 : 0)
+        // 名前の入力中は、文字のキー（WASD・Q・E）を方向やタブに数えない（打った文字は Typed で来る）。矢印は入力中は使わない。
+        var typing = State.MakerEditing;
+        var x = typing ? 0 : (input.WasKeyPressed(Key.Right) || input.WasKeyPressed(Key.D) || (pad.X > 0 && _pad.X <= 0) ? 1 : 0)
             - (input.WasKeyPressed(Key.Left) || input.WasKeyPressed(Key.A) || (pad.X < 0 && _pad.X >= 0) ? 1 : 0);
-        var y = (input.WasKeyPressed(Key.Down) || input.WasKeyPressed(Key.S) || (pad.Y < 0 && _pad.Y >= 0) ? 1 : 0)
+        var y = typing ? 0 : (input.WasKeyPressed(Key.Down) || input.WasKeyPressed(Key.S) || (pad.Y < 0 && _pad.Y >= 0) ? 1 : 0)
             - (input.WasKeyPressed(Key.Up) || input.WasKeyPressed(Key.W) || (pad.Y > 0 && _pad.Y <= 0) ? 1 : 0);
         // 押し続けた方向キー・十字キーは、押しっぱなしのマウスと同じ間（MouseLayout.RepeatDelay・RepeatInterval）で連続する（連打を不要に）。
-        var heldX = (input.IsKeyDown(Key.Right) || input.IsKeyDown(Key.D) || pad.X > 0 ? 1 : 0) - (input.IsKeyDown(Key.Left) || input.IsKeyDown(Key.A) || pad.X < 0 ? 1 : 0);
-        var heldY = (input.IsKeyDown(Key.Down) || input.IsKeyDown(Key.S) || pad.Y < 0 ? 1 : 0) - (input.IsKeyDown(Key.Up) || input.IsKeyDown(Key.W) || pad.Y > 0 ? 1 : 0);
+        var heldX = typing ? 0 : (input.IsKeyDown(Key.Right) || input.IsKeyDown(Key.D) || pad.X > 0 ? 1 : 0) - (input.IsKeyDown(Key.Left) || input.IsKeyDown(Key.A) || pad.X < 0 ? 1 : 0);
+        var heldY = typing ? 0 : (input.IsKeyDown(Key.Down) || input.IsKeyDown(Key.S) || pad.Y < 0 ? 1 : 0) - (input.IsKeyDown(Key.Up) || input.IsKeyDown(Key.W) || pad.Y > 0 ? 1 : 0);
         // 押した瞬間だけ時計を始める（連続の 1 回で始め直すと、間が RepeatDelay に戻ってしまう）。
         if (x != 0) { _repeatX.Start(x); } else { x = _repeatX.Step(heldX, dt); }
         if (y != 0) { _repeatY.Start(y); } else { y = _repeatY.Step(heldY, dt); }
@@ -285,7 +317,13 @@ internal sealed class MatchMenu : IDisposable
         // 指す位置は、動かした・押した・押している間だけ（止まったマウスがキーボードで動かしたカーソルを引き戻さない）。
         Vector2? pointer = click || held || input.MouseDelta != Vector2.Zero ? new MenuCanvas(size).ToDesign(input.MousePosition) : null;
         var scroll = input.ScrollDelta == 0f ? 0 : -Math.Sign(input.ScrollDelta);
-        return new MenuInput(x, y, select, cancel, pointer, click, scroll, second, x2, y2, select2, cancel2, held, dt);
+        var (lb, rb) = (input.IsGamepadButtonDown(GamepadButton.LeftShoulder), input.IsGamepadButtonDown(GamepadButton.RightShoulder));
+        var tab = typing ? 0 : (input.WasKeyPressed(Key.E) || input.WasKeyPressed(Key.PageDown) || (rb && !_rb) ? 1 : 0)
+            - (input.WasKeyPressed(Key.Q) || input.WasKeyPressed(Key.PageUp) || (lb && !_lb) ? 1 : 0);
+        (_lb, _rb) = (lb, rb);
+        var typed = typing && input.TypedText.Length > 0 ? input.TypedText : null;
+        return new MenuInput(x, y, select, cancel, pointer, click, scroll, second, x2, y2, select2, cancel2, held, dt,
+            typed, typing && input.WasKeyPressed(Key.Backspace), tab);
     }
 
     private readonly System.Diagnostics.Stopwatch _frameClock = System.Diagnostics.Stopwatch.StartNew();

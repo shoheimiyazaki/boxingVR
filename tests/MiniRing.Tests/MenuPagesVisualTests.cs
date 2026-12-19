@@ -81,6 +81,45 @@ public sealed class MenuPagesVisualTests
         PngWriter.WriteRgba(Path.Combine(OutDir(), "menu_portraits_large.png"), width, height, pixels);
     }
 
+    /// <summary>作成画面（ファイター作成）: ランダムを何度か押した画面と、スライダーを動かす前後の画面を撮る（.visualcheck/maker_*.png）。</summary>
+    [TestMethod]
+    public void MakerPage_Renders_RandomRollsAndSliderMoves()
+    {
+        var outDir = OutDir();
+        var root = Path.Combine(outDir, "maker-test");
+        if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); }
+        using var menu = new MatchMenu(Path.Combine(root, "replays"), Path.Combine(root, "settings.json"), loadPortraits: true, campaignDirectory: Path.Combine(root, "campaign"),
+            userFighterRoot: Path.Combine(root, "fighters"));
+        menu.Heads.Synchronous = true;
+        menu.State.SeedMaker(20261219);
+        using var renderer = new HeadlessRenderer(Width, Height);
+        while (menu.State.TopIndex != (int)TopItem.Maker) { menu.Handle(Move(y: 1)); }
+        menu.Handle(new MenuInput(Confirm: true));
+        Assert.AreEqual(MenuPage.Maker, menu.State.Page);
+        for (var roll = 0; roll < 6; roll++)
+        {
+            menu.Handle(new MenuInput(Pointer: MakerLayout.ButtonCenter((int)MakerButton.RandomAll), Click: true));
+            Render(renderer, menu, $"maker_roll_{roll}.png");
+        }
+
+        // 顔の寸法のタブ: 先頭のスライダーを動かす前後。
+        menu.Handle(new MenuInput(Pointer: MakerLayout.TabCenter((int)MakerTab.Dimensions), Click: true));
+        Render(renderer, menu, "maker_dimensions_before.png");
+        for (var i = 0; i < 12; i++) { menu.Handle(Move(x: 1)); }
+        Render(renderer, menu, "maker_dimensions_after.png");
+        menu.Handle(new MenuInput(Pointer: MakerLayout.TabCenter((int)MakerTab.Parts), Click: true));
+        Render(renderer, menu, "maker_parts.png");
+        menu.Handle(new MenuInput(Pointer: MakerLayout.TabCenter((int)MakerTab.Basic), Click: true));
+        menu.Handle(new MenuInput(Confirm: true)); // 名前を打つ
+        menu.Handle(new MenuInput(Typed: "あ"));
+        Render(renderer, menu, "maker_typing.png");
+        menu.Handle(new MenuInput(Confirm: true)); // 入力を終える
+        menu.Handle(new MenuInput(Pointer: MakerLayout.ButtonCenter((int)MakerButton.Save), Click: true));
+        Assert.IsTrue(File.Exists(Directory.GetFiles(Path.Combine(root, "fighters"), "fighter.json", SearchOption.AllDirectories).FirstOrDefault() ?? ""), "the saved fighter file exists");
+        Render(renderer, menu, "maker_saved.png");
+        Assert.IsEmpty(Unfit.Where(u => u.StartsWith("maker_", StringComparison.Ordinal) && !u.StartsWith("maker_typing", StringComparison.Ordinal)), string.Join("\n", Unfit));
+    }
+
     [TestMethod]
     public void EveryMenuPage_Renders()
     {
