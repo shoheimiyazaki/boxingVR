@@ -666,6 +666,11 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// </summary>
     private static MotionFrame CorrectedAim(MotionFrame frame, in FighterSense sense)
     {
+        if (float.TryParse(Environment.GetEnvironmentVariable("BLADE_ROLL"), out var rollDeg) && rollDeg != 0f)
+        {
+            frame = frame with { Edge = SwordMotion.Perpendicular(Vector3.Transform(frame.Edge, Quaternion.CreateFromAxisAngle(frame.Blade, rollDeg * MathF.PI / 180f)), frame.Blade) };
+        }
+
         var gain = float.TryParse(Environment.GetEnvironmentVariable("BLADE_AIM"), out var g) ? g : 0f;
         var weapon = sense.SelfWeapon;
         if (gain <= 0f || !weapon.Held || weapon.Edge == default)
@@ -677,7 +682,8 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
         var velocity = sense.Self.InverseRotate(weapon.TipVelocity);
         var across = velocity - (Vector3.Dot(velocity, bladeNow) * bladeNow);
         var speed = across.Length();
-        var follow = Math.Clamp((speed - 4f) / 6f, 0f, 1f) * gain;
+        float Env(string n, float d) => float.TryParse(Environment.GetEnvironmentVariable(n), out var v) ? v : d;
+        var follow = Math.Clamp((speed - Env("BLADE_AIM_LO", 4f)) / Env("BLADE_AIM_SPAN", 6f), 0f, 1f) * gain;
         if (follow <= 0f)
         {
             return frame;
