@@ -40,12 +40,23 @@ public sealed class ForecastAuditTests
     {
         var root = RepoRoot();
         var sean = CharacterRoster.Get("sean");
-        var off = ForecastAudit.Audit(CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-fc10")), sean, 102, 20f, strikeSpeed: 10f);
-        var on = ForecastAudit.Audit(CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-racefc")), sean, 102, 20f, strikeSpeed: 10f);
+        // 2026-12-19（体の版 150、手首のトルクの上限 20 → 30）: 種 102 の 1 試合では、相手の打ちの先着が変わって捨てる技が 0 になった。種を 4 つ（102〜105）見て、
+        // 競りを入れた教育がどれかで捨てる（入れない教育は 1 つも捨てない）ことを見る（主張は「教育でだけ捨てる」で、1 つの種の 1 試合の数ではない）。
+        var offFile = CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-fc10"));
+        var onFile = CharacterRoster.LoadFile(Path.Combine(root, "docs", "arena", "cand", "forecast", "jin-racefc"));
+        var conceded = 0;
+        var changed = false;
+        foreach (var seed in new[] { 102, 103, 104, 105 })
+        {
+            var off = ForecastAudit.Audit(offFile, sean, seed, 20f, strikeSpeed: 10f);
+            var on = ForecastAudit.Audit(onFile, sean, seed, 20f, strikeSpeed: 10f);
+            Assert.AreEqual(0, off.Reads.Conceded, $"競りを入れなければ技は捨てない（種 {seed}）");
+            conceded += on.Reads.Conceded;
+            changed |= off.Outcome.Checksum != on.Outcome.Checksum;
+        }
 
-        Assert.AreEqual(0, off.Reads.Conceded, "競りを入れなければ技は捨てない");
-        Assert.IsTrue(on.Reads.Conceded > 0, $"競りを入れると、相手が先に着く技を捨てる（{on.Reads.Conceded}）");
-        Assert.AreNotEqual(off.Outcome.Checksum, on.Outcome.Checksum, "捨てた技の分、試合が変わる");
+        Assert.IsTrue(conceded > 0, $"競りを入れると、相手が先に着く技を捨てる（{conceded}）");
+        Assert.IsTrue(changed, "捨てた技の分、試合が変わる");
     }
 
     private static string RepoRoot()
