@@ -89,13 +89,15 @@ public sealed class GroundStompDropTrace
 
             game.Step(default, Dt);
             var c = game.Cpu;
-            var line = string.Create(CultureInfo.InvariantCulture, $"T {t:0.000} pelvisY {c.PelvisPosition.Y:0.000} vy {c.PelvisVelocity.Y:0.00} target {c.HoverHeightTarget:0.000} crouch {c.CrouchForProbe:0.000}");
-            foreach (var h in game.RecentHits.Where(h => h.Attacker == c && h.Victim == victim && h.Kick))
+            var ankleY = MathF.Min(c.AnklePosition(Hand.Left).Y, c.AnklePosition(Hand.Right).Y);
+            var footVy = MathF.Min(c.HeelVelocity(Hand.Left).Y, c.HeelVelocity(Hand.Right).Y);
+            var line = string.Create(CultureInfo.InvariantCulture, $"T {t:0.000} pelvisY {c.PelvisPosition.Y:0.000} vy {c.PelvisVelocity.Y:0.00} ankleY {ankleY:0.000} footVy {footVy:0.00} target {c.HoverHeightTarget:0.000}");
+            foreach (var h in game.RecentHits.Where(h => h.Attacker == c && h.Victim == victim))
             {
-                line += string.Create(CultureInfo.InvariantCulture, $"  HIT mass {h.ImpactMass:0.0} share {h.BodyShare:0.00} speed {h.Speed:0.0}");
+                line += string.Create(CultureInfo.InvariantCulture, $"  HIT kick {h.Kick} mass {h.ImpactMass:0.0} share {h.BodyShare:0.00} speed {h.Speed:0.0}");
             }
 
-            if (t > 4.5f && n % 6 == 0 || line.Contains("HIT"))
+            if (t > 6.95f && t < 7.5f && n % 3 == 0 || line.Contains("HIT"))
             {
                 Console.WriteLine(line);
             }
