@@ -38,6 +38,7 @@ REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 HALL_WIN=$(printf '%s' "$HALL" | tr '/' '\\')
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+SENT_CONFIRM=$(git show HEAD:docs/arena/confirm.jsonl | wc -l)
 SEND=rt-send-$$; git branch -f "$SEND" HEAD >/dev/null
 git bundle create -q "$WORK/rt.bundle" "$SEND"
 git branch -D "$SEND" >/dev/null
@@ -74,7 +75,9 @@ fi
 mkdir -p "$WORK/back"
 scp -q -r "$HOST:$REMOTE_FWD/src/$HALL" "$WORK/back/"
 scp -q "$HOST:$REMOTE_FWD/src/docs/arena/confirm.jsonl" "$WORK/confirm.jsonl"
-rm -rf "$HALL"
-mv "$WORK/back/$(basename "$HALL")" "$HALL"
-mv "$WORK/confirm.jsonl" docs/arena/confirm.jsonl
+# Lay the remote hall over the local one instead of replacing it: another run on another host (or local work) may have added files
+# to the hall since this run was sent, and replacing the folder deleted them (2026-12-19: evo/ and brain/ were lost that way).
+cp -r "$WORK/back/$(basename "$HALL")/." "$HALL/"
+# confirm.jsonl is an append-only log: append only the lines this run added after the sent commit's copy.
+tail -n +"$((SENT_CONFIRM + 1))" "$WORK/confirm.jsonl" >> docs/arena/confirm.jsonl
 exit "$RC"
