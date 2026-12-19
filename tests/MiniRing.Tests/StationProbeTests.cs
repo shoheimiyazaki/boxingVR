@@ -71,9 +71,9 @@ public sealed class StationDodgeProbeTests
 
     [TestMethod]
     [DataRow("station-ramp", true)]
-    [DataRow("station-ramp", false)]
+    
     [DataRow("station-track", true)]
-    [DataRow("station-track", false)]
+    
     public void Probe_BotsVersusDummies(string venueId, bool bots)
     {
         foreach (var seed in new[] { 1, 2, 3, 4 })

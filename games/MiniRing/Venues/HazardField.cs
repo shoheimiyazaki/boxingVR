@@ -49,8 +49,8 @@ public sealed class HazardField
     /// <summary>電車の先読みの刻み [s]（電車は箱の長さ 10〜20 m で、1 刻み 3.5 m 進んでも通り道は途切れない）。</summary>
     public const float TrainStep = 0.25f;
 
-    /// <summary>電車の先の危なさを割り引く時間 [s]: この時間先に通る所は e⁻¹ 倍（鉄球より長い: 電車が来るまでに動ける時間が長い）。</summary>
-    public const float TrainDiscount = 3f;
+    /// <summary>電車の先の危なさを割り引く時間 [s]: この時間先に通る所は e⁻¹ 倍（鉄球より長い: 電車は遠くから来て、通り道を出るのに数秒かかる（歩いて 2〜3 m ≈ 1〜2 s、ステップの足場がなければもっと）ので、手がかりが出た時点から逃げ始められるよう、来るまでの 7 s を割り引きすぎない）。</summary>
+    public const float TrainDiscount = 6f;
 
     /// <summary>先読みした電車の 1 点: 箱（中心・半分の大きさ・向き）とその時の重み（時間の割り引き × 運動エネルギーの危なさ）。</summary>
     private readonly record struct TrainSample(Vector3 Center, Vector3 Half, Quaternion Inverse, float Weight);
