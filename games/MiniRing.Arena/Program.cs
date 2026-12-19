@@ -3094,6 +3094,7 @@ static int TvScoutCommand(Options o)
             accelLogs[seed] = accel;
             var lastVelocity = new Dictionary<string, System.Numerics.Vector3>();
             var lastTime = 0f;
+            var wasWielding = new Dictionary<string, bool>();
             var first = true;
             return time =>
             {
@@ -3105,6 +3106,14 @@ static int TvScoutCommand(Options o)
                     foreach (var hand in new[] { MiniRing.Hand.Left, MiniRing.Hand.Right })
                     {
                         var key = $"{who}.{hand}";
+                        // 握っていた武器を放した（折れて捨てた・落とした）瞬間を残す（読むだけ。折れた回数と並べて数える）。
+                        var wields = fighter.Wields(hand);
+                        if (wasWielding.TryGetValue(key, out var was) && was && !wields)
+                        {
+                            holdLog.AppendLine(string.Create(CultureInfo.InvariantCulture, $"letgo: {key} t={time:0.00}"));
+                        }
+
+                        wasWielding[key] = wields;
                         var forearmId = fighter.ForearmId(hand);
                         var upperId = fighter.UpperArmId(hand);
                         if (first && fighter.Voxels is { } vox)
