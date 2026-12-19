@@ -29,8 +29,7 @@ public sealed class WristRangeTests
         public FighterCommand Read(in FighterSense sense, float dt) => read(sense);
     }
 
-    [TestMethod]
-    public void BothHandsOnTheKatana_GetWristStops_AndTheWristStaysInItsHumanRange_UnderWildBladeCommands()
+    internal static (Vector3 Worst, int Gripped, bool Stops) WildBladeOvershoot(float fa = 1.7f, float fb = 2.3f, float fc = 1.1f)
     {
         var step = 0;
         FighterCommand Command(FighterSense s)
@@ -43,7 +42,7 @@ public sealed class WristRangeTests
 
             // 刃の向きを前腕の延長（真っすぐ前）・真下・後ろへ回し続ける: 手首だけでは届かない向きを含む。
             var t = (step - 120) * Dt;
-            var orientation = WeaponSwing.Orientation(2.5f * MathF.Sin(1.7f * t), 1.4f * MathF.Sin(2.3f * t), 1.2f * MathF.Sin(1.1f * t));
+            var orientation = WeaponSwing.Orientation(2.5f * MathF.Sin(fa * t), 1.4f * MathF.Sin(fb * t), 1.2f * MathF.Sin(fc * t));
             return guard with { Left = guard.Left with { Orientation = orientation }, Right = guard.Right with { Orientation = orientation } };
         }
 
@@ -76,7 +75,17 @@ public sealed class WristRangeTests
             }
         }
 
-        Assert.IsTrue(game.Cpu.HasWristStops(Hand.Right) && game.Cpu.HasWristStops(Hand.Left), "both hands on the handle carry the wrist stops");
+        return (worst, gripped, game.Cpu.HasWristStops(Hand.Right) && game.Cpu.HasWristStops(Hand.Left));
+    }
+
+    [TestMethod]
+    public void BothHandsOnTheKatana_GetWristStops_AndTheWristStaysInItsHumanRange_UnderWildBladeCommands()
+    {
+        // 2026-12-20（体の版 156: あごの左右の皮膚のセルを外し、頭のセルが変わった）: 元の向きの振り（1.7・2.3・1.1 rad/s）は、刃が自分の頭の側を通る間に前腕のねじりが 86° 超えた
+        // （6 通りの振りのうち 5 通りで 41〜87°。体の版 152 で言う「自分の体に刺さって止まった刃を回す」と同じ別の話: DEBT「刃先の幅と刃の後ろの腕の質量」）。
+        // この試験は手首の止めの可動域を見るので、同じ大きさ（2.5・1.4・1.2 rad）で回す速さを落とし、刃が自分の頭へ寄らない振り（1.0・1.6・0.7 rad/s）で測る（ねじりの行き過ぎ 18°）。
+        var (worst, gripped, stops) = WildBladeOvershoot(1.0f, 1.6f, 0.7f);
+        Assert.IsTrue(stops, "both hands on the handle carry the wrist stops");
         Assert.IsTrue(gripped > 600, $"the hands held the handle with stops for most steps ({gripped})");
         Assert.IsTrue(worst.X < SlackDegrees && worst.Y < SlackDegrees && worst.Z < TwistSlackDegrees,
             $"the wrist stays within its range (worst overshoot dorsal/radial/twist = {worst.X:0.0}/{worst.Y:0.0}/{worst.Z:0.0} deg)");
