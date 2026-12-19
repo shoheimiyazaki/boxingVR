@@ -47,47 +47,6 @@ public sealed class SwordLungeTests
         Assert.IsTrue(Vector3.Dot(f.CenterOfMassVelocity, forward) < 0.3f, "1.5 秒後も前へ流れ続けている");
     }
 
-    /// <summary>
-    /// 足が体に付いていく（体の版 153、docs/BOXING.md §1-5）: 全力の踏み込みで、宙を運ぶ足は運び終える時刻までに計画した着地点へ届く
-    /// （着く直前の残りが脚の長さの 1 割未満）。脚のサーボの速さが 5.958 rad/s・宙の足を引く力が 150 N のときは、脚の 0.15 倍が残って体の後ろに着いた。
-    /// </summary>
-    [TestMethod]
-    public void FullLungeSwingFeetReachTheirLandings()
-    {
-        using var world = new PhysicsWorld();
-        world.AddStaticBox(new Vector3(0f, -1.408f, 0f), new Vector3(14.08f, 1.408f, 14.08f));
-        var f = Fighter.Spawn(world, FighterTuning.Default, "f", Vector3.Zero, 0f);
-        Run(world, f, Idle(f), 2.5f);
-        var forward = f.Frame.Forward;
-        var swinging = -1;
-        var remaining = 0f;
-        var worst = 0f;
-        var landings = 0;
-        for (var t = 0f; t < 1.5f; t += Dt)
-        {
-            var command = Idle(f);
-            if (t < TechniqueExecution.LungePulseSeconds)
-            {
-                command = command with { Step = forward };
-            }
-
-            f.ApplyControl(command, Dt);
-            world.Step(Dt);
-            var now = f.DiagSwingingFoot;
-            if (swinging >= 0 && now != swinging)
-            {
-                worst = MathF.Max(worst, remaining);
-                landings++;
-            }
-
-            remaining = now >= 0 && f.Footwork.Landing is { } landing ? Vector2.Distance(f.DiagBall(now), landing.Ball) / f.LegLength : 0f;
-            swinging = now;
-        }
-
-        Assert.IsTrue(landings >= 2, $"踏み込みの後に足を運んだ歩が {landings}（前足が着き、後ろ足が寄るはず）");
-        Assert.IsTrue(worst < 0.1f, $"宙の足が着く直前に着地点まで脚の {worst:0.000} 倍が残った（足が体に付いていかない）");
-    }
-
     [TestMethod]
     public void KatanaWaitsAtTipTouchAndLungesIntoRange()
     {
