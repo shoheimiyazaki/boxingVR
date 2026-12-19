@@ -103,7 +103,9 @@ public sealed record VenueSwing(string Name, float[] Pivot, float Length, float 
 /// <param name="YawDegrees">Y 軸まわりの回転 [度]（<see cref="VenuePiece.YawDegrees"/> と同じ向き）。</param>
 /// <param name="Material">材質: <c>concrete</c> か <c>brick</c>。</param>
 /// <param name="Cell">セルの大きさ [m]。</param>
-public sealed record VenueWall(string Name, float[] Center, float[] Half, float YawDegrees = 0f, string Material = "concrete", float Cell = 0.05f)
+/// <param name="Bond">足元の留め: <c>rigid</c>（既定。動かない点へ切れない溶接: 近道、docs/DEBT.md「解体現場」）か <c>mortar</c>（目地のモルタルの引張の強さ × 支えに載っている面積の力で切れる。
+/// 切れた板は支えを離れて落ちる。床の板はこちら）。</param>
+public sealed record VenueWall(string Name, float[] Center, float[] Half, float YawDegrees = 0f, string Material = "concrete", float Cell = 0.05f, string Bond = "rigid")
 {
     /// <summary>1 つの会場に置ける壁の上限。</summary>
     public const int MaxWalls = 32;
@@ -167,6 +169,11 @@ public sealed record VenueWall(string Name, float[] Center, float[] Half, float 
             throw new ArgumentException($"{Where()}: YawDegrees は −360〜360 です。");
         }
 
+        if (Bond is not ("rigid" or "mortar"))
+        {
+            throw new ArgumentException($"{Where()}: Bond は rigid・mortar のどちらかです（{Bond}）。");
+        }
+
         if (Material is not ("concrete" or "brick"))
         {
             throw new ArgumentException($"{Where()}: Material は concrete・brick のどちらかです（{Material}）。");
@@ -181,7 +188,7 @@ public sealed record VenueWall(string Name, float[] Center, float[] Half, float 
     /// <summary>配列の中身まで値で比べる。</summary>
     public bool Equals(VenueWall? other) =>
         other is not null && Name == other.Name && Center.SequenceEqual(other.Center) && Half.SequenceEqual(other.Half)
-        && YawDegrees.Equals(other.YawDegrees) && Material == other.Material && Cell.Equals(other.Cell);
+        && YawDegrees.Equals(other.YawDegrees) && Material == other.Material && Cell.Equals(other.Cell) && Bond == other.Bond;
 
     public override int GetHashCode() => HashCode.Combine(Name, YawDegrees, Material, Cell);
 }
