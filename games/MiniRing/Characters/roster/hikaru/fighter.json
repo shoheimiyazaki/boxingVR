@@ -289,6 +289,15 @@
       "heldOut": "seeds 401-412 (not used to choose): self-burn share 6.9% -> 6.5%; pooled over 96 bouts bouts with any self-burn 60 -> 36, paired less 52 / more 23, mean cells per bout 457 -> 339 (heavy tailed, not significant). educonfirm: weighted 147.9 -> 175.1 (no significant difference), win points 0.854 -> 0.750 (no significant difference), taken 71.5 -> 54.1 (no significant difference)",
       "adopted": true,
       "note": "Education only (Lunge is a value file the bot reads; no body, physics or bot code change). Commands in docs/LIGHTSABER.md section 'Hikaru self-burn'. Re-run after the weapon block/parry defence branch lands."
+    },
+    {
+      "kind": "education",
+      "date": "2026-12-19",
+      "from": "origin education; candidate = weaponBot.Defense + docs/arena/cand/blockparry/sab_p4.json (Mode 3, Reach, BlockMargin 0.3, BlockStay 1, HandSpeed 7.15, TurnSpeed 11.9, ReactDelay 0.03, InterceptGap 0.8, BlockWhenExposed off, Race on, RaceLead 0)",
+      "goal": "more blade-on-blade parries between lightsabers (docs/WEAPON_DEFENSE.md section 21: attempts 35 -> 847, excitement 4.3 -> 11.6 in the Hikaru mirror)",
+      "heldOut": "educonfirm seeds 8101-8108 (not used to choose) x konrad,jin,edgar,sean,hikaru, 40 s: weighted score 144.3 -> 128.3 (no significant difference), win points 0.663 -> 0.600 (no significant difference), taken points 67.3 -> 105.2 (worse in 8 of 8 seeds, 95% interval +13.0 to +62.7). By opponent (weighted): konrad 97 -> 27, jin 151 -> 122, sean 274 -> 180, edgar 157 -> 259; mirror (hikaru) 42 -> 55, wins-losses 1-6 -> 4-4",
+      "adopted": false,
+      "note": "Not adopted as Hikaru's education. Against iron and wood weapons the saber burns through and there is nothing to parry, so dropping the own attack to defend only costs taken points. It helps in the mirror only (a saber can parry a saber). The education has no per-opponent layer for weaponBot (education.vs covers the style only), so the mirror-only value set cannot be written yet; if a weaponBot layer by opponent is added, put Race there for hikaru. Raw lines: docs/arena/weapon_parry_2/edu_hikaru.txt"
     }
   ],
   "locales": {

@@ -69,6 +69,84 @@ public static class CameraFollow
         return new Vector3(MathF.Sin(baseYaw + turn), 0f, MathF.Cos(baseYaw + turn));
     }
 
+    /// <summary>
+    /// 手前の物に隠れないための、目を上げる高さ [m]（0 以上、見た目だけ）: 目 <paramref name="eye"/> から見たい点 <paramref name="targets"/> のどれかへの線が、
+    /// 会場の部品（<paramref name="boxes"/>: 中心・半分の大きさ・向きの逆）に遮られなくなるまで、<paramref name="step"/> ずつ <paramref name="maxLift"/> まで上げる。
+    /// 部品は少しだけ縮めて見る（足場の面に接して立つ体を、その足場が遮るとは数えない）。
+    /// </summary>
+    public static float OcclusionLift(Vector3 eye, IReadOnlyList<Vector3> targets, IReadOnlyList<(Vector3 Center, Vector3 Half, Quaternion Inverse)> boxes, float step, float maxLift)
+    {
+        for (var lift = 0f; lift <= maxLift; lift += step)
+        {
+            var from = eye + new Vector3(0f, lift, 0f);
+            var clear = true;
+            foreach (var target in targets)
+            {
+                foreach (var box in boxes)
+                {
+                    if (SegmentHits(from, target, box.Center, box.Half - new Vector3(0.05f), box.Inverse))
+                    {
+                        clear = false;
+                        break;
+                    }
+                }
+
+                if (!clear)
+                {
+                    break;
+                }
+            }
+
+            if (clear)
+            {
+                return lift;
+            }
+        }
+
+        return maxLift;
+    }
+
+    /// <summary>線分 a→b が、向き付きの箱（中心・半分の大きさ・向きの逆）と交わるか（スラブ法）。</summary>
+    public static bool SegmentHits(Vector3 a, Vector3 b, Vector3 center, Vector3 half, Quaternion inverse)
+    {
+        if (half.X <= 0f || half.Y <= 0f || half.Z <= 0f)
+        {
+            return false;
+        }
+
+        var p = Vector3.Transform(a - center, inverse);
+        var d = Vector3.Transform(b - center, inverse) - p;
+        var (t0, t1) = (0f, 1f);
+        for (var axis = 0; axis < 3; axis++)
+        {
+            var (pa, da, ha) = axis switch { 0 => (p.X, d.X, half.X), 1 => (p.Y, d.Y, half.Y), _ => (p.Z, d.Z, half.Z) };
+            if (MathF.Abs(da) < 1e-6f)
+            {
+                if (MathF.Abs(pa) > ha)
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            var (u0, u1) = ((-ha - pa) / da, (ha - pa) / da);
+            if (u0 > u1)
+            {
+                (u0, u1) = (u1, u0);
+            }
+
+            t0 = MathF.Max(t0, u0);
+            t1 = MathF.Min(t1, u1);
+            if (t0 > t1)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>減衰のバネ（指数的に近づく。フレーム間隔に依らず同じ軌跡）。</summary>
     public static float Blend(float rate, float dt) => 1f - MathF.Exp(-MathF.Max(0f, rate) * MathF.Max(0f, dt));
 

@@ -1267,6 +1267,39 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>
+    /// 手の支え（体の版 154、<see cref="HeldSupport"/>）: 握られた武器が打たれるとき、握りの点につながった腕と体の有効質量（関節でつながった体が、その点に打たれる向きの撃力を
+    /// 受けたときの質量 <see cref="Fighter.ArticulatedMass"/> から、武器そのものを除いた分）。折れの判定が、物が自由に飛んでいる前提でなく、握りが腕の質量で押さえられた梁として
+    /// 曲げを数える（<see cref="VoxelBending"/> の BeamHold）。打たれる向きは、相手の中心から武器の中心への向きのうち武器の軸に直角な分（打撃の前の姿勢から）。
+    /// 握られていない・はめる物・握りが無い物は null。両手持ちの添え手の腕は数えない（DEBT）。
+    /// </summary>
+    private VoxelContact.Grip? GripOf(Weapon weapon, BodyState weaponBefore, Vector3 otherCenter)
+    {
+        if (!HeldSupport || Weapon.IsWorn(weapon.Kind) || HolderOf(weapon) is not { } holder || holder.WieldedGrip(HandOf(weapon)) is not { } gripLocal)
+        {
+            return null;
+        }
+
+        var axis = Vector3.Transform(Vector3.UnitX, weaponBefore.Orientation);
+        var push = weaponBefore.Position - otherCenter;
+        push -= axis * Vector3.Dot(push, axis);
+        if (push.LengthSquared() < 1e-10f)
+        {
+            return null;
+        }
+
+        var point = weaponBefore.Position + Vector3.Transform(gripLocal, weaponBefore.Orientation);
+        var mass = MathF.Max(0f, holder.ArticulatedMass(weapon.Body.BodyId, point, Vector3.Normalize(push)) - _world.GetMass(weapon.Body.BodyId));
+        return mass > 0f ? new VoxelContact.Grip(point, mass) : null;
+    }
+
+    /// <summary>
+    /// 握られた武器の折れを、握りの手の支えを入れた梁（腕と体の有効質量を握りの点につなぐ + 握りから打たれた点までは片持ち梁の硬さ）で調べるか。
+    /// 既定は false（物が自由に飛んでいる前提。体の版 153 までと同じ）: 入れると折れる回数が増えた（VFC 3 組 × 種 8 × 2 ラウンドで武器の折れ 15 → 24、
+    /// 硬さだけなら 32。種 101〜108 でも同じ向き。docs/VOXEL_WEAPONS.md §3.3）。比べものの調べと将来の再検討用に残している。
+    /// </summary>
+    public bool HeldSupport { get; set; }
+
+    /// <summary>
     /// 握った手が武器を押し込む力 [N]（ワールド。握られていなければ 0）: この歩で腕が拳を目標へ押した力（両手なら 2 本の腕の和）。
     /// 武器の当たりは、武器そのものの運動エネルギーに加えて、この力のうち当たる向きの分が押し込む仕事でも斬り進む
     /// （<see cref="VoxelContact.Resolve"/> の drive）。引いている手・力の抜けた手は押し込まない。
@@ -1768,7 +1801,8 @@ public sealed partial class BoxingGame
                                 var behindA = pushed ? 0f : MassBehind(weapon);
                                 var behindB = pushed ? 0f : MassBehind(other);
                                 StepProfile.End(StepProfile.Slot.ClashPush, pushStart);
-                                pairs.Add(new VoxelContact.Pair(gridA, clashBefore, gridB, otherBefore, driveA, driveB, behindA, behindB, PressBeneath: false));
+                                pairs.Add(new VoxelContact.Pair(gridA, clashBefore, gridB, otherBefore, driveA, driveB, behindA, behindB, PressBeneath: false,
+                                    GripA: GripOf(weapon, clashBefore, otherBefore.Position), GripB: GripOf(other, otherBefore, clashBefore.Position)));
                                 pairAt.Add((ia, ib));
                             }
                         }
@@ -1933,7 +1967,7 @@ public sealed partial class BoxingGame
                         var selfPair = holds || deadHand is not null;
                         var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && (!_holderPushOnSelf || carry)); // 腕の質量を足す武器は、握った本人の体へ押す力も無し（腕が自分の体を押す力は内力。深く斬れるようになった分、振り抜きの自傷が 107 → 533 セルに増えた）
                         var carried = carry && !noPush && !selfPair ? CarriedBehind(weapon, weaponBefore, part.Body.BodyId, partBefore) : 0f; // 握った本人の体に当たるときは足さない（腕と当たる体が同じ連なり: その有効質量は意味を持たない）
-                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor, BlowBehindA: carried, WholeCellEdge: selfPair)); // 自分の体への当たりは刃先の楔を使わない（DEBT「刃先の幅と刃の後ろの腕の質量」(8)）
+                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor, BlowBehindA: carried, WholeCellEdge: selfPair, GripA: selfPair ? null : GripOf(weapon, weaponBefore, partBefore.Position))); // 自分の体への当たりは刃先の楔を使わない（DEBT「刃先の幅と刃の後ろの腕の質量」(8)）
                         pairAt.Add((pi, gi));
                     }
                 }
@@ -2039,7 +2073,7 @@ public sealed partial class BoxingGame
             }
 
             var carried = carry ? CarriedBehind(weapon, before, parent, parentBefore) : 0f;
-            var hit = VoxelContact.Resolve(weapon.Body, before, bridge.Body, parentBefore, drive, massBehindA: behind, pressBeneath: false, blowBehindA: carried);
+            var hit = VoxelContact.Resolve(weapon.Body, before, bridge.Body, parentBefore, drive, massBehindA: behind, pressBeneath: false, blowBehindA: carried, gripA: GripOf(weapon, before, parentBefore.Position));
             if (hit.Touched)
             {
                 _touchedBridgeScratch.Add(bridge);
@@ -2870,7 +2904,10 @@ public sealed partial class BoxingGame
         var direction = hit.Direction.LengthSquared() > 1e-12f ? Vector3.Normalize(hit.Direction) : Vector3.Normalize(velocity);
         var striker = MathF.Max(attacker.ArticulatedMass(strikerBody, hit.Point, direction, speed), strutMass);
         var struckMass = victim.ArticulatedMass(part.Body.BodyId, hit.Point, direction, speed);
-        var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, struckMass)));
+        // 倒れた相手を真上から蹴る・踏む: 床が相手を支えているので、当たる部位は 10 kg ほどでなく床ごと止まる（近道: FloorSupportShare）。
+        var floorSupport = kick && victim.State != FighterState.Standing ? Math.Clamp(-direction.Y, 0f, 1f) * _tuning.FloorSupportShare : 0f;
+        var floorBacked = struckMass / MathF.Max(1e-3f, 1f - floorSupport);
+        var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, floorBacked)));
         var impulse = (1f + VoxelContact.Restitution) * speed * reduced;
         var impactMass = impulse / speed;
         var (kind, normalized, armHand) = victim.Locate(part.Body.BodyId, hit.Point);
@@ -2884,11 +2921,11 @@ public sealed partial class BoxingGame
         cooldown[(attacker, hand)] = RehitCooldown;
         // 接触が 2 つの剛体だけで渡した分との差を、当たった点に作用・反作用で加える。
         var given = MathF.Abs(Vector3.Dot(hit.ImpulseOnB, hit.Normal));
-        var extra = direction * MathF.Max(0f, impulse - given);
+        var extra = direction * MathF.Max(0f, impulse - given) * (1f - floorSupport); // 床が受けた分は相手の体を動かさない
         var struckState = _world.GetState(part.Body.BodyId);
         var extraBlow = HeadBlow.At(struckState.Position, hit.Point, extra, speed);
         victim.SpreadImpulse(part.Body.BodyId, hit.Point, extra, struckMass); // 当たった部位は質量 × J / M_eff、残りは連なった体の木へ（軽い部位 1 つへ集めない: P9-3）
-        attacker.SpreadImpulse(strikerBody, hit.Point, -extra, striker);
+        attacker.SpreadImpulse(strikerBody, hit.Point, -(extra / MathF.Max(1e-3f, 1f - floorSupport)), striker);
         if (part.Body.BodyId == victim.Parts.Head)
         {
             victim.TwistHead(contactTwist + extraBlow); // 頭がねじられた分だけ脳しんとう（接触の回しと、足した力積の回し）

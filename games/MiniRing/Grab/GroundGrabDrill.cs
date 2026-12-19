@@ -41,7 +41,7 @@ public static class GroundGrabDrill
         var corners = new BoxingCorners("still", _ => new StandGuard(), _ => script, Referee: false, Ring: RingLayout.BalanceStage,
             CpuBody: new BodyBuild(Height: MathF.Cbrt(massRatio)), BreakActions: false);
         // 足の突っ張りの下限（体の版 146）は切る: このドリルのしきい値は、バックグラウンドの踏みつけが入る 145 までの強さで決めた（掴みの強さを測るドリルで、踏みつけの強さは測らない）。
-        using var game = new BoxingGame(FighterTuning.Default with { KickStrutShare = 0f }, seed: seed, corners: corners);
+        using var game = new BoxingGame(FighterTuning.Default with { KickStrutShare = 0f, FloorSupportShare = 0f }, seed: seed, corners: corners);
         var me = game.Player;
         var down = game.Cpu;
         var grab = new GroundGrab(tuning);

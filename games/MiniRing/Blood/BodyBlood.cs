@@ -296,6 +296,8 @@ internal sealed class BodyBlood
         var size = grid.CellSize;
         var area = size.X * size.Y;
         var retain = Retain * _look.SurfaceAdhesion * area; // 付着しやすいほど厚い膜が流れずに残る
+        // 体から滴る血は、濡れたセルの面（幅 size.X。濡れた筋は隣のセルへも広がるので、接触の半径はセル 1 つ分）で支えられてぶら下がり、1 つの大きな滴に育ってから離れる（傷の口より広いので、細かい点にならない）。
+        var dripVolume = MathF.Max(BloodFluid.DripVolume, BloodFluid.DripVolumeAt(size.X));
         _moves.Clear();
         _gone.Clear();
         foreach (var (index, cell) in cells)
@@ -340,17 +342,17 @@ internal sealed class BodyBlood
                 var moved = excess * MathF.Min(1f, speed * dt / size.X);
                 _moves.Add(new Move(index, best, moved));
             }
-            else if (cell.Volume >= BloodFluid.DripVolume + retain && AirBelow(grid, x, y, z, down))
+            else if (cell.Volume >= dripVolume + retain && AirBelow(grid, x, y, z, down))
             {
                 // 溜まった分だけ続けて離れる（多く出る傷では、1 歩に複数の滴。上限 <see cref="MaxDripsPerStep"/>）
-                var drops = Math.Min(MaxDripsPerStep, (int)((cell.Volume - retain) / BloodFluid.DripVolume));
+                var drops = Math.Min(MaxDripsPerStep, (int)((cell.Volume - retain) / dripVolume));
                 var at = Vector3.Transform(grid.CellCenter(x, y, z) + (down * size.X * 0.5f), toWorld);
                 for (var i = 0; i < drops; i++)
                 {
-                    drip(at, BloodFluid.DripVolume);
+                    drip(at, dripVolume);
                 }
 
-                _moves.Add(new Move(index, -1, drops * BloodFluid.DripVolume));
+                _moves.Add(new Move(index, -1, drops * dripVolume));
             }
         }
 

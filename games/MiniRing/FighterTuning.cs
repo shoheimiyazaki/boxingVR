@@ -494,6 +494,14 @@ public sealed record FighterTuning
     public float KickStrutShare { get; init; } = 1f;
 
     /// <summary>
+    /// 倒れた相手を真上から蹴り・踏みつけたとき、当たった部位を床が支えている割合（0..1、0 なら床を数えない = 体の版 151 まで）。連なった体の有効質量
+    /// （<see cref="Fighter.ArticulatedMass"/>）は床を知らないので、床に伏した体への踏みつけは相手が 10 kg ほどに見え、換算質量が軽い方（相手）に寄って足の質量・体重が渡るエネルギーに
+    /// 効かなかった。下向きの成分（真下 1）× この割合だけ床が受け止める（受けられる質量 = 部位の質量 ÷ (1 − 支え)）。床が受けた分は相手の体を床へ押し込まない。
+    /// 近道: 床を接触として解かず、当たる向きで決める（docs/DEBT.md「踏みつけ・蹴りの体重」）。
+    /// </summary>
+    public float FloorSupportShare { get; init; } = 0.9f;
+
+    /// <summary>
     /// 腰から打つ体（<see cref="HipDrive"/>）で、前へ打ち込む拳が腰を支えの中心から前へ運ぶ距離の上限 [m]（体重移動）。打ち込みの度合い（手の目標が足の基準より前へ出た割合）に比例。
     /// 捕捉点が足で受け止められる範囲（<c>KeepCaptureOverFeet</c>）で頭打ちになる。
     /// </summary>

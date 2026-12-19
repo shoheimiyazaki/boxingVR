@@ -27,7 +27,7 @@ internal static class TameshigiriLab
     private const float AfterSwing = 0.75f;
 
     public static readonly string[] OptionNames =
-        ["probe", "speeds", "tilts", "char", "form", "forms", "tune", "count", "spacing", "diameter", "height", "base", "node", "angle", "distance", "weld", "seed", "seeds", "out", "label", "video", "slow", "width", "height-px", "fps"];
+        ["probe", "speeds", "tilts", "char", "form", "forms", "tune", "tune-set", "jobs", "parallel", "count", "spacing", "diameter", "height", "base", "node", "angle", "distance", "weld", "seed", "seeds", "out", "label", "video", "slow", "width", "height-px", "fps"];
 
     /// <summary>
     /// 相手の見え方を、本物の相手の位置から <paramref name="shift"/> だけ手前へずらして渡す操作元（本物の相手は遠く、ボットには間合いの所に見える）。
@@ -59,8 +59,8 @@ internal static class TameshigiriLab
         public void CarryOver(IFighterControl previous) => inner.CarryOver(previous);
     }
 
-    /// <summary>竹 <paramref name="Index"/> に刃が初めて触れた瞬間（セルが削れた歩）の、触れた所の刃の速さ [m/s] と刃筋のずれ [deg]（その点の速さが刃の面から外れた角）。</summary>
-    internal sealed record Contact(int Index, float Time, float Speed, float EdgeDegrees, bool Swinging = false);
+    /// <summary>竹 <paramref name="Index"/> に刃が初めて触れた瞬間（セルが削れた歩）の、触れた所の刃の速さ [m/s] と刃筋のずれ [deg]（その点の速さが刃の面から外れた角）と、その点の高さ [m]（リングの面から）・握りから刃に沿った距離 [m]（Along）・竹の軸からの水平の距離 [m]（Gap）・速さの水平の成分 [m/s]（Across: 竹の軸を横切る速さ。縦の成分は竹の軸に沿って滑る）。</summary>
+    internal sealed record Contact(int Index, float Time, float Speed, float EdgeDegrees, bool Swinging = false, float Height = float.NaN, float Along = float.NaN, float Gap = float.NaN, float Across = float.NaN);
 
     /// <summary>竹の軸（鉛直）にいちばん近い刃の点（握りから切っ先まで）の、速さと刃筋のずれ。</summary>
     private static Contact ContactOf(BoxingGame game, Weapon stalk, int index, float time)
@@ -70,7 +70,7 @@ internal static class TameshigiriLab
         var axis = game.World.GetState(stalk.Body.BodyId).Position;
         var grip = Weapon.GripOf(sword.Kind).X;
         var tip = Weapon.TipOf(sword.Kind).X;
-        var best = (Distance: float.MaxValue, Velocity: Vector3.Zero);
+        var best = (Distance: float.MaxValue, Velocity: Vector3.Zero, Y: 0f, Along: 0f);
         for (var k = 0; k <= 40; k++)
         {
             var local = new Vector3(grip + ((tip - grip) * k / 40f), 0f, 0f);
@@ -78,11 +78,48 @@ internal static class TameshigiriLab
             var d = new Vector2(p.X - axis.X, p.Z - axis.Z).Length();
             if (d < best.Distance)
             {
-                best = (d, s.LinearVelocity + Vector3.Cross(s.AngularVelocity, p - s.Position));
+                best = (d, s.LinearVelocity + Vector3.Cross(s.AngularVelocity, p - s.Position), p.Y, (tip - grip) * k / 40f);
             }
         }
 
-        return new Contact(index, time, best.Velocity.Length(), MotionTools.MotionMetrics.EdgeOffPlaneDegrees(best.Velocity, s.Orientation));
+        return new Contact(index, time, best.Velocity.Length(), MotionTools.MotionMetrics.EdgeOffPlaneDegrees(best.Velocity, s.Orientation), Height: best.Y - game.Ring.SurfaceHeight, Along: best.Along, Gap: best.Distance, Across: new Vector2(best.Velocity.X, best.Velocity.Z).Length());
+    }
+
+    /// <summary>最後に竹を立てた歩の、本物の相手の頭と胸の中心の高さ [m]（リングの面から。首の高さの的を置く物差し）。</summary>
+    internal static (float Head, float Chest) LastTargetHeights { get; private set; }
+
+    /// <summary>
+    /// <c>--tune-set "Tempo=1.4,Lift=0.1"</c>: 型の値（教育の差分 <see cref="FormTune"/>）の一部を、名簿の値の上に置き換える（1 撃ずつ型を手で直すため）。
+    /// 変えられるのは型の経路・時計だけ（§1.8）。範囲は <see cref="FormTune.Validated"/> が見る。
+    /// </summary>
+    internal static FormTune Overridden(FormTune tune, string? set)
+    {
+        if (string.IsNullOrWhiteSpace(set))
+        {
+            return tune;
+        }
+
+        foreach (var pair in set.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var kv = pair.Split('=', 2, StringSplitOptions.TrimEntries);
+            if (kv.Length != 2 || !float.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || !float.IsFinite(v))
+            {
+                throw new ArgumentException($"--tune-set は 名前=数 をカンマで区切ります（'{pair}'）。");
+            }
+
+            tune = kv[0].ToLowerInvariant() switch
+            {
+                "tempo" => tune with { Tempo = v },
+                "twist" => tune with { Twist = v },
+                "lift" => tune with { Lift = v },
+                "lean" => tune with { Lean = v },
+                "reach" => tune with { Reach = v },
+                "follow" => tune with { Follow = v },
+                _ => throw new ArgumentException($"--tune-set の名前は Tempo・Twist・Lift・Lean・Reach・Follow です（'{kv[0]}'）。"),
+            };
+        }
+
+        return tune.Validated("tune-set");
     }
 
     /// <summary>1 回の試し斬り。<paramref name="watch"/> は物理の 1 歩ごとに、竹の様子（<see cref="BambooRow"/>）を添えて呼ぶ（動画・測りのため）。</summary>
@@ -107,7 +144,12 @@ internal static class TameshigiriLab
                 facing.Y = 0f;
                 facing = Vector3.Normalize(facing);
                 // 並びの中心: 振り始める歩の斬る人の胸から、型の間合いだけ正面へ（斬る人の足は、ボットが相手との間合いを取り終えた所にある）。
-                build = () => row = BambooRow.Build(game, spec, game.Player.ChestPosition + (facing * (range + spec.Distance)), facing);
+                build = () =>
+                {
+                    // 首の高さの物差し（読むだけ）: 立った相手（本物の相手、標準の体）の頭と胸の中心の、リングの面からの高さ。
+                    LastTargetHeights = (game.Cpu.HeadPosition.Y - game.Ring.SurfaceHeight, game.Cpu.ChestPosition.Y - game.Ring.SurfaceHeight);
+                    return row = BambooRow.Build(game, spec, game.Player.ChestPosition + (facing * (range + spec.Distance)), facing);
+                };
             });
         float swordMass = 0f;
         IReadOnlyList<StalkState> last = [];
@@ -161,6 +203,11 @@ internal static class TameshigiriLab
             return Probe(o, probe);
         }
 
+        if (o.Get("jobs") is { } jobs)
+        {
+            return Batch(o, jobs);
+        }
+
         var who = CharacterRoster.Get(o.Get("char") ?? "jin");
         var forms = o.List("forms", o.List("form", ["flow-kesa"]));
         var seeds = o.Int("seeds", 1, min: 1);
@@ -178,7 +225,8 @@ internal static class TameshigiriLab
         IReadOnlyList<StalkState>? hud = null; // 動画の隅の表示（今の竹の様子）
         foreach (var form in forms)
         {
-            var tune = tuneName == "textbook" ? FormTune.Identity : who.WeaponStyle?.Forms?.GetValueOrDefault(form) ?? FormTune.Identity;
+            var tune = Overridden(tuneName == "textbook" ? FormTune.Identity : who.WeaponStyle?.Forms?.GetValueOrDefault(form) ?? FormTune.Identity, o.Get("tune-set"));
+            Console.WriteLine(string.Create(c, $"{form} の型の値: Tempo {tune.Tempo:0.###} Twist {tune.Twist:0.###} Lift {tune.Lift:0.###} Lean {tune.Lean:0.###} Reach {tune.Reach:0.###} Follow {tune.Follow:0.###}"));
             var results = new List<TameshigiriResult>();
             for (var k = 0; k < seeds; k++)
             {
@@ -186,10 +234,12 @@ internal static class TameshigiriLab
                 results.Add(result);
                 cellsPerStalk = BambooCells(spec);
                 var energy = 0.5f * mass * result.TipPeak * result.TipPeak;
+                var tipLength = Weapon.TipOf(who.Weapon!.Value).X - Weapon.GripOf(who.Weapon!.Value).X;
+                Console.WriteLine(string.Create(c, $"相手の頭の中心 {LastTargetHeights.Head:0.000} m・胸の中心 {LastTargetHeights.Chest:0.000} m（リングの面から）"));
                 csv.AppendLine(string.Create(c,
                     $"{who.Id},{form},{tuneName},{seed0 + k},{spec.Count},{spec.Spacing:0.###},{spec.Diameter:0.###},{result.Cut},{result.CutMidway},{result.Stopped},{result.Score(cellsPerStalk):0.00},{result.TipPeak:0.00},{energy:0.0},{result.EdgeDegrees:0.0},"
                     + $"\"{string.Join(' ', result.Stalks.Select(s => s.Cut ? s.Top.ToString("0.00", c) : "-"))}\",\"{string.Join(' ', result.Stalks.Select(s => s.Cut ? s.CutAt.ToString("0.000", c) : "-"))}\",\"{string.Join(' ', Enumerable.Range(0, spec.Count).Select(i => contacts.FirstOrDefault(x => x.Index == i)?.Speed.ToString("0.0", c) ?? "-"))}\",\"{string.Join(' ', Enumerable.Range(0, spec.Count).Select(i => contacts.FirstOrDefault(x => x.Index == i)?.EdgeDegrees.ToString("0", c) ?? "-"))}\""));
-                Console.WriteLine(string.Create(c, $"{form} seed {seed0 + k}: 断った {result.Cut}/{spec.Count}（途中 {result.CutMidway}）・止まった {result.Stopped}・刃先 {result.TipPeak:0.0} m/s（{energy:0} J）・刃筋 {result.EdgeDegrees:0}° ・高さ {string.Join(' ', result.Stalks.Select(s => s.Cut ? s.Top.ToString("0.00", c) : "-"))}・触れた所の刃の速さ {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.Speed:0.0}@{x.Time:0.00}{(x.Swinging ? "" : "(技の外)")}"))} m/s・刃筋 {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.EdgeDegrees:0}°"))}"));
+                Console.WriteLine(string.Create(c, $"{form} seed {seed0 + k}: 断った {result.Cut}/{spec.Count}（途中 {result.CutMidway}）・止まった {result.Stopped}・刃先 {result.TipPeak:0.0} m/s（{energy:0} J）・刃筋 {result.EdgeDegrees:0}° ・高さ {string.Join(' ', result.Stalks.Select(s => s.Cut ? s.Top.ToString("0.00", c) : "-"))}・触れた所の刃の速さ {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.Speed:0.0}@{x.Time:0.00}{(x.Swinging ? "" : "(技の外)")}"))} m/s・刃筋 {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.EdgeDegrees:0}°"))}・触れた高さ {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.Height:0.00}"))} m・握りから {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.Along:0.00}/{tipLength:0.00}"))} m（軸から {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.Gap * 100f:0}"))} cm）・横切る速さ {string.Join(' ', contacts.Select(x => $"{x.Index}:{x.Across:0.0}"))} m/s・削れたセル {string.Join(' ', result.Stalks.Select(t => t.CellsLost))}"));
             }
 
             var heights = results.SelectMany(r => r.CutHeights).ToList();
@@ -237,6 +287,73 @@ internal static class TameshigiriLab
             Console.WriteLine($"動画: {video}");
         }
 
+        return 0;
+    }
+
+    /// <summary>
+    /// 一括（<c>--jobs file --parallel N --out csv</c>）: 1 回の起動で多数の振りを並列に回す（型の値を広く探すため。決定的: 1 つの振りの結果は並べ方に依らない）。
+    /// 行: <c>名前|型|tune-set|的の差分</c>（的の差分は <c>diameter=0.12,distance=0.05,base=1.03,count=2</c> のように、<c>--count</c> などと同じ名前。無い値は引数の的）。# で始まる行は飛ばす。
+    /// </summary>
+    private static int Batch(Options o, string jobsPath)
+    {
+        var who = CharacterRoster.Get(o.Get("char") ?? "jin");
+        var baseSpec = SpecFrom(o, TameshigiriSpec.Standard);
+        var tuneName = o.Get("tune") ?? "trained";
+        var c = CultureInfo.InvariantCulture;
+        var lines = File.ReadAllLines(jobsPath).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).ToArray();
+        var jobs = lines.Select(line =>
+        {
+            var f = line.Split('|');
+            if (f.Length < 2)
+            {
+                throw new ArgumentException($"--jobs の行は 名前|型|tune-set|的の差分 です（'{line}'）。");
+            }
+
+            var form = f[1].Trim();
+            var start = tuneName == "textbook" ? FormTune.Identity : who.WeaponStyle?.Forms?.GetValueOrDefault(form) ?? FormTune.Identity;
+            var tune = Overridden(start, f.Length > 2 ? f[2] : null);
+            var spec = baseSpec;
+            foreach (var kv in (f.Length > 3 ? f[3] : "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split('=', 2, StringSplitOptions.TrimEntries)))
+            {
+                var v = float.Parse(kv[1], c);
+                spec = kv[0] switch
+                {
+                    "count" => spec with { Count = (int)v },
+                    "spacing" => spec with { Spacing = v },
+                    "diameter" => spec with { Diameter = v },
+                    "height" => spec with { Height = v },
+                    "base" => spec with { BaseHeight = v },
+                    "node" => spec with { NodeSpacing = v },
+                    "angle" => spec with { RowAngle = v },
+                    "distance" => spec with { Distance = v },
+                    _ => throw new ArgumentException($"的の差分の名前が違います（'{kv[0]}'）。"),
+                };
+            }
+
+            return (Label: f[0].Trim(), Form: form, Tune: tune, Spec: spec.Validated());
+        }).ToArray();
+        var rows = new string[jobs.Length];
+        var done = 0;
+        var tipLength = Weapon.TipOf(who.Weapon!.Value).X - Weapon.GripOf(who.Weapon!.Value).X;
+        Parallel.For(0, jobs.Length, new ParallelOptions { MaxDegreeOfParallelism = o.Int("parallel", Environment.ProcessorCount, min: 1) }, i =>
+        {
+            var j = jobs[i];
+            var (r, _, contacts) = Run(who, j.Form, j.Tune, j.Spec, o.Int("seed", 1));
+            string Each(Func<Contact, string> f) => string.Join(' ', Enumerable.Range(0, j.Spec.Count).Select(k => contacts.FirstOrDefault(x => x.Index == k) is { } x ? f(x) : "-"));
+            rows[i] = string.Create(c,
+                $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Spec.Count},{j.Spec.Diameter:0.###},{j.Spec.Distance:0.###},{j.Spec.BaseHeight:0.###},"
+                + $"{r.Cut},{r.CutMidway},{r.Stopped},{r.TipPeak:0.0},{r.EdgeDegrees:0},\"{string.Join(' ', r.Stalks.Select(s => s.Cut ? s.Top.ToString("0.00", c) : "-"))}\",\"{Each(x => x.Height.ToString("0.00", c))}\",\"{Each(x => x.Speed.ToString("0.0", c))}\","
+                + $"\"{Each(x => x.Across.ToString("0.0", c))}\",\"{Each(x => (x.Along / tipLength).ToString("0.00", c))}\",\"{Each(x => x.EdgeDegrees.ToString("0", c))}\",\"{string.Join(' ', r.Stalks.Select(s => s.CellsLost))}\"");
+            var n = Interlocked.Increment(ref done);
+            if (n % 20 == 0 || n == jobs.Length)
+            {
+                Console.Error.WriteLine($"{n}/{jobs.Length}");
+            }
+        });
+        var outPath = o.Get("out") ?? throw new ArgumentException("--jobs には --out が要ります。");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath))!);
+        File.WriteAllText(outPath, "label,form,tempo,twist,lift,lean,reach,follow,count,diameter,distance,base,cut,cutMidway,stopped,tipPeakMps,edgeDeg,cutHeights,contactHeights,contactSpeeds,acrossSpeeds,alongFrac,contactEdgeDeg,cellsLost\n" + string.Join('\n', rows) + "\n");
+        Console.WriteLine($"書いた: {outPath}（{jobs.Length} 振り）");
         return 0;
     }
 

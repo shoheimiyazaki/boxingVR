@@ -64,6 +64,8 @@ internal static class HandleLab
         public int Blocks, Evasions;
         /// <summary>刃の受けの試み（<see cref="SwordsmanBot.Blocks"/> が増えた時）ごとの行方: 刃が触れた・打たれた・自分の技へ移った・何も起きずに解いた。</summary>
         public Dictionary<string, int> BlockOutcomes = [];
+        /// <summary>同じ行方のうち、相手の脅威が武器の刃だった試み（拳への受けを除く。受けの置き所が刃に合っているかを見る）。</summary>
+        public Dictionary<string, int> BladeOutcomes = [];
         /// <summary>「何も起きずに解いた」「次の受けへ」の内訳（<see cref="SwordsmanBot.BlockChange"/>、守りの時間切れ）。</summary>
         public Dictionary<string, int> BlockDetails = [];
         public float BlockSeconds;
@@ -122,6 +124,7 @@ internal static class HandleLab
         public Swing? Open => _open;
 
         private float _attemptStart = float.NaN;
+        private bool _attemptBlade;
 
         /// <summary>受けの試みが開いている間に、武器どうしが触れた（受けが相手の刃を捉えた）。</summary>
         public void Contact(float t) => CloseAttempt(t, "刃が触れた");
@@ -137,6 +140,11 @@ internal static class HandleLab
             }
 
             Side.BlockOutcomes[outcome] = Side.BlockOutcomes.GetValueOrDefault(outcome) + 1;
+            if (_attemptBlade)
+            {
+                Side.BladeOutcomes[outcome] = Side.BladeOutcomes.GetValueOrDefault(outcome) + 1;
+            }
+
             if (detail is not null)
             {
                 var key = outcome + " / " + detail;
@@ -184,6 +192,7 @@ internal static class HandleLab
                 {
                     CloseAttempt(t, "次の受けへ", counted.BlockChange ?? "?");
                     _attemptStart = t;
+                    _attemptBlade = counted.Plan is { } plan && plan.Threat.Line.Length >= 1e-4f;
                 }
                 else if (counted.Current is not null)
                 {
@@ -487,9 +496,12 @@ internal static class HandleLab
     ];
 
     /// <summary>名簿の id、または "bat"（名簿の jin の体と教科書で、日本刀の代わりにバットを両手で握る試験用のキャラ。名簿には足さない）。</summary>
-    internal static FighterCharacter Resolve(string id) => id == "bat"
+    internal static FighterCharacter Resolve(string id) => WeaponExcitementLab.WithOverlay(id == "bat"
         ? CharacterRoster.Get("jin") with { Id = "bat", Name = "バット", HudName = "バット", Weapon = WeaponKind.Bat }
-        : CharacterRoster.Get(id);
+        : CharacterRoster.Get(id), Overlay);
+
+    /// <summary>候補の教育の差分（<c>--overlay file.json</c>、weaponexcitement と同じ書き方）。null は名簿のまま。</summary>
+    internal static string? Overlay { get; set; }
 
     public static IReadOnlyList<Bout> Run(IReadOnlyList<Matchup> matchups, int bouts, float seconds, int seed, bool referee, int parallel, Overrides overrides, TextWriter progress)
     {
@@ -634,6 +646,25 @@ internal static class HandleLab
 
             var cells = string.Join(" | ", outcomes.Select(o => g.Sum(s => s.BlockOutcomes.GetValueOrDefault(o)).ToString(CultureInfo.InvariantCulture)));
             sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {Label(g.Key.Weapon)} | {g.Key.OpponentClass} | {total} | {cells} | {g.Sum(s => s.BlockSeconds) / total:0.00} |"));
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("#### 刃の受けの試みの行方（相手の脅威が武器の刃だった試みだけ。拳への受けを除く）");
+        sb.AppendLine();
+        sb.AppendLine(CultureInfo.InvariantCulture, $"| 武器 | 相手 | 試み | {string.Join(" | ", outcomes)} | 触れた割合（触れた ÷ 次の受け以外） |");
+        sb.AppendLine(CultureInfo.InvariantCulture, $"|---|---|---:|{string.Concat(outcomes.Select(_ => "---:|"))}---:|");
+        foreach (var g in groups)
+        {
+            var total = g.Sum(s => s.BladeOutcomes.Values.Sum());
+            if (total == 0)
+            {
+                continue;
+            }
+
+            var cells = string.Join(" | ", outcomes.Select(o => g.Sum(s => s.BladeOutcomes.GetValueOrDefault(o)).ToString(CultureInfo.InvariantCulture)));
+            var settled = total - g.Sum(s => s.BladeOutcomes.GetValueOrDefault("次の受けへ"));
+            var touched = g.Sum(s => s.BladeOutcomes.GetValueOrDefault("刃が触れた"));
+            sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {Label(g.Key.Weapon)} | {g.Key.OpponentClass} | {total} | {cells} | {F(settled == 0 ? double.NaN : 100.0 * touched / settled, "0")}% |"));
         }
 
         sb.AppendLine();

@@ -58,8 +58,9 @@ public sealed class CharacterFileTests
             // 2026-11-26: 剣の型を練習し直した剣士は、その比べ直しの結果を育ちの記録（record の kind: swordpractice）に残す（CLAUDE.md §1.8。エドガー、物理 103）。
             // 2026-12-11: 流れる型の選び方を比べ直した剣士は kind: formchoice（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 7 段）。
             // 2026-12-19: 別のキャラから写して作ったキャラは、何を写したかを kind: origin に残す（hikaru = jin の体と教育 ＋ ライトセーバー）。
+            // 2026-12-19: 試し斬りで探した型の値（採らなかった物も）は kind: tameshigiri（jin の首の高さの袈裟、docs/TAMESHIGIRI.md §6）。
             // 2026-12-19: 教育を比べ直して採った値は kind: education（hikaru の Lunge、docs/LIGHTSABER.md §9）。
-            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice" or "origin" or "education"), c.Id);
+            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice" or "origin" or "education" or "tameshigiri"), c.Id);
             var textbook = BotCatalog.Style(c.StyleName);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve(), c.Id);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve("marcus"), c.Id);

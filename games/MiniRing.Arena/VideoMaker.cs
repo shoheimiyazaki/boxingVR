@@ -1435,6 +1435,10 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         // 見る点を 2 人の真ん中より 0.9 m 下げ、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。
         var target = _mainMid - new Vector3(0f, 0.9f, 0f);
         var eye = target + (new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw)) * _mainReach) + new Vector3(0f, (0.14f * _mainReach) + (game.Venue?.ViewLift ?? 0f), 0f);
+        // 手前の柱・梁・壁が 2 人を隠すなら、隠れなくなるまで目を上げる（見た目だけ。急に跳ばないよう時定数で追う）。
+        var need = CameraFollow.OcclusionLift(eye, [game.Player.ChestPosition, game.Cpu.ChestPosition, _mainMid], OccludersOf(game), 0.25f, 0.6f * _mainReach);
+        _occlusionLift = continuing ? _occlusionLift + ((need - _occlusionLift) * CameraFollow.Blend(need > _occlusionLift ? 4f : 0.8f, 1f / fps)) : need;
+        eye += new Vector3(0f, _occlusionLift, 0f);
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.05f, 160f); // 遠景のビル（〜400 m 先）まで映す
     }
 
@@ -1495,6 +1499,25 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     private const float MainKeepSide = 1.745f;
 
     private int _mainFrame = int.MinValue;
+    private float _occlusionLift;
+
+    /// <summary>会場の部品・壁のうち、目と 2 人の間に入って隠しうる物の箱（ワールド）。</summary>
+    private static List<(Vector3 Center, Vector3 Half, Quaternion Inverse)> OccludersOf(BoxingGame game)
+    {
+        var boxes = new List<(Vector3, Vector3, Quaternion)>();
+        var surface = game.Ring.SurfaceCenter;
+        foreach (var piece in game.Venue?.Pieces ?? [])
+        {
+            boxes.Add((surface + piece.CenterVector, piece.HalfVector, Quaternion.Conjugate(piece.Orientation)));
+        }
+
+        foreach (var press in game.Venue?.Presses ?? [])
+        {
+            boxes.Add((surface + press.CenterVector, press.HalfVector, Quaternion.Identity));
+        }
+
+        return boxes;
+    }
     private Vector3 _mainMid;
     private float _mainReach;
     private float _mainLying;

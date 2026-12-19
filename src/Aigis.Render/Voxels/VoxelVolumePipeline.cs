@@ -46,6 +46,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         layout(location = 5) out float vBright;
         layout(location = 6) out float vOpen;
         layout(location = 7) flat out float vOpacity;
+        layout(location = 8) flat out float vShade;
         // The translucent passes draw the same vertices twice (depth only, then blended with LessOrEqual): the depth must match exactly.
         invariant gl_Position;
 
@@ -87,6 +88,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             vBright = 0.0;
             vOpen = 1.0;
             vOpacity = clamp(pc.style.x, 0.0, 1.0);
+            vShade = clamp(pc.style.y, 0.0, 1.0);
             if (texel.a < 0.5 || neighbour >= 0.5) {
                 gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // hidden face: one point outside the clip volume
                 return;
@@ -141,6 +143,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         layout(location = 5) in float vBright;
         layout(location = 6) in float vOpen;
         layout(location = 7) flat in float vOpacity;
+        layout(location = 8) flat in float vShade;
         layout(location = 0) out vec4 outColor;
 
         void main() {
@@ -152,7 +155,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             vec3 v = dot(toEye, toEye) > 1e-12 ? normalize(toEye) : n;
             float ndl = max(dot(n, key), 0.0);
             float hemi = mix(0.42, 0.66, n.y * 0.5 + 0.5); // tissues must stay told apart by colour
-            vec3 lit = vColor * (hemi + 0.5 * ndl);
+            vec3 lit = vColor * (hemi + 0.5 * ndl) * vShade; // vShade: how much of this stage light a dim room leaves
             lit = mix(lit, max(lit, vColor * 0.95), vBright); // bright surfaces (eye whites) read near their own colour in any light
 
             // Each cube's edges are slightly darker, so a carved surface reads as stacked blocks.
@@ -164,7 +167,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             float sheen = pow(max(dot(n, h), 0.0), 28.0) * 0.16;
             float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0) * 0.28 * smoothstep(0.6, 0.95, vOpen);
             // The opaque pipeline does not blend, so the alpha only matters to the translucent one.
-            outColor = vec4(lit + vec3(sheen) + rim * vec3(0.72, 0.82, 1.0), vOpacity);
+            outColor = vec4(lit + (vec3(sheen) + rim * vec3(0.72, 0.82, 1.0)) * vShade, vOpacity);
         }
         """;
 
@@ -220,13 +223,13 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         /// The push for one volume. <paramref name="m"/> (cell → world) is a row-vector affine matrix (world = cell × M), so world.x is
         /// dot((M11, M21, M31, M41), (cell, 1)) and so on; its last column must be (0, 0, 0, 1).
         /// </summary>
-        public static Push For(Matrix4x4 viewProjection, Matrix4x4 m, float opacity) => new()
+        public static Push For(Matrix4x4 viewProjection, Matrix4x4 m, float opacity, float shade = 1f) => new()
         {
             ViewProjection = viewProjection,
             CellRow0 = new Vector4(m.M11, m.M21, m.M31, m.M41),
             CellRow1 = new Vector4(m.M12, m.M22, m.M32, m.M42),
             CellRow2 = new Vector4(m.M13, m.M23, m.M33, m.M43),
-            Style = new Vector4(float.IsFinite(opacity) ? Math.Clamp(opacity, 0f, 1f) : 1f, 0f, 0f, 0f),
+            Style = new Vector4(float.IsFinite(opacity) ? Math.Clamp(opacity, 0f, 1f) : 1f, float.IsFinite(shade) ? Math.Clamp(shade, 0f, 1f) : 1f, 0f, 0f),
         };
     }
 
@@ -346,7 +349,7 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
 
         var set = resident.Set;
         _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _layout, 0, 1, &set, 0, null);
-        var push = Push.For(viewProjection, draw.CellToWorld, draw.Opacity);
+        var push = Push.For(viewProjection, draw.CellToWorld, draw.Opacity, draw.Shade);
         _vk.CmdPushConstants(cmd, _layout, ShaderStageFlags.VertexBit, 0, (uint)sizeof(Push), &push);
         _vk.CmdDraw(cmd, (uint)(draw.Volume.CellCount * 36), 1, 0, 0);
     }

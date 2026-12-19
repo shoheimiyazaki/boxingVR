@@ -259,7 +259,11 @@ public static class VoxelContact
     /// One pair for <see cref="ResolveFirst"/>: the arguments of <see cref="Resolve"/>.
     /// </summary>
     public readonly record struct Pair(VoxelBody A, BodyState ABefore, VoxelBody B, BodyState BBefore, Vector3 DriveA = default, Vector3 DriveB = default,
-        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true, float SpacingFactor = 1f, float BlowBehindA = 0f, bool WholeCellEdge = false);
+        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true, float SpacingFactor = 1f, float BlowBehindA = 0f, bool WholeCellEdge = false,
+        Grip? GripA = null, Grip? GripB = null);
+
+    /// <summary>A hand holding a body: where (world) and the mass [kg] joined at the grip (the arm and body's effective mass at that point; see <see cref="BeamHold"/>). The body's snapping counts it.</summary>
+    public readonly record struct Grip(Vector3 WorldPoint, float Mass);
 
     /// <summary>
     /// Resolves the pairs from <paramref name="from"/> on, in order, and stops at the first that touches (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-5 の 4):
@@ -281,7 +285,7 @@ public static class VoxelContact
         for (var p = from; p < pairs.Count; p++)
         {
             var pair = pairs[p];
-            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor, pair.BlowBehindA, pair.WholeCellEdge);
+            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor, pair.BlowBehindA, pair.WholeCellEdge, pair.GripA, pair.GripB);
             if (hit.Touched)
             {
                 return (p, hit);
@@ -446,6 +450,8 @@ public static class VoxelContact
     /// which of them is the field is only which grid is coarser) passes false.</param>
     /// <param name="spacingFactor">How many times coarser than usual the sweep's samples are (1 = as always; only the number of samples changes, not the push-out step).</param>
     /// <param name="wholeCellEdge">True keeps the blade's edge the whole cell (no wedge finer than the cells, <see cref="VoxelBody.Edge"/>) for this pair: a holder's blade against the holder's own body keeps the contact it had (docs/DEBT.md).</param>
+    /// <param name="gripA">A hand holding <paramref name="a"/> (its grip and the mass joined there): the body's snapping counts it (<see cref="BeamHold"/>).</param>
+    /// <param name="gripB">The same for <paramref name="b"/>.</param>
     /// <param name="blowBehindA">
     /// Mass [kg] joined behind <paramref name="a"/> that counts only in the energy the blow spends cutting (0 = as always; the mass of
     /// <paramref name="massBehindA"/> only presses beneath a face that held). A held blade passes the arm and the body behind it (the chain's
@@ -455,9 +461,9 @@ public static class VoxelContact
     /// thing struck (a head) caps what the arm can add.
     /// </param>
     public static VoxelContactResult Resolve(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore, Vector3 driveA = default, Vector3 driveB = default,
-        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindA = 0f, bool wholeCellEdge = false)
+        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindA = 0f, bool wholeCellEdge = false, Grip? gripA = null, Grip? gripB = null)
     {
-        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, blowBehindA, wholeCellEdge));
+        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, blowBehindA, wholeCellEdge, gripA, gripB));
         var runStart = StepProfile.Begin();
         var hit = open.Sweep.Run();
         StepProfile.End(StepProfile.Slot.SweepRun, runStart);
@@ -506,8 +512,9 @@ public static class VoxelContact
 
         var h = hit.Value;
         var snapStart = StepProfile.Begin();
-        var snapProbe = h.Force > 0f && probe.BeamAxis is null ? Snap(probe, h.Point, -h.Direction, h.Force, h.Energy) : null;
-        var snapField = h.Force > 0f && field.BeamAxis is null ? Snap(field, h.Point, h.Direction, h.Force, h.Energy) : null;
+        var (gripProbe, gripField) = aFiner ? (open.Pair.GripA, open.Pair.GripB) : (open.Pair.GripB, open.Pair.GripA);
+        var snapProbe = h.Force > 0f && probe.BeamAxis is null ? Snap(probe, h.Point, -h.Direction, h.Force, h.Energy, gripProbe) : null;
+        var snapField = h.Force > 0f && field.BeamAxis is null ? Snap(field, h.Point, h.Direction, h.Force, h.Energy, gripField) : null;
         StepProfile.End(StepProfile.Slot.Snap, snapStart);
         var bendStart = StepProfile.Begin();
         // A limb is bent by the whole blow, the mass behind it included (the arm behind a glove bends the forearm it lands on),
@@ -613,7 +620,7 @@ public static class VoxelContact
     /// (<c>√(2 E k)</c>, k = the beam's bending stiffness): a slender beam gives, which caps the force. Returns the piece
     /// that broke off.
     /// </summary>
-    private static VoxelBody? Snap(VoxelBody body, Vector3 worldPoint, Vector3 worldDirection, float contactForce, float energy)
+    private static VoxelBody? Snap(VoxelBody body, Vector3 worldPoint, Vector3 worldDirection, float contactForce, float energy, Grip? grip = null)
     {
         var grid = body.Grid;
 
@@ -630,11 +637,12 @@ public static class VoxelContact
         var localPoint = body.WorldToGrid(worldPoint);
         var localDirection = Vector3.Transform(worldDirection, inverse);
         var stiffStart = StepProfile.Begin();
-        var stiffness = VoxelBending.BeamStiffness(grid, localDirection);
+        var held = grip is { Mass: > 0f } g ? new BeamHold(body.WorldToGrid(g.WorldPoint), g.Mass) : (BeamHold?)null;
+        var stiffness = VoxelBending.BeamStiffness(grid, localDirection, heldAt: held?.LocalPoint, pushedAt: held is null ? null : localPoint);
         StepProfile.End(StepProfile.Slot.SnapStiffness, stiffStart);
         var force = stiffness is { } k ? MathF.Min(contactForce, MathF.Sqrt(2f * energy * k)) : contactForce;
         var findStart = StepProfile.Begin();
-        var found = VoxelBending.FindBreak(grid, localPoint, localDirection * force);
+        var found = VoxelBending.FindBreak(grid, localPoint, localDirection * force, hold: held);
         StepProfile.End(StepProfile.Slot.SnapFind, findStart);
         if (found is not { } cut)
         {

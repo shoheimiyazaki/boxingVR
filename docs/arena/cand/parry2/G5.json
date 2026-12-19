@@ -1,0 +1,17 @@
+{
+ "jin": {
+  "Defense": {
+   "Drive": 0.6
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Drive": 0.6
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Drive": 0.6
+  }
+ }
+}

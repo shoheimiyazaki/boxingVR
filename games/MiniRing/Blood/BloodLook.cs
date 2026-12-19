@@ -113,8 +113,8 @@ public sealed record BloodLook
     /// </summary>
     public float ThreadViscosityScale { get; init; } = 120f;
 
-    /// <summary>描く滴の体積の下限 [m³]。これより小さい滴（霧・小さな付随滴）は描かず、近くの大きな滴・床の膜に混ぜる。細かい粒の点描にならないための値。</summary>
-    public float MinDropVolume { get; init; } = 6e-8f;
+    /// <summary>描く滴の体積の下限 [m³]。これより小さい滴（霧・小さな付随滴）は描かず、近くの大きな滴・床の膜に混ぜる。細かい粒の点描にならないための値（2026-12-19: 6e-8 → 2.5e-7。傷の口の 1 滴 &lt;see cref="BloodFluid.DripVolume"/&gt; の約 2.5 倍 = 半径 3.9 mm の球。ジン対エドガーで霧に見えた）。</summary>
+    public float MinDropVolume { get; init; } = 2.5e-7f;
 
     /// <summary>切れた筋の塊が両端の速さをそろえる時間 [s]（粘性で塊の中の速さの差がならされる）。</summary>
     public float SlugSettleSeconds { get; init; } = 0.06f;

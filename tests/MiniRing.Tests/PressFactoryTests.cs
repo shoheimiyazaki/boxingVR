@@ -73,6 +73,16 @@ public sealed class PressFactoryTests
         Assert.IsLessThan(outcome.TopStallStrength, outcome.StalledStress, "while stalled, the stress is below the bone strength");
     }
 
+    /// <summary>会場のファイルの油圧のまま（実物の MN 級）、立っている選手は板に潰されて骨まで壊れる（板が押し返されて止まり、ほとんど壊れない値ではない）。</summary>
+    [TestMethod]
+    public void FactoryPress_AsShipped_CrushesBoneOfAStandingFighter()
+    {
+        var shipped = VenueCatalog.Get("press-factory").Presses![0];
+        var crushes = Run(UnderPress(shipped.PistonArea), 4.5f).Crushes;
+        Assert.IsTrue(crushes.Any(c => c.MaxStrength >= MaterialTable.Bone.Strength), "the shipped press reaches bone");
+        Assert.IsGreaterThan(200, crushes.Sum(c => c.Cells), "a lot of the body is crushed, not a few cells");
+    }
+
     /// <summary>力の上限を材質の強さと比べる: 力が小さいほど潰れるセルは少なく、骨まで届く力は大きい力だけ。</summary>
     [TestMethod]
     public void ForceLimit_DecidesHowFarTheCrushGoes()

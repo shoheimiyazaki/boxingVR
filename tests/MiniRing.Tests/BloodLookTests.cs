@@ -127,4 +127,18 @@ public sealed class BloodLookTests
         Assert.AreEqual(restrained.StateChecksum(), dramatic.StateChecksum(), "描画の設定は残りの血・出血ダメージを変えない");
         Assert.AreEqual(restrained.Cpu.BloodLoss, dramatic.Cpu.BloodLoss);
     }
+
+    /// <summary>
+    /// 体から滴る血の 1 滴は、ぶら下がる接触の面が広いほど大きい（タテの法則 V ∝ r）。セル 1 つ分の接触（14 mm）の滴は傷の口（3 mm）の滴より大きく、
+    /// 描く下限（MinDropVolume）以上になる。細かい点の霧にならず、同じ量の血が少ない数の滴になる。
+    /// </summary>
+    [TestMethod]
+    public void DripGrowsWithContactAndStaysAboveMinimumDrawnDrop()
+    {
+        var cell = new FighterTuning().VoxelSize;
+        var wide = BloodFluid.DripVolumeAt(cell);
+        Assert.IsTrue(wide > 2f * BloodFluid.DripVolume, "セルの面で支えた滴は傷の口の滴より十分大きい");
+        Assert.AreEqual(2f, BloodFluid.DripVolumeAt(2f * cell) / wide, 1e-4f, "滴の体積は接触の半径に比例する");
+        Assert.IsTrue(wide >= BloodLook.Default.MinDropVolume, "体の滴は描く下限より小さくならない");
+    }
 }
