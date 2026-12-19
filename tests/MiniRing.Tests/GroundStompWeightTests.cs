@@ -15,9 +15,11 @@ public sealed class GroundStompWeightTests
 
     private readonly record struct Result(int Hits, float Mass, float Energy, float Share, float BodyMass);
 
-    private static Result Drill(bool kick, float strutShare, int seed)
+    private static Result Drill(bool kick, float strutShare, int seed, float? drop = null)
     {
-        var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = kick ? 1f : 0f }).Validated();
+        var ground = GroundTuning.Default;
+        var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = kick ? 1f : 0f,
+            Ground = drop is { } d ? ground with { Stomp = ground.Stomp with { Drop = d } } : null }).Validated();
         using var game = new BoxingGame(FighterTuning.Default with { KickStrutShare = strutShare }, seed: seed, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
             s => new BoxerBot(BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, FinishTempo = 0f, FinishPress = 0f, FinishSpend = 0f }, s),
             CpuStyleJson: attacker.ToJson(), Referee: false));
@@ -60,5 +62,35 @@ public sealed class GroundStompWeightTests
         Assert.IsGreaterThanOrEqualTo(0f, with.Share);
         Assert.IsLessThanOrEqualTo(1f, with.Share, "the body's share cannot exceed the whole");
         Assert.IsLessThanOrEqualTo(with.BodyMass, with.Mass, "the mass riding on a foot never exceeds the whole body");
+    }
+
+    /// <summary>
+    /// 軸足を折って体を落とす踏みつけ（<see cref="GroundMove.Drop"/>）: 同じ種で落とさない ↔ 落とすを比べ、体の分（体から足へ乗る質量の割合）が増える。
+    /// 体の分は 0..1 で、乗る質量は体全体を超えない（運動量は湧かない）。姿勢は書いていない（腰の目標を下げ、体が落ちて踏む足を通って当たる）。
+    /// </summary>
+    [TestMethod]
+    public void StompDrop_PutsMoreOfTheBodyOnTheFoot()
+    {
+        float Share(float drop)
+        {
+            float shares = 0f;
+            var hits = 0;
+            foreach (var seed in new[] { 101, 102, 103, 104 })
+            {
+                var r = Drill(kick: false, strutShare: 1f, seed, drop);
+                shares += r.Share * r.Hits;
+                hits += r.Hits;
+                Assert.IsLessThanOrEqualTo(r.BodyMass, r.Mass, "the mass riding on the foot never exceeds the whole body");
+            }
+
+            Assert.IsGreaterThan(0, hits, "the drill produced stomps");
+            return shares / hits;
+        }
+
+        var still = Share(0f);
+        var dropping = Share(GroundTuning.Default.Stomp.Drop);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"stomp body share: still {still:0.00} -> dropping {dropping:0.00}"));
+        Assert.IsGreaterThan(still * 1.3f, dropping, "dropping the body onto the stance leg puts clearly more of it on the stomping foot");
+        Assert.IsLessThanOrEqualTo(1f, dropping);
     }
 }

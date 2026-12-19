@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 126; // 126: 六尺棒の型に打ちの時刻（届きの表・腕を伸ばしきる 0.25 腕）、見込みの守り・早く決める守り（既定は切）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 127; // 127: 踏みつけで軸足を折って腰を落とす（GroundMove.Drop・GroundTuning.DropLead）。126: 六尺棒の型に打ちの時刻（届きの表・腕を伸ばしきる 0.25 腕）、見込みの守り・早く決める守り（既定は切）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

@@ -230,7 +230,7 @@ public sealed record GroundTuning
     /// 踏みつけ（足裏で踏み下ろす、2026-11-17 に立ったまま踏む形へ）: 体重を軸足へ寄せながら膝を高く上げ、足裏を下へ向けたまま（足首の向きは立つときと同じ）
     /// 狙いの真上から真下へ踏み抜く。沈みはほとんど無し（立ったまま）。値は groundlab の練習（40 候補、使わなかった種で 4 本の渡したエネルギー 56→192 J・攻め手の転倒 0。docs/arena/groundlab_practice.md）。
     /// </summary>
-    public GroundMove Stomp { get; init; } = new("stomp", GroundLimb.Foot, 1.208f, 0.23f, 1.70f, 1.15f, 0f, 0f, 0f, 0.06f, 0.09f, 0.43f, 1f, MaxSink: 0.03f, StanceLean: 0.17f, AimFrom: 1.5f, Drop: 0.3f);
+    public GroundMove Stomp { get; init; } = new("stomp", GroundLimb.Foot, 1.208f, 0.23f, 1.70f, 1.15f, 0f, 0f, 0f, 0.06f, 0.09f, 0.43f, 1f, MaxSink: 0.03f, StanceLean: 0.17f, AimFrom: 1.5f, Drop: 0.8f);
 
     /// <summary>
     /// 倒れた相手を蹴る（2026-11-24、ユーザーの指定「蹴りや踏みつけを連続で」）: 体重を軸足へ寄せ、蹴る足を後ろへ引いてから（<see cref="GroundMove.Pull"/>）、
