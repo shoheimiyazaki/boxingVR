@@ -788,7 +788,9 @@ public static class WeaponDefense
                 slip += fit.HandGuard * MathF.Max(0f, Vector3.Dot(axis, v));
                 var shapeCost = (Vector3.Dot(axis, current) < 0f ? fit.TurnCost : 0f)
                     + (fit.FaceCost * (1f - Vector3.Dot(normal, press)))
-                    + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross));
+                    + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross))
+                    + (fit.AcrossCost * (1f - MathF.Abs(axis.X)))
+                    + (fit.BehindCost * MathF.Max(0f, -axis.Z));
                 for (var c = 0; c < SpanSamples; c++)
                 {
                     var contact = Math.Clamp(defense.Forte + (fit.ContactSpan * ((c - 1f) / (SpanSamples - 1))), 0f, 1f);
@@ -799,7 +801,7 @@ public static class WeaponDefense
                     // 両手で握る武器（間隔 > 0）は左手も左の肩から届く所に。片手の武器の左手は盾・グローブの所へ別に動く（SwordsmanBot が Left を置き直す）。
                     var leftReach = spacing > 0f ? Vector3.Distance(right - (axis * spacing), shoulderLeft) : 0f;
                     var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist) + slip;
-                    var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand));
+                    var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand)) + (fit.BehindCost * MathF.Max(0f, shoulderRight.Z - right.Z));
                     // 条件の内の形が先。条件の内に無ければ、外れの重みを足した和で比べる（外れのわずかな差で、大きく回る形へ跳ばない）。
                     var feasible = violation <= 0f;
                     var score = feasible ? cost : cost + (fit.ViolationCost * violation);
