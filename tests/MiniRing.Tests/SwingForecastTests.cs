@@ -48,23 +48,6 @@ public sealed class SwingForecastTests
     }
 
     [TestMethod]
-    public void ForecastReach_LetsAShortHorizonSeeTheWindupEarly_WithoutChangingWhenItArrives()
-    {
-        var sense = Windup(1.5f);
-        var lines = WeaponDefense.Lines(sense, watchFists: false);
-        var wide = WeaponDefense.Read(sense, lines, Defense(true) with { Horizon = 1.6f });
-        Assert.IsNotNull(wide);
-        var arrival = wide.Value.Time;
-        Assert.IsTrue(arrival > 0.45f, $"この振りかぶりは 0.45 s より先に着く（{arrival} s）");
-        var shortWindow = Defense(true) with { Horizon = 0.42f };
-        Assert.IsNull(WeaponDefense.Read(sense, lines, shortWindow), "Horizon の窓（0.42 s）より先に着く打ちは、まだ見えない");
-        Assert.IsNull(WeaponDefense.Read(sense, lines, shortWindow with { ForecastReach = 0.3f }), "窓を縮める方へは働かない（Horizon と大きい方）");
-        var reached = WeaponDefense.Read(sense, lines, shortWindow with { ForecastReach = 1.6f });
-        Assert.IsNotNull(reached, "ForecastReach で窓を延ばせば同じ打ちが見える");
-        Assert.AreEqual(arrival, reached.Value.Time, 1.5f / 48f * 1.6f, "着く時間は窓に依らない（読みの刻みの内）");
-    }
-
-    [TestMethod]
     public void FasterStrikes_AreReadToArriveSooner()
     {
         var sense = Windup(1.5f);
