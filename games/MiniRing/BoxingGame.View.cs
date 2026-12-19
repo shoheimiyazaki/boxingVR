@@ -55,12 +55,13 @@ public sealed partial class BoxingGame
     public SceneLighting BuildLighting()
     {
         var blades = PlasmaBlades();
+        var room = HasLightsaber ? DimmedForSaber(_lighting) : _lighting;
         if (blades.Count == 0 && _plasmaFlashes.Count == 0)
         {
-            return _lighting;
+            return room;
         }
 
-        var lights = _lighting.PointLights.ToBuilder();
+        var lights = room.PointLights.ToBuilder();
         var flicker = BladeFlicker();
         foreach (var blade in blades)
         {
@@ -78,12 +79,12 @@ public sealed partial class BoxingGame
             lights.Add(new PointLight(Display.Point(position), color, strength * fade * fade, Display.Length(PlasmaFlashRange)));
         }
 
-        return _lighting with { PointLights = lights.ToImmutable() };
+        return room with { PointLights = lights.ToImmutable() };
     }
 
     // 刃の光（見た目だけ。試合に響かない）: 刃 1 本に点光源 3 つ（根元・中・先）。色は刃のプラズマの表の色、届く距離 1.6 m（リングの床と近くの物を照らす）。
     private const int SaberLightsPerBlade = 5;
-    private const float SaberLightIntensity = 0.9f;
+    private const float SaberLightIntensity = 0.6f;
     private const float SaberLightRange = 2.4f;
 
     /// <summary>当たった所の一瞬の光の届く距離 [m]。</summary>
@@ -92,18 +93,38 @@ public sealed partial class BoxingGame
     /// <summary>刃の光のゆらぎ（1 前後。閉じ込めの場の脈動: 試合の時計から出す、描くだけ）。</summary>
     private float BladeFlicker() => 1f + (0.12f * MathF.Sin(_plasmaClock * 83f)) + (0.08f * MathF.Sin((_plasmaClock * 37f) + 1.3f)) + (0.05f * MathF.Sin(_plasmaClock * 151f));
 
+    /// <summary>ライトセーバーを持つ試合か（刃が消えても部屋は暗いまま。照明が途中で変わらないように、持っているかだけで決める）。</summary>
+    private bool HasLightsaber => _weapons.Exists(w => w.Plasma is not null);
+
+    /// <summary>ライトセーバーの試合の部屋の明るさの倍率（主光・環境光・天井の灯り・窓の光）。刃の光が映えるよう控えめにする。ほかの試合・会場は変えない。</summary>
+    private const float SaberRoomDim = 0.3f;
+
+    private static SceneLighting DimmedForSaber(SceneLighting lighting) => lighting with
+    {
+        Sun = lighting.Sun with { Intensity = lighting.Sun.Intensity * SaberRoomDim },
+        Ambient = lighting.Ambient with { Intensity = lighting.Ambient.Intensity * SaberRoomDim },
+        PointLights = [.. lighting.PointLights.Select(p => p with { Intensity = p.Intensity * SaberRoomDim })],
+        SpotLights = [.. lighting.SpotLights.Select(s => s with { Intensity = s.Intensity * SaberRoomDim })],
+    };
+
+    /// <summary>ライトセーバーの試合の画面の仕上げ: 明るい所のにじみ（ブルーム）を強く・広くして、刃の暈を出す。</summary>
+    private PostProcessSettings? SaberFinish(PostProcessSettings? finish) =>
+        finish is { } f && HasLightsaber ? f with { BloomIntensity = f.BloomIntensity * 1.8f, BloomRadiusPixels = f.BloomRadiusPixels * 1.4f, BloomThreshold = f.BloomThreshold * 1.15f, Exposure = f.Exposure * 0.85f } : finish;
+
     /// <summary>刃のまわりの熱いにじみ（加算の光の玉を刃に沿って並べる）: 根元から先まで、先ほど大きく、脈動する。触れたら焼かれそうな熱を見せる。</summary>
     private void WriteBladeHalos(List<ParticleInstance> into)
     {
         var flicker = BladeFlicker();
         foreach (var blade in PlasmaBlades())
         {
-            const int count = 9;
+            const int count = 12;
             for (var k = 0; k < count; k++)
             {
                 var u = (k + 0.5f) / count;
                 var at = Vector3.Lerp(blade.Root, blade.End, u);
-                into.Add(new ParticleInstance(at, 0.075f + (0.03f * u), new Vector4(0.45f, 0.8f, 1f, 0.2f * flicker), Blend: ParticleBlend.Additive));
+                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(SaberLightColor, 0.05f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
+                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(SaberLightColor, 0.15f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
+                into.Add(new ParticleInstance(at, 0.045f, new Vector4(0.95f, 0.98f, 1f, 0.26f * flicker), Blend: ParticleBlend.Additive)); // 白い芯
             }
 
             into.Add(new ParticleInstance(blade.End, 0.14f, new Vector4(0.7f, 0.9f, 1f, 0.22f * flicker), Blend: ParticleBlend.Additive)); // 先の熱い玉
@@ -135,7 +156,7 @@ public sealed partial class BoxingGame
     public DisplaySpace Display { get; } = DisplaySpace.Standard;
 
     /// <summary>画面用の仕上げ（光のにじみ・陰り・コントラスト）。</summary>
-    public PostProcessSettings? BuildPostProcess() => _screenFinish;
+    public PostProcessSettings? BuildPostProcess() => SaberFinish(_screenFinish);
 
     /// <summary>
     /// 両ボクサーの顔の窓（<see cref="MiniRing.FaceCam"/>）を出すか。描画だけの設定で、試合の計算・記録には響かない。

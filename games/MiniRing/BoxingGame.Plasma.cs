@@ -581,9 +581,7 @@ public sealed partial class BoxingGame
     // 1 を超える分は光ってにじむ（HDR）。
     private static readonly Vector4 PlasmaBlue = new(0.7f, 1.3f, 2.8f, 1f);
     private static readonly Vector4 PlasmaWhite = new(2.2f, 2.5f, 3f, 1f);
-    private static readonly Vector4 PlasmaOrange = new(2.8f, 1.2f, 0.3f, 1f);
     private static readonly Vector3 FlashBlue = new(0.55f, 0.85f, 1f);
-    private static readonly Vector3 FlashOrange = new(1f, 0.6f, 0.25f);
 
     private void AddPlasmaFlash(Vector3 at, float strength, Vector3 color)
     {
@@ -606,8 +604,7 @@ public sealed partial class BoxingGame
             var scatter = new Vector3(Jitter(), Jitter(), Jitter());
             var dir = Vector3.Normalize((scatter * 1.1f) + (swing * 0.55f) + new Vector3(0f, 0.25f, 0f) + new Vector3(1e-4f));
             var speed = (touchOnly ? 1.2f : 2f) + (4f * MathF.Abs(Jitter()));
-            var tissueGlow = MathF.Abs(Jitter()) < tissueShare;
-            var color = tissueGlow ? PlasmaOrange : Vector4.Lerp(PlasmaBlue, PlasmaWhite, MathF.Abs(Jitter()));
+            var color = Vector4.Lerp(PlasmaBlue, PlasmaWhite, MathF.Abs(Jitter())); // 刃の色（青）から白熱の芯の色へ: 何を焼いても刃の色の火花
             var size = 0.0028f + (0.0035f * MathF.Abs(Jitter()));
             _debris.Spawn(point, dir * speed, Quaternion.Identity, new Vector3(size), Vector3.Zero, color, life: 0.35f + (0.55f * MathF.Abs(Jitter())), glow: true,
                 tag: VoxelBreakSound.SparkTag, heat: 0.9f, trail: BoneTrail);
@@ -622,14 +619,14 @@ public sealed partial class BoxingGame
         for (var k = 0; k < Math.Min(4, 1 + (cells / 6)); k++)
         {
             var dir = Vector3.Normalize((new Vector3(Jitter(), Jitter(), Jitter()) * 0.9f) + (swing * 0.4f) + new Vector3(0f, 0.5f, 0f) + new Vector3(1e-4f));
-            var color = MathF.Abs(Jitter()) < tissueShare ? PlasmaOrange : PlasmaWhite;
+            var color = Vector4.Lerp(PlasmaBlue, PlasmaWhite, MathF.Abs(Jitter()));
             _debris.Spawn(point, dir * (0.8f + (1.6f * MathF.Abs(Jitter()))), Quaternion.Identity, new Vector3(0.007f + (0.004f * MathF.Abs(Jitter()))), Vector3.Zero, color,
                 life: 0.7f + (0.5f * MathF.Abs(Jitter())), glow: true, tag: VoxelBreakSound.SparkTag, heat: 1f, trail: BoneTrail);
         }
 
         if (sounding)
         {
-            AddPlasmaFlash(point, 0.9f + MathF.Min(1.2f, cells / 40f), tissueShare > 0.3f ? FlashOrange : FlashBlue);
+            AddPlasmaFlash(point, 0.9f + MathF.Min(1.2f, cells / 40f), FlashBlue);
         }
     }
 
