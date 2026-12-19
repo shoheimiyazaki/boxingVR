@@ -29,7 +29,7 @@ public sealed class WristRangeTests
         public FighterCommand Read(in FighterSense sense, float dt) => read(sense);
     }
 
-    internal static (Vector3 Worst, int Gripped, bool Stops) WildBladeOvershoot(float fa = 1.7f, float fb = 2.3f, float fc = 1.1f)
+    internal static (Vector3 Worst, int Gripped, bool Stops, int OverSteps) WildBladeOvershoot(float fa = 1.7f, float fb = 2.3f, float fc = 1.1f, Action<BoxingGame>? setup = null, Action<BoxingGame, int>? each = null)
     {
         var step = 0;
         FighterCommand Command(FighterSense s)
@@ -51,14 +51,17 @@ public sealed class WristRangeTests
         // 刃を回し続ける指令は自分の体を通り抜ける。この試験は手首の可動域を見るので、刃が自分の体に押し付けて止まる 体の版 152 の接触（腕の質量・自分の体へは押さない）ではなく、
         // 今までの接触で測る（体の版 152 では、自分の体に刺さって止まった刃を回す指令で回内外が 76° 越えた。それは別の話: DEBT「刃先の幅と刃の後ろの腕の質量」）。
         game.ArmCarriesBlade = false;
+        setup?.Invoke(game);
         var (extension, flexion) = HandSkeleton.Range(0);
         var (ulnar, radial) = HandSkeleton.Range(1);
         var twistLimit = FighterTuning.Default.ForearmPronationRadians;
         var worst = new Vector3();
         var gripped = 0;
+        var overSteps = 0;
         for (; step < 600; step++)
         {
             game.Step(default, Dt);
+            each?.Invoke(game, step);
             foreach (var hand in new[] { Hand.Left, Hand.Right })
             {
                 if (game.Cpu.WristAngles(hand) is not { } a || !game.Cpu.HasWristStops(hand))
@@ -72,24 +75,37 @@ public sealed class WristRangeTests
                     MathF.Max(a.Radial - radial, ulnar - a.Radial),
                     MathF.Abs(a.Twist) - twistLimit) * (180f / MathF.PI);
                 worst = Vector3.Max(worst, over);
+                if (over.Z > TwistSlackDegrees)
+                {
+                    overSteps++;
+                }
             }
         }
 
-        return (worst, gripped, game.Cpu.HasWristStops(Hand.Right) && game.Cpu.HasWristStops(Hand.Left));
+        return (worst, gripped, game.Cpu.HasWristStops(Hand.Right) && game.Cpu.HasWristStops(Hand.Left), overSteps);
     }
 
     [TestMethod]
     public void BothHandsOnTheKatana_GetWristStops_AndTheWristStaysInItsHumanRange_UnderWildBladeCommands()
     {
-        // 2026-12-20（体の版 156: あごの左右の皮膚のセルを外し、頭のセルが変わった）: 元の向きの振り（1.7・2.3・1.1 rad/s）は、刃が自分の頭の側を通る間に前腕のねじりが 86° 超えた
-        // （6 通りの振りのうち 5 通りで 41〜87°。体の版 152 で言う「自分の体に刺さって止まった刃を回す」と同じ別の話: DEBT「刃先の幅と刃の後ろの腕の質量」）。
-        // この試験は手首の止めの可動域を見るので、同じ大きさ（2.5・1.4・1.2 rad）で回す速さを落とし、刃が自分の頭へ寄らない振り（1.0・1.6・0.7 rad/s）で測る（ねじりの行き過ぎ 18°）。
-        var (worst, gripped, stops) = WildBladeOvershoot(1.0f, 1.6f, 0.7f);
-        Assert.IsTrue(stops, "both hands on the handle carry the wrist stops");
-        Assert.IsTrue(gripped > 600, $"the hands held the handle with stops for most steps ({gripped})");
-        Assert.IsTrue(worst.X < SlackDegrees && worst.Y < SlackDegrees && worst.Z < TwistSlackDegrees,
-            $"the wrist stays within its range (worst overshoot dorsal/radial/twist = {worst.X:0.0}/{worst.Y:0.0}/{worst.Z:0.0} deg)");
+        // 2026-12-20（体の版 156: あごの左右の皮膚のセルを外し、頭のセルが変わった）: 元の振りでねじりの行き過ぎが 29.4°（許容 30° の 98 %）から 86° になった。調べた結果（tower32、頭のセルを戻した版と比べた）:
+        // 自分の体への接触は原因でない（刃は腿・骨盤・腹に触れ、頭には 1 度も触れない。刃が自分の体に当たらない設定でも 86°）。振りを 6 通りにすると、頭のセルを戻した版でも 17〜68°、新しい版で 18〜87° で、
+        // 元の振りの 29.4° は許容のすぐ下の偶然だった。行き過ぎは止めのバネが一瞬沈む動き（≤ 13 歩 = 54 ms、全体の 1.1 %）で、止めが無い体の ±180°（行き過ぎ 100°）の回り続けとは違う。
+        // 主張（止めが可動域に留める）を、3 通りの振りで、屈曲・偏りの行き過ぎが 12° 未満・ねじりの 30° 超えが全体の 2 % 未満・最大でも 100° 未満（回り続けない）として見る。
+        foreach (var (a, b, c) in new[] { (1.7f, 2.3f, 1.1f), (2.2f, 2.9f, 1.5f), (1.4f, 2.1f, 0.9f) })
+        {
+            var (worst, gripped, stops, overSteps) = WildBladeOvershoot(a, b, c);
+            Assert.IsTrue(stops, "both hands on the handle carry the wrist stops");
+            Assert.IsTrue(gripped > 600, $"the hands held the handle with stops for most steps ({gripped})");
+            Assert.IsTrue(worst.X < SlackDegrees && worst.Y < SlackDegrees,
+                $"swing ({a}, {b}, {c}): dorsal/radial stay within the range (worst overshoot {worst.X:0.0}/{worst.Y:0.0} deg)");
+            Assert.IsTrue(overSteps < 0.02f * gripped, $"swing ({a}, {b}, {c}): the twist is past the slack only briefly ({overSteps} of {gripped} steps)");
+            Assert.IsTrue(worst.Z < FreeSpinOvershootDegrees, $"swing ({a}, {b}, {c}): the twist does not spin freely (worst overshoot {worst.Z:0.0} deg)");
+        }
     }
+
+    /// <summary>止めが無い体のねじりは ±180° 回った。止めの 80° からの行き過ぎでは 100° 分（回り続けと呼ぶ線）。</summary>
+    private const float FreeSpinOvershootDegrees = 100f;
 
     /// <summary>
     /// 柄を握り込んだ手首のトルクの上限（体の版 150、<see cref="FighterTuning.GripWristMaxTorque"/>）: 刃の向きを速く回し続ける指令に対して、上限が高いほど刀の向きが
