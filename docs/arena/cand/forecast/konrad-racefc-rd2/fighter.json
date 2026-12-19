@@ -1,0 +1,346 @@
+{
+  "format": 1,
+  "id": "konrad-racefc-rd2",
+  "order": 3,
+  "org": "vfc",
+  "name": "コンラート・アイゼンハルト",
+  "reading": "コンラート アイゼンハルト",
+  "hudName": "コンラート",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "リヒテナウアー流の剣士",
+  "profile": {
+    "age": 36,
+    "heightCm": 209,
+    "weightKg": 138,
+    "birthplace": "ニュルンベルク、バイエルン州、ドイツ",
+    "hometown": "ニュルンベルク",
+    "stance": "オーソドックス",
+    "nicknameStory": "リングネームは名のコンラートそのまま。リヒテナウアー流という中世ドイツの剣術の名にちなんで「リヒテナウアー流の剣士」が二つ名となった。",
+    "fightRecord": {
+      "wins": 24,
+      "losses": 5,
+      "draws": 0,
+      "kos": 16
+    },
+    "career": [
+      "2002年: 12歳で地元の歴史剣術クラブに入会。木製の長剣で基本を学ぶ",
+      "2009年: 19歳で中世剣術の国際大会に出場し、団体戦で優勝",
+      "2012年: 大学卒業後、ボクシングも習い始め、拳と剣の距離感を結びつける",
+      "2016年: VFCへ入団。長剣を持つ選手として、剣先を使った間合い管理を披露",
+      "2018年: 初のランキング入り。長身を活かした突きで連勝を続ける",
+      "2021年: ガストンと欧州の剣対決。判定勝ち",
+      "2023年: 日本刀のジンと東西の剣対決で判定勝ち。抜き打ちを何度か受けて冷や汗をかく",
+      "2025年: ジンと再戦して引き分け。二人の対戦が人気カードになる"
+    ],
+    "trainer": "マイスター・ハインリヒ・ベルガー。ニュルンベルクの歴史剣術の道場「鷲の巣」を率いる",
+    "fightingStyle": "長身で腕も脚も長く、筋肉の厚い体で長剣を振るうボクシング基本型の剣士。剣の長さで間合いを支配し、剣が届かない近距離ではボクシングの拳に切り替える。突きと斬りを組み合わせた教科書通りの動きが持ち味。",
+    "strengths": [
+      "長身と長剣による圧倒的な間合い",
+      "ボクシングの拳と剣の切り替え",
+      "基礎に忠実な正確な動き",
+      "体格を活かした突き"
+    ],
+    "weaknesses": [
+      "剣を弾かれると立て直しに時間がかかる",
+      "素早い抜き打ちの相手に先手を取られる",
+      "長身で重心が高く、足を払われると崩れやすい"
+    ],
+    "personality": "真面目で几帳面。几帳面すぎて試合前の準備に誰より時間をかける。笑うと意外に人懐っこい。",
+    "hobbies": [
+      "古文書の翻訳",
+      "ビール醸造",
+      "城めぐり",
+      "ピアノ"
+    ],
+    "family": "ニュルンベルクの旧市街に生まれた。父は歴史学者、母は音楽教師。",
+    "episodes": [
+      "試合前は剣の握りに革を巻き直す。必ず同じ巻き数で、数え間違えると巻き直す",
+      "ジンとの対戦の後、互いの剣を見せ合って3時間話し込んだ",
+      "ガストンとは剣術談義の相手で、リング外では親友",
+      "控室で古い剣術書を朗読して集中を高める",
+      "自家製ビールを仲間に振る舞うのが恒例で、味は意外に評判がいい",
+      "ヴィクラムの刃の拳との試合では、剣先で距離を支配して勝った。初めて日本刀を見た時は、その細さに驚いて何度も触らせてもらった",
+      "リーチが長すぎて、狭い控室の扉で何度も頭をぶつけている"
+    ],
+    "quote": "剣は、礼儀の延長だ。",
+    "commentaryNotes": [
+      "長身と長剣、間合いはリング随一",
+      "ボクシングの拳との切り替えが巧み",
+      "ジンとは東西の剣として何度も比較される",
+      "ガストンとはリング外では親友",
+      "足を払われた時の崩れがやや課題"
+    ]
+  },
+  "look": {
+    "skin": [
+      0.96,
+      0.8,
+      0.7
+    ],
+    "hair": [
+      0.85,
+      0.68,
+      0.35
+    ],
+    "hairstyle": "Full",
+    "eyes": [
+      0.1,
+      0.3,
+      0.6
+    ],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "jaw": 1.1,
+      "jawWidth": 1.05
+    }
+  },
+  "face": {
+    "parts": {
+      "hair": {
+        "hair.12": 1.0
+      },
+      "brows": {
+        "brows.4": 1.0
+      },
+      "eyes": {
+        "eyes.4": 1.0
+      },
+      "nose": {
+        "nose.5": 0.5,
+        "nose.1": 0.5
+      },
+      "mouth": {
+        "mouth.7": 1.0
+      },
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "ears": {
+        "ears.5": 1.0
+      },
+      "beard": {
+        "beard.7": 1.0
+      },
+      "browridge": {
+        "browridge.3": 1.0
+      }
+    },
+    "values": {
+      "cheekbones": 1.45,
+      "noseLength": 1.2,
+      "jaw": 1.1,
+      "browThickness": 1.3,
+      "faceWidth": 1.0
+    },
+    "skin": [
+      0.824,
+      0.678,
+      0.573
+    ],
+    "hair": [
+      0.533,
+      0.439,
+      0.267
+    ],
+    "iris": [
+      0.424,
+      0.506,
+      0.569
+    ]
+  },
+  "body": {
+    "build": {
+      "height": 1.15,
+      "arms": 1.05,
+      "legs": 1.05,
+      "muscle": 1.1
+    },
+    "wear": "glove",
+    "weapon": "longsword"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "BreakLikes": {
+        "fixgloves": 3.5,
+        "mouthguard": 3,
+        "stretcharms": 2,
+        "forwardbend": 2,
+        "neckcrack": 1.5,
+        "hum": 2,
+        "bow": 2,
+        "handshake": 2,
+        "coffee": 1.5,
+        "roar": 0.3,
+        "blowkiss": 0.2
+      },
+      "GamePlan": {
+        "Weight": 1,
+        "Boldness": 1,
+        "Caution": 1,
+        "Patience": 13.43,
+        "Pressure": 1,
+        "Own": [
+          {
+            "Cm": 42.25,
+            "Dealt": 2.065,
+            "Taken": 11.742
+          },
+          {
+            "Cm": 47.89,
+            "Dealt": 1.905,
+            "Taken": 10.294
+          },
+          {
+            "Cm": 53.52,
+            "Dealt": 1.495,
+            "Taken": 7.971
+          },
+          {
+            "Cm": 59.15,
+            "Dealt": 2.075,
+            "Taken": 6.356
+          },
+          {
+            "Cm": 64.79,
+            "Dealt": 3.441,
+            "Taken": 5.5
+          },
+          {
+            "Cm": 70.42,
+            "Dealt": 3.23,
+            "Taken": 4.814
+          },
+          {
+            "Cm": 76.06,
+            "Dealt": 4.351,
+            "Taken": 4.125
+          },
+          {
+            "Cm": 81.69,
+            "Dealt": 4.094,
+            "Taken": 3.035
+          },
+          {
+            "Cm": 87.32,
+            "Dealt": 2.329,
+            "Taken": 2.703
+          },
+          {
+            "Cm": 92.96,
+            "Dealt": 2.095,
+            "Taken": 1.647
+          },
+          {
+            "Cm": 98.59,
+            "Dealt": 2.046,
+            "Taken": 0.971
+          },
+          {
+            "Cm": 104.23,
+            "Dealt": 3.516,
+            "Taken": 0.6
+          },
+          {
+            "Cm": 109.86,
+            "Dealt": 3.522,
+            "Taken": 0.601
+          },
+          {
+            "Cm": 115.49,
+            "Dealt": 2.825,
+            "Taken": 0.804
+          },
+          {
+            "Cm": 121.13,
+            "Dealt": 1.111,
+            "Taken": 0.321
+          }
+        ]
+      }
+    },
+    "vs": {},
+    "weaponBot": {
+      "AutoAim": false,
+      "Defense": {
+        "Forecast": true,
+        "StrikeSpeed": 10,
+        "Race": true,
+        "Redecide": 2
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "oberhau",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: the best candidate did not beat the current form",
+      "roster": "seeds 11,12 x 29 bodies: textbook 56/58 at 8.0 m/s, current 58/58 at 15.3 m/s",
+      "adopted": false,
+      "note": "胴の震えを止めた体（物理 106 仮）で練習し直したが、今の教育を上回る型が無かった。重い長剣の斬り下ろしは教科書でもほぼ全員を倒し（56/58）、教育は残りの 2 体も倒して刃先は倍の速さ"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "oberhau",
+      "from": "Tempo 2.22 Twist 1.02 Lift -0.01 Lean -0.11 Reach -0.06",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 4/8 -> 8/8, score 11.9 -> 13.4",
+      "roster": "seeds 11,12 x 29 bodies: textbook 58/58 at 8.0 m/s, current 16/58 at 15.1 m/s, adopted 48/58 at 15.3 m/s",
+      "adopted": true,
+      "note": "胴の震えを止め、切っ先を合わせる手首の粘りを前腕に対する相対にした体（物理 106 仮）で練習し直した。SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "formchoice",
+      "date": "2026-12-11",
+      "logicVersion": 88,
+      "forms": "lab flow forms (longsword +10 Lichtenauer, lab 47ea1aa)",
+      "from": {
+        "TechniqueWeights": {
+          "flow-gyaku-kesa": 0.75,
+          "flow-kesa-gyaku-kesa-men": 0.9,
+          "flow-kote": 1.8,
+          "flow-kote-men": 1.7,
+          "flow-krumphau": 0.65,
+          "flow-men-do": 1.35,
+          "flow-men-do-tsuki": 1.15,
+          "flow-schielhau": 0.45,
+          "flow-stich-low": 1.2,
+          "flow-tsuki": 1.2,
+          "flow-tsuki-gyaku-kesa": 1.25,
+          "flow-unterhau": 0.75,
+          "flow-zornhau": 0.35,
+          "flow-zwerchhau": 1.15,
+          "flow-zwerchhau-left": 0.25
+        }
+      },
+      "search": "maailab seed 201, 4 bouts x jin,edgar,marcus; weight = damage per throw / mean (0.25..2.5; thrown 3+ and never landed -> 0.25; own-blade self cells > 20 per throw halved; thrown < 2 keeps 1); candidates w, w + Overrun/CloseWindow",
+      "selection": "seeds 211-213 x jin,edgar,marcus: weighted score vs textbook w -9.7, w+overrun -24.2 (both below)",
+      "held": "not run (no candidate passed the selection)",
+      "adopted": false,
+      "note": "教科書（26 型を同じ割合で）のまま。リヒテナウアーの 10 型は教科書の型として出る。docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 7 段"
+    }
+  ],
+  "locales": {
+    "en": {
+      "name": "Konrad Eisenhardt",
+      "reading": "Konrad Eisenhardt",
+      "hudName": "Konrad",
+      "origin": "Germany",
+      "tagline": "Swordsman of the Liechtenauer school",
+      "profile": {
+        "birthplace": "Nuremberg, Bavaria, Germany",
+        "hometown": "Nuremberg",
+        "stance": "Orthodox",
+        "quote": "The sword is courtesy, extended."
+      }
+    }
+  }
+}
