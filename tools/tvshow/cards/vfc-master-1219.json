@@ -1,0 +1,9 @@
+{ "_comment": "2026-12-19: 最新の master（体 145・判断 125）での VFC の番組。",
+  "org": "vfc", "event": "VFC ファイトナイト", "rounds": 3, "break": 25, "out": "media_tmp/tv/vfc-master-1219",
+  "scoutSeeds": [21,22,23,24,25,26,27,28], "partLimitMiB": 29,
+  "commentary": { "writer": "llm", "model": "haiku" },
+  "bouts": [
+    { "red": "edgar", "blue": "konrad", "seed": "auto", "bout": "第1試合" },
+    { "red": "daichi", "blue": "sean", "seed": "auto", "bout": "第2試合" },
+    { "red": "jin", "blue": "edgar", "seed": "auto", "bout": "第3試合" }
+  ] }

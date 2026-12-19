@@ -1,0 +1,74 @@
+using System.Globalization;
+using System.Numerics;
+using Aigis.Physics.Voxels;
+using MiniRing.Weapons;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 剣が横の打撃で折れる力（2026-12-19、「剣が折れやすすぎる」の調査）。自由な梁として、刃の途中を横（平たい面・刃の筋の向き）に押して、
+/// 折れる最小の力と折れる位置を数字にする。実際の試合の打撃（ロングソードへの 3.7〜5.3 kN）と比べる。
+/// </summary>
+[TestClass]
+[TestCategory("Probe")]
+public sealed class SwordSnapProbe
+{
+    public TestContext TestContext { get; set; } = null!;
+
+    [TestMethod]
+    public void BreakingForce_AlongTheBlade()
+    {
+        foreach (var kind in new[] { WeaponKind.Longsword, WeaponKind.IronSword, WeaponKind.Katana })
+        {
+            var grid = Weapon.Build(kind);
+            var half = grid.HalfExtents;
+            var iron = grid.Palette[1].MechanicsOrDefault;
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{kind}: half {half.X:0.000}/{half.Y:0.000}/{half.Z:0.000} m, cells {grid.FilledCount}, palette1 tensile {iron.Tensile / 1e6f:0} MPa"));
+            foreach (var (name, dir) in new[] { ("Y", Vector3.UnitY), ("Z", Vector3.UnitZ) })
+            {
+                foreach (var frac in new[] { -0.9f, -0.5f, 0f, 0.5f, 0.9f })
+                {
+                    var at = new Vector3(half.X * frac, 0f, 0f);
+                    var lo = 1f;
+                    var hi = 1e7f;
+                    VoxelBreak? where = null;
+                    for (var i = 0; i < 50; i++)
+                    {
+                        var f = MathF.Sqrt(lo * hi);
+                        var worst = VoxelBending.WorstBend(grid, at, dir * f);
+                        if (worst is { Ratio: >= 1f }) { hi = f; where = worst; } else { lo = f; }
+                    }
+
+                    var pos = where is { } w ? -half.X + ((w.Slice + 0.5f) * grid.CellSize.X) : float.NaN;
+                    TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"  push {name} at x={at.X:0.00} m: breaks at {hi:0} N, section x={pos:0.000} m (slice {where?.Slice})"));
+                }
+            }
+        }
+    }
+
+    [TestMethod]
+    public void Sections_AlongTheLongsword()
+    {
+        var grid = Weapon.Build(WeaponKind.Longsword);
+        var (nx, ny, nz) = (grid.Dimensions.X, grid.Dimensions.Y, grid.Dimensions.Z);
+        TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Longsword cells {nx}x{ny}x{nz}, cell {grid.CellSize.X * 1000f:0.0} mm"));
+        for (var x = 0; x < nx; x += 4)
+        {
+            int n = 0, y0 = int.MaxValue, y1 = -1, z0 = int.MaxValue, z1 = -1;
+            for (var y = 0; y < ny; y++)
+            {
+                for (var z = 0; z < nz; z++)
+                {
+                    if (grid.MaterialAt(grid.Index(x, y, z)) == 0) { continue; }
+                    n++;
+                    (y0, y1, z0, z1) = (Math.Min(y0, y), Math.Max(y1, y), Math.Min(z0, z), Math.Max(z1, z));
+                }
+            }
+
+            TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"  slice {x,3} x={-grid.HalfExtents.X + ((x + 0.5f) * grid.CellSize.X):0.000} m: cells {n,3}  Y {(n > 0 ? (y1 - y0 + 1) : 0)} cells  Z {(n > 0 ? (z1 - z0 + 1) : 0)} cells"));
+        }
+    }
+}
