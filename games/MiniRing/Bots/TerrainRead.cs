@@ -15,7 +15,7 @@ internal static class TerrainRead
     public const float Lookahead = 0.7f;
 
     /// <summary>ステップ（脚のバネを放つ）の先を見る距離 [m]: 平らな床で立った構えからのステップが運ぶ 0.8 m（StepTests・段 S1 の調べ）より少し先。</summary>
-    public const float StepLookahead = 1.0f;
+    public const float StepLookahead = 2.0f;
 
     /// <summary>危なさ（<see cref="Terrain.Cost"/>）が 1 のときに、危なさの低い方へ足す歩く指令の大きさ（ロープ際から戻る <see cref="BoxerBot.StayInside"/> の上限と同じ 1.5）。</summary>
     public const float Retreat = 1.5f;
