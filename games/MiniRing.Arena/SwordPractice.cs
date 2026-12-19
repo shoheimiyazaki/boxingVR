@@ -52,6 +52,12 @@ internal static class SwordPractice
         public bool Incapacitated => Swung && (Dead || ConsciousnessEnd < OutCold);
     }
 
+    /// <summary>
+    /// 振りの場面の差し替え（試し斬り: docs/TAMESHIGIRI.md）。相手を技の間合いより遠くへ置き（<see cref="OpponentGap"/>）、ボットには相手が間合いの所にいるように見せ（<see cref="Wrap"/>）、
+    /// 世界に的を足す（<see cref="Prepare"/>）。null なら今までの振り（間合いに立つ無防備の相手を斬る）。
+    /// </summary>
+    internal sealed record SwingScene(Func<float, float> OpponentGap, Func<IFighterControl, float, float, IFighterControl> Wrap, Action<BoxingGame, float, float> Prepare);
+
     /// <summary>練習の相手の体（名前 → 体格）。standard は基準の体、heavy は大きく筋肉の太い体（コンラートの体格）。</summary>
     public static BodyBuild Victim(string name) => name switch
     {
@@ -86,7 +92,8 @@ internal static class SwordPractice
     }
 
     /// <summary>キャラ <paramref name="who"/> が型を 1 回、無防備に立つ <paramref name="victim"/> の体へ出す（種 <paramref name="seed"/>）。</summary>
-    public static Outcome Swing(FighterCharacter who, WeaponStyle style, MotionTechnique technique, int seed, BodyBuild victim, Action<BoxingGame, float, bool>? watch = null, FighterTuning? bodyTuning = null)
+    public static Outcome Swing(FighterCharacter who, WeaponStyle style, MotionTechnique technique, int seed, BodyBuild victim, Action<BoxingGame, float, bool>? watch = null, FighterTuning? bodyTuning = null,
+        SwingScene? scene = null)
     {
         var weapon = who.Weapon!.Value;
         var arm = ArmReachOf(who);
@@ -103,13 +110,15 @@ internal static class SwordPractice
             OffhandRadius = offhand,
             BladeCut = style.BladeCut,
         };
-        var corners = SwordTraining.Corners(weapon, Math.Clamp(technique.Range, SwordTraining.MinGap, SwordTraining.Ring.Size - 1.127f), who.Wear, SwordTraining.Defenseless) with
+        var gap = Math.Clamp(scene?.OpponentGap(technique.Range) ?? technique.Range, SwordTraining.MinGap, SwordTraining.Ring.Size - 1.127f);
+        var corners = SwordTraining.Corners(weapon, gap, who.Wear, SwordTraining.Defenseless) with
         {
-            Player = _ => bot,
+            Player = _ => scene?.Wrap(bot, gap, technique.Range) ?? bot,
             PlayerBody = who.Build,
             CpuBody = victim,
         };
         using var game = new BoxingGame(tuning, seed: seed, corners: corners);
+        scene?.Prepare(game, gap, technique.Range);
         var me = game.Player;
         var foe = game.Cpu;
         var sword = game.WeaponOf(me)!;

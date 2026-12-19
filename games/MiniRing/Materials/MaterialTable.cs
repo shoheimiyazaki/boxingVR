@@ -48,6 +48,9 @@ public static class MaterialTable
     /// <summary>武器の鋼・樫: 乾いた皮膚・革に 0.3〜0.6 の中ほど。</summary>
     public const float WeaponFriction = 0.45f;
 
+    /// <summary>竹の外皮（つるつるした珪酸を含む表皮）: 樫より滑る。竹と鋼・皮膚で 0.3〜0.4。</summary>
+    public const float BambooFriction = 0.35f;
+
     // ── 押されたときのふるまい（VoxelContact）: 密度 [kg/m³]・降伏する圧力 [Pa]・たわむ距離 [m]・（武器だけ）折れる曲げ応力とヤング率 [Pa]。
     // 体の値は、人形の単位（〜2026-11）で剣（0.085kg）の刃が 6 m/s では骨で止まり 16 m/s で骨まで断つように合わせた。今（PhysicsVersion 93、
     // セルは奥行きを斬り抜けた分だけ断つ）は日本刀（0.61kg）の物打ちで前腕の骨 12 m/s・首と腿 22〜26 m/s（docs/BLADE_CUT_STUDY.md）。
@@ -178,6 +181,14 @@ public static class MaterialTable
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
     public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction, Ablation: CharAblation);
 
+    /// <summary>
+    /// 竹（孟宗竹の稈の壁、人の値。2026-12-19、試し斬りの的 docs/TAMESHIGIRI.md）。値は文献の幅の中ほど（Ghavami; Janssen『Bamboo in Building Structures』; 各国の竹材試験）:
+    /// 密度 600〜800 kg/m³（気乾）→ 700、繊維の向きのヤング率 10〜20 GPa → 11、曲げ強さ 80〜150 MPa → 120（<see cref="VoxelMechanics.Tensile"/>。梁の曲げの強さ）。
+    /// 繊維に直角（斬る向き）の強さは繊維の向きの 1/10 以下: 稈の壁を径の向きへ潰す・割る強さは 8〜15 MPa → 10（<see cref="VoxelMechanics.Strength"/>。接触が使う強さ）。
+    /// 異方性は「繊維の向きの強さ = Tensile・Stiffness（曲げ）」と「直角の強さ = Strength（接触）」の 2 本で持つ（樫と同じ持ち方）。繊維に沿って縦に割れる性質は持たない（docs/DEBT.md「竹の的」）。
+    /// </summary>
+    public static VoxelMechanics HumanBamboo { get; } = new(700f, 10e6f, 0.001f, Tensile: 120e6f, Stiffness: 11e9f, Friction: BambooFriction);
+
     /// <summary>手の組織（2026-11-25 までの木の値。近道: <see cref="Hand"/>）。</summary>
     public static VoxelMechanics HumanHand { get; } = new(313f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f);
 
@@ -242,6 +253,12 @@ public static class MaterialTable
     public static VoxelMechanics Wood { get; } = WeaponDensity(Doll(HumanWood), 700f);
 
     /// <summary>
+    /// 竹（試し斬りの的）: 人の値（<see cref="HumanBamboo"/>）に樫・骨と同じ相似則（<see cref="Doll"/>）を掛け、密度は実物（<see cref="WeaponDensity"/>）。
+    /// 樫と同じく、強さ・たわみを縮める倍率は見えない倍率の近道（docs/DEBT.md「実物大の相似の換算」）。刀に対する斬れ方は docs/TAMESHIGIRI.md の測定。
+    /// </summary>
+    public static VoxelMechanics Bamboo { get; } = WeaponDensity(Doll(HumanBamboo), 700f);
+
+    /// <summary>
     /// ソーダ石灰ガラス（瓶。2026-12-12、掴みの段 G）: 密度 2500 kg/m³、ヤング率 70 GPa。圧縮には強いが、表の小さな傷から引張で割れるので、実際に割れる応力は
     /// 30〜70 MPa（瓶の設計値の幅）。潰れる強さも引張と同じ 50 MPa にし、たわまない（0.1 mm）。割れた後の破片の鋭さは形（削れて残った格子）から出る。
     /// 強さ・たわみは樫・鋼と同じ相似則（<see cref="Doll"/>）で縮め、密度は実物。値は文献の幅の中ほどで、まだ測った瓶と比べていない（docs/DEBT.md「拾える物」）。
@@ -304,6 +321,9 @@ public static class MaterialTable
 
     /// <summary>木の削れにくさ。</summary>
     public const float WoodToughness = 5f;
+
+    /// <summary>竹の削れにくさ: 繊維が通っていて木より割れやすく、肉より硬い（木 5 と肉 1 の間。刀の斬れ方の測定で合わせた値: docs/TAMESHIGIRI.md）。</summary>
+    public const float BambooToughness = 2f;
 
     /// <summary>ガラスの削れにくさ: 割れやすい（1 セルを取り去るのに要るダメージは肉の 2 倍、木の 4 割）。</summary>
     public const float GlassToughness = 2f;
