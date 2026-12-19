@@ -27,25 +27,35 @@ public sealed class SwordSnapProbe
                 $"{kind}: half {half.X:0.000}/{half.Y:0.000}/{half.Z:0.000} m, cells {grid.FilledCount}, palette1 tensile {iron.Tensile / 1e6f:0} MPa"));
             foreach (var (name, dir) in new[] { ("Y", Vector3.UnitY), ("Z", Vector3.UnitZ) })
             {
-                foreach (var frac in new[] { -0.9f, -0.5f, 0f, 0.5f, 0.9f })
+                foreach (var frac in Fractions)
                 {
                     var at = new Vector3(half.X * frac, 0f, 0f);
-                    var lo = 1f;
-                    var hi = 1e7f;
-                    VoxelBreak? where = null;
-                    for (var i = 0; i < 50; i++)
-                    {
-                        var f = MathF.Sqrt(lo * hi);
-                        var worst = VoxelBending.WorstBend(grid, at, dir * f);
-                        if (worst is { Ratio: >= 1f }) { hi = f; where = worst; } else { lo = f; }
-                    }
-
-                    var pos = where is { } w ? -half.X + ((w.Slice + 0.5f) * grid.CellSize.X) : float.NaN;
+                    // 自由な梁（物が飛んでいる前提）と、握りに腕の質量 3 kg をつないだ梁（体の版 154: 手の支え）。
+                    var (freeForce, freeAt) = BreakingAt(grid, at, dir, null);
+                    var (heldForce, heldAtSlice) = BreakingAt(grid, at, dir, new BeamHold(new Vector3(Weapon.GripOf(kind).X, 0f, 0f), 3f));
+                    string Pos(VoxelBreak? w) => w is { } b ? (-half.X + ((b.Slice + 0.5f) * grid.CellSize.X)).ToString("0.000", CultureInfo.InvariantCulture) : "-";
                     TestContext.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                        $"  push {name} at x={at.X:0.00} m: breaks at {hi:0} N, section x={pos:0.000} m (slice {where?.Slice})"));
+                        $"  push {name} at x={at.X:0.00} m: free breaks at {freeForce:0} N (section x={Pos(freeAt)}), held 3 kg {heldForce:0} N (x={Pos(heldAtSlice)})"));
                 }
             }
         }
+    }
+
+    private static readonly float[] Fractions = [-0.9f, -0.5f, 0f, 0.5f, 0.9f];
+
+    private static (float Force, VoxelBreak? Where) BreakingAt(Aigis.Foundation.Voxels.VoxelGrid grid, Vector3 at, Vector3 dir, BeamHold? hold)
+    {
+        var lo = 1f;
+        var hi = 1e7f;
+        VoxelBreak? where = null;
+        for (var i = 0; i < 50; i++)
+        {
+            var f = MathF.Sqrt(lo * hi);
+            var worst = VoxelBending.WorstBend(grid, at, dir * f, hold: hold);
+            if (worst is { Ratio: >= 1f }) { hi = f; where = worst; } else { lo = f; }
+        }
+
+        return (hi, where);
     }
 
     [TestMethod]
