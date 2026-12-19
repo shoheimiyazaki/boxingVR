@@ -668,6 +668,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         RememberCanvasVelocities();
         UpdateCarriedLoads();
         AdvanceMachines(dt);
+        AdvanceTrains(dt);
         AdvanceSite(dt);
         StepProfile.End(StepProfile.Slot.PreBepu, preStart);
         var bepuStart = StepProfile.Begin();
@@ -679,6 +680,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ResolveMachines(dt);
+        ResolveTrains();
         var canvasStart = StepProfile.Begin();
         DetectCanvasImpacts(dt);
         StepProfile.End(StepProfile.Slot.CanvasImpacts, canvasStart);
@@ -2012,6 +2014,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         VenueVisuals = _corners.Venue is { } venue ? Venues.VenueBuilder.AddPieces(_world, venue, surface) : [];
         Terrain = Venues.Terrain.For(_corners.Venue, Layout, surface);
         BuildMachines(_corners.Venue, surface); // 動く物（ベルト・プレス。段 S1b）
+        BuildTrains(_corners.Venue, surface); // 線路を走る電車（段 S2）
         // 練習の場面だけ: サンドバッグを吊る（docs/plans/BOXER_TRAINING_PLAN.md）。試合（Training が null）の世界には何も足さない。
         Bag = _corners.Training?.Bag is { } bag ? Training.HeavyBag.Build(_world, bag, surface) : null;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);

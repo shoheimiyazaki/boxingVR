@@ -46,7 +46,10 @@ public static class SurfaceMaterials
     /// <summary>砂袋・砂の山: 15 cm（砂が流れて沈む）。</summary>
     public static SurfaceMaterial Sand { get; } = new("sand", 0.15f);
 
-    private static readonly SurfaceMaterial[] All = [Canvas, Concrete, Steel, Wood, Net, Sand];
+    /// <summary>線路の砂利（バラスト）: 5 cm（砕石の粒が動いて沈む。砂ほど流れない）。摩擦の違い（足元の不安定さ）は今は表さない: docs/DEBT.md「駅のホーム」。</summary>
+    public static SurfaceMaterial Gravel { get; } = new("gravel", 0.05f);
+
+    private static readonly SurfaceMaterial[] All = [Canvas, Concrete, Steel, Wood, Net, Sand, Gravel];
 
     /// <summary>材質の名前の一覧。</summary>
     public static IReadOnlyList<string> Names => [.. All.Select(m => m.Name)];
