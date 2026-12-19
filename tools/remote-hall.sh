@@ -52,6 +52,8 @@ git branch -D "$SEND" >/dev/null
   echo "git fetch -q ..\\rt.bundle +refs/heads/$SEND:refs/rt/incoming || exit /b 4"
   echo 'git checkout -q -f --detach refs/rt/incoming || exit /b 5'
   echo 'git clean -fdq'
+  echo 'del /q %R%\run.log %R%\err.log 2>nul'  # a failed build must not leave the last run's log to be shown as this one's
+  echo 'dotnet build-server shutdown >nul 2>&1'
   echo 'dotnet build games\MiniRing.Arena -c Release -nologo -v q > %R%\build.log 2>&1 || exit /b 6'
   echo "dotnet games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.dll hall $ARGS --dir $HALL_WIN > %R%\\run.log 2> %R%\\err.log"
   echo 'exit /b %ERRORLEVEL%'
