@@ -283,6 +283,7 @@ public static class FormSwordsman
             AutoAim = style.AutoAim,
             Clearance = style.Clearance,
             Stance = style.Stance,
+            RaisedStance = style.RaisedStance,
             Lunge = style.Lunge,
             Feet = style.Feet,
             Pacing = style.Pacing,

@@ -57,3 +57,26 @@ public sealed class BlockPreferenceTests
         Assert.IsTrue(total > 0, "konrad（ロングソード）が刃で受ける試みを出す");
     }
 }
+
+/// <summary>相手の刃の高さで効く構えの重み（<see cref="GuardStance.Weight(float, float)"/>、docs/WEAPON_DEFENSE.md §23）。</summary>
+[TestClass]
+public sealed class RaisedStanceTests
+{
+    [TestMethod]
+    public void TheWeight_GrowsSmoothlyWithTheOpponentsBladeHeight_AndFallsWithDistance()
+    {
+        var stance = new GuardStance(Raise: 0.5f, Near: 1f, Far: 2f, HeightFrom: 0.2f, HeightTo: 0.8f);
+        Assert.AreEqual(0f, stance.Weight(0.5f, 0.0f), 1e-6f, "刃が低ければ効かない");
+        Assert.AreEqual(1f, stance.Weight(0.5f, 1.0f), 1e-6f, "刃が頭の上で近ければ全開");
+        var previous = -1f;
+        foreach (var h in new[] { 0.1f, 0.3f, 0.5f, 0.7f, 0.9f })
+        {
+            var w = stance.Weight(0.5f, h);
+            Assert.IsTrue(w >= previous, "高いほど重い（連続・単調）");
+            previous = w;
+        }
+
+        Assert.IsTrue(stance.Weight(1.5f, 1f) < stance.Weight(0.5f, 1f), "遠いほど軽い");
+        Assert.AreEqual(new GuardStance(Raise: 0.5f, Near: 1f, Far: 2f).Weight(0.5f), new GuardStance(Raise: 0.5f, Near: 1f, Far: 2f).Weight(0.5f, 5f), "高さを見ない構えは距離だけ（旧）");
+    }
+}

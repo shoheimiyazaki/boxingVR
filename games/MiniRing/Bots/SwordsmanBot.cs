@@ -306,6 +306,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 
+    /// <summary>相手の武器が上へ構えられている間だけ守りの構えへ重ねる寄せ方（<see cref="WeaponStyle.RaisedStance"/>）。null なら重ねない。</summary>
+    public GuardStance? RaisedStance { get; init; }
+
     /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。踏み込み（<see cref="Lunge"/>）があれば、休む間は間合いの際（<see cref="Edge"/>）で待つ。</summary>
     public float StandOff { get; }
 
@@ -1157,6 +1160,12 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         _stepDt = dt;
         _distance = distance;
         _guardNow = Stance is { } stance ? stance.Apply(_guard, stance.Weight(distance), _spacing) : _guard;
+        if (RaisedStance is { } raised && sense.OpponentBlade.Present)
+        {
+            // 相手の武器（柄・切っ先の高い方）が自分の胸より上へ上がっている高さ [腕の長さ]。重みは距離と高さから連続に決まる。
+            var height = (MathF.Max(sense.OpponentBlade.Hilt.Y, sense.OpponentBlade.Tip.Y) - sense.Self.Origin.Y) / MathF.Max(1e-3f, sense.ArmReach);
+            _guardNow = raised.Apply(_guardNow, raised.Weight(distance, height), _spacing);
+        }
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
         ReadEdge(sense, face, dt);
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists);

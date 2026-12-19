@@ -7,7 +7,7 @@ namespace MiniRing.Bots;
 /// 守りの構え（技を出していない間の目標: <see cref="MotionFrame"/>）を、相手との距離に応じて連続に寄せる値（CLAUDE.md §1.2・§1.3、docs/WEAPON_DEFENSE.md「構え」）。
 /// 構えは姿勢の書き込みではなく、握りの手・剣先の向き・頭・胴のひねりという <c>FighterCommand</c> の目標の既定値で、体はバネで追う。
 /// 防御力は倍率ではなく幾何から出る: 手の位置と剣先の向きが変われば、相手の振りの通り道を遮る面積・位置と、次の動き出しまでの手の移動距離が変わる。
-/// 全部 0 なら基の構えのまま（既定）。種類による分岐は無く、重み <see cref="Weight"/> が距離だけから連続に決まる。
+/// 全部 0 なら基の構えのまま（既定）。種類による分岐は無く、重み <see cref="Weight(float)"/> が距離だけから連続に決まる。
 /// 単位: 腕の長さ（手の位置）・rad。基の構えの枠で、X は右・Y は上・Z は前。
 /// </summary>
 /// <param name="Raise">握りの手を上げる量 [腕の長さ]（負で下げる）。</param>
@@ -17,8 +17,10 @@ namespace MiniRing.Bots;
 /// <param name="Sink">頭（腰）を沈める量 [腕の長さ]（重心を低くする）。</param>
 /// <param name="Turn">胴を回す量 [rad]（半身の度合い）。</param>
 /// <param name="Near">この距離 [m] 以内で全開（相手が踏み込める間合い）。</param>
+/// <param name="HeightFrom">相手の武器が自分の胸より上へ上がっている高さ [腕の長さ]（柄・切っ先の高い方）がこの値から効き始める（0 なら高さを見ない）。</param>
+/// <param name="HeightTo">この高さで全開（<see cref="HeightFrom"/> から滑らかに。相手の刃が頭の上へ構えられているほど重い）。</param>
 /// <param name="Far">この距離 [m] より遠くでは基の構え。<see cref="Near"/> から <see cref="Far"/> の間は滑らかに（smoothstep）。<see cref="Far"/> が 0 なら距離によらず全開。</param>
-public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inward = 0f, float Tilt = 0f, float Sink = 0f, float Turn = 0f, float Near = 0f, float Far = 0f)
+public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inward = 0f, float Tilt = 0f, float Sink = 0f, float Turn = 0f, float Near = 0f, float Far = 0f, float HeightFrom = 0f, float HeightTo = 0f)
 {
     /// <summary>距離 <paramref name="distance"/> [m] での重み（0〜1）。</summary>
     public float Weight(float distance)
@@ -30,6 +32,19 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
 
         var x = Math.Clamp((Far - distance) / MathF.Max(1e-3f, Far - Near), 0f, 1f);
         return x * x * (3f - (2f * x));
+    }
+
+    /// <summary>距離 <paramref name="distance"/> [m] と、相手の武器の高さ <paramref name="height"/>（自分の胸より上 [腕の長さ]）での重み。高さを見ない（<see cref="HeightTo"/> が 0）なら距離だけ。</summary>
+    public float Weight(float distance, float height)
+    {
+        var w = Weight(distance);
+        if (HeightTo <= HeightFrom)
+        {
+            return w;
+        }
+
+        var x = Math.Clamp((height - HeightFrom) / (HeightTo - HeightFrom), 0f, 1f);
+        return w * x * x * (3f - (2f * x));
     }
 
     /// <summary>
@@ -72,6 +87,8 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
         Check(Turn, -1.0f, 1.0f, nameof(Turn));
         Check(Near, 0f, 5f, nameof(Near));
         Check(Far, 0f, 8f, nameof(Far));
+        Check(HeightFrom, -2f, 3f, nameof(HeightFrom));
+        Check(HeightTo, -2f, 3f, nameof(HeightTo));
         if (Far > 0f && Near > Far)
         {
             throw new ArgumentOutOfRangeException(nameof(Near), Near, "GuardStance.Near は Far 以下（滑らかに寄せる区間が要る）。");
