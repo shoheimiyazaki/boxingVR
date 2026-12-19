@@ -15,10 +15,15 @@ public sealed class StationTests
 
     private static Venue Station => VenueCatalog.Get("station");
 
+    /// <summary>電車の通り道の真ん中の Z（会場の基準から。電車の箱の中心から少し外へ）と、ホームの縁の脇（電車の側面から 0.4 m 離れた所）の Z。</summary>
+    private const float PathZ = -4.8f;
+
+    private const float EdgeZ = -3.3f;
+
     private static BoxingCorners Standing(Venue venue) =>
         new BoxingCorners("bout", s => new StationaryControl(Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(Bots.BotCatalog.Create("champion", s)), VoxelGloves: true) with { Venue = venue };
 
-    /// <summary>電車の通り道（Z = 3.4 は箱の幅の中）に立たせ、最初の電車が通り過ぎるまで回して、電車が体へ与えた衝撃の合計と生死を返す。</summary>
+    /// <summary>電車の通り道（箱の幅の中）に立たせ、最初の電車が通り過ぎるまで回して、電車が体へ与えた衝撃の合計と生死を返す。</summary>
     private static (float Energy, bool AnyDead, int Impacts) RunOnTrack(float speed, float z, float x = -2f, float y = -1.1f)
     {
         var train = Station.Trains![0] with { Speed = speed, FirstAt = 3f, Interval = 60f, Travel = 30f };
@@ -85,9 +90,9 @@ public sealed class StationTests
     [TestMethod]
     public void TrainImpact_GrowsWithSpeedSquared_AndKillsOnThePath()
     {
-        var slow = RunOnTrack(7f, 3.4f);
-        var fast = RunOnTrack(14f, 3.4f);
-        var express = RunOnTrack(28f, 3.4f);
+        var slow = RunOnTrack(7f, PathZ);
+        var fast = RunOnTrack(14f, PathZ);
+        var express = RunOnTrack(28f, PathZ);
         Assert.IsGreaterThan(0, fast.Impacts, "通り道の上の体は電車に当たる");
         Assert.IsGreaterThan(slow.Energy, fast.Energy, "速いほど衝撃は大きい");
         Assert.IsGreaterThan(fast.Energy, express.Energy);
@@ -108,14 +113,14 @@ public sealed class StationTests
     }
 
     /// <summary>
-    /// ホームの壁に張り付いた体（線路の上でも電車の側面から 0.4 m 以上離れた Z = 1.9）は、電車が通り過ぎても轢かれない（生きている）。腕・肩の先がかすめるので衝撃は 0 でないが、
-    /// 通り道の真ん中（Z = 3.4）で受ける衝撃の 1/10 より小さい。
+    /// ホームの壁に張り付いた体（線路の上でも電車の側面から 0.4 m 以上離れた、ホームの縁の脇）は、電車が通り過ぎても轢かれない（生きている）。腕・肩の先がかすめるので衝撃は 0 でないが、
+    /// 通り道の真ん中で受ける衝撃の 1/10 より小さい。
     /// </summary>
     [TestMethod]
     public void HuggingThePlatformWall_Survives_WithOnlyAGraze()
     {
-        var hugging = RunOnTrack(14f, 1.9f);
-        var onPath = RunOnTrack(14f, 3.4f);
+        var hugging = RunOnTrack(14f, EdgeZ);
+        var onPath = RunOnTrack(14f, PathZ);
         Assert.IsFalse(hugging.AnyDead, "壁際の体は生きている");
         Assert.IsLessThan(0.1f * onPath.Energy, hugging.Energy, "壁際で受ける衝撃は、通り道の真ん中の 1/10 より小さい");
     }
@@ -148,8 +153,8 @@ public sealed class StationTests
         var gate = new Vector3(0f, 2.1f + train.Center[1], 2.7f + train.Center[2]);
         TrainView View(bool cue, float timeToFront, bool running = false) =>
             new(train, gate, train.HalfVector, train.Orientation, running ? new Vector3(train.Speed, 0f, 0f) : Vector3.Zero, running, cue, timeToFront, 0f, gate);
-        var onTrack = new Vector3(-2f, 0f, gate.Z - 0.4f);
-        var deepPlatform = new Vector3(-2f, 0f, gate.Z - 4.8f);
+        var onTrack = new Vector3(-2f, 0f, gate.Z + 0.4f);
+        var deepPlatform = new Vector3(-2f, 0f, gate.Z + 4.8f);
         const float StandTrack = 1.0f;
         const float StandPlatform = 2.1f;
 
