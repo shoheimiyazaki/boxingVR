@@ -341,7 +341,7 @@ internal static class TameshigiriLab
             var (r, _, contacts) = Run(who, j.Form, j.Tune, j.Spec, o.Int("seed", 1));
             string Each(Func<Contact, string> f) => string.Join(' ', Enumerable.Range(0, j.Spec.Count).Select(k => contacts.FirstOrDefault(x => x.Index == k) is { } x ? f(x) : "-"));
             rows[i] = string.Create(c,
-                $"{j.Label},{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Spec.Count},{j.Spec.Diameter:0.###},{j.Spec.Distance:0.###},{j.Spec.BaseHeight:0.###},"
+                $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Spec.Count},{j.Spec.Diameter:0.###},{j.Spec.Distance:0.###},{j.Spec.BaseHeight:0.###},"
                 + $"{r.Cut},{r.CutMidway},{r.Stopped},{r.TipPeak:0.0},{r.EdgeDegrees:0},\"{string.Join(' ', r.Stalks.Select(s => s.Cut ? s.Top.ToString("0.00", c) : "-"))}\",\"{Each(x => x.Height.ToString("0.00", c))}\",\"{Each(x => x.Speed.ToString("0.0", c))}\","
                 + $"\"{Each(x => x.Across.ToString("0.0", c))}\",\"{Each(x => (x.Along / tipLength).ToString("0.00", c))}\",\"{Each(x => x.EdgeDegrees.ToString("0", c))}\",\"{string.Join(' ', r.Stalks.Select(s => s.CellsLost))}\"");
             var n = Interlocked.Increment(ref done);
