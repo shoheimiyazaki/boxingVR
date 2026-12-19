@@ -15,12 +15,12 @@ public sealed class GroundStompWeightTests
 
     private readonly record struct Result(int Hits, float Mass, float Energy, float Share, float BodyMass);
 
-    private static Result Drill(bool kick, float strutShare, int seed, float? drop = null)
+    private static Result Drill(bool kick, float strutShare, int seed, float? drop = null, float floorSupport = 0f)
     {
         var ground = GroundTuning.Default;
         var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = kick ? 1f : 0f,
             Ground = drop is { } d ? ground with { Stomp = ground.Stomp with { Drop = d } } : null }).Validated();
-        using var game = new BoxingGame(FighterTuning.Default with { KickStrutShare = strutShare }, seed: seed, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
+        using var game = new BoxingGame(FighterTuning.Default with { KickStrutShare = strutShare, FloorSupportShare = floorSupport }, seed: seed, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
             s => new BoxerBot(BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, FinishTempo = 0f, FinishPress = 0f, FinishSpend = 0f }, s),
             CpuStyleJson: attacker.ToJson(), Referee: false));
         var victim = game.Player;
@@ -62,6 +62,35 @@ public sealed class GroundStompWeightTests
         Assert.IsGreaterThanOrEqualTo(0f, with.Share);
         Assert.IsLessThanOrEqualTo(1f, with.Share, "the body's share cannot exceed the whole");
         Assert.IsLessThanOrEqualTo(with.BodyMass, with.Mass, "the mass riding on a foot never exceeds the whole body");
+    }
+
+    /// <summary>
+    /// 倒れた相手を踏む・蹴るとき床が相手を支える近道（<see cref="FighterTuning.FloorSupportShare"/>）: 同じ種で床を数えない ↔ 数えるを比べ、渡すエネルギーが増える。
+    /// 乗る質量が体全体を超えないのは変わらない。
+    /// </summary>
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void FloorSupport_RaisesTheEnergyOfAGroundStrike(bool kick)
+    {
+        float Energy(float floor)
+        {
+            float total = 0f;
+            foreach (var seed in new[] { 101, 102, 103 })
+            {
+                var r = Drill(kick, 1f, seed, floorSupport: floor);
+                total += r.Hits * r.Energy;
+                Assert.IsLessThanOrEqualTo(r.BodyMass, r.Mass, "the mass riding on the foot never exceeds the whole body");
+            }
+
+            return total;
+        }
+
+        var without = Energy(0f);
+        var with = Energy(0.9f);
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{(kick ? "kick" : "stomp")} total energy: no floor {without:0} J -> floor {with:0} J"));
+        Assert.IsGreaterThan(0f, without);
+        Assert.IsGreaterThan(without * 1.2f, with, "a floor-backed target takes a heavier blow from the same foot");
     }
 
     /// <summary>
