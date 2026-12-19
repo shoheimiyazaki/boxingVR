@@ -20,3 +20,10 @@ make('base', {})
 make('f1', {'Forms': reach_of(0.15, culprits)})
 make('f2', {'Forms': reach_of(0.15, culprits), 'TechniqueWeights': weights(0.3)})
 make('f3', {'Forms': reach_of(0.30, culprits)})
+
+def tune(**kw):
+    return {k: {kk: round(vv, 3) for kk, vv in kw.items()} | {'Reach': round(kat['Forms'][k]['Reach'], 3)} for k in culprits}
+make('l10', {'Forms': tune(Lift=0.10)})
+make('l20', {'Forms': tune(Lift=0.20)})
+make('t60', {'Forms': tune(Twist=0.6)})
+make('n10', {'Forms': tune(Lean=-0.10)})
