@@ -266,6 +266,14 @@ public static class CharacterMaker
         };
     }
 
+    /// <summary>作れる身長の範囲 [cm]（人のボクサーの範囲 <see cref="Range"/> と、体格の比 0.6〜1.5 の内側。脚の長さの比 <paramref name="legs"/> のとき）。</summary>
+    public static (int Min, int Max) HeightRange(float legs)
+    {
+        static int Cm(float h, float legs) => CharacterProfile.HeightOf(new BodyBuild(h, 1f, legs, 1f));
+        var range = Range;
+        return (Math.Max(Cm(BodySizing.MinRatio, legs) + 1, range.MinHeightCm), Math.Min(Cm(BodySizing.MaxRatio, legs) - 1, range.MaxHeightCm));
+    }
+
     /// <summary>名簿のキャラ（読み込んだファイル）から下書きへ（身長・体重は体格から式で出す）。</summary>
     public static CharacterDraft FromCharacter(FighterCharacter character)
     {
