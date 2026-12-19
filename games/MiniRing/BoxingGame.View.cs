@@ -84,7 +84,7 @@ public sealed partial class BoxingGame
 
     // 刃の光（見た目だけ。試合に響かない）: 刃 1 本に点光源 3 つ（根元・中・先）。色は刃のプラズマの表の色、届く距離 1.6 m（リングの床と近くの物を照らす）。
     private const int SaberLightsPerBlade = 5;
-    private const float SaberLightIntensity = 0.9f;
+    private const float SaberLightIntensity = 0.6f;
     private const float SaberLightRange = 2.4f;
 
     /// <summary>当たった所の一瞬の光の届く距離 [m]。</summary>
