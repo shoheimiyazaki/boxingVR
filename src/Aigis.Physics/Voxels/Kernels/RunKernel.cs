@@ -86,6 +86,9 @@ public static class RunKernel
 
         /// <summary>Beneath a held face: on (1) or off, the column step and reach [m], a field cell's volume [m³], the stain of a crushed cell's neighbours.</summary>
         public int PressBeneath;
+
+        /// <summary>1 if the mass behind each side also counts in the energy spent cutting (VoxelContact's behindInBlow).</summary>
+        public int BehindInBlow;
         public float CrushStep, CrushReach, CellVolume, BruiseStain;
 
         /// <summary>The commonest materials of the first touching sample (the faces reported if no patch replaces them).</summary>
@@ -357,7 +360,7 @@ public static class RunKernel
         var localAlong = KMath.Rotate(KMath.Conjugate(c.FieldOrientation), direction);
         var mass = EffectiveMass(c, point, direction);
         var blowEnergy = 0.5f * BlowMass(c, point, normal) * approach * approach;
-        var energy = 0.5f * mass * approach * approach; // only the approach across the face presses in (VoxelContact.Run)
+        var energy = 0.5f * (c.BehindInBlow != 0 ? BlowMass(c, point, direction) : mass) * approach * approach; // only the approach across the face presses in (VoxelContact.Run)
         var drive = MathF.Max(0f, KMath.Dot(c.DriveVector, direction));
 
         // The field's face across the blow (the swept box first: thread 0 sums the lazy bricks' cells).
