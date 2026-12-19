@@ -2131,3 +2131,23 @@ BLADE_CUT_STUDY §9.6 の推薦 1（刃筋を通す、LogicVersion 126 → 127 �
 - 結果: jin racefc を基準に 0.5 / 1 / 2 腕で、受けた打ち 428 → 445 / 440 / 439、受けた点 2079 → 2118 / 2152 / 2157。`educonfirm`（使っていない種 301〜308）は 3 値とも差なし。konrad（Mode 2、受けの構え無し）は 3 値ともビット単位で基準と同じ。生の記録 `docs/arena/redecide_2026-12-19/`。
 - 採否: **不採用**（既定は切、教科書には入れない。値は残す）。
 - 学び: block の「決めてから」は決め直しを減らすと延びる（0.059 → 0.144 s）が evade の 0.020 s・hopeless の 89% は動かない。守りの遅さは読みの遅さで、決め直しの数え方ではない。
+
+### 2026-12-19 akira の間合いを教育で直せるか（枝 `claude/cranky-villani-0f5a04`、不採用・結論は「教育では直らない」）
+
+- 仮説: akira が 60〜100 cm にいて打たれるのは、攻めの最中の足の運びか教育の選び方（攻め・守りの表）のせいで、教育で近づける。
+- 切り分け（`bottrace --red-char akira --blue-char X`、40 s、`tools/roster-report/range_by_state.py`、最初に 2 腕以内へ入ってから）:
+
+| 相手 | 胸と胸の中央値 | 攻めの最中の 実際 − 目指した（腕） | 構えていない間 | 0.8 腕以内にいた割合 |
+|---|---|---|---|---|
+| taeyun（蹴り）種 1 / 2 | 41 / 31 cm | +0.03 / −0.06 | +0.61 / −0.06 | 54% / 56% |
+| mauricio（素手） | 52 cm | +0.01 | +0.15 | 36% |
+| vikram（素手） | 61 cm | −0.02 | +0.46 | 15% |
+| jin（刀）種 1 / 2 | 70 / 65 cm | +0.42 / +0.29 | +0.71 / +1.39 | 0% / 12% |
+| daichi（六尺棒） | 77 cm | +0.46 | +0.62 | 4% |
+
+- 結果: **素手・蹴りの相手には、攻めの最中の距離は目標どおり（差 ≈ 0）で、足の運びの問題ではない**。ずれは **武器の相手（刀・棒）の時だけ** 大きく、70 cm の中央値は名簿の相手に武器持ちが多いことの平均。武器のボットは間合いを保つ（`HitAndAway` の Margin・突きの届く距離）ので、akira の腕（55 cm）では「目標へ届かない」のは相手が下がる／届く距離に居続けるため。教育の目標距離の表は正しいので、目標をさらに近づけても（`close` 案）効かない。
+- 教育の候補（`docs/arena/akira-range/make_candidates.py`、教科書 karate 比）と選抜（`educonfirm`、taeyun・jin・mauricio-villegas・vikram × 種 301〜304、40 s、重みつきの点 A − B）: `aggr`（Aggression 0.65→1.0）+2.87、`close`（+ GamePlan Boldness 1.5・Pressure 2）+0.24、`head`（+ Slip 2・Sway 1・Parry 3）−5.14。いずれも差なし（n=4）。
+- 比べ直し（使っていない相手 daichi・ramon・takumi-ishiguro・konrad・ivan-escobedo・marcus × 種 401〜406、`aggr` 対 教科書）: 重みつきの点 −11.88 対 −11.51（差 −0.37、符号検定 p=0.69）、勝ち点 0.056 対 0.083。**差なし**。→ **不採用**（fighter.json は変えていない、版も上げていない。記録は `docs/arena/confirm.jsonl` の末尾）。
+- 見立て（直す案、今回は書かない）: (1) 武器の相手に近づく入り方（武器の間合いを抜ける踏み込み: 相手の武器の振りの後の隙を取る・突きの線を外して入る）は、教育の値だけでは書けない。`BoxerBot` が武器の相手のとき相手の武器の届く距離を読んで足の運びの目標を決める口（ボットのコード）が要る。(2) 打数が少ない（0.43/s）のは、攻め 1 回 1 s の溜め（Telegraph）とコンボ表の長さ。Aggression を上げても打数が増えず得点が動かなかったので、選び方より攻め 1 回の長さ（技の経路）の問題。(3) 頭の打たれ方・胸の蹴りの気絶は、守りの表では動かなかった（`head` 案）。
+- 再現: `bash tools/remote-arena.sh <out> --host raytrek -- educonfirm --a docs/arena/akira-range/akira-aggr.json --b docs/arena/akira-range/akira-base.json --opponents daichi,ramon,takumi-ishiguro,konrad,ivan-escobedo,marcus --seeds 401,402,403,404,405,406 --label-a aggr --label-b base`。全武器の受け・パリー（ボットの守りのコード）が master に入ったら、武器の相手との比べだけ取り直す。
+- 動画は撮っていない（何も採らず、見た目の変更が無いため）。
