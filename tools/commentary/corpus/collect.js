@@ -113,7 +113,9 @@ async function main() {
     console.log(`${since()} ${key}: 中継 ${code === 0 ? '済み' : `止まった（${key}.prospective.log）`}`);
     if (code !== 0) failed.push(key);
   }
-  await Promise.all(card.bouts.map(bout));
+  // --limit N: 札の先頭 N 試合だけ（2 人目の先生を 50 試合で止める、2026-12-19 のユーザーの判断）。
+  const bouts = args.limit ? card.bouts.slice(0, Number(args.limit)) : card.bouts;
+  await Promise.all(bouts.map(bout));
 
   // 3. 呼び出しと状態の組。
   // 先生が Codex なら、記録は prospective-state-<モデル> にあり、学習のデータも別のファイルに出す（混ぜるのは比べた後）。
