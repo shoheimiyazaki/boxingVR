@@ -21,6 +21,9 @@ internal static class WeaponExcitementLab
 
     internal static float TraceUntil { get; set; } = 6f;
 
+    /// <summary>決着を死とラウンドの終わりだけにする（<c>--deathonly 1</c>。ダウンで終えない団体（VFC）の試合の長さで、刃どうしの接触などを数える）。</summary>
+    internal static bool DeathOnly { get; set; }
+
     public sealed record BoutScore(string Red, string Blue, int Seed, WeaponExcitement Score, string EventList, string Winner, int Clashes = 0);
 
     public static int Command(Options o)
@@ -51,6 +54,7 @@ internal static class WeaponExcitementLab
             }
         }
 
+        DeathOnly = o.Int("deathonly", 0) != 0;
         TraceDistance = o.Float("dist", 0f) > 0f;
         TraceUntil = o.Float("dist", 0f);
         var bouts = o.Int("bouts", 2, min: 1);
@@ -127,7 +131,7 @@ internal static class WeaponExcitementLab
             }
 
             // 決着 = 最初のダウン・死・ラウンドの終わり（数えの後は追い打ちで、勝負はもうついている）
-            if (game.Player.IsDead || game.Cpu.IsDead || game.Player.IsKnockedDown || game.Cpu.IsKnockedDown || game.RoundOver)
+            if (game.Player.IsDead || game.Cpu.IsDead || (!DeathOnly && (game.Player.IsKnockedDown || game.Cpu.IsKnockedDown)) || game.RoundOver)
             {
                 end = t;
                 decided = true;
