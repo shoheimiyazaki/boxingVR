@@ -32,10 +32,11 @@ namespace MiniRing.Venues;
 /// <param name="Crowd">会場にいる NPC（店員・野次馬、<see cref="VenueExtra"/>。段 S4）。無ければ誰もいない。並びの順で生む（試合の再現がこの順に依る）。</param>
 /// <param name="Walls">壊せる壁（<see cref="VenueWall"/>、段 S1c の解体現場）。無ければ置かない。並びの順で置く（試合の再現がこの順に依る）。</param>
 /// <param name="Swings">クレーンから吊った鉄球（<see cref="VenueSwing"/>、段 S1c）。無ければ置かない。並びの順で置く（壁の後）。</param>
+/// <param name="Trains">線路を走る電車（<see cref="VenueTrain"/>、段 S2 の駅のホーム）。無ければ走らない。並びの順で置く（プレスの後）。</param>
 public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
     IReadOnlyList<VenueScenery>? Scenery = null,
     IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null,
-    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null)
+    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null, IReadOnlyList<VenueTrain>? Trains = null)
 {
     /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
     public const int MaxScenery = 256;
@@ -112,7 +113,7 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             throw new ArgumentException($"会場 {Id} の OutBelow は有限で ±{VenuePiece.MaxReach} m 以内です。", nameof(OutBelow));
         }
 
-        if (View is not null && (View.Length != 2 || !View.All(float.IsFinite) || (View[0] * View[0]) + (View[1] * View[1]) < 1e-6f))
+        if (View is not null && (View.Length is not (2 or 3) || !View.All(float.IsFinite) || (View[0] * View[0]) + (View[1] * View[1]) < 1e-6f))
         {
             throw new ArgumentException($"会場 {Id} の View は 0 でない水平の向き（X, Z の数 2 つ）です。", nameof(View));
         }
@@ -130,6 +131,19 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             foreach (var press in Presses)
             {
                 (press ?? throw new ArgumentException($"会場 {Id} に空のプレスがあります。", nameof(Presses))).Validate(Id);
+            }
+        }
+
+        if (Trains is not null)
+        {
+            if (Trains.Count > VenueTrain.MaxTrains)
+            {
+                throw new ArgumentException($"会場 {Id} の電車は 0〜{VenueTrain.MaxTrains} 本です。", nameof(Trains));
+            }
+
+            foreach (var train in Trains)
+            {
+                (train ?? throw new ArgumentException($"会場 {Id} に空の電車があります。", nameof(Trains))).Validate(Id);
             }
         }
 
@@ -189,6 +203,10 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
     [JsonIgnore]
     public Vector3? ViewDirection => View is { } v ? Vector3.Normalize(new Vector3(v[0], 0f, v[1])) : null;
 
+    /// <summary>横から映すカメラの目を上げる高さ [m]（<see cref="View"/> の 3 つ目の数。無ければ 0）。ホームのように手前の部品が低い目線を遮る会場で、目をその上へ出す。描画だけ。</summary>
+    [JsonIgnore]
+    public float ViewLift => View is { Length: 3 } v ? v[2] : 0f;
+
     /// <summary>部品の並びまで値で比べる（記録の往復・同じ会場かの判定）。</summary>
     public bool Equals(Venue? other) =>
         other is not null && Id == other.Id && Name == other.Name && Pieces.SequenceEqual(other.Pieces)
@@ -200,7 +218,8 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && (Presses ?? []).SequenceEqual(other.Presses ?? [])
         && (Crowd ?? []).SequenceEqual(other.Crowd ?? [])
         && (Walls ?? []).SequenceEqual(other.Walls ?? [])
-        && (Swings ?? []).SequenceEqual(other.Swings ?? []);
+        && (Swings ?? []).SequenceEqual(other.Swings ?? [])
+        && (Trains ?? []).SequenceEqual(other.Trains ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }

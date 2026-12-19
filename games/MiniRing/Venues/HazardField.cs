@@ -43,22 +43,36 @@ public sealed class HazardField
     /// <summary>先読みしたプレスの板の 1 点: 板の箱（中心・半分の大きさ）とその時の重み（時間の割り引き）。</summary>
     private readonly record struct PlateSample(Vector3 Center, Vector3 Half, float Weight);
 
+    /// <summary>電車の先読みの長さ [s]: 接近の手がかり（ベル・ヘッドライト）が出る長さ（会場の <see cref="VenueTrain.Warn"/>）より少し長い。球・板より長いのは、電車は遠くから決まった道を来て、避けるのに歩数が要るから。</summary>
+    public const float TrainHorizon = 8f;
+
+    /// <summary>電車の先読みの刻み [s]（電車は箱の長さ 10〜20 m で、1 刻み 3.5 m 進んでも通り道は途切れない）。</summary>
+    public const float TrainStep = 0.25f;
+
+    /// <summary>電車の先の危なさを割り引く時間 [s]: この時間先に通る所は e⁻¹ 倍（鉄球より長い: 電車は遠くから来て、通り道を出るのに数秒かかる（歩いて 2〜3 m ≈ 1〜2 s、ステップの足場がなければもっと）ので、手がかりが出た時点から逃げ始められるよう、来るまでの 7 s を割り引きすぎない）。</summary>
+    public const float TrainDiscount = 6f;
+
+    /// <summary>先読みした電車の 1 点: 箱（中心・半分の大きさ・向き）とその時の重み（時間の割り引き × 運動エネルギーの危なさ）。</summary>
+    private readonly record struct TrainSample(Vector3 Center, Vector3 Half, Quaternion Inverse, float Weight);
+
     private readonly Sample[] _samples;
     private readonly PlateSample[] _plates;
+    private readonly TrainSample[] _trains;
 
-    private HazardField(Sample[] samples, PlateSample[] plates)
+    private HazardField(Sample[] samples, PlateSample[] plates, TrainSample[] trains)
     {
         _samples = samples;
         _plates = plates;
+        _trains = trains;
     }
 
     /// <summary>先読みした点の数（試験用）。</summary>
-    public int Count => _samples.Length + _plates.Length;
+    public int Count => _samples.Length + _plates.Length + _trains.Length;
 
     /// <summary>
     /// 鉄球の今の様子 <paramref name="swings"/> から、通り道を先読みする（重力 <paramref name="gravity"/>）。
     /// </summary>
-    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity, IReadOnlyList<PressView>? presses = null)
+    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity, IReadOnlyList<PressView>? presses = null, IReadOnlyList<TrainView>? trains = null)
     {
         ArgumentNullException.ThrowIfNull(swings);
         var steps = (int)MathF.Round(Horizon / ForecastStep);
@@ -105,7 +119,28 @@ public sealed class HazardField
             }
         }
 
-        return new HazardField([.. samples], [.. plates]);
+        // 電車: 見える手がかり（走っている・ベルとヘッドライトが出ている）がある電車だけを先読みする。走っていれば今の箱の位置と速さから、まだ来ていなければ
+        // 「先頭が関所へ着くまでの時間」（ベルの時刻表の残り）から、箱の中心の道のりを出す。電車の運動エネルギーは数 MJ なので、当たったときの危なさは 1 に飽和する。
+        var forecastTrains = new List<TrainSample>();
+        foreach (var view in trains ?? [])
+        {
+            if (!view.Running && !view.Cue)
+            {
+                continue;
+            }
+
+            var direction = view.Train.Direction;
+            var danger = 1f - MathF.Exp(-view.Train.KineticEnergy / EnergyScale);
+            for (var t = 0f; t <= TrainHorizon + 1e-4f; t += TrainStep)
+            {
+                var center = view.Running
+                    ? view.Center + (direction * (view.Train.Speed * t))
+                    : view.Gate + (direction * ((view.Train.Speed * (t - view.TimeToFront)) - view.Half.X));
+                forecastTrains.Add(new TrainSample(center, view.Half, Quaternion.Conjugate(view.Orientation), danger * MathF.Exp(-t / TrainDiscount)));
+            }
+        }
+
+        return new HazardField([.. samples], [.. plates], [.. forecastTrains]);
     }
 
     /// <summary>上がりきって待つ板が、次に下り始めるまでの時間 [s]（予告のランプが点いていればその残り、そうでなければ次の周期の予告の後）。</summary>
@@ -167,6 +202,22 @@ public sealed class HazardField
             var dy = MathF.Max(0f, MathF.Max((plate.Center.Y - plate.Half.Y) - (standY + ColumnHigh), (standY + ColumnLow) - (plate.Center.Y + plate.Half.Y)));
             var d2 = (dx * dx) + (dy * dy) + (dz * dz);
             worst = MathF.Max(worst, MathF.Exp(-d2 / (Clearance * Clearance)) * plate.Weight);
+        }
+
+        // 電車の箱: 体の柱から箱（向きを回した）までの距離 d。球・板と同じ e^(−(d/Clearance)²) × 重み。
+        foreach (var train in _trains)
+        {
+            if (train.Weight <= worst)
+            {
+                continue;
+            }
+
+            var local = Vector3.Transform(new Vector3(p.X, train.Center.Y, p.Z) - train.Center, train.Inverse);
+            var dx = MathF.Max(0f, MathF.Abs(local.X) - train.Half.X);
+            var dz = MathF.Max(0f, MathF.Abs(local.Z) - train.Half.Z);
+            var dy = MathF.Max(0f, MathF.Max((train.Center.Y - train.Half.Y) - (standY + ColumnHigh), (standY + ColumnLow) - (train.Center.Y + train.Half.Y)));
+            var d2 = (dx * dx) + (dy * dy) + (dz * dz);
+            worst = MathF.Max(worst, MathF.Exp(-d2 / (Clearance * Clearance)) * train.Weight);
         }
 
         return worst;

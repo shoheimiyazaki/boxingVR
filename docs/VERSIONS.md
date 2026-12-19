@@ -15,6 +15,7 @@
 
 ## 記録の形式（`ReplayFile.Version`）
 
+- **24**（2026-12-19、枝 `claude/confident-wescoff-b84f53`、段 S2 駅のホーム）: 並びは 23 と同じで、記録の会場の JSON に `Trains`（線路を走る電車の時刻表）が入りうる。前のビルドが黙って電車の無い会場で再生しないよう上げた。判断の版 131。体の版 152・材料の版は変えていない（電車の無い会場の試合は変わらない: 電車は別の剛体で、来るまで何にも触れない。`StationTests.ATrainThatNeverComes_ChangesNothing`）。
 - **22**（2026-12-19、枝 `claude/practical-allen-bc45b3`、段 S1c 解体現場）: 並びは 21 と同じで、記録の会場の JSON に `Walls`（材料で崩れる壁）と `Swings`（クレーンに吊った鉄球）が入りうる。前のビルドが黙って壁も鉄球もない会場で再生しないよう上げた。判断の版 127。体の版 147・材料の版は変えていない（壁・鉄球の無い試合は変わらない。コンクリート・れんが・目地の材質は表の後ろに足しただけ）。
 - **21**（2026-12-19、枝 `claude/stage-s4-restaurant-1063e4` で 20 として作り、枝 `claude/wonderful-curie-c1fd51`（段 S1b プレス工場）の 20 の次へ振り直した、段 S4 レストラン）: 並びは 20 と同じで、記録の会場の JSON に `Crowd`（店員・野次馬の NPC）と新しい物（机・皿・コップ・トレイ）が入りうる。前のビルドが黙って NPC なしで再生しないよう上げた。体の版 146・材料の版・判断の版 125 は変えていない（会場の無い試合・NPC の無い会場は変わらない。陶器と服の布の材質は表の後ろに足しただけ）。
 
@@ -191,7 +192,8 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
-- **130**（2026-12-19、枝 `claude/gallant-almeida-5f4b9e`、仮番号。129 は別の枝のため空けた。最終番は統合役）: 武器のボット（`DisarmedFallback` の武器の側・`ClubBot`）も拳のボットと同じ 1 つの地形の曲げ（`TerrainFooting` → `TerrainRead.Steer`）を通す。迫る物の先読み（`HazardField`）にプレスの板を入れた（板の周期を `PressState` と同じに先読みし、体の柱から板の箱までの距離を球と同じ e^(−(d/Clearance)²) × 時間の割り引きで出す）。拳のボットの曲げは同じ式のままで、リングの試合のチェックサムは変わらない。さらに、ステップの先を見る距離 `TerrainRead.StepLookahead` を 1.0 → 2.0 m（足が体の後ろに着いたまま流れる体は 2 m 以上運ばれる。venuebout building swarmer 対 champion 36 試合 × 60 s で体が流れて落ちた 6 → 0・落ちて死んだ 3 → 0）。体の物理は変えていない（体の版は据え置き）。
+- **131**（2026-12-19、枝 `claude/confident-wescoff-b84f53`、段 S2 駅のホーム）: 迫る物の先読み（`HazardField`）に電車を入れた。接近の手がかり（ベル・ヘッドライト）が出ている電車か走っている電車だけを、先頭が関所へ着くまでの時間から 8 s 先まで（`TrainHorizon`・`TrainStep`・割り引き `TrainDiscount` 6 s）箱の位置で先読みし、鉄球・プレスの板と同じ 1 つの危なさ（0..1）へ。電車の無い会場の試合は変わらない。
+- **130**（2026-12-19、枝 `claude/gallant-almeida-5f4b9e`。129 は受けとパリーの枝 claude/elastic-hamilton-2db72c）: 武器のボット（`DisarmedFallback` の武器の側・`ClubBot`）も拳のボットと同じ 1 つの地形の曲げ（`TerrainFooting` → `TerrainRead.Steer`）を通す。迫る物の先読み（`HazardField`）にプレスの板を入れた（板の周期を `PressState` と同じに先読みし、体の柱から板の箱までの距離を球と同じ e^(−(d/Clearance)²) × 時間の割り引きで出す）。拳のボットの曲げは同じ式のままで、リングの試合のチェックサムは変わらない。さらに、ステップの先を見る距離 `TerrainRead.StepLookahead` を 1.0 → 2.0 m（足が体の後ろに着いたまま流れる体は 2 m 以上運ばれる。venuebout building swarmer 対 champion 36 試合 × 60 s で体が流れて落ちた 6 → 0・落ちて死んだ 3 → 0）。体の物理は変えていない（体の版は据え置き）。
 - **129**（2026-12-19、枝 `claude/elastic-hamilton-2db72c`、仮の番号。確定は統合役）: 武器の守りを受け・払いへ寄せた（docs/WEAPON_DEFENSE.md §21）。守りの値 `BlockMargin`・`BlockStay` を足し、ロングソード・剣盾の教科書を Mode 2（足と頭で外すだけ）から Mode 3（受けと足の併用）・Reach・予備動作の読み（Forecast・Early）・手の速さ・InterceptGap へ、刀にも BlockMargin・BlockStay などを足した（こん棒・棒・バット・杖は educonfirm で悪化したので旧のまま）。
 - **128**（2026-12-19、枝 `claude/intelligent-torvalds-4606b8` で 127 として作り、master の 127（段 S1c）の次へ統合役が振り直した）: 倒れた相手への踏みつけ（`stomp`）で、足を上げきる前から軸足を折って腰の目標を落とす（`GroundMove.Drop` 0.8 腕・`GroundTuning.DropLead` 0.15）。目標を下げるだけで、体が股・腹の引きと重力で落ち、その運動量が踏む足を通って当たる（体の物理は変えていない = 体の版は据え置き）。体の分（BodyShare）は groundlab karate 種 101〜104 の踏みつけで 0.12 → 0.20〜0.24。他のボットの踏みつけの教科書は `Drop` を持たなければ既定（0.8）を使う。
 - **127**（2026-12-19、枝 `claude/practical-allen-bc45b3`、段 S1c 解体現場）: 見え方（`FighterSense.Hazards`）に迫る物の危なさ（`Venues.HazardField`: 振れている鉄球の 1.2 s 先までの通り道を、今の位置・速さからの振り子で先読みし、体の柱から球の表面までの距離と球の運動エネルギーから 0..1）を入れ、地形の読み（`TerrainRead.Steer`・`Behind`）の危なさを 1 − (1 − 足場)(1 − 迫る物) にした。鉄球の無い会場・リングの試合は同じ。

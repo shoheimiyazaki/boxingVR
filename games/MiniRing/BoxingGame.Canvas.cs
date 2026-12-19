@@ -165,7 +165,7 @@ public sealed partial class BoxingGame
         {
             var episode = _episodes[id];
             _episodes.Remove(id);
-            Land(episode);
+            _ = Land(episode);
         }
     }
 
@@ -189,12 +189,14 @@ public sealed partial class BoxingGame
     private const float GroundReach = 0.1f;
 
     /// <summary>1 回の床の衝撃を体へ効かせる: エネルギー Σ J × 平均の速さ（1 歩ごとの仕事）、頭なら当たった点のずれで頭がねじられる。</summary>
-    private void Land(CanvasEpisode episode)
+    private CanvasImpact? Land(CanvasEpisode episode, Vector3? force = null)
     {
+        // force: 相手（床・電車）が体を押す向き。床は上（既定）、電車は走る向き。頭のねじりの力積はこの向き、削る向きは床なら体が床へ向かう下、それ以外は押す向き。
+        var push = force ?? Vector3.UnitY;
         var fighter = episode.Fighter;
         if (SeatOf(fighter) < 0 && Array.IndexOf(_crowd, fighter) < 0)
         {
-            return; // ラウンドが替わって作り直された前の体（会場の NPC は席を持たないが、床の衝撃は選手と同じに受ける）
+            return null; // ラウンドが替わって作り直された前の体（会場の NPC は席を持たないが、床の衝撃は選手と同じに受ける）
         }
 
         // 床の材質: 止めたエネルギーのうち体が受け持つ割合（直列のばね、Venues.SurfaceMaterial）を、手の値を合わせたキャンバスに対する比で掛ける（キャンバスでちょうど 1）。
@@ -206,7 +208,7 @@ public sealed partial class BoxingGame
         var carve = episode.Energy * _tuning.CarvePerJoule * _tuning.CanvasCarveShare * hardness;
         if (carve < _tuning.CanvasMinCarve || fighter.IsDetachedPart(episode.Id))
         {
-            return; // 1 つのボクセルにも満たない（座り込む・手を着く程度）
+            return null; // 1 つのボクセルにも満たない（座り込む・手を着く程度）
         }
 
         var twist = 0f;
@@ -218,15 +220,16 @@ public sealed partial class BoxingGame
             var head = _world.GetState(episode.Id);
             // 柔らかい床（ネット・砂）は止めたエネルギーの多くを自分で受け、頭へ戻す回転のエネルギーもその割合（回転の速さは平方根）。キャンバスより固い床は今まで通り。
             var own = MathF.Min(episode.Impulse, _world.GetMass(episode.Id) * episode.Stop) * MathF.Sqrt(MathF.Min(1f, hardness));
-            fighter.TwistHead(HeadBlow.At(head.Position, episode.Point, new Vector3(0f, own, 0f), episode.Stop));
+            fighter.TwistHead(HeadBlow.At(head.Position, episode.Point, push * own, episode.Stop));
             twist = fighter.LastHeadTwist;
         }
 
         fighter.BruiseOrgans(episode.Point, energy);
-        Strike(fighter, episode.Id, episode.Point, -Vector3.UnitY, carve / _tuning.CarvePerDamage, carve: carve);
+        Strike(fighter, episode.Id, episode.Point, force is null ? -Vector3.UnitY : push, carve / _tuning.CarvePerDamage, carve: carve);
         var impact = new CanvasImpact(fighter, fighter.KindOf(episode.Id), episode.Point, episode.Stop, energy, twist);
         _canvasImpacts.Add(impact);
         Landed?.Invoke(impact);
+        return impact;
     }
 
     /// <summary>
