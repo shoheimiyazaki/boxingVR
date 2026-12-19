@@ -293,8 +293,9 @@ public static class CharacterPortraits
 
                 // 奥行きの傾き（セルの大きさ当たり）から法線を出し、左上から当てる。平らな面は 1 に近い明るさ。
                 var z = depth[i];
-                var dzdx = (Z(column + 1, row, z) - Z(column - 1, row, z)) / (2f * pixel);
-                var dzdy = (Z(column, row + 1, z) - Z(column, row - 1, z)) / (2f * pixel);
+                // 1 セルの段差を 45 度の坂に読まないよう、2 画素ぶんの幅で傾きを取る（ボクセルの表面は 1 セルずつの階段で、狭い幅だと緩い頬・あごがまだらに見える）。
+                var dzdx = ((Z(column + 1, row, z) + Z(column + 2, row, z)) - (Z(column - 1, row, z) + Z(column - 2, row, z))) / (6f * pixel);
+                var dzdy = ((Z(column, row + 1, z) + Z(column, row + 2, z)) - (Z(column, row - 1, z) + Z(column, row - 2, z))) / (6f * pixel);
                 var normal = Vector3.Normalize(new Vector3(-dzdx, dzdy, 1f));
                 var light = Vector3.Normalize(new Vector3(-0.35f, 0.45f, 0.82f));
                 shade[cx + (cy * width)] = MathF.Round(Math.Clamp(0.55f + (0.55f * Math.Max(0f, Vector3.Dot(normal, light))), 0.55f, 1.05f) * 24f) / 24f; // 24 段に丸める（同じ明るさの連なりを 1 つの四角にまとめられる）
