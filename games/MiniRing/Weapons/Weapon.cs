@@ -113,6 +113,12 @@ public enum WeaponKind
 
     /// <summary>店の物: 木のトレイ（44 × 32 cm、縁 1.5 cm）。店員が両手で運ぶ。</summary>
     Tray,
+
+    /// <summary>解体現場の備え付け: クレーンから吊った鉄球（docs/plans/STAGES_PLAN.md 段 S1c）。大きさは会場のファイル（<see cref="MiniRing.Venues.VenueSwing"/>）、形は <see cref="SiteShapes"/>。握れない。</summary>
+    WreckingBall,
+
+    /// <summary>解体現場の備え付け: コンクリート・れんがの壁（段 S1c）。大きさ・材質は会場のファイル（<see cref="MiniRing.Venues.VenueWall"/>）。握れない。壊れて落ちた破片も同じ種類。</summary>
+    Wall,
 }
 
 /// <summary>
@@ -564,6 +570,23 @@ public sealed class Weapon
     public static bool IsProp(WeaponKind kind) => PropShapes.IsProp(kind);
 
     /// <summary>
+    /// 会場の備え付け（鉄球・壁、段 S1c）か: 形と大きさは会場のファイルから作り（<see cref="CreateFixture"/>）、誰も握らない・拾わない。体・武器とは他の物と同じボクセルの当たりで触れる。
+    /// </summary>
+    public static bool IsFixture(WeaponKind kind) => kind is WeaponKind.WreckingBall or WeaponKind.Wall;
+
+    /// <summary>会場の備え付け（<see cref="IsFixture"/>）を、会場のファイルの値から作った格子 <paramref name="grid"/> で置く。質量は材質の密度 × 体積（他の物と同じ）。</summary>
+    public static Weapon CreateFixture(PhysicsWorld world, WeaponKind kind, VoxelGrid grid, Vector3 position, Quaternion orientation)
+    {
+        if (!IsFixture(kind))
+        {
+            throw new ArgumentException($"{kind} は会場の備え付けではありません。", nameof(kind));
+        }
+
+        ArgumentNullException.ThrowIfNull(grid);
+        return Create(world, kind, grid, position, orientation);
+    }
+
+    /// <summary>
     /// 丸棒（六尺棒・杖）か: 太さが一定の木の丸い軸で、両端が打つ所・握りを軸に沿って滑らせられる。形の種類（長さ・太さ）だけが違い、
     /// 握り・型・受けの扱いは同じ（CLAUDE.md §8 の種類の一覧の近道）。
     /// </summary>
@@ -596,7 +619,7 @@ public sealed class Weapon
     public static bool ClenchesWrist(WeaponKind kind) => kind is WeaponKind.SickleClaw;
 
     /// <summary>刃の無い（打って潰す）武器か。刃のある武器は、刃の形と材質だけで斬る（<see cref="VoxelContact"/>）。</summary>
-    public static bool IsBlunt(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield || PropShapes.IsProp(kind);
+    public static bool IsBlunt(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield || PropShapes.IsProp(kind) || IsFixture(kind);
 
     private static readonly Lazy<bool>[] RigidFaces =
         Enum.GetValues<WeaponKind>().Select(k => new Lazy<bool>(() => StrikesWithRigidFace(k))).ToArray();
@@ -611,6 +634,11 @@ public sealed class Weapon
 
     private static bool StrikesWithRigidFace(WeaponKind kind)
     {
+        if (IsFixture(kind))
+        {
+            return true; // 鉄球・壁（鉄・コンクリート・れんが: どれもヤング率を持つ）。形は会場のファイルから作るので、種類からは作れない
+        }
+
         var grid = Build(kind);
         var tip = TipOf(kind);
         var step = grid.CellSize.X * 0.5f;

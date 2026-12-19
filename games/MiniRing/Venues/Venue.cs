@@ -30,9 +30,12 @@ namespace MiniRing.Venues;
 /// <param name="Scenery">当たりの無い景色のモデル（遠くのビル・工場・工事の柵など、<see cref="VenueScenery"/>）。描画だけ（試合に響かない）。</param>
 /// <param name="Presses">周期で下りる油圧プレス（<see cref="VenuePress"/>、段 S1b）。無ければ置かない。置く順は剛体を足す順（試合の再現がこの順に依る）。</param>
 /// <param name="Crowd">会場にいる NPC（店員・野次馬、<see cref="VenueExtra"/>。段 S4）。無ければ誰もいない。並びの順で生む（試合の再現がこの順に依る）。</param>
+/// <param name="Walls">壊せる壁（<see cref="VenueWall"/>、段 S1c の解体現場）。無ければ置かない。並びの順で置く（試合の再現がこの順に依る）。</param>
+/// <param name="Swings">クレーンから吊った鉄球（<see cref="VenueSwing"/>、段 S1c）。無ければ置かない。並びの順で置く（壁の後）。</param>
 public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
     IReadOnlyList<VenueScenery>? Scenery = null,
-    IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null)
+    IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null,
+    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null)
 {
     /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
     public const int MaxScenery = 256;
@@ -130,6 +133,38 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             }
         }
 
+        if (Walls is not null)
+        {
+            if (Walls.Count > VenueWall.MaxWalls)
+            {
+                throw new ArgumentException($"会場 {Id} の壁は 0〜{VenueWall.MaxWalls} 枚です。", nameof(Walls));
+            }
+
+            foreach (var wall in Walls)
+            {
+                (wall ?? throw new ArgumentException($"会場 {Id} に空の壁があります。", nameof(Walls))).Validate(Id);
+            }
+
+            var cells = Walls.Sum(w => w.CellCount);
+            if (cells > VenueWall.MaxVenueCells)
+            {
+                throw new ArgumentException($"会場 {Id} の壁のセルは合わせて {cells} 個です（{VenueWall.MaxVenueCells} 個まで: 壁の当たりは毎歩の重さ）。", nameof(Walls));
+            }
+        }
+
+        if (Swings is not null)
+        {
+            if (Swings.Count > VenueSwing.MaxSwings)
+            {
+                throw new ArgumentException($"会場 {Id} の鉄球は 0〜{VenueSwing.MaxSwings} 個です。", nameof(Swings));
+            }
+
+            foreach (var swing in Swings)
+            {
+                (swing ?? throw new ArgumentException($"会場 {Id} に空の鉄球があります。", nameof(Swings))).Validate(Id);
+            }
+        }
+
         if (Scenery is not null)
         {
             if (Scenery.Count > MaxScenery)
@@ -163,7 +198,9 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && (Props ?? []).SequenceEqual(other.Props ?? [])
         && (Scenery ?? []).SequenceEqual(other.Scenery ?? [])
         && (Presses ?? []).SequenceEqual(other.Presses ?? [])
-        && (Crowd ?? []).SequenceEqual(other.Crowd ?? []);
+        && (Crowd ?? []).SequenceEqual(other.Crowd ?? [])
+        && (Walls ?? []).SequenceEqual(other.Walls ?? [])
+        && (Swings ?? []).SequenceEqual(other.Swings ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }
