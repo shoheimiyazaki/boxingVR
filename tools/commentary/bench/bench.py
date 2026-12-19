@@ -157,6 +157,26 @@ def similarity(f, g):
     return s
 
 
+CONTENT = re.compile(r"[一-龥ァ-ヶー]{2,}")
+# 場面に結びついた言葉の目安から外す、どの場面でも言う言葉の 2 字（段階や中継の決まり文句）。
+COMMON_GRAMS = {"ラウ", "ウン", "ンド", "リプ", "プレ", "レイ", "カウ", "ント", "両者", "選手", "試合", "場面", "意識", "勝者"}
+
+
+def grams2(text):
+    """漢字・カタカナの続きから 2 字の組（日本語を語に切らずに、物事の名前を近似する）。"""
+    out = set()
+    for run in CONTENT.findall(text):
+        out |= {run[i:i + 2] for i in range(len(run) - 1)}
+    return out - COMMON_GRAMS
+
+
+def source_context(state):
+    """先生がその台詞を言う前に受け取った出来事の文と当たりの中身。"""
+    parts = [e.get("text") or "" for e in state.get("events") or []]
+    parts += [f'{h.get("technique") or ""} {h.get("limb") or ""} {h.get("region") or ""} {h.get("zone") or ""}' for h in state.get("hits") or []]
+    return " ".join(parts)
+
+
 def ngrams(text):
     return {text[i:i + NGRAM] for i in range(len(text) - NGRAM + 1)}
 
@@ -166,7 +186,9 @@ class Library:
         self.items = []
         for r in rows:
             n = names[(r["src"], r["bout"])]
-            self.items.append({"seat": r["seat"], "org": n["org"], "winner": n["winner"], "techs": techs_in(r["reply"]["text"]), "dossier": bool(DOSSIER.search(r["reply"]["text"])),
+            self.items.append({"seat": r["seat"], "org": n["org"], "winner": n["winner"], "techs": techs_in(r["reply"]["text"]),
+                               # 場面に結びついた言葉: 台詞の中で、そのとき届いた出来事の文にも出ていた 2 字の組
+                               "grounded": grams2(r["reply"]["text"]) & grams2(source_context(r["state"])), "dossier": bool(DOSSIER.search(r["reply"]["text"])),
                                "pair": (n["call"]["red"], n["call"]["blue"]), "text": slot(r["reply"]["text"], n), "f": features(r["state"]),
                                "actor": actor(r["state"]), "down": tuple(r["state"].get("down") or []), "parts": parts_in(r["reply"]["text"]), "key": (r["src"], r["bout"], r["n"])})
         self.by_seat = defaultdict(list)
@@ -193,8 +215,12 @@ def parts_in(text):
     return found
 
 
+GROUND_WEIGHT = 4.0  # 場面に結びついた言葉が全部いまの場面に無いときの下げ幅（特徴の近さの満点 10.5 に対して）。8.0 でも 200 試合・20 試合の比べで誤りは同じ 22 %（2026-12-19）
+
+
 def engine_a1(lib, row, rng, used, recent, ctx, org, tech_ctx, pair):
     f = features(row["state"])
+    ctx_grams = grams2(tech_ctx + " " + ctx + " " + source_context(row["state"]))
     scored = []
     for it in lib.by_seat[row["seat"]]:
         if it["text"] in used or it["org"] != org:  # 団体で場の決まり（檻・レフェリー・ダウンの数え方）が違う
@@ -208,6 +234,8 @@ def engine_a1(lib, row, rng, used, recent, ctx, org, tech_ctx, pair):
         s -= 0.5 * min(overlap, 6)
         s -= 3.0 * sum(1 for w in it["parts"] if w not in ctx)  # いま当たっていない部位を言う台詞は下げる
         s -= 3.0 * sum(1 for w in it["techs"] if w not in tech_ctx)  # 起きていない技・持っていない武器
+        if it["grounded"]:  # 引いた台詞が出来事から取った言葉が、いまの場面に無い分だけ下げる（小道具・武器・手足）
+            s -= GROUND_WEIGHT * len(it["grounded"] - ctx_grams) / len(it["grounded"])
         scored.append((s, it["key"], it))
     scored.sort(key=lambda x: (-x[0], x[1]))
     return rng.choice(scored[:TOP_K])[2]
@@ -312,6 +340,7 @@ def main():
     ap.add_argument("--heldout-bouts", required=True, help="b1,b2,...（この試合は引く元から外す）")
     ap.add_argument("--engines", default="teacher,random,a1")
     ap.add_argument("--judge", default="")
+    ap.add_argument("--library-limit", type=int, default=0, help="引く元を、各フォルダの bN の N がこれ以下の試合に絞る（コーパスの大きさの効き方を見る）")
     ap.add_argument("--engine", action="append", default=[], help="外の案: 名前=パス/to/mod.py:クラス")
     ap.add_argument("--parallel", type=int, default=6)
     ap.add_argument("--out", required=True)
@@ -322,7 +351,8 @@ def main():
     for folder in a.library:
         rows, names = load(folder)
         src = str(Path(folder))
-        keep = [r for r in rows if not (Path(r["src"]) == Path(a.heldout) and r["bout"] in held)]
+        keep = [r for r in rows if not (Path(r["src"]) == Path(a.heldout) and r["bout"] in held)
+                and (not a.library_limit or int(r["bout"][1:]) <= a.library_limit)]
         lib_rows += keep
         lib_names.update({(src, b): n for b, n in names.items()})
     lib = Library(lib_rows, lib_names)
