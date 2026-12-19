@@ -75,8 +75,43 @@ public sealed partial class BoxingGame
         return list;
     }
 
+    /// <summary>握られた（または持ち主の死んだ手が握っている）ことのあるセーバー: 手を離れて落ちたら刃を消す（握り直せば点く）。</summary>
+    private readonly HashSet<Weapon> _plasmaGripped = [];
+
+    /// <summary>
+    /// 刃を点ける・消す。口が壊れて閉じ込められなければ刃は保てない（<see cref="Weapon.MouthIntact"/>）。握りが手を離れて浮いても置かれてもいない（落ちた）なら消え、
+    /// 握り直す（または VR の浮いた置き場へ戻る）と、口が無事なら点く。握られたことのない物（置いただけ）は点いたまま。
+    /// </summary>
+    private void UpdatePlasmaLit()
+    {
+        foreach (var weapon in _weapons)
+        {
+            if (weapon.Plasma is not { } plasma)
+            {
+                continue;
+            }
+
+            if (!weapon.MouthIntact)
+            {
+                plasma.Lit = false;
+                continue;
+            }
+
+            if (_floating.ContainsKey(weapon) || OwnerOf(weapon) is not null)
+            {
+                _plasmaGripped.Add(weapon);
+                plasma.Lit = true;
+            }
+            else if (_plasmaGripped.Contains(weapon))
+            {
+                plasma.Lit = false;
+            }
+        }
+    }
+
     private void ResolvePlasma(float dt)
     {
+        UpdatePlasmaLit();
         _plasmaClock += dt;
         _litBlades.Clear();
         foreach (var weapon in _weapons)

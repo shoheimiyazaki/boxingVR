@@ -1985,6 +1985,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _perceived.Clear();
         _world?.Dispose();
         _weapons.Clear(); // 武器は世界ごと消える
+        _plasmaGripped.Clear();
         _connectedAt.Clear();
         EndBreakActions(); // 休みの小物・入力元も世界と一緒に捨てる
         _recentCuts.Clear();

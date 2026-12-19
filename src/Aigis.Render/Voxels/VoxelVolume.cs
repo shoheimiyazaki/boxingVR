@@ -95,6 +95,12 @@ public sealed class VoxelVolume
 
     private int _colorKey;
 
+    /// <summary>What a cell sealed by heat looks like (char) — see <see cref="VoxelGrid.IsSealed"/>.</summary>
+    public Vector4 ScorchColor { get; init; } = new(0.05f, 0.04f, 0.035f, 1f);
+
+    /// <summary>How far a heat-sealed cell goes from its own colour toward <see cref="ScorchColor"/> (0..1; a trace of the material is left).</summary>
+    public float ScorchAmount { get; init; } = 0.85f;
+
     /// <summary>What a fully stained cell looks like (dried blood by default) — see <see cref="VoxelGrid.Stain"/>.</summary>
     public Vector4 StainColor { get; init; } = new(0.30f, 0.01f, 0.02f, 1f);
 
@@ -152,7 +158,8 @@ public sealed class VoxelVolume
                     var m = grid.At(x, y, z);
                     var surface = m != 0 && grid.IsOriginalSurface(x, y, z);
                     var stain = m == 0 ? 0f : grid.Stain(x, y, z);
-                    if (incremental && snapshot.Material[cell] == m && snapshot.Surface[cell] == surface && snapshot.Stain[cell].Equals(stain))
+                    var scorched = m != 0 && grid.IsSealed(cell);
+                    if (incremental && snapshot.Material[cell] == m && snapshot.Surface[cell] == surface && snapshot.Stain[cell].Equals(stain) && snapshot.Scorched[cell] == scorched)
                     {
                         continue;
                     }
@@ -160,7 +167,8 @@ public sealed class VoxelVolume
                     snapshot.Material[cell] = m;
                     snapshot.Surface[cell] = surface;
                     snapshot.Stain[cell] = stain;
-                    WriteTexel(4 * cell, grid, m, surface, stain, recolor, x, y, z);
+                    snapshot.Scorched[cell] = scorched;
+                    WriteTexel(4 * cell, grid, m, surface, stain, scorched, recolor, x, y, z);
                     (minX, minY, minZ) = (Math.Min(minX, x), Math.Min(minY, y), Math.Min(minZ, z));
                     (maxX, maxY, maxZ) = (Math.Max(maxX, x), Math.Max(maxY, y), Math.Max(maxZ, z));
                 }
@@ -229,11 +237,12 @@ public sealed class VoxelVolume
         public readonly byte[] Material = new byte[cells];
         public readonly bool[] Surface = new bool[cells];
         public readonly float[] Stain = new float[cells];
+        public readonly bool[] Scorched = new bool[cells];
     }
 
     private Snapshot? _snapshot;
 
-    private void WriteTexel(int t, VoxelGrid grid, byte m, bool surface, float stain, VoxelRecolor? recolor, int x, int y, int z)
+    private void WriteTexel(int t, VoxelGrid grid, byte m, bool surface, float stain, bool scorched, VoxelRecolor? recolor, int x, int y, int z)
     {
         if (m == 0)
         {
@@ -245,6 +254,12 @@ public sealed class VoxelVolume
         var color = surface ? material.SurfaceColor : material.Color;
         color = recolor?.Invoke(m, color, x, y, z) ?? color;
         color = Vector4.Lerp(color, StainColor, 0.85f * material.Stainable * stain);
+        if (scorched)
+        {
+            // A cut sealed by heat (a plasma blade's, VoxelGrid.IsSealed) is charred: look-only, the match never reads it.
+            color = Vector4.Lerp(color, ScorchColor, ScorchAmount) with { W = color.W };
+        }
+
         Rgba[t] = ToByte(color.X);
         Rgba[t + 1] = ToByte(color.Y);
         Rgba[t + 2] = ToByte(color.Z);
