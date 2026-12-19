@@ -153,7 +153,7 @@ try
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
         "tunnel" => TunnelCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out", "passes", "hz", "sample", "chars", "seeds")),
-        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "masses", "drives", "tilts", "slides", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
+        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "masses", "drives", "tilts", "slides", "behinds", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
@@ -2246,9 +2246,10 @@ static int BladeCutCommand(Options o)
             var drives = o.List("drives", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
             var tilts = o.List("tilts", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
             var slides = o.List("slides", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var behinds = o.List("behinds", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
             var imposed = o.Get("imposed") == "on" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free;
-            var cases = (from w in blades from t in targets from v in speeds from m in masses from d in drives from tilt in tilts from sl in slides
-                         select new BladeCutLab.Case(w, t, v, d, m, o.Float("fromtip", 0.12f, min: 0f), imposed, tilt, sl)).ToList();
+            var cases = (from w in blades from t in targets from v in speeds from m in masses from d in drives from tilt in tilts from sl in slides from bh in behinds
+                         select new BladeCutLab.Case(w, t, v, d, m, o.Float("fromtip", 0.12f, min: 0f), imposed, tilt, sl, bh)).ToList();
             var rows = BladeCutLab.RunAll(cases, parallel, Console.Out);
             File.WriteAllText(o.Get("out") ?? "docs/arena/bladecut_plan.csv", BladeCutLab.Csv(rows));
             return 0;

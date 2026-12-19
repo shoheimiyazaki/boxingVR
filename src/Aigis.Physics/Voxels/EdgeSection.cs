@@ -1,0 +1,27 @@
+namespace Aigis.Physics.Voxels;
+
+/// <summary>
+/// The wedge of a blade's edge, finer than its cells: the section is a wedge whose thickness grows by <c>2 · tan(half angle)</c> per metre behind the
+/// edge, from the honed edge's own width <c>2 · radius</c>. The contact reads the area a cell touches across the blow; for an edge cell cut off at the
+/// cell, that is a whole cell thick, though the wedge is only <c>T(p) = 2 (p tan + r)</c> thick at the depth <c>p</c> the blow has given into the other side.
+/// <see cref="Scale"/> gives the fraction of the cell's area that is really touching: the cell is a box whose thickness along <see cref="ThinAxis"/> is
+/// that fraction of the cell, so the area across the blow is the box's projection (a blow across the thin axis sees the whole cell: the flat of a blade).
+/// </summary>
+/// <param name="ThinAxis">The grid axis (0/1/2) along which the blade is thin (its thickness).</param>
+/// <param name="TanHalfAngle">The tangent of the wedge's half angle: half the full thickness over the distance from the edge to where it is full.</param>
+/// <param name="Radius">The honed edge's radius [m].</param>
+/// <param name="Cell">The cells' size along the thin axis [m].</param>
+public readonly record struct EdgeSection(int ThinAxis, float TanHalfAngle, float Radius, float Cell)
+{
+    /// <summary>
+    /// The fraction of an edge cell's area that touches, for a blow whose direction in the grid's frame has the components <paramref name="thin"/>
+    /// (along the thin axis) and <paramref name="side"/> (the sum of the other two, absolute) when the blow has given <paramref name="depth"/> [m] into the other side.
+    /// 1 for a blow across the thin axis (the flat of the blade), the thickness over the cell for a blow along the edge, the box's projection between.
+    /// The same arithmetic, in the same order, as the kernel (<see cref="Kernels.RunKernel"/>): the two paths agree bit for bit.
+    /// </summary>
+    public static float Scale(float thin, float side, float depth, float tanHalfAngle, float radius, float cell)
+    {
+        var fill = MathF.Min(1f, 2f * ((depth * tanHalfAngle) + radius) / cell);
+        return MathF.Min(1f, thin + (fill * side));
+    }
+}

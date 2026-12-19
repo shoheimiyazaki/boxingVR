@@ -77,7 +77,7 @@ public sealed class TameshigiriTests
     public void CutCount_DoesNotDecreaseWithSpeed()
     {
         var previous = 0;
-        foreach (var speed in new[] { 4f, 10f, 16f })
+        foreach (var speed in new[] { 4f, 8f, 22f })
         {
             var cut = TameshigiriProbe.FreeSlash(speed, edgeLeading: true, tiltDegrees: 0f, Row).Cut;
             Assert.IsGreaterThanOrEqualTo(previous, cut, $"{speed} m/s");

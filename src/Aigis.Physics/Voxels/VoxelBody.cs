@@ -358,6 +358,13 @@ public sealed class VoxelBody
     public bool PreferField { get; set; }
 
     /// <summary>
+    /// The wedge this body's thin edge is finer than its cells (null: none, its cells are its face). A blade is sampled at a few millimetres, but its
+    /// edge is a wedge a fraction of a millimetre across at the tip; the voxel contact (<see cref="VoxelContact"/>) reads the patch it touches in whole
+    /// cells, so an edge cell touches a whole cell's width of the field however sharp the blade. This is what makes the area fine again, from the section's shape.
+    /// </summary>
+    public EdgeSection? Edge { get; set; }
+
+    /// <summary>
     /// The slices (inclusive) along <see cref="BeamAxis"/> where this beam may break (null: anywhere along it). A head sits on a thin
     /// neck: the whole head is a beam that carries the blow (the skull's inertia and bone), but it can only snap in the neck.
     /// </summary>

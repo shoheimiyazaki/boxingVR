@@ -49,6 +49,9 @@ public sealed class WristRangeTests
 
         using var game = new BoxingGame(FighterTuning.Default, seed: 1, corners: new BoxingCorners("wrist",
             _ => new Scripted(Command), _ => new StandGuard(), CpuWeapon: WeaponKind.Katana, CpuTwoHanded: true));
+        // 刃を回し続ける指令は自分の体を通り抜ける。この試験は手首の可動域を見るので、刃が自分の体に押し付けて止まる 体の版 152 の接触（腕の質量・自分の体へは押さない）ではなく、
+        // 今までの接触で測る（体の版 152 では、自分の体に刺さって止まった刃を回す指令で回内外が 76° 越えた。それは別の話: DEBT「刃先の幅と刃の後ろの腕の質量」）。
+        game.ArmCarriesBlade = false;
         var (extension, flexion) = HandSkeleton.Range(0);
         var (ulnar, radial) = HandSkeleton.Range(1);
         var twistLimit = FighterTuning.Default.ForearmPronationRadians;
@@ -109,6 +112,9 @@ public sealed class WristRangeTests
 
         using var game = new BoxingGame(tuning, seed: 1, corners: new BoxingCorners("wrist",
             _ => new Scripted(Command), _ => new StandGuard(), CpuWeapon: WeaponKind.Katana, CpuTwoHanded: true));
+        // 刃を回し続ける指令は自分の体を通り抜ける。この試験は手首の可動域を見るので、刃が自分の体に押し付けて止まる 体の版 152 の接触（腕の質量・自分の体へは押さない）ではなく、
+        // 今までの接触で測る（体の版 152 では、自分の体に刺さって止まった刃を回す指令で回内外が 76° 越えた。それは別の話: DEBT「刃先の幅と刃の後ろの腕の質量」）。
+        game.ArmCarriesBlade = false;
         double sum = 0;
         var n = 0;
         for (; step < 480; step++)

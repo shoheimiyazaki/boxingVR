@@ -64,7 +64,8 @@ internal static class BladeCutLab
     /// <param name="Mode">当たった後の刃の動き。</param>
     /// <param name="Tilt">刃筋の傾き [度]: 刃の面と打つ向きのなす角（刀身の軸のまわりに刃を回す）。0 なら刃筋が通る（刃の面が打つ向きに沿う）。</param>
     /// <param name="Slide">引き切り: 刃の面の中で刃を回した角度 [度]。打つ向きに刃の長さの向きの成分（sin）の滑りが入る。0 なら刃は打つ向きに直角。</param>
-    public sealed record Case(WeaponKind Kind, Target Target, float Speed, float Drive = 0f, float MassScale = 1f, float FromTip = 0.12f, Mode Mode = Mode.Free, float Tilt = 0f, float Slide = 0f)
+    /// <param name="Behind">刃の後ろで一緒に動く質量 [kg]（握った腕と体の連なった質量の代わり。接触のエネルギーに入る。<c>BoxingGame.FreeBehind</c>）。</param>
+    public sealed record Case(WeaponKind Kind, Target Target, float Speed, float Drive = 0f, float MassScale = 1f, float FromTip = 0.12f, Mode Mode = Mode.Free, float Tilt = 0f, float Slide = 0f, float Behind = 0f)
     {
         public string Label => string.Create(CultureInfo.InvariantCulture,
             $"{WeaponName(Kind)} {TargetName(Target)} {Speed:0.#} m/s{(Drive > 0f ? $" +{Drive:0}N" : "")}{(MassScale != 1f ? $" 質量×{MassScale:0.##}" : "")}{(FromTip != 0.12f ? $" 先から{FromTip * 100f:0}cm" : "")}{(Mode == Mode.Imposed ? " 角速度保持" : "")}{(Tilt != 0f ? $" 刃筋{Tilt:0}°" : "")}{(Slide != 0f ? $" 引き{Slide:0}°" : "")}");
@@ -320,6 +321,11 @@ internal static class BladeCutLab
         if (c.Drive > 0f)
         {
             game.FreeDrive = w => w == weapon ? Tangent(stage) * c.Drive : Vector3.Zero;
+        }
+
+        if (c.Behind > 0f)
+        {
+            game.FreeBehind = w => w == weapon ? c.Behind : 0f; // 握った腕と体の連なった質量の代わり（当たる点によらず一定）
         }
 
         Impose(stage);
@@ -658,12 +664,12 @@ internal static class BladeCutLab
     public static string Csv(IEnumerable<Row> rows)
     {
         var text = new StringBuilder();
-        text.AppendLine("weapon,target,speed_set,drive_N,mass_scale,from_tip_m,mode,tilt_deg,touched,first_part,sword_mass_kg,meff_sword_kg,meff_part_kg,meff_pair_kg,hit_speed,energy_J,sword_energy_J,momentum_Ns,skin,muscle,bone,organ,other,depth_m,thickness_m,bone_cut,bent,fell,died,stopped,exit_ratio,spent_J,peak_MPa,weapon_lost,other_parts,slab_bone_cells,cell_m,outcome,slide_deg");
+        text.AppendLine("weapon,target,speed_set,drive_N,mass_scale,from_tip_m,mode,tilt_deg,touched,first_part,sword_mass_kg,meff_sword_kg,meff_part_kg,meff_pair_kg,hit_speed,energy_J,sword_energy_J,momentum_Ns,skin,muscle,bone,organ,other,depth_m,thickness_m,bone_cut,bent,fell,died,stopped,exit_ratio,spent_J,peak_MPa,weapon_lost,other_parts,slab_bone_cells,cell_m,outcome,slide_deg,behind_kg");
         foreach (var r in rows)
         {
             var c = r.Case;
             text.AppendLine(string.Create(CultureInfo.InvariantCulture,
-                $"{c.Kind},{c.Target},{c.Speed:0.###},{c.Drive:0},{c.MassScale:0.###},{c.FromTip:0.###},{c.Mode},{c.Tilt:0.#},{r.Touched},{r.FirstPart},{r.SwordMass:0.0000},{r.MEffSword:0.0000},{r.MEffPart:0.0000},{r.MEffPair:0.0000},{r.HitSpeed:0.000},{r.Energy:0.000},{r.SwordEnergy:0.000},{r.Momentum:0.000},{r.Skin},{r.Muscle},{r.Bone},{r.Organ},{r.Other},{r.Depth:0.0000},{r.Thickness:0.0000},{r.BoneCut},{r.Bent},{r.Fell},{r.Died},{r.Stopped},{r.ExitRatio:0.000},{r.Spent:0.000},{r.PeakPressure / 1e6f:0.000},{r.WeaponLost},{r.OtherParts},{r.SlabBone},{r.Cell:0.0000},{r.Outcome},{c.Slide:0.#}"));
+                $"{c.Kind},{c.Target},{c.Speed:0.###},{c.Drive:0},{c.MassScale:0.###},{c.FromTip:0.###},{c.Mode},{c.Tilt:0.#},{r.Touched},{r.FirstPart},{r.SwordMass:0.0000},{r.MEffSword:0.0000},{r.MEffPart:0.0000},{r.MEffPair:0.0000},{r.HitSpeed:0.000},{r.Energy:0.000},{r.SwordEnergy:0.000},{r.Momentum:0.000},{r.Skin},{r.Muscle},{r.Bone},{r.Organ},{r.Other},{r.Depth:0.0000},{r.Thickness:0.0000},{r.BoneCut},{r.Bent},{r.Fell},{r.Died},{r.Stopped},{r.ExitRatio:0.000},{r.Spent:0.000},{r.PeakPressure / 1e6f:0.000},{r.WeaponLost},{r.OtherParts},{r.SlabBone},{r.Cell:0.0000},{r.Outcome},{c.Slide:0.#},{c.Behind:0.##}"));
         }
 
         return text.ToString();

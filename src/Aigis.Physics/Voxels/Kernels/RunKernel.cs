@@ -86,6 +86,14 @@ public static class RunKernel
 
         /// <summary>Beneath a held face: on (1) or off, the column step and reach [m], a field cell's volume [m³], the stain of a crushed cell's neighbours.</summary>
         public int PressBeneath;
+
+        /// <summary>Mass behind each side that counts only in the energy spent cutting (VoxelContact's blowBehindA).</summary>
+        public float BlowBehindProbe, BlowBehindField;
+
+        /// <summary>The probe's edge wedge (VoxelContact's _edge; EdgeSection): on or off, the thin axis, the wedge's tangent and radius, the cell's size along the axis;
+        /// and, per blow, the blow's direction across the thin axis (EdgeThin) and along the others (EdgeSide) in the probe's frame.</summary>
+        public int EdgeOn, EdgeAxis;
+        public float EdgeTan, EdgeRadius, EdgeCell, EdgeThin, EdgeSide;
         public float CrushStep, CrushReach, CellVolume, BruiseStain;
 
         /// <summary>The commonest materials of the first touching sample (the faces reported if no patch replaces them).</summary>
@@ -357,7 +365,7 @@ public static class RunKernel
         var localAlong = KMath.Rotate(KMath.Conjugate(c.FieldOrientation), direction);
         var mass = EffectiveMass(c, point, direction);
         var blowEnergy = 0.5f * BlowMass(c, point, normal) * approach * approach;
-        var energy = 0.5f * mass * approach * approach; // only the approach across the face presses in (VoxelContact.Run)
+        var energy = 0.5f * (c.BlowBehindProbe > 0f || c.BlowBehindField > 0f ? BlowMass(c, point, direction, c.BlowBehindProbe, c.BlowBehindField) : mass) * approach * approach; // only the approach across the face presses in (VoxelContact.Run)
         var drive = MathF.Max(0f, KMath.Dot(c.DriveVector, direction));
 
         // The field's face across the blow (the swept box first: thread 0 sums the lazy bricks' cells).
@@ -421,6 +429,17 @@ public static class RunKernel
         rc.Along = localAlong;
         rc.ContactOnProbe = KMath.Rotate(KMath.Conjugate(qFirst), KMath.Sub(localPoint, PoseT(ref v.R, first)));
         rc.FirstRotation = qFirst;
+        if (c.EdgeOn != 0)
+        {
+            var d = KMath.Rotate(KMath.Conjugate(qFirst), localAlong);
+            (rc.EdgeThin, rc.EdgeSide) = c.EdgeAxis switch
+            {
+                0 => (MathF.Abs(d.X), MathF.Abs(d.Y) + MathF.Abs(d.Z)),
+                1 => (MathF.Abs(d.Y), MathF.Abs(d.X) + MathF.Abs(d.Z)),
+                _ => (MathF.Abs(d.Z), MathF.Abs(d.X) + MathF.Abs(d.Y)),
+            };
+        }
+
         rc.Energy = energy;
         rc.Drive = drive;
         rc.BlowEnergy = blowEnergy;
@@ -490,9 +509,9 @@ public static class RunKernel
     }
 
     /// <summary>As <see cref="EffectiveMass"/>, with the mass joined behind each side added to that side (VoxelContact's BlowMass).</summary>
-    private static float BlowMass(in Consts c, KVec3 point, KVec3 direction)
+    private static float BlowMass(in Consts c, KVec3 point, KVec3 direction, float extraProbe = 0f, float extraField = 0f)
     {
-        var inverse = Side(c.ProbeBody.InverseMass(point, direction), c.ProbeBody.Behind) + Side(c.FieldBody.InverseMass(point, direction), c.FieldBody.Behind);
+        var inverse = Side(c.ProbeBody.InverseMass(point, direction), c.ProbeBody.Behind + extraProbe) + Side(c.FieldBody.InverseMass(point, direction), c.FieldBody.Behind + extraField);
         return inverse > 1e-12f ? 1f / inverse : 0f;
     }
 
@@ -713,6 +732,14 @@ public static class RunKernel
         var probeHold = bins > 0 ? HoldKernel.Hold(hold, ref v.H, ref v.P.PatchProbe, bins, probeSide: true) : HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: true, binMark++);
         var fieldHold = bins > 0 ? HoldKernel.Hold(hold, ref v.H, ref v.P.PatchField, bins, probeSide: false) : HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: false, binMark++);
         var patchArea = bins > 0 ? bins * hold.Bin * hold.Bin : HoldKernel.Area(hold, ref v.H, c.Along, binMark++);
+        var edgeScale = 1f;
+        if (c.EdgeOn != 0)
+        {
+            // An edge cell touches only the wedge's share of its face (VoxelContact's Run): the area, and strength × area, shrink with it.
+            edgeScale = EdgeScaleOf(c, give);
+            (probeHold, fieldHold, patchArea) = (probeHold * edgeScale, fieldHold * edgeScale, patchArea * edgeScale);
+        }
+
         var force = MathF.Min(push, MathF.Min(probeHold, fieldHold) * c.FlowMargin);
         var probeYields = force > probeHold;
         var fieldYields = force > fieldHold;
@@ -744,6 +771,11 @@ public static class RunKernel
             through = HoldKernel.Resistance(hold, ref v.H, c.Along, probeYields, binMark++);
         }
 
+        if (c.EdgeOn != 0)
+        {
+            through *= edgeScale;
+        }
+
         var advance = Advance(c, ref v.R, k);
         var cost = through * advance;
         var driven = c.Drive * advance;
@@ -765,6 +797,13 @@ public static class RunKernel
         r.Left -= MathF.Max(0f, cost - driven);
         CutInto(c, ref v, ref r, count, probeYields, fieldYields, advance, cutMark++);
         return false;
+    }
+
+    /// <summary>The fraction of an edge cell's area touching at this give (EdgeSection.Scale, the same arithmetic).</summary>
+    private static float EdgeScaleOf(in Consts c, float give)
+    {
+        var fill = MathF.Min(1f, 2f * ((give * c.EdgeTan) + c.EdgeRadius) / c.EdgeCell);
+        return MathF.Min(1f, c.EdgeThin + (fill * c.EdgeSide));
     }
 
     /// <summary>After the samples (thread 0): the push and separation (<paramref name="pushOut"/>: how far the group found the probe must move out, when it stopped at its first sample).</summary>
