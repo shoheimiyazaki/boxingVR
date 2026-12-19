@@ -24,7 +24,7 @@ MODELS = ROOT / "games" / "MiniRing" / "Assets" / "Stage"
 TEXTURE_SIZE = 512  # every layer of the engine's SurfaceTextureSet has the same size (the room's textures are 512 px)
 
 # ambientCG id -> what it dresses (docs/plans/STAGES_PLAN.md §2, the building under construction)
-TEXTURE_IDS = ["Concrete034", "Metal063", "Planks037A", "Asphalt031", "Facade021A", "Facade024A", "Facade025A"]
+TEXTURE_IDS = ["Concrete034", "Metal063", "Planks037A", "Asphalt031", "Facade021A", "Facade024A", "Facade025A", "Gravel023"]
 
 # (kit, model) -> the name the game embeds. Kept to what the building stage uses (scenery only, no collision).
 MODEL_IDS = {
@@ -46,12 +46,17 @@ MODEL_IDS = {
     ("city-kit-roads", "dumpster"): "dumpster",
     ("city-kit-roads", "light-square"): "street-light",
     ("city-kit-roads", "road-straight"): "road",
+    ("train-kit", "train-electric-city-a"): "train-city-a",  # S2 station: the commuter car (nose) and its middle car
+    ("train-kit", "train-electric-city-c"): "train-city-c",
 }
 
 
 def prepare_texture(asset_id: str) -> None:
     folder = SOURCE / f"{asset_id}_1K-PNG"
     colour = folder / f"{asset_id}_1K-PNG_Color.png"
+    if not colour.exists():  # a 1K-JPG download is fine too (the same colour picture)
+        folder = SOURCE / f"{asset_id}_1K-JPG"
+        colour = folder / f"{asset_id}_1K-JPG_Color.jpg"
     if not colour.exists():
         raise FileNotFoundError(f"{colour} is missing: unzip {asset_id}_1K-PNG.zip into {folder}")
     image = Image.open(colour).convert("RGB").resize((TEXTURE_SIZE, TEXTURE_SIZE), Image.LANCZOS)
