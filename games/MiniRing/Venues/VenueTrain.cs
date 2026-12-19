@@ -27,8 +27,9 @@ namespace MiniRing.Venues;
 /// <param name="Warn">先頭が関所へ着く何秒前から接近の手がかり（ベル・ヘッドライト）を出すか [s]。</param>
 /// <param name="Color">車体の色（R, G, B、0〜1）。無ければ銀色。描画だけ。</param>
 /// <param name="Material">車体の材質（<see cref="SurfaceMaterials"/> の名前。無ければ鋼）。</param>
+/// <param name="Gap">車体の側面からホームの縁までのすき間 [m]（ホームの縁の警報灯を縁の上へ置く位置に使う。描画だけ）。</param>
 public sealed record VenueTrain(string Name, float[] Center, float[] Half, float[] Axis, float Speed, float Mass, float Travel, float FirstAt, float Interval,
-    float Jitter, float Warn, float[]? Color = null, string? Material = null)
+    float Jitter, float Warn, float[]? Color = null, string? Material = null, float Gap = 0.15f)
 {
     /// <summary>1 つの会場に置ける電車（線路）の上限。</summary>
     public const int MaxTrains = 4;
@@ -115,6 +116,11 @@ public sealed record VenueTrain(string Name, float[] Center, float[] Half, float
             throw new ArgumentException($"{Where()}: Color は 0〜1 の数 3 つです。");
         }
 
+        if (!float.IsFinite(Gap) || Gap is < 0f or > 20f)
+        {
+            throw new ArgumentException($"{Where()}: Gap は 0〜20 m です。");
+        }
+
         if (Material is not null && !SurfaceMaterials.Names.Contains(Material))
         {
             throw new ArgumentException($"{Where()}: Material は {string.Join("・", SurfaceMaterials.Names)} のどれかです（{Material}）。");
@@ -125,7 +131,7 @@ public sealed record VenueTrain(string Name, float[] Center, float[] Half, float
     public bool Equals(VenueTrain? other) =>
         other is not null && Name == other.Name && Center.SequenceEqual(other.Center) && Half.SequenceEqual(other.Half) && Axis.SequenceEqual(other.Axis)
         && Speed.Equals(other.Speed) && Mass.Equals(other.Mass) && Travel.Equals(other.Travel) && FirstAt.Equals(other.FirstAt) && Interval.Equals(other.Interval)
-        && Jitter.Equals(other.Jitter) && Warn.Equals(other.Warn) && Material == other.Material
+        && Jitter.Equals(other.Jitter) && Warn.Equals(other.Warn) && Material == other.Material && Gap.Equals(other.Gap)
         && (Color is null ? other.Color is null : other.Color is not null && Color.SequenceEqual(other.Color));
 
     public override int GetHashCode() => HashCode.Combine(Name, Speed, Interval, FirstAt);

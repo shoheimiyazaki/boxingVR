@@ -191,7 +191,7 @@ public static class BoxingRenderer
             var lampOn = view.Cue;
             foreach (var along in (ReadOnlySpan<float>)[-5f, 5f])
             {
-                var pole = view.Gate + (platformSide * (view.Half.Z + 0.25f)) + (direction * along);
+                var pole = view.Gate + (platformSide * (view.Half.Z + view.Train.Gap + 0.2f)) + (direction * along); // ホームの縁の上（車体の側面 + すき間の先）
                 pole.Y = game.Ring.SurfaceCenter.Y + 0.9f;
                 instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(new Vector3(0.08f, 1.8f, 0.08f)) * Matrix4x4.CreateTranslation(pole), Vector3.Zero, PressRod));
                 var lamp = pole + new Vector3(0f, 1.0f, 0f);
