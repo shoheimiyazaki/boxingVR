@@ -401,4 +401,109 @@ public sealed class VoxelContactTests
             VoxelContact.SampleSpacingBase = saved;
         }
     }
+
+    /// <summary>板の縁（厚さ 2.5 mm の板の薄い縁）から当てて、ゲルから斬り取ったセルの数と、使ったエネルギーの合計。<paramref name="edge"/> は縁の楔（無ければ whole cell の縁）。</summary>
+    private static (int Removed, float Spent) Struck(float speed, bool edgeOn, EdgeSection? edge, float behind = 0f, bool behindInBlow = false, int steps = 30)
+    {
+        using var world = World();
+        var gel = GelBlock(world);
+        var plate = Plate(world, edgeOn, speed);
+        plate.Edge = edge;
+        world.SetPairCollisionEnabled(plate.BodyId, gel.BodyId, false);
+        var removed = 0;
+        var spent = 0f;
+        for (var i = 0; i < steps; i++)
+        {
+            var sp = world.GetState(plate.BodyId);
+            var sg = world.GetState(gel.BodyId);
+            world.Step(Dt);
+            var r = VoxelContact.Resolve(plate, sp, gel, sg, massBehindA: behind, behindInBlow: behindInBlow);
+            removed += r.RemovedB.Count;
+            spent += r.EnergySpent;
+        }
+
+        return (removed, spent);
+    }
+
+    /// <summary>厚さの向き（板の Z）に 2.5 mm の板の縁の楔: 半厚 1.25 mm が縁から 1 cm で付く（半角の正接 0.125）。</summary>
+    private static readonly EdgeSection Wedge = new(2, 0.125f, 5e-5f, 0.0025f);
+
+    [TestMethod]
+    public void AnEdgeFinerThanItsCells_CutsWhereTheWholeCellEdgeStops()
+    {
+        // 縁の細さは形（楔の角と刃先の半径）から出る: 板の縁が 1 セル分の幅でなく楔の幅で触れれば、同じ速さでも圧力が高く、斬り進める。
+        var gained = 0;
+        foreach (var speed in new[] { 0.5f, 1f, 2f, 4f })
+        {
+            var whole = Struck(speed, edgeOn: true, edge: null);
+            var wedge = Struck(speed, edgeOn: true, edge: Wedge);
+            Assert.IsGreaterThanOrEqualTo(whole.Removed, wedge.Removed, $"a sharper edge never cuts less (speed {speed}: whole {whole.Removed}, wedge {wedge.Removed})");
+            gained += wedge.Removed - whole.Removed;
+        }
+
+        Assert.IsGreaterThan(0, gained, "somewhere in the range the wedge cuts what the whole cell could not");
+    }
+
+    [TestMethod]
+    public void TheFlatOfABladeWithAnEdge_IsTheSameAsWithout()
+    {
+        // 刃の腹（厚さの向きに当たる）は縁の楔と関係ない: 面積は whole cell のまま。結果はビット単位で同じ。
+        foreach (var speed in new[] { 1f, 4f, 8f })
+        {
+            var without = Struck(speed, edgeOn: false, edge: null);
+            var with = Struck(speed, edgeOn: false, edge: Wedge);
+            Assert.AreEqual(without.Removed, with.Removed);
+            Assert.AreEqual(without.Spent, with.Spent);
+        }
+    }
+
+    [TestMethod]
+    public void TheEdgeScale_IsOneAcrossTheThinAxis_AndShrinksAlongTheEdge_AndGrowsWithDepth()
+    {
+        var w = Wedge;
+        Assert.AreEqual(1f, EdgeSection.Scale(1f, 0f, 0.001f, w.TanHalfAngle, w.Radius, w.Cell), "the flat of the blade shows the whole cell");
+        var shallow = EdgeSection.Scale(0f, 1f, 0.0005f, w.TanHalfAngle, w.Radius, w.Cell);
+        var deep = EdgeSection.Scale(0f, 1f, 0.005f, w.TanHalfAngle, w.Radius, w.Cell);
+        Assert.IsLessThan(1f, shallow);
+        Assert.IsGreaterThan(shallow, deep, "the wedge widens the deeper the blow has gone");
+        Assert.AreEqual(1f, EdgeSection.Scale(0f, 1f, 1f, w.TanHalfAngle, w.Radius, w.Cell), "past the full thickness the cell's face is all there is");
+        var tilted = EdgeSection.Scale(MathF.Sin(0.1f), MathF.Cos(0.1f), 0.001f, w.TanHalfAngle, w.Radius, w.Cell);
+        var square = EdgeSection.Scale(0f, 1f, 0.001f, w.TanHalfAngle, w.Radius, w.Cell);
+        Assert.IsGreaterThan(square, tilted, "an edge that is a little off the blow's line shows more of its face");
+    }
+
+    [TestMethod]
+    public void AnEdgeWedge_GivesTheSameAnswerOnTheKernelAndTheReferencePath()
+    {
+        // 2 つの道（カーネルと近道のない参照）が同じ式（楔の面積）で同じ答え。ビット単位。
+        (int, float) Once(bool reference)
+        {
+            var saved = VoxelContact.ReferencePath;
+            VoxelContact.ReferencePath = reference;
+            try
+            {
+                return Struck(2f, edgeOn: true, edge: Wedge);
+            }
+            finally
+            {
+                VoxelContact.ReferencePath = saved;
+            }
+        }
+
+        Assert.AreEqual(Once(reference: true), Once(reference: false));
+    }
+
+    [TestMethod]
+    public void TheMassBehindABlade_AddsToTheEnergyItCutsWith_OnlyWhenAsked_AndNeverBeyondTheStruckSide()
+    {
+        var alone = Struck(1.5f, edgeOn: true, edge: null);
+        var pressedOnly = Struck(1.5f, edgeOn: true, edge: null, behind: 3f, behindInBlow: false);
+        var carried = Struck(1.5f, edgeOn: true, edge: null, behind: 3f, behindInBlow: true);
+        var carriedNothing = Struck(1.5f, edgeOn: true, edge: null, behind: 0f, behindInBlow: true);
+        var carriedMore = Struck(1.5f, edgeOn: true, edge: null, behind: 30f, behindInBlow: true);
+        Assert.AreEqual(alone.Spent, pressedOnly.Spent, "a mass that only presses beneath a held face does not change what the blow cuts");
+        Assert.AreEqual(alone.Spent, carriedNothing.Spent, "no mass behind adds nothing");
+        Assert.IsGreaterThan(alone.Spent, carried.Spent, "the arm behind the blade cuts more than the blade alone");
+        Assert.IsGreaterThanOrEqualTo(carried.Spent, carriedMore.Spent);
+    }
 }
