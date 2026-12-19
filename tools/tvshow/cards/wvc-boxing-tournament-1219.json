@@ -1,0 +1,7 @@
+{ "event": "WVC ボクシングトーナメント", "program": "WVC ボクシングトーナメント", "rounds": 3, "break": 20,
+  "out": "media_tmp/tv/wvc-boxing-tournament-1219", "scoutSeeds": [1,2,3,4,5,6], "partLimitMiB": 29,
+  "commentary": { "writer": "llm", "model": "haiku" },
+  "bouts": [
+    { "red": "marcus", "blue": "ramon", "seed": "auto", "bout": "準決勝第1試合", "stake": "勝者は決勝へ", "next": "決勝進出" },
+    { "red": "yoandry", "blue": "dmitri", "seed": "auto", "bout": "準決勝第2試合", "stake": "勝者は決勝へ", "next": "決勝進出" },
+    { "red": "winner:1", "blue": "winner:2", "seed": "auto", "bout": "決勝", "stake": "勝てば優勝、王座のベルトが懸かる", "next": "優勝", "belt": true } ] }
