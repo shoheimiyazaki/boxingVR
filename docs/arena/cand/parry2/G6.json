@@ -1,0 +1,17 @@
+{
+ "jin": {
+  "Defense": {
+   "BlockWhenExposed": false
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "BlockWhenExposed": false
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "BlockWhenExposed": false
+  }
+ }
+}
