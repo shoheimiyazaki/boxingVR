@@ -19,7 +19,10 @@ import bench  # noqa: E402
 MODEL = os.environ.get("B3_MODEL", "llm-jp/llm-jp-3-150m")
 CANDIDATES = 16     # A1 の上位から選び直す数
 HISTORY = 6         # 流れとして前に置く台詞の数
-A1_WEIGHT = 0.05    # A1 の点（満点 10.5 前後）を足す重み。言語モデルの点（1 字あたり -1〜-4）と同じくらいの幅にする
+A1_WEIGHT = 0.05
+# 言語モデルは前の台詞に似た候補ほど自然と見る（言い直しを選ぶ）。前の 5 台詞と 8 字の組がこの割合以上重なる候補は外す
+# （外さないと、同じ 8 字の繰り返しが A1 の 3.4 % → 6.9 %。corpus-200 b10、2026-12-19）。
+MAX_OVERLAP = 0.3    # A1 の点（満点 10.5 前後）を足す重み。言語モデルの点（1 字あたり -1〜-4）と同じくらいの幅にする
 
 
 class B3Engine:
@@ -47,7 +50,14 @@ class B3Engine:
         return out
 
     def say(self, cx):
-        scored = bench.a1_scored(self.by_seat, cx.row, cx.used, cx.recent, cx.parts, cx.org, cx.techs, cx.pair)[:CANDIDATES]
+        scored = []
+        for cand in bench.a1_scored(self.by_seat, cx.row, cx.used, cx.recent, cx.parts, cx.org, cx.techs, cx.pair):
+            g = bench.ngrams(cx.render(cand[2]))
+            if g and len(g & cx.recent) / len(g) >= MAX_OVERLAP:
+                continue
+            scored.append(cand)
+            if len(scored) == CANDIDATES:
+                break
         if not scored:
             raise RuntimeError("A1 の候補がありません")
         rendered = [cx.render(it) for _, _, it in scored]
