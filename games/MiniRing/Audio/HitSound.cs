@@ -33,7 +33,8 @@ public enum HitSurface
 /// <param name="Clean">芯を食った度合い 0..1。鋭い「パキッ」が乗る。</param>
 /// <param name="Target">当たった場所の種類。</param>
 /// <param name="Surface">打った面の材質。</param>
-public readonly record struct HitTone(float Intensity, float Clean, HitTarget Target, HitSurface Surface = HitSurface.Glove)
+/// <param name="Injury">この一撃が残した傷（骨・臓器のセル・飛んだ意識）。主音に傷の層（<see cref="InjurySound"/>）を重ねる。</param>
+public readonly record struct HitTone(float Intensity, float Clean, HitTarget Target, HitSurface Surface = HitSurface.Glove, Injury Injury = default)
 {
     /// <summary>この程度のダメージで最も重い音になる（尺度と測った分布は <see cref="MiniRing.HitLook"/>）。</summary>
     public const float FullDamage = HitLook.FullDamage;
@@ -111,7 +112,16 @@ public static class HitSound
 
         Saturate(samples, Lerp(LightDrive, HeavyDrive, intensity));
         AddRoom(samples, guard ? GuardRoom : Room);
-        return ToPcm16(samples, Lerp(0.35f, 0.95f, intensity) * (guard ? 0.75f : 1f));
+        var loudness = Lerp(0.35f, 0.95f, intensity) * (guard ? 0.75f : 1f);
+        if (!tone.Injury.IsNone)
+        {
+            // 傷の層は飽和の後に重ね、形（割れの角・低い響きの雑音）を潰さない。傷が大きい一撃は、ダメージの数字が小さくても小さく鳴らさない
+            // （傷の量に比べて連続に持ち上げる。傷の小さい軽い当たりはほとんど持ち上げない）。
+            samples = InjurySound.Layer(samples, tone.Injury, seed);
+            loudness = InjurySound.CutLoudness(Lerp(loudness, 0.95f, InjurySound.Severity(tone.Injury)), tone.Injury);
+        }
+
+        return ToPcm16(samples, loudness);
     }
 
     /// <summary>小さな部屋の響き（2 本のフィードバック・コム）。打撃が乾きすぎず、耳に心地よく残る。</summary>
@@ -201,6 +211,14 @@ internal struct Biquad
         var (sin, cos) = MathF.SinCos(2f * MathF.PI * Nyquistless(centerHz) / HitSound.SampleRate);
         var alpha = sin / (2f * q);
         return new Biquad(alpha, 0f, -alpha, 1f + alpha, -2f * cos, 1f - alpha);
+    }
+
+    /// <summary>2 次の低域通過（Q = 1/√2: 肩が平ら）。</summary>
+    public static Biquad LowPass(float cutoffHz)
+    {
+        var (sin, cos) = MathF.SinCos(2f * MathF.PI * Nyquistless(cutoffHz) / HitSound.SampleRate);
+        var alpha = sin / (2f * MathF.Sqrt(0.5f));
+        return new Biquad((1f - cos) / 2f, 1f - cos, (1f - cos) / 2f, 1f + alpha, -2f * cos, 1f - alpha);
     }
 
     /// <summary>2 次の高域通過（Q = 1/√2: 肩が平ら）。</summary>
