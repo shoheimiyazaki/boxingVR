@@ -113,6 +113,18 @@ public sealed partial class BoxingGame
     {
         UpdatePlasmaLit();
         _plasmaClock += dt;
+        for (var f = _plasmaFlashes.Count - 1; f >= 0; f--)
+        {
+            var (position, strength, color, age) = _plasmaFlashes[f];
+            if (age + dt >= PlasmaFlashSeconds)
+            {
+                _plasmaFlashes.RemoveAt(f);
+            }
+            else
+            {
+                _plasmaFlashes[f] = (position, strength, color, age + dt);
+            }
+        }
         _litBlades.Clear();
         foreach (var weapon in _weapons)
         {
@@ -126,6 +138,11 @@ public sealed partial class BoxingGame
         if (_litBlades.Count == 0)
         {
             return;
+        }
+
+        foreach (var (weapon, _) in _litBlades)
+        {
+            ShedEmbers(weapon);
         }
 
         for (var i = 0; i < _litBlades.Count; i++)
@@ -215,6 +232,7 @@ public sealed partial class BoxingGame
             var along = Vector3.Cross(normal, ea1 - ra1);
             along = along.LengthSquared() > 1e-10f ? Vector3.Normalize(along) : Vector3.Zero;
             MetalSparks(point, normal, along, MathF.Max(1.5f, MathF.Abs(approach)));
+            PlasmaClashBurst(point, normal, MathF.Max(0f, approach), fresh);
         }
 
         _plasmaClashes.Add(new PlasmaClash(point, MathF.Max(0f, approach), impulse, a.Weapon, b.Weapon, sounding, fresh));
@@ -288,10 +306,15 @@ public sealed partial class BoxingGame
             for (var i = 0; i < _plasmaParts.Count; i++)
             {
                 var part = _plasmaParts[i];
+                _plasmaCutFaces.Clear();
                 if (Burn(blade, before, now, part.Body, dt) is { } burn)
                 {
                     _plasmaBurns.Add(burn with { Victim = fighter, Part = part.Kind });
                     AfterBurnOfPart(fighter, part, burn);
+                    if (_plasmaCutFaces.Count > 0)
+                    {
+                        _wounds.Add(part, _plasmaCutFaces); // 焼いた切り口は白く光って冷めていく（描画だけ）
+                    }
                 }
             }
         }
@@ -451,7 +474,7 @@ public sealed partial class BoxingGame
             if (share * grid.Palette[material].Toughness >= grid.HealthAt(index) - 1e-4f)
             {
                 grid.Break(index, _ablated, neighbourStain: 0f); // 焼き切った面は血がにじまない（熱で固まる）
-                SealAround(grid, index);
+                SealAround(grid, index, _plasmaCutFaces);
             }
             else
             {
@@ -481,12 +504,13 @@ public sealed partial class BoxingGame
             _plasmaLastSound[key] = _plasmaClock;
         }
 
-        PlasmaSteam(point, carved);
-        return new PlasmaBurn(point, carved, heat, tipSpeed, blade, null, null, null, sounding, CountTissue(grid, _ablated));
+        var tissue = CountTissue(grid, _ablated);
+        PlasmaEjecta(point, Vector3.Normalize((end1 - end0) + (root1 - root0) + new Vector3(1e-4f)), carved, heat, carved > 0 ? tissue / (float)carved : 0f, sounding);
+        return new PlasmaBurn(point, carved, heat, tipSpeed, blade, null, null, null, sounding, tissue);
     }
 
     /// <summary>焼き切ったセルの 6 近傍（新しく出た切り口）に、熱で塞いだ印を付ける（描画だけ: 切り口から血がにじまない、<see cref="VoxelGrid.IsSealed"/>）。</summary>
-    private static void SealAround(VoxelGrid grid, int index)
+    private static void SealAround(VoxelGrid grid, int index, List<VoxelCutFace>? cutFaces = null)
     {
         var (x, y, z) = grid.Coordinates(index);
         var (w, h, d) = grid.Dimensions;
@@ -496,7 +520,14 @@ public sealed partial class BoxingGame
             var (ax, ay, az) = (x + dx, y + dy, z + dz);
             if (ax >= 0 && ay >= 0 && az >= 0 && ax < w && ay < h && az < d)
             {
-                grid.Seal(grid.Index(ax, ay, az));
+                var neighbour = grid.Index(ax, ay, az);
+                grid.Seal(neighbour);
+                if (cutFaces is not null && grid.MaterialAt(neighbour) != 0)
+                {
+                    // 隣のセルの、消えたセルを向いた面（+X, −X, +Y, −Y, +Z, −Z の 0..5）。
+                    var face = dx == 1 ? 1 : dx == -1 ? 0 : dy == 1 ? 3 : dy == -1 ? 2 : dz == 1 ? 5 : 4;
+                    cutFaces.Add(new VoxelCutFace(ax, ay, az, (byte)face));
+                }
             }
         }
     }
@@ -539,16 +570,103 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary>焼き切った所から上がる光る粒（見た目だけ: 試合の乱数でなく効果の乱数）。</summary>
-    private void PlasmaSteam(Vector3 point, int cells)
+    // ── 見た目（試合に響かない: 効果の乱数 Jitter・描くだけの光と粒）
+
+    private readonly List<VoxelCutFace> _plasmaCutFaces = [];
+    private readonly List<(Vector3 Position, float Strength, Vector3 Color, float Age)> _plasmaFlashes = [];
+
+    /// <summary>当たった所の一瞬の光が消えるまで [s]。</summary>
+    private const float PlasmaFlashSeconds = 0.14f;
+
+    // 1 を超える分は光ってにじむ（HDR）。
+    private static readonly Vector4 PlasmaBlue = new(0.7f, 1.3f, 2.8f, 1f);
+    private static readonly Vector4 PlasmaWhite = new(2.2f, 2.5f, 3f, 1f);
+    private static readonly Vector4 PlasmaOrange = new(2.8f, 1.2f, 0.3f, 1f);
+    private static readonly Vector3 FlashBlue = new(0.55f, 0.85f, 1f);
+    private static readonly Vector3 FlashOrange = new(1f, 0.6f, 0.25f);
+
+    private void AddPlasmaFlash(Vector3 at, float strength, Vector3 color)
     {
-        var count = Math.Min(6, cells);
+        if (_plasmaFlashes.Count < 24)
+        {
+            _plasmaFlashes.Add((at, strength, color, 0f));
+        }
+    }
+
+    /// <summary>
+    /// 焼かれた組織がプラズマになって飛び散る: 青白い粒と、肉・臓器ならオレンジの粒（焼けた組織）が、刃の振りの勢いを乗せて四方へ散り、
+    /// 光って冷めながら落ちる。触れただけ（セルが消えない）でも小さく散る。大きな光る塊が数個、ゆっくり飛ぶ。
+    /// </summary>
+    private void PlasmaEjecta(Vector3 point, Vector3 swing, int cells, float heat, float tissueShare, bool sounding)
+    {
+        var touchOnly = cells == 0;
+        var count = touchOnly ? (heat > 0f ? 3 : 0) : Math.Min(64, 10 + (3 * cells));
         for (var k = 0; k < count; k++)
         {
-            var v = new Vector3(Jitter() * 0.6f, 0.4f + (0.6f * MathF.Abs(Jitter())), Jitter() * 0.6f);
-            _debris.Spawn(point, v, Quaternion.Identity, new Vector3(0.0025f), Vector3.Zero, Spark, life: 0.25f + (0.15f * MathF.Abs(Jitter())), glow: true,
-                tag: VoxelBreakSound.SparkTag, heat: 0.4f, trail: BoneTrail);
+            var scatter = new Vector3(Jitter(), Jitter(), Jitter());
+            var dir = Vector3.Normalize((scatter * 1.1f) + (swing * 0.55f) + new Vector3(0f, 0.25f, 0f) + new Vector3(1e-4f));
+            var speed = (touchOnly ? 1.2f : 2f) + (4f * MathF.Abs(Jitter()));
+            var tissueGlow = MathF.Abs(Jitter()) < tissueShare;
+            var color = tissueGlow ? PlasmaOrange : Vector4.Lerp(PlasmaBlue, PlasmaWhite, MathF.Abs(Jitter()));
+            var size = 0.0028f + (0.0035f * MathF.Abs(Jitter()));
+            _debris.Spawn(point, dir * speed, Quaternion.Identity, new Vector3(size), Vector3.Zero, color, life: 0.35f + (0.55f * MathF.Abs(Jitter())), glow: true,
+                tag: VoxelBreakSound.SparkTag, heat: 0.9f, trail: BoneTrail);
         }
+
+        if (touchOnly)
+        {
+            return;
+        }
+
+        // プラズマ化した組織の塊（大きく光ってゆっくり飛ぶ）。
+        for (var k = 0; k < Math.Min(4, 1 + (cells / 6)); k++)
+        {
+            var dir = Vector3.Normalize((new Vector3(Jitter(), Jitter(), Jitter()) * 0.9f) + (swing * 0.4f) + new Vector3(0f, 0.5f, 0f) + new Vector3(1e-4f));
+            var color = MathF.Abs(Jitter()) < tissueShare ? PlasmaOrange : PlasmaWhite;
+            _debris.Spawn(point, dir * (0.8f + (1.6f * MathF.Abs(Jitter()))), Quaternion.Identity, new Vector3(0.007f + (0.004f * MathF.Abs(Jitter()))), Vector3.Zero, color,
+                life: 0.7f + (0.5f * MathF.Abs(Jitter())), glow: true, tag: VoxelBreakSound.SparkTag, heat: 1f, trail: BoneTrail);
+        }
+
+        if (sounding)
+        {
+            AddPlasmaFlash(point, 0.9f + MathF.Min(1.2f, cells / 40f), tissueShare > 0.3f ? FlashOrange : FlashBlue);
+        }
+    }
+
+    /// <summary>刃どうしがぶつかった所の爆ぜ: 四方へ高速で飛ぶ青白い火花と、強い一瞬の光（始まりの歩は一回り強い）。</summary>
+    private void PlasmaClashBurst(Vector3 point, Vector3 normal, float approach, bool fresh)
+    {
+        var strength = Math.Clamp(approach / 8f, 0.2f, 1f);
+        var count = (int)((36f + (60f * strength)) * (fresh ? 1f : 0.5f));
+        for (var k = 0; k < count; k++)
+        {
+            var dir = Vector3.Normalize(new Vector3(Jitter(), Jitter(), Jitter()) + (normal * 0.35f * Jitter()) + new Vector3(1e-4f));
+            var speed = 3f + (9f * strength * MathF.Abs(Jitter())) + (2f * MathF.Abs(Jitter()));
+            var color = Vector4.Lerp(PlasmaBlue, PlasmaWhite, MathF.Abs(Jitter()));
+            _debris.Spawn(point, dir * speed, Quaternion.Identity, new Vector3(0.003f + (0.003f * MathF.Abs(Jitter()))), Vector3.Zero, color,
+                life: 0.3f + (0.5f * MathF.Abs(Jitter())), glow: true, tag: VoxelBreakSound.SparkTag, heat: 1f, trail: BoneTrail);
+        }
+
+        AddPlasmaFlash(point, (1.8f + (2.2f * strength)) * (fresh ? 1.3f : 1f), FlashBlue);
+    }
+
+    /// <summary>振っている刃からこぼれる熱の粒（先ほど多い）。速い刃ほど多く、光って尾を引いて消える。</summary>
+    private void ShedEmbers(Weapon weapon)
+    {
+        var s = _world.GetState(weapon.Body.BodyId);
+        var (root, end) = PlasmaBlade.AxisWorld(s.Position, s.Orientation);
+        var tip = s.LinearVelocity + Vector3.Cross(s.AngularVelocity, end - s.Position);
+        var speed = tip.Length();
+        if (speed < 2f || MathF.Abs(Jitter()) > 0.35f * MathF.Min(2f, speed / 4f))
+        {
+            return;
+        }
+
+        var along = MathF.Sqrt(MathF.Abs(Jitter())); // 先寄り
+        var at = Vector3.Lerp(root, end, along);
+        var v = (new Vector3(Jitter(), Jitter(), Jitter()) * 0.7f) - (tip * 0.1f);
+        _debris.Spawn(at, v, Quaternion.Identity, new Vector3(0.0025f), Vector3.Zero, MathF.Abs(Jitter()) < 0.5f ? PlasmaBlue : PlasmaWhite, life: 0.2f + (0.25f * MathF.Abs(Jitter())),
+            glow: true, tag: VoxelBreakSound.SparkTag, heat: 0.8f, trail: BoneTrail);
     }
 }
 

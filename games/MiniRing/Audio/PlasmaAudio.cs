@@ -27,8 +27,8 @@ public enum PlasmaCueKind
 /// </summary>
 public sealed class PlasmaAudio
 {
-    /// <summary>同じ刃の唸りを鳴らし直すまでの間 [s]（唸り 1 つの長さの半分ほど。振りの間に重ならない）。</summary>
-    public const float HumInterval = 0.25f;
+    /// <summary>同じ刃の唸りを鳴らし直すまでの間 [s]（唸り 1 つの長さほど。振りの間に重ならない）。</summary>
+    public const float HumInterval = 0.5f;
 
     /// <summary>刃どうしの音の強さを 1 にする近づく速さ [m/s]（打ち合いの速い刃）。</summary>
     public const float ClashFullSpeed = 5f;

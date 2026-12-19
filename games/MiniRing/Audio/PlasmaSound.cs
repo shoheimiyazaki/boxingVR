@@ -16,13 +16,13 @@ public static class PlasmaSound
     public const int SampleRate = HitSound.SampleRate;
 
     /// <summary>刃どうしの音の大きさ（打撃音の大きい側と同じ程度: 試合の中でいちばん目立つ音のひとつ）。</summary>
-    public const float ClashLoudness = 0.85f;
+    public const float ClashLoudness = 1.0f;
 
     /// <summary>焼き切る音の大きさ（打撃音の中ほど）。</summary>
     public const float BurnLoudness = 0.55f;
 
     /// <summary>振りの唸りの大きさ（風切り音より大きいが、打撃音の下）。</summary>
-    public const float HumLoudness = 0.22f;
+    public const float HumLoudness = 0.42f;
 
     /// <summary>振りの唸りが鳴り始める刃の先の速さ [m/s]（構えの小さな動きでは鳴らさない）。</summary>
     public const float HumSpeed = 3.5f;
@@ -35,7 +35,7 @@ public static class PlasmaSound
     {
         var s = Math.Clamp(strength, 0f, 1f);
         var random = new Random(seed);
-        var length = (int)(SampleRate * Lerp(0.38f, 0.62f, s));
+        var length = (int)(SampleRate * Lerp(0.55f, 0.95f, s));
         var samples = new float[length];
         var buzzHz = 108f * (0.94f + (0.12f * random.NextSingle()));
         var zapFrom = Lerp(1400f, 2200f, s) * (0.9f + (0.2f * random.NextSingle()));
@@ -45,6 +45,7 @@ public static class PlasmaSound
         var lowAlpha = OnePole(5200f);
         var buzzPhase = 0f;
         var zapPhase = 0f;
+        var boomPhase = 0f;
         var jitter = 1f;
         var nextJitter = 0;
         for (var n = 0; n < length; n++)
@@ -58,9 +59,9 @@ public static class PlasmaSound
             var burst = low * MathF.Exp(-t / 0.006f) * 1.4f;
 
             // 放電の弾け: まばらな粒が初めは密に、だんだん疎になる（帯域を絞る）。
-            var density = Lerp(0.35f, 0.6f, s) * MathF.Exp(-t / 0.09f);
+            var density = Lerp(0.45f, 0.8f, s) * MathF.Exp(-t / 0.14f);
             var grain = random.NextSingle() < density ? white * 2.2f : 0f;
-            var crackle = bp.Next(grain) * 0.35f * MathF.Exp(-t / Lerp(0.11f, 0.18f, s));
+            var crackle = bp.Next(grain) * 0.5f * MathF.Exp(-t / Lerp(0.16f, 0.3f, s));
 
             // 低い唸り: 鋸歯の波の高さが不規則に震える（場の揺れ）。尾を引く。
             if (n >= nextJitter)
@@ -80,10 +81,18 @@ public static class PlasmaSound
             zapPhase += zapHz / SampleRate;
             var zap = MathF.Sin(2f * MathF.PI * zapPhase) * 0.5f * MathF.Exp(-t / 0.07f);
 
-            samples[n] = burst + crackle + buzz + zap;
+            // 重い衝撃（ドン）: 160 Hz から 45 Hz へ落ちる正弦の波。閉じ込めの場どうしがぶつかる体への響き。
+            var boomHz = 45f + (Lerp(110f, 150f, s) * MathF.Exp(-t / 0.05f));
+            boomPhase += boomHz / SampleRate;
+            var boom = MathF.Sin(2f * MathF.PI * boomPhase) * Lerp(0.7f, 1.2f, s) * MathF.Exp(-t / 0.16f);
+
+            // 鋭い破裂（バチッ）: 最初の 2 ms の強いノイズ（低域を落とした分）。
+            var crack = (white - low) * 2.2f * MathF.Exp(-t / 0.0018f);
+
+            samples[n] = burst + crackle + buzz + zap + boom + crack;
         }
 
-        return HitSound.ToPcm16(samples, ClashLoudness * (0.65f + (0.35f * s)));
+        return HitSound.ToPcm16(samples, ClashLoudness * (0.75f + (0.25f * s)));
     }
 
     /// <summary>焼き切った音。<paramref name="cells"/> は消えたセルの数、<paramref name="tissueShare"/> はうち肉・臓器の割合（湯気の沸く音が強い）。</summary>
@@ -123,32 +132,46 @@ public static class PlasmaSound
         return HitSound.ToPcm16(samples, BurnLoudness * (0.55f + (0.45f * s)));
     }
 
-    /// <summary>振りの唸り。<paramref name="tipSpeed"/> は刃の先の速さ [m/s]（<see cref="HumSpeed"/> 未満でも作れるが、鳴らす側が選ぶ）。</summary>
+    /// <summary>
+    /// 振りの唸り（重い「ヴォォン」）。<paramref name="tipSpeed"/> は刃の先の速さ [m/s]（<see cref="HumSpeed"/> 未満でも作れるが、鳴らす側が選ぶ）。
+    /// 52 Hz の基音に 1 オクターブ下の重い芯と、わずかにずれた 2 本目（うなりのゆらぎ）・倍音を重ね、低域の風切りのノイズを乗せ、
+    /// 軽く飽和させて太くする。立ち上がりはゆっくり、通り過ぎるときに高さが上がって下がる。
+    /// </summary>
     public static byte[] Hum(float tipSpeed, int seed)
     {
         var s = Math.Clamp((tipSpeed - HumSpeed) / (HumFullSpeed - HumSpeed), 0f, 1f);
         var random = new Random(seed);
-        var length = (int)(SampleRate * Lerp(0.42f, 0.3f, s));
+        var length = (int)(SampleRate * Lerp(0.8f, 0.55f, s));
         var samples = new float[length];
-        var baseHz = 85f * (0.97f + (0.06f * random.NextSingle()));
+        var baseHz = 52f * (0.97f + (0.06f * random.NextSingle()));
         var phase = 0f;
+        var phase2 = 0f;
         var noise = 0f;
-        var noiseAlpha = OnePole(900f);
+        var noiseAlpha = OnePole(520f);
+        var wobble = 3f + (3f * random.NextSingle());
         for (var n = 0; n < length; n++)
         {
+            var t = n / (float)SampleRate;
             var u = n / (float)length;
-            // 山形の膨らみ（振りの真ん中で最大）、高さは膨らみに合わせて上がって下がる（通り過ぎる音）。
-            var bell = MathF.Sin(MathF.PI * u);
-            var hz = baseHz * (1f + ((0.35f + (0.5f * s)) * bell));
+            // 膨らみ（ゆっくり立ち上がり、通り過ぎてから長く尾を引く）。
+            var bell = MathF.Pow(MathF.Sin(MathF.PI * MathF.Pow(u, 0.75f)), 1.4f);
+            var hz = baseHz * (1f + ((0.25f + (0.45f * s)) * bell));
             phase += hz / SampleRate;
             phase -= MathF.Floor(phase);
+            phase2 += hz * 1.012f / SampleRate;
+            phase2 -= MathF.Floor(phase2);
             var p = 2f * MathF.PI * phase;
-            var tone = MathF.Sin(p) + (0.55f * MathF.Sin(2f * p)) + (0.25f * MathF.Sin(3f * p));
+            var p2 = 2f * MathF.PI * phase2;
+            var sub = MathF.Sin(0.5f * p) * 0.9f;
+            var tone = MathF.Sin(p) + (0.7f * MathF.Sin(2f * p)) + (0.45f * MathF.Sin(3f * p)) + (0.3f * MathF.Sin(4f * p)) + (0.15f * MathF.Sin(6f * p));
+            var beat = MathF.Sin(p2) + (0.6f * MathF.Sin(2f * p2)) + (0.3f * MathF.Sin(3f * p2));
             noise += noiseAlpha * ((random.NextSingle() * 2f) - 1f - noise);
-            samples[n] = ((tone * 0.6f) + (noise * 0.5f * s)) * bell * bell;
+            var shake = 1f + (0.12f * MathF.Sin(2f * MathF.PI * wobble * t));
+            var raw = (sub + (0.55f * tone) + (0.35f * beat) + (noise * 2.2f * (0.3f + s))) * shake * bell;
+            samples[n] = MathF.Tanh(1.6f * raw) * 0.8f; // 軽い飽和で太く
         }
 
-        return HitSound.ToPcm16(samples, HumLoudness * (0.5f + (0.5f * s)));
+        return HitSound.ToPcm16(samples, HumLoudness * (0.55f + (0.45f * s)));
     }
 
     private static float OnePole(float cutoffHz) => 1f - MathF.Exp(-2f * MathF.PI * cutoffHz / SampleRate);

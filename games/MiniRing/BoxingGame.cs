@@ -2176,6 +2176,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _debris.Clear();
         _impacts.Clear();
         _wounds.Clear();
+        _plasmaFlashes.Clear();
         _blood.ClearDrops();
         var terrain = Terrain;
         _debris.GroundAt = terrain.GroundAt; // 部品の無いリングの会場では LivingRoom.GroundAt と同じ値
