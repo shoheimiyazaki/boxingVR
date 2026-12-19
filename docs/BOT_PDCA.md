@@ -2173,3 +2173,21 @@ BLADE_CUT_STUDY §9.6 の推薦 1（刃筋を通す、LogicVersion 126 → 127 �
 - ③ `GroundFormIngestTests` の失敗は判断 129 から。標本のゆらぎ（種 12 で型 0.80 / 寸法 0.81 m）。試験の種を 12 に。
 - ④ ヒカルの競りは使っていない種で受けた点が悪化（+37.9、8 種のすべて）。**不採用**。光刃どうしでだけ効く（4-4 / 1-6）が、教育の `weaponBot` に相手ごとの層が無い。
 - 道具: `handlelab --overlay <教育の差分>`（weaponexcitement と同じ書き方）、刃への試みだけの行方の表。値の候補は `docs/arena/cand/parry2/`、生の表は `docs/arena/weapon_parry_2/`。
+## 2026-12-19 — 素手のボットが武器の届く距離を読んで入る（枝 `rt/boxer-reach`、不採用・口は既定 0 で残す）
+
+- 仮説: akira（腕 55 cm）が刀・棒の相手に胸と胸 65〜77 cm に留まるのは、相手の武器の届く距離と隙を読まずに歩いて近づくから。相手の武器の長さ（腕の長さ単位）と武器の先の速さ（隙 = 1 / (1 + (v / ReachSwing)²)）から、(入る) 打ちに入る間合い・飛び込みの幅を広げる `ReachEntry`、(待つ) 先が速い間は立ち位置を相手の腕 + 武器の外へ寄せる `ReachWait` を、同じ式で連続に決める。武器の長さが 0（素手・蹴り）なら項が消えるので、素手どうしの試合は変わらない（種類での分岐は無い、§1.3）。値は教育（BotStyle）で持つ。`BoxerBot.UpdateReachRead`。
+- 前（既定、akira 対 jin / daichi、種 1、40 s）: 胸と胸の中央値 72 / 88 cm、攻めの最中の 実際 − 目指した +0.44 / +0.67 腕。
+- 前後（akira の教育に値を入れた写しを、使っていない種で教科書の写しと比べた `educonfirm`、重みつきの点 A − B）:
+
+| 案 | 相手 × 種 | 重みつきの点 | 勝ち点 | 受けた点 | 判定 |
+|---|---|---|---|---|---|
+| e8（Entry 0.8） | jin・daichi・konrad × 301〜304 | −47.3 対 −28.5（−18.8） | 0.083 対 0.083 | 146 対 115 | 差なし（悪い向き、4/4 で悪化） |
+| e5（Entry 0.5） | 同上 | −43.6 対 −28.5（−15.1） | 0.000 対 0.083 | 122 対 115 | 差なし（悪い向き） |
+| e8w5s2（Entry 0.8・Wait 0.5・Swing 1.5） | 同上 | −17.8 対 −28.5（+10.8） | 0.167 対 0.083 | 103 対 115 | 差なし |
+| **比べ直し** e8w5s2 | daichi・ramon・takumi-ishiguro・konrad・ivan-escobedo・marcus × 401〜406 | −17.65 対 −11.47（**−6.19**） | 0.056 対 0.056 | 75.6 対 70.1 | **悪化**（6/6、p=0.03） |
+| **比べ直し** w8s2（Wait 0.8・Swing 1.5） | 同上 | −12.39 対 −11.47（−0.92） | 0.056 対 0.056 | 63.7 対 70.1 | 差なし |
+
+- 距離（e8w5s2、種 1）: jin 77 cm・daichi 98 cm（前 72 / 88）。目標との差は ≈0 になったが、目標（desired）を相手の届く外へ動かしたためで、近くに居るようにはなっていない。入る側（Entry）は、守りの無いまま武器の振りの間合いへ入って受けた点が増えた。
+- 採否: **採らない**（fighter.json は変えない）。口（`ReachEntry`・`ReachWait`・`ReachSwing`）は既定 0 のまま残す: 既定では挙動がビット単位で前と同じなので `LogicVersion` は上げない（仮の 133 は使わない）。akira の勝ち点は武器の相手に対してはほぼ 0 のままで、教育・間合いの口の両方が効かなかった。
+- 見立て: 勝てない理由は間合いより、武器の振りの間合いへ入った後の守り（受け・外し）が素手の守りでは間に合わない所にある。次は、入る前の読み（`SwingForecast`・`PathShortfall` の `forecastaudit` の答え）を素手のボットの守りへ通す案。動画は、何も採らないので撮っていない。
+- 再現: `docs/arena/boxer-reach/`（候補の fighter.json）、`educonfirm --a docs/arena/boxer-reach/akira-w8s2.json --b docs/arena/boxer-reach/akira-base.json --opponents daichi,ramon,takumi-ishiguro,konrad,ivan-escobedo,marcus --seeds 401,402,403,404,405,406`。
