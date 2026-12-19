@@ -121,7 +121,7 @@ public sealed class StationTests
     {
         var hugging = RunOnTrack(14f, EdgeZ);
         var onPath = RunOnTrack(14f, PathZ);
-        Assert.IsFalse(hugging.AnyDead, "壁際の体は生きている");
+        Assert.IsFalse(hugging.AnyDead, $"壁際の体は生きている（壁際 {hugging.Energy:0} J・{hugging.Impacts} 回、通り道 {onPath.Energy:0} J）");
         Assert.IsLessThan(0.1f * onPath.Energy, hugging.Energy, "壁際で受ける衝撃は、通り道の真ん中の 1/10 より小さい");
     }
 
