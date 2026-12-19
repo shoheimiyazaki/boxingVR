@@ -1,0 +1,17 @@
+{
+ "hikaru": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockMargin": 0.3,
+   "BlockStay": 0.5,
+   "HandSpeed": 7.15,
+   "TurnSpeed": 11.9,
+   "ReactDelay": 0.03,
+   "InterceptGap": 0.4,
+   "BlockWhenExposed": false,
+   "Race": true,
+   "RaceLead": 0.05
+  }
+ }
+}

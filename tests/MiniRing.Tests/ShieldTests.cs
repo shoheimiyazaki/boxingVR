@@ -334,7 +334,7 @@ public sealed class ShieldTests
         Assert.IsTrue(WeaponCatalog.HasBot(WeaponKind.IronSword));
         Assert.AreEqual("swordshield", s.Name);
         Assert.IsTrue(s.Defense.Cover, "the textbook covers with the offhand");
-        Assert.AreEqual(DefenseMode.Step, s.Defense.Mode);
+        Assert.AreEqual(DefenseMode.ParryAndStep, s.Defense.Mode, "the textbook parries and steps (WEAPON_DEFENSE §21)");
         Assert.AreEqual(s.Name, s.Validated().Name);
         Assert.IsFalse(WeaponCatalog.Textbook(WeaponKind.Katana).Defense.Cover, "no other textbook changes");
         Assert.IsFalse(WeaponCatalog.Textbook(WeaponKind.Longsword).Defense.Cover);

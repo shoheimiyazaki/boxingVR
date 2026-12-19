@@ -148,6 +148,15 @@ internal static class WeaponExcitementLab
             list.Append(CultureInfo.InvariantCulture, $"{e.Time,6:0.00}s  {e.Kind,-12} {(e.Red ? red.Id : blue.Id),-12} 強さ {e.Intensity:0.00}  {e.Note}\n");
         }
 
+        foreach (var (who, control) in new[] { (red.Id, game.PlayerControl), (blue.Id, game.CpuControl) })
+        {
+            if (control is not null && (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is not MiniRing.Bots.SwordsmanBot) { list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  型 {who} {control.GetType().Name}\n"); }
+            if ((control is MiniRing.Bots.DisarmedFallback d2 ? d2.Armed : control) is MiniRing.Bots.SwordsmanBot guard)
+            {
+                list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  守り         {who,-12} 受けの試み {guard.Blocks} 外し {guard.Evasions}\n");
+            }
+        }
+
         var winner = match.Winner > 0 ? red.Id : match.Winner < 0 ? blue.Id : "-";
         return new BoutScore(red.Id, blue.Id, seed, score, list.ToString(), winner, clashes);
     }
