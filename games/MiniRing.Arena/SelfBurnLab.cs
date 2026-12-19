@@ -45,7 +45,8 @@ internal static class SelfBurnLab
                     if (game.WeaponOf(b.Victim) == b.Blade)
                     {
                         self += b.Cells;
-                        var part = b.Part?.ToString() ?? "-";
+                        var form = (game.PlayerControl as MiniRing.Bots.SwordsmanBot)?.Current?.Name ?? "-";
+                        var part = $"{form}>{b.Part}";
                         parts[part] = parts.GetValueOrDefault(part) + b.Cells;
                         if (times.Count < 12)
                         {
