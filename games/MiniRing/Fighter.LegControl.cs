@@ -754,7 +754,7 @@ public sealed partial class Fighter
             ((_tuning.LegLiftCapacity * SupportedMass) - (walking ? 0f : SupportedLegMass)) * -_world.Gravity.Y / MathF.Max(1e-3f, lifted) * MathF.Max(0f, scale));
         var accel = FighterMath.HoverAccel(support + carried + (_hoverIntegral * MathF.Max(0f, hoverScale)), error,
             pelvis.LinearVelocity.Y, _tuning.HoverKp, _tuning.HoverKd, MathF.Max(1e-3f, capacity), hoverScale,
-            release, _tuning.DropBrakeKeep, _tuning.DropPull, _tuning.DropPullDrive);
+            release, _tuning.DropBrakeKeep, _tuning.DropPull);
         var lift = new Vector3(0f, accel * lifted * dt, 0f);
         ApplySharedImpulse(lift);
         RecordSupportForce(lift);

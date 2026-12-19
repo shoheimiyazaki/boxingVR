@@ -13,12 +13,11 @@ public static class FighterMath
     /// （最大 <paramref name="pull"/> [m/s²]）。0 なら従来どおり: 下向きには引かず、落ちる速さには kd のブレーキが掛かる。</para>
     /// </summary>
     public static float HoverAccel(float gravity, float heightError, float verticalVelocity, float kp, float kd, float maxAccel, float scale,
-        float release = 0f, float brakeKeep = 1f, float pull = 0f, float pullDrive = 0f)
+        float release = 0f, float brakeKeep = 1f, float pull = 0f)
     {
         var r = Math.Clamp(release, 0f, 1f);
         var damping = kd * (1f - (r * (1f - Math.Clamp(brakeKeep, 0f, 1f))));
-        // pullDrive: 股・腹の筋肉が腰を下へ引く力を、バネの補正に足す割合（0 なら下の上限のときだけ効く）。力を抜いて落とすとき、バネだけでは落ちる加速度が遅い。
-        var correction = (((kp * heightError) - (damping * verticalVelocity)) * MathF.Max(0f, scale)) - (Math.Clamp(pullDrive, 0f, 1f) * MathF.Max(0f, pull) * r * MathF.Max(0f, scale));
+        var correction = ((kp * heightError) - (damping * verticalVelocity)) * MathF.Max(0f, scale);
         return Math.Clamp(gravity + correction, -MathF.Max(0f, pull) * r * MathF.Max(0f, scale), maxAccel);
     }
 

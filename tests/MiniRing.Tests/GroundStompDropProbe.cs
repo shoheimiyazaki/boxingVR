@@ -12,16 +12,10 @@ public sealed class GroundStompDropProbe
 
     [TestMethod]
     [DataRow(0f, 0f, 0.15f)]
-    [DataRow(0.6f, 0f, 0.15f)]
-    [DataRow(0.4f, 1f, 0.15f)]
-    [DataRow(0.4f, 1f, 0.3f)]
-    [DataRow(0.4f, 1f, 0.45f)]
-    [DataRow(0.6f, 1f, 0.15f)]
-    [DataRow(0.6f, 1f, 0.3f)]
-    [DataRow(0.6f, 1f, 0.45f)]
-    [DataRow(0.8f, 1f, 0.15f)]
-    [DataRow(0.8f, 1f, 0.3f)]
-    [DataRow(0.8f, 1f, 0.45f)]
+    [DataRow(0.8f, 0f, 0.15f)]
+    [DataRow(0.8f, 0f, 0.3f)]
+    [DataRow(0.8f, 0f, 0.45f)]
+    [DataRow(0.6f, 0f, 0.3f)]
     public void Sweep(float drop, float drive, float lead)
     {
         var d = GroundTuning.Default;
@@ -30,7 +24,7 @@ public sealed class GroundStompDropProbe
         foreach (var seed in new[] { 101, 102, 103, 104, 105, 106 })
         {
             var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = 0f, Ground = d with { DropLead = lead, Stomp = d.Stomp with { Drop = drop } } }).Validated();
-            using var game = new BoxingGame(FighterTuning.Default with { DropPullDrive = drive }, seed: seed, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
+            using var game = new BoxingGame(FighterTuning.Default, seed: seed, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
                 s => new BoxerBot(BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, FinishTempo = 0f, FinishPress = 0f, FinishSpend = 0f }, s),
                 CpuStyleJson: attacker.ToJson(), Referee: false));
             var victim = game.Player;
@@ -75,7 +69,7 @@ public sealed class GroundStompDropTrace
     {
         var d = GroundTuning.Default;
         var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = 0f, Ground = d with { Stomp = d.Stomp with { Drop = 0.8f } } }).Validated();
-        using var game = new BoxingGame(FighterTuning.Default with { DropPullDrive = 1f }, seed: 101, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
+        using var game = new BoxingGame(FighterTuning.Default, seed: 101, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
             s => new BoxerBot(BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, FinishTempo = 0f, FinishPress = 0f, FinishSpend = 0f }, s),
             CpuStyleJson: attacker.ToJson(), Referee: false));
         var victim = game.Player;

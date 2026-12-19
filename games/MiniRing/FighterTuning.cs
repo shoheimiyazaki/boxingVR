@@ -113,12 +113,6 @@ public sealed record FighterTuning
     public float DropBrakeKeep { get; init; } = 0.15f;
     /// <summary>股・腹の筋肉が腰を下へ引く加速度の上限 [m/s²]。重力（9.8）だけでは 0.34 秒に 56 cm 落ちるのが上限で、膝を折って頭を落とす速さに足りないぶん。</summary>
     public float DropPull { get; init; } = 0.8f * 9.81f;
-    /// <summary>
-    /// 腰を落とすとき、股・腹の筋肉の引き（<see cref="DropPull"/>）をバネの補正に足す割合（0..1）。0 では引きは「目標が 28 cm 以上低い」ときの下限にしか効かず、
-    /// 踏みつけで軸足を折って腰を落としても、バネ（<see cref="HoverKp"/>）だけの 1〜3 m/s² で、踏む足が当たるまでに体が 0.3〜0.5 m/s しか落ちなかった
-    /// （体の分 0.05〜0.08）。1 で、力を抜いた間は引きが足され、体が速く落ちて踏む足に体重が乗る。
-    /// </summary>
-    public float DropPullDrive { get; init; } = 1f;
     public float UprightKp { get; init; } = 213f;
     public float UprightKd { get; init; } = 23.8f;
     public float MaxUprightAccel { get; init; } = 532.5f; // 上体を起こす角加速度の上限 [rad/s²]
