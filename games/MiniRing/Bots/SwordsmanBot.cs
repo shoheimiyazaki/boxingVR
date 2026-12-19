@@ -198,7 +198,7 @@ public sealed record SwordLunge(float Reach = 0.85f, float Landing = 0.28f, floa
 /// </list>
 /// 技の選び方・守り方の選び方だけが乱数で、種が同じなら同じ試合になる。
 /// </summary>
-public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
+public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Brains.IGuessControl
 {
     // 前蹴りの後は、通常の HitAndAway と同じ読み・余裕・下がりを使う。
     private static readonly HitAndAway CloseRecovery = new();
@@ -1102,6 +1102,18 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     /// <summary>脳の hold(): このフレームは新しく打たない（打っている技と守りはそのまま、構えて待つ）。</summary>
     public void HoldThisFrame() => _hold = true;
 
+    /// <summary>
+    /// 脳の guess(action, on): このフレームの見込みの守りを脳が決める。true なら、読みが打ちを見つけていない間、いちばん早く着く見込みの打ち
+    /// （<see cref="GuessReading.Earliest"/>）を守る（出る時間との比べは脳がした）。false なら教育で入れていても見込まない。
+    /// </summary>
+    public void GuessThisFrame(bool use) => _guessOverride = use;
+
+    private bool? _guessOverride;
+    private bool? _guessNow;
+
+    /// <summary>脳の sense の guessTime・escapeTime: 今から振られたら着く時間と、その線の届く範囲の外へ歩いて出る時間（<see cref="WeaponDefense.ReadGuess"/>）。</summary>
+    public GuessReading ReadGuess(in FighterSense sense) => WeaponDefense.ReadGuess(sense, WeaponDefense.Lines(sense, _defense.WatchFists), _defense, _walkSpeed);
+
     /// <summary>脳の busy: 技の型を出している間。</summary>
     public bool Busy => Striking;
 
@@ -1114,6 +1126,8 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     {
         var holding = _hold;
         _hold = false;
+        _guessNow = _guessOverride; // このフレームの守り（Guard）が読む。次のフレームは脳がまた決める
+        _guessOverride = null;
         _time += dt;
         _armReach = sense.ArmReach;
         _lost = sense.SelfWeapon.Lost;
@@ -1654,7 +1668,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl
     {
         var lines = _lines;
         var read = WeaponDefense.Read(sense, lines, _defense);
-        var guessed = read is null && _defense.Guess ? WeaponDefense.Guess(sense, lines, _defense, _walkSpeed) : null;
+        // 見込みの守り: 脳が決めた（guess(action, on)）なら、使うときはいちばん早い見込みの打ちを守る（出る時間との比べは脳がした）。決めていなければ教育の値。
+        var useGuess = _guessNow ?? _defense.Guess;
+        var guessed = read is null && useGuess ? (_guessNow is true ? WeaponDefense.ReadGuess(sense, lines, _defense, _walkSpeed).Earliest : WeaponDefense.Guess(sense, lines, _defense, _walkSpeed)) : null;
         Guessing = guessed is not null;
         if ((read ?? guessed) is { } threat)
         {

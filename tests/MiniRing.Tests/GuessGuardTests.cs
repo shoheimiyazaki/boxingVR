@@ -1,5 +1,8 @@
 using System.Numerics;
 using MiniRing.Bots;
+using MiniRing.Brains;
+using MiniRing.Motion;
+using MiniRing.Weapons;
 
 namespace MiniRing.Tests;
 
@@ -74,5 +77,52 @@ public sealed class GuessGuardTests
         }
 
         Assert.IsTrue(stopped, "十分遅い打ちは、歩いて外へ出られるので見込まない");
+    }
+
+    [TestMethod]
+    public void ReadGuess_GivesTheEarliestStrikeAndItsEscape_EvenWhenThereIsTimeToWalkOut()
+    {
+        // 脳へ渡す 2 つの時間: 速い見込みの打ちは出る前に着き（守る打ち = いちばん早い打ち）、遅い打ちは出る方が早い（守る打ちは無いが、時間は読める）。
+        var sense = StillGuard(1.1f);
+        var lines = WeaponDefense.Lines(sense, watchFists: false);
+        var fast = WeaponDefense.ReadGuess(sense, lines, Defense(), WalkSpeed);
+        Assert.IsNotNull(fast.Guard);
+        Assert.IsTrue(fast.Arrival < fast.Escape, $"着く {fast.Arrival} s・出る {fast.Escape} s");
+        Assert.AreEqual(fast.Guard.Value.Time, fast.Arrival, 1e-6f);
+
+        // 打ちの速さを下げていくと、着くのは読めても歩いて出る方が早い所がある（教育の見込みは守らず、脳には時間が渡る）。
+        var readableButEscapable = false;
+        foreach (var speed in new[] { 5f, 3.5f, 2.5f, 1.8f, 1.2f, 0.9f, 0.6f })
+        {
+            var r = WeaponDefense.ReadGuess(sense, lines, Defense() with { StrikeSpeed = speed }, WalkSpeed);
+            Assert.AreEqual(r.Earliest is not null && r.Arrival < r.Escape, r.Guard is not null, $"速さ {speed}: 守る打ちは、出る前に着く見込みの打ち");
+            readableButEscapable |= r.Earliest is not null && r.Guard is null;
+        }
+
+        Assert.IsTrue(readableButEscapable, "着く時間は読めるが歩いて出られる打ちがある");
+
+        var far = StillGuard(3f);
+        Assert.IsTrue(float.IsPositiveInfinity(WeaponDefense.ReadGuess(far, WeaponDefense.Lines(far, watchFists: false), Defense(), WalkSpeed).Arrival), "届く範囲の外では見込みの打ちが無い");
+    }
+
+    [TestMethod]
+    public void TheBrainDecidesTheGuess_OverTheEducation()
+    {
+        // 教育で切っていても脳の guess(…, true) で見込み、教育で入れていても guess(…, false) で見込まない。添えなければ教育のまま。
+        Assert.IsTrue(GuessesWith("return function(s) return guess(hold(), s.guessTime < s.escapeTime) end", educated: false));
+        Assert.IsFalse(GuessesWith("return function(s) return guess(hold(), false) end", educated: true));
+        Assert.IsTrue(GuessesWith("return function(s) return hold() end", educated: true));
+        Assert.IsFalse(GuessesWith("return function(s) return hold() end", educated: false));
+    }
+
+    private static bool GuessesWith(string script, bool educated)
+    {
+        var motion = SwordForms.Katana()[0];
+        var bot = new SwordsmanBot([new MotionTechnique(motion.Name, WeaponKind.Katana, motion, 0.2817f)], motion.Frames[0], 31, 1.77f,
+            defense: Defense() with { Guess = educated });
+        var brain = BrainControl.Wrap(bot, script, seed: 1);
+        Assert.IsNotNull(brain.Guesser, "剣士のボットは見込みの口を持つ");
+        _ = brain.Read(StillGuard(1.1f), 1f / 240f);
+        return bot.Guessing;
     }
 }

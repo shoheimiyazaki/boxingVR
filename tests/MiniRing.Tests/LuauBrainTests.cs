@@ -69,6 +69,24 @@ public sealed class LuauBrainTests
     }
 
     [TestMethod]
+    public void Guess_AddsTheGuessChoiceToAnAction()
+    {
+        using var on = new LuauBrain("return function(s) return guess(hold(), s.distance < 2) end", Fields);
+        Assert.AreEqual(LuauBrain.Outcome.Hold, on.Decide([1.0, 1.0]));
+        Assert.IsTrue(on.Guess);
+        Assert.AreEqual(LuauBrain.Outcome.Hold, on.Decide([3.0, 1.0]));
+        Assert.IsFalse(on.Guess);
+        using var plain = new LuauBrain("return function(s) return guess(rules()) end", Fields);
+        Assert.AreEqual(LuauBrain.Outcome.Rules, plain.Decide([1.0, 1.0]));
+        Assert.IsTrue(plain.Guess, "on を省けば使う");
+        using var none = new LuauBrain("return function(s) return rules() end", Fields);
+        _ = none.Decide([1.0, 1.0]);
+        Assert.IsNull(none.Guess, "添えなければ教育のまま");
+        using var wrong = new LuauBrain("return function(s) return guess(1) end", Fields);
+        Assert.ThrowsExactly<InvalidOperationException>(() => wrong.Decide([1.0, 1.0]));
+    }
+
+    [TestMethod]
     public void MoveAndItsHelpers_ReturnTheDirection()
     {
         using var brain = new LuauBrain("return function(s) if s.distance > 1 then return approach() end return circle(-1) end", Fields);
