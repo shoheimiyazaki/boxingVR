@@ -149,6 +149,9 @@ public sealed record GroundTuning
     /// <summary>1 回の攻めの時間のうち、振りかぶりが占める割合（0..この値で構えから振りかぶりへ）。</summary>
     public float WindShare { get; init; } = 0.40f;
 
+    /// <summary>踏みつけの軸足を折り始める時刻の、振りかぶりが終わる時刻（<see cref="WindShare"/>）より前の幅（1 回の攻めの時間の割合）。体は目標を下げてから落ち始めるまで遅れる（腰を支える力を抜いて重力と股・腹で落ちる）ので、足が当たるときに体が落ちている速さになるよう、足を上げきる前から折り始める。手で決めた値（CLAUDE.md §8）。</summary>
+    public float DropLead { get; init; } = 0.15f;
+
     /// <summary>つないだ技（<see cref="GroundMove.Then"/>）へ移る時刻（1 回の攻めの時間の割合）。打つ区間の終わり（<see cref="StrikeShare"/>）の直後だと、打った刃を止めて振り上げ直すので、振り抜いて戻り始めた所で移る。</summary>
     public float ChainAt { get; init; } = 0.78f;
 
@@ -576,7 +579,7 @@ public sealed class GroundStrike
             var side = _foot;
             var leg = Foot(m, side, t, aimLocal, reach);
             // 軸足を折って腰を落とす: 踏み下ろしの間は目標を下げたまま、踏み終えたら戻す。
-            var fall = t < _t.WindShare ? 0f
+            var fall = t < _t.WindShare ? Smooth(Math.Clamp((t - (_t.WindShare - _t.DropLead)) / MathF.Max(1e-3f, _t.DropLead), 0f, 1f))
                 : t < _t.StrikeShare ? 1f // 足を振り下ろし始める所で腰の目標を下げ、体は重力と股・腹で落ちる（目標へ近づくほどブレーキが戻る）
                 : 1f - Smooth((t - _t.StrikeShare) / (1f - _t.StrikeShare));
             result = result with { HeadOffset = result.HeadOffset + new Vector3(0f, -m.Drop * fall * reach, 0f) };

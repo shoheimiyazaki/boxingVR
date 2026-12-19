@@ -11,13 +11,14 @@ public sealed class GroundStompDropProbe
     private const float Dt = 1f / 240f;
 
     [TestMethod]
-    [DataRow(0f)]
-    [DataRow(0.45f)]
-    [DataRow(0.6f)]
-    public void Trace(float drop)
+    [DataRow(0f, 0.15f)]
+    [DataRow(0.6f, 0.15f)]
+    [DataRow(0.8f, 0.15f)]
+    [DataRow(0.8f, 0.3f)]
+    public void Trace(float drop, float lead)
     {
         var d = GroundTuning.Default;
-        var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = 0f, Ground = d with { Stomp = d.Stomp with { Drop = drop } } }).Validated();
+        var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = 0f, Ground = d with { DropLead = lead, Stomp = d.Stomp with { Drop = drop } } }).Validated();
         using var game = new BoxingGame(FighterTuning.Default, seed: 101, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
             s => new BoxerBot(BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, FinishTempo = 0f, FinishPress = 0f, FinishSpend = 0f }, s),
             CpuStyleJson: attacker.ToJson(), Referee: false));
@@ -46,7 +47,7 @@ public sealed class GroundStompDropProbe
         {
             foreach (var r in rows.Where(r => r.T > ht - 0.5f && r.T <= ht + 0.05f && Math.Round(r.T / Dt) % 12 == 0))
             {
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  drop={drop} t={r.T - ht:0.000} pelvisY={r.Y:0.000} vy={r.Vy:0.00} footVy={r.FootVy:0.00}"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  drop={drop} lead={lead} t={r.T - ht:0.000} pelvisY={r.Y:0.000} vy={r.Vy:0.00} footVy={r.FootVy:0.00}"));
             }
         }
     }
