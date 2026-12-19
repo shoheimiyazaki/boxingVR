@@ -1,0 +1,167 @@
+{
+  "script": "../evo/g0/sen-no-sen-wait.luau",
+  "params": [
+    {
+      "name": "snw.interval",
+      "low": 0.008,
+      "high": 1.08,
+      "start": 0.08
+    },
+    {
+      "name": "snw.memTau",
+      "low": 0.035,
+      "high": 1.35,
+      "start": 0.35
+    },
+    {
+      "name": "snw.sword",
+      "low": -0.5,
+      "high": 2.5,
+      "start": 1.0
+    },
+    {
+      "name": "snw.standoff",
+      "low": -0.75,
+      "high": 1.25,
+      "start": 0.25
+    },
+    {
+      "name": "snw.dangerSpeed",
+      "low": 0.1,
+      "high": 10.0,
+      "start": 4.0
+    },
+    {
+      "name": "snw.leaveSpeed",
+      "low": 0.1,
+      "high": 5.0,
+      "start": 2.0
+    },
+    {
+      "name": "snw.nearScale",
+      "low": 0.1,
+      "high": 3.0,
+      "start": 1.2
+    },
+    {
+      "name": "snw.strike.bias",
+      "low": -2.5,
+      "high": 0.5,
+      "start": -1.0
+    },
+    {
+      "name": "snw.strike.passed",
+      "low": -1.25,
+      "high": 6.25,
+      "start": 2.5
+    },
+    {
+      "name": "snw.strike.leave",
+      "low": -0.5,
+      "high": 2.5,
+      "start": 1.0
+    },
+    {
+      "name": "snw.strike.danger",
+      "low": -1.5,
+      "high": 7.5,
+      "start": 3.0
+    },
+    {
+      "name": "snw.strike.stamina",
+      "low": -0.5,
+      "high": 1.5,
+      "start": 0.5
+    },
+    {
+      "name": "snw.strike.busy",
+      "low": -1.5,
+      "high": 7.5,
+      "start": 3.0
+    },
+    {
+      "name": "snw.range",
+      "low": -1.25,
+      "high": 6.25,
+      "start": 2.5
+    },
+    {
+      "name": "snw.hold.bias",
+      "low": -0.8,
+      "high": 1.2,
+      "start": 0.2
+    },
+    {
+      "name": "snw.hold.near",
+      "low": -0.5,
+      "high": 1.5,
+      "start": 0.5
+    },
+    {
+      "name": "snw.hold.margin",
+      "low": -0.6,
+      "high": 1.4,
+      "start": 0.4
+    },
+    {
+      "name": "snw.approach.bias",
+      "low": -2.5,
+      "high": 0.5,
+      "start": -1.0
+    },
+    {
+      "name": "snw.approach.margin",
+      "low": -0.6,
+      "high": 3.0,
+      "start": 1.2
+    },
+    {
+      "name": "snw.approach.danger",
+      "low": -1.0,
+      "high": 5.0,
+      "start": 2.0
+    },
+    {
+      "name": "snw.retreat.bias",
+      "low": -2.5,
+      "high": 0.5,
+      "start": -1.0
+    },
+    {
+      "name": "snw.retreat.danger",
+      "low": -1.75,
+      "high": 8.75,
+      "start": 3.5
+    },
+    {
+      "name": "snw.retreat.near",
+      "low": -0.5,
+      "high": 2.5,
+      "start": 1.0
+    },
+    {
+      "name": "snw.retreat.margin",
+      "low": -0.5,
+      "high": 2.5,
+      "start": 1.0
+    },
+    {
+      "name": "snw.retreat.edge",
+      "low": -0.7,
+      "high": 1.3,
+      "start": 0.3
+    },
+    {
+      "name": "snw.retreat.leave",
+      "low": -0.5,
+      "high": 2.5,
+      "start": 1.0
+    },
+    {
+      "name": "snw.temperature",
+      "low": 0.035,
+      "high": 1.35,
+      "start": 0.35
+    }
+  ]
+}
