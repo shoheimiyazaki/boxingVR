@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "id": "hikaru-c10",
+  "id": "hikaru-r10w30",
   "order": 18,
   "org": "vfc",
   "name": "鬼塚 光",
@@ -265,10 +265,76 @@
         "Early": true,
         "Guess": true
       },
-      "Clearance": {
-        "Margin": 0.1,
-        "FromGrip": 0.45,
-        "MaxTilt": 0.6
+      "Forms": {
+        "flow-men": {
+          "Reach": 0.04
+        },
+        "flow-kesa": {
+          "Reach": -0.15
+        },
+        "flow-gyaku-kesa": {
+          "Reach": -0.16
+        },
+        "flow-do": {
+          "Reach": -0.16
+        },
+        "flow-gyaku-do": {
+          "Reach": -0.19
+        },
+        "flow-kote": {
+          "Reach": -0.1
+        },
+        "flow-tsuki": {
+          "Reach": -0.06
+        },
+        "flow-tsubame": {
+          "Reach": -0.03
+        },
+        "flow-kirikaeshi": {
+          "Reach": -0.09
+        },
+        "flow-men-tsuki": {
+          "Reach": 0.07
+        },
+        "flow-kesa-gyaku-kesa": {
+          "Reach": -0.15
+        },
+        "flow-men-do": {
+          "Reach": 0.01
+        },
+        "flow-kote-men": {
+          "Reach": -0.13
+        },
+        "flow-do-gyaku-do": {
+          "Reach": -0.17
+        },
+        "flow-men-do-tsuki": {
+          "Reach": 0.17
+        },
+        "flow-kesa-gyaku-kesa-men": {
+          "Reach": -0.16
+        },
+        "flow-tsuki-gyaku-kesa": {
+          "Reach": -0.02
+        },
+        "flow-tsuka-ate": {
+          "Reach": 0.11
+        },
+        "flow-oshi-giri": {
+          "Reach": 0.08
+        },
+        "flow-hiki-do": {
+          "Reach": 0.01
+        },
+        "flow-katate-tsuki": {
+          "Reach": -0.3
+        }
+      },
+      "TechniqueWeights": {
+        "flow-kote-men": 0.5,
+        "flow-kubi-giri": 0,
+        "flow-tsubame": 0.3,
+        "flow-gyaku-kesa": 0.3
       }
     }
   },
