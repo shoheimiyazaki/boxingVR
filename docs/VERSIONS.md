@@ -189,6 +189,7 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
+- **129**（2026-12-19、枝 `claude/elastic-hamilton-2db72c`、仮の番号。確定は統合役）: 武器の守りを受け・払いへ寄せた（docs/WEAPON_DEFENSE.md §21）。守りの値 `BlockMargin`・`BlockStay` を足し、刀以外の武器の教科書（ロングソード・剣盾・こん棒・棒・バット・杖）を Mode 2（足と頭で外すだけ）から Mode 3（受けと足の併用）・Reach・予備動作の読み（Forecast・Early）・手の速さ・InterceptGap へ。
 - **128**（2026-12-19、枝 `claude/intelligent-torvalds-4606b8` で 127 として作り、master の 127（段 S1c）の次へ統合役が振り直した）: 倒れた相手への踏みつけ（`stomp`）で、足を上げきる前から軸足を折って腰の目標を落とす（`GroundMove.Drop` 0.8 腕・`GroundTuning.DropLead` 0.15）。目標を下げるだけで、体が股・腹の引きと重力で落ち、その運動量が踏む足を通って当たる（体の物理は変えていない = 体の版は据え置き）。体の分（BodyShare）は groundlab karate 種 101〜104 の踏みつけで 0.12 → 0.20〜0.24。他のボットの踏みつけの教科書は `Drop` を持たなければ既定（0.8）を使う。
 - **127**（2026-12-19、枝 `claude/practical-allen-bc45b3`、段 S1c 解体現場）: 見え方（`FighterSense.Hazards`）に迫る物の危なさ（`Venues.HazardField`: 振れている鉄球の 1.2 s 先までの通り道を、今の位置・速さからの振り子で先読みし、体の柱から球の表面までの距離と球の運動エネルギーから 0..1）を入れ、地形の読み（`TerrainRead.Steer`・`Behind`）の危なさを 1 − (1 − 足場)(1 − 迫る物) にした。鉄球の無い会場・リングの試合は同じ。
 - **126**（2026-12-19、枝 `claude/maai-tune`。master の 125（統合）の上）: 六尺棒（と杖）の手作りの型に打ちの時刻（`SwordMotion.Strikes`、踏み込む鍵の時刻）を付け、届きの時間の表・打ちで腕を伸ばしきる（`staff.json` の `Aim.Extend` 0.25 腕）・打ちの時の余りの測定が棒にも効く。見込みの守り・早く決める守り（`SwordDefense.Guess`・`Early`・`GuessAccel`、`WeaponDefense.Guess`。既定は切）: 読みが打ちを見つけていない間も、相手の線が今から振られたら着く時間が、自分が届く範囲の外へ歩いて出る時間より短ければ守る（docs/WEAPON_DEFENSE.md §20.6）。
