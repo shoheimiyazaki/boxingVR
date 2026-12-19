@@ -790,7 +790,7 @@ dotnet test tests/MiniRing.Tests --filter 'FullyQualifiedName~JointPunchSeriesTe
 - 入力元には `FighterSense.OpponentDowned`（相手の体が倒れている）と `MayStrikeDowned`（= レフェリーなし）を渡す。`OpponentAlive`（立っていて打ってよい）の意味は変わらない。
 - 倒れた相手を攻める技は `Bots/GroundStrike.cs`（`GroundMove` の寸法 + `GroundStrike` の実行 + ボットに足す `GroundStriker`）。相手の体の軸の横へ歩き、肩が届く高さまで頭を沈めて前傾し（`HeadOffset`。腰を落とす・腰から折るのは体の力学）、手（足）の目標を上から下へ打ち下ろす経路で動かす。姿勢は書かず、倍率・急所の分岐も無い。威力は打ち下ろす先の速さ・乗る体の質量・体のバネ（振りかぶりで体を持ち上げ、打つ間に落とす）から出る。
   - 素手・グローブ・はめる物: 鉄槌（`hammer`）・沈んで突き下ろし（`drop-thrust`）。空手は踏み下ろし（`stomp`、足の目標を相手の上から下へ）も（`BotStyle.GroundStomp`）。
-  - 足の技（踏みつけ・蹴り）の足側の質量（2026-12-19、体の版 146）: 関節の有効質量が足首・膝の筋で頭打ちになり、脚を突っ張っても脚の質量の 3 分の 1 ほどしか乗らなかったので、旧式の突っ張りの式（`KickImpactMass`）を下限にした（`FighterTuning.KickStrutShare`）。groundlab（karate、種 101〜、8 本、倒れた相手）で 1 打ちの渡すエネルギーは踏みつけ 33→52 J・蹴り 14→54 J。体の分は踏みつけで 0.06 ほど: 腰を落としても体が当たりへ近づく速さは足の 1 割で、体重を落として乗せるには脚の力学が要る（近道と残りは docs/DEBT.md「踏みつけ・蹴りの体重」）。
+  - 足の技（踏みつけ・蹴り）の足側の質量（2026-12-19、体の版 146）: 関節の有効質量が足首・膝の筋で頭打ちになり、脚を突っ張っても脚の質量の 3 分の 1 ほどしか乗らなかったので、旧式の突っ張りの式（`KickImpactMass`）を下限にした（`FighterTuning.KickStrutShare`）。groundlab（karate、種 101〜、8 本、倒れた相手）で 1 打ちの渡すエネルギーは踏みつけ 33→52 J・蹴り 14→54 J。体の分は踏みつけで 0.06 ほど: 腰を落としても体が当たりへ近づく速さは足の 1 割で、体重を落として乗せるには脚の力学が要る（近道と残りは docs/DEBT.md「踏みつけ・蹴りの体重」）。判断 127 で踏みつけに軸足を折って腰を落とす `Drop` を入れ、体の分は 0.12 → 0.20〜0.24。
   - 日本刀・ロングソード: 上からの突き下ろし（`thrust-down`）と斬り下ろし（`cut`）。こんぼう: 振りかぶっての打ち下ろし（`cut`）。武器の長さ・握り（両手）は実際に握っている武器から（折れて短くなればその長さ）。
   - スタイルごとの好みは `BotStyle` の `GroundDrive`（攻める気）・`GroundLoad`（溜め）・`GroundCut`（振り下ろす系の割合）・`GroundStomp`・`GroundRest`（JSON で変えられる）。
 - 近道: 倒れた相手は床すれすれなので、立った高さの 0.3 倍の沈み（`MaxCrouch`）では腕が届かない。レフェリーなしの試合だけ、沈める深さの上限を `FighterTuning.GroundCrouch`（0.75）へ広げる（`CLAUDE.md` §8）。
