@@ -120,3 +120,8 @@ bash tools/remote-arena.sh <out.md> --host raytrek -- selfburn --chars docs/aren
 bash tools/remote-arena.sh <out.md> --host raytrek -- educonfirm --a docs/arena/hikaru_selfburn/var/hikaru-a0r.json --b docs/arena/hikaru_selfburn/var/hikaru-base.json --opponents konrad,jin,edgar,sean --seeds 401,402,403,404,405,406,407,408,409,410,411,412 --seconds 40 --parallel 8 --label-a a0r --label-b base --log no
 ```
 （`var/hikaru-base.json` は採る前の教育。名簿の `hikaru` は今 a0r。`--log no` で回したので `confirm.jsonl` へは手で 1 行足した。）
+
+## 補足: 刃の色と調整（2026-12-19、見た目だけ）
+
+- 刃の色（`PlasmaBlade.Hue`）は握った選手の角で決まる: 赤の角（`Player`）は赤（1, 0.2, 0.14）、青の角は青（0.45, 0.82, 1）。縁・点光源・暈・火花・一瞬の光がその色になり、芯は白熱のまま。刃どうしのぶつかりの火花は 2 本の色を半々。
+- 部屋は `SaberRoomDim` 0.42・体は `SaberBodyShade` 0.52、刃の点光源の届く距離 1.5 m（床の光だまりを小さく）・一瞬の光 2 m。
