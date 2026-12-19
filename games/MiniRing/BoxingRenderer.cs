@@ -61,6 +61,7 @@ public static class BoxingRenderer
             ? Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
             : game.VenueVisuals);
         AddPresses(game, instances); // 動くプレスの板と予告のランプ
+        AddSwingCables(game, instances); // 鉄球の吊り具（球そのものはボクセルの物として描く）
         var roomStart = instances.Count;
         if (game.HasRing && !game.FlatBodies)
         {
@@ -151,6 +152,29 @@ public static class BoxingRenderer
             var lamp = view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + half.Y + 0.25f } + new Vector3(half.X + 0.25f, 0f, 0f);
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
                 view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
+        }
+    }
+
+    private static readonly Vector4 CableColor = new(0.12f, 0.12f, 0.13f, 1f);
+
+    /// <summary>鉄球の吊り具（吊り点から球の上の面までのワイヤー、太さ 3 cm）。描画だけ。</summary>
+    private static void AddSwingCables(BoxingGame game, List<PrimitiveInstance> instances)
+    {
+        foreach (var view in game.Swings)
+        {
+            var toBall = view.Center - view.Pivot;
+            var length = toBall.Length() - view.Radius;
+            if (length <= 0.01f)
+            {
+                continue;
+            }
+
+            var dir = toBall / toBall.Length();
+            var axis = Vector3.Cross(-Vector3.UnitY, dir);
+            var turn = axis.LengthSquared() < 1e-10f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Acos(Math.Clamp(Vector3.Dot(-Vector3.UnitY, dir), -1f, 1f)));
+            var middle = view.Pivot + (dir * (0.5f * length));
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
+                Matrix4x4.CreateScale(new Vector3(0.03f, length, 0.03f)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(middle), Vector3.Zero, CableColor));
         }
     }
 

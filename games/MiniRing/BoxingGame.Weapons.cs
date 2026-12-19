@@ -905,9 +905,9 @@ public sealed partial class BoxingGame
         var bestGrip = Vector3.Zero;
         foreach (var weapon in _weapons)
         {
-            if (Weapon.IsWorn(weapon.Kind) || OwnerOf(weapon) is not null)
+            if (Weapon.IsWorn(weapon.Kind) || Weapon.IsFixture(weapon.Kind) || OwnerOf(weapon) is not null)
             {
-                continue; // はめ物・誰かが（切れた手でも）握っている物は拾えない
+                continue; // はめ物・会場の備え付け（鉄球・壁とその破片）・誰かが（切れた手でも）握っている物は拾えない
             }
 
             var (grip, distance) = GraspPoint(weapon, fist);
@@ -1037,7 +1037,7 @@ public sealed partial class BoxingGame
         var held = false;
         foreach (var weapon in _weapons)
         {
-            if (Weapon.IsWorn(weapon.Kind) || weapon.IsPiece)
+            if (Weapon.IsWorn(weapon.Kind) || weapon.IsPiece || Weapon.IsFixture(weapon.Kind))
             {
                 continue;
             }
@@ -1076,7 +1076,7 @@ public sealed partial class BoxingGame
 
     private FighterSense RawArmedSense(Fighter self, Fighter opponent)
     {
-        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Terrain = HasRing ? null : Terrain, Prop = PropSenseOf(self) };
+        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Terrain = HasRing ? null : Terrain, Prop = PropSenseOf(self), Hazards = HasRing ? null : HazardsNow() };
         if (_wielders.Count == 0)
         {
             return sense;
@@ -1634,7 +1634,9 @@ public sealed partial class BoxingGame
         for (var i = 0; i < weapons.Count; i++)
         {
             var weapon = weapons[i];
-            var weaponHeld = !Weapon.IsWorn(weapon.Kind);
+            // 会場の備え付け（鉄球・壁）は毎歩: 重い鉄球が区間の分だけ壁に食い込むと、押し戻し（VoxelContact の Separate）が吊り具の継手から外れるほど球を動かし、
+            // 継手が次の歩で 20 m/s を超える速さで引き戻した（段 S1c）。
+            var weaponHeld = !Weapon.IsWorn(weapon.Kind) && !Weapon.IsFixture(weapon.Kind);
             var weaponPoses = weaponHeld ? heldPoses : stepPoses;
             if (_floating.ContainsKey(weapon))
             {
@@ -1660,7 +1662,7 @@ public sealed partial class BoxingGame
                 }
 
                 // 手に持つ物どうしは区間の最後の歩だけ（区間の始めの姿勢から）、はめた物が絡む組は毎歩（歩の前の姿勢から）。
-                var pairHeld = weaponHeld && !Weapon.IsWorn(other.Kind);
+                var pairHeld = weaponHeld && !Weapon.IsWorn(other.Kind) && !Weapon.IsFixture(other.Kind);
                 var pairPoses = pairHeld ? heldPoses : stepPoses;
                 if ((!pairHeld || heldDue) && pairPoses.TryGetValue(weapon.Body.BodyId, out var clashBefore) && pairPoses.TryGetValue(other.Body.BodyId, out var otherBefore))
                 {
@@ -2879,7 +2881,7 @@ public sealed partial class BoxingGame
             var body = weapon.Body;
             Vector3? keepNear = HolderOf(weapon) is { } holder
                 ? (holder.WieldedGrip(HandOf(weapon)) ?? Weapon.GripOf(weapon.Kind)) - body.GridCenterLocal
-                : null;
+                : FootingOf(weapon); // 床に立てた壁は、足元（床に載っている所）につながった側が残る
             foreach (var piece in body.SeverDisconnected(keepNear))
             {
                 Snapped(weapon, piece);

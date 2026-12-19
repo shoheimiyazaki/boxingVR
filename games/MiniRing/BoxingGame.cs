@@ -661,6 +661,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         RememberCanvasVelocities();
         UpdateCarriedLoads();
         AdvanceMachines(dt);
+        AdvanceSite(dt);
         StepProfile.End(StepProfile.Slot.PreBepu, preStart);
         var bepuStart = StepProfile.Begin();
         _world.Step(dt);
@@ -679,6 +680,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
         SplitDisconnectedWeapons();
+        HoldSwingCables();
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
@@ -1813,7 +1815,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         var step = command.Step;
-        var move = Bots.TerrainRead.Steer(Terrain, self.Frame.Origin, self.CenterOfMassVelocity, command.MoveWorld, ref step);
+        var move = Bots.TerrainRead.Steer(Terrain, self.Frame.Origin, self.CenterOfMassVelocity, command.MoveWorld, ref step, HazardsNow());
         return command with { MoveWorld = move, Step = step };
     }
 
@@ -2224,6 +2226,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ArmCrowd(); // 会場の NPC の持ち物（店員のトレイ）と素手
+        BuildSite(_corners.Venue, _ring.SurfaceCenter); // 解体現場の壁と鉄球（段 S1c）: 拾える物・NPC の持ち物の後
 
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
     }
