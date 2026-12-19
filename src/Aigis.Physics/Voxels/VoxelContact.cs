@@ -259,7 +259,7 @@ public static class VoxelContact
     /// One pair for <see cref="ResolveFirst"/>: the arguments of <see cref="Resolve"/>.
     /// </summary>
     public readonly record struct Pair(VoxelBody A, BodyState ABefore, VoxelBody B, BodyState BBefore, Vector3 DriveA = default, Vector3 DriveB = default,
-        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true, float SpacingFactor = 1f, float BlowBehindA = 0f);
+        float MassBehindA = 0f, float MassBehindB = 0f, bool PressBeneath = true, float SpacingFactor = 1f, float BlowBehindA = 0f, bool WholeCellEdge = false);
 
     /// <summary>
     /// Resolves the pairs from <paramref name="from"/> on, in order, and stops at the first that touches (docs/plans/GPU_VOXEL_PLAN.md §7 段 A-5 の 4):
@@ -281,7 +281,7 @@ public static class VoxelContact
         for (var p = from; p < pairs.Count; p++)
         {
             var pair = pairs[p];
-            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor, pair.BlowBehindA);
+            var hit = Resolve(pair.A, pair.ABefore, pair.B, pair.BBefore, pair.DriveA, pair.DriveB, pair.MassBehindA, pair.MassBehindB, pair.PressBeneath, pair.SpacingFactor, pair.BlowBehindA, pair.WholeCellEdge);
             if (hit.Touched)
             {
                 return (p, hit);
@@ -445,6 +445,7 @@ public static class VoxelContact
     /// summary). It acts on the field (the coarser grid); a caller whose two bodies are both solid things (two weapons, two gloves:
     /// which of them is the field is only which grid is coarser) passes false.</param>
     /// <param name="spacingFactor">How many times coarser than usual the sweep's samples are (1 = as always; only the number of samples changes, not the push-out step).</param>
+    /// <param name="wholeCellEdge">True keeps the blade's edge the whole cell (no wedge finer than the cells, <see cref="VoxelBody.Edge"/>) for this pair: a holder's blade against the holder's own body keeps the contact it had (docs/DEBT.md).</param>
     /// <param name="blowBehindA">
     /// Mass [kg] joined behind <paramref name="a"/> that counts only in the energy the blow spends cutting (0 = as always; the mass of
     /// <paramref name="massBehindA"/> only presses beneath a face that held). A held blade passes the arm and the body behind it (the chain's
@@ -454,9 +455,9 @@ public static class VoxelContact
     /// thing struck (a head) caps what the arm can add.
     /// </param>
     public static VoxelContactResult Resolve(VoxelBody a, BodyState aBefore, VoxelBody b, BodyState bBefore, Vector3 driveA = default, Vector3 driveB = default,
-        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindA = 0f)
+        float massBehindA = 0f, float massBehindB = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindA = 0f, bool wholeCellEdge = false)
     {
-        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, blowBehindA));
+        var open = Open(new Pair(a, aBefore, b, bBefore, driveA, driveB, massBehindA, massBehindB, pressBeneath, spacingFactor, blowBehindA, wholeCellEdge));
         var runStart = StepProfile.Begin();
         var hit = open.Sweep.Run();
         StepProfile.End(StepProfile.Slot.SweepRun, runStart);
@@ -485,7 +486,7 @@ public static class VoxelContact
         // The sweep moves the probe into the field: what pushes it on is the probe's drive less the field's.
         var setupStart = StepProfile.Begin();
         var sweep = new Sweep(probe, probeBefore, field, fieldBefore, aFiner ? pair.DriveA - pair.DriveB : pair.DriveB - pair.DriveA,
-            aFiner ? pair.MassBehindA : pair.MassBehindB, aFiner ? pair.MassBehindB : pair.MassBehindA, pair.PressBeneath, pair.SpacingFactor, aFiner ? pair.BlowBehindA : 0f, aFiner ? 0f : pair.BlowBehindA);
+            aFiner ? pair.MassBehindA : pair.MassBehindB, aFiner ? pair.MassBehindB : pair.MassBehindA, pair.PressBeneath, pair.SpacingFactor, aFiner ? pair.BlowBehindA : 0f, aFiner ? 0f : pair.BlowBehindA, pair.WholeCellEdge);
         StepProfile.End(StepProfile.Slot.SweepSetup, setupStart);
         return new Opened(pair, sweep, aFiner);
     }
@@ -951,11 +952,11 @@ public static class VoxelContact
         /// <summary>The overlap kernel's constants for this sweep (<see cref="OverlapKernel"/>).</summary>
         private readonly OverlapKernel.Sweep _kernelSweep;
 
-        public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindProbe = 0f, float blowBehindField = 0f)
+        public Sweep(VoxelBody probe, BodyState probeBefore, VoxelBody field, BodyState fieldBefore, Vector3 drive, float probeBehind = 0f, float fieldBehind = 0f, bool pressBeneath = true, float spacingFactor = 1f, float blowBehindProbe = 0f, float blowBehindField = 0f, bool wholeCellEdge = false)
         {
             _blowBehindProbe = MathF.Max(0f, blowBehindProbe);
             _blowBehindField = MathF.Max(0f, blowBehindField);
-            _edge = field.Edge is null ? probe.Edge : null;
+            _edge = wholeCellEdge || field.Edge is not null ? null : probe.Edge;
             _pressBeneath = pressBeneath;
             _drive = drive;
             _probeBehind = MathF.Max(0f, probeBehind);
