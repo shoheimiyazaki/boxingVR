@@ -3,7 +3,7 @@ using MiniRing.Bots;
 
 namespace MiniRing.Tests;
 
-/// <summary>調査用: 踏みつけの当たりの前後で、骨盤の高さ・速さと踏む足の速さを時系列で出す（Drop の効き方を見る）。</summary>
+/// <summary>調査用: 踏みつけの軸足を折る量（Drop）と股・腹の引き（DropPullDrive）の組ごとに、倒れた相手への踏みつけの当たり（乗る質量・体の分・渡すエネルギー）を数える。</summary>
 [TestClass]
 [TestCategory("Probe")]
 public sealed class GroundStompDropProbe
@@ -11,44 +11,50 @@ public sealed class GroundStompDropProbe
     private const float Dt = 1f / 240f;
 
     [TestMethod]
-    [DataRow(0f, 0.15f)]
-    [DataRow(0.6f, 0.15f)]
-    [DataRow(0.8f, 0.15f)]
-    [DataRow(0.8f, 0.3f)]
-    public void Trace(float drop, float lead)
+    [DataRow(0f, 0f)]
+    [DataRow(0.6f, 0f)]
+    [DataRow(0f, 1f)]
+    [DataRow(0.6f, 1f)]
+    [DataRow(0.8f, 1f)]
+    [DataRow(0.8f, 0.5f)]
+    public void Sweep(float drop, float drive)
     {
         var d = GroundTuning.Default;
-        var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = 0f, Ground = d with { DropLead = lead, Stomp = d.Stomp with { Drop = drop } } }).Validated();
-        using var game = new BoxingGame(FighterTuning.Default, seed: 101, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
-            s => new BoxerBot(BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, FinishTempo = 0f, FinishPress = 0f, FinishSpend = 0f }, s),
-            CpuStyleJson: attacker.ToJson(), Referee: false));
-        var victim = game.Player;
-        var hitTimes = new List<float>();
-        var rows = new List<(float T, float Y, float Vy, float FootVy)>();
-        var n = 0;
-        for (var t = 0f; t < 16f; t += Dt, n++)
+        int hits = 0, fast = 0;
+        float mass = 0f, share = 0f, energy = 0f, fastMass = 0f, fastShare = 0f, pelvisV = 0f;
+        foreach (var seed in new[] { 101, 102, 103, 104 })
         {
-            if (t > 2.518f)
+            var attacker = (BotCatalog.Boxer with { GroundDrive = 1f, GroundStomp = 1f, GroundHeel = 0f, GroundKick = 0f, Ground = d with { Stomp = d.Stomp with { Drop = drop } } }).Validated();
+            using var game = new BoxingGame(FighterTuning.Default with { DropPullDrive = drive }, seed: seed, corners: new BoxingCorners("attacker", s => new BoxerBot(attacker, s),
+                s => new BoxerBot(BotCatalog.Boxer with { Attacks = false, DefenseRate = 0f, Prediction = 0f, Aggression = 0f, FinishTempo = 0f, FinishPress = 0f, FinishSpend = 0f }, s),
+                CpuStyleJson: attacker.ToJson(), Referee: false));
+            var victim = game.Player;
+            for (var t = 0f; t < 16f; t += Dt)
             {
-                victim.Concussion = 0.97f;
-            }
+                if (t > 2.518f)
+                {
+                    victim.Concussion = 0.97f;
+                }
 
-            game.Step(default, Dt);
-            var cpu = game.Cpu;
-            rows.Add((t, cpu.PelvisPosition.Y, cpu.PelvisVelocity.Y, MathF.Min(cpu.HeelVelocity(Hand.Left).Y, cpu.HeelVelocity(Hand.Right).Y)));
-            foreach (var h in game.RecentHits.Where(h => h.Attacker == game.Cpu && h.Victim == victim && h.Kick))
-            {
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"HIT t={t:0.000} mass={h.ImpactMass:0.0} share={h.BodyShare:0.00} speed={h.Speed:0.0}"));
-                hitTimes.Add(t);
+                game.Step(default, Dt);
+                foreach (var h in game.RecentHits.Where(h => h.Attacker == game.Cpu && h.Victim == victim && h.Kick))
+                {
+                    hits++;
+                    mass += h.ImpactMass;
+                    share += h.BodyShare;
+                    energy += h.Energy;
+                    if (h.Speed >= 2f)
+                    {
+                        fast++;
+                        fastMass += h.ImpactMass;
+                        fastShare += h.BodyShare;
+                        pelvisV += -game.Cpu.PelvisVelocity.Y;
+                    }
+                }
             }
         }
 
-        foreach (var ht in hitTimes.Take(2))
-        {
-            foreach (var r in rows.Where(r => r.T > ht - 0.5f && r.T <= ht + 0.05f && Math.Round(r.T / Dt) % 12 == 0))
-            {
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  drop={drop} lead={lead} t={r.T - ht:0.000} pelvisY={r.Y:0.000} vy={r.Vy:0.00} footVy={r.FootVy:0.00}"));
-            }
-        }
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"SWEEP drop={drop} drive={drive}: hits {hits} mass {mass / Math.Max(1, hits):0.0} share {share / Math.Max(1, hits):0.00} energy {energy / Math.Max(1, hits):0.0} J | fast(>=2m/s) {fast} mass {fastMass / Math.Max(1, fast):0.0} share {fastShare / Math.Max(1, fast):0.00} pelvisDownV {pelvisV / Math.Max(1, fast):0.00}"));
     }
 }
