@@ -113,6 +113,9 @@ public enum WeaponKind
 
     /// <summary>店の物: 木のトレイ（44 × 32 cm、縁 1.5 cm）。店員が両手で運ぶ。</summary>
     Tray,
+
+    /// <summary>試し斬りの的: 木の台に立てた竹 1 本（径 3 cm の中空の稈・節あり、台の上 1 m。docs/TAMESHIGIRI.md）。ローカル X の −X が台、+X が竹の先。</summary>
+    BambooStalk,
 }
 
 /// <summary>
@@ -473,6 +476,10 @@ public sealed class Weapon
         weapon.AddHand(handGrid, state, HandCenterLocal(kind, mirrored));
         return weapon;
     }
+
+    /// <summary>形を指定して置く（寸法を変えた竹の的など、<see cref="Build(WeaponKind)"/> の既定の形でない物。質量・剛体は <see cref="Create(PhysicsWorld, WeaponKind, Vector3, Quaternion)"/> と同じ式）。</summary>
+    public static Weapon CreateShaped(PhysicsWorld world, WeaponKind kind, VoxelGrid grid, Vector3 position, Quaternion orientation) =>
+        IsWorn(kind) ? throw new ArgumentException($"{kind} は手にはめる物です。", nameof(kind)) : Create(world, kind, grid, position, orientation);
 
     /// <summary>武器 <paramref name="kind"/> を作ったときの質量 [kg]（<see cref="Create(PhysicsWorld, WeaponKind, Vector3, Quaternion)"/> と同じ格子・同じ式）。</summary>
     public static float MassOf(WeaponKind kind) => MassOf(Build(kind));

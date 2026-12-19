@@ -1410,6 +1410,19 @@ public sealed partial class BoxingGame
         return weapon;
     }
 
+    /// <summary><see cref="AddWeapon(WeaponKind, Vector3, Quaternion)"/> の、形（格子）を指定する版（試し斬りの竹の的: 太さ・高さが設定値）。</summary>
+    internal Weapon AddWeapon(WeaponKind kind, VoxelGrid grid, Vector3 position, Quaternion orientation)
+    {
+        var weapon = Weapon.CreateShaped(_world, kind, grid, position, orientation);
+        Track(weapon);
+        foreach (var fighter in Fighters)
+        {
+            fighter.RegisterBladeTip(weapon.Body.BodyId, Weapon.TipOf(kind));
+        }
+
+        return weapon;
+    }
+
     /// <summary>武器を数える。<paramref name="prime"/> なら、最初の接触で作る表（距離場・梁の表など）を先に作る（途中で折れた破片は、折れた歩を重くしないよう先に作らない）。</summary>
     private void Track(Weapon weapon, bool prime = true)
     {

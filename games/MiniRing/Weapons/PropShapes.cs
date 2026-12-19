@@ -91,6 +91,42 @@ internal static class PropShapes
     /// <summary>トレイの手前の縁の芯（ローカル Y・Z）。</summary>
     internal static Vector3 TrayEdgeAxis => new(0f, 0f, TrayHalfDepth - (0.5f * TrayRim));
 
+    // ── 試し斬りの竹（docs/TAMESHIGIRI.md）: 木の台（高さ 10 cm・12 cm 角。試し斬り台の柱は高さを伸ばせる）に立てた中空の稈。径 3 cm（孟宗竹の細めの稈、試し斬りの青竹は 3〜5 cm）、
+    // 台の上 1 m、肉厚 1.75 セル（6 mm、実物の径 3 cm の稈は 3〜4 mm: パイプ・瓶と同じ理由で、1 セルの輪は斜めでしかつながらない。近道は docs/DEBT.md「竹の的」）、
+    // 節は 25 cm ごと（隔壁 2 セル）。ローカル X: −X が台の底、+X が竹の先。台は格子の一部（削れて切り落とされた竹の上の部分が離れても、重い台が元の剛体に残る）。
+    private const float BambooCell = 0.003521f;
+    internal const float BambooStandHeight = 0.1f;
+    internal const float BambooStandHalfWidth = 0.06f;
+
+    /// <summary>既定の竹の台込みの半分の長さ [m]。</summary>
+    internal const float BambooHalfLength = 0.5f * (BambooStandHeight + 1.0f);
+
+    /// <summary>台に立てた竹の格子: 径 <paramref name="diameter"/>・台の上の高さ <paramref name="height"/>・節の間隔 <paramref name="nodeSpacing"/>（0 なら節なし）・台（柱）の高さ <paramref name="standHeight"/>。</summary>
+    internal static VoxelGrid BambooStalk(float diameter, float height, float nodeSpacing, float standHeight = BambooStandHeight)
+    {
+        var radius = 0.5f * diameter;
+        var wall = MathF.Min(radius, 1.75f * BambooCell);
+        var half = 0.5f * (standHeight + height);
+        var standTop = -half + standHeight; // 台の上面（ローカル X）
+        return new VoxelGrid(BoxerAnatomy.Palette, new Vector3(half, BambooStandHalfWidth, BambooStandHalfWidth), BambooCell, (p, _) =>
+        {
+            if (p.X <= standTop)
+            {
+                return BoxerAnatomy.Wood; // 台（竹の根元は台に埋まる）
+            }
+
+            var r = MathF.Sqrt((p.Y * p.Y) + (p.Z * p.Z));
+            if (r > radius)
+            {
+                return 0;
+            }
+
+            var above = p.X - standTop;
+            var node = nodeSpacing > 0f && (above % nodeSpacing) < 2f * BambooCell && above > nodeSpacing * 0.5f; // 隔壁（根元から半間隔より上、間隔ごと）
+            return node || r >= radius - wall ? BoxerAnatomy.Bamboo : (byte)0;
+        });
+    }
+
     /// <summary>床からの高さ [m] → 椅子のローカル X。</summary>
     private static float ChairX(float height) => ChairHalfHeight - height;
 
@@ -105,12 +141,13 @@ internal static class PropShapes
         WeaponKind.Plate => Plate(),
         WeaponKind.Cup => Cup(),
         WeaponKind.Tray => Tray(),
+        WeaponKind.BambooStalk => BambooStalk(0.03f, 1.0f, 0.25f),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
     /// <summary>拾える物か。</summary>
     internal static bool IsProp(WeaponKind kind) => kind is WeaponKind.IronPipe or WeaponKind.Bottle or WeaponKind.Plank or WeaponKind.Chair
-        or WeaponKind.Table or WeaponKind.Plate or WeaponKind.Cup or WeaponKind.Tray;
+        or WeaponKind.Table or WeaponKind.Plate or WeaponKind.Cup or WeaponKind.Tray or WeaponKind.BambooStalk;
 
     /// <summary>
     /// 片手で握る所（ローカル）: 瓶は首。両手で握れる物（パイプ・板・椅子の柱）は、刀と同じく上の手（利き手）の所: 端から 4 cm に下の手、
@@ -126,6 +163,7 @@ internal static class PropShapes
         WeaponKind.Plate => new Vector3(-PlateRadius + 0.02f, 0f, 0f),
         WeaponKind.Cup => Vector3.Zero,
         WeaponKind.Tray => TrayEdgeAxis + new Vector3(0.5f * TwoHandSpacing(kind), 0f, 0f),
+        WeaponKind.BambooStalk => new Vector3(-BambooHalfLength + (0.5f * BambooStandHeight), 0f, 0f), // 台（握る物ではない。台を握れば竹ごと持てるだけ）
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
@@ -154,6 +192,7 @@ internal static class PropShapes
         WeaponKind.Plate => (-PlateRadius, -PlateRadius + 0.05f),
         WeaponKind.Cup => (-CupHalfLength, CupHalfLength),
         WeaponKind.Tray => (-TrayHalfLength, TrayHalfLength),
+        WeaponKind.BambooStalk => (-BambooHalfLength, -BambooHalfLength + BambooStandHeight),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
@@ -168,6 +207,7 @@ internal static class PropShapes
         WeaponKind.Plate => PlateHalfHeight,
         WeaponKind.Cup => CupRadius,
         WeaponKind.Tray => 0.5f * TrayRim,
+        WeaponKind.BambooStalk => BambooStandHalfWidth,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 
@@ -191,6 +231,7 @@ internal static class PropShapes
         WeaponKind.Plate => new Vector3(PlateRadius - 0.01f, 0f, 0f),
         WeaponKind.Cup => new Vector3(CupHalfLength - 0.01f, 0f, 0f),
         WeaponKind.Tray => new Vector3(TrayHalfLength - 0.01f, 0f, -TrayHalfDepth + 0.01f),
+        WeaponKind.BambooStalk => new Vector3(BambooHalfLength - 0.02f, 0f, 0f),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "拾える物だけ。"),
     };
 

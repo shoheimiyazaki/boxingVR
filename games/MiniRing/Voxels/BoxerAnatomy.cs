@@ -74,6 +74,9 @@ public static class BoxerAnatomy
     public const byte DarkTrousers = 33;
     public const byte GreenShirt = 34;
 
+    /// <summary>竹（試し斬りの的: docs/TAMESHIGIRI.md）。物性は <see cref="MaterialTable.Bamboo"/>。</summary>
+    public const byte Bamboo = 35;
+
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
 
@@ -155,6 +158,7 @@ public static class BoxerAnatomy
         new VoxelMaterial("white shirt", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.92f, 0.92f, 0.9f), Rgb(0.92f, 0.92f, 0.9f), Stainable: 0.9f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("dark trousers", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.12f, 0.12f, 0.15f), Rgb(0.12f, 0.12f, 0.15f), Stainable: 0.4f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("green shirt", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.2f, 0.45f, 0.32f), Rgb(0.2f, 0.45f, 0.32f), Stainable: 0.6f, Mechanics: MaterialTable.Cloth),
+        new VoxelMaterial("bamboo", VoxelTissue.Solid, MaterialTable.BambooToughness, false, Rgb(0.86f, 0.8f, 0.5f), Rgb(0.33f, 0.58f, 0.2f), Stainable: 0.4f, Mechanics: MaterialTable.Bamboo),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>

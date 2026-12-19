@@ -19,6 +19,8 @@
 
 ## MaterialVersion（`MaterialTable.Version`）
 
+- **（版は 5 のまま）**（2026-12-19、枝 `claude/tameshigiri-879da2`）: 竹（`MaterialTable.Bamboo`・`BoxerAnatomy.Bamboo` = 35、`WeaponKind.BambooStalk`）を足した。試合の物・体では使わないので既存の結果は変わらず、体の版（148）も上げていない。竹を試合に入れるときに版を上げる（統合役が番号を確定する）。
+
 - **5**（2026-12-18、枝 `claude/graze-no-carve`、ユーザーの指摘「木と体は軽い接触でも体が削れる」）: 接触の核（`VoxelContact.Run`・`RunKernel`）で、面へ押し込むエネルギーを、相対速さ全体の運動エネルギーから、面を横切る近づきの分（入射角の cos²）だけに変えた。かすり・滑り（持った棒が自分の腕に触れる、棍棒が皮膚の上を横へ 3 m/s で擦る）は摩擦で、打撃ではない。前は近づき 0.1 m/s・横 3.9 m/s で数百 N が出て皮膚が削れていた。VFC 24 試合（3 組 × 種 8、2R）で削れたセルは 4894 → 1868（daichi–sean）・21314 → 12455（edgar–konrad）・14023 → 11270（jin–edgar）。
 - **4**（2026-12-08、枝 claude/physics-layers、物理レイヤー整理 P4）: 手の組織（`HandSkin`・`HandMuscle`・`HandBone`）の密度を、前の相似の 313 kg/m³ から組織の実物（皮膚 1100・筋肉 1060・骨 1900）へ（強さ・たわみは `Hand` の木の値のまま）。素手の拳 0.16 → 0.61 kg（グローブの中の拳の骨は元から骨の密度で、グローブ 0.61 kg は変わらない）。
 - **3**（2026-12-04、仮、枝 `worktree-torque-stand-spike`）: 材質に表面の摩擦係数 `VoxelMechanics.Friction` を足した（皮膚 0.5・布 0.5・靴 0.7・グローブ 0.4・鋼と樫 0.45。乾いた面どうしの実物の範囲の中ほど。根拠は `MaterialTable` の注釈）。体の摩擦は体の版 117 でここから決まる。他の値は変わらない。
