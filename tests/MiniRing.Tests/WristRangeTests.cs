@@ -80,7 +80,7 @@ public sealed class WristRangeTests
     }
 
     /// <summary>
-    /// 柄を握り込んだ手首のトルクの上限（体の版 148、<see cref="FighterTuning.GripWristMaxTorque"/>）: 刃の向きを速く回し続ける指令に対して、上限が高いほど刀の向きが
+    /// 柄を握り込んだ手首のトルクの上限（体の版 149、<see cref="FighterTuning.GripWristMaxTorque"/>）: 刃の向きを速く回し続ける指令に対して、上限が高いほど刀の向きが
     /// 速く追う（同じビルドの中で 20 N·m と 30 N·m を比べる。上限で頭打ちになる間は、回る速さが上限で決まる）。刃筋が通る割合の改善（試合の audit）の物理の根。
     /// </summary>
     [TestMethod]

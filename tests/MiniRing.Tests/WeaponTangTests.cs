@@ -61,6 +61,20 @@ public sealed class WeaponTangTests
         return float.PositiveInfinity;
     }
 
+    /// <summary>
+    /// 片手剣・ロングソードの芯は実物のタングのように平たい板（刃の幅の向き Y に広く、厚みの向き Z に薄い）。
+    /// だから刃の縁へ打ち込まれる向き（Y の曲げ）のほうが、平たい面へ打ち込まれる向き（Z の曲げ）より柄が折れにくい（断面二次モーメントの幅 × 厚さ³ の向き）。
+    /// </summary>
+    [TestMethod]
+    [DataRow(WeaponKind.IronSword)]
+    [DataRow(WeaponKind.Longsword)]
+    public void FlatTang_GripIsStrongerAgainstEdgewiseBending_ThanFlatwise(WeaponKind kind)
+    {
+        var edgewise = GripBreakForce(kind, Vector3.UnitY);
+        var flatwise = GripBreakForce(kind, Vector3.UnitZ);
+        Assert.IsTrue(edgewise > flatwise, $"{kind}: 縁の向き（Y）{edgewise:0} N は平たい面の向き（Z）{flatwise:0} N より強い");
+    }
+
     [TestMethod]
     [DataRow(WeaponKind.IronSword)]
     [DataRow(WeaponKind.Katana)]

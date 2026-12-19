@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 126; // 126: 六尺棒の型に打ちの時刻（届きの表・腕を伸ばしきる 0.25 腕）、見込みの守り・早く決める守り（既定は切）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 127; // 127: 足場の会場で、振れている鉄球の通り道の先読みを地形の読みと同じ危なさに合わせる（段 S1c）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -454,7 +454,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
             }
         }
 
-        var move = Footwork(self, dir, distance, reach, sense.Arena, sense.Terrain, dt);
+        var move = Footwork(self, dir, distance, reach, sense.Arena, sense.Terrain, dt, sense.Hazards);
         if (_defense != Defense.None)
         {
             DefenseGloves(sense, reach, headLocal, self.Origin.Y, ref left, ref right);
@@ -529,7 +529,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         {
             // 足場の会場: 足運び・技の踏み込み（拳・肘・掴み）を足した後の歩く指令とステップの全部を、地形の読みで曲げる（どの動きも同じ式を通る）。
             var step = command.Step;
-            var steered = TerrainRead.Steer(terrain, self.Origin, Drift(self.Origin, dt), command.MoveWorld, ref step);
+            var steered = TerrainRead.Steer(terrain, self.Origin, Drift(self.Origin, dt), command.MoveWorld, ref step, sense.Hazards);
             command = command with { MoveWorld = steered, Step = step };
         }
 
@@ -1652,7 +1652,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
 
     // ── 足と頭 ──
 
-    private Vector3 Footwork(BodyFrame self, Vector3 dir, float distance, float reach, RingLayout ring, Venues.Terrain? terrain, float dt)
+    private Vector3 Footwork(BodyFrame self, Vector3 dir, float distance, float reach, RingLayout ring, Venues.Terrain? terrain, float dt, Venues.HazardField? hazards = null)
     {
         _circleTimer -= dt;
         if (_circleTimer <= 0f)
@@ -1731,7 +1731,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         // 逃げる側は、ロープを感じた時に決めて、離れるまで変えない（毎回「広い側」を選び直すと、ロープの真ん中で左右が
         // 入れ替わり続けて離れられない）。守りの最中は、来る拳から離れる側へ逃げる（拳の方へ寄らない）。レビュー指摘。
         // ロープの無い足場の会場（terrain がある）では、背中側の「縁」は足場の端の危なさ（地形の読み、docs/plans/STAGES_PLAN.md §1.2）。
-        var (behind, roomySide) = terrain is null ? RopeBehind(self.Origin, dir, lateral, reach, ring) : TerrainRead.Behind(terrain, self.Origin, dir, lateral, reach);
+        var (behind, roomySide) = terrain is null ? RopeBehind(self.Origin, dir, lateral, reach, ring) : TerrainRead.Behind(terrain, self.Origin, dir, lateral, reach, hazards);
         if (behind <= 0f)
         {
             _ropeEscapeSide = 0f;

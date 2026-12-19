@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 148; // 148: 柄を握り込んだ手首のトルクの上限 GripWristMaxTorque 20 → 30 N·m（刀の斬り込みの刃筋のずれ 20° 以上 73 % → 59 %、枝 claude/katana-grip-body）。147: 統合（master の 146 = 蹴り・踏みつけの突っ張りの下限 KickStrutShare、枝 claude/ground-stomp ＋ 枝 claude/stages-plan の 146 = 床の物（落ちた武器も）を 0.35 m から握れる FloorGraspReach と狙う投げ、掴みの段 G）。145: 統合（枝 claude/stage-s1-building-21058f の 144 = 床の衝撃を足の下の面の材質で・床の衝撃に上限なし・打撲の越えた分で臓器が裂ける、と 枝 claude/stage-g-grab-ecc446 の 144 = 脚の支えが握った手にぶら下がる重さ（Fighter.HandLoad）も持つ）。143: 統合（枝 claude/graze-no-carve の 142 = 肘の関節は肉の保持力で外れる と 枝 claude/severed-fist-b8b3f9 の 135 = 切れた手が武器を放すと素手のボクセルの拳）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 149; // 149: 柄を握り込んだ手首のトルクの上限 GripWristMaxTorque 20 → 30 N·m（刀の斬り込みの刃筋のずれ 20° 以上 73 % → 59 %、枝 claude/katana-grip-body-4ce172）。148: 長剣・片手剣の柄の芯を丸棒から平たい板へ（Weapon.FlatTang、折れの測りは docs/VOXEL_WEAPONS.md §3.1）。147: 統合（master の 146 = 蹴り・踏みつけの突っ張りの下限 KickStrutShare、枝 claude/ground-stomp ＋ 枝 claude/stages-plan の 146 = 床の物（落ちた武器も）を 0.35 m から握れる FloorGraspReach と狙う投げ、掴みの段 G）。145: 統合（枝 claude/stage-s1-building-21058f の 144 = 床の衝撃を足の下の面の材質で・床の衝撃に上限なし・打撲の越えた分で臓器が裂ける、と 枝 claude/stage-g-grab-ecc446 の 144 = 脚の支えが握った手にぶら下がる重さ（Fighter.HandLoad）も持つ）。143: 統合（枝 claude/graze-no-carve の 142 = 肘の関節は肉の保持力で外れる と 枝 claude/severed-fist-b8b3f9 の 135 = 切れた手が武器を放すと素手のボクセルの拳）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

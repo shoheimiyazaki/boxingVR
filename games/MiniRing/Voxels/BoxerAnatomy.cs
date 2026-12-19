@@ -74,6 +74,15 @@ public static class BoxerAnatomy
     public const byte DarkTrousers = 33;
     public const byte GreenShirt = 34;
 
+    /// <summary>解体現場の壁（docs/plans/STAGES_PLAN.md 段 S1c）: コンクリート。物性は <see cref="MaterialTable.Concrete"/>。</summary>
+    public const byte Concrete = 35;
+
+    /// <summary>れんが（<see cref="MaterialTable.Brick"/>）。</summary>
+    public const byte Brick = 36;
+
+    /// <summary>目地のモルタル（<see cref="MaterialTable.Mortar"/>）。</summary>
+    public const byte Mortar = 37;
+
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
 
@@ -155,6 +164,9 @@ public static class BoxerAnatomy
         new VoxelMaterial("white shirt", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.92f, 0.92f, 0.9f), Rgb(0.92f, 0.92f, 0.9f), Stainable: 0.9f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("dark trousers", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.12f, 0.12f, 0.15f), Rgb(0.12f, 0.12f, 0.15f), Stainable: 0.4f, Mechanics: MaterialTable.Cloth),
         new VoxelMaterial("green shirt", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.2f, 0.45f, 0.32f), Rgb(0.2f, 0.45f, 0.32f), Stainable: 0.6f, Mechanics: MaterialTable.Cloth),
+        new VoxelMaterial("concrete", VoxelTissue.Solid, MaterialTable.MasonryToughness, false, Rgb(0.6f, 0.59f, 0.56f), Rgb(0.66f, 0.65f, 0.62f), Stainable: 0.5f, Mechanics: MaterialTable.Concrete),
+        new VoxelMaterial("brick", VoxelTissue.Solid, MaterialTable.MasonryToughness, false, Rgb(0.62f, 0.27f, 0.18f), Rgb(0.68f, 0.33f, 0.22f), Stainable: 0.5f, Mechanics: MaterialTable.Brick),
+        new VoxelMaterial("mortar", VoxelTissue.Solid, MaterialTable.MortarToughness, false, Rgb(0.76f, 0.74f, 0.68f), Rgb(0.8f, 0.78f, 0.72f), Stainable: 0.5f, Mechanics: MaterialTable.Mortar),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>

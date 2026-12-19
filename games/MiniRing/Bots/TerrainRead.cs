@@ -36,14 +36,37 @@ internal static class TerrainRead
     /// 背中側の危なさ（0..1、<see cref="BoxerBot.RopeBehind"/> の Behind と同じ使い方: 下がる動きを横への動きに替える割合）と、横のどちらが安全か
     /// （<paramref name="lateral"/> の向きを +1）。背中側・左右を腕の長さ <paramref name="reach"/> だけ離れた所の危なさで比べる。
     /// </summary>
-    public static (float Behind, float EscapeSide) Behind(Terrain terrain, Vector3 position, Vector3 dir, Vector3 lateral, float reach)
+    public static (float Behind, float EscapeSide) Behind(Terrain terrain, Vector3 position, Vector3 dir, Vector3 lateral, float reach, HazardField? hazards = null)
     {
         ArgumentNullException.ThrowIfNull(terrain);
         var stand = terrain.StandHeight(position);
-        var behind = Math.Clamp(terrain.Cost(position - (dir * reach), stand) / FullBehind, 0f, 1f);
-        var left = terrain.Cost(position + (lateral * reach), stand);
-        var right = terrain.Cost(position - (lateral * reach), stand);
+        var behind = Math.Clamp(Cost(terrain, hazards, position - (dir * reach), stand) / FullBehind, 0f, 1f);
+        var left = Cost(terrain, hazards, position + (lateral * reach), stand);
+        var right = Cost(terrain, hazards, position - (lateral * reach), stand);
         return (behind, left <= right ? 1f : -1f);
+    }
+
+    /// <summary>
+    /// 立ち位置の危なさ（0..1）: 足場の危なさ（<see cref="Terrain.Cost"/>）と迫る物の危なさ（<see cref="HazardField.Cost"/>、無ければ 0）を、独立の 2 つの見込みとして
+    /// 1 − (1 − 足場)(1 − 迫る物) に合わせる。どちらも同じ足運びの曲げに通す（迫る物で別の逃げ方を書かない）。
+    /// </summary>
+    public static float Cost(Terrain terrain, HazardField? hazards, Vector3 p, float standY)
+    {
+        var footing = terrain.Cost(p, standY);
+        return hazards is null ? footing : 1f - ((1f - footing) * (1f - hazards.Cost(p, standY)));
+    }
+
+    /// <summary><see cref="Cost"/> の水平の勾配 [1/m]（中心差分、幅 <paramref name="h"/>。<see cref="Terrain.CostGradient"/> と同じ幅）。</summary>
+    private static Vector3 CostGradient(Terrain terrain, HazardField? hazards, Vector3 p, float standY, float h = 0.15f)
+    {
+        if (hazards is null)
+        {
+            return terrain.CostGradient(p, standY, h);
+        }
+
+        var dx = Cost(terrain, hazards, p + new Vector3(h, 0f, 0f), standY) - Cost(terrain, hazards, p - new Vector3(h, 0f, 0f), standY);
+        var dz = Cost(terrain, hazards, p + new Vector3(0f, 0f, h), standY) - Cost(terrain, hazards, p - new Vector3(0f, 0f, h), standY);
+        return new Vector3(dx, 0f, dz) / (2f * h);
     }
 
     /// <summary>
@@ -55,17 +78,17 @@ internal static class TerrainRead
     /// ステップも 1. で縮める（脚のバネで端の外へ跳ばない）。危なさは、今立っている面から見て、体の流れ <paramref name="velocity"/> の
     /// <see cref="Anticipation"/> 秒先の位置で読む。
     /// </summary>
-    public static Vector3 Steer(Terrain terrain, Vector3 position, Vector3 velocity, Vector3 move, ref Vector3 step)
+    public static Vector3 Steer(Terrain terrain, Vector3 position, Vector3 velocity, Vector3 move, ref Vector3 step, HazardField? hazards = null)
     {
         ArgumentNullException.ThrowIfNull(terrain);
         var stand = terrain.StandHeight(position);
         position += new Vector3(velocity.X, 0f, velocity.Z) * Anticipation;
-        var gradient = terrain.CostGradient(position, stand);
+        var gradient = CostGradient(terrain, hazards, position, stand);
         var slope = gradient.Length();
-        var here = terrain.Cost(position, stand);
+        var here = Cost(terrain, hazards, position, stand);
         var flat = new Vector3(move.X, 0f, move.Z);
-        step = Hold(terrain, position, stand, step with { Y = 0f }, StepLookahead, here);
-        var held = Hold(terrain, position, stand, flat, Lookahead, here);
+        step = Hold(terrain, hazards, position, stand, step with { Y = 0f }, StepLookahead, here);
+        var held = Hold(terrain, hazards, position, stand, flat, Lookahead, here);
         var retreat = slope < 1e-4f ? Vector3.Zero : gradient / slope * (Retreat * here); // 平らな所（勾配 0）は足さない
         return (held - retreat) with { Y = move.Y };
     }
@@ -74,7 +97,7 @@ internal static class TerrainRead
     /// 向き <paramref name="v"/> を、その向きの <paramref name="reach"/> 先で危なさが今（<paramref name="here"/>）より増える分の割合だけ弱める（離れる向き・平らな向きは変えない）。
     /// 勾配の成分だけを打ち消すと、縁に沿って凹んだ角（床と橋の継ぎ目）へ歩く動きや、縁から勾配の届かない遠さで踏み出した長いステップが止まらないので、動き全体を先の危なさで見る。
     /// </summary>
-    private static Vector3 Hold(Terrain terrain, Vector3 position, float stand, Vector3 v, float reach, float here)
+    private static Vector3 Hold(Terrain terrain, HazardField? hazards, Vector3 position, float stand, Vector3 v, float reach, float here)
     {
         var length = v.Length();
         if (length < 1e-4f)
@@ -82,7 +105,7 @@ internal static class TerrainRead
             return v;
         }
 
-        var rise = terrain.Cost(position + (v / length * reach), stand) - here;
+        var rise = Cost(terrain, hazards, position + (v / length * reach), stand) - here;
         return v * (1f - Math.Clamp(rise / FullBehind, 0f, 1f));
     }
 }
