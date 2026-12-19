@@ -2801,7 +2801,10 @@ public sealed partial class BoxingGame
         var direction = hit.Direction.LengthSquared() > 1e-12f ? Vector3.Normalize(hit.Direction) : Vector3.Normalize(velocity);
         var striker = MathF.Max(attacker.ArticulatedMass(strikerBody, hit.Point, direction, speed), strutMass);
         var struckMass = victim.ArticulatedMass(part.Body.BodyId, hit.Point, direction, speed);
-        var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, struckMass)));
+        // 倒れた相手を真上から蹴る・踏む: 床が相手を支えているので、当たる部位は 10 kg ほどでなく床ごと止まる（近道: FloorSupportShare）。
+        var floorSupport = kick && victim.State != FighterState.Standing ? Math.Clamp(-direction.Y, 0f, 1f) * _tuning.FloorSupportShare : 0f;
+        var floorBacked = struckMass / MathF.Max(1e-3f, 1f - floorSupport);
+        var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, floorBacked)));
         var impulse = (1f + VoxelContact.Restitution) * speed * reduced;
         var impactMass = impulse / speed;
         var (kind, normalized, armHand) = victim.Locate(part.Body.BodyId, hit.Point);
@@ -2815,11 +2818,11 @@ public sealed partial class BoxingGame
         cooldown[(attacker, hand)] = RehitCooldown;
         // 接触が 2 つの剛体だけで渡した分との差を、当たった点に作用・反作用で加える。
         var given = MathF.Abs(Vector3.Dot(hit.ImpulseOnB, hit.Normal));
-        var extra = direction * MathF.Max(0f, impulse - given);
+        var extra = direction * MathF.Max(0f, impulse - given) * (1f - floorSupport); // 床が受けた分は相手の体を動かさない
         var struckState = _world.GetState(part.Body.BodyId);
         var extraBlow = HeadBlow.At(struckState.Position, hit.Point, extra, speed);
         victim.SpreadImpulse(part.Body.BodyId, hit.Point, extra, struckMass); // 当たった部位は質量 × J / M_eff、残りは連なった体の木へ（軽い部位 1 つへ集めない: P9-3）
-        attacker.SpreadImpulse(strikerBody, hit.Point, -extra, striker);
+        attacker.SpreadImpulse(strikerBody, hit.Point, -(extra / MathF.Max(1e-3f, 1f - floorSupport)), striker);
         if (part.Body.BodyId == victim.Parts.Head)
         {
             victim.TwistHead(contactTwist + extraBlow); // 頭がねじられた分だけ脳しんとう（接触の回しと、足した力積の回し）
