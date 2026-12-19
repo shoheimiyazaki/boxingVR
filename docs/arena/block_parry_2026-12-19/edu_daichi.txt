@@ -1,0 +1,70 @@
+  daichi-new vs jin seed 8101: winner 1, weighted 84.7
+  daichi-new vs jin seed 8103: winner -1, weighted 33.2
+  daichi-new vs jin seed 8107: winner 1, weighted 168.0
+  daichi-new vs jin seed 8105: winner 1, weighted 92.5
+  daichi-new vs konrad seed 8101: winner -1, weighted -52.7
+  daichi-new vs konrad seed 8103: winner -1, weighted -14.0
+  daichi-new vs konrad seed 8107: winner -1, weighted 44.6
+  daichi-new vs konrad seed 8105: winner -1, weighted 49.8
+  daichi-new vs edgar seed 8101: winner -1, weighted -5.8
+  daichi-new vs edgar seed 8103: winner -1, weighted -52.2
+  daichi-new vs edgar seed 8105: winner -1, weighted -64.6
+  daichi-new vs sean seed 8101: winner -1, weighted -59.0
+  daichi-new vs edgar seed 8107: winner -1, weighted -75.6
+  daichi-new vs sean seed 8103: winner -1, weighted -60.8
+  daichi-new vs sean seed 8105: winner -1, weighted -30.8
+  daichi-new vs sean seed 8107: winner -1, weighted -33.3
+  daichi-new vs jin seed 8102: winner 1, weighted 44.8
+  daichi-new vs jin seed 8104: winner -1, weighted 0.6
+  daichi-new vs jin seed 8106: winner 1, weighted 111.0
+  daichi-new vs konrad seed 8102: winner -1, weighted -36.7
+  daichi-new vs jin seed 8108: winner 1, weighted 58.3
+  daichi-new vs edgar seed 8102: winner -1, weighted 2.0
+  daichi-new vs konrad seed 8106: winner -1, weighted 39.7
+  daichi-new vs konrad seed 8104: winner -1, weighted 32.8
+  daichi-new vs konrad seed 8108: winner -1, weighted 7.7
+  daichi-new vs sean seed 8102: winner -1, weighted -102.5
+  daichi-new vs edgar seed 8106: winner -1, weighted -18.5
+  daichi-new vs edgar seed 8104: winner -1, weighted -5.2
+  daichi-new vs edgar seed 8108: winner 1, weighted 102.0
+  daichi-new vs sean seed 8104: winner -1, weighted -48.6
+  daichi-new vs sean seed 8106: winner -1, weighted -12.5
+  daichi-new vs sean seed 8108: winner -1, weighted -47.2
+  daichi-old vs jin seed 8103: winner -1, weighted -27.7
+  daichi-old vs jin seed 8107: winner 0, weighted 51.3
+  daichi-old vs jin seed 8101: winner 1, weighted 45.2
+  daichi-old vs jin seed 8105: winner 1, weighted 90.5
+  daichi-old vs konrad seed 8101: winner -1, weighted -52.7
+  daichi-old vs konrad seed 8103: winner -1, weighted -23.0
+  daichi-old vs konrad seed 8107: winner -1, weighted -27.5
+  daichi-old vs edgar seed 8101: winner -1, weighted 32.9
+  daichi-old vs edgar seed 8103: winner -1, weighted -34.2
+  daichi-old vs konrad seed 8105: winner 1, weighted 111.2
+  daichi-old vs edgar seed 8107: winner -1, weighted -75.6
+  daichi-old vs sean seed 8101: winner -1, weighted -81.2
+  daichi-old vs edgar seed 8105: winner -1, weighted -5.4
+  daichi-old vs sean seed 8103: winner -1, weighted -60.8
+  daichi-old vs jin seed 8102: winner 1, weighted 128.1
+  daichi-old vs sean seed 8105: winner -1, weighted 67.4
+  daichi-old vs sean seed 8107: winner -1, weighted 97.8
+  daichi-old vs jin seed 8104: winner -1, weighted 53.5
+  daichi-old vs konrad seed 8102: winner -1, weighted -9.5
+  daichi-old vs jin seed 8106: winner 1, weighted 59.1
+  daichi-old vs jin seed 8108: winner -1, weighted -9.9
+  daichi-old vs edgar seed 8102: winner -1, weighted 43.7
+  daichi-old vs konrad seed 8104: winner -1, weighted 41.9
+  daichi-old vs konrad seed 8106: winner 1, weighted 60.1
+  daichi-old vs konrad seed 8108: winner -1, weighted 13.7
+  daichi-old vs sean seed 8102: winner -1, weighted -102.5
+  daichi-old vs edgar seed 8104: winner 1, weighted 100.0
+  daichi-old vs sean seed 8104: winner -1, weighted -41.5
+  daichi-old vs edgar seed 8106: winner 1, weighted 119.5
+  daichi-old vs edgar seed 8108: winner 1, weighted 131.6
+  daichi-old vs sean seed 8106: winner -1, weighted -12.5
+  daichi-old vs sean seed 8108: winner 1, weighted 188.7
+educonfirm daichi-new: A = block, B = old; opponents jin,konrad,edgar,sean; seeds 8101,8102,8103,8104,8105,8106,8107,8108; 40 s
+weighted score (per bout, mean over opponents): A 4.73 B 27.26 -> n=8 平均の差 -22.522 ± 10.289（95% 区間 -46.851?1.806）符号検定 p=0.7266（+3/-5/=0）ρ=0.71 → 差なし
+win points: A 0.219 B 0.328 -> n=8 平均の差 -0.109 ± 0.073（95% 区間 -0.281?0.062）符号検定 p=0.6250（+1/-3/=4）ρ=0.54 → 差なし
+taken points (per bout, lower is better): A 111.18 B 97.88 -> n=8 平均の差 +13.299 ± 4.867（95% 区間 1.791?24.808）符号検定 p=0.2891（+6/-2/=0）ρ=0.83 → A が上
+done in 374.6s
+

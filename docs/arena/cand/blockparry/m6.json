@@ -1,0 +1,50 @@
+{
+ "jin": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.6
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.6
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": false,
+   "BlockMargin": 0.6
+  }
+ },
+ "sean": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.6
+  }
+ },
+ "daichi": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.6
+  }
+ },
+ "hikaru": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.6
+  }
+ }
+}

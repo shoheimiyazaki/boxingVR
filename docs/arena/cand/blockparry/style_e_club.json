@@ -1,0 +1,66 @@
+{
+ "Name": "club",
+ "Defense": {
+  "Enabled": true,
+  "BlockShare": 0.6,
+  "Horizon": 0.4196,
+  "Margin": 0.45,
+  "ThreatSpeed": 1.5,
+  "HoldTime": 0.5035,
+  "Counter": true,
+  "WatchFists": true,
+  "Mode": 3,
+  "Deflect": 0.5,
+  "Forte": 0.35,
+  "Lead": 0.1,
+  "StepDelay": 0.08392,
+  "HeadTime": 0.2518,
+  "Clearance": 0.6,
+  "Drive": 0,
+  "Bind": 1,
+  "Flat": false,
+  "Reach": true,
+  "Economy": 0.5,
+  "BlockMargin": 0.3,
+  "BlockStay": 0.5,
+  "BlockWhenExposed": false,
+  "InterceptGap": 0.4
+ },
+ "HitAndAway": null,
+ "Lunge": {
+  "Reach": 0.85,
+  "Landing": 0.28,
+  "Settle": 0.3,
+  "Ready": 0,
+  "Ease": 0.3,
+  "Damping": 0.5,
+  "Approach": 1.2
+ },
+ "Aim": {
+  "Gain": 1,
+  "Lead": 0.6,
+  "MaxShift": 0.6,
+  "ForwardGain": 1
+ },
+ "AutoAim": false,
+ "Clearance": null,
+ "Pacing": null,
+ "Rest": 1.007,
+ "TechniqueWeights": null,
+ "MinReach": 0.93,
+ "InnerMinReach": 0.2817,
+ "KeepReach": 0.35,
+ "ClubRange": 1.014,
+ "ClubRest": 1.007,
+ "ClubStandOff": 1.352,
+ "ClubExact": false,
+ "ClubSwingWeights": null,
+ "Ground": {
+  "Variety": {
+   "kesa": 0.5,
+   "sweep": 1,
+   "sweep-cut": 0.5
+  },
+  "VarietyShare": 0.5
+ }
+}

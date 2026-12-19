@@ -1,0 +1,93 @@
+{
+ "jin": {
+  "Defense": {
+   "BlockMargin": 0.0,
+   "BlockStay": 0.0,
+   "Forecast": false,
+   "Early": false,
+   "StrikeSpeed": 12,
+   "HandSpeed": 3.575,
+   "TurnSpeed": 5.958,
+   "ReactDelay": 0.05035,
+   "InterceptGap": 0.15
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "BlockMargin": 0.0,
+   "BlockStay": 0.0,
+   "Forecast": false,
+   "Early": false,
+   "StrikeSpeed": 12,
+   "HandSpeed": 3.575,
+   "TurnSpeed": 5.958,
+   "ReactDelay": 0.05035,
+   "InterceptGap": 0.15,
+   "Mode": 2,
+   "Reach": false,
+   "BlockWhenExposed": false,
+   "Economy": 0.0
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "BlockMargin": 0.0,
+   "BlockStay": 0.0,
+   "Forecast": false,
+   "Early": false,
+   "StrikeSpeed": 12,
+   "HandSpeed": 3.575,
+   "TurnSpeed": 5.958,
+   "ReactDelay": 0.05035,
+   "InterceptGap": 0.15,
+   "Mode": 2,
+   "Reach": false,
+   "BlockWhenExposed": false,
+   "Economy": 0.0
+  }
+ },
+ "sean": {
+  "Defense": {
+   "BlockMargin": 0.0,
+   "BlockStay": 0.0,
+   "Forecast": false,
+   "Early": false,
+   "StrikeSpeed": 12,
+   "HandSpeed": 3.575,
+   "TurnSpeed": 5.958,
+   "ReactDelay": 0.05035,
+   "InterceptGap": 0.15,
+   "Mode": 2,
+   "Reach": false,
+   "BlockWhenExposed": false,
+   "Economy": 0.0
+  }
+ },
+ "daichi": {
+  "Defense": {
+   "BlockMargin": 0.0,
+   "BlockStay": 0.0,
+   "Forecast": false,
+   "Early": false,
+   "StrikeSpeed": 12,
+   "HandSpeed": 3.575,
+   "TurnSpeed": 5.958,
+   "ReactDelay": 0.05035,
+   "InterceptGap": 0.15,
+   "Mode": 2,
+   "Reach": false,
+   "BlockWhenExposed": false,
+   "Economy": 0.0
+  }
+ },
+ "hikaru": {
+  "Defense": {
+   "BlockMargin": 0.0,
+   "BlockStay": 0.0,
+   "HandSpeed": 3.575,
+   "TurnSpeed": 5.958,
+   "ReactDelay": 0.05035,
+   "InterceptGap": 0.15
+  }
+ }
+}

@@ -21,7 +21,10 @@ internal static class WeaponExcitementLab
 
     internal static float TraceUntil { get; set; } = 6f;
 
-    public sealed record BoutScore(string Red, string Blue, int Seed, WeaponExcitement Score, string EventList, string Winner);
+    /// <summary>決着を死とラウンドの終わりだけにする（<c>--deathonly 1</c>。ダウンで終えない団体（VFC）の試合の長さで、刃どうしの接触などを数える）。</summary>
+    internal static bool DeathOnly { get; set; }
+
+    public sealed record BoutScore(string Red, string Blue, int Seed, WeaponExcitement Score, string EventList, string Winner, int Clashes = 0);
 
     public static int Command(Options o)
     {
@@ -51,6 +54,7 @@ internal static class WeaponExcitementLab
             }
         }
 
+        DeathOnly = o.Int("deathonly", 0) != 0;
         TraceDistance = o.Float("dist", 0f) > 0f;
         TraceUntil = o.Float("dist", 0f);
         var bouts = o.Int("bouts", 2, min: 1);
@@ -111,6 +115,7 @@ internal static class WeaponExcitementLab
         var weapons = new WeaponHighlights();
         var steps = (int)MathF.Ceiling(seconds / StepDt);
         var end = seconds;
+        var clashes = 0;
         var decided = false;
         for (var i = 0; i < steps; i++)
         {
@@ -118,6 +123,7 @@ internal static class WeaponExcitementLab
             var t = (i + 1) * StepDt;
             match.Observe(game, t, StepDt);
             weapons.Observe(game, t, StepDt);
+            clashes += game.PlasmaClashes.Count(c => c.Fresh);
             if (TraceDistance && i % 15 == 0 && t < TraceUntil)
             {
                 var d = new System.Numerics.Vector2(game.Player.ChestPosition.X - game.Cpu.ChestPosition.X, game.Player.ChestPosition.Z - game.Cpu.ChestPosition.Z).Length();
@@ -125,7 +131,7 @@ internal static class WeaponExcitementLab
             }
 
             // 決着 = 最初のダウン・死・ラウンドの終わり（数えの後は追い打ちで、勝負はもうついている）
-            if (game.Player.IsDead || game.Cpu.IsDead || game.Player.IsKnockedDown || game.Cpu.IsKnockedDown || game.RoundOver)
+            if (game.Player.IsDead || game.Cpu.IsDead || (!DeathOnly && (game.Player.IsKnockedDown || game.Cpu.IsKnockedDown)) || game.RoundOver)
             {
                 end = t;
                 decided = true;
@@ -142,8 +148,17 @@ internal static class WeaponExcitementLab
             list.Append(CultureInfo.InvariantCulture, $"{e.Time,6:0.00}s  {e.Kind,-12} {(e.Red ? red.Id : blue.Id),-12} 強さ {e.Intensity:0.00}  {e.Note}\n");
         }
 
+        foreach (var (who, control) in new[] { (red.Id, game.PlayerControl), (blue.Id, game.CpuControl) })
+        {
+            if (control is not null && (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is not MiniRing.Bots.SwordsmanBot) { list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  型 {who} {control.GetType().Name}\n"); }
+            if ((control is MiniRing.Bots.DisarmedFallback d2 ? d2.Armed : control) is MiniRing.Bots.SwordsmanBot guard)
+            {
+                list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  守り         {who,-12} 受けの試み {guard.Blocks} 外し {guard.Evasions}\n");
+            }
+        }
+
         var winner = match.Winner > 0 ? red.Id : match.Winner < 0 ? blue.Id : "-";
-        return new BoutScore(red.Id, blue.Id, seed, score, list.ToString(), winner);
+        return new BoutScore(red.Id, blue.Id, seed, score, list.ToString(), winner, clashes);
     }
 
     public static string Report(IReadOnlyList<BoutScore> all, float seconds, int seed, bool events)
@@ -160,7 +175,7 @@ internal static class WeaponExcitementLab
         float Avg(Func<WeaponExcitement, float> f) => all.Count == 0 ? 0f : all.Average(b => f(b.Score));
         sb.Append(CultureInfo.InvariantCulture, $"\n**平均**: 面白さ {Avg(s => s.Score):0.0}（技 {Avg(s => s.Technique):0}・守り {Avg(s => s.Defense):0}・間合い {Avg(s => s.Rhythm):0}・緩急 {Avg(s => s.Pacing):0}・ドラマ {Avg(s => s.Drama):0}・長さ {Avg(s => s.Length):0.00}・無謀 {Avg(s => s.Reckless):0.00}）、")
             .Append(CultureInfo.InvariantCulture, $"決着 {all.Count(b => b.Score.Decided) * 100f / Math.Max(1, all.Count):0}%、平均 {Avg(s => s.Seconds):0.0} 秒、間合いの中 {Avg(s => s.InShare) * 100f:0}%、往復 {Avg(s => s.CyclesPerMinute):0.0}/分、守りなしの被弾 {all.Sum(b => b.Score.UndefendedHits)}/{all.Sum(b => b.Score.Hits)}、相打ち {all.Sum(b => b.Score.Trades)}\n\n");
-        sb.Append("出来事の合計: ").Append(string.Join(" ", WeaponExcitement.TechniqueKinds.Append(HighlightKind.Trade).Select(k => $"{k}={all.Sum(b => b.Score.Counts.GetValueOrDefault(k))}"))).Append("\n\n");
+        sb.Append(CultureInfo.InvariantCulture, $"刃どうしが新しく触れた（ライトセーバー）: {all.Sum(b => b.Clashes)}、全試合の秒 {all.Sum(b => b.Score.Seconds):0}\n\n").Append("出来事の合計: ").Append(string.Join(" ", WeaponExcitement.TechniqueKinds.Append(HighlightKind.Trade).Select(k => $"{k}={all.Sum(b => b.Score.Counts.GetValueOrDefault(k))}"))).Append("\n\n");
         var perChar = all.SelectMany(b => new[] { (b.Red, b.Score), (b.Blue, b.Score) }).GroupBy(p => p.Item1).OrderByDescending(g => g.Average(p => p.Item2.Score));
         sb.Append("キャラごと（出た試合の平均）: ").Append(string.Join("、", perChar.Select(g => $"{g.Key} {g.Average(p => p.Item2.Score):0.0}"))).Append("\n\n");
         if (events)
