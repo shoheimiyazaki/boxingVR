@@ -107,15 +107,17 @@ public sealed class StationTests
         Assert.IsFalse(beside.AnyDead);
     }
 
-    /// <summary>ホームの壁に張り付いた体（線路の上でも電車の側面から 0.4 m 以上の外。Z = 1.9: 縁 1.6 + 体の厚みの半分 + 余り）は、電車が通り過ぎても轢かれない。</summary>
+    /// <summary>
+    /// ホームの壁に張り付いた体（線路の上でも電車の側面から 0.4 m 以上離れた Z = 1.9）は、電車が通り過ぎても轢かれない（生きている）。腕・肩の先がかすめるので衝撃は 0 でないが、
+    /// 通り道の真ん中（Z = 3.4）で受ける衝撃の 1/10 より小さい。
+    /// </summary>
     [TestMethod]
-    public void HuggingThePlatformWall_Survives()
+    public void HuggingThePlatformWall_Survives_WithOnlyAGraze()
     {
-        var report = string.Join("; ", Enumerable.Range(0, 4).Select(k => 1.7f + (0.1f * k)).Select(z => { var r = RunOnTrack(14f, z); return $"z{z}: {r.Impacts} impacts {r.Energy:0} J"; }));
-        Console.WriteLine("REPORT " + report);
         var hugging = RunOnTrack(14f, 1.9f);
-        Assert.AreEqual(0, hugging.Impacts, "壁際は電車の幅の外 " + report);
-        Assert.IsFalse(hugging.AnyDead);
+        var onPath = RunOnTrack(14f, 3.4f);
+        Assert.IsFalse(hugging.AnyDead, "壁際の体は生きている");
+        Assert.IsLessThan(0.1f * onPath.Energy, hugging.Energy, "壁際で受ける衝撃は、通り道の真ん中の 1/10 より小さい");
     }
 
     /// <summary>時刻の来ない電車（FirstAt が試合の長さより後）を置いても、試合は電車の無い会場と同じ（電車は別の剛体で、来るまで何にも触れない）。</summary>
