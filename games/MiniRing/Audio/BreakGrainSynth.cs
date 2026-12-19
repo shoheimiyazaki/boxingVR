@@ -221,8 +221,10 @@ internal static class BreakGrainSynth
             // 床に落ちた肉の欠片・骨の欠片が「ピコ」と音程のある短い鳴りに聞こえていた（ユーザー 2026-12-20、切り落とした腕の破片が跳ねる音）。
             // ガラスの欠片の共鳴器（3〜10 kHz、減衰 8〜12 ms）は、肉・骨が落ちる音には似合わない。肉は低い湿った「ボタッ」（Crunch の肉と同じ作り）、
             // 骨は共鳴器を 3 ms に詰めて音程の出ない短い「コッ」にする（砕ける音の方のガラスはそのまま）。
-            (BreakStyle.Glass, false) => new(0.05f, BodyGain: 0.6f, BodyCutoff: 700f, BodyDecay: 0.015f, CrackleRate: 2000f, CrackleDecay: 0.01f, CrackleGain: 0.2f),
-            (BreakStyle.Glass, true) => new(0.05f, BodyGain: 0.4f, BodyCutoff: 2000f, BodyDecay: 0.006f, Cracks: 3, CrackWindow: 0.004f, CrackLow: 1500f, CrackHigh: 5000f, CrackDecay: 0.003f, CrackGain: 0.45f),
+            // 第 2 版（同日）: 「金属っぽい」。骨の共鳴器（1.5〜5 kHz）と肉の高い方のクリックが金属の「チッ」に聞こえた。共鳴器をやめ、
+            // 肉・骨とも低い帯域のノイズ＋低い打撃（ボタッ・ゴッ）だけにして、クリックは粗く少なく・長めにして水気の粒にする。
+            (BreakStyle.Glass, false) => new(0.07f, BodyGain: 0.8f, BodyCutoff: 450f, BodyDecay: 0.025f, ThumpHz: 110f, ThumpDrop: 0.4f, ThumpDecay: 0.02f, ThumpGain: 0.25f, CrackleRate: 900f, CrackleDecay: 0.02f, CrackleGain: 0.08f),
+            (BreakStyle.Glass, true) => new(0.06f, BodyGain: 0.7f, BodyCutoff: 800f, BodyDecay: 0.014f, ThumpHz: 160f, ThumpDrop: 0.4f, ThumpDecay: 0.012f, ThumpGain: 0.2f, CrackleRate: 1200f, CrackleDecay: 0.012f, CrackleGain: 0.1f),
             (BreakStyle.Crumble, false) => new(0.04f, BodyGain: 0.4f, BodyCutoff: 1500f, BodyDecay: 0.006f, CrackleRate: 3000f, CrackleDecay: 0.012f, CrackleGain: 0.3f),
             (BreakStyle.Crumble, true) => new(0.05f, Cracks: 2, CrackWindow: 0.004f, CrackLow: 1200f, CrackHigh: 3000f, CrackDecay: 0.003f, CrackGain: 0.5f,
                 CrackleRate: 4000f, CrackleDecay: 0.01f, CrackleGain: 0.3f),
