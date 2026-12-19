@@ -48,6 +48,9 @@ public sealed partial class Fighter
         public float Plug { get; set; }
         public float Rate { get; set; }
 
+        /// <summary>次の更新で、今開いている口を全部塞ぐ（熱で焼いて固めた: <see cref="Fighter.Cauterize"/>）。</summary>
+        public bool Seal { get; set; }
+
         // 描画用の傷の場所の覚え（試合に効かない）。
         public Vector3 Wound { get; set; }
 
@@ -157,6 +160,12 @@ public sealed partial class Fighter
         foreach (var source in _bleeds)
         {
             var open = OpenAreaOf(source, body);
+            if (source.Seal)
+            {
+                source.Plug = open; // 焼いて固めた口（この後に別の傷で開いた分は塞がっていない）
+                source.Seal = false;
+            }
+
             source.Plug = MathF.Min(source.Plug, open);
             source.OpenArea = open - source.Plug;
             var rate = t.WoundDischarge * jet * MathF.Sqrt(pressure * source.PressureShare) * (open - source.Plug);
@@ -255,6 +264,39 @@ public sealed partial class Fighter
     /// 出血する所を作る（1 度）: 動脈のある部位ごとに、関節の木で下流の部位の組織の流れを足し、Murray の法則で断面にする。臓器は、心臓・肺は心臓の拍出の全部
     /// （肺は肺の循環の低い圧）、肝臓・腸は自分の組織の流れから。
     /// </summary>
+    /// <summary>
+    /// 熱で焼いて塞ぐ（ライトセーバーの刃、docs/LIGHTSABER.md）: 刃が焼き切ったセル <paramref name="burned"/> に動脈があれば、この部位の動脈の今開いている口を、
+    /// 臓器のセルがあればその臓器の通り道の口を、次の更新で塞ぐ。刃の熱が切り口の組織と血を一瞬で固める（熱の凝固）ので、刃で断った管は噴き出さない。
+    /// 刃が管に触れていなければ塞がない（刀で開いた傷を、刃が皮膚をかすめただけで塞がない）。塞いだ後に別の傷で開いた分は、ふつうに血が出て固まる。
+    /// 臓器を失った働き（心臓が押し出せない等）は塞いでも戻らない。
+    /// </summary>
+    internal void Cauterize(VoxelPart part, IReadOnlyList<RemovedVoxel> burned)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        ArgumentNullException.ThrowIfNull(burned);
+        foreach (var source in _bleeds)
+        {
+            var material = source.Part is null ? source.Organ : BoxerAnatomy.Artery;
+            if ((source.Part is null || ReferenceEquals(source.Part, part)) && Burned(burned, material))
+            {
+                source.Seal = true;
+            }
+        }
+
+        static bool Burned(IReadOnlyList<RemovedVoxel> cells, byte material)
+        {
+            for (var i = 0; i < cells.Count; i++)
+            {
+                if (cells[i].Material == material)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
     private void BuildCirculation(BoxerBody body)
     {
         _circulationReady = true;

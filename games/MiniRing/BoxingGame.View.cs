@@ -50,8 +50,33 @@ public sealed partial class BoxingGame
 
     private readonly List<DecalQuadDraw> _renderDecals = [];
 
-    /// <summary>会場の照明（<see cref="ArenaLook"/>）。</summary>
-    public SceneLighting BuildLighting() => _lighting;
+    /// <summary>会場の照明（<see cref="ArenaLook"/>）に、出ているライトセーバーの刃の光（刃に沿った点光源）を足した物。</summary>
+    public SceneLighting BuildLighting()
+    {
+        var blades = PlasmaBlades();
+        if (blades.Count == 0)
+        {
+            return _lighting;
+        }
+
+        var lights = _lighting.PointLights.ToBuilder();
+        foreach (var blade in blades)
+        {
+            for (var k = 0; k < SaberLightsPerBlade; k++)
+            {
+                var at = Vector3.Lerp(blade.Root, blade.End, (k + 0.5f) / SaberLightsPerBlade);
+                lights.Add(new PointLight(Display.Point(at), SaberLightColor, SaberLightIntensity, Display.Length(SaberLightRange)));
+            }
+        }
+
+        return _lighting with { PointLights = lights.ToImmutable() };
+    }
+
+    // 刃の光（見た目だけ。試合に響かない）: 刃 1 本に点光源 3 つ（根元・中・先）。色は刃のプラズマの表の色、届く距離 1.6 m（リングの床と近くの物を照らす）。
+    private const int SaberLightsPerBlade = 3;
+    private const float SaberLightIntensity = 0.55f;
+    private const float SaberLightRange = 1.6f;
+    private static readonly Vector3 SaberLightColor = new(0.45f, 0.82f, 1f);
 
     /// <summary>リングに落ちる影。</summary>
     public ShadowMapConfig? BuildShadow() => HasRing

@@ -163,7 +163,8 @@ internal sealed class BodyBlood
             {
                 for (var x = 0; x < w; x++)
                 {
-                    if (grid.At(x, y, z) != 0 && !grid.IsOriginalSurface(x, y, z) && Exposed(grid, x, y, z))
+                    // 熱で塞いだ切り口（ライトセーバー、VoxelGrid.IsSealed）からはにじまない。
+                    if (grid.At(x, y, z) != 0 && !grid.IsOriginalSurface(x, y, z) && !grid.IsSealed(grid.Index(x, y, z)) && Exposed(grid, x, y, z))
                     {
                         all.Add(grid.Index(x, y, z));
                     }

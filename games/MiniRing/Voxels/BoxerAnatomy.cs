@@ -83,6 +83,12 @@ public static class BoxerAnatomy
     /// <summary>目地のモルタル（<see cref="MaterialTable.Mortar"/>）。</summary>
     public const byte Mortar = 37;
 
+    /// <summary>
+    /// プラズマ（ライトセーバーの刃: docs/LIGHTSABER.md）。物性は <see cref="MaterialTable.Plasma"/>。刃の格子は当たりの格子でなく、触れた物を熱で取り去る
+    /// （<see cref="MaterialTable.PlasmaHeatFlux"/>）。色の W を 0.5 にして、照明に依らず自分の色で光って見える（白目と同じ明るい面の印）。
+    /// </summary>
+    public const byte Plasma = 38;
+
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
 
@@ -167,6 +173,7 @@ public static class BoxerAnatomy
         new VoxelMaterial("concrete", VoxelTissue.Solid, MaterialTable.MasonryToughness, false, Rgb(0.6f, 0.59f, 0.56f), Rgb(0.66f, 0.65f, 0.62f), Stainable: 0.5f, Mechanics: MaterialTable.Concrete),
         new VoxelMaterial("brick", VoxelTissue.Solid, MaterialTable.MasonryToughness, false, Rgb(0.62f, 0.27f, 0.18f), Rgb(0.68f, 0.33f, 0.22f), Stainable: 0.5f, Mechanics: MaterialTable.Brick),
         new VoxelMaterial("mortar", VoxelTissue.Solid, MaterialTable.MortarToughness, false, Rgb(0.76f, 0.74f, 0.68f), Rgb(0.8f, 0.78f, 0.72f), Stainable: 0.5f, Mechanics: MaterialTable.Mortar),
+        new VoxelMaterial("plasma", VoxelTissue.Solid, MaterialTable.PlasmaToughness, false, new Vector4(0.92f, 0.97f, 1f, 0.5f), new Vector4(0.45f, 0.82f, 1f, 0.5f), Stainable: 0f, Mechanics: MaterialTable.Plasma),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>
