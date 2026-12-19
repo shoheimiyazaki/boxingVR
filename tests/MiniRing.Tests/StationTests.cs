@@ -125,6 +125,20 @@ public sealed class StationTests
         Assert.IsLessThan(0.1f * onPath.Energy, hugging.Energy, "壁際で受ける衝撃は、通り道の真ん中の 1/10 より小さい");
     }
 
+    /// <summary>電車の見た目（通勤電車のモデルと砂利の面）は埋め込まれていて、会場から引ける。見た目だけなので当たりの箱は変わらない。</summary>
+    [TestMethod]
+    public void TrainLook_UsesTheEmbeddedCarModels_AndTheGravelSurface()
+    {
+        Assert.AreEqual(MiniRing.Venues.VenueTrain.CityLook, Station.Trains![0].Look);
+        foreach (var name in new[] { "train-city-a", "train-city-c" })
+        {
+            var (min, max) = RoomAssets.Instance.Scenery(name).Bounds;
+            Assert.IsGreaterThan(0.5f, max.Y - min.Y, name);
+        }
+
+        Assert.IsNotNull(RoomAssets.Instance.Surface("gravel"));
+    }
+
     /// <summary>時刻の来ない電車（FirstAt が試合の長さより後）を置いても、試合は電車の無い会場と同じ（電車は別の剛体で、来るまで何にも触れない）。</summary>
     [TestMethod]
     public void ATrainThatNeverComes_ChangesNothing()

@@ -69,7 +69,7 @@ public sealed class RoomAssets
     private static readonly (string Name, string Asset)[] SurfaceAssets =
     [
         ("concrete", "Concrete034"), ("steel", "Metal063"), ("planks", "Planks037A"), ("asphalt", "Asphalt031"),
-        ("facade-a", "Facade021A"), ("facade-b", "Facade024A"), ("facade-c", "Facade025A"),
+        ("facade-a", "Facade021A"), ("facade-b", "Facade024A"), ("facade-c", "Facade025A"), ("gravel", "Gravel023"),
     ];
 
     /// <summary>会場の部品に貼れる面の名前の一覧（<see cref="Venues.VenuePiece.Look"/>）。</summary>
@@ -80,6 +80,7 @@ public sealed class RoomAssets
     [
         "tower-a", "tower-b", "tower-c", "tower-d", "chimney-large", "water-tower", "tank-large", "factory-c", "factory-h",
         "container-a", "container-b", "barrier", "cone", "work-light", "fence", "dumpster", "street-light", "road",
+        "train-city-a", "train-city-c",
     ];
 
     /// <summary>家具の名前の一覧。</summary>
