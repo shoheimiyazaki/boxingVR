@@ -1,0 +1,337 @@
+#!/usr/bin/env python3
+"""オフラインの実況の試験台（docs/plans/OFFLINE_COMMENTARY_PLAN.md §3.4 の、Python での先回り）。
+
+    py -3 tools/commentary/bench/bench.py --library media_tmp/commentary-corpus/pilot-20 [--library ...]
+        --heldout media_tmp/commentary-corpus/corpus-200 --heldout-bouts b10,b20 --engines teacher,random,a1
+        --judge haiku --out media_tmp/commentary-bench/<名前>
+
+先生（LLM）が話した時点ごとに、各案が「その状態で言う台詞」を出す。比べる物:
+- teacher: 先生がそのとき言った台詞（上限）
+- random:  同じ席の台詞を状態を見ずに引く（下限）
+- a1:      状態の特徴が近い台詞を引く（A1）
+自動の物差し（同じ 8 字の繰り返し・試合に出ていない名前・当たっていない部位）と、Haiku の採点（場面に合うか 1〜5・事実の誤り）を出す。
+採点の Haiku には、どの案の台詞かを見せない（並びも種付きで混ぜる）。
+"""
+import argparse
+import concurrent.futures
+import hashlib
+import json
+import random
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "chunks"))
+import build as chunks  # noqa: E402  K2 の名前の取り出し（names_from_events）を同じ物で使う
+
+SPEAK_KINDS = ("mic", "mic-speaking", "mic-planned")
+# 部位の言い方（K2 と同じ一覧）。当たっていない部位を言った台詞を数える。
+BODY_WORDS = sorted(chunks.BODY_WORDS, key=len, reverse=True)
+NGRAM = 8              # 繰り返しを見る字の長さ（stats.py と同じ）
+RECENT_SECONDS = 6.0   # 「いま当たった部位」とみなす時間
+TOP_K = 5              # A1 が近い順の上位から種で選ぶ数
+
+
+def read_jsonl(path):
+    with open(path, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def load(folder):
+    """フォルダの呼び出し（話した物だけ）と、試合ごとの呼び名。"""
+    folder = Path(folder)
+    rows = [r for r in read_jsonl(folder / "corpus-state.jsonl")
+            if r["kind"] in SPEAK_KINDS and isinstance(r.get("reply"), dict) and r["reply"].get("action") == "speak"
+            and (r["reply"].get("text") or "").strip()]
+    names = {}
+    for b in sorted({r["bout"] for r in rows}):
+        ev = json.loads((folder / f"{b}.events.json").read_text(encoding="utf-8"))
+        n = dict(chunks.names_from_events(folder / f"{b}.events.json"))
+        # 空欄にする名前: K2 の名前（本名・姓・名）に、呼び名と冠詞を外した呼び名を足す。長い順。
+        for side in ("red", "blue"):
+            n[side] = sorted(set(n[side]) | {ev[side], call_name(ev[side])}, key=lambda v: (-len(v), v))
+        n["call"] = {side: call_name(ev[side]) for side in ("red", "blue")}
+        names[b] = n
+    return [dict(r, src=str(folder)) for r in rows], names
+
+
+def slot(text, names):
+    """名前を {red}・{blue} に（長い名前から）。"""
+    pairs = sorted(((n, side) for side in ("red", "blue") for n in names[side]), key=lambda p: -len(p[0]))
+    for n, side in pairs:
+        text = text.replace(n, "{" + side + "}")
+    return text
+
+
+ROUND = re.compile(r"第([0-9０-９一二三四五]+)ラウンド")
+
+
+def fill(text, names, swap, state):
+    """空欄に、いまの試合の呼び名を入れる（場面の主が引いた台詞と逆のコーナーなら入れ替える）。
+    ラウンドの番号は、いまのラウンド（試合の前後・休みは次のラウンドの話もあるので、試合中だけ合わせる）。"""
+    red, blue = names["call"]["red"], names["call"]["blue"]
+    if swap:
+        red, blue = blue, red
+    text = text.replace("{red}", red).replace("{blue}", blue)
+    if state["phase"] == "round" and state.get("round"):
+        text = ROUND.sub(f"第{state['round']}ラウンド", text)
+    return text
+
+
+# 呼び名の頭の冠詞（中継では「ハンマー」と呼ぶ）。
+ARTICLES = ("ザ・",)
+
+
+def call_name(nickname):
+    for a in ARTICLES:
+        if nickname.startswith(a):
+            return nickname[len(a):]
+    return nickname
+
+
+def actor(state):
+    """いまの場面の主（最後の出来事か当たりの主のコーナー）。"""
+    last = None
+    for e in state.get("events") or []:
+        if e.get("who") in ("red", "blue"):
+            last = (e["t"], e["who"])
+    for h in state.get("hits") or []:
+        if h.get("attacker") in ("red", "blue") and (last is None or h["t"] >= last[0]):
+            last = (h["t"], h["attacker"])
+    return last[1] if last else None
+
+
+def features(state):
+    types = {e["type"] for e in state.get("events") or []}
+    if state.get("hits"):
+        types.add("hit")
+    a = actor(state)
+    down = state.get("down") or []
+    rel_down = "none" if not down else ("actor" if a in down else "other") if a else "some"
+    return {"phase": state["phase"], "types": types, "down": rel_down,
+            "busy": min(3, (state.get("hitsLast3s") or 0)), "round": state.get("round", 0)}
+
+
+def similarity(f, g):
+    s = 3.0 * (f["phase"] == g["phase"])
+    union = f["types"] | g["types"]
+    s += 4.0 * (len(f["types"] & g["types"]) / len(union) if union else 1.0)
+    s += 2.0 * (f["down"] == g["down"])
+    s += 1.0 * (f["busy"] == g["busy"])
+    s += 0.5 * (min(f["round"], 3) == min(g["round"], 3))
+    return s
+
+
+def ngrams(text):
+    return {text[i:i + NGRAM] for i in range(len(text) - NGRAM + 1)}
+
+
+class Library:
+    def __init__(self, rows, names):
+        self.items = []
+        for r in rows:
+            n = names[(r["src"], r["bout"])]
+            self.items.append({"seat": r["seat"], "text": slot(r["reply"]["text"], n), "f": features(r["state"]),
+                               "actor": actor(r["state"]), "down": tuple(r["state"].get("down") or []), "parts": parts_in(r["reply"]["text"]), "key": (r["src"], r["bout"], r["n"])})
+        self.by_seat = defaultdict(list)
+        for it in self.items:
+            self.by_seat[it["seat"]].append(it)
+
+
+def engine_random(lib, row, rng, used):
+    pool = [it for it in lib.by_seat[row["seat"]] if it["text"] not in used]
+    return rng.choice(pool)
+
+
+def parts_in(text):
+    """台詞が言っている部位の言い方（2 字以上。長い言い方を先に取る）。"""
+    found, rest = set(), text
+    for w in BODY_WORDS:
+        if len(w) >= 2 and w in rest:
+            found.add(w)
+            rest = rest.replace(w, "")
+    return found
+
+
+def engine_a1(lib, row, rng, used, recent, ctx):
+    f = features(row["state"])
+    scored = []
+    for it in lib.by_seat[row["seat"]]:
+        if it["text"] in used:
+            continue
+        s = similarity(f, it["f"])
+        overlap = len(ngrams(it["text"]) & recent)
+        s -= 0.5 * min(overlap, 6)
+        s -= 3.0 * sum(1 for w in it["parts"] if w not in ctx)  # いま当たっていない部位を言う台詞は下げる
+        scored.append((s, it["key"], it))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return rng.choice(scored[:TOP_K])[2]
+
+
+def swap_corners(item, state):
+    """引いた台詞のコーナーを、いまの場面に合わせて入れ替えるか。
+    片方だけが倒れている場面どうしなら倒れている側で合わせ（台詞の主語は倒れた選手のことが多い）、それ以外は場面の主で合わせる。"""
+    down = tuple(state.get("down") or [])
+    if len(down) == 1 and len(item["down"]) == 1:
+        return down[0] != item["down"][0]
+    now = actor(state)
+    return bool(now and item["actor"] and now != item["actor"])
+
+
+def recent_parts(state_rows, i):
+    """i 番目の呼び出しの前 RECENT_SECONDS 秒に当たった部位の文字。"""
+    t = state_rows[i]["t"]
+    words = set()
+    for r in state_rows[: i + 1]:
+        for h in r["state"].get("hits") or []:
+            if h["t"] >= t - RECENT_SECONDS:
+                words.add(h.get("region") or "")
+                words.add(h.get("zone") or "")
+    return " ".join(words)
+
+
+def auto_metrics(lines, names, all_names, parts_ctx):
+    grams = Counter()
+    rep = tot = 0
+    foreign = wrong_part = 0
+    mine = set(names["red"]) | set(names["blue"]) | set(names["call"].values())
+    for text, ctx in zip(lines, parts_ctx):
+        g = ngrams(text)
+        rep += sum(1 for x in g if grams[x])
+        tot += len(g)
+        grams.update(g)
+        if any(n in text for n in all_names - mine if len(n) >= 2 and not any(n in m for m in mine)):
+            foreign += 1
+        rest = text
+        for w in BODY_WORDS:
+            if w in rest:
+                if len(w) >= 2 and w not in ctx:
+                    wrong_part += 1
+                    break
+                rest = rest.replace(w, "")
+    return {"repeat8": rep / tot if tot else 0.0, "foreign_name": foreign, "wrong_part": wrong_part, "lines": len(lines)}
+
+
+def describe(state, names):
+    """採点の Haiku に見せる場面（事実だけ）。"""
+    nm = names["call"]
+    ev = [f'{e["t"]:.1f}s {e["type"]} {nm.get(e.get("who"), "")} {e.get("text") or ""}'.strip() for e in (state.get("events") or [])[-5:]]
+    hits = [f'{h["t"]:.1f}s {nm.get(h["attacker"], "?")}の{h.get("limb") or ""} → {nm.get(h["victim"], "?")}の{h.get("region") or h.get("zone") or ""}' for h in (state.get("hits") or [])[-4:]]
+    down = [nm[c] for c in state.get("down") or [] if c in nm]
+    return (f'段階 {state["phase"]}・第{state.get("round", 0)}ラウンド・倒れている選手 {"、".join(down) or "なし"}\n'
+            f'直前の出来事: {" / ".join(ev) or "なし"}\n直前の当たり: {" / ".join(hits) or "なし"}')
+
+
+JUDGE_PROMPT = """あなたは格闘技中継の台詞の採点者です。各項目の「場面」は、そのとき画面と記録から分かる事実です（ここに無いことが起きていた可能性もあります）。
+選手の経歴や戦績を言う台詞は、場面に無くても誤りとしません。
+各項目の台詞を、次の 2 つで採点してください。
+- fit: その場面で言う台詞としての合い方（5 = その瞬間にぴったり、3 = 言っても不自然ではない、1 = 場面と関係ない・時機が違う）
+- error: 場面と矛盾する事実（倒れていない選手を倒れたと言う・当たっていない部位・違う選手の名前・終わった試合を始まると言う など）があれば 1、無ければ 0
+答えは JSON の配列だけ: [{"id": "...", "fit": n, "error": 0|1}, ...]（説明は書かない）
+
+"""
+
+
+def judge(items, model):
+    prompt = JUDGE_PROMPT + "\n\n".join(f'id: {it["id"]}\n場面:\n{it["scene"]}\n台詞: {it["line"]}' for it in items)
+    for _ in range(2):
+        p = subprocess.run(["claude", "-p", "--model", model], input=prompt, capture_output=True, text=True, encoding="utf-8", timeout=600)
+        m = re.search(r"\[.*\]", p.stdout, re.S)
+        if p.returncode == 0 and m:
+            try:
+                return {str(x["id"]): x for x in json.loads(m.group(0))}
+            except (json.JSONDecodeError, KeyError, TypeError):
+                pass
+    raise RuntimeError(f"採点が読めません: {p.stderr[-300:]} {p.stdout[-300:]}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--library", action="append", required=True)
+    ap.add_argument("--heldout", required=True)
+    ap.add_argument("--heldout-bouts", required=True, help="b1,b2,...（この試合は引く元から外す）")
+    ap.add_argument("--engines", default="teacher,random,a1")
+    ap.add_argument("--judge", default="")
+    ap.add_argument("--parallel", type=int, default=6)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+
+    held = set(a.heldout_bouts.split(","))
+    lib_rows, lib_names = [], {}
+    for folder in a.library:
+        rows, names = load(folder)
+        src = str(Path(folder))
+        keep = [r for r in rows if not (Path(r["src"]) == Path(a.heldout) and r["bout"] in held)]
+        lib_rows += keep
+        lib_names.update({(src, b): n for b, n in names.items()})
+    lib = Library(lib_rows, lib_names)
+    h_rows, h_names = load(a.heldout)
+    all_names = {n for v in list(lib_names.values()) + list(h_names.values()) for side in ("red", "blue") for n in v[side]}
+    engines = a.engines.split(",")
+
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    results = defaultdict(lambda: defaultdict(list))  # engine -> bout -> [line]
+    scenes = defaultdict(list)
+    ctxs = defaultdict(list)
+    for bout in sorted(held, key=lambda b: int(b[1:])):
+        rows = sorted([r for r in h_rows if r["bout"] == bout], key=lambda r: (r["t"], r["n"]))
+        if not rows:
+            raise SystemExit(f"{a.heldout} に {bout} の呼び出しがありません")
+        names = h_names[bout]
+        seed = int(hashlib.sha256(bout.encode()).hexdigest()[:8], 16)
+        state = {e: {"rng": random.Random(seed), "used": set(), "recent": []} for e in engines}
+        for i, r in enumerate(rows):
+            scenes[bout].append(describe(r["state"], names))
+            ctxs[bout].append(recent_parts(rows, i))
+            for e in engines:
+                st = state[e]
+                if e == "teacher":
+                    line = r["reply"]["text"]
+                else:
+                    recent = set().union(*[ngrams(x) for x in st["recent"][-5:]]) if st["recent"] else set()
+                    it = engine_random(lib, r, st["rng"], st["used"]) if e == "random" else engine_a1(lib, r, st["rng"], st["used"], recent, ctxs[bout][-1])
+                    st["used"].add(it["text"])
+                    line = fill(it["text"], names, swap=swap_corners(it, r["state"]), state=r["state"])
+                st["recent"].append(line)
+                results[e][bout].append(line)
+
+    summary = {}
+    for e in engines:
+        ms = [auto_metrics(results[e][b], h_names[b], all_names, ctxs[b]) for b in results[e]]
+        n = sum(m["lines"] for m in ms)
+        summary[e] = {"lines": n, "repeat8": sum(m["repeat8"] * m["lines"] for m in ms) / n,
+                      "foreign_name": sum(m["foreign_name"] for m in ms) / n, "wrong_part": sum(m["wrong_part"] for m in ms) / n}
+
+    if a.judge:
+        jobs = []
+        for b in results[engines[0]]:
+            items = [{"id": f"{b}-{i}-{e}", "scene": scenes[b][i], "line": results[e][b][i]} for e in engines for i in range(len(scenes[b]))]
+            random.Random(b).shuffle(items)
+            for k in range(0, len(items), 30):
+                jobs.append(items[k:k + 30])
+        scores = {}
+        with concurrent.futures.ThreadPoolExecutor(a.parallel) as ex:
+            for got in ex.map(lambda j: judge([{"id": x["id"], "scene": x["scene"], "line": x["line"]} for x in j], a.judge), jobs):
+                scores.update(got)
+        for e in engines:
+            got = [v for k, v in scores.items() if k.endswith("-" + e)]
+            summary[e]["judged"] = len(got)
+            summary[e]["fit"] = sum(float(x["fit"]) for x in got) / len(got) if got else None
+            summary[e]["error"] = sum(int(x["error"]) for x in got) / len(got) if got else None
+        (out / "judge.json").write_text(json.dumps(scores, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    (out / "lines.json").write_text(json.dumps({e: results[e] for e in engines}, ensure_ascii=False, indent=1), encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"| 案 | 台詞 | 繰り返し 8 字 | 出ていない名前 | 当たっていない部位 | 合い（1〜5） | 事実の誤り |")
+    print("|---|---|---|---|---|---|---|")
+    for e, s in summary.items():
+        fit = f'{s["fit"]:.2f}' if s.get("fit") is not None else "-"
+        err = f'{100 * s["error"]:.0f} %' if s.get("error") is not None else "-"
+        print(f'| {e} | {s["lines"]} | {100 * s["repeat8"]:.1f} % | {100 * s["foreign_name"]:.1f} % | {100 * s["wrong_part"]:.1f} % | {fit} | {err} |')
+
+
+if __name__ == "__main__":
+    main()
