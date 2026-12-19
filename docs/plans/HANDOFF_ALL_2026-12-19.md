@@ -31,7 +31,6 @@
 | 9 | 打撃音（Woosh）の傷の層・刃の音 | `worktree-hit-sound-refs`（537e8aa3） | `docs/plans/HANDOFF_HIT_SOUND_2026-12-19.md`（この文書と同時に master に追加） | 場面の動画は前の会話で送信済み（パスなし） | master にまだ無い。耳で聞いての確認が要る |
 | 10 | オフライン軽量 TTS・実況 | `claude/offline-commentary-plan`（f2184bab） | `docs/plans/HANDOFF_OFFLINE_COMMENTARY_2026-12-19.md`（同上）・`docs/plans/OFFLINE_COMMENTARY_PLAN.md` | なし | 次は 200 試合の収集（約 $67）。ユーザーの判断 |
 | 11 | ラボ（RagdollBalanceVGV）の武器の技 | リポジトリ `E:/repos/ClaudeProjects/RagdollBalanceVGV`、枝 `lab/weapon-forms`（cdd8c91） | 同リポジトリの `docs/HANDOFF_weapon-forms_2026-12-19.md` | `vgv-media/weapon-forms/` | バット 12 技はコミット済み。次は剣と盾（突き・斬り下ろし・横払い・盾打ち）。本体へ移すのは `tools/upstream.sh` |
-| 12 | CFD 社の研究説明スライド（本プロジェクトとは別） | `E:\repos\ClaudeProjects\myvrgame1` で作業していたが成果物の場所は未確認 | `docs/plans/HANDOFF_CFD_SLIDES_2026-12-19.md`（同上。情報が少ない） | なし | ユーザーの入力待ち（質問の中身は文書） |
 | 13 | 守りの調査の続き（§20.4 の 6'） | 枝 `claude/gallant-kirch-5b73fb`（aa9bea34、未マージ。**捨ててよい**）。記録は `docs/arena/forecast_reach_2026-12-19/` | `HANDOFF_INTEGRATOR` §3 項目 3 | なし | `turned` 条件を予測とのずれで決め直す案から |
 
 ## 3. 取り込みの順の案（まとめセッションが決める）
