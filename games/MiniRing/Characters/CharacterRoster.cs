@@ -246,7 +246,7 @@ public static class CharacterRoster
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
                 var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves, FlowOverrides = source.Flows, MindScript = MindScriptOf(dto.Mind, source), MindParams = MindParamsOf(dto.Mind) };
-                if (character.FlowOverrides is { Count: > 0 } && (character.Weapon != WeaponKind.Katana || character.WeaponStyle is null))
+                if (character.FlowOverrides is { Count: > 0 } && (Weapon.HandlingOf(character.Weapon) != WeaponKind.Katana || character.WeaponStyle is null))
                 {
                     throw new InvalidDataException("flow ????????????????");
                 }
@@ -551,7 +551,8 @@ public static class CharacterRoster
         "staff" or "bo" => WeaponKind.Staff,
         "jo" => WeaponKind.Jo,
         "bat" => WeaponKind.Bat,
-        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat）。"),
+        "lightsaber" => WeaponKind.Lightsaber,
+        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber）。"),
     };
 
     private static Vector3 Color(float[]? rgb, string field)

@@ -302,6 +302,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         }
 
         var impactAudio = new ImpactAudio();
+        var plasmaAudio = new PlasmaAudio();
         var audioTimeline = new ImpactTimeline();
         var videoPath = Path.ChangeExtension(outPath, ".video.mp4");
         var wavPath = Path.ChangeExtension(outPath, ".wav");
@@ -659,12 +660,27 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             Mix(audio, SeverSound.Synthesize(sever.Strength, step), at, 1f);
                         }
 
+                        foreach (var pcm in audioOn ? plasmaAudio.Step(game, stepDt, step) : [])
+                        {
+                            Mix(audio, pcm, at, 1f);
+                        }
+
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。
                         foreach (var broken in game.BrokenBones)
                         {
                             flashes.Add(("BROKEN!", Gold, time + (1.2f * speed)));
                             log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
                                 $"bone broken at {time:0.0} s (video {at:0.0} s): {(broken.Victim == game.Player ? "red" : "blue")} {broken.Part}"));
+                        }
+
+                        // ライトセーバーの刃どうしが触れ合った（新しく触れた瞬間だけ）: 動画のどこを見ればよいか。
+                        foreach (var clash in game.PlasmaClashes)
+                        {
+                            if (clash.Fresh)
+                            {
+                                log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                    $"plasma clash at {time:0.00} s (video {at:0.0} s): approach {clash.ApproachSpeed:0.0} m/s"));
+                            }
                         }
 
                         if (untilKo && endAt is null && game.RoundOver)
@@ -1211,6 +1227,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         MiniRing.Weapons.WeaponKind.Jo => "杖",
         MiniRing.Weapons.WeaponKind.Bat => "バット",
         MiniRing.Weapons.WeaponKind.IronSword => "剣",
+        MiniRing.Weapons.WeaponKind.Lightsaber => "ライトセーバー",
         _ => null,
     };
 

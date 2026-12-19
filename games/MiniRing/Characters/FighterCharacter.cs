@@ -166,6 +166,7 @@ public sealed record FighterCharacter(string Id, string Name, string Reading, st
         WeaponKind.Staff => "六尺棒",
         WeaponKind.Jo => "杖",
         WeaponKind.Bat => "バット",
+        WeaponKind.Lightsaber => "ライトセーバー",
         _ => weapon.ToString(),
     };
 

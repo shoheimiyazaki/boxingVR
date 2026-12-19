@@ -134,7 +134,7 @@ public static class MaterialTable
     // すね 248 → 248 N・腿 424 → 138 N（腿は CT の大腿骨の真ん中の断面が 2〜3 セルしかなく、本物より弱め: docs/DEBT.md「左右の部位の格子と CT の体」）。
 
     /// <summary>皮質骨（人の値）。</summary>
-    public static VoxelMechanics HumanBone { get; } = new(1900f, 25e6f, 0.0005f, Tensile: 150e6f, Stiffness: 17e9f);
+    public static VoxelMechanics HumanBone { get; } = new(1900f, 25e6f, 0.0005f, Tensile: 150e6f, Stiffness: 17e9f, Ablation: BoneAblation);
 
     /// <summary>脊髄（人の値）: 柔らかく弱い神経組織（脳より少し弱い）。</summary>
     public static VoxelMechanics HumanCord { get; } = new(1040f, 0.05e6f, 0.005f);
@@ -146,28 +146,28 @@ public static class MaterialTable
     public static VoxelMechanics HumanBrain { get; } = new(1040f, 0.12e6f, 0.005f);
 
     /// <summary>布（トランクス・帯。人の値の扱い）。</summary>
-    public static VoxelMechanics HumanCloth { get; } = new(1100f, 1.2e6f, 0.005f, Friction: ClothFriction);
+    public static VoxelMechanics HumanCloth { get; } = new(1100f, 1.2e6f, 0.005f, Friction: ClothFriction, Ablation: CharAblation);
 
     /// <summary>革（靴。人の値の扱い）。</summary>
-    public static VoxelMechanics HumanLeather { get; } = new(1100f, 2.0e6f, 0.004f, Friction: ShoeFriction);
+    public static VoxelMechanics HumanLeather { get; } = new(1100f, 2.0e6f, 0.004f, Friction: ShoeFriction, Ablation: CharAblation);
 
     /// <summary>グローブの革（密度は近道: <see cref="GloveLeather"/>）。</summary>
-    public static VoxelMechanics HumanGloveLeather { get; } = new(492f, 2.0e6f, 0.004f, Friction: GloveFriction);
+    public static VoxelMechanics HumanGloveLeather { get; } = new(492f, 2.0e6f, 0.004f, Friction: GloveFriction, Ablation: CharAblation);
 
     /// <summary>グローブの詰め物（発泡材。密度は近道: <see cref="Padding"/>）。</summary>
-    public static VoxelMechanics HumanPadding { get; } = new(53.7f, 0.15e6f, 0.008f);
+    public static VoxelMechanics HumanPadding { get; } = new(53.7f, 0.15e6f, 0.008f, Ablation: CharAblation);
 
     /// <summary>焼き入れした鋼（人の値）: 降伏 600MPa、引張 1.5GPa、ヤング率 200GPa、密度 7800 kg/m³。</summary>
-    public static VoxelMechanics HumanIron { get; } = new(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f, Friction: WeaponFriction);
+    public static VoxelMechanics HumanIron { get; } = new(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f, Friction: WeaponFriction, Ablation: IronAblation);
 
     /// <summary>ガラス（人の値。出典は <see cref="Glass"/>）。</summary>
-    public static VoxelMechanics HumanGlass { get; } = new(2500f, 50e6f, 0.0001f, Tensile: 50e6f, Stiffness: 70e9f, Friction: WeaponFriction);
+    public static VoxelMechanics HumanGlass { get; } = new(2500f, 50e6f, 0.0001f, Tensile: 50e6f, Stiffness: 70e9f, Friction: WeaponFriction, Ablation: GlassAblation);
 
     /// <summary>陶器（人の値。出典は <see cref="Ceramic"/>）。</summary>
-    public static VoxelMechanics HumanCeramic { get; } = new(2400f, 45e6f, 0.0001f, Tensile: 45e6f, Stiffness: 80e9f, Friction: WeaponFriction);
+    public static VoxelMechanics HumanCeramic { get; } = new(2400f, 45e6f, 0.0001f, Tensile: 45e6f, Stiffness: 80e9f, Friction: WeaponFriction, Ablation: CeramicAblation);
 
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
-    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction);
+    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction, Ablation: CharAblation);
 
     /// <summary>手の組織（2026-11-25 までの木の値。近道: <see cref="Hand"/>）。</summary>
     public static VoxelMechanics HumanHand { get; } = new(313f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f);
@@ -284,4 +284,55 @@ public static class MaterialTable
 
     /// <summary>手の組織の削れにくさ（木の値の代用。<see cref="Hand"/>）。</summary>
     public const float HandToughness = WoodToughness;
+
+    // ── 熱で取り去る（プラズマの刃、2026-12-19。docs/LIGHTSABER.md）: 触れたセルに熱を注ぎ、セル 1 つを取り去るのに要る熱
+    // （密度 × 体積 × <see cref="VoxelMechanics.Ablation"/> [J/kg]）を超えた所で消える。水の多い組織は沸かして飛ばす、金属・ガラス・陶器は融かす、
+    // 木・布・革は焦がして崩す。押す力の当たり（VoxelContact）とは別の現象で、圧力の式は使わない（強さ・たわみはここに効かない）。
+    // 値は文献の比熱・潜熱から出した概算（相似の倍率は掛けない: 熱の量で、応力でない）。
+
+    /// <summary>
+    /// 水の多い軟組織（皮膚・筋肉・臓器・脳・脊髄、<see cref="VoxelMechanics.Ablation"/> を持たない材質の既定）: 37 → 100 °C に温める 4.2 kJ/(kg·K) × 63 K ≈ 0.26 MJ/kg と、
+    /// 水の蒸発熱 2.26 MJ/kg の和。組織の 7 割ほどが水で、残り（たんぱく質・脂肪）を焦がす熱がほぼ同じ程度なので、水の値をそのまま使う。
+    /// </summary>
+    public const float WaterTissueAblation = 2.6e6f;
+
+    /// <summary>皮質骨: 水は 1 割ほど（0.27 MJ/kg）。無機質は沸かず、コラーゲンが焦げて（〜600 °C まで 1.3 kJ/(kg·K)）崩れる: 0.75 + 0.27 + 熱分解 ≈ 1.8 MJ/kg。</summary>
+    public const float BoneAblation = 1.8e6f;
+
+    /// <summary>鋼を融かす: 20 → 1500 °C に 0.45 kJ/(kg·K) × 1480 K ≈ 0.67 MJ/kg と融解熱 0.27 MJ/kg の和。融けた鉄は刃の熱と流れで飛ぶとみる（蒸発まではさせない）。</summary>
+    public const float IronAblation = 0.95e6f;
+
+    /// <summary>ソーダ石灰ガラスを融かす: 〜1000 °C まで 0.84 kJ/(kg·K) と融解の分。</summary>
+    public const float GlassAblation = 1.0e6f;
+
+    /// <summary>陶器（磁器）を融かす: 〜1600 °C まで 0.9 kJ/(kg·K) と融解の分。</summary>
+    public const float CeramicAblation = 1.7e6f;
+
+    /// <summary>木・布・革・発泡材を焦がして崩す: 乾いた有機物を〜400 °C まで（1.7 kJ/(kg·K)）と含んだ水・熱分解の分。</summary>
+    public const float CharAblation = 1.5e6f;
+
+    /// <summary>材質 <paramref name="mechanics"/> の 1 kg を熱で取り去るのに要る熱 [J/kg]（値が無ければ水の多い組織）。</summary>
+    public static float AblationOf(VoxelMechanics mechanics)
+    {
+        ArgumentNullException.ThrowIfNull(mechanics);
+        return mechanics.Ablation ?? WaterTissueAblation;
+    }
+
+    /// <summary>
+    /// プラズマ（ライトセーバーの刃）: 磁場で閉じ込めた高温の電離した気体。質量はほとんど無い（物理の剛体の質量に数えない: 刃の格子は当たりの格子でない）。
+    /// 強さ・たわみは押す当たりに使わない（パレットの検査が正の値を求めるので、意味の無い小さな値）。熱で取り去られない（自分が熱源）。
+    /// </summary>
+    public static VoxelMechanics Plasma { get; } = new(0.001f, 1f, 0.01f);
+
+    /// <summary>
+    /// 刃の表面から触れた物へ注ぐ熱の流れ [W/m²]。架空の刃なので、「振った刃は何にも止められずに断つ」（ユーザーの指定: 触れたボクセルは消える）に要る値から決めた:
+    /// 10 m/s で振った刃が鋼のセル（3.5 mm、0.34 g、融かす熱 323 J）を通り抜ける間（刃の太さ + セル ≈ 2.5 cm を 2.5 ms）に融かすには 1.1 × 10¹⁰、
+    /// 肉のセル（1 cm、1.06 g、沸かす熱 2.8 kJ）を 3.1 ms で飛ばすには 0.9 × 10¹⁰ が要る。その 10 倍の余裕をとって 10¹¹（実物の溶接・切断のアーク
+    /// 10⁸〜10¹⁰ W/m² より 1 桁上: 実物には無い強さで、docs/DEBT.md「ライトセーバーの刃」）。動かずに触れたままなら 1 歩（4.2 ms）で、どの材質のセルも消える。
+    /// ゆっくり（0.5 m/s 以下）かすめた鋼は融け切らずに傷む（同じ式の連続: 速さの分岐は無い）。
+    /// </summary>
+    public const float PlasmaHeatFlux = 1e11f;
+
+    /// <summary>プラズマの削れにくさ（刃の格子は当たりで削られない。パレットの検査のための正の値）。</summary>
+    public const float PlasmaToughness = 1f;
 }

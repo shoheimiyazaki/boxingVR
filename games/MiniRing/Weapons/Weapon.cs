@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics;
 using Aigis.Physics.Voxels;
@@ -113,6 +113,13 @@ public enum WeaponKind
 
     /// <summary>店の物: 木のトレイ（44 × 32 cm、縁 1.5 cm）。店員が両手で運ぶ。</summary>
     Tray,
+
+    /// <summary>
+    /// ライトセーバー（両手、docs/LIGHTSABER.md）: 鋼の柄（握り・刃を出す口）と、口から伸びるプラズマの刃（<see cref="PlasmaBlade"/>）。
+    /// 柄の寸法・握る所・切っ先の位置は日本刀と同じ（<see cref="Weapon.HandlingOf(WeaponKind)"/>: 刀の型・握り・構えをそのまま使う）で、刃はまっすぐな円柱。
+    /// 刃は押す当たりを持たず、触れたセルを熱で取り去る。刃どうしは閉じ込めの場で押し合う。質量は柄だけ（プラズマはほぼ質量が無い）。
+    /// </summary>
+    Lightsaber,
 }
 
 /// <summary>
@@ -417,7 +424,15 @@ public sealed class Weapon
         {
             draws.Add(_hands[i].Draw(tint));
         }
+
+        if (Plasma is { Lit: true } plasma)
+        {
+            draws.Add(plasma.Draw(Body.GridToWorld()));
+        }
     }
+
+    /// <summary>ライトセーバーの刃（<see cref="WeaponKind.Lightsaber"/> の、折れていない物だけ）。ほかは null。</summary>
+    public PlasmaBlade? Plasma { get; private set; }
 
     /// <summary>折れて飛んだ破片を、同じ種類の武器として包む。</summary>
     internal static Weapon PieceOf(WeaponKind kind, VoxelBody piece) => new(kind, piece, initializeHand: false) { IsPiece = true };
@@ -463,7 +478,7 @@ public sealed class Weapon
         var id = world.AddDynamicBox(position, orientation, grid.HalfExtents, MassOf(grid));
         if (WornHandOf(kind) is not { } spec)
         {
-            return new Weapon(kind, new VoxelBody(world, id, grid));
+            return new Weapon(kind, new VoxelBody(world, id, grid)) { Plasma = kind == WeaponKind.Lightsaber ? new PlasmaBlade() : null };
         }
 
         // 手にはめる物: 物の格子と中の手の格子（素手と同じ手のモデル）を同じ剛体に重ねる。質量は材質の密度 × 体積の和
@@ -496,7 +511,7 @@ public sealed class Weapon
     {
         WeaponKind.IronSword => new Vector3((GuardFrom + PommelAt) * 0.5f, 0f, 0f),
         WeaponKind.WoodenClub => new Vector3(-ClubHalfLength + 0.04225f, 0f, 0f),
-        WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat => TwoHandGripsOf(kind).Top,
+        WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat => TwoHandGripsOf(kind).Top,
         WeaponKind.Glove => new Vector3(GloveWristAt, 0f, 0f) - GloveBounds.Center, // 手首（腕の先が手を握る点）。拳の代わりの芯は手首の前（GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Grip,
         _ when PropShapes.IsProp(kind) => PropShapes.Grip(kind),
@@ -512,7 +527,7 @@ public sealed class Weapon
     internal static (float Min, float Max) HandleSpanOf(WeaponKind kind) => kind switch
     {
         WeaponKind.IronSword => (-SwordHalfLength, GuardFrom),
-        WeaponKind.Katana => (-KatanaHalfLength, KatanaGuardAt - KatanaTsubaHalf),
+        WeaponKind.Katana or WeaponKind.Lightsaber => (-KatanaHalfLength, KatanaGuardAt - KatanaTsubaHalf),
         WeaponKind.Longsword => (-LongHalfLength, LongGuardAt - LongGuardHalfThick),
         WeaponKind.WoodenClub or WeaponKind.Bat => (-ClubHalfLength, ClubHalfLength),
         WeaponKind.Staff or WeaponKind.Jo => (-RodOf(kind).HalfLength, RodOf(kind).HalfLength),
@@ -527,7 +542,7 @@ public sealed class Weapon
     internal static float HandleRadiusAt(WeaponKind kind, float x) => kind switch
     {
         WeaponKind.IronSword => GripRadius,
-        WeaponKind.Katana => KatanaGripHalfWidth,
+        WeaponKind.Katana or WeaponKind.Lightsaber => KatanaGripHalfWidth,
         WeaponKind.Longsword => LongGripRadius,
         WeaponKind.WoodenClub or WeaponKind.Bat => ClubGripRadius + ((ClubHeadRadius - ClubGripRadius) * MathF.Pow(Math.Clamp((x + ClubHalfLength) / (2f * ClubHalfLength), 0f, 1f), 2f)),
         WeaponKind.Staff or WeaponKind.Jo => RodOf(kind).Radius,
@@ -540,7 +555,7 @@ public sealed class Weapon
     /// 片手剣・こん棒・バット・棒は前の握り（拳を柄に沿わせる、<see cref="AlongGripHand"/>）のまま。片手の構え・型の経路が手首の可動域の中に収まって
     /// いない（こん棒の片手の構えで首・胸に触れ続け、片手剣の構えで胸を削った）ので、経路を測り直してから移す（DEBT「握る拳の形と向き」）。
     /// </summary>
-    public static bool HeldFromAbove(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Longsword;
+    public static bool HeldFromAbove(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword;
 
     /// <summary>
     /// 上から添える握り（<see cref="HeldFromAbove"/>）で、柄が掌を斜めに渡る角 [rad]（<see cref="GripHand"/>: 手首が中立のとき刃と前腕のなす角は 90° − この角）。
@@ -550,10 +565,19 @@ public sealed class Weapon
     /// （<see cref="GripHand.DefaultObliqueRadians"/>）のまま: 型の経路（26 型）が 15° で作ってあり、35° にすると面の肩と胴の割合 .62 → .42・突き .57 → .19 と
     /// 手首で振る形に落ち、床の相手への振りかぶりが頭の上へ出なかった（wristcard konrad 種 1）。経路を作り直すまで（DEBT「握る拳の形と向き」）。
     /// </summary>
-    public static float HandleObliqueOf(WeaponKind kind) => kind == WeaponKind.Katana ? 35f * MathF.PI / 180f : GripHand.DefaultObliqueRadians;
+    public static float HandleObliqueOf(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Lightsaber ? 35f * MathF.PI / 180f : GripHand.DefaultObliqueRadians;
+
+    /// <summary>
+    /// 扱い（型・握り・構え・ボットの教科書）の上で同じ種類の武器: ライトセーバーは柄の寸法・握る所・切っ先が刀と同じなので刀（型の経路・教科書・受けの表を
+    /// そのまま使う）。ほかはその種類のまま。形と材質（当たり・重さ）は種類ごと（<see cref="Build(WeaponKind)"/>）で、扱いだけを寄せる。
+    /// </summary>
+    public static WeaponKind HandlingOf(WeaponKind kind) => kind == WeaponKind.Lightsaber ? WeaponKind.Katana : kind;
+
+    /// <summary><see cref="HandlingOf(WeaponKind)"/> の null を通す版。</summary>
+    public static WeaponKind? HandlingOf(WeaponKind? kind) => kind is { } k ? HandlingOf(k) : null;
 
     /// <summary>両手で握れる武器か（棍棒・日本刀・ロングソード・棒。片手剣の握りは片手ぶんの長さ）。</summary>
-    public static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo || PropShapes.CanTwoHand(kind);
+    public static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo || PropShapes.CanTwoHand(kind);
 
     /// <summary>
     /// 握る柄の芯が、ローカル X の軸からずれている量（Y・Z）。握る拳の見た目（<see cref="GripHand"/>）をここへずらす。椅子の背の柱だけがずれていて、ほかは 0。
@@ -638,7 +662,7 @@ public sealed class Weapon
     {
         switch (kind)
         {
-            case WeaponKind.Katana:
+            case WeaponKind.Katana or WeaponKind.Lightsaber:
                 // 右手は鍔のすぐ下、左手は柄頭（剣道の握り: 両手は柄の両端）。
                 return (new Vector3(KatanaGuardAt - 0.0338f, 0f, 0f), new Vector3(-KatanaHalfLength + 0.03099f, 0f, 0f));
             case WeaponKind.Longsword:
@@ -664,6 +688,7 @@ public sealed class Weapon
         WeaponKind.IronSword => new Vector3(SwordHalfLength, 0f, 0f),
         WeaponKind.WoodenClub or WeaponKind.Bat => new Vector3(ClubHalfLength - 0.02817f, 0f, 0f),
         WeaponKind.Katana => new Vector3(KatanaHalfLength, KatanaSori, 0f),
+        WeaponKind.Lightsaber => new Vector3(KatanaHalfLength, 0f, 0f), // まっすぐな刃の先
         WeaponKind.Longsword => new Vector3(LongHalfLength, 0f, 0f),
         WeaponKind.Staff or WeaponKind.Jo => new Vector3(RodOf(kind).HalfLength - StaffTipInset, 0f, 0f),
         WeaponKind.Glove => new Vector3(GloveFront, 0f, 0f) - GloveBounds.Center, // 拳頭の前の詰め物の外の面（手首の約 12 cm 前: GloveWristAt）
@@ -680,7 +705,7 @@ public sealed class Weapon
     /// </summary>
     public static IReadOnlyList<float> StrikeEndsX(WeaponKind kind) => kind switch
     {
-        WeaponKind.Katana => [TipOf(kind).X, -KatanaHalfLength],
+        WeaponKind.Katana or WeaponKind.Lightsaber => [TipOf(kind).X, -KatanaHalfLength],
         WeaponKind.Longsword => [TipOf(kind).X, LongPommelAt - LongPommelRadius],
         WeaponKind.Bat => [TipOf(kind).X, -ClubHalfLength + 0.02817f], // 頭の端と、握りの端（グリップエンド。先と同じ 2.8cm 手前）
         _ => IsRod(kind) ? [TipOf(kind).X, -TipOf(kind).X] : [TipOf(kind).X],
@@ -729,6 +754,7 @@ public sealed class Weapon
         WeaponKind.IronSword => Sword(),
         WeaponKind.WoodenClub or WeaponKind.Bat => Club(),
         WeaponKind.Katana => Katana(),
+        WeaponKind.Lightsaber => LightsaberHilt(),
         WeaponKind.Longsword => Longsword(),
         WeaponKind.Staff or WeaponKind.Jo => Rod(kind),
         WeaponKind.Glove => Glove(leather),
@@ -971,6 +997,66 @@ public sealed class Weapon
             var ey = p.Y / KatanaGripHalfWidth;
             var ez = p.Z / KatanaGripHalfThick;
             return (ey * ey) + (ez * ez) <= 1f ? BoxerAnatomy.Wood : (byte)0;
+        });
+    }
+
+    // ── ライトセーバー（docs/LIGHTSABER.md）: 柄は刀の柄と同じ長さ・太さ（24 cm、幅 2.5 cm・厚さ 2.0 cm の楕円。握る拳・両手の間隔を刀と同じにする）の鋼。
+    // 鍔の所に刃を出す口（外径 3.2 cm・長さ 1.4 cm の鋼の筒）。刃（プラズマ）は口から刀の切っ先の所まで（66 cm）。格子は刀と同じ大きさ・同じ 3.5 mm のセル
+    // （刀と同じ局所の座標: 握る所・切っ先の値をそのまま使う）。
+
+    /// <summary>刃を出す口の外の半径 [m]。</summary>
+    private const float SaberEmitterRadius = 0.016f;
+
+    /// <summary>刃を出す口の長さ [m]（鍔の所から柄の側へ）。</summary>
+    private const float SaberEmitterLength = 0.014f;
+
+    /// <summary>プラズマの刃の半径 [m]（太さ 2.1 cm）。</summary>
+    internal const float SaberBladeRadius = 0.0105f;
+
+    /// <summary>刃の根元（口の先）の局所 X [m]。</summary>
+    internal const float SaberBladeFrom = KatanaGuardAt + KatanaTsubaHalf;
+
+    /// <summary>刃の先の局所 X [m]（刀の切っ先と同じ）。</summary>
+    internal const float SaberBladeTo = KatanaHalfLength;
+
+    /// <summary>ライトセーバーの柄（鋼）。刃は別の格子（<see cref="PlasmaBlade"/>）。</summary>
+    private static VoxelGrid LightsaberHilt()
+    {
+        var half = new Vector3(KatanaHalfLength, KatanaTsubaRadius + KatanaSori, KatanaTsubaRadius);
+        return new VoxelGrid(BoxerAnatomy.Palette, half, KatanaCell, (p, _) =>
+        {
+            if (p.X > SaberBladeFrom)
+            {
+                return 0; // 刃の所（プラズマは別の格子）
+            }
+
+            if (p.X >= SaberBladeFrom - SaberEmitterLength)
+            {
+                return (p.Y * p.Y) + (p.Z * p.Z) <= SaberEmitterRadius * SaberEmitterRadius ? BoxerAnatomy.Iron : (byte)0;
+            }
+
+            var ey = p.Y / KatanaGripHalfWidth;
+            var ez = p.Z / KatanaGripHalfThick;
+            return (ey * ey) + (ez * ez) <= 1f ? BoxerAnatomy.Iron : (byte)0;
+        });
+    }
+
+    /// <summary>ライトセーバーの刃の格子（プラズマ: 口から先の円柱と、丸い先）。柄の格子と同じ局所の座標（格子の中心 = 武器の原点）。</summary>
+    internal static VoxelGrid LightsaberBlade()
+    {
+        var radius = SaberBladeRadius;
+        var half = new Vector3(KatanaHalfLength, radius + KatanaCell, radius + KatanaCell);
+        return new VoxelGrid(BoxerAnatomy.Palette, half, KatanaCell, (p, _) =>
+        {
+            if (p.X <= SaberBladeFrom)
+            {
+                return 0;
+            }
+
+            var r2 = (p.Y * p.Y) + (p.Z * p.Z);
+            var toTip = SaberBladeTo - radius - p.X;
+            var reach = toTip >= 0f ? radius * radius : (radius * radius) - (toTip * toTip); // 先は半球
+            return r2 <= reach ? BoxerAnatomy.Plasma : (byte)0;
         });
     }
 

@@ -408,6 +408,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _recentSwings.Clear();
         _recentGrazes.Clear();
         _recentSevers.Clear();
+        _plasmaBurns.Clear();
+        _plasmaClashes.Clear();
         RecentSupplies.Clear();
         RecentRegrowths.Clear();
         _recentEliminations.Clear();
@@ -683,6 +685,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         DetectHits();
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
+        ResolvePlasma(dt);
         SplitDisconnectedWeapons();
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
@@ -2505,7 +2508,11 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public FighterSense PlayerSense => ArmedSense(Player, Cpu);
 
     /// <summary>CPU の入力元が今見ている物（調べもの・テスト用）。</summary>
-    private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false) => !_corners.UseWeaponBots ? null : weapon switch
+    /// <remarks>扱いの同じ武器（ライトセーバー → 刀）は、その武器の型・教科書のボットで動かす（<see cref="MiniRing.Weapons.Weapon.HandlingOf(MiniRing.Weapons.WeaponKind)"/>）。</remarks>
+    private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false) =>
+        WeaponBotByHandling(MiniRing.Weapons.Weapon.HandlingOf(weapon), style, self, seed, wear, twoHanded);
+
+    private IFighterControl? WeaponBotByHandling(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear, bool twoHanded) => !_corners.UseWeaponBots ? null : weapon switch
     {
         // 値は武器の教科書（style が null ならその武器の組み込みの教科書。キャラなら教育を重ねた物が corners に入っている）。
         // 刀・ロングソードを片手で握る（twoHanded が false。2026-12-13、ラボの片手持ち W5）なら、右手だけの型で（持たない手は腰）。
