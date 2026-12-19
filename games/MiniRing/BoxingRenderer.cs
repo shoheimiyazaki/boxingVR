@@ -61,6 +61,7 @@ public static class BoxingRenderer
             ? Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
             : game.VenueVisuals);
         AddPresses(game, instances); // 動くプレスの板と予告のランプ
+        AddTrains(game, instances); // 線路を走る電車とホームの警報灯（段 S2）
         AddSwingCables(game, instances); // 鉄球の吊り具（球そのものはボクセルの物として描く）
         var roomStart = instances.Count;
         if (game.HasRing && !game.FlatBodies)
@@ -152,6 +153,51 @@ public static class BoxingRenderer
             var lamp = view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + half.Y + 0.25f } + new Vector3(half.X + 0.25f, 0f, 0f);
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
                 view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
+        }
+    }
+
+    private static readonly Vector4 TrainWindow = new(0.08f, 0.1f, 0.14f, 1f);
+    private static readonly Vector4 TrainStripe = new(0.1f, 0.35f, 0.75f, 1f);
+    private static readonly Vector4 HeadLight = new(1f, 0.96f, 0.8f, 1f);
+    private static readonly Vector4 Beacon = new(1f, 0.55f, 0.05f, 1f);
+
+    /// <summary>
+    /// 会場の電車（物理の空間）: 箱の車体・窓の帯・色の帯・先頭の前照灯（接近の間だけ光る）、ホームの縁の警報灯（接近の手がかりが出ている間だけ赤く光る）。描画だけ。
+    /// 走っていない間の箱は地下深くにあるので描かない。
+    /// </summary>
+    private static void AddTrains(BoxingGame game, List<PrimitiveInstance> instances)
+    {
+        foreach (var view in game.Trains)
+        {
+            var direction = view.Train.Direction;
+            var toSurface = game.Ring.SurfaceCenter - view.Gate;
+            toSurface -= direction * Vector3.Dot(toSurface, direction);
+            toSurface.Y = 0f;
+            var platformSide = toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
+            var rotation = Matrix4x4.CreateFromQuaternion(view.Orientation);
+            if (view.Running)
+            {
+                var half = view.Half;
+                Matrix4x4 Box(Vector3 size, Vector3 offset) => Matrix4x4.CreateScale(size * 2f) * Matrix4x4.CreateTranslation(offset) * rotation * Matrix4x4.CreateTranslation(view.Center);
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(half * 2f) * rotation * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Train.ColorVector));
+                // 窓の帯と色の帯は、ホームの側の面（箱の局所の ±Z のうちホームへ向く側）に、車体より 1 cm 外へ貼る。
+                var sideSign = Vector3.Dot(Vector3.Transform(Vector3.UnitZ, view.Orientation), platformSide) >= 0f ? 1f : -1f;
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X - 0.4f, 0.55f, 0.01f), new Vector3(0f, 0.55f, sideSign * (half.Z + 0.01f))), Vector3.Zero, TrainWindow));
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X, 0.12f, 0.01f), new Vector3(0f, -0.25f, sideSign * (half.Z + 0.011f))), Vector3.Zero, TrainStripe));
+                var light = Box(new Vector3(0.05f, 0.18f, 0.18f), new Vector3(half.X + 0.05f, -0.3f, 0f));
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, light, Vector3.Zero, HeadLight, MaterialKind.Emissive));
+            }
+
+            var lampOn = view.Cue;
+            foreach (var along in (ReadOnlySpan<float>)[-5f, 5f])
+            {
+                var pole = view.Gate + (platformSide * (view.Half.Z + 0.25f)) + (direction * along);
+                pole.Y = game.Ring.SurfaceCenter.Y + 0.9f;
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(new Vector3(0.08f, 1.8f, 0.08f)) * Matrix4x4.CreateTranslation(pole), Vector3.Zero, PressRod));
+                var lamp = pole + new Vector3(0f, 1.0f, 0f);
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.24f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
+                    lampOn ? (along < 0f ? LampOn : Beacon) : LampOff, lampOn ? MaterialKind.Emissive : MaterialKind.Standard));
+            }
         }
     }
 

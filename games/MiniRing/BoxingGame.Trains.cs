@@ -57,7 +57,7 @@ public sealed partial class BoxingGame
     {
         var train = t.State.Train;
         var state = _world.GetState(t.Body);
-        return new TrainView(train, state.Position, train.HalfVector, train.Orientation, t.Velocity, t.Running, t.Cued, t.State.TimeToFront(t.State.Clock), t.State.Clock);
+        return new TrainView(train, state.Position, train.HalfVector, train.Orientation, t.Velocity, t.Running, t.Cued, t.State.TimeToFront(t.State.Clock), t.State.Clock, t.Gate);
     }
 
     /// <summary>電車を置く（ラウンドごとの世界づくりの後）。走っていない間は線路の下深くにしまっておく。</summary>
@@ -218,8 +218,8 @@ public sealed partial class BoxingGame
     }
 }
 
-/// <summary>電車 1 本の今の様子: 会場の値、箱の中心・半分の大きさ・向き、速さ、走っているか、接近の手がかり（ベル・ヘッドライト）が出ているか、先頭が関所へ着くまでの時間 [s]（先頭が過ぎていれば次の電車まで）、試合の時計。</summary>
-public readonly record struct TrainView(VenueTrain Train, Vector3 Center, Vector3 Half, Quaternion Orientation, Vector3 Velocity, bool Running, bool Cue, float TimeToFront, float Clock);
+/// <summary>電車 1 本の今の様子: 会場の値、箱の中心・半分の大きさ・向き、速さ、走っているか、接近の手がかり（ベル・ヘッドライト）が出ているか、先頭が関所へ着くまでの時間 [s]（先頭が過ぎていれば次の電車まで）、試合の時計、関所（箱の中心が通る点、ワールド）。</summary>
+public readonly record struct TrainView(VenueTrain Train, Vector3 Center, Vector3 Half, Quaternion Orientation, Vector3 Velocity, bool Running, bool Cue, float TimeToFront, float Clock, Vector3 Gate = default);
 
 /// <summary>電車が 1 回の接触で体へ与えた衝撃: どの電車が・誰の・どの部位へ・失った相対運動のエネルギー [J]・止められた速さの変化の和 [m/s]。</summary>
 public readonly record struct TrainImpact(string Train, Fighter Victim, BodyPartKind Part, float Energy, float DeltaSpeed);
