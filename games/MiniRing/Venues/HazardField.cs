@@ -40,17 +40,25 @@ public sealed class HazardField
     /// <summary>先読みした通り道の 1 点: 球の中心・半径・その時の運動エネルギーの危なさ（0..1）× 時間の割り引き。</summary>
     private readonly record struct Sample(Vector3 Center, float Radius, float Weight);
 
-    private readonly Sample[] _samples;
+    /// <summary>先読みしたプレスの板の 1 点: 板の箱（中心・半分の大きさ）とその時の重み（時間の割り引き）。</summary>
+    private readonly record struct PlateSample(Vector3 Center, Vector3 Half, float Weight);
 
-    private HazardField(Sample[] samples) => _samples = samples;
+    private readonly Sample[] _samples;
+    private readonly PlateSample[] _plates;
+
+    private HazardField(Sample[] samples, PlateSample[] plates)
+    {
+        _samples = samples;
+        _plates = plates;
+    }
 
     /// <summary>先読みした点の数（試験用）。</summary>
-    public int Count => _samples.Length;
+    public int Count => _samples.Length + _plates.Length;
 
     /// <summary>
     /// 鉄球の今の様子 <paramref name="swings"/> から、通り道を先読みする（重力 <paramref name="gravity"/>）。
     /// </summary>
-    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity)
+    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity, IReadOnlyList<PressView>? presses = null)
     {
         ArgumentNullException.ThrowIfNull(swings);
         var steps = (int)MathF.Round(Horizon / ForecastStep);
@@ -76,7 +84,52 @@ public sealed class HazardField
             }
         }
 
-        return new HazardField([.. samples]);
+        var plates = new List<PlateSample>();
+        foreach (var press in presses ?? [])
+        {
+            var rest = press.Center.Y + press.Depth; // 上がりきった板の中心の高さ
+            var depth = press.Depth;
+            var mode = press.Mode;
+            var wait = mode switch
+            {
+                PressMode.Idle => TimeToFire(press),
+                PressMode.Dwelling => press.Press.Dwell, // 止まっていた長さは見えない: 全部これからとみなす（危ない側）
+                _ => 0f,
+            };
+            for (var k = 0; k <= steps; k++)
+            {
+                var t = k * ForecastStep;
+                var center = new Vector3(press.Center.X, rest - depth, press.Center.Z);
+                plates.Add(new PlateSample(center, press.Half, MathF.Exp(-t / Discount)));
+                (mode, depth, wait) = AdvancePlate(press.Press, mode, depth, wait, ForecastStep);
+            }
+        }
+
+        return new HazardField([.. samples], [.. plates]);
+    }
+
+    /// <summary>上がりきって待つ板が、次に下り始めるまでの時間 [s]（予告のランプが点いていればその残り、そうでなければ次の周期の予告の後）。</summary>
+    private static float TimeToFire(PressView press) =>
+        press.Lamp ? press.Press.Warn - press.Clock : press.Press.Period - press.Clock + press.Press.Warn;
+
+    /// <summary>板の動きを 1 刻み進める（<see cref="PressState"/> と同じ周期: 待つ → 下りる → 底で止まる → 上がる。押し止められる動きは先読みしない）。</summary>
+    private static (PressMode Mode, float Depth, float Wait) AdvancePlate(VenuePress p, PressMode mode, float depth, float wait, float dt)
+    {
+        switch (mode)
+        {
+            case PressMode.Idle:
+                wait -= dt;
+                return wait <= 0f ? (PressMode.Descending, depth, 0f) : (mode, depth, wait);
+            case PressMode.Descending:
+                depth += p.DownSpeed * dt;
+                return depth >= p.Stroke ? (PressMode.Dwelling, p.Stroke, p.Dwell) : (mode, depth, wait);
+            case PressMode.Dwelling:
+                wait -= dt;
+                return wait <= 0f ? (PressMode.Rising, depth, 0f) : (mode, depth, wait);
+            default:
+                depth -= p.UpSpeed * dt;
+                return depth <= 0f ? (PressMode.Idle, 0f, p.Period) : (mode, depth, wait);
+        }
     }
 
     /// <summary>
@@ -99,6 +152,21 @@ public sealed class HazardField
             var d = MathF.Max(0f, MathF.Sqrt((dx * dx) + (dy * dy) + (dz * dz)) - s.Radius);
             var near = MathF.Exp(-(d * d) / (Clearance * Clearance)) * s.Weight;
             worst = MathF.Max(worst, near);
+        }
+
+        // プレスの板: 体の柱から板の箱までの距離 d（水平は板の広がりの外側から、上下は柱の高さの範囲との隙間）。球と同じ e^(−(d/Clearance)²) × 時間の割り引き。
+        foreach (var plate in _plates)
+        {
+            if (plate.Weight <= worst)
+            {
+                continue;
+            }
+
+            var dx = MathF.Max(0f, MathF.Abs(plate.Center.X - p.X) - plate.Half.X);
+            var dz = MathF.Max(0f, MathF.Abs(plate.Center.Z - p.Z) - plate.Half.Z);
+            var dy = MathF.Max(0f, MathF.Max((plate.Center.Y - plate.Half.Y) - (standY + ColumnHigh), (standY + ColumnLow) - (plate.Center.Y + plate.Half.Y)));
+            var d2 = (dx * dx) + (dy * dy) + (dz * dz);
+            worst = MathF.Max(worst, MathF.Exp(-d2 / (Clearance * Clearance)) * plate.Weight);
         }
 
         return worst;

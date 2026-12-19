@@ -1,4 +1,6 @@
 using System.Numerics;
+using Aigis.Physics;
+using MiniRing.Materials;
 using MiniRing.Venues;
 using MiniRing.Weapons;
 
@@ -58,6 +60,12 @@ public sealed partial class BoxingGame
     private readonly List<SwingRuntime> _swings = [];
     private readonly List<Weapon> _walls = [];
 
+    /// <summary>壁・床の板ごとの、足元の留め（溶接）の継手。切れたら（<see cref="Venues.VenueWall.Bond"/> が mortar）板は支えを離れて落ちる。</summary>
+    private readonly List<int> _wallWelds = [];
+
+    /// <summary>試験用: 壁・床の板ごとの足元の留めの継手の番号（<see cref="Walls"/> と同じ並び）。</summary>
+    internal IReadOnlyList<int> WallWelds => _wallWelds;
+
     /// <summary>鉄球の今の様子（描画・試験・ボットの読み）。会場に鉄球が無ければ空。</summary>
     public IReadOnlyList<SwingView> Swings => _swings.ConvertAll(ViewOf);
 
@@ -77,7 +85,9 @@ public sealed partial class BoxingGame
     {
         _swings.Clear();
         _walls.Clear();
+        _wallWelds.Clear();
         _hazards = null;
+        Terrain.Breakable = null;
         if (venue is null)
         {
             return;
@@ -92,9 +102,19 @@ public sealed partial class BoxingGame
             // （残る側は足元につながった塊: FootingOf）。留めは切れない近道（docs/DEBT.md「解体現場」）。
             var footing = _world.AddKinematicSphere(surface + wall.CenterVector, 0.05f);
             _world.SetCollisionEnabled(footing, false);
-            _world.AddWeld(footing, weapon.Body.BodyId, WallFootingFrequency, 1f);
+            var weld = _world.AddWeld(footing, weapon.Body.BodyId, WallFootingFrequency, 1f);
+            if (wall.Bond == "mortar")
+            {
+                // 留めはモルタルの目地: 支えに載っている面（水平の断面 2 Hx × 2 Hz）× モルタルの引張の強さを越える力で切れる（切れた板は支えを離れて落ちる）。
+                _world.MakeBreakable(weld, 4f * wall.Half[0] * wall.Half[2] * MaterialTable.Mortar.Tensile!.Value);
+            }
+
             _walls.Add(weapon);
+            _wallWelds.Add(weld);
         }
+
+        // 壁・床の板は足の下の面でもある（Terrain の壊れる面: 削り切れた・離れた板は面を失い、そこから下へ落ちる）。
+        Terrain.Breakable = _walls.Count > 0 ? new WallSurfaces(_world, _walls, _wallWelds) : null;
 
         foreach (var swing in venue.Swings ?? [])
         {
@@ -107,6 +127,32 @@ public sealed partial class BoxingGame
             _world.SetCollisionEnabled(anchor, false);
             _world.AddBallSocket(anchor, ball.Body.BodyId, Vector3.Zero, pivot - center, SwingCableFrequency, 1f);
             _swings.Add(new SwingRuntime(swing, ball, anchor, pivot, pivot - center));
+        }
+    }
+
+    /// <summary>
+    /// 会場の壁・床の板の今の当たりの箱の上面を、足の下の面として <see cref="Terrain"/> へ渡す（物理の当たりと同じ箱を読む: 見えない箱で立たせない・箱の無い所を床と読まない）。
+    /// 削り切れた板（セルが 1 つも残らない）・留めが切れて支えを離れた板と、つながりが切れて別の剛体になった塊（<see cref="Weapons"/> の破片）は面を持たない。
+    /// 材質は板の材質に依らずコンクリート（床の衝撃の潰し方の値: 近道、docs/DEBT.md「解体現場」）。
+    /// </summary>
+    private sealed class WallSurfaces(PhysicsWorld world, List<Weapon> walls, List<int> welds) : Terrain.ISurfaceSource
+    {
+        public int Count => walls.Count;
+
+        public bool TryGet(int i, out (Vector3 Center, Vector3 Half, Quaternion Inverse, float Y, SurfaceMaterial Material) box)
+        {
+            var body = walls[i].Body;
+            if (body.Grid.FilledCount == 0 || !world.HasConstraint(welds[i]))
+            {
+                box = default;
+                return false;
+            }
+
+            var state = world.GetState(body.BodyId);
+            var (local, half) = body.ColliderBox;
+            var center = state.Position + Vector3.Transform(local, state.Orientation);
+            box = (center, half, Quaternion.Conjugate(state.Orientation), center.Y + half.Y, SurfaceMaterials.Concrete);
+            return true;
         }
     }
 
@@ -198,7 +244,7 @@ public sealed partial class BoxingGame
     private HazardField? _hazards;
 
     /// <summary>ボットが読む、迫る鉄球の先読み（<see cref="HazardField"/>）。この歩で初めて読むときに作る（全員で同じ物）。鉄球の無い会場では null。</summary>
-    private HazardField? HazardsNow() => _swings.Count == 0 ? null : _hazards ??= HazardField.Forecast(Swings, _world.Gravity);
+    private HazardField? HazardsNow() => _swings.Count == 0 && _presses.Count == 0 ? null : _hazards ??= HazardField.Forecast(Swings, _world.Gravity, Presses);
 }
 
 /// <summary>

@@ -53,7 +53,7 @@ public sealed partial class BoxingGame
     {
         var s = _world.GetState(p.Body);
         var depth = p.Rest.Y - s.Position.Y;
-        return new PressView(p.State.Press, s.Position, p.Half, p.State.Mode, p.State.Lamp, p.Stalled, depth, p.Stress, p.Area);
+        return new PressView(p.State.Press, s.Position, p.Half, p.State.Mode, p.State.Lamp, p.Stalled, depth, p.Stress, p.Area, p.State.Clock);
     }
 
     /// <summary>会場の動く物を作る（ラウンドごとの世界づくりの後。部品の位置はリングの面の中心 <paramref name="surface"/> から）。</summary>
@@ -403,5 +403,5 @@ public sealed partial class BoxingGame
 /// <summary>プレスが 1 歩で潰したもの: どのプレスが・誰の・どの部位の・何セルを・どれだけの応力で。<paramref name="MaxStrength"/> は潰れたセルの材質の強さのうち最大 [Pa]（応力 <paramref name="Stress"/> 以下のはず: 潰れる条件そのもの）。</summary>
 public readonly record struct PressCrush(string Press, Fighter Victim, BodyPartKind Part, int Cells, float Stress, float MaxStrength, bool Fatal);
 
-/// <summary>プレス 1 台の今の様子（描画・試験用）: 板の中心・大きさ、段階、予告のランプ、押し止められているか、下りた深さ、応力 [Pa]、押している面積 [m²]。</summary>
-public readonly record struct PressView(VenuePress Press, Vector3 Center, Vector3 Half, PressMode Mode, bool Lamp, bool Stalled, float Depth, float Stress, float Area);
+/// <summary>プレス 1 台の今の様子（描画・試験用）: 板の中心・大きさ、段階、予告のランプ、押し止められているか、下りた深さ、応力 [Pa]、押している面積 [m²]、周期の中の時刻 [s]（ボットの先読み用）。</summary>
+public readonly record struct PressView(VenuePress Press, Vector3 Center, Vector3 Half, PressMode Mode, bool Lamp, bool Stalled, float Depth, float Stress, float Area, float Clock = 0f);

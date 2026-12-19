@@ -84,4 +84,55 @@ public sealed class DemolitionProbeTests
 
         Console.WriteLine($"near steps red {near[0]} blue {near[1]}");
     }
+
+    /// <summary>床の板（floor-*）の削れ・離れた塊・床の面の高さを時刻ごとに出す（床抜けの調べ）。</summary>
+    [TestMethod]
+    public void Probe_FloorBreaking()
+    {
+        var corners = new BoxingCorners("bout", s => new StationaryControl(Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(Bots.BotCatalog.Create("champion", s)), VoxelGloves: true)
+            with { Venue = VenueCatalog.Get("demolition") with { Starts = [[-4.5f, 0f, -1.2f], [-2.5f, 0f, -1.2f]] } };
+        using var game = new BoxingGame(seed: 1, corners: corners);
+        var venue = VenueCatalog.Get("demolition");
+        var tiles = venue.Walls!.Select((w, i) => (w, i)).Where(t => t.w.Name.StartsWith("floor", StringComparison.Ordinal)).ToArray();
+        var surface = game.Ring.SurfaceCenter;
+        Console.WriteLine($"tiles {tiles.Length} cells {game.Walls[tiles[0].i].Body.Grid.FilledCount} each; balls {game.Swings.Count} mass {game.Swings[1].Mass:0} kg");
+        for (var i = 0; i < (int)(40f / Dt); i++)
+        {
+            game.Step(default, Dt);
+            if (i % 240 == 0)
+            {
+                var filled = string.Join(",", tiles.Select(t => game.Walls[t.i].Body.Grid.FilledCount));
+                var s = game.Swings[1];
+                var pieces = game.Weapons.Count(w => w.Kind == WeaponKind.Wall && w.IsPiece);
+                                Console.WriteLine($"t {i * Dt:0} ball2 ({s.Center.X - surface.X:0.00},{s.Center.Y - surface.Y:0.00},{s.Center.Z - surface.Z:0.00}) v {s.Velocity.Length():0.0} tiles {filled} pieces {pieces} floor {string.Join(" ", tiles.Select(t => { var y = game.Terrain.Below(new Vector3(t.w.Center[0], 0f, t.w.Center[2]) + surface, 0.25f).Y - surface.Y; return float.IsNegativeInfinity(y) ? "gap" : y.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture); }))}");
+            }
+        }
+    }
+
+    /// <summary>床の板の留めを切ったあとの、板と体の高さの時間変化（床抜けの調べ）。</summary>
+    [TestMethod]
+    public void Probe_TileLetsGo()
+    {
+        var venue = VenueCatalog.Get("demolition");
+        var idx = venue.Walls!.ToList().FindIndex(w => w.Name == "floor-x0-z1");
+        var tile = venue.Walls![idx];
+        var corners = new BoxingCorners("bout", s => new StationaryControl(Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(Bots.BotCatalog.Create("champion", s)), VoxelGloves: true)
+            with { Venue = venue with { Swings = [], Starts = [[tile.Center[0] - 0.2f, 0f, tile.Center[2]], [tile.Center[0] + 0.2f, 0f, tile.Center[2]]] } };
+        using var game = new BoxingGame(seed: 1, corners: corners);
+        var surface = game.Ring.SurfaceCenter;
+        for (var i = 0; i < (int)(3.5f / Dt); i++)
+        {
+            if (i == (int)(1.5f / Dt))
+            {
+                Console.WriteLine($"release; has {game.World.HasConstraint(game.WallWelds[idx])}; removed {game.World.RemoveConstraint(game.WallWelds[idx])}");
+            }
+
+            game.Step(default, Dt);
+            if (i % 60 == 0)
+            {
+                var st = game.World.GetState(game.Walls[idx].Body.BodyId);
+                Console.WriteLine($"t {i * Dt:0.00} tile y {st.Position.Y - surface.Y:0.00} v {st.LinearVelocity.Y:0.00} chest {game.Player.ChestPosition.Y - surface.Y:0.00} {game.Cpu.ChestPosition.Y - surface.Y:0.00}");
+            }
+        }
+    }
 }

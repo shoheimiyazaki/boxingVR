@@ -25,7 +25,7 @@ public sealed class StageDemolitionTerrainTests
         Assert.IsNotNull(venue.Walls);
         Assert.IsNotNull(venue.Swings);
         Assert.IsTrue(venue.Walls.Any(w => w.Material == "brick") && venue.Walls.Any(w => w.Material == "concrete"), "れんがとコンクリートの壁がある");
-        Assert.HasCount(1, venue.Swings);
+        Assert.HasCount(2, venue.Swings);
         var again = Venue.FromJson(System.Text.Json.JsonSerializer.Serialize(venue));
         Assert.AreEqual(venue, again, "壁と鉄球の欄も JSON を往復して同じ会場になる（記録の見出しが会場を丸ごと持つ）");
     }
@@ -126,5 +126,42 @@ public sealed class StageDemolitionTerrainTests
         var still = Vector3.Zero;
         var leave = TerrainRead.Steer(terrain, onPath, Vector3.Zero, Vector3.Zero, ref still, hazards);
         Assert.IsLessThan(0f, leave.X, "通り道の上では、通り道から離れる向き（-x）へ押される");
+    }
+
+    /// <summary>壊れる面の源の見本: 1 枚の箱（上面 y = 0）で、<see cref="Present"/> が偽なら面が無い。</summary>
+    private sealed class OneTile : Terrain.ISurfaceSource
+    {
+        public bool Present { get; set; } = true;
+
+        public int Count => 1;
+
+        public bool TryGet(int i, out (Vector3 Center, Vector3 Half, Quaternion Inverse, float Y, SurfaceMaterial Material) box)
+        {
+            box = (new Vector3(8f, -0.15f, 0f), new Vector3(0.5f, 0.15f, 0.5f), Quaternion.Identity, 0f, SurfaceMaterials.Concrete);
+            return Present;
+        }
+    }
+
+    /// <summary>
+    /// 壊れる面（床の板・壁）は足の下の面として静的な部品と同じ式で読まれ、板が無くなれば面も無くなる（同じ点の危なさが連続に変わる）。
+    /// 壁の上面は、その脇を落ちる点（面より下の高さ）の「床」には読まない。
+    /// </summary>
+    [TestMethod]
+    public void BreakableSurface_IsTheFloor_UntilItGoes()
+    {
+        var venue = VenueCatalog.Get("demolition") with { Walls = [], Swings = [] };
+        var terrain = Terrain.For(venue, RingLayout.DrillBoxing, Vector3.Zero);
+        var tile = new OneTile();
+        terrain.Breakable = tile;
+        var on = new Vector3(8f, 0f, 0f);
+
+        Assert.AreEqual(0f, terrain.Below(on, 0.25f).Y, 1e-5f, "板の上面が足の下の面");
+        Assert.AreEqual(0f, terrain.Danger(on, 0f), 1e-3f, "板の上は危なくない");
+        Assert.AreEqual(0f, terrain.StandHeight(on), 1e-5f, "立っている面");
+        Assert.IsLessThan(-1f, terrain.Below(new Vector3(8f, -1f, 0f), float.PositiveInfinity).Y, "面より低い点（脇を落ちる破片）は面の上へ引き上げられない");
+
+        tile.Present = false;
+        Assert.IsLessThan(-1f, terrain.Below(on, 0.25f).Y, "板が無くなればそこの面は無い");
+        Assert.IsGreaterThan(0.9f, terrain.Danger(on, 0f), "面の無い所は危ない（落差が大きい）");
     }
 }

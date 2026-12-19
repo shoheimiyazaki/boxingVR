@@ -14,8 +14,12 @@ internal static class TerrainRead
     /// <summary>行こうとする向きの先を見る距離 [m]（一歩 ≈ 0.6 m より少し先: 踏み出した足の着く所の外側まで）。</summary>
     public const float Lookahead = 0.7f;
 
-    /// <summary>ステップ（脚のバネを放つ）の先を見る距離 [m]: 平らな床で立った構えからのステップが運ぶ 0.8 m（StepTests・段 S1 の調べ）より少し先。</summary>
-    public const float StepLookahead = 1.0f;
+    /// <summary>
+    /// ステップ（脚のバネを放つ）の先を見る距離 [m]: 平らな床で立った構えからのステップが運ぶ 0.8 m（StepTests・段 S1 の調べ）ではなく、足が体の後ろに着いたまま蹴り出した勢いが運ぶ距離。
+    /// 足の振りは 1 歩 0.285 s で 0.6 m ほどしか進めないので、体が 2 m/s を超えると前に足が出られず、止める足が無いまま 2 m 以上流れる（`EdgeSlipProbeTests`、venuebout 種 5）。
+    /// 1.0 m では縁際の危なさが既に高く（先との差が小さい）、縁へのステップがほとんど弱まらなかった。2.0 m で venuebout building swarmer 対 champion 36 試合 × 60 s の「体が流れて落ちた」が 6 → 0・落ちて死んだ 3 → 0（2026-12-19）。
+    /// </summary>
+    public const float StepLookahead = 2.0f;
 
     /// <summary>危なさ（<see cref="Terrain.Cost"/>）が 1 のときに、危なさの低い方へ足す歩く指令の大きさ（ロープ際から戻る <see cref="BoxerBot.StayInside"/> の上限と同じ 1.5）。</summary>
     public const float Retreat = 1.5f;

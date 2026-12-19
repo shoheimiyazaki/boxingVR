@@ -30,6 +30,8 @@ public sealed class DisarmedFallback(IFighterControl armed, IFighterControl fist
     /// <summary>折れた武器を使い続ける、残った長さの下限 [腕の長さ]。</summary>
     public float KeepReach { get; } = keepReach is >= 0f and <= 3f ? keepReach : throw new ArgumentOutOfRangeException(nameof(keepReach));
 
+    private readonly TerrainFooting _footing = new();
+
     /// <summary>最後に見た、武器を支給された回数（<see cref="FighterSense.SelfSupplies"/>）。</summary>
     private int _supplies;
 
@@ -67,7 +69,7 @@ public sealed class DisarmedFallback(IFighterControl armed, IFighterControl fist
         }
 
         var weapon = sense.SelfWeapon;
-        var command = Armed.Read(sense, dt);
+        var command = _footing.Apply(sense, Armed.Read(sense, dt), dt); // 足場の会場: 武器の型の足運びも、拳のボットと同じ地形の読みで曲げる（拳の側は BoxerBot が自分で曲げる）
         if (!weapon.Held || weapon.Lost <= 0f)
         {
             return command;

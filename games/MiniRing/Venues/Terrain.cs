@@ -16,6 +16,22 @@ public sealed class Terrain
     /// <summary>上面を見る部品 1 つ（物理の空間）。</summary>
     private readonly record struct Top(Vector3 Center, Vector3 Half, Quaternion Inverse, float Y, SurfaceMaterial Material);
 
+    /// <summary>
+    /// 壊れる面（会場の壁・床の板: 削れてつながりの切れた塊は離れて落ちる、<c>BoxingGame.Site.cs</c>）の源。数は試合の間変わらず、i 番目が今は面を持たなければ
+    /// （削り切れた・離れた）false。面は物理の当たりの箱（その板の今の剛体と当たりの箱）の上面で、静的な部品と同じ読み方（§1.5: 足の下の面は 1 つのモデル）。
+    /// </summary>
+    public interface ISurfaceSource
+    {
+        /// <summary>面の数。</summary>
+        public int Count { get; }
+
+        /// <summary>i 番目の面の今の箱（物理の空間の中心・半分の大きさ・向きの逆・上面の高さ・材質）。面が無ければ false。</summary>
+        public bool TryGet(int i, out (Vector3 Center, Vector3 Half, Quaternion Inverse, float Y, SurfaceMaterial Material) box);
+    }
+
+    /// <summary>壊れる面の源（<see cref="ISurfaceSource"/>）。無ければ静的な部品だけ。ラウンドの世界を作ったあとに据える。</summary>
+    public ISurfaceSource? Breakable { get; set; }
+
     private readonly Top[] _tops;
     private readonly RingLayout? _ring;
     private readonly float _canvas;
@@ -69,6 +85,19 @@ public sealed class Terrain
             if (top.Y > y && top.Y <= limit && Covers(top, p, 0f))
             {
                 (y, material) = (top.Y, top.Material);
+            }
+        }
+
+        // 壊れる面は、点の高さ（＋ 段差まで）より下だけ見る: 壁の上面を、その脇を落ちる破片の「床」と読まない。
+        var breakableLimit = MathF.Min(limit, p.Y + StepDrop);
+        if (Breakable is { } source)
+        {
+            for (var i = 0; i < source.Count; i++)
+            {
+                if (source.TryGet(i, out var b) && b.Y > y && b.Y <= breakableLimit && Covers(new Top(b.Center, b.Half, b.Inverse, b.Y, b.Material), p, 0f))
+                {
+                    (y, material) = (b.Y, b.Material);
+                }
             }
         }
 
@@ -191,6 +220,18 @@ public sealed class Terrain
             if (top.Y <= p.Y + StepDrop && top.Y > y && Covers(top, p, VenueBuilder.SpawnFootprintRadius))
             {
                 y = top.Y;
+            }
+        }
+
+        if (Breakable is { } source)
+        {
+            for (var i = 0; i < source.Count; i++)
+            {
+                if (source.TryGet(i, out var b) && b.Y <= p.Y + StepDrop && b.Y > y
+                    && Covers(new Top(b.Center, b.Half, b.Inverse, b.Y, b.Material), p, VenueBuilder.SpawnFootprintRadius))
+                {
+                    y = b.Y;
+                }
             }
         }
 

@@ -90,7 +90,7 @@ public sealed class StageDemolitionTests
     {
         var baseVenue = VenueCatalog.Get("demolition");
         var swing = baseVenue.Swings![0] with { Radius = radius };
-        var wall = baseVenue.Walls!.First(w => w.Material == "brick") with { Material = material, Half = [1.5f, 1.2f, 0.1f] };
+        var wall = baseVenue.Walls!.First(w => w.Name == "brick-back") with { Material = material };
         var venue = baseVenue with { Walls = [wall], Swings = [swing] };
         using var game = new BoxingGame(seed: 1, corners: Still(venue));
         var before = game.Walls[0].Body.Grid.FilledCount;
@@ -104,6 +104,73 @@ public sealed class StageDemolitionTests
         rubble = pieces.Count;
         rubbleBottom = pieces.Count == 0 ? 0f : pieces.Min(p => game.World.GetState(p.Body.BodyId).Position.Y) - surface;
         return before - game.Walls[0].Body.Grid.FilledCount;
+    }
+
+    /// <summary>床の板（<c>floor-*</c>）の中心の、リングの面からの水平の位置。</summary>
+    private static Vector3 TileCenter(VenueWall wall) => new(wall.Center[0], 0f, wall.Center[2]);
+
+    /// <summary>
+    /// 床抜け（段 S1c の残り）: 床の板は壁と同じボクセルの板で、足元の留めは目地のモルタルの強さ（× 支えに載る面積）で切れる。鉄球の打撃で板が支えを離れると、
+    /// その板の面は足の下の面（<see cref="Terrain"/>）から無くなり（下の階の床の高さが読める）、留めが切れない同じ板（<c>Bond: rigid</c>）はいつまでも床のまま。
+    /// 同じビルドの中の比べ（金型なし）。
+    /// </summary>
+    [TestMethod]
+    public void FloorTiles_BreakOffUnderTheBall_AndTheirSurfaceGoesAway_UnlessTheyAreRigid()
+    {
+        var venue = VenueCatalog.Get("demolition");
+        var tiles = venue.Walls!.Select((w, i) => (w, i)).Where(t => t.w.Name.StartsWith("floor", StringComparison.Ordinal)).ToArray();
+        Assert.IsGreaterThan(0, tiles.Length, "解体現場に床の板がある");
+
+        int Gaps(VenueWall[] walls)
+        {
+            using var game = new BoxingGame(seed: 1, corners: Still(venue with { Walls = walls }));
+            for (var i = 0; i < (int)(25f / Dt); i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            var surface = game.Ring.SurfaceCenter;
+            return tiles.Count(t => game.Terrain.Below(TileCenter(t.w) + surface, 0.25f).Y - surface.Y < -1f);
+        }
+
+        var broken = Gaps([.. venue.Walls!]);
+        var rigid = Gaps([.. venue.Walls!.Select(w => w.Name.StartsWith("floor", StringComparison.Ordinal) ? w with { Bond = "rigid" } : w)]);
+        Assert.IsGreaterThan(0, broken, "鉄球に打たれた板は支えを離れ、そこの床の面が無くなって下の階の床が読める");
+        Assert.AreEqual(0, rigid, "留めが切れない板（rigid）はいつまでも床のまま");
+        Assert.IsLessThan(tiles.Length, broken, "床の全部が抜けるわけではない（打たれた所だけ）");
+    }
+
+    /// <summary>
+    /// 床が抜けると体が下の階へ落ちる: 床の板の上に立たせた 2 人の足元の留めを切ると（板が支えを離れる）、床の高さに立っていた体が下の階まで落ち、
+    /// 板のあった所の面は無くなる（体を支えるのは足の下の当たりの箱だけで、場合分けは無い）。
+    /// </summary>
+    [TestMethod]
+    public void BodiesFall_WhenTheFloorTileUnderThemLetsGo()
+    {
+        var venue = VenueCatalog.Get("demolition");
+        var tiles = venue.Walls!.Where(w => w.Name.StartsWith("floor", StringComparison.Ordinal)).ToArray();
+        var standOn = tiles.First(t => t.Name == "floor-x0-z1"); // x 4.5、z −0.55 の板（1 m × 1.1 m）
+        var corners = new BoxingCorners("bout", s => new StationaryControl(BotCatalog.Create("swarmer", s)), s => new StationaryControl(BotCatalog.Create("champion", s)), VoxelGloves: true)
+            with { Venue = venue with { Swings = [], Starts = [[standOn.Center[0] - 0.2f, 0f, standOn.Center[2]], [standOn.Center[0] + 0.2f, 0f, standOn.Center[2]]] } };
+        using var game = new BoxingGame(seed: 1, corners: corners);
+        for (var i = 0; i < (int)(1.5f / Dt); i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        var surface = game.Ring.SurfaceCenter;
+        Assert.IsGreaterThan(-0.5f, game.Player.ChestPosition.Y - surface.Y, "板の上に立っている");
+        Assert.IsGreaterThan(-0.5f, game.Terrain.Below(TileCenter(standOn) + surface, 0.25f).Y - surface.Y, "板の面がある");
+
+        var index = venue.Walls!.ToList().IndexOf(standOn);
+        game.World.RemoveConstraint(game.WallWelds[index]);
+        for (var i = 0; i < (int)(2f / Dt); i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        Assert.IsLessThan(-1.5f, game.Player.ChestPosition.Y - surface.Y, "足元の板が離れると体は下の階へ落ちる");
+        Assert.IsLessThan(-1f, game.Terrain.Below(TileCenter(standOn) + surface, 0.25f).Y - surface.Y, "板のあった所の面は無くなり、下の階の床が読める");
     }
 
     /// <summary>解体現場の試合: 壁・鉄球ごと、記録 → 再生で全チェックサムがビット単位で一致する（クレーンの運転は決まった式、§1.6）。</summary>

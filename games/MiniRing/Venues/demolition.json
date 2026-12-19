@@ -3,6 +3,8 @@
   // 横に長く（X 12 m）・奥行き 4.4 m。カメラは手前（−Z）から横に映す（View）。床の縁から 3.5 m 下が 1 階の床（コンクリート、瓦礫の山）、手前の縁の 2 m 下に足場の板（木）。
   // クレーンの鉄球（Swings）: 吊り点は床の上 6.2 m・長さ 5 m・半径 0.35 m の鉄の球（約 1400 kg）。奥行きの向き（Z）に振れ、床を横切って奥のれんが壁に当たる。
   // 壁（Walls）: 奥のれんが壁（目地入り、3 × 2.4 m）と、西のコンクリートの仕切り（2 × 1.8 m）。鉄球・体・物の打撃で削れ、崩れた塊は落ちて床に残る。
+  // 床の東の端（x 4〜6 m）は 8 枚のれんがの板（Walls の floor-*。壁と同じボクセルの板を寝かせた物）で、鉄球 floor-breaker（床の東の外に吊り、x 方向に振れて、床の版の東の端の面の高さを打つ）が端から削り、
+  // 削り切れた・離れた板の所は床が抜けて、体も物も 1 階（3.5 m 下）へ落ちる。
   // 始めは鉄球の通り道の西で 2.4 m 離れて向き合う。腰が床から 1 m より下で落ちきったら場の外（OutBelow）。
   "Id": "demolition",
   "Name": "Demolition site",
@@ -11,7 +13,7 @@
   "OutBelow": -1.0,
   "View": [0.0, -1.0],
   "Pieces": [
-    {"Name": "slab", "Center": [0.0, -0.15, 0.0], "Half": [6.0, 0.15, 2.2], "Color": [0.58, 0.57, 0.54], "Material": "concrete", "Tile": 2.5},
+    {"Name": "slab", "Center": [-1.0, -0.15, 0.0], "Half": [5.0, 0.15, 2.2], "Color": [0.58, 0.57, 0.54], "Material": "concrete", "Tile": 2.5},
     {"Name": "ground-floor", "Center": [0.0, -3.65, 0.0], "Half": [12.0, 0.15, 7.0], "Color": [0.52, 0.51, 0.48], "Material": "concrete", "Tile": 3},
     {"Name": "scaffold-boards", "Center": [0.0, -2.025, -3.0], "Half": [6.5, 0.025, 0.7], "Color": [0.66, 0.52, 0.3], "Material": "wood"},
     {"Name": "scaffold-ledger", "Center": [0.0, -2.1, -3.0], "Half": [6.5, 0.05, 0.03], "Color": [0.7, 0.7, 0.72], "Material": "steel"},
@@ -28,6 +30,7 @@
     {"Name": "crane-mast", "Center": [2.2, 1.6, 7.6], "Half": [0.45, 5.25, 0.45], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
     {"Name": "crane-jib", "Center": [2.2, 6.85, 4.0], "Half": [0.3, 0.3, 4.0], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
     {"Name": "crane-cab", "Center": [2.2, 5.9, 8.4], "Half": [0.7, 0.6, 0.5], "Color": [0.9, 0.9, 0.85], "Solid": false},
+    {"Name": "crane-jib-east", "Center": [9.45, 6.85, 4.0], "Half": [0.3, 0.3, 4.0], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
     {"Name": "crane-body", "Center": [2.2, -3.0, 7.6], "Half": [1.6, 0.5, 1.4], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
     {"Name": "crane-hook-block", "Center": [2.2, 6.4, 0.6], "Half": [0.12, 0.18, 0.12], "Color": [0.2, 0.2, 0.2], "Solid": false, "Look": "none"},
     {"Name": "lot-1", "Center": [-120, -3.85, 0], "Half": [60.0, 0.05, 75.0], "Color": [0.42, 0.42, 0.43], "Solid": false, "Look": "asphalt", "Tile": 6},
@@ -75,9 +78,18 @@
   ],
   "Walls": [
     {"Name": "brick-back", "Center": [2.2, 1.2, 2.1], "Half": [1.5, 1.2, 0.05], "Material": "brick"},
-    {"Name": "concrete-west", "Center": [-4.2, 0.9, 0.6], "Half": [1.0, 0.9, 0.075], "YawDegrees": 90, "Material": "concrete"}
+    {"Name": "concrete-west", "Center": [-4.2, 0.9, 0.6], "Half": [1.0, 0.9, 0.075], "YawDegrees": 90, "Material": "concrete"},
+    {"Name": "floor-x0-z0", "Center": [4.5, -0.075, -1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+    {"Name": "floor-x0-z1", "Center": [4.5, -0.075, -0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+    {"Name": "floor-x0-z2", "Center": [4.5, -0.075, 0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+    {"Name": "floor-x0-z3", "Center": [4.5, -0.075, 1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+    {"Name": "floor-x1-z0", "Center": [5.5, -0.075, -1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+    {"Name": "floor-x1-z1", "Center": [5.5, -0.075, -0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+    {"Name": "floor-x1-z2", "Center": [5.5, -0.075, 0.55], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
+    {"Name": "floor-x1-z3", "Center": [5.5, -0.075, 1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
   ],
   "Swings": [
-    {"Name": "wrecking-ball", "Pivot": [2.2, 6.2, 0.6], "Length": 5.0, "Radius": 0.35, "Amplitude": 40, "Direction": [0.0, 1.0], "Start": -10, "Cell": 0.035}
+    {"Name": "wrecking-ball", "Pivot": [2.2, 6.2, 0.6], "Length": 5.0, "Radius": 0.35, "Amplitude": 40, "Direction": [0.0, 1.0], "Start": -10, "Cell": 0.035},
+    {"Name": "floor-breaker", "Pivot": [9.45, 6.2, 0.0], "Length": 7.0, "Radius": 0.35, "Amplitude": 55, "Direction": [1.0, 0.0], "Start": 55, "Cell": 0.035}
   ]
 }
