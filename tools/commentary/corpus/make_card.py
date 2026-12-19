@@ -17,7 +17,7 @@ def roster():
     out = {}
     for f in sorted((REPO / "games/MiniRing/Characters/roster").glob("*/fighter.json")):
         d = json.loads(f.read_text(encoding="utf-8"))
-        out[f.parent.name] = {"kg": d.get("profile", {}).get("weightKg"), "weapon": d.get("body", {}).get("weapon"), "textbook": d.get("textbook")}
+        out[f.parent.name] = {"kg": d.get("profile", {}).get("weightKg"), "weapon": d.get("body", {}).get("weapon"), "wear": d.get("body", {}).get("wear"), "textbook": d.get("textbook")}
     return out
 
 
@@ -49,7 +49,9 @@ def main():
     ids = list(fighters)
     # 出場の条件は団体のファイルから（武器を持てるか・出られる教科書）。決め打ちしない。
     entry = org["entry"]
+    # 団体が装備を着けさせるなら、手が鎌の選手（体の一部で外せない）は出られない。arena の OrgStandings.Ineligible と同じ決まり。
     eligible = [k for k in ids if (entry.get("weapons", True) or fighters[k]["weapon"] is None)
+                and not (entry.get("gear") and fighters[k]["wear"] == "sickle-claw" and entry["gear"] != "sickle-claw")
                 and fighters[k]["textbook"] in entry.get("textbooks", [fighters[k]["textbook"]])]
     by_class = {}
     for k in eligible:
