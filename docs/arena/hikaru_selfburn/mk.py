@@ -34,3 +34,7 @@ make('s0', stance(Tilt=0.0))
 make('s2', stance(Tilt=0.2))
 make('s3', stance(Forward=0.15))
 make('s4', stance(Raise=0.15))
+
+make('a0', {'Lunge': {'Approach': 0.0}})
+make('a6', {'Lunge': {'Approach': 0.6}})
+make('a0r', {'Lunge': {'Approach': 0.0, 'Ready': 0.6}})
