@@ -159,6 +159,6 @@
     {"Name": "niche-lamp", "Center": [0.0, -0.42, 1.35], "Half": [0.1, 0.07, 0.05], "Color": [1.0, 0.8, 0.4], "Solid": false}
   ],
   "Trains": [
-    {"Name": "local", "Center": [0.0, 0.925, -5.1], "Half": [10.0, 1.825, 1.4], "Axis": [1.0, 0.0], "Speed": 14.0, "Mass": 120000.0, "Travel": 45.0, "FirstAt": 6.0, "Interval": 24.0, "Jitter": 3.0, "Warn": 7.0, "Color": [0.78, 0.8, 0.82], "Material": "steel", "Gap": 0.7}
+    {"Name": "local", "Center": [0.0, 0.925, -5.4], "Half": [10.0, 1.825, 1.4], "Axis": [1.0, 0.0], "Speed": 14.0, "Mass": 120000.0, "Travel": 45.0, "FirstAt": 6.0, "Interval": 24.0, "Jitter": 3.0, "Warn": 7.0, "Color": [0.78, 0.8, 0.82], "Material": "steel", "Gap": 1.0}
   ]
 }

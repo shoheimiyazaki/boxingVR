@@ -18,7 +18,7 @@ public sealed class StationTests
     /// <summary>電車の通り道の真ん中の Z（会場の基準から。電車の箱の中心から少し外へ）と、ホームの縁の脇（電車の側面から 0.4 m 離れた所）の Z。</summary>
     private const float PathZ = -4.8f;
 
-    private const float EdgeZ = -3.3f;
+    private const float EdgeZ = -3.5f;
 
     private static BoxingCorners Standing(Venue venue) =>
         new BoxingCorners("bout", s => new StationaryControl(Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(Bots.BotCatalog.Create("champion", s)), VoxelGloves: true) with { Venue = venue };

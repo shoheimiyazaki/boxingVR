@@ -6,7 +6,7 @@
 
 | 部品 | 所 | 中身 |
 |---|---|---|
-| 会場 | `Venues/station.json`（始め違い: `station-track.json`・`station-ramp.json`） | ホーム（高さ 1.1 m）・縁の帯・両端の段・ホーム下の退避スペース（高さ 0.8 m）・砂利の線路・柱・ベンチ・鉄の自販機・架線柱・枕木・遠景。電車は側面がホームの縁から 70 cm（DEBT (3)） |
+| 会場 | `Venues/station.json`（始め違い: `station-track.json`・`station-ramp.json`） | ホーム（高さ 1.1 m）・縁の帯・両端の段・ホーム下の退避スペース（高さ 0.8 m）・砂利の線路・柱・ベンチ・鉄の自販機・架線柱・枕木・遠景。電車は側面がホームの縁から 1 m（DEBT (3)） |
 | 電車の欄 | `Venues/VenueTrain.cs`（`VenueTrain`・`TrainState`）、`Venue.Trains` | 箱・走る向き・速さ・質量・種付きの時刻表・接近の手がかり（`Warn`）。検査・往復。`View` の 3 つ目の数 = カメラの目の上げ（`Venue.ViewLift`） |
 | 物理 | `BoxingGame.Trains.cs` | キネマティックの箱を速度で走らせ、走っていない間は 80 m 下へしまう。触れた部位の「相対運動のエネルギーの 1 歩ごとの差し引き」を足し、触れ終えたら `Land`（床の衝撃と同じ道、押す向き付き）で体へ効かせる |
 | 材質 | `Venues/SurfaceMaterial.cs` | `gravel`（沈み 5 cm）。電車の車体は鋼 |
@@ -32,6 +32,6 @@
 - 動画: `tools/remote-arena.sh` は出力を文字として追記するので mp4 には使えない（`--out` が perf.md になる）。`perf.md` を `out.mp4` に変えた写しで raytrek に回した（`video --venue station-track --seed 4 --seconds 12`）。
 
 ## 追記（2026-12-19、最終の配置）
-- 配置は**島式ホーム**に変更済み（コンセプトアート `docs/concept/station.png` に合わせた）: ホームの面 Z −3.0..1.6、電車は奥（−Z）の線路、手前（+Z）の線路は空で、カメラは手前の線路側。ホームと電車の間は 70 cm（`Gap`）。スロープは両端の階段（0.18 m × 6 段）。ホームの下の隙間（高さ 0.8 m）は中央が開いている。上の「Z」「70 cm」の記述はこの配置が正。
+- 配置は**島式ホーム**に変更済み（コンセプトアート `docs/concept/station.png` に合わせた）: ホームの面 Z −3.0..1.6、電車は奥（−Z）の線路、手前（+Z）の線路は空で、カメラは手前の線路側。ホームと電車の間は 1 m（`Gap`）。スロープは両端の階段（0.18 m × 6 段）。ホームの下の隙間（高さ 0.8 m）は中央が開いている。上の「Z」「1 m」の記述はこの配置が正。
 - `StationProbeTests.Probe_TrainHitsStandingBodies` の Starts は島式の前の座標のまま（古い。使うなら直す）。
 - 版（記録 24・判断 131）は仮。`tools/.remote-video.sh` は動画を raytrek で撮って返すための私用の写し。
