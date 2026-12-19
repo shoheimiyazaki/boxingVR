@@ -298,7 +298,12 @@ class Drivers {
       proc.stdout.on('data', (c) => { stdout += c; });
       proc.stderr.setEncoding('utf8');
       proc.stderr.on('data', (c) => { stderr += c; });
-      proc.on('exit', (code) => { clearTimeout(timer); resolve(code === 0 ? { stdout } : { error: `終わりの番号 ${code}: ${stderr.slice(-300)}` }); });
+      proc.on('exit', (code) => {
+        clearTimeout(timer);
+        // codex はエラー（使用量の上限など）を stdout の JSON の error に書き、stderr は空のことがある。
+        const said = (stdout.match(/"type":"(?:error|turn\.failed)".*$/m) || [''])[0];
+        resolve(code === 0 ? { stdout } : { error: `終わりの番号 ${code}: ${said.slice(0, 400)} ${stderr.slice(-300)}` });
+      });
       proc.stdin.end(text, 'utf8');
     });
     if (out.error) throw new Error(`codex が失敗しました: ${out.error}`);

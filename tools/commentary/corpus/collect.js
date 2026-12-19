@@ -27,27 +27,20 @@ function parseArgs(argv) {
   return args;
 }
 
-// Codex の 5 時間枠がこの割合を超えたら、次の試合を始める前に枠が戻るまで待つ（ほかの作業に枠を残す）。
-const CODEX_WINDOW_LIMIT = 85;
-
-/** Codex の 5 時間枠の使用率（tools/codex-usage.sh。最後に Codex を動かした時点の値）。読めなければ null。 */
-function codexWindowUsed() {
-  const r = require('child_process').spawnSync('bash', [path.join(repo, 'tools', 'codex-usage.sh')], { encoding: 'utf8' });
-  const m = /primary: 使用 ([\d.]+)% .*リセット (\d+)\/(\d+) (\d+):(\d+)/.exec(r.stdout || '');
-  if (!m) return null;
-  // 値は最後に Codex を動かした時点の物なので、リセットの時刻を過ぎていれば枠は戻っている。
+// Codex の使用量の上限は前もって読めない（tools/codex-usage.sh は codex exec の分を映さず、上限に当たっても 4 % と出た。2026-12-19）。
+// 当たったら、エラーの文の「try again at 9:20 PM」の時刻まで待つ。
+/** 中継の記録の最後の上限のエラーから、また使える時刻。上限でなければ null。 */
+function codexRetryTime(log) {
+  const text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+  const tail = text.slice(-4000);
+  if (!/usage limit/i.test(tail)) return null;
+  const m = /try again at (\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(tail);
   const now = new Date();
-  const reset = new Date(now.getFullYear(), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
-  return now > reset ? 0 : Number(m[1]);
-}
-
-async function waitForCodexWindow() {
-  for (;;) {
-    const used = codexWindowUsed();
-    if (used === null || used < CODEX_WINDOW_LIMIT) return;
-    console.log(`Codex の 5 時間枠 ${used}% — 戻るまで 10 分ずつ待ちます`);
-    await new Promise((r) => setTimeout(r, 600000));
-  }
+  if (!m) return new Date(now.getTime() + 3600000); // 時刻が読めなければ 1 時間後
+  let h = Number(m[1]) % 12 + (m[3].toUpperCase() === 'PM' ? 12 : 0);
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, Number(m[2]));
+  if (at < now) at.setDate(at.getDate() + 1);
+  return at;
 }
 
 /** 同時に n 本までしか走らせない口。 */
@@ -105,9 +98,15 @@ async function main() {
       const log = path.join(out, `${key}.prospective.log`);
       let c = 1;
       for (let attempt = 0; attempt < 2 && c !== 0; attempt++) {
-        if (args.driver === 'codex') await waitForCodexWindow();
         c = await run('node', [path.join(repo, 'tools', 'tvshow', 'prospective', 'run.js'), '--card', cardPath, '--bout', key,
           '--driver', args.driver, '--model', args.model, '--vision', 'state'], log);
+        // Codex の使用量の上限で止まったら、言われた時刻まで待って続きから（やり直しの回数に数えない）。
+        const until = c !== 0 && args.driver === 'codex' ? codexRetryTime(log) : null;
+        if (until) {
+          console.log(`${since()} ${key}: Codex の上限。${until.toLocaleString()} まで待って続けます`);
+          await new Promise((r) => setTimeout(r, Math.max(0, until - Date.now()) + 120000));
+          attempt--;
+        }
       }
       return c;
     });
