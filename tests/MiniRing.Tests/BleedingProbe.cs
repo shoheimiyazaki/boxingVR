@@ -168,6 +168,24 @@ internal static class BleedWound
         return count;
     }
 
+    /// <summary>刀で断つ代わり: 部位 <paramref name="part"/> の格子の、軸 <paramref name="axis"/> の真ん中の 2 枚の薄切りを全部空にする（つながりが切れて先が分かれる）。</summary>
+    public static void Sever(VoxelPart part, int axis)
+    {
+        var grid = part.Body.Grid;
+        var dims = grid.Dimensions;
+        var middle = (axis == 0 ? dims.X : axis == 1 ? dims.Y : dims.Z) / 2;
+        var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            var c = grid.Coordinates(i);
+            var at = axis == 0 ? c.X : axis == 1 ? c.Y : c.Z;
+            if ((at == middle || at == middle + 1) && grid.MaterialAt(i) != 0)
+            {
+                grid.Break(i, removed);
+            }
+        }
+    }
+
     /// <summary>臓器 <paramref name="organ"/> のセルを、全身の最初の数の <paramref name="share"/> だけ空にする（番号の順に）。</summary>
     public static void RemoveOrgan(Fighter f, byte organ, float share)
     {

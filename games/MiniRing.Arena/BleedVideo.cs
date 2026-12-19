@@ -19,6 +19,9 @@ internal static class BleedVideo
     private static bool _floorCam;
     private static bool _fromFront;
 
+    /// <summary>肘がちぎれる傷（<c>elbow-tear</c>）: 撮り始めてからこの時間 [s] に肘をちぎる（無ければ 0）。</summary>
+    private static float _tearAt;
+
     public static int Run(Options o)
     {
         var wound = o.Get("wound") ?? "heart";
@@ -70,6 +73,7 @@ internal static class BleedVideo
         {
             for (var k = 0; k < stepsPerFrame; k++)
             {
+                TearElbow(game, victim, t);
                 game.Step(default, 1f / 60f);
                 t += 1f / 60f;
             }
@@ -125,8 +129,48 @@ internal static class BleedVideo
             case "arm":
                 CutArtery(f, f.Parts.LeftUpperArm, axis: null, opening: -side);
                 return "上腕の動脈を断たれた体";
+            case "forearm-cut":
+                Sever(f.Voxels!.PartOf(f.Parts.LeftForearm)!);
+                return "前腕を断たれた体（刃の代わりに真ん中の 2 枚を消す）";
+            case "elbow-tear":
+                _tearAt = 0.5f;
+                return "肘がちぎれた体（0.5 秒に。落ちて腕が外れたのと同じ後始末）";
             default:
-                throw new ArgumentException("--wound は heart・liver・carotid・arm のどれかにしてください。");
+                throw new ArgumentException("--wound は heart・liver・carotid・arm・forearm-cut・elbow-tear のどれかにしてください。");
+        }
+    }
+
+    /// <summary>
+    /// 肘がちぎれる（<c>elbow-tear</c>）: 試合で肘の肉が関節の引きに耐えきれなかったときと同じ後始末（<c>TearJoints</c>: <see cref="BoxerBody.BreakJointTorn"/> →
+    /// <see cref="BoxingGame.BreakBone"/>）を、<see cref="_tearAt"/> 秒に行う（落ちて腕が外れる場面の代わり。引く力の大きさは測らない）。
+    /// </summary>
+    private static void TearElbow(BoxingGame game, Fighter f, float t)
+    {
+        if (_tearAt <= 0f || t < _tearAt || f.ArmSevered(Hand.Left))
+        {
+            return;
+        }
+
+        game.BreakBone(f, f.Voxels!.BreakJointTorn(f.UpperArmId(Hand.Left))!, 1f, "joint-torn");
+        _tearAt = 0f;
+    }
+
+    /// <summary>刃の代わり: 部位の格子の、いちばん長い軸の真ん中の 2 枚の薄切りを全部空にする（つながりが切れて先が分かれる）。</summary>
+    private static void Sever(VoxelPart part)
+    {
+        var grid = part.Body.Grid;
+        var (w, h, d) = grid.Dimensions;
+        var axis = w >= h && w >= d ? 0 : h >= d ? 1 : 2;
+        var middle = (axis == 0 ? w : axis == 1 ? h : d) / 2;
+        var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            var c = grid.Coordinates(i);
+            var at = axis == 0 ? c.X : axis == 1 ? c.Y : c.Z;
+            if ((at == middle || at == middle + 1) && grid.MaterialAt(i) != 0)
+            {
+                grid.Break(i, removed);
+            }
         }
     }
 
@@ -291,6 +335,11 @@ internal static class BleedVideo
         {
             var outlets = new List<BleedOutlet>();
             victim.WriteBleedOutlets(outlets);
+            if (outlets.Any(o => o.Artery))
+            {
+                outlets.RemoveAll(o => !o.Artery); // 体の傷を追う（切り落とされた手足の滴る口は追わない）
+            }
+
             if (outlets.Count > 0)
             {
                 // 傷（出ている所の平均）を、噴き出す向きと直角の横（--from front なら正面）から寄って追う。動きはなめらかに（体が揺れてもカメラは暴れない）。

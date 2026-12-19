@@ -207,6 +207,50 @@ public sealed class BleedingTests
         Assert.IsTrue(toWake is > 0f and < 1f, $"立ち直りの線へ戻すのに要る届く量は無傷より少ない（{toWake}）");
     }
 
+    /// <summary>
+    /// 回帰（2026-12-20、ユーザーの指摘「刀で切断したら血が出るのに、落ちて腕が外れたら出血しない」）: 肘の肉がちぎれて前腕が外れても
+    /// （<see cref="BoxingGame"/> の TearJoints と同じ道: <see cref="BoxerBody.BreakJointTorn"/> → BreakBone）、上腕の動脈の管は肘の手前で終わっていて
+    /// 失うセルが無く、出血しなかった。今は、つなぎ目を越える管（前腕から先の流れを運ぶ）が断たれる: 切り株の出血は、同じ流れを運ぶ前腕の動脈を
+    /// 刀で断ったときと同じ桁で、外れた前腕の側からも中の血が滴る。
+    /// </summary>
+    [TestMethod]
+    public void ElbowTornApart_BleedsFromTheStump_LikeACutForearm_AndTheArmDrips()
+    {
+        float Rate(Action<BoxingGame, Fighter> wound, out List<BleedOutlet> outlets, out bool attached)
+        {
+            using var game = WeaponDrills.StillMatch();
+            var cpu = game.Cpu;
+            wound(game, cpu);
+            Run(game, 0.5f);
+            outlets = [];
+            cpu.WriteBleedOutlets(outlets);
+            attached = cpu.Owns(cpu.Parts.LeftForearm);
+            return cpu.BleedRate;
+        }
+
+        var torn = Rate((game, cpu) => game.BreakBone(cpu, cpu.Voxels!.BreakJointTorn(cpu.Parts.LeftUpperArm)!, 1f, "joint-torn"), out var tornOutlets, out var forearmOn);
+        var cut = Rate((_, cpu) => BleedWound.Sever(cpu.Voxels!.PartOf(cpu.Parts.LeftForearm)!, 0), out _, out _);
+        Assert.IsFalse(forearmOn, "肘でちぎれた前腕は体から外れた");
+        Assert.IsTrue(torn > 0f, "肘でちぎれた腕の切り株から血が出る");
+        Assert.IsTrue(torn > 0.3f * cut && torn < 3f * cut, $"関節でちぎれた切り株の出血は、同じ流れを運ぶ動脈を刀で断ったときと同じ桁: ちぎれ {torn * 1e6f:F2}・刀 {cut * 1e6f:F2} ml/s");
+        Assert.IsTrue(tornOutlets.Any(o => o.Artery && o.Part.Kind == BodyPartKind.UpperArm), "切り株（上腕）の口から脈を打って出る");
+        Assert.IsTrue(tornOutlets.Any(o => !o.Artery && o.Rate > 0f), "外れた腕の側からも、中の血が重さで滴る");
+    }
+
+    /// <summary>上腕の真ん中を断てば、上腕の動脈の口から出て、肘のつなぎ目を越える管は数えない（前腕は外れているが、流れは上流で断たれている: 二重に数えない）。</summary>
+    [TestMethod]
+    public void ArmCutAboveTheElbow_DoesNotAlsoBleedFromTheElbow()
+    {
+        using var game = WeaponDrills.StillMatch();
+        var cpu = game.Cpu;
+        BleedWound.Sever(cpu.Voxels!.PartOf(cpu.Parts.LeftUpperArm)!, 0);
+        Run(game, 0.5f);
+        Assert.IsFalse(cpu.Owns(cpu.Parts.LeftForearm));
+        var sources = cpu.BleedSources().Where(s => s.Rate > 0f).ToList();
+        Assert.IsTrue(sources.Count == 1 && !sources[0].Name.Contains('>', StringComparison.Ordinal),
+            $"上腕の動脈の口だけ: {string.Join(", ", sources.Select(s => $"{s.Name} {s.Rate * 1e6f:F2}"))}");
+    }
+
     private static void Run(BoxingGame game, float seconds)
     {
         for (var t = 0f; t < seconds; t += Step)
