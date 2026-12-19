@@ -14,7 +14,9 @@
 """
 import argparse
 import concurrent.futures
+import dataclasses
 import hashlib
+import importlib.util
 import json
 import random
 import re
@@ -27,6 +29,24 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "chunks"))
 import build as chunks  # noqa: E402  K2 の名前の取り出し（names_from_events）を同じ物で使う
 
 SPEAK_KINDS = ("mic", "mic-speaking", "mic-planned")
+
+
+@dataclasses.dataclass
+class Context:
+    """外の案に渡すもの。row = その時点の呼び出し（row["seat"]・row["state"] が場面）。
+    返す物: {"text": 空欄つきの台詞, ...}。
+    - 空欄 {red}・{blue} がいまの試合のコーナーのとおりなら "current": True（入れ替えない）。
+    - 引いた台詞のコーナーのままなら、ライブラリの項目（actor・down・winner・dossier・pair を持つ）をそのまま返す。
+    used（この試合で言った台詞の空欄つきの文字）に返した text が足される。history は埋めた後の言った台詞。"""
+    row: dict
+    rng: random.Random
+    used: set
+    history: list
+    parts: str     # 前 6 秒に当たった部位の文字
+    techs: str     # 前 6 秒の出来事の文・当たりの技と手足、選手の資料の 1 行目
+    org: str
+    pair: tuple    # (赤の呼び名, 青の呼び名)
+    winner: str | None
 # 部位の言い方（K2 と同じ一覧）。当たっていない部位を言った台詞を数える。
 BODY_WORDS = sorted(chunks.BODY_WORDS, key=len, reverse=True)
 NGRAM = 8              # 繰り返しを見る字の長さ（stats.py と同じ）
@@ -53,6 +73,11 @@ def load(folder):
         for side in ("red", "blue"):
             n[side] = sorted(set(n[side]) | {ev[side], call_name(ev[side])}, key=lambda v: (-len(v), v))
         n["call"] = {side: call_name(ev[side]) for side in ("red", "blue")}
+        n["org"] = ev.get("org", "wvc")
+        n["winner"] = (ev.get("outcome") or {}).get("winner")
+        n["bout_no"] = BOUT_NO.search(ev.get("bout", "")).group(0) if BOUT_NO.search(ev.get("bout", "")) else ""
+        # その試合で言ってよい武器・技の言葉の元（選手の資料の 1 行目: 武器・流派）
+        n["kit"] = ev.get("redProfile", "") + ev.get("blueProfile", "")
         names[b] = n
     return [dict(r, src=str(folder)) for r in rows], names
 
@@ -66,6 +91,12 @@ def slot(text, names):
 
 
 ROUND = re.compile(r"第([0-9０-９一二三四五]+)ラウンド")
+BOUT_NO = re.compile(r"第[0-9０-９]+試合")
+# 選手の資料の事実（戦績・体格・階級・王座・出身）。その選手のことでなければ誤りになる。
+DOSSIER = re.compile(r"[0-9０-９一二三四五六七八九十百]+勝|センチ|キロ|歳|[ァ-ヶー]+級|王者|王座|ベルト|出身|戦績|防衛")
+# 起きたことを名指す技・武器の言葉。直前の出来事・当たり（と武器は選手の資料）に無ければ、その台詞は場面と食い違う。
+TECH_WORDS = ("ジャブ", "ストレート", "フック", "アッパー", "蹴り", "キック", "肘", "ひじ", "膝", "ひざ", "剣", "刀", "棒", "柄",
+              "トンファー", "こん棒", "カウンター", "連打", "ボディ", "タックル", "投げ", "関節")
 
 
 def fill(text, names, swap, state):
@@ -75,6 +106,8 @@ def fill(text, names, swap, state):
     if swap:
         red, blue = blue, red
     text = text.replace("{red}", red).replace("{blue}", blue)
+    if names["bout_no"]:
+        text = BOUT_NO.sub(names["bout_no"], text)
     if state["phase"] == "round" and state.get("round"):
         text = ROUND.sub(f"第{state['round']}ラウンド", text)
     return text
@@ -133,46 +166,60 @@ class Library:
         self.items = []
         for r in rows:
             n = names[(r["src"], r["bout"])]
-            self.items.append({"seat": r["seat"], "text": slot(r["reply"]["text"], n), "f": features(r["state"]),
+            self.items.append({"seat": r["seat"], "org": n["org"], "winner": n["winner"], "techs": techs_in(r["reply"]["text"]), "dossier": bool(DOSSIER.search(r["reply"]["text"])),
+                               "pair": (n["call"]["red"], n["call"]["blue"]), "text": slot(r["reply"]["text"], n), "f": features(r["state"]),
                                "actor": actor(r["state"]), "down": tuple(r["state"].get("down") or []), "parts": parts_in(r["reply"]["text"]), "key": (r["src"], r["bout"], r["n"])})
         self.by_seat = defaultdict(list)
         for it in self.items:
             self.by_seat[it["seat"]].append(it)
 
 
-def engine_random(lib, row, rng, used):
-    pool = [it for it in lib.by_seat[row["seat"]] if it["text"] not in used]
+def techs_in(text):
+    return {w for w in TECH_WORDS if w in text}
+
+
+def engine_random(lib, row, rng, used, org):
+    pool = [it for it in lib.by_seat[row["seat"]] if it["text"] not in used and it["org"] == org]
     return rng.choice(pool)
 
 
 def parts_in(text):
-    """台詞が言っている部位の言い方（2 字以上。長い言い方を先に取る）。"""
+    """台詞が言っている部位の言い方（長い言い方を先に取る。1 字の部位は「の」の後だけ）。"""
     found, rest = set(), text
     for w in BODY_WORDS:
-        if len(w) >= 2 and w in rest:
+        if (w in rest) if len(w) >= 2 else ("の" + w in rest):
             found.add(w)
             rest = rest.replace(w, "")
     return found
 
 
-def engine_a1(lib, row, rng, used, recent, ctx):
+def engine_a1(lib, row, rng, used, recent, ctx, org, tech_ctx, pair):
     f = features(row["state"])
     scored = []
     for it in lib.by_seat[row["seat"]]:
-        if it["text"] in used:
+        if it["text"] in used or it["org"] != org:  # 団体で場の決まり（檻・レフェリー・ダウンの数え方）が違う
+            continue
+        if it["dossier"] and set(it["pair"]) != set(pair):  # 資料の事実は、同じ 2 人の台詞からだけ
+            continue
+        if (f["down"] == "none") != (it["f"]["down"] == "none"):  # 倒れている選手がいるかは場面と一致させる
             continue
         s = similarity(f, it["f"])
         overlap = len(ngrams(it["text"]) & recent)
         s -= 0.5 * min(overlap, 6)
         s -= 3.0 * sum(1 for w in it["parts"] if w not in ctx)  # いま当たっていない部位を言う台詞は下げる
+        s -= 3.0 * sum(1 for w in it["techs"] if w not in tech_ctx)  # 起きていない技・持っていない武器
         scored.append((s, it["key"], it))
     scored.sort(key=lambda x: (-x[0], x[1]))
     return rng.choice(scored[:TOP_K])[2]
 
 
-def swap_corners(item, state):
+def swap_corners(item, state, winner, pair=None):
     """引いた台詞のコーナーを、いまの場面に合わせて入れ替えるか。
     片方だけが倒れている場面どうしなら倒れている側で合わせ（台詞の主語は倒れた選手のことが多い）、それ以外は場面の主で合わせる。"""
+    if item.get("dossier") and pair and set(item["pair"]) == set(pair):  # 同じ 2 人なら呼び名で合わせる
+        return item["pair"] != pair
+    if state["phase"] == "after" and winner and item["winner"] in ("red", "blue"):
+        return winner != item["winner"]
     down = tuple(state.get("down") or [])
     if len(down) == 1 and len(item["down"]) == 1:
         return down[0] != item["down"][0]
@@ -190,6 +237,17 @@ def recent_parts(state_rows, i):
                 words.add(h.get("region") or "")
                 words.add(h.get("zone") or "")
     return " ".join(words)
+
+
+def recent_techs(state_rows, i):
+    """i 番目の呼び出しの前 RECENT_SECONDS 秒の出来事の文と当たりの技・手足（技の言葉を言ってよいか）。"""
+    t = state_rows[i]["t"]
+    out = []
+    for r in state_rows[: i + 1]:
+        st = r["state"]
+        out += [e.get("text") or "" for e in st.get("events") or [] if e["t"] >= t - RECENT_SECONDS]
+        out += [f'{h.get("technique") or ""} {h.get("limb") or ""}' for h in st.get("hits") or [] if h["t"] >= t - RECENT_SECONDS]
+    return " ".join(out)
 
 
 def auto_metrics(lines, names, all_names, parts_ctx):
@@ -254,6 +312,7 @@ def main():
     ap.add_argument("--heldout-bouts", required=True, help="b1,b2,...（この試合は引く元から外す）")
     ap.add_argument("--engines", default="teacher,random,a1")
     ap.add_argument("--judge", default="")
+    ap.add_argument("--engine", action="append", default=[], help="外の案: 名前=パス/to/mod.py:クラス")
     ap.add_argument("--parallel", type=int, default=6)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -270,6 +329,16 @@ def main():
     h_rows, h_names = load(a.heldout)
     all_names = {n for v in list(lib_names.values()) + list(h_names.values()) for side in ("red", "blue") for n in v[side]}
     engines = a.engines.split(",")
+    # 外の案（--engine 名=モジュールのパス:クラス）。クラスは Engine(library_items) で作り、say(Context) で 1 台詞を返す（下の Context）。
+    plugins = {}
+    for spec in a.engine:
+        name, target = spec.split("=", 1)
+        path, cls = target.rsplit(":", 1)
+        spec_ = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(spec_)
+        spec_.loader.exec_module(mod)
+        plugins[name] = getattr(mod, cls)(lib.items)
+        engines.append(name)
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -286,15 +355,25 @@ def main():
         for i, r in enumerate(rows):
             scenes[bout].append(describe(r["state"], names))
             ctxs[bout].append(recent_parts(rows, i))
+            tech_ctx = recent_techs(rows, i) + names["kit"]
             for e in engines:
                 st = state[e]
                 if e == "teacher":
                     line = r["reply"]["text"]
                 else:
                     recent = set().union(*[ngrams(x) for x in st["recent"][-5:]]) if st["recent"] else set()
-                    it = engine_random(lib, r, st["rng"], st["used"]) if e == "random" else engine_a1(lib, r, st["rng"], st["used"], recent, ctxs[bout][-1])
+                    pair = (names["call"]["red"], names["call"]["blue"])
+                    if e == "random":
+                        it = engine_random(lib, r, st["rng"], st["used"], names["org"])
+                    elif e == "a1":
+                        it = engine_a1(lib, r, st["rng"], st["used"], recent, ctxs[bout][-1], names["org"], tech_ctx, pair)
+                    else:
+                        cx = Context(row=r, rng=st["rng"], used=st["used"], history=st["recent"], parts=ctxs[bout][-1], techs=tech_ctx,
+                                     org=names["org"], pair=pair, winner=names["winner"])
+                        it = plugins[e].say(cx)
                     st["used"].add(it["text"])
-                    line = fill(it["text"], names, swap=swap_corners(it, r["state"]), state=r["state"])
+                    swap = False if it.get("current") else swap_corners(it, r["state"], names["winner"], pair)
+                    line = fill(it["text"], names, swap=swap, state=r["state"])
                 st["recent"].append(line)
                 results[e][bout].append(line)
 
