@@ -146,7 +146,7 @@ try
         "standstack" => StandStackCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
         "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
         "selfcuts" => SelfCutCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "out", "hitaway", "passes", "clearance", "margin", "tilt", "pacing", "slack", "angle")),
-        "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms")),
+        "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms", "weapons")),
         "splitlab" => MiniRing.Arena.SplitLab.Command(Options.Parse(argv[1..], "at", "dir", "offset", "speed", "seconds", "seed", "video", "slow", "lead", "scan", "seeds", "saw", "depth", "after")),
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
@@ -2150,7 +2150,8 @@ static int SelfPathCommand(Options o)
 {
     // 技の目標の通り道が自分の体を通るか（判断の側の自傷）。
     var clearance = new MiniRing.Motion.SelfClearance(o.Float("margin", 0.1f, min: 0f), o.Float("from", 0.45f, min: 0f), o.Float("tilt", 0.6f, min: 0f));
-    var report = SelfPathLab.Run(o.Get("forms") == "yes" ? SwordFormLab.Library() : SwordLibraryLab.Load("docs/arena/sword_library.json"), clearance);
+    var extraWeapons = o.List("weapons", []).Select(w => Enum.Parse<MiniRing.Weapons.WeaponKind>(w, ignoreCase: true)).ToList(); // 例: --weapons staff,jo（--forms yes のとき型を足す）
+    var report = SelfPathLab.Run(o.Get("forms") == "yes" ? SwordFormLab.Library(extraWeapons) : SwordLibraryLab.Load("docs/arena/sword_library.json"), clearance);
     Console.WriteLine(report);
     if (o.Get("out") is { } path)
     {
