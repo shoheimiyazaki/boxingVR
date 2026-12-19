@@ -69,8 +69,7 @@ public sealed class GroundStompWeightTests
     /// 乗る質量が体全体を超えないのは変わらない。
     /// </summary>
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
+    [DataRow(false)] // 真上からの踏みつけだけ（横から当たる蹴りは床が支えない）
     public void FloorSupport_RaisesTheEnergyOfAGroundStrike(bool kick)
     {
         float Energy(float floor)
