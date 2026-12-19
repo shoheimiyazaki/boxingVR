@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 129; // 129: 武器の守りを受け・払いへ寄せる（BlockMargin・BlockStay、刀以外の教科書を Mode 3 へ。docs/WEAPON_DEFENSE.md §21）。128: 踏みつけで軸足を折って腰を落とす（GroundMove.Drop・GroundTuning.DropLead）（枝 claude/intelligent-torvalds-4606b8）。127: 足場の会場で、振れている鉄球の通り道の先読みを地形の読みと同じ危なさに合わせる（段 S1c）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 129; // 129: 武器の守りを受け・払いへ寄せる（BlockMargin・BlockStay、ロングソード・剣盾の教科書を Mode 3 へ、刀に BlockMargin・BlockStay など。docs/WEAPON_DEFENSE.md §21）。128: 踏みつけで軸足を折って腰を落とす（GroundMove.Drop・GroundTuning.DropLead）（枝 claude/intelligent-torvalds-4606b8）。127: 足場の会場で、振れている鉄球の通り道の先読みを地形の読みと同じ危なさに合わせる（段 S1c）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
