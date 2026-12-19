@@ -52,6 +52,9 @@ public sealed class LuauBrain : IDisposable
     /// <summary>直前に <see cref="Outcome.Strike"/> で返った技の名前。</summary>
     public string Technique { get; private set; } = "";
 
+    /// <summary>直前の行動に添えた見込みの守り（<c>guess(action, on)</c>）: true = 使う、false = 使わない、null = 添えていない（教育の値のまま）。</summary>
+    public bool? Guess { get; private set; }
+
     /// <summary>
     /// スクリプトを読んで脳を作る。読めなければ理由つきで <see cref="InvalidDataException"/>。
     /// <paramref name="techniques"/> はスクリプトの全局 <c>techniques</c>（使える技の名前）、<paramref name="seed"/> は <c>rand()</c> の種。
@@ -79,7 +82,7 @@ public sealed class LuauBrain : IDisposable
     {
         ObjectDisposedException.ThrowIf(_handle == 0, this);
         values.CopyTo(_values);
-        var r = brain_decide(_handle, _values, _out, _out.Length, out _outCount, _name, _name.Length, _error, ErrorSize);
+        var r = brain_decide(_handle, _values, _out, _out.Length, out _outCount, _name, _name.Length, out var guess, _error, ErrorSize);
         if (r < 0)
         {
             throw new InvalidOperationException("脳のスクリプトが止まった: " + ErrorText());
@@ -87,6 +90,7 @@ public sealed class LuauBrain : IDisposable
 
         var outcome = (Outcome)r;
         Technique = outcome == Outcome.Strike ? Text(_name) : "";
+        Guess = guess < 0 ? null : guess > 0;
         return outcome;
     }
 
@@ -123,7 +127,7 @@ public sealed class LuauBrain : IDisposable
         byte[] paramNames, double[] paramValues, int paramCount, byte[] rangeNames, double[] rangeValues, int rangeCount, byte[] error, int errorSize);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
-    private static extern int brain_decide(nint handle, double[] values, double[] output, int outSize, out int count, byte[] name, int nameSize, byte[] error, int errorSize);
+    private static extern int brain_decide(nint handle, double[] values, double[] output, int outSize, out int count, byte[] name, int nameSize, out int guess, byte[] error, int errorSize);
 
     [DllImport(Lib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void brain_free(nint handle);
@@ -154,6 +158,19 @@ public interface ITechniqueControl
 }
 
 /// <summary>
+/// 脳が見込みの守りを決められるボット（武器の守りを持つ剣士）。見込みの読みを sense の <c>guessTime</c>・<c>escapeTime</c> として渡し、
+/// 脳が <c>guess(action, on)</c> で決めた値をフレームごとに受ける（docs/WEAPON_DEFENSE.md §20.6）。
+/// </summary>
+public interface IGuessControl
+{
+    /// <summary>見込みの読み: 今から振られたらいちばん早く着く時間と、その線の届く範囲の外へ出る時間。</summary>
+    public Bots.GuessReading ReadGuess(in FighterSense sense);
+
+    /// <summary>このフレームの見込みの守りを脳の決めにする（<paramref name="use"/>: true = 使う、false = 使わない）。</summary>
+    public void GuessThisFrame(bool use);
+}
+
+/// <summary>
 /// 脳で包んだ操作元（docs/plans/LUAU_BRAIN_PLAN.md）: 毎回 sense を数にして脳へ渡し、返った行動を実行部へ渡す。
 /// rules → 中の操作元（教科書と教育のボット）のまま、strike / hold → 実行部（<see cref="ITechniqueControl"/>）へ指図してから中の操作元、
 /// 数の配列 → 生の層（<see cref="RawFields"/> の並びの <see cref="FighterCommand"/>。中の操作元は呼ばない）。
@@ -169,7 +186,7 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
         "distance", "closing", "armReach", "opponentArmReach", "stamina", "faintness", "injury",
         "opponentInjury", "opponentWinded", "opponentDowned", "downed", "roundProgress", "damageLead", "time",
         "weaponReach", "weaponLost", "opponentArmed", "bladeDistance", "bladeSpeed", "bladeApproach",
-        "opponentSpeed", "edge", "opponentEdge", "busy",
+        "opponentSpeed", "edge", "opponentEdge", "busy", "guessTime", "escapeTime",
     ];
 
     /// <summary>
@@ -196,6 +213,18 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
 
     /// <summary>技の層の実行部（無ければ strike・hold は使えない）。</summary>
     public ITechniqueControl? Techniques { get; } = Executor(inner);
+
+    /// <summary>見込みの守りの口（剣士のボットだけ。無ければ guessTime・escapeTime は 99、guess() は効かない）。</summary>
+    public IGuessControl? Guesser { get; } = Guessing(inner);
+
+    private bool? _guess;
+
+    private static IGuessControl? Guessing(IFighterControl control) => control switch
+    {
+        IGuessControl g => g,
+        Bots.DisarmedFallback d => Guessing(d.Armed),
+        _ => null,
+    };
 
     /// <summary>包み（武器を失ったら拳へ替える <see cref="Bots.DisarmedFallback"/> など）の中の、技の層の実行部。</summary>
     public static ITechniqueControl? Executor(IFighterControl control) => control switch
@@ -272,12 +301,23 @@ public sealed class BrainControl(IFighterControl inner, LuauBrain brain) : IFigh
         else
         {
             _untilNext = _interval - dt;
+            // 見込みの読みは判断のときだけ（線ごとに予備動作の読みを回すので、拍子の間は求めない）。
+            var guessed = Guesser?.ReadGuess(sense);
+            v[24] = guessed is { Earliest: not null } g ? g.Arrival : 99f;
+            v[25] = guessed is { Earliest: not null } e ? e.Escape : 99f;
             var start = System.Diagnostics.Stopwatch.GetTimestamp();
             outcome = brain.Decide(_values);
             Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
             Calls++;
             _last = outcome;
+            _guess = brain.Guess;
             _moveForward = null;
+        }
+
+        // 見込みの守りの決めは次の判断まで続く（拍子の間も）。生の層は守りを通らないので効かない。
+        if (_guess is { } guessOn)
+        {
+            Guesser?.GuessThisFrame(guessOn);
         }
 
         switch (outcome)

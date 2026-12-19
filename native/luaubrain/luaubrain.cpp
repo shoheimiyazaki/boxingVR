@@ -49,6 +49,13 @@ move = function(forward, right) return { kind = 5, forward or 0, right or 0 } en
 approach = function() return move(1, 0) end
 retreat = function() return move(-1, 0) end
 circle = function(side) return move(0, side or 1) end
+-- guess(action, on): この判断の行動に「見込みの守りを使うか」を添える（on が false なら使わない、省けば使う）。
+-- 添えない行動は教育の値（SwordDefense.Guess）のまま。材料は sense.guessTime と sense.escapeTime。
+guess = function(action, on)
+  if type(action) ~= "table" then error("guess(action, on): action must be rules(), strike(name), hold() or move(f, r)") end
+  action.guess = (on ~= false)
+  return action
+end
 -- 連続の関数の部品（docs/plans/POLICY_FIELD_DESIGN.md）
 -- linear(sense, w): w の各欄の重み × sense の同じ名前の値の和 + w.bias（sense に無い名前は 0）
 linear = function(s, w)
@@ -248,13 +255,14 @@ BRAIN_API void* brain_new(const char* source, int length, const char* fields, co
     return b;
 }
 
-// 1 回の判断: sense の値を表へ書いて decide(sense) を呼ぶ。返り値は種類（KindRules・KindRaw・KindStrike・KindHold）、誤りは −1。
-// KindRaw は数を out へ（個数は *count）、KindStrike は技の名前を name へ。
-BRAIN_API int brain_decide(void* handle, const double* values, double* out, int outSize, int* count, char* name, int nameSize, char* error, int errorSize)
+// 1 回の判断: sense の値を表へ書いて decide(sense) を呼ぶ。返り値は種類（KindRules・KindRaw・KindStrike・KindHold・KindMove）、誤りは −1。
+// KindRaw は数を out へ（個数は *count）、KindStrike は技の名前を name へ。*guess は行動に添えた見込みの守り（guess(action, on)）: 1 = 使う・0 = 使わない・−1 = 添えていない。
+BRAIN_API int brain_decide(void* handle, const double* values, double* out, int outSize, int* count, char* name, int nameSize, int* guess, char* error, int errorSize)
 {
     auto* b = static_cast<Brain*>(handle);
     lua_State* L = b->L;
     *count = 0;
+    *guess = -1;
     lua_getref(L, b->decide);
     lua_getref(L, b->sense);
     for (int i = 0; i < b->fieldCount; i++)
@@ -274,6 +282,12 @@ BRAIN_API int brain_decide(void* handle, const double* values, double* out, int 
     {
         lua_getfield(L, -1, "kind");
         int kind = lua_isnumber(L, -1) ? static_cast<int>(lua_tointeger(L, -1)) : 0;
+        lua_pop(L, 1);
+        lua_getfield(L, -1, "guess");
+        if (lua_isboolean(L, -1))
+        {
+            *guess = lua_toboolean(L, -1) ? 1 : 0;
+        }
         lua_pop(L, 1);
         if (kind == KindRules || kind == KindHold)
         {
