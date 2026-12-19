@@ -577,6 +577,13 @@ public sealed partial class PhysicsWorld : IDisposable
         return !_excludedPairs.Excluded(bodyA, bodyB);
     }
 
+    /// <summary>Whether the physics itself makes contacts between these two bodies: both have collision on, the subgroup filter lets
+    /// them meet and the pair is not excluded (what <c>BepuCallbacks.AllowContactGeneration</c> asks of two bodies, short of the pair
+    /// budget). A contact model of its own (the voxel contact) asks this to add what the physics adds to a pair it touches itself
+    /// (friction) only to the pairs the physics leaves to it, and never twice.</summary>
+    public bool MakesContacts(int bodyA, int bodyB)
+        => IsCollisionEnabled(bodyA) && IsCollisionEnabled(bodyB) && CanCollide(bodyA, bodyB) && IsPairCollisionEnabled(bodyA, bodyB);
+
     /// <summary>Enables or disables contact generation for one dynamic/kinematic body. A disabled
     /// body remains present and poseable, but does not collide with statics or other bodies until
     /// re-enabled. This is used for carried props whose colliders behave as triggers while held.</summary>
