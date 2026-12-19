@@ -49,6 +49,26 @@ public static class InjurySound
     /// <summary>断った量 1 のときの「シュッ」の音量（ピーク）。主音の上限 0.95 の半分ほど: 刃が肉を通る音は骨が砕ける・意識が飛ぶ音より小さい（お手本でも静か）。</summary>
     private const float SliceLoudness = 0.4f;
 
+    /// <summary>
+    /// 深く断った（量 1）ときの音量の上限。音量は断った量の 2 乗で伸ばす（<see cref="CutLoudness"/>）: 浅い断ち・かすりは小さいまま、
+    /// 肉を深く断った一撃は骨が砕ける音と同じほど大きく鳴る（有効打と軽い当たりの差を大きくする。ユーザー 2026-12-19「斬られた重大さが伝わらない」）。
+    /// </summary>
+    private const float DeepSliceLoudness = 0.9f;
+
+    /// <summary>
+    /// 肉の厚み（低中域の濡れた胴）。刃が肉を押し分けて通る重さ: 帯の中心 [Hz]（深いほど下がる 700 → 400）、減衰 [s]（浅い 0.04 → 深い 0.16）、
+    /// 層の中の大きさ（断った量の 1.3 乗で伸ばす: かすりにはほぼ無く、深い断ちで「ザクッ」と重い）。峰（断ち量 0）には付かない（打撃のまま）。
+    /// </summary>
+    private const float FleshBodyShallowHz = 700f;
+
+    private const float FleshBodyDeepHz = 400f;
+
+    private const float FleshBodyShallowDecay = 0.04f;
+
+    private const float FleshBodyDeepDecay = 0.16f;
+
+    private const float FleshBodyGain = 9f;
+
     /// <summary>「シュッ」の長さ [s]（浅い 0.15 → 深い 0.45）、高域通過の下端 [Hz]、帯の中心 [Hz]（深く断つほど少し下がる: 4.5 → 2.8 kHz。お手本の重心 3〜5.5 kHz に合わせた）。</summary>
     private const float ShallowSliceSeconds = 0.15f;
 
@@ -205,7 +225,7 @@ public static class InjurySound
     public static float CutLoudness(float loudness, Injury injury)
     {
         var cut = CutAmount(injury);
-        return (loudness * (1f - (CoreYield * cut))) + (SliceLoudness * cut);
+        return (loudness * (1f - (CoreYield * cut))) + (Lerp(SliceLoudness, DeepSliceLoudness, cut) * cut * cut);
     }
 
     /// <summary>傷の層だけの大きさ 0..1（いちばん大きい層の量）。主音の音量を、傷が大きい一撃では軽い当たりでも下げすぎないのに使う。</summary>
@@ -317,6 +337,11 @@ public static class InjurySound
         var high2 = Biquad.HighPass(SliceCutHz);
         var band = Biquad.BandPass(HitSound.LogLerp(ShallowSliceHz, DeepSliceHz, amount), 0.8f);
         var wet = Biquad.BandPass(SliceWetHz, 0.7f);
+        var bodyHz = HitSound.LogLerp(FleshBodyShallowHz, FleshBodyDeepHz, amount);
+        var bodyBand = Biquad.BandPass(bodyHz, 0.6f);
+        var bodyLow = Biquad.LowPass(bodyHz * 2.2f);
+        var bodyDecay = Lerp(FleshBodyShallowDecay, FleshBodyDeepDecay, amount);
+        var bodyGain = FleshBodyGain * MathF.Pow(amount, 1.3f);
         var grainAlpha = 1f - MathF.Exp(-2f * MathF.PI * 400f / SampleRate);
         float grain = 0f, grainTarget = 1f;
         var nextGrain = 0;
@@ -333,7 +358,10 @@ public static class InjurySound
             var envelope = (1f - MathF.Exp(-n / (0.003f * SampleRate))) * MathF.Pow(1f - t, 1.3f);
             var white = (random.NextSingle() * 2f) - 1f;
             var hiss = high2.Process(high1.Process(white));
-            samples[n] = ((hiss * 0.25f) + (band.Process(white) * 1.2f) + (wet.Process(white) * 0.5f)) * grain * envelope;
+            // 肉の厚み: 雑音の低中域を 3 ms で立ち上げ、指数で消す（粒では刻まない: 押し分ける連続した重さ）。
+            var elapsed = n / (float)SampleRate;
+            var flesh = bodyLow.Process(bodyBand.Process(white)) * (1f - MathF.Exp(-elapsed / 0.003f)) * MathF.Exp(-elapsed / bodyDecay) * bodyGain;
+            samples[n] = (((hiss * 0.25f) + (band.Process(white) * 1.2f) + (wet.Process(white) * 0.5f)) * grain * envelope) + flesh;
         }
 
         return Normalized(samples);
