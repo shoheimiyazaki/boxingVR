@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 152; // 152: 握った刃の斬るエネルギーに握った腕と体の連なった有効質量を足し（BoxingGame.CarriedBehind）、刃先の楔（EdgeSection）を刃の形から入れた（docs/BLADE_CUT_STUDY.md §10、番号は仮・確定は統合役）。150: 柄を握り込んだ手首のトルクの上限 GripWristMaxTorque 20 → 30 N·m（刀の斬り込みの刃筋のずれ 20° 以上 73 % → 59 %、枝 claude/katana-grip-body-4ce172）。149: ボクセルの体どうしの押し離しを移動と回転に分け（傾いた物を持ち上げない）、止まった接触に摩擦を入れた（机・床の物が浮いて回る・滑って落ちる、2026-12-19）（枝 claude/practical-allen-bc45b3）。148: 長剣・片手剣の柄の芯を丸棒から平たい板へ（Weapon.FlatTang、折れの測りは docs/VOXEL_WEAPONS.md §3.1）。147: 統合（master の 146 = 蹴り・踏みつけの突っ張りの下限 KickStrutShare、枝 claude/ground-stomp ＋ 枝 claude/stages-plan の 146 = 床の物（落ちた武器も）を 0.35 m から握れる FloorGraspReach と狙う投げ、掴みの段 G）。145: 統合（枝 claude/stage-s1-building-21058f の 144 = 床の衝撃を足の下の面の材質で・床の衝撃に上限なし・打撲の越えた分で臓器が裂ける、と 枝 claude/stage-g-grab-ecc446 の 144 = 脚の支えが握った手にぶら下がる重さ（Fighter.HandLoad）も持つ）。143: 統合（枝 claude/graze-no-carve の 142 = 肘の関節は肉の保持力で外れる と 枝 claude/severed-fist-b8b3f9 の 135 = 切れた手が武器を放すと素手のボクセルの拳）（枝 claude/relaxed-elbakyan-108fbc）。151: ライトセーバーの刃は、柄の刃の口のセルが無くなる（どの輪切りも欠ける）と消え、握りが手を離れて落ちると消える（握り直せば点く。仮の番号、確定は統合役、枝 claude/sad-cerf-fbffae）。150: 柄を握り込んだ手首のトルクの上限 GripWristMaxTorque 20 → 30 N·m（刀の斬り込みの刃筋のずれ 20° 以上 73 % → 59 %、枝 claude/katana-grip-body-4ce172）。149: ボクセルの体どうしの押し離しを移動と回転に分け（傾いた物を持ち上げない）、止まった接触に摩擦を入れた（机・床の物が浮いて回る・滑って落ちる、2026-12-19）（枝 claude/practical-allen-bc45b3）。148: 長剣・片手剣の柄の芯を丸棒から平たい板へ（Weapon.FlatTang、折れの測りは docs/VOXEL_WEAPONS.md §3.1）。147: 統合（master の 146 = 蹴り・踏みつけの突っ張りの下限 KickStrutShare、枝 claude/ground-stomp ＋ 枝 claude/stages-plan の 146 = 床の物（落ちた武器も）を 0.35 m から握れる FloorGraspReach と狙う投げ、掴みの段 G）。145: 統合（枝 claude/stage-s1-building-21058f の 144 = 床の衝撃を足の下の面の材質で・床の衝撃に上限なし・打撲の越えた分で臓器が裂ける、と 枝 claude/stage-g-grab-ecc446 の 144 = 脚の支えが握った手にぶら下がる重さ（Fighter.HandLoad）も持つ）。143: 統合（枝 claude/graze-no-carve の 142 = 肘の関節は肉の保持力で外れる と 枝 claude/severed-fist-b8b3f9 の 135 = 切れた手が武器を放すと素手のボクセルの拳）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 153; // 153: 脚の股・膝のサーボの最大の速さを歩く脚も蹴る脚と同じ 17.87 rad/s に（FootworkTuning.LegServoSpeed）、宙を運ぶ足を引く力の上限を股の筋のトルク ÷ 脚の長さに（足が大きな動きに付いていく、番号は仮・確定は統合役）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -2890,9 +2890,6 @@ public sealed partial class Fighter
         return IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegTorqueGain : 1f;
     }
 
-    /// <summary>脚のサーボの最大の速さ [rad/s]（歩く足は 5.958 = Aigis の既定 10 を人形の単位から実物大へ。膝の制御で蹴っている脚は <see cref="FootworkTuning.KickLegServoSpeed"/>）。</summary>
-    private float KneeKickSpeed(bool aigisLeft) => IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegServoSpeed : LegServoSpeed;
-
     /// <summary>この脚が膝の制御（蹴り）で動かされているか。倍率（<see cref="FootworkTuning.KickLegTorqueGain"/>）が 1 でも蹴りと分かるよう、倍率の値で見分けない。</summary>
     private bool IsKneeKicking(bool aigisLeft)
     {
@@ -2907,7 +2904,8 @@ public sealed partial class Fighter
         return false;
     }
 
-    private const float LegServoSpeed = 5.958f;
+    /// <summary>脚の股・膝のサーボの最大の速さ [rad/s]（<see cref="FootworkTuning.LegServoSpeed"/>）。</summary>
+    private float LegServoSpeed => _tuning.Footwork.LegServoSpeed;
 
     /// <summary>直前の <see cref="SetServoScale"/> の強さの倍率（蹴る脚のサーボの取り置き <see cref="BudgetKickLegServos"/> が同じ値を使う）。</summary>
     private float _servoScale = 1f;
@@ -2935,16 +2933,16 @@ public sealed partial class Fighter
         var left = t * MathF.Max(0.01f, LegStrength(true)) * KneeKickTorque(true);
         if (!UsesJointDrive && Changed(0, left))
         {
-            SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, KneeKickSpeed(true));
-            SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, KneeKickSpeed(true));
+            SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, LegServoSpeed);
+            SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, LegServoSpeed);
             SetTwistStrength(_legParts[Footwork.Rear].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * left);
         }
 
         var right = t * MathF.Max(0.01f, LegStrength(false)) * KneeKickTorque(false);
         if (!UsesJointDrive && Changed(4, right))
         {
-            SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, KneeKickSpeed(false));
-            SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, KneeKickSpeed(false));
+            SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, LegServoSpeed);
+            SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, LegServoSpeed);
             SetTwistStrength(_legParts[Footwork.Lead].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * right);
         }
 
@@ -3013,7 +3011,7 @@ public sealed partial class Fighter
         var region = LegRegion(leg);
         var allowance = _budget[(int)region] * _tuning.StaminaServoShare * 0.5f;
         var strength = _tuning.TorqueScale * _servoScale * MathF.Max(0.01f, LegStrength(leg.AigisLeft)) * KneeKickTorque(leg.AigisLeft) * VigorOf(region);
-        var speed = KneeKickSpeed(leg.AigisLeft);
+        var speed = LegServoSpeed;
         if (_world.HasConstraint(leg.HipServo))
         {
             SetAngularStrength(leg.HipServo, _tuning.LegServoHz, ReserveServo(region, leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque * strength, allowance, dt), speed);
