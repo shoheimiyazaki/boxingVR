@@ -50,7 +50,7 @@ const SCREEN = ['round_start', 'replay', 'cut', 'wound_cam', 'result', 'end'];
 const codexEffort = (args) => args.effort || config.codex.reasoningEffort;
 const teacherSuffix = (args) => (args.driver === 'codex'
   ? `-${args.model}${args.effort && args.effort !== config.codex.reasoningEffort ? '-' + args.effort : ''}${args.turns && Number(args.turns) !== config.codex.turnsPerSession ? '-t' + args.turns : ''}`
-  : '');
+  : args.model !== 'haiku' ? `-${args.model}` : ''); // cli の haiku（最初の先生）だけ名前なしのフォルダ
 const workDir = (out, args) => path.join(out, (args.vision === 'state' ? 'prospective-state' : 'prospective') + teacherSuffix(args), args.bout);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));

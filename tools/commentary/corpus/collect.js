@@ -30,15 +30,16 @@ function parseArgs(argv) {
 // Codex の使用量の上限は前もって読めない（tools/codex-usage.sh は codex exec の分を映さず、上限に当たっても 4 % と出た。2026-12-19）。
 // 当たったら、エラーの文の「try again at 9:20 PM」の時刻まで待つ。
 /** 中継の記録の最後の上限のエラーから、また使える時刻。上限でなければ null。 */
-function codexRetryTime(log) {
+// Claude（claude -p）は「You've hit your limit · resets 9pm」「usage limit reached」の形。
+function limitRetryTime(log) {
   const text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
   const tail = text.slice(-4000);
-  if (!/usage limit/i.test(tail)) return null;
-  const m = /try again at (\d{1,2}):(\d{2})\s*(AM|PM)/i.exec(tail);
+  if (!/usage limit|hit your limit|limit reached/i.test(tail)) return null;
+  const m = /(?:try again at|resets) (\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec(tail);
   const now = new Date();
   if (!m) return new Date(now.getTime() + 3600000); // 時刻が読めなければ 1 時間後
   let h = Number(m[1]) % 12 + (m[3].toUpperCase() === 'PM' ? 12 : 0);
-  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, Number(m[2]));
+  const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, Number(m[2] || 0));
   if (at < now) at.setDate(at.getDate() + 1);
   return at;
 }
@@ -100,10 +101,10 @@ async function main() {
       for (let attempt = 0; attempt < 2 && c !== 0; attempt++) {
         c = await run('node', [path.join(repo, 'tools', 'tvshow', 'prospective', 'run.js'), '--card', cardPath, '--bout', key,
           '--driver', args.driver, '--model', args.model, '--vision', 'state'], log);
-        // Codex の使用量の上限で止まったら、言われた時刻まで待って続きから（やり直しの回数に数えない）。
-        const until = c !== 0 && args.driver === 'codex' ? codexRetryTime(log) : null;
+        // Codex・Claude の使用量の上限で止まったら、言われた時刻まで待って続きから（やり直しの回数に数えない）。
+        const until = c !== 0 ? limitRetryTime(log) : null;
         if (until) {
-          console.log(`${since()} ${key}: Codex の上限。${until.toLocaleString()} まで待って続けます`);
+          console.log(`${since()} ${key}: 使用量の上限。${until.toLocaleString()} まで待って続けます`);
           await new Promise((r) => setTimeout(r, Math.max(0, until - Date.now()) + 120000));
           attempt--;
         }
@@ -119,7 +120,7 @@ async function main() {
 
   // 3. 呼び出しと状態の組。
   // 先生が Codex なら、記録は prospective-state-<モデル> にあり、学習のデータも別のファイルに出す（混ぜるのは比べた後）。
-  const teacher = args.driver === 'codex' ? ['--teacher', args.model] : [];
+  const teacher = args.driver === 'codex' || args.model !== 'haiku' ? ['--teacher', args.model] : [];
   const code = await run(arena, ['commentarycorpus', '--dir', out, '--vision', 'state', ...teacher], path.join(out, `corpus${teacher.length ? '-' + args.model : ''}.log`));
   console.log(`${since()} 学習のデータ: ${code === 0 ? path.join(card.out, 'corpus-state.jsonl') : '作れません（corpus.log）'}${failed.length ? `。止まった試合: ${failed.join(' ')}` : ''}`);
   process.exit(code === 0 && !failed.length ? 0 : 1);
