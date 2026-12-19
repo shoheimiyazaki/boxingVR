@@ -36,6 +36,9 @@
   "replyFreshSeconds": 2.5,
   "_turnsPerSession": "席ごとの会話を、この回数の問いごとに作り直す（読む量が膨らまないよう。作り直した最初の問いに、それまでの流れの要約を付ける）。",
   "turnsPerSession": 12,
+  "_codex": "先生を Codex にするとき（--driver codex）の推論の深さ。中継は速さが要り、深く考える問いではない（low で 1 回 7〜10 秒、2026-12-19）。",
+  "_codexTurns": "Codex の会話を、この回数の問いごとに作り直す。codex exec resume は続けるたびに既定の指示を付け直し、読む量が 1 回ごとに約 2.8 万トークン増えた（6 回目で 16 万、2026-12-19）。毎回作り直す（1）と、話している途中の問いで今の文をもう一度言い直した（corpus-200 b10 で 1 試合に 5 回）。4 回ごとなら 1 回、読む量は平均約 6 万トークン（毎回の 3 倍）。medium の推論でも言い直しは残った。",
+  "codex": { "reasoningEffort": "low", "turnsPerSession": 4 },
   "gap": 0.15,
   "speech": {
     "_comment": "台詞の長さの見積もり（TvDraft.Duration と同じ式）。rate は声入れの速さ。",

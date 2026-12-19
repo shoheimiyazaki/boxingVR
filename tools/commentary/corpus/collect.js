@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // オフラインの実況の学習のデータを集める（docs/plans/OFFLINE_COMMENTARY_PLAN.md §3.2）。
 //
-//   node tools/commentary/corpus/collect.js --card tools/commentary/corpus/cards/pilot-20.json [--parallel 3] [--sim 1] [--driver cli|mock] [--model haiku]
+//   node tools/commentary/corpus/collect.js --card tools/commentary/corpus/cards/pilot-20.json [--parallel 3] [--sim 1] [--driver cli|codex|mock] [--model haiku]
 //
 // 札の試合ごとに: 描かずに試合を回して出来事と生の記録を作る（video --render off）→ LLM の中継を画像なしで回す
 // （tools/tvshow/prospective/run.js --vision state、席 2 つ）→ 全部そろったら、呼び出しと状態の組を書く（commentarycorpus）。
@@ -25,6 +25,29 @@ function parseArgs(argv) {
   }
   if (!args.card) throw new Error('--card <札> を渡してください');
   return args;
+}
+
+// Codex の 5 時間枠がこの割合を超えたら、次の試合を始める前に枠が戻るまで待つ（ほかの作業に枠を残す）。
+const CODEX_WINDOW_LIMIT = 85;
+
+/** Codex の 5 時間枠の使用率（tools/codex-usage.sh。最後に Codex を動かした時点の値）。読めなければ null。 */
+function codexWindowUsed() {
+  const r = require('child_process').spawnSync('bash', [path.join(repo, 'tools', 'codex-usage.sh')], { encoding: 'utf8' });
+  const m = /primary: 使用 ([\d.]+)% .*リセット (\d+)\/(\d+) (\d+):(\d+)/.exec(r.stdout || '');
+  if (!m) return null;
+  // 値は最後に Codex を動かした時点の物なので、リセットの時刻を過ぎていれば枠は戻っている。
+  const now = new Date();
+  const reset = new Date(now.getFullYear(), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]));
+  return now > reset ? 0 : Number(m[1]);
+}
+
+async function waitForCodexWindow() {
+  for (;;) {
+    const used = codexWindowUsed();
+    if (used === null || used < CODEX_WINDOW_LIMIT) return;
+    console.log(`Codex の 5 時間枠 ${used}% — 戻るまで 10 分ずつ待ちます`);
+    await new Promise((r) => setTimeout(r, 600000));
+  }
 }
 
 /** 同時に n 本までしか走らせない口。 */
@@ -82,6 +105,7 @@ async function main() {
       const log = path.join(out, `${key}.prospective.log`);
       let c = 1;
       for (let attempt = 0; attempt < 2 && c !== 0; attempt++) {
+        if (args.driver === 'codex') await waitForCodexWindow();
         c = await run('node', [path.join(repo, 'tools', 'tvshow', 'prospective', 'run.js'), '--card', cardPath, '--bout', key,
           '--driver', args.driver, '--model', args.model, '--vision', 'state'], log);
       }
@@ -93,7 +117,9 @@ async function main() {
   await Promise.all(card.bouts.map(bout));
 
   // 3. 呼び出しと状態の組。
-  const code = await run(arena, ['commentarycorpus', '--dir', out, '--vision', 'state'], path.join(out, 'corpus.log'));
+  // 先生が Codex なら、記録は prospective-state-<モデル> にあり、学習のデータも別のファイルに出す（混ぜるのは比べた後）。
+  const teacher = args.driver === 'codex' ? ['--teacher', args.model] : [];
+  const code = await run(arena, ['commentarycorpus', '--dir', out, '--vision', 'state', ...teacher], path.join(out, `corpus${teacher.length ? '-' + args.model : ''}.log`));
   console.log(`${since()} 学習のデータ: ${code === 0 ? path.join(card.out, 'corpus-state.jsonl') : '作れません（corpus.log）'}${failed.length ? `。止まった試合: ${failed.join(' ')}` : ''}`);
   process.exit(code === 0 && !failed.length ? 0 : 1);
 }

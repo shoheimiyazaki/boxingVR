@@ -33,7 +33,14 @@ internal static partial class CommentaryCorpus
             "full" => "prospective",
             _ => throw new ArgumentException($"--vision は state か full: {vision}"),
         };
-        var output = o.Get("out") ?? Path.Combine(dir, $"corpus-{vision}.jsonl");
+        // 先生が Claude 以外（--driver codex）の記録は prospective-state-<モデル> にある（run.js の teacherSuffix）。
+        var teacher = o.Get("teacher");
+        if (teacher is not null)
+        {
+            sub += "-" + teacher;
+        }
+
+        var output = o.Get("out") ?? Path.Combine(dir, $"corpus-{vision}{(teacher is null ? "" : "-" + teacher)}.jsonl");
         var voicedPath = Path.ChangeExtension(output, null) + ".voiced.jsonl";
         var root = Path.Combine(dir, sub);
         if (!Directory.Exists(root))
@@ -58,6 +65,7 @@ internal static partial class CommentaryCorpus
             }
 
             var source = CommentarySource.Read(events, telemetry);
+            string? teacherOfBout = null; // 先生の名前（呼び出しの記録の driver/model）。声に出た台詞にも同じ名前を付ける
             var asked = new Dictionary<string, float> { [CommentaryState.Announcer] = -1f, [CommentaryState.Commentator] = -1f };
             foreach (var line in File.ReadLines(callsPath).Where(l => !string.IsNullOrWhiteSpace(l)))
             {
@@ -75,6 +83,7 @@ internal static partial class CommentaryCorpus
                     ["kind"] = call["kind"]?.DeepClone(),
                     ["reply"] = call["reply"]?.DeepClone(),
                     ["cost"] = call["cost"]?.DeepClone(),
+                    ["teacher"] = teacherOfBout = $"{(string?)call["driver"]}/{(string?)call["model"]}",
                     ["state"] = JsonSerializer.SerializeToNode(state, JsonOptions),
                 };
                 corpus.WriteLine(row.ToJsonString(JsonOptions));
@@ -88,6 +97,7 @@ internal static partial class CommentaryCorpus
                 {
                     var row = spoken!.DeepClone().AsObject();
                     row["bout"] = bout;
+                    row["teacher"] = teacherOfBout;
                     voiced.WriteLine(row.ToJsonString(JsonOptions));
                 }
             }
