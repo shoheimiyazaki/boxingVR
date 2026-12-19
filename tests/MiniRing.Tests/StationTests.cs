@@ -111,8 +111,9 @@ public sealed class StationTests
     [TestMethod]
     public void HuggingThePlatformWall_Survives()
     {
+        var report = string.Join("; ", new[] { 1.7f, 1.8f, 1.9f, 2.0f }.Select(z => { var r = RunOnTrack(14f, z); return $"z{z}: {r.Impacts} impacts {r.Energy:0} J"; }));
         var hugging = RunOnTrack(14f, 1.9f);
-        Assert.AreEqual(0, hugging.Impacts, "壁際は電車の幅の外");
+        Assert.AreEqual(0, hugging.Impacts, "壁際は電車の幅の外 " + report);
         Assert.IsFalse(hugging.AnyDead);
     }
 
