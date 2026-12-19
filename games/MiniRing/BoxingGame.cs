@@ -1,4 +1,4 @@
-using MiniRing.Body;
+﻿using MiniRing.Body;
 using System.Globalization;
 using System.Numerics;
 using Aigis.Physics;
@@ -1736,6 +1736,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return;
         }
 
+        CheckIppon(rules, dt); // 一本勝負（決まりにあれば）: 有効打・相打ちの判定
+        if (MatchOver)
+        {
+            return; // 相打ち
+        }
+
         if (!RoundOver)
         {
             CheckFinish(); // 時計が切れるのと同じ歩の K.O. を落とさない
@@ -1757,6 +1763,16 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         RoundLeft = 0f;
         RecentBell = RoundBell.End;
+        if (MatchRound >= rules.Rounds && rules.IpponDamage > 0f && !IsRoyale)
+        {
+            // 一本勝負: 時間内にどちらも有効打を取れなければ引き分け。
+            IpponResult = "NO IPPON";
+            Decision = "DRAW — NO IPPON";
+            MatchOver = true;
+            ShowMessage(Decision, 1e6f);
+            return;
+        }
+
         if (MatchRound >= rules.Rounds && (!rules.JudgesDecision || IsRoyale))
         {
             // 判定しない団体: 5 ラウンドを終えて両者が生きていれば引き分け（勝ち数は増やさない）。バトルロイヤルは判定を持たず、生き残りの数を出す。
@@ -2759,5 +2775,31 @@ public sealed record MatchRules(float RoundSeconds = 50.35f, int Rounds = 5, flo
         StuckDoublingSeconds = 5.035f,
         ResupplyWeapons = true,
         UnconsciousCountSeconds = BoxingGame.CountSeconds, // 2026-12-17、ユーザーの指定: 意識を失って倒れたまま 10 カウント（レフェリー無し・数える間も打てる）で負け
+    };
+
+    /// <summary>
+    /// 一本勝負の有効打の得点（1 回の当たりの <see cref="HitEvent.Damage"/>・<see cref="WeaponHitEvent.Damage"/>。拳・蹴り・武器で同じ物差し）。0 なら一本勝負でない（既定）。
+    /// 値は審判の判定の線（物理量ではない）。<see cref="Ippon"/> の根拠を見よ。
+    /// </summary>
+    public float IpponDamage { get; init; }
+
+    /// <summary>
+    /// 相打ちの間 [s]: 先に有効打を取られた側の有効打がこの間に返れば相打ち。既定は人の最も速い反応（<see cref="Bots.BotStyle.MinReactionTime"/>）:
+    /// 斬られてからそれより早く届いた太刀は、斬られる前に出ていた（斬られたことに反応して止めようがなかった）ので、同時とみなす。
+    /// </summary>
+    public float AiuchiSeconds { get; init; } = Bots.BotStyle.MinReactionTime;
+
+    /// <summary>
+    /// 一本勝負（剣の練習用の決まり、2026-12-19 ユーザーの指定「自分は有効打を受けず相手への有効打を 1 本取れたら勝ち。同じ間に両方受けたら相打ち」）:
+    /// <paramref name="seconds"/> 秒の 1 ラウンド。先に有効打を 1 本取り、相打ちの間に返されなければ一本勝ち。時間内に有効打が無ければ引き分け。
+    /// ダウンは数えず（倒れても一本でなければ続く）、判定もしない。
+    /// <para>有効打の線 3.0: 刀どうしの試合（jin-b6 対 jin-f1-t2、種 707003、体 146）の当たり 113 回の得点を見ると、刃の触れ・小手の受け・脚への押し当ては 0〜2、
+    /// 胴・頭・肩を斬った当たりは 3〜13 に分かれた。その間に線を引いた。</para>
+    /// </summary>
+    public static MatchRules Ippon(float seconds) => new(seconds, 1, 0f, 0f)
+    {
+        CountsDowns = false,
+        JudgesDecision = false,
+        IpponDamage = 3f,
     };
 }

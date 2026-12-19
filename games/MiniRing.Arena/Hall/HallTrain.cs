@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json.Nodes;
 using MiniRing.Arena.Evolution;
 using MiniRing.Characters;
@@ -105,7 +105,8 @@ internal static class HallTrain
                 ? brain.WritePackage(Path.Combine(work, "candidates"), $"{id}-g{g}-c{k}", parentNode, brain.Decode(x, parent.MindParams))
                 : Write(work, $"{id}-g{g}-c{k}", parentNode, HallGenome.Overlay(parentBot, genome.Decode(x)))).ToList();
             var fighters = candidates.Select(CharacterRoster.LoadFile).ToList();
-            var scores = Score(fighters, opponents, seeds, store.Hall.Seconds, parallel, args.FirstPoints > 0f ? new RosterLeague.FirstBlow(args.FirstPoints, args.FirstGrace) : null, args.Focus);
+            var rule = store.Hall.Ippon > 0f ? store.Hall.FirstBlow : args.FirstPoints > 0f ? new RosterLeague.FirstBlow(args.FirstPoints, args.FirstGrace) : null;
+            var scores = Score(fighters, opponents, seeds, store.Hall.Seconds, parallel, rule, args.Focus);
             cma.Tell(scores);
             File.WriteAllText(statePath, cma.SaveState());
             foreach (var c in candidates)
