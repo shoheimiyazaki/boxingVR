@@ -234,17 +234,13 @@ internal sealed record SwordPose(Vector3 Hand, Quaternion Orientation, Vector3? 
     public static SwordPose FromAngles(Vector3 hand, float azimuth, float elevation, float roll)
     {
         var blade = SwordForms.Direction(azimuth, elevation);
-        var edge = Vector3.Transform(Reference(blade), Quaternion.CreateFromAxisAngle(blade, roll));
+        var edge = SwordForms.EdgeFor(blade, roll);
         var side = Vector3.Cross(-edge, blade);
         var matrix = new Matrix4x4(side.X, side.Y, side.Z, 0, -edge.X, -edge.Y, -edge.Z, 0, blade.X, blade.Y, blade.Z, 0, 0, 0, 0, 1);
         return new SwordPose(hand, Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(matrix)));
     }
 
-    private static Vector3 Reference(Vector3 blade)
-    {
-        var edge = -Vector3.UnitY - (Vector3.Dot(-Vector3.UnitY, blade) * blade);
-        return edge.LengthSquared() > 1e-6f ? Vector3.Normalize(edge) : Vector3.Normalize(Vector3.UnitZ - (Vector3.Dot(Vector3.UnitZ, blade) * blade));
-    }
+    private static Vector3 Reference(Vector3 blade) => SwordForms.EdgeReference(blade);
 
     public (float Azimuth, float Elevation, float Roll) Angles()
     {

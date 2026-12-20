@@ -86,6 +86,16 @@ public static partial class SwordForms
     public static Vector3 Direction(float azimuth, float elevation) =>
         new(MathF.Sin(azimuth) * MathF.Cos(elevation), MathF.Sin(elevation), MathF.Cos(azimuth) * MathF.Cos(elevation));
 
+    /// <summary>刃の向き <paramref name="blade"/> に垂直な刃筋の基準（刃が真下側。刃が真下に近ければ前）。回り 0 の刃筋。</summary>
+    public static Vector3 EdgeReference(Vector3 blade)
+    {
+        var edge = -Vector3.UnitY - (Vector3.Dot(-Vector3.UnitY, blade) * blade);
+        return edge.LengthSquared() > 1e-6f ? Vector3.Normalize(edge) : Vector3.Normalize(Vector3.UnitZ - (Vector3.Dot(Vector3.UnitZ, blade) * blade));
+    }
+
+    /// <summary>刃の向きと、刃の軸まわりの回り <paramref name="roll"/> [rad]（基準は <see cref="EdgeReference"/>）から刃筋。</summary>
+    public static Vector3 EdgeFor(Vector3 blade, float roll) => Vector3.Transform(EdgeReference(blade), Quaternion.CreateFromAxisAngle(blade, roll));
+
     private static float Lerp(float a, float b, float t) => a + ((b - a) * t);
 
     /// <summary>単位ベクトルの間を、球の上の最短の道（大円）で補う。</summary>

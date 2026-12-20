@@ -17,11 +17,12 @@ namespace MiniRing.Bots;
 /// <param name="Yaw">剣先を横へ振る回り [rad]（体の上下軸まわり。負で剣先が左へ = 体を横切る。額の上で刃を斜め横に構える受け、ユーザーの指定 2026-12-20）。</param>
 /// <param name="Sink">頭（腰）を沈める量 [腕の長さ]（重心を低くする）。</param>
 /// <param name="Turn">胴を回す量 [rad]（半身の度合い）。</param>
+/// <param name="Pose">構えの絶対の目標（Studio の構え編集で作った値）。あれば重みの分だけ基の構えからここへ寄せる（その後に上の差分を重ねる）。null なら使わない。</param>
 /// <param name="Near">この距離 [m] 以内で全開（相手が踏み込める間合い）。</param>
 /// <param name="HeightFrom">相手の武器が自分の胸より上へ上がっている高さ [腕の長さ]（柄・切っ先の高い方）がこの値から効き始める（0 なら高さを見ない）。</param>
 /// <param name="HeightTo">この高さで全開（<see cref="HeightFrom"/> から滑らかに。相手の刃が頭の上へ構えられているほど重い）。</param>
 /// <param name="Far">この距離 [m] より遠くでは基の構え。<see cref="Near"/> から <see cref="Far"/> の間は滑らかに（smoothstep）。<see cref="Far"/> が 0 なら距離によらず全開。</param>
-public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inward = 0f, float Tilt = 0f, float Sink = 0f, float Turn = 0f, float Near = 0f, float Far = 0f, float HeightFrom = 0f, float HeightTo = 0f, float Yaw = 0f)
+public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inward = 0f, float Tilt = 0f, float Sink = 0f, float Turn = 0f, float Near = 0f, float Far = 0f, float HeightFrom = 0f, float HeightTo = 0f, float Yaw = 0f, GuardPose? Pose = null)
 {
     /// <summary>距離 <paramref name="distance"/> [m] での重み（0〜1）。</summary>
     public float Weight(float distance)
@@ -59,20 +60,21 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
             return guard;
         }
 
-        var blade = Vector3.Normalize(Vector3.Transform(Vector3.Transform(guard.Blade, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Tilt * weight)), Quaternion.CreateFromAxisAngle(Vector3.UnitY, Yaw * weight)));
-        var right = guard.Right + (new Vector3(-Inward, Raise, Forward) * weight);
-        var left = guard.LeftFacing == default && spacing > 0f
+        var g = Pose is { } target ? target.Blend(guard, weight, spacing) : guard;
+        var blade = Vector3.Normalize(Vector3.Transform(Vector3.Transform(g.Blade, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -Tilt * weight)), Quaternion.CreateFromAxisAngle(Vector3.UnitY, Yaw * weight)));
+        var right = g.Right + (new Vector3(-Inward, Raise, Forward) * weight);
+        var left = g.LeftFacing == default && spacing > 0f
             ? right - (blade * spacing)
-            : guard.Left + (right - guard.Right);
-        var edge = SwordMotion.Perpendicular(guard.Edge, blade);
-        return guard with
+            : g.Left + (right - g.Right);
+        var edge = SwordMotion.Perpendicular(g.Edge, blade);
+        return g with
         {
             Right = right,
             Left = left,
             Blade = blade,
             Edge = edge,
-            Head = guard.Head + new Vector3(0f, -Sink * weight, 0f),
-            Twist = guard.Twist + (Turn * weight),
+            Head = g.Head + new Vector3(0f, -Sink * weight, 0f),
+            Twist = g.Twist + (Turn * weight),
         };
     }
 
@@ -87,6 +89,7 @@ public sealed record GuardStance(float Raise = 0f, float Forward = 0f, float Inw
         Check(Yaw, -2.0f, 2.0f, nameof(Yaw));
         Check(Sink, 0f, 0.6f, nameof(Sink));
         Check(Turn, -1.0f, 1.0f, nameof(Turn));
+        Pose?.Validated();
         Check(Near, 0f, 5f, nameof(Near));
         Check(Far, 0f, 8f, nameof(Far));
         Check(HeightFrom, -2f, 3f, nameof(HeightFrom));
