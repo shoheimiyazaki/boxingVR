@@ -23,7 +23,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public const float HighlightSeconds = 1.5f;
     private const float ErrorSeconds = 12f;
 
-    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene) : IDisposable
+    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene, StudioPoseScene? PoseScene = null) : IDisposable
     {
         public void Dispose() { Presentation.Dispose(); Source.Dispose(); }
     }
@@ -76,7 +76,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     internal BoxingGame? SceneGame => Current?.Game;
     public static void ValidateScene(string scene)
     {
-        if (scene is not ("stand" or "bag" or "dummy" or "checks" or "move")) { throw new ArgumentException("scene は stand / bag / dummy / checks / move です", nameof(scene)); }
+        if (scene is not ("stand" or "bag" or "dummy" or "checks" or "move" or "pose")) { throw new ArgumentException("scene は stand / bag / dummy / checks / move / pose です", nameof(scene)); }
     }
 
     /// <summary>今の体の頭の位置・腰の位置（物理の空間）。まだ無ければ null。</summary>
@@ -336,6 +336,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             : CharacterRoster.All.First(c => c.Id != fighter.Id);
         var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
         var punchScene = scene == "move" && !ghost ? new StudioPunchScene(StudioMoveEditor.Load(_root, fighter.Id, _moveName), fighter.Style.Lead) : null;
+        var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(_lastPose) : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
             Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
@@ -343,6 +344,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         };
         if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (punchScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => punchScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        if (poseScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => poseScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (checkScene is { Type: "spar" } check) { corners = CharacterBout.For(fighter, opponent, check.Seed); }
         if (checkScene?.Dummy is { } sparDummy) { corners = corners with { Cpu = _ => new DummyControl(sparDummy), CpuWeapon = null, CpuControlStyle = null }; }
         var game = checkScene?.Type switch
@@ -356,9 +358,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             var subject = trainee ? game.Cpu : game.Player;
             var ct = CtSection.Capture(subject);
-            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f, AdvanceAllowed);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null || poseScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f, AdvanceAllowed);
             var presentation = new SnapshotMatchGame(game, source, () => Volatile.Read(ref _speedScale));
-            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee, punchScene);
+            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee, punchScene, poseScene);
         }
         catch
         {
@@ -377,6 +379,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var display = current.Game.Display;
         extra.AddRange(Ruler(current, display));
         if (Scene == "move" && current.PunchScene is { } punch) { extra.AddRange(punch.Lines(current.Game.Player)); }
+        if (Scene == "pose" && current.PoseScene is not null) { extra.AddRange(StudioPoseScene.Lines(current.Game)); }
         ChangedPart parts;
         double start;
         lock (_gate) { (parts, start) = (_highlight, _highlightStart); }
@@ -432,6 +435,13 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             if (_moveMeasure.Length > 0) { list.Add(new ScreenTextDraw(_moveMeasure, new Vector2(20, screenSizePixels.Y - 52), 16, new Vector4(.6f, 1, .6f, 1))); }
             if (punch.Clamped) { list.Add(new ScreenTextDraw("範囲の端に収めています", new Vector2(400, screenSizePixels.Y - 72), 16, new Vector4(1, .5f, .3f, 1))); }
         }
+        if (Scene == "pose")
+        {
+            var text = Current?.PoseScene is { } pose
+                ? $"構え {pose.Current}（x,y,z,方位角,仰角）  左ドラッグ: 橙=握り・水色=切っ先  中ドラッグ: 回る  Shift+中: 平行移動  保存先 pose_{FighterId}.txt"
+                : "この体は武器を持っていません（pose は武器のファイターで使います）";
+            list.Add(new ScreenTextDraw(text, new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
+        }
         if (Paused || Speed < 1f)
         {
             list.Add(new ScreenTextDraw((Paused ? "停止中（. で 1 ステップ・, で 8 ステップ・Space で再開）" : "") + (Speed < 1f ? $"  速さ 1/{(int)MathF.Round(1f / Speed)}（↑↓）" : ""), new Vector2(20, screenSizePixels.Y - 100), 16, new Vector4(.6f, .9f, 1f, 1)));
@@ -469,8 +479,24 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     private Matrix4x4 _lastViewProjection = Matrix4x4.Identity;
 
+    private SwordPose _lastPose = SwordPose.Default;
+
     public void MoveHandle(Vector2 pixel, Vector2 screen, bool pressed, bool down)
     {
+        if (Scene == "pose" && Current is { PoseScene: { } pose } now)
+        {
+            var (o, d) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
+            o = DisplaySpace.Standard.ToPhysics(o);
+            if (pressed) { pose.Begin(now.Game, o, d); }
+            if (down) { pose.Drag(now.Game, o, d); }
+            else if (pose.End() is { } done)
+            {
+                _lastPose = done;
+                try { File.AppendAllText(Path.Combine(_root, $"pose_{FighterId}.txt"), done + Environment.NewLine); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ReportError("構えを保存できません: " + e.Message); }
+            }
+            return;
+        }
         if (Scene != "move" || Current is not { } current || current.PunchScene is not { } punch) { return; }
         var (origin, direction) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
         origin = DisplaySpace.Standard.ToPhysics(origin);

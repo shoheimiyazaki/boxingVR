@@ -65,6 +65,8 @@ public static class GameHost
     /// <param name="OrbitButton">Which mouse button drags the camera — left for every game except
     /// Ragdoll Playground, which reserves left-click for grabbing. Meaningless for a camera that
     /// no-ops <see cref="IGameCamera.ApplyDrag"/>.</param>
+    /// <param name="PanWithShift">While the orbit button is down, holding Shift pans the camera
+    /// (Blender-style: middle-drag orbits, Shift+middle-drag pans) when the camera is an <see cref="OrbitCamera"/>.</param>
     /// <param name="SplitScreenLayout">Presentation layout. Defaults to one full-window view.</param>
     /// <param name="SplitScreenCameras">Cameras for the selected layout. Null uses <paramref name="Camera"/>
     /// for the default full-window layout.</param>
@@ -170,7 +172,8 @@ public static class GameHost
         bool HidePointerWhenUnused = false,
         Func<float, CursorImage>? CursorImageForScale = null,
         Func<float>? TimeScale = null,
-        Func<double?>? StepBudgetMilliseconds = null);
+        Func<double?>? StepBudgetMilliseconds = null,
+        bool PanWithShift = false);
 
     /// <summary>
     /// Reads the <c>AIGIS_FRAME_THROTTLE</c> override (<c>vsync</c>/<c>lowlatency</c>/<c>unlimited</c>,
@@ -513,7 +516,15 @@ public static class GameHost
 
                 if (input.IsMouseButtonDown(options.OrbitButton))
                 {
-                    primaryPresentationCamera.ApplyDrag(input.MouseDelta);
+                    if (options.PanWithShift && primaryPresentationCamera is OrbitCamera orbit
+                        && (input.IsKeyDown(Key.ShiftLeft) || input.IsKeyDown(Key.ShiftRight)))
+                    {
+                        orbit.ApplyPan(input.MouseDelta);
+                    }
+                    else
+                    {
+                        primaryPresentationCamera.ApplyDrag(input.MouseDelta);
+                    }
                 }
 
                 primaryPresentationCamera.ApplyScroll(input.ScrollDelta);

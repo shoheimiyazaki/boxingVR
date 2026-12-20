@@ -113,7 +113,7 @@ StudioReply Handle(StudioRequest request)
             finally { studio.CloseDialog(dialog); }
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
-            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks" or "move")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks / move です"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks" or "move" or "pose")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks / move / pose です"); }
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
@@ -178,8 +178,8 @@ var demoWindowPlaced = false;
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
-    "左ドラッグ: 回る / 1-3: カメラ / C: 体質 / M: 詳細 / T: CT / Tab: 方向 / [ ]・右ドラッグ: 断面 / Escape: 終了。",
-    camera, "vgv-studio", OrbitButton: MouseButton.Left);
+    "中ドラッグ: 回る・Shift+中: 平行移動・左ドラッグ: ハンドル / 1-3: カメラ / C: 体質 / M: 詳細 / T: CT / Tab: 方向 / [ ]・右ドラッグ: 断面 / Escape: 終了。",
+    camera, "vgv-studio", OrbitButton: MouseButton.Middle, PanWithShift: true);
 try
 {
     GameHost.Run(profiler, options, studio, (input, _, size) =>
@@ -188,9 +188,9 @@ try
         Watch();
         if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
         studio.SetMouse(input.MousePosition);
-        if (studio.Dialog is null) { studio.MoveHandle(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Right), input.IsMouseButtonDown(MouseButton.Right)); }
+        if (studio.Dialog is null) { studio.MoveHandle(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Left), input.IsMouseButtonDown(MouseButton.Left)); }
         if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
-        if ((input.WasKeyPressed(Key.P) || input.WasMouseButtonPressed(MouseButton.Middle)) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
+        if (input.WasKeyPressed(Key.P) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)
         {
             var keys = new[] { Key.Number1, Key.Number2, Key.Number3, Key.Number4 };

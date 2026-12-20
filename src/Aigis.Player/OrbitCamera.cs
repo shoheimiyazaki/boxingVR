@@ -48,6 +48,17 @@ public sealed class OrbitCamera : IGameCamera
         PitchRadians = Math.Clamp(PitchRadians - pixelDelta.Y * radiansPerPixel, MinPitchRadians, MaxPitchRadians);
     }
 
+    /// <summary>Pans the target in the screen plane (Blender's Shift+middle-drag): a pixel moves the scene
+    /// by the same fraction of the view at the target's distance, so the point under the cursor follows it.</summary>
+    public void ApplyPan(Vector2 pixelDelta, float worldPerPixelAtUnitDistance = 0.0015f)
+    {
+        var toEye = Vector3.Normalize(Eye - Target);
+        var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, toEye));
+        var up = Vector3.Cross(toEye, right);
+        var scale = Distance * worldPerPixelAtUnitDistance;
+        Target += ((-pixelDelta.X * right) + (pixelDelta.Y * up)) * scale;
+    }
+
     public void ApplyScroll(float scrollDelta, float zoomFactorPerNotch = 0.9f)
     {
         Distance = Math.Clamp(Distance * MathF.Pow(zoomFactorPerNotch, scrollDelta), MinDistance, MaxDistance);
