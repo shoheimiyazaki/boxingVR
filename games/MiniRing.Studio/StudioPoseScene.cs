@@ -253,6 +253,25 @@ internal sealed record SwordPose(Vector3 Hand, Quaternion Orientation, Vector3? 
         return (MathF.Atan2(blade.X, blade.Z), MathF.Asin(Math.Clamp(blade.Y, -1f, 1f)), RollOf(blade, Edge));
     }
 
+    /// <summary>保存した行（<see cref="ToString"/> の形）から。読めなければ null。</summary>
+    public static SwordPose? Parse(string line)
+    {
+        var parts = line.Trim().Split(";左=");
+        var n = parts[0].Split(',');
+        if (n.Length != 6 || n.Any(x => !float.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out _))) { return null; }
+        var v = n.Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
+        var pose = FromAngles(new Vector3(v[0], v[1], v[2]), v[3], v[4], v[5]);
+        if (parts.Length != 2) { return pose; }
+        var l = parts[1].Split(',');
+        return l.Length == 3 && l.All(x => float.TryParse(x, NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+            ? pose with { Left = new Vector3(float.Parse(l[0], CultureInfo.InvariantCulture), float.Parse(l[1], CultureInfo.InvariantCulture), float.Parse(l[2], CultureInfo.InvariantCulture)) }
+            : pose;
+    }
+
+    /// <summary>保存のファイルの最後の行の構え。無い・読めなければ null。</summary>
+    public static SwordPose? LoadLast(string path)
+        => File.Exists(path) ? File.ReadLines(path).Where(l => l.Trim().Length > 0).Select(Parse).LastOrDefault(p => p is not null) : null;
+
     /// <summary>刃の向き <paramref name="blade"/> に垂直な刃筋 <paramref name="edge"/> の、基準（刃が真下側）からの回り [rad]。</summary>
     public static float RollOf(Vector3 blade, Vector3 edge)
     {

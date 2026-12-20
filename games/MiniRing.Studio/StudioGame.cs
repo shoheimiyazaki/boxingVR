@@ -336,6 +336,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             : CharacterRoster.All.First(c => c.Id != fighter.Id);
         var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
         var punchScene = scene == "move" && !ghost ? new StudioPunchScene(StudioMoveEditor.Load(_root, fighter.Id, _moveName), fighter.Style.Lead) : null;
+        if (scene == "pose" && !_poseLoaded) { _poseLoaded = true; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? _lastPose; } // 前に保存した構えから始める
         var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(_lastPose) : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
@@ -483,6 +484,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private Matrix4x4 _lastViewProjection = Matrix4x4.Identity;
 
     private SwordPose _lastPose = SwordPose.Default;
+    private bool _poseLoaded;
 
     /// <summary>pose 場面の操作（Blender と同じ）。毎フレーム呼ぶ。左クリックは選択か決定、G / R で動かし始め、X / Y / Z で軸、右クリック・Esc で取消。</summary>
     public void PoseInput(Vector2 pixel, Vector2 screen, bool leftPressed, bool rightPressed, PoseKeys keys)
