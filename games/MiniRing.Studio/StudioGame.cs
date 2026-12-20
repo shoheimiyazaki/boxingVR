@@ -360,6 +360,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             var ct = CtSection.Capture(subject);
             var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null || poseScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f, AdvanceAllowed);
             var presentation = new SnapshotMatchGame(game, source, () => Volatile.Read(ref _speedScale));
+            poseScene?.Bind(game);
             return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee, punchScene, poseScene);
         }
         catch
@@ -439,7 +440,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             var text = Current?.PoseScene is { } pose
                 ? (pose.Active == StudioPoseScene.Mode.None
-                    ? $"構え {pose.Current}（x,y,z,方位角,仰角,回り）  {(pose.Selected ? "選択中: G 移動・R 回転" : "握りをクリックで選択")}  中ドラッグ: 回る  Shift+中: 平行移動"
+                    ? $"構え {pose.Current}（x,y,z,方位角,仰角,回り）  {(pose.Selected ? $"選択中（{(pose.Selection == StudioPoseScene.Target.Left ? "左手" : "右手")}）: G 手の目標を移動・R 刀の向きを回す" : "橙の十字 = 右手・水色の十字 = 左手 をクリックで選択")}  実際の回り {(pose.ActualRoll(Current!.Game) is { } r ? r.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "-")}"
                     : $"{(pose.Active == StudioPoseScene.Mode.Grab ? "移動" : "回転")} {pose.AxisName}  X/Y/Z: 軸（体）  左クリック/Enter: 決定  右クリック/Esc: 取消    {pose.Current}")
                 : "この体は武器を持っていません（pose は武器のファイターで使います）";
             list.Add(new ScreenTextDraw(text, new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
@@ -500,7 +501,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (keys.Y) { pose.SetAxis(1); }
         if (keys.Z) { pose.SetAxis(2); }
         if (rightPressed || keys.Cancel) { pose.Cancel(); return; }
-        var grip = StudioPoseScene.Grip(now.Game) ?? default;
+        var grip = pose.PivotWorld(now.Game);
         var gripPixel = Camera.TryWorldToScreen(_lastViewProjection, DisplaySpace.Standard.Point(grip), screen, out var p) ? p : screen / 2f;
         pose.Update(now.Game, o, d, pixel, gripPixel);
         if (leftPressed || keys.Confirm)
