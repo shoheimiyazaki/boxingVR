@@ -130,7 +130,8 @@
   guardspar [--trainee] [--opponents] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--start] [--best] [--out]
   awaylab [--trainee] [--opponents] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--start] [--best] [--out]
   breakdemo [--out] [--seconds] [--only] [--fps]
-  stancelab [--seeds N] [--only katana,bat] [--parallel N] [--out f.md] [--video a.mp4 --stance 0|1|2 [--delay S] [--downswing S] [--seed N] | --volley N --target 12]  上段の受けの構えの単体評価（静止の防御・間に合う遅れ・構えまでの時間。docs/WEAPON_DEFENSE.md §27）
+  stancelab [--seeds N] [--only katana,bat] [--parallel N] [--out f.md] [--video a.mp4 --stance 0|1|2 [--delay S] [--downswing S] [--seed N] | --volley N --target 12 [--form poses] [--fresh 1] [--events f.txt] [--vvideo a.mp4]]  上段の受けの構えの単体評価（静止の防御・間に合う遅れ・構えまでの時間。--form poses は Studio の 3 姿勢の打ち、--fresh 1 は 1 回ごとに世界を作り直す、--events は打ち込みの台帳の行。docs/WEAPON_DEFENSE.md §27・§29）
+  holdpose --pose x,y,z,方位角,仰角 [--weapon katana] [--seconds 5] [--seed N] [--out a.mp4] [--width W --height H]  静止した構えの確かめ（相手は立っているだけ。docs/WEAPON_DEFENSE.md §27）
   guardlab [--seeds] [--seed] [--parallel] [--seconds] [--out] [--only] [--variants] [--video] [--try] [--defender] [--forms] [--techniques] [--compare]
   trainlab [--char] [--style] [--drill] [--sets] [--seconds] [--seed] [--steps] [--evals] [--heldout] [--out] [--json] [--video] [--clip] [--width] [--height] [--fps] [--probe]
   tameshigiri [--char jin] [--form|--forms flow-kesa,flow-do] [--tune textbook|trained] [--count 4] [--spacing 0.3] [--diameter 0.03] [--height 1.0] [--base 0.3] [--node 0.25] [--angle] [--distance -0.25] [--weld 60] [--seed] [--seeds] [--label] [--out x.csv] [--video x.mp4] [--slow 6] [--width] [--height-px] [--fps] | --probe free [--speeds 4,8,12,16] [--tilts 0,15,30,45]   竹の試し斬り（竹の列を 1 振りで何本断てるか。docs/TAMESHIGIRI.md）

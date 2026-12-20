@@ -29,7 +29,9 @@ public sealed class TameshigiriTests
         Assert.IsLessThanOrEqualTo(human.Tensile!.Value / 10f, human.Strength);
 
         // 試合の値も同じ比（相似の倍率は全材料に同じ）。竹は樫より繊維の向きに強く、肉より直角にも硬い。
-        Assert.IsGreaterThan(MaterialTable.Wood.Tensile!.Value, MaterialTable.Bamboo.Tensile!.Value);
+        // （樫の引張だけは武器の折れのために人の値のまま（MaterialVersion 6）なので、樫は人の値の同じ倍率の側で比べる）
+        Assert.IsGreaterThan(MaterialTable.HumanWood.Tensile!.Value, human.Tensile!.Value);
+        Assert.AreEqual(human.Tensile!.Value * MaterialTable.StressSimilitude, MaterialTable.Bamboo.Tensile!.Value, 1e-3f * human.Tensile!.Value);
         Assert.IsGreaterThan(MaterialTable.Muscle.Strength, MaterialTable.Bamboo.Strength);
         Assert.IsLessThan(MaterialTable.Iron.Strength, MaterialTable.Bamboo.Strength);
         Assert.AreEqual(human.Tensile!.Value / human.Strength, MaterialTable.Bamboo.Tensile!.Value / MaterialTable.Bamboo.Strength, 1e-3f);
