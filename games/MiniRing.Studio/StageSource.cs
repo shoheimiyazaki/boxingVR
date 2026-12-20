@@ -135,7 +135,18 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public IReadOnlyList<ParticleInstance> BuildParticles() => Game.BuildParticles();
 
-    public SceneLighting BuildLighting() => Game.BuildLighting();
+    /// <summary>照明の明るさの倍率（1 = 会場のまま）。構えを作る場面は、白い床が白飛びして形が見えないので下げる。</summary>
+    public float LightScale { get; set; } = 1f;
+
+    public SceneLighting BuildLighting()
+    {
+        var lighting = Game.BuildLighting();
+        return LightScale == 1f ? lighting : lighting with
+        {
+            Sun = lighting.Sun with { Intensity = lighting.Sun.Intensity * LightScale },
+            Ambient = lighting.Ambient with { Intensity = lighting.Ambient.Intensity * LightScale },
+        };
+    }
 
     public ShadowMapConfig? BuildShadow() => Game.BuildShadow();
 

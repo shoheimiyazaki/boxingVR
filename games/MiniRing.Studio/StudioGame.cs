@@ -203,6 +203,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     private Loaded? Current { get { lock (_gate) { return _current; } } }
     internal StudioPoseScene? PoseSceneNow => Current?.PoseScene;
+    internal int AttackShots => Current?.Attacker?.Meter.Tally.Shots ?? 0;
 
     public string StatusLine => Current?.Presentation.StatusLine ?? "Studio";
 
@@ -359,7 +360,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             "drill-attack" => new AttackLab(1, checkScene.Seconds, checkScene.Seed, _ => { }, fighter: fighter).CreateScene("1", .08f, 1.05f, checkScene.Seed),
             "drill-guard" => GuardTrial.CreateScene(GuardTrial.KatanaAttack("kesa", guardTrial == 0 ? BodyPartKind.Head : BodyPartKind.Chest, new AimTuning(Lead: .4f, MaxShift: 1.4f, ForwardGain: .5f)), fighter, FighterTuning.Default with { WristServoHz = SwordStance.Tuning.WristServoHz }, checkScene.Seed).Game,
-            _ => playback?.Game ?? new BoxingGame(seed: checkScene?.Seed ?? 1, corners: corners),
+            _ => playback?.Game ?? new BoxingGame(tuning: scene == "pose" ? PoseTuning : null, seed: checkScene?.Seed ?? 1, corners: corners),
         };
         var trainee = playback is not null || checkScene?.Type is "drill-attack" or "drill-guard";
         try
@@ -369,6 +370,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null || poseScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f, AdvanceAllowed);
             var presentation = new SnapshotMatchGame(game, source, () => Volatile.Read(ref _speedScale));
             poseScene?.Bind(game);
+            if (scene == "pose") { source.LightScale = PoseLightScale; }
             defender?.Bind(game);
             if (poseScene is not null && editAttacker) { source.AfterStep = _ => poseScene.Observe(); }
             if (attacker is not null)
@@ -452,6 +454,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             if (_moveMeasure.Length > 0) { list.Add(new ScreenTextDraw(_moveMeasure, new Vector2(20, screenSizePixels.Y - 52), 16, new Vector4(.6f, 1, .6f, 1))); }
             if (punch.Clamped) { list.Add(new ScreenTextDraw("範囲の端に収めています", new Vector2(400, screenSizePixels.Y - 72), 16, new Vector4(1, .5f, .3f, 1))); }
         }
+        var poseFrom = list.Count;
         if (Scene == "pose")
         {
             var text = Current?.PoseScene is { } pose
@@ -492,6 +495,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
                     new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
             }
         }
+        if (Scene == "pose") { LayoutBottomText(list, poseFrom, screenSizePixels); }
         if (Paused || Speed < 1f)
         {
             list.Add(new ScreenTextDraw((Paused ? "停止中（. で 1 ステップ・, で 8 ステップ・Space で再開）" : "") + (Speed < 1f ? $"  速さ 1/{(int)MathF.Round(1f / Speed)}（↑↓）" : ""), new Vector2(20, screenSizePixels.Y - 100), 16, new Vector4(.6f, .9f, 1f, 1)));
@@ -548,6 +552,54 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
 
         return new ChopAttacker(_attackWeapon, 0.15f) { TargetTipSpeed = _attackSpeed, Standoff = _attackStandoff };
+    }
+
+    /// <summary>
+    /// 構えを作る場面（pose）の体の調整: 足を踏み直す閾値を上げて、手や刀の目標を動かして重心がずれても足踏みしない（構えを見やすくする）。
+    /// 歩く・退くなど意図した移動の足運びは変えない（閾値は、置き場所から外れた足の踏み直しだけに効く）。
+    /// </summary>
+    internal static readonly FighterTuning PoseTuning = FighterTuning.Default with { Footwork = new FootworkTuning { StepThreshold = 0.6f, YawThresholdDegrees = 120f } };
+
+    /// <summary>pose 場面の照明の倍率（白い床の白飛びを抑える）。</summary>
+    private const float PoseLightScale = 0.4f;
+
+    /// <summary>
+    /// 画面下の説明の文字（<paramref name="list"/> の <paramref name="from"/> 以降）を、背景に溶けないよう黒の縁を付け、長い行は窓の幅で折り返して下から積み直す
+    /// （半角 = 1・全角 = 2 の幅で数える）。
+    /// </summary>
+    private static void LayoutBottomText(List<ScreenTextDraw> list, int from, Vector2 screen)
+    {
+        const float lineHeight = 22f;
+        var texts = list.Skip(from).Reverse().ToList(); // 下の行から
+        list.RemoveRange(from, list.Count - from);
+        var budget = Math.Max(20, (int)((screen.X - 40f) / 8.5f));
+        var y = screen.Y - 32f;
+        foreach (var t in texts)
+        {
+            var rows = new List<string>();
+            var row = new System.Text.StringBuilder();
+            var width = 0;
+            foreach (var ch in t.Text)
+            {
+                var w = ch > 0xFF ? 2 : 1;
+                if (width + w > budget) { rows.Add(row.ToString()); row.Clear(); width = 0; }
+                row.Append(ch);
+                width += w;
+            }
+
+            rows.Add(row.ToString());
+            for (var i = rows.Count - 1; i >= 0; i--)
+            {
+                var at = new Vector2(20f, y);
+                foreach (var (dx, dy) in new[] { (-1f, 0f), (1f, 0f), (0f, -1f), (0f, 1f), (-1f, -1f), (1f, 1f) })
+                {
+                    list.Add(t with { Text = rows[i], ScreenPosPixels = at + new Vector2(dx, dy), Color = new Vector4(0f, 0f, 0f, .95f) });
+                }
+
+                list.Add(t with { Text = rows[i], ScreenPosPixels = at });
+                y -= lineHeight;
+            }
+        }
     }
 
     private bool _editAttacker;
