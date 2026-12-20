@@ -339,7 +339,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (scene == "pose" && !_poseLoaded) { _poseLoaded = true; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? _lastPose; } // 前に保存した構えから始める
         var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(_lastPose) : null;
         // 打ち込み: 構えを取る側（Player）の頭へ、打ち手（Cpu。決まった経路で頭の上から振り下ろす）が打つ。B で 1 回、V で連続。
-        var attacker = poseScene is not null ? new ChopAttacker(_attackWeapon, 0.15f) { TargetTipSpeed = _attackSpeed } : null;
+        var attacker = poseScene is not null ? new ChopAttacker(_attackWeapon, 0.15f) { TargetTipSpeed = _attackSpeed, Standoff = _attackStandoff } : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
             Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
@@ -455,16 +455,17 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             list.Add(new ScreenTextDraw(text, new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
             if (Current?.Attacker is { } a)
             {
-                var (shots, heads, blocks, misses) = a.Tally;
+                var (shots, heads, blocks, misses, bodies) = a.Tally;
                 var last = a.Last switch
                 {
                     ChopAttacker.Outcome.HeadHit => $"頭に当たった（{a.LastHeadSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s）",
+                    ChopAttacker.Outcome.BodyHit => $"頭以外に当たった（{a.LastBodyPart}）",
                     ChopAttacker.Outcome.Blocked => "刀で受けた",
                     ChopAttacker.Outcome.Miss => "外れ",
                     _ => "-",
                 };
                 var f = (float v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-                list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  V: 連続 {(_attackAuto ? "入" : "切")}  [ ]: 目標 {f(_attackSpeed)} m/s  直近 刃先の最大 {f(a.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 受け {blocks} / 外れ {misses}",
+                list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  Backspace: リセット  V: 連続 {(_attackAuto ? "入" : "切")}  [ ]: 目標 {f(_attackSpeed)} m/s  ←→: 間合い {f(_attackStandoff * 100f)} cm  直近 刃先の最大 {f(a.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 頭以外 {bodies} / 受け {blocks} / 外れ {misses}",
                     new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
             }
         }
@@ -506,22 +507,38 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private Matrix4x4 _lastViewProjection = Matrix4x4.Identity;
 
     private SwordPose _lastPose = SwordPose.Default;
-    private Weapons.WeaponKind _attackWeapon = Weapons.WeaponKind.Bat;
+    private Weapons.WeaponKind _attackWeapon = Weapons.WeaponKind.Longsword;
     private float _attackSpeed = 12f; // 打ち込みの刃先の速さの目標 [m/s]
     private bool _attackAuto;
+    private float _attackStandoff = -0.1f; // 打ち手の間合いの取り方 [m]（正で遠く）。ロングソードが頭に届きやすい値（測った）
 
-    /// <summary>打ち込みの武器（次に読み込むときから。既定は両手のバット: 12 m/s に届く）。</summary>
+    /// <summary>打ち込みの武器（次に読み込むときから。既定はロングソード）。</summary>
     public void SetAttackWeapon(Weapons.WeaponKind weapon) => _attackWeapon = weapon;
 
-    /// <summary>打ち込みの操作（pose 場面）。毎フレーム呼ぶ。fire = 1 回打つ、toggleAuto = 連続の切り替え、speedStep = 目標の速さを 1 m/s ずつ上げ下げ。</summary>
-    public void AttackInput(bool fire, bool toggleAuto, int speedStep)
+    /// <summary>打ち込みを最初からやり直す: 世界を作り直し（打ち手は間合いを取り直して止まる・回数は 0）、構えは今の（決定前の）まま引き継ぐ。</summary>
+    public void ResetAttack()
     {
+        if (Scene != "pose") { return; }
+        if (Current?.PoseScene is { } pose) { _lastPose = pose.Current; }
+        Request(null);
+    }
+
+    /// <summary>打ち込みの操作（pose 場面）。毎フレーム呼ぶ。fire = 1 回打つ、toggleAuto = 連続の切り替え、speedStep = 目標の速さを 1 m/s ずつ上げ下げ。</summary>
+    public void AttackInput(bool fire, bool toggleAuto, int speedStep, bool reset = false, int standoffStep = 0)
+    {
+        if (reset) { ResetAttack(); return; }
         if (Scene != "pose" || Current is not { Attacker: { } attacker }) { return; }
         if (toggleAuto) { _attackAuto = !_attackAuto; }
         if (speedStep != 0)
         {
             _attackSpeed = Math.Clamp(_attackSpeed + speedStep, 4f, 30f);
             attacker.TargetTipSpeed = _attackSpeed;
+        }
+
+        if (standoffStep != 0)
+        {
+            _attackStandoff = Math.Clamp(_attackStandoff + (0.05f * standoffStep), -0.6f, 0.6f);
+            attacker.Standoff = _attackStandoff;
         }
 
         if (fire || (_attackAuto && attacker.Idle)) { attacker.Fire(); }

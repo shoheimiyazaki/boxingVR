@@ -167,9 +167,9 @@ internal static class StanceLab
     }
 
     /// <summary>連続の打ち込み（Studio の打ち込みと同じ <see cref="ChopAttacker"/>）: 目標の刃先の速さへ合わせながら N 回打ち、1 回ごとの結果を出す。</summary>
-    public static int Volley(WeaponKind weapon, Stance stance, int shots, float target, int seed)
+    public static int Volley(WeaponKind weapon, Stance stance, int shots, float target, int seed, float standoff = 0f, float through = ChopAttacker.DefaultThrough)
     {
-        var attacker = new ChopAttacker(weapon, 0.15f) { TargetTipSpeed = target };
+        var attacker = new ChopAttacker(weapon, 0.15f, through: through) { TargetTipSpeed = target, Standoff = standoff };
         var corners = new BoxingCorners("受け手", _ => new HoldControl(stance.Frame), _ => attacker, CpuWeapon: WeaponKind.Katana, PlayerWeapon: weapon, CpuTwoHanded: true,
             PlayerTwoHanded: FormSwordsman.Spacing(weapon) > 0f, CpuWear: HandWear.Glove);
         using var game = new BoxingGame(VersusLab.Tuning, seed, corners);
@@ -187,7 +187,7 @@ internal static class StanceLab
             if (attacker.Tally.Shots > shotsDone)
             {
                 shotsDone = attacker.Tally.Shots;
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{shotsDone}: 刃先の最大 {attacker.LastPeakTip:0.0} m/s（目標 {target:0.0}）→ {attacker.Last}（{attacker.LastHeadSpeed:0.0} m/s） 次の振り {attacker.Downswing:0.000} s  t={t:0.0}"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{shotsDone}: 刃先の最大 {attacker.LastPeakTip:0.0} m/s（目標 {target:0.0}）→ {attacker.Last}{(attacker.LastBodyPart is { } bp ? $"[{bp}]" : "")}（{attacker.LastHeadSpeed:0.0} m/s） 次の振り {attacker.Downswing:0.000} s  間合いのずれ {attacker.ReachMiss:0.00} m  t={t:0.0}"));
             }
         }
 
@@ -208,7 +208,7 @@ internal static class StanceLab
         if (o.Get("volley") is { } shotText)
         {
             // --volley N --only bat [--stance 0|1|2] [--target 12]: 連続で N 回打ち、刃先の速さを目標へ合わせる様子を出す。
-            return Volley(weapons[0], stances[o.Int("stance", 0, min: 0)], int.Parse(shotText, CultureInfo.InvariantCulture), o.Float("target", 12f), firstSeed);
+            return Volley(weapons[0], stances[o.Int("stance", 0, min: 0)], int.Parse(shotText, CultureInfo.InvariantCulture), o.Float("target", 12f), firstSeed, o.Float("standoff", 0f), o.Float("through", ChopAttacker.DefaultThrough));
         }
 
         if (o.Get("video") is { } video)

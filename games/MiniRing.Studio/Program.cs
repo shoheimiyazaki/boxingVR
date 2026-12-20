@@ -9,7 +9,7 @@ using MiniRing.Studio;
 using Silk.NET.Input;
 
 // ファイター・スタジオの窓（vgv-studio）。docs/FIGHTER_KIT.md の「スタジオ」節。
-//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link] [--scene pose [--attacker bat|katana|longsword|jo|staff]]
+//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link] [--scene pose [--attacker longsword|bat|katana|jo|staff]]
 //   マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面 / 横 / 上・Escape で終了。
 // 表示中のパッケージの fighter.json が変わると自動で読み直す。MCP の口（vgv-fighter mcp）からは名前付きパイプでつながる。
 
@@ -200,7 +200,8 @@ try
                     input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)));
         }
         studio.AttackInput(input.WasKeyPressed(Key.B), input.WasKeyPressed(Key.V),
-            (input.WasKeyPressed(Key.RightBracket) ? 1 : 0) - (input.WasKeyPressed(Key.LeftBracket) ? 1 : 0));
+            (input.WasKeyPressed(Key.RightBracket) ? 1 : 0) - (input.WasKeyPressed(Key.LeftBracket) ? 1 : 0), input.WasKeyPressed(Key.Backspace),
+            (input.WasKeyPressed(Key.Right) ? 1 : 0) - (input.WasKeyPressed(Key.Left) ? 1 : 0));
         if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
         if (input.WasKeyPressed(Key.P) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)

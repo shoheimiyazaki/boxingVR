@@ -23,21 +23,22 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     private const float RaiseSeconds = 0.45f;
     private const float HoldSeconds = 0.15f;
     private const float RecoverSeconds = 0.8f;
-    private const float ApproachMinSeconds = 3.6f; // 間合いを詰めるのに要る時間（これより前の合図は待たせる）
-    private const float SettleSeconds = 0.8f;      // 構えに戻ってから次の打ちまで、足と構えを落ち着ける時間
+    private const float ApproachSeconds = 3.6f;  // 始めに間合いを詰める時間。詰め終わると足を止めて待つ（合図はそのあと）
+    private const float ReapproachSeconds = 1.5f; // 打ったあとに構えへ戻ってから、間合いを取り直す時間
     private const float StrikeHoldSeconds = 0.5f; // 振り下ろしの目標へ着いたあと、当たり・受けを見て待つ時間
     private const float StrikeElevation = -0.3f; // 打つときの刃の向き（水平から下へ [rad]）
     private const float AimDown = -0.1f;        // 狙いの高さ（頭の中心から [腕の長さ]）
     private const float StrikeForward = 0.5f;    // 打つときの握りの前（腕の長さ）
 
-    /// <summary>1 回の打ちの結果（頭に当たった / 構えの刀で受けた / 外れ）。</summary>
-    public enum Outcome { None, HeadHit, Blocked, Miss }
+    /// <summary>1 回の打ちの結果（頭に当たった / 頭以外に当たった / 構えの刀で受けた / 外れ）。</summary>
+    public enum Outcome { None, HeadHit, BodyHit, Blocked, Miss }
 
     private enum Phase { Ready, Raise, Hold, Strike, Recover }
 
     private readonly float _spacing = FormSwordsman.Spacing(weapon);
     private float _t;
     private float _phaseT;
+    private float _approachLeft = ApproachSeconds;
     private Phase _phase = Phase.Ready;
     private int _fireRequests;
     private bool _fired;
@@ -46,6 +47,7 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     private Fighter? _victim;
     private float _peak;
     private float _headSpeed;
+    private BodyPartKind? _bodyPart;
     private bool _clash;
     private HashSet<object>? _mine;
 
@@ -54,6 +56,9 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
 
     /// <summary>頭の中心から奥へ打ち抜く量 [腕の長さ]。</summary>
     public float Through { get; set; } = through;
+
+    /// <summary>間合いの取り方 [m]。正で遠く、負で近く立つ（0 は、握りが体の前 0.5 腕のところで刃先が頭に届く間合い）。</summary>
+    public float Standoff { get; set; }
 
     /// <summary>振り下ろしの間、体のバネ（脚の沈み・胴のひねり）のエネルギーを手へ移す割合（0..1、<see cref="HandCommand.Spring"/>）。体が持っている分までで、移した分だけ体は止まる。</summary>
     public float Spring { get; set; }
@@ -71,11 +76,14 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     /// <summary>直近の打ちが頭に当たった速さ [m/s]（当たらなければ 0）。</summary>
     public float LastHeadSpeed { get; private set; }
 
+    /// <summary>直近の打ちで最初に当たった部位（頭以外に当たったときの腕・胴など。当たらなければ null）。</summary>
+    public BodyPartKind? LastBodyPart { get; private set; }
+
     /// <summary>直近の打ちの結果。</summary>
     public Outcome Last { get; private set; }
 
     /// <summary>打った回数と、頭に当たった・受けられた・外れた回数。</summary>
-    public (int Shots, int HeadHits, int Blocked, int Misses) Tally { get; private set; }
+    public (int Shots, int HeadHits, int Blocked, int Misses, int BodyHits) Tally { get; private set; }
 
     /// <summary>世界・自分・標的（構えを取る側）を結ぶ。実測（刃先の速さ・当たり・受け）に要る。</summary>
     public void Bind(BoxingGame game, Fighter self, Fighter victim) => (_game, _self, _victim) = (game, self, victim);
@@ -109,7 +117,7 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
         var aim = head + new Vector3(0f, AimDown, Through); // 頭の中心より少し下・奥を狙い、振りの途中で頭の上から当たるようにする
         var strikeHand = new Vector3(aim.X + (lateral / reach), aim.Y - (bladeStrike.Y * tip), aim.Z - (bladeStrike.Z * tip));
 
-        if (_phase == Phase.Ready && ((fireAt >= 0f && !_fired && _t >= fireAt) || (_fireRequests > 0 && _t >= ApproachMinSeconds && _phaseT >= SettleSeconds)))
+        if (_phase == Phase.Ready && ((fireAt >= 0f && !_fired && _t >= fireAt) || (_fireRequests > 0 && _approachLeft <= 0f)))
         {
             if (_fireRequests > 0)
             {
@@ -125,9 +133,10 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
 
         // 間合い: 構えで待っている間だけ詰める（振りかぶり〜打ちの最中は足を止める）。
         var move = Vector3.Zero;
-        if (_phase is Phase.Ready or Phase.Recover)
+        _approachLeft = _phase is Phase.Ready or Phase.Recover ? _approachLeft - dt : _approachLeft;
+        if ((_phase is Phase.Ready or Phase.Recover) && (_approachLeft > 0f || fireAt >= 0f))
         {
-            var dz = (strikeHand.Z - StrikeForward) * reach; // 正 = 遠すぎる（前へ詰める）
+            var dz = ((strikeHand.Z - StrikeForward) * reach) - Standoff; // 正 = 遠すぎる（前へ詰める）
             var toward = sense.OpponentChest - sense.Self.Origin;
             toward.Y = 0f;
             move = toward.LengthSquared() > 1e-6f ? Vector3.Normalize(toward) * Math.Clamp(dz * 3f, -1f, 1f) : Vector3.Zero;
@@ -169,7 +178,7 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
                 break;
             case Phase.Recover:
                 frame = Mix(strike, ready, Smooth(_phaseT / RecoverSeconds));
-                if (_phaseT >= RecoverSeconds) { Enter(Phase.Ready); }
+                if (_phaseT >= RecoverSeconds) { Enter(Phase.Ready); _approachLeft = ReapproachSeconds; }
                 break;
             default:
                 break;
@@ -212,9 +221,18 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
 
         foreach (var hit in game.WeaponHits)
         {
-            if (ReferenceEquals(hit.Attacker, self) && ReferenceEquals(hit.Victim, victim) && hit.Part == BodyPartKind.Head && _headSpeed <= 0f)
+            if (!ReferenceEquals(hit.Attacker, self) || !ReferenceEquals(hit.Victim, victim))
+            {
+                continue;
+            }
+
+            if (hit.Part == BodyPartKind.Head && _headSpeed <= 0f)
             {
                 _headSpeed = hit.Speed;
+            }
+            else if (hit.Part != BodyPartKind.Head)
+            {
+                _bodyPart ??= hit.Part;
             }
         }
     }
@@ -224,16 +242,17 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     {
         LastPeakTip = _peak;
         LastHeadSpeed = _headSpeed;
-        Last = _headSpeed > 0f ? Outcome.HeadHit : _clash ? Outcome.Blocked : Outcome.Miss;
-        var (shots, heads, blocks, misses) = Tally;
-        Tally = (shots + 1, heads + (Last == Outcome.HeadHit ? 1 : 0), blocks + (Last == Outcome.Blocked ? 1 : 0), misses + (Last == Outcome.Miss ? 1 : 0));
+        LastBodyPart = _bodyPart;
+        Last = _headSpeed > 0f ? Outcome.HeadHit : _bodyPart is not null ? Outcome.BodyHit : _clash ? Outcome.Blocked : Outcome.Miss;
+        var (shots, heads, blocks, misses, bodies) = Tally;
+        Tally = (shots + 1, heads + (Last == Outcome.HeadHit ? 1 : 0), blocks + (Last == Outcome.Blocked ? 1 : 0), misses + (Last == Outcome.Miss ? 1 : 0), bodies + (Last == Outcome.BodyHit ? 1 : 0));
         if (TargetTipSpeed > 0f && _peak > 0.5f)
         {
             // 速すぎれば長く、遅すぎれば短く。目標を動かす時間を、速さの比の 0.7 乗だけ変える（1 回で大きく振れないように）。
             Downswing = Math.Clamp(Downswing * MathF.Pow(_peak / TargetTipSpeed, 0.7f), MinDownswing, MaxDownswing);
         }
 
-        (_peak, _headSpeed, _clash) = (0f, 0f, false);
+        (_peak, _headSpeed, _clash, _bodyPart) = (0f, 0f, false, null);
         _mine = null;
     }
 
