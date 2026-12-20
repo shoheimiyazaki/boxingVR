@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using Aigis.Render;
 using MiniRing.Motion;
+using MiniRing.Training;
 
 namespace MiniRing.Studio;
 
@@ -16,8 +17,64 @@ internal readonly record struct PoseKeys(bool Grab, bool Rotate, bool X, bool Y,
 /// 刀の軸まわりの回り（ロール）は弱い目標: 目標へ寄せる重みは <see cref="RollWeight"/> だけで、残りは今の刀の回りのまま
 /// （手首・肘・肩が無理のない角度に落ち着く）。
 /// </summary>
-internal sealed class StudioPoseScene(SwordPose initial) : IFighterControl
+internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, Weapons.WeaponKind attackWeapon = Weapons.WeaponKind.Longsword) : IFighterControl
 {
+    /// <summary>編集している体（受け手の構えなら Player、打ち手の姿勢なら Cpu）。</summary>
+    private Fighter Body(BoxingGame game) => attacker ? game.Cpu : game.Player;
+
+    private const float WindupSeconds = 0.45f;
+    private const float WindupHoldSeconds = 0.15f;
+    private const float AfterStrikeSeconds = 0.35f;
+    private const float ReturnSeconds = 0.7f;
+
+    private (SwordPose Guard, SwordPose Windup, SwordPose Strike, float StrikeSeconds)? _play;
+    private float _playT;
+    private readonly StrikeMeter _meter = new(attackWeapon);
+
+    /// <summary>打ち手の測り（刃先の最大の速さ・結果・回数）。</summary>
+    public StrikeMeter Meter => _meter;
+
+    /// <summary>打ち手が立つ、相手の胸までの水平の距離 [m]。</summary>
+    public float StandDistance { get; set; } = 1.2f;
+
+    /// <summary>構え → 振りかぶり → 切りつけ → 戻る、の再生の最中か。</summary>
+    public bool Playing => _play is not null;
+
+    /// <summary>今の姿勢を差し替える（編集する姿勢の切り替え）。</summary>
+    public void SetPose(SwordPose pose) { Volatile.Write(ref _pose, pose); Selection = Target.None; Active = Mode.None; }
+
+    /// <summary>3 つの姿勢を順に再生する（構えから振りかぶり、止めて、<paramref name="strikeSeconds"/> で切りつけ、止めて、構えへ戻る）。目標の経路だけを渡し、体はバネで追う。</summary>
+    public void Play(SwordPose guard, SwordPose windup, SwordPose strike, float strikeSeconds)
+    {
+        if (_play is not null) { return; }
+        _play = (guard, windup, strike, strikeSeconds);
+        _playT = 0f;
+    }
+
+    private static float Smooth(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - (2f * x)); }
+
+    /// <summary>再生中の、切りつけの区間（切りつけ始め 〜 切りつけ終わりの後の余韻）か。</summary>
+    private bool InStrike => _play is { } p && _playT >= WindupSeconds + WindupHoldSeconds && _playT <= WindupSeconds + WindupHoldSeconds + p.StrikeSeconds + AfterStrikeSeconds;
+
+    /// <summary>世界を 1 歩進めるたびに呼ぶ（打ち手の測り）。</summary>
+    public void Observe()
+    {
+        if (InStrike) { _meter.Sample(); }
+    }
+
+    private MotionFrame PlayFrame(float spacing)
+    {
+        var (guard, windup, strike, strikeSeconds) = _play!.Value;
+        var t = _playT;
+        var holdEnd = WindupSeconds + WindupHoldSeconds;
+        var strikeEnd = holdEnd + strikeSeconds;
+        if (t < WindupSeconds) { return MotionFrame.Lerp(guard.Frame(spacing), windup.Frame(spacing), Smooth(t / WindupSeconds)); }
+        if (t < holdEnd) { return windup.Frame(spacing); }
+        if (t < strikeEnd) { return MotionFrame.Lerp(windup.Frame(spacing), strike.Frame(spacing), Smooth((t - holdEnd) / strikeSeconds)); }
+        if (t < strikeEnd + AfterStrikeSeconds) { return strike.Frame(spacing); }
+        return MotionFrame.Lerp(strike.Frame(spacing), guard.Frame(spacing), Smooth((t - strikeEnd - AfterStrikeSeconds) / ReturnSeconds));
+    }
+
     public enum Mode { None, Grab, Rotate }
 
     /// <summary>刀の軸まわりの回りを目標へ寄せる重み（0..1）。1 で完全に拘束、0 で腕まかせ。腕の関節（手首・肘・肩）が無理なく収まる回りを優先するため弱くする（ユーザーの指定）。</summary>
@@ -50,22 +107,52 @@ internal sealed class StudioPoseScene(SwordPose initial) : IFighterControl
         toOpponent.Y = 0f;
         var face = toOpponent.LengthSquared() > 1e-6f ? Vector3.Normalize(toOpponent) : sense.Self.Forward;
         var pose = Current;
-        var frame = pose.Frame(SwordForms.KatanaSpacing);
-        frame = frame with { Edge = SoftEdge(frame.Blade, frame.Edge) };
-        if (pose.Left is { } left) { frame = frame with { Left = left }; }
-        var command = MotionImitation.ToCommand(frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero, Stance = SwordForms.KatanaFeet };
+        MotionFrame frame;
+        var move = Vector3.Zero;
+        if (_play is { } play)
+        {
+            _playT += dt;
+            frame = PlayFrame(SwordForms.KatanaSpacing);
+            if (_playT >= WindupSeconds + WindupHoldSeconds + play.StrikeSeconds + AfterStrikeSeconds && !_finished)
+            {
+                _finished = true;
+                _meter.Finish();
+            }
+
+            if (_playT >= WindupSeconds + WindupHoldSeconds + play.StrikeSeconds + AfterStrikeSeconds + ReturnSeconds) { _play = null; _finished = false; }
+        }
+        else
+        {
+            frame = pose.Frame(SwordForms.KatanaSpacing);
+            frame = frame with { Edge = SoftEdge(frame.Blade, frame.Edge) };
+            if (pose.Left is { } left) { frame = frame with { Left = left }; }
+            if (attacker && toOpponent.LengthSquared() > 1e-6f)
+            {
+                move = face * Math.Clamp((MathF.Sqrt(toOpponent.LengthSquared()) - StandDistance) * 3f, -1f, 1f); // 打ち手は立つ間合いへ歩いて止まる
+            }
+        }
+
+        var command = attacker
+            ? MotionImitation.ToCommand(frame, sense, face, 0f, 1f, 0.5f, move) with { Stance = SwordForms.KatanaFeet }
+            : MotionImitation.ToCommand(frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero, Stance = SwordForms.KatanaFeet };
         _lastRight = command.Right.TargetLocal;
         _lastLeft = command.Left.TargetLocal;
         return command;
     }
 
-    public void Bind(BoxingGame game) => _game = game;
+    private bool _finished;
+
+    public void Bind(BoxingGame game)
+    {
+        _game = game;
+        if (attacker) { _meter.Bind(game, game.Cpu, game.Player); }
+    }
 
     /// <summary>刃の向き: 今の刀の回り（腕が落ち着かせた回り）に <see cref="RollWeight"/> だけ目標の回りを混ぜる。</summary>
     private Vector3 SoftEdge(Vector3 blade, Vector3 target)
     {
-        if (_game is not { } game || game.WeaponOf(game.Player) is not { } sword) { return target; }
-        var actual = game.Player.Frame.InverseRotate(Vector3.Transform(-Vector3.UnitY, game.World.GetState(sword.Body.BodyId).Orientation));
+        if (_game is not { } game || game.WeaponOf(Body(game)) is not { } sword) { return target; }
+        var actual = Body(game).Frame.InverseRotate(Vector3.Transform(-Vector3.UnitY, game.World.GetState(sword.Body.BodyId).Orientation));
         actual -= Vector3.Dot(actual, blade) * blade;
         if (actual.LengthSquared() < 1e-6f) { return target; }
         var mixed = (Vector3.Normalize(actual) * (1f - RollWeight)) + (target * RollWeight);
@@ -76,8 +163,8 @@ internal sealed class StudioPoseScene(SwordPose initial) : IFighterControl
     /// <summary>今の刀の回り（腕が落ち着いた値、基準は刃が真下）[rad]。武器が無ければ null。</summary>
     public float? ActualRoll(BoxingGame game)
     {
-        if (game.WeaponOf(game.Player) is not { } sword) { return null; }
-        var edge = game.Player.Frame.InverseRotate(Vector3.Transform(-Vector3.UnitY, game.World.GetState(sword.Body.BodyId).Orientation));
+        if (game.WeaponOf(Body(game)) is not { } sword) { return null; }
+        var edge = Body(game).Frame.InverseRotate(Vector3.Transform(-Vector3.UnitY, game.World.GetState(sword.Body.BodyId).Orientation));
         var blade = Current.Blade;
         edge -= Vector3.Dot(edge, blade) * blade;
         if (edge.LengthSquared() < 1e-6f) { return null; }
@@ -85,7 +172,7 @@ internal sealed class StudioPoseScene(SwordPose initial) : IFighterControl
     }
 
     /// <summary>手の目標の十字の位置（物理の座標）。</summary>
-    public Vector3 TargetWorld(BoxingGame game, Target hand) => game.Player.Frame.LocalToWorld(hand == Target.Left ? _lastLeft : _lastRight);
+    public Vector3 TargetWorld(BoxingGame game, Target hand) => Body(game).Frame.LocalToWorld(hand == Target.Left ? _lastLeft : _lastRight);
 
     /// <summary>選んでいる手の目標（無ければ右手）の位置。回すときの中心。</summary>
     public Vector3 PivotWorld(BoxingGame game) => TargetWorld(game, Selection == Target.None ? Target.Right : Selection);
@@ -99,7 +186,7 @@ internal sealed class StudioPoseScene(SwordPose initial) : IFighterControl
 
     public IEnumerable<DebugLine> Lines(BoxingGame game)
     {
-        var frame = game.Player.Frame;
+        var frame = Body(game).Frame;
         var pose = Current;
         var right = TargetWorld(game, Target.Right);
         var left = TargetWorld(game, Target.Left);
@@ -172,13 +259,13 @@ internal sealed class StudioPoseScene(SwordPose initial) : IFighterControl
     public void Update(BoxingGame game, Vector3 origin, Vector3 direction, Vector2 pixel, Vector2 gripPixel)
     {
         if (Active == Mode.None) { return; }
-        var frame = game.Player.Frame;
+        var frame = Body(game).Frame;
         if (Active == Mode.Grab)
         {
             var hit = _axis < 0 ? OnViewPlane(origin, direction) : OnAxis(origin, direction, frame.Rotate(AxisVector(_axis)));
             if (!_hasStartHit) { (_startHit, _hasStartHit) = (hit, true); }
             var local = frame.InverseRotate(hit - _startHit);
-            var delta = local / game.Player.ArmReach;
+            var delta = local / Body(game).ArmReach;
             Volatile.Write(ref _pose, Selection == Target.Left
                 ? _start with { Left = _start.LeftOrDefault(SwordForms.KatanaSpacing) + delta }
                 : _start with { Hand = _start.Hand + delta });

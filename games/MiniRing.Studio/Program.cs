@@ -199,6 +199,8 @@ try
                 new PoseKeys(input.WasKeyPressed(Key.G), input.WasKeyPressed(Key.R), input.WasKeyPressed(Key.X), input.WasKeyPressed(Key.Y), input.WasKeyPressed(Key.Z) && !ctrl,
                     input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)));
         }
+        if (input.WasKeyPressed(Key.A)) { studio.ToggleEditTarget(); }
+        for (var slot = 0; slot < 3; slot++) { if (input.WasKeyPressed(new[] { Key.Q, Key.W, Key.E }[slot])) { studio.SelectSlot(slot); } }
         studio.AttackInput(input.WasKeyPressed(Key.B), input.WasKeyPressed(Key.V),
             (input.WasKeyPressed(Key.RightBracket) ? 1 : 0) - (input.WasKeyPressed(Key.LeftBracket) ? 1 : 0), input.WasKeyPressed(Key.Backspace),
             (input.WasKeyPressed(Key.Right) ? 1 : 0) - (input.WasKeyPressed(Key.Left) ? 1 : 0));
