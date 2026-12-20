@@ -67,6 +67,7 @@ public static class GameHost
     /// no-ops <see cref="IGameCamera.ApplyDrag"/>.</param>
     /// <param name="PanWithShift">While the orbit button is down, holding Shift pans the camera
     /// (Blender-style: middle-drag orbits, Shift+middle-drag pans) when the camera is an <see cref="OrbitCamera"/>.</param>
+    /// <param name="InvertOrbitY">Flips the vertical drag of the orbit (mouse up/down tilts the camera the other way).</param>
     /// <param name="SplitScreenLayout">Presentation layout. Defaults to one full-window view.</param>
     /// <param name="SplitScreenCameras">Cameras for the selected layout. Null uses <paramref name="Camera"/>
     /// for the default full-window layout.</param>
@@ -173,7 +174,8 @@ public static class GameHost
         Func<float, CursorImage>? CursorImageForScale = null,
         Func<float>? TimeScale = null,
         Func<double?>? StepBudgetMilliseconds = null,
-        bool PanWithShift = false);
+        bool PanWithShift = false,
+        bool InvertOrbitY = false);
 
     /// <summary>
     /// Reads the <c>AIGIS_FRAME_THROTTLE</c> override (<c>vsync</c>/<c>lowlatency</c>/<c>unlimited</c>,
@@ -523,7 +525,8 @@ public static class GameHost
                     }
                     else
                     {
-                        primaryPresentationCamera.ApplyDrag(input.MouseDelta);
+                        var drag = input.MouseDelta;
+                        primaryPresentationCamera.ApplyDrag(options.InvertOrbitY ? new Vector2(drag.X, -drag.Y) : drag);
                     }
                 }
 

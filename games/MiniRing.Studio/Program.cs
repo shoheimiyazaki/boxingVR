@@ -180,7 +180,7 @@ var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
     "中ドラッグ: 回る・Shift+中: 平行移動・左ドラッグ: ハンドル / 1-3: カメラ / C: 体質 / M: 詳細 / T: CT / Tab: 方向 / [ ]・右ドラッグ: 断面 / Escape: 終了。",
-    camera, "vgv-studio", OrbitButton: MouseButton.Middle, PanWithShift: true);
+    camera, "vgv-studio", OrbitButton: MouseButton.Middle, PanWithShift: true, InvertOrbitY: true);
 try
 {
     GameHost.Run(profiler, options, studio, (input, _, size) =>
