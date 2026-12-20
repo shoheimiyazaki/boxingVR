@@ -12,7 +12,7 @@ namespace MiniRing.Training;
 /// （<see cref="Downswing"/>）と、頭への奥行き（<see cref="Through"/>）で決まる。実際に当たった速さは打撃の記録（<c>WeaponHits.Speed</c>）で見る。
 /// <para>始めの打ちは fireAt（時刻）か <see cref="Fire"/>（呼ぶたび 1 回）で出す。打ったあとは構えに戻り、次の合図を待つ。</para>
 /// </summary>
-public sealed class ChopAttacker(WeaponKind weapon, float downswing, float lateral = 0f, float through = ChopAttacker.DefaultThrough, float fireAt = -1f) : IFighterControl
+public sealed class ChopAttacker(WeaponKind weapon, float downswing, float lateral = 0f, float through = ChopAttacker.DefaultThrough, float fireAt = -1f) : IStrikeAttacker
 {
     /// <summary>頭の中心から奥へ打ち抜く量 [腕の長さ]。</summary>
     public const float DefaultThrough = 0.45f;
@@ -30,9 +30,6 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     private const float AimDown = -0.1f;        // 狙いの高さ（頭の中心から [腕の長さ]）
     private const float StrikeForward = 0.5f;    // 打つときの握りの前（腕の長さ）
 
-    /// <summary>1 回の打ちの結果（頭に当たった / 頭以外に当たった / 構えの刀で受けた / 外れ）。</summary>
-    public enum Outcome { None, HeadHit, BodyHit, Blocked, Miss }
-
     private enum Phase { Ready, Raise, Hold, Strike, Recover }
 
     private readonly float _spacing = FormSwordsman.Spacing(weapon);
@@ -42,15 +39,7 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     private Phase _phase = Phase.Ready;
     private int _fireRequests;
     private bool _fired;
-    private BoxingGame? _game;
-    private Fighter? _self;
-    private Fighter? _victim;
-    private float _peak;
-    private float _headSpeed;
-    private BodyPartKind? _bodyPart;
-    private bool _clash;
-    private HashSet<object>? _mine;
-
+    private readonly StrikeMeter _meter = new(weapon);
     /// <summary>振り下ろしの目標を動かす時間 [s]。</summary>
     public float Downswing { get; set; } = downswing;
 
@@ -70,23 +59,14 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     /// （目標が武器の出せる上限を越えていれば、<see cref="Downswing"/> が下限に張り付いて上限のまま）。</summary>
     public float TargetTipSpeed { get; set; }
 
-    /// <summary>直近の打ちの、刃先の最大の速さ [m/s]（打っている間の実測）。</summary>
-    public float LastPeakTip { get; private set; }
+    /// <summary>測り（結果・回数）。</summary>
+    public StrikeMeter Meter => _meter;
 
-    /// <summary>直近の打ちが頭に当たった速さ [m/s]（当たらなければ 0）。</summary>
-    public float LastHeadSpeed { get; private set; }
+    /// <summary>Standoff が効く（間合いの取り方を変えられる）。</summary>
+    public bool SupportsStandoff => true;
 
-    /// <summary>直近の打ちで最初に当たった部位（頭以外に当たったときの腕・胴など。当たらなければ null）。</summary>
-    public BodyPartKind? LastBodyPart { get; private set; }
-
-    /// <summary>直近の打ちの結果。</summary>
-    public Outcome Last { get; private set; }
-
-    /// <summary>打った回数と、頭に当たった・受けられた・外れた回数。</summary>
-    public (int Shots, int HeadHits, int Blocked, int Misses, int BodyHits) Tally { get; private set; }
-
-    /// <summary>世界・自分・標的（構えを取る側）を結ぶ。実測（刃先の速さ・当たり・受け）に要る。</summary>
-    public void Bind(BoxingGame game, Fighter self, Fighter victim) => (_game, _self, _victim) = (game, self, victim);
+    /// <summary>世界・自分・標的を結ぶ。実測（刃先の速さ・当たり・受け）に要る。</summary>
+    public void Bind(BoxingGame game, Fighter self, Fighter victim) => _meter.Bind(game, self, victim);
 
     /// <summary>振りかぶり始めた時刻 [s]（まだなら -1）。</summary>
     public float WindupAt { get; private set; } = -1f;
@@ -191,69 +171,25 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
         return _phase == Phase.Strike && Spring > 0f ? command with { Right = command.Right with { Spring = Spring } } : command;
     }
 
-    /// <summary>打っている間の実測: 刃先の最大の速さ・頭への当たり・構えの刀への触れ。世界を 1 歩進めるたびに呼ぶ（当たりの記録はその歩の間しかない）。</summary>
+    /// <summary>世界を 1 歩進めるたびに呼ぶ。打っている間の実測（刃先の速さ・当たり・受け）を集める。</summary>
     public void Observe()
     {
-        if (_game is not { } game || _self is not { } self || _victim is not { } victim || _phase != Phase.Strike)
+        if (_phase == Phase.Strike)
         {
-            return;
-        }
-
-        if (game.WeaponOf(self) is { } mine)
-        {
-            var state = game.World.GetState(mine.Body.BodyId);
-            var tip = Vector3.Transform(Weapon.TipOf(weapon), state.Orientation);
-            _peak = MathF.Max(_peak, (state.LinearVelocity + Vector3.Cross(state.AngularVelocity, tip)).Length());
-            _mine ??= [mine.Body];
-            if (game.WeaponOf(victim) is { } theirs)
-            {
-                foreach (var cut in game.RecentCuts)
-                {
-                    if (cut.SnappedFor(mine.Body) is { } piece)
-                    {
-                        _mine.Add(piece);
-                    }
-                }
-
-                _clash |= game.RecentCuts.Any(c => (_mine.Contains(c.A) && c.B == theirs.Body) || (_mine.Contains(c.B) && c.A == theirs.Body));
-            }
-        }
-
-        foreach (var hit in game.WeaponHits)
-        {
-            if (!ReferenceEquals(hit.Attacker, self) || !ReferenceEquals(hit.Victim, victim))
-            {
-                continue;
-            }
-
-            if (hit.Part == BodyPartKind.Head && _headSpeed <= 0f)
-            {
-                _headSpeed = hit.Speed;
-            }
-            else if (hit.Part != BodyPartKind.Head)
-            {
-                _bodyPart ??= hit.Part;
-            }
+            _meter.Sample();
         }
     }
 
     /// <summary>1 回の打ちを締める: 結果を記録し、目標の速さがあれば <see cref="Downswing"/> を直す。</summary>
     private void Finish()
     {
-        LastPeakTip = _peak;
-        LastHeadSpeed = _headSpeed;
-        LastBodyPart = _bodyPart;
-        Last = _headSpeed > 0f ? Outcome.HeadHit : _bodyPart is not null ? Outcome.BodyHit : _clash ? Outcome.Blocked : Outcome.Miss;
-        var (shots, heads, blocks, misses, bodies) = Tally;
-        Tally = (shots + 1, heads + (Last == Outcome.HeadHit ? 1 : 0), blocks + (Last == Outcome.Blocked ? 1 : 0), misses + (Last == Outcome.Miss ? 1 : 0), bodies + (Last == Outcome.BodyHit ? 1 : 0));
-        if (TargetTipSpeed > 0f && _peak > 0.5f)
+        var peak = _meter.Peak;
+        _meter.Finish();
+        if (TargetTipSpeed > 0f && peak > 0.5f)
         {
             // 速すぎれば長く、遅すぎれば短く。目標を動かす時間を、速さの比の 0.7 乗だけ変える（1 回で大きく振れないように）。
-            Downswing = Math.Clamp(Downswing * MathF.Pow(_peak / TargetTipSpeed, 0.7f), MinDownswing, MaxDownswing);
+            Downswing = Math.Clamp(Downswing * MathF.Pow(peak / TargetTipSpeed, 0.7f), MinDownswing, MaxDownswing);
         }
-
-        (_peak, _headSpeed, _clash, _bodyPart) = (0f, 0f, false, null);
-        _mine = null;
     }
 
     private const float MinDownswing = 0.03f;

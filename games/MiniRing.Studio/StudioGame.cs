@@ -23,7 +23,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public const float HighlightSeconds = 1.5f;
     private const float ErrorSeconds = 12f;
 
-    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene, StudioPoseScene? PoseScene = null, ChopAttacker? Attacker = null) : IDisposable
+    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene, StudioPoseScene? PoseScene = null, IStrikeAttacker? Attacker = null) : IDisposable
     {
         public void Dispose() { Presentation.Dispose(); Source.Dispose(); }
     }
@@ -339,7 +339,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (scene == "pose" && !_poseLoaded) { _poseLoaded = true; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? _lastPose; } // 前に保存した構えから始める
         var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(_lastPose) : null;
         // 打ち込み: 構えを取る側（Player）の頭へ、打ち手（Cpu。決まった経路で頭の上から振り下ろす）が打つ。B で 1 回、V で連続。
-        var attacker = poseScene is not null ? new ChopAttacker(_attackWeapon, 0.15f) { TargetTipSpeed = _attackSpeed, Standoff = _attackStandoff } : null;
+        var attacker = poseScene is not null ? NewAttacker() : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
             Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
@@ -455,17 +455,17 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             list.Add(new ScreenTextDraw(text, new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
             if (Current?.Attacker is { } a)
             {
-                var (shots, heads, blocks, misses, bodies) = a.Tally;
-                var last = a.Last switch
+                var (shots, heads, blocks, misses, bodies) = a.Meter.Tally;
+                var last = a.Meter.Last switch
                 {
-                    ChopAttacker.Outcome.HeadHit => $"頭に当たった（{a.LastHeadSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s）",
-                    ChopAttacker.Outcome.BodyHit => $"頭以外に当たった（{a.LastBodyPart}）",
-                    ChopAttacker.Outcome.Blocked => "刀で受けた",
-                    ChopAttacker.Outcome.Miss => "外れ",
+                    StrikeOutcome.HeadHit => $"頭に当たった（{a.Meter.LastHeadSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s）",
+                    StrikeOutcome.BodyHit => $"頭以外に当たった（{a.Meter.LastBodyPart}）",
+                    StrikeOutcome.Blocked => "刀で受けた",
+                    StrikeOutcome.Miss => "外れ",
                     _ => "-",
                 };
                 var f = (float v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-                list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  Backspace: リセット  V: 連続 {(_attackAuto ? "入" : "切")}  [ ]: 目標 {f(_attackSpeed)} m/s  ←→: 間合い {f(_attackStandoff * 100f)} cm  直近 刃先の最大 {f(a.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 頭以外 {bodies} / 受け {blocks} / 外れ {misses}",
+                list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  Backspace: リセット  V: 連続 {(_attackAuto ? "入" : "切")}{(a.SupportsStandoff ? $"  [ ]: 目標 {f(_attackSpeed)} m/s  ←→: 間合い {f(_attackStandoff * 100f)} cm" : $"  型 {(a as FormAttacker)?.Form}（技の間合いで止まる）")}  直近 刃先の最大 {f(a.Meter.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 頭以外 {bodies} / 受け {blocks} / 外れ {misses}",
                     new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
             }
         }
@@ -515,6 +515,18 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     /// <summary>打ち込みの武器（次に読み込むときから。既定はロングソード）。</summary>
     public void SetAttackWeapon(Weapons.WeaponKind weapon) => _attackWeapon = weapon;
 
+    /// <summary>打ち手を作る: 型で振る武器（刀・ロングソードなど）は型の経路の <see cref="FormAttacker"/>（技の間合いで止まって合図で打つ）、それ以外（バット・棒）は決まった経路の <see cref="ChopAttacker"/>。</summary>
+    private IStrikeAttacker NewAttacker()
+    {
+        if (Bots.FormSwordsman.HasForms(_attackWeapon))
+        {
+            using var probe = new BoxingGame();
+            return new FormAttacker(_attackWeapon, probe.Cpu.ArmReach);
+        }
+
+        return new ChopAttacker(_attackWeapon, 0.15f) { TargetTipSpeed = _attackSpeed, Standoff = _attackStandoff };
+    }
+
     /// <summary>打ち込みを最初からやり直す: 世界を作り直し（打ち手は間合いを取り直して止まる・回数は 0）、構えは今の（決定前の）まま引き継ぐ。</summary>
     public void ResetAttack()
     {
@@ -535,7 +547,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             attacker.TargetTipSpeed = _attackSpeed;
         }
 
-        if (standoffStep != 0)
+        if (standoffStep != 0 && attacker.SupportsStandoff)
         {
             _attackStandoff = Math.Clamp(_attackStandoff + (0.05f * standoffStep), -0.6f, 0.6f);
             attacker.Standoff = _attackStandoff;

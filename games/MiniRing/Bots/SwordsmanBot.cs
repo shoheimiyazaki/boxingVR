@@ -314,6 +314,14 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。踏み込み（<see cref="Lunge"/>）があれば、休む間は間合いの際（<see cref="Edge"/>）で待つ。</summary>
     public float StandOff { get; }
 
+    /// <summary>
+    /// true の間は、技の間合いに入っても打たずにその場で構える（Studio の打ち込みの打ち手: 最適な間合いで止まって合図を待つ。ドリル用で、試合では使わない。既定 false）。
+    /// 判断の中身は変えない（打つ手前で止めるだけ）。
+    /// </summary>
+    public bool HoldFire { get; set; }
+
+    private bool _heldStill;
+
     /// <summary>始めに休む時間 [s]（技を出し終えた後と同じく、休む間の距離で構えて待ってから狙い始める。ドリル用。既定 0）。</summary>
     public float StartRest
     {
@@ -1298,7 +1306,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             _retreating = false;
         }
 
-        var outreach = _hitAndAway is null && Outreaches(sense);
+        var outreach = _hitAndAway is null && !HoldFire && Outreaches(sense); // 構えて待つ（HoldFire）打ち手は、間合いの取り合いの型（遠間から打つ）に入らない
         Holding = outreach;
         if ((_hitAndAway ?? (outreach ? HoldingRead : _retreating ? CloseRecovery : null)) is { } h)
         {
@@ -1319,6 +1327,16 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             }
 
             var fits = Pool.Where(x => Fits(x, distance)).ToList();
+            if (HoldFire)
+            {
+                // 技の間合いに入ったら止まる。足の流れで窓の縁を出入りして行き来しないよう、止まっている間は窓の 2.5 倍まで外れても動かない（ヒステリシス）。
+                _heldStill = fits.Count > 0 || (_heldStill && Pool.Any(x => MathF.Abs(Miss(x, distance)) <= 2.5f * MotionTechnique.Window));
+                if (_heldStill)
+                {
+                    return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
+                }
+            }
+
             if (fits.Count > 0 && (pressed || fits.Contains(_plan)))
             {
                 return Strike(fits.Contains(_plan) ? _plan : PickFrom(fits), sense, face, distance);
