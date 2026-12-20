@@ -53,7 +53,7 @@ internal sealed class StudioPoseScene(SwordPose initial) : IFighterControl
         var frame = pose.Frame(SwordForms.KatanaSpacing);
         frame = frame with { Edge = SoftEdge(frame.Blade, frame.Edge) };
         if (pose.Left is { } left) { frame = frame with { Left = left }; }
-        var command = MotionImitation.ToCommand(frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero };
+        var command = MotionImitation.ToCommand(frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero, Stance = SwordForms.KatanaFeet };
         _lastRight = command.Right.TargetLocal;
         _lastLeft = command.Left.TargetLocal;
         return command;

@@ -183,6 +183,9 @@ public static partial class SwordForms
     /// </summary>
     public const float KatanaSpacing = 0.4193f;
 
+    /// <summary>刀の構えの足の置き方（右足が前）。教科書 <c>weapons/katana.json</c> の <c>Feet</c> と同じ値（Studio の構え編集・holdpose が静止の構えで使う）。</summary>
+    public static readonly FootStance KatanaFeet = new(-0.38f, 0.22f, 6f, 0f);
+
     /// <summary>中段: 拳をへその前、剣先を相手の喉へ（仰角 38°）。</summary>
     private static readonly (Vector3 R, float Az, float El) Chudan = (new Vector3(-0.2f, -0.57f, 0.78f), 0f, 0.66f);
 

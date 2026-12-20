@@ -35,6 +35,6 @@ internal sealed class HoldControl : IFighterControl
         var toOpponent = sense.OpponentChest - sense.Self.Origin;
         toOpponent.Y = 0f;
         var face = toOpponent.LengthSquared() > 1e-6f ? Vector3.Normalize(toOpponent) : sense.Self.Forward;
-        return MotionImitation.ToCommand(_frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero };
+        return MotionImitation.ToCommand(_frame, sense, face, 0f, 0f, 0.5f) with { MoveWorld = Vector3.Zero, Stance = SwordForms.KatanaFeet };
     }
 }
