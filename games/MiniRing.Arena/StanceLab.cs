@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text;
 using MiniRing.Bots;
 using MiniRing.Motion;
+using MiniRing.Training;
 using MiniRing.Weapons;
 
 namespace MiniRing.Arena;
@@ -10,7 +11,7 @@ namespace MiniRing.Arena;
 /// <summary>
 /// 上段の受けの構えの単体の性能評価（<c>stancelab</c>）。試合の中でボットが使うかは問わず、構えそのものの強さを測る。
 /// <para>(1) 静止の防御: 受け手は構え（通常の構え / 上段・切っ先上 / 上段・切っ先下）を取って止まるだけ（<see cref="HoldControl"/>。体はバネで目標を追う）。
-/// 打ち手は決まった経路で、受け手の頭へ武器を頭の上から振り下ろす（<see cref="ChopControl"/>。頭の位置に合わせて間合いと高さを取る）。
+/// 打ち手は決まった経路で、受け手の頭へ武器を頭の上から振り下ろす（<see cref="ChopAttacker"/>。頭の位置に合わせて間合いと高さを取る）。
 /// 武器ごと・振りの速さごとに、頭に当たったか・受けたか（頭より先に刀に触れた）・頭の欠けを数える。</para>
 /// <para>(2) 間に合う遅れ: 受け手は通常の構えで待ち、打ち手が振りかぶり始めてから <c>遅れ</c> 秒後に目標を上段の構えへ切り替える。遅れを変えて、受けが間に合う限りを測る。</para>
 /// <para>(3) 構えまでの時間: 通常の構えから上段の構えへ目標を切り替え、握りの位置・刀の向きが目標へ着くまでの時間を測る。</para>
@@ -34,7 +35,7 @@ internal static class StanceLab
 
     /// <summary>1 本の結果。時刻は秒（接触の無いものは -1）。</summary>
     internal sealed record Result(WeaponKind Weapon, float Downswing, int Seed, bool HeadHit, float FirstHeadHit, float FirstClash, bool Blocked, int HeadCells, float Concussion,
-        bool Killed, float WindupAt, float StrikeAt, float HeadSpeed, float Reach)
+        bool Killed, float WindupAt, float StrikeAt, float HeadSpeed, float Reach, float PeakTip = 0f)
     {
         /// <summary>予告の時間: 振りかぶり始めから、頭へ当たる（または刀に触れる）まで。</summary>
         public float Warning => Contact < 0f || WindupAt < 0f ? -1f : Contact - WindupAt;
@@ -43,19 +44,12 @@ internal static class StanceLab
         public float Contact => new[] { FirstHeadHit, FirstClash }.Where(x => x >= 0f).DefaultIfEmpty(-1f).Min();
     }
 
-    /// <summary>振りかぶりの始まりの時刻の共有（打ち手が立て、受け手が遅れを数える）。</summary>
-    internal sealed class Cue
+    public static Result Run(WeaponKind weapon, Stance stance, int seed, float downswing, float seconds, float? reactDelay = null, Stance? reactTo = null, FrameRecorder? recorder = null, float through = ChopAttacker.DefaultThrough, float spring = 0f, float lunge = 0f)
     {
-        public float WindupAt { get; set; } = -1f;
-    }
-
-    public static Result Run(WeaponKind weapon, Stance stance, int seed, float downswing, float seconds, float? reactDelay = null, Stance? reactTo = null, FrameRecorder? recorder = null)
-    {
-        var cue = new Cue();
+        var attacker = new ChopAttacker(weapon, downswing * (1f + (((2f * new Random(seed).NextSingle()) - 1f) * 0.1f)), ((2f * new Random(seed + 17).NextSingle()) - 1f) * 0.04f, through, ChopAttacker.DefaultFireAt) { Spring = spring, Lunge = lunge };
         IFighterControl defender = reactDelay is { } delay && reactTo is { } to
-            ? new DelayedSwitch(stance.Frame, to.Frame, cue, delay)
+            ? new DelayedSwitch(stance.Frame, to.Frame, attacker, delay)
             : new HoldControl(stance.Frame);
-        var attacker = new ChopControl(weapon, downswing * (1f + (((2f * new Random(seed).NextSingle()) - 1f) * 0.1f)), cue, ((2f * new Random(seed + 17).NextSingle()) - 1f) * 0.04f);
         var twoHanded = FormSwordsman.Spacing(weapon) > 0f;
         var corners = new BoxingCorners("受け手", _ => defender, _ => attacker,
             CpuWeapon: WeaponKind.Katana, PlayerWeapon: weapon, CpuTwoHanded: true, PlayerTwoHanded: twoHanded, CpuWear: HandWear.Glove);
@@ -65,7 +59,7 @@ internal static class StanceLab
         var katana = game.WeaponOf(game.Cpu)!;
         var theirWeapon = game.WeaponOf(game.Player)!;
         var theirs = new[] { theirWeapon.Body }.ToHashSet();
-        float firstHead = -1f, firstClash = -1f, headSpeed = 0f;
+        float firstHead = -1f, firstClash = -1f, headSpeed = 0f, peakTip = 0f;
         for (var t = 0f; t < seconds; t += Dt)
         {
             game.Step(default, Dt);
@@ -93,6 +87,13 @@ internal static class StanceLab
                 (firstHead, headSpeed) = firstHead < 0f ? (t, h.Speed) : (firstHead, headSpeed);
             }
 
+            if (striking)
+            {
+                var ws = game.World.GetState(theirWeapon.Body.BodyId);
+                var tipWorld = Vector3.Transform(Weapon.TipOf(weapon), ws.Orientation);
+                peakTip = MathF.Max(peakTip, (ws.LinearVelocity + Vector3.Cross(ws.AngularVelocity, tipWorld)).Length());
+            }
+
             if (game.Cpu.IsDead)
             {
                 break;
@@ -101,7 +102,7 @@ internal static class StanceLab
 
         var cells = headStart - victim.Parts.Where(p => p.Kind == BodyPartKind.Head).Sum(p => p.Body.Grid.FilledCount);
         var blocked = firstClash >= 0f && (firstHead < 0f || firstClash < firstHead);
-        return new Result(weapon, downswing, seed, firstHead >= 0f, firstHead, firstClash, blocked, cells, game.Cpu.Concussion, game.Cpu.IsDead, cue.WindupAt, attacker.StrikeAt, headSpeed, attacker.ReachMiss);
+        return new Result(weapon, downswing, seed, firstHead >= 0f, firstHead, firstClash, blocked, cells, game.Cpu.Concussion, game.Cpu.IsDead, attacker.WindupAt, attacker.StrikeAt, headSpeed, attacker.ReachMiss, peakTip);
     }
 
     /// <summary>構えまでの時間の結果。</summary>
@@ -152,7 +153,7 @@ internal static class StanceLab
     }
 
     /// <summary>打ち手が振りかぶり始めてから <c>delay</c> 秒後に、目標を切り替える受け手。</summary>
-    private sealed class DelayedSwitch(MotionFrame from, MotionFrame to, Cue cue, float delay) : IFighterControl
+    private sealed class DelayedSwitch(MotionFrame from, MotionFrame to, ChopAttacker attacker, float delay) : IFighterControl
     {
         private readonly HoldControl _from = new(from);
         private readonly HoldControl _to = new(to);
@@ -161,94 +162,36 @@ internal static class StanceLab
         public FighterCommand Read(in FighterSense sense, float dt)
         {
             _t += dt;
-            return cue.WindupAt >= 0f && _t >= cue.WindupAt + delay ? _to.Read(sense, dt) : _from.Read(sense, dt);
+            return attacker.WindupAt >= 0f && _t >= attacker.WindupAt + delay ? _to.Read(sense, dt) : _from.Read(sense, dt);
         }
     }
 
-    /// <summary>
-    /// 頭へ振り下ろす打ち手（決まった経路）: 間合いと握りの高さを相手の頭に合わせて取り、中段で構え → 頭の上へ振りかぶり → 頭へ振り下ろす。
-    /// 目標（握りの位置・刃の向き）を渡すだけで、体はバネで追う（姿勢は書き込まない）。振り下ろしは、目標を <c>downswing</c> 秒で振りかぶりの位置から打つ位置へ動かす。
-    /// </summary>
-    private sealed class ChopControl(WeaponKind weapon, float downswing, Cue cue, float lateral) : IFighterControl
+    /// <summary>連続の打ち込み（Studio の打ち込みと同じ <see cref="ChopAttacker"/>）: 目標の刃先の速さへ合わせながら N 回打ち、1 回ごとの結果を出す。</summary>
+    public static int Volley(WeaponKind weapon, Stance stance, int shots, float target, int seed)
     {
-        private const float ApproachSeconds = 3.6f;
-        private const float RaiseSeconds = 0.45f;
-        private const float HoldSeconds = 0.15f;
-        private const float StrikeElevation = -0.3f; // 打つときの刃の向き（水平から下へ [rad]）。刃先が頭に届く
-        private const float AimDown = -0.45f;      // 狙いの高さ（頭の中心から [腕の長さ]）
-        private const float AimThrough = 0.45f;    // 狙いの奥行き（頭の中心から奥へ [腕の長さ]）
-        private const float StrikeForward = 0.5f;     // 打つときの握りの前（腕の長さ）
-        private readonly float _spacing = FormSwordsman.Spacing(weapon);
-        private float _t;
-
-        public float StrikeAt { get; private set; } = -1f;
-
-        /// <summary>間合いの合わせ損ね [m]（振りかぶり始めの時点で、あるべき間合いとのずれ）。</summary>
-        public float ReachMiss { get; private set; }
-
-        public FighterCommand Read(in FighterSense sense, float dt)
+        var attacker = new ChopAttacker(weapon, 0.15f) { TargetTipSpeed = target };
+        var corners = new BoxingCorners("受け手", _ => new HoldControl(stance.Frame), _ => attacker, CpuWeapon: WeaponKind.Katana, PlayerWeapon: weapon, CpuTwoHanded: true,
+            PlayerTwoHanded: FormSwordsman.Spacing(weapon) > 0f, CpuWear: HandWear.Glove);
+        using var game = new BoxingGame(VersusLab.Tuning, seed, corners);
+        attacker.Bind(game, game.Player, game.Cpu);
+        var shotsDone = 0;
+        for (var t = 0f; t < 6f + (shots * 3f) && shotsDone < shots; t += Dt)
         {
-            _t += dt;
-            var reach = sense.ArmReach;
-            var head = sense.Self.WorldToLocal(sense.OpponentHead) / reach;
-            var tip = (Weapon.TipOf(weapon).X - Weapon.GripOf(weapon).X) / reach;
-            var bladeStrike = SwordForms.Direction(0f, StrikeElevation);
-            // 刃先が頭の位置に来る握り: 握り = 頭 − 刃 × 刃の長さ
-            var aim = head + new Vector3(0f, AimDown, AimThrough); // 頭の中心より少し下・奥を狙い、振りの途中で頭の上から当たるようにする
-            var strikeHand = new Vector3(aim.X + (lateral / reach), aim.Y - (bladeStrike.Y * tip), aim.Z - (bladeStrike.Z * tip));
-            var wantZ = StrikeForward;
-            var move = Vector3.Zero;
-            if (_t < ApproachSeconds)
+            game.Step(default, Dt);
+            attacker.Observe();
+            if (attacker.Idle && attacker.Tally.Shots == shotsDone && t > 0.5f)
             {
-                var dz = (strikeHand.Z - wantZ) * reach; // 正 = 遠すぎる（前へ詰める）
-                var toward = sense.OpponentChest - sense.Self.Origin;
-                toward.Y = 0f;
-                move = toward.LengthSquared() > 1e-6f ? Vector3.Normalize(toward) * Math.Clamp(dz * 3f, -1f, 1f) : Vector3.Zero;
+                attacker.Fire();
             }
 
-            var readyBlade = SwordForms.Direction(0f, 1.2f); // 構えは刃を立てて持つ（振りかぶりへ上げる間に、相手の頭を掃かない）
-            var ready = SwordForms.Block(new Vector3(0.1f, 0.25f, 0.35f), readyBlade, SwordForms.EdgeFor(readyBlade, 0f), _spacing);
-            var windupHand = new Vector3(0f, strikeHand.Y + 0.55f, 0.1f);
-            var windupBlade = SwordForms.Direction(MathF.PI, 0.8f);
-            var windup = SwordForms.Block(windupHand, windupBlade, SwordForms.EdgeFor(windupBlade, 0f), _spacing);
-            var strikeHandFixed = new Vector3(strikeHand.X, strikeHand.Y, wantZ);
-            var strike = SwordForms.Block(strikeHandFixed, bladeStrike, SwordForms.EdgeFor(bladeStrike, 0f), _spacing);
-            var frame = Mix(ready, ready, 0f);
-            var raiseAt = ApproachSeconds;
-            var strikeAt = raiseAt + RaiseSeconds + HoldSeconds;
-            if (_t >= raiseAt)
+            if (attacker.Tally.Shots > shotsDone)
             {
-                if (cue.WindupAt < 0f)
-                {
-                    cue.WindupAt = _t;
-                    ReachMiss = (strikeHand.Z - wantZ) * reach;
-                }
-
-                frame = Mix(ready, windup, Smooth((_t - raiseAt) / RaiseSeconds));
+                shotsDone = attacker.Tally.Shots;
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{shotsDone}: 刃先の最大 {attacker.LastPeakTip:0.0} m/s（目標 {target:0.0}）→ {attacker.Last}（{attacker.LastHeadSpeed:0.0} m/s） 次の振り {attacker.Downswing:0.000} s  t={t:0.0}"));
             }
-
-            if (_t >= strikeAt)
-            {
-                StrikeAt = StrikeAt < 0f ? _t : StrikeAt;
-                frame = Mix(windup, strike, Math.Clamp((_t - strikeAt) / downswing, 0f, 1f));
-            }
-
-            var face = sense.OpponentChest - sense.Self.Origin;
-            face.Y = 0f;
-            face = face.LengthSquared() > 1e-6f ? Vector3.Normalize(face) : sense.Self.Forward;
-            return MotionImitation.ToCommand(frame, sense, face, 0f, 1f, 0.5f, move) with { Stance = SwordForms.KatanaFeet };
         }
 
-        private static float Smooth(float u) => u <= 0f ? 0f : u >= 1f ? 1f : u * u * (3f - (2f * u));
-
-        private static MotionFrame Mix(MotionFrame a, MotionFrame b, float u)
-        {
-            var blade = SwordForms.Slerp(a.Blade, b.Blade, u);
-            var edge = SwordForms.Slerp(a.Edge, b.Edge, u);
-            var right = Vector3.Lerp(a.Right, b.Right, u);
-            var left = Vector3.Lerp(a.Left, b.Left, u);
-            return new MotionFrame(right, left, blade, SwordMotion.Perpendicular(edge, blade), Vector3.Zero, 0f, Vector3.Zero);
-        }
+        return 0;
     }
 
     public static int Run(Options o, SwordLibraryLab.Library library)
@@ -262,13 +205,19 @@ internal static class StanceLab
         var speeds = new[] { 0.25f, 0.4f };
         var delays = new[] { 0f, 0.2f, 0.4f, 0.6f, 0.8f };
 
+        if (o.Get("volley") is { } shotText)
+        {
+            // --volley N --only bat [--stance 0|1|2] [--target 12]: 連続で N 回打ち、刃先の速さを目標へ合わせる様子を出す。
+            return Volley(weapons[0], stances[o.Int("stance", 0, min: 0)], int.Parse(shotText, CultureInfo.InvariantCulture), o.Float("target", 12f), firstSeed);
+        }
+
         if (o.Get("video") is { } video)
         {
             // --video a.mp4 --stance 1 --only katana [--delay 0.1] [--downswing 0.25] [--seed 1]: 1 本だけ撮る。
             using var recorder = new FrameRecorder(video, 1280, 720, 30);
             var delay = o.Get("delay") is null ? (float?)null : o.Float("delay", 0f);
             var r = Run(weapons[0], delay is null ? stances[o.Int("stance", 1, min: 0)] : stances[0], firstSeed, o.Float("downswing", 0.25f, min: 0.05f), seconds,
-                delay, delay is null ? null : stances[o.Int("stance", 1, min: 0)], recorder);
+                delay, delay is null ? null : stances[o.Int("stance", 1, min: 0)], recorder, o.Float("through", ChopAttacker.DefaultThrough), o.Float("spring", 0f), o.Float("lunge", 0f));
             Console.WriteLine(Summary(r));
             return 0;
         }
@@ -372,5 +321,5 @@ internal static class StanceLab
     }
 
     private static string Summary(Result r) => string.Create(CultureInfo.InvariantCulture,
-        $"頭に当たった {r.HeadHit}（{r.FirstHeadHit:0.00} s）、受けた {r.Blocked}（刀に触れた {r.FirstClash:0.00} s）、頭の欠け {r.HeadCells}、脳しんとう {r.Concussion:0.00}、振りかぶり {r.WindupAt:0.00} s、打ち {r.StrikeAt:0.00} s、間合いのずれ {r.Reach:0.00} m");
+        $"頭に当たった {r.HeadHit}（{r.FirstHeadHit:0.00} s）、受けた {r.Blocked}（刀に触れた {r.FirstClash:0.00} s）、頭の欠け {r.HeadCells}、当たる速さ {r.HeadSpeed:0.0} m/s、切っ先の最大 {r.PeakTip:0.0} m/s、脳しんとう {r.Concussion:0.00}、振りかぶり {r.WindupAt:0.00} s、打ち {r.StrikeAt:0.00} s、間合いのずれ {r.Reach:0.00} m");
 }

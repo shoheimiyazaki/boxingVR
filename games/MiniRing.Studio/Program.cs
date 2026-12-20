@@ -9,7 +9,7 @@ using MiniRing.Studio;
 using Silk.NET.Input;
 
 // ファイター・スタジオの窓（vgv-studio）。docs/FIGHTER_KIT.md の「スタジオ」節。
-//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link]
+//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link] [--scene pose [--attacker bat|katana|longsword|jo|staff]]
 //   マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面 / 横 / 上・Escape で終了。
 // 表示中のパッケージの fighter.json が変わると自動で読み直す。MCP の口（vgv-fighter mcp）からは名前付きパイプでつながる。
 
@@ -31,6 +31,7 @@ StudioGame.ValidateScene(scene);
 var dummy = StudioGame.ParseDummy(Option("--dummy"));
 using var studio = new StudioGame(root, log, initial, scene, dummy);
 if (scene == "move") { studio.Request(initial, scene, move: Option("--move") ?? "jab"); }
+if (Option("--attacker") is { } attackerName) { studio.SetAttackWeapon(Enum.Parse<MiniRing.Weapons.WeaponKind>(attackerName, ignoreCase: true)); } // pose 場面の打ち込みの武器（既定 Bat）
 if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
 string? pendingCamera = null;
@@ -198,6 +199,8 @@ try
                 new PoseKeys(input.WasKeyPressed(Key.G), input.WasKeyPressed(Key.R), input.WasKeyPressed(Key.X), input.WasKeyPressed(Key.Y), input.WasKeyPressed(Key.Z) && !ctrl,
                     input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)));
         }
+        studio.AttackInput(input.WasKeyPressed(Key.B), input.WasKeyPressed(Key.V),
+            (input.WasKeyPressed(Key.RightBracket) ? 1 : 0) - (input.WasKeyPressed(Key.LeftBracket) ? 1 : 0));
         if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
         if (input.WasKeyPressed(Key.P) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)
