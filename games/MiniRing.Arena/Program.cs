@@ -182,6 +182,7 @@ try
         "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
         "elbowcard" => MiniRing.Arena.MotionTools.ElbowCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.ElbowCard.OptionNames)),
         "holdpose" => HoldPose.Run(Options.Parse(argv[1..], "pose", "weapon", "seconds", "seed", "out", "width", "height")),
+        "stancelab" => StanceLab.Run(Options.Parse(argv[1..], "seeds", "seed", "seconds", "parallel", "only", "out", "video", "stance"), SwordLibraryLab.Load("docs/arena/sword_library.json")),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
         "hitlog" => MiniRing.Arena.MotionTools.HitLogCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.HitLogCommand.OptionNames)),

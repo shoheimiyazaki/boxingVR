@@ -30,6 +30,8 @@ internal sealed class HoldControl : IFighterControl
 
     public HoldControl(string spec, float spacing) => _frame = Parse(spec, spacing);
 
+    public HoldControl(MotionFrame frame) => _frame = frame;
+
     public FighterCommand Read(in FighterSense sense, float dt)
     {
         var toOpponent = sense.OpponentChest - sense.Self.Origin;
