@@ -15,21 +15,20 @@ internal sealed class HoldControl : IFighterControl
     public static MotionFrame Parse(string spec, float spacing)
     {
         var v = spec.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
-        return v.Length != 5
-            ? throw new ArgumentException("--pose x,y,z,方位角,仰角 の 5 つの数が要ります。")
-            : SwordForms.Block(new Vector3(v[0], v[1], v[2]), SwordForms.Direction(v[3], v[4]), -Vector3.UnitY, spacing);
-    }
-
-    public HoldControl(string spec, float spacing)
-    {
-        var v = spec.Split(',').Select(x => float.Parse(x, CultureInfo.InvariantCulture)).ToArray();
-        if (v.Length != 5)
+        if (v.Length is not (5 or 6))
         {
-            throw new ArgumentException("hold:x,y,z,方位角,仰角 の 5 つの数が要ります。");
+            throw new ArgumentException("--pose x,y,z,方位角,仰角[,回り] の 5 または 6 つの数が要ります。");
         }
 
-        _frame = SwordForms.Block(new Vector3(v[0], v[1], v[2]), SwordForms.Direction(v[3], v[4]), -Vector3.UnitY, spacing);
+        // 回り: 刀の軸まわり [rad]（基準は刃が真下。Studio の pose 場面が出す 6 つ目の数）
+        var blade = SwordForms.Direction(v[3], v[4]);
+        var reference = -Vector3.UnitY - (Vector3.Dot(-Vector3.UnitY, blade) * blade);
+        reference = reference.LengthSquared() > 1e-6f ? Vector3.Normalize(reference) : Vector3.UnitZ;
+        var edge = Vector3.Transform(reference, Quaternion.CreateFromAxisAngle(blade, v.Length == 6 ? v[5] : 0f));
+        return SwordForms.Block(new Vector3(v[0], v[1], v[2]), blade, edge, spacing);
     }
+
+    public HoldControl(string spec, float spacing) => _frame = Parse(spec, spacing);
 
     public FighterCommand Read(in FighterSense sense, float dt)
     {

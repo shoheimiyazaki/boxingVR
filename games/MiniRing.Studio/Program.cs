@@ -175,6 +175,7 @@ void ApplyCamera(string preset)
 var keys = new (Key Key, string Preset)[] { (Key.Number1, "front"), (Key.Number2, "side"), (Key.Number3, "top") };
 var cameraPlaced = false;
 var demoWindowPlaced = false;
+var leftHalfPlaced = false;
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
@@ -185,10 +186,18 @@ try
     GameHost.Run(profiler, options, studio, (input, _, size) =>
     {
         if (demo is not null && !demoWindowPlaced) { demoWindowPlaced = DemoWindow.Place(); }
+        if (demo is null && !args.Contains("--free-window") && !leftHalfPlaced) { leftHalfPlaced = DemoWindow.PlaceLeftHalf(); }
         Watch();
         if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
         studio.SetMouse(input.MousePosition);
         if (studio.Dialog is null) { studio.MoveHandle(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Left), input.IsMouseButtonDown(MouseButton.Left)); }
+        if (studio.Dialog is null)
+        {
+            var ctrl = input.IsKeyDown(Key.ControlLeft) || input.IsKeyDown(Key.ControlRight);
+            studio.PoseInput(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Left), input.WasMouseButtonPressed(MouseButton.Right),
+                new PoseKeys(input.WasKeyPressed(Key.G), input.WasKeyPressed(Key.R), input.WasKeyPressed(Key.X), input.WasKeyPressed(Key.Y), input.WasKeyPressed(Key.Z) && !ctrl,
+                    input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)));
+        }
         if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
         if (input.WasKeyPressed(Key.P) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)

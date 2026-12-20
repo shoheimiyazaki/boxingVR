@@ -379,7 +379,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var display = current.Game.Display;
         extra.AddRange(Ruler(current, display));
         if (Scene == "move" && current.PunchScene is { } punch) { extra.AddRange(punch.Lines(current.Game.Player)); }
-        if (Scene == "pose" && current.PoseScene is not null) { extra.AddRange(StudioPoseScene.Lines(current.Game)); }
+        if (Scene == "pose" && current.PoseScene is not null) { extra.AddRange(current.PoseScene!.Lines(current.Game)); }
         ChangedPart parts;
         double start;
         lock (_gate) { (parts, start) = (_highlight, _highlightStart); }
@@ -438,7 +438,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (Scene == "pose")
         {
             var text = Current?.PoseScene is { } pose
-                ? $"構え {pose.Current}（x,y,z,方位角,仰角）  左ドラッグ: 橙=握り・水色=切っ先  中ドラッグ: 回る  Shift+中: 平行移動  保存先 pose_{FighterId}.txt"
+                ? (pose.Active == StudioPoseScene.Mode.None
+                    ? $"構え {pose.Current}（x,y,z,方位角,仰角,回り）  {(pose.Selected ? "選択中: G 移動・R 回転" : "握りをクリックで選択")}  中ドラッグ: 回る  Shift+中: 平行移動"
+                    : $"{(pose.Active == StudioPoseScene.Mode.Grab ? "移動" : "回転")} {pose.AxisName}  X/Y/Z: 軸（体）  左クリック/Enter: 決定  右クリック/Esc: 取消    {pose.Current}")
                 : "この体は武器を持っていません（pose は武器のファイターで使います）";
             list.Add(new ScreenTextDraw(text, new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
         }
@@ -481,22 +483,41 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     private SwordPose _lastPose = SwordPose.Default;
 
-    public void MoveHandle(Vector2 pixel, Vector2 screen, bool pressed, bool down)
+    /// <summary>pose 場面の操作（Blender と同じ）。毎フレーム呼ぶ。左クリックは選択か決定、G / R で動かし始め、X / Y / Z で軸、右クリック・Esc で取消。</summary>
+    public void PoseInput(Vector2 pixel, Vector2 screen, bool leftPressed, bool rightPressed, PoseKeys keys)
     {
-        if (Scene == "pose" && Current is { PoseScene: { } pose } now)
+        if (Scene != "pose" || Current is not { PoseScene: { } pose } now) { return; }
+        var (o, d) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
+        o = DisplaySpace.Standard.ToPhysics(o);
+        if (pose.Active == StudioPoseScene.Mode.None)
         {
-            var (o, d) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
-            o = DisplaySpace.Standard.ToPhysics(o);
-            if (pressed) { pose.Begin(now.Game, o, d); }
-            if (down) { pose.Drag(now.Game, o, d); }
-            else if (pose.End() is { } done)
-            {
-                _lastPose = done;
-                try { File.AppendAllText(Path.Combine(_root, $"pose_{FighterId}.txt"), done + Environment.NewLine); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ReportError("構えを保存できません: " + e.Message); }
-            }
+            if (keys.Grab) { pose.Begin(StudioPoseScene.Mode.Grab, now.Game, pixel, d); }
+            else if (keys.Rotate) { pose.Begin(StudioPoseScene.Mode.Rotate, now.Game, pixel, d); }
+            else if (leftPressed) { pose.Click(now.Game, o, d); }
             return;
         }
+        if (keys.X) { pose.SetAxis(0); }
+        if (keys.Y) { pose.SetAxis(1); }
+        if (keys.Z) { pose.SetAxis(2); }
+        if (rightPressed || keys.Cancel) { pose.Cancel(); return; }
+        var grip = StudioPoseScene.Grip(now.Game) ?? default;
+        var gripPixel = Camera.TryWorldToScreen(_lastViewProjection, DisplaySpace.Standard.Point(grip), screen, out var p) ? p : screen / 2f;
+        pose.Update(now.Game, o, d, pixel, gripPixel);
+        if (leftPressed || keys.Confirm)
+        {
+            pose.Click(now.Game, o, d); // 決定
+            _lastPose = pose.Current;
+            try
+            {
+                Directory.CreateDirectory(_root);
+                File.AppendAllText(Path.Combine(_root, $"pose_{FighterId}.txt"), pose.Current + Environment.NewLine);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ReportError("構えを保存できません: " + e.Message); }
+        }
+    }
+
+    public void MoveHandle(Vector2 pixel, Vector2 screen, bool pressed, bool down)
+    {
         if (Scene != "move" || Current is not { } current || current.PunchScene is not { } punch) { return; }
         var (origin, direction) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
         origin = DisplaySpace.Standard.ToPhysics(origin);
