@@ -491,7 +491,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
                     _ => "-",
                 };
                 var f = (float v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
-                list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  Backspace: リセット  V: 連続 {(_attackAuto ? "入" : "切")}{(a.SupportsStandoff ? $"  [ ]: 目標 {f(_attackSpeed)} m/s  ←→: 間合い {f(_attackStandoff * 100f)} cm" : $"  型 {(a as FormAttacker)?.Form}（技の間合いで止まる）")}  直近 刃先の最大 {f(a.Meter.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 頭以外 {bodies} / 受け {blocks} / 外れ {misses}",
+                list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  Backspace: リセット  V: 連続 {(_attackAuto ? "入" : "切")}{(a.SupportsStandoff ? $"  {(a is PoseStrikeControl ? $"  [ ]: 切りつけ {_strikeSeconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} s" : $"  [ ]: 目標 {f(_attackSpeed)} m/s")}  ←→: 間合い {f(_attackStandoff * 100f)} cm" : $"  型 {(a as FormAttacker)?.Form}（技の間合いで止まる）")}  直近 刃先の最大 {f(a.Meter.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 頭以外 {bodies} / 受け {blocks} / 外れ {misses}",
                     new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
             }
         }
@@ -537,7 +537,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private Weapons.WeaponKind _attackWeapon = Weapons.WeaponKind.Longsword;
     private float _attackSpeed = 12f; // 打ち込みの刃先の速さの目標 [m/s]
     private bool _attackAuto;
-    private float _attackStandoff = -0.1f; // 打ち手の間合いの取り方 [m]（正で遠く）。ロングソードが頭に届きやすい値（測った）
+    private float _attackStandoff; // 打ち手の間合いの取り方 [m]（正で遠く）
 
     /// <summary>打ち込みの武器（次に読み込むときから。既定はロングソード）。</summary>
     public void SetAttackWeapon(Weapons.WeaponKind weapon) => _attackWeapon = weapon;
@@ -547,8 +547,8 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     {
         if (Bots.FormSwordsman.HasForms(_attackWeapon))
         {
-            using var probe = new BoxingGame();
-            return new FormAttacker(_attackWeapon, probe.Cpu.ArmReach);
+            // 取り込んだ 3 つの姿勢（既定はユーザーが作った値。Studio で作り直した値があればそれ）で切りつける。
+            return new PoseStrikeControl(_attackWeapon, new StrikePoseSet(_attackPoses[0].ToStrike(), _attackPoses[1].ToStrike(), _attackPoses[2].ToStrike())) { StrikeSeconds = _strikeSeconds, Standoff = _attackStandoff };
         }
 
         return new ChopAttacker(_attackWeapon, 0.15f) { TargetTipSpeed = _attackSpeed, Standoff = _attackStandoff };
@@ -612,9 +612,9 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     /// <summary>打ち手の 3 つの姿勢（構え・振りかぶり・切りつけ。体フレーム、腕の長さ = 1）。既定は前の打ち手の経路の値。</summary>
     private readonly SwordPose[] _attackPoses =
     [
-        SwordPose.FromAngles(new Vector3(0.1f, 0.25f, 0.35f), 0f, 1.2f, 0f),
-        SwordPose.FromAngles(new Vector3(0f, 0.95f, 0.1f), MathF.PI, 0.8f, 0f),
-        SwordPose.FromAngles(new Vector3(0f, 0.6f, 0.5f), 0f, -0.3f, 0f),
+        SwordPose.From(StrikePoseSet.Default.Guard),
+        SwordPose.From(StrikePoseSet.Default.Windup),
+        SwordPose.From(StrikePoseSet.Default.Strike),
     ];
 
     private string AttackPosePath => Path.Combine(_root, "attack_poses.txt");
@@ -690,7 +690,12 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         if (Scene == "pose" && _editAttacker && Current?.PoseScene is { } editing) { EditAttackInput(editing, fire, speedStep, standoffStep); return; }
         if (Scene != "pose" || Current is not { Attacker: { } attacker }) { return; }
         if (toggleAuto) { _attackAuto = !_attackAuto; }
-        if (speedStep != 0)
+        if (speedStep != 0 && attacker is PoseStrikeControl pose)
+        {
+            _strikeSeconds = Math.Clamp(_strikeSeconds - (0.01f * speedStep), 0.03f, 0.8f);
+            pose.StrikeSeconds = _strikeSeconds;
+        }
+        else if (speedStep != 0)
         {
             _attackSpeed = Math.Clamp(_attackSpeed + speedStep, 4f, 30f);
             attacker.TargetTipSpeed = _attackSpeed;

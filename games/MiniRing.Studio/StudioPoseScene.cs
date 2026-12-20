@@ -22,11 +22,6 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
     /// <summary>編集している体（受け手の構えなら Player、打ち手の姿勢なら Cpu）。</summary>
     private Fighter Body(BoxingGame game) => attacker ? game.Cpu : game.Player;
 
-    private const float WindupSeconds = 0.45f;
-    private const float WindupHoldSeconds = 0.15f;
-    private const float AfterStrikeSeconds = 0.35f;
-    private const float ReturnSeconds = 0.7f;
-
     private (SwordPose Guard, SwordPose Windup, SwordPose Strike, float StrikeSeconds)? _play;
     private float _playT;
     private readonly StrikeMeter _meter = new(attackWeapon);
@@ -51,10 +46,8 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
         _playT = 0f;
     }
 
-    private static float Smooth(float x) { x = Math.Clamp(x, 0f, 1f); return x * x * (3f - (2f * x)); }
-
     /// <summary>再生中の、切りつけの区間（切りつけ始め 〜 切りつけ終わりの後の余韻）か。</summary>
-    private bool InStrike => _play is { } p && _playT >= WindupSeconds + WindupHoldSeconds && _playT <= WindupSeconds + WindupHoldSeconds + p.StrikeSeconds + AfterStrikeSeconds;
+    private bool InStrike => _play is { } p && _playT >= StrikeTimeline.StrikeStart && _playT <= StrikeTimeline.MeasureEnd(p.StrikeSeconds);
 
     /// <summary>世界を 1 歩進めるたびに呼ぶ（打ち手の測り）。</summary>
     public void Observe()
@@ -65,14 +58,7 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
     private MotionFrame PlayFrame(float spacing)
     {
         var (guard, windup, strike, strikeSeconds) = _play!.Value;
-        var t = _playT;
-        var holdEnd = WindupSeconds + WindupHoldSeconds;
-        var strikeEnd = holdEnd + strikeSeconds;
-        if (t < WindupSeconds) { return MotionFrame.Lerp(guard.Frame(spacing), windup.Frame(spacing), Smooth(t / WindupSeconds)); }
-        if (t < holdEnd) { return windup.Frame(spacing); }
-        if (t < strikeEnd) { return MotionFrame.Lerp(windup.Frame(spacing), strike.Frame(spacing), Smooth((t - holdEnd) / strikeSeconds)); }
-        if (t < strikeEnd + AfterStrikeSeconds) { return strike.Frame(spacing); }
-        return MotionFrame.Lerp(strike.Frame(spacing), guard.Frame(spacing), Smooth((t - strikeEnd - AfterStrikeSeconds) / ReturnSeconds));
+        return StrikeTimeline.Frame(new StrikePoseSet(guard.ToStrike(), windup.ToStrike(), strike.ToStrike()), strikeSeconds, _playT, spacing);
     }
 
     public enum Mode { None, Grab, Rotate }
@@ -113,13 +99,13 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
         {
             _playT += dt;
             frame = PlayFrame(SwordForms.KatanaSpacing);
-            if (_playT >= WindupSeconds + WindupHoldSeconds + play.StrikeSeconds + AfterStrikeSeconds && !_finished)
+            if (_playT >= StrikeTimeline.MeasureEnd(play.StrikeSeconds) && !_finished)
             {
                 _finished = true;
                 _meter.Finish();
             }
 
-            if (_playT >= WindupSeconds + WindupHoldSeconds + play.StrikeSeconds + AfterStrikeSeconds + ReturnSeconds) { _play = null; _finished = false; }
+            if (_playT >= StrikeTimeline.Total(play.StrikeSeconds)) { _play = null; _finished = false; }
         }
         else
         {
@@ -306,6 +292,16 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
 /// <summary>構え 1 つ（握りの目標の 6 自由度）: 手の位置（体フレーム、腕の長さ = 1、+X が左）と向き（刀の先 = +Z、刃の向き = −Y を基準とする回転）。</summary>
 internal sealed record SwordPose(Vector3 Hand, Quaternion Orientation, Vector3? Left = null)
 {
+    /// <summary>打ち手の姿勢（<see cref="StrikePose"/>）へ。</summary>
+    public StrikePose ToStrike()
+    {
+        var (az, el, roll) = Angles();
+        return new StrikePose(Hand, az, el, roll, Left);
+    }
+
+    /// <summary>打ち手の姿勢から。</summary>
+    public static SwordPose From(StrikePose pose) => FromAngles(pose.Hand, pose.Azimuth, pose.Elevation, pose.Roll) with { Left = pose.Left };
+
     /// <summary>左手の目標。動かしていなければ右手から刃の逆向きへ <paramref name="spacing"/>（腕の長さ単位）。</summary>
     public Vector3 LeftOrDefault(float spacing) => Left ?? (Hand - (Blade * spacing));
 

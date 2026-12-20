@@ -171,7 +171,11 @@ internal static class StanceLab
     {
         using var recorder = video is null ? null : new FrameRecorder(video, 1280, 720, 30);
         IStrikeAttacker attacker;
-        if (form is not null)
+        if (form == "poses")
+        {
+            attacker = new PoseStrikeControl(weapon, StrikePoseSet.Default) { Standoff = standoff };
+        }
+        else if (form is not null)
         {
             using var probe = new BoxingGame(VersusLab.Tuning);
             attacker = new FormAttacker(weapon, probe.Cpu.ArmReach, form);
