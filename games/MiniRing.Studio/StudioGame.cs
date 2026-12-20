@@ -203,6 +203,13 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     private Loaded? Current { get { lock (_gate) { return _current; } } }
     internal StudioPoseScene? PoseSceneNow => Current?.PoseScene;
+    /// <summary>直近の出来事（武器が折れた・握りを失った・腕が断たれた・刃どうしが触れた…）の画面の行。台帳の最新の 3 行。</summary>
+    private static string EventsText(StrikeMeter meter)
+    {
+        var lines = meter.RecentEvents(3);
+        return lines.Count == 0 ? "出来事: -" : "出来事: " + string.Join("  /  ", lines.Select(l => l.Trim()));
+    }
+
     internal int AttackShots => Current?.Attacker?.Meter.Tally.Shots ?? 0;
 
     public string StatusLine => Current?.Presentation.StatusLine ?? "Studio";
@@ -476,6 +483,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
                     _ => "-",
                 };
                 var slots = string.Join("  ", SlotNames.Select((n, i) => $"{(i == _slot ? "▶" : " ")}{"QWE"[i]} {n}"));
+                list.Add(new ScreenTextDraw(EventsText(m), new Vector2(20, screenSizePixels.Y - 80), 16, new Vector4(1, .85f, .5f, 1)));
                 list.Add(new ScreenTextDraw($"打ち手の姿勢を編集中（{_attackWeapon}）  A: 受け手に戻す  {slots}  B: 再生{(edit.Playing ? "中" : "")}  [ ]: 切りつけ {f1(_strikeSeconds)} s  ←→: 間合い {f1(_standDistance)} m  直近 刃先の最大 {m.LastPeakTip.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s → {last}",
                     new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
             }
@@ -491,6 +499,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
                     _ => "-",
                 };
                 var f = (float v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                list.Add(new ScreenTextDraw(EventsText(a.Meter), new Vector2(20, screenSizePixels.Y - 80), 16, new Vector4(1, .85f, .5f, 1)));
                 list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  Backspace: リセット  V: 連続 {(_attackAuto ? "入" : "切")}{(a.SupportsStandoff ? $"  {(a is PoseStrikeControl ? $"  [ ]: 切りつけ {_strikeSeconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} s" : $"  [ ]: 目標 {f(_attackSpeed)} m/s")}  ←→: 間合い {f(_attackStandoff * 100f)} cm" : $"  型 {(a as FormAttacker)?.Form}（技の間合いで止まる）")}  直近 刃先の最大 {f(a.Meter.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 頭以外 {bodies} / 受け {blocks} / 外れ {misses}",
                     new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
             }

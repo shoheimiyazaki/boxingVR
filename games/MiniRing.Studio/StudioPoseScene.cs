@@ -52,6 +52,7 @@ internal sealed class StudioPoseScene(SwordPose initial, bool attacker = false, 
     /// <summary>世界を 1 歩進めるたびに呼ぶ（打ち手の測り）。</summary>
     public void Observe()
     {
+        _meter.Watch();
         if (InStrike) { _meter.Sample(); }
     }
 

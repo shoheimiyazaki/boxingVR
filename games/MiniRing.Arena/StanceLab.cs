@@ -167,9 +167,29 @@ internal static class StanceLab
     }
 
     /// <summary>連続の打ち込み（Studio の打ち込みと同じ <see cref="ChopAttacker"/>）: 目標の刃先の速さへ合わせながら N 回打ち、1 回ごとの結果を出す。</summary>
-    public static int Volley(WeaponKind weapon, Stance stance, int shots, float target, int seed, float standoff = 0f, float through = ChopAttacker.DefaultThrough, string? video = null, string? form = null)
+    public static int Volley(WeaponKind weapon, Stance stance, int shots, float target, int seed, float standoff = 0f, float through = ChopAttacker.DefaultThrough, string? video = null, string? form = null, string? eventsFile = null, bool fresh = false)
     {
         using var recorder = video is null ? null : new FrameRecorder(video, 1280, 720, 30);
+        var all = new List<string>();
+        if (fresh)
+        {
+            // 1 回ごとに新しい世界（種を 1 ずつ変える）: 前の打ちで受け手の腕が断たれた・剣が折れたあとの体に打たない。
+            for (var k = 0; k < shots; k++)
+            {
+                VolleyGame(weapon, stance, 1, target, seed + k, standoff, through, recorder, form, all, k);
+            }
+        }
+        else
+        {
+            VolleyGame(weapon, stance, shots, target, seed, standoff, through, recorder, form, all, 0);
+        }
+
+        if (eventsFile is not null) { File.WriteAllLines(eventsFile, all); }
+        return 0;
+    }
+
+    private static void VolleyGame(WeaponKind weapon, Stance stance, int shots, float target, int seed, float standoff, float through, FrameRecorder? recorder, string? form, List<string> all, int numberFrom)
+    {
         IStrikeAttacker attacker;
         if (form == "poses")
         {
@@ -190,24 +210,47 @@ internal static class StanceLab
         using var game = new BoxingGame(VersusLab.Tuning, seed, corners);
         attacker.Bind(game, game.Player, game.Cpu);
         var shotsDone = 0;
-        for (var t = 0f; t < 6f + (shots * 3f) && shotsDone < shots; t += Dt)
+        var settleLeft = 3f; // 最後の打ちの後、台帳に出来事（落とす・倒れる）が出そろうまで進める
+        var selfLost = false;
+        void Report(string header)
+        {
+            // 台帳の行（接触・折れ・武器を失った・骨折…）を出す。結果の 1 語だけだと、折れた・落とした・手首に当たった、が消える。
+            var (lines, flags) = attacker.Meter.TakeEvents();
+            if (header.Length > 0) { all.Add(header); }
+            foreach (var line in lines)
+            {
+                Console.WriteLine("    " + line);
+                all.Add("    " + line);
+            }
+
+            if (flags != StrikeEvents.None) { Console.WriteLine($"    印: {flags}"); all.Add($"    印: {flags}"); }
+            if ((flags & StrikeEvents.SelfLost) != 0)
+            {
+                selfLost = true;
+                shots = shotsDone; // 打ち手が武器を失った: 続きの打ちは測れない
+            }
+        }
+
+        for (var t = 0f; t < 6f + (shots * 3f) + settleLeft && !(shotsDone >= shots && (attacker.Idle || settleLeft <= 0f)); t += Dt)
         {
             game.Step(default, Dt);
             recorder?.Frame(game, t, stance.Name, $"{weapon} 連続 {attacker.Meter.Last}", null, game.Cpu.HeadPosition);
             attacker.Observe();
+            if (shotsDone >= shots) { settleLeft -= Dt; }
             if (attacker.Idle && attacker.Meter.Tally.Shots == shotsDone && t > 0.5f)
             {
-                attacker.Fire();
+                if (shotsDone > 0) { Report(""); }
+                if (shotsDone < shots && !selfLost) { attacker.Fire(); }
             }
 
             if (attacker.Meter.Tally.Shots > shotsDone)
             {
                 shotsDone = attacker.Meter.Tally.Shots;
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{shotsDone}: 刃先の最大 {attacker.Meter.LastPeakTip:0.0} m/s（目標 {target:0.0}）→ {attacker.Meter.Last}{(attacker.Meter.LastBodyPart is { } bp ? $"[{bp}]" : "")}（{attacker.Meter.LastHeadSpeed:0.0} m/s） 次の振り {(attacker as ChopAttacker)?.Downswing:0.000} s  間合いのずれ {(attacker as ChopAttacker)?.ReachMiss:0.00} m  t={t:0.0}"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{shotsDone + numberFrom}: 刃先の最大 {attacker.Meter.LastPeakTip:0.0} m/s（目標 {target:0.0}）→ {attacker.Meter.Last}{(attacker.Meter.LastBodyPart is { } bp ? $"[{bp}]" : "")}（{attacker.Meter.LastHeadSpeed:0.0} m/s）{(attacker.Meter.LastFlags == StrikeEvents.None ? "" : $" {{{attacker.Meter.LastFlags}}}")} 次の振り {(attacker as ChopAttacker)?.Downswing:0.000} s  間合いのずれ {(attacker as ChopAttacker)?.ReachMiss:0.00} m  t={t:0.0}"));
             }
         }
 
-        return 0;
+        Report("");
     }
 
     public static int Run(Options o, SwordLibraryLab.Library library)
@@ -224,7 +267,7 @@ internal static class StanceLab
         if (o.Get("volley") is { } shotText)
         {
             // --volley N --only bat [--stance 0|1|2] [--target 12]: 連続で N 回打ち、刃先の速さを目標へ合わせる様子を出す。
-            return Volley(weapons[0], stances[o.Int("stance", 0, min: 0)], int.Parse(shotText, CultureInfo.InvariantCulture), o.Float("target", 12f), firstSeed, o.Float("standoff", 0f), o.Float("through", ChopAttacker.DefaultThrough), o.Get("vvideo"), o.Get("form"));
+            return Volley(weapons[0], stances[o.Int("stance", 0, min: 0)], int.Parse(shotText, CultureInfo.InvariantCulture), o.Float("target", 12f), firstSeed, o.Float("standoff", 0f), o.Float("through", ChopAttacker.DefaultThrough), o.Get("vvideo"), o.Get("form"), o.Get("events"), o.Get("fresh") is not null);
         }
 
         if (o.Get("video") is { } video)

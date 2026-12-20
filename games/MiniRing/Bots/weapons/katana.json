@@ -45,6 +45,7 @@
   "AutoAim": false,
   "Clearance": null,
   "Stance": {"Raise":0,"Forward":0,"Inward":0,"Tilt":-0.4,"Sink":0.08,"Turn":0,"Near":1.2,"Far":2.4},
+  "RaisedStance": {"Pose":{"X":0.25,"Y":0.4,"Z":0.53,"Azimuth":-1.77,"Elevation":0.81,"Roll":2.03,"RollWeight":0.15},"Near":1.2,"Far":3.0,"HeightFrom":0.0,"HeightTo":0.5},
   "Pacing": {
     "GripSlack": 0.25,
     "AngleSlack": 0.6,

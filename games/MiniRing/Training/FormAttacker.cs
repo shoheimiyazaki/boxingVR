@@ -95,6 +95,7 @@ public sealed class FormAttacker : IStrikeAttacker
     /// <inheritdoc />
     public void Observe()
     {
+        _meter.Watch();
         if (_bot.Striking)
         {
             _meter.Sample();

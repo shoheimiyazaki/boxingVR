@@ -174,6 +174,7 @@ public sealed class ChopAttacker(WeaponKind weapon, float downswing, float later
     /// <summary>世界を 1 歩進めるたびに呼ぶ。打っている間の実測（刃先の速さ・当たり・受け）を集める。</summary>
     public void Observe()
     {
+        _meter.Watch();
         if (_phase == Phase.Strike)
         {
             _meter.Sample();

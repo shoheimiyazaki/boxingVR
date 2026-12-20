@@ -40,8 +40,35 @@ public sealed class StrikeMeter(WeaponKind weapon)
     /// <summary>今の打ちの刃先の最大の速さ（<see cref="Finish"/> の前）。</summary>
     public float Peak => _peak;
 
+    /// <summary>直近の打ちを締めた時の、出来事の印（武器が折れた・落とした・手に当たった…）。</summary>
+    public StrikeEvents LastFlags { get; private set; }
+
+    /// <summary>出来事の台帳（<see cref="Bind"/> の後。毎歩 <see cref="Watch"/> で写す）。</summary>
+    public StrikeLedger? Ledger { get; private set; }
+
+    /// <summary>最近の出来事の行（新しい方から <paramref name="count"/> 行、時刻順。取り出し <see cref="TakeEvents"/> を妨げない。画面に出す用）。</summary>
+    public IReadOnlyList<string> RecentEvents(int count) => Ledger?.Recent(count) ?? [];
+
     /// <summary>世界・打ち手・標的を結ぶ。</summary>
-    public void Bind(BoxingGame game, Fighter self, Fighter victim) => (_game, _self, _victim) = (game, self, victim);
+    public void Bind(BoxingGame game, Fighter self, Fighter victim)
+    {
+        (_game, _self, _victim) = (game, self, victim);
+        Ledger = new StrikeLedger(game, self, victim);
+    }
+
+    /// <summary>世界を 1 歩進めるたびに呼ぶ（打っていない間も）。接触・折れ・武器の持ち手の変わり目を台帳へ写す。</summary>
+    public void Watch() => Ledger?.Watch();
+
+    /// <summary>前に取り出してからの出来事の行と印を取り出す（取り出すと空になる）。</summary>
+    public (IReadOnlyList<string> Lines, StrikeEvents Flags) TakeEvents()
+    {
+        if (Ledger is null)
+        {
+            return ([], StrikeEvents.None);
+        }
+
+        return Ledger.Take();
+    }
 
     /// <summary>打っている間の 1 歩ぶりの測り。</summary>
     public void Sample()
@@ -95,6 +122,7 @@ public sealed class StrikeMeter(WeaponKind weapon)
         LastPeakTip = _peak;
         LastHeadSpeed = _headSpeed;
         LastBodyPart = _bodyPart;
+        LastFlags = Ledger?.Flags ?? StrikeEvents.None;
         Last = _headSpeed > 0f ? StrikeOutcome.HeadHit : _bodyPart is not null ? StrikeOutcome.BodyHit : _clash ? StrikeOutcome.Blocked : StrikeOutcome.Miss;
         var (shots, heads, blocks, misses, bodies) = Tally;
         Tally = (shots + 1, heads + (Last == StrikeOutcome.HeadHit ? 1 : 0), blocks + (Last == StrikeOutcome.Blocked ? 1 : 0),

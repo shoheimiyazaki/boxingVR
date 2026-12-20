@@ -199,6 +199,7 @@ public sealed class PoseStrikeControl(WeaponKind weapon, StrikePoseSet poses) : 
     /// <inheritdoc />
     public void Observe()
     {
+        _meter.Watch();
         if (_t >= StrikeTimeline.StrikeStart && _t <= StrikeTimeline.MeasureEnd(StrikeSeconds)) { _meter.Sample(); }
     }
 }
