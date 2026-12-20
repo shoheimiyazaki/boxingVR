@@ -5,16 +5,16 @@ using MiniRing.Characters;
 namespace MiniRing.Desktop;
 
 /// <summary>メニューの画面（ページ）。</summary>
-internal enum MenuPage { Top, Settings, Mode, Select, Replays, Free, Campaign, Create, Boxer, Orgs, Path, Weight, Result }
+internal enum MenuPage { Top, Settings, Mode, Select, Replays, Free, Campaign, Create, Boxer, Orgs, Path, Weight, Result, Maker }
 
 /// <summary>
 /// 最初の画面のボタン（表示の並び: 2 列 × 3 行、最後の行は「終了」だけ。2026-11-26）: ゲームモード（フリーバトル・キャンペーン）と、リプレイ・設定・終了。
 /// 今までの「シングル・対戦・観戦」はフリーバトルの中（<see cref="MenuPage.Free"/>）へ移した（挙動は同じ）。
 /// </summary>
-internal enum TopItem { FreeBattle, Campaign, Replays, Settings, Quit }
+internal enum TopItem { FreeBattle, Campaign, Replays, Settings, Maker, Quit }
 
 /// <summary>メニューが外へ頼むこと。</summary>
-internal enum MenuAction { None, BrowseReplays, OpenReplay, StartMatch, Quit, Campaign, Rematch }
+internal enum MenuAction { None, BrowseReplays, OpenReplay, StartMatch, Quit, Campaign, Rematch, SaveFighter }
 
 /// <summary>鳴らす合図（カーソルが動いた・決定）。</summary>
 internal enum MenuCue { None, Move, Confirm }
@@ -25,17 +25,21 @@ internal enum MenuCue { None, Move, Confirm }
 /// <paramref name="Scroll"/> は一覧の送り（+ が下）。2 つ目のパッド（<paramref name="X2"/> 以降）は、対戦のキャラ選択で青を同時に動かす。
 /// <paramref name="Held"/> は左ボタンを押している間（ドラッグ・押しっぱなしの連続。押している間は <paramref name="Pointer"/> が毎回入る）、
 /// <paramref name="Dt"/> は前の入力からの時間 [s]（押しっぱなしの連続の時計。メニューだけで、試合の計算には入らない）。
+/// <paramref name="Typed"/> は打った文字（OS の文字の入力: 名前の欄だけが読む。<see cref="MenuState.MakerEditing"/> の間は矢印・WASD を方向に数えない）、
+/// <paramref name="Backspace"/> は 1 文字消す、<paramref name="Tab"/> はタブの切り替え（−1 / 0 / +1）。
 /// </summary>
 internal readonly record struct MenuInput(int X = 0, int Y = 0, bool Confirm = false, bool Cancel = false,
     Vector2? Pointer = null, bool Click = false, int Scroll = 0,
     bool HasSecondPad = false, int X2 = 0, int Y2 = 0, bool Confirm2 = false, bool Cancel2 = false,
-    bool Held = false, float Dt = 0f);
+    bool Held = false, float Dt = 0f,
+    string? Typed = null, bool Backspace = false, int Tab = 0);
 
 /// <summary>1 回の入力の結果。</summary>
 /// <paramref name="Notice"/> は画面の下に出す知らせ（大会に出られない人を選んだ・階級が違う など）。
 /// <paramref name="Request"/> はキャンペーンのボクサーの置き場への頼み（作る・消す・体重を変える。<see cref="MenuAction.Campaign"/> のとき）。
 internal readonly record struct MenuOutcome(MenuAction Action = MenuAction.None, MatchSelection? Match = null,
-    int ReplayIndex = -1, MenuCue Cue = MenuCue.None, bool SettingsChanged = false, string? Notice = null, CampaignRequest? Request = null);
+    int ReplayIndex = -1, MenuCue Cue = MenuCue.None, bool SettingsChanged = false, string? Notice = null, CampaignRequest? Request = null,
+    CharacterDraft? Draft = null);
 
 /// <summary>
 /// 画面の配置（設計の画面 640 × 464 の座標）。描画（<see cref="MenuView"/>）と指す位置の判定（<see cref="MenuState"/>）が同じ値を使う。
@@ -116,11 +120,11 @@ internal sealed partial class MenuState
         Competition = Competition.Practice(null);
     }
 
-    public IReadOnlyList<FighterCharacter> Roster { get; }
+    public IReadOnlyList<FighterCharacter> Roster { get; private set; }
     public IReadOnlyList<Organization> Organizations { get; }
 
     /// <summary>キャラ選択の格子（分け方ごとの節・送り）。</summary>
-    public SelectGrid Grid { get; }
+    public SelectGrid Grid { get; private set; }
     public MenuPage Page { get; private set; }
     public int TopIndex { get; private set; }
     public int SettingsIndex { get; private set; }
@@ -199,6 +203,7 @@ internal sealed partial class MenuState
         MenuPage.Free => ApplyFree(input),
         MenuPage.Campaign => ApplyCampaign(input),
         MenuPage.Create => ApplyCreate(input),
+        MenuPage.Maker => ApplyMaker(input),
         MenuPage.Boxer => Cards.Count > 0 ? ApplyCard(input) : ApplyBoxer(input),
         MenuPage.Orgs => ApplyOrgs(input),
         MenuPage.Path => ApplyPath(input),
@@ -261,6 +266,9 @@ internal sealed partial class MenuState
             case TopItem.Campaign:
                 EnterCampaign();
                 return new(Cue: MenuCue.Confirm);
+            case TopItem.Maker:
+                EnterMaker();
+                return new(Cue: MenuCue.Confirm);
             default:
                 Page = MenuPage.Free;
                 return new(Cue: MenuCue.Confirm);
@@ -268,7 +276,7 @@ internal sealed partial class MenuState
     }
 
     /// <summary>最初の画面のボタンの数。</summary>
-    public const int TopCount = 5;
+    public const int TopCount = 6;
 
     /// <summary>フリーバトルの行の数（シングル・対戦・観戦・戻る）。</summary>
     public const int FreeRows = 4;

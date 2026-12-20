@@ -69,6 +69,47 @@ public static class UserFighters
         return new UserFighterLoad([.. fighters.OrderBy(f => f.Order).ThenBy(f => f.Id, StringComparer.Ordinal)], errors, root);
     }
 
+    /// <summary>
+    /// 作成画面・キャラメイクで作った下書きをユーザーのフォルダへ保存する（<c>&lt;root&gt;/&lt;id&gt;/fighter.json</c>、パッケージの形）。
+    /// 名簿の読み込み（<see cref="CharacterMaker.ToFile"/>）を通ってから書き、書いた後にもう一度ゲームと同じ読み込み（<see cref="CharacterRoster.LoadFile(string, IReadOnlyCollection{string})"/>）で読み直す
+    /// （壊れたファイルを残さない）。同じ id が既にあれば <paramref name="overwrite"/> が要る。組み込みと同じ id は断る。
+    /// </summary>
+    /// <returns>読み直したファイターと、書いた目録のパス。</returns>
+    public static (FighterCharacter Fighter, string Path) Save(CharacterDraft draft, string root, bool overwrite = false)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        ArgumentException.ThrowIfNullOrEmpty(root);
+        var others = Directory.Exists(root) ? FighterPackage.Ids(root) : [];
+        var known = CharacterRoster.All.Select(c => c.Id).Concat(others).Distinct().ToList();
+        var (checkedCharacter, json) = CharacterMaker.ToFile(draft, known);
+        var id = checkedCharacter.Id;
+        if (CharacterRoster.Find(id) is not null)
+        {
+            throw new InvalidDataException($"id '{id}' は組み込みの名簿にいます。別の名前（id）にしてください。");
+        }
+
+        var path = FighterPackage.ManifestPath(root, id);
+        if (File.Exists(path) && !overwrite)
+        {
+            throw new InvalidDataException($"id '{id}' のファイターは既にあります（{path}）。別の名前にするか、上書きしてください。");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, json, new System.Text.UTF8Encoding(false));
+        try
+        {
+            File.Move(temp, path, overwrite: true);
+            var reread = CharacterRoster.LoadFile(FighterPackage.DirectoryOf(root, id), [.. others.Where(other => other != id)]);
+            return (reread, path);
+        }
+        catch
+        {
+            if (File.Exists(temp)) { File.Delete(temp); }
+            throw;
+        }
+    }
+
     /// <summary>組み込みの名簿の後ろにユーザーのファイターを並べた名簿（ゲームの選び）。</summary>
     public static IReadOnlyList<FighterCharacter> WithBuiltIns(UserFighterLoad load)
     {

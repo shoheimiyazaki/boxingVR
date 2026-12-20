@@ -44,6 +44,15 @@ public sealed class Vasculature
     {
     }
 
+    /// <summary>
+    /// 部位のセルが、骨が断たれて分かれた先（肉でぶら下がる・骨がつながった破片）へ移っても、まだ体とつながってそこにあるか（部位, 作ったときのセルの番号）。
+    /// 真なら、その動脈の壁は失っていない（骨だけが折れてぶら下がる腕の動脈は、肉の中でつながっている）。null なら移ったセルはみな失ったもの。
+    /// </summary>
+    public Func<VoxelPart, int, bool>? HeldElsewhere { get; set; }
+
+    /// <summary>部位の格子の外（分かれた破片）を見る必要があるか（真なら、開きの控えを使わずに毎回数える: 破片やつながりは部位の格子の版を変えない）。</summary>
+    public Func<VoxelPart, bool>? LooksElsewhere { get; set; }
+
     /// <summary>体 <paramref name="body"/> の動脈を、作ったときの材質から読む（作った直後、削れる前に 1 度）。動脈の無い体なら空の地図。</summary>
     public static Vasculature Of(BoxerBody body)
     {
@@ -64,6 +73,13 @@ public sealed class Vasculature
 
     /// <summary>部位 <paramref name="part"/> に動脈があるか。</summary>
     public bool HasArtery(VoxelPart part) => _arteries.ContainsKey(part);
+
+    /// <summary>部位 <paramref name="part"/> の作ったときのセル <paramref name="index"/> が、今は失われているか（格子に無く、肉でつながった破片にも残っていない）。</summary>
+    public bool Lost(VoxelPart part, int index)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        return part.Body.Grid.AtIndex(index) == 0 && !(HeldElsewhere is { } held && LooksElsewhere?.Invoke(part) == true && held(part, index));
+    }
 
     /// <summary>部位 <paramref name="part"/> の動脈の壁のセルの番号（作ったときの位置。調べもの・傷を入れるテスト用）。</summary>
     public IEnumerable<int> CellsOf(VoxelPart part)
@@ -122,10 +138,11 @@ public sealed class Vasculature
         return open;
     }
 
-    private static void Refresh(VoxelPart part, Artery artery)
+    private void Refresh(VoxelPart part, Artery artery)
     {
         var grid = part.Body.Grid;
-        if (artery.Version == grid.Version)
+        var elsewhere = HeldElsewhere is not null && LooksElsewhere?.Invoke(part) == true;
+        if (artery.Version == grid.Version && !elsewhere)
         {
             return;
         }
@@ -138,7 +155,8 @@ public sealed class Vasculature
                 var left = 0;
                 foreach (var index in slice)
                 {
-                    left += grid.AtIndex(index) != 0 ? 1 : 0; // 削れて空いたセル（破片へ移ったセルを含む）が失った壁
+                    // 削れて空いたセル（破片へ移ったセルを含む）が失った壁。肉でつながった破片へ移って残っているセルは、まだ壁。
+                    left += grid.AtIndex(index) != 0 || (elsewhere && HeldElsewhere!(part, index)) ? 1 : 0;
                 }
 
                 worst = MathF.Max(worst, 1f - ((float)left / slice.Length));

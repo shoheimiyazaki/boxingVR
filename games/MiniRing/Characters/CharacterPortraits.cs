@@ -135,6 +135,45 @@ public static class CharacterPortraits
         return new CharacterPortrait(face, body, height, width);
     }
 
+    /// <summary>
+    /// 頭だけの絵を、向き（<paramref name="yawsDegrees"/>: 0 = 正面、+ = 本人の左から見た斜め）ごとに作る（作成画面の顔のプレビュー）。
+    /// 全身の肖像（<see cref="Build"/>）と同じ関数で頭の格子（頭蓋骨の中 + 顔の層）を作り、体は作らないので速い（スライダーを動かすたびに作り直せる）。
+    /// 1 ピクセル = 顔の層のセル 1 つ。顔の層を持たない体（異形の体）は頭の格子だけ。
+    /// </summary>
+    public static IReadOnlyList<PortraitImage> BuildHeadViews(FighterCharacter character, IReadOnlyList<float> yawsDegrees)
+    {
+        ArgumentNullException.ThrowIfNull(character);
+        ArgumentNullException.ThrowIfNull(yawsDegrees);
+        var tuning = FighterTuning.Default with { Build = character.Build };
+        var standard = FighterTuning.Default with { Build = BodyBuild.Standard };
+        var model = BoxerModel.Build(standard.HalfExtents, tuning.ModelSubdivisions);
+        using var world = new PhysicsWorld(Vector3.Zero);
+        var fighter = Fighter.Spawn(world, tuning, "portrait", Vector3.Zero, 0f);
+        var id = fighter.Parts.Head;
+        VoxelPalette? palette = null;
+        var half = fighter.HalfExtentsOf(id);
+        var grid = BoxerBody.BuildPartGrid(fighter.KindOf(id), half, tuning, model, model, Outfit.RedCorner, BoxerVoxelOverrides.Shipped, FaceLayer.LookWith(character.Look, character.Face), ref palette,
+            mirrorX: fighter.OnPlusXSide(id));
+        if (palette is null) { throw new InvalidOperationException("頭の格子が作られませんでした。"); }
+        var state = world.GetState(id);
+        VoxelGrid[] layers = [grid];
+        if (character.Build.Plan.Anatomy.HasFaceLayer)
+        {
+            var (inner, faceLayer) = FaceLayer.Split(grid, character.Face);
+            layers = [inner, faceLayer];
+        }
+
+        var views = new List<PortraitImage>();
+        foreach (var yaw in yawsDegrees)
+        {
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw * MathF.PI / 180f);
+            var orientation = Quaternion.Concatenate(state.Orientation, turn);
+            views.Add(Render([.. layers.Select(g => new Placed(g, state.Position, orientation, half))], palette, tuning.VoxelSize / FaceLayer.Subdivision / (yaw == 0f ? 1f : 2f), out _, out _, depthStep: 0.0012f)); // 斜めは細かく写す（セルと同じ大きさの画素では、向きを変えた格子の縁がちらつく）
+        }
+
+        return views;
+    }
+
     private readonly record struct Placed(VoxelGrid Grid, Vector3 Position, Quaternion Orientation, Vector3 Half)
     {
         public float Radius => Half.Length();
@@ -145,7 +184,7 @@ public static class CharacterPortraits
     /// 部位を正面（+Z から −Z へ）の光線で写す。ピクセルの中心ごとに、各部位の格子の中へ奥行き方向に刻んで進み、
     /// 最初に当たった（いちばん手前の）セルを採る。空の行・列は切り取り、左右は体の中心線に対して対称に切る。
     /// </summary>
-    private static PortraitImage Render(List<Placed> parts, VoxelPalette palette, float pixel, out float heightMeters, out float widthMeters)
+    private static PortraitImage Render(List<Placed> parts, VoxelPalette palette, float pixel, out float heightMeters, out float widthMeters, float depthStep = 0.003521f)
     {
         var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
         foreach (var p in parts)
@@ -160,7 +199,7 @@ public static class CharacterPortraits
         var rows = (int)MathF.Ceiling((max.Y - min.Y) / pixel);
         var materials = new byte[columns * rows];
         var depth = new float[columns * rows];
-        var cell = 0.003521f; // 奥行きの刻み: 顔の層のセル（約 7 mm）の半分
+        var cell = depthStep; // 奥行きの刻み: 既定は顔の層のセル（約 7 mm）の半分（斜めに向けた頭は薄い皮の層を飛ばさないよう細かくする）
         for (var row = 0; row < rows; row++)
         {
             var y = max.Y - ((row + 0.5f) * pixel);
@@ -254,8 +293,9 @@ public static class CharacterPortraits
 
                 // 奥行きの傾き（セルの大きさ当たり）から法線を出し、左上から当てる。平らな面は 1 に近い明るさ。
                 var z = depth[i];
-                var dzdx = (Z(column + 1, row, z) - Z(column - 1, row, z)) / (2f * pixel);
-                var dzdy = (Z(column, row + 1, z) - Z(column, row - 1, z)) / (2f * pixel);
+                // 1 セルの段差を 45 度の坂に読まないよう、2 画素ぶんの幅で傾きを取る（ボクセルの表面は 1 セルずつの階段で、狭い幅だと緩い頬・あごがまだらに見える）。
+                var dzdx = ((Z(column + 1, row, z) + Z(column + 2, row, z)) - (Z(column - 1, row, z) + Z(column - 2, row, z))) / (6f * pixel);
+                var dzdy = ((Z(column, row + 1, z) + Z(column, row + 2, z)) - (Z(column, row - 1, z) + Z(column, row - 2, z))) / (6f * pixel);
                 var normal = Vector3.Normalize(new Vector3(-dzdx, dzdy, 1f));
                 var light = Vector3.Normalize(new Vector3(-0.35f, 0.45f, 0.82f));
                 shade[cx + (cy * width)] = MathF.Round(Math.Clamp(0.55f + (0.55f * Math.Max(0f, Vector3.Dot(normal, light))), 0.55f, 1.05f) * 24f) / 24f; // 24 段に丸める（同じ明るさの連なりを 1 つの四角にまとめられる）

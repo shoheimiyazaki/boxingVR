@@ -29,6 +29,9 @@
     <Compile Include="..\..\games\MiniRing.Desktop\MenuView.Result.cs" Link="MenuView.Result.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Mouse.cs" Link="MenuState.Mouse.cs" />
     <Compile Include="..\..\games\MiniRing.Desktop\PreviewPortraits.cs" Link="PreviewPortraits.cs" />
+    <Compile Include="..\..\games\MiniRing.Desktop\HeadPreviews.cs" Link="HeadPreviews.cs" />
+    <Compile Include="..\..\games\MiniRing.Desktop\MenuState.Maker.cs" Link="MenuState.Maker.cs" />
+    <Compile Include="..\..\games\MiniRing.Desktop\MenuView.Maker.cs" Link="MenuView.Maker.cs" />
     <ProjectReference Include="..\..\games\MiniRing\MiniRing.csproj" />
     <ProjectReference Include="..\..\src\Aigis.Compute\Aigis.Compute.csproj" />
     <ProjectReference Include="..\..\games\MiniRing.Vr\MiniRing.Vr.csproj" />
