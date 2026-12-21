@@ -1,0 +1,119 @@
+using MiniRing.Characters;
+using MiniRing.Training;
+
+namespace MiniRing.Tests;
+
+/// <summary>
+/// 守りの台帳（<see cref="DefenseLedger"/>、docs/WEAPON_DEFENSE.md §31）が読むだけであること（付けても付けなくても試合の状態のチェックサムが同じ）、
+/// 同じ種なら同じ台帳になること（同じビルドの中の比べ。金型は持たない）、打ちの区切りと結果が出来事と食い違わないこと。
+/// </summary>
+[TestClass]
+[TestCategory("slow")]
+public sealed class DefenseLedgerTests
+{
+    private const float Dt = 1f / 60f;
+    private const int Steps = 420; // 7 秒: 種 9005 の jin 対 konrad は 5.9 秒に頭へ決まる（打ちと当たりと刃の接触を含む）
+
+    private static (ulong Checksum, string? Ledger, IReadOnlyList<DefenseStrike>? Strikes, DefenseLedger? Kept) Run(bool withLedger, int seed = 9005)
+    {
+        var red = CharacterRoster.Get("jin");
+        var blue = CharacterRoster.Get("konrad");
+        using var game = new BoxingGame(seed: seed, corners: CharacterBout.For(red, blue, seed));
+        var ledger = withLedger ? new DefenseLedger(game) : null;
+        for (var i = 0; i < Steps; i++)
+        {
+            game.Step(default, Dt);
+            ledger?.Observe((i + 1) * Dt);
+            if (game.Player.IsDead || game.Cpu.IsDead || game.Player.IsKnockedDown || game.Cpu.IsKnockedDown)
+            {
+                break;
+            }
+        }
+
+        if (ledger is null)
+        {
+            return (game.StateChecksum(), null, null, null);
+        }
+
+        using var text = new StringWriter();
+        ledger.Write(text, new Dictionary<string, string> { ["command"] = "test" }, ["jin", "konrad"]);
+        return (game.StateChecksum(), text.ToString(), ledger.Strikes(), ledger);
+    }
+
+    [TestMethod]
+    public void TheLedger_DoesNotChangeTheBout()
+    {
+        // 台帳は剣士のボットの読みの記録（ProbeReads）を入れ、世界の状態を毎歩読む。付けない試合と状態のチェックサムが同じであること。
+        var plain = Run(withLedger: false);
+        var watched = Run(withLedger: true);
+        Assert.AreEqual(plain.Checksum, watched.Checksum, "台帳を付けると試合が変わった（読むだけでない所がある）");
+    }
+
+    [TestMethod]
+    public void TheSameSeed_WritesTheSameLedger()
+    {
+        var a = Run(withLedger: true);
+        var b = Run(withLedger: true);
+        Assert.AreEqual(a.Checksum, b.Checksum);
+        Assert.AreEqual(a.Ledger, b.Ledger, "同じ種・同じビルドで台帳の中身が変わった（時計・順番・種なしの乱数が入っている）");
+    }
+
+    [TestMethod]
+    public void EveryHit_BelongsToExactlyOneStrike_AndOutcomesAgreeWithTheEvents()
+    {
+        var (_, _, strikes, ledger) = Run(withLedger: true);
+        Assert.IsNotNull(strikes);
+        Assert.IsNotNull(ledger);
+        var hits = ledger.Events.Where(e => e.Kind == DefenseEvent.Hit).ToList();
+        Assert.IsTrue(hits.Count > 0, "この試合には体への当たりがある");
+        // 当たりは、自分の打ちの最初の当たりか、同じ打ちの 2 つめ以降（数えない）のどちらか。打ちの最初の当たりは 1 回だけ数える。
+        var first = strikes.Where(s => s.Hit is not null).Select(s => s.Hit!).ToList();
+        Assert.AreEqual(first.Count, first.Distinct().Count(), "同じ当たりを 2 つの打ちに数えた");
+        foreach (var s in strikes)
+        {
+            switch (s.Outcome)
+            {
+                case DefenseStrike.Landed:
+                    Assert.IsNotNull(s.Hit);
+                    Assert.IsTrue(s.Clash is null || s.Clash.T >= s.Hit.T - 1e-5f);
+                    break;
+                case DefenseStrike.BlockedThenLanded:
+                    Assert.IsTrue(s.Hit is not null && s.Clash is not null && s.Clash.T < s.Hit.T);
+                    break;
+                case DefenseStrike.Blocked:
+                    Assert.IsTrue(s.Hit is null && s.Clash is not null);
+                    break;
+                default:
+                    Assert.IsTrue(s.Hit is null && s.Clash is null);
+                    break;
+            }
+
+            if (s.Hit is { } h)
+            {
+                Assert.AreEqual(s.Attacker, h.Attacker, "当たりは打った側の打ちに入る");
+                Assert.AreEqual(s.Contact, MathF.Min(h.T, s.Clash?.T ?? float.MaxValue));
+            }
+        }
+
+        // 頭へ上から決まった打ちがあり、その時の受け手の経路が記録にある（9005: jin は自分の技の最中）
+        var head = strikes.LastOrDefault(s => s.ToHead && s.FromAbove);
+        Assert.IsNotNull(head, "種 9005 では頭へ上から入る打ちがある");
+        Assert.IsNotNull(head.AtContact);
+        Assert.IsTrue(head.AtContact.Path is DefenseSample.PathTechnique or DefenseSample.PathBlock or DefenseSample.PathEvade or DefenseSample.PathStance);
+    }
+
+    [TestMethod]
+    public void ThePath_FollowsTheBrainsOrder()
+    {
+        // 技を出していれば技、守っていれば受けの枠か外し、どちらでもなければ構え（SwordsmanBot.ReadCore の順）。毎歩の行と脳の欄が食い違わない。
+        var (_, _, _, ledger) = Run(withLedger: true);
+        foreach (var s in ledger!.Samples)
+        {
+            var expected = s.Striking ? DefenseSample.PathTechnique : s.Defending ? (s.Block ? DefenseSample.PathBlock : DefenseSample.PathEvade) : DefenseSample.PathStance;
+            Assert.AreEqual(expected, s.Path, $"t={s.T} side={s.Side}");
+            Assert.IsTrue(s.Technique is null == !s.Striking, $"t={s.T}: 技の名前は技の最中だけ");
+        }
+
+        Assert.AreEqual(DefenseSample.PathOther, DefenseLedger.PathOf(null));
+    }
+}

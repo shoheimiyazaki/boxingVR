@@ -287,7 +287,7 @@ internal static class WeaponExcitementLab
         var hitIndex = new Dictionary<bool, int>();
         var decided = false;
         var switched = false;
-        using var recorder = RecordPath is null ? null : new FrameRecorder(RecordPath, 1280, 720, 30) { Footer = $"{CommandLine}  |  {MiniRing.Training.DefenseLedgerMeta.Versions}" };
+        using var recorder = RecordPath is null ? null : new FrameRecorder(RecordPath, 1280, 720, 30) { Footer = $"{FrameRecorder.ShortCommand(CommandLine)}  |  {MiniRing.Training.DefenseLedgerMeta.Versions}" };
         var ledger = LedgerDir is null ? null : new MiniRing.Training.DefenseLedger(game, LedgerEvery);
         var bladeHistory = new List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip, string State)>();
         for (var i = 0; i < steps; i++)

@@ -261,6 +261,9 @@ internal sealed class FrameRecorder : IDisposable
     /// <summary>左下に毎コマ出す字（撮ったコマンド・種・版。数字を出した試合そのものかを動画から確かめるため）。</summary>
     public string? Footer { get; init; }
 
+    /// <summary>コマンドの引数のうちパスをファイル名だけにした短い形（動画の左下用。全文は台帳・記録に残す）。</summary>
+    public static string ShortCommand(string command) => string.Join(' ', command.Split(' ').Select(a => a.Contains('/') || a.Contains('\\') ? Path.GetFileName(a.TrimEnd('/', '\\')) : a));
+
     /// <summary>
     /// 時刻 <paramref name="t"/>（その場面の中の秒。場面が変わって戻ったら続きの時刻として数える）のコマを撮る。<paramref name="corner"/> は右下の隅の字（選んだ技の名前など）。
     /// </summary>
@@ -274,12 +277,14 @@ internal sealed class FrameRecorder : IDisposable
 
         var now = t + _offset;
         _last = now;
-        if (now < _next)
+        if (now < _next - 1e-4f)
         {
             return;
         }
 
-        _next = now + (1f / _fps);
+        // 次のコマは前のコマの予定から数える（now から数えると、歩の時刻の丸めでコマが 1 歩ずつ遅れ、動画の再生時刻がゲームの時刻からずれていった。
+        // 2026-12-21: 60 Hz の歩・30 fps で 5 秒に 0.15 秒）。大きく飛んだ時（場面の切り替え）は今から数え直す。
+        _next = _next + (1f / _fps) < now ? now + (1f / _fps) : _next + (1f / _fps);
         var text = new List<ScreenTextDraw>
         {
             new(title, new Vector2(32f, 40f), 32f, White, TextAnchor.Left),
@@ -295,8 +300,8 @@ internal sealed class FrameRecorder : IDisposable
 
         if (Footer is { Length: > 0 } footer)
         {
-            shapes.Add(new UiShapeDraw(new Vector2(_width / 2f, _height - 20f), new Vector2(_width - 24f, 30f), Panel, new Vector4(6f)));
-            text.Add(new(footer, new Vector2(24f, _height - 14f), 15f, Grey, TextAnchor.Left));
+            shapes.Add(new UiShapeDraw(new Vector2(_width / 2f, _height - 22f), new Vector2(_width - 24f, 32f), Panel, new Vector4(6f)));
+            text.Add(new(footer, new Vector2(24f, _height - 30f), 16f, Grey, TextAnchor.Left));
         }
 
         BoxingRenderer.Fill(game, showTargetGhosts: false, _instances, _lines);
