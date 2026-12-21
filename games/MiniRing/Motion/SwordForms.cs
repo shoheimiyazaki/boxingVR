@@ -86,6 +86,16 @@ public static partial class SwordForms
     public static Vector3 Direction(float azimuth, float elevation) =>
         new(MathF.Sin(azimuth) * MathF.Cos(elevation), MathF.Sin(elevation), MathF.Cos(azimuth) * MathF.Cos(elevation));
 
+    /// <summary>刃の向き <paramref name="blade"/> に垂直な刃筋の基準（刃が真下側。刃が真下に近ければ前）。回り 0 の刃筋。</summary>
+    public static Vector3 EdgeReference(Vector3 blade)
+    {
+        var edge = -Vector3.UnitY - (Vector3.Dot(-Vector3.UnitY, blade) * blade);
+        return edge.LengthSquared() > 1e-6f ? Vector3.Normalize(edge) : Vector3.Normalize(Vector3.UnitZ - (Vector3.Dot(Vector3.UnitZ, blade) * blade));
+    }
+
+    /// <summary>刃の向きと、刃の軸まわりの回り <paramref name="roll"/> [rad]（基準は <see cref="EdgeReference"/>）から刃筋。</summary>
+    public static Vector3 EdgeFor(Vector3 blade, float roll) => Vector3.Transform(EdgeReference(blade), Quaternion.CreateFromAxisAngle(blade, roll));
+
     private static float Lerp(float a, float b, float t) => a + ((b - a) * t);
 
     /// <summary>単位ベクトルの間を、球の上の最短の道（大円）で補う。</summary>
@@ -182,6 +192,9 @@ public static partial class SwordForms
     /// 基準の体の腕が伸びたら割り直す: <c>FormSpacingTests</c>）。
     /// </summary>
     public const float KatanaSpacing = 0.4193f;
+
+    /// <summary>刀の構えの足の置き方（右足が前）。教科書 <c>weapons/katana.json</c> の <c>Feet</c> と同じ値（Studio の構え編集・holdpose が静止の構えで使う）。</summary>
+    public static readonly FootStance KatanaFeet = new(-0.38f, 0.22f, 6f, 0f);
 
     /// <summary>中段: 拳をへその前、剣先を相手の喉へ（仰角 38°）。</summary>
     private static readonly (Vector3 R, float Az, float El) Chudan = (new Vector3(-0.2f, -0.57f, 0.78f), 0f, 0.66f);

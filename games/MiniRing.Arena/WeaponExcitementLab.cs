@@ -106,6 +106,21 @@ internal static class WeaponExcitementLab
         ? $"攻め={b.Attacking} 退き={b.Retreating} 隙={b.Openings} 圧={b.Pressures} 出端={b.Debanas} 見た届き={b.SeenReach:0.00}"
         : control?.GetType().Name ?? "-";
 
+    private static string ProbeText(List<(float T, int Side, bool Striking, bool Read, float Guess, float Escape, bool Guard, float Inside)> probe, int side, float t)
+    {
+        var sb = new System.Text.StringBuilder(" 歩ごと:");
+        for (var back = 1.6f; back >= 0f; back -= 0.2f)
+        {
+            var e = probe.LastOrDefault(p => p.Side == side && p.T <= t - back);
+            if (e.T > 0f)
+            {
+                sb.Append(CultureInfo.InvariantCulture, $" -{back:0.0}[打{(e.Striking ? 1 : 0)}読{(e.Read ? 1 : 0)}見{e.Guess:0.00}出{e.Escape:0.00}内{e.Inside:0.00}{(e.Guard ? "守" : "-")}]");
+            }
+        }
+
+        return sb.ToString();
+    }
+
     public static BoutScore RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, WeaponExcitementTuning? scoring = null,
         Func<FighterCharacter, FighterCharacter, BoxingCorners>? corners = null)
     {
@@ -116,7 +131,19 @@ internal static class WeaponExcitementLab
         var steps = (int)MathF.Ceiling(seconds / StepDt);
         var end = seconds;
         var clashes = 0;
-        var headHits = new List<(float T, bool VictimRed, float Speed, float Down, string Part, bool Defending, int Blocks, int Index, bool HasBlock, float Miss, float Rise, float AimY, float ActY, float Age, float Read)>();
+        var headHits = new List<(float T, bool VictimRed, float Speed, float Down, string Part, bool Defending, int Blocks, int Index, bool HasBlock, float Miss, float Rise, float AimY, float ActY, string Aim, float Age, float Read, string Timeline)>();
+        var raisedSince = new float[2] { -1f, -1f };
+        var nearSince = new float[2] { -1f, -1f };
+        var defSince = new float[2] { -1f, -1f };
+        var raiseDist = new float[2];
+        var probe = new List<(float T, int Side, bool Striking, bool Read, float Guess, float Escape, bool Guard, float Inside)>();
+        foreach (var c in new[] { game.PlayerControl, game.CpuControl })
+        {
+            if ((c is MiniRing.Bots.DisarmedFallback d ? d.Armed : c) is MiniRing.Bots.SwordsmanBot pb)
+            {
+                pb.ProbeReads = true;
+            }
+        }
         var hitIndex = new Dictionary<bool, int>();
         var decided = false;
         for (var i = 0; i < steps; i++)
@@ -126,6 +153,43 @@ internal static class WeaponExcitementLab
             match.Observe(game, t, StepDt);
             weapons.Observe(game, t, StepDt);
             clashes += game.PlasmaClashes.Count(c => c.Fresh);
+            // 時刻表の材料: 攻め手の武器が受け手の頭より上へ上がっている区間・間合い（胸と胸 2.5 m 以内）の区間・受け手が守っている区間の始まり
+            var chestDist = System.Numerics.Vector2.Distance(new(game.Player.ChestPosition.X, game.Player.ChestPosition.Z), new(game.Cpu.ChestPosition.X, game.Cpu.ChestPosition.Z));
+            for (var side = 0; side < 2; side++)
+            {
+                var attacker = side == 0 ? game.Player : game.Cpu;
+                var victim = side == 0 ? game.Cpu : game.Player;
+                var top = float.NegativeInfinity;
+                if (game.WeaponOf(attacker) is { } wp)
+                {
+                    var ws = game.World.GetState(wp.Body.BodyId);
+                    foreach (var endX in MiniRing.Weapons.Weapon.StrikeEndsX(wp.Kind))
+                    {
+                        top = MathF.Max(top, (ws.Position + System.Numerics.Vector3.Transform(MiniRing.Weapons.Weapon.TipOf(wp.Kind) with { X = endX }, ws.Orientation)).Y);
+                    }
+                }
+
+                var up = top > victim.HeadPosition.Y;
+                if (up && raisedSince[side] < 0f)
+                {
+                    (raisedSince[side], raiseDist[side]) = (t, chestDist);
+                }
+                else if (!up)
+                {
+                    raisedSince[side] = -1f;
+                }
+
+                nearSince[side] = chestDist < 2.5f ? (nearSince[side] < 0f ? t : nearSince[side]) : -1f;
+                var vc = side == 0 ? game.CpuControl : game.PlayerControl;
+                var vb = (vc is MiniRing.Bots.DisarmedFallback vd ? vd.Armed : vc) as MiniRing.Bots.SwordsmanBot;
+                if (vb is not null)
+                {
+                    probe.Add((t, side, vb.Striking, vb.LastRead, vb.LastGuess.Earliest?.Time ?? -1f, vb.LastGuess.Escape, vb.LastGuess.Guard is not null, vb.LastInside));
+                }
+
+                defSince[side] = vb?.Defending == true ? (defSince[side] < 0f ? t : defSince[side]) : -1f;
+            }
+
             foreach (var h in game.WeaponHits)
             {
                 var victimRed = ReferenceEquals(h.Victim, game.Player);
@@ -152,7 +216,7 @@ internal static class WeaponExcitementLab
                 }
 
                 var swing = h.Swing.LengthSquared() > 1e-8f ? System.Numerics.Vector3.Normalize(h.Swing) : default;
-                headHits.Add((t, victimRed, h.Speed, -swing.Y, h.Part.ToString(), bot?.Defending ?? false, bot?.Blocks ?? 0, hitIndex[victimRed], bot?.HasBlock ?? false, miss, rise, aimY, actY, bot?.BlockAge ?? -1f, bot?.ReadAge ?? -1f));
+                headHits.Add((t, victimRed, h.Speed, -swing.Y, h.Part.ToString(), bot?.Defending ?? false, bot?.Blocks ?? 0, hitIndex[victimRed], bot?.HasBlock ?? false, miss, rise, aimY, actY, bot?.BlockFrame is { } bf ? FormattableString.Invariant($"({bf.Blade.X:0.0},{bf.Blade.Y:0.0},{bf.Blade.Z:0.0}) 手({bf.Right.X:0.00},{bf.Right.Y:0.00},{bf.Right.Z:0.00})") : "-", bot?.BlockAge ?? -1f, bot?.ReadAge ?? -1f, FormattableString.Invariant($"振りかぶりの上がり {(raisedSince[victimRed ? 1 : 0] < 0f ? -1f : t - raisedSince[victimRed ? 1 : 0]):0.00} 間合い入り {(nearSince[victimRed ? 1 : 0] < 0f ? -1f : t - nearSince[victimRed ? 1 : 0]):0.00} 守り始め {(defSince[victimRed ? 1 : 0] < 0f ? -1f : t - defSince[victimRed ? 1 : 0]):0.00} 上がった時の間合い {raiseDist[victimRed ? 1 : 0]:0.00} 当たった間合い {chestDist:0.00}") + ProbeText(probe, victimRed ? 1 : 0, t)));
             }
             if (TraceDistance && i % 15 == 0 && t < TraceUntil)
             {
@@ -194,7 +258,7 @@ internal static class WeaponExcitementLab
             var deciding = headHits.Where(h => h.VictimRed == fell && h.T > end - 1f).ToList();
             foreach (var h in deciding)
             {
-                list.Append(CultureInfo.InvariantCulture, $"{h.T,6:0.00}s  決着の打ち   {(fell ? red.Id : blue.Id),-12} 部位 {h.Part} 上から {h.Down:0.00} 速さ {h.Speed:0.0} 守り中 {(h.Defending ? 1 : 0)} 受けの試み {h.Blocks} 被弾の番号 {h.Index} 受けの構え {(h.HasBlock ? 1 : 0)} 受けの外れ {h.Miss:0.00} 切っ先の高さ-頭 {h.Rise:0.00} 目標の刃の上向き {h.AimY:0.00} 実際の刃の上向き {h.ActY:0.00} 構えてから {h.Age:0.00} 読んでから {h.Read:0.00}\n");
+                list.Append(CultureInfo.InvariantCulture, $"{h.T,6:0.00}s  決着の打ち   {(fell ? red.Id : blue.Id),-12} 部位 {h.Part} 上から {h.Down:0.00} 速さ {h.Speed:0.0} 守り中 {(h.Defending ? 1 : 0)} 受けの試み {h.Blocks} 被弾の番号 {h.Index} 受けの構え {(h.HasBlock ? 1 : 0)} 受けの外れ {h.Miss:0.00} 切っ先の高さ-頭 {h.Rise:0.00} 目標の刃の上向き {h.AimY:0.00} 実際の刃の上向き {h.ActY:0.00} 目標の刃(体の右,上,前){h.Aim} 構えてから {h.Age:0.00} 読んでから {h.Read:0.00} 【{h.Timeline}】\n");
             }
 
             if (deciding.Count == 0)

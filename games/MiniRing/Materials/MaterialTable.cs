@@ -23,7 +23,7 @@ public static class MaterialTable
     /// 4: 2026-12-08（physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 5; // 5: 接触の核で、押し込むエネルギーを面を横切る近づきの分だけに（かすり・滑りは打撃でない）。履歴は docs/VERSIONS.md
+    public const int Version = 6; // 6: 武器の鋼・樫の引張を人の値のまま（打ち込みで 1 撃で折れた）。 5: 5: 接触の核で、押し込むエネルギーを面を横切る近づきの分だけに（かすり・滑りは打撃でない）。履歴は docs/VERSIONS.md
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
@@ -63,6 +63,20 @@ public static class MaterialTable
     // ヤング率に <see cref="Similitude"/> を掛ける（鉄と木も同じ割合なので、材質の強さの比 = 壊れ方の非対称は変わらない）。
     // 皮膚の擦り減り（Wear）: 破れない打撃でも、1 発ごとに丈夫さの一部が減る（皮膚の強さいっぱいの押しで 1 発 12%、半分の押しで 3%）。
     // 同じ所を打たれ続けると赤くなっていき（血がにじむ）、やがて裂ける（顔のカット）。グローブの試合で測って決めた（docs/VOXEL_WEAPONS.md）。
+
+    /// <summary>
+    /// 武器の鋼・樫が曲げて折れる強さ（<see cref="VoxelMechanics.Tensile"/>）に掛ける、人の値への倍率（2026-12-21、MaterialVersion 6）。1 = 人の値のまま（相似の倍率
+    /// <see cref="StressSimilitude"/> を掛けない）。強さ・ヤング率・たわみは今までどおり相似の値（切れ方・削れ方・たわみは変えない）。
+    /// 理由（打ち込みの台帳で分かった）: 刃どうしが 14.5 m/s で打ち合う 1 撃（接触の力 7.4 kN → 梁が弾性で受けられる 3.3 kN）で、ロングソードが一撃で折れていた。
+    /// 折れ口は 2 か所: 切っ先に近い刃（鋼の引張 0.6 GPa に対して応力の比 1.43）と、鍔の下の握りの木（0.042 GPa に対して 1.10。鉄の茎が通っていても、
+    /// 外側の木の繊維が先に限界を越えると断面ごと折れる）。人の値（鋼 1.5 GPa・樫 105 MPa）なら比は 0.58・0.44 で、受け流しや弾き合いで折れない。
+    /// 引張は梁の折れ（<see cref="Aigis.Physics.Voxels.VoxelBending"/>）にしか効かない（切る・潰すは <see cref="VoxelMechanics.Strength"/>）。骨の引張は変えない
+    /// （腕・脚の折れは CT の骨で合わせてある）。段 3 で相似の倍率全体を 1 にする日までの、武器の折れだけの先取り（docs/DEBT.md「武器の折れの強さ」）。
+    /// </summary>
+    public const float WeaponTensileScale = 1f;
+
+    /// <summary>相似の値（<paramref name="doll"/>）の引張だけ、人の値の <see cref="WeaponTensileScale"/> 倍にする（<see cref="WeaponTensileScale"/> の注）。</summary>
+    private static VoxelMechanics WeaponSnap(VoxelMechanics doll, VoxelMechanics human) => doll with { Tensile = human.Tensile * WeaponTensileScale };
 
     /// <summary>皮膚の強さいっぱいで押す 1 発が擦り減らす、丈夫さの割合（<see cref="VoxelMechanics.Wear"/>）。</summary>
     public const float SkinWear = 0.12f;
@@ -233,7 +247,7 @@ public static class MaterialTable
     /// 剣の鋼: 焼き入れした鋼（人で降伏 600MPa、引張 1.5GPa、ヤング率 200GPa。強さ・たわみは人形の相似則で縮める）。密度だけは実物の 7800 kg/m³
     /// （<see cref="WeaponDensity"/>）。
     /// </summary>
-    public static VoxelMechanics Iron { get; } = WeaponDensity(Doll(HumanIron), 7800f);
+    public static VoxelMechanics Iron { get; } = WeaponDensity(WeaponSnap(Doll(HumanIron), HumanIron), 7800f);
 
     /// <summary>
     /// 武器の材料（鋼・樫）の密度を実物に戻す（2026-11-25、段 3 の一部。docs/plans/FORM_DECAY_STUDY.md）。段 2 の相似の密度の倍率（0.4474、2026-11-27 に体の材料からも外した）を
@@ -250,7 +264,7 @@ public static class MaterialTable
     /// 2026-11-25 まで曲げ強さ 60 MPa・ヤング率 10 GPa（針葉樹ほどの値）で、実物の樫の 6 割弱の強さしかなく折れすぎた（docs/VOXEL_WEAPONS.md「木の強さ」）。
     /// 骨（皮質骨 150 MPa・17 GPa）と同じ相似則（<see cref="Doll"/>）で縮める: 木と骨の強さの比は実物どおり。密度だけは実物（<see cref="WeaponDensity"/>）。
     /// </summary>
-    public static VoxelMechanics Wood { get; } = WeaponDensity(Doll(HumanWood), 700f);
+    public static VoxelMechanics Wood { get; } = WeaponDensity(WeaponSnap(Doll(HumanWood), HumanWood), 700f);
 
     /// <summary>
     /// 竹（試し斬りの的）: 人の値（<see cref="HumanBamboo"/>）に樫・骨と同じ相似則（<see cref="Doll"/>）を掛け、密度は実物（<see cref="WeaponDensity"/>）。

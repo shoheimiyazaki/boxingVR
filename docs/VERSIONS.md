@@ -21,6 +21,8 @@
 
 ## MaterialVersion（`MaterialTable.Version`）
 
+- **6**（2026-12-21、枝 `claude/elastic-hamilton-2db72c`、ユーザーの指摘「ロングソード側が一撃で折れる。剣がかなり折れやすい」）: 武器の鋼（`MaterialTable.Iron`）と樫（`Wood`）の引張を、相似の倍率 0.4033 を掛けない人の値のまま（鋼 0.6 → 1.5 GPa・樫 42 → 105 MPa、`WeaponTensileScale` = 1）。強さ・ヤング率・たわみは相似の値のまま。打ち込みの台帳（`StrikeLedger`）で、刃どうしの 14.5 m/s の打ち合い（接触の力 7.4 kN、梁が受ける 3.3 kN）で折れ口が 2 か所あったと分かった: 切っ先に近い刃（応力の比 1.43）と鍔の下の握りの木（1.10。鉄の茎が通っていても外側の木の繊維が先に限界を越えると断面ごと折れる）。人の値なら 0.58・0.44。stancelab（ロングソード対日本刀、通常の構え・u1・u2d、各 6 本）で打ち手の剣は折れず、受け手の日本刀が折れたのは u1 の 1 本（接触の力 7.4 kN、鋼 1.5 GPa でも超える強さ）。骨の引張は変えない。
+
 - **（版は 5 のまま）**（2026-12-19、枝 `claude/tameshigiri-879da2`）: 竹（`MaterialTable.Bamboo`・`BoxerAnatomy.Bamboo` = 39（35 は S1c のコンクリートと重なったので統合役が振り直した）、`WeaponKind.BambooStalk`）を足した。試合の物・体では使わないので既存の結果は変わらず、体の版（148）も上げていない。竹を試合に入れるときに版を上げる（統合役が番号を確定する）。
 
 - **5**（2026-12-18、枝 `claude/graze-no-carve`、ユーザーの指摘「木と体は軽い接触でも体が削れる」）: 接触の核（`VoxelContact.Run`・`RunKernel`）で、面へ押し込むエネルギーを、相対速さ全体の運動エネルギーから、面を横切る近づきの分（入射角の cos²）だけに変えた。かすり・滑り（持った棒が自分の腕に触れる、棍棒が皮膚の上を横へ 3 m/s で擦る）は摩擦で、打撃ではない。前は近づき 0.1 m/s・横 3.9 m/s で数百 N が出て皮膚が削れていた。VFC 24 試合（3 組 × 種 8、2R）で削れたセルは 4894 → 1868（daichi–sean）・21314 → 12455（edgar–konrad）・14023 → 11270（jin–edgar）。
@@ -195,6 +197,7 @@
 - **23**: 素手の破片の格子を保持。
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
+
 
 - **131**（2026-12-19、枝 `claude/confident-wescoff-b84f53`、段 S2 駅のホーム）: 迫る物の先読み（`HazardField`）に電車を入れた。接近の手がかり（ベル・ヘッドライト）が出ている電車か走っている電車だけを、先頭が関所へ着くまでの時間から 8 s 先まで（`TrainHorizon`・`TrainStep`・割り引き `TrainDiscount` 6 s）箱の位置で先読みし、鉄球・プレスの板と同じ 1 つの危なさ（0..1）へ。電車の無い会場の試合は変わらない。
 - **130**（2026-12-19、枝 `claude/gallant-almeida-5f4b9e`。129 は受けとパリーの枝 claude/elastic-hamilton-2db72c）: 武器のボット（`DisarmedFallback` の武器の側・`ClubBot`）も拳のボットと同じ 1 つの地形の曲げ（`TerrainFooting` → `TerrainRead.Steer`）を通す。迫る物の先読み（`HazardField`）にプレスの板を入れた（板の周期を `PressState` と同じに先読みし、体の柱から板の箱までの距離を球と同じ e^(−(d/Clearance)²) × 時間の割り引きで出す）。拳のボットの曲げは同じ式のままで、リングの試合のチェックサムは変わらない。さらに、ステップの先を見る距離 `TerrainRead.StepLookahead` を 1.0 → 2.0 m（足が体の後ろに着いたまま流れる体は 2 m 以上運ばれる。venuebout building swarmer 対 champion 36 試合 × 60 s で体が流れて落ちた 6 → 0・落ちて死んだ 3 → 0）。体の物理は変えていない（体の版は据え置き）。

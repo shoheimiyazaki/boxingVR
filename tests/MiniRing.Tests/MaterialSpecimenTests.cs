@@ -148,11 +148,14 @@ public sealed class MaterialSpecimenTests
             Assert.AreEqual(MaterialTable.StressSimilitude, game.Strength / human.Strength, 1e-4f, name);
             if (human.Tensile is { } t)
             {
-                Assert.AreEqual(MaterialTable.StressSimilitude, game.Tensile!.Value / t, 1e-4f, name);
+                // 武器の鋼・樫の引張だけは相似の倍率でなく WeaponTensileScale（MaterialVersion 6、DEBT「武器の折れの強さ」）。
+                var scale = name is "iron" or "wood" ? MaterialTable.WeaponTensileScale : MaterialTable.StressSimilitude;
+                Assert.AreEqual(scale, game.Tensile!.Value / t, 1e-4f, name);
             }
         }
 
         Assert.AreEqual(MaterialTable.HumanIron.Strength / MaterialTable.HumanWood.Strength, MaterialTable.Iron.Strength / MaterialTable.Wood.Strength, 1e-2f);
+        Assert.AreEqual(MaterialTable.HumanIron.Tensile!.Value / MaterialTable.HumanWood.Tensile!.Value, MaterialTable.Iron.Tensile!.Value / MaterialTable.Wood.Tensile!.Value, 1e-2f, "鉄と樫の引張の比も人の値のまま（どちらも同じ WeaponTensileScale）");
         TestContext.WriteLine($"試合の応力 = 人の値 × {MaterialTable.StressSimilitude:0.0000}（見えない倍率、DEBT「実物大の相似の換算」）、たわむ距離 × {MaterialTable.GiveSimilitude:0.000}");
     }
 

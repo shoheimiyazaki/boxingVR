@@ -61,6 +61,7 @@ namespace MiniRing.Bots;
 /// <param name="Early">早く決める守り（20 の (6)）: 予備動作から読んだ打ち（<paramref name="Forecast"/>）は、読みの地平 <paramref name="Horizon"/> で切らず、
 /// 読んだ軌道の着く時（<see cref="SwingForecast.Arrival"/>）まで見る。振りかぶりの頂きの前に読めた打ちで、外しの足を早く始める。</param>
 /// <param name="GuessAccel">見込みの守りで、自分の体を歩いて運ぶ加速度の見込み [m/s²]（体の歩く加速度の上限 <see cref="FighterTuning.MaxMoveAccel"/> と同じ 6）。</param>
+/// <param name="Closing">見込みの守りで、相手が振る間に踏み込む分 [腕の長さ]（ユーザーの指摘 2026-12-20: 振りかぶって間合いへ入ってくる刃は、入ってから読むのでは遅い。踏み込みの飛び込みは 0.3 s で 1.5 m ほど進む）: 相手の刃の届く範囲（肩からの球）をこの分だけ広げて見る。0 なら今までの届く範囲だけ（旧）。</param>
 /// <param name="RaceLead">打ちの競りで、相手が先に着くとみなす時間の差 [s]（相手が先に打っても、自分の打ちがこの時間のうちに着くなら打ち切らない）。</param>
 /// <param name="BlockMargin">足と頭で外せると読む打ちでも、届く範囲の外へ出る余裕がこの深さ [腕の長さ] に満たない（ぎりぎり間に合う）なら刃を出す（<see cref="BlockWhenExposed"/> の判定を、届く範囲の縁を <paramref name="BlockMargin"/> だけ広げて測る）。
 /// 外し切れるかは足の見積もりの誤差を含むので、余裕の無い外しは当てにしない、という物理量（受けの機会を増やす重み。0 は旧: 外せると読めば刃を出さない）。武器の種類・技は見ない。</param>
@@ -72,7 +73,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
-    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f)
+    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -120,6 +121,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(StrikeSpeed, 0.5f, 60f, "Defense.StrikeSpeed");
         WeaponStyle.InRange(RaceLead, -0.5f, 1f, "Defense.RaceLead");
         WeaponStyle.InRange(GuessAccel, 0.5f, 60f, "Defense.GuessAccel");
+        WeaponStyle.InRange(Closing, 0f, 6f, "Defense.Closing");
         Shape?.Validate();
         return this;
     }
@@ -306,8 +308,19 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 
+    /// <summary>相手の武器が上へ構えられている間だけ守りの構えへ重ねる寄せ方（<see cref="WeaponStyle.RaisedStance"/>）。null なら重ねない。</summary>
+    public GuardStance? RaisedStance { get; init; }
+
     /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。踏み込み（<see cref="Lunge"/>）があれば、休む間は間合いの際（<see cref="Edge"/>）で待つ。</summary>
     public float StandOff { get; }
+
+    /// <summary>
+    /// true の間は、技の間合いに入っても打たずにその場で構える（Studio の打ち込みの打ち手: 最適な間合いで止まって合図を待つ。ドリル用で、試合では使わない。既定 false）。
+    /// 判断の中身は変えない（打つ手前で止めるだけ）。
+    /// </summary>
+    public bool HoldFire { get; set; }
+
+    private bool _heldStill;
 
     /// <summary>始めに休む時間 [s]（技を出し終えた後と同じく、休む間の距離で構えて待ってから狙い始める。ドリル用。既定 0）。</summary>
     public float StartRest
@@ -1157,6 +1170,12 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         _stepDt = dt;
         _distance = distance;
         _guardNow = Stance is { } stance ? stance.Apply(_guard, stance.Weight(distance), _spacing) : _guard;
+        if (RaisedStance is { } raised && sense.OpponentBlade.Present)
+        {
+            // 相手の武器（柄・切っ先の高い方）が自分の胸より上へ上がっている高さ [腕の長さ]。重みは距離と高さから連続に決まる。
+            var height = (MathF.Max(sense.OpponentBlade.Hilt.Y, sense.OpponentBlade.Tip.Y) - sense.Self.Origin.Y) / MathF.Max(1e-3f, sense.ArmReach);
+            _guardNow = raised.Apply(_guardNow, raised.Weight(distance, height), _spacing);
+        }
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
         ReadEdge(sense, face, dt);
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists);
@@ -1287,7 +1306,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             _retreating = false;
         }
 
-        var outreach = _hitAndAway is null && Outreaches(sense);
+        var outreach = _hitAndAway is null && !HoldFire && Outreaches(sense); // 構えて待つ（HoldFire）打ち手は、間合いの取り合いの型（遠間から打つ）に入らない
         Holding = outreach;
         if ((_hitAndAway ?? (outreach ? HoldingRead : _retreating ? CloseRecovery : null)) is { } h)
         {
@@ -1308,6 +1327,16 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             }
 
             var fits = Pool.Where(x => Fits(x, distance)).ToList();
+            if (HoldFire)
+            {
+                // 技の間合いに入ったら止まる。足の流れで窓の縁を出入りして行き来しないよう、止まっている間は窓の 2.5 倍まで外れても動かない（ヒステリシス）。
+                _heldStill = fits.Count > 0 || (_heldStill && Pool.Any(x => MathF.Abs(Miss(x, distance)) <= 2.5f * MotionTechnique.Window));
+                if (_heldStill)
+                {
+                    return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist);
+                }
+            }
+
             if (fits.Count > 0 && (pressed || fits.Contains(_plan)))
             {
                 return Strike(fits.Contains(_plan) ? _plan : PickFrom(fits), sense, face, distance);
@@ -1683,10 +1712,29 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// 受け流す・足と頭で外す。読めている間は毎歩、構えと足を読み直す（来る線を追う）。読めなくなっても <see cref="SwordDefense.HoldTime"/> 秒は続ける。
     /// 守っていなければ null。
     /// </summary>
+    /// <summary>読むだけの道具用: true なら毎歩、見込みの読み（<see cref="LastGuess"/>）と確かな読みの有無（<see cref="LastRead"/>）を残す。試合には響かない。</summary>
+    public bool ProbeReads { get; set; }
+
+    /// <summary>道具用: 直近の歩の見込みの読み（<see cref="ProbeReads"/> が true の間だけ）。</summary>
+    public GuessReading LastGuess { get; private set; }
+
+    /// <summary>道具用: 相手の武器の線のうち、届く範囲にいちばん深く入っているもの（正なら範囲の中、先読み込み）[m]。</summary>
+    public float LastInside { get; private set; }
+
+    /// <summary>道具用: 直近の歩に、確かな読み（予備動作の読みを含む）が打ちを見つけたか。</summary>
+    public bool LastRead { get; private set; }
+
     private FighterCommand? Guard(in FighterSense sense, Vector3 face)
     {
         var lines = _lines;
         var read = WeaponDefense.Read(sense, lines, _defense);
+        if (ProbeReads)
+        {
+            LastRead = read is not null;
+            LastGuess = WeaponDefense.ReadGuess(sense, lines, _defense, _walkSpeed);
+            LastInside = WeaponDefense.ProbeInside(sense, lines, _defense);
+        }
+
         // 見込みの守り: 脳が決めた（guess(action, on)）なら、使うときはいちばん早い見込みの打ちを守る（出る時間との比べは脳がした）。決めていなければ教育の値。
         var useGuess = _guessNow ?? _defense.Guess;
         var guessed = read is null && useGuess ? (_guessNow is true ? WeaponDefense.ReadGuess(sense, lines, _defense, _walkSpeed).Earliest : WeaponDefense.Guess(sense, lines, _defense, _walkSpeed)) : null;
