@@ -689,6 +689,8 @@ public sealed partial class Fighter
         // 大きく動くと足が上限に張り付いたまま計画の経路に遅れ、着く直前に着地点まで脚長の 0.2〜0.5 倍が残った（footlag、docs/BOXING.md §1-5）。
         var cap = leg.Command is not null
             ? t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale * kickScale * t.KickFootForceGain
+            : swinging && t.SwingFootForce is { } swingForce
+                ? swingForce * _tuning.TorqueScale / _tuning.Scale
             : swinging
                 ? _tuning.HipMaxTorque * _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg)) * Tone / MathF.Max(1e-3f, LegIk.MaxLength(leg.ThighToKnee, leg.ShinLength))
                 : t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale;
@@ -707,9 +709,54 @@ public sealed partial class Fighter
         if (Attached(leg.Heel, pelvisId)) // 作用と反作用は対で
         {
             leg.DriveForce = force;
-            _world.ApplyLinearImpulse(leg.Heel, force * dt);
+            if (swinging && leg.Command is null)
+            {
+                // 宙を運ぶ足: 力は足・つま先・すねの質量（PD の力を出した質量）へ質量の比で分ける。足首 1 点に掛けると、股の筋の力（数百 N）を足首の関節がすねへ伝え、
+                // 足首が 4 cm 開いた（体の版 157、motionaudit の gap、試合 4 本で 2 → 17 回）。脚を振る筋は股から脚全体を動かすので、どの部位も同じ加速度で動くのが近い。
+                SplitOverLeg(leg, force * dt);
+                HoldSwingReaction(force, dt);
+            }
+            else
+            {
+                _world.ApplyLinearImpulse(leg.Heel, force * dt);
+            }
+
             _world.ApplyLinearImpulse(pelvisId, -force * dt);
         }
+    }
+
+    /// <summary>
+    /// 足の運びで宙の足を引く股の筋の反作用（骨盤へ −F）の水平成分を、着いている足と床の摩擦が受け止める分として骨盤・胸へ戻す。
+    /// 本当の体では、振り出す脚が骨盤を後ろへ引く力は、立つ脚を通って床の摩擦が受ける（体全体は押し戻されない）。この体は体重をホバーが持ち、
+    /// 立つ足は床をほとんど押さないので摩擦も出ず、反作用がそのまま体を押し戻していた（体の版 157 で宙の足を股の筋の力で速く引くようにしてから、
+    /// 右ストレートの後に下がる 1 歩目で進みが歩く速さの 0.45 → 0.36: FootSnagTests）。体を運ぶ力と同じ近道の口（<see cref="RecordSupportForce"/>）を通るので、
+    /// 床に何も着いていなければ出ず、摩擦（μN）の上限で切られる（<c>LimitToSupport</c>）。縦の成分はホバーが受ける。近道（docs/DEBT.md「体を支える力」(11)）。
+    /// </summary>
+    /// <summary>足・つま先・すねへ、質量の比で力積を分ける（外れた部位の分は足へ）。</summary>
+    private void SplitOverLeg(Leg leg, Vector3 impulse)
+    {
+        var heel = _world.GetMass(leg.Heel);
+        var toe = _detached.Contains(leg.Toe) ? 0f : _world.GetMass(leg.Toe);
+        var shin = _detached.Contains(leg.Shin) ? 0f : _world.GetMass(leg.Shin);
+        var sum = heel + toe + shin;
+        _world.ApplyLinearImpulse(leg.Heel, impulse * (heel / sum));
+        if (toe > 0f)
+        {
+            _world.ApplyLinearImpulse(leg.Toe, impulse * (toe / sum));
+        }
+
+        if (shin > 0f)
+        {
+            _world.ApplyLinearImpulse(leg.Shin, impulse * (shin / sum));
+        }
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] // 釣り合いの帳簿（ImpulseLog）が呼び出し元の名前で数える: 畳み込まれると DriveFoot に数えられた
+    private void HoldSwingReaction(Vector3 force, float dt)
+    {
+        var held = new Vector3(force.X, 0f, force.Z) * dt;
+        ApplySharedImpulse(held);
+        RecordSupportForce(held);
     }
 
     internal Vector3 DistalKickDrive(Hand side, int body)

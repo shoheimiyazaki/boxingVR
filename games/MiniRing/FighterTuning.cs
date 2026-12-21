@@ -1500,6 +1500,9 @@ public sealed record FighterTuning
             StepTimeMin = HybridPunch.Footwork.StepTimeMin * 1.2f,
             StepTimeMax = HybridPunch.Footwork.StepTimeMax * 1.2f,
             MaxFootForce = HybridPunch.Footwork.MaxFootForce * 4f,
+            // 凍結した研究の設定は、測ったときの脚のまま（体の版 157 の速い脚・股の筋で引く宙の足を入れない。宙の足を引く力もこの設定が決めた値）。
+            LegServoSpeed = 5.958f,
+            SwingFootForce = HybridPunch.Footwork.MaxFootForce * 4f,
         },
     };
 
@@ -1523,6 +1526,9 @@ public sealed record FighterTuning
             StepTimeMin = HybridPunch.Footwork.StepTimeMin * 0.8f,
             StepTimeMax = HybridPunch.Footwork.StepTimeMax * 0.8f,
             MaxFootForce = HybridPunch.Footwork.MaxFootForce * 10f,
+            // 凍結した研究の設定は、測ったときの脚のまま（体の版 157 の速い脚・股の筋で引く宙の足を入れない。宙の足を引く力もこの設定が決めた値）。
+            LegServoSpeed = 5.958f,
+            SwingFootForce = HybridPunch.Footwork.MaxFootForce * 10f,
             HeelRaiseDegrees = 22f,
             StepThreshold = 0.14f,
             StepPeriod = 0.20f,
