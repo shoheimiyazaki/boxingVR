@@ -49,6 +49,41 @@ public static class InjurySound
     /// <summary>断った量 1 のときの「シュッ」の音量（ピーク）。主音の上限 0.95 の半分ほど: 刃が肉を通る音は骨が砕ける・意識が飛ぶ音より小さい（お手本でも静か）。</summary>
     private const float SliceLoudness = 0.4f;
 
+    /// <summary>
+    /// 深く断った（量 1）ときの音量の上限。音量は断った量の 2 乗で伸ばす（<see cref="CutLoudness"/>）: 浅い断ち・かすりは小さいまま、
+    /// 肉を深く断った一撃は骨が砕ける音と同じほど大きく鳴る（有効打と軽い当たりの差を大きくする。ユーザー 2026-12-19「斬られた重大さが伝わらない」）。
+    /// </summary>
+    private const float DeepSliceLoudness = 0.9f;
+
+    /// <summary>
+    /// 肉の厚み（低中域の濡れた胴）。刃が肉を押し分けて通る重さ: 帯の中心 [Hz]（深いほど下がる 700 → 400）、減衰 [s]（浅い 0.04 → 深い 0.16）、
+    /// 層の中の大きさ（断った量の 1.3 乗で伸ばす: かすりにはほぼ無く、深い断ちで「ザクッ」と重い）。峰（断ち量 0）には付かない（打撃のまま）。
+    /// </summary>
+    private const float FleshBodyShallowHz = 700f;
+
+    private const float FleshBodyDeepHz = 400f;
+
+    private const float FleshBodyShallowDecay = 0.04f;
+
+    private const float FleshBodyDeepDecay = 0.16f;
+
+    private const float FleshBodyGain = 9f;
+
+    /// <summary>
+    /// 濡れた「グチュッ」（ユーザー 2026-12-19「もっと湿った音に」）: 肉の厚みに、揺れる 2 極の共鳴（臓器の湿った音と同じ作り）を、
+    /// 10〜30 ms の粒で刻んで重ねる。帯の中心 [Hz]（揺れる幅 ±40 %）・大きさ・粒の音量の下限（粒の間で一度ほぼ無音になる = ぬめりの切れ目）・
+    /// 尾の長さ（深いほど長い: 肉から刃が抜けるまでぬめる）。大きさは断った量の 1.3 乗（かすりには付かない）。
+    /// </summary>
+    private const float WetResonanceHz = 650f;
+
+    private const float WetResonanceGain = 1.3f;
+
+    private const float WetGrainFloor = 0.05f;
+
+    private const float WetTailShallowSeconds = 0.05f;
+
+    private const float WetTailDeepSeconds = 0.3f;
+
     /// <summary>「シュッ」の長さ [s]（浅い 0.15 → 深い 0.45）、高域通過の下端 [Hz]、帯の中心 [Hz]（深く断つほど少し下がる: 4.5 → 2.8 kHz。お手本の重心 3〜5.5 kHz に合わせた）。</summary>
     private const float ShallowSliceSeconds = 0.15f;
 
@@ -205,7 +240,7 @@ public static class InjurySound
     public static float CutLoudness(float loudness, Injury injury)
     {
         var cut = CutAmount(injury);
-        return (loudness * (1f - (CoreYield * cut))) + (SliceLoudness * cut);
+        return (loudness * (1f - (CoreYield * cut))) + (Lerp(SliceLoudness, DeepSliceLoudness, cut) * cut * cut);
     }
 
     /// <summary>傷の層だけの大きさ 0..1（いちばん大きい層の量）。主音の音量を、傷が大きい一撃では軽い当たりでも下げすぎないのに使う。</summary>
@@ -317,6 +352,17 @@ public static class InjurySound
         var high2 = Biquad.HighPass(SliceCutHz);
         var band = Biquad.BandPass(HitSound.LogLerp(ShallowSliceHz, DeepSliceHz, amount), 0.8f);
         var wet = Biquad.BandPass(SliceWetHz, 0.7f);
+        var bodyHz = HitSound.LogLerp(FleshBodyShallowHz, FleshBodyDeepHz, amount);
+        var bodyBand = Biquad.BandPass(bodyHz, 0.6f);
+        var bodyLow = Biquad.LowPass(bodyHz * 2.2f);
+        var bodyDecay = Lerp(FleshBodyShallowDecay, FleshBodyDeepDecay, amount);
+        var bodyGain = FleshBodyGain * MathF.Pow(amount, 1.3f);
+        var wetGain = WetResonanceGain * bodyGain;
+        var wetTail = Lerp(WetTailShallowSeconds, WetTailDeepSeconds, amount);
+        var wobble = 6f + (5f * random.NextSingle());
+        var squishAlpha = 1f - MathF.Exp(-2f * MathF.PI * 150f / SampleRate);
+        float y1 = 0f, y2 = 0f, squish = 1f, squishTarget = 1f;
+        var nextSquish = 0;
         var grainAlpha = 1f - MathF.Exp(-2f * MathF.PI * 400f / SampleRate);
         float grain = 0f, grainTarget = 1f;
         var nextGrain = 0;
@@ -333,7 +379,23 @@ public static class InjurySound
             var envelope = (1f - MathF.Exp(-n / (0.003f * SampleRate))) * MathF.Pow(1f - t, 1.3f);
             var white = (random.NextSingle() * 2f) - 1f;
             var hiss = high2.Process(high1.Process(white));
-            samples[n] = ((hiss * 0.25f) + (band.Process(white) * 1.2f) + (wet.Process(white) * 0.5f)) * grain * envelope;
+            // 肉の厚み: 雑音の低中域を 3 ms で立ち上げ、指数で消す（粒では刻まない: 押し分ける連続した重さ）。
+            var elapsed = n / (float)SampleRate;
+            var flesh = bodyLow.Process(bodyBand.Process(white)) * (1f - MathF.Exp(-elapsed / 0.003f)) * MathF.Exp(-elapsed / bodyDecay) * bodyGain;
+            if (n >= nextSquish)
+            {
+                squishTarget = random.NextSingle() < 0.65f ? 0.5f + (0.5f * random.NextSingle()) : WetGrainFloor;
+                nextSquish = n + (int)(SampleRate * (0.01f + (0.02f * random.NextSingle())));
+            }
+
+            squish += squishAlpha * (squishTarget - squish);
+            var frequency = WetResonanceHz * (1f + (0.4f * MathF.Sin(2f * MathF.PI * wobble * elapsed))) * (1.15f - (0.35f * t));
+            const float r = 0.92f;
+            var y = white + (2f * r * MathF.Cos(2f * MathF.PI * frequency / SampleRate) * y1) - (r * r * y2);
+            y2 = y1;
+            y1 = y;
+            flesh += y * 0.1f * wetGain * squish * (1f - MathF.Exp(-elapsed / 0.004f)) * MathF.Exp(-elapsed / wetTail);
+            samples[n] = (((hiss * 0.25f) + (band.Process(white) * 1.2f) + (wet.Process(white) * 0.5f)) * grain * envelope) + flesh;
         }
 
         return Normalized(samples);
