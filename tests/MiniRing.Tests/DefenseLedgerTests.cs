@@ -112,6 +112,7 @@ public sealed class DefenseLedgerTests
         {
             var expected = s.Striking ? DefenseSample.PathTechnique : s.Defending ? (s.Block ? DefenseSample.PathBlock : DefenseSample.PathEvade) : DefenseSample.PathStance;
             Assert.AreEqual(expected, s.Path, $"t={s.T} side={s.Side}");
+            Assert.AreEqual(s.Path == DefenseSample.PathBlock, s.Block, $"t={s.T}: 受けの枠の欄は、受けの枠が命令を決めた歩だけ（脳に枠が残っていても命令に使われない歩は立てない）");
             Assert.IsTrue(s.Technique is null == !s.Striking, $"t={s.T}: 技の名前は技の最中だけ");
         }
 

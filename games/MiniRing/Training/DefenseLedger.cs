@@ -414,7 +414,8 @@ public sealed class DefenseLedger
         return new DefenseSample(
             t, side, PathOf(bot), bot?.Current?.Name, bot?.Striking == true ? bot.TechniqueProgress : 0f,
             // 守りの旗（Defending・受けの枠・見込み）も、技の最中は Guard を通らず技の前の値が残る（命令には使われない: ReadCore の順）。命令を決める歩だけ立てる。
-            bot?.Striking ?? false, fresh && bot!.Defending, fresh && bot!.HasBlock, fresh && bot!.Guessing,
+            // 受けの枠は守りの最中だけ命令を決める（守っていない間も _block が残ることがある。9116 で 0.68 s 残っていた）。経路の「受けの枠」と同じ意味にする。
+            bot?.Striking ?? false, fresh && bot!.Defending, fresh && bot!.Defending && bot.HasBlock, fresh && bot!.Guessing,
             // 読みの欄は脳が読んだ歩だけ（技の最中は Guard を通らず、LastRead などは技の前の値が残る。2026-12-21 のレビュー）。
             bot?.RaisedWeightNow ?? 0f, fresh && bot!.LastRead, fresh ? bot!.LastGuess.Earliest?.Time ?? -1f : -1f, fresh ? bot!.LastGuess.Escape : -1f, fresh ? bot!.LastInside : 0f,
             fresh && bot!.Defending ? bot.ReadAge : -1f, exposed,
