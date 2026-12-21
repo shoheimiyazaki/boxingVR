@@ -129,13 +129,18 @@ internal static class WeaponExcitementLab
     }
 
     /// <summary>被害者の、頭から見た刃の位置（打たれた時・0.1 秒前・0.3 秒前。握り(右,上,前) 切っ先(右,上,前)）。</summary>
-    private static string BladeText(List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip)> history, bool red, float t)
+    /// <summary>その歩の脳の状態: 重み（構え）・技（自分の攻めの最中）・守り（読んで受ける最中）・受け（受けの枠を出している）。</summary>
+    private static string StateOf(object? control) => (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is MiniRing.Bots.SwordsmanBot b
+        ? FormattableString.Invariant($"w{b.RaisedWeightNow:0.00}{(b.Striking ? " 技" : string.Empty)}{(b.Defending ? " 守り" : string.Empty)}{(b.Blocking ? " 受け" : string.Empty)}")
+        : "-";
+
+    private static string BladeText(List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip, string State)> history, bool red, float t)
     {
         var sb = new StringBuilder("頭から見た刃");
         foreach (var ago in new[] { 0f, 0.1f, 0.3f })
         {
             var e = history.LastOrDefault(x => x.Red == red && x.T <= t - ago + 1e-4f);
-            sb.Append(CultureInfo.InvariantCulture, $" -{ago:0.0}[握り({e.Grip.X:0.00},{e.Grip.Y:0.00},{e.Grip.Z:0.00}) 切っ先({e.Tip.X:0.00},{e.Tip.Y:0.00},{e.Tip.Z:0.00})]");
+            sb.Append(CultureInfo.InvariantCulture, $" -{ago:0.0}[握り({e.Grip.X:0.00},{e.Grip.Y:0.00},{e.Grip.Z:0.00}) 切っ先({e.Tip.X:0.00},{e.Tip.Y:0.00},{e.Tip.Z:0.00}) {e.State}]");
         }
 
         return sb.Append(' ').ToString();
@@ -186,7 +191,7 @@ internal static class WeaponExcitementLab
         var hitIndex = new Dictionary<bool, int>();
         var decided = false;
         using var recorder = RecordPath is null ? null : new FrameRecorder(RecordPath, 1280, 720, 30);
-        var bladeHistory = new List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip)>();
+        var bladeHistory = new List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip, string State)>();
         for (var i = 0; i < steps; i++)
         {
             game.Step(default, StepDt);
@@ -196,9 +201,9 @@ internal static class WeaponExcitementLab
             {
                 // 頭から見た刃の位置の履歴（40 Hz。決着の打ちの前の 0.5 秒ぶんだけ後で引く）
                 var (gr, tr) = BladeFromHead(game, game.Player);
-                bladeHistory.Add((t, true, gr, tr));
+                bladeHistory.Add((t, true, gr, tr, StateOf(game.PlayerControl)));
                 (gr, tr) = BladeFromHead(game, game.Cpu);
-                bladeHistory.Add((t, false, gr, tr));
+                bladeHistory.Add((t, false, gr, tr, StateOf(game.CpuControl)));
             }
 
             match.Observe(game, t, StepDt);
