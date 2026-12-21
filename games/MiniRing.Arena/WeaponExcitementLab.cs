@@ -54,6 +54,9 @@ internal static class WeaponExcitementLab
     /// <summary>守りの台帳（<see cref="MiniRing.Training.DefenseLedger"/>）を書くフォルダ（<c>--ledger dir</c>。試合ごとの <c>赤-青-種.defense.jsonl</c> と集計 <c>summary.md</c>）。</summary>
     internal static string? LedgerDir { get; set; }
 
+    /// <summary>動画の右下に脳の経路（技・受けの枠…）を出さない（<c>--blind 1</c>）。人やエージェントが見た目だけで判断する検証の動画用（docs/WEAPON_DEFENSE.md §32）。</summary>
+    internal static bool Blind { get; set; }
+
     /// <summary>台帳の歩の間隔 [歩]（<c>--ledger-every</c>、既定 1 = 1/60 秒ごと）。</summary>
     internal static int LedgerEvery { get; set; } = 1;
 
@@ -97,6 +100,7 @@ internal static class WeaponExcitementLab
         TraceStance = o.List("trace-stance", []) is [var from, var to] ? (float.Parse(from, CultureInfo.InvariantCulture), float.Parse(to, CultureInfo.InvariantCulture)) : null;
         RecordPath = o.Get("video");
         LedgerDir = o.Get("ledger");
+        Blind = o.Get("blind") is "1" or "true";
         LedgerEvery = o.Int("ledger-every", 1, min: 1);
         CommandLine = "weaponexcitement " + string.Join(' ', Environment.GetCommandLineArgs().SkipWhile(a => a != "weaponexcitement").Skip(1));
         TraceEvery = o.Int("trace-every", 12, min: 1);
@@ -307,7 +311,7 @@ internal static class WeaponExcitementLab
             }
 
             ledger?.Observe(t);
-            recorder?.Frame(game, t, $"{red.Id} vs {blue.Id}  種 {seed}", $"{t:0.00} s", $"赤 {PathText(game.PlayerControl)} | 青 {PathText(game.CpuControl)}", (game.Player.HeadPosition + game.Cpu.HeadPosition) * 0.5f);
+            recorder?.Frame(game, t, $"{red.Id} vs {blue.Id}  種 {seed}", $"{t:0.00} s", Blind ? string.Empty : $"赤 {PathText(game.PlayerControl)} | 青 {PathText(game.CpuControl)}", (game.Player.HeadPosition + game.Cpu.HeadPosition) * 0.5f);
             if (i % 6 == 0)
             {
                 // 頭から見た刃の位置の履歴（40 Hz。決着の打ちの前の 0.5 秒ぶんだけ後で引く）
