@@ -198,7 +198,6 @@
 
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
-- **132**（2026-12-21、枝 `claude/elastic-hamilton-2db72c`、ユーザーの判断「u1 の姿勢は問題なさそうなので採用」）: 上段・切っ先上の構え（u1: 手 (0.25, 0.40, 0.53)・刃の方位 −1.77・仰角 0.81・回り 2.03、`GuardStance.Pose`）を、刀・ロングソード・剣と盾の教科書（`Bots/weapons/*.json`）の `RaisedStance` に入れた（相手の刃が上がっている間だけ、高さと距離で連続に効く。Near 1.2・Far 3.0・HeightFrom 0・HeightTo 0.5）。u2d（切っ先下）は入れない（12 m/s 超の打ち込みで受け手の上腕が断たれた）。
 
 - **131**（2026-12-19、枝 `claude/confident-wescoff-b84f53`、段 S2 駅のホーム）: 迫る物の先読み（`HazardField`）に電車を入れた。接近の手がかり（ベル・ヘッドライト）が出ている電車か走っている電車だけを、先頭が関所へ着くまでの時間から 8 s 先まで（`TrainHorizon`・`TrainStep`・割り引き `TrainDiscount` 6 s）箱の位置で先読みし、鉄球・プレスの板と同じ 1 つの危なさ（0..1）へ。電車の無い会場の試合は変わらない。
 - **130**（2026-12-19、枝 `claude/gallant-almeida-5f4b9e`。129 は受けとパリーの枝 claude/elastic-hamilton-2db72c）: 武器のボット（`DisarmedFallback` の武器の側・`ClubBot`）も拳のボットと同じ 1 つの地形の曲げ（`TerrainFooting` → `TerrainRead.Steer`）を通す。迫る物の先読み（`HazardField`）にプレスの板を入れた（板の周期を `PressState` と同じに先読みし、体の柱から板の箱までの距離を球と同じ e^(−(d/Clearance)²) × 時間の割り引きで出す）。拳のボットの曲げは同じ式のままで、リングの試合のチェックサムは変わらない。さらに、ステップの先を見る距離 `TerrainRead.StepLookahead` を 1.0 → 2.0 m（足が体の後ろに着いたまま流れる体は 2 m 以上運ばれる。venuebout building swarmer 対 champion 36 試合 × 60 s で体が流れて落ちた 6 → 0・落ちて死んだ 3 → 0）。体の物理は変えていない（体の版は据え置き）。

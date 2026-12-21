@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 132; // 132: 刀・ロングソード・剣と盾の教科書の RaisedStance に上段・切っ先上の構え（u1）を入れる（枝 claude/elastic-hamilton-2db72c）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 131; // 131: 迫る物の先読みに電車（接近の手がかり: ベル・ヘッドライトが出ている電車だけ。HazardField.TrainHorizon・割り引き 6 s）を入れる（段 S2 駅のホーム、枝 claude/confident-wescoff-b84f53）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

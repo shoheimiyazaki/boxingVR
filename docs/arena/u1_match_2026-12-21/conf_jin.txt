@@ -1,0 +1,5 @@
+educonfirm jin-off: A = off, B = u1; opponents konrad,edgar,sean,daichi; seeds 9101,9102,9103,9104; 60 s
+weighted score (per bout, mean over opponents): A -21.20 B -28.08 -> n=4 平均の差 +6.875 ± 9.302（95% 区間 -22.726〜36.477）符号検定 p=0.6250（+3/-1/=0）ρ=0.86 → 差なし
+win points: A 0.188 B 0.188 -> n=4 平均の差 0.000 ± 0.102（95% 区間 -0.325〜0.325）符号検定 p=1.0000（+1/-1/=2）ρ=-0.33 → 差なし
+taken points (per bout, lower is better): A 165.57 B 179.42 -> n=4 平均の差 -13.853 ± 8.637（95% 区間 -41.341〜13.635）符号検定 p=0.6250（+1/-3/=0）ρ=0.87 → 差なし
+done in 140.5s
