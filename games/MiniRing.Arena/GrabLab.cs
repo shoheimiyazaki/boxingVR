@@ -258,6 +258,9 @@ internal sealed class FrameRecorder : IDisposable
         }) ?? throw new IOException("ffmpeg を起動できません（PATH にありますか）。");
     }
 
+    /// <summary>左下に毎コマ出す字（撮ったコマンド・種・版。数字を出した試合そのものかを動画から確かめるため）。</summary>
+    public string? Footer { get; init; }
+
     /// <summary>
     /// 時刻 <paramref name="t"/>（その場面の中の秒。場面が変わって戻ったら続きの時刻として数える）のコマを撮る。<paramref name="corner"/> は右下の隅の字（選んだ技の名前など）。
     /// </summary>
@@ -285,8 +288,15 @@ internal sealed class FrameRecorder : IDisposable
         var shapes = new List<UiShapeDraw> { new(new Vector2(330f, 62f), new Vector2(640f, 100f), Panel, new Vector4(10f)) };
         if (corner is { Length: > 0 })
         {
-            shapes.Add(new UiShapeDraw(new Vector2(_width - 260f, _height - 50f), new Vector2(500f, 64f), Panel, new Vector4(10f)));
-            text.Add(new(corner, new Vector2(_width - 32f, _height - 40f), 30f, White, TextAnchor.Right));
+            var cornerWidth = Footer is null ? 500f : _width - 64f;
+            shapes.Add(new UiShapeDraw(new Vector2(_width - 12f - (cornerWidth / 2f), _height - (Footer is null ? 50f : 74f)), new Vector2(cornerWidth, 44f), Panel, new Vector4(10f)));
+            text.Add(new(corner, new Vector2(_width - 32f, _height - (Footer is null ? 40f : 66f)), Footer is null ? 30f : 24f, White, TextAnchor.Right));
+        }
+
+        if (Footer is { Length: > 0 } footer)
+        {
+            shapes.Add(new UiShapeDraw(new Vector2(_width / 2f, _height - 20f), new Vector2(_width - 24f, 30f), Panel, new Vector4(6f)));
+            text.Add(new(footer, new Vector2(24f, _height - 14f), 15f, Grey, TextAnchor.Left));
         }
 
         BoxingRenderer.Fill(game, showTargetGhosts: false, _instances, _lines);
