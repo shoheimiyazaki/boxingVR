@@ -29,10 +29,10 @@ def digest(M, k):
     out = [f"受け手（打たれた側）: {COLORS[v]}のパンツ・{names[v]}（{WEAPONS.get(names[v], '?')}）",
            f"打ち手: {COLORS[a]}のパンツ・{names[a]}（{WEAPONS.get(names[a], '?')}）",
            f"問いの打ちが当たる・触れる時刻: {c:.2f} s（細かいコマの一覧の 10 枚目、粗い一覧の 10 枚目）", '']
-    out.append('## 物理の出来事（当たる 1.5 s 前〜0.3 s 後。誰の刃が誰のどこへ・速さ）')
+    out.append('## 物理の出来事（当たる 3.0 s 前〜0.3 s 後。誰の刃が誰のどこへ・速さ）')
     clash = []
     for r in R:
-        if r['kind'] != 'event' or not (c - 1.5 <= r['t'] <= c + 0.3): continue
+        if r['kind'] != 'event' or not (c - 3.0 <= r['t'] <= c + 0.3): continue
         dt = r['t'] - c
         if r['event'] == '刃どうし':
             clash.append(dt); continue

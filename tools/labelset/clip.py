@@ -17,4 +17,8 @@ for k in key:
                     '-map', '[v]', '-c:v', 'libx264', '-crf', '26', '-preset', 'slow', '-r', '30', dst], check=True)
     times = ','.join(f'{c + d:.2f}' for d in (-1.2, -0.9, -0.6, -0.45, -0.3, -0.2, -0.13, -0.07, -0.03, 0.0, 0.07, 0.15))
     subprocess.run(['py', '-3', 'tools/sheet.py', src, f"{out}{k['id']}.sheet.png", '--times', times], check=True)
+    ctx = ','.join(f'{c + d:.2f}' for d in (-3.0, -2.85, -2.7, -2.55, -2.4, -2.25, -2.1, -1.95, -1.8, -1.65, -1.5, -1.35))
+    subprocess.run(['py', '-3', 'tools/sheet.py', src, f"{out}{k['id']}.context.png", '--times', ctx], check=True)
+    fine = ','.join(f'{c + d:.3f}' for d in (-0.45, -0.40, -0.35, -0.30, -0.25, -0.20, -0.15, -0.10, -0.05, 0.0, 0.05, 0.10))
+    subprocess.run(['py', '-3', 'tools/sheet.py', src, f"{out}{k['id']}.fine.png", '--times', fine], check=True)
     print(k['id'], 'ok')

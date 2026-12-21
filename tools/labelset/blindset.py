@@ -28,6 +28,8 @@ def ids(prefix, xs):
 def copy(lid, nid):
     shutil.copy(f'{M}clips/{lid}.sheet.png', f'{W}{nid}.coarse.png')
     shutil.copy(f'{M}clips/{lid}.fine.png', f'{W}{nid}.fine.png')
+    if os.path.exists(f'{M}clips/{lid}.context.png'):
+        shutil.copy(f'{M}clips/{lid}.context.png', f'{W}{nid}.context.png')
     if use_digest:
         shutil.copy(f'{M}digest/{lid}.md', f'{W}{nid}.digest.md')
 
