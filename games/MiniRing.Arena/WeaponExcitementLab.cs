@@ -57,6 +57,11 @@ internal static class WeaponExcitementLab
     /// <summary>動画の右下に脳の経路（技・受けの枠…）を出さない（<c>--blind 1</c>）。人やエージェントが見た目だけで判断する検証の動画用（docs/WEAPON_DEFENSE.md §32）。</summary>
     internal static bool Blind { get; set; }
 
+    /// <summary>刃の軌道の幾何の記録（<see cref="MiniRing.Training.SwingGeometryLedger"/>）を書く場所（--geom）。</summary>
+    internal static string? GeomDir { get; set; }
+
+    internal static int GeomEvery { get; set; } = 1;
+
     /// <summary>台帳の歩の間隔 [歩]（<c>--ledger-every</c>、既定 1 = 1/60 秒ごと）。</summary>
     internal static int LedgerEvery { get; set; } = 1;
 
@@ -101,6 +106,8 @@ internal static class WeaponExcitementLab
         RecordPath = o.Get("video");
         LedgerDir = o.Get("ledger");
         Blind = o.Get("blind") is "1" or "true";
+        GeomDir = o.Get("geom");
+        GeomEvery = o.Int("geom-every", 1, min: 1);
         LedgerEvery = o.Int("ledger-every", 1, min: 1);
         CommandLine = "weaponexcitement " + string.Join(' ', Environment.GetCommandLineArgs().SkipWhile(a => a != "weaponexcitement").Skip(1));
         TraceEvery = o.Int("trace-every", 12, min: 1);
@@ -293,6 +300,16 @@ internal static class WeaponExcitementLab
         var switched = false;
         using var recorder = RecordPath is null ? null : new FrameRecorder(RecordPath, 1280, 720, 30) { Footer = $"{MiniRing.Training.DefenseLedgerMeta.Versions}  |  {FrameRecorder.ShortCommand(CommandLine)}" };
         var ledger = LedgerDir is null ? null : new MiniRing.Training.DefenseLedger(game, LedgerEvery);
+        StreamWriter? geomFile = null;
+        if (GeomDir is { } gdir)
+        {
+            Directory.CreateDirectory(gdir);
+            geomFile = new StreamWriter(Path.Combine(gdir, MiniRing.Training.SwingGeometryLedger.FileName(red.Id, blue.Id, seed)), false, new UTF8Encoding(false));
+        }
+
+        using var geomOut = geomFile;
+        var geom = geomFile is null ? null : new MiniRing.Training.SwingGeometryLedger(game, geomFile, GeomEvery);
+        geom?.WriteHeader(new Dictionary<string, string> { ["command"] = CommandLine, ["red"] = red.Id, ["blue"] = blue.Id, ["seed"] = seed.ToString(CultureInfo.InvariantCulture), ["versions"] = MiniRing.Training.DefenseLedgerMeta.Versions });
         var bladeHistory = new List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip, string State)>();
         for (var i = 0; i < steps; i++)
         {
@@ -311,6 +328,7 @@ internal static class WeaponExcitementLab
             }
 
             ledger?.Observe(t);
+            geom?.Observe(t);
             recorder?.Frame(game, t, $"{red.Id} vs {blue.Id}  種 {seed}", $"{t:0.00} s", Blind ? string.Empty : $"赤 {PathText(game.PlayerControl)} | 青 {PathText(game.CpuControl)}", (game.Player.HeadPosition + game.Cpu.HeadPosition) * 0.5f);
             if (i % 6 == 0)
             {
