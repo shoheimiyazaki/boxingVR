@@ -2006,6 +2006,7 @@ public sealed partial class Fighter
         LastCommand = command;
         TickCondition(dt);
         TickVitalSigns(dt);
+        TickShortfall(dt);
         var grounded = TryFindGround(out var height);
         foreach (var arm in _arms)
         {
@@ -2700,7 +2701,36 @@ public sealed partial class Fighter
     /// まっすぐ立ったときの骨盤の地面からの高さ。脚を失った分（<see cref="LegShortfall"/>）だけ低い: 短い脚の端が床に着く高さ。
     /// 骨盤が床に座る高さ（骨盤の箱の半分）より下へは行かない。
     /// </summary>
-    private float StandTargetHeight => MathF.Max(MathF.Max(1e-3f, HalfExtents.Pelvis.Y), (_standHeight * _tuning.StandHeightRatio) - LegShortfall);
+    private float StandTargetHeight => MathF.Max(MathF.Max(1e-3f, HalfExtents.Pelvis.Y), (_standHeight * _tuning.StandHeightRatio) - _fallenShortfall);
+
+    /// <summary>
+    /// 腰の目標の高さへ入れた、脚を失って短くなった分 [m]（<see cref="LegShortfall"/> を追う）。支えを失った体は重さで落ちるだけなので、
+    /// 目標は自由落下より速くは下げない。立つ脚の IK は腰の目標の高さを基準に解くので、目標を一度に下げると、切った瞬間に残った脚の膝が
+    /// 新しい低い構えへ折れ（脚のサーボの速さ 17.87 rad/s で約 0.1 秒）、骨盤がまだ高いうちに足が床を離れて倒れた（体の版 157 仮、LegLossTests。
+    /// 前のサーボの速さ 5.958 rad/s では膝が遅れて、たまたま落ちる体と揃っていた）。短くなる向きだけ追い、戻る向き（無いが）はすぐ合わせる。
+    /// </summary>
+    private float _fallenShortfall;
+
+    /// <summary><see cref="_fallenShortfall"/> を下げていく速さ [m/s]（落ち始めから重力で増える）。</summary>
+    private float _shortfallFallSpeed;
+
+    private void TickShortfall(float dt)
+    {
+        var target = LegShortfall;
+        if (target <= _fallenShortfall)
+        {
+            _fallenShortfall = target;
+            _shortfallFallSpeed = 0f;
+            return;
+        }
+
+        _shortfallFallSpeed += MathF.Abs(_world.Gravity.Y) * dt;
+        _fallenShortfall = MathF.Min(target, _fallenShortfall + (_shortfallFallSpeed * dt));
+        if (_fallenShortfall >= target)
+        {
+            _shortfallFallSpeed = 0f;
+        }
+    }
 
     /// <summary>
     /// 脚が骨盤を床から持ち上げられない（両脚が付け根近くで無い）: 骨盤が体を支える座面になっている。その骨盤が床に着いていてもダウンとは見ない
