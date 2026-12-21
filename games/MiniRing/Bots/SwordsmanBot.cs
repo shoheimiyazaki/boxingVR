@@ -61,6 +61,8 @@ namespace MiniRing.Bots;
 /// <param name="Early">早く決める守り（20 の (6)）: 予備動作から読んだ打ち（<paramref name="Forecast"/>）は、読みの地平 <paramref name="Horizon"/> で切らず、
 /// 読んだ軌道の着く時（<see cref="SwingForecast.Arrival"/>）まで見る。振りかぶりの頂きの前に読めた打ちで、外しの足を早く始める。</param>
 /// <param name="GuessAccel">見込みの守りで、自分の体を歩いて運ぶ加速度の見込み [m/s²]（体の歩く加速度の上限 <see cref="FighterTuning.MaxMoveAccel"/> と同じ 6）。</param>
+/// <param name="Overhead">頭の上から降る刃を、肩を中心にした弧として進めて読む（2026-12-21、ユーザーの指摘: 背の高い相手が真上から振り下ろす刃は、まっすぐに進めた読みでは頭の上を通り過ぎると見え、当たる 0.06 秒前まで見つからない）。弧の読みは頭の上の領域だけに使う（<see cref="WeaponDefense.Read"/>）。false なら今までの読みだけ（旧）。</param>
+/// <param name="Lift">降ってくる刃を上へ弾く（2026-12-21、ユーザーの指摘: 降る刃を能動的に弾くように上へ振る）: 受けの手の目標を、来る刃の下向きの速さの割合（下向きの成分 / 速さ）× この値 [腕の長さ] だけ上へずらし、手が上へ動いたまま刃に当たるようにする（受けの接触の点より先を目標にして、手に上向きの速さを持たせる）。種類の分岐は無く、来る向きの下向き成分の連続の量。0 なら今までの受け（旧）。</param>
 /// <param name="Closing">見込みの守りで、相手が振る間に踏み込む分 [腕の長さ]（ユーザーの指摘 2026-12-20: 振りかぶって間合いへ入ってくる刃は、入ってから読むのでは遅い。踏み込みの飛び込みは 0.3 s で 1.5 m ほど進む）: 相手の刃の届く範囲（肩からの球）をこの分だけ広げて見る。0 なら今までの届く範囲だけ（旧）。</param>
 /// <param name="RaceLead">打ちの競りで、相手が先に着くとみなす時間の差 [s]（相手が先に打っても、自分の打ちがこの時間のうちに着くなら打ち切らない）。</param>
 /// <param name="BlockMargin">足と頭で外せると読む打ちでも、届く範囲の外へ出る余裕がこの深さ [腕の長さ] に満たない（ぎりぎり間に合う）なら刃を出す（<see cref="BlockWhenExposed"/> の判定を、届く範囲の縁を <paramref name="BlockMargin"/> だけ広げて測る）。
@@ -73,7 +75,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Adaptive = false, float LoadSpeed = 7.150f, float YieldAngle = 1.1f, float YieldDistance = 0.08f, float CounterClearance = 0.6f, float CounterTime = 0.2014f,
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
-    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f)
+    bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -122,6 +124,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(RaceLead, -0.5f, 1f, "Defense.RaceLead");
         WeaponStyle.InRange(GuessAccel, 0.5f, 60f, "Defense.GuessAccel");
         WeaponStyle.InRange(Closing, 0f, 6f, "Defense.Closing");
+        WeaponStyle.InRange(Lift, 0f, 1f, "Defense.Lift");
         Shape?.Validate();
         return this;
     }
@@ -216,7 +219,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     private readonly float _rate;
     private readonly float _walkSpeed;
     private readonly float _maxTwist;
-    private readonly SwordDefense _defense;
+    private SwordDefense _defense;
     private readonly float _bladeLength;
     private readonly float _spacing;
     private readonly float _opponentReach;
@@ -310,6 +313,46 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
 
     /// <summary>相手の武器が上へ構えられている間だけ守りの構えへ重ねる寄せ方（<see cref="WeaponStyle.RaisedStance"/>）。null なら重ねない。</summary>
     public GuardStance? RaisedStance { get; init; }
+
+    /// <summary>今の歩の <see cref="RaisedStance"/> の重み（0〜1。重ねていない・相手の武器が見えない間は 0）。測る・見せる用で、判断には使わない。</summary>
+    public float RaisedWeightNow { get; private set; }
+
+    /// <summary>今の守りの構えの目標（基の構え + 距離の寄せ + <see cref="RaisedStance"/>。腕の長さの単位、体の枠）。測る用で、判断には使わない。</summary>
+    public MotionFrame GuardTarget => _guardNow;
+
+    /// <summary>重みが半分以上だった時間の合計 [s]（測る用）。</summary>
+    public float RaisedSeconds { get; private set; }
+
+    /// <summary>重みが半分以上の状態が今まで続いている時間 [s]（続いていなければ -1。測る用）。</summary>
+    public float RaisedFor => _raisedSince < 0f ? -1f : _time - _raisedSince;
+
+    /// <summary>重みが最後に半分以上だった時から [s]（一度も無ければ -1。測る用）。</summary>
+    public float RaisedAgo => _raisedLast < 0f ? -1f : _time - _raisedLast;
+
+    /// <summary>この脳が動いていた時間 [s]（<see cref="RaisedSeconds"/> の分母。測る用）。</summary>
+    public float ActiveSeconds => _time;
+
+    private float _raisedSince = -1f;
+    private float _raisedLast = -1f;
+
+    private void NoteRaised(float weight, float dt)
+    {
+        RaisedWeightNow = weight;
+        if (weight >= 0.5f)
+        {
+            RaisedSeconds += dt;
+            if (_raisedSince < 0f)
+            {
+                _raisedSince = _time;
+            }
+
+            _raisedLast = _time;
+        }
+        else
+        {
+            _raisedSince = -1f;
+        }
+    }
 
     /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。踏み込み（<see cref="Lunge"/>）があれば、休む間は間合いの際（<see cref="Edge"/>）で待つ。</summary>
     public float StandOff { get; }
@@ -461,6 +504,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
 
     /// <summary>この剣士の守りの値（教科書 ＋ 教育。読むだけの道具が同じ値で読み直すため）。</summary>
     public SwordDefense Defense => _defense;
+
+    /// <summary>道具用: 守り方を途中から差し替える（同じ試合の途中の瞬間から別の守り方を試す。<c>weaponexcitement --switch</c>）。試合の遊びでは呼ばない。</summary>
+    public void SwapDefense(Func<SwordDefense, SwordDefense> change) => _defense = change(_defense);
 
     /// <summary>
     /// 守りの 1 歩の計画（読むだけの道具 <c>forecastaudit</c> が、受けた打ちを「見込みで外せない・読み違い・体が遅れた」に分けるため。試合は変えない）。
@@ -1170,12 +1216,16 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         _stepDt = dt;
         _distance = distance;
         _guardNow = Stance is { } stance ? stance.Apply(_guard, stance.Weight(distance), _spacing) : _guard;
+        var raisedWeight = 0f;
         if (RaisedStance is { } raised && sense.OpponentBlade.Present)
         {
             // 相手の武器（柄・切っ先の高い方）が自分の胸より上へ上がっている高さ [腕の長さ]。重みは距離と高さから連続に決まる。
             var height = (MathF.Max(sense.OpponentBlade.Hilt.Y, sense.OpponentBlade.Tip.Y) - sense.Self.Origin.Y) / MathF.Max(1e-3f, sense.ArmReach);
-            _guardNow = raised.Apply(_guardNow, raised.Weight(distance, height), _spacing);
+            raisedWeight = raised.Weight(distance, height);
+            _guardNow = raised.Apply(_guardNow, raisedWeight, _spacing);
         }
+
+        NoteRaised(raisedWeight, dt);
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
         ReadEdge(sense, face, dt);
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists);
@@ -1912,7 +1962,23 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         }
 
         var from = sense.SelfWeapon.Held && sense.SelfWeapon.Grip != default ? sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach : _guardNow.Right; // 握っていなければ構えの手から（前の受けの手ではない）
-        return WeaponDefense.ReachableParry(sense, threat, _defense, ideal, from, currentBlade, _guardNow, blade, _spacing, RearLength ?? float.NaN, _time - _blowTime);
+        return Lifted(WeaponDefense.ReachableParry(sense, threat, _defense, ideal, from, currentBlade, _guardNow, blade, _spacing, RearLength ?? float.NaN, _time - _blowTime), threat);
+    }
+
+    /// <summary>
+    /// 降る刃を上へ弾く（<see cref="SwordDefense.Lift"/>）: 受けの両手の目標を、来る刃の下向きの割合 × <see cref="SwordDefense.Lift"/> だけ上へずらす（刃の向きは変えない）。
+    /// 手が受けの点へ着いて止まるのでなく、上へ動いたまま来る刃に当たる（当たって押し返す速さ）。
+    /// </summary>
+    private MotionFrame? Lifted(MotionFrame? frame, in WeaponThreat threat)
+    {
+        if (frame is not { } parry || _defense.Lift <= 0f || threat.Velocity.LengthSquared() < 1e-10f)
+        {
+            return frame;
+        }
+
+        var down = MathF.Max(0f, -Vector3.Normalize(threat.Velocity).Y);
+        var shift = new Vector3(0f, _defense.Lift * down, 0f);
+        return parry with { Right = parry.Right + shift, Left = parry.Left + shift };
     }
 
     /// <summary>

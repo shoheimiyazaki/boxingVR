@@ -35,6 +35,15 @@ internal static class HoldPose
         var head = game.Player.HeadPosition;
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"頭 {head.Y:0.00} m、刀の先 高さ {tip.Y:0.00} m（頭との差 {tip.Y - head.Y:+0.00;-0.00}）、刀の位置 高さ {state.Position.Y:0.00} m（頭との差 {state.Position.Y - head.Y:+0.00;-0.00}）"));
+        // 頭に対する刃の位置と向き（体の枠、腕の長さ。weaponexcitement --trace-stance と同じ量）: 構えができているかの判定に使う。
+        var frame = game.Player.Frame;
+        var reach = game.Player.ArmReach;
+        var headL = frame.WorldToLocal(head) / reach;
+        var gripL = frame.WorldToLocal(state.Position + Vector3.Transform(Weapon.GripOf(sword.Kind), state.Orientation)) / reach;
+        var tipL = frame.WorldToLocal(tip) / reach;
+        var gr = gripL - headL;
+        var tr = tipL - headL;
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"頭から見た 握り({gr.X:0.00},{gr.Y:0.00},{gr.Z:0.00}) 切っ先({tr.X:0.00},{tr.Y:0.00},{tr.Z:0.00})（体の右,上,前 / 腕の長さ）"));
         return 0;
     }
 }
