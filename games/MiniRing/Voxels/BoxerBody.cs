@@ -1310,10 +1310,13 @@ public sealed partial class BoxerBody
     public static IReadOnlyList<byte> TrunkOrgans { get; } = [BoxerAnatomy.Heart, BoxerAnatomy.Lung, BoxerAnatomy.Liver, BoxerAnatomy.Gut];
 
     /// <summary>臓器の置き場所: どの部位の格子の、どこ（格子のローカルの重心）に、どれだけの大きさ（同じ体積の球の半径）で。</summary>
-    private readonly record struct OrganSite(VoxelPart Part, byte Organ, Vector3 LocalCentroid, float Radius);
+    private readonly record struct OrganSite(VoxelPart Part, byte Organ, Vector3 LocalCentroid, float Radius, int Cells = 0);
 
     private readonly List<OrganSite> _organSites = [];
     private readonly Dictionary<byte, float> _bruise = [];
+
+    /// <summary>臓器ごとの、裂けて失った割合（0..1、恒久的。<see cref="Bruise"/> の 1 回の打撲が上限を越えた分から）。</summary>
+    private readonly Dictionary<byte, float> _rupture = [];
 
     private void AddOrganSites(VoxelPart part)
     {
@@ -1342,7 +1345,7 @@ public sealed partial class BoxerBody
             {
                 var centroid = (sum / count * grid.CellSize) - grid.HalfExtents;
                 var volume = count * grid.CellSize.X * grid.CellSize.Y * grid.CellSize.Z;
-                _organSites.Add(new OrganSite(part, organ, centroid, MathF.Cbrt(3f * volume / (4f * MathF.PI))));
+                _organSites.Add(new OrganSite(part, organ, centroid, MathF.Cbrt(3f * volume / (4f * MathF.PI)), count));
             }
         }
     }
@@ -1352,8 +1355,13 @@ public sealed partial class BoxerBody
     /// <c>energy × perJoule × exp(−d / falloff)</c> だけ打撲が増える（0..1 で頭打ち）。衝撃は組織を伝わるうちに減る（距離の指数で）。
     /// 臓器の名前で場合分けしない: どの臓器が効くかは、当たった所との位置関係だけで決まる。
     /// </summary>
+    /// <para>
+    /// 1 回の打撲の量（dose）が上限の 1 を越えた分は、組織が伸びきって裂ける（docs/plans/STAGES_PLAN.md 段 S1: 高い所から落ちた体の内臓の破裂）:
+    /// その置き場所の臓器のうち (dose − 1) × <paramref name="rupturePerExcess"/>（1 まで）の割合を恒久的に失う（<see cref="OrganLoss"/>・<see cref="DeathCause"/> が数える）。
+    /// 打撲が続けて積もっても裂けない（1 回の衝撃の大きさだけで決まる）。拳のいちばん重い 1 発（≈ 280 J）が真上に入った量が ≈ 1.3 で、ほとんど裂けない。
+    /// </para>
     /// <returns>臓器ごとの打撲の増え分（0 のものは含まない）。</returns>
-    public IReadOnlyDictionary<byte, float> Bruise(Vector3 point, float energy, float perJoule, float falloff)
+    public IReadOnlyDictionary<byte, float> Bruise(Vector3 point, float energy, float perJoule, float falloff, float rupturePerExcess = 0f)
     {
         var added = new Dictionary<byte, float>();
         if (energy <= 0f)
@@ -1366,6 +1374,13 @@ public sealed partial class BoxerBody
             var center = Vector3.Transform(site.LocalCentroid, site.Part.Body.GridToWorld());
             var depth = MathF.Max(0f, Vector3.Distance(point, center) - site.Radius);
             var dose = energy * perJoule * MathF.Exp(-depth / MathF.Max(1e-4f, falloff));
+            if (dose > 1f && rupturePerExcess > 0f && site.Cells > 0)
+            {
+                var total = Initial(site.Organ);
+                var torn = MathF.Min(1f, (dose - 1f) * rupturePerExcess) * site.Cells / MathF.Max(1, total);
+                _rupture[site.Organ] = MathF.Min(1f, _rupture.GetValueOrDefault(site.Organ) + torn);
+            }
+
             var before = _bruise.GetValueOrDefault(site.Organ);
             var after = MathF.Min(1f, before + dose);
             if (after > before)
@@ -1488,7 +1503,7 @@ public sealed partial class BoxerBody
     /// <summary>臓器の今の打撲（0..1、一時的）。</summary>
     public float BruiseOf(byte organ) => _bruise.GetValueOrDefault(organ);
 
-    /// <summary>臓器が削られた割合（0..1、恒久的）。</summary>
+    /// <summary>臓器が削られた・裂けた割合（0..1、恒久的）。</summary>
     public float OrganLoss(byte organ)
     {
         int left = 0, start = 0;
@@ -1498,7 +1513,22 @@ public sealed partial class BoxerBody
             start += part.Body.Grid.Initial(organ);
         }
 
-        return start == 0 ? 0f : Math.Clamp(1f - ((float)left / start), 0f, 1f);
+        return start == 0 ? 0f : Math.Clamp(1f - ((float)left / start) + _rupture.GetValueOrDefault(organ), 0f, 1f);
+    }
+
+    /// <summary>臓器の裂けて失った割合（0..1、恒久的。<see cref="Bruise"/>）。</summary>
+    public float RuptureOf(byte organ) => _rupture.GetValueOrDefault(organ);
+
+    /// <summary>臓器の始めのセルの数（体のすべての部位の和）。</summary>
+    private int Initial(byte organ)
+    {
+        var start = 0;
+        foreach (var part in _parts)
+        {
+            start += part.Body.Grid.Initial(organ);
+        }
+
+        return start;
     }
 
     /// <summary>
@@ -1517,6 +1547,46 @@ public sealed partial class BoxerBody
 
     /// <summary>切り落とされた破片。</summary>
     public IReadOnlyList<VoxelPart> Fragments => _fragments;
+
+    /// <summary>骨が断たれて部位から分かれた破片の、元の部位・切った軸・破片の格子の 0 が元の格子のどの薄切りか（VoxelGrid.Split と同じ写し方）。</summary>
+    private readonly Dictionary<VoxelPart, (VoxelPart Source, int Axis, int From)> _brokenFrom = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>部位 <paramref name="part"/> から骨が断たれて分かれた破片があるか。</summary>
+    public bool HasBrokenOff(VoxelPart part) => _brokenFrom.Values.Any(o => ReferenceEquals(o.Source, part));
+
+    /// <summary>
+    /// 部位 <paramref name="part"/> の作ったときのセル <paramref name="index"/> が、骨が断たれて分かれた破片へ移り、そこにまだ物質として残っていれば、その破片
+    /// （出血のモデルが、肉でぶら下がる先へ移った動脈の壁を、まだつながっていると数えるため）。移っていない・残っていなければ null。
+    /// </summary>
+    public VoxelPart? MovedCellHolder(VoxelPart part, int index)
+    {
+        ArgumentNullException.ThrowIfNull(part);
+        if (_brokenFrom.Count == 0)
+        {
+            return null;
+        }
+
+        var (x, y, z) = part.Body.Grid.Coordinates(index);
+        foreach (var (piece, origin) in _brokenFrom)
+        {
+            if (!ReferenceEquals(origin.Source, part))
+            {
+                continue;
+            }
+
+            var grid = piece.Body.Grid;
+            var (w, h, d) = grid.Dimensions;
+            var px = origin.Axis == 0 ? x - origin.From : x;
+            var py = origin.Axis == 1 ? y - origin.From : y;
+            var pz = origin.Axis == 2 ? z - origin.From : z;
+            if (px >= 0 && py >= 0 && pz >= 0 && px < w && py < h && pz < d && grid.AtIndex(grid.Index(px, py, pz)) != 0)
+            {
+                return piece;
+            }
+        }
+
+        return null;
+    }
 
     public VoxelPart? PartOf(int bodyId) => _byBody.GetValueOrDefault(bodyId);
 
@@ -1683,7 +1753,7 @@ public sealed partial class BoxerBody
                 start += part.Body.Grid.Initial((byte)m);
             }
 
-            if (start > 0 && left < _deathFraction * start)
+            if (start > 0 && left - (_rupture.GetValueOrDefault((byte)m) * start) < _deathFraction * start)
             {
                 return material.Name;
             }
@@ -1757,31 +1827,28 @@ public sealed partial class BoxerBody
         int? far = _holdsFarEnd.Contains(bodyId) ? (part.DistalHigh ? span.High + 1 : span.Low - 1) : null;
         var (low, high) = part.DistalHigh ? ((int?)near, far) : (far, (int?)near);
         var grid = part.Body.Grid;
-        var slice = grid.FindBoneBreak(axis, fromHigh: !part.DistalHigh, low, high) ?? EmptyJointSlice(grid, _originals[part].Materials, axis, span, part.DistalHigh, far is not null);
+        var slice = grid.FindBoneBreak(axis, fromHigh: !part.DistalHigh, low, high);
         return slice is { } at ? BreakAt(part, axis, at, bent: false) : null;
     }
 
     /// <summary>
-    /// 遠い側の関節（肘・膝・足首）を受けている、骨の端のすぐ先のスライス（骨と関節の間の肉と靭帯）が、まるごと無くなっていればそのスライス
-    /// （無ければ null）。そこでは関節が何も受けていない（肘の肉が斬り取られた上腕の先に、前腕が付いていてはいけない）。
-    /// 骨の端に接したスライスだけを見る: その先の丸い端のスライスは数セルしかなく、かすっただけで空になる（それで腕が外れてはいけない）。
-    /// 体に近い側（肩・股）は見ない: そこで分けると、関節とサーボに付いた元の部位に数セルしか残らない（骨の端が削られれば FindBoneBreak が見る）。
+    /// 遠い側の関節（肘・膝・足首）をつなぐ肉が、掛かる力に耐えきれずにちぎれた（<see cref="JointHold"/> が下回った）: 骨の端のすぐ先の
+    /// スライスで部位を分けて関節を外す（骨の断ちと同じ <see cref="BreakAt"/> の道。先の端のセルは数セルしかなく、破片は無いのがふつう。
+    /// 肉の橋は無い: つなぎはちぎれた）。部位が遠い側の関節を受けていない・先のスライスが格子の外なら null。
+    /// （2026-12-17: 以前は骨の端の先の 1 スライスが空になれば切っていた `EmptyJointSlice`。そのスライスは 1 セルしか無く、肘の保持力の 8% を担う
+    /// だけのセルが削れただけで腕が落ちた: docs/plans/ELBOW_SEVER_DESIGN.md）
     /// </summary>
-    private static int? EmptyJointSlice(VoxelGrid grid, byte[] original, int axis, (int Low, int High) span, bool distalHigh, bool holdsFarEnd)
+    public BoneBreak? BreakJointTorn(int bodyId)
     {
-        var slices = axis == 0 ? grid.Dimensions.X : axis == 1 ? grid.Dimensions.Y : grid.Dimensions.Z;
-        var filled = new int[slices];
-        var had = new int[slices];
-        for (var i = 0; i < grid.CellCount; i++)
+        if (!_byBody.TryGetValue(bodyId, out var part) || part.SeverAxis is not { } axis || !_boneSpan.TryGetValue(bodyId, out var span) || !_holdsFarEnd.Contains(bodyId))
         {
-            var (x, y, z) = grid.Coordinates(i);
-            var s = axis == 0 ? x : axis == 1 ? y : z;
-            filled[s] += grid.MaterialAt(i) != 0 ? 1 : 0;
-            had[s] += original[i] != 0 ? 1 : 0;
+            return null;
         }
 
-        var next = distalHigh ? span.High + 1 : span.Low - 1;
-        return holdsFarEnd && next >= 0 && next < slices && filled[next] == 0 && had[next] > 0 ? next : null;
+        var grid = part.Body.Grid;
+        var slices = axis == 0 ? grid.Dimensions.X : axis == 1 ? grid.Dimensions.Y : grid.Dimensions.Z;
+        var next = part.DistalHigh ? span.High + 1 : span.Low - 1;
+        return next >= 0 && next < slices ? BreakAt(part, axis, next, bent: false) : null;
     }
 
     /// <summary>
@@ -1894,6 +1961,7 @@ public sealed partial class BoxerBody
             piece.BeamAxis = axis; // 破片も骨で曲げを受ける梁（武器のように Snap で飛ばない。破片はそれ以上は分けない）
             fragment = new VoxelPart(part.Kind, piece, VoxelVolume.For(piece.Grid), axis, part.DistalHigh, body.BodyId);
             _fragments.Add(fragment);
+            _brokenFrom[fragment] = (part, axis, part.DistalHigh ? slice + 1 : 0);
             NeckBroken |= part.Kind == BodyPartKind.Head; // 首は 1 度だけ折れる（つながりで分かれた頭の欠片は数えない: SplitDisconnected）
             _originals[fragment] = Original.Slice(parentOriginal, grid, piece.Grid, axis, part.DistalHigh ? slice + 1 : 0, earlierCut, part.DistalHigh);
             Matrix4x4.Invert(piece.GridToWorld(), out var toPiece);

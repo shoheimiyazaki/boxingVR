@@ -1,0 +1,17 @@
+{
+ "jin": {
+  "Defense": {
+   "InterceptGap": 0.8
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "InterceptGap": 0.8
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "InterceptGap": 0.8
+  }
+ }
+}

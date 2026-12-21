@@ -261,6 +261,16 @@ public sealed partial class Fighter
         return new Vector2(plan.X - ball.X, plan.Z - ball.Z).Length();
     }
 
+    /// <summary>診断: i 番目の足の母指球の実際の位置（水平面、<c>footlag</c>）。</summary>
+    internal Vector2 DiagBall(int i) => BallOnGround(_legParts[i]);
+
+    /// <summary>診断: i 番目の足の、足の運びが計画した今の母指球の位置（水平面。踏み出している足は宙の途中、<c>footlag</c>）。</summary>
+    internal Vector2 DiagPlannedBall(int i)
+    {
+        var plan = _footwork.Pose(i).Ball;
+        return new Vector2(plan.X, plan.Z);
+    }
+
     /// <summary>診断: 荷重の門で待っている足（なければ -1）。</summary>
     internal int DiagWaitingFoot => _footwork.WaitingFoot;
 

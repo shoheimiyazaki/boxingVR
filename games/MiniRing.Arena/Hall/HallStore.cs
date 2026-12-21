@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using MiniRing.Characters;
@@ -30,10 +30,13 @@ internal sealed class HallStore
     /// <param name="FirstPoints">0 でなければ、殿堂の全部の試合（総当たり・関門・練習）を最初の決定的な一撃で終える（<see cref="RosterLeague.FirstBlow"/>）。
     /// 間合い・拍子・立ち回りを測る殿堂（2026-12-17、ユーザーの判断）。</param>
     /// <param name="FirstGrace">最初の一撃の後に続ける秒。</param>
-    public sealed record Manifest(string Name, float Seconds, IReadOnlyList<Member> Members, int Gates = 0, float FirstPoints = 0f, float FirstGrace = 0f)
+    /// <param name="Ippon">0 でなければ、殿堂の全部の試合を一本勝負（<see cref="MatchRules.Ippon"/>、有効打の得点の線 = これ）で行う。
+    /// 点は一本を取った側が 1、取られた側・相打ち・一本なしは 0（2026-12-19、ユーザーの指定「避けながら華麗に勝つ」剣の練習）。</param>
+    public sealed record Manifest(string Name, float Seconds, IReadOnlyList<Member> Members, int Gates = 0, float FirstPoints = 0f, float FirstGrace = 0f, float Ippon = 0f)
     {
         /// <summary>試合を終える決まり（無ければ全長）。</summary>
-        public RosterLeague.FirstBlow? FirstBlow => FirstPoints > 0f ? new RosterLeague.FirstBlow(FirstPoints, FirstGrace) : null;
+        public RosterLeague.FirstBlow? FirstBlow => Ippon > 0f ? new RosterLeague.FirstBlow(0f, 0f, Ippon)
+            : FirstPoints > 0f ? new RosterLeague.FirstBlow(FirstPoints, FirstGrace) : null;
     }
 
     /// <summary>次の関門の通し番号を取って目録に書く（試合を回す前に書く: 途中で止まっても同じ種を 2 度使わない）。</summary>
@@ -87,7 +90,7 @@ internal sealed class HallStore
     public string MemberPath(string id) => Path.Combine(Directory, "members", id, "fighter.json");
 
     /// <summary>新しい殿堂を作る。すでにあれば断る（黙って上書きしない）。</summary>
-    public static HallStore Create(string directory, string name, float seconds, float firstPoints = 0f, float firstGrace = 0f)
+    public static HallStore Create(string directory, string name, float seconds, float firstPoints = 0f, float firstGrace = 0f, float ippon = 0f)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         if (File.Exists(Path.Combine(directory, "hall.json")))
@@ -96,7 +99,7 @@ internal sealed class HallStore
         }
 
         System.IO.Directory.CreateDirectory(directory);
-        var store = new HallStore(directory, new Manifest(name, seconds, [], 0, firstPoints, firstPoints > 0f ? firstGrace : 0f));
+        var store = new HallStore(directory, new Manifest(name, seconds, [], 0, firstPoints, firstPoints > 0f ? firstGrace : 0f, ippon));
         store.Save();
         return store;
     }
@@ -152,6 +155,17 @@ internal sealed class HallStore
 
         System.IO.Directory.CreateDirectory(folder);
         File.WriteAllText(path, root.ToJsonString(Pretty));
+        // 脳のスクリプト（パッケージの mind/*.luau）も一緒に凍結する（docs/plans/LUAU_BRAIN_PLAN.md）
+        var mind = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(source))!, "mind");
+        if (System.IO.Directory.Exists(mind))
+        {
+            System.IO.Directory.CreateDirectory(Path.Combine(folder, "mind"));
+            foreach (var script in System.IO.Directory.GetFiles(mind, "*.luau"))
+            {
+                File.Copy(script, Path.Combine(folder, "mind", Path.GetFileName(script)));
+            }
+        }
+
         FighterCharacter loaded;
         try
         {

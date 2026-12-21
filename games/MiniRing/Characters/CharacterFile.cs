@@ -208,12 +208,13 @@ public static partial class CharacterFile
         WeaponKind.Staff => "staff",
         WeaponKind.Jo => "jo",
         WeaponKind.Bat => "bat",
+        WeaponKind.Lightsaber => "lightsaber",
         _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "名簿のキャラが握れる武器ではありません。"),
     };
 
     /// <summary>名簿のキャラが握れる武器（<see cref="WeaponName"/> が書ける種類）。</summary>
     public static IReadOnlyList<WeaponKind> Weapons { get; } =
-        [WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.IronSword, WeaponKind.WoodenClub, WeaponKind.Staff, WeaponKind.Jo, WeaponKind.Bat];
+        [WeaponKind.Katana, WeaponKind.Longsword, WeaponKind.IronSword, WeaponKind.WoodenClub, WeaponKind.Staff, WeaponKind.Jo, WeaponKind.Bat, WeaponKind.Lightsaber];
 
     private static JsonArray Color(Vector3 c) => [c.X, c.Y, c.Z];
 

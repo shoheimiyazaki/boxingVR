@@ -93,6 +93,12 @@
       <label class="row two">名簿から <select id="loadRoster"><option value="">（選ぶと下書きを置き換え）</option></select></label>
       <label class="row two">ファイルから <input type="file" id="loadFile" accept=".json,application/json"></label>
       <button id="newDraft">新しく作り直す</button>
+      <h2>ランダムで作る</h2>
+      <p class="hint">ゲームの作成画面と同じ生成です（顔・名前・体格。強さは体から出ます）。</p>
+      <button class="rnd" data-scope="all">全部ランダム</button>
+      <button class="rnd" data-scope="face">顔だけ</button>
+      <button class="rnd" data-scope="name">名前だけ</button>
+      <button class="rnd" data-scope="body">体だけ</button>
     </section>
 
     <section id="tab-body">
@@ -391,6 +397,15 @@ $('loadFile').onchange = async e => {
   catch (err) { $('err').textContent = err.message; }
 };
 $('newDraft').onclick = async () => newDraft();
+document.querySelectorAll('button.rnd').forEach(b => b.onclick = async () => {
+  try {
+    const keepId = draft.id;
+    const res = await api('/api/random', { scope: b.dataset.scope, draft });
+    // 名前を作り直さないときは id を変えない（保存先が変わらない）。
+    if (b.dataset.scope !== 'all' && b.dataset.scope !== 'name') res.draft.id = keepId;
+    await loadDraft(res.draft);
+  } catch (err) { $('err').textContent = err.message; }
+});
 
 async function newDraft() {
   const d = (await api('/api/new', { bodyType: 'standard', root: catalog.roots[0].id })).draft;

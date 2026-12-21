@@ -114,6 +114,8 @@ public sealed class InputSnapshot : IDisposable
     private readonly PressLatch<MouseButton> _mouseButtonReleases = new();
     private Vector2 _previousMousePosition;
     private float _accumulatedScroll;
+    private readonly System.Text.StringBuilder _typed = new();
+    private readonly object _typedGate = new();
 
     internal InputSnapshot(IInputContext context)
     {
@@ -130,6 +132,10 @@ public sealed class InputSnapshot : IDisposable
         {
             keyboard.KeyDown += (_, key, _) => _keyPresses.Note(key);
             keyboard.KeyUp += (_, key, _) => _keyReleases.Note(key);
+            keyboard.KeyChar += (_, character) =>
+            {
+                lock (_typedGate) { _typed.Append(character); }
+            };
         }
     }
 
@@ -181,6 +187,19 @@ public sealed class InputSnapshot : IDisposable
     /// </para>
     /// </summary>
     public IReadOnlyCollection<Key> KeysPressedThisFrame => _keyPresses.Pressed;
+
+    /// <summary>
+    /// The characters typed since the last <see cref="EndFrame"/>, in order (UTF-16 units; a surrogate pair arrives as two). These are the OS's text events, so
+    /// shifted keys, other layouts and characters an IME has committed arrive as the character they make — which a key state (<see cref="WasKeyPressed"/>) cannot say.
+    /// <b>For text fields only</b> (a name box): a game action asks about keys it has bound. Empty when nothing was typed.
+    /// </summary>
+    public string TypedText
+    {
+        get
+        {
+            lock (_typedGate) { return _typed.ToString(); }
+        }
+    }
 
     /// <summary>Every key that came back up this frame — the other half of a hold's duration.</summary>
     public IReadOnlyCollection<Key> KeysReleasedThisFrame => _keyReleases.Pressed;
@@ -291,6 +310,7 @@ public sealed class InputSnapshot : IDisposable
         _previousMousePosition = current;
         ScrollDelta = _accumulatedScroll;
         _accumulatedScroll = 0f;
+        lock (_typedGate) { _typed.Clear(); }
         _keyPresses.EndFrame();
         _mouseButtonPresses.EndFrame();
         _keyReleases.EndFrame();

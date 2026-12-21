@@ -1,0 +1,20 @@
+{
+ "jin": {
+  "Defense": {
+   "Arc": true,
+   "Lead": 0.0
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Arc": true,
+   "Lead": 0.0
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Arc": true,
+   "Lead": 0.0
+  }
+ }
+}

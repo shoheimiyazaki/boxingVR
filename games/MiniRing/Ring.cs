@@ -32,6 +32,18 @@ public sealed class Ring
     {
     }
 
+    /// <summary>
+    /// リングの無い会場（<see cref="Venues.Venue.Ring"/> が偽）の基準だけのリング: 当たりも見た目も作らず、会場の部品の位置の基準（面の中心）だけを持つ。
+    /// </summary>
+    public static Ring Bare(Vector3 center, float size, float surfaceHeight) => new(center, size, surfaceHeight);
+
+    private Ring(Vector3 center, float size, float surfaceHeight)
+    {
+        Center = center;
+        Size = size;
+        SurfaceHeight = surfaceHeight;
+    }
+
     private Ring(PhysicsWorld world, Vector3 center, float size, float surfaceHeight, float baseHeight, RingLayout? cage, bool openFloor)
     {
         ArgumentNullException.ThrowIfNull(world);

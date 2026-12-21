@@ -1,0 +1,201 @@
+{
+ "Name": "katana",
+ "Defense": {
+  "Enabled": true,
+  "BlockShare": 0.6,
+  "Horizon": 0.4196,
+  "Margin": 0.45,
+  "ThreatSpeed": 1.5,
+  "HoldTime": 0.5035,
+  "Counter": true,
+  "WatchFists": true,
+  "Mode": 3,
+  "Deflect": 0.52,
+  "Forte": 0.35,
+  "Lead": 0.2,
+  "StepDelay": 0.08392,
+  "HeadTime": 0.2518,
+  "Clearance": 0.6,
+  "Drive": 0.3,
+  "Bind": 0.3,
+  "Flat": false,
+  "Reach": true,
+  "Economy": 0.5,
+  "BlockWhenExposed": false,
+  "BlockMargin": 0.3,
+  "BlockStay": 0.5,
+  "InterceptGap": 0.4
+ },
+ "HitAndAway": null,
+ "Lunge": {
+  "Reach": 0.86,
+  "Landing": 0.3,
+  "Settle": 0.3,
+  "Ready": 0,
+  "Ease": 0.3,
+  "Damping": 0.5,
+  "Approach": 1.2
+ },
+ "Feet": {
+  "Length": -0.38,
+  "Width": 0.22,
+  "LeftToeDegrees": 6,
+  "RightToeDegrees": 0
+ },
+ "Aim": {
+  "Gain": 1,
+  "Lead": 0.6,
+  "MaxShift": 0.6,
+  "ForwardGain": 1,
+  "Extend": 0.25
+ },
+ "AutoAim": false,
+ "Clearance": null,
+ "Stance": {
+  "Raise": 0,
+  "Forward": 0,
+  "Inward": 0,
+  "Tilt": -0.4,
+  "Sink": 0.08,
+  "Turn": 0,
+  "Near": 1.2,
+  "Far": 2.4
+ },
+ "Pacing": {
+  "GripSlack": 0.25,
+  "AngleSlack": 0.6,
+  "Floor": 0.15,
+  "Lag": 0.5,
+  "Lead": 0.25
+ },
+ "Rest": 1.007,
+ "TechniqueWeights": {
+  "flow-kote-men": 0.5,
+  "flow-kubi-giri": 0
+ },
+ "Forms": {
+  "flow-men": {
+   "Reach": -0.06
+  },
+  "flow-kesa": {
+   "Reach": -0.25
+  },
+  "flow-gyaku-kesa": {
+   "Reach": -0.26
+  },
+  "flow-do": {
+   "Reach": -0.26
+  },
+  "flow-gyaku-do": {
+   "Reach": -0.29
+  },
+  "flow-kote": {
+   "Reach": -0.2
+  },
+  "flow-tsuki": {
+   "Reach": -0.16
+  },
+  "flow-tsubame": {
+   "Reach": -0.13
+  },
+  "flow-kirikaeshi": {
+   "Reach": -0.19
+  },
+  "flow-men-tsuki": {
+   "Reach": -0.03
+  },
+  "flow-kesa-gyaku-kesa": {
+   "Reach": -0.25
+  },
+  "flow-men-do": {
+   "Reach": -0.09
+  },
+  "flow-kote-men": {
+   "Reach": -0.23
+  },
+  "flow-do-gyaku-do": {
+   "Reach": -0.27
+  },
+  "flow-men-do-tsuki": {
+   "Reach": 0.07
+  },
+  "flow-kesa-gyaku-kesa-men": {
+   "Reach": -0.26
+  },
+  "flow-tsuki-gyaku-kesa": {
+   "Reach": -0.12
+  },
+  "flow-tsuka-ate": {
+   "Reach": 0.01
+  },
+  "flow-oshi-giri": {
+   "Reach": -0.02
+  },
+  "flow-hiki-do": {
+   "Reach": -0.09
+  },
+  "flow-katate-tsuki": {
+   "Reach": -0.4
+  }
+ },
+ "MinReach": 0.93,
+ "InnerMinReach": 0.2817,
+ "CloseWindow": 0.2254,
+ "Overrun": 0.2817,
+ "KeepReach": 0.35,
+ "ClubRange": 1.014,
+ "ClubRest": 1.007,
+ "ClubStandOff": 1.352,
+ "ClubExact": false,
+ "ClubSwingWeights": null,
+ "Ground": {
+  "Cut": {
+   "Name": "cut",
+   "Limb": 0,
+   "Duration": 1.091,
+   "Stand": 1.3,
+   "Reach": 0.95,
+   "Rise": 1.5,
+   "Pull": 0,
+   "WindElevation": 2.3,
+   "StrikeElevation": -0.75,
+   "Overshoot": 0.1,
+   "Dip": 0.3,
+   "Lean": 0.1,
+   "Spring": 1,
+   "MaxSink": null,
+   "StanceLean": 0,
+   "Through": 0,
+   "AimFrom": 1.5,
+   "AimTo": 1.5,
+   "Form": "uchi"
+  },
+  "Thrust": {
+   "Name": "thrust-down",
+   "Limb": 0,
+   "Duration": 1.007,
+   "Stand": 1.1,
+   "Reach": 0.95,
+   "Rise": 1.0,
+   "Pull": 0,
+   "WindElevation": -0.55,
+   "StrikeElevation": -1.15,
+   "Overshoot": 0.12,
+   "Dip": 0.3,
+   "Lean": 0.15,
+   "Spring": 1,
+   "MaxSink": null,
+   "StanceLean": 0,
+   "Through": 0,
+   "AimFrom": 1.5,
+   "AimTo": 1.5
+  },
+  "Variety": {
+   "kesa": 1,
+   "sweep": 1.5,
+   "juji": 0.5,
+   "sweep-cut": 0.5
+  },
+  "VarietyShare": 0.5
+ }
+}

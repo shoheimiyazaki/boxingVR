@@ -10,6 +10,15 @@ namespace Aigis.Physics.Voxels;
 public readonly record struct VoxelBreak(int Axis, int Slice, bool TakeHigh, float Ratio);
 
 /// <summary>
+/// 手の支え（2026-12-19、体の版 154）: 握られた物を、握りの点につながった質量 <paramref name="Mass"/> [kg]（腕と体の有効質量: 関節でつながった体が、その点に横から撃力を受けたときに
+/// 持つ質量）として梁に足す。握りは玉継手なので、点の質量（点まわりの回りの慣性なし）= 力は伝えるがモーメントは伝えない支え。
+/// 打撃の力と曲げの断面の応力は、物が自由に飛んでいる前提のとき（質量なし）より、手の質量が動きを止める分だけ握りの断面に集まる。
+/// </summary>
+/// <param name="LocalPoint">握りの点（格子の座標）。</param>
+/// <param name="Mass">握りに加わる質量 [kg]（物そのものを除く）。</param>
+public readonly record struct BeamHold(Vector3 LocalPoint, float Mass);
+
+/// <summary>
 /// A voxel body as a beam: how a blow bends it, and where it snaps. The body is free (nothing holds it but the blow), so
 /// the blow both pushes and turns it; every cell's inertia resists that, and the cross-section between the blow and the
 /// rest of the body carries the difference as a bending moment. The section's stiffness against bending (its second
@@ -49,22 +58,23 @@ public static class VoxelBending
     /// yields, it never snaps the beam.
     /// </param>
     /// <param name="tensileScale">Positive multiplier on the section's tensile limit.</param>
-    public static VoxelBreak? FindBreak(VoxelGrid grid, Vector3 point, Vector3 force, int? beamAxis = null, bool loadBearingOnly = false, (int Low, int High)? candidates = null, float tieActivation = 0f, float tensileScale = 1f)
-        => Worst(grid, point, force, beamAxis, loadBearingOnly, candidates, tieActivation, tensileScale, minRatio: 1f);
+    /// <param name="hold">A hand holding the body (null: the body flies free), see <see cref="BeamHold"/>.</param>
+    public static VoxelBreak? FindBreak(VoxelGrid grid, Vector3 point, Vector3 force, int? beamAxis = null, bool loadBearingOnly = false, (int Low, int High)? candidates = null, float tieActivation = 0f, float tensileScale = 1f, BeamHold? hold = null)
+        => Worst(grid, point, force, beamAxis, loadBearingOnly, candidates, tieActivation, tensileScale, minRatio: 1f, hold);
 
     /// <summary>
     /// The most strained cross-section, as <see cref="FindBreak"/> finds it but whether or not it snaps (<see cref="VoxelBreak.Ratio"/> may be
     /// below 1: how close the blow came to breaking it). Null when nothing carries a section. For diagnostics: the same sums as <see cref="FindBreak"/>,
     /// which returns this result exactly when its ratio is above 1.
     /// </summary>
-    public static VoxelBreak? WorstBend(VoxelGrid grid, Vector3 point, Vector3 force, int? beamAxis = null, bool loadBearingOnly = false, (int Low, int High)? candidates = null, float tieActivation = 0f, float tensileScale = 1f)
-        => Worst(grid, point, force, beamAxis, loadBearingOnly, candidates, tieActivation, tensileScale, minRatio: 0f);
+    public static VoxelBreak? WorstBend(VoxelGrid grid, Vector3 point, Vector3 force, int? beamAxis = null, bool loadBearingOnly = false, (int Low, int High)? candidates = null, float tieActivation = 0f, float tensileScale = 1f, BeamHold? hold = null)
+        => Worst(grid, point, force, beamAxis, loadBearingOnly, candidates, tieActivation, tensileScale, minRatio: 0f, hold);
 
     // Jitted fully optimised from the start (no tiering, so no on-stack replacement): with OSR the old per-cell version of this method
     // crashed with an AccessViolationException in long matches (.NET 10.0.4xx), and with the dynamic PGO under parallel matches
     // (2026-11-24). Kept for the beam version: the arithmetic is the same either way.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
-    private static VoxelBreak? Worst(VoxelGrid grid, Vector3 point, Vector3 force, int? beamAxis, bool loadBearingOnly, (int Low, int High)? candidates, float tieActivation, float tensileScale, float minRatio)
+    private static VoxelBreak? Worst(VoxelGrid grid, Vector3 point, Vector3 force, int? beamAxis, bool loadBearingOnly, (int Low, int High)? candidates, float tieActivation, float tensileScale, float minRatio, BeamHold? hold = null)
     {
         ArgumentNullException.ThrowIfNull(grid);
         if (!float.IsFinite(tensileScale) || tensileScale <= 0f)
@@ -83,7 +93,7 @@ public static class VoxelBending
         lock (model)
         {
             model.Sync();
-            return model.Worst(point, force, candidates, tieActivation, tensileScale, minRatio);
+            return model.Worst(point, force, candidates, tieActivation, tensileScale, minRatio, hold);
         }
     }
 
@@ -97,7 +107,10 @@ public static class VoxelBending
     /// <param name="direction">The push (grid-local).</param>
     /// <param name="beamAxis">The axis the body runs along as a beam (null: its longest axis).</param>
     /// <param name="loadBearingOnly">Whether only the cells with a stiffness carry the bending (a limb's bone; see <see cref="FindBreak"/>).</param>
-    public static float? BeamStiffness(VoxelGrid grid, Vector3 direction, int? beamAxis = null, bool loadBearingOnly = false)
+    /// <param name="heldAt">Where a hand holds the body (grid-local), with <paramref name="pushedAt"/> where the blow presses: the part between them is a cantilever
+    /// (stiffness 3 E I / l³ with l the distance along the length) instead of the free beam's 48 E I / L³ (null: free).</param>
+    /// <param name="pushedAt">Where the blow presses (grid-local), with <paramref name="heldAt"/>.</param>
+    public static float? BeamStiffness(VoxelGrid grid, Vector3 direction, int? beamAxis = null, bool loadBearingOnly = false, Vector3? heldAt = null, Vector3? pushedAt = null)
     {
         ArgumentNullException.ThrowIfNull(grid);
         var axis = AxisOf(grid, beamAxis);
@@ -112,7 +125,7 @@ public static class VoxelBending
         lock (model)
         {
             model.Sync();
-            return model.Stiffness(Vector3.Normalize(across));
+            return model.Stiffness(Vector3.Normalize(across), heldAt, pushedAt);
         }
     }
 
@@ -277,6 +290,8 @@ public static class VoxelBending
 
         // The sums over the sections (made again after any section changes).
         private double _total;
+        private Vec _sumFirst;
+        private Sym _sumSecond;
         private Vec _com;
         private bool _invertible;
         private Matrix4x4 _inverseInertia;
@@ -531,6 +546,7 @@ public static class VoxelBending
 
             _countBelow[_sections.Length] = count;
             (_total, _totalCount, _totalCarrying, _noTensile, _noStiffness) = (total, count, carryingCells, noTensile, noStiffness);
+            (_sumFirst, _sumSecond) = (first, second);
             _invertible = false;
             if (count == 0 || total <= 0)
             {
@@ -538,19 +554,23 @@ public static class VoxelBending
             }
 
             _com = first * (1.0 / total);
-            var p = second.About(first, total, _com);
+            _invertible = Matrix4x4.Invert(InertiaOf(second.About(first, total, _com), total), out _inverseInertia);
+        }
+
+        /// <summary>The inertia matrix from the sum about the centre of mass (each cell a small box of the body's whole mass <paramref name="ownMass"/>).</summary>
+        private Matrix4x4 InertiaOf(Sym p, double ownMass)
+        {
             var cell = _grid.CellSize;
-            var own = new Vec((cell.Y * cell.Y) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Y * cell.Y)) * (total / 12.0);
+            var own = new Vec((cell.Y * cell.Y) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Z * cell.Z), (cell.X * cell.X) + (cell.Y * cell.Y)) * (ownMass / 12.0);
             var trace = p.XX + p.YY + p.ZZ;
-            var inertia = new Matrix4x4(
+            return new Matrix4x4(
                 (float)(trace - p.XX + own.X), (float)-p.XY, (float)-p.XZ, 0f,
                 (float)-p.XY, (float)(trace - p.YY + own.Y), (float)-p.YZ, 0f,
                 (float)-p.XZ, (float)-p.YZ, (float)(trace - p.ZZ + own.Z), 0f,
                 0f, 0f, 0f, 1f);
-            _invertible = Matrix4x4.Invert(inertia, out _inverseInertia);
         }
 
-        public VoxelBreak? Worst(Vector3 point, Vector3 force, (int Low, int High)? candidates, float tieActivation, float tensileScale, float minRatio)
+        public VoxelBreak? Worst(Vector3 point, Vector3 force, (int Low, int High)? candidates, float tieActivation, float tensileScale, float minRatio, BeamHold? hold = null)
         {
             if (!_invertible || _totalCarrying == 0 || (!_loadBearingOnly && _noTensile > 0))
             {
@@ -559,14 +579,34 @@ public static class VoxelBending
 
             var grid = _grid;
             var slices = _sections.Length;
-            var com = _com;
-            var comF = com.ToVector3();
-            // The blow's push and turn on the free body.
-            var accel = Vec.From(force) * (1.0 / _total);
-            var spin = Vec.From(Vector3.Transform(Vector3.Cross(point - comF, force), _inverseInertia));
             var lengthAxis = Unit(_axis);
             var cell = grid.CellSize;
             var cellAlong = _axis == 0 ? cell.X : _axis == 1 ? cell.Y : cell.Z;
+            // A hand holding the body (BeamHold): a point mass joined at the grip. It moves the centre of mass and adds to the mass and the inertia,
+            // and its load is carried by the slice it sits in (a pin: no moment of its own about the point).
+            var (total, com, inverseInertia) = (_total, _com, _inverseInertia);
+            var (holdMass, holdFirst, holdSecond, holdSlice) = (0.0, default(Vec), default(Sym), -1);
+            if (hold is { Mass: > 0f } grip && float.IsFinite(grip.Mass))
+            {
+                holdMass = grip.Mass;
+                holdFirst = Vec.From(grip.LocalPoint) * holdMass;
+                holdSecond.Add(grip.LocalPoint, holdMass);
+                holdSlice = Math.Clamp((int)MathF.Floor((Vector3.Dot(grip.LocalPoint, lengthAxis) + Vector3.Dot(grid.HalfExtents, lengthAxis)) / cellAlong), 0, slices - 1);
+                total += holdMass;
+                var firstAll = _sumFirst + holdFirst;
+                var secondAll = _sumSecond;
+                secondAll.Add(holdSecond);
+                com = firstAll * (1.0 / total);
+                if (!Matrix4x4.Invert(InertiaOf(secondAll.About(firstAll, total, com), _total), out inverseInertia))
+                {
+                    return null;
+                }
+            }
+
+            var comF = com.ToVector3();
+            // The blow's push and turn on the free body.
+            var accel = Vec.From(force) * (1.0 / total);
+            var spin = Vec.From(Vector3.Transform(Vector3.Cross(point - comF, force), inverseInertia));
             var sectionCellArea = grid.CellVolume / cellAlong;
             var pointSlice = (int)MathF.Floor((Vector3.Dot(point, lengthAxis) + Vector3.Dot(grid.HalfExtents, lengthAxis)) / cellAlong);
             var activation = Math.Clamp(tieActivation, 0f, 1f);
@@ -577,15 +617,23 @@ public static class VoxelBending
             for (var s = 0; s < slices; s++)
             {
                 var section = _sections[s];
-                if (section.Count == 0)
+                if (section.Count == 0 && s != holdSlice)
                 {
                     loads[s] = default;
                     continue;
                 }
 
-                var rho = section.First - (com * section.Mass);
-                var p = section.Second.About(section.First, section.Mass, com);
-                loads[s] = ((accel * section.Mass) + Vec.Cross(spin, rho), Vec.Cross(rho, accel) + p.TurnTimes(spin));
+                var (sectionMass, sectionFirst, sectionSecond) = (section.Mass, section.First, section.Second);
+                if (s == holdSlice)
+                {
+                    sectionMass += holdMass;
+                    sectionFirst += holdFirst;
+                    sectionSecond.Add(holdSecond);
+                }
+
+                var rho = sectionFirst - (com * sectionMass);
+                var p = sectionSecond.About(sectionFirst, sectionMass, com);
+                loads[s] = ((accel * sectionMass) + Vec.Cross(spin, rho), Vec.Cross(rho, accel) + p.TurnTimes(spin));
             }
 
             Span<(Vec Force, Vec Moment)> above = slices <= 512 ? stackalloc (Vec, Vec)[slices] : new (Vec, Vec)[slices];
@@ -672,7 +720,7 @@ public static class VoxelBending
         }
 
         /// <summary>See <see cref="BeamStiffness"/>; <paramref name="e"/> is the unit push across the length.</summary>
-        public float? Stiffness(Vector3 e)
+        public float? Stiffness(Vector3 e, Vector3? heldAt = null, Vector3? pushedAt = null)
         {
             if ((!_loadBearingOnly && _noStiffness > 0) || _totalCount == 0)
             {
@@ -711,7 +759,16 @@ public static class VoxelBending
 
             var secondMoment = momentSum / filled;
             var length = filled * (double)cellAlong;
-            return (float)(48.0 * (modulus / count) * secondMoment / (length * length * length));
+            var free = 48.0 * (modulus / count) * secondMoment / (length * length * length);
+            if (heldAt is { } grip && pushedAt is { } push)
+            {
+                // 握られた物: 握りから打たれた点までは片持ち梁（3 E I / l³ = 自由な梁の 48 E I / L³ の (L / l)³ / 16 倍）。l は長さの向きの距離で、
+                // 点が握りに近いほど硬い（l は全長の 1/10 まで）。
+                var l = Math.Max(Math.Abs(Vector3.Dot(push - grip, Unit(_axis))), 0.1 * length);
+                return (float)(free * Math.Pow(length / l, 3) / 16.0);
+            }
+
+            return (float)free;
         }
     }
 }

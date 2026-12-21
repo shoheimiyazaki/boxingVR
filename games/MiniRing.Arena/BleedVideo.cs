@@ -12,14 +12,31 @@ namespace MiniRing.Arena;
 /// </summary>
 internal static class BleedVideo
 {
-    private const int Fps = 30;
     private static Vector3? _eye;
+    private static Vector3? _aim;
+    private static float _distance;
+    private static bool _follow;
+    private static bool _floorCam;
+    private static bool _fromFront;
+
+    /// <summary>肘がちぎれる傷（<c>elbow-tear</c>）: 撮り始めてからこの時間 [s] に肘をちぎる（無ければ 0）。</summary>
+    private static float _tearAt;
+
+    /// <summary>骨折の後に肉を断つ傷（<c>arm-broken-cut</c>）: この時間 [s] に、折れ目をつなぐ肉（<see cref="_bridge"/>）を断ち切る（無ければ 0）。</summary>
+    private static float _cutBridgeAt;
+
+    private static FleshBridge? _bridge;
 
     public static int Run(Options o)
     {
         var wound = o.Get("wound") ?? "heart";
         var seconds = o.Float("seconds", 40f, min: 1f);
         var speed = o.Float("speed", 1f, min: 0.1f);
+        var fps = (int)o.Float("fps", 30f, min: 10f);
+        _distance = o.Float("dist", 0.9f, min: 0.2f);
+        _floorCam = o.Get("camera") == "floor"; // --camera floor: 倒れた体と床の血だまりを斜め上から（血だまりの広がりと乾きを見る。--speed を上げて早回し）
+        _follow = (o.Get("camera") ?? "follow") == "follow"; // 既定は傷を横から追う（--camera fixed で従来の固定カメラ）
+        _fromFront = (o.Get("from") ?? "side") == "front"; // --from front: 噴き出す向きの正面から（血が手前へ来る）
         var width = (int)o.Float("width", 960f, min: 160f);
         var height = (int)o.Float("height", 540f, min: 120f);
         var path = o.Get("out") ?? $"media_tmp/bleedvideo/{wound}.mp4";
@@ -32,23 +49,37 @@ internal static class BleedVideo
             game.Step(default, 1f / 60f);
         }
 
+        // 描画の設定（試合の計算には効かない。同じ出血で見え方だけを比べる）: style = restrained（既定）| dramatic、個別の上書きは jet / pulse / splash / dry
+        var look = o.Get("style") == "dramatic" ? BloodLook.Dramatic : BloodLook.Default;
+        look = look with
+        {
+            JetSpeedScale = Num(o, "jet") ?? look.JetSpeedScale,
+            PulseDepthScale = Num(o, "pulse") ?? look.PulseDepthScale,
+            SplashScale = Num(o, "splash") ?? look.SplashScale,
+            DryingSeconds = Num(o, "dry") ?? look.DryingSeconds, // 乾く時間（早回しの動画で乾く様子を見るため短くする）
+        };
+        game.Spill.Look = look;
+
         var victim = game.Cpu;
         _eye = null;
-        var title = Wound(victim, wound);
+        _aim = null;
+        var title = Wound(game, victim, wound);
         using var renderer = new HeadlessRenderer((uint)width, (uint)height);
         using var ffmpeg = Process.Start(new ProcessStartInfo("ffmpeg",
-            $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {width}x{height} -r {Fps} -i - -c:v libx264 -pix_fmt yuv420p -crf 23 -preset medium \"{path}\"")
+            $"-y -loglevel error -f rawvideo -pix_fmt rgba -s {width}x{height} -r {fps} -i - -c:v libx264 -pix_fmt yuv420p -crf 23 -preset medium \"{path}\"")
         {
             RedirectStandardInput = true,
             UseShellExecute = false,
         }) ?? throw new IOException("ffmpeg を起動できません（PATH にありますか）。");
 
-        var stepsPerFrame = Math.Max(1, (int)MathF.Round(speed * 2f)); // 1 コマ = 1/30 s × speed（1/60 s の歩で進める）
+        var stepsPerFrame = Math.Max(1, (int)MathF.Round(speed * 60f / fps)); // 1 コマ = speed / fps 秒（1/60 s の歩で進める。fps 30・speed 0.5 なら 1 歩 = 半分の速さ）
         var downAt = float.NaN;
         for (var t = 0f; t < seconds && !game.MatchOver;)
         {
             for (var k = 0; k < stepsPerFrame; k++)
             {
+                TearElbow(game, victim, t);
+                CutBridge(t);
                 game.Step(default, 1f / 60f);
                 t += 1f / 60f;
             }
@@ -72,30 +103,118 @@ internal static class BleedVideo
 
         ffmpeg.StandardInput.Close();
         ffmpeg.WaitForExit();
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, stain {game.Spill.StainCoverage}"));
+        var outlets = new List<BleedOutlet>();
+        victim.WriteBleedOutlets(outlets);
+        foreach (var w in outlets)
+        {
+            var onset = game.Spill.Look.JetOnsetSpeed(w.MouthRadius);
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  傷: 口の半径 {w.MouthRadius * 1000f:0.0} mm、出口の開き {w.Openness:0.00}、圧 {w.Pressure:0.00}、噴流になる速さ {onset:0.00} m/s、今の最大の速さ {game.Spill.Look.JetSpeedScale * MathF.Sqrt(2f * 12400f * w.Pressure / 1060f) * MathF.Sqrt(w.Openness):0.00} m/s"));
+        }
+
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{path}: down {downAt:0.0} s, dead {victim.IsDead} ({victim.DeathCause}), lost {victim.BloodLoss:P0}, drops {game.Spill.Count}, wet {game.Spill.WetCells}, wet {game.Spill.WetArea:0.00} m2, stain {game.Spill.StainCoverage}, checksum {game.StateChecksum():x16}"));
         return 0;
     }
 
-    private static string Wound(Fighter f, string wound)
+    private static string Wound(BoxingGame game, Fighter f, string wound)
     {
+        var toward = Vector3.Normalize((game.Player.ChestPosition - f.ChestPosition) with { Y = 0f });
+        var side = Vector3.Cross(Vector3.UnitY, toward);
         switch (wound)
         {
+            case "liver":
+                OpenOrganToFront(f, BoxerAnatomy.Liver, toward);
+                RemoveOrgan(f, BoxerAnatomy.Liver, 0.3f);
+                return "肝臓の 30 % を失った体";
             case "heart":
+                OpenOrganToFront(f, BoxerAnatomy.Heart, toward);
                 RemoveOrgan(f, BoxerAnatomy.Heart, 0.44f);
                 return "心臓の 44 % を失った体";
             case "carotid":
-                CutArtery(f, f.Parts.Head, axis: 1);
+                CutArtery(f, f.Parts.Head, axis: 1, opening: side);
                 return "首の両方の頸動脈を断たれた体";
             case "arm":
-                CutArtery(f, f.Parts.LeftUpperArm, axis: null);
+                CutArtery(f, f.Parts.LeftUpperArm, axis: null, opening: -side);
                 return "上腕の動脈を断たれた体";
+            case "forearm-cut":
+                Sever(f.Voxels!.PartOf(f.Parts.LeftForearm)!);
+                return "前腕を断たれた体（刃の代わりに真ん中の 2 枚を消す）";
+            case "arm-broken":
+            case "arm-broken-cut":
+            {
+                var upper = f.Voxels!.PartOf(f.Parts.LeftUpperArm)!;
+                var broken = f.Voxels.BreakBent(upper.Body.BodyId, new Aigis.Physics.Voxels.VoxelBreak(0, upper.Body.Grid.Dimensions.X / 2, true, 2f))!;
+                game.BreakBone(f, broken, 1f, "bent");
+                if (wound == "arm-broken")
+                {
+                    return "上腕の骨だけが折れて、肉でぶら下がる体";
+                }
+
+                _bridge = broken.Bridge;
+                _cutBridgeAt = 3f;
+                return "上腕の骨が折れてぶら下がり、3 秒に折れ目の肉を断つ体";
+            }
+            case "elbow-tear":
+                _tearAt = 0.5f;
+                return "肘がちぎれた体（0.5 秒に。落ちて腕が外れたのと同じ後始末）";
             default:
-                throw new ArgumentException("--wound は heart・carotid・arm のどれかにしてください。");
+                throw new ArgumentException("--wound は heart・liver・carotid・arm・arm-broken・arm-broken-cut・forearm-cut・elbow-tear のどれかにしてください。");
+        }
+    }
+
+    /// <summary>
+    /// 肘がちぎれる（<c>elbow-tear</c>）: 試合で肘の肉が関節の引きに耐えきれなかったときと同じ後始末（<c>TearJoints</c>: <see cref="BoxerBody.BreakJointTorn"/> →
+    /// <see cref="BoxingGame.BreakBone"/>）を、<see cref="_tearAt"/> 秒に行う（落ちて腕が外れる場面の代わり。引く力の大きさは測らない）。
+    /// </summary>
+    private static void TearElbow(BoxingGame game, Fighter f, float t)
+    {
+        if (_tearAt <= 0f || t < _tearAt || f.ArmSevered(Hand.Left))
+        {
+            return;
+        }
+
+        game.BreakBone(f, f.Voxels!.BreakJointTorn(f.UpperArmId(Hand.Left))!, 1f, "joint-torn");
+        _tearAt = 0f;
+    }
+
+    /// <summary>折れ目をつなぐ肉を、<see cref="_cutBridgeAt"/> 秒に切り株の側で断ち切る（刃の代わり。ぶら下がる先は肉のつなぎが外れて落ちる）。</summary>
+    private static void CutBridge(float t)
+    {
+        if (_bridge is not { } bridge || _cutBridgeAt <= 0f || t < _cutBridgeAt)
+        {
+            return;
+        }
+
+        var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+        foreach (var cell in bridge.Cells)
+        {
+            bridge.Stub.Grid.Break(cell.StubIndex, removed);
+        }
+
+        _bridge = null;
+        _cutBridgeAt = 0f;
+    }
+
+    /// <summary>刃の代わり: 部位の格子の、いちばん長い軸の真ん中の 2 枚の薄切りを全部空にする（つながりが切れて先が分かれる）。</summary>
+    private static void Sever(VoxelPart part)
+    {
+        var grid = part.Body.Grid;
+        var (w, h, d) = grid.Dimensions;
+        var axis = w >= h && w >= d ? 0 : h >= d ? 1 : 2;
+        var middle = (axis == 0 ? w : axis == 1 ? h : d) / 2;
+        var removed = new List<Aigis.Foundation.Voxels.RemovedVoxel>();
+        for (var i = 0; i < grid.CellCount; i++)
+        {
+            var c = grid.Coordinates(i);
+            var at = axis == 0 ? c.X : axis == 1 ? c.Y : c.Z;
+            if ((at == middle || at == middle + 1) && grid.MaterialAt(i) != 0)
+            {
+                grid.Break(i, removed);
+            }
         }
     }
 
     /// <summary>部位の動脈を、伸びた軸（か <paramref name="axis"/>）の真ん中の薄切りで断つ（BleedingProbe の BleedWound と同じ）。</summary>
-    private static void CutArtery(Fighter f, int part, int? axis)
+    private static void CutArtery(Fighter f, int part, int? axis, Vector3 opening)
     {
         var voxelPart = f.Voxels!.PartOf(part)!;
         var grid = voxelPart.Body.Grid;
@@ -114,10 +233,106 @@ internal static class BleedVideo
         var along = axis ?? (ex >= ey && ex >= ez ? 0 : ey >= ez ? 1 : 2);
         int Along((int Index, int X, int Y, int Z) c) => along == 0 ? c.X : along == 1 ? c.Y : c.Z;
         var middle = cells.Select(Along).OrderBy(v => v).ElementAt(cells.Count / 2);
-        foreach (var c in cells.Where(c => Along(c) == middle))
+        var slice = cells.Where(c => Along(c) == middle).ToList();
+        foreach (var c in slice)
         {
             grid.SetCellState(c.Index, (0, 0f, false, 0f));
         }
+
+        Carve(grid, voxelPart.Body.GridToWorld(), slice.Select(c => grid.CellCenter(c.X, c.Y, c.Z)).Aggregate(Vector3.Zero, (a, b) => a + b) / slice.Count, opening);
+    }
+
+    /// <summary>
+    /// 動脈の断面から体の外へ、世界の向き <paramref name="opening"/> へ細い道（3 セル幅）を掘る: 傷が外へ開いた本当の切り傷にする
+    /// （動脈の管だけを消すと、血が出る口が体の中に閉じていて、外から見えない）。
+    /// </summary>
+    private static void Carve(Aigis.Foundation.Voxels.VoxelGrid grid, Matrix4x4 toWorld, Vector3 from, Vector3 opening)
+    {
+        if (!Matrix4x4.Invert(toWorld, out var inverse))
+        {
+            return;
+        }
+
+        var direction = Vector3.TransformNormal(Vector3.Normalize(opening), inverse);
+        direction = Vector3.Normalize(direction);
+        var size = grid.CellSize;
+        var reach = (grid.HalfExtents.Length() * 2f) / size.X;
+        var (w, h, d) = grid.Dimensions;
+        var seen = false;
+        for (var t = 0f; t < reach; t += 0.5f)
+        {
+            var p = from + (direction * t * size.X);
+            var cx = (int)MathF.Round(((p.X + grid.HalfExtents.X) / size.X) - 0.5f);
+            var cy = (int)MathF.Round(((p.Y + grid.HalfExtents.Y) / size.Y) - 0.5f);
+            var cz = (int)MathF.Round(((p.Z + grid.HalfExtents.Z) / size.Z) - 0.5f);
+            var solid = cx >= 0 && cy >= 0 && cz >= 0 && cx < w && cy < h && cz < d && grid.At(cx, cy, cz) != 0;
+            if (solid)
+            {
+                seen = true;
+            }
+            else if (seen)
+            {
+                break; // 体の外へ出た: 反対側まで貫かない（外へ開く片側の切り傷）
+            }
+
+            for (var dz = -1; dz <= 1; dz++)
+            {
+                for (var dy = -1; dy <= 1; dy++)
+                {
+                    for (var dx = -1; dx <= 1; dx++)
+                    {
+                        var x = (int)MathF.Round(((p.X + grid.HalfExtents.X) / size.X) - 0.5f) + dx;
+                        var y = (int)MathF.Round(((p.Y + grid.HalfExtents.Y) / size.Y) - 0.5f) + dy;
+                        var z = (int)MathF.Round(((p.Z + grid.HalfExtents.Z) / size.Z) - 0.5f) + dz;
+                        if (x >= 0 && y >= 0 && z >= 0 && x < w && y < h && z < d && grid.At(x, y, z) != 0)
+                        {
+                            grid.SetCellState(grid.Index(x, y, z), (0, 0f, false, 0f));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>臓器の場所から体の前（相手の側）へ、外へ開く道を掘る（臓器を失う前に。傷が外から見えるように）。臓器がいちばん多い部位に掘る。</summary>
+    private static float? Num(Options o, string name) => o.Get(name) is { } v ? float.Parse(v, CultureInfo.InvariantCulture) : null;
+
+    private static void OpenOrganToFront(Fighter f, byte organ, Vector3 toward)
+    {
+        VoxelPart? best = null;
+        var most = 0;
+        foreach (var part in f.Voxels!.Parts)
+        {
+            var count = 0;
+            var grid = part.Body.Grid;
+            for (var i = 0; i < grid.CellCount; i++)
+            {
+                count += grid.AtIndex(i) == organ ? 1 : 0;
+            }
+
+            if (count > most)
+            {
+                (most, best) = (count, part);
+            }
+        }
+
+        if (best is null)
+        {
+            return;
+        }
+
+        var g = best.Body.Grid;
+        var sum = Vector3.Zero;
+        for (var i = 0; i < g.CellCount; i++)
+        {
+            if (g.AtIndex(i) == organ)
+            {
+                var (x, y, z) = g.Coordinates(i);
+                sum += g.CellCenter(x, y, z);
+            }
+        }
+
+        Carve(g, best.Body.GridToWorld(), sum / most, toward);
     }
 
     private static void RemoveOrgan(Fighter f, byte organ, float share)
@@ -144,6 +359,51 @@ internal static class BleedVideo
         BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
         var v = victim.ChestPosition;
         var middle = v with { Y = MathF.Max(0.3f, v.Y - 0.3f) };
+        if (_floorCam)
+        {
+            var aimAt = new Vector3(v.X, BoxingGame.RingSurfaceHeight + 0.05f, v.Z);
+            var eyeAt = aimAt + new Vector3(_distance * 0.3f, _distance * 1.1f, _distance * 0.45f);
+            _aim = _aim is { } a0 ? Vector3.Lerp(a0, aimAt, 0.05f) : aimAt;
+            _eye = _eye is { } e0 ? Vector3.Lerp(e0, eyeAt, 0.05f) : eyeAt;
+            var (floorVp, floorEye) = DisplaySpace.Standard.Camera(_eye.Value, _aim.Value, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
+            return renderer.RenderPrimitiveScene(ArenaLook.Background, floorVp, instances, lines, text, particles: game.BuildParticles(), decals: game.BuildDecals(), lighting: game.BuildLighting(),
+                shadow: game.BuildShadow(), cameraPosition: floorEye, shapes: [], postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
+        }
+
+        if (_follow)
+        {
+            var outlets = new List<BleedOutlet>();
+            victim.WriteBleedOutlets(outlets);
+            if (outlets.Any(o => o.Artery))
+            {
+                outlets.RemoveAll(o => !o.Artery); // 体の傷を追う（切り落とされた手足の滴る口は追わない）
+            }
+
+            if (outlets.Count > 0)
+            {
+                // 傷（出ている所の平均）を、噴き出す向きと直角の横（--from front なら正面）から寄って追う。動きはなめらかに（体が揺れてもカメラは暴れない）。
+                var point = Vector3.Zero;
+                var outward = Vector3.Zero;
+                foreach (var outlet in outlets)
+                {
+                    point += outlet.Point;
+                    outward += outlet.Outward;
+                }
+
+                point /= outlets.Count;
+                outward = outward.LengthSquared() > 1e-6f ? Vector3.Normalize(outward) : Vector3.UnitX;
+                var flat = Vector3.Normalize((outward with { Y = 0f }) + new Vector3(1e-4f, 0f, 0f));
+                var across = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, flat));
+                var aimAt = point + (flat * (_fromFront ? 0.05f : 0.4f)) - new Vector3(0f, 0.1f, 0f);
+                var eyeAt = point + (_fromFront ? flat * _distance : across * _distance) + new Vector3(0f, 0.12f, 0f);
+                _aim = _aim is { } a ? Vector3.Lerp(a, aimAt, 0.12f) : aimAt;
+                _eye = _eye is { } e ? Vector3.Lerp(e, eyeAt, 0.12f) : eyeAt;
+                var (followVp, followEye) = DisplaySpace.Standard.Camera(_eye.Value, _aim.Value, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
+                return renderer.RenderPrimitiveScene(ArenaLook.Background, followVp, instances, lines, text, particles: game.BuildParticles(), decals: game.BuildDecals(), lighting: game.BuildLighting(),
+                    shadow: game.BuildShadow(), cameraPosition: followEye, shapes: [], postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());
+            }
+        }
+
         if (_eye is not { } eye)
         {
             // 撮る位置は初めのコマで決めて動かさない（倒れる体を追ってロープの外へ出ない）: リングの中心の側（相手の方）へ寄り、横へずらした所から。

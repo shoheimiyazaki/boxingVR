@@ -1,0 +1,29 @@
+{
+ "jin": {
+  "Defense": {
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true,
+   "Lead": 0.0,
+   "Drive": 0.1
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true,
+   "Lead": 0.0,
+   "Drive": 0.1
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true,
+   "Lead": 0.0,
+   "Drive": 0.1
+  }
+ }
+}

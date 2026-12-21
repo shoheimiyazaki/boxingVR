@@ -23,7 +23,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     public const float HighlightSeconds = 1.5f;
     private const float ErrorSeconds = 12f;
 
-    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene) : IDisposable
+    private sealed record Loaded(FighterCharacter Fighter, BoxingGame Game, SnapshotMatchGame Presentation, StageSource Source, Vector3 RulerBase, bool Trainee, StudioPunchScene? PunchScene, StudioPoseScene? PoseScene = null, IStrikeAttacker? Attacker = null) : IDisposable
     {
         public void Dispose() { Presentation.Dispose(); Source.Dispose(); }
     }
@@ -76,7 +76,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     internal BoxingGame? SceneGame => Current?.Game;
     public static void ValidateScene(string scene)
     {
-        if (scene is not ("stand" or "bag" or "dummy" or "checks" or "move")) { throw new ArgumentException("scene は stand / bag / dummy / checks / move です", nameof(scene)); }
+        if (scene is not ("stand" or "bag" or "dummy" or "checks" or "move" or "pose")) { throw new ArgumentException("scene は stand / bag / dummy / checks / move / pose です", nameof(scene)); }
     }
 
     /// <summary>今の体の頭の位置・腰の位置（物理の空間）。まだ無ければ null。</summary>
@@ -202,6 +202,15 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
     private readonly PhysicsWorld _idleWorld = new(Vector3.Zero);
 
     private Loaded? Current { get { lock (_gate) { return _current; } } }
+    internal StudioPoseScene? PoseSceneNow => Current?.PoseScene;
+    /// <summary>直近の出来事（武器が折れた・握りを失った・腕が断たれた・刃どうしが触れた…）の画面の行。台帳の最新の 3 行。</summary>
+    private static string EventsText(StrikeMeter meter)
+    {
+        var lines = meter.RecentEvents(3);
+        return lines.Count == 0 ? "出来事: -" : "出来事: " + string.Join("  /  ", lines.Select(l => l.Trim()));
+    }
+
+    internal int AttackShots => Current?.Attacker?.Meter.Tally.Shots ?? 0;
 
     public string StatusLine => Current?.Presentation.StatusLine ?? "Studio";
 
@@ -336,6 +345,13 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
             : CharacterRoster.All.First(c => c.Id != fighter.Id);
         var playback = play is { } p ? new StudioBagPlayback(fighter, p.Combo, p.Seconds, p.Seed) : null;
         var punchScene = scene == "move" && !ghost ? new StudioPunchScene(StudioMoveEditor.Load(_root, fighter.Id, _moveName), fighter.Style.Lead) : null;
+        if (scene == "pose" && !_poseLoaded) { _poseLoaded = true; _lastPose = SwordPose.LoadLast(Path.Combine(_root, $"pose_{fighter.Id}.txt")) ?? _lastPose; } // 前に保存した構えから始める
+        if (scene == "pose" && !_attackPosesLoaded) { _attackPosesLoaded = true; LoadAttackPoses(); }
+        var editAttacker = scene == "pose" && _editAttacker;
+        var poseScene = scene == "pose" && !ghost && fighter.Weapon is not null ? new StudioPoseScene(editAttacker ? _attackPoses[_slot] : _lastPose, editAttacker, _attackWeapon) { StandDistance = _standDistance } : null;
+        var defender = editAttacker ? new StudioPoseScene(_lastPose) : null; // 打ち手の姿勢を作る間、受け手は決めた構えで止まる
+        // 打ち込み: 構えを取る側（Player）の頭へ、打ち手（Cpu。決まった経路で頭の上から振り下ろす）が打つ。B で 1 回、V で連続。
+        var attacker = poseScene is not null && !editAttacker ? NewAttacker() : null;
         var corners = CharacterBout.For(fighter, opponent, 1, referee: false) with
         {
             Ring = scene switch { "bag" => BagSession.Ring, "dummy" => RingLayout.DrillBoxing, _ => RingLayout.BalanceStage },
@@ -343,22 +359,34 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         };
         if (dummyMode is { } dummy) { corners = corners with { Cpu = _ => new DummyControl(dummy), CpuWeapon = null, Player = _ => new StandGuard(), RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (punchScene is not null) { corners = corners with { Cpu = _ => new StandGuard(), CpuWeapon = null, Player = _ => punchScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        if (poseScene is not null && editAttacker) { corners = corners with { Cpu = _ => poseScene, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) > 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => defender!, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
+        else if (poseScene is not null) { corners = corners with { Cpu = _ => attacker!, CpuWeapon = _attackWeapon, CpuTwoHanded = Bots.FormSwordsman.Spacing(_attackWeapon) > 0f, CpuWear = Weapons.HandWear.Glove, Player = _ => poseScene, RedBotStyle = null, UseWeaponBots = false, Referee = true }; }
         if (checkScene is { Type: "spar" } check) { corners = CharacterBout.For(fighter, opponent, check.Seed); }
         if (checkScene?.Dummy is { } sparDummy) { corners = corners with { Cpu = _ => new DummyControl(sparDummy), CpuWeapon = null, CpuControlStyle = null }; }
         var game = checkScene?.Type switch
         {
             "drill-attack" => new AttackLab(1, checkScene.Seconds, checkScene.Seed, _ => { }, fighter: fighter).CreateScene("1", .08f, 1.05f, checkScene.Seed),
             "drill-guard" => GuardTrial.CreateScene(GuardTrial.KatanaAttack("kesa", guardTrial == 0 ? BodyPartKind.Head : BodyPartKind.Chest, new AimTuning(Lead: .4f, MaxShift: 1.4f, ForwardGain: .5f)), fighter, FighterTuning.Default with { WristServoHz = SwordStance.Tuning.WristServoHz }, checkScene.Seed).Game,
-            _ => playback?.Game ?? new BoxingGame(seed: checkScene?.Seed ?? 1, corners: corners),
+            _ => playback?.Game ?? new BoxingGame(tuning: scene == "pose" ? PoseTuning : null, seed: checkScene?.Seed ?? 1, corners: corners),
         };
         var trainee = playback is not null || checkScene?.Type is "drill-attack" or "drill-guard";
         try
         {
             var subject = trainee ? game.Cpu : game.Player;
             var ct = CtSection.Capture(subject);
-            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f, AdvanceAllowed);
+            var source = new StageSource(game, conditionName, () => Volatile.Read(ref _massPanel) == 2, () => Volatile.Read(ref _massPage), fighter.Name, FighterCategories.Of(fighter), () => Volatile.Read(ref _massPanel) != 0, ct, () => (_ctVisible, _ctAxis, _ctIndex), () => Volatile.Read(ref _forceVisible) != 0, ghost ? GhostOpacity : null, dummyMode is not null || punchScene is not null || poseScene is not null, playback, checkScene?.Seconds, trainee, checkScene?.Type == "spar" ? 1f / 60f : 1f / 240f, AdvanceAllowed);
             var presentation = new SnapshotMatchGame(game, source, () => Volatile.Read(ref _speedScale));
-            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee, punchScene);
+            poseScene?.Bind(game);
+            if (scene == "pose") { source.LightScale = PoseLightScale; }
+            defender?.Bind(game);
+            if (poseScene is not null && editAttacker) { source.AfterStep = _ => poseScene.Observe(); }
+            if (attacker is not null)
+            {
+                attacker.Bind(game, game.Cpu, game.Player);
+                source.AfterStep = _ => attacker.Observe();
+            }
+
+            return new Loaded(fighter, game, presentation, source, subject.PelvisPosition, trainee, punchScene, poseScene, attacker);
         }
         catch
         {
@@ -377,6 +405,7 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         var display = current.Game.Display;
         extra.AddRange(Ruler(current, display));
         if (Scene == "move" && current.PunchScene is { } punch) { extra.AddRange(punch.Lines(current.Game.Player)); }
+        if (Scene == "pose" && current.PoseScene is not null) { extra.AddRange(current.PoseScene!.Lines(current.Game)); }
         ChangedPart parts;
         double start;
         lock (_gate) { (parts, start) = (_highlight, _highlightStart); }
@@ -429,8 +458,53 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         {
             list.Add(new ScreenTextDraw($"{_moveName}  右ドラッグ: ハンドル  L {punch.Preview.Punch!.Lateral:0.00}  Low {punch.Preview.Punch.Low:0.00}  奥 {punch.Preview.Punch.Overshoot:0.00}", new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
             list.Add(new ScreenTextDraw($"時間 {punch.Preview.Punch.Duration:0.00} 秒", new Vector2(235, screenSizePixels.Y - 72), 16, new Vector4(1, .8f, .3f, 1)));
+            if (_moveMeasure.Length > 0) { list.Add(new ScreenTextDraw(_moveMeasure, new Vector2(20, screenSizePixels.Y - 52), 16, new Vector4(.6f, 1, .6f, 1))); }
             if (punch.Clamped) { list.Add(new ScreenTextDraw("範囲の端に収めています", new Vector2(400, screenSizePixels.Y - 72), 16, new Vector4(1, .5f, .3f, 1))); }
         }
+        var poseFrom = list.Count;
+        if (Scene == "pose")
+        {
+            var text = Current?.PoseScene is { } pose
+                ? (pose.Active == StudioPoseScene.Mode.None
+                    ? $"構え {pose.Current}（x,y,z,方位角,仰角,回り）  {(pose.Selected ? $"選択中（{(pose.Selection == StudioPoseScene.Target.Left ? "左手" : "右手")}）: G 手の目標を移動・R 刀の向きを回す" : "橙の十字 = 右手・水色の十字 = 左手 をクリックで選択")}  実際の回り {(pose.ActualRoll(Current!.Game) is { } r ? r.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) : "-")}"
+                    : $"{(pose.Active == StudioPoseScene.Mode.Grab ? "移動" : "回転")} {pose.AxisName}  X/Y/Z: 軸（体）  左クリック/Enter: 決定  右クリック/Esc: 取消    {pose.Current}")
+                : "この体は武器を持っていません（pose は武器のファイターで使います）";
+            list.Add(new ScreenTextDraw(text, new Vector2(20, screenSizePixels.Y - 32), 16, new Vector4(1, .8f, .3f, 1)));
+            if (_editAttacker && Current?.PoseScene is { } edit)
+            {
+                var m = edit.Meter;
+                var f1 = (float v) => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
+                var last = m.Last switch
+                {
+                    StrikeOutcome.HeadHit => $"頭に当たった（{m.LastHeadSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s）",
+                    StrikeOutcome.BodyHit => $"頭以外に当たった（{m.LastBodyPart}）",
+                    StrikeOutcome.Blocked => "刀で受けた",
+                    StrikeOutcome.Miss => "外れ",
+                    _ => "-",
+                };
+                var slots = string.Join("  ", SlotNames.Select((n, i) => $"{(i == _slot ? "▶" : " ")}{"QWE"[i]} {n}"));
+                list.Add(new ScreenTextDraw(EventsText(m), new Vector2(20, screenSizePixels.Y - 80), 16, new Vector4(1, .85f, .5f, 1)));
+                list.Add(new ScreenTextDraw($"打ち手の姿勢を編集中（{_attackWeapon}）  A: 受け手に戻す  {slots}  B: 再生{(edit.Playing ? "中" : "")}  [ ]: 切りつけ {f1(_strikeSeconds)} s  ←→: 間合い {f1(_standDistance)} m  直近 刃先の最大 {m.LastPeakTip.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s → {last}",
+                    new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
+            }
+            else if (Current?.Attacker is { } a)
+            {
+                var (shots, heads, blocks, misses, bodies) = a.Meter.Tally;
+                var last = a.Meter.Last switch
+                {
+                    StrikeOutcome.HeadHit => $"頭に当たった（{a.Meter.LastHeadSpeed.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} m/s）",
+                    StrikeOutcome.BodyHit => $"頭以外に当たった（{a.Meter.LastBodyPart}）",
+                    StrikeOutcome.Blocked => "刀で受けた",
+                    StrikeOutcome.Miss => "外れ",
+                    _ => "-",
+                };
+                var f = (float v) => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+                list.Add(new ScreenTextDraw(EventsText(a.Meter), new Vector2(20, screenSizePixels.Y - 80), 16, new Vector4(1, .85f, .5f, 1)));
+                list.Add(new ScreenTextDraw($"打ち込み {_attackWeapon}  B: 打つ  Backspace: リセット  V: 連続 {(_attackAuto ? "入" : "切")}{(a.SupportsStandoff ? $"  {(a is PoseStrikeControl ? $"  [ ]: 切りつけ {_strikeSeconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)} s" : $"  [ ]: 目標 {f(_attackSpeed)} m/s")}  ←→: 間合い {f(_attackStandoff * 100f)} cm" : $"  型 {(a as FormAttacker)?.Form}（技の間合いで止まる）")}  直近 刃先の最大 {f(a.Meter.LastPeakTip)} m/s → {last}   合計 {shots} 回: 頭 {heads} / 頭以外 {bodies} / 受け {blocks} / 外れ {misses}",
+                    new Vector2(20, screenSizePixels.Y - 56), 16, new Vector4(1, .55f, .45f, 1)));
+            }
+        }
+        if (Scene == "pose") { LayoutBottomText(list, poseFrom, screenSizePixels); }
         if (Paused || Speed < 1f)
         {
             list.Add(new ScreenTextDraw((Paused ? "停止中（. で 1 ステップ・, で 8 ステップ・Space で再開）" : "") + (Speed < 1f ? $"  速さ 1/{(int)MathF.Round(1f / Speed)}（↑↓）" : ""), new Vector2(20, screenSizePixels.Y - 100), 16, new Vector4(.6f, .9f, 1f, 1)));
@@ -468,6 +542,219 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
 
     private Matrix4x4 _lastViewProjection = Matrix4x4.Identity;
 
+    private SwordPose _lastPose = SwordPose.Default;
+    private Weapons.WeaponKind _attackWeapon = Weapons.WeaponKind.Longsword;
+    private float _attackSpeed = 12f; // 打ち込みの刃先の速さの目標 [m/s]
+    private bool _attackAuto;
+    private float _attackStandoff; // 打ち手の間合いの取り方 [m]（正で遠く）
+
+    /// <summary>打ち込みの武器（次に読み込むときから。既定はロングソード）。</summary>
+    public void SetAttackWeapon(Weapons.WeaponKind weapon) => _attackWeapon = weapon;
+
+    /// <summary>打ち手を作る: 型で振る武器（刀・ロングソードなど）は型の経路の <see cref="FormAttacker"/>（技の間合いで止まって合図で打つ）、それ以外（バット・棒）は決まった経路の <see cref="ChopAttacker"/>。</summary>
+    private IStrikeAttacker NewAttacker()
+    {
+        if (Bots.FormSwordsman.HasForms(_attackWeapon))
+        {
+            // 取り込んだ 3 つの姿勢（既定はユーザーが作った値。Studio で作り直した値があればそれ）で切りつける。
+            return new PoseStrikeControl(_attackWeapon, new StrikePoseSet(_attackPoses[0].ToStrike(), _attackPoses[1].ToStrike(), _attackPoses[2].ToStrike())) { StrikeSeconds = _strikeSeconds, Standoff = _attackStandoff };
+        }
+
+        return new ChopAttacker(_attackWeapon, 0.15f) { TargetTipSpeed = _attackSpeed, Standoff = _attackStandoff };
+    }
+
+    /// <summary>
+    /// 構えを作る場面（pose）の体の調整: 足を踏み直す閾値を上げて、手や刀の目標を動かして重心がずれても足踏みしない（構えを見やすくする）。
+    /// 歩く・退くなど意図した移動の足運びは変えない（閾値は、置き場所から外れた足の踏み直しだけに効く）。
+    /// </summary>
+    internal static readonly FighterTuning PoseTuning = FighterTuning.Default with { Footwork = new FootworkTuning { StepThreshold = 0.6f, YawThresholdDegrees = 120f } };
+
+    /// <summary>pose 場面の照明の倍率（白い床の白飛びを抑える）。</summary>
+    private const float PoseLightScale = 0.4f;
+
+    /// <summary>
+    /// 画面下の説明の文字（<paramref name="list"/> の <paramref name="from"/> 以降）を、背景に溶けないよう黒の縁を付け、長い行は窓の幅で折り返して下から積み直す
+    /// （半角 = 1・全角 = 2 の幅で数える）。
+    /// </summary>
+    private static void LayoutBottomText(List<ScreenTextDraw> list, int from, Vector2 screen)
+    {
+        const float lineHeight = 22f;
+        var texts = list.Skip(from).Reverse().ToList(); // 下の行から
+        list.RemoveRange(from, list.Count - from);
+        var budget = Math.Max(20, (int)((screen.X - 40f) / 8.5f));
+        var y = screen.Y - 32f;
+        foreach (var t in texts)
+        {
+            var rows = new List<string>();
+            var row = new System.Text.StringBuilder();
+            var width = 0;
+            foreach (var ch in t.Text)
+            {
+                var w = ch > 0xFF ? 2 : 1;
+                if (width + w > budget) { rows.Add(row.ToString()); row.Clear(); width = 0; }
+                row.Append(ch);
+                width += w;
+            }
+
+            rows.Add(row.ToString());
+            for (var i = rows.Count - 1; i >= 0; i--)
+            {
+                var at = new Vector2(20f, y);
+                foreach (var (dx, dy) in new[] { (-1f, 0f), (1f, 0f), (0f, -1f), (0f, 1f), (-1f, -1f), (1f, 1f) })
+                {
+                    list.Add(t with { Text = rows[i], ScreenPosPixels = at + new Vector2(dx, dy), Color = new Vector4(0f, 0f, 0f, .95f) });
+                }
+
+                list.Add(t with { Text = rows[i], ScreenPosPixels = at });
+                y -= lineHeight;
+            }
+        }
+    }
+
+    private bool _editAttacker;
+    private int _slot;
+    private bool _attackPosesLoaded;
+    private float _standDistance = 1.2f;
+    private float _strikeSeconds = 0.15f;
+    private static readonly string[] SlotNames = ["構え", "振りかぶり", "切りつけ"];
+
+    /// <summary>打ち手の 3 つの姿勢（構え・振りかぶり・切りつけ。体フレーム、腕の長さ = 1）。既定は前の打ち手の経路の値。</summary>
+    private readonly SwordPose[] _attackPoses =
+    [
+        SwordPose.From(StrikePoseSet.Default.Guard),
+        SwordPose.From(StrikePoseSet.Default.Windup),
+        SwordPose.From(StrikePoseSet.Default.Strike),
+    ];
+
+    private string AttackPosePath => Path.Combine(_root, "attack_poses.txt");
+
+    private void LoadAttackPoses()
+    {
+        try
+        {
+            if (!File.Exists(AttackPosePath)) { return; }
+            var lines = File.ReadAllLines(AttackPosePath).Where(l => l.Trim().Length > 0).ToArray();
+            for (var i = 0; i < Math.Min(3, lines.Length); i++) { _attackPoses[i] = SwordPose.Parse(lines[i]) ?? _attackPoses[i]; }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ReportError("打ち手の姿勢を読めません: " + e.Message); }
+    }
+
+    private void SaveAttackPoses()
+    {
+        try
+        {
+            Directory.CreateDirectory(_root);
+            File.WriteAllLines(AttackPosePath, _attackPoses.Select(p => p.ToString()));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ReportError("打ち手の姿勢を保存できません: " + e.Message); }
+    }
+
+    /// <summary>編集する体を替える: 受け手の構え ↔ 打ち手の姿勢（構え・振りかぶり・切りつけ）。世界を作り直す。</summary>
+    public void ToggleEditTarget()
+    {
+        if (Scene != "pose") { return; }
+        if (Current?.PoseScene is { } pose)
+        {
+            if (_editAttacker) { _attackPoses[_slot] = pose.Current; SaveAttackPoses(); }
+            else { _lastPose = pose.Current; }
+        }
+
+        _editAttacker = !_editAttacker;
+        Request(null);
+    }
+
+    /// <summary>打ち手の姿勢を編集する間、編集する姿勢（0 構え・1 振りかぶり・2 切りつけ）を替える。いまの姿勢は保存して替える。</summary>
+    public void SelectSlot(int slot)
+    {
+        if (Scene != "pose" || !_editAttacker || Current?.PoseScene is not { } pose || slot == _slot) { return; }
+        _attackPoses[_slot] = pose.Current;
+        _slot = slot;
+        SaveAttackPoses();
+        pose.SetPose(_attackPoses[_slot]);
+    }
+
+    /// <summary>打ち手の姿勢を編集する間の操作: B = 3 つの姿勢を順に再生して切りつける、[ ] = 切りつけの時間、← → = 立つ間合い。</summary>
+    private void EditAttackInput(StudioPoseScene pose, bool fire, int timeStep, int standoffStep)
+    {
+        if (timeStep != 0) { _strikeSeconds = Math.Clamp(_strikeSeconds - (0.01f * timeStep), 0.03f, 0.8f); }
+        if (standoffStep != 0) { _standDistance = Math.Clamp(_standDistance + (0.05f * standoffStep), 0.6f, 2.5f); pose.StandDistance = _standDistance; }
+        if (!fire) { return; }
+        var poses = (SwordPose[])_attackPoses.Clone();
+        poses[_slot] = pose.Current; // 編集中の姿勢も今のものを使う
+        pose.Play(poses[0], poses[1], poses[2], _strikeSeconds);
+    }
+
+    /// <summary>打ち込みを最初からやり直す: 世界を作り直し（打ち手は間合いを取り直して止まる・回数は 0）、構えは今の（決定前の）まま引き継ぐ。</summary>
+    public void ResetAttack()
+    {
+        if (Scene != "pose") { return; }
+        if (Current?.PoseScene is { } pose) { if (_editAttacker) { _attackPoses[_slot] = pose.Current; SaveAttackPoses(); } else { _lastPose = pose.Current; } }
+        Request(null);
+    }
+
+    /// <summary>打ち込みの操作（pose 場面）。毎フレーム呼ぶ。fire = 1 回打つ、toggleAuto = 連続の切り替え、speedStep = 目標の速さを 1 m/s ずつ上げ下げ。</summary>
+    public void AttackInput(bool fire, bool toggleAuto, int speedStep, bool reset = false, int standoffStep = 0)
+    {
+        if (reset) { ResetAttack(); return; }
+        if (Scene == "pose" && _editAttacker && Current?.PoseScene is { } editing) { EditAttackInput(editing, fire, speedStep, standoffStep); return; }
+        if (Scene != "pose" || Current is not { Attacker: { } attacker }) { return; }
+        if (toggleAuto) { _attackAuto = !_attackAuto; }
+        if (speedStep != 0 && attacker is PoseStrikeControl pose)
+        {
+            _strikeSeconds = Math.Clamp(_strikeSeconds - (0.01f * speedStep), 0.03f, 0.8f);
+            pose.StrikeSeconds = _strikeSeconds;
+        }
+        else if (speedStep != 0)
+        {
+            _attackSpeed = Math.Clamp(_attackSpeed + speedStep, 4f, 30f);
+            attacker.TargetTipSpeed = _attackSpeed;
+        }
+
+        if (standoffStep != 0 && attacker.SupportsStandoff)
+        {
+            _attackStandoff = Math.Clamp(_attackStandoff + (0.05f * standoffStep), -0.6f, 0.6f);
+            attacker.Standoff = _attackStandoff;
+        }
+
+        if (fire || (_attackAuto && attacker.Idle)) { attacker.Fire(); }
+    }
+
+    private bool _poseLoaded;
+
+    /// <summary>pose 場面の操作（Blender と同じ）。毎フレーム呼ぶ。左クリックは選択か決定、G / R で動かし始め、X / Y / Z で軸、右クリック・Esc で取消。</summary>
+    public void PoseInput(Vector2 pixel, Vector2 screen, bool leftPressed, bool rightPressed, PoseKeys keys)
+    {
+        if (Scene != "pose" || Current is not { PoseScene: { } pose } now) { return; }
+        var (o, d) = Camera.ScreenPointToRay(_lastViewProjection, pixel, screen);
+        o = DisplaySpace.Standard.ToPhysics(o);
+        if (pose.Active == StudioPoseScene.Mode.None)
+        {
+            if (keys.Grab) { pose.Begin(StudioPoseScene.Mode.Grab, now.Game, pixel, d); }
+            else if (keys.Rotate) { pose.Begin(StudioPoseScene.Mode.Rotate, now.Game, pixel, d); }
+            else if (leftPressed) { pose.Click(now.Game, o, d); }
+            return;
+        }
+        if (keys.X) { pose.SetAxis(0); }
+        if (keys.Y) { pose.SetAxis(1); }
+        if (keys.Z) { pose.SetAxis(2); }
+        if (rightPressed || keys.Cancel) { pose.Cancel(); return; }
+        var grip = pose.PivotWorld(now.Game);
+        var gripPixel = Camera.TryWorldToScreen(_lastViewProjection, DisplaySpace.Standard.Point(grip), screen, out var p) ? p : screen / 2f;
+        pose.Update(now.Game, o, d, pixel, gripPixel);
+        if (leftPressed || keys.Confirm)
+        {
+            pose.Click(now.Game, o, d); // 決定
+            if (_editAttacker) { _attackPoses[_slot] = pose.Current; SaveAttackPoses(); return; }
+            _lastPose = pose.Current;
+            try
+            {
+                Directory.CreateDirectory(_root);
+                File.AppendAllText(Path.Combine(_root, $"pose_{FighterId}.txt"), pose.Current + Environment.NewLine);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { ReportError("構えを保存できません: " + e.Message); }
+        }
+    }
+
     public void MoveHandle(Vector2 pixel, Vector2 screen, bool pressed, bool down)
     {
         if (Scene != "move" || Current is not { } current || current.PunchScene is not { } punch) { return; }
@@ -484,11 +771,52 @@ internal sealed class StudioGame : IGame<BoxingInput>, IMatchPresentation
         }
     }
 
+    private string _moveMeasure = "";
+    private int _measureGeneration;
+
+    /// <summary>直近の保存の前後の袋の測定を裏で出す（play と同じ BagSession、種 1・8 秒）。結果は HUD の 1 行。</summary>
+    private void MeasureMove(string id, string name, MoveFile? before)
+    {
+        if (!StudioMoveEditor.CanMeasure(name)) { return; }
+        var generation = Interlocked.Increment(ref _measureGeneration);
+        _moveMeasure = "J を測定中…";
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var after = StudioMoveEditor.MeanImpulse(_root, id, name);
+                var text = after is not { } v ? "" : double.IsNaN(_moveBaseline) ? $"J {v:0.0}" : $"J {_moveBaseline:0.0} → {v:0.0} ({v - _moveBaseline:+0.0;-0.0;0.0})";
+                if (generation == Volatile.Read(ref _measureGeneration)) { _moveMeasure = text; }
+                if (after is { } kept) { _moveBaseline = kept; }
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or InvalidOperationException or ArgumentException)
+            {
+                if (generation == Volatile.Read(ref _measureGeneration)) { _moveMeasure = ""; }
+            }
+        });
+    }
+
+    private double _moveBaseline = double.NaN;
+
+    /// <summary>Ctrl+Z: 直前の経路の保存を取り消す（履歴は MCP と共有）。ファイルの見張りが体を読み直す。</summary>
+    public void UndoMove()
+    {
+        if (Scene != "move" || Current is not { } current) { return; }
+        try
+        {
+            if (!StudioMoveEditor.Undo(_root, current.Fighter.Id, _moveName)) { _log.Add("元に戻す履歴がありません", _clock.Elapsed.TotalSeconds); return; }
+            _log.Add($"{_moveName} の経路を元に戻しました", _clock.Elapsed.TotalSeconds);
+            Request(null);
+            MeasureMove(current.Fighter.Id, _moveName, null);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException) { ReportError("元に戻せません: " + e.Message); }
+    }
+
     private void SaveMove(Loaded current, StudioPunchScene punch)
     {
         if (punch.End() is { } edited)
         {
-            try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited, MoveSaved)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); }
+            try { punch.MarkSaved(StudioMoveEditor.Save(_root, current.Fighter.Id, edited, MoveSaved)); _log.Add($"{_moveName} の経路を保存しました", _clock.Elapsed.TotalSeconds); MeasureMove(current.Fighter.Id, _moveName, null); }
             catch { punch.MarkSaved(punch.Saved); throw; }
         }
     }

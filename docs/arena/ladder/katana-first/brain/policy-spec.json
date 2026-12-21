@@ -1,0 +1,24 @@
+{
+  "script": "../../../../../games/MiniRing/Brains/examples/policy.luau",
+  "params": [
+    { "name": "attack.bias", "low": -2, "high": 3, "start": 0.5 },
+    { "name": "attack.stamina", "low": -2, "high": 2, "start": 0.5 },
+    { "name": "attack.opponentInjury", "low": -2, "high": 3, "start": 1.0 },
+    { "name": "attack.bladeApproach", "low": -1, "high": 1, "start": -0.3 },
+    { "name": "attack.distance", "low": -2, "high": 2, "start": 0 },
+    { "name": "hold.bias", "low": -2, "high": 2, "start": 0 },
+    { "name": "hold.bladeApproach", "low": -1, "high": 1, "start": 0.4 },
+    { "name": "hold.injury", "low": -2, "high": 2, "start": 0.5 },
+    { "name": "hold.busy", "low": 0, "high": 4, "start": 2 },
+    { "name": "hold.distance", "low": -2, "high": 2, "start": 0 },
+    { "name": "approach.bias", "low": -3, "high": 2, "start": -0.5 },
+    { "name": "approach.distance", "low": -1, "high": 2, "start": 0.6 },
+    { "name": "retreat.bias", "low": -3, "high": 2, "start": -1 },
+    { "name": "retreat.bladeApproach", "low": -1, "high": 1, "start": 0.3 },
+    { "name": "retreat.faintness", "low": 0, "high": 4, "start": 2 },
+    { "name": "retreat.edge", "low": -1, "high": 1, "start": 0.3 },
+    { "name": "circle.bias", "low": -4, "high": 1, "start": -1.5 },
+    { "name": "range", "low": 0.5, "high": 6, "start": 3 },
+    { "name": "temperature", "low": 0.05, "high": 2, "start": 0.5 }
+  ]
+}

@@ -38,6 +38,12 @@ internal sealed class SwingVideo(int width, int height, int fps, float slow)
     public void Make(IReadOnlyList<(string Title, WeaponSwing Swing, float Range)> swings, string outPath, TextWriter log) =>
         Make([.. swings.Select(s => Club(s.Title, s.Swing, s.Range))], outPath, log);
 
+    /// <summary>カメラの置き方（目の位置・見る点。ワールド）。null なら 2 人の真ん中を横から（今までの撮り方）。試し斬りは竹の並びを斜め前から撮る。</summary>
+    public Func<BoxingGame, (Vector3 Eye, Vector3 Target)>? Camera { get; init; }
+
+    /// <summary>画面の隅の 2 行目（相手の脳しんとうの代わり）。null なら相手の脳しんとうとボクセルの数。</summary>
+    public Func<BoxingGame, float, string>? StatusLine { get; init; }
+
     private const float TitleSeconds = 1.5f;
     private static readonly Vector4 White = new(1f, 1f, 1f, 1f);
     private static readonly Vector4 Grey = new(0.75f, 0.78f, 0.85f, 1f);
@@ -96,7 +102,7 @@ internal sealed class SwingVideo(int width, int height, int fps, float slow)
                     Emit(game, [
                         new(shot.Title, new Vector2(40f, 40f), 36f, White, TextAnchor.Left),
                         new(string.Create(CultureInfo.InvariantCulture, $"武器の先 {speed:0.0} m/s（最高 {peak:0.0}）"), new Vector2(40f, 86f), 26f, Gold, TextAnchor.Left),
-                        new(string.Create(CultureInfo.InvariantCulture, $"相手の脳しんとう {game.Cpu.Concussion:0.000}・相手から失われたボクセル {lost}{(game.Cpu.IsDead ? "（死亡）" : "")}"), new Vector2(40f, 120f), 26f, Gold, TextAnchor.Left),
+                        new(StatusLine?.Invoke(game, t) ?? string.Create(CultureInfo.InvariantCulture, $"相手の脳しんとう {game.Cpu.Concussion:0.000}・相手から失われたボクセル {lost}{(game.Cpu.IsDead ? "（死亡）" : "")}"), new Vector2(40f, 120f), 26f, Gold, TextAnchor.Left),
                         new(string.Create(CultureInfo.InvariantCulture, $"{t:0.00} s  （{slow:0} 倍スロー）"), new Vector2(width - 40f, height - 40f), 26f, Grey, TextAnchor.Right),
                     ], 0f);
                     nextFrame = t + (swinging ? simPerFrame : 1f / fps);
@@ -119,8 +125,8 @@ internal sealed class SwingVideo(int width, int height, int fps, float slow)
             var axis = game.Cpu.ChestPosition - game.Player.ChestPosition;
             axis.Y = 0f;
             var side = axis.LengthSquared() > 1e-6f ? Vector3.Normalize(Vector3.Cross(axis, Vector3.UnitY)) : -Vector3.UnitX;
-            var eye = mid + (side * 2.113f) + new Vector3(0f, 0.338f, 0f);
-            var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, mid + new Vector3(0f, 0.141f, 0f), Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
+            var (eye, target) = Camera?.Invoke(game) ?? (mid + (side * 2.113f) + new Vector3(0f, 0.338f, 0f), mid + new Vector3(0f, 0.141f, 0f));
+            var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
             UiShapeDraw[] shapes = dim > 0f ? [new UiShapeDraw(new Vector2(width * 0.5f, height * 0.5f), new Vector2(width, height), new Vector4(0f, 0f, 0f, dim))] : [];
             var rgba = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, text, particles: game.BuildParticles(), lighting: game.BuildLighting(),
                 shadow: game.BuildShadow(), cameraPosition: displayEye, shapes: shapes, postProcess: game.BuildPostProcess(), voxels: game.BuildVoxelVolumes());

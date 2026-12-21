@@ -20,31 +20,51 @@ public sealed record FaceParts(
 {
     public static FaceParts Default => new();
 
-    /// <summary>値の幅。位置・寸法の幅は似顔絵（<see cref="MiniRing.Characters.Caricature"/>）の誇張が入るように 2026-11-24 に広げた（名簿の顔は前の幅の内側のまま）。</summary>
+    /// <summary>
+    /// 値の 1 つ: 名前（JSON と同じ camelCase）・日本語の名前・幅・読み書き。幅の出どころはここ 1 か所（<see cref="Validate"/>・ランダム生成・作成画面のスライダーが同じ表を使う）。
+    /// </summary>
+    public sealed record Field(string Key, string Label, float Min, float Max, Func<FaceParts, float> Get, Func<FaceParts, float, FaceParts> With, bool Inert = false)
+    {
+        /// <summary>基準の顔の値。</summary>
+        public float Default => Get(FaceParts.Default);
+    }
+
+    /// <summary>値の表（並びは作成画面のスライダーの並び: 顔全体 → 目・眉 → 鼻・口 → あご・耳・その他）。</summary>
+    public static IReadOnlyList<Field> Fields { get; } =
+    [
+        // 位置・寸法の幅は似顔絵（Caricature）の誇張が入るように 2026-11-24 に広げた（名簿の顔は前の幅の内側のまま）。
+        new("faceWidth", "顔の幅", 0.8f, 1.25f, p => p.FaceWidth, (p, v) => p with { FaceWidth = v }),
+        new("cheekbones", "頬骨", 0.5f, 1.8f, p => p.Cheekbones, (p, v) => p with { Cheekbones = v }),
+        new("hairline", "生え際", -0.25f, 0.12f, p => p.Hairline, (p, v) => p with { Hairline = v }), // 正へ広げると頭頂に地肌が出るので上だけ広げた
+        new("eyeSpacing", "目の間隔", 0.7f, 1.4f, p => p.EyeSpacing, (p, v) => p with { EyeSpacing = v }),
+        new("eyeSize", "目の大きさ", 0.7f, 1.35f, p => p.EyeSize, (p, v) => p with { EyeSize = v }, Inert: true), // シンプルな顔では形に効かない（§2.0）
+        new("eyeHeight", "目の高さ", -0.2f, 0.2f, p => p.EyeHeight, (p, v) => p with { EyeHeight = v }),
+        new("eyeTilt", "目の傾き", -0.45f, 0.45f, p => p.EyeTilt, (p, v) => p with { EyeTilt = v }, Inert: true),
+        new("browHeight", "眉の高さ", -0.12f, 0.12f, p => p.BrowHeight, (p, v) => p with { BrowHeight = v }),
+        new("browTilt", "眉の傾き", -0.5f, 0.5f, p => p.BrowTilt, (p, v) => p with { BrowTilt = v }),
+        new("browThickness", "眉の太さ", 0.6f, 1.8f, p => p.BrowThickness, (p, v) => p with { BrowThickness = v }),
+        new("browRidge", "眉の張り出し", 0f, 2f, p => p.BrowRidge, (p, v) => p with { BrowRidge = v }),
+        new("nose", "鼻の高さ", 0.75f, 1.3f, p => p.Nose, (p, v) => p with { Nose = v }),
+        new("noseWidth", "鼻の幅", 0.6f, 1.7f, p => p.NoseWidth, (p, v) => p with { NoseWidth = v }),
+        new("noseLength", "鼻の長さ", 0.5f, 1.8f, p => p.NoseLength, (p, v) => p with { NoseLength = v }),
+        new("mouthWidth", "口の幅", 0.5f, 1.6f, p => p.MouthWidth, (p, v) => p with { MouthWidth = v }),
+        new("mouthHeight", "口の高さ", -0.14f, 0.14f, p => p.MouthHeight, (p, v) => p with { MouthHeight = v }),
+        new("lips", "唇の厚さ", 0.4f, 2.2f, p => p.Lips, (p, v) => p with { Lips = v }),
+        new("jaw", "あごの出", 0.75f, 1.3f, p => p.Jaw, (p, v) => p with { Jaw = v }),
+        new("jawWidth", "あごの幅", 0.7f, 1.35f, p => p.JawWidth, (p, v) => p with { JawWidth = v }),
+        new("earSize", "耳の大きさ", 0.6f, 1.5f, p => p.EarSize, (p, v) => p with { EarSize = v }),
+        new("earHeight", "耳の高さ", -0.1f, 0.1f, p => p.EarHeight, (p, v) => p with { EarHeight = v }),
+        new("freckles", "そばかす", 0f, 1f, p => p.Freckles, (p, v) => p with { Freckles = v }),
+    ];
+
+    /// <summary>値を表の幅で検査する（範囲の外・有限でない値は <see cref="ArgumentOutOfRangeException"/>）。</summary>
     public FaceParts Validate()
     {
-        Check(EyeSpacing, 0.7f, 1.4f);
-        Check(Nose, 0.75f, 1.3f);
-        Check(Jaw, 0.75f, 1.3f);
-        Check(EyeSize, 0.7f, 1.35f);
-        Check(EyeHeight, -0.2f, 0.2f);
-        Check(EyeTilt, -0.45f, 0.45f);
-        Check(BrowHeight, -0.12f, 0.12f);
-        Check(BrowTilt, -0.5f, 0.5f);
-        Check(BrowThickness, 0.6f, 1.8f);
-        Check(NoseWidth, 0.6f, 1.7f);
-        Check(NoseLength, 0.5f, 1.8f);
-        Check(MouthWidth, 0.5f, 1.6f);
-        Check(MouthHeight, -0.14f, 0.14f);
-        Check(Lips, 0.4f, 2.2f);
-        Check(EarSize, 0.6f, 1.5f);
-        Check(EarHeight, -0.1f, 0.1f);
-        Check(JawWidth, 0.7f, 1.35f);
-        Check(Cheekbones, 0.5f, 1.8f);
-        Check(Hairline, -0.25f, 0.12f); // 負 = 生え際が上（おでこが広い）。正へ広げると頭頂に地肌が出るので上だけ広げた
-        Check(FaceWidth, 0.8f, 1.25f);
-        Check(BrowRidge, 0f, 2f);
-        Check(Freckles, 0f, 1f);
+        foreach (var field in Fields)
+        {
+            Check(field.Get(this), field.Min, field.Max);
+        }
+
         return this;
     }
 

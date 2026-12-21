@@ -24,6 +24,16 @@ public sealed partial class BoxingGame
     public IReadOnlyList<VoxelVolumeDraw> BuildVoxelVolumes()
     {
         BoxingRenderer.FillVoxels(this, _renderVoxels);
+        if (HasLightsaber)
+        {
+            // ボクセルは固定の舞台の光で描かれ、部屋の明るさ（会場の照明）を受けない。暗い部屋の体が明るいままにならないよう、受ける光を絞る
+            // （刃・目の白目は明るい面なので自分の色のまま光る）。
+            for (var i = 0; i < _renderVoxels.Count; i++)
+            {
+                _renderVoxels[i] = _renderVoxels[i] with { Shade = SaberBodyShade };
+            }
+        }
+
         return _renderVoxels;
     }
 
@@ -36,7 +46,7 @@ public sealed partial class BoxingGame
         _impacts.WriteParticles(_renderParticles);
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
-        _blood.WriteParticles(_renderParticles);
+        WriteBladeHalos(_renderParticles);
         Display.Particles(_renderParticles, arena); // 物理の空間 → 表示の空間
         return _renderParticles;
     }
@@ -51,17 +61,116 @@ public sealed partial class BoxingGame
 
     private readonly List<DecalQuadDraw> _renderDecals = [];
 
-    /// <summary>会場の照明（<see cref="ArenaLook"/>）。</summary>
-    public SceneLighting BuildLighting() => _lighting;
+    /// <summary>会場の照明（<see cref="ArenaLook"/>）に、出ているライトセーバーの刃の光（刃に沿った点光源）を足した物。</summary>
+    public SceneLighting BuildLighting()
+    {
+        var blades = PlasmaBlades();
+        var room = HasLightsaber ? DimmedForSaber(_lighting) : _lighting;
+        if (blades.Count == 0 && _plasmaFlashes.Count == 0)
+        {
+            return room;
+        }
+
+        var lights = room.PointLights.ToBuilder();
+        var flicker = BladeFlicker();
+        foreach (var blade in blades)
+        {
+            for (var k = 0; k < SaberLightsPerBlade; k++)
+            {
+                var at = Vector3.Lerp(blade.Root, blade.End, (k + 0.5f) / SaberLightsPerBlade);
+                lights.Add(new PointLight(Display.Point(at), blade.Weapon.Plasma?.Hue ?? SaberLightColor, SaberLightIntensity * flicker, Display.Length(SaberLightRange)));
+            }
+        }
+
+        // 当たった所の一瞬の光（焼き切り・刃どうしのぶつかり）。強く始まり、すばやく消える。
+        foreach (var (position, strength, color, age) in _plasmaFlashes)
+        {
+            var fade = 1f - (age / PlasmaFlashSeconds);
+            lights.Add(new PointLight(Display.Point(position), color, strength * fade * fade * 0.7f, Display.Length(PlasmaFlashRange)));
+        }
+
+        return room with { PointLights = lights.ToImmutable() };
+    }
+
+    // 刃の光（見た目だけ。試合に響かない）: 刃 1 本に点光源 3 つ（根元・中・先）。色は刃のプラズマの表の色、届く距離 1.6 m（リングの床と近くの物を照らす）。
+    private const int SaberLightsPerBlade = 5;
+    private const float SaberLightIntensity = 0.35f;
+    private const float SaberLightRange = 1.5f;
+
+    /// <summary>当たった所の一瞬の光の届く距離 [m]。</summary>
+    private const float PlasmaFlashRange = 2f;
+
+    /// <summary>刃の光のゆらぎ（1 前後。閉じ込めの場の脈動: 試合の時計から出す、描くだけ）。</summary>
+    private float BladeFlicker() => 1f + (0.12f * MathF.Sin(_plasmaClock * 83f)) + (0.08f * MathF.Sin((_plasmaClock * 37f) + 1.3f)) + (0.05f * MathF.Sin(_plasmaClock * 151f));
+
+    /// <summary>ライトセーバーを持つ試合か（刃が消えても部屋は暗いまま。照明が途中で変わらないように、持っているかだけで決める）。</summary>
+    private bool HasLightsaber => _weapons.Exists(w => w.Plasma is not null);
+
+    /// <summary>ライトセーバーの試合の部屋の明るさの倍率（主光・環境光・天井の灯り・窓の光）。刃の光が映えるよう控えめにする。ほかの試合・会場は変えない。</summary>
+    private const float SaberRoomDim = 0.42f;
+
+    /// <summary>ライトセーバーの試合でボクセル（体・武器）が受ける固定の舞台の光の割合（部屋の暗さに合わせる。0.4 で顔や肌の色の違いは読める）。</summary>
+    private const float SaberBodyShade = 0.52f;
+
+    private static SceneLighting DimmedForSaber(SceneLighting lighting) => lighting with
+    {
+        Sun = lighting.Sun with { Intensity = lighting.Sun.Intensity * SaberRoomDim },
+        Ambient = lighting.Ambient with { Intensity = lighting.Ambient.Intensity * SaberRoomDim },
+        PointLights = [.. lighting.PointLights.Select(p => p with { Intensity = p.Intensity * SaberRoomDim })],
+        SpotLights = [.. lighting.SpotLights.Select(s => s with { Intensity = s.Intensity * SaberRoomDim })],
+    };
+
+    /// <summary>ライトセーバーの試合の画面の仕上げ: 明るい所のにじみ（ブルーム）を強く・広くして、刃の暈を出す。</summary>
+    private PostProcessSettings? SaberFinish(PostProcessSettings? finish) =>
+        finish is { } f && HasLightsaber ? f with { BloomIntensity = f.BloomIntensity * 2.8f, BloomRadiusPixels = f.BloomRadiusPixels * 1.7f, BloomThreshold = f.BloomThreshold * 1.15f, Exposure = f.Exposure * 0.85f } : finish;
+
+    /// <summary>刃のまわりの熱いにじみ（加算の光の玉を刃に沿って並べる）: 根元から先まで、先ほど大きく、脈動する。触れたら焼かれそうな熱を見せる。</summary>
+    private void WriteBladeHalos(List<ParticleInstance> into)
+    {
+        var flicker = BladeFlicker();
+        foreach (var blade in PlasmaBlades())
+        {
+            var hue = blade.Weapon.Plasma?.Hue ?? SaberLightColor;
+            const int count = 12;
+            for (var k = 0; k < count; k++)
+            {
+                var u = (k + 0.5f) / count;
+                var at = Vector3.Lerp(blade.Root, blade.End, u);
+                into.Add(new ParticleInstance(at, 0.30f + (0.08f * u), new Vector4(hue, 0.10f * flicker), Blend: ParticleBlend.Additive)); // 外の広い暈（刃の色）
+                into.Add(new ParticleInstance(at, 0.11f + (0.04f * u), new Vector4(hue, 0.28f * flicker), Blend: ParticleBlend.Additive)); // 中のにじみ（刃の色）
+                into.Add(new ParticleInstance(at, 0.045f, new Vector4(0.95f, 0.98f, 1f, 0.4f * flicker), Blend: ParticleBlend.Additive)); // 白い芯
+            }
+
+            into.Add(new ParticleInstance(blade.End, 0.14f, new Vector4(Vector3.Lerp(hue, Vector3.One, 0.5f), 0.22f * flicker), Blend: ParticleBlend.Additive)); // 先の熱い玉
+            into.Add(new ParticleInstance(blade.Root, 0.11f, new Vector4(Vector3.Lerp(hue, Vector3.One, 0.6f), 0.2f * flicker), Blend: ParticleBlend.Additive)); // 口の白熱
+        }
+    }
+    private static readonly Vector3 SaberLightColor = new(0.45f, 0.82f, 1f);
 
     /// <summary>リングに落ちる影。</summary>
-    public ShadowMapConfig? BuildShadow() => ArenaLook.Shadow(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight));
+    public ShadowMapConfig? BuildShadow() => HasRing
+        ? ArenaLook.Shadow(Display.Point(Layout.Center), Display.Length(Layout.Size), Display.Length(RingSurfaceHeight))
+        : StageShadow();
+
+    /// <summary>
+    /// 足場だけの会場の影の範囲（表示の空間）: 基準の面の中心から水平に ±<see cref="StageShadowHalf"/>、上下は面の 5 m 下（下の足場・ネット）から 2.5 m 上まで。
+    /// 地上までは覆わない（影の地図の細かさを足場に使う）。見た目だけ。
+    /// </summary>
+    private ShadowMapConfig StageShadow()
+    {
+        var c = Display.Point(_ring.SurfaceCenter);
+        var half = Display.Length(StageShadowHalf);
+        return new ShadowMapConfig(new Vector3(c.X - half, c.Y - Display.Length(5f), c.Z - half), new Vector3(c.X + half, c.Y + Display.Length(2.5f), c.Z + half));
+    }
+
+    /// <summary>足場だけの会場で影を落とす水平の半分の幅 [m]（建設中のビルの床と橋 ≈ 13 m が入る）。</summary>
+    private const float StageShadowHalf = 8f;
 
     /// <summary>物理の空間 → 表示の空間の変換（描画・カメラ・HUD が通す。試合の計算には入らない）。</summary>
     public DisplaySpace Display { get; } = DisplaySpace.Standard;
 
     /// <summary>画面用の仕上げ（光のにじみ・陰り・コントラスト）。</summary>
-    public PostProcessSettings? BuildPostProcess() => _screenFinish;
+    public PostProcessSettings? BuildPostProcess() => SaberFinish(_screenFinish);
 
     /// <summary>
     /// 両ボクサーの顔の窓（<see cref="MiniRing.FaceCam"/>）を出すか。描画だけの設定で、試合の計算・記録には響かない。
@@ -74,6 +183,12 @@ public sealed partial class BoxingGame
     /// 目の前に自分の頭が来て邪魔になるのを避ける描画だけの設定: 物理・当たり・相手から見た姿・試合の計算・記録には響かない。切り落とされた頭（破片）は描く。
     /// </summary>
     public bool HidePlayerHead { get; set; }
+
+    /// <summary>
+    /// 見る AI（tools/vlm）向けの単色の見た目: 体は選手ごとに 1 色（赤の側・青の側）、傷で出た面だけ黄、部屋を描かない。
+    /// 描画だけの設定で、物理・当たり・試合の計算・記録には響かない。
+    /// </summary>
+    public bool FlatBodies { get; set; }
 
     /// <summary>
     /// 自分の体（プレイヤーの付いている部位のボクセル）を描く不透明度（1 = 不透明、既定）。一人称（VR の <c>--first-person</c>）では
@@ -118,7 +233,7 @@ public sealed partial class BoxingGame
 
         if (LastHit is { } hit)
         {
-            var who = hit.Attacker == Player ? RedLabel : BlueLabel;
+            var who = hit.Attacker == Player ? RedLabel : hit.Attacker == Cpu ? BlueLabel : hit.Attacker.Name; // 会場の NPC の当たりはその名前で
             var text = $"{who} {(hit.Hand == Hand.Left ? "L" : "R")} > {HitZones.Label(hit.Zone)}  {hit.Damage:0}  " +
                 $"{hit.ImpactMass:0.0}kg x {hit.Speed:0.0}m/s  BODY {Percent(hit.BodyShare)}";
             list.Add(HudText(text, new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y - 56f), 32f, white, TextAnchor.Center));

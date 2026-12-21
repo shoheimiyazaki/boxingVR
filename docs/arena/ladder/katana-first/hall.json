@@ -36,9 +36,23 @@
       "Parent": null,
       "Date": "2026-12-17",
       "Note": "from katana: jin-k1-t2"
+    },
+    {
+      "Id": "jin-f1-t2",
+      "Generation": 1,
+      "Parent": "jin-k1-t2",
+      "Date": "2026-12-17",
+      "Note": ""
+    },
+    {
+      "Id": "jin-b6",
+      "Generation": 2,
+      "Parent": "jin-f1-t2",
+      "Date": "2026-12-18",
+      "Note": "brain b6"
     }
   ],
-  "Gates": 0,
+  "Gates": 10,
   "FirstPoints": 25,
   "FirstGrace": 2,
   "FirstBlow": {

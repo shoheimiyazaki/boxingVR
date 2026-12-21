@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Globalization;
 using System.Numerics;
 using Aigis.Render;
@@ -52,6 +52,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     public bool SideView { get; init; }
 
     /// <summary>
+    /// 見る AI（tools/vlm の Qwen）向けの絵: 試合の間は字・帯・印を一切描かず、カメラは回り込まない横から（<see cref="SideView"/> と同じ高さ）。
+    /// 始めと終わりの札は残るので、試合だけを読ませるときは切り出す（tools/vlm/README.md）。描くだけで試合には触れない。
+    /// </summary>
+    public bool Bare { get; init; }
+
+    /// <summary>見る AI 向けの絵の背景（部屋を描かない所の色。体の赤・青・傷の黄と離れた暗い灰）。</summary>
+    private const float BarePad = 0.75f; // 体の点（頭・胸・腰・手）の外に要る余り [m]: 足・剣の先
+
+    private static readonly Vector4 BareBackground = new(0.12f, 0.12f, 0.12f, 1f);
+
+    /// <summary>
     /// 釣り合いの撮影の舞台（<c>--stage balance</c>）で撮るか。真なら試合の絵のカメラは <see cref="BalanceStageCamera"/>（被写体の全身を真横から水平に。
     /// 被写体は青、<c>--camera-focus red</c> なら赤）。場は <c>--ring</c> の代わりに <see cref="RingLayout.BalanceStage"/> を渡す（<see cref="BalanceStage.Layout"/>）。
     /// </summary>
@@ -59,9 +70,22 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
     private BalanceStageCamera? _balanceCamera;
 
-    /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。</summary>
-    private BoxingCorners Staged(BoxingCorners corners) =>
-        TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring.IsOpenFloor ? ring : ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org); // 釣り合いの撮影の床は中央から（コーナーに合わせない）
+    /// <summary>会場（<c>--venue</c>、<see cref="VenueOption"/>）。null なら会場なし（部品の無い今までの部屋とリング）。</summary>
+    public Venues.Venue? Venue { get; init; }
+
+    /// <summary>
+    /// 試合の時計の前の助走の秒（null なら <see cref="TvShowRules.SettleSeconds"/>）。0 にすると殿堂・リーグの試合（<see cref="RosterLeague.RunBout"/>、助走なし）と
+    /// 同じ種で同じ試合になる（殿堂の判定どおりの試合を見せるとき: <c>video --settle 0</c>）。
+    /// </summary>
+    public float? Settle { get; init; }
+
+    /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。<c>--venue</c> の会場を置く。</summary>
+    private BoxingCorners Staged(BoxingCorners corners)
+    {
+        var staged = TvShowRules.Stage(ring is null ? corners : corners with { Ring = ring.IsOpenFloor ? ring : ring with { FromCorners = corners.Ring?.FromCorners ?? false } }, _org); // 釣り合いの撮影の床は中央から（コーナーに合わせない）
+        staged = Settle is { } settle ? staged with { SettleSeconds = settle } : staged;
+        return Venue is null ? staged : staged with { Venue = Venue };
+    }
 
     private readonly bool _off = live is not null && !render
         ? throw new ArgumentException("--live と --render off は一緒に使えません（生配信は描かないと流せません）。")
@@ -178,6 +202,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var redRing = redCharacter?.HudName ?? BotNames.RingNameOf(red.Name);
         var blueRing = blueCharacter?.HudName ?? BotNames.RingNameOf(blue.Name);
         using var game = new BoxingGame(seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
+        game.FlatBodies = Bare; // 見る AI 向け: 単色の体・傷だけ黄・部屋なし（描くだけ）
         setup?.Invoke(game);
         // テストの動画の画面（中継・顔の窓でない動画。docs/plans/TEST_VIDEO_HUD_DESIGN.md）: 描くだけで試合には触れない。
         var testHud = Plain ? new TestVideoHud(width, height) : null;
@@ -284,6 +309,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         }
 
         var impactAudio = new ImpactAudio();
+        var plasmaAudio = new PlasmaAudio();
         var audioTimeline = new ImpactTimeline();
         var videoPath = Path.ChangeExtension(outPath, ".video.mp4");
         var wavPath = Path.ChangeExtension(outPath, ".wav");
@@ -324,15 +350,18 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         var face = withFace && (scene is null || ReferenceEquals(scene, stage)) ? faceOverride ?? _faceCam : null;
                         var facePaneRenderer = faceOverride is not null && ReferenceEquals(faceOverride, faceOffCam) ? faceOffRenderer : paneRenderer;
                         var renderStart = Stopwatch.GetTimestamp();
-                        var rgba = renderer!.RenderPrimitiveScene(ArenaLook.Background, viewProjection, instances, lines, text, particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
-                            shadow: g.BuildShadow(), cameraPosition: eye, shapes: face is null ? shapes : [.. shapes, .. face.Frames(g, screen)], postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
+                        var rgba = Bare
+                            ? renderer!.RenderPrimitiveScene(BareBackground, viewProjection, instances, [], text, particles: [], decals: [], lighting: g.BuildLighting() with { SpotLights = [], PointLights = [] },
+                                shadow: g.BuildShadow(), cameraPosition: eye, shapes: shapes, postProcess: null, voxels: g.BuildVoxelVolumes())
+                            : renderer!.RenderPrimitiveScene(ArenaLook.BackgroundOf(g), viewProjection, instances, lines, text, particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
+                                shadow: g.BuildShadow(), cameraPosition: eye, shapes: face is null ? shapes : [.. shapes, .. face.Frames(g, screen)], postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
                         if (face is not null && facePaneRenderer is not null)
                         {
                             foreach (var facePane in face.Panes(g, screen))
                             {
                                 var at = facePane.Panel;
                                 var (faceViewProjection, faceEye) = face.Camera(g, facePane.Fighter, at.AspectRatio);
-                                var pane = facePaneRenderer.RenderPrimitiveScene(ArenaLook.Background, faceViewProjection, instances, lines, [], particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
+                                var pane = facePaneRenderer.RenderPrimitiveScene(ArenaLook.BackgroundOf(g), faceViewProjection, instances, lines, [], particles: g.BuildParticles(), decals: g.BuildDecals(), lighting: g.BuildLighting(),
                                     shadow: g.BuildShadow(), cameraPosition: faceEye, postProcess: g.BuildPostProcess(), voxels: g.BuildVoxelVolumes());
                                 for (var row = 0; row < at.HeightPx; row++)
                                 {
@@ -638,12 +667,27 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             Mix(audio, SeverSound.Synthesize(sever.Strength, step), at, 1f);
                         }
 
+                        foreach (var pcm in audioOn ? plasmaAudio.Step(game, stepDt, step) : [])
+                        {
+                            Mix(audio, pcm, at, 1f);
+                        }
+
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。
                         foreach (var broken in game.BrokenBones)
                         {
                             flashes.Add(("BROKEN!", Gold, time + (1.2f * speed)));
                             log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
                                 $"bone broken at {time:0.0} s (video {at:0.0} s): {(broken.Victim == game.Player ? "red" : "blue")} {broken.Part}"));
+                        }
+
+                        // ライトセーバーの刃どうしが触れ合った（新しく触れた瞬間だけ）: 動画のどこを見ればよいか。
+                        foreach (var clash in game.PlasmaClashes)
+                        {
+                            if (clash.Fresh)
+                            {
+                                log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                    $"plasma clash at {time:0.00} s (video {at:0.0} s): approach {clash.ApproachSpeed:0.0} m/s"));
+                            }
                         }
 
                         if (untilKo && endAt is null && game.RoundOver)
@@ -655,6 +699,16 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             flashes.Add(("K.O.", Gold, endAt.Value));
                             testLedger.Note(time, koWinner > 0, "K.O.");
                         }
+
+                        if (!tv && endAt is null && game.IpponResult is { } ippon)
+                        {
+                            // 一本勝負（--rules ippon）: 一本・相打ち・時間切れで試合が終わる。余韻を撮って結果へ。
+                            finish = game.Decision;
+                            koWinner = game.PlayerWins > game.CpuWins ? 1 : game.CpuWins > game.PlayerWins ? -1 : 0;
+                            endAt = time + AftermathSeconds;
+                            flashes.Add((ippon, Gold, endAt.Value));
+                        }
+
                         if (audioOn && VoxelBreakSound.Landings(game.RecentLandings, step, breakStyle) is { } landingPcm && impactAudio.LimitBackground(time, landingPcm) is { } landed)
                         {
                             Mix(audio, landed, at, 1f);
@@ -859,7 +913,15 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             hudShapes = [.. hudShapes, .. board.Shapes];
                         }
 
-                        Emit(vp, eye, overlay, [.. Bars(), .. hudShapes, .. DownCountHud.Shapes(game, vp, screen), .. wipe], withFace: true);
+                        if (Bare)
+                        {
+                            Emit(vp, eye, [], [], withFace: false); // 見る AI 向け: 字も帯も描かない（tools/vlm）
+                        }
+                        else
+                        {
+                            Emit(vp, eye, overlay, [.. Bars(), .. hudShapes, .. DownCountHud.Shapes(game, vp, screen), .. wipe], withFace: true);
+                        }
+
                         if (frame % (fps * 5) == 0)
                         {
                             log.WriteLine(string.Create(CultureInfo.InvariantCulture, $"  {time:0}s / {seconds:0}s ({watch.Elapsed.TotalSeconds:0}s elapsed)"));
@@ -1172,6 +1234,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         MiniRing.Weapons.WeaponKind.Jo => "杖",
         MiniRing.Weapons.WeaponKind.Bat => "バット",
         MiniRing.Weapons.WeaponKind.IronSword => "剣",
+        MiniRing.Weapons.WeaponKind.Lightsaber => "ライトセーバー",
         _ => null,
     };
 
@@ -1196,8 +1259,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     private static TestOutcome TestResult(BoxingGame game, TestHudLedger ledger, string red, string blue, int? koWinner)
     {
-        var redDealt = game.Cpu.Condition.TotalDamage;
-        var blueDealt = game.Player.Condition.TotalDamage;
+        var redDealt = ledger.Dealt.Red(game.Cpu.Condition.TotalDamage);
+        var blueDealt = ledger.Dealt.Blue(game.Player.Condition.TotalDamage);
         var rules = game.Rules ?? new MatchRules();
         // K.O. の後は世界ごと作り直す（選手も新しい体で TotalDamage は 0 から）: 長さを決めた動画が K.O. を越えて続いたら、取った K.O. の数で決める。
         koWinner ??= game.PlayerWins != game.CpuWins ? Math.Sign(game.PlayerWins - game.CpuWins) : null;
@@ -1269,12 +1332,22 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     private (Matrix4x4 ViewProjection, Vector3 Eye) CameraAt(BoxingGame game, float orbit, int frame)
     {
+        if (Bare)
+        {
+            return BareCamera(game, frame);
+        }
+
         if (BalanceView)
         {
             // 釣り合いの舞台: 被写体の全身を真横から水平に（ロープの無い床）。コマが続いていなければその場へ置く。
             _balanceCamera = frame == _mainFrame + 1 ? _balanceCamera : null;
             _mainFrame = frame;
             return (_balanceCamera ??= new BalanceStageCamera((float)width / height)).View(focusRed ? game.Player : game.Cpu, game.Ring.SurfaceHeight, 1f / fps);
+        }
+
+        if (game.Venue?.ViewDirection is { } stageView)
+        {
+            return SideStageCamera(game, stageView, frame);
         }
 
         var axis = game.Cpu.ChestPosition - game.Player.ChestPosition;
@@ -1289,7 +1362,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var mid = (min + max) * 0.5f;
         var spread = MathF.Max(focusRed ? 0f : axis.Length(), MathF.Max(max.X - min.X, max.Z - min.Z));
         var reach = MathF.Max(2.535f, (spread + 1.408f) / 1.4f) * cameraScale; // cameraScale < 1 で寄る（--camera-scale。既定 1）
-        var lying = SideView ? 0f : MathF.Max(TvDirector.Lying(game.Player), TvDirector.Lying(game.Cpu));
+        var lying = SideView || Bare ? 0f : MathF.Max(TvDirector.Lying(game.Player), TvDirector.Lying(game.Cpu));
         var sideYaw = MathF.Atan2(side.X, side.Z);
         var continuing = frame == _mainFrame + 1;
         _mainFrame = frame;
@@ -1318,13 +1391,94 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
         var smoothSide = new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw));
         // 離れている間は回り込みを小さくする（斜めから見ると手前の 1 人が画面の外へ出る）。
-        var angle = 0.6f * MathF.Sin(orbit) * (2.535f / _mainReach);
+        var angle = Bare ? 0f : 0.6f * MathF.Sin(orbit) * (2.535f / _mainReach);
         var direction = Vector3.Transform(smoothSide, Quaternion.CreateFromAxisAngle(Vector3.UnitY, angle));
         // 見下ろす高さ: 立ち合いは手前のロープ越し（1.070 / 2.535 ≈ 23°）、倒れた選手がいるほど高く俯瞰する（最大で約 48°）。横たわった体は低い角度では重なって見えない。
         var horizontal = _mainReach * (1f - (0.3f * _mainLying));
         var eye = TvDirector.InsideCage(game.Layout, _mainMid + (direction * horizontal) + new Vector3(0f, (1.070f / 2.535f + (0.7f * _mainLying)) * _mainReach, 0f)); // 檻なら金網の内側から（手前の金網で隠れない）
         var target = _mainMid - new Vector3(0f, 0.169f, 0f);
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f, TvDirector.CameraMargin); // 物理の空間で決めた目 → 表示の空間（部屋の内側へ寄せる）
+    }
+
+    /// <summary>
+    /// 横から映す 2.5D のカメラ（docs/plans/STAGES_PLAN.md §1.1、会場の <see cref="Venues.Venue.View"/>）: 会場の見る側から、2 人の真ん中を低い角度（約 12°）で横に追う。
+    /// 向きは 2 人を結ぶ線に直角な向きへ最大 30° まで（<see cref="CameraFollow.SideStageDirection"/>）、ゆっくり回る。回り込み（orbit）はしない。
+    /// 足場から落ちた体は、足場の 4 m 下より下を追わない（下の足場・ネットまでは映し、地上まで落ちた体を追って画面が空になるのを避ける。残った体に留まる）。
+    /// 部屋が無いので、目を部屋の内側へ寄せない。見た目だけ。
+    /// </summary>
+    private (Matrix4x4 ViewProjection, Vector3 Eye) SideStageCamera(BoxingGame game, Vector3 stageView, int frame)
+    {
+        var floor = game.Ring.SurfaceHeight - 4f;
+        Vector3 Kept(Vector3 p) => p with { Y = MathF.Max(p.Y, floor) };
+        Vector3[] points = [Kept(game.Player.HeadPosition), Kept(game.Player.PelvisPosition), Kept(game.Cpu.HeadPosition), Kept(game.Cpu.PelvisPosition)];
+        var min = points.Aggregate(Vector3.Min);
+        var max = points.Aggregate(Vector3.Max);
+        var mid = (min + max) * 0.5f;
+        var spread = MathF.Max(max.X - min.X, MathF.Max(max.Z - min.Z, (max.Y - min.Y) * 1.6f));
+        var reach = MathF.Max(4.5f, (spread + 2.4f) / 1.1f) * cameraScale; // 足場の広がり（端・下の足場）まで入る引き
+        var direction = CameraFollow.SideStageDirection(stageView, game.Cpu.ChestPosition - game.Player.ChestPosition, 0.52f);
+        var sideYaw = MathF.Atan2(direction.X, direction.Z);
+        var continuing = frame == _mainFrame + 1;
+        _mainFrame = frame;
+        if (!continuing)
+        {
+            (_mainMid, _mainReach, _mainYaw) = (mid, reach, sideYaw);
+        }
+        else
+        {
+            var dt = 1f / fps;
+            _mainYaw = CameraFollow.DampYaw(_mainYaw, sideYaw, MainTurn, dt);
+            _mainMid = CameraFollow.DampTarget(_mainMid, mid, MainFollow, dt);
+            _mainReach += (reach - _mainReach) * CameraFollow.Blend(reach > _mainReach ? MainPullOut : MainPushIn, dt);
+        }
+
+        // 見る点を 2 人の真ん中より 0.9 m 下げ、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。
+        var target = _mainMid - new Vector3(0f, 0.9f, 0f);
+        var eye = target + (new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw)) * _mainReach) + new Vector3(0f, (0.14f * _mainReach) + (game.Venue?.ViewLift ?? 0f), 0f);
+        // 手前の柱・梁・壁が 2 人を隠すなら、隠れなくなるまで目を上げる（見た目だけ。急に跳ばないよう時定数で追う）。
+        var need = CameraFollow.OcclusionLift(eye, [game.Player.ChestPosition, game.Cpu.ChestPosition, _mainMid], OccludersOf(game), 0.25f, 0.6f * _mainReach);
+        _occlusionLift = continuing ? _occlusionLift + ((need - _occlusionLift) * CameraFollow.Blend(need > _occlusionLift ? 4f : 0.8f, 1f / fps)) : need;
+        eye += new Vector3(0f, _occlusionLift, 0f);
+        return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.05f, 160f); // 遠景のビル（〜400 m 先）まで映す
+    }
+
+    /// <summary>
+    /// 見る AI 向けのカメラ: 真上から少し傾けた俯瞰（向きはリングに固定して回さない）で、両者の全身（頭・胸・腰・手・足と握った武器の先）が
+    /// ちょうど収まる距離に。寄り引きは急がないよう時定数で追う（コマが続かなければその場へ）。
+    /// </summary>
+    private (Matrix4x4 ViewProjection, Vector3 Eye) BareCamera(BoxingGame game, int frame)
+    {
+        var points = new List<Vector3>();
+        foreach (var f in new[] { game.Player, game.Cpu })
+        {
+            points.AddRange([f.HeadPosition, f.ChestPosition, f.PelvisPosition, f.GloveCenter(Hand.Left), f.GloveCenter(Hand.Right)]);
+        }
+
+        var min = points.Aggregate(Vector3.Min);
+        var max = points.Aggregate(Vector3.Max);
+        var mid = (min + max) * 0.5f;
+        mid.Y = game.Ring.SurfaceHeight + 0.5f;
+        // 要る広がり: 体の点の広がりの半分 + 手足・武器の余り。画面の縦（奥行き Z）は 45° の画角、横（X）は横の画角で収める。
+        var half = MathF.Tan(22.5f * MathF.PI / 180f);
+        var distance = MathF.Max(((max.Z - min.Z) * 0.5f) + BarePad, (((max.X - min.X) * 0.5f) + BarePad) / ((float)width / height)) / half;
+        var continuing = frame == _mainFrame + 1;
+        _mainFrame = frame;
+        if (!continuing)
+        {
+            _mainMid = mid;
+            _mainReach = distance;
+        }
+        else
+        {
+            var dt = 1f / fps;
+            _mainMid = CameraFollow.DampTarget(_mainMid, mid, MainFollow, dt);
+            _mainReach += (distance - _mainReach) * CameraFollow.Blend(distance > _mainReach ? MainPullOut : MainPushIn, dt);
+        }
+
+        // 真上から 25° 傾けた向き（リングの手前の辺の側から。真上だけでは立った体の高さが読めない）。
+        var tilt = 25f * MathF.PI / 180f;
+        var eye = _mainMid + new Vector3(0f, MathF.Cos(tilt), MathF.Sin(tilt)) * _mainReach;
+        return DisplaySpace.Standard.Camera(eye, _mainMid, -Vector3.UnitZ, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 60f); // 部屋が無いので内側へ寄せない
     }
 
     /// <summary>いつものカメラが横へ回る速さ [1/s]（時定数 2.5 秒。2 人が回り込んでも、ゆっくり付いていく。見て決めた値）。</summary>
@@ -1345,6 +1499,25 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     private const float MainKeepSide = 1.745f;
 
     private int _mainFrame = int.MinValue;
+    private float _occlusionLift;
+
+    /// <summary>会場の部品・壁のうち、目と 2 人の間に入って隠しうる物の箱（ワールド）。</summary>
+    private static List<(Vector3 Center, Vector3 Half, Quaternion Inverse)> OccludersOf(BoxingGame game)
+    {
+        var boxes = new List<(Vector3, Vector3, Quaternion)>();
+        var surface = game.Ring.SurfaceCenter;
+        foreach (var piece in game.Venue?.Pieces ?? [])
+        {
+            boxes.Add((surface + piece.CenterVector, piece.HalfVector, Quaternion.Conjugate(piece.Orientation)));
+        }
+
+        foreach (var press in game.Venue?.Presses ?? [])
+        {
+            boxes.Add((surface + press.CenterVector, press.HalfVector, Quaternion.Identity));
+        }
+
+        return boxes;
+    }
     private Vector3 _mainMid;
     private float _mainReach;
     private float _mainLying;

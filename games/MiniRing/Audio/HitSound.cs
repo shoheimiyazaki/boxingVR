@@ -33,7 +33,8 @@ public enum HitSurface
 /// <param name="Clean">芯を食った度合い 0..1。鋭い「パキッ」が乗る。</param>
 /// <param name="Target">当たった場所の種類。</param>
 /// <param name="Surface">打った面の材質。</param>
-public readonly record struct HitTone(float Intensity, float Clean, HitTarget Target, HitSurface Surface = HitSurface.Glove)
+/// <param name="Injury">この一撃が残した傷（骨・臓器のセル・飛んだ意識）。主音に傷の層（<see cref="InjurySound"/>）を重ねる。</param>
+public readonly record struct HitTone(float Intensity, float Clean, HitTarget Target, HitSurface Surface = HitSurface.Glove, Injury Injury = default)
 {
     /// <summary>この程度のダメージで最も重い音になる（尺度と測った分布は <see cref="MiniRing.HitLook"/>）。</summary>
     public const float FullDamage = HitLook.FullDamage;
@@ -99,7 +100,7 @@ public static class HitSound
         var guard = tone.Target == HitTarget.Guard;
         var random = new Random(seed);
         var pitch = tone.Target switch { HitTarget.Head => HeadPitch, HitTarget.Guard => GuardPitch, _ => 1f };
-        var strike = new Strike(intensity, guard ? 0f : clean, guard, pitch);
+        var strike = new Strike(intensity, guard ? 0f : clean, guard, pitch, MathF.Max(InjurySound.CutAmount(tone.Injury), StrikeRecipes.FleshGripDamping));
 
         var samples = tone.Surface switch
         {
@@ -111,7 +112,16 @@ public static class HitSound
 
         Saturate(samples, Lerp(LightDrive, HeavyDrive, intensity));
         AddRoom(samples, guard ? GuardRoom : Room);
-        return ToPcm16(samples, Lerp(0.35f, 0.95f, intensity) * (guard ? 0.75f : 1f));
+        var loudness = Lerp(0.35f, 0.95f, intensity) * (guard ? 0.75f : 1f);
+        if (!tone.Injury.IsNone)
+        {
+            // 傷の層は飽和の後に重ね、形（割れの角・低い響きの雑音）を潰さない。傷が大きい一撃は、ダメージの数字が小さくても小さく鳴らさない
+            // （傷の量に比べて連続に持ち上げる。傷の小さい軽い当たりはほとんど持ち上げない）。
+            samples = InjurySound.Layer(samples, tone.Injury, seed);
+            loudness = InjurySound.CutLoudness(Lerp(loudness, 0.95f, InjurySound.Severity(tone.Injury)), tone.Injury);
+        }
+
+        return ToPcm16(samples, loudness);
     }
 
     /// <summary>小さな部屋の響き（2 本のフィードバック・コム）。打撃が乾きすぎず、耳に心地よく残る。</summary>
@@ -203,6 +213,14 @@ internal struct Biquad
         return new Biquad(alpha, 0f, -alpha, 1f + alpha, -2f * cos, 1f - alpha);
     }
 
+    /// <summary>2 次の低域通過（Q = 1/√2: 肩が平ら）。</summary>
+    public static Biquad LowPass(float cutoffHz)
+    {
+        var (sin, cos) = MathF.SinCos(2f * MathF.PI * Nyquistless(cutoffHz) / HitSound.SampleRate);
+        var alpha = sin / (2f * MathF.Sqrt(0.5f));
+        return new Biquad((1f - cos) / 2f, 1f - cos, (1f - cos) / 2f, 1f + alpha, -2f * cos, 1f - alpha);
+    }
+
     /// <summary>2 次の高域通過（Q = 1/√2: 肩が平ら）。</summary>
     public static Biquad HighPass(float cutoffHz)
     {
@@ -232,7 +250,8 @@ internal struct Biquad
 /// <param name="Clean">芯を食った度合い 0..1（鋭い「パキッ」の大きさ）。</param>
 /// <param name="Muffled">ガードの上・腕で受けた（高い音がこもり、低い沈みが小さい）。</param>
 /// <param name="Pitch">当たった場所による高さの倍率（頭・ガードは少し高い）。</param>
-internal readonly record struct Strike(float Weight, float Clean, bool Muffled, float Pitch);
+/// <param name="Damping">鉄の面が肉に押さえられている度合い 0..1（断った量 <see cref="InjurySound.CutAmount"/>）。刃の鳴り（金属の「チン」）を弱く短くする。0 = 押さえられていない。</param>
+internal readonly record struct Strike(float Weight, float Clean, bool Muffled, float Pitch, float Damping = 0f);
 
 /// <summary>
 /// 打った面の材質ごとの打撃の作り。手本の録音を測った形（帯域の割合・低い音の高さの動き・減衰）を、層の和で作り直したもの
@@ -412,6 +431,17 @@ internal static class StrikeRecipes
 
     private const float MetalEdgeGain = 1.2f;
 
+    /// <summary>肉を断っている刃の鳴りの抑え方（断った量 1 のとき）: 大きさを 90 %、減衰の長さを 75 % 減らす（ユーザー 2026-12-19「斬った後のピコピコした音」= 刃の鳴りの 4〜8 kHz の正弦が 0.1〜0.2 s 残っていた）。</summary>
+    private const float MetalRingGainDamp = 0.9f;
+
+    /// <summary>
+    /// 体（頭・胴）に当たった鉄の面の最低の押さえ。刃が肉に触れた瞬間（まだ 1 セルも断っていない当たり）でも、肉が鉄に押し付くので鳴りは長く続かない
+    /// （断った量で更に押さえる）。受け（Guard）の革のグローブ・腕も同じ（鉄どうしの当たりは `ContactSound` の MetalMetal の受け持ち）。
+    /// </summary>
+    internal const float FleshGripDamping = 0.95f;
+
+    private const float MetalRingDecayDamp = 0.75f;
+
     /// <summary>鉄の面の頭の「チャッ」の大きさ（刃の打ち合いの 0.9 より小さい: 当たる相手は肉で、鉄どうしではない）。</summary>
     private const float MetalEdgeHeadGain = 0.5f;
 
@@ -501,7 +531,11 @@ internal static class StrikeRecipes
     {
         var samples = Bare(strike, random);
         var pitch = MathF.Pow(2f, BandOctaves * 0.5f * (1f - Math.Clamp(strike.Weight, 0f, 1f)));
-        ContactSound.AddBladeRing(samples, pitch, hold: 0f, MetalEdgeDecay, MetalEdgeGain * (strike.Muffled ? MuffledBandGain : 1f), headGain: MetalEdgeHeadGain, random);
+        // 肉を断っている刃は肉に包まれて鳴りが止まる（ContactSound の「木や肉に押さえられると短く止まる」と同じ向き）。断った量で連続に、
+        // 鳴りの大きさ × (1 − 0.9d)・減衰 × (1 − 0.75d)・頭の「チャッ」 × (1 − d)。断ち 0（峰・打撃）は今まで通り。
+        var damp = Math.Clamp(strike.Damping, 0f, 1f);
+        ContactSound.AddBladeRing(samples, pitch, hold: 0f, MetalEdgeDecay * (1f - (MetalRingDecayDamp * damp)),
+            MetalEdgeGain * (strike.Muffled ? MuffledBandGain : 1f) * (1f - (MetalRingGainDamp * damp)), headGain: MetalEdgeHeadGain * (1f - damp), random);
         return samples;
     }
 

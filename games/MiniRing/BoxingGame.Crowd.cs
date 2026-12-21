@@ -1,0 +1,217 @@
+using System.Numerics;
+using MiniRing.Crowd;
+using MiniRing.LowPoly;
+using MiniRing.Venues;
+using MiniRing.Voxels;
+using MiniRing.Weapons;
+
+namespace MiniRing;
+
+/// <summary>
+/// 会場の NPC（段 S4、docs/plans/STAGES_PLAN.md §5.1）: 店員・野次馬。体は選手と同じ <see cref="Fighter"/>（関節で立つ粗いボクセルの体
+/// <see cref="CrowdBody"/>）で、当たり・床の衝撃・掴み・武器の接触・体の分かれ方はすべて選手と同じ道を通る（§1.5: 一つの現象には一つのモデル）。
+/// 違うのは 2 つ: 入力元が <see cref="CrowdMind"/> であること、試合の決まり（得点・ダウンの数え・決着・休み・狙い）に入らないこと。
+/// 試合の選手の並び <see cref="_fighters"/> は今まで通り（席の番号・バトルロイヤル・記録の順は変わらない）。物理と当たりを回す並び <see cref="Fighters"/> だけに足す。
+/// NPC のいない会場では何も足さない（今までの試合と同じ計算の順）。
+/// </summary>
+public sealed partial class BoxingGame
+{
+    /// <summary>NPC の体（会場の <see cref="Venue.Crowd"/> の並びの順）。</summary>
+    private Fighter[] _crowd = [];
+
+    /// <summary>NPC の頭（<see cref="_crowd"/> と同じ並び）。</summary>
+    private CrowdMind[] _crowdMinds = [];
+
+    /// <summary>NPC の皮膚（描画）。</summary>
+    private BoxerSkin[] _crowdSkins = [];
+
+    /// <summary>このラウンドの NPC の体の調整値（生成と体の作りの間で渡す）。</summary>
+    private FighterTuning[] _crowdTunings = [];
+
+    /// <summary>物理と当たりを回す体の並び: 選手（席の順）の後に NPC。</summary>
+    private Fighter[] _bodies = [];
+
+    /// <summary>トレイに載せる物をまだ置いていない店員（助走が終わって腕がトレイを構えてから置く）。</summary>
+    private readonly List<int> _traysToLoad = [];
+
+    // NPC の見ている状況の使い回し（毎歩の割り当てを出さない）。
+    private readonly List<Vector3> _crowdFighters = [];
+    private readonly List<Vector3> _crowdFighterVelocities = [];
+    private readonly List<Vector3> _crowdOthers = [];
+
+    /// <summary>会場の NPC（店員・野次馬）。試合の選手ではない（<see cref="AllFighters"/> に入らない）。</summary>
+    public IReadOnlyList<Fighter> Crowd => _crowd;
+
+    /// <summary>NPC の頭（調べもの・道具用）。</summary>
+    public IReadOnlyList<CrowdMind> CrowdMinds => _crowdMinds;
+
+    /// <summary>物理と当たりを回す全部の体（選手と NPC）。</summary>
+    private Fighter[] Fighters => _bodies;
+
+    /// <summary>NPC の皮膚。</summary>
+    public BoxerSkin CrowdSkinOf(Fighter npc) =>
+        Array.IndexOf(_crowd, npc) is var k and >= 0 ? _crowdSkins[k] : throw new ArgumentException($"この試合の NPC ではありません: {npc?.Name}", nameof(npc));
+
+    /// <summary>NPC を生む（選手を生んだ後。並びの順）。体の調整値を返す。</summary>
+    private FighterTuning[] SpawnCrowd(Vector3 surface)
+    {
+        var crowd = _corners.Venue?.Crowd ?? [];
+        _crowd = new Fighter[crowd.Count];
+        _crowdMinds = new CrowdMind[crowd.Count];
+        var tunings = new FighterTuning[crowd.Count];
+        for (var k = 0; k < crowd.Count; k++)
+        {
+            var extra = crowd[k];
+            tunings[k] = CrowdBody.For(_tuning);
+            var feet = OnVenue(surface + extra.StartVector);
+            // 始めの向き: 店員は最初の道の点へ、野次馬は場の中心（戦いの始まる所）へ。
+            var toward = extra.PathPoints.Count > 0 ? surface + new Vector3(extra.PathPoints[0].X, 0f, extra.PathPoints[0].Y) : surface;
+            var facing = toward - feet;
+            var yaw = MathF.Atan2(facing.X, facing.Z);
+            _crowd[k] = Fighter.Spawn(_world, tunings[k], $"npc{k}", feet, yaw);
+            _crowdMinds[k] = new CrowdMind(extra, surface, new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)));
+        }
+
+        return tunings;
+    }
+
+    /// <summary>NPC の体（粗いボクセル・顔・服）と皮を作る。服は店員が赤、野次馬が青の側の色（材質の色の数の近道、docs/DEBT.md「会場の NPC」）。</summary>
+    private void BuildCrowdBodies(FighterTuning[] tunings, float limbBendStrength)
+    {
+        var crowd = _corners.Venue?.Crowd ?? [];
+        _crowdSkins = new BoxerSkin[crowd.Count];
+        for (var k = 0; k < crowd.Count; k++)
+        {
+            var model = Models.GetOrAdd((tunings[k].HalfExtents, _tuning.ModelSubdivisions), key => BoxerModel.Build(key.Item1, key.Item2));
+            var name = $"npc{k}";
+            var look = FaceLook.For(name) with { Parts = FaceParts.For(name) };
+            var outfit = crowd[k].Role == VenueExtra.Waiter ? Outfit.Waiter : Outfit.Casual;
+            _crowd[k].Voxels = new BoxerBody(_crowd[k], _world, tunings[k], model, outfit, BoxerVoxelOverrides.Shipped, look, FaceSpec.FromLook(look, name), limbBendStrength);
+            _crowd[k].RefreshVoxelMass();
+            _crowdSkins[k] = new BoxerSkin(model, _crowd[k], tunings[k]);
+        }
+    }
+
+    /// <summary>NPC に持ち物を持たせる（店員はトレイを両手で）・素手をはめる。選手の持ち物の後。</summary>
+    private void ArmCrowd()
+    {
+        var crowd = _corners.Venue?.Crowd ?? [];
+        _traysToLoad.Clear();
+        for (var k = 0; k < crowd.Count; k++)
+        {
+            if (crowd[k].Role == VenueExtra.Waiter && crowd[k].PathPoints.Count > 0)
+            {
+                Arm(_crowd[k], WeaponKind.Tray, twoHanded: true);
+                if (crowd[k].Tray is { Count: > 0 })
+                {
+                    _traysToLoad.Add(k);
+                }
+            }
+
+            if (_corners.VoxelGloves)
+            {
+                Wear(_crowd[k], HandWear.None); // 素手（拳も選手の素手と同じボクセルの手で当たる）
+            }
+        }
+    }
+
+    /// <summary>
+    /// 店員のトレイに物を載せる: 助走（<see cref="BoxingCorners.SettleSeconds"/>）が終わった最初の歩に、トレイの今の姿勢の上へ並べて置く（生成の書き込みだけ。
+    /// 載せた物はそのあと物理で運ばれる）。助走の前に置くと、腕が T 字の生成の姿勢から構えへ下りる間に振り落とされる。
+    /// </summary>
+    private void LoadTrays()
+    {
+        if (_traysToLoad.Count == 0 || _settling)
+        {
+            return;
+        }
+
+        var crowd = _corners.Venue!.Crowd!;
+        foreach (var k in _traysToLoad)
+        {
+            var npc = _crowd[k];
+            if (npc.WieldedBody(WeaponHand) is not { } trayId)
+            {
+                continue;
+            }
+
+            var tray = _world.GetState(trayId);
+            var items = crowd[k].Tray!;
+            for (var i = 0; i < items.Count; i++)
+            {
+                var kind = new VenueProp(items[i], [0f, 0f, 0f]).WeaponKind;
+                // トレイの面の上に横へ並べる（トレイのローカル X に沿って、物の半分の高さだけ浮かせる）。
+                var along = ((i + 0.5f) / items.Count) - 0.5f;
+                var local = new Vector3(along * 0.34f, TrayItemLift(kind), 0f);
+                var upright = kind is WeaponKind.Cup or WeaponKind.Bottle
+                    ? Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathF.PI / 2f) // 長い向き（ローカル X）を真下へ: 立てて置く（VenueProp の Pitch 90 と同じ）
+                    : Quaternion.Identity;
+                AddWeapon(kind, tray.Position + Vector3.Transform(local, tray.Orientation), tray.Orientation * upright);
+            }
+        }
+
+        _traysToLoad.Clear();
+    }
+
+    /// <summary>トレイの面から物の中心までの高さ [m]（物の半分の高さ ＋ トレイの底の上面）。</summary>
+    private static float TrayItemLift(WeaponKind kind) => kind switch
+    {
+        WeaponKind.Cup => 0.06f,
+        WeaponKind.Bottle => 0.165f,
+        _ => 0.02f,
+    };
+
+    /// <summary>NPC の指令を読んで体を動かす（選手を動かした後、同じ歩の中で）。</summary>
+    private void DriveCrowd(float dt)
+    {
+        if (_crowd.Length == 0)
+        {
+            return;
+        }
+
+        LoadTrays();
+        _crowdFighters.Clear();
+        _crowdFighterVelocities.Clear();
+        foreach (var fighter in _fighters)
+        {
+            _crowdFighters.Add(fighter.ChestPosition);
+            _crowdFighterVelocities.Add(fighter.CenterOfMassVelocity);
+        }
+
+        for (var k = 0; k < _crowd.Length; k++)
+        {
+            var npc = _crowd[k];
+            _crowdOthers.Clear();
+            for (var j = 0; j < _crowd.Length; j++)
+            {
+                if (j != k)
+                {
+                    _crowdOthers.Add(_crowd[j].CenterOfMass);
+                }
+            }
+
+            var holding = npc.Wields(Hand.Left) || npc.Wields(Hand.Right);
+            var sense = new CrowdSense(npc.Frame, npc.CenterOfMass, npc.State == FighterState.Standing && !npc.IsDead, npc.ArmReach, holding,
+                _crowdFighters, _crowdFighterVelocities, _crowdOthers);
+            var command = npc.IsDead ? HoldCommand(npc, Player) : _crowdMinds[k].Read(sense);
+            Drive(npc, NearestFighter(npc), command, dt);
+        }
+    }
+
+    /// <summary>NPC にいちばん近い選手（掴みの相手・目の向きの相手）。</summary>
+    private Fighter NearestFighter(Fighter npc)
+    {
+        var best = _fighters[0];
+        var bestDistance = float.MaxValue;
+        foreach (var fighter in _fighters)
+        {
+            var distance = Vector3.DistanceSquared(fighter.ChestPosition, npc.ChestPosition);
+            if (distance < bestDistance)
+            {
+                (best, bestDistance) = (fighter, distance);
+            }
+        }
+
+        return best;
+    }
+}

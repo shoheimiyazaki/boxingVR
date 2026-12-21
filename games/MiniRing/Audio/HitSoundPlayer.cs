@@ -257,6 +257,29 @@ public sealed class HitSoundPlayer : IDisposable
         }
     }
 
+    /// <summary>1 ステップぶんのライトセーバーの音（刃どうし・焼き切り・振りの唸り、<see cref="PlasmaAudio"/> が選んだ物）。</summary>
+    public void PlayPlasma(IReadOnlyList<PlasmaCue> cues)
+    {
+        ArgumentNullException.ThrowIfNull(cues);
+        if (!_backend.IsAvailable || cues.Count == 0)
+        {
+            return;
+        }
+
+        OpenAlAudioBackend.MakeCurrentOnThisThread();
+        foreach (var cue in cues)
+        {
+            Reap();
+            // 唸りは床に落ちる音と同じく、打撃・砕ける音のための声を残す。刃どうし・焼き切りは打撃の側。
+            if (_voices.Count >= MaxVoices - (cue.Kind == PlasmaCueKind.Hum ? ReservedForBreaks : 0))
+            {
+                continue;
+            }
+
+            Start(new AudioClip("plasma", AudioSampleFormat.Mono16, PlasmaSound.SampleRate, cue.Synthesize(_variation.Next()), IsGenerated: true), 1f);
+        }
+    }
+
     /// <summary>
     /// 会場のざわめきと反応の音を、別のスレッドで前もって作り始める（テレビ中継のモード。合成は 1 秒近くかかるので、試合の歩を止めない）。
     /// できたら <see cref="PlayCrowd"/> が鳴らし始める。反応は種類ごとに強さ 3 段 × 揺らぎ 3 通りを作っておく。

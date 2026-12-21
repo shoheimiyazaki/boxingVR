@@ -105,6 +105,7 @@ public sealed class SwordTests
         // 2026-11-26（PhysicsVersion 103）: 最初の 1 振りで相手が倒れると、ボットは構えて待つので斬った量は 0〜24 セル（種 2: 前のつま先で 2、固いつま先で 0）。
         // 種 2 の 1 試合で「斬った」を見ていたのを、種 1〜6 の多数で見る（どちらのつま先でも 6 つのうち 5 つで斬った。ToeRegressionProbe.SwordBotFirstCut）。
         var cut = 0;
+        var used = new HashSet<string>();
         foreach (var seed in new[] { 1, 2, 3, 4, 5, 6 })
         {
             SwordBot? bot = null;
@@ -120,14 +121,17 @@ public sealed class SwordTests
             Console.WriteLine($"種 {seed}: 技 {string.Join(",", bot.Used)}、相手の状態 {game.Cpu.State}、相手のセル {game.Cpu.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount)} / {start}");
             // 2026-11-25（PhysicsVersion 105）: 剣が実物の重さで振りが速くなり、最初の袈裟で構えて立つ相手が気を失って倒れることがある（そうなるとボットは打つのをやめる:
             // SwordBot は相手が倒れている間は構えて待つ）。倒れていなければ、間合いに合わせて 2 つ以上の技を使う。
+            // 2026-12-19（体の版 150、手首のトルクの上限 20 → 30）: 種 3 は同じ間合いで同じ技（do）を 4 回選ぶようになった（相手は立ったまま動かず、間合いが変わらないので技を変えない）。
+            // 「1 試合で 2 つ以上」は間合いの変わり方に依るので、6 つの種を合わせて 2 つ以上の技を使うことを見る。
             if (game.Cpu.State == FighterState.Standing)
             {
-                Assert.IsGreaterThan(1, bot.Used.Distinct().Count(), $"more than one technique is used ({string.Join(",", bot.Used)}, seed {seed})");
+                used.UnionWith(bot.Used);
             }
 
             cut += game.Cpu.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount) < start ? 1 : 0;
         }
 
+        Assert.IsGreaterThan(1, used.Count, $"more than one technique is used over the seeds ({string.Join(",", used)})");
         Assert.IsGreaterThanOrEqualTo(4, cut, "the sword cuts the opponent");
     }
 

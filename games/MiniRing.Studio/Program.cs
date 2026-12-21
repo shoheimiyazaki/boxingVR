@@ -9,7 +9,7 @@ using MiniRing.Studio;
 using Silk.NET.Input;
 
 // ファイター・スタジオの窓（vgv-studio）。docs/FIGHTER_KIT.md の「スタジオ」節。
-//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link]
+//   vgv-studio [--fighter <id>] [--root <フォルダ>] [--no-link] [--scene pose [--attacker longsword|bat|katana|jo|staff]]
 //   マウス左ドラッグで回る・ホイールで寄る・1/2/3 で正面 / 横 / 上・Escape で終了。
 // 表示中のパッケージの fighter.json が変わると自動で読み直す。MCP の口（vgv-fighter mcp）からは名前付きパイプでつながる。
 
@@ -31,6 +31,7 @@ StudioGame.ValidateScene(scene);
 var dummy = StudioGame.ParseDummy(Option("--dummy"));
 using var studio = new StudioGame(root, log, initial, scene, dummy);
 if (scene == "move") { studio.Request(initial, scene, move: Option("--move") ?? "jab"); }
+if (Option("--attacker") is { } attackerName) { studio.SetAttackWeapon(Enum.Parse<MiniRing.Weapons.WeaponKind>(attackerName, ignoreCase: true)); } // pose 場面の打ち込みの武器（既定 Bat）
 if (args.Contains("--force")) { studio.ToggleForce(); }
 var camera = new OrbitCamera(initialDistance: 3f);
 string? pendingCamera = null;
@@ -113,7 +114,7 @@ StudioReply Handle(StudioRequest request)
             finally { studio.CloseDialog(dialog); }
         case "show":
             if (request.Id is null) { return new StudioReply(false, Error: "id が要ります / id required"); }
-            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks" or "move")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks / move です"); }
+            if (request.Scene is not (null or "stand" or "bag" or "dummy" or "checks" or "move" or "pose")) { return new StudioReply(false, Error: "scene は stand / bag / dummy / checks / move / pose です"); }
             if (request.Camera is not (null or "front" or "side" or "top")) { return new StudioReply(false, Error: "camera は front / side / top / 省略 です"); }
             var (fighter, error) = FighterLoader.Load(root, request.Id);
             if (fighter is null) { return new StudioReply(false, Error: error); }
@@ -175,22 +176,36 @@ void ApplyCamera(string preset)
 var keys = new (Key Key, string Preset)[] { (Key.Number1, "front"), (Key.Number2, "side"), (Key.Number3, "top") };
 var cameraPlaced = false;
 var demoWindowPlaced = false;
+var leftHalfPlaced = false;
 var profiler = new StartupProfiler();
 profiler.Mark("process start");
 var options = new GameHost.Options("ファイター・スタジオ",
-    "左ドラッグ: 回る / 1-3: カメラ / C: 体質 / M: 詳細 / T: CT / Tab: 方向 / [ ]・右ドラッグ: 断面 / Escape: 終了。",
-    camera, "vgv-studio", OrbitButton: MouseButton.Left);
+    "中ドラッグ: 回る・Shift+中: 平行移動・左ドラッグ: ハンドル / 1-3: カメラ / C: 体質 / M: 詳細 / T: CT / Tab: 方向 / [ ]・右ドラッグ: 断面 / Escape: 終了。",
+    camera, "vgv-studio", OrbitButton: MouseButton.Middle, PanWithShift: true, InvertOrbitY: true);
 try
 {
     GameHost.Run(profiler, options, studio, (input, _, size) =>
     {
         if (demo is not null && !demoWindowPlaced) { demoWindowPlaced = DemoWindow.Place(); }
+        if (demo is null && !args.Contains("--free-window") && !leftHalfPlaced) { leftHalfPlaced = DemoWindow.PlaceLeftHalf(); }
         Watch();
         if (demo == "ct") { var (axis, index) = StudioDemo.CtAt(clock.Elapsed.TotalSeconds); studio.ShowCt(axis, index); }
         studio.SetMouse(input.MousePosition);
-        if (studio.Dialog is null) { studio.MoveHandle(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Right), input.IsMouseButtonDown(MouseButton.Right)); }
+        if (studio.Dialog is null) { studio.MoveHandle(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Left), input.IsMouseButtonDown(MouseButton.Left)); }
+        if (studio.Dialog is null)
+        {
+            var ctrl = input.IsKeyDown(Key.ControlLeft) || input.IsKeyDown(Key.ControlRight);
+            studio.PoseInput(input.MousePosition, size, input.WasMouseButtonPressed(MouseButton.Left), input.WasMouseButtonPressed(MouseButton.Right),
+                new PoseKeys(input.WasKeyPressed(Key.G), input.WasKeyPressed(Key.R), input.WasKeyPressed(Key.X), input.WasKeyPressed(Key.Y), input.WasKeyPressed(Key.Z) && !ctrl,
+                    input.WasKeyPressed(Key.Enter), input.WasKeyPressed(Key.Escape)));
+        }
+        if (input.WasKeyPressed(Key.A)) { studio.ToggleEditTarget(); }
+        for (var slot = 0; slot < 3; slot++) { if (input.WasKeyPressed(new[] { Key.Q, Key.W, Key.E }[slot])) { studio.SelectSlot(slot); } }
+        studio.AttackInput(input.WasKeyPressed(Key.B), input.WasKeyPressed(Key.V),
+            (input.WasKeyPressed(Key.RightBracket) ? 1 : 0) - (input.WasKeyPressed(Key.LeftBracket) ? 1 : 0), input.WasKeyPressed(Key.Backspace),
+            (input.WasKeyPressed(Key.Right) ? 1 : 0) - (input.WasKeyPressed(Key.Left) ? 1 : 0));
         if (studio.Dialog is null && input.WasMouseButtonPressed(MouseButton.Left)) { studio.ClickCheck(input.MousePosition, size); }
-        if ((input.WasKeyPressed(Key.P) || input.WasMouseButtonPressed(MouseButton.Middle)) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
+        if (input.WasKeyPressed(Key.P) && studio.Dialog is null) { studio.PinAt(input.MousePosition, size); }
         if (studio.Dialog is { IsAnswered: false } open)
         {
             var keys = new[] { Key.Number1, Key.Number2, Key.Number3, Key.Number4 };
@@ -204,6 +219,7 @@ try
         if (studio.Dialog is null)
         {
             if (input.WasKeyPressed(Key.Space)) { studio.TogglePause(); }
+            if (input.WasKeyPressed(Key.Z) && (input.IsKeyDown(Key.ControlLeft) || input.IsKeyDown(Key.ControlRight))) { studio.UndoMove(); }
             if (input.WasKeyPressed(Key.Period)) { studio.StepFrames(1); }
             if (input.WasKeyPressed(Key.Comma)) { studio.StepFrames(8); }
             if (input.WasKeyPressed(Key.Down)) { studio.ChangeSpeed(false); }

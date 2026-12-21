@@ -23,7 +23,7 @@ public static class MaterialTable
     /// 4: 2026-12-08（physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 4;
+    public const int Version = 6; // 6: 武器の鋼・樫の引張を人の値のまま（打ち込みで 1 撃で折れた）。 5: 5: 接触の核で、押し込むエネルギーを面を横切る近づきの分だけに（かすり・滑りは打撃でない）。履歴は docs/VERSIONS.md
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
@@ -48,6 +48,9 @@ public static class MaterialTable
     /// <summary>武器の鋼・樫: 乾いた皮膚・革に 0.3〜0.6 の中ほど。</summary>
     public const float WeaponFriction = 0.45f;
 
+    /// <summary>竹の外皮（つるつるした珪酸を含む表皮）: 樫より滑る。竹と鋼・皮膚で 0.3〜0.4。</summary>
+    public const float BambooFriction = 0.35f;
+
     // ── 押されたときのふるまい（VoxelContact）: 密度 [kg/m³]・降伏する圧力 [Pa]・たわむ距離 [m]・（武器だけ）折れる曲げ応力とヤング率 [Pa]。
     // 体の値は、人形の単位（〜2026-11）で剣（0.085kg）の刃が 6 m/s では骨で止まり 16 m/s で骨まで断つように合わせた。今（PhysicsVersion 93、
     // セルは奥行きを斬り抜けた分だけ断つ）は日本刀（0.61kg）の物打ちで前腕の骨 12 m/s・首と腿 22〜26 m/s（docs/BLADE_CUT_STUDY.md）。
@@ -60,6 +63,20 @@ public static class MaterialTable
     // ヤング率に <see cref="Similitude"/> を掛ける（鉄と木も同じ割合なので、材質の強さの比 = 壊れ方の非対称は変わらない）。
     // 皮膚の擦り減り（Wear）: 破れない打撃でも、1 発ごとに丈夫さの一部が減る（皮膚の強さいっぱいの押しで 1 発 12%、半分の押しで 3%）。
     // 同じ所を打たれ続けると赤くなっていき（血がにじむ）、やがて裂ける（顔のカット）。グローブの試合で測って決めた（docs/VOXEL_WEAPONS.md）。
+
+    /// <summary>
+    /// 武器の鋼・樫が曲げて折れる強さ（<see cref="VoxelMechanics.Tensile"/>）に掛ける、人の値への倍率（2026-12-21、MaterialVersion 6）。1 = 人の値のまま（相似の倍率
+    /// <see cref="StressSimilitude"/> を掛けない）。強さ・ヤング率・たわみは今までどおり相似の値（切れ方・削れ方・たわみは変えない）。
+    /// 理由（打ち込みの台帳で分かった）: 刃どうしが 14.5 m/s で打ち合う 1 撃（接触の力 7.4 kN → 梁が弾性で受けられる 3.3 kN）で、ロングソードが一撃で折れていた。
+    /// 折れ口は 2 か所: 切っ先に近い刃（鋼の引張 0.6 GPa に対して応力の比 1.43）と、鍔の下の握りの木（0.042 GPa に対して 1.10。鉄の茎が通っていても、
+    /// 外側の木の繊維が先に限界を越えると断面ごと折れる）。人の値（鋼 1.5 GPa・樫 105 MPa）なら比は 0.58・0.44 で、受け流しや弾き合いで折れない。
+    /// 引張は梁の折れ（<see cref="Aigis.Physics.Voxels.VoxelBending"/>）にしか効かない（切る・潰すは <see cref="VoxelMechanics.Strength"/>）。骨の引張は変えない
+    /// （腕・脚の折れは CT の骨で合わせてある）。段 3 で相似の倍率全体を 1 にする日までの、武器の折れだけの先取り（docs/DEBT.md「武器の折れの強さ」）。
+    /// </summary>
+    public const float WeaponTensileScale = 1f;
+
+    /// <summary>相似の値（<paramref name="doll"/>）の引張だけ、人の値の <see cref="WeaponTensileScale"/> 倍にする（<see cref="WeaponTensileScale"/> の注）。</summary>
+    private static VoxelMechanics WeaponSnap(VoxelMechanics doll, VoxelMechanics human) => doll with { Tensile = human.Tensile * WeaponTensileScale };
 
     /// <summary>皮膚の強さいっぱいで押す 1 発が擦り減らす、丈夫さの割合（<see cref="VoxelMechanics.Wear"/>）。</summary>
     public const float SkinWear = 0.12f;
@@ -134,7 +151,7 @@ public static class MaterialTable
     // すね 248 → 248 N・腿 424 → 138 N（腿は CT の大腿骨の真ん中の断面が 2〜3 セルしかなく、本物より弱め: docs/DEBT.md「左右の部位の格子と CT の体」）。
 
     /// <summary>皮質骨（人の値）。</summary>
-    public static VoxelMechanics HumanBone { get; } = new(1900f, 25e6f, 0.0005f, Tensile: 150e6f, Stiffness: 17e9f);
+    public static VoxelMechanics HumanBone { get; } = new(1900f, 25e6f, 0.0005f, Tensile: 150e6f, Stiffness: 17e9f, Ablation: BoneAblation);
 
     /// <summary>脊髄（人の値）: 柔らかく弱い神経組織（脳より少し弱い）。</summary>
     public static VoxelMechanics HumanCord { get; } = new(1040f, 0.05e6f, 0.005f);
@@ -146,22 +163,45 @@ public static class MaterialTable
     public static VoxelMechanics HumanBrain { get; } = new(1040f, 0.12e6f, 0.005f);
 
     /// <summary>布（トランクス・帯。人の値の扱い）。</summary>
-    public static VoxelMechanics HumanCloth { get; } = new(1100f, 1.2e6f, 0.005f, Friction: ClothFriction);
+    public static VoxelMechanics HumanCloth { get; } = new(1100f, 1.2e6f, 0.005f, Friction: ClothFriction, Ablation: CharAblation);
 
     /// <summary>革（靴。人の値の扱い）。</summary>
-    public static VoxelMechanics HumanLeather { get; } = new(1100f, 2.0e6f, 0.004f, Friction: ShoeFriction);
+    public static VoxelMechanics HumanLeather { get; } = new(1100f, 2.0e6f, 0.004f, Friction: ShoeFriction, Ablation: CharAblation);
 
     /// <summary>グローブの革（密度は近道: <see cref="GloveLeather"/>）。</summary>
-    public static VoxelMechanics HumanGloveLeather { get; } = new(492f, 2.0e6f, 0.004f, Friction: GloveFriction);
+    public static VoxelMechanics HumanGloveLeather { get; } = new(492f, 2.0e6f, 0.004f, Friction: GloveFriction, Ablation: CharAblation);
 
     /// <summary>グローブの詰め物（発泡材。密度は近道: <see cref="Padding"/>）。</summary>
-    public static VoxelMechanics HumanPadding { get; } = new(53.7f, 0.15e6f, 0.008f);
+    public static VoxelMechanics HumanPadding { get; } = new(53.7f, 0.15e6f, 0.008f, Ablation: CharAblation);
 
     /// <summary>焼き入れした鋼（人の値）: 降伏 600MPa、引張 1.5GPa、ヤング率 200GPa、密度 7800 kg/m³。</summary>
-    public static VoxelMechanics HumanIron { get; } = new(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f, Friction: WeaponFriction);
+    public static VoxelMechanics HumanIron { get; } = new(7800f, 600e6f, 0.0002f, Tensile: 1.5e9f, Stiffness: 200e9f, Friction: WeaponFriction, Ablation: IronAblation);
+
+    /// <summary>ガラス（人の値。出典は <see cref="Glass"/>）。</summary>
+    public static VoxelMechanics HumanGlass { get; } = new(2500f, 50e6f, 0.0001f, Tensile: 50e6f, Stiffness: 70e9f, Friction: WeaponFriction, Ablation: GlassAblation);
+
+    /// <summary>陶器（人の値。出典は <see cref="Ceramic"/>）。</summary>
+    public static VoxelMechanics HumanCeramic { get; } = new(2400f, 45e6f, 0.0001f, Tensile: 45e6f, Stiffness: 80e9f, Friction: WeaponFriction, Ablation: CeramicAblation);
+
+    /// <summary>コンクリート（人の値。出典は <see cref="Concrete"/>）。</summary>
+    public static VoxelMechanics HumanConcrete { get; } = new(2400f, 3e6f, 0.0001f, Tensile: 3e6f, Stiffness: 30e9f, Friction: 0.6f);
+
+    /// <summary>れんが（人の値。出典は <see cref="Brick"/>）。</summary>
+    public static VoxelMechanics HumanBrick { get; } = new(1900f, 2.5e6f, 0.0001f, Tensile: 2.5e6f, Stiffness: 15e9f, Friction: 0.6f);
+
+    /// <summary>目地のモルタル（人の値。出典は <see cref="Mortar"/>）。</summary>
+    public static VoxelMechanics HumanMortar { get; } = new(1900f, 0.6e6f, 0.0002f, Tensile: 0.6e6f, Stiffness: 8e9f, Friction: 0.6f);
 
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
-    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction);
+    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction, Ablation: CharAblation);
+
+    /// <summary>
+    /// 竹（孟宗竹の稈の壁、人の値。2026-12-19、試し斬りの的 docs/TAMESHIGIRI.md）。値は文献の幅の中ほど（Ghavami; Janssen『Bamboo in Building Structures』; 各国の竹材試験）:
+    /// 密度 600〜800 kg/m³（気乾）→ 700、繊維の向きのヤング率 10〜20 GPa → 11、曲げ強さ 80〜150 MPa → 120（<see cref="VoxelMechanics.Tensile"/>。梁の曲げの強さ）。
+    /// 繊維に直角（斬る向き）の強さは繊維の向きの 1/10 以下: 稈の壁を径の向きへ潰す・割る強さは 8〜15 MPa → 10（<see cref="VoxelMechanics.Strength"/>。接触が使う強さ）。
+    /// 異方性は「繊維の向きの強さ = Tensile・Stiffness（曲げ）」と「直角の強さ = Strength（接触）」の 2 本で持つ（樫と同じ持ち方）。繊維に沿って縦に割れる性質は持たない（docs/DEBT.md「竹の的」）。
+    /// </summary>
+    public static VoxelMechanics HumanBamboo { get; } = new(700f, 10e6f, 0.001f, Tensile: 120e6f, Stiffness: 11e9f, Friction: BambooFriction);
 
     /// <summary>手の組織（2026-11-25 までの木の値。近道: <see cref="Hand"/>）。</summary>
     public static VoxelMechanics HumanHand { get; } = new(313f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f);
@@ -207,7 +247,7 @@ public static class MaterialTable
     /// 剣の鋼: 焼き入れした鋼（人で降伏 600MPa、引張 1.5GPa、ヤング率 200GPa。強さ・たわみは人形の相似則で縮める）。密度だけは実物の 7800 kg/m³
     /// （<see cref="WeaponDensity"/>）。
     /// </summary>
-    public static VoxelMechanics Iron { get; } = WeaponDensity(Doll(HumanIron), 7800f);
+    public static VoxelMechanics Iron { get; } = WeaponDensity(WeaponSnap(Doll(HumanIron), HumanIron), 7800f);
 
     /// <summary>
     /// 武器の材料（鋼・樫）の密度を実物に戻す（2026-11-25、段 3 の一部。docs/plans/FORM_DECAY_STUDY.md）。段 2 の相似の密度の倍率（0.4474、2026-11-27 に体の材料からも外した）を
@@ -224,7 +264,48 @@ public static class MaterialTable
     /// 2026-11-25 まで曲げ強さ 60 MPa・ヤング率 10 GPa（針葉樹ほどの値）で、実物の樫の 6 割弱の強さしかなく折れすぎた（docs/VOXEL_WEAPONS.md「木の強さ」）。
     /// 骨（皮質骨 150 MPa・17 GPa）と同じ相似則（<see cref="Doll"/>）で縮める: 木と骨の強さの比は実物どおり。密度だけは実物（<see cref="WeaponDensity"/>）。
     /// </summary>
-    public static VoxelMechanics Wood { get; } = WeaponDensity(Doll(HumanWood), 700f);
+    public static VoxelMechanics Wood { get; } = WeaponDensity(WeaponSnap(Doll(HumanWood), HumanWood), 700f);
+
+    /// <summary>
+    /// 竹（試し斬りの的）: 人の値（<see cref="HumanBamboo"/>）に樫・骨と同じ相似則（<see cref="Doll"/>）を掛け、密度は実物（<see cref="WeaponDensity"/>）。
+    /// 樫と同じく、強さ・たわみを縮める倍率は見えない倍率の近道（docs/DEBT.md「実物大の相似の換算」）。刀に対する斬れ方は docs/TAMESHIGIRI.md の測定。
+    /// </summary>
+    public static VoxelMechanics Bamboo { get; } = WeaponDensity(Doll(HumanBamboo), 700f);
+
+    /// <summary>
+    /// ソーダ石灰ガラス（瓶。2026-12-12、掴みの段 G）: 密度 2500 kg/m³、ヤング率 70 GPa。圧縮には強いが、表の小さな傷から引張で割れるので、実際に割れる応力は
+    /// 30〜70 MPa（瓶の設計値の幅）。潰れる強さも引張と同じ 50 MPa にし、たわまない（0.1 mm）。割れた後の破片の鋭さは形（削れて残った格子）から出る。
+    /// 強さ・たわみは樫・鋼と同じ相似則（<see cref="Doll"/>）で縮め、密度は実物。値は文献の幅の中ほどで、まだ測った瓶と比べていない（docs/DEBT.md「拾える物」）。
+    /// </summary>
+    public static VoxelMechanics Glass { get; } = WeaponDensity(Doll(HumanGlass), 2500f);
+
+    /// <summary>
+    /// 釉薬をかけた陶器（店の皿・コップ。2026-12-19、段 S4 のレストラン）: 密度 2400 kg/m³（磁器 2300〜2500、炻器 2300〜2400）、ヤング率 80 GPa（磁器 70〜100 GPa）。
+    /// 圧縮には強い（数百 MPa）が、ガラスと同じく表の小さな傷から引張で割れる: 食器の磁器・炻器の曲げ強さは 40〜70 MPa なので、潰れる強さも引張と同じ 45 MPa にし、
+    /// たわまない（0.1 mm）。割れた後の破片の形は、削れて残った格子から出る（ガラスと同じ扱い）。
+    /// 強さ・たわみはガラス・樫と同じ相似則（<see cref="Doll"/>）で縮め、密度は実物。値は文献の幅の中ほどで、まだ測った皿と比べていない（docs/DEBT.md「拾える物」）。
+    /// </summary>
+    public static VoxelMechanics Ceramic { get; } = WeaponDensity(Doll(HumanCeramic), 2400f);
+
+    /// <summary>
+    /// 鉄筋の無いコンクリート（解体現場の壁、2026-12-19、段 S1c）: 密度 2400 kg/m³、ヤング率 30 GPa、圧縮の強さ 20〜40 MPa・引張の強さ 2〜4 MPa（普通コンクリート）。
+    /// 打撃で壊れるのは引張の割れ（裏面の剥がれ・ひび）が先なので、ガラス・陶器と同じ考えで潰れる強さも引張の 3 MPa にし、たわまない（0.1 mm）。摩擦 0.6（コンクリートと靴・皮膚 0.5〜0.7）。
+    /// 強さは体・武器と同じ相似則（<see cref="Doll"/>）で縮め、密度は実物。値は文献の幅の中ほどで、まだ測った壁と比べていない（docs/DEBT.md「解体現場」）。
+    /// 皮膚（1.2 MPa）より強く骨（25 MPa）より弱い: 素手で打てば皮膚が先に潰れ、拳頭の骨が残れば角を欠く。
+    /// </summary>
+    public static VoxelMechanics Concrete { get; } = WeaponDensity(Doll(HumanConcrete), 2400f);
+
+    /// <summary>
+    /// 焼いたれんが（解体現場の壁、段 S1c）: 密度 1900 kg/m³（普通れんが 1800〜2000）、ヤング率 15 GPa、圧縮の強さ 10〜30 MPa・曲げ（引張）の強さ 2〜3 MPa。
+    /// コンクリートと同じく引張の 2.5 MPa で潰れる。目地（<see cref="Mortar"/>）より強いので、壁は目地から割れる（形と材質から出る。分岐は無い）。
+    /// </summary>
+    public static VoxelMechanics Brick { get; } = WeaponDensity(Doll(HumanBrick), 1900f);
+
+    /// <summary>
+    /// 目地のセメントモルタル（れんが壁、段 S1c）: 密度 1900 kg/m³、ヤング率 8 GPa、れんがとの付着（引張）の強さ 0.3〜1 MPa。潰れる強さも付着の 0.6 MPa にする:
+    /// れんが壁が打撃で壊れるのは、れんがでなく目地の剥がれから。
+    /// </summary>
+    public static VoxelMechanics Mortar { get; } = WeaponDensity(Doll(HumanMortar), 1900f);
 
     /// <summary>
     /// 手の組織（<c>HandSkin</c>・<c>HandMuscle</c>・<c>HandBone</c>）の物性: 強さは 2026-11-25 までの木の値（曲げ強さ 60 MPa・ヤング率 10 GPa）のまま。
@@ -255,6 +336,72 @@ public static class MaterialTable
     /// <summary>木の削れにくさ。</summary>
     public const float WoodToughness = 5f;
 
+    /// <summary>竹の削れにくさ: 繊維が通っていて木より割れやすく、肉より硬い（木 5 と肉 1 の間。刀の斬れ方の測定で合わせた値: docs/TAMESHIGIRI.md）。</summary>
+    public const float BambooToughness = 2f;
+
+    /// <summary>ガラスの削れにくさ: 割れやすい（1 セルを取り去るのに要るダメージは肉の 2 倍、木の 4 割）。</summary>
+    public const float GlassToughness = 2f;
+
+    /// <summary>陶器の削れにくさ: ガラスと同じく割れやすい（肉の 2 倍、木の 4 割）。</summary>
+    public const float CeramicToughness = 2f;
+
+    /// <summary>コンクリート・れんがの削れにくさ: 割れる物（ガラス・陶器と同じ 2）。</summary>
+    public const float MasonryToughness = 2f;
+
+    /// <summary>目地のモルタルの削れにくさ: もろい（肉と同じ 1）。</summary>
+    public const float MortarToughness = 1f;
+
     /// <summary>手の組織の削れにくさ（木の値の代用。<see cref="Hand"/>）。</summary>
     public const float HandToughness = WoodToughness;
+
+    // ── 熱で取り去る（プラズマの刃、2026-12-19。docs/LIGHTSABER.md）: 触れたセルに熱を注ぎ、セル 1 つを取り去るのに要る熱
+    // （密度 × 体積 × <see cref="VoxelMechanics.Ablation"/> [J/kg]）を超えた所で消える。水の多い組織は沸かして飛ばす、金属・ガラス・陶器は融かす、
+    // 木・布・革は焦がして崩す。押す力の当たり（VoxelContact）とは別の現象で、圧力の式は使わない（強さ・たわみはここに効かない）。
+    // 値は文献の比熱・潜熱から出した概算（相似の倍率は掛けない: 熱の量で、応力でない）。
+
+    /// <summary>
+    /// 水の多い軟組織（皮膚・筋肉・臓器・脳・脊髄、<see cref="VoxelMechanics.Ablation"/> を持たない材質の既定）: 37 → 100 °C に温める 4.2 kJ/(kg·K) × 63 K ≈ 0.26 MJ/kg と、
+    /// 水の蒸発熱 2.26 MJ/kg の和。組織の 7 割ほどが水で、残り（たんぱく質・脂肪）を焦がす熱がほぼ同じ程度なので、水の値をそのまま使う。
+    /// </summary>
+    public const float WaterTissueAblation = 2.6e6f;
+
+    /// <summary>皮質骨: 水は 1 割ほど（0.27 MJ/kg）。無機質は沸かず、コラーゲンが焦げて（〜600 °C まで 1.3 kJ/(kg·K)）崩れる: 0.75 + 0.27 + 熱分解 ≈ 1.8 MJ/kg。</summary>
+    public const float BoneAblation = 1.8e6f;
+
+    /// <summary>鋼を融かす: 20 → 1500 °C に 0.45 kJ/(kg·K) × 1480 K ≈ 0.67 MJ/kg と融解熱 0.27 MJ/kg の和。融けた鉄は刃の熱と流れで飛ぶとみる（蒸発まではさせない）。</summary>
+    public const float IronAblation = 0.95e6f;
+
+    /// <summary>ソーダ石灰ガラスを融かす: 〜1000 °C まで 0.84 kJ/(kg·K) と融解の分。</summary>
+    public const float GlassAblation = 1.0e6f;
+
+    /// <summary>陶器（磁器）を融かす: 〜1600 °C まで 0.9 kJ/(kg·K) と融解の分。</summary>
+    public const float CeramicAblation = 1.7e6f;
+
+    /// <summary>木・布・革・発泡材を焦がして崩す: 乾いた有機物を〜400 °C まで（1.7 kJ/(kg·K)）と含んだ水・熱分解の分。</summary>
+    public const float CharAblation = 1.5e6f;
+
+    /// <summary>材質 <paramref name="mechanics"/> の 1 kg を熱で取り去るのに要る熱 [J/kg]（値が無ければ水の多い組織）。</summary>
+    public static float AblationOf(VoxelMechanics mechanics)
+    {
+        ArgumentNullException.ThrowIfNull(mechanics);
+        return mechanics.Ablation ?? WaterTissueAblation;
+    }
+
+    /// <summary>
+    /// プラズマ（ライトセーバーの刃）: 磁場で閉じ込めた高温の電離した気体。質量はほとんど無い（物理の剛体の質量に数えない: 刃の格子は当たりの格子でない）。
+    /// 強さ・たわみは押す当たりに使わない（パレットの検査が正の値を求めるので、意味の無い小さな値）。熱で取り去られない（自分が熱源）。
+    /// </summary>
+    public static VoxelMechanics Plasma { get; } = new(0.001f, 1f, 0.01f);
+
+    /// <summary>
+    /// 刃の表面から触れた物へ注ぐ熱の流れ [W/m²]。架空の刃なので、「振った刃は何にも止められずに断つ」（ユーザーの指定: 触れたボクセルは消える）に要る値から決めた:
+    /// 10 m/s で振った刃が鋼のセル（3.5 mm、0.34 g、融かす熱 323 J）を通り抜ける間（刃の太さ + セル ≈ 2.5 cm を 2.5 ms）に融かすには 1.1 × 10¹⁰、
+    /// 肉のセル（1 cm、1.06 g、沸かす熱 2.8 kJ）を 3.1 ms で飛ばすには 0.9 × 10¹⁰ が要る。その 10 倍の余裕をとって 10¹¹（実物の溶接・切断のアーク
+    /// 10⁸〜10¹⁰ W/m² より 1 桁上: 実物には無い強さで、docs/DEBT.md「ライトセーバーの刃」）。動かずに触れたままなら 1 歩（4.2 ms）で、どの材質のセルも消える。
+    /// ゆっくり（0.5 m/s 以下）かすめた鋼は融け切らずに傷む（同じ式の連続: 速さの分岐は無い）。
+    /// </summary>
+    public const float PlasmaHeatFlux = 1e11f;
+
+    /// <summary>プラズマの削れにくさ（刃の格子は当たりで削られない。パレットの検査のための正の値）。</summary>
+    public const float PlasmaToughness = 1f;
 }

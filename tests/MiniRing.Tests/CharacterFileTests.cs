@@ -20,7 +20,8 @@ public sealed class CharacterFileTests
     private static string Json(string id) => CharacterRosterTests.RosterFileJson(id);
 
     /// <summary>名簿のキャラの education.weaponBot が持ってよい鍵（倒れた相手への攻め・型の経路の差分・狙いの切り替え・型の選び方・振りかぶりを捨てる間合い）。</summary>
-    private static readonly HashSet<string> WeaponBotEducated = ["Ground", "Forms", "AutoAim", "TechniqueWeights", "Overrun", "CloseWindow"];
+    // 2026-12-19: Defense = 武器の守りの教育（hikaru: 予告を読む守り、docs/WEAPON_DEFENSE.md §20.6・docs/LIGHTSABER.md）。
+    private static readonly HashSet<string> WeaponBotEducated = ["Ground", "Forms", "AutoAim", "TechniqueWeights", "Overrun", "CloseWindow", "Defense", "Lunge"];
 
     /// <summary>組み込みの 1 人ぶんのファイルの education を差し替えた JSON。</summary>
     private static string WithEducation(string id, string education) => CharacterRosterTests.WithEducation(Json(id), education);
@@ -34,7 +35,7 @@ public sealed class CharacterFileTests
         // 手で作った名簿（新人リーグで作られ登録された選手 = record の kind: generated は CircuitTests・下の行が見る）。2026-11-18: 柔術家 ren を足して 18 人。
         var handMade = MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All).ToHashSet();
         var all = CharacterRoster.All.Where(c => handMade.Contains(c.Id)).ToList();
-        Assert.HasCount(19, all); // 2026-11-25: 四足の galva で 19 人
+        Assert.HasCount(20, all); // 2026-11-25: 四足の galva で 19 人、2026-12-19: ライトセーバーの hikaru で 20 人
         // 2026-11-25: IVF の新人リーグの上位 10 人。教育は生成の小さな揺らぎ（FighterCommand を出す側の値）と、物語から入れた休みの好みだけ、記録は生成の 1 行。
         var allowed = MiniRing.Arena.Circuit.CircuitConfig.Of("ivf").Education.Keys.Select(k => k.Key).Concat(["Southpaw", "BreakLikes"]).ToHashSet();
         foreach (var c in CharacterRoster.All.Where(c => !handMade.Contains(c.Id)))
@@ -56,7 +57,10 @@ public sealed class CharacterFileTests
             Assert.IsTrue(c.Education.WeaponBot is null || c.Education.WeaponBot.All(p => WeaponBotEducated.Contains(p.Key)), c.Id);
             // 2026-11-26: 剣の型を練習し直した剣士は、その比べ直しの結果を育ちの記録（record の kind: swordpractice）に残す（CLAUDE.md §1.8。エドガー、物理 103）。
             // 2026-12-11: 流れる型の選び方を比べ直した剣士は kind: formchoice（docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 7 段）。
-            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice"), c.Id);
+            // 2026-12-19: 別のキャラから写して作ったキャラは、何を写したかを kind: origin に残す（hikaru = jin の体と教育 ＋ ライトセーバー）。
+            // 2026-12-19: 試し斬りで探した型の値（採らなかった物も）は kind: tameshigiri（jin の首の高さの袈裟、docs/TAMESHIGIRI.md §6）。
+            // 2026-12-19: 教育を比べ直して採った値は kind: education（hikaru の Lunge、docs/LIGHTSABER.md §9）。
+            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice" or "origin" or "education" or "tameshigiri"), c.Id);
             var textbook = BotCatalog.Style(c.StyleName);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve(), c.Id);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve("marcus"), c.Id);
@@ -222,7 +226,7 @@ public sealed class CharacterFileTests
     public void OldRecordings_WithoutAPlayerStyle_StillRead_AndTheVersionWasRaised()
     {
         var version = ReplayFile.Version;
-        Assert.AreEqual(18, version, "v18: commands carry the stance feet (FighterCommand.Stance, a flag and 4 floats); v17: matchSettings may carry the control styles of bot-vs-bot bouts without RedBotStyle or CpuStyleJson (roster league, fighter kit); v16: the header carries the fighter package marks (seat, id, content hash) after the material version; v15: the header carries the material version (L1) after the match settings; v14: leg commands carry the foot point (ankle or heel); v13: steps carry the step command; v12: leg commands carry the knee control; v11: steps carry the hand Slide flags; v10: steps carry the elbow tuck; v9: matchSettings may carry PlayerStyleJson (v8) and the weapon-bot style JSONs (v9)");
+        Assert.AreEqual(24, version, "v24: the venue may carry trains (kinematic trains with a seeded timetable); v23: the venue may carry bonded floor tiles (Bond mortar: the foot weld breaks); v22: the venue may carry breakable walls and the crane wrecking ball; v21: the venue may carry the crowd (waiter and onlooker NPCs) and the shop props (table, plate, cup, tray); v20: matchSettings may carry the venue presses and belts; v19: matchSettings may carry the whole venue (static pieces); v18: commands carry the stance feet (FighterCommand.Stance, a flag and 4 floats); v17: matchSettings may carry the control styles of bot-vs-bot bouts without RedBotStyle or CpuStyleJson (roster league, fighter kit); v16: the header carries the fighter package marks (seat, id, content hash) after the material version; v15: the header carries the material version (L1) after the match settings; v14: leg commands carry the foot point (ankle or heel); v13: steps carry the step command; v12: leg commands carry the knee control; v11: steps carry the hand Slide flags; v10: steps carry the elbow tuck; v9: matchSettings may carry PlayerStyleJson (v8) and the weapon-bot style JSONs (v9)");
         var corners = new MatchSelection(MatchMode.Single, CharacterRoster.Get("marcus"), CharacterRoster.Get("dmitri")).Corners;
         var options = new JsonSerializerOptions { IncludeFields = true };
         var node = JsonNode.Parse(JsonSerializer.Serialize(ReplayMatchSettings.From(corners, null), options))!.AsObject();
@@ -279,7 +283,7 @@ public sealed class CharacterFileTests
             Assert.AreEqual(0.8f, one.Resolve("marcus").Aggression, "vs a built-in character is allowed");
             Assert.AreEqual(0.5f, one.Resolve("akira").Aggression);
             Assert.HasCount(1, CharacterRoster.LoadDirectory(dir));
-            Assert.HasCount(19, MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All), "the built-in roster is untouched");
+            Assert.HasCount(20, MiniRing.Arena.Circuit.ProspectFactory.ReservedIds(CharacterRoster.All), "the built-in roster is untouched");
 
             File.WriteAllText(Path.Combine(dir, "jin.json"), Json("jin"));
             Assert.Contains("組み込み", Assert.ThrowsExactly<InvalidDataException>(() => CharacterRoster.LoadDirectory(dir)).Message);

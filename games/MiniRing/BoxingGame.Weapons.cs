@@ -306,6 +306,12 @@ public sealed partial class BoxingGame
     /// </summary>
     public Weapon? GloveOf(Fighter fighter, Hand hand)
     {
+        // 生きた手は、今その手の剛体が握っている物（腕が切れる前の手・生え直す前の古い手にはめた物が、同じ手の名前で床に残っている）。
+        if (WornNow(fighter, hand) is { } held)
+        {
+            return held;
+        }
+
         foreach (var (weapon, holder) in _wielders)
         {
             if (holder == fighter && Weapon.IsWorn(weapon.Kind) && _wieldHand[weapon] == hand)
@@ -324,7 +330,6 @@ public sealed partial class BoxingGame
     public void Wear(Fighter fighter, HandWear wear = HandWear.Glove)
     {
         ArgumentNullException.ThrowIfNull(fighter);
-        var kind = wear.Kind();
         foreach (var hand in Hands)
         {
             if (fighter.ArmSevered(hand) || fighter.Wields(hand) || fighter.WearsGlove(hand))
@@ -332,22 +337,68 @@ public sealed partial class BoxingGame
                 continue;
             }
 
-            var leather = _corners.RedKit(SeatOf(fighter)) ? BoxerAnatomy.RedGlove : BoxerAnatomy.BlueGlove; // 赤・青（追加の席は席かチームの偶奇）
-            var mirrored = Weapon.MirroredOn(kind, hand);
-            var worn = Weapon.CreateWorn(_world, kind, leather, fighter.GloveCenter(hand), Quaternion.Identity, mirrored);
-            if (_handLedgers.TryGetValue((fighter, hand), out var ledger))
-            {
-                worn.RestoreHand(ledger); // 武器を握っていた手の傷のまま（素手の拳だけ）
-            }
-
-            Track(worn);
-            fighter.Wield(hand, worn.Body.BodyId, Weapon.GripOf(kind, mirrored), glove: true, clench: Weapon.ClenchesWrist(kind));
-            fighter.SetStrikeReach(hand, worn.StrikeReach);
-            fighter.SetFistOffset(hand, worn.FistOffset);
-            fighter.SetBladeChord(hand, kind == WeaponKind.SickleClaw ? SickleClawShape.Edge(hand) : null);
-            _wielders[worn] = fighter;
-            _wieldHand[worn] = hand;
+            _ = WearOn(fighter, wear.Kind(), hand);
         }
+    }
+
+    /// <summary>空いている手 <paramref name="hand"/> に <paramref name="kind"/>（はめる物）をはめ、はめた物を返す（<see cref="Wear"/> の 1 つの手）。</summary>
+    private Weapon WearOn(Fighter fighter, WeaponKind kind, Hand hand)
+    {
+        var (worn, mirrored) = CreateHandWorn(fighter, kind, hand);
+        fighter.Wield(hand, worn.Body.BodyId, Weapon.GripOf(kind, mirrored), glove: true, clench: Weapon.ClenchesWrist(kind));
+        fighter.SetStrikeReach(hand, worn.StrikeReach);
+        fighter.SetFistOffset(hand, worn.FistOffset);
+        fighter.SetBladeChord(hand, kind == WeaponKind.SickleClaw ? SickleClawShape.Edge(hand) : null);
+        _wielders[worn] = fighter;
+        _wieldHand[worn] = hand;
+        return worn;
+    }
+
+    /// <summary>手 <paramref name="hand"/> の所に、はめる物を作る（革はコーナーの色、手の傷は台帳のまま）。つなぐのは呼ぶ側。</summary>
+    private (Weapon Worn, bool Mirrored) CreateHandWorn(Fighter fighter, WeaponKind kind, Hand hand)
+    {
+        var leather = _corners.RedKit(SeatOf(fighter)) ? BoxerAnatomy.RedGlove : BoxerAnatomy.BlueGlove; // 赤・青（追加の席は席かチームの偶奇）
+        var mirrored = Weapon.MirroredOn(kind, hand);
+        var worn = Weapon.CreateWorn(_world, kind, leather, fighter.GloveCenter(hand), Quaternion.Identity, mirrored);
+        if (_handLedgers.TryGetValue((fighter, hand), out var ledger))
+        {
+            worn.RestoreHand(ledger); // 武器を握っていた手の傷のまま（素手の拳だけ）
+        }
+
+        Track(worn);
+        return (worn, mirrored);
+    }
+
+    /// <summary>
+    /// 手 <paramref name="hand"/> の組織が、まだ手に持つ物の上の握る拳（<see cref="GripHand"/>）にある: 放したばかりで、拳の格子が台帳へ戻るのは
+    /// その歩の終わり（<see cref="SyncGripHands"/>）。戻る前に素手の拳を作ると、手が 2 つになり、傷も移らない。
+    /// </summary>
+    private bool HandTissueOnItem(Fighter fighter, Hand hand)
+    {
+        foreach (var weapon in _weapons)
+        {
+            if (!Weapon.IsWorn(weapon.Kind) && weapon.GripHandFor(fighter, hand, create: false) is { Occupied: true })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 切れた・折れた腕の、力の抜けた空の手 <paramref name="hand"/>（武器を握っていた手が、腕が切れた後に武器を放した）に、素手と同じボクセルの拳を
+    /// その手の傷のままはめる（<see cref="Fighter.WearOnDeadHand"/>: 腕が切れる前からはめていた拳と同じく、破片の先にぶら下がる）。
+    /// 手の組織は持ち主の手なので、斬られ・潰れる材料のまま残る（描画の球で代えない）。台帳はこの拳へ移す（手と一緒に去る）。
+    /// </summary>
+    private Weapon BareDeadHand(Fighter fighter, Hand hand)
+    {
+        var (worn, mirrored) = CreateHandWorn(fighter, WeaponKind.Fist, hand);
+        _handLedgers.Remove((fighter, hand)); // 傷は拳へ移った（手と一緒に去る）
+        fighter.WearOnDeadHand(hand, worn.Body.BodyId, Weapon.GripOf(WeaponKind.Fist, mirrored));
+        _wielders[worn] = fighter;
+        _wieldHand[worn] = hand;
+        return worn;
     }
 
     /// <summary>
@@ -355,6 +406,9 @@ public sealed partial class BoxingGame
     /// 手は持ち主の手のままなので、武器を握り替えても傷は残る（<see cref="GripHand"/>）。
     /// </summary>
     private readonly Dictionary<(Fighter Fighter, Hand Hand), BareHandState> _handLedgers = [];
+
+    /// <summary>腕が切れた・折れた（駆動しない）手。生え直したら、古い手の台帳を捨てる（<see cref="SyncGripHands"/>）。</summary>
+    private readonly HashSet<(Fighter Fighter, Hand Hand)> _deadHands = [];
 
     /// <summary>
     /// <paramref name="fighter"/> の手が手に持つ物（剣・刀・棒など）を包んでいる所に、握る拳の格子（<see cref="GripHand"/>: 素手と同じボクセルの手）を置き、
@@ -426,7 +480,7 @@ public sealed partial class BoxingGame
                 // 拳の位置は半セルの刻み（滑らせている間に、細かいずれのたびに当たりの箱を作り直さない）。
                 var step = 0.5f * HandSkeleton.Cell;
                 var snapped = MathF.Round(wrists[index] / step) * step;
-                var center = along ? AlongGripHand.CenterLocal(snapped) : GripHand.CenterLocal(snapped);
+                var center = (along ? AlongGripHand.CenterLocal(snapped) : GripHand.CenterLocal(snapped)) + Weapon.HandleAxisOf(weapon.Kind);
                 if (!gripHand.Occupied)
                 {
                     var ledger = _handLedgers.GetValueOrDefault((fighter, hand)) ?? new BareHandState();
@@ -469,12 +523,22 @@ public sealed partial class BoxingGame
             }
         }
 
-        // 切り落とされた腕の手の傷は、その手と一緒に去る（腕が生え直したら新しい手。力の抜けた手がまだ握っている拳は、上で物に残っている）。
+        // 切り落とされた腕の手の傷は、その手と一緒に去る: 力の抜けた手が物を放したら、台帳は次の歩にその手へはめる素手の拳へ移る（BareDeadHand）。
+        // 手が削り取られた・腕が生え直した（新しい手）なら、古い手の台帳は捨てる。力の抜けた手がまだ握っている拳は、上で物に残っている。
         foreach (var hand in Hands)
         {
+            var key = (fighter, hand);
             if (fighter.ArmSevered(hand))
             {
-                _handLedgers.Remove((fighter, hand));
+                _deadHands.Add(key);
+                if (fighter.HandLost(hand))
+                {
+                    _handLedgers.Remove(key);
+                }
+            }
+            else if (_deadHands.Remove(key))
+            {
+                _handLedgers.Remove(key);
             }
         }
     }
@@ -604,6 +668,12 @@ public sealed partial class BoxingGame
 
         KeepHandLedger(fighter, hand, worn);
         fighter.Unwield(hand);
+        Retire(worn);
+    }
+
+    /// <summary>手から外れた素手の拳を世界から片付ける（剛体を消す口が無いので、動かない物にして遠い下へ置き、武器の一覧から外す）。</summary>
+    private void Retire(Weapon worn)
+    {
         _weapons.Remove(worn);
         _wielders.Remove(worn);
         _wieldHand.Remove(worn);
@@ -612,6 +682,31 @@ public sealed partial class BoxingGame
         _selfCooldown.Remove(worn);
         _world.MakeKinematic(worn.Body.BodyId);
         _world.SetKinematicPose(worn.Body.BodyId, RetiredAt);
+    }
+
+    /// <summary>
+    /// 力の抜けた手にはめていた素手の拳が、手から外れた（折れた骨がつながって、力の抜けた手の握りを放した: <c>Fighter.WeldBone</c>）なら、
+    /// その傷を台帳へ読み直して拳を片付ける: 手はまだその腕の先にあるので、拳は次にはめる拳（生きた手・まだ力の抜けた手）が同じ傷のまま引き継ぐ
+    /// （外れた拳を床に残すと、手が 2 つになり傷も移らない）。手そのものが削り取られた（<see cref="Fighter.HandLost"/>）・生え直す前の古い手
+    /// （床の破片に付いたまま: <see cref="Fighter.DeadHandOn"/>）は、そのまま残す。
+    /// </summary>
+    private void TakeBackLooseFists(Fighter fighter)
+    {
+        List<(Weapon Worn, Hand Hand)>? loose = null;
+        foreach (var (worn, holder) in _wielders)
+        {
+            if (holder == fighter && worn.Kind == WeaponKind.Fist && _wieldHand.TryGetValue(worn, out var hand) && !fighter.HandLost(hand)
+                && fighter.WieldedBody(hand) != worn.Body.BodyId && fighter.DeadHandOn(worn.Body.BodyId) is null)
+            {
+                (loose ??= []).Add((worn, hand));
+            }
+        }
+
+        foreach (var (worn, hand) in loose ?? [])
+        {
+            KeepHandLedger(fighter, hand, worn);
+            Retire(worn);
+        }
     }
 
     /// <summary>
@@ -806,13 +901,13 @@ public sealed partial class BoxingGame
         }
 
         Weapon? best = null;
-        var bestDistance = reach;
+        var bestDistance = _tuning.FloorGraspReach; // 床の物は遠めから握れる（握った関節のバネが物を手へ引き寄せる。DEBT「拾える物」(12)）
         var bestGrip = Vector3.Zero;
         foreach (var weapon in _weapons)
         {
-            if (Weapon.IsWorn(weapon.Kind) || OwnerOf(weapon) is not null)
+            if (Weapon.IsWorn(weapon.Kind) || Weapon.IsFixture(weapon.Kind) || OwnerOf(weapon) is not null)
             {
-                continue; // はめ物・誰かが（切れた手でも）握っている物は拾えない
+                continue; // はめ物・会場の備え付け（鉄球・壁とその破片）・誰かが（切れた手でも）握っている物は拾えない
             }
 
             var (grip, distance) = GraspPoint(weapon, fist);
@@ -862,14 +957,16 @@ public sealed partial class BoxingGame
         // 手が柄（握れる区間）のどこかの近くにあるか。
         var s = _world.GetState(weapon.Body.BodyId);
         var axis = Vector3.Transform(Vector3.UnitX, s.Orientation);
-        var along = Math.Clamp(Vector3.Dot(fist - s.Position, axis), low, high);
-        if (Vector3.Distance(fist, s.Position + (axis * along)) > reach)
+        var offAxis = Weapon.HandleAxisOf(kind); // 柄の芯の Y・Z（椅子の柱だけが軸からずれている）
+        var origin = s.Position + Vector3.Transform(offAxis, s.Orientation);
+        var along = Math.Clamp(Vector3.Dot(fist - origin, axis), low, high);
+        if (Vector3.Distance(fist, origin + (axis * along)) > reach)
         {
             return;
         }
 
         RetireWorn(self, hand);
-        self.Support(hand, main, new Vector3(x, 0f, 0f));
+        self.Support(hand, main, offAxis + new Vector3(x, 0f, 0f));
     }
 
     /// <summary>
@@ -912,7 +1009,7 @@ public sealed partial class BoxingGame
 
     private void UpdatePerception(float dt)
     {
-        foreach (var self in Fighters)
+        foreach (var self in _fighters)
         {
             if (!_perception.TryGetValue(self, out var filter))
             {
@@ -924,9 +1021,62 @@ public sealed partial class BoxingGame
         }
     }
 
+    /// <summary>
+    /// <paramref name="self"/> の手に取れる物の見え方（<see cref="Grab.PropSense"/>）: 自分が握っている手に持つ物、無ければ胸からいちばん近い誰も握っていない物。
+    /// はめる物・折れた破片は数えない。物が無ければ null。
+    /// </summary>
+    private Grab.PropSense? PropSenseOf(Fighter self)
+    {
+        if (_weapons.Count == 0)
+        {
+            return null;
+        }
+
+        Weapon? best = null;
+        var bestDistance = float.PositiveInfinity;
+        var held = false;
+        foreach (var weapon in _weapons)
+        {
+            if (Weapon.IsWorn(weapon.Kind) || weapon.IsPiece || Weapon.IsFixture(weapon.Kind))
+            {
+                continue;
+            }
+
+            var owner = OwnerOf(weapon);
+            if (owner == self && HolderOf(weapon) == self)
+            {
+                best = weapon;
+                held = true;
+                break;
+            }
+
+            if (owner is not null)
+            {
+                continue;
+            }
+
+            var s = _world.GetState(weapon.Body.BodyId);
+            var distance = Vector3.Distance(self.ChestPosition, s.Position + Vector3.Transform(Weapon.GripOf(weapon.Kind), s.Orientation));
+            if (distance < bestDistance)
+            {
+                best = weapon;
+                bestDistance = distance;
+            }
+        }
+
+        if (best is null)
+        {
+            return null;
+        }
+
+        var state = _world.GetState(best.Body.BodyId);
+        return new Grab.PropSense(best.Kind, state.Position + Vector3.Transform(Weapon.GripOf(best.Kind), state.Orientation), state.Position, state.LinearVelocity,
+            GraspPoint(best, self.GloveCenter(Hand.Left)).Distance - _tuning.FloorGraspReach, GraspPoint(best, self.GloveCenter(Hand.Right)).Distance - _tuning.FloorGraspReach, held);
+    }
+
     private FighterSense RawArmedSense(Fighter self, Fighter opponent)
     {
-        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense() };
+        var sense = Sense(self, opponent) with { Ring = Layout, MayStrikeDowned = !_corners.Referee, Match = MatchSenseOf(self, opponent), Bag = Bag?.Sense(), Terrain = HasRing ? null : Terrain, Prop = PropSenseOf(self), Hazards = HasRing ? null : HazardsNow() };
         if (_wielders.Count == 0)
         {
             return sense;
@@ -1014,9 +1164,14 @@ public sealed partial class BoxingGame
         // 既定値の FarEdge は格子の全セルを歩くので、無いときだけ求める（引数に書くと毎回歩く）。
         MathF.Max(0f, (_fullReach.TryGetValue(weapon, out var full) ? full : FarEdge(weapon)) - (holder.WieldedGrip(HandOf(weapon)) ?? Weapon.GripOf(weapon.Kind)).X);
 
-    /// <summary>武器の今のいちばん先のセルの端（武器のローカル X）。</summary>
+    /// <summary>武器の今のいちばん先のセルの端（武器のローカル X）。出ているプラズマの刃は、柄の格子の外でも届く物（刃の先）として数える。</summary>
     private static float FarEdge(Weapon weapon)
     {
+        if (weapon.Plasma is { Lit: true })
+        {
+            return PlasmaBlade.Tip;
+        }
+
         var grid = weapon.Body.Grid;
         // 端の値はセルの x だけで決まり（x が大きいほど小さくならない）、いちばん大きい x の埋まったスライスの値が最大になる: 先のスライスから見て、
         // 最初に埋まったセルがあるスライスで止める（全セルを割り算で座標に戻して歩くのと同じビット列の答え）。
@@ -1064,6 +1219,85 @@ public sealed partial class BoxingGame
 
     /// <summary>その武器を握る（グローブをはめる）手。</summary>
     private Hand HandOf(Weapon weapon) => _wieldHand.TryGetValue(weapon, out var hand) ? hand : WeaponHand;
+
+    /// <summary>
+    /// 握った武器が相手の体を打つとき、握った腕と体の連なった有効質量を、斬るエネルギーの質量に入れるか（既定 true。体の版 152）。false なら刃そのものの質量だけ
+    /// （調べもので前後を比べるための切り替え。試合の既定は true）。握った手の押す力（<see cref="Drive(Weapon)"/>）はどちらでも今まで通り足す。
+    /// </summary>
+    public bool ArmCarriesBlade { get; set; } = true;
+
+    /// <summary>この武器の打撃に、腕と体の連なった質量を入れるか（握られた、はめない、硬い面の武器で、関節で連なった体）。</summary>
+    private bool CarriesArm(Weapon weapon) =>
+        ArmCarriesBlade && !Weapon.IsWorn(weapon.Kind) && Weapon.HasRigidFace(weapon.Kind)
+        && (HolderOf(weapon) is { UsesArticulatedImpact: true } || (HolderOf(weapon) is null && FreeBehind is not null));
+
+    /// <summary>
+    /// 計測台（<c>miniring-arena bladecut</c>）だけが使う入口: 誰も握っていない武器に、握った腕の代わりに刃の後ろで動く質量 [kg] を与える
+    /// （<see cref="FreeDrive"/> の質量版。当たる点によらず一定）。null（既定）なら握られていない武器は何も足さない（試合はこれを使わない）。
+    /// </summary>
+    public Func<Weapon, float>? FreeBehind { get; set; }
+
+    /// <summary>
+    /// 握った武器が打たれる部位に当たるとき、刃の後ろで一緒に動いて斬るエネルギーに入る質量 [kg]（<see cref="VoxelContact.Resolve"/> の blowBehindA。体の版 152）:
+    /// 握った腕と体が、当たる点にその向きの撃力を受けたときの有効質量（<see cref="Fighter.ArticulatedMass"/>。拳の有効質量と同じ式）から、武器そのものを除いた分。
+    /// 当たる点は、武器の打つ端の間の軸（刃・棒の長さ方向）の上で、打たれる部位の中心にいちばん近い点、向きは武器のその点が打たれた点に近づく向き（どちらも歩の前）。
+    /// てこで刃の先は軽く（腕の質量が梃子の分だけ小さく）見える。打たれる側の軽さ（頭は有効 1.9 kg）は接触の直列（BlowMass）で上限になる。
+    /// 握った本人の体に当たるときは足さない（腕と当たる体が同じ連なりで、その有効質量は意味を持たない）。握りの押す力 <c>drive</c> は別に足したまま（DEBT「刃先の幅と刃の後ろの腕の質量」）。
+    /// </summary>
+    private float CarriedBehind(Weapon weapon, BodyState weaponBefore, int struckBody, BodyState struckBefore)
+    {
+        if (HolderOf(weapon) is not { } holder)
+        {
+            return FreeBehind?.Invoke(weapon) ?? 0f;
+        }
+
+        var ends = Weapon.StrikeEndsX(weapon.Kind);
+        var (low, high) = (ends.Min(), ends.Max());
+        var local = Vector3.Transform(struckBefore.Position - weaponBefore.Position, Quaternion.Conjugate(weaponBefore.Orientation));
+        var point = weaponBefore.Position + Vector3.Transform(new Vector3(Math.Clamp(local.X, low, high), 0f, 0f), weaponBefore.Orientation);
+        var relative = weaponBefore.LinearVelocity + Vector3.Cross(weaponBefore.AngularVelocity, point - weaponBefore.Position) - PreStepVelocityAt(struckBody, point);
+        var speed = relative.Length();
+        if (speed < MinimumBlowSpeed)
+        {
+            return 0f; // 打撃でない（構え・触れるだけ）: 腕の質量を足さない
+        }
+
+        var chain = holder.ArticulatedMass(weapon.Body.BodyId, point, relative / speed, speed);
+        return MathF.Max(0f, chain - _world.GetMass(weapon.Body.BodyId));
+    }
+
+    /// <summary>
+    /// 手の支え（体の版 154、<see cref="HeldSupport"/>）: 握られた武器が打たれるとき、握りの点につながった腕と体の有効質量（関節でつながった体が、その点に打たれる向きの撃力を
+    /// 受けたときの質量 <see cref="Fighter.ArticulatedMass"/> から、武器そのものを除いた分）。折れの判定が、物が自由に飛んでいる前提でなく、握りが腕の質量で押さえられた梁として
+    /// 曲げを数える（<see cref="VoxelBending"/> の BeamHold）。打たれる向きは、相手の中心から武器の中心への向きのうち武器の軸に直角な分（打撃の前の姿勢から）。
+    /// 握られていない・はめる物・握りが無い物は null。両手持ちの添え手の腕は数えない（DEBT）。
+    /// </summary>
+    private VoxelContact.Grip? GripOf(Weapon weapon, BodyState weaponBefore, Vector3 otherCenter)
+    {
+        if (!HeldSupport || Weapon.IsWorn(weapon.Kind) || HolderOf(weapon) is not { } holder || holder.WieldedGrip(HandOf(weapon)) is not { } gripLocal)
+        {
+            return null;
+        }
+
+        var axis = Vector3.Transform(Vector3.UnitX, weaponBefore.Orientation);
+        var push = weaponBefore.Position - otherCenter;
+        push -= axis * Vector3.Dot(push, axis);
+        if (push.LengthSquared() < 1e-10f)
+        {
+            return null;
+        }
+
+        var point = weaponBefore.Position + Vector3.Transform(gripLocal, weaponBefore.Orientation);
+        var mass = MathF.Max(0f, holder.ArticulatedMass(weapon.Body.BodyId, point, Vector3.Normalize(push)) - _world.GetMass(weapon.Body.BodyId));
+        return mass > 0f ? new VoxelContact.Grip(point, mass) : null;
+    }
+
+    /// <summary>
+    /// 握られた武器の折れを、握りの手の支えを入れた梁（腕と体の有効質量を握りの点につなぐ + 握りから打たれた点までは片持ち梁の硬さ）で調べるか。
+    /// 既定は false（物が自由に飛んでいる前提。体の版 153 までと同じ）: 入れると折れる回数が増えた（VFC 3 組 × 種 8 × 2 ラウンドで武器の折れ 15 → 24、
+    /// 硬さだけなら 32。種 101〜108 でも同じ向き。docs/VOXEL_WEAPONS.md §3.3）。比べものの調べと将来の再検討用に残している。
+    /// </summary>
+    public bool HeldSupport { get; set; }
 
     /// <summary>
     /// 握った手が武器を押し込む力 [N]（ワールド。握られていなければ 0）: この歩で腕が拳を目標へ押した力（両手なら 2 本の腕の和）。
@@ -1255,6 +1489,19 @@ public sealed partial class BoxingGame
             {
                 fighter.RegisterBladeTip(weapon.Body.BodyId, Weapon.TipOf(kind)); // 切っ先の目標・揺れを抑える力（Fighter.DriveBladeTip）
             }
+        }
+
+        return weapon;
+    }
+
+    /// <summary><see cref="AddWeapon(WeaponKind, Vector3, Quaternion)"/> の、形（格子）を指定する版（試し斬りの竹の的: 太さ・高さが設定値）。</summary>
+    internal Weapon AddWeapon(WeaponKind kind, VoxelGrid grid, Vector3 position, Quaternion orientation)
+    {
+        var weapon = Weapon.CreateShaped(_world, kind, grid, position, orientation);
+        Track(weapon);
+        foreach (var fighter in Fighters)
+        {
+            fighter.RegisterBladeTip(weapon.Body.BodyId, Weapon.TipOf(kind));
         }
 
         return weapon;
@@ -1484,7 +1731,9 @@ public sealed partial class BoxingGame
         for (var i = 0; i < weapons.Count; i++)
         {
             var weapon = weapons[i];
-            var weaponHeld = !Weapon.IsWorn(weapon.Kind);
+            // 鉄球は毎歩: 重い鉄球が区間の分だけ壁に食い込むと、押し戻し（VoxelContact の Separate）が吊り具の継手から外れるほど球を動かし、
+            // 継手が次の歩で 20 m/s を超える速さで引き戻した（段 S1c）。壁と崩れた塊は手に持つ物と同じ刻み。
+            var weaponHeld = !Weapon.IsWorn(weapon.Kind) && weapon.Kind != WeaponKind.WreckingBall;
             var weaponPoses = weaponHeld ? heldPoses : stepPoses;
             if (_floating.ContainsKey(weapon))
             {
@@ -1501,14 +1750,16 @@ public sealed partial class BoxingGame
                     continue;
                 }
 
-                // 同じ人の両手にはめた物は打ち合わない（構えでいつも触れ合っている）。
-                if (Weapon.IsWorn(weapon.Kind) && Weapon.IsWorn(other.Kind) && OwnerOf(weapon) is { } h && OwnerOf(other) == h)
+                // 同じ人の両手にはめた物は打ち合わない（構えでいつも触れ合っている）。はめたばかりの素手の拳と、それに重なって始まった持ち主の物も、
+                // 離れるまで打ち合わない（BareFreeHands）。
+                if ((Weapon.IsWorn(weapon.Kind) && Weapon.IsWorn(other.Kind) && OwnerOf(weapon) is { } h && OwnerOf(other) == h)
+                    || (_untilApart.Count > 0 && KeptApart(weapon, other)))
                 {
                     continue;
                 }
 
                 // 手に持つ物どうしは区間の最後の歩だけ（区間の始めの姿勢から）、はめた物が絡む組は毎歩（歩の前の姿勢から）。
-                var pairHeld = weaponHeld && !Weapon.IsWorn(other.Kind);
+                var pairHeld = weaponHeld && !Weapon.IsWorn(other.Kind) && other.Kind != WeaponKind.WreckingBall;
                 var pairPoses = pairHeld ? heldPoses : stepPoses;
                 if ((!pairHeld || heldDue) && pairPoses.TryGetValue(weapon.Body.BodyId, out var clashBefore) && pairPoses.TryGetValue(other.Body.BodyId, out var otherBefore))
                 {
@@ -1550,7 +1801,8 @@ public sealed partial class BoxingGame
                                 var behindA = pushed ? 0f : MassBehind(weapon);
                                 var behindB = pushed ? 0f : MassBehind(other);
                                 StepProfile.End(StepProfile.Slot.ClashPush, pushStart);
-                                pairs.Add(new VoxelContact.Pair(gridA, clashBefore, gridB, otherBefore, driveA, driveB, behindA, behindB, PressBeneath: false));
+                                pairs.Add(new VoxelContact.Pair(gridA, clashBefore, gridB, otherBefore, driveA, driveB, behindA, behindB, PressBeneath: false,
+                                    GripA: GripOf(weapon, clashBefore, otherBefore.Position), GripB: GripOf(other, otherBefore, clashBefore.Position)));
                                 pairAt.Add((ia, ib));
                             }
                         }
@@ -1578,6 +1830,7 @@ public sealed partial class BoxingGame
                 continue; // 相手の体との当たり: 手に持つ武器は区間の最後の歩だけ
             }
 
+            var carry = CarriesArm(weapon);
             var drive = Drive(weapon);
             var behind = MassBehind(weapon);
             // 部位は 1 つずつ解くので、ある部位の接触が刃を押し戻すと、その先で別の部位（すでに解いた部位）の中へ入ることがある（肩の上腕と胸のつなぎ目など、
@@ -1591,7 +1844,7 @@ public sealed partial class BoxingGame
             for (var pass = 0; pass < passes; pass++)
             {
                 var poseBefore = _world.GetState(weapon.Body.BodyId);
-                ResolveBodies(weapon, before, pass == 0 ? drive : default, pass == 0 ? behind : 0f, includeHolder: pass == 0, touched, weaponPoses);
+                ResolveBodies(weapon, before, pass == 0 ? drive : default, pass == 0 ? behind : 0f, pass == 0 && carry, includeHolder: pass == 0, touched, weaponPoses);
                 var poseNow = _world.GetState(weapon.Body.BodyId);
                 if (poseNow.Position == poseBefore.Position && poseNow.Orientation == poseBefore.Orientation)
                 {
@@ -1602,7 +1855,7 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>武器 <paramref name="weapon"/> を、全ての体の部位に対して歩の前の姿勢から今の姿勢まで掃く（1 回）。</summary>
-    private void ResolveBodies(Weapon weapon, BodyState before, Vector3 drive, float behind, bool includeHolder, HashSet<VoxelPart> touched, Dictionary<int, BodyState> poses)
+    private void ResolveBodies(Weapon weapon, BodyState before, Vector3 drive, float behind, bool carry, bool includeHolder, HashSet<VoxelPart> touched, Dictionary<int, BodyState> poses)
     {
         foreach (var fighter in Fighters)
         {
@@ -1712,8 +1965,9 @@ public sealed partial class BoxingGame
                         }
 
                         var selfPair = holds || deadHand is not null;
-                        var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && !_holderPushOnSelf);
-                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor));
+                        var noPush = pushed || weapon.IsHandGrid(gi) || (selfPair && (!_holderPushOnSelf || carry)); // 腕の質量を足す武器は、握った本人の体へ押す力も無し（腕が自分の体を押す力は内力。深く斬れるようになった分、振り抜きの自傷が 107 → 533 セルに増えた）
+                        var carried = carry && !noPush && !selfPair ? CarriedBehind(weapon, weaponBefore, part.Body.BodyId, partBefore) : 0f; // 握った本人の体に当たるときは足さない（腕と当たる体が同じ連なり: その有効質量は意味を持たない）
+                        pairs.Add(new VoxelContact.Pair(grid, weaponBefore, part.Body, partBefore, noPush ? default : drive, MassBehindA: pushed || (selfPair && !_holderPushOnSelf) ? 0f : behind, SpacingFactor: selfPair ? SelfSampleFactor : OtherSampleFactor, BlowBehindA: carried, WholeCellEdge: selfPair, GripA: selfPair ? null : GripOf(weapon, weaponBefore, partBefore.Position))); // 自分の体への当たりは刃先の楔を使わない（DEBT「刃先の幅と刃の後ろの腕の質量」(8)）
                         pairAt.Add((pi, gi));
                     }
                 }
@@ -1745,7 +1999,7 @@ public sealed partial class BoxingGame
             if (JointBridges && !holds && deadHand is null && UsesBladeSweep(weapon.Kind))
             {
                 var bridgesStart = StepProfile.Begin();
-                ResolveBridges(weapon, before, drive, behind, fighter, includeHolder, poses);
+                ResolveBridges(weapon, before, drive, behind, carry, fighter, includeHolder, poses);
                 StepProfile.End(StepProfile.Slot.Bridges, bridgesStart);
             }
         }
@@ -1790,7 +2044,7 @@ public sealed partial class BoxingGame
     /// 解き、断たれたら、そのつなぎがつないでいた両側の部位のセルを壊す（骨が断たれたら落ちる、は部位の接触と同じ後始末）。
     /// 掃き直し（<paramref name="firstPass"/> でない）では、まだ触れていないつなぎだけ。
     /// </summary>
-    private void ResolveBridges(Weapon weapon, BodyState before, Vector3 drive, float behind, Fighter victim, bool firstPass, Dictionary<int, BodyState> poses)
+    private void ResolveBridges(Weapon weapon, BodyState before, Vector3 drive, float behind, bool carry, Fighter victim, bool firstPass, Dictionary<int, BodyState> poses)
     {
         if (victim.Voxels is not { } body)
         {
@@ -1818,7 +2072,8 @@ public sealed partial class BoxingGame
                 continue;
             }
 
-            var hit = VoxelContact.Resolve(weapon.Body, before, bridge.Body, parentBefore, drive, massBehindA: behind, pressBeneath: false);
+            var carried = carry ? CarriedBehind(weapon, before, parent, parentBefore) : 0f;
+            var hit = VoxelContact.Resolve(weapon.Body, before, bridge.Body, parentBefore, drive, massBehindA: behind, pressBeneath: false, blowBehindA: carried, gripA: GripOf(weapon, before, parentBefore.Position));
             if (hit.Touched)
             {
                 _touchedBridgeScratch.Add(bridge);
@@ -2009,7 +2264,7 @@ public sealed partial class BoxingGame
                 victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
                 WeaponHits.Add(new WeaponHitEvent(swinger, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed,
                     delivered, part.Kind == BodyPartKind.Head ? victim.LastHeadTwist : 0f, damage, hit.FaceA,
-                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null));
+                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity, CutCellsOf(weapon, hit)));
             }
         }
 
@@ -2038,7 +2293,7 @@ public sealed partial class BoxingGame
                 }
 
                 selfHit = new WeaponHitEvent(victim, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed, delivered, 0f, damage, hit.FaceA,
-                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null);
+                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, CutCells: CutCellsOf(weapon, hit));
             }
         }
 
@@ -2083,6 +2338,13 @@ public sealed partial class BoxingGame
         _recentSevers.Add(new SeverEvent(broken.Point, strength, victim, broken.Part.Body.BodyId));
         ShowMessage(arm ? "ARM OFF!" : broken.Part.Kind == BodyPartKind.Head ? "HEAD OFF!" : "LEG OFF!", 1.2f);
     }
+
+    /// <summary>
+    /// 刃のある武器の接触が断った肉・皮膚のセルの数（音の斬る層の量。<see cref="WeaponHitEvent.CutCells"/>）。骨・臓器は傷の層が別に数えるので入れない。
+    /// 刃の無い武器（打撲）が取ったセルは潰したもので、断ってはいない（Wound と同じ区別）。
+    /// </summary>
+    private static int CutCellsOf(Weapon weapon, VoxelContactResult hit) =>
+        Weapon.IsBlunt(weapon.Kind) ? 0 : hit.RemovedB.Count(v => Audio.ImpactAudio.IsCutFlesh(v.Material));
 
     /// <summary>直近の <see cref="Step"/> で骨が折れて、肉だけでつながった所（切り落とされたものは <see cref="RecentSevers"/>）。</summary>
     public List<BoneBreakEvent> BrokenBones { get; } = [];
@@ -2326,8 +2588,12 @@ public sealed partial class BoxingGame
 
         if (attacker.UsesArticulatedImpact)
         {
+            // 脚が突っ張りになる当たり（腰から当たる点への線が当たる向きに揃い、体自身がその向きへ近づいている）では、体の質量が足へ乗る。関節の有効質量は足首・膝の筋のたわみで頭打ちになるので、
+            // 突っ張りの式（連結度 × 体の有効質量 × 体自身の近づく速さの割合。運動量は体の動き以上に湧かない）を下限に足す（DEBT「踏みつけ・蹴りの体重」）。
+            var strut = attacker.KickImpactMass(side, hit.Point, hit.Direction, out _,
+                BodyFactor(attacker, velocity, hit.Point, attacker.HipPosition(side), attacker.Parts.Pelvis, struck, hit.Direction));
             return ArticulatedStrike(attacker, side, victim, part, hit, contactTwist, velocity, speed, kicker.Body.BodyId, attacker.KickingMass(side), _kickCooldown,
-                kick: true, kickerPart: attacker.KickPartOf(side, kicker.Body.BodyId));
+                kick: true, kickerPart: attacker.KickPartOf(side, kicker.Body.BodyId), strutMass: _tuning.KickStrutShare * PunchMechanics.Sharpness(speed) * strut);
         }
 
         var drive = BodyFactor(attacker, velocity, hit.Point, attacker.HipPosition(side), attacker.Parts.Pelvis, struck, hit.Direction);
@@ -2633,12 +2899,15 @@ public sealed partial class BoxingGame
     /// <paramref name="cooldown"/> は同じ道具の連続した当たりを数えない間隔の表。
     /// </summary>
     private bool ArticulatedStrike(Fighter attacker, Hand hand, Fighter victim, VoxelPart part, VoxelContactResult hit, HeadBlow contactTwist, Vector3 velocity, float speed,
-        int strikerBody, float ownMass, Dictionary<(Fighter, Hand), float> cooldown, bool elbow = false, bool kick = false, KickPart kickerPart = KickPart.None)
+        int strikerBody, float ownMass, Dictionary<(Fighter, Hand), float> cooldown, bool elbow = false, bool kick = false, KickPart kickerPart = KickPart.None, float strutMass = 0f)
     {
         var direction = hit.Direction.LengthSquared() > 1e-12f ? Vector3.Normalize(hit.Direction) : Vector3.Normalize(velocity);
-        var striker = attacker.ArticulatedMass(strikerBody, hit.Point, direction, speed);
+        var striker = MathF.Max(attacker.ArticulatedMass(strikerBody, hit.Point, direction, speed), strutMass);
         var struckMass = victim.ArticulatedMass(part.Body.BodyId, hit.Point, direction, speed);
-        var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, struckMass)));
+        // 倒れた相手を真上から蹴る・踏む: 床が相手を支えているので、当たる部位は 10 kg ほどでなく床ごと止まる（近道: FloorSupportShare）。
+        var floorSupport = kick && victim.State != FighterState.Standing ? Math.Clamp(-direction.Y, 0f, 1f) * _tuning.FloorSupportShare : 0f;
+        var floorBacked = struckMass / MathF.Max(1e-3f, 1f - floorSupport);
+        var reduced = 1f / ((1f / MathF.Max(1e-3f, striker)) + (1f / MathF.Max(1e-3f, floorBacked)));
         var impulse = (1f + VoxelContact.Restitution) * speed * reduced;
         var impactMass = impulse / speed;
         var (kind, normalized, armHand) = victim.Locate(part.Body.BodyId, hit.Point);
@@ -2652,11 +2921,11 @@ public sealed partial class BoxingGame
         cooldown[(attacker, hand)] = RehitCooldown;
         // 接触が 2 つの剛体だけで渡した分との差を、当たった点に作用・反作用で加える。
         var given = MathF.Abs(Vector3.Dot(hit.ImpulseOnB, hit.Normal));
-        var extra = direction * MathF.Max(0f, impulse - given);
+        var extra = direction * MathF.Max(0f, impulse - given) * (1f - floorSupport); // 床が受けた分は相手の体を動かさない
         var struckState = _world.GetState(part.Body.BodyId);
         var extraBlow = HeadBlow.At(struckState.Position, hit.Point, extra, speed);
         victim.SpreadImpulse(part.Body.BodyId, hit.Point, extra, struckMass); // 当たった部位は質量 × J / M_eff、残りは連なった体の木へ（軽い部位 1 つへ集めない: P9-3）
-        attacker.SpreadImpulse(strikerBody, hit.Point, -extra, striker);
+        attacker.SpreadImpulse(strikerBody, hit.Point, -(extra / MathF.Max(1e-3f, 1f - floorSupport)), striker);
         if (part.Body.BodyId == victim.Parts.Head)
         {
             victim.TwistHead(contactTwist + extraBlow); // 頭がねじられた分だけ脳しんとう（接触の回しと、足した力積の回し）
@@ -2723,7 +2992,7 @@ public sealed partial class BoxingGame
             var body = weapon.Body;
             Vector3? keepNear = HolderOf(weapon) is { } holder
                 ? (holder.WieldedGrip(HandOf(weapon)) ?? Weapon.GripOf(weapon.Kind)) - body.GridCenterLocal
-                : null;
+                : FootingOf(weapon); // 床に立てた壁は、足元（床に載っている所）につながった側が残る
             foreach (var piece in body.SeverDisconnected(keepNear))
             {
                 Snapped(weapon, piece);
@@ -2743,7 +3012,10 @@ public sealed partial class BoxingGame
         }
 
         Track(Weapon.PieceOf(from.Kind, piece), prime: false);
-        ShowMessage("SNAP!", 1f);
+        if (!Weapon.IsFixture(from.Kind))
+        {
+            ShowMessage("SNAP!", 1f); // 壁の崩れは塊ごとに出さない（解体現場で表示があふれる）
+        }
     }
 
     /// <summary>
@@ -2798,7 +3070,7 @@ public sealed partial class BoxingGame
             grains[i] = new ShatterGrain(materials[i], MathF.Min(0.3f, (i * 0.0035f) + (0.002f * (1f + Jitter()))));
         }
 
-        _recentShatters.Add(new ShatterEvent(hit.Point, grains, fatal));
+        _recentShatters.Add(new ShatterEvent(hit.Point, grains, fatal, Cut: blade is not null)); // 刃のある武器の接触が取ったセルは断った（音の斬る層）。打撲の武器・蹴り・刃どうしは潰した・欠けた
     }
 
     /// <summary>
@@ -2857,7 +3129,7 @@ public sealed partial class BoxingGame
             for (var k = 0; k < Math.Min(4, flesh / 3); k++)
             {
                 _debris.Spawn(position, PointVelocity(position) + (Heading(0.2f, 0.1f) * fling * (0.9f + (0.2f * Jitter()))), s.Orientation, cell * 0.35f,
-                    new Vector3(Jitter(), Jitter(), Jitter()) * 23.83f, BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag);
+                    new Vector3(Jitter(), Jitter(), Jitter()) * 23.83f, BloodColor, life: 3.692f, tag: VoxelBreakSound.BloodTag, trail: 0f, hidden: true);
             }
         }
 
@@ -2929,8 +3201,10 @@ public sealed partial class BoxingGame
 /// <param name="Damage">得点（拳と同じ物差し）。</param>
 /// <param name="Face">打面の材質。表示・音専用。</param>
 /// <param name="Sound">形状・支持・接触力積から読む音専用メタデータ。</param>
+/// <param name="Swing">当たった点の武器の速度 [m/s]（向きつき。表示専用: 刃から飛ぶ血の向き・速さ）。</param>
+/// <param name="CutCells">接触そのもの（圧力の集中）が断ったセルの数（<paramref name="Cells"/> のうち、打撲で潰したものを除いた分）。音専用: 斬る音の量。</param>
 public readonly record struct WeaponHitEvent(Fighter Attacker, Fighter Victim, BodyPartKind Part, HitZone Zone, Vector3 Point, int Cells, float Speed, float Momentum, float HeadTwist, float Damage,
-    byte Face = 0, ContactSoundEvent? Sound = null);
+    byte Face = 0, ContactSoundEvent? Sound = null, Vector3 Swing = default, int CutCells = 0);
 
 /// <summary>握った武器が握った本人の体に触れた 1 回（<see cref="BoxingGame.SelfTouches"/>）。<paramref name="Removed"/> は削れたセルの数。</summary>
 public readonly record struct SelfTouchEvent(Fighter Fighter, Weapon Weapon, BodyPartKind Part, int Removed, Vector3 Point);

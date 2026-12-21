@@ -41,13 +41,19 @@ public sealed class WoundGlow
     public int Count => _wounds.Count;
 
     /// <summary><paramref name="part"/> に削れてできた断面を光らせ始める。</summary>
-    public void Add(VoxelPart part, IEnumerable<VoxelCutFace> faces)
+    public void Add(VoxelPart part, IEnumerable<VoxelCutFace> faces) => Add(part, faces, 1f, null);
+
+    /// <summary>
+    /// 断面を <paramref name="gain"/> 倍の強さで光らせる（1 = 普通の熱の光）。<paramref name="tint"/> があれば、白熱から冷めるときの色をその色
+    /// （ライトセーバーの刃の色）にし、最後は体の色へ戻る。強いほど光の玉も大きく濃い（ブルームでにじむ）。
+    /// </summary>
+    public void Add(VoxelPart part, IEnumerable<VoxelCutFace> faces, float gain, Vector3? tint)
     {
         ArgumentNullException.ThrowIfNull(part);
         ArgumentNullException.ThrowIfNull(faces);
         foreach (var face in faces)
         {
-            _wounds.Add(new Wound(part, face, 0f));
+            _wounds.Add(new Wound(part, face, 0f, gain, tint));
         }
 
         if (_wounds.Count > Capacity)
@@ -83,8 +89,8 @@ public sealed class WoundGlow
 
             var plate = new Vector3(face.Axis == 0 ? PlateThickness : PlateWidth, face.Axis == 1 ? PlateThickness : PlateWidth, face.Axis == 2 ? PlateThickness : PlateWidth) * face.Cell;
             var cooling = wound.Age / HeatSeconds;
-            var gain = HotBrightness + ((CooledBrightness - HotBrightness) * SmoothStep(0.5f, 1f, cooling));
-            var glow = (VoxelDebris.HeatColor(Vector4.One, ShownColor(wound.Part, wound.Face), cooling) * gain) with { W = 1f };
+            var gain = (HotBrightness + ((CooledBrightness - HotBrightness) * SmoothStep(0.5f, 1f, cooling))) * wound.Gain;
+            var glow = (HeatOf(wound, cooling) * gain) with { W = 1f };
             into.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(plate) * Matrix4x4.CreateTranslation(face.Center) * face.Frame, Vector3.Zero, glow, MaterialKind.Emissive));
         }
     }
@@ -112,17 +118,18 @@ public sealed class WoundGlow
 
             var edge = MathF.Max(face.Cell.X, MathF.Max(face.Cell.Y, face.Cell.Z));
             var outward = face.Center + (face.Normal * (0.6f * edge));
-            var color = VoxelDebris.HeatColor(Vector4.One, Vector4.Zero, cooling);
+            var color = HeatOf(wound, cooling, Vector4.Zero);
             var peak = MathF.Max(color.X, MathF.Max(color.Y, color.Z));
             var hue = peak > 0f ? color / peak : Vector4.One;
-            into.Add(new ParticleInstance(Vector3.Transform(outward, face.Frame), HaloCells * edge, hue with { W = HaloAlpha * heat }, Blend: ParticleBlend.Additive));
+            var size = HaloCells * edge * (1f + (0.35f * (wound.Gain - 1f)));
+            into.Add(new ParticleInstance(Vector3.Transform(outward, face.Frame), size, hue with { W = MathF.Min(0.55f, HaloAlpha * wound.Gain) * heat }, Blend: ParticleBlend.Additive));
         }
     }
 
     /// <summary>その断面の面が、体の格子のどこにどちら向きにあるか。削れてもう無ければ false。</summary>
     private bool TryPlace(Wound wound, out PlacedFace placed)
     {
-        var (part, face, _) = wound;
+        var (part, face, _, _, _) = wound;
         var grid = part.Body.Grid;
         if (grid.At(face.X, face.Y, face.Z) == 0)
         {
@@ -170,7 +177,20 @@ public sealed class WoundGlow
         return Vector4.Lerp(color, part.Volume.StainColor, 0.85f * material.Stainable * grid.Stain(face.X, face.Y, face.Z)) with { W = 1f };
     }
 
-    private readonly record struct Wound(VoxelPart Part, VoxelCutFace Face, float Age);
+    private readonly record struct Wound(VoxelPart Part, VoxelCutFace Face, float Age, float Gain = 1f, Vector3? Tint = null);
+
+    /// <summary>断面の熱の色。普通は白 → 黄 → 赤 → 元の色。刃の色の指定があれば白 → 刃の色 → 元の色。</summary>
+    private static Vector4 HeatOf(Wound wound, float cooling, Vector4? shown = null)
+    {
+        var body = shown ?? ShownColor(wound.Part, wound.Face);
+        if (wound.Tint is not { } tint)
+        {
+            return VoxelDebris.HeatColor(Vector4.One, body, cooling);
+        }
+
+        var hot = Vector4.Lerp(Vector4.One, new Vector4(tint, 1f), SmoothStep(0.03f, 0.35f, cooling));
+        return Vector4.Lerp(hot, body, SmoothStep(0.45f, 1f, cooling)) with { W = 1f };
+    }
 
     /// <summary>体の格子の中の面の中心と向き（<see cref="Frame"/> で世界へ）。</summary>
     private readonly record struct PlacedFace(Matrix4x4 Frame, Vector3 Center, Vector3 Normal, Vector3 Cell, int Axis);

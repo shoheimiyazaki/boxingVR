@@ -15,7 +15,7 @@ namespace MiniRing.Bots;
 /// </list>
 /// 決めるのは指令（拳の目標・頭の位置・移動）だけで、当たるか・どれだけ効くかは物理が決める。乱数は種付きで決定的。
 /// </summary>
-public sealed class BoxerBot : IFighterControl
+public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
 {
     /// <summary>
     /// 「向かってくる」とみなす拳の速さ [腕の長さ/s]。腕の長さの単位で見る（PDCA サイクル 1、人形の単位のころ: 絶対の速さ 0.7 m/s では
@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 122; // 122: 剣士の足で外す守りが、ロープまでの距離を連続に数え、ロープを越える足だけを削る（ロープ沿いに滑る）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 131; // 131: 迫る物の先読みに電車（接近の手がかり: ベル・ヘッドライトが出ている電車だけ。HazardField.TrainHorizon・割り引き 6 s）を入れる（段 S2 駅のホーム、枝 claude/confident-wescoff-b84f53）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -392,6 +392,7 @@ public sealed class BoxerBot : IFighterControl
         _read.Observe(sense, dt);
         // 間合いの層: 危ない所にいるか（危険度）と、そこに居続けた時間を、ほかの判断より先に見る。
         _range.Update(sense, _seenHead, attacking: _combo is not null || _wantAttack || AnyPunchActive, Style, dt);
+        UpdateReachRead(sense, reach);
         _hurt.Observe(sense, Style, dt);
         // 戦略の層: 得意な間合いの表・傷み・疲れ・意識・試合の時刻から、普段に立つ距離と手数を決める（層が無ければ何もしない）。
         _plan = Style.GamePlan is { Weight: > 0f } gamePlan
@@ -454,7 +455,7 @@ public sealed class BoxerBot : IFighterControl
             }
         }
 
-        var move = Footwork(self, dir, distance, reach, sense.Arena, dt);
+        var move = Footwork(self, dir, distance, reach, sense.Arena, sense.Terrain, dt, sense.Hazards);
         if (_defense != Defense.None)
         {
             DefenseGloves(sense, reach, headLocal, self.Origin.Y, ref left, ref right);
@@ -525,6 +526,9 @@ public sealed class BoxerBot : IFighterControl
         var command = new FighterCommand(move, kickFace, leftHand, rightHand, head, LoadTwist() + kickTwist + elbowTwist, LeftLeg: _kickSide == Hand.Left ? leg : null, RightLeg: _kickSide == Hand.Right ? leg : null,
             Step: _kick is null && _clinchTime < 0f && _throwTime < 0f ? _step + TechniqueExecution.GroundDrive(_hands[(int)Hand.Left], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive)
                 + TechniqueExecution.GroundDrive(_hands[(int)Hand.Right], kickFace, 0f, TechniqueExecution.PunchGroundDrive, Style.PunchDrive) : Vector3.Zero);
+        // 足場の会場: 足運び・技の踏み込み（拳・肘・掴み）を足した後の歩く指令とステップの全部を、地形の読みで曲げる（どの動きも同じ式を通る。武器のボットも同じ <see cref="TerrainFooting"/>）。
+        command = _footing.Apply(sense, command, dt);
+
         return _claws?.Read(command, sense, dt, Style) ?? command;
     }
 
@@ -903,6 +907,36 @@ public sealed class BoxerBot : IFighterControl
         => KickSpec.Of(plan.Kick).StandoffFor(plan.Lead ? Style.Lead : (Style.Lead == Hand.Left ? Hand.Right : Hand.Left), Style.Lead);
 
     private float AttackRangeNow => Style.AttackRange * _build.Inside(Style);
+
+    /// <summary>
+    /// 武器の届く距離を読む（<see cref="BotStyle.ReachEntry"/>・<see cref="BotStyle.ReachWait"/>）: 相手の武器の長さ（腕の長さ単位、素手は 0）と、武器の先の速さから出る隙の度合い 1 / (1 + (v / <see cref="BotStyle.ReachSwing"/>)²)。
+    /// 隙が大きいほど打ちに入る間合い・飛び込みの幅を広げ（ReachEntry）、隙が小さいほど立ち位置を相手の届く外へ寄せる（ReachWait）。武器の種類は見ない（長さと速さだけ）。
+    /// </summary>
+    private void UpdateReachRead(in FighterSense sense, float reach)
+    {
+        var blade = sense.OpponentBlade;
+        if (!blade.Present || reach <= 1e-5f || (Style.ReachEntry <= 0f && Style.ReachWait <= 0f))
+        {
+            _entryExtra = 0f;
+            _waitShare = 0f;
+            return;
+        }
+
+        var longer = MathF.Min(1f, Vector3.Distance(blade.Hilt, blade.Tip) / reach);
+        var speed = blade.TipVelocity.Length() / Style.ReachSwing;
+        var open = 1f / (1f + (speed * speed));
+        _entryExtra = Style.ReachEntry * longer * open;
+        _waitShare = Style.ReachWait * longer * (1f - open);
+    }
+
+    /// <summary>武器の相手に広げる打ちに入る間合い [腕の長さ]（<see cref="BotStyle.ReachEntry"/>）。</summary>
+    private float _entryExtra;
+
+    /// <summary>武器の相手の届く外へ寄せる割合（<see cref="BotStyle.ReachWait"/>）。</summary>
+    private float _waitShare;
+
+    /// <summary>飛び込みの幅 [腕の長さ]: 普段の幅に、武器の相手に広げた分を足す（上限は体が詰められる長さ）。</summary>
+    private float LungeSpan => MathF.Min(BotStyle.MaxLungeRange, Style.LungeRange + _entryExtra);
 
     /// <summary>拳が守りを始めた時の頭（胴）の所まで「届いた」とみなす、拳の中心からの距離 [腕の長さ]（頭の半径 + 拳の半径 ≈ 19 cm、腕の長さ 0.53 m）。</summary>
     private const float PunchArrivedDistance = 0.35f;
@@ -1287,7 +1321,7 @@ public sealed class BoxerBot : IFighterControl
                     }
                 }
             }
-            else if (Style.LungeRange > 0f && distance <= (AttackRangeNow * 1.15f + Style.LungeRange) * reach)
+            else if (LungeSpan > 0f && distance <= (AttackRangeNow * 1.15f + LungeSpan) * reach)
             {
                 // 飛び込み: 拳の届く間合いの少し外から、脚のバネを前へ放って詰めながら打ち始める（LungeRange。どれだけ詰まるかは体が決める）。
                 _wantAttack = false; _plannedKick = null;
@@ -1295,7 +1329,7 @@ public sealed class BoxerBot : IFighterControl
                 StartCombo(PickCombo(), counter: false);
                 _comboLunged = true;
             }
-            else if (_approachTime > ApproachTimeout || distance > EngageRange * reach * 1.3f)
+            else if (_approachTime > ApproachTimeout || distance > (EngageRange + _entryExtra) * reach * 1.3f)
             {
                 _wantAttack = false; _plannedKick = null;
                 _cooldown = 0.5035f;
@@ -1305,7 +1339,9 @@ public sealed class BoxerBot : IFighterControl
             return;
         }
 
-        if (!Style.Attacks || _cooldown > 0f || distance > EngageRange * reach || AnyPunchActive)
+        var holding = _hold;
+        _hold = false;
+        if (holding || !Style.Attacks || _cooldown > 0f || distance > (EngageRange + _entryExtra) * reach || AnyPunchActive)
         {
             return;
         }
@@ -1355,8 +1391,39 @@ public sealed class BoxerBot : IFighterControl
 
     private static readonly Combo StopJabCombo = new("stop-jab", [Technique.Jab]);
 
+    /// <summary>使える技の名前 = 連打の表の名前（脳の <c>techniques</c>、docs/plans/LUAU_BRAIN_PLAN.md）。</summary>
+    public IReadOnlyList<string> TechniqueNames => _techniqueNames ??= [.. _comboTable.Concat(_finishTable).Select(c => c.Combo.Name).Distinct()];
+
+    private IReadOnlyList<string>? _techniqueNames;
+    private Combo? _requested;
+    private bool _hold;
+
+    /// <summary>脳の strike(name): 次に打つ連打をこれにする（間合いへの詰め・打つ拍子・守りはこのボットのまま）。</summary>
+    public bool Request(string technique)
+    {
+        var chosen = _comboTable.Concat(_finishTable).Select(c => c.Combo).FirstOrDefault(c => c.Name == technique);
+        _requested = chosen ?? _requested;
+        return chosen is not null;
+    }
+
+    /// <summary>脳の hold(): このフレームは新しく攻めに出ない（打っている連打と守りは続く）。</summary>
+    public void HoldThisFrame() => _hold = true;
+
+    /// <summary>脳の busy: 拳・蹴り・肘・連打・投げ・組みの途中。</summary>
+    public bool Busy => AnyPunchActive || _combo is not null || _kick is not null || _elbow is not null || _throwTime >= 0f || _clinchTime >= 0f;
+
+    /// <summary>連打の間合いは表に無い（拳の間合いは体の腕の長さから）: 空。</summary>
+    public IReadOnlyDictionary<string, float> TechniqueRanges { get; } = new Dictionary<string, float>();
+
     private Combo PickCombo()
     {
+        if (_requested is { } requested)
+        {
+            // 脳が選んだ連打（乱数を引かない）。
+            _requested = null;
+            return requested;
+        }
+
         // フィニッシュの表: 開きに比例した割合でこの表から選ぶ（表が空なら乱数を引かない: 教育の無いキャラの判断は従来のまま）。
         var table = _finishTable.Length > 0 && Draw("finish-table", FinishShare) < FinishShare ? _finishTable : _comboTable;
         if (table.Length == 0)
@@ -1611,7 +1678,7 @@ public sealed class BoxerBot : IFighterControl
 
     // ── 足と頭 ──
 
-    private Vector3 Footwork(BodyFrame self, Vector3 dir, float distance, float reach, RingLayout ring, float dt)
+    private Vector3 Footwork(BodyFrame self, Vector3 dir, float distance, float reach, RingLayout ring, Venues.Terrain? terrain, float dt, Venues.HazardField? hazards = null)
     {
         _circleTimer -= dt;
         if (_circleTimer <= 0f)
@@ -1648,6 +1715,8 @@ public sealed class BoxerBot : IFighterControl
             : _exitTimer > 0f ? neutral + (0.3f * (1f - press))
             : neutral;
         // 疲れたときは相手の拳・武器の届く範囲の外へ。遠くへ逃げ続けず、届かない所で止まって息を整える。
+        // 武器の届く距離を読んで待つ（ReachWait）: 相手の武器の先が速い間は、相手の腕 + 武器の外（keepOut + 武器の長さ）へ寄せる。遅い（隙）ほど寄せない。
+        desired += (MathF.Max(desired, keepOut + (_range.WeaponLength / reach)) - desired) * _waitShare;
         var restRange = MathF.Max(desired, keepOut + (_range.WeaponLength / reach));
         desired += (restRange - desired) * RestNeed;
         _lastDesired = desired;
@@ -1689,7 +1758,8 @@ public sealed class BoxerBot : IFighterControl
         // 守らない受け手の 0% に対し、バックステップで回避する受け手は 63%、被ダメージは 3.6 倍）。
         // 逃げる側は、ロープを感じた時に決めて、離れるまで変えない（毎回「広い側」を選び直すと、ロープの真ん中で左右が
         // 入れ替わり続けて離れられない）。守りの最中は、来る拳から離れる側へ逃げる（拳の方へ寄らない）。レビュー指摘。
-        var (behind, roomySide) = RopeBehind(self.Origin, dir, lateral, reach, ring);
+        // ロープの無い足場の会場（terrain がある）では、背中側の「縁」は足場の端の危なさ（地形の読み、docs/plans/STAGES_PLAN.md §1.2）。
+        var (behind, roomySide) = terrain is null ? RopeBehind(self.Origin, dir, lateral, reach, ring) : TerrainRead.Behind(terrain, self.Origin, dir, lateral, reach, hazards);
         if (behind <= 0f)
         {
             _ropeEscapeSide = 0f;
@@ -1735,12 +1805,13 @@ public sealed class BoxerBot : IFighterControl
             }
         }
 
-        return move + StayInside(self.Origin, reach, ring);
+        // リングは縁から中央へ戻る向きを足す。足場の会場は、危なさの勾配で歩く向きとステップを曲げる（場合分けしない連続のコスト）。
+        return terrain is null ? move + StayInside(self.Origin, reach, ring) : move; // 足場の会場では、技の踏み込みも足した最後の指令に地形の読みを掛ける（Read）
     }
 
     /// <summary>飛び込みで放つ脚のバネの割合: 拳の届く間合いから外へ出ている分を、<see cref="BotStyle.LungeRange"/> の幅で割る（幅いっぱいで全部。少し外なら少しだけ放ち、詰めすぎない）。</summary>
     private float LungeShare(float distance, float reach)
-        => TechniqueExecution.LungeShare(distance, AttackRangeNow * 1.15f * reach, Style.LungeRange * reach);
+        => TechniqueExecution.LungeShare(distance, AttackRangeNow * 1.15f * reach, LungeSpan * reach);
 
     /// <summary>飛び込みを予約する: <paramref name="wait"/> 秒後から <see cref="TechniqueExecution.LungePulseSeconds"/> の間、相手の向き × <paramref name="sign"/>（正 = 前、負 = 後ろ。大きさは放つ脚のバネの割合）へ脚のバネを放つ。</summary>
     private void Lunge(float sign, float wait, bool evading = false)
@@ -1777,6 +1848,9 @@ public sealed class BoxerBot : IFighterControl
 
     /// <summary>この歩のステップの指令（<see cref="FighterCommand.Step"/>）。</summary>
     private Vector3 _step;
+
+    /// <summary>足場の会場の足運びの曲げ（体の流れの見積もりを持つ）。</summary>
+    private readonly TerrainFooting _footing = new();
 
     /// <summary>
     /// 背中側のロープの近さ（0 = 遠い … 1 = すぐ後ろ。腕の長さの 2 倍より近づくと効き始める）と、横のどちらが空いているか

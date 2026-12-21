@@ -35,6 +35,9 @@ public sealed record WeaponStyle
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら武器の基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 
+    /// <summary>相手の武器が上へ構えられている間だけ、守りの構えへ重ねる寄せ方（<see cref="GuardStance.HeightFrom"/>・<see cref="GuardStance.HeightTo"/> で相手の刃の高さから連続に効く。docs/WEAPON_DEFENSE.md §23）。null なら重ねない。</summary>
+    public GuardStance? RaisedStance { get; init; }
+
     /// <summary>間合いの際で待ち、脚のバネの踏み込みで技の間合いへ詰める（<see cref="SwordLunge"/>）。null なら歩いて詰める（今まで）。</summary>
     public SwordLunge? Lunge { get; init; }
 
@@ -175,6 +178,7 @@ public sealed record WeaponStyle
         _ = HitAndAway?.Validated();
         _ = Aim.Validated();
         _ = Stance?.Validated();
+        _ = RaisedStance?.Validated();
         _ = Lunge?.Validated();
         _ = Feet?.Validated();
         if (Clearance is { } clearance)
@@ -294,10 +298,10 @@ public static class WeaponCatalog
     private static readonly Lazy<WeaponStyle> Bat = new(() => Load("bat"));
 
     /// <summary>この武器のボットを教科書の値で動かすか（<see cref="Textbook"/> がある武器）。</summary>
-    public static bool HasBot(WeaponKind? weapon) => weapon is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.WoodenClub or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.IronSword or WeaponKind.Bat;
+    public static bool HasBot(WeaponKind? weapon) => Weapon.HandlingOf(weapon) is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.WoodenClub or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.IronSword or WeaponKind.Bat;
 
-    /// <summary>この武器の教科書。ボットの無い武器は <see cref="ArgumentOutOfRangeException"/>。</summary>
-    public static WeaponStyle Textbook(WeaponKind weapon) => weapon switch
+    /// <summary>この武器の教科書（扱いの同じ武器は同じ教科書: <see cref="Weapon.HandlingOf(WeaponKind)"/>）。ボットの無い武器は <see cref="ArgumentOutOfRangeException"/>。</summary>
+    public static WeaponStyle Textbook(WeaponKind weapon) => Weapon.HandlingOf(weapon) switch
     {
         WeaponKind.Katana => Katana.Value,
         WeaponKind.Longsword => Longsword.Value,

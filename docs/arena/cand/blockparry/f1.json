@@ -1,0 +1,68 @@
+{
+ "jin": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.3,
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true
+  }
+ },
+ "konrad": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.3,
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true
+  }
+ },
+ "edgar": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": false,
+   "BlockMargin": 0.3,
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true
+  }
+ },
+ "sean": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.3,
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true
+  }
+ },
+ "daichi": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.3,
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true
+  }
+ },
+ "hikaru": {
+  "Defense": {
+   "Mode": 3,
+   "Reach": true,
+   "BlockWhenExposed": true,
+   "BlockMargin": 0.3,
+   "Forecast": true,
+   "StrikeSpeed": 10,
+   "Early": true
+  }
+ }
+}

@@ -8,7 +8,7 @@ using MiniRing.Voxels;
 namespace MiniRing.Tests;
 
 /// <summary>
-/// 目録のスキーマ（games/MiniRing.FighterKit/schemas/fighter.schema.json）とゲームの読み込みが一致すること: 組み込みの 29 人が両方を通る・
+/// 目録のスキーマ（games/MiniRing.FighterKit/schemas/fighter.schema.json）とゲームの読み込みが一致すること: 組み込みの 30 人が両方を通る・
 /// 名前の表（国・教科書・髪型・はめる物・入力元・体の状態）が同じ・読み込みの DTO の欄とスキーマの欄が同じ・読み込みが断る直し方はスキーマも断る。
 /// </summary>
 [TestClass]
@@ -27,7 +27,7 @@ public sealed class FighterKitSchemaTests
     [TestMethod]
     public void AllBuiltInManifests_PassTheSchema_AndTheLoader()
     {
-        Assert.AreEqual(29, CharacterRoster.All.Count, "組み込みの名簿の人数が変わったらこの数も");
+        Assert.AreEqual(30, CharacterRoster.All.Count, "組み込みの名簿の人数が変わったらこの数も");
         foreach (var c in CharacterRoster.All)
         {
             var errors = SchemaValidator.Fighter.Validate(CharacterRoster.BuiltInManifest(c.Id));
@@ -135,7 +135,7 @@ public sealed class FighterKitSchemaTests
             ("知らない教科書", m => m["textbook"] = "ninja"),
             ("知らない国", m => m["country"] = "atlantis"),
             ("知らないはめる物", m => m["body"]!["wear"] = "claws"),
-            ("スクリプト（段 P4）", m => m["mind"] = new JsonObject { ["scripts"] = new JsonArray("plan.luau") }),
+            ("mind/ の外のスクリプト", m => m["mind"] = new JsonObject { ["scripts"] = new JsonArray("plan.luau") }),
             ("extends（段 P1）", m => m["extends"] = "akira"),
             ("色が 0〜1 の外", m => m["look"]!["skin"] = new JsonArray(1.2, 0.5, 0.5)),
             ("名前が空", m => m["name"] = " "),

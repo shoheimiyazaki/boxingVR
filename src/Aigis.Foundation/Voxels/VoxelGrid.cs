@@ -49,8 +49,11 @@ public enum VoxelTissue : byte
 /// A body's friction is the mean over the cells of its original outer surface that state one (<c>VoxelBody</c>, material mode); two
 /// bodies in contact take the lower of their two (the world's combine rule). Null = states none (a body with no such cell keeps the
 /// world's friction).</param>
+/// <param name="Ablation">2026-12-19: the heat [J/kg] that takes a cell of it away when something hot enough touches it (a plasma blade):
+/// warming the water in soft tissue to the boil and boiling it off, melting metal and glass, charring wood. Null = states none (the caller's
+/// default, that of water-rich tissue). Read only by a heat source; pressure contacts never use it.</param>
 public sealed record VoxelMechanics(float Density, float Strength, float Give, float? Tensile = null, float? Stiffness = null, float? Wear = null,
-    float? PassiveTie = null, float? ActiveTie = null, float? Friction = null)
+    float? PassiveTie = null, float? ActiveTie = null, float? Friction = null, float? Ablation = null)
 {
     /// <summary>Soft default for a material that states none (yields easily, never snaps). MiniRing real-scale stage 2: the old doll-world default (1000 kg/m³, 0.5 MPa, 4 mm) scaled by the similarity factors (density ×0.4474, stress ×1.260, length ×2.817).</summary>
     public static VoxelMechanics Default { get; } = new(447.4f, 0.6301e6f, 0.01127f);
@@ -135,6 +138,7 @@ public sealed class VoxelGrid
     private readonly float[] _health;
     private readonly bool[] _surface;
     private readonly float[] _stain;
+    private readonly bool[] _sealed;
     private readonly int[] _remaining;
     private readonly int[] _initial;
 
@@ -171,6 +175,7 @@ public sealed class VoxelGrid
         _health = new float[count];
         _surface = new bool[count];
         _stain = new float[count];
+        _sealed = new bool[count];
         _remaining = new int[palette.Count];
         _initial = new int[palette.Count];
         for (var z = 0; z < dimensions.Z; z++)
@@ -217,6 +222,7 @@ public sealed class VoxelGrid
         _health = new float[count];
         _surface = new bool[count];
         _stain = new float[count];
+        _sealed = new bool[count];
         _remaining = new int[palette.Count];
         _initial = new int[palette.Count];
     }
@@ -313,6 +319,7 @@ public sealed class VoxelGrid
         _health[index] = state.Material == 0 ? 0f : state.Health;
         _surface[index] = state.Surface;
         _stain[index] = state.Stain;
+        _sealed[index] = false;
         if (state.Material != 0)
         {
             _remaining[state.Material]++;
@@ -359,6 +366,22 @@ public sealed class VoxelGrid
 
     /// <summary>How much the cell is stained by the blows around it (0 = clean … 1 = soaked). For drawing (blood, scorch).</summary>
     public float Stain(int x, int y, int z) => _stain[Index(x, y, z)];
+
+    /// <summary>
+    /// Whether the cell's exposed face was sealed by heat (a plasma blade's cut: the tissue and blood at the cut set at once,
+    /// so nothing seeps from it). Carried with the cell when it moves or splits off; cleared when the cell is emptied or refilled.
+    /// Look-only: the match never reads it.
+    /// </summary>
+    public bool IsSealed(int index) => _sealed[index];
+
+    /// <summary>Marks a filled cell's face as sealed by heat (<see cref="IsSealed"/>). An empty cell is left as it is.</summary>
+    public void Seal(int index)
+    {
+        if (_cells[index] != 0)
+        {
+            _sealed[index] = true;
+        }
+    }
 
     public Vector3 CellCenter(int x, int y, int z) => -HalfExtents + (new Vector3(x + 0.5f, y + 0.5f, z + 0.5f) * CellSize);
 
@@ -785,6 +808,7 @@ public sealed class VoxelGrid
                     piece._health[j] = _health[i];
                     piece._surface[j] = _surface[i];
                     piece._stain[j] = _stain[i];
+                    piece._sealed[j] = _sealed[i];
                     piece._remaining[m] += m == 0 ? 0 : 1;
                     piece._initial[m] += m == 0 ? 0 : 1;
                     if (m != 0)
@@ -951,6 +975,7 @@ public sealed class VoxelGrid
             piece._health[j] = _health[i];
             piece._surface[j] = _surface[i];
             piece._stain[j] = _stain[i];
+            piece._sealed[j] = _sealed[i];
             piece._remaining[m]++;
             piece._initial[m]++;
             Clear(i);
@@ -1038,6 +1063,7 @@ public sealed class VoxelGrid
         _health[index] = Palette[material].Toughness;
         _surface[index] = originalSurface;
         _stain[index] = 0f;
+        _sealed[index] = false;
         _remaining[material]++;
         GrowthVersion++;
         LogChange(index);
@@ -1078,6 +1104,7 @@ public sealed class VoxelGrid
         _health[index] = toughness;
         _surface[index] = material != 0 && originalSurface;
         _stain[index] = 0f;
+        _sealed[index] = false;
         if (material != 0)
         {
             _remaining[material]++;
@@ -1134,10 +1161,12 @@ public sealed class VoxelGrid
         _health[to] = _health[from];
         _surface[to] = _surface[from];
         _stain[to] = _stain[from];
+        _sealed[to] = _sealed[from];
         _cells[from] = 0;
         _health[from] = 0f;
         _surface[from] = false;
         _stain[from] = 0f;
+        _sealed[from] = false;
         Version++;
         GeometryVersion++;
         return true;
@@ -1192,6 +1221,7 @@ public sealed class VoxelGrid
         _health[i] = 0f;
         _surface[i] = false;
         _stain[i] = 0f;
+        _sealed[i] = false;
     }
 
     private void ForEachCellNear(Vector3 a, Vector3 b, float radius, Action<int, Vector3> visit)

@@ -4,6 +4,7 @@ namespace MiniRing.Tests;
 
 /// <summary>スタミナの効かせ方の決まり（docs/LEARNING_PLAN.md の A0v）。</summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class StaminaRuleTests
 {
     /// <summary>

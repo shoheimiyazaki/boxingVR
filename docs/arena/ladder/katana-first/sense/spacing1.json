@@ -1,0 +1,18 @@
+{
+  "lunge-reach-0.6": {"Lunge": {"Reach": 0.6}},
+  "lunge-reach-1.2": {"Lunge": {"Reach": 1.2}},
+  "lunge-landing-0.15": {"Lunge": {"Landing": 0.15}},
+  "lunge-landing-0.5": {"Lunge": {"Landing": 0.5}},
+  "lunge-ready-0.3": {"Lunge": {"Ready": 0.3}},
+  "lunge-settle-0.1": {"Lunge": {"Settle": 0.1}},
+  "lunge-settle-1.0": {"Lunge": {"Settle": 1.0}},
+  "minreach-0.75": {"MinReach": 0.75},
+  "minreach-1.15": {"MinReach": 1.15},
+  "rest-0.5": {"Rest": 0.5},
+  "rest-2.5": {"Rest": 2.5},
+  "hitaway-default": {"HitAndAway": {}},
+  "hitaway-patient": {"HitAndAway": {"Patience": 4.0, "Margin": 0.35}},
+  "hitaway-eager": {"HitAndAway": {"Patience": 0.8, "Margin": 0.05}},
+  "hitaway-nodebana": {"HitAndAway": {"Debana": false}},
+  "defense-off": {"Defense": {"BlockShare": 0.0, "Margin": 0.1}}
+}

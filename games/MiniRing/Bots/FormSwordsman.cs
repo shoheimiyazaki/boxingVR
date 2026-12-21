@@ -12,7 +12,7 @@ namespace MiniRing.Bots;
 public static class FormSwordsman
 {
     /// <summary>型で動かす武器か（刀・ロングソード・棒・バット。どれも両手持ち）。</summary>
-    public static bool Handles(WeaponKind? weapon) => weapon is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat;
+    public static bool Handles(WeaponKind? weapon) => Weapon.HandlingOf(weapon) is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat;
 
     /// <summary>
     /// 型で動かす武器か（両手持ちの <see cref="Handles"/> に、片手の剣 <see cref="WeaponKind.IronSword"/> とこん棒 <see cref="WeaponKind.WoodenClub"/> を足したもの。
@@ -52,7 +52,7 @@ public static class FormSwordsman
     /// ロングソード・片手剣と盾・こん棒・バットもラボの流れる型（刀の技の表を武器ごとの倍率で回したもの: <see cref="SwordForms.LongswordFlow"/>・<see cref="SwordForms.SwordShieldFlow"/>・
     /// <see cref="SwordForms.ClubFlow"/>・<see cref="SwordForms.BatFlow"/>。名前は刀と同じ <c>flow-…</c>、バットは振り <c>flow-bat-swing…</c> を足す）。
     /// </summary>
-    public static IReadOnlyList<SwordMotion> Forms(WeaponKind weapon, bool oneHanded = false) => oneHanded ? OneHandForms(weapon) : weapon switch
+    public static IReadOnlyList<SwordMotion> Forms(WeaponKind weapon, bool oneHanded = false) => oneHanded ? OneHandForms(weapon) : Weapon.HandlingOf(weapon) switch
     {
         WeaponKind.Katana => KatanaForms.Value,
         WeaponKind.Longsword => LongswordFlowForms.Value,
@@ -85,9 +85,9 @@ public static class FormSwordsman
     private static readonly Lazy<IReadOnlyList<SwordMotion>> LongswordOneHand = new(SwordForms.LongswordOneHandFlow);
 
     /// <summary>刀・ロングソードを右手だけで握って振る型（持たない手は腰: <see cref="SwordForms.HipLead"/>。刀 Tempo 1.35・ロングソード 2.0）。</summary>
-    public static bool CanOneHand(WeaponKind? weapon) => weapon is WeaponKind.Katana or WeaponKind.Longsword;
+    public static bool CanOneHand(WeaponKind? weapon) => Weapon.HandlingOf(weapon) is WeaponKind.Katana or WeaponKind.Longsword;
 
-    private static IReadOnlyList<SwordMotion> OneHandForms(WeaponKind weapon) => weapon switch
+    private static IReadOnlyList<SwordMotion> OneHandForms(WeaponKind weapon) => Weapon.HandlingOf(weapon) switch
     {
         WeaponKind.Katana => KatanaOneHand.Value,
         WeaponKind.Longsword => LongswordOneHand.Value,
@@ -95,7 +95,7 @@ public static class FormSwordsman
     };
 
     /// <summary>構え（技を出していない間のフレーム）。ラボの流れる型の武器はラボの中段（速さ 0 の純粋な構え。型の最初のフレームは寄せの微分が付く）、棒は棒の型の構え。</summary>
-    public static MotionFrame Guard(WeaponKind weapon, bool oneHanded = false) => oneHanded && CanOneHand(weapon) ? SwordForms.OneHandFlowGuard : weapon switch
+    public static MotionFrame Guard(WeaponKind weapon, bool oneHanded = false) => oneHanded && CanOneHand(weapon) ? SwordForms.OneHandFlowGuard : Weapon.HandlingOf(weapon) switch
     {
         WeaponKind.Katana => SwordForms.KatanaFlowGuard,
         WeaponKind.Longsword => SwordForms.LongswordFlowGuard,
@@ -107,7 +107,7 @@ public static class FormSwordsman
     };
 
     /// <summary>両手の間隔 [腕の長さ]。</summary>
-    public static float Spacing(WeaponKind weapon, bool oneHanded = false) => oneHanded && CanOneHand(weapon) ? 0f : weapon switch
+    public static float Spacing(WeaponKind weapon, bool oneHanded = false) => oneHanded && CanOneHand(weapon) ? 0f : Weapon.HandlingOf(weapon) switch
     {
         WeaponKind.Longsword => SwordForms.LongswordSpacing,
         WeaponKind.Staff or WeaponKind.Jo => StaffForms.Spacing,
@@ -154,7 +154,7 @@ public static class FormSwordsman
     private static IReadOnlyList<SwordMotion> ResolvedForms(WeaponKind weapon, IReadOnlyDictionary<string, MoveFile>? flows, bool oneHanded = false)
     {
         var forms = Forms(weapon, oneHanded);
-        if (weapon != WeaponKind.Katana || oneHanded || flows is null || flows.Count == 0)
+        if (Weapon.HandlingOf(weapon) != WeaponKind.Katana || oneHanded || flows is null || flows.Count == 0)
         {
             return forms;
         }
@@ -211,7 +211,7 @@ public static class FormSwordsman
     public static (SwordMotion Light, SwordMotion Heavy) PlayerForms(WeaponKind weapon)
     {
         var forms = Forms(weapon);
-        var (light, heavy) = weapon switch
+        var (light, heavy) = Weapon.HandlingOf(weapon) switch
         {
             WeaponKind.Staff or WeaponKind.Jo => ("tsuki", "uchi-oroshi"),
             WeaponKind.Bat => ("flow-tsuki", "flow-bat-swing"),
@@ -283,6 +283,7 @@ public static class FormSwordsman
             AutoAim = style.AutoAim,
             Clearance = style.Clearance,
             Stance = style.Stance,
+            RaisedStance = style.RaisedStance,
             Lunge = style.Lunge,
             Feet = style.Feet,
             Pacing = style.Pacing,

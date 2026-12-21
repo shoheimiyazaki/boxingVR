@@ -179,6 +179,7 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             MenuPage.Path => $"{state.PathOrg.LogoText} の道",
             MenuPage.Weight => "減量・増量",
             MenuPage.Result => "試合の結果",
+            MenuPage.Maker => "ファイター作成",
             _ => "ゲームセレクト",
         };
         // 一番上の行: キャラ選択ではいまのゲームモード（大会・練習試合の決まり）。
@@ -205,6 +206,7 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             case MenuPage.Path: DrawPath(canvas, Plate, Frame, Label); break;
             case MenuPage.Weight: DrawWeight(shapes, canvas, Plate, Frame, Label); break;
             case MenuPage.Result: DrawResult(Plate, Frame, Label); break;
+            case MenuPage.Maker: DrawMaker(shapes, canvas, Plate, Frame, Label); break;
             default: DrawReplays(Plate, Frame, Label); break;
         }
 
@@ -236,6 +238,7 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
         MenuPage.Orgs => "クリック / Enter: 道を見る   右クリック / Esc / B: 戻る",
         MenuPage.Path => "クリック / Enter: 次の試合にする   右クリック / Esc: 戻る",
         MenuPage.Weight => "ドラッグ・ボタン（押し続けて連続）/ ← →: 体重   右クリック: 戻る",
+        MenuPage.Maker => MakerHint(),
         MenuPage.Result => state.Result?.Campaign == true
             ? "クリック / Enter / A: 本拠地へ"
             : "クリック / Enter / A: 決定   ← →: 選ぶ   右クリック: メニューへ",
@@ -246,8 +249,8 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
     };
 
     // ── 最初の画面
-    private static readonly string[] TopLabels = ["フリーバトル", "キャンペーン", "リプレイ", "ゲームの設定", "終了"];
-    private static readonly string[] TopDetails = ["シングル・対戦・観戦", "自分の選手で勝ち上がる", "過去の試合を再生", "レフェリーなど", ""];
+    private static readonly string[] TopLabels = ["フリーバトル", "キャンペーン", "リプレイ", "ゲームの設定", "ファイター作成", "終了"];
+    private static readonly string[] TopDetails = ["シングル・対戦・観戦", "自分の選手で勝ち上がる", "過去の試合を再生", "レフェリーなど", "顔と名前をランダムか手で", ""];
 
     private void DrawTop(List<UiShapeDraw> shapes, MenuCanvas canvas, PlateFn plate, FrameFn frame, LabelFn label)
     {

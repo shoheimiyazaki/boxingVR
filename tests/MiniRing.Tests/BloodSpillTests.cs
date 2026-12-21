@@ -23,18 +23,40 @@ public sealed class BloodSpillTests
     }
 
     [TestMethod]
-    public void CutArtery_SpraysDrops_AndTheStainGrowsOverTime()
+    public void CutArtery_SpraysDrops_AndTheBloodGathersOnTheBodyAndFloor()
     {
         using var game = WeaponDrills.StillMatch();
         BleedWound.CutArtery(game.Cpu, game.Cpu.Parts.LeftUpperArm, 1f);
         Run(game, 3f);
-        var early = game.Spill.StainCoverage;
-        Assert.IsTrue(game.Spill.Count > 0, "切れた動脈から滴が飛んでいる");
-        Run(game, 5f);
-        var late = game.Spill.StainCoverage;
-        Assert.IsTrue(early > 0L, "3 秒で床に血が落ちている");
-        Assert.IsTrue(late > early, $"出血が続けば染みは広がる（{early} → {late}）");
-        Assert.AreEqual(1, game.BuildDecals().Count, "床の染みの布を 1 枚描く");
+        Assert.IsTrue(game.Spill.Count > 0 || game.Spill.WetCells > 0, "切れた動脈から血が出ている（空中の血か体の表面の血）");
+        Run(game, 12f);
+        // 濡れた血は、床では溜まり（乾くまで描く）、体では濡れたセルとして残る。乾いて染みに焼き付くのは後（DryingSeconds）。
+        Assert.IsTrue(game.Spill.WetArea > 0f || game.Spill.StainCoverage > 0L, "出血が続けば床に血の溜まりができる");
+    }
+
+    [TestMethod]
+    public void WeakBleeding_WetsTheBodySurfaceInsteadOfFlying()
+    {
+        // 勢いの無い出血（静脈・毛細血管の染み出し）は、傷の口の縁を越えられず、体の面を濡らす（体表の血）。
+        using var game = WeaponDrills.StillMatch();
+        BleedWound.CutArtery(game.Cpu, game.Cpu.Parts.LeftUpperArm, 0.05f);
+        Run(game, 6f);
+        Assert.IsTrue(game.Spill.WetCells > 0, "弱い出血は傷の周りの面を濡らす");
+    }
+
+    [TestMethod]
+    public void TheSplashOfAHit_ScattersVolumeIntoDropsOfDifferentSizes()
+    {
+        var spill = new BloodSpill();
+        spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
+        spill.Splash(new System.Numerics.Vector3(0f, 1.2f, 0f), new System.Numerics.Vector3(2f, 0.5f, 0f), 3e-6f);
+        // 細かな霧には砕けない（描く下限 BloodLook.MinDropVolume より小さい分は大きな滴に混ざる）: まとまった血が少数の大小の滴になる。
+        Assert.IsTrue(spill.Count is >= 2 and <= 3, "命中の飛沫は大小いくつかの滴になる（細かい粒にばらけない）");
+        var instances = new List<Aigis.Render.PrimitiveInstance>();
+        spill.WriteInstances(instances);
+        Assert.AreEqual(spill.Count, instances.Count, "滴は 1 つずつ描かれる");
+        var radii = instances.Select(i => i.Dimensions.X).ToList();
+        Assert.IsTrue(radii.Max() > radii.Min() * 1.1f, "大きさはそろっていない");
     }
 
     [TestMethod]
@@ -52,6 +74,34 @@ public sealed class BloodSpillTests
         }
 
         Assert.AreEqual(plain.StateChecksum(), wiped.StateChecksum(), "血の見た目は試合の計算に戻らない");
+    }
+
+    [TestMethod]
+    public void ABladeThatCutsFlesh_CastsBloodThatLandsOnTheFloor()
+    {
+        var spill = new BloodSpill();
+        spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
+        var cut = new WeaponHitEvent(null!, null!, BodyPartKind.Chest, default, new System.Numerics.Vector3(0f, 1.2f, 0f), 20, 8f, 5f, 0f, 15f, Swing: new System.Numerics.Vector3(8f, 0f, 0f));
+        spill.Step([], [cut], Step);
+        Assert.AreEqual(1, spill.CastOffs, "肉を断った当たりは刃から血を飛ばす");
+        for (var t = 0f; t < 1.5f; t += Step)
+        {
+            spill.Step([], [], Step);
+        }
+
+        Assert.IsTrue(spill.WetArea > 0f || spill.StainCoverage > 0L, "飛んだ血は床に跡（濡れた溜まり、乾けば染み）を残す");
+        Assert.AreEqual(0, spill.Count, "1.5 秒で全部落ちた");
+    }
+
+    [TestMethod]
+    public void ABlowThatCutsNothing_CastsNoBlood()
+    {
+        var spill = new BloodSpill();
+        spill.Place(System.Numerics.Vector3.Zero, 5.3f, 0f);
+        var block = new WeaponHitEvent(null!, null!, BodyPartKind.Forearm, default, new System.Numerics.Vector3(0f, 1.2f, 0f), 0, 8f, 5f, 0f, 3f, Swing: new System.Numerics.Vector3(8f, 0f, 0f));
+        spill.Step([], [block], Step);
+        Assert.AreEqual(0, spill.CastOffs, "肉を断っていない当たり（受け）は血を飛ばさない");
+        Assert.AreEqual(0, spill.Count);
     }
 
     private static void Run(BoxingGame game, float seconds)

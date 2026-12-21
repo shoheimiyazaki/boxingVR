@@ -13,7 +13,7 @@ public sealed partial class BoxingGame
 {
     private readonly Dictionary<int, Vector3> _canvasBefore = [];
     private readonly Dictionary<Fighter, Vector3> _comBefore = [];
-    private readonly List<(int Id, float Stop, Vector3 Point, float Weight, float MeanSpeed)> _landing = [];
+    private readonly List<(int Id, float Stop, Vector3 Point, float Weight, float MeanSpeed, Venues.SurfaceMaterial Material)> _landing = [];
 
     /// <summary>この歩で床に落ちた衝撃（観戦・ドリル用）。</summary>
     public IReadOnlyList<CanvasImpact> CanvasImpacts => _canvasImpacts;
@@ -93,7 +93,8 @@ public sealed partial class BoxingGame
             return;
         }
 
-        var touch = RingSurfaceHeight + _tuning.SupportContactGap;
+        // 床は足の下の当たりの面（Terrain: リングのキャンバス・会場の部品の上面）。部位の触れている所の真下の面の高さと材質を引く。
+        var gap = _tuning.SupportContactGap;
         foreach (var fighter in Fighters)
         {
             _landing.Clear();
@@ -112,14 +113,15 @@ public sealed partial class BoxingGame
                     continue;
                 }
 
-                var (lowest, lowY) = LowestCorner(fighter, id, s, _tuning.SupportContactGap);
-                if (lowY > touch)
+                var (lowest, lowY) = LowestCorner(fighter, id, s, gap);
+                var (floorY, material) = Terrain.Below(lowest, GroundReach);
+                if (lowY > floorY + gap)
                 {
                     continue;
                 }
 
                 var weight = _world.GetMass(id) * stop;
-                _landing.Add((id, stop, lowest, weight, -before.Y - (0.5f * stop)));
+                _landing.Add((id, stop, lowest, weight, -before.Y - (0.5f * stop), material));
                 weights += weight;
             }
 
@@ -131,15 +133,15 @@ public sealed partial class BoxingGame
             // 床の衝撃の力積 = 全身の上向きの運動量の変化 − 近似の支えの分。床に乗っている体の重さを支える分（M g dt）は衝撃ではないので数えない。
             var total = MathF.Max(0f, (fighter.SupportedMass * (fighter.CenterOfMassVelocity.Y - comBefore.Y)) - fighter.SupportLift);
             _ = dt;
-            foreach (var (id, stop, point, weight, meanSpeed) in _landing)
+            foreach (var (id, stop, point, weight, meanSpeed, material) in _landing)
             {
                 // 柔らかい接触は数歩かけて止める: 止まり始めてから止まり終わるまでの力積と速さの変化を 1 回の衝撃として足していく。
                 // エネルギーは 1 歩ごとの仕事（失った運動エネルギー: 力積 × その歩の前後の速さの平均）の和: 1 回の本当の衝突は 1 歩でも数歩でも同じ ½ m v² になる。
                 // 全体の ½ ΣJ × ΣΔv だと、手や膝を床に置いて微小に跳ね続けるとエピソードが閉じず、ΣΔv が 60〜88 m/s まで積み上がって積が長さの 2 乗で増え、
                 // 上腕が断たれた（起き上がりの試験台、docs/plans/GAIT_SPIKE.md §16.2）。跳ねの速さはほぼ 0 なので、この式ではほぼ 0 しか積もらない。
                 var share = total * weight / weights;
-                var episode = _episodes.TryGetValue(id, out var e) ? e : new CanvasEpisode(fighter, id, point, 0f, 0f, true);
-                _episodes[id] = episode with { Impulse = episode.Impulse + share, Stop = episode.Stop + stop, Point = point, Touched = true, Energy = episode.Energy + (share * meanSpeed) };
+                var episode = _episodes.TryGetValue(id, out var e) ? e : new CanvasEpisode(fighter, id, point, 0f, 0f, true, Material: material);
+                _episodes[id] = episode with { Impulse = episode.Impulse + share, Stop = episode.Stop + stop, Point = point, Touched = true, Energy = episode.Energy + (share * meanSpeed), Material = material };
             }
         }
 
@@ -163,7 +165,7 @@ public sealed partial class BoxingGame
         {
             var episode = _episodes[id];
             _episodes.Remove(id);
-            Land(episode);
+            _ = Land(episode);
         }
     }
 
@@ -178,22 +180,35 @@ public sealed partial class BoxingGame
     private readonly Dictionary<int, CanvasEpisode> _episodes = [];
     private readonly List<int> _finished = [];
 
-    private readonly record struct CanvasEpisode(Fighter Fighter, int Id, Vector3 Point, float Impulse, float Stop, bool Touched, float Energy = 0f);
+    private readonly record struct CanvasEpisode(Fighter Fighter, int Id, Vector3 Point, float Impulse, float Stop, bool Touched, float Energy = 0f, Venues.SurfaceMaterial? Material = null);
+
+    /// <summary>
+    /// 部位の触れている所から、どれだけ上まで床の面を探すか [m]: 部位の角が面へ沈み込んでいても（当たりの押し出しの数 mm〜数 cm）その面を拾い、
+    /// 張り出した床の下にぶら下がった部位（床の厚み 0.2 m 以上の下）は上の床を拾わない。
+    /// </summary>
+    private const float GroundReach = 0.1f;
 
     /// <summary>1 回の床の衝撃を体へ効かせる: エネルギー Σ J × 平均の速さ（1 歩ごとの仕事）、頭なら当たった点のずれで頭がねじられる。</summary>
-    private void Land(CanvasEpisode episode)
+    private CanvasImpact? Land(CanvasEpisode episode, Vector3? force = null)
     {
+        // force: 相手（床・電車）が体を押す向き。床は上（既定）、電車は走る向き。頭のねじりの力積はこの向き、削る向きは床なら体が床へ向かう下、それ以外は押す向き。
+        var push = force ?? Vector3.UnitY;
         var fighter = episode.Fighter;
-        if (SeatOf(fighter) < 0)
+        if (SeatOf(fighter) < 0 && Array.IndexOf(_crowd, fighter) < 0)
         {
-            return; // ラウンドが替わって作り直された前の体
+            return null; // ラウンドが替わって作り直された前の体（会場の NPC は席を持たないが、床の衝撃は選手と同じに受ける）
         }
 
-        var energy = episode.Energy;
-        var carve = MathF.Min(_tuning.MaxCarve, energy * _tuning.CarvePerJoule * _tuning.CanvasCarveShare);
+        // 床の材質: 止めたエネルギーのうち体が受け持つ割合（直列のばね、Venues.SurfaceMaterial）を、手の値を合わせたキャンバスに対する比で掛ける（キャンバスでちょうど 1）。
+        // 臓器の打撲は止めたエネルギー全体（キャンバスで合わせた値）を上限に、柔らかい床（ネット・砂）ほど小さく: 体が受け持つ分を越えて打撲させない。
+        // 潰す量に上限（MaxCarve: 拳の速さの測り違いの外れを抑える手の値）を掛けない: 床の衝撃は全身の運動量の変化から出すので外れが無く、
+        // 高い所から落ちた kJ の衝撃が、上限で 280 J の 1 発と同じに丸められると、地上まで落ちても体が壊れなかった（falllab、2026-12-12）。
+        var hardness = Venues.SurfaceMaterials.RelativeToCanvas(episode.Material ?? Venues.SurfaceMaterials.Canvas);
+        var energy = episode.Energy * MathF.Min(1f, hardness);
+        var carve = episode.Energy * _tuning.CarvePerJoule * _tuning.CanvasCarveShare * hardness;
         if (carve < _tuning.CanvasMinCarve || fighter.IsDetachedPart(episode.Id))
         {
-            return; // 1 つのボクセルにも満たない（座り込む・手を着く程度）
+            return null; // 1 つのボクセルにも満たない（座り込む・手を着く程度）
         }
 
         var twist = 0f;
@@ -203,16 +218,18 @@ public sealed partial class BoxingGame
             // その分は首から体へ伝わって体を止める力で、頭の重心まわりには回さない（全部を頭の角に掛けると、倒れただけで 280 rad/s 回り、
             // 脳しんとうが 1.2 → 3.9 に跳ねて 16 秒たっても意識が戻らなかった）。
             var head = _world.GetState(episode.Id);
-            var own = MathF.Min(episode.Impulse, _world.GetMass(episode.Id) * episode.Stop);
-            fighter.TwistHead(HeadBlow.At(head.Position, episode.Point, new Vector3(0f, own, 0f), episode.Stop));
+            // 柔らかい床（ネット・砂）は止めたエネルギーの多くを自分で受け、頭へ戻す回転のエネルギーもその割合（回転の速さは平方根）。キャンバスより固い床は今まで通り。
+            var own = MathF.Min(episode.Impulse, _world.GetMass(episode.Id) * episode.Stop) * MathF.Sqrt(MathF.Min(1f, hardness));
+            fighter.TwistHead(HeadBlow.At(head.Position, episode.Point, push * own, episode.Stop));
             twist = fighter.LastHeadTwist;
         }
 
         fighter.BruiseOrgans(episode.Point, energy);
-        Strike(fighter, episode.Id, episode.Point, -Vector3.UnitY, carve / _tuning.CarvePerDamage, carve: carve);
+        Strike(fighter, episode.Id, episode.Point, force is null ? -Vector3.UnitY : push, carve / _tuning.CarvePerDamage, carve: carve);
         var impact = new CanvasImpact(fighter, fighter.KindOf(episode.Id), episode.Point, episode.Stop, energy, twist);
         _canvasImpacts.Add(impact);
         Landed?.Invoke(impact);
+        return impact;
     }
 
     /// <summary>

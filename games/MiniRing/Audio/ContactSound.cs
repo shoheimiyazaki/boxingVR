@@ -74,6 +74,9 @@ public static class ContactSound
     /// </summary>
     private const float BladeOctaves = 0.6f;
 
+    /// <summary>肉に当たった刃の鳴りの長さの上限（刃の大きさで伸びる倍率 <see cref="ContactResonance.DecayScale"/> の頭打ち）。肉が刃を包んで止める。</summary>
+    private const float FleshGripMaxDecayScale = 0.5f;
+
     /// <summary>弱い当たりのドスッの強さ（強い当たりで 1）。弱いほど体の重さが乗らず細い音になる。</summary>
     private const float ThinThump = 0.55f;
 
@@ -261,10 +264,13 @@ public static class ContactSound
         var voice = VoiceOf(pair);
         if (resonance is { } shape)
         {
+            // 肉に当たった刃は肉に押さえられて止まる: 刃の大きさ（長さ・支え）で鳴りが長くなるのは鉄どうし・木のとき。肉には伸ばさない
+            // （ユーザー 2026-12-19「斬った後のピコピコ」= 長い刀の鳴りが肉の上で 0.1 s 以上残っていた）。
+            var scale = pair == ContactPair.MetalFlesh ? MathF.Min(shape.DecayScale, FleshGripMaxDecayScale) : shape.DecayScale;
             voice = voice with { Blade = voice.Blade with {
-                LightHold = voice.Blade.LightHold * shape.DecayScale,
-                HeavyHold = voice.Blade.HeavyHold * shape.DecayScale,
-                Decay = voice.Blade.Decay * shape.DecayScale } };
+                LightHold = voice.Blade.LightHold * scale,
+                HeavyHold = voice.Blade.HeavyHold * scale,
+                Decay = voice.Blade.Decay * scale } };
         }
         var strength = Clamp01(strength01);
         var loudness = Loudness(pair, strength);
@@ -515,7 +521,7 @@ public static class ContactSound
             NoiseHz: 1200f, NoiseQ: 0.9f, NoiseDecay: 0.005f, NoiseGain: 0.45f,
             CrackHz: 3000f, CrackGain: 0.3f,
             Drive: 1.6f, Room: 0.06f, QuietLoudness: 0.2f, FullLoudness: 0.5f,
-            Blade: new Blade(Gain: 0.25f, LightHold: 0f, HeavyHold: 0f, Decay: 0.02f, HeadGain: 0.2f));
+            Blade: new Blade(Gain: 0.15f, LightHold: 0f, HeavyHold: 0f, Decay: 0.02f, HeadGain: 0.2f));
         voices[(int)ContactPair.WoodFlesh] = new Voice(
             new Clank(CenterHz: 650f, Octaves: 0.4f, Partials: 4, Decay: 0.025f, Gain: 0.3f, Grit: 0.1f),
             ThumpHz: 170f, ThumpDecay: 0.055f, ThumpGain: 1f,

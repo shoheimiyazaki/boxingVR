@@ -1,0 +1,541 @@
+{
+  "format": 1,
+  "id": "pool-r2-36",
+  "order": 1,
+  "org": "vfc",
+  "name": "鬼塚 迅",
+  "reading": "オニヅカ ジン",
+  "hudName": "ジン",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "居合の剣士",
+  "profile": {
+    "age": 29,
+    "heightCm": 175,
+    "weightKg": 68,
+    "birthplace": "高知市、高知県、日本",
+    "hometown": "高知県高知市",
+    "stance": "オーソドックス",
+    "nicknameStory": "リングネームは名前の「迅」から。居合の抜き打ちの速さからそのまま呼ばれるようになった。「迅」は速いという意味で、道場の師範が付けた名でもある。",
+    "fightRecord": {
+      "wins": 17,
+      "losses": 2,
+      "draws": 1,
+      "kos": 12
+    },
+    "career": [
+      "2005年: 8歳で叔父の居合道場に入門。最初の1年は鞘の持ち方だけだった",
+      "2012年: 県の居合道大会で少年の部優勝",
+      "2015年: 高校で剣道部と居合を掛け持ち。素手の相手との距離の感覚を学ぶ",
+      "2018年: 初めてVFC（Voxel Fighting）の試合を見て、日本刀が通用するか確かめたくなる",
+      "2019年: VFCへ入団し、刀を使う選手として出場。グローブも付けて相手の拳に対応",
+      "2021年: 無敗のままランキング入り。抜き打ちで一瞬の勝負をつける",
+      "2023年: 長剣のコンラートと東西の剣対決。判定で敗れる",
+      "2025年: コンラートと再戦。引き分けに持ち込み、二人の戦いが注目される"
+    ],
+    "trainer": "叔父の鬼塚 玄斎。土佐に古くから伝わる居合の流派の師範",
+    "fightingStyle": "標準的な体格で、抜き打ちの一瞬に全てをかける居合の剣士。間合いを読み、相手が踏み込んだところで鞘から一気に刀を抜いて斬る。拳の距離に入られれば、グローブの拳でも対応する。",
+    "strengths": [
+      "抜き打ちの速さと正確さ",
+      "間合いを読む落ち着き",
+      "一瞬で勝負を決める集中力",
+      "刀の扱いに慣れた足さばき"
+    ],
+    "weaknesses": [
+      "最初の一太刀を外すと立て直しが難しい",
+      "筋肉は標準より少なく、押し合いで不利",
+      "長い剣や棒に間合いで負ける"
+    ],
+    "personality": "物静かで無駄口を叩かない。しかし負けず嫌いで、負けた試合は何度でも見返す。",
+    "hobbies": [
+      "墨絵",
+      "釣り",
+      "和菓子めぐり",
+      "刀の手入れ"
+    ],
+    "family": "高知の古い家に育つ。父は会社員、母は書道の先生。叔父が居合の師。",
+    "episodes": [
+      "朝は必ず刀を拭くことから始める。道具の手入れが集中を作ると話す",
+      "眉を剃っているのは、子どもの頃の願掛けを続けているため",
+      "コンラートとは東西の剣として何度も比べられる。互いの刀と剣を交換して見せ合った",
+      "試合前の控室では、墨で「無」と一文字書く",
+      "初めてのKOの後、刀に深く一礼してから相手に頭を下げた",
+      "土佐の名物カツオのたたきが好物。減量前に必ず食べる",
+      "ダイチやツヨシなど古武道の選手とも流派を超えて仲が良い"
+    ],
+    "quote": "一太刀で、終わらせる。",
+    "commentaryNotes": [
+      "居合の抜き打ちは一瞬の勝負",
+      "間合いの読み合いが見どころ",
+      "コンラートと東西の剣対決の因縁",
+      "最初の一太刀を外した時が勝負の分かれ目",
+      "物静かな見た目に反して負けず嫌い"
+    ]
+  },
+  "look": {
+    "skin": [
+      0.88,
+      0.7,
+      0.55
+    ],
+    "hair": [
+      0.05,
+      0.05,
+      0.05
+    ],
+    "hairstyle": "Full",
+    "eyes": [
+      0.12,
+      0.07,
+      0.03
+    ],
+    "brows": false,
+    "beard": false
+  },
+  "face": {
+    "parts": {
+      "hair": {
+        "hair.13": 1.0
+      },
+      "brows": {
+        "brows.1": 1.0
+      },
+      "eyes": {
+        "eyes.1": 1.0
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "mouth": {
+        "mouth.7": 0.6,
+        "mouth.8": 0.4
+      },
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.1": 0.5
+      },
+      "ears": {
+        "ears.1": 1.0
+      },
+      "beard": {},
+      "browridge": {
+        "browridge.1": 1.0
+      }
+    },
+    "values": {
+      "cheekbones": 1.2,
+      "noseWidth": 0.85,
+      "faceWidth": 0.95,
+      "browTilt": 0.08,
+      "eyeSize": 0.95
+    },
+    "skin": [
+      0.835,
+      0.714,
+      0.604
+    ],
+    "hair": [
+      0.09,
+      0.11,
+      0.133
+    ],
+    "iris": [
+      0.188,
+      0.125,
+      0.09
+    ]
+  },
+  "body": {
+    "build": {
+      "height": 1,
+      "arms": 1,
+      "legs": 1,
+      "muscle": 0.95
+    },
+    "wear": "glove",
+    "weapon": "katana"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "BreakLikes": {
+        "bow": 3,
+        "coffee": 2,
+        "onigiri": 1.5,
+        "deepbreath": 2,
+        "fixgloves": 1.5,
+        "shakehead": 2,
+        "slamfist": 2,
+        "handshake": 1.5,
+        "roar": 0.3,
+        "blowkiss": 0,
+        "wavetwo": 0.4
+      },
+      "GamePlan": {
+        "Weight": 1,
+        "Boldness": 1,
+        "Caution": 1,
+        "Patience": 13.43,
+        "Pressure": 1,
+        "Own": [
+          {
+            "Cm": 42.25,
+            "Dealt": 0.355,
+            "Taken": 7.907
+          },
+          {
+            "Cm": 47.89,
+            "Dealt": 1.151,
+            "Taken": 8.717
+          },
+          {
+            "Cm": 53.52,
+            "Dealt": 1.578,
+            "Taken": 7.995
+          },
+          {
+            "Cm": 59.15,
+            "Dealt": 1.565,
+            "Taken": 7.482
+          },
+          {
+            "Cm": 64.79,
+            "Dealt": 1.637,
+            "Taken": 5.727
+          },
+          {
+            "Cm": 70.42,
+            "Dealt": 2.42,
+            "Taken": 4.135
+          },
+          {
+            "Cm": 76.06,
+            "Dealt": 2.442,
+            "Taken": 3.736
+          },
+          {
+            "Cm": 81.69,
+            "Dealt": 1.743,
+            "Taken": 3.745
+          },
+          {
+            "Cm": 87.32,
+            "Dealt": 1.008,
+            "Taken": 1.098
+          },
+          {
+            "Cm": 92.96,
+            "Dealt": 1.42,
+            "Taken": 0.337
+          },
+          {
+            "Cm": 98.59,
+            "Dealt": 1.008,
+            "Taken": 0.353
+          },
+          {
+            "Cm": 104.23,
+            "Dealt": 0.931,
+            "Taken": 0.628
+          },
+          {
+            "Cm": 109.86,
+            "Dealt": 0.633,
+            "Taken": 0.307
+          },
+          {
+            "Cm": 115.49,
+            "Dealt": 0.293,
+            "Taken": 0.283
+          },
+          {
+            "Cm": 121.13,
+            "Dealt": 0.066,
+            "Taken": 0.156
+          },
+          {
+            "Cm": 126.76,
+            "Dealt": 0.03,
+            "Taken": 0.305
+          }
+        ]
+      }
+    },
+    "vs": {},
+    "weaponBot": {
+      "TechniqueWeights": {
+        "flow-men": 1.8607,
+        "flow-kesa": 0.0227,
+        "flow-gyaku-kesa": 0.8785,
+        "flow-do": 2.6786,
+        "flow-gyaku-do": 0.894,
+        "flow-kote": 0.3446,
+        "flow-tsuki": 0.6846,
+        "flow-tsubame": 0.495,
+        "flow-kirikaeshi": 0.2849,
+        "flow-men-tsuki": 2.7486,
+        "flow-kesa-gyaku-kesa": 0.0553,
+        "flow-men-do": 3.8179,
+        "flow-kote-men": 3.2481,
+        "flow-do-gyaku-do": 1.5218,
+        "flow-men-do-tsuki": 3.1377,
+        "flow-kesa-gyaku-kesa-men": 0.7856,
+        "flow-tsuki-gyaku-kesa": 2.4337,
+        "flow-tsuka-ate": 1.2009,
+        "flow-oshi-giri": 0.078,
+        "flow-hiki-do": 3.3124,
+        "flow-mae-geri": 0.5468,
+        "flow-katate-tsuki": 2.2848,
+        "flow-kubi-giri": 0.0437
+      },
+      "Overrun": 0.2558,
+      "CloseWindow": 0.3897,
+      "Rest": 1.2779,
+      "Defense": {
+        "Horizon": 0.5694,
+        "Margin": 0.319,
+        "ThreatSpeed": 3.988,
+        "BlockShare": 0.2618
+      },
+      "MinReach": 1.131,
+      "Lunge": {
+        "Reach": 1.2418,
+        "Landing": 0.2243
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-29",
+      "physicsVersion": 110,
+      "form": "shomen",
+      "from": "Tempo 1.94 Twist 1.44 Lift 0.33 Lean 0.00 Reach -0.03 Follow -0.04",
+      "search": "swordpractice --gens 20 --victims standard,heavy",
+      "held": "seeds 11,12,13 x ramon,dmitri: incapacitated 0/6 -> 0/6, score -6.6 -> 2.3, blade 1.9 -> 7.8 m/s",
+      "adopted": true,
+      "note": "背骨・肩・肘の関節を固くした体（体の版 110、段 2a）に合わせて練習し直した: 前の教育の面は教科書より刃先が遅くなっていた（SwordOneBlowTests: 教科書 5.1・教育 4.9 m/s）。Follow は探索の下限 -0.5 に当たっている（範囲を広げると先がある）。docs/arena/swordpractice_jin.json"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-26",
+      "physicsVersion": 103,
+      "form": "shomen",
+      "from": "Tempo 1.51 Twist 0.13 Lift -0.02 Lean 0.05 Reach -0.10",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -> 2/8, score 2.2 -> 3.1",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 3.2 m/s, before 22/58 at 8.5 m/s, adopted 40/58 at 8.7 m/s",
+      "adopted": true,
+      "note": "つま先の蝶番を固くした体（物理 103）に合わせて練習し直した（固いつま先で 36 -> 22/58 に落ちていた）。docs/BOT_PDCA.md"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-26",
+      "physicsVersion": 103,
+      "form": "harai-men",
+      "from": "Tempo 1.23 Twist 0.08 Lift 0.06 Lean 0.00 Reach 0.02",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 2/8 -> 4/8, score 7.1 -> 11.2",
+      "roster": "seeds 11,12 x 29 bodies: textbook 2/58 at 6.9 m/s, current 30/58 at 9.4 m/s, candidate 28/58 at 9.4 m/s",
+      "adopted": false,
+      "note": "比べ直しは上回ったが名簿の全部では今の教育（30/58）を上回らなかったので採らない（Tempo 1.22 Twist 0.17 Lift 0.09 Lean -0.04 Reach -0.01）"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "harai-men",
+      "from": "Tempo 1.23 Twist 0.08 Lift 0.06 Lean 0.00 Reach 0.02",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -> 3/8, score 8.5 -> 8.8",
+      "roster": "seeds 11,12 x 29 bodies: textbook 2/58 at 7.3 m/s, current 7/58 at 9.3 m/s, adopted 19/58 at 10.4 m/s",
+      "adopted": true,
+      "note": "胴の震えを止めた体（物理 106 仮）に合わせて練習し直した。震えが刀と頭の接触の力積を水増ししていて、震えの無い体では今の教育の一撃が倒さなくなった（docs/BOXING.md §1-28）。SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "shomen",
+      "from": "Tempo 1.88 Twist 0.40 Lift 0.19 Lean -0.02 Reach -0.09",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -> 4/8, score 3.4 -> 6.0",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 3.7 m/s, current 0/58 at 8.8 m/s, adopted 50/58 at 9.0 m/s",
+      "adopted": true,
+      "note": "胴の震えを止めた体（物理 106 仮）に合わせて練習し直した。震えが刀と頭の接触の力積を水増ししていて、震えの無い体では今の教育の一撃が倒さなくなった（docs/BOXING.md §1-28）。SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "harai-men",
+      "from": "Tempo 1.47 Twist 0.48 Lift 0.09 Lean 0.10 Reach 0.02 Follow 0.13",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "the best candidate did not beat the current form",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 7.5 m/s, current 40/58 at 10.2 m/s",
+      "adopted": false,
+      "note": "胴の震えを止め、切っ先を合わせる手首の粘りを前腕に対する相対にした体（物理 106 仮）で練習し直した。SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 107,
+      "form": "harai-men",
+      "from": "Tempo 1.47 Twist 0.48 Lift 0.09 Lean 0.10 Reach 0.02 Follow 0.13",
+      "search": "(1+12) x 25, seed 5, practice seeds 1,2 x standard,heavy; held-out ramon,dmitri",
+      "held": "seeds 11,12,13 x ramon,dmitri: incapacitated 0/6 -> 3/6, score 0.1 -> 10.2",
+      "adopted": true,
+      "note": "基準の体（物理 107）に合わせて払い面だけ練習し直した（教科書 1/5・教育 0/5 で SwordOneBlowTests が落ちた）。docs/plans/BASE_BODY_PLAN.md §10.5"
+    },
+    {
+      "kind": "swordpractice",
+      "date": "2026-11-27",
+      "physicsVersion": 106,
+      "form": "shomen",
+      "from": "Tempo 2.21 Twist 1.45 Lift 0.25 Lean -0.06 Reach -0.11 Follow 0.01",
+      "search": "(1+12) x 30, seed 5, practice seeds 1,2 x standard,heavy,dmitri",
+      "held": "seeds 11,12 x ramon,akira,marcus,takumi-ishiguro: incapacitated 0/8 -> 0/8, score 0.7 -> 4.9",
+      "roster": "seeds 11,12 x 29 bodies: textbook 0/58 at 3.4 m/s, current 0/58 at 8.6 m/s, adopted 11/58 at 8.3 m/s",
+      "adopted": true,
+      "note": "胴の震えを止め、切っ先を合わせる手首の粘りを前腕に対する相対にした体（物理 106 仮）で練習し直した。SwordPracticeProbe.RetrainForBody"
+    },
+    {
+      "kind": "formchoice",
+      "date": "2026-12-11",
+      "logicVersion": 88,
+      "forms": "lab flow forms (longsword +10 Lichtenauer, lab 47ea1aa)",
+      "from": {
+        "TechniqueWeights": {
+          "flow-do": 0.7,
+          "flow-do-gyaku-do": 0.25,
+          "flow-gyaku-do": 0.25,
+          "flow-hiki-do": 0.7,
+          "flow-katate-tsuki": 0.6,
+          "flow-kesa": 1.05,
+          "flow-kesa-gyaku-kesa": 1.05,
+          "flow-kesa-gyaku-kesa-men": 1.75,
+          "flow-kirikaeshi": 0.9,
+          "flow-kote": 0.7,
+          "flow-kote-men": 2.5,
+          "flow-mae-geri": 1.3,
+          "flow-men": 0.45,
+          "flow-men-do": 1.75,
+          "flow-men-do-tsuki": 0.9,
+          "flow-men-tsuki": 1.45,
+          "flow-tsubame": 0.8,
+          "flow-tsuka-ate": 0.9,
+          "flow-tsuki": 0.8,
+          "flow-tsuki-gyaku-kesa": 1.1
+        }
+      },
+      "search": "maailab seed 201, 4 bouts x konrad,edgar,marcus; weight = damage per throw / mean (0.25..2.5; thrown 3+ and never landed -> 0.25; own-blade self cells > 20 per throw halved; thrown < 2 keeps 1) (the katana textbook already has Overrun)",
+      "selection": "single candidate",
+      "held": "educonfirm seeds 301-306 x sean,akira,ramon,dmitri: weighted score 99.1 -> 94.2 (-4.9, 95% CI -36.1..26.3, +3/-3), win points 0.750 -> 0.667",
+      "adopted": false,
+      "note": "刀の教科書（流れる型 22、小手面 0.5）のまま。docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 7 段"
+    },
+    {
+      "kind": "note",
+      "date": "2026-12-15",
+      "note": "ladder founder: edgar（剣と盾）の型の重みを刀で"
+    },
+    {
+      "kind": "hall",
+      "date": "2026-12-15",
+      "hall": "katana",
+      "generation": 0,
+      "gate": "founder (no gate)",
+      "from": "docs/arena/ladder/katana-founders/jin-edgar-forms.json",
+      "note": "founder: edgar-forms"
+    },
+    {
+      "kind": "halltrain",
+      "date": "2026-12-15",
+      "hall": "katana",
+      "parent": "jin-k0-edgar-forms",
+      "opponents": "jin-k0-edgar-forms,jin-k0-busy,jin-k0-formchoice,jin-k0-textbook",
+      "search": "CMA-ES lambda 12, 24 gens, sigma0 0.15, cma seed 1, 8 seeds/gen x both corners, seeds 100000+gen*100+s, 45 s",
+      "genes": "w.flow-men 1.168, w.flow-kesa 0.072, w.flow-gyaku-kesa 0.915, w.flow-do 0.456, w.flow-gyaku-do 1.935, w.flow-kote 0.738, w.flow-tsuki 0.047, w.flow-tsubame 0.401, w.flow-kirikaeshi 0.289, w.flow-men-tsuki 3.108, w.flow-kesa-gyaku-kesa 0.013, w.flow-men-do 2.664, w.flow-kote-men 2.253, w.flow-do-gyaku-do 1.492, w.flow-men-do-tsuki 1.873, w.flow-kesa-gyaku-kesa-men 0.414, w.flow-tsuki-gyaku-kesa 2.317, w.flow-tsuka-ate 0.96, w.flow-oshi-giri 0.289, w.flow-hiki-do 1.769, w.flow-mae-geri 0.085, w.flow-katate-tsuki 1.791, w.flow-kubi-giri 0.007, Rest 1.278, CloseWindow 0.174, Overrun 0.283, Defense.Horizon 0.569, Defense.Margin 0.226, Defense.ThreatSpeed 3.988, Defense.BlockShare 0.259",
+      "versions": "body 129, material 4, logic 100"
+    },
+    {
+      "kind": "hall",
+      "date": "2026-12-15",
+      "hall": "katana",
+      "generation": 1,
+      "gateIndex": 4,
+      "parent": "jin-k0-edgar-forms",
+      "from": "docs/arena/ladder/katana/train/jin-k1-t2/jin-k1-t2.json",
+      "gate": "jin-k0-edgar-forms +31.9 [+14.8, +49.1] win 0.62; jin-k0-busy +44.6 [+23.3, +66.0] win 0.67; jin-k0-formchoice +31.9 [+13.7, +50.1] win 0.61",
+      "seeds": "704000..704119",
+      "versions": "body 129, material 4, logic 100",
+      "note": ""
+    },
+    {
+      "kind": "hall",
+      "date": "2026-12-17",
+      "hall": "katana-first",
+      "generation": 0,
+      "gate": "founder (no gate)",
+      "from": "../../docs/arena/ladder/katana/members/jin-k1-t2/fighter.json",
+      "note": "from katana: jin-k1-t2"
+    },
+    {
+      "kind": "halltrain",
+      "date": "2026-12-17",
+      "hall": "katana-first",
+      "parent": "jin-k1-t2",
+      "opponents": "jin-k0-busy,jin-k1-t2,jin-k0-formchoice,jin-k0-textbook",
+      "search": "CMA-ES lambda 12, 30 gens, sigma0 0.15, cma seed 1, 8 seeds/gen x both corners, seeds 100000+gen*100+s, 45 s, ends 2 s after the first blow of 25 points",
+      "genes": "w.flow-men 1.861, w.flow-kesa 0.023, w.flow-gyaku-kesa 0.879, w.flow-do 2.679, w.flow-gyaku-do 0.894, w.flow-kote 0.345, w.flow-tsuki 0.685, w.flow-tsubame 0.495, w.flow-kirikaeshi 0.285, w.flow-men-tsuki 2.749, w.flow-kesa-gyaku-kesa 0.055, w.flow-men-do 3.818, w.flow-kote-men 3.248, w.flow-do-gyaku-do 1.522, w.flow-men-do-tsuki 3.138, w.flow-kesa-gyaku-kesa-men 0.786, w.flow-tsuki-gyaku-kesa 2.434, w.flow-tsuka-ate 1.201, w.flow-oshi-giri 0.078, w.flow-hiki-do 3.312, w.flow-mae-geri 0.547, w.flow-katate-tsuki 2.285, w.flow-kubi-giri 0.044, CloseWindow 0.39, Overrun 0.256, Defense.Margin 0.319, Defense.BlockShare 0.262, MinReach 1.131, Lunge.Reach 1.242, Lunge.Landing 0.224",
+      "versions": "body 141, material 4, logic 122"
+    },
+    {
+      "kind": "hall",
+      "date": "2026-12-17",
+      "hall": "katana-first",
+      "generation": 1,
+      "gateIndex": 2,
+      "parent": "jin-k1-t2",
+      "from": "docs/arena/ladder/katana-first/train/jin-f1-t2/jin-f1-t2.json",
+      "gate": "jin-k0-busy +36.2 [+24.5, +47.8] win 0.89; jin-k1-t2 +37.5 [+25.6, +49.4] win 0.85; jin-k0-formchoice +29.1 [+18.7, +39.6] win 0.85",
+      "seeds": "702000..702039",
+      "versions": "body 141, material 4, logic 122",
+      "note": ""
+    },
+    {
+      "kind": "hall",
+      "date": "2026-12-18",
+      "hall": "katana-ippon",
+      "generation": 0,
+      "gate": "founder (no gate)",
+      "from": "docs/arena/ladder/katana-first/members/jin-f1-t2/fighter.json",
+      "note": "from katana-first: jin-f1-t2"
+    }
+  ],
+  "locales": {
+    "en": {
+      "name": "Jin Onizuka",
+      "reading": "Jin Onizuka",
+      "hudName": "Jin",
+      "origin": "Japan",
+      "tagline": "Iai swordsman",
+      "profile": {
+        "birthplace": "Kochi, Kochi Prefecture, Japan",
+        "hometown": "Kochi, Kochi Prefecture",
+        "stance": "Orthodox",
+        "quote": "One cut, and it is over."
+      }
+    }
+  },
+  "mind": {
+    "scripts": [
+      "mind/brain.luau"
+    ],
+    "params": {
+      "rs.tech": 2,
+      "rs.distance": 3.6
+    }
+  }
+}

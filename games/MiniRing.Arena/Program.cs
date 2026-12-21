@@ -74,7 +74,7 @@ try
     {
         "help" or "--help" or "-h" => Help(argv.Length > 1 ? argv[1] : null),
         "league" => League(Options.Parse(argv[1..], "bots", "bouts", "seconds", "seed", "out", "hz", "passes", "sample", "referee")),
-        "handlelab" => HandleLabCommand(Options.Parse(argv[1..], "pairs", "fist", "bouts", "seconds", "seed", "referee", "parallel", "out", "style-katana", "style-longsword", "style-club", "style-staff", "style-swordshield", "style-bat", "title")),
+        "handlelab" => HandleLabCommand(Options.Parse(argv[1..], "overlay", "pairs", "fist", "bouts", "seconds", "seed", "referee", "parallel", "out", "style-katana", "style-longsword", "style-club", "style-staff", "style-swordshield", "style-bat", "title")),
         "swordpractice" => SwordPracticeCommand(Options.Parse(argv[1..], "who", "forms", "gens", "lambda", "sigma", "seed", "seeds", "victims", "held-seeds", "held-victims", "parallel", "baseline", "write", "out", "video", "tunes", "victim", "slow")),
         "handlespar" => HandleSparCommand(Options.Parse(argv[1..], "trainee", "opponents", "held-out", "gens", "lambda", "bouts", "seconds", "seed", "referee", "parallel", "start", "best", "out")),
         "maaiwait" => MaiWait(argv),
@@ -82,7 +82,10 @@ try
         "lungelab" => MiniRing.Arena.LungeLab.Run(Options.Parse(argv[1..], "weapon", "forms", "seed", "out", "landing", "reach", "video", "slow", "sweep", "threads", "pushed")),
         "maailab" => MaaiLabCommand(Options.Parse(argv[1..], "chars", "focus", "bouts", "seconds", "seed", "referee", "parallel", "out", "json", "csv", "ranges")),
         "hall" => MiniRing.Arena.Hall.HallCommand.Run(argv[1..]),
+        "luauprobe" => MiniRing.Arena.LuauProbe.Run(Options.Parse(argv[1..], "red", "blue", "seeds", "seconds", "script", "red-only")),
         "educonfirm" => EduConfirm.Run(Options.Parse(argv[1..], "a", "b", "opponents", "seeds", "seconds", "parallel", "label-a", "label-b", "question", "out", "log")),
+        "selfburn" => SelfBurnLab.Run(Options.Parse(argv[1..], "chars", "opponents", "seeds", "seconds", "parallel", "out")),
+        "forecastaudit" => ForecastAudit.Run(Options.Parse(argv[1..], ForecastAudit.OptionNames)),
         "rosterleague" => RosterLeagueCommand(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "referee", "out", "parallel", "set", "ab", "layered", "plain", "wear", "matrix", "gameplan")),
         "staminalab" => StaminaLabCommand(Options.Parse(argv[1..], "variants", "bots", "bouts", "seconds", "seed", "tv", "out")),
         "learnlab" => LearnLabCommand(Options.Parse(argv[1..], "first", "second", "seeds", "seconds", "seed", "prior", "scale", "combos", "defender", "out")),
@@ -93,10 +96,12 @@ try
         "finishlab" => FinishLabCommand(Options.Parse(argv[1..], "attackers", "victims", "levels", "bouts", "seconds", "set", "log", "aim", "victim-set")),
         "combolab" => ComboLabCommand(Options.Parse(argv[1..], "combos", "style", "variants", "telegraph", "range", "bouts", "seconds", "seed", "log", "out")),
         "rhythmhits" => RhythmLabCommand(Options.Parse(argv[1..], "style", "variants", "opponents", "bouts", "seconds", "seed", "parallel", "out")),
+        "grablab" => MiniRing.Arena.GrabLab.Command(Options.Parse(argv[1..], "scene", "seed", "ratios", "props", "video", "width", "height", "fps", "distances", "seeds", "launch", "permetre", "aimlift", "aimyaw", "tipturn", "overhead", "liftforward", "liftabove", "practice", "rounds", "confirm")),
+        "tameshigiri" => MiniRing.Arena.TameshigiriLab.Command(Options.Parse(argv[1..], MiniRing.Arena.TameshigiriLab.OptionNames)),
         "trainlab" => TrainLabCommand(Options.Parse(argv[1..], "char", "style", "drill", "sets", "seconds", "seed", "steps", "evals", "heldout", "out", "json", "video", "clip", "width", "height", "fps", "probe")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),
         "fistmatch" => FistMatchCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "referee", "parallel", "out", "compare", "labels", "log", "confirm")),
-        "bleedvideo" => BleedVideo.Run(Options.Parse(argv[1..], "wound", "seconds", "speed", "width", "height", "out")),
+        "bleedvideo" => BleedVideo.Run(Options.Parse(argv[1..], "wound", "seconds", "speed", "width", "height", "out", "fps", "dist", "camera", "from", "dry", "style", "jet", "pulse", "splash")),
         "hipcompare" => HipCompare.Run(argv.Length > 1 ? argv[1] : "build", argv.Length > 2 ? argv[2] : "media_tmp/hipcompare", argv.Length > 3 ? argv[3] : "1.05"),
         "punchlab" => PunchLabCommand(Options.Parse(argv[1..], "study", "depths", "aim", "paths", "defenders", "ranges", "reach", "far", "seeds", "telegraph", "nocap", "log", "video", "slow", "width", "height", "fps")),
         "karatelab" => KarateLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log", "cues", "video", "handsheet")),
@@ -143,16 +148,16 @@ try
         "standstack" => StandStackCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
         "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
         "selfcuts" => SelfCutCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "out", "hitaway", "passes", "clearance", "margin", "tilt", "pacing", "slack", "angle")),
-        "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms")),
+        "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms", "weapons")),
         "splitlab" => MiniRing.Arena.SplitLab.Command(Options.Parse(argv[1..], "at", "dir", "offset", "speed", "seconds", "seed", "video", "slow", "lead", "scan", "seeds", "saw", "depth", "after")),
         "jointlab" => JointLabCommand(Options.Parse(argv[1..], "joints", "offsets", "speeds", "bend", "parallel", "out", "video", "joint", "dir", "offset", "speed", "axis", "bridges", "slow", "dims")),
         "necklab" => NeckLabCommand(Options.Parse(argv[1..], "mode", "heights", "offsets", "arms", "speeds", "speed", "dir", "bridges", "tilt", "out", "video", "height", "side", "offset", "slow")),
         "tunnel" => TunnelCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out", "passes", "hz", "sample", "chars", "seeds")),
-        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
+        "bladecut" => BladeCutCommand(Options.Parse(argv[1..], "mode", "weapon", "target", "speed", "speeds", "targets", "weapons", "drive", "mass", "fromtip", "imposed", "tilt", "masses", "drives", "tilts", "slides", "behinds", "parallel", "out", "csv", "slow", "pairs", "seeds", "seconds", "everys", "repeats", "series")),
         "bladeprobe" => BladeProbeCommand(Options.Parse(argv[1..], "pairs", "bouts", "seconds", "out")),
         "versus" => VersusCommand(Options.Parse(argv[1..], "bouts", "seconds", "seed", "out", "defense", "video", "red", "blue", "hitaway", "clearance", "passes", "hz", "sample", "margin", "tilt", "pacing", "slack", "angle")),
         "excitement" => ExcitementLab.SingleCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seeds", "seed", "out", "curve", "tune", "style")),
-        "weaponexcitement" => MiniRing.Arena.WeaponExcitementLab.Command(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "parallel", "out", "events", "only", "overlay", "dist")),
+        "weaponexcitement" => MiniRing.Arena.WeaponExcitementLab.Command(Options.Parse(argv[1..], "chars", "bouts", "seconds", "seed", "parallel", "out", "events", "only", "overlay", "dist", "deathonly", "trace-stance", "trace-every", "switch", "video")),
         "excitementfit" => ExcitementLab.FitCommand(Options.Parse(argv[1..], "pairs", "seconds", "seeds", "seed", "out")),
         "excitementleague" => ExcitementLab.LeagueCommand(Options.Parse(argv[1..], "pairs", "seconds", "seeds", "seed", "out", "label", "tune", "style")),
         "excitementpanel" => DramaPanel.Capture(Options.Parse(argv[1..], "out", "pairs", "seconds", "seed", "seeds", "parallel")),
@@ -166,17 +171,22 @@ try
         "swordlab" => SwordLabCommand(Options.Parse(argv[1..], "gens", "lambda", "seed", "bouts", "seconds", "out", "best", "fight", "video", "width", "height", "fps", "slow", "techniques")),
         "swinglab" => SwingLabCommand(Options.Parse(argv[1..], "gens", "lambda", "seed", "bouts", "seconds", "out", "best", "fight", "video", "width", "height", "fps", "slow", "families")),
         "weaponlab" => WeaponLabCommand(Options.Parse(argv[1..], "out", "table", "width", "height", "fps", "slow", "video")),
-        "intentvideo" => IntentVideo(Options.Parse(argv[1..], "script", "blue", "seed", "seconds", "width", "height", "out", "camera-scale")),
+        "intentvideo" => IntentVideo(Options.Parse(argv[1..], "script", "blue", "seed", "seconds", "width", "height", "out", "camera-scale", VenueOption.OptionName)),
         "royale" => RoyaleCommand.Run(Options.Parse(argv[1..], "fighters", "count", "seed", "seconds", "rounds", "break", "out", "width", "height", "fps", "replay", "verify", "trace", "teams", "team-names", "events")),
         "simplify" => SimplifyCommand.Run(Options.Parse(argv[1..], "variants", "scenes", "seeds", "seconds", "parallel", "out")),
         "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "selffactor", "otherfactor", "out")),
+        "venuebout" => VenueBout.Run(Options.Parse(argv[1..], "red", "blue", "bouts", "seconds", "seed", "blind", "verbose", "frames", "out", VenueOption.OptionName)),
+        "falllab" => FallLab.Run(Options.Parse(argv[1..], "heights", "materials", "seeds", "after", "out", "verbose", "rupture")),
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
-        "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "out")),
+        "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "out")),
         "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
         "elbowcard" => MiniRing.Arena.MotionTools.ElbowCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.ElbowCard.OptionNames)),
+        "holdpose" => HoldPose.Run(Options.Parse(argv[1..], "pose", "weapon", "seconds", "seed", "out", "width", "height")),
+        "stancelab" => StanceLab.Run(Options.Parse(argv[1..], "seeds", "seed", "seconds", "parallel", "only", "out", "video", "stance", "delay", "downswing", "through", "spring", "lunge", "volley", "target", "standoff", "vvideo", "form", "events", "fresh"), SwordLibraryLab.Load("docs/arena/sword_library.json")),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),
         "hitlog" => MiniRing.Arena.MotionTools.HitLogCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.HitLogCommand.OptionNames)),
+        "footlag" => MiniRing.Arena.MotionTools.FootLagCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.FootLagCommand.OptionNames)),
         "balance" => MiniRing.Arena.MotionTools.BalanceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BalanceCommand.OptionNames)),
         "motionhuman" => MiniRing.Arena.MotionTools.MotionHuman.Run(Options.Parse(argv[1..], "dir", "out", "export", "trace")),
         "recordbout" => RecordBoutCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seed", "tv", "out")),
@@ -192,8 +202,8 @@ try
         "title" => TitleCommand(Options.Parse(argv[1..], "org", "winner", "loser", "out")),
         "circuit" => MiniRing.Arena.Circuit.CircuitCommand.Run(argv[1..]),
         "fighter" => MiniRing.Arena.FighterPackageCommand.Run(argv[1..]),
-        "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org")),
-        "video" => Video(Options.Parse(argv[1..], "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", BalanceStage.OptionName)),
+        "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org", "hitlog")),
+        "video" => Video(Options.Parse(argv[1..], "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "overlay", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", "settle", BalanceStage.OptionName, VenueOption.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
         "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster")),
         "portraits" => Portraits(Options.Parse(argv[1..], "out", "scale")),
@@ -421,6 +431,7 @@ static int RosterLeagueCommand(Options o)
 // 武器の扱いの物差し（docs/arena/weapon_handling_*.md）。--style-katana 等は、その武器を握る全員に渡す WeaponStyle の JSON。
 static int HandleLabCommand(Options o)
 {
+    HandleLab.Overlay = o.Get("overlay");
     var matchups = o.Get("pairs") is { } pairs
         ? [.. pairs.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(':') is { Length: 2 } ab ? new HandleLab.Matchup(ab[0], ab[1]) : throw new ArgumentException($"--pairs は a:b,c:d の形です（{p}）。"))]
         : HandleLab.DefaultMatchups(o.Get("fist") ?? "marcus");
@@ -1912,7 +1923,7 @@ static int GuardLabCommand(Options o)
     }
 
     // --compare cycle2: 2 周目の比較表（GuardLab.Cycle2。--variants はその番号）。
-    var pool = o.Get("compare") == "cycle5" ? GuardLab.Cycle5 : o.Get("compare") == "cycle4margin" ? GuardLab.Cycle4Margin : o.Get("compare") == "cycle4" ? GuardLab.Cycle4 : o.Get("compare") == "cycle3" ? GuardLab.Cycle3 : o.Get("compare") == "cycle2" ? GuardLab.Cycle2 : GuardLab.Shielded ? GuardLab.ShieldVariants : GuardLab.Variants;
+    var pool = o.Get("compare") == "cycle6" ? GuardLab.Cycle6 : o.Get("compare") == "cycle5" ? GuardLab.Cycle5 : o.Get("compare") == "cycle4margin" ? GuardLab.Cycle4Margin : o.Get("compare") == "cycle4" ? GuardLab.Cycle4 : o.Get("compare") == "cycle3" ? GuardLab.Cycle3 : o.Get("compare") == "cycle2" ? GuardLab.Cycle2 : GuardLab.Shielded ? GuardLab.ShieldVariants : GuardLab.Variants;
     var variants = o.Get("variants") is { } picked
         ? [.. picked.Split(',').Select(s => pool[int.Parse(s, System.Globalization.CultureInfo.InvariantCulture)])]
         : o.Get("compare") == "yes" ? GuardLab.Comparison : pool;
@@ -2145,7 +2156,8 @@ static int SelfPathCommand(Options o)
 {
     // 技の目標の通り道が自分の体を通るか（判断の側の自傷）。
     var clearance = new MiniRing.Motion.SelfClearance(o.Float("margin", 0.1f, min: 0f), o.Float("from", 0.45f, min: 0f), o.Float("tilt", 0.6f, min: 0f));
-    var report = SelfPathLab.Run(o.Get("forms") == "yes" ? SwordFormLab.Library() : SwordLibraryLab.Load("docs/arena/sword_library.json"), clearance);
+    var extraWeapons = o.List("weapons", []).Select(w => Enum.Parse<MiniRing.Weapons.WeaponKind>(w, ignoreCase: true)).ToList(); // 例: --weapons staff,jo（--forms yes のとき型を足す）
+    var report = SelfPathLab.Run(o.Get("forms") == "yes" ? SwordFormLab.Library(extraWeapons) : SwordLibraryLab.Load("docs/arena/sword_library.json"), clearance);
     Console.WriteLine(report);
     if (o.Get("out") is { } path)
     {
@@ -2215,6 +2227,60 @@ static int BladeCutCommand(Options o)
             if (o.Get("out") is { } path)
             {
                 File.WriteAllText(path, text);
+            }
+
+            return 0;
+        }
+
+        case "audit":
+        {
+            // 試合の中の刃の斬り込みを 1 回ずつ記録する調べもの（docs/BLADE_CUT_STUDY.md §9）。
+            var pairs = o.List("pairs", ["jin-konrad", "jin-edgar", "konrad-jin"]).Select(p => p.Split('-')).Select(p => (p[0], p[1])).ToList();
+            var csv = BladeAuditLab.Run(pairs, o.Int("seeds", 4, min: 1), o.Float("seconds", 60f, min: 1f), o.Int("parallel", 3, min: 1), Console.Out);
+            File.WriteAllText(o.Get("out") ?? "docs/arena/bladeaudit.csv", csv);
+            return 0;
+        }
+
+        case "plan":
+        {
+            // 実装案の見込みを測る調べもの（docs/BLADE_CUT_STUDY.md §9）: 刃物 × 部位 × 速さ × 質量の倍率 × 押す手 × 刃筋の傾きの総当たり。生の CSV だけ。
+            var blades = o.List("weapons", ["katana"]).Select(BladeCutLab.ParseBlade).ToList();
+            var targets = o.List("targets", ["neck", "upperarm", "forearm", "thigh", "torso"]).Select(BladeCutLab.ParseTarget).ToList();
+            var speeds = o.List("speeds", ["4", "6", "8", "12", "16", "22"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var masses = o.List("masses", ["1"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var drives = o.List("drives", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var tilts = o.List("tilts", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var slides = o.List("slides", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var behinds = o.List("behinds", ["0"]).Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToList();
+            var imposed = o.Get("imposed") == "on" ? BladeCutLab.Mode.Imposed : BladeCutLab.Mode.Free;
+            var cases = (from w in blades from t in targets from v in speeds from m in masses from d in drives from tilt in tilts from sl in slides from bh in behinds
+                         select new BladeCutLab.Case(w, t, v, d, m, o.Float("fromtip", 0.12f, min: 0f), imposed, tilt, sl, bh)).ToList();
+            var rows = BladeCutLab.RunAll(cases, parallel, Console.Out);
+            File.WriteAllText(o.Get("out") ?? "docs/arena/bladecut_plan.csv", BladeCutLab.Csv(rows));
+            return 0;
+        }
+
+        case "tiltcheck":
+        {
+            // 斬り込みの記録（audit）の刃筋の傾きの式が、計測台の傾き（--tilt）と合うかの確かめ。
+            foreach (var tilt in new[] { 0f, 10f, 20f, 35f })
+            {
+                var done = false;
+                BladeCutLab.Run(new BladeCutLab.Case(MiniRing.Weapons.WeaponKind.Katana, BladeCutLab.Target.Neck, 12f, 0f, 1f, 0.12f, BladeCutLab.Mode.Free, tilt), (game, stage, since) =>
+                {
+                    if (done || since < 0f)
+                    {
+                        return;
+                    }
+
+                    done = true;
+                    var st = game.World.GetState(stage.Weapon.Body.BodyId);
+                    var d = System.Numerics.Vector3.Normalize(st.LinearVelocity + System.Numerics.Vector3.Cross(st.AngularVelocity, stage.Aim.Point - st.Position));
+                    var x = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX, st.Orientation);
+                    var edge = System.Numerics.Vector3.Transform(-System.Numerics.Vector3.UnitY, st.Orientation);
+                    var flat = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitZ, st.Orientation);
+                    Console.WriteLine($"lab tilt {tilt}: audit-formula {MathF.Atan2(MathF.Abs(System.Numerics.Vector3.Dot(d, flat)), System.Numerics.Vector3.Dot(d, edge)) * 180f / MathF.PI:0.0} deg, slide {MathF.Abs(System.Numerics.Vector3.Dot(d, x)):0.00}");
+                });
             }
 
             return 0;
@@ -2756,7 +2822,7 @@ static int IntentVideo(Options o)
     var output = Path.GetFullPath(o.Get("out") ?? "docs/video/gen10_intent.mp4");
     Directory.CreateDirectory(Path.GetDirectoryName(output)!);
     new VideoMaker(o.Int("width", 1280, min: 160), o.Int("height", 720, min: 90), 30,
-        faceCam: MiniRing.FaceCam.Default, speed: 1f, cameraScale: o.Float("camera-scale", 1f, min: 0.3f))
+        faceCam: MiniRing.FaceCam.Default, speed: 1f, cameraScale: o.Float("camera-scale", 1f, min: 0.3f)) { Venue = VenueOption.Get(o) }
         .Make(Contender.Named("intent"), blue, o.Int("seed", 31), o.Float("seconds", 14f, min: 1f), output, Console.Out, intentScript: script);
     var recording = MiniRing.Replay.ReplayFile.Read(Path.ChangeExtension(output, ".mrrep"));
     var result = MiniRing.Replay.ReplayPlayer.Verify(recording);
@@ -2809,6 +2875,13 @@ static int Video(Options o)
     // 名簿のキャラクター（--red-char / --blue-char <id>。games/MiniRing/Characters/roster/<id>/fighter.json）: ボットのスタイル・武器・はめる物・体格・顔・表示名をそのキャラクターの値にする。
     var redCharacter = o.Get("red-char") is { } redId ? CharacterArg(redId) : null;
     var blueCharacter = o.Get("blue-char") is { } blueId ? CharacterArg(blueId) : null;
+    if (o.Get("overlay") is { } overlayPath)
+    {
+        // 教育の差分（weaponexcitement の --overlay と同じ書き方）を、2 人へ重ねて撮る（候補の見た目の確認用）。
+        redCharacter = redCharacter is null ? null : MiniRing.Arena.WeaponExcitementLab.WithOverlay(redCharacter, overlayPath);
+        blueCharacter = blueCharacter is null ? null : MiniRing.Arena.WeaponExcitementLab.WithOverlay(blueCharacter, overlayPath);
+    }
+
     // 団体の試合なら計量を通す（出られない・階級が違えば止める。IVF はグローブを着ける）。見出しに階級・タイトルマッチを足し、台本の資料に計量と席を足す。
     (redCharacter, blueCharacter, var division) = EnterOrg(o, redCharacter, blueCharacter);
     if (o.Get("standings") is { } standingsPath)
@@ -2878,7 +2951,12 @@ static int Video(Options o)
         ring: BalanceStage.Layout(o) is { } stage ? (o.Get("ring") is null ? stage : throw new ArgumentException("--stage と --ring は一緒に使えません。")) : RingOption(o.Get("ring")),
         rules: PlainRules(o, tv),
         cameraScale: o.Float("camera-scale", 1f, min: 0.3f), focusRed: (o.Get("camera-focus") ?? "both") switch { "both" => false, "red" => true, _ => throw new ArgumentException("--camera-focus は both か red にしてください。") })
-        { BalanceView = BalanceStage.Layout(o) is not null }
+        {
+            BalanceView = BalanceStage.Layout(o) is not null,
+            Venue = VenueOption.Get(o),
+            Settle = o.Get("settle") is null ? null : o.Float("settle", 0f, min: 0f), // --settle 0: 殿堂・リーグと同じ試合（助走なし）
+            Bare = (o.Get("look") ?? "game") switch { "game" => false, "bare" => true, _ => throw new ArgumentException("--look は game か bare にしてください（bare = 見る AI 向け: 字なし・横から）。") },
+        }
         .Make(red, blue, o.Int("seed", 4), o.Float("seconds", 45f, min: 1f), output, Console.Out,
             afterStep: vitals is null ? null : time => vitals.Sample(played!, time), untilKo: (o.Get("until-ko") ?? "no") switch { "yes" => true, "no" => false, _ => throw new ArgumentException("--until-ko は yes か no にしてください。") },
             redWear: o.Get("red-wear") is { } rwear ? MiniRing.Weapons.HandWears.Parse(rwear) : redCharacter?.Wear ?? MiniRing.Weapons.HandWear.Glove,
@@ -2902,6 +2980,8 @@ static int Video(Options o)
             var off = string.Join(",", fighter.AllParts.Where(id => !fighter.Owns(id)).Select(id => fighter.KindOf(id).ToString()).Distinct());
             Console.WriteLine($"body {name}: torso/head pieces {torso} off [{off}] dead {fighter.DeathCause ?? "-"}");
         }
+
+        Console.WriteLine($"blood: wet area {finished.Spill.WetArea:0.00} m2 cast-offs {finished.Spill.CastOffs} tissue marks {finished.Spill.TissueMarks}");
     }
 
     return 0;
@@ -3002,9 +3082,119 @@ static int TvScoutCommand(Options o)
     var blueWeapon = o.Get("blue-weapon") is { } bw ? Enum.Parse<MiniRing.Weapons.WeaponKind>(bw, ignoreCase: true) : blueCharacter?.Weapon;
     Console.WriteLine($"{redCharacter?.Id ?? red.Name}({redWear}{(redWeapon is null ? "" : "+" + redWeapon)}) vs {blueCharacter?.Id ?? blue.Name}({blueWear}{(blueWeapon is null ? "" : "+" + blueWeapon)}), {rounds} R");
     var org = OrgOption(o) ?? Organization.Default;
+    // --hitlog <接頭辞>: 種ごとに、その試合の当たり・骨・切断の年表（hitlog と同じ形）を <接頭辞>_seed<種>.hits.csv / .hits.txt に書く（読むだけ。試合は変えない）。
+    var hitlogPrefix = o.Get("hitlog");
+    var hitlogs = new Dictionary<int, MiniRing.Diagnostics.HitLog>();
+    var cellLogs = new Dictionary<int, System.Text.StringBuilder>();
+    var holdLogs = new Dictionary<int, System.Text.StringBuilder>();
+    var accelLogs = new Dictionary<int, Dictionary<string, List<float>>>();
     var results = TvScout.Run(red, blue, redWear, blueWear, redWeapon, blueWeapon,
         rounds, o.List("seeds", ["1", "2", "3", "4", "5", "6", "7", "8"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)), speed, o.Int("fps", 30, min: 10),
-        redCharacter, blueCharacter, Referee(o), o.Float("break", MiniRing.MatchRules.Tv.BreakSeconds, min: 1f), org);
+        redCharacter, blueCharacter, Referee(o), o.Float("break", MiniRing.MatchRules.Tv.BreakSeconds, min: 1f), org,
+        hitlogPrefix is null ? null : (Func<int, MiniRing.BoxingGame, Action<float>?>)((seed, game) =>
+        {
+            var log = new MiniRing.Diagnostics.HitLog(game);
+            hitlogs[seed] = log;
+            // 腕の部位ごとの残りセル（肉・骨）を 0.05 秒ごとに残す: 削れたセル数を数字で見る（読むだけ）。
+            var cells = new System.Text.StringBuilder("time\tfighter\tpart\tbody\tflesh\tbone\twields\n");
+            cellLogs[seed] = cells;
+            var next = 0f;
+            // 肘の保持力（組織がちぎれずに耐える力）の最初の値と、前腕の加速度の幅（読むだけ）。
+            var holdLog = new System.Text.StringBuilder();
+            holdLogs[seed] = holdLog;
+            var accel = new Dictionary<string, List<float>>();
+            accelLogs[seed] = accel;
+            var lastVelocity = new Dictionary<string, System.Numerics.Vector3>();
+            var lastTime = 0f;
+            var wasWielding = new Dictionary<string, bool>();
+            var first = true;
+            return time =>
+            {
+                log.Record(time);
+                var step = time - lastTime;
+                lastTime = time;
+                foreach (var (who, fighter) in new[] { ("red", game.Player), ("blue", game.Cpu) })
+                {
+                    foreach (var hand in new[] { MiniRing.Hand.Left, MiniRing.Hand.Right })
+                    {
+                        var key = $"{who}.{hand}";
+                        // 握っていた武器を放した（折れて捨てた・落とした）瞬間を残す（読むだけ。折れた回数と並べて数える）。
+                        var wields = fighter.Wields(hand);
+                        if (wasWielding.TryGetValue(key, out var was) && was && !wields)
+                        {
+                            holdLog.AppendLine(string.Create(CultureInfo.InvariantCulture, $"letgo: {key} t={time:0.00}"));
+                        }
+
+                        wasWielding[key] = wields;
+                        var forearmId = fighter.ForearmId(hand);
+                        var upperId = fighter.UpperArmId(hand);
+                        if (first && fighter.Voxels is { } vox)
+                        {
+                            holdLog.AppendLine(string.Create(CultureInfo.InvariantCulture,
+                                $"{key}: forearm mass {game.World.GetMass(forearmId):0.00} kg, upper {game.World.GetMass(upperId):0.00} kg, elbow hold F0 {vox.JointHold(upperId, forearmId):0} N"));
+                        }
+
+                        var v = game.World.GetState(forearmId).LinearVelocity;
+                        if (!first && step > 0f && lastVelocity.TryGetValue(key, out var previous))
+                        {
+                            if (!accel.TryGetValue(key, out var list)) { accel[key] = list = []; }
+                            list.Add((v - previous).Length() / step);
+                        }
+
+                        lastVelocity[key] = v;
+                    }
+                }
+
+                first = false;
+                if (time < next) { return; }
+                next = time + 0.05f;
+                foreach (var (name, fighter) in new[] { ("red", game.Player), ("blue", game.Cpu) })
+                {
+                    if (fighter.Voxels is not { } voxels) { continue; }
+                    foreach (var part in voxels.Parts.Where(q => q.Kind is MiniRing.BodyPartKind.UpperArm or MiniRing.BodyPartKind.Forearm))
+                    {
+                        var grid = part.Body.Grid;
+                        int flesh = 0, bone = 0;
+                        for (var i = 0; i < grid.CellCount; i++)
+                        {
+                            var m = grid.MaterialAt(i);
+                            if (m == 0) { continue; }
+                            if (grid.Palette[m].Tissue == Aigis.Foundation.Voxels.VoxelTissue.Bone) { bone++; } else { flesh++; }
+                        }
+                        var wield = part.Kind == MiniRing.BodyPartKind.Forearm ? (MiniRing.Hand.Left, MiniRing.Hand.Right) is var hs && ((fighter.ForearmId(hs.Item1) == part.Body.BodyId && fighter.Wields(hs.Item1)) || (fighter.ForearmId(hs.Item2) == part.Body.BodyId && fighter.Wields(hs.Item2))) ? 1 : 0 : -1;
+                        cells.Append(string.Create(CultureInfo.InvariantCulture, $"{time:0.000}\t{name}\t{part.Kind}\t{part.Body.BodyId}\t{flesh}\t{bone}\t{wield}\n"));
+                    }
+                }
+            };
+        }));
+    foreach (var (seed, text) in holdLogs)
+    {
+        // 前腕の重心の加速度（歩ごとの速度の差 ÷ 刻み）の幅: 保持力が耐えるべき慣性の力の目安（前腕の質量 × (g + a)）。
+        foreach (var (key, list) in accelLogs[seed].OrderBy(k => k.Key))
+        {
+            list.Sort();
+            float At(double q) => list[Math.Min(list.Count - 1, (int)(q * list.Count))];
+            text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{key}: forearm accel [m/s^2] p50 {At(0.5):0} p90 {At(0.9):0} p99 {At(0.99):0} p99.9 {At(0.999):0} max {list[^1]:0} (n={list.Count})"));
+        }
+
+        File.WriteAllText($"{hitlogPrefix}_seed{seed}.hold.txt", text.ToString(), System.Text.Encoding.UTF8);
+        Console.WriteLine(text.ToString());
+    }
+
+    foreach (var (seed, text) in cellLogs)
+    {
+        File.WriteAllText($"{hitlogPrefix}_seed{seed}.cells.tsv", text.ToString(), System.Text.Encoding.UTF8);
+    }
+    foreach (var (seed, log) in hitlogs)
+    {
+        var path = $"{hitlogPrefix}_seed{seed}";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var all = log.Events;
+        File.WriteAllText(path + ".hits.csv", MiniRing.Diagnostics.HitLogReport.Csv(all), System.Text.Encoding.UTF8);
+        File.WriteAllText(path + ".hits.txt", MiniRing.Diagnostics.HitLogReport.Summary(all, $"hitlog (tvscout): {redCharacter?.Id ?? red.Name} vs {blueCharacter?.Id ?? blue.Name}, org {org.Id}, 種 {seed}", all), System.Text.Encoding.UTF8);
+        Console.WriteLine($"hitlog: {path}.hits.txt / .csv（{all.Count} 行）");
+    }
+
     var roundSeconds = MiniRing.MatchRules.Tv.RoundSeconds;
     Console.WriteLine($"org {org.Id}");
     TvScout.Print(results, rounds, roundSeconds, Console.Out, org.Drama);
@@ -3102,13 +3292,15 @@ static int TvDigestCommand(Options o)
 }
 
 // 中継の主催団体（--org wvc|vfc|ivf）。指定が無ければ null（動画・下見は WVC、台本の道具は記録の org に従う）。
-// --rules vfc: 中継でない動画（テストの HUD のまま）を VFC の試合の決まり（ダウンを数えず死まで、MatchRules.Vfc）で撮る。中継（--tv on）は団体の決まりを番組が持つので一緒に使えない。
+// --rules vfc|ippon: 中継でない動画（テストの HUD のまま）を VFC の試合の決まり（ダウンを数えず死まで、MatchRules.Vfc）で撮る。中継（--tv on）は団体の決まりを番組が持つので一緒に使えない。
 static MiniRing.MatchRules? PlainRules(Options o, bool tv) => o.Get("rules") switch
 {
     null or "standard" => null,
     "vfc" when tv => throw new ArgumentException("--rules は中継でない動画（--tv off）だけです。中継の決まりは --org で選びます。"),
     "vfc" => MiniRing.MatchRules.Vfc,
-    var other => throw new ArgumentException($"--rules '{other}' はありません（standard か vfc）。"),
+    "ippon" when tv => throw new ArgumentException("--rules ippon は中継でない動画（--tv off）だけです。"),
+    "ippon" => MiniRing.MatchRules.Ippon(o.Float("seconds", 45f, min: 1f)), // 一本勝負（剣の練習用）: 先に有効打 1 本、返されたら相打ち
+    var other => throw new ArgumentException($"--rules '{other}' はありません（standard・vfc・ippon）。"),
 };
 
 static Organization? OrgOption(Options o) => o.Get("org") is { } id ? Organizations.Get(id) : null;

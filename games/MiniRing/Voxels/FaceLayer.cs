@@ -186,7 +186,7 @@ public static class FaceLayer
         if (y <= BoxerSpine.NeckSlices.High)
         {
             return material is BoxerAnatomy.Bone or BoxerAnatomy.Muscle
-                || (material == BoxerAnatomy.Skin && Covered(composed, x, y, z) * 2 <= Subdivision * Subdivision * Subdivision && !InFrontOfFace(composed, x, y, z));
+                || (material == BoxerAnatomy.Skin && Covered(composed, x, y, z) * 2 <= Subdivision * Subdivision * Subdivision && !InFrontOfFace(composed, x, y, z) && !BesideFace(composed, x, y, z));
         }
 
         if (material != BoxerAnatomy.Bone)
@@ -215,6 +215,34 @@ public static class FaceLayer
         // 顔の外へ半分以上出る骨は、脳を包む殻でも残さない: 残すと、それを包む皮膚が組み立てた顔の前へ出っ張った（目の間の鼻の付け根、2026-11-20）。
         // その奥の脳は組み立てた顔が覆う（FaceLayerTests が、脳のセルが顔の層か骨に覆われていることを確かめる）。
         return outside * 2 < Subdivision * Subdivision * Subdivision;
+    }
+
+    /// <summary>
+    /// 14 mm のセルが、組み立てた顔のある高さで、顔の左右の端より外（細かいセルの 2 列とも）にあるか。あごの高さには頭の殻の皮膚が顔（あご）より
+    /// 左右へ 1 セル（14 mm）出た所があり、首の段として残すと、包む皮膚と合わせて顔の層のあごの左右が 3 セルずつ張り出した（エラの凸凹、2026-12-20）。
+    /// あごより下（その高さに組み立てた顔が無い）の首には当てはまらない。
+    /// </summary>
+    private static bool BesideFace(FaceVolume composed, int x, int y, int z)
+    {
+        _ = z;
+        int lo = int.MaxValue, hi = -1;
+        for (var dy = 0; dy < Subdivision; dy++)
+        {
+            var fy = (y * Subdivision) + dy;
+            for (var fz = 0; fz < composed.Nz; fz++)
+            {
+                for (var fx = 0; fx < composed.Nx; fx++)
+                {
+                    if (composed.At(fx, fy, fz) is not (FaceMaterial.Empty or FaceMaterial.Nostril))
+                    {
+                        lo = Math.Min(lo, fx);
+                        hi = Math.Max(hi, fx);
+                    }
+                }
+            }
+        }
+
+        return hi >= 0 && (((x * Subdivision) + Subdivision - 1) < lo || (x * Subdivision) > hi);
     }
 
     /// <summary>

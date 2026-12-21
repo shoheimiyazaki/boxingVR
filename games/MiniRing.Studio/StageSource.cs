@@ -37,6 +37,9 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
     public bool SceneFinished => Volatile.Read(ref _sceneFinished) != 0;
     public BoxingGame Game { get; } = game;
 
+    /// <summary>live の場面で、世界を 1 歩進めるたびに呼ぶ（その歩の当たり・接触の記録を読む）。</summary>
+    public Action<BoxingGame>? AfterStep { get; set; }
+
     public PhysicsWorld World => Game.World;
 
     public string StatusLine => "Studio stand";
@@ -72,7 +75,7 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
             }
             if (spar ? _sceneSteps >= stepLimit : _sceneTime >= limit) { Volatile.Write(ref _sceneFinished, 1); }
         }
-        else if (live) { Game.Step(default, dt); }
+        else if (live) { Game.Step(default, dt); AfterStep?.Invoke(Game); }
         else { Game.StepStage(dt, StagePose.Center); }
         _time += dt;
         if (dt > 0f)
@@ -132,7 +135,18 @@ internal sealed class StageSource(BoxingGame game, string conditionName = "追�
 
     public IReadOnlyList<ParticleInstance> BuildParticles() => Game.BuildParticles();
 
-    public SceneLighting BuildLighting() => Game.BuildLighting();
+    /// <summary>照明の明るさの倍率（1 = 会場のまま）。構えを作る場面は、白い床が白飛びして形が見えないので下げる。</summary>
+    public float LightScale { get; set; } = 1f;
+
+    public SceneLighting BuildLighting()
+    {
+        var lighting = Game.BuildLighting();
+        return LightScale == 1f ? lighting : lighting with
+        {
+            Sun = lighting.Sun with { Intensity = lighting.Sun.Intensity * LightScale },
+            Ambient = lighting.Ambient with { Intensity = lighting.Ambient.Intensity * LightScale },
+        };
+    }
 
     public ShadowMapConfig? BuildShadow() => Game.BuildShadow();
 

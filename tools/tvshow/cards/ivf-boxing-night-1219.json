@@ -1,0 +1,7 @@
+{ "org": "ivf", "event": "IVF ボクシングナイト", "program": "IVF ボクシングナイト", "rounds": 3, "break": 20,
+  "out": "media_tmp/tv/ivf-boxing-night-1219", "scoutSeeds": [1,2,3,4,5,6], "partLimitMiB": 29,
+  "commentary": { "writer": "prospective", "model": "haiku", "parallel": 2 },
+  "bouts": [
+    { "red": "andre-bishop", "blue": "anan-inthasorn", "seed": "auto", "bout": "第1試合", "stake": "軽量級の技巧戦" },
+    { "red": "abel-navarrete", "blue": "ulugbek-nazarov", "seed": "auto", "bout": "セミファイナル", "stake": "中量級の打ち合い" },
+    { "red": "mauricio-villegas", "blue": "takumi-ishiguro", "seed": "auto", "bout": "メインイベント", "stake": "IVF ヘビー級タイトルマッチ", "next": "IVF ヘビー級王座", "belt": true } ] }

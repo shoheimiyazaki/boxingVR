@@ -21,16 +21,26 @@
     "Flat": false,
     "Reach": true,
     "Economy": 0.5,
-    "BlockWhenExposed": true
+    "BlockWhenExposed": true,
+    "BlockMargin": 0.3,
+    "BlockStay": 0.5,
+    "Forecast": true,
+    "StrikeSpeed": 10,
+    "Early": true,
+    "HandSpeed": 7.15,
+    "TurnSpeed": 11.9,
+    "ReactDelay": 0.03,
+    "InterceptGap": 0.4
   },
   "HitAndAway": null,
-  "Lunge": { "Reach": 0.86, "Landing": 0.3, "Settle": 0.3, "Ready": 0, "Ease": 0.3, "Damping": 0.5 },
+  "Lunge": { "Reach": 0.86, "Landing": 0.3, "Settle": 0.3, "Ready": 0, "Ease": 0.3, "Damping": 0.5, "Approach": 1.2 },
   "Feet": { "Length": -0.38, "Width": 0.22, "LeftToeDegrees": 6, "RightToeDegrees": 0 },
   "Aim": {
     "Gain": 1,
     "Lead": 0.6,
     "MaxShift": 0.6,
-    "ForwardGain": 1
+    "ForwardGain": 1,
+    "Extend": 0.25
   },
   "AutoAim": false,
   "Clearance": null,

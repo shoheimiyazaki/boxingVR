@@ -49,6 +49,12 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 ///   0x02 Checksum: int32 step（そのステップを終えた直後）| uint64 BoxingGame.StateChecksum()
 /// </code>
 /// 版 18: Step の最後に構えの足の置き方（bool 有無 + float × 4。<see cref="FighterCommand.Stance"/>。版 17 までの記録は null = 体の調整の構え）。
+/// 版 20（枝 claude/wonderful-curie-c1fd51、段 S1b）: 並びは版 19 と同じで、matchSettings の Venue に Presses（周期で下りるプレス）と部品の Belt（動く床）が入りうる。動く物は試合を変えるので、前の版のビルドが黙って動かない会場で再生しないよう版を上げた。
+/// 版 19（枝 claude/stage-s1-building-21058f の 18）: 並びは版 18 と同じで、matchSettings の JSON に Venue（会場の定義の全体。<see cref="Venues.Venue"/>）が入りうる。部品の当たりは試合を変えるので、前の版のビルドが黙って部品なしで再生しないよう版を上げた。
+/// 版 21（枝 claude/stage-s4-restaurant-1063e4 の 20。S1b の 20 の次へ振り直した）: 並びは版 20 と同じで、会場の JSON に Crowd（店員・野次馬の NPC。<see cref="Venues.VenueExtra"/>）と新しい物（机・皿・コップ・トレイ）が入りうる。前の版のビルドが黙って NPC なしで再生しないよう版を上げた。
+/// 版 24（段 S2 駅のホーム、仮番号。確定は統合役）: 並びは版 23 と同じで、会場の JSON に Trains（線路を走る電車の時刻表）が入りうる。前の版のビルドが黙って電車の無い会場で再生しないよう版を上げた。
+/// 版 23（段 S1c 床抜け、仮番号。確定は統合役）: 並びは版 22 と同じで、会場の壁の JSON に Bond（足元の留め: rigid か mortar）が入りうる（無ければ rigid = 切れない溶接）。
+/// 版 22（段 S1c 解体現場）: 並びは版 21 と同じで、会場の JSON に Walls（材料で崩れる壁）と Swings（クレーンに吊った鉄球）が入りうる。前の版のビルドが黙って壁も鉄球もない会場で再生しないよう版を上げた。
 /// 版 17: 並びは版 16 と同じで、matchSettings の JSON に RedControlStyleJson・CpuControlStyleJson（<see cref="BoxingCorners.RedBotStyle"/>・CpuStyleJson を持たないボット同士の試合の、
 /// 操作元 <see cref="Bots.BotCatalog.Bot"/> のスタイル。名簿のリーグ・ファイターキットの試合）が入りうる。前の版のビルドが黙って別のボットで再生しないよう版を上げた。
 /// 版 16: 見出しの最後（material の後）に席ごとのファイターのパッケージの印（int32 数 | 数 × (int32 席 | string id | string ハッシュ)。<see cref="Characters.FighterPackageRef"/>）。
@@ -67,7 +73,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 18;
+    public const int Version = 24;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>

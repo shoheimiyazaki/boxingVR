@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using MiniRing.Bots;
 using MiniRing.Characters;
@@ -80,22 +80,36 @@ internal static class RosterLeague
     {
         /// <summary>早めの決着（<see cref="FirstBlow"/>）が来た時の重みつきの点の差（赤 − 青）と時刻 [s]。来なければ null（試合の終わりの差を使う）。</summary>
         public (double Diff, float Time)? Early { get; init; }
+
+        /// <summary>試合の終わりの状態のチェックサム（同じ試合かを比べる）。</summary>
+        public ulong Checksum { get; init; }
+
+        /// <summary>一本勝負（<see cref="FirstBlow.Ippon"/>）の決着（"IPPON"・"AIUCHI"・"NO IPPON"）。一本勝負でなければ null。</summary>
+        public string? IpponResult { get; init; }
     }
 
     /// <summary>
     /// 練習の試合を最初の決定的な一撃で終える決まり: どちらかの与えた側の点（<see cref="Tally.GivenPoints"/>: ダメージ・骨折・切断の重みつき）が
     /// <paramref name="Points"/> に達してから <paramref name="Grace"/> 秒（相打ち・返しの一太刀を数える間）で止める。
     /// 間合い・拍子・立ち回り（最初の一太刀まで）を鍛える練習のためで、組み合ってからの削り合いは点に入らない。関門の試合は使わない。
+    /// <paramref name="Ippon"/> が 0 でなければ、代わりに一本勝負（<see cref="MatchRules.Ippon"/>、有効打の得点の線 = これ）で終える:
+    /// <see cref="BoutOutcome.Early"/> の差は +1（赤の一本）・−1（青の一本）・0（相打ち・時間内に一本なし）。
     /// </summary>
-    internal sealed record FirstBlow(float Points, float Grace);
+    internal sealed record FirstBlow(float Points, float Grace, float Ippon = 0f)
+    {
+        /// <summary>一本勝負の試合の決まり（一本勝負でなければ null）。</summary>
+        public MatchRules? IpponRules(float seconds) => Ippon > 0f ? MatchRules.Ippon(seconds + 1f) with { IpponDamage = Ippon } : null;
+    }
 
-    public static BoutOutcome RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, bool referee, IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On, FirstBlow? firstBlow = null, bool stopAtFirstBlow = false)
+    public static BoutOutcome RunBout(FighterCharacter red, FighterCharacter blue, int seed, float seconds, bool referee, IReadOnlyDictionary<string, float>? set = null, bool redLayered = true, bool blueLayered = true, GamePlanUse gamePlan = GamePlanUse.On, FirstBlow? firstBlow = null, bool stopAtFirstBlow = false,
+        Func<IFighterControl, bool, IFighterControl>? mind = null, Action<BoxingGame, int>? observe = null)
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var redBots = new List<IFighterControl>();
         var blueBots = new List<IFighterControl>();
         var (corners, redContender, blueContender) = CornersOf(red, blue, seed, referee, set, redLayered, blueLayered, gamePlan, redBots, blueBots);
-        using var game = new BoxingGame(seed: seed, corners: corners);
+        var ipponRules = firstBlow?.IpponRules(seconds);
+        using var game = new BoxingGame(seed: seed, corners: mind is null ? corners : corners with { Mind = mind }, rules: ipponRules);
         var redT = new Tally();
         var blueT = new Tally();
         var round = game.Round;
@@ -107,7 +121,19 @@ internal static class RosterLeague
         (double Diff, float Time)? early = null;
         for (var i = 0; i < steps; i++)
         {
-            if (firstBlow is not null && early is null)
+            if (ipponRules is not null)
+            {
+                if (early is null && game.MatchOver)
+                {
+                    // 一本勝負の決着: 一本を取った側が +1（赤）か −1（青）、相打ちは 0。
+                    early = (Math.Sign(game.PlayerWins - game.CpuWins), i * StepDt);
+                    if (stopAtFirstBlow)
+                    {
+                        break;
+                    }
+                }
+            }
+            else if (firstBlow is not null && early is null)
             {
                 var now = i * StepDt;
                 blowAt ??= Math.Max(redT.GivenPoints, blueT.GivenPoints) >= firstBlow.Points ? now : null;
@@ -122,6 +148,7 @@ internal static class RosterLeague
             }
 
             game.Step(default, StepDt);
+            observe?.Invoke(game, i); // 読むだけ（forecastaudit）。試合は変えない
             var bothUp = game.Player.State == FighterState.Standing && game.Cpu.State == FighterState.Standing;
             var redChance = bothUp && game.Cpu.Faintness > ChanceFaint;
             var blueChance = bothUp && game.Player.Faintness > ChanceFaint;
@@ -200,6 +227,11 @@ internal static class RosterLeague
             }
         }
 
+        if (ipponRules is not null && early is null)
+        {
+            early = (0d, seconds); // 時間内に一本なし: 引き分け
+        }
+
         redT.ArmRatioSum = game.Player.ArmReach / game.Cpu.ArmReach;
         blueT.ArmRatioSum = game.Cpu.ArmReach / game.Player.ArmReach;
         redT.RoundsWon = game.PlayerWins;
@@ -210,7 +242,7 @@ internal static class RosterLeague
         FillStats(blueT, blueBots);
         var result = new BoutResult(new BoutSpec(redContender, blueContender, seed, seconds), new CornerResult(game.PlayerWins, redT.DamageDealt, redT.HitsDealt, 0, redT.Knockdowns, new BotStats()),
             new CornerResult(game.CpuWins, blueT.DamageDealt, blueT.HitsDealt, 0, blueT.Knockdowns, new BotStats()));
-        return new BoutOutcome(red.Id, blue.Id, result.Winner, redT, blueT, watch.Elapsed.TotalSeconds, redLayered == blueLayered ? null : redLayered ? red.Id : blue.Id) { Early = early };
+        return new BoutOutcome(red.Id, blue.Id, result.Winner, redT, blueT, watch.Elapsed.TotalSeconds, redLayered == blueLayered ? null : redLayered ? red.Id : blue.Id) { Early = early, Checksum = game.StateChecksum(), IpponResult = ipponRules is null ? null : game.IpponResult ?? "NO IPPON" };
     }
 
     /// <summary>総当たりの 1 試合と同じ組み方（hitlog の chars の場面も同じ試合を撮るのに使う）。</summary>

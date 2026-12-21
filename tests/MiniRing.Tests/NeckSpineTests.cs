@@ -255,7 +255,12 @@ public sealed class NeckSpineTests
     {
         foreach (var character in CharacterRoster.All)
         {
-            using var game = new BoxingGame(seed: 1, corners: new MatchSelection(MatchMode.Versus, character, character).Corners with { Cpu = _ => new StandGuard(), Player = _ => new StandGuard() });
+            // 構えのボット（StandGuard）は拳の構えで、剣の構えではない: 握った刃が自分の胸へ向く。ここで見るのは首の作りなので、自分の武器は自分に当てない
+            // （ライトセーバーは触れただけで焼くので、拳の構えで握ると自分の胸を焼く。docs/LIGHTSABER.md）。
+            using var game = new BoxingGame(seed: 1, corners: new MatchSelection(MatchMode.Versus, character, character).Corners with { Cpu = _ => new StandGuard(), Player = _ => new StandGuard() })
+            {
+                WeaponsHitHolder = false,
+            };
             Play(game, 0.839f);
             foreach (var fighter in new[] { game.Player, game.Cpu })
             {

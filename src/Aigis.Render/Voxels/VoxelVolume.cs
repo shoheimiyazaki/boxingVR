@@ -95,8 +95,14 @@ public sealed class VoxelVolume
 
     private int _colorKey;
 
+    /// <summary>What a cell sealed by heat looks like (char) — see <see cref="VoxelGrid.IsSealed"/>.</summary>
+    public Vector4 ScorchColor { get; init; } = new(0.05f, 0.04f, 0.035f, 1f);
+
+    /// <summary>How far a heat-sealed cell goes from its own colour toward <see cref="ScorchColor"/> (0..1; a trace of the material is left).</summary>
+    public float ScorchAmount { get; init; } = 0.85f;
+
     /// <summary>What a fully stained cell looks like (dried blood by default) — see <see cref="VoxelGrid.Stain"/>.</summary>
-    public Vector4 StainColor { get; init; } = new(0.45f, 0.02f, 0.03f, 1f);
+    public Vector4 StainColor { get; init; } = new(0.30f, 0.01f, 0.02f, 1f);
 
     /// <summary>A volume the size of <paramref name="grid"/>, filled from it.</summary>
     public static VoxelVolume For(VoxelGrid grid)
@@ -152,7 +158,8 @@ public sealed class VoxelVolume
                     var m = grid.At(x, y, z);
                     var surface = m != 0 && grid.IsOriginalSurface(x, y, z);
                     var stain = m == 0 ? 0f : grid.Stain(x, y, z);
-                    if (incremental && snapshot.Material[cell] == m && snapshot.Surface[cell] == surface && snapshot.Stain[cell].Equals(stain))
+                    var scorched = m != 0 && grid.IsSealed(cell);
+                    if (incremental && snapshot.Material[cell] == m && snapshot.Surface[cell] == surface && snapshot.Stain[cell].Equals(stain) && snapshot.Scorched[cell] == scorched)
                     {
                         continue;
                     }
@@ -160,7 +167,8 @@ public sealed class VoxelVolume
                     snapshot.Material[cell] = m;
                     snapshot.Surface[cell] = surface;
                     snapshot.Stain[cell] = stain;
-                    WriteTexel(4 * cell, grid, m, surface, stain, recolor, x, y, z);
+                    snapshot.Scorched[cell] = scorched;
+                    WriteTexel(4 * cell, grid, m, surface, stain, scorched, recolor, x, y, z);
                     (minX, minY, minZ) = (Math.Min(minX, x), Math.Min(minY, y), Math.Min(minZ, z));
                     (maxX, maxY, maxZ) = (Math.Max(maxX, x), Math.Max(maxY, y), Math.Max(maxZ, z));
                 }
@@ -179,17 +187,62 @@ public sealed class VoxelVolume
         }
     }
 
+    /// <summary>
+    /// Overwrites every texel with two flat colours: cells on the grid's original outer surface in <paramref name="surface"/>, every other
+    /// filled cell (exposed by damage: cuts, craters, severed faces) in <paramref name="exposed"/>. A plain look for a video model
+    /// (tools/vlm): the body reads as one colour and only the damage stands out. The next <see cref="Sync(VoxelGrid, int, VoxelRecolor?)"/>
+    /// rewrites the whole volume from the grid again. Rewrites all cells, so it is for offline video, not the per-frame game path.
+    /// </summary>
+    public void Paint(VoxelGrid grid, Vector4 surface, Vector4 exposed)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        if (grid.Dimensions != (Width, Height, Depth))
+        {
+            throw new ArgumentException($"Grid {grid.Dimensions} does not match the volume ({Width}, {Height}, {Depth}).", nameof(grid));
+        }
+
+        var cell = 0;
+        for (var z = 0; z < Depth; z++)
+        {
+            for (var y = 0; y < Height; y++)
+            {
+                for (var x = 0; x < Width; x++, cell++)
+                {
+                    var t = 4 * cell;
+                    var m = grid.At(x, y, z);
+                    if (m == 0)
+                    {
+                        Rgba[t] = Rgba[t + 1] = Rgba[t + 2] = Rgba[t + 3] = 0;
+                        continue;
+                    }
+
+                    var c = grid.IsOriginalSurface(x, y, z) ? surface : exposed;
+                    Rgba[t] = ToByte(c.X);
+                    Rgba[t + 1] = ToByte(c.Y);
+                    Rgba[t + 2] = ToByte(c.Z);
+                    Rgba[t + 3] = 255;
+                }
+            }
+        }
+
+        _source = null; // the next Sync rewrites everything from the grid
+        _snapshot = null;
+        _lastChange = new(0, 0, 0, Width, Height, Depth);
+        Revision++;
+    }
+
     /// <summary>What each texel was last written from (for <see cref="Sync(VoxelGrid, int, VoxelRecolor?)"/> to rewrite only changed cells).</summary>
     private sealed class Snapshot(int cells)
     {
         public readonly byte[] Material = new byte[cells];
         public readonly bool[] Surface = new bool[cells];
         public readonly float[] Stain = new float[cells];
+        public readonly bool[] Scorched = new bool[cells];
     }
 
     private Snapshot? _snapshot;
 
-    private void WriteTexel(int t, VoxelGrid grid, byte m, bool surface, float stain, VoxelRecolor? recolor, int x, int y, int z)
+    private void WriteTexel(int t, VoxelGrid grid, byte m, bool surface, float stain, bool scorched, VoxelRecolor? recolor, int x, int y, int z)
     {
         if (m == 0)
         {
@@ -201,6 +254,12 @@ public sealed class VoxelVolume
         var color = surface ? material.SurfaceColor : material.Color;
         color = recolor?.Invoke(m, color, x, y, z) ?? color;
         color = Vector4.Lerp(color, StainColor, 0.85f * material.Stainable * stain);
+        if (scorched)
+        {
+            // A cut sealed by heat (a plasma blade's, VoxelGrid.IsSealed) is charred: look-only, the match never reads it.
+            color = Vector4.Lerp(color, ScorchColor, ScorchAmount) with { W = color.W };
+        }
+
         Rgba[t] = ToByte(color.X);
         Rgba[t + 1] = ToByte(color.Y);
         Rgba[t + 2] = ToByte(color.Z);
@@ -236,7 +295,9 @@ public delegate Vector4 VoxelRecolor(byte material, Vector4 color, int x, int y,
 /// <param name="Opacity">How much of what lies behind the surface it hides (1 = opaque, the default). Below 1 the volume is drawn
 /// after every opaque volume: a depth-only pass first, so only its nearest surface shows, then blended over the scene
 /// (<see cref="VoxelVolumePipeline"/>). Clamped to 0..1 when drawn.</param>
-public readonly record struct VoxelVolumeDraw(VoxelVolume Volume, Matrix4x4 CellToWorld, float Opacity = 1f)
+/// <param name="Shade">How much of the surface's fixed stage light it gets (1 = as lit; below 1 for a dim room). Bright cells (eye whites, glowing
+/// plasma) keep reading near their own colour. Clamped to 0..1 when drawn.</param>
+public readonly record struct VoxelVolumeDraw(VoxelVolume Volume, Matrix4x4 CellToWorld, float Opacity = 1f, float Shade = 1f)
 {
     /// <summary>Drawn in the translucent passes (<see cref="Opacity"/> below 1).</summary>
     public bool IsTranslucent => Opacity < 1f;

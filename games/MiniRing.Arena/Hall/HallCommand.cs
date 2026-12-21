@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using MiniRing.Characters;
@@ -38,7 +38,7 @@ internal static class HallCommand
             throw new ArgumentException("hall の後に init・add・fill・challenge・table・train のどれかを。");
         }
 
-        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed", "first-points", "first-grace");
+        var o = Options.Parse(argv[1..], "dir", "name", "seconds", "fighter", "id", "note", "bouts", "parallel", "top", "seeds", "parent", "out", "alpha", "gens", "lambda", "sigma", "seed", "first-points", "first-grace", "variants", "brain", "focus", "ippon", "base", "scripts", "seed-base");
         var dir = o.Get("dir") ?? throw new ArgumentException("--dir に殿堂のフォルダを。");
         return argv[0] switch
         {
@@ -49,7 +49,9 @@ internal static class HallCommand
             "table" => Table(HallStore.Open(dir), o),
             "train" => HallTrain.Run(HallStore.Open(dir), o),
             "firstcheck" => FirstCheck(HallStore.Open(dir), o),
-            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table・train・firstcheck）。"),
+            "sense" => HallSense.Run(HallStore.Open(dir), o),
+            "pool" => HallPool.Run(HallStore.Open(dir), o),
+            var other => throw new ArgumentException($"hall {other} はありません（init・add・fill・challenge・table・train・firstcheck・sense・pool）。"),
         };
     }
 
@@ -113,7 +115,8 @@ internal static class HallCommand
     private static int Init(string dir, Options o)
     {
         var name = o.Get("name") ?? throw new ArgumentException("--name に殿堂の名前を（例: katana）。");
-        HallStore.Create(dir, name, o.Float("seconds", 45f, min: 1f), o.Float("first-points", 0f, min: 0f), o.Float("first-grace", 2f, min: 0f));
+        HallStore.Create(dir, name, o.Float("seconds", 45f, min: 1f), o.Float("first-points", 0f, min: 0f), o.Float("first-grace", 2f, min: 0f),
+            o.Get("ippon") is null ? 0f : o.Float("ippon", MatchRules.Ippon(1f).IpponDamage, min: 0.01f)); // --ippon [線]: 一本勝負の殿堂
         Console.WriteLine($"殿堂 {name} を {dir} に作った。");
         return 0;
     }
@@ -347,9 +350,14 @@ internal static class HallCommand
         {
             var (red, blue, seed) = jobs[i];
             var outcome = RosterLeague.RunBout(red, blue, seed, seconds, referee: true, firstBlow: firstBlow, stopAtFirstBlow: true);
-            // 最初の一撃で止めた試合の勝ちは、止めた時の重みつきの点の上の側（+1 赤・−1 青・同点は引き分け 0）。
-            var winner = outcome.Early is { } early ? Math.Sign(early.Diff) : outcome.Winner;
-            results[i] = new HallStore.Bout(kind, red.Id, blue.Id, seed, seconds, winner, outcome.RedTally.WeightedScore, outcome.BlueTally.WeightedScore,
+            // 最初の一撃で止めた試合の勝ちは、止めた時の重みつきの点の上の側（+1 赤・−1 青・同点は引き分け 0）。決まりが来ないまま終わった試合も
+            // 同じ重みつきの点で決める（全長の試合の勝ち = ダメージの物差しを使うと、点で負けた側を勝ちと記録した: 関門 4、jin-f2-t2 対 jin-f1-t2）。
+            var winner = outcome.Early is { } early ? Math.Sign(early.Diff)
+                : firstBlow is not null ? Math.Sign(outcome.RedTally.WeightedScore - outcome.BlueTally.WeightedScore) : outcome.Winner;
+            // 一本勝負の点は一本を取った側が 1（相打ち・一本なしは両者 0）。
+            var (redPoints, bluePoints) = outcome.IpponResult is not null ? (winner > 0 ? 1d : 0d, winner < 0 ? 1d : 0d)
+                : (outcome.RedTally.WeightedScore, outcome.BlueTally.WeightedScore);
+            results[i] = new HallStore.Bout(kind, red.Id, blue.Id, seed, seconds, winner, redPoints, bluePoints,
                 Fighter.BodyVersion, Materials.MaterialTable.Version, Bots.BoxerBot.LogicVersion);
             var n = Interlocked.Increment(ref done);
             Console.Error.WriteLine(string.Create(Inv, $"  [{n}/{jobs.Count}] {red.Id} vs {blue.Id} seed {seed}: winner {winner}"));

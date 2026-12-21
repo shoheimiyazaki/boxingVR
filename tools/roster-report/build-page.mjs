@@ -32,6 +32,8 @@ const values = {
   SECONDS: meta.seconds,
   CI_HALF: Math.round(100 * 1.96 * Math.sqrt(0.25 / perPair)),
   SHOT_OPPONENT: shotOpponent,
+  // 見出しの結びの 1 文。回ごとに結論が変わるので RUN/lede.txt があればそれを使う（無ければ初回の文）。
+  LEDE_TAIL: existsSync(join(run, 'lede.txt')) ? readFileSync(join(run, 'lede.txt'), 'utf8').trim() : '勝ちを決めていたのはダメージの点よりもダウンで、ほとんどの選手は自分の得意な距離の外で戦っていました。',
 };
 
 const findingsPath = join(run, 'findings.html');
@@ -40,7 +42,7 @@ if (!existsSync(findingsPath)) {
   process.exit(1);
 }
 
-let html = readFileSync(join(here, 'page', 'index.html'), 'utf8');
+let html = readFileSync(join(here, 'page', 'index.html'), 'utf8').replace(/\r\n/g, '\n'); // Windows の checkout は CRLF なので、置き換えの目印（末尾 \n）が合うよう LF にそろえる
 html = html.replace('<!-- findings -->\n', readFileSync(findingsPath, 'utf8'));
 const images = readdirSync(L.page).filter((f) => /^images\d+\.js$/.test(f)).sort((a, b) => parseInt(a.slice(6), 10) - parseInt(b.slice(6), 10));
 html = html.replace('<!-- images -->\n', images.map((f) => `<script src="${f}"></script>\n`).join(''));

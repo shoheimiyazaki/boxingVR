@@ -57,6 +57,16 @@ public sealed record FighterTuning
         Foot: new Vector3(0.05f, 0.04f, 0.135f));
 
     /// <summary>
+    /// 関節をまたぐ肉が引かれて裂けるまでに、引きが続く時間 [s]（体の版 142、<see cref="Fighter.FindTornJoints"/>）。関節の拘束が 1 歩（1/240 秒）だけ
+    /// 出す衝撃の力は、肉を裂く応力ではなく接触の数値的なはね返りの混じった尖りで、健康な肘（保持力 500〜1700 N）でも一歩だけ保持力を越えた
+    /// （2 つの VFC 試合 8 種 × 3 組の測定: 引き ÷ 保持力の 99.99 パーセンタイル 0.4〜0.7、最大 1.3〜3.3。尖りを引きとして数えると健康な腕が落ちた）。
+    /// 引きを、この時間の一次の遅れ（指数平均）に通してから保持力と比べる: 尖りは薄まり、引きずられ続ける（杖や棍棒に捕まれた腕）引きだけが残る。
+    /// 組織が裂けるのは力を受けた時間の積み重ねで、数ミリ秒の尖りでは裂けない（実物の肉・腱の裂けは、荷重の立ち上がりが 10 ms の桁より速いと強さが上がる）。
+    /// 値 0.02 は 5 歩分で、拘束の 1 歩の尖り（3 倍まで）を保持力の 6〜7 割へ薄める最小の長さ。
+    /// </summary>
+    public float JointLoadSeconds { get; init; } = 0.02f;
+
+    /// <summary>
     /// 関節の重なり代 [m]: 子の部位の箱が、関節から親の側へはみ出す長さ。Aigis の既定（3cm）は 1.7m の体用で、60cm の体では
     /// 前腕が肘から後ろへ 3cm（前腕の 1/4）飛び出していた。体の縮尺に合わせる。
     /// </summary>
@@ -329,8 +339,14 @@ public sealed record FighterTuning
     /// 6.7 N·m、両手の間は <see cref="TwoHandWristShare"/> の半分ずつ 10 N·m（人の手首の屈曲の最大 10〜15 N·m の内）。2026-11-25 に 30 も試した
     /// （docs/plans/FORM_DECAY_STUDY.md §9）: 実物の重さの刀を VR で片手に持って向きを 40° 変えると、止めた後の振れ戻りが 16.7° → 19.8° に増え、刃の追従は
     /// 良くならなかった（剣の型の刃筋 33.7 対 34.3°）。経緯: 10 では向きを変えるたびに頭打ちになって揺れが残った（10 → 20 で切っ先の揺れ 8 → 4 mm）。
+    /// 2026-12-19（体の版 150）: 20 → 30。刀の斬り込みの 73 %（256/346。bladecut --mode audit、4 組 × 8 種 × 60 秒、tower32）は刃の面から 20° 以上ずれて当たり、
+    /// 原因は目標の向きではなく「体が目標の向きに届かない」ことだった（docs/BLADE_CUT_STUDY.md §9.7）。手首の止め（回内外 ±80 → 110・130・両側 120）・
+    /// 柄の斜め（35 → 25・15°）・肩の回旋の内の可動域（45 → 70°）・置く向きの範囲（0.8 → 0.5）・固さ（25 → 40 Hz）はどれも 69〜78 %（揺れの中）で、
+    /// トルクの上限だけが効いた: 30 N·m で 59 %（傾き中央値 36 → 28°）・40 で 57 %（24°）・50 で 60 %・固さも 40 にした 40/40 で 52 %・60/60 で 58 %。
+    /// 頭打ちの 20 N·m（両手の間は手ごとに 10）では、実物の重さの刀を最速で振る間（刃の向きを変える角加速度が要る振りかぶりの頂から打ちの間）にトルクが足りず向きが遅れていた。
+    /// 30 は手ごとに 15 N·m（両手の間）・1 本で支えれば 10 N·m で、人の手首の屈曲の最大（10〜15 N·m）の中。40 以上は人の値の外なので、効きが同じ 30 で止めた。
     /// </summary>
-    public float GripWristMaxTorque { get; init; } = 20f;
+    public float GripWristMaxTorque { get; init; } = 30f;
 
     /// <summary>
     /// 柄を握り込んだ手首のサーボの減衰比。前腕と武器は肩・肘のバネの先で一緒に揺れるので、臨界より強く減衰させて揺れを吸う
@@ -384,6 +400,13 @@ public sealed record FighterTuning
     /// （握った後は <see cref="SupportGripReach"/> まで拳を握りへ寄せてつなぐ）。VR の手は縮尺（約 3 倍）で人形へ写るので、実際の手では 15 cm ほどの許し。
     /// </summary>
     public float WeaponGraspReach { get; init; } = 0.152f; // 1.8 × 掌幅 84.5 mm（手の実寸化 2026-11-24。旧 0.141 = 1.8 × 78.9 mm。大きくなった手が柄のそばで止まる距離が 0.142 になり、握れなくなった）
+
+    /// <summary>
+    /// 誰も握っていない床の物（拾える物・落ちた武器）を <see cref="HandCommand.Grip"/> で拾える、拳と握る所の距離の上限 [m]（ゲームの近道、
+    /// DEBT「拾える物」(12)）。握った瞬間に付く関節（<see cref="WeaponGraspReach"/> と同じ球関節のバネ）が物を手へ引き寄せる（磁石のように）。
+    /// 2026-12-18 にユーザーが許した: 長い物（パイプ・板）は手を握る所の 15 cm まで運ぶのに 2.6〜3 s かかった。
+    /// </summary>
+    public float FloorGraspReach { get; init; } = 0.35f;
 
     /// <summary>
     /// 生成で握らせた武器と握った本人の部位を「重ねて置いた」と見なす、格子を囲む箱どうしの隙間 [m]（これより近い組は、一度この隙間より離れるまで当たらない。
@@ -461,6 +484,22 @@ public sealed record FighterTuning
     /// 12 ms: グローブの打撃の接触の長さの目安（10〜20 ms、Walilko ほか 2005 の打撃の力の時間の幅）。
     /// </summary>
     public float ImpactContactSeconds { get; init; } = 0.012f;
+
+    /// <summary>
+    /// 蹴り・踏みつけの突っ張りの下限の効き（0..1、既定 1。0 なら下限なし = 体の版 145 まで）。関節の有効質量（<see cref="Fighter.ArticulatedMass"/>）は足首・膝の筋が受け止めきれない分を
+    /// 足から切るので、脚を突っ張って（腰から当たる点への線が当たる向きに揃って）打ち込む蹴り・踏みつけでも、脚そのものの質量の 3 分の 1 ほどしか乗らなかった。
+    /// 脚の質量 + 連結度 × 体の有効質量 × 体自身が近づく割合（<see cref="PunchMechanics.ImpactMass"/>。拳の旧式と同じ式）を下限にする。体が動いていなければ体の分は 0 で、
+    /// 運動量は体の動き以上に湧かない。外から足す近道（docs/DEBT.md「踏みつけ・蹴りの体重」）。
+    /// </summary>
+    public float KickStrutShare { get; init; } = 1f;
+
+    /// <summary>
+    /// 倒れた相手を真上から蹴り・踏みつけたとき、当たった部位を床が支えている割合（0..1、0 なら床を数えない = 体の版 151 まで）。連なった体の有効質量
+    /// （<see cref="Fighter.ArticulatedMass"/>）は床を知らないので、床に伏した体への踏みつけは相手が 10 kg ほどに見え、換算質量が軽い方（相手）に寄って足の質量・体重が渡るエネルギーに
+    /// 効かなかった。下向きの成分（真下 1）× この割合だけ床が受け止める（受けられる質量 = 部位の質量 ÷ (1 − 支え)）。床が受けた分は相手の体を床へ押し込まない。
+    /// 近道: 床を接触として解かず、当たる向きで決める（docs/DEBT.md「踏みつけ・蹴りの体重」）。
+    /// </summary>
+    public float FloorSupportShare { get; init; } = 0.9f;
 
     /// <summary>
     /// 腰から打つ体（<see cref="HipDrive"/>）で、前へ打ち込む拳が腰を支えの中心から前へ運ぶ距離の上限 [m]（体重移動）。打ち込みの度合い（手の目標が足の基準より前へ出た割合）に比例。
@@ -689,6 +728,12 @@ public sealed record FighterTuning
 
     /// <summary>部位の箱の角がこの高さ [m] より床に近ければ、床に着いている（支えに数える）。マットに着いた判定（CanvasTouch 3.4 cm）と同じ大きさ。</summary>
     public float SupportContactGap { get; init; } = 0.0282f;
+
+    /// <summary>ベルトコンベア（段 S1b）と足の摩擦係数: ゴム底の靴と、ゴムのベルト。<see cref="Materials.MaterialTable.ShoeFriction"/>（靴の値。床との接触は底が支配する）と同じ。</summary>
+    public float BeltFriction { get; init; } = Materials.MaterialTable.ShoeFriction;
+
+    /// <summary>ベルトとの摩擦が飽和する滑りの速さ [m/s]: これより相対速度が小さければ、摩擦はその比で小さい（クーロンの法則をなめらかに。足を踏み替える歩き 0.3〜1 m/s の 1 割）。</summary>
+    public float BeltSlipSpeed { get; init; } = 0.05f;
 
     /// <summary>足の裏とマットの摩擦係数（ゴム底とキャンバスで 0.8〜1）。床が体を水平に押せる力の上限 = これ × 垂直抗力。</summary>
     public float SoleFriction { get; init; } = 0.9f;
@@ -1150,6 +1195,13 @@ public sealed record FighterTuning
     /// 打撲はほぼいっぱいになる。
     /// </summary>
     public float BruisePerJoule { get; init; } = 0.004615f;
+
+    /// <summary>
+    /// 1 回の打撲の量が上限の 1 を越えた分 1 あたりに、その置き場所の臓器が裂けて失う割合（<see cref="Voxels.BoxerBody.Bruise"/>。2026-12-12、段 S1）。
+    /// 高い所から落ちた kJ の衝撃で内臓が破れて死ぬ道（材料の壊れ方: 組織が伸びきって裂ける）。値は落下のドリル（<c>falllab</c>、docs/arena/falllab.md）で、
+    /// コンクリートへの落下で死ぬ高さが人の目安（半数が死ぬ落差 ≈ 10〜12 m、4 階ほど。2〜3 m はまず生き残る）に入るよう選んだ。
+    /// </summary>
+    public float OrganRupturePerExcess { get; init; } = 0.2f;
 
     /// <summary>衝撃が組織を伝わって減る距離 [m]（この深さごとに 1/e）。胸の厚み約 25 cm の体で、真上の 1 発は効き、反対側には届かない。</summary>
     public float BruiseFalloff { get; init; } = 0.0704f;

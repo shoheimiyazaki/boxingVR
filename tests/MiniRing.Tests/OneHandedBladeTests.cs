@@ -58,14 +58,22 @@ public sealed class OneHandedBladeTests
     public void ABotHoldingABladeInOneHand_AttacksAndKeepsTheWeapon(WeaponKind weapon, bool two)
     {
         using var game = new BoxingGame(seed: 2, corners: new BoxingCorners("one-hand", _ => new StandGuard(), _ => new StandGuard(), CpuWeapon: weapon, CpuTwoHanded: two, UseWeaponBots: true, Referee: false));
+        var snapped = false;
+        var armBroken = false;
         for (var t = 0f; t < 12f; t += 1f / 60f)
         {
             game.Step(default, 1f / 60f);
+            snapped |= game.Message == "SNAP!";
+            armBroken |= game.Message == "ARM BROKEN!";
         }
 
         var control = game.CpuControl is GroundStriker ground ? ground.Inner : game.CpuControl;
         var attacks = control is DisarmedFallback { Armed: SwordsmanBot bot } ? bot.Used.Count : 0;
-        Assert.IsTrue(game.Cpu.Wields(BoxingGame.WeaponHand), "the sword is still in the hand");
+        // 2026-12-19（体の版 150、手首のトルクの上限 20 → 30）: 刃が速く回るので、片手のロングソード（種 2）は 5.2 s に相手へ当たって折れ、残った短い刃を
+        // ボットが捨てる（DisarmedFallback）。手放すのは折れたときだけ、を見る（勝手に落とさない）。
+        // 2026-12-19（体の版 152、刃先の楔と腕の質量）: 同じ片手のロングソード（種 2）が 7.6 s に腕の骨を折り（ARM BROKEN!）、折れた腕から剣を落とした。
+        // 手放すのは剣が折れたか、剣を持つ腕が折れたときだけ、を見る（勝手に落とさない）。
+        Assert.IsTrue(game.Cpu.Wields(BoxingGame.WeaponHand) || snapped || armBroken, "the sword is still in the hand unless it snapped or the arm holding it broke");
         Assert.AreEqual(two, game.Cpu.Wields(BoxingGame.SupportHand), "the other hand holds the sword only when it is two-handed");
         Assert.IsGreaterThan(0, attacks, "the one-handed bot swings at the standing opponent");
     }

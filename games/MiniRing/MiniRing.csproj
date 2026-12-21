@@ -26,7 +26,10 @@
     <EmbeddedResource Include="Bots\grapple\*.json" LogicalName="MiniRing.Bots.grapple.%(Filename)%(Extension)" />
     <!-- キャラクターの名簿（国籍・武器・肌の色・体格・名前。docs/CHARACTERS.md）。 -->
     <EmbeddedResource Include="Characters\countries.json" LogicalName="MiniRing.Characters.countries.json" />
+    <!-- 会場（docs/plans/STAGES_PLAN.md）: Venues/<id>.json。VenueCatalog。 -->
+    <EmbeddedResource Include="Venues\*.json" LogicalName="MiniRing.Venues.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Characters\maker.json" LogicalName="MiniRing.Characters.maker.json" />
+    <EmbeddedResource Include="Characters\generator.json" LogicalName="MiniRing.Characters.generator.json" />
     <!-- 1 人 1 フォルダのパッケージ（roster/<id>/fighter.json と予約のフォルダ。自動の絵 card/ は組み込まない）。CharacterRoster・FighterPackage。 -->
     <EmbeddedResource Include="Characters\roster\**\*" Exclude="Characters\roster\*\card\**" LogicalName="MiniRing.Characters.roster.%(RecursiveDir)%(Filename)%(Extension)" />
     <EmbeddedResource Include="Characters\conditions\*.json" LogicalName="MiniRing.Characters.conditions.%(Filename)%(Extension)" />
@@ -35,11 +38,17 @@
     <!-- 部屋の素材（CC0。Assets/CREDITS.md）: 家具の OBJ/MTL（Kenney）と色のテクスチャ（ambientCG）。 -->
     <EmbeddedResource Include="Assets\Furniture\*.obj;Assets\Furniture\*.mtl" LogicalName="MiniRing.Assets.Furniture.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Textures\*.png" LogicalName="MiniRing.Assets.Textures.%(Filename)%(Extension)" />
+    <!-- 足場の会場の景色（Kenney、CC0。色の表を面ごとの色へ焼いた OBJ/MTL: tools/stage-assets/prepare.py）。描画だけ。 -->
+    <EmbeddedResource Include="Assets\Stage\*.obj;Assets\Stage\*.mtl" LogicalName="MiniRing.Assets.Stage.%(Filename)%(Extension)" />
     <!-- UI の文字の DotGothic16（Fontworks、SIL OFL 1.1。Assets/Fonts/DotGothic16_OFL.txt・docs/REUSE.md）。描画だけ（試合に響かない）。 -->
     <EmbeddedResource Include="Assets\Fonts\DotGothic16-Regular.ttf" LogicalName="MiniRing.Assets.Fonts.DotGothic16-Regular.ttf" />
     <!-- ボクセル編集ソフト（Vengi など）で直したボクサーの中身。無ければ生成のまま（docs/VOXEL_EDITING.md）。 -->
     <EmbeddedResource Include="Voxels\boxer.vox" LogicalName="MiniRing.Voxels.boxer.vox" Condition="Exists('Voxels\boxer.vox')" />
     <!-- 同じく、直した武器・はめる物の中身（無ければ生成のまま）。組み込むと武器の質量・接触が変わるので PhysicsVersion を上げる。 -->
     <EmbeddedResource Include="Voxels\weapons.vox" LogicalName="MiniRing.Voxels.weapons.vox" Condition="Exists('Voxels\weapons.vox')" />
+  </ItemGroup>
+  <!-- 脳（Luau）のネイティブの部品。native/luaubrain/build.sh で組む（Luau 0.705、zig 0.17.1）。 -->
+  <ItemGroup>
+    <None Include="..\..\native\luaubrain\prebuilt\win-x64\luaubrain.dll" Link="luaubrain.dll" CopyToOutputDirectory="PreserveNewest" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
 </Project>

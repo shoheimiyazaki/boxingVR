@@ -83,7 +83,7 @@ public static class CharacterRoster
             }
 
             var manifest = files.Single(f => f.RelativePath == FighterPackage.ManifestName).Bytes;
-            sources.Add(new FighterSource($"roster/{id}/{FighterPackage.ManifestName}", FighterPackage.DecodeText(manifest), FighterPackage.Hash(files), id, FighterPackage.ReadMoves(files), FighterPackage.ReadFlowMoves(files)));
+            sources.Add(new FighterSource($"roster/{id}/{FighterPackage.ManifestName}", FighterPackage.DecodeText(manifest), FighterPackage.Hash(files), id, FighterPackage.ReadMoves(files), FighterPackage.ReadFlowMoves(files), FighterPackage.ReadScripts(files)));
         }
 
         return FromSources(sources, null, language);
@@ -109,7 +109,8 @@ public static class CharacterRoster
     /// <summary>
     /// 読み込む 1 人ぶんの元: 表示のためのファイル名・目録の JSON・パッケージの中身のハッシュ・パッケージの id（フォルダの名前。1 つのファイルのキャラなら null）。
     /// </summary>
-    private sealed record FighterSource(string FileName, string Json, string Hash, string? PackageId, IReadOnlyDictionary<Technique, PunchMove>? Moves = null, IReadOnlyDictionary<string, MoveFile>? Flows = null);
+    private sealed record FighterSource(string FileName, string Json, string Hash, string? PackageId, IReadOnlyDictionary<Technique, PunchMove>? Moves = null, IReadOnlyDictionary<string, MoveFile>? Flows = null,
+        IReadOnlyDictionary<string, string>? Scripts = null);
 
     /// <summary>指定した言語の名簿（言語ごとに 1 回だけ読む。<c>locales.&lt;言語&gt;</c> が本体に重なる）。テストなど、全体の言語を触りたくないとき。</summary>
     public static IReadOnlyList<FighterCharacter> ForLanguage(string language)
@@ -244,8 +245,8 @@ public static class CharacterRoster
             try
             {
                 var order = dto.Order ?? throw new InvalidDataException("order（名簿の並び順）がありません。");
-                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves, FlowOverrides = source.Flows };
-                if (character.FlowOverrides is { Count: > 0 } && (character.Weapon != WeaponKind.Katana || character.WeaponStyle is null))
+                var character = ToCharacter(dto, Countries) with { PackageHash = source.Hash, PunchOverrides = source.Moves, FlowOverrides = source.Flows, MindScript = MindScriptOf(dto.Mind, source), MindParams = MindParamsOf(dto.Mind) };
+                if (character.FlowOverrides is { Count: > 0 } && (Weapon.HandlingOf(character.Weapon) != WeaponKind.Katana || character.WeaponStyle is null))
                 {
                     throw new InvalidDataException("flow ????????????????");
                 }
@@ -321,9 +322,9 @@ public static class CharacterRoster
             return new FighterSource(Path.GetFileName(path), json, FighterPackage.HashOfManifest(json), null);
         }
 
-        var (manifest, hash, moves, flows) = FighterPackage.ReadDirectoryWithMoves(packageDirectory);
+        var (manifest, hash, moves, flows, scripts) = FighterPackage.ReadDirectoryWithMoves(packageDirectory);
         var id = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(packageDirectory)));
-        return new FighterSource($"{id}/{FighterPackage.ManifestName}", manifest, hash, id, moves, flows);
+        return new FighterSource($"{id}/{FighterPackage.ManifestName}", manifest, hash, id, moves, flows, scripts);
     }
 
     private static IReadOnlyList<FighterCharacter> LoadFiles(IEnumerable<string> paths, IReadOnlyCollection<string>? otherIds = null)
@@ -427,7 +428,7 @@ public static class CharacterRoster
         };
     }
 
-    /// <summary>目録の <c>mind</c>: 入力元の名前（無ければ null = 体と教科書から自動）。スクリプト（Luau）は段 P4 まで断る。</summary>
+    /// <summary>目録の <c>mind</c>: 入力元の名前（無ければ null = 体と教科書から自動）。スクリプトは <see cref="MindScriptOf"/>。</summary>
     private static FighterController? ReadMind(MindDto? mind)
     {
         if (mind is null)
@@ -435,12 +436,61 @@ public static class CharacterRoster
             return null;
         }
 
-        if (mind.Scripts is { Length: > 0 } scripts)
+        return mind.Controller is { } name ? FighterPackage.ParseController(name) : null;
+    }
+
+    /// <summary>
+    /// 目録の <c>mind.scripts</c>: 脳のスクリプト（docs/plans/LUAU_BRAIN_PLAN.md）。今は入口の 1 本だけ。パッケージ（フォルダ）の中の mind/*.luau を指す。
+    /// 読み込みのときに一度組んで確かめる（試合の途中で初めて壊れるのを避ける）。
+    /// </summary>
+    private static SortedDictionary<string, double>? MindParamsOf(MindDto? mind)
+    {
+        if (mind?.Params is not { Count: > 0 } p)
         {
-            throw new InvalidDataException(FighterPackage.ScriptsNotSupported($"mind.scripts（{string.Join(", ", scripts)}）"));
+            return null;
         }
 
-        return mind.Controller is { } name ? FighterPackage.ParseController(name) : null;
+        if (mind.Scripts is not { Length: > 0 })
+        {
+            throw new InvalidDataException("mind.params は脳のスクリプト（mind.scripts）の数: スクリプトが無ければ使えない。");
+        }
+
+        foreach (var (k, v) in p)
+        {
+            if (!double.IsFinite(v) || k.Length == 0 || !k.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '_' or '.' or '-'))
+            {
+                throw new InvalidDataException($"mind.params の '{k}' = {v}: 名前は英数字・_・.・-、値は有限の数。");
+            }
+        }
+
+        return new SortedDictionary<string, double>(p, StringComparer.Ordinal);
+    }
+
+    private static string? MindScriptOf(MindDto? mind, FighterSource source)
+    {
+        if (mind?.Scripts is not { Length: > 0 } scripts)
+        {
+            return null;
+        }
+
+        if (scripts.Length != 1)
+        {
+            throw new InvalidDataException($"mind.scripts は脳の入口の 1 本だけ（{string.Join(", ", scripts)}）。");
+        }
+
+        var path = scripts[0].Replace('\\', '/');
+        if (source.Scripts is null)
+        {
+            throw new InvalidDataException($"mind.scripts（{path}）: スクリプトはパッケージ（フォルダ）の mind/ に置いてください（1 つの json のファイルでは読めません）。");
+        }
+
+        if (!source.Scripts.TryGetValue(path, out var text))
+        {
+            throw new InvalidDataException($"mind.scripts（{path}）: パッケージに無い（mind/ の .luau: {string.Join(", ", source.Scripts.Keys)}）。");
+        }
+
+        using var check = new Brains.LuauBrain(text, Brains.BrainControl.SenseFields, parameters: mind.Params);
+        return text;
     }
 
     private static CharacterEducation ToEducation(EducationDto? e)
@@ -501,7 +551,8 @@ public static class CharacterRoster
         "staff" or "bo" => WeaponKind.Staff,
         "jo" => WeaponKind.Jo,
         "bat" => WeaponKind.Bat,
-        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat）。"),
+        "lightsaber" => WeaponKind.Lightsaber,
+        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber）。"),
     };
 
     private static Vector3 Color(float[]? rgb, string field)
@@ -632,8 +683,11 @@ public static class CharacterRoster
         /// <summary>入力元の名前（<see cref="FighterController"/> の小文字）。</summary>
         public string? Controller { get; init; }
 
-        /// <summary>予約: Luau のスクリプト（mind/*.luau、段 P4）。空でなければ断る。</summary>
+        /// <summary>脳のスクリプト（mind/*.luau の入口の 1 本、docs/plans/LUAU_BRAIN_PLAN.md）。</summary>
         public string[]? Scripts { get; init; }
+
+        /// <summary>脳の数（スクリプトの全局 <c>params</c>）: 教育として鍛える係数。有限の数だけ。</summary>
+        public Dictionary<string, double>? Params { get; init; }
     }
 
     private sealed class FileDto

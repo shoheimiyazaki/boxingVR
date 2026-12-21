@@ -36,6 +36,7 @@ internal static class MenuIcons
             TopItem.Campaign => MenuIcon.Campaign,
             TopItem.Replays => MenuIcon.Replays,
             TopItem.Settings => MenuIcon.Settings,
+            TopItem.Maker => MenuIcon.Maker,
             _ => MenuIcon.Quit,
         }, ink, accent, plate);
 
@@ -110,6 +111,15 @@ internal static class MenuIcons
                 parts.Add(Rect(0, 0.12f, 0.54f, 0.5f, ink, 0.24f));
                 parts.Add(Rect(0, 0.1f, 0.72f, 0.16f, accent, 0.04f));
                 parts.Add(Disc(0, 0.1f, 0.2f, plate));
+                break;
+            case MenuIcon.Maker: // 顔の輪郭と、足す印
+                parts.Add(Rect(-0.08f, 0.02f, 0.56f, 0.74f, ink, 0.24f));
+                parts.Add(Rect(-0.08f, 0.04f, 0.46f, 0.64f, plate, 0.2f));
+                parts.Add(Disc(-0.2f, -0.1f, 0.1f, ink));
+                parts.Add(Disc(0.04f, -0.1f, 0.1f, ink));
+                parts.Add(Rect(-0.08f, 0.2f, 0.22f, 0.05f, accent, 0.02f));
+                parts.Add(Rect(0.34f, -0.3f, 0.3f, 0.08f, Gold, 0.02f));
+                parts.Add(Rect(0.34f, -0.3f, 0.08f, 0.3f, Gold, 0.02f));
                 break;
             default: // Quit: 電源の印（輪の上を開けて、棒を立てる）
                 parts.Add(Ring(0, 0.04f, 0.7f, ink, 0.08f));
@@ -260,4 +270,4 @@ internal static class MenuIcons
 }
 
 /// <summary>メニューのボタンの絵の種類。</summary>
-internal enum MenuIcon { Single, Versus, Spectate, Replays, Settings, Quit, Campaign }
+internal enum MenuIcon { Single, Versus, Spectate, Replays, Settings, Quit, Campaign, Maker }

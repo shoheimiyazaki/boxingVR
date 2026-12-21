@@ -1,0 +1,506 @@
+{
+ "format": 1,
+ "id": "sean-old",
+ "order": 4,
+ "org": "vfc",
+ "name": "ショーン・オマリー",
+ "reading": "ショーン オマリー",
+ "hudName": "ショーン",
+ "origin": "アイルランド",
+ "country": "ireland",
+ "tagline": "棒術の荒くれ",
+ "profile": {
+  "age": 33,
+  "heightCm": 185,
+  "weightKg": 112,
+  "birthplace": "コーク、アイルランド",
+  "hometown": "ダブリン",
+  "stance": "オーソドックス",
+  "nicknameStory": "リングネームは名のショーン。アイルランドでは棒を使う競技ハーリングの腕前から、仲間が「棒のショーン」と呼んでいた。その流れで棒術の荒くれとして呼ばれる。",
+  "fightRecord": {
+   "wins": 18,
+   "losses": 6,
+   "draws": 1,
+   "kos": 13
+  },
+  "career": [
+   "2003年: 10歳で地元の少年ハーリングチームに入団。棒を振る感覚を身につける",
+   "2011年: 18歳で地元のパブの喧嘩を仲裁し、その腕力でボクシングジムに勧誘される",
+   "2014年: アマチュアのボクシング大会で2連勝するも、ルールの窮屈さを嫌って離れる",
+   "2016年: VFCの何でもありのルールを知り、棍棒で戦う選手として入団",
+   "2018年: 豪快な戦い方で人気を集める。ランキング入り",
+   "2021年: 古武道の棒術家と初対戦。技で圧倒されたが、力で振り切って勝つ",
+   "2024年: ダイチの六尺棒に勝利。荒々しい接近戦を仕掛けて制した",
+   "2024年: 鉄の籠手のガストンを力で押し切り、勝利する"
+  ],
+  "trainer": "叔父で元ボクサーのパディ・オマリー。ダブリンのパブの二階にあるジムを営む",
+  "fightingStyle": "背が高く筋肉も厚いスラッガー型。木の棍棒を大きく振り回し、一発の重さで勝負する。ボクシングの拳より棍棒の方がリーチがあるので、振り回しながら前へ出る。",
+  "strengths": [
+   "棍棒を振る腕力と一発の重さ",
+   "ハーリングで鍛えた腕の振り",
+   "打たれても止まらない根性",
+   "棒で相手の拳を叩き落とす動き"
+  ],
+  "weaknesses": [
+   "大振りの隙を狙われる",
+   "足さばきが粗く、素早い相手に振り回される",
+   "間合いを管理する細かさに欠ける"
+  ],
+  "personality": "陽気で喧嘩っ早いが、根は面倒見がいい。歌が好きで、試合後はよく仲間と歌う。",
+  "hobbies": [
+   "ハーリング",
+   "パブでの歌",
+   "釣り",
+   "ギネスビールの飲み比べ"
+  ],
+  "family": "コークの労働者の家に生まれた。叔父が家族代わりで、父は漁師、母は食堂で働く。",
+  "episodes": [
+   "試合前は控室で仲間と大声で歌ってから入場する",
+   "棍棒は故郷の樫の木から削り出したもので、傷が付くたびに名前を付けている",
+   "ダイチに「それは叩いているだけ」と言われた時、「叩くのも芸のうち」と返した",
+   "ガストンに勝った後、彼に贈られたワインをパブの客に全部振る舞った",
+   "ハーリングの試合では今でも地元チームの助っ人に呼ばれる",
+   "試合前に必ず自分の髪の赤を指さして「戦う赤」と言う",
+   "リングで大声を出しすぎて、実況が聞こえなくなったことがある"
+  ],
+  "quote": "叩いて、笑って、また叩く！",
+  "commentaryNotes": [
+   "棒術の荒くれ、豪快な棍棒の振りが武器",
+   "ハーリングで鍛えた腕の使い方に注目",
+   "ダイチの六尺棒とは流儀が正反対",
+   "ガストンに勝った実績あり",
+   "大振りの隙をどう突かれるか"
+  ]
+ },
+ "look": {
+  "skin": [
+   0.97,
+   0.8,
+   0.72
+  ],
+  "hair": [
+   0.62,
+   0.22,
+   0.08
+  ],
+  "hairstyle": "Crop",
+  "eyes": [
+   0.1,
+   0.35,
+   0.15
+  ],
+  "brows": true,
+  "beard": true,
+  "parts": {
+   "cheekbones": 1.2
+  }
+ },
+ "face": {
+  "parts": {
+   "hair": {
+    "hair.9": 0.5,
+    "hair.8": 0.5
+   },
+   "brows": {
+    "brows.6": 1.0
+   },
+   "eyes": {
+    "eyes.4": 1.0
+   },
+   "nose": {
+    "nose.6": 0.5,
+    "nose.3": 0.5
+   },
+   "mouth": {
+    "mouth.7": 1.0
+   },
+   "jaw": {
+    "jaw.9": 0.5,
+    "jaw.5": 0.5
+   },
+   "ears": {
+    "ears.3": 1.0
+   },
+   "beard": {
+    "beard.7": 1.0
+   },
+   "browridge": {
+    "browridge.2": 0.5,
+    "browridge.3": 0.5
+   }
+  },
+  "values": {
+   "cheekbones": 1.35,
+   "freckles": 0.9,
+   "faceWidth": 1.04,
+   "earSize": 1.3,
+   "browThickness": 1.35,
+   "nose": 1.1
+  },
+  "skin": [
+   0.839,
+   0.675,
+   0.58
+  ],
+  "hair": [
+   0.569,
+   0.286,
+   0.157
+  ],
+  "iris": [
+   0.376,
+   0.451,
+   0.306
+  ]
+ },
+ "body": {
+  "build": {
+   "height": 1.05,
+   "arms": 1,
+   "legs": 1,
+   "muscle": 1.15
+  },
+  "wear": "glove",
+  "weapon": "club"
+ },
+ "textbook": "slugger",
+ "education": {
+  "style": {
+   "GroundDrive": 0.869,
+   "GroundRest": 0.314,
+   "GroundLoad": 0.111,
+   "GroundCut": 0.5,
+   "BreakLikes": {
+    "hum": 4,
+    "dance": 2.5,
+    "chestbeat": 2.5,
+    "roar": 2.5,
+    "energydrink": 2,
+    "wavetwo": 2,
+    "shadowbox": 2,
+    "pointcrowd": 2,
+    "handshake": 1.5,
+    "gum": 1.5
+   },
+   "GamePlan": {
+    "Weight": 1,
+    "Boldness": 1,
+    "Caution": 1,
+    "Patience": 13.43,
+    "Pressure": 1,
+    "Own": [
+     {
+      "Cm": 42.25,
+      "Dealt": 1.655,
+      "Taken": 11.283
+     },
+     {
+      "Cm": 47.89,
+      "Dealt": 2.411,
+      "Taken": 12.666
+     },
+     {
+      "Cm": 53.52,
+      "Dealt": 2.121,
+      "Taken": 12.323
+     },
+     {
+      "Cm": 59.15,
+      "Dealt": 2.559,
+      "Taken": 11.464
+     },
+     {
+      "Cm": 64.79,
+      "Dealt": 3.166,
+      "Taken": 8.202
+     },
+     {
+      "Cm": 70.42,
+      "Dealt": 2.597,
+      "Taken": 6.282
+     },
+     {
+      "Cm": 76.06,
+      "Dealt": 1.834,
+      "Taken": 3.514
+     },
+     {
+      "Cm": 81.69,
+      "Dealt": 1.911,
+      "Taken": 3.104
+     },
+     {
+      "Cm": 87.32,
+      "Dealt": 1.676,
+      "Taken": 2.612
+     },
+     {
+      "Cm": 92.96,
+      "Dealt": 1.307,
+      "Taken": 1.6
+     },
+     {
+      "Cm": 98.59,
+      "Dealt": 0.944,
+      "Taken": 0.831
+     },
+     {
+      "Cm": 104.23,
+      "Dealt": 0.323,
+      "Taken": 0.421
+     },
+     {
+      "Cm": 109.86,
+      "Dealt": 0.173,
+      "Taken": 0.255
+     },
+     {
+      "Cm": 115.49,
+      "Dealt": 0.211,
+      "Taken": 0.127
+     },
+     {
+      "Cm": 121.13,
+      "Dealt": 0.061,
+      "Taken": 0.082
+     },
+     {
+      "Cm": 126.76,
+      "Dealt": 0,
+      "Taken": 0.238
+     },
+     {
+      "Cm": 132.39,
+      "Dealt": 0,
+      "Taken": 0.329
+     },
+     {
+      "Cm": 138.03,
+      "Dealt": 0,
+      "Taken": 0.147
+     },
+     {
+      "Cm": 143.66,
+      "Dealt": 0,
+      "Taken": 0.204
+     }
+    ]
+   }
+  },
+  "vs": {},
+  "weaponBot": {
+   "Ground": {
+    "WindShare": 0.4,
+    "StrikeShare": 0.62,
+    "SinkRate": 2.383,
+    "MaxSink": 1.5,
+    "SinkStepDown": 0.5,
+    "SinkStepUp": 0.6,
+    "ReadyGap": 0.188,
+    "ReadyDistance": 0.687,
+    "ArriveTolerance": 0.08,
+    "SlowDistance": 0.6,
+    "CrouchSpan": 0.35,
+    "ApproachLean": 0.2,
+    "MaxWait": 1.343,
+    "GiveUpSeconds": 1.032,
+    "GiveUpRange": 1.2,
+    "RetryDelay": 0.354,
+    "ReachLimit": 0.98,
+    "GuardBladeAzimuth": 0.1,
+    "GuardBladeElevation": 0.4,
+    "FootRestSide": 0.2,
+    "FootRestDrop": 1.4,
+    "KneeUp": 0.2,
+    "KneeForward": 0.15,
+    "Hammer": {
+     "Name": "hammer",
+     "Limb": 0,
+     "Duration": 0.839,
+     "Stand": 0.3,
+     "Reach": 1,
+     "Rise": 0.65,
+     "Pull": 0.15,
+     "WindElevation": 0,
+     "StrikeElevation": 0,
+     "Overshoot": 0.15,
+     "Dip": 0.3,
+     "Lean": 0.1,
+     "Spring": 1,
+     "StanceLean": 0,
+     "Through": 0,
+     "AimFrom": 0,
+     "AimTo": 2
+    },
+    "PunchDown": {
+     "Name": "punch-down",
+     "Limb": 0,
+     "Duration": 0.655,
+     "Stand": 0.07,
+     "Reach": 0.88,
+     "Rise": 0.52,
+     "Pull": 0.21,
+     "WindElevation": 0,
+     "StrikeElevation": 0,
+     "Overshoot": 0.6,
+     "Dip": 0.27,
+     "Lean": 0.41,
+     "Spring": 1,
+     "MaxSink": 0.79,
+     "StanceLean": 0,
+     "Through": 0,
+     "AimFrom": 0,
+     "AimTo": 2
+    },
+    "Stomp": {
+     "Name": "stomp",
+     "Limb": 1,
+     "Duration": 1.208,
+     "Stand": 0.23,
+     "Reach": 1.7,
+     "Rise": 1.15,
+     "Pull": 0,
+     "WindElevation": 0,
+     "StrikeElevation": 0,
+     "Overshoot": 0.06,
+     "Dip": 0.09,
+     "Lean": 0.43,
+     "Spring": 1,
+     "MaxSink": 0.03,
+     "StanceLean": 0.17,
+     "Through": 0,
+     "AimFrom": 1.5,
+     "AimTo": 2
+    },
+    "Kick": {
+     "Name": "kick",
+     "Limb": 1,
+     "Duration": 0.8,
+     "Stand": 0.45,
+     "Reach": 1.7,
+     "Rise": 0.2,
+     "Pull": 0.7,
+     "WindElevation": 0,
+     "StrikeElevation": 0,
+     "Overshoot": 0.02,
+     "Dip": 0.05,
+     "Lean": 0.1,
+     "Spring": 1,
+     "MaxSink": 0.03,
+     "StanceLean": 0.17,
+     "Through": 0.35,
+     "AimFrom": 1.5,
+     "AimTo": 2
+    },
+    "Cut": {
+     "Name": "cut",
+     "Limb": 0,
+     "Duration": 0.794,
+     "Stand": 0.791,
+     "Reach": 0.971,
+     "Rise": 1.092,
+     "Pull": -0.157,
+     "WindElevation": 2.135,
+     "StrikeElevation": -0.889,
+     "Overshoot": 0.204,
+     "Dip": 0.3,
+     "Lean": 0.1,
+     "Spring": 1,
+     "MaxSink": 1.49,
+     "StanceLean": 0,
+     "Through": 0.226,
+     "AimFrom": 0.4,
+     "AimTo": 1.776
+    },
+    "Thrust": {
+     "Name": "thrust-down",
+     "Limb": 0,
+     "Duration": 1.007,
+     "Stand": 0.7,
+     "Reach": 0.95,
+     "Rise": 0.4,
+     "Pull": 0.45,
+     "WindElevation": -0.55,
+     "StrikeElevation": -1.15,
+     "Overshoot": 0.12,
+     "Dip": 0.3,
+     "Lean": 0.15,
+     "Spring": 1,
+     "StanceLean": 0,
+     "Through": 0,
+     "AimFrom": 0,
+     "AimTo": 2
+    }
+   },
+   "TechniqueWeights": {
+    "flow-kesa": 0.75,
+    "flow-kesa-gyaku-kesa-men": 1.15,
+    "flow-kote": 0.95,
+    "flow-kote-men": 1.1,
+    "flow-men": 1.1,
+    "flow-men-do": 0.75,
+    "flow-men-do-tsuki": 1.25,
+    "flow-men-tsuki": 0.9
+   },
+   "Overrun": 0.2817,
+   "CloseWindow": 0.2254,
+   "Defense": {
+    "BlockMargin": 0.0,
+    "BlockStay": 0.0,
+    "Forecast": false,
+    "Early": false,
+    "StrikeSpeed": 12,
+    "HandSpeed": 3.575,
+    "TurnSpeed": 5.958,
+    "ReactDelay": 0.05035,
+    "InterceptGap": 0.15,
+    "Mode": 2,
+    "Reach": false,
+    "BlockWhenExposed": false,
+    "Economy": 0.0
+   }
+  }
+ },
+ "record": [
+  {
+   "kind": "formchoice",
+   "date": "2026-12-11",
+   "logicVersion": 88,
+   "forms": "lab flow forms (longsword +10 Lichtenauer, lab 47ea1aa)",
+   "from": {
+    "TechniqueWeights": {
+     "flow-kesa": 0.75,
+     "flow-kesa-gyaku-kesa-men": 1.15,
+     "flow-kote": 0.95,
+     "flow-kote-men": 1.1,
+     "flow-men": 1.1,
+     "flow-men-do": 0.75,
+     "flow-men-do-tsuki": 1.25,
+     "flow-men-tsuki": 0.9
+    },
+    "Overrun": 0.2817,
+    "CloseWindow": 0.2254
+   },
+   "search": "maailab seed 201, 4 bouts x jin,konrad,marcus; weight = damage per throw / mean (0.25..2.5; thrown 3+ and never landed -> 0.25; own-blade self cells > 20 per throw halved; thrown < 2 keeps 1); candidates w, w + Overrun/CloseWindow",
+   "selection": "seeds 211-213 x jin,konrad,marcus: weighted score vs textbook w +5.3, w+overrun +6.1",
+   "held": "educonfirm seeds 301-306 x edgar,akira,ramon,dmitri: weighted score 133.9 -> 157.6 (+23.7, 95% CI 11.2..36.3, +6/-0), win points 0.958 -> 0.958",
+   "adopted": true,
+   "note": "こん棒の流れる型の選び方: 面胴突き・袈裟逆袈裟面を多く、袈裟・面胴を少なく。近すぎる振りかぶりは捨てる。docs/plans/LAB_WEAPON_MOTIONS_PLAN.md §5 第 7 段"
+  }
+ ],
+ "locales": {
+  "en": {
+   "name": "Sean O'Malley",
+   "reading": "Sean O'Malley",
+   "hudName": "Sean",
+   "origin": "Ireland",
+   "tagline": "Staff-fighting brawler",
+   "profile": {
+    "birthplace": "Cork, Ireland",
+    "hometown": "Dublin",
+    "stance": "Orthodox",
+    "quote": "Hit, laugh, hit again!"
+   }
+  }
+ }
+}

@@ -568,6 +568,47 @@ public sealed partial class PhysicsWorld
         return _simulation.Solver.GetAccumulatedImpulseMagnitude(_constraints[id]);
     }
 
+    /// <summary>
+    /// The force [N], world space, the position-pinning part of a solved <see cref="AddBallSocket"/> or <see cref="AddHinge"/> joint put on its body B
+    /// over the last step of length <paramref name="dt"/> (the accumulated linear impulse the solver applied, divided by the step; the pull on a hanging
+    /// body points toward A). A hinge's own angular rows are not counted. False, and a zero force, if <paramref name="id"/> is neither.
+    /// </summary>
+    public bool TryGetPinForceOnB(int id, float dt, out Vector3 force)
+    {
+        ThrowIfDisposed();
+        force = Vector3.Zero;
+        var handle = _constraints[id];
+        var type = _simulation.Solver.HandleToConstraint[handle.Value].TypeId;
+        if (dt <= 0f || (type != BallSocketTypeProcessor.BatchTypeId && type != HingeTypeProcessor.BatchTypeId))
+        {
+            return false;
+        }
+
+        var impulses = new LinearImpulseComponents();
+        _simulation.Solver.EnumerateAccumulatedImpulses(handle, ref impulses);
+        force = -impulses.Value / dt; // the solver's impulse is the one on body A
+        return true;
+    }
+
+    /// <summary>The first three accumulated impulses of a ball socket or hinge: its linear (position-pinning) rows, world space.</summary>
+    private struct LinearImpulseComponents : IForEach<float>
+    {
+        private int _count;
+        private Vector3 _value = Vector3.Zero;
+        public LinearImpulseComponents() { }
+        public readonly Vector3 Value => _value;
+
+        public void LoopBody(float impulse)
+        {
+            if (_count < 3)
+            {
+                _value[_count] = impulse;
+            }
+
+            _count++;
+        }
+    }
+
     /// <summary>World-space angular impulse on body A from a solved angular or twist servo.</summary>
     public Vector3 GetAngularServoImpulse(int id, Quaternion orientationA, Quaternion orientationB)
     {
@@ -913,6 +954,63 @@ public sealed partial class PhysicsWorld
         // Carrying a rider on a platform is a deliberate move, so on a planar world it moves the
         // rider's datum with it -- by the DELTA, not to an absolute, because that is what this method
         // is (see SetDynamicPose's twin of this comment).
+        SetPlanarDatum(id, _planarY.TryGetValue(id, out var y) ? y + delta.Y : body.Pose.Position.Y);
+    }
+
+    /// <summary>Whether any joint (any constraint that is not a contact) ties this body to another: a ragdoll's part, a held or worn
+    /// object, a weight on a cable. A loose object (a prop, a dropped weapon, a broken piece) has none.</summary>
+    /// <exception cref="ArgumentException">No such body.</exception>
+    public bool IsJointed(int id)
+    {
+        ThrowIfDisposed();
+        if (!_masses.ContainsKey(id))
+        {
+            throw new ArgumentException("No such body.", nameof(id));
+        }
+
+        ref var constraints = ref _simulation.Bodies[new BodyHandle(id)].Constraints;
+        for (var i = 0; i < constraints.Count; i++)
+        {
+            var type = _simulation.Solver.HandleToConstraint[constraints[i].ConnectingConstraintHandle.Value].TypeId;
+            if (!BepuPhysics.CollisionDetection.NarrowPhase.IsContactConstraintType(type))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Moves a body by <paramref name="delta"/> and turns it by <paramref name="turn"/> about its centre, without touching its velocity:
+    /// <see cref="TranslateBody"/> with a turn (the voxel contact's push-apart, which moves the contact point out by moving and turning the
+    /// body in the shares its mass and its inertia give, so a tilted body is turned back rather than lifted).
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="delta"/> or <paramref name="turn"/> is not finite.</exception>
+    /// <exception cref="ArgumentException">No such body.</exception>
+    public void MoveBody(int id, Vector3 delta, Quaternion turn)
+    {
+        ThrowIfDisposed();
+        if (!IsFinitePose(delta) || !IsFinitePose(turn))
+        {
+            throw new ArgumentOutOfRangeException(nameof(delta));
+        }
+
+        if (!_masses.ContainsKey(id))
+        {
+            throw new ArgumentException("No such body.", nameof(id));
+        }
+
+        if (turn == Quaternion.Identity)
+        {
+            TranslateBody(id, delta);
+            return;
+        }
+
+        var body = _simulation.Bodies[new BodyHandle(id)];
+        body.Pose.Position += delta;
+        body.Pose.Orientation = Quaternion.Normalize(turn * body.Pose.Orientation);
+        body.Awake = true;
         SetPlanarDatum(id, _planarY.TryGetValue(id, out var y) ? y + delta.Y : body.Pose.Position.Y);
     }
 

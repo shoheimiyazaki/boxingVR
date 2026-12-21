@@ -136,6 +136,7 @@ public sealed partial class Fighter
     /// <summary>起き上がらない（死んだ・投げで起き上がれない・脚が支えられなくなった）。</summary>
     private bool StaysDown => _stayDown || _legsGaveOut;
     private readonly List<HumanoidRagdoll.JointGroup> _joints;
+    private float[] _jointLoad = []; // 関節ごとの、一次の遅れに通した引き [N]（FindTornJoints）
 
     /// <summary>
     /// 切り落とされて体から外れた部位（切れた所より先にぶら下がっていた部位: 上腕が切れたら前腕、腿が切れたらすねと足）。
@@ -301,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 141; // 141: 統合（枝 claude/katana-lethal の 140 = 出血と脳の酸素 と 枝 claude/weapon-lunge-c4ed40 の 137 = 握り・ステップ）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 156; // 156: 頭の格子の首の段が残す皮膚のセルのうち、組み立てた顔のある高さで顔の左右の端より外にあるものを外した（あごの左右の 3 セルずつの張り出し = エラの凸凹。仮の番号、確定は統合役、枝 claude/unruffled-hamilton-b06fcf）。 155: 関節でちぎれた・関節の面で断たれた手足から、つなぎ目を越える動脈が出血する。骨だけ折れて肉でぶら下がる手足は出血しない。履歴は docs/VERSIONS.md。 153: 倒れた相手を真上から蹴る・踏むとき、床が当たる部位を支える（FighterTuning.FloorSupportShare、枝 claude/intelligent-torvalds-4606b8）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1019,7 +1020,8 @@ public sealed partial class Fighter
         }
 
         var m = _tuning.MinMuscleStrength;
-        return Voxels is null ? 1f : m + ((1f - m) * Voxels.Muscle(part) * Innervation(part));
+        // 遠い側の関節（肘・膝・足首）を受ける肉が傷んだ先の部位は、残った断面の割合だけ力が落ちる（保持力の残り。\n        // 見えている欠損と力を揃える: docs/plans/ELBOW_SEVER_DESIGN.md）。
+        return Voxels is null ? 1f : m + ((1f - m) * Voxels.Muscle(part) * Innervation(part) * Voxels.JointHoldRatio(part));
     }
 
     /// <summary>
@@ -1857,6 +1859,33 @@ public sealed partial class Fighter
     }
 
     /// <summary>
+    /// 力の抜けた手（腕が切れた・折れた後の手。切れたら破片の先）に、はめる物 <paramref name="body"/>（素手の拳）を付ける: 物の
+    /// <paramref name="gripLocal"/> を手の点に置き、腕が切れる前からはめていた物と同じ玉継手でつなぐ（<see cref="LoosenGrip"/> の、はめた物）。
+    /// 武器を握っていた手が、腕が切れた後に武器を放したとき、その手を素手と同じボクセルの手に戻す（球を描かない: <see cref="FistCovered"/>）。
+    /// 駆動しない手なので、握り・手首の筋肉は付けない。本人の体（切り離された破片を含む）とはぶつけない。
+    /// </summary>
+    internal void WearOnDeadHand(Hand hand, int body, Vector3 gripLocal)
+    {
+        var arm = _arms[(int)hand];
+        if (!arm.Severed || arm.HandGone || arm.WornLoose || arm.Held is not null || HandGripOn(hand) is not null)
+        {
+            throw new InvalidOperationException($"{hand} の手は力の抜けた空の手ではありません。");
+        }
+
+        foreach (var id in _all.Concat(_detached).Append(arm.GloveBody))
+        {
+            _world.SetPairCollisionEnabled(body, id, false);
+        }
+
+        var link = arm.WearLoose(_world, body, gripLocal);
+        _deadGrips.Add(new DeadGrip(link, body, arm.GloveBody, gripLocal, 0f, Worn: true, hand));
+        arm.WornLoose = true;
+    }
+
+    /// <summary>手の組織そのものが無い（手のある先まで削り取られた）。</summary>
+    public bool HandLost(Hand hand) => _arms[(int)hand].HandGone;
+
+    /// <summary>
     /// 添えていた手 <paramref name="arm"/> が武器を放す（その腕が落ちたなど）。利き手はまだ握っていれば、片手で持つことになる: 武器を支える
     /// 手首の角度のバネは、両手で握っていたときの <see cref="FighterTuning.OneHandWristShare"/>（1/3）になる（2 本の手首と、2 つの拳が
     /// 握りの別々の所を押し引きする偶力が、手首 1 本になる）。
@@ -2089,8 +2118,19 @@ public sealed partial class Fighter
         }
 
         LastHeadTwist = HeadSpinOf(blow).Length();
-        Concussion += ConcussionOf(LastHeadTwist, _tuning.ConcussionSpin);
+        var dealt = ConcussionOf(LastHeadTwist, _tuning.ConcussionSpin);
+        Concussion += dealt;
+        StepConcussion += dealt;
     }
+
+    /// <summary>
+    /// 直近の歩で頭のねじれが飛ばした意識の量（<see cref="ConcussionOf"/> の和。1 で意識が全部飛ぶ量）。音・演出が読むだけで、試合の計算には使わない。
+    /// 拳・蹴り・武器・床のどれで回されても同じ量（1 つの頭のモデル）。歩の初めに 0 へ戻す（<see cref="BeginStepObservations"/>）。
+    /// </summary>
+    public float StepConcussion { get; private set; }
+
+    /// <summary>歩ごとの観測（<see cref="StepConcussion"/>）を 0 に戻す。試合の状態は変えない。</summary>
+    internal void BeginStepObservations() => StepConcussion = 0f;
 
     /// <summary>頭が回転の速さ <paramref name="spin"/> [rad/s] でねじられたときの脳しんとう: (ω ÷ <paramref name="knockout"/>)²（1 で意識が全部飛ぶ）。</summary>
     internal static float ConcussionOf(float spin, float knockout) => spin * spin / (knockout * knockout);
@@ -2194,7 +2234,7 @@ public sealed partial class Fighter
             return;
         }
 
-        var added = body.Bruise(point, energy, _tuning.BruisePerJoule, _tuning.BruiseFalloff);
+        var added = body.Bruise(point, energy, _tuning.BruisePerJoule, _tuning.BruiseFalloff, _tuning.OrganRupturePerExcess);
         var total = 0f;
         foreach (var amount in added.Values)
         {
@@ -2393,6 +2433,7 @@ public sealed partial class Fighter
         _world.MakeBreakable(constraint, _tuning.GrabBreakForce);
         arm.GrabConstraint = constraint;
         arm.Grabbed = opponent;
+        arm.GrabbedPart = best;
         opponent.SetGrabbed(true);
     }
 
@@ -2411,6 +2452,7 @@ public sealed partial class Fighter
         arm.GrabConstraint = null;
         var victim = arm.Grabbed ?? opponent;
         arm.Grabbed = null;
+        arm.GrabbedPart = -1;
         victim.SetGrabbed(false);
     }
 
@@ -3180,6 +3222,7 @@ public sealed partial class Fighter
             arm.GrabConstraint = null;
             arm.Grabbed?.SetGrabbed(false);
             arm.Grabbed = null;
+            arm.GrabbedPart = -1;
         }
     }
 
@@ -3559,6 +3602,9 @@ public sealed partial class Fighter
         public int? GrabConstraint { get; set; }
         public Fighter? Grabbed { get; set; }
 
+        /// <summary>掴んでいる相手の部位の剛体 id（掴んでいなければ −1）。</summary>
+        public int GrabbedPart { get; set; } = -1;
+
         /// <summary>握っている武器: 剛体、拳とつなぐ玉継手、手首の筋肉（角度のサーボ）、前腕に沿わせたときの相対の向き。</summary>
         public HeldWeapon? Held { get; private set; }
 
@@ -3641,6 +3687,20 @@ public sealed partial class Fighter
             {
                 AddWristStops(world, tuning, body);
             }
+        }
+
+        /// <summary>
+        /// 力の抜けた手（今の手の剛体 <see cref="GloveBody"/>。切れたら破片）に物を付ける: <see cref="Wield"/> と同じ向き（物の X = 手の剛体の
+        /// 前腕の向き）で手の点へ置き、同じ固さの玉継手でつなぐ。手首の筋肉は付けない（駆動しない手）。つないだ玉継手を返す。
+        /// </summary>
+        public int WearLoose(PhysicsWorld world, int body, Vector3 gripLocal)
+        {
+            var h = world.GetState(GloveBody);
+            var along = RestOrientation(handle: false);
+            var orientation = Quaternion.Concatenate(along, h.Orientation);
+            world.SetDynamicPose(body, GlovePosition(world) - Vector3.Transform(gripLocal, orientation), orientation);
+            world.SetLinearVelocity(body, h.LinearVelocity);
+            return world.AddBallSocket(GloveBody, body, GloveLocal, gripLocal, frequency: 17.87f, dampingRatio: 1f);
         }
 
         /// <summary>
