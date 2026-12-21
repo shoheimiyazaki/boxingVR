@@ -23,6 +23,7 @@ for k in json.load(open(key, encoding='utf-8')):
     meta, frames, events = cache[b]
     sg._events[:] = events
     r = sg.analyze(meta, frames, events, k['contact'], k['attacker'])
+    sg.attach_intent(r, os.path.join(gdir, b, b + '.geom.jsonl'), frames, events)
     r['id'] = k['id']
     base = os.path.join(out, k['id'])
     json.dump(r, open(base + '.geom.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)

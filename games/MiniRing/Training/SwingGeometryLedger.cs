@@ -15,7 +15,7 @@ namespace MiniRing.Training;
 public sealed class SwingGeometryLedger
 {
     /// <summary>行の形の版（読む側が確かめる）。</summary>
-    public const int Format = 1;
+    public const int Format = 3; // 2: 体ごとの頭・向き・腕の長さ（守りの台帳とつなぐ）。3: 手にはめた物の線分・拳 / 蹴りの当たり・はめる物の接触の名前 f
 
     private readonly BoxingGame _game;
     private readonly TextWriter _out;
@@ -75,6 +75,15 @@ public sealed class SwingGeometryLedger
     private void Fighter(StringBuilder sb, Fighter f)
     {
         sb.Append("{\"con\":").Append(F(f.Consciousness)).Append(",\"down\":").Append(f.IsKnockedDown ? 1 : 0).Append(",\"dead\":").Append(f.IsDead ? 1 : 0);
+        // 守りの台帳（DefenseLedger）の頭から見た位置（HeadVec: 右・上・前 [腕の長さ]）を世界へ戻すための、頭・体の向き・腕の長さ。
+        sb.Append(",\"head\":"); V(sb, f.HeadPosition);
+        sb.Append(",\"yaw\":").Append(F(f.Frame.YawRadians)).Append(",\"reach\":").Append(F(f.ArmReach));
+        // 入力の契約（FighterCommand）の手の目標（世界）と握り: どの入力元（ボクサー・剣士・VR）でも同じ形で、命令と体のずれを読む。名前は本人から見た手。
+        var cmd = f.LastCommand;
+        sb.Append(",\"cmd\":{\"R\":"); V(sb, f.Frame.LocalToWorld(cmd.Left.TargetLocal));
+        sb.Append(",\"L\":"); V(sb, f.Frame.LocalToWorld(cmd.Right.TargetLocal));
+        sb.Append(",\"gripR\":").Append(cmd.Left.Grip ? 1 : 0).Append(",\"gripL\":").Append(cmd.Right.Grip ? 1 : 0).Append('}');
+        sb.Append(",\"tech\":\"").Append(TechniqueText(f)).Append('"');
         sb.Append(",\"parts\":[");
         var first = true;
         foreach (var id in f.AllParts)
@@ -112,7 +121,78 @@ public sealed class SwingGeometryLedger
             }
         }
 
+        // 手にはめた物（グローブ・素手の拳・メリケン・カタール・籠手・トンファー。盾も）: 手首 → 打つ所の線分と、打つ所の速度。拳の打ちも刃と同じ形で読む。
+        sb.Append(",\"hands\":{");
+        var firstHand = true;
+        foreach (var hand in new[] { Hand.Left, Hand.Right })
+        {
+            if (_game.GloveOf(f, hand) is not { } worn)
+            {
+                continue;
+            }
+
+            var ws = _game.World.GetState(worn.Body.BodyId);
+            var mirrored = Weapon.MirroredOn(worn.Kind, hand);
+            var wrist = ws.Position + Vector3.Transform(Weapon.GripOf(worn.Kind, mirrored), ws.Orientation);
+            var knuckle = ws.Position + Vector3.Transform(Weapon.TipOf(worn.Kind), ws.Orientation);
+            var v = ws.LinearVelocity + Vector3.Cross(ws.AngularVelocity, knuckle - ws.Position);
+            sb.Append(firstHand ? "" : ",").Append('"').Append(hand == Hand.Left ? "R" : "L").Append("\":{\"kind\":\"").Append(worn.Kind).Append("\",\"grip\":");
+            firstHand = false;
+            V(sb, wrist);
+            sb.Append(",\"tip\":"); V(sb, knuckle);
+            sb.Append(",\"tipv\":"); V(sb, v);
+            sb.Append('}');
+        }
+
         sb.Append('}');
+
+        sb.Append('}');
+    }
+
+    /// <summary>ボットが今出している技の名前（剣士: 型の名前、ボクサー: 手ごとの技・蹴り・肘）。ボットでなければ空。</summary>
+    private string TechniqueText(Fighter f)
+    {
+        var control = ReferenceEquals(f, _game.Player) ? _game.PlayerControl : _game.CpuControl;
+        if (control is MiniRing.Bots.DisarmedFallback d)
+        {
+            control = _game.WeaponOf(f) is not null ? d.Armed : d.Fists;
+        }
+
+        switch (control)
+        {
+            case MiniRing.Bots.SwordsmanBot sword:
+                return sword.Current?.Name ?? string.Empty;
+            case MiniRing.Bots.BoxerBot boxer:
+                var parts = new List<string>(4);
+                if (boxer.CurrentTechnique(Hand.Left) is { } left)
+                {
+                    parts.Add($"R:{left}");
+                }
+
+                if (boxer.CurrentTechnique(Hand.Right) is { } right)
+                {
+                    parts.Add($"L:{right}");
+                }
+
+                if (boxer.CurrentKick is { } kick)
+                {
+                    parts.Add($"kick:{kick}");
+                }
+
+                if (boxer.CurrentElbow is { } elbow)
+                {
+                    parts.Add($"elbow:{elbow}");
+                }
+
+                if (boxer.CurrentDefense != MiniRing.Bots.Defense.None)
+                {
+                    parts.Add($"def:{boxer.CurrentDefense}"); // 守り（受け・ダック・ウィービング・スリップ…）
+                }
+
+                return string.Join(' ', parts);
+            default:
+                return string.Empty;
+        }
     }
 
     /// <summary>部位の箱: ボクセルの体ならその部位の残ったセルを囲む箱（体の向きのまま、中心だけ世界へ）。</summary>
@@ -214,6 +294,23 @@ public sealed class SwingGeometryLedger
             sb.Append('}');
         }
 
+        foreach (var h in _game.RecentHits)
+        {
+            var a = Side(h.Attacker);
+            var v = Side(h.Victim);
+            if (a < 0 || v < 0)
+            {
+                continue;
+            }
+
+            // 拳・蹴り・肘の当たり（手・脚の名前は本人から見た左右）
+            Sep(sb);
+            sb.Append("{\"e\":\"punch\",\"a\":").Append(a).Append(",\"v\":").Append(v).Append(",\"hand\":\"").Append(h.Hand == Hand.Left ? "R" : "L")
+                .Append("\",\"zone\":\"").Append(h.Zone).Append("\",\"speed\":").Append(F(h.Speed)).Append(",\"mass\":").Append(F(h.ImpactMass))
+                .Append(",\"share\":").Append(F(h.BodyShare)).Append(",\"kick\":").Append(h.Kick ? 1 : 0).Append(",\"elbow\":").Append(h.Elbow ? 1 : 0).Append(",\"p\":"); V(sb, h.Point);
+            sb.Append('}');
+        }
+
         foreach (var c in _game.RecentCuts)
         {
             if (!c.Touched)
@@ -240,7 +337,7 @@ public sealed class SwingGeometryLedger
         return sb.ToString();
     }
 
-    /// <summary>接触の相手の名前: w0 / w1（握る武器）・h0 / h1（柄を握る拳）・s0 / s1（盾など、はめる物）・b0:Head（体の部位）・p（破片・床の物など）。</summary>
+    /// <summary>接触の相手の名前: w0 / w1（握る武器）・h0 / h1（柄を握る拳）・s0 / s1（盾）・f0L など（ほかのはめる物と本人から見た手）・b0:Head（体の部位）・p（破片・床の物など）。</summary>
     private string? Label(Aigis.Physics.Voxels.VoxelBody body)
     {
         for (var side = 0; side < 2; side++)
@@ -262,9 +359,13 @@ public sealed class SwingGeometryLedger
                 }
             }
 
-            if (_game.GloveOf(f, Hand.Left)?.Body == body || _game.GloveOf(f, Hand.Right)?.Body == body)
+            foreach (var hand in new[] { Hand.Left, Hand.Right })
             {
-                return $"s{side}";
+                if (_game.GloveOf(f, hand) is { } worn && worn.Body == body)
+                {
+                    // 盾は s、ほかのはめる物（グローブ・拳・カタール…）は f と本人から見た手
+                    return worn.Kind == WeaponKind.Shield ? $"s{side}" : $"f{side}{(hand == Hand.Left ? "R" : "L")}";
+                }
             }
 
             if (f.Voxels?.PartOf(body.BodyId) is { } part)

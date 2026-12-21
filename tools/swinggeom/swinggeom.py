@@ -22,6 +22,8 @@ PAD_BODY = 0.012   # 刃の太さの半分ほど [m]
 PAD_BLADE = 0.025  # 刃どうしの近さ（両方の刃の太さ）[m]
 NSEG = 14          # 刃の線分を見る点の数
 SUB = 4            # 歩の間を割る数（刃が速いので）
+GLOVE_R = 0.06     # 受けに使う手にはめた物の太さ（半径）[m]: グローブの球の半径ほど
+WHIFF_NEAR = 0.6   # 空振りと数える、打つ物が相手の体へ最も近づいた距離の上限 [m]（遠くで腕を動かしただけは打ちでない）
 
 
 def quat(q):
@@ -50,7 +52,9 @@ def load(path):
                 sh = f.get('shield')
                 if sh:
                     sh = {'c': np.array(sh['c']), 'n': np.array(sh['n']), 'r': sh['r']}
-                fr['f'].append({'con': f['con'], 'down': f['down'], 'parts': parts, 'w': w, 'shield': sh})
+                hands = {k: {'kind': h['kind'], 'grip': np.array(h['grip']), 'guard': np.array(h['grip']), 'tip': np.array(h['tip']), 'tipv': np.array(h['tipv'])} for k, h in f.get('hands', {}).items()}
+                cmd = {k: np.array(f['cmd'][k]) for k in ('L', 'R')} if 'cmd' in f else None
+                fr['f'].append({'con': f['con'], 'down': f['down'], 'parts': parts, 'w': w, 'shield': sh, 'hands': hands, 'cmd': cmd, 'tech': f.get('tech', '')})
             frames.append(fr)
     return meta, frames, events
 
@@ -126,12 +130,20 @@ def first_body_hit(steps, parts, pad=PAD_BODY):
     return None, best[1], best[0]
 
 
+def guard_segments(fv):
+    """受けに使える線分: 握る刃。刃が無ければ両手にはめた物（グローブ・拳…、手首 → 打つ所）。"""
+    if fv.get('w') is not None and 'grip' in fv['w']: return [fv['w']]
+    # 手にはめた物は太い（グローブの半径およそ 6 cm、拳・カタールはもっと細いが同じ値で近づける）
+    return [dict(h, r=GLOVE_R) for h in fv.get('hands', {}).values() if h.get('kind') != 'Shield']
+
+
 def first_guard_contact(steps, w, sh):
-    """止めた受けの刃（握り〜切っ先）・盾に、道の刃が最初に触れる時刻。"""
+    """止めた受けの刃（握り〜切っ先。線分の並びでもよい）・盾に、道の刃が最初に触れる時刻。"""
+    segs = [] if w is None else (w if isinstance(w, list) else [w])
     for t, g, tp in steps:
-        if w is not None:
-            d, s, u = seg_seg(g, tp, w['grip'], w['tip'])
-            if d < PAD_BLADE: return t, 'blade', u
+        for seg in segs:
+            d, s, u = seg_seg(g, tp, seg['grip'], seg['tip'])
+            if d < PAD_BLADE + seg.get('r', 0.0): return t, 'blade', u
         if sh is not None:
             for p in [g + (tp - g) * (i / (NSEG - 1)) for i in range(NSEG)]:
                 if near_disk(p, sh, PAD_BODY): return t, 'shield', None
@@ -143,40 +155,139 @@ def pname(part):
     return part['k'] + ('' if part['s'] == '-' else f"({'左' if part['s'] == 'L' else '右'})")
 
 
-def strikes(frames, events, gap=0.3):
-    """打ちの一覧: 刃が相手の体・刃・盾に触れた出来事を、打ち手ごとに gap で区切る。"""
+def tool_ids(a, tool):
+    """打つ物の接触の名前: blade = 握る武器、L / R = その手にはめた物（グローブ・拳・カタール…）、kickL / kickR = 脚。"""
+    if tool == 'blade': return {f'w{a}'}
+    if tool in ('L', 'R'): return {f'f{a}{tool}'}
+    return {f'b{a}:Foot', f'b{a}:Shin', f'b{a}:Toe'}
+
+
+def with_tool(frames, a, tool):
+    """打ち手 a の 'w'（打つ線分）を、手にはめた物（手首 → 打つ所）か脚（脛の上 → 足）に差し替えた写し。blade ならそのまま。"""
+    if tool == 'blade': return frames
+    out = []
+    prev = None
+    for fr in frames:
+        fs = [dict(f) for f in fr['f']]
+        f = fs[a]
+        if tool in ('L', 'R'):
+            f['w'] = f['hands'].get(tool)
+        else:
+            side = tool[-1]
+            shin = next((p for p in f['parts'] if p['k'] == 'Shin' and p['s'] == side and not p['d']), None)
+            foot = next((p for p in f['parts'] if p['k'] == 'Foot' and p['s'] == side and not p['d']), None)
+            if shin is None or foot is None: f['w'] = None
+            else:
+                ax = int(np.argmax(shin['h'])); e = shin['R'][:, ax] * shin['h'][ax]
+                ends = [shin['c'] + e, shin['c'] - e]
+                top = max(ends, key=lambda q: np.linalg.norm(q - foot['c']))
+                f['w'] = {'guard': top, 'grip': top, 'tip': foot['c'], 'tipv': foot['v']}
+        out.append({'t': fr['t'], 'f': fs})
+    if tool not in ('L', 'R'):
+        # 脚の速さは部位の中心の速さでは足りない（脛で当たる回し蹴り）: 線分の両端の位置の差から、速い方の端の速さを打つ先の速さにする
+        for k in range(1, len(out)):
+            w0, w1 = out[k - 1]['f'][a]['w'], out[k]['f'][a]['w']
+            if w0 is None or w1 is None: continue
+            dt = out[k]['t'] - out[k - 1]['t']
+            vt, vg = (w1['tip'] - w0['tip']) / dt, (w1['guard'] - w0['guard']) / dt
+            w1['tipv'] = vt if np.linalg.norm(vt) >= np.linalg.norm(vg) else vg
+    return out
+
+
+def guess_tool(frames, events, a, T):
+    """T の近くの打ち手 a の当たり・接触から、打った物を決める（拳・蹴りの当たりがあればそれ、無ければ握る武器、無ければ速い方の手）。"""
+    near = sorted((e for e in events if abs(e['t'] - T) <= 0.15), key=lambda e: abs(e['t'] - T))
+    # 当たりの出来事（拳・蹴り・刃）を先に: 近くの接触は組んだ手が乗っているだけのことがある
+    for e in near:
+        if e['e'] == 'punch' and e['a'] == a:
+            return ('kick' + e['hand']) if e['kick'] else e['hand']
+        if e['e'] == 'hit' and e['a'] == a:
+            return 'blade'
+    for e in near:
+        if e['e'] == 'touch' and e['approach'] >= 1.0:
+            for me in (e['A'], e['B']):
+                if me == f'w{a}': return 'blade'
+                if me.startswith(f'f{a}'): return me[-1]
+    f = frames[at(frames, T)]['f'][a]
+    if 'kick' in f.get('tech', '') or 'kick' in frames[at(frames, T - 0.2)]['f'][a].get('tech', ''):
+        # 蹴りの技の最中: 速い方の足
+        sp = {s_: float(np.linalg.norm(p['v'])) for p in f['parts'] if p['k'] == 'Foot' for s_ in [p['s']]}
+        return 'kick' + max(sp, key=sp.get) if sp else 'kickL'
+    if f['w'] is not None: return 'blade'
+    hs = {k: float(np.linalg.norm(h['tipv'])) for k, h in f['hands'].items()}
+    return max(hs, key=hs.get) if hs else 'R'
+
+
+TOOL_NAME = {'w': '刃', 'f': '手'}
+
+
+def strikes(frames, events, gap=0.3, rest=1.0):
+    """打ちの一覧: 打つ物（刃・手にはめた物・脚）が相手の体・刃・盾・手に触れた出来事と、拳・蹴りの当たりを、打ち手ごとに gap で区切る。
+    近づく速さが rest [m/s] より遅い接触（組んで乗せているだけ・押し合い）は数えない。"""
     out = []
     for e in events:
-        if e['e'] == 'hit': out.append((e['t'], e['a'], 'hit ' + e['part']))
-        elif e['e'] == 'touch':
+        if e['e'] == 'hit': out.append((e['t'], e['a'], '刃の当たり ' + e['part']))
+        elif e['e'] == 'punch': out.append((e['t'], e['a'], ('蹴り' if e['kick'] else '肘' if e['elbow'] else '拳') + ('左' if e['hand'] == 'L' else '右') + ' ' + e['zone'] + f" {e['speed']:.1f} m/s"))
+        elif e['e'] == 'touch' and e['approach'] >= rest:
             for me, other in ((e['A'], e['B']), (e['B'], e['A'])):
-                if me[:1] == 'w' and other[:1] in 'wsb' and other[1:2] != me[1:2]:
-                    out.append((e['t'], int(me[1]), 'touch ' + other)); break
-    out.sort()
+                if me[:1] in 'wf' and other[:1] in 'wsbhf' and other[1:2] != me[1:2]:
+                    who = TOOL_NAME[me[0]] + ('' if me[0] == 'w' else ('左' if me[-1] == 'L' else '右'))
+                    out.append((e['t'], int(me[1]), f"{who}→{other}")); break
+    # 空振り: 打つ物（刃、無ければ両手）の速さの山が 6 m/s 以上の振りで、相手の何にも触れなかったもの（山の時刻で並べる）
+    for side in (0, 1):
+        tools = ['blade'] if frames[0]['f'][side]['w'] is not None else sorted(frames[0]['f'][side]['hands'].keys())
+        for tool in tools:
+            run = []
+            for fr in frames:
+                f = fr['f'][side]
+                w = f['w'] if tool == 'blade' else f['hands'].get(tool)
+                sp = 0.0 if w is None else float(np.linalg.norm(w['tipv']))
+                if sp >= 2.5: run.append((fr['t'], sp)); continue
+                if run and max(x[1] for x in run) >= 6.0:
+                    t0, t1 = run[0][0], run[-1][0]
+                    tp = max(run, key=lambda x: x[1])[0]
+                    fp = frames[at(frames, tp)]['f']
+                    wp = fp[side]['w'] if tool == 'blade' else fp[side]['hands'].get(tool)
+                    near_body = wp is not None and min(box_dist(p, q) for p in [wp['guard'] + (wp['tip'] - wp['guard']) * k / 4 for k in range(5)]
+                                                       for q in fp[1 - side]['parts'] if not q['d']) <= WHIFF_NEAR
+                    if near_body and not any(t0 - 0.02 <= t <= t1 + 0.1 and a == side for t, a, _ in out):
+                        out.append((tp, side, f"空振り（{'刃' if tool == 'blade' else '手' + ('左' if tool == 'L' else '右')}、山 {max(x[1] for x in run):.0f} m/s）"))
+                run = []
     merged = []
-    for t, a, what in out:
-        if merged and merged[-1][1] == a and t - merged[-1][2] < gap:
-            merged[-1][3].append(what); merged[-1][2] = t
-        else:
-            merged.append([t, a, t, [what]])
+    for side in (0, 1):
+        last = None
+        for t, a, what in sorted(x for x in out if x[1] == side):
+            if last is not None and t - last[2] < gap:
+                last[3].append(what); last[2] = t
+            else:
+                last = [t, a, t, [what]]; merged.append(last)
+    merged.sort()
     return merged
 
 
-def contacts_of(events, a, v, t0, t1):
-    """打ち手 a の刃が受け手 v の何かに触れた出来事（時刻順）: (t, 種類, 出来事)。種類は 体:<部位>・当たり:<部位>・刃・拳・盾。"""
+def contacts_of(events, a, v, t0, t1, tool='blade'):
+    """打ち手 a の打つ物（tool）が受け手 v の何かに触れた出来事（時刻順）: (t, 種類, 出来事)。
+    種類は 体:<部位>・当たり:<部位 / 区分>・刃・拳（柄を握る拳）・盾・手の物（受け手の手にはめた物: グローブ・カタール・トンファー…）。"""
+    me = tool_ids(a, tool)
     out = []
     for e in events:
         if not (t0 - 1e-6 <= e['t'] <= t1 + 1e-6): continue
-        if e['e'] == 'hit' and e['a'] == a and e['v'] == v:
+        if e['e'] == 'hit' and e['a'] == a and e['v'] == v and tool == 'blade':
             out.append((e['t'], '当たり:' + e['part'], e))
+        elif e['e'] == 'punch' and e['a'] == a and e['v'] == v and tool != 'blade':
+            same = (('kick' + e['hand']) == tool) if e['kick'] else (e['hand'] == tool)
+            if same: out.append((e['t'], '当たり:' + e['zone'], e))
         elif e['e'] == 'touch':
             pair = {e['A'], e['B']}
-            if f'w{a}' not in pair: continue
-            other = (pair - {f'w{a}'}) or {f'w{a}'}
-            o = next(iter(other))
+            mine = pair & me
+            if not mine: continue
+            rest = pair - mine
+            if not rest: continue
+            o = next(iter(rest))
             if o == f'w{v}': out.append((e['t'], '刃', e))
             elif o == f'h{v}': out.append((e['t'], '拳', e))
             elif o == f's{v}': out.append((e['t'], '盾', e))
+            elif o.startswith(f'f{v}'): out.append((e['t'], '手の物', e))
             elif o.startswith(f'b{v}:'): out.append((e['t'], '体:' + o.split(':')[1], e))
     out.sort(key=lambda x: x[0])
     return out
@@ -200,26 +311,52 @@ def swing_start(frames, a, anchor, pre, still, lull=0.15):
     return frames[j]['t'], peak
 
 
+def attack_tech(frames, a, t0, t1):
+    """振りの間に出ていた攻めの技の名前（守り def: を除く。無ければ守りの名前も）。"""
+    seen = []
+    for i in range(at(frames, t0), at(frames, t1) + 1):
+        for x in frames[i]['f'][a].get('tech', '').split():
+            if x not in seen: seen.append(x)
+    attack = [x for x in seen if not x.startswith('def:')]
+    return ' '.join(attack or seen)
+
+
+def closest_approach(frames, a, v, t0, t1):
+    """空振り: 打ち手の刃が受け手の体へ最も近づいた時刻。"""
+    best = (1e9, t0)
+    for i in range(at(frames, t0), at(frames, t1) + 1):
+        w = frames[i]['f'][a]['w']
+        if w is None: continue
+        d = min(box_dist(p, q) for p in blade_pts(w) for q in frames[i]['f'][v]['parts'] if not q['d'])
+        if d < best[0]: best = (d, frames[i]['t'])
+    return best[1]
+
+
 def along(seg_a, seg_b, p):
     """点 p の、線分 a→b に沿った割合（0 = a、1 = b。範囲の外もそのまま）。"""
     d = seg_b - seg_a
     return float((p - seg_a) @ d / (d @ d + 1e-12))
 
 
-def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5):
+def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5, tool=None):
     v = 1 - a
-    near = contacts_of(events, a, v, T - 0.15, T + 0.15)
-    anchor = near[0][0] if near else T
+    tool = tool or guess_tool(frames, events, a, T)
+    frames = with_tool(frames, a, tool)
+    near = contacts_of(events, a, v, T - 0.15, T + 0.15, tool)
+    # 触れていない打ち（空振り）は、与えた時刻（速さの山）の後ろだけで最も近づいた時を取る（前の打ちへ戻らない）
+    anchor = near[0][0] if near else closest_approach(frames, a, v, T, T + 0.3)
     ts, peak = swing_start(frames, a, anchor, pre, still)
-    seq = contacts_of(events, a, v, ts, anchor + post)
+    ts = min(ts, anchor - 0.1)  # 道を引けるよう、少なくとも 0.1 s 前から
+    seq = contacts_of(events, a, v, ts, anchor + post, tool)
     first = seq[0] if seq else None
-    t_end = first[0] if first else T
+    t_end = first[0] if first else anchor  # 触れていない打ちは最も近づいた時
+    ts = min(ts, t_end - 0.1)  # 振りの始まりの直後から触れている（乗せたまま）打ちも、道を 0.1 s は引く
     hits = [x for x in seq if x[1].startswith('当たり:')]
     t_hit = hits[0][0] if hits else None
-    guards = [x for x in seq if x[1] in ('刃', '拳', '盾')]
+    guards = [x for x in seq if x[1] in ('刃', '拳', '盾', '手の物')]
     t_touch = guards[0][0] if guards else None
     touches = [guards[0][2]] if guards else []
-    own_hits = [e for e in events if e['e'] == 'hit' and e['a'] == v and ts - 0.02 <= e['t'] <= anchor + post]
+    own_hits = [e for e in events if e['e'] in ('hit', 'punch') and e['a'] == v and ts - 0.02 <= e['t'] <= anchor + post]
     full = path(frames, a, ts, t_end, extend=0.12)
     # 狙い: 受け手の体をいろいろな時刻で止めて通す
     frozen = []
@@ -236,7 +373,7 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5):
     while tf <= t_end + 1e-6:
         fv = frames[at(frames, tf)]['f'][v]
         steps = [s for s in full if s[0] >= tf - 1e-6]
-        tg, what, u = first_guard_contact(steps, fv['w'], fv['shield'])
+        tg, what, u = first_guard_contact(steps, guard_segments(fv), fv['shield'])
         tb, _, _ = first_body_hit(steps, frames[at(frames, tf)]['f'][v]['parts'])
         cover.append({'freeze': round(tf, 3), 'covers': bool(tg is not None and (tb is None or tg <= tb)), 'by': what})
         tf += 0.05
@@ -260,7 +397,7 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5):
     if hits:
         e = hits[0][2]; p = np.array(e['p'])
         fr_h = frames[at(frames, hits[0][0])]
-        cands = [q for q in fr_h['f'][v]['parts'] if q['k'] == e['part']]
+        cands = [q for q in fr_h['f'][v]['parts'] if q['k'] == e.get('part')]
         if cands:
             q = min(cands, key=lambda q: box_dist(p, q) + np.linalg.norm(p - q['c']) * 1e-3)
             loc = (q['R'].T @ (p - q['c'])) / q['h']
@@ -295,7 +432,7 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5):
             fr_p = frames[at(frames, max(ts, t_end - 0.04))]['f'][a]['w']
             dt = fr_c['t'] - frames[at(frames, max(ts, t_end - 0.04))]['t']
             vb = ((g0 + (t0_ - g0) * u) - (fr_p['guard'] + (fr_p['tip'] - fr_p['guard']) * u)) / dt if fr_p is not None and dt > 0 else wa_['tipv']
-            if first[1] in ('刃', '拳', '盾'):
+            if first[1] in ('刃', '拳', '盾', '手の物'):
                 wv2 = fr_c['f'][v]['w']; wv1 = frames[at(frames, max(ts, t_end - 0.04))]['f'][v]['w']
                 uv = along(wv2['guard'], wv2['tip'], p) if wv2 is not None else 0
                 vv = ((wv2['guard'] + (wv2['tip'] - wv2['guard']) * uv) - (wv1['guard'] + (wv1['tip'] - wv1['guard']) * uv)) / dt if wv2 is not None and wv1 is not None and dt > 0 else np.zeros(3)
@@ -309,7 +446,11 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5):
                 closing = {'total_mps': round(float(n), 1), 'blade_mps': round(float(vb @ d), 1), 'victim_mps': round(float(-vv @ d), 1)}
     # 分け: 打ち手の刃が最初に触れた物で決める
     turned = deflect is not None and (deflect['angle_deg'] >= 30 or deflect['speed_after'] < 0.5 * deflect['speed_before'])
-    if first is None:
+    if not full:
+        outcome = '道が引けない（打つ物を持っていなかった）'
+    elif first is not None and peak < still:
+        outcome = f"押し当て（振っていない: 速さの山 {peak:.1f} m/s）で{first[1].replace('当たり:', '当たり ')}"
+    elif first is None:
         outcome = 'かわした（止めた体なら入る道）' if aim['hit_t'] is not None else '道が外れていた（止めた体にも入らない）'
     elif first[1].startswith('当たり:') or first[1].startswith('体:'):
         outcome = '入った' if t_hit is not None else '体に触れた（削らず）'
@@ -319,13 +460,14 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5):
         outcome = f'{first[1]}で止めた（向きが変わった）' if turned else f'{first[1]}に触れて外れた（向きは変わらず）'
     first_cover = next((c['freeze'] for c in cover if c['covers']), None)
     return {
-        'meta': {k: meta.get(k) for k in ('red', 'blue', 'seed')}, 'attacker': a, 'victim': v,
+        'meta': {k: meta.get(k) for k in ('red', 'blue', 'seed')}, 'attacker': a, 'victim': v, 'tool': tool,
+        'tech': {'attacker': attack_tech(frames, a, ts, t_end), 'victim': frames[at(frames, t_end)]['f'][v].get('tech', '')},
         'swing_start': round(ts, 3), 'contact': round(t_end, 3), 'outcome': outcome,
         'swing_peak_mps': round(peak, 1), 'sequence': [{'t': round(x[0] - t_end, 3), 'what': x[1]} for x in seq[:12]],
-        'actual': {'hit': None if t_hit is None else {'t': round(t_hit, 3), 'part': hits[0][2]['part'], 'zone': hits[0][2]['zone'], 'speed': hits[0][2]['speed'], 'local': hit_local},
+        'actual': {'hit': None if t_hit is None else {'t': round(t_hit, 3), 'part': hits[0][2].get('part', hits[0][2]['zone']), 'zone': hits[0][2]['zone'], 'speed': hits[0][2]['speed'], 'local': hit_local},
                    'touch': None if t_touch is None else {'t': round(t_touch, 3), 'with': guards[0][1],
                                                          'approach': touches[0]['approach'], 'on_victim_blade_from_guard': touch_at, 'on_attacker_blade_from_guard': touch_on_attacker},
-                   'victim_own_hits': [{'t': round(e['t'] - t_end, 3), 'part': e['part']} for e in own_hits]},
+                   'victim_own_hits': [{'t': round(e['t'] - t_end, 3), 'part': e.get('part', e['zone'])} for e in own_hits]},
         'aim': frozen, 'guard_cover': cover, 'first_cover': first_cover,
         'deflect': deflect, 'victim_tip_toward_attacker_mps': toward, 'aimed_part_moved_m': moved,
         'consciousness': {'victim': frames[at(frames, t_end - 0.02)]['f'][v]['con'], 'attacker': frames[at(frames, t_end - 0.02)]['f'][a]['con']},
@@ -333,11 +475,17 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=2.5):
     }
 
 
+def noun(r):
+    t = r.get('tool', 'blade')
+    return '刃' if t == 'blade' else ('拳' if t in ('L', 'R') else '足')
+
+
 def words(r):
     a = r['aim'][0]
+    n = noun(r)
     L = [f"## {r['meta']['red']}（赤）- {r['meta']['blue']}（青） 種 {r['meta']['seed']}: {'赤' if r['attacker'] == 0 else '青'}の打ち",
-         f"- 分け: **{r['outcome']}**（振りの始まり {r['swing_start']:.2f} s → 触れる・当たる {r['contact']:.2f} s、切っ先の速さの山 {r.get('swing_peak_mps', 0):.1f} m/s）",
-         f"- 狙い（受け手を振りの始まりの形で止めたとき）: " + (f"{a['part']} に {a['hit_t']:.2f} s に入る道" if a['hit_t'] is not None else f"体に届かない道（最も近い {a['part']} まで {a['gap_m']:.2f} m）")]
+         f"- 打つ物: {n}（{r.get('tool','blade')}）　技: 攻め {r.get('tech',{}).get('attacker','') or '-'}\n- 分け: **{r['outcome']}**（振りの始まり {r['swing_start']:.2f} s → 触れる・当たる {r['contact']:.2f} s、打つ先の速さの山 {r.get('swing_peak_mps', 0):.1f} m/s）",
+         f"- 狙い（受け手を振りの始まりの形で止めたとき）: " + (f"{a['part']} に {a['hit_t']:.2f} s に入る道" if a['hit_t'] is not None else ("道が引けない（打つ物の位置が無い）" if a['gap_m'] >= 1e8 else f"体に届かない道（最も近い {a['part']} まで {a['gap_m']:.2f} m）"))]
     for f in r['aim'][1:]:
         L.append(f"  - 当たる {f['lead']:.1f} s 前の形で止めると: " + (f"{f['part']} に入る" if f['hit_t'] is not None else f"入らない（{f['part']} まで {f['gap_m']:.2f} m）"))
     act = r['actual']
@@ -350,21 +498,27 @@ def words(r):
     if act['touch']:
         t = act['touch']
         pos = '' if t['on_victim_blade_from_guard'] is None else f"、受け手の刃の鍔から {t['on_victim_blade_from_guard']:.0%}（負 = 柄・拳の側）"
-        pa = '' if t.get('on_attacker_blade_from_guard') is None else f"、打ち手の刃の鍔から {t['on_attacker_blade_from_guard']:.0%}"
+        pa = '' if t.get('on_attacker_blade_from_guard') is None else f"、打ち手の{n}の根元から {t['on_attacker_blade_from_guard']:.0%}"
         L.append(f"- 受け手の{t['with']}に触れた: {t['t']:.2f} s、近づく速さ {t['approach']:.1f} m/s{pos}{pa}")
     if r.get('sequence'):
-        L.append("- 打ち手の刃が触れた順（触れる時から s）: " + '、'.join(f"{x['t']:+.2f} {x['what']}" for x in r['sequence']))
-    if r['deflect']: L.append(f"- 触れる前後の打ち手の切っ先: 向きが {r['deflect']['angle_deg']:.0f}° 変わり、速さ {r['deflect']['speed_before']:.1f} → {r['deflect']['speed_after']:.1f} m/s")
+        L.append(f"- 打ち手の{n}が触れた順（触れる時から s）: " + '、'.join(f"{x['t']:+.2f} {x['what']}" for x in r['sequence']))
+    if r['deflect']: L.append(f"- 触れる前後の打ち手の打つ先: 向きが {r['deflect']['angle_deg']:.0f}° 変わり、速さ {r['deflect']['speed_before']:.1f} → {r['deflect']['speed_after']:.1f} m/s")
     L.append(f"- 受けの覆い（受け手の刃・盾をその時刻の形で止めたら、体より先に道に当たるか）: " + (f"{r['first_cover']:.2f} s の形から覆う" if r['first_cover'] is not None else "どの時刻の形でも覆わない"))
     if act['victim_own_hits']: L.append(f"- 受け手自身の刃も相手に当たった: " + ', '.join(f"{h['t']:+.2f} s {h['part']}" for h in act['victim_own_hits']))
     if r['victim_tip_toward_attacker_mps'] is not None: L.append(f"- 受け手の切っ先が打ち手の胸へ向かう速さ（当たる 0.2 s 前から）: {r['victim_tip_toward_attacker_mps']:+.1f} m/s")
     if r['aimed_part_moved_m'] is not None: L.append(f"- 狙われた部位が振りの間に動いた距離: {r['aimed_part_moved_m']:.2f} m")
-    if r.get('closing'): c = r['closing']; L.append(f"- 触れた点で近づく速さ {c['total_mps']:.1f} m/s = 打ち手の刃 {c['blade_mps']:+.1f} + 受け手（体・刃）が寄った分 {c['victim_mps']:+.1f}")
+    if r.get('closing'): c = r['closing']; L.append(f"- 触れた点で近づく速さ {c['total_mps']:.1f} m/s = 打ち手の{n} {c['blade_mps']:+.1f} + 受け手（体・刃）が寄った分 {c['victim_mps']:+.1f}")
     L.append(f"- 意識（触れる直前）: 受け手 {r['consciousness']['victim']:.2f}、打ち手 {r['consciousness']['attacker']:.2f}")
+    if r.get('intent'):
+        import intent as it
+        L.append("### 脳 → 命令 → 体 → 結果")
+        L.extend('- ' + x for x in it.brain_text(r['intent']))
+        L.extend('- ' + x for x in r['intent']['diagnosis'])
     return '\n'.join(L) + '\n'
 
 
 def draw(r, frames, out):
+    frames = with_tool(frames, r['attacker'], r.get('tool', 'blade'))
     import matplotlib; matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     from matplotlib import cm
@@ -406,6 +560,10 @@ def draw(r, frames, out):
                 n_ = sh['n'] / np.linalg.norm(sh['n']); u = np.cross(n_, [0, 1, 0]); u = u / (np.linalg.norm(u) + 1e-9); w_ = np.cross(n_, u)
                 ring = [L(sh['c'] + sh['r'] * (math.cos(q) * u + math.sin(q) * w_)) for q in np.linspace(0, 2 * math.pi, 24)]
                 ax.plot([p[i] for p in ring], [p[j] for p in ring], color='green', lw=0.6, alpha=0.5)
+        if r.get('intent') and r['intent']['attacker'].get('command_trail'):
+            for n, (t_, g_, tp_) in enumerate(r['intent']['attacker']['command_trail']):
+                if n % 3: continue
+                g, t = L(np.array(g_)), L(np.array(tp_)); ax.plot([g[i], t[i]], [g[j], t[j]], color='gray', lw=0.8, ls=':', alpha=0.8)
         act = r['actual']
         if act['hit']:
             e = next((e for e in _events if e['e'] == 'hit' and abs(e['t'] - act['hit']['t']) < 1e-4 and e['a'] == a), None)
@@ -427,28 +585,45 @@ def draw(r, frames, out):
         sa.append(np.linalg.norm(wa['tipv'])); sv.append(np.linalg.norm(wv['tipv']) if wv is not None else np.nan)
     ax.plot(T, dh, label='打ち手の刃 → 受け手の頭 [m]', color='crimson'); ax.plot(T, dc, label='→ 受け手の胸 [m]', color='orange')
     ax.plot(T, db, label='打ち手の刃 ↔ 受け手の刃 [m]', color='teal'); ax.axvline(0, color='k', lw=0.8); ax.axvline(ts - tc, color='gray', ls=':')
+    if r.get('intent'):
+        V = r['intent']['victim']
+        for key, lab, col in (('threat_seen', '見えた', 'red'), ('decided_defense', '守りを決めた', 'black'), ('command_covers', '命令がふさぐ', 'gray'), ('actual_covers', '刃がふさぐ', 'green')):
+            if V.get(key) is not None:
+                ax.axvline(V[key] - tc, color=col, lw=1.2, ls='-.'); ax.text(V[key] - tc, ax.get_ylim()[1] * 0.95, lab, color=col, fontsize=8, rotation=90, va='top')
     ax.set_xlabel('当たる・触れる時から [s]（点線 = 振りの始まり）'); ax.set_ylabel('距離 [m]'); ax.grid(alpha=0.3)
     ax2 = ax.twinx(); ax2.plot(T, sa, color='purple', ls='--', lw=0.8, label='打ち手の切っ先の速さ [m/s]'); ax2.plot(T, sv, color='blue', ls='--', lw=0.8, label='受け手の切っ先の速さ [m/s]')
     ax2.set_ylabel('速さ [m/s]')
     h1, l1 = ax.get_legend_handles_labels(); h2, l2 = ax2.get_legend_handles_labels(); ax.legend(h1 + h2, l1 + l2, fontsize=8, loc='upper left')
     axt = fig.add_subplot(gs[1, 2]); axt.axis('off')
     axt.text(0, 1, words(r).replace('## ', '').replace('**', ''), va='top', fontsize=8, wrap=True)
-    fig.suptitle('刃の軌道（打ち手 = 太線、色は時刻: 紫 → 黄、受け手の刃 = 青緑系、盾 = 緑の輪）  受け手の体: 実線 = 当たる時、破線 = 振りの始まり  × = 体への当たり、★ = 刃・盾に触れた所', fontsize=10)
+    fig.suptitle('刃の軌道（打ち手 = 太線、色は時刻: 紫 → 黄、灰の点線 = 打ち手の命令の刃、受け手の刃 = 青緑系、盾 = 緑の輪）  受け手の体: 実線 = 当たる時、破線 = 振りの始まり  × = 体への当たり、★ = 刃・盾に触れた所', fontsize=10)
     fig.tight_layout(); fig.savefig(out, dpi=80); plt.close(fig)
 
 
 _events = []
+
+
+def attach_intent(r, geom_path, frames, events, ledger=None):
+    """守りの台帳（既定は記録の隣の <名前>.defense.jsonl）があれば、脳 → 命令 → 体 → 結果 の読みを r['intent'] に足す。"""
+    import intent as it
+    ledger = ledger or geom_path.replace('.geom.jsonl', '.defense.jsonl')
+    if not os.path.exists(ledger): return r
+    poses = it.fighter_raw(geom_path)
+    if not any(p is not None and p[0] is not None for p in list(poses.values())[:1]): return r
+    r['intent'] = it.analyze(r, with_tool(frames, r['attacker'], r.get('tool', 'blade')), events, it.load_ledger(ledger), poses)
+    return r
 
 if __name__ == '__main__':
     args = sys.argv[1:]
     meta, frames, events = load(args[0]); _events[:] = events
     if '--list' in args:
         for t0, a, t1, what in strikes(frames, events):
-            print(f"{t0:7.2f}〜{t1:6.2f} s  {'赤' if a == 0 else '青'}の刃: {', '.join(dict.fromkeys(what))}")
+            print(f"{t0:7.2f}〜{t1:6.2f} s  {'赤' if a == 0 else '青'}: {', '.join(dict.fromkeys(what))}")
         sys.exit(0)
     def opt(n, d=None): return args[args.index(n) + 1] if n in args else d
     T, a = float(opt('--at')), int(opt('--attacker'))
-    r = analyze(meta, frames, events, T, a, float(opt('--pre', 1.2)), float(opt('--post', 0.25)))
+    r = analyze(meta, frames, events, T, a, float(opt('--pre', 1.2)), float(opt('--post', 0.25)), tool=opt('--tool'))
+    attach_intent(r, args[0], frames, events, opt('--ledger'))
     out = opt('--out', os.path.splitext(args[0])[0] + f'.{T:.2f}')
     json.dump(r, open(out + '.geom.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     open(out + '.geom.md', 'w', encoding='utf-8').write(words(r))
