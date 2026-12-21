@@ -399,6 +399,56 @@ public static class WeaponDefense
             }
         }
 
+        if (defense.Overhead && ReadOverhead(lines, top, bottom, defense, reach) is { } overhead && (best is null || overhead.Time < best.Value.Time))
+        {
+            best = overhead;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// 頭の上から降る刃の読み（<see cref="SwordDefense.Overhead"/>）: 振りは肩を中心にした弧（<see cref="WeaponLine.Predict"/> の arc）として進め、頭の高さより上
+    /// （頭の高さ − 半腕より上）の点が頭へ <see cref="SwordDefense.Margin"/> より近づく初めての所を返す。まっすぐに進めた読み（<see cref="Read"/>）は、真上から踏み込んで
+    /// 振り下ろされる刃を「頭の上を通り過ぎる」と読み、当たる 0.06 秒前まで見つけない。弧の読みを使うのは頭の上の領域だけ（弧の読みを体の全体に使うと、斜めに動く体・
+    /// 曲がる先を外して自分を斬ることが増えた: §10）。種類の分岐は無く、高さと近さの連続の量だけ。
+    /// </summary>
+    private static WeaponThreat? ReadOverhead(IReadOnlyList<WeaponLine> lines, Vector3 top, Vector3 bottom, SwordDefense defense, float reach)
+    {
+        WeaponThreat? best = null;
+        foreach (var line in lines)
+        {
+            if (line.Length < 1e-4f || line.SwingSpeed < defense.ThreatSpeed * reach)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < LineSamples; i++)
+            {
+                var s = i / (float)(LineSamples - 1);
+                for (var k = 0; k <= TimeSamples; k++)
+                {
+                    var tau = defense.Horizon * k / TimeSamples;
+                    if (best is { } b && tau > b.Time)
+                    {
+                        break;
+                    }
+
+                    var p = line.Predict(s, tau, true);
+                    if (Vector3.Distance(p, line.Shoulder) > line.LimitAt(s))
+                    {
+                        break;
+                    }
+
+                    if (p.Y >= top.Y - (0.5f * reach) && Vector3.Distance(p, top) < defense.Margin * reach)
+                    {
+                        best = new WeaponThreat(p, line.PredictVelocity(s, tau, true), tau, ClosestOnSegment(p, top, bottom), s, line, true);
+                        break;
+                    }
+                }
+            }
+        }
+
         return best;
     }
 
