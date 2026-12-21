@@ -118,6 +118,21 @@ public sealed class DefenseLedgerTests
     }
 
     [TestMethod]
+    public void OneBout_HasAtMostOneDecidingStrike_AndItIsTheLastHitBeforeTheFall()
+    {
+        // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）。種 9005 は konrad の頭への打ちで jin が倒れる。
+        var (_, _, strikes, ledger) = Run(withLedger: true);
+        var summary = DefenseSummary.Of(ledger!);
+        Assert.IsTrue(summary.Counts.GetValueOrDefault("決着の打ち") <= 1);
+        var falls = ledger!.Events.Where(e => e.Kind is DefenseEvent.Down or DefenseEvent.Death).GroupBy(e => e.Victim).ToDictionary(g => g.Key, g => g.Min(e => e.T));
+        var decider = DefenseSummary.Decider(strikes!, falls);
+        Assert.IsNotNull(decider, "種 9005 は倒れて終わる");
+        Assert.IsTrue(decider.ToHead && decider.FromAbove, "種 9005 の決着は頭へ上から");
+        var fell = falls.Values.Min();
+        Assert.IsFalse(strikes!.Any(s => s.Hit is { } h && h.Victim == decider.Hit!.Victim && h.T > decider.Hit.T && h.T <= fell + 1e-4f), "決着の打ちの後、倒れるまでに同じ側が受けた打ちは無い");
+    }
+
+    [TestMethod]
     public void TheSensitivityTable_JudgesWithTheScaledTolerance()
     {
         // 回帰: 感度の表が基準の許容値で決めた判定を数え、どの倍率でも同じ件数になっていた。

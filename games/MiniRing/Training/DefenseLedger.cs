@@ -101,8 +101,8 @@ public sealed record DefenseStrike(
     /// <summary>上から（当たりの振りの向きの下向き成分 &gt; 0.5、2026-12-19 の §23 と同じ）。</summary>
     public bool FromAbove => Hit is { } h && -h.Swing.Up > 0.5f;
 
-    /// <summary>頭へ当たった。</summary>
-    public bool ToHead => Hit is { Part: "Head" };
+    /// <summary>頭（と首）へ当たった（§23・§29 の数え `agg2.py` と同じく首も含める）。</summary>
+    public bool ToHead => Hit is { Part: "Head" or "Neck" };
 }
 
 /// <summary>台帳・動画に焼き込む版の印。</summary>

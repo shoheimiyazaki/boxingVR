@@ -295,13 +295,13 @@ internal sealed class FrameRecorder : IDisposable
         {
             var cornerWidth = Footer is null ? 500f : _width - 64f;
             shapes.Add(new UiShapeDraw(new Vector2(_width - 12f - (cornerWidth / 2f), _height - (Footer is null ? 50f : 74f)), new Vector2(cornerWidth, 44f), Panel, new Vector4(10f)));
-            text.Add(new(corner, new Vector2(_width - 32f, _height - (Footer is null ? 40f : 66f)), Footer is null ? 30f : 24f, White, TextAnchor.Right));
+            text.Add(new(corner, new Vector2(_width - 32f, _height - (Footer is null ? 40f : 88f)), Footer is null ? 30f : 24f, White, TextAnchor.Right));
         }
 
         if (Footer is { Length: > 0 } footer)
         {
             shapes.Add(new UiShapeDraw(new Vector2(_width / 2f, _height - 22f), new Vector2(_width - 24f, 32f), Panel, new Vector4(6f)));
-            text.Add(new(footer, new Vector2(24f, _height - 30f), 16f, Grey, TextAnchor.Left));
+            text.Add(new(footer, new Vector2(24f, _height - 30f), 14f, Grey, TextAnchor.Left));
         }
 
         BoxingRenderer.Fill(game, showTargetGhosts: false, _instances, _lines);

@@ -6,7 +6,7 @@ namespace MiniRing.Training;
 /// <summary>
 /// 台帳（<see cref="DefenseLedger"/>）の試合ごとの数え（足し合わせられる形）。試合をまたぐ集計は、台帳の全部を持たずにこれを足す。
 /// 数える組: 全部の打ち・結果ごと、頭へ上から入った打ち（<see cref="DefenseStrike.FromAbove"/> かつ <see cref="DefenseStrike.ToHead"/>）、
-/// そのうち決着の打ち（受けた側が倒れた・死んだ時刻の 1 秒前から）、受けた打ち。判定（できている・付いている・覆えている・読めていた）と経路の内訳、
+/// 決着の打ち（1 試合に 1 本: 最初に倒れた・死んだ側が、その前の 1 秒に受けた最後の打ち。§29 の数え `agg2.py` と同じ）と、そのうち頭へ上から、受けた打ち。判定（できている・付いている・覆えている・読めていた）と経路の内訳、
 /// 許容値を変えたときの件数（<see cref="DefenseJudge.Sweep"/>）と、受けた打ちの差の分布（許容値を決める材料）。
 /// </summary>
 public sealed class DefenseSummary
@@ -14,7 +14,7 @@ public sealed class DefenseSummary
     /// <summary>決着の打ちとみなす、倒れた・死んだ時刻より前の幅 [s]（weaponexcitement の「決着の打ち」と同じ 1 秒）。</summary>
     public const float DecidingWindow = 1f;
 
-    private static readonly string[] Groups = ["全部", "頭へ上から", "決着: 頭へ上から", "受けた"];
+    private static readonly string[] Groups = ["全部", "頭へ上から", "決着の打ち", "決着: 頭へ上から", "受けた"];
 
     public Dictionary<string, int> Counts { get; } = new(StringComparer.Ordinal);
 
@@ -76,13 +76,32 @@ public sealed class DefenseSummary
 
     private static string Key(string name, float scale) => string.Create(CultureInfo.InvariantCulture, $"{name}×{scale:0.##}|");
 
+    /// <summary>
+    /// 決着の打ち: 最初に倒れた・死んだ側が、その時刻の前 <see cref="DecidingWindow"/> 秒に受けた打ちのうち最後のもの（打ちの当たりは、その打ちの最初の当たり）。
+    /// 倒れなかった試合には無い。weaponexcitement の「決着の打ち」の行の最後の 1 本と同じ選び方。
+    /// </summary>
+    public static DefenseStrike? Decider(IReadOnlyList<DefenseStrike> strikes, Dictionary<int, float> falls)
+    {
+        ArgumentNullException.ThrowIfNull(strikes);
+        ArgumentNullException.ThrowIfNull(falls);
+        if (falls.Count == 0)
+        {
+            return null;
+        }
+
+        var (victim, fell) = falls.MinBy(p => p.Value);
+        return strikes.Where(s => s.Hit is { } h && h.Victim == victim && h.T > fell - DecidingWindow && h.T <= fell + 1e-4f)
+            .MaxBy(s => s.Hit!.T);
+    }
+
     private void Count(IReadOnlyList<DefenseStrike> strikes, Dictionary<int, float> falls, DefenseTolerances tol, string prefix)
     {
+        var decider = Decider(strikes, falls);
         foreach (var s in strikes)
         {
             var headAbove = s.FromAbove && s.ToHead;
-            var deciding = headAbove && s.Hit is { } hit && falls.TryGetValue(hit.Victim, out var fell) && hit.T > fell - DecidingWindow && hit.T <= fell + 1e-4f;
-            foreach (var (group, member) in new[] { (Groups[0], true), (Groups[1], headAbove), (Groups[2], deciding), (Groups[3], s.Outcome == DefenseStrike.Blocked) })
+            var deciding = ReferenceEquals(s, decider);
+            foreach (var (group, member) in new[] { (Groups[0], true), (Groups[1], headAbove), (Groups[2], deciding), (Groups[3], deciding && headAbove), (Groups[4], s.Outcome == DefenseStrike.Blocked) })
             {
                 if (!member)
                 {
