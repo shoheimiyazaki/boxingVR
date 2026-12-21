@@ -311,6 +311,43 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>相手の武器が上へ構えられている間だけ守りの構えへ重ねる寄せ方（<see cref="WeaponStyle.RaisedStance"/>）。null なら重ねない。</summary>
     public GuardStance? RaisedStance { get; init; }
 
+    /// <summary>今の歩の <see cref="RaisedStance"/> の重み（0〜1。重ねていない・相手の武器が見えない間は 0）。測る・見せる用で、判断には使わない。</summary>
+    public float RaisedWeightNow { get; private set; }
+
+    /// <summary>重みが半分以上だった時間の合計 [s]（測る用）。</summary>
+    public float RaisedSeconds { get; private set; }
+
+    /// <summary>重みが半分以上の状態が今まで続いている時間 [s]（続いていなければ -1。測る用）。</summary>
+    public float RaisedFor => _raisedSince < 0f ? -1f : _time - _raisedSince;
+
+    /// <summary>重みが最後に半分以上だった時から [s]（一度も無ければ -1。測る用）。</summary>
+    public float RaisedAgo => _raisedLast < 0f ? -1f : _time - _raisedLast;
+
+    /// <summary>この脳が動いていた時間 [s]（<see cref="RaisedSeconds"/> の分母。測る用）。</summary>
+    public float ActiveSeconds => _time;
+
+    private float _raisedSince = -1f;
+    private float _raisedLast = -1f;
+
+    private void NoteRaised(float weight, float dt)
+    {
+        RaisedWeightNow = weight;
+        if (weight >= 0.5f)
+        {
+            RaisedSeconds += dt;
+            if (_raisedSince < 0f)
+            {
+                _raisedSince = _time;
+            }
+
+            _raisedLast = _time;
+        }
+        else
+        {
+            _raisedSince = -1f;
+        }
+    }
+
     /// <summary>構えて向き合う距離 [m]（いちばん遠い技の間合いの少し外: 遠間）。踏み込み（<see cref="Lunge"/>）があれば、休む間は間合いの際（<see cref="Edge"/>）で待つ。</summary>
     public float StandOff { get; }
 
@@ -1170,12 +1207,16 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         _stepDt = dt;
         _distance = distance;
         _guardNow = Stance is { } stance ? stance.Apply(_guard, stance.Weight(distance), _spacing) : _guard;
+        var raisedWeight = 0f;
         if (RaisedStance is { } raised && sense.OpponentBlade.Present)
         {
             // 相手の武器（柄・切っ先の高い方）が自分の胸より上へ上がっている高さ [腕の長さ]。重みは距離と高さから連続に決まる。
             var height = (MathF.Max(sense.OpponentBlade.Hilt.Y, sense.OpponentBlade.Tip.Y) - sense.Self.Origin.Y) / MathF.Max(1e-3f, sense.ArmReach);
-            _guardNow = raised.Apply(_guardNow, raised.Weight(distance, height), _spacing);
+            raisedWeight = raised.Weight(distance, height);
+            _guardNow = raised.Apply(_guardNow, raisedWeight, _spacing);
         }
+
+        NoteRaised(raisedWeight, dt);
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
         ReadEdge(sense, face, dt);
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists);

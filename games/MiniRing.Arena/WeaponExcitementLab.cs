@@ -216,7 +216,7 @@ internal static class WeaponExcitementLab
                 }
 
                 var swing = h.Swing.LengthSquared() > 1e-8f ? System.Numerics.Vector3.Normalize(h.Swing) : default;
-                headHits.Add((t, victimRed, h.Speed, -swing.Y, h.Part.ToString(), bot?.Defending ?? false, bot?.Blocks ?? 0, hitIndex[victimRed], bot?.HasBlock ?? false, miss, rise, aimY, actY, bot?.BlockFrame is { } bf ? FormattableString.Invariant($"({bf.Blade.X:0.0},{bf.Blade.Y:0.0},{bf.Blade.Z:0.0}) 手({bf.Right.X:0.00},{bf.Right.Y:0.00},{bf.Right.Z:0.00})") : "-", bot?.BlockAge ?? -1f, bot?.ReadAge ?? -1f, FormattableString.Invariant($"振りかぶりの上がり {(raisedSince[victimRed ? 1 : 0] < 0f ? -1f : t - raisedSince[victimRed ? 1 : 0]):0.00} 間合い入り {(nearSince[victimRed ? 1 : 0] < 0f ? -1f : t - nearSince[victimRed ? 1 : 0]):0.00} 守り始め {(defSince[victimRed ? 1 : 0] < 0f ? -1f : t - defSince[victimRed ? 1 : 0]):0.00} 上がった時の間合い {raiseDist[victimRed ? 1 : 0]:0.00} 当たった間合い {chestDist:0.00}") + ProbeText(probe, victimRed ? 1 : 0, t)));
+                headHits.Add((t, victimRed, h.Speed, -swing.Y, h.Part.ToString(), bot?.Defending ?? false, bot?.Blocks ?? 0, hitIndex[victimRed], bot?.HasBlock ?? false, miss, rise, aimY, actY, bot?.BlockFrame is { } bf ? FormattableString.Invariant($"({bf.Blade.X:0.0},{bf.Blade.Y:0.0},{bf.Blade.Z:0.0}) 手({bf.Right.X:0.00},{bf.Right.Y:0.00},{bf.Right.Z:0.00})") : "-", bot?.BlockAge ?? -1f, bot?.ReadAge ?? -1f, FormattableString.Invariant($"上段の構え 重み {bot?.RaisedWeightNow ?? 0f:0.00} 続いた {bot?.RaisedFor ?? -1f:0.00} 最後の発動から {bot?.RaisedAgo ?? -1f:0.00} ") + FormattableString.Invariant($"振りかぶりの上がり {(raisedSince[victimRed ? 1 : 0] < 0f ? -1f : t - raisedSince[victimRed ? 1 : 0]):0.00} 間合い入り {(nearSince[victimRed ? 1 : 0] < 0f ? -1f : t - nearSince[victimRed ? 1 : 0]):0.00} 守り始め {(defSince[victimRed ? 1 : 0] < 0f ? -1f : t - defSince[victimRed ? 1 : 0]):0.00} 上がった時の間合い {raiseDist[victimRed ? 1 : 0]:0.00} 当たった間合い {chestDist:0.00}") + ProbeText(probe, victimRed ? 1 : 0, t)));
             }
             if (TraceDistance && i % 15 == 0 && t < TraceUntil)
             {
@@ -247,7 +247,7 @@ internal static class WeaponExcitementLab
             if (control is not null && (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is not MiniRing.Bots.SwordsmanBot) { list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  型 {who} {control.GetType().Name}\n"); }
             if ((control is MiniRing.Bots.DisarmedFallback d2 ? d2.Armed : control) is MiniRing.Bots.SwordsmanBot guard)
             {
-                list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  守り         {who,-12} 受けの試み {guard.Blocks} 外し {guard.Evasions}\n");
+                list.Append(CultureInfo.InvariantCulture, $"{end,6:0.00}s  守り         {who,-12} 受けの試み {guard.Blocks} 外し {guard.Evasions} 上段の構えの発動 {guard.RaisedSeconds:0.00} s / {guard.ActiveSeconds:0.00} s\n");
             }
         }
 
