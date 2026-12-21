@@ -108,7 +108,7 @@ internal static class FootSnagDrill
         new HandCommand(AiControl.Guard(Hand.Left, f.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, f.ArmReach), false));
 
     /// <summary>1 つの組を回す。</summary>
-    public static Result Run(Setup setup, string name, Vector2 direction, FighterTuning? tuning = null, Action<string>? trace = null, int variant = 0)
+    public static Result Run(Setup setup, string name, Vector2 direction, FighterTuning? tuning = null, Action<string>? trace = null, int variant = 0, Func<Fighter, string>? extra = null)
     {
         using var game = NewGame(tuning);
         var control = new IntentControl();
@@ -270,7 +270,7 @@ internal static class FootSnagDrill
             {
                 var com = P().CenterOfMass;
                 trace($"t={t:0.000} v∥ {speed:0.00} sw {swinging} steps {P().Footwork.Steps - steps0} lead-load {LeadShare():0.00} pelvisY {P().PelvisPosition.Y:0.000} " +
-                      $"L ({Ball(0).X:0.00},{Ball(0).Y:0.00}) R ({Ball(1).X:0.00},{Ball(1).Y:0.00}) com ({com.X:0.00},{com.Z:0.00}) to {(P().Footwork.Landing is { } l ? $"({l.Ball.X:0.00},{l.Ball.Y:0.00})" : "-")} sup ({P().Footwork.SupportCenter.X:0.00},{P().Footwork.SupportCenter.Y:0.00}) pel ({P().PelvisPosition.X:0.00},{P().PelvisPosition.Z:0.00}) v ({v.X:0.00},{v.Z:0.00}) dir ({dir.X:0.0},{dir.Z:0.0})");
+                      $"L ({Ball(0).X:0.00},{Ball(0).Y:0.00}) R ({Ball(1).X:0.00},{Ball(1).Y:0.00}) com ({com.X:0.00},{com.Z:0.00}) to {(P().Footwork.Landing is { } l ? $"({l.Ball.X:0.00},{l.Ball.Y:0.00})" : "-")} sup ({P().Footwork.SupportCenter.X:0.00},{P().Footwork.SupportCenter.Y:0.00}) pel ({P().PelvisPosition.X:0.00},{P().PelvisPosition.Z:0.00}) v ({v.X:0.00},{v.Z:0.00}) dir ({dir.X:0.0},{dir.Z:0.0}) {extra?.Invoke(P())}");
             }
         }
 

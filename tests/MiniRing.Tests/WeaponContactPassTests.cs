@@ -22,6 +22,8 @@ public sealed class WeaponContactPassTests
         (0, Hand.Left, 25.35f), (0, Hand.Right, 25.35f), (4, Hand.Left, -8.451f),
         // PhysicsVersion 93（セルを奥行きを斬り抜けた分だけ断つ）で拾い直した 1 つ（126 通りのうち掃き直し 1 回で残ったのはこれだけ、3 回では 0）。
         (0, Hand.Right, 33.80f),
+        // 体の版 157（仮、歩く脚のサーボ 17.87 rad/s）で拾い直した 4 つ（126 通りのうち掃き直し 1 回で残ったのはこの 4 つ、3 回では 0。立ち方が変わって前の 14 件は 1 回でも残らなくなった）。
+        (0, Hand.Left, 0f), (0, Hand.Left, 8.451f), (0, Hand.Left, 16.90f), (0, Hand.Right, 0f),
     ];
 
     [TestMethod]

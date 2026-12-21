@@ -29,7 +29,7 @@ public sealed class KickLimitProbe
         var variants = new (string Name, FighterTuning T)[]
         {
             ("基準", baseT),
-            ("サーボの速さ ×2", baseT with { Footwork = fw with { KickLegServoSpeed = fw.KickLegServoSpeed * 2f } }),
+            ("サーボの速さ ×2", baseT with { Footwork = fw with { LegServoSpeed = fw.LegServoSpeed * 2f } }),
             ("脚のトルク ×2", baseT with { Footwork = fw with { KickLegTorqueGain = fw.KickLegTorqueGain * 2f } }),
             ("足首の力の係数 ×2", baseT with { Footwork = fw with { KickFootForceGain = fw.KickFootForceGain * 2f } }),
             ("足の力の上限 ×2", baseT with { Footwork = fw with { MaxFootForce = fw.MaxFootForce * 2f } }),

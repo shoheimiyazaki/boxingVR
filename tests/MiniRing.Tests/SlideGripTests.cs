@@ -89,7 +89,9 @@ public sealed class SlideGripTests
     private const float RightX = 0.5f * Weapon.StaffHandSpacing;
 
     /// <summary>前の手の目標を握りの間隔より広げる量 [m]（<see cref="WhenTheHandTargetsAreFurtherApartThanTheGrips_TheHandNearerTheMiddleSlides_TheOuterOneStays"/>）。</summary>
-    private const float Stretch = 0.169f;
+    // 2026-12-22（体の版 157 仮、足が速く付いていく）: 構えた体が棒から 2.8 cm 遠くに立つ（胸と棒の中心 0.273 → 0.301 m）ので、腕の届く幅を越える境が
+    // 17〜22 cm から 12〜14.5 cm へ下がり、17 cm では外の手が 1.7 cm 滑った。境の下の 12 cm で見る（12 cm は前の体でも境の下）。
+    private const float Stretch = 0.12f;
 
     [TestMethod]
     public void ASlidingHand_DoesNotPushTheStaff()
@@ -235,7 +237,7 @@ public sealed class SlideGripTests
         // （同じ下げる量だと両手の目標の開きが腕の届く幅を越え、外の手まで滑った）。
         var back = 0.338f - (Weapon.StaffHandSpacing - 0.3099f);
         using var rig = new Rig(LeftMovedBack(back, (step, g, r) =>
-            // 前の手の目標を棒に沿って 17 cm 前へ: 目標の距離が握りの間隔より 17 cm 広い。2026-11-27（基準の体）: 28 → 17 cm。基準の体の肩（胸 40 cm 幅）では、28 cm 広げると
+            // 前の手の目標を棒に沿って Stretch（12 cm）前へ: 目標の距離が握りの間隔より広い。2026-11-27（基準の体）: 28 → 17 cm。基準の体の肩（胸 40 cm 幅）では、28 cm 広げると
             // 外の手（左）まで 5 cm 滑った（-0.413 → -0.465）。両手の目標の開きが腕の届く幅を越える境は 22 cm で外の手が 2 cm、17 cm 以下では 0（17・12・6 cm で確かめた）。
             // 境の下では外の手は動かず、前の手が目標の分だけ滑る（0.235 → 0.405）。
             step < 554 ? g : g with { Right = g.Right with { TargetLocal = r.On(RightX + Stretch) } }));

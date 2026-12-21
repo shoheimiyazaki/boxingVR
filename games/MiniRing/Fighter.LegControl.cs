@@ -684,8 +684,19 @@ public sealed partial class Fighter
         leg.LastError = ankleTarget - ankle;
         var mass = _world.GetMass(leg.Heel) + _world.GetMass(leg.Toe) + _world.GetMass(leg.Shin);
         var kickScale = leg.Command is null ? 1f : LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg)) * Tone;
-        var force = ClampLength(FighterMath.HandAccel(ankle, velocity, ankleTarget, targetVelocity, t.FootKp, t.FootKd) * mass,
-            t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale * kickScale * strength * (leg.Command is null ? 1f : t.KickFootForceGain));
+        // 力の上限: 着いている足は床に留める分（MaxFootForce: 床の摩擦に勝つ値）。足の運びで宙を運ぶ足は、脚を振る股の筋が足首に出せる力
+        // （股の筋のトルク ÷ 股から足首までの長さ。蹴りの膝の点を引く上限と同じ考え、傷み・疲れ・張りで下がる）。体の版 153: 宙の足も留める値（150 N）で切っていたので、
+        // 大きく動くと足が上限に張り付いたまま計画の経路に遅れ、着く直前に着地点まで脚長の 0.2〜0.5 倍が残った（footlag、docs/BOXING.md §1-5）。
+        // 足の運び（立っている間）で宙を運ぶ足。起き上がる間に足を寄せる力（ApplyRiseLegs も swinging で呼ぶ）は、床に着いた足が無いので、前のまま着いた足と同じ上限・足首 1 点。
+        var walkSwing = swinging && leg.Command is null && State == FighterState.Standing;
+        var cap = leg.Command is not null
+            ? t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale * kickScale * t.KickFootForceGain
+            : walkSwing && t.SwingFootForce is { } swingForce
+                ? swingForce * _tuning.TorqueScale / _tuning.Scale
+            : walkSwing
+                ? _tuning.HipMaxTorque * _tuning.TorqueScale * LegStrength(leg.AigisLeft) * VigorOf(LegRegion(leg)) * Tone / MathF.Max(1e-3f, LegIk.MaxLength(leg.ThighToKnee, leg.ShinLength))
+                : t.MaxFootForce * _tuning.TorqueScale / _tuning.Scale;
+        var force = ClampLength(FighterMath.HandAccel(ankle, velocity, ankleTarget, targetVelocity, t.FootKp, t.FootKd) * mass, cap * strength);
         if (!swinging)
         {
             // 着いている足は床から持ち上げない（上向きに引くと、その反作用で骨盤が下へ引かれ、体が目標より沈んでいた）。
@@ -700,8 +711,40 @@ public sealed partial class Fighter
         if (Attached(leg.Heel, pelvisId)) // 作用と反作用は対で
         {
             leg.DriveForce = force;
-            _world.ApplyLinearImpulse(leg.Heel, force * dt);
+            if (walkSwing && t.SwingFootForce is null)
+            {
+                // 宙を運ぶ足: 力は足・つま先・すねの質量（PD の力を出した質量）へ質量の比で分ける。足首 1 点に掛けると、股の筋の力（数百 N）を足首の関節がすねへ伝え、
+                // 足首が 4 cm 開いた（体の版 157、motionaudit の gap、試合 4 本で 2 → 17 回）。脚を振る筋は股から脚全体を動かすので、どの部位も同じ加速度で動くのが近い。
+                // 反作用（骨盤へ −F）は骨盤へそのまま返す。床が受ける分として体へ戻す近道（HoldSwingReaction）は試して外した: 体を運ぶ力と別の口で床の水平の力を足すと、
+                // 体の進む向きへ踏み出すたびに体を前へ押し、移動の指令の無い体が 1 m/s で歩き続けた（ライトセーバーの構えで待つ間、釣り合いの帳簿で進む向きの力は
+                // その近道の +6.3 % W だけ。2026-12-22）。床の水平の力は体を運ぶ力（ApplyBodyOverFeet）だけが出す（§1.5）。
+                SplitOverLeg(leg, force * dt);
+            }
+            else
+            {
+                _world.ApplyLinearImpulse(leg.Heel, force * dt);
+            }
+
             _world.ApplyLinearImpulse(pelvisId, -force * dt);
+        }
+    }
+
+    /// <summary>足・つま先・すねへ、質量の比で力積を分ける（外れた部位の分は足へ）。</summary>
+    private void SplitOverLeg(Leg leg, Vector3 impulse)
+    {
+        var heel = _world.GetMass(leg.Heel);
+        var toe = _detached.Contains(leg.Toe) ? 0f : _world.GetMass(leg.Toe);
+        var shin = _detached.Contains(leg.Shin) ? 0f : _world.GetMass(leg.Shin);
+        var sum = heel + toe + shin;
+        _world.ApplyLinearImpulse(leg.Heel, impulse * (heel / sum));
+        if (toe > 0f)
+        {
+            _world.ApplyLinearImpulse(leg.Toe, impulse * (toe / sum));
+        }
+
+        if (shin > 0f)
+        {
+            _world.ApplyLinearImpulse(leg.Shin, impulse * (shin / sum));
         }
     }
 

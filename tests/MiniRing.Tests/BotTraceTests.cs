@@ -68,13 +68,22 @@ public sealed class BotTraceTests
         var sink = new Counter();
         using var game = Bout(sink, out _);
         const int steps = 2400;
+        var live = 0;
         for (var i = 0; i < steps; i++)
         {
+            // 入力元を読むのは試合が動いている歩だけ（休み・ダウンを数えている間・立ち直った後の一呼吸は、試合が指令を作り、ボットを読まない: BoxingGame.Substep）。
+            // 2026-12-20（足の追従の枝）: この 40 秒にダウンが入って、読まない歩が出た。主張は「読んだ歩ごとに 1 つ」で、ダウンが無いことではない。
+            if (!game.Resting && !game.Counting && !game.Holding)
+            {
+                live++;
+            }
+
             game.Step(default, Dt);
         }
 
-        // 2 体のボットが、物理の 1 歩ごとに 1 回ずつ Read する。
-        Assert.AreEqual(2 * steps, sink.Steps);
+        // 2 体のボットが、試合が動いている物理の 1 歩ごとに 1 回ずつ Read する。
+        Assert.IsGreaterThan(steps / 2, live, "the bout is live for most of the 40 s");
+        Assert.AreEqual(2 * live, sink.Steps);
         Assert.IsNotEmpty(sink.Choices);
         // 引かなかった選択（重みが全部 0 で守りが無い: 乱数は NaN、結果は None）は候補の外でよい。
         var weighted = sink.Choices.Where(c => c.IsWeighted && float.IsFinite(c.Draw)).ToList();

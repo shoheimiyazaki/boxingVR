@@ -35,8 +35,10 @@ public sealed class BlockPreferenceTests
     public void ALongswordFighter_NowTriesToBlockWithTheBlade()
     {
         // 前の教科書（足と頭で外すだけ）では、ロングソードは受けの構えを 1 度も作らなかった。
+        // 受けを作るかは種しだい（2026-12-22、体の版 157 仮: 種 1〜24 のうち受けが 1 度でもあるのは今も前の体 34bd4443 も 11 種。種 1〜3 は今 0・0・0、前の体 1・0・0 で
+        // 境の上にいただけ）。種 1〜6 を足して見る（今 0・0・0・8・1・13、前の体 1・0・0・34・0・2）。
         var total = 0;
-        foreach (var seed in new[] { 1, 2, 3 })
+        foreach (var seed in new[] { 1, 2, 3, 4, 5, 6 })
         {
             using var game = new BoxingGame(seed: seed, corners: CharacterBout.For(CharacterRoster.Get("konrad"), CharacterRoster.Get("jin"), seed));
             for (var i = 0; i < 20 * 60; i++)

@@ -27,7 +27,8 @@ public sealed class ForecastAuditTests
         Assert.IsTrue(reads.Swing <= reads.Forecast, "振りかぶりの読みは予備動作の読みの一部");
         foreach (var blow in blows)
         {
-            Assert.AreEqual(blow.LeadForecast < 0f && blow.LeadPlain < 0f ? "unread" : blow.LeadForecast > blow.LeadPlain + 0.05f ? "windup" : "motion", blow.Class);
+            // 武器を失って拳のボットに替わった後の打ちは "disarmed"（剣士の守りの読みの外。ForecastAudit.Blow.Class）。2026-12-20（足の追従の枝）: 種 101 の 6 秒で刀を落とした打ちが出た。
+            Assert.AreEqual(blow.State == "disarmed" ? "disarmed" : blow.LeadForecast < 0f && blow.LeadPlain < 0f ? "unread" : blow.LeadForecast > blow.LeadPlain + 0.05f ? "windup" : "motion", blow.Class);
         }
     }
 

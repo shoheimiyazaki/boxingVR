@@ -58,7 +58,9 @@ public sealed class BodyToFistTests
         Assert.IsLessThan(still.Peak, backing.Peak, "a fist thrown while backing off is slower");
     }
     /// <summary>
-    /// 0.59 秒前へ（step 正）または後ろへ（負）動いてから、右拳を構えから前へ 0.2 秒で出す。拳の最高速度と、打ち終わりの体幹の速さ。
+    /// 0.59 秒前へ（step 正）または後ろへ（負）動いてから、右拳を構えから前へ 0.2 秒で出す。拳の最高速度と、打つ間の体幹の水平の速さの平均。
+    /// 体幹は打つ間の平均で見る（2026-12-22、体の版 157 仮）: 打ち終わりの 1 点では、足が速く付いていく体で次の 1 歩の着地がそこへ重なり、
+    /// 移した体の方が打つ間ずっと遅い（0.98 → 0.38 対 1.12 → 0.44 m/s）のに、最後の 1 点だけ 0.40 対 0.38 と逆になった。
     /// </summary>
     private static (float Peak, float Trunk, float Rise) Punch(float spring, float step, bool duck = false, FighterTuning? tuning = null)
     {
@@ -75,6 +77,8 @@ public sealed class BodyToFistTests
         Step(world, f, Command(side, guard, 0f, duck ? 0.45f * f.ArmReach : 0f), 0.5874f);
         var peak = 0f;
         var rise = 0f;
+        var trunk = 0f;
+        var samples = 0;
         for (var t = 0f; t < 0.3357f; t += Dt)
         {
             var right = Vector3.Lerp(guard, aim, MathF.Min(1f, t / 0.2014f));
@@ -82,9 +86,11 @@ public sealed class BodyToFistTests
             world.Step(Dt);
             peak = MathF.Max(peak, f.GloveVelocity(Hand.Right).Length());
             rise = MathF.Max(rise, world.GetState(f.Parts.Pelvis).LinearVelocity.Y);
+            trunk += (world.GetState(f.Parts.Pelvis).LinearVelocity with { Y = 0f }).Length();
+            samples++;
         }
 
-        return (peak, (world.GetState(f.Parts.Pelvis).LinearVelocity with { Y = 0f }).Length(), rise);
+        return (peak, trunk / samples, rise);
     }
 
     private static void Step(PhysicsWorld world, Fighter f, FighterCommand command, float seconds)

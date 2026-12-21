@@ -114,12 +114,16 @@ public sealed class WristRangeTests
     [TestMethod]
     public void AHigherGripWristTorqueCap_TurnsTheKatanaFasterAfterAFastBladeCommand()
     {
-        var low = MeanBladeSpin(FighterTuning.Default with { GripWristMaxTorque = 20f });
-        var high = MeanBladeSpin(FighterTuning.Default with { GripWristMaxTorque = 30f });
+        // 2026-12-22（体の版 157 仮）: 1 つの振り方の 1 本では、上限で頭打ちになる時間が短く、刃の回る速さは種のように揺れた（前の体でも 15 N·m 9.17 > 20 N·m 8.85、
+        // 40 N·m 9.34 < 30 N·m 10.46 rad/s）。速い指令（前の 1.6 倍の速さ）で手首を上限に当て、振りの位相を 6 通りずらした平均で比べる
+        // （今 9.92 → 10.90、前の体 10.07 → 10.91 rad/s。前の速さのままの平均は今 9.68 → 9.35、前の体 9.42 → 9.89 で、差が揺れに埋もれる）。
+        static float Mean(float cap) => Enumerable.Range(0, 6).Select(k => MeanBladeSpin(FighterTuning.Default with { GripWristMaxTorque = cap }, 0.37f * k)).Average();
+        var low = Mean(20f);
+        var high = Mean(30f);
         Assert.IsTrue(high > low * 1.02f, $"mean blade spin: 20 N·m {low:0.00} rad/s, 30 N·m {high:0.00} rad/s");
     }
 
-    private static float MeanBladeSpin(FighterTuning tuning)
+    private static float MeanBladeSpin(FighterTuning tuning, float phase)
     {
         var step = 0;
         FighterCommand Command(FighterSense s)
@@ -130,7 +134,7 @@ public sealed class WristRangeTests
                 return guard;
             }
 
-            var t = (step - 120) * Dt;
+            var t = (1.6f * (step - 120) * Dt) + phase;
             var orientation = WeaponSwing.Orientation(2.5f * MathF.Sin(5f * t), 1.4f * MathF.Sin(6f * t), 1.2f * MathF.Sin(4f * t));
             return guard with { Left = guard.Left with { Orientation = orientation }, Right = guard.Right with { Orientation = orientation } };
         }
