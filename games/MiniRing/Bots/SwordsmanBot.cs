@@ -320,6 +320,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>今の守りの構えの目標（基の構え + 距離の寄せ + <see cref="RaisedStance"/>。腕の長さの単位、体の枠）。測る用で、判断には使わない。</summary>
     public MotionFrame GuardTarget => _guardNow;
 
+    /// <summary>上段の構え（<see cref="RaisedStance"/>）を重み 1 で重ねた形（重ねない設定なら null）。構えが完成したかを測る用で、判断には使わない。</summary>
+    public MotionFrame? RaisedTarget => RaisedStance is { } raised ? raised.Apply(_guardNow, 1f, _spacing) : null;
+
     /// <summary>重みが半分以上だった時間の合計 [s]（測る用）。</summary>
     public float RaisedSeconds { get; private set; }
 

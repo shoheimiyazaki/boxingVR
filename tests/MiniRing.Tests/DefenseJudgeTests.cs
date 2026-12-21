@@ -15,6 +15,38 @@ public sealed class DefenseJudgeTests
             grip, tip, command, commandTip, guard, guardTip, null, null, default, null, -1f, 2f, 1.7f, 1.7f);
 
     [TestMethod]
+    public void RaisedFormed_ComparesWithTheFullRaisedStance_NotTheBlendedTarget()
+    {
+        // 重みで混ざった今の目標（低い構え）に体があれば「できている」だが、上段の構えの完成形からは遠い（9116 の 8.6〜9.0 s）。
+        var low = new HeadVec(0f, -0.5f, 0.5f);
+        var lowTip = new HeadVec(0f, 0f, 1.5f);
+        var high = new HeadVec(-0.26f, 0.03f, 0.46f);
+        var highTip = new HeadVec(0.53f, 0.90f, 0.30f);
+        var tol = DefenseTolerances.Default;
+        var atLow = Sample(low, lowTip, guard: low, guardTip: lowTip, weight: 0.3f) with { RaisedGrip = high, RaisedTip = highTip };
+        Assert.IsTrue(DefenseJudge.StanceFormed(atLow, tol));
+        Assert.IsFalse(DefenseJudge.RaisedFormed(atLow, tol));
+        var atHigh = atLow with { Grip = high, Tip = highTip };
+        Assert.IsTrue(DefenseJudge.RaisedFormed(atHigh, tol));
+        Assert.IsFalse(DefenseJudge.RaisedFormed(atHigh with { RaisedGrip = null, RaisedTip = null }, tol), "上段の構えを重ねない設定では数えない");
+    }
+
+    [TestMethod]
+    public void Stopped_NeedsTheirBladeClosingIn_NotJustATouch()
+    {
+        // 刃どうしが触れて体へ入らなくても、相手の切っ先が頭・胸へ迫っていなければ止めたと数えない（9015 の 22.58 s: 離れていく刃に触れただけ）。
+        var tol = DefenseTolerances.Default;
+        var clash = new DefenseEvent(1f, DefenseEvent.Clash, -1, -1, "Weapon", 1f, default, default);
+        DefenseStrike Strike(float closing) => new(1, "x", 0f, 1f, DefenseStrike.Blocked, 1f, null, clash,
+            Sample(default, new HeadVec(0f, 1f, 0f)) with { OpponentClosing = closing },
+            false, false, false, 0f, 0f, null, null, null, null, null, null, null, -1f, 0f, 0f, [], 0f);
+        Assert.IsFalse(DefenseJudge.Stopped(Strike(-2f), tol), "離れていく刃");
+        Assert.IsFalse(DefenseJudge.Stopped(Strike(tol.ThreatSpeed * 0.9f), tol), "迫る速さが許容値に届かない");
+        Assert.IsTrue(DefenseJudge.Stopped(Strike(tol.ThreatSpeed * 1.1f), tol), "迫る刃を刃で止めた");
+        Assert.IsFalse(DefenseJudge.Stopped(Strike(9f) with { Outcome = DefenseStrike.BlockedThenLanded }, tol), "体へ入った打ちは止めていない");
+    }
+
+    [TestMethod]
     public void HeadVec_RightIsTheBodysRight_NotLocalX()
     {
         // 体の枠のローカルは +X が左（BodyFrame.Right はヨー 0 で −X）。頭から体の右へ 1 腕の点は「右 +1」。

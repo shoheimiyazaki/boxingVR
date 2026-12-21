@@ -56,7 +56,8 @@ public sealed record DefenseTolerances(
     float CoverHeight = 0.15f,
     float CoverRadius = 0.25f,
     float ReadLead = 0.15f,
-    float StrikeTail = 0.10f)
+    float StrikeTail = 0.10f,
+    float ThreatSpeed = 2.0f)
 {
     public static DefenseTolerances Default { get; } = new();
 
@@ -69,13 +70,14 @@ public sealed record DefenseTolerances(
         nameof(CoverRadius) => this with { CoverRadius = CoverRadius * scale },
         nameof(ReadLead) => this with { ReadLead = ReadLead * scale },
         nameof(StrikeTail) => this with { StrikeTail = StrikeTail * scale },
+        nameof(ThreatSpeed) => this with { ThreatSpeed = ThreatSpeed * scale },
         _ => throw new ArgumentException($"許容値の欄を知りません: {name}", nameof(name)),
     };
 
-    public static IReadOnlyList<string> Names { get; } = [nameof(GripTolerance), nameof(TipTolerance), nameof(CoverHeight), nameof(CoverRadius), nameof(ReadLead), nameof(StrikeTail)];
+    public static IReadOnlyList<string> Names { get; } = [nameof(GripTolerance), nameof(TipTolerance), nameof(CoverHeight), nameof(CoverRadius), nameof(ReadLead), nameof(StrikeTail), nameof(ThreatSpeed)];
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-        $"握り {GripTolerance:0.00}・切っ先 {TipTolerance:0.00} 腕、覆う高さ {CoverHeight:0.00}・半径 {CoverRadius:0.00} 腕、読みの先 {ReadLead:0.00} s、打ちの後の窓 {StrikeTail:0.00} s");
+        $"握り {GripTolerance:0.00}・切っ先 {TipTolerance:0.00} 腕、覆う高さ {CoverHeight:0.00}・半径 {CoverRadius:0.00} 腕、読みの先 {ReadLead:0.00} s、打ちの後の窓 {StrikeTail:0.00} s、迫る刃 {ThreatSpeed:0.0} m/s");
 }
 
 /// <summary>
@@ -116,6 +118,28 @@ public static class DefenseJudge
         var (grip, tip) = StanceError(s);
         return grip <= tol.GripTolerance && tip <= tol.TipTolerance;
     }
+
+    /// <summary>上段の構えの完成形（重み 1 を重ねた目標）との差（握り・切っ先）。設定が無ければ NaN。</summary>
+    public static (float Grip, float Tip) RaisedError(DefenseSample s) =>
+        s.RaisedGrip is { } g && s.RaisedTip is { } t ? (s.Grip.DistanceTo(g), s.Tip.DistanceTo(t)) : (float.NaN, float.NaN);
+
+    /// <summary>
+    /// 上段の構えが完成している（体の握り・切っ先が完成形の内）。<see cref="StanceFormed"/> は重みで混ざった今の目標と比べるので、重みが小さい間は
+    /// 低い構えのまま「できている」になる（2026-12-21、ユーザーの目: 9116 の上段の構えの完成は 9.1 s。混ざった目標では 8.6 s からできている）。
+    /// </summary>
+    public static bool RaisedFormed(DefenseSample s, DefenseTolerances tol)
+    {
+        var (grip, tip) = RaisedError(s);
+        return grip <= tol.GripTolerance && tip <= tol.TipTolerance;
+    }
+
+    /// <summary>
+    /// 刃で止めた: 刃どうしが触れて体へ入らず（<see cref="DefenseStrike.Blocked"/>）、触れる直前の相手の切っ先が受け手の頭か胸へ
+    /// <see cref="DefenseTolerances.ThreatSpeed"/> 以上で迫っていた。迫っていない刃に触れただけ（9015 の 22.58 s: 意識 0.4 で頭が 0.3 m 下がり、
+    /// 相手の刃は頭の後ろ上を 3 m/s で離れていく所に触れた）は止めたと数えない（2026-12-21、ユーザーの目）。
+    /// </summary>
+    public static bool Stopped(DefenseStrike strike, DefenseTolerances tol) =>
+        strike.Outcome == DefenseStrike.Blocked && strike.AtContact is { } a && a.OpponentClosing >= tol.ThreatSpeed;
 
     /// <summary>決まった姿勢（静止で測った握り・切っ先）に対して構えができている。</summary>
     public static bool Matches(DefenseSample s, HeadVec grip, HeadVec tip, DefenseTolerances tol) =>
@@ -219,6 +243,7 @@ public static class DefenseJudge
         nameof(DefenseTolerances.CoverHeight) => tol.CoverHeight,
         nameof(DefenseTolerances.CoverRadius) => tol.CoverRadius,
         nameof(DefenseTolerances.ReadLead) => tol.ReadLead,
+        nameof(DefenseTolerances.ThreatSpeed) => tol.ThreatSpeed,
         _ => tol.StrikeTail,
     };
 

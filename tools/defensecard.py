@@ -185,9 +185,9 @@ def main():
     strike['_at'] = at
     hit = strike.get('hit')
 
-    fig = plt.figure(figsize=(18, 14), dpi=100)
+    fig = plt.figure(figsize=(18, 15), dpi=100)
     dt = min((b['t'] - a['t'] for a, b in zip(rows, rows[1:])), default=1 / 60)
-    gs = fig.add_gridspec(9, 4, height_ratios=[6, 0.9, 0.9, 1.3, 1.3, 1.3, 1.3, 0.1, 1.2], width_ratios=[1, 1, 1, 1.05], hspace=0.95, wspace=0.3)
+    gs = fig.add_gridspec(9, 4, height_ratios=[6, 0.9, 0.9, 2.0, 1.3, 1.3, 1.3, 0.1, 1.2], width_ratios=[1, 1, 1, 1.05], hspace=0.95, wspace=0.3)
     pre = [r for r in rows if r['_rel'] <= 1e-6]
     ax_front = fig.add_subplot(gs[0, 0])
     view(ax_front, '正面（相手の側から）: 右 → / 上 ↑', 0, 1, '右 [腕]', '上 [腕]', pre, contact, strike, tol, hit)
@@ -207,6 +207,8 @@ def main():
         f"当たった・触れた時 {contact:.3f} s（技 {strike['start']:.2f}–{strike['end']:.2f} s）",
         f"受け手の経路 {strike.get('path', '-')}  {strike.get('defTech', '')}",
         f"上段の構えの重み（代理） {f(strike.get('raisedWeight'))}",
+        f"意識 {f(strike.get('consciousness'))}  相手の切っ先が迫る速さ {f(strike.get('closing'), 1)} m/s  刃で止めた {int(bool(strike.get('stopped')))}",
+        f"経路が続いていた時間 {f(strike.get('pathAge'))} s  上段ができている {int(bool(strike.get('raisedFormed')))}",
         f"できている {int(bool(strike.get('formed')))}  付いている {int(bool(strike.get('tracking')))}  覆えている {int(bool(strike.get('covered')))}",
         f"覆いの離れ {f(strike.get('cover'))} 腕  刃どうしの離れ {f(strike.get('bladeGap'))} 腕",
         f"続いた読みから {f(strike.get('readLead'))} s  見込みから {f(strike.get('guessLead'))} s",
@@ -217,7 +219,7 @@ def main():
         f"頭の高さの差（相手 − 自分） {f(strike.get('heightDiff'))} m",
         '',
         f"許容値: 握り {tol['GripTolerance']}・切っ先 {tol['TipTolerance']} 腕、覆い 高さ {tol['CoverHeight']}・半径 {tol['CoverRadius']} 腕",
-        f"         読みの先 {tol['ReadLead']} s、打ちの後の窓 {tol['StrikeTail']} s",
+        f"         読みの先 {tol['ReadLead']} s、打ちの後の窓 {tol['StrikeTail']} s、迫る刃 {tol.get('ThreatSpeed', '-')} m/s",
         f"位置は {meta.get('axes', '')}",
     ]
     ax_txt.text(0, 1, '\n'.join(lines), va='top', fontsize=9, family=plt.rcParams['font.family'])
@@ -256,20 +258,23 @@ def main():
     ax = strips[2]
     rel = [r['_rel'] for r in rows]
     ax.plot(rel, [num(r, 'raisedWeight') for r in rows], color='#9467bd', label='上段の構えの重み（脳の代理の量）')
+    ax.plot(rel, [num(r, 'consciousness') for r in rows], color='#7f7f7f', ls='--', label='意識（1 = はっきり）')
     for r in rows:
+        if r.get('raisedFormed'):
+            ax.add_patch(Rectangle((r['_rel'] - dt / 2, 1.65), dt, 0.15, color='#bcbd22', lw=0))
         if r.get('formed'):
             ax.add_patch(Rectangle((r['_rel'] - dt / 2, 1.05), dt, 0.15, color='#2ca02c', lw=0))
         if r.get('tracking'):
             ax.add_patch(Rectangle((r['_rel'] - dt / 2, 1.25), dt, 0.15, color='#17becf', lw=0))
         if r.get('covered'):
             ax.add_patch(Rectangle((r['_rel'] - dt / 2, 1.45), dt, 0.15, color='#e377c2', lw=0))
-    ax.set_ylim(0, 1.65)
-    ax.set_yticks([0, 0.5, 1, 1.12, 1.32, 1.52])
-    ax.set_yticklabels(['0', '0.5', '1', 'できている', '付いている', '覆えている'], fontsize=7)
+    ax.set_ylim(0, 1.85)
+    ax.set_yticks([0, 0.5, 1, 1.12, 1.32, 1.52, 1.72])
+    ax.set_yticklabels(['0', '0.5', '1', 'できている', '付いている', '覆えている', '上段ができている'], fontsize=7)
     ax.legend(fontsize=7, loc='lower left')
     # 4. 差と許容値
     ax = strips[3]
-    for key, color, label in [('stanceGrip', '#2ca02c', '構えの目標との差 握り'), ('stanceTip', '#98df8a', '構えの目標との差 切っ先'),
+    for key, color, label in [('raisedErrGrip', '#bcbd22', '上段の完成形との差 握り'), ('stanceGrip', '#2ca02c', '構えの目標との差 握り'), ('stanceTip', '#98df8a', '構えの目標との差 切っ先'),
                               ('trackGrip', '#17becf', '命令との差 握り'), ('trackTip', '#9edae5', '命令との差 切っ先')]:
         ax.plot(rel, [num(r, key) for r in rows], color=color, label=label)
     ax.axhline(tol['GripTolerance'], color='#555', ls='--', lw=0.8)
@@ -285,6 +290,8 @@ def main():
     ax.axhline(0, color='#ccc', lw=0.6)
     ax2 = ax.twinx()
     ax2.plot(rel, [-v(r, 'oppTipVel')[1] for r in rows], color='#d62728', lw=0.9, label='下向きの速さ [m/s]')
+    ax2.plot(rel, [num(r, 'closing') for r in rows], color='#ff9896', lw=0.9, label='頭・胸へ迫る速さ [m/s]')
+    ax2.axhline(tol.get('ThreatSpeed', 2.0), color='#ff9896', ls='--', lw=0.6)
     ax2.tick_params(labelsize=7)
     ax.legend(fontsize=7, loc='upper left', ncol=3)
     ax2.legend(fontsize=7, loc='upper right')

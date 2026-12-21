@@ -42,7 +42,11 @@ public sealed record DefenseSample(
     float OpponentAboveSince,
     float ChestDistance,
     float HeadHeight,
-    float OpponentHeadHeight)
+    float OpponentHeadHeight,
+    HeadVec? RaisedGrip = null,
+    HeadVec? RaisedTip = null,
+    float Consciousness = 1f,
+    float OpponentClosing = 0f)
 {
     /// <summary>命令を決めた経路の名前（<see cref="DefenseLedger.PathOf"/>）。</summary>
     public const string PathTechnique = "技";
@@ -92,11 +96,13 @@ public sealed record DefenseStrike(
     float PeakAt,
     IReadOnlyList<(float Ago, HeadVec? Tip)> OpponentPath,
     float HeightDifference,
-    IReadOnlyList<DefenseEvent>? AllHits = null)
+    IReadOnlyList<DefenseEvent>? AllHits = null,
+    bool RaisedFormed = false,
+    float PathAge = float.NaN)
 {
     public const string Landed = "入った";
     public const string BlockedThenLanded = "受けて入った";
-    public const string Blocked = "受けた";
+    public const string Blocked = "触れて入らず"; // 刃どうしが触れて体へ入らなかった（止めたかは DefenseJudge.Stopped: 迫る刃だったか）
     public const string Missed = "外れた";
 
     /// <summary>この打ちの当たりの全部（時刻順。<see cref="Hit"/> は最初の 1 つ）。</summary>
@@ -372,7 +378,7 @@ public sealed class DefenseLedger
         var head = self.HeadPosition;
         var headLocal = frame.WorldToLocal(head) / MathF.Max(1e-4f, reach);
         HeadVec grip = default, tip = default;
-        HeadVec? commandGrip = null, commandTip = null, guardGrip = null, guardTip = null;
+        HeadVec? commandGrip = null, commandTip = null, guardGrip = null, guardTip = null, raisedGrip = null, raisedTip = null;
         if (Blade(self) is { } mine)
         {
             grip = HeadVec.FromWorld(frame, head, mine.Grip, reach);
@@ -390,22 +396,41 @@ public sealed class DefenseLedger
             if (bot is not null)
             {
                 // 構えの目標（腕の長さ、肩の中心が原点）を、体へ送る時と同じく今の肩の幅へ合わせて後ろへずらす（MotionImitation.ToCommand と同じ式）。
-                var g = bot.GuardTarget;
                 var half = Vector3.Distance(self.ShoulderPosition(Hand.Left), self.ShoulderPosition(Hand.Right)) / (2f * MathF.Max(1e-4f, reach));
-                var back = Motion.MotionImitation.FitBack(g.Right, g.Left, half);
-                guardGrip = HeadVec.FromLocal(g.Right - back, headLocal);
-                var blade = g.Blade.LengthSquared() > 1e-10f ? Vector3.Normalize(g.Blade) : Vector3.UnitZ;
-                guardTip = guardGrip.Value + (new HeadVec(-blade.X, blade.Y, blade.Z) * length);
+                (HeadVec Grip, HeadVec Tip) Place(in Motion.MotionFrame g)
+                {
+                    var back = Motion.MotionImitation.FitBack(g.Right, g.Left, half);
+                    var at = HeadVec.FromLocal(g.Right - back, headLocal);
+                    var blade = g.Blade.LengthSquared() > 1e-10f ? Vector3.Normalize(g.Blade) : Vector3.UnitZ;
+                    return (at, at + (new HeadVec(-blade.X, blade.Y, blade.Z) * length));
+                }
+
+                (guardGrip, guardTip) = Place(bot.GuardTarget);
+                // 上段の構えの完成形（重み 1）。今の目標は重みで混ざった形なので、「上段の構えができた」はこちらと比べる（2026-12-21、ユーザーの目: 9116 の完成は 9.1 s）。
+                if (bot.RaisedTarget is { } raised)
+                {
+                    (raisedGrip, raisedTip) = Place(raised);
+                }
             }
         }
 
         HeadVec? opponentGrip = null, opponentTip = null;
         HeadVec opponentVelocity = default;
+        var closing = 0f;
         if (Blade(other) is { } theirs)
         {
             opponentGrip = HeadVec.FromWorld(frame, head, theirs.Grip, reach);
             opponentTip = HeadVec.FromWorld(frame, head, theirs.Tip, reach);
             opponentVelocity = HeadVec.FromWorldVelocity(frame, theirs.Velocity);
+            // 相手の切っ先が頭・胸のどちらかへ迫る速さ [m/s]（近づく向きが正。大きい方）。
+            float Toward(Vector3 target)
+            {
+                var rel = theirs.Tip - target;
+                var length = rel.Length();
+                return length > 1e-4f ? -Vector3.Dot(rel, theirs.Velocity) / length : 0f;
+            }
+
+            closing = MathF.Max(Toward(head), Toward(self.ChestPosition));
         }
 
         var chest = new Vector2(self.ChestPosition.X - other.ChestPosition.X, self.ChestPosition.Z - other.ChestPosition.Z).Length();
@@ -420,8 +445,11 @@ public sealed class DefenseLedger
             bot?.RaisedWeightNow ?? 0f, fresh && bot!.LastRead, fresh ? bot!.LastGuess.Earliest?.Time ?? -1f : -1f, fresh ? bot!.LastGuess.Escape : -1f, fresh ? bot!.LastInside : 0f,
             fresh && bot!.Defending ? bot.ReadAge : -1f, exposed,
             grip, tip, commandGrip, commandTip, guardGrip, guardTip, opponentGrip, opponentTip, opponentVelocity,
-            BotOf(1 - side)?.Current?.Name, _aboveSince[side], chest, head.Y, other.HeadPosition.Y);
+            BotOf(1 - side)?.Current?.Name, _aboveSince[side], chest, head.Y, other.HeadPosition.Y, raisedGrip, raisedTip, self.Consciousness, closing);
     }
+
+    /// <summary>その側のこの時刻より前（同じ時刻を含まない）でいちばん近い 1 行。</summary>
+    public DefenseSample? SampleBefore(int side, float t) => _samples.LastOrDefault(s => s.Side == side && s.T < t - 1e-4f);
 
     /// <summary>その側のこの時刻（以前でいちばん近い）の 1 行。</summary>
     public DefenseSample? SampleAt(int side, float t)
@@ -515,8 +543,10 @@ public sealed class DefenseLedger
             : clash is not null ? DefenseStrike.Blocked : DefenseStrike.Missed;
         float? contact = hit is null && clash is null ? null : MathF.Min(hit?.T ?? float.MaxValue, clash?.T ?? float.MaxValue);
         var at = contact ?? end;
-        var sample = SampleAt(defender, at);
-        var window = _samples.Where(s => s.Side == defender && s.T >= lookFrom - 1e-4f && s.T <= at + 1e-4f).ToList();
+        // 判定は当たる・触れる直前の歩で取る（当たった歩の行は当たりの後の体と脳: 9005 は当たりで握りが 0.28 ずれ、意識が 0 になった行で
+        // 「できていない」と数えていた。9116 は刃どうしが触れた歩に初めて読みと受けの枠が立った。2026-12-21、ユーザーの目との突き合わせ）。
+        var window = _samples.Where(s => s.Side == defender && s.T >= lookFrom - 1e-4f && s.T < at - 1e-4f).ToList();
+        var sample = window.Count > 0 ? window[^1] : SampleBefore(defender, at);
         // 「先」（Lead）は当たる・触れる時まで続いていた区間の始まりから（途中で切れた読み・守りは数えない）。
         // 窓の中で一度でもあったかは ReadEver、守りを解いてから当たるまでは DefendEnded に分ける（2026-12-21: 1 歩だけの読みを「0.72 秒前に読めていた」と数えかけた）。
         float? Lead(Func<DefenseSample, bool> f)
@@ -554,7 +584,27 @@ public sealed class DefenseLedger
             peak?.OpponentTip?.Up ?? float.NaN, peak is null ? float.NaN : at - peak.T,
             path,
             sample is null ? 0f : sample.OpponentHeadHeight - sample.HeadHeight,
-            hitList);
+            hitList,
+            sample is not null && DefenseJudge.RaisedFormed(sample, tol),
+            PathAgeAt(window));
+    }
+
+    /// <summary>窓の最後の歩の経路（技なら同じ技）が、何秒前から続いていたか。歩が無ければ NaN。</summary>
+    private static float PathAgeAt(List<DefenseSample> window)
+    {
+        if (window.Count == 0)
+        {
+            return float.NaN;
+        }
+
+        var last = window[^1];
+        var i = window.Count - 1;
+        while (i > 0 && window[i - 1].Path == last.Path && window[i - 1].Technique == last.Technique)
+        {
+            i--;
+        }
+
+        return last.T - window[i].T;
     }
 
     /// <summary>
@@ -622,7 +672,7 @@ public sealed class DefenseLedger
         for (var i = 0; i < strikes.Count; i++)
         {
             var index = i;
-            Line(w => WriteStrike(w, strikes[index], index));
+            Line(w => WriteStrike(w, strikes[index], index, tol));
         }
     }
 
@@ -659,6 +709,8 @@ public sealed class DefenseLedger
         Vec(w, "cmdTip", s.CommandTip);
         Vec(w, "guardGrip", s.GuardGrip);
         Vec(w, "guardTip", s.GuardTip);
+        Vec(w, "raisedGrip", s.RaisedGrip);
+        Vec(w, "raisedTip", s.RaisedTip);
         Vec(w, "oppGrip", s.OpponentGrip);
         Vec(w, "oppTip", s.OpponentTip);
         Vec(w, "oppTipVel", s.OpponentTipVelocity);
@@ -671,6 +723,12 @@ public sealed class DefenseLedger
         Num(w, "chestDistance", s.ChestDistance);
         Num(w, "headHeight", s.HeadHeight);
         Num(w, "oppHeadHeight", s.OpponentHeadHeight);
+        Num(w, "consciousness", s.Consciousness);
+        Num(w, "closing", s.OpponentClosing);
+        var (rg, rt) = DefenseJudge.RaisedError(s);
+        Num(w, "raisedErrGrip", rg);
+        Num(w, "raisedErrTip", rt);
+        Flag(w, "raisedFormed", DefenseJudge.RaisedFormed(s, tol));
         var (tg, tt) = DefenseJudge.TrackingError(s);
         var (sg, st) = DefenseJudge.StanceError(s);
         Num(w, "trackGrip", tg);
@@ -696,7 +754,7 @@ public sealed class DefenseLedger
         Vec(w, "swing", e.Swing);
     }
 
-    private static void WriteStrike(Utf8JsonWriter w, DefenseStrike s, int index)
+    private static void WriteStrike(Utf8JsonWriter w, DefenseStrike s, int index, DefenseTolerances tol)
     {
         w.WriteString("kind", "strike");
         w.WriteNumber("index", index);
@@ -733,8 +791,13 @@ public sealed class DefenseLedger
             }
 
             Num(w, "raisedWeight", a.RaisedWeight);
+            Num(w, "consciousness", a.Consciousness);
+            Num(w, "closing", a.OpponentClosing);
         }
 
+        Num(w, "pathAge", s.PathAge);
+        Flag(w, "stopped", DefenseJudge.Stopped(s, tol));
+        Flag(w, "raisedFormed", s.RaisedFormed);
         Flag(w, "formed", s.Formed);
         Flag(w, "tracking", s.Tracking);
         Flag(w, "covered", s.Covered);

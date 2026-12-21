@@ -89,6 +89,12 @@ public sealed class DefenseLedgerTests
                     break;
             }
 
+            if (s.Contact is { } c && s.AtContact is { } a)
+            {
+                // 判定は当たる・触れる直前の歩で取る（当たった歩の行は当たりの後の体と脳）。
+                Assert.IsTrue(a.T < c - 1e-4f, $"判定の歩 {a.T} が当たった・触れた時 {c} より前でない");
+            }
+
             if (s.Hit is { } h)
             {
                 Assert.AreEqual(s.Attacker, h.Attacker, "当たりは打った側の打ちに入る");
