@@ -19,6 +19,30 @@ internal static class WeaponExcitementLab
     /// <summary>診断: 序盤の胸と胸の距離を標準エラーへ出す（<c>--dist 秒</c>）。</summary>
     internal static bool TraceDistance { get; set; }
 
+    /// <summary>構えの目標と実際の握り・刃の向きを、この区間（秒）の 0.1 秒ごとに出す（<c>--trace-stance 4,7</c>）。</summary>
+    internal static (float From, float To)? TraceStance { get; set; }
+
+    /// <summary>この試合の動画の出力先（<c>--video a.mp4</c>。1 試合だけ回すとき。同じ試合そのものを撮る）。</summary>
+    internal static string? RecordPath { get; set; }
+
+    /// <summary>頭に対する刃の位置（握りと切っ先、体の枠・腕の長さ。構えができているかの判定に使う）。</summary>
+    private static (System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip) BladeFromHead(BoxingGame game, MiniRing.Fighter fighter)
+    {
+        var held = game.WeaponOf(fighter);
+        if (held is null)
+        {
+            return default;
+        }
+
+        var ws = game.World.GetState(held.Body.BodyId);
+        var frame = fighter.Frame;
+        var reach = fighter.ArmReach;
+        var headL = frame.WorldToLocal(fighter.HeadPosition) / reach;
+        var grip = frame.WorldToLocal(ws.Position + System.Numerics.Vector3.Transform(MiniRing.Weapons.Weapon.GripOf(held.Kind), ws.Orientation)) / reach;
+        var tip = frame.WorldToLocal(ws.Position + System.Numerics.Vector3.Transform(MiniRing.Weapons.Weapon.TipOf(held.Kind), ws.Orientation)) / reach;
+        return (grip - headL, tip - headL);
+    }
+
     internal static float TraceUntil { get; set; } = 6f;
 
     /// <summary>決着を死とラウンドの終わりだけにする（<c>--deathonly 1</c>。ダウンで終えない団体（VFC）の試合の長さで、刃どうしの接触などを数える）。</summary>
@@ -55,6 +79,8 @@ internal static class WeaponExcitementLab
         }
 
         DeathOnly = o.Int("deathonly", 0) != 0;
+        TraceStance = o.List("trace-stance", []) is [var from, var to] ? (float.Parse(from, CultureInfo.InvariantCulture), float.Parse(to, CultureInfo.InvariantCulture)) : null;
+        RecordPath = o.Get("video");
         TraceDistance = o.Float("dist", 0f) > 0f;
         TraceUntil = o.Float("dist", 0f);
         var bouts = o.Int("bouts", 2, min: 1);
@@ -102,6 +128,19 @@ internal static class WeaponExcitementLab
         return c with { Education = c.Education with { WeaponBot = merged } };
     }
 
+    /// <summary>被害者の、頭から見た刃の位置（打たれた時・0.1 秒前・0.3 秒前。握り(右,上,前) 切っ先(右,上,前)）。</summary>
+    private static string BladeText(List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip)> history, bool red, float t)
+    {
+        var sb = new StringBuilder("頭から見た刃");
+        foreach (var ago in new[] { 0f, 0.1f, 0.3f })
+        {
+            var e = history.LastOrDefault(x => x.Red == red && x.T <= t - ago + 1e-4f);
+            sb.Append(CultureInfo.InvariantCulture, $" -{ago:0.0}[握り({e.Grip.X:0.00},{e.Grip.Y:0.00},{e.Grip.Z:0.00}) 切っ先({e.Tip.X:0.00},{e.Tip.Y:0.00},{e.Tip.Z:0.00})]");
+        }
+
+        return sb.Append(' ').ToString();
+    }
+
     private static string Who(object? control) => (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is MiniRing.Bots.SwordsmanBot b
         ? $"攻め={b.Attacking} 退き={b.Retreating} 隙={b.Openings} 圧={b.Pressures} 出端={b.Debanas} 見た届き={b.SeenReach:0.00}"
         : control?.GetType().Name ?? "-";
@@ -146,10 +185,22 @@ internal static class WeaponExcitementLab
         }
         var hitIndex = new Dictionary<bool, int>();
         var decided = false;
+        using var recorder = RecordPath is null ? null : new FrameRecorder(RecordPath, 1280, 720, 30);
+        var bladeHistory = new List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip)>();
         for (var i = 0; i < steps; i++)
         {
             game.Step(default, StepDt);
             var t = (i + 1) * StepDt;
+            recorder?.Frame(game, t, $"{red.Id} vs {blue.Id}  種 {seed}", $"{t:0.00} s", null, (game.Player.HeadPosition + game.Cpu.HeadPosition) * 0.5f);
+            if (i % 6 == 0)
+            {
+                // 頭から見た刃の位置の履歴（40 Hz。決着の打ちの前の 0.5 秒ぶんだけ後で引く）
+                var (gr, tr) = BladeFromHead(game, game.Player);
+                bladeHistory.Add((t, true, gr, tr));
+                (gr, tr) = BladeFromHead(game, game.Cpu);
+                bladeHistory.Add((t, false, gr, tr));
+            }
+
             match.Observe(game, t, StepDt);
             weapons.Observe(game, t, StepDt);
             clashes += game.PlasmaClashes.Count(c => c.Fresh);
@@ -216,8 +267,39 @@ internal static class WeaponExcitementLab
                 }
 
                 var swing = h.Swing.LengthSquared() > 1e-8f ? System.Numerics.Vector3.Normalize(h.Swing) : default;
-                headHits.Add((t, victimRed, h.Speed, -swing.Y, h.Part.ToString(), bot?.Defending ?? false, bot?.Blocks ?? 0, hitIndex[victimRed], bot?.HasBlock ?? false, miss, rise, aimY, actY, bot?.BlockFrame is { } bf ? FormattableString.Invariant($"({bf.Blade.X:0.0},{bf.Blade.Y:0.0},{bf.Blade.Z:0.0}) 手({bf.Right.X:0.00},{bf.Right.Y:0.00},{bf.Right.Z:0.00})") : "-", bot?.BlockAge ?? -1f, bot?.ReadAge ?? -1f, FormattableString.Invariant($"上段の構え 重み {bot?.RaisedWeightNow ?? 0f:0.00} 続いた {bot?.RaisedFor ?? -1f:0.00} 最後の発動から {bot?.RaisedAgo ?? -1f:0.00} ") + FormattableString.Invariant($"振りかぶりの上がり {(raisedSince[victimRed ? 1 : 0] < 0f ? -1f : t - raisedSince[victimRed ? 1 : 0]):0.00} 間合い入り {(nearSince[victimRed ? 1 : 0] < 0f ? -1f : t - nearSince[victimRed ? 1 : 0]):0.00} 守り始め {(defSince[victimRed ? 1 : 0] < 0f ? -1f : t - defSince[victimRed ? 1 : 0]):0.00} 上がった時の間合い {raiseDist[victimRed ? 1 : 0]:0.00} 当たった間合い {chestDist:0.00}") + ProbeText(probe, victimRed ? 1 : 0, t)));
+                headHits.Add((t, victimRed, h.Speed, -swing.Y, h.Part.ToString(), bot?.Defending ?? false, bot?.Blocks ?? 0, hitIndex[victimRed], bot?.HasBlock ?? false, miss, rise, aimY, actY, bot?.BlockFrame is { } bf ? FormattableString.Invariant($"({bf.Blade.X:0.0},{bf.Blade.Y:0.0},{bf.Blade.Z:0.0}) 手({bf.Right.X:0.00},{bf.Right.Y:0.00},{bf.Right.Z:0.00})") : "-", bot?.BlockAge ?? -1f, bot?.ReadAge ?? -1f, BladeText(bladeHistory, victimRed, t) + FormattableString.Invariant($"上段の構え 重み {bot?.RaisedWeightNow ?? 0f:0.00} 続いた {bot?.RaisedFor ?? -1f:0.00} 最後の発動から {bot?.RaisedAgo ?? -1f:0.00} ") + FormattableString.Invariant($"振りかぶりの上がり {(raisedSince[victimRed ? 1 : 0] < 0f ? -1f : t - raisedSince[victimRed ? 1 : 0]):0.00} 間合い入り {(nearSince[victimRed ? 1 : 0] < 0f ? -1f : t - nearSince[victimRed ? 1 : 0]):0.00} 守り始め {(defSince[victimRed ? 1 : 0] < 0f ? -1f : t - defSince[victimRed ? 1 : 0]):0.00} 上がった時の間合い {raiseDist[victimRed ? 1 : 0]:0.00} 当たった間合い {chestDist:0.00}") + ProbeText(probe, victimRed ? 1 : 0, t)));
             }
+            if (TraceStance is { } window && i % 12 == 0 && t >= window.From && t <= window.To)
+            {
+                foreach (var (who, fighter, control) in new[] { (red.Id, game.Player, game.PlayerControl), (blue.Id, game.Cpu, game.CpuControl) })
+                {
+                    if ((control is MiniRing.Bots.DisarmedFallback dz ? dz.Armed : control) is MiniRing.Bots.SwordsmanBot sb && game.WeaponOf(fighter) is { } held)
+                    {
+                        var ws = game.World.GetState(held.Body.BodyId);
+                        var grip = ws.Position + System.Numerics.Vector3.Transform(MiniRing.Weapons.Weapon.GripOf(held.Kind), ws.Orientation);
+                        var tipW = ws.Position + System.Numerics.Vector3.Transform(MiniRing.Weapons.Weapon.TipOf(held.Kind), ws.Orientation);
+                        var frame = fighter.Frame;
+                        var reach = fighter.ArmReach;
+                        var headL = frame.WorldToLocal(fighter.HeadPosition) / reach;
+                        var gripL = frame.WorldToLocal(grip) / reach;
+                        var tipL = frame.WorldToLocal(tipW) / reach;
+                        var bl = System.Numerics.Vector3.Normalize(tipL - gripL);
+                        var tg = sb.GuardTarget;
+                        var tb = System.Numerics.Vector3.Normalize(tg.Blade);
+                        // 頭に対する刃の位置と向き（体の枠、腕の長さ）: 握りと切っ先の、頭からの相対位置。目標も同じ頭の相対にして比べる。
+                        var wantTip = tg.Right + (tb * (tipL - gripL).Length());
+                        var gripErr = (gripL - tg.Right).Length();
+                        var tipErr = (tipL - wantTip).Length();
+                        var angle = MathF.Acos(Math.Clamp(System.Numerics.Vector3.Dot(bl, tb), -1f, 1f)) * 180f / MathF.PI;
+                        var gr = gripL - headL;
+                        var tr = tipL - headL;
+                        var wg = tg.Right - headL;
+                        var wt = wantTip - headL;
+                        Console.Error.WriteLine(FormattableString.Invariant($"  t={t:0.00} {who,-7} 重み {sb.RaisedWeightNow:0.00} 技 {(sb.Striking ? sb.Current?.Name : "-")} 守り中 {(sb.Defending ? 1 : 0)} 受け {(sb.Blocking ? 1 : 0)} | 頭から見た 握り({gr.X:0.00},{gr.Y:0.00},{gr.Z:0.00}) 切っ先({tr.X:0.00},{tr.Y:0.00},{tr.Z:0.00}) / 目標 握り({wg.X:0.00},{wg.Y:0.00},{wg.Z:0.00}) 切っ先({wt.X:0.00},{wt.Y:0.00},{wt.Z:0.00}) | 握りの差 {gripErr:0.00} 切っ先の差 {tipErr:0.00} 刃の向きの差 {angle:0}°"));
+                    }
+                }
+            }
+
             if (TraceDistance && i % 15 == 0 && t < TraceUntil)
             {
                 var d = new System.Numerics.Vector2(game.Player.ChestPosition.X - game.Cpu.ChestPosition.X, game.Player.ChestPosition.Z - game.Cpu.ChestPosition.Z).Length();

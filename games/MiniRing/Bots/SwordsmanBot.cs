@@ -314,6 +314,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>今の歩の <see cref="RaisedStance"/> の重み（0〜1。重ねていない・相手の武器が見えない間は 0）。測る・見せる用で、判断には使わない。</summary>
     public float RaisedWeightNow { get; private set; }
 
+    /// <summary>今の守りの構えの目標（基の構え + 距離の寄せ + <see cref="RaisedStance"/>。腕の長さの単位、体の枠）。測る用で、判断には使わない。</summary>
+    public MotionFrame GuardTarget => _guardNow;
+
     /// <summary>重みが半分以上だった時間の合計 [s]（測る用）。</summary>
     public float RaisedSeconds { get; private set; }
 
