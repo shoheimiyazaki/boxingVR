@@ -142,6 +142,13 @@ public sealed record FootworkTuning
     /// </summary>
     public float? SwingFootForce { get; init; }
 
+    /// <summary>
+    /// 倒れている・起き上がる間（立っていない間）の脚の股・膝のサーボの最大の速さ [rad/s]。起き上がりは近道の力（<c>ApplyRiseLegs</c>・<c>RiseOnLimbs</c>、
+    /// docs/DEBT.md「起き上がり」）で、その値はこの速さの脚で合わせてある。<see cref="LegServoSpeed"/> の 17.87 のままでは、意識が戻ってから立つまでの中央値が
+    /// 1.8 → 4.8 秒、24 種のうち 6 秒以内に立つ種が 17 → 11 になった（GetUpProbe、2026-12-22）。起き上がりを関節の力で書き直すまでの近道。
+    /// </summary>
+    public float RiseLegServoSpeed { get; init; } = 5.958f;
+
     /// <summary>立っているときの膝の曲げ（骨盤の高さの上限を決める）。</summary>
     public float KneeBendDegrees { get; init; } = 30f;
 

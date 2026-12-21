@@ -2904,8 +2904,11 @@ public sealed partial class Fighter
         return false;
     }
 
-    /// <summary>脚の股・膝のサーボの最大の速さ [rad/s]（<see cref="FootworkTuning.LegServoSpeed"/>）。</summary>
-    private float LegServoSpeed => _tuning.Footwork.LegServoSpeed;
+    /// <summary>脚の股・膝のサーボの最大の速さ [rad/s]: 立っている間は <see cref="FootworkTuning.LegServoSpeed"/>、倒れている・起き上がる間は <see cref="FootworkTuning.RiseLegServoSpeed"/>。</summary>
+    private float LegServoSpeed => State == FighterState.Standing ? _tuning.Footwork.LegServoSpeed : _tuning.Footwork.RiseLegServoSpeed;
+
+    /// <summary>脚のサーボに最後に書いた最大の速さ（変わったら、強さが同じでも書き直す）。</summary>
+    private float _appliedLegServoSpeed = -1f;
 
     /// <summary>直前の <see cref="SetServoScale"/> の強さの倍率（蹴る脚のサーボの取り置き <see cref="BudgetKickLegServos"/> が同じ値を使う）。</summary>
     private float _servoScale = 1f;
@@ -2930,8 +2933,10 @@ public sealed partial class Fighter
         }
         // 値が変わったときだけ Bepu の拘束を書き換える（毎サブステップ 9 本の Get/ApplyDescription を避ける）。
         // 脚・腕のサーボの強さには、その脚・腕の肉の残り（力）を掛ける。
+        var speedChanged = LegServoSpeed != _appliedLegServoSpeed;
+        _appliedLegServoSpeed = LegServoSpeed;
         var left = t * MathF.Max(0.01f, LegStrength(true)) * KneeKickTorque(true);
-        if (!UsesJointDrive && Changed(0, left))
+        if (!UsesJointDrive && (Changed(0, left) || speedChanged))
         {
             SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, LegServoSpeed);
             SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, LegServoSpeed);
@@ -2939,7 +2944,7 @@ public sealed partial class Fighter
         }
 
         var right = t * MathF.Max(0.01f, LegStrength(false)) * KneeKickTorque(false);
-        if (!UsesJointDrive && Changed(4, right))
+        if (!UsesJointDrive && (Changed(4, right) || speedChanged))
         {
             SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, LegServoSpeed);
             SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, LegServoSpeed);
