@@ -184,11 +184,13 @@ public sealed class HitSoundTests
 
     /// <summary>鉄の面（ナックル・籠手）は素手の作りに短い金属の鳴りを足したもの: 素手より 4 kHz より上が多く、長さは素手と変わらない。</summary>
     [TestMethod]
-    public void MetalFaceAddsAShortMetallicEdge()
+    public void MetalFaceOnTheBody_RingIsHeldDownByTheFlesh()
     {
+        // 鉄の面が体に当たると肉が鉄に押し付いて鳴りが止まる（StrikeRecipes.FleshGripDamping、ユーザー 2026-12-19「斬った後のピコピコした音」）。
+        // なので体への鉄の当たりは、素手より高い音（4 kHz 超）がほとんど増えない（以前の「鉄の縁が 1.5 倍」は鳴りが残っていた頃の主張）。
         var bare = ToFloats(HitSound.Synthesize(new HitTone(0.7f, 0.5f, HitTarget.Body, HitSurface.Bare), 7));
         var metal = ToFloats(HitSound.Synthesize(new HitTone(0.7f, 0.5f, HitTarget.Body, HitSurface.Metal), 7));
-        Assert.IsGreaterThan(1.5f * BandShare(bare, Rate, 0f, 90f, 4000f, 22050f), BandShare(metal, Rate, 0f, 90f, 4000f, 22050f), $"above 4 kHz: bare {BandShare(bare, Rate, 0f, 90f, 4000f, 22050f):P0} vs metal {BandShare(metal, Rate, 0f, 90f, 4000f, 22050f):P0}");
+        Assert.IsLessThan(1.2f * BandShare(bare, Rate, 0f, 90f, 4000f, 22050f), BandShare(metal, Rate, 0f, 90f, 4000f, 22050f), $"above 4 kHz: bare {BandShare(bare, Rate, 0f, 90f, 4000f, 22050f):P0} vs metal {BandShare(metal, Rate, 0f, 90f, 4000f, 22050f):P0}");
         Assert.AreEqual(FallTime(bare, Rate, -20f), FallTime(metal, Rate, -20f), 0.06f);
     }
 
