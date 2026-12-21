@@ -196,7 +196,7 @@ try
         "tvmerge" => TvMergeCommand(Options.Parse(argv[1..], "draft", "extras", "out")),
         "tvlint" => TvLintCommand(Options.Parse(argv[1..], "script", "events", "manifest", "org")),
         "tvdigest" => TvDigestCommand(Options.Parse(argv[1..], "events", "out", "org")),
-        "commentarycorpus" => MiniRing.Arena.CommentaryCorpus.Run(Options.Parse(argv[1..], "dir", "vision", "out")),
+        "commentarycorpus" => MiniRing.Arena.CommentaryCorpus.Run(Options.Parse(argv[1..], "dir", "vision", "out", "teacher")),
         "weighin" => WeighInCommand(Options.Parse(argv[1..], "org")),
         "rankings" => RankingsCommand(Options.Parse(argv[1..], "org", "division", "seeds", "rounds", "break", "crown", "out", "report")),
         "title" => TitleCommand(Options.Parse(argv[1..], "org", "winner", "loser", "out")),
