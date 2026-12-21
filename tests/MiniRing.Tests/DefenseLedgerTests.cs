@@ -116,4 +116,34 @@ public sealed class DefenseLedgerTests
 
         Assert.AreEqual(DefenseSample.PathOther, DefenseLedger.PathOf(null));
     }
+
+    [TestMethod]
+    public void TheSensitivityTable_JudgesWithTheScaledTolerance()
+    {
+        // 回帰: 感度の表が基準の許容値で決めた判定を数え、どの倍率でも同じ件数になっていた。
+        // 倍率ごとの件数は、その許容値で当たった時の行を測り直した数と同じで、許容値を広げて減らない。
+        var (_, _, strikes, ledger) = Run(withLedger: true);
+        var summary = DefenseSummary.Of(ledger!);
+        var tol = DefenseTolerances.Default;
+        foreach (var (name, judge) in new (string, Func<DefenseSample, DefenseTolerances, bool>)[]
+        {
+            (nameof(DefenseTolerances.GripTolerance), DefenseJudge.Tracking),
+            (nameof(DefenseTolerances.TipTolerance), DefenseJudge.StanceFormed),
+            (nameof(DefenseTolerances.CoverRadius), DefenseJudge.HeadCovered),
+        })
+        {
+            var what = name == nameof(DefenseTolerances.CoverRadius) ? "覆えている" : name == nameof(DefenseTolerances.TipTolerance) ? "できている" : "付いている";
+            var previous = -1;
+            foreach (var k in DefenseJudge.SweepScales)
+            {
+                var scaled = tol.Scaled(name, k);
+                var expected = strikes!.Count(s => s.AtContact is { } a && judge(a, scaled));
+                var key = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}×{k:0.##}|全部|{what}");
+                var counted = summary.Counts.GetValueOrDefault(key);
+                Assert.AreEqual(expected, counted, key);
+                Assert.IsTrue(counted >= previous, $"{key}: 許容値を広げて減らない");
+                previous = counted;
+            }
+        }
+    }
 }

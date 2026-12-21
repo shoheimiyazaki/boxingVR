@@ -313,8 +313,42 @@ internal static class GuardLab
             Stance = variant.Stance,
         };
 
-    public static Trial Run(Attack attack, SwordLibraryLab.Library library, Variant variant, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep = null) =>
-        GuardTrial.Run(attack, Defender(library, variant, seed), Shielded, variant.CounterAttack, VersusLab.Tuning, seed, seconds, afterStep, DefenderWeapon, DefenderOneHand);
+    /// <summary>守りの台帳を書くフォルダ（<c>--ledger dir</c>。打ち 1 本ごとに <c>guardlab-守り方-打ち手-種.defense.jsonl</c>、weaponexcitement と同じ形式）。</summary>
+    public static string? LedgerDir { get; set; }
+
+    public static Trial Run(Attack attack, SwordLibraryLab.Library library, Variant variant, int seed, float seconds, Action<BoxingGame, float, SwordsmanBot>? afterStep = null)
+    {
+        if (LedgerDir is not { } dir)
+        {
+            return GuardTrial.Run(attack, Defender(library, variant, seed), Shielded, variant.CounterAttack, VersusLab.Tuning, seed, seconds, afterStep, DefenderWeapon, DefenderOneHand);
+        }
+
+        // 台帳は読むだけ（試合を変えない）。打ち手（赤）・受け手（青）の両方を写し、受け手の側の打ちを見る。
+        MiniRing.Training.DefenseLedger? ledger = null;
+        var trial = GuardTrial.Run(attack, Defender(library, variant, seed), Shielded, variant.CounterAttack, VersusLab.Tuning, seed, seconds, (game, t, bot) =>
+        {
+            ledger ??= new MiniRing.Training.DefenseLedger(game);
+            ledger.Observe(t);
+            afterStep?.Invoke(game, t, bot);
+        }, DefenderWeapon, DefenderOneHand);
+        if (ledger is not null)
+        {
+            Directory.CreateDirectory(dir);
+            static string Safe(string s) => string.Concat(s.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' ? c : '_'));
+            var meta = new Dictionary<string, string>
+            {
+                ["command"] = WeaponExcitementLab.CommandLine,
+                ["attack"] = attack.Name,
+                ["variant"] = variant.Name,
+                ["seed"] = seed.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["versions"] = MiniRing.Training.DefenseLedgerMeta.Versions,
+            };
+            using var file = new StreamWriter(Path.Combine(dir, $"guardlab-{Safe(variant.Name)}-{Safe(attack.Name)}-{seed}.defense.jsonl"), false, new System.Text.UTF8Encoding(false));
+            ledger.Write(file, meta, [attack.Name, "受け手"]);
+        }
+
+        return trial;
+    }
 
     /// <summary>守り方ごとに全ての打ち手を回し、Markdown の表を返す。<paramref name="pick"/> は選んだ守り方の名前（練習の組で失ったものがいちばん少ない）。</summary>
     public static string Run(SwordLibraryLab.Library library, IReadOnlyList<Attack> attacks, IReadOnlyList<Variant> variants, int seeds, float seconds,

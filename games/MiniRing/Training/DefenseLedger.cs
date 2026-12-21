@@ -227,23 +227,35 @@ public sealed class DefenseLedger
         : bot.Defending ? (bot.HasBlock ? DefenseSample.PathBlock : DefenseSample.PathEvade)
         : DefenseSample.PathStance;
 
-    private void NoteStrike(int side, float t)
+    /// <summary>その側のボットが今出している打ち（名前と、打ちを見分ける参照）。剣士のボットは技、棍棒のボット（ドリルの打ち手）は振り。どちらでもなければ null。</summary>
+    private (string Name, object Ref)? CurrentStrike(int side)
     {
-        if (BotOf(side) is not { } bot)
+        if (BotOf(side) is { } bot)
         {
-            return;
+            return bot.Current is { } technique ? (technique.Name, technique) : null;
         }
 
-        var current = bot.Current;
-        if (_open[side] is { } open && !ReferenceEquals(open.Ref, current))
+        var control = side == 0 ? _game.PlayerControl : _game.CpuControl;
+        return control is ClubBot { Current: { } swing } ? (swing.Family.ToString(), swing) : null;
+    }
+
+    private void NoteStrike(int side, float t)
+    {
+        if (BotOf(side) is null && (side == 0 ? _game.PlayerControl : _game.CpuControl) is not ClubBot)
+        {
+            return;  // 打ちを知らないボット: 呼ぶ側が BeginStrike / EndStrike で区切る。
+        }
+
+        var current = CurrentStrike(side);
+        if (_open[side] is { } open && !ReferenceEquals(open.Ref, current?.Ref))
         {
             _strikes.Add((side, open.Name, open.Start, t));
             _open[side] = null;
         }
 
-        if (current is not null && _open[side] is null)
+        if (current is { } c && _open[side] is null)
         {
-            _open[side] = (current.Name, t, current);
+            _open[side] = (c.Name, t, c.Ref);
         }
     }
 

@@ -146,7 +146,7 @@ try
         "boutstat" => BoutStat.Command(Options.Parse(argv[1..], BoutStat.OptionNames)),
         "standhexa" => StandHexaCommand(Options.Parse(argv[1..], "out", "fps", BalanceStage.OptionName)),
         "standstack" => StandStackCommand(Options.Parse(argv[1..], "out", "fps", "only", BalanceStage.OptionName)),
-        "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare")),
+        "guardlab" => GuardLabCommand(Options.Parse(argv[1..], "seeds", "seed", "parallel", "seconds", "out", "only", "variants", "video", "try", "defender", "forms", "techniques", "compare", "ledger")),
         "selfcuts" => SelfCutCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "out", "hitaway", "passes", "clearance", "margin", "tilt", "pacing", "slack", "angle")),
         "selfpath" => SelfPathCommand(Options.Parse(argv[1..], "margin", "from", "tilt", "out", "forms", "weapons")),
         "splitlab" => MiniRing.Arena.SplitLab.Command(Options.Parse(argv[1..], "at", "dir", "offset", "speed", "seconds", "seed", "video", "slow", "lead", "scan", "seeds", "saw", "depth", "after")),
@@ -1896,6 +1896,9 @@ static int GuardLabCommand(Options o)
     // --only 名前の一部（打ち手を絞る）、--variants 0,4,7（守り方を番号で選ぶ）。
     // --defender swordshield: 受け手を片手剣と盾にする（--variants は GuardLab.ShieldVariants の番号）。
     GuardLab.Shielded = o.Get("defender") == "swordshield";
+    // --ledger <フォルダ>: 打ち手ごと・種ごとに守りの台帳（docs/WEAPON_DEFENSE.md §31）を書く。
+    GuardLab.LedgerDir = o.Get("ledger");
+    WeaponExcitementLab.CommandLine = "guardlab " + string.Join(' ', Environment.GetCommandLineArgs().SkipWhile(a => a != "guardlab").Skip(1));
     // --defender longsword / katana-onehand / longsword-onehand: 受け手の武器と持ち方（既定は日本刀の両手）。
     var defenderName = o.Get("defender") ?? "";
     GuardLab.DefenderWeapon = defenderName.StartsWith("longsword", StringComparison.Ordinal) ? MiniRing.Weapons.WeaponKind.Longsword : MiniRing.Weapons.WeaponKind.Katana;

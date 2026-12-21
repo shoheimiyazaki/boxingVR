@@ -96,9 +96,11 @@ public sealed class DefenseSummary
                     Inc($"{group}|経路 {s.AtContact?.Path ?? "-"}");
                 }
 
-                Inc($"{prefix}{group}|できている", s.Formed);
-                Inc($"{prefix}{group}|付いている", s.Tracking);
-                Inc($"{prefix}{group}|覆えている", s.Covered);
+                // 判定は渡された許容値で測り直す（s.Formed などは基準の許容値で決めた値。感度の表では倍率ごとに変わる）。
+                var a = s.AtContact;
+                Inc($"{prefix}{group}|できている", a is not null && DefenseJudge.StanceFormed(a, tol));
+                Inc($"{prefix}{group}|付いている", a is not null && DefenseJudge.Tracking(a, tol));
+                Inc($"{prefix}{group}|覆えている", a is not null && DefenseJudge.HeadCovered(a, tol));
                 Inc($"{prefix}{group}|読めていた", DefenseJudge.ReadInTime(s, tol));
                 Inc($"{prefix}{group}|重み 0.5 以上（代理）", s.AtContact is { RaisedWeight: >= 0.5f });
             }

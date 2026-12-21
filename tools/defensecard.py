@@ -292,7 +292,7 @@ def main():
     ax_meta = fig.add_subplot(gs[8, :])
     ax_meta.axis('off')
     ax_meta.text(0, 0.9, f"{meta.get('command', '')}", fontsize=8, va='top', wrap=True)
-    ax_meta.text(0, 0.35, f"種 {meta.get('seed')}  {meta.get('versions', '')}  終わり {meta.get('end')} s  状態のチェックサム {meta.get('checksum')}  動画 {meta.get('video') or '-'}  台帳 {os.path.basename(path)}",
+    ax_meta.text(0, 0.35, f"種 {meta.get('seed')}  {meta.get('versions', '')}  終わり {meta.get('end') or '-'} s  状態のチェックサム {meta.get('checksum') or '-'}  動画 {meta.get('video') or '-'}  台帳 {os.path.basename(path)}",
                  fontsize=8, va='top')
     fig.suptitle(f"守りの台帳の 1 枚: {names[attacker]} の {strike['tech']} → {names[defender]}（{strike['outcome']}、{contact:.2f} s）", fontsize=13)
     out = arg('--out') or os.path.splitext(path)[0] + f".strike{strike['index']}.png"
