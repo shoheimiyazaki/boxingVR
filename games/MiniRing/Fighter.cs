@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 157; // 157: 歩く脚の股・膝のサーボの最大の速さを蹴る脚と同じ 17.87 rad/s に（FootworkTuning.LegServoSpeed）、宙を運ぶ足を引く力の上限を股の筋のトルク ÷ 脚の長さに（足が大きな動きに付いていく。番号は仮、確定は統合役）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 157; // 157: 立っている脚のサーボの最大の速さ 17.87 rad/s（起き上がる間は 5.958）、宙を運ぶ足を股の筋のトルク ÷ 脚の長さで引き足・すねへ分ける、断たれた脚で立つ高さは自由落下より速く下げない（番号は仮、確定は統合役）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
