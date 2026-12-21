@@ -77,10 +77,10 @@ public sealed class DefenseSummary
     private static string Key(string name, float scale) => string.Create(CultureInfo.InvariantCulture, $"{name}×{scale:0.##}|");
 
     /// <summary>
-    /// 決着の打ち: 最初に倒れた・死んだ側が、その時刻の前 <see cref="DecidingWindow"/> 秒に受けた打ちのうち最後のもの（打ちの当たりは、その打ちの最初の当たり）。
+    /// 決着の打ち: 最初に倒れた・死んだ側が、その時刻の前 <see cref="DecidingWindow"/> 秒に受けた最後の当たりと、それを含む打ち（「頭へ上から」はその当たりで決める）。
     /// 倒れなかった試合には無い。weaponexcitement の「決着の打ち」の行の最後の 1 本と同じ選び方。
     /// </summary>
-    public static DefenseStrike? Decider(IReadOnlyList<DefenseStrike> strikes, Dictionary<int, float> falls)
+    public static (DefenseStrike Strike, DefenseEvent Hit)? Decider(IReadOnlyList<DefenseStrike> strikes, Dictionary<int, float> falls)
     {
         ArgumentNullException.ThrowIfNull(strikes);
         ArgumentNullException.ThrowIfNull(falls);
@@ -90,8 +90,10 @@ public sealed class DefenseSummary
         }
 
         var (victim, fell) = falls.MinBy(p => p.Value);
-        return strikes.Where(s => s.Hit is { } h && h.Victim == victim && h.T > fell - DecidingWindow && h.T <= fell + 1e-4f)
-            .MaxBy(s => s.Hit!.T);
+        var last = strikes.SelectMany(s => s.Hits.Select(h => (Strike: s, Hit: h)))
+            .Where(p => p.Hit.Victim == victim && p.Hit.T > fell - DecidingWindow && p.Hit.T <= fell + 1e-4f)
+            .OrderBy(p => p.Hit.T).LastOrDefault();
+        return last.Strike is null ? null : last;
     }
 
     private void Count(IReadOnlyList<DefenseStrike> strikes, Dictionary<int, float> falls, DefenseTolerances tol, string prefix)
@@ -100,8 +102,9 @@ public sealed class DefenseSummary
         foreach (var s in strikes)
         {
             var headAbove = s.FromAbove && s.ToHead;
-            var deciding = ReferenceEquals(s, decider);
-            foreach (var (group, member) in new[] { (Groups[0], true), (Groups[1], headAbove), (Groups[2], deciding), (Groups[3], deciding && headAbove), (Groups[4], s.Outcome == DefenseStrike.Blocked) })
+            var deciding = decider is { } d && ReferenceEquals(s, d.Strike);
+            var decidingHeadAbove = deciding && DefenseStrike.IsHead(decider!.Value.Hit) && DefenseStrike.IsFromAbove(decider.Value.Hit);
+            foreach (var (group, member) in new[] { (Groups[0], true), (Groups[1], headAbove), (Groups[2], deciding), (Groups[3], decidingHeadAbove), (Groups[4], s.Outcome == DefenseStrike.Blocked) })
             {
                 if (!member)
                 {

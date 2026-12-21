@@ -328,7 +328,7 @@ internal static class GuardLab
         var trial = GuardTrial.Run(attack, Defender(library, variant, seed), Shielded, variant.CounterAttack, VersusLab.Tuning, seed, seconds, (game, t, bot) =>
         {
             ledger ??= new MiniRing.Training.DefenseLedger(game);
-            ledger.Observe(t);
+            ledger.Observe(t + GuardTrial.StepSeconds); // afterStep の t は歩の始め、台帳は歩の終わりの時刻
             afterStep?.Invoke(game, t, bot);
         }, DefenderWeapon, DefenderOneHand);
         if (ledger is not null)

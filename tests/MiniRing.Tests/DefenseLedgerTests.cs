@@ -66,9 +66,10 @@ public sealed class DefenseLedgerTests
         Assert.IsNotNull(ledger);
         var hits = ledger.Events.Where(e => e.Kind == DefenseEvent.Hit).ToList();
         Assert.IsTrue(hits.Count > 0, "この試合には体への当たりがある");
-        // 当たりは、自分の打ちの最初の当たりか、同じ打ちの 2 つめ以降（数えない）のどちらか。打ちの最初の当たりは 1 回だけ数える。
-        var first = strikes.Where(s => s.Hit is not null).Select(s => s.Hit!).ToList();
-        Assert.AreEqual(first.Count, first.Distinct().Count(), "同じ当たりを 2 つの打ちに数えた");
+        // 体への当たりは、どれもちょうど 1 つの打ちに入る（数え落とさない・2 度数えない。同じ打ちの 2 本目からも Hits に残る）。
+        var assigned = strikes.SelectMany(s => s.Hits).ToList();
+        Assert.AreEqual(assigned.Count, assigned.Distinct().Count(), "同じ当たりを 2 つの打ちに数えた");
+        CollectionAssert.AreEquivalent(hits, assigned, "打ちに入らなかった当たりがある");
         foreach (var s in strikes)
         {
             switch (s.Outcome)
@@ -120,16 +121,19 @@ public sealed class DefenseLedgerTests
     [TestMethod]
     public void OneBout_HasAtMostOneDecidingStrike_AndItIsTheLastHitBeforeTheFall()
     {
-        // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）。種 9005 は konrad の頭への打ちで jin が倒れる。
+        // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）で、倒れた側が倒れる前の 1 秒に受けた最後の当たり（打ちの最初の当たりではない。
+        // u1 を重ねないこの試合では、頭への打ちの後、倒れる前に胸へもう 1 本入る）。
         var (_, _, strikes, ledger) = Run(withLedger: true);
         var summary = DefenseSummary.Of(ledger!);
         Assert.IsTrue(summary.Counts.GetValueOrDefault("決着の打ち") <= 1);
         var falls = ledger!.Events.Where(e => e.Kind is DefenseEvent.Down or DefenseEvent.Death).GroupBy(e => e.Victim).ToDictionary(g => g.Key, g => g.Min(e => e.T));
         var decider = DefenseSummary.Decider(strikes!, falls);
         Assert.IsNotNull(decider, "種 9005 は倒れて終わる");
-        Assert.IsTrue(decider.ToHead && decider.FromAbove, "種 9005 の決着は頭へ上から");
+        var (strike, hit) = decider.Value;
+        Assert.AreNotEqual(hit.Attacker, hit.Victim);
+        CollectionAssert.Contains(strike.Hits.ToList(), hit);
         var fell = falls.Values.Min();
-        Assert.IsFalse(strikes!.Any(s => s.Hit is { } h && h.Victim == decider.Hit!.Victim && h.T > decider.Hit.T && h.T <= fell + 1e-4f), "決着の打ちの後、倒れるまでに同じ側が受けた打ちは無い");
+        Assert.IsFalse(strikes!.SelectMany(s => s.Hits).Any(h => h.Victim == hit.Victim && h.T > hit.T && h.T <= fell + 1e-4f), "決着の当たりの後、倒れるまでに同じ側が受けた当たりは無い");
     }
 
     [TestMethod]

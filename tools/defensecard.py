@@ -59,8 +59,13 @@ def arg(name, default=None):
 
 
 def pick(strikes):
+    if not strikes:
+        sys.exit('台帳に打ちがありません')
     if arg('--strike') is not None:
-        return strikes[int(arg('--strike'))]
+        n = int(arg('--strike'))
+        if not 0 <= n < len(strikes):
+            sys.exit(f'--strike は 0..{len(strikes) - 1}（--list で一覧）')
+        return strikes[n]
     if arg('--at') is not None:
         t = float(arg('--at'))
         return min(strikes, key=lambda s: abs(s.get('contact', s['end']) - t))
@@ -100,6 +105,9 @@ def view(ax, title, i, j, xlabel, ylabel, rows, contact, strike, tol, hit):
         ax.add_patch(Rectangle((-tol['CoverRadius'], tol['CoverHeight']), 2 * tol['CoverRadius'], 1.6, color='#9467bd', alpha=0.08, lw=0))
     else:  # 上から見た図: 覆いの円
         ax.add_patch(Circle((0, 0), tol['CoverRadius'], color='#9467bd', alpha=0.08, lw=0))
+    if not rows:  # 窓に歩の行が無い（--ledger-every が大きい・--before が小さい）
+        ax.text(0, 0, '歩の行なし', ha='center')
+        return
     ts = np.array([r['t'] for r in rows])
     rel = ts - contact
     cmap = plt.get_cmap('viridis')

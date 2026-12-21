@@ -91,18 +91,28 @@ public sealed record DefenseStrike(
     float PeakUp,
     float PeakAt,
     IReadOnlyList<(float Ago, HeadVec? Tip)> OpponentPath,
-    float HeightDifference)
+    float HeightDifference,
+    IReadOnlyList<DefenseEvent>? AllHits = null)
 {
     public const string Landed = "入った";
     public const string BlockedThenLanded = "受けて入った";
     public const string Blocked = "受けた";
     public const string Missed = "外れた";
 
-    /// <summary>上から（当たりの振りの向きの下向き成分 &gt; 0.5、2026-12-19 の §23 と同じ）。</summary>
-    public bool FromAbove => Hit is { } h && -h.Swing.Up > 0.5f;
+    /// <summary>この打ちの当たりの全部（時刻順。<see cref="Hit"/> は最初の 1 つ）。</summary>
+    public IReadOnlyList<DefenseEvent> Hits => AllHits ?? (Hit is null ? [] : [Hit]);
 
-    /// <summary>頭（と首）へ当たった（§23・§29 の数え `agg2.py` と同じく首も含める）。</summary>
-    public bool ToHead => Hit is { Part: "Head" or "Neck" };
+    /// <summary>上から（最初の当たりの振りの向きの下向き成分 &gt; 0.5、2026-12-19 の §23 と同じ）。</summary>
+    public bool FromAbove => Hit is { } h && IsFromAbove(h);
+
+    /// <summary>頭（と首）へ当たった（最初の当たり。§23・§29 の数え `agg2.py` と同じく首も含める）。</summary>
+    public bool ToHead => Hit is { } h && IsHead(h);
+
+    /// <summary>当たり 1 つが上から（振りの下向き成分 &gt; 0.5）。</summary>
+    public static bool IsFromAbove(DefenseEvent hit) => -hit.Swing.Up > 0.5f;
+
+    /// <summary>当たり 1 つが頭か首。</summary>
+    public static bool IsHead(DefenseEvent hit) => hit.Part is "Head" or "Neck";
 }
 
 /// <summary>台帳・動画に焼き込む版の印。</summary>
@@ -124,6 +134,9 @@ public static class DefenseLedgerMeta
 /// </summary>
 public sealed class DefenseLedger
 {
+    /// <summary>技の外の当たり（打ちの区切りが無い）の、読み・守りの先を測る窓の長さ [s]（決着の打ちの窓と同じ 1 秒。§23 の初撃の読みは 0.07 s、振りかぶりの予告は 0.3〜0.5 s で、1 秒あれば足りる）。</summary>
+    public const float LooseLookback = 1f;
+
     /// <summary>打ちの始めの相手の切っ先の経路を、当たる何秒前で残すか。</summary>
     public static IReadOnlyList<float> PathAgos { get; } = [0.3f, 0.2f, 0.1f, 0f];
 
@@ -353,6 +366,7 @@ public sealed class DefenseLedger
         var self = FighterOf(side);
         var other = FighterOf(1 - side);
         var bot = BotOf(side);
+        var fresh = bot is { Striking: false };
         var frame = self.Frame;
         var reach = self.ArmReach;
         var head = self.HeadPosition;
@@ -400,7 +414,8 @@ public sealed class DefenseLedger
         return new DefenseSample(
             t, side, PathOf(bot), bot?.Current?.Name, bot?.Striking == true ? bot.TechniqueProgress : 0f,
             bot?.Striking ?? false, bot?.Defending ?? false, bot?.HasBlock ?? false, bot?.Guessing ?? false,
-            bot?.RaisedWeightNow ?? 0f, bot?.LastRead ?? false, bot?.LastGuess.Earliest?.Time ?? -1f, bot?.LastGuess.Escape ?? -1f, bot?.LastInside ?? 0f,
+            // 読みの欄は脳が読んだ歩だけ（技の最中は Guard を通らず、LastRead などは技の前の値が残る。2026-12-21 のレビュー）。
+            bot?.RaisedWeightNow ?? 0f, fresh && bot!.LastRead, fresh ? bot!.LastGuess.Earliest?.Time ?? -1f : -1f, fresh ? bot!.LastGuess.Escape : -1f, fresh ? bot!.LastInside : 0f,
             bot is { Defending: true } ? bot.ReadAge : -1f, exposed,
             grip, tip, commandGrip, commandTip, guardGrip, guardTip, opponentGrip, opponentTip, opponentVelocity,
             BotOf(1 - side)?.Current?.Name, _aboveSince[side], chest, head.Y, other.HeadPosition.Y);
@@ -437,55 +452,61 @@ public sealed class DefenseLedger
         var tol = tolerances ?? DefenseTolerances.Default;
         Close();
         var windows = _strikes.OrderBy(s => s.Start).ThenBy(s => s.Side).ToList();
-        var hits = new Dictionary<int, DefenseEvent>();
+        var hits = new Dictionary<int, List<DefenseEvent>>();
         var clashes = new Dictionary<int, DefenseEvent>();
         var loose = new List<DefenseEvent>();
+        bool Inside(int i, float t) => t >= windows[i].Start - 1e-4f && t <= windows[i].End + tol.StrikeTail + 1e-4f;
         foreach (var e in _events.Where(e => e.Kind is DefenseEvent.Hit or DefenseEvent.Clash))
         {
-            var index = -1;
-            for (var i = 0; i < windows.Count; i++)
+            if (e.Kind == DefenseEvent.Clash)
             {
-                var w = windows[i];
-                if ((e.Kind == DefenseEvent.Clash || w.Side == e.Attacker) && e.T >= w.Start - 1e-4f && e.T <= w.End + tol.StrikeTail + 1e-4f)
+                // 刃どうしは両者の打ちに付く（両方が振っていれば、どちらの打ちも刃に触れた）。各側の、いちばん遅く始まった窓へ。
+                foreach (var side in new[] { 0, 1 })
                 {
-                    index = i; // いちばん遅く始まったもの（時刻順なので最後に当たったもの）
-                }
-            }
-
-            if (index < 0)
-            {
-                if (e.Kind == DefenseEvent.Hit)
-                {
-                    loose.Add(e);
+                    var j = Enumerable.Range(0, windows.Count).LastOrDefault(i => windows[i].Side == side && Inside(i, e.T), -1);
+                    if (j >= 0)
+                    {
+                        clashes.TryAdd(j, e);
+                    }
                 }
 
                 continue;
             }
 
-            var target = e.Kind == DefenseEvent.Hit ? hits : clashes;
-            if (!target.ContainsKey(index))
+            var index = Enumerable.Range(0, windows.Count).LastOrDefault(i => windows[i].Side == e.Attacker && Inside(i, e.T), -1); // いちばん遅く始まった同じ攻め手の打ち
+            if (index < 0)
             {
-                target[index] = e;
+                loose.Add(e);
+                continue;
             }
+
+            if (!hits.TryGetValue(index, out var list))
+            {
+                hits[index] = list = [];
+            }
+
+            list.Add(e); // 同じ打ちの 2 本目からも残す（決着の打ちは最後の当たりで選ぶ）
         }
 
         var result = new List<DefenseStrike>();
         for (var i = 0; i < windows.Count; i++)
         {
             var w = windows[i];
-            result.Add(Judge(w.Side, w.Name, w.Start, w.End, hits.GetValueOrDefault(i), clashes.GetValueOrDefault(i), tol));
+            result.Add(Judge(w.Side, w.Name, w.Start, w.End, w.Start, hits.GetValueOrDefault(i) ?? [], clashes.GetValueOrDefault(i), tol));
         }
 
         foreach (var e in loose)
         {
-            result.Add(Judge(e.Attacker, "（技の外）", e.T, e.T, e, null, tol));
+            // 技の外の当たりは打ちの始まりが分からない。読み・守りの先は、当たる前の LooseLookback 秒を窓にして測る（1 歩の窓では先が必ず 0 になる）。
+            result.Add(Judge(e.Attacker, "（技の外）", e.T, e.T, e.T - LooseLookback, [e], null, tol));
         }
 
         return [.. result.OrderBy(s => s.Start).ThenBy(s => s.Attacker)];
     }
 
-    private DefenseStrike Judge(int attacker, string name, float start, float end, DefenseEvent? hit, DefenseEvent? clash, DefenseTolerances tol)
+    private DefenseStrike Judge(int attacker, string name, float start, float end, float lookFrom, List<DefenseEvent> hitList, DefenseEvent? clash, DefenseTolerances tol)
     {
+        var hit = hitList.Count == 0 ? null : hitList[0];
         var defender = 1 - attacker;
         var outcome = hit is not null
             ? clash is not null && clash.T < hit.T - 1e-5f ? DefenseStrike.BlockedThenLanded : DefenseStrike.Landed
@@ -493,7 +514,7 @@ public sealed class DefenseLedger
         float? contact = hit is null && clash is null ? null : MathF.Min(hit?.T ?? float.MaxValue, clash?.T ?? float.MaxValue);
         var at = contact ?? end;
         var sample = SampleAt(defender, at);
-        var window = _samples.Where(s => s.Side == defender && s.T >= start - 1e-4f && s.T <= at + 1e-4f).ToList();
+        var window = _samples.Where(s => s.Side == defender && s.T >= lookFrom - 1e-4f && s.T <= at + 1e-4f).ToList();
         // 「先」（Lead）は当たる・触れる時まで続いていた区間の始まりから（途中で切れた読み・守りは数えない）。
         // 窓の中で一度でもあったかは ReadEver、守りを解いてから当たるまでは DefendEnded に分ける（2026-12-21: 1 歩だけの読みを「0.72 秒前に読めていた」と数えかけた）。
         float? Lead(Func<DefenseSample, bool> f)
@@ -530,7 +551,8 @@ public sealed class DefenseLedger
             sample is { OpponentAboveSince: >= 0f } ? at - sample.OpponentAboveSince : -1f,
             peak?.OpponentTip?.Up ?? float.NaN, peak is null ? float.NaN : at - peak.T,
             path,
-            sample is null ? 0f : sample.OpponentHeadHeight - sample.HeadHeight);
+            sample is null ? 0f : sample.OpponentHeadHeight - sample.HeadHeight,
+            hitList);
     }
 
     /// <summary>
