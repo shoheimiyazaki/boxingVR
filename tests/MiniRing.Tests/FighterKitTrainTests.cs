@@ -173,7 +173,7 @@ public sealed class FighterKitTrainRunTests
     [TestMethod]
     public void TrainBag_Short_IsDeterministic_TouchesOnlyEducation_AndStillPassesCheck()
     {
-        string[] train = ["train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6", "--seed", "3"]; // 2026-12-22（体の版 157 仮: 足が速く付いていくようになって袋に入るエネルギーの揺れが変わり、jabber の種 1〜8 では持ちこたえる一歩が無くなった。swarmer の種 3・6・7 で 1 歩が持ちこたえるので、swarmer の種 3 にした）。2026-12-20（体の版 156: 頭のセルが変わり、種 2 では持ちこたえる一歩が無くなった。種 1〜6 のうち持ちこたえるのは 1 だけ）。この引数では jabber の教科書で 1 歩が持ちこたえる（2026-12-16、体の版 130: 種 1 では持ちこたえる一歩が無くなり、jabber の種 1〜6 では 2・4 で持ちこたえる。49121a62 でも 18 通りのうち種 1 の 1 つだけだった。2026-12-12、判断 89。swarmer は飛び込みが既定に入ってから、この短い練習では種 1〜5 のどれも持ちこたえる一歩が無かった）
+        string[] train = ["train", "kit-run", "--drill", "bag", "--steps", "6", "--evals", "4", "--heldout", "8", "--seconds", "6", "--seed", "4"]; // 2026-12-22（体の版 157 仮: 足が速く付いていくようになって袋に入るエネルギーの揺れが変わり、jabber・champion の種 1〜8 では持ちこたえる一歩が無くなった。swarmer の種 1〜8 では 4・7 で 1 歩が持ちこたえるので、swarmer の種 4 にした。足の運びを直す途中では種 3・6・7 だった）。2026-12-20（体の版 156: 頭のセルが変わり、種 2 では持ちこたえる一歩が無くなった。種 1〜6 のうち持ちこたえるのは 1 だけ）。この引数では jabber の教科書で 1 歩が持ちこたえる（2026-12-16、体の版 130: 種 1 では持ちこたえる一歩が無くなり、jabber の種 1〜6 では 2・4 で持ちこたえる。49121a62 でも 18 通りのうち種 1 の 1 つだけだった。2026-12-12、判断 89。swarmer は飛び込みが既定に入ってから、この短い練習では種 1〜5 のどれも持ちこたえる一歩が無かった）
         var files = new List<byte[]>();
         foreach (var root in new[] { FighterKitTrainTests.NewRoot(_roots), FighterKitTrainTests.NewRoot(_roots) })
         {
