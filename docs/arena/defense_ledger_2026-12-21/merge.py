@@ -1,11 +1,15 @@
 """守りの台帳の summary_*.md を種ごとに足し合わせる（数えの表と感度の表だけ。分布は種ごとの表を見る）。
 py -3 merge.py off u1 > merged.md"""
 import re, sys, collections
+HEAD = {}
 def tables(path):
     cur = None; out = collections.OrderedDict()
     for line in open(path, encoding='utf-8'):
-        if line.startswith('| 組 | 数 |'): cur = '判定'; out[cur] = collections.OrderedDict(); continue
-        m = re.match(r'\| (頭へ上から.*?): 許容値 \|', line)
+        if line.startswith('| 組 | 数 |'):
+            cur = '判定'; out[cur] = collections.OrderedDict()
+            HEAD['cols'] = [c.strip() for c in line.strip().strip('|').split('|')][2:]
+            continue
+        m = re.match(r'\| ((?:頭へ上から|刃で止めた).*?): 許容値 \|', line)
         if m: cur = m.group(1); out[cur] = collections.OrderedDict(); continue
         if not line.startswith('|') or line.startswith('|---'):
             if not line.startswith('|'): cur = None if cur and not line.strip() == '' else cur
@@ -27,7 +31,8 @@ for case in sys.argv[1:]:
             for k, v in rows.items():
                 dst[k] = [a + b for a, b in zip(dst.get(k, [0] * len(v)), v)]
     print(f'## {case}（種 9001・9101・9201 の合計、144 試合）\n')
-    print('| 組 | 数 | できている | 付いている | 覆えている | 読めていた | 重み 0.5 以上（代理） |\n|---|---:|---:|---:|---:|---:|---:|')
+    cols = HEAD['cols']
+    print('| 組 | 数 | ' + ' | '.join(cols) + ' |\n|---|---:|' + '---:|' * len(cols))
     for k, v in tot['判定'].items():
         n = v[0]
         print(f'| {k} | {n} | ' + ' | '.join(f'{x}（{100*x/n:.0f}%）' if n else '-' for x in v[1:]) + ' |')
