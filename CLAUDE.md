@@ -182,6 +182,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | 動きを 1 枚で見る・おかしな瞬間を探す | `... motioncard --scene jab\|sword --form kesa\|kick\|claw\|bout --out media_tmp/motion/<名前>`・`... motionaudit --replay x.mrrep`（3 面の残像と軌跡・時系列・動きの言葉 `docs/MOTION_WORDS.md`・引っかかり / 隙間 / 滑り / 震えの一覧。`docs/plans/MOTION_TOOLS_PLAN.md`） |
 | 立つ・歩く体の力の釣り合い（誰が体重を持つか・足だけで出せる動きか・関節のモーメント） | `... balance --scene stand\|walk\|push\|bout --out media_tmp/balance/<名前>`、絵は `py -3 tools/balancecard.py media_tmp/balance/<名前>.balance.json`（`docs/BALANCE_LEDGER.md`） |
 | 動きの並べ比べ・人の幅 | `... motioncard --scene sword --char jin --form shomen --tune textbook\|trained --card no --out media_tmp/motion/<名前>` を 2〜3 本撮って `py -3 tools/motioncard.py --compare a.motion.json,b.motion.json --labels 教科書,教育`。人の幅は `... motionhuman`。動画（`video`・`imitate`）の左下に撮った物（コマンド・種・版）が焼き込まれる |
+| 受けの研究（受けた・受け損ねた打ちの 1 本を、脳・命令・刃の位置の時刻入りの 1 枚に） | `... weaponexcitement --only a:b --bouts 1 --seed S --ledger <dir> [--video <dir>/x.mp4]` → `py -3 tools/defensecard.py <dir>/a-b-S.defense.jsonl`（guardlab・stancelab も `--ledger`。判定は `DefenseJudge` の 1 か所、`docs/WEAPON_DEFENSE.md` §31） |
 | 動画を 1 枚で見る | `py -3 tools/sheet.py docs/video/<名前>.mp4 --count 12`（`<名前>.sheet.png`。区間は `--from/--to`、決まった時刻は `--times`） |
 
 **動画・画像の出力先（2026-12-19、ユーザーの指定）**: ワークツリーを消すと中の動画も消えるので、動画・撮影物・大きな生の記録は **リポジトリより上の `E:/repos/ClaudeProjects/vgv-media/<題>/`**（git の外・ワークツリーの外）へ出す（`--out` にその絶対パスを渡す。ワークツリーの中の `media_tmp/` は使わない）。報告にはそのパスを書く。
