@@ -100,7 +100,7 @@ public static class HitSound
         var guard = tone.Target == HitTarget.Guard;
         var random = new Random(seed);
         var pitch = tone.Target switch { HitTarget.Head => HeadPitch, HitTarget.Guard => GuardPitch, _ => 1f };
-        var strike = new Strike(intensity, guard ? 0f : clean, guard, pitch);
+        var strike = new Strike(intensity, guard ? 0f : clean, guard, pitch, MathF.Max(InjurySound.CutAmount(tone.Injury), StrikeRecipes.FleshGripDamping));
 
         var samples = tone.Surface switch
         {
@@ -250,7 +250,8 @@ internal struct Biquad
 /// <param name="Clean">芯を食った度合い 0..1（鋭い「パキッ」の大きさ）。</param>
 /// <param name="Muffled">ガードの上・腕で受けた（高い音がこもり、低い沈みが小さい）。</param>
 /// <param name="Pitch">当たった場所による高さの倍率（頭・ガードは少し高い）。</param>
-internal readonly record struct Strike(float Weight, float Clean, bool Muffled, float Pitch);
+/// <param name="Damping">鉄の面が肉に押さえられている度合い 0..1（断った量 <see cref="InjurySound.CutAmount"/>）。刃の鳴り（金属の「チン」）を弱く短くする。0 = 押さえられていない。</param>
+internal readonly record struct Strike(float Weight, float Clean, bool Muffled, float Pitch, float Damping = 0f);
 
 /// <summary>
 /// 打った面の材質ごとの打撃の作り。手本の録音を測った形（帯域の割合・低い音の高さの動き・減衰）を、層の和で作り直したもの
@@ -430,6 +431,17 @@ internal static class StrikeRecipes
 
     private const float MetalEdgeGain = 1.2f;
 
+    /// <summary>肉を断っている刃の鳴りの抑え方（断った量 1 のとき）: 大きさを 90 %、減衰の長さを 75 % 減らす（ユーザー 2026-12-19「斬った後のピコピコした音」= 刃の鳴りの 4〜8 kHz の正弦が 0.1〜0.2 s 残っていた）。</summary>
+    private const float MetalRingGainDamp = 0.9f;
+
+    /// <summary>
+    /// 体（頭・胴）に当たった鉄の面の最低の押さえ。刃が肉に触れた瞬間（まだ 1 セルも断っていない当たり）でも、肉が鉄に押し付くので鳴りは長く続かない
+    /// （断った量で更に押さえる）。受け（Guard）の革のグローブ・腕も同じ（鉄どうしの当たりは `ContactSound` の MetalMetal の受け持ち）。
+    /// </summary>
+    internal const float FleshGripDamping = 0.95f;
+
+    private const float MetalRingDecayDamp = 0.75f;
+
     /// <summary>鉄の面の頭の「チャッ」の大きさ（刃の打ち合いの 0.9 より小さい: 当たる相手は肉で、鉄どうしではない）。</summary>
     private const float MetalEdgeHeadGain = 0.5f;
 
@@ -519,7 +531,11 @@ internal static class StrikeRecipes
     {
         var samples = Bare(strike, random);
         var pitch = MathF.Pow(2f, BandOctaves * 0.5f * (1f - Math.Clamp(strike.Weight, 0f, 1f)));
-        ContactSound.AddBladeRing(samples, pitch, hold: 0f, MetalEdgeDecay, MetalEdgeGain * (strike.Muffled ? MuffledBandGain : 1f), headGain: MetalEdgeHeadGain, random);
+        // 肉を断っている刃は肉に包まれて鳴りが止まる（ContactSound の「木や肉に押さえられると短く止まる」と同じ向き）。断った量で連続に、
+        // 鳴りの大きさ × (1 − 0.9d)・減衰 × (1 − 0.75d)・頭の「チャッ」 × (1 − d)。断ち 0（峰・打撃）は今まで通り。
+        var damp = Math.Clamp(strike.Damping, 0f, 1f);
+        ContactSound.AddBladeRing(samples, pitch, hold: 0f, MetalEdgeDecay * (1f - (MetalRingDecayDamp * damp)),
+            MetalEdgeGain * (strike.Muffled ? MuffledBandGain : 1f) * (1f - (MetalRingGainDamp * damp)), headGain: MetalEdgeHeadGain * (1f - damp), random);
         return samples;
     }
 

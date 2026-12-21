@@ -227,7 +227,10 @@ internal static class MotionCommand
         var legacy = legacyForms is not null;
         var pool = legacyForms?.Forms ?? FormSwordsman.Forms(weapon);
         var name = o.Get("form") ?? (legacy ? (weapon == WeaponKind.Katana ? "kesa" : pool[0].Name) : pool.Any(f => f.Name == "flow-kesa") ? "flow-kesa" : pool[0].Name);
-        var motion = pool.FirstOrDefault(f => f.Name == name)
+        // 静止した構えの確かめ: --form hold:x,y,z,方位角,仰角（手の位置 = 体フレームで腕の長さ 1、刀の向き = 方位角（正 = 左）・仰角（正 = 上）[rad]）。
+        // 中段から 0.5 秒で取り、3 秒止まる。相手は立っているだけ（攻めない）。
+        var motion = name.StartsWith("hold:", StringComparison.Ordinal) ? HoldPose(name["hold:".Length..], weapon)
+            : pool.FirstOrDefault(f => f.Name == name)
             ?? throw new ArgumentException($"{weapon} に型 {name} がありません（{string.Join(", ", pool.Select(f => f.Name))}）。");
         float armReach;
         using (var probe = new BoxingGame(SwordStance.Tuning))
@@ -244,6 +247,20 @@ internal static class MotionCommand
             trace.Record(game, game.Player, t);
         });
         return trace!;
+    }
+
+    private static SwordMotion HoldPose(string spec, WeaponKind weapon)
+    {
+        var v = spec.Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        if (v.Length != 5)
+        {
+            throw new ArgumentException("--form hold:x,y,z,方位角,仰角 の 5 つの数が要ります。");
+        }
+
+        var guard = FormSwordsman.Guard(weapon);
+        var start = new SwordKey(0f, guard.Right, MathF.Atan2(guard.Blade.X, guard.Blade.Z), MathF.Asin(Math.Clamp(guard.Blade.Y, -1f, 1f)));
+        var pose = new System.Numerics.Vector3(v[0], v[1], v[2]);
+        return SwordForms.FromKeys("hold", [start, new SwordKey(0.5f, pose, v[3], v[4]), new SwordKey(3.5f, pose, v[3], v[4])], SwordForms.KatanaSpacing);
     }
 
     /// <summary>退避した本体の手作りの型とその構え（<c>FormSwordsman.Legacy…</c>）。退避した型の無い武器は null。</summary>

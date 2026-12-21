@@ -399,6 +399,56 @@ public static class WeaponDefense
             }
         }
 
+        if (defense.Overhead && ReadOverhead(lines, top, bottom, defense, reach) is { } overhead && (best is null || overhead.Time < best.Value.Time))
+        {
+            best = overhead;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// 頭の上から降る刃の読み（<see cref="SwordDefense.Overhead"/>）: 振りは肩を中心にした弧（<see cref="WeaponLine.Predict"/> の arc）として進め、頭の高さより上
+    /// （頭の高さ − 半腕より上）の点が頭へ <see cref="SwordDefense.Margin"/> より近づく初めての所を返す。まっすぐに進めた読み（<see cref="Read"/>）は、真上から踏み込んで
+    /// 振り下ろされる刃を「頭の上を通り過ぎる」と読み、当たる 0.06 秒前まで見つけない。弧の読みを使うのは頭の上の領域だけ（弧の読みを体の全体に使うと、斜めに動く体・
+    /// 曲がる先を外して自分を斬ることが増えた: §10）。種類の分岐は無く、高さと近さの連続の量だけ。
+    /// </summary>
+    private static WeaponThreat? ReadOverhead(IReadOnlyList<WeaponLine> lines, Vector3 top, Vector3 bottom, SwordDefense defense, float reach)
+    {
+        WeaponThreat? best = null;
+        foreach (var line in lines)
+        {
+            if (line.Length < 1e-4f || line.SwingSpeed < defense.ThreatSpeed * reach)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < LineSamples; i++)
+            {
+                var s = i / (float)(LineSamples - 1);
+                for (var k = 0; k <= TimeSamples; k++)
+                {
+                    var tau = defense.Horizon * k / TimeSamples;
+                    if (best is { } b && tau > b.Time)
+                    {
+                        break;
+                    }
+
+                    var p = line.Predict(s, tau, true);
+                    if (Vector3.Distance(p, line.Shoulder) > line.LimitAt(s))
+                    {
+                        break;
+                    }
+
+                    if (p.Y >= top.Y - (0.5f * reach) && Vector3.Distance(p, top) < defense.Margin * reach)
+                    {
+                        best = new WeaponThreat(p, line.PredictVelocity(s, tau, true), tau, ClosestOnSegment(p, top, bottom), s, line, true);
+                        break;
+                    }
+                }
+            }
+        }
+
         return best;
     }
 
@@ -431,14 +481,26 @@ public static class WeaponDefense
             var near = ClosestOnSegment(line.Shoulder, top, bottom);
             var outward = near - line.Shoulder;
             var inside = line.LimitAt(1f) + (defense.Margin * reach) - outward.Length();
-            if (inside <= 0f || SwingForecast.Read(line, top, bottom, defense.StrikeSpeed * reach) is not { } swing)
+            // 振りかぶって間合いへ入り込む打ちは、入ってから読むのでは遅い。相手が体ごと（最大 Closing 腕分）こちらへ踏み込んだ所から振られる、と見る
+            // （踏み込む時間は数えない = 最悪の見込み）。
+            var seen = line;
+            if (defense.Closing > 0f && outward.LengthSquared() > 1e-8f)
+            {
+                var step = Math.Clamp(outward.Length() - line.LimitAt(1f), 0f, defense.Closing * reach);
+                var shift = Vector3.Normalize(outward) * step;
+                seen = line with { Hilt = line.Hilt + shift, Tip = line.Tip + shift, Shoulder = line.Shoulder + shift };
+                outward -= shift;
+                inside = seen.LimitAt(1f) + (defense.Margin * reach) - outward.Length();
+            }
+
+            if (inside <= 0f || SwingForecast.Read(seen, top, bottom, defense.StrikeSpeed * reach) is not { } swing)
             {
                 continue; // 届く範囲の外にいる（見込みの打ちも着かない）か、読めない
             }
 
             WeaponThreat? hit = null;
             var gap = float.MaxValue;
-            ReadSwing(swing, line, line.Length < 1e-4f ? 1 : LineSamples, top, bottom, defense, reach, ref hit, ref gap);
+            ReadSwing(swing, seen, line.Length < 1e-4f ? 1 : LineSamples, top, bottom, defense, reach, ref hit, ref gap);
             if (hit is not { } threat)
             {
                 continue;
@@ -458,6 +520,23 @@ public static class WeaponDefense
         }
 
         return new GuessReading(earliest, earliestEscape, guard);
+    }
+
+    /// <summary>道具用（読むだけ）: 相手の武器の線のうち、届く範囲（<see cref="SwordDefense.Closing"/> の先読みを含む）にいちばん深く入っているものの、範囲の内側への深さ [m]。</summary>
+    public static float ProbeInside(in FighterSense sense, IReadOnlyList<WeaponLine> lines, SwordDefense defense)
+    {
+        var best = float.NegativeInfinity;
+        var (top, bottom) = BodyLine(sense);
+        foreach (var line in lines)
+        {
+            var outward = ClosestOnSegment(line.Shoulder, top, bottom) - line.Shoulder;
+            var inside = line.LimitAt(1f) + (defense.Margin * sense.ArmReach) - outward.Length();
+            inside += defense.Closing * sense.ArmReach;
+
+            best = MathF.Max(best, inside);
+        }
+
+        return best;
     }
 
     /// <summary>距離 <paramref name="distance"/> を、速さ <paramref name="speed"/> から加速度 <paramref name="accel"/> で <paramref name="top"/> まで上げて進む時間 [s]。</summary>
@@ -759,7 +838,9 @@ public static class WeaponDefense
                 slip += fit.HandGuard * MathF.Max(0f, Vector3.Dot(axis, v));
                 var shapeCost = (Vector3.Dot(axis, current) < 0f ? fit.TurnCost : 0f)
                     + (fit.FaceCost * (1f - Vector3.Dot(normal, press)))
-                    + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross));
+                    + (fit.SquareCost * MathF.Abs((MathF.PI / 2f) - cross))
+                    + (fit.AcrossCost * (1f - MathF.Abs(axis.X)))
+                    + (fit.BehindCost * MathF.Max(0f, -axis.Z));
                 for (var c = 0; c < SpanSamples; c++)
                 {
                     var contact = Math.Clamp(defense.Forte + (fit.ContactSpan * ((c - 1f) / (SpanSamples - 1))), 0f, 1f);
@@ -770,7 +851,7 @@ public static class WeaponDefense
                     // 両手で握る武器（間隔 > 0）は左手も左の肩から届く所に。片手の武器の左手は盾・グローブの所へ別に動く（SwordsmanBot が Left を置き直す）。
                     var leftReach = spacing > 0f ? Vector3.Distance(right - (axis * spacing), shoulderLeft) : 0f;
                     var violation = MathF.Max(0f, armLength - fit.Extension) + MathF.Max(0f, leftReach - fit.Extension) + MathF.Max(0f, wrist - fit.MaxWrist) + slip;
-                    var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand));
+                    var cost = shapeCost + (fit.MoveCost * Vector3.Distance(right, restHand)) + (fit.BehindCost * MathF.Max(0f, shoulderRight.Z - right.Z));
                     // 条件の内の形が先。条件の内に無ければ、外れの重みを足した和で比べる（外れのわずかな差で、大きく回る形へ跳ばない）。
                     var feasible = violation <= 0f;
                     var score = feasible ? cost : cost + (fit.ViolationCost * violation);

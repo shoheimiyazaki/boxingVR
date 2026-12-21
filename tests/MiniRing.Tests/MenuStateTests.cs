@@ -68,11 +68,11 @@ public sealed class MenuStateTests
         state.Apply(Dir(x: 1));
         Assert.AreEqual((int)TopItem.FreeBattle, state.TopIndex, "wraps within the row");
         state.Apply(Dir(y: -1));
-        Assert.AreEqual((int)TopItem.Quit, state.TopIndex, "wraps to the last row (only Quit there)");
+        Assert.AreEqual((int)TopItem.Maker, state.TopIndex, "wraps to the last row (fighter maker | quit)");
         state.Apply(Dir(x: 1));
-        Assert.AreEqual((int)TopItem.Quit, state.TopIndex, "the empty cell next to Quit is never selected");
+        Assert.AreEqual((int)TopItem.Quit, state.TopIndex);
         state.Apply(Dir(y: 1));
-        Assert.AreEqual((int)TopItem.FreeBattle, state.TopIndex);
+        Assert.AreEqual((int)TopItem.Campaign, state.TopIndex, "wraps down within the column");
     }
 
     [TestMethod]

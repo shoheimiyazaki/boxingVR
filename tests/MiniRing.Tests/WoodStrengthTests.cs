@@ -1,5 +1,6 @@
 using System.Numerics;
 using Aigis.Physics.Voxels;
+using MiniRing.Materials;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -18,8 +19,10 @@ public sealed class WoodStrengthTests
     {
         // 樫の曲げ強さ（Wood Handbook 表 5-3a: 87〜125 MPa、ホワイトオーク 105）は皮質骨（150 MPa）の 0.6〜0.8 倍。
         // 木と骨は同じ相似則（MaterialTable.Doll）を通るので、ゲームの値の比も実物の比のまま。前の木（60 MPa）は 0.4 倍で、木だけ折れすぎた。
+        // 例外（MaterialVersion 6、DEBT「武器の折れの強さ」）: 武器の樫の引張は相似の倍率でなく WeaponTensileScale。その分を戻して実物の比を比べる。
         var palette = BoxerAnatomy.Palette;
-        var ratio = palette[BoxerAnatomy.Wood].Mechanics!.Tensile!.Value / palette[BoxerAnatomy.Bone].Mechanics!.Tensile!.Value;
+        var woodAsDoll = palette[BoxerAnatomy.Wood].Mechanics!.Tensile!.Value / MaterialTable.WeaponTensileScale * MaterialTable.StressSimilitude;
+        var ratio = woodAsDoll / palette[BoxerAnatomy.Bone].Mechanics!.Tensile!.Value;
         Assert.IsTrue(ratio is >= 0.6f and <= 0.8f, $"wood / bone bending strength {ratio:0.00}");
     }
 

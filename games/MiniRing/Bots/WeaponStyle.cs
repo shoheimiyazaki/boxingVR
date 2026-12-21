@@ -35,6 +35,9 @@ public sealed record WeaponStyle
     /// <summary>守りの構えの寄せ方（<see cref="GuardStance"/>）。null なら武器の基の構えのまま。</summary>
     public GuardStance? Stance { get; init; }
 
+    /// <summary>相手の武器が上へ構えられている間だけ、守りの構えへ重ねる寄せ方（<see cref="GuardStance.HeightFrom"/>・<see cref="GuardStance.HeightTo"/> で相手の刃の高さから連続に効く。docs/WEAPON_DEFENSE.md §23）。null なら重ねない。</summary>
+    public GuardStance? RaisedStance { get; init; }
+
     /// <summary>間合いの際で待ち、脚のバネの踏み込みで技の間合いへ詰める（<see cref="SwordLunge"/>）。null なら歩いて詰める（今まで）。</summary>
     public SwordLunge? Lunge { get; init; }
 
@@ -175,6 +178,7 @@ public sealed record WeaponStyle
         _ = HitAndAway?.Validated();
         _ = Aim.Validated();
         _ = Stance?.Validated();
+        _ = RaisedStance?.Validated();
         _ = Lunge?.Validated();
         _ = Feet?.Validated();
         if (Clearance is { } clearance)

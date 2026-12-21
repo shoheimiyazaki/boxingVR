@@ -21,8 +21,10 @@ namespace MiniRing.Bots;
 /// （手・体の側へ）抜ける。その超えた分を条件からの外れに数える（摩擦の円錐の外）。条件なので、円錐の内の形が 1 つでもあれば値の大きさは効かない（重みでなく入り切り）。0 は摩擦の条件を見ない（ラボの式のまま）。</param>
 /// <param name="HandGuard">手を受ける刃の陰に置く条件: 受ける刃が手から来る向きの先（体の側）へ向く（刃の向き・来る向き &gt; 0）と、来る刃は受ける刃より先に握る手・前腕を通る。
 /// その余弦 × この値を条件からの外れに数える。条件なので、陰に置ける形が 1 つでもあれば値の大きさは効かない（重みでなく入り切り。刃の向きの格子は ± を両方持つので、ほぼいつも陰の形がある）。0 は見ない（ラボの式のまま。ラボの物理の体で止められなかった 3 本は、握る手・腕へ入った）。</param>
+/// <param name="AcrossCost">受ける刃が体を横切る向き（体の左右の軸に近い）でないときの重み（1 − |刃の向きの左右成分|）。0 なら見ない（旧）。頭の上で受ける刃を、前へ突き出さず斜め横に構える（ユーザーの指定 2026-12-20）。</param>
+/// <param name="BehindCost">受ける刃・手が肩より後ろ（背中側）へ回るときの重み [1/腕の長さ]（刃の向きの後ろ成分 + 手の後ろへの距離）。0 なら見ない（旧）。振りかぶりに見える構えを避ける。</param>
 public sealed record ParryShape(float MinCross = 0.61f, float MaxWrist = 0.85f, float Extension = 0.95f, float BindSpan = 0.5f, float ContactSpan = 0.45f,
-    float MoveCost = 0.6f, float TurnCost = 0.4f, float FaceCost = 0.6f, float SquareCost = 0.15f, float ViolationCost = 3f, float Friction = 0f, float HandGuard = 0f)
+    float MoveCost = 0.6f, float TurnCost = 0.4f, float FaceCost = 0.6f, float SquareCost = 0.15f, float ViolationCost = 3f, float Friction = 0f, float HandGuard = 0f, float AcrossCost = 0f, float BehindCost = 0f)
 {
     /// <summary>既定（ラボの測りで選んだ値）。</summary>
     public static ParryShape Default { get; } = new();
@@ -43,5 +45,7 @@ public sealed record ParryShape(float MinCross = 0.61f, float MaxWrist = 0.85f, 
         WeaponStyle.InRange(ViolationCost, 0f, 100f, "Defense.Shape.ViolationCost");
         WeaponStyle.InRange(Friction, 0f, 5f, "Defense.Shape.Friction");
         WeaponStyle.InRange(HandGuard, 0f, 10f, "Defense.Shape.HandGuard");
+        WeaponStyle.InRange(AcrossCost, 0f, 10f, "Defense.Shape.AcrossCost");
+        WeaponStyle.InRange(BehindCost, 0f, 10f, "Defense.Shape.BehindCost");
     }
 }

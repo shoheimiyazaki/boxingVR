@@ -218,9 +218,12 @@ internal static class BreakGrainSynth
         LandingKind.Dust => new(0.03f, CrackleRate: 6000f, CrackleDecay: 0.01f, CrackleGain: 0.2f),
         _ => (style, kind == LandingKind.Hard) switch
         {
-            (BreakStyle.Glass, false) => new(0.06f, BodyGain: 0.2f, BodyCutoff: 1500f, BodyDecay: 0.005f,
-                Cracks: 2, CrackWindow: 0.004f, CrackLow: 3000f, CrackHigh: 7000f, CrackDecay: 0.008f, CrackGain: 0.4f),
-            (BreakStyle.Glass, true) => new(0.09f, Cracks: 4, CrackWindow: 0.006f, CrackLow: 4000f, CrackHigh: 10000f, CrackDecay: 0.012f, CrackGain: 0.5f),
+            // 床に落ちた肉の欠片・骨の欠片が「ピコ」と音程のある短い鳴りに聞こえていた（ユーザー 2026-12-20、切り落とした腕の破片が跳ねる音）。
+            // ガラスの欠片の共鳴器（3〜10 kHz、減衰 8〜12 ms）は、肉・骨が落ちる音には似合わない。肉は低い湿った「ボタッ」（Crunch の肉と同じ作り）、
+            // 骨は共鳴器を 3 ms に詰めて音程の出ない短い「コッ」にする（砕ける音の方のガラスはそのまま）。
+            // 第 3 版（同日）: 「木琴みたいで変。なくして」。低い打撃（音程の下がる正弦）が木琴の「ポコ」に聞こえた。肉・骨の欠片が床に落ちる音は
+            // Glass（既定）では鳴らさない（鳴りのない 1 標本の粒。砕ける音・血の「ピチャ」は残る）。他の方式の落ちる粒は変えない。
+            (BreakStyle.Glass, _) => new(0.0001f),
             (BreakStyle.Crumble, false) => new(0.04f, BodyGain: 0.4f, BodyCutoff: 1500f, BodyDecay: 0.006f, CrackleRate: 3000f, CrackleDecay: 0.012f, CrackleGain: 0.3f),
             (BreakStyle.Crumble, true) => new(0.05f, Cracks: 2, CrackWindow: 0.004f, CrackLow: 1200f, CrackHigh: 3000f, CrackDecay: 0.003f, CrackGain: 0.5f,
                 CrackleRate: 4000f, CrackleDecay: 0.01f, CrackleGain: 0.3f),
