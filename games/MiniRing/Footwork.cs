@@ -137,7 +137,7 @@ public sealed record FootworkTuning
 
     /// <summary>
     /// 足の運びで宙を運ぶ足を引く力の上限 [N]（人形の単位、<see cref="MaxFootForce"/> と同じ換算）。null（既定）は、脚を振る股の筋が足首に出せる力
-    /// （股の筋のトルク ÷ 股から足首までの長さ、傷み・疲れ・張りで下がる。体の版 157）。値を入れると、宙の足も着いた足と同じく決まった力で引く（体の版 156 までの形）。
+    /// （股の筋のトルク ÷ 股から足首までの長さ、傷み・疲れ・張りで下がる。体の版 157）。値を入れると、宙の足も着いた足と同じく決まった力で足首 1 点を引き、反作用を床が受ける分も戻さない（体の版 156 までの形）。
     /// 凍結した研究の設定（<see cref="FighterTuning.LoadGaitStep"/>・<see cref="FighterTuning.BoxingFootwork"/>）が、測ったときの脚のままでいるための口。
     /// </summary>
     public float? SwingFootForce { get; init; }
