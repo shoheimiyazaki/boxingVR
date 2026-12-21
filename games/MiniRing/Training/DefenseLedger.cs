@@ -366,7 +366,7 @@ public sealed class DefenseLedger
         var self = FighterOf(side);
         var other = FighterOf(1 - side);
         var bot = BotOf(side);
-        var fresh = bot is { Striking: false };
+        var fresh = bot is { Striking: false }; // 脳がこの歩に守りを読んだ（技の最中は読まない）
         var frame = self.Frame;
         var reach = self.ArmReach;
         var head = self.HeadPosition;
@@ -410,13 +410,14 @@ public sealed class DefenseLedger
 
         var chest = new Vector2(self.ChestPosition.X - other.ChestPosition.X, self.ChestPosition.Z - other.ChestPosition.Z).Length();
         var plan = bot?.Plan;
-        bool? exposed = bot is { Defending: true } && plan is { } p ? p.Exposed : null;
+        bool? exposed = fresh && bot!.Defending && plan is { } p ? p.Exposed : null;
         return new DefenseSample(
             t, side, PathOf(bot), bot?.Current?.Name, bot?.Striking == true ? bot.TechniqueProgress : 0f,
-            bot?.Striking ?? false, bot?.Defending ?? false, bot?.HasBlock ?? false, bot?.Guessing ?? false,
+            // 守りの旗（Defending・受けの枠・見込み）も、技の最中は Guard を通らず技の前の値が残る（命令には使われない: ReadCore の順）。命令を決める歩だけ立てる。
+            bot?.Striking ?? false, fresh && bot!.Defending, fresh && bot!.HasBlock, fresh && bot!.Guessing,
             // 読みの欄は脳が読んだ歩だけ（技の最中は Guard を通らず、LastRead などは技の前の値が残る。2026-12-21 のレビュー）。
             bot?.RaisedWeightNow ?? 0f, fresh && bot!.LastRead, fresh ? bot!.LastGuess.Earliest?.Time ?? -1f : -1f, fresh ? bot!.LastGuess.Escape : -1f, fresh ? bot!.LastInside : 0f,
-            bot is { Defending: true } ? bot.ReadAge : -1f, exposed,
+            fresh && bot!.Defending ? bot.ReadAge : -1f, exposed,
             grip, tip, commandGrip, commandTip, guardGrip, guardTip, opponentGrip, opponentTip, opponentVelocity,
             BotOf(1 - side)?.Current?.Name, _aboveSince[side], chest, head.Y, other.HeadPosition.Y);
     }
