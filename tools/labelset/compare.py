@@ -17,6 +17,13 @@ def read_txt(path):
         if p: d[p[0]] = p[1]
     return d
 
+def read_txt_any(path):
+    d = {}
+    for line in open(path, encoding='utf-8'):
+        t = line.split()
+        if len(t) >= 6 and re.fullmatch(r'[A-Z]\d\d', t[0]): d[t[0]] = t[1:6]
+    return d
+
 def norm(q, a):
     a = a.strip()
     if q == 1:  # 構えの完成: × か 時刻
@@ -43,6 +50,10 @@ for line in open(M + 'ledger.md', encoding='utf-8'):
 src['台帳 v1（脳）'] = v1
 src['台帳 v2（体）'] = {r['id']: r['v2'].split() for r in json.load(open(M + 'v2.json', encoding='utf-8'))}
 if len(sys.argv) > 2: src = {'人': read_txt(sys.argv[2]), **src}
+for extra in sys.argv[3:]:  # 名前=答え.txt@対応.json（目隠しの読み手の答えを L の番号へ戻して足す）
+    name, rest = extra.split('=', 1); ans, mp = rest.split('@')
+    back = json.load(open(mp, encoding='utf-8'))
+    src[name] = {back[k]: v for k, v in read_txt_any(ans).items() if k in back}
 
 names = list(src)
 print('| 比べ | ' + ' | '.join(Q) + ' |')
