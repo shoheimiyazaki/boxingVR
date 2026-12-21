@@ -75,7 +75,8 @@ def tracking(frames, side, cmd, t0, t1):
         d = k / 60
         e = [np.linalg.norm(actual_tip(t + d) - ct) for t, _, ct in cmd if t0 <= t <= t1 and actual_tip(t + d) is not None]
         if e and np.mean(e) < best[0]: best = (float(np.mean(e)), d)
-    return {'mean_m': round(float(np.mean(errs)), 2), 'max_m': round(float(np.max(errs)), 2), 'lag_s': round(best[1], 3), 'mean_at_lag_m': round(best[0], 2)}
+    return {'mean_m': round(float(np.mean(errs)), 2), 'max_m': round(float(np.max(errs)), 2), 'lag_s': round(best[1], 3), 'mean_at_lag_m': round(best[0], 2),
+            'lag_at_edge': best[1] >= 30 / 60 - 1e-9}
 
 
 def command_reaches(frames, cmd, a, v):
@@ -212,7 +213,8 @@ def hand_tracking(frames, side, hand, t0, t1):
         e = [x for x in (err(i, k) for i in idx) if x is not None]
         if e and np.mean(e) < best[0]: best = (float(np.mean(e)), k)
     dt = frames[1]['t'] - frames[0]['t']
-    return {'hand': hand, 'mean_m': round(float(np.mean(e0)), 2), 'max_m': round(float(np.max(e0)), 2), 'lag_s': round(best[1] * dt, 3), 'mean_at_lag_m': round(best[0], 2)}
+    return {'hand': hand, 'mean_m': round(float(np.mean(e0)), 2), 'max_m': round(float(np.max(e0)), 2), 'lag_s': round(best[1] * dt, 3), 'mean_at_lag_m': round(best[0], 2),
+            'lag_at_edge': best[1] >= 30}
 
 
 def target_reaches(frames, a, v, hand, t0, t1):
@@ -337,9 +339,9 @@ def diagnose(r, o):
         lines.append(f"攻めの手の目標（命令）はその時の受け手の体（{tr['part']}）に {rel(tr['t'], t_end)} に入っていた" if tr['t'] is not None else f"攻めの手の目標（命令）は受け手の体に届かない（最も近い {tr['part']} まで {tr['gap_m']} m）→ 外れたのは命令（技の経路・間合い）の段")
     for role, name in (('attacker', '攻め'), ('victim', '受け')):
         ht = o[role].get('hand_tracking')
-        if ht: lines.append(f"{name}の手（{'左' if ht['hand'] == 'L' else '右'}）は命令の目標を {ht['lag_s']:.2f} s 遅れて追い、ずれ平均 {ht['mean_m']} m（遅れを除くと {ht['mean_at_lag_m']} m）、最大 {ht['max_m']} m")
+        if ht: lines.append(f"{name}の手（{'左' if ht['hand'] == 'L' else '右'}）は命令の目標を" + (f" 探した 0.5 s の遅れでも追えていない（命令の道と体の道の形が違う）" if ht.get('lag_at_edge') else f" {ht['lag_s']:.2f} s 遅れて追い") + f"、ずれ平均 {ht['mean_m']} m（最も合う遅れで {ht['mean_at_lag_m']} m）、最大 {ht['max_m']} m")
     if A.get('tracking'):
-        tr = A['tracking']; lines.append(f"攻めの体は命令を {tr['lag_s']:.2f} s 遅れて追い、切っ先のずれ平均 {tr['mean_m']} m（遅れを除くと {tr['mean_at_lag_m']} m）、最大 {tr['max_m']} m")
+        tr = A['tracking']; lines.append(f"攻めの体は命令の刃を" + (" 探した 0.5 s の遅れでも追えていない（命令の道と体の道の形が違う）" if tr.get('lag_at_edge') else f" {tr['lag_s']:.2f} s 遅れて追い") + f"、切っ先のずれ平均 {tr['mean_m']} m（最も合う遅れで {tr['mean_at_lag_m']} m）、最大 {tr['max_m']} m")
     lines.append("受け: 見えた（今の速さと加速度で 0.25 s 先に体へ入る）" + rel(V['threat_seen'], t_end) + "、守り（構え・受け・外し）に入った " + rel(V['decided_defense'], t_end) + "、受け・外しを決めた " + rel(V.get('decided_active'), t_end)
                  + "、命令の刃がふさいだ " + rel(V['command_covers'], t_end) + "、構えの目標がふさいだ " + rel(V['guard_target_covers'], t_end)
                  + "、実際の刃・盾がふさいだ " + rel(V['actual_covers'], t_end))
