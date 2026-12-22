@@ -26,6 +26,8 @@ N = list(P)
 ONE_CUT = 1.6
 MISS = re.compile(r'd([\d.]+) u\S+ r\S+ f\S+ v([\d.]+) e(\d+) x([\d.]+) @([\d.]+)')
 DEATH = 10.0
+NECK_JOULES = 50.0   # 首が落ちる接触のエネルギーの上の目安 [J]（計測台 20〜44 J、docs/BLADE_CUT_STUDY.md）
+MASS = ([0.2, 0.57, 0.83, 1.0], [0.9, 0.46, 0.23, 0.15])   # 刃の所（握り 0 → 切っ先 1）と実効質量 [kg]（計測台の 0.57・0.83 の値と、そこから延ばした値）
 
 
 def axis(az, el):
@@ -75,9 +77,9 @@ def near(x):
     m = MISS.match(x['neckMiss'])
     if not m: return 0.0
     d, v, e, along, _ = map(float, m.groups())
-    # 斬る力に効く量で褒める: 当てる直前の速さの 2 乗（エネルギー）× 刃筋 × 物打ち（握り 0 → 切っ先 1 の 0.75 の前後）。近いだけ（根元で押し当てる）は小さい点
-    point = math.exp(-((along - 0.75) / 0.18) ** 2)
-    return 0.6 / (1 + (d / 0.08) ** 2) * (0.1 + 0.9 * min(1, (v / 18) ** 2) / (1 + (e / 10) ** 2) * point)
+    # 斬る力に効く量で褒める: 当てる直前の接触のエネルギー ½ m v²（m は当てた所の刃の実効質量: 切っ先寄りほど軽い）× 刃筋。速い切っ先は首の骨で止まって刺さる（docs/ONE_CUT.md）
+    energy = 0.5 * float(np.interp(along, *MASS)) * v * v
+    return 0.6 / (1 + (d / 0.08) ** 2) * (0.1 + 0.9 * min(1, energy / NECK_JOULES) / (1 + (e / 10) ** 2))
 
 
 def score(x, goal):
@@ -121,7 +123,7 @@ def main():
         if g == 0: Y[0] = np.zeros(n)
         X = [np.clip((mean + sigma * y) * scale, lo, hi) for y in Y]
         pop = [dict(zip(N, map(float, x))) for x in X]
-        rows = evaluate(pop, a.victims.split(','), [float(k) for k in a.gaps.split(',')], a.out, 'last')
+        rows = evaluate(pop, a.victims.split(','), [float(k) for k in a.gaps.split(',')], a.out, f'g{g}')
         S = np.array([np.mean([score(x, a.goal) for x in xs]) for xs in rows]); hits = [sum(happened(x, a.goal) for x in xs) for xs in rows]
         o = np.argsort(-S)
         if S[o[0]] > best[0]:
