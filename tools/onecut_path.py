@@ -26,8 +26,8 @@ N = list(P)
 ONE_CUT = 1.6
 MISS = re.compile(r'd([\d.]+) u\S+ r\S+ f\S+ v([\d.]+) e(\d+) x([\d.]+) @([\d.]+)')
 DEATH = 10.0
-NECK_JOULES = 50.0   # 首が落ちる接触のエネルギーの上の目安 [J]（計測台 20〜44 J、docs/BLADE_CUT_STUDY.md）
-MASS = ([0.2, 0.57, 0.83, 1.0], [0.9, 0.46, 0.23, 0.15])   # 刃の所（握り 0 → 切っ先 1）と実効質量 [kg]（計測台の 0.57・0.83 の値と、そこから延ばした値）
+NECK_JOULES = 120.0   # 首を断つ接触のエネルギーの目安 [J]（計測台で腕の質量なし 97 J、docs/ONE_CUT.md）
+BLADE_KG = 0.4   # 首のそばの刃の実効質量の目安 [kg]
 
 
 def axis(az, el):
@@ -96,13 +96,16 @@ def happened(x, goal):
     return x['dead'] == '1' and when(x, 'deathAt') <= DEATH
 
 
+PASS = re.compile(r'h(\S+) p\S+ v(\S+) e(\S+) x\S+ d\S+ @\S+ m(\S+)')
+
+
 def near(x):
-    m = MISS.match(x['neckMiss'])
+    """触れる直前の刃が首をどう通るか（onecut の neckPass）への点 0〜0.6: 面の高さ（首の付け根 = 脊髄の真ん中の 3 cm 下）・刃筋・接触のエネルギー ½ (刃 + 腕) v²。2639 振りの割合から（docs/ONE_CUT.md）。"""
+    m = PASS.match(x['neckPass'])
     if not m: return 0.0
-    d, v, e, along, _ = map(float, m.groups())
-    # 斬る力に効く量で褒める: 当てる直前の接触のエネルギー ½ m v²（m は当てた所の刃の実効質量: 切っ先寄りほど軽い）× 刃筋。速い切っ先は首の骨で止まって刺さる（docs/ONE_CUT.md）
-    energy = 0.5 * float(np.interp(along, *MASS)) * v * v
-    return 0.6 / (1 + (d / 0.08) ** 2) * (0.1 + 0.9 * min(1, energy / NECK_JOULES) / (1 + (e / 10) ** 2))
+    h, v, e, behind = map(float, m.groups())
+    energy = 0.5 * (BLADE_KG + behind) * v * v
+    return 0.6 / (1 + ((h + 0.03) / 0.03) ** 2) * (0.1 + 0.9 * min(1, energy / NECK_JOULES) / (1 + (e / 15) ** 2))
 
 
 def score(x, goal):

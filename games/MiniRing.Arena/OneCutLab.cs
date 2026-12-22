@@ -129,15 +129,15 @@ internal static class OneCutLab
     /// 頭が胴から離れたか。首の付け根（胸の上端）で断つと、体は「頭と胸の切れ端」を残し、胴・両腕・両脚の方を落ちた側にする（<see cref="Fighter.IsDetachedPart"/> が頭でなく骨盤と両腕に立つ）。
     /// 腰で断った（両腕は頭の側に残る）のは含めない。
     /// </summary>
-    internal static bool Beheaded(Fighter f)
+    internal static bool Beheaded(Fighter f, Func<int, bool> gone)
     {
         var p = f.Parts;
-        return f.IsDetachedPart(p.Head) || (f.IsDetachedPart(p.Pelvis) && f.IsDetachedPart(p.LeftUpperArm) && f.IsDetachedPart(p.RightUpperArm));
+        return gone(p.Head) || (gone(p.Pelvis) && gone(p.LeftUpperArm) && gone(p.RightUpperArm));
     }
 
     /// <summary>腕が胴から離れたか。胴ごと頭から離れた腕（<see cref="Beheaded"/>）は、胴につながったままなので数えない。</summary>
-    internal static bool ArmSevered(Fighter f) =>
-        !f.IsDetachedPart(f.Parts.Pelvis) && f.AllParts.Any(id => f.IsDetachedPart(id) && f.KindOf(id) is BodyPartKind.UpperArm or BodyPartKind.Forearm);
+    internal static bool ArmSevered(Fighter f, Func<int, bool> gone) =>
+        !gone(f.Parts.Pelvis) && f.AllParts.Any(id => gone(id) && f.KindOf(id) is BodyPartKind.UpperArm or BodyPartKind.Forearm);
 
     private static string NameOf(Fighter f, int id)
     {
@@ -212,9 +212,9 @@ internal static class OneCutLab
             }
 
             detached = [.. foe.AllParts.Where(foe.IsDetachedPart).Select(id => NameOf(foe, id))];
-            armOff |= ArmSevered(foe);
+            armOff |= ArmSevered(foe, foe.IsDetachedPart);
             armAt = float.IsNaN(armAt) && armOff ? at : armAt;
-            if (Beheaded(foe) && float.IsNaN(headAt))
+            if (Beheaded(foe, foe.IsDetachedPart) && float.IsNaN(headAt))
             {
                 headAt = at;
             }
