@@ -2204,6 +2204,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _selfCooldown.Clear();
         _spawnGrace.Clear();
         _spawnOverlaps.Clear();
+        _restingMisses.Clear();
         ClearFloating();
     }
 

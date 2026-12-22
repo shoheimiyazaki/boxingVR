@@ -1766,6 +1766,11 @@ public sealed partial class BoxingGame
                 var pairPoses = pairHeld ? heldPoses : stepPoses;
                 if ((!pairHeld || heldDue) && pairPoses.TryGetValue(weapon.Body.BodyId, out var clashBefore) && pairPoses.TryGetValue(other.Body.BodyId, out var otherBefore))
                 {
+                    if (StillApart(weapon, clashBefore, other, otherBefore, out var resting))
+                    {
+                        continue; // 眠っている物どうし: 前に調べたときと何も変わっていない（触れない）
+                    }
+
                     var clashStart = StepProfile.Begin();
                     // 剛体に乗った全ての格子（物 → 手の固定の順）の組を調べる。腕の押す力は、最初に触れた組だけが受ける（格子の数だけ払わない）。
                     // 同じ人の物どうしでは、握っている拳の格子は打ち合わない（自分の手で自分の盾・もう一方の手を打つことになる）。刃が自分の盾を打つのは今まで通り。
@@ -1822,6 +1827,11 @@ public sealed partial class BoxingGame
                         StepProfile.End(StepProfile.Slot.ClashAfter, clashAfterStart);
                         pushed = true;
                         (fromA, fromB, resumeA) = (pairAt[touchedAt].A, pairAt[touchedAt].B + 1, pair.A);
+                    }
+
+                    if (!pushed && resting != default)
+                    {
+                        _restingMisses[(weapon, other)] = resting;
                     }
 
                     StepProfile.End(StepProfile.Slot.WeaponClash, clashStart);
