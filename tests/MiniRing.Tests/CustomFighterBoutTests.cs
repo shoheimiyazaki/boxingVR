@@ -27,24 +27,32 @@ public sealed class CustomFighterBoutTests
         var axe = WeaponDesign.Find(axeman.Weapon!.Value)!;
         using var game = new BoxingGame(seed: 3, corners: CharacterBout.For(axeman, CharacterRoster.Get("marcus"), 3));
         using var buffer = new MemoryStream();
-        var used = new HashSet<string>();
         using (var recorder = new ReplayRecorder(buffer, game, "test"))
         {
             for (var i = 0; i < 60 * 20 && !game.MatchOver; i++)
             {
                 recorder.Step(game, default, Dt);
-                if (game.PlayerControl is DisarmedFallback { Armed: SwordsmanBot { Current: { } form } })
-                {
-                    used.Add(form.Name);
-                }
             }
         }
 
         Assert.AreEqual(axe.Kind, game.WeaponOf(game.Player)!.Kind);
-        Assert.IsTrue(used.Contains("wood-splitter"), $"the new form is chosen (used: {string.Join(", ", used)})");
         var replay = ReplayFile.Read(new MemoryStream(buffer.ToArray()));
         Assert.AreEqual(axe.Source, replay.Header.MatchSettings!.CustomWeapons!.Single(), "the recording holds the weapon itself, so it replays without the package");
         Assert.IsTrue(ReplayPlayer.Verify(replay).Reproduced);
+    }
+
+    [TestMethod]
+    public void TheAxemanChoosesTheNewFormAmongTheOthers()
+    {
+        // 試合の 1 本では出る回数が少なく偶然に左右されるので、試合のボットに技の抽選だけを何度も引かせる。
+        using var game = new BoxingGame(seed: 1, corners: CharacterBout.For(Sample("sample-axe"), CharacterRoster.Get("jin"), 1));
+        game.Step(default, Dt);
+        var bot = (SwordsmanBot)((DisarmedFallback)game.PlayerControl!).Armed;
+        var picks = Enumerable.Range(0, 3000).Select(_ => bot.PlanAt(3f).Name).CountBy(n => n).ToDictionary();
+        var counts = string.Join(", ", picks.OrderByDescending(p => p.Value).Select(p => $"{p.Key} {p.Value}"));
+        Console.WriteLine(counts);
+        var kesa = picks.GetValueOrDefault("flow-kesa");
+        Assert.IsTrue(kesa > 0 && picks.GetValueOrDefault("wood-splitter") > 1.5f * kesa, $"the sample weighs the new form above a plain one ({counts})");
     }
 
     [TestMethod]
