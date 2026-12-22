@@ -107,7 +107,7 @@ return {
 - 新しい拳・連打は、**教育を重ねる前の教科書に足す**（`FighterMoves.AddTo`）。だから `education.style.ComboWeights`・`FinishCombos`・回避からの返し（`Defenses.*.Counter*`）に新しい名前を書ける。武器の型は `education.weaponBot.TechniqueWeights`。脳（Luau）からも名前で呼べる。
 - 重みを書かなければ 1。組み込みの拳の差し替えは今まで通り教育の後に効く。
 - 新しい拳は人の操作のボタンには割り当てない（ボット・脳が使う）。蹴り・肘・組み技・棒の型はファイルでは書けない（棒の武器にも `flow` は足せる）。
-- 綴りを間違えた組み込みの名前は新しい技として読まれる。`check` の `moves`・`weapon` の段が新しい技の名前を必ず出す。
+- 新しい技はファイル名と `id` が同じでないと断る。ファイル名ごと綴りを間違えた組み込みの名前は新しい技として読まれる。`check` の `moves`・`weapon` の段が新しい技の名前を必ず出す。
 - 雛形: `vgv-fighter moves <フォルダ>`、見本 `release/samples/sample-fists`（`gazelle-hook` と `leap-and-cross`）・`sample-axe`（`wood-splitter`）。
 
 ## 4. 答えの形と終わりの番号
@@ -145,11 +145,12 @@ return {
 ### 5.1 new — 雛形から作る
 
 ```
-vgv-fighter new <id> --from <組み込み|自分の id> [--textbook <名前>] [--name <表示名>] [--force]
+vgv-fighter new <id> --from <組み込み|自分の id|見本の id> [--textbook <名前>] [--name <表示名>] [--force]
 ```
 
 雛形の目録を写し、`id`・`order`（1000）・`name`/`reading`/`hudName`（`--name` か id）を新しくし、`record` を空に、`locales` を外します。体・顔・紹介・教育は雛形のまま（直すのはエージェント）。
 `--textbook` なら教科書を替え、教育を空にし、`mind` を外します（前の教科書への差分は意味を失う）。書いた物を一時のフォルダで読み込んでから置きます（読めない物を残さない）。
+雛形がフォルダのパッケージ（自分の物・見本）なら、`weapon/`・`moves/`（`mind` を残すなら `mind/` も）を一緒に写します。
 
 `result`: `fighter`（id・name・source・directory・hash・textbook・controller・weapon・wear）・`template`・`manifest`。
 
@@ -260,9 +261,10 @@ vgv-fighter import <zip> [--force]
 - pack: 読み込みとスキーマを通る自分のパッケージだけ。zip の中身は `vgv-package.json`（`schema: vgv-fighter-package/1`・id・中身のハッシュ・形式・体と判断の版）と `<id>/…`（card/ を除く）。同じ中身なら同じ zip（時刻を固定・名前の順。ただし同じ OS・同じ .NET の中で。import が確かめるのは zip のバイトでなく中身のハッシュ）。`--out` はパッケージのフォルダの中に置けない（中に zip があると読めなくなる）。
 - import: 項目は `vgv-package.json` と `<id>/` の下だけ（親へ出るパス・絶対パスは断る）、項目 256 個・1 つ 8 MB・合計 32 MB まで、組み込みの id は断る、既にあれば `--force` が要る、スキーマ・読み込み・**ハッシュの一致**を確かめてから置く。どれかが駄目なら何も残さない。card/ は取り込まない（受け取った側で `check` し直す）。
 
-### 5.8 list・schema・version
+### 5.8 list・moves・schema・version
 
-- `list`: 組み込みの名簿（雛形）・教科書・自分のパッケージ（読めない物は理由つき）。
+- `moves <フォルダ>`: 組み込みの技 29 個を技のファイルに書き出す（空の・無いフォルダだけ）。新しい技の雛形（§3.3）。
+- `list`: 組み込みの名簿（雛形）・教科書・見本（`samples`）・自分のパッケージ（読めない物は理由つき）。
 - `schema [--out <file>]`: 目録のスキーマ（実行ファイルに埋め込んだ物。横の `schemas/` と同じ）。
 - `version`: キット・パッケージの形式・体・材料・判断・記録の版。
 
