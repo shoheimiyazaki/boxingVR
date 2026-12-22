@@ -79,13 +79,48 @@ public sealed record FighterPackageRef(int Seat, string Id, string Hash)
     private static string Short(string? hash) => hash is null ? "なし" : hash.Length > 19 ? hash[..19] : hash;
 }
 
+/// <summary>パッケージの中身: 目録の文字・ハッシュ・技・脳のスクリプト・武器（無ければ null）。</summary>
+public sealed record FighterPackageContent(string Manifest, string Hash, FighterMoves Moves, IReadOnlyDictionary<string, string> Scripts, WeaponSource? Weapon);
+
+/// <summary>
+/// パッケージの技（moves/*.move.json）: 組み込みの拳の差し替え・新しい拳・新しい連打・武器の型（差し替えと新しい型。どちらかは握る武器で決まる）・新しい拳と連打を選ぶ重み。
+/// </summary>
+public sealed record FighterMoves(IReadOnlyDictionary<Technique, PunchMove> Punches, IReadOnlyDictionary<string, PunchMove> NewPunches,
+    IReadOnlyDictionary<string, CustomCombo> Combos, IReadOnlyDictionary<string, MoveFile> Flows, IReadOnlyDictionary<string, float> Weights)
+{
+    public static FighterMoves None { get; } = new(new Dictionary<Technique, PunchMove>(), new Dictionary<string, PunchMove>(), new Dictionary<string, CustomCombo>(),
+        new Dictionary<string, MoveFile>(), new Dictionary<string, float>());
+
+    /// <summary>
+    /// 教科書に新しい拳・連打と、その重みを足す（教育を重ねる前。教育は新しい名前にも重みを書ける）。足す物が無ければ <paramref name="textbook"/> そのもの。
+    /// 組み込みの拳の差し替えは入れない（教育の後に重ねる: <see cref="FighterCharacter.Resolve(string)"/>）。
+    /// </summary>
+    public BotStyle AddTo(BotStyle textbook)
+    {
+        ArgumentNullException.ThrowIfNull(textbook);
+        if (NewPunches.Count == 0 && Combos.Count == 0)
+        {
+            return textbook;
+        }
+
+        var weights = new Dictionary<string, float>(textbook.ComboWeights);
+        foreach (var (name, weight) in Weights)
+        {
+            weights[name] = weight;
+        }
+
+        return textbook with { Punches = textbook.Punches with { Custom = NewPunches }, CustomCombos = Combos.Count > 0 ? Combos : null, ComboWeights = weights };
+    }
+}
+
 /// <summary>
 /// ファイターのパッケージ（1 フォルダ = 1 ファイター、docs/plans/FIGHTER_PACKAGE_DESIGN.md の段 P0）。
 /// <code>
 /// roster/&lt;id&gt;/
 ///   fighter.json   目録（manifest）: format・id・名前・顔・体・教科書・教育・育ちの記録・mind（今の roster/&lt;id&gt;.json の後継。欄は同じ）
 ///   body/          （予約: 段 P3 体のボクセルと部位の表）
-///   moves/         （予約: 段 P1 技の経路 *.move.json）
+///   moves/         技のファイル *.move.json（組み込みの名前なら差し替え、違う名前なら新しい技）
+///   weapon/        オリジナルの武器: weapon.json と、形を .vox で書いたときの *.vox（目録の body.weapon を "custom" に）
 ///   mind/          （予約: 段 P2 判断の表 mind.json、段 P4 Luau のスクリプト *.luau）
 ///   card/          （自動で作る絵。読み込みもハッシュも見ない）
 /// </code>
@@ -106,6 +141,14 @@ public static class FighterPackage
     /// <summary>目録に書く版: 版 2 の欄（<c>body.oneHanded</c>）を使うなら 2、使わなければ 1（古いビルドでも読める）。</summary>
     public static int FormatFor(bool oneHanded) => oneHanded ? 2 : OldestFormat;
 
+    /// <summary>オリジナルの武器のフォルダと、そのファイル（docs/FIGHTER_KIT.md「オリジナルの武器」）。</summary>
+    public const string WeaponFolder = "weapon";
+
+    public const string WeaponPath = "weapon/weapon.json";
+
+    /// <summary>目録の <c>body.weapon</c> で、パッケージの weapon/ の武器を握ると書く名前。</summary>
+    public const string CustomWeaponName = "custom";
+
     /// <summary>目録のファイル名。</summary>
     public const string ManifestName = "fighter.json";
 
@@ -119,8 +162,7 @@ public static class FighterPackage
     public static IReadOnlyDictionary<string, string> ReservedFolders { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["body"] = "段 P3（体のボクセルと部位の表）",
-        ["moves"] = "段 P1（技の経路 *.move.json）",
-        ["mind"] = "段 P2（判断の表 mind.json）",
+        ["mind"] = "段 P2（判断の表 mind.json。脳のスクリプト *.luau は置けます）",
     };
 
     /// <summary>Luau のスクリプトの拡張子（段 P4 の予定。今は読まない）。</summary>
@@ -176,6 +218,11 @@ public static class FighterPackage
                 continue; // 脳のスクリプト（docs/plans/LUAU_BRAIN_PLAN.md）。目録の mind.scripts が指す
             }
 
+            if (path == WeaponPath || (top == WeaponFolder && path.Count(c => c == '/') == 1 && path.EndsWith(".vox", StringComparison.Ordinal)))
+            {
+                continue; // オリジナルの武器（目録の body.weapon: "custom"）
+            }
+
             throw new InvalidDataException(path.Contains('/') && ReservedFolders.TryGetValue(top, out var stage)
                 ? $"パッケージ '{id}' の {path}: {top}/ は {stage} のための予約で、このビルドではまだ読めません。"
                 : $"パッケージ '{id}' の {path} は知らないファイルです（目録 {ManifestName} と、自動の絵の {CardFolder}/ だけを置けます）。");
@@ -205,48 +252,100 @@ public static class FighterPackage
     }
 
     /// <summary>Validate every move from the same bytes used to compute the package hash.</summary>
-    public static void ValidateMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files) => _ = ReadMoves(files);
+    public static void ValidateMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files) => _ = ReadMoveSet(files);
 
-    public static IReadOnlyDictionary<Technique, PunchMove> ReadMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files)
+    /// <summary>組み込みの拳の差し替え（<see cref="ReadMoveSet"/> の <see cref="FighterMoves.Punches"/>）。</summary>
+    public static IReadOnlyDictionary<Technique, PunchMove> ReadMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files) => ReadMoveSet(files).Punches;
+
+    /// <summary>
+    /// 技のファイル（moves/*.move.json）を全部読む。id が組み込みの技なら差し替え、違う名前なら新しい技（<see cref="FighterMoves"/>）。
+    /// 連打の手順がどれも引けることまで確かめる（同じパッケージの新しい拳も使える）。
+    /// </summary>
+    public static FighterMoves ReadMoveSet(IEnumerable<(string RelativePath, byte[] Bytes)> files)
     {
+        ArgumentNullException.ThrowIfNull(files);
         var ids = new HashSet<string>(StringComparer.Ordinal);
         var punches = new Dictionary<Technique, PunchMove>();
+        var newPunches = new Dictionary<string, PunchMove>(StringComparer.Ordinal);
+        var combos = new Dictionary<string, CustomCombo>(StringComparer.Ordinal);
+        var flows = new Dictionary<string, MoveFile>(StringComparer.Ordinal);
+        var weights = new Dictionary<string, float>(StringComparer.Ordinal);
         foreach (var (path, bytes) in files.Where(f => Normalize(f.RelativePath).StartsWith("moves/", StringComparison.Ordinal)).OrderBy(f => f.RelativePath, StringComparer.Ordinal))
         {
             var move = MoveFile.Parse(DecodeText(bytes), path);
-            if (move.Kind == "punch")
-            {
-                if (!PunchBook.Names.TryGetValue(move.Id, out var technique))
-                {
-                    throw new InvalidDataException($"{path}: id: unknown punch name '{move.Id}'");
-                }
-                punches[technique] = move.Punch!;
-            }
-            else if (PunchBook.Names.ContainsKey(move.Id))
-            {
-                throw new InvalidDataException($"{path}: kind: expected punch for '{move.Id}'");
-            }
-            else if (!FormSwordsman.Forms(WeaponKind.Katana).Any(form => form.Name == move.Id))
-            {
-                throw new InvalidDataException($"{path}: id: unknown flow name '{move.Id}'");
-            }
             if (!ids.Add(move.Id))
             {
                 throw new InvalidDataException($"{path}: duplicate move id {move.Id}");
             }
+
+            if (move.Kind == "punch" && PunchBook.Names.TryGetValue(move.Id, out var technique))
+            {
+                punches[technique] = move.Punch!;
+                continue;
+            }
+
+            if (PunchBook.Names.ContainsKey(move.Id))
+            {
+                throw new InvalidDataException($"{path}: kind: expected punch for '{move.Id}'");
+            }
+
+            if (move.Kind == "flow")
+            {
+                flows[move.Id] = move;
+                continue;
+            }
+
+            if (move.Kind == "punch")
+            {
+                newPunches[move.Id] = move.Punch!;
+            }
+            else
+            {
+                combos[move.Id] = move.Gap is { } gap ? new CustomCombo(move.Steps!, gap) : new CustomCombo(move.Steps!);
+            }
+
+            weights[move.Id] = move.Weight ?? 1f;
         }
-        return new System.Collections.ObjectModel.ReadOnlyDictionary<Technique, PunchMove>(punches);
+
+        var set = new FighterMoves(punches, newPunches, combos, flows, weights);
+        try
+        {
+            _ = set.AddTo(BotCatalog.Boxer).Validated(); // 名前のぶつかり・連打の手順をここで確かめる
+        }
+        catch (ArgumentException e)
+        {
+            throw new InvalidDataException($"moves: {e.Message}", e);
+        }
+
+        return set;
     }
 
-    public static IReadOnlyDictionary<string, MoveFile> ReadFlowMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files)
+    /// <summary>パッケージの武器（weapon/weapon.json と、形を .vox で書いたときのその中身）。無ければ null。形はまだ作らない（<see cref="WeaponDesign.Load"/>）。</summary>
+    public static WeaponSource? ReadWeapon(IEnumerable<(string RelativePath, byte[] Bytes)> files)
     {
-        var items = files.ToArray();
-        _ = ReadMoves(items);
-        return items.Where(f => Normalize(f.RelativePath).StartsWith("moves/", StringComparison.Ordinal))
-            .Select(f => MoveFile.Parse(DecodeText(f.Bytes), f.RelativePath))
-            .Where(m => m.Kind == "flow")
-            .ToDictionary(m => m.Id, StringComparer.Ordinal);
+        ArgumentNullException.ThrowIfNull(files);
+        var mine = files.Select(f => (Path: Normalize(f.RelativePath), f.Bytes)).Where(f => f.Path.StartsWith(WeaponFolder + "/", StringComparison.Ordinal)).ToList();
+        if (mine.Count == 0)
+        {
+            return null;
+        }
+
+        if (mine.FirstOrDefault(f => f.Path == WeaponPath).Bytes is not { } manifest)
+        {
+            throw new InvalidDataException($"{WeaponFolder}/ に {WeaponPath} がありません。");
+        }
+
+        var json = DecodeText(manifest);
+        var wanted = WeaponFile.Parse(json).Vox;
+        var voxes = mine.Where(f => f.Path != WeaponPath).ToList();
+        if (voxes.FirstOrDefault(f => f.Path != $"{WeaponFolder}/{wanted}") is { Path: { } unused })
+        {
+            throw new InvalidDataException($"{unused} は使われていません（{WeaponPath} の vox に名前を書いてください）。");
+        }
+
+        return new WeaponSource(json, voxes.Count == 0 ? null : Convert.ToBase64String(voxes[0].Bytes));
     }
+
     /// <summary>目録だけのパッケージ（1 つのファイルのキャラ: 新人・キャラメイクの保存）のハッシュ。</summary>
     public static string HashOfManifest(string json)
     {
@@ -257,8 +356,8 @@ public static class FighterPackage
     /// <summary>フォルダのパッケージを読む: ファイルの並びを確かめ、目録の中身とハッシュを返す。</summary>
     public static (string Json, string Hash) ReadDirectory(string directory)
     {
-        var result = ReadDirectoryWithMoves(directory);
-        return (result.Json, result.Hash);
+        var result = ReadContent(directory);
+        return (result.Manifest, result.Hash);
     }
 
     /// <summary>パッケージの脳のスクリプト（mind/*.luau、相対パス → 中身。改行は LF・BOM なし）。</summary>
@@ -267,7 +366,8 @@ public static class FighterPackage
             .Where(f => f.Path.StartsWith("mind/", StringComparison.Ordinal) && f.Path.EndsWith(ScriptExtension, StringComparison.Ordinal))
             .ToDictionary(f => f.Path, f => DecodeText(NormalizeText(f.Bytes)), StringComparer.Ordinal);
 
-    public static (string Json, string Hash, IReadOnlyDictionary<Technique, PunchMove> Moves, IReadOnlyDictionary<string, MoveFile> Flows, IReadOnlyDictionary<string, string> Scripts) ReadDirectoryWithMoves(string directory)
+    /// <summary>フォルダのパッケージの中身を全部読む（目録・技・脳のスクリプト・武器）。</summary>
+    public static FighterPackageContent ReadContent(string directory)
     {
         ArgumentException.ThrowIfNullOrEmpty(directory);
         if (!Directory.Exists(directory))
@@ -281,9 +381,15 @@ public static class FighterPackage
             .ToList();
         CheckFiles(id, files.Select(f => f.Path));
         var content = files.Where(f => !InCard(Normalize(f.Path))).Select(f => (f.Path, File.ReadAllBytes(f.Full))).ToList();
-        var moves = ReadMoves(content);
-        var manifest = content.Single(f => Normalize(f.Path) == ManifestName).Item2;
-        return (DecodeText(manifest), Hash(content), moves, ReadFlowMoves(content), ReadScripts(content));
+        return ReadContent(content);
+    }
+
+    /// <summary>並びを確かめたファイルの中身から（組み込みの名簿とフォルダで共通）。</summary>
+    public static FighterPackageContent ReadContent(IReadOnlyList<(string RelativePath, byte[] Bytes)> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        var manifest = files.Single(f => Normalize(f.RelativePath) == ManifestName).Bytes;
+        return new FighterPackageContent(DecodeText(manifest), Hash(files), ReadMoveSet(files), ReadScripts(files), ReadWeapon(files));
     }
 
     /// <summary>
@@ -296,7 +402,7 @@ public static class FighterPackage
     public static FighterController AutomaticController(WeaponKind? weapon, BodyBuild build, string? grapple)
     {
         ArgumentNullException.ThrowIfNull(build);
-        return weapon switch
+        return Weapon.HandlingOf(weapon) switch
         {
             WeaponKind.WoodenClub => FighterController.Club,
             { } held when FormSwordsman.HasForms(held) => FighterController.Swordsman,

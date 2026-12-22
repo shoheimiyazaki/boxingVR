@@ -2182,6 +2182,7 @@ public static class VoxelContact
                 EdgeTan = _edge?.TanHalfAngle ?? 0f,
                 EdgeRadius = _edge?.Radius ?? 0f,
                 EdgeCell = _edge?.Cell ?? 1f,
+                EdgeThinOnly = _edge is { ThinPartsOnly: true } ? 1 : 0,
                 CrushStep = 0.25f * MinCell(fieldGrid),
                 CrushReach = MaxCell(fieldGrid),
                 CellVolume = fieldGrid.CellSize.X * fieldGrid.CellSize.Y * fieldGrid.CellSize.Z,
@@ -2724,6 +2725,11 @@ public static class VoxelContact
                 };
             }
             var contactOnProbe = Vector3.Transform(localPoint - tFirst, Quaternion.Conjugate(qFirst));
+            if (_edge is { ThinPartsOnly: true } bladePart && !EdgeSection.IsThin(_probe.Grid, bladePart.ThinAxis, contactOnProbe))
+            {
+                (edgeThin, edgeSide) = (1f, 0f); // not on the blade here: whole cells (EdgeSection.Scale gives 1)
+            }
+
             float peakPressure = 0f, peakForce = 0f;
             var stoppedAt = -1;
             // Where a blow stopped at the field's face without breaking it: the patch, its give and force (for what lies beneath).

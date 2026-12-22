@@ -35,7 +35,7 @@ internal static class NewCommand
             throw KitException.Usage($"{target} は既にあります（上書きは --force）。", $"{target} already exists (use --force to overwrite).");
         }
 
-        var template = TemplateJson(root, from);
+        var (template, source) = Template(root, from);
         var manifest = Scaffold(template, id, args.Get("name"), args.Get("textbook"));
         var text = KitReport.ToJson(manifest) + "\n";
 
@@ -51,6 +51,7 @@ internal static class NewCommand
         try
         {
             File.WriteAllText(Path.Combine(stagedPackage, FighterPackage.ManifestName), text, new UTF8Encoding(false));
+            CopyParts(source, stagedPackage, manifest.ContainsKey("mind"));
             FighterCharacter loaded;
             try
             {
@@ -78,21 +79,46 @@ internal static class NewCommand
         }
     }
 
-    /// <summary>雛形の目録の文字: ユーザーのフォルダの id が先、無ければ組み込みの名簿。</summary>
-    private static string TemplateJson(string root, string from)
+    /// <summary>見本のパッケージのフォルダ（実行ファイルの横の samples/。オリジナルの武器・技の見本）。</summary>
+    internal static string SamplesRoot => Path.Combine(AppContext.BaseDirectory, "samples");
+
+    /// <summary>雛形の目録の文字と、その元のフォルダ（組み込みは null）: ユーザーのフォルダの id が先、次に組み込みの名簿、次に見本。</summary>
+    private static (string Json, string? Directory) Template(string root, string from)
     {
         if (Kit.UserIds(root).Contains(from))
         {
-            return File.ReadAllText(FighterPackage.ManifestPath(root, from));
+            return (File.ReadAllText(FighterPackage.ManifestPath(root, from)), FighterPackage.DirectoryOf(root, from));
         }
 
-        try
+        if (CharacterRoster.Find(from) is not null)
         {
-            return CharacterRoster.BuiltInManifest(from);
+            return (CharacterRoster.BuiltInManifest(from), null);
         }
-        catch (ArgumentException)
+
+        if (Directory.Exists(SamplesRoot) && FighterPackage.Ids(SamplesRoot).Contains(from))
         {
-            throw KitException.Usage($"雛形 '{from}' はユーザーのフォルダにも組み込みの名簿にもいません（vgv-fighter list）。", $"Template '{from}' not found (see: vgv-fighter list).");
+            return (File.ReadAllText(FighterPackage.ManifestPath(SamplesRoot, from)), FighterPackage.DirectoryOf(SamplesRoot, from));
+        }
+
+        throw KitException.Usage($"雛形 '{from}' はユーザーのフォルダにも組み込みの名簿にも見本にもいません（vgv-fighter list）。", $"Template '{from}' not found (see: vgv-fighter list).");
+    }
+
+    /// <summary>雛形の武器・技・脳のファイルも写す（目録だけ写すと、body.weapon が custom の雛形・新しい技の重みを書いた教育が読めない）。</summary>
+    private static void CopyParts(string? source, string target, bool mind)
+    {
+        string[] folders = mind ? [FighterPackage.WeaponFolder, "moves", "mind"] : [FighterPackage.WeaponFolder, "moves"];
+        foreach (var folder in folders)
+        {
+            if (source is null || !Directory.Exists(Path.Combine(source, folder)))
+            {
+                continue;
+            }
+
+            Directory.CreateDirectory(Path.Combine(target, folder));
+            foreach (var file in Directory.GetFiles(Path.Combine(source, folder)))
+            {
+                File.Copy(file, Path.Combine(target, folder, Path.GetFileName(file)));
+            }
         }
     }
 

@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
+using MiniRing.Bots;
 using MiniRing.Characters;
+using MiniRing.Weapons;
 
 
 namespace MiniRing.FighterKit;
@@ -59,8 +61,11 @@ internal static class CheckCommand
         {
             var files = moveDirectory is not null && Directory.Exists(moveDirectory)
                 ? Directory.GetFiles(moveDirectory, "*.move.json").Order(StringComparer.Ordinal).ToArray() : [];
-            FighterPackage.ValidateMoves(files.Select(file => ("moves/" + Path.GetFileName(file), File.ReadAllBytes(file))));
-            Step(report, steps, "moves", "ok", $"技 {files.Length}", new JsonObject { ["count"] = files.Length });
+            var set = FighterPackage.ReadMoveSet(files.Select(file => ("moves/" + Path.GetFileName(file), File.ReadAllBytes(file))));
+            // 綴りを間違えた組み込みの名前は「新しい技」になるので、何を新しい技として読んだかを必ず書く。
+            string[] added = [.. set.NewPunches.Keys.Concat(set.Combos.Keys).Order(StringComparer.Ordinal)];
+            Step(report, steps, "moves", "ok", $"技 {files.Length}{(added.Length > 0 ? $"（新しい拳・連打: {string.Join("・", added)}）" : "")}",
+                new JsonObject { ["count"] = files.Length, ["new"] = new JsonArray([.. added.Select(n => (JsonNode?)n)]) });
         }
         catch (Exception e) when (e is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -84,6 +89,19 @@ internal static class CheckCommand
         var c = fighter.Character;
         report.Result["fighter"] = fighter.Describe();
         Step(report, steps, "load", "ok", $"{c.Id}（{c.Name}）教科書 {c.StyleName}・入力元 {FighterPackage.ControllerName(c.Controller)}・ハッシュ {c.PackageHash}", fighter.Describe());
+        if (c.Weapon is { } held && WeaponDesign.Find(held) is { } made)
+        {
+            var own = FormSwordsman.Forms(held, c.OneHanded).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
+            string[] forms = [.. c.Moves.Flows.Keys.Where(n => !own.Contains(n)).Order(StringComparer.Ordinal)];
+            Step(report, steps, "weapon", "ok", string.Create(CultureInfo.InvariantCulture,
+                $"{made.Name}: 全長 {made.Length:0.00} m・{made.Mass:0.00} kg・振り方 {CharacterFile.WeaponName(made.Handling)}（形の距離 {made.HandlingDistance:0.00}）{(forms.Length > 0 ? $"・新しい型: {string.Join("・", forms)}" : "")}"),
+                new JsonObject
+                {
+                    ["name"] = made.Name, ["length"] = MathF.Round(made.Length, 3), ["mass"] = MathF.Round(made.Mass, 3), ["handling"] = CharacterFile.WeaponName(made.Handling),
+                    ["handlingDistance"] = MathF.Round(made.HandlingDistance, 3), ["newForms"] = new JsonArray([.. forms.Select(n => (JsonNode?)n)]),
+                });
+        }
+
         if (schemaErrors.Count > 0)
         {
             // 読み込みは通ったがスキーマに合わない: スキーマの側が狭いか、綴りの大文字・小文字（読み込みは区別しない）。どちらも直す価値がある。

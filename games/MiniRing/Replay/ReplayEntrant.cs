@@ -19,7 +19,7 @@ public sealed record ReplayEntrant(string Name, string Label, string StyleJson, 
     /// <summary>記録の値を検査して席の中身へ戻す（壊れた記録は例外）。</summary>
     public RoyaleEntrant ToEntrant()
     {
-        if (!Enum.IsDefined(Wear) || (Weapon is { } weapon && !Enum.IsDefined(weapon)))
+        if (!Enum.IsDefined(Wear) || (Weapon is { } weapon && !WeaponDesign.IsKnown(weapon)))
         {
             throw new ArgumentException("Invalid equipment in replay entrant.");
         }

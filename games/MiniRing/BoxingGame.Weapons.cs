@@ -718,7 +718,7 @@ public sealed partial class BoxingGame
     public void Regrip(Fighter fighter, bool twoHanded)
     {
         ArgumentNullException.ThrowIfNull(fighter);
-        if (!_wielders.Any(p => p.Value == fighter && p.Key.Kind == WeaponKind.WoodenClub && _wieldHand[p.Key] == WeaponHand))
+        if (_wielders.FirstOrDefault(p => p.Value == fighter && Weapon.HandlingOf(p.Key.Kind) == WeaponKind.WoodenClub && _wieldHand[p.Key] == WeaponHand).Key is not { } club)
         {
             throw new InvalidOperationException("片手で握ったこん棒がありません。");
         }
@@ -737,7 +737,7 @@ public sealed partial class BoxingGame
             }
 
             TakeOffBareFist(fighter, SupportHand); // 添える手は素手の拳（グローブ）を外して握りに行く（Arm の両手持ちと同じ）
-            fighter.Support(SupportHand, WeaponHand, Weapon.TwoHandGripsOf(WeaponKind.WoodenClub).Top);
+            fighter.Support(SupportHand, WeaponHand, Weapon.TwoHandGripsOf(club.Kind).Top);
             SyncGripHands(fighter);
         }
         else
@@ -761,7 +761,7 @@ public sealed partial class BoxingGame
 
         if (twoHanded && !Weapon.CanTwoHand(kind))
         {
-            throw new ArgumentException($"{kind} は両手で握れません（片手剣の握りは片手ぶんの長さ）。", nameof(kind));
+            throw new ArgumentException($"{Weapon.NameOf(kind)} は両手で握れません（握りは片手ぶんの長さ）。", nameof(kind));
         }
 
         var weapon = AddWeapon(kind, fighter.GloveCenter(WeaponHand), Quaternion.Identity);

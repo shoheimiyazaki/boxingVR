@@ -240,10 +240,10 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         // 名前順の累積の重み。辞書の並び（JSON の読み書きで変わりうる）に依らず、同じ種なら同じ型を選ぶ。
         var cumulative = 0f;
         _comboTable = Style.ComboWeights.Where(p => p.Value > 0f).OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => (Combo.Named(p.Key), cumulative += p.Value)).ToArray();
+            .Select(p => (Style.ComboNamed(p.Key), cumulative += p.Value)).ToArray();
         var finishCumulative = 0f;
         _finishTable = Style.FinishCombos.Where(p => p.Value > 0f).OrderBy(p => p.Key, StringComparer.Ordinal)
-            .Select(p => (Combo.Named(p.Key), finishCumulative += p.Value)).ToArray();
+            .Select(p => (Style.ComboNamed(p.Key), finishCumulative += p.Value)).ToArray();
     }
 
     /// <summary>
@@ -1017,7 +1017,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         if (Draw("counter-rate", Style.CounterRate, defense.ToString()) < Style.CounterRate)
         {
             var plan = _defenseMove.CounterFor(kind);
-            _plannedCounter = plan is { } p ? Combo.Named(p.Combo) : CounterFor(defense);
+            _plannedCounter = plan is { } p ? Style.ComboNamed(p.Combo) : CounterFor(defense);
             // ブロックは両手で覆う守りなので、打ち返すのは守り終えてから（途中で打つと片手の覆いが外れる）。
             _plannedCounterAt = defense == Defense.Block ? 1f : plan?.At ?? 1f;
         }

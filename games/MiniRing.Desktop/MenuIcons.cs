@@ -148,7 +148,7 @@ internal static class MenuIcons
         return [.. weapon.Select(p => p with { X = (p.X * 0.62f) - 0.42f, Y = p.Y * 0.62f, W = p.W * 0.62f, H = p.H * 0.62f }), .. WearParts(wear)];
     }
 
-    private static List<Part> WeaponParts(WeaponKind weapon) => weapon switch
+    private static List<Part> WeaponParts(WeaponKind weapon) => (WeaponDesign.Find(weapon)?.Handling ?? weapon) switch
     {
         WeaponKind.Katana =>
         [
