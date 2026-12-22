@@ -600,13 +600,13 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         {
                             // 休みに入った: そのラウンドの見どころを選び、カット割りを決める（先に映すのは多く打たれた側のコーナー）。
                             var highlights = director.Highlights(game.MatchRound, 2, replayDone); // 休みのリプレイは 1〜2 本（重い順。PlanBreak が休みの長さで絞る）
-                            var redTook = game.Player.Condition.TotalDamage - (blueRoundStart.Count > 0 ? blueRoundStart[^1] : 0f);
-                            var blueTook = game.Cpu.Condition.TotalDamage - (redRoundStart.Count > 0 ? redRoundStart[^1] : 0f);
+                            var redTook = game.ScoredAgainst(game.Player) - (blueRoundStart.Count > 0 ? blueRoundStart[^1] : 0f);
+                            var blueTook = game.ScoredAgainst(game.Cpu) - (redRoundStart.Count > 0 ? redRoundStart[^1] : 0f);
                             breakStartAt = at;
                             breakPlan = director.PlanBreak(_rules!.BreakSeconds / speed, highlights, redTook >= blueTook, director.Wounds());
                             NoteCuts(breakPlan, at);
 
-                            breakTallies = Tallies(redRoundStart, blueRoundStart, redHitsByRound, blueHitsByRound, game.Cpu.Condition.TotalDamage, game.Player.Condition.TotalDamage);
+                            breakTallies = Tallies(redRoundStart, blueRoundStart, redHitsByRound, blueHitsByRound, game.ScoredAgainst(game.Cpu), game.ScoredAgainst(game.Player));
                             if (show.IntervalBoardSeconds > 0f)
                             {
                                 broadcast?.Note(at, "board", "", show.IntervalNote(game, redRing, blueRing, bodies, breakTallies));
@@ -627,8 +627,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
                         while (redRoundStart.Count < game.MatchRound)
                         {
-                            redRoundStart.Add(game.Cpu.Condition.TotalDamage);
-                            blueRoundStart.Add(game.Player.Condition.TotalDamage);
+                            redRoundStart.Add(game.ScoredAgainst(game.Cpu));
+                            blueRoundStart.Add(game.ScoredAgainst(game.Player));
                             redHitsByRound.Add(0);
                             blueHitsByRound.Add(0);
                         }
@@ -1020,7 +1020,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (card is not null)
                         {
                             var result = new TvResult(winner, finish, finishRound, finishRoundTime,
-                                RoundScores(redRoundStart, game.Cpu.Condition.TotalDamage), RoundScores(blueRoundStart, game.Player.Condition.TotalDamage));
+                                RoundScores(redRoundStart, game.ScoredAgainst(game.Cpu)), RoundScores(blueRoundStart, game.ScoredAgainst(game.Player)));
                             var (resultText, resultShapes) = show.Result(card, result, t, game, bodies);
                             Emit(vp, eye, resultText, resultShapes);
                         }
@@ -1265,8 +1265,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     private static TestOutcome TestResult(BoxingGame game, TestHudLedger ledger, string red, string blue, int? koWinner)
     {
-        var redDealt = ledger.Dealt.Red(game.Cpu.Condition.TotalDamage);
-        var blueDealt = ledger.Dealt.Blue(game.Player.Condition.TotalDamage);
+        var redDealt = ledger.Dealt.Red(game.ScoredAgainst(game.Cpu));
+        var blueDealt = ledger.Dealt.Blue(game.ScoredAgainst(game.Player));
         var rules = game.Rules ?? new MatchRules();
         // K.O. の後は世界ごと作り直す（選手も新しい体で TotalDamage は 0 から）: 長さを決めた動画が K.O. を越えて続いたら、取った K.O. の数で決める。
         koWinner ??= game.PlayerWins != game.CpuWins ? Math.Sign(game.PlayerWins - game.CpuWins) : null;

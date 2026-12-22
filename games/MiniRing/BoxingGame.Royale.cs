@@ -146,6 +146,7 @@ public sealed partial class BoxingGame
     /// </summary>
     private void NoteHit(Fighter attacker, Fighter victim, float damage)
     {
+        NoteCrowdHit(attacker, victim, damage);
         if (!IsRoyale || attacker == victim)
         {
             return;
@@ -427,7 +428,7 @@ public sealed partial class BoxingGame
         var scored = 0f;
         foreach (var fighter in _fighters)
         {
-            scored += fighter.Condition.TotalDamage;
+            scored += ScoredAgainst(fighter);
         }
 
         return scored;

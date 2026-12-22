@@ -100,18 +100,19 @@ internal sealed class TestHudLedger
 
     public void Observe(BoxingGame game, float time)
     {
-        Dealt.Observe(game.Cpu.Condition.TotalDamage, game.Player.Condition.TotalDamage);
-        foreach (var hit in game.RecentHits)
+        Dealt.Observe(game.ScoredAgainst(game.Cpu), game.ScoredAgainst(game.Player));
+        // 選手どうしの当たりだけを数える（会場の NPC が打った・打たれた分は、得点にも選手の札にも入らない）。
+        foreach (var hit in game.RecentHits.Where(h => IsBout(game, h.Attacker) && IsBout(game, h.Victim)))
         {
             Landed(game, hit.Attacker, hit.Point, hit.Damage, time, HitZones.Label(hit.Zone));
         }
 
-        foreach (var hit in game.WeaponHits)
+        foreach (var hit in game.WeaponHits.Where(h => IsBout(game, h.Attacker) && IsBout(game, h.Victim)))
         {
             Landed(game, hit.Attacker, hit.Point, hit.Damage, time, HitZones.Label(hit.Zone));
         }
 
-        foreach (var broken in game.BrokenBones)
+        foreach (var broken in game.BrokenBones.Where(b => IsBout(game, b.Victim)))
         {
             var body = broken.Body >= 0 ? broken.Body : MiniRing.Audio.Broadcast.PartId(broken.Victim, broken.Part, broken.Position);
             _limbs[(broken.Victim, body)] = "骨折";
@@ -120,7 +121,7 @@ internal sealed class TestHudLedger
 
         foreach (var sever in game.RecentSevers)
         {
-            if (sever.Victim is { } cut && sever.Body >= 0)
+            if (sever.Victim is { } cut && IsBout(game, cut) && sever.Body >= 0)
             {
                 _limbs[(cut, sever.Body)] = "切断";
                 _events.Add(new TestEvent(time, cut != game.Player, $"SEVERED  {NameOf(game, cut)}", Major: true));
@@ -181,6 +182,9 @@ internal sealed class TestHudLedger
             _events.Add(new TestEvent(time, red, string.Create(CultureInfo.InvariantCulture, $"{zone}  {damage:0}"), Major: false));
         }
     }
+
+    /// <summary>試合の選手か（会場の NPC でないか）。</summary>
+    private static bool IsBout(BoxingGame game, Fighter fighter) => game.SeatOf(fighter) >= 0;
 
     private string NameOf(BoxingGame game, Fighter fighter) => fighter == game.Player ? _redName : _blueName;
 
@@ -271,8 +275,8 @@ internal sealed class TestVideoHud(int width, int height)
     {
         var text = new List<ScreenTextDraw>();
         var shapes = new List<UiShapeDraw>();
-        var leftBottom = FighterCard(text, shapes, game.Player, red, redGear, ledger.RedHits, ledger.RedDowns, ledger.Dealt.Red(game.Cpu.Condition.TotalDamage), ledger.Bodies, left: true);
-        var rightBottom = FighterCard(text, shapes, game.Cpu, blue, blueGear, ledger.BlueHits, ledger.BlueDowns, ledger.Dealt.Blue(game.Player.Condition.TotalDamage), ledger.Bodies, left: false);
+        var leftBottom = FighterCard(text, shapes, game.Player, red, redGear, ledger.RedHits, ledger.RedDowns, ledger.Dealt.Red(game.ScoredAgainst(game.Cpu)), ledger.Bodies, left: true);
+        var rightBottom = FighterCard(text, shapes, game.Cpu, blue, blueGear, ledger.BlueHits, ledger.BlueDowns, ledger.Dealt.Blue(game.ScoredAgainst(game.Player)), ledger.Bodies, left: false);
         Clock(text, shapes, roundLabel, clock, time);
         Feed(text, shapes, ledger, time, MathF.Max(leftBottom, rightBottom) + (10f * S));
         HitMarks(text, shapes, game, ledger, time, viewProjection);

@@ -369,7 +369,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     public string BlueLabel => _corners.CpuLabel ?? (HasTwoNamedCorners ? "BLUE" : "CPU");
 
     public string StatusLine => string.Create(CultureInfo.InvariantCulture,
-        $"Round {_round}  {RedLabel} {Cpu.Condition.TotalDamage:0} - {BlueLabel} {Player.Condition.TotalDamage:0} damage  ({PlayerWins}-{CpuWins})");
+        $"Round {_round}  {RedLabel} {ScoredAgainst(Cpu):0} - {BlueLabel} {ScoredAgainst(Player):0} damage  ({PlayerWins}-{CpuWins})");
 
     public bool IsOver => false;
 
@@ -836,7 +836,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
 
             self.UpdateGrab(hand, command.For(hand).Grip, opponent);
-            if (self.IsHolding(hand))
+            if (self.IsHolding(hand) && SeatOf(self) >= 0) // 会場の NPC が掴んで倒しても、選手の投げの見出しにしない
             {
                 _heldAt[opponent] = _time;
             }
@@ -845,7 +845,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         // 掴まれている間か離された直後に倒れた: 投げ（見出しだけ。倒れたかどうかは物理と審判の読みで決まる）。
         var wasUp = _wasStanding.GetValueOrDefault(opponent, true);
         _wasStanding[opponent] = opponent.State == FighterState.Standing;
-        if (wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
+        if (SeatOf(self) >= 0 && wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
         {
             ShowMessage(self == Player ? "THROW!" : "THROWN!", 1f);
             Thrown?.Invoke(self, opponent);
@@ -1796,8 +1796,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         if (MatchRound >= rules.Rounds)
         {
             // 判定: 与えたダメージ（得点）の多い方。差がわずかなら引き分け。
-            var player = Cpu.Condition.TotalDamage;
-            var cpu = Player.Condition.TotalDamage;
+            var player = ScoredAgainst(Cpu);
+            var cpu = ScoredAgainst(Player);
             var draw = MathF.Abs(player - cpu) <= MathF.Max(rules.DrawMinimum, rules.DrawShare * (player + cpu) * 0.5f);
             Decision = draw ? "DRAW" : player > cpu ? $"{RedLabel} WIN BY DECISION" : $"{BlueLabel} WINS BY DECISION";
             if (!draw)
@@ -2470,7 +2470,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             RoundElapsed: _roundElapsed,
             RoundLength: Rules?.RoundSeconds ?? 0f,
             RoundsLeft: Rules is { } rules ? Math.Max(0, rules.Rounds - MatchRound) : 0,
-            DamageLead: opponent.Condition.TotalDamage - self.Condition.TotalDamage,
+            DamageLead: ScoredAgainst(opponent) - ScoredAgainst(self),
             DownLead: theirs - mine,
             Quiet: _quiet);
     }

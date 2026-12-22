@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace MiniRing.Venues;
 
 /// <summary>
-/// 会場にいる NPC 1 人（段 S4、docs/plans/STAGES_PLAN.md §5.1）: 店員・野次馬。体は選手と同じ道（<see cref="Fighter"/>、粗いボクセル・関節で立つ体
+/// 会場にいる NPC 1 人（段 S4、docs/plans/STAGES_PLAN.md §5.1）: 店員・野次馬。体は選手と同じ道（<see cref="Fighter"/>、粗いボクセルの体
 /// <see cref="Crowd.CrowdBody"/>）で、入力元だけが違う（<see cref="Crowd.CrowdMind"/>: <see cref="FighterCommand"/> を出す小さな頭）。
 /// 役の違いは目標の作り方の違い（道を歩く・輪の距離を保つ）で、体の強さは同じ（CLAUDE.md §1.7・§1.8: 能力値を体の外に持たない）。
 /// 位置はリングの面の中心から測る（<see cref="VenuePiece"/> と同じ）。
@@ -14,8 +14,10 @@ namespace MiniRing.Venues;
 /// <param name="Start">始めの足の位置 [m]（X, Y, Z。リングの面の中心から。Y は床の高さ、部品の上なら上面へ上げる）。</param>
 /// <param name="Path">店員の歩く道の点 [m]（X, Z の 2 つずつ。リングの面の中心から）。無ければその場に立つ。</param>
 /// <param name="Ring">野次馬が戦いの中点から保つ距離 [m]（既定 2.2 m: 腕と踏み込みの届く 1.5 m の外）。</param>
+/// <param name="Pace">自分の場所で歩く速さ [m/s]（既定 1.4: 人の普通の歩き）。逃げる・跳びのくときは体の出せる速さまで（<see cref="Crowd.CrowdBody.WalkSpeed"/>）。</param>
+/// <param name="Temper">気の強さ（0..1）: 痛み・場の熱を腹立ち（選手へ寄る・手を出す）へ振る割合。0 は手を出さず逃げるだけ。</param>
 /// <param name="Tray">店員がトレイに載せる物（<see cref="VenueProp.Kind"/> の名前: <c>plate</c>・<c>cup</c>・<c>bottle</c>）。トレイの板の上へ、並びの順で置く。</param>
-public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = null, float Ring = 2.2f, IReadOnlyList<string>? Tray = null)
+public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = null, float Ring = 2.2f, IReadOnlyList<string>? Tray = null, float Pace = 1.4f, float Temper = 0.5f)
 {
     /// <summary>1 つの会場に置ける NPC の上限（体 1 つは選手と同じ費用の道なので、`perf` で決めた人数の数倍まで）。</summary>
     public const int MaxCrowd = 16;
@@ -81,6 +83,11 @@ public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = nu
             throw new ArgumentException($"会場 {venue} の NPC {Role}: Ring は 0.5〜20 m です。");
         }
 
+        if (!float.IsFinite(Pace) || Pace is < 0f or > Crowd.CrowdBody.WalkSpeed || !float.IsFinite(Temper) || Temper is < 0f or > 1f)
+        {
+            throw new ArgumentException($"会場 {venue} の NPC {Role}: Pace は 0〜{Crowd.CrowdBody.WalkSpeed} m/s、Temper は 0〜1 です。");
+        }
+
         if (Tray is not null && (Tray.Count > MaxTray || Tray.Any(k => k is not ("plate" or "cup" or "bottle"))))
         {
             throw new ArgumentException($"会場 {venue} の NPC {Role}: Tray は {MaxTray} 個までの plate・cup・bottle です。");
@@ -94,7 +101,7 @@ public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = nu
 
     /// <summary>配列の中身まで値で比べる。</summary>
     public bool Equals(VenueExtra? other) =>
-        other is not null && Role == other.Role && Start.SequenceEqual(other.Start) && Ring.Equals(other.Ring)
+        other is not null && Role == other.Role && Start.SequenceEqual(other.Start) && Ring.Equals(other.Ring) && Pace.Equals(other.Pace) && Temper.Equals(other.Temper)
         && (Path is null ? other.Path is null : other.Path is not null && Path.Length == other.Path.Length && Path.Zip(other.Path).All(p => p.First.SequenceEqual(p.Second)))
         && (Tray ?? []).SequenceEqual(other.Tray ?? []);
 
