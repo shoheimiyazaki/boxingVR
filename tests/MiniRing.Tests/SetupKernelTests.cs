@@ -513,7 +513,7 @@ public sealed class SetupKernelTests
 
         public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi) => KMath.PathBox(path, c, out first, out lo, out hi);
 
-        public bool SlotBins(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, ref KVec3 centers, ref int bins, ref float leads) => false;
+        public int OfferSlots(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, int mark, int order, ref KVec3 centers, ref int cells, ref byte material, ref byte frontMaterial, ref int leadStamp, ref float lead, ref byte leadMaterial, ref int orderOf) => -1;
 
         public bool SlotCells(ulong bits, in KQuat q, in KVec3 t, in KGrid field, ref KVec3 centers, ref int cells) => false;
 

@@ -7,7 +7,7 @@ using System.Runtime.Intrinsics.X86;
 namespace Aigis.Physics.Voxels.Kernels;
 
 /// <summary>
-/// The per-slot arithmetic of the overlap and patch kernels, eight slots at a time (the CPU's group: <see cref="CpuGroup.SlotBins"/>,
+/// The per-slot arithmetic of the overlap and patch kernels, eight slots at a time (the CPU's group: <see cref="CpuGroup.OfferSlots"/>,
 /// <see cref="CpuGroup.SlotCells"/>). Every lane does the very operations of the scalar code in the same order (<see cref="KMath.RotateAdd"/>,
 /// <see cref="KMath.Dot"/>, <see cref="KGrid.CellAt"/>: multiplies and adds rounded one by one, no fused multiply-add), so the bits are the same.
 /// </summary>
@@ -68,10 +68,12 @@ internal static class SlotLanes
     }
 
     /// <summary>
-    /// For every set bit s of <paramref name="bits"/>: the flat bin of slot s's cell at the pose (−1 off the shape) into <paramref name="bins"/>[s] and how far
-    /// it leads into <paramref name="leads"/>[s]. The references are to the word's first slot.
+    /// The slots of <paramref name="bits"/> in order, each offered to the bin its cell falls in at the pose (PatchKernel's slot loop and its <c>Offer</c>): a bin keeps the cell that
+    /// leads furthest, the first on a tie. A cell that would not be kept changes nothing, so its material is not read. Returns the new count of bins reached.
     /// </summary>
-    public static void Bins(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape f, float reach, ref KVec3 centers, ref int bins, ref float leads)
+    public static int Offer(
+        ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape f, float reach, int mark, int order, ref KVec3 centers, ref int cells, ref byte material,
+        ref byte frontMaterial, ref int leadStamp, ref float leads, ref byte leadMaterial, ref int orderOf)
     {
         var pose = new Pose(q, t);
         Vector256<float> ux = Vector256.Create(f.U.X), uy = Vector256.Create(f.U.Y), uz = Vector256.Create(f.U.Z);
@@ -97,10 +99,36 @@ internal static class SlotLanes
             lead.CopyTo(lead8);
             for (var j = 0; j < n; j++)
             {
-                Unsafe.Add(ref bins, slots[j]) = bin8[j];
-                Unsafe.Add(ref leads, slots[j]) = lead8[j];
+                var at = bin8[j];
+                if (at < 0 || Unsafe.Add(ref frontMaterial, at) == 0)
+                {
+                    continue; // off the field's face
+                }
+
+                var reached = Unsafe.Add(ref leadStamp, at) == mark;
+                if (reached && !(lead8[j] > Unsafe.Add(ref leads, at)))
+                {
+                    continue;
+                }
+
+                var m = Unsafe.Add(ref material, Unsafe.Add(ref cells, slots[j]));
+                if (m == 0)
+                {
+                    continue; // broken this sweep
+                }
+
+                if (!reached)
+                {
+                    Unsafe.Add(ref leadStamp, at) = mark;
+                    Unsafe.Add(ref orderOf, order++) = at;
+                }
+
+                Unsafe.Add(ref leads, at) = lead8[j];
+                Unsafe.Add(ref leadMaterial, at) = m;
             }
         }
+
+        return order;
     }
 
     /// <summary>For every set bit s of <paramref name="bits"/>: the field cell slot s's cell centre is in at the pose (−1 outside the grid) into <paramref name="cells"/>[s].</summary>

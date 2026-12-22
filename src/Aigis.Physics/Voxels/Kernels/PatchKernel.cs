@@ -520,27 +520,17 @@ public static class PatchKernel
         for (var w = from; w < to; w++)
         {
             var first = w << 6;
-            if (size == 1 && v.Live[w] != 0UL
-                && g.SlotBins(v.Live[w], sample.Q, sample.T, f, c.Reach, ref v.CellCenter.At(first), ref v.SlotBin.At(first), ref v.SlotLead.At(first)))
+            if (size == 1 && v.Live[w] != 0UL)
             {
-                // The bins and leads came eight slots at a time (the same bits as below); the slots are offered in the same order.
-                for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+                // Eight slots at a time where the group can (the same bits as below, offered in the same order).
+                var reached = g.OfferSlots(
+                    v.Live[w], sample.Q, sample.T, f, c.Reach, sample.LeadMark, order, ref v.CellCenter.At(first), ref v.CellIndex.At(first), ref v.ProbeMaterial.At(0),
+                    ref v.FrontMaterial.At(0), ref v.LeadStamp.At(0), ref v.Lead.At(0), ref v.LeadMaterial.At(0), ref v.Order.At(0));
+                if (reached >= 0)
                 {
-                    var i = first + TrailingZeros(bits);
-                    var at = v.SlotBin[i];
-                    if (at < 0 || v.FrontMaterial[at] == 0)
-                    {
-                        continue;
-                    }
-
-                    var material = v.ProbeMaterial[v.CellIndex[i]];
-                    if (material != 0)
-                    {
-                        order = Offer(ref v, sample.LeadMark, order, at, v.SlotLead[i], material);
-                    }
+                    order = reached;
+                    continue;
                 }
-
-                continue;
             }
 
             for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)

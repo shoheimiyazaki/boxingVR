@@ -72,19 +72,20 @@ public interface IKGroup
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi);
 
     /// <summary>
-    /// The patch kernel's arithmetic for the live slots of one word of the bitset (<see cref="SlotLanes.Bins"/>): each set bit's flat bin (−1 off the shape)
-    /// and lead. The references are to the word's first slot. False if the group has no such lanes: the kernel then runs its scalar code, which gives the
-    /// same bits (ContactKernelTests hold the CPU's group to the thread groups').
+    /// The patch kernel's slot loop for the live slots of one word of the bitset (<see cref="SlotLanes.Offer"/>): their bins and leads, offered to the bins in slot
+    /// order. Returns the new count of bins reached, or −1 if the group has no such lanes: the kernel then runs its scalar code, which gives the same bits
+    /// (ContactKernelTests hold the CPU's group to the thread groups'). <paramref name="centers"/> and <paramref name="cells"/> refer to the word's first slot, the
+    /// others to their array's first element.
     /// </summary>
-    public bool SlotBins(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, ref KVec3 centers, ref int bins, ref float leads);
+    public int OfferSlots(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, int mark, int order, ref KVec3 centers, ref int cells, ref byte material, ref byte frontMaterial, ref int leadStamp, ref float lead, ref byte leadMaterial, ref int orderOf);
 
-    /// <summary>The overlap kernel's arithmetic for the live slots of one word (<see cref="SlotLanes.Cells"/>): each set bit's field cell (−1 outside). False as <see cref="SlotBins"/>.</summary>
+    /// <summary>The overlap kernel's arithmetic for the live slots of one word (<see cref="SlotLanes.Cells"/>): each set bit's field cell (−1 outside). False if the group has no such lanes, as <see cref="OfferSlots"/>.</summary>
     public bool SlotCells(ulong bits, in KQuat q, in KVec3 t, in KGrid field, ref KVec3 centers, ref int cells);
 
-    /// <summary>The candidate search's arithmetic for a run of <paramref name="count"/> cells (<see cref="SlotLanes.Paths"/>). False as <see cref="SlotBins"/>.</summary>
+    /// <summary>The candidate search's arithmetic for a run of <paramref name="count"/> cells (<see cref="SlotLanes.Paths"/>). False if the group has no such lanes, as <see cref="OfferSlots"/>.</summary>
     public bool CellPaths(in KPath4 path, in KVec3 half, float bow, ref KVec3 centers, int count, ref int rank, ref int met, ref KVec3 lo, ref KVec3 hi);
 
-    /// <summary>The swept box's arithmetic for a run of cells (<see cref="SlotLanes.Reach"/>). False as <see cref="SlotBins"/>.</summary>
+    /// <summary>The swept box's arithmetic for a run of cells (<see cref="SlotLanes.Reach"/>). False if the group has no such lanes, as <see cref="OfferSlots"/>.</summary>
     public bool CellReach(in KPath4 path, float bow, ref KVec3 centers, int count, ref KVec3 lo, ref KVec3 hi);
 
     /// <summary>The heightfield's cell loop for a group of one thread (<see cref="SlotLanes.Front"/>): 1 if a bin fell outside the shape, else 0; −1 if the group has no such
@@ -167,16 +168,10 @@ public readonly struct CpuGroup : IKGroup
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public long Clock() => StepProfile.Enabled ? Stopwatch.GetTimestamp() : 0;
 
-    public bool SlotBins(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, ref KVec3 centers, ref int bins, ref float leads)
-    {
-        if (!SlotLanes.Supported)
-        {
-            return false;
-        }
-
-        SlotLanes.Bins(bits, q, t, front, reach, ref centers, ref bins, ref leads);
-        return true;
-    }
+    public int OfferSlots(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, int mark, int order, ref KVec3 centers, ref int cells, ref byte material, ref byte frontMaterial, ref int leadStamp, ref float lead, ref byte leadMaterial, ref int orderOf) =>
+        SlotLanes.Supported
+            ? SlotLanes.Offer(bits, q, t, front, reach, mark, order, ref centers, ref cells, ref material, ref frontMaterial, ref leadStamp, ref lead, ref leadMaterial, ref orderOf)
+            : -1;
 
     public bool SlotCells(ulong bits, in KQuat q, in KVec3 t, in KGrid field, ref KVec3 centers, ref int cells)
     {
