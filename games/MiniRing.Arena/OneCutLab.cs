@@ -143,7 +143,7 @@ internal static class OneCutLab
     private static string Shoulder(Voxels.BoxerBody body, int chest, int arm)
     {
         var (total, held, parentGone, childGone, holding) = body.JointPairs(chest, arm);
-        return string.Create(CultureInfo.InvariantCulture, $"{held}/{total}(胸{parentGone} 腕{childGone} 残る腕のセル {string.Join('+', holding.GroupBy(m => m).Select(g => $"材{g.Key}x{g.Count()}"))} {body.JointHold(chest, arm):0}N)");
+        return string.Create(CultureInfo.InvariantCulture, $"{held}/{total}(胸{parentGone} 腕{childGone} 残る腕のセル {string.Join('+', holding.GroupBy(m => m.Material).Select(g => $"材{g.Key}x{g.Count()}(丈夫さ{g.Average(c => c.Health):0.00})"))} {body.JointHold(chest, arm):0}N)");
     }
 
     private static string NameOf(Fighter f, int id)
