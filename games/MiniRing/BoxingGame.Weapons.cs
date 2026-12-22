@@ -2006,9 +2006,8 @@ public sealed partial class BoxingGame
                 var struck = parts[touchedPart];
                 touched.Add(struck);
                 pushedBody = hit.Stopped ? struck.Body.BodyId : pushedBody; // 顔の層で止まらず潰し抜けた打撃は、下の頭蓋骨にも腕の押す力を運ぶ
-                _disturbed.Add(weapon);
                 Cut(weapon, pairs[touchedAt].A, fighter, struck, hit);
-                _contactStamp++;
+                NoteBodyTouch(weapon);
                 (fromPart, fromGrid, resumeBefore, resuming) = (touchedPart, touchedGrid + 1, pairs[touchedAt].BBefore, true);
             }
 
@@ -2091,13 +2090,12 @@ public sealed partial class BoxingGame
 
             var carried = carry ? CarriedBehind(weapon, before, parent, parentBefore) : 0f;
             var hit = VoxelContact.Resolve(weapon.Body, before, bridge.Body, parentBefore, drive, massBehindA: behind, pressBeneath: false, blowBehindA: carried, gripA: GripOf(weapon, before, parentBefore.Position));
+            CutBridge(weapon, victim, bridge, hit);
             if (hit.Touched)
             {
                 _touchedBridgeScratch.Add(bridge);
+                NoteBodyTouch(weapon);
             }
-
-            CutBridge(weapon, victim, bridge, hit);
-            _contactStamp++;
         }
     }
 

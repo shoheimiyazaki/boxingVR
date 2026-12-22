@@ -31,6 +31,9 @@ public sealed partial class BoxingGame
         /// <summary>静止して眠っている（支えは <see cref="Supports"/>）。</summary>
         public bool Asleep { get; set; }
 
+        /// <summary>眠ったときの、自分の形の版（押さずに削る物 = 熱の刃に焼かれると、力を受けずに形だけが変わる）。</summary>
+        public int Shape { get; set; }
+
         /// <summary><see cref="Anchor"/> から今までに触れた、ほかの物。</summary>
         public List<Weapon> Touching { get; } = [];
 
@@ -64,6 +67,16 @@ public sealed partial class BoxingGame
     /// <summary>2 つとも眠っているか（区間の始めから今まで）。眠っている物は動かないので、2 つの間には何も起きない。</summary>
     private bool BothAsleep(Weapon a, BodyState aBefore, Weapon b, BodyState bBefore) =>
         !aBefore.Awake && !bBefore.Awake && !_world.GetState(a.Body.BodyId).Awake && !_world.GetState(b.Body.BodyId).Awake;
+
+    /// <summary>
+    /// 武器・物が体（部位か、関節のつなぎ）に触れた後に、必ず呼ぶ: この区間は静止と数えず、体を囲む球（<see cref="Envelope"/>）を作り直させる。
+    /// つなぎにだけ載った物を静止と数えると、体が離れても起きずに宙に残る（体は支えとして覚えないため）。
+    /// </summary>
+    private void NoteBodyTouch(Weapon weapon)
+    {
+        _disturbed.Add(weapon);
+        _contactStamp++;
+    }
 
     /// <summary>物どうしが触れた: 互いの支えの候補に数える。</summary>
     private void NoteRestTouch(Weapon a, Weapon b)
@@ -113,7 +126,7 @@ public sealed partial class BoxingGame
                 {
                     watch.Restart(state); // 押されて起きた
                 }
-                else if (SupportsChanged(watch))
+                else if (ShapeVersion(weapon) != watch.Shape || SupportsChanged(watch))
                 {
                     _world.Wake(id);
                     watch.Restart(state);
@@ -141,6 +154,7 @@ public sealed partial class BoxingGame
 
             _world.PutToRest(id);
             watch.Asleep = true;
+            watch.Shape = ShapeVersion(weapon);
         }
 
         _disturbed.Clear();

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Foundation.Voxels;
 using Aigis.Physics.Voxels;
 using MiniRing.Venues;
 using MiniRing.Weapons;
@@ -59,6 +60,20 @@ public sealed class SleepingPropTests
         Assert.AreNotEqual(shape, table.Body.Grid.GeometryVersion, "天板が砕けた（場面の確かめ）");
         Run(game, 4 * Dt);
         Assert.IsTrue(game.World.GetState(plate.Body.BodyId).Awake, "支えの形が変われば起きる");
+    }
+
+    /// <summary>自分の形だけが変わる: 押さずに削られても（熱の刃が焼く）、載っていた面が無くなったかもしれないので起きる。</summary>
+    [TestMethod]
+    public void WhenItsOwnCellsAreRemovedWithoutAPush_ASleepingThingWakes()
+    {
+        using var game = TableWith(sleep: true, out _, out var plate, out _);
+        Run(game, SettleSeconds);
+        Assert.IsFalse(game.World.GetState(plate.Body.BodyId).Awake, "皿は眠っている（場面の確かめ）");
+        var grid = plate.Body.Grid;
+        var cell = Enumerable.Range(0, grid.CellCount).First(i => grid.MaterialAt(i) != 0);
+        Assert.IsTrue(grid.Break(cell, new List<RemovedVoxel>()), "1 セルを取り除いた（場面の確かめ）");
+        Run(game, 4 * Dt);
+        Assert.IsTrue(game.World.GetState(plate.Body.BodyId).Awake, "自分の形が変われば起きる");
     }
 
     /// <summary>眠っている物も、投げた物が当たれば動く（眠らせない設定でも動くことを、同じ場面で確かめる）。</summary>

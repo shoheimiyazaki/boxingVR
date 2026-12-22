@@ -41,6 +41,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 LIMITS=
 if [ "$BUDGET" != no ] && git cat-file -e "$REV:docs/perf/budget.json" 2>/dev/null; then LIMITS=' --budget docs\perf\budget.json'; fi
+[ "$BUDGET" != no ] && [ -z "$LIMITS" ] && echo "remote-perf: warning: $REV has no docs/perf/budget.json: nothing is checked against a budget" >&2
 SEND=rt-send-$$; git branch -f "$SEND" "$REV" >/dev/null
 git bundle create -q "$WORK/rt.bundle" "$SEND"
 git branch -D "$SEND" >/dev/null
