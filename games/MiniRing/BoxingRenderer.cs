@@ -200,6 +200,8 @@ public static class BoxingRenderer
         }
     }
 
+    private static Vector4 ColorOf(Gimmicks.GimmickLook look) => look.Color is { } c ? new Vector4(c[0], c[1], c[2], 1f) : new Vector4(0.75f, 0.78f, 0.8f, 1f);
+
     private static void AddPresses(BoxingGame game, List<PrimitiveInstance> instances)
     {
         foreach (var view in game.Presses)
@@ -214,7 +216,7 @@ public static class BoxingRenderer
             }
 
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
-                Matrix4x4.CreateScale(half * 2f) * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Press.ColorVector));
+                Matrix4x4.CreateScale(half * 2f) * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, ColorOf(game.Venue!.LookOf(view.Press.Name))));
             var rodHalf = new Vector3(MathF.Min(half.X, half.Z) * 0.18f, 4f, MathF.Min(half.X, half.Z) * 0.18f);
             var rodCenter = view.Center + new Vector3(0f, half.Y + rodHalf.Y, 0f);
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(rodHalf * 2f) * Matrix4x4.CreateTranslation(rodCenter), Vector3.Zero, PressRod));
@@ -234,6 +236,7 @@ public static class BoxingRenderer
     {
         foreach (var view in game.Trains)
         {
+            var look = game.Venue!.LookOf(view.Train.Name);
             var direction = view.Train.Direction;
             var platformSide = PlatformSide(game, view);
             var rotation = Matrix4x4.CreateFromQuaternion(view.Orientation);
@@ -241,14 +244,14 @@ public static class BoxingRenderer
             {
                 var half = view.Half;
                 Matrix4x4 Box(Vector3 size, Vector3 offset) => Matrix4x4.CreateScale(size * 2f) * Matrix4x4.CreateTranslation(offset) * rotation * Matrix4x4.CreateTranslation(view.Center);
-                var cars = view.Train.Look == Venues.VenueTrain.CityLook;
+                var cars = look.Model == "city";
                 if (cars)
                 {
                     AddCityCars(instances, view, rotation);
                 }
                 else
                 {
-                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(half * 2f) * rotation * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Train.ColorVector));
+                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(half * 2f) * rotation * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, ColorOf(look)));
                 }
 
                 if (!cars) // モデルの電車は窓・色の帯を持つ
@@ -265,7 +268,7 @@ public static class BoxingRenderer
             var lampOn = view.Cue;
             foreach (var along in (ReadOnlySpan<float>)[-5f, 5f])
             {
-                var pole = view.Gate + (platformSide * (view.Half.Z + view.Train.Gap + 0.2f)) + (direction * along); // ホームの縁の上（車体の側面 + すき間の先）
+                var pole = view.Gate + (platformSide * (view.Half.Z + (look.Gap ?? 0.15f) + 0.2f)) + (direction * along); // ホームの縁の上（車体の側面 + すき間の先）
                 pole.Y = game.Ring.SurfaceCenter.Y + 0.9f;
                 instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(new Vector3(0.08f, 1.8f, 0.08f)) * Matrix4x4.CreateTranslation(pole), Vector3.Zero, PressRod));
                 var lamp = pole + new Vector3(0f, 1.0f, 0f);

@@ -95,7 +95,7 @@ internal static class VenueBout
         public Injury Add(Injury t) => new(Warned + t.Warned, Blows + t.Blows, Bones + t.Bones, Severs + t.Severs, Deaths + t.Deaths, OtherBones + t.OtherBones, OtherSevers + t.OtherSevers,
             string.Join(' ', new[] { Names, t.Names }.Where(n => n.Length > 0)));
 
-        public string Line() => $"崩れの前触れ {Warned}・当たり {Blows}・骨折 {Bones}・切断 {Severs}・死 {Deaths}（ほかの骨折 {OtherBones}・切断 {OtherSevers}） {Names}";
+        public string Line() => $"前触れ {Warned}・当たり {Blows}・骨折 {Bones}・切断 {Severs}・死 {Deaths}（ほかの骨折 {OtherBones}・切断 {OtherSevers}） {Names}";
     }
 
     /// <summary>1 つの当たりと数える仕事の下限 [J]（重い拳の打撃の 1 発ほど。瓦礫をまたいで足に触れた程度は数えない）。</summary>
@@ -146,12 +146,12 @@ internal static class VenueBout
         var clock = 0f;
         game.Thrown += (_, victim) => lastPush[victim] = clock;
         var injuries = new Injury();
-        game.LoadWarned += view =>
+        game.GimmickWarned += cue =>
         {
             injuries = injuries with { Warned = injuries.Warned + 1 };
             if (Verbose)
             {
-                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    種 {seed} {clock,5:0.0}s 前触れ {view.Load.Name}"));
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    種 {seed} {clock,5:0.0}s 前触れ {cue.Name}（{cue.Seconds:0.0} 秒）"));
             }
         };
         var lastBlow = new Dictionary<(Fighter, string), float>();

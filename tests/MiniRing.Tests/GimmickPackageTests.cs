@@ -18,11 +18,11 @@ public sealed class GimmickPackageTests
             "Gimmicks": [
               { "Name": "press", "Use": "hydraulic-press", "At": [0, 2.8, 0] },
               { "Name": "tile", "Use": "brick-floor-tile", "At": [4.5, -0.075, 0.55] },
-              { "Name": "slab", "Use": "ceiling-slab", "At": [-1, 3.48, 0], "Yaw": 30, "Cue": "fall", "With": { "Release": { "Lean": [0, 8] } } },
+              { "Name": "slab", "Use": "ceiling-slab", "At": [-1, 3.48, 0], "Yaw": 30, "Cue": "collapse", "With": { "Release": { "Lean": [0, 8] } } },
               { "Name": "ball", "Use": "wrecking-ball", "At": [2.2, 6.2, 0.6],
                 "With": { "Swing": { "Amplitude": 55, "Slew": { "Axis": [0, 7], "Range": [-19, 13], "Speed": 5, "Dwell": [2, 6] } } } }
             ],
-            "Cues": { "fall": { "FirstAt": 7, "Interval": 7.5, "Jitter": 2.5, "Warn": [1, 2.3] } }
+            "Cues": { "collapse": { "FirstAt": 7, "Interval": 7.5, "Jitter": 2.5, "Warn": [1, 2.3] } }
             """);
         var written = Read("""
             "Presses": [ { "Name": "press", "Center": [0, 2.8, 0], "Half": [0.8, 0.4, 1.5], "Stroke": 2.36, "Period": 6.4, "Phase": 0, "Warn": 1.5,
@@ -33,7 +33,8 @@ public sealed class GimmickPackageTests
             "Collapse": { "FirstAt": 7, "Interval": 7.5, "Jitter": 2.5, "Warn": [1, 2.3],
                           "Loads": [ { "Name": "slab", "Center": [-1, 3.48, 0], "Half": [0.55, 0.075, 0.55], "YawDegrees": 30, "Sag": 0.12, "Lean": [0, 8] } ] }
             """);
-        Assert.AreEqual(written, placed);
+        // 手で書いた会場は、どのパッケージを置いたかの印（Use・Hash）だけを持たない（筋書きの名前は、読み替えが付ける名前に合わせてある）。
+        Assert.AreEqual(written, placed with { Gimmicks = [.. placed.Gimmicks!.Select(g => g with { Use = null, Hash = null })] });
     }
 
     [TestMethod]

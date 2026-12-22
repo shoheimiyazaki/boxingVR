@@ -83,10 +83,10 @@ public sealed class StageDemolitionTerrainTests
         SwingView Swing(float speed) => new(null!, pivot, bottom, new Vector3(0f, 0f, speed), 1400f, 0.35f, 0f);
         var gravity = new Vector3(0f, -Gravity, 0f);
 
-        var still = HazardField.Forecast([Swing(0f)], gravity);
+        var still = HazardForecast.Of([Swing(0f)], gravity);
         Assert.AreEqual(0f, still.Cost(new Vector3(0f, 0f, 0f), 0f), 1e-3f, "止まって吊られている球は危なくない");
 
-        var swinging = HazardField.Forecast([Swing(4f)], gravity);
+        var swinging = HazardForecast.Of([Swing(4f)], gravity);
         var onPath = swinging.Cost(new Vector3(0f, 0f, 0.5f), 0f);
         var beside = swinging.Cost(new Vector3(1.0f, 0f, 0.5f), 0f);
         var far = swinging.Cost(new Vector3(3f, 0f, 0.5f), 0f);
@@ -94,7 +94,7 @@ public sealed class StageDemolitionTerrainTests
         Assert.IsLessThan(onPath, beside, "通り道の横は通り道の上より危なくない");
         Assert.IsLessThan(beside, far, "遠いほど危なくない");
 
-        var slow = HazardField.Forecast([Swing(0.5f)], gravity);
+        var slow = HazardForecast.Of([Swing(0.5f)], gravity);
         Assert.IsLessThan(onPath, slow.Cost(new Vector3(0f, 0f, 0.5f), 0f), "遅い球の通り道は速い球の通り道より危なくない");
     }
 
@@ -110,7 +110,7 @@ public sealed class StageDemolitionTerrainTests
         var terrain = Terrain.For(venue, RingLayout.DrillBoxing, origin);
         var pivot = new Vector3(0f, 6.2f, 0f);
         var swing = new SwingView(null!, pivot, pivot - new Vector3(0f, 5f, 0f), new Vector3(0f, 0f, 4f), 1400f, 0.35f, 0f);
-        var hazards = HazardField.Forecast([swing], new Vector3(0f, -Gravity, 0f));
+        var hazards = HazardForecast.Of([swing], new Vector3(0f, -Gravity, 0f));
 
         var beside = new Vector3(-0.9f, 0f, 0.3f); // 通り道（x = 0 の面）の横
         var toward = new Vector3(1f, 0f, 0f);

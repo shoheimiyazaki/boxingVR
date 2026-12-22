@@ -6,11 +6,17 @@ namespace MiniRing.Gimmicks.Kinds;
 /// <summary>押し下げる: 決まった周期と力の上限で、箱を下へ押し、戻す。置き場所は上がりきった箱の中心。</summary>
 internal sealed class PressKind : IGimmickKind
 {
-    public string Name => "press";
+    internal const string KindName = "press";
+
+    public string Name => KindName;
+
+    public bool BeforeFighters => true;
 
     public bool TakesCue => false;
 
-    public object Place(JsonObject values, GimmickLook look, GimmickPlacement at)
+    public Type SpecType => typeof(VenuePress);
+
+    public IGimmickSpec Place(JsonObject values, GimmickPlacement at)
     {
         var (body, press, timing) = GimmickValues.Read<Values>(values, at.Where);
         body.NoVoxels(at.Where);
@@ -20,7 +26,17 @@ internal sealed class PressKind : IGimmickKind
         }
 
         return new VenuePress(at.Name, [.. at.At], body.Box(at.Where), press.Stroke, timing.Period, timing.Phase, timing.Warn, press.DownSpeed, press.UpSpeed, press.Dwell,
-            press.Pressure, press.PistonArea, look.Color is { } color ? [.. color] : null);
+            press.Pressure, press.PistonArea);
+    }
+
+    public IGimmick Build(IGimmickSpec spec, IGimmickHost host) => new PressGimmick((VenuePress)spec, host);
+
+    public void ValidateAll(string venue, IReadOnlyList<IGimmickSpec> specs)
+    {
+        if (specs.Count > VenuePress.MaxPresses)
+        {
+            throw new ArgumentException($"会場 {venue} のプレスは {VenuePress.MaxPresses} 台までです。");
+        }
     }
 
     private sealed record Values(GimmickBody Body, Drive Press, Cycle Timing);

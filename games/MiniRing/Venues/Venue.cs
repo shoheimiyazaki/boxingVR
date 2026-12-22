@@ -30,19 +30,15 @@ namespace MiniRing.Venues;
 /// <param name="View">横から映すカメラ（2.5D）の、見る側の水平の向き（X, Z。会場から目への向き）。null なら今までのカメラ。描画だけ（試合に響かない）。</param>
 /// <param name="Props">床に置く拾える物（<see cref="VenueProp"/>、docs/GRAB.md）。無ければ置かない。置く順は物を足す順。</param>
 /// <param name="Scenery">当たりの無い景色のモデル（遠くのビル・工場・工事の柵など、<see cref="VenueScenery"/>）。描画だけ（試合に響かない）。</param>
-/// <param name="Presses">周期で下りる油圧プレス（<see cref="VenuePress"/>、段 S1b）。無ければ置かない。置く順は剛体を足す順（試合の再現がこの順に依る）。</param>
 /// <param name="Crowd">会場にいる NPC（店員・野次馬、<see cref="VenueExtra"/>。段 S4）。無ければ誰もいない。並びの順で生む（試合の再現がこの順に依る）。</param>
-/// <param name="Walls">壊せる壁（<see cref="VenueWall"/>、段 S1c の解体現場）。無ければ置かない。並びの順で置く（試合の再現がこの順に依る）。</param>
-/// <param name="Swings">クレーンから吊った鉄球（<see cref="VenueSwing"/>、段 S1c）。無ければ置かない。並びの順で置く（壁の後）。</param>
 /// <param name="Count">倒れた体を数えて決着させるか（既定 true）。偽なら、10 カウント・動かないままの K.O.・意識を失ったままの K.O. を取らず、死ぬか場から落ちるか時間切れまで続く
 /// （気を失った体がベルトでプレスへ運ばれる工場。目を覚ませば立って続けられる）。</param>
-/// <param name="Trains">線路を走る電車（<see cref="VenueTrain"/>、段 S2 の駅のホーム）。無ければ走らない。並びの順で置く（プレスの後）。</param>
-/// <param name="Collapse">種から引いた順と時刻に、前触れの後で落ちる・倒れる重い物（<see cref="VenueCollapse"/>、解体現場）。無ければ何も崩れない。鉄球の後に置く。</param>
-public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
+/// <param name="Gimmicks">置いた仕掛け（プレス・電車・壁・崩れる物・鉄球…、<see cref="PlacedGimmick"/>、docs/plans/STAGE_GIMMICK_DESIGN.md）。無ければ何も動かない。並びの順が剛体を足す順・呼ぶ順（試合の再現がこの順に依る）。</param>
+/// <param name="Cues">仕掛けの前触れの筋書き（名前 → <see cref="CueSheet"/>）。</param>
+public sealed partial record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
     IReadOnlyList<VenueScenery>? Scenery = null,
-    IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null,
-    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null, IReadOnlyList<VenueTrain>? Trains = null, bool Count = true,
-    VenueCollapse? Collapse = null)
+    IReadOnlyList<VenueExtra>? Crowd = null, bool Count = true,
+    IReadOnlyList<PlacedGimmick>? Gimmicks = null, IReadOnlyDictionary<string, CueSheet>? Cues = null)
 {
     /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
     public const int MaxScenery = 256;
@@ -65,16 +61,20 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
 
     private static readonly JsonDocumentOptions DocumentOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    /// <summary>JSON を読み、置いたギミック（<c>Gimmicks</c>・<c>Cues</c>、<see cref="GimmickResolver"/>）を解決して検査する。形が壊れていれば <see cref="ArgumentException"/>。</summary>
+    /// <summary>JSON を読み、置いたギミック（<see cref="Gimmicks"/>）を解決して検査する。形が壊れていれば <see cref="ArgumentException"/>。</summary>
     public static Venue FromJson(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
         Venue? venue;
         try
         {
-            venue = JsonNode.Parse(json, documentOptions: DocumentOptions) is JsonObject file
-                ? GimmickResolver.Resolve(file, plain => plain.Deserialize<Venue>(ReadOptions) ?? throw new ArgumentException("会場のファイルが空です。", nameof(json)))
-                : null;
+            var file = JsonNode.Parse(json, documentOptions: DocumentOptions) as JsonObject;
+            if (file is not null)
+            {
+                VenueGimmicks.Upgrade(file);
+            }
+
+            venue = file?.Deserialize<Venue>(ReadOptions);
         }
         catch (JsonException e)
         {
@@ -131,65 +131,7 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         VenueProp.ValidateAll(Id, Props);
         VenueExtra.ValidateAll(Id, Crowd);
 
-        if (Presses is not null)
-        {
-            if (Presses.Count > VenuePress.MaxPresses)
-            {
-                throw new ArgumentException($"会場 {Id} のプレスは 0〜{VenuePress.MaxPresses} 台です。", nameof(Presses));
-            }
-
-            foreach (var press in Presses)
-            {
-                (press ?? throw new ArgumentException($"会場 {Id} に空のプレスがあります。", nameof(Presses))).Validate(Id);
-            }
-        }
-
-        if (Trains is not null)
-        {
-            if (Trains.Count > VenueTrain.MaxTrains)
-            {
-                throw new ArgumentException($"会場 {Id} の電車は 0〜{VenueTrain.MaxTrains} 本です。", nameof(Trains));
-            }
-
-            foreach (var train in Trains)
-            {
-                (train ?? throw new ArgumentException($"会場 {Id} に空の電車があります。", nameof(Trains))).Validate(Id);
-            }
-        }
-
-        if (Walls is not null)
-        {
-            if (Walls.Count > VenueWall.MaxWalls)
-            {
-                throw new ArgumentException($"会場 {Id} の壁は 0〜{VenueWall.MaxWalls} 枚です。", nameof(Walls));
-            }
-
-            foreach (var wall in Walls)
-            {
-                (wall ?? throw new ArgumentException($"会場 {Id} に空の壁があります。", nameof(Walls))).Validate(Id);
-            }
-
-            var cells = Walls.Sum(w => w.CellCount);
-            if (cells > VenueWall.MaxVenueCells)
-            {
-                throw new ArgumentException($"会場 {Id} の壁のセルは合わせて {cells} 個です（{VenueWall.MaxVenueCells} 個まで: 壁の当たりは毎歩の重さ）。", nameof(Walls));
-            }
-        }
-
-        if (Swings is not null)
-        {
-            if (Swings.Count > VenueSwing.MaxSwings)
-            {
-                throw new ArgumentException($"会場 {Id} の鉄球は 0〜{VenueSwing.MaxSwings} 個です。", nameof(Swings));
-            }
-
-            foreach (var swing in Swings)
-            {
-                (swing ?? throw new ArgumentException($"会場 {Id} に空の鉄球があります。", nameof(Swings))).Validate(Id);
-            }
-        }
-
-        Collapse?.Validate(Id);
+        VenueGimmicks.Validate(this);
 
         if (Scenery is not null)
         {
@@ -227,11 +169,9 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && (Starts is null ? other.Starts is null : other.Starts is not null && Starts.Length == other.Starts.Length && Starts.Zip(other.Starts).All(p => p.First.SequenceEqual(p.Second)))
         && (Props ?? []).SequenceEqual(other.Props ?? [])
         && (Scenery ?? []).SequenceEqual(other.Scenery ?? [])
-        && (Presses ?? []).SequenceEqual(other.Presses ?? [])
         && (Crowd ?? []).SequenceEqual(other.Crowd ?? [])
-        && (Walls ?? []).SequenceEqual(other.Walls ?? [])
-        && (Swings ?? []).SequenceEqual(other.Swings ?? [])
-        && (Trains ?? []).SequenceEqual(other.Trains ?? []) && Count == other.Count && Equals(Collapse, other.Collapse);
+        && Count == other.Count && (Gimmicks ?? []).SequenceEqual(other.Gimmicks ?? [])
+        && (Cues?.Count ?? 0) == (other.Cues?.Count ?? 0) && (Cues ?? new Dictionary<string, CueSheet>()).All(c => other.Cues!.TryGetValue(c.Key, out var sheet) && c.Value.Equals(sheet));
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }

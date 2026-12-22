@@ -21,7 +21,19 @@ public interface IGimmickKind
     /// <summary>
     /// パッケージの値（会場の差し替えを重ねた後）を読み、置き場所と合わせた、試合が使う値を返す。知らない欄・範囲の外は <see cref="ArgumentException"/>。
     /// </summary>
-    public object Place(JsonObject values, GimmickLook look, GimmickPlacement at);
+    public IGimmickSpec Place(JsonObject values, GimmickPlacement at);
+
+    /// <summary>解決済みの値の型（記録から読むとき）。</summary>
+    public Type SpecType { get; }
+
+    /// <summary>選手より前に組む物か（剛体を足す順 = 試合の再現。動く床・線路は会場の部品の続き、壊れる物は拾える物の後）。</summary>
+    public bool BeforeFighters { get; }
+
+    /// <summary>試合に組む（ラウンドごと）。</summary>
+    public IGimmick Build(IGimmickSpec spec, IGimmickHost host);
+
+    /// <summary>1 つの会場に置いたこの種類の全部を確かめる（数・重さの上限）。</summary>
+    public void ValidateAll(string venue, IReadOnlyList<IGimmickSpec> specs);
 }
 
 /// <summary>パッケージの形と材質（<c>Body</c>）。質量は書かない: 見える大きさ × 材質の密度から出す（CLAUDE.md §1.7）。</summary>
@@ -90,6 +102,19 @@ internal static class GimmickValues
         catch (JsonException e)
         {
             throw new ArgumentException($"{where} が読めません: {e.Message}", e);
+        }
+    }
+
+    /// <summary>解決済みの値を <paramref name="kind"/> の型で読む。</summary>
+    internal static IGimmickSpec ReadSpec(JsonObject spec, IGimmickKind kind, JsonSerializerOptions options)
+    {
+        try
+        {
+            return (IGimmickSpec)(spec.Deserialize(kind.SpecType, options) ?? throw new ArgumentException($"{kind.Name} の値が空です。"));
+        }
+        catch (JsonException e)
+        {
+            throw new ArgumentException($"{kind.Name} の値が読めません: {e.Message}", e);
         }
     }
 

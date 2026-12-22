@@ -14,13 +14,17 @@ public sealed record GimmickPlacement(string Name, string Use, float[] At, float
 {
     [JsonIgnore]
     internal string Where => $"置いた物 {Name}（{Use}）";
-}
 
-/// <summary>
-/// 会場の筋書き（会場のファイルの <c>Cues</c>）: いつ・どれに前触れを出すかの、複数のギミックにまたがる決まり。受ける物の順と時刻を試合の種から引く。
-/// </summary>
-/// <param name="FirstAt">1 つ目の前触れの時刻の真ん中 [s]（ラウンドの始めから）。</param>
-/// <param name="Interval">前触れの間隔の真ん中 [s]。</param>
-/// <param name="Jitter">前触れの時刻のずれの幅 [s]（± これ。種から引く）。</param>
-/// <param name="Warn">前触れの長さ [s] の範囲（最小・最大。種から引く）。</param>
-public sealed record CueSheet(float FirstAt, float Interval, float Jitter, float[] Warn);
+    internal void Check()
+    {
+        if (string.IsNullOrWhiteSpace(Name))
+        {
+            throw new ArgumentException($"置いた物（{Use}）に名前がありません。");
+        }
+
+        if (At is not { Length: 3 } || !At.All(float.IsFinite) || !float.IsFinite(Yaw) || MathF.Abs(Yaw) > 360f)
+        {
+            throw new ArgumentException($"{Where}: At は有限の数 3 つ、Yaw は −360〜360 度です。");
+        }
+    }
+}

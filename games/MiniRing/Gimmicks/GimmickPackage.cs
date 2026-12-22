@@ -74,14 +74,14 @@ public sealed class GimmickPackage
         var values = new JsonObject(manifest.Where(p => !HeadFields.Contains(p.Key)).Select(p => KeyValuePair.Create(p.Key, p.Value?.DeepClone())));
         var package = new GimmickPackage(id, name, kind, values, GimmickLook.FromJson(lookJson, id),
             FighterPackage.Hash([(ManifestName, Encoding.UTF8.GetBytes(manifestJson))]));
-        _ = package.Place(new GimmickPlacement(id, id, [0f, 0f, 0f])); // 差し替えなしでも置ける値か（置かれる前に誤りを見つける）
+        package.Place(new GimmickPlacement(id, id, [0f, 0f, 0f])).Validate($"（ギミック {id} の素の値）"); // 差し替えなしでも置ける値か（置かれる前に誤りを見つける）
         return package;
     }
 
     internal static bool IsValidId(string? id) => id is not null && IdPattern.IsMatch(id);
 
     /// <summary>会場の置き場所と差し替え（<see cref="GimmickPlacement.With"/>）を重ねた、試合が使う値。差し替えた後の値をもう一度検証する。</summary>
-    public object Place(GimmickPlacement at)
+    public IGimmickSpec Place(GimmickPlacement at)
     {
         ArgumentNullException.ThrowIfNull(at);
         if (at.With is { } with && HeadFields.FirstOrDefault(with.ContainsKey) is { } fixedField)
@@ -89,7 +89,7 @@ public sealed class GimmickPackage
             throw new ArgumentException($"{at.Where}: With で {fixedField} は替えられません。");
         }
 
-        return Kind.Place(GimmickValues.Merge(_values, at.With), Look, at);
+        return Kind.Place(GimmickValues.Merge(_values, at.With), at);
     }
 
     private sealed record Head(int Format, string Id, string Name, string Kind);

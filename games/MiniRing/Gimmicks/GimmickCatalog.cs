@@ -19,6 +19,11 @@ public static class GimmickCatalog
             : throw new ArgumentException($"ギミック {id} はありません（{string.Join(", ", Ids)}）。", nameof(id));
     }
 
+    /// <summary>置いた物の見た目: そのパッケージの物。印の無い物（版 26 までの記録・コードで作った会場）は、同じ部品のパッケージ（名前の順で最初）の物。</summary>
+    internal static GimmickLook LookOf(PlacedGimmick placed) =>
+        placed.Use is { } use && BuiltIn.Value.TryGetValue(use, out var package) ? package.Look
+        : Ids.Select(Get).FirstOrDefault(p => p.Kind.Name == placed.Kind)?.Look ?? new GimmickLook();
+
     private static Dictionary<string, GimmickPackage> LoadBuiltIn()
     {
         var files = typeof(GimmickCatalog).Assembly.GetManifestResourceNames()

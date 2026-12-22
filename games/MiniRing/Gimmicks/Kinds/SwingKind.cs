@@ -6,11 +6,17 @@ namespace MiniRing.Gimmicks.Kinds;
 /// <summary>吊って振る: 点から吊った物が、重力で振れる。運転する力と、吊り点の旋回は任意。置き場所は吊り点。</summary>
 internal sealed class SwingKind : IGimmickKind
 {
-    public string Name => "swing";
+    internal const string KindName = "swing";
+
+    public string Name => KindName;
+
+    public bool BeforeFighters => false;
 
     public bool TakesCue => false;
 
-    public object Place(JsonObject values, GimmickLook look, GimmickPlacement at)
+    public Type SpecType => typeof(VenueSwing);
+
+    public IGimmickSpec Place(JsonObject values, GimmickPlacement at)
     {
         var (body, swing) = GimmickValues.Read<Values>(values, at.Where);
         if (body.Material != "steel")
@@ -27,6 +33,16 @@ internal sealed class SwingKind : IGimmickKind
 
         return new VenueSwing(at.Name, [.. at.At], swing.Length, body.Ball(at.Where), swing.Amplitude, GimmickValues.Turn(swing.Direction, at.Yaw, at.Where), swing.Start, swing.Power,
             body.Voxels(at.Where), slew);
+    }
+
+    public IGimmick Build(IGimmickSpec spec, IGimmickHost host) => new SwingGimmick((VenueSwing)spec, host);
+
+    public void ValidateAll(string venue, IReadOnlyList<IGimmickSpec> specs)
+    {
+        if (specs.Count > VenueSwing.MaxSwings)
+        {
+            throw new ArgumentException($"会場 {venue} の鉄球は {VenueSwing.MaxSwings} 個までです。");
+        }
     }
 
     private sealed record Values(GimmickBody Body, Drive Swing);

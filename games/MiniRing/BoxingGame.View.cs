@@ -48,7 +48,7 @@ public sealed partial class BoxingGame
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
         WriteBladeHalos(_renderParticles);
-        WriteCollapseDust(_renderParticles);
+        WriteDust(_renderParticles);
         if (Staging is { } staging)
         {
             Venues.VenueStage.WriteParticles(staging, _ring.SurfaceCenter, _lookTime, _renderParticles);
@@ -100,12 +100,12 @@ public sealed partial class BoxingGame
             yield return new EnvironmentLight(position, color, StageSaberLight * strength * fade * fade * 3f, 6f, Scatter: 0f);
         }
 
-        foreach (var press in Presses.Where(p => p.Lamp))
+        foreach (var press in this.Presses.Where(p => p.Lamp))
         {
             yield return new EnvironmentLight(BoxingRenderer.PressLamp(this, press), new Vector3(1f, 0.08f, 0.02f), 3f, 7f, Scatter: 0.6f);
         }
 
-        foreach (var train in Trains.Where(t => t.Running))
+        foreach (var train in this.Trains.Where(t => t.Running))
         {
             var ahead = train.Train.Direction;
             var nose = train.Center + (ahead * (train.Half.X + 0.1f)) - new Vector3(0f, 0.3f, 0f);

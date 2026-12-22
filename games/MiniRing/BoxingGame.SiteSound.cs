@@ -1,7 +1,6 @@
 using System.Numerics;
 using Aigis.Foundation.Voxels;
 using Aigis.Physics.Voxels;
-using MiniRing.Materials;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -49,9 +48,6 @@ public sealed partial class BoxingGame
     /// <summary>備え付けの剛体ごとの、前の細かい歩の終わりの速さと、この <see cref="Step"/> で失ったエネルギー。</summary>
     private readonly Dictionary<int, (Vector3 Velocity, float Lost)> _siteHeard = [];
 
-    /// <summary>足元の留めが切れたのを、もう音にした壁・床の板（<see cref="_walls"/> の番号）。</summary>
-    private readonly HashSet<int> _siteLoose = [];
-
     /// <summary>直近の <see cref="Step"/> で会場の備え付けに起きた、音の出る出来事（<see cref="Audio.SiteAudio"/> が選んで鳴らす。試合には響かない）。</summary>
     public IReadOnlyList<StructureSound> StructureSounds => _structureSounds;
 
@@ -59,7 +55,6 @@ public sealed partial class BoxingGame
     {
         _structureSounds.Clear();
         _siteHeard.Clear();
-        _siteLoose.Clear();
     }
 
     /// <summary>
@@ -68,7 +63,7 @@ public sealed partial class BoxingGame
     /// </summary>
     private void ListenToSite(float dt)
     {
-        if (_walls.Count + _loads.Count + _swings.Count == 0)
+        if (_fixtures.Count == 0)
         {
             return;
         }
@@ -96,8 +91,8 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary><see cref="Step"/> の終わり: 貯めた衝突と、支えの滑り・支えの切れを出来事にする。</summary>
-    private void ReportStructureSounds(float dt)
+    /// <summary><see cref="Step"/> の終わり: 貯めた衝突を出来事にする（支えの滑り・支えの切れはギミックが出す）。</summary>
+    private void ReportStructureSounds()
     {
         if (_siteHeard.Count == 0)
         {
@@ -116,45 +111,6 @@ public sealed partial class BoxingGame
             if (heard.Lost >= SiteSoundMinimum && weapon.Body.Grid.FilledCount > 0)
             {
                 _structureSounds.Add(SoundOf(StructureSoundKind.Impact, weapon, heard.Lost));
-            }
-        }
-
-        for (var i = 0; i < _walls.Count; i++)
-        {
-            if (_world.HasConstraint(_wallWelds[i]) || !_siteLoose.Add(i))
-            {
-                continue;
-            }
-
-            // 目地が切れた: 支えに載っている面の、厚さ 1 セルぶんのモルタルが砕けた。
-            var (cell, half) = (_walls[i].Body.Grid.CellSize, _walls[i].Body.Grid.HalfExtents);
-            var mass = 4f * half.X * half.Z * cell.Y * MaterialTable.Mortar.Density;
-            _structureSounds.Add(new StructureSound(StructureSoundKind.Crumble, -1, _world.GetState(_walls[i].Body.BodyId).Position, BoxerAnatomy.Mortar, mass, 0f, 0f, 0f));
-        }
-
-        foreach (var load in _loads)
-        {
-            if (load.Phase == LoadPhase.Released && load.Strain > 0f)
-            {
-                _structureSounds.Add(SoundOf(StructureSoundKind.Release, load.Body, load.Strain));
-                load.Strain = 0f;
-            }
-            else if (load.Phase == LoadPhase.Warned && MachinesRunning)
-            {
-                // 支えの上で滑った長さ（いちばん遠い角の動き）× 重さ = 支えがされた仕事。
-                var state = _world.GetState(load.Body.Body.BodyId);
-                var slip = (state.LinearVelocity.Length() + (state.AngularVelocity.Length() * load.Load.HalfVector.Length())) * dt;
-                var work = _world.GetMass(load.Body.Body.BodyId) * _world.Gravity.Length() * slip;
-                if (load.Strain == 0f)
-                {
-                    // 始まりに 1 回: 終わりまでに支えの上を動く長さ（垂れる深さ＋傾いた分のいちばん遠い角の動き）と、続く長さ。
-                    var (from, to) = (load.Load.PoseAt(0f), load.Load.PoseAt(1f));
-                    var corner = load.Load.HalfVector - load.Load.HingeVector;
-                    var travel = Vector3.Distance(from.Hinge + Vector3.Transform(corner, from.Orientation), to.Hinge + Vector3.Transform(corner, to.Orientation));
-                    _structureSounds.Add(SoundOf(StructureSoundKind.Strain, load.Body, _world.GetMass(load.Body.Body.BodyId) * _world.Gravity.Length() * travel) with { Seconds = load.Warn });
-                }
-
-                load.Strain += MathF.Max(work, 1e-3f);
             }
         }
     }

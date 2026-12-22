@@ -111,11 +111,11 @@ public sealed class PressStateTests
     public void Validation_RejectsAPeriodShorterThanTheLongestCycle_AndBrokenNumbers()
     {
         var ok = Press();
-        _ = new Venue("t", "t", [], Presses: [ok]).Validated();
-        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", [], Presses: [ok with { Period = ok.LongestCycle - 0.1f }]).Validated());
-        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", [], Presses: [ok with { Pressure = 0f }]).Validated());
-        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", [], Presses: [ok with { Stroke = float.NaN }]).Validated());
-        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", [], Presses: [ok with { Phase = ok.Period }]).Validated());
+        _ = new Venue("t", "t", []) { Presses = [ok] }.Validated();
+        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", []) { Presses = [ok with { Period = ok.LongestCycle - 0.1f }] }.Validated());
+        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", []) { Presses = [ok with { Pressure = 0f }] }.Validated());
+        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", []) { Presses = [ok with { Stroke = float.NaN }] }.Validated());
+        Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", []) { Presses = [ok with { Phase = ok.Period }] }.Validated());
         var belt = new VenuePiece("b", [0f, 0f, 0f], [1f, 0.1f, 1f], Belt: [VenuePiece.MaxBeltSpeed * 2f, 0f]);
         Assert.ThrowsExactly<ArgumentException>(() => new Venue("t", "t", [belt]).Validated());
     }
