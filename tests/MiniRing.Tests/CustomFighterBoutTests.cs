@@ -33,7 +33,7 @@ public sealed class CustomFighterBoutTests
             for (var i = 0; i < 60 * 20 && !game.MatchOver; i++)
             {
                 recorder.Step(game, default, Dt);
-                if (game.PlayerControl is SwordsmanBot { Current: { } form })
+                if (game.PlayerControl is DisarmedFallback { Armed: SwordsmanBot { Current: { } form } })
                 {
                     used.Add(form.Name);
                 }
@@ -81,7 +81,7 @@ public sealed class CustomFighterBoutTests
     public void TheNewPunchIsThrownAndTheRecordingReplays()
     {
         var fighter = Sample("sample-fists");
-        using var game = new BoxingGame(seed: 2, corners: CharacterBout.For(fighter, CharacterRoster.Get("marcus"), 2));
+        using var game = new BoxingGame(seed: 4, corners: CharacterBout.For(fighter, CharacterRoster.Get("akira"), 4));
         using var buffer = new MemoryStream();
         using (var recorder = new ReplayRecorder(buffer, game, "test"))
         {
