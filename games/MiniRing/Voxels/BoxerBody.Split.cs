@@ -111,7 +111,7 @@ public sealed partial class BoxerBody
 
     private readonly Dictionary<(int Parent, int Child), float> _holdFull = [];
     private readonly Dictionary<int, int> _holdParent = [];
-    private readonly Dictionary<(int Parent, int Child), (long Stamp, float Hold)> _holdCache = [];
+    private readonly Dictionary<(int Parent, int Child), (long Stamp, float Hold, float Section)> _holdCache = [];
 
     /// <summary>部位 <paramref name="bodyId"/> が、遠い側の関節（肘・膝・足首）を受けているか。</summary>
     public bool HoldsFarEnd(int bodyId) => _holdsFarEnd.Contains(bodyId);
@@ -127,12 +127,15 @@ public sealed partial class BoxerBody
     /// 関節（肩・肘・膝・足首）の今の保持力 [N]（<see cref="JointHold"/>。両側の格子が削れも擦り減りもしない間は前の値を返す: 毎歩の確認が割り当てを起こさない）。
     /// 知らない関節・作ったときに肉の組が無かった関節（保持力を数えられない）は <see cref="float.PositiveInfinity"/>（ちぎれない）。
     /// </summary>
-    public float JointHoldNow(int parent, int child)
+    public float JointHoldNow(int parent, int child) => HoldNow(parent, child).Hold;
+
+    /// <summary><see cref="JointHoldNow"/> と、セルの擦り減りを数えない（残ったセルの断面だけの）保持力。</summary>
+    private (float Hold, float Section) HoldNow(int parent, int child)
     {
         var key = (parent, child);
         if (!_holdFull.TryGetValue(key, out var full) || full <= 0f || !_byBody.TryGetValue(parent, out var p) || !_byBody.TryGetValue(child, out var c))
         {
-            return float.PositiveInfinity;
+            return (float.PositiveInfinity, float.PositiveInfinity);
         }
 
         // 形だけでなく、セルが削れかけた（丈夫さが減った）ときも数え直す。
@@ -140,16 +143,17 @@ public sealed partial class BoxerBody
         stamp = (stamp << 32) + c.Body.Grid.Version;
         if (_holdCache.TryGetValue(key, out var cached) && cached.Stamp == stamp)
         {
-            return cached.Hold;
+            return (cached.Hold, cached.Section);
         }
 
-        var hold = JointHold(parent, child);
-        _holdCache[key] = (stamp, hold);
-        return hold;
+        var now = HoldOf(parent, child);
+        _holdCache[key] = (stamp, now.Hold, now.Section);
+        return now;
     }
 
     /// <summary>
-    /// 部位 <paramref name="child"/>（上腕・前腕・すね・足）を親の側の関節で受ける肉の、残りの割合（今の保持力 ÷ 作ったときの保持力、0..1）。
+    /// 部位 <paramref name="child"/>（上腕・前腕・すね・足）を親の側の関節で受ける肉の、残りの割合（残ったセルの保持力 ÷ 作ったときの保持力、0..1）。
+    /// 削れかけたセルも 1 セルに数える: 打たれて擦り減った皮膚は裂けやすくはなるが、筋の力は落ちない（数えると、グローブの試合で受けるダメージが 7 % 増えた）。
     /// 先の部位の筋を動かす神経と血は手前の関節も通るので、手前の関節の残りを掛ける（肩がほぼ断たれた腕は、肘が無傷でも前腕に力が入らない。
     /// 脊髄の働きを上から下へ掛けるのと同じ形: <see cref="Fighter.Strength"/>）。
     /// 受ける関節の無い部位は 1。傷んだつなぎの先の腕・脚は、見えている断面の分だけ力が落ちる（<see cref="Fighter.Strength"/>）。
@@ -161,7 +165,7 @@ public sealed partial class BoxerBody
             return 1f;
         }
 
-        var now = JointHoldNow(parent, child);
+        var now = HoldNow(parent, child).Section;
         return (float.IsPositiveInfinity(now) ? 1f : Math.Clamp(now / full, 0f, 1f)) * JointHoldRatio(parent);
     }
 
@@ -225,15 +229,18 @@ public sealed partial class BoxerBody
     /// 1 セル分しか数えない）、弱い方を採る（直列: つなぎは細い側で切れる）。セルの断面積は体積の 2/3 乗（立方のセルの面積）。強さは
     /// 材質が引っぱられてちぎれる応力（<c>Rupture</c>。持たない材質は <c>Strength</c>）に、セルの丈夫さの残りの割合を掛ける。知らない関節・組の無い関節は 0。
     /// </summary>
-    public float JointHold(int parent, int child)
+    public float JointHold(int parent, int child) => HoldOf(parent, child).Hold;
+
+    /// <summary><see cref="JointHold"/> と、セルの擦り減りを数えない保持力。</summary>
+    private (float Hold, float Section) HoldOf(int parent, int child)
     {
         if (!_jointContacts.TryGetValue((parent, child), out var pairs) || pairs.Length == 0)
         {
-            return 0f;
+            return (0f, 0f);
         }
 
-        var parentCells = new Dictionary<(VoxelBody, int), float>();
-        var childCells = new Dictionary<(VoxelBody, int), float>();
+        var parentCells = new Dictionary<(VoxelBody, int), (float Hold, float Section)>();
+        var childCells = new Dictionary<(VoxelBody, int), (float Hold, float Section)>();
         foreach (var pair in pairs)
         {
             if (!pair.Held || !IsFlesh(pair.ParentLayer, pair.ParentCell) || !IsFlesh(pair.ChildLayer, pair.ChildCell))
@@ -245,7 +252,8 @@ public sealed partial class BoxerBody
             childCells[(pair.ChildLayer, pair.ChildCell)] = CellHold(pair.ChildLayer, pair.ChildCell);
         }
 
-        return MathF.Min(parentCells.Values.Sum(), childCells.Values.Sum());
+        return (MathF.Min(parentCells.Values.Sum(c => c.Hold), childCells.Values.Sum(c => c.Hold)),
+            MathF.Min(parentCells.Values.Sum(c => c.Section), childCells.Values.Sum(c => c.Section)));
     }
 
     private static bool IsFlesh(VoxelBody layer, int cell)
@@ -254,13 +262,14 @@ public sealed partial class BoxerBody
         return grid.Palette[grid.MaterialAt(cell)].Tissue == VoxelTissue.Flesh;
     }
 
-    private static float CellHold(VoxelBody layer, int cell)
+    private static (float Hold, float Section) CellHold(VoxelBody layer, int cell)
     {
         var grid = layer.Grid;
         var mechanics = grid.Palette[grid.MaterialAt(cell)].MechanicsOrDefault;
         // 削れかけたセルは、丈夫さの残りの分だけの断面（削り切る手前の皮 1 枚が、無傷のセルと同じ力で腕を支えないように）。
         var whole = Math.Clamp(grid.HealthAt(cell) / grid.Palette[grid.MaterialAt(cell)].Toughness, 0f, 1f);
-        return whole * (mechanics.Rupture ?? mechanics.Strength) * MathF.Pow(grid.CellVolume, 2f / 3f);
+        var section = (mechanics.Rupture ?? mechanics.Strength) * MathF.Pow(grid.CellVolume, 2f / 3f);
+        return (whole * section, section);
     }
 
     /// <summary>関節で作ったときに接していたセルの組の数と、そのうち両方が残っている数（調べもの・テスト用）。</summary>

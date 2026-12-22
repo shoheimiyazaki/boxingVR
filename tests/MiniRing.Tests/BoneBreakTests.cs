@@ -361,8 +361,10 @@ public sealed class BoneBreakTests
         CarveShoulderFlesh(game, chest, upper, keep: 1);
         var whole = body.JointHoldNow(chest, upper);
         var cell = body.JointPairs(chest, upper).Cells.Single();
+        var strength = game.Cpu.Strength(upper);
         Assert.IsFalse(body.PartOf(upper)!.Body.Grid.Wear(cell, 0.9f, []), "worn, not gone");
         Assert.AreEqual(0.1f * whole, body.JointHoldNow(chest, upper), 0.01f * whole);
+        Assert.AreEqual(strength, game.Cpu.Strength(upper), 1e-6f, "battered skin tears sooner, but does not weaken the muscles");
     }
 
     [TestMethod]
