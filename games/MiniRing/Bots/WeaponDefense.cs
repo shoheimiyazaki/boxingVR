@@ -1148,7 +1148,7 @@ public static class WeaponDefense
                     var outside = MathF.Min(1.5f, Vector3.Distance(q, ClosestOnSegment(q, top, bottom))); // 受ける所の、体の線からの離れ
                     for (var c = 0; c < 4; c++)
                     {
-                        var contact = 0.15f + (0.2f * c); // 自分の刀のどこで受けるか
+                        var contact = MathF.Min(0.9f, defense.Contact + (0.15f * c)); // 自分の刀のどこで受けるか（鍔のすぐ先で受けると、来る刃が手と前腕に届く）
                         var right = q - (axis * (contact * bladeLength));
                         if (Vector3.Distance(right, handFrom) > budget)
                         {
@@ -1174,7 +1174,8 @@ public static class WeaponDefense
                             continue;
                         }
 
-                        var cost = away + (0.5f * Vector3.Distance(right, last.Right)) + (0.15f * AngleBetween(axis, last.Blade)) + (0.1f * MathF.Abs((MathF.PI / 2f) - cross)) - (defense.Out * outside);
+                        var cost = away + (0.5f * Vector3.Distance(right, last.Right)) + (0.15f * AngleBetween(axis, last.Blade)) + (0.1f * MathF.Abs((MathF.PI / 2f) - cross)) - (defense.Out * outside)
+                            - (defense.HandsOut * MathF.Min(0.8f, Vector3.Distance(right, ClosestOnSegment(right, hilt, tip))));
                         if (cost >= bestCost)
                         {
                             continue;
