@@ -133,7 +133,7 @@ public static class SiteSound
         var random = new Random(seed);
         var seconds = MathF.Max(0.3f, sound.Seconds);
         var samples = new float[(int)(SampleRate * (seconds + SettleSeconds))];
-        AddRumble(samples, seconds, 0.5f, random);
+        AddRumble(samples, seconds, 0.35f, random);
         AddGrit(samples, seconds, 1.9f * Lerp(0.5f, 1f, rubble), random);
         var cracks = (int)MathF.Round(CracksPerSecond * seconds);
         for (var i = 0; i < cracks; i++)
@@ -187,17 +187,18 @@ public static class SiteSound
         {
             var g = size * (i == 0 ? 1f : 0.35f + (0.5f * random.NextSingle()));
             AddBurst(samples, at, Lerp(6500f, 3200f, size), 0.0012f + (0.0025f * random.NextSingle()), 1.1f * g, random);
-            AddBurst(samples, at, 900f, Lerp(0.004f, 0.014f, size), 0.6f * g, random);
+            AddChip(samples, at, Lerp(1400f, 600f, size), Lerp(0.003f, 0.01f, size), 0.9f * g, random);
+            AddChip(samples, at, 2500f + (2500f * random.NextSingle()), 0.002f, 0.8f * g, random);
             for (var m = 0; m < 4; m++)
             {
                 var hz = bending * FreeBarModes[m] * (0.9f + (0.2f * random.NextSingle()));
-                AddTone(samples, at, hz, MathF.Min(0.12f, 1f / (MathF.PI * hz * loss)), 0.4f * g / (1f + (0.5f * m)), random);
+                AddTone(samples, at, hz, MathF.Min(0.02f, 1f / (MathF.PI * hz * loss)), 0.1f * g / (1f + (0.5f * m)), random); // 控えめに短く: 割れている物は鳴り続けない
             }
 
             at += (int)((0.004f + (0.016f * random.NextSingle())) * SampleRate);
         }
 
-        AddTone(samples, start, 1.7f * ThudHz(sound.Mass), 0.035f, 0.7f * size * size, random);
+        AddChip(samples, start, 1.7f * ThudHz(sound.Mass), 0.03f, 0.8f * size * size, random);
     }
 
     /// <summary>こぼれる砂（細かく絶え間ない「サラサラ」）と小石（床で 2・3 回跳ねる「パラパラ」）。離れる間際ほど多い。</summary>
@@ -206,7 +207,7 @@ public static class SiteSound
         for (var at = 0f; at < seconds + (0.5f * SettleSeconds);)
         {
             var near = MathF.Min(1f, at / seconds);
-            AddBurst(samples, (int)(at * SampleRate), HitSound.LogLerp(2500f, 9000f, random.NextSingle()), 0.0004f + (0.0012f * random.NextSingle()),
+            AddChip(samples, (int)(at * SampleRate), HitSound.LogLerp(3500f, 11000f, random.NextSingle()), 0.0003f + (0.0007f * random.NextSingle()),
                 gain * Lerp(0.05f, 0.16f, near) * MathF.Pow(random.NextSingle(), 2f), random);
             at += -MathF.Log(1f - (0.999f * random.NextSingle())) / Lerp(120f, 900f, near * near);
         }
@@ -215,14 +216,13 @@ public static class SiteSound
         {
             var near = at / seconds;
             var size = random.NextSingle();
-            var (hz, g) = (HitSound.LogLerp(3800f, 900f, size), gain * Lerp(0.12f, 0.4f, size) * Lerp(0.6f, 1f, near));
+            var (hz, g) = (HitSound.LogLerp(6500f, 1700f, size), gain * Lerp(0.12f, 0.4f, size) * Lerp(0.6f, 1f, near));
             var (land, gap) = (at, 0.05f + (0.07f * random.NextSingle()));
             for (var bounce = 0; bounce < 3; bounce++)
             {
                 var start = (int)(land * SampleRate);
-                AddTone(samples, start, hz * (0.95f + (0.1f * random.NextSingle())), Lerp(0.002f, 0.006f, size), g, random);
-                AddTone(samples, start, 2.3f * hz, 0.0015f, 0.5f * g, random);
-                AddBurst(samples, start, 5000f, 0.0008f, 0.6f * g, random);
+                AddChip(samples, start, hz * (0.8f + (0.4f * random.NextSingle())), Lerp(0.0006f, 0.0022f, size), 1.4f * g, random);
+                AddBurst(samples, start, 9000f, 0.0003f, 0.8f * g, random);
                 (land, gap, g) = (land + gap, 0.55f * gap, 0.45f * g);
             }
 
@@ -240,7 +240,7 @@ public static class SiteSound
             var t = n / (float)SampleRate;
             if (n >= next)
             {
-                target = 0.25f + (1.1f * random.NextSingle());
+                target = 0.75f + (0.5f * random.NextSingle()); // 浅く: 深く揺らすと水がごぼごぼ言うように聞こえる
                 next = n + (int)(SampleRate * (0.03f + (0.05f * random.NextSingle())));
             }
 
@@ -306,6 +306,28 @@ public static class SiteSound
         }
     }
 
+    /// <summary>
+    /// 乾いた固い粒 1 つ: <paramref name="hz"/> のまわりの広い帯（Q 1.2）のノイズが、立ち上がり無しで始まってすぐ消える。
+    /// <para>減っていく正弦の波 1 本で粒を作らない: それは水の中の泡の音の式（van den Doel 2005・Minnaert）そのもので、濡れて聞こえる（2026-12-23 の失敗）。</para>
+    /// </summary>
+    private static void AddChip(float[] samples, int start, float hz, float decay, float gain, Random random)
+    {
+        const float Damping = 1f / 1.2f;
+        var g = MathF.Tan(MathF.PI * MathF.Min(hz, 0.4f * SampleRate) / SampleRate);
+        var a = 1f / (1f + (g * (g + Damping)));
+        var makeup = MathF.Min(6f, MathF.Sqrt(SampleRate / (MathF.PI * Damping * hz))); // 帯の外を落とした分を戻す
+        var (band, low) = (0f, 0f);
+        var end = Math.Min(samples.Length, start + (int)(((8f * decay) + (2f / hz)) * SampleRate));
+        for (var n = start; n < end; n++)
+        {
+            var input = ((random.NextSingle() * 2f) - 1f) * MathF.Exp(-(n - start) / (decay * SampleRate));
+            var v = a * (band + (g * (input - low)));
+            var l = low + (g * v);
+            (band, low) = ((2f * v) - band, (2f * l) - low);
+            samples[n] += gain * makeup * Damping * v;
+        }
+    }
+
     /// <summary>減っていく正弦の波（位相はばらばら）。</summary>
     private static void AddTone(float[] samples, int start, float hz, float decay, float gain, Random random)
     {
@@ -325,8 +347,8 @@ public static class SiteSound
         for (var i = 0; i < count; i++)
         {
             var at = -tail * MathF.Log(1f - (0.95f * random.NextSingle()));
-            var size = random.NextSingle(); // 0 = 小石（3.5 kHz）、1 = 拳ほどの塊（500 Hz）
-            var hz = HitSound.LogLerp(3500f, 500f, size);
+            var size = random.NextSingle(); // 0 = 小石（6 kHz）、1 = 拳ほどの塊（900 Hz）
+            var hz = HitSound.LogLerp(6000f, 900f, size);
             var start = (int)((0.01f + at) * SampleRate);
             if (start >= samples.Length)
             {
@@ -334,8 +356,8 @@ public static class SiteSound
             }
 
             var g = gain * Lerp(0.25f, 0.8f, size) * (0.5f + (0.5f * random.NextSingle())) * MathF.Exp(-at / (1.5f * tail));
-            AddTone(samples, start, hz, Lerp(0.004f, 0.012f, size), 0.6f * g, random);
-            AddBurst(samples, start, 1.5f * hz, Lerp(0.003f, 0.01f, size), 0.7f * g, random);
+            AddChip(samples, start, hz, Lerp(0.001f, 0.004f, size), 1.2f * g, random);
+            AddBurst(samples, start, 9000f, 0.0004f, 0.5f * g, random);
         }
     }
 
