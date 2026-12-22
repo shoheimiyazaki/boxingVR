@@ -53,4 +53,27 @@ public sealed class ReplayScanCostProbe
         Console.WriteLine($"instances/scene {total / (double)Math.Max(1, kept.Count - 1):0}, unchanged {same / (double)Math.Max(1, total):P0}, lines {lineCount / kept.Count}, particles {particleCount / kept.Count}, voxel volumes {voxelCount / kept.Count}");
         GC.KeepAlive(kept);
     }
+
+    /// <summary>会場ごとに、60 秒の記録を走査し終えたときの場面の間隔（1/30 = 0.033 s より大きければ間引かれた）。</summary>
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("station")]
+    [DataRow("demolition")]
+    [DataRow("press-factory")]
+    [DataRow("restaurant")]
+    public void MeasureIntervalByVenue(string? id)
+    {
+        var corners = BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Style("champion"), Venue = id is null ? null : MiniRing.Venues.VenueCatalog.Get(id) };
+        using var game = new BoxingGame(corners: corners.StartingAtCorners(), seed: 3);
+        using var stream = new MemoryStream();
+        using (var recorder = new ReplayRecorder(stream, game, "probe"))
+        {
+            for (var i = 0; i < 240 * 60; i++) { recorder.Step(game, default, 1f / 240f); }
+        }
+
+        using var scanner = new ReplayScanner(ReplayFile.Read(new MemoryStream(stream.ToArray())));
+        scanner.ScanAll();
+        var frames = scanner.Frames.Between(-1f, scanner.Duration + 1f);
+        Console.WriteLine($"INTERVAL {id ?? "(none)"}: {scanner.Frames.Interval:F4} s, {scanner.Frames.EstimatedBytes / 1048576.0:F0} MiB in {frames.Count} scenes, parts {frames.Average(f => f.Instances.Count):F0} own {frames.Average(f => f.Instances.OwnCount):F0}, checksums {(scanner.FirstDivergence is null ? "same" : "DIVERGED")}");
+    }
 }

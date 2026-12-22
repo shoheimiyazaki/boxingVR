@@ -33,7 +33,7 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
     private float _clock;
     private int _disposed;
 
-    private readonly record struct Pinned(ReplayFrame From, ReplayFrame To, float Blend, PrimitiveInstance[] Instances, VoxelSnapshot Voxels)
+    private readonly record struct Pinned(ReplayFrame From, ReplayFrame To, float Blend, IReadOnlyList<PrimitiveInstance> Instances, VoxelSnapshot Voxels)
     {
         public ReplayFrame Nearer => Blend < 0.5f ? From : To;
     }

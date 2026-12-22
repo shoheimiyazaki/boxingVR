@@ -498,6 +498,7 @@ public sealed unsafe partial class WindowedRenderer
         // Before any frame state moves, for RenderPrimitiveSceneAndPresent's reason: a bad value thrown
         // after the fence is reset would freeze every later frame.
         postProcess?.Validate();
+        lighting?.Environment?.Validate();
         EnsurePrimitivePipeline();
         EnsureShadowPipeline();
         EnsureLinePipeline();

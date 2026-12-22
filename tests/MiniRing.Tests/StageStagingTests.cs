@@ -2,6 +2,7 @@ using System.Numerics;
 using Aigis.Render;
 using Aigis.Render.Cinematic;
 using MiniRing.Bots;
+using MiniRing.Replay;
 using MiniRing.Venues;
 using MiniRing.Voxels;
 
@@ -12,6 +13,7 @@ namespace MiniRing.Tests;
 /// 色や明るさの値は固定しない（目で見る）。GPU は使わない。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class StageStagingTests
 {
     private static readonly Vector3 Surface = new(0f, 1f, 0f);
@@ -61,7 +63,40 @@ public sealed class StageStagingTests
     [DataRow("""{"Venues":["x"],"Boxes":[{"Name":"b","Center":[0,0,0],"Half":[1,0,1]}]}""", DisplayName = "flat box")]
     [DataRow("""{"Venues":["x"],"Models":[{"Model":"gear","Position":[0,0,0],"Scale":0}]}""", DisplayName = "no size")]
     [DataRow("""{"Venues":["x"],"Scatters":[{"Count":100000,"Center":[0,0,0],"Half":[1,1,1],"Size":[0.1,0.2],"Colors":[[1,1,1]]}]}""", DisplayName = "too many pieces")]
+    [DataRow("""{"Venues":["x"],"Scatters":[{"Count":3,"Colors":[]}]}""", DisplayName = "chips of no colour")]
+    [DataRow("""{"Venues":["x"],"Cities":[{"Count":3,"Colors":[]}]}""", DisplayName = "city of no colour")]
+    [DataRow("""{"Venues":["x"],"Sun":null}""", DisplayName = "null section")]
+    [DataRow("""{"Venues":["x"],"Boxes":null}""", DisplayName = "null list")]
+    [DataRow("""{"Venues":["x"],"Lights":[null]}""", DisplayName = "null item")]
+    [DataRow("""{"Venues":["x"],"Boxes":[{"Name":"b","Repeat":[[500,1,0,0],[500,0,0,1]]}]}""", DisplayName = "too many repeats")]
     public void FromJson_RejectsBrokenLooks(string json) => Assert.ThrowsExactly<ArgumentException>(() => VenueStaging.FromJson(json, "bad"));
+
+    /// <summary>
+    /// 会場の飾りはリプレイの場面どうしで共有する。場面ごとに持つと、飾りの多い会場ではメモリの上限を使い切って場面が間引かれ、短いパンチが補間で消える。
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(StagedVenues))]
+    public void ReplayFrames_ShareTheScenery(string id)
+    {
+        using var game = new BoxingGame(seed: 5, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Style("champion"), Venue = VenueCatalog.Get(id) });
+        using var stream = new MemoryStream();
+        using (var recorder = new ReplayRecorder(stream, game, "test"))
+        {
+            for (var i = 0; i < 240 * 2; i++)
+            {
+                recorder.Step(game, default, 1f / 240f);
+            }
+        }
+
+        using var scanner = new ReplayScanner(ReplayFile.Read(new MemoryStream(stream.ToArray())));
+        scanner.ScanAll();
+        Assert.IsNull(scanner.FirstDivergence);
+        var scenery = VenueStage.Dress(game.Venue!, game.Staging!, game.VenueVisuals, game.Ring.SurfaceCenter).Count;
+        foreach (var frame in scanner.Frames.Between(-1f, scanner.Duration + 1f).Skip(1))
+        {
+            Assert.IsGreaterThanOrEqualTo(scenery, frame.Instances.Count - frame.Instances.OwnCount, $"{id} {frame.Time:F2}s: 場面だけの部品 {frame.Instances.OwnCount}、飾り {scenery}");
+        }
+    }
 
     /// <summary>描画だけ: 見せ方を使って絵の材料を毎フレーム作っても、試合の状態は使わない試合とビット単位で同じ。</summary>
     [TestMethod]

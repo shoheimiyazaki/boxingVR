@@ -91,7 +91,7 @@ internal sealed class CinematicInstances
         for (var i = 0; i < instances.Count; i++)
         {
             var instance = instances[i];
-            _roles[i] = RoleOf(instance, viewProjection);
+            _roles[i] = RoleOf(instance, viewProjection, environment.BodiesCastShadows);
             if (instance.Mesh is not { } mesh)
             {
                 _groupOf[i] = (int)instance.Kind;
@@ -154,11 +154,11 @@ internal sealed class CinematicInstances
         }
     }
 
-    private static Role RoleOf(in PrimitiveInstance instance, in Matrix4x4 viewProjection)
+    private static Role RoleOf(in PrimitiveInstance instance, in Matrix4x4 viewProjection, bool bodiesCast)
     {
         if (instance.Material == MaterialKind.ShadowCastOnly)
         {
-            return Role.CastingOnly;
+            return bodiesCast ? Role.Skipped : Role.CastingOnly;
         }
 
         if (!IsScene(instance.Material) || instance.Color.W <= 0f)

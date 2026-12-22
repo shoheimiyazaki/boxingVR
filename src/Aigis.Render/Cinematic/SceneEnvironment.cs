@@ -51,6 +51,12 @@ public sealed record SceneEnvironment
     /// </summary>
     public float ShadowCasterReach { get; init; }
 
+    /// <summary>
+    /// The voxel bodies cast their own shadows here, so the unseen boxes that stand in for them on the ordinary path
+    /// (<see cref="MaterialKind.ShadowCastOnly"/>) are passed over.
+    /// </summary>
+    public bool BodiesCastShadows { get; init; }
+
     /// <summary>The sky picture; also the ambient light and the reflections.</summary>
     public SkyPanorama? Sky { get; init; }
 

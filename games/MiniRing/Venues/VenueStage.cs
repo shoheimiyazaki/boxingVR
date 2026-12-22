@@ -241,8 +241,11 @@ public static class VenueStage
 
     private static void AddScatter(StageScatter scatter, Vector3 surface, List<PrimitiveInstance> into)
     {
+        // 1 色を 1 つのメッシュにまとめる: 場面の部品はリプレイと窓が毎コマ写すので、破片を 1 個ずつ部品にすると写す量が何倍にもなる。
         var random = new Random(scatter.Seed);
         var half = V(scatter.Half);
+        var center = surface + V(scatter.Center);
+        var chips = new Dictionary<(int Colour, int Shade), List<float>>();
         for (var i = 0; i < scatter.Count; i++)
         {
             var x = (2f * random.NextSingle()) - 1f;
@@ -255,12 +258,39 @@ public static class VenueStage
 
             var size = scatter.Size[0] * MathF.Pow(scatter.Size[1] / scatter.Size[0], random.NextSingle() * random.NextSingle()); // 小さい物ほど多い
             var heap = scatter.Heap * MathF.Max(0f, 1f - MathF.Sqrt((x * x) + (z * z))) * random.NextSingle();
-            var at = surface + V(scatter.Center) + new Vector3(x * half.X, (y * half.Y) + heap + (size * scatter.Flat * 0.4f), z * half.Z);
+            var at = new Vector3(x * half.X, (y * half.Y) + heap + (size * scatter.Flat * 0.4f), z * half.Z);
             var dimensions = new Vector3(size * (0.6f + (0.8f * random.NextSingle())), size * scatter.Flat, size * (0.6f + (0.8f * random.NextSingle())));
             var tilt = scatter.Heap > 0f ? 50f : 14f;
             var turn = Turn(((2f * random.NextSingle()) - 1f) * tilt, ((2f * random.NextSingle()) - 1f) * tilt, random.NextSingle() * 360f);
-            var color = scatter.Colors[random.Next(scatter.Colors.Length)];
-            into.Add(Clothe(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(dimensions) * turn * Matrix4x4.CreateTranslation(at), Vector3.Zero, Vector4.One), scatter with { Color = scatter.Color ?? color }));
+            var key = (random.Next(scatter.Colors.Length), i % ChipShades.Length);
+            if (!chips.TryGetValue(key, out var vertices))
+            {
+                chips.Add(key, vertices = []);
+            }
+
+            AddChip(vertices, dimensions, turn, at);
+        }
+
+        foreach (var ((colour, shade), vertices) in chips.OrderBy(c => c.Key))
+        {
+            float[] tone = [.. (scatter.Color ?? scatter.Colors[colour]).Select(c => MathF.Min(1f, c * ChipShades[shade]))];
+            var mesh = new MeshData([.. vertices], "scatter");
+            into.Add(Clothe(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateTranslation(center), Vector3.Zero, Vector4.One) { Mesh = mesh }, scatter with { Color = tone, Voxel = 0f }));
+        }
+    }
+
+    /// <summary>同じ色の破片の明るさのばらつき（割れた面の向きや汚れで、同じ材料でもそろわない）。</summary>
+    private static readonly float[] ChipShades = [0.82f, 1f, 1.16f];
+
+    private static readonly float[] ChipShape = PrimitiveMeshes.BuildCubeVertices();
+
+    private static void AddChip(List<float> into, Vector3 dimensions, in Matrix4x4 turn, Vector3 at)
+    {
+        for (var v = 0; v < ChipShape.Length; v += MeshData.FloatsPerVertex)
+        {
+            var point = Vector3.Transform(new Vector3(ChipShape[v], ChipShape[v + 1], ChipShape[v + 2]) * dimensions, turn) + at;
+            var normal = Vector3.TransformNormal(new Vector3(ChipShape[v + 3], ChipShape[v + 4], ChipShape[v + 5]), turn); // 箱の面は拡大しても向きが変わらない
+            into.AddRange([point.X, point.Y, point.Z, normal.X, normal.Y, normal.Z]);
         }
     }
 
@@ -307,6 +337,7 @@ public static class VenueStage
         return new SceneEnvironment
         {
             WorldScale = DisplaySpace.WorldScale,
+            BodiesCastShadows = true, // ボクセルの体と武器が自分で影を落とす
             Time = time,
             SunDirection = new Vector3(MathF.Sin(azimuth) * MathF.Cos(elevation), MathF.Sin(elevation), MathF.Cos(azimuth) * MathF.Cos(elevation)),
             SunColor = Linear(sun.Color),

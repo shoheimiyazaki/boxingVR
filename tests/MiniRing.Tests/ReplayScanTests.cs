@@ -57,7 +57,7 @@ public sealed class ReplayScanTests
             while (fresh.Position < frame.Step) { fresh.StepOnce(); }
             Assert.AreEqual(fresh.Game.StateChecksum(), frame.Checksum, $"歩 {frame.Step} の状態");
             var (instances, _) = fresh.Game.BuildRenderables();
-            CollectionAssert.AreEqual(instances.ToArray(), frame.Instances, $"歩 {frame.Step} の描画");
+            CollectionAssert.AreEqual(instances.ToArray(), frame.Instances.ToArray(), $"歩 {frame.Step} の描画");
         }
     }
 

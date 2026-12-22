@@ -103,6 +103,9 @@ public sealed record VenueStaging
         }
     }
 
+    /// <summary>1 つの <c>Repeat</c> が作る物の上限。1 個ずつ描く部品になるので、書き間違いの桁をここで止める。</summary>
+    private const int MostRepeats = 2048;
+
     private void Validate(string name)
     {
         void Need(bool ok, string what)
@@ -114,8 +117,13 @@ public sealed record VenueStaging
         }
 
         static bool Triple(float[]? v) => v is { Length: 3 } && v.All(float.IsFinite);
-        static bool Repeats(float[][]? r) => r is null || (r.Length <= 3 && r.All(s => s is { Length: 4 } && s.All(float.IsFinite) && s[0] is >= 1f and <= 512f));
+        static bool Repeats(float[][]? r) => r is null || (r.Length <= 3 && r.All(s => s is { Length: 4 } && s.All(float.IsFinite) && s[0] is >= 1f and <= 512f) && r.Aggregate(1f, (n, s) => n * s[0]) <= MostRepeats);
+        static bool Palette(float[][]? c) => c is { Length: > 0 } && c.All(Triple);
 
+        // JSON の null は型の注釈をすり抜けて入るので、名前つきの誤りにしてから中を見る。
+        static bool Written(params IEnumerable<object?> parts) => parts.All(p => p is not null);
+        Need(Written(Venues, Surfaces, Solids, Boxes, Models, Movers, Lights, Cities, Scatters, Emitters, Sun, Fog, Weather, Grade), "節と一覧に null は書けません（要らない欄は消します）。");
+        Need(Written([.. Surfaces.Values, .. Boxes, .. Models, .. Movers.Values, .. Lights, .. Cities, .. Scatters, .. Emitters]) && Movers.Values.All(m => Written(m.Boxes, m.Models)), "一覧の中身に null は書けません。");
         Need(Venues.Count > 0, "Venues（使う会場の id）が要ります。");
         Need(Triple(SkyColor) && Triple(SkyTint) && Triple(Ambient) && Triple(Sun.Color) && Triple(Fog.Tint) && Triple(Grade.Shadows) && Triple(Grade.Highlights), "色は有限の数 3 つです。");
         Need(float.IsFinite(Voxel) && Voxel is >= 0f and <= 10f, "Voxel は 0〜10 m です。");
@@ -128,7 +136,7 @@ public sealed record VenueStaging
         foreach (var box in Boxes.Concat(Movers.Values.SelectMany(m => m.Boxes)))
         {
             box.Validate(name, box.Name ?? "Boxes");
-            Need(Triple(box.Center) && Triple(box.Half) && box.Half.All(h => h > 0f) && Repeats(box.Repeat), $"Boxes の {box.Name}: Center・Half（正）は数 3 つ、Repeat は [個数, dx, dy, dz] を 3 つまでです。");
+            Need(Triple(box.Center) && Triple(box.Half) && box.Half.All(h => h > 0f) && Repeats(box.Repeat), $"Boxes の {box.Name}: Center・Half（正）は数 3 つ、Repeat は [個数, dx, dy, dz] を 3 つまで（個数の積は {MostRepeats} まで）です。");
         }
 
         foreach (var model in Models.Concat(Movers.Values.SelectMany(m => m.Models)))
@@ -143,13 +151,13 @@ public sealed record VenueStaging
 
         foreach (var city in Cities)
         {
-            Need(city.Count is >= 0 and <= 400 && city.Near > 0f && city.Far > city.Near && city.Height is { Length: 2 } && city.Width is { Length: 2 } && city.Colors.All(Triple), "Cities: Count は 0〜400、0 < Near < Far、Height・Width は [最小, 最大] です。");
+            Need(city.Count is >= 0 and <= 400 && city.Near > 0f && city.Far > city.Near && city.Height is { Length: 2 } && city.Width is { Length: 2 } && Palette(city.Colors), "Cities: Colors は 1 色以上、Count は 0〜400、0 < Near < Far、Height・Width は [最小, 最大] です。");
         }
 
         foreach (var scatter in Scatters)
         {
             scatter.Validate(name, "Scatters");
-            Need(scatter.Count is >= 0 and <= 4000 && Triple(scatter.Center) && Triple(scatter.Half) && scatter.Size is { Length: 2 } && scatter.Size[0] > 0f && scatter.Colors.All(Triple), "Scatters: Count は 0〜4000、Size は [最小, 最大]（正）です。");
+            Need(scatter.Count is >= 0 and <= 4000 && Triple(scatter.Center) && Triple(scatter.Half) && scatter.Size is { Length: 2 } && scatter.Size[0] > 0f && Palette(scatter.Colors), "Scatters: Colors は 1 色以上、Count は 0〜4000、Size は [最小, 最大]（正）です。");
         }
 
         foreach (var e in Emitters)

@@ -88,14 +88,29 @@ internal sealed unsafe partial class CinematicPipeline
             if (scenePass.Handle != _resolvePass.Handle)
             {
                 _vk.DeviceWaitIdle(_device);
+                var resolve = CreateFullScreen("resolve", scenePass, 1, _frameLayoutPipeline, writesDepth: true);
                 _vk.DestroyPipeline(_device, _pipelines["resolve"], null);
-                _pipelines["resolve"] = CreateFullScreen("resolve", scenePass, 1, _frameLayoutPipeline, writesDepth: true);
+                _pipelines["resolve"] = resolve;
                 _resolvePass = scenePass;
             }
 
             return;
         }
 
+        try
+        {
+            MakeFixed(scenePass);
+            _ready = true;
+        }
+        catch
+        {
+            DestroyFixed(); // the host draws the next frame anyway: start again from nothing rather than leak a set a frame
+            throw;
+        }
+    }
+
+    private void MakeFixed(RenderPass scenePass)
+    {
         _linear = CreateSampler(Filter.Linear, SamplerMipmapMode.Nearest, SamplerAddressMode.ClampToEdge, compare: false);
         _nearest = CreateSampler(Filter.Nearest, SamplerMipmapMode.Nearest, SamplerAddressMode.ClampToEdge, compare: false);
         _skySampler = CreateSampler(Filter.Linear, SamplerMipmapMode.Linear, SamplerAddressMode.Repeat, compare: false);
@@ -125,7 +140,6 @@ internal sealed unsafe partial class CinematicPipeline
         _pipelines["resolve"] = CreateFullScreen("resolve", scenePass, 1, _frameLayoutPipeline, writesDepth: true);
         _resolvePass = scenePass;
         _frameBuffer = CreateHostBuffer(sizeof(FrameUniform), BufferUsageFlags.UniformBufferBit);
-        _ready = true;
     }
 
     private ShaderModule Module(string name)
@@ -409,6 +423,19 @@ internal sealed unsafe partial class CinematicPipeline
 
         _vk.DeviceWaitIdle(_device);
         DestroyTargets();
+        try
+        {
+            MakeTargets(width, height);
+        }
+        catch
+        {
+            DestroyTargets();
+            throw;
+        }
+    }
+
+    private void MakeTargets(uint width, uint height)
+    {
         _width = width;
         _height = height;
         const ImageUsageFlags usage = ImageUsageFlags.ColorAttachmentBit | ImageUsageFlags.SampledBit;
@@ -445,12 +472,20 @@ internal sealed unsafe partial class CinematicPipeline
     private Target CreateTarget(RenderPass pass, uint width, uint height, int pictures)
     {
         var made = new Picture[pictures];
-        for (var i = 0; i < pictures; i++)
+        try
         {
-            made[i] = CreatePicture(HdrFormat, width, height, ImageUsageFlags.ColorAttachmentBit | ImageUsageFlags.SampledBit, ImageAspectFlags.ColorBit);
-        }
+            for (var i = 0; i < pictures; i++)
+            {
+                made[i] = CreatePicture(HdrFormat, width, height, ImageUsageFlags.ColorAttachmentBit | ImageUsageFlags.SampledBit, ImageAspectFlags.ColorBit);
+            }
 
-        return new Target(pass, CreateFramebuffer(pass, [.. made.Select(p => p.View)], width, height), width, height, made);
+            return new Target(pass, CreateFramebuffer(pass, [.. made.Select(p => p.View)], width, height), width, height, made);
+        }
+        catch
+        {
+            Array.ForEach(made, p => Destroy(p));
+            throw;
+        }
     }
 
     private Framebuffer CreateFramebuffer(RenderPass pass, ReadOnlySpan<ImageView> views, uint width, uint height)
@@ -567,17 +602,32 @@ internal sealed unsafe partial class CinematicPipeline
             return;
         }
 
+        // The new sky is whole before the old one goes, so a failure leaves the old one standing.
+        var levels = BuildMips(sky);
+        var mips = (uint)levels.Count;
+        var made = CreatePicture(HdrFormat, (uint)sky.Width, (uint)sky.Height, ImageUsageFlags.SampledBit | ImageUsageFlags.TransferDstBit, ImageAspectFlags.ColorBit, mips: mips);
+        try
+        {
+            UploadSky(made.Image, levels);
+        }
+        catch
+        {
+            Destroy(made);
+            throw;
+        }
+
         if (_residentSky is not null)
         {
             _vk.DeviceWaitIdle(_device);
             Destroy(_sky);
         }
 
-        var levels = BuildMips(sky);
-        _skyWidth = (uint)sky.Width;
-        _skyHeight = (uint)sky.Height;
-        _skyMips = (uint)levels.Count;
-        _sky = CreatePicture(HdrFormat, _skyWidth, _skyHeight, ImageUsageFlags.SampledBit | ImageUsageFlags.TransferDstBit, ImageAspectFlags.ColorBit, mips: _skyMips);
+        (_sky, _skyWidth, _skyHeight, _skyMips, _residentSky) = (made, (uint)sky.Width, (uint)sky.Height, mips, sky);
+    }
+
+    private void UploadSky(Image image, List<(int Width, int Height, Half[] Texels)> levels)
+    {
+        var mips = (uint)levels.Count;
         var total = levels.Sum(l => l.Texels.Length) * sizeof(Half);
         var staging = CreateHostBuffer(total, BufferUsageFlags.TransferSrcBit);
         var regions = new BufferImageCopy[levels.Count];
@@ -595,20 +645,23 @@ internal sealed unsafe partial class CinematicPipeline
             offset += texels.Length * sizeof(Half);
         }
 
-        var image = _sky.Image;
-        var mips = _skyMips;
-        OneShot(cmd =>
+        try
         {
-            Barrier(cmd, image, mips, ImageLayout.Undefined, ImageLayout.TransferDstOptimal, AccessFlags.None, AccessFlags.TransferWriteBit, PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
-            fixed (BufferImageCopy* r = regions)
+            OneShot(cmd =>
             {
-                _vk.CmdCopyBufferToImage(cmd, staging.Handle, image, ImageLayout.TransferDstOptimal, (uint)regions.Length, r);
-            }
+                Barrier(cmd, image, mips, ImageLayout.Undefined, ImageLayout.TransferDstOptimal, AccessFlags.None, AccessFlags.TransferWriteBit, PipelineStageFlags.TopOfPipeBit, PipelineStageFlags.TransferBit);
+                fixed (BufferImageCopy* r = regions)
+                {
+                    _vk.CmdCopyBufferToImage(cmd, staging.Handle, image, ImageLayout.TransferDstOptimal, (uint)regions.Length, r);
+                }
 
-            Barrier(cmd, image, mips, ImageLayout.TransferDstOptimal, ImageLayout.ShaderReadOnlyOptimal, AccessFlags.TransferWriteBit, AccessFlags.ShaderReadBit, PipelineStageFlags.TransferBit, PipelineStageFlags.FragmentShaderBit);
-        });
-        DestroyHostBuffer(ref staging);
-        _residentSky = sky;
+                Barrier(cmd, image, mips, ImageLayout.TransferDstOptimal, ImageLayout.ShaderReadOnlyOptimal, AccessFlags.TransferWriteBit, AccessFlags.ShaderReadBit, PipelineStageFlags.TransferBit, PipelineStageFlags.FragmentShaderBit);
+            });
+        }
+        finally
+        {
+            DestroyHostBuffer(ref staging);
+        }
     }
 
     /// <summary>The sky and its halvings: each blurs the one before, so a rough surface reads a coarse level.</summary>
@@ -701,9 +754,19 @@ internal sealed unsafe partial class CinematicPipeline
         };
         Check(_vk.CreateImage(_device, in info, null, out var image), "image");
         _vk.GetImageMemoryRequirements(_device, image, out var needs);
-        var memory = Allocate(needs, MemoryPropertyFlags.DeviceLocalBit);
-        Check(_vk.BindImageMemory(_device, image, memory, 0), "image memory");
-        return new Picture(image, memory, CreateView(image, format, aspect, layers > 1 ? ImageViewType.Type2DArray : ImageViewType.Type2D, 0, layers, mips));
+        DeviceMemory memory = default;
+        try
+        {
+            memory = Allocate(needs, MemoryPropertyFlags.DeviceLocalBit);
+            Check(_vk.BindImageMemory(_device, image, memory, 0), "image memory");
+            return new Picture(image, memory, CreateView(image, format, aspect, layers > 1 ? ImageViewType.Type2DArray : ImageViewType.Type2D, 0, layers, mips));
+        }
+        catch
+        {
+            _vk.DestroyImage(_device, image, null);
+            _vk.FreeMemory(_device, memory, null);
+            throw;
+        }
     }
 
     private ImageView CreateView(Image image, Format format, ImageAspectFlags aspect, ImageViewType type, uint layer, uint layers, uint mips)
@@ -767,8 +830,13 @@ internal sealed unsafe partial class CinematicPipeline
         _vk.FreeMemory(_device, picture.Memory, null);
     }
 
-    private void Destroy(Target target)
+    private void Destroy(Target? target)
     {
+        if (target is null)
+        {
+            return; // never made: the picture before it could not be
+        }
+
         _vk.DestroyFramebuffer(_device, target.Framebuffer, null);
         foreach (var picture in target.Pictures)
         {
@@ -778,33 +846,28 @@ internal sealed unsafe partial class CinematicPipeline
 
     private void DestroyTargets()
     {
-        if (_bloom.Length == 0)
-        {
-            return;
-        }
-
+        // Vulkan ignores a destroy of a null handle, so a set half made comes down the same way as a whole one.
         foreach (var target in new[] { _occlusion, _scatter, _lit, _reflection, _composite, _display }.Concat(_bloom))
         {
             Destroy(target);
         }
 
+        _occlusion = _scatter = _lit = _reflection = _composite = _display = null!;
         _vk.DestroyFramebuffer(_device, _gbufferFramebuffer, null);
+        _gbufferFramebuffer = default;
         foreach (var surface in _surfaces)
         {
             Destroy(surface);
         }
 
         Destroy(_depth);
+        _depth = default;
+        _surfaces = [];
         _bloom = [];
     }
 
     private void DestroyFixed()
     {
-        if (!_ready)
-        {
-            return;
-        }
-
         foreach (var (buffer, memory, _) in _geometry.Values)
         {
             _vk.DestroyBuffer(_device, buffer, null);
@@ -817,6 +880,7 @@ internal sealed unsafe partial class CinematicPipeline
         if (_residentSky is not null)
         {
             Destroy(_sky);
+            _sky = default;
             _residentSky = null;
         }
 
@@ -824,9 +888,11 @@ internal sealed unsafe partial class CinematicPipeline
         {
             _vk.DestroyFramebuffer(_device, _shadowFramebuffers[i], null);
             _vk.DestroyImageView(_device, _shadowLayerViews[i], null);
+            (_shadowFramebuffers[i], _shadowLayerViews[i]) = (default, default);
         }
 
         Destroy(_shadowMap);
+        _shadowMap = default;
         foreach (var pipeline in _pipelines.Values)
         {
             _vk.DestroyPipeline(_device, pipeline, null);
@@ -854,6 +920,9 @@ internal sealed unsafe partial class CinematicPipeline
             _vk.DestroyRenderPass(_device, pass, null);
         }
 
+        (_frameLayoutPipeline, _bloomLayoutPipeline, _pool, _frameLayout, _bloomLayout) = (default, default, default, default, default);
+        (_linear, _nearest, _skySampler, _shadowSampler) = (default, default, default, default);
+        (_shadowPass, _gbufferPass, _colourPass, _twoColourPass, _loadPass) = (default, default, default, default, default);
         _ready = false;
     }
 

@@ -75,11 +75,6 @@ public static class BoxingRenderer
 
         var roomEnd = instances.Count;
         FillArena(game, showTargetGhosts, instances, lines);
-        if (staging is not null)
-        {
-            instances.RemoveAll(i => i.Material == MaterialKind.ShadowCastOnly); // この描き方ではボクセルが自分で影を落とす（囲む箱の影は要らない）
-        }
-
         var display = DisplaySpace.Standard;
         display.Instances(instances, 0, roomStart);
         display.Instances(instances, roomEnd, instances.Count);
