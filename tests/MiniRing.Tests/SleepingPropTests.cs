@@ -6,7 +6,7 @@ using MiniRing.Weapons;
 namespace MiniRing.Tests;
 
 /// <summary>
-/// 静止した物を眠らせる（<c>BoxingGame.SettleThings</c>、体の版 160）: 眠っても、支えを失えば落ち、当てられれば動く。
+/// 静止した物を眠らせる（<c>BoxingGame.SettleThings</c>、体の版 161）: 眠っても、支えを失えば落ち、当てられれば動く。
 /// 眠らせない設定（<see cref="BoxingGame.RestingThingsSleep"/>）と同じビルドの中で比べる。
 /// </summary>
 [TestClass]

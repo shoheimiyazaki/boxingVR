@@ -1242,9 +1242,11 @@ public sealed partial class BoxingGame
 
     /// <summary>
     /// 握った武器が打たれる部位に当たるとき、刃の後ろで一緒に動いて斬るエネルギーに入る質量 [kg]（<see cref="VoxelContact.Resolve"/> の blowBehindA。体の版 152）:
-    /// 握った腕と体が、当たる点にその向きの撃力を受けたときの有効質量（<see cref="Fighter.ArticulatedMass"/>。拳の有効質量と同じ式）から、武器そのものを除いた分。
+    /// 握った腕と体が、当たる点にその向きの撃力を受けたときの有効質量（<see cref="Fighter.ArticulatedMass"/>。拳の有効質量と同じ式）から、武器が自分だけでその点に見せる有効質量（<see cref="Fighter.PointMass"/>）を除いた分。
+    /// 接触は刃の側の質量を「武器だけの有効質量 ＋ この値」とするので、足すと鎖の有効質量になる。体の版 159 までは武器の全質量を引いていて、物打ちでは 0 になり、
+    /// 手首が固い前提のため握りの近くでは重すぎた（docs/BLADE_CUT_STUDY.md §11）。
     /// 当たる点は、武器の打つ端の間の軸（刃・棒の長さ方向）の上で、打たれる部位の中心にいちばん近い点、向きは武器のその点が打たれた点に近づく向き（どちらも歩の前）。
-    /// てこで刃の先は軽く（腕の質量が梃子の分だけ小さく）見える。打たれる側の軽さ（頭は有効 1.9 kg）は接触の直列（BlowMass）で上限になる。
+    /// 刃の先では手首が折れて、腕の質量はほとんど乗らない。打たれる側の軽さ（頭は有効 1.9 kg）は接触の直列（BlowMass）で上限になる。
     /// 握った本人の体に当たるときは足さない（腕と当たる体が同じ連なりで、その有効質量は意味を持たない）。握りの押す力 <c>drive</c> は別に足したまま（DEBT「刃先の幅と刃の後ろの腕の質量」）。
     /// </summary>
     private float CarriedBehind(Weapon weapon, BodyState weaponBefore, int struckBody, BodyState struckBefore)
@@ -1265,8 +1267,7 @@ public sealed partial class BoxingGame
             return 0f; // 打撃でない（構え・触れるだけ）: 腕の質量を足さない
         }
 
-        var chain = holder.ArticulatedMass(weapon.Body.BodyId, point, relative / speed, speed);
-        return MathF.Max(0f, chain - _world.GetMass(weapon.Body.BodyId));
+        return holder.MassBehindHeld(weapon.Body.BodyId, point, relative / speed, speed);
     }
 
     /// <summary>
@@ -1291,7 +1292,7 @@ public sealed partial class BoxingGame
         }
 
         var point = weaponBefore.Position + Vector3.Transform(gripLocal, weaponBefore.Orientation);
-        var mass = MathF.Max(0f, holder.ArticulatedMass(weapon.Body.BodyId, point, Vector3.Normalize(push)) - _world.GetMass(weapon.Body.BodyId));
+        var mass = holder.MassBehindHeld(weapon.Body.BodyId, point, Vector3.Normalize(push));
         return mass > 0f ? new VoxelContact.Grip(point, mass) : null;
     }
 

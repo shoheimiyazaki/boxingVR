@@ -8,6 +8,7 @@ TAG=onecut-$$ # 同時に回しても混ざらないように、ファイルの�
 TREE=$(basename "$(git rev-parse --show-toplevel)")
 HOME_WIN=$(ssh "$HOST" "echo %USERPROFILE%" | tr -d '\r')
 R="$HOME_WIN\\repos\\rt-arena-$TREE"; F=$(printf '%s' "$R" | tr '\\' '/')
+bash "$(dirname "$0")/wait_perf.sh" "$HOST"
 scp -q "$JOBS" "$HOST:$F/$TAG.txt"
 ssh -o ServerAliveInterval=30 "$HOST" "cd /d $R\\src && dotnet games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.dll onecut --char ${CHAR:-jin} --jobs $R\\$TAG.txt --out $R\\$TAG.csv --parallel 28 $* > $R\\$TAG.log 2>&1 & type $R\\$TAG.log" < /dev/null | tail -1
 scp -q "$HOST:$F/$TAG.csv" "$OUT"

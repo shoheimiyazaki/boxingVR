@@ -71,7 +71,7 @@ internal static class OneCutLab
         normal = Vector3.Normalize(normal) * (Vector3.Dot(normal, axis) < 0f ? -1f : 1f);
         var height = Vector3.Dot(point - h.Position - Vector3.Transform(neckLocal, h.Orientation), normal);
         return new NeckPass(height, MathF.Acos(Math.Clamp(Vector3.Dot(normal, axis), -1f, 1f)) * 180f / MathF.PI, near.Speed, near.EdgeDegrees, near.Along, near.Distance, near.Time,
-            MathF.Max(0f, game.Player.ArticulatedMass(sword.Body.BodyId, point, velocity / velocity.Length(), velocity.Length()) - game.World.GetMass(sword.Body.BodyId)));
+            game.Player.MassBehindHeld(sword.Body.BodyId, point, velocity / velocity.Length(), velocity.Length()));
     }
 
     /// <summary>刃が振られていると数える、首のそばの点の速さ [m/s]（計測台で肉が切れ始める 4〜6 m/s、docs/BLADE_CUT_STUDY.md）。</summary>
