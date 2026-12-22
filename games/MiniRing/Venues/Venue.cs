@@ -32,11 +32,13 @@ namespace MiniRing.Venues;
 /// <param name="Crowd">会場にいる NPC（店員・野次馬、<see cref="VenueExtra"/>。段 S4）。無ければ誰もいない。並びの順で生む（試合の再現がこの順に依る）。</param>
 /// <param name="Walls">壊せる壁（<see cref="VenueWall"/>、段 S1c の解体現場）。無ければ置かない。並びの順で置く（試合の再現がこの順に依る）。</param>
 /// <param name="Swings">クレーンから吊った鉄球（<see cref="VenueSwing"/>、段 S1c）。無ければ置かない。並びの順で置く（壁の後）。</param>
+/// <param name="Count">倒れた体を数えて決着させるか（既定 true）。偽なら、10 カウント・動かないままの K.O.・意識を失ったままの K.O. を取らず、死ぬか場から落ちるか時間切れまで続く
+/// （気を失った体がベルトでプレスへ運ばれる工場。目を覚ませば立って続けられる）。</param>
 /// <param name="Trains">線路を走る電車（<see cref="VenueTrain"/>、段 S2 の駅のホーム）。無ければ走らない。並びの順で置く（プレスの後）。</param>
 public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
     IReadOnlyList<VenueScenery>? Scenery = null,
     IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null,
-    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null, IReadOnlyList<VenueTrain>? Trains = null)
+    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null, IReadOnlyList<VenueTrain>? Trains = null, bool Count = true)
 {
     /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
     public const int MaxScenery = 256;
@@ -219,7 +221,7 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && (Crowd ?? []).SequenceEqual(other.Crowd ?? [])
         && (Walls ?? []).SequenceEqual(other.Walls ?? [])
         && (Swings ?? []).SequenceEqual(other.Swings ?? [])
-        && (Trains ?? []).SequenceEqual(other.Trains ?? []);
+        && (Trains ?? []).SequenceEqual(other.Trains ?? []) && Count == other.Count;
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }

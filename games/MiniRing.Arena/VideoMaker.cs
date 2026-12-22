@@ -1438,6 +1438,9 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.05f, 160f); // 遠景のビル（〜400 m 先）まで映す
     }
 
+    /// <summary>横のカメラが、2 人の真ん中からプレスの板へ向けて枠を広げる長さの上限 [m]。描画だけ。</summary>
+    private const float PressInFrame = 4f;
+
     /// <summary>横のカメラの狙い: 見る点・引き・向き（なめらかにする前の値）。</summary>
     internal static (Vector3 Middle, float Reach, float Yaw) SideStageAim(BoxingGame game, Vector3 stageView, float scale)
     {
@@ -1446,6 +1449,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         Vector3[] points = [Kept(game.Player.HeadPosition), Kept(game.Player.PelvisPosition), Kept(game.Cpu.HeadPosition), Kept(game.Cpu.PelvisPosition)];
         var min = points.Aggregate(Vector3.Min);
         var max = points.Aggregate(Vector3.Max);
+        // プレスのある会場は、2 人にいちばん近い板の縁も枠に入れる（ベルトがどこへ運ぶのかを見せる、§1.7）。遠いときは板の向きへ PressInFrame まで。
+        var pair = (min + max) * 0.5f;
+        foreach (var press in game.Presses)
+        {
+            var edge = Vector3.Clamp(pair, press.Center - press.Half, press.Center + press.Half) with { Y = pair.Y };
+            var toEdge = edge - pair;
+            var length = toEdge.Length();
+            var seen = pair + (length > PressInFrame ? toEdge * (PressInFrame / length) : toEdge);
+            (min, max) = (Vector3.Min(min, seen), Vector3.Max(max, seen));
+        }
+
         var spread = MathF.Max(max.X - min.X, MathF.Max(max.Z - min.Z, (max.Y - min.Y) * 1.6f));
         var direction = CameraFollow.SideStageDirection(stageView, game.Cpu.ChestPosition - game.Player.ChestPosition, 0.52f);
         // 足場の広がり（端・下の足場）まで入る引き

@@ -766,7 +766,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     private bool MayStrike(Fighter victim) => victim.State == FighterState.Standing || !_corners.Referee;
 
     /// <summary>ダウンを数えるか（<see cref="MatchRules.CountsDowns"/>。<see cref="Rules"/> が無ければ数える）。数えないなら 10 カウント・動かないままの K.O. で決着せず、一呼吸も無い。</summary>
-    public bool CountsDowns => Rules?.CountsDowns ?? true;
+    public bool CountsDowns => VenueCounts && (Rules?.CountsDowns ?? true);
+
+    /// <summary>会場が数えを認めるか（<see cref="Venues.Venue.Count"/>）。偽なら、倒れた体の 10 カウント・動かないままの K.O.・意識を失ったままの K.O. で決着しない。</summary>
+    private bool VenueCounts => _corners.Venue?.Count ?? true;
 
     /// <summary>レフェリーがいるか（いなければ数えている間も攻撃でき、立ち直った後の一呼吸も無い）。</summary>
     public bool Referee => _corners.Referee;
@@ -856,7 +859,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             }
         }
 
-        self.ApplyControl(command, dt);
+        self.ApplyControl(Brace(self, command), dt);
         SyncGripHands(self); // 握り・放し・滑らせが決まった後の手の所へ、握る拳の格子を
         StepProfile.End(StepProfile.Slot.DriveFighter, driveStart);
     }
@@ -1484,7 +1487,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// </summary>
     private void AdvanceBlackout(MatchRules rules, float dt)
     {
-        if (rules.UnconsciousCountSeconds <= 0f || IsRoyale)
+        if (rules.UnconsciousCountSeconds <= 0f || IsRoyale || !VenueCounts)
         {
             return;
         }

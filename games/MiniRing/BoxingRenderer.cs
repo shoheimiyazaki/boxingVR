@@ -64,6 +64,7 @@ public static class BoxingRenderer
                 ? Venues.VenueStage.Dress(venue, staging, game.VenueVisuals, game.Ring.SurfaceCenter)
                 : Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
             : game.VenueVisuals);
+        AddBelts(game, instances); // 動くベルトの桟
         AddPresses(game, instances); // 動くプレスの板と予告のランプ
         AddTrains(game, instances); // 線路を走る電車とホームの警報灯（段 S2）
         AddSwingCables(game, instances); // 鉄球の吊り具（球そのものはボクセルの物として描く）
@@ -156,6 +157,46 @@ public static class BoxingRenderer
         toSurface -= direction * Vector3.Dot(toSurface, direction);
         toSurface.Y = 0f;
         return toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
+    }
+
+    /// <summary>ベルトの桟の間隔 [m] と、桟の厚み・幅の半分 [m]（ゴムのベルトに貼った低い滑り止め。見た目だけで、当たりは平らなベルトの面）。</summary>
+    private const float CleatPitch = 0.4f;
+
+    private static readonly Vector3 CleatHalf = new(0.02f, 0.004f, 0.02f);
+
+    private static readonly Vector4 CleatColor = new(0.2f, 0.19f, 0.2f, 1f);
+
+    /// <summary>
+    /// 会場のベルト: 上面の速さで進む桟（<see cref="BeltView.Seconds"/> × 速さ）。見え方のファイルに部品の名前の動く物（Movers）があればそれを 1 本ぶんの見た目に使う。描画だけ。
+    /// 桟はベルトの進む向きに直角に、箱の幅いっぱい（進む向きは箱の辺に沿うとみなす）。
+    /// </summary>
+    private static void AddBelts(BoxingGame game, List<PrimitiveInstance> instances)
+    {
+        foreach (var belt in game.Belts)
+        {
+            var speed = belt.Velocity.Length();
+            if (speed < 1e-6f)
+            {
+                continue;
+            }
+
+            var along = belt.Velocity / speed;
+            var local = Vector3.Transform(along, Quaternion.Conjugate(belt.Orientation));
+            var (length, width) = MathF.Abs(local.X) >= MathF.Abs(local.Z) ? (belt.Half.X, belt.Half.Z) : (belt.Half.Z, belt.Half.X);
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-along.Z, along.X)); // 桟の局所の +X を進む向きへ
+            var shift = speed * belt.Seconds % CleatPitch;
+            for (var at = -length + shift; at < length; at += CleatPitch)
+            {
+                var center = belt.Center + (along * at) + new Vector3(0f, belt.Half.Y, 0f);
+                if (Venues.VenueStage.Move(game.Staging, belt.Name, center, turn, instances))
+                {
+                    continue;
+                }
+
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
+                    Matrix4x4.CreateScale(CleatHalf with { Z = width } * 2f) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(center), Vector3.Zero, CleatColor));
+            }
+        }
     }
 
     private static void AddPresses(BoxingGame game, List<PrimitiveInstance> instances)

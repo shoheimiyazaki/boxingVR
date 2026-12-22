@@ -8,7 +8,8 @@
   "Weather": { "Wetness": 0.55, "Puddles": 0.45, "Ripples": 0, "Rain": 0.6, "Wind": 0.1 },
   "Grade": { "Exposure": 1.4, "Contrast": 1.14, "Saturation": 1.12, "Temperature": 0.05, "Shadows": [0.92, 0.96, 1.1], "Highlights": [1.05, 1.0, 0.92], "Bloom": 0.11, "Vignette": 0.36 },
   "Surfaces": {
-    "deck-*": { "Color": [0.34, 0.33, 0.34], "Metal": 0.5, "Rough": 0.5, "Voxel": 0.075 },
+    "guide-*": { "Color": [0.27, 0.26, 0.28], "Metal": 0.6, "Rough": 0.45, "Voxel": 0.075 },
+    "feed-wall": { "Color": [0.3, 0.31, 0.34], "Metal": 0.5, "Rough": 0.45, "Voxel": 0.075 },
     "conveyor": { "Color": [0.14, 0.13, 0.14], "Rough": 0.6, "Look": "planks", "Tile": 1.4, "Turned": true },
     "floor": { "Color": [0.26, 0.25, 0.27], "Rough": 0.6, "Voxel": 0.125 },
     "frame-back-wall": { "Hide": true },
@@ -34,23 +35,27 @@
     { "Name": "rail-post", "Center": [-11.7, 0.48, 4.05], "Half": [0.03, 0.48, 0.03], "Color": [0.95, 0.66, 0.05], "Repeat": [[6, 1.52, 0, 0]] },
     { "Name": "rail-w", "Center": [3.0, 0.95, 4.05], "Half": [1.5, 0.03, 0.03], "Color": [0.95, 0.66, 0.05], "Repeat": [[2, 0, -0.45, 0]] },
     { "Name": "rail-post-w", "Center": [1.55, 0.48, 4.05], "Half": [0.03, 0.48, 0.03], "Color": [0.95, 0.66, 0.05], "Repeat": [[3, 1.45, 0, 0]] },
-    // 戦う床: 縁の虎縞・脚・コンベアのローラー
-    { "Name": "deck-edge", "Center": [-4.5, -0.15, -1.52], "Half": [1.5, 0.1, 0.02], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.14, "Repeat": [[2, 9, 0, 0]] },
-    { "Name": "deck-leg", "Center": [-5.75, -2.15, -1.25], "Half": [0.12, 1.85, 0.12], "Color": [0.28, 0.27, 0.29], "Metal": 0.4, "Repeat": [[2, 2.5, 0, 0], [2, 9, 0, 0], [2, 0, 0, 2.5]] },
-    { "Name": "deck-foot", "Center": [-5.75, -3.6, -1.25], "Half": [0.15, 0.4, 0.15], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.12, "Repeat": [[2, 2.5, 0, 0], [2, 9, 0, 0], [2, 0, 0, 2.5]] },
-    { "Name": "conv-frame", "Center": [0, -0.42, -1.02], "Half": [3, 0.12, 0.05], "Color": [0.3, 0.29, 0.3], "Metal": 0.6, "Rough": 0.45, "Repeat": [[2, 0, 0, 2.04]] },
-    { "Name": "conv-roller", "Shape": "Cylinder", "Center": [-2.8, -0.24, 0], "Half": [0.09, 1.06, 0.09], "Pitch": 90, "Color": [0.62, 0.62, 0.66], "Metal": 0.9, "Rough": 0.3, "Repeat": [[15, 0.4, 0, 0]] },
-    { "Name": "conv-bracket", "Center": [-2.4, -0.4, -1.09], "Half": [0.09, 0.13, 0.03], "Color": [0.95, 0.66, 0.05], "Repeat": [[5, 1.2, 0, 0]] },
-    { "Name": "conv-leg", "Center": [-2.6, -2.25, -0.85], "Half": [0.08, 1.75, 0.08], "Color": [0.28, 0.27, 0.29], "Metal": 0.4, "Repeat": [[2, 5.2, 0, 0], [2, 0, 0, 1.7]] },
+    // 戦うベルト: 枠・ローラーの端・両端のドラム・脚（案内板と送り込みの壁は会場の部品）
+    { "Name": "guide-stripe", "Center": [-2.9, 0.12, -1.625], "Half": [5.1, 0.07, 0.01], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.12 },
+    { "Name": "guide-stripe-far", "Center": [-2.9, 0.12, 1.495], "Half": [5.1, 0.07, 0.01], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.12 },
+    { "Name": "conv-frame", "Center": [-2.9, -0.42, -1.56], "Half": [5.1, 0.12, 0.05], "Color": [0.3, 0.29, 0.3], "Metal": 0.6, "Rough": 0.45, "Repeat": [[2, 0, 0, 3.12]] },
+    { "Name": "conv-roller", "Shape": "Cylinder", "Center": [-7.7, -0.42, 0], "Half": [0.08, 1.68, 0.08], "Pitch": 90, "Color": [0.62, 0.62, 0.66], "Metal": 0.9, "Rough": 0.3, "Repeat": [[25, 0.4, 0, 0]] },
+    { "Name": "conv-drum", "Shape": "Cylinder", "Center": [-8.0, -0.15, 0], "Half": [0.15, 1.5, 0.15], "Pitch": 90, "Color": [0.14, 0.13, 0.14], "Rough": 0.6, "Repeat": [[2, 10.2, 0, 0]] },
+    { "Name": "conv-bracket", "Center": [-7.4, -0.42, -1.65], "Half": [0.09, 0.15, 0.04], "Color": [0.95, 0.66, 0.05], "Repeat": [[8, 1.3, 0, 0]] },
+    { "Name": "conv-leg", "Center": [-7.4, -2.25, -1.4], "Half": [0.1, 1.75, 0.1], "Color": [0.28, 0.27, 0.29], "Metal": 0.4, "Repeat": [[5, 2.3, 0, 0], [2, 0, 0, 2.8]] },
+    { "Name": "conv-foot", "Center": [-7.4, -3.75, -1.4], "Half": [0.13, 0.25, 0.13], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.12, "Repeat": [[5, 2.3, 0, 0], [2, 0, 0, 2.8]] },
+    { "Name": "conv-motor", "Center": [1.3, -0.95, -1.5], "Half": [0.45, 0.28, 0.28], "Color": [0.95, 0.62, 0.05], "Rough": 0.45 },
+    { "Name": "feed-hood", "Center": [-9.6, 1.6, 0], "Half": [1.2, 1.5, 1.5], "Color": [0.3, 0.29, 0.3], "Metal": 0.5, "Rough": 0.5, "Pattern": "Corrugated", "Amount": 0.2 },
+    { "Name": "feed-stripe", "Center": [-7.99, 1.95, 0], "Half": [0.02, 0.14, 1.5], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.16 },
     // プレスの動かない部分: 奥に立つ黄色の C 形の枠・光る柱・油圧の筒と管
-    { "Name": "press-back", "Center": [0, 1.2, 2.5], "Half": [1.0, 4.9, 0.42], "Color": [0.95, 0.62, 0.05], "Rough": 0.45, "Wet": 0 },
-    { "Name": "press-rib", "Center": [-0.86, 1.2, 2.05], "Half": [0.12, 4.9, 0.14], "Color": [0.82, 0.5, 0.04], "Rough": 0.45, "Wet": 0, "Repeat": [[2, 1.72, 0, 0]] },
-    { "Name": "press-head", "Center": [0, 5.4, 0.9], "Half": [1.1, 0.55, 1.7], "Color": [0.95, 0.62, 0.05], "Rough": 0.45, "Wet": 0 },
-    { "Name": "press-head-band", "Center": [0, 5.0, -0.82], "Half": [1.1, 0.14, 0.03], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.16, "Wet": 0 },
-    { "Name": "press-barrel", "Shape": "Cylinder", "Center": [0, 6.3, 0], "Half": [0.42, 0.55, 0.42], "Color": [0.6, 0.38, 0.06], "Metal": 0.3, "Wet": 0 },
-    { "Name": "press-sleeve", "Shape": "Cylinder", "Center": [0, 4.72, 0], "Half": [0.4, 0.2, 0.4], "Color": [0.24, 0.24, 0.26], "Metal": 0.8, "Rough": 0.35, "Wet": 0 },
-    { "Name": "press-guide", "Shape": "Cylinder", "Center": [-0.8, 2.3, 1.72], "Half": [0.1, 2.6, 0.1], "Color": [0.8, 0.8, 0.84], "Metal": 1, "Rough": 0.18, "Voxel": 0, "Wet": 0, "Repeat": [[2, 1.6, 0, 0]] },
-    { "Name": "press-hose", "Shape": "Cylinder", "Center": [-1.25, 5.6, 1.6], "Half": [0.07, 1.6, 0.07], "Color": [0.1, 0.1, 0.11], "Rough": 0.4, "Wet": 0, "Repeat": [[2, 2.5, 0, 0], [2, 0, 0, 0.3]] },
+    { "Name": "press-back", "Center": [0, 1.2, 2.5], "Half": [1.25, 4.9, 0.42], "Color": [0.95, 0.62, 0.05], "Rough": 0.45, "Wet": 0 },
+    { "Name": "press-rib", "Center": [-1.1, 1.2, 2.05], "Half": [0.12, 4.9, 0.14], "Color": [0.82, 0.5, 0.04], "Rough": 0.45, "Wet": 0, "Repeat": [[2, 2.2, 0, 0]] },
+    { "Name": "press-head", "Center": [0, 5.4, 0.5], "Half": [1.35, 0.55, 2.1], "Color": [0.95, 0.62, 0.05], "Rough": 0.45, "Wet": 0 },
+    { "Name": "press-head-band", "Center": [0, 5.0, -1.62], "Half": [1.35, 0.14, 0.03], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.16, "Wet": 0 },
+    { "Name": "press-barrel", "Shape": "Cylinder", "Center": [0, 6.3, 0], "Half": [0.62, 0.55, 0.62], "Color": [0.6, 0.38, 0.06], "Metal": 0.3, "Wet": 0 },
+    { "Name": "press-sleeve", "Shape": "Cylinder", "Center": [0, 4.72, 0], "Half": [0.55, 0.2, 0.55], "Color": [0.24, 0.24, 0.26], "Metal": 0.8, "Rough": 0.35, "Wet": 0 },
+    { "Name": "press-guide", "Shape": "Cylinder", "Center": [-0.95, 2.3, 1.76], "Half": [0.1, 2.6, 0.1], "Color": [0.8, 0.8, 0.84], "Metal": 1, "Rough": 0.18, "Voxel": 0, "Wet": 0, "Repeat": [[2, 1.9, 0, 0]] },
+    { "Name": "press-hose", "Shape": "Cylinder", "Center": [-1.5, 5.6, 1.6], "Half": [0.07, 1.6, 0.07], "Color": [0.1, 0.1, 0.11], "Rough": 0.4, "Wet": 0, "Repeat": [[2, 3.0, 0, 0], [2, 0, 0, 0.3]] },
     { "Name": "press-beacon", "Shape": "Cylinder", "Center": [0.8, 6.1, -0.5], "Half": [0.11, 0.15, 0.11], "Color": [1.0, 0.08, 0.04], "Emission": 14, "Voxel": 0 },
     { "Name": "press-beacon-base", "Center": [0.8, 5.97, -0.5], "Half": [0.15, 0.03, 0.15], "Color": [0.1, 0.1, 0.1] },
     // 天井クレーン: 桁・運転室・巻き上げ機・鎖
@@ -106,12 +111,12 @@
   "Movers": {
     "press-1": {
       "Boxes": [
-        { "Name": "platen", "Center": [0, -0.32, 0], "Half": [0.6, 0.08, 0.6], "Color": [0.56, 0.55, 0.57], "Metal": 0.9, "Rough": 0.32 },
-        { "Name": "tiger", "Center": [0, -0.12, 0], "Half": [0.58, 0.12, 0.58], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.14 },
-        { "Name": "head", "Center": [0, 0.18, 0], "Half": [0.6, 0.2, 0.6], "Color": [0.95, 0.62, 0.05], "Rough": 0.45 },
-        { "Name": "collar", "Shape": "Cylinder", "Center": [0, 0.46, 0], "Half": [0.34, 0.08, 0.34], "Color": [0.22, 0.22, 0.24], "Metal": 0.8, "Rough": 0.35 },
-        { "Name": "ram", "Shape": "Cylinder", "Center": [0, 2.0, 0], "Half": [0.26, 1.55, 0.26], "Color": [0.82, 0.82, 0.86], "Metal": 1, "Rough": 0.16, "Voxel": 0 },
-        { "Name": "ear", "Center": [-0.8, 0.18, 1.1], "Half": [0.14, 0.12, 0.62], "Color": [0.82, 0.5, 0.04], "Repeat": [[2, 1.6, 0, 0]] }
+        { "Name": "platen", "Center": [0, -0.32, 0], "Half": [0.8, 0.08, 1.5], "Color": [0.56, 0.55, 0.57], "Metal": 0.9, "Rough": 0.32 },
+        { "Name": "tiger", "Center": [0, -0.12, 0], "Half": [0.78, 0.12, 1.48], "Color": [0.95, 0.66, 0.05], "Pattern": "Hazard", "Amount": 0.14 },
+        { "Name": "head", "Center": [0, 0.18, 0], "Half": [0.8, 0.2, 1.5], "Color": [0.95, 0.62, 0.05], "Rough": 0.45 },
+        { "Name": "collar", "Shape": "Cylinder", "Center": [0, 0.46, 0], "Half": [0.5, 0.08, 0.5], "Color": [0.22, 0.22, 0.24], "Metal": 0.8, "Rough": 0.35 },
+        { "Name": "ram", "Shape": "Cylinder", "Center": [0, 2.0, 0], "Half": [0.4, 1.55, 0.4], "Color": [0.82, 0.82, 0.86], "Metal": 1, "Rough": 0.16, "Voxel": 0 },
+        { "Name": "ear", "Center": [-0.95, 0.18, 1.65], "Half": [0.14, 0.12, 0.25], "Color": [0.82, 0.5, 0.04], "Repeat": [[2, 1.9, 0, 0]] }
       ]
     }
   },
@@ -133,7 +138,7 @@
     { "Position": [-7.6, 4.3, 3.2], "Direction": [0, -1, 0], "Cone": 88, "Color": [1.0, 0.72, 0.4], "Intensity": 60, "Range": 11, "Radius": 0.15, "Scatter": 1.0, "Repeat": [[2, 14, 0, 0]] },
     { "Position": [7.6, 1.3, 3.5], "Color": [1.0, 0.44, 0.12], "Intensity": 16, "Range": 9, "Radius": 0.4, "Flicker": 0.25, "Scatter": 0.8 },
     { "Position": [0.8, 6.1, -0.8], "Color": [1.0, 0.1, 0.05], "Intensity": 2.5, "Range": 7, "Radius": 0.12, "Blink": 1.6, "Scatter": 1.2 },
-    { "Position": [0, 3.4, -5.4], "Direction": [0, -0.45, 1], "Cone": 105, "Color": [0.95, 0.82, 0.76], "Intensity": 32, "Range": 15, "Radius": 0.5, "Scatter": 0, "Shadow": true },
+    { "Position": [-2.4, 3.4, -5.4], "Direction": [0, -0.45, 1], "Cone": 105, "Color": [0.95, 0.82, 0.76], "Intensity": 32, "Range": 15, "Radius": 0.5, "Scatter": 0, "Shadow": true },
     { "Position": [-2.6, 1.7, 5.6], "Color": [1.0, 0.66, 0.3], "Intensity": 1.8, "Range": 4 },
     { "Position": [-3.6, -1.7, 5.5], "Color": [1.0, 0.66, 0.3], "Intensity": 5, "Range": 7, "Repeat": [[2, 7.2, 0, 0]] },
     { "Position": [-6.4, 1.6, 4.9], "Color": [0.4, 1.0, 0.5], "Intensity": 0.6, "Range": 2.5 }
