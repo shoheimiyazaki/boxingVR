@@ -389,14 +389,14 @@ internal static class RosterLeague
         into.ArmRatioSum += from.ArmRatioSum;
     }
 
-    public static string Run(IReadOnlyList<FighterCharacter> roster, int bouts, float seconds, int seed, bool referee, int parallel, TextWriter progress, IReadOnlyDictionary<string, float>? set = null, bool ab = false, string? onlyLayered = null, string? onlyPlain = null, string? matrixPath = null, GamePlanUse gamePlan = GamePlanUse.On)
+    public static string Run(IReadOnlyList<FighterCharacter> roster, int bouts, float seconds, int seed, bool referee, int parallel, TextWriter progress, IReadOnlyDictionary<string, float>? set = null, bool ab = false, string? onlyLayered = null, string? onlyPlain = null, string? matrixPath = null, GamePlanUse gamePlan = GamePlanUse.On, string? who = null)
     {
         var jobs = new List<(FighterCharacter Red, FighterCharacter Blue, int Seed, bool RedLayered, bool BlueLayered)>();
         for (var a = 0; a < roster.Count; a++)
         {
             for (var b = ab ? 0 : a + 1; b < roster.Count; b++)
             {
-                if ((ab && a == b) || (ab && onlyLayered is not null && roster[a].Id != onlyLayered) || (ab && onlyPlain is not null && roster[b].Id != onlyPlain))
+                if ((who is not null && roster[a].Id != who && roster[b].Id != who) || (ab && a == b) || (ab && onlyLayered is not null && roster[a].Id != onlyLayered) || (ab && onlyPlain is not null && roster[b].Id != onlyPlain))
                 {
                     continue;
                 }
