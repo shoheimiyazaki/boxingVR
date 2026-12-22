@@ -57,6 +57,9 @@ public sealed record DefenseSample(
 
     /// <summary>守りが信じている打ち（守りの最中だけ。<see cref="SwordsmanBot.Plan"/>）。</summary>
     public WeaponThreat? Threat { get; init; }
+
+    /// <summary>相手の型の読み（<see cref="FormReader"/>）: 読んだ型の名前と、1 歩あたりのずれ。読んでいなければ null。</summary>
+    public (string? Name, float Error)? FormRead { get; init; }
 }
 
 /// <summary>打ちの出来事（体への当たり・刃どうしの接触・倒れた・死んだ）。<see cref="Point"/>・<see cref="Swing"/> は受けた側の頭から見た量。</summary>
@@ -450,6 +453,7 @@ public sealed class DefenseLedger
             grip, tip, commandGrip, commandTip, guardGrip, guardTip, opponentGrip, opponentTip, opponentVelocity,
             BotOf(1 - side)?.Current?.Name, _aboveSince[side], chest, head.Y, other.HeadPosition.Y, raisedGrip, raisedTip, self.Consciousness, closing)
         {
+            FormRead = bot?.Reader is { } reader && fresh ? (reader.Name, reader.Error) : null,
             Threat = fresh && bot!.Defending && bot.PlanIsCurrent ? plan?.Threat : null,
         };
     }
@@ -720,6 +724,15 @@ public sealed class DefenseLedger
         Vec(w, "oppGrip", s.OpponentGrip);
         Vec(w, "oppTip", s.OpponentTip);
         Vec(w, "oppTipVel", s.OpponentTipVelocity);
+        if (s.FormRead is { } form)
+        {
+            Num(w, "formError", form.Error);
+            if (form.Name is { } formName)
+            {
+                w.WriteString("formRead", formName); // oppTech（本当の技）と照らす
+            }
+        }
+
         if (s.Threat is { } threat)
         {
             // 守りが信じている打ち: 着くまでの時間と、その時の来る線（握り・先、世界）。後の歩の実際の刃（幾何の記録）と比べて、読みの誤差を測る。

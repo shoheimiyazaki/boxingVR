@@ -24,7 +24,10 @@ public sealed class FormReader
     private const float AxisWeight = 0.35f;
 
     /// <summary>1 歩あたりのずれがこれより大きければ、知っているどの型でもないと読む。</summary>
-    private const float Unknown = 0.06f;
+    private const float Unknown = 0.12f;
+
+    /// <summary>型の時計の進み（直近およそ 5 歩の平均、1 = ふつうの速さ）がこれより遅ければ、型を出しているのでなく構えて止まっていると読む。</summary>
+    private const float Moving = 0.03f;
 
     private readonly List<SwordMotion> _forms;
     private readonly float[][] _strikes;
@@ -147,10 +150,10 @@ public sealed class FormReader
         (_cost, _next, _pace, _nextPace) = (_next, _cost, _nextPace, _pace);
         _idle = idle;
         Error = bestCost * (1f - Memory);
-        var known = Error < Unknown && bestCost < idle;
+        var known = Error < Unknown && bestCost < idle && _pace[best] >= Moving;
         Name = known ? _forms[_form[best]].Name : null;
         // 見えている刃は型の目標より Lag だけ遅れているので、型の時計はその分だけ先にいる。
-        Cue = known ? new FormCue(_forms[_form[best]], ((best - _first[_form[best]]) * Bin) + FormForecast.Lag, Math.Clamp(_pace[best], 0.3f, 1.5f)) : null;
+        Cue = known ? new FormCue(_forms[_form[best]], ((best - _first[_form[best]]) * Bin) + FormForecast.Lag, Ahead(_pace[best])) : null;
     }
 
     /// <summary>今読んでいる型で、これから来る打ちまでの時間 [s]（今の時計の進み方で）。もう打ちが残っていなければ +∞。</summary>
@@ -165,12 +168,15 @@ public sealed class FormReader
         {
             if (at > cue.Time)
             {
-                return (at - cue.Time) / MathF.Max(0.3f, cue.Rate);
+                return (at - cue.Time) / MathF.Max(Moving, cue.Rate);
             }
         }
 
         return float.PositiveInfinity;
     }
+
+    /// <summary>これから先の時計の進み: 動き出した型の時計はふつうの速さ（1）へ戻っていくので、先の 0.3 秒ほどの平均は、今の進みと 1 の間。止まっていれば止まったまま。</summary>
+    private static float Ahead(float pace) => MathF.Min(1.5f, pace + (0.5f * (1f - pace) * MathF.Min(1f, pace / 0.5f)));
 
     private static Vector3 Unit(Vector3 v) => v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : Vector3.UnitZ;
 }
