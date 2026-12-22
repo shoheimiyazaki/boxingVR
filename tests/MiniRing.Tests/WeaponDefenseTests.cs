@@ -16,6 +16,7 @@ public sealed class WeaponDefenseTests
 
     /// <summary>刀の構えの右手（受けの形は、ここからの動きが小さいものを選ぶ）。</summary>
     private static readonly Vector3 KatanaGuard = FormSwordsman.Guard(WeaponKind.Katana).Right;
+    private static readonly MotionFrame KatanaGuardFrame = FormSwordsman.Guard(WeaponKind.Katana);
 
     /// <summary>
     /// 自分はリングの真ん中で +Z を向いて立つ（形は原点で書き、<see cref="Moved"/> で真ん中へ移す。足の見積もりはロープまでの距離を連続に数えるので、
@@ -209,6 +210,65 @@ public sealed class WeaponDefenseTests
         Assert.AreEqual(1, bot.Blocks, "the same blow, now cornered: the blade goes in");
         Assert.IsTrue(bot.Blocking);
         Assert.AreEqual(1, bot.Evasions, "still one evasion for one blow");
+    }
+
+    /// <summary>頭の真上から、刃が下向き <paramref name="speed"/> [m/s] で振り下ろされてくる。</summary>
+    private static FighterSense Overhead(float speed)
+    {
+        var hilt = new Vector3(0f, 0.7042f, 0.8f);
+        var tip = new Vector3(0f, 1.2f, 0.45f);
+        return Sense(new BladeSense(true, hilt, tip, new Vector3(0f, -speed, -0.4f * speed)), right: new GloveSense(hilt, new Vector3(0f, -0.3f * speed, -0.15f * speed)));
+    }
+
+    [TestMethod]
+    [DataRow(0f)]
+    [DataRow(1.2f)]
+    public void AnInterceptingBlade_MeetsTheBlowOnItsWay_WithinReachOfTheHands(float deflect)
+    {
+        // 止める（押す向きが真っすぐ）も流す（横へ押す）も、来る刃の道の途中へ刀を渡す（docs/WEAPON_DEFENSE.md §36）。
+        var sense = Overhead(2.5f);
+        var defense = new SwordDefense(Mode: DefenseMode.Parry, Meet: 0.01f, Deflect: deflect, Out: 3f);
+        var threat = WeaponDefense.Read(sense, WeaponDefense.Lines(sense, false), defense)!.Value;
+        const float blade = 1.5f;
+        var frame = WeaponDefense.InterceptParry(sense, threat, defense, KatanaGuardFrame, KatanaGuardFrame.Right, KatanaGuardFrame.Blade, blade, SwordForms.KatanaSpacing);
+        Assert.IsNotNull(frame, $"a blow that can still be reached is met ({threat.Time:0.00} s left)");
+        var from = frame.Value.Right;
+        var to = from + (frame.Value.Blade * blade);
+        var closest = float.MaxValue;
+        for (var i = 0; i <= 40; i++)
+        {
+            var tau = threat.Time * i / 40f;
+            for (var j = 0; j <= 20; j++)
+            {
+                var p = sense.Self.WorldToLocal(threat.PointAt(j / 20f, tau)) / Reach;
+                closest = MathF.Min(closest, Vector3.Distance(p, WeaponDefense.ClosestOnSegment(p, from, to)));
+            }
+        }
+
+        Assert.IsLessThan(0.25f, closest, "the blade lies in the way of the blow");
+        Assert.IsLessThanOrEqualTo(1.6f, from.Length(), "the hand stays within the arm's reach");
+
+        // 手が動ける時間の残っていない打ちには、届かない所へ刀を出さない（足と頭だけで外す）。
+        var late = Overhead(12f);
+        var soon = WeaponDefense.Read(late, WeaponDefense.Lines(late, false), defense)!.Value;
+        Assert.IsNull(WeaponDefense.InterceptParry(late, soon, defense, KatanaGuardFrame, KatanaGuardFrame.Right, KatanaGuardFrame.Blade, blade, SwordForms.KatanaSpacing), $"{soon.Time:0.00} s is too late for the hands");
+    }
+
+    [TestMethod]
+    public void ABlowComing_ReleasesTheLegs_AwayFromIt_OnlyWhenHopIsOn()
+    {
+        // 下がって抜く（Hop）: 着く直前の打ちに、歩かず脚のバネを放つ。切（0）なら脚のバネの指令は出ない。
+        Vector3 StepOf(float hop)
+        {
+            var defense = new SwordDefense(Mode: DefenseMode.ParryAndStep, Counter: false, Hop: hop);
+            var bot = new SwordsmanBot([new MotionTechnique("men", WeaponKind.Katana, SwordForms.Katana()[0], 0.45f)], KatanaGuardFrame, seed: 1, rate: 1.055f, defense: defense);
+            return bot.Read(Thrust(1.55f), 1f / 240f).Step;
+        }
+
+        Assert.AreEqual(0f, StepOf(0f).Length(), "off: the feet only walk");
+        var step = StepOf(1f);
+        Assert.AreEqual(1f, step.Length(), 1e-3f, "on: the legs push off");
+        Assert.IsLessThan(0f, step.Z, "away from the opponent (who is at +Z)");
     }
 
     [TestMethod]
