@@ -4,12 +4,12 @@ py -3 par.py <組> [--mode drill|bout] [--n 24] [--seed 7001] [--opp konrad,edga
 例: par.py d1 base=- ora=-,--oracle,jin meet=seetrack,--oracle,jin
 drill: ジンは打たず守るだけ（15 s）。bout: ふつうの試合（60 s）。版（コミット）ごとに実行ファイルを bin-<sha> へ置くので、版の違う実行も同時に回せる。
 """
-import concurrent.futures as cf, json, os, subprocess, sys, threading, time
+import concurrent.futures as cf, json, os, shutil, subprocess, sys, threading, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'swinggeom'))
-import survey, tally
+import survey, tally, swinggeom as sg
 sys.stdout.reconfigure(encoding='utf-8')
-HOST = 'tower32'; HOME = 'C:\\Users\\Miyazaki\\repos'; W = f'{HOME}\\rt-par'; MEDIA = 'E:/repos/ClaudeProjects/vgv-media/jin-defense'; FORMS = ['flow-' + x for x in 'men,kesa,gyaku-kesa,do,gyaku-do,kote,tsuki,tsubame,men-tsuki,kesa-gyaku-kesa,men-do,kote-men,do-gyaku-do,men-do-tsuki,kesa-gyaku-kesa-men,tsuki-gyaku-kesa'.split(',')]
+HOST = 'tower32'; HOME = 'C:\\Users\\Miyazaki\\repos'; W = f'{HOME}\\rt-par'; MEDIA = os.environ.get('JIN_MEDIA', 'E:/repos/ClaudeProjects/vgv-media/jin-defense'); FORMS = ['flow-' + x for x in 'men,kesa,gyaku-kesa,do,gyaku-do,kote,tsuki,tsubame,men-tsuki,kesa-gyaku-kesa,men-do,kote-men,do-gyaku-do,men-do-tsuki,kesa-gyaku-kesa-men,tsuki-gyaku-kesa'.split(',')]
 LONG = ['flow-' + x for x in 'oberhau,zornhau,scheitelhau,zwerchhau,zwerchhau-left,unterhau,stich,stich-low,krumphau,schielhau'.split(',')]
 READ = threading.Lock(); WEAPON = {'konrad': 'longsword', 'edgar': 'swordshield', 'sean': 'club', 'daichi': 'staff', 'jin': 'katana'}
 
@@ -41,7 +41,7 @@ def deploy(rev):
 
 def run(o, bin_, name, cand, extra):
     out = f'{MEDIA}/{o["group"]}/{name}'
-    if not (os.path.isdir(out) and any(f.endswith('.geom.jsonl') for f in os.listdir(out))):
+    if not (os.path.isdir(out) and any(f.endswith(('.geom.jsonl', '.geom.jsonl.gz')) for f in os.listdir(out))):
         os.makedirs(out, exist_ok=True); rem = f'{W}\\{o["group"]}-{name}'; opp_ = o['opp'].split(','); ssh(f'if exist {rem} rmdir /s /q {rem}'); ssh(f'mkdir {rem}'); over = ''
         if cand != '-' or 'tech' in o:
             os.makedirs(f'{out}', exist_ok=True); d = {} if cand == '-' else json.load(open(f'{HERE}/cand/{cand}.json', encoding='utf-8'))
@@ -57,11 +57,13 @@ def run(o, bin_, name, cand, extra):
             for p in [p for p in opp if P[p].wait() == 255]: time.sleep(5); P[p] = start(p)   # 255 = 接続が切れた
         if any(p.wait() for p in P.values()): return name, None, ssh(f'type {rem}\\{opp[0]}.log').stdout[:400]
         ssh(f'cd {W} && tar -czf {o["group"]}-{name}.tgz {o["group"]}-{name}')
-        scp(f'{HOST}:repos/rt-par/{o["group"]}-{name}.tgz', 'x.tgz', cwd=out); subprocess.run(['tar', '-xzf', 'x.tgz', '--strip-components', '1'], cwd=out); os.remove(f'{out}/x.tgz')
+        scp(f'{HOST}:repos/rt-par/{o["group"]}-{name}.tgz', 'x.tgz', cwd=out); subprocess.run(['tar', '-xzf', 'x.tgz', '--strip-components', '1'], cwd=out, check=True); os.remove(f'{out}/x.tgz')
         ssh(f'rmdir /s /q {rem} & del {W}\\{o["group"]}-{name}.tgz')
     todo = [f'{out}/{f}' for f in sorted(os.listdir(out)) if f.endswith('.geom.jsonl') and not os.path.exists(f'{out}/{f}'.replace('.geom.', '.survey.'))]
     if todo:
-        with READ: survey.survey_all(todo, 8)
+        with READ:
+            survey.survey_all(todo, 8)
+            with cf.ThreadPoolExecutor(6) as e: list(e.map(sg.pack, todo))   # 1 組で数十 GB になるので、読んだら圧縮する
     return name, measure(out, o), None
 
 
@@ -105,6 +107,7 @@ def main():
         if x.startswith('--'): o[x[2:]] = a.pop(0)
         else: n, r = x.split('=', 1); r = r.split(','); V.append((n, r[0], r[1:]))
     if 'tech' in o: V = [(f'{n}@{t}', c, e) for t in o['tech'].split(',') for n, c, e in V]
+    if shutil.disk_usage(MEDIA).free < 30e9: raise SystemExit('E: の空きが 30 GB 未満。記録を片付けてから回す')
     bin_ = deploy(o['rev']); R = {}
     with cf.ThreadPoolExecutor(int(o['slots'])) as ex:
         for f in cf.as_completed([ex.submit(run, o, bin_, *v) for v in V]):

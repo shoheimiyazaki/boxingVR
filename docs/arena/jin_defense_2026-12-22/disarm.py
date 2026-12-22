@@ -20,7 +20,7 @@ def one(a):
 
 if __name__ == '__main__':
     who = sys.argv[2] if len(sys.argv) > 2 else 'jin'
-    with ProcessPoolExecutor(6) as e: R = list(e.map(one, [(p, who) for p in glob.glob(sys.argv[1] + '/*.geom.jsonl')]))
+    with ProcessPoolExecutor(6) as e: R = list(e.map(one, [(p, who) for p in [g.replace('.survey.', '.geom.') for g in glob.glob(sys.argv[1] + '/*.survey.jsonl')]]))
     X = [r[2] for r in R if r[2]]; print(f'{len(R)} 試合、刀を失った {len(X)}、中央値 {sorted(x["t"] for x in X)[len(X) // 2]:.1f} s、技の最中 {sum(bool(x["tech"]) for x in X)}、倒れていた {sum(bool(x["down"]) for x in X)}、腕が落ちていた {sum(x["off"] for x in X)}、意識 0.3 未満 {sum(x["con"] < .3 for x in X)}')
     for r in sorted(R):
         x = r[2]

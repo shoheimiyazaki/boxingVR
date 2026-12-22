@@ -15,7 +15,7 @@ py -3 tools/swinggeom/swinggeom.py <x.geom.jsonl> --at 7.05 --attacker 0 [--out 
   かわした（止めた体なら入る道だったが、体が動いて外れた）/ 道が外れていた（止めた体にも入らない）。
 - 受け手の刃の向き: 当たる 0.2 s 前からの受け手の切っ先の動きが打ち手の体へ向かう速さ（打ち返していたか）。
 """
-import bisect, json, math, sys, os
+import bisect, gzip, hashlib, json, math, sys, os
 import numpy as np
 
 PAD_BODY = 0.012   # 刃の太さの半分ほど [m]
@@ -68,9 +68,26 @@ def fix_hands(r):
         if f.get('tech'): f['tech'] = ' '.join(OTHER[x[0]] + x[1:] if x[:2] in ('L:', 'R:') else x for x in f['tech'].split(' '))
 
 
+def lines(path):
+    """記録を 1 行ずつ。path が無く path.gz があれば、圧縮のまま読む（1 試合 20〜60 MB が 10 分の 1 ほどになる）。"""
+    if not os.path.exists(path) and os.path.exists(path + '.gz'): return gzip.open(path + '.gz', 'rt', encoding='utf-8')
+    return open(path, encoding='utf-8')
+
+
+def pack(path):
+    """読み終わった記録を .gz にする（可逆。書いた物を読み返して同じことを確かめてから元を消す）。"""
+    h, k = hashlib.md5(), hashlib.md5()
+    with open(path, 'rb') as f, gzip.open(path + '.gz.part', 'wb', compresslevel=5) as g:
+        while b := f.read(1 << 22): h.update(b); g.write(b)
+    with gzip.open(path + '.gz.part', 'rb') as g:
+        while b := g.read(1 << 22): k.update(b)
+    if h.digest() != k.digest(): raise IOError('圧縮した記録が元と違う: ' + path)
+    os.replace(path + '.gz.part', path + '.gz'); os.remove(path)
+
+
 def load(path):
     frames, events, meta = Frames(), [], {}
-    for line in open(path, encoding='utf-8'):
+    for line in lines(path):
         r = json.loads(line)
         if r['kind'] == 'meta':
             meta = r; continue

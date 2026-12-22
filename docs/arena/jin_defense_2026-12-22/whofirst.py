@@ -2,11 +2,12 @@
 import collections, glob, json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'tools', 'swinggeom')); import swinggeom
 sys.stdout.reconfigure(encoding='utf-8')
 
 
 def one(a):
-    p, who = a; L = open(p, encoding='utf-8'); m = json.loads(next(L)); i = [m['red'], m['blue']].index(who); S = []
+    p, who = a; L = swinggeom.lines(p); m = json.loads(next(L)); i = [m['red'], m['blue']].index(who); S = []
     for l in L:
         d = json.loads(l)
         if d.get('kind') == 'step': S.append((d['t'], d['f'][0]['tech'], d['f'][1]['tech'], np.hypot(*(np.array(next(q['c'] for q in d['f'][0]['parts'] if q['k'] == 'Chest')) - next(q['c'] for q in d['f'][1]['parts'] if q['k'] == 'Chest'))[[0, 2]])))
@@ -26,7 +27,7 @@ def one(a):
 
 if __name__ == '__main__':
     who = sys.argv[2] if len(sys.argv) > 2 else 'jin'
-    with ProcessPoolExecutor(6) as e: R = list(e.map(one, [(p, who) for p in glob.glob(sys.argv[1] + '/*.geom.jsonl')]))
+    with ProcessPoolExecutor(6) as e: R = list(e.map(one, [(p, who) for p in [g.replace('.survey.', '.geom.') for g in glob.glob(sys.argv[1] + '/*.survey.jsonl')]]))
     H = [x for r in R for x in r[0]]; N = [x for r in R for x in r[1]]
     print(f'技を始めた {len(N)}、そのうち相手がもう技の最中 {np.mean([n[1] for n in N]):.0%}。技の最中に打たれた {len(H)}')
     c = collections.Counter('相手は技でない動き' if h[1] is None else '相手が先に始めていた' if h[1] > h[0] else '自分が先' for h in H); print({k: f'{v / len(H):.0%}' for k, v in c.items()})
