@@ -124,7 +124,7 @@ public sealed partial class BoxerBody
         && (c.Kind == BodyPartKind.UpperArm || (p.Kind == BodyPartKind.UpperArm && _holdsFarEnd.Contains(parent)));
 
     /// <summary>
-    /// 関節（肩・肘・膝・足首）の今の保持力 [N]（<see cref="JointHold"/>。両側の格子が削れていない間は前の値を返す: 毎歩の確認が割り当てを起こさない）。
+    /// 関節（肩・肘・膝・足首）の今の保持力 [N]（<see cref="JointHold"/>。両側の格子が削れも擦り減りもしない間は前の値を返す: 毎歩の確認が割り当てを起こさない）。
     /// 知らない関節・作ったときに肉の組が無かった関節（保持力を数えられない）は <see cref="float.PositiveInfinity"/>（ちぎれない）。
     /// </summary>
     public float JointHoldNow(int parent, int child)
@@ -135,8 +135,9 @@ public sealed partial class BoxerBody
             return float.PositiveInfinity;
         }
 
-        long stamp = p.Body.Grid.GeometryVersion;
-        stamp = (stamp << 20) + c.Body.Grid.GeometryVersion;
+        // 形だけでなく、セルが削れかけた（丈夫さが減った）ときも数え直す。
+        long stamp = p.Body.Grid.Version;
+        stamp = (stamp << 32) + c.Body.Grid.Version;
         if (_holdCache.TryGetValue(key, out var cached) && cached.Stamp == stamp)
         {
             return cached.Hold;
@@ -222,7 +223,7 @@ public sealed partial class BoxerBody
     /// セルの組のうち、両方が残っている**肉**（皮膚・筋肉・靭帯。骨の端どうしは関節をつなぐ物ではない）のセルが、関節をまたいで持つ断面の
     /// 強さの和。親の側と子の側を別々に数え（それぞれ、残った相手が 1 つでもあるセルだけ。1 つの先端のセルが多くの組に入っていても、その
     /// 1 セル分しか数えない）、弱い方を採る（直列: つなぎは細い側で切れる）。セルの断面積は体積の 2/3 乗（立方のセルの面積）。強さは
-    /// 材質が引っぱられてちぎれる応力（<c>Rupture</c>。持たない材質は <c>Strength</c>）。知らない関節・組の無い関節は 0。
+    /// 材質が引っぱられてちぎれる応力（<c>Rupture</c>。持たない材質は <c>Strength</c>）に、セルの丈夫さの残りの割合を掛ける。知らない関節・組の無い関節は 0。
     /// </summary>
     public float JointHold(int parent, int child)
     {
@@ -257,7 +258,9 @@ public sealed partial class BoxerBody
     {
         var grid = layer.Grid;
         var mechanics = grid.Palette[grid.MaterialAt(cell)].MechanicsOrDefault;
-        return (mechanics.Rupture ?? mechanics.Strength) * MathF.Pow(grid.CellVolume, 2f / 3f);
+        // 削れかけたセルは、丈夫さの残りの分だけの断面（削り切る手前の皮 1 枚が、無傷のセルと同じ力で腕を支えないように）。
+        var whole = Math.Clamp(grid.HealthAt(cell) / grid.Palette[grid.MaterialAt(cell)].Toughness, 0f, 1f);
+        return whole * (mechanics.Rupture ?? mechanics.Strength) * MathF.Pow(grid.CellVolume, 2f / 3f);
     }
 
     /// <summary>関節で作ったときに接していたセルの組の数と、そのうち両方が残っている数（調べもの・テスト用）。</summary>

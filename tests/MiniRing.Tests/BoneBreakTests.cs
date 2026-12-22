@@ -352,6 +352,20 @@ public sealed class BoneBreakTests
     }
 
     [TestMethod]
+    public void ACellWornNearlyThrough_HoldsAsLittleAsIsLeftOfIt()
+    {
+        // 削り切る手前の皮 1 枚（丈夫さの残り 1 %）が、無傷のセルと同じ力で腕を支えていた（2026-12-22、小手の 45 振りの prasert-rattanakul）。
+        using var game = TwoHandedClub();
+        var (chest, upper) = (game.Cpu.Parts.Chest, game.Cpu.UpperArmId(BoxingGame.WeaponHand));
+        var body = game.Cpu.Voxels!;
+        CarveShoulderFlesh(game, chest, upper, keep: 1);
+        var whole = body.JointHoldNow(chest, upper);
+        var cell = body.JointPairs(chest, upper).Cells.Single();
+        Assert.IsFalse(body.PartOf(upper)!.Body.Grid.Wear(cell, 0.9f, []), "worn, not gone");
+        Assert.AreEqual(0.1f * whole, body.JointHoldNow(chest, upper), 0.01f * whole);
+    }
+
+    [TestMethod]
     public void OneCellOfTheElbowsTip_IsNotWhatHoldsTheArmOn()
     {
         // 元のバグ（2026-12-17、鈍器でも腕が落ちる）: 骨の端の先の 1 スライスは 1 セルしか無く、それが削れただけで腕が落ちていた。
