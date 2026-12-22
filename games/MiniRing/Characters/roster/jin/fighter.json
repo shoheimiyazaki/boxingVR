@@ -12,7 +12,7 @@
   "profile": {
     "age": 29,
     "heightCm": 175,
-    "weightKg": 68,
+    "weightKg": 82,
     "birthplace": "高知市、高知県、日本",
     "hometown": "高知県高知市",
     "stance": "オーソドックス",
@@ -34,7 +34,7 @@
       "2025年: コンラートと再戦。引き分けに持ち込み、二人の戦いが注目される"
     ],
     "trainer": "叔父の鬼塚 玄斎。土佐に古くから伝わる居合の流派の師範",
-    "fightingStyle": "標準的な体格で、抜き打ちの一瞬に全てをかける居合の剣士。間合いを読み、相手が踏み込んだところで鞘から一気に刀を抜いて斬る。拳の距離に入られれば、グローブの拳でも対応する。",
+    "fightingStyle": "標準的な背丈に厚みのある体で、抜き打ちの一瞬に全てをかける居合の剣士。間合いを読み、相手が踏み込んだところで鞘から一気に刀を抜いて斬る。拳の距離に入られれば、グローブの拳でも対応する。",
     "strengths": [
       "抜き打ちの速さと正確さ",
       "間合いを読む落ち着き",
@@ -92,7 +92,7 @@
     "skin": [0.835, 0.714, 0.604], "hair": [0.09, 0.11, 0.133], "iris": [0.188, 0.125, 0.09]
   },
   "body": {
-    "build": { "height": 1, "arms": 1, "legs": 1, "muscle": 0.95 },
+    "build": { "height": 1, "arms": 1, "legs": 1, "muscle": 1.05 },
     "wear": "glove",
     "weapon": "katana"
   },
@@ -132,6 +132,16 @@
     }
   },
   "record": [
+    {
+      "kind": "build",
+      "date": "2026-12-23",
+      "physicsVersion": 160,
+      "from": "muscle 0.95 (68 kg)",
+      "search": "duel.py seeds 16001-16048 x konrad,edgar,sean,daichi,hikaru (240 bouts each, referee on): 0.95 -> 1.05 wins 19% -> 30%, damage dealt 43.7 -> 58.9; 1.15 wins 22%",
+      "held": "seeds 41001-41048 x the same five (240 bouts each): wins 19% -> 25% (95% CI -0..+12 points), damage dealt 43.7 -> 53.6 (+4.5..+15.3), damage taken 65.8 -> 64.4 (-6.6..+3.9)",
+      "adopted": true,
+      "note": "教育ではなく体格の変更（ユーザーの判断、2026-12-23）。戦い方の案は 1 つも上回らず、負けの主因は体の重さだった。教育の値は 0.95 の体で練習した物のまま。docs/WEAPON_DEFENSE.md §37"
+    },
     {
       "kind": "education",
       "date": "2026-12-22",
