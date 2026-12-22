@@ -81,8 +81,21 @@ public sealed partial class BoxingGame
     /// <summary>歩の前: 筋書きの時計を進め、前触れの間の支えを動かし、終わった支えを離す。始め・休みの間は止まる（<see cref="MachinesRunning"/>）。</summary>
     private void AdvanceCollapse(float dt)
     {
-        if (_loads.Count == 0 || !MachinesRunning)
+        if (_loads.Count == 0)
         {
+            return;
+        }
+
+        if (!MachinesRunning)
+        {
+            foreach (var load in _loads)
+            {
+                if (load.Phase == LoadPhase.Warned)
+                {
+                    _world.SetKinematicVelocity(load.Anchor, Vector3.Zero, Vector3.Zero); // 休みの間も世界は進む: 止めないと支えが動き続け、再開の 1 歩で跳ね戻る
+                }
+            }
+
             return;
         }
 
@@ -105,6 +118,7 @@ public sealed partial class BoxingGame
             if (load.Elapsed >= load.Warn)
             {
                 load.Phase = LoadPhase.Released;
+                _world.SetKinematicVelocity(load.Anchor, Vector3.Zero, Vector3.Zero);
                 _world.RemoveConstraint(load.Weld, forget: true);
                 continue;
             }
@@ -191,16 +205,17 @@ public sealed partial class BoxingGame
     private readonly Dictionary<int, SiteBlow> _siteBlows = [];
     private readonly List<int> _siteFinished = [];
     private readonly Dictionary<Fighter, int> _siteStruck = [];
+    private int _siteStep;
 
     /// <summary>1 回の衝撃の終わりと見る、仕事の無い歩の数（手に持つ物の当たりの刻みの 2 回分より長い: 1 回の衝突が 2 つに割れない）。</summary>
     private const int SiteBlowGap = 6;
 
     /// <summary>仕掛けに打たれてから <paramref name="steps"/> 歩以内か（試験・観戦用）。</summary>
-    public bool StruckBySite(Fighter fighter, int steps) => _siteStruck.TryGetValue(fighter, out var since) && since <= steps;
+    public bool StruckBySite(Fighter fighter, int steps) => _siteStruck.TryGetValue(fighter, out var at) && _siteStep - at <= steps;
 
     /// <summary>
-    /// 会場の備え付け（鉄球・壁・崩れた物・その破片）が体に当たった 1 歩の仕事を、部位ごとの 1 回の衝撃に足す（<see cref="ResolveSiteBlows"/>）。仕事 = 接触の力積 × 近づく速さ
-    /// （体の側から見て失う相対運動のエネルギー）で、物が当たりの向きへ実際に動いている速さの分まで: 止まった瓦礫に足を押し付けても衝撃は溜まらない。
+    /// 会場の備え付け（鉄球・壁・崩れた物・その破片）が体に当たった 1 歩の仕事を、部位ごとの 1 回の衝撃に足す（<see cref="ResolveSiteBlows"/>）。仕事 = 当たりで失われる相対運動の
+    /// エネルギー（止まった接触は面の向きの力積 × 前後の速さの平均: 近づく速さ v で当たり、跳ね返り e で離れるので v (1 − e) / 2。切り抜けた接触は削るのに使った分）で、物が当たりの向きへ実際に動いている速さの分まで: 止まった瓦礫に足を押し付けても衝撃は溜まらない。
     /// </summary>
     private void NoteSiteHit(Weapon weapon, Fighter victim, VoxelPart part, Aigis.Physics.Voxels.VoxelContactResult hit)
     {
@@ -209,9 +224,10 @@ public sealed partial class BoxingGame
             return;
         }
 
-        var impulse = hit.ImpulseOnB.Length();
-        var pace = Vector3.Dot(PreStepVelocityAt(weapon.Body.BodyId, hit.Point), hit.Direction);
-        var energy = impulse * MathF.Min(hit.ApproachSpeed, MathF.Max(0f, pace));
+        var impulse = MathF.Abs(Vector3.Dot(hit.ImpulseOnB, hit.Normal));
+        var pace = Vector3.Dot(PreStepVelocityAt(weapon.Body.BodyId, hit.Point), -hit.Normal); // 物の側が、面へ向かって動いている速さ
+        var lost = hit.Stopped ? impulse * hit.ApproachSpeed * 0.5f * (1f - Aigis.Physics.Voxels.VoxelContact.Restitution) : hit.EnergySpent;
+        var energy = lost * Math.Clamp(pace / MathF.Max(hit.ApproachSpeed, 1e-3f), 0f, 1f);
         if (energy < SiteBlowMinimum)
         {
             return;
@@ -231,7 +247,7 @@ public sealed partial class BoxingGame
         blow.Impulse += impulse;
         blow.Energy += energy;
         blow.Speed = MathF.Max(blow.Speed, hit.ApproachSpeed);
-        _siteStruck[victim] = 0;
+        _siteStruck[victim] = _siteStep;
     }
 
     /// <summary>1 歩の仕事がこれ [J] より小さい触れ合い（載っている瓦礫の重さなど）は衝撃に足さない。</summary>
@@ -243,13 +259,15 @@ public sealed partial class BoxingGame
     /// </summary>
     private void ResolveSiteBlows()
     {
-        foreach (var fighter in _siteStruck.Keys.ToArray())
-        {
-            _siteStruck[fighter]++;
-        }
-
+        _siteStep++;
         if (_siteBlows.Count == 0)
         {
+            return;
+        }
+
+        if (RoundOver || Resting || Holding)
+        {
+            _siteBlows.Clear(); // 決着の後と休みの間は、床の衝撃（DetectCanvasImpacts）と同じに数えない
             return;
         }
 

@@ -175,13 +175,13 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary>振りのエネルギー [J]: 球の運動エネルギーと、いちばん低い所（吊り点の L 下）からの位置エネルギー。</summary>
+    /// <summary>振りのエネルギー [J]: 球の運動エネルギー（吊り点から見た速さ）と、いちばん低い所（吊り点の L 下）からの位置エネルギー。</summary>
     private float SwingEnergy(SwingRuntime s)
     {
         var state = _world.GetState(s.Ball.Body.BodyId);
         var mass = _world.GetMass(s.Ball.Body.BodyId);
         var height = s.Swing.Length + (state.Position.Y - s.Pivot.Y);
-        return (0.5f * mass * state.LinearVelocity.LengthSquared()) + (mass * MathF.Abs(_world.Gravity.Y) * MathF.Max(0f, height));
+        return (0.5f * mass * (state.LinearVelocity - s.PivotVelocity).LengthSquared()) + (mass * MathF.Abs(_world.Gravity.Y) * MathF.Max(0f, height));
     }
 
     /// <summary>歩の前: クレーンの運転（振りのエネルギーを保つ振れ幅のエネルギーへ、モーターの上限までで寄せる）と、ボットが読む鉄球の先読みを作り直す印。</summary>
@@ -207,10 +207,11 @@ public sealed partial class BoxingGame
                 continue;
             }
 
-            // 振る向きの速さ u と、それに直角な水平の速さ（横揺れ）w。
+            // 吊り点から見た、振る向きの速さ u と、それに直角な水平の速さ（横揺れ）w（旋回で一緒に動く分は揺れではない）。
             var along = s.Along;
-            var u = Vector3.Dot(state.LinearVelocity, along);
-            var sideways = (state.LinearVelocity with { Y = 0f }) - (along * u);
+            var swing = state.LinearVelocity - s.PivotVelocity;
+            var u = Vector3.Dot(swing, along);
+            var sideways = (swing with { Y = 0f }) - (along * u);
             var share = Math.Clamp((target - SwingEnergy(s)) / (SwingEnergyBand * target), -1f, 1f);
             var hookForce = mass * MathF.Abs(_world.Gravity.Y) * SwingHookTravel / s.Swing.Length; // フックを横へずらして出せる力の上限
             var drive = along * (share * CraneForce(u, hookForce, s.Swing.Power));

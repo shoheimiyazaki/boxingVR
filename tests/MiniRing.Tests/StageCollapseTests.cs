@@ -6,7 +6,7 @@ namespace MiniRing.Tests;
 
 /// <summary>
 /// 解体現場の崩れ（<see cref="VenueCollapse"/>）の物理を回す部分: 必ず前触れの後に離れること、真下の体に大怪我をさせること、避けていれば無傷なこと、
-/// 地形を読むボットの怪我が読まないボットより少ないこと、記録の再生。測った値の写しは持たず、順と同じビルドの中の比べで確かめる（CLAUDE.md §4.5）。
+/// 迫る物を読むボットが読まないボットより仕掛けに打たれないこと、記録の再生。測った値の写しは持たず、順と同じビルドの中の比べで確かめる（CLAUDE.md §4.5）。
 /// </summary>
 [TestClass]
 [TestCategory("slow")]
@@ -90,7 +90,42 @@ public sealed class StageCollapseTests
     }
 
     /// <summary>
-    /// 読めば避けられる: 同じ種の試合で、地形と迫る物を読むボットが仕掛けから受ける仕事は、読まないボットより少ない。
+    /// 前触れの途中でラウンドの間の休みに入っても、支えはその場で止まる: 休みの間に物の姿勢は変わらず、再開した後も跳ね戻らずに続きから下がる
+    /// （止め忘れると、休みの間に版が 1 m 余り下がり、再開の歩に 100 m/s を超える速さで引き戻された）。
+    /// </summary>
+    [TestMethod]
+    public void WarnedLoad_StaysPut_ThroughTheBreak()
+    {
+        var venue = VenueCatalog.Get("demolition");
+        var load = venue.Collapse!.Loads.First(l => l.Name == "ceiling-2");
+        var corners = new BoxingCorners("bout", s => new StationaryControl(BotCatalog.Create("swarmer", s)), s => new StationaryControl(BotCatalog.Create("champion", s)), VoxelGloves: true) with
+        {
+            Venue = venue with { Swings = [], Walls = [], Props = [], Collapse = venue.Collapse with { Loads = [load], FirstAt = 2f, Jitter = 0f, Warn = [2f, 2f] } },
+        };
+        using var game = new BoxingGame(seed: 1, corners: corners, rules: new MatchRules(RoundSeconds: 3f, Rounds: 2, BreakSeconds: 3f));
+        var (heights, resumed) = (new List<float>(), 0);
+        for (var i = 0; i < (int)(12f / Dt) && game.Loads[0].Phase != LoadPhase.Released; i++)
+        {
+            game.Step(default, Dt);
+            var view = game.Loads[0];
+            if (game.InBreak && view.Phase == LoadPhase.Warned)
+            {
+                heights.Add(view.Center.Y);
+            }
+            else if (heights.Count > 0 && view.Phase == LoadPhase.Warned)
+            {
+                resumed++;
+                Assert.IsLessThan(1f, view.Velocity.Length(), "再開した後も、支えは前触れの遅い動きのまま");
+            }
+        }
+
+        Assert.IsGreaterThan(100, heights.Count, "前触れの途中で休みに入っている");
+        Assert.IsGreaterThan(10, resumed, "休みの後に前触れの続きがある");
+        Assert.IsLessThan(0.01f, heights.Max() - heights.Min(), "休みの間は動かない");
+    }
+
+    /// <summary>
+    /// 読めば避けられる: 同じ種の試合で、迫る物を読むボットが仕掛けから受ける仕事は、迫る物だけを読まない（足場の縁は読む）ボットより少ない。
     /// </summary>
     [TestMethod]
     public void ReadingBots_TakeLessFromTheSite_ThanBlindOnes()
@@ -119,12 +154,12 @@ public sealed class StageCollapseTests
         return work;
     }
 
-    /// <summary>足の下の面も迫る物も見せない入力元。</summary>
+    /// <summary>迫る物だけを見せない入力元（足場の縁は見える）。</summary>
     private sealed class Blind(IFighterControl inner) : IFighterControl
     {
         private readonly IFighterControl _inner = inner;
 
-        public FighterCommand Read(in FighterSense sense, float dt) => _inner.Read(sense with { Terrain = null }, dt);
+        public FighterCommand Read(in FighterSense sense, float dt) => _inner.Read(sense with { Hazards = null }, dt);
 
         public void OnPunchLanded(Hand hand, float damage) => _inner.OnPunchLanded(hand, damage);
 
