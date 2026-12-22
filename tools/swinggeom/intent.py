@@ -6,15 +6,15 @@ swinggeom.analyze の結果 r に 'intent' を足す。どの段で外れたか�
 - 体: 記録の実際の刃。命令とのずれ（平均・最大）と、命令を何秒遅れて追っているか（遅れ）。
 - 結果: swinggeom の分け。
 攻め手: 命令の刃がその時の受け手の体に触れる道だったか（命令の道が外れていたのか、体が命令どおりに行かなかったのか）、間合い・速さの山・減速・自分の体への接触。
-受け手: 打ちが体へ向かうと見えた時（今の速さで 0.25 s 先まで直線に延ばすと体に入る）・守りを決めた時・命令の刃 / 構えの目標が道をふさいだ時・実際の刃がふさいだ時。
+受け手: 打ちが体へ向かうと見えた時（今までの動きから foresee.MODEL で 0.25 s 先まで延ばすと体に入る）・守りを決めた時・命令の刃 / 構えの目標が道をふさいだ時・実際の刃がふさいだ時。
 刃どうしで触れた打ち: 交わる角・触れた点が受け手の刃を滑った向き・受け手の刃が押し込まれた距離。
 """
 import json, math
 import numpy as np
+import foresee
 import swinggeom as sg
 
 DEFENSE_PATHS = ('受けの枠', '外し', '構え')
-HORIZON = 0.25
 
 
 def load_ledger(path):
@@ -24,16 +24,6 @@ def load_ledger(path):
         if r.get('kind') == 'sample':
             samples[r['side']].append(r)
     return samples
-
-
-def fighter_raw(path_geom):
-    """記録の行から、体ごとの頭・向き・腕の長さだけを時刻つきで読む（swinggeom.load は捨てる）。"""
-    out = {}
-    for line in open(path_geom, encoding='utf-8'):
-        r = json.loads(line)
-        if r.get('kind') != 'step' or 'f' not in r: continue
-        out[round(r['t'], 4)] = [(np.array(f['head']), f['yaw'], f['reach']) if 'head' in f else None for f in r['f']]
-    return out
 
 
 def to_world(hv, pose):
@@ -82,15 +72,10 @@ def tracking(frames, side, cmd, t0, t1):
 def command_reaches(frames, cmd, a, v):
     """命令の刃が、その時の受け手の体に入っていたか（最初の時刻と部位）と、命令の刃と体の最も近い距離。"""
     best = (1e9, None, None)
-    for t, g, tp in cmd:
-        parts = frames[sg.at(frames, t)]['f'][v]['parts']
-        for p in [g + (tp - g) * (i / (sg.NSEG - 1)) for i in range(sg.NSEG)]:
-            for part in parts:
-                if part['d']: continue
-                if sg.in_box(p, part, sg.PAD_BODY):
-                    return {'t': round(t, 3), 'part': sg.pname(part), 'gap_m': 0.0}
-                d = sg.box_dist(p, part)
-                if d < best[0]: best = (d, part, t)
+    for step in cmd:
+        th, part, gap = sg.first_body_hit([step], frames[sg.at(frames, step[0])]['f'][v]['parts'])
+        if th is not None: return {'t': round(th, 3), 'part': sg.pname(part), 'gap_m': 0.0}
+        if gap < best[0]: best = (gap, part, step[0])
     return {'t': None, 'part': sg.pname(best[1]), 'gap_m': round(best[0], 3), 'closest_t': None if best[2] is None else round(best[2], 3)}
 
 
@@ -104,20 +89,13 @@ def cover_run(times_ok):
 
 
 def threat_seen(frames, a, v, ts, t_end):
-    """各歩で打ち手の刃（鍔・切っ先）を今の速さで HORIZON 秒まで直線に延ばし、その時の受け手の体に入るか。最後まで続く区間の始まり。"""
+    """各歩で打つ物を今までの動きだけから HORIZON 秒先まで延ばし（foresee.MODEL）、その時の受け手の体に入るか。最後まで続く区間の始まり。"""
     res = []
-    for i in range(sg.at(frames, ts), sg.at(frames, t_end) + 1):
-        if i == 0: continue
-        if i < 2: continue
-        w0, wa, wb = frames[i - 2]['f'][a]['w'], frames[i - 1]['f'][a]['w'], frames[i]['f'][a]['w']
-        if w0 is None or wa is None or wb is None: res.append((frames[i]['t'], False)); continue
-        dt = frames[i]['t'] - frames[i - 1]['t']
-        # 今の速さと加速度で延ばす（弧の振りは曲がる。直線だと切っ先が外へ逃げる）
-        vg, vt = (wb['guard'] - wa['guard']) / dt, (wb['tip'] - wa['tip']) / dt
-        ag, at_ = (wb['guard'] - 2 * wa['guard'] + w0['guard']) / dt ** 2, (wb['tip'] - 2 * wa['tip'] + w0['tip']) / dt ** 2
-        steps = [(frames[i]['t'] + s, wb['guard'] + vg * s + 0.5 * ag * s * s, wb['tip'] + vt * s + 0.5 * at_ * s * s) for s in np.linspace(0, HORIZON, 16)]
-        th, _, _ = sg.first_body_hit(steps, frames[i]['f'][v]['parts'])
-        res.append((frames[i]['t'], th is not None))
+    for i in range(max(2, sg.at(frames, ts)), sg.at(frames, t_end) + 1):
+        ws = [frames[j]['f'][a]['w'] for j in (i - 2, i - 1, i)]
+        if any(w is None for w in ws): res.append((frames[i]['t'], False)); continue
+        steps = foresee.predict(foresee.MODEL, ws, frames[i]['t'] - frames[i - 1]['t'])
+        res.append((frames[i]['t'], sg.first_body_hit(steps, frames[i]['f'][v]['parts'])[0] is not None))
     return cover_run(res)
 
 
@@ -292,7 +270,9 @@ def analyze(r, frames, events, samples, poses):
             else: start = None
         decided = active = start
     # 要る時間: 決めた時の実際の切っ先から命令の切っ先までの距離を、この試合で受け手の切っ先が出した一番の速さで割る
-    vmax = max((float(np.linalg.norm(f['f'][v]['w']['tipv'])) for f in frames if f['f'][v]['w'] is not None), default=0.0)
+    if ('vmax', v) not in frames.cache:
+        frames.cache[('vmax', v)] = max((float(np.linalg.norm(f['f'][v]['w']['tipv'])) for f in frames if f['f'][v]['w'] is not None), default=0.0)
+    vmax = frames.cache[('vmax', v)]
     need = None
     t_dec = active if active is not None else decided
     if t_dec is not None and vmax > 0:
@@ -321,6 +301,54 @@ def rel(x, t_end):
     return '-' if x is None else f"{x - t_end:+.2f} s"
 
 
+def attack_stage(r, o):
+    """攻めがどの段で決まったか (名前, 言葉)。名前は集計の区分。"""
+    out, A = r['outcome'], o['attacker']
+    q = A.get('quality') or {}
+    speed = f"速さの山 {q.get('peak_mps', '-')} m/s のうち {q['kept_speed']:.0%} で当てた" if q.get('kept_speed') is not None else ''
+    if r['actual']['hit'] is not None:
+        return ('入った', '入った（' + speed + '）')
+    if out.startswith('押し当て'):
+        return ('振れていない', '振らずに押し当てただけ')
+    cmd = A.get('target_reaches') or A.get('command_reaches')
+    short = f"。命令も体まで {cmd['gap_m']} m 足りない" if cmd and cmd['t'] is None and cmd['gap_m'] < 1e8 else ''
+    if 'で止めた' in out or '触れて外れた' in out:
+        return ('受けられた', out + short)
+    if out.startswith('かわした'):
+        return ('かわされた', f"振りの始まりの体には入る道だったが、相手が {r.get('aimed_part_moved_m') or 0:.2f} m 動いた" + short)
+    if out.startswith('体に触れた'):
+        return ('削れない当たり', '体に触れたが削れない（' + speed + '）' + short)
+    if cmd is None:
+        return ('道が外れた（命令は不明）', '実際の道が体に入らない（脚の命令は記録に無い）')
+    if short:
+        return ('命令が届かない', f"命令の目標が体（{cmd['part']}）まで {cmd['gap_m']} m 足りない（技の経路・間合いの段）")
+    return ('体が命令どおり行かない', f"命令は体（{cmd['part']}）に入る道だったが、実際の道が外れた（体の追従・経路の速さの段）")
+
+
+def defense_stage(r, o):
+    """受けがどの段で決まったか (名前, 言葉)。入らなかった打ちは分けのまま。"""
+    t_end, V = r['contact'], o['victim']
+    if r['actual']['hit'] is None:
+        out, moved = r['outcome'], r.get('aimed_part_moved_m')
+        name = ('受けた' if 'で止めた' in out or '触れて外れた' in out else 'かわした' if out.startswith('かわした')
+                else '相手が外した' if out.startswith('道が外れ') else '触れただけ')
+        return (name, f"入らなかった: {out}" + (f"（狙われた部位は振りの間に {moved:.2f} m 動いた）" if moved is not None else ''))
+    t_dec = V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']
+    if V['actual_covers'] is not None:
+        return ('ふさいだが入った', f"刃・盾・手の物は {rel(V['actual_covers'], t_end)} から道をふさいでいたが入った")
+    if t_dec is not None and V.get('need_s') is not None and t_end - t_dec < V['need_s']:
+        return ('決めるのが遅い', '決めた時には、最速で動かしても間に合わない' + (f"。体へ向かうと見えたのは {rel(V['threat_seen'], t_end)}" if V['threat_seen'] is not None else ''))
+    if V['command_covers'] is not None:
+        return ('体が届かない', '命令はふさいでいたが、体（刃）が届かなかった')
+    if V['guard_target_covers'] is not None:
+        return ('命令が別', '構えの目標はふさぐ形だったが、命令がそこへ向いていなかった（技など別の命令を出していた）')
+    if V['decided_defense'] is not None:
+        return ('置き所', '守りを決めたが、命令も目標も道をふさがない置き所だった')
+    if V['threat_seen'] is not None:
+        return ('決めていない', f"体へ向かうと {rel(V['threat_seen'], t_end)} から見えていたが、守りを決めていない")
+    return ('見えない', '当たるまで、動きの続きからは体へ入ると見えなかった（振り出しが急・受け手が寄った）')
+
+
 def diagnose(r, o):
     """どの段で外れたかを言葉に（数の比べだけ。閾値は表示の区切りで、判定には使わない量を並べる）。"""
     t_end = r['contact']; A, V = o['attacker'], o['victim']
@@ -342,7 +370,7 @@ def diagnose(r, o):
         if ht: lines.append(f"{name}の手（{'左' if ht['hand'] == 'L' else '右'}）は命令の目標を" + (f" 探した 0.5 s の遅れでも追えていない（命令の道と体の道の形が違う）" if ht.get('lag_at_edge') else f" {ht['lag_s']:.2f} s 遅れて追い") + f"、ずれ平均 {ht['mean_m']} m（最も合う遅れで {ht['mean_at_lag_m']} m）、最大 {ht['max_m']} m")
     if A.get('tracking'):
         tr = A['tracking']; lines.append(f"攻めの体は命令の刃を" + (" 探した 0.5 s の遅れでも追えていない（命令の道と体の道の形が違う）" if tr.get('lag_at_edge') else f" {tr['lag_s']:.2f} s 遅れて追い") + f"、切っ先のずれ平均 {tr['mean_m']} m（最も合う遅れで {tr['mean_at_lag_m']} m）、最大 {tr['max_m']} m")
-    lines.append("受け: 見えた（今の速さと加速度で 0.25 s 先に体へ入る）" + rel(V['threat_seen'], t_end) + "、守り（構え・受け・外し）に入った " + rel(V['decided_defense'], t_end) + "、受け・外しを決めた " + rel(V.get('decided_active'), t_end)
+    lines.append("受け: 見えた（今の動きの続きで 0.25 s 先に体へ入る）" + rel(V['threat_seen'], t_end) + "、守り（構え・受け・外し）に入った " + rel(V['decided_defense'], t_end) + "、受け・外しを決めた " + rel(V.get('decided_active'), t_end)
                  + "、命令の刃がふさいだ " + rel(V['command_covers'], t_end) + "、構えの目標がふさいだ " + rel(V['guard_target_covers'], t_end)
                  + "、実際の刃・盾がふさいだ " + rel(V['actual_covers'], t_end))
     if V.get('tracking'):
@@ -350,25 +378,8 @@ def diagnose(r, o):
     t_dec = V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']
     if V.get('need_s') is not None:
         lines.append(f"受けの刃を命令の所へ運ぶのに要る時間 {V['need_s']:.2f} s（この試合の受けの切っ先の最速 {V['victim_tip_max_mps']} m/s で）、決めてから当たるまで {t_end - t_dec:.2f} s")
-    landed = r['actual']['hit'] is not None
-    if not landed:
-        moved = r.get('aimed_part_moved_m')
-        lines.append(f"→ 入らなかった: {r['outcome']}" + (f"（狙われた部位は振りの間に {moved:.2f} m 動いた）" if moved is not None else ''))
-    elif V['actual_covers'] is None:
-        if t_dec is not None and V.get('need_s') is not None and t_end - t_dec < V['need_s']:
-            lines.append("→ 決めた時には、最速で動かしても間に合わない（判断の遅れの段）" + ("。打ちが体へ向かうと見えたのは " + rel(V['threat_seen'], t_end) if V['threat_seen'] is not None else ''))
-        elif V['command_covers'] is not None:
-            lines.append("→ 命令はふさいでいたが、体（刃）が届かなかった（体の段）")
-        elif V['guard_target_covers'] is not None:
-            lines.append("→ 構えの目標はふさぐ形だったが、命令がそこへ向いていなかった（脳が技など別の命令を出していた段）")
-        elif V['decided_defense'] is not None:
-            lines.append("→ 守りを決めたが、命令も目標も道をふさがない置き所だった（置き所の段）")
-        elif V['threat_seen'] is not None:
-            lines.append("→ 打ちは体へ向かうと見えていたが、守りを決めていない（読み・判断の段）")
-        else:
-            lines.append("→ 0.25 s 先まで延ばしても体へ入ると見えないまま当たった（予見できない打ち、または受け手が寄った）")
-    else:
-        lines.append(f"→ 刃・盾は {rel(V['actual_covers'], t_end)} から道をふさいでいたが入った（刃どうしの力学: 下の行）" if o.get('blade_on_blade') else f"→ 刃・盾は {rel(V['actual_covers'], t_end)} から道をふさいでいたが入った")
+    lines.append('→ 攻め: ' + attack_stage(r, o)[1])
+    lines.append('→ 受け: ' + defense_stage(r, o)[1])
     b = o.get('blade_on_blade')
     if b:
         lines.append(f"刃どうし: 打ちの動きと受けの刃の軸の角 {b['cross_deg']:.0f}°（90° = 真横から受けた）、刃と刃の角 {b['blades_deg']:.0f}°、触れた点は受けの刃の {b['slide_from_guard'][0]:.0%} → {b['slide_from_guard'][1]:.0%}（0.05 s 後、0 = 鍔）、受けの刃が頭へ押し込まれた {b['pushed_toward_head_m']:+.3f} m（触れた所は頭から {b['victim_contact_dist_to_head_m']} m）")

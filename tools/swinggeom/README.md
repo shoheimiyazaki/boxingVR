@@ -7,7 +7,10 @@ dotnet run --project games/MiniRing.Arena -c Release -- weaponexcitement --only 
 py -3 tools/swinggeom/swinggeom.py <場所>/edgar-jin-9108.geom.jsonl --list                 # 打ちの一覧（刃が体・刃・拳・盾に触れた所）
 py -3 tools/swinggeom/swinggeom.py <場所>/edgar-jin-9108.geom.jsonl --at 7.05 --attacker 0   # 1 本: .geom.md / .geom.json / .geom.png
 py -3 tools/swinggeom/labelset.py <key.json> <geom の場所> <human.txt> <出力>               # ラベルの組をまとめて（table.md）
-py -3 tools/swinggeom/survey.py <場所>/x.geom.jsonl                                       # 1 試合の打ちを全部読んで 1 表に（x.survey.md）
+py -3 tools/swinggeom/survey.py "<場所>/*.geom.jsonl" [--jobs 4]                           # 試合の打ちを全部読んで表に（x.survey.md・x.survey.jsonl）
+py -3 tools/swinggeom/tally.py <場所> [--compare <後の場所>]                                # 選手ごとに段を数える・前後を比べる
+py -3 tools/swinggeom/strikes.py --pairs jin:konrad [--host tower32]                      # 撮る → 読む → 数えるを 1 つで（ふつうはこれ）
+py -3 tools/swinggeom/foresee.py "<場所>/*.geom.jsonl"                                     # 先読みの模型の比べ（適合率・再現率）
 ```
 
 答えること（脳の状態は使わない）:

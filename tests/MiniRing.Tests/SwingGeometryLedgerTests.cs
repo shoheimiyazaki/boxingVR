@@ -86,5 +86,33 @@ public sealed class SwingGeometryLedgerTests
         Assert.IsTrue(hits > 0, "当たりの出来事が記録に残る");
     }
 
+    /// <summary>手の左右の名前が、同じ側の前腕と同じであること（形式 3 までは逆で、蹴りの脚を取り違えて読んでいた）。</summary>
+    [TestMethod]
+    public void HandNamesMatchTheForearmOfTheSameSide()
+    {
+        var red = CharacterRoster.Get("narong");
+        var blue = CharacterRoster.Get("dmitri");
+        using var game = new BoxingGame(seed: 501, corners: CharacterBout.For(red, blue, 501));
+        using var text = new StringWriter();
+        var geom = new SwingGeometryLedger(game, text);
+        for (var i = 0; i < 30; i++)
+        {
+            game.Step(default, Dt);
+            geom.Observe((i + 1) * Dt);
+        }
+
+        using var doc = JsonDocument.Parse(text.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries)[^1]);
+        foreach (var f in doc.RootElement.GetProperty("f").EnumerateArray())
+        {
+            var forearms = f.GetProperty("parts").EnumerateArray().Where(p => p.GetProperty("k").GetString() == "Forearm").ToList();
+            foreach (var hand in f.GetProperty("hands").EnumerateObject())
+            {
+                var wrist = Vec(hand.Value.GetProperty("grip"));
+                var nearest = forearms.MinBy(p => Vector3.Distance(wrist, Vec(p.GetProperty("c"))));
+                Assert.AreEqual(nearest.GetProperty("s").GetString(), hand.Name);
+            }
+        }
+    }
+
     private static Vector3 Vec(JsonElement a) => new(a[0].GetSingle(), a[1].GetSingle(), a[2].GetSingle());
 }

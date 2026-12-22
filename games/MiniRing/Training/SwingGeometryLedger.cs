@@ -15,7 +15,7 @@ namespace MiniRing.Training;
 public sealed class SwingGeometryLedger
 {
     /// <summary>行の形の版（読む側が確かめる）。</summary>
-    public const int Format = 3; // 2: 体ごとの頭・向き・腕の長さ（守りの台帳とつなぐ）。3: 手にはめた物の線分・拳 / 蹴りの当たり・はめる物の接触の名前 f
+    public const int Format = 4; // 4: 手の左右を体（部位）の左右とそろえた（形式 3 までは手だけ逆。読む側 tools/swinggeom が直す）。 2: 体ごとの頭・向き・腕の長さ（守りの台帳とつなぐ）。3: 手にはめた物の線分・拳 / 蹴りの当たり・はめる物の接触の名前 f
 
     private readonly BoxingGame _game;
     private readonly TextWriter _out;
@@ -80,9 +80,9 @@ public sealed class SwingGeometryLedger
         sb.Append(",\"yaw\":").Append(F(f.Frame.YawRadians)).Append(",\"reach\":").Append(F(f.ArmReach));
         // 入力の契約（FighterCommand）の手の目標（世界）と握り: どの入力元（ボクサー・剣士・VR）でも同じ形で、命令と体のずれを読む。名前は本人から見た手。
         var cmd = f.LastCommand;
-        sb.Append(",\"cmd\":{\"R\":"); V(sb, f.Frame.LocalToWorld(cmd.Left.TargetLocal));
-        sb.Append(",\"L\":"); V(sb, f.Frame.LocalToWorld(cmd.Right.TargetLocal));
-        sb.Append(",\"gripR\":").Append(cmd.Left.Grip ? 1 : 0).Append(",\"gripL\":").Append(cmd.Right.Grip ? 1 : 0).Append('}');
+        sb.Append(",\"cmd\":{\"L\":"); V(sb, f.Frame.LocalToWorld(cmd.Left.TargetLocal));
+        sb.Append(",\"R\":"); V(sb, f.Frame.LocalToWorld(cmd.Right.TargetLocal));
+        sb.Append(",\"gripL\":").Append(cmd.Left.Grip ? 1 : 0).Append(",\"gripR\":").Append(cmd.Right.Grip ? 1 : 0).Append('}');
         sb.Append(",\"tech\":\"").Append(TechniqueText(f)).Append('"');
         sb.Append(",\"parts\":[");
         var first = true;
@@ -136,7 +136,7 @@ public sealed class SwingGeometryLedger
             var wrist = ws.Position + Vector3.Transform(Weapon.GripOf(worn.Kind, mirrored), ws.Orientation);
             var knuckle = ws.Position + Vector3.Transform(Weapon.TipOf(worn.Kind), ws.Orientation);
             var v = ws.LinearVelocity + Vector3.Cross(ws.AngularVelocity, knuckle - ws.Position);
-            sb.Append(firstHand ? "" : ",").Append('"').Append(hand == Hand.Left ? "R" : "L").Append("\":{\"kind\":\"").Append(worn.Kind).Append("\",\"grip\":");
+            sb.Append(firstHand ? "" : ",").Append('"').Append(hand == Hand.Left ? "L" : "R").Append("\":{\"kind\":\"").Append(worn.Kind).Append("\",\"grip\":");
             firstHand = false;
             V(sb, wrist);
             sb.Append(",\"tip\":"); V(sb, knuckle);
@@ -166,12 +166,12 @@ public sealed class SwingGeometryLedger
                 var parts = new List<string>(4);
                 if (boxer.CurrentTechnique(Hand.Left) is { } left)
                 {
-                    parts.Add($"R:{left}");
+                    parts.Add($"L:{left}");
                 }
 
                 if (boxer.CurrentTechnique(Hand.Right) is { } right)
                 {
-                    parts.Add($"L:{right}");
+                    parts.Add($"R:{right}");
                 }
 
                 if (boxer.CurrentKick is { } kick)
@@ -233,7 +233,7 @@ public sealed class SwingGeometryLedger
         Vector3 W(Vector3 local) => ws.Position + Vector3.Transform(local, ws.Orientation);
         var tipWorld = W(tipNow);
         var tipVel = ws.LinearVelocity + Vector3.Cross(ws.AngularVelocity, tipWorld - ws.Position);
-        sb.Append("{\"kind\":\"").Append(held.Kind).Append("\",\"hand\":\"").Append(hand == Hand.Left ? "R" : "L").Append('"');
+        sb.Append("{\"kind\":\"").Append(held.Kind).Append("\",\"hand\":\"").Append(hand == Hand.Left ? "L" : "R").Append('"');
         sb.Append(",\"grip\":"); V(sb, W(grip));
         sb.Append(",\"guard\":"); V(sb, W(new Vector3(guardX, grip.Y, grip.Z)));
         sb.Append(",\"tip\":"); V(sb, tipWorld);
@@ -305,7 +305,7 @@ public sealed class SwingGeometryLedger
 
             // 拳・蹴り・肘の当たり（手・脚の名前は本人から見た左右）
             Sep(sb);
-            sb.Append("{\"e\":\"punch\",\"a\":").Append(a).Append(",\"v\":").Append(v).Append(",\"hand\":\"").Append(h.Hand == Hand.Left ? "R" : "L")
+            sb.Append("{\"e\":\"punch\",\"a\":").Append(a).Append(",\"v\":").Append(v).Append(",\"hand\":\"").Append(h.Hand == Hand.Left ? "L" : "R")
                 .Append("\",\"zone\":\"").Append(h.Zone).Append("\",\"speed\":").Append(F(h.Speed)).Append(",\"mass\":").Append(F(h.ImpactMass))
                 .Append(",\"share\":").Append(F(h.BodyShare)).Append(",\"kick\":").Append(h.Kick ? 1 : 0).Append(",\"elbow\":").Append(h.Elbow ? 1 : 0).Append(",\"p\":"); V(sb, h.Point);
             sb.Append('}');
@@ -364,7 +364,7 @@ public sealed class SwingGeometryLedger
                 if (_game.GloveOf(f, hand) is { } worn && worn.Body == body)
                 {
                     // 盾は s、ほかのはめる物（グローブ・拳・カタール…）は f と本人から見た手
-                    return worn.Kind == WeaponKind.Shield ? $"s{side}" : $"f{side}{(hand == Hand.Left ? "R" : "L")}";
+                    return worn.Kind == WeaponKind.Shield ? $"s{side}" : $"f{side}{(hand == Hand.Left ? "L" : "R")}";
                 }
             }
 
