@@ -48,6 +48,9 @@ internal static class OneCutLab
     /// <summary>刃が振られていると数える、首のそばの点の速さ [m/s]（計測台で肉が切れ始める 4〜6 m/s、docs/BLADE_CUT_STUDY.md）。</summary>
     private const float NeckSwingSpeed = 5f;
 
+    /// <summary>首の手前と数える、首の真ん中からの距離 [m]（首と肩の皮の外。首の太さの半分 6 cm + 1 歩で進む 15 cm の半分ほど）。</summary>
+    private const float NeckEntry = 0.12f;
+
     /// <summary>首の真ん中（頭の部位の中の脊髄のセルの重心、頭のローカル）。</summary>
     private static Vector3? NeckLocal(Fighter foe)
     {
@@ -71,7 +74,7 @@ internal static class OneCutLab
         return n > 0 ? sum / n : null;
     }
 
-    private static NeckMiss? Near(BoxingGame game, Weapon sword, Fighter foe, Vector3 neckLocal, float at)
+    private static NeckMiss Near(BoxingGame game, Weapon sword, Fighter foe, Vector3 neckLocal, float at)
     {
         var h = game.World.GetState(foe.Parts.Head);
         var neck = h.Position + Vector3.Transform(neckLocal, h.Orientation);
@@ -80,11 +83,6 @@ internal static class OneCutLab
         var along = Math.Clamp((Vector3.Transform(neck - s.Position, Quaternion.Conjugate(s.Orientation)).X - grip) / (tip - grip), 0f, 1f);
         var point = s.Position + Vector3.Transform(new Vector3(grip + (along * (tip - grip)), 0f, 0f), s.Orientation);
         var v = s.LinearVelocity + Vector3.Cross(s.AngularVelocity, point - s.Position);
-        if (v.Length() < NeckSwingSpeed)
-        {
-            return null;
-        }
-
         var forward = Vector3.Normalize((foe.ChestPosition - game.Player.ChestPosition) with { Y = 0f });
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
         var d = point - neck;
@@ -122,7 +120,7 @@ internal static class OneCutLab
         var (early, startGap, armAt) = (0, float.NaN, float.NaN);
         var technique = Technique(who, job);
         var swing = technique.Motion.Duration; // 1 振りの長さ（構えへ戻る所まで）。その後の跳ね返りや倒れ込みは、首への近さに数えない
-        var (near, neckLocal) = ((NeckMiss?)null, (Vector3?)null);
+        var (near, entry, neckLocal) = ((NeckMiss?)null, (NeckMiss?)null, (Vector3?)null);
         List<string> detached = [];
         var (neckLeft, armOff, cause) = (1f, false, (string?)null);
         var outcome = SwordPractice.Swing(who, style, technique, job.Seed, SwordPractice.Victim(job.Victim), (game, t, active) =>
@@ -146,9 +144,14 @@ internal static class OneCutLab
             {
                 Touch(game, sword, foe, at, touches);
                 neckLocal ??= NeckLocal(foe);
-                if (at <= swing && neckLocal is { } neck && !foe.IsDetachedPart(foe.Parts.Head) && Near(game, sword, foe, neck, at) is { } n && !(near?.Distance <= n.Distance))
+                if (at <= swing && neckLocal is { } neck && !foe.IsDetachedPart(foe.Parts.Head) && Near(game, sword, foe, neck, at) is var n)
                 {
-                    near = n;
+                    // 肉に入った刃は止められていくので、速さと刃筋は首の手前へ入った瞬間の値で残す（いちばん近い瞬間の値では、深く入った振りほど遅く見える）。
+                    entry = n.Distance >= NeckEntry ? null : entry ?? n;
+                    if (!(near?.Distance <= n.Distance) && n.Speed >= NeckSwingSpeed || (entry == n && !(near?.Distance < NeckEntry)))
+                    {
+                        near = entry is { } e ? n with { Speed = e.Speed, EdgeDegrees = e.EdgeDegrees } : n;
+                    }
                 }
             }
 

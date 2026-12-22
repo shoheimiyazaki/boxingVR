@@ -65,6 +65,17 @@ public sealed class AimTests
     }
 
     [TestMethod]
+    public void Inset_MovesTheAimFromThePartTowardTheChest()
+    {
+        // 首という部位は無い: 頭と胸の間を、寄せる割合で狙う。0 なら部位そのもの（今までの狙い）、1 なら胸。
+        var sense = Opponent(1.69f);
+        var (head, chest) = (MotionAim.TargetPoint(sense, BodyPartKind.Head), MotionAim.TargetPoint(sense, BodyPartKind.Chest));
+        Assert.AreEqual(head, MotionAim.TargetPoint(sense, BodyPartKind.Head, 0f));
+        Assert.AreEqual(0f, Vector3.Distance(Vector3.Lerp(head, chest, 0.5f), MotionAim.TargetPoint(sense, BodyPartKind.Head, 0.5f)), 1e-5f);
+        Assert.AreEqual(0f, Vector3.Distance(chest, MotionAim.TargetPoint(sense, BodyPartKind.Head, 1f)), 1e-5f);
+    }
+
+    [TestMethod]
     public void AnAimedStrike_FollowsTheTargetsPosture()
     {
         // 同じ技・同じ「頭」の狙いでも、相手が屈んでいれば打ちの通り道は下を通る。
