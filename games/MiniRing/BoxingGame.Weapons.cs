@@ -1728,6 +1728,7 @@ public sealed partial class BoxingGame
         var heldPoses = ContactPoses;
         var heldDue = _contactSweepDue;
         // 接触で折れた破片は、この歩の後で加わる（今の歩の前の姿勢を持たない）。
+        _contactStamp++;
         var weapons = _weaponScratch;
         weapons.Clear();
         weapons.AddRange(_weapons);
@@ -1824,6 +1825,7 @@ public sealed partial class BoxingGame
                         var pair = pairs[touchedAt];
                         var clashAfterStart = StepProfile.Begin();
                         Clash(weapon, other, pair.A, pair.B, clash);
+                        _contactStamp++;
                         StepProfile.End(StepProfile.Slot.ClashAfter, clashAfterStart);
                         pushed = true;
                         (fromA, fromB, resumeA) = (pairAt[touchedAt].A, pairAt[touchedAt].B + 1, pair.A);
@@ -1897,10 +1899,14 @@ public sealed partial class BoxingGame
                 partsBefore = _beforeSelf;
             }
 
-            // 部位の一覧の写し（接触で破片が増えても、この歩の分だけを回す）。
+            // 部位の一覧の写し（接触で破片が増えても、この歩の分だけを回す）。持ち主でない人から遠い物は、部位を 1 つも調べない（空の一覧。関節のつなぎは下で別に見る）。
+            var reachable = holds || deadHand is not null || MayReach(weapon, weaponBefore, fighter, partsBefore);
             var parts = _partScratch;
             parts.Clear();
-            fighter.Voxels?.AddContactParts(parts); // 顔の層は頭の格子の直前（同じ剛体: 外の層から先に当たる）
+            if (reachable)
+            {
+                fighter.Voxels?.AddContactParts(parts); // 顔の層は頭の格子の直前（同じ剛体: 外の層から先に当たる）
+            }
 
             // 組（格子 × 部位）の列を作って、最初に触れた組まで一度に解く（VoxelContact.ResolveFirst。触れない組は何も変えない）。触れた組の後始末
             // （Cut）をしてから、続きの組を今の状態で作り直す。触れた部位の残りの格子は、その部位を見始めたときの判断（振り分け・歩の前の姿勢）のまま
@@ -2001,6 +2007,7 @@ public sealed partial class BoxingGame
                 pushedBody = hit.Stopped ? struck.Body.BodyId : pushedBody; // 顔の層で止まらず潰し抜けた打撃は、下の頭蓋骨にも腕の押す力を運ぶ
                 _disturbed.Add(weapon);
                 Cut(weapon, pairs[touchedAt].A, fighter, struck, hit);
+                _contactStamp++;
                 (fromPart, fromGrid, resumeBefore, resuming) = (touchedPart, touchedGrid + 1, pairs[touchedAt].BBefore, true);
             }
 
@@ -2089,6 +2096,7 @@ public sealed partial class BoxingGame
             }
 
             CutBridge(weapon, victim, bridge, hit);
+            _contactStamp++;
         }
     }
 

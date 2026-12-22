@@ -191,6 +191,8 @@ public static class StepProfile
         PairLimbRows,
         /// <summary>Locomotion のうち、対の道の足ごとの床の力の配り（<c>WrenchDistribution.Solve</c>）。</summary>
         PairSolve,
+        /// <summary>Locomotion のうち、着いた両足の点へ床の力を配る（<c>StanceSplit.Distribute</c>）。</summary>
+        StanceSplit,
         /// <summary>FighterStanding のうち、足の裏以外が持つ体重の測り（<c>MeasureNonFootBearing</c>。<c>DownBearingShare</c> を使う体だけ）。</summary>
         DownBearing,
         /// <summary>PostWounds のうち、傷口の光（<c>WoundGlow.Step</c>）。</summary>
