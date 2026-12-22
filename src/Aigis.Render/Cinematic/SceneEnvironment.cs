@@ -45,6 +45,12 @@ public sealed record SceneEnvironment
     /// <inheritdoc cref="ShadowMin"/>
     public Vector3 ShadowMax { get; init; } = new(10f);
 
+    /// <summary>
+    /// How far beyond that box, toward the light, things still cast into it (world units): a roof high above the picture shuts out the
+    /// sun and the rain without the map having to grow, and lose its grain, to hold it.
+    /// </summary>
+    public float ShadowCasterReach { get; init; }
+
     /// <summary>The sky picture; also the ambient light and the reflections.</summary>
     public SkyPanorama? Sky { get; init; }
 

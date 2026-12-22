@@ -146,6 +146,7 @@ public static class StageAssets
     private const string ModelPrefix = "MiniRing.Assets.StageVox.";
 
     private static readonly ConcurrentDictionary<string, Lazy<SkyPanorama>> Skies = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<(string Name, float Saturation, float Contrast, Vector3 Tint), Lazy<SkyPanorama>> Graded = new();
     private static readonly ConcurrentDictionary<string, Lazy<StageModelMesh>> Models = new(StringComparer.Ordinal);
 
     public static IReadOnlyList<string> SkyNames => Names(SkyPrefix, ".png");
@@ -158,6 +159,11 @@ public static class StageAssets
         using var stream = Open($"{SkyPrefix}{n}.png", "空", n, SkyNames);
         return SkyPanorama.FromEncoded(TextureData.FromPng(stream));
     })).Value;
+
+    /// <summary>彩度・締まり・色味を変えた空（同じ値なら同じ物を返す: GPU の写しは参照で引く）。</summary>
+    public static SkyPanorama Sky(string name, float saturation, float contrast, Vector3 tint) => saturation == 1f && contrast == 1f && tint == Vector3.One
+        ? Sky(name)
+        : Graded.GetOrAdd((name, saturation, contrast, tint), k => new Lazy<SkyPanorama>(() => Sky(k.Name).Graded(k.Saturation, k.Contrast, k.Tint))).Value;
 
     /// <summary>マスの立体。</summary>
     public static StageModelMesh Model(string name) => Models.GetOrAdd(name, n => new Lazy<StageModelMesh>(() =>

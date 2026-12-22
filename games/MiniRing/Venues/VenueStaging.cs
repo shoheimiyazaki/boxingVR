@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Aigis.Render.Cinematic;
+using MiniRing.Weapons;
 
 namespace MiniRing.Venues;
 
@@ -14,7 +15,7 @@ public sealed record VenueStaging
     /// <summary>この見せ方を使う会場の id。</summary>
     public IReadOnlyList<string> Venues { get; init; } = [];
 
-    /// <summary>空の絵（<see cref="StageAssets.Sky"/>）。null なら <see cref="SkyColor"/> の一色。</summary>
+    /// <summary>空の絵（<see cref="StageAssets.Sky(string)"/>）。null なら <see cref="SkyColor"/> の一色。</summary>
     public string? Sky { get; init; }
 
     public float[] SkyColor { get; init; } = [0.02f, 0.02f, 0.03f];
@@ -23,6 +24,13 @@ public sealed record VenueStaging
     public float SkyTurn { get; init; }
 
     public float SkyIntensity { get; init; } = 1f;
+
+    /// <summary>空の彩度・締まり（1 = 絵のまま）と、掛ける色。空から来る光・反射にも同じ物が効く。</summary>
+    public float SkySaturation { get; init; } = 1f;
+
+    public float SkyContrast { get; init; } = 1f;
+
+    public float[] SkyTint { get; init; } = [1f, 1f, 1f];
 
     /// <summary>空のマスの大きさ [°]（0 = なめらか）。</summary>
     public float SkyCell { get; init; }
@@ -49,6 +57,9 @@ public sealed record VenueStaging
 
     /// <summary>会場の部品（<see cref="VenuePiece.Name"/>。末尾の <c>*</c> で前方一致）の見た目の差し替え。上から順に、書いてある値だけを重ねる。</summary>
     public IReadOnlyDictionary<string, StageSurface> Surfaces { get; init; } = new Dictionary<string, StageSurface>();
+
+    /// <summary>会場に置いたボクセルの物の明るさ（種類 → 色に掛ける 0〜1）: 鉄球の煤・壁の汚れ。書かなければ材料の色のまま。</summary>
+    public IReadOnlyDictionary<WeaponKind, float> Solids { get; init; } = new Dictionary<WeaponKind, float>();
 
     /// <summary>会場の本体の景色（<see cref="Venue.Scenery"/>）を描くか。</summary>
     public bool Scenery { get; init; } = true;
@@ -106,8 +117,9 @@ public sealed record VenueStaging
         static bool Repeats(float[][]? r) => r is null || (r.Length <= 3 && r.All(s => s is { Length: 4 } && s.All(float.IsFinite) && s[0] is >= 1f and <= 512f));
 
         Need(Venues.Count > 0, "Venues（使う会場の id）が要ります。");
-        Need(Triple(SkyColor) && Triple(Ambient) && Triple(Sun.Color) && Triple(Fog.Tint) && Triple(Grade.Shadows) && Triple(Grade.Highlights), "色は有限の数 3 つです。");
+        Need(Triple(SkyColor) && Triple(SkyTint) && Triple(Ambient) && Triple(Sun.Color) && Triple(Fog.Tint) && Triple(Grade.Shadows) && Triple(Grade.Highlights), "色は有限の数 3 つです。");
         Need(float.IsFinite(Voxel) && Voxel is >= 0f and <= 10f, "Voxel は 0〜10 m です。");
+        Need(Solids.Values.All(v => float.IsFinite(v) && v is >= 0f and <= 1f), "Solids の明るさは 0〜1 です。");
         foreach (var (piece, surface) in Surfaces)
         {
             surface.Validate(name, piece);
@@ -163,6 +175,9 @@ public sealed record StageSun
 
     /// <summary>影の地図が覆う箱の半分の幅 [m]（基準点の周り）。</summary>
     public float ShadowReach { get; init; } = 14f;
+
+    /// <summary>その箱の外でも、光の側へこの長さ [m] までの物は影を落とし、雨を遮る（高い屋根のある会場で使う）。</summary>
+    public float CasterReach { get; init; }
 }
 
 /// <summary>空気。<see cref="FogSettings"/> と同じ（高さは基準点から [m]、消える割合は 1 m あたり）。</summary>

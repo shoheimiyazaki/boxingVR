@@ -367,8 +367,8 @@ internal sealed unsafe partial class CinematicPipeline : IDisposable
     private void PlaceShadows()
     {
         var e = _environment;
-        _shadowViews[SunLayer] = Camera.DirectionalShadowViewProjection(e.ShadowMin, e.ShadowMax, Vector3.Normalize(e.SunDirection));
-        _shadowViews[RainLayer] = Camera.DirectionalShadowViewProjection(e.ShadowMin, e.ShadowMax, Vector3.UnitY);
+        _shadowViews[SunLayer] = TowardLight(Camera.DirectionalShadowViewProjection(e.ShadowMin, e.ShadowMax, Vector3.Normalize(e.SunDirection)), e.ShadowCasterReach);
+        _shadowViews[RainLayer] = TowardLight(Camera.DirectionalShadowViewProjection(e.ShadowMin, e.ShadowMax, Vector3.UnitY), e.ShadowCasterReach);
         _spotCount = 0;
         foreach (var light in e.Lights)
         {
@@ -509,5 +509,17 @@ internal sealed unsafe partial class CinematicPipeline : IDisposable
         _vk.DeviceWaitIdle(_device);
         DestroyTargets();
         DestroyFixed();
+    }
+
+    /// <summary>The same light's view with its near plane moved <paramref name="reach"/> toward the light: depth 0 to 1 covers the longer way.</summary>
+    internal static Matrix4x4 TowardLight(Matrix4x4 view, float reach)
+    {
+        var extra = reach * new Vector3(view.M13, view.M23, view.M33).Length();
+        var scale = 1f / (1f + extra);
+        view.M13 *= scale;
+        view.M23 *= scale;
+        view.M33 *= scale;
+        view.M43 = (view.M43 + extra) * scale;
+        return view;
     }
 }

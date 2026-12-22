@@ -404,13 +404,13 @@ internal static partial class CinematicShaders
             float metre = 1.0 / f.scatter.w;
             float m = f.scatter.w;
             float sum = 0.0;
-            const float DIST[6] = float[](1.3, 2.2, 3.6, 5.6, 8.5, 13.0);
+            const float DIST[7] = float[](1.3, 2.2, 3.6, 5.6, 8.5, 13.0, 19.0);
             // Sheets of drops, upright, facing the way the picture looks.
             vec3 fwd = normalize(vec3(f.forward.x, 0.0, f.forward.z) + vec3(1e-5, 0.0, 0.0));
             vec3 right = vec3(-fwd.z, 0.0, fwd.x);
             float along = dot(ray, fwd);
             if (along < 0.1) return 0.0;
-            for (int k = 0; k < 6; k++) {
+            for (int k = 0; k < 7; k++) {
                 float t = DIST[k] * metre / along;
                 if (t > limit) break;
                 vec3 p = f.eye.xyz + ray * t;

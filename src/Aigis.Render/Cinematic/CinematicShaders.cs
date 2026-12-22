@@ -225,7 +225,7 @@ internal static partial class CinematicShaders
 
         void main() {
             // Coverage below 1 is an ordered dither, as on the ordinary path.
-            if (vColor.a < 0.999 && Dither(gl_FragCoord.xy) >= vColor.a) discard;
+            bool hole = vColor.a < 0.999 && Dither(gl_FragCoord.xy) >= vColor.a;
             int bits = int(vExtra.z + 0.5);
             int pattern = bits % 16;
             bool turned = (bits / 16) % 2 == 1;
@@ -238,7 +238,10 @@ internal static partial class CinematicShaders
             FaceAxes(local, vUnit, vExtent, c, e);
             vec2 dcx = dFdx(c), dcy = dFdy(c);
             vec3 pdx = dFdx(vWorld), pdy = dFdy(vWorld);
-            if (IsHole(pattern, c, e, vExtra.w)) discard;
+            // Holes are cut at the very end: a pixel thrown away here would leave its neighbours without derivatives.
+            float strands = pattern == 4 ? max(abs(dcx.x) + abs(dcy.x), abs(dcx.y) + abs(dcy.y)) / max(vExtra.w, 1e-4) : 0.0;
+            if (strands > 0.45) hole = hole || Dither(gl_FragCoord.xy + 13.0) < 0.55; // a net finer than the pixels is a veil
+            else hole = hole || IsHole(pattern, c, e, vExtra.w);
 
             float metre = 1.0 / f.scatter.w; // drawn units per metre
             float voxel = vExtra.x;
@@ -374,7 +377,7 @@ internal static partial class CinematicShaders
                 float gap = (1.0 - smoothstep(0.0015, 0.004 + px, min(w.x, w.y))) * clamp(1.5 - px * 60.0, 0.15, 1.0);
                 vec3 r = Hash3(vec3(start, along ? 1.0 : 2.0));
                 float grain = Noise((along ? bf * vec2(1.2, 14.0) : bf.yx * vec2(1.2, 14.0)) + r.xy * 50.0);
-                base *= (0.62 + 0.62 * r.x) * (0.85 + 0.3 * grain) * (1.0 - 0.7 * gap);
+                base *= (0.76 + 0.4 * r.x) * (0.85 + 0.3 * grain) * (1.0 - 0.7 * gap);
                 n = normalize(n + (tu * (r.y - 0.5) + tv * (r.z - 0.5)) * 0.022);
                 rough = clamp(rough + 0.12 * (r.y - 0.5) + 0.3 * gap, 0.05, 1.0);
                 grid = 0.0;
@@ -420,6 +423,7 @@ internal static partial class CinematicShaders
             outAlbedo = vec4(sqrt(albedo), metal);
             outNormal = vec4(n, rough);
             outEmission = vec4(emission, 1.0);
+            if (hole) discard;
         }
         """;
 
@@ -430,6 +434,7 @@ internal static partial class CinematicShaders
         layout(location = 2) in vec3 vWorld;
         layout(location = 3) in vec2 vFace;
         layout(location = 5) in float vBright;
+        layout(location = 8) flat in float vShade;
         layout(location = 0) out vec4 outAlbedo;
         layout(location = 1) out vec4 outNormal;
         layout(location = 2) out vec4 outEmission;
@@ -439,11 +444,14 @@ internal static partial class CinematicShaders
             vec2 w = fwidth(vFace);
             vec2 keep = clamp(vec2(1.5) - 3.2 * w, vec2(0.0), vec2(1.0));
             vec2 lip = (1.0 - smoothstep(vec2(0.0), vec2(0.06) + w, min(vFace, 1.0 - vFace))) * keep;
-            vec3 albedo = ToLinear(vColor) * (1.0 - 0.28 * max(lip.x, lip.y));
+            vec3 albedo = ToLinear(vColor) * (1.0 - 0.28 * max(lip.x, lip.y)) * vShade;
             float spread = max(vColor.r, max(vColor.g, vColor.b)) - min(vColor.r, min(vColor.g, vColor.b));
             float skin = smoothstep(0.08, 0.25, vColor.r - vColor.b); // skin shines a little; cloth and leather less
             float rough = mix(mix(0.62, 0.42, skin), 0.3, f.weather.x * 0.7);
-            outAlbedo = vec4(sqrt(albedo), 0.0);
+            // Cells carry a colour and nothing else; the cold greys among them are iron and steel.
+            float iron = smoothstep(0.03, 0.05, vColor.b - vColor.r) * smoothstep(0.12, 0.09, spread) * step(vColor.r, 0.84);
+            rough = mix(rough, 0.34, iron);
+            outAlbedo = vec4(sqrt(albedo), 0.85 * iron);
             outNormal = vec4(n, rough);
             // A bright cell that is also vivid is a plasma blade; a pale one is the white of an eye.
             outEmission = vec4(albedo * vBright * (spread > 0.35 ? 6.0 : 0.25), 1.0);

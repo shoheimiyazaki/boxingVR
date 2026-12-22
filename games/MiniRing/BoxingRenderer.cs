@@ -389,6 +389,7 @@ public static class BoxingRenderer
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(voxels);
         voxels.Clear();
+        var staging = game.Staging;
         foreach (var fighter in game.AllFighters.Concat(game.Crowd)) // 選手と会場の NPC
         {
             if (fighter.Voxels is not { } body)
@@ -443,7 +444,15 @@ public static class BoxingRenderer
 
         foreach (var weapon in game.Weapons)
         {
+            var first = voxels.Count;
             weapon.AddDraws(voxels, game.WielderOf(weapon)?.Voxels?.SkinColor); // 素手の拳は持ち主の肌の色で
+            if (staging is not null && staging.Solids.TryGetValue(weapon.Kind, out var shade))
+            {
+                for (var i = first; i < voxels.Count; i++)
+                {
+                    voxels[i] = voxels[i] with { Shade = shade }; // 会場の見せ方が決める明るさ（煤けた鉄球・汚れた壁）
+                }
+            }
         }
 
         foreach (var prop in game.BreakProps)

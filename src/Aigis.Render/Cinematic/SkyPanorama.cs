@@ -12,6 +12,9 @@ public sealed class SkyPanorama
     /// <summary>Share of the light at the horizon the ground below it is taken to send back up.</summary>
     private const float GroundAlbedo = 0.22f;
 
+    /// <summary>Light left alone by the contrast of <see cref="Graded"/>.</summary>
+    private const float GradePivot = 0.6f;
+
     private SkyPanorama(int width, int height, Vector3[] texels, float lowestElevation)
     {
         Width = width;
@@ -58,6 +61,24 @@ public sealed class SkyPanorama
         }
 
         return new SkyPanorama(image.Width, image.Height, texels, (MathF.PI * 0.5f) - (image.Height * 2f * MathF.PI / image.Width));
+    }
+
+    /// <summary>
+    /// The same sky regraded: <paramref name="saturation"/> spreads each texel from its own grey, <paramref name="contrast"/> is a power
+    /// about middle light (<see cref="GradePivot"/>), <paramref name="tint"/> multiplies. Its harmonics follow, so the light on things does too.
+    /// </summary>
+    public SkyPanorama Graded(float saturation, float contrast, Vector3 tint)
+    {
+        var texels = new Vector3[Width * Height];
+        for (var i = 0; i < texels.Length; i++)
+        {
+            var c = Texels[i];
+            var grey = Vector3.Dot(c, new Vector3(0.2126f, 0.7152f, 0.0722f));
+            var spread = Vector3.Max(new Vector3(grey) + ((c - new Vector3(grey)) * saturation), Vector3.Zero);
+            texels[i] = spread * tint * MathF.Pow(MathF.Max(grey, 1e-4f) / GradePivot, contrast - 1f);
+        }
+
+        return new SkyPanorama(Width, Height, texels, LowestElevation);
     }
 
     /// <summary>One colour everywhere (tests, and places with no sky).</summary>
