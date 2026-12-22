@@ -293,8 +293,10 @@ internal static class OneCutLab
             var moves = new Dictionary<string, MoveFile>(); // 同じ経路の行（相手だけ違う）は 1 度だけ読む
             MoveFile? Moved(string[] f) => f.Length < 7 || f[6].Trim() is not { Length: > 0 } json ? null
                 : moves.TryGetValue(json, out var known) ? known : moves[json] = json.StartsWith('{') ? MoveFile.Parse(json, f[0]) : MoveFile.Load(json);
+            // 相手の欄は「体」か「体:始めの距離 [m]」（条件ごとに距離を変えて、1 つの距離への合わせ込みを避ける）。
+            Job Standing(Job job) => job.Victim.Split(':') is [var body, var from] ? job with { Victim = body, Gap = float.Parse(from, CultureInfo.InvariantCulture) } : job;
             return [.. File.ReadAllLines(path).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('|')).Select(f =>
-                f.Length is 6 or 7 ? Make(f[0].Trim(), f[1].Trim(), f[2], f[3].Trim(), f[4].Trim(), int.Parse(f[5], CultureInfo.InvariantCulture), Moved(f))
+                f.Length is 6 or 7 ? Standing(Make(f[0].Trim(), f[1].Trim(), f[2], f[3].Trim(), f[4].Trim(), int.Parse(f[5], CultureInfo.InvariantCulture), Moved(f)))
                     : throw new ArgumentException($"--jobs の行は 名前|型|値|狙い|相手|種[|技ファイルの中身か場所] です（'{string.Join('|', f)}'）。"))];
         }
 

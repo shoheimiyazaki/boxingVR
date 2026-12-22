@@ -20,7 +20,7 @@ P = {
     'roll_m': (0, 12, -60, 60), 'roll_h': (0, 12, -60, 60),
     'tw_w': (-0.60, 0.2, -1.4, 0.8), 'tw_h': (0.20, 0.2, -0.8, 1.2), 'hip_w': (-0.25, 0.15, -0.9, 0.5), 'hip_h': (0.35, 0.15, -0.5, 0.9),
     'lean': (0.14, 0.08, -0.2, 0.5), 'drop': (0.10, 0.05, 0.0, 0.3), 'shift': (0.16, 0.2, -0.6, 1.0),
-    'reach': (0.10, 0.10, -0.4, 0.4), 'overrun': (0.7, 0.15, 0.2, 1.5), 'approach': (1.0, 0.2, 0.2, 1.6),
+    'reach': (0.10, 0.10, -0.4, 0.4), 'follow': (1.0, 0.15, 0.0, 1.5), 'overrun': (0.7, 0.15, 0.2, 1.5), 'approach': (1.0, 0.2, 0.2, 1.6),
 }
 N = list(P)
 ONE_CUT = 1.6
@@ -57,8 +57,7 @@ def move(v):
 
 
 FORM = 'flow-kubi-giri'
-tune = lambda v: f"reach={v['reach']:.3f},follow={FOLLOW:g},overrun={v['overrun']:.3f},approach={v['approach']:.3f}"
-FOLLOW = 1.0
+tune = lambda v: f"reach={v['reach']:.3f},follow={v['follow']:.3f},overrun={v['overrun']:.3f},approach={v['approach']:.3f}"
 
 
 def when(x, k):
@@ -76,7 +75,9 @@ def near(x):
     m = MISS.match(x['neckMiss'])
     if not m: return 0.0
     d, v, e, along, _ = map(float, m.groups())
-    return 0.5 / (1 + (d / 0.08) ** 2) * (0.25 + 0.75 * min(1, v / 18) / (1 + (e / 12) ** 2) * (1 if 0.45 <= along <= 0.95 else 0.7))
+    # 斬る力に効く量で褒める: 当てる直前の速さの 2 乗（エネルギー）× 刃筋 × 物打ち（握り 0 → 切っ先 1 の 0.75 の前後）。近いだけ（根元で押し当てる）は小さい点
+    point = math.exp(-((along - 0.75) / 0.18) ** 2)
+    return 0.6 / (1 + (d / 0.08) ** 2) * (0.1 + 0.9 * min(1, (v / 18) ** 2) / (1 + (e / 10) ** 2) * point)
 
 
 def score(x, goal):
@@ -102,10 +103,10 @@ def evaluate(pop, victims, gaps, folder, name):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument('--goal', default='head'); p.add_argument('--gens', type=int, default=20); p.add_argument('--pop', type=int, default=60); p.add_argument('--rng', type=int, default=1)
-    p.add_argument('--victims', default='standard,konrad,dmitri'); p.add_argument('--gaps', default='2.4'); p.add_argument('--start'); p.add_argument('--sigma', type=float, default=1.0); p.add_argument('--out', required=True)
+    p.add_argument('--victims', default='standard:2.4,konrad:2.2,dmitri:2.6,abel-navarrete:2.3,tsuyoshi:2.5,albert:2.4'); p.add_argument('--gaps', default='2.4'); p.add_argument('--start'); p.add_argument('--sigma', type=float, default=1.0); p.add_argument('--out', required=True)
     a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
     r = np.random.default_rng(a.rng)
-    start = json.load(open(a.start, encoding='utf-8')) if a.start else {k: P[k][0] for k in N}
+    start = {k: P[k][0] for k in N} | (json.load(open(a.start, encoding='utf-8')) if a.start else {})
     scale, lo, hi = (np.array([P[k][i] for k in N], float) for i in (1, 2, 3))
     n, lam = len(N), a.pop; mu = lam // 2
     w = np.log(mu + 0.5) - np.log(np.arange(1, mu + 1)); w /= w.sum(); mue = 1 / (w ** 2).sum()
@@ -134,7 +135,7 @@ def main():
         sigma *= math.exp(min(0.3, (cs / damp) * (np.linalg.norm(ps) / chi - 1)))
         x = rows[o[0]][0]
         print(f'g{g} 最良 {S[o[0]]:.3f}（起 {hits[o[0]]}/{len(rows[0])}）平均 {S.mean():.3f} 起きた条件 {sum(h > 0 for h in hits)} 全部で起 {sum(h == len(rows[0]) for h in hits)} σ{sigma:.2f} | これまで {best[0]:.3f} 起{best[2]} | '
-              + ' / '.join(q['victim'][:4] + ' ' + q['neckMiss'] for q in rows[o[0]][:3]), flush=True)
+              + ' / '.join(q['victim'][:4] + ' ' + q['neckMiss'] for q in rows[o[0]][:2]), flush=True)
     json.dump(dict(zip(N, map(float, np.clip(mean * scale, lo, hi)))), open(os.path.join(a.out, 'mean.json'), 'w'), indent=1)
     json.dump(move(best[1]), open(os.path.join(a.out, 'best.move.json'), 'w'), indent=1); print('最良', tune(best[1]))
 
