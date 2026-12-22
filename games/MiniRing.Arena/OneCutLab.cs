@@ -24,8 +24,9 @@ internal static class OneCutLab
     /// <summary>始めに相手を立たせる距離 [m]（刀の間合い 1.0〜1.3 m の外。ここから試合のボットと同じ踏み込みで詰める）。</summary>
     private const float DefaultGap = 2.4f;
 
-    /// <summary>1 回の振りの条件。<paramref name="AimAt"/> は狙う部位（null なら型の通り道のまま）。</summary>
-    internal sealed record Job(string Label, string Form, FormTune Tune, AimTuning? Aiming, BodyPartKind? AimAt, string Victim, int Seed, GuardStance? Stance = null, float Gap = 0f);
+    /// <summary>1 回の振りの条件。<paramref name="Style"/> は教育を重ねた武器の値（狙い・構え・踏み込み）、<paramref name="AimAt"/> は狙う部位（null なら型の通り道のまま）、
+    /// <paramref name="Move"/> は型の経路そのものの差し替え（キャラのフォルダの技ファイルと同じ <see cref="MoveFile"/>。null なら教科書の経路）。</summary>
+    internal sealed record Job(string Label, string Form, FormTune Tune, WeaponStyle Style, BodyPartKind? AimAt, string Victim, int Seed, float Gap = 0f, MoveFile? Move = null);
 
     /// <summary>刃が触れた部位 1 つ: 初めて触れた時刻、その点の刃の速さ（相手の部位に対して）、刃筋のずれ、触れた所（握り 0 → 切っ先 1）、削れたセル、接触した時間。</summary>
     internal sealed record PartTouch(string Part, float Time, float Speed, float EdgeDegrees, float Along)
@@ -112,24 +113,14 @@ internal static class OneCutLab
 
     internal static Result Run(FighterCharacter who, Job job, Action<BoxingGame, float, bool>? watch = null)
     {
-        var style = who.WeaponStyle ?? throw new ArgumentException($"{who.Id} は武器のボットを持ちません。");
-        if (job.Aiming is { } aiming)
-        {
-            style = style with { Aim = aiming };
-        }
-
-        if (job.Stance is { } stance)
-        {
-            style = style with { Stance = stance };
-        }
-
+        var style = job.Style;
         // Gap > 0: 相手を間合いの外 Gap [m] に立たせ、試合のボットと同じ踏み込みで詰めて打つ。0 なら今までのドリル（間合いに立って始める）。
         var far = job.Gap > 0f ? new SwordPractice.SwingScene(range => MathF.Max(range, job.Gap), (bot, _, _) => bot, (_, _, _) => { }) : null;
         var touches = new List<PartTouch>();
         var broken = new List<string>();
         var (began, deathAt, headAt) = (float.NaN, float.NaN, float.NaN);
         var (early, startGap, armAt) = (0, float.NaN, float.NaN);
-        var technique = SwordPractice.Technique(who, job.Form, job.Tune);
+        var technique = Technique(who, job);
         var swing = technique.Motion.Duration; // 1 振りの長さ（構えへ戻る所まで）。その後の跳ね返りや倒れ込みは、首への近さに数えない
         var (near, neckLocal) = ((NeckMiss?)null, (Vector3?)null);
         List<string> detached = [];
@@ -168,8 +159,8 @@ internal static class OneCutLab
             }
 
             detached = [.. foe.AllParts.Where(foe.IsDetachedPart).Select(id => NameOf(foe, id))];
-            armAt = float.IsNaN(armAt) && armOff ? at : armAt;
             armOff = foe.AllParts.Any(id => foe.IsDetachedPart(id) && foe.KindOf(id) is BodyPartKind.UpperArm or BodyPartKind.Forearm);
+            armAt = float.IsNaN(armAt) && armOff ? at : armAt;
             if (foe.IsDetachedPart(foe.Parts.Head) && float.IsNaN(headAt))
             {
                 headAt = at;
@@ -184,6 +175,18 @@ internal static class OneCutLab
             cause = foe.DeathCause;
         }, scene: far, aim: job.AimAt, asInMatch: far is not null);
         return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near, armAt);
+    }
+
+    /// <summary>試合のボットと同じ組み立て（<see cref="FormSwordsman.Techniques(WeaponKind, float, float, IReadOnlyDictionary{string, FormTune}?, bool, IReadOnlyDictionary{string, MoveFile}?)"/>）で、技ファイルの経路と型の値を重ねる。</summary>
+    private static MotionTechnique Technique(FighterCharacter who, Job job)
+    {
+        var flows = new Dictionary<string, MoveFile>(job.Style.FlowMoves ?? new Dictionary<string, MoveFile>());
+        if (job.Move is { } move)
+        {
+            flows[job.Form] = move;
+        }
+
+        return FormSwordsman.Techniques(who.Weapon!.Value, SwordPractice.ArmReachOf(who), float.NegativeInfinity, new Dictionary<string, FormTune> { [job.Form] = job.Tune }, flows: flows).First(t => t.Name == job.Form);
     }
 
     private static void Touch(BoxingGame game, Weapon sword, Fighter foe, float at, List<PartTouch> touches)
@@ -221,20 +224,27 @@ internal static class OneCutLab
     }
 
     /// <summary>「名前=数」の列を型の値（<see cref="FormTune"/>）・狙いの付け方（<see cref="AimTuning"/>: gain・lead・maxshift・forward・extend・inset）・構え（<see cref="GuardStance"/>: raise・tilt・turn・yaw）へ分ける。どれも教育の値（入力の側）。</summary>
-    private static (FormTune Tune, AimTuning? Aim, GuardStance? Stance) Values(FormTune tune, AimTuning aim, GuardStance? stance, string? set)
+    private static (FormTune Tune, WeaponStyle Style) Values(FormTune tune, WeaponStyle style, string? set)
     {
         var forms = new List<string>();
-        var changed = false;
-        GuardStance? guard = null;
+        var aim = style.Aim;
+        var guard = style.Stance;
         foreach (var pair in (set ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var kv = pair.Split('=', 2, StringSplitOptions.TrimEntries);
             var name = kv[0].ToLowerInvariant();
             if (kv.Length == 2 && name is "raise" or "tilt" or "turn" or "yaw")
             {
-                var g = guard ?? stance ?? new GuardStance();
+                var g = guard ?? new GuardStance();
                 var x = float.Parse(kv[1], CultureInfo.InvariantCulture);
                 guard = name switch { "raise" => g with { Raise = x }, "tilt" => g with { Tilt = x }, "turn" => g with { Turn = x }, _ => g with { Yaw = x } };
+                continue;
+            }
+
+            if (kv.Length == 2 && name is "overrun" or "approach")
+            {
+                var x = float.Parse(kv[1], CultureInfo.InvariantCulture);
+                style = name == "overrun" ? style with { Overrun = x > 0f ? x : null } : style with { Lunge = (style.Lunge ?? new SwordLunge()) with { Approach = x } };
                 continue;
             }
 
@@ -245,7 +255,6 @@ internal static class OneCutLab
             }
 
             var v = float.Parse(kv[1], CultureInfo.InvariantCulture);
-            changed = true;
             aim = name switch
             {
                 "gain" => aim with { Gain = v },
@@ -257,30 +266,33 @@ internal static class OneCutLab
             };
         }
 
-        return (TameshigiriLab.Overridden(tune, string.Join(',', forms)), changed ? aim.Validated() : null, guard?.Validated());
+        return (TameshigiriLab.Overridden(tune, string.Join(',', forms)), style with { Aim = aim.Validated(), Stance = guard?.Validated() });
     }
 
     private static BodyPartKind? AimOf(string? name) => string.IsNullOrWhiteSpace(name) || name is "none" or "-" ? null : Enum.Parse<BodyPartKind>(name, ignoreCase: true);
 
     /// <summary>
-    /// 条件の列: <c>--jobs</c> のファイル（行 = 名前|型|値|狙い|相手|種、# は飛ばす）か、<c>--forms</c> × <c>--victims</c> × 種。
+    /// 条件の列: <c>--jobs</c> のファイル（行 = 名前|型|値|狙い|相手|種[|技ファイルの中身（1 行の JSON）か場所]、# は飛ばす）か、<c>--forms</c> × <c>--victims</c> × 種。
     /// </summary>
     private static List<Job> JobsFrom(Options o, FighterCharacter who)
     {
         var style = who.WeaponStyle ?? throw new ArgumentException($"{who.Id} は武器のボットを持ちません。");
         FormTune Start(string form) => o.Get("tune") == "textbook" ? FormTune.Identity : style.Forms?.GetValueOrDefault(form) ?? FormTune.Identity;
         var gap = o.Float("gap", DefaultGap, min: 0f);
-        Job Make(string label, string form, string? set, string? aim, string victim, int seed)
+        Job Make(string label, string form, string? set, string? aim, string victim, int seed, MoveFile? move = null)
         {
-            var (tune, aiming, stance) = Values(Start(form), style.Aim, style.Stance, set);
-            return new Job(label, form, tune, aiming, AimOf(aim), victim, seed, stance, gap);
+            var (tune, taught) = Values(Start(form), style, set);
+            return new Job(label, form, tune, taught, AimOf(aim), victim, seed, gap, move);
         }
 
         if (o.Get("jobs") is { } path)
         {
+            var moves = new Dictionary<string, MoveFile>(); // 同じ経路の行（相手だけ違う）は 1 度だけ読む
+            MoveFile? Moved(string[] f) => f.Length < 7 || f[6].Trim() is not { Length: > 0 } json ? null
+                : moves.TryGetValue(json, out var known) ? known : moves[json] = json.StartsWith('{') ? MoveFile.Parse(json, f[0]) : MoveFile.Load(json);
             return [.. File.ReadAllLines(path).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('|')).Select(f =>
-                f.Length == 6 ? Make(f[0].Trim(), f[1].Trim(), f[2], f[3].Trim(), f[4].Trim(), int.Parse(f[5], CultureInfo.InvariantCulture))
-                    : throw new ArgumentException($"--jobs の行は 名前|型|値|狙い|相手|種 です（'{string.Join('|', f)}'）。"))];
+                f.Length is 6 or 7 ? Make(f[0].Trim(), f[1].Trim(), f[2], f[3].Trim(), f[4].Trim(), int.Parse(f[5], CultureInfo.InvariantCulture), Moved(f))
+                    : throw new ArgumentException($"--jobs の行は 名前|型|値|狙い|相手|種[|技ファイルの中身か場所] です（'{string.Join('|', f)}'）。"))];
         }
 
         var forms = o.List("forms", [.. FormSwordsman.Forms(who.Weapon!.Value).Select(f => f.Name)]);
@@ -291,9 +303,9 @@ internal static class OneCutLab
     private const string Header = "label,form,tempo,twist,lift,lean,reach,follow,pitch,extend,gain,inset,aim,victim,seed,swung,headOff,armOff,dead,cause,deathAt,headAt,armAt,neckLeft,detached,broken,tipPeak,edgeDeg,conEnd,cells,self,selfDown,early,startGap,stance,neckMiss,touches";
 
     private static string Row(Job j, Result r) => string.Create(CultureInfo.InvariantCulture,
-        $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Tune.Tilt:0.###},{j.Aiming?.Extend:0.###},{j.Aiming?.Gain:0.###},{j.Aiming?.Inset:0.###},{j.AimAt?.ToString() ?? "-"},{j.Victim},{j.Seed},"
+        $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Tune.Tilt:0.###},{j.Style.Aim.Extend:0.###},{j.Style.Aim.Gain:0.###},{j.Style.Aim.Inset:0.###},{j.AimAt?.ToString() ?? "-"},{j.Victim},{j.Seed},"
         + $"{(r.Swing.Swung ? 1 : 0)},{(r.HeadOff ? 1 : 0)},{(r.ArmOff ? 1 : 0)},{(r.Fatal ? 1 : 0)},{r.DeathCause ?? "-"},{r.DeathAt:0.00},{r.HeadAt:0.00},{r.ArmAt:0.00},{r.NeckLeft:0.00},{string.Join(' ', r.Detached)},{string.Join(' ', r.Broken)},"
-        + $"{r.Swing.TipPeak:0.0},{r.Swing.EdgeDeg:0},{r.Swing.ConsciousnessEnd:0.00},{r.Swing.Cells},{r.Swing.SelfCells},{(r.Swing.SelfDown ? 1 : 0)},{r.EarlyCells},{r.StartGap:0.00},{(j.Stance is { } g ? string.Create(CultureInfo.InvariantCulture, $"raise{g.Raise:0.##}/tilt{g.Tilt:0.##}/turn{g.Turn:0.##}/yaw{g.Yaw:0.##}") : "-")},{r.Neck?.ToString() ?? "-"},\"{string.Join("; ", r.Touches)}\"");
+        + $"{r.Swing.TipPeak:0.0},{r.Swing.EdgeDeg:0},{r.Swing.ConsciousnessEnd:0.00},{r.Swing.Cells},{r.Swing.SelfCells},{(r.Swing.SelfDown ? 1 : 0)},{r.EarlyCells},{r.StartGap:0.00},{(j.Style.Stance is { } g ? string.Create(CultureInfo.InvariantCulture, $"raise{g.Raise:0.##}/tilt{g.Tilt:0.##}/turn{g.Turn:0.##}/yaw{g.Yaw:0.##}") : "-")},{r.Neck?.ToString() ?? "-"},\"{string.Join("; ", r.Touches)}\"");
 
     public static int Command(Options o)
     {
