@@ -21,8 +21,8 @@ public static class SiteSound
     /// <summary>砕けた質量の大きさの目安 [kg]（鉄球が壁を抜く 1 回で 15〜20 kg、瓦礫がこすれて欠ける 1 セルが約 1 kg）。</summary>
     private const float ReferenceCrumble = 12f;
 
-    /// <summary>きしみの大きさの目安 [J]（200 kg の版が支えの上を 10 cm 滑った仕事）。</summary>
-    private const float ReferenceCreak = 200f;
+    /// <summary>崩れかけの大きさの目安 [J]（200 kg の版が支えの上を 10 cm ずれる仕事）。</summary>
+    private const float ReferenceStrain = 200f;
 
     /// <summary>いちばん大きい音のピーク。打撃音の大きい側（約 1）の下に置く: 長く続くので、同じピークだと打ち合いを覆う（動画の平均の音量で確かめた）。</summary>
     private const float FullLoudness = 0.7f;
@@ -40,7 +40,7 @@ public static class SiteSound
     public static float LoudnessOf(in StructureSound sound) => sound.Kind switch
     {
         StructureSoundKind.Crumble => Saturate(sound.Mass, ReferenceCrumble),
-        StructureSoundKind.Strain => Saturate(sound.Energy, ReferenceCreak),
+        StructureSoundKind.Strain => Saturate(sound.Energy, ReferenceStrain),
         _ => Saturate(sound.Energy, ReferenceEnergy),
     };
 
@@ -51,7 +51,7 @@ public static class SiteSound
     {
         StructureSoundKind.Impact => Impact(sound, seed),
         StructureSoundKind.Crumble => Crumble(sound, seed),
-        StructureSoundKind.Strain => Creak(sound, seed),
+        StructureSoundKind.Strain => Failing(sound, seed),
         _ => Release(sound, seed),
     };
 
@@ -123,46 +123,154 @@ public static class SiteSound
     }
 
     /// <summary>
-    /// きしみ: 重い物が支えの上で引っかかっては滑る（大きさは 1 回の滑りの仕事）。引っかかりの拍子は重いほど遅く、滑るにつれて速くなり、支えの鋼が鳴る。
+    /// 崩れかけている音（前触れの長さ <see cref="StructureSound.Seconds"/> の 1 本）: 支えのまわりのひび割れ・こぼれる砂と小石・低いうなりが、離れる瞬間へ向かって増える。
+    /// <para>ひび割れの間隔は、壊れる直前の材料と同じに詰まっていく（起きた数が −ln(残りの割合) に比例: 逆大森則）。初めの 1 回は大きく鳴らす（見ていなくても気づく）。</para>
+    /// <para>砕けない材質（鋼の梁）ほど砂と小石が減り、代わりに梁が受けの上で擦れてうなる。</para>
     /// </summary>
-    private static byte[] Creak(in StructureSound sound, int seed)
+    private static byte[] Failing(in StructureSound sound, int seed)
     {
-        var loud = LoudnessOf(sound);
+        var (_, _, rubble) = VoiceOf(sound.Material);
         var random = new Random(seed);
-        var seconds = Lerp(0.18f, 0.55f, loud) * (0.85f + (0.3f * random.NextSingle()));
-        var samples = new float[(int)(SampleRate * seconds)];
-        var from = Math.Clamp(900f / MathF.Cbrt(MathF.Max(sound.Mass, 1f)), 40f, 260f) * (0.8f + (0.4f * random.NextSingle()));
-        var body = 420f * (0.8f + (0.5f * random.NextSingle()));
-        var at = 0f;
-        while (at < seconds)
+        var seconds = MathF.Max(0.3f, sound.Seconds);
+        var samples = new float[(int)(SampleRate * (seconds + SettleSeconds))];
+        AddRumble(samples, seconds, 0.5f, random);
+        AddGrit(samples, seconds, 1.9f * Lerp(0.5f, 1f, rubble), random);
+        var cracks = (int)MathF.Round(CracksPerSecond * seconds);
+        for (var i = 0; i < cracks; i++)
         {
-            var u = at / seconds;
-            var envelope = MathF.Sin(MathF.PI * MathF.Pow(u, 0.6f));
-            var start = (int)(at * SampleRate);
-            AddTone(samples, start, body * (1f + (0.25f * u)), 0.012f, envelope, random);
-            AddTone(samples, start, body * 2.76f * (1f + (0.18f * u)), 0.007f, 0.6f * envelope, random);
-            AddTone(samples, start, body * 5.4f, 0.003f, 0.35f * envelope, random);
-            at += (0.8f + (0.4f * random.NextSingle())) / (from * (1f + (0.5f * u)));
+            var at = (1f - MathF.Pow(LastCrackLeft, i / (float)cracks)) / (1f - LastCrackLeft) * seconds;
+            var near = at / seconds;
+            var size = i == 0 ? 0.9f : MathF.Pow(random.NextSingle(), 1.6f) * Lerp(0.55f, 1f, near);
+            AddCrack(samples, (int)((at + (0.02f * random.NextSingle())) * SampleRate), sound, Lerp(0.2f, 1f, size), random);
         }
 
-        return HitSound.ToPcm16(samples, FullLoudness * 0.55f * loud);
+        if (rubble < 1f)
+        {
+            AddGroan(samples, seconds, sound, 0.2f * (1f - rubble), random); // 控えめに: 音程のある音が勝つと、崩れる音に聞こえない
+        }
+
+        return HitSound.ToPcm16(samples, FullLoudness * 0.9f * LoudnessOf(sound));
     }
 
-    /// <summary>支えが切れた音: 張っていた鋼が切れる「バキン」。大きさは切れるまでに支えがされた仕事から。</summary>
+    /// <summary>1 秒に走るひび割れの数（平均。初めは 0.3 秒おき、離れる間際は続けざま）と、最後のひび割れの時の残りの割合。</summary>
+    private const float CracksPerSecond = 9f;
+
+    private const float LastCrackLeft = 0.06f;
+
+    /// <summary>離れた後も小石が鳴り終わるまでの長さ [s]。</summary>
+    private const float SettleSeconds = 0.35f;
+
+    /// <summary>支えが外れた音: 大きいひび割れが続けて走り、砕けた粒が散る「バキバキッ」。大きさは外れるまでに支えがされた仕事から。</summary>
     private static byte[] Release(in StructureSound sound, int seed)
     {
         var loud = LoudnessOf(sound);
+        var (_, _, rubble) = VoiceOf(sound.Material);
         var random = new Random(seed);
-        var samples = new float[(int)(SampleRate * 0.6f)];
-        AddBurst(samples, 0, 7000f, 0.003f, 1.4f, random);
-        AddBurst(samples, 0, 1500f, 0.02f, 0.7f, random);
-        AddThud(samples, ThudHz(sound.Mass) * 1.6f, 0.05f, 0.6f);
-        for (var i = 0; i < 4; i++)
+        var samples = new float[(int)(SampleRate * 0.9f)];
+        AddCrack(samples, 0, sound, 1.3f, random);
+        AddCrack(samples, (int)(0.045f * SampleRate), sound, 0.8f, random);
+        AddCrack(samples, (int)(0.1f * SampleRate), sound, 1f, random);
+        AddRubble(samples, (int)Lerp(15f, 60f, rubble), 0.22f, 0.5f, random);
+        return HitSound.ToPcm16(samples, FullLoudness * MathF.Sqrt(loud));
+    }
+
+    /// <summary>
+    /// ひび割れ 1 回（<paramref name="size"/> 1 = 大きい割れ）: 割れ目が進むたびの鋭い破裂が数 ms おきに数回続き、割れた物の体（曲げの固有振動）と床の響きが乗る。
+    /// </summary>
+    private static void AddCrack(float[] samples, int start, in StructureSound sound, float size, Random random)
+    {
+        var loss = VoiceOf(BoxerAnatomy.Concrete).Loss; // 割れているのは受け（コンクリート）で、載っている物の鳴りはそこで止められる
+        var bending = Math.Clamp(BendingHz(sound.Material, sound.Length, sound.Thickness), 160f, 900f);
+        var snaps = 2 + (int)(6f * size * random.NextSingle()) + (size > 0.7f ? 2 : 0);
+        var at = start;
+        for (var i = 0; i < snaps; i++)
         {
-            AddTone(samples, 0, 760f * FreeBarModes[i] * (0.96f + (0.08f * random.NextSingle())), 0.13f / (1f + (0.5f * i)), 0.4f / (1f + i), random);
+            var g = size * (i == 0 ? 1f : 0.35f + (0.5f * random.NextSingle()));
+            AddBurst(samples, at, Lerp(6500f, 3200f, size), 0.0012f + (0.0025f * random.NextSingle()), 1.1f * g, random);
+            AddBurst(samples, at, 900f, Lerp(0.004f, 0.014f, size), 0.6f * g, random);
+            for (var m = 0; m < 4; m++)
+            {
+                var hz = bending * FreeBarModes[m] * (0.9f + (0.2f * random.NextSingle()));
+                AddTone(samples, at, hz, MathF.Min(0.12f, 1f / (MathF.PI * hz * loss)), 0.4f * g / (1f + (0.5f * m)), random);
+            }
+
+            at += (int)((0.004f + (0.016f * random.NextSingle())) * SampleRate);
         }
 
-        return HitSound.ToPcm16(samples, FullLoudness * 0.8f * loud);
+        AddTone(samples, start, 1.7f * ThudHz(sound.Mass), 0.035f, 0.7f * size * size, random);
+    }
+
+    /// <summary>こぼれる砂（細かく絶え間ない「サラサラ」）と小石（床で 2・3 回跳ねる「パラパラ」）。離れる間際ほど多い。</summary>
+    private static void AddGrit(float[] samples, float seconds, float gain, Random random)
+    {
+        for (var at = 0f; at < seconds + (0.5f * SettleSeconds);)
+        {
+            var near = MathF.Min(1f, at / seconds);
+            AddBurst(samples, (int)(at * SampleRate), HitSound.LogLerp(2500f, 9000f, random.NextSingle()), 0.0004f + (0.0012f * random.NextSingle()),
+                gain * Lerp(0.05f, 0.16f, near) * MathF.Pow(random.NextSingle(), 2f), random);
+            at += -MathF.Log(1f - (0.999f * random.NextSingle())) / Lerp(120f, 900f, near * near);
+        }
+
+        for (var at = 0.05f; at < seconds;)
+        {
+            var near = at / seconds;
+            var size = random.NextSingle();
+            var (hz, g) = (HitSound.LogLerp(3800f, 900f, size), gain * Lerp(0.12f, 0.4f, size) * Lerp(0.6f, 1f, near));
+            var (land, gap) = (at, 0.05f + (0.07f * random.NextSingle()));
+            for (var bounce = 0; bounce < 3; bounce++)
+            {
+                var start = (int)(land * SampleRate);
+                AddTone(samples, start, hz * (0.95f + (0.1f * random.NextSingle())), Lerp(0.002f, 0.006f, size), g, random);
+                AddTone(samples, start, 2.3f * hz, 0.0015f, 0.5f * g, random);
+                AddBurst(samples, start, 5000f, 0.0008f, 0.6f * g, random);
+                (land, gap, g) = (land + gap, 0.55f * gap, 0.45f * g);
+            }
+
+            at += -MathF.Log(1f - (0.999f * random.NextSingle())) / Lerp(7f, 45f, near * near);
+        }
+    }
+
+    /// <summary>建物の低いうなり「ゴゴゴ…」: 60〜250 Hz に絞ったノイズが不規則に揺れながら膨らむ。</summary>
+    private static void AddRumble(float[] samples, float seconds, float gain, Random random)
+    {
+        var (high, low, slow, shake, target) = (0f, 0f, 0f, 1f, 1f);
+        var next = 0;
+        for (var n = 0; n < samples.Length; n++)
+        {
+            var t = n / (float)SampleRate;
+            if (n >= next)
+            {
+                target = 0.25f + (1.1f * random.NextSingle());
+                next = n + (int)(SampleRate * (0.03f + (0.05f * random.NextSingle())));
+            }
+
+            shake += 0.0015f * (target - shake);
+            var white = (random.NextSingle() * 2f) - 1f;
+            high += 0.035f * (white - high);  // 250 Hz より上を落とす
+            low += 0.035f * (high - low);
+            slow += 0.0085f * (low - slow);   // 60 Hz より下を落とす
+            var near = MathF.Min(1f, t / seconds);
+            var fade = t < seconds ? MathF.Min(1f, t / 0.08f) : MathF.Exp(-(t - seconds) / 0.08f);
+            samples[n] += gain * 7f * Lerp(0.3f, 1f, near * near) * fade * shake * (low - slow);
+        }
+    }
+
+    /// <summary>鋼の梁が受けの上で擦れるうなり: 引っかかっては滑る低い拍子（重いほど遅い）が梁を鳴らし、離れる間際へ向かって高くなる。</summary>
+    private static void AddGroan(float[] samples, float seconds, in StructureSound sound, float gain, Random random)
+    {
+        var bending = BendingHz(sound.Material, sound.Length, sound.Thickness);
+        for (var at = 0f; at < seconds;)
+        {
+            var near = at / seconds;
+            var swell = gain * (0.25f + (0.75f * near)) * MathF.Abs(MathF.Sin((5f + (3f * near)) * at));
+            var start = (int)(at * SampleRate);
+            for (var m = 0; m < 4; m++)
+            {
+                AddTone(samples, start, bending * FreeBarModes[m], 0.03f / (1f + m), swell / (1f + (0.7f * m)), random);
+            }
+
+            at += (0.93f + (0.14f * random.NextSingle())) / ((0.9f + (0.5f * near)) * ThudHz(sound.Mass));
+        }
     }
 
     /// <summary>床の響き: 高いところから落ち着く低い正弦の波と、その 2・3 倍音（低い音の出ない小さなスピーカーでも重さが分かる）。</summary>

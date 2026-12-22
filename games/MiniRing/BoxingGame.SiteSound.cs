@@ -16,7 +16,7 @@ public enum StructureSoundKind
     /// <summary>セルが砕けた・目地が切れた（<see cref="StructureSound.Mass"/> は砕けた材料の質量）。</summary>
     Crumble,
 
-    /// <summary>前触れの間、支えの上で滑っている（<see cref="StructureSound.Energy"/> はこの歩に支えがされた仕事）。</summary>
+    /// <summary>前触れが始まった: これから <see cref="StructureSound.Seconds"/> 秒かけて支えが壊れていく（<see cref="StructureSound.Energy"/> はその間に支えがされる仕事）。</summary>
     Strain,
 
     /// <summary>支えが切れて離れた（<see cref="StructureSound.Energy"/> は切れるまでに支えがされた仕事）。</summary>
@@ -25,10 +25,10 @@ public enum StructureSoundKind
 
 /// <summary>
 /// 備え付けの音のもとになる量（音だけ: 試合は読まない。docs/STAGE_LOOK.md「壊れる・落ちる音」）。質量 <paramref name="Mass"/> [kg]、いちばん長い辺 <paramref name="Length"/> と
-/// 薄い辺 <paramref name="Thickness"/> [m]（曲げの鳴りの高さ）、エネルギー <paramref name="Energy"/> [J]、材質 <paramref name="Material"/>（<see cref="BoxerAnatomy"/> の番号）。
-/// <paramref name="Body"/> は剛体の番号（同じ物の続きの出来事をまとめる鍵。砕けた出来事は −1）。
+/// 薄い辺 <paramref name="Thickness"/> [m]（曲げの鳴りの高さ）、エネルギー <paramref name="Energy"/> [J]、材質 <paramref name="Material"/>（<see cref="BoxerAnatomy"/> の番号）、
+/// 続く長さ <paramref name="Seconds"/> [s]（前触れだけ）。<paramref name="Body"/> は剛体の番号（同じ物の続きの出来事をまとめる鍵。砕けた出来事は −1）。
 /// </summary>
-public readonly record struct StructureSound(StructureSoundKind Kind, int Body, Vector3 Point, byte Material, float Mass, float Length, float Thickness, float Energy);
+public readonly record struct StructureSound(StructureSoundKind Kind, int Body, Vector3 Point, byte Material, float Mass, float Length, float Thickness, float Energy, float Seconds = 0f);
 
 public sealed partial class BoxingGame
 {
@@ -145,8 +145,16 @@ public sealed partial class BoxingGame
                 var state = _world.GetState(load.Body.Body.BodyId);
                 var slip = (state.LinearVelocity.Length() + (state.AngularVelocity.Length() * load.Load.HalfVector.Length())) * dt;
                 var work = _world.GetMass(load.Body.Body.BodyId) * _world.Gravity.Length() * slip;
-                load.Strain += work;
-                _structureSounds.Add(SoundOf(StructureSoundKind.Strain, load.Body, work));
+                if (load.Strain == 0f)
+                {
+                    // 始まりに 1 回: 終わりまでに支えの上を動く長さ（垂れる深さ＋傾いた分のいちばん遠い角の動き）と、続く長さ。
+                    var (from, to) = (load.Load.PoseAt(0f), load.Load.PoseAt(1f));
+                    var corner = load.Load.HalfVector - load.Load.HingeVector;
+                    var travel = Vector3.Distance(from.Hinge + Vector3.Transform(corner, from.Orientation), to.Hinge + Vector3.Transform(corner, to.Orientation));
+                    _structureSounds.Add(SoundOf(StructureSoundKind.Strain, load.Body, _world.GetMass(load.Body.Body.BodyId) * _world.Gravity.Length() * travel) with { Seconds = load.Warn });
+                }
+
+                load.Strain += MathF.Max(work, 1e-3f);
             }
         }
     }

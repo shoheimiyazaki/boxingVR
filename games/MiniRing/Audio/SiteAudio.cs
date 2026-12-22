@@ -11,7 +11,7 @@ public readonly record struct SiteCue(StructureSound Sound, int Seed)
 
 /// <summary>
 /// 会場の備え付けの出来事（<see cref="BoxingGame.StructureSounds"/>）から、鳴らす音を選ぶ（動画・ゲーム・VR・再生で同じ選び方）。1 回の衝突は何歩にも分かれて届くので
-/// <see cref="Window"/> 秒ぶんを 1 つにまとめ、きしみは仕事が貯まるたびに 1 回鳴らす。瓦礫がいちどに落ちても、鳴らすのは大きい順に <see cref="MaxStarts"/> 個まで。
+/// <see cref="Window"/> 秒ぶんを 1 つにまとめる。崩れかけの音は、前触れの始まりに 1 本。瓦礫がいちどに落ちても、鳴らすのは大きい順に <see cref="MaxStarts"/> 個まで。
 /// 音だけの状態で、試合の計算には響かない（§1.6）。
 /// </summary>
 public sealed class SiteAudio
@@ -27,9 +27,6 @@ public sealed class SiteAudio
 
     private const float Crowd = 0.15f;
 
-    /// <summary>1 回のきしみで滑る長さ [m]（引っかかりが外れるまで。1 回ごとに 0.6〜1.4 倍にばらつく）。</summary>
-    private const float SlipLength = 0.03f;
-
     /// <summary>これより小さい音は鳴らさない（ほかの音に隠れる。声の数を食うだけ）。</summary>
     private const float Audible = 0.1f;
 
@@ -44,7 +41,6 @@ public sealed class SiteAudio
 
     private readonly Dictionary<int, Pending> _impacts = [];
     private readonly Dictionary<byte, Pending> _crumbles = [];
-    private readonly Dictionary<int, (float Work, float Next)> _creaks = [];
     private readonly List<(float At, float Loudness)> _started = [];
     private readonly List<SiteCue> _ready = [];
     private readonly Random _variation = new(11);
@@ -67,6 +63,7 @@ public sealed class SiteAudio
         }
 
         _ready.Clear();
+        var warnings = new List<SiteCue>(); // 前触れは避けるための手がかり: 間引かない
         foreach (var sound in sounds)
         {
             switch (sound.Kind)
@@ -78,10 +75,9 @@ public sealed class SiteAudio
                     Collect(_crumbles, sound.Material, sound);
                     break;
                 case StructureSoundKind.Strain:
-                    Creak(sound);
+                    warnings.Add(new SiteCue(sound, _variation.Next()));
                     break;
                 default:
-                    _creaks.Remove(sound.Body);
                     _ready.Add(new SiteCue(sound, _variation.Next()));
                     break;
             }
@@ -90,7 +86,7 @@ public sealed class SiteAudio
         Close(_impacts);
         Close(_crumbles);
         _started.RemoveAll(s => _time - s.At > Crowd);
-        var chosen = new List<SiteCue>();
+        var chosen = warnings;
         foreach (var cue in _ready.OrderByDescending(c => c.Loudness))
         {
             var loudness = cue.Loudness;
@@ -142,23 +138,5 @@ public sealed class SiteAudio
                 from.Remove(key); // もう同じ物の続きではない
             }
         }
-    }
-
-    private void Creak(StructureSound sound)
-    {
-        var slip = sound.Mass * 9.81f * SlipLength;
-        if (!_creaks.TryGetValue(sound.Body, out var c))
-        {
-            c = (0f, 0.4f * slip); // 前触れの初めにすぐ 1 回鳴る（読むための手がかり）
-        }
-
-        c.Work += sound.Energy;
-        if (c.Work >= c.Next)
-        {
-            _ready.Add(new SiteCue(sound with { Energy = c.Work }, _variation.Next()));
-            c = (0f, slip * (0.6f + (0.8f * _variation.NextSingle())));
-        }
-
-        _creaks[sound.Body] = c;
     }
 }

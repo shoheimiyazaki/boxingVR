@@ -21,7 +21,9 @@ public sealed class SiteSoundProbe
             ("chunk", S(StructureSoundKind.Impact, BoxerAnatomy.Brick, 8f, 0.3f, 0.1f, 120f)),
             ("ball", S(StructureSoundKind.Impact, BoxerAnatomy.Iron, 1412f, 0.7f, 0.7f, 12000f)),
             ("crumble", S(StructureSoundKind.Crumble, BoxerAnatomy.Brick, 17f, 0f, 0f, 0f)),
-            ("creak", S(StructureSoundKind.Strain, BoxerAnatomy.Concrete, 436f, 1.1f, 0.15f, 130f)),
+            ("ceiling-warning", S(StructureSoundKind.Strain, BoxerAnatomy.Concrete, 436f, 1.1f, 0.15f, 1000f) with { Seconds = 1.8f }),
+            ("girder-warning", S(StructureSoundKind.Strain, BoxerAnatomy.Iron, 202f, 1.8f, 0.12f, 600f) with { Seconds = 1.8f }),
+            ("wall-warning", S(StructureSoundKind.Strain, BoxerAnatomy.Concrete, 1555f, 2.4f, 0.15f, 3800f) with { Seconds = 1.8f }),
             ("release", S(StructureSoundKind.Release, BoxerAnatomy.Concrete, 436f, 1.1f, 0.15f, 1000f)),
         })
         {

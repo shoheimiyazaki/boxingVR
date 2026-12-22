@@ -43,12 +43,24 @@ public sealed class SiteSoundTests
         Assert.IsGreaterThan(3f * Tail(BoxerAnatomy.Concrete, 1.1f, 0.15f), Tail(BoxerAnatomy.Iron, 1.8f, 0.12f));
     }
 
+    /// <summary>崩れかけの音は、離れる瞬間へ向かって激しくなる（避ける手がかり）。初めにも鳴る（見ていなくても気づく）。</summary>
+    [TestMethod]
+    public void CollapseWarning_BuildsTowardTheBreak()
+    {
+        for (var seed = 1; seed <= 5; seed++)
+        {
+            var s = Samples(SiteSound.Synthesize(Fall(BoxerAnatomy.Concrete, 436f, 1000f) with { Kind = StructureSoundKind.Strain, Seconds = 1.6f }, seed));
+            Assert.IsGreaterThan(1.5f * Energy(s, 0.3f, 0.7f), Energy(s, 1.2f, 1.6f), $"種 {seed}");
+            Assert.IsGreaterThan(0.2f, s.Take(SiteSound.SampleRate / 10).Max(MathF.Abs), $"種 {seed}");
+        }
+    }
+
     [TestMethod]
     public void SameSoundAndSeed_IsTheSamePcm_AndNoKindIsSilent()
     {
         foreach (var kind in Enum.GetValues<StructureSoundKind>())
         {
-            var sound = Fall(BoxerAnatomy.Brick, 20f, 300f) with { Kind = kind };
+            var sound = Fall(BoxerAnatomy.Brick, 20f, 300f) with { Kind = kind, Seconds = 1f };
             var pcm = SiteSound.Synthesize(sound, 7);
             CollectionAssert.AreEqual(pcm, SiteSound.Synthesize(sound, 7), $"{kind}");
             Assert.IsGreaterThan(0.05f, Samples(pcm).Max(MathF.Abs), $"{kind}");
@@ -112,10 +124,10 @@ public sealed class SiteSoundTests
         Assert.IsEmpty(heard, string.Join('\n', heard));
     }
 
-    /// <summary>解体現場の版 1 枚: 前触れの間にきしみ、離れるときに支えが切れる音、落ちて初めて重い衝突の音、の順に鳴る。離れる前に重い衝突は鳴らない。</summary>
+    /// <summary>解体現場の版 1 枚: 前触れの間は崩れかけの音が 1 本、離れるときに支えが外れる音、落ちて初めて重い衝突の音、の順に鳴る。離れる前に重い衝突は鳴らない。</summary>
     [TestMethod]
     [TestCategory("slow")]
-    public void FallingSlab_CreaksThenSnapsThenThuds()
+    public void FallingSlab_CracksThenBreaksThenThuds()
     {
         var venue = VenueCatalog.Get("demolition");
         var load = venue.Collapse!.Loads.First(l => l.Name == "ceiling-2");
@@ -142,7 +154,8 @@ public sealed class SiteSoundTests
         float First(StructureSoundKind kind, float energy = 0f) => heard.First(h => h.Cue.Sound.Kind == kind && h.Cue.Sound.Energy >= energy).At;
         var mass = game.Loads[0].Mass;
         var fall = mass * 9.81f * 1f; // 1 m 落ちたエネルギー: 版は 3 m より高くから落ちる
-        Assert.IsGreaterThan(2, heard.Count(h => h.Cue.Sound.Kind == StructureSoundKind.Strain), "前触れの間、何度もきしむ");
+        var warning = heard.Single(h => h.Cue.Sound.Kind == StructureSoundKind.Strain);
+        Assert.AreEqual(First(StructureSoundKind.Release), warning.At + warning.Cue.Sound.Seconds, 0.05f, "崩れかけの音は、離れる瞬間に合わせて終わる");
         Assert.IsLessThan(First(StructureSoundKind.Release), First(StructureSoundKind.Strain));
         Assert.IsLessThan(First(StructureSoundKind.Impact, fall), First(StructureSoundKind.Release));
         Assert.IsFalse(heard.Any(h => h.Cue.Sound.Kind == StructureSoundKind.Impact && h.At < First(StructureSoundKind.Release) && h.Cue.Loudness > 0.2f), "支えに付いている間は衝突の音は鳴らない");
