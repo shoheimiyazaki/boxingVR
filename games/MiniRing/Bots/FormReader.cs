@@ -157,18 +157,23 @@ public sealed class FormReader
     }
 
     /// <summary>今読んでいる型で、これから来る打ちまでの時間 [s]（今の時計の進み方で）。もう打ちが残っていなければ +∞。</summary>
-    public float NextStrike()
-    {
-        if (Cue is not { } cue)
-        {
-            return float.PositiveInfinity;
-        }
+    public float NextStrike() => Cue is { } cue ? Remaining(cue) / MathF.Max(Moving, cue.Rate) : float.PositiveInfinity;
 
+    /// <summary>
+    /// 今読んでいる型の次の打ちが、いちばん早ければ何秒後に来るか [s]。もう打ちが残っていなければ +∞。型の時計は、体が目標に追いつくのを待って遅れることはあっても、
+    /// 出している速さ（ふつう 1）より速くは進まないので、残りの型の時間をその速さで割る。<see cref="NextStrike"/> は今の進みが続くとした時間で、
+    /// 振りかぶりの初めは時計が遅いため長く出る（0.4〜0.7 s 後に来る打ちで中央 +0.21 s・10 回に 1 回は +1.4 s 以上。こちらは中央 −0.18 s、`BeatProbe`）。
+    /// </summary>
+    public float SoonestStrike() => Cue is { } cue ? Remaining(cue) / MathF.Max(1f, cue.Rate) : float.PositiveInfinity;
+
+    /// <summary>次の打ちまでに残っている型の時間 [型の秒]（残っていなければ +∞）。</summary>
+    private float Remaining(in FormCue cue)
+    {
         foreach (var at in _strikes[_forms.IndexOf(cue.Motion)])
         {
             if (at > cue.Time)
             {
-                return (at - cue.Time) / MathF.Max(Moving, cue.Rate);
+                return at - cue.Time;
             }
         }
 

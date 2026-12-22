@@ -78,6 +78,10 @@ namespace MiniRing.Bots;
 /// <param name="Strikes">1 回の技で打つ本数の上限（0 = 型の最後まで）。この本数を打ち抜いたら、連続技の残りを出さずに技を終え、守りと間合いへ戻る。</param>
 /// <param name="Opening">隙を待つか（<see cref="KnowForms"/> と組む）: 正なら、相手の型に、自分の最初の打ちが届くまでに来る打ちが残っている間は技を始めない。
 /// 相手が型を出していない間は、この時間 [s] だけ待ってから自分から始める。0 は旧: 相手の様子を見ずに始める。</param>
+/// <param name="Beat">先に届く技だけを始める（<see cref="KnowForms"/> と組む）: 正なら、技を始める時に、踏み込みと詰める歩きを含めた自分の最初の打ちが着くまでの時間（<see cref="SwordsmanBot.ArrivalFrom"/>）と、
+/// 相手の型に残っている次の打ちが着くまでの時間（<see cref="FormReader.SoonestStrike"/>）を比べ、自分が Beat [s] 以上早い技から選ぶ。1 つも無ければ間合いの際で構えて（守りながら）待つ。
+/// 相手の打ちが残っていない（振り終わり）・型を出していない間は、いつでも始める。<paramref name="Opening"/> との違いは、詰める時間を数えること・間に合う技へ選び直すこと・
+/// 構えている相手を待たないこと。比べるのは 2 つの到着の時間だけ。0 は旧。</param>
 /// <param name="Hop">下がって抜く: 正なら、来る打ちが着くまでの時間が Hop [s] 以内で、外す向きが相手から離れる向きなら、歩かずに脚のバネを放って一気に下がる。
 /// 歩く加速では 0.3 s で 0.27 m しか動けないが、脚のバネなら 0.9 m ほど運ぶ。0 は旧（自分の方が遠くまで届く相手からだけ）。</param>
 /// <param name="Low">迎え撃つ受けで、自分の握りを頭より低く保つ重み（速い振り下ろしは、手を頭の上へ挙げて受けると 87%、頭より低く前で受けると 56% が押し切られた）。</param>
@@ -95,7 +99,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
     float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false,
-    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false)
+    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false, float Beat = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -150,6 +154,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Contact, 0f, 0.9f, "Defense.Contact");
         WeaponStyle.InRange(Strikes, 0, 10, "Defense.Strikes");
         WeaponStyle.InRange(Opening, 0f, 10f, "Defense.Opening");
+        WeaponStyle.InRange(Beat, 0f, 1f, "Defense.Beat");
         WeaponStyle.InRange(Hop, 0f, 2f, "Defense.Hop");
         WeaponStyle.InRange(Low, 0f, 10f, "Defense.Low");
         WeaponStyle.InRange(Leave, 0f, 2f, "Defense.Leave");
@@ -421,6 +426,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>技を出したときに放った脚のバネの割合（踏み込まなければ 0。<see cref="Used"/> と同じ順）。</summary>
     public List<float> UsedLunge { get; } = [];
 
+    /// <summary>出した技ごとの、始めた時の余裕 [s]: 相手の次の打ちが着くまで − 自分の最初の打ちが着くまで（<see cref="SwordDefense.Beat"/> の比べ。相手の打ちが残っていなければ +∞）。</summary>
+    public List<float> UsedLead { get; } = [];
+
     private float _seenBlade;
     private float _movedAt;
     private float _distanceRate;
@@ -611,7 +619,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     private IReadOnlyList<MotionTechnique>? _pool;
 
     /// <summary>選ぶ技の集まり: 重みが 0 でない技（<see cref="Weights"/> が null なら全部の技）。全部 0 なら全部の技。</summary>
-    private IReadOnlyList<MotionTechnique> Pool => _pool ??= Weights is null
+    internal IReadOnlyList<MotionTechnique> Pool => _pool ??= Weights is null
         ? _techniques
         : _techniques.Where(t => Weights.GetValueOrDefault(t.Name, 1f) > 0f).ToList() is { Count: > 0 } positive ? positive : _techniques;
 
@@ -879,6 +887,64 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
 
         var own = _armReach > 0f && technique.Motion.Kick is null && MotionAim.Curve(technique, _armReach) is { Strikes.Count: > 0 } curve ? curve.Strikes[0].Time / _rate : 0.5f;
         return _reader.Cue is null ? _time - _busySince >= _defense.Opening || _time - _busySince <= Recovery : _reader.NextStrike() > own + 0.1f;
+    }
+
+    /// <summary>
+    /// 距離 <paramref name="distance"/> から今 <paramref name="technique"/> を始めたとき、最初の打ちが着くまでの時間の見積もり [s]。
+    /// 間合いに入っていれば型の最初の打ちの時刻。遠ければ <see cref="LungeStrike"/>・<see cref="ApproachClock"/> と同じ見方で、振りかぶりと詰める歩き
+    /// （今の詰まる速さ、歩く速さの半分を下限）の遅い方が済んでから脚のバネを放ち、着地の頃に打ちが来る。
+    /// </summary>
+    internal float ArrivalFrom(MotionTechnique technique, float distance)
+    {
+        // 打ちの時刻の表の無い技（蹴り）は、振り出しから着くまでの目安 0.5 s（MayStart と同じ）。
+        var first = _armReach > 0f && technique.Motion.Kick is null && MotionAim.Curve(technique, _armReach) is { Strikes.Count: > 0 } curve ? curve.Strikes[0].Time / _rate : 0.5f;
+        var gap = Miss(technique, distance);
+        if (gap <= MotionTechnique.Window)
+        {
+            return first;
+        }
+
+        var closing = MathF.Max(-_distanceRate, 0.5f * _walkSpeed);
+        if (_lunge is not { } lunge || Exact)
+        {
+            return (gap / closing) + first;
+        }
+
+        var walk = MathF.Max(0f, gap - (lunge.Reach * _armReach)) / closing;
+        var landing = MathF.Min(first, lunge.Landing);
+        return MathF.Max(first - landing, walk) + landing;
+    }
+
+    /// <summary>今 <paramref name="technique"/> を始めれば、相手の型の次の打ちより <see cref="SwordDefense.Beat"/> 以上早く着くか（読めていない・打ちが残っていないなら着く）。</summary>
+    private bool Beats(MotionTechnique technique, float distance) =>
+        _defense.Beat <= 0f || _reader is null || ArrivalFrom(technique, distance) + _defense.Beat <= _reader.SoonestStrike();
+
+    /// <summary>先に届く技が無くて待った歩の数・間に合う技へ選び直した回数（<see cref="SwordDefense.Beat"/>。調べ物用）。</summary>
+    public int Withheld { get; private set; }
+
+    public int Replanned { get; private set; }
+
+    /// <summary>
+    /// 決めてある技が相手の打ちに間に合わなければ、間に合う技から教科書の重みで選び直す（<see cref="SwordDefense.Beat"/>）。1 つも無ければ false（始めずに待つ）。
+    /// </summary>
+    private bool PlanInTime(IReadOnlyList<MotionTechnique> pool, float distance)
+    {
+        if (_plan is { } plan && Beats(plan, distance))
+        {
+            return true;
+        }
+
+        var able = pool.Where(t => (Weights?.GetValueOrDefault(t.Name, 1f) ?? 1f) > 0f && Beats(t, distance)).ToList();
+        if (able.Count == 0)
+        {
+            Withheld++;
+            return false;
+        }
+
+        _plan = PickFrom(able);
+        _plannedAt = _time;
+        Replanned++;
+        return true;
     }
 
     /// <summary>相手が型を終えてから次を始めるまでの間のうち、こちらの打ちが間に合う分 [s]（剣士の休み 1 s − 振り出しから着くまで 0.5 s）。</summary>
@@ -1476,10 +1542,15 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
                 }
             }
 
-            if (!MayStart(_plan))
+            if (!PlanInTime(pressed ? Pool : PlanPool, distance) || !MayStart(_plan))
             {
                 // 隙を待つ間は、間合いの際（踏み込みで届き、相手も踏み込まないと届かない所）で構える。
                 return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, Approach(distance, Edge - _lost, face));
+            }
+
+            if (_defense.Beat > 0f)
+            {
+                fits.RemoveAll(x => !Beats(x, distance));
             }
 
             if (fits.Count > 0 && (pressed || fits.Contains(_plan)))
@@ -1577,6 +1648,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     private FighterCommand Strike(MotionTechnique technique, in FighterSense sense, Vector3 face, float distance)
     {
         var range = RangeOf(technique);
+        var lead = ArrivalFrom(technique, distance);
         // 打ちで腕を伸ばしきる（AimTuning.Extend）: 届きの表・落ちる所も伸ばした通り道から測る（間合いの表には RangeOf が同じだけ足している）。
         technique = MotionAim.Extended(technique, _aimTuning.Extend, _aimTuning.ExtendRamp) with { Name = technique.Name };
         _currentCurve = _armReach > 0f && technique.Motion.Kick is null ? MotionAim.Curve(technique, _armReach) : null;
@@ -1608,6 +1680,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         UsedAt.Add(distance);
         UsedRange.Add(range);
         UsedLunge.Add(0f);
+        UsedLead.Add((_reader?.SoonestStrike() ?? float.PositiveInfinity) - lead);
         _lungeUntil = 0f;
         _lungeFrom = 0f;
         _approaching = false;
@@ -1748,7 +1821,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             // 出端: 相手がこちらへ歩いて詰めてきて、今の間合いで出せる技がある（下がっている最中に追ってきた相手にも）。
             var advancing = Vector3.Dot(sense.OpponentVelocity, -face) > 0.25f * _walkSpeed;
             // 間合いを保つ剣士は、詰めてくる相手を、相手が踏み込まずに届く距離（相手の届く距離、踏み込み 0）へ入る前に、今の間合いで出せるどの技でも迎える。
-            var ready = (hold ? Pool : pool).Where(x => Fits(x, distance)).ToList();
+            var ready = (hold ? Pool : pool).Where(x => Fits(x, distance) && Beats(x, distance)).ToList();
             var outside = !hold || distance >= OpponentReach(sense, 0f);
             if (h.Debana && advancing && outside && ready.Count > 0 && !Passive)
             {
@@ -1778,9 +1851,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
             }
         }
 
-        if (_attacking && _plan is { } plan)
+        if (_attacking && _plan is not null && PlanInTime(pool, distance) && _plan is { } plan)
         {
-            var fits = pool.Where(x => Fits(x, distance)).ToList();
+            var fits = pool.Where(x => Fits(x, distance) && Beats(x, distance)).ToList();
             if (fits.Count > 0 && (fits.Contains(plan) || distance < RangeOf(plan) - MotionTechnique.Window))
             {
                 return Strike(fits.Contains(plan) ? plan : PickFrom(fits), sense, face, distance);
