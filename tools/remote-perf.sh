@@ -8,6 +8,7 @@
 # measured commit contains that file, every scene is checked against it; the exit code is 3 when one is over budget (the guard
 # the integrator runs before merging, docs/WORKFLOW.md §4) and 1 when a scene failed (checksum mismatch or crash).
 #
+# The default scenes warm up as the hosts do at start (--warm game = GameWarmup): without it the maxima are mostly first-time JIT.
 # Each scene line runs in its own process (one seed per line keeps a crash or a mismatch to that line).
 #
 # Times are only comparable on the same machine with nothing else running (it warns when other dotnet processes run there).
@@ -17,7 +18,7 @@ set -euo pipefail
 OUT=${1:?usage: remote-perf.sh <out.md> [--host H] [--scenes list]}
 shift
 HOST=tower32
-SCENES='fist|--seconds 40 --seeds 1;katana|--seconds 40 --seeds 1;katana|--seconds 40 --seeds 2;katana|--seconds 40 --seeds 3;vfc2|--seconds 90 --seeds 1;vfc2|--seconds 90 --seeds 2;royale|--seconds 30 --seeds 1;fist|--seconds 30 --seeds 1 --venue building;fist|--seconds 30 --seeds 1 --venue press-factory;fist|--seconds 30 --seeds 1 --venue restaurant;fist|--seconds 30 --seeds 1 --venue demolition;fist|--seconds 30 --seeds 1 --venue station;katana|--seconds 30 --seeds 1 --venue restaurant'
+SCENES='fist|--seconds 40 --seeds 1 --warm game;katana|--seconds 40 --seeds 1 --warm game;katana|--seconds 40 --seeds 2 --warm game;katana|--seconds 40 --seeds 3 --warm game;vfc2|--seconds 90 --seeds 1 --warm game;vfc2|--seconds 90 --seeds 2 --warm game;royale|--seconds 30 --seeds 1 --warm game;fist|--seconds 30 --seeds 1 --venue building --warm game;fist|--seconds 30 --seeds 1 --venue press-factory --warm game;fist|--seconds 30 --seeds 1 --venue restaurant --warm game;fist|--seconds 30 --seeds 1 --venue demolition --warm game;fist|--seconds 30 --seeds 1 --venue station --warm game;katana|--seconds 30 --seeds 1 --venue restaurant --warm game'
 BUDGET=yes
 REV=HEAD
 while [ $# -gt 0 ]; do
