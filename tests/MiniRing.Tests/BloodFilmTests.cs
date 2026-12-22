@@ -5,6 +5,7 @@ namespace MiniRing.Tests;
 
 /// <summary>床の血の液膜（<see cref="BloodFilm"/>）: 体積が保たれ、近い滴が 1 つの血だまりになり、足し続ければ広がって厚くなり、縁が不規則で、厚さから見た目が出る。</summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class BloodFilmTests
 {
     private const int Cells = 256;
