@@ -26,18 +26,18 @@ public static class PoseBlend
     }
 
     /// <summary>同じ並びの物どうしだけ補間する（数・種類・形が違えば近い方の場面）。</summary>
-    public static PrimitiveInstance[] Instances(PrimitiveInstance[] from, PrimitiveInstance[] to, float amount)
+    public static IReadOnlyList<PrimitiveInstance> Instances(IReadOnlyList<PrimitiveInstance> from, IReadOnlyList<PrimitiveInstance> to, float amount)
     {
         ArgumentNullException.ThrowIfNull(from);
         ArgumentNullException.ThrowIfNull(to);
         var nearer = amount < 0.5f ? from : to;
-        if (ReferenceEquals(from, to) || from.Length != to.Length || amount <= 0f || amount >= 1f)
+        if (ReferenceEquals(from, to) || from.Count != to.Count || amount <= 0f || amount >= 1f)
         {
             return amount >= 1f ? to : nearer;
         }
 
-        var blended = new PrimitiveInstance[from.Length];
-        for (var i = 0; i < from.Length; i++)
+        var blended = new PrimitiveInstance[from.Count];
+        for (var i = 0; i < from.Count; i++)
         {
             var a = from[i];
             var b = to[i];

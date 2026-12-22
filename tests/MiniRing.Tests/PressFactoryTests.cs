@@ -5,7 +5,7 @@ using MiniRing.Venues;
 namespace MiniRing.Tests;
 
 /// <summary>
-/// プレス工場（docs/plans/STAGES_PLAN.md 段 S1b）: 動く床（ベルト）が体を運ぶこと、プレスの板が体を挟んで、<b>応力（板の力 ÷ 押している面積）と材質の強さの比べ</b>だけで
+/// プレス工場（docs/plans/STAGES_PLAN.md 段 S1b）: 動く床（ベルト）が体を意識の薄さに応じて運び、気を失った体をプレスまで運ぶこと、プレスの板が体を挟んで、<b>応力（板の力 ÷ 押している面積）と材質の強さの比べ</b>だけで
 /// 潰れること（潰れたセルの強さは応力以下・届かなければ板が止まる・力の上限を上げれば骨まで）、記録 → 再生で試合が再現すること。
 /// 数値の「金型」は持たない: 同じビルドの中の比較と、物理の不変量（応力 ≥ 潰れた材質の強さ）で書く。
 /// </summary>
@@ -83,7 +83,7 @@ public sealed class PressFactoryTests
         Assert.IsGreaterThan(200, crushes.Sum(c => c.Cells), "a lot of the body is crushed, not a few cells");
     }
 
-    /// <summary>力の上限を材質の強さと比べる: 力が小さいほど潰れるセルは少なく、骨まで届く力は大きい力だけ。</summary>
+    /// <summary>力の上限を材質の強さと比べる: 力が小さいほど潰れるセルは少なく、広く押して骨まで届く力は大きい力だけ。</summary>
     [TestMethod]
     public void ForceLimit_DecidesHowFarTheCrushGoes()
     {
@@ -93,34 +93,123 @@ public sealed class PressFactoryTests
         var bone = MaterialTable.Bone.Strength;
         Assert.IsLessThanOrEqualTo(normal.Sum(c => c.Cells), weak.Sum(c => c.Cells), "a weaker press crushes no more");
         Assert.IsLessThan(strong.Sum(c => c.Cells), normal.Sum(c => c.Cells), "a stronger press crushes more");
-        Assert.IsTrue(weak.All(c => c.MaxStrength < bone), "a feeble press never crushes bone");
+        // 弱い板（10 kN）も、触れた所が狭ければ（骨の強さなら 10 cm² 未満: 頭頂に触れた瞬間の 8 cm² で 12 MPa）骨に届く。広く押した所では届かないので、強い板よりずっと少ない。
+        int BoneCells(IEnumerable<PressCrush> crushes) => crushes.Where(c => c.MaxStrength >= bone).Sum(c => c.Cells);
+        Assert.IsLessThan(0.05f * BoneCells(strong), BoneCells(weak), "a feeble press reaches bone only where it touches a tiny area");
         Assert.IsTrue(strong.Any(c => c.MaxStrength >= bone), "a very strong press crushes bone as well");
     }
 
-    /// <summary>ベルトは足の摩擦で立つ体を運ぶ（ベルトを止めた同じ会場より、赤が東へ進む）。</summary>
-    [TestMethod]
-    public void Belt_CarriesAStandingFighter()
+    /// <summary>プレスの無い長いベルト（速さは会場のファイルのまま）の上で、意識を保った 3 秒間に、足を動かさない赤が流される速さ [m/s]。</summary>
+    private static float Drift(float consciousness)
     {
-        static float EndX(bool belt)
+        var factory = VenueCatalog.Get("press-factory");
+        var belt = factory.Pieces.First(p => p.Belt is not null);
+        var venue = factory with
         {
-            var venue = VenueCatalog.Get("press-factory") with
+            Presses = null,
+            Starts = [[0f, 0f, 0f], [-6f, 0f, 0f]],
+            Pieces = [belt with { Center = [0f, belt.Center[1], 0f], Half = [12f, belt.Half[1], 3f] }],
+        };
+        using var game = new BoxingGame(seed: 1, corners: Standing(venue));
+        var from = 0f;
+        for (var i = 0; i < 240 * 5; i++)
+        {
+            game.Player.Concussion = 1f - consciousness;
+            game.Step(default, Dt);
+            if (i == (240 * 2) - 1)
             {
-                Presses = null,
-                Starts = [[-1.5f, 0f, 0f], [-3.5f, 0f, 0f]],
-                Pieces = [.. VenueCatalog.Get("press-factory").Pieces.Select(p => belt ? p : p with { Belt = null })],
-            };
-            using var game = new BoxingGame(seed: 1, corners: Standing(venue));
-            for (var i = 0; i < 240 * 3; i++)
-            {
-                game.Step(default, Dt);
+                from = game.Player.CenterOfMass.X;
             }
-
-            return game.Player.PelvisPosition.X;
         }
 
-        var carried = EndX(true);
-        var still = EndX(false);
-        Assert.IsGreaterThan(still + 0.2f, carried, $"belt {carried:0.00} vs still floor {still:0.00}");
+        return (game.Player.CenterOfMass.X - from) / 3f;
+    }
+
+    private static readonly float[] FadingConsciousness = [1f, 0.6f, 0.4f, 0f];
+
+    /// <summary>意識のはっきりした選手はベルトの上で立ち位置を保ち、意識が薄れるほど速く流され、気を失って倒れた体はほぼベルトの速さで運ばれる（種類の分岐なしに連続）。</summary>
+    [TestMethod]
+    public void Belt_CarriesMore_AsConsciousnessFades()
+    {
+        var speed = VenueCatalog.Get("press-factory").Pieces.First(p => p.Belt is not null).BeltVelocity.X;
+        var drifts = FadingConsciousness.Select(Drift).ToArray();
+        for (var i = 1; i < drifts.Length; i++)
+        {
+            Assert.IsGreaterThan(drifts[i - 1], drifts[i], $"less conscious, carried faster: {string.Join(", ", drifts)}");
+        }
+
+        Assert.IsLessThan(0.4f * speed, MathF.Abs(drifts[0]), $"a clear-headed fighter roughly holds the spot: {drifts[0]:0.00} m/s on a {speed:0.00} m/s belt");
+        Assert.IsGreaterThan(0.7f * speed, drifts[^1], $"a knocked-out body rides the belt: {drifts[^1]:0.00} m/s on a {speed:0.00} m/s belt");
+    }
+
+    /// <summary>会場のファイルのまま、気を失い続ける選手は、ベルトのどこで倒れても（横へこぼれず、数えて終わらず）プレスまで運ばれて潰される。</summary>
+    [TestMethod]
+    [DataRow(-6f, -0.9f)]
+    [DataRow(-4.4f, 0f)]
+    [DataRow(-3f, 0.9f)]
+    public void AKnockedOutFighter_RidesIntoThePress(float x, float z)
+    {
+        var venue = VenueCatalog.Get("press-factory") with { Starts = [[x, 0f, z], [-7.2f, 0f, -z]] };
+        using var game = new BoxingGame(seed: 2, corners: Standing(venue));
+        var crushed = false;
+        for (var i = 0; i < 240 * 40 && !game.RoundOver; i++)
+        {
+            game.Player.Concussion = MathF.Max(game.Player.Concussion, 1f);
+            game.Step(default, Dt);
+            crushed |= game.PressCrushes.Any(c => c.Victim == game.Player);
+        }
+
+        Assert.IsTrue(crushed, $"the plate reaches the body (ended at x {game.Player.PelvisPosition.X:0.00}, {game.Message})");
+        Assert.IsTrue(game.Player.IsDead, $"and it decides the bout: {game.Message}");
+    }
+
+    /// <summary>数えない会場（<see cref="Venue.Count"/> が偽）では、倒れたまま動かない体を 10 カウント・静止の K.O. で終わらせない。同じ会場で数えれば終わる。</summary>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OnlyACountingVenue_EndsTheBoutOnACount(bool count)
+    {
+        var factory = VenueCatalog.Get("press-factory");
+        Assert.IsFalse(factory.Count, "the factory does not count: the press decides");
+        var venue = factory with { Count = count, Presses = null, Pieces = [.. factory.Pieces.Select(p => p with { Belt = null })] };
+        using var game = new BoxingGame(seed: 1, corners: Standing(venue));
+        for (var i = 0; i < 240 * 22 && !game.RoundOver; i++)
+        {
+            game.Player.Concussion = MathF.Max(game.Player.Concussion, 1f);
+            game.Step(default, Dt);
+        }
+
+        Assert.AreEqual(count, game.RoundOver, game.Message);
+        Assert.IsFalse(game.Player.IsDead);
+    }
+
+    /// <summary>ボットどうしの試合: 立っていて意識のはっきりした選手は、平均ではベルトに運ばれない（ベルトの速さの 1/3 未満）。</summary>
+    [TestMethod]
+    public void ClearHeadedFighters_HoldTheirGroundInABout()
+    {
+        var venue = VenueCatalog.Get("press-factory");
+        var (travel, time) = (0f, 0f);
+        for (var seed = 1; seed <= 3; seed++)
+        {
+            using var game = new BoxingGame(null, seed, Bots.BotCatalog.Corners("swarmer") with { Player = s => Bots.BotCatalog.Create("champion", s), PlayerName = "champion", Venue = venue });
+            for (var i = 0; i < 240 * 30 && !game.RoundOver; i++)
+            {
+                var before = (Red: game.Player.CenterOfMass.X, Blue: game.Cpu.CenterOfMass.X);
+                game.Step(default, Dt);
+                foreach (var (fighter, x) in new[] { (game.Player, before.Red), (game.Cpu, before.Blue) })
+                {
+                    if (fighter.State == FighterState.Standing && fighter.Faintness < 0.1f)
+                    {
+                        travel += fighter.CenterOfMass.X - x;
+                        time += Dt;
+                    }
+                }
+            }
+        }
+
+        var belt = venue.Pieces.First(p => p.Belt is not null).BeltVelocity.X;
+        Assert.IsGreaterThan(20f, time, "enough clear-headed fighting to judge");
+        Assert.IsLessThan(belt / 3f, MathF.Abs(travel / time), $"mean drift {travel / time:+0.00;-0.00} m/s over {time:0} s on a {belt:0.00} m/s belt");
     }
 
     /// <summary>プレス工場の試合も、記録 → 再生で全チェックサムがビット単位で一致する（板の動きも決定的）。</summary>

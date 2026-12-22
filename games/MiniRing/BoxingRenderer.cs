@@ -57,9 +57,14 @@ public static class BoxingRenderer
         lines.Clear();
         instances.AddRange(game.Ring.Visuals);
         // 会場の部品と景色（物理の空間。リングと同じく後で表示の空間へ移す）: 材質の面を貼り、当たりの無い景色を足す（Venues.VenueLook、描画だけ）。
+        // 見せ方（Venues.VenueStaging）のある会場は、そちらの見た目と飾りを使う。
+        var staging = game.Staging;
         instances.AddRange(game.Venue is { } venue && !game.FlatBodies
-            ? Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
+            ? staging is not null
+                ? Venues.VenueStage.Dress(venue, staging, game.VenueVisuals, game.Ring.SurfaceCenter)
+                : Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
             : game.VenueVisuals);
+        AddBelts(game, instances); // 動くベルトの桟
         AddPresses(game, instances); // 動くプレスの板と予告のランプ
         AddTrains(game, instances); // 線路を走る電車とホームの警報灯（段 S2）
         AddSwingCables(game, instances); // 鉄球の吊り具（球そのものはボクセルの物として描く）
@@ -140,19 +145,78 @@ public static class BoxingRenderer
     /// <summary>
     /// 会場のプレス（物理の空間）: 動く板、板から上へ伸びるピストンの棒（上がりきった高さまで）、板の横の予告のランプ（予告の間だけ赤く光る）。描画だけ。
     /// </summary>
+    /// <summary>プレスの予告のランプの位置。</summary>
+    internal static Vector3 PressLamp(BoxingGame game, PressView view) =>
+        view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + view.Half.Y + 0.25f } + new Vector3(view.Half.X + 0.25f, 0f, 0f);
+
+    /// <summary>電車から見たホームの側（水平の単位の向き）。</summary>
+    internal static Vector3 PlatformSide(BoxingGame game, TrainView view)
+    {
+        var direction = view.Train.Direction;
+        var toSurface = game.Ring.SurfaceCenter - view.Gate;
+        toSurface -= direction * Vector3.Dot(toSurface, direction);
+        toSurface.Y = 0f;
+        return toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
+    }
+
+    /// <summary>ベルトの桟の間隔 [m] と、桟の厚み・幅の半分 [m]（ゴムのベルトに貼った低い滑り止め。見た目だけで、当たりは平らなベルトの面）。</summary>
+    private const float CleatPitch = 0.4f;
+
+    private static readonly Vector3 CleatHalf = new(0.02f, 0.004f, 0.02f);
+
+    private static readonly Vector4 CleatColor = new(0.2f, 0.19f, 0.2f, 1f);
+
+    /// <summary>
+    /// 会場のベルト: 上面の速さで進む桟（<see cref="BeltView.Seconds"/> × 速さ）。見え方のファイルに部品の名前の動く物（Movers）があればそれを 1 本ぶんの見た目に使う。描画だけ。
+    /// 桟はベルトの進む向きに直角に、箱の幅いっぱい（進む向きは箱の辺に沿うとみなす）。
+    /// </summary>
+    private static void AddBelts(BoxingGame game, List<PrimitiveInstance> instances)
+    {
+        foreach (var belt in game.Belts)
+        {
+            var speed = belt.Velocity.Length();
+            if (speed < 1e-6f)
+            {
+                continue;
+            }
+
+            var along = belt.Velocity / speed;
+            var local = Vector3.Transform(along, Quaternion.Conjugate(belt.Orientation));
+            var (length, width) = MathF.Abs(local.X) >= MathF.Abs(local.Z) ? (belt.Half.X, belt.Half.Z) : (belt.Half.Z, belt.Half.X);
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(-along.Z, along.X)); // 桟の局所の +X を進む向きへ
+            var shift = speed * belt.Seconds % CleatPitch;
+            for (var at = -length + shift; at < length; at += CleatPitch)
+            {
+                var center = belt.Center + (along * at) + new Vector3(0f, belt.Half.Y, 0f);
+                if (Venues.VenueStage.Move(game.Staging, belt.Name, center, turn, instances))
+                {
+                    continue;
+                }
+
+                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
+                    Matrix4x4.CreateScale(CleatHalf with { Z = width } * 2f) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(center), Vector3.Zero, CleatColor));
+            }
+        }
+    }
+
     private static void AddPresses(BoxingGame game, List<PrimitiveInstance> instances)
     {
         foreach (var view in game.Presses)
         {
             var half = view.Half;
+            var lamp = PressLamp(game, view);
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
+                view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
+            if (Venues.VenueStage.Move(game.Staging, view.Press.Name, view.Center, Quaternion.Identity, instances))
+            {
+                continue;
+            }
+
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
                 Matrix4x4.CreateScale(half * 2f) * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Press.ColorVector));
             var rodHalf = new Vector3(MathF.Min(half.X, half.Z) * 0.18f, 4f, MathF.Min(half.X, half.Z) * 0.18f);
             var rodCenter = view.Center + new Vector3(0f, half.Y + rodHalf.Y, 0f);
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(rodHalf * 2f) * Matrix4x4.CreateTranslation(rodCenter), Vector3.Zero, PressRod));
-            var lamp = view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + half.Y + 0.25f } + new Vector3(half.X + 0.25f, 0f, 0f);
-            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
-                view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
         }
     }
 
@@ -170,12 +234,9 @@ public static class BoxingRenderer
         foreach (var view in game.Trains)
         {
             var direction = view.Train.Direction;
-            var toSurface = game.Ring.SurfaceCenter - view.Gate;
-            toSurface -= direction * Vector3.Dot(toSurface, direction);
-            toSurface.Y = 0f;
-            var platformSide = toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
+            var platformSide = PlatformSide(game, view);
             var rotation = Matrix4x4.CreateFromQuaternion(view.Orientation);
-            if (view.Running)
+            if (view.Running && !Venues.VenueStage.Move(game.Staging, view.Train.Name, view.Center, view.Orientation, instances))
             {
                 var half = view.Half;
                 Matrix4x4 Box(Vector3 size, Vector3 offset) => Matrix4x4.CreateScale(size * 2f) * Matrix4x4.CreateTranslation(offset) * rotation * Matrix4x4.CreateTranslation(view.Center);
@@ -364,6 +425,7 @@ public static class BoxingRenderer
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(voxels);
         voxels.Clear();
+        var staging = game.Staging;
         foreach (var fighter in game.AllFighters.Concat(game.Crowd)) // 選手と会場の NPC
         {
             if (fighter.Voxels is not { } body)
@@ -418,7 +480,15 @@ public static class BoxingRenderer
 
         foreach (var weapon in game.Weapons)
         {
+            var first = voxels.Count;
             weapon.AddDraws(voxels, game.WielderOf(weapon)?.Voxels?.SkinColor); // 素手の拳は持ち主の肌の色で
+            if (staging is not null && staging.Solids.TryGetValue(weapon.Kind, out var shade))
+            {
+                for (var i = first; i < voxels.Count; i++)
+                {
+                    voxels[i] = voxels[i] with { Shade = shade }; // 会場の見せ方が決める明るさ（煤けた鉄球・汚れた壁）
+                }
+            }
         }
 
         foreach (var prop in game.BreakProps)

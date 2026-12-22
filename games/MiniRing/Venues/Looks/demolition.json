@@ -1,0 +1,116 @@
+{
+  // 夕焼けの解体現場（docs/concept/demolition.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
+  // 戦う床の外は落ちる所なので、当たりの無い飾りは落ちる通り道（z 4.4 まで）を避けて奥の棟に置く。
+  "Venues": ["demolition"],
+  "Sky": "the_sky_is_on_fire", "SkyTurn": 20, "SkySaturation": 1.35, "SkyContrast": 1.2, "SkyTint": [1.0, 0.92, 1.02], "SkyIntensity": 0.36, "SkyCell": 0.35, "SkyAmbient": 0.9, "SkyReflection": 0.6, "Ambient": [0.05, 0.045, 0.06],
+  "Scenery": false,
+  "Solids": { "WreckingBall": 0.12, "Wall": 0.45 },
+  "Sun": { "Azimuth": 3, "Elevation": 16, "Color": [1.0, 0.56, 0.28], "Intensity": 2.6, "Softness": 2, "ShadowReach": 15 },
+  "Fog": { "Density": 0.004, "HeightFalloff": 0.05, "BaseHeight": -3.8, "MaxOpacity": 0.8, "Tint": [1.0, 0.85, 0.95], "SunScatter": 0.18, "LightScatter": 1.0, "MaxDistance": 45 },
+  "Grade": { "Exposure": 1.1, "Contrast": 1.16, "Saturation": 1.1, "Temperature": 0.05, "Shadows": [0.92, 0.94, 1.12], "Highlights": [1.05, 1.0, 0.93], "Bloom": 0.09, "Vignette": 0.33 },
+  "Surfaces": {
+    "slab": { "Color": [0.6, 0.57, 0.54], "Rough": 0.8, "Voxel": 0.075 },
+    "ground-floor": { "Color": [0.42, 0.39, 0.37], "Rough": 0.9, "Voxel": 0.1 },
+    "column-*": { "Color": [0.58, 0.56, 0.53], "Voxel": 0.06 },
+    "scaffold-boards": { "Color": [0.62, 0.4, 0.2], "Look": "planks", "Tile": 1.5 },
+    "scaffold-ledger": { "Color": [0.55, 0.36, 0.18] },
+    "rubble-*": { "Color": [0.5, 0.47, 0.44], "Voxel": 0.12 },
+    "rebar-*": { "Color": [0.42, 0.2, 0.11] },
+    "crane-mast": { "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.09, "Metal": 0.2, "Rough": 0.5 },
+    "crane-jib*": { "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.07, "Metal": 0.2, "Rough": 0.5 },
+    "crane-cab": { "Color": [0.96, 0.62, 0.05], "Rough": 0.4 },
+    "crane-body": { "Color": [0.9, 0.56, 0.05], "Rough": 0.5 },
+    "lot-*": { "Color": [0.3, 0.27, 0.27], "Voxel": 0.25, "Rough": 0.9 },
+    "office-near-*": { "Hide": true }
+  },
+  "Boxes": [
+    // 沈む日
+    { "Name": "sun", "Shape": "Sphere", "Center": [14, 74, 400], "Half": [16, 16, 16], "Color": [1.0, 0.55, 0.16], "Emission": 9, "Voxel": 2 },
+    // 戦う床の縁: 欠けた目地と鉄筋
+    { "Name": "slab-joint", "Center": [-5, 0.004, 0], "Half": [0.012, 0.004, 2.2], "Color": [0.32, 0.3, 0.29], "Voxel": 0, "Repeat": [[5, 2.0, 0, 0]] },
+    { "Name": "slab-joint-z", "Center": [-1, 0.004, 0], "Half": [5, 0.004, 0.012], "Color": [0.32, 0.3, 0.29], "Voxel": 0 },
+    { "Name": "slab-lip", "Center": [-1, -0.36, -2.0], "Half": [5, 0.07, 0.14], "Color": [0.5, 0.48, 0.46] },
+    { "Name": "edge-bar", "Center": [-5.8, -0.16, -2.26], "Half": [0.012, 0.012, 0.13], "Pitch": 25, "Color": [0.42, 0.2, 0.11], "Voxel": 0, "Repeat": [[14, 0.72, 0, 0]] },
+    // 足場: 柱・筋交い・紅白の帯
+    { "Name": "scaf-post", "Center": [-6.2, -2.4, -3.62], "Half": [0.035, 1.25, 0.035], "Color": [0.62, 0.42, 0.2], "Repeat": [[6, 2.48, 0, 0]] },
+    { "Name": "scaf-post-in", "Center": [-6.2, -2.75, -2.38], "Half": [0.035, 0.75, 0.035], "Color": [0.62, 0.42, 0.2], "Repeat": [[6, 2.48, 0, 0]] },
+    { "Name": "scaf-brace", "Center": [-4.96, -2.8, -3.62], "Half": [1.4, 0.03, 0.03], "Roll": 28, "Color": [0.62, 0.42, 0.2], "Repeat": [[5, 2.48, 0, 0]] },
+    { "Name": "scaf-rail", "Center": [0, -1.35, -3.62], "Half": [6.3, 0.03, 0.03], "Color": [0.62, 0.42, 0.2] },
+    { "Name": "scaf-clamp", "Center": [-6.2, -2.04, -3.66], "Half": [0.07, 0.09, 0.05], "Color": [0.4, 0.42, 0.46], "Metal": 0.7, "Rough": 0.4, "Repeat": [[6, 2.48, 0, 0]] },
+    { "Name": "scaf-hazard", "Center": [-4.96, -1.9, -3.7], "Half": [0.55, 0.08, 0.015], "Color": [0.9, 0.86, 0.8], "Pattern": "Hazard", "Amount": 0.12, "Repeat": [[3, 4.96, 0, 0]] },
+    // 奥の棟（事務所の階）: 床・柱・窓枠・灯り
+    { "Name": "wing-floor", "Center": [-4.6, -0.15, 7.6], "Half": [5.4, 0.15, 3.0], "Color": [0.52, 0.5, 0.48], "Voxel": 0.075 },
+    { "Name": "wing-column", "Center": [-9.6, -0.1, 5.2], "Half": [0.22, 3.6, 0.22], "Color": [0.56, 0.54, 0.51], "Voxel": 0.06, "Repeat": [[4, 3.3, 0, 0], [2, 0, 0, 4.9]] },
+    { "Name": "wing-back", "Center": [-4.6, 0.35, 10.5], "Half": [5.4, 0.35, 0.06], "Color": [0.42, 0.39, 0.4] },
+    { "Name": "wing-mullion", "Center": [-10, 1.9, 10.5], "Half": [0.04, 1.4, 0.04], "Color": [0.12, 0.11, 0.14], "Repeat": [[10, 1.2, 0, 0]] },
+    { "Name": "wing-transom", "Center": [-4.6, 1.9, 10.5], "Half": [5.4, 0.035, 0.035], "Color": [0.12, 0.11, 0.14], "Repeat": [[2, 0, 1.0, 0]] },
+    { "Name": "wing-lamp", "Center": [-7.8, 2.72, 6.6], "Half": [0.6, 0.03, 0.12], "Color": [1.0, 0.76, 0.42], "Emission": 9, "Voxel": 0, "Repeat": [[2, 3.6, 0, 0]] },
+    { "Name": "wing-lamp-case", "Center": [-7.8, 2.79, 6.6], "Half": [0.66, 0.05, 0.16], "Color": [0.3, 0.3, 0.32], "Repeat": [[2, 3.6, 0, 0]] },
+    { "Name": "wing-lamp-rod", "Center": [-8.2, 3.05, 6.6], "Half": [0.012, 0.25, 0.012], "Color": [0.1, 0.1, 0.1], "Repeat": [[2, 0.8, 0, 0], [2, 3.6, 0, 0]] },
+    // 投光器の光る面
+    { "Name": "flood-face", "Center": [-0.42, 2.0, 5.04], "Half": [0.14, 0.09, 0.02], "Color": [1.0, 0.82, 0.5], "Emission": 14, "Voxel": 0, "Repeat": [[2, 0.32, 0, 0], [2, 0, 0.21, 0]] },
+    { "Name": "flood-back", "Center": [-0.26, 2.1, 5.1], "Half": [0.33, 0.22, 0.04], "Color": [0.14, 0.13, 0.13] },
+    { "Name": "flood-pole", "Center": [-0.26, 1.0, 5.14], "Half": [0.03, 1.0, 0.03], "Color": [0.92, 0.6, 0.06] },
+    { "Name": "flood-leg-a", "Center": [-0.5, 0.28, 5.14], "Half": [0.025, 0.38, 0.025], "Roll": -42, "Color": [0.92, 0.6, 0.06] },
+    { "Name": "flood-leg-b", "Center": [-0.02, 0.28, 5.14], "Half": [0.025, 0.38, 0.025], "Roll": 42, "Color": [0.92, 0.6, 0.06] },
+    // 壊れた隣の棟の骨組み（遠い影絵）
+    { "Name": "frame-slab", "Center": [17, 1.0, 30], "Half": [7, 0.2, 5], "Color": [0.36, 0.32, 0.36], "Voxel": 0.3, "Repeat": [[5, 0, 3.4, 0]] },
+    { "Name": "frame-post", "Center": [10.6, 6.5, 25.4], "Half": [0.3, 10.5, 0.3], "Color": [0.36, 0.32, 0.36], "Voxel": 0.3, "Repeat": [[5, 3.2, 0, 0], [2, 0, 0, 9.2]] },
+    { "Name": "frame-slab-w", "Center": [-26, 1.0, 44], "Half": [8, 0.2, 6], "Color": [0.36, 0.32, 0.36], "Voxel": 0.3, "Repeat": [[7, 0, 3.4, 0]] },
+    { "Name": "frame-post-w", "Center": [-33.4, 9.5, 38.4], "Half": [0.3, 14, 0.3], "Color": [0.36, 0.32, 0.36], "Voxel": 0.3, "Repeat": [[5, 3.7, 0, 0], [2, 0, 0, 11]] },
+    { "Name": "far-mast", "Center": [36, 14, 90], "Half": [0.8, 18, 0.8], "Color": [0.4, 0.26, 0.2], "Pattern": "Lattice", "Amount": 0.16 },
+    { "Name": "far-jib", "Center": [27, 31.5, 90], "Half": [17, 0.7, 0.7], "Color": [0.4, 0.26, 0.2], "Pattern": "Lattice", "Amount": 0.14 },
+    { "Name": "far-mast-w", "Center": [-52, 12, 120], "Half": [0.9, 18, 0.9], "Color": [0.4, 0.26, 0.2], "Pattern": "Lattice", "Amount": 0.16 },
+    { "Name": "far-jib-w", "Center": [-62, 30, 120], "Half": [18, 0.8, 0.8], "Color": [0.4, 0.26, 0.2], "Pattern": "Lattice", "Amount": 0.14 },
+    // クレーンの窓・手すり
+    { "Name": "cab-glass", "Center": [2.2, 6.0, 7.88], "Half": [0.52, 0.34, 0.03], "Color": [0.1, 0.14, 0.18], "Rough": 0.12, "Voxel": 0 },
+    { "Name": "cab-deck", "Center": [2.2, 5.24, 8.2], "Half": [1.2, 0.05, 1.0], "Color": [0.3, 0.3, 0.33], "Metal": 0.5 },
+    { "Name": "cab-rail", "Center": [2.2, 5.75, 7.22], "Half": [1.2, 0.025, 0.025], "Color": [0.3, 0.3, 0.33], "Repeat": [[2, 0, -0.25, 0]] },
+    // 工事の塀
+    { "Name": "hoarding", "Center": [0, -2.4, 20], "Half": [44, 1.4, 0.05], "Color": [0.55, 0.5, 0.48], "Pattern": "Corrugated", "Amount": 0.25 }
+  ],
+  "Models": [
+    { "Model": "broken-slab", "Position": [-5.6, 3.1, 7.2] },
+    { "Model": "broken-wall", "Position": [5.9, -3.5, 5.4], "Scale": 1.6, "Yaw": 12 },
+    { "Model": "excavator", "Position": [8.4, -3.8, 8.6], "Scale": 1.0, "Yaw": 200, "Glow": 6 },
+    { "Model": "office-desk", "Position": [-7.2, 0, 7.4], "Yaw": 184 },
+    { "Model": "office-chair", "Position": [-7.0, 0, 6.5], "Yaw": 30 },
+    { "Model": "office-desk", "Position": [-4.0, 0, 8.4], "Yaw": 176 },
+    { "Model": "office-chair", "Position": [-4.3, 0, 7.5], "Yaw": 160 },
+    { "Model": "drawer-cabinet", "Position": [-2.2, 0, 9.4], "Yaw": 180 },
+    { "Model": "plant-tall", "Position": [-8.8, 0, 8.6] },
+    { "Model": "block-pallet", "Position": [-1.6, 0, 5.3], "Yaw": 12 },
+    { "Model": "block-pallet", "Position": [-4.6, -3.5, -5.0], "Yaw": -8 },
+    { "Model": "barrel-a", "Position": [-6.6, -3.5, -5.1] },
+    { "Model": "barrel-b", "Position": [6.4, -3.5, -5.3] },
+    { "Model": "tool-chest", "Position": [-3.2, 0, 5.2], "Yaw": 172 },
+    { "Model": "generator", "Position": [3.0, -3.5, -5.2], "Yaw": 160 },
+    { "Model": "road-barrier-a", "Position": [0.6, -3.5, -5.8], "Yaw": 5 },
+    { "Model": "crane-hook", "Position": [36, 24, 90], "Scale": 3 }
+  ],
+  "Cities": [
+    { "Count": 34, "Seed": 11, "From": -70, "To": 70, "Near": 75, "Far": 130, "Base": -3.8, "Height": [8, 26], "Width": [9, 18], "Lit": 0.1, "Emission": 1.6, "Colors": [[0.3, 0.24, 0.3], [0.26, 0.22, 0.3]] },
+    { "Count": 80, "Seed": 6, "From": -75, "To": 75, "Near": 130, "Far": 300, "Base": -3.8, "Height": [20, 74], "Width": [12, 26], "Lit": 0.14, "Emission": 1.6, "Colors": [[0.3, 0.24, 0.32], [0.25, 0.22, 0.32]] }
+  ],
+  "Scatters": [
+    { "Count": 500, "Seed": 1, "Center": [2.0, -3.5, 5.0], "Half": [4.2, 0, 1.4], "Size": [0.08, 0.42], "Heap": 1.3, "Colors": [[0.52, 0.5, 0.47], [0.6, 0.57, 0.53], [0.44, 0.41, 0.39], [0.5, 0.2, 0.13]] },
+    { "Count": 260, "Seed": 2, "Center": [4.8, -3.5, -4.6], "Half": [2.2, 0, 1.2], "Size": [0.07, 0.34], "Heap": 0.7, "Colors": [[0.52, 0.5, 0.47], [0.6, 0.57, 0.53], [0.44, 0.41, 0.39]] },
+    { "Count": 240, "Seed": 3, "Center": [-5.0, -3.5, 4.6], "Half": [2.6, 0, 1.2], "Size": [0.07, 0.36], "Heap": 0.8, "Colors": [[0.52, 0.5, 0.47], [0.46, 0.18, 0.12], [0.55, 0.22, 0.14]] },
+    { "Count": 420, "Seed": 4, "Center": [0, -3.5, 0], "Half": [11, 0, 6.5], "Size": [0.03, 0.12], "Colors": [[0.52, 0.5, 0.47], [0.44, 0.41, 0.39], [0.46, 0.18, 0.12]] },
+    { "Count": 170, "Seed": 5, "Center": [-4.6, 0, 7.4], "Half": [5.0, 0, 2.6], "Size": [0.03, 0.16], "Colors": [[0.52, 0.5, 0.47], [0.44, 0.41, 0.39]] },
+    { "Count": 90, "Seed": 6, "Center": [-1, 0.0, 0], "Half": [4.8, 0, 2.1], "Size": [0.012, 0.035], "Voxel": 0, "Colors": [[0.52, 0.5, 0.47], [0.44, 0.41, 0.39]] }
+  ],
+  "Emitters": [
+    { "Position": [2.4, -3.2, 5.0], "Box": [3.4, 0.2, 1.2], "Count": 40, "Life": 7, "Velocity": [0.15, 0.28, 0], "Spread": 0.15, "Size": [0.5, 2.2], "Color": [0.8, 0.56, 0.42], "Opacity": 0.07 },
+    { "Position": [6.5, -3.2, 6.5], "Box": [2, 0.2, 1.0], "Count": 26, "Life": 6, "Velocity": [-0.12, 0.35, 0], "Spread": 0.18, "Size": [0.4, 1.9], "Color": [0.8, 0.56, 0.42], "Opacity": 0.08 },
+    { "Position": [0, 1.2, 0], "Box": [6, 1.6, 3], "Count": 90, "Life": 9, "Velocity": [0.06, 0.02, 0], "Spread": 0.06, "Size": [0.008, 0.008], "Color": [1.0, 0.7, 0.4], "Opacity": 0.5, "Additive": true }
+  ],
+  "Lights": [
+    { "Position": [-0.26, 2.1, 4.9], "Direction": [-0.15, -0.35, -1], "Cone": 95, "Color": [1.0, 0.76, 0.46], "Intensity": 26, "Range": 14, "Radius": 0.2, "Shadow": true, "Scatter": 0.8 },
+    { "Position": [-7.8, 2.6, 6.6], "Color": [1.0, 0.72, 0.42], "Intensity": 6, "Range": 7, "Radius": 0.3, "Scatter": 0.6, "Repeat": [[2, 3.6, 0, 0]] },
+    // 手前からのやわらかい補助（逆光の選手の体を起こす）
+    { "Position": [0.5, 3.6, -5.5], "Direction": [-0.05, -0.5, 1], "Cone": 90, "Color": [1.0, 0.82, 0.7], "Intensity": 24, "Range": 14, "Radius": 0.5, "Scatter": 0, "Shadow": true },
+    { "Position": [6.8, -1.6, 7.4], "Color": [1.0, 0.72, 0.36], "Intensity": 5, "Range": 7 },
+    { "Position": [0, -1.0, 1.0], "Color": [1.0, 0.66, 0.36], "Intensity": 2.5, "Range": 7, "Radius": 0.4, "Scatter": 0.4 }
+  ]
+}

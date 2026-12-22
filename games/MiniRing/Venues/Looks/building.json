@@ -1,0 +1,125 @@
+{
+  // 日暮れの建設中のビル（docs/concept/building.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
+  // 当たりの無い飾りは、落ちる通り道（床の外 z 4 まで）を避けて奥の棟（z 5.6 から）と下に置く。
+  "Venues": ["building"],
+  "Sky": "belfast_sunset", "SkyTurn": 40, "SkySaturation": 2.2, "SkyContrast": 1.0, "SkyTint": [0.9, 0.9, 1.08], "SkyIntensity": 0.26, "SkyCell": 0.35, "SkyAmbient": 1.0, "SkyReflection": 0.8, "Ambient": [0.035, 0.045, 0.075],
+  "Scenery": false,
+  "Sun": { "Azimuth": -10, "Elevation": 13, "Color": [1.0, 0.6, 0.34], "Intensity": 2.0, "Softness": 2, "ShadowReach": 15 },
+  "Fog": { "Density": 0.0032, "HeightFalloff": 0.028, "BaseHeight": -24, "MaxOpacity": 0.7, "Tint": [0.8, 0.9, 1.15], "SunScatter": 0.2, "LightScatter": 1.0, "MaxDistance": 50 },
+  "Weather": { "Wetness": 0.6, "Puddles": 0.45, "Ripples": 0.05, "Rain": 0, "Wind": 0 },
+  "Grade": { "Exposure": 1.1, "Contrast": 1.16, "Saturation": 1.12, "Temperature": -0.02, "Shadows": [0.88, 0.96, 1.16], "Highlights": [1.05, 1.0, 0.92], "Bloom": 0.09, "Vignette": 0.33 },
+  "Surfaces": {
+    "deck-west": { "Color": [0.52, 0.52, 0.54], "Rough": 0.7, "Voxel": 0.0625 },
+    "deck-east": { "Color": [0.3, 0.32, 0.38], "Metal": 0.7, "Rough": 0.42, "Voxel": 0.05 },
+    "bridge-beam-*": { "Color": [0.62, 0.2, 0.1], "Rough": 0.5, "Metal": 0.2 },
+    "bridge-plank": { "Color": [0.66, 0.42, 0.2], "Look": "planks", "Tile": 1.2, "Turned": true },
+    "column-*": { "Color": [0.5, 0.5, 0.52], "Look": "concrete", "Metal": 0, "Voxel": 0.06 },
+    "scaffold-boards": { "Color": [0.6, 0.38, 0.18], "Look": "planks", "Tile": 1.5 },
+    "scaffold-ledger": { "Color": [0.62, 0.62, 0.66], "Metal": 0.7, "Rough": 0.35 },
+    "safety-net": { "Color": [0.06, 0.5, 0.26], "Pattern": "Mesh", "Amount": 0.09 },
+    "floor-below-*": { "Color": [0.46, 0.46, 0.49], "Voxel": 0.0625 },
+    "ground": { "Color": [0.3, 0.3, 0.33], "Voxel": 0.15 },
+    "lot-*": { "Color": [0.16, 0.17, 0.2], "Voxel": 0.5, "Rough": 0.6 },
+    "crane-mast": { "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.1, "Metal": 0.2, "Rough": 0.5 },
+    "crane-jib": { "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.08, "Metal": 0.2, "Rough": 0.5 },
+    "crane-counter-jib": { "Color": [0.96, 0.62, 0.05], "Pattern": "Lattice", "Amount": 0.08, "Metal": 0.2, "Rough": 0.5 },
+    "crane-cab": { "Color": [0.96, 0.62, 0.05], "Rough": 0.4 },
+    "crane-hook-load": { "Hide": true },
+    "office-near-*": { "Hide": true }
+  },
+  "Boxes": [
+    { "Name": "sun", "Shape": "Sphere", "Center": [-44, 62, 400], "Half": [15, 15, 15], "Color": [1.0, 0.42, 0.1], "Emission": 7, "Voxel": 2 },
+    // 橋の継ぎ手の板とボルト
+    { "Name": "joint-plate", "Center": [-0.95, -0.17, -0.77], "Half": [0.1, 0.24, 0.025], "Color": [0.34, 0.35, 0.4], "Metal": 0.7, "Rough": 0.4, "Repeat": [[2, 3.4, 0, 0]] },
+    { "Name": "bolt", "Center": [-1.0, -0.3, -0.8], "Half": [0.02, 0.02, 0.015], "Color": [0.72, 0.72, 0.76], "Metal": 0.8, "Voxel": 0, "Repeat": [[2, 3.4, 0, 0], [2, 0.1, 0, 0], [3, 0, 0.13, 0]] },
+    { "Name": "beam-flange", "Center": [0.75, -0.02, -0.6], "Half": [1.75, 0.02, 0.19], "Color": [0.66, 0.22, 0.11], "Repeat": [[2, 0, -0.27, 0]] },
+    { "Name": "deck-joint", "Center": [-5.5, 0.004, 0], "Half": [0.012, 0.004, 1.5], "Color": [0.26, 0.27, 0.3], "Voxel": 0, "Repeat": [[4, 1.25, 0, 0]] },
+    { "Name": "deck-east-edge", "Center": [4.75, -0.12, -1.22], "Half": [2.25, 0.13, 0.03], "Color": [0.34, 0.35, 0.4], "Metal": 0.6, "Rough": 0.45 },
+    { "Name": "edge-bolt", "Center": [2.8, -0.12, -1.26], "Half": [0.022, 0.022, 0.015], "Color": [0.72, 0.72, 0.76], "Metal": 0.8, "Voxel": 0, "Repeat": [[14, 0.3, 0, 0]] },
+    { "Name": "under-brace", "Center": [4.75, -2.1, -1.05], "Half": [2.6, 0.06, 0.06], "Roll": 38, "Color": [0.28, 0.29, 0.34], "Metal": 0.5 },
+    { "Name": "under-brace-x", "Center": [4.75, -2.1, -1.05], "Half": [2.6, 0.06, 0.06], "Roll": -38, "Color": [0.28, 0.29, 0.34], "Metal": 0.5 },
+    // 手前の足場: 縦の管・横の管・黄色の留め具・垂れた網
+    { "Name": "scaf-post", "Center": [-6, -4.2, -3.0], "Half": [0.04, 2.0, 0.04], "Color": [0.56, 0.57, 0.62], "Metal": 0.75, "Rough": 0.32, "Repeat": [[6, 2.6, 0, 0]] },
+    { "Name": "scaf-rail", "Center": [0.5, -2.45, -3.0], "Half": [6.7, 0.03, 0.03], "Color": [0.56, 0.57, 0.62], "Metal": 0.75, "Rough": 0.32, "Repeat": [[2, 0, -0.5, 0]] },
+    { "Name": "scaf-clamp", "Center": [-6, -2.95, -3.03], "Half": [0.075, 0.06, 0.06], "Color": [0.95, 0.66, 0.06], "Repeat": [[6, 2.6, 0, 0], [2, 0, -0.3, 0]] },
+    { "Name": "scaf-brace", "Center": [-4.7, -4.4, -3.0], "Half": [1.75, 0.028, 0.028], "Roll": 42, "Color": [0.56, 0.57, 0.62], "Metal": 0.75, "Rough": 0.32, "Repeat": [[5, 2.6, 0, 0]] },
+    { "Name": "scaf-net", "Center": [0.5, -2.7, -3.02], "Half": [6.5, 0.26, 0.01], "Color": [0.05, 0.42, 0.22], "Pattern": "Mesh", "Amount": 0.06, "Voxel": 0 },
+    { "Name": "scaf-lamp", "Center": [-2.2, -2.6, -3.08], "Half": [0.06, 0.09, 0.06], "Color": [1.0, 0.7, 0.3], "Emission": 12, "Voxel": 0, "Repeat": [[2, 5.4, 0, 0]] },
+    { "Name": "scaf-lamp-cap", "Center": [-2.2, -2.48, -3.08], "Half": [0.08, 0.03, 0.08], "Color": [0.12, 0.12, 0.13], "Repeat": [[2, 5.4, 0, 0], [2, 0, -0.24, 0]] },
+    // 奥の棟: 床を重ねた骨組み（この階に道具、上の階に鉄筋）
+    { "Name": "wing-floor", "Center": [6.6, -0.15, 9.6], "Half": [6.6, 0.15, 3.8], "Color": [0.48, 0.48, 0.51], "Voxel": 0.0625 },
+    { "Name": "wing-below", "Center": [6.6, -4.15, 9.6], "Half": [6.6, 0.15, 3.8], "Color": [0.4, 0.4, 0.44], "Voxel": 0.0625, "Repeat": [[5, 0, -4, 0]] },
+    { "Name": "wing-top", "Center": [7.6, 3.75, 9.9], "Half": [5.6, 0.18, 3.5], "Color": [0.5, 0.5, 0.53], "Voxel": 0.0625 },
+    { "Name": "wing-beam", "Center": [2.6, 3.42, 9.9], "Half": [0.14, 0.16, 3.4], "Color": [0.42, 0.42, 0.45], "Repeat": [[4, 3.3, 0, 0]] },
+    { "Name": "wing-post", "Center": [2.4, 1.8, 6.5], "Half": [0.22, 1.8, 0.22], "Color": [0.52, 0.52, 0.55], "Voxel": 0.0625, "Repeat": [[4, 3.4, 0, 0], [2, 0, 0, 6.2]] },
+    { "Name": "wing-post-low", "Center": [0.6, -12, 6.3], "Half": [0.22, 12, 0.22], "Color": [0.4, 0.4, 0.44], "Voxel": 0.0625, "Repeat": [[5, 3.0, 0, 0], [2, 0, 0, 6.6]] },
+    { "Name": "wing-net", "Center": [6.6, 0.55, 13.3], "Half": [6.6, 0.5, 0.01], "Color": [1.0, 0.3, 0.06], "Pattern": "Mesh", "Amount": 0.1, "Voxel": 0 },
+    { "Name": "wing-net-post", "Center": [0.2, 0.6, 13.3], "Half": [0.035, 0.62, 0.035], "Color": [0.5, 0.33, 0.16], "Repeat": [[9, 1.6, 0, 0]] },
+    { "Name": "wing-lamp", "Center": [4.4, 3.0, 8.2], "Half": [0.55, 0.03, 0.12], "Color": [1.0, 0.76, 0.42], "Emission": 9, "Voxel": 0, "Repeat": [[2, 3.6, 0, 0]] },
+    { "Name": "wing-lamp-case", "Center": [4.4, 3.08, 8.2], "Half": [0.62, 0.05, 0.16], "Color": [0.3, 0.3, 0.32], "Repeat": [[2, 3.6, 0, 0]] },
+    // 西の奥の床: 鉄骨の置き場
+    { "Name": "yard-floor", "Center": [-6.4, -0.15, 8.6], "Half": [3.6, 0.15, 2.6], "Color": [0.3, 0.32, 0.38], "Metal": 0.6, "Rough": 0.45, "Voxel": 0.05 },
+    { "Name": "yard-post", "Center": [-9.6, -12.3, 6.4], "Half": [0.18, 12, 0.18], "Color": [0.3, 0.31, 0.36], "Metal": 0.4, "Repeat": [[3, 3.2, 0, 0], [2, 0, 0, 4.4]] },
+    { "Name": "yard-net", "Center": [-6.4, 0.55, 11.1], "Half": [3.6, 0.5, 0.01], "Color": [1.0, 0.3, 0.06], "Pattern": "Mesh", "Amount": 0.1, "Voxel": 0 },
+    { "Name": "yard-net-post", "Center": [-9.9, 0.6, 11.1], "Half": [0.035, 0.62, 0.035], "Color": [0.5, 0.33, 0.16], "Repeat": [[5, 1.75, 0, 0]] },
+    // 投光器 2 本
+    { "Name": "flood-face", "Center": [1.74, 2.0, 6.0], "Half": [0.14, 0.09, 0.02], "Color": [1.0, 0.82, 0.5], "Emission": 14, "Voxel": 0, "Repeat": [[2, 0.32, 0, 0], [2, 0, 0.21, 0], [2, -7.0, 0, 0.4]] },
+    { "Name": "flood-back", "Center": [1.9, 2.1, 6.06], "Half": [0.33, 0.22, 0.04], "Color": [0.14, 0.13, 0.13], "Repeat": [[2, -7.0, 0, 0.4]] },
+    { "Name": "flood-pole", "Center": [1.9, 1.0, 6.1], "Half": [0.03, 1.0, 0.03], "Color": [0.92, 0.6, 0.06], "Repeat": [[2, -7.0, 0, 0.4]] },
+    { "Name": "flood-leg-a", "Center": [1.66, 0.28, 6.1], "Half": [0.025, 0.38, 0.025], "Roll": -42, "Color": [0.92, 0.6, 0.06], "Repeat": [[2, -7.0, 0, 0.4]] },
+    { "Name": "flood-leg-b", "Center": [2.14, 0.28, 6.1], "Half": [0.025, 0.38, 0.025], "Roll": 42, "Color": [0.92, 0.6, 0.06], "Repeat": [[2, -7.0, 0, 0.4]] },
+    // 吊り荷の綱
+    { "Name": "sling-a", "Center": [-2.45, 3.75, 4.5], "Half": [0.015, 0.62, 0.015], "Roll": -48, "Color": [0.12, 0.12, 0.13], "Voxel": 0 },
+    { "Name": "sling-b", "Center": [-1.55, 3.75, 4.5], "Half": [0.015, 0.62, 0.015], "Roll": 48, "Color": [0.12, 0.12, 0.13], "Voxel": 0 },
+    { "Name": "cab-glass", "Center": [9.5, 14.1, 3.08], "Half": [0.5, 0.36, 0.03], "Color": [0.1, 0.14, 0.18], "Rough": 0.12, "Voxel": 0 },
+    { "Name": "jib-lamp", "Center": [-6.9, 15.4, 4.5], "Half": [0.12, 0.12, 0.12], "Color": [1.0, 0.1, 0.05], "Emission": 14, "Voxel": 0 },
+    // 遠いクレーンと建てかけの棟
+    { "Name": "far-mast", "Center": [40, 10, 110], "Half": [0.9, 34, 0.9], "Color": [0.3, 0.26, 0.3], "Pattern": "Lattice", "Amount": 0.16 },
+    { "Name": "far-jib", "Center": [30, 44, 110], "Half": [19, 0.8, 0.8], "Color": [0.3, 0.26, 0.3], "Pattern": "Lattice", "Amount": 0.14 },
+    { "Name": "far-slab", "Center": [40, -20, 118], "Half": [10, 0.3, 8], "Color": [0.34, 0.34, 0.4], "Voxel": 0.5, "Repeat": [[12, 0, 4, 0]] },
+    { "Name": "far-post", "Center": [31, 2, 110.6], "Half": [0.4, 27, 0.4], "Color": [0.34, 0.34, 0.4], "Voxel": 0.5, "Repeat": [[5, 4.5, 0, 0]] },
+    // 下の道: 奥へ延びる 1 本と、尾灯・前照灯の列
+    { "Name": "avenue", "Center": [-4, -24.46, 110], "Half": [6, 0.04, 100], "Color": [0.1, 0.1, 0.13], "Rough": 0.35, "Voxel": 0 },
+    { "Name": "avenue-line", "Center": [-4, -24.4, 14], "Half": [0.12, 0.02, 1.4], "Color": [0.8, 0.8, 0.75], "Voxel": 0, "Repeat": [[30, 0, 0, 6]] },
+    { "Name": "tail", "Center": [-6.6, -23.8, 17], "Half": [0.14, 0.1, 0.05], "Color": [1.0, 0.08, 0.04], "Emission": 14, "Voxel": 0, "Repeat": [[2, 1.2, 0, 0], [16, 0, 0, 9.3]] },
+    { "Name": "head", "Center": [-2.6, -23.8, 21], "Half": [0.14, 0.1, 0.05], "Color": [1.0, 0.86, 0.6], "Emission": 12, "Voxel": 0, "Repeat": [[2, 1.2, 0, 0], [16, 0, 0, 10.7]] },
+    { "Name": "car", "Center": [-6, -23.7, 18.8], "Half": [0.85, 0.6, 1.7], "Color": [0.2, 0.2, 0.25], "Rough": 0.3, "Repeat": [[16, 0, 0, 9.3]] },
+    { "Name": "car-up", "Center": [-2, -23.7, 22.8], "Half": [0.85, 0.6, 1.7], "Color": [0.25, 0.24, 0.24], "Rough": 0.3, "Repeat": [[16, 0, 0, 10.7]] }
+  ],
+  "Models": [
+    { "Model": "rebar-column", "Position": [2.6, 3.93, 7.0], "Repeat": [[4, 3.3, 0, 0]] },
+    { "Model": "rebar-column", "Position": [2.6, 3.93, 12.6], "Repeat": [[4, 3.3, 0, 0]] },
+    { "Model": "tool-chest", "Position": [3.6, 0, 6.7], "Yaw": 184 },
+    { "Model": "generator", "Position": [5.3, 0, 6.5], "Yaw": 176 },
+    { "Model": "cement-bag", "Position": [6.9, 0, 6.7], "Yaw": 90, "Repeat": [[2, 0.55, 0, 0], [3, 0, 0.16, 0]] },
+    { "Model": "barrel-a", "Position": [2.9, 0, 7.8] },
+    { "Model": "block-pallet", "Position": [8.6, 0, 7.6], "Yaw": 5 },
+    { "Model": "steel-beams", "Position": [-6.7, 0, 9.2], "Yaw": 176 },
+    { "Model": "crate", "Position": [-3.7, 0, 7.6], "Yaw": 12 },
+    { "Model": "crane-hook", "Position": [-2.0, 4.1, 4.5] },
+    { "Model": "hanging-lamp", "Position": [2.4, -2.0, 7.4], "Glow": 10, "Repeat": [[2, 5.6, 0, 0], [3, 0, -4, 0]] },
+    { "Model": "steel-beams", "Position": [-2.0, 2.55, 4.5], "Scale": 0.62 }
+  ],
+  "Cities": [
+    { "Count": 26, "Seed": 15, "From": -75, "To": -9, "Near": 45, "Far": 110, "Base": -24.5, "Height": [8, 26], "Width": [10, 18], "Lit": 0.3, "Emission": 2.0, "Colors": [[0.26, 0.29, 0.38], [0.3, 0.3, 0.38]] },
+    { "Count": 24, "Seed": 25, "From": 8, "To": 75, "Near": 45, "Far": 110, "Base": -24.5, "Height": [8, 26], "Width": [10, 18], "Lit": 0.3, "Emission": 2.0, "Colors": [[0.26, 0.29, 0.38], [0.3, 0.3, 0.38]] },
+    { "Count": 90, "Seed": 7, "From": -75, "To": 75, "Near": 130, "Far": 320, "Base": -24.5, "Height": [24, 78], "Width": [13, 28], "Lit": 0.28, "Emission": 2.0, "Colors": [[0.26, 0.29, 0.4], [0.24, 0.25, 0.36], [0.32, 0.3, 0.38]] }
+  ],
+  "Scatters": [
+    { "Count": 90, "Seed": 1, "Center": [6.6, 0, 9.6], "Half": [6.2, 0, 3.4], "Size": [0.03, 0.12], "Colors": [[0.5, 0.5, 0.52], [0.42, 0.42, 0.45]] },
+    { "Count": 300, "Seed": 2, "Center": [0, -24, 4], "Half": [14, 0, 7], "Size": [0.1, 0.5], "Colors": [[0.42, 0.42, 0.45], [0.5, 0.36, 0.22]] }
+  ],
+  "Emitters": [
+    { "Position": [0, -16, 30], "Box": [40, 3, 14], "Count": 60, "Life": 24, "Velocity": [0.5, 0.05, 0], "Spread": 0.3, "Size": [7, 12], "Color": [0.62, 0.66, 0.82], "Opacity": 0.045 },
+    { "Position": [0, 1.2, 0], "Box": [6, 1.6, 3], "Count": 60, "Life": 9, "Velocity": [0.06, 0.02, 0], "Spread": 0.06, "Size": [0.008, 0.008], "Color": [1.0, 0.75, 0.5], "Opacity": 0.4, "Additive": true }
+  ],
+  "Lights": [
+    { "Position": [1.9, 2.1, 5.85], "Direction": [-0.75, -0.32, -1], "Cone": 95, "Color": [1.0, 0.78, 0.48], "Intensity": 34, "Range": 15, "Radius": 0.2, "Shadow": true, "Scatter": 0.8 },
+    { "Position": [-5.1, 2.1, 6.25], "Direction": [0.4, -0.32, -1], "Cone": 95, "Color": [1.0, 0.78, 0.48], "Intensity": 26, "Range": 15, "Radius": 0.2, "Shadow": true, "Scatter": 0.8 },
+    { "Position": [-1.0, 3.8, -5.5], "Direction": [0, -0.5, 1], "Cone": 95, "Color": [0.9, 0.88, 1.0], "Intensity": 20, "Range": 14, "Radius": 0.5, "Scatter": 0 },
+    { "Position": [4.4, 2.9, 8.2], "Color": [1.0, 0.72, 0.42], "Intensity": 6, "Range": 7, "Radius": 0.3, "Scatter": 0.6, "Repeat": [[2, 3.6, 0, 0]] },
+    { "Position": [-2.2, -2.6, -3.2], "Color": [1.0, 0.66, 0.3], "Intensity": 1.6, "Range": 4.5, "Radius": 0.12, "Repeat": [[2, 5.4, 0, 0]] },
+    { "Position": [2.4, -5.0, 6.0], "Color": [1.0, 0.62, 0.28], "Intensity": 5, "Range": 7, "Repeat": [[2, 5.6, 0, 0], [3, 0, -4, 0]] },
+    { "Position": [-12, -19, 24], "Color": [1.0, 0.66, 0.32], "Intensity": 60, "Range": 22, "Scatter": 1.2, "Repeat": [[2, 16, 0, 0], [4, 0, 0, 22]] }
+  ]
+}

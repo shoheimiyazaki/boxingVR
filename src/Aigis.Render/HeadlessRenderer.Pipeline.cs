@@ -200,6 +200,7 @@ public sealed unsafe partial class HeadlessRenderer
         DisposeIrradianceResources();
         DisposeDecalResources();
         DisposeVoxelResources();
+        DisposeCinematicResources();
         DisposePostProcessResources();
         DisposeSurfaceTextureResources();
         DisposeUiShapeResources();

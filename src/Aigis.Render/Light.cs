@@ -374,6 +374,12 @@ public readonly record struct SceneLighting(
     /// </summary>
     public SurfaceTextureSet? SurfaceTextures { get; init; }
 
+    /// <summary>
+    /// The place this frame is in, for the cinematic path (<see cref="Cinematic.CinematicPipeline"/>). <see langword="null"/>, the default,
+    /// draws exactly as before; it also needs a post-process and a perspective camera, and falls back to the ordinary path without them.
+    /// </summary>
+    public Cinematic.SceneEnvironment? Environment { get; init; }
+
     /// <summary>Color treatment for scene geometry; defaults to Natural.</summary>
     public RenderStyle Style { get; init; }
 

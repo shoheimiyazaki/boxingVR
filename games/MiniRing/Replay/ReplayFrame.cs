@@ -22,7 +22,7 @@ public sealed record ReplayFrame(
     float Time,
     int Step,
     ulong Checksum,
-    PrimitiveInstance[] Instances,
+    FrameInstances Instances,
     DebugLine[] Lines,
     ParticleInstance[] Particles,
     VoxelSnapshot Voxels,

@@ -732,6 +732,12 @@ public sealed record FighterTuning
     /// <summary>ベルトコンベア（段 S1b）と足の摩擦係数: ゴム底の靴と、ゴムのベルト。<see cref="Materials.MaterialTable.ShoeFriction"/>（靴の値。床との接触は底が支配する）と同じ。</summary>
     public float BeltFriction { get; init; } = Materials.MaterialTable.ShoeFriction;
 
+    /// <summary>
+    /// 動く床の上で立ち位置を保つ踏み返し（<c>BoxingGame.Brace</c>）が、床の速さのうち歩いて返す割合。立った足は脚の力だけでも踏ん張るので、何もしなくても体が運ばれるのは床の速さの約半分
+    /// （0.3 m/s の床で意識のはっきりした体が 0.14 m/s: PressBeltProbe）。残りの分だけを歩いて返す。1 では返しすぎて上流へ 0.11 m/s で歩いた。
+    /// </summary>
+    public float BeltBraceShare { get; init; } = 0.55f;
+
     /// <summary>ベルトとの摩擦が飽和する滑りの速さ [m/s]: これより相対速度が小さければ、摩擦はその比で小さい（クーロンの法則をなめらかに。足を踏み替える歩き 0.3〜1 m/s の 1 割）。</summary>
     public float BeltSlipSpeed { get; init; } = 0.05f;
 

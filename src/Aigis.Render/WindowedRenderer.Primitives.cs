@@ -261,6 +261,7 @@ public sealed unsafe partial class WindowedRenderer
         // Before the fence is reset and an image acquired: a bad value thrown mid-frame would leave the
         // fence unsignalled and freeze every later frame.
         postProcess?.Validate();
+        lighting?.Environment?.Validate();
         EnsurePrimitivePipeline();
         EnsureShadowPipeline();
         EnsureLinePipeline();
@@ -375,6 +376,11 @@ public sealed unsafe partial class WindowedRenderer
             sceneInfo.RenderArea = new Rect2D(new Offset2D(0, 0), sceneExtent);
         }
 
+        // A place with an environment draws its opaque scene on the deferred HDR path (Cinematic/); see HeadlessRenderer's note.
+        var cinematic = postProcess is null
+            ? null
+            : PrepareCinematic(effectiveLighting.Environment, instances, effectiveVoxels, viewProjection, eye, sceneExtent, sceneInfo.RenderPass);
+        cinematic?.Record(_commandBuffer);
         _vk.CmdBeginRenderPass(_commandBuffer, in sceneInfo, SubpassContents.Inline);
 
         var viewport = new Viewport { X = 0, Y = 0, Width = _swapchainExtent.Width, Height = _swapchainExtent.Height, MinDepth = 0, MaxDepth = 1 };
@@ -384,9 +390,18 @@ public sealed unsafe partial class WindowedRenderer
         _vk.CmdSetViewport(_commandBuffer, 0, 1, &sceneViewport);
         _vk.CmdSetScissor(_commandBuffer, 0, 1, &sceneScissor);
 
-        DrawPrimitiveDepthPrepass(_commandBuffer, _primitivePacker, 0);
-        DrawPrimitiveBatches(_commandBuffer);
-        DrawVoxels(_commandBuffer, effectiveVoxels, viewProjection);
+        if (cinematic is not null)
+        {
+            cinematic.Resolve(_commandBuffer, new RenderViewport(0, 0, (int)sceneExtent.Width, (int)sceneExtent.Height));
+            _voxels?.DrawTranslucentOnly(_commandBuffer, effectiveVoxels, viewProjection);
+        }
+        else
+        {
+            DrawPrimitiveDepthPrepass(_commandBuffer, _primitivePacker, 0);
+            DrawPrimitiveBatches(_commandBuffer);
+            DrawVoxels(_commandBuffer, effectiveVoxels, viewProjection);
+        }
+
         DrawPrimitiveXRayBatches(_commandBuffer, _primitivePacker, 0);
         DrawPrimitiveGlowBatches(_commandBuffer, _primitivePacker, 0);
         WriteGpuTimestamp(_commandBuffer, RenderPhaseProfiler.GpuPhase.Primitives);
@@ -483,6 +498,7 @@ public sealed unsafe partial class WindowedRenderer
         // Before any frame state moves, for RenderPrimitiveSceneAndPresent's reason: a bad value thrown
         // after the fence is reset would freeze every later frame.
         postProcess?.Validate();
+        lighting?.Environment?.Validate();
         EnsurePrimitivePipeline();
         EnsureShadowPipeline();
         EnsureLinePipeline();
@@ -591,6 +607,13 @@ public sealed unsafe partial class WindowedRenderer
             scaledScene = true;
         }
 
+        // The cinematic path keeps one set of pictures, so it draws the first view (the match) and the small panes over it stay ordinary.
+        var mainRect = scaledScene ? ToScene(views[0].Viewport) : views[0].Viewport;
+        var cinematic = postProcess is null || views[0].IsOverlay
+            ? null
+            : PrepareCinematic(effectiveLighting.Environment, instances, effectiveVoxels, views[0].ViewProjection, views[0].Position,
+                new Extent2D((uint)mainRect.WidthPx, (uint)mainRect.HeightPx), scenePass.RenderPass);
+        cinematic?.Record(_commandBuffer);
         _vk.CmdBeginRenderPass(_commandBuffer, in scenePass, SubpassContents.Inline);
 
         var baseInstance = 0;
@@ -611,9 +634,18 @@ public sealed unsafe partial class WindowedRenderer
                 ClearAttachmentsWithin(_commandBuffer, sceneRect, clearColor);
             }
 
-            DrawPrimitiveDepthPrepass(_commandBuffer, packer, baseInstance);
-            DrawPrimitiveBatches(_commandBuffer, packer, baseInstance, i);
-            DrawVoxels(_commandBuffer, effectiveVoxels, view.ViewProjection);
+            if (i == 0 && cinematic is not null)
+            {
+                cinematic.Resolve(_commandBuffer, sceneRect);
+                _voxels?.DrawTranslucentOnly(_commandBuffer, effectiveVoxels, view.ViewProjection);
+            }
+            else
+            {
+                DrawPrimitiveDepthPrepass(_commandBuffer, packer, baseInstance);
+                DrawPrimitiveBatches(_commandBuffer, packer, baseInstance, i);
+                DrawVoxels(_commandBuffer, effectiveVoxels, view.ViewProjection);
+            }
+
             DrawPrimitiveXRayBatches(_commandBuffer, packer, baseInstance, i);
             DrawPrimitiveGlowBatches(_commandBuffer, packer, baseInstance, i);
             // Per view, with that view's camera: a decal is world geometry, so each split-screen

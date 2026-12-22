@@ -575,6 +575,7 @@ public sealed unsafe partial class WindowedRenderer : IDisposable
             DisposeIrradianceResources();
             DisposeDecalResources();
             DisposeVoxelResources();
+            DisposeCinematicResources();
             DisposePostProcessResources();
             DisposeSurfaceTextureResources();
             DisposeUiShapeResources();

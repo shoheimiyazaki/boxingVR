@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 158; // 158: 肩も、つなぐ肉が引きに負ければちぎれ、残りの分だけ腕の力が落ちる（先の部位へは手前の関節の残りも掛かる）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 159; // 159: ベルト（動く床）の上で立ち位置を保つ踏み返し（意識が薄れるほど弱い）・板の近くでもベルトが運ぶ・ちぎれた部位と落ちた武器も運ぶ（動く床の無い試合は 158 と同じ）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。

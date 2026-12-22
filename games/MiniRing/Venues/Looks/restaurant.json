@@ -1,0 +1,123 @@
+{
+  // 雨の夜のレストラン（docs/concept/restaurant.png）。カメラは −Z の側から +Z を見る（画面の右が −X）。
+  // 机・椅子・皿は動く物（会場の本体）。当たりの無い飾りは壁・天井・棚の上と隅だけに置く。天井は見た目だけ高くした（物理の壁は 3.2 m）。
+  "Venues": ["restaurant"],
+  "Sky": "kloppenheim_07", "SkyTurn": 0, "SkySaturation": 1.2, "SkyContrast": 1.6, "SkyTint": [0.4, 0.55, 1.25], "SkyIntensity": 0.14, "SkyCell": 0.35, "SkyAmbient": 0.3, "SkyReflection": 0.1, "Ambient": [0.05, 0.034, 0.028],
+  "Fog": { "Density": 0.006, "HeightFalloff": 0.0, "BaseHeight": 0, "MaxOpacity": 0.7, "Tint": [1.0, 0.9, 1.0], "SunScatter": 0, "LightScatter": 0.7, "MaxDistance": 24 },
+  "Weather": { "Wetness": 0, "Puddles": 0, "Ripples": 0, "Rain": 0.8, "Wind": 0.08 },
+  "Grade": { "Exposure": 1.4, "Contrast": 1.1, "Saturation": 0.94, "Temperature": 0.0, "Shadows": [0.96, 0.95, 1.06], "Highlights": [1.05, 1.0, 0.93], "Bloom": 0.1, "Vignette": 0.35 },
+  "Surfaces": {
+    "floor": { "Color": [0.4, 0.27, 0.18], "Look": "none", "Pattern": "Herringbone", "Rough": 0.3, "Voxel": 0 },
+    "wall-back": { "Hide": true },
+    "wainscot-back": { "Hide": true },
+    "wall-west": { "Color": [0.34, 0.08, 0.08], "Rough": 0.8 },
+    "wall-east": { "Color": [0.34, 0.08, 0.08], "Rough": 0.8 },
+    "kitchen-counter": { "Color": [0.1, 0.2, 0.15], "Metal": 0, "Look": "none", "Rough": 0.4 },
+    "kitchen-hood": { "Color": [0.72, 0.4, 0.2], "Metal": 0.9, "Rough": 0.3 },
+    "bar-counter": { "Color": [0.09, 0.19, 0.14], "Look": "none", "Rough": 0.38 },
+    "bar-top": { "Color": [0.34, 0.16, 0.08], "Rough": 0.14 },
+    "shelf-back": { "Hide": true },
+    "ceiling": { "Hide": true }
+  },
+  "Boxes": [
+    // 天井（高さ 4.5 m）と梁
+    { "Name": "ceiling", "Center": [0, 4.6, -4], "Half": [8.4, 0.08, 8.4], "Color": [0.2, 0.1, 0.07], "Look": "planks", "Tile": 2 },
+    { "Name": "beam", "Center": [-6.4, 4.4, -1.4], "Half": [0.14, 0.16, 5.6], "Color": [0.26, 0.13, 0.08], "Repeat": [[5, 3.2, 0, 0]] },
+    { "Name": "beam-x", "Center": [0, 4.32, 1.8], "Half": [8.2, 0.12, 0.12], "Color": [0.26, 0.13, 0.08] },
+    // 奥の壁: 左（+X）は赤い壁紙と腰板、右（−X）は大窓
+    { "Name": "wall-red", "Center": [4.0, 2.75, 4.1], "Half": [4.1, 1.8, 0.1], "Color": [0.34, 0.08, 0.08], "Rough": 0.8 },
+    { "Name": "wall-stripe", "Center": [0.2, 2.75, 3.995], "Half": [0.05, 1.7, 0.006], "Color": [0.4, 0.13, 0.1], "Rough": 0.7, "Voxel": 0, "Repeat": [[26, 0.31, 0, 0]] },
+    { "Name": "wainscot", "Center": [0, 0.48, 4.06], "Half": [8.1, 0.48, 0.08], "Color": [0.09, 0.19, 0.14], "Rough": 0.4 },
+    { "Name": "wainscot-panel", "Center": [-7.4, 0.5, 3.97], "Half": [0.42, 0.28, 0.015], "Color": [0.07, 0.15, 0.11], "Rough": 0.4, "Repeat": [[15, 1.06, 0, 0]] },
+    { "Name": "wainscot-gold", "Center": [0, 0.97, 3.96], "Half": [8.1, 0.022, 0.04], "Color": [0.88, 0.6, 0.22], "Metal": 0.9, "Rough": 0.28, "Voxel": 0 },
+    { "Name": "skirting", "Center": [0, 0.07, 3.96], "Half": [8.1, 0.07, 0.03], "Color": [0.2, 0.1, 0.06] },
+    { "Name": "cornice", "Center": [0, 4.42, 3.95], "Half": [8.1, 0.08, 0.08], "Color": [0.88, 0.6, 0.22], "Metal": 0.8, "Rough": 0.35 },
+    { "Name": "upper-side", "Center": [-8.1, 3.8, 0], "Half": [0.1, 0.72, 4.2], "Color": [0.34, 0.08, 0.08], "Rough": 0.8, "Repeat": [[2, 16.2, 0, 0]] },
+    { "Name": "front-side", "Center": [-8.1, 2.25, -5.2], "Half": [0.1, 2.25, 1.0], "Color": [0.34, 0.08, 0.08], "Rough": 0.8, "Repeat": [[2, 16.2, 0, 0]] },
+    { "Name": "side-wainscot", "Center": [-7.97, 0.48, -1.0], "Half": [0.03, 0.48, 5.0], "Color": [0.09, 0.19, 0.14], "Rough": 0.4, "Repeat": [[2, 15.94, 0, 0]] },
+    { "Name": "side-gold", "Center": [-7.94, 0.97, -1.0], "Half": [0.03, 0.022, 5.0], "Color": [0.88, 0.6, 0.22], "Metal": 0.9, "Rough": 0.28, "Voxel": 0, "Repeat": [[2, 15.88, 0, 0]] },
+    // 窓枠
+    { "Name": "window-post", "Center": [-7.9, 2.75, 4.05], "Half": [0.13, 1.8, 0.12], "Color": [0.1, 0.07, 0.07], "Repeat": [[4, 2.6, 0, 0]] },
+    { "Name": "window-bar", "Center": [-7.25, 2.75, 4.05], "Half": [0.025, 1.8, 0.025], "Color": [0.1, 0.07, 0.07], "Voxel": 0, "Repeat": [[3, 0.65, 0, 0], [3, 2.6, 0, 0]] },
+    { "Name": "window-sash", "Center": [-4.0, 1.75, 4.05], "Half": [4.0, 0.025, 0.025], "Color": [0.1, 0.07, 0.07], "Voxel": 0, "Repeat": [[4, 0, 0.75, 0]] },
+    { "Name": "sill", "Center": [-4.0, 0.98, 4.0], "Half": [4.0, 0.04, 0.16], "Color": [0.3, 0.15, 0.08], "Rough": 0.3 },
+    { "Name": "curtain-rod", "Center": [-4.0, 4.25, 3.85], "Half": [4.05, 0.03, 0.03], "Color": [0.88, 0.6, 0.22], "Metal": 0.9, "Rough": 0.28, "Voxel": 0 },
+    // バー: 金の縁・足掛け・面の枠
+    { "Name": "bar-gold", "Center": [6.12, 1.04, 0.8], "Half": [0.02, 0.025, 2.22], "Color": [0.88, 0.6, 0.22], "Metal": 0.9, "Rough": 0.28, "Voxel": 0, "Repeat": [[2, 0, -0.9, 0]] },
+    { "Name": "bar-panel", "Center": [6.13, 0.58, -0.95], "Half": [0.015, 0.32, 0.34], "Color": [0.06, 0.13, 0.1], "Rough": 0.35, "Repeat": [[5, 0, 0, 0.87]] },
+    { "Name": "bar-panel-in", "Center": [6.115, 0.58, -0.95], "Half": [0.006, 0.26, 0.28], "Color": [0.12, 0.24, 0.17], "Rough": 0.35, "Voxel": 0, "Repeat": [[5, 0, 0, 0.87]] },
+    { "Name": "kitchen-gold", "Center": [-6.4, 0.98, 2.14], "Half": [1.52, 0.025, 0.02], "Color": [0.88, 0.6, 0.22], "Metal": 0.9, "Rough": 0.28, "Voxel": 0 },
+    // 黒板の金の枠と上の灯り
+    { "Name": "board-frame", "Center": [1.7, 2.35, 3.97], "Half": [0.95, 0.62, 0.03], "Color": [0.88, 0.6, 0.22], "Metal": 0.8, "Rough": 0.35 },
+    { "Name": "board", "Center": [1.7, 2.35, 3.935], "Half": [0.87, 0.54, 0.012], "Color": [0.05, 0.06, 0.06], "Rough": 0.7, "Voxel": 0.05 },
+    { "Name": "board-chalk", "Center": [1.95, 2.62, 3.92], "Half": [0.45, 0.014, 0.004], "Color": [0.8, 0.8, 0.76], "Voxel": 0, "Repeat": [[4, -0.05, -0.17, 0]] },
+    { "Name": "board-price", "Center": [1.12, 2.62, 3.92], "Half": [0.09, 0.014, 0.004], "Color": [0.9, 0.72, 0.4], "Voxel": 0, "Repeat": [[4, 0, -0.17, 0]] },
+    { "Name": "picture-lamp", "Center": [1.7, 3.12, 3.82], "Half": [0.35, 0.025, 0.04], "Color": [1.0, 0.74, 0.38], "Emission": 10, "Voxel": 0, "Repeat": [[2, 2.6, 0.14, 0]] },
+    // シャンデリアの鎖と吊りランプ
+    { "Name": "chain", "Center": [0, 4.35, -0.4], "Half": [0.02, 0.2, 0.02], "Color": [0.88, 0.6, 0.22], "Metal": 0.9, "Voxel": 0 },
+    { "Name": "pendant-rod", "Center": [-4.8, 4.0, 0.4], "Half": [0.012, 0.5, 0.012], "Color": [0.7, 0.48, 0.2], "Metal": 0.8, "Voxel": 0, "Repeat": [[2, 9.6, 0, 0]] },
+    { "Name": "pendant-shade", "Shape": "Cylinder", "Center": [-4.8, 3.5, 0.4], "Half": [0.3, 0.05, 0.3], "Color": [1.0, 0.76, 0.42], "Emission": 5, "Voxel": 0.05, "Repeat": [[2, 9.6, 0, 0]] },
+    { "Name": "pendant-shade-top", "Shape": "Cylinder", "Center": [-4.8, 3.59, 0.4], "Half": [0.19, 0.05, 0.19], "Color": [0.88, 0.6, 0.22], "Metal": 0.8, "Rough": 0.35, "Repeat": [[2, 9.6, 0, 0]] },
+    // 手前の縁石・舗道と真鍮の手すり（隅だけ）
+    { "Name": "kerb", "Center": [0, -0.1, -6.15], "Half": [9.5, 0.1, 0.15], "Color": [0.36, 0.36, 0.42], "Rough": 0.3 },
+    { "Name": "pavement", "Center": [0, -0.25, -9.5], "Half": [14, 0.05, 3.2], "Color": [0.2, 0.2, 0.26], "Rough": 0.2, "Voxel": 0.22 },
+    { "Name": "brass-rail", "Center": [-6.9, 0.85, -5.85], "Half": [1.1, 0.035, 0.035], "Color": [0.9, 0.62, 0.22], "Metal": 0.95, "Rough": 0.2, "Repeat": [[2, 13.8, 0, 0], [2, 0, -0.7, 0]] },
+    { "Name": "brass-post", "Center": [-7.9, 0.45, -5.85], "Half": [0.045, 0.45, 0.045], "Color": [0.9, 0.62, 0.22], "Metal": 0.95, "Rough": 0.2, "Repeat": [[5, 0.5, 0, 0], [2, 13.8, 0, 0]] },
+    // 外の通り: 向かいの店の庇と看板
+    { "Name": "street", "Center": [0, -0.4, 14], "Half": [40, 0.05, 9.6], "Color": [0.1, 0.11, 0.15], "Rough": 0.15, "Voxel": 0 },
+    { "Name": "awning", "Center": [-11, 2.6, 21], "Half": [2.6, 0.5, 0.8], "Pitch": -20, "Color": [0.95, 0.12, 0.42], "Emission": 0.45, "Voxel": 0.15, "Repeat": [[3, 8, 0, 0]] },
+    { "Name": "shop-window", "Center": [-11, 1.1, 21.9], "Half": [2.2, 0.9, 0.1], "Color": [1.0, 0.66, 0.3], "Emission": 0.7, "Pattern": "Panes", "Amount": 0.7, "Repeat": [[3, 8, 0, 0]] },
+    { "Name": "blue-sign", "Center": [-15, 5.2, 21.4], "Half": [0.3, 1.5, 0.3], "Color": [0.2, 0.55, 1.0], "Emission": 5, "Voxel": 0.15 }
+  ],
+  "Models": [
+    { "Model": "bottle-shelf", "Position": [7.78, 0.62, 0.8], "Yaw": -90, "Scale": 1.15, "Glow": 1.3 },
+    { "Model": "chandelier-b", "Position": [0, 2.72, -0.4], "Scale": 1.45, "Glow": 9 },
+    { "Model": "painting", "Position": [4.3, 2.0, 3.95], "Yaw": 180 },
+    { "Model": "frame-d", "Position": [6.3, 2.2, 3.96], "Yaw": 180 },
+    { "Model": "frame-a", "Position": [-7.96, 1.9, -1.6], "Yaw": 90 },
+    { "Model": "frame-b", "Position": [-7.96, 1.7, -3.0], "Yaw": 90 },
+    { "Model": "frame-c", "Position": [7.96, 1.7, -3.2], "Yaw": -90 },
+    { "Model": "frame-d", "Position": [7.96, 2.0, -4.4], "Yaw": -90 },
+    { "Model": "wall-lamp", "Position": [3.15, 1.9, 3.92], "Yaw": 180, "Glow": 8 },
+    { "Model": "wall-lamp", "Position": [5.4, 1.9, 3.92], "Yaw": 180, "Glow": 8 },
+    { "Model": "wall-lamp", "Position": [-7.92, 1.9, 0.0], "Yaw": 90, "Glow": 8 },
+    { "Model": "curtain", "Position": [-0.75, 1.0, 3.84], "Yaw": 180, "Scale": 1.04 },
+    { "Model": "curtain", "Position": [-7.2, 1.0, 3.84], "Yaw": 0, "Scale": 1.04 },
+    { "Model": "neon-diner", "Position": [-3.95, 3.05, 4.0], "Yaw": 180, "Scale": 0.62, "Glow": 4 },
+    { "Model": "grandfather-clock", "Position": [0.4, 0, 3.72], "Yaw": 180 },
+    { "Model": "plant-tall", "Position": [7.5, 0, 3.6] },
+    { "Model": "wine-barrel", "Position": [-7.5, 0, 0.9] },
+    { "Model": "wine-barrel", "Position": [-7.5, 0, -0.1] },
+    { "Model": "worn-rack", "Position": [-7.6, 0, -4.4], "Yaw": 90 },
+    { "Model": "cash-register", "Position": [6.7, 1.15, 2.5], "Yaw": -90, "Scale": 0.7 },
+    { "Model": "goblets", "Position": [6.75, 1.15, 0.3], "Yaw": 90 },
+    { "Model": "wine-bottles", "Position": [6.8, 1.15, 1.4], "Yaw": 90 },
+    { "Model": "flowers", "Position": [6.7, 1.15, -1.0] },
+    { "Model": "candle-tall", "Position": [6.5, 1.15, -0.5], "Glow": 14 },
+    { "Model": "stove", "Position": [-7.3, 1.0, 2.75], "Yaw": 180, "Scale": 0.5 },
+    { "Model": "tea-set", "Position": [-6.0, 1.0, 2.6], "Yaw": 10 },
+    { "Model": "flowers", "Position": [-5.2, 1.0, 2.6] },
+    { "Model": "vase", "Position": [-2.7, 1.02, 4.0] },
+    { "Model": "planter-b", "Position": [-6.9, -0.2, -6.4], "Repeat": [[2, 13.8, 0, 0]] },
+    { "Model": "flowers", "Position": [-7.3, 0.2, -6.4], "Repeat": [[3, 0.42, 0, 0], [2, 13.8, 0, 0]] }
+  ],
+  "Cities": [
+    { "Count": 14, "Seed": 3, "From": -62, "To": 62, "Near": 24, "Far": 34, "Base": -0.4, "Height": [9, 18], "Width": [7, 11], "Lit": 0.3, "Emission": 0.6, "Colors": [[0.16, 0.16, 0.24], [0.2, 0.17, 0.22]] },
+    { "Count": 24, "Seed": 9, "From": -70, "To": 70, "Near": 45, "Far": 110, "Base": -0.4, "Height": [16, 44], "Width": [9, 18], "Lit": 0.28, "Emission": 0.7, "Colors": [[0.14, 0.16, 0.24]] }
+  ],
+  "Emitters": [
+    { "Position": [0, 1.4, -0.5], "Box": [7, 1.4, 3.5], "Count": 70, "Life": 9, "Velocity": [0.04, 0.02, 0], "Spread": 0.05, "Size": [0.007, 0.007], "Color": [1.0, 0.75, 0.45], "Opacity": 0.45, "Additive": true }
+  ],
+  "Lights": [
+    { "Position": [0, 3.15, -0.4], "Color": [1.0, 0.8, 0.56], "Intensity": 13, "Range": 11, "Radius": 0.45, "Scatter": 0.7 },
+    { "Position": [0, 4.3, -0.4], "Direction": [0, -1, 0.02], "Cone": 125, "Color": [1.0, 0.84, 0.62], "Intensity": 30, "Range": 10, "Radius": 0.3, "Shadow": true, "Scatter": 0.5 },
+    { "Position": [-4.8, 3.4, 0.4], "Color": [1.0, 0.7, 0.38], "Intensity": 8, "Range": 7, "Radius": 0.3, "Scatter": 0.8, "Repeat": [[2, 9.6, 0, 0]] },
+    { "Position": [6.9, 2.2, 0.8], "Color": [1.0, 0.62, 0.28], "Intensity": 3.4, "Range": 5, "Radius": 0.3, "Scatter": 0.5 },
+    { "Position": [1.7, 3.0, 3.6], "Color": [1.0, 0.72, 0.4], "Intensity": 1.6, "Range": 3, "Repeat": [[2, 2.6, 0.1, 0]] },
+    { "Position": [3.15, 2.2, 3.6], "Color": [1.0, 0.66, 0.34], "Intensity": 1.8, "Range": 3.5, "Repeat": [[2, 2.25, 0, 0]] },
+    { "Position": [-7.6, 2.2, 0.0], "Color": [1.0, 0.66, 0.34], "Intensity": 1.8, "Range": 3.5 },
+    { "Position": [-4.0, 3.4, 6.2], "Direction": [0.05, -0.55, -1], "Cone": 95, "Color": [0.35, 0.55, 1.0], "Intensity": 16, "Range": 11, "Radius": 0.5, "Shadow": true, "Scatter": 0.8 },
+    { "Position": [-3.95, 3.2, 3.6], "Color": [1.0, 0.16, 0.42], "Intensity": 2.2, "Range": 4.5, "Scatter": 1.0 },
+    { "Position": [0, 3.3, -5.6], "Direction": [0, -0.45, 1], "Cone": 105, "Color": [1.0, 0.92, 0.84], "Intensity": 22, "Range": 14, "Radius": 0.5, "Scatter": 0 }
+  ]
+}

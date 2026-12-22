@@ -177,6 +177,7 @@ try
         "simplify" => SimplifyCommand.Run(Options.Parse(argv[1..], "variants", "scenes", "seeds", "seconds", "parallel", "out")),
         "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "selffactor", "otherfactor", "out")),
         "venuebout" => VenueBout.Run(Options.Parse(argv[1..], "red", "blue", "bouts", "seconds", "seed", "blind", "verbose", "frames", "out", VenueOption.OptionName)),
+        "stageshot" => StageShot.Run(Options.Parse(argv[1..], StageShot.OptionNames)),
         "falllab" => FallLab.Run(Options.Parse(argv[1..], "heights", "materials", "seeds", "after", "out", "verbose", "rupture")),
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "out")),
@@ -190,7 +191,7 @@ try
         "footlag" => MiniRing.Arena.MotionTools.FootLagCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.FootLagCommand.OptionNames)),
         "balance" => MiniRing.Arena.MotionTools.BalanceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BalanceCommand.OptionNames)),
         "motionhuman" => MiniRing.Arena.MotionTools.MotionHuman.Run(Options.Parse(argv[1..], "dir", "out", "export", "trace")),
-        "recordbout" => RecordBoutCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seed", "tv", "out")),
+        "recordbout" => RecordBoutCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seed", "tv", "out", VenueOption.OptionName)),
         "bottrace" => MiniRing.Arena.MotionTools.BotTraceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BotTraceCommand.OptionNames)),
         "version" => Print(MiniRing.PhysicsVersions.Label),
         "tvdraft" => TvDraftCommand(Options.Parse(argv[1..], "events", "out", "org")),
@@ -3212,7 +3213,7 @@ static int TvScoutCommand(Options o)
 static int RecordBoutCommand(Options o)
 {
     var red = MiniRing.Bots.BotCatalog.Style(o.Get("red") ?? "champion");
-    var corners = MiniRing.Bots.BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red };
+    var corners = MiniRing.Bots.BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red, Venue = VenueOption.Get(o) };
     var seconds = o.Float("seconds", 60f, 1f);
     var tv = o.Get("tv") is "1" or "true" or "on";
     using var game = new MiniRing.BoxingGame(corners: corners.StartingAtCorners(), seed: o.Int("seed", 1), rules: tv ? MiniRing.MatchRules.Tv : null);

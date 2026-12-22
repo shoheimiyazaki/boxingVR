@@ -36,6 +36,7 @@ public sealed class ReplayScanner : IDisposable
 {
     private readonly ReplayData _data;
     private readonly ReplayScanOptions _options;
+    private readonly FrameInstanceRecorder _parts = new();
     private Thread? _thread;
     private volatile bool _cancel;
     private volatile float _scannedTime;
@@ -221,7 +222,8 @@ public sealed class ReplayScanner : IDisposable
         var (instances, lines) = game.BuildRenderables();
         var volumes = game.BuildVoxelVolumes();
         var particles = game.BuildParticles().ToArray();
-        bytes = 1024 + (instances.Count * 160L) + (particles.Length * 64L) + (volumes.Count * 96L);
+        var parts = _parts.Capture(instances);
+        bytes = 1024 + (parts.OwnCount * 160L) + (particles.Length * 64L) + (volumes.Count * 96L);
         // 10 カウントの表示は世界の点に付くので、写した HUD からは外し（どこにも映らない行列を渡す）、描くときに今のカメラで描き直す。
         var hidden = default(Matrix4x4);
         var display = game.Display;
@@ -233,7 +235,7 @@ public sealed class ReplayScanner : IDisposable
         var text = game.BuildOverlayText(hidden, hud).ToArray();
         var shapes = game.BuildOverlayShapes(hidden, hud).ToArray();
         bytes += (text.Length * 96L) + (shapes.Length * 112L);
-        return new ReplayFrame(player.Time, player.Position, game.StateChecksum(), [.. instances], [.. lines], particles,
+        return new ReplayFrame(player.Time, player.Position, game.StateChecksum(), parts, [.. lines], particles,
             producer.Capture(volumes), game.BuildLighting(), game.BuildShadow(), game.BuildPostProcess(), hud, text, shapes,
             _options.FaceCam?.Camera(game, game.Player, 1f), _options.FaceCam?.Camera(game, game.Cpu, 1f), focus, sound);
     }

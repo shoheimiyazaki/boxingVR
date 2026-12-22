@@ -1140,6 +1140,10 @@ public readonly record struct PrimitiveInstance(
     float TextureTileMetres = 0f,
     bool TextureInColour = false)
 {
+    /// <summary>How the cinematic path (<see cref="SceneLighting.Environment"/>) draws this instance: cube size, glow, pattern.
+    /// The ordinary path never reads it.</summary>
+    public Cinematic.CinematicSurface? Cinematic { get; init; }
+
     /// <summary>
     /// This instance's world-space bounding box — the size it will actually be DRAWN at.
     /// <para>

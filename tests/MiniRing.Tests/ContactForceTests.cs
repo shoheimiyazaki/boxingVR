@@ -63,6 +63,35 @@ public sealed class ContactForceTests
         Assert.AreEqual(0f, (impulse - expected).Length(), mass * 0.01f, $"contact impulse {impulse} vs momentum change {expected}");
     }
 
+    /// <summary>
+    /// 動かされる物（キネマティック: プレスの板・昇降機）との接触も読める。前は物理の側がメモリ違反でプロセスごと落ちた（Bepu 2.4.0 がキネマティックの印の付いた参照を
+    /// そのまま番号に使う）。上に乗った箱は、床の上と同じく体重ぶんの力を受け、板は「動かない物」ではなく体の番号で出る。床と板の両方に触れても 1 つずつ数える。
+    /// </summary>
+    [TestMethod]
+    public void ABoxOnAKinematicPlate_GetsItsWeightFromThePlate()
+    {
+        using var world = new PhysicsWorld();
+        world.AddStaticBox(new Vector3(0f, -0.5f, 0f), new Vector3(5f, 0.5f, 5f));
+        var plate = world.AddKinematicBox(new Vector3(2f, 0.25f, 0f), new Vector3(0.5f, 0.25f, 0.5f));
+        const float mass = 4f;
+        var onPlate = world.AddDynamicBox(new Vector3(2f, 0.6f, 0f), new Vector3(0.2f, 0.1f, 0.15f), mass);
+        var onFloor = world.AddDynamicBox(new Vector3(-1f, 0.1f, 0f), new Vector3(0.2f, 0.1f, 0.15f), mass);
+        for (var i = 0; i < 240; i++)
+        {
+            world.SetKinematicVelocity(plate, Vector3.Zero, Vector3.Zero);
+            world.Step(Dt);
+            Assert.IsNotNull(world.ContactForcesOn([onPlate, onFloor]));
+        }
+
+        var contacts = world.ContactForcesOn([onPlate, onFloor]);
+        var weight = mass * -world.Gravity.Y;
+        float Held(int id) => contacts.Where(c => c.A == id || c.B == id).Sum(c => (c.A == id ? 1f : -1f) * c.Impulse.Y) / Dt;
+        Assert.AreEqual(weight, Held(onPlate), weight * 0.02f, "the plate carries the weight");
+        Assert.AreEqual(weight, Held(onFloor), weight * 0.02f, "the floor carries the other box");
+        Assert.IsTrue(contacts.Any(c => c.A == plate || c.B == plate), "the plate is reported as a body");
+        Assert.IsTrue(contacts.Where(c => c.A == onPlate || c.B == onPlate).All(c => !c.StaticB), "a moved plate is not a static");
+    }
+
     [TestMethod]
     public void TheImpulseLog_RecordsWhoPushed_AndChangesNothing()
     {
