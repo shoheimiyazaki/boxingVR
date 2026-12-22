@@ -753,10 +753,12 @@ public sealed class VoxelDamageTests
         CollectionAssert.AreEqual(VoxelBreakSound.Grain(GrainKind.Organ, 3, BreakStyle.Metal), VoxelBreakSound.Grain(GrainKind.Organ, 3, BreakStyle.Glass));
         CollectionAssert.AreNotEqual(VoxelBreakSound.Grain(GrainKind.Bone, 3, BreakStyle.Metal), VoxelBreakSound.Grain(GrainKind.Bone, 3, BreakStyle.Glass));
 
-        // 床に落ちる音は小さい: 24 個が一度に強く落ちても、ピークは砕ける音の 1 割ほど。
+        // 床に落ちる音は小さい: 24 個が一度に強く落ちても、ピークは砕ける音の 1 割ほど。既定のガラスでは肉・骨の落ちる粒は鳴らさない
+        // （ユーザー 2026-12-20「木琴のように聞こえる」、BreakGrainSynth.Landing）ので、鳴る砕け方（Crumble）で大きさの順を見る。
         static float Peak(byte[] pcm) => Enumerable.Range(0, pcm.Length / 2).Max(i => Math.Abs((int)BitConverter.ToInt16(pcm, 2 * i))) / 32768f;
-        var rain = VoxelBreakSound.Landings([.. Enumerable.Repeat(new DebrisLanding(default, 5.035f, 0.0169f, BoxerAnatomy.Bone), 24)], 1)!;
-        var gentle = VoxelBreakSound.Landings([new DebrisLanding(default, 0.6714f, 0.00845f, BoxerAnatomy.Skin)], 1)!;
+        Assert.AreEqual(0f, Peak(VoxelBreakSound.Landings([new DebrisLanding(default, 5.035f, 0.0169f, BoxerAnatomy.Bone)], 1)!), "the default glass style keeps flesh and bone landings silent");
+        var rain = VoxelBreakSound.Landings([.. Enumerable.Repeat(new DebrisLanding(default, 5.035f, 0.0169f, BoxerAnatomy.Bone), 24)], 1, BreakStyle.Crumble)!;
+        var gentle = VoxelBreakSound.Landings([new DebrisLanding(default, 0.6714f, 0.00845f, BoxerAnatomy.Skin)], 1, BreakStyle.Crumble)!;
         Assert.IsLessThanOrEqualTo(VoxelBreakSound.LandingLoudness + 0.01f, Peak(rain));
         Assert.IsLessThan(Peak(rain), Peak(gentle), "a gentle landing is quieter still");
 

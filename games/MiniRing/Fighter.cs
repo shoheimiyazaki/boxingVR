@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 156; // 156: 頭の格子の首の段が残す皮膚のセルのうち、組み立てた顔のある高さで顔の左右の端より外にあるものを外した（あごの左右の 3 セルずつの張り出し = エラの凸凹。仮の番号、確定は統合役、枝 claude/unruffled-hamilton-b06fcf）。 155: 関節でちぎれた・関節の面で断たれた手足から、つなぎ目を越える動脈が出血する。骨だけ折れて肉でぶら下がる手足は出血しない。履歴は docs/VERSIONS.md。 153: 倒れた相手を真上から蹴る・踏むとき、床が当たる部位を支える（FighterTuning.FloorSupportShare、枝 claude/intelligent-torvalds-4606b8）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 157; // 157: 立っている脚のサーボの最大の速さ 17.87 rad/s（起き上がる間は 5.958）、宙を運ぶ足を股の筋のトルク ÷ 脚の長さで引き足・すねへ分ける、断たれた脚で立つ高さは自由落下より速く下げない。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -2006,6 +2006,7 @@ public sealed partial class Fighter
         LastCommand = command;
         TickCondition(dt);
         TickVitalSigns(dt);
+        TickShortfall(dt);
         var grounded = TryFindGround(out var height);
         foreach (var arm in _arms)
         {
@@ -2700,7 +2701,36 @@ public sealed partial class Fighter
     /// まっすぐ立ったときの骨盤の地面からの高さ。脚を失った分（<see cref="LegShortfall"/>）だけ低い: 短い脚の端が床に着く高さ。
     /// 骨盤が床に座る高さ（骨盤の箱の半分）より下へは行かない。
     /// </summary>
-    private float StandTargetHeight => MathF.Max(MathF.Max(1e-3f, HalfExtents.Pelvis.Y), (_standHeight * _tuning.StandHeightRatio) - LegShortfall);
+    private float StandTargetHeight => MathF.Max(MathF.Max(1e-3f, HalfExtents.Pelvis.Y), (_standHeight * _tuning.StandHeightRatio) - _fallenShortfall);
+
+    /// <summary>
+    /// 腰の目標の高さへ入れた、脚を失って短くなった分 [m]（<see cref="LegShortfall"/> を追う）。支えを失った体は重さで落ちるだけなので、
+    /// 目標は自由落下より速くは下げない。立つ脚の IK は腰の目標の高さを基準に解くので、目標を一度に下げると、切った瞬間に残った脚の膝が
+    /// 新しい低い構えへ折れ（脚のサーボの速さ 17.87 rad/s で約 0.1 秒）、骨盤がまだ高いうちに足が床を離れて倒れた（体の版 157 仮、LegLossTests。
+    /// 前のサーボの速さ 5.958 rad/s では膝が遅れて、たまたま落ちる体と揃っていた）。短くなる向きだけ追い、戻る向き（無いが）はすぐ合わせる。
+    /// </summary>
+    private float _fallenShortfall;
+
+    /// <summary><see cref="_fallenShortfall"/> を下げていく速さ [m/s]（落ち始めから重力で増える）。</summary>
+    private float _shortfallFallSpeed;
+
+    private void TickShortfall(float dt)
+    {
+        var target = LegShortfall;
+        if (target <= _fallenShortfall)
+        {
+            _fallenShortfall = target;
+            _shortfallFallSpeed = 0f;
+            return;
+        }
+
+        _shortfallFallSpeed += MathF.Abs(_world.Gravity.Y) * dt;
+        _fallenShortfall = MathF.Min(target, _fallenShortfall + (_shortfallFallSpeed * dt));
+        if (_fallenShortfall >= target)
+        {
+            _shortfallFallSpeed = 0f;
+        }
+    }
 
     /// <summary>
     /// 脚が骨盤を床から持ち上げられない（両脚が付け根近くで無い）: 骨盤が体を支える座面になっている。その骨盤が床に着いていてもダウンとは見ない
@@ -2890,9 +2920,6 @@ public sealed partial class Fighter
         return IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegTorqueGain : 1f;
     }
 
-    /// <summary>脚のサーボの最大の速さ [rad/s]（歩く足は 5.958 = Aigis の既定 10 を人形の単位から実物大へ。膝の制御で蹴っている脚は <see cref="FootworkTuning.KickLegServoSpeed"/>）。</summary>
-    private float KneeKickSpeed(bool aigisLeft) => IsKneeKicking(aigisLeft) ? _tuning.Footwork.KickLegServoSpeed : LegServoSpeed;
-
     /// <summary>この脚が膝の制御（蹴り）で動かされているか。倍率（<see cref="FootworkTuning.KickLegTorqueGain"/>）が 1 でも蹴りと分かるよう、倍率の値で見分けない。</summary>
     private bool IsKneeKicking(bool aigisLeft)
     {
@@ -2907,7 +2934,11 @@ public sealed partial class Fighter
         return false;
     }
 
-    private const float LegServoSpeed = 5.958f;
+    /// <summary>脚の股・膝のサーボの最大の速さ [rad/s]: 立っている間は <see cref="FootworkTuning.LegServoSpeed"/>、倒れている・起き上がる間は <see cref="FootworkTuning.RiseLegServoSpeed"/>。</summary>
+    private float LegServoSpeed => State == FighterState.Standing ? _tuning.Footwork.LegServoSpeed : _tuning.Footwork.RiseLegServoSpeed;
+
+    /// <summary>脚のサーボに最後に書いた最大の速さ（変わったら、強さが同じでも書き直す）。</summary>
+    private float _appliedLegServoSpeed = -1f;
 
     /// <summary>直前の <see cref="SetServoScale"/> の強さの倍率（蹴る脚のサーボの取り置き <see cref="BudgetKickLegServos"/> が同じ値を使う）。</summary>
     private float _servoScale = 1f;
@@ -2932,19 +2963,21 @@ public sealed partial class Fighter
         }
         // 値が変わったときだけ Bepu の拘束を書き換える（毎サブステップ 9 本の Get/ApplyDescription を避ける）。
         // 脚・腕のサーボの強さには、その脚・腕の肉の残り（力）を掛ける。
+        var speedChanged = LegServoSpeed != _appliedLegServoSpeed;
+        _appliedLegServoSpeed = LegServoSpeed;
         var left = t * MathF.Max(0.01f, LegStrength(true)) * KneeKickTorque(true);
-        if (!UsesJointDrive && Changed(0, left))
+        if (!UsesJointDrive && (Changed(0, left) || speedChanged))
         {
-            SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, KneeKickSpeed(true));
-            SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, KneeKickSpeed(true));
+            SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, LegServoSpeed);
+            SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, LegServoSpeed);
             SetTwistStrength(_legParts[Footwork.Rear].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * left);
         }
 
         var right = t * MathF.Max(0.01f, LegStrength(false)) * KneeKickTorque(false);
-        if (!UsesJointDrive && Changed(4, right))
+        if (!UsesJointDrive && (Changed(4, right) || speedChanged))
         {
-            SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, KneeKickSpeed(false));
-            SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, KneeKickSpeed(false));
+            SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, LegServoSpeed);
+            SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, LegServoSpeed);
             SetTwistStrength(_legParts[Footwork.Lead].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * right);
         }
 
@@ -3013,7 +3046,7 @@ public sealed partial class Fighter
         var region = LegRegion(leg);
         var allowance = _budget[(int)region] * _tuning.StaminaServoShare * 0.5f;
         var strength = _tuning.TorqueScale * _servoScale * MathF.Max(0.01f, LegStrength(leg.AigisLeft)) * KneeKickTorque(leg.AigisLeft) * VigorOf(region);
-        var speed = KneeKickSpeed(leg.AigisLeft);
+        var speed = LegServoSpeed;
         if (_world.HasConstraint(leg.HipServo))
         {
             SetAngularStrength(leg.HipServo, _tuning.LegServoHz, ReserveServo(region, leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque * strength, allowance, dt), speed);

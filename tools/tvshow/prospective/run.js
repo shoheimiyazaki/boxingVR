@@ -18,6 +18,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 const { spawnSync, spawn } = require('child_process');
 
@@ -35,7 +36,7 @@ function parseArgs(argv) {
     args[a.slice(2)] = argv[++i];
   }
   if (!args.card || !args.bout) throw new Error('--card <札> と --bout bN を渡してください');
-  if (!['cli', 'relay', 'mock'].includes(args.driver)) throw new Error(`--driver は cli / relay / mock: ${args.driver}`);
+  if (!['cli', 'codex', 'relay', 'mock'].includes(args.driver)) throw new Error(`--driver は cli / codex / relay / mock: ${args.driver}`);
   if (!['full', 'state'].includes(args.vision)) throw new Error(`--vision は full / state: ${args.vision}`);
   return args;
 }
@@ -44,7 +45,13 @@ function parseArgs(argv) {
 const SCREEN = ['round_start', 'replay', 'cut', 'wound_cam', 'result', 'end'];
 
 // 記録の置き場所（見せる物ごとに分ける: 画像なしの記録で本番の記録を上書きしない）。
-const workDir = (out, args) => path.join(out, args.vision === 'state' ? 'prospective-state' : 'prospective', args.bout);
+// 先生（書き手）が Claude 以外なら、記録を別のフォルダに置く（混ぜるのは比べた後。docs/plans/OFFLINE_COMMENTARY_PLAN.md §3.2）。
+// 推論の深さを既定（config.codex.reasoningEffort）から変えたら、それも名前に入れる（別の先生として比べる）。
+const codexEffort = (args) => args.effort || config.codex.reasoningEffort;
+const teacherSuffix = (args) => (args.driver === 'codex'
+  ? `-${args.model}${args.effort && args.effort !== config.codex.reasoningEffort ? '-' + args.effort : ''}${args.turns && Number(args.turns) !== config.codex.turnsPerSession ? '-t' + args.turns : ''}`
+  : args.model !== 'haiku' ? `-${args.model}` : ''); // cli の haiku（最初の先生）だけ名前なしのフォルダ
+const workDir = (out, args) => path.join(out, (args.vision === 'state' ? 'prospective-state' : 'prospective') + teacherSuffix(args), args.bout);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));
 // 団体のファイル（games/MiniRing.Arena/Orgs/<id>.json）。// の行コメントがあるので、行ごと外してから読む。
@@ -174,7 +181,9 @@ class Drivers {
 
   /// 次の問いで、その席の会話を新しく始めるか（会話が turnsPerSession 回に達したら、読む量が膨らまないよう作り直す）。
   /// 記録をたどるときも同じ数え方なので、作り直す所は決まっている。
-  freshNext(seat) { return (this.turns[seat] || 0) % config.turnsPerSession === 0; }
+  freshNext(seat) { return (this.turns[seat] || 0) % this.turnsPerSession() === 0; }
+
+  turnsPerSession() { return this.args.driver === 'codex' ? Number(this.args.turns || config.codex.turnsPerSession) : config.turnsPerSession; }
 
   async ask(seat, kind, prompt, mockReply) {
     const n = this.n++;
@@ -201,6 +210,7 @@ class Drivers {
     let usage;
     if (this.args.driver === 'mock') raw = JSON.stringify(mockReply());
     else if (this.args.driver === 'relay') raw = this.relay(n, seat, prompt);
+    else if (this.args.driver === 'codex') ({ raw, session, usage } = await this.codex(seat, prompt, fresh));
     else ({ raw, session, cost, usage } = await this.stream(seat, prompt, fresh));
     const reply = validate(kind, extractJson(raw || ''));
     if (reply.invalid) console.warn(`${n}: ${seat} の答えが読めません（パスとして扱う）: ${String(raw).slice(0, 200)}`);
@@ -262,6 +272,55 @@ class Drivers {
     });
     if (out.is_error) throw new Error(`claude が失敗しました: ${out.result}（ログインが切れていたら、端末で claude を開いて /login）`);
     return { raw: out.result || '', session: out.session_id, cost: out.total_cost_usd, usage: out.usage };
+  }
+
+  // Codex（codex exec）を先生にする。席ごとに 1 つの会話（thread）を codex exec resume で続ける（claude の席の会話と同じ働き）。
+  // codex exec には席の説明（system）の口が無いので、会話を新しく始める問いの頭に付ける。道具は使わせない（読むだけの箱・空のフォルダ）。
+  // 入力は必ず stdin から渡して閉じる（開いたままだと入力待ちで止まる。docs/DELEGATION.md）。
+  async codex(seat, prompt, fresh) {
+    this.threads = this.threads || {};
+    if (fresh) delete this.threads[seat];
+    const thread = this.threads[seat];
+    let text = prompt;
+    if (!thread) text = (this.system[seat] || '') + '\n\n' + (!fresh && this.recapFor ? this.recapFor(seat) : '') + prompt;
+    const scratch = path.join(os.tmpdir(), 'vgv-codex-teacher');
+    fs.mkdirSync(scratch, { recursive: true });
+    const common = ['-c', `model_reasoning_effort="${codexEffort(this.args)}"`, '-c', 'project_doc_max_bytes=0', '--skip-git-repo-check', '--json'];
+    const cmdArgs = thread
+      ? ['exec', 'resume', ...common, thread, '-']
+      : ['exec', '-m', this.args.model, '-s', 'read-only', '-C', scratch, ...common, '-'];
+    const out = await new Promise((resolve) => {
+      const proc = spawn('codex', cmdArgs, { cwd: scratch, shell: process.platform === 'win32' });
+      let stdout = '';
+      let stderr = '';
+      const timer = setTimeout(() => { proc.kill(); resolve({ error: '5 分たっても答えが来ません' }); }, 300000);
+      proc.stdout.setEncoding('utf8');
+      proc.stdout.on('data', (c) => { stdout += c; });
+      proc.stderr.setEncoding('utf8');
+      proc.stderr.on('data', (c) => { stderr += c; });
+      proc.on('exit', (code) => {
+        clearTimeout(timer);
+        // codex はエラー（使用量の上限など）を stdout の JSON の error に書き、stderr は空のことがある。
+        const said = (stdout.match(/"type":"(?:error|turn\.failed)".*$/m) || [''])[0];
+        resolve(code === 0 ? { stdout } : { error: `終わりの番号 ${code}: ${said.slice(0, 400)} ${stderr.slice(-300)}` });
+      });
+      proc.stdin.end(text, 'utf8');
+    });
+    if (out.error) throw new Error(`codex が失敗しました: ${out.error}`);
+    let raw = '';
+    let usage;
+    let session = thread;
+    for (const line of out.stdout.split('\n')) {
+      let j;
+      try { j = JSON.parse(line); } catch { continue; }
+      if (j.type === 'thread.started') session = j.thread_id;
+      if (j.type === 'item.completed' && j.item && j.item.type === 'agent_message') raw = j.item.text;
+      if (j.type === 'turn.completed') usage = j.usage;
+      if (j.type === 'error' || j.type === 'turn.failed') throw new Error(`codex が失敗しました: ${JSON.stringify(j).slice(0, 300)}`);
+    }
+    if (!session) throw new Error(`codex の会話の id がありません: ${out.stdout.slice(0, 300)}`);
+    this.threads[seat] = session;
+    return { raw, session, usage };
   }
 
   close() {
@@ -431,7 +490,7 @@ async function main() {
       '',
       '## 守ること',
       '- 起きたことを記録と違えて言わない（まだ起きていないことは知りません）。',
-      '- 作中の世界の言葉で話す。VGV・ボット・物理・セル・ダメージの数値・打撲・% は言わない。',
+      '- 作中の世界の言葉で話す。VGV・ボット・物理・セル・ダメージの数値・打撲・% は言わない。意識やスタミナを「四割」「半分」のような割合でも言わない（様子の言葉で: 足が止まった・息が荒い・目の焦点が合わない）。',
       '',
       '## 資料（読むかどうかは自由。Read で開けます）',
       `- 資料の索引: ${me.index}`,

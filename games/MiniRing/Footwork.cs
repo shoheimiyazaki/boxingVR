@@ -127,8 +127,27 @@ public sealed record FootworkTuning
     /// </summary>
     public float KickLegTorqueGain { get; init; } = 1f;
 
-    /// <summary>膝の制御で蹴っている脚の、股・膝のサーボの最大の速さ [rad/s]（歩く足は 5.96）。すねを振る速さの上限（足首 1 点の近道の代わりに、関節の速さの上限で決める）。</summary>
-    public float KickLegServoSpeed { get; init; } = 17.87f;
+    /// <summary>
+    /// 脚の股・膝のサーボの最大の速さ [rad/s]。歩く脚も蹴る脚も同じ筋なので 1 つの値（体の版 157、仮。それまでは蹴る脚だけ 17.87 で、歩く脚は 5.958
+    /// = Aigis の既定 10 を人形の単位から実物大へ換えただけの値で、筋の速さではなかった）。人の股・膝の角速度の山は、蹴り・全力の踏み込みで 10〜20 rad/s。
+    /// 5.958 では大きく動くとき脚がこの速さで止められ、足を引く力が上限に張り付いたまま足が計画の着地点に届かずに着いた（剣の試合 jin 対 edgar で、着く直前の残り
+    /// p95 0.27 脚長 → 17.87 で 0.07、docs/BOXING.md §1-5「足が体に付いていく」、<c>footlag</c>）。すねを振る速さの上限（足首 1 点の近道の代わりに、関節の速さの上限で決める）。
+    /// </summary>
+    public float LegServoSpeed { get; init; } = 17.87f;
+
+    /// <summary>
+    /// 足の運びで宙を運ぶ足を引く力の上限 [N]（人形の単位、<see cref="MaxFootForce"/> と同じ換算）。null（既定）は、脚を振る股の筋が足首に出せる力
+    /// （股の筋のトルク ÷ 股から足首までの長さ、傷み・疲れ・張りで下がる。体の版 157）。値を入れると、宙の足も着いた足と同じく決まった力で足首 1 点を引き、反作用を床が受ける分も戻さない（体の版 156 までの形）。
+    /// 凍結した研究の設定（<see cref="FighterTuning.LoadGaitStep"/>・<see cref="FighterTuning.BoxingFootwork"/>）が、測ったときの脚のままでいるための口。
+    /// </summary>
+    public float? SwingFootForce { get; init; }
+
+    /// <summary>
+    /// 倒れている・起き上がる間（立っていない間）の脚の股・膝のサーボの最大の速さ [rad/s]。起き上がりは近道の力（<c>ApplyRiseLegs</c>・<c>RiseOnLimbs</c>、
+    /// docs/DEBT.md「起き上がり」）で、その値はこの速さの脚で合わせてある。<see cref="LegServoSpeed"/> の 17.87 のままでは、意識が戻ってから立つまでの中央値が
+    /// 1.8 → 4.8 秒、24 種のうち 6 秒以内に立つ種が 17 → 11 になった（GetUpProbe、2026-12-22）。起き上がりを関節の力で書き直すまでの近道。
+    /// </summary>
+    public float RiseLegServoSpeed { get; init; } = 5.958f;
 
     /// <summary>立っているときの膝の曲げ（骨盤の高さの上限を決める）。</summary>
     public float KneeBendDegrees { get; init; } = 30f;

@@ -49,15 +49,20 @@ public sealed class StageRestaurantTests
     [TestMethod]
     public void FightersHittingAnNpc_DoNotBreakTheMatch()
     {
+        // NPC に当たるかは種しだい（2026-12-22、体の版 157 仮: 種 1〜8 の当たりは 7・0・1・1・3・0・0・1、前の体 34bd4443 でも 1・1・1・1・1・0・1・0）。
+        // 1 つの種では当たらない回があるので、種 1〜3 を足して見る（見たいのは当たった後も試合が落ちないこと）。
         var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Onlooker, [0f, 0f, 0.05f], Ring: 0.5f)] };
-        using var game = new BoxingGame(seed: 2, corners: Corners(venue));
-        var npc = game.Crowd[0];
-        Assert.AreSame(game.CrowdSkinOf(npc), game.SkinOf(npc), "NPC の肌は NPC の肌");
         var npcHits = 0;
-        for (var i = 0; i < 20 * 60; i++)
+        foreach (var seed in new[] { 1, 2, 3 })
         {
-            game.Step(default, 1f / 60f);
-            npcHits += game.RecentHits.Count(h => h.Victim == npc) + game.WeaponHits.Count(h => h.Victim == npc);
+            using var game = new BoxingGame(seed: seed, corners: Corners(venue));
+            var npc = game.Crowd[0];
+            Assert.AreSame(game.CrowdSkinOf(npc), game.SkinOf(npc), "NPC の肌は NPC の肌");
+            for (var i = 0; i < 20 * 60; i++)
+            {
+                game.Step(default, 1f / 60f);
+                npcHits += game.RecentHits.Count(h => h.Victim == npc) + game.WeaponHits.Count(h => h.Victim == npc);
+            }
         }
 
         Assert.IsGreaterThan(0, npcHits, "戦いの真ん中に立つ NPC は選手の拳か蹴りを受ける");

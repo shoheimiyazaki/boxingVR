@@ -127,10 +127,15 @@ public sealed class RunKernelTests
         };
         try
         {
-            using var game = new BoxingGame(seed: 1, corners: corners);
-            for (var i = 0; i < 60 * 60 && blows.Count < count && !game.MatchOver; i++)
+            // 試合が早く終わって数が足りなければ次の種の試合から足す（主張は本物の打ちでカーネルが同じ答えを出すことで、種 1 の試合の打ちの数ではない。
+            // 2026-12-20、足の追従の枝: 種 1 の試合が 7 つ目で終わった）。
+            for (var seed = 1; seed <= 4 && blows.Count < count; seed++)
             {
-                game.Step(default, 1f / 60f);
+                using var game = new BoxingGame(seed: seed, corners: corners);
+                for (var i = 0; i < 60 * 60 && blows.Count < count && !game.MatchOver; i++)
+                {
+                    game.Step(default, 1f / 60f);
+                }
             }
         }
         finally

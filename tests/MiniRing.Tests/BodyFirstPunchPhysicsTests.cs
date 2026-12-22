@@ -46,7 +46,10 @@ public sealed class BodyFirstPunchPhysicsTests
     [TestMethod]
     public void LabCombos_AreThrownInOrder_AndLand()
     {
-        var lab = Lab(1, 12f);
+        // 3 本で見る（2026-12-22、体の版 157 仮）: 1 本では 3-2-3 が 7 発とも外れた（3 本では 22 発中 6 発）。足が速く付いていくようになって、型の当たりは
+        // 9 型の合計で 73 → 50 %（前の体 130/178、今 95/189）に減った（打ち始めの間合いは 1.01〜1.06 → 0.99〜1.04 腕）。両者とも同じ体の調整なので、
+        // 打ち手と受け手（足が速くなって打たれた後に早く下がる）のどちらの効きかは分けて測っていない。
+        var lab = Lab(3, 12f);
         var values = BotCatalog.Style("champion");
         var variant = new ComboLab.Variant("champion", values.BodyLead, values.Hikite, values.PunchDrive);
         foreach (var name in new[] { "1-2-5", "1-1-2-3", "1-1-2-5", "3-2-3", "1-2-3b-3", "1-2b-3", "2-3-4b", "1-6-3-2", "6-5" })

@@ -7,7 +7,7 @@ namespace MiniRing.Tests;
 /// <summary>
 /// 段 2a（物理の土台、PHYSICS_FOUNDATION_PLAN §9）: 別の部位の慣性が関節を通ってつながった部位へ乗る体。腰（骨盤）の回りは、腹・胸の関節の筋と
 /// 背骨・肩の関節の拘束を通って胸・腕へ届く。立っている標準の体の胴の駆動は関節の対の内力で、外からのねじりは根（骨盤）の立てる補助だけ。
-/// 比べるのは同じビルドの中の、骨盤の回旋筋の強い体と弱い体（金型を持たない）。
+/// 比べるのは同じビルドの中の、腰の筋（骨盤の回旋と脚の股）の強い体と弱い体（金型を持たない）。
 /// </summary>
 [TestClass]
 [TestCategory("L2")]
@@ -82,7 +82,18 @@ public sealed class HipMomentumTests
         return list.Sum(x => (x - mean) * (x - mean)) / (list.Count - 1);
     }
 
-    private static FighterTuning Hip(float k) => FighterTuning.Default with { PelvisRotatorTorque = FighterTuning.Default.PelvisRotatorTorque * k };
+    /// <summary>
+    /// 腰の筋が k 倍の体: 骨盤を回す筋は、骨盤の根の回旋（<see cref="FighterTuning.PelvisRotatorTorque"/>、段 3 までは外からのねじりの近道）と、床に着いた脚の股の関節の筋
+    /// （<see cref="FighterTuning.HipMaxTorque"/>、骨盤と腿の関節）の両方。2026-12-20（体の版 157 仮、歩く脚のサーボの最大の速さ 5.958 → 17.87 rad/s）までは脚のサーボが遅くて
+    /// 打つ間の骨盤の回りに追い付けず、根の回旋だけを変えて比べられた。速い脚では、股の関節の筋が骨盤を目標のひねりへ回すので、根の回旋だけを変えると
+    /// 弱い 0.4 倍 3.22・強い 1.6 倍 3.02 kg·m²/s と逆になった（脚の股だけを変えると 2.93 → 3.18、相手へ渡る運動量 28.2 → 34.5 kg·m/s。両方を変えると 2.54 → 3.02）。
+    /// 腰の強さは体の筋の量なので、両方を同じ倍率で変える。
+    /// </summary>
+    private static FighterTuning Hip(float k) => FighterTuning.Default with
+    {
+        PelvisRotatorTorque = FighterTuning.Default.PelvisRotatorTorque * k,
+        HipMaxTorque = FighterTuning.Default.HipMaxTorque * k,
+    };
 
     [TestMethod]
     public void AStrongerHip_PutsMoreTrunkSpinIntoTheBlow()
@@ -94,7 +105,7 @@ public sealed class HipMomentumTests
         var spread = 2f * MathF.Sqrt((Variance(weak.Select(b => b.Given)) + Variance(strong.Select(b => b.Given))) / Telegraphs.Length);
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"胴の角運動量（当たりの瞬間）: 弱い腰 {lw:0.00} → 強い腰 {ls:0.00} kg·m²/s、相手へ渡った運動量: {gw:0.00} → {gs:0.00} kg·m/s（差の 2 標準誤差 {spread:0.00}）"));
-        Assert.IsGreaterThan(lw, ls, "骨盤の回旋筋が強い体ほど、当たりの瞬間の胴の回りが大きい（腰の回りが関節を通って胸へ届く）");
+        Assert.IsGreaterThan(lw, ls, "腰の筋（骨盤の回旋と脚の股）が強い体ほど、当たりの瞬間の胴の回りが大きい（腰の回りが関節を通って胸へ届く）");
         // 相手へ渡った運動量は確かめない（記録だけ）: 拳は世界の目標へ引く PD と、関節で連なった体の有効質量の式で当たる（段 5 の近道、DEBT「腰の回りが拳に乗らない」）ので、
         // 胴の回りは拳の速さと当たる線を通してしか届かず、強い腰が同じ経路を目標どおりに回り切ると当たる線が横へずれて減る（HipVariantProbe の溜め 30 通りで 24.1 → 21.0、体の版 109 も 23.5 → 19.6。このテストは溜め 10 通り）。
     }

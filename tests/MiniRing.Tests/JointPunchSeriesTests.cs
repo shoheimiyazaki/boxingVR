@@ -53,7 +53,10 @@ public sealed class JointPunchSeriesTests
         Assert.AreEqual(FighterState.Standing, alternating.FinalState);
         Assert.IsTrue(same.Second.Speed < same.First.Speed && same.Third.Speed < same.First.Speed);
         Assert.IsTrue(alternating.Second.Speed > same.Second.Speed && alternating.Third.Speed > same.Third.Speed);
-        Assert.IsGreaterThan(same.TotalWork, alternating.TotalWork);
+        // 打つ仕事は胴と腕で比べる（2026-12-22、体の版 157 仮）: 歩く脚のサーボが速くなって、構えを保つ脚の仕事が両方の連打で 20 J ほど増え（60 → 84 J）、
+        // 同じ手の連打の方が脚の仕事がわずかに多くなった（足の運びの仕事で、打つ仕事ではない）。胴と腕の仕事は 480 Hz で同じ手 22.3 J・交互 26.5 J、
+        // 240 Hz で 23.6・28.1 J（前の体も 23.3・27.8 J）で、交互の方が体を大きく使う。
+        Assert.IsGreaterThan(same.Trunk + same.Arms, alternating.Trunk + alternating.Arms);
     }
 
     [TestMethod]

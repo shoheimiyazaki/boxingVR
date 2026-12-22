@@ -30,7 +30,12 @@ public sealed class LoadGaitTests
         }
     }
 
-    private static FighterTuning LegsCarry => FighterTuning.HybridPunch with { HoverLegHeightTarget = 1f, HoverGravityShare = 0f, JointGravityTorqueShare = 1f };
+    // 凍結した研究（脚が体重を持つ足の運び、2026-12-08 凍結）の設定は、測ったときの脚のまま（体の版 157 の速い脚・股の筋で引く宙の足を入れない: FootworkTuning.SwingFootForce）。
+    private static FighterTuning LegsCarry => FighterTuning.HybridPunch with
+    {
+        HoverLegHeightTarget = 1f, HoverGravityShare = 0f, JointGravityTorqueShare = 1f,
+        Footwork = FighterTuning.HybridPunch.Footwork with { LegServoSpeed = 5.958f, SwingFootForce = FighterTuning.HybridPunch.Footwork.MaxFootForce },
+    };
 
     /// <summary>相手の方へ 4 秒歩かせ（コーナー始まり）、動いた距離 [m]・外から足した水平の力（出どころが ApplyBodyOverFeet）の平均（体重に対する割合）・立ったままか。</summary>
     private static (float Moved, float PushedFromOutside, float MinFeetShare, bool Stayed) Walk(FighterTuning tuning)
