@@ -1107,7 +1107,7 @@ public sealed partial class BoxingGame
                 }
             }
 
-            blade = new BladeSense(true, hilt, tip, tipVelocity, point, pointVelocity);
+            blade = new BladeSense(true, hilt, tip, tipVelocity, point, pointVelocity, weapon.Kind);
         }
 
         var held = WeaponOf(self) is { } mine && HolderOf(mine) == self ? mine : null;

@@ -345,13 +345,14 @@ public static class WeaponDefense
         ArgumentNullException.ThrowIfNull(defense);
         var reach = sense.ArmReach;
         var (top, bottom) = BodyLine(sense);
-        var toSelf = (sense.Self.Origin - line.Shoulder) with { Y = 0f };
+        var origin = FormForecast.OriginOf(sense);
+        var toSelf = (sense.Self.Origin - origin) with { Y = 0f };
         if (toSelf.LengthSquared() < 1e-8f)
         {
             return null;
         }
 
-        var form = FormForecast.From(cue, line, Vector3.Normalize(toSelf), sense.OpponentArmReach > 0f ? sense.OpponentArmReach : reach);
+        var form = FormForecast.From(cue, line, origin, Vector3.Normalize(toSelf), sense.OpponentArmReach > 0f ? sense.OpponentArmReach : reach);
         var steps = (int)MathF.Ceiling(horizon * 90f);
         for (var k = 0; k <= steps; k++)
         {

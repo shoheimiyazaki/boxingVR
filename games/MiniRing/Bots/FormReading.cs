@@ -29,10 +29,14 @@ public readonly record struct FormForecast(FormCue Cue, Vector3 Origin, Vector3 
     /// <summary>残りのずれが縮む時定数 [s]。</summary>
     public const float Settle = 0.12f;
 
+    /// <summary>相手の両肩の中心（型の座標の原点。見えなければ胸）。</summary>
+    public static Vector3 OriginOf(in FighterSense sense) =>
+        sense.OpponentBody.Pelvis == default ? sense.OpponentChest : (sense.OpponentBody.LeftShoulder + sense.OpponentBody.RightShoulder) * 0.5f;
+
     /// <summary>今の見えている刃から、型 <paramref name="cue"/> の続きの読みを作る。</summary>
-    public static FormForecast From(FormCue cue, in WeaponLine line, Vector3 forward, float reach)
+    public static FormForecast From(FormCue cue, in WeaponLine line, Vector3 origin, Vector3 forward, float reach)
     {
-        var bare = new FormForecast(cue, line.Shoulder, forward, reach, line.Length, default, default, line.BodyVelocity);
+        var bare = new FormForecast(cue, origin, forward, reach, line.Length, default, default, line.BodyVelocity);
         return bare with { HiltError = line.Hilt - bare.Target(0f, 0f), TipError = line.Tip - bare.Target(1f, 0f) };
     }
 

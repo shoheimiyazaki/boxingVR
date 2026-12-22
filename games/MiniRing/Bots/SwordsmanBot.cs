@@ -72,6 +72,7 @@ namespace MiniRing.Bots;
 /// 当たる時にも腕が押しているようにする距離 [腕の長さ]。0 は旧（<see cref="WeaponDefense.ReachableParry"/>: 体に着く直前の線との離れと動きの大きさの和で選ぶ）。</param>
 /// <param name="Out">迎え撃つ受けで、受ける所を体の線から遠くへ取る重み（手の動きの大きさ 1 に対して）。刃は触れてから 0.03〜0.08 s で体に届くので、近くで受けると止める前に入る:
 /// 試合の 2795 回の刃の接触で、頭・胸から 0.40 m 未満で受けると 70%、0.68 m より遠くなら 22% が押し切られた（docs/WEAPON_DEFENSE.md §36）。</param>
+/// <param name="KnowForms">相手の刃の動きを、知っている型（その武器の教科書）と照らして続きを読むか（<see cref="FormReader"/>・<see cref="FormForecast"/>）。どの型とも合わない間は今の動きから読む。</param>
 /// <param name="SeePoint">相手の武器の線を、握りから切っ先（握りから遠い端）まで見るか。false は旧: 速く動いている端まで（手元が先に動く振り出しでは柄頭になる）。</param>
 /// <param name="Track">受けている間、毎歩の新しい読みで、今の刀の位置と残り時間から受けを置き直すか。ふさげる所の中では直前の命令からの動きが最も小さい所を選ぶので、
 /// 読みが変わらなければ動かない。false は旧: 打ちごとに最初の読みで 1 度だけ決める。</param>
@@ -83,7 +84,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
-    float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f)
+    float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -1245,6 +1246,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         var face = distance > 1e-4f ? toOpponent / distance : sense.Self.Forward;
         ReadEdge(sense, face, dt);
         _lines = WeaponDefense.Lines(sense, _defense.WatchFists, _defense.SeePoint);
+        WatchForm(sense, dt);
         WatchOpponent(sense, distance);
         _openTarget = AutoAim ? OpenTarget(sense) : null;
         _forwardNow.Clear();
@@ -1805,9 +1807,37 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <summary>型の続きを読む先の長さ [s]（1 つの打ちの振りかぶりから着くまで）。</summary>
     private const float FormHorizon = 0.8f;
 
+    private FormReader? _reader;
+
+    /// <summary>相手の型の読み（<see cref="SwordDefense.KnowForms"/>。調べ物用）。</summary>
+    public FormReader? Reader => _reader;
+
+    /// <summary>相手の刃を 1 歩見る（技の最中も見続ける）。</summary>
+    private void WatchForm(in FighterSense sense, float dt)
+    {
+        if (!_defense.KnowForms || sense.OpponentBlade is not { Present: true, Kind: { } kind } || !FormSwordsman.HasForms(kind))
+        {
+            _reader?.Reset();
+            return;
+        }
+
+        if (_reader is null || _reader.Weapon != kind)
+        {
+            _reader = new FormReader(kind);
+        }
+
+        var line = _lines.First(l => l.Length > 1e-4f);
+        var origin = FormForecast.OriginOf(sense);
+        var toSelf = (sense.Self.Origin - origin) with { Y = 0f };
+        if (toSelf.LengthSquared() > 1e-8f)
+        {
+            _reader.See(line, origin, Vector3.Normalize(toSelf), sense.OpponentArmReach > 0f ? sense.OpponentArmReach : sense.ArmReach, dt);
+        }
+    }
+
     /// <summary>来る打ちの読み: 相手の型が分かっていればその続きから、分からなければ今の動きから。</summary>
     private WeaponThreat? ReadThreat(in FighterSense sense) =>
-        FormOracle?.Invoke() is { } cue && _lines.FirstOrDefault(l => l.Length > 1e-4f) is { Length: > 1e-4f } line
+        (FormOracle is { } oracle ? oracle() : _reader?.Cue) is { } cue && _lines.FirstOrDefault(l => l.Length > 1e-4f) is { Length: > 1e-4f } line
             ? WeaponDefense.ReadForm(sense, line, cue, _defense, FormHorizon)
             : WeaponDefense.Read(sense, _lines, _defense);
 
