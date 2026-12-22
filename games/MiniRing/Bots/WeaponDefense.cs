@@ -1175,6 +1175,7 @@ public static class WeaponDefense
                         }
 
                         var cost = away + (0.5f * Vector3.Distance(right, last.Right)) + (0.15f * AngleBetween(axis, last.Blade)) + (0.1f * MathF.Abs((MathF.PI / 2f) - cross)) - (defense.Out * outside)
+                            + (defense.Low * MathF.Max(0f, right.Y - (top.Y - 0.2f)))
                             - (defense.HandsOut * MathF.Min(0.8f, Vector3.Distance(right, ClosestOnSegment(right, hilt, tip))));
                         if (cost >= bestCost)
                         {

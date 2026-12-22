@@ -78,6 +78,9 @@ namespace MiniRing.Bots;
 /// <param name="Strikes">1 回の技で打つ本数の上限（0 = 型の最後まで）。この本数を打ち抜いたら、連続技の残りを出さずに技を終え、守りと間合いへ戻る。</param>
 /// <param name="Opening">隙を待つか（<see cref="KnowForms"/> と組む）: 正なら、相手の型に、自分の最初の打ちが届くまでに来る打ちが残っている間は技を始めない。
 /// 相手が型を出していない間は、この時間 [s] だけ待ってから自分から始める。0 は旧: 相手の様子を見ずに始める。</param>
+/// <param name="Hop">下がって抜く: 正なら、来る打ちが着くまでの時間が Hop [s] 以内で、外す向きが相手から離れる向きなら、歩かずに脚のバネを放って一気に下がる。
+/// 歩く加速では 0.3 s で 0.27 m しか動けないが、脚のバネなら 0.9 m ほど運ぶ。0 は旧（自分の方が遠くまで届く相手からだけ）。</param>
+/// <param name="Low">迎え撃つ受けで、自分の握りを頭より低く保つ重み（速い振り下ろしは、手を頭の上へ挙げて受けると 87%、頭より低く前で受けると 56% が押し切られた）。</param>
 /// <param name="SeePoint">相手の武器の線を、握りから切っ先（握りから遠い端）まで見るか。false は旧: 速く動いている端まで（手元が先に動く振り出しでは柄頭になる）。</param>
 /// <param name="Track">受けている間、毎歩の新しい読みで、今の刀の位置と残り時間から受けを置き直すか。ふさげる所の中では直前の命令からの動きが最も小さい所を選ぶので、
 /// 読みが変わらなければ動かない。false は旧: 打ちごとに最初の読みで 1 度だけ決める。</param>
@@ -90,7 +93,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
     float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false,
-    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f)
+    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -145,6 +148,8 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Contact, 0f, 0.9f, "Defense.Contact");
         WeaponStyle.InRange(Strikes, 0, 10, "Defense.Strikes");
         WeaponStyle.InRange(Opening, 0f, 10f, "Defense.Opening");
+        WeaponStyle.InRange(Hop, 0f, 2f, "Defense.Hop");
+        WeaponStyle.InRange(Low, 0f, 10f, "Defense.Low");
         WeaponStyle.InRange(HandsOut, 0f, 10f, "Defense.HandsOut");
         Shape?.Validate();
         return this;
@@ -1237,6 +1242,9 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         return true;
     }
 
+    /// <summary>脚のバネで下がって抜いた歩の数（<see cref="SwordDefense.Hop"/>）。</summary>
+    public int Hops { get; private set; }
+
     /// <summary>受けを置き直した歩の数（<see cref="SwordDefense.Track"/>）。</summary>
     public int Tracked { get; private set; }
 
@@ -2076,6 +2084,12 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         // 相手の遠間の内で受けながら、外し方が下がる向きなら、歩いて下がらず脚のバネを放って一気に下がる（踏み込みの逆。詰めてくる拳の相手は
         // 歩く速さが同じで、歩いて下がるだけでは離れない）。バネが縮め直されるまでの弱さは体（足の運びと筋肉の仕事）から出る。
         var gap = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
+        if (_defense.Hop > 0f && PlanIsCurrent && Plan is { } plan && plan.Threat.Time <= _defense.Hop && Vector3.Dot(_evade, face) < -0.1f)
+        {
+            Hops++;
+            return guarded with { Step = Vector3.Normalize(_evade) };
+        }
+
         return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
             ? guarded with { Step = Vector3.Normalize(_evade), MoveWorld = _defense.StepWalks ? guarded.MoveWorld : Vector3.Zero }
             : guarded;
