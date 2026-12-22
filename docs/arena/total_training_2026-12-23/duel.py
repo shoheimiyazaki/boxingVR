@@ -42,7 +42,7 @@ def overlay(who, spec):
 
 
 def run(o, home, bin_, sha, name, spec):
-    d = overlay(o['who'], spec); key = hashlib.sha1(json.dumps([sha, d, o['who'], o['opp'], o['n'], o['seed'], o['seconds']], sort_keys=True).encode()).hexdigest()[:12]; out = f'{MEDIA}/{o["who"]}-{key}.csv'
+    d = spec if isinstance(spec, dict) else overlay(o['who'], spec); key = hashlib.sha1(json.dumps([sha, d, o['who'], o['opp'], o['n'], o['seed'], o['seconds']], sort_keys=True).encode()).hexdigest()[:12]; out = f'{MEDIA}/{o["who"]}-{key}.csv'
     if not os.path.exists(out):
         over = ''; rem = f'{home}\\repos\\rt-duel'
         if d:
