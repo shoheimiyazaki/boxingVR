@@ -420,7 +420,8 @@ public sealed class CrowdMind
         away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : -_facing;
         Face(target - sense.Self.Origin);
         var hold = new Vector3(0.16f, -0.18f, 0.35f) * sense.ArmReach;
-        return new FighterCommand(away, _facing, new HandCommand(hold, true), new HandCommand(hold with { X = -hold.X }, true), HeadOffset: new Vector3(0f, -0.05f, -0.1f) * sense.ArmReach);
+        // 自分の歩く速さで引く: 体の全速（2.2 m/s）で引くと、引かれた選手の足が追いつかず、放した後も床を滑り続けて店の外まで流れた。
+        return new FighterCommand(away * (_role.Pace / _walkSpeed), _facing, new HandCommand(hold, true), new HandCommand(hold with { X = -hold.X }, true), HeadOffset: new Vector3(0f, -0.05f, -0.1f) * sense.ArmReach);
     }
 
     /// <summary>近くの皿・コップを取りに行く（床の物を拾うのと同じ実行部 <see cref="PropHandling.PickUp"/>）。取れたら投げに移る。</summary>

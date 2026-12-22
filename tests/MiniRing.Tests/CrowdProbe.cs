@@ -179,6 +179,65 @@ public sealed class CrowdProbe
         return $"seed {seed}: no sever";
     }
 
+    /// <summary>
+    /// 選手が店の床の外へ出るか: 動画と同じ組み立ての試合を種 1〜12・30 秒、NPC ありとなしで回し、床の外へ落ちた時刻と、落ちる前 6 秒の位置・速さ・NPC のしていることを出す。
+    /// </summary>
+    [TestMethod]
+    public void RestaurantCrowd_OffTheFloor()
+    {
+        const int seeds = 12;
+        var texts = new string[2 * seeds];
+        Parallel.For(0, texts.Length, i => texts[i] = OffTheFloor((i / 2) + 1, crowd: i % 2 == 0));
+        foreach (var text in texts)
+        {
+            Console.WriteLine(text);
+        }
+    }
+
+    private static string OffTheFloor(int seed, bool crowd)
+    {
+        var venue = VenueCatalog.Get("restaurant");
+        var (red, blue) = (Contender.Named("champion"), Contender.Named("swarmer"));
+        var corners = MiniRing.Characters.CharacterBout.Corners(red, blue, seed, Weapons.HandWear.Glove, Weapons.HandWear.Glove, null, null, s => blue.Create(s), s => red.Create(s))
+            with { Venue = crowd ? venue : venue with { Crowd = [] } };
+        using var game = new BoxingGame(seed: seed, corners: corners);
+        var origin = game.Ring.SurfaceCenter;
+        var name = $"seed {seed}{(crowd ? "" : " (no crowd)")}";
+        var recent = new Queue<string>();
+        var (farX, nearZ) = (0f, 0f);
+        for (var i = 0; i < 30 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+            var line = new System.Text.StringBuilder(string.Create(CultureInfo.InvariantCulture, $"  {i / 60f:0.00}"));
+            foreach (var f in new[] { game.Player, game.Cpu })
+            {
+                var (p, v) = (f.PelvisPosition - origin, f.CenterOfMassVelocity);
+                (farX, nearZ) = (MathF.Max(farX, MathF.Abs(p.X)), MathF.Min(nearZ, p.Z));
+                line.Append(CultureInfo.InvariantCulture, $" {(f == game.Player ? "red" : "blue")} {f.State.ToString()[0]} ({p.X:0.0},{p.Y:0.00},{p.Z:0.0}) v({v.X:0.0},{v.Z:0.0})");
+                if (p.Y < -0.3f)
+                {
+                    return $"{name}: {(f == game.Player ? "red" : "blue")} OFF at {i / 60f:0.0} s\n" + string.Join("\n", recent);
+                }
+            }
+
+            for (var k = 0; k < game.Crowd.Count; k++)
+            {
+                line.Append(CultureInfo.InvariantCulture, $" {k}{game.CrowdMinds[k].Act}{(game.Crowd[k].IsHolding(Hand.Left) || game.Crowd[k].IsHolding(Hand.Right) ? "*" + game.CrowdMinds[k].Target : "")}");
+            }
+
+            if (i % 15 == 0)
+            {
+                recent.Enqueue(line.ToString());
+                if (recent.Count > 24)
+                {
+                    recent.Dequeue();
+                }
+            }
+        }
+
+        return $"{name}: stays, |x| max {farX:0.0}, z min {nearZ:0.0}";
+    }
+
     private static string Interaction(int seed, float seconds, bool crowd = true)
     {
         var venue = VenueCatalog.Get("restaurant");

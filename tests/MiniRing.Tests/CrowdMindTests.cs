@@ -28,6 +28,8 @@ public sealed class CrowdMindTests
         Assert.IsTrue(venue.Crowd.Any(c => c.Role == VenueExtra.Waiter && c.PathPoints.Count >= 2 && c.Tray is { Count: > 0 }), "道を歩きトレイを運ぶ店員がいる");
         Assert.IsTrue(venue.Crowd.Any(c => c.Role == VenueExtra.Onlooker), "野次馬がいる");
         var kinds = venue.Props!.Select(p => p.WeaponKind).ToHashSet();
+        Assert.IsTrue(venue.Pieces.Any(p => p.Solid && MathF.Abs(p.Center[0]) < p.Half[0] && MathF.Abs(-8f - p.Center[2]) < p.Half[2] && p.Center[1] + p.Half[1] is > -0.5f and < 0.01f),
+            "店の手前（カメラの側）へ流された体は歩道に乗る（底なしに落ちない）");
         foreach (var kind in new[] { WeaponKind.Table, WeaponKind.Chair, WeaponKind.Plate, WeaponKind.Cup })
         {
             Assert.Contains(kind, kinds, $"{kind} が置いてある");
@@ -202,6 +204,7 @@ public sealed class CrowdMindTests
         var pull = Run(mind, held, 0.1f);
         Assert.IsTrue(pull.Left.Grip && pull.Right.Grip, "掴んだまま");
         Assert.IsLessThan(0f, pull.MoveWorld.Z, "もう片方（+Z）から離れる向きへ引く");
+        Assert.IsLessThanOrEqualTo((waiter.Pace / CrowdBody.WalkSpeed) + 1e-3f, pull.MoveWorld.Length(), "歩く速さで引く（体の全速で引くと、選手の足が追いつかず店の外まで滑った）");
         _ = Run(mind, held, 3f);
         Assert.AreEqual(1, mind.Pulls);
         Assert.AreNotEqual(CrowdAct.PullApart, mind.Act, "いつまでも掴んでいない（試合は続く）");
