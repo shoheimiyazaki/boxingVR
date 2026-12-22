@@ -316,6 +316,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var impactAudio = new ImpactAudio();
         var plasmaAudio = new PlasmaAudio();
         var siteAudio = new SiteAudio();
+        var siteStem = new SiteStem(audio, live is not null);
+        var earRight = System.Numerics.Vector3.Zero; // 直前に映したカメラの右の向き
         var audioTimeline = new ImpactTimeline();
         var videoPath = Path.ChangeExtension(outPath, ".video.mp4");
         var wavPath = Path.ChangeExtension(outPath, ".wav");
@@ -345,6 +347,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                     var stdin = ffmpeg?.StandardInput.BaseStream;
                     void Emit(Matrix4x4 viewProjection, Vector3 eye, IReadOnlyList<ScreenTextDraw> text, IReadOnlyList<UiShapeDraw> shapes, bool withFace = false, BoxingGame? scene = null, FaceCam? faceOverride = null)
                     {
+                        earRight = SceneAcoustics.RightOf(viewProjection);
                         if (_off)
                         {
                             frame++;
@@ -666,6 +669,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         foreach (var voice in audioOn ? impactAudio.Push(time, ImpactAudio.Gather(game.RecentHits, game.RecentContacts, game.RecentShatters, hitSounds, [.. game.WeaponHits, .. game.SelfWeaponHits]), breakStyle) : [])
                         {
                             Mix(audio, voice.Pcm, TitleSeconds + ((float)voice.OccurredAt / speed), 1f);
+                            if (voice.Cue.IsPrimary)
+                            {
+                                siteStem.Strike(voice.Cue.Weight);
+                            }
+
                             audioTimeline.Add(voice, TitleSeconds + voice.OccurredAt / speed, frame / (double)fps);
                         }
 
@@ -679,12 +687,14 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             Mix(audio, pcm, at, 1f);
                         }
 
-                        foreach (var cue in audioOn ? siteAudio.Gather(game, stepDt) : [])
+                        foreach (var cue in audioOn ? siteAudio.Gather(game, stepDt, earRight) : [])
                         {
-                            Mix(audio, cue.Synthesize(), at, 1f);
+                            siteStem.Add(cue.Render(), at);
                             log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
-                                $"site sound at {time:0.00} s (video {at:0.00} s): {cue.Sound.Kind} {MiniRing.Voxels.BoxerAnatomy.Palette[cue.Sound.Material].Name} {cue.Sound.Mass:0.0} kg {cue.Sound.Energy:0} J loudness {cue.Loudness:0.00}"));
+                                $"site sound at {time:0.00} s (video {at:0.00} s): {cue.Sound.Kind} {MiniRing.Voxels.BoxerAnatomy.Palette[cue.Sound.Material].Name} {cue.Sound.Mass:0.0} kg {cue.Sound.Energy:0} J loudness {cue.Loudness:0.00} heard {cue.Heard:0.00} at {cue.Place?.Distance ?? 0f:0.0} m pan {cue.Place?.Pan ?? 0f:0.00}"));
                         }
+
+                        siteStem.Advance(at, stepDt / speed);
 
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。
                         foreach (var broken in game.BrokenBones)
@@ -1111,7 +1121,13 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                     telemetry?.Write(Path.ChangeExtension(outPath, ".telemetry.json"));
                 }
 
-                WriteWav(wavPath, audio, (float)frame / fps);
+                siteStem.Finish();
+                WriteWav(wavPath, audio, (float)frame / fps, siteStem.Side);
+                if (siteStem.Side is not null && Environment.GetEnvironmentVariable("SITE_STEM") == "1")
+                {
+                    WriteWav(Path.ChangeExtension(outPath, ".site.wav"), siteStem.Middle, (float)frame / fps, siteStem.Side); // 背景だけの音（釣り合いを測る）
+                }
+
                 audioTimeline.Write(outPath);
                 Run("ffmpeg", $"-y -loglevel error -i \"{videoPath}\" -i \"{wavPath}\" -c:v copy -c:a aac -b:a 160k -shortest \"{outPath}\"");
             }
@@ -1844,25 +1860,31 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         }
     }
 
-    internal static void WriteWav(string path, float[] audio, float seconds)
+    /// <summary>16-bit の WAV。<paramref name="side"/>（左 − 右の半分）があれば左右 2 つ、無ければモノラル。</summary>
+    internal static void WriteWav(string path, float[] audio, float seconds, float[]? side = null)
     {
+        var channels = side is null ? 1 : 2;
         var count = Math.Min(audio.Length, (int)(seconds * HitSound.SampleRate));
         using var writer = new BinaryWriter(File.Create(path));
         writer.Write("RIFF"u8);
-        writer.Write(36 + (count * 2));
+        writer.Write(36 + (count * 2 * channels));
         writer.Write("WAVEfmt "u8);
         writer.Write(16);
         writer.Write((short)1);
-        writer.Write((short)1);
+        writer.Write((short)channels);
         writer.Write(HitSound.SampleRate);
-        writer.Write(HitSound.SampleRate * 2);
-        writer.Write((short)2);
+        writer.Write(HitSound.SampleRate * 2 * channels);
+        writer.Write((short)(2 * channels));
         writer.Write((short)16);
         writer.Write("data"u8);
-        writer.Write(count * 2);
+        writer.Write(count * 2 * channels);
         for (var i = 0; i < count; i++)
         {
-            writer.Write((short)(MathF.Tanh(audio[i]) * 32000f)); // 重なった打撃音は柔らかくクリップ
+            writer.Write((short)(MathF.Tanh(audio[i] + (side?[i] ?? 0f)) * 32000f)); // 重なった打撃音は柔らかくクリップ
+            if (side is not null)
+            {
+                writer.Write((short)(MathF.Tanh(audio[i] - side[i]) * 32000f));
+            }
         }
     }
 

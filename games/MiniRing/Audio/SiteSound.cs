@@ -28,10 +28,18 @@ public static class SiteSound
     private const float FullLoudness = 0.7f;
 
     /// <summary>鳴りが 1/e になるまでの長さの上限 [s]（床や瓦礫に載って止まる）。</summary>
-    private const float MaxRing = 0.7f;
+    private const float MaxRing = 0.45f;
 
     /// <summary>両端の自由な棒の曲げの固有振動数の比（1 次を 1 として）。</summary>
     private static readonly float[] FreeBarModes = [1f, 2.757f, 5.404f, 8.933f, 13.34f];
+
+    /// <summary>
+    /// 鋼の長い物は圧延の形鋼・管で、肉の厚さは幅の 1/19（H 形鋼 125 の腹 6.5 mm）。試合の体は中まで詰まった箱だが、鳴るのはこの薄い壁（DEBT「解体現場の崩れとクレーンの旋回」）。
+    /// </summary>
+    private const float SteelWall = 1f / 19f;
+
+    /// <summary>薄い壁の鳴りの 2 つに割れた高さの開き（丸くない断面では、縦と横の揺れの高さがずれる）。1 kHz で 10〜50 Hz のうなり = 濁り。</summary>
+    private static readonly (float Low, float High) WallSplit = (0.01f, 0.045f);
 
     /// <summary>備え付けの砕ける材質か（体の砕ける音・斬る音に混ぜない。<see cref="ImpactAudio.Gather"/>）。</summary>
     public static bool IsStructure(byte material) => material is BoxerAnatomy.Concrete or BoxerAnatomy.Brick or BoxerAnatomy.Mortar;
@@ -63,7 +71,7 @@ public static class SiteSound
     {
         var (m, loss) = material switch
         {
-            BoxerAnatomy.Iron => (MaterialTable.HumanIron, 0.004f),
+            BoxerAnatomy.Iron => (MaterialTable.HumanIron, 0.002f),
             BoxerAnatomy.Wood => (MaterialTable.HumanWood, 0.03f),
             BoxerAnatomy.Brick => (MaterialTable.HumanBrick, 0.05f),
             BoxerAnatomy.Mortar => (MaterialTable.HumanMortar, 0.07f),
@@ -90,6 +98,7 @@ public static class SiteSound
         var bending = BendingHz(sound.Material, sound.Length, sound.Thickness);
         var tail = rubble * Lerp(0.1f, 0.6f, loud);
         var ringDecay = bending > 20f ? MathF.Min(MaxRing, 1f / (MathF.PI * bending * loss)) : 0f;
+        var hollow = sound.Material == BoxerAnatomy.Iron && sound.Length > 0f ? 1f - (sound.Thickness / sound.Length) : 0f; // 細長いほど形鋼（球は 0）
         var samples = new float[(int)(SampleRate * Math.Clamp(MathF.Max(5f * thudDecay, MathF.Max(3.5f * ringDecay, 3f * tail)), 0.15f, 2.4f))];
         AddThud(samples, thud, thudDecay, Lerp(0.5f, 0.65f, loud));
 
@@ -100,12 +109,46 @@ public static class SiteSound
             var hz = bending * FreeBarModes[i] * (0.985f + (0.03f * random.NextSingle()));
             if (hz < 9000f)
             {
-                AddTone(samples, 0, hz, MathF.Min(MaxRing, 1f / (MathF.PI * hz * loss)), 0.55f / (1f + (0.6f * i)), random);
+                AddTone(samples, 0, hz, MathF.Min(MaxRing, 1f / (MathF.PI * hz * loss)), Lerp(0.55f, 0.2f, hollow) / (1f + (0.6f * i * (1f - hollow))), random);
             }
+        }
+
+        if (hollow > 0f)
+        {
+            AddWallRing(samples, sound, loss, hollow, random);
         }
 
         AddRubble(samples, (int)(rubble * Lerp(3f, 90f, loud * loud)), tail, 0.5f, random);
         return HitSound.ToPcm16(samples, FullLoudness * loud);
+    }
+
+    /// <summary>
+    /// 薄い壁の鳴り「ガラン」: 管の輪の固有振動 t / (2π√12 r²) · c · n(n² − 1)/√(n² + 1)（n = 2, 3, …。幅 12 cm の梁で 1.0・2.9・5.6 kHz）。
+    /// 1 つの揺れが近い 2 つの高さに割れてうなり、強く打つと壁が大きくたわんで倍音が混ざる（ここでは波の頭を丸める）。どちらも音を濁らせる。
+    /// </summary>
+    private static void AddWallRing(float[] samples, in StructureSound sound, float loss, float gain, Random random)
+    {
+        var radius = sound.Thickness / 2f;
+        var first = SteelWall * sound.Thickness / (2f * MathF.PI * MathF.Sqrt(12f) * radius * radius) * VoiceOf(sound.Material).Speed;
+        var ring = new float[samples.Length];
+        for (var n = 2; n <= 6; n++)
+        {
+            var hz = first * n * ((n * n) - 1f) / MathF.Sqrt((n * n) + 1f) * (0.97f + (0.06f * random.NextSingle()));
+            if (hz > 9000f)
+            {
+                break;
+            }
+
+            var split = Lerp(WallSplit.Low, WallSplit.High, random.NextSingle());
+            var decay = MathF.Min(MaxRing, 1f / (MathF.PI * hz * loss));
+            AddTone(ring, 0, hz, decay, 0.6f / (n - 1f), random);
+            AddTone(ring, 0, hz * (1f + split), 0.85f * decay, 0.5f / (n - 1f), random);
+        }
+
+        for (var i = 0; i < samples.Length; i++)
+        {
+            samples[i] += gain * 0.7f * MathF.Tanh(1.8f * ring[i]);
+        }
     }
 
     /// <summary>砕けた音: 割れる短い破裂と、砕けた質量に応じた数の粒。</summary>

@@ -8,12 +8,12 @@ namespace MiniRing.Vr;
 internal sealed record VrAudioFrame(float Dt, ImpactCue[] Impacts, ShatterEvent[] Shatters,
     DebrisLanding[] Landings, SwingEvent[] Swings, RoundBell Bell, SeverEvent[] Severs, SiteCue[] Site)
 {
-    public static VrAudioFrame Capture(BoxingGame game, float dt, bool playHits, SiteAudio site)
+    public static VrAudioFrame Capture(BoxingGame game, float dt, bool playHits, SiteAudio site, System.Numerics.Vector3 right)
     {
         var shatters = game.RecentShatters.Select(value => value with { Grains = value.Grains.ToArray() }).ToArray();
         return new(dt, ImpactAudio.Gather(game.RecentHits, game.RecentContacts, shatters, playHits,
             [.. game.WeaponHits, .. game.SelfWeaponHits]).ToArray(), shatters,
-            game.RecentLandings.ToArray(), game.RecentSwings.ToArray(), game.RecentBell, game.RecentSevers.ToArray(), [.. site.Gather(game, dt)]);
+            game.RecentLandings.ToArray(), game.RecentSwings.ToArray(), game.RecentBell, game.RecentSevers.ToArray(), [.. site.Gather(game, dt, right)]);
     }
 }
 

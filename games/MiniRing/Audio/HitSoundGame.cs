@@ -32,7 +32,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
     /// <summary>1 歩の長さ [s] を受けて、その歩のライトセーバーの音の合図を返す（<see cref="PlasmaAudio.Gather"/>）。無ければ鳴らさない。</summary>
     public Func<float, IReadOnlyList<PlasmaCue>>? CapturePlasma { get; init; }
 
-    /// <summary>1 歩の長さ [s] を受けて、その歩の会場の物が壊れる・落ちる音の合図を返す（<see cref="SiteAudio.Gather(BoxingGame, float)"/>）。無ければ鳴らさない。</summary>
+    /// <summary>1 歩の長さ [s] を受けて、その歩の会場の物が壊れる・落ちる音の合図を返す（<see cref="SiteAudio.Gather(BoxingGame, float, Vector3)"/>）。無ければ鳴らさない。</summary>
     public Func<float, IReadOnlyList<SiteCue>>? CaptureSite { get; init; }
 
     /// <param name="inner">包む試合。</param>

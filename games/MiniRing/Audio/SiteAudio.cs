@@ -1,12 +1,22 @@
+using System.Numerics;
+using MiniRing.Venues;
+
 namespace MiniRing.Audio;
 
 /// <summary>会場の壊れる・落ちる音 1 つぶんの合図。合成は <see cref="Synthesize"/>（試合の歩の外でもよい）。</summary>
-public readonly record struct SiteCue(StructureSound Sound, int Seed)
+public readonly record struct SiteCue(StructureSound Sound, int Seed, SoundPlace? Place = null)
 {
     /// <summary>並べる順と間引きに使う大きさ 0〜1（<see cref="SiteSound"/> の音量と同じ式）。</summary>
     public float Loudness => SiteSound.LoudnessOf(Sound);
 
+    /// <summary>聞こえる大きさ 0〜1: 音の大きさ × 距離の弱まり。</summary>
+    public float Heard => Loudness * (Place?.Gain ?? 1f);
+
+    /// <summary>音源そのものの音（モノラル）。</summary>
     public byte[] Synthesize() => SiteSound.Synthesize(Sound, Seed);
+
+    /// <summary>場所に置いた音（左右交互。<see cref="SceneAcoustics"/>）。</summary>
+    public byte[] Render() => SceneAcoustics.Render(Synthesize(), Place ?? new SoundPlace(Vector3.Zero, Vector3.Zero, 0f, null));
 }
 
 /// <summary>
@@ -25,10 +35,13 @@ public sealed class SiteAudio
     /// <summary><see cref="Crowd"/> 秒の間に鳴らし始める数の上限（それより大きい音は、上限を越えても鳴らす）。</summary>
     public const int MaxStarts = 4;
 
-    private const float Crowd = 0.15f;
+    private const float Crowd = 0.3f;
+
+    /// <summary><see cref="Crowd"/> 秒の内に鳴り始めた音のこの割合に届かない音は鳴らさない（大きい音の響きに隠れる。転がる梁の細かい当たりの連なりを、大きい当たりだけにする）。</summary>
+    private const float Masked = 0.4f;
 
     /// <summary>これより小さい音は鳴らさない（ほかの音に隠れる。声の数を食うだけ）。</summary>
-    private const float Audible = 0.1f;
+    private const float Audible = 0.15f;
 
     private sealed class Pending
     {
@@ -46,14 +59,28 @@ public sealed class SiteAudio
     private readonly Random _variation = new(11);
     private float _time;
 
-    /// <summary>この歩で鳴らす音の合図。<paramref name="dt"/> は今の歩の長さ [s]。</summary>
-    public IReadOnlyList<SiteCue> Gather(BoxingGame game, float dt)
+    /// <summary>この歩で鳴らす音の合図。<paramref name="dt"/> は今の歩の長さ [s]、<paramref name="right"/> は見ているカメラ（VR は頭）の右の向き（ゼロなら左右に振らない）。</summary>
+    public IReadOnlyList<SiteCue> Gather(BoxingGame game, float dt, Vector3 right = default)
     {
         ArgumentNullException.ThrowIfNull(game);
-        return Gather(game.StructureSounds, dt);
+        if (game.StructureSounds.Count == 0 && _impacts.Count == 0 && _crumbles.Count == 0)
+        {
+            return Gather([], dt);
+        }
+
+        var origin = game.Ring.SurfaceCenter;
+        var (red, blue) = (game.Player.ChestPosition - origin, game.Cpu.ChestPosition - origin);
+        var middle = (red + blue) / 2f;
+        var room = game.Venue is { } venue ? StagingCatalog.For(venue.Id)?.Acoustics : null;
+        return Gather(game.StructureSounds, dt, point =>
+        {
+            var source = point - origin;
+            var ear = Vector3.DistanceSquared(source, red) <= Vector3.DistanceSquared(source, blue) ? red : blue; // 危ない目にあう側の耳で聞く
+            return new SoundPlace(source, ear, 0f, room, middle).Seen(right);
+        });
     }
 
-    public IReadOnlyList<SiteCue> Gather(IReadOnlyList<StructureSound> sounds, float dt)
+    public IReadOnlyList<SiteCue> Gather(IReadOnlyList<StructureSound> sounds, float dt, Func<Vector3, SoundPlace>? place = null)
     {
         ArgumentNullException.ThrowIfNull(sounds);
         _time += dt;
@@ -85,12 +112,20 @@ public sealed class SiteAudio
 
         Close(_impacts);
         Close(_crumbles);
+        if (place is not null)
+        {
+            warnings = [.. warnings.Select(c => c with { Place = place(c.Sound.Point) })];
+            var placed = _ready.Select(c => c with { Place = place(c.Sound.Point) }).ToArray();
+            _ready.Clear();
+            _ready.AddRange(placed);
+        }
+
         _started.RemoveAll(s => _time - s.At > Crowd);
         var chosen = warnings;
-        foreach (var cue in _ready.OrderByDescending(c => c.Loudness))
+        foreach (var cue in _ready.OrderByDescending(c => c.Heard))
         {
-            var loudness = cue.Loudness;
-            if (loudness < Audible || (_started.Count >= MaxStarts && loudness <= _started.Max(s => s.Loudness)))
+            var loudness = cue.Heard;
+            if (loudness < Audible || _started.Any(s => loudness < Masked * s.Loudness) || (_started.Count >= MaxStarts && loudness <= _started.Max(s => s.Loudness)))
             {
                 continue;
             }

@@ -61,14 +61,21 @@ public sealed class HitSoundPlayer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(dt));
         }
         _impactTime += dt;
+        _duck.Step(dt);
         foreach (var voice in _impacts.Push(_impactTime, cues, BreakStyle))
         {
+            if (voice.Cue.IsPrimary)
+            {
+                _duck.Strike(voice.Cue.Weight);
+            }
+
             if (_backend.IsAvailable)
             {
                 OpenAlAudioBackend.MakeCurrentOnThisThread();
                 Start(new AudioClip("impact", AudioSampleFormat.Mono16, HitSound.SampleRate, voice.Pcm, IsGenerated: true), 1f);
             }
         }
+        DuckSite();
         // 致命傷は一打の細かな破壊と別の、死亡を知らせる持続音。
         PlayShatters([.. shatters.Where(s => s.Fatal).Select(s => s with { Grains = [] })]);
     }
@@ -298,7 +305,28 @@ public sealed class HitSoundPlayer : IDisposable
                 return; // 大きい順に並んでいる
             }
 
-            Start(new AudioClip("site", AudioSampleFormat.Mono16, SiteSound.SampleRate, cue.Synthesize(), IsGenerated: true), 1f);
+            var voice = _backend.Play(new AudioClip("site", AudioSampleFormat.Stereo16, SiteSound.SampleRate, cue.Render(), IsGenerated: true), volume: _duck.Gain, shouldLoop: false, 1f);
+            _voices.Add(voice);
+            _site.Add(voice);
+        }
+    }
+
+    /// <summary>会場の物の音の声（<see cref="_voices"/> のうち）と、打撃が鳴る間それを下げる量。</summary>
+    private readonly List<int> _site = [];
+    private readonly BackgroundDuck _duck = new();
+
+    private void DuckSite()
+    {
+        if (_site.Count == 0 || !_backend.IsAvailable)
+        {
+            return;
+        }
+
+        OpenAlAudioBackend.MakeCurrentOnThisThread();
+        _site.RemoveAll(voice => !_voices.Contains(voice) || !_backend.IsPlaying(voice));
+        foreach (var voice in _site)
+        {
+            _backend.SetVolume(voice, _duck.Gain);
         }
     }
 
