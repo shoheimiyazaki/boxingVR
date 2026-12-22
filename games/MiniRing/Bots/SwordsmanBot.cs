@@ -70,6 +70,8 @@ namespace MiniRing.Bots;
 /// <param name="BlockStay">刃を出している間、足と頭で外す動きを縮める割合（0 は旧: 受けと外しを両方いっぱいに。1 は刃を出したら足と頭では外さない）。受けは足場と間合いが要り、下がりながらでは相手の刃に届かない（受けが捉える前に外れてしまう）という物理量から。</param>
 /// <param name="Meet">迎え撃つ受け（<see cref="WeaponDefense.InterceptParry"/>）: 正なら、来る刃が通る道の途中で自分の刀が先に着ける所へ渡す。値は、来る向きの逆へ目標を先へ出して
 /// 当たる時にも腕が押しているようにする距離 [腕の長さ]。0 は旧（<see cref="WeaponDefense.ReachableParry"/>: 体に着く直前の線との離れと動きの大きさの和で選ぶ）。</param>
+/// <param name="Out">迎え撃つ受けで、受ける所を体の線から遠くへ取る重み（手の動きの大きさ 1 に対して）。刃は触れてから 0.03〜0.08 s で体に届くので、近くで受けると止める前に入る:
+/// 試合の 2795 回の刃の接触で、頭・胸から 0.40 m 未満で受けると 70%、0.68 m より遠くなら 22% が押し切られた（docs/WEAPON_DEFENSE.md §36）。</param>
 /// <param name="SeePoint">相手の武器の線を、握りから切っ先（握りから遠い端）まで見るか。false は旧: 速く動いている端まで（手元が先に動く振り出しでは柄頭になる）。</param>
 /// <param name="Track">受けている間、毎歩の新しい読みで、今の刀の位置と残り時間から受けを置き直すか。ふさげる所の中では直前の命令からの動きが最も小さい所を選ぶので、
 /// 読みが変わらなければ動かない。false は旧: 打ちごとに最初の読みで 1 度だけ決める。</param>
@@ -81,7 +83,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool Reach = false, float HandSpeed = 3.575f, float ReactDelay = 0.05035f, float TurnSpeed = 5.958f, float InterceptGap = 0.15f, float Economy = 0f, bool Arc = false, float Follow = 0f,
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
-    float Meet = 0f, bool Track = false, bool SeePoint = false)
+    float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -132,6 +134,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Closing, 0f, 6f, "Defense.Closing");
         WeaponStyle.InRange(Lift, 0f, 1f, "Defense.Lift");
         WeaponStyle.InRange(Meet, 0f, 1f, "Defense.Meet");
+        WeaponStyle.InRange(Out, 0f, 10f, "Defense.Out");
         Shape?.Validate();
         return this;
     }
