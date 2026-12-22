@@ -79,8 +79,12 @@ public interface IKGroup
     /// </summary>
     public int OfferSlots(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, int mark, int order, ref KVec3 centers, ref int cells, ref byte material, ref byte frontMaterial, ref int leadStamp, ref float lead, ref byte leadMaterial, ref int orderOf);
 
-    /// <summary>The overlap kernel's arithmetic for the live slots of one word (<see cref="SlotLanes.Cells"/>): each set bit's field cell (−1 outside). False if the group has no such lanes, as <see cref="OfferSlots"/>.</summary>
-    public bool SlotCells(ulong bits, in KQuat q, in KVec3 t, in KGrid field, ref KVec3 centers, ref int cells);
+    /// <summary>
+    /// The overlap kernel's test of one brick's slots (<paramref name="count"/> of them from <paramref name="slots"/> on; <see cref="SlotLanes.Hits"/>): a slot whose cell is in a
+    /// filled field cell sets its bit in <paramref name="live"/> and leaves that cell in <paramref name="slotField"/>. The other references are to their array's first element.
+    /// Returns how many hit, or −1 if the group has no such lanes, as <see cref="OfferSlots"/>.
+    /// </summary>
+    public int HitSlots(in KQuat q, in KVec3 t, in KGrid field, int brokenMark, ref int slots, int count, ref KVec3 centers, ref int cells, ref byte probeMaterial, ref byte fieldMaterial, ref int brokenStamp, ref int slotField, ref ulong live);
 
     /// <summary>The candidate search's arithmetic for a run of <paramref name="count"/> cells (<see cref="SlotLanes.Paths"/>). False if the group has no such lanes, as <see cref="OfferSlots"/>.</summary>
     public bool CellPaths(in KPath4 path, in KVec3 half, float bow, ref KVec3 centers, int count, ref int rank, ref int met, ref KVec3 lo, ref KVec3 hi);
@@ -173,16 +177,10 @@ public readonly struct CpuGroup : IKGroup
             ? SlotLanes.Offer(bits, q, t, front, reach, mark, order, ref centers, ref cells, ref material, ref frontMaterial, ref leadStamp, ref lead, ref leadMaterial, ref orderOf)
             : -1;
 
-    public bool SlotCells(ulong bits, in KQuat q, in KVec3 t, in KGrid field, ref KVec3 centers, ref int cells)
-    {
-        if (!SlotLanes.Supported)
-        {
-            return false;
-        }
-
-        SlotLanes.Cells(bits, q, t, field, ref centers, ref cells);
-        return true;
-    }
+    public int HitSlots(in KQuat q, in KVec3 t, in KGrid field, int brokenMark, ref int slots, int count, ref KVec3 centers, ref int cells, ref byte probeMaterial, ref byte fieldMaterial, ref int brokenStamp, ref int slotField, ref ulong live) =>
+        SlotLanes.Supported
+            ? SlotLanes.Hits(q, t, field, brokenMark, ref slots, count, ref centers, ref cells, ref probeMaterial, ref fieldMaterial, ref brokenStamp, ref slotField, ref live)
+            : -1;
 
     public bool CellPaths(in KPath4 path, in KVec3 half, float bow, ref KVec3 centers, int count, ref int rank, ref int met, ref KVec3 lo, ref KVec3 hi)
     {

@@ -8,7 +8,7 @@ namespace Aigis.Physics.Voxels.Kernels;
 
 /// <summary>
 /// The per-slot arithmetic of the overlap and patch kernels, eight slots at a time (the CPU's group: <see cref="CpuGroup.OfferSlots"/>,
-/// <see cref="CpuGroup.SlotCells"/>). Every lane does the very operations of the scalar code in the same order (<see cref="KMath.RotateAdd"/>,
+/// <see cref="CpuGroup.HitSlots"/>). Every lane does the very operations of the scalar code in the same order (<see cref="KMath.RotateAdd"/>,
 /// <see cref="KMath.Dot"/>, <see cref="KGrid.CellAt"/>: multiplies and adds rounded one by one, no fused multiply-add), so the bits are the same.
 /// </summary>
 internal static class SlotLanes
@@ -131,8 +131,13 @@ internal static class SlotLanes
         return order;
     }
 
-    /// <summary>For every set bit s of <paramref name="bits"/>: the field cell slot s's cell centre is in at the pose (−1 outside the grid) into <paramref name="cells"/>[s].</summary>
-    public static void Cells(ulong bits, in KQuat q, in KVec3 t, in KGrid field, ref KVec3 centers, ref int cells)
+    /// <summary>
+    /// The slots of one brick whose cell centre is in a filled field cell at the pose (OverlapKernel's slot test; a field cell broken this sweep still counts): their bits set
+    /// in <paramref name="live"/>, the field cell in <paramref name="slotField"/>. Returns how many.
+    /// </summary>
+    public static int Hits(
+        in KQuat q, in KVec3 t, in KGrid field, int brokenMark, ref int slotRun, int count, ref KVec3 centers, ref int cells, ref byte probeMaterial, ref byte fieldMaterial,
+        ref int brokenStamp, ref int slotField, ref ulong live)
     {
         var pose = new Pose(q, t);
         Vector256<float> hx = Vector256.Create(field.Hx), hy = Vector256.Create(field.Hy), hz = Vector256.Create(field.Hz);
@@ -142,9 +147,15 @@ internal static class SlotLanes
         var zero = Vector256<float>.Zero;
         Span<int> slots = stackalloc int[8];
         Span<int> cell8 = stackalloc int[8];
-        while (bits != 0UL)
+        var hits = 0;
+        for (var i = 0; i < count; i += 8)
         {
-            var n = Take(ref bits, slots);
+            var n = Math.Min(8, count - i);
+            for (var j = 0; j < 8; j++)
+            {
+                slots[j] = Unsafe.Add(ref slotRun, i + Math.Min(j, n - 1));
+            }
+
             Load(ref centers, slots, out var x, out var y, out var z);
             pose.Apply(ref x, ref y, ref z);
             var fx = (x + hx) / cx;
@@ -154,14 +165,29 @@ internal static class SlotLanes
             // Inside: 0 ≤ f < dimension (the scalar code truncates first: for f ≥ 0 and a whole dimension it is the same test; false for NaN).
             var inside = Vector256.GreaterThanOrEqual(fx, zero) & Vector256.GreaterThanOrEqual(fy, zero) & Vector256.GreaterThanOrEqual(fz, zero)
                 & Vector256.LessThan(fx, ex) & Vector256.LessThan(fy, ey) & Vector256.LessThan(fz, ez);
+            var lanes = inside.ExtractMostSignificantBits() & (0xFFu >> (8 - n));
+            if (lanes == 0)
+            {
+                continue;
+            }
+
             var cell = Avx.ConvertToVector256Int32WithTruncation(fx)
                 + (dx * (Avx.ConvertToVector256Int32WithTruncation(fy) + (dy * Avx.ConvertToVector256Int32WithTruncation(fz))));
-            (cell | ~inside.AsInt32()).CopyTo(cell8);
-            for (var j = 0; j < n; j++)
+            cell.CopyTo(cell8);
+            for (; lanes != 0; lanes &= lanes - 1)
             {
-                Unsafe.Add(ref cells, slots[j]) = cell8[j];
+                var j = BitOperations.TrailingZeroCount(lanes);
+                var (slot, f) = (slots[j], cell8[j]);
+                if ((Unsafe.Add(ref fieldMaterial, f) != 0 || Unsafe.Add(ref brokenStamp, f) == brokenMark) && Unsafe.Add(ref probeMaterial, Unsafe.Add(ref cells, slot)) != 0)
+                {
+                    Unsafe.Add(ref slotField, slot) = f;
+                    Unsafe.Add(ref live, slot >> 6) |= 1UL << (slot & 63);
+                    hits++;
+                }
             }
         }
+
+        return hits;
     }
 
     /// <summary>
