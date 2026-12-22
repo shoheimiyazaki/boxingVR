@@ -70,6 +70,22 @@ namespace MiniRing.Gimmicks.Kinds
 
         public string Name => _swing.Name;
 
+        /// <summary>部品: 吊り点（pivot）・球（ball、半分の大きさ = 半径）・旋回するなら旋回の軸（axis: リングの面の高さ、向きは旋回の角）。</summary>
+        public GimmickView View
+        {
+            get
+            {
+                var ball = _host.World.GetState(_ball.Body.BodyId);
+                var parts = new List<GimmickPart> { new("pivot", _pivot, Quaternion.Identity, Vector3.Zero), new("ball", ball.Position, ball.Orientation, new Vector3(_swing.Radius)) };
+                if (_swing.Slew is { } slew)
+                {
+                    parts.Add(new GimmickPart("axis", _host.Origin + new Vector3(slew.Center[0], 0f, slew.Center[1]), Quaternion.CreateFromAxisAngle(Vector3.UnitY, _yaw * (MathF.PI / 180f)), Vector3.Zero));
+                }
+
+                return new GimmickView(Name, GimmickPhase.Active, parts);
+            }
+        }
+
         /// <summary>今の様子。</summary>
         public SwingView State
         {

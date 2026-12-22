@@ -65,10 +65,11 @@ public static class BoxingRenderer
                 : Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
             : game.VenueVisuals);
         AddBelts(game, instances); // 動くベルトの桟
-        AddPresses(game, instances); // 動くプレスの板と予告のランプ
-        AddTrains(game, instances); // 線路を走る電車とホームの警報灯（段 S2）
-        AddCraneArms(game, instances);
-        AddSwingCables(game, instances); // 鉄球の吊り具（球そのものはボクセルの物として描く）
+        foreach (var (view, look) in game.GimmickViews)
+        {
+            Gimmicks.GimmickStage.Write(view, look, staging, instances); // 会場の仕掛け（ボクセルの物の部分は武器と一緒に描く）
+        }
+
         var roomStart = instances.Count;
         if (game.HasRing && !game.FlatBodies)
         {
@@ -139,27 +140,6 @@ public static class BoxingRenderer
         }
     }
 
-    private static readonly Vector4 PressRod = new(0.55f, 0.56f, 0.6f, 1f);
-    private static readonly Vector4 LampOn = new(1f, 0.15f, 0.05f, 1f);
-    private static readonly Vector4 LampOff = new(0.25f, 0.04f, 0.03f, 1f);
-
-    /// <summary>
-    /// 会場のプレス（物理の空間）: 動く板、板から上へ伸びるピストンの棒（上がりきった高さまで）、板の横の予告のランプ（予告の間だけ赤く光る）。描画だけ。
-    /// </summary>
-    /// <summary>プレスの予告のランプの位置。</summary>
-    internal static Vector3 PressLamp(BoxingGame game, PressView view) =>
-        view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + view.Half.Y + 0.25f } + new Vector3(view.Half.X + 0.25f, 0f, 0f);
-
-    /// <summary>電車から見たホームの側（水平の単位の向き）。</summary>
-    internal static Vector3 PlatformSide(BoxingGame game, TrainView view)
-    {
-        var direction = view.Train.Direction;
-        var toSurface = game.Ring.SurfaceCenter - view.Gate;
-        toSurface -= direction * Vector3.Dot(toSurface, direction);
-        toSurface.Y = 0f;
-        return toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
-    }
-
     /// <summary>ベルトの桟の間隔 [m] と、桟の厚み・幅の半分 [m]（ゴムのベルトに貼った低い滑り止め。見た目だけで、当たりは平らなベルトの面）。</summary>
     private const float CleatPitch = 0.4f;
 
@@ -200,171 +180,7 @@ public static class BoxingRenderer
         }
     }
 
-    private static Vector4 ColorOf(Gimmicks.GimmickLook look) => look.Color is { } c ? new Vector4(c[0], c[1], c[2], 1f) : new Vector4(0.75f, 0.78f, 0.8f, 1f);
-
-    private static void AddPresses(BoxingGame game, List<PrimitiveInstance> instances)
-    {
-        foreach (var view in game.Presses)
-        {
-            var half = view.Half;
-            var lamp = PressLamp(game, view);
-            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
-                view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
-            if (Venues.VenueStage.Move(game.Staging, view.Press.Name, view.Center, Quaternion.Identity, instances))
-            {
-                continue;
-            }
-
-            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
-                Matrix4x4.CreateScale(half * 2f) * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, ColorOf(game.Venue!.LookOf(view.Press.Name))));
-            var rodHalf = new Vector3(MathF.Min(half.X, half.Z) * 0.18f, 4f, MathF.Min(half.X, half.Z) * 0.18f);
-            var rodCenter = view.Center + new Vector3(0f, half.Y + rodHalf.Y, 0f);
-            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(rodHalf * 2f) * Matrix4x4.CreateTranslation(rodCenter), Vector3.Zero, PressRod));
-        }
-    }
-
-    private static readonly Vector4 TrainWindow = new(1f, 0.74f, 0.36f, 1f); // 車内の明かり（コンセプトアート: 窓が暖色に光る）
-    private static readonly Vector4 TrainStripe = new(0.1f, 0.35f, 0.75f, 1f);
-    private static readonly Vector4 HeadLight = new(1f, 0.96f, 0.8f, 1f);
-    private static readonly Vector4 Beacon = new(1f, 0.55f, 0.05f, 1f);
-
-    /// <summary>
-    /// 会場の電車（物理の空間）: 箱の車体・窓の帯・色の帯・先頭の前照灯（接近の間だけ光る）、ホームの縁の警報灯（接近の手がかりが出ている間だけ赤く光る）。描画だけ。
-    /// 走っていない間の箱は地下深くにあるので描かない。
-    /// </summary>
-    private static void AddTrains(BoxingGame game, List<PrimitiveInstance> instances)
-    {
-        foreach (var view in game.Trains)
-        {
-            var look = game.Venue!.LookOf(view.Train.Name);
-            var direction = view.Train.Direction;
-            var platformSide = PlatformSide(game, view);
-            var rotation = Matrix4x4.CreateFromQuaternion(view.Orientation);
-            if (view.Running && !Venues.VenueStage.Move(game.Staging, view.Train.Name, view.Center, view.Orientation, instances))
-            {
-                var half = view.Half;
-                Matrix4x4 Box(Vector3 size, Vector3 offset) => Matrix4x4.CreateScale(size * 2f) * Matrix4x4.CreateTranslation(offset) * rotation * Matrix4x4.CreateTranslation(view.Center);
-                var cars = look.Model == "city";
-                if (cars)
-                {
-                    AddCityCars(instances, view, rotation);
-                }
-                else
-                {
-                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(half * 2f) * rotation * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, ColorOf(look)));
-                }
-
-                if (!cars) // モデルの電車は窓・色の帯を持つ
-                {
-                    // 窓の帯と色の帯は、ホームの側の面（箱の局所の ±Z のうちホームへ向く側）に、車体より 1 cm 外へ貼る。
-                    var sideSign = Vector3.Dot(Vector3.Transform(Vector3.UnitZ, view.Orientation), platformSide) >= 0f ? 1f : -1f;
-                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X - 0.4f, 0.55f, 0.01f), new Vector3(0f, 0.55f, sideSign * (half.Z + 0.01f))), Vector3.Zero, TrainWindow, MaterialKind.Emissive));
-                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Box(new Vector3(half.X, 0.12f, 0.01f), new Vector3(0f, -0.25f, sideSign * (half.Z + 0.011f))), Vector3.Zero, TrainStripe));
-                    var light = Box(new Vector3(0.05f, 0.18f, 0.18f), new Vector3(half.X + 0.05f, -0.3f, 0f));
-                    instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, light, Vector3.Zero, HeadLight, MaterialKind.Emissive));
-                }
-            }
-
-            var lampOn = view.Cue;
-            foreach (var along in (ReadOnlySpan<float>)[-5f, 5f])
-            {
-                var pole = view.Gate + (platformSide * (view.Half.Z + (look.Gap ?? 0.15f) + 0.2f)) + (direction * along); // ホームの縁の上（車体の側面 + すき間の先）
-                pole.Y = game.Ring.SurfaceCenter.Y + 0.9f;
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(new Vector3(0.08f, 1.8f, 0.08f)) * Matrix4x4.CreateTranslation(pole), Vector3.Zero, PressRod));
-                var lamp = pole + new Vector3(0f, 1.0f, 0f);
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.24f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
-                    lampOn ? (along < 0f ? LampOn : Beacon) : LampOff, lampOn ? MaterialKind.Emissive : MaterialKind.Standard));
-            }
-        }
-    }
-
-    /// <summary>
-    /// 通勤電車のモデル（Kenney Train Kit、CC0）を箱の長さいっぱいに並べる（先頭と後ろが先頭車、間が中間車）。描画だけ（当たりは箱のまま）。
-    /// 倍率は箱の高さに合わせ、モデルの底を箱の底に合わせる。
-    /// </summary>
-    private static void AddCityCars(List<PrimitiveInstance> instances, TrainView view, Matrix4x4 rotation)
-    {
-        var assets = RoomAssets.Instance;
-        var head = assets.Scenery("train-city-a");
-        var middle = assets.Scenery("train-city-c");
-        var (min, max) = head.Bounds;
-        var scale = (view.Half.Y * 2f) / (max.Y - min.Y);
-        var carLength = (max.Z - min.Z) * scale;
-        var count = Math.Max(2, (int)MathF.Round(view.Half.X * 2f / carLength));
-        var step = view.Half.X * 2f / count;
-        var fit = step / carLength; // 長さを箱にぴったり合わせる（横・高さは変えない）
-        for (var i = 0; i < count; i++)
-        {
-            var model = i == 0 || i == count - 1 ? head : middle;
-            var (lo, hi) = model.Bounds;
-            var pivot = new Vector3((lo.X + hi.X) * 0.5f, lo.Y, (lo.Z + hi.Z) * 0.5f);
-            // モデルの長さは Z（正面が +Z）。箱の長さは局所の X なので、Y 軸まわりに 90° 回す。先頭車の鼻は進む向き（+X）、後ろの先頭車は逆向き。
-            var yaw = i == count - 1 ? -MathF.PI / 2f : MathF.PI / 2f;
-            var local = Matrix4x4.CreateTranslation(-pivot)
-                * Matrix4x4.CreateScale(scale, scale, scale * fit)
-                * Matrix4x4.CreateRotationY(yaw)
-                * Matrix4x4.CreateTranslation(-view.Half.X + ((i + 0.5f) * step), -view.Half.Y, 0f);
-            var world = local * rotation * Matrix4x4.CreateTranslation(view.Center);
-            foreach (var part in model.Parts)
-            {
-                instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, world, Vector3.Zero, part.Color, Mesh: part.Mesh));
-            }
-        }
-    }
-
-    private static readonly Vector4 CableColor = new(0.12f, 0.12f, 0.13f, 1f);
-    private static readonly Vector4 CraneColor = new(0.95f, 0.75f, 0.15f, 1f);
-
-    /// <summary>
-    /// 旋回するクレーンの腕（<see cref="Venues.VenueSlew"/>）: 旋回の軸から吊り点の上まで。見せ方の Movers に鉄球の名前があればその形（軸の真下・リングの面の高さが原点、向きは旋回の角）、
-    /// 無ければ箱 1 本。描画だけ。
-    /// </summary>
-    private static void AddCraneArms(BoxingGame game, List<PrimitiveInstance> instances)
-    {
-        foreach (var view in game.Swings)
-        {
-            if (view.Swing.Slew is not { } slew)
-            {
-                continue;
-            }
-
-            var axis = game.Ring.SurfaceCenter + new Vector3(slew.Center[0], 0f, slew.Center[1]);
-            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, view.Yaw * (MathF.PI / 180f));
-            if (Venues.VenueStage.Move(game.Staging, view.Swing.Name, axis, turn, instances))
-            {
-                continue;
-            }
-
-            var top = axis with { Y = view.Pivot.Y + 0.6f };
-            var tip = view.Pivot with { Y = top.Y };
-            var arm = tip - top;
-            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
-                Matrix4x4.CreateScale(new Vector3(0.6f, 0.6f, arm.Length())) * Matrix4x4.CreateRotationY(MathF.Atan2(arm.X, arm.Z)) * Matrix4x4.CreateTranslation((top + tip) * 0.5f), Vector3.Zero, CraneColor));
-        }
-    }
-
-    /// <summary>鉄球の吊り具（吊り点から球の上の面までのワイヤー、太さ 3 cm）。描画だけ。</summary>
-    private static void AddSwingCables(BoxingGame game, List<PrimitiveInstance> instances)
-    {
-        foreach (var view in game.Swings)
-        {
-            var toBall = view.Center - view.Pivot;
-            var length = toBall.Length() - view.Radius;
-            if (length <= 0.01f)
-            {
-                continue;
-            }
-
-            var dir = toBall / toBall.Length();
-            var axis = Vector3.Cross(-Vector3.UnitY, dir);
-            var turn = axis.LengthSquared() < 1e-10f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Acos(Math.Clamp(Vector3.Dot(-Vector3.UnitY, dir), -1f, 1f)));
-            var middle = view.Pivot + (dir * (0.5f * length));
-            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
-                Matrix4x4.CreateScale(new Vector3(0.03f, length, 0.03f)) * Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(middle), Vector3.Zero, CableColor));
-        }
-    }
-
-    private static readonly Vector4 BagLeather =new(0.42f, 0.07f, 0.06f, 1f);
+    private static readonly Vector4 BagLeather = new(0.42f, 0.07f, 0.06f, 1f);
     private static readonly Vector4 BagBand = new(0.12f, 0.11f, 0.11f, 1f);
     private static readonly Vector4 BagChain = new(0.55f, 0.56f, 0.6f, 1f);
 

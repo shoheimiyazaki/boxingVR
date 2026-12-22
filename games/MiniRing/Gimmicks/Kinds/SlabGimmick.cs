@@ -39,6 +39,17 @@ namespace MiniRing.Gimmicks.Kinds
 
         public string Name { get; }
 
+        /// <summary>部品: 板（body）。</summary>
+        public GimmickView View
+        {
+            get
+            {
+                var state = _host.World.GetState(Body.Body.BodyId);
+                return new GimmickView(Name, _host.World.HasConstraint(Weld) ? GimmickPhase.Idle : GimmickPhase.Spent,
+                    [new GimmickPart("body", state.Position, state.Orientation, Body.Body.Grid.HalfExtents)]);
+            }
+        }
+
         public Weapon Body { get; }
 
         public Weapon State => Body;

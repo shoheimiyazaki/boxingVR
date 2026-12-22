@@ -42,6 +42,11 @@ namespace MiniRing.Gimmicks.Kinds
 
         public string Name => _state.Press.Name;
 
+        /// <summary>部品: 板（plate）と、板の上がりきった所（rest）。信号: 予告のランプ（lamp）。</summary>
+        public GimmickView View => new(Name, _state.Lamp ? GimmickPhase.Warned : _state.Mode == PressMode.Idle ? GimmickPhase.Idle : GimmickPhase.Active,
+            [new GimmickPart("plate", _host.World.GetState(_body).Position, Quaternion.Identity, _half), new GimmickPart("rest", _rest, Quaternion.Identity, _half)],
+            new Dictionary<string, float> { ["lamp"] = _state.Lamp ? 1f : 0f });
+
         /// <summary>この歩で潰れたセル。歩の頭で空にする。</summary>
         public IReadOnlyList<PressCrush> Crushes => _crushes;
 
@@ -132,7 +137,7 @@ namespace MiniRing.Gimmicks.Kinds
                 if (_crushed.Count > 0)
                 {
                     var strongest = _crushed.Max(c => grid.Palette[c.Material].MechanicsOrDefault.Strength);
-                    var fatal = _host.Crush(new CrushedCells(victim, part, _crushed, plate, PressKind.KindName));
+                    var fatal = _host.Crush(new CrushedCells(Name, stress * _crushed.Count * grid.CellSize.X * grid.CellSize.Y * grid.CellSize.Z, victim, part, _crushed, plate, PressKind.KindName));
                     _crushes.Add(new PressCrush(Name, victim, part.Kind, _crushed.Count, stress, strongest, fatal));
                 }
             }

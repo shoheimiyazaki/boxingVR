@@ -95,7 +95,7 @@ public sealed class GimmickPackageTests
     {
         const string Manifest = """{ "Format": 1, "Id": "x", "Name": "x", "Kind": "slab", "Body": { "Shape": "box", "Half": [1, 1, 0.1], "Material": "brick", "Cell": 0.05 }, "Footing": { "Bond": "rigid" } }""";
         var plain = GimmickPackage.Parse(Manifest, null);
-        Assert.AreEqual(plain.Hash, GimmickPackage.Parse(Manifest, """{ "Color": [1, 0, 0] }""").Hash);
+        Assert.AreEqual(plain.Hash, GimmickPackage.Parse(Manifest, """{ "Boxes": [ { "On": "body", "Fill": [1, 1, 1], "Color": [1, 0, 0] } ] }""").Hash);
         Assert.AreNotEqual(plain.Hash, GimmickPackage.Parse(Manifest.Replace("rigid", "mortar", StringComparison.Ordinal), null).Hash);
     }
 

@@ -51,6 +51,36 @@ namespace MiniRing.Gimmicks.Kinds
 
         public string Name => _state.Train.Name;
 
+        /// <summary>部品: 走っている間の車体（car: +X が進む向き、side: 同じ箱を +Z がホームへ向くように見た物）と、ホームの側（platform: 関所の真下・リングの面の高さ、+Z がホーム）。信号: 接近の手がかり（cue）。</summary>
+        public GimmickView View
+        {
+            get
+            {
+                var train = _state.Train;
+                var side = PlatformSide();
+                var facing = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.Atan2(side.X, side.Z));
+                var parts = new List<GimmickPart> { new("platform", _gate with { Y = _host.Origin.Y }, facing, train.HalfVector) };
+                if (_running)
+                {
+                    var center = _host.World.GetState(_body).Position;
+                    parts.Add(new GimmickPart("car", center, train.Orientation, train.HalfVector));
+                    parts.Add(new GimmickPart("side", center, facing, train.HalfVector));
+                }
+
+                return new GimmickView(Name, _running ? GimmickPhase.Active : _cued ? GimmickPhase.Warned : GimmickPhase.Idle, parts, new Dictionary<string, float> { ["cue"] = _cued ? 1f : 0f });
+            }
+        }
+
+        /// <summary>電車から見たホーム（会場の真ん中）の側（水平の単位の向き）。</summary>
+        private Vector3 PlatformSide()
+        {
+            var direction = _state.Train.Direction;
+            var toSurface = _host.Origin - _gate;
+            toSurface -= direction * Vector3.Dot(toSurface, direction);
+            toSurface.Y = 0f;
+            return toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
+        }
+
         /// <summary>この歩で体へ与えた衝撃。</summary>
         public IReadOnlyList<TrainImpact> Impacts => _impacts;
 
@@ -196,7 +226,7 @@ namespace MiniRing.Gimmicks.Kinds
                 var episode = _episodes[id];
                 _episodes.Remove(id);
                 var train = _state.Train;
-                var impact = _host.Blow(new BodyBlow(episode.Fighter, episode.Id, episode.Point, episode.Impulse, episode.Stop, episode.Energy, train.SurfaceMaterial, train.Direction));
+                var impact = _host.Blow(new BodyBlow(train.Name, train.Mass, episode.Fighter, episode.Id, episode.Point, episode.Impulse, episode.Stop, episode.Energy, train.SurfaceMaterial, train.Direction));
                 if (impact is { } hit)
                 {
                     _impacts.Add(new TrainImpact(train.Name, hit.Fighter, hit.Part, hit.Energy, episode.Stop));

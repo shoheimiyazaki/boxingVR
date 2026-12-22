@@ -19,6 +19,9 @@ namespace MiniRing.Gimmicks.Kinds
 
         private const float RestUpright = 0.98f;
 
+        /// <summary>落ちている最中と見る速さ [m/s]（描画だけ）。</summary>
+        private const float FallSpeed = 1f;
+
         /// <summary>離れた物が止まったと見る速さ [m/s]（先読み）。</summary>
         private const float StillSpeed = 0.3f;
 
@@ -52,6 +55,23 @@ namespace MiniRing.Gimmicks.Kinds
         }
 
         public string Name => _load.Name;
+
+        /// <summary>部品: 物（body）。段は、支えにある間 Idle、前触れの間 Warned、離れて動いている間 Active、止まったら Spent。信号: 前触れの進み（cue）。</summary>
+        public GimmickView View
+        {
+            get
+            {
+                var state = _host.World.GetState(_body.Body.BodyId);
+                var phase = _phase switch
+                {
+                    LoadPhase.Held => GimmickPhase.Idle,
+                    LoadPhase.Warned => GimmickPhase.Warned,
+                    _ => state.LinearVelocity.Length() > FallSpeed ? GimmickPhase.Active : GimmickPhase.Spent,
+                };
+                return new GimmickView(Name, phase, [new GimmickPart("body", state.Position, state.Orientation, _load.HalfVector)],
+                    new Dictionary<string, float> { ["cue"] = _phase == LoadPhase.Warned ? MathF.Max(1e-3f, _elapsed / _warn) : 0f });
+            }
+        }
 
         /// <summary>今の様子。</summary>
         public LoadView State

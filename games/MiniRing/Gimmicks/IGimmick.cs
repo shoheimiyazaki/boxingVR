@@ -16,6 +16,9 @@ public interface IGimmick
     /// <summary>置いた物の名前。</summary>
     public string Name { get; }
 
+    /// <summary>描画・灯り・カメラが読む、共通の今の様子。</summary>
+    public GimmickView View { get; }
+
     /// <summary>筋書きの合図: これから <paramref name="warn"/> 秒の前触れを始める。自分の時計で動く物は受けない。</summary>
     public void Trigger(float warn) => throw new InvalidOperationException($"{Name} は筋書きの合図を受けません。");
 
@@ -65,11 +68,11 @@ public interface IGimmickSurface
 /// <param name="Seconds">前触れの長さ [s]（危なくなるまで）。</param>
 public readonly record struct GimmickCue(string Name, string Kind, Vector3 Point, float Seconds);
 
-/// <summary>ギミックが体へ与えた 1 回の衝撃（<see cref="IGimmickHost.Blow"/>）: 誰の・どの部位の剛体へ・どこへ・力積 [N·s]・止めた速さ [m/s]・仕事 [J]・相手の材質・押す向き。</summary>
-public readonly record struct BodyBlow(Fighter Victim, int Part, Vector3 Point, float Impulse, float Stop, float Energy, SurfaceMaterial Material, Vector3 Push);
+/// <summary>ギミックが体へ与えた 1 回の衝撃（<see cref="IGimmickHost.Blow"/>）: 何が・その質量 [kg]・誰の・どの部位の剛体へ・どこへ・力積 [N·s]・止めた速さ [m/s]・仕事 [J]・相手の材質・押す向き。</summary>
+public readonly record struct BodyBlow(string Name, float Mass, Fighter Victim, int Part, Vector3 Point, float Impulse, float Stop, float Energy, SurfaceMaterial Material, Vector3 Push);
 
-/// <summary>応力で潰れたセルの後始末（<see cref="IGimmickHost.Crush"/>）: 誰の・どの部位の・どのセルが、<paramref name="From"/> にある物に押されて。<paramref name="Cause"/> は骨が断たれた原因の名前（部品の名前）。</summary>
-public readonly record struct CrushedCells(Fighter Victim, VoxelPart Part, List<RemovedVoxel> Cells, Vector3 From, string Cause);
+/// <summary>応力で潰れたセルの後始末（<see cref="IGimmickHost.Crush"/>）: 何が・潰した仕事 <paramref name="Work"/> [J]・誰の・どの部位の・どのセルが、<paramref name="From"/> にある物に押されて。<paramref name="Cause"/> は骨が断たれた原因の名前（部品の名前）。</summary>
+public readonly record struct CrushedCells(string Name, float Work, Fighter Victim, VoxelPart Part, List<RemovedVoxel> Cells, Vector3 From, string Cause);
 
 /// <summary>ギミックが試合へ触れる口。これ以外の <see cref="BoxingGame"/> の中身は見せない。</summary>
 public interface IGimmickHost

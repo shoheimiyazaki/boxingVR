@@ -40,6 +40,8 @@ public sealed class StationTests
                 energy += impact.Energy;
                 impacts++;
             }
+
+            Assert.AreEqual(game.TrainImpacts.Count, game.SiteHits.Count(h => h.Name == train.Name), "電車の衝撃は、ほかの仕掛けと同じ当たりの記録にも入る");
         }
 
         return (energy, game.AllFighters.Any(f => f.IsDead), impacts);
@@ -129,7 +131,7 @@ public sealed class StationTests
     [TestMethod]
     public void TrainLook_UsesTheEmbeddedCarModels_AndTheGravelSurface()
     {
-        Assert.AreEqual("city", Station.LookOf(Station.Trains![0].Name).Model);
+        Assert.IsNotEmpty(Station.LookOf(Station.Trains![0].Name).Cars, "通勤電車のモデルで描く");
         foreach (var name in new[] { "train-city-a", "train-city-c" })
         {
             var (min, max) = RoomAssets.Instance.Scenery(name).Bounds;

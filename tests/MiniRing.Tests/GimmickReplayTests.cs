@@ -79,6 +79,32 @@ public sealed class GimmickReplayTests
         }
     }
 
+    /// <summary>見た目（look.json）が名前で使う部品は、その種類の様子に出る（書き間違いは黙って描かれないので、ここで見つける）。</summary>
+    [TestMethod]
+    [TestCategory("slow")]
+    public void Looks_NameOnlyPartsTheirKindShows()
+    {
+        foreach (var (id, seconds) in new[] { ("demolition", 1f), ("press-factory", 1f), ("station", 20f) })
+        {
+            using var game = new BoxingGame(null, 1, BotCatalog.Corners("swarmer") with { Venue = VenueCatalog.Get(id) });
+            var shown = new Dictionary<string, HashSet<string>>();
+            for (var t = 0f; t < seconds; t += 1f / 60f)
+            {
+                game.Step(default, 1f / 60f);
+                foreach (var (view, _) in game.GimmickViews)
+                {
+                    (shown.TryGetValue(view.Name, out var parts) ? parts : shown[view.Name] = []).UnionWith(view.Parts.Select(p => p.Name));
+                }
+            }
+
+            foreach (var (view, look) in game.GimmickViews)
+            {
+                // 旋回しない鉄球は旋回の軸を持たない（クレーンの腕を描かない）。
+                CollectionAssert.IsSubsetOf(look.PartNames.Where(p => p != "axis").Distinct().ToArray(), shown[view.Name].ToArray(), $"{id} {view.Name}");
+            }
+        }
+    }
+
     /// <summary>版 26 の形: 種類ごとの欄と、描画の値。</summary>
     private static JsonObject OldShape(Venue venue)
     {

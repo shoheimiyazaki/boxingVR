@@ -33,8 +33,11 @@ public sealed partial class BoxingGame
     /// <summary>ギミックの前触れが始まった（1 回の前触れに 1 度。どの種類も同じ口）。</summary>
     public event Action<GimmickCue>? GimmickWarned;
 
-    /// <summary>この歩で会場の備え付け（鉄球・壁・崩れた物）が選手に当たった記録（試験・観戦用。試合には響かない）。</summary>
+    /// <summary>この歩で会場の仕掛け（鉄球・壁・崩れた物・電車・プレス）が体に当たった・体を潰した記録（試験・観戦用。試合には響かない）。</summary>
     public List<SiteHitEvent> SiteHits { get; } = [];
+
+    /// <summary>ギミックの今の様子と見た目（描画・灯り・カメラ用。置いた順）。</summary>
+    public IEnumerable<(GimmickView View, GimmickLook Look)> GimmickViews => _gimmicks.Select(g => (g.View, Venue!.LookOf(g.Name)));
 
     /// <summary>様子 <typeparamref name="T"/> を出すギミックの、今の様子（置いた順）。</summary>
     internal IReadOnlyList<T> GimmickStates<T>() => [.. _gimmicks.OfType<IGimmickState<T>>().Select(g => g.State)];
@@ -166,10 +169,23 @@ public sealed partial class BoxingGame
             return weapon;
         }
 
-        public CanvasImpact? Blow(in BodyBlow blow) =>
-            game.Land(new CanvasEpisode(blow.Victim, blow.Part, blow.Point, blow.Impulse, blow.Stop, false, blow.Energy, blow.Material), blow.Push);
+        public CanvasImpact? Blow(in BodyBlow blow)
+        {
+            var impact = game.Land(new CanvasEpisode(blow.Victim, blow.Part, blow.Point, blow.Impulse, blow.Stop, false, blow.Energy, blow.Material), blow.Push);
+            if (impact is { } hit)
+            {
+                game.NoteGimmickHit(new SiteHitEvent(blow.Victim, hit.Part, blow.Name, blow.Point, blow.Stop, blow.Mass, blow.Impulse, blow.Energy));
+            }
 
-        public bool Crush(in CrushedCells crushed) => game.CrushCells(crushed);
+            return impact;
+        }
+
+        public bool Crush(in CrushedCells crushed)
+        {
+            var point = World.GetState(crushed.Part.Body.BodyId).Position;
+            game.NoteGimmickHit(new SiteHitEvent(crushed.Victim, crushed.Part.Kind, crushed.Name, point, 0f, 0f, 0f, crushed.Work));
+            return game.CrushCells(crushed);
+        }
 
         public void Cue(in GimmickCue cue) => game.GimmickWarned?.Invoke(cue);
 
@@ -181,6 +197,12 @@ public sealed partial class BoxingGame
 
         public void Pebble(Vector3 at, Vector3 velocity, Quaternion orientation, float size, Vector3 spin) =>
             game._debris.Spawn(at, velocity, orientation, new Vector3(size), spin, new Vector4(DustColor, 1f), life: 3f, tag: BoxerAnatomy.Concrete);
+    }
+
+    private void NoteGimmickHit(in SiteHitEvent hit)
+    {
+        SiteHits.Add(hit);
+        _siteStruck[hit.Victim] = _siteStep;
     }
 
     /// <summary>応力で潰れたセルの後始末: 部位の箱を残ったセルへ合わせ、砕けた欠片を横へ絞り出し、骨が断たれたら先を落とし、臓器が壊れたら死なせる（拳・武器と同じ道）。</summary>
@@ -368,5 +390,5 @@ public sealed partial class BoxingGame
     }
 }
 
-/// <summary>会場の備え付け <paramref name="Name"/>（質量 <paramref name="Mass"/> [kg]）が、近づく速さ（最大）<paramref name="Speed"/> [m/s] で選手の部位に当たり、合わせて力積 <paramref name="Impulse"/> [N·s]・仕事 <paramref name="Energy"/> [J] を渡した 1 回の衝撃。</summary>
+/// <summary>会場の備え付け <paramref name="Name"/>（質量 <paramref name="Mass"/> [kg]）が、近づく速さ（最大）<paramref name="Speed"/> [m/s] で選手の部位に当たり、合わせて力積 <paramref name="Impulse"/> [N·s]・仕事 <paramref name="Energy"/> [J] を渡した 1 回の衝撃（潰したときは 1 歩ごとで、速さ・質量・力積は 0）。</summary>
 public readonly record struct SiteHitEvent(Fighter Victim, BodyPartKind Part, string Name, Vector3 Point, float Speed, float Mass, float Impulse, float Energy);
