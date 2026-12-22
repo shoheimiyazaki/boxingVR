@@ -131,7 +131,15 @@ public static class PatchKernel
 
         g.Barrier();
         var error = 0;
-        for (var z = s.Z0; z < s.Z1; z++)
+        var lanes = s.Z1 > s.Z0 && s.Y1 > s.Y0 && s.X1 > s.X0
+            ? g.FillFront(s, field, brokenMark, ref v.FieldMaterial.At(0), ref v.BrokenWas.At(0), ref v.BrokenStamp.At(0), ref v.Front.At(0), ref v.Material.At(0))
+            : 0;
+        if (lanes >= 0)
+        {
+            error = lanes;
+        }
+
+        for (var z = lanes >= 0 ? s.Z1 : s.Z0; z < s.Z1; z++)
         {
             for (var y = s.Y0; y < s.Y1; y++)
             {
@@ -511,9 +519,33 @@ public static class PatchKernel
         var to = Math.Min(words, from + chunk);
         for (var w = from; w < to; w++)
         {
+            var first = w << 6;
+            if (size == 1 && v.Live[w] != 0UL
+                && g.SlotBins(v.Live[w], sample.Q, sample.T, f, c.Reach, ref v.CellCenter.At(first), ref v.SlotBin.At(first), ref v.SlotLead.At(first)))
+            {
+                // The bins and leads came eight slots at a time (the same bits as below); the slots are offered in the same order.
+                for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+                {
+                    var i = first + TrailingZeros(bits);
+                    var at = v.SlotBin[i];
+                    if (at < 0 || v.FrontMaterial[at] == 0)
+                    {
+                        continue;
+                    }
+
+                    var material = v.ProbeMaterial[v.CellIndex[i]];
+                    if (material != 0)
+                    {
+                        order = Offer(ref v, sample.LeadMark, order, at, v.SlotLead[i], material);
+                    }
+                }
+
+                continue;
+            }
+
             for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
             {
-                var i = (w << 6) + TrailingZeros(bits);
+                var i = first + TrailingZeros(bits);
                 var material = v.ProbeMaterial[v.CellIndex[i]];
                 var at = -1;
                 var lead = 0f;

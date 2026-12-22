@@ -224,9 +224,31 @@ public static class OverlapKernel
         var n = 0;
         for (var w = from; w < to; w++)
         {
+            var first = w << 6;
+            if (size == 1 && v.Live[w] != 0UL
+                && g.SlotCells(v.Live[w], sample.Q, sample.T, field, ref v.CellCenter.At(first), ref v.SlotField.At(first)))
+            {
+                // The field cells came eight slots at a time (the same bits as below); a hit's position is made again, for the few that hit.
+                for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+                {
+                    var i = first + TrailingZeros(bits);
+                    var f = v.SlotField[i];
+                    if (f >= 0 && (v.FieldMaterial[f] != 0 || v.BrokenStamp[f] == s.BrokenStamp) && v.ProbeMaterial[v.CellIndex[i]] != 0)
+                    {
+                        var p = KMath.RotateAdd(sample.Q, v.CellCenter[i], sample.T);
+                        v.HitSlot[n] = i;
+                        v.HitField[n] = f;
+                        v.HitAt[n] = new KVec3(p.X + 0f, p.Y + 0f, p.Z + 0f);
+                        n++;
+                    }
+                }
+
+                continue;
+            }
+
             for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
             {
-                var i = (w << 6) + TrailingZeros(bits);
+                var i = first + TrailingZeros(bits);
                 var hit = -1;
                 if (v.ProbeMaterial[v.CellIndex[i]] != 0)
                 {
