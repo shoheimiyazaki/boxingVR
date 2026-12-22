@@ -310,6 +310,47 @@ def rel(x, t_end):
     return '-' if x is None else f"{x - t_end:+.2f} s"
 
 
+def guard_layers(r, frames, samples):
+    """守りの 1 本を層に分けて測る（刃を持つ受け手・刃の打ちだけ。無ければ {}）:
+    読み（当たる 0.1〜0.3 s 前に信じていた線と着く時刻の誤差）→ 命令（命令の刀と、この先実際に通る相手の刃の道の離れ）→ 体（実際の刀と道の離れ）→ 接触（触れた所と体の離れ・自分の刀のどこか）。
+    武器を握っていない歩・拳の脅威（長さ 0 の線）・前の歩から残った読みは数えない。"""
+    a, v, t_end = r['attacker'], r['victim'], r['contact']
+    end = sg.at(frames, t_end); fv = frames[end]['f'][v]
+    if r.get('tool') != 'blade' or fv['w'] is None: return {}
+    S = {sg.at(frames, s['t']): s for s in samples[v] if t_end - 0.35 <= s['t'] <= t_end + 1e-6}
+    out = {}; reads = []
+    for i, s in S.items():
+        left = t_end - s['t']
+        if 'threatTip' in s and 0.1 <= left <= 0.3 and frames[i]['f'][v]['w'] is not None:
+            g, tp = np.array(s['threatGrip']), np.array(s['threatTip']); w = frames[end]['f'][a]['w']
+            if np.linalg.norm(tp - g) > 0.1 and w is not None: reads.append((sg.seg_seg(g, tp, w['guard'], w['tip'])[0], s['threatIn'] - left))
+    if reads: out['read_gap_m'], out['read_time_s'] = (round(float(np.median([x[k] for x in reads])), 2) for k in (0, 1))
+    i0 = sg.at(frames, t_end - 0.1); s = S.get(i0)
+    W = [frames[j]['f'][a]['w'] for j in range(i0, end + 1)]; O = [frames[j]['f'][v]['w'] for j in range(i0, end + 1)]
+    if None not in W and s is not None and 'cmdTip' in s and frames[i0]['f'][v].get('pose'):
+        pose = frames[i0]['f'][v]['pose']; g, tp = to_world(s['cmdGrip'], pose), to_world(s['cmdTip'], pose)
+        out['command_off_m'] = round(min(sg.seg_seg(g, tp, w['guard'], w['tip'])[0] for w in W), 2)
+    if None not in W and None not in O: out['blade_off_m'] = round(min(sg.seg_seg(o['grip'], o['tip'], w['guard'], w['tip'])[0] for w, o in zip(W, O)), 2)
+    tch = r['actual']['touch']
+    if tch and tch['with'] == '刃' and tch.get('p'):
+        P = np.array(tch['p']); out['touch_on_own_blade'] = tch['on_victim_blade_from_guard']
+        out['touch_from_body_m'] = round(min(sg.box_dist(P, q) for q in frames[sg.at(frames, tch['t'])]['f'][v]['parts'] if q['k'] in ('Head', 'Chest', 'Abdomen') and not q['d']), 2)
+    return out
+
+
+# 層の区切り: 2 本の刃の幅と、刃を立てた時に受けられる幅（約 6 cm）
+MEETS = 0.06
+
+
+def broken_layer(g):
+    """入った打ちの、最初に外れた層。測れなければ None。"""
+    if g.get('blade_off_m') is not None and g['blade_off_m'] <= MEETS: return '止め切れない（刀は道にあった）'
+    if g.get('command_off_m') is None: return None
+    if g['command_off_m'] <= MEETS: return '体が遅れた（命令は道にあった）'
+    if g.get('read_gap_m') is None: return '読めていない'
+    return '読みが外れた' if g['read_gap_m'] > 2 * MEETS or abs(g['read_time_s']) > 0.1 else '置き所（読みは合っていた）'
+
+
 def attack_stage(r, o):
     """攻めがどの段で決まったか (名前, 言葉)。名前は集計の区分。"""
     out, A = r['outcome'], o['attacker']

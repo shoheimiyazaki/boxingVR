@@ -86,6 +86,8 @@ def read(place):
             if r.get('kind') == 'bout': r['winner'] = wins.get(r['bout'])
             r['path'] = f.replace('.survey.jsonl', '.geom.jsonl').replace('\\', '/')
             rows.append(r)
+    same = collections.Counter(tuple((r['t'], r['part']) for r in rows if r.get('kind') != 'bout' and r['path'] == p) for p in {r['path'] for r in rows}); twin = sum(c - 1 for k, c in same.items() if k)
+    if twin: print(f'注意: {twin} 試合が、ほかの試合と 1 本残らず同じです（種を変えても偶然が入らない設定）。本数は見かけより少ない', file=sys.stderr)
     if not files: raise SystemExit(f'{place}: *.survey.jsonl がありません（先に survey.py か strikes.py）')
     return rows
 
@@ -165,6 +167,23 @@ def report(rows, who=None):
             few = [k for k in tech if len(tech[k]) < MIN_N]
             if few: L.append(f'\n{MIN_N} 本未満の技（割合は出さない）: ' + '、'.join(f'{k} {len(tech[k])}' for k in few))
         L += ['', f'### 受け（意識があり立っている時に打たれた {len(D)} 本。相手の技でない動きの触れも含む）', ''] + shares(D, 'defense_stage', DEFENSE)
+        lay = [r for r in got if r.get('broken_layer') and r['defense_stage'] != '武器を失っていた' and r.get('defense')]
+        if lay:
+            c = collections.Counter(r['broken_layer'] for r in lay); hands = sum(r['part'] in ('Forearm', 'UpperArm', 'Elbow', 'Guard', 'Hand') for r in lay)
+            L += ['', f'守りの最中に入った刃の打ち {len(lay)} 本が、最初に外れた層（読み → 命令の置き所 → 体 → 接触）:', '', '| 層 | 本 | 割合 |', '|---|---:|---:|'] + [f'| {k} | {n} | {n / len(lay):.0%} |' for k, n in c.most_common()]
+            L += ['', f"読みの誤差（当たる 0.1〜0.3 s 前）: 線 {med(lay, 'read_gap_m')} m・時刻 {med(lay, 'read_time_s')} s。命令の刀と道の離れ {med(lay, 'command_off_m')} m、実際の刀と道の離れ {med(lay, 'blade_off_m')} m。受けたうち腕に入った {hands / len(lay):.0%}。"]
+        stop = [r for r in D if r.get('touch_from_body_m') is not None]
+        if len(stop) >= 10:
+            half = float(np.median([r['touch_from_body_m'] for r in stop])); near, far = [[bool(r['part']) for r in stop if (r['touch_from_body_m'] < half) == q] for q in (True, False)]
+            L += ['', f'刃で触れた {len(stop)} 本: 体から {half:.2f} m より近くで受けると {np.mean(near):.0%}、遠くなら {np.mean(far):.0%} が入った。']
+        rope = [r for r in D if r.get('rope_behind_m') is not None]
+        if rope: L += ['', f"打たれた時に背中のロープまで 1 m 未満だった割合 {np.mean([r['rope_behind_m'] < 1 for r in rope]):.0%}。"]
+        way = [r for r in D if r.get('blow') and r['tech'] != '-']
+        if way:
+            L += ['', '| 来る刃の向き（技の打ち） | 打たれた本 | 体へ入った | 頭・首 | 刃で止めた・そらした |', '|---|---:|---:|---:|---:|']
+            for k in ('上から', '横から', '下から', '突き'):
+                X = [r for r in way if r['blow'] == k]
+                if X: L.append(f"| {k} | {len(X)} | {np.mean([bool(r['part']) for r in X]):.0%} | {np.mean([r['part'] in AREA['頭・首'] for r in X]):.0%} | {np.mean([r['defense_stage'] == '受けた' for r in X]):.0%} |")
         kinds = collections.defaultdict(list)
         for r in D: kinds[r.get('defense') or '守りを出していない'].append(r)
         L += ['', '| 当たる時に出していた守り | 打たれた本 | 体へ入った |', '|---|---:|---:|'] + [f"| {k} | {len(x)} | {sum(bool(r['part']) for r in x) / len(x):.0%} |" for k, x in sorted(kinds.items(), key=lambda kv: -len(kv[1]))]

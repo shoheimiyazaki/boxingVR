@@ -54,6 +54,12 @@ public sealed record DefenseSample(
     public const string PathEvade = "外し";
     public const string PathStance = "構え";
     public const string PathOther = "-";
+
+    /// <summary>守りが信じている打ち（守りの最中だけ。<see cref="SwordsmanBot.Plan"/>）。</summary>
+    public WeaponThreat? Threat { get; init; }
+
+    /// <summary>相手の型の読み（<see cref="FormReader"/>）: 読んだ型の名前と、1 歩あたりのずれ。読んでいなければ null。</summary>
+    public (string? Name, float Error)? FormRead { get; init; }
 }
 
 /// <summary>打ちの出来事（体への当たり・刃どうしの接触・倒れた・死んだ）。<see cref="Point"/>・<see cref="Swing"/> は受けた側の頭から見た量。</summary>
@@ -445,7 +451,11 @@ public sealed class DefenseLedger
             bot?.RaisedWeightNow ?? 0f, fresh && bot!.LastRead, fresh ? bot!.LastGuess.Earliest?.Time ?? -1f : -1f, fresh ? bot!.LastGuess.Escape : -1f, fresh ? bot!.LastInside : 0f,
             fresh && bot!.Defending ? bot.ReadAge : -1f, exposed,
             grip, tip, commandGrip, commandTip, guardGrip, guardTip, opponentGrip, opponentTip, opponentVelocity,
-            BotOf(1 - side)?.Current?.Name, _aboveSince[side], chest, head.Y, other.HeadPosition.Y, raisedGrip, raisedTip, self.Consciousness, closing);
+            BotOf(1 - side)?.Current?.Name, _aboveSince[side], chest, head.Y, other.HeadPosition.Y, raisedGrip, raisedTip, self.Consciousness, closing)
+        {
+            FormRead = bot?.Reader is { } reader && fresh ? (reader.Name, reader.Error) : null,
+            Threat = fresh && bot!.Defending && bot.PlanIsCurrent ? plan?.Threat : null,
+        };
     }
 
     /// <summary>その側のこの時刻より前（同じ時刻を含まない）でいちばん近い 1 行。</summary>
@@ -714,6 +724,28 @@ public sealed class DefenseLedger
         Vec(w, "oppGrip", s.OpponentGrip);
         Vec(w, "oppTip", s.OpponentTip);
         Vec(w, "oppTipVel", s.OpponentTipVelocity);
+        if (s.FormRead is { } form)
+        {
+            Num(w, "formError", form.Error);
+            if (form.Name is { } formName)
+            {
+                w.WriteString("formRead", formName); // oppTech（本当の技）と照らす
+            }
+        }
+
+        if (s.Threat is { } threat)
+        {
+            // 守りが信じている打ち: 着くまでの時間と、その時の来る線（握り・先、世界）。後の歩の実際の刃（幾何の記録）と比べて、読みの誤差を測る。
+            Num(w, "threatIn", threat.Time);
+            World(w, "threatGrip", threat.PointAt(0f, threat.Time));
+            World(w, "threatTip", threat.PointAt(1f, threat.Time));
+            for (var k = 1; k <= 4; k++)
+            {
+                World(w, $"grip{k}", threat.PointAt(0f, 0.1f * k)); // 0.1〜0.4 秒後の来る線の読み（軌道そのものの誤差を測る）
+                World(w, $"tip{k}", threat.PointAt(1f, 0.1f * k));
+            }
+        }
+
         if (s.OpponentTechnique is { } ot)
         {
             w.WriteString("oppTech", ot);
@@ -852,6 +884,15 @@ public sealed class DefenseLedger
         {
             Num(w, name, v);
         }
+    }
+
+    private static void World(Utf8JsonWriter w, string name, System.Numerics.Vector3 v)
+    {
+        w.WriteStartArray(name);
+        w.WriteNumberValue(Math.Round((double)v.X, 4));
+        w.WriteNumberValue(Math.Round((double)v.Y, 4));
+        w.WriteNumberValue(Math.Round((double)v.Z, 4));
+        w.WriteEndArray();
     }
 
     private static void Vec(Utf8JsonWriter w, string name, HeadVec? v)

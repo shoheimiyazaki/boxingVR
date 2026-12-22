@@ -15,7 +15,7 @@ namespace MiniRing.Training;
 public sealed class SwingGeometryLedger
 {
     /// <summary>行の形の版（読む側が確かめる）。</summary>
-    public const int Format = 4; // 4: 手の左右を体（部位）の左右とそろえた（形式 3 までは手だけ逆。読む側 tools/swinggeom が直す）。 2: 体ごとの頭・向き・腕の長さ（守りの台帳とつなぐ）。3: 手にはめた物の線分・拳 / 蹴りの当たり・はめる物の接触の名前 f
+    public const int Format = 5; // 5: リングの中心と半分の幅、足の運びの命令 move（世界、1 = 歩く速さ）と踏み込み step。 4: 手の左右を体（部位）の左右とそろえた（形式 3 までは手だけ逆。読む側 tools/swinggeom が直す）。 2: 体ごとの頭・向き・腕の長さ（守りの台帳とつなぐ）。3: 手にはめた物の線分・拳 / 蹴りの当たり・はめる物の接触の名前 f
 
     private readonly BoxingGame _game;
     private readonly TextWriter _out;
@@ -40,6 +40,8 @@ public sealed class SwingGeometryLedger
             sb.Append(",\"").Append(k).Append("\":\"").Append(v.Replace("\\", "/").Replace("\"", "'")).Append('"');
         }
 
+        sb.Append(",\"ring\":{\"c\":"); V(sb, _game.Layout.Center);
+        sb.Append(",\"half\":").Append(F(_game.Layout.Half)).Append('}');
         _out.WriteLine(sb.Append('}').ToString());
     }
 
@@ -83,6 +85,8 @@ public sealed class SwingGeometryLedger
         sb.Append(",\"cmd\":{\"L\":"); V(sb, f.Frame.LocalToWorld(cmd.Left.TargetLocal));
         sb.Append(",\"R\":"); V(sb, f.Frame.LocalToWorld(cmd.Right.TargetLocal));
         sb.Append(",\"gripL\":").Append(cmd.Left.Grip ? 1 : 0).Append(",\"gripR\":").Append(cmd.Right.Grip ? 1 : 0).Append('}');
+        sb.Append(",\"move\":"); V(sb, cmd.MoveWorld);
+        sb.Append(",\"step\":"); V(sb, cmd.Step);
         sb.Append(",\"tech\":\"").Append(TechniqueText(f)).Append('"');
         sb.Append(",\"parts\":[");
         var first = true;

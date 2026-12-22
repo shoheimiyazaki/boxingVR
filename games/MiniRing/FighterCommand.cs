@@ -84,7 +84,14 @@ public readonly record struct FighterCommand(Vector3 MoveWorld, Vector3 FaceDire
 /// 相手が握っている武器の見え方（ワールド座標）: 握り（鍔の側の手）・先の位置と、先の速度。<paramref name="Present"/> が false なら
 /// 相手は武器を握っていない。剣士は相手の剣先の動きを見て、受ける・外す。
 /// </summary>
-public readonly record struct BladeSense(bool Present, Vector3 Hilt, Vector3 Tip, Vector3 TipVelocity);
+/// <param name="Present">握っているか。</param>
+/// <param name="Hilt">握り（鍔の側の手）。</param>
+/// <param name="Tip">打つ端のうち、今速く動いている方（棒の両端、刀・ロングソード・バットの切っ先と柄頭）。</param>
+/// <param name="TipVelocity"><paramref name="Tip"/> の速度。</param>
+/// <param name="Point">武器の先（刃の切っ先・棒の前の端。手元が先に動く振り出しでも、柄頭や後ろの端と入れ替わらない）。無ければ <paramref name="Tip"/>。</param>
+/// <param name="Kind">見えている武器の種類（どの型を知っているかを引く。守りの式は種類で分けない）。</param>
+/// <param name="PointVelocity"><paramref name="Point"/> の速度。</param>
+public readonly record struct BladeSense(bool Present, Vector3 Hilt, Vector3 Tip, Vector3 TipVelocity, Vector3? Point = null, Vector3 PointVelocity = default, Weapons.WeaponKind? Kind = null);
 
 /// <summary>
 /// 自分の握っている武器の見え方: 握っているか（<paramref name="Held"/>）、握る所から先の端までの長さ（今の <paramref name="Reach"/> と、

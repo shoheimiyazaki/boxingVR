@@ -1,0 +1,1 @@
+{"jin": {"weaponBot": {"Defense": {"SeePoint": false, "Track": false, "KnowForms": false, "Out": 1, "BlockStay": 0.5, "BlockWhenExposed": true, "Margin": 0.45, "Meet": 0, "Deflect": 0.52, "Hop": 0, "Room": false, "Leave": 0}, "Lunge": {"Reach": 0.86, "Landing": 0.3, "Settle": 0.3, "Ready": 0, "Ease": 0.3, "Damping": 0.5, "Approach": 1.2}}}}

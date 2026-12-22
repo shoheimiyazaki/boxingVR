@@ -123,9 +123,25 @@
       }
     },
     "vs": {},
-    "weaponBot": null
+    "weaponBot": {
+      "Defense": {
+        "SeePoint": true, "Track": true, "KnowForms": true, "Out": 3, "BlockStay": 0, "BlockWhenExposed": false, "Margin": 0.7,
+        "Meet": 0.3, "Deflect": 1.2, "Hop": 0.6, "Room": true, "Leave": 0.5
+      },
+      "Lunge": { "Reach": 0.86, "Landing": 0.3, "Settle": 0.3, "Ready": 0, "Ease": 0.3, "Damping": 0.5, "Approach": 0.6 }
+    }
   },
   "record": [
+    {
+      "kind": "education",
+      "date": "2026-12-22",
+      "physicsVersion": 157,
+      "from": "katana textbook (weaponBot null)",
+      "search": "passive drills d2-d6, bouts f1-f8 (160 bouts per candidate, seeds 6001-6640) x konrad,edgar,sean,daichi",
+      "held": "seeds 8001-8060 x konrad,edgar,sean,daichi (240 bouts each): hits taken 15.6 -> 13.6 /min, to the head 6.8 -> 5.6 /min, own hits 13.6 -> 11.5 /min, wins 22% -> 24%",
+      "adopted": true,
+      "note": "型を読んで道の途中で迎え、脚で下がって抜き、構えたまま近づいてから打つ。自分の当たりは減った（守りとの引き換え）。docs/WEAPON_DEFENSE.md §36"
+    },
     {
       "kind": "swordpractice",
       "date": "2026-11-29",

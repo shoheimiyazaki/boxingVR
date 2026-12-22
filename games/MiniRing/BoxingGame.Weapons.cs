@@ -1090,6 +1090,9 @@ public sealed partial class BoxingGame
             var tip = Vector3.Zero;
             var tipVelocity = Vector3.Zero;
             var fastest = -1f;
+            var hilt = opponent.GloveCenter(HandOf(weapon));
+            var point = s.Position + Vector3.Transform(Weapon.TipOf(weapon.Kind), s.Orientation);
+            var pointVelocity = s.LinearVelocity + Vector3.Cross(s.AngularVelocity, point - s.Position);
             foreach (var endX in Weapon.StrikeEndsX(weapon.Kind))
             {
                 var end = s.Position + Vector3.Transform(Weapon.TipOf(weapon.Kind) with { X = endX }, s.Orientation);
@@ -1100,7 +1103,7 @@ public sealed partial class BoxingGame
                 }
             }
 
-            blade = new BladeSense(true, opponent.GloveCenter(HandOf(weapon)), tip, tipVelocity);
+            blade = new BladeSense(true, hilt, tip, tipVelocity, point, pointVelocity, weapon.Kind);
         }
 
         var held = WeaponOf(self) is { } mine && HolderOf(mine) == self ? mine : null;

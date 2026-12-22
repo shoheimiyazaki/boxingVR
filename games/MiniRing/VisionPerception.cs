@@ -50,7 +50,14 @@ public sealed class VisionPerception(int seed)
             var alpha = dt / (FighterTuning.VisionLagSeconds * MathF.Pow(1f - eyes.At(raw.Self, current.Position), 2f) + dt);
             return new(position, Vector3.Lerp(old.Velocity, current.Velocity * eyes.At(raw.Self, current.Position), alpha));
         }
-        var blade = raw.OpponentBlade;
+        BladeSense Blade(BladeSense current, BladeSense old)
+        {
+            var hilt = Observe(current.Hilt, old.Hilt);
+            var tip = Observe(current.Tip, old.Tip);
+            // 切っ先（Point）の見え方のずれは、見ている端（Tip）と同じ（同じ刃の上の点。乱数を引く数も変えない）。
+            return current with { Hilt = hilt, Tip = tip, TipVelocity = current.TipVelocity * eyes.Binocular, Point = current.Point + (tip - current.Tip), PointVelocity = current.PointVelocity * eyes.Binocular };
+        }
+
         var seenHead = Observe(raw.OpponentHead, before.OpponentHead);
         var result = raw with
         {
@@ -63,8 +70,7 @@ public sealed class VisionPerception(int seed)
             OpponentBody = new(Observe(raw.OpponentBody.LeftShoulder, before.OpponentBody.LeftShoulder),
                 Observe(raw.OpponentBody.RightShoulder, before.OpponentBody.RightShoulder),
                 Observe(raw.OpponentBody.Pelvis, before.OpponentBody.Pelvis)),
-            OpponentBlade = blade with { Hilt = Observe(blade.Hilt, before.OpponentBlade.Hilt),
-                Tip = Observe(blade.Tip, before.OpponentBlade.Tip), TipVelocity = blade.TipVelocity * eyes.Binocular },
+            OpponentBlade = Blade(raw.OpponentBlade, before.OpponentBlade),
             // TargetMap は実体への参照。傷んだ視覚から正確な現在位置を逆引きさせない。
             OpponentTargets = raw.OpponentTargets?.Perceived(raw.OpponentHead, seenHead, raw.SelfHead, eyes.Binocular),
             OpponentVision = new VisionState(

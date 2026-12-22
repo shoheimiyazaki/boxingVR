@@ -15,7 +15,7 @@ py -3 tools/swinggeom/swinggeom.py <x.geom.jsonl> --at 7.05 --attacker 0 [--out 
   かわした（止めた体なら入る道だったが、体が動いて外れた）/ 道が外れていた（止めた体にも入らない）。
 - 受け手の刃の向き: 当たる 0.2 s 前からの受け手の切っ先の動きが打ち手の体へ向かう速さ（打ち返していたか）。
 """
-import bisect, json, math, sys, os
+import bisect, gzip, hashlib, json, math, sys, os
 import numpy as np
 
 PAD_BODY = 0.012   # 刃の太さの半分ほど [m]
@@ -68,9 +68,26 @@ def fix_hands(r):
         if f.get('tech'): f['tech'] = ' '.join(OTHER[x[0]] + x[1:] if x[:2] in ('L:', 'R:') else x for x in f['tech'].split(' '))
 
 
+def lines(path):
+    """記録を 1 行ずつ。path が無く path.gz があれば、圧縮のまま読む（1 試合 20〜60 MB が 10 分の 1 ほどになる）。"""
+    if not os.path.exists(path) and os.path.exists(path + '.gz'): return gzip.open(path + '.gz', 'rt', encoding='utf-8')
+    return open(path, encoding='utf-8')
+
+
+def pack(path):
+    """読み終わった記録を .gz にする（可逆。書いた物を読み返して同じことを確かめてから元を消す）。"""
+    h, k = hashlib.md5(), hashlib.md5()
+    with open(path, 'rb') as f, gzip.open(path + '.gz.part', 'wb', compresslevel=5) as g:
+        while b := f.read(1 << 22): h.update(b); g.write(b)
+    with gzip.open(path + '.gz.part', 'rb') as g:
+        while b := g.read(1 << 22): k.update(b)
+    if h.digest() != k.digest(): raise IOError('圧縮した記録が元と違う: ' + path)
+    os.replace(path + '.gz.part', path + '.gz'); os.remove(path)
+
+
 def load(path):
     frames, events, meta = Frames(), [], {}
-    for line in open(path, encoding='utf-8'):
+    for line in lines(path):
         r = json.loads(line)
         if r['kind'] == 'meta':
             meta = r; continue
@@ -91,6 +108,7 @@ def load(path):
                 hands = {k: {'kind': h['kind'], 'grip': np.array(h['grip']), 'guard': np.array(h['grip']), 'tip': np.array(h['tip']), 'tipv': np.array(h['tipv'])} for k, h in f.get('hands', {}).items()}
                 cmd = {k: np.array(f['cmd'][k]) for k in ('L', 'R')} if 'cmd' in f else None
                 fr['f'].append({'con': f['con'], 'down': f['down'], 'parts': parts, 'w': w, 'shield': sh, 'hands': hands, 'cmd': cmd, 'tech': f.get('tech', ''),
+                                'move': np.array(f['move']) if 'move' in f else None, 'step': np.array(f['step']) if 'step' in f else None,
                                 'pose': (np.array(f['head']), f['yaw'], f['reach']) if 'head' in f else None})
             frames.append(fr)
     drop_lost_weapons(frames, events)
@@ -125,6 +143,17 @@ def mark_clashes(frames, events):
         if not f['hands']: continue
         hand = min(f['hands'], key=lambda k: np.linalg.norm(f['hands'][k]['tip'] - p))
         if np.linalg.norm(f['hands'][hand]['tipv']) >= STILL * speed_scale(frames, e['v']): e['clash'] = hand
+
+
+def rope_behind(meta, frames, side, t):
+    """背中側（相手と逆の向き）のロープまでの距離 [m]。形式 4 までの記録（リングの寸法が無い）は None。"""
+    ring = meta.get('ring')
+    if not ring: return None
+    f = frames[at(frames, t)]['f']
+    c = [next(p['c'] for p in f[k]['parts'] if p['k'] == 'Chest') for k in (side, 1 - side)]
+    back = c[0] - c[1]; back[1] = 0; back = back / (np.linalg.norm(back) + 1e-9)
+    p = c[0] - np.array(ring['c'])
+    return float(min((math.copysign(ring['half'], back[k]) - p[k]) / back[k] for k in (0, 2) if abs(back[k]) > 1e-4))
 
 
 def reach_of(frames, side):
@@ -640,7 +669,7 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=None, tool=Non
         'swing_peak_mps': round(peak, 1), 'sequence': [{'t': round(x[0] - t_end, 3), 'what': x[1]} for x in seq[:12]],
         'actual': {'hit': None if t_hit is None else {'t': round(t_hit, 3), 'part': hits[0][2].get('part', hits[0][2]['zone']), 'zone': hits[0][2]['zone'], 'speed': hits[0][2]['speed'], 'local': hit_local, 'on_tool': hit_on_tool},
                    'touch': None if t_touch is None else {'t': round(t_touch, 3), 'with': guards[0][1],
-                                                         'approach': touches[0]['approach'], 'on_victim_blade_from_guard': touch_at, 'on_attacker_blade_from_guard': touch_on_attacker},
+                                                         'approach': touches[0]['approach'], 'p': touches[0]['p'], 'on_victim_blade_from_guard': touch_at, 'on_attacker_blade_from_guard': touch_on_attacker},
                    'victim_own_hits': [{'t': round(e['t'] - t_end, 3), 'part': e.get('part', e['zone'])} for e in own_hits]},
         'aim': frozen, 'guard_cover': cover, 'first_cover': first_cover,
         'deflect': deflect, 'victim_tip_toward_attacker_mps': toward, 'aimed_part_moved_m': moved,
