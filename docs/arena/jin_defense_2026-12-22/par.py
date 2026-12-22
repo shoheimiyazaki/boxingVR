@@ -4,7 +4,7 @@ py -3 par.py <組> [--mode drill|bout] [--n 24] [--seed 7001] [--opp konrad,edga
 例: par.py d1 base=- ora=-,--oracle,jin meet=seetrack,--oracle,jin
 drill: ジンは打たず守るだけ（15 s）。bout: ふつうの試合（60 s）。版（コミット）ごとに実行ファイルを bin-<sha> へ置くので、版の違う実行も同時に回せる。
 """
-import concurrent.futures as cf, json, os, subprocess, sys, threading
+import concurrent.futures as cf, json, os, subprocess, sys, threading, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'swinggeom'))
 import survey, tally
@@ -14,7 +14,19 @@ LONG = ['flow-' + x for x in 'oberhau,zornhau,scheitelhau,zwerchhau,zwerchhau-le
 READ = threading.Lock(); WEAPON = {'konrad': 'longsword', 'edgar': 'swordshield', 'sean': 'club', 'daichi': 'staff', 'jin': 'katana'}
 
 
-def ssh(c, **k): return subprocess.run(['ssh', HOST, c], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', **k)
+def ssh(c, **k):
+    for i in range(4):
+        r = subprocess.run(['ssh', HOST, c], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', **k)
+        if r.returncode != 255: return r
+        time.sleep(3 * (i + 1))
+    return r
+
+
+def scp(*a, **k):
+    for i in range(4):
+        if subprocess.run(['scp', '-q', *a], **k).returncode == 0: return
+        time.sleep(3 * (i + 1))
+    raise RuntimeError('scp に失敗: ' + ' '.join(a))
 
 
 def deploy(rev):
@@ -36,12 +48,16 @@ def run(o, bin_, name, cand, extra):
             if 'tech' in o:   # 相手の技を 1 つだけにする（名の @ の後ろ）
                 t = name.split('@')[1]; names = FORMS + (LONG if WEAPON[opp_[0]] == 'longsword' else []); d[opp_[0]] = {'weaponBot': {'TechniqueWeights': {k: float(k == t) for k in dict.fromkeys(names + [t])}}}
             json.dump(d, open(f'{out}/over.json', 'w', encoding='utf-8'), ensure_ascii=False)
-            subprocess.run(['scp', '-q', f'{out}/over.json', f'{HOST}:repos/rt-par/{o["group"]}-{name}/over.json'], cwd=HERE, check=True); over = f'--overlay {rem}\\over.json'
+            scp('over.json', f'{HOST}:repos/rt-par/{o["group"]}-{name}/over.json', cwd=out); over = f'--overlay {rem}\\over.json'
         opp = o['opp'].split(','); secs = 15 if o['mode'] == 'drill' else 60; mode = '--passive jin' if o['mode'] == 'drill' else ''
-        P = [subprocess.Popen(['ssh', HOST, f'cd {rem} && dotnet {bin_}\\miniring-arena.dll weaponexcitement --only jin:{p} --bouts {o["n"]} --seconds {secs} --seed {o["seed"]} --parallel 4 {mode} {over} {" ".join(extra)} --ledger {rem} --geom {rem} --out {rem}\\{p}.wex.md > {rem}\\{p}.log 2>&1'], stdin=subprocess.DEVNULL) for p in opp]
-        if any([p.wait() for p in P]): return name, None, ssh(f'type {rem}\\{opp[0]}.log').stdout[:400]
+        start = lambda p: subprocess.Popen(['ssh', HOST, f'cd {rem} && dotnet {bin_}\\miniring-arena.dll weaponexcitement --only jin:{p} --bouts {o["n"]} --seconds {secs} --seed {o["seed"]} --parallel 4 {mode} {over} {" ".join(extra)} --ledger {rem} --geom {rem} --out {rem}\\{p}.wex.md > {rem}\\{p}.log 2>&1'], stdin=subprocess.DEVNULL)
+        P = {}
+        for p in opp: P[p] = start(p); time.sleep(0.7)   # 一度につなぐと sshd に切られる
+        for _ in range(3):
+            for p in [p for p in opp if P[p].wait() == 255]: time.sleep(5); P[p] = start(p)   # 255 = 接続が切れた
+        if any(p.wait() for p in P.values()): return name, None, ssh(f'type {rem}\\{opp[0]}.log').stdout[:400]
         ssh(f'cd {W} && tar -czf {o["group"]}-{name}.tgz {o["group"]}-{name}')
-        subprocess.run(['scp', '-q', f'{HOST}:repos/rt-par/{o["group"]}-{name}.tgz', 'x.tgz'], cwd=out, check=True); subprocess.run(['tar', '-xzf', 'x.tgz', '--strip-components', '1'], cwd=out); os.remove(f'{out}/x.tgz')
+        scp(f'{HOST}:repos/rt-par/{o["group"]}-{name}.tgz', 'x.tgz', cwd=out); subprocess.run(['tar', '-xzf', 'x.tgz', '--strip-components', '1'], cwd=out); os.remove(f'{out}/x.tgz')
         ssh(f'rmdir /s /q {rem} & del {W}\\{o["group"]}-{name}.tgz')
     todo = [f'{out}/{f}' for f in sorted(os.listdir(out)) if f.endswith('.geom.jsonl') and not os.path.exists(f'{out}/{f}'.replace('.geom.', '.survey.'))]
     if todo:
