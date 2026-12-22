@@ -26,7 +26,8 @@ public sealed class FormReader
     /// <summary>1 歩あたりのずれがこれより大きければ、知っているどの型でもないと読む。</summary>
     private const float Unknown = 0.06f;
 
-    private readonly IReadOnlyList<SwordMotion> _forms;
+    private readonly List<SwordMotion> _forms;
+    private readonly float[][] _strikes;
     private readonly int[] _first;
     private readonly Vector3[] _hilt;
     private readonly Vector3[] _axis;
@@ -44,6 +45,7 @@ public sealed class FormReader
     {
         Weapon = weapon;
         _forms = [.. FormSwordsman.Forms(weapon).Where(f => f.Kick is null)];
+        _strikes = [.. _forms.Select(f => MotionAim.Curve(new MotionTechnique(f.Name, weapon, f, 1.408f), 0.58f) is { } curve ? curve.Strikes.Select(s => s.Time).ToArray() : [])];
         var guard = FormSwordsman.Guard(weapon);
         _guardHilt = guard.Right;
         _guardAxis = Unit(guard.Blade);
@@ -149,6 +151,25 @@ public sealed class FormReader
         Name = known ? _forms[_form[best]].Name : null;
         // 見えている刃は型の目標より Lag だけ遅れているので、型の時計はその分だけ先にいる。
         Cue = known ? new FormCue(_forms[_form[best]], ((best - _first[_form[best]]) * Bin) + FormForecast.Lag, Math.Clamp(_pace[best], 0.3f, 1.5f)) : null;
+    }
+
+    /// <summary>今読んでいる型で、これから来る打ちまでの時間 [s]（今の時計の進み方で）。もう打ちが残っていなければ +∞。</summary>
+    public float NextStrike()
+    {
+        if (Cue is not { } cue)
+        {
+            return float.PositiveInfinity;
+        }
+
+        foreach (var at in _strikes[_forms.IndexOf(cue.Motion)])
+        {
+            if (at > cue.Time)
+            {
+                return (at - cue.Time) / MathF.Max(0.3f, cue.Rate);
+            }
+        }
+
+        return float.PositiveInfinity;
     }
 
     private static Vector3 Unit(Vector3 v) => v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : Vector3.UnitZ;

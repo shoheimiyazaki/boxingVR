@@ -35,11 +35,13 @@ def bout_row(meta, frames):
             'downs': downs, 'boxer_guard_s': [round(g * dt, 2) for g in guard]}
 
 
-def flat(meta, r):
+def flat(meta, r, frames=None, samples=None):
     """1 本の打ちを、集計に使う平らな行へ。"""
     o = r['intent']; A, V = o['attacker'], o['victim']; q = A.get('quality') or {}
     names = (meta.get('red'), meta.get('blue')); t = r['contact']
     cmd = A.get('target_reaches') or A.get('command_reaches') or {}
+    layers = it.guard_layers(r, frames, samples) if frames is not None else {}
+    rope = sg.rope_behind(meta, frames, r['victim'], t) if frames is not None else None
     before = lambda x: None if x is None else round(t - x, 3)
     hit, touch = r['actual']['hit'], r['actual']['touch']
     return {'bout': f"{names[0]}-{names[1]}-{meta.get('seed')}", 't': t, 'side': r['attacker'], 'attacker': names[r['attacker']], 'victim': names[r['victim']],
@@ -52,7 +54,8 @@ def flat(meta, r):
             'victim_con': r['consciousness']['victim'],
             'touch': touch and touch['with'], 'command_gap_m': None if not cmd or cmd['gap_m'] >= 1e8 else cmd['gap_m'],
             'peak_mps': q.get('peak_mps'), 'contact_mps': q.get('speed_at_contact_mps'), 'chest_dist_m': q.get('chest_dist_m'), 'swing_s': round(t - r['swing_start'], 3),
-            'seen_s': before(V['threat_seen']), 'decided_s': before(V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']), 'need_s': V.get('need_s')}
+            'seen_s': before(V['threat_seen']), 'decided_s': before(V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']), 'need_s': V.get('need_s'),
+            **layers, 'broken_layer': it.broken_layer(layers) if hit and layers else None, 'rope_behind_m': None if rope is None else round(rope, 2)}
 
 
 def lost_hits(strikes, data, names):
@@ -79,7 +82,7 @@ def survey(path):
         try:
             r = sg.analyze(meta, frames, events, T, a, tool=tool, until=end)
             sg.attach_intent(r, path, frames, events)
-            row = flat(meta, r)
+            row = flat(meta, r, frames, frames.cache.get(path.replace('.geom.jsonl', '.defense.jsonl')))
         except Exception as ex:  # 読めなかった打ちも表に残す（直す手がかり）
             failed += 1
             rows.append(f"| {T:.2f} | {'赤' if a == 0 else '青'} | ? | ? | 読めない: {type(ex).__name__} {ex} | | | | | |"); continue
