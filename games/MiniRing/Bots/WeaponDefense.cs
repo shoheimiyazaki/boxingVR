@@ -1185,8 +1185,12 @@ public static class WeaponDefense
                         var v = self.InverseRotate(threat.PointAt(along, tau) - threat.PointAt(along, MathF.Max(0f, tau - (1f / 120f))));
                         v = v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : -Vector3.UnitZ;
                         // 命令は、体へ送る時に肩幅に合わせて後ろへずらされる（MotionImitation.FitBack）。その分を先に足して、選んだ所へ手が行くようにする。
-                        // 来る向きの逆へ Meet だけ先を目標にし、当たる時にも腕が押しているようにする。
-                        var goal = handFrom + ((right - handFrom) * lead) - (v * defense.Meet);
+                        // Meet だけ先を目標にし、当たる時にも腕が押しているようにする。押す向きは、来る向きの真逆（止める = ブロック）から、
+                        // 受ける所が体の線から外れている側（流す = パリー）へ Deflect だけ傾ける。
+                        var side = Perp(q - ClosestOnSegment(q, top, bottom), v);
+                        side = side.LengthSquared() > 1e-6f ? Vector3.Normalize(side) : Vector3.Normalize(Vector3.Cross(v, axis) + new Vector3(0f, 1e-4f, 0f));
+                        var push = (-v * MathF.Cos(defense.Deflect)) + (side * MathF.Sin(defense.Deflect));
+                        var goal = handFrom + ((right - handFrom) * lead) + (push * defense.Meet);
                         var pointed = Beyond(bladeFrom, axis, lead);
                         var sent = goal;
                         for (var pass = 0; pass < 3; pass++)
