@@ -195,6 +195,15 @@ def hand_tracking(frames, side, hand, t0, t1):
             'lag_at_edge': best[1] >= 30}
 
 
+def follow_lag(frames, side):
+    """命令が手に出るまでの遅れ [s]: この試合を通して、手の目標と実際の手が最もよく合う遅れ（剣士で 0.03〜0.05 s）。"""
+    if ('lag', side) not in frames.cache:
+        w = next((f['f'][side]['w'] for f in frames if f['f'][side]['w'] is not None), None)
+        ht = hand_tracking(frames, side, w['hand'], frames[0]['t'], frames[-1]['t']) if w and w.get('hand') in ('L', 'R') else None
+        frames.cache[('lag', side)] = ht['lag_s'] if ht and not ht['lag_at_edge'] else 0.0
+    return frames.cache[('lag', side)]
+
+
 def target_reaches(frames, a, v, hand, t0, t1):
     """打ち手の手の目標（命令）が、その時の受け手の体に入っていたか（拳の打ちで命令が体まで届く道だったか）。"""
     best = (1e9, None)
@@ -279,7 +288,7 @@ def analyze(r, frames, events, samples, poses):
         cs = [c for c in series(samples, v, poses, t_dec - 0.02, t_dec + 0.02, 'cmdGrip', 'cmdTip')]
         wv = frames[sg.at(frames, t_dec)]['f'][v]['w']
         if cs and wv is not None:
-            need = float(np.linalg.norm(wv['tip'] - cs[0][2])) / vmax
+            need = float(np.linalg.norm(wv['tip'] - cs[0][2])) / vmax + follow_lag(frames, v)
     seen = threat_seen(frames, a, v, ts, t_end)
     out['victim'].update({
         'threat_seen': None if seen is None else round(seen, 3),
@@ -333,6 +342,8 @@ def defense_stage(r, o):
         name = ('受けた' if 'で止めた' in out or '触れて外れた' in out else 'かわした' if out.startswith('かわした')
                 else '相手が外した' if out.startswith('道が外れ') else '触れただけ')
         return (name, f"入らなかった: {out}" + (f"（狙われた部位は振りの間に {moved:.2f} m 動いた）" if moved is not None else ''))
+    if r.get('victim_lost_weapon'):
+        return ('武器を失っていた', '武器を落とした後に打たれた（守りの刃が無い）')
     t_dec = V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']
     if V['actual_covers'] is not None:
         return ('ふさいだが入った', f"刃・盾・手の物は {rel(V['actual_covers'], t_end)} から道をふさいでいたが入った")
@@ -377,7 +388,7 @@ def diagnose(r, o):
         tr = V['tracking']; lines.append(f"受けの体は命令を {tr['lag_s']:.2f} s 遅れて追い、切っ先のずれ平均 {tr['mean_m']} m、最大 {tr['max_m']} m")
     t_dec = V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']
     if V.get('need_s') is not None:
-        lines.append(f"受けの刃を命令の所へ運ぶのに要る時間 {V['need_s']:.2f} s（この試合の受けの切っ先の最速 {V['victim_tip_max_mps']} m/s で）、決めてから当たるまで {t_end - t_dec:.2f} s")
+        lines.append(f"受けの刃を命令の所へ運ぶのに要る時間 {V['need_s']:.2f} s（この試合の受けの切っ先の最速 {V['victim_tip_max_mps']} m/s + 命令が手に出るまでの遅れ）、決めてから当たるまで {t_end - t_dec:.2f} s")
     lines.append('→ 攻め: ' + attack_stage(r, o)[1])
     lines.append('→ 受け: ' + defense_stage(r, o)[1])
     b = o.get('blade_on_blade')

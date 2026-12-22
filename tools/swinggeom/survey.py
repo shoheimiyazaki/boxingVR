@@ -42,13 +42,14 @@ def flat(meta, r):
     cmd = A.get('target_reaches') or A.get('command_reaches') or {}
     before = lambda x: None if x is None else round(t - x, 3)
     hit, touch = r['actual']['hit'], r['actual']['touch']
-    return {'bout': f"{names[0]}-{names[1]}-{meta.get('seed')}", 't': t, 'attacker': names[r['attacker']], 'victim': names[r['victim']],
+    return {'bout': f"{names[0]}-{names[1]}-{meta.get('seed')}", 't': t, 'side': r['attacker'], 'attacker': names[r['attacker']], 'victim': names[r['victim']],
             'tool': r['tool'], 'tech': (r['tech'].get('attacker') or '-').split(' ')[-1],   # 振りの間に技が替わったら、当たる時の技
             'outcome': r['outcome'],
             'attack_stage': it.attack_stage(r, o)[0], 'defense_stage': it.defense_stage(r, o)[0],
             'victim_ok': not r['down']['victim'] and r['consciousness']['victim'] > 0, 'attacker_ok': not r['down']['attacker'] and r['consciousness']['attacker'] > 0,
             'aim': r['aim'][0]['part'] if r['aim'][0]['hit_t'] is not None else None, 'part': hit and hit['part'], 'speed': hit and hit['speed'], 'on_tool': hit and hit.get('on_tool'),
-            'defense': defense_name(r, V),
+            'defense': defense_name(r, V), 'victim_tech': ' '.join(x for x in r['tech']['victim'].split() if not x.startswith('def:')) or None,
+            'victim_con': r['consciousness']['victim'],
             'touch': touch and touch['with'], 'command_gap_m': None if not cmd or cmd['gap_m'] >= 1e8 else cmd['gap_m'],
             'peak_mps': q.get('peak_mps'), 'contact_mps': q.get('speed_at_contact_mps'), 'chest_dist_m': q.get('chest_dist_m'), 'swing_s': round(t - r['swing_start'], 3),
             'seen_s': before(V['threat_seen']), 'decided_s': before(V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']), 'need_s': V.get('need_s')}

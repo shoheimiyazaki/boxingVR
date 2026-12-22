@@ -29,6 +29,7 @@ G = 9.81
 STILL = 1.0        # 振りの始まり: 打つ先がこれより遅ければ止まっている
 REST = 0.4         # これより遅く触れたのは打ちでなく、組んで乗せている・押し合い
 WHIFF = 2.5        # 空振りと数える振りの、速さの山の下限
+HELD = 0.5         # 武器を握っている: 握りから自分の前腕までがこれ以内（腕の長さの倍数）。落とすと 1 m 以上離れ、間はほとんど無い
 WHIFF_NEAR = 1.0   # 空振りと数える、打つ物が相手の体へ最も近づいた距離の上限（腕の長さの倍数）
 
 
@@ -92,8 +93,27 @@ def load(path):
                 fr['f'].append({'con': f['con'], 'down': f['down'], 'parts': parts, 'w': w, 'shield': sh, 'hands': hands, 'cmd': cmd, 'tech': f.get('tech', ''),
                                 'pose': (np.array(f['head']), f['yaw'], f['reach']) if 'head' in f else None})
             frames.append(fr)
+    drop_lost_weapons(frames, events)
     mark_clashes(frames, events)
     return meta, frames, events
+
+
+def drop_lost_weapons(frames, events):
+    """落とした武器は、記録にはその体の武器として残る。握っていない歩の 'w' を消し（受けの刃・打つ物に数えない）、その間の刃の出来事も除く。"""
+    lost = set()
+    for i, fr in enumerate(frames):
+        for s in (0, 1):
+            f = fr['f'][s]; w = f['w']
+            if w is None: continue
+            arms = [q for q in f['parts'] if q['k'] == 'Forearm' and not q['d']]
+            if min((box_dist(w['grip'], q) for q in arms), default=1e9) > HELD * reach_of(frames, s):
+                f['w'] = None; lost.add((i, s))
+    if lost:
+        def dead(e):
+            i = at(frames, e['t'])
+            if e['e'] == 'hit': return (i, e['a']) in lost
+            return e['e'] == 'touch' and any(x[:1] == 'w' and x[1:2] in ('0', '1') and (i, int(x[1])) in lost for x in (e['A'], e['B']))
+        events[:] = [e for e in events if not dead(e)]
 
 
 def mark_clashes(frames, events):
@@ -627,6 +647,7 @@ def analyze(meta, frames, events, T, a, pre=1.2, post=0.25, still=None, tool=Non
         'consciousness': {'victim': frames[at(frames, t_end - 0.02)]['f'][v]['con'], 'attacker': frames[at(frames, t_end - 0.02)]['f'][a]['con']},
         'down': {'victim': bool(frames[at(frames, t_end - 0.02)]['f'][v]['down']), 'attacker': bool(frames[at(frames, t_end - 0.02)]['f'][a]['down'])},
         'closing': closing,
+        'victim_lost_weapon': frames[0]['f'][v]['w'] is not None and frames[at(frames, t_end - 0.02)]['f'][v]['w'] is None,
     }
 
 
@@ -782,7 +803,9 @@ if __name__ == '__main__':
     T, a = float(opt('--at')), int(opt('--attacker'))
     r = analyze(meta, frames, events, T, a, float(opt('--pre', 1.2)), float(opt('--post', 0.25)), tool=opt('--tool'))
     attach_intent(r, args[0], frames, events, opt('--ledger'))
-    out = opt('--out', os.path.splitext(args[0])[0] + f'.{T:.2f}')
+    figs = os.path.join(os.path.dirname(os.path.abspath(args[0])), 'figs')
+    out = opt('--out', os.path.join(figs, os.path.basename(args[0]).replace('.geom.jsonl', '') + f'.{T:.2f}'))
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     json.dump(r, open(out + '.geom.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     open(out + '.geom.md', 'w', encoding='utf-8').write(words(r))
     draw(r, frames, out + '.geom.png')

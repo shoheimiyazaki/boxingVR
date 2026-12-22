@@ -60,10 +60,13 @@ def main():
     rows, bad = survey.survey_all(paths, o.jobs)
     if len(rows) < 100: print(f'注意: 打ちが {len(rows)} 本と少なめです。段の割合は区間を見て読み、技ごとの差は言わないでください（--bouts を増やす）', file=sys.stderr)
     if bad: print(f'注意: 読めない打ちが {bad} 本（*.survey.md の「読めない」）', file=sys.stderr)
+    lead = [pairs[0].split(':')[0]]   # 画面に出すのは調べている選手（--pairs の最初の名前）だけ。全員分はファイルに
     text = tally.report(tally.read(out)); open(os.path.join(out, 'tally.md'), 'w', encoding='utf-8').write(text)
     if o.before:
-        c = tally.compare(tally.read(o.before), tally.read(out)); open(os.path.join(out, 'compare.md'), 'w', encoding='utf-8').write(c); text += '\n' + c
-    sys.stdout.reconfigure(encoding='utf-8'); print(text); print(f'出力: {out}\n1 本を図で見る: py -3 tools/swinggeom/swinggeom.py <x.geom.jsonl> --at <時刻> --attacker <0 = 赤 / 1 = 青>')
+        c = tally.compare(tally.read(o.before), tally.read(out)); open(os.path.join(out, 'compare.md'), 'w', encoding='utf-8').write(c)
+        text = tally.compare(tally.read(o.before), tally.read(out), lead)
+    else: text = tally.report(tally.read(out), lead)
+    sys.stdout.reconfigure(encoding='utf-8'); print(text); print(f'出力: {out}（tally.md = 全員、compare.md = 前後）\nある段の実例: py -3 tools/swinggeom/tally.py {out} --who {lead[0]} --examples 受け:置き所')
 
 
 if __name__ == '__main__': main()
