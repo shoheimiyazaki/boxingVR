@@ -81,6 +81,8 @@ namespace MiniRing.Bots;
 /// <param name="Hop">下がって抜く: 正なら、来る打ちが着くまでの時間が Hop [s] 以内で、外す向きが相手から離れる向きなら、歩かずに脚のバネを放って一気に下がる。
 /// 歩く加速では 0.3 s で 0.27 m しか動けないが、脚のバネなら 0.9 m ほど運ぶ。0 は旧（自分の方が遠くまで届く相手からだけ）。</param>
 /// <param name="Low">迎え撃つ受けで、自分の握りを頭より低く保つ重み（速い振り下ろしは、手を頭の上へ挙げて受けると 87%、頭より低く前で受けると 56% が押し切られた）。</param>
+/// <param name="Leave">打ち終えたら離れる: 正なら、技を終えてからこの時間 [s] の間、相手の剣先の触れる距離の内にいれば、脚のバネで離れる。0 は旧（休む間に歩いて下がる）。</param>
+/// <param name="Room">下がる動きを、背中のロープが近いほど空いている横への動きに替えるか（<see cref="SwordsmanBot.Footing"/>。間合いの取り合いの型と同じ足の運び）。</param>
 /// <param name="SeePoint">相手の武器の線を、握りから切っ先（握りから遠い端）まで見るか。false は旧: 速く動いている端まで（手元が先に動く振り出しでは柄頭になる）。</param>
 /// <param name="Track">受けている間、毎歩の新しい読みで、今の刀の位置と残り時間から受けを置き直すか。ふさげる所の中では直前の命令からの動きが最も小さい所を選ぶので、
 /// 読みが変わらなければ動かない。false は旧: 打ちごとに最初の読みで 1 度だけ決める。</param>
@@ -93,7 +95,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
     bool CounterByReach = false, float CounterOverlap = 0f, float CounterSpring = 0f, ParryShape? Shape = null, bool BlockWhenExposed = false,
     bool Forecast = false, float StrikeSpeed = 12f, bool Race = false, float RaceLead = 0.05f, bool StepWalks = false, bool Guess = false, float GuessAccel = 6f, bool Early = false, float BlockMargin = 0f, float BlockStay = 0f, float Closing = 0f, bool Overhead = false, float Lift = 0f,
     float Meet = 0f, bool Track = false, bool SeePoint = false, float Out = 1f, bool KnowForms = false,
-    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f)
+    float Contact = 0.15f, float HandsOut = 0f, int Strikes = 0, float Opening = 0f, float Hop = 0f, float Low = 0f, float Leave = 0f, bool Room = false)
 {
     /// <summary>守らない。</summary>
     public static SwordDefense None { get; } = new(Enabled: false);
@@ -150,6 +152,7 @@ public sealed record SwordDefense(bool Enabled = true, float BlockShare = 0.6f, 
         WeaponStyle.InRange(Opening, 0f, 10f, "Defense.Opening");
         WeaponStyle.InRange(Hop, 0f, 2f, "Defense.Hop");
         WeaponStyle.InRange(Low, 0f, 10f, "Defense.Low");
+        WeaponStyle.InRange(Leave, 0f, 2f, "Defense.Leave");
         WeaponStyle.InRange(HandsOut, 0f, 10f, "Defense.HandsOut");
         Shape?.Validate();
         return this;
@@ -1242,6 +1245,13 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         return true;
     }
 
+    /// <summary>離れる向き（単位ベクトル）。<see cref="SwordDefense.Room"/> なら、背中のロープが近いほど空いている横へ向ける。</summary>
+    private Vector3 AwayFrom(in FighterSense sense, Vector3 away, Vector3 face)
+    {
+        var move = _defense.Room ? Footing(sense, away, face, sense.ArmReach) with { Y = 0f } : away;
+        return move.LengthSquared() > 1e-6f ? Vector3.Normalize(move) : away;
+    }
+
     /// <summary>脚のバネで下がって抜いた歩の数（<see cref="SwordDefense.Hop"/>）。</summary>
     public int Hops { get; private set; }
 
@@ -1405,6 +1415,11 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
                 : MotionImitation.ToCommand(_guardNow with { Head = new Vector3(0f, _guardNow.Head.Y - _guard.Head.Y, -0.15f) }, sense, face, 0f, _walkSpeed, _maxTwist, _evade);
         }
 
+        if (_defense.Leave > 0f && _time - _retreatStart < _defense.Leave && _time > _defense.Leave && distance < Edge && !_counter)
+        {
+            return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, -face) with { Step = AwayFrom(sense, -face, face) };
+        }
+
         // 打たない受け手: 間合いの取り合いが無ければその場で構え、あれば遠間を保って回るだけ。
         _counter &= !Passive;
         if (_counterPlanned && _time - _plannedAt > PlanPatience)
@@ -1482,7 +1497,8 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         var want = _lunge is { } lunge && !Exact
             ? resting ? Edge - _lost : MathF.Min(Edge, RangeOf(_plan!) + ((lunge.Reach + lunge.Approach) * _armReach))
             : resting ? StandOff - _lost : RangeOf(_plan!);
-        return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, Approach(distance, want, face));
+        var walk = Approach(distance, want, face);
+        return MotionImitation.ToCommand(_guardNow, sense, face, 0f, _walkSpeed, _maxTwist, _defense.Room ? Footing(sense, walk, face, sense.ArmReach) : walk);
     }
 
     /// <summary>
@@ -2087,7 +2103,12 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         if (_defense.Hop > 0f && PlanIsCurrent && Plan is { } plan && plan.Threat.Time <= _defense.Hop && Vector3.Dot(_evade, face) < -0.1f)
         {
             Hops++;
-            return guarded with { Step = Vector3.Normalize(_evade) };
+            return guarded with { Step = AwayFrom(sense, Vector3.Normalize(_evade), face) };
+        }
+
+        if (_defense.Room && _evade != Vector3.Zero)
+        {
+            guarded = guarded with { MoveWorld = Footing(sense, guarded.MoveWorld, face, sense.ArmReach) };
         }
 
         return _keepAway > 0f && gap.Length() < _keepAway && Vector3.Dot(_evade, face) < 0f
