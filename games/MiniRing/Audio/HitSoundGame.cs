@@ -35,6 +35,9 @@ public sealed class HitSoundGame : IGame<BoxingInput>
     /// <summary>1 歩の長さ [s] を受けて、その歩の会場の物が壊れる・落ちる音の合図を返す（<see cref="SiteAudio.Gather(BoxingGame, float, Vector3)"/>）。無ければ鳴らさない。</summary>
     public Func<float, IReadOnlyList<SiteCue>>? CaptureSite { get; init; }
 
+    /// <summary>その歩の音を聞く側（<see cref="SoundListener.Of"/>。会場の響き）。無ければ部屋の返りを付けない。</summary>
+    public Func<SoundListener>? CaptureListener { get; init; }
+
     /// <param name="inner">包む試合。</param>
     /// <param name="hits">直前の <see cref="Step"/> で起きた打撃。</param>
     /// <param name="sounds">鳴らす先。これはこのオブジェクトと一緒に破棄する。</param>
@@ -87,8 +90,10 @@ public sealed class HitSoundGame : IGame<BoxingInput>
             var crowd = CaptureCrowd?.Invoke(dt).ToArray() ?? [];
             var plasma = CapturePlasma?.Invoke(dt).ToArray() ?? [];
             var site = CaptureSite?.Invoke(dt) ?? [];
+            var listener = CaptureListener?.Invoke();
             _pendingSounds.Enqueue(() =>
             {
+                _sounds.Listener = listener;
                 _sounds.PlayImpactCues(dt, cues, shatters);
                 _sounds.PlayLandings(landings);
                 _sounds.PlaySwings(swings);
@@ -100,6 +105,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
             });
             return;
         }
+        _sounds.Listener = CaptureListener?.Invoke();
         _sounds.PlayImpacts(dt, _hits(), _contacts?.Invoke() ?? [], _shatters?.Invoke() ?? [], _weaponHits?.Invoke());
 
         if (_landings is not null)

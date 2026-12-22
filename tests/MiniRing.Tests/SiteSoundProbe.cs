@@ -1,3 +1,4 @@
+using MiniRing.Venues;
 using System.Numerics;
 using MiniRing.Audio;
 using MiniRing.Voxels;
@@ -28,6 +29,42 @@ public sealed class SiteSoundProbe
         })
         {
             File.WriteAllBytes(Path.Combine(folder, name + ".pcm"), SiteSound.Synthesize(sound, 5));
+        }
+    }
+
+    /// <summary>同じ打撃と、2.5 m 先に落ちた同じ煉瓦の塊を、各会場の部屋で鳴らした物（<c>room-会場.pcm</c>、44.1 kHz・16-bit・左右交互）。聴き比べ用。</summary>
+    [TestMethod]
+    public void SameSounds_InEveryRoom()
+    {
+        if (Environment.GetEnvironmentVariable("SITE_SOUND_OUT") is not { Length: > 0 } folder)
+        {
+            Assert.Inconclusive("SITE_SOUND_OUT に書き出す場所を入れる。");
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        var blow = HitSound.Synthesize(new HitTone(0.8f, 0.9f, HitTarget.Head), seed: 3);
+        var fall = SiteSound.Synthesize(new StructureSound(StructureSoundKind.Impact, 1, Vector3.Zero, BoxerAnatomy.Brick, 60f, 0.6f, 0.2f, 800f), 3);
+        foreach (var venue in StagingCatalog.Venues)
+        {
+            var room = StagingCatalog.For(venue)!.Acoustics;
+            SoundPlace At(float x) => new(new Vector3(x, 1.2f, 0f), new Vector3(0f, 1.2f, 0f), 0f, room);
+            var mix = new float[2 * HitSound.SampleRate * 5];
+            void Add(byte[] pcm, int channels, float at)
+            {
+                var start = (int)(at * HitSound.SampleRate) * 2;
+                for (var i = 0; i < pcm.Length / 2 && start + (i * 2 / channels) + 1 < mix.Length; i++)
+                {
+                    var v = BitConverter.ToInt16(pcm, 2 * i) / 32768f;
+                    if (channels == 2) { mix[start + i] += v; }
+                    else { mix[start + (2 * i)] += v; mix[start + (2 * i) + 1] += v; }
+                }
+            }
+
+            Add(blow, 1, 0.2f);
+            if (SceneAcoustics.Answer(blow, At(0.6f)) is { } answer) { Add(answer, 2, 0.2f); }
+            Add(SceneAcoustics.Render(fall, At(2.5f)), 2, 2.4f);
+            File.WriteAllBytes(Path.Combine(folder, $"room-{venue}.pcm"), [.. mix.SelectMany(v => BitConverter.GetBytes((short)(MathF.Tanh(v) * 32000f)))]);
         }
     }
 }

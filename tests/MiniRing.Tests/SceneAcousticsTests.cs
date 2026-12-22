@@ -56,6 +56,25 @@ public sealed class SceneAcousticsTests
         Assert.AreEqual(0f, Energy(SceneAcoustics.Render(Click(), At(3f)), 0.02f).Left);
     }
 
+    /// <summary>残響は式の長さで消える（60 dB 落ちるまで。高い所は早いので少し短め）: 0.1〜0.5 秒の傾きから。</summary>
+    [TestMethod]
+    public void Reverb_LastsAsLongAsTheRoomSays()
+    {
+        var burst = new byte[2 * 1323]; // 800 Hz を 30 ms（残響の長さは中くらいの高さで言う）
+        for (var i = 0; i < 1323; i++)
+        {
+            BitConverter.TryWriteBytes(burst.AsSpan(2 * i, 2), (short)(20000f * MathF.Sin(MathF.PI * i / 1323f) * MathF.Sin(2f * MathF.PI * 800f * i / HitSound.SampleRate)));
+        }
+
+        foreach (var venue in new[] { "restaurant", "press-factory" })
+        {
+            var room = StagingCatalog.For(venue)!.Acoustics!;
+            var s = SceneAcoustics.Answer(burst, At(1f, room: room))!;
+            var drop = 10f * MathF.Log10(Energy(s, 0.1f, 0.2f).Left / Energy(s, 0.5f, 0.6f).Left);
+            Assert.AreEqual(room.ReverbSeconds, 60f * 0.4f / drop, 0.25f * room.ReverbSeconds, venue);
+        }
+    }
+
     [TestMethod]
     public void Pan_MovesTheSound_AndKeepsItsEnergy()
     {
@@ -113,6 +132,35 @@ public sealed class SceneAcousticsTests
         Assert.AreEqual(0, Heard(8f));
     }
 
+    /// <summary>見せ方のある会場はみな響きを持ち、囲まれた大きい建物ほど長く、開いた所ほど短い。</summary>
     [TestMethod]
-    public void DemolitionSite_HasShortReverb() => Assert.IsLessThan(0.5f, StagingCatalog.For("demolition")!.Acoustics!.ReverbSeconds);
+    public void EveryStage_HasItsOwnRoom_AndEnclosedOnesRingLonger()
+    {
+        float Seconds(string venue) => StagingCatalog.For(venue)!.Acoustics!.ReverbSeconds;
+        float Level(string venue) => StagingCatalog.For(venue)!.Acoustics!.ReverbLevel;
+        foreach (var venue in StagingCatalog.Venues)
+        {
+            Assert.IsNotNull(StagingCatalog.For(venue)!.Acoustics, venue);
+        }
+
+        Assert.IsGreaterThan(Seconds("restaurant"), Seconds("press-factory"));
+        Assert.IsGreaterThan(Seconds("station"), Seconds("restaurant"));
+        Assert.IsLessThan(0.5f, Seconds("station"));
+        Assert.IsLessThan(0.5f, Seconds("demolition"));
+        Assert.IsLessThan(0.3f * Level("restaurant"), Level("building"));
+    }
+
+    /// <summary>打撃の返りは、打撃そのものより十分小さく、鳴り始めは無音（直接の音を二重に鳴らさない）。返る面の無い所には返りが無い。</summary>
+    [TestMethod]
+    public void Answer_LeavesTheBlowItselfAlone()
+    {
+        Assert.IsNull(SceneAcoustics.Answer(Click(), At(1f)));
+        var dry = Energy(SceneAcoustics.Render(Click(), At(1f), 1f)).Left;
+        foreach (var venue in StagingCatalog.Venues)
+        {
+            var answer = SceneAcoustics.Answer(Click(), At(1f, room: StagingCatalog.For(venue)!.Acoustics))!;
+            Assert.AreEqual(0f, Energy(answer, 0f, 0.0025f).Left, venue);
+            Assert.IsLessThan(0.5f * dry, Energy(answer).Left, venue);
+        }
+    }
 }

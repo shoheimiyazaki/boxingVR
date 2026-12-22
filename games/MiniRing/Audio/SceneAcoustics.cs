@@ -44,7 +44,27 @@ public readonly record struct SoundPlace(Vector3 Source, Vector3 Ear, float Pan,
 }
 
 /// <summary>
-/// 背景の音（会場の物）を場所に置く。戦いの音は耳元で鳴る主役のまま（ここを通さない）、背景は距離で小さく・部屋の返りを付けて奥へ置くので、2 つが 1 つに混ざらない。
+/// 音を聞く側（試合の 1 歩ごと。値だけなので、音の仕事の糸へ渡せる）: 会場の基準点と 2 人の胸（ワールド [m]）、会場の響き、見ているカメラ（VR は頭）の右の向き。
+/// </summary>
+public readonly record struct SoundListener(Vector3 Origin, Vector3 Red, Vector3 Blue, StageAcoustics? Room, Vector3 Right)
+{
+    public static SoundListener Of(BoxingGame game, Vector3 right = default)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        var room = game.Venue is { } venue ? Venues.StagingCatalog.For(venue.Id)?.Acoustics : null;
+        return new(game.Ring.SurfaceCenter, game.Player.ChestPosition, game.Cpu.ChestPosition, room, right);
+    }
+
+    /// <summary>ワールドの <paramref name="point"/> で鳴った音の置き場所。耳は近いほうの選手（危ない目にあう側）の胸。</summary>
+    public SoundPlace Place(Vector3 point)
+    {
+        var ear = Vector3.DistanceSquared(point, Red) <= Vector3.DistanceSquared(point, Blue) ? Red : Blue;
+        return new SoundPlace(point - Origin, ear - Origin, 0f, Room, ((Red + Blue) / 2f) - Origin).Seen(Right);
+    }
+}
+
+/// <summary>
+/// 背景の音（会場の物）を場所に置く。戦いの音は耳元で鳴る主役のまま（部屋の返り <see cref="Answer"/> だけを背景の側に足す）、背景は距離で小さく・部屋の返りを付けて奥へ置くので、2 つが 1 つに混ざらない。
 /// <list type="bullet">
 /// <item><b>直接の音</b>: 耳 = 近いほうの選手の胸。球面に広がる音の圧は距離に反比例する。離れた所の小さい瓦礫は、危なくないうえに小さく鳴る。</item>
 /// <item><b>初めの返り</b>: 箱の 6 面に映した音源（鏡像法、1 回の反射）。</item>
@@ -69,22 +89,33 @@ public static class SceneAcoustics
         return right.LengthSquared() > 1e-12f ? Vector3.Normalize(right) : Vector3.Zero;
     }
 
+    /// <summary>部屋の返りに入れる低い側の端 [Hz]。これより低い響きは、次の打撃の芯（100 Hz 前後）に重なって濁るので返さない。</summary>
+    private const float AnswerFloor = 200f;
+
     /// <summary>直接の音とこれより近い返り [s] は分けて鳴らさない（同じ面の上の音源。足すと櫛の歯の色が付くだけ）。</summary>
     private const float Fused = 0.003f;
 
     /// <summary>残響の始まり [s]。</summary>
     private const float LateStart = 0.02f;
 
+    /// <summary>残響の 1 回り（20〜47 ms）で高い所を削る平らしの係数: 4 kHz より上だけが目に見えて早く消える（空気と面の吸音）。小さすぎると 1 kHz まで早く消え、残響が式の長さより短くなる。</summary>
+    private const float Air = 0.8f;
+
     /// <summary>残響の遅れの線の長さ [標本]（互いに素。長さが揃うと音程が聞こえる）。</summary>
     private static readonly int[] Lines = [887, 1051, 1201, 1361, 1511, 1693, 1877, 2053];
 
-    /// <summary>モノラルの 16-bit PCM を <paramref name="place"/> に置いた、左右交互の 16-bit PCM。</summary>
-    public static byte[] Render(byte[] mono, in SoundPlace place)
+    /// <summary>モノラルの 16-bit PCM を <paramref name="place"/> に置いた、左右交互の 16-bit PCM。<paramref name="level"/> は全体の大きさ。</summary>
+    public static byte[] Render(byte[] mono, in SoundPlace place, float level = Level) => Render(mono, place, level, level);
+
+    /// <summary>耳元で鳴る打撃への部屋の返りだけ（直接の音は別に鳴らす）。大きさは部屋の式どおり（打撃の間は <see cref="BackgroundDuck"/> が下げる）。返る面の無い所では null。</summary>
+    public static byte[]? Answer(byte[] mono, in SoundPlace place) => place.Room is null ? null : Render(mono, place, 0f, 1f);
+
+    private static byte[] Render(byte[] mono, in SoundPlace place, float direct, float level)
     {
         ArgumentNullException.ThrowIfNull(mono);
         const int Rate = HitSound.SampleRate;
         var room = place.Room;
-        var tail = room is null ? 0f : MathF.Min(1.5f, room.ReverbSeconds) + LateStart;
+        var tail = room is null ? 0f : MathF.Min(2f, room.ReverbSeconds) + LateStart;
         var input = new float[mono.Length / 2];
         for (var i = 0; i < input.Length; i++)
         {
@@ -93,9 +124,20 @@ public static class SceneAcoustics
 
         var frames = input.Length + (int)((tail + 0.05f) * Rate);
         var (left, right) = (new float[frames], new float[frames]);
-        Add(input, left, right, 0, Level * place.Gain, place.Pan, 1f);
+        if (direct > 0f)
+        {
+            Add(input, left, right, 0, direct * place.Gain, place.Pan, 1f);
+        }
+
         if (room is not null)
         {
+            var (low, floor) = (0f, 1f - MathF.Exp(-2f * MathF.PI * AnswerFloor / Rate));
+            for (var i = 0; i < input.Length; i++)
+            {
+                low += floor * (input[i] - low);
+                input[i] -= low;
+            }
+
             var bounce = MathF.Sqrt(1f - room.Absorption);
             for (var face = 0; face < 6; face++)
             {
@@ -107,13 +149,13 @@ public static class SceneAcoustics
                 if (late > Fused && late < 0.2f)
                 {
                     // 返りの向き: 横の壁は左右に開き、床・天井は音源と同じ。粗い面なので高い所が散る。
-                    Add(input, left, right, (int)(late * Rate), Level * bounce * Near / MathF.Max(Near, way), axis == 1 ? place.Pan : Math.Clamp(place.Pan + (side * 0.8f), -1f, 1f), 0.4f);
+                    Add(input, left, right, (int)(late * Rate), level * bounce * Near / MathF.Max(Near, way), axis == 1 ? place.Pan : Math.Clamp(place.Pan + (side * 0.8f), -1f, 1f), 0.4f);
                 }
             }
 
             // 離れるほど残響も減る（Barron の式: 残響のうち、直接の音より先に消えた分）。
             var fade = MathF.Exp(-6.91f * place.Distance / (SpeedOfSound * room.ReverbSeconds));
-            AddReverb(input, left, right, (int)(LateStart * Rate), room.ReverbSeconds, Level * Near * room.ReverbLevel * fade);
+            AddReverb(input, left, right, (int)(LateStart * Rate), room.ReverbSeconds, level * Near * room.ReverbLevel * fade);
         }
 
         var pcm = new byte[frames * 4];
@@ -175,7 +217,7 @@ public static class SceneAcoustics
             var fed = n < input.Length ? input[n] * scale : 0f;
             for (var k = 0; k < count; k++)
             {
-                damp[k] += 0.55f * ((keep[k] * (outs[k] - (2f / count * sum))) - damp[k]); // 高い所ほど早く消える
+                damp[k] += Air * ((keep[k] * (outs[k] - (2f / count * sum))) - damp[k]); // 高い所ほど早く消える
                 lines[k][at[k]] = damp[k] + fed;
                 at[k] = (at[k] + 1) % lines[k].Length;
             }

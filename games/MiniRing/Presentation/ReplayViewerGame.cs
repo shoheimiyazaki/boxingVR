@@ -161,6 +161,7 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
             var site = sound.Site.Select(c => c with { Place = c.Place?.Seen(right) }).ToArray();
             _soundWorker.Enqueue(() =>
             {
+                sounds.Listener = sound.Listener is { } heard ? heard with { Right = right } : null;
                 sounds.PlayImpactCues(sound.Dt, cues, sound.Shatters);
                 sounds.PlayLandings(sound.Landings);
                 sounds.PlaySwings(sound.Swings);

@@ -54,7 +54,8 @@ public sealed record ReplayFrameSound(
     SwingEvent[] Swings,
     RoundBell Bell,
     SeverEvent[] Severs,
-    SiteCue[] Site)
+    SiteCue[] Site,
+    SoundListener? Listener = null)
 {
     public static ReplayFrameSound Silent { get; } = new(0f, [], [], [], [], RoundBell.None, [], []);
 
@@ -66,6 +67,6 @@ public sealed record ReplayFrameSound(
     {
         ArgumentNullException.ThrowIfNull(later);
         return new(Dt + later.Dt, [.. Cues, .. later.Cues], [.. Shatters, .. later.Shatters], [.. Landings, .. later.Landings],
-            [.. Swings, .. later.Swings], later.Bell != RoundBell.None ? later.Bell : Bell, [.. Severs, .. later.Severs], [.. Site, .. later.Site]);
+            [.. Swings, .. later.Swings], later.Bell != RoundBell.None ? later.Bell : Bell, [.. Severs, .. later.Severs], [.. Site, .. later.Site], later.Listener ?? Listener);
     }
 }

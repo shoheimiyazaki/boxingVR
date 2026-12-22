@@ -8,6 +8,8 @@
   "Fog": { "Density": 0.0032, "HeightFalloff": 0.028, "BaseHeight": -24, "MaxOpacity": 0.7, "Tint": [0.8, 0.9, 1.15], "SunScatter": 0.2, "LightScatter": 1.0, "MaxDistance": 50 },
   "Weather": { "Wetness": 0.6, "Puddles": 0.45, "Ripples": 0.05, "Rain": 0, "Wind": 0 },
   "Grade": { "Exposure": 1.1, "Contrast": 1.16, "Saturation": 1.12, "Temperature": -0.02, "Shadows": [0.88, 0.96, 1.16], "Highlights": [1.05, 1.0, 0.92], "Bloom": 0.09, "Vignette": 0.33 },
+  // 音の返る空間: 上も横も開いた床と、奥の棟だけ。ほとんど返らない
+  "Acoustics": { "Center": [0, 4, 0], "Size": [14, 8, 12], "Absorption": 0.95 },
   "Surfaces": {
     "deck-west": { "Color": [0.52, 0.52, 0.54], "Rough": 0.7, "Voxel": 0.0625 },
     "deck-east": { "Color": [0.3, 0.32, 0.38], "Metal": 0.7, "Rough": 0.42, "Voxel": 0.05 },

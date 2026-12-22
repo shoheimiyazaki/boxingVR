@@ -72,7 +72,17 @@ public sealed class HitSoundPlayer : IDisposable
             if (_backend.IsAvailable)
             {
                 OpenAlAudioBackend.MakeCurrentOnThisThread();
+                if (Room is { } listener && !voice.Cue.IsPrimary)
+                {
+                    StartSite(SceneAcoustics.Render(voice.Pcm, listener.Place(voice.Cue.Position), 1f));
+                    continue;
+                }
+
                 Start(new AudioClip("impact", AudioSampleFormat.Mono16, HitSound.SampleRate, voice.Pcm, IsGenerated: true), 1f);
+                if (Room is { } room && _voices.Count < MaxVoices - ReservedForBreaks && SceneAcoustics.Answer(voice.Pcm, room.Place(voice.Cue.Position)) is { } answer)
+                {
+                    StartSite(answer);
+                }
             }
         }
         DuckSite();
@@ -168,6 +178,12 @@ public sealed class HitSoundPlayer : IDisposable
 
         if (VoxelBreakSound.Landings(landings, _variation.Next(), BreakStyle) is { } landingPcm && _impacts.LimitBackground(_impactTime, landingPcm) is { } pcm)
         {
+            if (Room is { } listener)
+            {
+                StartSite(SceneAcoustics.Render(pcm, listener.Place(landings[0].Position), 1f));
+                return;
+            }
+
             Start(new AudioClip("landing", AudioSampleFormat.Mono16, VoxelBreakSound.SampleRate, pcm, IsGenerated: true), 1f);
         }
     }
@@ -305,10 +321,21 @@ public sealed class HitSoundPlayer : IDisposable
                 return; // 大きい順に並んでいる
             }
 
-            var voice = _backend.Play(new AudioClip("site", AudioSampleFormat.Stereo16, SiteSound.SampleRate, cue.Render(), IsGenerated: true), volume: _duck.Gain, shouldLoop: false, 1f);
-            _voices.Add(voice);
-            _site.Add(voice);
+            StartSite(cue.Render());
         }
+    }
+
+    /// <summary>これから渡す音の歩の、聞く側。会場に響き（<see cref="StageAcoustics"/>）があれば、当たり・破片・打撃の返りを部屋に置く。無ければ今までどおり耳元のモノラル。</summary>
+    public SoundListener? Listener { get; set; }
+
+    private SoundListener? Room => Listener is { Room: not null } ? Listener : null;
+
+    /// <summary>背景の線の声を鳴らす（左右交互の PCM。打撃が鳴る間は下がる）。</summary>
+    private void StartSite(byte[] stereo)
+    {
+        var voice = _backend.Play(new AudioClip("site", AudioSampleFormat.Stereo16, HitSound.SampleRate, stereo, IsGenerated: true), volume: _duck.Gain, shouldLoop: false, 1f);
+        _voices.Add(voice);
+        _site.Add(voice);
     }
 
     /// <summary>会場の物の音の声（<see cref="_voices"/> のうち）と、打撃が鳴る間それを下げる量。</summary>

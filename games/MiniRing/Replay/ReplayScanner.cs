@@ -263,6 +263,7 @@ public sealed class ReplayScanner : IDisposable
         private readonly List<SeverEvent> _severs = [];
         private readonly SiteAudio _siteAudio = new();
         private readonly List<SiteCue> _site = [];
+        private SoundListener? _listener;
         private RoundBell _bell;
         private float _dt;
 
@@ -275,13 +276,14 @@ public sealed class ReplayScanner : IDisposable
             _swings.AddRange(game.RecentSwings);
             _severs.AddRange(game.RecentSevers.Select(s => s with { Victim = null }));
             _site.AddRange(_siteAudio.Gather(game, dt));
+            _listener = SoundListener.Of(game);
             _bell = game.RecentBell != RoundBell.None ? game.RecentBell : _bell;
             _dt += dt;
         }
 
         public ReplayFrameSound Take()
         {
-            var taken = new ReplayFrameSound(_dt, [.. _cues], [.. _shatters], [.. _landings], [.. _swings], _bell, [.. _severs], [.. _site]);
+            var taken = new ReplayFrameSound(_dt, [.. _cues], [.. _shatters], [.. _landings], [.. _swings], _bell, [.. _severs], [.. _site], _listener);
             _cues.Clear();
             _shatters.Clear();
             _landings.Clear();

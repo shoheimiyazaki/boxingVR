@@ -666,13 +666,27 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             Mix(audio, gong, at, 1f);
                         }
 
+                        var listener = SoundListener.Of(game, earRight);
                         foreach (var voice in audioOn ? impactAudio.Push(time, ImpactAudio.Gather(game.RecentHits, game.RecentContacts, game.RecentShatters, hitSounds, [.. game.WeaponHits, .. game.SelfWeaponHits]), breakStyle) : [])
                         {
-                            Mix(audio, voice.Pcm, TitleSeconds + ((float)voice.OccurredAt / speed), 1f);
                             if (voice.Cue.IsPrimary)
                             {
                                 siteStem.Strike(voice.Cue.Weight);
                             }
+
+                            // 部屋の響きのある会場: 打撃はそのまま鳴らして返りだけを背景へ、小さい当たり・破片は丸ごと背景へ。
+                            var voiceAt = TitleSeconds + ((float)voice.OccurredAt / speed);
+                            if (listener.Room is null || voice.Cue.IsPrimary)
+                            {
+                                Mix(audio, voice.Pcm, voiceAt, 1f);
+                            }
+
+                            if (listener.Room is not null)
+                            {
+                                var place = listener.Place(voice.Cue.Position);
+                                siteStem.Add(voice.Cue.IsPrimary ? SceneAcoustics.Answer(voice.Pcm, place)! : SceneAcoustics.Render(voice.Pcm, place, 1f), voiceAt);
+                            }
+
 
                             audioTimeline.Add(voice, TitleSeconds + voice.OccurredAt / speed, frame / (double)fps);
                         }
@@ -693,8 +707,6 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
                                 $"site sound at {time:0.00} s (video {at:0.00} s): {cue.Sound.Kind} {MiniRing.Voxels.BoxerAnatomy.Palette[cue.Sound.Material].Name} {cue.Sound.Mass:0.0} kg {cue.Sound.Energy:0} J loudness {cue.Loudness:0.00} heard {cue.Heard:0.00} at {cue.Place?.Distance ?? 0f:0.0} m pan {cue.Place?.Pan ?? 0f:0.00}"));
                         }
-
-                        siteStem.Advance(at, stepDt / speed);
 
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。
                         foreach (var broken in game.BrokenBones)
@@ -735,8 +747,17 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
                         if (audioOn && VoxelBreakSound.Landings(game.RecentLandings, step, breakStyle) is { } landingPcm && impactAudio.LimitBackground(time, landingPcm) is { } landed)
                         {
-                            Mix(audio, landed, at, 1f);
+                            if (listener.Room is null)
+                            {
+                                Mix(audio, landed, at, 1f);
+                            }
+                            else
+                            {
+                                siteStem.Add(SceneAcoustics.Render(landed, listener.Place(game.RecentLandings[0].Position), 1f), at);
+                            }
                         }
+
+                        siteStem.Advance(at, stepDt / speed);
 
                         foreach (var swing in audioOn ? game.RecentSwings : [])
                         {

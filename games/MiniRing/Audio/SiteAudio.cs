@@ -1,5 +1,4 @@
 using System.Numerics;
-using MiniRing.Venues;
 
 namespace MiniRing.Audio;
 
@@ -68,16 +67,8 @@ public sealed class SiteAudio
             return Gather([], dt);
         }
 
-        var origin = game.Ring.SurfaceCenter;
-        var (red, blue) = (game.Player.ChestPosition - origin, game.Cpu.ChestPosition - origin);
-        var middle = (red + blue) / 2f;
-        var room = game.Venue is { } venue ? StagingCatalog.For(venue.Id)?.Acoustics : null;
-        return Gather(game.StructureSounds, dt, point =>
-        {
-            var source = point - origin;
-            var ear = Vector3.DistanceSquared(source, red) <= Vector3.DistanceSquared(source, blue) ? red : blue; // 危ない目にあう側の耳で聞く
-            return new SoundPlace(source, ear, 0f, room, middle).Seen(right);
-        });
+        var listener = SoundListener.Of(game, right);
+        return Gather(game.StructureSounds, dt, point => listener.Place(point));
     }
 
     public IReadOnlyList<SiteCue> Gather(IReadOnlyList<StructureSound> sounds, float dt, Func<Vector3, SoundPlace>? place = null)
