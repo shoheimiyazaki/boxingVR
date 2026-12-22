@@ -1,9 +1,10 @@
 """攻め・受けの問題を探す入口: 試合を撮り、全部の打ちを読み、選手ごとに「どの段で決まったか」を数える。1 つのコマンドで。
 
-py -3 tools/swinggeom/strikes.py --pairs jin:konrad,narong:dmitri [--bouts 4] [--seed 1] [--seconds 30] [--name <題>] [--overlay x.json] [--host tower32]
+py -3 tools/swinggeom/strikes.py --pairs jin:konrad,narong:dmitri [--bouts 8] [--seed 1] [--seconds 30] [--name <題>] [--overlay x.json] [--host tower32]
 py -3 tools/swinggeom/strikes.py ... --before <前の場所>      同じ引数の前の結果と比べる（compare.md も書く）
 
 出力は vgv-media/strikes/<題>/（ワークツリーの外）: tally.md（まずこれを読む）、*.survey.md（1 試合の表と 1 本ずつ）、*.geom.jsonl・*.defense.jsonl（生の記録）。
+--overlay は名簿の教育に重ねる値: {"narong":{"style":{"DefenseRate":0.45}}}（ボクサー）、{"jin":{"weaponBot":{...}}}（剣士）。ファイルを変えずに前後を比べられる。
 記録は読むだけで試合を変えない。武器・素手・蹴り、どのキャラでも同じ。
 --host を付けると記録だけをその PC で回す（コミット済みの HEAD。手元の未コミットの変更は入らない）。付けなければ手元で作業中の木をビルドして回す。
 """
@@ -47,7 +48,7 @@ def record_remote(pairs, o, out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--pairs', required=True); ap.add_argument('--bouts', type=int, default=4); ap.add_argument('--seed', type=int, default=1); ap.add_argument('--seconds', type=int, default=30)
+    ap.add_argument('--pairs', required=True); ap.add_argument('--bouts', type=int, default=8); ap.add_argument('--seed', type=int, default=1); ap.add_argument('--seconds', type=int, default=30)
     ap.add_argument('--name'); ap.add_argument('--overlay'); ap.add_argument('--host'); ap.add_argument('--before'); ap.add_argument('--jobs', type=int, default=4)
     o = ap.parse_args(); pairs = o.pairs.split(',')
     out = os.path.join(MEDIA, 'strikes', o.name or f"{pairs[0].replace(':', '-')}{'-ほか' if len(pairs) > 1 else ''}-s{o.seed}")
@@ -57,10 +58,11 @@ def main():
     paths = sorted(os.path.join(out, f) for f in os.listdir(out) if f.endswith('.geom.jsonl'))
     if not paths: raise SystemExit(f'記録がありません。{out} の record.log を見てください')
     rows, bad = survey.survey_all(paths, o.jobs)
+    if len(rows) < 100: print(f'注意: 打ちが {len(rows)} 本と少なめです。段の割合は区間を見て読み、技ごとの差は言わないでください（--bouts を増やす）', file=sys.stderr)
     if bad: print(f'注意: 読めない打ちが {bad} 本（*.survey.md の「読めない」）', file=sys.stderr)
-    text = tally.report(rows); open(os.path.join(out, 'tally.md'), 'w', encoding='utf-8').write(text)
+    text = tally.report(tally.read(out)); open(os.path.join(out, 'tally.md'), 'w', encoding='utf-8').write(text)
     if o.before:
-        c = tally.compare(tally.read(o.before), rows); open(os.path.join(out, 'compare.md'), 'w', encoding='utf-8').write(c); text += '\n' + c
+        c = tally.compare(tally.read(o.before), tally.read(out)); open(os.path.join(out, 'compare.md'), 'w', encoding='utf-8').write(c); text += '\n' + c
     sys.stdout.reconfigure(encoding='utf-8'); print(text); print(f'出力: {out}\n1 本を図で見る: py -3 tools/swinggeom/swinggeom.py <x.geom.jsonl> --at <時刻> --attacker <0 = 赤 / 1 = 青>')
 
 

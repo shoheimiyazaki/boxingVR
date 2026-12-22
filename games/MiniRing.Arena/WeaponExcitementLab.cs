@@ -169,6 +169,35 @@ internal static class WeaponExcitementLab
             return c;
         }
 
+        // 節の名前（fighter.json の education と同じ style / weaponBot）で書いた形。ボクサーの値（DefenseRate…）は style へ重ねる。
+        if (overlay.ContainsKey("style") || overlay.ContainsKey("weaponBot"))
+        {
+            if (overlay.Select(kv => kv.Key).FirstOrDefault(k => k is not ("style" or "weaponBot")) is { } stray)
+            {
+                throw new ArgumentException($"--overlay の {c.Id}: '{stray}' は style / weaponBot と並べて書けません。");
+            }
+
+            var style = (JsonObject)c.Education.Style.DeepClone();
+            if (overlay["style"] is JsonObject s)
+            {
+                EducationResolver.Merge(style, s);
+            }
+
+            var bot = c.Education.WeaponBot is { } w ? (JsonObject)w.DeepClone() : null;
+            if (overlay["weaponBot"] is JsonObject b)
+            {
+                EducationResolver.Merge(bot ??= [], b);
+            }
+
+            return c with { Education = c.Education with { Style = style, WeaponBot = bot } };
+        }
+
+        // 節の名前が無い形は武器のボットの値（前からの書き方）。武器を持たないキャラでは何にも効かないので、黙って通さない。
+        if (c.Weapon is null)
+        {
+            throw new ArgumentException($"--overlay の {c.Id} は武器を持たないので、この書き方では何も変わりません。{{\"{c.Id}\":{{\"style\":{{...}}}}}} と書いてください。");
+        }
+
         var merged = c.Education.WeaponBot is { } own ? (JsonObject)own.DeepClone() : [];
         EducationResolver.Merge(merged, overlay); // 入れ子の鍵も深く重ねる（Defense の一部だけ変えられる）
 

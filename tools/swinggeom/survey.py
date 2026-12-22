@@ -16,6 +16,25 @@ def is_strike(what):
     return any(w.startswith(('刃の当たり', '拳', '蹴り', '肘', '空振り')) or any(k in w for k in ('→w', '→s', '→f', '→h')) for w in what)
 
 
+def defense_name(r, V):
+    """当たる時に受け手が出していた守りの名前（ボクサー: Block・StepBack…、剣士: 受けの枠・外し・構え）。出していなければ None。"""
+    d = [x[4:] for x in r['tech']['victim'].split() if x.startswith('def:')]
+    if d: return d[-1]
+    path = V['brain'][-1]['path'] if V.get('brain') else '-'
+    return path if path in it.DEFENSE_PATHS else None
+
+
+def bout_row(meta, frames):
+    """試合ごとの 1 行: 長さ、両者の立っていた時間・倒れた回数・守りを出していた時間（ボクサーだけ。剣士の守りは技の名前に出ない）。"""
+    names = (meta.get('red'), meta.get('blue'))
+    downs = [sum(1 for k in range(1, len(frames)) if frames[k]['f'][s]['down'] and not frames[k - 1]['f'][s]['down']) for s in (0, 1)]
+    up = [sum(not f['f'][s]['down'] and f['f'][s]['con'] > 0 for f in frames) for s in (0, 1)]
+    guard = [sum('def:' in f['f'][s].get('tech', '') for f in frames) for s in (0, 1)]
+    dt = (frames[-1]['t'] - frames[0]['t']) / max(1, len(frames) - 1)
+    return {'kind': 'bout', 'bout': f"{names[0]}-{names[1]}-{meta.get('seed')}", 'names': names, 'seconds': round(frames[-1]['t'], 2), 'up_s': [round(u * dt, 2) for u in up],
+            'downs': downs, 'boxer_guard_s': [round(g * dt, 2) for g in guard]}
+
+
 def flat(meta, r):
     """1 本の打ちを、集計に使う平らな行へ。"""
     o = r['intent']; A, V = o['attacker'], o['victim']; q = A.get('quality') or {}
@@ -29,6 +48,7 @@ def flat(meta, r):
             'attack_stage': it.attack_stage(r, o)[0], 'defense_stage': it.defense_stage(r, o)[0],
             'victim_ok': not r['down']['victim'] and r['consciousness']['victim'] > 0, 'attacker_ok': not r['down']['attacker'] and r['consciousness']['attacker'] > 0,
             'aim': r['aim'][0]['part'] if r['aim'][0]['hit_t'] is not None else None, 'part': hit and hit['part'], 'speed': hit and hit['speed'], 'on_tool': hit and hit.get('on_tool'),
+            'defense': defense_name(r, V),
             'touch': touch and touch['with'], 'command_gap_m': None if not cmd or cmd['gap_m'] >= 1e8 else cmd['gap_m'],
             'peak_mps': q.get('peak_mps'), 'contact_mps': q.get('speed_at_contact_mps'), 'chest_dist_m': q.get('chest_dist_m'), 'swing_s': round(t - r['swing_start'], 3),
             'seen_s': before(V['threat_seen']), 'decided_s': before(V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']), 'need_s': V.get('need_s')}
@@ -75,6 +95,7 @@ def survey(path):
     base = path.replace('.geom.jsonl', '.survey')
     open(base + '.md', 'w', encoding='utf-8').write(f"# {meta.get('red')}（赤）- {meta.get('blue')}（青） 種 {meta.get('seed')} の打ち（{len(rows)} 本）\n\n" + HEAD + '\n'.join(rows) + '\n\n## 1 本ずつ\n\n' + '\n'.join(details))
     with open(base + '.jsonl', 'w', encoding='utf-8') as f:
+        f.write(json.dumps(bout_row(meta, frames), ensure_ascii=False) + '\n')
         f.writelines(json.dumps(x, ensure_ascii=False) + '\n' for x in data)
     return os.path.basename(base), data, failed + len(lost)
 

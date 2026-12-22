@@ -12,6 +12,8 @@ import numpy as np
 
 ATTACK = ['入った', '受けられた', 'かわされた', '命令が届かない', '体が命令どおり行かない', '道が外れた（命令は不明）', '削れない当たり', '振れていない']
 DEFENSE = ['受けた', 'かわした', '相手が外した', '触れただけ', 'ふさいだが入った', '置き所', '命令が別', '体が届かない', '決めるのが遅い', '決めていない', '見えない']
+AREA = {'頭・首': ['Head', 'Chin', 'Temple', 'Neck'], '胴': ['Body', 'Chest', 'Abdomen', 'Pelvis', 'Heart', 'Liver', 'SolarPlexus'],
+        '腕': ['Shoulder', 'UpperArm', 'Elbow', 'Forearm', 'Guard', 'Hand'], '脚': ['Thigh', 'Knee', 'Shin', 'Leg', 'Foot']}
 MIN_N = 5    # 技の表に出す打ちの数の下限（少ない技は「ほか」にまとめず、数だけ末尾に書く）
 
 
@@ -20,6 +22,28 @@ def read(place):
     rows = [json.loads(l) for f in files for l in open(f, encoding='utf-8')]
     if not files: raise SystemExit(f'{place}: *.survey.jsonl がありません（先に survey.py か strikes.py）')
     return rows
+
+
+def split(rows):
+    """(打ちの行, 試合の行)。"""
+    return [r for r in rows if r.get('kind') != 'bout'], [r for r in rows if r.get('kind') == 'bout']
+
+
+def volume(rows, bouts, f):
+    """手数・当たった所・倒し倒されを、相手の側と並べる（段の割合が良くても、手数が少ない・頭へ行かないことがある）。"""
+    mine = [(b, b['names'].index(f)) for b in bouts if f in b['names']]
+    if not mine: return []
+    L = ['| | 自分 | 相手 |', '|---|---:|---:|']
+    minutes = [sum(b['up_s'][s if own else 1 - s] for b, s in mine) / 60 for own in (True, False)]
+    A = [attacks([r for r in rows if r['attacker'] == f]), attacks([r for r in rows if r['victim'] == f])]
+    L.append('| 出した技 / 立っている 1 分 | ' + ' | '.join(f'{len(x) / max(m, 1e-9):.0f}' for x, m in zip(A, minutes)) + ' |')
+    L.append('| 入った打ち / 立っている 1 分 | ' + ' | '.join(f"{sum(bool(r['part']) for r in x) / max(m, 1e-9):.0f}" for x, m in zip(A, minutes)) + ' |')
+    for k, parts in AREA.items():
+        L.append(f'| 入った打ちのうち {k} | ' + ' | '.join(f"{sum(r['part'] in parts for r in x) / max(1, sum(bool(r['part']) for r in x)):.0%}" for x in A) + ' |')
+    L.append('| 倒した回数 | ' + ' | '.join(str(sum(b['downs'][1 - s if own else s] for b, s in mine)) for own in (True, False)) + ' |')
+    if any(sum(b['boxer_guard_s']) for b, _ in mine):
+        L.append('| 守りを出していた時間（ボクサーだけ） | ' + ' | '.join(f"{sum(b['boxer_guard_s'][s if own else 1 - s] for b, s in mine) / 60 / max(m, 1e-9):.0%}" for own, m in zip((True, False), minutes)) + ' |')
+    return L + ['']
 
 
 def share_boot(rows, key, names, n=1000, seed=1):
@@ -52,12 +76,13 @@ def defended(rows): return [r for r in rows if r['victim_ok']]
 
 
 def report(rows, who=None):
+    rows, bouts = split(rows)
     L = [f"# 打ちの集計: {len({r['bout'] for r in rows})} 試合・{len(rows)} 本", '', '段の意味は docs/WEAPON_DEFENSE.md §34〜35。1 本ずつは *.survey.md、図は swinggeom.py。', '']
     for f in sorted({r['attacker'] for r in rows} | {r['victim'] for r in rows}):
         if who and f not in who: continue
         every = [r for r in rows if r['attacker'] == f]; A = attacks(every); D = defended([r for r in rows if r['victim'] == f])
         landed = [r for r in A if r['part']]; got = [r for r in D if r['part']]
-        L += [f'## {f}', '', f'### 攻め（{len(A)} 本、{len({r["bout"] for r in A})} 試合）', ''] + shares(A, 'attack_stage', ATTACK)
+        L += [f'## {f}', ''] + volume(rows, bouts, f) + [f'### 攻め（{len(A)} 本、{len({r["bout"] for r in A})} 試合）', ''] + shares(A, 'attack_stage', ATTACK)
         L += ['', f"当たった打ち {len(landed)} 本の中央値: 速さの山 {med(landed, 'peak_mps')} m/s、当てた速さ {med(landed, 'contact_mps')} m/s、打つ物の当てた所 {med(landed, 'on_tool')}（0 = 根元、1 = 先）。命令が届かない打ちの足りない距離 {med([r for r in A if r['attack_stage'] == '命令が届かない'], 'command_gap_m')} m", '']
         loose = [r for r in every if r['tech'] == '-']
         L += [f"技でない動き（組み・守りの手・技の終わりの流れ）で触れた・振ったもの {len(loose)} 本（うち入った {sum(bool(r['part']) for r in loose)}）は、上の表に入れていない。", '']
@@ -65,18 +90,22 @@ def report(rows, who=None):
         for r in A: tech[r['tech']].append(r)
         many = sorted((k for k in tech if len(tech[k]) >= MIN_N), key=lambda k: -len(tech[k]))
         if many:
-            L += ['| 技 | 本 | 入った | 受けられた | かわされた | 命令が届かない | 体が行かない | 当てた速さ m/s |', '|---|---:|---:|---:|---:|---:|---:|---:|']
+            L += ['| 技 | 本 | 入った | 受けられた | かわされた | 命令が届かない | 体が行かない | ほか（削れない・振れていない） | 当てた速さ m/s |', '|---|---:|---:|---:|---:|---:|---:|---:|---:|']
             for k in many:
                 c = collections.Counter(r['attack_stage'] for r in tech[k]); n = len(tech[k])
-                L.append(f'| {k} | {n} | ' + ' | '.join(f'{c[x] / n:.0%}' for x in ATTACK[:5]) + f" | {med([r for r in tech[k] if r['part']], 'contact_mps')} |")
+                L.append(f'| {k} | {n} | ' + ' | '.join(f'{c[x] / n:.0%}' for x in ATTACK[:5]) + f" | {sum(c[x] for x in ATTACK[5:]) / n:.0%} | {med([r for r in tech[k] if r['part']], 'contact_mps')} |")
             few = [k for k in tech if len(tech[k]) < MIN_N]
             if few: L.append(f'\n{MIN_N} 本未満の技（割合は出さない）: ' + '、'.join(f'{k} {len(tech[k])}' for k in few))
-        L += ['', f'### 受け（意識があり立っている時に打たれた {len(D)} 本）', ''] + shares(D, 'defense_stage', DEFENSE)
-        L += ['', f"入った打ち {len(got)} 本の中央値: 振りの長さ {med(got, 'swing_s')} s、見えた {med(got, 'seen_s')} s 前、守りを決めた {med(got, 'decided_s')} s 前、要る時間 {med(got, 'need_s')} s", '']
+        L += ['', f'### 受け（意識があり立っている時に打たれた {len(D)} 本。相手の技でない動きの触れも含む）', ''] + shares(D, 'defense_stage', DEFENSE)
+        kinds = collections.defaultdict(list)
+        for r in D: kinds[r.get('defense') or '守りを出していない'].append(r)
+        L += ['', '| 当たる時に出していた守り | 打たれた本 | 体へ入った |', '|---|---:|---:|'] + [f"| {k} | {len(x)} | {sum(bool(r['part']) for r in x) / len(x):.0%} |" for k, x in sorted(kinds.items(), key=lambda kv: -len(kv[1]))]
+        L += ['', f"入った打ち {len(got)} 本の中央値: 振りの長さ {med(got, 'swing_s')} s、見えた {med(got, 'seen_s')} s 前、守りを決めた {med(got, 'decided_s')} s 前、要る時間 {med(got, 'need_s')} s（刃を持つ受け手だけ）", '']
     return '\n'.join(L) + '\n'
 
 
 def compare(before, after, who=None):
+    (before, bb), (after, ba) = split(before), split(after)
     L = [f"# 前後の比べ: 前 {len({r['bout'] for r in before})} 試合 {len(before)} 本 → 後 {len({r['bout'] for r in after})} 試合 {len(after)} 本", '',
          '差の区間は 95%（試合を単位に引き直し）。★ = 区間が 0 をまたがない。見ている段が多いので、★ 1 つだけでは決めず、使っていない種で比べ直す（CLAUDE.md §1.8）。', '']
     for f in sorted({r['attacker'] for r in before} & {r['attacker'] for r in after}):
@@ -90,7 +119,7 @@ def compare(before, after, who=None):
             for j, k in enumerate(names):
                 p, q = np.mean([r[key] == k for r in x]), np.mean([r[key] == k for r in y])
                 if p or q: L.append(f"| {side} | {k} | {p:.0%} | {q:.0%} | {(q - p) * 100:+.0f} 点 | {lo[j] * 100:+.0f}〜{hi[j] * 100:+.0f} | {'★' if lo[j] > 0 or hi[j] < 0 else ''} |")
-        L.append('')
+        L += ['', '前:', ''] + volume(before, bb, f) + ['後:', ''] + volume(after, ba, f)
     return '\n'.join(L) + '\n'
 
 

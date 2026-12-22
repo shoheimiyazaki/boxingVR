@@ -337,24 +337,31 @@ def guess_tool(frames, events, a, T):
 TOOL_NAME = {'w': '刃', 'f': '手'}
 
 
-def kick_whiffs(frames, out):
-    """蹴りの技が出ていたのに蹴りの当たりが無い区間を、速い方の脚の空振りとして 1 本ずつ（遅くて振れていない蹴りも載せる。速さの下限は掛けない）。"""
+def technique_whiffs(frames, out):
+    """ボクサーの技（拳・肘・蹴り）が出ていたのに、その打つ物の触れも空振りも一覧に無い区間を 1 本ずつ。
+    遅くて振れていない技・遠くで空を切った技も載る（載せないと「出した技のうち入った割合」が高く出る）。フェイントは打ちでない。
+    剣士の型は途中でやめて守りに替わるので、ここでは数えない（速さの山のある振りだけ）。"""
     found = []
     for side in (0, 1):
-        run = []
-        for fr in list(frames) + [None]:
-            if fr is not None and 'kick' in fr['f'][side].get('tech', ''): run.append(fr['t']); continue
-            if run and not any(a == side and w.startswith('蹴り') and run[0] - 0.02 <= t <= run[-1] + 0.2 for t, a, w, _ in out):
-                best = None
-                for tool in ('kickL', 'kickR'):
-                    own = with_tool(frames, side, tool)
-                    for i in range(at(own, run[0]), at(own, run[-1]) + 1):
-                        w = own[i]['f'][side]['w']
-                        sp = 0.0 if w is None else float(np.linalg.norm(w['tipv']))
-                        if w is not None and (best is None or sp > best[0]): best = (sp, own[i]['t'], tool, body_gap(w, own[i]['f'][1 - side]['parts']))
-                if best and best[3] <= WHIFF_NEAR * reach_of(frames, side):
-                    found.append((best[1], side, f"空振り（足{'左' if best[2] == 'kickL' else '右'}、山 {best[0]:.0f} m/s）", best[2]))
-            run = []
+        for prefix, tools in (('L:', ['L']), ('R:', ['R']), ('kick:', ['kickL', 'kickR']), ('elbow:', ['elbowL', 'elbowR'])):
+            run, name = [], None
+            for fr in list(frames) + [None]:
+                now = None if fr is None else next((x for x in fr['f'][side].get('tech', '').split() if x.startswith(prefix) and 'Feint' not in x), None)
+                if run and now != name:
+                    if not any(a == side and x in tools and run[0] - 0.02 <= t <= run[-1] + 0.2 for t, a, _, x in out):
+                        best = None
+                        for tool in tools:
+                            own = with_tool(frames, side, tool)
+                            for i in range(at(own, run[0]), at(own, run[-1]) + 1):
+                                w = own[i]['f'][side]['w']
+                                sp = 0.0 if w is None else float(np.linalg.norm(w['tipv']))
+                                if w is not None and (best is None or sp > best[0]): best = (sp, own[i]['t'], tool)
+                        if best:
+                            limb = '足' if prefix == 'kick:' else '肘' if prefix == 'elbow:' else '手'
+                            found.append((best[1], side, f"空振り（{limb}{'左' if best[2][-1] == 'L' else '右'}、山 {best[0]:.0f} m/s）", best[2]))
+                    run = []
+                name = now
+                if now is not None: run.append(fr['t'])
     return found
 
 
@@ -391,7 +398,7 @@ def strikes(frames, events, gap=0.3):
                     if near_body and not any(t0 - 0.02 <= t <= t1 + 0.1 and a == side for t, a, _, x in out if x == tool):
                         out.append((tp, side, f"空振り（{'刃' if tool == 'blade' else '手' + ('左' if tool[-1] == 'L' else '右')}、山 {max(x[1] for x in run):.0f} m/s）", tool))
                 run = []
-    out += kick_whiffs(frames, out)
+    out += technique_whiffs(frames, out)
     merged = []
     for side, tool in sorted({(x[1], x[3]) for x in out}):   # 打つ物ごと: ワンツー（左 → 右）は 2 本
         last = None

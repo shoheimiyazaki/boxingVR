@@ -3437,7 +3437,7 @@ static Contender LoadWith(string nameOrPath, IReadOnlyDictionary<string, float> 
 static BotStyle LoadStyle(string nameOrPath)
     => nameOrPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? BotStyle.FromJson(File.ReadAllText(nameOrPath)) : BotCatalog.Style(nameOrPath);
 
-static string Check(string name) => BotCatalog.Names.Contains(name) ? name : throw new ArgumentException($"ボット '{name}' はありません（{string.Join(", ", BotCatalog.Names)}）。");
+static string Check(string name) => BotCatalog.Names.Contains(name) ? name : throw new ArgumentException($"ボット '{name}' はありません（{string.Join(", ", BotCatalog.Names)}）。名簿のキャラの判断は vgv-fighter debug bottrace --red <id> --blue <id>（docs/BOT_TRACE.md）。");
 
 static int VisionLabCommand(Options o)
 {
