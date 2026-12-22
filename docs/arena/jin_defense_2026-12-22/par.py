@@ -9,7 +9,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..', '..')); sys.path.insert(0, os.path.join(ROOT, 'tools', 'swinggeom'))
 import survey, tally
 sys.stdout.reconfigure(encoding='utf-8')
-HOST = 'tower32'; HOME = 'C:\\Users\\Miyazaki\\repos'; W = f'{HOME}\\rt-par'; MEDIA = 'E:/repos/ClaudeProjects/vgv-media/jin-defense'; READ = threading.Lock(); WEAPON = {'konrad': 'longsword', 'edgar': 'swordshield', 'sean': 'club', 'daichi': 'staff', 'jin': 'katana'}
+HOST = 'tower32'; HOME = 'C:\\Users\\Miyazaki\\repos'; W = f'{HOME}\\rt-par'; MEDIA = 'E:/repos/ClaudeProjects/vgv-media/jin-defense'; FORMS = ['flow-' + x for x in 'men,kesa,gyaku-kesa,do,gyaku-do,kote,tsuki,tsubame,men-tsuki,kesa-gyaku-kesa,men-do,kote-men,do-gyaku-do,men-do-tsuki,kesa-gyaku-kesa-men,tsuki-gyaku-kesa'.split(',')]
+LONG = ['flow-' + x for x in 'oberhau,zornhau,scheitelhau,zwerchhau,zwerchhau-left,unterhau,stich,stich-low,krumphau,schielhau'.split(',')]
+READ = threading.Lock(); WEAPON = {'konrad': 'longsword', 'edgar': 'swordshield', 'sean': 'club', 'daichi': 'staff', 'jin': 'katana'}
 
 
 def ssh(c, **k): return subprocess.run(['ssh', HOST, c], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', errors='replace', **k)
@@ -32,7 +34,7 @@ def run(o, bin_, name, cand, extra):
         if cand != '-' or 'tech' in o:
             os.makedirs(f'{out}', exist_ok=True); d = {} if cand == '-' else json.load(open(f'{HERE}/cand/{cand}.json', encoding='utf-8'))
             if 'tech' in o:   # 相手の技を 1 つだけにする（名の @ の後ろ）
-                t = name.split('@')[1]; w = json.load(open(f'{ROOT}/games/MiniRing/Bots/weapons/{WEAPON[opp_[0]]}.json', encoding='utf-8')); names = list((w.get('Forms') or {}).keys()); d[opp_[0]] = {'weaponBot': {'TechniqueWeights': {k: float(k == t) for k in dict.fromkeys(names + [t])}}}
+                t = name.split('@')[1]; names = FORMS + (LONG if WEAPON[opp_[0]] == 'longsword' else []); d[opp_[0]] = {'weaponBot': {'TechniqueWeights': {k: float(k == t) for k in dict.fromkeys(names + [t])}}}
             json.dump(d, open(f'{out}/over.json', 'w', encoding='utf-8'), ensure_ascii=False)
             subprocess.run(['scp', '-q', f'{out}/over.json', f'{HOST}:repos/rt-par/{o["group"]}-{name}/over.json'], cwd=HERE, check=True); over = f'--overlay {rem}\\over.json'
         opp = o['opp'].split(','); secs = 15 if o['mode'] == 'drill' else 60; mode = '--passive jin' if o['mode'] == 'drill' else ''
