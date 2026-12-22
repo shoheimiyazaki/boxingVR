@@ -25,7 +25,8 @@ public sealed partial class Fighter
 
     /// <summary>
     /// 部位 <paramref name="body"/>（体の部位、または手にはめた物・握った物の剛体）の点 <paramref name="point"/> に向き <paramref name="direction"/> の撃力を受けたときの、
-    /// 関節で連なった体全体の有効質量 [kg]（その点のその向きの速度の変化 = 撃力 ÷ この値）。手にはめた物・握った物はその手の前腕に固く付いているとみなす。
+    /// 関節で連なった体全体の有効質量 [kg]（その点のその向きの速度の変化 = 撃力 ÷ この値）。手にはめた物はその手の前腕に固く付いているとみなし、
+    /// 柄を握った武器は手首の関節（<see cref="HeldInertia"/>）で前腕につながる。
     /// 体の部位でも手の物でもなければ、その剛体の質量。
     /// </summary>
     public float ArticulatedMass(int body, Vector3 point, Vector3 direction, float closingSpeed = 0f)
@@ -42,7 +43,7 @@ public sealed partial class Fighter
         }
 
         // 根は自由な体: 点に [0; n] の撃力（点まわりのモーメント 0）。速度の変化の並進の分が点の速度の変化。
-        var rootInertia = FoldedInertia(start, point, closingSpeed);
+        var rootInertia = HandleArmOf(body) is { } arm ? HeldInertia(arm, point, n, closingSpeed) : FoldedInertia(start, point, closingSpeed);
         Span<double> dv = stackalloc double[6];
         rootInertia.Solve([0, 0, 0, n.X, n.Y, n.Z], dv);
         var along = (dv[3] * n.X) + (dv[4] * n.Y) + (dv[5] * n.Z);
@@ -138,11 +139,76 @@ public sealed partial class Fighter
         return new Vector3((float)dv[0], (float)dv[1], (float)dv[2]);
     }
 
+    /// <summary>拳と柄をつなぐ玉継手のばね [Hz] と減衰比（臨界）。握るときの拘束と、有効質量の式（<see cref="HeldInertia"/>）が同じ値を読む。</summary>
+    private const float GripSocketHz = 17.87f;
+    private const float GripSocketDamping = 1f;
+
+    /// <summary>その武器の柄を握っている腕（はめた物・力の抜けた手なら null）。</summary>
+    private Arm? HandleArmOf(int body)
+    {
+        foreach (var arm in _arms)
+        {
+            if (!arm.Severed && !arm.Glove && arm.Held?.Body == body)
+            {
+                return arm;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>剛体 1 つの、点 <paramref name="point"/> をその向きに動かすときの有効質量 [kg]（回りも含む）。武器が自分だけで動くときの重さ。</summary>
+    public float PointMass(int body, Vector3 point, Vector3 direction)
+    {
+        var s = _world.GetState(body);
+        var turn = Vector3.Transform(Vector3.Cross(point - s.Position, direction), Quaternion.Conjugate(s.Orientation));
+        return 1f / ((1f / _world.GetMass(body)) + Vector3.Dot(turn, turn / Vector3.Max(_world.GetLocalInertiaDiagonal(body), new Vector3(1e-12f))));
+    }
+
+    /// <summary>握った武器の点に、武器自身の有効質量（<see cref="PointMass"/>）のほかに乗る腕と体の質量 [kg]。</summary>
+    public float MassBehindHeld(int weapon, Vector3 point, Vector3 direction, float closingSpeed = 0f) =>
+        MathF.Max(0f, ArticulatedMass(weapon, point, direction, closingSpeed) - PointMass(weapon, point, Vector3.Normalize(direction)));
+
+    /// <summary>
+    /// 柄を握った武器を根にして、握った腕と体を手首の関節でつないだ空間の慣性（体の版 160）。手首は握りの点のばね（<see cref="GripSocketHz"/>）の玉継手で、回りは手首の筋（体が使うのと同じサーボ:
+    /// <see cref="Arm.WristHz"/>・<see cref="Arm.WristDamping"/>・<see cref="Arm.WristTorqueBudget"/>）が出せる力積までしか受け止めない（<see cref="Braced"/>）。
+    /// だから腕の重さは握りの近くでは丸ごと乗り、刃の先ほど手首で折れて乗らなくなる。前腕に固く付いているとみなすと、物打ちに乗る腕を 2 倍以上に数えた（docs/BLADE_CUT_STUDY.md §11）。
+    /// 添えた手の腕も同じ手首でつなぐ。両腕と胸は輪になるので、添えた腕は肩で切って別の枝にする（体の重さは握った腕の側だけを通る）。
+    /// </summary>
+    private Spatial HeldInertia(Arm arm, Vector3 point, Vector3 direction, float closingSpeed)
+    {
+        var body = arm.Held!.Value.Body;
+        Arm? support = null;
+        foreach (var other in _arms)
+        {
+            support = other != arm && !other.Severed && other.Support is { Socket: not null } s && s.Body == body ? other : support;
+        }
+
+        var sum = Spatial.Of(_world.GetMass(body), _world.GetState(body), _world.GetLocalInertiaDiagonal(body), point);
+        sum = sum.Add(Behind(arm, FoldedInertia(arm.Forearm, point, closingSpeed, without: support?.UpperArm, bareHand: body)));
+        return support is null ? sum : sum.Add(Behind(support, FoldedInertia(support.Forearm, point, closingSpeed, without: Parts.Chest, bareHand: body)));
+
+        Spatial Behind(Arm holding, in Spatial chain)
+        {
+            var wrist = new ImpactJoint(holding.GlovePosition(_world), null, default, false);
+            var d = _world.GetState(body).Position - wrist.Anchor;
+            var local = _world.GetLocalInertiaDiagonal(body);
+            var inertia = MathF.Max(local.X, MathF.Max(local.Y, local.Z)) + (_world.GetMass(body) * d.LengthSquared());
+            var hz = holding.WristHz(_tuning) * MathF.Sqrt(holding.WristTorqueBudget(_tuning) / MathF.Max(1e-6f, holding.WristTorque(_tuning) * _tuning.TorqueScale));
+            var torque = holding.WristTorqueBudget(_tuning) * holding.LastWristScale;
+            // 握りのばねの質量は、握りの点でそれぞれの剛体を当たる向きに動かすときの質量の直列（接触ソルバーの柔らかい拘束と同じ取り方）。
+            var pair = 1f / ((1f / PointMass(body, wrist.Anchor, direction)) + (1f / PointMass(holding.Forearm, wrist.Anchor, direction)));
+            return Transmit(chain, wrist, point, Braced(inertia * MathF.Pow(2f * MathF.PI * hz, 2f), holding.WristDamping(_tuning), inertia, torque, Vector3.Distance(point, wrist.Anchor), closingSpeed),
+                give: Braced(pair * MathF.Pow(2f * MathF.PI * GripSocketHz, 2f), GripSocketDamping, pair, 0f, 0f, 0f));
+        }
+    }
+
     /// <summary>
     /// 部位 <paramref name="start"/> を根にして、いまつながっている関節で結んだ体の木の慣性を、点 <paramref name="point"/> まわりへ葉から根へ畳んだ空間の慣性
-    /// （Featherstone の articulated-body inertia。関節の筋の構えは <see cref="Bracing"/>）。
+    /// （Featherstone の articulated-body inertia。関節の筋の構えは <see cref="Bracing"/>）。<paramref name="without"/> の部位とその先は木に入れず、
+    /// 手の物 <paramref name="bareHand"/> の質量は前腕に足さない。
     /// </summary>
-    private Spatial FoldedInertia(int start, Vector3 point, float closingSpeed)
+    private Spatial FoldedInertia(int start, Vector3 point, float closingSpeed, int? without = null, int? bareHand = null)
     {
         // 木: 付いている部位どうしを、いまもつながっている関節で結ぶ（折れた・外れた所はつながっていない）。
         // 木の一時置き場は使い回す（呼ぶたびに作ると、武器どうしの接触のたびに割り当てが出る）。並びは前と同じ（挿入の順）。
@@ -185,6 +251,11 @@ public sealed partial class Fighter
         var seen = _impactSeen;
         seen.Clear();
         seen.Add(start);
+        if (without is { } cut)
+        {
+            seen.Add(cut);
+        }
+
         for (var i = 0; i < order.Count; i++)
         {
             if (!edges.TryGetValue(order[i].Part, out var next))
@@ -205,7 +276,7 @@ public sealed partial class Fighter
         inertia.Clear();
         foreach (var (part, _, _) in order)
         {
-            inertia[part] = SpatialInertia(part, point);
+            inertia[part] = SpatialInertia(part, point, bareHand);
         }
 
         for (var i = order.Count - 1; i > 0; i--)
@@ -275,16 +346,16 @@ public sealed partial class Fighter
         var local = _world.GetLocalInertiaDiagonal(child);
         var inertia = MathF.Max(local.X, MathF.Max(local.Y, local.Z)) + (_world.GetMass(child) * d.LengthSquared());
         var stiffness = (hz > 0f ? inertia * MathF.Pow(2f * MathF.PI * hz, 2f) * vigor : maxTorque / MathF.Max(0.1f, PunchTwistLimit));
-        var damping = 2f * MathF.Sqrt(stiffness * inertia);
-        var contact = t.ImpactContactSeconds;
-        double bracing = (stiffness * contact * contact / (MathF.PI * MathF.PI)) + (damping * contact);
-        if (closingSpeed > 1e-3f)
-        {
-            var lever = MathF.Max(0.02f, Vector3.Distance(point, joint.Anchor));
-            bracing = Math.Min(bracing, maxTorque * contact * lever / closingSpeed);
-        }
+        return Braced(stiffness, 1f, inertia, maxTorque, Vector3.Distance(point, joint.Anchor), closingSpeed);
+    }
 
-        return bracing;
+    /// <summary><see cref="Bracing"/> の式: ばね k・減衰比 ζ・先の慣性 I・トルクの上限 τ・関節から当たった点までの r・速さ v → 関節の回りに足す慣性 D。</summary>
+    private double Braced(float stiffness, float dampingRatio, float inertia, float maxTorque, float lever, float closingSpeed)
+    {
+        var damping = 2f * dampingRatio * MathF.Sqrt(stiffness * inertia);
+        var contact = _tuning.ImpactContactSeconds;
+        double bracing = (stiffness * contact * contact / (MathF.PI * MathF.PI)) + (damping * contact);
+        return closingSpeed > 1e-3f ? Math.Min(bracing, maxTorque * contact * MathF.Max(0.02f, lever) / closingSpeed) : bracing;
     }
 
     /// <summary>関節: 中心（ワールド）と、蝶番なら軸（ワールド。玉継手は null）。</summary>
@@ -320,12 +391,12 @@ public sealed partial class Fighter
     };
 
     /// <summary>部位（と、その前腕に付いた手の物）の、点 <paramref name="origin"/> まわりの空間の慣性。</summary>
-    private Spatial SpatialInertia(int part, Vector3 origin)
+    private Spatial SpatialInertia(int part, Vector3 origin, int? bareHand = null)
     {
         var sum = Spatial.Of(_world.GetMass(part), _world.GetState(part), _world.GetLocalInertiaDiagonal(part), origin);
         foreach (var arm in _arms)
         {
-            if (!arm.Severed && arm.Forearm == part && arm.Held is { } held)
+            if (!arm.Severed && arm.Forearm == part && arm.Held is { } held && held.Body != bareHand)
             {
                 sum = sum.Add(Spatial.Of(_world.GetMass(held.Body), _world.GetState(held.Body), _world.GetLocalInertiaDiagonal(held.Body), origin));
             }
@@ -337,10 +408,11 @@ public sealed partial class Fighter
     /// <summary>
     /// 子の articulated inertia を、受け身の関節を通して親へ伝わる分にする: I − I S (Sᵀ I S)⁻¹ Sᵀ I（S は関節が許す動きの基底:
     /// 玉継手は中心まわりの 3 つの回り、蝶番は軸まわりの 1 つ）。
+    /// <paramref name="give"/> &gt; 0 なら関節の中心もばねでずれる（3 つの並進も許し、その動きに足す質量が give）。
     /// 一時の行列はスタックに置く（2026-11-25: 武器どうしの接触のたびに 6×6 の配列を何十も作り、6 人の試合で 1 フレーム 1 MB を確保していた。
     /// 足し算・掛け算の順は前の配列の版と同じ: 結果はビット単位で同じ）。
     /// </summary>
-    private static Spatial Transmit(in Spatial child, ImpactJoint joint, Vector3 origin, double bracing)
+    private static Spatial Transmit(in Spatial child, ImpactJoint joint, Vector3 origin, double bracing, double give = 0)
     {
         Span<Vector3> axes = stackalloc Vector3[3];
         var k = 3;
@@ -356,8 +428,15 @@ public sealed partial class Fighter
             axes[2] = Vector3.UnitZ;
         }
 
-        Span<double> s = stackalloc double[6 * 3]; // s[m, c] = s[(m * k) + c]
-        for (var c = 0; c < k; c++)
+        var turns = k;
+        k += give > 0 ? 3 : 0;
+        Span<double> s = stackalloc double[6 * 6]; // s[m, c] = s[(m * k) + c]
+        for (var c = turns; c < k; c++)
+        {
+            s[((3 + c - turns) * k) + c] = 1;
+        }
+
+        for (var c = 0; c < turns; c++)
         {
             var e = axes[c];
             var v = Vector3.Cross(e, origin - joint.Anchor); // 関節の中心まわりの回りの、点 origin での速さ
@@ -369,7 +448,7 @@ public sealed partial class Fighter
             s[(5 * k) + c] = v.Z;
         }
 
-        Span<double> u = stackalloc double[6 * 3]; // I S
+        Span<double> u = stackalloc double[6 * 6]; // I S
         for (var r = 0; r < 6; r++)
         {
             for (var c = 0; c < k; c++)
@@ -384,7 +463,7 @@ public sealed partial class Fighter
             }
         }
 
-        Span<double> d = stackalloc double[3 * 3]; // Sᵀ I S
+        Span<double> d = stackalloc double[6 * 6]; // Sᵀ I S
         for (var a = 0; a < k; a++)
         {
             for (var b = 0; b < k; b++)
@@ -395,11 +474,11 @@ public sealed partial class Fighter
                     acc += s[(m * k) + a] * u[(m * k) + b];
                 }
 
-                d[(a * k) + b] = acc + (a == b ? bracing : 0); // 関節の筋の構え: 関節の回りに足す慣性（Bracing）
+                d[(a * k) + b] = acc + (a != b ? 0 : a < turns ? bracing : give); // 関節の筋の構え: 関節の回りに足す慣性（Bracing）
             }
         }
 
-        Span<double> dInv = stackalloc double[3 * 3];
+        Span<double> dInv = stackalloc double[6 * 6];
         Invert(d[..(k * k)], k, dInv[..(k * k)]);
         var result = default(Spatial);
         for (var r = 0; r < 6; r++)

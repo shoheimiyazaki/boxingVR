@@ -168,13 +168,25 @@ internal static class WeaponExcitementLab
 
     /// <summary>
     /// <c>--overlay file.json</c>（キャラ id → <c>education.weaponBot</c> と同じ書き方の差分）を、そのキャラの教育へ重ねる（候補の教育を試す比べもの。ファイルは書き換えない）。
-    /// 差分の鍵だけが、そのキャラのいまの教育を上書きする。
+    /// 差分の鍵だけが、そのキャラのいまの教育を上書きする。<c>flows</c> は技ファイル（<see cref="MiniRing.Motion.MoveFile"/>、パッケージの moves/*.json と同じ中身）の並びで、同じ名前の型の経路を差し替える。
     /// </summary>
     internal static FighterCharacter WithOverlay(FighterCharacter c, string? path)
     {
         if (path is null || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject all || all[c.Id] is not JsonObject overlay)
         {
             return c;
+        }
+
+        if (overlay["flows"] is JsonArray flows)
+        {
+            var moves = new Dictionary<string, MiniRing.Motion.MoveFile>(c.FlowOverrides ?? new Dictionary<string, MiniRing.Motion.MoveFile>());
+            foreach (var move in flows.Select(f => MiniRing.Motion.MoveFile.Parse(f!.ToJsonString(), path)))
+            {
+                moves[move.Id] = move;
+            }
+
+            c = c with { FlowOverrides = moves };
+            overlay.Remove("flows");
         }
 
         // 節の名前（fighter.json の education と同じ style / weaponBot）で書いた形。ボクサーの値（DefenseRate…）は style へ重ねる。
