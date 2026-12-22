@@ -721,22 +721,23 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     private readonly List<int> _tornScratch = [];
 
     /// <summary>
-    /// 遠い側の関節（肘・膝・足首）をつなぐ肉が、関節の拘束が引く力に耐えきれなければちぎれて、先が落ちる
+    /// 腕の関節（肩・肘）をつなぐ肉が、関節の拘束が引く力に耐えきれなければちぎれて、先が落ちる
     /// （<see cref="Fighter.FindTornJoints"/>・<see cref="Voxels.BoxerBody.BreakJointTorn"/>。骨の断ち・折れと同じ <see cref="BreakBone"/> の後始末）。
     /// </summary>
     private void TearJoints(Fighter fighter, float dt)
     {
-        if (fighter.Voxels is not { } body)
-        {
-            return;
-        }
-
         fighter.FindTornJoints(dt, _tornScratch);
         for (var i = 0; i < _tornScratch.Count; i++)
         {
-            if (body.BreakJointTorn(_tornScratch[i]) is { } torn)
+            var limb = fighter.ChildOf(_tornScratch[i]);
+            if (fighter.TearJoint(_tornScratch[i], out var at) is { } torn)
             {
                 BreakBone(fighter, torn, 1f, "joint-torn");
+            }
+            else if (!fighter.Owns(limb))
+            {
+                _recentSevers.Add(new SeverEvent(at, 1f, fighter, limb)); // 肩: 骨の切れ目は無いが、腕が落ちたことは同じに知らせる
+                ShowMessage("ARM OFF!", 1.2f);
             }
         }
     }

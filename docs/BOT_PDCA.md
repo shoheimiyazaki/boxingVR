@@ -2191,3 +2191,10 @@ BLADE_CUT_STUDY §9.6 の推薦 1（刃筋を通す、LogicVersion 126 → 127 �
 - 採否: **採らない**（fighter.json は変えない）。口（`ReachEntry`・`ReachWait`・`ReachSwing`）は既定 0 のまま残す: 既定では挙動がビット単位で前と同じなので `LogicVersion` は上げない（仮の 133 は使わない）。akira の勝ち点は武器の相手に対してはほぼ 0 のままで、教育・間合いの口の両方が効かなかった。
 - 見立て: 勝てない理由は間合いより、武器の振りの間合いへ入った後の守り（受け・外し）が素手の守りでは間に合わない所にある。次は、入る前の読み（`SwingForecast`・`PathShortfall` の `forecastaudit` の答え）を素手のボットの守りへ通す案。動画は、何も採らないので撮っていない。
 - 再現: `docs/arena/boxer-reach/`（候補の fighter.json）、`educonfirm --a docs/arena/boxer-reach/akira-w8s2.json --b docs/arena/boxer-reach/akira-base.json --opponents daichi,ramon,takumi-ishiguro,konrad,ivan-escobedo,marcus --seeds 401,402,403,404,405,406`。
+
+## 2026-12-22 — 刀で無抵抗の相手の首・腕を 1 振りではねる（枝 `claude/katana-one-cut`、教育には入れていない。docs/ONE_CUT.md）
+
+- **仮説**: 教科書の型が首・腕をはねないのは威力でなく、刃の通り道（高さ・刃筋・刃の所）の問題で、経路だけで直せる。
+- **結果**（使っていない 15 体 × 3 距離、45 振り）: 首 0 → 18（始めの距離 2.25・2.35 m では 18 / 30）、腕 6 → 20。首の付け根を刃筋 20° 以内・刃の下半分で通ると、この技では 9 割が落ちる（別の経路では 3 割）。
+- **採否**: 経路は記録だけ（`docs/arena/onecut/cuts.txt`）。試合での比べはまだ。
+- **学び**: 「首への最接近」と「頭が落ちたか」の 2 つの目が間違っていて、途中で「技では無理」と誤った。刃が肩を通っても腕が落ちない件は体の側（肩のつなぎ）で、体の版 158 で直した（docs/ONE_CUT.md §5）。動画と時刻ごとの表に戻って気づいた。物打ちには腕の質量が 0 kg しか乗らない（`CarriedBehind`、判断待ち）。

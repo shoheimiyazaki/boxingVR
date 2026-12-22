@@ -23,7 +23,7 @@ public static class MaterialTable
     /// 4: 2026-12-08（physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 6; // 6: 武器の鋼・樫の引張を人の値のまま（打ち込みで 1 撃で折れた）。 5: 5: 接触の核で、押し込むエネルギーを面を横切る近づきの分だけに（かすり・滑りは打撃でない）。履歴は docs/VERSIONS.md
+    public const int Version = 7; // 7: 皮膚が引っぱられてちぎれる応力（VoxelMechanics.Rupture）を実物の引張から持つ。履歴は docs/VERSIONS.md
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。
@@ -99,6 +99,14 @@ public static class MaterialTable
     /// </summary>
     public const float SoftTissuePassiveTie = 0.035e6f;
 
+    /// <summary>
+    /// 皮膚のセルが引っぱられてちぎれる応力 [Pa]（人の値、セルの断面あたり。<see cref="VoxelMechanics.Rupture"/>、2026-12-22）: 切り出した人の背中の皮膚は
+    /// 21.6 ± 8.4 MPa で切れ、試験片の厚みは 2.56 mm（Ní Annaidh ら 2012、56 片）。体のボクセルの皮膚は 1 セル（約 14 mm）の厚みで、その中で引きを受けるのは
+    /// 実物の皮膚の厚みの分だけ（残りは皮下の脂肪）なので、厚みの比を掛ける: 21.6 MPa × 2.56 / 14 = 3.95 MPa。削れる圧力（<see cref="VoxelMechanics.Strength"/>
+    /// 1.2 MPa）は刃の鈍さに合わせて下げた値で、引きには使えない。筋肉は受動の破断が 0.1〜1 MPa（Yamada 1970）で Strength 0.3 MPa がその中にあるので持たない。
+    /// </summary>
+    public const float SkinRupture = 21.6e6f * 2.56f / 14f;
+
     /// <summary>人形の体の大きさの、人に対する比（腕の長さの比 0.17 m / 0.53 m）。2026-11-20 まで（人形の物理）材質の強さの相似則に使った値。</summary>
     public const float Similitude = 0.32f;
 
@@ -124,6 +132,7 @@ public static class MaterialTable
         Stiffness = human.Stiffness * StressSimilitude,
         PassiveTie = human.PassiveTie * StressSimilitude,
         ActiveTie = human.ActiveTie * StressSimilitude,
+        Rupture = human.Rupture * StressSimilitude,
     };
 
     /// <summary>
@@ -139,7 +148,7 @@ public static class MaterialTable
     // ── 人の値（相似の倍率を掛ける前）。試験片のテストが実物の範囲と比べる。静的な初期化は書いた順なので、試合の値より先に置く。
 
     /// <summary>皮膚（人の値）。</summary>
-    public static VoxelMechanics HumanSkin { get; } = new(1100f, 1.2e6f, 0.005f, Wear: SkinWear, PassiveTie: SoftTissuePassiveTie, Friction: SkinFriction);
+    public static VoxelMechanics HumanSkin { get; } = new(1100f, 1.2e6f, 0.005f, Wear: SkinWear, PassiveTie: SoftTissuePassiveTie, Friction: SkinFriction, Rupture: SkinRupture);
 
     /// <summary>骨格筋（人の値）。</summary>
     public static VoxelMechanics HumanMuscle { get; } = new(1060f, 0.3e6f, 0.005f, PassiveTie: SoftTissuePassiveTie, ActiveTie: MuscleActiveTie);

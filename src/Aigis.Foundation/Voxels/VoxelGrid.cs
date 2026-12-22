@@ -52,8 +52,11 @@ public enum VoxelTissue : byte
 /// <param name="Ablation">2026-12-19: the heat [J/kg] that takes a cell of it away when something hot enough touches it (a plasma blade):
 /// warming the water in soft tissue to the boil and boiling it off, melting metal and glass, charring wood. Null = states none (the caller's
 /// default, that of water-rich tissue). Read only by a heat source; pressure contacts never use it.</param>
+/// <param name="Rupture">2026-12-22: the tensile stress [Pa], over the cell's section, at which a soft cell is pulled apart (a joint's flesh
+/// under a pull). Skin takes far more pull than the pressure it is crushed or cut under. Null = the same as <paramref name="Strength"/>.
+/// Contacts and beams never read it.</param>
 public sealed record VoxelMechanics(float Density, float Strength, float Give, float? Tensile = null, float? Stiffness = null, float? Wear = null,
-    float? PassiveTie = null, float? ActiveTie = null, float? Friction = null, float? Ablation = null)
+    float? PassiveTie = null, float? ActiveTie = null, float? Friction = null, float? Ablation = null, float? Rupture = null)
 {
     /// <summary>Soft default for a material that states none (yields easily, never snaps). MiniRing real-scale stage 2: the old doll-world default (1000 kg/m³, 0.5 MPa, 4 mm) scaled by the similarity factors (density ×0.4474, stress ×1.260, length ×2.817).</summary>
     public static VoxelMechanics Default { get; } = new(447.4f, 0.6301e6f, 0.01127f);

@@ -65,6 +65,7 @@ public sealed class MaterialSpecimenTests
     [
         new("skin", "density", 1020f, 1150f, "Duck, Physical Properties of Tissue (1990) 表 4.1"),
         new("skin", "strength", 5e6f, 30e6f, "引張の破断 5〜30 MPa: Ní Annaidh ら 2012 J Mech Behav Biomed Mater 5:139・Edwards & Marks 1995"),
+        new("skin", "rupture", 13.2e6f * 2.56f / 14f, 30e6f * 2.56f / 14f, "皮膚の引張 21.6 ± 8.4 MPa × 厚み 2.56 mm ÷ セル 14 mm: Ní Annaidh ら 2012"),
         new("muscle", "density", 1040f, 1090f, "Duck 1990"),
         new("muscle", "strength", 0.1e6f, 1.0e6f, "受動の破断 0.1〜1 MPa: Yamada, Strength of Biological Materials (1970)"),
         new("muscle", "activeTie", 0.2e6f, 0.4e6f, "比張力 0.2〜0.4 MPa: Fukunaga ら 2001・Powell ら 1984"),
@@ -109,6 +110,7 @@ public sealed class MaterialSpecimenTests
         "tensile" => m.Tensile,
         "stiffness" => m.Stiffness,
         "activeTie" => m.ActiveTie,
+        "rupture" => m.Rupture,
         _ => throw new ArgumentOutOfRangeException(nameof(property), property, null),
     };
 

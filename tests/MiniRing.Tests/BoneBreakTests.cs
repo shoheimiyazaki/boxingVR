@@ -299,6 +299,74 @@ public sealed class BoneBreakTests
         Assert.AreEqual("ARM OFF!", game.Message, "the same ending as a bone cut");
     }
 
+    /// <summary>肩の面に触れている上腕の肉のセルを、残りが <paramref name="keep"/> 個になるまで削る。</summary>
+    private static void CarveShoulderFlesh(BoxingGame game, int chest, int upper, int keep)
+    {
+        var body = game.Cpu.Voxels!;
+        var grid = body.PartOf(upper)!.Body.Grid;
+        var removed = new List<RemovedVoxel>();
+        while (body.JointPairs(chest, upper).Cells is { Length: > 0 } cells && cells.Length > keep)
+        {
+            grid.Break(cells[0], removed);
+        }
+    }
+
+    /// <summary>腕を肩から引き離す向きへ、勢いを与え続ける（つないでいる肉と関節が引き止める）。</summary>
+    private static void PullArmAway(BoxingGame game, int upper, int forearm, float speed)
+    {
+        for (var i = 0; i < 30 && game.Cpu.Owns(upper); i++)
+        {
+            var away = Vector3.Normalize(game.World.GetState(upper).Position - game.World.GetState(game.Cpu.Parts.Chest).Position);
+            game.World.SetLinearVelocity(upper, away * speed);
+            game.World.SetLinearVelocity(forearm, away * speed);
+            game.Step(default, 1f / 60f);
+        }
+    }
+
+    [TestMethod]
+    public void TheShoulderNearlyCutThrough_HangsWeak_AndTearsOffWhenPulled_AWholeOneHolds()
+    {
+        // 元の不具合（2026-12-22、ユーザーの指摘「刀は肩を振り切っているのに切断されない」）: 肩をつなぐセルが 1 組でも残れば、腕は健康な力のまま付いていて、引いても落ちなかった。
+        using var game = TwoHandedClub();
+        Play(game, 1.678f);
+        var hand = BoxingGame.WeaponHand;
+        var (chest, upper, forearm) = (game.Cpu.Parts.Chest, game.Cpu.UpperArmId(hand), game.Cpu.ForearmId(hand));
+        var body = game.Cpu.Voxels!;
+        var (hold, armBefore, forearmBefore) = (body.JointHold(chest, upper), game.Cpu.Strength(upper), game.Cpu.Strength(forearm));
+        PullArmAway(game, upper, forearm, 5f);
+        Assert.IsTrue(game.Cpu.Owns(upper), "a whole shoulder holds against the pull");
+
+        CarveShoulderFlesh(game, chest, upper, keep: 1);
+        Assert.IsGreaterThan(0f, body.JointHold(chest, upper), "a strip of skin is left");
+        Assert.IsLessThan(0.2f * hold, body.JointHold(chest, upper));
+        Assert.IsLessThan(0.5f * armBefore, game.Cpu.Strength(upper), "the arm is as weak as what is left of its shoulder");
+        Assert.IsLessThan(0.5f * forearmBefore, game.Cpu.Strength(forearm), "and so is the forearm: its nerves and blood come through the shoulder");
+        Play(game, 0.5f);
+        Assert.IsTrue(game.Cpu.Owns(upper), "a strip of skin carries the weight of a hanging arm");
+
+        PullArmAway(game, upper, forearm, 5f);
+        Assert.IsFalse(game.Cpu.Owns(upper), "the same pull tears it off");
+        Assert.IsFalse(game.Cpu.Owns(forearm));
+        Assert.IsTrue(game.Cpu.ArmSevered(hand));
+        Assert.AreEqual("ARM OFF!", game.Message);
+    }
+
+    [TestMethod]
+    public void ACellWornNearlyThrough_HoldsAsLittleAsIsLeftOfIt()
+    {
+        // 削り切る手前の皮 1 枚（丈夫さの残り 1 %）が、無傷のセルと同じ力で腕を支えていた（2026-12-22、小手の 45 振りの prasert-rattanakul）。
+        using var game = TwoHandedClub();
+        var (chest, upper) = (game.Cpu.Parts.Chest, game.Cpu.UpperArmId(BoxingGame.WeaponHand));
+        var body = game.Cpu.Voxels!;
+        CarveShoulderFlesh(game, chest, upper, keep: 1);
+        var whole = body.JointHoldNow(chest, upper);
+        var cell = body.JointPairs(chest, upper).Cells.Single();
+        var strength = game.Cpu.Strength(upper);
+        Assert.IsFalse(body.PartOf(upper)!.Body.Grid.Wear(cell, 0.9f, []), "worn, not gone");
+        Assert.AreEqual(0.1f * whole, body.JointHoldNow(chest, upper), 0.01f * whole);
+        Assert.AreEqual(strength, game.Cpu.Strength(upper), 1e-6f, "battered skin tears sooner, but does not weaken the muscles");
+    }
+
     [TestMethod]
     public void OneCellOfTheElbowsTip_IsNotWhatHoldsTheArmOn()
     {

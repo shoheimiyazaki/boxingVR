@@ -40,6 +40,24 @@ public sealed class FormTuneTests
     }
 
     [TestMethod]
+    public void Tilt_RaisesTheBladeAroundTheRightHand_WithBothHandsStillOnTheHilt()
+    {
+        var kesa = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-kesa");
+        const float Angle = 0.3f;
+        var raised = new FormTune(Tilt: Angle).Apply(kesa);
+        for (var i = 0; i < kesa.Frames.Count; i++)
+        {
+            var (a, b) = (kesa.Frames[i], raised.Frames[i]);
+            Assert.AreEqual(a.Right, b.Right, "the blade turns around the right hand");
+            Assert.AreEqual(0f, System.Numerics.Vector3.Dot(b.Blade, b.Edge), 1e-4f, "the edge stays square to the blade");
+            Assert.AreEqual(Vector3Distance(a.Right, a.Left), Vector3Distance(b.Right, b.Left), 1e-4f, "the hands stay as far apart on the hilt");
+            // 起きる角は、刃の水平の成分に比例する（水平な刃で Angle、真上・真下の刃で 0 へ連続に）。
+            var level = MathF.Sqrt(1f - (a.Blade.Y * a.Blade.Y));
+            Assert.AreEqual(MathF.Asin(Math.Clamp(a.Blade.Y, -1f, 1f)) + (Angle * level) is var up && up > MathF.PI / 2f ? MathF.PI - up : up, MathF.Asin(Math.Clamp(b.Blade.Y, -1f, 1f)), 2e-3f, $"frame {i}");
+        }
+    }
+
+    [TestMethod]
     public void Tempo_KeepsEachStrikeOnTheSameFrame()
     {
         // 的を通る時刻（Strikes）も時計と一緒に縮む: 速くした型でも、打ちは同じフレーム（同じ手の位置）にある。

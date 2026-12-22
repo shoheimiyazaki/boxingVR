@@ -97,6 +97,7 @@ try
         "combolab" => ComboLabCommand(Options.Parse(argv[1..], "combos", "style", "variants", "telegraph", "range", "bouts", "seconds", "seed", "log", "out")),
         "rhythmhits" => RhythmLabCommand(Options.Parse(argv[1..], "style", "variants", "opponents", "bouts", "seconds", "seed", "parallel", "out")),
         "grablab" => MiniRing.Arena.GrabLab.Command(Options.Parse(argv[1..], "scene", "seed", "ratios", "props", "video", "width", "height", "fps", "distances", "seeds", "launch", "permetre", "aimlift", "aimyaw", "tipturn", "overhead", "liftforward", "liftabove", "practice", "rounds", "confirm")),
+        "onecut" => MiniRing.Arena.OneCutLab.Command(Options.Parse(argv[1..], MiniRing.Arena.OneCutLab.OptionNames)),
         "tameshigiri" => MiniRing.Arena.TameshigiriLab.Command(Options.Parse(argv[1..], MiniRing.Arena.TameshigiriLab.OptionNames)),
         "trainlab" => TrainLabCommand(Options.Parse(argv[1..], "char", "style", "drill", "sets", "seconds", "seed", "steps", "evals", "heldout", "out", "json", "video", "clip", "width", "height", "fps", "probe")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),

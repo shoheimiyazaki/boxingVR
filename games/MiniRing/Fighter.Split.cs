@@ -18,9 +18,9 @@ public sealed partial class Fighter
     private readonly List<VoxelPart> _splitScratch = [];
 
     /// <summary>
-    /// 遠い側の関節（肘・膝・足首）が、掛かる力にちぎれたか（docs/plans/ELBOW_SEVER_DESIGN.md）。関節をまたぐ肉が耐える力（<see cref="BoxerBody.JointHold"/>）が、
-    /// 関節の拘束（玉継手）が先の部位を親の側へ引いている力（引っぱり。押す力は骨が受けるので数えない）を下回った関節の親の部位を
-    /// <paramref name="torn"/> に入れる。先の部位の質量・手に握った武器・打撃で止められた勢いは、どれも拘束が運ぶ力に入っている
+    /// 腕の関節（肩・肘: <see cref="BoxerBody.TearsByFlesh"/>）が、掛かる力にちぎれたか（docs/plans/ELBOW_SEVER_DESIGN.md）。関節をまたぐ肉が耐える力（<see cref="BoxerBody.JointHold"/>）が、
+    /// 関節の拘束（玉継手）が先の部位を親の側へ引いている力（引っぱり。押す力は骨が受けるので数えない）を下回った関節の番号を
+    /// <paramref name="torn"/> に入れる（後始末は <see cref="TearJoint"/>）。先の部位の質量・手に握った武器・打撃で止められた勢いは、どれも拘束が運ぶ力に入っている
     /// （質量 × 加速度と推定すると、拳が当たって止まった一歩の減速を引っぱりと数えて、ふつうのパンチで腕が落ちた）。保持力は両側の格子が削れるまで
     /// 前の値のまま（毎歩の確認が割り当てを起こさない）。
     /// </summary>
@@ -40,7 +40,7 @@ public sealed partial class Fighter
         for (var i = 0; i < _joints.Count; i++)
         {
             var joint = _joints[i];
-            if (joint.ParentPart < 0 || _detached.Contains(joint.ChildPart) || !voxels.TearsByFlesh(joint.ParentPart)
+            if (joint.ParentPart < 0 || _detached.Contains(joint.ChildPart) || !voxels.TearsByFlesh(joint.ParentPart, joint.ChildPart)
                 || !_world.HasConstraint(joint.PrimaryConstraintId))
             {
                 continue;
@@ -70,10 +70,33 @@ public sealed partial class Fighter
             _jointLoad[i] += (pull - _jointLoad[i]) * blend;
             if (_jointLoad[i] > hold)
             {
-                torn.Add(joint.ParentPart);
+                torn.Add(i);
             }
         }
     }
+
+    /// <summary>
+    /// ちぎれた関節 <paramref name="i"/>（<see cref="FindTornJoints"/>）を外す。親の部位の骨の端が受けている関節（肘）は骨の断ちと同じ道で切り離すので、
+    /// その切れ目を返す（後始末は <see cref="BoxingGame.BreakBone"/>）。肩は親（胸）に断つ骨の端が無いので、関節の面が断たれたとき
+    /// （<see cref="SplitDisconnected"/>）と同じにここで外し、ちぎれた所 <paramref name="at"/> だけを返す。
+    /// </summary>
+    internal BoneBreak? TearJoint(int i, out Vector3 at)
+    {
+        var joint = _joints[i];
+        at = StructuralAnchor(joint) ?? _world.GetState(joint.ChildPart).Position;
+        if (Voxels!.HoldsFarEnd(joint.ParentPart))
+        {
+            return Voxels.BreakJointTorn(joint.ParentPart);
+        }
+
+        MoveJoint(i, null);
+        SeparateCollisions(joint.ParentPart, null);
+        AfterDetaching();
+        return null;
+    }
+
+    /// <summary>関節 <paramref name="i"/> の先の部位。</summary>
+    internal int ChildOf(int i) => _joints[i].ChildPart;
 
     /// <summary>
     /// この歩で削れた部位（と破片）のつながりを調べ、分かれた物質を別の剛体にし、関節の面が断たれた関節を外す。打撃・武器・蹴りの後始末の後に、

@@ -14,11 +14,12 @@ namespace MiniRing.Motion;
 /// <param name="Extend">打ちの時刻の前後で両手の通り道を前へ伸ばす量 [腕の長さ]（docs/plans/SWORD_LUNGE_PLAN.md §16、2026-12-18）。人の剣士は打ちで腕を
 /// 伸ばしきって遠くへ届く。腕の届く先より前の目標は、手を引くバネが肩と胴を前へ連れていく（前へ乗る姿勢は書かない）。技の間合いにも同じだけ足す。0 なら録った通り道。</param>
 /// <param name="ExtendRamp">伸ばし始めてから打ちの時刻までと、打ちの時刻から戻しきるまでの時間 [録った速さの秒]。</param>
-public sealed record AimTuning(float Gain = 1f, float Lead = 0.6f, float MaxShift = 0.6f, float ForwardGain = 1f, float Extend = 0f, float ExtendRamp = 0.25f)
+/// <param name="Inset">狙う所を、決めた部位の位置から胸の位置へ寄せる割合（0 = 部位そのもの、1 = 胸）。首は頭と胸の間にあるので、頭を狙って 0.4〜0.7 寄せると刃が首の高さへ来る（docs/ONE_CUT.md）。</param>
+public sealed record AimTuning(float Gain = 1f, float Lead = 0.6f, float MaxShift = 0.6f, float ForwardGain = 1f, float Extend = 0f, float ExtendRamp = 0.25f, float Inset = 0f)
 {
     /// <summary>形の検査をして自分を返す。</summary>
     public AimTuning Validated() =>
-        Gain is >= 0f and <= 1.5f && Lead is > 0.05f and <= 1f && MaxShift is >= 0f and <= 1.5f && ForwardGain is >= 0f and <= 1.5f && Extend is >= 0f and <= 1f && ExtendRamp is > 0.02f and <= 1f
+        Gain is >= 0f and <= 1.5f && Lead is > 0.05f and <= 1f && MaxShift is >= 0f and <= 1.5f && ForwardGain is >= 0f and <= 1.5f && Extend is >= 0f and <= 1f && ExtendRamp is > 0.02f and <= 1f && Inset is >= 0f and <= 1f
             ? this
             : throw new ArgumentOutOfRangeException(nameof(Gain), "狙いの調整値が範囲の外です。");
 }
@@ -228,6 +229,13 @@ public static class MotionAim
             default:
                 return sense.OpponentChest;
         }
+    }
+
+    /// <summary>部位 <paramref name="part"/> の位置を、胸へ <paramref name="inset"/> の割合だけ寄せた所（<see cref="AimTuning.Inset"/>。0 なら部位の位置そのもの）。</summary>
+    public static Vector3 TargetPoint(in FighterSense sense, BodyPartKind part, float inset)
+    {
+        var at = TargetPoint(sense, part);
+        return inset == 0f ? at : Vector3.Lerp(at, sense.OpponentChest, inset);
     }
 
     private static (Vector3 Shoulder, Vector3 Fist) Arm(in FighterSense sense, Hand hand)
