@@ -280,6 +280,28 @@ public sealed class HitSoundPlayer : IDisposable
         }
     }
 
+    /// <summary>1 ステップぶんの会場の物が壊れる・落ちる音（<see cref="SiteAudio"/> が選んだ物）。打撃・砕ける音のための声は残す。</summary>
+    public void PlaySite(IReadOnlyList<SiteCue> cues)
+    {
+        ArgumentNullException.ThrowIfNull(cues);
+        if (!_backend.IsAvailable || cues.Count == 0)
+        {
+            return;
+        }
+
+        OpenAlAudioBackend.MakeCurrentOnThisThread();
+        foreach (var cue in cues)
+        {
+            Reap();
+            if (_voices.Count >= MaxVoices - ReservedForBreaks)
+            {
+                return; // 大きい順に並んでいる
+            }
+
+            Start(new AudioClip("site", AudioSampleFormat.Mono16, SiteSound.SampleRate, cue.Synthesize(), IsGenerated: true), 1f);
+        }
+    }
+
     /// <summary>
     /// 会場のざわめきと反応の音を、別のスレッドで前もって作り始める（テレビ中継のモード。合成は 1 秒近くかかるので、試合の歩を止めない）。
     /// できたら <see cref="PlayCrowd"/> が鳴らし始める。反応は種類ごとに強さ 3 段 × 揺らぎ 3 通りを作っておく。

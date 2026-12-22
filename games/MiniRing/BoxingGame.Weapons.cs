@@ -3063,6 +3063,8 @@ public sealed partial class BoxingGame
         }
 
         SpawnChunks(_chunks, Vector3.Zero);
+        NoteCrumble(hit.Point, a, hit.RemovedA);
+        NoteCrumble(hit.Point, b, hit.RemovedB);
         materials.AddRange(_chips.Select(c => c.Material));
         materials.AddRange(_chunks.SelectMany(c => c.Cells.Select(cell => cell.Material)));
         var grains = new ShatterGrain[materials.Count];

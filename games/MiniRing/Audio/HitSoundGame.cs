@@ -32,6 +32,9 @@ public sealed class HitSoundGame : IGame<BoxingInput>
     /// <summary>1 歩の長さ [s] を受けて、その歩のライトセーバーの音の合図を返す（<see cref="PlasmaAudio.Gather"/>）。無ければ鳴らさない。</summary>
     public Func<float, IReadOnlyList<PlasmaCue>>? CapturePlasma { get; init; }
 
+    /// <summary>1 歩の長さ [s] を受けて、その歩の会場の物が壊れる・落ちる音の合図を返す（<see cref="SiteAudio.Gather(BoxingGame, float)"/>）。無ければ鳴らさない。</summary>
+    public Func<float, IReadOnlyList<SiteCue>>? CaptureSite { get; init; }
+
     /// <param name="inner">包む試合。</param>
     /// <param name="hits">直前の <see cref="Step"/> で起きた打撃。</param>
     /// <param name="sounds">鳴らす先。これはこのオブジェクトと一緒に破棄する。</param>
@@ -83,6 +86,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
             var severs = (_severs?.Invoke() ?? []).ToArray();
             var crowd = CaptureCrowd?.Invoke(dt).ToArray() ?? [];
             var plasma = CapturePlasma?.Invoke(dt).ToArray() ?? [];
+            var site = CaptureSite?.Invoke(dt) ?? [];
             _pendingSounds.Enqueue(() =>
             {
                 _sounds.PlayImpactCues(dt, cues, shatters);
@@ -91,6 +95,7 @@ public sealed class HitSoundGame : IGame<BoxingInput>
                 _sounds.PlayBell(bell);
                 _sounds.PlaySevers(severs);
                 _sounds.PlayPlasma(plasma);
+                _sounds.PlaySite(site);
                 foreach (var cue in crowd) { _sounds.PlayCrowd(cue); }
             });
             return;
@@ -122,6 +127,11 @@ public sealed class HitSoundGame : IGame<BoxingInput>
         if (CapturePlasma is not null)
         {
             _sounds.PlayPlasma(CapturePlasma(dt));
+        }
+
+        if (CaptureSite is not null)
+        {
+            _sounds.PlaySite(CaptureSite(dt));
         }
 
         _afterStep?.Invoke(_sounds, dt); // 会場の歓声など、包んだ側が足す音

@@ -32,6 +32,21 @@
 - 会場に置いた物（鉄球・壁）の明るさは `Solids`（材料の色 × 0〜1）。
 - シェーダーのソース（`CinematicShaders*.cs`）は ASCII だけ。実行時に組むので `PrecompiledShaders` は触らない。
 
+### 壊れる・落ちる音（`BoxingGame.SiteSound.cs`・`Audio/SiteSound.cs`・`Audio/SiteAudio.cs`、2026-12-22）
+
+会場の備え付け（鉄球・壁・床の板・崩れる物・その破片）の音。素材ファイルは使わず合成する。物の名前や会場で分けず、試合が出す量（`BoxingGame.StructureSounds`、読むだけ）から決まる。
+
+| 出来事 | 試合が出す量 | 音 |
+|---|---|---|
+| きしみ（`Strain`） | 前触れの間、支えの上で滑った長さ × 重さ | 3 cm ほど滑るごとに 1 回。重いほど拍子が遅い |
+| 支えが切れる（`Release`） | 切れるまでに支えがされた仕事 | 「バキン」 |
+| ぶつかる（`Impact`） | 重力の外で失った並進の運動エネルギー。重さの 2 倍を越えた力の分だけ（滑りの摩擦や揺れの収まりは数えない） | 床の響き（質量が大きいほど低く長い）＋物の鳴り（曲げの固有振動: √(E/ρ)・厚さ・長さ・減衰。鋼は尾を引き、コンクリートはすぐ止まる）＋崩れる粒（もろい材質ほど多い） |
+| 砕ける（`Crumble`） | 砕けたセルの質量・切れた目地の質量 | 割れる音と粒 |
+
+- `SiteAudio` が 0.03 秒ぶんを 1 つの音にまとめ、0.15 秒に 4 つまで（大きい順）に絞る。動画・デスクトップ・VR・再生で同じ物を使う。動画のログに `site sound at …` の行が出る（どの音がいつ鳴ったか）。
+- 壁・床の版の粒は、体の砕ける音・斬る音（`ImpactAudio`）から外した（前は肉の音で鳴っていた）。
+- 代表の音を書き出して見る: `SITE_SOUND_OUT=<場所> dotnet test tests/MiniRing.Tests --filter "FullyQualifiedName~SiteSoundProbe"`（44.1 kHz・16-bit モノラルの PCM）。
+
 ## 3. 直す手順（PDCA）
 
 1. `miniring-arena stageshot --venue <id> --looks games/MiniRing/Venues/Looks --times 2,6 --out <ワークツリーの外>`。JSON だけなら組み直さずに試せる。引きの絵は `--eye x,y,z --target x,y,z`。

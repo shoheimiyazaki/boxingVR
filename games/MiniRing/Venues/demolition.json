@@ -112,7 +112,7 @@
       {"Name": "ceiling-6", "Center": [-3.7, 3.48, 1.3], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [8, 0]},
       {"Name": "ceiling-7", "Center": [-0.65, 3.48, -1.2], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [-5, 7]},
       {"Name": "ceiling-8", "Center": [-0.65, 3.48, 1.3], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [5, 5]},
-      {"Name": "girder-1", "Center": [-3.9, 3.46, -1.2], "Half": [0.9, 0.06, 0.06], "Material": "steel", "YawDegrees": 90, "Cell": 0.04, "Sag": 0.1, "Lean": [0, 14]},
+      {"Name": "girder-1", "Center": [-4.375, 3.46, -1.2], "Half": [0.9, 0.06, 0.06], "Material": "steel", "YawDegrees": 90, "Cell": 0.04, "Sag": 0.1, "Lean": [0, 14]},
       {"Name": "girder-2", "Center": [-1.4, 3.46, 0.7], "Half": [0.9, 0.06, 0.06], "Material": "steel", "YawDegrees": 90, "Cell": 0.04, "Sag": 0.1, "Lean": [0, -14]},
       {"Name": "back-wall", "Center": [-2.0, 1.2, 2.1], "Half": [0.9, 1.2, 0.075], "Lean": [-6, 0], "Hinge": [0, -1.2, -0.075]}
     ]

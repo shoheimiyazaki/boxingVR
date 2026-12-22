@@ -405,6 +405,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         SelfTouches.Clear();
         SiteHits.Clear();
         _recentShatters.Clear();
+        _structureSounds.Clear();
         _recentLandings.Clear();
         _recentSwings.Clear();
         _recentGrazes.Clear();
@@ -441,6 +442,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _messageTimer = MathF.Max(0f, _messageTimer - dt);
         var debrisStart = StepProfile.Begin();
         StepCollapseEffects(dt);
+        ReportStructureSounds(dt);
         _debris.Step(dt, _recentLandings);
         StepProfile.End(StepProfile.Slot.PostDebris, debrisStart);
         _impacts.Step(dt);
@@ -698,6 +700,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         ResolveElbows();
         StepProfile.End(StepProfile.Slot.LimbContacts, elbowStart);
         HoldSwingCables(); // 当たりの全部（武器・蹴り・肘）が球を動かした後
+        ListenToSite(dt);
         var splitStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {

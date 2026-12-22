@@ -315,6 +315,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
         var impactAudio = new ImpactAudio();
         var plasmaAudio = new PlasmaAudio();
+        var siteAudio = new SiteAudio();
         var audioTimeline = new ImpactTimeline();
         var videoPath = Path.ChangeExtension(outPath, ".video.mp4");
         var wavPath = Path.ChangeExtension(outPath, ".wav");
@@ -676,6 +677,13 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         foreach (var pcm in audioOn ? plasmaAudio.Step(game, stepDt, step) : [])
                         {
                             Mix(audio, pcm, at, 1f);
+                        }
+
+                        foreach (var cue in audioOn ? siteAudio.Gather(game, stepDt) : [])
+                        {
+                            Mix(audio, cue.Synthesize(), at, 1f);
+                            log.WriteLine(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                $"site sound at {time:0.00} s (video {at:0.00} s): {cue.Sound.Kind} {MiniRing.Voxels.BoxerAnatomy.Palette[cue.Sound.Material].Name} {cue.Sound.Mass:0.0} kg {cue.Sound.Energy:0} J loudness {cue.Loudness:0.00}"));
                         }
 
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。

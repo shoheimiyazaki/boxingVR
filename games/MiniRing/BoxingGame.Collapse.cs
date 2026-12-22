@@ -28,12 +28,15 @@ public sealed partial class BoxingGame
         public float Elapsed { get; set; }
         public float Warn { get; set; }
 
-        /// <summary>前の歩の落ちる速さ（着いた瞬間の粉と音。見た目と音だけ）と、次に鳴らせるまでの時間。</summary>
+        /// <summary>前の歩の落ちる速さ（着いた瞬間の粉。見た目だけ）と、次に鳴らせるまでの時間。</summary>
         public float Falling { get; set; }
         public float Quiet { get; set; }
+
+        /// <summary>前触れの間に支えがされた仕事 [J]（音だけ）。離れたときに鳴って 0 に戻る。</summary>
+        public float Strain { get; set; }
     }
 
-    /// <summary>着いたと見る、1 歩で失った落ちる速さ [m/s]（粉と音だけ。試合には響かない）。</summary>
+    /// <summary>着いたと見る、1 歩で失った落ちる速さ [m/s]（粉だけ。音は <c>ListenToSite</c>。試合には響かない）。</summary>
     private const float ThudSpeed = 1f;
 
     /// <summary>落ちて止まった物を足の下の面と読む速さの上限 [m/s] と、面の傾きの上限（cos、約 11°）。動いている・傾いた物の上には立てると読まない。</summary>
@@ -61,6 +64,7 @@ public sealed partial class BoxingGame
     private void BuildCollapse(VenueCollapse? collapse, Vector3 surface)
     {
         _loads.Clear();
+        ResetStructureSounds();
         _siteBlows.Clear();
         _siteStruck.Clear();
         _dust.Clear();
@@ -300,7 +304,7 @@ public sealed partial class BoxingGame
 
     private static readonly Vector3 DustColor = new(0.62f, 0.56f, 0.5f);
 
-    /// <summary>歩の後: 前触れの間は物の下からこぼれる小石と粉、着いた瞬間は床を這う粉と砕ける音。</summary>
+    /// <summary>歩の後: 前触れの間は物の下からこぼれる小石と粉、着いた瞬間は床を這う粉。音は <c>ReportStructureSounds</c>。</summary>
     private void StepCollapseEffects(float dt)
     {
         for (var i = _dust.Count - 1; i >= 0; i--)
@@ -352,14 +356,6 @@ public sealed partial class BoxingGame
                     var out2 = Vector3.Normalize(new Vector3(Jitter(), 0.15f, Jitter()) + new Vector3(1e-4f));
                     Puff(Under(), out2 * (0.6f + (2.4f * weight * _fx.NextSingle())), 1.2f + (1.6f * _fx.NextSingle()), 0.35f);
                 }
-
-                var grains = new ShatterGrain[(int)(50f * weight)];
-                for (var i = 0; i < grains.Length; i++)
-                {
-                    grains[i] = new ShatterGrain(load.Load.MaterialIndex, 0.006f * i);
-                }
-
-                _recentShatters.Add(new ShatterEvent(state.Position, grains, false));
             }
 
             load.Falling = falling;

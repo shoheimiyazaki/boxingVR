@@ -53,18 +53,19 @@ public sealed record ReplayFrameSound(
     DebrisLanding[] Landings,
     SwingEvent[] Swings,
     RoundBell Bell,
-    SeverEvent[] Severs)
+    SeverEvent[] Severs,
+    SiteCue[] Site)
 {
-    public static ReplayFrameSound Silent { get; } = new(0f, [], [], [], [], RoundBell.None, []);
+    public static ReplayFrameSound Silent { get; } = new(0f, [], [], [], [], RoundBell.None, [], []);
 
     public bool IsSilent => Cues.Length == 0 && Shatters.Length == 0 && Landings.Length == 0 && Swings.Length == 0
-        && Bell == RoundBell.None && Severs.Length == 0;
+        && Bell == RoundBell.None && Severs.Length == 0 && Site.Length == 0;
 
     /// <summary>この音の後に <paramref name="later"/> の音が続いたものとして 1 つにまとめる（場面を間引くとき）。</summary>
     public ReplayFrameSound Then(ReplayFrameSound later)
     {
         ArgumentNullException.ThrowIfNull(later);
         return new(Dt + later.Dt, [.. Cues, .. later.Cues], [.. Shatters, .. later.Shatters], [.. Landings, .. later.Landings],
-            [.. Swings, .. later.Swings], later.Bell != RoundBell.None ? later.Bell : Bell, [.. Severs, .. later.Severs]);
+            [.. Swings, .. later.Swings], later.Bell != RoundBell.None ? later.Bell : Bell, [.. Severs, .. later.Severs], [.. Site, .. later.Site]);
     }
 }

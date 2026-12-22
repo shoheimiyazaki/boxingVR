@@ -161,6 +161,7 @@ public sealed class ReplayViewerGame : IGame<BoxingInput>, IMatchPresentation
                 sounds.PlaySwings(sound.Swings);
                 sounds.PlayBell(sound.Bell);
                 sounds.PlaySevers(sound.Severs);
+                sounds.PlaySite(sound.Site);
             });
         }
     }

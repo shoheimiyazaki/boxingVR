@@ -154,6 +154,7 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
     var scene = capture.Capture(Game());
     var renderVoxels = voxelConsumer.Resolve(scene.VoxelSnapshot!);
     using var audio = new VrAudioPlayback(sounds);
+    var siteAudio = new SiteAudio();
     using var simulation = new VrSimulation(scene, (frame, dt) =>
     {
         var game = Game();
@@ -162,7 +163,7 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
         {
             training.Step(frame, input, control.Mapper, dt);
             game = training.Game;
-            audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds));
+            audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds, siteAudio));
             var trained = capture.Capture(game) with { Placement = control.Mapper.Placement };
             var signals = training.DrainHaptics();
             return signals.Length == 0 ? trained : trained with { Haptics = [.. trained.Haptics, .. signals] };
@@ -177,7 +178,7 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
         {
             recorder.Step(game, input, dt);
         }
-        audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds));
+        audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds, siteAudio));
         return capture.Capture(game) with { Placement = control.Mapper.Placement };
     });
     var frameTiming = args.Contains("--profile-frames") ? new VrFrameTiming() : null;

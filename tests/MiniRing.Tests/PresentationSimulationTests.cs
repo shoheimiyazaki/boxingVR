@@ -35,7 +35,7 @@ public sealed class PresentationSimulationTests
         Assert.IsTrue(backend.Clips.Any(c => c.Name == "impact"));
         Assert.IsTrue(backend.Disposed);
 
-        var frame = VrAudioFrame.Capture(game, 1f / 240f, true);
+        var frame = VrAudioFrame.Capture(game, 1f / 240f, true, new SiteAudio());
         using var silent = new HitSoundPlayer(new NullAudioBackend());
         using (var playback = new VrAudioPlayback(silent))
         {
