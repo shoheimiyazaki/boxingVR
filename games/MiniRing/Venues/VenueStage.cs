@@ -73,6 +73,45 @@ public static class VenueStage
         return [.. set];
     }
 
+    private static readonly ConcurrentDictionary<StageMover, PrimitiveInstance[]> MoverSets = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>動く物の見た目を、その物の今の位置と向き（物理の空間）で足す。見た目が無ければ偽。</summary>
+    public static bool Move(VenueStaging? staging, string name, Vector3 center, Quaternion orientation, List<PrimitiveInstance> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        if (staging is null || !staging.Movers.TryGetValue(name, out var mover))
+        {
+            return false;
+        }
+
+        var pose = Matrix4x4.CreateFromQuaternion(orientation) * Matrix4x4.CreateTranslation(center);
+        foreach (var part in MoverSets.GetOrAdd(mover, Assemble))
+        {
+            into.Add(part with { Model = part.Model * pose });
+        }
+
+        return true;
+    }
+
+    private static PrimitiveInstance[] Assemble(StageMover mover)
+    {
+        var set = new List<PrimitiveInstance>();
+        foreach (var box in mover.Boxes)
+        {
+            foreach (var at in Repeated(box.Repeat))
+            {
+                set.Add(Clothe(Shape(box, V(box.Center) + at), box));
+            }
+        }
+
+        foreach (var model in mover.Models)
+        {
+            AddModel(model, Vector3.Zero, set);
+        }
+
+        return [.. set];
+    }
+
     /// <summary>部品の名前に当たる見た目（<c>*</c> は前方一致）を上から重ねる。</summary>
     internal static StageSurface SurfaceOf(VenueStaging staging, string piece)
     {

@@ -225,7 +225,7 @@ internal sealed unsafe partial class CinematicPipeline : IDisposable
     private bool IsShadowUsed(int layer) => layer switch
     {
         SunLayer => _environment.SunIntensity > 0f,
-        RainLayer => _environment.Weather.Rain > 0f,
+        RainLayer => true, // also says where a roof shuts out the sky
         _ => layer - FirstSpotLayer < _spotCount,
     };
 

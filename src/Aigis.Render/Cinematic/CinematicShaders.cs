@@ -272,7 +272,7 @@ internal static partial class CinematicShaders
                 inCell = g - id;
                 centre = (id + 0.5) * size;
                 vec2 w = foot / size;
-                grid = clamp(1.35 - 1.9 * max(w.x, w.y), 0.0, 1.0);
+                grid = clamp(1.7 - 2.6 * max(w.x, w.y), 0.0, 1.0);
                 h = Hash3(vec3(id, floor(plane / voxel + 0.5) + dot(abs(local), vec3(3.0, 7.0, 11.0))));
             }
 
@@ -383,11 +383,13 @@ internal static partial class CinematicShaders
             float groove = 0.0;
             if (grid > 0.0) {
                 vec2 w = foot / size;
-                vec2 lip = 1.0 - smoothstep(vec2(0.0), vec2(0.055) + w, min(inCell, 1.0 - inCell));
-                groove = max(lip.x, lip.y) * grid;
+                // Each axis fades by itself before its lines get close to the pixels, so no moire.
+                vec2 keep = clamp(vec2(1.5) - 3.6 * w, vec2(0.0), vec2(1.0)) * (vec2(0.11) / (vec2(0.11) + w));
+                vec2 lip = (1.0 - smoothstep(vec2(0.0), vec2(0.055) + w, min(inCell, 1.0 - inCell))) * keep;
+                groove = max(lip.x, lip.y);
                 // Rounded cube edges catch the light; each cube also sits a hair out of true.
-                vec2 tilt = sign(inCell - 0.5) * lip * 0.38 + (h.xy - 0.5) * 0.05;
-                n = normalize(n + (tu * tilt.x + tv * tilt.y) * grid);
+                vec2 tilt = sign(inCell - 0.5) * lip * 0.38 + (h.xy - 0.5) * 0.05 * grid;
+                n = normalize(n + tu * tilt.x + tv * tilt.y);
                 base *= (1.0 + (h.z - 0.5) * 0.20 * grid) * (1.0 - 0.30 * groove);
                 rough = clamp(rough + (h.x - 0.5) * 0.14 * grid, 0.05, 1.0);
             }
@@ -435,9 +437,9 @@ internal static partial class CinematicShaders
         void main() {
             vec3 n = normalize(vNormal);
             vec2 w = fwidth(vFace);
-            float grid = clamp(1.35 - 1.6 * max(w.x, w.y), 0.0, 1.0);
-            vec2 lip = 1.0 - smoothstep(vec2(0.0), vec2(0.06) + w, min(vFace, 1.0 - vFace));
-            vec3 albedo = ToLinear(vColor) * (1.0 - 0.28 * max(lip.x, lip.y) * grid);
+            vec2 keep = clamp(vec2(1.5) - 3.2 * w, vec2(0.0), vec2(1.0));
+            vec2 lip = (1.0 - smoothstep(vec2(0.0), vec2(0.06) + w, min(vFace, 1.0 - vFace))) * keep;
+            vec3 albedo = ToLinear(vColor) * (1.0 - 0.28 * max(lip.x, lip.y));
             float spread = max(vColor.r, max(vColor.g, vColor.b)) - min(vColor.r, min(vColor.g, vColor.b));
             float skin = smoothstep(0.08, 0.25, vColor.r - vColor.b); // skin shines a little; cloth and leather less
             float rough = mix(mix(0.62, 0.42, skin), 0.3, f.weather.x * 0.7);

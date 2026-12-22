@@ -61,6 +61,18 @@ internal static partial class CinematicShaders
             }
             return sum / 12.0;
         }
+
+        // How much of the sky stands open above a point: 1 in the open, 0 deep under a roof (the map rain falls by, tapped over a wide ring).
+        float OpenSky(vec3 p, vec3 n, float turn) {
+            float metre = 1.0 / f.scatter.w;
+            float sum = 0.0;
+            for (int i = 0; i < 8; i++) {
+                float a = turn + float(i) * 2.399963;
+                float r = sqrt((float(i) + 0.5) / 8.0) * 1.8 * metre;
+                sum += ShadowTap(1, p + n * 0.06 * metre + vec3(cos(a) * r, 0.05 * metre, sin(a) * r));
+            }
+            return sum / 8.0;
+        }
         """;
 
     /// <summary>The picture's buffers and how a position is rebuilt from them (bindings 4 to 7).</summary>
@@ -225,10 +237,10 @@ internal static partial class CinematicShaders
 
             vec3 lit = texelFetch(emissionMap, at, 0).rgb;
             // Ambient: the sky's own light, and what the place bounces about. Bright paint bounces light inside its own corners.
-            vec3 ambient = SkyIrradiance(n) * f.ambient.w + f.ambient.rgb * (0.75 + 0.25 * n.y);
+            float turn = Dither(gl_FragCoord.xy) * 2.0 * PI;
+            vec3 ambient = SkyIrradiance(n) * f.ambient.w * mix(0.5, 1.0, OpenSky(p, n, turn)) + f.ambient.rgb * (0.75 + 0.25 * n.y);
             lit += diffuse * ambient * pow(vec3(max(open, 1e-3)), 1.0 - 0.45 * sqrt(clamp(diffuse, 0.0, 1.0)));
 
-            float turn = Dither(gl_FragCoord.xy) * 2.0 * PI;
             float ndl = dot(n, f.sunDirection.xyz);
             if (ndl > 0.0 && Luma(f.sunColor.rgb) > 0.0) {
                 float s = ShadowSoft(0, p, n, ndl, f.sunDirection.w, turn);
@@ -472,7 +484,9 @@ internal static partial class CinematicShaders
                 color += albedo * (1.0 - a.a) * bounce * 2.4;
 
                 vec3 r = reflect(ray, n);
-                vec3 env = SkyLight(vec3(r.x, abs(r.y) * 0.98 + 0.01, r.z), clamp(rough * 1.3, 0.0, 1.0) * (mips - 2.0)) * f.sky.w + f.ambient.rgb * 0.8;
+                vec3 env = SkyLight(vec3(r.x, abs(r.y) * 0.98 + 0.01, r.z), clamp(rough * 1.3, 0.0, 1.0) * (mips - 2.0)) * f.sky.w;
+                vec3 p = f.eye.xyz + ray * dist;
+                env = env * mix(0.22, 1.0, OpenSky(p, n, Dither(gl_FragCoord.xy) * 2.0 * PI)) + f.ambient.rgb * 0.8;
                 env *= mix(open, 1.0, 0.25);
                 float gloss = 1.0 - smoothstep(0.42, 0.62, rough);
                 env = mix(env, env * (1.0 - mirror.a) + mirror.rgb * 1.15, gloss);

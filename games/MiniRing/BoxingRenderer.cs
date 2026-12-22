@@ -168,14 +168,19 @@ public static class BoxingRenderer
         foreach (var view in game.Presses)
         {
             var half = view.Half;
+            var lamp = PressLamp(game, view);
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
+                view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
+            if (Venues.VenueStage.Move(game.Staging, view.Press.Name, view.Center, Quaternion.Identity, instances))
+            {
+                continue;
+            }
+
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
                 Matrix4x4.CreateScale(half * 2f) * Matrix4x4.CreateTranslation(view.Center), Vector3.Zero, view.Press.ColorVector));
             var rodHalf = new Vector3(MathF.Min(half.X, half.Z) * 0.18f, 4f, MathF.Min(half.X, half.Z) * 0.18f);
             var rodCenter = view.Center + new Vector3(0f, half.Y + rodHalf.Y, 0f);
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(rodHalf * 2f) * Matrix4x4.CreateTranslation(rodCenter), Vector3.Zero, PressRod));
-            var lamp = PressLamp(game, view);
-            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
-                view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
         }
     }
 
@@ -195,7 +200,7 @@ public static class BoxingRenderer
             var direction = view.Train.Direction;
             var platformSide = PlatformSide(game, view);
             var rotation = Matrix4x4.CreateFromQuaternion(view.Orientation);
-            if (view.Running)
+            if (view.Running && !Venues.VenueStage.Move(game.Staging, view.Train.Name, view.Center, view.Orientation, instances))
             {
                 var half = view.Half;
                 Matrix4x4 Box(Vector3 size, Vector3 offset) => Matrix4x4.CreateScale(size * 2f) * Matrix4x4.CreateTranslation(offset) * rotation * Matrix4x4.CreateTranslation(view.Center);

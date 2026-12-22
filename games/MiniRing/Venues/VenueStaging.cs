@@ -57,6 +57,9 @@ public sealed record VenueStaging
 
     public IReadOnlyList<StageModel> Models { get; init; } = [];
 
+    /// <summary>動く物（プレス・電車・鉄球。会場の物の名前）の見た目。位置は物の真ん中から、向きは物と一緒に動く。書かなければ今までの形のまま。</summary>
+    public IReadOnlyDictionary<string, StageMover> Movers { get; init; } = new Dictionary<string, StageMover>();
+
     public IReadOnlyList<StageLight> Lights { get; init; } = [];
 
     public IReadOnlyList<StageCity> Cities { get; init; } = [];
@@ -110,13 +113,13 @@ public sealed record VenueStaging
             surface.Validate(name, piece);
         }
 
-        foreach (var box in Boxes)
+        foreach (var box in Boxes.Concat(Movers.Values.SelectMany(m => m.Boxes)))
         {
             box.Validate(name, box.Name ?? "Boxes");
             Need(Triple(box.Center) && Triple(box.Half) && box.Half.All(h => h > 0f) && Repeats(box.Repeat), $"Boxes の {box.Name}: Center・Half（正）は数 3 つ、Repeat は [個数, dx, dy, dz] を 3 つまでです。");
         }
 
-        foreach (var model in Models)
+        foreach (var model in Models.Concat(Movers.Values.SelectMany(m => m.Models)))
         {
             Need(!string.IsNullOrWhiteSpace(model.Model) && Triple(model.Position) && (model.Tint is null || Triple(model.Tint)) && Repeats(model.Repeat) && model.Scale > 0f, $"Models の {model.Model}: Position は数 3 つ、Scale は正です。");
         }
@@ -326,6 +329,14 @@ public sealed record StageModel
     public float Wet { get; init; } = 1f;
 
     public float[][]? Repeat { get; init; }
+}
+
+/// <summary>動く物の見た目（当たりは変わらない）。</summary>
+public sealed record StageMover
+{
+    public IReadOnlyList<StageBox> Boxes { get; init; } = [];
+
+    public IReadOnlyList<StageModel> Models { get; init; } = [];
 }
 
 /// <summary>灯り。<see cref="Direction"/> があれば円錐（<see cref="Cone"/> は全体の開き [°]）。</summary>
