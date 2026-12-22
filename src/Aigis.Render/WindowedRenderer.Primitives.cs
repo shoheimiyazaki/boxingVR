@@ -392,7 +392,7 @@ public sealed unsafe partial class WindowedRenderer
 
         if (cinematic is not null)
         {
-            cinematic.Resolve(_commandBuffer, sceneExtent.Width, sceneExtent.Height);
+            cinematic.Resolve(_commandBuffer, new RenderViewport(0, 0, (int)sceneExtent.Width, (int)sceneExtent.Height));
             _voxels?.DrawTranslucentOnly(_commandBuffer, effectiveVoxels, viewProjection);
         }
         else
@@ -606,6 +606,13 @@ public sealed unsafe partial class WindowedRenderer
             scaledScene = true;
         }
 
+        // The cinematic path keeps one set of pictures, so it draws the first view (the match) and the small panes over it stay ordinary.
+        var mainRect = scaledScene ? ToScene(views[0].Viewport) : views[0].Viewport;
+        var cinematic = postProcess is null || views[0].IsOverlay
+            ? null
+            : PrepareCinematic(effectiveLighting.Environment, instances, effectiveVoxels, views[0].ViewProjection, views[0].Position,
+                new Extent2D((uint)mainRect.WidthPx, (uint)mainRect.HeightPx), scenePass.RenderPass);
+        cinematic?.Record(_commandBuffer);
         _vk.CmdBeginRenderPass(_commandBuffer, in scenePass, SubpassContents.Inline);
 
         var baseInstance = 0;
@@ -626,9 +633,18 @@ public sealed unsafe partial class WindowedRenderer
                 ClearAttachmentsWithin(_commandBuffer, sceneRect, clearColor);
             }
 
-            DrawPrimitiveDepthPrepass(_commandBuffer, packer, baseInstance);
-            DrawPrimitiveBatches(_commandBuffer, packer, baseInstance, i);
-            DrawVoxels(_commandBuffer, effectiveVoxels, view.ViewProjection);
+            if (i == 0 && cinematic is not null)
+            {
+                cinematic.Resolve(_commandBuffer, sceneRect);
+                _voxels?.DrawTranslucentOnly(_commandBuffer, effectiveVoxels, view.ViewProjection);
+            }
+            else
+            {
+                DrawPrimitiveDepthPrepass(_commandBuffer, packer, baseInstance);
+                DrawPrimitiveBatches(_commandBuffer, packer, baseInstance, i);
+                DrawVoxels(_commandBuffer, effectiveVoxels, view.ViewProjection);
+            }
+
             DrawPrimitiveXRayBatches(_commandBuffer, packer, baseInstance, i);
             DrawPrimitiveGlowBatches(_commandBuffer, packer, baseInstance, i);
             // Per view, with that view's camera: a decal is world geometry, so each split-screen

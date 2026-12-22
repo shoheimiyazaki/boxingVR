@@ -261,7 +261,7 @@ public sealed unsafe partial class HeadlessRenderer
         BeginScenePass(command, clearColor, postProcess);
         if (cinematic is not null)
         {
-            cinematic.Resolve(command, _width, _height);
+            cinematic.Resolve(command, new RenderViewport(0, 0, (int)_width, (int)_height));
             _voxels?.DrawTranslucentOnly(command, effectiveVoxels, viewProjection);
         }
         else

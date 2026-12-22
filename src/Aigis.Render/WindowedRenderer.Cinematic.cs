@@ -5,8 +5,8 @@ using Silk.NET.Vulkan;
 
 namespace Aigis.Render;
 
-/// <summary>The cinematic path in the windowed renderer; <c>HeadlessRenderer.Cinematic.cs</c> is its twin. One view a frame: a frame of
-/// several views draws on the ordinary path.</summary>
+/// <summary>The cinematic path in the windowed renderer; <c>HeadlessRenderer.Cinematic.cs</c> is its twin. One view a frame: of
+/// several views the first is cinematic, the panes over it draw on the ordinary path.</summary>
 public sealed unsafe partial class WindowedRenderer
 {
     private CinematicPipeline? _cinematic;

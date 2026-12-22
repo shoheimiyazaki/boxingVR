@@ -70,6 +70,9 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
     private BalanceStageCamera? _balanceCamera;
 
+    /// <summary>会場の見せ方（docs/STAGE_LOOK.md）を描く細かさ: 出力の画素のこの倍（縦横）で描いて縮める。動画は実時間でないので細かく描く。</summary>
+    private const float StageSupersample = 1.5f;
+
     /// <summary>会場（<c>--venue</c>、<see cref="VenueOption"/>）。null なら会場なし（部品の無い今までの部屋とリング）。</summary>
     public Venues.Venue? Venue { get; init; }
 
@@ -202,6 +205,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var redRing = redCharacter?.HudName ?? BotNames.RingNameOf(red.Name);
         var blueRing = blueCharacter?.HudName ?? BotNames.RingNameOf(blue.Name);
         using var game = new BoxingGame(seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
+        game.StageSupersample = StageSupersample;
         game.FlatBodies = Bare; // 見る AI 向け: 単色の体・傷だけ黄・部屋なし（描くだけ）
         setup?.Invoke(game);
         // テストの動画の画面（中継・顔の窓でない動画。docs/plans/TEST_VIDEO_HUD_DESIGN.md）: 描くだけで試合には触れない。
@@ -226,6 +230,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             rules: _rules, mood: _org.ArenaMood);
         if (stage is not null)
         {
+            stage.StageSupersample = StageSupersample;
             setup?.Invoke(stage);
         }
 
@@ -492,6 +497,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         {
                             var replayCorners = Staged(WithCharacters(Corners(red, blue, seed, redWear, blueWear, redWeapon, blueWeapon, s => blue.Create(s), s => red.Create(s), referee), redCharacter, blueCharacter));
                             replayGame = new BoxingGame(seed: seed, corners: replayCorners, rules: _rules, mood: _org.ArenaMood);
+                            replayGame.StageSupersample = StageSupersample;
                             setup?.Invoke(replayGame);
                         }
                     }

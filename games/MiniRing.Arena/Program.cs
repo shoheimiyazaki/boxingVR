@@ -190,7 +190,7 @@ try
         "footlag" => MiniRing.Arena.MotionTools.FootLagCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.FootLagCommand.OptionNames)),
         "balance" => MiniRing.Arena.MotionTools.BalanceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BalanceCommand.OptionNames)),
         "motionhuman" => MiniRing.Arena.MotionTools.MotionHuman.Run(Options.Parse(argv[1..], "dir", "out", "export", "trace")),
-        "recordbout" => RecordBoutCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seed", "tv", "out")),
+        "recordbout" => RecordBoutCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seed", "tv", "out", VenueOption.OptionName)),
         "bottrace" => MiniRing.Arena.MotionTools.BotTraceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BotTraceCommand.OptionNames)),
         "version" => Print(MiniRing.PhysicsVersions.Label),
         "tvdraft" => TvDraftCommand(Options.Parse(argv[1..], "events", "out", "org")),
@@ -3212,7 +3212,7 @@ static int TvScoutCommand(Options o)
 static int RecordBoutCommand(Options o)
 {
     var red = MiniRing.Bots.BotCatalog.Style(o.Get("red") ?? "champion");
-    var corners = MiniRing.Bots.BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red };
+    var corners = MiniRing.Bots.BotCatalog.Corners(o.Get("blue") ?? "swarmer") with { RedBotStyle = red, Venue = VenueOption.Get(o) };
     var seconds = o.Float("seconds", 60f, 1f);
     var tv = o.Get("tv") is "1" or "true" or "on";
     using var game = new MiniRing.BoxingGame(corners: corners.StartingAtCorners(), seed: o.Int("seed", 1), rules: tv ? MiniRing.MatchRules.Tv : null);

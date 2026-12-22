@@ -192,11 +192,10 @@ internal sealed unsafe partial class CinematicPipeline : IDisposable
 
     /// <summary>Draws the finished picture and its depth into the open scene pass.</summary>
     /// <param name="cmd">Recording, inside the pass given to <see cref="Prepare"/>.</param>
-    /// <param name="width">The pass's size.</param>
-    /// <param name="height">See <paramref name="width"/>.</param>
-    public void Resolve(CommandBuffer cmd, uint width, uint height)
+    /// <param name="area">Where in that pass the picture goes (the size given to <see cref="Prepare"/>).</param>
+    public void Resolve(CommandBuffer cmd, RenderViewport area)
     {
-        SetArea(cmd, width, height);
+        SetArea(cmd, area);
         _vk.CmdBindPipeline(cmd, PipelineBindPoint.Graphics, _pipelines["resolve"]);
         BindFrame(cmd);
         _vk.CmdDraw(cmd, 3, 1, 0, 0);
@@ -351,13 +350,13 @@ internal sealed unsafe partial class CinematicPipeline : IDisposable
             PClearValues = clears,
         };
         _vk.CmdBeginRenderPass(cmd, in begin, SubpassContents.Inline);
-        SetArea(cmd, width, height);
+        SetArea(cmd, new RenderViewport(0, 0, (int)width, (int)height));
     }
 
-    private void SetArea(CommandBuffer cmd, uint width, uint height)
+    private void SetArea(CommandBuffer cmd, RenderViewport area)
     {
-        var viewport = new Viewport { X = 0, Y = 0, Width = width, Height = height, MinDepth = 0, MaxDepth = 1 };
-        var scissor = new Rect2D(new Offset2D(0, 0), new Extent2D(width, height));
+        var viewport = new Viewport { X = area.XPx, Y = area.YPx, Width = area.WidthPx, Height = area.HeightPx, MinDepth = 0, MaxDepth = 1 };
+        var scissor = new Rect2D(new Offset2D(area.XPx, area.YPx), new Extent2D((uint)area.WidthPx, (uint)area.HeightPx));
         _vk.CmdSetViewport(cmd, 0, 1, &viewport);
         _vk.CmdSetScissor(cmd, 0, 1, &scissor);
     }
