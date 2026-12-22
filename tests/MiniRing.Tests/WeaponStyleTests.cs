@@ -134,7 +134,11 @@ public sealed class WeaponStyleTests
         Assert.AreEqual(1.408f, jin.WeaponStyle.ClubRange, "the club values are carried even when unused");
         Assert.AreSame(WeaponCatalog.Textbook(WeaponKind.Katana), WithWeaponBot("jin", "{}").WeaponStyle, "an empty education plays the textbook itself");
         // 2026-11-26: 迅・コンラートの教育は 1 振りの型の経路（Forms）と、コンラートは狙いの切り替え（AutoAim）だけ。
-        CharacterRosterTests.AssertWeaponTextbookPlusGround(WeaponCatalog.Textbook(WeaponKind.Katana), CharacterRoster.Get("jin").WeaponStyle, "jin");
+        // 2026-12-22: 迅は守り（Defense）と踏み込み（Lunge）を教育した（docs/WEAPON_DEFENSE.md §36）。ほかの値は教科書のまま。
+        var katana = WeaponCatalog.Textbook(WeaponKind.Katana);
+        var taught = CharacterRoster.Get("jin").WeaponStyle!;
+        Assert.AreNotEqual(katana.Defense, taught.Defense, "jin defends by his own education");
+        CharacterRosterTests.AssertWeaponTextbookPlusGround(katana, taught with { Defense = katana.Defense, Lunge = katana.Lunge }, "jin");
         CharacterRosterTests.AssertWeaponTextbookPlusGround(WeaponCatalog.Textbook(WeaponKind.Longsword), CharacterRoster.Get("konrad").WeaponStyle, "konrad");
         // 2026-11-24: ショーンの教育はとどめの経路（weaponBot.Ground）だけを持つ。
         CharacterRosterTests.AssertWeaponTextbookPlusGround(WeaponCatalog.Textbook(WeaponKind.WoodenClub), CharacterRoster.Get("sean").WeaponStyle, "sean");
