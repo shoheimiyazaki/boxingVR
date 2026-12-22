@@ -28,11 +28,17 @@
     {"Name": "rebar-stub-2", "Center": [-5.3, 0.3, 2.0], "Half": [0.01, 0.3, 0.01], "Color": [0.45, 0.28, 0.18], "Solid": false, "Look": "none"},
     {"Name": "rebar-stub-3", "Center": [5.4, 0.2, 2.0], "Half": [0.01, 0.2, 0.01], "Color": [0.45, 0.28, 0.18], "Solid": false, "Look": "none"},
     {"Name": "crane-mast", "Center": [2.2, 1.6, 7.6], "Half": [0.45, 5.25, 0.45], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
-    {"Name": "crane-jib", "Center": [2.2, 6.85, 4.0], "Half": [0.3, 0.3, 4.0], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
-    {"Name": "crane-cab", "Center": [2.2, 5.9, 8.4], "Half": [0.7, 0.6, 0.5], "Color": [0.9, 0.9, 0.85], "Solid": false},
     {"Name": "crane-jib-east", "Center": [9.45, 6.85, 4.0], "Half": [0.3, 0.3, 4.0], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
     {"Name": "crane-body", "Center": [2.2, -3.0, 7.6], "Half": [1.6, 0.5, 1.4], "Color": [0.95, 0.75, 0.15], "Solid": false, "Look": "steel", "Tile": 1.5},
-    {"Name": "crane-hook-block", "Center": [2.2, 6.4, 0.6], "Half": [0.12, 0.18, 0.12], "Color": [0.2, 0.2, 0.2], "Solid": false, "Look": "none"},
+    {"Name": "ceiling-column-1", "Center": [-5.9, 0.05, 2.45], "Half": [0.16, 3.55, 0.16], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-column-2", "Center": [-2.85, 0.05, 2.45], "Half": [0.16, 3.55, 0.16], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-column-3", "Center": [0.2, 0.05, 2.45], "Half": [0.16, 3.55, 0.16], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-beam-1", "Center": [-5.9, 3.75, 0.35], "Half": [0.12, 0.17, 2.25], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-beam-2", "Center": [-2.85, 3.75, 0.35], "Half": [0.12, 0.17, 2.25], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-beam-3", "Center": [0.2, 3.75, 0.35], "Half": [0.12, 0.17, 2.25], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-joist-1", "Center": [-2.85, 3.78, 1.95], "Half": [3.05, 0.13, 0.08], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-joist-2", "Center": [-2.85, 3.78, 0.65], "Half": [3.05, 0.13, 0.08], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
+    {"Name": "ceiling-joist-3", "Center": [-2.85, 3.78, -0.6], "Half": [3.05, 0.13, 0.08], "Color": [0.6, 0.59, 0.56], "Solid": false, "Material": "concrete", "Tile": 1},
     {"Name": "lot-1", "Center": [-120, -3.85, 0], "Half": [60.0, 0.05, 75.0], "Color": [0.42, 0.42, 0.43], "Solid": false, "Look": "asphalt", "Tile": 6},
     {"Name": "lot-2", "Center": [0, -3.85, 0], "Half": [60.0, 0.05, 75.0], "Color": [0.42, 0.42, 0.43], "Solid": false, "Look": "asphalt", "Tile": 6},
     {"Name": "lot-3", "Center": [120, -3.85, 0], "Half": [60.0, 0.05, 75.0], "Color": [0.42, 0.42, 0.43], "Solid": false, "Look": "asphalt", "Tile": 6},
@@ -89,7 +95,26 @@
     {"Name": "floor-x1-z3", "Center": [5.5, -0.075, 1.65], "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075, "Bond": "mortar"},
   ],
   "Swings": [
-    {"Name": "wrecking-ball", "Pivot": [2.2, 6.2, 0.6], "Length": 5.0, "Radius": 0.35, "Amplitude": 40, "Direction": [0.0, 1.0], "Start": -10, "Cell": 0.035},
+    {"Name": "wrecking-ball", "Pivot": [2.2, 6.2, 0.6], "Length": 5.0, "Radius": 0.35, "Amplitude": 40, "Direction": [0.0, 1.0], "Start": -10, "Cell": 0.035,
+     "Slew": {"Center": [2.2, 7.6], "Range": [-19, 13], "Speed": 5, "Dwell": [2, 6]}},
     {"Name": "floor-breaker", "Pivot": [9.45, 6.2, 0.0], "Length": 7.0, "Radius": 0.35, "Amplitude": 55, "Direction": [1.0, 0.0], "Start": 55, "Cell": 0.035}
-  ]
+  ],
+  // 崩れ（Collapse）: 西の上の階の床版の欠片（鉄筋コンクリート 1.1 × 1.1 × 0.15 m、約 440 kg）・鋼の梁（1.8 m、約 200 kg）・奥の背の高い壁（1.8 × 2.4 m、約 1.5 t）が、
+  // 種から引いた順と時刻に 1 つずつ離れる。前触れ（Warn 秒、種から引く）の間は支えが垂れて傾き、粉と小石がこぼれる。版と梁の底は床から 3.4 m: 頭まで約 0.55 s、5 m/s ほどで当たる。
+  "Collapse": {
+    "FirstAt": 7, "Interval": 7.5, "Jitter": 2.5, "Warn": [1.0, 2.3],
+    "Loads": [
+      {"Name": "ceiling-1", "Center": [-5.05, 3.48, -1.2], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [7, 0]},
+      {"Name": "ceiling-2", "Center": [-3.7, 3.48, 0.05], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [0, 8]},
+      {"Name": "ceiling-3", "Center": [-2.1, 3.48, -1.2], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [-7, 4]},
+      {"Name": "ceiling-4", "Center": [-0.65, 3.48, 0.05], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [6, -6]},
+      {"Name": "ceiling-5", "Center": [-2.1, 3.48, 0.05], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [0, -8]},
+      {"Name": "ceiling-6", "Center": [-3.7, 3.48, 1.3], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [8, 0]},
+      {"Name": "ceiling-7", "Center": [-0.65, 3.48, -1.2], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [-5, 7]},
+      {"Name": "ceiling-8", "Center": [-0.65, 3.48, 1.3], "Half": [0.55, 0.075, 0.55], "Sag": 0.12, "Lean": [5, 5]},
+      {"Name": "girder-1", "Center": [-3.9, 3.46, -1.2], "Half": [0.9, 0.06, 0.06], "Material": "steel", "YawDegrees": 90, "Cell": 0.04, "Sag": 0.1, "Lean": [0, 14]},
+      {"Name": "girder-2", "Center": [-1.4, 3.46, 0.7], "Half": [0.9, 0.06, 0.06], "Material": "steel", "YawDegrees": 90, "Cell": 0.04, "Sag": 0.1, "Lean": [0, -14]},
+      {"Name": "back-wall", "Center": [-2.0, 1.2, 2.1], "Half": [0.9, 1.2, 0.075], "Lean": [-6, 0], "Hinge": [0, -1.2, -0.075]}
+    ]
+  }
 }

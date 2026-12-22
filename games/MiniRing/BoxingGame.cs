@@ -403,6 +403,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         WeaponHits.Clear();
         SelfWeaponHits.Clear();
         SelfTouches.Clear();
+        SiteHits.Clear();
         _recentShatters.Clear();
         _recentLandings.Clear();
         _recentSwings.Clear();
@@ -439,6 +440,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var postStart = StepProfile.Begin();
         _messageTimer = MathF.Max(0f, _messageTimer - dt);
         var debrisStart = StepProfile.Begin();
+        StepCollapseEffects(dt);
         _debris.Step(dt, _recentLandings);
         StepProfile.End(StepProfile.Slot.PostDebris, debrisStart);
         _impacts.Step(dt);
@@ -688,6 +690,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         DetectHits();
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
+        ResolveSiteBlows();
         ResolvePlasma(dt);
         SplitDisconnectedWeapons();
         ResolveKicks();

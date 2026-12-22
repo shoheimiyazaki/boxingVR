@@ -74,7 +74,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 25;
+    public const int Version = 26;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>

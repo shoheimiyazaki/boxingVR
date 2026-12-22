@@ -1441,6 +1441,15 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// <summary>横のカメラが、2 人の真ん中からプレスの板へ向けて枠を広げる長さの上限 [m]。描画だけ。</summary>
     private const float PressInFrame = 4f;
 
+    /// <summary>横のカメラの見る点を、2 人の真ん中から下げる長さ [m]（足場の縁とその下を映す）。描画だけ。</summary>
+    private const float AimDrop = 0.9f;
+
+    /// <summary>横のカメラで、頭の点の上に残す余り [m]（頭の半分と少し）。描画だけ。</summary>
+    private const float HeadMargin = 0.25f;
+
+    /// <summary>横のカメラで、崩れかけた物の中心の上に残す余り [m]（画面の上端の表示に隠れない分）。描画だけ。</summary>
+    private const float LoadMargin = 0.7f;
+
     /// <summary>横のカメラの狙い: 見る点・引き・向き（なめらかにする前の値）。</summary>
     internal static (Vector3 Middle, float Reach, float Yaw) SideStageAim(BoxingGame game, Vector3 stageView, float scale)
     {
@@ -1460,16 +1469,33 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             (min, max) = (Vector3.Min(min, seen), Vector3.Max(max, seen));
         }
 
+        // 崩れかけた物（前触れの間と、落ちている間）も枠に入れる: 何が起きるかを、当たる前に見せる（§1.7）。遠い物は追わない。
+        var top = max.Y + HeadMargin;
+        foreach (var load in game.Loads)
+        {
+            var falling = load.Phase == LoadPhase.Released && load.Velocity.Length() > 1f;
+            var toLoad = load.Center - pair;
+            if ((load.Phase == LoadPhase.Warned || falling) && new Vector2(toLoad.X, toLoad.Z).Length() < PressInFrame)
+            {
+                (min, max) = (Vector3.Min(min, load.Center), Vector3.Max(max, load.Center));
+                top = MathF.Max(top, load.Center.Y + LoadMargin);
+            }
+        }
+
         var spread = MathF.Max(max.X - min.X, MathF.Max(max.Z - min.Z, (max.Y - min.Y) * 1.6f));
         var direction = CameraFollow.SideStageDirection(stageView, game.Cpu.ChestPosition - game.Player.ChestPosition, 0.52f);
         // 足場の広がり（端・下の足場）まで入る引き
-        return ((min + max) * 0.5f, MathF.Max(4.5f, (spread + 2.4f) / 1.1f) * scale, MathF.Atan2(direction.X, direction.Z));
+        var middle = (min + max) * 0.5f;
+        // 上端が枠に入る引き: 見る点（真ん中の AimDrop 下）から上端までの高さを、縦の画角の半分（22.5°）で割り、いちばん手前の点が目に近い分を足す。
+        var near = points.Max(p => Vector3.Dot(p - middle, direction with { Y = 0f }));
+        var tall = ((top - middle.Y + AimDrop) / MathF.Tan(22.5f * MathF.PI / 180f)) + MathF.Max(0f, near);
+        return (middle, MathF.Max(MathF.Max(4.5f, tall), (spread + 2.4f) / 1.1f) * scale, MathF.Atan2(direction.X, direction.Z));
     }
 
     /// <summary>横のカメラの目と見る点。見る点は 2 人の真ん中より 0.9 m 下、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。</summary>
     internal static (Vector3 Eye, Vector3 Target) SideStageEye(BoxingGame game, Vector3 middle, float reach, float yaw)
     {
-        var target = middle - new Vector3(0f, 0.9f, 0f);
+        var target = middle - new Vector3(0f, AimDrop, 0f);
         return (target + (new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)) * reach) + new Vector3(0f, (0.14f * reach) + (game.Venue?.ViewLift ?? 0f), 0f), target);
     }
 

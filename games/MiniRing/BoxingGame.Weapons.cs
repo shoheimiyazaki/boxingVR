@@ -2187,6 +2187,7 @@ public sealed partial class BoxingGame
 
         _recentCuts.Add(hit);
         Snapped(weapon, hit.SnappedA);
+        NoteSiteHit(weapon, victim, part, hit);
         if (HolderOf(weapon) == victim && part.FragmentOf is null)
         {
             SelfTouches.Add(new SelfTouchEvent(victim, weapon, part.Kind, hit.RemovedB.Count, hit.Point));
