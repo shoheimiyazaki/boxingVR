@@ -19,7 +19,7 @@ namespace MiniRing.Arena;
 internal static class OneCutLab
 {
     public static readonly string[] OptionNames =
-        ["gap", "char", "forms", "tune", "tune-set", "aim", "victims", "seed", "seeds", "jobs", "parallel", "out", "geom", "video", "slow", "width", "height", "fps"];
+        ["gap", "char", "forms", "tune", "tune-set", "aim", "victims", "seed", "seeds", "jobs", "parallel", "out", "geom", "video", "slow", "width", "height", "fps", "bridges"];
 
     /// <summary>始めに相手を立たせる距離 [m]（刀の間合い 1.0〜1.3 m の外。ここから試合のボットと同じ踏み込みで詰める）。</summary>
     private const float DefaultGap = 2.4f;
@@ -120,7 +120,7 @@ internal static class OneCutLab
 
     /// <summary>結末。<paramref name="NeckLeft"/> は首の脊髄の残り（0 = 断ち切った）。時刻は振りの始まりから、無ければ NaN。</summary>
     internal sealed record Result(SwordPractice.Outcome Swing, bool HeadOff, bool ArmOff, IReadOnlyList<string> Detached, IReadOnlyList<string> Broken, string? DeathCause, float DeathAt, float NeckLeft, float HeadAt,
-        IReadOnlyList<PartTouch> Touches, int EarlyCells, float StartGap, NeckMiss? Neck, float ArmAt, NeckPass? Pass, float ChestLeft)
+        IReadOnlyList<PartTouch> Touches, int EarlyCells, float StartGap, NeckMiss? Neck, float ArmAt, NeckPass? Pass, float ChestLeft, string Shoulders)
     {
         public bool Fatal => Swing.Dead;
     }
@@ -138,6 +138,13 @@ internal static class OneCutLab
     /// <summary>腕が胴から離れたか。胴ごと頭から離れた腕（<see cref="Beheaded"/>）は、胴につながったままなので数えない。</summary>
     internal static bool ArmSevered(Fighter f, Func<int, bool> gone) =>
         !gone(f.Parts.Pelvis) && f.AllParts.Any(id => gone(id) && f.KindOf(id) is BodyPartKind.UpperArm or BodyPartKind.Forearm);
+
+    /// <summary>肩をつなぐセルの組（<see cref="Voxels.BoxerBody.JointHeld"/>）の 残り/全部（胸の側・腕の側で失った組）。残りが 0 になると腕が落ちる。</summary>
+    private static string Shoulder(Voxels.BoxerBody body, int chest, int arm)
+    {
+        var (total, held, parentGone, childGone, holding) = body.JointPairs(chest, arm);
+        return string.Create(CultureInfo.InvariantCulture, $"{held}/{total}(胸{parentGone} 腕{childGone} 残る腕のセル {string.Join('+', holding.GroupBy(m => m).Select(g => $"材{g.Key}x{g.Count()}"))} {body.JointHold(chest, arm):0}N)");
+    }
 
     private static string NameOf(Fighter f, int id)
     {
@@ -166,6 +173,7 @@ internal static class OneCutLab
         var (near, entry, neckLocal) = ((NeckMiss?)null, (NeckMiss?)null, (Vector3?)null);
         NeckPass? pass = null;
         var (chestLeft, chestSolid) = (1f, (int?)null);
+        var shoulders = "-";
         List<string> detached = [];
         var (neckLeft, armOff, cause) = (1f, false, (string?)null);
         var outcome = SwordPractice.Swing(who, style, technique, job.Seed, SwordPractice.Victim(job.Victim), (game, t, active) =>
@@ -230,9 +238,14 @@ internal static class OneCutLab
                 neckLeft = grid.Initial(BoxerAnatomy.Cord) is > 0 and var n ? (float)grid.Remaining(BoxerAnatomy.Cord) / n : 0f;
             }
 
+            if (!armOff && foe.Voxels is { } body)
+            {
+                shoulders = $"L {Shoulder(body, foe.Parts.Chest, foe.Parts.RightUpperArm)} R {Shoulder(body, foe.Parts.Chest, foe.Parts.LeftUpperArm)}"; // Aigis の Right = 本人の左（NameOf）
+            }
+
             cause = foe.DeathCause;
         }, scene: far, aim: job.AimAt, asInMatch: far is not null);
-        return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near, armAt, pass, chestLeft);
+        return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near, armAt, pass, chestLeft, shoulders);
     }
 
     /// <summary>試合のボットと同じ組み立て（<see cref="FormSwordsman.Techniques(WeaponKind, float, float, IReadOnlyDictionary{string, FormTune}?, bool, IReadOnlyDictionary{string, MoveFile}?)"/>）で、技ファイルの経路と型の値を重ねる。</summary>
@@ -360,17 +373,23 @@ internal static class OneCutLab
         return [.. forms.SelectMany(f => o.List("victims", ["standard"]).SelectMany(v => seeds.Select(s => Make(f, f, o.Get("tune-set"), o.Get("aim"), v, s))))];
     }
 
-    private const string Header = "label,form,tempo,twist,lift,lean,reach,follow,pitch,extend,gain,inset,aim,victim,seed,swung,headOff,armOff,dead,cause,deathAt,headAt,armAt,neckLeft,chestLeft,detached,broken,tipPeak,edgeDeg,conEnd,cells,self,selfDown,early,startGap,stance,neckMiss,neckPass,touches";
+    private const string Header = "label,form,tempo,twist,lift,lean,reach,follow,pitch,extend,gain,inset,aim,victim,seed,swung,headOff,armOff,dead,cause,deathAt,headAt,armAt,neckLeft,chestLeft,detached,broken,tipPeak,edgeDeg,conEnd,cells,self,selfDown,early,startGap,stance,neckMiss,neckPass,shoulders,touches";
 
     private static string Row(Job j, Result r) => string.Create(CultureInfo.InvariantCulture,
         $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Tune.Tilt:0.###},{j.Style.Aim.Extend:0.###},{j.Style.Aim.Gain:0.###},{j.Style.Aim.Inset:0.###},{j.AimAt?.ToString() ?? "-"},{j.Victim},{j.Seed},"
         + $"{(r.Swing.Swung ? 1 : 0)},{(r.HeadOff ? 1 : 0)},{(r.ArmOff ? 1 : 0)},{(r.Fatal ? 1 : 0)},{r.DeathCause ?? "-"},{r.DeathAt:0.00},{r.HeadAt:0.00},{r.ArmAt:0.00},{r.NeckLeft:0.00},{r.ChestLeft:0.00},{string.Join(' ', r.Detached)},{string.Join(' ', r.Broken)},"
-        + $"{r.Swing.TipPeak:0.0},{r.Swing.EdgeDeg:0},{r.Swing.ConsciousnessEnd:0.00},{r.Swing.Cells},{r.Swing.SelfCells},{(r.Swing.SelfDown ? 1 : 0)},{r.EarlyCells},{r.StartGap:0.00},{(j.Style.Stance is { } g ? string.Create(CultureInfo.InvariantCulture, $"raise{g.Raise:0.##}/tilt{g.Tilt:0.##}/turn{g.Turn:0.##}/yaw{g.Yaw:0.##}") : "-")},{r.Neck?.ToString() ?? "-"},{r.Pass?.ToString() ?? "-"},\"{string.Join("; ", r.Touches)}\"");
+        + $"{r.Swing.TipPeak:0.0},{r.Swing.EdgeDeg:0},{r.Swing.ConsciousnessEnd:0.00},{r.Swing.Cells},{r.Swing.SelfCells},{(r.Swing.SelfDown ? 1 : 0)},{r.EarlyCells},{r.StartGap:0.00},{(j.Style.Stance is { } g ? string.Create(CultureInfo.InvariantCulture, $"raise{g.Raise:0.##}/tilt{g.Tilt:0.##}/turn{g.Turn:0.##}/yaw{g.Yaw:0.##}") : "-")},{r.Neck?.ToString() ?? "-"},{r.Pass?.ToString() ?? "-"},{r.Shoulders},\"{string.Join("; ", r.Touches)}\"");
 
     public static int Command(Options o)
     {
         ArgumentNullException.ThrowIfNull(o);
         var who = CharacterRoster.Get(o.Get("char") ?? "jin");
+        if (o.Get("bridges") is { } bridges)
+        {
+            // 関節のつなぎ（部位の継ぎ目の隙間にも当たりを置く。試合は既定で切: 重い）を入れて比べる。
+            BoxingGame.DefaultJointBridges = bridges != "off";
+        }
+
         var jobs = JobsFrom(o, who);
         if (o.Get("video") is { } video)
         {

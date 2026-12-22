@@ -206,6 +206,13 @@ public sealed partial class BoxerBody
         return false;
     }
 
+    /// <summary>計測用（結果には響かない）: <see cref="JointHeld"/> の組の数と、残っている組・親の側のセルが無い組・子の側のセルが無い組・残っている組の子の側のセルの材質。</summary>
+    internal (int Total, int Held, int ParentGone, int ChildGone, byte[] Holding) JointPairs(int parent, int child) =>
+        _jointContacts.TryGetValue((parent, child), out var pairs)
+            ? (pairs.Length, pairs.Count(p => p.Held), pairs.Count(p => p.ParentLayer.Grid.MaterialAt(p.ParentCell) == 0), pairs.Count(p => p.ChildLayer.Grid.MaterialAt(p.ChildCell) == 0),
+                [.. pairs.Where(p => p.Held).Select(p => (p.ChildLayer, p.ChildCell)).Distinct().Select(c => c.ChildLayer.Grid.MaterialAt(c.ChildCell))])
+            : (0, 0, 0, 0, []);
+
     /// <summary>
     /// 関節（親 <paramref name="parent"/>・子 <paramref name="child"/>）を、組織がちぎれずに耐える力 [N]（保持力）: 作ったときに関節で接していた
     /// セルの組のうち、両方が残っている**肉**（皮膚・筋肉・靭帯。骨の端どうしは関節をつなぐ物ではない）のセルが、関節をまたいで持つ断面の
