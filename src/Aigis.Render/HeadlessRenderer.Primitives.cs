@@ -167,6 +167,7 @@ public sealed unsafe partial class HeadlessRenderer
     {
         // Before any command is recorded: a bad value must fail the call, not leave a frame half-begun.
         postProcess?.Validate();
+        lighting?.Environment?.Validate();
         EnsureBoxPipeline(); // shared cube mesh, box frag shader module, lighting descriptor set.
         EnsurePrimitiveMeshes();
         EnsurePrimitiveInstancedPipeline();
@@ -253,10 +254,23 @@ public sealed unsafe partial class HeadlessRenderer
             }
         }
 
+        // A place with an environment draws its opaque scene on the deferred HDR path (Cinematic/) and hands colour and depth to
+        // this pass; everything after the opaque scene is the same either way.
+        var cinematic = PrepareCinematic(effectiveLighting.Environment, instances, effectiveVoxels, viewProjection, eye, postProcess);
+        cinematic?.Record(command);
         BeginScenePass(command, clearColor, postProcess);
-        DrawPrimitiveDepthPrepass(command);
-        DrawPrimitiveBatches(command);
-        DrawVoxels(command, effectiveVoxels, viewProjection);
+        if (cinematic is not null)
+        {
+            cinematic.Resolve(command, _width, _height);
+            _voxels?.DrawTranslucentOnly(command, effectiveVoxels, viewProjection);
+        }
+        else
+        {
+            DrawPrimitiveDepthPrepass(command);
+            DrawPrimitiveBatches(command);
+            DrawVoxels(command, effectiveVoxels, viewProjection);
+        }
+
         DrawMeshes(command, effectiveMeshes, viewProjection);
         DrawPrimitiveXRayBatches(command);
         DrawPrimitiveGlowBatches(command);

@@ -176,6 +176,7 @@ try
         "simplify" => SimplifyCommand.Run(Options.Parse(argv[1..], "variants", "scenes", "seeds", "seconds", "parallel", "out")),
         "ladder" => LadderCommand(Options.Parse(argv[1..], "mode", "weapon", "ramp", "speed", "rungs", "repeats", "series", "align", "selffactor", "otherfactor", "out")),
         "venuebout" => VenueBout.Run(Options.Parse(argv[1..], "red", "blue", "bouts", "seconds", "seed", "blind", "verbose", "frames", "out", VenueOption.OptionName)),
+        "stageshot" => StageShot.Run(Options.Parse(argv[1..], StageShot.OptionNames)),
         "falllab" => FallLab.Run(Options.Parse(argv[1..], "heights", "materials", "seeds", "after", "out", "verbose", "rupture")),
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "out")),

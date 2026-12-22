@@ -57,8 +57,12 @@ public static class BoxingRenderer
         lines.Clear();
         instances.AddRange(game.Ring.Visuals);
         // 会場の部品と景色（物理の空間。リングと同じく後で表示の空間へ移す）: 材質の面を貼り、当たりの無い景色を足す（Venues.VenueLook、描画だけ）。
+        // 見せ方（Venues.VenueStaging）のある会場は、そちらの見た目と飾りを使う。
+        var staging = game.Staging;
         instances.AddRange(game.Venue is { } venue && !game.FlatBodies
-            ? Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
+            ? staging is not null
+                ? Venues.VenueStage.Dress(venue, staging, game.VenueVisuals, game.Ring.SurfaceCenter)
+                : Venues.VenueLook.Dress(venue, game.VenueVisuals, game.Ring.SurfaceCenter, ArenaLook.BackgroundOf(game))
             : game.VenueVisuals);
         AddPresses(game, instances); // 動くプレスの板と予告のランプ
         AddTrains(game, instances); // 線路を走る電車とホームの警報灯（段 S2）
@@ -71,6 +75,11 @@ public static class BoxingRenderer
 
         var roomEnd = instances.Count;
         FillArena(game, showTargetGhosts, instances, lines);
+        if (staging is not null)
+        {
+            instances.RemoveAll(i => i.Material == MaterialKind.ShadowCastOnly); // この描き方ではボクセルが自分で影を落とす（囲む箱の影は要らない）
+        }
+
         var display = DisplaySpace.Standard;
         display.Instances(instances, 0, roomStart);
         display.Instances(instances, roomEnd, instances.Count);
@@ -140,6 +149,20 @@ public static class BoxingRenderer
     /// <summary>
     /// 会場のプレス（物理の空間）: 動く板、板から上へ伸びるピストンの棒（上がりきった高さまで）、板の横の予告のランプ（予告の間だけ赤く光る）。描画だけ。
     /// </summary>
+    /// <summary>プレスの予告のランプの位置。</summary>
+    internal static Vector3 PressLamp(BoxingGame game, PressView view) =>
+        view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + view.Half.Y + 0.25f } + new Vector3(view.Half.X + 0.25f, 0f, 0f);
+
+    /// <summary>電車から見たホームの側（水平の単位の向き）。</summary>
+    internal static Vector3 PlatformSide(BoxingGame game, TrainView view)
+    {
+        var direction = view.Train.Direction;
+        var toSurface = game.Ring.SurfaceCenter - view.Gate;
+        toSurface -= direction * Vector3.Dot(toSurface, direction);
+        toSurface.Y = 0f;
+        return toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
+    }
+
     private static void AddPresses(BoxingGame game, List<PrimitiveInstance> instances)
     {
         foreach (var view in game.Presses)
@@ -150,7 +173,7 @@ public static class BoxingRenderer
             var rodHalf = new Vector3(MathF.Min(half.X, half.Z) * 0.18f, 4f, MathF.Min(half.X, half.Z) * 0.18f);
             var rodCenter = view.Center + new Vector3(0f, half.Y + rodHalf.Y, 0f);
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(rodHalf * 2f) * Matrix4x4.CreateTranslation(rodCenter), Vector3.Zero, PressRod));
-            var lamp = view.Center with { Y = view.Press.CenterVector.Y + game.Ring.SurfaceCenter.Y + half.Y + 0.25f } + new Vector3(half.X + 0.25f, 0f, 0f);
+            var lamp = PressLamp(game, view);
             instances.Add(new PrimitiveInstance(PrimitiveKind.Cube, Matrix4x4.CreateScale(0.22f) * Matrix4x4.CreateTranslation(lamp), Vector3.Zero,
                 view.Lamp ? LampOn : LampOff, view.Lamp ? MaterialKind.Emissive : MaterialKind.Standard));
         }
@@ -170,10 +193,7 @@ public static class BoxingRenderer
         foreach (var view in game.Trains)
         {
             var direction = view.Train.Direction;
-            var toSurface = game.Ring.SurfaceCenter - view.Gate;
-            toSurface -= direction * Vector3.Dot(toSurface, direction);
-            toSurface.Y = 0f;
-            var platformSide = toSurface.LengthSquared() > 1e-6f ? Vector3.Normalize(toSurface) : Vector3.UnitZ;
+            var platformSide = PlatformSide(game, view);
             var rotation = Matrix4x4.CreateFromQuaternion(view.Orientation);
             if (view.Running)
             {

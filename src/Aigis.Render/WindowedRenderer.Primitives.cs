@@ -261,6 +261,7 @@ public sealed unsafe partial class WindowedRenderer
         // Before the fence is reset and an image acquired: a bad value thrown mid-frame would leave the
         // fence unsignalled and freeze every later frame.
         postProcess?.Validate();
+        lighting?.Environment?.Validate();
         EnsurePrimitivePipeline();
         EnsureShadowPipeline();
         EnsureLinePipeline();
@@ -375,6 +376,11 @@ public sealed unsafe partial class WindowedRenderer
             sceneInfo.RenderArea = new Rect2D(new Offset2D(0, 0), sceneExtent);
         }
 
+        // A place with an environment draws its opaque scene on the deferred HDR path (Cinematic/); see HeadlessRenderer's note.
+        var cinematic = postProcess is null
+            ? null
+            : PrepareCinematic(effectiveLighting.Environment, instances, effectiveVoxels, viewProjection, eye, sceneExtent, sceneInfo.RenderPass);
+        cinematic?.Record(_commandBuffer);
         _vk.CmdBeginRenderPass(_commandBuffer, in sceneInfo, SubpassContents.Inline);
 
         var viewport = new Viewport { X = 0, Y = 0, Width = _swapchainExtent.Width, Height = _swapchainExtent.Height, MinDepth = 0, MaxDepth = 1 };
@@ -384,9 +390,18 @@ public sealed unsafe partial class WindowedRenderer
         _vk.CmdSetViewport(_commandBuffer, 0, 1, &sceneViewport);
         _vk.CmdSetScissor(_commandBuffer, 0, 1, &sceneScissor);
 
-        DrawPrimitiveDepthPrepass(_commandBuffer, _primitivePacker, 0);
-        DrawPrimitiveBatches(_commandBuffer);
-        DrawVoxels(_commandBuffer, effectiveVoxels, viewProjection);
+        if (cinematic is not null)
+        {
+            cinematic.Resolve(_commandBuffer, sceneExtent.Width, sceneExtent.Height);
+            _voxels?.DrawTranslucentOnly(_commandBuffer, effectiveVoxels, viewProjection);
+        }
+        else
+        {
+            DrawPrimitiveDepthPrepass(_commandBuffer, _primitivePacker, 0);
+            DrawPrimitiveBatches(_commandBuffer);
+            DrawVoxels(_commandBuffer, effectiveVoxels, viewProjection);
+        }
+
         DrawPrimitiveXRayBatches(_commandBuffer, _primitivePacker, 0);
         DrawPrimitiveGlowBatches(_commandBuffer, _primitivePacker, 0);
         WriteGpuTimestamp(_commandBuffer, RenderPhaseProfiler.GpuPhase.Primitives);

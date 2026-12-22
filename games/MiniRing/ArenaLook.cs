@@ -158,6 +158,19 @@ public static class ArenaLook
     /// <summary>画面（動画・デスクトップ）用の仕上げ。</summary>
     public static PostProcessSettings ScreenFinish { get; } = Finish(vignette: 0.5f);
 
+    /// <summary>見せ方のある会場の仕上げ: 露出・色・にじみ・隅の陰りはもう付いている（Aigis.Render.Cinematic）ので、周辺減光と、後から足す粒と刃のにじみだけ。</summary>
+    public static PostProcessSettings StageFinish(float vignette) => Finish(vignette) with
+    {
+        BloomThreshold = 0.9f,
+        BloomIntensity = 0.22f,
+        BloomRadiusPixels = 18f,
+        Saturation = 1f,
+        Contrast = 1f,
+        Warmth = 0f,
+        Exposure = 1f,
+        AmbientOcclusion = 0f,
+    };
+
     /// <summary>画面用の仕上げを、団体の雰囲気（隅の陰りと露出）で作る。<see cref="ArenaMood.Default"/> なら <see cref="ScreenFinish"/> と同じ値。</summary>
     public static PostProcessSettings ScreenFinishFor(ArenaMood mood)
     {

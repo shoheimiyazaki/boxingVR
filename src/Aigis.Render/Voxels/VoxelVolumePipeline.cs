@@ -328,6 +328,135 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         DrawTranslucent(cmd, _blendPipeline, draws, viewProjection);
     }
 
+    // ---- the cinematic path (Aigis.Render.Cinematic) ---------------------------------------------
+
+    private Pipeline _cinematicPipeline;
+    private Pipeline _shadowPipeline;
+    private PipelineLayout _cinematicLayout;
+    private ShaderModule _cinematicFrag;
+    private ShaderModule _shadowVert;
+    private ShaderModule _shadowFrag;
+
+    /// <summary>Makes the two pipelines the cinematic path draws bodies with: surfaces into its buffers, depth into its shadow maps.
+    /// The volumes themselves are the ones this class already holds.</summary>
+    /// <param name="surfaces">Its three-colour pass.</param>
+    /// <param name="shadows">Its depth-only pass.</param>
+    /// <param name="frameLayout">Its frame block, bound as set 1.</param>
+    /// <param name="surfaceFragment">SPIR-V.</param>
+    /// <param name="shadowVertex">SPIR-V.</param>
+    /// <param name="shadowFragment">SPIR-V.</param>
+    public void PrepareCinematic(RenderPass surfaces, RenderPass shadows, DescriptorSetLayout frameLayout, uint[] surfaceFragment, uint[] shadowVertex, uint[] shadowFragment)
+    {
+        if (!_ready || _cinematicPipeline.Handle != 0)
+        {
+            return;
+        }
+
+        _cinematicFrag = CreateShaderModule(surfaceFragment);
+        _shadowVert = CreateShaderModule(shadowVertex);
+        _shadowFrag = CreateShaderModule(shadowFragment);
+        var layouts = stackalloc DescriptorSetLayout[2] { _setLayout, frameLayout };
+        var pushRange = new PushConstantRange { StageFlags = ShaderStageFlags.VertexBit, Offset = 0, Size = (uint)sizeof(Push) };
+        var layoutInfo = new PipelineLayoutCreateInfo { SType = StructureType.PipelineLayoutCreateInfo, SetLayoutCount = 2, PSetLayouts = layouts, PushConstantRangeCount = 1, PPushConstantRanges = &pushRange };
+        Check(_vk.CreatePipelineLayout(_device, in layoutInfo, null, out _cinematicLayout), "CreatePipelineLayout(voxel cinematic)");
+        _cinematicPipeline = CreateOpaque(_vert, _cinematicFrag, surfaces, 3, bias: false);
+        _shadowPipeline = CreateOpaque(_shadowVert, _shadowFrag, shadows, 0, bias: true);
+    }
+
+    private Pipeline CreateOpaque(ShaderModule vertex, ShaderModule fragment, RenderPass pass, int colours, bool bias)
+    {
+        var entry = (byte*)SilkMarshal.StringToPtr("main");
+        try
+        {
+            var stages = stackalloc PipelineShaderStageCreateInfo[2];
+            stages[0] = new PipelineShaderStageCreateInfo { SType = StructureType.PipelineShaderStageCreateInfo, Stage = ShaderStageFlags.VertexBit, Module = vertex, PName = entry };
+            stages[1] = new PipelineShaderStageCreateInfo { SType = StructureType.PipelineShaderStageCreateInfo, Stage = ShaderStageFlags.FragmentBit, Module = fragment, PName = entry };
+            var vertexInput = new PipelineVertexInputStateCreateInfo { SType = StructureType.PipelineVertexInputStateCreateInfo };
+            var inputAssembly = new PipelineInputAssemblyStateCreateInfo { SType = StructureType.PipelineInputAssemblyStateCreateInfo, Topology = PrimitiveTopology.TriangleList };
+            var viewportState = new PipelineViewportStateCreateInfo { SType = StructureType.PipelineViewportStateCreateInfo, ViewportCount = 1, ScissorCount = 1 };
+            var dynamicStates = stackalloc DynamicState[2] { DynamicState.Viewport, DynamicState.Scissor };
+            var dynamicState = new PipelineDynamicStateCreateInfo { SType = StructureType.PipelineDynamicStateCreateInfo, DynamicStateCount = 2, PDynamicStates = dynamicStates };
+            var rasterizer = new PipelineRasterizationStateCreateInfo { SType = StructureType.PipelineRasterizationStateCreateInfo, PolygonMode = PolygonMode.Fill, CullMode = CullModeFlags.None, FrontFace = FrontFace.CounterClockwise, LineWidth = 1f, DepthBiasEnable = bias, DepthBiasConstantFactor = 1f, DepthBiasSlopeFactor = 1.5f };
+            var multisample = new PipelineMultisampleStateCreateInfo { SType = StructureType.PipelineMultisampleStateCreateInfo, RasterizationSamples = SampleCountFlags.Count1Bit, MinSampleShading = 1f };
+            var depthStencil = new PipelineDepthStencilStateCreateInfo { SType = StructureType.PipelineDepthStencilStateCreateInfo, DepthTestEnable = true, DepthWriteEnable = true, DepthCompareOp = CompareOp.LessOrEqual };
+            var attachments = stackalloc PipelineColorBlendAttachmentState[3];
+            for (var i = 0; i < colours; i++)
+            {
+                attachments[i] = new PipelineColorBlendAttachmentState { ColorWriteMask = ColorComponentFlags.RBit | ColorComponentFlags.GBit | ColorComponentFlags.BBit | ColorComponentFlags.ABit };
+            }
+
+            var colorBlend = new PipelineColorBlendStateCreateInfo { SType = StructureType.PipelineColorBlendStateCreateInfo, AttachmentCount = (uint)colours, PAttachments = attachments };
+            var info = new GraphicsPipelineCreateInfo
+            {
+                SType = StructureType.GraphicsPipelineCreateInfo,
+                StageCount = 2,
+                PStages = stages,
+                PVertexInputState = &vertexInput,
+                PInputAssemblyState = &inputAssembly,
+                PViewportState = &viewportState,
+                PRasterizationState = &rasterizer,
+                PMultisampleState = &multisample,
+                PDepthStencilState = &depthStencil,
+                PColorBlendState = &colorBlend,
+                PDynamicState = &dynamicState,
+                Layout = _cinematicLayout,
+                RenderPass = pass,
+            };
+            Check(_vk.CreateGraphicsPipelines(_device, default, 1, in info, null, out var pipeline), "CreateGraphicsPipelines(voxel cinematic)");
+            return pipeline;
+        }
+        finally
+        {
+            SilkMarshal.Free((nint)entry);
+        }
+    }
+
+    /// <summary>Draws the opaque bodies into the cinematic path's surface buffers.</summary>
+    public void DrawCinematic(CommandBuffer cmd, IReadOnlyList<VoxelVolumeDraw> draws, Matrix4x4 viewProjection, DescriptorSet frame)
+    {
+        if (draws.Count == 0 || _cinematicPipeline.Handle == 0)
+        {
+            return;
+        }
+
+        _vk.CmdBindPipeline(cmd, PipelineBindPoint.Graphics, _cinematicPipeline);
+        _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _cinematicLayout, 1, 1, &frame, 0, null);
+        foreach (var draw in draws)
+        {
+            if (!draw.IsTranslucent)
+            {
+                DrawOne(cmd, draw, viewProjection, _cinematicLayout);
+            }
+        }
+    }
+
+    /// <summary>Draws bodies' depth into one of the cinematic path's shadow maps.</summary>
+    public void DrawShadow(CommandBuffer cmd, IReadOnlyList<VoxelVolumeDraw> draws, Matrix4x4 viewProjection)
+    {
+        if (draws.Count == 0 || _shadowPipeline.Handle == 0)
+        {
+            return;
+        }
+
+        _vk.CmdBindPipeline(cmd, PipelineBindPoint.Graphics, _shadowPipeline);
+        foreach (var draw in draws)
+        {
+            DrawOne(cmd, draw, viewProjection, _cinematicLayout);
+        }
+    }
+
+    /// <summary>Draws only the translucent bodies (the cinematic path has drawn the rest).</summary>
+    public void DrawTranslucentOnly(CommandBuffer cmd, IReadOnlyList<VoxelVolumeDraw> draws, Matrix4x4 viewProjection)
+    {
+        if (!_ready || !draws.Any(d => d.IsTranslucent))
+        {
+            return;
+        }
+
+        DrawTranslucent(cmd, _depthOnlyPipeline, draws, viewProjection);
+        DrawTranslucent(cmd, _blendPipeline, draws, viewProjection);
+    }
+
     private void DrawTranslucent(CommandBuffer cmd, Pipeline pipeline, IReadOnlyList<VoxelVolumeDraw> draws, Matrix4x4 viewProjection)
     {
         _vk.CmdBindPipeline(cmd, PipelineBindPoint.Graphics, pipeline);
@@ -340,7 +469,9 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         }
     }
 
-    private void DrawOne(CommandBuffer cmd, in VoxelVolumeDraw draw, Matrix4x4 viewProjection)
+    private void DrawOne(CommandBuffer cmd, in VoxelVolumeDraw draw, Matrix4x4 viewProjection) => DrawOne(cmd, draw, viewProjection, _layout);
+
+    private void DrawOne(CommandBuffer cmd, in VoxelVolumeDraw draw, Matrix4x4 viewProjection, PipelineLayout layout)
     {
         if (!_resident.TryGetValue(draw.Volume, out var resident))
         {
@@ -348,9 +479,9 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
         }
 
         var set = resident.Set;
-        _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, _layout, 0, 1, &set, 0, null);
+        _vk.CmdBindDescriptorSets(cmd, PipelineBindPoint.Graphics, layout, 0, 1, &set, 0, null);
         var push = Push.For(viewProjection, draw.CellToWorld, draw.Opacity, draw.Shade);
-        _vk.CmdPushConstants(cmd, _layout, ShaderStageFlags.VertexBit, 0, (uint)sizeof(Push), &push);
+        _vk.CmdPushConstants(cmd, layout, ShaderStageFlags.VertexBit, 0, (uint)sizeof(Push), &push);
         _vk.CmdDraw(cmd, (uint)(draw.Volume.CellCount * 36), 1, 0, 0);
     }
 
@@ -758,12 +889,20 @@ internal sealed unsafe class VoxelVolumePipeline : IDisposable
             _vk.DestroySampler(_device, _sampler, null);
         }
 
-        foreach (var pipeline in new[] { _pipeline, _depthOnlyPipeline, _blendPipeline })
+        foreach (var pipeline in new[] { _pipeline, _depthOnlyPipeline, _blendPipeline, _cinematicPipeline, _shadowPipeline })
         {
             if (pipeline.Handle != 0)
             {
                 _vk.DestroyPipeline(_device, pipeline, null);
             }
+        }
+
+        if (_cinematicLayout.Handle != 0)
+        {
+            _vk.DestroyPipelineLayout(_device, _cinematicLayout, null);
+            _vk.DestroyShaderModule(_device, _cinematicFrag, null);
+            _vk.DestroyShaderModule(_device, _shadowVert, null);
+            _vk.DestroyShaderModule(_device, _shadowFrag, null);
         }
 
         if (_layout.Handle != 0)

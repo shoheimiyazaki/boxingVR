@@ -22,8 +22,7 @@ public sealed unsafe partial class HeadlessRenderer
             return;
         }
 
-        _postProcess ??= new PostProcessPipeline(_vk, _physicalDevice, _device);
-        _postProcess.Prepare(_boxRenderPass, ColorFormat, DepthFormat, _width, _height, dynamicViewport: false);
+        var post = PreparePostProcess();
 
         var clears = stackalloc ClearValue[2];
         clears[0] = new ClearValue { Color = new ClearColorValue(clearColor.X, clearColor.Y, clearColor.Z, clearColor.W) };
@@ -31,13 +30,20 @@ public sealed unsafe partial class HeadlessRenderer
         var info = new RenderPassBeginInfo
         {
             SType = StructureType.RenderPassBeginInfo,
-            RenderPass = _postProcess.SceneRenderPass,
-            Framebuffer = _postProcess.SceneFramebuffer,
+            RenderPass = post.SceneRenderPass,
+            Framebuffer = post.SceneFramebuffer,
             RenderArea = new Rect2D(new Offset2D(0, 0), new Extent2D(_width, _height)),
             ClearValueCount = 2,
             PClearValues = clears,
         };
         _vk.CmdBeginRenderPass(cmd, in info, SubpassContents.Inline);
+    }
+
+    private PostProcessPipeline PreparePostProcess()
+    {
+        _postProcess ??= new PostProcessPipeline(_vk, _physicalDevice, _device);
+        _postProcess.Prepare(_boxRenderPass, ColorFormat, DepthFormat, _width, _height, dynamicViewport: false);
+        return _postProcess;
     }
 
     /// <summary>Closes the scene pass and opens the ordinary one with the finished picture already in

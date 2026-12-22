@@ -1408,16 +1408,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     private (Matrix4x4 ViewProjection, Vector3 Eye) SideStageCamera(BoxingGame game, Vector3 stageView, int frame)
     {
-        var floor = game.Ring.SurfaceHeight - 4f;
-        Vector3 Kept(Vector3 p) => p with { Y = MathF.Max(p.Y, floor) };
-        Vector3[] points = [Kept(game.Player.HeadPosition), Kept(game.Player.PelvisPosition), Kept(game.Cpu.HeadPosition), Kept(game.Cpu.PelvisPosition)];
-        var min = points.Aggregate(Vector3.Min);
-        var max = points.Aggregate(Vector3.Max);
-        var mid = (min + max) * 0.5f;
-        var spread = MathF.Max(max.X - min.X, MathF.Max(max.Z - min.Z, (max.Y - min.Y) * 1.6f));
-        var reach = MathF.Max(4.5f, (spread + 2.4f) / 1.1f) * cameraScale; // 足場の広がり（端・下の足場）まで入る引き
-        var direction = CameraFollow.SideStageDirection(stageView, game.Cpu.ChestPosition - game.Player.ChestPosition, 0.52f);
-        var sideYaw = MathF.Atan2(direction.X, direction.Z);
+        var (mid, reach, sideYaw) = SideStageAim(game, stageView, cameraScale);
         var continuing = frame == _mainFrame + 1;
         _mainFrame = frame;
         if (!continuing)
@@ -1433,13 +1424,33 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         }
 
         // 見る点を 2 人の真ん中より 0.9 m 下げ、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。
-        var target = _mainMid - new Vector3(0f, 0.9f, 0f);
-        var eye = target + (new Vector3(MathF.Sin(_mainYaw), 0f, MathF.Cos(_mainYaw)) * _mainReach) + new Vector3(0f, (0.14f * _mainReach) + (game.Venue?.ViewLift ?? 0f), 0f);
+        var (eye, target) = SideStageEye(game, _mainMid, _mainReach, _mainYaw);
         // 手前の柱・梁・壁が 2 人を隠すなら、隠れなくなるまで目を上げる（見た目だけ。急に跳ばないよう時定数で追う）。
         var need = CameraFollow.OcclusionLift(eye, [game.Player.ChestPosition, game.Cpu.ChestPosition, _mainMid], OccludersOf(game), 0.25f, 0.6f * _mainReach);
         _occlusionLift = continuing ? _occlusionLift + ((need - _occlusionLift) * CameraFollow.Blend(need > _occlusionLift ? 4f : 0.8f, 1f / fps)) : need;
         eye += new Vector3(0f, _occlusionLift, 0f);
         return DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.05f, 160f); // 遠景のビル（〜400 m 先）まで映す
+    }
+
+    /// <summary>横のカメラの狙い: 見る点・引き・向き（なめらかにする前の値）。</summary>
+    internal static (Vector3 Middle, float Reach, float Yaw) SideStageAim(BoxingGame game, Vector3 stageView, float scale)
+    {
+        var floor = game.Ring.SurfaceHeight - 4f;
+        Vector3 Kept(Vector3 p) => p with { Y = MathF.Max(p.Y, floor) };
+        Vector3[] points = [Kept(game.Player.HeadPosition), Kept(game.Player.PelvisPosition), Kept(game.Cpu.HeadPosition), Kept(game.Cpu.PelvisPosition)];
+        var min = points.Aggregate(Vector3.Min);
+        var max = points.Aggregate(Vector3.Max);
+        var spread = MathF.Max(max.X - min.X, MathF.Max(max.Z - min.Z, (max.Y - min.Y) * 1.6f));
+        var direction = CameraFollow.SideStageDirection(stageView, game.Cpu.ChestPosition - game.Player.ChestPosition, 0.52f);
+        // 足場の広がり（端・下の足場）まで入る引き
+        return ((min + max) * 0.5f, MathF.Max(4.5f, (spread + 2.4f) / 1.1f) * scale, MathF.Atan2(direction.X, direction.Z));
+    }
+
+    /// <summary>横のカメラの目と見る点。見る点は 2 人の真ん中より 0.9 m 下、目は少しだけ上から（約 8°）: 画面の下半分に足場の縁とその下の落ちる先が映る（高さの脅威を見せる、§1.7）。</summary>
+    internal static (Vector3 Eye, Vector3 Target) SideStageEye(BoxingGame game, Vector3 middle, float reach, float yaw)
+    {
+        var target = middle - new Vector3(0f, 0.9f, 0f);
+        return (target + (new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)) * reach) + new Vector3(0f, (0.14f * reach) + (game.Venue?.ViewLift ?? 0f), 0f), target);
     }
 
     /// <summary>
