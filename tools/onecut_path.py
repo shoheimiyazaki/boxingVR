@@ -1,6 +1,6 @@
 """一太刀の経路そのもの（技ファイル MoveFile の鍵）を CMA-ES で作る。点と相手の体は onecut_evolve.py と同じ考え方。試合は変えない。
 
-  py -3 tools/onecut_path.py --goal head --gens 20 --pop 60 --rng 1 --out <dir> [--victims standard,konrad,dmitri] [--gap 2.4] [--start <前の best.json>] [--sigma 0.3]
+  py -3 tools/onecut_path.py --goal head --gens 20 --pop 60 --rng 1 --out <dir> [--victims standard,konrad,dmitri] [--gap 2.4] [--start <前の best.json か 候補の列.txt#名前>] [--sigma 0.3]
 
 経路 = 構え → 引き（wind）→ 途中（mid）→ 的（hit）→ 抜き（past）→ 止め（end）。各所の握りの位置 [m]（ラボの枠: +X 左・+Y 上・+Z 前、首は Y +0.2 ほど）と、
 刃の向き（方位 az: 0 前・負 右、上下 el [度]）、刃の返り（roll [度]）、胴・腰・脚。種類で分ける値は無く、どれも目標の時間変化。
@@ -58,6 +58,29 @@ def move(v):
     return {'id': FORM, 'kind': 'flow', 'cuts': [cut], 'gaps': []}
 
 
+def unmove(row):
+    """候補の 1 行（onecut --jobs）→ 値。move と tune の逆（前の探索の途中の候補から始めるため）。"""
+    f = row.rstrip('\n').split('|'); c = json.loads(f[6])['cuts'][0]; H = c['hand']; a3 = lambda q: np.array([q[k] for k in 'xyz'])
+    v = dict(zip(['t_wind', 't_mid', 't_hit', 't_past', 't_end'], np.diff([0] + [q['time'] for q in H])))
+    for k, i in (('w', 0), ('h', 2), ('p', 3)): v |= {k + a: H[i]['fist'][a] for a in 'xyz'}
+    ax = [a3(q['axis']) for q in H]
+    for k, i in (('w', 0), ('m', 1), ('h', 2), ('p', 3), ('e', 4)):
+        v['az_' + k] = math.degrees(math.atan2(ax[i][0], ax[i][2]))
+        if k != 'e': v['el_' + k] = math.degrees(math.asin(np.clip(ax[i][1], -1, 1)))
+    n = np.cross(ax[1], ax[2]); n = n / np.linalg.norm(n)
+    for k, i in (('roll_m', 1), ('roll_h', 2)):
+        s = np.cross(n, ax[i]); s = s / np.linalg.norm(s); v[k] = math.degrees(math.atan2(a3(H[i]['side']) @ np.cross(ax[i], s), a3(H[i]['side']) @ s))
+    v |= {'tw_w': c['torso'][0]['twist'], 'tw_h': c['torso'][1]['twist'], 'lean': c['torso'][1]['lean'], 'hip_w': c['hip'][0]['hip'], 'hip_h': c['hip'][1]['hip'], 'drop': c['legs'][1]['drop'], 'shift': c['legs'][1]['shift']}
+    return v | {k: float(x) for k, x in (q.split('=') for q in f[2].split(','))}
+
+
+def begin(path):
+    """始めの値: 値の JSON か、候補の列#名前。"""
+    file, _, label = path.partition('#')
+    if not label: return json.load(open(file, encoding='utf-8'))
+    return unmove(next(l for l in open(file, encoding='utf-8') if l.startswith(label + '|')))
+
+
 FORM = 'flow-kubi-giri'
 tune = lambda v: f"reach={v['reach']:.3f},follow={v['follow']:.3f},overrun={v['overrun']:.3f},approach={v['approach']:.3f}"
 
@@ -85,7 +108,7 @@ def near(x):
 def score(x, goal):
     s = 1.0 if happened(x, goal) else 0.0
     if goal == 'head' and not s: s = near(x) + 0.4 * (1 - float(x['neckLeft']))
-    if goal == 'fatal' and not s: s = 0.6 * near(x) + 0.4 * (1 - float(x['neckLeft'])) + 0.2 * min(1, int(x['cells']) / 1500)
+    if goal == 'fatal' and not s: s = 0.3 * near(x) + 0.2 * (1 - float(x['neckLeft'])) + 0.2 * min(1, int(x['cells']) / 1500) + 0.25 * (x['armOff'] == '1')
     if goal == 'arm' and not s: s = 0.4 * min(1, sum(int(c) for c in re.findall(r'(?:Upper|Fore)arm\w*@\S+ \S+ \S+ \S+ c(\d+)', x['touches'], re.I)) / 60)
     return s - min(0.3, int(x['self']) / 200) - 0.2 * int(x['selfDown'])
 
@@ -108,7 +131,7 @@ def main():
     p.add_argument('--victims', default='standard:2.4,konrad:2.2,dmitri:2.6,abel-navarrete:2.3,tsuyoshi:2.5,albert:2.4'); p.add_argument('--gaps', default='2.4'); p.add_argument('--start'); p.add_argument('--sigma', type=float, default=1.0); p.add_argument('--out', required=True)
     a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
     r = np.random.default_rng(a.rng)
-    start = {k: P[k][0] for k in N} | (json.load(open(a.start, encoding='utf-8')) if a.start else {})
+    start = {k: P[k][0] for k in N} | (begin(a.start) if a.start else {})
     scale, lo, hi = (np.array([P[k][i] for k in N], float) for i in (1, 2, 3))
     n, lam = len(N), a.pop; mu = lam // 2
     w = np.log(mu + 0.5) - np.log(np.arange(1, mu + 1)); w /= w.sum(); mue = 1 / (w ** 2).sum()
