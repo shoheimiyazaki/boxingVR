@@ -596,8 +596,8 @@ public sealed class Broadcast(string redName, string blueName, string? redStyle 
     /// <summary>ここまでの優劣（解説の言葉。与えたダメージの比で）。</summary>
     private string Lead(BoxingGame game)
     {
-        var red = game.Cpu.Condition.TotalDamage;
-        var blue = game.Player.Condition.TotalDamage;
+        var red = game.ScoredAgainst(game.Cpu);
+        var blue = game.ScoredAgainst(game.Player);
         var (ahead, behind, more, less) = red >= blue ? (redName, blueName, red, blue) : (blueName, redName, blue, red);
         var ratio = more / MathF.Max(1f, less);
         return ratio < 1.15f ? "ここまでの打ち合いは、ほぼ互角" : ratio < 2f ? $"ここまでは{ahead}がやや優勢" : $"ここまでは{ahead}が{behind}を大きく上回っている";

@@ -323,14 +323,14 @@ public sealed partial class BoxingGame
     private ScreenTextDraw HudText(string text, Vector2 at, float pixelHeight, Vector4 color, TextAnchor anchor) =>
         HudFont == TextFont.Pixel ? UiFont.Text(text, at, pixelHeight, color, anchor) : new ScreenTextDraw(text, at, pixelHeight, color, anchor);
 
-    private static void AddCondition(List<ScreenTextDraw> list, string name, Fighter opponent, Vector2 at, TextAnchor anchor, Vector4 color)
+    private void AddCondition(List<ScreenTextDraw> list, string name, Fighter opponent, Vector2 at, TextAnchor anchor, Vector4 color)
     {
         // 得点 = 相手に与えたダメージとクリーンヒット数（ダメージは動きに影響しない）。
         var given = opponent.Condition;
         string[] lines =
         [
             name,
-            string.Create(CultureInfo.InvariantCulture, $"DAMAGE {given.TotalDamage:0}"),
+            string.Create(CultureInfo.InvariantCulture, $"DAMAGE {ScoredAgainst(opponent):0}"),
             string.Create(CultureInfo.InvariantCulture, $"CLEAN HITS {given.CleanHitsTaken}"),
         ];
         for (var i = 0; i < lines.Length; i++)

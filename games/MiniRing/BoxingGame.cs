@@ -843,12 +843,16 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         // 掴まれている間か離された直後に倒れた: 投げ（見出しだけ。倒れたかどうかは物理と審判の読みで決まる）。
-        var wasUp = _wasStanding.GetValueOrDefault(opponent, true);
-        _wasStanding[opponent] = opponent.State == FighterState.Standing;
-        if (SeatOf(self) >= 0 && wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
+        // 会場の NPC の番では見ない（倒れた瞬間を NPC が先に読むと、選手の投げの見出しが出ない）。
+        if (SeatOf(self) >= 0)
         {
-            ShowMessage(self == Player ? "THROW!" : "THROWN!", 1f);
-            Thrown?.Invoke(self, opponent);
+            var wasUp = _wasStanding.GetValueOrDefault(opponent, true);
+            _wasStanding[opponent] = opponent.State == FighterState.Standing;
+            if (wasUp && opponent.State != FighterState.Standing && _heldAt.TryGetValue(opponent, out var held) && _time - held <= ThrowWindow)
+            {
+                ShowMessage(self == Player ? "THROW!" : "THROWN!", 1f);
+                Thrown?.Invoke(self, opponent);
+            }
         }
 
         BareFreeHands(self);
