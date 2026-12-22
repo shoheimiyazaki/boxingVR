@@ -135,7 +135,7 @@
   guardlab [--seeds] [--seed] [--parallel] [--seconds] [--out] [--only] [--variants] [--video] [--try] [--defender] [--forms] [--techniques] [--compare] [--ledger dir]
   trainlab [--char] [--style] [--drill] [--sets] [--seconds] [--seed] [--steps] [--evals] [--heldout] [--out] [--json] [--video] [--clip] [--width] [--height] [--fps] [--probe]
   tameshigiri [--char jin] [--form|--forms flow-kesa,flow-do] [--tune textbook|trained] [--count 4] [--spacing 0.3] [--diameter 0.03] [--height 1.0] [--base 0.3] [--node 0.25] [--angle] [--distance -0.25] [--weld 60] [--seed] [--seeds] [--label] [--out x.csv] [--video x.mp4] [--slow 6] [--width] [--height-px] [--fps] | --probe free [--speeds 4,8,12,16] [--tilts 0,15,30,45]   竹の試し斬り（竹の列を 1 振りで何本断てるか。docs/TAMESHIGIRI.md）
-  onecut    (docs/ONE_CUT.md)
+  onecut [--gap] [--char] [--forms] [--tune] [--tune-set] [--aim] [--victims] [--seed] [--seeds] [--jobs] [--parallel] [--out] [--geom] [--video] [--slow] [--width] [--height] [--fps] [--bridges]   (docs/ONE_CUT.md)
   selfburn --chars id|file,.. --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel 8] [--out]
   selfcuts [--pairs] [--seeds] [--seconds] [--out] [--hitaway] [--passes] [--clearance] [--margin] [--tilt] [--pacing] [--slack] [--angle]
   selfpath [--margin] [--from] [--tilt] [--out] [--forms]
