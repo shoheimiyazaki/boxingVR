@@ -1239,7 +1239,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         {
             foreach (var part in MotionAim.Targets)
             {
-                _forwardNow[part] = _aimTuning.ForwardGain * MotionAim.ForwardOffset(sense, MotionAim.TargetPoint(sense, part), face);
+                _forwardNow[part] = _aimTuning.ForwardGain * MotionAim.ForwardOffset(sense, MotionAim.TargetPoint(sense, part, _aimTuning.Inset), face);
             }
         }
 
@@ -1491,7 +1491,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
         // 狙う部位があれば、今のその位置へ両手の通り道をずらす（姿勢でなく目標の通り道を変える）。
         if (Aim is { } aimAt)
         {
-            var target = sense.Self.WorldToLocal(MotionAim.TargetPoint(sense, aimAt)) / sense.ArmReach;
+            var target = sense.Self.WorldToLocal(MotionAim.TargetPoint(sense, aimAt, _aimTuning.Inset)) / sense.ArmReach;
             technique = MotionAim.Aimed(technique, target, sense.ArmReach, _aimTuning) with { Name = technique.Name };
         }
 

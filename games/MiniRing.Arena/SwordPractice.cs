@@ -93,13 +93,13 @@ internal static class SwordPractice
 
     /// <summary>キャラ <paramref name="who"/> が型を 1 回、無防備に立つ <paramref name="victim"/> の体へ出す（種 <paramref name="seed"/>）。</summary>
     public static Outcome Swing(FighterCharacter who, WeaponStyle style, MotionTechnique technique, int seed, BodyBuild victim, Action<BoxingGame, float, bool>? watch = null, FighterTuning? bodyTuning = null,
-        SwingScene? scene = null)
+        SwingScene? scene = null, BodyPartKind? aim = null, bool asInMatch = false)
     {
         var weapon = who.Weapon!.Value;
         var arm = ArmReachOf(who);
         var tuning = bodyTuning ?? FighterTuning.Default;
         var offhand = Weapon.CoverRadiusOf(HandWears.Kind(who.Wear)) / arm;
-        var bot = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), seed, SwordStance.Rate, rest: 1000f, exact: true, tuning: tuning,
+        var bot = new SwordsmanBot([technique], FormSwordsman.Guard(weapon), seed, SwordStance.Rate, rest: 1000f, exact: !asInMatch, tuning: tuning,
             defense: style.Defense, bladeLength: FormSwordsman.BladeLength(weapon, arm), spacing: FormSwordsman.Spacing(weapon), aim: style.Aim)
         {
             AutoAim = style.AutoAim, // 試合のボットと同じく、空いている部位へ通り道を向けるか（教科書・教育の値）
@@ -109,6 +109,13 @@ internal static class SwordPractice
             RearLength = FormSwordsman.RearLength(weapon, arm),
             OffhandRadius = offhand,
             BladeCut = style.BladeCut,
+            // 試合のボットと同じ踏み込み・足・間合いの捨て方（FormSwordsman.Bot）。false なら今までのドリル（間合いの窓に立って出す）。
+            Lunge = asInMatch ? style.Lunge : null,
+            Feet = asInMatch ? style.Feet : null,
+            RaisedStance = asInMatch ? style.RaisedStance : null,
+            CloseWindow = asInMatch ? style.CloseWindow : SwordsmanBot.LegacyCloseWindow,
+            Overrun = asInMatch ? style.Overrun : null,
+            Aim = aim, // 狙う部位（onecut。null なら型の通り道のまま = 今までの振り）
         };
         var gap = Math.Clamp(scene?.OpponentGap(technique.Range) ?? technique.Range, SwordTraining.MinGap, SwordTraining.Ring.Size - 1.127f);
         var corners = SwordTraining.Corners(weapon, gap, who.Wear, SwordTraining.Defenseless) with
