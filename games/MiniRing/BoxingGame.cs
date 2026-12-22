@@ -692,6 +692,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         ResolveWeapons();
         ResolvePlasma(dt);
         SplitDisconnectedWeapons();
+        SettleThings(dt);
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
@@ -2204,7 +2205,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _selfCooldown.Clear();
         _spawnGrace.Clear();
         _spawnOverlaps.Clear();
-        _restingMisses.Clear();
+        _rest.Clear();
+        _disturbed.Clear();
         ClearFloating();
     }
 

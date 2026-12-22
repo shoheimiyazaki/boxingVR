@@ -1766,9 +1766,9 @@ public sealed partial class BoxingGame
                 var pairPoses = pairHeld ? heldPoses : stepPoses;
                 if ((!pairHeld || heldDue) && pairPoses.TryGetValue(weapon.Body.BodyId, out var clashBefore) && pairPoses.TryGetValue(other.Body.BodyId, out var otherBefore))
                 {
-                    if (StillApart(weapon, clashBefore, other, otherBefore, out var resting))
+                    if (BothAsleep(weapon, clashBefore, other, otherBefore))
                     {
-                        continue; // 眠っている物どうし: 前に調べたときと何も変わっていない（触れない）
+                        continue;
                     }
 
                     var clashStart = StepProfile.Begin();
@@ -1827,11 +1827,6 @@ public sealed partial class BoxingGame
                         StepProfile.End(StepProfile.Slot.ClashAfter, clashAfterStart);
                         pushed = true;
                         (fromA, fromB, resumeA) = (pairAt[touchedAt].A, pairAt[touchedAt].B + 1, pair.A);
-                    }
-
-                    if (!pushed && resting != default)
-                    {
-                        _restingMisses[(weapon, other)] = resting;
                     }
 
                     StepProfile.End(StepProfile.Slot.WeaponClash, clashStart);
@@ -2004,6 +1999,7 @@ public sealed partial class BoxingGame
                 var struck = parts[touchedPart];
                 touched.Add(struck);
                 pushedBody = hit.Stopped ? struck.Body.BodyId : pushedBody; // 顔の層で止まらず潰し抜けた打撃は、下の頭蓋骨にも腕の押す力を運ぶ
+                _disturbed.Add(weapon);
                 Cut(weapon, pairs[touchedAt].A, fighter, struck, hit);
                 (fromPart, fromGrid, resumeBefore, resuming) = (touchedPart, touchedGrid + 1, pairs[touchedAt].BBefore, true);
             }
@@ -2139,6 +2135,7 @@ public sealed partial class BoxingGame
 
         _recentCuts.Add(hit);
         NoteContact(hit);
+        NoteRestTouch(a, b);
         Shatter(hit, gridA, -hit.Normal, gridB, hit.Normal, fatal: false);
         // 金属と金属がぶつかった所: 火花（ぶつかった所の両方の材質が鉄のとき、近づく速さとともに）。
         if (MaterialNear(gridA, hit.Point) == BoxerAnatomy.Iron && MaterialNear(gridB, hit.Point) == BoxerAnatomy.Iron)
