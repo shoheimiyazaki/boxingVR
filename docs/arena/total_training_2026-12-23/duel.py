@@ -2,6 +2,7 @@
 同じ種・同じ相手の試合どうしを引き、試合を単位に取り直した 95 % 区間を付ける。使っていない種での確かめもこれで回す。
 
 py -3 duel.py <選手> [--opp konrad,edgar,sean,daichi,hikaru] [--n 24] [--seed 11001] [--seconds 60] [--rev HEAD] [--slots 2] <名>=<cand/の名前 か ->[+<cand>...] ...
+レフェリーは試合の既定と同じ「あり」（--referee off は倒れた相手も打つ試合。倒れた後の分がダメージに入るので、技の比べには使わない）。
 例: py -3 duel.py jin base=- beat=beat05 both=beat05+head
 最初の案が基準。案は {"<選手>": {"weaponBot": {...}} か {"style": {...}}, "flows": [...]} の JSON で、+ で重ねられる。結果は vgv-media/total-training/duel/ に CSV で残り、同じ引数なら読み直すだけ。
 """
@@ -42,13 +43,13 @@ def overlay(who, spec):
 
 
 def run(o, home, bin_, sha, name, spec):
-    d = spec if isinstance(spec, dict) else overlay(o['who'], spec); key = hashlib.sha1(json.dumps([sha, d, o['who'], o['opp'], o['n'], o['seed'], o['seconds']], sort_keys=True).encode()).hexdigest()[:12]; out = f'{MEDIA}/{o["who"]}-{key}.csv'
+    d = spec if isinstance(spec, dict) else overlay(o['who'], spec); key = hashlib.sha1(json.dumps([sha, d, o['who'], o['opp'], o['n'], o['seed'], o['seconds'], o.get('referee', 'on')], sort_keys=True).encode()).hexdigest()[:12]; out = f'{MEDIA}/{o["who"]}-{key}.csv'
     if not os.path.exists(out):
         over = ''; rem = f'{home}\\repos\\rt-duel'
         if d:
             p = f'{MEDIA}/{o["who"]}-{key}.json'; json.dump(d, open(p, 'w', encoding='utf-8'), ensure_ascii=False)
             subprocess.run(['scp', '-q', os.path.basename(p), f'{HOST}:repos/rt-duel/{key}.json'], cwd=MEDIA, check=True); over = f'--overlay {rem}\\{key}.json'
-        r = ssh(f'cd /d {rem} && dotnet {bin_}\\miniring-arena.dll rosterleague --chars {o["who"]},{o["opp"]} --who {o["who"]} {over} --bouts {o["n"]} --seconds {o["seconds"]} --seed {o["seed"]} --referee off --parallel {o["parallel"]} --matrix {rem}\\{key}.csv --out {rem}\\{key}.md > {rem}\\{key}.log 2>&1')
+        r = ssh(f'cd /d {rem} && dotnet {bin_}\\miniring-arena.dll rosterleague --chars {o["who"]},{o["opp"]} --who {o["who"]} {over} --bouts {o["n"]} --seconds {o["seconds"]} --seed {o["seed"]} --referee {o.get('referee', 'on')} --parallel {o["parallel"]} --matrix {rem}\\{key}.csv --out {rem}\\{key}.md > {rem}\\{key}.log 2>&1')
         if r.returncode: return name, None, ssh(f'type {rem}\\{key}.log').stdout[-600:]
         subprocess.run(['scp', '-q', f'{HOST}:repos/rt-duel/{key}.csv', os.path.basename(out)], cwd=MEDIA, check=True)
         ssh(f'del {rem}\\{key}.csv {rem}\\{key}.md {rem}\\{key}.log {rem}\\{key}.json 2>nul')
