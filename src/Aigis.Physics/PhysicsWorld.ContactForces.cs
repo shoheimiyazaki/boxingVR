@@ -38,7 +38,7 @@ public sealed partial class PhysicsWorld
         ArgumentNullException.ThrowIfNull(bodies);
         var result = new List<ContactForce>();
         var seen = new HashSet<int>();
-        var extractor = new ContactForceExtractor(_simulation.Bodies, result);
+        var extractor = new ContactForceExtractor(_simulation, result);
         foreach (var id in bodies)
         {
             if (!_masses.ContainsKey(id))
@@ -53,7 +53,11 @@ public sealed partial class PhysicsWorld
                 var handle = constraints[i].ConnectingConstraintHandle;
                 if (seen.Add(handle.Value))
                 {
-                    _simulation.NarrowPhase.TryExtractSolverContactData(handle, ref extractor);
+                    // Not TryExtractSolverContactData: in Bepu 2.4.0 it looks bodies up by the raw reference, and a kinematic body's reference
+                    // carries a flag bit, so a contact with a kinematic (a press plate, a lift) read outside the body set and crashed the process.
+                    extractor.Constraint = handle;
+                    extractor.Awake = reference.Awake;
+                    _simulation.NarrowPhase.TryExtractSolverContactPrestepAndImpulses(handle, ref extractor);
                 }
             }
         }
@@ -87,31 +91,79 @@ public sealed partial class PhysicsWorld
         return Vector3.Transform(momentumLocal, orientation);
     }
 
-    /// <summary>Reads lane 0 of the solver's contact prestep and accumulated impulses (Bepu's documented extraction path).</summary>
-    private struct ContactForceExtractor(Bodies bodies, List<ContactForce> into) : ISolverContactDataExtractor
+    /// <summary>Collects a constraint's body references (raw, in order) without allocating.</summary>
+    private struct PairReferences : IForEach<int>
     {
-        private readonly Bodies _bodies = bodies;
+        private int _count;
+
+        public int A { get; private set; }
+
+        public int B { get; private set; }
+
+        public void LoopBody(int i)
+        {
+            if (_count++ == 0)
+            {
+                A = i;
+                B = i;
+            }
+            else
+            {
+                B = i;
+            }
+        }
+    }
+
+    /// <summary>Reads lane 0 of the solver's contact prestep and accumulated impulses (Bepu's documented extraction path).</summary>
+    private struct ContactForceExtractor(Simulation simulation, List<ContactForce> into) : ISolverContactPrestepAndImpulsesExtractor
+    {
+        private readonly Bodies _bodies = simulation.Bodies;
+        private readonly Solver _solver = simulation.Solver;
         private readonly List<ContactForce> _into = into;
 
-        public void ConvexOneBody<TPrestep, TAccumulatedImpulses>(BodyHandle bodyHandle, ref TPrestep prestep, ref TAccumulatedImpulses impulses)
+        /// <summary>The constraint being read, and whether its bodies are awake (an awake constraint refers to bodies by index, a sleeping one by handle).</summary>
+        public ConstraintHandle Constraint;
+        public bool Awake;
+
+        /// <summary>The two bodies of the constraint, in the constraint's own order (the second is unused for a contact with a static).</summary>
+        private readonly (BodyHandle A, BodyHandle B) Pair()
+        {
+            var references = default(PairReferences);
+            _solver.EnumerateConnectedRawBodyReferences(Constraint, ref references);
+            return (HandleOf(references.A), HandleOf(references.B));
+        }
+
+        private readonly BodyHandle HandleOf(int raw)
+        {
+            var reference = raw & Bodies.BodyReferenceMask; // drop the "this one is kinematic" flag
+            return Awake ? _bodies.ActiveSet.IndexToHandle[reference] : new BodyHandle(reference);
+        }
+
+        public void ConvexOneBody<TPrestep, TAccumulatedImpulses>(ref TPrestep prestep, ref TAccumulatedImpulses impulses)
             where TPrestep : struct, IConvexContactPrestep<TPrestep>
             where TAccumulatedImpulses : struct, IConvexContactAccumulatedImpulses<TAccumulatedImpulses>
-            => Convex(bodyHandle, -1, ref prestep, ref impulses);
+            => Convex(Pair().A, -1, ref prestep, ref impulses);
 
-        public void ConvexTwoBody<TPrestep, TAccumulatedImpulses>(BodyHandle bodyHandleA, BodyHandle bodyHandleB, ref TPrestep prestep, ref TAccumulatedImpulses impulses)
+        public void ConvexTwoBody<TPrestep, TAccumulatedImpulses>(ref TPrestep prestep, ref TAccumulatedImpulses impulses)
             where TPrestep : struct, ITwoBodyConvexContactPrestep<TPrestep>
             where TAccumulatedImpulses : struct, IConvexContactAccumulatedImpulses<TAccumulatedImpulses>
-            => Convex(bodyHandleA, bodyHandleB.Value, ref prestep, ref impulses);
+        {
+            var (a, b) = Pair();
+            Convex(a, b.Value, ref prestep, ref impulses);
+        }
 
-        public void NonconvexOneBody<TPrestep, TAccumulatedImpulses>(BodyHandle bodyHandle, ref TPrestep prestep, ref TAccumulatedImpulses impulses)
+        public void NonconvexOneBody<TPrestep, TAccumulatedImpulses>(ref TPrestep prestep, ref TAccumulatedImpulses impulses)
             where TPrestep : struct, INonconvexContactPrestep<TPrestep>
             where TAccumulatedImpulses : struct, INonconvexContactAccumulatedImpulses<TAccumulatedImpulses>
-            => Nonconvex(bodyHandle, -1, ref prestep, ref impulses);
+            => Nonconvex(Pair().A, -1, ref prestep, ref impulses);
 
-        public void NonconvexTwoBody<TPrestep, TAccumulatedImpulses>(BodyHandle bodyHandleA, BodyHandle bodyHandleB, ref TPrestep prestep, ref TAccumulatedImpulses impulses)
+        public void NonconvexTwoBody<TPrestep, TAccumulatedImpulses>(ref TPrestep prestep, ref TAccumulatedImpulses impulses)
             where TPrestep : struct, ITwoBodyNonconvexContactPrestep<TPrestep>
             where TAccumulatedImpulses : struct, INonconvexContactAccumulatedImpulses<TAccumulatedImpulses>
-            => Nonconvex(bodyHandleA, bodyHandleB.Value, ref prestep, ref impulses);
+        {
+            var (a, b) = Pair();
+            Nonconvex(a, b.Value, ref prestep, ref impulses);
+        }
 
         private readonly void Convex<TPrestep, TAccumulatedImpulses>(BodyHandle a, int b, ref TPrestep prestep, ref TAccumulatedImpulses impulses)
             where TPrestep : struct, IConvexContactPrestep<TPrestep>
