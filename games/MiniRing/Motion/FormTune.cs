@@ -15,7 +15,9 @@ namespace MiniRing.Motion;
 /// <param name="Reach">間合いのずれ [m]（型の動きから出す間合い <see cref="StrikeDrill.ReachOf"/> に足す。負なら近くから打ち込み、深く斬る）。</param>
 /// <param name="Follow">相手の頭の高さを追う割合（型を出す瞬間の、相手の頭と自分の頭の高さの差のこの割合だけ、両手の通り道を上下へずらす。0 で体格を問わず同じ通り道、
 /// 1 で頭の高さの差だけそのまま）。見えている相手の体（背・構え）から引く、相手ごとの備え（§1.8）。</param>
-public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0f, float Lean = 0f, float Reach = 0f, float Follow = 0f)
+/// <param name="Tilt">刃の向きの目標を上へ起こす角 [rad]（型の全部の間。右手を中心に、柄ごと起こす。真上・真下を向く刃ほど小さく、連続に 0 になる）。
+/// 速い振りでは体の刃が目標に遅れ、追いつく間に切っ先が下がる（首の高さの水平の薙ぎで 40° ほど、docs/ONE_CUT.md）。その分を目標の側で先に起こしておく。</param>
+public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0f, float Lean = 0f, float Reach = 0f, float Follow = 0f, float Tilt = 0f)
 {
     /// <summary>何も変えない差分。</summary>
     public static FormTune Identity { get; } = new();
@@ -29,6 +31,7 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
         Bots.WeaponStyle.InRange(Lean, -0.3f, 0.3f, $"Forms.{name}.Lean");
         Bots.WeaponStyle.InRange(Reach, -0.4f, 0.4f, $"Forms.{name}.Reach");
         Bots.WeaponStyle.InRange(Follow, -0.5f, 1.5f, $"Forms.{name}.Follow");
+        Bots.WeaponStyle.InRange(Tilt, -1f, 1f, $"Forms.{name}.Tilt");
         return this;
     }
 
@@ -53,6 +56,30 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
     public static float FollowLift(float follow, float opponentHeadY, float selfHeadY, float armReach) =>
         follow == 0f || armReach <= 0f ? 0f : Math.Clamp(follow * (opponentHeadY - selfHeadY) / armReach, -0.5f, 0.5f);
 
+    /// <summary>両手で握っていると見なす、左手から剣の軸までの距離 [腕の長さ]（盾・空の手は軸から離れているので動かさない）。</summary>
+    private const float OnHilt = 0.08f;
+
+    /// <summary>1 フレームの刃を上へ <paramref name="tilt"/> [rad] 起こす（<see cref="Tilt"/>）: 右手を中心に、柄を握る左手・刃の向きも同じだけ回す。</summary>
+    private static MotionFrame Tilted(MotionFrame f, float tilt)
+    {
+        var turn = Vector3.Cross(f.Blade, Vector3.UnitY) * tilt; // 長さ = 水平の成分 × 角。真上・真下で 0 になる
+        var angle = turn.Length();
+        if (angle < 1e-6f)
+        {
+            return f;
+        }
+
+        var q = Quaternion.CreateFromAxisAngle(turn / angle, angle);
+        var left = f.Left - f.Right;
+        var held = (left - (f.Blade * Vector3.Dot(left, f.Blade))).Length() < OnHilt;
+        return f with
+        {
+            Blade = Vector3.Normalize(Vector3.Transform(f.Blade, q)),
+            Edge = Vector3.Normalize(Vector3.Transform(f.Edge, q)),
+            Left = held ? f.Right + Vector3.Transform(left, q) : f.Left,
+        };
+    }
+
     /// <summary>型 <paramref name="motion"/> に差分を掛けた型（<see cref="Identity"/> なら同じ物を返す）。</summary>
     public SwordMotion Apply(SwordMotion motion)
     {
@@ -64,7 +91,7 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
 
         var lift = new Vector3(0f, Lift, 0f);
         var lean = new Vector3(0f, 0f, Lean);
-        var frames = motion.Frames.Select(f => f with
+        var frames = motion.Frames.Select(f => Tilt == 0f ? f : Tilted(f, Tilt)).Select(f => f with
         {
             Right = f.Right + lift,
             Left = f.Left + lift,

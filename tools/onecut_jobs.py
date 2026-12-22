@@ -7,8 +7,8 @@
 """
 import argparse, collections, csv, random
 
-RANGE = {'tempo': (0.8, 1.9), 'twist': (0.6, 2.2), 'lift': (-0.3, 0.3), 'lean': (-0.2, 0.2), 'reach': (-0.35, 0.25),
-         'follow': (0.0, 1.0), 'gain': (0.5, 1.3), 'inset': (0.0, 1.0), 'extend': (0.0, 0.5)}
+RANGE = {'tempo': (0.8, 1.9), 'twist': (0.6, 2.2), 'lift': (-0.3, 0.3), 'lean': (-0.2, 0.2), 'reach': (-0.4, 0.4),
+         'follow': (0.0, 1.0), 'pitch': (-0.4, 0.9), 'gain': (0.5, 1.3), 'inset': (0.0, 1.0), 'extend': (0.0, 0.5)}
 
 
 def text(v):

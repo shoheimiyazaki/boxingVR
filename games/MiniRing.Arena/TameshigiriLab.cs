@@ -115,7 +115,8 @@ internal static class TameshigiriLab
                 "lean" => tune with { Lean = v },
                 "reach" => tune with { Reach = v },
                 "follow" => tune with { Follow = v },
-                _ => throw new ArgumentException($"--tune-set の名前は Tempo・Twist・Lift・Lean・Reach・Follow です（'{kv[0]}'）。"),
+                "pitch" => tune with { Tilt = v }, // 刃の傾き（構えの tilt と名前を分ける）
+                _ => throw new ArgumentException($"--tune-set の名前は Tempo・Twist・Lift・Lean・Reach・Follow・Pitch（刃の傾き）です（'{kv[0]}'）。"),
             };
         }
 

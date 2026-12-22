@@ -273,7 +273,7 @@ internal static class SwordPractice
     }
 
     public static string Describe(FormTune t) => string.Create(CultureInfo.InvariantCulture,
-        $"速さ ×{t.Tempo:0.00}・ひねり ×{t.Twist:0.00}・高さ {t.Lift:+0.00;-0.00}・前 {t.Lean:+0.00;-0.00}・間合い {t.Reach * 100f:+0;-0} cm{(t.Follow != 0f ? $"・頭を追う {t.Follow:0.00}" : "")}");
+        $"速さ ×{t.Tempo:0.00}・ひねり ×{t.Twist:0.00}・高さ {t.Lift:+0.00;-0.00}・前 {t.Lean:+0.00;-0.00}・間合い {t.Reach * 100f:+0;-0} cm{(t.Follow != 0f ? $"・頭を追う {t.Follow:0.00}" : "")}{(t.Tilt != 0f ? $"・刃を起こす {t.Tilt * 180f / MathF.PI:+0;-0}°" : "")}");
 
     private static string Row(string label, Trial t) => string.Create(CultureInfo.InvariantCulture,
         $"| {label} | {Describe(t.Tune)} | {t.Score:0.0} | {t.Incapacitated}/{t.Outcomes.Count}（{t.ByVictim}） | {t.Outcomes.Average(o => o.ConsciousnessEnd):0.00} | {t.Outcomes.Count(o => o.Dead)} | {t.ImpactSpeed:0.0} | {t.Outcomes.Average(o => o.HandRmsCm):0.0} | {t.Outcomes.Average(o => o.EdgeDeg):0} | {t.Outcomes.Average(o => o.Cells):0} | {t.Outcomes.Average(o => o.SelfCells):0} |");

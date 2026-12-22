@@ -92,7 +92,7 @@ internal static class OneCutLab
 
     /// <summary>結末。<paramref name="NeckLeft"/> は首の脊髄の残り（0 = 断ち切った）。時刻は振りの始まりから、無ければ NaN。</summary>
     internal sealed record Result(SwordPractice.Outcome Swing, bool HeadOff, bool ArmOff, IReadOnlyList<string> Detached, IReadOnlyList<string> Broken, string? DeathCause, float DeathAt, float NeckLeft, float HeadAt,
-        IReadOnlyList<PartTouch> Touches, int EarlyCells, float StartGap, NeckMiss? Neck)
+        IReadOnlyList<PartTouch> Touches, int EarlyCells, float StartGap, NeckMiss? Neck, float ArmAt)
     {
         public bool Fatal => Swing.Dead;
     }
@@ -128,11 +128,13 @@ internal static class OneCutLab
         var touches = new List<PartTouch>();
         var broken = new List<string>();
         var (began, deathAt, headAt) = (float.NaN, float.NaN, float.NaN);
-        var (early, startGap) = (0, float.NaN);
+        var (early, startGap, armAt) = (0, float.NaN, float.NaN);
+        var technique = SwordPractice.Technique(who, job.Form, job.Tune);
+        var swing = technique.Motion.Duration; // 1 振りの長さ（構えへ戻る所まで）。その後の跳ね返りや倒れ込みは、首への近さに数えない
         var (near, neckLocal) = ((NeckMiss?)null, (Vector3?)null);
         List<string> detached = [];
         var (neckLeft, armOff, cause) = (1f, false, (string?)null);
-        var outcome = SwordPractice.Swing(who, style, SwordPractice.Technique(who, job.Form, job.Tune), job.Seed, SwordPractice.Victim(job.Victim), (game, t, active) =>
+        var outcome = SwordPractice.Swing(who, style, technique, job.Seed, SwordPractice.Victim(job.Victim), (game, t, active) =>
         {
             watch?.Invoke(game, t, active);
             var foe = game.Cpu;
@@ -153,7 +155,7 @@ internal static class OneCutLab
             {
                 Touch(game, sword, foe, at, touches);
                 neckLocal ??= NeckLocal(foe);
-                if (neckLocal is { } neck && !foe.IsDetachedPart(foe.Parts.Head) && Near(game, sword, foe, neck, at) is { } n && !(near?.Distance <= n.Distance))
+                if (at <= swing && neckLocal is { } neck && !foe.IsDetachedPart(foe.Parts.Head) && Near(game, sword, foe, neck, at) is { } n && !(near?.Distance <= n.Distance))
                 {
                     near = n;
                 }
@@ -166,6 +168,7 @@ internal static class OneCutLab
             }
 
             detached = [.. foe.AllParts.Where(foe.IsDetachedPart).Select(id => NameOf(foe, id))];
+            armAt = float.IsNaN(armAt) && armOff ? at : armAt;
             armOff = foe.AllParts.Any(id => foe.IsDetachedPart(id) && foe.KindOf(id) is BodyPartKind.UpperArm or BodyPartKind.Forearm);
             if (foe.IsDetachedPart(foe.Parts.Head) && float.IsNaN(headAt))
             {
@@ -180,7 +183,7 @@ internal static class OneCutLab
 
             cause = foe.DeathCause;
         }, scene: far, aim: job.AimAt, asInMatch: far is not null);
-        return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near);
+        return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near, armAt);
     }
 
     private static void Touch(BoxingGame game, Weapon sword, Fighter foe, float at, List<PartTouch> touches)
@@ -285,11 +288,11 @@ internal static class OneCutLab
         return [.. forms.SelectMany(f => o.List("victims", ["standard"]).SelectMany(v => seeds.Select(s => Make(f, f, o.Get("tune-set"), o.Get("aim"), v, s))))];
     }
 
-    private const string Header = "label,form,tempo,twist,lift,lean,reach,follow,extend,gain,inset,aim,victim,seed,swung,headOff,armOff,dead,cause,deathAt,headAt,neckLeft,detached,broken,tipPeak,edgeDeg,conEnd,cells,self,selfDown,early,startGap,stance,neckMiss,touches";
+    private const string Header = "label,form,tempo,twist,lift,lean,reach,follow,pitch,extend,gain,inset,aim,victim,seed,swung,headOff,armOff,dead,cause,deathAt,headAt,armAt,neckLeft,detached,broken,tipPeak,edgeDeg,conEnd,cells,self,selfDown,early,startGap,stance,neckMiss,touches";
 
     private static string Row(Job j, Result r) => string.Create(CultureInfo.InvariantCulture,
-        $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Aiming?.Extend:0.###},{j.Aiming?.Gain:0.###},{j.Aiming?.Inset:0.###},{j.AimAt?.ToString() ?? "-"},{j.Victim},{j.Seed},"
-        + $"{(r.Swing.Swung ? 1 : 0)},{(r.HeadOff ? 1 : 0)},{(r.ArmOff ? 1 : 0)},{(r.Fatal ? 1 : 0)},{r.DeathCause ?? "-"},{r.DeathAt:0.00},{r.HeadAt:0.00},{r.NeckLeft:0.00},{string.Join(' ', r.Detached)},{string.Join(' ', r.Broken)},"
+        $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Tune.Tilt:0.###},{j.Aiming?.Extend:0.###},{j.Aiming?.Gain:0.###},{j.Aiming?.Inset:0.###},{j.AimAt?.ToString() ?? "-"},{j.Victim},{j.Seed},"
+        + $"{(r.Swing.Swung ? 1 : 0)},{(r.HeadOff ? 1 : 0)},{(r.ArmOff ? 1 : 0)},{(r.Fatal ? 1 : 0)},{r.DeathCause ?? "-"},{r.DeathAt:0.00},{r.HeadAt:0.00},{r.ArmAt:0.00},{r.NeckLeft:0.00},{string.Join(' ', r.Detached)},{string.Join(' ', r.Broken)},"
         + $"{r.Swing.TipPeak:0.0},{r.Swing.EdgeDeg:0},{r.Swing.ConsciousnessEnd:0.00},{r.Swing.Cells},{r.Swing.SelfCells},{(r.Swing.SelfDown ? 1 : 0)},{r.EarlyCells},{r.StartGap:0.00},{(j.Stance is { } g ? string.Create(CultureInfo.InvariantCulture, $"raise{g.Raise:0.##}/tilt{g.Tilt:0.##}/turn{g.Turn:0.##}/yaw{g.Yaw:0.##}") : "-")},{r.Neck?.ToString() ?? "-"},\"{string.Join("; ", r.Touches)}\"");
 
     public static int Command(Options o)
