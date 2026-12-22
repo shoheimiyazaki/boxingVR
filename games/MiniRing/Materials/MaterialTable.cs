@@ -23,7 +23,7 @@ public static class MaterialTable
     /// 4: 2026-12-08（physics-layers P4）、手の組織の密度を組織の実物へ（素手の拳 0.16 → 0.61 kg。強さ・たわみは木の値のまま）。
     /// 3: 2026-12-04（仮）、材質に表面の摩擦係数（`VoxelMechanics.Friction`）を足した（皮膚・布・靴・グローブ・鋼・樫）。体の摩擦は外側の面のセルの平均で、世界の一律 1.0 をやめた。
     /// </summary>
-    public const int Version = 6; // 6: 武器の鋼・樫の引張を人の値のまま（打ち込みで 1 撃で折れた）。 5: 5: 接触の核で、押し込むエネルギーを面を横切る近づきの分だけに（かすり・滑りは打撃でない）。履歴は docs/VERSIONS.md
+    public const int Version = 7; // 7: 皮膚が引っぱられてちぎれる応力（VoxelMechanics.Rupture）を実物の引張から持つ。履歴は docs/VERSIONS.md
 
     // ── 表面の摩擦係数（体の摩擦 = もとの外側の面のセルの平均: VoxelBody。2 つの体の接触は低いほう: PhysicsWorld の組み合わせの規則）。
     // 摩擦をクーロンの法則にした（FighterTuning.TotalFriction、BodyVersion 116）あと、材質の値が無いと全部が世界の既定 1.0 で、グローブが相手のガードに食い込んで拳が頭へ届かなかった。

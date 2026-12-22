@@ -149,6 +149,8 @@ public sealed partial class BoxerBody
 
     /// <summary>
     /// 部位 <paramref name="child"/>（上腕・前腕・すね・足）を親の側の関節で受ける肉の、残りの割合（今の保持力 ÷ 作ったときの保持力、0..1）。
+    /// 先の部位の筋を動かす神経と血は手前の関節も通るので、手前の関節の残りを掛ける（肩がほぼ断たれた腕は、肘が無傷でも前腕に力が入らない。
+    /// 脊髄の働きを上から下へ掛けるのと同じ形: <see cref="Fighter.Strength"/>）。
     /// 受ける関節の無い部位は 1。傷んだつなぎの先の腕・脚は、見えている断面の分だけ力が落ちる（<see cref="Fighter.Strength"/>）。
     /// </summary>
     public float JointHoldRatio(int child)
@@ -159,7 +161,7 @@ public sealed partial class BoxerBody
         }
 
         var now = JointHoldNow(parent, child);
-        return float.IsPositiveInfinity(now) ? 1f : Math.Clamp(now / full, 0f, 1f);
+        return (float.IsPositiveInfinity(now) ? 1f : Math.Clamp(now / full, 0f, 1f)) * JointHoldRatio(parent);
     }
 
 
@@ -207,12 +209,13 @@ public sealed partial class BoxerBody
         return false;
     }
 
-    /// <summary>計測用（結果には響かない）: <see cref="JointHeld"/> の組の数と、残っている組・親の側のセルが無い組・子の側のセルが無い組・残っている組の子の側のセルの材質。</summary>
-    internal (int Total, int Held, int ParentGone, int ChildGone, (byte Material, float Health)[] Holding) JointPairs(int parent, int child) =>
+    /// <summary>計測用（結果には響かない）: <see cref="JointHeld"/> の組の数と、残っている組・親の側のセルが無い組・子の側のセルが無い組・残っている組の子の側のセルの材質と丈夫さの残り・番号。</summary>
+    internal (int Total, int Held, int ParentGone, int ChildGone, (byte Material, float Health)[] Holding, int[] Cells) JointPairs(int parent, int child) =>
         _jointContacts.TryGetValue((parent, child), out var pairs)
             ? (pairs.Length, pairs.Count(p => p.Held), pairs.Count(p => p.ParentLayer.Grid.MaterialAt(p.ParentCell) == 0), pairs.Count(p => p.ChildLayer.Grid.MaterialAt(p.ChildCell) == 0),
-                [.. pairs.Where(p => p.Held).Select(p => (p.ChildLayer, p.ChildCell)).Distinct().Select(c => (c.ChildLayer.Grid.MaterialAt(c.ChildCell), c.ChildLayer.Grid.HealthAt(c.ChildCell)))])
-            : (0, 0, 0, 0, []);
+                [.. pairs.Where(p => p.Held).Select(p => (p.ChildLayer, p.ChildCell)).Distinct().Select(c => (c.ChildLayer.Grid.MaterialAt(c.ChildCell), c.ChildLayer.Grid.HealthAt(c.ChildCell)))],
+                [.. pairs.Where(p => p.Held).Select(p => p.ChildCell).Distinct()])
+            : (0, 0, 0, 0, [], []);
 
     /// <summary>
     /// 関節（親 <paramref name="parent"/>・子 <paramref name="child"/>）を、組織がちぎれずに耐える力 [N]（保持力）: 作ったときに関節で接していた

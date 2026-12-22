@@ -142,7 +142,7 @@ internal static class OneCutLab
     /// <summary>肩をつなぐセルの組（<see cref="Voxels.BoxerBody.JointHeld"/>）の 残り/全部（胸の側・腕の側で失った組）。残りが 0 になると腕が落ちる。</summary>
     private static string Shoulder(Voxels.BoxerBody body, int chest, int arm)
     {
-        var (total, held, parentGone, childGone, holding) = body.JointPairs(chest, arm);
+        var (total, held, parentGone, childGone, holding, _) = body.JointPairs(chest, arm);
         return string.Create(CultureInfo.InvariantCulture, $"{held}/{total}(胸{parentGone} 腕{childGone} 残る腕のセル {string.Join('+', holding.GroupBy(m => m.Material).Select(g => $"材{g.Key}x{g.Count()}(丈夫さ{g.Average(c => c.Health):0.00})"))} {body.JointHold(chest, arm):0}N)");
     }
 

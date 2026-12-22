@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 157; // 157: 立っている脚のサーボの最大の速さ 17.87 rad/s（起き上がる間は 5.958）、宙を運ぶ足を股の筋のトルク ÷ 脚の長さで引き足・すねへ分ける、断たれた脚で立つ高さは自由落下より速く下げない。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 158; // 158: 肩も、つなぐ肉が引きに負ければちぎれ、残りの分だけ腕の力が落ちる（先の部位へは手前の関節の残りも掛かる）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -1020,7 +1020,8 @@ public sealed partial class Fighter
         }
 
         var m = _tuning.MinMuscleStrength;
-        // 遠い側の関節（肘・膝・足首）を受ける肉が傷んだ先の部位は、残った断面の割合だけ力が落ちる（保持力の残り。\n        // 見えている欠損と力を揃える: docs/plans/ELBOW_SEVER_DESIGN.md）。
+        // 関節（肩・肘・膝・足首）をつなぐ肉が傷んだ先の部位は、残った断面の割合だけ力が落ちる（保持力の残り。
+        // 見えている欠損と力を揃える: docs/plans/ELBOW_SEVER_DESIGN.md）。
         return Voxels is null ? 1f : m + ((1f - m) * Voxels.Muscle(part) * Innervation(part) * Voxels.JointHoldRatio(part));
     }
 
