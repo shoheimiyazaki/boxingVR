@@ -52,15 +52,18 @@ def run(o, bin_, name, cand, extra):
 def measure(out, o):
     rows, b = tally.split(tally.read(out)); H = tally.AREA['頭・首']; J = [x['names'].index('jin') for x in b]; ix = {x['bout']: i for i, x in enumerate(b)}; z = lambda: np.zeros(len(b))
     U = np.array([x['up_s'][j] for x, j in zip(b, J)]); K, L, HH, D, M = z(), z(), z(), np.array([float(x['downs'][j] > 0) for x, j in zip(b, J)]), z()
+    W = {k: (z(), z(), z()) for k in ('上から', '横から', '下から', '突き')}
     for r in rows:
         i = ix[r['bout']]
         if r['attacker'] == 'jin': M[i] += bool(r['part']) and r['tech'] != '-'; continue
         if not r['victim_ok']: continue
         if r['tech'] != '-' or o['mode'] == 'drill': K[i] += 1; L[i] += bool(r['part']); HH[i] += r['part'] in H
+        if r['tech'] != '-' and r.get('blow') in W: w = W[r['blow']]; w[0][i] += 1; w[1][i] += bool(r['part']); w[2][i] += r['part'] in H
     win = np.array([float(x.get('winner') == 'jin') for x in b]); one = np.ones(len(b)); pk = np.random.default_rng(1).integers(0, len(b), (2000, len(b)))
     T = {}
     for k, f, a, d in (('打ち', '{:.0f}', K, one), ('入った割合', '{:.0%}', L, K), ('入/分', '{:.1f}', L * 60, U), ('頭/分', '{:.1f}', HH * 60, U), ('立つ秒', '{:.1f}', U, one), ('倒れた', '{:.0%}', D, one), ('自分の当て/分', '{:.1f}', M * 60, U), ('勝ち', '{:.0%}', win, one)):
         T[k] = (f, a.sum() / max(1e-9, d.sum()), a[pk].sum(1) / np.maximum(1e-9, d[pk].sum(1)))
+    for k, w in W.items(): T[k] = ('{:.0%}', w[1].sum() / max(1, w[0].sum()), w[1][pk].sum(1) / np.maximum(1, w[0][pk].sum(1)))
     return T, len(b)
 
 

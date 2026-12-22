@@ -7,6 +7,7 @@ py -3 tools/swinggeom/survey.py <x.geom.jsonl>... [--jobs 4]
 import concurrent.futures, glob, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import intent as it
+import numpy as np
 import swinggeom as sg
 
 HEAD = "| 時刻 s | 打ち手 | 打つ物 | 技 | 分け | 狙い（振りの始まりの体） | 命令の届き | 速さ | 攻めの段 | 受けの段 |\n|---|---|---|---|---|---|---|---|---|---|\n"
@@ -35,6 +36,16 @@ def bout_row(meta, frames):
             'downs': downs, 'boxer_guard_s': [round(g * dt, 2) for g in guard]}
 
 
+def blow(r, frames):
+    """来る刃の向き（技の名前に頼らない）: 触れる直前の先の速度が刃の軸に沿えば 突き、そうでなければ縦と横の大きい方で 上から・下から・横から。"""
+    fr = sg.with_tool(frames, r['attacker'], r['tool']); f = fr[max(0, sg.at(fr, r['contact']) - 1)]['f']; w = f[r['attacker']]['w']
+    if w is None: return None
+    v, u = w['tipv'], w['tip'] - w['guard']; n = np.linalg.norm(v) * np.linalg.norm(u)
+    if n < 1e-6: return None
+    if float(v @ u) / n > 0.8: return '突き'
+    return ('上から' if v[1] < 0 else '下から') if abs(v[1]) >= np.hypot(v[0], v[2]) * 0.7 else '横から'
+
+
 def flat(meta, r, frames=None, samples=None):
     """1 本の打ちを、集計に使う平らな行へ。"""
     o = r['intent']; A, V = o['attacker'], o['victim']; q = A.get('quality') or {}
@@ -55,7 +66,7 @@ def flat(meta, r, frames=None, samples=None):
             'touch': touch and touch['with'], 'command_gap_m': None if not cmd or cmd['gap_m'] >= 1e8 else cmd['gap_m'],
             'peak_mps': q.get('peak_mps'), 'contact_mps': q.get('speed_at_contact_mps'), 'chest_dist_m': q.get('chest_dist_m'), 'swing_s': round(t - r['swing_start'], 3),
             'seen_s': before(V['threat_seen']), 'decided_s': before(V.get('decided_active') if V.get('decided_active') is not None else V['decided_defense']), 'need_s': V.get('need_s'),
-            **layers, 'broken_layer': it.broken_layer(layers) if hit and layers else None, 'rope_behind_m': None if rope is None else round(rope, 2)}
+            'blow': None if frames is None else blow(r, frames), **layers, 'broken_layer': it.broken_layer(layers) if hit and layers else None, 'rope_behind_m': None if rope is None else round(rope, 2)}
 
 
 def lost_hits(strikes, data, names):

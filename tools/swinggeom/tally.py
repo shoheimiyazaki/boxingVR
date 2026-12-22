@@ -86,6 +86,8 @@ def read(place):
             if r.get('kind') == 'bout': r['winner'] = wins.get(r['bout'])
             r['path'] = f.replace('.survey.jsonl', '.geom.jsonl').replace('\\', '/')
             rows.append(r)
+    same = collections.Counter(tuple((r['t'], r['part']) for r in rows if r.get('kind') != 'bout' and r['path'] == p) for p in {r['path'] for r in rows}); twin = sum(c - 1 for k, c in same.items() if k)
+    if twin: print(f'注意: {twin} 試合が、ほかの試合と 1 本残らず同じです（種を変えても偶然が入らない設定）。本数は見かけより少ない', file=sys.stderr)
     if not files: raise SystemExit(f'{place}: *.survey.jsonl がありません（先に survey.py か strikes.py）')
     return rows
 
@@ -176,6 +178,12 @@ def report(rows, who=None):
             L += ['', f'刃で触れた {len(stop)} 本: 体から {half:.2f} m より近くで受けると {np.mean(near):.0%}、遠くなら {np.mean(far):.0%} が入った。']
         rope = [r for r in D if r.get('rope_behind_m') is not None]
         if rope: L += ['', f"打たれた時に背中のロープまで 1 m 未満だった割合 {np.mean([r['rope_behind_m'] < 1 for r in rope]):.0%}。"]
+        way = [r for r in D if r.get('blow') and r['tech'] != '-']
+        if way:
+            L += ['', '| 来る刃の向き（技の打ち） | 打たれた本 | 体へ入った | 頭・首 | 刃で止めた・そらした |', '|---|---:|---:|---:|---:|']
+            for k in ('上から', '横から', '下から', '突き'):
+                X = [r for r in way if r['blow'] == k]
+                if X: L.append(f"| {k} | {len(X)} | {np.mean([bool(r['part']) for r in X]):.0%} | {np.mean([r['part'] in AREA['頭・首'] for r in X]):.0%} | {np.mean([r['defense_stage'] == '受けた' for r in X]):.0%} |")
         kinds = collections.defaultdict(list)
         for r in D: kinds[r.get('defense') or '守りを出していない'].append(r)
         L += ['', '| 当たる時に出していた守り | 打たれた本 | 体へ入った |', '|---|---:|---:|'] + [f"| {k} | {len(x)} | {sum(bool(r['part']) for r in x) / len(x):.0%} |" for k, x in sorted(kinds.items(), key=lambda kv: -len(kv[1]))]
