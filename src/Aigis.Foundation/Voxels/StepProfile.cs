@@ -193,6 +193,18 @@ public static class StepProfile
         PairSolve,
         /// <summary>FighterStanding のうち、足の裏以外が持つ体重の測り（<c>MeasureNonFootBearing</c>。<c>DownBearingShare</c> を使う体だけ）。</summary>
         DownBearing,
+        /// <summary>PostWounds のうち、傷口の光（<c>WoundGlow.Step</c>）。</summary>
+        BloodGlow,
+        /// <summary>PostWounds のうち、出血の口・落ちた破片・部位の位置を体から読む所（<c>BodyBlood.Prepare</c>・<c>TrackDetached</c>・<c>WriteBleedOutlets</c>）。</summary>
+        BloodRead,
+        /// <summary>PostWounds のうち、空中の血（<c>BloodStreams</c> の出す・進める・体や床に当たる）。</summary>
+        BloodAir,
+        /// <summary>PostWounds のうち、体の表面の血の流れと滴り（<c>BodyBlood.Step</c>）。</summary>
+        BloodBody,
+        /// <summary>PostWounds のうち、床の液膜を広げる計算（<c>BloodFilm.Step</c>）。</summary>
+        BloodFlow,
+        /// <summary>描画の詰め: 床の血の液膜を布へ描く計算（<c>BloodFilm.Render</c>。布を読むときだけ）。</summary>
+        BloodPaint,
     }
 
     /// <summary>この歩のこのスレッドの割り当て [byte]（計測を取る間だけ、<see cref="Reset"/> で基準を取る）。</summary>

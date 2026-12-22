@@ -25,6 +25,42 @@ public sealed class BloodFilmTests
         Assert.IsTrue(film.WetArea() > area0, "粘い液体は時間とともに広がる");
     }
 
+    /// <summary>まとめて計算する道（SIMD）は、1 セルずつの参照の道と同じ答えを出す（滴・足で取った跡・乾きかけの混ざる床。格子の端も含む）。</summary>
+    [TestMethod]
+    public void TheVectorFlow_MatchesTheCellByCellReference()
+    {
+        BloodFilm[] films = [new BloodFilm(Cells), new BloodFilm(Cells, scalar: true)];
+        foreach (var film in films)
+        {
+            film.Place(Center, Span);
+        }
+
+        var rng = new Random(3);
+        var now = 0f;
+        for (var i = 0; i < 40; i++)
+        {
+            var at = Center + new Vector2(((float)rng.NextDouble() - 0.5f) * Span, ((float)rng.NextDouble() - 0.5f) * Span);
+            var volume = 1e-6f + ((float)rng.NextDouble() * 2e-5f);
+            foreach (var film in films)
+            {
+                film.Deposit(at, volume, now, Vector2.Zero, 2f, Look);
+                film.Take(at, 0.05f, 0.3f, now);
+                Run(film, now, 0.4f);
+            }
+
+            now += 0.4f;
+        }
+
+        var different = 0;
+        for (var i = 0; i < Cells * Cells; i++)
+        {
+            var at = Center - new Vector2(Span * 0.5f) + ((new Vector2(i % Cells, i / Cells) + new Vector2(0.5f)) * films[0].CellSize);
+            different += films[0].ThicknessAt(at) == films[1].ThicknessAt(at) ? 0 : 1;
+        }
+
+        Assert.AreEqual(0, different, "厚さの違うセルの数");
+    }
+
     [TestMethod]
     public void NearbyDrops_BecomeOneConnectedPuddle_NotSeparateSpots()
     {

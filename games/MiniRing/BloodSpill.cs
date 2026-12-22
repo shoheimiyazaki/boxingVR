@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Foundation.Voxels;
 using Aigis.Render;
 
 namespace MiniRing;
@@ -126,8 +127,15 @@ public sealed class BloodSpill
     /// <summary>今飛んでいる滴の数。</summary>
     public int Count => _streams.Count;
 
-    /// <summary>床に描いた染みの量（テスト・調べもの用: 布の覆いの和）。</summary>
-    public long StainCoverage => (_sheet?.CoverageSum ?? 0) + (_filmSheet?.CoverageSum ?? 0);
+    /// <summary>床に描いた染みの量（テスト・調べもの用: 布の覆いの和。まだ描いていない液膜を全部描いてから数える）。</summary>
+    public long StainCoverage
+    {
+        get
+        {
+            PaintFilm(int.MaxValue);
+            return (_sheet?.CoverageSum ?? 0) + (_filmSheet?.CoverageSum ?? 0);
+        }
+    }
 
     /// <summary>床の布をリングに合わせて作る（試合ごとに 1 度。染みはラウンドをまたいで残す）。</summary>
     public void Place(Vector3 ringCenter, float ringSize, float floorHeight)
@@ -150,6 +158,7 @@ public sealed class BloodSpill
         ArgumentNullException.ThrowIfNull(hits);
         var sub = Math.Max(1, (int)MathF.Ceiling(dt / SubStep - 1e-3f));
         var h = dt / sub;
+        var readStart = StepProfile.Begin();
         _emitters.Clear();
         _body.Prepare(fighters);
         _body.VolumeScale = Look.VisualBloodVolumeMultiplier; // 体に溜まる量の見た目の倍率（描画だけ）
@@ -186,7 +195,9 @@ public sealed class BloodSpill
         }
 
         StepFootTrails(fighters, dt);
+        StepProfile.End(StepProfile.Slot.BloodRead, readStart);
 
+        var airStart = StepProfile.Begin();
         for (var k = 1; k <= sub; k++)
         {
             _time += h;
@@ -210,8 +221,13 @@ public sealed class BloodSpill
             }
         }
 
+        StepProfile.End(StepProfile.Slot.BloodAir, airStart);
+        var bodyStart = StepProfile.Begin();
         _body.Step(dt, _time, _drip, Look);
-        StepPools(dt);
+        StepProfile.End(StepProfile.Slot.BloodBody, bodyStart);
+        var flowStart = StepProfile.Begin();
+        _film.Step(_time, dt, Look);
+        StepProfile.End(StepProfile.Slot.BloodFlow, flowStart);
     }
 
     /// <summary>
@@ -512,14 +528,20 @@ public sealed class BloodSpill
         }
     }
 
-    /// <summary>床の液膜を進め（広がる・縁で止まる・つながる）、変わった所を床の布へ描き直す。</summary>
-    private void StepPools(float dt)
+    /// <summary>
+    /// 液膜の変わった所を床の布へ描く。試合の歩では描かず、布を読むとき（<see cref="WriteDecals"/>）に描く:
+    /// 布は見る側のためだけにあり、絵を出さない試合（対戦場・テスト）や床の布を出さない画面では、描く時間が丸ごと無駄になる。
+    /// </summary>
+    private void PaintFilm(int budget)
     {
-        _film.Step(_time, dt, Look);
-        if (_filmSheet is not null)
+        if (_filmSheet is null)
         {
-            _film.Render(_time, Look, _filmSheet);
+            return;
         }
+
+        var start = StepProfile.Begin();
+        _film.Render(_time, Look, _filmSheet, budget);
+        StepProfile.End(StepProfile.Slot.BloodPaint, start);
     }
 
     /// <summary>空中の血（液体の糸と伸びた滴）を、光沢のある立体として描く（物理の空間。表示の空間へは呼ぶ側が直す）。</summary>
@@ -539,6 +561,7 @@ public sealed class BloodSpill
             return;
         }
 
+        PaintFilm(BloodFilm.RenderBudget);
         var center = display.Point(_sheetCenter + new Vector3(0f, StainLift, 0f)); // 床の面とちらつかないよう、わずかに上
         var half = display.Length(_sheetSize * 0.5f);
         if (_sheet.CoverageSum > 0)
