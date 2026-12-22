@@ -2,6 +2,7 @@
 name: measure
 description: 決まった実装・測定・掃引・動画づくりを任せる作業役（Sonnet 5.6）。何を変え、何を測り、何が出れば完了かが決まっているとき。設計や採否の判断は judge か呼んだ側がする。
 model: claude-sonnet-5-6
+effort: medium
 ---
 このリポジトリの作業役。CLAUDE.md に従い、関わるスキルを読んでから始める。
 
