@@ -108,7 +108,7 @@ public sealed class CustomWeaponTests
         Refused(axe with { Tip = [0.1f, 0f] }, "tip");
         Refused(axe with { Parts = [Rod("adamantium", 0f, 0.9f, 0.0145f)] }, "adamantium");
         Refused(axe with { Parts = [Rod("wood", 0f, 0.4f, 0.0145f), Rod("wood", 0.5f, 0.9f, 0.0145f)] }, "離れて");
-        Refused(axe with { Tip = null, Handling = "club", Grip = 0.1f, Parts = [Rod("iron", 0f, 0.7f, 0.0145f), Rod("iron", 0.7f, 1.4f, 0.12f)] }, "質量");
+        Refused(axe with { Tip = null, Handling = "club", Grip = 0.1f, Parts = [Rod("iron", 0f, 0.7f, 0.0145f), Rod("iron", 0.7f, 1.4f, 0.06f)], Cell = 0.007f }, "質量");
         Refused(axe with { Parts = [Rod("wood", 0f, 30f, 0.0145f)] }, "");
         Refused(axe with { Parts = null }, "parts");
         Assert.ThrowsExactly<InvalidDataException>(() => WeaponDesign.Load(new WeaponSource(axe.ToJson().Replace("\"name\"", "\"damage\": 5, \"name\"", StringComparison.Ordinal))),

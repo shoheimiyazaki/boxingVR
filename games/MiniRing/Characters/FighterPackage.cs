@@ -257,6 +257,10 @@ public static class FighterPackage
     /// <summary>組み込みの拳の差し替え（<see cref="ReadMoveSet"/> の <see cref="FighterMoves.Punches"/>）。</summary>
     public static IReadOnlyDictionary<Technique, PunchMove> ReadMoves(IEnumerable<(string RelativePath, byte[] Bytes)> files) => ReadMoveSet(files).Punches;
 
+    /// <summary>組み込みの武器の型の名前（どの武器のものでも）。</summary>
+    private static readonly Lazy<HashSet<string>> BuiltInFlows = new(() =>
+        [.. WeaponDesign.Handlings.Values.Append(WeaponKind.Lightsaber).SelectMany(k => FormSwordsman.Forms(k)).Select(f => f.Name)]);
+
     /// <summary>
     /// 技のファイル（moves/*.move.json）を全部読む。id が組み込みの技なら差し替え、違う名前なら新しい技（<see cref="FighterMoves"/>）。
     /// 連打の手順がどれも引けることまで確かめる（同じパッケージの新しい拳も使える）。
@@ -287,6 +291,13 @@ public static class FighterPackage
             if (PunchBook.Names.ContainsKey(move.Id))
             {
                 throw new InvalidDataException($"{path}: kind: expected punch for '{move.Id}'");
+            }
+
+            // 新しい名前の技は、ファイル名と id が同じ物だけ: 雛形を写して片方だけ直した・綴りを間違えた物が、黙って新しい技にならないように。
+            var isNew = move.Kind != "flow" || !BuiltInFlows.Value.Contains(move.Id);
+            if (isNew && Path.GetFileName(Normalize(path)) != move.Id + ".move.json")
+            {
+                throw new InvalidDataException($"{path}: 新しい技 '{move.Id}' のファイル名は {move.Id}.move.json にしてください（id とファイル名を同じに）。");
             }
 
             if (move.Kind == "flow")

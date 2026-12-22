@@ -20,7 +20,7 @@
     <!-- リリースのフォルダに置く、どの AI エージェントにも向けた短い説明。 -->
     <None Include="release\AGENTS.md" Link="AGENTS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- 見本のパッケージ（オリジナルの武器・新しい技。new の雛形にできる）。 -->
-    <None Include="release\samples\**\*" LinkBase="samples" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="release\samples\**\*" Link="samples\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" Version="2.3.1" />
