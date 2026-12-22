@@ -1,0 +1,6 @@
+{
+  // 背の高いコンクリートの壁（1.8 × 2.4 × 0.15 m、約 1.5 t）。手前（−Z）の足元の角のまわりに傾き、離れると倒れる。
+  "Format": 1, "Id": "leaning-wall", "Name": "倒れる壁", "Kind": "release",
+  "Body": { "Shape": "box", "Half": [0.9, 1.2, 0.075], "Material": "concrete", "Cell": 0.075 },
+  "Release": { "Lean": [-6, 0], "Hinge": [0, -1.2, -0.075] }
+}

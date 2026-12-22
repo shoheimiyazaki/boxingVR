@@ -1,7 +1,9 @@
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using MiniRing.Gimmicks;
 
 namespace MiniRing.Venues;
 
@@ -61,14 +63,18 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         AllowTrailingCommas = true,
     };
 
-    /// <summary>JSON を読んで検査する。形が壊れていれば <see cref="ArgumentException"/>。</summary>
+    private static readonly JsonDocumentOptions DocumentOptions = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+
+    /// <summary>JSON を読み、置いたギミック（<c>Gimmicks</c>・<c>Cues</c>、<see cref="GimmickResolver"/>）を解決して検査する。形が壊れていれば <see cref="ArgumentException"/>。</summary>
     public static Venue FromJson(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
         Venue? venue;
         try
         {
-            venue = JsonSerializer.Deserialize<Venue>(json, ReadOptions);
+            venue = JsonNode.Parse(json, documentOptions: DocumentOptions) is JsonObject file
+                ? GimmickResolver.Resolve(file, plain => plain.Deserialize<Venue>(ReadOptions) ?? throw new ArgumentException("会場のファイルが空です。", nameof(json)))
+                : null;
         }
         catch (JsonException e)
         {

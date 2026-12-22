@@ -1,0 +1,6 @@
+{
+  // れんがの床の板（1 × 1.1 × 0.15 m）。目地のモルタルで支えに付き、引く力が目地の強さを越えると支えを離れて落ちる。
+  "Format": 1, "Id": "brick-floor-tile", "Name": "れんがの床の板", "Kind": "slab",
+  "Body": { "Shape": "box", "Half": [0.5, 0.075, 0.55], "Material": "brick", "Cell": 0.075 },
+  "Footing": { "Bond": "mortar" }
+}

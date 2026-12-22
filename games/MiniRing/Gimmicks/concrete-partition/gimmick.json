@@ -1,0 +1,6 @@
+{
+  // コンクリートの仕切り（2 × 1.8 × 0.15 m）。
+  "Format": 1, "Id": "concrete-partition", "Name": "コンクリートの仕切り", "Kind": "slab",
+  "Body": { "Shape": "box", "Half": [1.0, 0.9, 0.075], "Material": "concrete", "Cell": 0.05 },
+  "Footing": { "Bond": "rigid" }
+}
