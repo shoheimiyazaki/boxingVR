@@ -2,7 +2,11 @@
 # Run the Arena `perf` scenes (docs/PERFORMANCE.md) on a quiet remote PC (default tower32) against HEAD of this tree
 # (committed work only), and append the tables to a local markdown file.
 #
-#   bash tools/remote-perf.sh <out.md> [--host tower32] [--rev <commit>] [--scenes "fist|--seconds 40 --seeds 1;katana|..."]
+#   bash tools/remote-perf.sh <out.md> [--host tower32] [--rev <commit>] [--scenes "fist|--seconds 40 --seeds 1;katana|..."] [--budget no]
+#
+# The default scenes are the ones docs/perf/budget.json has limits for (ring, weapons, six fighters, the five venues). When the
+# measured commit contains that file, every scene is checked against it; the exit code is 3 when one is over budget (the guard
+# the integrator runs before merging, docs/WORKFLOW.md §4) and 1 when a scene failed (checksum mismatch or crash).
 #
 # Each scene line runs in its own process (one seed per line keeps a crash or a mismatch to that line).
 #
@@ -13,13 +17,15 @@ set -euo pipefail
 OUT=${1:?usage: remote-perf.sh <out.md> [--host H] [--scenes list]}
 shift
 HOST=tower32
-SCENES='fist|--seconds 40 --seeds 1;fist|--seconds 40 --seeds 2;katana|--seconds 40 --seeds 1;katana|--seconds 40 --seeds 2;vfc2|--seconds 90 --seeds 1;vfc2|--seconds 90 --seeds 2;royale|--seconds 60 --seeds 1;royale|--seconds 60 --seeds 2'
+SCENES='fist|--seconds 40 --seeds 1;katana|--seconds 40 --seeds 1;katana|--seconds 40 --seeds 2;katana|--seconds 40 --seeds 3;vfc2|--seconds 90 --seeds 1;vfc2|--seconds 90 --seeds 2;royale|--seconds 30 --seeds 1;fist|--seconds 30 --seeds 1 --venue building;fist|--seconds 30 --seeds 1 --venue press-factory;fist|--seconds 30 --seeds 1 --venue restaurant;fist|--seconds 30 --seeds 1 --venue demolition;fist|--seconds 30 --seeds 1 --venue station;katana|--seconds 30 --seeds 1 --venue restaurant'
+BUDGET=yes
 REV=HEAD
 while [ $# -gt 0 ]; do
   case "$1" in
     --host) HOST="$2"; shift 2 ;;
     --scenes) SCENES="$2"; shift 2 ;;
     --rev) REV="$2"; shift 2 ;;
+    --budget) BUDGET="$2"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -32,6 +38,8 @@ REMOTE="$REMOTE_HOME\\repos\\rt-perf-$TREE"
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+LIMITS=
+if [ "$BUDGET" != no ] && git cat-file -e "$REV:docs/perf/budget.json" 2>/dev/null; then LIMITS=' --budget docs\perf\budget.json'; fi
 SEND=rt-send-$$; git branch -f "$SEND" "$REV" >/dev/null
 git bundle create -q "$WORK/rt.bundle" "$SEND"
 git branch -D "$SEND" >/dev/null
@@ -50,7 +58,10 @@ git branch -D "$SEND" >/dev/null
   for item in "${LIST[@]}"; do
     scene=${item%%|*}
     args=${item#*|}
-    echo "games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.exe perf --render 1 --scene $scene $args --out %R%\\perf.md > %R%\\last.log 2>&1 || (echo FAILED $scene $args exit %errorlevel% >> %R%\\perf.md & type %R%\\last.log >> %R%\\failed.log)"
+    echo "games\\MiniRing.Arena\\bin\\Release\\net10.0\\miniring-arena.exe perf --render 1 --scene $scene $args$LIMITS --out %R%\\perf.md > %R%\\last.log 2>&1"
+    echo 'set RC=%errorlevel%'
+    # 3 = over budget (the table says which); anything else but 0 is a failure.
+    echo "if not \"%RC%\"==\"0\" if not \"%RC%\"==\"3\" (echo FAILED $scene $args exit %RC% >> %R%\\perf.md & type %R%\\last.log >> %R%\\failed.log)"
   done
   echo 'exit /b 0'
 } | sed 's/$/\r/' > "$WORK/run.cmd"
@@ -63,4 +74,6 @@ echo "remote-perf: $(git rev-parse --short "$REV") on $HOST ($(date +%H:%M))" >&
 ssh -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$HOST" "$REMOTE\\run.cmd" < /dev/null
 scp -q "$HOST:$REMOTE_FWD/perf.md" "$WORK/perf.md"
 cat "$WORK/perf.md" >> "$OUT"
-grep -E '^## perf|^\| 物理|^\| 描画|^FAILED' "$WORK/perf.md"
+grep -E '^## perf|^\| 物理|^\| 描画|^FAILED|予算超え|^予算' "$WORK/perf.md"
+if grep -q '^FAILED' "$WORK/perf.md"; then exit 1; fi
+if grep -q '予算超え' "$WORK/perf.md"; then exit 3; fi
