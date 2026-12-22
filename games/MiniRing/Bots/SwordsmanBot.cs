@@ -1271,7 +1271,7 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     private bool? _guessNow;
 
     /// <summary>脳の sense の guessTime・escapeTime: 今から振られたら着く時間と、その線の届く範囲の外へ歩いて出る時間（<see cref="WeaponDefense.ReadGuess"/>）。</summary>
-    public GuessReading ReadGuess(in FighterSense sense) => WeaponDefense.ReadGuess(sense, WeaponDefense.Lines(sense, _defense.WatchFists), _defense, _walkSpeed);
+    public GuessReading ReadGuess(in FighterSense sense) => WeaponDefense.ReadGuess(sense, WeaponDefense.Lines(sense, _defense.WatchFists, _defense.SeePoint), _defense, _walkSpeed);
 
     /// <summary>脳の busy: 技の型を出している間。</summary>
     public bool Busy => Striking;
@@ -2123,17 +2123,18 @@ public sealed class SwordsmanBot : IFighterControl, Brains.ITechniqueControl, Br
     /// <remarks><c>held</c> は、置き直し（<see cref="SwordDefense.Track"/>）なら直前の命令: ここからの動きを惜しみ、残り時間は今の読みのまま、刀の向きは実際の刀から回す。</remarks>
     private MotionFrame? MakeParry(in FighterSense sense, in WeaponThreat threat, float blade, Vector3 currentBlade, WeaponDefense.ParryResponse? response, MotionFrame? held = null)
     {
+        var from = sense.SelfWeapon.Held && sense.SelfWeapon.Grip != default ? sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach : _guardNow.Right; // 握っていなければ構えの手から（前の受けの手ではない）
+        if (_defense.Reach && _defense.Meet > 0f)
+        {
+            // 道の途中で迎える受けは理想の受けを使わないので、その重い解（1 回 約 0.5 ms）より先に返す。
+            var now = sense.SelfWeapon.Held && sense.SelfWeapon.Blade != default ? Vector3.Normalize(sense.Self.InverseRotate(sense.SelfWeapon.Blade)) : currentBlade;
+            return WeaponDefense.InterceptParry(sense, threat, _defense, held ?? _guardNow, from, now, blade, _spacing, RearLength ?? float.NaN);
+        }
+
         var ideal = WeaponDefense.Parry(sense, threat, _defense, blade, _spacing, currentBlade, _guardNow.Right, RearLength ?? float.NaN, response);
         if (!_defense.Reach)
         {
             return ideal;
-        }
-
-        var from = sense.SelfWeapon.Held && sense.SelfWeapon.Grip != default ? sense.Self.WorldToLocal(sense.SelfWeapon.Grip) / sense.ArmReach : _guardNow.Right; // 握っていなければ構えの手から（前の受けの手ではない）
-        if (_defense.Meet > 0f)
-        {
-            var now = sense.SelfWeapon.Held && sense.SelfWeapon.Blade != default ? Vector3.Normalize(sense.Self.InverseRotate(sense.SelfWeapon.Blade)) : currentBlade;
-            return WeaponDefense.InterceptParry(sense, threat, _defense, held ?? _guardNow, from, now, blade, _spacing, RearLength ?? float.NaN);
         }
 
         if (held is { } last)
