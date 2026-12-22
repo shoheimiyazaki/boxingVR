@@ -401,7 +401,7 @@ public sealed class CrowdMind
             return Station(sense, Nearest(sense)); // 握りの指令を出さない = 手を放す
         }
 
-        var own = new FighterSense(sense.Self, sense.ArmReach, target, target, true, Grapple: sense.Grapple);
+        var own = Own(sense);
         if (!_gripped)
         {
             var reach = _grab.Reach(own, target, GrabTouch.Of(sense.Grapple), dt);
@@ -458,11 +458,11 @@ public sealed class CrowdMind
         return command;
     }
 
-    /// <summary>物の実行部へ渡す見え方（的は <see cref="_target"/> の選手）。</summary>
+    /// <summary>掴み・物の実行部へ渡す見え方（的は <see cref="_target"/> の選手。NPC は目の状態を持たず、真の位置を見る: docs/DEBT.md「会場の NPC と店の物」）。</summary>
     private FighterSense Own(in CrowdSense sense)
     {
         var target = sense.Fighters[Math.Max(0, _target)];
-        return new FighterSense(sense.Self, sense.ArmReach, target, target, true, Prop: sense.Prop);
+        return new FighterSense(sense.Self, sense.ArmReach, target, target, true, Grapple: sense.Grapple, Prop: sense.Prop);
     }
 
     /// <summary>
