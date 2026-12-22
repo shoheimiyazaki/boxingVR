@@ -10,6 +10,9 @@ public static class GuardTrial
 {
     private const float Dt = 1f / 240f;
 
+    /// <summary>1 歩の長さ [s]（<c>afterStep</c> の時刻はその歩の始め。歩の終わりは + これ）。</summary>
+    public const float StepSeconds = Dt;
+
     /// <summary>打ち手 1 つ: 名前・組（練習 / 確かめ）・武器・作り方。</summary>
     public sealed record Attack(string Name, bool Holdout, WeaponKind? Weapon, bool TwoHanded, Func<int, IFighterControl> Create, string Direction = "未分類", string? Technique = null);
 

@@ -24,10 +24,35 @@ internal static class HoldPose
         using var game = new BoxingGame(null, seed: seed, corners: new BoxingCorners("stand", _ => new MiniRing.StandGuard(), _ => control, PlayerWeapon: weapon, PlayerTwoHanded: true));
         var sword = game.WeaponOf(game.Player)!;
         const float Dt = 1f / 240f;
+        // 守りの台帳と同じ量（頭から見た握り・切っ先と、命令との差）を、後半の半分（落ち着いた後）で集める: 静止の構えのぶれ = 「構えができている」の許容値の材料。
+        var ledger = new MiniRing.Training.DefenseLedger(game, every: 4);
+        var i = 0;
         for (var t = 0f; t < seconds; t += Dt)
         {
             game.Step(default, Dt);
+            ledger.Observe(++i * Dt);
             recorder?.Frame(game, t, $"静止した構え  {spec}", "刀を顔の上へ", null, game.Player.HeadPosition);
+        }
+
+        var settled = ledger.Samples.Where(s => s.Side == 0 && s.T >= seconds * 0.5f).ToList();
+        if (settled.Count > 0)
+        {
+            var mean = new MiniRing.Training.HeadVec(settled.Average(s => s.Grip.Right), settled.Average(s => s.Grip.Up), settled.Average(s => s.Grip.Forward));
+            var meanTip = new MiniRing.Training.HeadVec(settled.Average(s => s.Tip.Right), settled.Average(s => s.Tip.Up), settled.Average(s => s.Tip.Forward));
+            static float P(IEnumerable<float> xs, float q)
+            {
+                var a = xs.Where(float.IsFinite).OrderBy(x => x).ToArray();
+                return a.Length == 0 ? float.NaN : a[Math.Clamp((int)MathF.Round(q * (a.Length - 1)), 0, a.Length - 1)];
+            }
+
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"台帳の量（後半 {settled.Count} 歩、頭から見た 右・上・前 / 腕の長さ）: 握りの平均 {mean} 切っ先の平均 {meanTip}"));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"  平均からのぶれ 握り p50 {P(settled.Select(s => s.Grip.DistanceTo(mean)), 0.5f):0.000} p99 {P(settled.Select(s => s.Grip.DistanceTo(mean)), 0.99f):0.000}・切っ先 p50 {P(settled.Select(s => s.Tip.DistanceTo(meanTip)), 0.5f):0.000} p99 {P(settled.Select(s => s.Tip.DistanceTo(meanTip)), 0.99f):0.000}"));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"  命令との差 握り p50 {P(settled.Select(s => MiniRing.Training.DefenseJudge.TrackingError(s).Grip), 0.5f):0.000} p99 {P(settled.Select(s => MiniRing.Training.DefenseJudge.TrackingError(s).Grip), 0.99f):0.000}・切っ先 p50 {P(settled.Select(s => MiniRing.Training.DefenseJudge.TrackingError(s).Tip), 0.5f):0.000} p99 {P(settled.Select(s => MiniRing.Training.DefenseJudge.TrackingError(s).Tip), 0.99f):0.000}"));
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"  頭の上の覆いの離れ（高さ {MiniRing.Training.DefenseTolerances.Default.CoverHeight:0.00} 腕より上）p50 {P(settled.Select(s => MiniRing.Training.DefenseJudge.CoverDistance(s.Grip, s.Tip, MiniRing.Training.DefenseTolerances.Default.CoverHeight)), 0.5f):0.000}"));
         }
 
         var state = game.World.GetState(sword.Body.BodyId);
@@ -43,7 +68,8 @@ internal static class HoldPose
         var tipL = frame.WorldToLocal(tip) / reach;
         var gr = gripL - headL;
         var tr = tipL - headL;
-        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"頭から見た 握り({gr.X:0.00},{gr.Y:0.00},{gr.Z:0.00}) 切っ先({tr.X:0.00},{tr.Y:0.00},{tr.Z:0.00})（体の右,上,前 / 腕の長さ）"));
+        // 体の枠のローカルは +X が左（BodyFrame.Right はヨー 0 で −X）。2026-12-21 まで「体の右」と書いていたのは誤り。
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"頭から見た（体の枠のローカル） 握り({gr.X:0.00},{gr.Y:0.00},{gr.Z:0.00}) 切っ先({tr.X:0.00},{tr.Y:0.00},{tr.Z:0.00})（体の左,上,前 / 腕の長さ）"));
         return 0;
     }
 }

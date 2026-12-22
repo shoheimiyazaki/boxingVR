@@ -16,6 +16,7 @@ dotnet run --project games/MiniRing.Arena -c Release -- bottrace [--red champion
 py -3 tools/bottrace.py media_tmp/bottrace/<名前>.bottrace.jsonl [out.png] [--from --to]
 ```
 
+- `--red`・`--blue` は教科書の名前だけ。名簿のキャラは `vgv-fighter debug bottrace --red <id> --blue <id>`（docs/FIGHTER_KIT.md §5.4）。
 - 場面は `balance --scene bout`・`motionaudit` と同じ作り（赤 = `--red` のスタイル、青 = `--blue` のカタログ、コーナーから）。同じ種・引数なら同じ試合なので、`bottrace` で見つけた時刻を、そのまま `motioncard`・`balance` で見られる（末尾の「次に見る」にコマンドが出る）。
 - `--who` で、赤か青のどちらのボットを見るか。`--replay` なら記録をなぞりながら（`GroundStriker` に包まれていても中の `BoxerBot` を見る）。
 - `--from`/`--to` は書き出す区間だけを絞る（試合は最初から回す。ボットの時計は Read の dt の和）。

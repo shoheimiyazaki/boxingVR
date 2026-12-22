@@ -51,10 +51,27 @@ internal static class WeaponExcitementLab
 
     internal static float TraceUntil { get; set; } = 6f;
 
+    /// <summary>守りの台帳（<see cref="MiniRing.Training.DefenseLedger"/>）を書くフォルダ（<c>--ledger dir</c>。試合ごとの <c>赤-青-種.defense.jsonl</c> と集計 <c>summary.md</c>）。</summary>
+    internal static string? LedgerDir { get; set; }
+
+    /// <summary>動画の右下に脳の経路（技・受けの枠…）を出さない（<c>--blind 1</c>）。人やエージェントが見た目だけで判断する検証の動画用（docs/WEAPON_DEFENSE.md §32）。</summary>
+    internal static bool Blind { get; set; }
+
+    /// <summary>刃の軌道の幾何の記録（<see cref="MiniRing.Training.SwingGeometryLedger"/>）を書く場所（--geom）。</summary>
+    internal static string? GeomDir { get; set; }
+
+    internal static int GeomEvery { get; set; } = 1;
+
+    /// <summary>台帳の歩の間隔 [歩]（<c>--ledger-every</c>、既定 1 = 1/60 秒ごと）。</summary>
+    internal static int LedgerEvery { get; set; } = 1;
+
+    /// <summary>撮った物の印（コマンド）。動画の左下と台帳の meta に同じ文字を書く。</summary>
+    internal static string CommandLine { get; set; } = string.Empty;
+
     /// <summary>決着を死とラウンドの終わりだけにする（<c>--deathonly 1</c>。ダウンで終えない団体（VFC）の試合の長さで、刃どうしの接触などを数える）。</summary>
     internal static bool DeathOnly { get; set; }
 
-    public sealed record BoutScore(string Red, string Blue, int Seed, WeaponExcitement Score, string EventList, string Winner, int Clashes = 0);
+    public sealed record BoutScore(string Red, string Blue, int Seed, WeaponExcitement Score, string EventList, string Winner, int Clashes = 0, MiniRing.Training.DefenseSummary? Defense = null);
 
     public static int Command(Options o)
     {
@@ -87,6 +104,12 @@ internal static class WeaponExcitementLab
         DeathOnly = o.Int("deathonly", 0) != 0;
         TraceStance = o.List("trace-stance", []) is [var from, var to] ? (float.Parse(from, CultureInfo.InvariantCulture), float.Parse(to, CultureInfo.InvariantCulture)) : null;
         RecordPath = o.Get("video");
+        LedgerDir = o.Get("ledger");
+        Blind = o.Get("blind") is "1" or "true";
+        GeomDir = o.Get("geom");
+        GeomEvery = o.Int("geom-every", 1, min: 1);
+        LedgerEvery = o.Int("ledger-every", 1, min: 1);
+        CommandLine = "weaponexcitement " + string.Join(' ', Environment.GetCommandLineArgs().SkipWhile(a => a != "weaponexcitement").Skip(1));
         TraceEvery = o.Int("trace-every", 12, min: 1);
         Switch = o.Get("switch") is { } sw && sw.Split(':') is [var at, var names] ? (float.Parse(at, CultureInfo.InvariantCulture), names.Split(',', StringSplitOptions.RemoveEmptyEntries)) : null;
         TraceDistance = o.Float("dist", 0f) > 0f;
@@ -116,6 +139,22 @@ internal static class WeaponExcitementLab
             File.WriteAllText(outPath, text);
         }
 
+        if (LedgerDir is { } dir)
+        {
+            var total = new MiniRing.Training.DefenseSummary();
+            foreach (var r in results)
+            {
+                if (r?.Defense is { } d)
+                {
+                    total.Merge(d);
+                }
+            }
+
+            var summary = $"# 守りの台帳（{CommandLine}）\n\n{MiniRing.Training.DefenseLedgerMeta.Versions}\n\n{total.Report()}";
+            File.WriteAllText(Path.Combine(dir, "summary.md"), summary);
+            Console.WriteLine(summary);
+        }
+
         return 0;
     }
 
@@ -128,6 +167,35 @@ internal static class WeaponExcitementLab
         if (path is null || JsonNode.Parse(File.ReadAllText(path)) is not JsonObject all || all[c.Id] is not JsonObject overlay)
         {
             return c;
+        }
+
+        // 節の名前（fighter.json の education と同じ style / weaponBot）で書いた形。ボクサーの値（DefenseRate…）は style へ重ねる。
+        if (overlay.ContainsKey("style") || overlay.ContainsKey("weaponBot"))
+        {
+            if (overlay.Select(kv => kv.Key).FirstOrDefault(k => k is not ("style" or "weaponBot")) is { } stray)
+            {
+                throw new ArgumentException($"--overlay の {c.Id}: '{stray}' は style / weaponBot と並べて書けません。");
+            }
+
+            var style = (JsonObject)c.Education.Style.DeepClone();
+            if (overlay["style"] is JsonObject s)
+            {
+                EducationResolver.Merge(style, s);
+            }
+
+            var bot = c.Education.WeaponBot is { } w ? (JsonObject)w.DeepClone() : null;
+            if (overlay["weaponBot"] is JsonObject b)
+            {
+                EducationResolver.Merge(bot ??= [], b);
+            }
+
+            return c with { Education = c.Education with { Style = style, WeaponBot = bot } };
+        }
+
+        // 節の名前が無い形は武器のボットの値（前からの書き方）。武器を持たないキャラでは何にも効かないので、黙って通さない。
+        if (c.Weapon is null)
+        {
+            throw new ArgumentException($"--overlay の {c.Id} は武器を持たないので、この書き方では何も変わりません。{{\"{c.Id}\":{{\"style\":{{...}}}}}} と書いてください。");
         }
 
         var merged = c.Education.WeaponBot is { } own ? (JsonObject)own.DeepClone() : [];
@@ -206,6 +274,14 @@ internal static class WeaponExcitementLab
         return d;
     }
 
+    /// <summary>動画の右下: その歩の命令を決めた経路（<see cref="MiniRing.Training.DefenseLedger.PathOf"/>）と技の名前。</summary>
+    private static string PathText(object? control)
+    {
+        var bot = (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) as MiniRing.Bots.SwordsmanBot;
+        var path = MiniRing.Training.DefenseLedger.PathOf(bot);
+        return bot?.Current is { } c ? $"{path} {c.Name}" : path;
+    }
+
     private static string Who(object? control) => (control is MiniRing.Bots.DisarmedFallback d ? d.Armed : control) is MiniRing.Bots.SwordsmanBot b
         ? $"攻め={b.Attacking} 退き={b.Retreating} 隙={b.Openings} 圧={b.Pressures} 出端={b.Debanas} 見た届き={b.SeenReach:0.00}"
         : control?.GetType().Name ?? "-";
@@ -251,7 +327,18 @@ internal static class WeaponExcitementLab
         var hitIndex = new Dictionary<bool, int>();
         var decided = false;
         var switched = false;
-        using var recorder = RecordPath is null ? null : new FrameRecorder(RecordPath, 1280, 720, 30);
+        using var recorder = RecordPath is null ? null : new FrameRecorder(RecordPath, 1280, 720, 30) { Footer = $"{MiniRing.Training.DefenseLedgerMeta.Versions}  |  {FrameRecorder.ShortCommand(CommandLine)}" };
+        var ledger = LedgerDir is null ? null : new MiniRing.Training.DefenseLedger(game, LedgerEvery);
+        StreamWriter? geomFile = null;
+        if (GeomDir is { } gdir)
+        {
+            Directory.CreateDirectory(gdir);
+            geomFile = new StreamWriter(Path.Combine(gdir, MiniRing.Training.SwingGeometryLedger.FileName(red.Id, blue.Id, seed)), false, new UTF8Encoding(false));
+        }
+
+        using var geomOut = geomFile;
+        var geom = geomFile is null ? null : new MiniRing.Training.SwingGeometryLedger(game, geomFile, GeomEvery);
+        geom?.WriteHeader(new Dictionary<string, string> { ["command"] = CommandLine, ["red"] = red.Id, ["blue"] = blue.Id, ["seed"] = seed.ToString(CultureInfo.InvariantCulture), ["versions"] = MiniRing.Training.DefenseLedgerMeta.Versions });
         var bladeHistory = new List<(float T, bool Red, System.Numerics.Vector3 Grip, System.Numerics.Vector3 Tip, string State)>();
         for (var i = 0; i < steps; i++)
         {
@@ -269,7 +356,9 @@ internal static class WeaponExcitementLab
                 }
             }
 
-            recorder?.Frame(game, t, $"{red.Id} vs {blue.Id}  種 {seed}", $"{t:0.00} s", null, (game.Player.HeadPosition + game.Cpu.HeadPosition) * 0.5f);
+            ledger?.Observe(t);
+            geom?.Observe(t);
+            recorder?.Frame(game, t, $"{red.Id} vs {blue.Id}  種 {seed}", $"{t:0.00} s", Blind ? string.Empty : $"赤 {PathText(game.PlayerControl)} | 青 {PathText(game.CpuControl)}", (game.Player.HeadPosition + game.Cpu.HeadPosition) * 0.5f);
             if (i % 6 == 0)
             {
                 // 頭から見た刃の位置の履歴（40 Hz。決着の打ちの前の 0.5 秒ぶんだけ後で引く）
@@ -423,7 +512,7 @@ internal static class WeaponExcitementLab
             var deciding = headHits.Where(h => h.VictimRed == fell && h.T > end - 1f).ToList();
             foreach (var h in deciding)
             {
-                list.Append(CultureInfo.InvariantCulture, $"{h.T,6:0.00}s  決着の打ち   {(fell ? red.Id : blue.Id),-12} 部位 {h.Part} 上から {h.Down:0.00} 速さ {h.Speed:0.0} 守り中 {(h.Defending ? 1 : 0)} 受けの試み {h.Blocks} 被弾の番号 {h.Index} 受けの構え {(h.HasBlock ? 1 : 0)} 受けの外れ {h.Miss:0.00} 切っ先の高さ-頭 {h.Rise:0.00} 目標の刃の上向き {h.AimY:0.00} 実際の刃の上向き {h.ActY:0.00} 目標の刃(体の右,上,前){h.Aim} 構えてから {h.Age:0.00} 読んでから {h.Read:0.00} 【{h.Timeline}】\n");
+                list.Append(CultureInfo.InvariantCulture, $"{h.T,6:0.00}s  決着の打ち   {(fell ? red.Id : blue.Id),-12} 部位 {h.Part} 上から {h.Down:0.00} 速さ {h.Speed:0.0} 守り中 {(h.Defending ? 1 : 0)} 受けの試み {h.Blocks} 被弾の番号 {h.Index} 受けの構え {(h.HasBlock ? 1 : 0)} 受けの外れ {h.Miss:0.00} 切っ先の高さ-頭 {h.Rise:0.00} 目標の刃の上向き {h.AimY:0.00} 実際の刃の上向き {h.ActY:0.00} 目標の刃(体の左,上,前){h.Aim} 構えてから {h.Age:0.00} 読んでから {h.Read:0.00} 【{h.Timeline}】\n");
             }
 
             if (deciding.Count == 0)
@@ -433,7 +522,31 @@ internal static class WeaponExcitementLab
         }
 
         var winner = match.Winner > 0 ? red.Id : match.Winner < 0 ? blue.Id : "-";
-        return new BoutScore(red.Id, blue.Id, seed, score, list.ToString(), winner, clashes);
+        MiniRing.Training.DefenseSummary? defense = null;
+        if (ledger is not null && LedgerDir is { } dir)
+        {
+            Directory.CreateDirectory(dir);
+            var meta = new Dictionary<string, string>
+            {
+                ["command"] = CommandLine,
+                ["red"] = red.Id,
+                ["blue"] = blue.Id,
+                ["seed"] = seed.ToString(CultureInfo.InvariantCulture),
+                ["seconds"] = seconds.ToString(CultureInfo.InvariantCulture),
+                ["end"] = end.ToString("0.000", CultureInfo.InvariantCulture),
+                ["checksum"] = game.StateChecksum().ToString("x16", CultureInfo.InvariantCulture),
+                ["versions"] = MiniRing.Training.DefenseLedgerMeta.Versions,
+                ["video"] = RecordPath ?? string.Empty,
+            };
+            using (var file = new StreamWriter(Path.Combine(dir, MiniRing.Training.DefenseLedger.FileName(red.Id, blue.Id, seed)), false, new UTF8Encoding(false)))
+            {
+                ledger.Write(file, meta, [red.Id, blue.Id]);
+            }
+
+            defense = MiniRing.Training.DefenseSummary.Of(ledger);
+        }
+
+        return new BoutScore(red.Id, blue.Id, seed, score, list.ToString(), winner, clashes, defense);
     }
 
     public static string Report(IReadOnlyList<BoutScore> all, float seconds, int seed, bool events)

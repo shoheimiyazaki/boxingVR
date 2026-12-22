@@ -44,6 +44,9 @@ internal static class StanceLab
         public float Contact => new[] { FirstHeadHit, FirstClash }.Where(x => x >= 0f).DefaultIfEmpty(-1f).Min();
     }
 
+    /// <summary>守りの台帳を書くフォルダ（<c>--ledger dir</c>。1 本ごとに <c>stancelab-構え-武器-振り下ろし-種[-遅れ].defense.jsonl</c>、weaponexcitement と同じ形式。docs/WEAPON_DEFENSE.md §31）。</summary>
+    public static string? LedgerDir { get; set; }
+
     public static Result Run(WeaponKind weapon, Stance stance, int seed, float downswing, float seconds, float? reactDelay = null, Stance? reactTo = null, FrameRecorder? recorder = null, float through = ChopAttacker.DefaultThrough, float spring = 0f, float lunge = 0f)
     {
         var attacker = new ChopAttacker(weapon, downswing * (1f + (((2f * new Random(seed).NextSingle()) - 1f) * 0.1f)), ((2f * new Random(seed + 17).NextSingle()) - 1f) * 0.04f, through, ChopAttacker.DefaultFireAt) { Spring = spring, Lunge = lunge };
@@ -60,9 +63,23 @@ internal static class StanceLab
         var theirWeapon = game.WeaponOf(game.Player)!;
         var theirs = new[] { theirWeapon.Body }.ToHashSet();
         float firstHead = -1f, firstClash = -1f, headSpeed = 0f, peakTip = 0f;
+        // 台帳は読むだけ（試合を変えない）。打ち手は剣士のボットでないので、振りかぶりの始めから打ちを区切る。
+        var ledger = LedgerDir is null ? null : new MiniRing.Training.DefenseLedger(game);
+        var begun = false;
         for (var t = 0f; t < seconds; t += Dt)
         {
             game.Step(default, Dt);
+            if (ledger is not null)
+            {
+                if (!begun && attacker.WindupAt >= 0f)
+                {
+                    ledger.BeginStrike(0, $"{weapon} 振り下ろし", attacker.WindupAt);
+                    begun = true;
+                }
+
+                ledger.Observe(t + Dt);
+            }
+
             recorder?.Frame(game, t, $"{stance.Name}{(reactDelay is { } d ? $"  遅れ {d:0.00} s" : string.Empty)}", $"{weapon} 振り下ろし {downswing:0.00} s", null, game.Cpu.HeadPosition);
             foreach (var body in theirs.ToArray())
             {
@@ -102,7 +119,24 @@ internal static class StanceLab
 
         var cells = headStart - victim.Parts.Where(p => p.Kind == BodyPartKind.Head).Sum(p => p.Body.Grid.FilledCount);
         var blocked = firstClash >= 0f && (firstHead < 0f || firstClash < firstHead);
+        if (ledger is not null)
+        {
+            WriteLedger(ledger, game, string.Create(CultureInfo.InvariantCulture, $"stancelab-{stance.Name}-{weapon}-{downswing:0.00}-{seed}{(reactDelay is { } rd ? $"-{rd:0.00}" : string.Empty)}"),
+                new Dictionary<string, string> { ["stance"] = stance.Name, ["weapon"] = weapon.ToString(), ["downswing"] = downswing.ToString("0.00", CultureInfo.InvariantCulture), ["seed"] = seed.ToString(CultureInfo.InvariantCulture), ["delay"] = reactDelay?.ToString("0.00", CultureInfo.InvariantCulture) ?? "-" });
+        }
+
         return new Result(weapon, downswing, seed, firstHead >= 0f, firstHead, firstClash, blocked, cells, game.Cpu.Concussion, game.Cpu.IsDead, attacker.WindupAt, attacker.StrikeAt, headSpeed, attacker.ReachMiss, peakTip);
+    }
+
+    private static void WriteLedger(MiniRing.Training.DefenseLedger ledger, BoxingGame game, string name, Dictionary<string, string> meta)
+    {
+        Directory.CreateDirectory(LedgerDir!);
+        meta["command"] = WeaponExcitementLab.CommandLine;
+        meta["versions"] = MiniRing.Training.DefenseLedgerMeta.Versions;
+        meta["checksum"] = game.StateChecksum().ToString("x16", CultureInfo.InvariantCulture);
+        var safe = string.Concat(name.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '_'));
+        using var file = new StreamWriter(Path.Combine(LedgerDir!, safe + ".defense.jsonl"), false, new UTF8Encoding(false));
+        ledger.Write(file, meta, ["打ち手", "受け手"]);
     }
 
     /// <summary>構えまでの時間の結果。</summary>
@@ -255,6 +289,8 @@ internal static class StanceLab
 
     public static int Run(Options o, SwordLibraryLab.Library library)
     {
+        LedgerDir = o.Get("ledger");
+        WeaponExcitementLab.CommandLine = "stancelab " + string.Join(' ', Environment.GetCommandLineArgs().SkipWhile(a => a != "stancelab").Skip(1));
         var seeds = o.Int("seeds", 3, min: 1);
         var firstSeed = o.Int("seed", 1);
         var seconds = o.Float("seconds", 5.8f, min: 1f);

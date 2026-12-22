@@ -78,7 +78,7 @@
 ボットは名前（legacy, boxer, outboxer, swarmer, counter, slugger, champion）か、スタイルの JSON ファイルのパス。
 
 その他のコマンド（引数の名前だけ。意味は各 Lab のクラスの冒頭の注釈と docs/TOOLS.md。説明を書いたら上へ移す）:
-  weaponexcitement [--chars] [--bouts] [--seconds] [--seed] [--parallel] [--out] [--events 1] [--only a:b] [--overlay file.json] [--dist sec] [--trace-stance from,to] [--trace-every 歩] [--switch 秒:名,名…] [--video path] [--deathonly 1]
+  weaponexcitement [--chars] [--bouts] [--seconds] [--seed] [--parallel] [--out] [--events 1] [--only a:b] [--overlay file.json] [--dist sec] [--trace-stance from,to] [--trace-every 歩] [--switch 秒:名,名…] [--video path [--blind 1]] [--deathonly 1] [--ledger dir [--ledger-every 歩]] [--geom dir [--geom-every 歩]]  武器の試合の面白さと決着の打ち（--ledger は守りの台帳: 毎歩の脳と刃を 1 ファイルに、集計 summary.md。1 枚の図は tools/defensecard.py。docs/WEAPON_DEFENSE.md §31。--blind 1 は動画の右下に脳の経路を出さない: 人の目のラベル用、tools/labelset/。--geom は刃の軌道の幾何の記録（両者の部位の箱・刃・盾・接触を世界座標で毎歩）、読むのは tools/swinggeom/、§33）
   handlelab [--pairs] [--fist] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--style-katana] [--style-longsword] [--style-club] [--style-staff] [--style-swordshield] [--style-bat] [--title]
   handlespar [--trainee] [--opponents] [--held-out] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--start] [--best] [--out]
   maailab [--chars] [--focus id,..] [--bouts] [--seconds] [--seed] [--referee] [--parallel] [--out] [--json] [--csv] [--ranges]
@@ -130,9 +130,9 @@
   guardspar [--trainee] [--opponents] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--start] [--best] [--out]
   awaylab [--trainee] [--opponents] [--gens] [--lambda] [--bouts] [--seconds] [--seed] [--start] [--best] [--out]
   breakdemo [--out] [--seconds] [--only] [--fps]
-  stancelab [--seeds N] [--only katana,bat] [--parallel N] [--out f.md] [--video a.mp4 --stance 0|1|2 [--delay S] [--downswing S] [--seed N] | --volley N --target 12 [--form poses] [--fresh 1] [--events f.txt] [--vvideo a.mp4]]  上段の受けの構えの単体評価（静止の防御・間に合う遅れ・構えまでの時間。--form poses は Studio の 3 姿勢の打ち、--fresh 1 は 1 回ごとに世界を作り直す、--events は打ち込みの台帳の行。docs/WEAPON_DEFENSE.md §27・§29）
+  stancelab [--seeds N] [--only katana,bat] [--parallel N] [--out f.md] [--video a.mp4 --stance 0|1|2 [--delay S] [--downswing S] [--seed N] | --volley N --target 12 [--form poses] [--fresh 1] [--events f.txt] [--vvideo a.mp4]] [--ledger dir]  上段の受けの構えの単体評価（静止の防御・間に合う遅れ・構えまでの時間。--form poses は Studio の 3 姿勢の打ち、--fresh 1 は 1 回ごとに世界を作り直す、--events は打ち込みの台帳の行。docs/WEAPON_DEFENSE.md §27・§29）
   holdpose --pose x,y,z,方位角,仰角 [--weapon katana] [--seconds 5] [--seed N] [--out a.mp4] [--width W --height H]  静止した構えの確かめ（相手は立っているだけ。docs/WEAPON_DEFENSE.md §27）
-  guardlab [--seeds] [--seed] [--parallel] [--seconds] [--out] [--only] [--variants] [--video] [--try] [--defender] [--forms] [--techniques] [--compare]
+  guardlab [--seeds] [--seed] [--parallel] [--seconds] [--out] [--only] [--variants] [--video] [--try] [--defender] [--forms] [--techniques] [--compare] [--ledger dir]
   trainlab [--char] [--style] [--drill] [--sets] [--seconds] [--seed] [--steps] [--evals] [--heldout] [--out] [--json] [--video] [--clip] [--width] [--height] [--fps] [--probe]
   tameshigiri [--char jin] [--form|--forms flow-kesa,flow-do] [--tune textbook|trained] [--count 4] [--spacing 0.3] [--diameter 0.03] [--height 1.0] [--base 0.3] [--node 0.25] [--angle] [--distance -0.25] [--weld 60] [--seed] [--seeds] [--label] [--out x.csv] [--video x.mp4] [--slow 6] [--width] [--height-px] [--fps] | --probe free [--speeds 4,8,12,16] [--tilts 0,15,30,45]   竹の試し斬り（竹の列を 1 振りで何本断てるか。docs/TAMESHIGIRI.md）
   selfburn --chars id|file,.. --opponents id,.. [--seeds 301,..] [--seconds 40] [--parallel 8] [--out]

@@ -21,7 +21,7 @@ description: 当たり・武器・ボクセルの壊れ方・意識を調べる�
 | 骨が折れない・折れすぎる | `hitlog` の骨折と原因の見込み（直前 0.1 s の当たり） | BoneBreakProbe / NeckBreakProbe → NeckBoutProbe（曲げの比）→ FractureRateProbe |
 | 投げが決まらない | `throwlab --trace yes` | `balance --scene push`（崩しの力の釣り合い、diagnose-body）、`balancelab`・`swaylab` |
 | 倒れた相手を攻められない | `groundlab` | GroundStrikeProbe（`GROUND_TRACE=1`） |
-| 受けが効かない | `guardlab` | `guardspar`、`hitlog` の WeaponHit と刃どうしの接触 |
+| 受けが効かない | diagnose-strikes スキル（受けの段: 決めていない / 遅い / 置き所 / ふさいだが入った） | `guardlab`、`guardspar`、`hitlog` の WeaponHit と刃どうしの接触 |
 | 重い（当たりの計算） | diagnose-perf スキル（`perf` の重いフレームの出来事） | `ladder` |
 
 ## 2. 材料・当たりの式を変えるとき

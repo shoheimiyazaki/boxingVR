@@ -160,11 +160,12 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 7. **目で見る**: 見た目・動きに関わる変更は、visual テスト（`.visualcheck/*.png`）か動画を作って**自分で中身を見てから**完了と言う。PNG があること・動画ができたことは正しさの証明ではない。動画は `py -3 tools/sheet.py <動画.mp4> [out.png] [--count 12] [--times 3.2,4.0]` で時刻入りのコマを格子に並べた 1 枚にして読む。
 8. **文書**: 仕組みを変えたら該当の `docs/*.md`（と `docs/GUIDE.html` の該当節）を直す。ボットや技を磨いたら `docs/BOT_PDCA.md` に、仮説 → 測った結果 → 採否を書き、生の記録を `docs/arena/` に残す。採否の比べ直し（使わなかった種・`PairedEvaluation.Confirm`）の結果は `docs/arena/confirm.jsonl` に 1 行の JSON で残る（新しい比べ直しの道具は `ConfirmLog.Append` を呼ぶ）。
 9. **コードレビュー**: 書いたら別の目（レビュー用のエージェント）で見る。指摘は直すか、直さない理由を言う。
-10. **体の支えと動きの力学を変えるとき**（脚のサーボ・関節の強さ・外から足す近道・釣り合いの傾き・足の運び・関節の限界・IK）: 変える**前と後**に `balance`（と bout なら `motionaudit`）を同じ引数で撮り、`balancecard.py --compare` の表を報告に貼る。手順と症状ごとの道具は diagnose-body スキル（`.claude/skills/diagnose-body/SKILL.md`）。
+10. **ファイターの攻め・受けを変えるとき**（教育・技の経路・`BotStyle`・ボットの判断）: 変える**前と後**に `tools/swinggeom/strikes.py` を同じ引数で回し、`compare.md` の表を報告に貼る。段の意味と直す場所は diagnose-strikes スキル（`.claude/skills/diagnose-strikes/SKILL.md`）。
+11. **体の支えと動きの力学を変えるとき**（脚のサーボ・関節の強さ・外から足す近道・釣り合いの傾き・足の運び・関節の限界・IK）: 変える**前と後**に `balance`（と bout なら `motionaudit`）を同じ引数で撮り、`balancecard.py --compare` の表を報告に貼る。手順と症状ごとの道具は diagnose-body スキル（`.claude/skills/diagnose-body/SKILL.md`）。
 
 ## 5. 確かめ方（道具）
 
-**症状から道具を選ぶ（調べる前に該当のスキルを読む）**: 体の支え・立つ・歩く・脚 → diagnose-body ／ ボットの判断・技・教育 → diagnose-bot ／ 当たり・武器・壊れ方・K.O. → diagnose-hits ／ 速さ・重いフレーム → diagnose-perf ／ 試合・チェックサムが思わぬ所で変わった → diagnose-divergence ／ 見た目 → verify-visual。
+**症状から道具を選ぶ（調べる前に該当のスキルを読む）**: **ファイターの攻め・受けを直す（強くする・当たらない・届かない・受けられない）→ まず diagnose-strikes**（全部の打ちを読んで、どの段で失敗したかを数える） ／ 体の支え・立つ・歩く・脚 → diagnose-body ／ ボットの判断・技・教育 → diagnose-bot ／ 当たり・武器・壊れ方・K.O. → diagnose-hits ／ 速さ・重いフレーム → diagnose-perf ／ 試合・チェックサムが思わぬ所で変わった → diagnose-divergence ／ 見た目 → verify-visual。
 どの道具も試合を変えない（読むだけ）。同じ場面・種・引数なら同じ試合なので、1 つの道具で見つけた時刻を別の道具でそのまま見られる（道具が「次に見る」コマンドを出す）。
 
 よく使う物だけ。全部（剣・棒・蹴り・中継・生配信・CMA-ES など）は [docs/TOOLS.md](docs/TOOLS.md)。Arena は `dotnet run --project games/MiniRing.Arena -c Release -- <コマンド>`（以下 `...`）。
@@ -177,11 +178,13 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | 版 | `... version` |
 | 総当たり | `... league --bouts 4 --seconds 60 --out docs/arena/<名前>.md`（名簿のキャラどうしは `rosterleague`） |
 | ドリル | `attacklab`・`finishlab`・`karatelab`・`drill`・`basics`・`formlab`・`guardlab`（引数は docs/TOOLS.md） |
+| 攻め・受けがどの段で失敗しているか（全部の打ちを読んで数える。武器・拳・蹴り・肘。**ファイターを直す前と後に**） | `py -3 tools/swinggeom/strikes.py --pairs jin:konrad,jin:edgar --bouts 8 --seed 1 --name <題> [--before <前の場所>] [--host tower32]` → `tally.md`・`compare.md`（diagnose-strikes スキル） |
 | 試合の動画 | `... video --red champion --blue swarmer --seconds 40 --out docs/video/<名前>.mp4`（ffmpeg が要る） |
 | ある瞬間に何が起きたか（ボットの判断・当たり・試合のずれ） | `... bottrace`（docs/BOT_TRACE.md）・`... hitlog`（docs/HIT_LOG.md）・`... statedump` を 2 本 → `py -3 tools/statediff.py a.tsv b.tsv`（docs/STATE_DIFF.md） |
 | 動きを 1 枚で見る・おかしな瞬間を探す | `... motioncard --scene jab\|sword --form kesa\|kick\|claw\|bout --out media_tmp/motion/<名前>`・`... motionaudit --replay x.mrrep`（3 面の残像と軌跡・時系列・動きの言葉 `docs/MOTION_WORDS.md`・引っかかり / 隙間 / 滑り / 震えの一覧。`docs/plans/MOTION_TOOLS_PLAN.md`） |
 | 立つ・歩く体の力の釣り合い（誰が体重を持つか・足だけで出せる動きか・関節のモーメント） | `... balance --scene stand\|walk\|push\|bout --out media_tmp/balance/<名前>`、絵は `py -3 tools/balancecard.py media_tmp/balance/<名前>.balance.json`（`docs/BALANCE_LEDGER.md`） |
 | 動きの並べ比べ・人の幅 | `... motioncard --scene sword --char jin --form shomen --tune textbook\|trained --card no --out media_tmp/motion/<名前>` を 2〜3 本撮って `py -3 tools/motioncard.py --compare a.motion.json,b.motion.json --labels 教科書,教育`。人の幅は `... motionhuman`。動画（`video`・`imitate`）の左下に撮った物（コマンド・種・版）が焼き込まれる |
+| 受けの研究（受けた・受け損ねた打ちの 1 本を、脳・命令・刃の位置の時刻入りの 1 枚に） | `... weaponexcitement --only a:b --bouts 1 --seed S --ledger <dir> [--video <dir>/x.mp4]` → `py -3 tools/defensecard.py <dir>/a-b-S.defense.jsonl`（guardlab・stancelab も `--ledger`。判定は `DefenseJudge` の 1 か所、`docs/WEAPON_DEFENSE.md` §31） |
 | 動画を 1 枚で見る | `py -3 tools/sheet.py docs/video/<名前>.mp4 --count 12`（`<名前>.sheet.png`。区間は `--from/--to`、決まった時刻は `--times`） |
 
 **動画・画像の出力先（2026-12-19、ユーザーの指定）**: ワークツリーを消すと中の動画も消えるので、動画・撮影物・大きな生の記録は **リポジトリより上の `E:/repos/ClaudeProjects/vgv-media/<題>/`**（git の外・ワークツリーの外）へ出す（`--out` にその絶対パスを渡す。ワークツリーの中の `media_tmp/` は使わない）。報告にはそのパスを書く。
@@ -238,7 +241,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 
 ## 10. 作業の分担（Claude が判断し、実装は Codex / Sonnet へ）
 
-- 重い判断（設計・軸との整合・採否・結果の検証）は Claude が行い、指示書 `docs/plans/CODEX_BRIEF_*.md` に書く。実装・測定・動画は Codex（無ければ Sonnet）に渡す。
+- 重い判断（設計・軸との整合・採否・結果の検証）は Claude が行い、指示書 `docs/plans/CODEX_BRIEF_*.md` に書く。実装・測定・動画は Codex（無ければ作業役のエージェント `measure` = Sonnet 5.6）に渡す。別の目での切り分け・採否は `judge` = Opus 5.6（`.claude/agents/`。モデルは別名でなく正式な ID で指す）。
 - 1 回の実行で終わる大きさに分け、優先順・完了の条件・確かめ方を書く。並列は触るファイルが重ならない作業だけ、別のワークツリーで。
 - セッションとワークツリーの進め方は [docs/WORKFLOW.md](docs/WORKFLOW.md): master の根に書くのは統合役だけ・1 作業 = 1 セッション = 1 ワークツリー（`.claude/worktrees/<題>`）・README の件数・§7・版の番号の確定は統合役が書く・全テストが通るまで次の枝を入れない。
 - 報告はうのみにしない: テストを緩めた所・数字・動画は Claude が確かめてから伝える。
