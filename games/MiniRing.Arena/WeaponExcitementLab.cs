@@ -57,6 +57,12 @@ internal static class WeaponExcitementLab
     /// <summary>動画の右下に脳の経路（技・受けの枠…）を出さない（<c>--blind 1</c>）。人やエージェントが見た目だけで判断する検証の動画用（docs/WEAPON_DEFENSE.md §32）。</summary>
     internal static bool Blind { get; set; }
 
+    /// <summary>実験: 相手の型と時刻を直接教える選手の id（<c>--oracle jin</c>、docs/WEAPON_DEFENSE.md §36）。型の読みの上限を測るため。</summary>
+    private static string? Oracle { get; set; }
+
+    /// <summary>守りだけのドリル: 打たせない選手の id（<c>--passive jin</c>）。相手はふだん通り攻めるので、守りの質だけを多くの打ちで測れる。</summary>
+    private static string? PassiveId { get; set; }
+
     /// <summary>刃の軌道の幾何の記録（<see cref="MiniRing.Training.SwingGeometryLedger"/>）を書く場所（--geom）。</summary>
     internal static string? GeomDir { get; set; }
 
@@ -107,6 +113,8 @@ internal static class WeaponExcitementLab
         LedgerDir = o.Get("ledger");
         Blind = o.Get("blind") is "1" or "true";
         GeomDir = o.Get("geom");
+        Oracle = o.Get("oracle");
+        PassiveId = o.Get("passive");
         GeomEvery = o.Int("geom-every", 1, min: 1);
         LedgerEvery = o.Int("ledger-every", 1, min: 1);
         CommandLine = "weaponexcitement " + string.Join(' ', Environment.GetCommandLineArgs().SkipWhile(a => a != "weaponexcitement").Skip(1));
@@ -324,6 +332,21 @@ internal static class WeaponExcitementLab
                 pb.ProbeReads = true;
             }
         }
+        // 実験: 型の読みの上限（--oracle jin）。その選手の守りに、相手の型と時刻を直接教える。
+        static MiniRing.Bots.SwordsmanBot? Sword(object? c) => (c is MiniRing.Bots.DisarmedFallback d ? d.Armed : c) as MiniRing.Bots.SwordsmanBot;
+        foreach (var (id, me, other) in new[] { (red.Id, Sword(game.PlayerControl), Sword(game.CpuControl)), (blue.Id, Sword(game.CpuControl), Sword(game.PlayerControl)) })
+        {
+            if (id == PassiveId && me is not null)
+            {
+                me.Passive = true;
+            }
+
+            if (id == Oracle && me is not null && other is not null)
+            {
+                me.FormOracle = () => other.CueNow;
+            }
+        }
+
         var hitIndex = new Dictionary<bool, int>();
         var decided = false;
         var switched = false;

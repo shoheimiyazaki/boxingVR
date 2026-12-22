@@ -60,4 +60,4 @@ def main():
         print(f'| {n} | {len(bouts)} | ' + ' | '.join(cells) + ' |', flush=True)
 
 
-main()
+if __name__ == '__main__': main()

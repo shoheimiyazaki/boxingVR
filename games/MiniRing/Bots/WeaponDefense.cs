@@ -113,11 +113,12 @@ public readonly record struct GuessReading(WeaponThreat? Earliest, float Escape,
 /// <param name="Along">武器の線のどこか（0 = 握り、1 = 先）。</param>
 /// <param name="Line">その武器の線。</param>
 /// <param name="Arc">肩まわりの弧で読んだ脅威か（<see cref="WeaponLine.Predict"/>）。迎える所の見積もりも同じ読み方にそろえる。</param>
+/// <param name="Form">型の続きから読んだ打ち（<see cref="FormForecast"/>）。あれば、いちばん先にこの読みを使う。</param>
 /// <param name="Swing">予備動作から読んだ打ち（<see cref="SwingForecast"/>）。あれば、迎える所・来る線の見積もりはこの軌道で読む。</param>
-public readonly record struct WeaponThreat(Vector3 Point, Vector3 Velocity, float Time, Vector3 BodyPoint, float Along, WeaponLine Line, bool Arc = false, SwingForecast? Swing = null)
+public readonly record struct WeaponThreat(Vector3 Point, Vector3 Velocity, float Time, Vector3 BodyPoint, float Along, WeaponLine Line, bool Arc = false, SwingForecast? Swing = null, FormForecast? Form = null)
 {
     /// <summary>来る線の上の点（<paramref name="s"/>: 0 = 握り、1 = 先）の <paramref name="tau"/> 秒後の位置。読んだのと同じ読み方（予備動作の軌道・弧・直線）で。</summary>
-    public Vector3 PointAt(float s, float tau) => Swing is { } swing ? swing.At(s, tau) : Line.Predict(s, tau, Arc);
+    public Vector3 PointAt(float s, float tau) => Form is { } form ? form.At(s, tau) : Swing is { } swing ? swing.At(s, tau) : Line.Predict(s, tau, Arc);
 }
 
 /// <summary>
@@ -286,7 +287,8 @@ public static class WeaponDefense
     public const float ShoulderReach = 1.15f;
 
     /// <summary>相手の武器（握っていれば）と、<paramref name="watchFists"/> なら両の拳を、武器の線として並べる。</summary>
-    public static IReadOnlyList<WeaponLine> Lines(in FighterSense sense, bool watchFists)
+    /// <remarks><c>point</c> が true なら、武器の線は握りから切っ先（握りから遠い端、<see cref="BladeSense.Point"/>）まで。false は旧: 速く動いている端まで（振り出しでは柄頭になり、刃が見えなくなる）。</remarks>
+    public static IReadOnlyList<WeaponLine> Lines(in FighterSense sense, bool watchFists, bool point = false)
     {
         var reach = sense.ArmReach;
         var arm = ShoulderReach * reach;
@@ -305,7 +307,8 @@ public static class WeaponDefense
             var hand = Vector3.DistanceSquared(sense.OpponentLeft.Position, blade.Hilt) < Vector3.DistanceSquared(sense.OpponentRight.Position, blade.Hilt)
                 ? sense.OpponentLeft
                 : sense.OpponentRight;
-            lines.Add(new WeaponLine(blade.Hilt, blade.Tip, hand.Velocity, blade.TipVelocity, ShoulderNear(blade.Hilt), arm, sense.OpponentVelocity));
+            var (end, endVelocity) = point && blade.Point is { } far ? (far, blade.PointVelocity) : (blade.Tip, blade.TipVelocity);
+            lines.Add(new WeaponLine(blade.Hilt, end, hand.Velocity, endVelocity, ShoulderNear(blade.Hilt), arm, sense.OpponentVelocity));
         }
 
         if (watchFists)
@@ -328,6 +331,61 @@ public static class WeaponDefense
         var reach = sense.ArmReach;
         var top = sense.SelfHead == default ? sense.Self.Origin + new Vector3(0f, 0.4f * reach, 0f) : sense.SelfHead;
         return (top, sense.Self.Origin - new Vector3(0f, 1.2f * reach, 0f));
+    }
+
+    /// <summary>頭・胴の半分の太さ [腕の長さ]（基準の体で頭 0.10 m・胴 0.15 m、腕 0.58 m）。</summary>
+    private const float BodyHalfWidth = 0.25f;
+
+    /// <summary>
+    /// 型の続き（<paramref name="cue"/>）から来る打ちを読む: <paramref name="horizon"/> 秒先まで刃を進め、体の太さ（<see cref="BodyHalfWidth"/>）まで入る
+    /// 初めての所（構えた刃が近くにあるだけの <see cref="SwordDefense.Margin"/> の内は打ちでない。その時の刃が <see cref="SwordDefense.ThreatSpeed"/> より速いものだけ）。無ければ null。
+    /// </summary>
+    public static WeaponThreat? ReadForm(in FighterSense sense, in WeaponLine line, FormCue cue, SwordDefense defense, float horizon)
+    {
+        ArgumentNullException.ThrowIfNull(defense);
+        var reach = sense.ArmReach;
+        var (top, bottom) = BodyLine(sense);
+        var toSelf = (sense.Self.Origin - line.Shoulder) with { Y = 0f };
+        if (toSelf.LengthSquared() < 1e-8f)
+        {
+            return null;
+        }
+
+        var form = FormForecast.From(cue, line, Vector3.Normalize(toSelf), sense.OpponentArmReach > 0f ? sense.OpponentArmReach : reach);
+        var steps = (int)MathF.Ceiling(horizon * 90f);
+        for (var k = 0; k <= steps; k++)
+        {
+            var tau = horizon * k / steps;
+            WeaponThreat? best = null;
+            var bestGap = BodyHalfWidth * reach;
+            for (var i = 0; i < LineSamples; i++)
+            {
+                var s = i / (float)(LineSamples - 1);
+                var p = form.At(s, tau);
+                var at = ClosestOnSegment(p, top, bottom);
+                var gap = Vector3.Distance(p, at);
+                if (gap >= bestGap)
+                {
+                    continue;
+                }
+
+                var v = form.VelocityAt(s, tau);
+                if ((v - line.BodyVelocity).Length() < defense.ThreatSpeed * reach || Vector3.Dot(v, at - p) <= 0f)
+                {
+                    continue;
+                }
+
+                bestGap = gap;
+                best = new WeaponThreat(p, v, tau, at, s, line, Form: form);
+            }
+
+            if (best is not null)
+            {
+                return best;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -752,6 +810,13 @@ public static class WeaponDefense
     /// <summary>受ける刃の向きの候補（球の全体を方位 × 仰角の格子で。決まった順）。</summary>
     private static readonly Vector3[] AxisGrid = BuildAxisGrid();
 
+    /// <summary>迎え撃つ受けで試す刀の向き: 前へ出る半球を約 30° 刻み（毎歩、形ごとに全部比べるので粗く。間は「途中まで回した向き」と直前の命令の向きが埋める）。</summary>
+    private static readonly Vector3[] InterceptAxes = [.. from pitch in new[] { -30f, 0f, 30f, 60f, 90f }
+        from yaw in pitch == 90f ? new[] { 0f } : new[] { -90f, -60f, -30f, 0f, 30f, 60f, 90f }
+        let p = pitch * MathF.PI / 180f
+        let y = yaw * MathF.PI / 180f
+        select new Vector3(MathF.Cos(p) * MathF.Sin(y), MathF.Sin(p), MathF.Cos(p) * MathF.Cos(y))];
+
     private static Vector3[] BuildAxisGrid()
     {
         var axes = new List<Vector3>();
@@ -995,6 +1060,144 @@ public static class WeaponDefense
         }
 
         return Gap(bestRight) > defense.InterceptGap ? null : SwordForms.Block(bestRight, axis, edge, spacing);
+    }
+
+    /// <summary>迎え撃つ受けで、目標を行き先より先へ出す倍率の上限（2 = 行き先までの倍。0.083 + 0.033 秒より短い時間では、これでも着かない）。</summary>
+    private const float MaxLead = 2f;
+
+    /// <summary>迎え撃つ受けで、受ける時刻に残ってよいずれ [腕の長さ]（2 本の刃の幅と、刃を立てた時の受けの幅ほど。約 6 cm）。</summary>
+    private const float MeetTolerance = 0.1f;
+
+    /// <summary><paramref name="from"/> から <paramref name="to"/> への回りを <paramref name="factor"/> 倍だけ続けた向き（最大 2.6 rad まで）。</summary>
+    private static Vector3 Beyond(Vector3 from, Vector3 to, float factor)
+    {
+        var axis = Vector3.Cross(from, to);
+        var sin = axis.Length();
+        if (sin < 1e-4f)
+        {
+            return to;
+        }
+
+        var angle = MathF.Min(2.6f, MathF.Atan2(sin, Vector3.Dot(from, to)) * factor);
+        axis /= sin;
+        return Vector3.Normalize((from * MathF.Cos(angle)) + (Vector3.Cross(axis, from) * MathF.Sin(angle)) + (axis * (Vector3.Dot(axis, from) * (1f - MathF.Cos(angle)))));
+    }
+
+    /// <summary>
+    /// 迎え撃つ受け（<see cref="SwordDefense.Meet"/>）: 来る刃が今から体に着くまでに通る道の途中で、自分の刀が先に着ける所へ刀を渡す。
+    /// 時刻 τ ごとの来る線の上の点へ、自分の刀の根元寄りの所を合わせる形（刀の向き × 合わせる所）を全部作り、
+    /// 手と刀の向きがその時刻までに届く・体から離れている・両手が肩から届く・交わる角が足りるものの中から、直前の命令からの動きが小さく、
+    /// 根元で受け、直角に近く交わる形を選ぶ。1 つも無ければ null（足と頭だけで外す）。
+    /// <see cref="ReachableParry"/> は、体に着く直前の線だけを見て、刀は体から離すので、離した分の隙間が残る（docs/WEAPON_DEFENSE.md §36）。
+    /// </summary>
+    /// <remarks><c>last</c> は直前の命令（始めは構え。ここからの動きを惜しむ）、<c>handFrom</c> は今の握り、<c>bladeFrom</c> は今の刀の向き（どれも体フレーム、腕の長さ）。</remarks>
+    public static MotionFrame? InterceptParry(in FighterSense sense, in WeaponThreat threat, SwordDefense defense, MotionFrame last, Vector3 handFrom, Vector3 bladeFrom,
+        float bladeLength, float spacing, float rearLength = float.NaN)
+    {
+        ArgumentNullException.ThrowIfNull(defense);
+        var reach = sense.ArmReach;
+        var fit = defense.ParryFit;
+        var self = sense.Self;
+        var (topW, bottomW) = BodyLine(sense);
+        var top = self.WorldToLocal(topW) / reach;
+        var bottom = self.WorldToLocal(bottomW) / reach;
+        var known = sense.SelfBody != default;
+        var shoulderRight = known ? self.WorldToLocal(sense.SelfBody.RightShoulder) / reach : Vector3.Zero;
+        var shoulderLeft = known ? self.WorldToLocal(sense.SelfBody.LeftShoulder) / reach : Vector3.Zero;
+        var half = MotionImitation.ShoulderHalfWidth(sense);
+        var rear = float.IsNaN(rearLength) ? spacing : rearLength;
+        var time = MathF.Max(0f, threat.Time);
+        MotionFrame? best = null;
+        var bestCost = float.MaxValue;
+        const int Times = 8;
+        for (var j = 1; j <= Times; j++)
+        {
+            var tau = time * j / Times;
+            var usable = tau - defense.ReactDelay;
+            if (usable < 0f)
+            {
+                continue;
+            }
+
+            // 体は目標をバネで追う（遅れ Lag・時定数 Settle）。時刻 τ にちょうど着くには、目標を 1 / (1 − e^(−(τ − Lag) / Settle)) 倍だけ先へ出す。
+            // 先へ出すのは MaxLead 倍まで（それより短い時間では、動く割合が足りず着かない）。
+            var share = 1f - MathF.Exp(-MathF.Max(0f, tau - FormForecast.Lag) / FormForecast.Settle);
+            var lead = MathF.Min(MaxLead, 1f / MathF.Max(1e-3f, share));
+            var late = MathF.Max(0f, 1f - (share * lead)); // 先へ出しても、時刻 τ に残るずれの割合
+            var budget = defense.HandSpeed * usable;
+            var turn = defense.TurnSpeed * usable;
+            var hilt = self.WorldToLocal(threat.PointAt(0f, tau)) / reach;
+            var tip = self.WorldToLocal(threat.PointAt(1f, tau)) / reach;
+            var line = tip - hilt;
+            line = line.LengthSquared() > 1e-8f ? Vector3.Normalize(line) : Vector3.UnitY;
+            for (var k = 0; k <= InterceptAxes.Length; k++)
+            {
+                // 刀の向きは、その時刻までに回せる所まで（格子の向きへ回し切れなければ途中の向き）。最後の 1 つは直前の命令の向き。
+                var axis = TurnToward(bladeFrom, k < InterceptAxes.Length ? InterceptAxes[k] : last.Blade, turn);
+                var cross = MathF.Acos(Math.Clamp(MathF.Abs(Vector3.Dot(axis, line)), 0f, 1f));
+                if (cross < fit.MinCross)
+                {
+                    continue;
+                }
+
+                for (var m = 0; m < 5; m++)
+                {
+                    var along = 0.2f + (0.2f * m); // 来る線のどこを受けるか（握りの近くは相手の手）
+                    var q = hilt + ((tip - hilt) * along);
+                    for (var c = 0; c < 3; c++)
+                    {
+                        var contact = 0.2f + (0.2f * c); // 自分の刀のどこで受けるか（根元ほど手首の梃子が短い）
+                        var right = q - (axis * (contact * bladeLength));
+                        if (Vector3.Distance(right, handFrom) > budget)
+                        {
+                            continue;
+                        }
+
+                        var left = right - (axis * spacing);
+                        if (Vector3.Distance(right, shoulderRight) > 1f || (spacing > 0f && Vector3.Distance(left, shoulderLeft) > 1f))
+                        {
+                            continue;
+                        }
+
+                        var (gap, _, _) = Nearest(right - (axis * rear), right + (axis * bladeLength), top, bottom);
+                        if (gap < defense.Clearance * 0.5f)
+                        {
+                            continue; // 体の太さと、押された時に戻る余地（頭・胴の半分の太さ ＋ 5 cm ほど）
+                        }
+
+                        // 受ける所が今どれだけ離れているか（時刻 τ に残るずれは、それの late 倍）。
+                        var away = Vector3.Distance(handFrom + (bladeFrom * (contact * bladeLength)), q);
+                        if (away * late > MeetTolerance)
+                        {
+                            continue;
+                        }
+
+                        var cost = away + (0.5f * Vector3.Distance(right, last.Right)) + (0.15f * AngleBetween(axis, last.Blade)) + (0.3f * contact) + (0.2f * MathF.Abs((MathF.PI / 2f) - cross));
+                        if (cost >= bestCost)
+                        {
+                            continue;
+                        }
+
+                        bestCost = cost;
+                        var v = self.InverseRotate(threat.PointAt(along, tau) - threat.PointAt(along, MathF.Max(0f, tau - (1f / 120f))));
+                        v = v.LengthSquared() > 1e-10f ? Vector3.Normalize(v) : -Vector3.UnitZ;
+                        // 命令は、体へ送る時に肩幅に合わせて後ろへずらされる（MotionImitation.FitBack）。その分を先に足して、選んだ所へ手が行くようにする。
+                        // 来る向きの逆へ Meet だけ先を目標にし、当たる時にも腕が押しているようにする。
+                        var goal = handFrom + ((right - handFrom) * lead) - (v * defense.Meet);
+                        var pointed = Beyond(bladeFrom, axis, lead);
+                        var sent = goal;
+                        for (var pass = 0; pass < 3; pass++)
+                        {
+                            sent = goal + MotionImitation.FitBack(sent, sent - (pointed * spacing), half);
+                        }
+
+                        best = SwordForms.Block(sent, pointed, SwordMotion.Perpendicular(-v, pointed), spacing);
+                    }
+                }
+            }
+        }
+
+        return best;
     }
 
     /// <summary>向き <paramref name="from"/> から <paramref name="to"/> へ、最大 <paramref name="limit"/> [rad] だけ回した単位ベクトル。</summary>
