@@ -207,6 +207,37 @@ public sealed class CrowdMindTests
         Assert.AreNotEqual(CrowdAct.PullApart, mind.Act, "いつまでも掴んでいない（試合は続く）");
     }
 
+    /// <summary>
+    /// 掴みに行く間に近い選手が入れ替わっても、狙いは変わらない。違う人を掴んでしまったら、その人をもう片方から離れる向きへ引く
+    /// （前は狙いのままの向きへ引いて、2 人を引き寄せえた）。
+    /// </summary>
+    [TestMethod]
+    public void Waiter_KeepsTheTarget_AndPullsWhoeverWasActuallyGrabbed()
+    {
+        var waiter = new VenueExtra(VenueExtra.Waiter, [0f, 0f, 0f], [[0f, 0f], [0f, -3f]], Temper: 0.8f);
+        var mind = new CrowdMind(waiter, Vector3.Zero, Vector3.UnitZ);
+        Vector3[] before = [new(-0.8f, 1.3f, 0.5f), new(1.2f, 1.3f, 0.5f)];
+        _ = Run(mind, Sense(Vector3.Zero, before, Still, holding: true), 0.1f);
+        _ = Run(mind, Sense(Vector3.Zero, before, Still), 0.05f);
+        Assert.AreEqual(0, mind.Target);
+        Vector3[] swapped = [new(-1.2f, 1.3f, 0.5f), new(0.6f, 1.3f, 0.5f)];
+        _ = Run(mind, Sense(Vector3.Zero, swapped, Still), 0.05f);
+        Assert.AreEqual(0, mind.Target, "近い人が入れ替わっても狙いは同じ");
+        var pull = Run(mind, Sense(Vector3.Zero, swapped, Still) with { Grapple = default(GrappleSense) with { HoldingRight = true }, GrappleTarget = 1 }, 0.05f);
+        Assert.AreEqual(1, mind.Target, "掴んだ人を引く");
+        Assert.IsGreaterThan(0f, pull.MoveWorld.X, "もう片方（−X）から離れる向き");
+    }
+
+    /// <summary>気の強さ 0 の客は、選手が手の届く所へ来ても突き飛ばさない。</summary>
+    [TestMethod]
+    public void MeekOnlooker_DoesNotShove()
+    {
+        Vector3[] close = [new(0f, 1.3f, 0.5f), new(0f, 1.3f, 3f)];
+        var meek = new CrowdMind(new VenueExtra(VenueExtra.Onlooker, [0f, 0f, 0f], Ring: 2f, Temper: 0f), Vector3.Zero, Vector3.UnitZ);
+        _ = Run(meek, Sense(Vector3.Zero, close, Still), 1f);
+        Assert.AreEqual(0, meek.Shoves);
+    }
+
     /// <summary>場が熱いほど客は輪を縮め、腕を高く上げて囃す（熱に連続）。</summary>
     [TestMethod]
     public void Onlooker_ClosesInAndRaisesTheArms_AsTheFightHeatsUp()

@@ -184,6 +184,9 @@ public sealed class CrowdMind
     /// <summary>選手へ寄っていく気持ち（0..1）: 腹立ち − 怖さ。</summary>
     public float Boldness => Math.Clamp(Grudge - Fear, 0f, 1f);
 
+    /// <summary>手を出そうとしている選手の番号（<see cref="CrowdSense.Fighters"/> の並び。−1 はいない）。掴みの手の感覚はこの人への物を渡してもらう。</summary>
+    public int Target => _target;
+
     /// <summary>片手で持てる物の見え方（<see cref="CrowdSense.Prop"/>）が要るか。探すのは物の数に比例して重いので、要るときだけ渡してもらう。</summary>
     public bool WantsProp => Act is CrowdAct.Fetch or CrowdAct.Throw || Itching;
 
@@ -267,7 +270,7 @@ public sealed class CrowdMind
                 _gripped = false;
             }
         }
-        else if (up && distance < ShoveReach * sense.ArmReach)
+        else if (up && distance < ShoveReach * sense.ArmReach * MathF.Min(1f, 2f * _role.Temper) * (1f - Fear)) // ふつうの人（0.5）で腕と踏み込みいっぱい。気が弱い・怯えているほど近くまで我慢する
         {
             Begin(CrowdAct.Shove, near);
             Shoves++;
@@ -388,6 +391,8 @@ public sealed class CrowdMind
         if (holding && !_gripped)
         {
             _gripped = true;
+            _target = sense.GrappleTarget >= 0 ? sense.GrappleTarget : _target; // 引くのは実際に掴んだ人
+            target = sense.Fighters[_target];
             _actClock = 0f;
             Pulls++;
         }

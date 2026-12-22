@@ -326,12 +326,11 @@ public sealed partial class BoxingGame
     private void AddCondition(List<ScreenTextDraw> list, string name, Fighter opponent, Vector2 at, TextAnchor anchor, Vector4 color)
     {
         // 得点 = 相手に与えたダメージとクリーンヒット数（ダメージは動きに影響しない）。
-        var given = opponent.Condition;
         string[] lines =
         [
             name,
             string.Create(CultureInfo.InvariantCulture, $"DAMAGE {ScoredAgainst(opponent):0}"),
-            string.Create(CultureInfo.InvariantCulture, $"CLEAN HITS {given.CleanHitsTaken}"),
+            string.Create(CultureInfo.InvariantCulture, $"CLEAN HITS {CleanHitsAgainst(opponent)}"),
         ];
         for (var i = 0; i < lines.Length; i++)
         {

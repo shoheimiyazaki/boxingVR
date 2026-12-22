@@ -164,13 +164,13 @@ internal static class KitBout
             observe?.Invoke(game, (i + 1) * StepDt);
             Remember(controls, true, game.PlayerControl);
             Remember(controls, false, game.CpuControl);
-            foreach (var hit in game.RecentHits)
+            foreach (var hit in game.RecentHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
             {
                 Add(hit.Attacker == game.Player ? red : blue, hit.Damage);
                 AddZone(hit.Victim == game.Player ? red : blue, hit.Zone, hit.Damage);
             }
 
-            foreach (var hit in game.WeaponHits)
+            foreach (var hit in game.WeaponHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
             {
                 Add(hit.Attacker == game.Player ? red : blue, hit.Damage);
                 AddZone(hit.Victim == game.Player ? red : blue, hit.Zone, hit.Damage);

@@ -144,9 +144,9 @@ public sealed partial class BoxingGame
     /// 打撃を覚える（バトルロイヤルの恨み・とどめ）: <paramref name="attacker"/> が <paramref name="victim"/> に <paramref name="damage"/> を当てた。
     /// 2 人の試合では何もしない（狙いは選ばない）。
     /// </summary>
-    private void NoteHit(Fighter attacker, Fighter victim, float damage)
+    private void NoteHit(Fighter attacker, Fighter victim, HitZone zone, float damage)
     {
-        NoteCrowdHit(attacker, victim, damage);
+        NoteCrowdHit(attacker, victim, zone, damage);
         if (!IsRoyale || attacker == victim)
         {
             return;

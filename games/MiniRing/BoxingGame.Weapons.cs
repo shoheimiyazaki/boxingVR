@@ -2252,7 +2252,7 @@ public sealed partial class BoxingGame
                 var strength = PunchMechanics.Damage(delivered) * PunchMechanics.Sharpness(contactSpeed);
                 var damage = strength * ZoneDamage.Multiplier(zone);
                 victim.Condition.ApplyHit(zone, damage);
-                NoteHit(swinger, victim, damage);
+                NoteHit(swinger, victim, zone, damage);
 
                 // 打撲: 刃の無い硬い武器が運んだ運動エネルギーで、当たった所を拳と同じく潰して掘る（グローブの詰め物が無い分、深く）。
                 // 刃のある武器は、刃が当たった所をボクセル同士の接触そのもので斬る（潰しはしない）。

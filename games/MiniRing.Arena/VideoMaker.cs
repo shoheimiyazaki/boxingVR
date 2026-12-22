@@ -558,7 +558,8 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (redHitsByRound.Count > 0)
                         {
                             // 当てた打撃の数（採点の札）。数えるのは今のラウンド（記録の hit・weapon_hit と同じ打撃: 閾値を設けず全部）。
-                            foreach (var attacker in game.RecentHits.Select(h => h.Attacker).Concat(game.WeaponHits.Select(h => h.Attacker)))
+                            foreach (var attacker in game.RecentHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)).Select(h => h.Attacker)
+                                .Concat(game.WeaponHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)).Select(h => h.Attacker)))
                             {
                                 (attacker == game.Player ? redHitsByRound : blueHitsByRound)[^1]++;
                             }
@@ -742,7 +743,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         }
 
                         afterStep?.Invoke(time);
-                        foreach (var hit in game.RecentHits)
+                        foreach (var hit in game.RecentHits.Where(h => game.BetweenFighters(h.Attacker, h.Victim)))
                         {
                             var redHit = hit.Attacker == game.Player;
                             if (redHit)

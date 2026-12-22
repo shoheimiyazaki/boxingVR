@@ -1372,7 +1372,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
         _recentHits.Add(hit);
         LastHit = hit;
-        NoteHit(hit.Attacker, victim, hit.Damage);
+        NoteHit(hit.Attacker, victim, hit.Zone, hit.Damage);
         if (!hit.Kick)
         {
             ControlOf(hit.Attacker)?.OnPunchLanded(hit.Hand, hit.Damage);

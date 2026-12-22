@@ -85,7 +85,7 @@ public sealed partial class BoxingGame
     {
         foreach (var hit in _recentHits)
         {
-            if (hit.Attacker == attacker && hit.Victim != attacker && hit.Damage >= damage)
+            if (hit.Attacker == attacker && hit.Victim != attacker && BetweenFighters(attacker, hit.Victim) && hit.Damage >= damage)
             {
                 return true;
             }
@@ -93,7 +93,7 @@ public sealed partial class BoxingGame
 
         foreach (var hit in WeaponHits)
         {
-            if (hit.Attacker == attacker && hit.Victim != attacker && hit.Damage >= damage)
+            if (hit.Attacker == attacker && hit.Victim != attacker && BetweenFighters(attacker, hit.Victim) && hit.Damage >= damage)
             {
                 return true;
             }

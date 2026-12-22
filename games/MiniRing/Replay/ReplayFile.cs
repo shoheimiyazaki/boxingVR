@@ -212,6 +212,11 @@ public static class ReplayFile
                     throw new InvalidDataException("Replay match settings are invalid.", e);
                 }
             }
+            if (version < 26 && header.MatchSettings?.Venue?.Crowd is { Count: > 0 })
+            {
+                throw new InvalidDataException($"Replay format v{version} was recorded with the old venue crowd (body and mind); this build cannot reproduce it.");
+            }
+
             // 版 15 から材料の版（L1）を持つ。版 14 までの記録は材料の版を分ける前（体の版 ≤ 107）の表で記録したもので、その表は材料の版 1 と同じ値。
             recordedMaterial = version >= 15 ? reader.ReadInt32() : FirstMaterialVersion;
             if (version >= 16)

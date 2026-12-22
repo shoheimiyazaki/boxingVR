@@ -32,6 +32,9 @@ public sealed class StageRestaurantTests
         }
 
         var data = ReplayFile.Read(new MemoryStream(stream.ToArray()));
+        var old = stream.ToArray();
+        BitConverter.GetBytes(25).CopyTo(old, 4); // 記録の形式の版（"MRRP" の次）: 並びは同じで、NPC の体と頭が違った版
+        Assert.ThrowsExactly<InvalidDataException>(() => ReplayFile.Read(new MemoryStream(old)), "前の NPC で撮った記録は、黙ってずらさずに断る");
         Assert.AreEqual(venue, data.Header.Corners.Venue);
         var result = ReplayPlayer.Verify(data);
         Assert.IsTrue(result.Reproduced, $"first divergence: {result.FirstDivergence}");
