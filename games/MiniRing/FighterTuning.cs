@@ -388,6 +388,15 @@ public sealed record FighterTuning
     /// </summary>
     public float GripSlideSpeed { get; init; } = 2.52f;
 
+    /// <summary>
+    /// 柄を握り締める力 [N]（指と掌が柄を挟む力。成人男性の握力計の最大 45〜50 kgf の中ほど）。柄の軸まわりに手が伝えられるトルクの上限は、挟む 2 つの面の摩擦 =
+    /// <see cref="GripRollFriction"/> × 2 × これ × 柄の半径（六尺棒 r 16.9 mm で 6.8 N·m。人が太さ 3〜4 cm の丸い柄をひねる最大 4〜8 N·m の中）× 前腕の肉の残り。
+    /// </summary>
+    public float GripSqueezeForce { get; init; } = 450f;
+
+    /// <summary>握った柄と掌の摩擦係数（<see cref="Materials.MaterialTable.WeaponFriction"/>: 鋼・樫と乾いた皮膚・革）。0 なら柄は手の中で軸まわりに自由に回る（体の版 162 まで）。</summary>
+    public float GripRollFriction { get; init; } = Materials.MaterialTable.WeaponFriction;
+
     /// <summary>棒を握る 2 つの手の間隔の下限 [m]（拳の幅ほど: 素手の拳 7.9 cm = <c>Weapon.HandSpacing</c>）。これより近づく握りにはしない。</summary>
     public float GripMinSpacing { get; init; } = 0.0845f;
 

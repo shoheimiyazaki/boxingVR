@@ -484,6 +484,7 @@ public sealed partial class Fighter
         }
 
         EnsureSlideWrists();
+        DriveGripRolls(command, frame, scale, dt);
         UpdateSharedGrips();
         // 添え手の握りが成立して新しい手首が生まれた歩も含め、すべての目標・直接力積を与えた後に関節を制約する。
         _budget[(int)MuscleRegion.LeftArm] += leftAllowance;
@@ -715,6 +716,71 @@ public sealed partial class Fighter
         {
             mover.MoveGrip(_world, next);
         }
+    }
+
+    /// <summary>
+    /// 両手で握った棒・長柄（<see cref="Arm.SlideSpan"/>）を、柄の軸まわりに支えて回す手（2026-12-23、docs/BOJUTSU.md「柄の軸まわりの回り」）。
+    /// 両手の間は手首の角度のサーボが無く、2 つの玉継手はどちらも柄の軸の上にあるので、軸まわりだけは何も支えていなかった（15 秒の試合で 13〜30 回転し、
+    /// 薙刀の刃の向きがでたらめになった）。実物の手は柄を握り締め、摩擦で軸まわりのトルクを伝える。
+    /// <list type="bullet">
+    /// <item>大きさの上限: 握りの摩擦（<see cref="FighterTuning.GripRollFriction"/> × 指と掌の 2 つの面を押す握力 × 柄の半径 × 前腕の肉の残り）と、手首・前腕の筋が
+    /// 出せるトルク（<see cref="Arm.WristTorqueBudget"/>）の小さい方。超えるトルクが掛かれば柄は手の中で滑って回る。</item>
+    /// <item>目標: 武器の向きの指令の、軸まわりの分だけ（軸の向きは今まで通り 2 つの拳の偶力）。近づく速さは、握り込んだ手首のサーボと同じ緩み ω / 2ζ。
+    /// 指令が無ければ、前腕に対して回さずに握っている。</item>
+    /// <item>反作用は前腕へ返る（柄と前腕の間の拘束）。回した仕事はその腕の蓄えから払う。握りを滑らせている手は伝えない。</item>
+    /// </list>
+    /// </summary>
+    private void DriveGripRolls(in FighterCommand command, BodyFrame frame, float scale, float dt)
+    {
+        foreach (var arm in _arms)
+        {
+            var other = _arms[1 - (int)arm.Hand];
+            if (arm.SlideSpan is null || arm.Severed || arm.HasWrist || !arm.Gripping || !other.Gripping || arm.WeaponBody is not { } body || other.WeaponBody != body)
+            {
+                arm.RemoveGripRoll(_world);
+                continue;
+            }
+
+            var weapon = _world.GetState(body);
+            var axis = Vector3.Transform(Vector3.UnitX, weapon.Orientation);
+            var forearmSpin = _world.GetState(arm.Forearm).AngularVelocity;
+            if (arm.GripRoll is { } motor && _world.HasConstraint(motor))
+            {
+                var turned = MathF.Abs(Vector3.Dot(weapon.AngularVelocity - forearmSpin, axis));
+                SpendMuscleEnergy(arm.Region, _world.GetConstraintImpulseMagnitude(motor) * turned);
+            }
+
+            var main = arm.Support?.Main ?? arm.Hand; // 向きの指令は利き手の物（刀の添える手と同じ: 別々の向きを追うと両手が柄を取り合う）
+            var speed = 0f;
+            if (command.For(main).Orientation is { } local)
+            {
+                var desired = Quaternion.Concatenate(local, Quaternion.CreateFromAxisAngle(Vector3.UnitY, frame.YawRadians));
+                var ahead = arm.LastRollTarget is { } last ? AxialError(last, desired) / dt : 0f; // 指令そのものが軸まわりに回る速さ
+                var settle = 2f * MathF.PI * arm.WristHz(_tuning) / (2f * arm.WristDamping(_tuning));
+                speed = Math.Clamp((settle * AxialError(weapon.Orientation, desired)) + ahead - Vector3.Dot(forearmSpin, axis), -_tuning.ArmMuscleSpeed, _tuning.ArmMuscleSpeed);
+                arm.LastRollTarget = desired;
+            }
+            else
+            {
+                arm.LastRollTarget = null;
+            }
+
+            var strength = Math.Max(0.01f, scale * VigorOf(arm.Region) * ArmStrength(arm.Hand));
+            var friction = _tuning.GripRollFriction * 2f * _tuning.GripSqueezeForce * arm.GripRadius;
+            arm.HoldGripRoll(_world, body, speed, MathF.Min(friction, arm.WristTorqueBudget(_tuning)) * strength);
+        }
+    }
+
+    /// <summary>
+    /// 向き <paramref name="actual"/> から <paramref name="desired"/> への差のうち、武器の軸（ローカル X）まわりの分 [rad]（右ねじの向きが正）。軸の向きが大きく
+    /// 違うほど「軸まわりの差」は決まらなくなる（逆向きでは不定）ので、軸の向きが合っている割合 cos²(軸のずれ / 2) を掛けて連続に消す。
+    /// </summary>
+    internal static float AxialError(Quaternion actual, Quaternion desired)
+    {
+        var q = Quaternion.Concatenate(desired, Quaternion.Conjugate(actual)); // 柄のローカルで見た差
+        var roll = 2f * MathF.Atan2(q.X, q.W);
+        roll = roll > MathF.PI ? roll - (2f * MathF.PI) : roll < -MathF.PI ? roll + (2f * MathF.PI) : roll;
+        return roll * ((q.X * q.X) + (q.W * q.W));
     }
 
     /// <summary>
