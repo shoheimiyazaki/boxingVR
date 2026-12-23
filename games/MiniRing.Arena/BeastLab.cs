@@ -64,10 +64,10 @@ internal static class BeastLab
             x =>
             {
                 var clock = System.Diagnostics.Stopwatch.StartNew(); // 進み具合の表示だけ（試合の計算には入らない）
-                Console.Error.WriteLine(Inv, $"> {x.c.Name} {x.v} {seed + x.i}");
+                Console.Error.WriteLine(string.Create(Inv, $"> {x.c.Name} {x.v} {seed + x.i}"));
                 results[(x.c.Name, x.v, x.i)] = Run(With(beast, x.c), CharacterRoster.Get(x.v), seed + x.i, (x.i & 1) == 0, seconds, x.c.Set,
                 records is null ? null : Path.Combine(records, $"{x.c.Name}-{x.v}-{seed + x.i}.csv"));
-                Console.Error.WriteLine(Inv, $"< {x.c.Name} {x.v} {seed + x.i} {clock.Elapsed.TotalSeconds:0} s");
+                Console.Error.WriteLine(string.Create(Inv, $"< {x.c.Name} {x.v} {seed + x.i} {clock.Elapsed.TotalSeconds:0} s"));
             });
 
         var text = new StringBuilder();
