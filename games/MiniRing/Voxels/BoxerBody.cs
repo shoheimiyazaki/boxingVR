@@ -255,6 +255,11 @@ public sealed record VoxelPart(BodyPartKind Kind, VoxelBody Body, VoxelVolume Vo
         var livid = (int)MathF.Round(Math.Clamp(lividity, 0f, 1f) * CyanosisSteps); // 全身の皮膚（頭に限らない）
         var step = cyan + ((CyanosisSteps + 1) * (pale + ((CyanosisSteps + 1) * ((bruise is null ? 0 : _cache.BruiseVersion * 64) + ageStep))));
         step = livid == 0 ? step : HashCode.Combine(step, livid);
+        if (CellColors is not null)
+        {
+            step = HashCode.Combine(step, 1); // 色の付いたセル（服の柄）は、顔色・あざの無い段 0 でも塗る
+        }
+
         if (eyeOn)
         {
             step = HashCode.Combine(step, eyeScan.Pupil0, eyeScan.Pupil1, eyeScan.ClosedAbove0, eyeScan.ClosedAbove1);
@@ -618,8 +623,9 @@ public sealed partial class BoxerBody
     /// <param name="look">顔（肌・髪の色と髪型・眉・ひげ。<see cref="FaceLook"/>）。null なら作ったまま。見た目だけ。</param>
     /// <param name="face">顔の層の形（<see cref="FaceSpec"/>: 部位ごとの部品と値）。null なら <paramref name="look"/> から（<see cref="FaceSpec.FromLook"/>）、それも無ければ既定の顔。</param>
     /// <param name="limbBendStrength">腕・脚の骨の曲げ破断応力に掛ける倍率。</param>
+    /// <param name="clothes">服の色と小物（<see cref="Clothes"/>、会場の人）。null なら材質の色のまま。見た目だけ。</param>
     public BoxerBody(Fighter fighter, PhysicsWorld world, FighterTuning tuning, LowPoly.BoxerModel? shapes = null, Outfit? outfit = null, BoxerVoxelOverrides? overrides = null, FaceLook? look = null,
-        FaceSpec? face = null, float limbBendStrength = 1f)
+        FaceSpec? face = null, float limbBendStrength = 1f, Clothes? clothes = null)
     {
         ArgumentNullException.ThrowIfNull(fighter);
         ArgumentNullException.ThrowIfNull(world);
@@ -637,7 +643,7 @@ public sealed partial class BoxerBody
         }
 
         var p = fighter.Parts;
-        VoxelPalette? lookPalette = null;
+        VoxelPalette? lookPalette = clothes is not null && look is not null ? clothes.Dye(look.Palette(BoxerAnatomy.Palette)) : null;
         LowPoly.BoxerModel? standardShapes = null;
         VoxelGrid? wholeTorso = null;
         foreach (var id in fighter.AllParts)
@@ -697,6 +703,7 @@ public sealed partial class BoxerBody
                 // 変わったときに残ったセルへ合わせ直す（UpdateMass）。
                 var faceBody = body.AddCompanion(faceGrid, body.GridCenterLocal, refit: false);
                 faceBody.PreferField = true; // 顔はいつも打たれる側（粗いグローブ・すね・棍棒に対しても、面の下が潰れるのは顔）
+                faceColors = clothes?.Paint(faceGrid, faceColors!) ?? faceColors;
                 _face = new VoxelPart(kind, faceBody, VoxelVolume.For(faceGrid), null, false) { CellColors = faceColors };
                 _originals[_face] = Original.Of(faceGrid);
                 _layers.Add(_face);
@@ -705,7 +712,7 @@ public sealed partial class BoxerBody
             body.FitMassToCells();
             StepProfile.End(StepProfile.Slot.BodyRigid, rigidStart);
             var partsStart = StepProfile.Begin();
-            var part = new VoxelPart(kind, body, VoxelVolume.For(grid), axis, distalHigh);
+            var part = new VoxelPart(kind, body, VoxelVolume.For(grid), axis, distalHigh) { CellColors = clothes?.Paint(kind, grid, distalHigh) };
             _parts.Add(part);
             _layers.Add(part);
             _byBody[id] = part;

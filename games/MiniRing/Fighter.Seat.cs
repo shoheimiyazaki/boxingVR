@@ -164,6 +164,9 @@ public sealed partial class Fighter
         _world.SetAngularServoTarget(_neck, Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitX, down - _chinTarget), Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)));
     }
 
+    /// <summary>掛けた形に置くとき、横へ広げた腕を前へ回す角度と、そこから下げる角度 [rad]（卓の上で両手が肩幅より少し狭い所に来る）。</summary>
+    private const float SeatArmsForward = 1.4f, SeatArmsDown = 0.35f;
+
     /// <summary>
     /// 生成の直後に一度だけ、高さ <paramref name="seat"/> の座面に掛けた形に置く（腰を下ろし、股と膝を曲げて足の裏を床に着ける）。<see cref="Spawn"/> の向き合わせと同じ、
     /// 1 歩も進めていない体の置き方で、以後は <see cref="FighterCommand.Seat"/> の目標を力で追うだけ。
@@ -198,6 +201,21 @@ public sealed partial class Fighter
             {
                 var s = _world.GetState(id);
                 _world.SetDynamicPose(id, s.Position + moved, s.Orientation);
+            }
+        }
+
+        // 腕: 生成の姿勢は横へ広げた T 字で、隣に掛けた人の体に重なる。肩を軸に、卓の上へ前に出した向きへ回す。
+        foreach (var (upper, forearm) in (ReadOnlySpan<(int, int)>)[ArmParts(Hand.Left), ArmParts(Hand.Right)])
+        {
+            var outward = OnPlusXSide(upper) ? 1f : -1f;
+            var u = _world.GetState(upper);
+            var shoulder = u.Position - Vector3.Transform(new Vector3(outward * HalfExtentsOf(upper).X, 0f, 0f), u.Orientation);
+            var swing = Quaternion.Concatenate(Quaternion.Concatenate(Quaternion.Conjugate(facing),
+                Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitY, -outward * SeatArmsForward), Quaternion.CreateFromAxisAngle(Vector3.UnitX, SeatArmsDown))), facing);
+            foreach (var id in (int[])[upper, forearm])
+            {
+                var s = _world.GetState(id);
+                _world.SetDynamicPose(id, shoulder + Vector3.Transform(s.Position - shoulder, swing), Quaternion.Concatenate(s.Orientation, swing));
             }
         }
 

@@ -83,7 +83,7 @@ public sealed partial class BoxingGame
         for (var k = 0; k < crowd.Count; k++)
         {
             var extra = crowd[k];
-            tunings[k] = CrowdBody.For(_tuning);
+            tunings[k] = CrowdBody.For(_tuning, extra.Look?.Build);
             var at = surface + extra.StartVector;
             var feet = extra.Seat is null ? OnVenue(at) : at; // 掛ける人の足の下は座面でなく床
             // 始めの向き: 店員は最初の道の点へ、客は場の中心（戦いの始まる所）へ。ファイルに向きがあればそれ。
@@ -97,21 +97,31 @@ public sealed partial class BoxingGame
         return tunings;
     }
 
-    /// <summary>NPC の体（粗いボクセル・顔・服）と皮を作る。服は店員が赤、野次馬が青の側の色（材質の色の数の近道、docs/DEBT.md「会場の NPC」）。</summary>
+    /// <summary>NPC の体（粗いボクセル・顔・服）と皮を作る。体格・顔・服は会場のファイルの <see cref="VenueExtra.Look"/>。</summary>
     private void BuildCrowdBodies(FighterTuning[] tunings, float limbBendStrength)
     {
         var crowd = _corners.Venue?.Crowd ?? [];
         _crowdSkins = new BoxerSkin[crowd.Count];
-        BoxerBody? fine = null; // 同じ体を試合の細かさで表したもの（腕の関節の保持力の基準。NPC の体格はみな同じなので 1 つ）。毎ラウンド作るのは、剛体への書き込みの順を同じに保つため
+        // 同じ体を試合の細かさで表したもの（腕の関節の保持力の基準。体格ごとに 1 つ）。毎ラウンド作るのは、剛体への書き込みの順を同じに保つため。
+        var fine = new Dictionary<BodyBuild, BoxerBody>();
         for (var k = 0; k < crowd.Count; k++)
         {
             var model = Models.GetOrAdd((tunings[k].HalfExtents, _tuning.ModelSubdivisions), key => BoxerModel.Build(key.Item1, key.Item2));
             var name = $"npc{k}";
+            var style = crowd[k].Look;
             var look = FaceLook.For(name) with { Parts = FaceParts.For(name) };
-            var outfit = crowd[k].Role == VenueExtra.Waiter ? Outfit.Waiter : Outfit.Casual;
-            fine ??= new BoxerBody(_crowd[k], _world, tunings[k] with { VoxelSize = _tuning.VoxelSize }, model, outfit, BoxerVoxelOverrides.Shipped, look, FaceSpec.FromLook(look, name), limbBendStrength); // 質量・慣性は次の行の体が書き直す
-            _crowd[k].Voxels = new BoxerBody(_crowd[k], _world, tunings[k], model, outfit, BoxerVoxelOverrides.Shipped, look, FaceSpec.FromLook(look, name), limbBendStrength);
-            _crowd[k].Voxels!.HoldJointsLike(fine);
+            var face = style is null ? FaceSpec.FromLook(look, name) : style.FaceOf(name);
+            var clothes = style?.Clothes;
+            var outfit = clothes?.Outfit ?? (crowd[k].Role == VenueExtra.Waiter ? Outfit.Waiter : Outfit.Casual);
+            if (!fine.TryGetValue(tunings[k].Build, out var detailed))
+            {
+                // 質量・慣性は次の行の体が書き直す。
+                detailed = new BoxerBody(_crowd[k], _world, tunings[k] with { VoxelSize = _tuning.VoxelSize }, model, outfit, BoxerVoxelOverrides.Shipped, look, face, limbBendStrength);
+                fine.Add(tunings[k].Build, detailed);
+            }
+
+            _crowd[k].Voxels = new BoxerBody(_crowd[k], _world, tunings[k], model, outfit, BoxerVoxelOverrides.Shipped, look, face, limbBendStrength, clothes);
+            _crowd[k].Voxels!.HoldJointsLike(detailed);
             _crowd[k].RefreshVoxelMass();
             _crowdSkins[k] = new BoxerSkin(model, _crowd[k], tunings[k]);
             if (crowd[k].Seat is { } seat)
