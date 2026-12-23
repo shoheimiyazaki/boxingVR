@@ -34,7 +34,10 @@ internal sealed class FootActuator
     /// <summary>着いている足裏の点と数える床からの高さ [m]（<see cref="LocomotionParameters.Default"/> と同じ。接触のばねの沈み 9 mm は負の高さなので入る）。</summary>
     private const float GroundTolerance = 0.008f;
 
-    private readonly WrenchDistribution _distribution;
+    /// <summary>足ごとの配りの解き手（<see cref="DistributionOf"/>）。</summary>
+    private WrenchDistribution?[] _distributions = new WrenchDistribution?[2];
+    private readonly float _wrenchEpsilon;
+    private readonly bool _warmStart;
     private readonly float _friction;
     private readonly float _copMarginRatio;
     private readonly List<ContactPoint> _points = new(8);
@@ -47,9 +50,24 @@ internal sealed class FootActuator
     {
         _weight = weight;
         _flatStiffness = tuning.FootFlatStiffness;
-        _distribution = new WrenchDistribution(weight, tuning.WrenchEpsilon);
+        _wrenchEpsilon = tuning.WrenchEpsilon;
+        _warmStart = tuning.WarmStartDistribution;
         _friction = tuning.Friction;
         _copMarginRatio = tuning.FootCopMarginRatio;
+    }
+
+    /// <summary>
+    /// 足 <paramref name="foot"/> の配りの解き手（対の道の <c>PairFootDrive</c> と同じ: 前の歩の答えから始める推定（<see cref="LocomotionTuning.WarmStartDistribution"/>）が
+    /// 当たるよう、足ごとに別のインスタンス）。
+    /// </summary>
+    private WrenchDistribution DistributionOf(int foot)
+    {
+        if (foot >= _distributions.Length)
+        {
+            Array.Resize(ref _distributions, foot + 1);
+        }
+
+        return _distributions[foot] ??= new WrenchDistribution(_weight, _wrenchEpsilon) { WarmStart = _warmStart };
     }
 
     /// <summary>
@@ -118,7 +136,9 @@ internal sealed class FootActuator
             if (force.Y > 0f)
             {
                 // 力が圧力中心を通る（モーメント 0 の基準を圧力中心にする）ように、着いた点へ配る。
-                _distribution.Solve([.. _points], new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), [], forces, [], []);
+                var solveStart = Aigis.Foundation.Voxels.StepProfile.Begin();
+                DistributionOf(foot).Solve([.. _points], new Vector3(inside.X, floorY, inside.Y), new Wrench(force, Vector3.Zero), [], forces, [], []);
+                Aigis.Foundation.Voxels.StepProfile.End(Aigis.Foundation.Voxels.StepProfile.Slot.PairSolve, solveStart);
             }
         }
 

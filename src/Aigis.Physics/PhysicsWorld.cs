@@ -1072,6 +1072,40 @@ public sealed partial class PhysicsWorld : IDisposable
         _simulation.Bodies[new BodyHandle(id)].Activity.SleepThreshold = squaredSpeed;
     }
 
+    /// <summary>
+    /// Puts a dynamic body to rest where it is: its velocity goes to zero and the solver leaves it alone (no gravity, no contacts) until something wakes it — an
+    /// impulse or a set velocity or pose, an active body touching its collider, or <see cref="Wake"/>. For callers that decide themselves when a thing is still
+    /// (with <see cref="SetSleepThreshold"/> below zero, so the solver's own velocity test does not decide too). A body tied to others by joints takes them with it.
+    /// </summary>
+    /// <exception cref="ArgumentException">No such body, or it is kinematic.</exception>
+    public void PutToRest(int id)
+    {
+        ThrowIfDisposed();
+        if (!_masses.TryGetValue(id, out var mass) || mass <= 0f)
+        {
+            throw new ArgumentException("Body must be dynamic.", nameof(id));
+        }
+
+        var body = _simulation.Bodies[new BodyHandle(id)];
+        body.Velocity.Linear = Vector3.Zero;
+        body.Velocity.Angular = Vector3.Zero;
+        body.Awake = false;
+    }
+
+    /// <summary>Wakes a sleeping body (its support went away); nothing changes for an active one.</summary>
+    /// <exception cref="ArgumentException">No such body.</exception>
+    public void Wake(int id)
+    {
+        ThrowIfDisposed();
+        if (!_masses.ContainsKey(id))
+        {
+            throw new ArgumentException("Unknown body id.", nameof(id));
+        }
+
+        var body = _simulation.Bodies[new BodyHandle(id)];
+        body.Awake = true;
+    }
+
     /// <summary>Reads back this body's sleep threshold (<see cref="DefaultSleepThreshold"/> unless
     /// <see cref="SetSleepThreshold"/> changed it).</summary>
     public float GetSleepThreshold(int id)

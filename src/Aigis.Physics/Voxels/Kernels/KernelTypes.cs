@@ -72,6 +72,31 @@ public interface IKGroup
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi);
 
     /// <summary>
+    /// The patch kernel's slot loop for the live slots of one word of the bitset (<see cref="SlotLanes.Offer"/>): their bins and leads, offered to the bins in slot
+    /// order. Returns the new count of bins reached, or −1 if the group has no such lanes: the kernel then runs its scalar code, which gives the same bits
+    /// (ContactKernelTests hold the CPU's group to the thread groups'). <paramref name="centers"/> and <paramref name="cells"/> refer to the word's first slot, the
+    /// others to their array's first element.
+    /// </summary>
+    public int OfferSlots(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, int mark, int order, ref KVec3 centers, ref int cells, ref byte material, ref byte frontMaterial, ref int leadStamp, ref float lead, ref byte leadMaterial, ref int orderOf);
+
+    /// <summary>
+    /// The overlap kernel's test of one brick's slots (<paramref name="count"/> of them from <paramref name="slots"/> on; <see cref="SlotLanes.Hits"/>): a slot whose cell is in a
+    /// filled field cell sets its bit in <paramref name="live"/> and leaves that cell in <paramref name="slotField"/>. The other references are to their array's first element.
+    /// Returns how many hit, or −1 if the group has no such lanes, as <see cref="OfferSlots"/>.
+    /// </summary>
+    public int HitSlots(in KQuat q, in KVec3 t, in KGrid field, int brokenMark, ref int slots, int count, ref KVec3 centers, ref int cells, ref byte probeMaterial, ref byte fieldMaterial, ref int brokenStamp, ref int slotField, ref ulong live);
+
+    /// <summary>The candidate search's arithmetic for a run of <paramref name="count"/> cells (<see cref="SlotLanes.Paths"/>). False if the group has no such lanes, as <see cref="OfferSlots"/>.</summary>
+    public bool CellPaths(in KPath4 path, in KVec3 half, float bow, ref KVec3 centers, int count, ref int rank, ref int met, ref KVec3 lo, ref KVec3 hi);
+
+    /// <summary>The swept box's arithmetic for a run of cells (<see cref="SlotLanes.Reach"/>). False if the group has no such lanes, as <see cref="OfferSlots"/>.</summary>
+    public bool CellReach(in KPath4 path, float bow, ref KVec3 centers, int count, ref KVec3 lo, ref KVec3 hi);
+
+    /// <summary>The heightfield's cell loop for a group of one thread (<see cref="SlotLanes.Front"/>): 1 if a bin fell outside the shape, else 0; −1 if the group has no such
+    /// lanes (the kernel then runs its scalar loop).</summary>
+    public int FillFront(in PatchKernel.FrontShape s, in KGrid field, int brokenMark, ref byte material, ref byte brokenWas, ref int brokenStamp, ref float front, ref byte frontMaterial);
+
+    /// <summary>
     /// The sum of <paramref name="value"/> over the threads before this one (thread order), and over the whole group (<paramref name="total"/>). Every
     /// thread calls it (a barrier inside). Integer sums: the same in any order, so a group of any size gives the one thread's answer. Where the threads
     /// write their parts of an ordered list one after another (the compactions), this is where each starts. The GPU sums in its shared memory with
@@ -146,6 +171,41 @@ public readonly struct CpuGroup : IKGroup
     /// <summary>計測を取る間だけ、時計の刻み（<see cref="Stopwatch.GetTimestamp"/>）を返す（掃きの段ごとの時間。結果には使わない）。切っていれば 0。</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public long Clock() => StepProfile.Enabled ? Stopwatch.GetTimestamp() : 0;
+
+    public int OfferSlots(ulong bits, in KQuat q, in KVec3 t, in PatchKernel.FrontShape front, float reach, int mark, int order, ref KVec3 centers, ref int cells, ref byte material, ref byte frontMaterial, ref int leadStamp, ref float lead, ref byte leadMaterial, ref int orderOf) =>
+        SlotLanes.Supported
+            ? SlotLanes.Offer(bits, q, t, front, reach, mark, order, ref centers, ref cells, ref material, ref frontMaterial, ref leadStamp, ref lead, ref leadMaterial, ref orderOf)
+            : -1;
+
+    public int HitSlots(in KQuat q, in KVec3 t, in KGrid field, int brokenMark, ref int slots, int count, ref KVec3 centers, ref int cells, ref byte probeMaterial, ref byte fieldMaterial, ref int brokenStamp, ref int slotField, ref ulong live) =>
+        SlotLanes.Supported
+            ? SlotLanes.Hits(q, t, field, brokenMark, ref slots, count, ref centers, ref cells, ref probeMaterial, ref fieldMaterial, ref brokenStamp, ref slotField, ref live)
+            : -1;
+
+    public bool CellPaths(in KPath4 path, in KVec3 half, float bow, ref KVec3 centers, int count, ref int rank, ref int met, ref KVec3 lo, ref KVec3 hi)
+    {
+        if (!SlotLanes.Supported)
+        {
+            return false;
+        }
+
+        SlotLanes.Paths(path, half, bow, ref centers, count, ref rank, ref met, ref lo, ref hi);
+        return true;
+    }
+
+    public bool CellReach(in KPath4 path, float bow, ref KVec3 centers, int count, ref KVec3 lo, ref KVec3 hi)
+    {
+        if (!SlotLanes.Supported)
+        {
+            return false;
+        }
+
+        SlotLanes.Reach(path, bow, ref centers, count, ref lo, ref hi);
+        return true;
+    }
+
+    public int FillFront(in PatchKernel.FrontShape s, in KGrid field, int brokenMark, ref byte material, ref byte brokenWas, ref int brokenStamp, ref float front, ref byte frontMaterial) =>
+        SlotLanes.Supported ? SlotLanes.Front(s, field, brokenMark, ref material, ref brokenWas, ref brokenStamp, ref front, ref frontMaterial) : -1;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void PathBox(in KPath4 path, in KVec3 c, out KVec3 first, out KVec3 lo, out KVec3 hi)

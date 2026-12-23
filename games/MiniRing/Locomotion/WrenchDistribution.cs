@@ -1,5 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace MiniRing.Locomotion;
 
@@ -218,11 +220,7 @@ public sealed class WrenchDistribution
                     }
 
                     atb[a] += wa * goal;
-                    var row = a * n;
-                    for (var bIdx = 0; bIdx < n; bIdx++)
-                    {
-                        ata[row + bIdx] += wa * c[bIdx];
-                    }
+                    AddScaled(ata.AsSpan(a * n, n), wa, c);
                 }
             }
 
@@ -435,19 +433,15 @@ public sealed class WrenchDistribution
         Span<double> b = [b0, b1, b2, b3, b4, b5];
         for (var a = 0; a < n; a++)
         {
-            for (var c = a; c < n; c++)
+            // 行 a を 6 本の行の和で組む（要素ごとに r = 0..5 の順に足すので、1 要素ずつ足すのとビット単位で同じ。積は a と c を入れ替えても同じなので対称）。
+            var row = _baseAta.AsSpan(a * n, n);
+            row.Clear();
+            for (var r = 0; r < 6; r++)
             {
-                var sum = 0.0;
-                for (var r = 0; r < 6; r++)
-                {
-                    sum += _cols[(r * n) + a] * _cols[(r * n) + c];
-                }
-
-                _baseAta[(a * n) + c] = sum;
-                _baseAta[(c * n) + a] = sum;
+                AddScaled(row, _cols[(r * n) + a], _cols.AsSpan(r * n, n));
             }
 
-            _baseAta[(a * n) + a] += _regularization;
+            row[a] += _regularization;
             var rhs = 0.0;
             for (var r = 0; r < 6; r++)
             {
@@ -455,6 +449,29 @@ public sealed class WrenchDistribution
             }
 
             _baseAtb[a] = rhs;
+        }
+    }
+
+    /// <summary>into[i] += scale × values[i]（積と和を別々に丸める = 1 要素ずつの計算とビット単位で同じ。融合積和は使わない）。</summary>
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private static void AddScaled(Span<double> into, double scale, ReadOnlySpan<double> values)
+    {
+        var i = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            var s = Vector256.Create(scale);
+            ref var to = ref MemoryMarshal.GetReference(into);
+            ref var from = ref MemoryMarshal.GetReference(values);
+            for (; i <= into.Length - Vector256<double>.Count; i += Vector256<double>.Count)
+            {
+                var sum = Vector256.LoadUnsafe(ref to, (nuint)i) + (s * Vector256.LoadUnsafe(ref from, (nuint)i));
+                sum.StoreUnsafe(ref to, (nuint)i);
+            }
+        }
+
+        for (; i < into.Length; i++)
+        {
+            into[i] += scale * values[i];
         }
     }
 

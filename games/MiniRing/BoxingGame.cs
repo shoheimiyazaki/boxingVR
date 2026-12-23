@@ -443,7 +443,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         StepProfile.End(StepProfile.Slot.PostDebris, debrisStart);
         _impacts.Step(dt);
         var woundsStart = StepProfile.Begin();
+        var glowStart = StepProfile.Begin();
         _wounds.Step(dt);
+        StepProfile.End(StepProfile.Slot.BloodGlow, glowStart);
         _blood.Step(_fighters, WeaponHits, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
         _lookTime += dt;
@@ -690,6 +692,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         ResolveWeapons();
         ResolvePlasma(dt);
         SplitDisconnectedWeapons();
+        SettleThings(dt);
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
@@ -2202,6 +2205,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _selfCooldown.Clear();
         _spawnGrace.Clear();
         _spawnOverlaps.Clear();
+        _rest.Clear();
+        _envelopes.Clear();
+        _disturbed.Clear();
         ClearFloating();
     }
 

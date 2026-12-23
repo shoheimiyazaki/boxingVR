@@ -180,7 +180,7 @@ try
         "stageshot" => StageShot.Run(Options.Parse(argv[1..], StageShot.OptionNames)),
         "falllab" => FallLab.Run(Options.Parse(argv[1..], "heights", "materials", "seeds", "after", "out", "verbose", "rupture")),
         "statedump" => MiniRing.Arena.MotionTools.StateDumpCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.StateDumpCommand.OptionNames)),
-        "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "out")),
+        "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "budget", "out")),
         "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
         "elbowcard" => MiniRing.Arena.MotionTools.ElbowCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.ElbowCard.OptionNames)),
         "holdpose" => HoldPose.Run(Options.Parse(argv[1..], "pose", "weapon", "seconds", "seed", "out", "width", "height")),

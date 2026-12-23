@@ -25,7 +25,7 @@ internal static class PerfCommand
         StepProfile.Slot.After, StepProfile.Slot.PostStep,
     ];
 
-    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0, string Events = "");
+    private sealed record Frame(int Seed, int Index, double Total, double[] Slots, double Render, double RenderVoxels, int Gc0, int Gc2, int Fragments, long[] Counts, long[] Allocs, int Debris, int ResolveCalls = 0, int Touches = 0, string Events = "", double GcPauseMs = 0);
 
     public static int Run(Options o)
     {
@@ -34,12 +34,13 @@ internal static class PerfCommand
         var seeds = o.List("seeds", ["1"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
         var render = o.Get("render") is "1" or "true";
         var check = o.Get("check") is not ("0" or "false");
+        var budget = o.Get("budget") is { } budgetPath ? PerfBudget.Load(budgetPath) : null; // 走る前に読む（壊れたファイルを、長い測りの後で知らせない）
         var frames = (int)MathF.Round(seconds / Dt);
         // 参照の道（近道なし。答えはビット単位で同じ。掃きの内訳の枠 RunScan・RunFront・RunOverlaps・RunHold・RunPatch・RunCrush が出る）。
         Aigis.Physics.Voxels.VoxelContact.ReferencePath = o.Get("reference") is "1" or "true";
         // 2026-12-01: 握った刃が自分の体に当たる判定を切る（`--self 0`。天井の測り用。試合の結果は変わる: docs/PERFORMANCE.md §7）。
         _hitHolder = o.Get("self") is not ("0" or "false");
-        // 2026-12-19: 会場（`--venue restaurant` か会場のファイルの道）。fist・fistpair の場面だけが読む（段 S4: NPC・店の物の費用を同じ組で比べる）。
+        // 2026-12-19: 会場（`--venue restaurant` か会場のファイルの道）。fist・fistpair・katana の場面だけが読む（段 S4: NPC・店の物の費用を同じ組で比べる）。
         _venue = o.Get("venue") is { Length: > 0 } venueName ? MiniRing.Venues.VenueCatalog.Load(venueName) : null;
         // `--crowd N`: 会場の NPC を並びの先頭 N 人に絞る（人数ごとの 1 体あたりの費用を測る。段 S4）。
         if (_venue is { Crowd: { } crowd } && o.Get("crowd") is { } crowdText)
@@ -121,9 +122,11 @@ internal static class PerfCommand
                     StepProfile.Reset();
                     var gc0 = GC.CollectionCount(0);
                     var gc2 = GC.CollectionCount(2);
+                    var pause = GC.GetTotalPauseDuration();
                     var start = Stopwatch.GetTimestamp();
                     game.Step(default, Dt);
                     var total = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    var pauseMs = (GC.GetTotalPauseDuration() - pause).TotalMilliseconds;
                     if (trace is { } window && window.Seed == seed && i >= window.From && i <= window.To)
                     {
                         TraceSelf(game, seed, i, total);
@@ -141,9 +144,10 @@ internal static class PerfCommand
                         BoxingRenderer.Fill(game, false, instances, lines);
                         var v = Stopwatch.GetTimestamp();
                         BoxingRenderer.FillVoxels(game, voxels);
-                        renderMs = Stopwatch.GetElapsedTime(r).TotalMilliseconds;
                         voxelMs = Stopwatch.GetElapsedTime(v).TotalMilliseconds;
-                        foreach (var slot in new[] { StepProfile.Slot.RenderParts, StepProfile.Slot.RenderFragments, StepProfile.Slot.RenderBridges })
+                        game.BuildDecals(); // 床の血の布（読むときに描く）
+                        renderMs = Stopwatch.GetElapsedTime(r).TotalMilliseconds;
+                        foreach (var slot in new[] { StepProfile.Slot.RenderParts, StepProfile.Slot.RenderFragments, StepProfile.Slot.RenderBridges, StepProfile.Slot.BloodPaint })
                         {
                             slotMs[(int)slot] = StepProfile.Milliseconds(slot);
                         }
@@ -153,7 +157,7 @@ internal static class PerfCommand
                     var events = EventsOf(game, lastRound, lastDown);
                     lastRound = game.Round;
                     lastDown = game.AllFighters.Count(f => f.State != FighterState.Standing);
-                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches, events));
+                    samples.Add(new Frame(seed, i, total, slotMs, renderMs, voxelMs, GC.CollectionCount(0) - gc0, GC.CollectionCount(2) - gc2, fragments, counts, allocs, game.Debris.Count, resolveCalls, touches, events, pauseMs));
                     selfTouches += game.SelfTouches.Count;
                     selfCells += game.SelfTouches.Sum(x => x.Removed);
                     selfHits += game.SelfWeaponHits.Count;
@@ -187,14 +191,54 @@ internal static class PerfCommand
         }
 
         var text = Report(scene, seconds, seeds, samples, slots, sums, plain, render, wall.Elapsed.TotalSeconds);
+        var overBudget = false;
+        if (budget is not null)
+        {
+            (var budgetText, overBudget) = CheckBudget(budget, scene, samples);
+            text += budgetText;
+        }
+
         Console.Write(text);
         if (o.Get("out") is { } outPath)
         {
             File.AppendAllText(outPath, text);
         }
 
-        return check && !plain.SequenceEqual(sums) ? 1 : 0;
+        if (check && !plain.SequenceEqual(sums))
+        {
+            return 1;
+        }
+
+        return overBudget ? OverBudgetExit : 0;
     }
+
+    /// <summary>種ごとに予算（<c>--budget</c>）と比べた行と、超えたか。予算は決めた PC の値なので、別の PC では比べた結果を言うだけで落とさない。</summary>
+    private static (string Text, bool Over) CheckBudget(PerfBudget budget, string scene, List<Frame> samples)
+    {
+        var sb = new StringBuilder();
+        var over = false;
+        var sameMachine = string.Equals(budget.Machine, Environment.MachineName, StringComparison.OrdinalIgnoreCase);
+        foreach (var group in samples.GroupBy(s => s.Seed))
+        {
+            var name = string.Create(CultureInfo.InvariantCulture, $"{scene}{(_venue is { } venue ? " @" + venue.Id : string.Empty)} 種 {group.Key}");
+            if (budget.For(scene, _venue?.Id, group.Key) is not { } limit)
+            {
+                sb.AppendLine("予算なし: " + name);
+                continue;
+            }
+
+            var violations = PerfBudget.Violations(limit, PerfMeasure.Of(group.Where(s => s.Slots[(int)StepProfile.Slot.RoundBodies] <= 0).Select(s => s.Total)));
+            over |= sameMachine && violations.Count > 0;
+            var note = sameMachine ? string.Empty : $"（予算は {budget.Machine} の値。この PC では参考）";
+            sb.AppendLine((violations.Count == 0 ? "予算の内: " + name : $"**予算超え**: {name}: {string.Join("、", violations)}") + note);
+        }
+
+        sb.AppendLine();
+        return (sb.ToString(), over);
+    }
+
+    /// <summary>予算超えの終了コード（1 = チェックサム不一致、2 = 引数の間違いと分ける。tools/remote-perf.sh が読む）。</summary>
+    private const int OverBudgetExit = 3;
 
     private static bool _hitHolder = true;
     private static IReadOnlyList<string> _locomotionSet = [];
@@ -303,7 +347,7 @@ internal static class PerfCommand
         {
             Player = SwordBot.Basic, Cpu = SwordBot.Basic,
             PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana,
-            PlayerTwoHanded = true, CpuTwoHanded = true,
+            PlayerTwoHanded = true, CpuTwoHanded = true, Venue = _venue,
         }),
         "vfc2" => Vfc(seed, ["jin", "konrad"]),
         "royale" => Vfc(seed, RoyaleCommand.DefaultFighters),
@@ -359,6 +403,9 @@ internal static class PerfCommand
             var rv = samples.Select(s => s.RenderVoxels).Order().ToList();
             sb.AppendLine(inv, $"| 　うちボクセル（FillVoxels） | {rv.Average():F2} | {Pct(rv, 0.5):F2} | {Pct(rv, 0.95):F2} | {Pct(rv, 0.99):F2} | {rv[^1]:F2} | | |");
         }
+
+        var stopped = samples.Where(s => s.GcPauseMs > 0).Select(s => s.GcPauseMs).ToList();
+        sb.AppendLine(inv, $"| 試合中の GC の止まり（{stopped.Count} フレーム） | {(stopped.Count > 0 ? stopped.Average() : 0):F2} | | | | {(stopped.Count > 0 ? stopped.Max() : 0):F2} | | |");
 
         var debris = samples.Select(s => s.Debris).Order().ToList();
         sb.AppendLine(inv, $"| 飛んでいる破片の数（描画の粒） | {debris.Average():F0} | {Pct(debris.Select(d => (double)d).ToList(), 0.5):F0} | {Pct(debris.Select(d => (double)d).ToList(), 0.95):F0} | {Pct(debris.Select(d => (double)d).ToList(), 0.99):F0} | {debris[^1]} | | |");
@@ -464,10 +511,10 @@ internal static class PerfCommand
     {
         var children = new Dictionary<StepProfile.Slot, StepProfile.Slot[]>
         {
-            [StepProfile.Slot.Control] = [StepProfile.Slot.Perception, StepProfile.Slot.BotRead, StepProfile.Slot.BotPerceive, StepProfile.Slot.BotRead2, StepProfile.Slot.BotChoose, StepProfile.Slot.BotExecute, StepProfile.Slot.DriveFighter, StepProfile.Slot.ApplyControl, StepProfile.Slot.FighterStamina, StepProfile.Slot.FighterStanding, StepProfile.Slot.Locomotion, StepProfile.Slot.PairLimbRows, StepProfile.Slot.PairSolve, StepProfile.Slot.DownBearing, StepProfile.Slot.FighterDown, StepProfile.Slot.ControlTail],
+            [StepProfile.Slot.Control] = [StepProfile.Slot.Perception, StepProfile.Slot.BotRead, StepProfile.Slot.BotPerceive, StepProfile.Slot.BotRead2, StepProfile.Slot.BotChoose, StepProfile.Slot.BotExecute, StepProfile.Slot.DriveFighter, StepProfile.Slot.ApplyControl, StepProfile.Slot.FighterStamina, StepProfile.Slot.FighterStanding, StepProfile.Slot.Locomotion, StepProfile.Slot.PairLimbRows, StepProfile.Slot.PairSolve, StepProfile.Slot.StanceSplit, StepProfile.Slot.DownBearing, StepProfile.Slot.FighterDown, StepProfile.Slot.ControlTail],
             [StepProfile.Slot.PreBepu] = [StepProfile.Slot.Remember],
             [StepProfile.Slot.Weapons] = [StepProfile.Slot.MayTouch, StepProfile.Slot.SweepSetup, StepProfile.Slot.SetupRelative, StepProfile.Slot.SetupFar, StepProfile.Slot.SetupCandidates, StepProfile.Slot.SweepRun, StepProfile.Slot.RunScan, StepProfile.Slot.RunFront, StepProfile.Slot.RunOverlaps, StepProfile.Slot.RunPatch, StepProfile.Slot.RunHold, StepProfile.Slot.RunCrush, StepProfile.Slot.RunCut, StepProfile.Slot.RunSeparate, StepProfile.Slot.RunMass, StepProfile.Slot.Snap, StepProfile.Slot.SnapStiffness, StepProfile.Slot.SnapFind, StepProfile.Slot.SnapSplit, StepProfile.Slot.Bend, StepProfile.Slot.Cut, StepProfile.Slot.Debris, StepProfile.Slot.WeaponClash, StepProfile.Slot.ClashAfter, StepProfile.Slot.ClashPush, StepProfile.Slot.ContactSelf, StepProfile.Slot.ContactOther, StepProfile.Slot.ContactRepass, StepProfile.Slot.ContactClash, StepProfile.Slot.Bridges, StepProfile.Slot.BridgeRefresh],
-            [StepProfile.Slot.PostStep] = [StepProfile.Slot.PostDebris, StepProfile.Slot.PostWounds, StepProfile.Slot.PostSwings, StepProfile.Slot.PostRound, StepProfile.Slot.RoundWorld, StepProfile.Slot.RoundSpawn, StepProfile.Slot.RoundBodies, StepProfile.Slot.BodyGrid, StepProfile.Slot.BodyRigid, StepProfile.Slot.BodyParts, StepProfile.Slot.BodyBridges, StepProfile.Slot.RoundArm, StepProfile.Slot.RoundControl],
+            [StepProfile.Slot.PostStep] = [StepProfile.Slot.PostDebris, StepProfile.Slot.PostWounds, StepProfile.Slot.BloodGlow, StepProfile.Slot.BloodRead, StepProfile.Slot.BloodAir, StepProfile.Slot.BloodBody, StepProfile.Slot.BloodFlow, StepProfile.Slot.PostSwings, StepProfile.Slot.PostRound, StepProfile.Slot.RoundWorld, StepProfile.Slot.RoundSpawn, StepProfile.Slot.RoundBodies, StepProfile.Slot.BodyGrid, StepProfile.Slot.BodyRigid, StepProfile.Slot.BodyParts, StepProfile.Slot.BodyBridges, StepProfile.Slot.RoundArm, StepProfile.Slot.RoundControl],
         };
         var listed = new HashSet<StepProfile.Slot>();
         foreach (var top in TopLevel)

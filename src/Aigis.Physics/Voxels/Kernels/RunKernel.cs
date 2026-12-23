@@ -371,7 +371,7 @@ public static class RunKernel
         // The field's face across the blow (the swept box first: thread 0 sums the lazy bricks' cells).
         if (g.Id == 0)
         {
-            Reach(c, ref v.L, out var lo, out var hi);
+            Reach(c, ref v.L, out var lo, out var hi, g);
             v.R.State[StateReach] = lo.X;
             v.R.State[StateReach + 1] = lo.Y;
             v.R.State[StateReach + 2] = lo.Z;
@@ -570,16 +570,23 @@ public static class RunKernel
 
     /// <summary>The swept box (field frame): the CPU's part (<see cref="Consts.ReachLo"/>, <see cref="Consts.ReachHi"/>) with the lazy bricks' cells
     /// added, each over the four poses and widened by the bow (VoxelContact's EnsureReach, the same sums in the same order).</summary>
-    private static void Reach<TI, TV>(in Consts c, ref ReachViews<TI, TV> v, out KVec3 lo, out KVec3 hi)
+    private static void Reach<TI, TV, TG>(in Consts c, ref ReachViews<TI, TV> v, out KVec3 lo, out KVec3 hi, TG g)
         where TI : struct, IKView<int>
         where TV : struct, IKView<KVec3>
+        where TG : struct, IKGroup
     {
         (lo, hi) = (c.ReachLo, c.ReachHi);
         var bow = new KVec3(c.LazyBow, c.LazyBow, c.LazyBow);
+        var path = new KPath4 { Q0 = c.LazyQ0, T0 = c.LazyT0, Q1 = c.LazyQ1, T1 = c.LazyT1, Q2 = c.LazyQ2, T2 = c.LazyT2, Q3 = c.LazyQ3, T3 = c.LazyT3 };
         for (var j = 0; j < c.LazyCount; j++)
         {
             var start = v.Start[j];
             var end = start + v.Count[j];
+            if (end > start && g.CellReach(path, c.LazyBow, ref v.Center.At(start), end - start, ref lo, ref hi))
+            {
+                continue; // eight cells at a time, the same bits as below
+            }
+
             for (var i = start; i < end; i++)
             {
                 var centre = v.Center[i];
