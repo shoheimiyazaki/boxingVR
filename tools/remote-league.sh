@@ -36,11 +36,11 @@ trap 'rm -rf "$WORK"' EXIT
 # A busy remote PC refuses connections now and then. Every remote step here can be repeated, so try again for about 20 minutes.
 again() {
   local i
-  for i in $(seq 1 40); do
-    if timeout 900 "$@" < /dev/null; then return 0; fi
-    sleep 20
+  for i in $(seq 1 300); do
+    if timeout 900 "$@" < /dev/null 2>"$WORK/ssh.err"; then return 0; fi
+    sleep 4
   done
-  echo "remote-league: cannot reach $HOST" >&2; return 1
+  tail -3 "$WORK/ssh.err" >&2; echo "remote-league: cannot reach $HOST" >&2; return 1
 }
 # Prints the output of a remote command line; the marker tells a finished command from a dropped connection.
 remote() {
