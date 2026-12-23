@@ -203,6 +203,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         // 名簿のキャラクター（--red-char / --blue-char）は、体格・顔・表示名をそのキャラクターの値にする（ボットの性格はスタイル）。
         corners = Staged(WithCharacters(corners, redCharacter, blueCharacter));
         corners = editCorners?.Invoke(corners) ?? corners; // ドリルの動画: 檻の中央から始めるなど
+        (redCharacter, blueCharacter) = MiniRing.Characters.FighterCharacter.Told(redCharacter, blueCharacter);
         var redRing = redCharacter?.HudName ?? BotNames.RingNameOf(red.Name);
         var blueRing = blueCharacter?.HudName ?? BotNames.RingNameOf(blue.Name);
         using var game = new BoxingGame(seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);

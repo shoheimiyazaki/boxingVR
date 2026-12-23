@@ -130,6 +130,22 @@ public sealed class CharacterRosterTests
         }
     }
 
+    /// <summary>呼び名が同じ 2 人の試合では、画面の名前は名字（国ごとの並びのどれでも）。違えばそのまま。</summary>
+    [TestMethod]
+    [DataRow("アベル・ルナ", "アベル ルナ", "アベル・ソト", "アベル ソト", "アベル", "ルナ", "ソト")]
+    [DataRow("チョン・ソジン", "チョン ソジン", "キム・ソジン", "キム ソジン", "ソジン", "チョン", "キム")]
+    [DataRow("菅野 悠斗", "すがの はると", "森 陽翔", "もり はると", "はると", "菅野", "森")]
+    [DataRow("アベル・ルナ", "アベル ルナ", "アベル・ルナ", "アベル ルナ", "アベル", "アベル・ルナ", "アベル・ルナ")]
+    public void FightersWithTheSameCallName_AreToldApartByTheirFamilyNames(string a, string readA, string b, string readB, string hud, string shownA, string shownB)
+    {
+        var red = CharacterRoster.Get("jin") with { Id = "a", Name = a, Reading = readA, HudName = hud };
+        var blue = red with { Id = "b", Name = b, Reading = readB };
+        var (r, l) = FighterCharacter.Told(red, blue);
+        Assert.AreEqual((shownA, shownB), (r!.HudName, l!.HudName));
+        var other = CharacterRoster.Get("konrad");
+        Assert.AreEqual((red, other), FighterCharacter.Told(red, other));
+    }
+
     [TestMethod]
     public void Roster_HasDistinctNames_AndNoOneSharesSkinHairAndBody()
     {

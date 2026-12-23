@@ -27,6 +27,7 @@ public sealed class KendoHudVisualTests
         BoxingRenderer.Fill(game, false, instances, lines);
         var text = game.BuildOverlayText(vp, size);
         Assert.IsTrue(text.Any(t => t.Text.Contains("面あり", StringComparison.Ordinal)));
+        Assert.AreNotEqual(game.RedLabel, game.BlueLabel, "同じ呼び名の 2 人");
         var pixels = renderer.RenderPrimitiveScene(ArenaLook.Background, vp, instances, lines, [.. text], shapes: game.BuildOverlayShapes(vp, size),
             lighting: game.BuildLighting(), shadow: game.BuildShadow(), cameraPosition: eye, voxels: game.BuildVoxelVolumes());
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
