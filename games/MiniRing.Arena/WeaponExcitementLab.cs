@@ -177,7 +177,7 @@ internal static class WeaponExcitementLab
             return CharacterRoster.Get(name);
         }
 
-        return CharacterRoster.Get(id) with { Id = name, Weapon = CharacterRoster.ParseWeaponName(weapon), Education = CharacterEducation.Empty };
+        return CharacterRoster.Get(id) with { Id = name, Weapon = CharacterRoster.ParseWeaponName(MiniRing.Weapons.WeaponLibrary.Ids.Contains(weapon) ? MiniRing.Weapons.WeaponLibrary.Prefix + weapon : weapon), Education = CharacterEducation.Empty };
     }
 
     /// <summary>
