@@ -111,10 +111,11 @@ public sealed class CrowdProbe
     [TestMethod]
     public void RestaurantCrowd_WhatCarves()
     {
-        var texts = new string[12];
+        var texts = new string[24];
         Parallel.For(0, texts.Length, s =>
         {
-            using var game = new BoxingGame(seed: s + 1, corners: BotCatalog.Corners("champion") with { RedBotStyle = BotCatalog.Swarmer, Venue = VenueCatalog.Get("restaurant") });
+            var venue = VenueCatalog.Get("restaurant");
+            using var game = new BoxingGame(seed: (s / 2) + 1, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion, Venue = s % 2 == 0 ? venue : venue with { Crowd = [] } });
             var log = new Diagnostics.HitLog(game);
             for (var i = 0; i < 30 * 240; i++)
             {
@@ -127,7 +128,7 @@ public sealed class CrowdProbe
                 .GroupBy(e => (e.Victim, e.Part, e.Tool, e.Attacker))
                 .Select(g => (g.Key, Count: g.Count(), Cells: g.Sum(e => e.RemovedVictim.Split(' ').Sum(p => int.Parse(p.Split(':')[1], CultureInfo.InvariantCulture))), Speed: g.Max(e => e.Speed), From: g.Min(e => e.Time), To: g.Max(e => e.Time)))
                 .Where(g => g.Cells > 60).OrderByDescending(g => g.Cells).Take(6);
-            texts[s] = $"seed {s + 1} shots {game.CrowdMinds.Sum(m => m.Shots)} pulls {game.CrowdMinds.Sum(m => m.Pulls)}\n" + string.Join('\n', cut.Select(g => string.Create(CultureInfo.InvariantCulture, $"   {g.Key.Victim} {g.Key.Part} by {g.Key.Tool} of '{g.Key.Attacker}': {g.Cells} cells in {g.Count} steps, up to {g.Speed:0.0} m/s, {g.From:0.0}-{g.To:0.0} s"))
+            texts[s] = $"seed {(s / 2) + 1}{(s % 2 == 0 ? "" : " (no crowd)")} shots {game.CrowdMinds.Sum(m => m.Shots)} pulls {game.CrowdMinds.Sum(m => m.Pulls)}\n" + string.Join('\n', cut.Select(g => string.Create(CultureInfo.InvariantCulture, $"   {g.Key.Victim} {g.Key.Part} by {g.Key.Tool} of '{g.Key.Attacker}': {g.Cells} cells in {g.Count} steps, up to {g.Speed:0.0} m/s, {g.From:0.0}-{g.To:0.0} s"))
                 .Concat(rows.Where(e => e.Kind is Diagnostics.HitLogKind.Bone or Diagnostics.HitLogKind.Sever).SelectMany(b => rows.Where(e => e.Victim == b.Victim && e.Time > b.Time - 0.6f && e.Time <= b.Time + 0.01f).Select(e => string.Create(CultureInfo.InvariantCulture, $"   {e.Time:0.000} {e.Kind} {e.Attacker} -> {e.Victim} {e.Part} by {e.Tool} {e.Speed:0.0} m/s E {e.Energy:0} removed '{e.RemovedVictim}' crushed '{e.Crushed}' {e.Note}")))));
         });
         Console.WriteLine(string.Join('\n', texts));
