@@ -179,13 +179,13 @@ internal static class WeaponExcitementLab
 
         if (overlay["flows"] is JsonArray flows)
         {
-            var moves = new Dictionary<string, MiniRing.Motion.MoveFile>(c.FlowOverrides ?? new Dictionary<string, MiniRing.Motion.MoveFile>());
+            var moves = new Dictionary<string, MiniRing.Motion.MoveFile>(c.Moves.Flows);
             foreach (var move in flows.Select(f => MiniRing.Motion.MoveFile.Parse(f!.ToJsonString(), path)))
             {
                 moves[move.Id] = move;
             }
 
-            c = c with { FlowOverrides = moves };
+            c = c with { Moves = c.Moves with { Flows = moves } };
             overlay.Remove("flows");
         }
 
