@@ -38,8 +38,10 @@ internal static class WeaponMoveDrill
         public WeaponStyle On(WeaponStyle style, string move) => style with
         {
             Pacing = style.Pacing is { } p ? p with { Lag = Lag ?? p.Lag, Lead = Lead ?? p.Lead } : null,
-            Forms = Tempo is not null || Reach is not null ? new Dictionary<string, Motion.FormTune> { [move] = new(Tempo: Tempo ?? 1f, Reach: Reach ?? 0f) } : style.Forms,
+            Forms = Tempo is not null || Reach is not null ? new Dictionary<string, Motion.FormTune> { [move] = Tuned(style.Forms?.GetValueOrDefault(move) ?? Motion.FormTune.Identity) } : style.Forms,
         };
+
+        private Motion.FormTune Tuned(Motion.FormTune t) => t with { Tempo = Tempo ?? t.Tempo, Reach = Reach ?? t.Reach };
     }
 
     private static Trying _trying = new(null, null, null, null);

@@ -110,6 +110,9 @@ internal static class GripRollCommand
         var hands = string.Concat(new[] { Hand.Right, Hand.Left }.Where(h => fighter.GripsWeapon(h)).Select(h => h == Hand.Right ? "右" : "左"));
         if (hands.Length == 0)
         {
+            Array.Clear(m.Angle);
+            Array.Clear(m.Low);
+            Array.Clear(m.High); // 握り直したら数え直す
             return;
         }
 
