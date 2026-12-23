@@ -1,0 +1,16 @@
+{
+  "Name": "smg",
+  "KeepReach": 0,
+  "Gun": {
+    "Range": 3.0,
+    "StrikeRange": 1.0,
+    "AimHigh": 0.0,
+    "Tolerance": 0.14,
+    "Burst": 7,
+    "BurstRest": 0.30,
+    "RecoilControl": 0.5,
+    "Reaction": 0.15,
+    "Lead": 0.8,
+    "ReloadBelow": 0.25
+  }
+}

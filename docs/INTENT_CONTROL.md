@@ -14,6 +14,8 @@
 | L / 左 Shift | ステップ（2026-11-18）: 押した瞬間の方向へ脚のバネを放つ。前なら後ろ足で蹴って一気に詰め、後ろなら前足で蹴って下がる。方向なしは何もしない。次のステップは脚がバネを縮め直すまで弱い（`docs/BOXING.md` §1-6） |
 | R | ラウンドをやり直す |
 
+銃を握っている間（`--gun pistol|pistol45|pistol9|revolver|shotgun|overunder|smg|rifle|antimateriel`、docs/FIREARMS.md §5）は、強 = 撃つ、弱 = 狙う、G = 込める。移動・回避・ステップは同じ。
+
 既定は意図操作にし、`--control classic` で従来の操作を残す。
 
 | 意図と状況 | 選択 |

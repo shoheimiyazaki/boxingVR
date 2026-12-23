@@ -93,8 +93,10 @@ public sealed class SleepingPropTests
 
     private static BoxingGame TableWith(bool sleep, out Weapon table, out Weapon plate, out Weapon cup)
     {
-        var venue = VenueCatalog.Get("restaurant") with
+        var restaurant = VenueCatalog.Get("restaurant");
+        var venue = restaurant with
         {
+            Pieces = [.. restaurant.Pieces.Where(p => !p.Name.StartsWith("booth", StringComparison.Ordinal))], // 備え付けの客席は、この机を置く所にある
             Props = [new VenueProp("table", [0f, 0.38f, 2.6f]), new VenueProp("plate", [-0.18f, 0.762f, 2.6f]), new VenueProp("cup", [0.2f, 0.8f, 2.6f])],
             Crowd = [],
             Starts = [[-4f, 0f, -1f], [-2f, 0f, -1f]],

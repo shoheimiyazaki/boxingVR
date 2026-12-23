@@ -190,12 +190,13 @@ public sealed class VrPlayerMapper(bool weaponMode = false)
                 {
                     // ② 一人称: 目を描くのと同じ変換でコントローラをワールドへ写し、体フレームへ戻す（見えている手の位置 = 目標）。
                     _lastHandLocal[i] = FirstPersonHandLocal(placement, frame.HandPosition(hand), sense.Self);
-                    _lastOrientation[i] = WeaponOrientation(placement.Rotation(frame.HandRotation(hand)), sense.Self);
+                    var turn = placement.Rotation(frame.HandRotation(hand));
+                    _lastOrientation[i] = sense.SelfFirearm is null ? WeaponOrientation(turn, sense.Self) : VrFirearm.Orientation(turn, sense.Self);
                 }
                 else
                 {
                     _lastHandLocal[i] = PuppetMapping.HandTargetLocal(frame.HandPosition(hand), shoulders, scale, hand, PlayerHeight, MotionGain);
-                    _lastOrientation[i] = WeaponOrientation(frame.HandRotation(hand), shoulders);
+                    _lastOrientation[i] = sense.SelfFirearm is null ? WeaponOrientation(frame.HandRotation(hand), shoulders) : VrFirearm.Orientation(frame.HandRotation(hand), shoulders);
                 }
             }
         }
@@ -221,6 +222,11 @@ public sealed class VrPlayerMapper(bool weaponMode = false)
             HandOf(MiniRing.Hand.Left, left, leftOrientation, grabLeft, letGo && releasedLeft, frame),
             HandOf(MiniRing.Hand.Right, _lastHandLocal[1], _lastOrientation[1], grabRight, letGo && releasedRight, frame),
             headOffset);
+        if (sense.SelfFirearm is { } gun)
+        {
+            command = VrFirearm.Apply(command, gun, frame, sense, gun.Main == MiniRing.Hand.Left ? grabRight : grabLeft);
+        }
+
         if (sense.SelfBuild?.FourLegged == true)
         {
             command = command with

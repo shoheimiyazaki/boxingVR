@@ -57,8 +57,8 @@ public readonly record struct HitTone(float Intensity, float Clean, HitTarget Ta
     public static HitSurface SurfaceOf(byte face) => face switch
     {
         BoxerAnatomy.Skin or BoxerAnatomy.HandSkin => HitSurface.Bare,
-        BoxerAnatomy.Iron => HitSurface.Metal,
-        BoxerAnatomy.Wood => HitSurface.Wood,
+        BoxerAnatomy.Iron or BoxerAnatomy.GunSteel => HitSurface.Metal,
+        BoxerAnatomy.Wood or BoxerAnatomy.Polymer => HitSurface.Wood,
         _ => HitSurface.Glove,
     };
 }

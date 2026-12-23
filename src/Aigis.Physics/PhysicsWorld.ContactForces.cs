@@ -34,10 +34,24 @@ public sealed partial class PhysicsWorld
     /// </summary>
     public IReadOnlyList<ContactForce> ContactForcesOn(IEnumerable<int> bodies)
     {
-        ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(bodies);
         var result = new List<ContactForce>();
-        var seen = new HashSet<int>();
+        GatherContactForces(bodies.ToArray(), result, []);
+        return result;
+    }
+
+    /// <summary>As <see cref="ContactForcesOn(IEnumerable{int})"/>, into the caller's buffers (cleared first): for code that reads them every step.</summary>
+    /// <param name="bodies">The bodies whose contacts to read.</param>
+    /// <param name="result">Receives the contacts.</param>
+    /// <param name="seen">Scratch set of the constraints already reported.</param>
+    public void GatherContactForces(int[] bodies, List<ContactForce> result, HashSet<int> seen)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(bodies);
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(seen);
+        result.Clear();
+        seen.Clear();
         var extractor = new ContactForceExtractor(_simulation, result);
         foreach (var id in bodies)
         {
@@ -61,8 +75,6 @@ public sealed partial class PhysicsWorld
                 }
             }
         }
-
-        return result;
     }
 
     /// <summary>

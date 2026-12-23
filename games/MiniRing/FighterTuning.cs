@@ -92,6 +92,13 @@ public sealed record FighterTuning
 
     // ── 体幹（加速度単位）
     public float StandHeightRatio { get; init; } = 0.97f;
+
+    /// <summary>
+    /// 足を前後に開いて脚が届かないとき、腰を下げてよい下限（立つ高さに対する割合）。0.85 はボクサーの構え（膝を曲げて腰を落とす）。1 に近いほど、歩いても腰が落ちず、
+    /// 届かない後ろ足は離れるのが早い（会場の NPC の歩き、<see cref="Crowd.CrowdBody"/>）。
+    /// </summary>
+    public float StandHeightFloor { get; init; } = 0.85f;
+
     public float HoverKp { get; init; } = 35.5f;
     public float HoverKd { get; init; } = 8.34f;
     public float MaxHoverAccel { get; init; } = 2.2f * 9.81f;

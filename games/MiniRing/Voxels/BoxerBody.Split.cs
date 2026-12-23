@@ -127,7 +127,34 @@ public sealed partial class BoxerBody
     /// 関節（肩・肘・膝・足首）の今の保持力 [N]（<see cref="JointHold"/>。両側の格子が削れも擦り減りもしない間は前の値を返す: 毎歩の確認が割り当てを起こさない）。
     /// 知らない関節・作ったときに肉の組が無かった関節（保持力を数えられない）は <see cref="float.PositiveInfinity"/>（ちぎれない）。
     /// </summary>
-    public float JointHoldNow(int parent, int child) => HoldNow(parent, child).Hold;
+    public float JointHoldNow(int parent, int child) => HoldNow(parent, child).Hold * _holdScale.GetValueOrDefault(child, 1f);
+
+    private readonly Dictionary<int, float> _holdScale = [];
+
+    /// <summary>
+    /// 腕の関節の保持力を、同じ体を細かいセルで表した <paramref name="fine"/> の同じ関節に合わせる。
+    /// 関節の面に触れるセルは粗いほど数え落とし（1 辺 2 倍で肩の組が 60 → 5〜10、保持力が 3190 → 740〜1110 N）、その分だけ同じ転び方で腕が落ちた。
+    /// 傷んで減る割合は、今まで通りこの体のセルの残りから。
+    /// </summary>
+    internal void HoldJointsLike(BoxerBody fine)
+    {
+        ArgumentNullException.ThrowIfNull(fine);
+        foreach (var ((parent, child), own) in _holdFull)
+        {
+            if (own <= 0f || !TearsByFlesh(parent, child))
+            {
+                continue;
+            }
+
+            var (p, c) = (_byBody[parent].Kind, _byBody[child].Kind);
+            var same = fine._holdFull.Where(f => f.Value > 0f && fine._byBody.TryGetValue(f.Key.Parent, out var fp) && fine._byBody.TryGetValue(f.Key.Child, out var fc) && fp.Kind == p && fc.Kind == c)
+                .Select(f => f.Value).ToList(); // 左右の平均（左右は鏡で、同じ値）
+            if (same.Count > 0)
+            {
+                _holdScale[child] = same.Average() / own;
+            }
+        }
+    }
 
     /// <summary><see cref="JointHoldNow"/> と、セルの擦り減りを数えない（残ったセルの断面だけの）保持力。</summary>
     private (float Hold, float Section) HoldNow(int parent, int child)

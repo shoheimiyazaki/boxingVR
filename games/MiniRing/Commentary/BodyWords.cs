@@ -72,7 +72,7 @@ public static class BodyWords
         BoxerAnatomy.RedTrunks or BoxerAnatomy.BlueTrunks or BoxerAnatomy.Waistband => "トランクス",
         BoxerAnatomy.Boot => "シューズ",
         BoxerAnatomy.RedGlove or BoxerAnatomy.BlueGlove or BoxerAnatomy.RedGloveThumb or BoxerAnatomy.BlueGloveThumb or BoxerAnatomy.GloveTrim or BoxerAnatomy.Padding => "グローブ",
-        BoxerAnatomy.Iron => "鉄",
+        BoxerAnatomy.Iron or BoxerAnatomy.GunSteel => "鉄",
         BoxerAnatomy.Wood => "木",
         _ => "装備",
     };
