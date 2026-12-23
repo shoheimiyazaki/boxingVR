@@ -1,0 +1,132 @@
+{
+  "format": 1,
+  "id": "ren",
+  "order": 17,
+  "org": "wvc",
+  "name": "白石 蓮",
+  "reading": "シライシ レン",
+  "hudName": "レン",
+  "origin": "日本（熊本）",
+  "country": "japan",
+  "tagline": "掴んで崩す柔術家",
+  "profile": {
+    "age": 30,
+    "heightCm": 175,
+    "weightKg": 82,
+    "birthplace": "熊本市、熊本県、日本",
+    "hometown": "熊本県熊本市",
+    "stance": "オーソドックス",
+    "nicknameStory": "リングネームは本名の「蓮」。泥の中から真っすぐ咲く花のように、組み合いの中で姿勢を崩さないようにと師匠が呼び始めた。",
+    "fightRecord": {
+      "wins": 14,
+      "losses": 5,
+      "draws": 0,
+      "kos": 6
+    },
+    "career": [
+      "2002年: 6歳で町の古流柔術の道場に入門。受け身と崩しだけを2年続ける",
+      "2014年: 大学の柔道部で主将。足技で全国大会ベスト16",
+      "2019年: 拳の当たる距離でも組めることを示すため、WVCのテストを受けて合格",
+      "2021年: 打ち合いを嫌って組みに行き、判定で連勝を重ねる",
+      "2025年: 打撃の強い相手に組む前に倒され、間合いの詰め方を磨き直す"
+    ],
+    "trainer": "道場の師範・堀田 修。試合の前には受け身を百本取らせる",
+    "fightingStyle": "打撃は控えめに、相手の拳の届く内側へ入って袖と襟を取り、引いて相手の重心を足の外へ出し、踏み直す足を塞いで倒す柔術家。伸びた腕を取れば肘の関節を極める。",
+    "strengths": [
+      "崩しの感覚（相手の重心がどちらへ逃げるかを見る目）",
+      "足技で踏み直す足を塞ぐ間合い",
+      "掴んでからの粘り強さ"
+    ],
+    "weaknesses": [
+      "組む前の打ち合いでは分が悪い",
+      "引きすぎて自分の体勢も崩れることがある"
+    ],
+    "personality": "物静かで理屈っぽい。負けた試合の映像を何十回も見返し、どこで重心を読み違えたかをノートに書く。",
+    "hobbies": [
+      "盆栽",
+      "物理の入門書を読むこと",
+      "阿蘇の山歩き"
+    ],
+    "family": "熊本の畳屋の次男。兄が家業を継ぎ、道場の畳も兄が張り替えている。",
+    "episodes": [
+      "入門して最初の2年は投げを一つも教わらず、受け身と相手を引く練習だけだった",
+      "試合の前に必ずキャンバスの硬さを足の裏で確かめる",
+      "ダイチの棒術とは古武道の演武会で知り合い、間合いの話で夜更かしした",
+      "減量中でも、試合の前の晩だけは実家の近くの店で馬刺しを食べる",
+      "アキラとは「組むか、突くか」で何度も口論し、今では稽古仲間"
+    ],
+    "quote": "倒すのは、相手の重さだ。",
+    "commentaryNotes": [
+      "熊本の柔術家、袖と襟を取れば一気に崩す",
+      "組みに行く前の距離の詰め方が見どころ",
+      "引きすぎると自分も崩れる、その危うさも持っています"
+    ]
+  },
+  "look": {
+    "skin": [0.84, 0.66, 0.5], "hair": [0.06, 0.05, 0.05], "hairstyle": "Full", "eyes": [0.12, 0.07, 0.03],
+    "brows": true, "beard": false,
+    "parts": {}
+  },
+  "face": {
+    "parts": {
+      "hair": { "hair.2": 0.5, "hair.8": 0.5 },
+      "brows": { "brows.2": 1.0 },
+      "eyes": { "eyes.6": 1.0 },
+      "nose": { "nose.1": 1.0 },
+      "mouth": { "mouth.8": 1.0 },
+      "jaw": { "jaw.9": 0.5, "jaw.7": 0.5 },
+      "ears": { "ears.4": 1.0 },
+      "beard": { "beard.1": 1.0 },
+      "browridge": { "browridge.2": 1.0 }
+    },
+    "values": { "cheekbones": 1.25, "faceWidth": 1.1, "browThickness": 1.3, "jawWidth": 1.1, "earSize": 1.15 },
+    "skin": [0.78, 0.635, 0.51], "hair": [0.118, 0.106, 0.098], "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": { "height": 1.0, "arms": 1.02, "legs": 1.0, "muscle": 1.05 },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "BreakLikes": { "bow": 3.5, "deepbreath": 2.5, "stretcharms": 2, "forwardbend": 2, "handshake": 2, "neckroll": 1.5, "onigiri": 1.5, "roar": 0.2, "blowkiss": 0, "selfie": 0.3, "dance": 0.3 },
+      "GamePlan": {
+        "Weight": 1, "Boldness": 1, "Caution": 1, "Patience": 13.43, "Pressure": 1,
+        "Own": [
+          { "Cm": 42.25, "Dealt": 9.976, "Taken": 5.982 },
+          { "Cm": 47.89, "Dealt": 8.113, "Taken": 8.209 },
+          { "Cm": 53.52, "Dealt": 7.031, "Taken": 8.871 },
+          { "Cm": 59.15, "Dealt": 7.249, "Taken": 8.738 },
+          { "Cm": 64.79, "Dealt": 5.394, "Taken": 7.287 },
+          { "Cm": 70.42, "Dealt": 5.095, "Taken": 5.045 },
+          { "Cm": 76.06, "Dealt": 2.112, "Taken": 3.387 },
+          { "Cm": 81.69, "Dealt": 1.576, "Taken": 3.264 },
+          { "Cm": 87.32, "Dealt": 0.471, "Taken": 1.437 },
+          { "Cm": 92.96, "Dealt": 0.296, "Taken": 0.688 },
+          { "Cm": 98.59, "Dealt": 0.425, "Taken": 0.92 },
+          { "Cm": 104.23, "Dealt": 0.053, "Taken": 0.81 },
+          { "Cm": 109.86, "Dealt": 0.139, "Taken": 0.052 }
+        ]
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [],
+  "locales": {
+    "en": {
+      "name": "Ren Shiraishi",
+      "reading": "Ren Shiraishi",
+      "hudName": "Ren",
+      "origin": "Japan (Kumamoto)",
+      "tagline": "Jujutsu grappler who grabs and breaks balance",
+      "profile": {
+        "birthplace": "Kumamoto, Kumamoto Prefecture, Japan",
+        "hometown": "Kumamoto, Kumamoto Prefecture",
+        "stance": "Orthodox",
+        "quote": "What you topple is your opponent's weight."
+      }
+    }
+  }
+}
