@@ -47,8 +47,7 @@ public sealed partial class Fighter
         }
 
         var g = -_world.Gravity.Y;
-        var com = CenterOfMass;
-        var velocity = CenterOfMassVelocity;
+        var (com, velocity) = SensedCenter(groundY); // 脳の働きが落ちていれば、狂った感じ方の重心
         var omega = MathF.Max(1e-3f, MathF.Sqrt(MathF.Max(0f, g) / MathF.Max(0.0563f, com.Y - groundY)));
         var intent = command.ClampedMove * (WalkSpeed * LegsVigor);
         var planned = new Vector2(intent.X + shiftVelocity.X, intent.Z + shiftVelocity.Z);

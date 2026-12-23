@@ -1002,7 +1002,7 @@ public sealed partial class BoxingGame
     /// <see cref="Sense"/> に、握った武器の見え方を足したもの: 自分が武器を握っているか、相手の武器の握り・先・先の速度。
     /// </summary>
     private FighterSense ArmedSense(Fighter self, Fighter opponent)
-        => self.Vision != VisionState.Healthy && _perceived.TryGetValue(self, out var sense) ? sense : RawArmedSense(self, opponent); // 両目が無事なら遅れもぶれも無い: 今の状態をそのまま渡す（見えが傷んだときだけ、1 歩ごとに更新した遅れ・ぶれの写しを使う）
+        => self.Sight != VisionState.Healthy && _perceived.TryGetValue(self, out var sense) ? sense : RawArmedSense(self, opponent); // 両目が無事なら遅れもぶれも無い: 今の状態をそのまま渡す（見えが傷んだときだけ、1 歩ごとに更新した遅れ・ぶれの写しを使う）
 
     private readonly Dictionary<Fighter, VisionPerception> _perception = [];
     private readonly Dictionary<Fighter, FighterSense> _perceived = [];
@@ -1017,7 +1017,7 @@ public sealed partial class BoxingGame
                 _perception.Add(self, filter);
             }
             var raw = RawArmedSense(self, TargetOf(self));
-            _perceived[self] = filter.Update(raw, self.Vision, dt);
+            _perceived[self] = filter.Update(raw, self.Sight, dt);
         }
     }
 

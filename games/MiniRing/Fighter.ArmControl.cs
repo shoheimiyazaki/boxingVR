@@ -60,6 +60,12 @@ public sealed partial class Fighter
         var head = command.HeadOffset;
         // 釣り合いの傾き: 体の加速度（移動の指令からの見込み ＋ 支えの外へ出た捕捉点を戻す分）と重力を合わせた向きへ傾ける（Fighter.Balance.cs）。
         var balance = BalanceLean(command, groundY, dt);
+        if (VerticalError != Vector2.Zero && State == FighterState.Standing)
+        {
+            var misjudged = MisjudgedLean();
+            balance = (balance.Pitch + misjudged.Pitch, balance.Roll + misjudged.Roll);
+        }
+
         // 腰の沈みで届かない分の頭の下げは、股から上体を前へ折って（ヒップヒンジ）下げる。首だけ・背中を丸めるだけでは沈まない。
         // 脚のバネが空いて腰が伸び上がる分（StepSinkShare）は頭の指令ではないので、頭を下げる量に数えない（数えると、ステップの後に頭の高さを保とうと
         // 上体を 20° 前へ折り、バネが貯まるまで 1 秒折ったままだった。2026-11-27）。

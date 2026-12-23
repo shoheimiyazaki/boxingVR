@@ -472,7 +472,7 @@ public sealed partial class Fighter
         var position = new Vector2(com.X, com.Z);
         var capture = position + (UnplannedVelocity(new Vector2(v.X, v.Z)) / omega);
         var legLength = LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength);
-        var recovery = MathF.Max(1e-3f, _tuning.SupportRecovery * legLength);
+        var recovery = MathF.Max(1e-3f, _tuning.SupportRecovery * legLength * RecoveryShare); // 脳の働きが落ちると、取り戻せる距離が縮む（Fighter.BrainBalance.cs、既定は 1）
         float outside;
         float liftOutside;
         if (_rearFootwork is null && _tuning.SupportRegion == SupportRegion.Disk && State == FighterState.Standing && _footworkActive)
@@ -547,7 +547,7 @@ public sealed partial class Fighter
 
         AddLandingSupports(_catchable);
         _catchable.Build();
-        var c = CenterOfMass;
+        var (c, _) = SensedCenter(PelvisPosition.Y - _hoverHeight);
         var h = MathF.Max(0.141f, c.Y - (PelvisPosition.Y - _hoverHeight));
         var omega = MathF.Sqrt(-_world.Gravity.Y / h);
         var com = new Vector2(c.X, c.Z);
