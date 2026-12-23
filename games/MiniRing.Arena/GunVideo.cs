@@ -45,8 +45,11 @@ internal sealed class GunVideo(int width, int height, int fps)
             }
 
             _asked |= spent && Reloading;
+            // 倒れかかってくる相手からは、3.2 m を保って下がる。
+            var facing = (sense.OpponentChest - sense.Self.Origin) with { Y = 0f };
+            var away = facing.Length() is > 0.01f and < 3.2f ? -Vector3.Normalize(facing) : Vector3.Zero;
             var fire = _time > 1.6f && !spent && Fired < first + second;
-            return Handling.Drive(sense, gun, new GunIntent(_time > 0.6f ? sense.OpponentChest : null, fire, spent && (!_asked || Reloading)), Vector3.Zero, (sense.OpponentChest - sense.Self.Origin) with { Y = 0f }, dt);
+            return Handling.Drive(sense, gun, new GunIntent(_time > 0.6f ? sense.OpponentChest : null, fire, spent && (!_asked || Reloading)), away, facing, dt);
         }
     }
 
@@ -89,7 +92,7 @@ internal sealed class GunVideo(int width, int height, int fps)
         var hits = new ImpactAudio();
         var instances = new List<PrimitiveInstance>();
         var lines = new List<DebugLine>();
-        var (nextFrame, slowUntil, endAt, lastShot) = (0f, -1f, 26f, 0f);
+        var (nextFrame, slowUntil, endAt, lastShot, lastFired) = (0f, -1f, 26f, 0f, 0f);
         for (var step = 0; step * Dt < endAt; step++)
         {
             var t = step * Dt;
@@ -108,7 +111,7 @@ internal sealed class GunVideo(int width, int height, int fps)
             if (game.Shots.Count > 0)
             {
                 script.Fired += game.Shots.Count;
-                lastShot = t;
+                (lastShot, lastFired) = (t, t);
                 if (script.Fired == 1)
                 {
                     slowUntil = t + 0.16f; // 初めの 1 発だけスロー
@@ -120,6 +123,12 @@ internal sealed class GunVideo(int width, int height, int fps)
                 }
             }
 
+            lastShot = script.Reloaded ? lastShot : t; // 込め終わってから数える
+            if (t > lastShot + 1.6f)
+            {
+                endAt = MathF.Min(endAt, t); // 的が足元へ倒れて撃ち切れないときは、そこで終える
+            }
+
             if (t < nextFrame)
             {
                 continue;
@@ -129,7 +138,7 @@ internal sealed class GunVideo(int width, int height, int fps)
             nextFrame += 1f / (fps * slow);
             var gun = game.FirearmSenseOf(game.Player);
             var label = script.Fired >= first && !script.Reloaded ? "装填" : t < 1.6f ? "構え・狙い" : slow > 1f ? "射撃（8 倍スロー）" : "射撃";
-            Render(game, renderer, sink, instances, lines, script.Reloading || (script.Fired >= first && !script.Reloaded && t > lastShot + 0.3f), script.Reloaded,
+            Render(game, renderer, sink, instances, lines, script.Reloading || (script.Fired >= first && !script.Reloaded && t > lastFired + 0.3f), script.Reloaded,
                 $"{name}　{label}", gun is { } g ? string.Create(CultureInfo.InvariantCulture, $"残り {g.Rounds}{(g.Chambered ? " ＋ 薬室 1" : "")}") : "銃を放した");
             frames++;
         }

@@ -107,7 +107,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             // 短い銃は、近い相手の手前へ引き付ける（銃口が相手の体の向こうへ出ない）。
             var room = MathF.Max(0.3f * sense.ArmReach, local.Z - 0.42f);
             grip = braced ? ShoulderGrip(spec, sense, side) : new Vector3(side * 0.02f, Math.Clamp(eye.Y - 0.105f, 0.02f, 0.2f), MathF.Min(0.80f * sense.ArmReach, room));
-            var direction = Vector3.Normalize(local - grip);
+            var direction = Reachable(local - grip);
             AimError = Miss(gun, point);
             Trim(gun, point, dt);
             orientation = Pointing(direction, _aimTrim, roll: 0f);
@@ -235,6 +235,14 @@ public sealed class GunHandling(float recoilControl = 0.5f)
 
         var (sin, cos) = MathF.SinCos(side * 25f * MathF.PI / 180f);
         return new Vector3((flat.X * cos) + (flat.Z * sin), 0f, (flat.Z * cos) - (flat.X * sin));
+    }
+
+    /// <summary>構えのまま向けられる向き: 真下へは肩と手首が回らないので、下は 45° まで。足元の相手は、下がって間合いを取ってから狙う。</summary>
+    private static Vector3 Reachable(Vector3 toward)
+    {
+        var level = MathF.Sqrt((toward.X * toward.X) + (toward.Z * toward.Z));
+        var lack = MathF.Max(0f, -toward.Y - level);
+        return Vector3.Normalize(toward with { Z = toward.Z + lack });
     }
 
     /// <summary>銃口が <paramref name="direction"/>（体フレーム）を向き、握りが下を向く銃の姿勢。<paramref name="trim"/> は右・上への補正 [rad]。</summary>
