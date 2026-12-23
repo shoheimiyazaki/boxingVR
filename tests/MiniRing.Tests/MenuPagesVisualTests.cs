@@ -120,6 +120,46 @@ public sealed class MenuPagesVisualTests
         Assert.IsEmpty(Unfit.Where(u => u.StartsWith("maker_", StringComparison.Ordinal) && !u.StartsWith("maker_typing", StringComparison.Ordinal)), string.Join("\n", Unfit));
     }
 
+    /// <summary>ランキング挑戦: 最初の画面・挑戦者・団体・順位表（圏外から / 途中の席 / 上の方 / 送った所）・結果（.visualcheck/ladder_*.png）。</summary>
+    [TestMethod]
+    public void LadderPages_Render()
+    {
+        var root = Path.Combine(OutDir(), "ladder-test");
+        if (Directory.Exists(root)) { Directory.Delete(root, recursive: true); }
+        using var menu = new MatchMenu(Path.Combine(root, "replays"), Path.Combine(root, "settings.json"), loadPortraits: true, userFighterRoot: Path.Combine(root, "fighters"));
+        menu.Portraits.Complete();
+        menu.Previews.Synchronous = true;
+        using var renderer = new HeadlessRenderer(Width, Height);
+        menu.Handle(new MenuInput(Pointer: MenuLayout.TopButtonCenter((int)TopItem.Ranking)));
+        Render(renderer, menu, "ladder_01_top.png");
+        menu.Handle(new MenuInput(Confirm: true));
+        Render(renderer, menu, "ladder_02_challenger.png");
+        while (menu.State.Challengers[menu.State.ChallengerIndex].Id != "jin") { menu.Handle(Move(y: 1)); }
+        menu.Handle(new MenuInput(Confirm: true));
+        Render(renderer, menu, "ladder_03_org.png");
+        while (menu.State.LadderOrg.Id != "vfc") { menu.Handle(Move(y: 1)); }
+        menu.Handle(new MenuInput(Confirm: true));
+        Render(renderer, menu, "ladder_04_outside.png");
+        for (var wins = 1; menu.State.Ladder!.Seat != 0; wins++)
+        {
+            while (menu.State.LadderIndex > 0 && menu.State.Ladder.Rows[menu.State.LadderIndex - 1].Open) { menu.Handle(Move(y: -1)); }
+            Assert.IsNotNull(menu.Handle(new MenuInput(Confirm: true)).Match);
+            menu.Finish(new MiniRing.Desktop.BoutSummary("ジン", "相手", 0, "K.O.", 2, "0:41", Campaign: true), new MiniRing.Arena.Campaign.BoutOutcome(MiniRing.Arena.Campaign.BoutResult.Win, true));
+            if (wins == 2) { Render(renderer, menu, "ladder_05_result.png"); }
+            menu.Handle(new MenuInput(Confirm: true));
+            if (wins == 2) { Render(renderer, menu, "ladder_06_middle.png"); }
+        }
+
+        Render(renderer, menu, "ladder_07_champion.png");
+        for (var i = 0; i < 12; i++)
+        {
+            menu.Handle(Move(x: 1)); // 10 人ずつ送って、全部の席の名前が収まるかを見る
+            Render(renderer, menu, "ladder_08_scrolled.png");
+        }
+
+        Assert.IsEmpty(Unfit.Where(u => u.StartsWith("ladder_", StringComparison.Ordinal)), string.Join("\n", Unfit));
+    }
+
     [TestMethod]
     public void EveryMenuPage_Renders()
     {

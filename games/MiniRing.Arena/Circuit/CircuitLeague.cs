@@ -132,9 +132,11 @@ internal sealed class CircuitLeague
 
     /// <summary>1 試合を回して記録にする（このプロセスの中で 1 本）。</summary>
     public BoutRecord Fight(BoutSpec spec, string commit, float breakSeconds)
+        => Fight(spec, LoadFighter(spec.Red, spec.RedFile, spec.RedHash), LoadFighter(spec.Blue, spec.BlueFile, spec.BlueHash), commit, breakSeconds);
+
+    /// <summary>もう読んである両者で 1 試合。</summary>
+    public BoutRecord Fight(BoutSpec spec, FighterCharacter a, FighterCharacter b, string commit, float breakSeconds)
     {
-        var a = LoadFighter(spec.Red, spec.RedFile, spec.RedHash);
-        var b = LoadFighter(spec.Blue, spec.BlueFile, spec.BlueHash);
         var (red, blue, division) = OrgBouts.Enter(Org, a, b);
         if (division.Id != spec.Division)
         {

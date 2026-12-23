@@ -39,6 +39,9 @@ internal sealed partial class MenuState
 {
     private MenuPage _beforeResult = MenuPage.Top;
 
+    /// <summary>結果の画面から戻る先がランキング挑戦の順位表か（ボタンの言葉）。</summary>
+    public bool ResultOfClimb => _beforeResult == MenuPage.Ladder;
+
     /// <summary>今の結果（結果の画面の間だけ）。</summary>
     public BoutSummary? Result { get; private set; }
 
@@ -89,7 +92,7 @@ internal sealed partial class MenuState
         BlueLocked = false;
         Page = choice switch
         {
-            ResultChoice.Home => _beforeResult == MenuPage.Boxer && Boxer is not null ? MenuPage.Boxer : MenuPage.Top,
+            ResultChoice.Home => _beforeResult == MenuPage.Ladder ? MenuPage.Ladder : _beforeResult == MenuPage.Boxer && Boxer is not null ? MenuPage.Boxer : MenuPage.Top,
             ResultChoice.Select => MenuPage.Select,
             ResultChoice.Again => _beforeResult,
             _ => MenuPage.Top,

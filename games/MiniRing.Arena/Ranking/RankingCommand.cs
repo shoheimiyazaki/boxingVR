@@ -9,7 +9,7 @@ namespace MiniRing.Arena.Ranking;
 
 /// <summary>
 /// <c>rankleague</c> のコマンド（docs/RANKING.md）: generate（選手を種から作る）・run（ランキング戦）・fight（子のプロセス）・publish（結果の席を団体の記録へ）・
-/// report（順位表と選手の表）・verify（1 試合を記録から再現）。
+/// report（順位表と選手の表）・verify（1 試合を記録から再現）・climb（1 人を描画なしで勝ち抜かせる: <see cref="ClimbCommand"/>）。
 /// </summary>
 internal static class RankingCommand
 {
@@ -21,10 +21,10 @@ internal static class RankingCommand
     {
         if (argv.Length == 0)
         {
-            throw new ArgumentException("rankleague の後に generate・run・publish・report・verify のどれかを書いてください。");
+            throw new ArgumentException("rankleague の後に generate・run・publish・report・verify・climb のどれかを書いてください。");
         }
 
-        var o = Options.Parse(argv[1..], "org", "league", "workers", "card", "shard", "of", "out", "bout", "limit");
+        var o = Options.Parse(argv[1..], "org", "league", "workers", "card", "shard", "of", "out", "bout", "limit", "fighter", "bouts", "seed", "store");
         if (argv[0] == "generate")
         {
             return Generate();
@@ -42,6 +42,7 @@ internal static class RankingCommand
         {
             "run" => RunRanking(league, o),
             "fight" => CircuitCommand.Fight(league, o),
+            "climb" => ClimbCommand.Run(league, o),
             "publish" => Publish(league),
             "report" => Report(league, o),
             "verify" => CircuitCommand.Verify(league, o),

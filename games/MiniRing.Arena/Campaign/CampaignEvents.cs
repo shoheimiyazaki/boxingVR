@@ -39,8 +39,9 @@ internal sealed record CareerRequirement(RecordScope Scope, int? MaxBouts, int M
 /// <param name="MaxSeat">出るのに要る席（null = 不問）。</param>
 /// <param name="Note">画面の説明。</param>
 /// <param name="Education">相手の教育の深さ（新人戦は教科書そのもの、上の段は名簿の教育のすべて）。</param>
+/// <param name="Climb">ランキング戦で一度に越えられる席の割合（今の席に掛ける。0 なら一つ上だけ。<see cref="CampaignLadder.Reach"/>）。</param>
 internal sealed record CampaignEvent(string Id, string Name, string Org, OrgDivision Division, CampaignTier Tier, CareerRequirement Record, int? MaxSeat, string Note,
-    EducationDepth Education = EducationDepth.Full)
+    EducationDepth Education = EducationDepth.Full, float Climb = 0f)
 {
     /// <summary>この大会の団体。</summary>
     public Organization Organization => Organizations.Get(Org);
@@ -97,6 +98,7 @@ internal static class CampaignEvents
             if (!Organizations.All.ContainsKey(dto.Org)) { throw new InvalidDataException($"大会 {dto.Id}: 団体 '{dto.Org}' はありません。"); }
             var record = dto.Record?.ToRequirement() ?? CareerRequirement.None;
             if (record.MinWins < 0 || record.MaxBouts < 1 || dto.MaxSeat < 1) { throw new InvalidDataException($"大会 {dto.Id}: maxBouts・maxSeat は 1 以上、minWins は 0 以上にしてください。"); }
+            if (dto.Climb is not (>= 0f and < 1f)) { throw new InvalidDataException($"大会 {dto.Id}: climb は 0 以上 1 未満にしてください。"); }
             templates.Add(dto);
         }
 
@@ -112,7 +114,7 @@ internal static class CampaignEvents
                     var id = org.HasWeightClasses ? $"{t.Id}-{division.Id}" : t.Id;
                     if (events.Any(e => e.Id == id) || templates.Any(x => x.Id == id && !ReferenceEquals(x, t))) { throw new InvalidDataException($"大会の id '{id}' が重なっています。"); }
                     events.Add(new CampaignEvent(id, t.Name.Replace("{division}", division.Name, StringComparison.Ordinal), orgId, division, t.Tier,
-                        t.Record?.ToRequirement() ?? CareerRequirement.None, t.MaxSeat, t.Note, t.Education));
+                        t.Record?.ToRequirement() ?? CareerRequirement.None, t.MaxSeat, t.Note, t.Education, t.Climb));
                 }
             }
         }
@@ -135,6 +137,7 @@ internal static class CampaignEvents
         public int? MaxSeat { get; init; }
         public string Note { get; init; } = "";
         public EducationDepth Education { get; init; } = EducationDepth.Full;
+        public float Climb { get; init; }
     }
 
     private sealed class RecordDto
@@ -164,7 +167,8 @@ internal sealed record CampaignGate(CampaignGateKind Kind, int Have, int Need, s
 /// <param name="Division">計量で決まった階級（= 大会の階級）。</param>
 /// <param name="Opponent">相手（名簿のキャラ）。</param>
 /// <param name="Weapons">この大会で選べる武器（先頭は「素手」の null。武器を持てない団体なら null だけ）。</param>
-internal sealed record CampaignEntry(CampaignEvent Event, OrgDivision Division, FighterCharacter Opponent, IReadOnlyList<MiniRing.Weapons.WeaponKind?> Weapons);
+/// <param name="OpponentSeat">相手の席（0 = 王者、1.. = 記録の順位、null = ランキング外）。ランキング戦に勝てばこの席に座る。</param>
+internal sealed record CampaignEntry(CampaignEvent Event, OrgDivision Division, FighterCharacter Opponent, IReadOnlyList<MiniRing.Weapons.WeaponKind?> Weapons, int? OpponentSeat);
 
 /// <summary>
 /// 大会の並びの判定（純粋: ファイルを持たない）。出られるか・相手・勝ったときの席の動きを、体重・団体のファイル・王座とランキングの記録・戦績から出す。
@@ -202,11 +206,10 @@ internal static class CampaignLadder
 
         standings ??= OrgStandings.Of(org);
         var boutsHere = Count(career, RecordScope.Division, org.Id, division.Id).Bouts;
-        var opponent = Opponent(ev.Tier, org, division, seat, standings, roster, boutsHere);
-        if (opponent is null) { return (null, $"{division.Name}に相手がいません。"); }
+        if (Opponent(ev, org, division, seat, standings, roster, boutsHere) is not { } found) { return (null, $"{division.Name}に相手がいません。"); }
 
         IReadOnlyList<MiniRing.Weapons.WeaponKind?> weapons = org.Entry.Weapons ? [null, .. CharacterFile.Weapons.Cast<MiniRing.Weapons.WeaponKind?>()] : [null];
-        return (new CampaignEntry(ev, division, TrainedTo(ev.Education, opponent), weapons), null);
+        return (new CampaignEntry(ev, division, TrainedTo(ev.Education, found.Who), weapons, found.Seat), null);
     }
 
     /// <summary>この大会での相手: 教育を深さまでだけ重ねたキャラ（体・武器・教科書はそのまま。教育の浅い相手は技が教科書のまま）。</summary>
@@ -320,18 +323,19 @@ internal static class CampaignLadder
     };
 
     /// <summary>
-    /// 相手: 新人戦はランキング外の人（全員が席にいるなら、最下位の人。教育は教科書のまま）を試合の数で順に、ランキング戦は一つ上の席の人（ランキング外ならランキングの最下位）、
-    /// タイトルは王者（自分が王者なら 1 位の挑戦者）。名簿に無い・出られない人は飛ばさず、いなければ null。
+    /// 相手: 新人戦はランキング外の人（全員が席にいるなら、最下位の人。教育は教科書のまま）を試合の数で順に、ランキング戦は届く席（<see cref="Reach"/>）のうち一番上の人、
+    /// タイトルは王者（自分が王者なら 1 位の挑戦者）。席の人は名簿かランキングの選手（<see cref="Ranking.RankedPool"/>）から探し、いなければ null。
     /// </summary>
-    private static FighterCharacter? Opponent(CampaignTier tier, Organization org, OrgDivision division, int? seat, OrgStandings standings,
+    private static (FighterCharacter Who, int? Seat)? Opponent(CampaignEvent ev, Organization org, OrgDivision division, int? seat, OrgStandings standings,
         IReadOnlyList<FighterCharacter> roster, int boutsInDivision)
     {
         var byId = roster.ToDictionary(c => c.Id, StringComparer.Ordinal);
         var stand = standings.For(division);
         // 記録の席の人でも、出られない・計量で別の階級になった人とは組まない（OrgBouts.Enter が止める組み合わせを出さない）。
-        FighterCharacter? Find(string? id) => id is not null && byId.TryGetValue(id, out var c) && OrgBouts.Ineligible(org, c) is null
+        FighterCharacter? Find(string? id) => id is not null && (byId.GetValueOrDefault(id) ?? Ranking.RankedPool.Find(id)) is { } c && OrgBouts.Ineligible(org, c) is null
             && org.DivisionOf(OrgBouts.ScaleWeightOf(c)) == division ? c : null;
-        switch (tier)
+        (FighterCharacter, int?)? At(int place) => Find(place == 0 ? stand.Champion : place <= stand.Ranking.Count ? stand.Ranking[place - 1] : null) is { } c ? (c, place) : null;
+        switch (ev.Tier)
         {
             case CampaignTier.Rookie:
                 var seated = new HashSet<string>(stand.Ranking, StringComparer.Ordinal);
@@ -341,24 +345,37 @@ internal static class CampaignLadder
                 // 全員が席にいても王者・上位とは組まない（新人戦が王者と当たる穴）。一番弱い席の人を、教科書の教育で（TrainedTo）。
                 var bottom = stand.Ranking.Count > 0 ? Find(stand.Ranking[^1]) : null;
                 var candidates = unranked.Count > 0 ? unranked : bottom is null ? [.. pool] : [bottom];
-                return candidates.Count == 0 ? null : candidates[boutsInDivision % candidates.Count];
+                return candidates.Count == 0 ? null : (candidates[boutsInDivision % candidates.Count], unranked.Count > 0 ? null : stand.Ranking.Count);
             case CampaignTier.Ranking:
-                // 席 k（記録の k 位の前）の一つ上 = 記録の k−1 位。ランキング外なら記録の最下位。
-                var index = seat is { } k ? k - 2 : stand.Ranking.Count - 1;
-                return index >= 0 && index < stand.Ranking.Count ? Find(stand.Ranking[index]) : null;
+                return Reach(seat, stand.Ranking.Count, ev.Climb) is { } reach
+                    ? Enumerable.Range(reach.Best, reach.Worst - reach.Best + 1).Select(At).FirstOrDefault(o => o is not null)
+                    : null;
             default:
-                return seat == 0 ? Find(stand.Ranking.Count > 0 ? stand.Ranking[0] : null) : Find(stand.Champion);
+                return At(seat == 0 ? 1 : 0);
         }
     }
 
     /// <summary>
-    /// 試合の後の席: ランキング戦に勝てば相手の席（ランキング外なら記録の最下位の次から最下位の席へ）、タイトルに勝てば王者、王者が負ければ 1 位、ほかは動かない。
+    /// ランキング戦で挑める席の範囲（<paramref name="ranked"/> = 記録の順位の人数。挑める席が無ければ null）。ランキング外なら最下位だけ。
+    /// 席 k（記録の k 位の前）なら、一つ上（k−1）から、席の <paramref name="climb"/> 倍（切り捨て、少なくとも 1）だけ上まで。
+    /// 下の席ほど大きく跳べ、上へ行くほど一つずつになる（100 位から 1 位まで、割合 0.25 なら 16 勝ほど）。
     /// </summary>
-    public static int? SeatAfter(CampaignTier tier, int? seat, BoutResult result, int rankedCount)
+    public static (int Best, int Worst)? Reach(int? seat, int ranked, float climb)
+    {
+        if (ranked < 1) { return null; }
+        if (seat is not { } k) { return (ranked, ranked); }
+        k = Math.Min(k, ranked + 1);
+        return k <= 1 ? null : (Math.Max(1, k - Math.Max(1, (int)(k * climb))), k - 1);
+    }
+
+    /// <summary>
+    /// 試合の後の席: ランキング戦に勝てば相手の席（<paramref name="opponentSeat"/>）、タイトルに勝てば王者、王者が負ければ 1 位、ほかは動かない。
+    /// </summary>
+    public static int? SeatAfter(CampaignTier tier, int? seat, BoutResult result, int? opponentSeat)
     {
         return (tier, result) switch
         {
-            (CampaignTier.Ranking, BoutResult.Win) => seat is { } k ? Math.Max(1, k - 1) : Math.Max(1, rankedCount),
+            (CampaignTier.Ranking, BoutResult.Win) => opponentSeat ?? seat,
             (CampaignTier.Title, BoutResult.Win) => 0,
             (CampaignTier.Title, BoutResult.Loss) when seat == 0 => 1,
             _ => seat,

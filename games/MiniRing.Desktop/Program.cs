@@ -197,7 +197,8 @@ else
     foreach (var error in userFighters.Errors) { Console.Error.WriteLine($"ユーザーのファイターを外しました: {error.Directory}: {error.Message}"); }
     using var menu = new MatchMenu(replayDirectory, Path.Combine(Environment.CurrentDirectory, "settings.json"),
         confirmed => menuAudio.Play(confirmed ? confirmCue : moveCue, 1f, shouldLoop: false), roster: MiniRing.Characters.UserFighters.WithBuiltIns(userFighters),
-        script: menuScript, campaignDirectory: campaignDirectory, startupNotice: userFighters.Notice);
+        script: menuScript, campaignDirectory: campaignDirectory, startupNotice: userFighters.Notice,
+        ladderDirectory: MiniRing.Arena.Campaign.ClimbStore.DefaultDirectory(Path.Combine(Environment.CurrentDirectory, "ladder")));
     // ゲームモード（練習試合・団体の大会）の決まりと場は選びから（団体の大会は中継と同じ決まり・会場の歓声つき）。
     using var menuGame = new MenuGame(menu, selection => OpenMatch(selection.Corners, selection.Mode,
         selection.RulesOr(tv ? MatchRules.Tv : null), crowd: tv || selection.Event.Tournament), OpenReplay);

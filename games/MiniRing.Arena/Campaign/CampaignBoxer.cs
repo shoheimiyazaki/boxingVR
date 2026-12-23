@@ -75,14 +75,14 @@ internal sealed record CampaignBoxer(FighterCharacter Character, CampaignCareer 
     public (int Min, int Max) WeightRange => BodySizing.WeightRange(Character.Build, CharacterMaker.Range.MinMuscle, CharacterMaker.Range.MaxMuscle);
 
     /// <summary>
-    /// 試合を記録した新しいボクサー（席も動かす: <see cref="CampaignLadder.SeatAfter"/>）。<paramref name="rankedCount"/> はその階級の記録の順位の人数。
+    /// 試合を記録した新しいボクサー（席も動かす: <see cref="CampaignLadder.SeatAfter"/>）。ランキング戦に勝てば相手の席に座る。
     /// </summary>
-    public CampaignBoxer AfterBout(CampaignEntry entry, BoutResult result, bool finish, WeaponKind? weapon, int rankedCount)
+    public CampaignBoxer AfterBout(CampaignEntry entry, BoutResult result, bool finish, WeaponKind? weapon)
     {
         ArgumentNullException.ThrowIfNull(entry);
         var org = entry.Event.Org;
         var division = entry.Division.Id;
-        var seat = CampaignLadder.SeatAfter(entry.Event.Tier, Career.SeatIn(org, division), result, rankedCount);
+        var seat = CampaignLadder.SeatAfter(entry.Event.Tier, Career.SeatIn(org, division), result, entry.OpponentSeat);
         var bout = new CampaignBout(entry.Event.Id, org, division, entry.Opponent.Id, result, finish && result != BoutResult.Draw, WeightKg,
             weapon is { } w ? CharacterFile.WeaponName(w) : null, seat);
         return this with { Career = Career.WithSeat(org, division, seat) with { Bouts = [.. Career.Bouts, bout] } };
@@ -146,10 +146,10 @@ internal sealed class CampaignStore
     /// Roaming（%APPDATA%）でなく Local にしたのは、セーブがこの PC のゲームの記録で、ドメインのプロファイルで他の PC へ同期させる物ではないから
     /// （キャラメイクの保存と同じ根に揃える）。OS が場所を返さない（空）ときは <paramref name="fallback"/>。
     /// </summary>
-    public static string DefaultDirectory(string fallback)
+    public static string DefaultDirectory(string fallback, string folder = "campaign")
     {
         var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
-        return string.IsNullOrEmpty(root) ? fallback : Path.Combine(root, AppFolderName, "campaign");
+        return string.IsNullOrEmpty(root) ? fallback : Path.Combine(root, AppFolderName, folder);
     }
 
     /// <summary>
@@ -211,7 +211,7 @@ internal sealed class CampaignStore
         CampaignCareer career;
         try
         {
-            career = careerNode?.Deserialize<CareerDto>(Options)?.ToCareer() ?? CampaignCareer.Empty;
+            career = ParseCareer(careerNode);
         }
         catch (JsonException ex)
         {
@@ -226,7 +226,7 @@ internal sealed class CampaignStore
     {
         ArgumentNullException.ThrowIfNull(boxer);
         var node = CharacterFile.ToNode(boxer.Character);
-        node[CareerKey] = JsonSerializer.SerializeToNode(CareerDto.From(boxer.Career), Options);
+        node[CareerKey] = CareerNode(boxer.Career);
         return CharacterFile.Format(node);
     }
 
@@ -274,6 +274,11 @@ internal sealed class CampaignStore
 
         return Path.Combine(Directory, id + ".json");
     }
+
+    /// <summary>戦績の JSON（<see cref="ParseCareer"/> で戻る。ランキング挑戦の置き場 <see cref="ClimbStore"/> も同じ形）。</summary>
+    internal static JsonNode CareerNode(CampaignCareer career) => JsonSerializer.SerializeToNode(CareerDto.From(career), Options)!;
+
+    internal static CampaignCareer ParseCareer(JsonNode? node) => node?.Deserialize<CareerDto>(Options)?.ToCareer() ?? CampaignCareer.Empty;
 
     private sealed class CareerDto
     {

@@ -92,7 +92,7 @@ public class RankingTests
     {
         var config = RankingConfig.Of("wvc");
         var slot = ProspectFactory.Slots(config)[0];
-        var made = ProspectFactory.Make(config, Organizations.Get("wvc"), 0, slot.Division, slot.Country, new HashSet<string>(CharacterRoster.All.Select(c => c.Id)), ProspectFactory.Gear(config)[0]);
+        var made = ProspectFactory.Make(config, Organizations.Get("wvc"), 0, slot.Division, slot.Country, RankingCommand.ReservedIds(OrganizationTests.RepoRoot()), ProspectFactory.Gear(config)[0]);
         var embedded = RankedPool.Find(made.Character.Id);
         Assert.IsNotNull(embedded, $"{made.Character.Id} が組み込まれていません（rankleague generate を流し直してください）");
         Assert.AreEqual(CharacterFile.Write(made.Character), CharacterFile.Write(embedded));

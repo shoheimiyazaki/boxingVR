@@ -37,6 +37,7 @@ internal static class MenuIcons
             TopItem.Replays => MenuIcon.Replays,
             TopItem.Settings => MenuIcon.Settings,
             TopItem.Maker => MenuIcon.Maker,
+            TopItem.Ranking => MenuIcon.Ranking,
             _ => MenuIcon.Quit,
         }, ink, accent, plate);
 
@@ -111,6 +112,12 @@ internal static class MenuIcons
                 parts.Add(Rect(0, 0.12f, 0.54f, 0.5f, ink, 0.24f));
                 parts.Add(Rect(0, 0.1f, 0.72f, 0.16f, accent, 0.04f));
                 parts.Add(Disc(0, 0.1f, 0.2f, plate));
+                break;
+            case MenuIcon.Ranking: // 右へ高くなる表彰台と、一番上の金の星
+                parts.Add(Rect(-0.3f, 0.3f, 0.24f, 0.24f, ink, 0.03f));
+                parts.Add(Rect(0f, 0.2f, 0.24f, 0.44f, ink, 0.03f));
+                parts.Add(Rect(0.3f, 0.08f, 0.24f, 0.68f, accent, 0.03f));
+                parts.Add(Disc(0.3f, -0.4f, 0.2f, Gold));
                 break;
             case MenuIcon.Maker: // 顔の輪郭と、足す印
                 parts.Add(Rect(-0.08f, 0.02f, 0.56f, 0.74f, ink, 0.24f));
@@ -270,4 +277,4 @@ internal static class MenuIcons
 }
 
 /// <summary>メニューのボタンの絵の種類。</summary>
-internal enum MenuIcon { Single, Versus, Spectate, Replays, Settings, Quit, Campaign, Maker }
+internal enum MenuIcon { Single, Versus, Spectate, Replays, Settings, Quit, Campaign, Maker, Ranking }

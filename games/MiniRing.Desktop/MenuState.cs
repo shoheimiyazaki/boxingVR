@@ -5,13 +5,13 @@ using MiniRing.Characters;
 namespace MiniRing.Desktop;
 
 /// <summary>メニューの画面（ページ）。</summary>
-internal enum MenuPage { Top, Settings, Mode, Select, Replays, Free, Campaign, Create, Boxer, Orgs, Path, Weight, Result, Maker }
+internal enum MenuPage { Top, Settings, Mode, Select, Replays, Free, Campaign, Create, Boxer, Orgs, Path, Weight, Result, Maker, Challenger, LadderOrg, Ladder }
 
 /// <summary>
-/// 最初の画面のボタン（表示の並び: 2 列 × 3 行、最後の行は「終了」だけ。2026-11-26）: ゲームモード（フリーバトル・キャンペーン）と、リプレイ・設定・終了。
+/// 最初の画面のボタン（表示の並び: 2 列 × 4 行、最後の行は「終了」だけ）: フリーバトル・キャンペーン、リプレイ・設定、ファイター作成・ランキング挑戦、終了。
 /// 今までの「シングル・対戦・観戦」はフリーバトルの中（<see cref="MenuPage.Free"/>）へ移した（挙動は同じ）。
 /// </summary>
-internal enum TopItem { FreeBattle, Campaign, Replays, Settings, Maker, Quit }
+internal enum TopItem { FreeBattle, Campaign, Replays, Settings, Maker, Ranking, Quit }
 
 /// <summary>メニューが外へ頼むこと。</summary>
 internal enum MenuAction { None, BrowseReplays, OpenReplay, StartMatch, Quit, Campaign, Rematch, SaveFighter }
@@ -50,8 +50,8 @@ internal static class MenuLayout
     public const float Height = 464f;
 
     public const int TopColumns = 2;
-    public static readonly Vector2 TopButtonSize = new(270f, 84f);
-    public static Vector2 TopButtonCenter(int index) => new(175f + (index % TopColumns * 290f), 140f + (index / TopColumns * 102f));
+    public static readonly Vector2 TopButtonSize = new(270f, 62f);
+    public static Vector2 TopButtonCenter(int index) => new(175f + (index % TopColumns * 290f), 128f + (index / TopColumns * 72f));
 
     /// <summary>ゲームモードの行（左の列）。行の数は練習試合 + 団体の数 + 戻る。</summary>
     public static readonly Vector2 ModeRowSize = new(250f, 46f);
@@ -178,10 +178,10 @@ internal sealed partial class MenuState
         FirstRecord = 0;
     }
 
-    /// <summary>試合・一覧から戻る（選びは解く。カーソルの位置は残す）。キャンペーンの試合からはそのボクサーのページへ、ほかは最初の画面へ。</summary>
+    /// <summary>試合・一覧から戻る（選びは解く。カーソルの位置は残す）。キャンペーンの試合からはそのボクサーのページへ、ランキング挑戦からは順位表へ、ほかは最初の画面へ。</summary>
     public void Return()
     {
-        Page = Page == MenuPage.Boxer && Boxer is not null ? MenuPage.Boxer : MenuPage.Top;
+        Page = Page == MenuPage.Boxer && Boxer is not null ? MenuPage.Boxer : Page == MenuPage.Ladder ? MenuPage.Ladder : MenuPage.Top;
         RedLocked = false;
         BlueLocked = false;
     }
@@ -209,6 +209,9 @@ internal sealed partial class MenuState
         MenuPage.Path => ApplyPath(input),
         MenuPage.Weight => ApplyWeight(input),
         MenuPage.Result => ApplyResult(input),
+        MenuPage.Challenger => ApplyChallenger(input),
+        MenuPage.LadderOrg => ApplyLadderOrg(input),
+        MenuPage.Ladder => ApplyLadder(input),
         _ => ApplyReplays(input),
     };
 
@@ -266,6 +269,9 @@ internal sealed partial class MenuState
             case TopItem.Campaign:
                 EnterCampaign();
                 return new(Cue: MenuCue.Confirm);
+            case TopItem.Ranking:
+                Page = MenuPage.Challenger;
+                return new(Cue: MenuCue.Confirm);
             case TopItem.Maker:
                 EnterMaker();
                 return new(Cue: MenuCue.Confirm);
@@ -276,7 +282,7 @@ internal sealed partial class MenuState
     }
 
     /// <summary>最初の画面のボタンの数。</summary>
-    public const int TopCount = 6;
+    public const int TopCount = 7;
 
     /// <summary>フリーバトルの行の数（シングル・対戦・観戦・戻る）。</summary>
     public const int FreeRows = 4;
