@@ -60,6 +60,50 @@ public sealed class CrowdFilmProbe
         }
     }
 
+    /// <summary>選手 <paramref name="by"/> が NPC <paramref name="npc"/> を殴ったことにする（当たりを会場の側で数える所へ直に入れる。体は動かない）。</summary>
+    internal static void Harm(BoxingGame game, int npc, int by, float damage) =>
+        typeof(BoxingGame).GetMethod("NoteCrowdHit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(game, [by == 0 ? game.Player : game.Cpu, game.Crowd[npc], HitZone.Head, damage]);
+
+    /// <summary>
+    /// マフィアの一組: FILM_HURT [s]（既定 3）に 1 人が殴られたことにして、2 人が立って撃つまでを正面の少し横から撮り、0.25 秒ごとの様子を書く。
+    /// </summary>
+    [TestMethod]
+    public void Mafia()
+    {
+        var venue = MiniRing.Venues.VenueCatalog.Get("restaurant");
+        var who = Enumerable.Range(0, venue.Crowd!.Count).Where(k => venue.Crowd[k].Party == "mafia").ToArray();
+        using var game = new BoxingGame(corners: new BoxingCorners("a", _ => new StandGuard(), _ => new StandGuard(), Venue: venue));
+        var hurt = F(Env("FILM_HURT", "3"));
+        var done = false;
+        var frame = 0;
+        Film(game, "mafia", F(Env("FILM_SECONDS", "9")), 960, 540, t =>
+        {
+            if (!done && t >= hurt)
+            {
+                Harm(game, who[0], 0, 6f);
+                done = true;
+            }
+
+            foreach (var hit in game.BulletHits)
+            {
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"   {t:0.00} bullet {hit.Shooter?.Name} -> {hit.Victim?.Name} {hit.Part} {hit.Speed:0} {hit.Outcome} exit {hit.ExitSpeed:0} depth {hit.Depth:0.00} at {hit.Point:0.0}"));
+            }
+
+            if (frame++ % 15 == 0)
+            {
+                Console.WriteLine($"{t:0.00} " + string.Join(" | ", who.Select(k =>
+                {
+                    var (npc, mind) = (game.Crowd[k], game.CrowdMinds[k]);
+                    return string.Create(CultureInfo.InvariantCulture, $"{npc.State.ToString()[0]} {mind.Act} bold {mind.Boldness:0.00} shots {mind.Shots} gun {npc.Wields(BoxingGame.WeaponHand)} hip {npc.PelvisPosition.Y - game.Ring.SurfaceHeight:0.00}");
+                })) + $" || red {game.Player.State} dmg {game.Player.Condition.TotalDamage:0.0} dead {game.Player.IsDead} blue {game.Cpu.State} {game.Cpu.Condition.TotalDamage:0.0}");
+            }
+
+            var mid = (game.Crowd[who[0]].CenterOfMass + game.Crowd[who[1]].CenterOfMass) * 0.5f;
+            return (mid + new Vector3(F(Env("FILM_SIDE", "1.4")), 0.5f, -F(Env("FILM_AWAY", "2.6"))), mid + new Vector3(0f, 0.1f, 0f));
+        });
+    }
+
     internal static void Film(BoxingGame game, string name, float seconds, uint width, uint height, Func<float, (Vector3 Eye, Vector3 Target)> camera)
     {
         var folder = Env("FILM_OUT", Path.Combine(Path.GetTempPath(), "crowd-film"));

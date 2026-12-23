@@ -147,6 +147,11 @@ public sealed partial class BoxingGame
                 }
             }
 
+            if (crowd[k].Weapon is { } weapon)
+            {
+                Arm(_crowd[k], FirearmCatalog.Find(weapon)!.Kind);
+            }
+
             if (_corners.VoxelGloves)
             {
                 Wear(_crowd[k], HandWear.None); // 素手（拳も選手の素手と同じボクセルの手で当たる）
@@ -251,13 +256,25 @@ public sealed partial class BoxingGame
             var mind = _crowdMinds[k];
             // 掴みに行く間は、近い人が入れ替わっても頭が決めた人のまま（違う人を掴むと、引きはがす向きが逆になる）。
             var other = gripping && _crowdGrips[k] is { } gripped ? gripped
-                : mind is { Act: CrowdAct.PullApart, Target: >= 0 and var aim } ? _fighters[aim] : NearestFighter(npc);
+                : mind is { Act: CrowdAct.PullApart or CrowdAct.Shoot, Target: >= 0 and var aim } ? _fighters[aim] : NearestFighter(npc);
             _crowdGrips[k] = other;
             var sense = new CrowdSense(npc.Frame, npc.CenterOfMass, npc.State == FighterState.Standing && !npc.IsDead, npc.ArmReach, holding,
                 _crowdFighters, _crowdFighterVelocities, _crowdOthers, _crowdHurt[k].Sum, _crowdHurt[k].By, _crowdTables, _crowdDishes, _crowdFightersUp,
-                mind.Act == CrowdAct.PullApart ? GrappleSenseOf(npc, other) : null, SeatOf(other), mind.WantsProp ? PropSenseOf(npc, oneHanded: true) : null, npc.IsSeated);
+                mind.Act == CrowdAct.PullApart ? GrappleSenseOf(npc, other) : null, SeatOf(other), mind.WantsProp ? PropSenseOf(npc, oneHanded: true) : null, npc.IsSeated,
+                mind.Role.Weapon is not null ? GunSenseOf(npc, other) : null);
             var command = npc.IsDead ? HoldCommand(npc, Player) : mind.Read(sense, dt);
             Drive(npc, other, command, dt);
+        }
+
+        for (var k = 0; k < _crowd.Length; k++)
+        {
+            for (var j = 0; j < _crowd.Length; j++)
+            {
+                if (j != k && _crowdMinds[k].Role.Party is { } party && party == _crowdMinds[j].Role.Party && !_crowd[k].IsDead)
+                {
+                    _crowdMinds[k].Side(_crowdMinds[j]);
+                }
+            }
         }
     }
 
@@ -301,6 +318,10 @@ public sealed partial class BoxingGame
     /// </summary>
     private bool MayPickUp(Fighter self, WeaponKind kind) =>
         Array.IndexOf(_crowd, self) is var k && (k < 0 || (_crowdMinds[k].WantsProp && Weapon.IsProp(kind) && !Weapon.CanTwoHand(kind)));
+
+    /// <summary>銃を持つ客の、銃と的の見え方（選手の <see cref="RawArmedSense"/> のうち、得点・相手の武器を除いた分）。</summary>
+    private FighterSense GunSenseOf(Fighter npc, Fighter target) =>
+        Sense(npc, target) with { Ring = Layout, Terrain = HasRing ? null : Terrain, SelfFirearm = FirearmSenseOf(npc) };
 
     /// <summary>NPC にいちばん近い選手（掴みの相手・目の向きの相手）。</summary>
     private Fighter NearestFighter(Fighter npc)

@@ -303,6 +303,26 @@ public sealed class HitSoundPlayer : IDisposable
         }
     }
 
+    /// <summary>銃の音（発射と仕掛け）。仕掛けは打撃・発射のための声を残す。</summary>
+    public void PlayGuns(IReadOnlyList<GunCue> cues)
+    {
+        ArgumentNullException.ThrowIfNull(cues);
+        if (!_backend.IsAvailable || cues.Count == 0)
+        {
+            return;
+        }
+
+        OpenAlAudioBackend.MakeCurrentOnThisThread();
+        foreach (var cue in cues)
+        {
+            Reap();
+            if (_voices.Count < MaxVoices - (cue.Kind == GunCueKind.Shot ? 0 : ReservedForBreaks))
+            {
+                Start(new AudioClip("gun", AudioSampleFormat.Mono16, GunSound.SampleRate, cue.Synthesize(_variation.Next()), IsGenerated: true), 1f);
+            }
+        }
+    }
+
     /// <summary>1 ステップぶんの会場の物が壊れる・落ちる音（<see cref="SiteAudio"/> が選んだ物）。打撃・砕ける音のための声は残す。</summary>
     public void PlaySite(IReadOnlyList<SiteCue> cues)
     {

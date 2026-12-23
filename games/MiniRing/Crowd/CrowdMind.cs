@@ -1,6 +1,8 @@
 using System.Numerics;
+using MiniRing.Bots;
 using MiniRing.Grab;
 using MiniRing.Venues;
+using MiniRing.Weapons;
 
 namespace MiniRing.Crowd;
 
@@ -21,6 +23,9 @@ public enum CrowdAct
 
     /// <summary>取った物を選手へ投げている（客）。</summary>
     Throw,
+
+    /// <summary>危害を加えた選手を拳銃で狙って撃っている（銃を持つ客）。</summary>
+    Shoot,
 }
 
 /// <summary>
@@ -43,11 +48,12 @@ public enum CrowdAct
 /// <param name="Grapple">掴みの相手（いちばん近い選手。掴んでいる間は掴んだ選手）への手の感覚。</param>
 /// <param name="GrappleTarget"><paramref name="Grapple"/> の相手の番号（<paramref name="Fighters"/> の並び。−1 はいちばん近い人）。</param>
 /// <param name="Rising">席から立ち上がる途中か（<see cref="Fighter.IsSeated"/>）。</param>
+/// <param name="Gun">銃を握っている人の、銃と的（<see cref="CrowdMind.Offender"/>、いなければ近い選手）の見え方。銃を持たない・失った人には null。</param>
 /// <param name="Prop">片手で持てる、いちばん近い物か自分が握っている物（<see cref="CrowdMind.WantsProp"/> のときだけ渡る）。</param>
 public readonly record struct CrowdSense(BodyFrame Self, Vector3 SelfCenter, bool Standing, float ArmReach, bool Holding,
     IReadOnlyList<Vector3> Fighters, IReadOnlyList<Vector3> FighterVelocities, IReadOnlyList<Vector3> Others,
     float Hurt = 0f, int HurtBy = -1, IReadOnlyList<Vector3>? Tables = null, IReadOnlyList<Vector3>? Dishes = null, IReadOnlyList<bool>? FightersUp = null,
-    GrappleSense? Grapple = null, int GrappleTarget = -1, PropSense? Prop = null, bool Rising = false);
+    GrappleSense? Grapple = null, int GrappleTarget = -1, PropSense? Prop = null, bool Rising = false, FighterSense? Gun = null);
 
 /// <summary>
 /// NPC の頭（docs/plans/STAGES_PLAN.md §5.1・§6.7）: <see cref="FighterCommand"/> だけを出す小さな入力元（ボットと同じ契約、CLAUDE.md §1.1）。
@@ -153,6 +159,7 @@ public sealed class CrowdMind
     private readonly float _walkSpeed;
     private readonly GroundGrab _grab = new();
     private readonly PropHandling _props;
+    private readonly GunBot? _gunner;
     private readonly float _phase;
     private int _next;
     private int _direction = 1;
@@ -189,6 +196,11 @@ public sealed class CrowdMind
         var tuning = body ?? CrowdBody.For(FighterTuning.Default);
         _walkSpeed = tuning.WalkSpeed;
         _props = new PropHandling(tuning);
+        if (role.Weapon is { } weapon)
+        {
+            _gunner = new GunBot(WeaponCatalog.Textbook(FirearmCatalog.Find(weapon)!.Kind).Gun ?? new GunStyle(), seed: 0);
+        }
+
         _phase = (role.Start[0] * 1.7f) + (role.Start[2] * 2.3f); // 隣の人と口へ運ぶ手がそろわないように（種は使わない）
     }
 
@@ -218,6 +230,25 @@ public sealed class CrowdMind
 
     /// <summary>片手で持てる物の見え方（<see cref="CrowdSense.Prop"/>）が要るか。探すのは物の数に比例して重いので、要るときだけ渡してもらう。</summary>
     public bool WantsProp => Act is CrowdAct.Fetch or CrowdAct.Throw || Itching;
+
+    /// <summary>危害を加えた選手の番号（−1 はいない）。</summary>
+    public int Offender => _offender;
+
+    /// <summary>連れが受けた危害を、自分が受けたのと同じに怒る（怖さはうつらない）。</summary>
+    internal void Side(CrowdMind partner)
+    {
+        if (partner._felt > 0f && partner._offender >= 0)
+        {
+            _offender = partner._offender;
+            Grudge = Math.Clamp(Grudge + (_role.Temper * partner._felt), 0f, 1f);
+        }
+    }
+
+    /// <summary>この歩に受けた危害（0..1）。</summary>
+    private float _felt;
+
+    /// <summary>撃った数（調べもの・テスト用）。</summary>
+    public int Shots { get; private set; }
 
     /// <summary>突き飛ばした回数・掴んだ回数・投げた回数（調べもの・テスト用）。</summary>
     public int Shoves { get; private set; }
@@ -264,6 +295,7 @@ public sealed class CrowdMind
             CrowdAct.PullApart => PullApart(sense, dt),
             CrowdAct.Fetch => Fetch(sense, dt),
             CrowdAct.Throw => Throw(sense, dt),
+            CrowdAct.Shoot => Shoot(sense, dt),
             _ => _seated ? Eat(sense) : Station(sense),
         };
     }
@@ -300,6 +332,7 @@ public sealed class CrowdMind
         _ruined = ruined;
 
         var felt = Math.Clamp(sting + harm, 0f, 1f);
+        _felt = felt;
         var temper = _role.Temper;
         Grudge = Math.Clamp((Grudge * MathF.Exp(-dt / GrudgeSeconds)) + (temper * felt), 0f, 1f);
         Fear = Math.Clamp((Fear * MathF.Exp(-dt / FearSeconds)) + ((1f - temper) * felt), 0f, 1f);
@@ -339,7 +372,12 @@ public sealed class CrowdMind
         }
 
         var distance = Flat(sense.Fighters[_offender] - sense.Self.Origin).Length();
-        if (IsWaiter)
+        if (Armed(sense) is not null)
+        {
+            Begin(CrowdAct.Shoot, _offender);
+            _burst = 0;
+        }
+        else if (IsWaiter)
         {
             Begin(CrowdAct.PullApart, _offender);
             _grab.Reset();
@@ -383,6 +421,12 @@ public sealed class CrowdMind
     private FighterCommand Fallen(in CrowdSense sense)
     {
         var low = new Vector3(0.25f, -0.55f, 0.35f) * sense.ArmReach;
+        if (Armed(sense) is not null)
+        {
+            // 銃は倒れても放さない。
+            return new FighterCommand(Vector3.Zero, _facing, new HandCommand(low, false), new HandCommand(low with { X = -low.X }, true));
+        }
+
         return new FighterCommand(Vector3.Zero, _facing, new HandCommand(low, false, LetGo: sense.Holding), new HandCommand(low with { X = -low.X }, false, LetGo: sense.Holding));
     }
 
@@ -408,19 +452,102 @@ public sealed class CrowdMind
         var rest = new Vector3(0.24f, dish.Y + (0.5f * OverDish), dish.Z - 0.08f);
         var glance = lifted <= 0f && (int)MathF.Floor(bites) % 3 == 0;
         var gaze = glance || sense.Fighters.Count == 0 ? sense.Self.LocalToWorld(dish) : Center(sense.Fighters) + new Vector3(0f, 0.2f, 0f);
+        if (Armed(sense) is not null)
+        {
+            // 拳銃を握った右手は、寝かせて皿の横の卓の上に置いたまま。食べるのは左手。
+            var gun = new HandCommand(new Vector3(-0.2f, dish.Y + GunOverTable, dish.Z - 0.1f), true, Orientation: GunHandling.Pointing(Vector3.Normalize(new Vector3(0.25f, 0f, 1f)), default, GunLaid));
+            return new FighterCommand(Vector3.Zero, _facing, new HandCommand(hand with { X = -hand.X }, false), gun,
+                HeadOffset: new Vector3(0f, 0f, 0.06f + (0.03f * lifted)), Stance: Upright, Seat: _role.Seat, Gaze: gaze);
+        }
+
         // 口へ運ぶ間は、皿の上へ少しかがむ。
         return new FighterCommand(Vector3.Zero, _facing, new HandCommand(rest, false), new HandCommand(hand, false),
             HeadOffset: new Vector3(0f, 0f, 0.06f + (0.03f * lifted)), Stance: Upright, Seat: _role.Seat, Gaze: gaze);
     }
+
+    /// <summary>卓に置いた銃を握る所の、皿からの高さ [m]（銃の厚みの半分と手の甲）と、寝かせる角度 [rad]。</summary>
+    private const float GunOverTable = 0.09f;
+    private const float GunLaid = 1.2f;
+
+    /// <summary>銃を握っている人の、銃と的の見え方（失えば null: 素手の客と同じことをする）。</summary>
+    private FighterSense? Armed(in CrowdSense sense) => _gunner is not null && sense.Gun is { SelfFirearm: not null } gun ? gun : null;
+
+    /// <summary>銃口を下げて持つ（席を立つ間・気が済んだ後）。</summary>
+    private FighterCommand Lowered(in FighterSense gun, Vector3 move) =>
+        _gunner!.Handling.Drive(gun, gun.SelfFirearm!.Value, new GunIntent(null, false, false), move, _facing, _dt) with { Stance = Upright };
+
+    /// <summary>
+    /// 危害を加えた選手を、その場で狙って撃つ: 銃のボットと同じ実行部（<see cref="GunBot"/>: 狙い・引き金・跳ねの戻し・込め直し・近い相手は銃で押し返す）。足は席と卓の間から動かない。
+    /// 射線に連れや店の人がいる間は引き金を引かない。<see cref="ShotsToSettle"/> 発ごとに気が済み、相手が倒れればやめる。
+    /// </summary>
+    private FighterCommand Shoot(in CrowdSense sense, float dt)
+    {
+        if (Armed(sense) is not { } gun || Boldness <= ActBoldness || !Up(sense, _target))
+        {
+            End(0f);
+            return Station(sense);
+        }
+
+        var firearm = gun.SelfFirearm!.Value;
+        var held = firearm.Rounds + (firearm.Chambered && !firearm.Spent ? 1 : 0);
+        if (held < _loaded)
+        {
+            Shots++;
+            if (++_burst % ShotsToSettle == 0)
+            {
+                Grudge *= AfterAct;
+            }
+        }
+
+        _loaded = held;
+        Face(sense.Fighters[_target] - sense.Self.Origin);
+        var command = _gunner!.Read(gun, dt);
+        var muzzle = firearm.At(firearm.Spec.Muzzle);
+        var fire = command.Firearm is { } f && OthersClear(sense, muzzle, sense.Fighters[_target]) ? f : (command.Firearm ?? default) with { Trigger = 0f };
+        return command with { MoveWorld = Vector3.Zero, FaceDirection = _facing, Firearm = fire, Stance = Upright, Gaze = sense.Fighters[_target] };
+    }
+
+    /// <summary>銃口から的までの線の近く（<see cref="PersonWidth"/>）に、店の人がいないか。</summary>
+    private static bool OthersClear(in CrowdSense sense, Vector3 from, Vector3 to)
+    {
+        var way = to - from;
+        var length = way.Length();
+        for (var i = 0; i < sense.Others.Count && length > 1e-3f; i++)
+        {
+            var other = sense.Others[i] - from;
+            var along = Vector3.Dot(other, way) / length;
+            if (along > 0f && along < length && Flat(other - (way * (along / length))).Length() < PersonWidth)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>射線から人の中心までの、撃たない近さ [m]（肩幅の半分と、散らばり）。</summary>
+    private const float PersonWidth = 0.35f;
+
+    /// <summary>この数だけ撃つと気が済む（腹立ちが <see cref="AfterAct"/> 倍）。</summary>
+    private const int ShotsToSettle = 3;
+
+    private int _burst;
+    private int _loaded;
 
     private static float Smooth(float t) => t * t * (3f - (2f * t));
 
     /// <summary>席を立つ: 足を置いたまま、お辞儀をして重心を足の上へ運ぶ（腰を上げるのは体: <c>Fighter.Seat.cs</c>）。向きは立ってから変える。</summary>
     private FighterCommand StandUp(in CrowdSense sense)
     {
+        var watch = _offender >= 0 && _offender < sense.Fighters.Count ? sense.Fighters[_offender] : (Vector3?)null;
+        if (Armed(sense) is { } gun)
+        {
+            return Lowered(gun, Vector3.Zero) with { HeadOffset = new Vector3(0f, -0.05f, Bow), Gaze = watch };
+        }
+
         var (left, right) = ArmsDown(sense);
         return new FighterCommand(Vector3.Zero, _facing, left, right, HeadOffset: new Vector3(0f, -0.05f, Bow), Stance: Upright,
-            Gaze: _offender >= 0 && _offender < sense.Fighters.Count ? sense.Fighters[_offender] : null);
+            Gaze: watch);
     }
 
     /// <summary>立ち上がるときに頭を前へ出す距離 [m]（人は鼻がつま先の上に来るまで前へ倒れてから立つ）。</summary>
@@ -449,6 +576,11 @@ public sealed class CrowdMind
         var most = StrideAccel * _dt;
         _stride += change.Length() > most ? Vector3.Normalize(change) * most : change;
         var total = (_stride + Apart(sense) + flee) / _walkSpeed;
+        if (Armed(sense) is { } gun)
+        {
+            return Lowered(gun, Clamp(total)) with { Gaze = sense.Fighters.Count == 0 ? null : Center(sense.Fighters) };
+        }
+
         var (left, right) = carrying ? CarryTray() : ArmsDown(sense);
         return new FighterCommand(Clamp(total), _facing, left, right, Stance: Upright, Gaze: IsWaiter || sense.Fighters.Count == 0 ? null : Center(sense.Fighters) + new Vector3(0f, 0.2f, 0f));
     }

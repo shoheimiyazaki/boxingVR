@@ -172,6 +172,15 @@ public static class ReplayFile
             writer.Write(feet.LeftToeDegrees);
             writer.Write(feet.RightToeDegrees);
         }
+
+        writer.Write(c.Firearm.HasValue);
+        if (c.Firearm is { } gun)
+        {
+            writer.Write(float.IsFinite(gun.Trigger) ? gun.Trigger : 0f);
+            writer.Write(gun.Release);
+            writer.Write(gun.Handle);
+            writer.Write(float.IsFinite(gun.Pump) ? gun.Pump : 0f);
+        }
     }
 
     public static void WriteChecksum(BinaryWriter writer, int stepIndex, ulong checksum)
@@ -400,6 +409,11 @@ public static class ReplayFile
         {
             var stance = new FootStance(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             command = command with { Stance = stance.IsValid ? stance : throw new InvalidDataException("Replay foot stance is out of range.") };
+        }
+
+        if (version >= 30 && reader.ReadBoolean())
+        {
+            command = command with { Firearm = new FirearmCommand(ReadFinite(reader), reader.ReadBoolean(), reader.ReadBoolean(), ReadFinite(reader)) };
         }
 
         return command;

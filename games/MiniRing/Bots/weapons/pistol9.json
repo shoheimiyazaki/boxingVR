@@ -1,0 +1,16 @@
+{
+  "Name": "pistol9",
+  "KeepReach": 0,
+  "Gun": {
+    "Range": 3.2,
+    "StrikeRange": 1.0,
+    "AimHigh": 0.0,
+    "Tolerance": 0.1,
+    "Burst": 2,
+    "BurstRest": 0.22,
+    "RecoilControl": 0.5,
+    "Reaction": 0.15,
+    "Lead": 0.8,
+    "ReloadBelow": 0.25
+  }
+}

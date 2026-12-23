@@ -17,9 +17,11 @@ namespace MiniRing.Venues;
 /// <param name="Tray">店員がトレイに載せる物（<see cref="VenueProp.Kind"/> の名前: <c>plate</c>・<c>cup</c>・<c>bottle</c>）。トレイの板の上へ、並びの順で置く。</param>
 /// <param name="Seat">客の掛ける座面の高さ [m]（床から。椅子の座面は 0.46）。<paramref name="Start"/> は腰の真下の床の点（椅子は <see cref="Venue.Props"/> に置く）。</param>
 /// <param name="FacingDegrees">始めの向き [度]（0 = +Z、90 = +X）。無ければ、店員は最初の道の点へ、客は場の中心へ。</param>
+/// <param name="Weapon">客が席でも手から離さない拳銃（<see cref="Weapons.FirearmCatalog"/> の短い名）。危害を受けるまでは卓に置いた手の中にあるだけ。</param>
+/// <param name="Party">連れの名前: 同じ名前の人が受けた危害は、自分が受けたのと同じに怒る。</param>
 /// <param name="Look">体格・顔・服（<see cref="CrowdLook"/>）。無ければ役の既定の服と、席の番号から決まる顔。</param>
 public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = null, IReadOnlyList<string>? Tray = null, float Pace = 1.4f, float Temper = 0.5f,
-    float? Seat = null, float? FacingDegrees = null, CrowdLook? Look = null)
+    float? Seat = null, float? FacingDegrees = null, CrowdLook? Look = null, string? Weapon = null, string? Party = null)
 {
     /// <summary>1 つの会場に置ける NPC の上限（体 1 つは選手と同じ費用の道なので、`perf` で決めた人数の数倍まで）。</summary>
     public const int MaxCrowd = 16;
@@ -85,6 +87,11 @@ public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = nu
             throw new ArgumentException($"会場 {venue} の NPC {Role}: Seat（座面の高さ 0.3〜0.8 m）は、客（{Diner}）だけが必ず持ちます。");
         }
 
+        if (Weapon is { } weapon && (Role != Diner || Weapons.FirearmCatalog.Find(weapon) is not { } gun || Weapons.FirearmSpec.For(gun.Kind).Butt is not null))
+        {
+            throw new ArgumentException($"会場 {venue} の NPC {Role} の Weapon '{weapon}' は持てません（客だけ・片手で持てる銃: 肩当ての無い {Weapons.FirearmCatalog.Ids}）。");
+        }
+
         Look?.Validate($"会場 {venue} の NPC {Role}");
         if (FacingDegrees is { } facing && !float.IsFinite(facing))
         {
@@ -109,7 +116,7 @@ public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = nu
 
     /// <summary>配列の中身まで値で比べる。</summary>
     public bool Equals(VenueExtra? other) =>
-        other is not null && Role == other.Role && Start.SequenceEqual(other.Start) && Seat.Equals(other.Seat) && FacingDegrees.Equals(other.FacingDegrees) && Equals(Look, other.Look) && Pace.Equals(other.Pace) && Temper.Equals(other.Temper)
+        other is not null && Role == other.Role && Start.SequenceEqual(other.Start) && Seat.Equals(other.Seat) && FacingDegrees.Equals(other.FacingDegrees) && Equals(Look, other.Look) && Weapon == other.Weapon && Party == other.Party && Pace.Equals(other.Pace) && Temper.Equals(other.Temper)
         && (Path is null ? other.Path is null : other.Path is not null && Path.Length == other.Path.Length && Path.Zip(other.Path).All(p => p.First.SequenceEqual(p.Second)))
         && (Tray ?? []).SequenceEqual(other.Tray ?? []);
 

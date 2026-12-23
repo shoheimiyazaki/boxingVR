@@ -31,9 +31,9 @@ if [ -n "$(git status --porcelain -- "$HALL")" ]; then
   exit 2
 fi
 
-REMOTE_HOME=$(ssh "$HOST" "echo %USERPROFILE%" | tr -d '\r')
+REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
 TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
-REMOTE="$REMOTE_HOME\\repos\\rt-hall-$TREE"
+REMOTE="$REMOTE_ROOT\\rt-hall-$TREE"
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 HALL_WIN=$(printf '%s' "$HALL" | tr '/' '\\')
 WORK=$(mktemp -d)

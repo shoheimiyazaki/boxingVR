@@ -48,6 +48,7 @@ public sealed partial class BoxingGame
         _debris.WriteTrails(_renderParticles);
         _wounds.WriteHalos(_renderParticles);
         WriteBladeHalos(_renderParticles);
+        WriteFirearmParticles(_renderParticles);
         WriteDust(_renderParticles);
         if (Staging is { } staging)
         {

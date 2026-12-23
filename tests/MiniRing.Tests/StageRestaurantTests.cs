@@ -203,6 +203,62 @@ public sealed class StageRestaurantTests
     }
 
     /// <summary>
+    /// 銃を持つ一組は、危害を受けるまで席で食べている（銃は手の中・引き金は引かない）。片方が殴られると 2 人とも席を立ち、殴った選手を撃つ。もう 1 人の選手は狙わない。
+    /// </summary>
+    [TestMethod]
+    public void ArmedPair_NeverShootsUnharmed_AndShootsTheOneWhoHitEither()
+    {
+        var venue = VenueCatalog.Get("restaurant");
+        venue = venue with { Crowd = [.. venue.Crowd!.Where(c => c.Party is not null)] };
+        using var game = new BoxingGame(corners: new BoxingCorners("a", _ => new StandGuard(), _ => new StandGuard(), Venue: venue));
+        Assert.AreEqual(2, game.Crowd.Count);
+        for (var i = 0; i < 6 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+            Assert.IsEmpty(game.Shots, $"{i / 60f:0.0} s: 危害を受けていないのに撃った");
+        }
+
+        Assert.IsTrue(game.CrowdMinds.All(m => m.Seated), "席で食べている");
+        Assert.IsTrue(game.Crowd.All(c => c.Wields(BoxingGame.WeaponHand)), "銃は手の中");
+        CrowdFilmProbe.Harm(game, npc: 0, by: 0, damage: 6f);
+        var hits = new List<Fighter>();
+        for (var i = 0; i < 6 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+            hits.AddRange(game.BulletHits.Where(h => h.Victim is not null).Select(h => h.Victim!));
+        }
+
+        Assert.IsTrue(game.CrowdMinds.All(m => m is { Seated: false, Shots: > 0 }), "殴られた人も連れも、立って撃つ");
+        Assert.Contains(game.Player, hits, "殴った選手に当たる");
+        Assert.DoesNotContain(game.Cpu, hits, "殴っていない選手には当てない");
+    }
+
+    /// <summary>会場の人は 1 人ずつ違う体格・顔・服で、体の重さも体格のとおり違う（見た目と体が同じ箱から出る）。</summary>
+    [TestMethod]
+    public void EveryoneInTheRestaurant_LooksDifferent()
+    {
+        var crowd = VenueCatalog.Get("restaurant").Crowd!;
+        Assert.IsTrue(crowd.All(c => c.Look is { Clothes: not null, Face: not null }));
+        Assert.HasCount(crowd.Count, crowd.Select(c => (c.Look!.Height, c.Look.Muscle)).Distinct());
+        Assert.HasCount(crowd.Count, crowd.Select(c => c.Look!.Clothes).Distinct());
+        Assert.HasCount(crowd.Count, crowd.Select(c => c.Look!.Face!.Value.GetRawText()).Distinct());
+    }
+
+    /// <summary>服の色の綴りの誤り・持てない武器・知らない顔の部品は、会場を読むときに誤りにする。</summary>
+    [TestMethod]
+    [DataRow("\"Look\": {\"Clothes\": {\"Shirt\": \"red\"}}")]
+    [DataRow("\"Look\": {\"Muscle\": 9}")]
+    [DataRow("\"Look\": {\"Face\": {\"parts\": {\"hair\": {\"hair.99\": 1}}}}")]
+    [DataRow("\"Weapon\": \"shotgun\"")]
+    [DataRow("\"Weapon\": \"katana\"")]
+    public void BadLooksAndWeapons_AreRejectedWhenTheVenueIsRead(string field)
+    {
+        string Json(string extra) => $$"""{"Id": "x", "Name": "x", "Ring": false, "Starts": [[-1, 0, 0], [1, 0, 0]], "Pieces": [{"Name": "floor", "Center": [0, -0.5, 0], "Half": [9, 0.5, 9]}], "Crowd": [{"Role": "diner", "Start": [0, 0, 3], "Seat": 0.4{{extra}}}]}""";
+        _ = Venue.FromJson(Json(", \"Weapon\": \"revolver\""));
+        Assert.ThrowsExactly<ArgumentException>(() => Venue.FromJson(Json(", " + field)));
+    }
+
+    /// <summary>
     /// 同じエネルギーの打撃が壊す体積は、体を粗いセルで表しても選手と同じ桁になる（セルの数でなく体積で受け渡す: <c>BoxingGame.CarveCellRatio</c>）。
     /// 直す前は 8 倍の体積が消えた。
     /// </summary>

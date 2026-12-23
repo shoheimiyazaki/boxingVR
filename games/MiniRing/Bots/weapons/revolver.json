@@ -1,0 +1,16 @@
+{
+  "Name": "revolver",
+  "KeepReach": 0,
+  "Gun": {
+    "Range": 3.4,
+    "StrikeRange": 1.0,
+    "AimHigh": 0.0,
+    "Tolerance": 0.09,
+    "Burst": 1,
+    "BurstRest": 0.12,
+    "RecoilControl": 0.5,
+    "Reaction": 0.15,
+    "Lead": 0.8,
+    "ReloadBelow": 0.25
+  }
+}

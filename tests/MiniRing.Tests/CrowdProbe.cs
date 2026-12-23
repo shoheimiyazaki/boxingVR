@@ -320,6 +320,11 @@ public sealed class CrowdProbe
                 severs.Add($"{(victim == game.Player ? "red" : "blue")} part {victim.AllParts.ToList().IndexOf(s.Body)} at {i / 60f:0.0} s {victim.State}, npc {closest:0.0} m");
             }
 
+            foreach (var h in game.BulletHits.Where(h => h.Victim is not null))
+            {
+                severs.Add($"SHOT {h.Shooter?.Name} hit {h.Victim!.Name} {h.Part} {i / 60f:0.0} s");
+            }
+
             between += game.RecentHits.Count(h => !game.Crowd.Contains(h.Attacker) && !game.Crowd.Contains(h.Victim));
             for (var k = 0; k < n; k++)
             {

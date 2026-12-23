@@ -55,6 +55,13 @@ public interface IHazardSource
     public void Forecast(HazardSink into);
 }
 
+/// <summary>弾を止める動く硬い箱（鉄の機械）を持つギミック: 動力の剛体なので、止まった物の光線では見つからない。</summary>
+public interface IGimmickBarrier
+{
+    /// <summary>剛体の番号と、箱の半分の大きさ。</summary>
+    public (int Body, Vector3 Half) Barrier { get; }
+}
+
 /// <summary>足の下の面として読める箱を持つギミック（<see cref="Terrain.ISurfaceSource"/> の 1 つ）。今は面が無ければ false。</summary>
 public interface IGimmickSurface
 {
