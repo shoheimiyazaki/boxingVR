@@ -1826,6 +1826,7 @@ public sealed partial class BoxingGame
                 // 同じ人の両手にはめた物は打ち合わない（構えでいつも触れ合っている）。はめたばかりの素手の拳と、それに重なって始まった持ち主の物も、
                 // 離れるまで打ち合わない（BareFreeHands）。
                 if ((Weapon.IsWorn(weapon.Kind) && Weapon.IsWorn(other.Kind) && OwnerOf(weapon) is { } h && OwnerOf(other) == h)
+                    || WorksOwnGun(weapon, other)
                     || (_untilApart.Count > 0 && KeptApart(weapon, other)))
                 {
                     continue;

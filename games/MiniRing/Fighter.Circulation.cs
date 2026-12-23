@@ -66,6 +66,9 @@ public sealed partial class Fighter
         public float Plug { get; set; }
         public float Rate { get; set; }
 
+        /// <summary>弾が開けた穴の断面の和 [m²]（<see cref="Fighter.Puncture"/>。セル 1 個より細い穴は、失ったセルの割合に出ない）。</summary>
+        public float Hole { get; set; }
+
         /// <summary>次の更新で、今開いている口を全部塞ぐ（熱で焼いて固めた: <see cref="Fighter.Cauterize"/>）。</summary>
         public bool Seal { get; set; }
 
@@ -196,7 +199,7 @@ public sealed partial class Fighter
         var total = 0f;
         foreach (var source in _bleeds)
         {
-            var open = OpenAreaOf(source, body);
+            var open = WithHoles(source, OpenAreaOf(source, body));
             if (source.Seal)
             {
                 source.Plug = open; // 焼いて固めた口（この後に別の傷で開いた分は塞がっていない）
@@ -233,6 +236,53 @@ public sealed partial class Fighter
         {
             Die(BloodLoss > 0.1f ? "blood" : "oxygen");
         }
+    }
+
+    /// <summary>血の通り道を持つ材質か（弾の穴が出血になる: 動脈と、胴の臓器）。</summary>
+    internal static bool Bleeds(byte material) =>
+        material is BoxerAnatomy.Artery or BoxerAnatomy.Heart or BoxerAnatomy.Lung or BoxerAnatomy.Liver or BoxerAnatomy.Gut;
+
+    /// <summary>
+    /// 弾が臓器・動脈を通った（2026-12-23、docs/FIREARMS.md §3）。体のセル（14 mm）は弾の穴より太いので、失ったセルの割合だけでは、心臓を撃ち抜いても毎秒数 ml しか出なかった。
+    /// 血の詰まった袋と管（心臓・動脈）は、壁に開いた穴 <paramref name="hole"/> [m²] がそのまま口になる。細い血管の詰まった臓器（肺・肝臓・腸）は、一瞬の空洞に巻き込まれて
+    /// 血管が切れた体積 <paramref name="stretched"/> [m³] の、臓器に対する割合だけ通り道が開く。どちらも元の通り道の断面を越えない。
+    /// </summary>
+    internal void Puncture(VoxelPart part, byte material, float hole, float stretched)
+    {
+        if (Voxels is not { } body || IsDead)
+        {
+            return;
+        }
+
+        if (!_circulationReady)
+        {
+            BuildCirculation(body);
+        }
+
+        foreach (var source in _bleeds)
+        {
+            if (source.Child >= 0)
+            {
+                continue;
+            }
+
+            if (material == BoxerAnatomy.Artery ? ReferenceEquals(source.Part, part) : source.Part is null && source.Organ == material)
+            {
+                var volume = material is BoxerAnatomy.Artery or BoxerAnatomy.Heart ? 0f : body.Parts.Sum(p => p.Body.Grid.Initial(material) * p.Body.Grid.CellVolume);
+                source.Hole += volume > 0f ? source.Area * MathF.Min(1f, stretched / volume) : hole;
+            }
+        }
+    }
+
+    /// <summary>失ったセルの割合の口 <paramref name="open"/> に、弾の穴を足す（元の通り道の断面まで。体から外れた部位は 0 のまま）。</summary>
+    private float WithHoles(BleedSource source, float open)
+    {
+        if (source.Hole <= 0f || (source.Part is { } part && _detached.Contains(part.Body.BodyId)))
+        {
+            return open;
+        }
+
+        return MathF.Max(open, MathF.Min(source.Part is null ? source.Area : LumenArea(source.Flow), open + source.Hole));
     }
 
     /// <summary>頭へ入る流れの通り（0..1）: 首の動脈が切れた分（<see cref="Vasculature.OpenFraction"/> × <see cref="FighterTuning.CarotidShare"/>）だけ減る。</summary>

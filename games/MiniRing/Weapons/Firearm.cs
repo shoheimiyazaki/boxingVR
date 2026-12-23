@@ -22,6 +22,8 @@ public sealed class Firearm
     private readonly FirearmPart[] _parts;
     private readonly int[][] _barrel;
     private readonly VoxelVolume?[] _volumes = new VoxelVolume?[3];
+    private readonly VoxelVolume?[] _loaded;
+    private readonly int[] _chamberOf;
     private int _barrelVersion = -1;
     private bool _barrelIntact = true;
 
@@ -31,6 +33,8 @@ public sealed class Firearm
         Kind = kind;
         _parts = FirearmShapes.Of(kind).Parts(grid);
         _barrel = BarrelSlices(grid, Spec, _parts);
+        (_chamberOf, RoundCenter) = Chambers(grid, Spec, _parts);
+        _loaded = new VoxelVolume?[Spec.Capacity + 2];
         Rounds = Spec.Capacity - (Spec.Feed == FeedKind.Tube ? 0 : 1);
         Chambered = true;
         MagazineIn = true;
@@ -74,6 +78,15 @@ public sealed class Firearm
 
     /// <summary>空いた手が持っている物。</summary>
     public CarriedAmmo Carried { get; internal set; }
+
+    /// <summary>前の歩に、開閉の指が押されていた（薬室へ直に込める銃は、押し直すたびに開く・閉じる）。</summary>
+    internal bool ReleaseHeld { get; set; }
+
+    /// <summary>撃った薬莢が、開きかけの薬室にまだ残っている（開き切ると落ちる）。</summary>
+    internal bool CasesIn { get; set; }
+
+    /// <summary>薬室へ直に込める銃の、1 発目の弾の中心（ローカル。手に持った弾を描く）。</summary>
+    internal Vector3 RoundCenter { get; }
 
     /// <summary>空いた手が動く部品をつかんでいる。</summary>
     internal bool Pulling { get; set; }
@@ -176,7 +189,9 @@ public sealed class Firearm
             Feed();
         }
 
-        return before < 1f && Action >= 1f;
+        var opened = before < 1f && Action >= 1f;
+        CasesIn &= !opened;
+        return opened;
     }
 
     /// <summary>次の弾を薬室へ。</summary>
@@ -240,10 +255,23 @@ public sealed class Firearm
             return;
         }
 
-        if (MagazineIn)
+        if (Spec.Feed == FeedKind.Chambers)
         {
-            // 薬室の弾は、開く部品と一緒に動く。
-            draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Magazine), VoxelVolume.CellToWorld(grid, Spec.Feed == FeedKind.Chambers ? back * gridToWorld : gridToWorld)));
+            // 薬室の弾は、開く部品と一緒に動く。込めた数だけ見える。
+            var shown = MagazineIn || CasesIn ? Spec.Capacity : Rounds;
+            if (shown > 0)
+            {
+                draws.Add(new VoxelVolumeDraw(Loaded(grid, shown), VoxelVolume.CellToWorld(grid, back * gridToWorld)));
+            }
+
+            if (magazineAt is { } round)
+            {
+                draws.Add(new VoxelVolumeDraw(Loaded(grid, 1), VoxelVolume.CellToWorld(grid, round)));
+            }
+        }
+        else if (MagazineIn)
+        {
+            draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Magazine), VoxelVolume.CellToWorld(grid, gridToWorld)));
         }
         else if (magazineAt is { } held)
         {
@@ -259,7 +287,7 @@ public sealed class Firearm
             return Matrix4x4.CreateTranslation(0f, Action * Spec.Travel, 0f);
         }
 
-        var open = Matrix4x4.CreateTranslation(-hinge.Pivot) * Matrix4x4.CreateFromAxisAngle(hinge.Axis, hinge.Angle * Action) * Matrix4x4.CreateTranslation(hinge.Pivot);
+        var open = FirearmSpec.Swung(hinge, Action);
         if (Spec.Cylinder is not { } core || Cycling <= 0f)
         {
             return open;
@@ -267,6 +295,47 @@ public sealed class Firearm
 
         var turn = 2f * MathF.PI / Spec.Capacity * (1f - (Cycling / Spec.CycleSeconds));
         return Matrix4x4.CreateTranslation(-core) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(core) * open;
+    }
+
+    /// <summary>初めの <paramref name="count"/> 個の薬室の弾だけの写し。</summary>
+    private VoxelVolume Loaded(VoxelGrid grid, int count)
+    {
+        var (w, h) = (grid.Dimensions.X, grid.Dimensions.Y);
+        var volume = _loaded[count] ??= new VoxelVolume(grid.Dimensions.X, grid.Dimensions.Y, grid.Dimensions.Z);
+        volume.Sync(grid, 1, (_, color, x, y, z) => _chamberOf[x + (w * (y + (h * z)))] is var k and >= 0 && k < count ? color : VoxelVolume.Hidden);
+        return volume;
+    }
+
+    /// <summary>弾のセルが何番目の薬室か（弾でなければ −1）と、初めの弾の中心。回転弾倉は芯のまわりの角度で、重なった銃身は下から数える。</summary>
+    private static (int[] Of, Vector3 First) Chambers(VoxelGrid grid, FirearmSpec spec, FirearmPart[] parts)
+    {
+        var of = new int[parts.Length];
+        Array.Fill(of, -1);
+        if (spec.Feed != FeedKind.Chambers)
+        {
+            return (of, spec.LoadPort);
+        }
+
+        var (sum, count) = (Vector3.Zero, 0);
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (parts[i] != FirearmPart.Magazine || grid.MaterialAt(i) == 0)
+            {
+                continue;
+            }
+
+            var (x, y, z) = grid.Coordinates(i);
+            var c = grid.CellCenter(x, y, z);
+            of[i] = spec.Cylinder is { } core
+                ? (int)MathF.Round((MathF.Atan2(c.Z - core.Z, c.X - core.X) / (2f * MathF.PI) * spec.Capacity) + spec.Capacity) % spec.Capacity
+                : c.X < spec.Muzzle.X + (0.5f * spec.BarrelStep.X) ? 0 : 1;
+            if (of[i] == 0)
+            {
+                (sum, count) = (sum + c, count + 1);
+            }
+        }
+
+        return (of, count > 0 ? sum / count : spec.LoadPort);
     }
 
     private VoxelVolume Volume(VoxelGrid grid, FirearmPart part)

@@ -94,7 +94,7 @@ internal sealed class GunVideo(int width, int height, int fps)
         var hits = new ImpactAudio();
         var instances = new List<PrimitiveInstance>();
         var lines = new List<DebugLine>();
-        var (nextFrame, slowUntil, endAt, lastShot, lastFired) = (0f, -1f, 26f, 0f, 0f);
+        var (nextFrame, slowUntil, endAt, lastShot, lastFired) = (0f, -1f, 34f, 0f, 0f);
         var pumpUntil = -1f;
         for (var step = 0; step * Dt < endAt; step++)
         {
@@ -117,7 +117,7 @@ internal sealed class GunVideo(int width, int height, int fps)
                 (lastShot, lastFired) = (t, t);
                 if (script.Fired == 1)
                 {
-                    slowUntil = t + (spec.Feed == FeedKind.Tube ? 0.09f : 0.16f); // 初めの 1 発だけスロー（先台を引き始める前に等速へ戻す）
+                    slowUntil = t + (spec.Feed == FeedKind.Tube ? 0.09f : 0.25f); // 初めの 1 発だけスロー（先台を引き始める前に等速へ戻す）
                     pumpUntil = spec.Feed == FeedKind.Tube ? t + 0.65f : -1f; // 続けて、先台を引いて戻すまで（音と拍子が合うように、等速で大きく写す）
                 }
 

@@ -48,11 +48,12 @@ public sealed partial class BoxingGame
     private const float PumpSlack = 0.03f;
 
     /// <summary>回転弾倉・中折れが、開き切る・閉じ切るまでの時間 [s]。</summary>
-    private const float HingeSeconds = 0.26f;
+    private const float HingeSeconds = 0.35f;
 
     // ── 銃床を受ける肩（押すだけのバネ）: 三角筋と胸の筋肉の厚い所 1.5〜2 cm が、反動の力 300 N ほどで沈む固さ。
-    private const float ShoulderStiffness = 18000f;
-    private const float ShoulderDamping = 260f;
+    // 2026-12-23: 肩甲骨ごと 3〜5 cm 押し込まれる分を入れて 18000 → 8000 N/m（反動が見えない、というユーザーの指摘）。
+    private const float ShoulderStiffness = 8000f;
+    private const float ShoulderDamping = 170f;
 
     /// <summary>肩のくぼみの半径 [m]: 銃床の端がこれより横へ外れていれば、受けない。</summary>
     private const float ShoulderPocket = 0.11f;
@@ -241,7 +242,23 @@ public sealed partial class BoxingGame
     private void WorkByHand(Weapon weapon, Firearm firearm, Fighter holder, Hand off, in FirearmCommand command, float dt)
     {
         var spec = firearm.Spec;
-        if (command.Release && firearm.MagazineIn && spec.Feed != FeedKind.Tube && firearm.Action is <= 0.02f or >= 0.98f)
+        var pressed = command.Release && !firearm.ReleaseHeld;
+        firearm.ReleaseHeld &= command.Release;
+        if (spec.Feed == FeedKind.Chambers)
+        {
+            if (pressed && firearm.MagazineIn && firearm.Action <= 0.02f && firearm.Cycling <= 0f)
+            {
+                firearm.ReleaseHeld = true;
+                DropMagazine(weapon, firearm);
+            }
+            else if (pressed && !firearm.MagazineIn && firearm.Action >= 0.98f)
+            {
+                firearm.ReleaseHeld = true;
+                firearm.MagazineIn = true; // 閉じ始める（閉じ切ると次の弾が撃てる）
+                Note(weapon, FirearmEventKind.MagazineIn, spec.LoadPort);
+            }
+        }
+        else if (command.Release && firearm.MagazineIn && spec.Feed != FeedKind.Tube && firearm.Action is <= 0.02f or >= 0.98f)
         {
             DropMagazine(weapon, firearm);
         }
@@ -286,7 +303,7 @@ public sealed partial class BoxingGame
         {
             if (Vector3.Distance(fist, PouchOf(holder, off)) <= FirearmSpec.HandReachOfPouch)
             {
-                firearm.Carried = spec.Feed == FeedKind.Tube ? CarriedAmmo.Round : CarriedAmmo.Magazine;
+                firearm.Carried = spec.Feed == FeedKind.Magazine ? CarriedAmmo.Magazine : CarriedAmmo.Round;
                 Note(weapon, FirearmEventKind.Grab, spec.LoadPort);
             }
             else if (spec.HasBolt && Vector3.Distance(fistLocal, spec.Handle + new Vector3(0f, firearm.Action * spec.Travel, 0f)) <= FirearmSpec.HandReachOfPart)
@@ -310,25 +327,34 @@ public sealed partial class BoxingGame
             ReleasePart(weapon, firearm, dt);
         }
 
-        if (firearm.Carried == CarriedAmmo.Magazine)
+        if (firearm.Carried == CarriedAmmo.Magazine || (firearm.Carried == CarriedAmmo.Round && spec.Feed == FeedKind.Chambers))
         {
             // 手の中の弾倉: 銃と同じ向きで、入れる口のすぐ外にある手の所に描く（描くだけ）。
-            weapon.HeldMagazineAt = Matrix4x4.CreateTranslation(fistLocal - spec.LoadPort) * weapon.Body.GridToWorld(gun);
+            weapon.HeldMagazineAt = Matrix4x4.CreateTranslation(fistLocal - firearm.RoundCenter) * weapon.Body.GridToWorld(gun);
         }
     }
 
-    /// <summary>込める: 弾倉は口が空いていれば差さって満ち、散弾は筒に 1 発入る（手の中の 1 発は無くなる）。</summary>
+    /// <summary>
+    /// 銃を扱う持ち主の空いた手と、その銃の組か: 開いた部品を押す・弾を入れる手が、握っている拳と同じく、自分の銃の鋼を打って欠かない。
+    /// </summary>
+    private bool WorksOwnGun(Weapon a, Weapon b)
+    {
+        var (gun, hand) = a.Firearm is not null ? (a, b) : (b, a);
+        return gun.Firearm is not null && Weapon.IsWorn(hand.Kind) && HolderOf(gun) is { } holder && OwnerOf(hand) == holder;
+    }
+
+    /// <summary>込める: 弾倉は口が空いていれば差さって満ち、筒と開いた薬室には 1 発ずつ入る（手の中の 1 発は無くなる）。</summary>
     private void Load(Weapon weapon, Firearm firearm)
     {
         var spec = firearm.Spec;
-        if (firearm.Carried == CarriedAmmo.Magazine && !firearm.MagazineIn && (spec.Feed != FeedKind.Chambers || firearm.Action >= 0.95f))
+        if (firearm.Carried == CarriedAmmo.Magazine && !firearm.MagazineIn)
         {
             firearm.MagazineIn = true;
             firearm.Rounds = spec.Capacity;
             firearm.Carried = CarriedAmmo.None;
             Note(weapon, FirearmEventKind.MagazineIn, spec.LoadPort);
         }
-        else if (firearm.Carried == CarriedAmmo.Round && firearm.Rounds < spec.Capacity)
+        else if (firearm.Carried == CarriedAmmo.Round && firearm.Rounds < spec.Capacity && (spec.Feed == FeedKind.Tube || (!firearm.MagazineIn && firearm.Action >= 0.95f)))
         {
             firearm.Rounds++;
             firearm.Carried = CarriedAmmo.None;
@@ -419,6 +445,7 @@ public sealed partial class BoxingGame
         firearm.Rounds = 0;
         firearm.Chambered &= !chambers;
         firearm.Spent &= !chambers;
+        firearm.CasesIn = chambers;
         Note(weapon, FirearmEventKind.MagazineOut, firearm.Spec.LoadPort);
         if (chambers)
         {
@@ -484,7 +511,7 @@ public sealed partial class BoxingGame
 /// 銃の指令（<see cref="FighterCommand.Firearm"/>）。どれも指の目標で、結果は手の実際の位置で決まる（届いていなければ何も起きない）。
 /// </summary>
 /// <param name="Trigger">引き金を引く（0..1。0.5 以上で引いた）。</param>
-/// <param name="Release">弾倉を落とす。</param>
+/// <param name="Release">弾倉を落とす。回転弾倉・中折れは、押し直すたびに開く・閉じる。</param>
 /// <param name="Handle">空いた手の指を閉じる: 弾入れの所なら弾倉か散弾を取り、動く部品の所ならつかむ。開けば放す。</param>
 /// <param name="Pump">先台の目標（0 = 前、1 = 後ろいっぱい）。添えた手が先台を握っているときだけ。</param>
 public readonly record struct FirearmCommand(float Trigger = 0f, bool Release = false, bool Handle = false, float Pump = 0f);

@@ -148,6 +148,15 @@ public static class PunchMechanics
         => 1f + (bodyDrive * Math.Clamp(coupling, 0f, 1f) * Math.Clamp(bodyEffectiveMass / totalMass, 0f, 1f));
 
     /// <summary>
+    /// 弾の点数（2026-12-23）: 弾は軽いので運動量では測れない。体に残したエネルギー [J] を、同じエネルギーを持つ重い拳（有効質量 <see cref="FistMass"/>）の運動量 √(2 m E) に直し、
+    /// 拳と同じ式に入れる。貫いた弾は、残した分だけ。
+    /// </summary>
+    public static float DamageOfEnergy(float energy) => Damage(MathF.Sqrt(2f * FistMass * MathF.Max(0f, energy)));
+
+    /// <summary>体の乗った重い拳の有効質量 [kg]。</summary>
+    private const float FistMass = 3f;
+
+    /// <summary>
     /// 衝撃（運動量 p = 有効質量 × 踏み込み速度）からの基本ダメージ。√ で圧縮して、
     /// 手打ちと体重の乗った一撃の差を数倍に収める（10 倍の運動量 ≒ 3 倍強のダメージ）。
     /// </summary>

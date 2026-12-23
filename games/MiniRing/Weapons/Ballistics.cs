@@ -47,6 +47,25 @@ public static class Ballistics
         return material.Crush ?? material.Strength;
     }
 
+    /// <summary>
+    /// 一瞬の空洞を押し広げるのに要る圧力 [Pa]（空洞の体積あたりの仕事）: 9 mm の弾が 1 m あたり 3.9 kJ を残して直径 10 cm の空洞を作る、という公開の値から 0.5 MPa。
+    /// </summary>
+    public const float CavityPressure = 0.5e6f;
+
+    /// <summary>
+    /// 組織を千切って飛ばす仕事 [J/m³]: 筋肉・皮膚は強さ 0.5〜1 MPa・伸び 1 前後を何か所も断つ分で 8 MPa、伸びない臓器は 2.5 MPa、骨は細かく割る分で 10 MPa（docs/FIREARMS.md §3）。
+    /// </summary>
+    public static float TearWork(VoxelMaterial material)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        return material.Tissue switch
+        {
+            VoxelTissue.Organ => 2.5e6f,
+            VoxelTissue.Bone => 10e6f,
+            _ => 8e6f,
+        };
+    }
+
     /// <summary>止める力 [N]。<paramref name="solidity"/> はセルに残っている割合（前の弾の穴は抵抗しない）。</summary>
     public static float Resistance(ProjectileSpec spec, float area, float speed, VoxelMechanics material, float solidity = 1f)
         => area * solidity * (FlowPressure(material) + Inertial(spec, speed, material));

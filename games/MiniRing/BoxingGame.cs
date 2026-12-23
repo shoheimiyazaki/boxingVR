@@ -2415,9 +2415,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>ボットに倒れた相手への攻めを足す（武器を握る側は、その武器の長さ・握りで）。</summary>
     private static IFighterControl GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
     {
-        if (bot is Bots.DisarmedFallback { Armed: Bots.GunBot })
+        if (weapon is { } gun && MiniRing.Weapons.Weapon.IsFirearm(gun))
         {
-            return bot; // 銃のボットは、倒れた相手にも同じ狙いで撃つ（MayStrikeDowned）
+            return bot; // 銃を持つ者は、倒れた相手にも同じ狙いで撃つ（MayStrikeDowned）。込め直しの途中で銃を振り上げさせない
         }
 
         var tool = Bots.GroundTool.Fist;
