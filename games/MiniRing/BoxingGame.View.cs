@@ -264,6 +264,9 @@ public sealed partial class BoxingGame
             .. FadeHud.Shapes(this, screenSizePixels),
         ];
 
+    /// <summary>有効打突の審判の宣告の言葉（団体ごと。<see cref="PointCallHud.Word"/>。表示だけ）。</summary>
+    public IReadOnlyDictionary<string, string>? PointWords { get; init; }
+
     /// <summary>名前の下のスタミナのメーターの幅 [px]。</summary>
     private const float StaminaBarWidth = 130f;
 
@@ -299,7 +302,14 @@ public sealed partial class BoxingGame
                 new Vector4(0.85f, 0.85f, 0.85f, 0.8f), TextAnchor.Left));
         }
 
-        if (Message.Length > 0)
+        // 審判の宣告（団体の言葉）。言葉の無いホストでは、下の知らせがそのまま出る。
+        var calling = PointWords is not null && SincePointCall <= PointCallHud.ShowSeconds;
+        if (calling)
+        {
+            list.AddRange(PointCallHud.Text(this, screenSizePixels, f => f == Player ? RedLabel : BlueLabel, f => f == Player ? new Vector4(1f, 0.45f, 0.4f, 1f) : new Vector4(0.5f, 0.65f, 1f, 1f), PointWords));
+        }
+
+        if (Message.Length > 0 && !calling)
         {
             list.Add(HudText(Message, new Vector2(screenSizePixels.X * 0.5f, screenSizePixels.Y * 0.3f), 64f, white, TextAnchor.Center));
         }

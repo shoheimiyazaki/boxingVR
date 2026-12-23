@@ -113,6 +113,30 @@ public sealed class RankingClimbTests
     }
 
     [TestMethod]
+    public void WithoutARanking_NobodyCanClimb_EvenIfThereIsAChampion()
+    {
+        var org = Organizations.Get("vfc");
+        var empty = Hundred.WithSeat(Hundred.For(org.Divisions[0]) with { Ranking = [] });
+        var (climb, reason) = RankingClimb.Of(org, New("jin"), empty);
+        Assert.IsNull(climb, "a newcomer must not become champion with one win");
+        StringAssert.Contains(reason, "順位");
+    }
+
+    /// <summary>部門に分かれる前の WVC（無差別級）の戦績は、本籍の部門の席として読め、書いて読み直しても同じ。</summary>
+    [TestMethod]
+    public void AnOldCareer_MovesToTheDivisionOfTheFighter_WithoutLosingAnything()
+    {
+        var fighter = CharacterRoster.All.First(c => OrgBouts.DivisionOf(Organizations.Get("wvc"), c)?.Id == "boxing");
+        var old = CampaignCareer.Empty.WithSeat("wvc", "open", 12).WithSeat("vfc", "open", 40) with { Bouts = [new CampaignBout("wvc-ranking", "wvc", "open", "x", BoutResult.Win, true, 68, null, 12)] };
+        var now = CampaignStore.ParseCareer(CampaignStore.CareerNode(old)).Placed(fighter);
+        Assert.AreEqual((12, 40), (now.SeatIn("wvc", "boxing"), now.SeatIn("vfc", "open")));
+        Assert.AreEqual(("boxing", "wvc-ranking-boxing", "x"), (now.Bouts[0].Division, now.Bouts[0].Event, now.Bouts[0].Opponent));
+        Assert.HasCount(old.Seats.Count, now.Seats);
+        var again = CampaignStore.ParseCareer(CampaignStore.CareerNode(now)).Placed(fighter);
+        Assert.AreEqual(CampaignStore.CareerNode(now).ToJsonString(), CampaignStore.CareerNode(again).ToJsonString());
+    }
+
+    [TestMethod]
     public void IneligibleFighters_AreToldWhy()
     {
         var (climb, reason) = RankingClimb.Of(Organizations.Get("ivf"), New("jin"));

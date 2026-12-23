@@ -115,7 +115,7 @@ internal sealed partial class MenuState
             return new(Cue: MenuCue.Move, Notice: ladder.Enter(index).Reason);
         }
 
-        var weapon = challenger.Character.Weapon;
+        var weapon = entry.Weapons[0]; // 団体が渡す武器なら、その武器
         var match = new MatchSelection(MatchMode.Spectate, challenger.Character, entry.Opponent, Settings.Referee, Competition.Event(ladder.Org.In(ladder.Division)))
         {
             Campaign = new CampaignTicket(challenger.Id, entry, weapon, Climb: true),

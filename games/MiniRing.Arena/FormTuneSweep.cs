@@ -138,7 +138,7 @@ internal static class FormTuneSweep
             game.Step(default, Dt);
             if (game.WeaponOf(game.Player) is { } weapon)
             {
-                calls.AddRange(game.WeaponHits.Where(h => h.Attacker == game.Player && h.Victim == game.Cpu).Select(h => points.Judge(game.ReadStrike(h, weapon))?.Name).OfType<string>());
+                calls.AddRange(game.WeaponHits.Where(h => h.Attacker == game.Player && h.Victim == game.Cpu).Select(h => points.Judge(BoxingGame.ReadStrike(h, weapon))?.Name).OfType<string>());
             }
 
             finished = finished == float.MaxValue && sword!.Used.Count > 0 && sword.Current is null ? t : finished;

@@ -87,11 +87,10 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>当たりを、武器の向き（局所: +X が切っ先、刃は −Y）と、打たれた側の胸の向き（+Z が前）から見た量にする。</summary>
-    internal StrikeReading ReadStrike(in WeaponHitEvent hit, Weapon weapon)
+    internal static StrikeReading ReadStrike(in WeaponHitEvent hit, Weapon weapon)
     {
-        var state = _world.GetState(weapon.Body.BodyId);
-        var inverse = Quaternion.Conjugate(state.Orientation);
-        var point = Vector3.Transform(hit.Point - state.Position, inverse);
+        var inverse = Quaternion.Conjugate(hit.WeaponOrientation); // 当たった瞬間の向き（歩の終わりには振りが先へ進んでいる）
+        var point = Vector3.Transform(hit.Point - hit.WeaponPosition, inverse);
         var length = hit.Swing.Length();
         var swing = length > 1e-6f ? Vector3.Transform(hit.Swing / length, inverse) : Vector3.UnitZ;
         var across = MathF.Sqrt((swing.Y * swing.Y) + (swing.Z * swing.Z));
@@ -104,7 +103,7 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>1 歩ぶんの判定（ラウンド中、<see cref="CheckFinish"/> の前）。</summary>
-    private void CheckPoints(PointRules rules, float dt)
+    internal void CheckPoints(PointRules rules, float dt)
     {
         foreach (var fighter in _fighters)
         {
@@ -151,13 +150,10 @@ public sealed partial class BoxingGame
             return;
         }
 
-        foreach (var fighter in _fighters)
+        (Fighter Fighter, string Why)[] fouls = [.. new[] { Player, Cpu }.Select(f => (f, FoulOf(f))).Where(f => f.Item2 is not null).Select(f => (f.f, f.Item2!))];
+        if (fouls.Length > 0)
         {
-            if (FoulOf(fighter) is { } why)
-            {
-                GiveFoul(fighter, why, rules);
-                return;
-            }
+            GiveFouls(fouls, rules);
         }
     }
 
@@ -184,25 +180,34 @@ public sealed partial class BoxingGame
         return Layout.Court is not null && Layout.EdgeDistance(fighter.PelvisPosition) < Layout.Half - Layout.PlayHalf ? "OUT" : null;
     }
 
-    private void GiveFoul(Fighter fighter, string why, PointRules rules)
+    /// <summary>同じ歩に起きた反則をまとめて付ける。両者が同時に一本ぶんの反則に達したら相殺（どちらの一本にもならない）。理由の無い物（倒れて放した竹刀）は「やめ」だけ。</summary>
+    private void GiveFouls(IReadOnlyList<(Fighter Fighter, string Why)> fouls, PointRules rules)
     {
-        if (why.Length == 0)
+        var called = fouls.Where(f => f.Why.Length > 0).ToList();
+        foreach (var (fighter, why) in called)
         {
-            BeginReset("YAME", "HAJIME");
-            return;
+            _pointCalls.Add(new PointCall(fighter, why, false, _time, MatchRound));
+            _fouls[fighter] = FoulsOf(fighter) + 1;
         }
 
-        _pointCalls.Add(new PointCall(fighter, why, false, _time, MatchRound));
-        var fouls = FoulsOf(fighter) + 1;
-        if (fouls >= rules.FoulLimit)
+        var reached = called.Where(f => FoulsOf(f.Fighter) >= rules.FoulLimit).Select(f => f.Fighter).ToList();
+        foreach (var fighter in reached)
         {
             _fouls[fighter] = 0;
-            GivePoint(fighter == Player ? Cpu : Player, "HANSOKU", rules);
+        }
+
+        if (reached.Count == 1)
+        {
+            GivePoint(reached[0] == Player ? Cpu : Player, "HANSOKU", rules);
             return;
         }
 
-        _fouls[fighter] = fouls;
-        BeginReset($"HANSOKU — {(fighter == Player ? RedLabel : BlueLabel)}", "HAJIME");
+        if (RoundLeft <= 0f)
+        {
+            return; // 一本と同じ: 時計が切れていれば、同じ歩の TimeUpOnPoints が決める
+        }
+
+        BeginReset(called.Count == 0 ? "YAME" : $"HANSOKU — {string.Join(" / ", called.Select(f => f.Fighter == Player ? RedLabel : BlueLabel))}", "HAJIME");
     }
 
     private void GivePoint(Fighter fighter, string name, PointRules rules)
@@ -214,6 +219,11 @@ public sealed partial class BoxingGame
         {
             WinOnPoints(fighter, $"{name} ARI");
             return;
+        }
+
+        if (RoundLeft <= 0f)
+        {
+            return; // 時間が切れてから決まった一本: 開始線へは戻らず、同じ歩の TimeUpOnPoints が本数で決める（同数なら延長）
         }
 
         BeginReset($"{name} ARI — {(fighter == Player ? RedLabel : BlueLabel)}", "HAJIME");
@@ -311,8 +321,18 @@ public sealed partial class BoxingGame
         }
 
         InReset = false;
-        if (_fighters.FirstOrDefault(f => f.State == FighterState.Standing && !f.Wields(WeaponHand)) is { } unable)
+        var cannot = _fighters.Where(f => f.State == FighterState.Standing && !f.Wields(WeaponHand)).ToList();
+        if (cannot.Count > 1)
         {
+            Decision = "DRAW"; // どちらも竹刀を持てない
+            MatchOver = true;
+            ShowMessage(Decision, 1e6f);
+            return;
+        }
+
+        if (cannot.Count == 1)
+        {
+            var unable = cannot[0];
             EndRound(cpuWon: unable == Player, "UNABLE TO CONTINUE"); // 竹刀を持てない（腕が使えない）
             MatchOver = true;
             return;

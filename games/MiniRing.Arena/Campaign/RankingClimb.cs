@@ -60,9 +60,10 @@ internal sealed class RankingClimb
         if (OrgBouts.Ineligible(org, boxer.Character) is { } why) { return (null, why); }
         var division = OrgBouts.DivisionOf(org, boxer.Character)!; // 出られる = 階級・部門がある
         var stand = (standings ?? OrgStandings.Of(org)).For(division);
+        if (stand.Ranking.All(id => id == boxer.Id)) { return (null, $"{division.Name}に相手がいません（順位がまだありません）。"); }
         // 空位の王座は席として残す（1 位の人を王者に見せない）。記録の王者が本人なら、1 位の人が王者の席に上がる。
         var others = stand.Ranking.Prepend(stand.Champion ?? "").Where(id => id != boxer.Id).ToList();
-        return others.All(id => id.Length == 0) ? (null, $"{division.Name}に相手がいません。") : (new RankingClimb(org, division, boxer, others), null);
+        return (new RankingClimb(org, division, boxer, others), null);
     }
 
     /// <summary>行 <paramref name="row"/> の相手との組み合わせ（挑めない席・読めない選手なら null と理由）。</summary>

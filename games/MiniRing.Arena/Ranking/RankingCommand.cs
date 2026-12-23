@@ -100,9 +100,10 @@ internal static class RankingCommand
         .. limit is null ? Array.Empty<string>() : ["--limit", limit],
     ];
 
-    /// <summary>記録の試合が、今回そうとする試合と同じ物か（選手・ファイル・種・ラウンド数・体と判断の版）。違えば続きに使えない。</summary>
+    /// <summary>記録の試合が、今回そうとする試合と同じ物か（選手・ファイル・種・ラウンド数・体と判断の版・団体の決まりと武器や型のデータ）。違えば続きに使えない。</summary>
     internal static bool SameBout(BoutSpec s, BoutRecord r) => r.Red == s.Red && r.Blue == s.Blue && r.RedHash == s.RedHash && r.BlueHash == s.BlueHash
-        && r.Seed == s.Seed && r.Rounds == s.Rounds && r.Physics == Fighter.PhysicsVersion && r.Logic == Bots.BoxerBot.LogicVersion;
+        && r.Seed == s.Seed && r.Rounds == s.Rounds && r.Physics == Fighter.PhysicsVersion && r.Logic == Bots.BoxerBot.LogicVersion
+        && r.Conditions == BoutConditions.Of(r.Org);
 
     /// <summary>ランキングの選手が使えない id: 名簿と、新人リーグの新人（<paramref name="root"/> = リポジトリの根）。</summary>
     internal static HashSet<string> ReservedIds(string root)
@@ -144,7 +145,7 @@ internal static class RankingCommand
             var stale = specs.Where(s => done.TryGetValue(s.Id, out var r) && !SameBout(s, r)).ToList();
             if (stale.Count > 0)
             {
-                throw new InvalidDataException($"記録の試合 {stale[0].Id} が今の条件（選手・種・ラウンド数・体と判断の版）と違います。続きには使えないので、記録 {league.LedgerPath} を新しく始めてください。");
+                throw new InvalidDataException($"記録の試合 {stale[0].Id} が今の条件（選手・種・ラウンド数・体と判断の版・決まりと技のデータ）と違います。続きには使えないので、記録 {league.LedgerPath} を新しく始めてください。");
             }
 
             var todo = specs.Where(s => !done.ContainsKey(s.Id)).ToList();

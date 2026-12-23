@@ -38,7 +38,7 @@
 
 ```
 ... rankleague generate                              選手を作り直す（記録も始めからになる）
-... rankleague run --org all --workers 27            4 団体を同時に（途中で止めても続きから）
+... rankleague run --org all --workers 27            4 団体を同時に（途中で止めても続きから。選手・種・版・団体の決まり・技のデータ（`BoutConditions`）が違う記録は断る）
 bash tools/remote-league.sh league/ranking -- rankleague run --org all --workers 27     tower32 で回して持ち帰る
 ... rankleague publish --org wvc                     結果を団体の席へ（組み込みなのでビルドし直す）
 ... rankleague verify --org wvc --bout r1-02-open-001    記録の 1 試合を再現して照合

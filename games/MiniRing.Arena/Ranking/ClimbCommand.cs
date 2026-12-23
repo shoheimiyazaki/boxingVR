@@ -30,7 +30,7 @@ internal static class ClimbCommand
                 MatchRules.Tv.Rounds, character.Id, entry.Opponent.Id, "", "", "", "");
             var r = league.Fight(spec, character, entry.Opponent, "", MatchRules.Tv.BreakSeconds);
             var result = r.Winner switch { "red" => BoutResult.Win, "blue" => BoutResult.Loss, _ => BoutResult.Draw };
-            boxer = boxer.AfterBout(entry, result, r.Method == "KO", character.Weapon);
+            boxer = boxer.AfterBout(entry, result, r.Method == "KO", entry.Weapons[0]);
             store?.Save(character.Id, boxer.Career);
             Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"{n,3}  {CampaignLadder.SeatName(entry.OpponentSeat)} {entry.Opponent.Name}: {(result == BoutResult.Win ? "勝ち" : result == BoutResult.Loss ? "負け" : "引き分け")}（{r.Method} R{r.Round}）→ {CampaignLadder.SeatName(boxer.Career.SeatIn(league.Org.Id, climb.Division.Id))}  {boxer.Career.RecordText}"));

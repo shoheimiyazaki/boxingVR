@@ -177,6 +177,7 @@ internal sealed class CircuitLeague
             BlueDowns = r.BlueDowns,
             Drama = MathF.Round(TvShowRules.Drama(r, rules.Rounds, rules.RoundSeconds, org.Drama), 2),
             Death = r.Death,
+            Conditions = BoutConditions.Of(Org.Id),
             Calls = rules.PointRules is null ? null : r.Calls,
             Checksum = "0x" + r.Checksum.ToString("x16", CultureInfo.InvariantCulture),
         };

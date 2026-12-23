@@ -2284,13 +2284,17 @@ public sealed partial class BoxingGame
                 victim.Voxels?.BruiseSkin(hit.Point, 0.5f * delivered * contactSpeed);
                 WeaponHits.Add(new WeaponHitEvent(swinger, victim, part.Kind, zone, hit.Point, hit.RemovedB.Count + crushed, contactSpeed,
                     delivered, part.Kind == BodyPartKind.Head ? victim.LastHeadTwist : 0f, damage, hit.FaceA,
-                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity, CutCellsOf(weapon, hit)));
+                    ContactPairs.Of(hit.FaceA, hit.FaceB) is { } pair ? ContactAudioOf(hit, pair, Math.Clamp(contactSpeed / ContactFullSpeed, 0f, 1f)) : null, contactVelocity, CutCellsOf(weapon, hit))
+                {
+                    WeaponPosition = weaponBefore.Position,
+                    WeaponOrientation = weaponBefore.Orientation,
+                });
             }
         }
 
         WeaponHitEvent? selfHit = null;
         // 自分の体を打った: 体の重さは乗らない（自分の体の中で押し合うだけ）。武器そのものの運動量で、相手を打つときと同じく潰して掘る。
-        if (!RoundOver && !Holding && part.FragmentOf is null && HolderOf(weapon) == victim && _selfCooldown.GetValueOrDefault(weapon) <= 0f
+        if (!RoundOver && !Holding && part.FragmentOf is null && HolderOf(weapon) == victim && !InReset && _selfCooldown.GetValueOrDefault(weapon) <= 0f
             && _beforeStep.TryGetValue(weapon.Body.BodyId, out var selfBefore))
         {
             var contactVelocity = selfBefore.LinearVelocity + Vector3.Cross(selfBefore.AngularVelocity, hit.Point - selfBefore.Position)
@@ -3227,7 +3231,14 @@ public sealed partial class BoxingGame
 /// <param name="Swing">当たった点の武器の速度 [m/s]（向きつき。表示専用: 刃から飛ぶ血の向き・速さ）。</param>
 /// <param name="CutCells">接触そのもの（圧力の集中）が断ったセルの数（<paramref name="Cells"/> のうち、打撲で潰したものを除いた分）。音専用: 斬る音の量。</param>
 public readonly record struct WeaponHitEvent(Fighter Attacker, Fighter Victim, BodyPartKind Part, HitZone Zone, Vector3 Point, int Cells, float Speed, float Momentum, float HeadTwist, float Damage,
-    byte Face = 0, ContactSoundEvent? Sound = null, Vector3 Swing = default, int CutCells = 0);
+    byte Face = 0, ContactSoundEvent? Sound = null, Vector3 Swing = default, int CutCells = 0)
+{
+    /// <summary>当たる直前の武器の重心と向き（有効打突の刃筋・打突部を読む: <see cref="BoxingGame.ReadStrike"/>）。</summary>
+    public Vector3 WeaponPosition { get; init; }
+
+    /// <inheritdoc cref="WeaponPosition"/>
+    public Quaternion WeaponOrientation { get; init; } = Quaternion.Identity;
+}
 
 /// <summary>握った武器が握った本人の体に触れた 1 回（<see cref="BoxingGame.SelfTouches"/>）。<paramref name="Removed"/> は削れたセルの数。</summary>
 public readonly record struct SelfTouchEvent(Fighter Fighter, Weapon Weapon, BodyPartKind Part, int Removed, Vector3 Point);

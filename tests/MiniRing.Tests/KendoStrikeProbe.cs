@@ -124,7 +124,7 @@ public sealed class KendoStrikeProbe
                 foreach (var h in game.WeaponHits.Where(h => h.Attacker != h.Victim && h.Speed > 6f))
                 {
                     if (game.WeaponOf(h.Attacker) is not { } weapon) { continue; }
-                    var r = game.ReadStrike(h, weapon);
+                    var r = BoxingGame.ReadStrike(h, weapon);
                     var down = MathF.Asin(Math.Clamp(-h.Swing.Y / MathF.Max(1e-6f, h.Swing.Length()), -1f, 1f)) * 180f / MathF.PI;
                     TestContext.WriteLine($"STRIKE {time,6:0.00} {(h.Attacker == game.Player ? a : b)} {h.Part} {h.Zone} v {r.Speed:0.0} tip {r.FromTip:0.00} edge {r.EdgeDegrees:0} axis {r.AxisDegrees:0} flank {r.FlankDegrees:0} down {down:0} as {org.Match.Points!.Judge(r)?.Name ?? "-"}");
                 }
@@ -169,7 +169,7 @@ public sealed class KendoStrikeProbe
             var t = i / 240f;
             foreach (var h in game.WeaponHits)
             {
-                var r = game.ReadStrike(h, game.WeaponOf(h.Attacker)!);
+                var r = BoxingGame.ReadStrike(h, game.WeaponOf(h.Attacker)!);
                 TestContext.WriteLine($"  {t:0.000} HIT {(h.Attacker == game.Player ? "me" : "other")} {h.Part} {h.Zone} v {r.Speed:0.0} tip {r.FromTip:0.00} edge {r.EdgeDegrees:0} axis {r.AxisDegrees:0} down {r.DownDegrees:0} -> {points.Judge(r)?.Name ?? "-"}");
             }
 

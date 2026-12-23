@@ -50,11 +50,11 @@
   "countsDowns": true,
   // 試合の決まり: 有効打突の三本勝負（points）。値の意味は games/MiniRing/PointRules.cs。速さ・刃筋の線は竹刀の当たりを測って引いた（docs/KENDO.md「線の引き方」）。
   // zones は当たった所（HitZone）、parts は部位で絞る。胴は胸と腹の脇（正面から 45° より横）を、横へ払った打ちだけ（下へ 45° まで）: 頭を外れて脇に落ちた面を胴に数えない。突きは刀身の向きに動いた打ちだけ。
-  // rounds は本戦 1 + 延長 2。延長の後も同数なら判定（与えたダメージ）。倒れて 10 カウント・気絶は、その場で負け。
+  // rounds は本戦 1 + 延長 2。延長の後も同数なら引き分け（防具の上の打ちは傷をほとんど残さないので、与えたダメージでは決めない）。倒れて 10 カウント・気絶は、その場で負け。
   // ring は 7.5 m の白線の試合場（床 10.1 m = 作れる場の上限）で、開始線は 2.8 m 離れる。実物の試合場は 9〜11 m 四方で外に 1.5 m の余地を取る: 9 m では線から床の縁まで 0.55 m しか無く、
   // 押し出された選手が反則の前に床から落ちた（2026-12-23）ので、余地 1.3 m の方を守った。
   "match": {
-    "judgesDecision": true, "regenVoxelsPerSecond": 0, "referee": true, "arena": "openFloor",
+    "judgesDecision": false, "regenVoxelsPerSecond": 0, "referee": true, "arena": "openFloor",
     "roundSeconds": 60, "rounds": 3,
     "ring": { "size": 10.1, "startGap": 2.817, "shape": "openFloor", "court": 7.5 },
     "armor": "kendo",
@@ -87,7 +87,7 @@
     "openingRule": "竹刀と防具の三本勝負　・　先に2本　・　本戦{seconds}秒、同数なら延長",
     "pointWords": { "MEN ARI": "面あり", "KOTE ARI": "小手あり", "DO ARI": "胴あり", "TSUKI ARI": "突きあり", "HANSOKU ARI": "反則 2 回で一本", "OUT": "場外 反則", "DROP": "竹刀落とし 反則", "AIUCHI": "相打ち" },
     "finishWord": "勝負あり",
-    "decisionLine": "延長終了　・　判定"
+    "decisionLine": "延長終了　・　引き分け"
   },
   "rulesSheet": [
     "この記録は VKF（Voxel Kendo Federation）の大会のテレビ中継のためのもの。竹刀と防具で戦う剣道の三本勝負。",
@@ -104,7 +104,7 @@
     "drawLine": "",
     "fallenCall": "{victim}、倒れた！"
   },
-  "lint": { "callWords": ["面", "小手", "胴", "突き", "一本", "倒れ", "勝負あり", "判定"] },
+  "lint": { "callWords": ["面", "小手", "胴", "突き", "一本", "倒れ", "勝負あり", "引き分け"] },
   // 見ごたえの点: 延長まで続く・逆転が上がる。ダウンは少し。
   "drama": {
     "perRound": 3,
@@ -136,7 +136,7 @@
         "openingRule": "Shinai and armour  ·  First to two points  ·  {seconds} sec, then overtime",
         "pointWords": { "MEN ARI": "MEN — POINT", "KOTE ARI": "KOTE — POINT", "DO ARI": "DO — POINT", "TSUKI ARI": "TSUKI — POINT", "HANSOKU ARI": "POINT ON FOULS", "OUT": "FOUL — OUT", "DROP": "FOUL — DROPPED SHINAI", "AIUCHI": "SIMULTANEOUS" },
         "finishWord": "MATCH",
-        "decisionLine": "Overtime complete  ·  Decision"
+        "decisionLine": "Overtime complete  ·  Draw"
       },
       "divisions": [ { "id": "open", "name": "Open", "limitKg": null } ],
       "titles": { "belt": "{org} Championship", "titleBout": "Championship Bout", "bout": "" },

@@ -177,6 +177,18 @@ public class RankingTests
         Assert.AreEqual(6, RankingCommand.ChildArguments("wvc", 9, null, null).Count);
     }
 
+    /// <summary>試合の条件のハッシュは、決まりの値と技のデータで変わり、団体の言葉では変わらない。</summary>
+    [TestMethod]
+    public void TheConditionsOfABout_FollowTheRulesAndTheData_NotTheWords()
+    {
+        const string Org = """{ "text": { "a": "x" }, /* 注釈 */ "match": { "rounds": 3 }, "entry": {} }""";
+        var now = BoutConditions.Of(Org, [1]);
+        Assert.AreEqual(now, BoutConditions.Of(Org.Replace("\"x\"", "\"y\"", StringComparison.Ordinal), [1]));
+        Assert.AreNotEqual(now, BoutConditions.Of(Org.Replace("3", "5", StringComparison.Ordinal), [1]));
+        Assert.AreNotEqual(now, BoutConditions.Of(Org, [2]));
+        Assert.AreNotEqual(BoutConditions.Of("vfc"), BoutConditions.Of("vkf"));
+    }
+
     [TestMethod]
     public void AnOldRecord_IsNotReusedUnderOtherConditions()
     {
@@ -185,9 +197,10 @@ public class RankingTests
         {
             Id = "b", Kind = "bracket", Org = "vfc", Division = "open", Commit = "c", Red = "a", Blue = "b", RedFile = "", BlueFile = "", RedHash = "x", BlueHash = "y",
             Method = "KO", Checksum = "", Seed = 7, Rounds = 3, Physics = Fighter.PhysicsVersion, Logic = MiniRing.Bots.BoxerBot.LogicVersion,
+            Conditions = BoutConditions.Of("vfc"),
         };
         Assert.IsTrue(RankingCommand.SameBout(spec, same));
-        foreach (var other in new[] { same with { Seed = 8 }, same with { Rounds = 5 }, same with { Physics = same.Physics - 1 }, same with { Logic = same.Logic - 1 }, same with { RedHash = "z" } })
+        foreach (var other in new[] { same with { Seed = 8 }, same with { Rounds = 5 }, same with { Physics = same.Physics - 1 }, same with { Logic = same.Logic - 1 }, same with { RedHash = "z" }, same with { Conditions = null } })
         {
             Assert.IsFalse(RankingCommand.SameBout(spec, other));
         }

@@ -786,9 +786,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
 
     /// <summary>
     /// 相手の体への打撃を数えてよいか（ゲームの決まり。物理は同じ）。立っている相手には常に数える。倒れている相手（起き上がり中を含む）は、
+    /// 審判が「やめ」をかけている間（<see cref="InReset"/>）は誰にも数えない。
     /// レフェリーがいれば数えない（ダウンはカウントで決着）、いなければ数える（<see cref="BoxingCorners.Referee"/>。技の種類では分けない）。
     /// </summary>
-    private bool MayStrike(Fighter victim) => victim.State == FighterState.Standing || !_corners.Referee;
+    private bool MayStrike(Fighter victim) => !InReset && (victim.State == FighterState.Standing || !_corners.Referee);
 
     /// <summary>ダウンを数えるか（<see cref="MatchRules.CountsDowns"/>。<see cref="Rules"/> が無ければ数える）。数えないなら 10 カウント・動かないままの K.O. で決着せず、一呼吸も無い。</summary>
     public bool CountsDowns => VenueCounts && (Rules?.CountsDowns ?? true);
@@ -897,7 +898,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// 手 <paramref name="hand"/> が握っている武器を放す（<see cref="HandCommand.LetGo"/>）。利き手なら、添えていた手も放す（その手も同じ歩に
     /// 放すとき。そうでなければ添えていた手がそのまま片手で持つ）。添えていた手なら、利き手は片手で持つ。はめた物（グローブ）は外さない。
     /// </summary>
-    private void LetGo(Fighter self, Hand hand, bool otherLetsGoToo)
+    internal void LetGo(Fighter self, Hand hand, bool otherLetsGoToo)
     {
         if (self.WearsGlove(hand) || !self.Wields(hand))
         {
@@ -1835,7 +1836,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         if (MatchRound >= rules.Rounds && (!rules.JudgesDecision || IsRoyale))
         {
             // 判定しない団体: 5 ラウンドを終えて両者が生きていれば引き分け（勝ち数は増やさない）。バトルロイヤルは判定を持たず、生き残りの数を出す。
-            Decision = IsRoyale ? $"DRAW — {_fighters.Count(InPlay)} SURVIVE" : "DRAW — BOTH SURVIVE";
+            Decision = IsRoyale ? $"DRAW — {_fighters.Count(InPlay)} SURVIVE" : rules.PointRules is null ? "DRAW — BOTH SURVIVE" : "DRAW";
             MatchOver = true;
             ShowMessage(Decision, 1e6f);
             return;
