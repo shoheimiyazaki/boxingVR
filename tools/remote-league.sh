@@ -42,9 +42,10 @@ again() {
   done
   tail -3 "$WORK/ssh.err" >&2; echo "remote-league: cannot reach $HOST" >&2; return 1
 }
-# Prints the output of a remote command line; the marker tells a finished command from a dropped connection.
+# Prints the output of a remote command line; the marker tells a finished command from a dropped connection
+# (the parentheses keep cmd from reading the marker as part of an "if ...").
 remote() {
-  again bash -c 'out=$(ssh -o ConnectTimeout=30 "$0" "$1 & echo REMOTE-DONE" | tr -d "\r"); case "$out" in *REMOTE-DONE*) printf "%s\n" "${out%REMOTE-DONE*}" ;; *) exit 1 ;; esac' "$HOST" "$1"
+  again bash -c 'out=$(ssh -o ConnectTimeout=30 "$0" "($1) & echo REMOTE-DONE" | tr -d "\r"); case "$out" in *REMOTE-DONE*) printf "%s\n" "${out%REMOTE-DONE*}" ;; *) exit 1 ;; esac' "$HOST" "$1"
 }
 state() { remote "if exist $REMOTE\\state.txt (type $REMOTE\\state.txt) else (echo new)" | tr -d ' \n'; }
 
