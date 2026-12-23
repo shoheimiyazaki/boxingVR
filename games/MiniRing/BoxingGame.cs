@@ -2551,7 +2551,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
         MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
         // 銃: 失えば（落とした・銃身が折れて放した）拳で戦う。
-        MiniRing.Weapons.WeaponKind.Pistol or MiniRing.Weapons.WeaponKind.Shotgun or MiniRing.Weapons.WeaponKind.SubmachineGun =>
+        { } gunKind when MiniRing.Weapons.Weapon.IsFirearm(gunKind) =>
             Gunner(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
         _ => null,
     };

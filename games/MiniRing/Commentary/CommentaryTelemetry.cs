@@ -116,9 +116,7 @@ public sealed class CommentaryTelemetry
             MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.IronSword =>
                 $"{(weapon.Kind == MiniRing.Weapons.WeaponKind.Katana ? "刀" : weapon.Kind == MiniRing.Weapons.WeaponKind.Longsword ? "ロングソード" : "剣")}の{(u > 0.75f ? "切っ先" : u > 0.35f ? "刃の中ほど" : u > 0f ? "刃の根元" : "柄")}",
             MiniRing.Weapons.WeaponKind.Lightsaber => u > 0f ? "ライトセーバーの柄の口" : "ライトセーバーの柄",
-            MiniRing.Weapons.WeaponKind.Pistol => "拳銃",
-            MiniRing.Weapons.WeaponKind.Shotgun => "ショットガン",
-            MiniRing.Weapons.WeaponKind.SubmachineGun => "サブマシンガン",
+            { } k when MiniRing.Weapons.FirearmCatalog.Find(k) is { } gun => gun.Name,
             MiniRing.Weapons.WeaponKind.WoodenClub => u > 0.5f ? "こんぼうの頭" : u > -0.3f ? "こんぼうの中ほど" : "こんぼうの柄",
             MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo =>
                 $"{(weapon.Kind == MiniRing.Weapons.WeaponKind.Staff ? "棒" : "杖")}の{(u > 0.6f ? "先の端" : u < -0.6f ? "後ろの端" : "中ほど")}",

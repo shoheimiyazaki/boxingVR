@@ -82,7 +82,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
 
     /// <summary>弾倉に弾があるのに薬室が空のまま止まっている（弾倉を差した後、動く部品をまだ引いていない）。</summary>
     public static bool Uncharged(in FirearmSense gun) =>
-        gun.Spec.SelfLoading && gun.MagazineIn && gun.Rounds > 0 && !gun.Chambered && !gun.Spent && (gun.LockedOpen || gun.Action <= 0f);
+        gun.Spec.HasBolt && gun.MagazineIn && gun.Rounds > 0 && !gun.Chambered && !gun.Spent && (gun.LockedOpen || gun.Action <= 0f);
 
     /// <summary>込め直さずに次が撃てるか: 薬室に弾があるか、仕掛けが動き終われば（先台なら引けば）次の弾が入る。</summary>
     public static bool Loaded(in FirearmSense gun) =>
@@ -108,7 +108,9 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         var side = gun.Main.LocalSide(); // 右手 −1
         var braced = spec.Butt is not null;
         Advance(gun, intent);
-        var busy = Reloading is not (Stage.None or Stage.Regrip); // 添える手を戻す間は、片手で狙って撃てる（跳ねは大きくなる）
+        // 添える手を戻す間は、片手で狙って撃てる（跳ねは大きくなる）。片手では銃口を上げていられない重い銃は、両手がそろうまで胸の前で待つ。
+        var oneHanded = Nimbleness(gun.Kind) > 0.6f;
+        var busy = Reloading != Stage.None && !(Reloading == Stage.Regrip && oneHanded);
         var frame = sense.Self;
 
         var aim = intent.AimAt is { } at && !busy ? at : (Vector3?)null;
@@ -141,8 +143,9 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             if (busy)
             {
                 // 込める間は胸の前へ引き、口が見えるように銃口を少し上げ、体の内へ傾ける。
-                grip = new Vector3(side * 0.12f, braced ? -0.12f : -0.02f, 0.62f * sense.ArmReach);
-                var roll = side * (spec.Feed == FeedKind.Tube ? -0.55f : -0.3f);
+                // 片手で支え切れない銃は銃口が垂れるので、高く・体の近くで持つ（添える手の届く所に支える点が残る）。
+                grip = oneHanded ? new Vector3(side * 0.12f, braced ? -0.12f : -0.02f, 0.62f * sense.ArmReach) : new Vector3(side * 0.1f, 0.1f, 0.5f * sense.ArmReach);
+                var roll = side * (spec.Feed == FeedKind.Tube ? -0.55f : spec.Feed == FeedKind.Chambers ? 0.15f : -0.3f);
                 orientation = Pointing(Vector3.Normalize(new Vector3(-side * 0.22f, 0.3f, 1f)), default, roll);
                 head = new Vector3(0f, -0.03f, 0.04f);
             }
@@ -305,21 +308,41 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             return; // まだ構えへ上げる途中
         }
 
+        if (!gun.Supported && gun.Spec.Butt is not null)
+        {
+            return; // 肩当ての銃が片手で垂れている分は、手首の補正で取り返そうとしない（両手がそろった時に跳ね上がる）
+        }
+
         // 今の回りが続いた先のずれを見て直す（遅れて直すと行き過ぎて揺れる）。
-        var lead = 0.06f + (0.08f * recoilControl);
+        var pace = Nimbleness(gun.Kind);
+        var lead = (0.06f + (0.08f * recoilControl)) / pace;
         var spin = new Vector2(-Vector3.Dot(gun.AngularVelocity, up), Vector3.Dot(gun.AngularVelocity, right)) * lead;
-        var rate = 1.5f + (3f * recoilControl);
+        var rate = (1.5f + (3f * recoilControl)) * pace;
         _aimTrim += (error - spin) * MathF.Min(1f, rate * dt);
         const float limit = 0.35f;
         _aimTrim = Vector2.Clamp(_aimTrim, new Vector2(-limit), new Vector2(limit));
     }
+
+    /// <summary>
+    /// 銃の回しやすさ（0..1）: 握りのまわりの回りにくさ（質量 × 銃口までの長さ²）が大きいほど、同じ手首と腕ではゆっくりしか向きが変わらない（周期は √ に比例）。
+    /// 速く直そうとすると行き過ぎて揺れ続けるので、照準を直す速さをこれに合わせる。散弾銃（1.5 kg·m²）までは 1。
+    /// </summary>
+    private static float Nimbleness(WeaponKind kind) => Nimble.GetOrAdd(kind, static k =>
+    {
+        const float easy = 1.6f; // [kg·m²]
+        var spec = FirearmSpec.For(k);
+        var length = Vector3.Distance(spec.Muzzle, spec.Grip);
+        return MathF.Min(1f, MathF.Sqrt(easy / (Weapon.MassOf(k) * length * length)));
+    });
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<WeaponKind, float> Nimble = new();
 
     /// <summary>込める手順を、仕掛けの実際の状態から進める。</summary>
     private void Advance(in FirearmSense gun, in GunIntent intent)
     {
         var spec = gun.Spec;
         var tube = spec.Feed == FeedKind.Tube;
-        var full = gun.Rounds >= spec.Capacity;
+        var full = gun.Full;
         var next = Reloading;
         switch (Reloading)
         {
@@ -345,7 +368,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
                 next = Stage.Insert;
                 break;
             case Stage.Insert when gun.Carried == CarriedAmmo.None:
-                next = tube ? (full || !intent.Reload ? Stage.Regrip : Stage.Fetch) : !gun.MagazineIn ? Stage.Fetch : gun.Chambered ? Stage.Regrip : Stage.Charge;
+                next = tube ? (full || !intent.Reload ? Stage.Regrip : Stage.Fetch) : !gun.MagazineIn ? Stage.Fetch : gun.Chambered || !spec.HasBolt ? Stage.Regrip : Stage.Charge;
                 break;
             case Stage.Charge when gun.Chambered:
                 next = Stage.Regrip;
@@ -357,7 +380,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
 
         if (next == Reloading && Reloading != Stage.None && _clock > StageTimeout)
         {
-            next = Reloading == Stage.Regrip ? Stage.Regrip : gun.MagazineIn && !tube ? (gun.Chambered ? Stage.Regrip : Stage.Charge) : Stage.Fetch;
+            next = Reloading == Stage.Regrip ? Stage.Regrip : gun.MagazineIn && !tube ? (gun.Chambered || !spec.HasBolt ? Stage.Regrip : Stage.Charge) : Stage.Fetch;
             _clock = 0f;
             _charging = 0;
             _offTarget = null;

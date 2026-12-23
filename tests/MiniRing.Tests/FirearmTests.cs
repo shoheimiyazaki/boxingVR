@@ -16,7 +16,9 @@ namespace MiniRing.Tests;
 public sealed class FirearmTests
 {
     private const float Dt = 1f / 240f;
-    private static readonly WeaponKind[] Guns = [WeaponKind.Pistol, WeaponKind.Shotgun, WeaponKind.SubmachineGun];
+    private static readonly WeaponKind[] Guns = [.. FirearmCatalog.All.Select(e => e.Kind)];
+
+    private static IEnumerable<object[]> EveryGun => Guns.Select(g => new object[] { g });
 
     /// <summary>構えて狙い、撃ち、込める入力元（gunlab と同じ手順）。</summary>
     private sealed class Shooter(float fireFrom = 1.5f, bool unload = false) : IFighterControl
@@ -104,9 +106,15 @@ public sealed class FirearmTests
             Assert.IsTrue(firearm.BarrelIntact(grid), $"{kind}: a new barrel is whole");
         }
 
-        Assert.IsTrue(Weapon.MassOf(WeaponKind.Pistol) is > 0.7f and < 1.4f, $"{Weapon.MassOf(WeaponKind.Pistol):0.00} kg");
-        Assert.IsTrue(Weapon.MassOf(WeaponKind.Shotgun) is > 2.8f and < 4.2f, $"{Weapon.MassOf(WeaponKind.Shotgun):0.00} kg");
-        Assert.IsTrue(Weapon.MassOf(WeaponKind.SubmachineGun) is > 2.5f and < 4f, $"{Weapon.MassOf(WeaponKind.SubmachineGun):0.00} kg");
+        // 弾を込めた、ふつうの大きさの銃の重さ（幅は同じ種類の銃の軽い物から重い物まで）。
+        foreach (var (kind, least, most) in new[]
+        {
+            (WeaponKind.Pistol, 0.7f, 1.4f), (WeaponKind.Pistol45, 1f, 1.6f), (WeaponKind.Pistol9, 0.8f, 1.6f), (WeaponKind.Revolver, 1.1f, 1.8f), (WeaponKind.Shotgun, 2.8f, 4.2f),
+            (WeaponKind.OverUnder, 2.8f, 4.8f), (WeaponKind.SubmachineGun, 2.5f, 4f), (WeaponKind.AssaultRifle, 3.6f, 6f), (WeaponKind.AntiMaterielRifle, 9f, 15f),
+        })
+        {
+            Assert.IsTrue(Weapon.MassOf(kind) > least && Weapon.MassOf(kind) < most, $"{kind}: {Weapon.MassOf(kind):0.00} kg");
+        }
 
         static List<string> Pieces(VoxelGrid grid)
         {
@@ -148,9 +156,7 @@ public sealed class FirearmTests
     }
 
     [TestMethod]
-    [DataRow(WeaponKind.Pistol)]
-    [DataRow(WeaponKind.Shotgun)]
-    [DataRow(WeaponKind.SubmachineGun)]
+    [DynamicData(nameof(EveryGun))]
     public void Recoil_IsWhatLeavesTheMuzzle(WeaponKind kind)
     {
         using var game = Quiet();
@@ -192,14 +198,12 @@ public sealed class FirearmTests
     }
 
     [TestMethod]
-    [DataRow(WeaponKind.Pistol)]
-    [DataRow(WeaponKind.Shotgun)]
-    [DataRow(WeaponKind.SubmachineGun)]
+    [DynamicData(nameof(EveryGun))]
     public void Shooter_AimsFiresAndHitsTheOpponent(WeaponKind kind)
     {
         using var game = Match(kind, new Shooter());
         var (shots, hits) = (0, 0);
-        for (var i = 0; i < 3 * 240; i++)
+        for (var i = 0; i < 5 * 240 && shots < 6; i++) // 重い銃ほど構えるのに時間がかかる
         {
             game.Step(default, Dt);
             shots += game.Shots.Count;
@@ -212,9 +216,7 @@ public sealed class FirearmTests
     }
 
     [TestMethod]
-    [DataRow(WeaponKind.Pistol)]
-    [DataRow(WeaponKind.Shotgun)]
-    [DataRow(WeaponKind.SubmachineGun)]
+    [DynamicData(nameof(EveryGun))]
     public void Reload_IsDoneByTheHand(WeaponKind kind)
     {
         // 撃たずに込め直す: 弾倉を落とす → 腰から取る → 差す。散弾は 1 発ずつ。
@@ -235,9 +237,9 @@ public sealed class FirearmTests
         }
 
         Assert.IsTrue(firearm.Chambered, $"ready to fire again: {string.Join(", ", events)}");
-        Assert.IsTrue(events.Contains(FirearmEventKind.Grab) && events.IndexOf(FirearmEventKind.Grab) < events.IndexOf(kind == WeaponKind.Shotgun ? FirearmEventKind.RoundIn : FirearmEventKind.MagazineIn),
+        Assert.IsTrue(events.Contains(FirearmEventKind.Grab) && events.IndexOf(FirearmEventKind.Grab) < events.IndexOf(firearm.Spec.Feed == FeedKind.Tube ? FirearmEventKind.RoundIn : FirearmEventKind.MagazineIn),
             "taken from the pouch before it goes in");
-        if (kind != WeaponKind.Shotgun)
+        if (firearm.Spec.Feed != FeedKind.Tube)
         {
             Assert.IsLessThan(events.IndexOf(FirearmEventKind.MagazineIn), events.IndexOf(FirearmEventKind.MagazineOut), "the old magazine leaves first");
         }
@@ -284,22 +286,20 @@ public sealed class FirearmTests
     }
 
     [TestMethod]
-    [DataRow(WeaponKind.Pistol)]
-    [DataRow(WeaponKind.Shotgun)]
-    [DataRow(WeaponKind.SubmachineGun)]
+    [DynamicData(nameof(EveryGun))]
     public void Bot_KeepsItsDistanceAndShoots(WeaponKind kind)
     {
         // 前へ出てくるボクサーに、銃のボット（教科書のまま）が撃って当てる。
         using var game = new BoxingGame(seed: 2, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion, PlayerWeapon = kind, PlayerTwoHanded = true, UseWeaponBots = true, Referee = false });
         var (shots, hits) = (0, 0);
-        for (var i = 0; i < 4 * 240 && !game.Cpu.IsDead; i++)
+        for (var i = 0; i < 6 * 240 && !game.Cpu.IsDead && shots < 8; i++)
         {
             game.Step(default, Dt);
             shots += game.Shots.Count;
             hits += game.BulletHits.Count(h => h.Victim == game.Cpu);
         }
 
-        Assert.IsGreaterThan(1, shots);
+        Assert.IsTrue(shots > 1 || (shots == 1 && game.Cpu.IsDead), $"{shots} shots: it goes on until the opponent is dead");
         Assert.IsGreaterThan(0, hits);
     }
 
@@ -568,5 +568,131 @@ public sealed class FirearmTests
         var up = frame.Rotate(Vector3.Transform(Vector3.UnitX, gun));
         Assert.IsLessThan(1e-4f, Vector3.Distance(muzzle, Vector3.Transform(-Vector3.UnitZ, controller)));
         Assert.IsLessThan(1e-4f, Vector3.Distance(up, Vector3.Transform(Vector3.UnitY, controller)));
+    }
+
+    [TestMethod]
+    [DataRow(WeaponKind.Revolver)]
+    [DataRow(WeaponKind.OverUnder)]
+    public void Chambers_KeepTheirCasesUntilOpened(WeaponKind kind)
+    {
+        // 薬室へ直に込める銃: 全部撃つまで薬莢は出ず、開いた所でまとめて落ち、込めて閉じるとまた撃てる。
+        using var game = Match(kind, new Shooter());
+        var firearm = game.Weapons.Single(w => w.Firearm is not null).Firearm!;
+        var (shots, early, dropped, opened) = (0, 0, 0, false);
+        for (var i = 0; i < 9 * 240 && shots <= firearm.Spec.Capacity; i++)
+        {
+            game.Step(default, Dt);
+            shots += game.Shots.Count;
+            opened |= game.FirearmEvents.Any(e => e.Kind == FirearmEventKind.MagazineOut);
+            var cases = game.FirearmEvents.Count(e => e.Kind == FirearmEventKind.CaseOut);
+            early += opened ? 0 : cases;
+            dropped += cases;
+        }
+
+        Assert.AreEqual(0, early, "nothing falls out while it is closed");
+        Assert.AreEqual(firearm.Spec.Capacity, dropped, "opening it drops every case at once");
+        Assert.IsGreaterThan(firearm.Spec.Capacity, shots, "it holds its rounds, and fires again after the reload");
+    }
+
+    [TestMethod]
+    public void OverUnder_FiresTheLowerBarrelThenTheUpper()
+    {
+        using var game = Quiet();
+        var gun = game.AddWeapon(WeaponKind.OverUnder, new Vector3(0f, 4f, 0f), Quaternion.Identity);
+        var firearm = gun.Firearm!;
+        var heights = new List<float>();
+        while (firearm.Chambered && heights.Count < 5)
+        {
+            var toLocal = Quaternion.Conjugate(game.World.GetState(gun.Body.BodyId).Orientation);
+            var center = game.World.GetState(gun.Body.BodyId).Position;
+            game.Discharge(gun, firearm, null);
+            heights.Add(Vector3.Transform(game.Shots[^1].Muzzle - center, toLocal).X);
+            firearm.Cycle(1f);
+        }
+
+        Assert.HasCount(2, heights);
+        Assert.IsLessThan(heights[1] - 0.015f, heights[0], "two barrels, one above the other");
+    }
+
+    [TestMethod]
+    public void Rifle_DoesNotStayOpen_SoTheBoltIsPulledAfterEveryReload()
+    {
+        using var game = Match(WeaponKind.AssaultRifle, new Shooter(fireFrom: 100f));
+        for (var i = 0; i < 240; i++)
+        {
+            game.Step(default, Dt);
+        }
+
+        var firearm = game.Weapons.Single(w => w.Firearm is not null).Firearm!;
+        firearm.Rounds = 0;
+        game.Discharge(game.Weapons.Single(w => w.Firearm is not null), firearm, null);
+        var events = new List<FirearmEventKind>();
+        for (var i = 0; i < 8 * 240 && !(firearm.Chambered && firearm.Rounds > 0); i++)
+        {
+            game.Step(default, Dt);
+            Assert.IsFalse(firearm.LockedOpen, "the bolt runs home on an empty magazine");
+            events.AddRange(game.FirearmEvents.Select(e => e.Kind));
+        }
+
+        var (loaded, pulled) = (events.IndexOf(FirearmEventKind.MagazineIn), events.IndexOf(FirearmEventKind.ActionBack));
+        Assert.IsTrue(loaded >= 0 && pulled > loaded && firearm.Chambered, $"magazine in, then the bolt by hand: {string.Join(", ", events)}");
+    }
+
+    [TestMethod]
+    public void Pump_IsHeardAsTwoStrokes()
+    {
+        // 先台: 撃つ → 引き始める → 薬莢が出る → 押し始める → 次の弾が入る。音は引き始め・押し始めで鳴る。
+        using var game = Match(WeaponKind.Shotgun, new Shooter());
+        var (order, cues, shots) = (new List<FirearmEventKind>(), new List<MiniRing.Audio.GunCueKind>(), 0);
+        for (var i = 0; i < 4 * 240 && shots < 2; i++)
+        {
+            game.Step(default, Dt);
+            shots += game.Shots.Count;
+            if (shots == 1)
+            {
+                order.AddRange(game.FirearmEvents.Select(e => e.Kind));
+                cues.AddRange(MiniRing.Audio.GunAudio.Gather(game).Select(c => c.Kind));
+            }
+        }
+
+        Assert.AreEqual(2, shots);
+        CollectionAssert.AreEqual(new[] { FirearmEventKind.PumpBack, FirearmEventKind.ActionBack, FirearmEventKind.CaseOut, FirearmEventKind.PumpForward, FirearmEventKind.ActionForward }, order);
+        CollectionAssert.AreEqual(new[] { MiniRing.Audio.GunCueKind.Shot, MiniRing.Audio.GunCueKind.ActionBack, MiniRing.Audio.GunCueKind.ActionForward }, cues);
+    }
+
+    [TestMethod]
+    [DynamicData(nameof(EveryGun))]
+    public void EveryCue_HasItsRecording(WeaponKind kind)
+    {
+        var spec = FirearmSpec.For(kind);
+        foreach (var cue in Enum.GetValues<MiniRing.Audio.GunCueKind>())
+        {
+            var used = cue switch
+            {
+                MiniRing.Audio.GunCueKind.MagazineOut or MiniRing.Audio.GunCueKind.MagazineIn => spec.Feed != FeedKind.Tube,
+                MiniRing.Audio.GunCueKind.RoundIn => spec.Feed == FeedKind.Tube,
+                MiniRing.Audio.GunCueKind.ActionBack or MiniRing.Audio.GunCueKind.ActionForward => spec.Feed != FeedKind.Chambers,
+                _ => true,
+            };
+            if (used)
+            {
+                var sound = new MiniRing.Audio.GunCue(cue, kind);
+                Assert.IsGreaterThan(4000, sound.Synthesize(1).Length, $"{kind} {cue}");
+                CollectionAssert.AreEqual(sound.Synthesize(7), sound.Synthesize(7), "the same seed, the same sound");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void HeavierFasterBullets_GoDeeper()
+    {
+        // 種類の順番は、質量・速さ・断面・硬さだけから出る。
+        float Depth(WeaponKind kind, byte material) =>
+            Ballistics.StoppingDepth(FirearmSpec.For(kind).Projectile, FirearmSpec.For(kind).MuzzleSpeed, BoxerAnatomy.Palette[material].MechanicsOrDefault);
+        foreach (var material in new[] { BoxerAnatomy.Bone, BoxerAnatomy.Wood, BoxerAnatomy.GunSteel })
+        {
+            Assert.IsGreaterThan(Depth(WeaponKind.AssaultRifle, material), Depth(WeaponKind.AntiMaterielRifle, material));
+            Assert.IsGreaterThan(Depth(WeaponKind.Pistol, material), Depth(WeaponKind.AssaultRifle, material));
+        }
     }
 }

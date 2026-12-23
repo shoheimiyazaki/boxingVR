@@ -120,14 +120,11 @@ VoxelBreakSound.Prewarm(breakStyle);
 
 var tv = args.Contains("--tv");
 
-// --gun pistol|shotgun|smg: 自由対戦の 1P に銃を持たせる（団体の試合では持たない）。
-MiniRing.Weapons.WeaponKind? gun = Option("--gun")?.ToLowerInvariant() switch
+// --gun <銃の名>（FirearmCatalog。pistol|revolver|shotgun|rifle…）: 自由対戦の 1P に銃を持たせる（団体の試合では持たない）。
+MiniRing.Weapons.WeaponKind? gun = Option("--gun") switch
 {
     null => null,
-    "pistol" => MiniRing.Weapons.WeaponKind.Pistol,
-    "shotgun" => MiniRing.Weapons.WeaponKind.Shotgun,
-    "smg" => MiniRing.Weapons.WeaponKind.SubmachineGun,
-    var unknown => throw new ArgumentException($"--gun '{unknown}' は pistol・shotgun・smg のどれかにしてください。"),
+    { } id => MiniRing.Weapons.FirearmCatalog.Find(id)?.Kind ?? throw new ArgumentException($"--gun '{id}' は {MiniRing.Weapons.FirearmCatalog.Ids} のどれかにしてください。"),
 };
 MiniRing.Weapons.HandWear wear;
 try

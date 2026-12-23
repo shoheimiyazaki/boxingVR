@@ -85,8 +85,10 @@ internal sealed class GunVideo(int width, int height, int fps)
 
     private void Film(WeaponKind kind, int seed, HeadlessRenderer renderer, Stream sink, float[] audio, ref int frames)
     {
-        var (first, second) = kind switch { WeaponKind.Pistol => (4, 4), WeaponKind.Shotgun => (3, 2), _ => (12, 14) };
-        var name = kind switch { WeaponKind.Pistol => "拳銃", WeaponKind.Shotgun => "ショットガン", _ => "サブマシンガン" };
+        var spec = FirearmSpec.For(kind);
+        var first = spec.Automatic ? 12 : spec.Feed == FeedKind.Chambers ? spec.Capacity : Math.Clamp((int)(30f / spec.RecoilImpulse), 3, 4);
+        var second = spec.Automatic ? 14 : Math.Min(first, spec.Pellets > 1 ? 2 : 4);
+        var name = FirearmCatalog.Find(kind)!.Name;
         var script = new Script(first, second);
         using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => script, PlayerWeapon: kind, PlayerTwoHanded: true, Ring: RingLayout.Weapons, Referee: false));
         var hits = new ImpactAudio();
@@ -101,7 +103,7 @@ internal sealed class GunVideo(int width, int height, int fps)
             var at = (float)frames / fps;
             foreach (var cue in GunAudio.Gather(game))
             {
-                VideoMaker.Mix(audio, cue.Synthesize(step), at, cue.Kind == GunCueKind.Shot ? 0.8f : 0.7f);
+                VideoMaker.Mix(audio, cue.Synthesize(step), at, cue.Kind == GunCueKind.Shot ? 0.75f : 0.85f);
             }
 
             foreach (var voice in hits.Push(t, ImpactAudio.Gather(game.RecentHits, game.RecentContacts, game.RecentShatters, true, game.WeaponHits)))
@@ -115,8 +117,8 @@ internal sealed class GunVideo(int width, int height, int fps)
                 (lastShot, lastFired) = (t, t);
                 if (script.Fired == 1)
                 {
-                    slowUntil = t + 0.16f; // 初めの 1 発だけスロー
-                    pumpUntil = kind == WeaponKind.Shotgun ? t + 0.5f : -1f; // 続けて、先台を引いて戻すまで
+                    slowUntil = t + (spec.Feed == FeedKind.Tube ? 0.09f : 0.16f); // 初めの 1 発だけスロー（先台を引き始める前に等速へ戻す）
+                    pumpUntil = spec.Feed == FeedKind.Tube ? t + 0.65f : -1f; // 続けて、先台を引いて戻すまで（音と拍子が合うように、等速で大きく写す）
                 }
 
                 if (script.Fired >= first + second)
@@ -137,11 +139,11 @@ internal sealed class GunVideo(int width, int height, int fps)
             }
 
             var pumping = t >= slowUntil && t < pumpUntil;
-            var slow = t < slowUntil ? 8f : pumping ? 4f : 1f;
+            var slow = t < slowUntil ? 8f : 1f;
             nextFrame += 1f / (fps * slow);
             var gun = game.FirearmSenseOf(game.Player);
-            var label = script.Fired >= first && !script.Reloaded ? "装填" : t < 1.6f ? "構え・狙い" : pumping ? "先台を引いて戻す（4 倍スロー）" : slow > 1f ? "射撃（8 倍スロー）" : "射撃";
-            Render(game, renderer, sink, instances, lines, script.Reloading || (script.Fired >= first && !script.Reloaded && t > lastFired + 0.3f), script.Reloaded, pumping,
+            var label = script.Fired >= first && !script.Reloaded ? "装填" : t < 1.6f ? "構え・狙い" : pumping ? "先台を引いて戻す" : slow > 1f ? "射撃（8 倍スロー）" : "射撃";
+            Render(game, renderer, sink, instances, lines, script.Reloading || (script.Fired >= first && !script.Reloaded && t > lastFired + 0.3f), script.Reloaded, pumping, spec.Butt is null,
                 $"{name}　{label}", gun is { } g ? string.Create(CultureInfo.InvariantCulture, $"残り {g.Rounds}{(g.Chambered ? " ＋ 薬室 1" : "")}") : "銃を放した");
             frames++;
         }
@@ -149,17 +151,19 @@ internal sealed class GunVideo(int width, int height, int fps)
         Console.WriteLine($"{name}: 撃った {script.Fired}、込め直し {(script.Reloaded ? "済み" : "未")}、{endAt:0.0} s");
     }
 
-    private void Render(BoxingGame game, HeadlessRenderer renderer, Stream sink, List<PrimitiveInstance> instances, List<DebugLine> lines, bool hands, bool behind, bool close, string title, string status)
+    private void Render(BoxingGame game, HeadlessRenderer renderer, Stream sink, List<PrimitiveInstance> instances, List<DebugLine> lines, bool hands, bool behind, bool close, bool small, string title, string status)
     {
         BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
         var chest = game.Player.ChestPosition;
         var facing = Vector3.Normalize((game.Cpu.ChestPosition - chest) with { Y = 0f } + new Vector3(1e-5f, 0f, 0f));
         var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, facing));
         var (eye, target) = hands
-            ? (chest + (facing * 0.95f) + (side * 0.85f) + new Vector3(0f, 0.12f, 0f), chest + (facing * 0.22f) - new Vector3(0f, 0.1f, 0f))
+            ? small ? (chest + (facing * 0.85f) + (side * 0.6f) + new Vector3(0f, 0.18f, 0f), chest + (facing * 0.3f) - (side * 0.05f))
+                : (chest + (facing * 0.95f) + (side * 1.05f) + new Vector3(0f, 0.22f, 0f), chest + (facing * 0.3f) - new Vector3(0f, 0.1f, 0f))
             : behind
                 ? (chest - (facing * 1.15f) - (side * 0.75f) + new Vector3(0f, 0.4f, 0f), chest + (facing * 1.2f))
                 : close ? (chest + (facing * 0.75f) + (side * 1.05f) + new Vector3(0f, 0.2f, 0f), chest + (facing * 0.42f) + new Vector3(0f, 0.05f, 0f))
+                : small ? (chest + (facing * 0.85f) + (side * 1.1f) + new Vector3(0f, 0.2f, 0f), chest + (facing * 0.42f) + new Vector3(0f, 0.08f, 0f))
                 : (chest + (facing * 0.75f) + (side * 1.9f) + new Vector3(0f, 0.15f, 0f), chest + (facing * 0.6f) - new Vector3(0f, 0.05f, 0f));
         var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
         ScreenTextDraw[] text = [new(title, new Vector2(40f, 40f), 36f, White, TextAnchor.Left), new(status, new Vector2(40f, 88f), 28f, Gold, TextAnchor.Left)];

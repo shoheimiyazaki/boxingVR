@@ -138,6 +138,24 @@ public enum WeaponKind
 
     /// <summary>サブマシンガン（両手）: 引き金を引いている間、撃ち続ける。弾倉 30 発。</summary>
     SubmachineGun,
+
+    /// <summary>.45 口径の自動拳銃: 重く遅い弾、弾倉 7 発、鋼の枠と木の握り。</summary>
+    Pistol45,
+
+    /// <summary>9 mm の軍用拳銃: 鋼の枠、弾倉 15 発。</summary>
+    Pistol9,
+
+    /// <summary>回転式の拳銃: 弾倉を横へ振り出して 6 発を込める。</summary>
+    Revolver,
+
+    /// <summary>上下二連のショットガン（両手）: 銃身を折って 2 発を込める。</summary>
+    OverUnder,
+
+    /// <summary>7.62 mm のアサルトライフル（両手）: 連射、弾倉 30 発。撃ち尽くしてもボルトは後ろで止まらない。</summary>
+    AssaultRifle,
+
+    /// <summary>12.7 mm の対物ライフル（両手）: 1 発ごとに引く、弾倉 10 発。</summary>
+    AntiMaterielRifle,
 }
 
 /// <summary>
@@ -552,7 +570,7 @@ public sealed class Weapon
     internal Matrix4x4? HeldMagazineAt { get; set; }
 
     /// <summary>弾を撃つ武器（拳銃・ショットガン・サブマシンガン）か。握り・形の種類の一覧の近道（CLAUDE.md §8）で、弾と反動の式は分けない。</summary>
-    public static bool IsFirearm(WeaponKind kind) => kind is WeaponKind.Pistol or WeaponKind.Shotgun or WeaponKind.SubmachineGun;
+    public static bool IsFirearm(WeaponKind kind) => kind is >= WeaponKind.Pistol and <= WeaponKind.AntiMaterielRifle;
 
     /// <summary>添える手の柄の向き（物の X と違う分の回転）。銃だけが持つ。</summary>
     internal static Quaternion? SupportTurnOf(WeaponKind kind) => IsFirearm(kind) ? FirearmSpec.For(kind).SupportTurn : null;

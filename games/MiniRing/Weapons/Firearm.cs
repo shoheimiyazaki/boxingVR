@@ -31,7 +31,7 @@ public sealed class Firearm
         Kind = kind;
         _parts = FirearmShapes.Of(kind).Parts(grid);
         _barrel = BarrelSlices(grid, Spec, _parts);
-        Rounds = Spec.Capacity - (Spec.Feed == FeedKind.Magazine ? 1 : 0);
+        Rounds = Spec.Capacity - (Spec.Feed == FeedKind.Tube ? 0 : 1);
         Chambered = true;
         MagazineIn = true;
     }
@@ -129,12 +129,24 @@ public sealed class Firearm
         var half = 0.5f * Spec.CycleSeconds;
         var before = Cycling;
         Cycling = MathF.Max(0f, Cycling - dt);
+        if (Spec.Feed == FeedKind.Chambers)
+        {
+            // 薬莢は薬室に残り、次の弾へ替わるだけ（開くまで落ちない）。
+            if (Cycling <= 0f)
+            {
+                Spent = false;
+                Feed();
+            }
+
+            return false;
+        }
+
         Action = Cycling > half ? (Spec.CycleSeconds - Cycling) / half : Cycling / half;
         var ejected = before > half && Cycling <= half;
         if (ejected)
         {
             Spent = false;
-            LockedOpen = Rounds <= 0;
+            LockedOpen = Rounds <= 0 && Spec.HoldsOpen;
         }
 
         if (LockedOpen)
@@ -150,6 +162,21 @@ public sealed class Firearm
         }
 
         return ejected;
+    }
+
+    /// <summary>
+    /// 薬室へ直に込める銃: 込め物が入っていれば閉じ、抜いてあれば開くまで、開く部品を動かす。開き切った歩に true（撃った薬莢が落ちる）。
+    /// </summary>
+    internal bool Swing(float step)
+    {
+        var before = Action;
+        Action = MagazineIn ? MathF.Max(0f, Action - step) : MathF.Min(1f, Action + step);
+        if (MagazineIn && Action <= 0f && !Spent && Cycling <= 0f)
+        {
+            Feed();
+        }
+
+        return before < 1f && Action >= 1f;
     }
 
     /// <summary>次の弾を薬室へ。</summary>
@@ -183,7 +210,7 @@ public sealed class Firearm
                     var c = grid.CellCenter(x, y, z);
                     var index = grid.Index(x, y, z);
                     if (c.Y >= muzzle.Y && c.Y <= muzzle.Y + spec.BarrelLength && Vector2.Distance(new(c.X, c.Z), new(muzzle.X, muzzle.Z)) <= around
-                        && parts[index] == FirearmPart.Frame && grid.MaterialAt(index) == BoxerAnatomy.GunSteel)
+                        && (parts[index] == FirearmPart.Frame || (spec.Feed == FeedKind.Chambers && parts[index] == FirearmPart.Action)) && grid.MaterialAt(index) == BoxerAnatomy.GunSteel)
                     {
                         cells.Add(index);
                     }
@@ -206,21 +233,40 @@ public sealed class Firearm
     internal void AddDraws(List<VoxelVolumeDraw> draws, VoxelGrid grid, Matrix4x4 gridToWorld, Matrix4x4? magazineAt)
     {
         draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Frame), VoxelVolume.CellToWorld(grid, gridToWorld)));
-        var back = Matrix4x4.CreateTranslation(0f, Action * Spec.Travel, 0f);
+        var back = MovedPart();
         draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Action), VoxelVolume.CellToWorld(grid, back * gridToWorld)));
-        if (Spec.Feed != FeedKind.Magazine)
+        if (Spec.Feed == FeedKind.Tube)
         {
             return;
         }
 
         if (MagazineIn)
         {
-            draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Magazine), VoxelVolume.CellToWorld(grid, gridToWorld)));
+            // 薬室の弾は、開く部品と一緒に動く。
+            draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Magazine), VoxelVolume.CellToWorld(grid, Spec.Feed == FeedKind.Chambers ? back * gridToWorld : gridToWorld)));
         }
         else if (magazineAt is { } held)
         {
             draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Magazine), VoxelVolume.CellToWorld(grid, held)));
         }
+    }
+
+    /// <summary>動く部品の、作ったときの位置からの動き（ローカル）: 後ろへ滑るか、軸のまわりに開く。回転弾倉は、撃った後に 1 発分回る。</summary>
+    private Matrix4x4 MovedPart()
+    {
+        if (Spec.Hinge is not { } hinge)
+        {
+            return Matrix4x4.CreateTranslation(0f, Action * Spec.Travel, 0f);
+        }
+
+        var open = Matrix4x4.CreateTranslation(-hinge.Pivot) * Matrix4x4.CreateFromAxisAngle(hinge.Axis, hinge.Angle * Action) * Matrix4x4.CreateTranslation(hinge.Pivot);
+        if (Spec.Cylinder is not { } core || Cycling <= 0f)
+        {
+            return open;
+        }
+
+        var turn = 2f * MathF.PI / Spec.Capacity * (1f - (Cycling / Spec.CycleSeconds));
+        return Matrix4x4.CreateTranslation(-core) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(core) * open;
     }
 
     private VoxelVolume Volume(VoxelGrid grid, FirearmPart part)

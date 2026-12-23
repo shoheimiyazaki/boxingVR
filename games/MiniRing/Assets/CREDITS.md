@@ -33,3 +33,11 @@
 | `Fonts/DotGothic16-Regular.ttf` | [DotGothic16](https://github.com/fontworks-fonts/DotGothic16)（Fontworks、16 ドットの格子の日本語フォント、JIS 第 1・2 水準）。Google Fonts の配布 `github.com/google/fonts` の `ofl/dotgothic16/DotGothic16-Regular.ttf`（2026-11-26 に取得） | SIL Open Font License 1.1（`Fonts/DotGothic16_OFL.txt` = 配布の `OFL.txt` をそのまま） | 改変なし。メニューと試合の HUD の文字（16 px の整数倍・ニアレスト。`UiFont`） |
 | `Stage/train-city-a.*`・`train-city-c.*` | [Kenney Train Kit](https://kenney.nl/assets/train-kit)（Kenney、2026-12-19 に取得。`train-electric-city-a`・`-c`） | CC0 | 色の表を面ごとの色へ焼いた（`tools/stage-assets/prepare.py`）。駅の会場の電車の見た目（`VenueTrain.Look` = "city"）。当たりは箱のまま |
 | `Textures/Gravel023.png` | [ambientCG Gravel023](https://ambientcg.com/view?id=Gravel023) | CC0 | 1K の Color を 512 px に縮小。線路の砂利の面（駅の会場、`gravel`） |
+
+# 銃の音の出典
+
+| 素材 | 出典 | ライセンス | 使い方 |
+|---|---|---|---|
+| `Guns/*.wav`（39 点） | [The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library)。録音は [GitHub の写し](https://github.com/buddingmonkey/FreeFirearmsSFXLibrary)（`LICENSE` は CC0 1.0）から 2026-12-23 に取得 | CC0 | 実際の銃の発射・弾倉・遊底・先台・回転弾倉の録音から、1 つずつの出来事を切り出し、44.1 kHz・モノラルにした（`tools/gun-sounds/prepare.py` の `SOURCES` に、どの録音のどこからかを書いてある）。上下二連の折る音・対物ライフルの発射は専用の録音が無く、近い銃の録音を重ねて低くした |
+
+元の録音（406 MB）はリポジトリに入れない。

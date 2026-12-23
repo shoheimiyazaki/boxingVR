@@ -302,9 +302,7 @@ public static class WeaponCatalog
     private static readonly Lazy<WeaponStyle> Jo = new(() => Load("jo"));
     private static readonly Lazy<WeaponStyle> SwordShield = new(() => Load("swordshield"));
     private static readonly Lazy<WeaponStyle> Bat = new(() => Load("bat"));
-    private static readonly Lazy<WeaponStyle> Pistol = new(() => Load("pistol"));
-    private static readonly Lazy<WeaponStyle> Shotgun = new(() => Load("shotgun"));
-    private static readonly Lazy<WeaponStyle> SubmachineGun = new(() => Load("smg"));
+    private static readonly Dictionary<WeaponKind, Lazy<WeaponStyle>> Guns = FirearmCatalog.All.ToDictionary(e => e.Kind, e => new Lazy<WeaponStyle>(() => Load(e.Id)));
 
     /// <summary>この武器のボットを教科書の値で動かすか（<see cref="Textbook"/> がある武器）。</summary>
     public static bool HasBot(WeaponKind? weapon) => Weapon.HandlingOf(weapon) is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.WoodenClub or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.IronSword or WeaponKind.Bat || (weapon is { } gun && Weapon.IsFirearm(gun));
@@ -322,9 +320,7 @@ public static class WeaponCatalog
         WeaponKind.Jo => Jo.Value,
         WeaponKind.IronSword => SwordShield.Value,
         WeaponKind.Bat => Bat.Value,
-        WeaponKind.Pistol => Pistol.Value,
-        WeaponKind.Shotgun => Shotgun.Value,
-        WeaponKind.SubmachineGun => SubmachineGun.Value,
+        _ when Guns.TryGetValue(weapon, out var gun) => gun.Value,
         _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "刀・ロングソード・こんぼう・棒・片手剣（剣盾）だけに教科書があります。"),
     };
 

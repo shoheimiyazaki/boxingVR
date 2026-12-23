@@ -40,13 +40,9 @@ internal static class GunLab
         string? Value(string name) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         var seconds = float.Parse(Value("--seconds") ?? "12", CultureInfo.InvariantCulture);
         var seed = int.Parse(Value("--seed") ?? "1", CultureInfo.InvariantCulture);
-        var kinds = (Value("--gun") ?? "all") switch
-        {
-            "pistol" => new[] { WeaponKind.Pistol },
-            "shotgun" => [WeaponKind.Shotgun],
-            "smg" => [WeaponKind.SubmachineGun],
-            _ => [WeaponKind.Pistol, WeaponKind.Shotgun, WeaponKind.SubmachineGun],
-        };
+        var kinds = Value("--gun") is { } id and not "all"
+            ? [.. id.Split(',').Select(n => FirearmCatalog.Find(n)?.Kind ?? throw new ArgumentException($"--gun '{n}' は {FirearmCatalog.Ids}|all のどれか（, で並べられる）。"))]
+            : FirearmCatalog.All.Select(e => e.Kind).ToArray();
         Console.OutputEncoding = System.Text.Encoding.UTF8;
         if (Value("--video") is { } video)
         {

@@ -26,7 +26,7 @@ public sealed class FirearmIntent
     {
         _aim = input.Heavy || input.Light ? AimHold : _aim - dt;
         var empty = GunHandling.Empty(gun);
-        var full = gun.Rounds >= gun.Spec.Capacity;
+        var full = gun.Full;
         // 押せば満ちるまで込め続ける。撃とうとすれば（弾があれば）途中でやめる。
         _reload = !full && (_reload || input.Grab || (empty && input.Heavy)) && !(input.Heavy && GunHandling.Loaded(gun));
         var ready = GunHandling.Loaded(gun);

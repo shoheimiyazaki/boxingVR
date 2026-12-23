@@ -44,6 +44,12 @@ public sealed partial class BoxingGame
     /// <summary>先台を手で引ける速さ: 端から端までにかかる最短の時間 [s]（人が速く引いて 0.1 s 前後）。</summary>
     private const float PumpStrokeSeconds = 0.1f;
 
+    /// <summary>先台が動き始めたとみるずれ（動く長さに対する割合）。</summary>
+    private const float PumpSlack = 0.03f;
+
+    /// <summary>回転弾倉・中折れが、開き切る・閉じ切るまでの時間 [s]。</summary>
+    private const float HingeSeconds = 0.26f;
+
     // ── 銃床を受ける肩（押すだけのバネ）: 三角筋と胸の筋肉の厚い所 1.5〜2 cm が、反動の力 300 N ほどで沈む固さ。
     private const float ShoulderStiffness = 18000f;
     private const float ShoulderDamping = 260f;
@@ -96,6 +102,14 @@ public sealed partial class BoxingGame
         if (firearm.Cycle(dt))
         {
             EjectCase(weapon, firearm);
+        }
+
+        if (spec.Feed == FeedKind.Chambers && firearm.Swing(dt / HingeSeconds))
+        {
+            for (var k = 0; k < spec.Capacity; k++)
+            {
+                EjectCase(weapon, firearm);
+            }
         }
 
         weapon.HeldMagazineAt = null;
@@ -155,13 +169,13 @@ public sealed partial class BoxingGame
         var spec = firearm.Spec;
         var s = _world.GetState(weapon.Body.BodyId);
         var toWorld = weapon.Body.GridToWorld(s);
-        var muzzle = Vector3.Transform(spec.Muzzle, toWorld);
+        var muzzle = Vector3.Transform(spec.MuzzleFor(firearm.Rounds), toWorld);
         var forward = Vector3.Normalize(Vector3.TransformNormal(FirearmSpec.Forward, toWorld));
         var up = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, toWorld));
         var right = Vector3.Cross(forward, up);
         var carried = s.LinearVelocity + Vector3.Cross(s.AngularVelocity, muzzle - s.Position);
         var random = new Random(HashCode(_seed, _round, _weapons.IndexOf(weapon), firearm.Shots));
-        var momentum = forward * spec.GasImpulse;
+        var momentum = forward * (spec.GasImpulse * (1f - spec.Brake));
         for (var p = 0; p < spec.Pellets; p++)
         {
             var direction = Vector3.Normalize(forward + (right * (spec.Spread * Gaussian(random))) + (up * (spec.Spread * Gaussian(random))));
@@ -227,7 +241,7 @@ public sealed partial class BoxingGame
     private void WorkByHand(Weapon weapon, Firearm firearm, Fighter holder, Hand off, in FirearmCommand command, float dt)
     {
         var spec = firearm.Spec;
-        if (command.Release && firearm.MagazineIn && spec.Feed == FeedKind.Magazine && firearm.Action is <= 0.02f or >= 0.98f)
+        if (command.Release && firearm.MagazineIn && spec.Feed != FeedKind.Tube && firearm.Action is <= 0.02f or >= 0.98f)
         {
             DropMagazine(weapon, firearm);
         }
@@ -250,7 +264,17 @@ public sealed partial class BoxingGame
         if (!spec.SelfLoading && holder.SupportOf(HandOf(weapon)) == off)
         {
             var step = dt / PumpStrokeSeconds;
+            var before = firearm.Action;
             MoveAction(weapon, firearm, firearm.Action + Math.Clamp(Math.Clamp(command.Pump, 0f, 1f) - firearm.Action, -step, step));
+            if (before <= PumpSlack && firearm.Action > PumpSlack)
+            {
+                Note(weapon, FirearmEventKind.PumpBack, spec.Handle);
+            }
+            else if (before >= 1f - PumpSlack && firearm.Action < 1f - PumpSlack)
+            {
+                Note(weapon, FirearmEventKind.PumpForward, spec.Handle);
+            }
+
             holder.SlideSupport(off, spec.Support + new Vector3(0f, firearm.Action * spec.Travel, 0f));
         }
 
@@ -262,10 +286,10 @@ public sealed partial class BoxingGame
         {
             if (Vector3.Distance(fist, PouchOf(holder, off)) <= FirearmSpec.HandReachOfPouch)
             {
-                firearm.Carried = spec.Feed == FeedKind.Magazine ? CarriedAmmo.Magazine : CarriedAmmo.Round;
+                firearm.Carried = spec.Feed == FeedKind.Tube ? CarriedAmmo.Round : CarriedAmmo.Magazine;
                 Note(weapon, FirearmEventKind.Grab, spec.LoadPort);
             }
-            else if (spec.SelfLoading && Vector3.Distance(fistLocal, spec.Handle + new Vector3(0f, firearm.Action * spec.Travel, 0f)) <= FirearmSpec.HandReachOfPart)
+            else if (spec.HasBolt && Vector3.Distance(fistLocal, spec.Handle + new Vector3(0f, firearm.Action * spec.Travel, 0f)) <= FirearmSpec.HandReachOfPart)
             {
                 firearm.Pulling = true;
                 firearm.PullFrom = fistLocal.Y - (firearm.Action * spec.Travel);
@@ -297,7 +321,7 @@ public sealed partial class BoxingGame
     private void Load(Weapon weapon, Firearm firearm)
     {
         var spec = firearm.Spec;
-        if (firearm.Carried == CarriedAmmo.Magazine && !firearm.MagazineIn)
+        if (firearm.Carried == CarriedAmmo.Magazine && !firearm.MagazineIn && (spec.Feed != FeedKind.Chambers || firearm.Action >= 0.95f))
         {
             firearm.MagazineIn = true;
             firearm.Rounds = spec.Capacity;
@@ -318,10 +342,10 @@ public sealed partial class BoxingGame
         if (firearm.Pulling)
         {
             firearm.Pulling = false;
-            firearm.LockedOpen = firearm.MagazineIn && firearm.Rounds == 0 && firearm.Opened; // 空の弾倉は、部品を後ろで止める
+            firearm.LockedOpen = firearm.MagazineIn && firearm.Rounds == 0 && firearm.Opened && firearm.Spec.HoldsOpen; // 空の弾倉は、部品を後ろで止める
         }
 
-        if (firearm.Spec.SelfLoading && firearm.Cycling <= 0f && !firearm.LockedOpen && firearm.Action > 0f)
+        if (firearm.Spec.HasBolt && firearm.Cycling <= 0f && !firearm.LockedOpen && firearm.Action > 0f)
         {
             MoveAction(weapon, firearm, firearm.Action - (dt / SpringShutSeconds));
         }
@@ -390,9 +414,17 @@ public sealed partial class BoxingGame
     /// <summary>落ちた弾倉（描くだけの塊）。残っていた弾ごと落ちる。</summary>
     private void DropMagazine(Weapon weapon, Firearm firearm)
     {
+        var chambers = firearm.Spec.Feed == FeedKind.Chambers;
         firearm.MagazineIn = false;
         firearm.Rounds = 0;
+        firearm.Chambered &= !chambers;
+        firearm.Spent &= !chambers;
         Note(weapon, FirearmEventKind.MagazineOut, firearm.Spec.LoadPort);
+        if (chambers)
+        {
+            return; // 薬莢は、開き切った所で落ちる（StepFirearm）
+        }
+
         var (center, cells) = firearm.MagazineCells(weapon.Body.Grid);
         if (cells.Count == 0)
         {
@@ -413,10 +445,12 @@ public sealed partial class BoxingGame
         var s = _world.GetState(weapon.Body.BodyId);
         var toWorld = weapon.Body.GridToWorld(s);
         var at = Vector3.Transform(firearm.Spec.EjectPort, toWorld);
-        var out_ = Vector3.TransformNormal(new Vector3(0.55f, 0.25f, 1f), toWorld);
+        // 遊底の銃は右へ弾き出し、開いて込める銃は後ろへ抜け落ちる。
+        var out_ = Vector3.TransformNormal(firearm.Spec.Feed == FeedKind.Chambers ? new Vector3(0.25f, 0.45f, 0.1f * Jitter()) : new Vector3(0.55f, 0.25f, 1f), toWorld);
         var velocity = s.LinearVelocity + (out_ * (2.2f + (0.5f * Jitter()))) + (new Vector3(Jitter(), Jitter(), Jitter()) * 0.25f);
-        var shell = firearm.Spec.Feed == FeedKind.Tube;
-        var size = shell ? new Vector3(0.02f, 0.06f, 0.02f) : new Vector3(0.0095f, 0.019f, 0.0095f);
+        var shell = firearm.Spec.Pellets > 1;
+        var width = 1.05f * firearm.Spec.Projectile.Diameter;
+        var size = shell ? new Vector3(0.02f, 0.06f, 0.02f) : new Vector3(width, firearm.Spec.CaseLength, width);
         var color = shell ? ShellColor : DebrisPalette[BoxerAnatomy.Brass].SurfaceColor;
         _debris.Spawn(at, velocity, s.Orientation, size, new Vector3(Jitter(), Jitter(), Jitter()) * 28f, color, life: 12f, tag: BoxerAnatomy.Brass, trail: 0f);
         _firearmEvents.Add(new FirearmEvent(weapon, FirearmEventKind.CaseOut, at));
@@ -465,6 +499,9 @@ public readonly record struct FirearmSense(WeaponKind Kind, Hand Main, Vector3 P
     /// <summary>種類の値。</summary>
     public FirearmSpec Spec => FirearmSpec.For(Kind);
 
+    /// <summary>これ以上込められないか（薬室へ直に込める銃は、薬室の 1 発も数のうち）。</summary>
+    public bool Full => Rounds + (Spec.Feed == FeedKind.Chambers && Chambered ? 1 : 0) >= Spec.Capacity;
+
     /// <summary>銃のローカルの点をワールドへ。</summary>
     public Vector3 At(Vector3 local) => Position + Vector3.Transform(local, Orientation);
 
@@ -483,6 +520,12 @@ public enum FirearmEventKind
     ActionBack,
     ActionForward,
     CaseOut,
+
+    /// <summary>先台を引き始めた。</summary>
+    PumpBack,
+
+    /// <summary>先台を前へ押し始めた。</summary>
+    PumpForward,
 }
 
 /// <summary>銃の仕掛けで起きたこと 1 つ。</summary>
