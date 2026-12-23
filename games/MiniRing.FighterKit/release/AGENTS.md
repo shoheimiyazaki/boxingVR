@@ -11,7 +11,7 @@ English summary at the end.
 3. **決定的**。同じパッケージ・同じ種（`--seed`）・同じ版なら、試合はビット単位で同じ。`check` が 2 回回して確かめる。結果を比べるときは種を変えて何本も回す（1 本の勝ち負けは偶然が大きい）。
 4. **組み込みのファイターは読むだけの雛形**。`new --from <組み込みの id>` で写してから直す。組み込みと同じ id は作れない・取り込めない。
 5. **インストールのフォルダには書かない**。作った物はユーザーのフォルダ（既定 `%LOCALAPPDATA%\MiniRing\fighters\<id>\`、`--root <フォルダ>` か環境変数 `VGV_FIGHTER_ROOT` で変える）。
-6. 予約の物（`extends`・`mind.scripts`・`body/`・`moves/`・`mind/` のフォルダ）は、まだ使えない。書くと断られる（どの段で使えるかを言う）。
+6. **武器と技は自分で作れる**（下の「オリジナルの武器」「新しい技」）。書くのは形・材質・経路だけで、威力の欄は無い。まだ使えないのは `extends`・`body/`（体の型）・`mind/` の `.luau` 以外（書くと断られる）。
 7. **作った物はゲームで選べる**。デスクトップのゲームは起動のときに同じユーザーのフォルダを読み、`check` を通る物を組み込みの後ろに並べる。読めない物はメニューの知らせの行で理由を言って外す。
 
 ## 手順
@@ -36,6 +36,33 @@ vgv-fighter train my-boxer --drill bag --steps 4 --evals 4 --heldout 8 --seconds
 - `train <id> --drill bag|mitts` はサンドバッグ・ミットの練習で教育を育てる。書くのは、練習で使わなかった種でも良かった値だけ（`education.style` の差分と `record` の 1 件、元は `card/train-backup.json`）。既定は長い（bag で 10 分ほど）ので、まず `--steps 4 --evals 4 --heldout 8 --seconds 6`、`--dry-run` で書かずに見る。組み込み・武器のファイターは断る（2）。練習の後も `check` と `bout` で確かめる。
 - CLI の動画・絵（カード）はこのビルドでは作れない（MCP の静止画は下記）（終わりの番号 3 / `cards: skip`）。
 
+## オリジナルの武器（weapon/weapon.json）
+
+`new my-axe --from sample-axe` で見本（戦斧と、その専用の技）を写して直すのが早い。`fighter.json` は `"body": { "weapon": "custom" }`。
+
+```json
+{ "format": 1, "name": "戦斧", "handling": "katana", "grip": 0.32, "handle": { "from": 0.0, "to": 0.7 }, "tip": [0.83, -0.13],
+  "parts": [
+    { "shape": "rod", "material": "wood", "from": [0,0,0], "to": [0.9,0,0], "radius": 0.0145 },
+    { "shape": "plate", "material": "iron", "points": [[0.79,0.03],[0.87,0.03],[0.92,-0.12],[0.83,-0.142],[0.74,-0.12]], "thickness": 0.008, "bevel": 0.03 } ] }
+```
+
+- 単位は m。X = 長い向き（握り → 打つ端が +X）、Y = 刃の幅（片刃の刃は −Y の側）、Z = 厚さ。柄の芯は Y = Z = 0。
+- 形: `rod`（from・to・radius・endRadius・hollow）、`box`（center・size）、`ball`（center・radius）、`plate`（points・thickness・z・bevel = 縁を研ぐ幅）。後の部品が前の部品に重なる。
+- 材質: iron・wood・bamboo・leather・padding・glass・ceramic。`none` は前の部品を削る。
+- `handling`: 振り方（型・構え）を借りる武器 katana・longsword・ironSword・club・bat・staff・jo。省けば形が近い物。`grip` は利き手の X、`handle` は手を置ける範囲、`tip` は打つ端の [x, y]（省けば +X の端）。
+- 形は `.vox` でも書ける（`"vox": "axe.vox"`、`parts` の代わり。研いだ刃は `"edge": { "thickness", "bevel" }`）。
+- 全長 0.2〜2.2 m、質量 0.1〜8 kg。重さ・切れ味・折れやすさは形と材質から物理で出る。`check` の `weapon` の行に全長・質量・振り方が出る。
+
+## 新しい技（moves/<id>.move.json）
+
+`vgv-fighter moves <新しいフォルダ>` で組み込みの技 29 個がファイルで出る。1 つ写して `id` とファイル名を同じ新しい名前にし、値を直して `moves/` に置く。**組み込みと同じ id なら差し替え、違う id なら新しい技**（綴りの間違いも新しい技になる。`check` の `moves`・`weapon` の行に出る新しい技の名前を必ず見る）。
+
+- `kind: "punch"`（素手・グローブ）: 拳の経路。`lead`（前の手）・`toBody`・`lateral` 0〜1.2・`low` −1〜1.2・`overshoot` 0〜0.6・`duration` 0.30〜1.34 s・`headShiftX/Y/Z` ±0.4・`stepIn` 0〜1・`sweep`。
+- `kind: "combo"`（素手・グローブ）: `"steps": ["jab", "gazelle-hook", "cross"]`・`gap`（次の拳までの間、0.2〜2）。
+- `kind: "flow"`（武器）: 手・胴・腰・脚の鍵の列。`strikes` が的を通る時刻。
+- 選ぶ重み: 拳・連打はファイルの `weight`（既定 1）か `education.style.ComboWeights`、武器の型は `education.weaponBot.TechniqueWeights`。
+
 ## 答えと終わりの番号
 
 - どのコマンドも `--json` で 1 つの JSON: `{ "schema": "vgv-fighter-kit/1", "command", "ok", "exitCode", "versions", "result", "warnings", "errors" }`。
@@ -48,7 +75,7 @@ vgv-fighter train my-boxer --drill bag --steps 4 --evals 4 --heldout 8 --seconds
 
 Use `vgv-fighter` in this folder to make, check, fight, debug and share fighters; no SDK or source needed.
 
-Rules (enforced by the loader): strength comes only from the body (`body.build` ratios 0.6-1.5; no stat fields); `education` changes inputs only (paths, timing, choice, spacing; no power multipliers); bouts are deterministic per package + `--seed` + version; built-in fighters are read-only templates (copy with `new --from`); never write into the install folder (user folder: `%LOCALAPPDATA%\MiniRing\fighters`, or `--root`, or `VGV_FIGHTER_ROOT`); reserved fields/folders (`extends`, `mind.scripts`, `body/`, `moves/`, `mind/`) are refused.
+Rules (enforced by the loader): strength comes only from the body (`body.build` ratios 0.6-1.5; no stat fields); `education` changes inputs only (paths, timing, choice, spacing; no power multipliers); bouts are deterministic per package + `--seed` + version; built-in fighters are read-only templates (copy with `new --from`); never write into the install folder (user folder: `%LOCALAPPDATA%\MiniRing\fighters`, or `--root`, or `VGV_FIGHTER_ROOT`); fighters can bring their own weapon (`weapon/weapon.json` + `body.weapon: "custom"`) and new moves (`moves/<id>.move.json`): shapes, materials and paths only, never damage numbers. Start from `new <id> --from sample-axe` or `--from sample-fists`, or export the built-in moves with `moves <folder>`. Still refused: `extends`, `body/`, and anything but `.luau` in `mind/`.
 
 Loop: `list` → `new <id> --from <built-in>` → edit `<root>/<id>/fighter.json` (schema: `schemas/fighter.schema.json`) → `check <id>` until exit 0 → `bout --red <id> --blue <id> --seed N` (the desktop game lists packages from the same folder after the built-ins; several seeds; `--replay x.mrrep` records it, `replay x.mrrep` verifies it bit-identically, no package needed) → `debug hitlog|bottrace` → `pack <id>` / `import <zip>`.
 Every command supports `--json` (envelope schema `vgv-fighter-kit/1`). Exit codes: 0 ok, 1 check failed, 2 usage error, 3 not available in this build (video, card images). `train <id> --drill bag|mitts [--steps --evals --heldout --seconds --seed --dry-run]` trains your own unarmed package on the heavy bag or mitts and writes only held-out-confirmed changes into `education.style` plus one date-free `record` entry (backup in `card/train-backup.json`).

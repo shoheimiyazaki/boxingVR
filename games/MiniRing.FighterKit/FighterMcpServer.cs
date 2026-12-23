@@ -96,13 +96,19 @@ internal static class FighterMcpTools
             throw new InvalidDataException("file: expected a move filename.");
         }
         var move = MoveFile.Load(Path.Combine(directory, file));
-        var parsed = FighterPackage.ReadMoves([("moves/" + file, File.ReadAllBytes(Path.Combine(directory, file)))]);
+        var parsed = move.Kind == "combo" ? null : FighterPackage.ReadMoveSet([("moves/" + file, File.ReadAllBytes(Path.Combine(directory, file)))]);
         var diff = new JsonObject();
-        if (move.Kind == "punch")
+        var added = move.Kind switch
+        {
+            "combo" => true,
+            "flow" => MoveExport.KatanaFlows().All(m => m.Id != move.Id),
+            _ => parsed!.Punches.Count == 0,
+        };
+        if (move.Kind == "punch" && !added)
         {
             var fighter = CharacterRoster.LoadFile(Path.GetDirectoryName(directory)!, Kit.UserIds(Root(root)));
-            var technique = parsed.Keys.Single();
-            var before = (fighter with { PunchOverrides = null }).Style.Punches.MoveOf(technique);
+            var technique = parsed!.Punches.Keys.Single();
+            var before = (fighter with { Moves = FighterMoves.None }).Style.Punches.MoveOf(technique);
             var after = fighter.Style.Punches.MoveOf(technique);
             foreach (var property in typeof(MiniRing.Bots.PunchMove).GetProperties())
             {
@@ -118,7 +124,7 @@ internal static class FighterMcpTools
                 }
             }
         }
-        if (move.Kind == "flow")
+        if (move.Kind == "flow" && !added)
         {
             var original = MoveExport.KatanaFlows().Single(m => m.Id == move.Id);
             var options = new JsonSerializerOptions { IncludeFields = true };
@@ -133,7 +139,7 @@ internal static class FighterMcpTools
                 }
             }
         }
-        return new JsonObject { ["id"] = move.Id, ["kind"] = move.Kind, ["file"] = file, ["diff"] = diff };
+        return new JsonObject { ["id"] = move.Id, ["kind"] = move.Kind, ["file"] = file, ["new"] = added, ["diff"] = diff };
     });
 
     private static string? MoveDirectory(string id, string? root)

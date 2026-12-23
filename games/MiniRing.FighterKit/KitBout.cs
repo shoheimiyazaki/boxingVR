@@ -225,7 +225,7 @@ internal static class KitBout
         {
             if (BotTraceReport.BotOf(control) is { } bot)
             {
-                Merge(isRed ? red : blue, bot.Stats);
+                Merge(isRed ? red : blue, bot.Stats, bot.Style.Punches);
             }
         }
 
@@ -255,11 +255,11 @@ internal static class KitBout
         victim.DamageByZone[key] = victim.DamageByZone.GetValueOrDefault(key) + damage;
     }
 
-    private static void Merge(CornerTally tally, BotStats stats)
+    private static void Merge(CornerTally tally, BotStats stats, PunchBook punches)
     {
         foreach (var (technique, c) in stats.Techniques)
         {
-            var name = technique.ToString();
+            var name = punches.NameOf(technique);
             var before = tally.Techniques.GetValueOrDefault(name);
             tally.Techniques[name] = new TechniqueCount(before.Thrown + c.Thrown, before.Landed + c.Landed, before.Damage + c.Damage);
         }

@@ -59,6 +59,7 @@ public sealed class FighterKitSchemaTests
         var weapons = Enum(Props(Schema)["body"]!["properties"]!["weapon"]!).OfType<string>().ToList();
         Assert.IsTrue(weapons.Count >= 7);
         var parse = typeof(CharacterRoster).GetMethod("ParseWeapon", BindingFlags.NonPublic | BindingFlags.Static)!;
+        Assert.IsTrue(weapons.Remove(FighterPackage.CustomWeaponName), "オリジナルの武器（weapon/。読み込みは CustomFighterBoutTests が確かめる）");
         foreach (var weapon in weapons)
         {
             var kind = parse.Invoke(null, [weapon]);
