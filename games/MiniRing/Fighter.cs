@@ -2234,14 +2234,17 @@ public sealed partial class Fighter
     /// 打撃の衝撃を臓器へ伝える（<see cref="Voxels.BoxerBody.Bruise"/>）。打撲が増えた分だけ息が詰まってスタミナを失う
     /// （<see cref="FighterTuning.WindPerBruise"/>）。ガードの上でも、拳でも武器でも同じ（当たった点と運動エネルギーだけで決まる）。
     /// </summary>
-    internal void BruiseOrgans(Vector3 point, float energy)
+    internal void BruiseOrgans(Vector3 point, float energy) => BruiseOrgans([(point, energy)], _tuning.OrganRupturePerExcess);
+
+    /// <summary>通り道に沿って残されたエネルギー（弾）を、1 つの衝撃として臓器へ伝える。<paramref name="rupturePerExcess"/> は裂ける分（裂け目を別に削っている弾は 0: 二重に数えない）。</summary>
+    internal void BruiseOrgans(IReadOnlyList<(Vector3 Point, float Energy)> deposits, float rupturePerExcess)
     {
         if (Voxels is not { } body)
         {
             return;
         }
 
-        var added = body.Bruise(point, energy, _tuning.BruisePerJoule, _tuning.BruiseFalloff, _tuning.OrganRupturePerExcess);
+        var added = body.BruiseAlong(deposits, _tuning.BruisePerJoule, _tuning.BruiseFalloff, rupturePerExcess);
         var total = 0f;
         foreach (var amount in added.Values)
         {

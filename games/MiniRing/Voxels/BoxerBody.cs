@@ -1362,8 +1362,18 @@ public sealed partial class BoxerBody
     /// </para>
     /// <returns>臓器ごとの打撲の増え分（0 のものは含まない）。</returns>
     public IReadOnlyDictionary<byte, float> Bruise(Vector3 point, float energy, float perJoule, float falloff, float rupturePerExcess = 0f)
+        => BruiseAlong([(point, energy)], perJoule, falloff, rupturePerExcess);
+
+    /// <summary>同じ式で、何か所かに同時に残されたエネルギー（弾の通り道）を 1 回の衝撃として伝える: 臓器ごとの量は場所ごとの量の和。</summary>
+    public IReadOnlyDictionary<byte, float> BruiseAlong(IReadOnlyList<(Vector3 Point, float Energy)> deposits, float perJoule, float falloff, float rupturePerExcess = 0f)
     {
         var added = new Dictionary<byte, float>();
+        var energy = 0f;
+        foreach (var deposit in deposits)
+        {
+            energy += deposit.Energy;
+        }
+
         if (energy <= 0f)
         {
             return added;
@@ -1372,8 +1382,13 @@ public sealed partial class BoxerBody
         foreach (var site in _organSites)
         {
             var center = Vector3.Transform(site.LocalCentroid, site.Part.Body.GridToWorld());
-            var depth = MathF.Max(0f, Vector3.Distance(point, center) - site.Radius);
-            var dose = energy * perJoule * MathF.Exp(-depth / MathF.Max(1e-4f, falloff));
+            var dose = 0f;
+            foreach (var (at, share) in deposits)
+            {
+                var depth = MathF.Max(0f, Vector3.Distance(at, center) - site.Radius);
+                dose += share * perJoule * MathF.Exp(-depth / MathF.Max(1e-4f, falloff));
+            }
+
             if (dose > 1f && rupturePerExcess > 0f && site.Cells > 0)
             {
                 var total = Initial(site.Organ);
@@ -1390,7 +1405,7 @@ public sealed partial class BoxerBody
             }
         }
 
-        BruiseSkin(point, energy);
+        BruiseSkin(deposits[0].Point, energy);
         return added;
     }
 

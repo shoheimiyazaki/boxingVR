@@ -32,6 +32,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
     private float _time;
     private bool _light, _heavy;
     private readonly GroundTrigger _trigger = new();
+    private readonly FirearmIntent _gun = new();
 
     // 武器を握っていれば、その長さ（握っている間は sense の今の長さに置き換わる）と握りで。
     private readonly GroundStrike _ground = new(style ?? (karate ? BotCatalog.Karate : BotCatalog.Boxer),
@@ -121,6 +122,14 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
 
     public FighterCommand Read(FighterIntent input, in FighterSense sense, float dt, bool kickPressed = false, bool sweep = false)
     {
+        if (sense.SelfFirearm is { } gun)
+        {
+            // 銃を握っている間: 強 = 撃つ、弱 = 狙う、掴む = 込める（両手がふさがっているので拾わない）。
+            _intent.Input = input with { Light = false, Heavy = false, Grab = false };
+            (_light, _heavy) = (input.Light, input.Heavy);
+            return _gun.Read(input, sense, gun, _intent.Read(sense, dt), dt);
+        }
+
         // 掴む・拾う・拾った物で振る・投げる（掴みの段 G）。当てはまらなければ普段の操作。
         var walk = input.World is { } w ? new Vector3(w.X, 0f, w.Y) : Vector3.Zero;
         if (_grab.Read(input, sense, walk, dt) is { } grabbed)

@@ -251,11 +251,14 @@ public sealed class FirearmTests
         ulong Play(int seed)
         {
             using var game = Match(kind, new Shooter(), seed);
-            for (var i = 0; i < 2 * 240; i++)
+            var shots = 0;
+            for (var i = 0; i < 4 * 240; i++)
             {
                 game.Step(default, Dt);
+                shots += game.Shots.Count;
             }
 
+            Assert.IsGreaterThan(0, shots, "a match without a shot says nothing about the spread");
             return game.StateChecksum();
         }
 
@@ -278,5 +281,86 @@ public sealed class FirearmTests
         var data = ReplayFile.Read(new MemoryStream(stream.ToArray()));
         Assert.AreEqual(command.Firearm, data.Steps[0].Input.Player.Firearm);
         Assert.IsNull(data.Steps[1].Input.Player.Firearm);
+    }
+
+    [TestMethod]
+    [DataRow(WeaponKind.Pistol)]
+    [DataRow(WeaponKind.Shotgun)]
+    [DataRow(WeaponKind.SubmachineGun)]
+    public void Bot_KeepsItsDistanceAndShoots(WeaponKind kind)
+    {
+        // 前へ出てくるボクサーに、銃のボット（教科書のまま）が撃って当てる。
+        using var game = new BoxingGame(seed: 2, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion, PlayerWeapon = kind, PlayerTwoHanded = true, UseWeaponBots = true, Referee = false });
+        var (shots, hits) = (0, 0);
+        for (var i = 0; i < 4 * 240 && !game.Cpu.IsDead; i++)
+        {
+            game.Step(default, Dt);
+            shots += game.Shots.Count;
+            hits += game.BulletHits.Count(h => h.Victim == game.Cpu);
+        }
+
+        Assert.IsGreaterThan(1, shots);
+        Assert.IsGreaterThan(0, hits);
+    }
+
+    [TestMethod]
+    public void BotBout_ReplaysBitForBit()
+    {
+        using var game = new BoxingGame(seed: 5, corners: BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion, PlayerWeapon = WeaponKind.SubmachineGun, PlayerTwoHanded = true, UseWeaponBots = true, Referee = false });
+        using var stream = new MemoryStream();
+        using (var recorder = new ReplayRecorder(stream, game, "test"))
+        {
+            for (var i = 0; i < 3 * 60; i++)
+            {
+                recorder.Step(game, default, 1f / 60f);
+            }
+        }
+
+        var result = ReplayPlayer.Verify(ReplayFile.Read(new MemoryStream(stream.ToArray())));
+        Assert.IsNull(result.FirstDivergence, "the same shots, hits and wounds");
+        Assert.IsGreaterThan(0, result.ChecksumsMatched);
+    }
+
+    [TestMethod]
+    public void Intent_HeavyFires_AndGrabReloads()
+    {
+        var intent = new FirearmIntent();
+        var input = new FighterIntent(Vector2.Zero);
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("champion", _ => new StandGuard(), _ => new Pilot(intent, () => input), PlayerWeapon: WeaponKind.Pistol, PlayerTwoHanded: true, Ring: RingLayout.Weapons, Referee: false));
+        var (idle, fired, loaded) = (0, 0, false);
+        for (var i = 0; i < 6 * 240; i++)
+        {
+            input = new FighterIntent(Vector2.Zero, Heavy: i is >= 240 and < 480, Grab: i is >= 500 and < 520);
+            game.Step(default, Dt);
+            idle += i < 240 ? game.Shots.Count : 0;
+            fired += game.Shots.Count;
+            loaded |= game.FirearmEvents.Any(e => e.Kind == FirearmEventKind.MagazineIn);
+        }
+
+        Assert.AreEqual(0, idle, "it does not fire by itself");
+        Assert.IsGreaterThan(1, fired);
+        Assert.IsTrue(loaded, "the grab key changes the magazine");
+    }
+
+    private sealed class Pilot(FirearmIntent intent, Func<FighterIntent> input) : IFighterControl
+    {
+        public FighterCommand Read(in FighterSense sense, float dt)
+        {
+            var stand = new StandGuard().Read(sense, dt);
+            return sense.SelfFirearm is { } gun ? intent.Read(input(), sense, gun, stand, dt) : stand;
+        }
+    }
+
+    [TestMethod]
+    public void VrHand_PointsTheMuzzle()
+    {
+        // コントローラの前（−Z）が銃口、上（+Y）が銃の上になる。
+        var frame = new BodyFrame(Vector3.Zero, 0.7f);
+        var controller = Quaternion.CreateFromYawPitchRoll(0.4f, 0.2f, 0.1f);
+        var gun = MiniRing.Motion.VrFirearm.Orientation(controller, frame);
+        var muzzle = frame.Rotate(Vector3.Transform(FirearmSpec.Forward, gun));
+        var up = frame.Rotate(Vector3.Transform(Vector3.UnitX, gun));
+        Assert.IsLessThan(1e-4f, Vector3.Distance(muzzle, Vector3.Transform(-Vector3.UnitZ, controller)));
+        Assert.IsLessThan(1e-4f, Vector3.Distance(up, Vector3.Transform(Vector3.UnitY, controller)));
     }
 }

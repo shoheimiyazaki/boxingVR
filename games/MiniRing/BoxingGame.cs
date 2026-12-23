@@ -2413,8 +2413,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     /// <summary>ボットに倒れた相手への攻めを足す（武器を握る側は、その武器の長さ・握りで）。</summary>
-    private static Bots.GroundStriker GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
+    private static IFighterControl GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
     {
+        if (bot is Bots.DisarmedFallback { Armed: Bots.GunBot })
+        {
+            return bot; // 銃のボットは、倒れた相手にも同じ狙いで撃つ（MayStrikeDowned）
+        }
+
         var tool = Bots.GroundTool.Fist;
         var club = false;
         if (weapon is { } kind && !MiniRing.Weapons.Weapon.IsWorn(kind))
@@ -2545,6 +2550,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 switching, switchStyle.ClubRange, twoHanded),
         MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
         MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+        // 銃: 失えば（落とした・銃身が折れて放した）拳で戦う。
+        MiniRing.Weapons.WeaponKind.Pistol or MiniRing.Weapons.WeaponKind.Shotgun or MiniRing.Weapons.WeaponKind.SubmachineGun =>
+            Bots.DisarmedFallback.WithFists(new Bots.GunBot((style ?? Bots.WeaponCatalog.Textbook(weapon.Value)).Gun ?? new Bots.GunStyle(), seed), seed),
         _ => null,
     };
 

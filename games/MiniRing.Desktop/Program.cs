@@ -119,6 +119,16 @@ options = options with { TimeScale = () => speed.Value };
 VoxelBreakSound.Prewarm(breakStyle);
 
 var tv = args.Contains("--tv");
+
+// --gun pistol|shotgun|smg: 自由対戦の 1P に銃を持たせる（団体の試合では持たない）。
+MiniRing.Weapons.WeaponKind? gun = Option("--gun")?.ToLowerInvariant() switch
+{
+    null => null,
+    "pistol" => MiniRing.Weapons.WeaponKind.Pistol,
+    "shotgun" => MiniRing.Weapons.WeaponKind.Shotgun,
+    "smg" => MiniRing.Weapons.WeaponKind.SubmachineGun,
+    var unknown => throw new ArgumentException($"--gun '{unknown}' は pistol・shotgun・smg のどれかにしてください。"),
+};
 MiniRing.Weapons.HandWear wear;
 try
 {
@@ -166,7 +176,7 @@ else if (args.Contains("--profile-katana"))
 }
 else if (args.Contains("--quick"))
 {
-    using var session = OpenMatch(BoxingCorners.Default with { PlayerWear = wear, CpuWear = wear }, MatchMode.Single);
+    using var session = OpenMatch(BoxingCorners.Default with { PlayerWear = wear, CpuWear = wear, PlayerWeapon = gun, PlayerTwoHanded = gun is not null, UseWeaponBots = gun is not null }, MatchMode.Single);
     GameHost.Run(profiler, options with { DynamicViews = faceViews(session.Presentation) }, session.Host,
         (input, _, size) => session.Read(input, size));
 }
@@ -199,7 +209,7 @@ else
         confirmed => menuAudio.Play(confirmed ? confirmCue : moveCue, 1f, shouldLoop: false), roster: MiniRing.Characters.UserFighters.WithBuiltIns(userFighters),
         script: menuScript, campaignDirectory: campaignDirectory, startupNotice: userFighters.Notice);
     // ゲームモード（練習試合・団体の大会）の決まりと場は選びから（団体の大会は中継と同じ決まり・会場の歓声つき）。
-    using var menuGame = new MenuGame(menu, selection => OpenMatch(selection.Corners, selection.Mode,
+    using var menuGame = new MenuGame(menu, selection => OpenMatch((selection with { RedGun = gun }).Corners, selection.Mode,
         selection.RulesOr(tv ? MatchRules.Tv : null), crowd: tv || selection.Event.Tournament), OpenReplay);
     menuGameRef = menuGame;
     GameHost.Run(profiler, options with
@@ -265,7 +275,7 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
             () => game.RecentShatters, () => game.RecentLandings, () => game.RecentSwings, () => game.RecentBell,
             () => game.RecentGrazes, () => game.RecentSevers, null,
             () => game.RecentContacts, () => [.. game.WeaponHits, .. game.SelfWeaponHits])
-            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game) };
+            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureGuns = () => GunAudio.Gather(game) };
         var presentation = new SnapshotMatchGame(game, sound, () => speed.Value);
         var previousStep = -1L;
         return new MatchSession(presentation, (input, _) =>

@@ -83,6 +83,7 @@ public sealed partial class BoxingGame
 
     private void ResolveFirearms(float dt)
     {
+        StepFirearmLook(dt);
         if (_bullets.Count > 0)
         {
             FlyBullets(dt);
@@ -359,11 +360,19 @@ public sealed partial class BoxingGame
                 var off = main == Hand.Left ? Hand.Right : Hand.Left;
                 var s = _world.GetState(weapon.Body.BodyId);
                 return new FirearmSense(weapon.Kind, main, s.Position, s.Orientation, s.AngularVelocity, gun.Rounds, gun.Chambered, gun.Spent, gun.MagazineIn, gun.Action, gun.LockedOpen,
-                    gun.Carried, fighter.SupportOf(main) == off, fighter.GloveCenter(off), PouchOf(fighter, off), gun.BarrelIntact(weapon.Body.Grid));
+                    gun.Carried, fighter.SupportOf(main) == off, fighter.GloveCenter(off), PouchOf(fighter, off), gun.BarrelIntact(weapon.Body.Grid), LineClear(s.Position, TargetOf(fighter).ChestPosition));
             }
         }
 
         return null;
+    }
+
+    /// <summary>銃から相手の胸までの間に、動かない物（壁・柱・台）が無いか（選手の目に見えること）。</summary>
+    private bool LineClear(Vector3 from, Vector3 to)
+    {
+        var way = to - from;
+        var length = way.Length();
+        return length < 0.05f || _world.Raycast(from, way, length, includeStatics: true, includeKinematics: false, includeDynamics: false) is null;
     }
 
     // ── 見た目（試合に響かない: 効果の乱数 Jitter、描くだけの破片と光）
@@ -438,10 +447,10 @@ public readonly record struct FirearmCommand(float Trigger = 0f, bool Release = 
 
 /// <summary>
 /// 握っている銃の見え方（<see cref="FighterSense.SelfFirearm"/>）: 種類・引き金の手・剛体の姿勢（ワールド）・残り・薬室・動く部品・空いた手の持ち物・添えているか・空いた手の拳・
-/// 弾入れの所・銃身が無事か。
+/// 弾入れの所・銃身が無事か・相手の胸までの間に遮る物が無いか。
 /// </summary>
 public readonly record struct FirearmSense(WeaponKind Kind, Hand Main, Vector3 Position, Quaternion Orientation, Vector3 AngularVelocity, int Rounds, bool Chambered, bool Spent, bool MagazineIn,
-    float Action, bool LockedOpen, CarriedAmmo Carried, bool Supported, Vector3 OffFist, Vector3 Pouch, bool BarrelIntact)
+    float Action, bool LockedOpen, CarriedAmmo Carried, bool Supported, Vector3 OffFist, Vector3 Pouch, bool BarrelIntact, bool LineClear = true)
 {
     /// <summary>種類の値。</summary>
     public FirearmSpec Spec => FirearmSpec.For(Kind);

@@ -46,7 +46,11 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     private const float TriggerReset = 0.17f;
 
     /// <summary>空いた手の目標が動く速さの上限 [m/s]（人が物を扱う手の速さ。打つ速さではない）。</summary>
-    private const float HandPace = 2.6f;
+    private const float HandPace = 2.0f;
+
+    /// <summary>握る所の目標が動く速さの上限 [m/s] と、銃の向きの目標が回る速さの上限 [rad/s]: 下げた銃を肩へ上げて狙うまで 0.3〜0.4 s（人の速い構え）。</summary>
+    private const float MountPace = 1.8f;
+    private const float TurnPace = 4.5f;
 
     private float _clock;
     private Vector3? _offTarget;
@@ -57,6 +61,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     private float _sinceShot = 1f;
     private int _lastRounds;
     private Vector3 _offBias;
+    private (Vector3 Grip, Quaternion Turn)? _carried;
 
     /// <summary>今の段。</summary>
     public Stage Reloading { get; private set; }
@@ -86,7 +91,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         var side = gun.Main.LocalSide(); // 右手 −1
         var braced = spec.Butt is not null;
         Advance(gun, intent);
-        var busy = Reloading != Stage.None;
+        var busy = Reloading is not (Stage.None or Stage.Regrip); // 添える手を戻す間は、片手で狙って撃てる（跳ねは大きくなる）
         var frame = sense.Self;
 
         var aim = intent.AimAt is { } at && !busy ? at : (Vector3?)null;
@@ -99,7 +104,9 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         if (aim is { } point)
         {
             var local = frame.WorldToLocal(point);
-            grip = braced ? ShoulderGrip(spec, sense, side) : new Vector3(side * 0.02f, Math.Clamp(eye.Y - 0.105f, 0.02f, 0.2f), 0.80f * sense.ArmReach);
+            // 短い銃は、近い相手の手前へ引き付ける（銃口が相手の体の向こうへ出ない）。
+            var room = MathF.Max(0.3f * sense.ArmReach, local.Z - 0.42f);
+            grip = braced ? ShoulderGrip(spec, sense, side) : new Vector3(side * 0.02f, Math.Clamp(eye.Y - 0.105f, 0.02f, 0.2f), MathF.Min(0.80f * sense.ArmReach, room));
             var direction = Vector3.Normalize(local - grip);
             AimError = Miss(gun, point);
             Trim(gun, point, dt);
@@ -130,12 +137,13 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             }
         }
 
+        (grip, orientation) = Carry(grip, orientation, dt);
         var pumping = !spec.SelfLoading && gun.Supported && !busy && (gun.Spent || !gun.Chambered) && gun.Rounds + (gun.Spent ? 1 : 0) > 0;
         // 先台: 後ろいっぱいまで引いてから、前まで戻す（戻り切ると次の弾が入る）。
         _pumped = pumping && (_pumped ? gun.Action > 0.02f : gun.Action >= 0.97f);
         _pull = pumping && !_pumped ? 1f : 0f;
         var (offTarget, offCommand, handle) = OffHand(gun, spec, grip, orientation, frame, dt);
-        var trigger = aim is not null && intent.Fire && AimError <= intent.Tolerance && !pumping && gun.Supported ? 1f : 0f;
+        var trigger = aim is not null && intent.Fire && AimError <= intent.Tolerance && !pumping ? 1f : 0f;
         var held = gun.Rounds + (gun.Chambered ? 1 : 0);
         _sinceShot = held < _lastRounds ? 0f : _sinceShot + dt;
         _lastRounds = held;
@@ -150,11 +158,61 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         return new FighterCommand(move, Faced(face, braced && !busy ? side : 0f), gun.Main == Hand.Left ? main : off, gun.Main == Hand.Left ? off : main, HeadOffset: head, Firearm: firearm);
     }
 
+    /// <summary>1 回の打ちの長さ [s]: 引く・突き出す・戻す。</summary>
+    private const float StrikeDraw = 0.22f;
+    private const float StrikeOut = 0.4f;
+    private const float StrikeCycle = 0.75f;
+
+    private float _strike;
+
+    /// <summary>
+    /// 近い相手への技: 撃てない間、銃を両手で持って、来る拳の前へかざし（<paramref name="threat"/>）、引いて銃口から <paramref name="at"/> へ突き出す。
+    /// 当たりの重さは、銃の質量と体のバネが出す（ほかの握った物の打ちと同じ接触）。
+    /// </summary>
+    public FighterCommand Strike(in FighterSense sense, in FirearmSense gun, Vector3 at, Vector3 threat, Vector3 move, Vector3 face, float dt)
+    {
+        Reset(); // 込める手順は初めから（持っていた弾は、手を放した所で落ちる）
+        _strike = (_strike + dt) % StrikeCycle;
+        var side = gun.Main.LocalSide();
+        var target = sense.Self.WorldToLocal(at);
+        var guard = sense.Self.WorldToLocal(threat);
+        var ready = new Vector3(side * 0.1f, Math.Clamp(guard.Y, -0.15f, 0.2f), 0.45f * sense.ArmReach);
+        var drawn = new Vector3(side * 0.18f, -0.08f, 0.25f * sense.ArmReach);
+        var reach = Vector3.Normalize(target) * (0.95f * sense.ArmReach);
+        var grip = _strike < StrikeDraw ? Vector3.Lerp(ready, drawn, _strike / StrikeDraw)
+            : _strike < StrikeOut ? Vector3.Lerp(drawn, reach, (_strike - StrikeDraw) / (StrikeOut - StrikeDraw))
+            : Vector3.Lerp(reach, ready, (_strike - StrikeOut) / (StrikeCycle - StrikeOut));
+        var orientation = Pointing(Vector3.Normalize(target - grip + new Vector3(0f, 0f, 0.05f)), default, 0f);
+        _carried = (grip, orientation); // 打つ速さは体のバネが出す。戻る時はここから
+        var support = grip + Vector3.Transform(gun.Spec.Support - gun.Spec.Grip, orientation);
+        var main = new HandCommand(grip, true, Orientation: orientation);
+        var off = new HandCommand(support, true, Orientation: gun.Supported ? orientation : null);
+        return new FighterCommand(move, face, gun.Main == Hand.Left ? main : off, gun.Main == Hand.Left ? off : main, Firearm: new FirearmCommand());
+    }
+
     private enum OffAction
     {
         Hold,
         LetGo,
         Free,
+    }
+
+    /// <summary>
+    /// 銃の目標を、前の目標から人の手の速さで動かす（構えを替えるとき、銃身が跳ね上がらない）。照準を合わせている間の小さな動きは上限にかからない。
+    /// </summary>
+    private (Vector3 Grip, Quaternion Turn) Carry(Vector3 grip, Quaternion turn, float dt)
+    {
+        if (_carried is { } last)
+        {
+            var step = grip - last.Grip;
+            var length = step.Length();
+            grip = length > MountPace * dt ? last.Grip + (step * (MountPace * dt / length)) : grip;
+            var angle = 2f * MathF.Acos(Math.Clamp(MathF.Abs(Quaternion.Dot(last.Turn, turn)), 0f, 1f));
+            turn = angle > TurnPace * dt ? Quaternion.Slerp(last.Turn, turn, TurnPace * dt / angle) : turn;
+        }
+
+        _carried = (grip, turn);
+        return (grip, turn);
     }
 
     /// <summary>銃床を肩のくぼみへ軽く（3 mm）押し付けたときの、握る所の目標。</summary>

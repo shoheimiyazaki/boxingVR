@@ -70,6 +70,9 @@ public sealed partial class BoxingGame
 
         public byte Face { get; set; }
 
+        /// <summary>弾がこの部位の通り道に残した運動エネルギー [J] と、その場所（ワールド）。</summary>
+        public List<(Vector3 Point, float Energy)> Deposits { get; } = [];
+
         public int Count { get; set; }
     }
 
@@ -477,6 +480,7 @@ public sealed partial class BoxingGame
             var solidity = Math.Clamp(grid.HealthAt(grid.Index(walk.X, walk.Y, walk.Z)) / MathF.Max(1e-6f, grid.Palette[material].Toughness), 0f, 1f);
             var (after, travelled) = Ballistics.Through(bullet.Spec, bullet.Area, speed, mechanics, span, solidity);
             Bore(grid, wound.Removed, local + (along * (walk.Enter * length)), along, travelled, Ballistics.HoleArea(bullet.Spec, bullet.Area, 0.5f * (speed + after), grid.Palette[material]), ref owed);
+            wound.Deposits.Add((entry + (direction * (inside + (0.5f * travelled))), 0.5f * bullet.Spec.Mass * ((speed * speed) - (after * after))));
             bullet.Area = Ballistics.Upset(bullet.Spec, bullet.Area, speed, mechanics, travelled);
             time += travelled / MathF.Max(1f, 0.5f * (speed + after));
             inside += travelled;
@@ -647,6 +651,13 @@ public sealed partial class BoxingGame
                     WeaponHits.Add(new WeaponHitEvent(shooter, victim, part.Kind, zone, wound.Point, wound.Removed.Count, wound.Speed, momentum, twist.IsZero ? 0f : victim.LastHeadTwist, damage,
                         BoxerAnatomy.GunSteel, Swing: wound.Direction * MathF.Min(wound.Speed, 30f)));
                 }
+            }
+
+            // 弾が組織を押しのけた衝撃は、拳・落下と同じ式で臓器を打つ（1 歩に入った散弾の粒は 1 つの衝撃）。裂けた分は穴の太さ（Ballistics.HoleArea）で
+            // もう削っているので、破裂へは数えない。
+            if (part.FragmentOf is null && wound.Deposits.Count > 0)
+            {
+                victim.BruiseOrgans(wound.Deposits, rupturePerExcess: 0f);
             }
 
             if (wound.Removed.Count > 0 && victim.Voxels is { } voxels)
