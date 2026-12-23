@@ -56,6 +56,14 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     private Vector3? _offTarget;
     private Vector2 _aimTrim;
     private float _pull;
+    private float _rack;
+    private float _backAt;
+
+    // ── 先台を引く拍子 [s]: 反動を受け止める → 後ろいっぱいまで引く → 薬莢が出るのを待つ → 前まで押す。合わせて約 0.5 s（慣れた人の撃つ間隔 0.6 s 前後）。
+    private const float RackSettle = 0.12f;
+    private const float RackPull = 0.18f;
+    private const float RackDwell = 0.05f;
+    private const float RackPush = 0.16f;
     private int _charging;
     private bool _pumped;
     private float _sinceShot = 1f;
@@ -87,6 +95,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         _offTarget = null;
         _aimTrim = default;
         _pull = 0f;
+        _rack = 0f;
     }
 
     /// <summary>
@@ -148,8 +157,13 @@ public sealed class GunHandling(float recoilControl = 0.5f)
         (grip, orientation) = Carry(grip, orientation, dt);
         var pumping = !spec.SelfLoading && gun.Supported && !busy && (gun.Spent || !gun.Chambered) && gun.Rounds + (gun.Spent ? 1 : 0) > 0;
         // 先台: 後ろいっぱいまで引いてから、前まで戻す（戻り切ると次の弾が入る）。
-        _pumped = pumping && (_pumped ? gun.Action > 0.02f : gun.Action >= 0.97f);
-        _pull = pumping && !_pumped ? 1f : 0f;
+        _rack = pumping ? _rack + dt : 0f;
+        var back = pumping && (_pumped ? gun.Action > 0.02f : gun.Action >= 0.97f);
+        _backAt = back && !_pumped ? _rack : _backAt;
+        _pumped = back;
+        _pull = !pumping ? 0f
+            : _pumped ? 1f - Math.Clamp((_rack - _backAt - RackDwell) / RackPush, 0f, 1f)
+            : Math.Clamp((_rack - RackSettle) / RackPull, 0f, 1f);
         var (offTarget, offCommand, handle) = OffHand(gun, spec, grip, orientation, frame, dt);
         var trigger = aim is not null && intent.Fire && AimError <= intent.Tolerance && !pumping ? 1f : 0f;
         var held = gun.Rounds + (gun.Chambered ? 1 : 0);

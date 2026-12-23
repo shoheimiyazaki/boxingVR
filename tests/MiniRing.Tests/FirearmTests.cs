@@ -427,7 +427,7 @@ public sealed class FirearmTests
         {
             var bot = new GunBot(WeaponCatalog.Textbook(WeaponKind.Shotgun).Gun!, 1);
             var most = 0f;
-            for (var i = 0; i < 10; i++)
+            for (var i = 0; i < 100; i++)
             {
                 most = MathF.Max(most, bot.Read(near with { SelfFirearm = gun with { Chambered = false, Spent = true, Rounds = rounds } }, Dt).Firearm?.Pump ?? 0f);
             }
@@ -437,6 +437,43 @@ public sealed class FirearmTests
 
         Assert.AreEqual(1f, Pumped(3));
         Assert.AreEqual(0f, Pumped(0));
+    }
+
+    /// <summary>
+    /// ショットガンはポンプアクション: 撃っても次の弾は自分では入らない。先台を後ろいっぱいまで引いて薬莢を出し、前まで押して初めて次が撃てる。
+    /// その往復は、反動を受け止めた後に、見て分かる長さで起きる。
+    /// </summary>
+    [TestMethod]
+    public void TheShotgun_IsPumpAction()
+    {
+        using var game = Match(WeaponKind.Shotgun, new Shooter());
+        var gun = game.Weapons.First(w => w.Firearm is not null).Firearm!;
+        var shots = new List<float>();
+        var events = new List<(FirearmEventKind Kind, float At)>();
+        for (var i = 0; i < 4 * 240 && shots.Count < 3; i++)
+        {
+            var (open, ready) = (gun.Action, gun.Chambered && !gun.Spent);
+            game.Step(default, Dt);
+            var t = i * Dt;
+            if (game.Shots.Count > 0)
+            {
+                Assert.IsTrue(ready && open <= 0.02f, "fires only with the fore-end home and a live shell");
+                Assert.IsTrue(gun.Spent, "the empty case stays in the chamber until the fore-end is pulled");
+                shots.Add(t);
+            }
+
+            events.AddRange(game.FirearmEvents.Where(e => e.Kind is FirearmEventKind.ActionBack or FirearmEventKind.ActionForward).Select(e => (e.Kind, t)));
+        }
+
+        Assert.HasCount(3, shots);
+        for (var n = 1; n < shots.Count; n++)
+        {
+            var between = events.Where(e => e.At > shots[n - 1] && e.At <= shots[n]).ToList();
+            CollectionAssert.AreEqual(new[] { FirearmEventKind.ActionBack, FirearmEventKind.ActionForward }, between.Select(e => e.Kind).ToArray());
+            Assert.IsGreaterThan(0.2f, between[0].At - shots[n - 1], "the recoil is taken first, then the pull");
+            Assert.IsGreaterThan(0.12f, between[1].At - between[0].At);
+            Assert.IsLessThan(1.2f, shots[n] - shots[n - 1]);
+        }
     }
 
     /// <summary>弾倉を差した後、引く前に殴りで手順が切れても、また引きに行く（撃てないまま固まらない）。</summary>

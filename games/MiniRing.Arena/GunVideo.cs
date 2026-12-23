@@ -93,6 +93,7 @@ internal sealed class GunVideo(int width, int height, int fps)
         var instances = new List<PrimitiveInstance>();
         var lines = new List<DebugLine>();
         var (nextFrame, slowUntil, endAt, lastShot, lastFired) = (0f, -1f, 26f, 0f, 0f);
+        var pumpUntil = -1f;
         for (var step = 0; step * Dt < endAt; step++)
         {
             var t = step * Dt;
@@ -115,6 +116,7 @@ internal sealed class GunVideo(int width, int height, int fps)
                 if (script.Fired == 1)
                 {
                     slowUntil = t + 0.16f; // 初めの 1 発だけスロー
+                    pumpUntil = kind == WeaponKind.Shotgun ? t + 0.5f : -1f; // 続けて、先台を引いて戻すまで
                 }
 
                 if (script.Fired >= first + second)
@@ -134,11 +136,12 @@ internal sealed class GunVideo(int width, int height, int fps)
                 continue;
             }
 
-            var slow = t < slowUntil ? 8f : 1f;
+            var pumping = t >= slowUntil && t < pumpUntil;
+            var slow = t < slowUntil ? 8f : pumping ? 4f : 1f;
             nextFrame += 1f / (fps * slow);
             var gun = game.FirearmSenseOf(game.Player);
-            var label = script.Fired >= first && !script.Reloaded ? "装填" : t < 1.6f ? "構え・狙い" : slow > 1f ? "射撃（8 倍スロー）" : "射撃";
-            Render(game, renderer, sink, instances, lines, script.Reloading || (script.Fired >= first && !script.Reloaded && t > lastFired + 0.3f), script.Reloaded,
+            var label = script.Fired >= first && !script.Reloaded ? "装填" : t < 1.6f ? "構え・狙い" : pumping ? "先台を引いて戻す（4 倍スロー）" : slow > 1f ? "射撃（8 倍スロー）" : "射撃";
+            Render(game, renderer, sink, instances, lines, script.Reloading || (script.Fired >= first && !script.Reloaded && t > lastFired + 0.3f), script.Reloaded, pumping,
                 $"{name}　{label}", gun is { } g ? string.Create(CultureInfo.InvariantCulture, $"残り {g.Rounds}{(g.Chambered ? " ＋ 薬室 1" : "")}") : "銃を放した");
             frames++;
         }
@@ -146,7 +149,7 @@ internal sealed class GunVideo(int width, int height, int fps)
         Console.WriteLine($"{name}: 撃った {script.Fired}、込め直し {(script.Reloaded ? "済み" : "未")}、{endAt:0.0} s");
     }
 
-    private void Render(BoxingGame game, HeadlessRenderer renderer, Stream sink, List<PrimitiveInstance> instances, List<DebugLine> lines, bool hands, bool behind, string title, string status)
+    private void Render(BoxingGame game, HeadlessRenderer renderer, Stream sink, List<PrimitiveInstance> instances, List<DebugLine> lines, bool hands, bool behind, bool close, string title, string status)
     {
         BoxingRenderer.Fill(game, showTargetGhosts: false, instances, lines);
         var chest = game.Player.ChestPosition;
@@ -156,6 +159,7 @@ internal sealed class GunVideo(int width, int height, int fps)
             ? (chest + (facing * 0.95f) + (side * 0.85f) + new Vector3(0f, 0.12f, 0f), chest + (facing * 0.22f) - new Vector3(0f, 0.1f, 0f))
             : behind
                 ? (chest - (facing * 1.15f) - (side * 0.75f) + new Vector3(0f, 0.4f, 0f), chest + (facing * 1.2f))
+                : close ? (chest + (facing * 0.75f) + (side * 1.05f) + new Vector3(0f, 0.2f, 0f), chest + (facing * 0.42f) + new Vector3(0f, 0.05f, 0f))
                 : (chest + (facing * 0.75f) + (side * 1.9f) + new Vector3(0f, 0.15f, 0f), chest + (facing * 0.6f) - new Vector3(0f, 0.05f, 0f));
         var (vp, displayEye) = DisplaySpace.Standard.Camera(eye, target, Vector3.UnitY, 45f * MathF.PI / 180f, (float)width / height, 0.02f, 30f);
         ScreenTextDraw[] text = [new(title, new Vector2(40f, 40f), 36f, White, TextAnchor.Left), new(status, new Vector2(40f, 88f), 28f, Gold, TextAnchor.Left)];
