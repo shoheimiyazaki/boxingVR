@@ -45,6 +45,7 @@ public static class ContactPairs
         0 => null,
         BoxerAnatomy.Iron => Stuff.Metal,
         BoxerAnatomy.Wood => Stuff.Wood,
+        _ when SiteSound.IsStructure(material) => Stuff.Wood, // 石の鳴りの組は無い: 響かず乾いた「ゴッ」の木がいちばん近い（重い当たりは SiteSound が鳴らす）
         BoxerAnatomy.RedGlove or BoxerAnatomy.BlueGlove or BoxerAnatomy.RedGloveThumb or BoxerAnatomy.BlueGloveThumb or BoxerAnatomy.GloveTrim or BoxerAnatomy.Padding or BoxerAnatomy.Boot => Stuff.Leather,
         _ => Stuff.Flesh,
     };

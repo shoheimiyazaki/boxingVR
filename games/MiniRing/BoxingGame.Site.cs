@@ -51,7 +51,17 @@ public sealed partial class BoxingGame
         public VenueSwing Swing { get; } = swing;
         public Weapon Ball { get; } = ball;
         public int Anchor { get; } = anchor;
-        public Vector3 Pivot { get; } = pivot;
+
+        /// <summary>吊り点の今の位置と速さ（クレーンが旋回しなければ動かない）、振る向き（旋回と一緒に回る）。</summary>
+        public Vector3 Pivot { get; set; } = pivot;
+        public Vector3 PivotVelocity { get; set; }
+        public Vector3 Along { get; set; } = swing.DirectionVector;
+
+        /// <summary>旋回の始めの吊り点と、今の角 [度]・何番目の行き先か・着いてから待った長さ [s]。</summary>
+        public Vector3 Home { get; } = pivot;
+        public float Yaw { get; set; }
+        public int Heading { get; set; }
+        public float Waited { get; set; }
 
         /// <summary>吊り具が球に付く点（球の座標）。</summary>
         public Vector3 Hook { get; } = hook;
@@ -75,7 +85,7 @@ public sealed partial class BoxingGame
     private SwingView ViewOf(SwingRuntime s)
     {
         var state = _world.GetState(s.Ball.Body.BodyId);
-        return new SwingView(s.Swing, s.Pivot, state.Position, state.LinearVelocity, _world.GetMass(s.Ball.Body.BodyId), s.Swing.Radius, SwingEnergy(s));
+        return new SwingView(s.Swing, s.Pivot, state.Position, state.LinearVelocity, _world.GetMass(s.Ball.Body.BodyId), s.Swing.Radius, SwingEnergy(s), s.PivotVelocity, s.Yaw);
     }
 
     /// <summary>
@@ -88,6 +98,7 @@ public sealed partial class BoxingGame
         _wallWelds.Clear();
         _hazards = null;
         Terrain.Breakable = null;
+        BuildCollapse(null, surface);
         if (venue is null)
         {
             return;
@@ -113,8 +124,10 @@ public sealed partial class BoxingGame
             _wallWelds.Add(weld);
         }
 
+        BuildCollapse(venue.Collapse, surface);
+
         // 壁・床の板は足の下の面でもある（Terrain の壊れる面: 削り切れた・離れた板は面を失い、そこから下へ落ちる）。
-        Terrain.Breakable = _walls.Count > 0 ? new WallSurfaces(_world, _walls, _wallWelds) : null;
+        Terrain.Breakable = _walls.Count + _loads.Count > 0 ? new WallSurfaces(this, _world, _walls, _wallWelds) : null;
 
         foreach (var swing in venue.Swings ?? [])
         {
@@ -133,14 +146,20 @@ public sealed partial class BoxingGame
     /// <summary>
     /// 会場の壁・床の板の今の当たりの箱の上面を、足の下の面として <see cref="Terrain"/> へ渡す（物理の当たりと同じ箱を読む: 見えない箱で立たせない・箱の無い所を床と読まない）。
     /// 削り切れた板（セルが 1 つも残らない）・留めが切れて支えを離れた板と、つながりが切れて別の剛体になった塊（<see cref="Weapons"/> の破片）は面を持たない。
+    /// 崩れて落ち、止まった物（<see cref="VenueCollapse"/>）の上面も同じ面（上に乗れる段になる）。
     /// 材質は板の材質に依らずコンクリート（床の衝撃の潰し方の値: 近道、docs/DEBT.md「解体現場」）。
     /// </summary>
-    private sealed class WallSurfaces(PhysicsWorld world, List<Weapon> walls, List<int> welds) : Terrain.ISurfaceSource
+    private sealed class WallSurfaces(BoxingGame game, PhysicsWorld world, List<Weapon> walls, List<int> welds) : Terrain.ISurfaceSource
     {
-        public int Count => walls.Count;
+        public int Count => walls.Count + game._loads.Count;
 
         public bool TryGet(int i, out (Vector3 Center, Vector3 Half, Quaternion Inverse, float Y, SurfaceMaterial Material) box)
         {
+            if (i >= walls.Count)
+            {
+                return game.RestingSurface(game._loads[i - walls.Count], out box);
+            }
+
             var body = walls[i].Body;
             if (body.Grid.FilledCount == 0 || !world.HasConstraint(welds[i]))
             {
@@ -156,21 +175,23 @@ public sealed partial class BoxingGame
         }
     }
 
-    /// <summary>振りのエネルギー [J]: 球の運動エネルギーと、いちばん低い所（吊り点の L 下）からの位置エネルギー。</summary>
+    /// <summary>振りのエネルギー [J]: 球の運動エネルギー（吊り点から見た速さ）と、いちばん低い所（吊り点の L 下）からの位置エネルギー。</summary>
     private float SwingEnergy(SwingRuntime s)
     {
         var state = _world.GetState(s.Ball.Body.BodyId);
         var mass = _world.GetMass(s.Ball.Body.BodyId);
         var height = s.Swing.Length + (state.Position.Y - s.Pivot.Y);
-        return (0.5f * mass * state.LinearVelocity.LengthSquared()) + (mass * MathF.Abs(_world.Gravity.Y) * MathF.Max(0f, height));
+        return (0.5f * mass * (state.LinearVelocity - s.PivotVelocity).LengthSquared()) + (mass * MathF.Abs(_world.Gravity.Y) * MathF.Max(0f, height));
     }
 
     /// <summary>歩の前: クレーンの運転（振りのエネルギーを保つ振れ幅のエネルギーへ、モーターの上限までで寄せる）と、ボットが読む鉄球の先読みを作り直す印。</summary>
     private void AdvanceSite(float dt)
     {
         _hazards = null;
+        AdvanceCollapse(dt);
         foreach (var s in _swings)
         {
+            AdvanceSlew(s, dt);
             if (s.Swing.Power <= 0f)
             {
                 continue;
@@ -186,10 +207,11 @@ public sealed partial class BoxingGame
                 continue;
             }
 
-            // 振る向きの速さ u と、それに直角な水平の速さ（横揺れ）w。
-            var along = s.Swing.DirectionVector;
-            var u = Vector3.Dot(state.LinearVelocity, along);
-            var sideways = (state.LinearVelocity with { Y = 0f }) - (along * u);
+            // 吊り点から見た、振る向きの速さ u と、それに直角な水平の速さ（横揺れ）w（旋回で一緒に動く分は揺れではない）。
+            var along = s.Along;
+            var swing = state.LinearVelocity - s.PivotVelocity;
+            var u = Vector3.Dot(swing, along);
+            var sideways = (swing with { Y = 0f }) - (along * u);
             var share = Math.Clamp((target - SwingEnergy(s)) / (SwingEnergyBand * target), -1f, 1f);
             var hookForce = mass * MathF.Abs(_world.Gravity.Y) * SwingHookTravel / s.Swing.Length; // フックを横へずらして出せる力の上限
             var drive = along * (share * CraneForce(u, hookForce, s.Swing.Power));
@@ -197,6 +219,38 @@ public sealed partial class BoxingGame
             var antiSway = w < 1e-6f ? Vector3.Zero : sideways * (-CraneForce(w, hookForce, s.Swing.Power) / w); // 横揺れ止め: 同じ上限で横の揺れを抜く
             _world.ApplyLinearImpulse(id, (drive + antiSway) * dt);
         }
+    }
+
+    /// <summary>
+    /// クレーンの旋回（<see cref="VenueSlew"/>）: 吊り点を軸のまわりに、種から引いた角へ一定の速さで回し、着いたら種から引いた長さだけ待つ。球は吊り具に引かれて付いてくる
+    /// （横へ振れた分は横揺れ止めが抜く）。始め・休みの間は止まる。
+    /// </summary>
+    private void AdvanceSlew(SwingRuntime s, float dt)
+    {
+        if (s.Swing.Slew is not { } slew)
+        {
+            return;
+        }
+
+        var (degrees, dwell) = slew.Target(_seed + _round, s.Heading);
+        var turn = MachinesRunning ? Math.Clamp(degrees - s.Yaw, -slew.Speed * dt, slew.Speed * dt) : 0f;
+        s.Yaw += turn;
+        if (turn == 0f && MachinesRunning)
+        {
+            s.Waited += dt;
+            if (s.Waited >= dwell)
+            {
+                (s.Heading, s.Waited) = (s.Heading + 1, 0f);
+            }
+        }
+
+        var axis = _ring.SurfaceCenter + new Vector3(slew.Center[0], 0f, slew.Center[1]);
+        var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Yaw * (MathF.PI / 180f));
+        var next = Vector3.Transform(s.Home - axis, rotation) + axis;
+        s.PivotVelocity = (next - _world.GetState(s.Anchor).Position) / dt; // 次の歩の終わりに行き先へ届く速さ（ずれが溜まらない）
+        _world.SetKinematicVelocity(s.Anchor, s.PivotVelocity, Vector3.Zero);
+        s.Pivot = next;
+        s.Along = Vector3.Transform(s.Swing.DirectionVector, rotation);
     }
 
     /// <summary>
@@ -217,7 +271,7 @@ public sealed partial class BoxingGame
                 _world.TranslateBody(id, -error);
                 var radial = Vector3.Normalize(-lever);
                 var hookVelocity = state.LinearVelocity + Vector3.Cross(state.AngularVelocity, lever);
-                _world.SetLinearVelocity(id, state.LinearVelocity - (radial * Vector3.Dot(hookVelocity, radial)));
+                _world.SetLinearVelocity(id, state.LinearVelocity - (radial * Vector3.Dot(hookVelocity - s.PivotVelocity, radial)));
             }
         }
     }
@@ -238,16 +292,16 @@ public sealed partial class BoxingGame
     }
 
     /// <summary>折れた・崩れた物のどの塊を元の剛体に残すか（<c>SplitDisconnectedWeapons</c>）: 床に立てた壁は、格子の底の真ん中（床に載っている所）に近い塊。それ以外は null（いちばん大きい塊）。</summary>
-    private static Vector3? FootingOf(Weapon weapon) =>
-        weapon.Kind == WeaponKind.Wall && !weapon.IsPiece ? new Vector3(0f, -weapon.Body.Grid.HalfExtents.Y, 0f) : null;
+    private Vector3? FootingOf(Weapon weapon) =>
+        weapon.Kind == WeaponKind.Wall && !weapon.IsPiece && _walls.Contains(weapon) ? new Vector3(0f, -weapon.Body.Grid.HalfExtents.Y, 0f) : null;
 
     private HazardField? _hazards;
 
     /// <summary>ボットが読む、迫る鉄球の先読み（<see cref="HazardField"/>）。この歩で初めて読むときに作る（全員で同じ物）。鉄球の無い会場では null。</summary>
-    private HazardField? HazardsNow() => _swings.Count == 0 && _presses.Count == 0 && _trains.Count == 0 ? null : _hazards ??= HazardField.Forecast(Swings, _world.Gravity, Presses, Trains);
+    private HazardField? HazardsNow() => _swings.Count == 0 && _presses.Count == 0 && _trains.Count == 0 && _loads.Count == 0 ? null : _hazards ??= HazardField.Forecast(Swings, _world.Gravity, Presses, Trains, Loads);
 }
 
 /// <summary>
-/// 鉄球 1 つの今の様子（描画・試験・ボットの読み）: 会場の値、吊り点、球の中心と速さ [m/s]、質量 [kg]、半径 [m]、振りのエネルギー [J]。
+/// 鉄球 1 つの今の様子（描画・試験・ボットの読み）: 会場の値、吊り点、球の中心と速さ [m/s]、質量 [kg]、半径 [m]、振りのエネルギー [J]、吊り点の速さ [m/s] と旋回の角 [度]。
 /// </summary>
-public readonly record struct SwingView(VenueSwing Swing, Vector3 Pivot, Vector3 Center, Vector3 Velocity, float Mass, float Radius, float Energy);
+public readonly record struct SwingView(VenueSwing Swing, Vector3 Pivot, Vector3 Center, Vector3 Velocity, float Mass, float Radius, float Energy, Vector3 PivotVelocity = default, float Yaw = 0f);

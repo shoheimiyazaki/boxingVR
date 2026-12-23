@@ -175,20 +175,7 @@ public sealed class TrainState
     public static float ScheduledGateTime(VenueTrain train, int seed, int k)
     {
         ArgumentNullException.ThrowIfNull(train);
-        return train.FirstAt + (k * train.Interval) + (train.Jitter * ((2f * Unit(seed, k)) - 1f));
-    }
-
-    /// <summary>種と k から決まる [0, 1) の数（分割ミックス。時計・種なしの乱数を使わない）。</summary>
-    private static float Unit(int seed, int k)
-    {
-        unchecked
-        {
-            var z = ((ulong)(uint)seed * 0x9E3779B97F4A7C15UL) + ((ulong)(uint)k * 0xBF58476D1CE4E5B9UL) + 0x94D049BB133111EBUL;
-            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-            z ^= z >> 31;
-            return (float)((z >> 40) / (double)(1UL << 24));
-        }
+        return train.FirstAt + (k * train.Interval) + (train.Jitter * ((2f * SeededUnit.At(seed, k)) - 1f));
     }
 
     /// <summary>1 歩進める。</summary>

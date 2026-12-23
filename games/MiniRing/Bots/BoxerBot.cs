@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 131; // 131: 迫る物の先読みに電車（接近の手がかり: ベル・ヘッドライトが出ている電車だけ。HazardField.TrainHorizon・割り引き 6 s）を入れる（段 S2 駅のホーム、枝 claude/confident-wescoff-b84f53）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 132; // 132（枝 claude/demolition-hazards）: 迫る物の先読みに崩れる物（前触れの見えている物・落ちている物だけ）と、旋回する鉄球の吊り点の速さを入れる。崩れも旋回も無い試合は変わらない。131: 迫る物の先読みに電車（接近の手がかり: ベル・ヘッドライトが出ている電車だけ。HazardField.TrainHorizon・割り引き 6 s）を入れる（段 S2 駅のホーム、枝 claude/confident-wescoff-b84f53）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

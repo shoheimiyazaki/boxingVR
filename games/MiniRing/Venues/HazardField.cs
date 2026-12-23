@@ -55,24 +55,30 @@ public sealed class HazardField
     /// <summary>先読みした電車の 1 点: 箱（中心・半分の大きさ・向き）とその時の重み（時間の割り引き × 運動エネルギーの危なさ）。</summary>
     private readonly record struct TrainSample(Vector3 Center, Vector3 Half, Quaternion Inverse, float Weight);
 
+    /// <summary>先読みした崩れる物の 1 点: 箱（中心・半分の大きさ・向きの逆）とその時の重み（運動エネルギーの危なさ × 時間の割り引き）。</summary>
+    private readonly record struct LoadSample(Vector3 Center, Vector3 Half, Quaternion Inverse, float Weight);
+
+    private readonly LoadSample[] _loads;
     private readonly Sample[] _samples;
     private readonly PlateSample[] _plates;
     private readonly TrainSample[] _trains;
 
-    private HazardField(Sample[] samples, PlateSample[] plates, TrainSample[] trains)
+    private HazardField(Sample[] samples, PlateSample[] plates, TrainSample[] trains, LoadSample[] loads)
     {
+        _loads = loads;
         _samples = samples;
         _plates = plates;
         _trains = trains;
     }
 
     /// <summary>先読みした点の数（試験用）。</summary>
-    public int Count => _samples.Length + _plates.Length + _trains.Length;
+    public int Count => _samples.Length + _plates.Length + _trains.Length + _loads.Length;
 
     /// <summary>
     /// 鉄球の今の様子 <paramref name="swings"/> から、通り道を先読みする（重力 <paramref name="gravity"/>）。
     /// </summary>
-    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity, IReadOnlyList<PressView>? presses = null, IReadOnlyList<TrainView>? trains = null)
+    public static HazardField Forecast(IReadOnlyList<SwingView> swings, Vector3 gravity, IReadOnlyList<PressView>? presses = null, IReadOnlyList<TrainView>? trains = null,
+        IReadOnlyList<LoadView>? loads = null)
     {
         ArgumentNullException.ThrowIfNull(swings);
         var steps = (int)MathF.Round(Horizon / ForecastStep);
@@ -82,6 +88,7 @@ public sealed class HazardField
             var length = Vector3.Distance(s.Center, s.Pivot);
             var position = s.Center;
             var velocity = s.Velocity;
+            var pivot = s.Pivot;
             for (var k = 0; k <= steps; k++)
             {
                 var t = k * ForecastStep;
@@ -91,8 +98,9 @@ public sealed class HazardField
 
                 // 振り子を 1 刻み進める: 重力で速さを変え、吊り具の長さの球面へ戻し、速さは動いた分から（半陰的）。
                 var next = position + ((velocity + (gravity * ForecastStep)) * ForecastStep);
-                var arm = next - s.Pivot;
-                next = s.Pivot + (arm * (length / MathF.Max(arm.Length(), 1e-6f)));
+                pivot += s.PivotVelocity * ForecastStep; // 旋回しているクレーンの吊り点（止まっていれば動かない）
+                var arm = next - pivot;
+                next = pivot + (arm * (length / MathF.Max(arm.Length(), 1e-6f)));
                 velocity = (next - position) / ForecastStep;
                 position = next;
             }
@@ -140,8 +148,70 @@ public sealed class HazardField
             }
         }
 
-        return new HazardField([.. samples], [.. plates], [.. forecastTrains]);
+        var falls = new List<LoadSample>();
+        foreach (var load in loads ?? [])
+        {
+            ForecastLoad(load, gravity, steps, falls);
+        }
+
+        return new HazardField([.. samples], [.. plates], [.. forecastTrains], [.. falls]);
     }
+
+    /// <summary>
+    /// 崩れる物の先読み: 前触れの見えている物（支えが下がり傾き、粉がこぼれている）と、離れて動いている物だけ。いつ離れるかは見えないので、前触れの間は「今離れる」とみなす（危ない側）。
+    /// いちばん低い角が床に載っていれば、その角のまわりに倒れる棒（θ'' = (3/4) g/L · sin θ、L は角から中心まで）、載っていなければ自由に落ちる箱として進める。
+    /// </summary>
+    private static void ForecastLoad(LoadView load, Vector3 gravity, int steps, List<LoadSample> into)
+    {
+        var speed = load.Velocity.Length();
+        if (load.Phase == LoadPhase.Held || (load.Phase == LoadPhase.Released && speed < LoadStill))
+        {
+            return;
+        }
+
+        var g = gravity.Length();
+        var (center, orientation) = (load.StartCenter, load.StartOrientation);
+        var velocity = load.Phase == LoadPhase.Released ? load.Velocity : Vector3.Zero;
+        var pivot = load.Supported ? LoadView.LowestPoint(center, orientation, load.Half) : center;
+        var arm = center - pivot;
+        var length = arm.Length();
+        var lean = new Vector3(arm.X, 0f, arm.Z);
+        var topples = load.Supported && lean.Length() > 1e-4f;
+        if (load.Supported && !topples)
+        {
+            return; // 床に平らに載っている
+        }
+
+        var axis = topples ? Vector3.Normalize(Vector3.Cross(Vector3.UnitY, lean)) : Vector3.UnitY;
+        var rate = topples ? Vector3.Dot(Vector3.Cross(arm, velocity), axis) / (length * length) : 0f;
+        for (var k = 0; k <= steps; k++)
+        {
+            var pace = topples ? rate * length : velocity.Length();
+            var weight = (1f - MathF.Exp(-0.5f * load.Mass * pace * pace / EnergyScale)) * MathF.Exp(-k * ForecastStep / Discount);
+            into.Add(new LoadSample(center, load.Half, Quaternion.Conjugate(orientation), weight));
+            if (topples)
+            {
+                var angle = MathF.Atan2(new Vector2(arm.X, arm.Z).Length(), arm.Y);
+                if (angle > 0.5f * MathF.PI)
+                {
+                    return; // 倒れきった
+                }
+
+                rate += 0.75f * g / length * MathF.Sin(angle) * ForecastStep;
+                var turn = Quaternion.CreateFromAxisAngle(axis, rate * ForecastStep);
+                arm = Vector3.Transform(arm, turn);
+                (center, orientation) = (pivot + arm, Quaternion.Normalize(turn * orientation));
+            }
+            else
+            {
+                velocity += gravity * ForecastStep;
+                center += velocity * ForecastStep;
+            }
+        }
+    }
+
+    /// <summary>離れた物が止まったと見る速さ [m/s]。</summary>
+    private const float LoadStill = 0.3f;
 
     /// <summary>上がりきって待つ板が、次に下り始めるまでの時間 [s]（予告のランプが点いていればその残り、そうでなければ次の周期の予告の後）。</summary>
     private static float TimeToFire(PressView press) =>
@@ -220,6 +290,26 @@ public sealed class HazardField
             worst = MathF.Max(worst, MathF.Exp(-d2 / (Clearance * Clearance)) * train.Weight);
         }
 
+        // 崩れる物の箱: 体の柱の点から、箱の中心までの、辺ごとに（半分の大きさ ＋ Clearance）で測った隔たり u。箱の表面からの距離で測ると、大きな板の下のどこでも同じ危なさになって
+        // 逃げる向きが出ない: 中ほどほど出るのに時間が要る（危ない）ので、中心で 1・縁から Clearance の所で e⁻¹ になる e^(−u²) を使う。
+        foreach (var load in _loads)
+        {
+            if (load.Weight <= worst)
+            {
+                continue;
+            }
+
+            for (var k = 0; k <= LoadColumnSteps; k++)
+            {
+                var point = new Vector3(p.X, standY + ColumnLow + ((ColumnHigh - ColumnLow) * k / LoadColumnSteps), p.Z);
+                var u = Vector3.Transform(point - load.Center, load.Inverse) / (load.Half + new Vector3(Clearance));
+                worst = MathF.Max(worst, MathF.Exp(-u.LengthSquared()) * load.Weight);
+            }
+        }
+
         return worst;
     }
+
+    /// <summary>体の柱を見る点の数 − 1（すねから頭まで 0.43 m おき: 板の厚さ ＋ <see cref="Clearance"/> の幅より細かい）。</summary>
+    private const int LoadColumnSteps = 4;
 }

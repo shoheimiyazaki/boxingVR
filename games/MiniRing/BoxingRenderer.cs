@@ -67,6 +67,7 @@ public static class BoxingRenderer
         AddBelts(game, instances); // 動くベルトの桟
         AddPresses(game, instances); // 動くプレスの板と予告のランプ
         AddTrains(game, instances); // 線路を走る電車とホームの警報灯（段 S2）
+        AddCraneArms(game, instances);
         AddSwingCables(game, instances); // 鉄球の吊り具（球そのものはボクセルの物として描く）
         var roomStart = instances.Count;
         if (game.HasRing && !game.FlatBodies)
@@ -309,6 +310,35 @@ public static class BoxingRenderer
     }
 
     private static readonly Vector4 CableColor = new(0.12f, 0.12f, 0.13f, 1f);
+    private static readonly Vector4 CraneColor = new(0.95f, 0.75f, 0.15f, 1f);
+
+    /// <summary>
+    /// 旋回するクレーンの腕（<see cref="Venues.VenueSlew"/>）: 旋回の軸から吊り点の上まで。見せ方の Movers に鉄球の名前があればその形（軸の真下・リングの面の高さが原点、向きは旋回の角）、
+    /// 無ければ箱 1 本。描画だけ。
+    /// </summary>
+    private static void AddCraneArms(BoxingGame game, List<PrimitiveInstance> instances)
+    {
+        foreach (var view in game.Swings)
+        {
+            if (view.Swing.Slew is not { } slew)
+            {
+                continue;
+            }
+
+            var axis = game.Ring.SurfaceCenter + new Vector3(slew.Center[0], 0f, slew.Center[1]);
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, view.Yaw * (MathF.PI / 180f));
+            if (Venues.VenueStage.Move(game.Staging, view.Swing.Name, axis, turn, instances))
+            {
+                continue;
+            }
+
+            var top = axis with { Y = view.Pivot.Y + 0.6f };
+            var tip = view.Pivot with { Y = top.Y };
+            var arm = tip - top;
+            instances.Add(new PrimitiveInstance(PrimitiveKind.Cube,
+                Matrix4x4.CreateScale(new Vector3(0.6f, 0.6f, arm.Length())) * Matrix4x4.CreateRotationY(MathF.Atan2(arm.X, arm.Z)) * Matrix4x4.CreateTranslation((top + tip) * 0.5f), Vector3.Zero, CraneColor));
+        }
+    }
 
     /// <summary>鉄球の吊り具（吊り点から球の上の面までのワイヤー、太さ 3 cm）。描画だけ。</summary>
     private static void AddSwingCables(BoxingGame game, List<PrimitiveInstance> instances)

@@ -2204,6 +2204,7 @@ public sealed partial class BoxingGame
 
         _recentCuts.Add(hit);
         Snapped(weapon, hit.SnappedA);
+        NoteSiteHit(weapon, victim, part, hit);
         if (HolderOf(weapon) == victim && part.FragmentOf is null)
         {
             SelfTouches.Add(new SelfTouchEvent(victim, weapon, part.Kind, hit.RemovedB.Count, hit.Point));
@@ -3079,6 +3080,8 @@ public sealed partial class BoxingGame
         }
 
         SpawnChunks(_chunks, Vector3.Zero);
+        NoteCrumble(hit.Point, a, hit.RemovedA);
+        NoteCrumble(hit.Point, b, hit.RemovedB);
         materials.AddRange(_chips.Select(c => c.Material));
         materials.AddRange(_chunks.SelectMany(c => c.Cells.Select(cell => cell.Material)));
         var grains = new ShatterGrain[materials.Count];

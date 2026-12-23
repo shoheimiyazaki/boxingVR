@@ -34,7 +34,7 @@ internal static class VenueBout
         var bouts = o.Int("bouts", 6, min: 1);
         var seconds = o.Float("seconds", 60f, min: 1f);
         var baseSeed = o.Int("seed", 1);
-        var blind = o.Get("blind") is not null;
+        var blind = o.Get("blind") is { } hide ? hide == "hazards" ? Hidden.Hazards : Hidden.Terrain : Hidden.None;
         Verbose = o.Get("verbose") is not null;
         Frames = o.Get("frames")?.Split(',');
         var tallies = new List<Tally>();
@@ -47,14 +47,17 @@ internal static class VenueBout
 
         var total = tallies.Aggregate(new Tally(0, 0, 0, 0, 0, 0, 0, 0, []), (a, t) => a.Add(t));
         var summary = string.Create(CultureInfo.InvariantCulture,
-            $"{venue.Id} {red} vs {blue} {bouts} 試合 × {seconds:0} s{(blind ? "（地形を読まない）" : "")}: 立っていて自分から落ちた {total.SelfFalls}・体が流れて落ちた {total.GlideFalls}・倒れていて転げ落ちた {total.DownFalls}・押し出されて落ちた {total.PushedFalls}・落ちて死んだ {total.FallDeaths}・打たれて死んだ {total.OtherDeaths}・ラウンド {total.Rounds}");
+            $"{venue.Id} {red} vs {blue} {bouts} 試合 × {seconds:0} s{(blind switch { Hidden.Terrain => "（地形を読まない）", Hidden.Hazards => "（迫る物だけ読まない）", _ => "" })}: 立っていて自分から落ちた {total.SelfFalls}・体が流れて落ちた {total.GlideFalls}・倒れていて転げ落ちた {total.DownFalls}・押し出されて落ちた {total.PushedFalls}・落ちて死んだ {total.FallDeaths}・打たれて死んだ {total.OtherDeaths}・ラウンド {total.Rounds}");
         Console.WriteLine(summary);
+        Console.WriteLine($"  仕掛け（鉄球・崩れた物・壁）: {total.Injuries.Line()}");
         if (o.Get("out") is { } path)
         {
             var sb = new StringBuilder();
             sb.AppendLine(CultureInfo.InvariantCulture, $"# 足場の会場の試合（venuebout、{PhysicsVersions.Label}）");
             sb.AppendLine();
             sb.AppendLine(summary);
+            sb.AppendLine();
+            sb.AppendLine(CultureInfo.InvariantCulture, $"仕掛け（鉄球・崩れた物・壁）: {total.Injuries.Line()}");
             sb.AppendLine();
             sb.AppendLine("| 種 | ラウンド | 立っていて自分から落ちた | 体が流れて落ちた | 倒れていて転げ落ちた | 押し出されて落ちた | 落ちて死んだ | 打たれて死んだ | 決着 |");
             sb.AppendLine("|---|---|---|---|---|---|---|---|---|");
@@ -74,11 +77,33 @@ internal static class VenueBout
     /// <summary>1 試合の数え。</summary>
     internal sealed record Tally(int Seed, int Rounds, int SelfFalls, int GlideFalls, int DownFalls, int PushedFalls, int FallDeaths, int OtherDeaths, List<string> Calls)
     {
-        public Tally Add(Tally t) => new(0, Rounds + t.Rounds, SelfFalls + t.SelfFalls, GlideFalls + t.GlideFalls, DownFalls + t.DownFalls, PushedFalls + t.PushedFalls, FallDeaths + t.FallDeaths, OtherDeaths + t.OtherDeaths, []);
+        public Injury Injuries { get; init; } = new();
+
+        public Tally Add(Tally t) => new Tally(0, Rounds + t.Rounds, SelfFalls + t.SelfFalls, GlideFalls + t.GlideFalls, DownFalls + t.DownFalls, PushedFalls + t.PushedFalls, FallDeaths + t.FallDeaths, OtherDeaths + t.OtherDeaths, []) { Injuries = Injuries.Add(t.Injuries) };
 
         public string Line() => string.Create(CultureInfo.InvariantCulture,
-            $"種 {Seed}: ラウンド {Rounds}・立っていて自分から落ちた {SelfFalls}・体が流れて落ちた {GlideFalls}・倒れていて転げ落ちた {DownFalls}・押し出されて落ちた {PushedFalls}・落ちて死んだ {FallDeaths}・打たれて死んだ {OtherDeaths}  {string.Join("; ", Calls)}");
+            $"種 {Seed}: ラウンド {Rounds}・立っていて自分から落ちた {SelfFalls}・体が流れて落ちた {GlideFalls}・倒れていて転げ落ちた {DownFalls}・押し出されて落ちた {PushedFalls}・落ちて死んだ {FallDeaths}・打たれて死んだ {OtherDeaths}  {string.Join("; ", Calls)}")
+            + (Injuries.Blows > 0 ? $"\n    仕掛け: {Injuries.Line()}" : "");
     }
+
+    /// <summary>
+    /// 会場の仕掛けの怪我: 仕掛けの当たり（<see cref="BoxingGame.SiteHits"/> のうち仕事が <see cref="BlowEnergy"/> 以上。同じ人・同じ物は <see cref="BlowGap"/> 秒に 1 つ）と、
+    /// その当たりから <see cref="InjuryWindow"/> 秒の間に起きた骨折・切断・死。比べるための、当たりと関わらない骨折・切断も数える。
+    /// </summary>
+    internal sealed record Injury(int Warned = 0, int Blows = 0, int Bones = 0, int Severs = 0, int Deaths = 0, int OtherBones = 0, int OtherSevers = 0, string Names = "")
+    {
+        public Injury Add(Injury t) => new(Warned + t.Warned, Blows + t.Blows, Bones + t.Bones, Severs + t.Severs, Deaths + t.Deaths, OtherBones + t.OtherBones, OtherSevers + t.OtherSevers,
+            string.Join(' ', new[] { Names, t.Names }.Where(n => n.Length > 0)));
+
+        public string Line() => $"崩れの前触れ {Warned}・当たり {Blows}・骨折 {Bones}・切断 {Severs}・死 {Deaths}（ほかの骨折 {OtherBones}・切断 {OtherSevers}） {Names}";
+    }
+
+    /// <summary>1 つの当たりと数える仕事の下限 [J]（重い拳の打撃の 1 発ほど。瓦礫をまたいで足に触れた程度は数えない）。</summary>
+    private const float BlowEnergy = 100f;
+
+    private const float BlowGap = 1f;
+
+    private const float InjuryWindow = 0.5f;
 
     /// <summary>落ちるたびに時刻・場所・体の状態を書き出す（<c>--verbose</c>）。</summary>
     private static bool Verbose { get; set; }
@@ -100,9 +125,9 @@ internal static class VenueBout
     /// 1 試合（<paramref name="seconds"/> 秒。決着のたびにラウンドを作り直す）を回して数える。<paramref name="blind"/> なら両者に足の下の面を見せない
     /// （リングの無い会場でも、見えないロープのある既定の場 <see cref="RingLayout.DrillBoxing"/> の中にいると思って動く）。
     /// </summary>
-    internal static Tally Bout(Venue venue, string red, string blue, int seed, float seconds, bool blind)
+    internal static Tally Bout(Venue venue, string red, string blue, int seed, float seconds, Hidden blind)
     {
-        IFighterControl Wrap(IFighterControl c) => blind ? new BlindControl(c) : c;
+        IFighterControl Wrap(IFighterControl c) => blind == Hidden.None ? c : new BlindControl(c, blind);
         var cpu = BotCatalog.Corners(blue);
         var corners = cpu with
         {
@@ -120,6 +145,17 @@ internal static class VenueBout
         var dead = new HashSet<Fighter>();
         var clock = 0f;
         game.Thrown += (_, victim) => lastPush[victim] = clock;
+        var injuries = new Injury();
+        game.LoadWarned += view =>
+        {
+            injuries = injuries with { Warned = injuries.Warned + 1 };
+            if (Verbose)
+            {
+                Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"    種 {seed} {clock,5:0.0}s 前触れ {view.Load.Name}"));
+            }
+        };
+        var lastBlow = new Dictionary<(Fighter, string), float>();
+        var counted = new HashSet<Fighter>();
         const float dt = 1f / 240f;
         var wasOver = false;
         for (; clock < seconds; clock += dt)
@@ -128,6 +164,45 @@ internal static class VenueBout
             foreach (var hit in game.RecentHits)
             {
                 lastPush[hit.Victim] = clock;
+            }
+
+            foreach (var hit in game.SiteHits)
+            {
+                if (hit.Energy < BlowEnergy)
+                {
+                    continue;
+                }
+
+                var fresh = clock - lastBlow.GetValueOrDefault((hit.Victim, hit.Name), -10f) > BlowGap;
+                lastBlow[(hit.Victim, hit.Name)] = clock;
+                if (fresh)
+                {
+                    injuries = injuries with { Blows = injuries.Blows + 1, Names = $"{injuries.Names} {hit.Name}".Trim() };
+                    if (Verbose)
+                    {
+                        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                            $"    種 {seed} {clock,5:0.0}s {(hit.Victim == game.Player ? "red" : "blue")} {hit.Name}（{hit.Mass:0} kg）が {hit.Part} に {hit.Speed:0.0} m/s・{hit.Impulse:0} N·s・{hit.Energy:0} J（{hit.Victim.State}）"));
+                    }
+                }
+            }
+
+            bool BySite(Fighter f) => game.StruckBySite(f, (int)(InjuryWindow / dt));
+            foreach (var bone in game.BrokenBones)
+            {
+                injuries = BySite(bone.Victim) ? injuries with { Bones = injuries.Bones + 1 } : injuries with { OtherBones = injuries.OtherBones + 1 };
+            }
+
+            foreach (var sever in game.RecentSevers)
+            {
+                injuries = sever.Victim is { } v && BySite(v) ? injuries with { Severs = injuries.Severs + 1 } : injuries with { OtherSevers = injuries.OtherSevers + 1 };
+            }
+
+            foreach (var f in new[] { game.Player, game.Cpu })
+            {
+                if (f.IsDead && BySite(f) && counted.Add(f))
+                {
+                    injuries = injuries with { Deaths = injuries.Deaths + 1 };
+                }
             }
 
             var level = game.Ring.SurfaceHeight - LeftLevel;
@@ -218,13 +293,22 @@ internal static class VenueBout
             wasOver = game.RoundOver;
         }
 
-        return tally;
+        return tally with { Injuries = injuries };
     }
 
-    /// <summary>足の下の面を見せない入力元（地形の読みを外した比べ）。</summary>
-    private sealed class BlindControl(IFighterControl inner) : IFighterControl
+    /// <summary>比べのために入力元へ見せない物: 無し・足の下の面（迫る物の読みも一緒に消える）・迫る物だけ（足場の縁は読む）。</summary>
+    internal enum Hidden
     {
-        public FighterCommand Read(in FighterSense sense, float dt) => inner.Read(sense with { Terrain = null }, dt);
+        None,
+        Terrain,
+        Hazards,
+    }
+
+    /// <summary>足の下の面か、迫る物だけを見せない入力元（読みを外した比べ）。</summary>
+    private sealed class BlindControl(IFighterControl inner, Hidden hidden) : IFighterControl
+    {
+        public FighterCommand Read(in FighterSense sense, float dt) =>
+            inner.Read(hidden == Hidden.Hazards ? sense with { Hazards = null } : sense with { Terrain = null }, dt);
 
         public void OnPunchLanded(Hand hand, float damage) => inner.OnPunchLanded(hand, damage);
 

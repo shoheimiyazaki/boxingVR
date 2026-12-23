@@ -35,10 +35,12 @@ namespace MiniRing.Venues;
 /// <param name="Count">倒れた体を数えて決着させるか（既定 true）。偽なら、10 カウント・動かないままの K.O.・意識を失ったままの K.O. を取らず、死ぬか場から落ちるか時間切れまで続く
 /// （気を失った体がベルトでプレスへ運ばれる工場。目を覚ませば立って続けられる）。</param>
 /// <param name="Trains">線路を走る電車（<see cref="VenueTrain"/>、段 S2 の駅のホーム）。無ければ走らない。並びの順で置く（プレスの後）。</param>
+/// <param name="Collapse">種から引いた順と時刻に、前触れの後で落ちる・倒れる重い物（<see cref="VenueCollapse"/>、解体現場）。無ければ何も崩れない。鉄球の後に置く。</param>
 public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pieces, bool Ring = true, float[][]? Starts = null, float? OutBelow = null, float[]? View = null, IReadOnlyList<VenueProp>? Props = null,
     IReadOnlyList<VenueScenery>? Scenery = null,
     IReadOnlyList<VenuePress>? Presses = null, IReadOnlyList<VenueExtra>? Crowd = null,
-    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null, IReadOnlyList<VenueTrain>? Trains = null, bool Count = true)
+    IReadOnlyList<VenueWall>? Walls = null, IReadOnlyList<VenueSwing>? Swings = null, IReadOnlyList<VenueTrain>? Trains = null, bool Count = true,
+    VenueCollapse? Collapse = null)
 {
     /// <summary>1 つの会場に置ける景色のモデルの上限。</summary>
     public const int MaxScenery = 256;
@@ -181,6 +183,8 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
             }
         }
 
+        Collapse?.Validate(Id);
+
         if (Scenery is not null)
         {
             if (Scenery.Count > MaxScenery)
@@ -221,7 +225,7 @@ public sealed record Venue(string Id, string Name, IReadOnlyList<VenuePiece> Pie
         && (Crowd ?? []).SequenceEqual(other.Crowd ?? [])
         && (Walls ?? []).SequenceEqual(other.Walls ?? [])
         && (Swings ?? []).SequenceEqual(other.Swings ?? [])
-        && (Trains ?? []).SequenceEqual(other.Trains ?? []) && Count == other.Count;
+        && (Trains ?? []).SequenceEqual(other.Trains ?? []) && Count == other.Count && Equals(Collapse, other.Collapse);
 
     public override int GetHashCode() => HashCode.Combine(Id, Name, Pieces.Count);
 }
