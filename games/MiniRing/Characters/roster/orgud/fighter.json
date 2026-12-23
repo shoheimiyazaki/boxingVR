@@ -59,10 +59,32 @@
         "neckroll": 1.3
       },
       "ClawDriveSeconds": 0.42,
-      "ClawWindup": 0.75
+      "ClawWindup": 0.75,
+      "ClawGround": 1,
+      "ClawOverlap": 0.45,
+      "ClawChase": 1,
+      "ClawTrack": 1
     }
   },
-  "record": [],
+  "record": [
+    {
+      "kind": "education",
+      "date": "2026-12-23",
+      "tool": "beastlab（VFC、本物のボットの人間、50 s）",
+      "values": "ClawGround 1・ClawOverlap 0.45・ClawChase 1・ClawTrack 1",
+      "selection": "種 61001〜・62001〜、相手 marcus,narong,ramon,jin,konrad,sean、19 案",
+      "holdout": [
+        "albert,dmitri,akira,daichi,edgar,joao:71001〜71006",
+        "marcus,narong,ramon,jin,konrad,sean:81001〜81006"
+      ],
+      "removed": "2128 → 3979（差 +976〜+2665）、1999 → 4536（差 +1511〜+3511）",
+      "strokesPerMinute": "16.9 → 55.6、26.5 → 56.7",
+      "wins": "33/36 → 36/36、30/36 → 35/36（どちらも負け 0）",
+      "ownFalls": "0.42 → 0.08、0.78 → 0.03",
+      "adopted": true,
+      "note": "docs/BOT_PDCA.md「多足の狩りを攻撃的に」、docs/arena/multileg_2026-12-23/"
+    }
+  ],
   "profile": {
     "age": 61,
     "heightCm": 241,
