@@ -337,7 +337,9 @@ HOLD = {  # 種類ごとの間合いの取り方（HitAndAway: 余裕 [m]・踏�
     "polehook": (0.25, 0.35, 0.8, 2.4, 0.3, False),
     "fork": (0.2, 0.35, 0.6, 1.8, 0.2, True),
     "pole": (0.17, 0.35, 0.6, 2.2, 0.5, True),
+    "cane": (0.17, 0.35, 0.6, 2.2, 0.5, True),
 }
+POLE_TEMPO = 1.3  # 長柄の技の時計（棒の教科書 weapons/staff.json の型と同じ倍率）: 先の速さが上がり、試合の当たりが速くなる。1.6 倍からは狙いが外れ自傷が増える（docs/BOJUTSU.md「長柄の振り」）
 INNER = {"InnerMinReach": 0.4}  # 棒の教科書は遠い技だけを残す。薙ぎ・脚刈り・引き倒しは近い間合いの技として残す
 NO_OVERRUN = {"Overrun": None}  # 刀の教科書の「近すぎれば技を捨てる」を外す（連続技の 2 本目を捨てない）
 F = {}
@@ -348,7 +350,7 @@ def family(id, ja, en, weapons, moves, base, style=None):
     hold = {"Margin": margin, "Lunge": lunge, "OpeningTime": opening, "Patience": patience, "Circle": circle, "Debana": debana}
     katana = any(catalog[w] == "katana" for w in weapons.split())
     pole = any(catalog[w] == "staff" for w in weapons.split())
-    F[id] = {"ja": ja, "en": en, "weapons": weapons.split(), "moves": moves, "base": base, "style": (style or {}) | {"HitAndAway": hold} | (NO_OVERRUN if katana else {}) | (INNER if pole else {})}
+    F[id] = {"ja": ja, "en": en, "weapons": weapons.split(), "moves": moves, "base": base, "style": (style or {}) | {"HitAndAway": hold} | (NO_OVERRUN if katana else {}) | (INNER | {"Forms": {m: {"Tempo": POLE_TEMPO} for m in moves}} if pole else {})}
 
 
 family("great-axe", "大斧", "Great axe", "battle-axe bardiche dane-axe fire-axe masakari ono-splitter", {"axe-wari": 2, "axe-tame": 1.5, "axe-hook": 1.5, "axe-sune": 1.5, "axe-hook-wari": 1.5}, {"flow-kesa": 1, "flow-do": 1}, {"Rest": 1.25})
@@ -374,7 +376,10 @@ family("spear", "槍", "Spear", "bamboo-spear boar-spear su-yari partisan short-
 family("glaive", "薙刀", "Glaive", "glaive guandao naginata", {"glaive-nagi": 1.5, "glaive-oufuku": 1.5, "glaive-ashi-men": 1.5, "glaive-age": 1.5, "glaive-damashi": 1.5}, {"uchi-oroshi": 1, "yoko-uchi": 1, "gaeshi": 1})
 family("polehook", "鉤の長柄", "Hooked polearm", "bill-hook fangtian-ji halberd jumonji-yari lucerne-hammer yuegachan ankus", {"polehook-hiki": 2, "polehook-hiki-tsuki": 2, "polehook-oroshi": 1.5, "polehook-ashi": 1.5}, {"tsuki": 1, "uchi-oroshi": 1}, {"Rest": 1.1})
 family("fork", "叉の長柄", "Fork", "sasumata pitchfork trident monk-spade-rake", {"fork-osae": 2.5, "fork-ashi-osae": 1.5, "fork-age": 1.5, "fork-nidan": 1.5}, {"tsuki": 1})
-family("pole", "棒", "Pole", "iron-staff quarterstaff-iron battle-ram-pole torch-pole cane", {"pole-oufuku": 2, "pole-tsuki-uchi": 1.5, "pole-tame": 1.5, "pole-oshi": 1}, {"gaeshi": 1.5, "ashi-barai": 1, "yoko-uchi": 1})
+family("pole", "棒", "Pole", "iron-staff quarterstaff-iron battle-ram-pole torch-pole", {"pole-oufuku": 2, "pole-tsuki-uchi": 1.5, "pole-tame": 1.5, "pole-oshi": 1}, {"gaeshi": 1.5, "ashi-barai": 1, "yoko-uchi": 1})
+# ステッキ: 技は棒と同じ。間合いは型の「柄から先まで 8 割の所が届く距離」から出すので、腕が型に遅れる分（10〜15 cm）を呑む余りが、2 m の棒で 20 cm・90 cm のステッキで 8 cm しか無く、
+# 7 技のうち 4 技が胸の手前を通った。その分だけ近くから打つ（weapons --moves: 当たり 3 → 6 / 7、docs/BOJUTSU.md「長柄の振り」）。
+family("cane", "ステッキ", "Cane", "cane", dict(F["pole"]["moves"]), dict(F["pole"]["base"]), INNER | {"Forms": {m: {"Reach": -.16} for m in F["pole"]["base"]} | {m: {"Tempo": POLE_TEMPO, "Reach": -.16} for m in F["pole"]["moves"]}})
 
 
 def r(v):
