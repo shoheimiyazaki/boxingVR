@@ -97,8 +97,11 @@ public sealed record CpgGaitTuning
 
     public float MaxMoveAccel { get; init; } = 8.5f;
 
-    /// <summary>向きを変える角速度の上限 [rad/s]（<see cref="FighterTuning.TurnSpeedRadians"/> の代わり）。</summary>
-    public float TurnSpeedRadians { get; init; } = 5f;
+    /// <summary>
+    /// 向きを変える角速度の上限（<see cref="FighterTuning.TurnSpeedRadians"/> の代わり）: この値 × √(重力 ÷ 脚の長さ) [rad/s]。1.5 で脚 0.9 m は 5・1.8 m は 3.5 rad/s。
+    /// 足を置き直す時間は √(脚の長さ) に比例する。大きさによらず 5 rad/s だと、大型は走りながら逆へ向き直る所で足が間に合わずに転んだ（2026-12-24）。
+    /// </summary>
+    public float TurnFroude { get; init; } = 1.5f;
 
     /// <summary>宙の足を追わせる目標の速さの上限の、走る速さに対する比（宙の足は、着いている間の分も取り戻すので体の数倍で動く）。</summary>
     public float SwingSpeedRatio { get; init; } = 7f;

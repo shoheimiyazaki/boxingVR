@@ -42,6 +42,27 @@ public sealed class InsectGaitTests
         Assert.IsFalse(f.Cpg.Active);
     }
 
+    /// <summary>全力で走っては止まり、逆へ向き直るのを繰り返しても、転ばず、着地を「床に落ちた衝撃」と数えて脚が切れることも無い（2026-12-24 の 2 つの不具合）。</summary>
+    [TestMethod]
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void RunningBackAndForth_NeitherFallsNorBreaksItsOwnLegs(string id)
+    {
+        using var game = CreateGame(id);
+        var f = game.Player;
+        Run(game, Vector3.Zero, 1f);
+        for (var lap = 0; lap < 6; lap++)
+        {
+            var way = Vector3.Normalize(new Vector3(lap % 2 == 0 ? 1f : -1f, 0f, lap % 2 == 0 ? 0.3f : -0.3f));
+            for (var i = 0; i < 240 * 1.2f; i++)
+            {
+                game.Step(new BoxingInput(Guard(f, i < 120 ? way : Vector3.Zero, way), Blue: Guard(game.Cpu, Vector3.Zero, -Vector3.UnitZ)), Dt);
+                Assert.AreEqual(FighterState.Standing, f.State, $"{lap} 回目の走り、{i * Dt:0.00} 秒: {f.LastFallCause}");
+                Assert.IsEmpty(game.RecentSevers, "走るだけで体は切れない");
+            }
+        }
+    }
+
     [TestMethod]
     public void ClawAboveTheFloor_KeepsItsLengthAndHeading()
     {

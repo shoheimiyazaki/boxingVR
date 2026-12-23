@@ -15,7 +15,7 @@ public sealed partial class Fighter
         if (command.FaceDirection.LengthSquared() > 1e-4f)
         {
             var desired = BodyFrame.YawOf(command.FaceDirection, _facingYaw);
-            var maxStep = (_cpg is null ? _tuning.TurnSpeedRadians : _tuning.Cpg.TurnSpeedRadians) * dt;
+            var maxStep = TurnSpeed * dt;
             _facingYaw += Math.Clamp(BodyFrame.DeltaAngle(_facingYaw, desired), -maxStep, maxStep);
         }
 

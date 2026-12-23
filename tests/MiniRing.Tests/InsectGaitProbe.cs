@@ -172,6 +172,79 @@ public sealed class InsectGaitProbe
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"SUM {beast.Id} own falls {sums.Sum(x => x.Own)} hurt falls {sums.Sum(x => x.Hurt)} dealt {sums.Sum(x => x.Dealt):0} taken {sums.Sum(x => x.Taken):0} speed {sums.Sum(x => x.Path) / time:0.00} m/s in {time:0} s, tilt mean {sums.Sum(x => x.Tilt) / sums.Sum(x => x.Up):0.0} deg, over 30 deg {100f * sums.Sum(x => x.Over) / sums.Sum(x => x.Up):0.0} %, fell in {sums.Count(x => x.Own > 0)} of {sums.Length}"));
     }
 
+    /// <summary>走り回る間（<c>--red dash</c> と同じ道）に、自分の体が何に削られるか。</summary>
+    [TestMethod]
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void DashDamage(string id)
+    {
+        var c = CharacterRoster.Get(id);
+        using var game = new BoxingGame(Tuned(), seed: 1, corners: BotCatalog.Corners("boxer") with
+        {
+            PlayerBody = c.Build, PlayerWear = c.Wear, PlayerLook = c.Look, PlayerFaceSpec = c.Face, ExternalBlue = true, Referee = false,
+        });
+        var f = game.Player;
+        Vector2[] points = [new(1.4f, -0.3f), new(-1.4f, -1.4f), new(1.4f, -1.4f), new(-1.4f, -0.3f)];
+        var center = 0.5f * new Vector2(f.PelvisPosition.X + game.Cpu.PelvisPosition.X, f.PelvisPosition.Z + game.Cpu.PelvisPosition.Z);
+        points = [.. points.Select(q => q + center)];
+        var next = 0;
+        var rest = 0f;
+        var cuts = new SortedDictionary<string, (int Cells, float First)>();
+        string Name(int body) => f.AllParts.Contains(body) ? $"self {f.KindOf(body)}#{body}" : game.Cpu.AllParts.Contains(body) ? $"foe {game.Cpu.KindOf(body)}" : body == game.GloveOf(f, Hand.Left)?.Body.BodyId || body == game.GloveOf(f, Hand.Right)?.Body.BodyId ? $"claw#{body}" : $"body#{body}";
+        var state = f.State;
+        for (var i = 0; i < 240 * 10; i++)
+        {
+            if (f.State != state)
+            {
+                state = f.State;
+                Console.WriteLine($"  CUT STATE {i * Dt:0.00} {state} {f.LastFallCause} at {f.PelvisPosition} foe {game.Cpu.PelvisPosition} head {f.HeadPosition}");
+            }
+
+            var p = f.PelvisPosition;
+            if (i % 120 == 0)
+            {
+                Console.WriteLine($"  CUT AT {i * Dt:0.0} ({p.X:0.00},{p.Z:0.00}) goal {points[next % points.Length]} rest {rest:0.0} foe ({game.Cpu.PelvisPosition.X:0.00},{game.Cpu.PelvisPosition.Z:0.00}) v {game.World.GetState(f.Parts.Pelvis).LinearVelocity.Length():0.0}");
+            }
+
+            var to = new Vector3(points[next % points.Length].X - p.X, 0f, points[next % points.Length].Y - p.Z);
+            if (rest <= 0f && to.Length() < 0.35f)
+            {
+                next++;
+                rest = 0.7f;
+            }
+
+            rest -= Dt;
+            var direction = Vector3.Normalize(to);
+            FighterCommand Guard(Fighter who, Vector3 move, Vector3 face) => new(move, face,
+                new HandCommand(AiControl.Guard(Hand.Left, who.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, who.ArmReach), false));
+            game.Step(new BoxingInput(Guard(f, rest > 0f ? Vector3.Zero : direction, direction), Blue: Guard(game.Cpu, Vector3.Zero, -Vector3.UnitZ)), Dt);
+            foreach (var sever in game.RecentSevers)
+            {
+                Console.WriteLine($"  CUT SEVER {i * Dt:0.00} {(sever.Victim == f ? "self" : "foe")} {(f.AllParts.Contains(sever.Body) ? f.KindOf(sever.Body) : default)}#{sever.Body} strength {sever.Strength:0.0}");
+            }
+
+            foreach (var cut in game.RecentCuts)
+            {
+                foreach (var side in new[] { cut.A, cut.B })
+                {
+                    var n = cut.RemovedFor(side).Count;
+                    if (n > 0 && f.AllParts.Contains(side.BodyId))
+                    {
+                        var key = $"{Name(side.BodyId)} by {Name(side.BodyId == cut.A.BodyId ? cut.B.BodyId : cut.A.BodyId)}";
+                        var old = cuts.GetValueOrDefault(key, (0, i * Dt));
+                        cuts[key] = (old.Item1 + n, old.Item2);
+                    }
+                }
+            }
+        }
+
+        Console.WriteLine($"{id} laps {next} state {f.State}");
+        foreach (var (key, (cells, first)) in cuts)
+        {
+            Console.WriteLine($"  CUT {key}: {cells} cells from {first:0.00} s");
+        }
+    }
+
     /// <summary>止まる指令の後・強く押された後に、足踏みがいつ止まるか（0.5 秒ごとの歩数・傾き・置き場所からのずれ）。</summary>
     [TestMethod]
     [DataRow("galva")]

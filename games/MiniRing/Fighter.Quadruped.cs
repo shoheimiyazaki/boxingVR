@@ -93,6 +93,10 @@ public sealed partial class Fighter
 
     private float RunSpeed => _tuning.Cpg.RunFroude * MathF.Sqrt(-_world.Gravity.Y * LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength));
 
+    /// <summary>向きを変える角速度の上限 [rad/s]。基節のある脚は脚の長さの振り子の速さに比例（<see cref="CpgGaitTuning.TurnFroude"/>）。</summary>
+    private float TurnSpeed => _cpg is null ? _tuning.TurnSpeedRadians
+        : _tuning.Cpg.TurnFroude * MathF.Sqrt(-_world.Gravity.Y / LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength));
+
     private float AttachedLegShare
     {
         get
@@ -138,6 +142,13 @@ public sealed partial class Fighter
         var direction = _runVelocity / planned;
         return velocity - (direction * Math.Clamp(Vector2.Dot(velocity, direction), 0f, planned));
     }
+
+    /// <summary>
+    /// 部位 <paramref name="part"/> が、歩いて床に着く所か（床に落ちた衝撃として数えない）: 足とつま先。基節のある脚は細い足（跗節）がすねの延長で、
+    /// すねの先も一緒に床へ着くので、立っている間はすねも含む（すねを落下と数えて、走り回るだけですねが削れて切れていた、2026-12-24）。
+    /// </summary>
+    internal bool StepsOn(int part) => KindOf(part) is BodyPartKind.Foot or BodyPartKind.Toe
+        || (_cpg is not null && State == FighterState.Standing && KindOf(part) == BodyPartKind.Shin);
 
     /// <summary>股のサーボの固有振動数 [Hz]（基節のある脚は、親が軽いので高い: <see cref="CpgGaitTuning.HipServoHz"/>）。</summary>
     private float HipServoFrequency => _cpg is null ? _tuning.LegServoHz : _tuning.Cpg.HipServoHz;
