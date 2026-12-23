@@ -2,6 +2,7 @@ using System.Numerics;
 using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
 using MiniRing.Characters;
+using MiniRing.Materials;
 using MiniRing.Voxels;
 using MiniRing.Weapons;
 
@@ -29,6 +30,16 @@ public sealed class MultiLegHuntTests
             Assert.AreEqual(ratio * (h.Rupture ?? h.Strength), a.Rupture!.Value, 1f, "引っぱりに耐える応力は、筋の応力と同じ比");
             Assert.AreEqual(h.Strength, a.Strength, "刃・打撃への強さは人と同じ");
         }
+    }
+
+    [TestMethod]
+    public void AlienFlesh_KeepsItsTearRatio_WhenTheTissueConditionIsApplied()
+    {
+        var weak = new TissueCondition { Muscle = MaterialFactors.Identity with { Strength = 0.8f } };
+        var (human, alien) = (BoxerAnatomy.Conditioned(BoxerAnatomy.Palette, weak)[BoxerAnatomy.Muscle].MechanicsOrDefault,
+            BoxerAnatomy.Conditioned(AlienAnatomy.Palette, weak)[BoxerAnatomy.Muscle].MechanicsOrDefault);
+        Assert.AreEqual(TissuePhysiology.Alien.MuscleStress, (alien.Rupture ?? alien.Strength) / (human.Rupture ?? human.Strength), 0.01f);
+        Assert.AreEqual(human.Strength, alien.Strength);
     }
 
     [TestMethod]
@@ -118,6 +129,40 @@ public sealed class MultiLegHuntTests
         Assert.AreEqual(standing, edge, 0.02f, "手が届く高さの狙いでは傾けない");
         Assert.AreEqual(edge, justBelow, 0.05f, "届く高さの境目で飛ばない");
         Assert.IsGreaterThan(edge + 0.2f, floor, "床の狙いへは刃先を下げる");
+    }
+
+    [TestMethod]
+    [TestCategory("slow")]
+    public void GroundClaws_AreUsedOnlyWhileAClawRemains()
+    {
+        using var game = CreateGame("galva", gap: 2.2f);
+        var bot = new BoxerBot(CharacterRoster.Get("galva").Style, seed: 5);
+        for (var i = 0; i < 60; i++)
+        {
+            Step(game, Guard(game.Player));
+        }
+
+        game.Cpu.Knockdown(Vector3.UnitZ, permanent: true);
+        for (var i = 0; i < 480 && !bot.ClawsGround(game.PlayerSense); i++)
+        {
+            Step(game, Guard(game.Player));
+        }
+
+        Assert.IsTrue(bot.ClawsGround(game.PlayerSense), "両方の鎌があれば鎌で攻める");
+        Lose(Hand.Right);
+        Assert.IsTrue(bot.ClawsGround(game.PlayerSense), "片方でも残っていれば鎌で攻める");
+        Assert.IsNull(game.PlayerSense.BladeGrip(Hand.Right));
+        Lose(Hand.Left);
+        Assert.IsFalse(bot.ClawsGround(game.PlayerSense), "両方なくしたら、踏みつけに任せる");
+
+        void Lose(Hand hand)
+        {
+            GameWarmup.Sever(game, game.Player, game.Player.UpperArmId(hand), boneOnly: false);
+            for (var i = 0; i < 24; i++)
+            {
+                Step(game, Guard(game.Player));
+            }
+        }
     }
 
     private static BoxingGame CreateGame(string id, float gap)

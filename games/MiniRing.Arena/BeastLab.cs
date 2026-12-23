@@ -277,7 +277,7 @@ internal static class BeastLab
             hits, hits > 0 ? speed / hits : 0, dealt, taken, foe0 - before, groundCells, broke, cut, downs, falls, ownFalls, self, path, lostParts];
     }
 
-    /// <summary>体の大きさ: 紙の身長（<see cref="BodySizing.PhysicalHeightMeters"/>）・体重と、2 秒立たせた後に測った見えている体のいちばん高い所（頭・背、ボクセルの角）。</summary>
+    /// <summary>体の大きさ: 紙の身長（<see cref="BodySizing.PhysicalHeightMeters"/>）・体重と、1.5 秒立たせた後に測った見えている体のいちばん高い所（頭・背、ボクセルの角）。</summary>
     private static string Body(FighterCharacter beast, Candidate c)
     {
         using var game = new BoxingGame(seed: 1, corners: Corners(beast, CharacterRoster.Get("marcus"), 1, true, null), rules: HuntLab.Rules(10f));

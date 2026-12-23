@@ -333,8 +333,9 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         return command;
     }
 
-    /// <summary>倒れた相手を、四足の鎌の振り（<see cref="ClawBot"/>）で攻めるか（<see cref="BotStyle.ClawGround"/>）。真なら <see cref="GroundStriker"/> は指令を差し替えない。</summary>
-    internal bool ClawsGround(in FighterSense sense) => sense.SelfBuild?.FourLegged == true && Style.ClawGround >= 0.5f && GroundStrike.Applies(sense);
+    /// <summary>倒れた相手を、四足の鎌の振り（<see cref="ClawBot"/>）で攻めるか（<see cref="BotStyle.ClawGround"/>。鎌が 1 本でも残っているとき）。真なら <see cref="GroundStriker"/> は指令を差し替えない。</summary>
+    internal bool ClawsGround(in FighterSense sense) => sense.SelfBuild?.FourLegged == true && Style.ClawGround >= 0.5f && GroundStrike.Applies(sense)
+        && (sense.BladeGrip(Hand.Left) ?? sense.BladeGrip(Hand.Right)) is not null;
 
     private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
@@ -363,6 +364,8 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         if (!sense.OpponentAlive && ClawsGround(sense))
         {
             ResetActions();
+            _read.Pause(); // 倒れている間の姿勢の差を、起き上がった歩で速さと読まない
+            _crouchTime = MathF.Max(0f, _crouchTime - (CrouchRecovery * dt));
             _claws ??= new ClawBot(Stats);
             return _claws.Read(new FighterCommand(Vector3.Zero, dir, default, default), sense, dt, Style);
         }

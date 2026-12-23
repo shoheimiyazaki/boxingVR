@@ -252,7 +252,7 @@ public static class GameWarmup
     }
 
     /// <summary>部位 <paramref name="part"/> の骨の軸に沿った真ん中のスライスのセルを壊し、骨が断たれたら試合へ伝える（骨の切れ目の測り・テストと同じ道）。</summary>
-    private static void Sever(BoxingGame game, Fighter fighter, int part, bool boneOnly)
+    internal static void Sever(BoxingGame game, Fighter fighter, int part, bool boneOnly)
     {
         if (fighter.Voxels is not { } body || body.PartOf(part) is not { } voxelPart)
         {

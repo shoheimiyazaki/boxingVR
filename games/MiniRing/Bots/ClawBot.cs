@@ -34,7 +34,7 @@ internal sealed class ClawBot(BotStats stats)
 
     public FighterCommand Read(FighterCommand basis, in FighterSense sense, float dt, BotStyle style)
     {
-        // 倒れた相手（攻めてよい試合）も、立っている相手と同じ振りで斬る。違うのは狙う点と間合いの値だけ。
+        // 倒れた相手（攻めてよい試合）も、立っている相手と同じ振りで斬る。違うのは狙う点・間合い・沈みの値だけ。
         var ground = style.ClawGround >= 0.5f && GroundStrike.Applies(sense);
         var prey = sense.OpponentAlive || ground;
         if (_nextAim < 0)
@@ -51,22 +51,25 @@ internal sealed class ClawBot(BotStats stats)
         var occupied = _arms[0].Active || _arms[1].Active;
         _idle = occupied ? 0f : _idle + dt;
         var kick = basis.LeftLeg is not null || basis.RightLeg is not null;
-        var side = (_strokeCount & 1) == 0 ? Hand.Right : Hand.Left;
+        // 左右を交互に振る。片方の鎌を失っていれば（腕ごと落ちた）、残った方だけで振る。
+        var (hasLeft, hasRight) = (sense.BladeGrip(Hand.Left) is not null, sense.BladeGrip(Hand.Right) is not null);
+        var side = hasLeft != hasRight ? (hasLeft ? Hand.Left : Hand.Right) : (_strokeCount & 1) == 0 ? Hand.Right : Hand.Left;
         // 重ねる振り: 次に振る腕が空いていて、もう片方の振りの残りが ClawOverlap を切ったら始める（0 なら両腕が構えへ戻ってから）。
         var free = !occupied || (!_arms[(int)side].Active && _arms[1 - (int)side].Remaining < style.ClawOverlap);
         var ready = style.Attacks && free && !kick && prey && distance < range + 0.10f + (style.ClawEarly * sense.ArmReach) && (occupied || _idle >= style.ClawRest);
         _nextDraw ??= NextDraw(style);
         _nextCut ??= NextCut(style);
-        var draw = _nextDraw.Value;
         // 円柱の軸は相手の体の軸（胸 → 頭）。首・腕・胴のどれを狙っても同じ軸の取り方。
         var bodyAxis = sense.OpponentHead - sense.OpponentChest;
-        ClawCylinder? cylinder = _nextCut.Value && bodyAxis.LengthSquared() > 1e-6f ? new ClawCylinder(Vector3.Normalize(bodyAxis), style.ClawCutPoint, style.ClawCutAfter) : null;
+        ClawCylinder? cylinder = bodyAxis.LengthSquared() > 1e-6f ? new ClawCylinder(Vector3.Normalize(bodyAxis), style.ClawCutPoint, style.ClawCutAfter) : null;
         var track = style.ClawTrack >= 0.5f;
         var left = Swing(Hand.Left, sense);
         var right = Swing(Hand.Right, sense);
         if (ready)
         {
             _aims[(int)side] = _nextAim;
+            _draws[(int)side] = _nextDraw.Value;
+            _cuts[(int)side] = _nextCut.Value;
             _strokeCount++;
             _nextAim = NextAim(style);
             _nextDraw = NextDraw(style);
@@ -74,7 +77,7 @@ internal sealed class ClawBot(BotStats stats)
             stats.ComboStarted("claw-sweep");
         }
 
-        // 引き手: 振っていない側の手を、振っている腕の拍子と逆に前後させる（左右の腕は同時には振らない）。体を振りに使う教育の値。
+        // 引き手: 振っていない側の手を、振っている腕の拍子と逆に前後させる。体を振りに使う教育の値（左右を重ねる ClawOverlap と合わせると、重なりの始めと終わりで引き手の目標が飛ぶ。今の教育では合わせていない）。
         if (style.ClawPull > 0f)
         {
             var pull = style.ClawPull * sense.ArmReach;
@@ -86,8 +89,12 @@ internal sealed class ClawBot(BotStats stats)
         {
             var arm = _arms[(int)hand];
             // 溜めの間に合わせ直す狙いは、その腕が振り始めた時に選んだ狙い（次の狙いに変わらない）。
-            var target = track && arm.Loading ? aim + Aim(s, _aims[(int)hand]) - Aim(s, _nextAim) : aim;
-            return arm.Read(hand, ready && side == hand, true, s, target, dt, style.ClawDriveSeconds, style.ClawWindup, draw, cylinder, style.ClawLoad, style.ClawRecover, track);
+            var again = track && arm.Loading;
+            var target = again ? aim + Aim(s, _aims[(int)hand]) - Aim(s, _nextAim) : aim;
+            // 技の形（引き斬り・円柱を断つ経路）も振り始めに決めた物のまま。
+            var draw = again ? _draws[(int)hand] : _nextDraw.Value;
+            var cut = again ? _cuts[(int)hand] : _nextCut.Value;
+            return arm.Read(hand, ready && side == hand, true, s, target, dt, style.ClawDriveSeconds, style.ClawWindup, draw, cut ? cylinder : null, style.ClawLoad, style.ClawRecover, track);
         }
 
         var driving = _arms[0].Driving || _arms[1].Driving;
@@ -121,6 +128,11 @@ internal sealed class ClawBot(BotStats stats)
 
     /// <summary>腕ごとの、いまの振りの狙い（<see cref="Aim"/> の番号）。</summary>
     private readonly int[] _aims = new int[2];
+
+    /// <summary>腕ごとの、いまの振りの形（引き斬りか・円柱を断つ経路か）。</summary>
+    private readonly bool[] _draws = new bool[2];
+
+    private readonly bool[] _cuts = new bool[2];
 
     /// <summary>
     /// 次の狙いを重みの比で選ぶ（重み付きの順番回し: 各狙いに重みを足し、いちばん溜まった狙いを選んで合計を引く。乱数を使わない）。
