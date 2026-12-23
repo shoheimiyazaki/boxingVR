@@ -27,7 +27,7 @@ public sealed class FighterKitSchemaTests
     [TestMethod]
     public void AllBuiltInManifests_PassTheSchema_AndTheLoader()
     {
-        Assert.AreEqual(30, CharacterRoster.All.Count, "組み込みの名簿の人数が変わったらこの数も");
+        Assert.AreEqual(31, CharacterRoster.All.Count, "組み込みの名簿の人数が変わったらこの数も");
         foreach (var c in CharacterRoster.All)
         {
             var errors = SchemaValidator.Fighter.Validate(CharacterRoster.BuiltInManifest(c.Id));

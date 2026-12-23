@@ -1,0 +1,25 @@
+{
+"r8_ch0": {
+"set": {
+"ClawOverlap": 0.45,
+"ClawWindup": 1.3,
+"ClawChase": 0,
+"ClawAimArm": 0,
+"ClawGround": 1,
+"ClawGroundReach": 0.8,
+"ClawGroundSink": 0
+}
+},
+"r8_nokick_ch0": {
+"set": {
+"ClawOverlap": 0.45,
+"ClawWindup": 1.3,
+"ClawChase": 0,
+"ClawAimArm": 0,
+"ClawGround": 1,
+"ClawGroundReach": 0.8,
+"ClawGroundSink": 0,
+"KickRate": 0
+}
+}
+}

@@ -73,6 +73,9 @@ public sealed record CharacterDraft
     /// <summary>四足の体（<see cref="BodyBuild.FourLegged"/>: 後ろの脚の対を持つ）。</summary>
     public bool FourLegged { get; init; }
 
+    /// <summary>四足にさらに足す脚の対の数（<see cref="BodyBuild.ExtraLegPairs"/>: 1 で六足）。</summary>
+    public int ExtraLegPairs { get; init; }
+
     /// <summary>顔（部品の重み・値・肌・髪・瞳の色）。ファイルの <c>"face"</c> と同じ形。</summary>
     public FaceDraft Face { get; init; } = new();
 
@@ -296,6 +299,7 @@ public static class CharacterMaker
             Arms = character.Build.Arms,
             Legs = character.Build.Legs,
             FourLegged = character.Build.FourLegged,
+            ExtraLegPairs = character.Build.ExtraLegPairs,
             Face = FaceDraft.From(character.Face, character.Look),
             Textbook = character.StyleName,
             Wear = CharacterFile.WearName(character.Wear),
@@ -359,8 +363,8 @@ public static class CharacterMaker
         BodyBuild build;
         try
         {
-            build = BodySizing.Solve(d.HeightCm, d.WeightKg, d.Arms, d.Legs, d.FourLegged);
-            if (d is { HeightRatio: { } h, MuscleRatio: { } m } && new BodyBuild(h, d.Arms, d.Legs, m, d.FourLegged) is var kept
+            build = BodySizing.Solve(d.HeightCm, d.WeightKg, d.Arms, d.Legs, d.FourLegged, d.ExtraLegPairs);
+            if (d is { HeightRatio: { } h, MuscleRatio: { } m } && new BodyBuild(h, d.Arms, d.Legs, m, d.FourLegged, d.ExtraLegPairs) is var kept
                 && kept.Validate() is var _ && CharacterProfile.HeightOf(kept) == d.HeightCm && CharacterProfile.WeightOf(kept) == d.WeightKg)
             {
                 build = kept; // 読み込んだ体のまま（身長・体重を変えていない）

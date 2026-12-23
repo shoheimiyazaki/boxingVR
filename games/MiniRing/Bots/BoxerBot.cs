@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 132; // 132（枝 claude/demolition-hazards）: 迫る物の先読みに崩れる物（前触れの見えている物・落ちている物だけ）と、旋回する鉄球の吊り点の速さを入れる。崩れも旋回も無い試合は変わらない。131: 迫る物の先読みに電車（接近の手がかり: ベル・ヘッドライトが出ている電車だけ。HazardField.TrainHorizon・割り引き 6 s）を入れる（段 S2 駅のホーム、枝 claude/confident-wescoff-b84f53）。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 133; // 133: 鎌の攻めの教育（詰めながら振る・左右を重ねる・倒れた相手を斬る…）と、手より低い狙いへ刃を傾ける（鎌を持たない試合は変わらない）。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;
@@ -281,6 +281,9 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     private Vector3 _kickAim;
     private Vector3 _kickAimWorld;
     public KickTechnique? CurrentKick => _kick;
+
+    /// <summary>四足の鎌を振っている最中か（観戦・集計用。四足でなければ偽）。</summary>
+    internal bool ClawSwinging => _claws?.Swinging == true;
 
     public BotStyle Style { get; }
 
@@ -330,6 +333,10 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         return command;
     }
 
+    /// <summary>倒れた相手を、四足の鎌の振り（<see cref="ClawBot"/>）で攻めるか（<see cref="BotStyle.ClawGround"/>。鎌が 1 本でも残っているとき）。真なら <see cref="GroundStriker"/> は指令を差し替えない。</summary>
+    internal bool ClawsGround(in FighterSense sense) => sense.SelfBuild?.FourLegged == true && Style.ClawGround >= 0.5f && GroundStrike.Applies(sense)
+        && (sense.BladeGrip(Hand.Left) ?? sense.BladeGrip(Hand.Right)) is not null;
+
     private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
         var fourLegged = sense.SelfBuild?.FourLegged == true;
@@ -354,6 +361,15 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         var headLocal = sense.SelfHead == default ? new Vector3(0f, 0.3f * reach, 0f) : self.WorldToLocal(sense.SelfHead);
 
         _recentDamage *= MathF.Exp(-dt / 1.678f); // 時定数 1.678 s（人形の単位の 1 s を相似で換算）
+        if (!sense.OpponentAlive && ClawsGround(sense))
+        {
+            ResetActions();
+            _read.Pause(); // 倒れている間の姿勢の差を、起き上がった歩で速さと読まない
+            _crouchTime = MathF.Max(0f, _crouchTime - (CrouchRecovery * dt));
+            _claws ??= new ClawBot(Stats);
+            return _claws.Read(new FighterCommand(Vector3.Zero, dir, default, default), sense, dt, Style);
+        }
+
         if (!sense.OpponentAlive)
         {
             ResetActions();

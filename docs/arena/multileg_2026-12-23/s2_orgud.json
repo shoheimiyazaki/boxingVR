@@ -1,0 +1,9 @@
+{
+"ground":{"set":{"ClawGround":1}},
+"g_track":{"set":{"ClawGround":1,"ClawTrack":1}},
+"g_ov":{"set":{"ClawGround":1,"ClawOverlap":0.45}},
+"g_quick":{"set":{"ClawGround":1,"ClawLoad":0.18,"ClawRecover":0.2}},
+"g_chase_fast":{"set":{"ClawGround":1,"ClawChase":1,"ClawDriveSeconds":0.28}},
+"g_ov_chase_track":{"set":{"ClawGround":1,"ClawOverlap":0.45,"ClawChase":1,"ClawTrack":1}},
+"g_cut":{"set":{"ClawGround":1,"ClawCut":1}}
+}

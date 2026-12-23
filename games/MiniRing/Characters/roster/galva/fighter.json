@@ -58,7 +58,12 @@
         "neckroll": 1.3
       },
       "ClawDriveSeconds": 0.42,
-      "ClawWindup": 0.75
+      "ClawWindup": 1.3,
+      "ClawOverlap": 0.45,
+      "ClawAimArm": 0,
+      "ClawGround": 1,
+      "ClawGroundReach": 0.8,
+      "ClawGroundSink": 0
     }
   },
   "record": [
@@ -114,6 +119,23 @@
       "candidates": "l02（ClawRest 0.3・ClawDriveSeconds 0.2・ClawWindup 1.3）5/12、首 1（練習の相手では名簿より悪い）",
       "adopted": false,
       "note": "教育は採らず名簿のまま。docs/BOT_PDCA.md「ガルヴァの狩り」"
+    },
+    {
+      "kind": "education",
+      "date": "2026-12-23",
+      "tool": "beastlab（VFC、本物のボットの人間、50 s、physics 163・logic 133）",
+      "values": "ClawWindup 0.75 → 1.3・ClawOverlap 0.45・ClawAimArm 0・ClawGround 1・ClawGroundReach 0.8・ClawGroundSink 0",
+      "selection": "種 61001〜67005、相手 marcus,narong,ramon,jin,konrad,sean",
+      "holdout": [
+        "albert,dmitri,akira,daichi,edgar,joao:72001〜72006",
+        "marcus,narong,ramon,jin,konrad,sean:82001〜82006"
+      ],
+      "removed": "990 → 2000（差 +412〜+1675）、957 → 2108（差 +633〜+1744）。増えた分の多くは倒れた相手への攻め",
+      "strokesPerMinute": "63.7 → 176.8、53.4 → 108.3",
+      "winLoss": "72 試合で勝ち 43 → 54%・負け 15 → 17%（差は区間の中）",
+      "selfFalls": "72 試合で 0.46 → 0.42 回/試合（組ごとには 0.47 → 0.56、0.44 → 0.28）",
+      "adopted": true,
+      "note": "1 回目の確かめ（詰めながら振る案、種 71001〜・81001〜）は自分で転ぶ回数が増えて不採用。docs/BOT_PDCA.md「多足の狩りを攻撃的に」"
     }
   ],
   "profile": {
