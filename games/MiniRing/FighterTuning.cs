@@ -92,6 +92,13 @@ public sealed record FighterTuning
 
     // ── 体幹（加速度単位）
     public float StandHeightRatio { get; init; } = 0.97f;
+
+    /// <summary>
+    /// 足を前後に開いて脚が届かないとき、腰を下げてよい下限（立つ高さに対する割合）。0.85 はボクサーの構え（膝を曲げて腰を落とす）。1 に近いほど、歩いても腰が落ちず、
+    /// 届かない後ろ足は離れるのが早い（会場の NPC の歩き、<see cref="Crowd.CrowdBody"/>）。
+    /// </summary>
+    public float StandHeightFloor { get; init; } = 0.85f;
+
     public float HoverKp { get; init; } = 35.5f;
     public float HoverKd { get; init; } = 8.34f;
     public float MaxHoverAccel { get; init; } = 2.2f * 9.81f;
@@ -535,13 +542,6 @@ public sealed record FighterTuning
 
     /// <summary>正の値で従来の接地制限付き補助を使う。姿勢・移動のゲインと脚の補助力上限に掛け、重力補償は既存の式を使う。</summary>
     public float JointSupportAssist { get; init; }
-
-    /// <summary>
-    /// 立っていない間（倒れ込む・寝ている・起き上がる）だけの、従来の接地制限付き補助の強さ（0〜1、既定 0 = 今まで通り <see cref="JointSupportAssist"/> だけ）。掛かるのは姿勢・高さ・移動の分で、体重の打ち消しは 0 でなければ <see cref="HoverGravityShare"/> のまま。立っている間の外の支えは増やさない。1 は胴が震える（<see cref="Crowd.CrowdBody"/>）。
-    /// 関節トルクだけで床から立ち上がる動きはまだ解けていない（ラボの B8 は膝の上まで）ので、関節の道で立つ会場の NPC（<see cref="Crowd.CrowdBody"/>）がまた動けるようにする近道
-    /// （docs/DEBT.md「会場の NPC と店の物」）。
-    /// </summary>
-    public float JointRiseAssist { get; init; }
 
     /// <summary>
     /// ホバー（<c>Fighter.ApplyHover</c>）が重力を打ち消す項に掛ける割合（0〜1）。既定 1 = 今まで通り（1f の掛け算でビット単位に同じ）。

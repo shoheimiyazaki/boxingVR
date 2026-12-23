@@ -1,6 +1,5 @@
 using System.Numerics;
 using MiniRing.Bots;
-using MiniRing.Diagnostics;
 using MiniRing.Replay;
 using MiniRing.Venues;
 
@@ -34,7 +33,7 @@ public sealed class StageRestaurantTests
 
         var data = ReplayFile.Read(new MemoryStream(stream.ToArray()));
         var old = stream.ToArray();
-        BitConverter.GetBytes(25).CopyTo(old, 4); // 記録の形式の版（"MRRP" の次）: 並びは同じで、NPC の体と頭が違った版
+        BitConverter.GetBytes(29).CopyTo(old, 4); // 記録の形式の版（"MRRP" の次）: 並びは同じで、NPC の体と頭が違った版
         Assert.ThrowsExactly<InvalidDataException>(() => ReplayFile.Read(new MemoryStream(old)), "前の NPC で撮った記録は、黙ってずらさずに断る");
         Assert.AreEqual(venue, data.Header.Corners.Venue);
         var result = ReplayPlayer.Verify(data);
@@ -48,14 +47,14 @@ public sealed class StageRestaurantTests
     /// </summary>
     /// <summary>
     /// 選手の拳・蹴りが会場の NPC に当たっても試合は落ちない（打たれた NPC の肌は NPC の肌: 2026-12-19 のレビューで、選手の席を探して例外を投げていた）。
-    /// 戦いの真ん中に立つ野次馬（輪 0.5 m、2 人の間）を置き、20 秒打ち合わせて、NPC が打たれた当たりが出ることを確かめる。
+    /// 戦いの真ん中に立つ店員（道なし、2 人の間）を置き、20 秒打ち合わせて、NPC が打たれた当たりが出ることを確かめる。
     /// </summary>
     [TestMethod]
     public void FightersHittingAnNpc_DoNotBreakTheMatch()
     {
         // NPC に当たるかは種しだい（2026-12-22、体の版 157 仮: 種 1〜8 の当たりは 7・0・1・1・3・0・0・1、前の体 34bd4443 でも 1・1・1・1・1・0・1・0）。
         // 1 つの種では当たらない回があるので、種 1〜3 を足して見る（見たいのは当たった後も試合が落ちないこと）。
-        var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Onlooker, [0f, 0f, 0.05f], Ring: 0.5f)] };
+        var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Waiter, [0f, 0f, 0.05f])] };
         var npcHits = 0;
         foreach (var seed in new[] { 1, 2, 3 })
         {
@@ -102,76 +101,98 @@ public sealed class StageRestaurantTests
     }
 
     /// <summary>
-    /// NPC は立つときの近道を使わない（2026-12-23、ユーザーの指定）: 立っている間、体を立たせる・運ぶ・回すために外から足した力とモーメントは 0（釣り合いの帳簿
-    /// <see cref="BalanceLedger"/> の近道の合計）で、床の力だけが体を支える。同じ帳簿で、選手（ホバーの体）には近道の力が出ている（帳簿が見落としていないことの対照）。
+    /// NPC は「歩けるけれど転ぶ」（2026-12-23、ユーザーの指定）: 選手のいない平らな床で、トレイを持って道を往復する店員は 15 秒立って進み続け、足を上げて前へ運ぶ。
+    /// 同じ体を体当たりほど（2.2 m/s）横へ押すと、大半が倒れて物理で崩れ、また起き上がる。転んだだけでは骨も関節も切れない。
     /// </summary>
     [TestMethod]
-    public void StandingNpcs_AreHeldUpOnlyByTheFloor()
+    public void Waiters_WalkCarryingATray_FallWhenKnocked_AndRiseUnbroken()
     {
-        using var game = new BoxingGame(corners: Corners(VenueCatalog.Get("restaurant")));
-        var npcs = game.Crowd.Select((npc, k) => (Npc: npc, Ledger: new BalanceLedger(game, g => g.Crowd[k]))).ToList();
-        using var control = new BalanceLedger(game, g => g.Player);
-        var ghost = 0f;
-        var fighterGhost = 0f;
-        var standing = 0;
-        try
+        VenueExtra Walker(float z) => new(VenueExtra.Waiter, [-2.5f, 0f, z], [[-2.5f, z], [1.5f, z]], Pace: 1.2f, Tray: ["plate", "cup"]);
+        var venue = VenueCatalog.Get("restaurant") with { Pieces = [new VenuePiece("floor", [0f, -0.5f, 0f], [30f, 0.5f, 30f])], Props = [], Crowd = [Walker(6f), Walker(8.5f), Walker(11f), Walker(13.5f)] };
+        using var game = new BoxingGame(corners: Corners(venue));
+        var walked = new float[game.Crowd.Count];
+        var lifted = new float[game.Crowd.Count];
+        for (var i = 0; i < 15 * 60; i++)
         {
-            for (var i = 1; i <= 8 * 240; i++)
+            game.Step(default, 1f / 60f);
+            for (var k = 0; k < walked.Length; k++)
             {
-                var before = npcs.Select(n => n.Npc.State == FighterState.Standing).ToArray();
-                game.Step(default, 1f / 240f);
-                for (var k = 0; k < npcs.Count; k++)
-                {
-                    if (npcs[k].Ledger.Record(i / 240f, 1f / 240f) is { } frame && before[k] && npcs[k].Npc.State == FighterState.Standing)
-                    {
-                        standing++;
-                        ghost = MathF.Max(ghost, (frame.GhostForce.Length() + frame.GhostMoment.Length()) / frame.Weight);
-                    }
-                }
-
-                fighterGhost = MathF.Max(fighterGhost, control.Record(i / 240f, 1f / 240f) is { } own ? own.GhostForce.Length() / own.Weight : 0f);
+                walked[k] += (game.Crowd[k].CenterOfMassVelocity with { Y = 0f }).Length() / 60f;
+                lifted[k] = MathF.Max(lifted[k], game.World.GetState(game.Crowd[k].Parts.LeftFoot).Position.Y - game.Ring.SurfaceHeight);
+                Assert.AreEqual(FighterState.Standing, game.Crowd[k].State, $"{i / 60f:0.0} s: 誰も押さなければ歩き続ける");
             }
         }
-        finally
+
+        Assert.IsGreaterThan(6f, walked.Min(), "15 秒で 6 m は進む");
+        Assert.IsGreaterThan(0.1f, lifted.Min(), "足は床を滑らず、上げて運ぶ");
+        Assert.IsTrue(game.Crowd.All(c => c.Wields(BoxingGame.WeaponHand)), "トレイを持ち続ける");
+
+        foreach (var npc in game.Crowd)
         {
-            npcs.ForEach(n => n.Ledger.Dispose());
+            foreach (var part in npc.AllParts)
+            {
+                game.World.SetLinearVelocity(part, game.World.GetState(part).LinearVelocity + new Vector3(0f, 0f, 2.2f));
+            }
         }
 
-        Assert.IsGreaterThan(240, standing, "立っている歩を見ている");
-        Assert.IsGreaterThan(0.05f, fighterGhost, "選手の体には近道の力が出ている（帳簿の対照）");
-        Assert.IsLessThan(0.01f, ghost, "立っている NPC に外から足した力・モーメントは無い");
-    }
-
-    /// <summary>
-    /// NPC は歩き出すとすぐ転び、また起きてくる（2026-12-23、ユーザーの指定）: 選手のいない所で道を歩くだけの店員 3 人が、20 秒の間に全員 1 度は倒れ、少なくとも 1 人は立ち上がる。
-    /// 転んだだけでは体は壊れない（骨・関節が切れない。粗いセルの体が同じ衝撃で 8 倍の体積を失い、1 度転んだだけで両腕が落ちていた不具合の再発防止）。
-    /// </summary>
-    [TestMethod]
-    public void Npcs_FallOnTheirOwn_RiseAgain_AndDoNotFallApart()
-    {
-        VenueExtra Walker(float z) => new(VenueExtra.Waiter, [-3f, 0f, z], [[-3f, z], [3f, z]], Pace: 1.5f);
-        var venue = VenueCatalog.Get("restaurant") with { Pieces = [new VenuePiece("floor", [0f, -0.5f, 0f], [30f, 0.5f, 30f])], Props = [], Crowd = [Walker(5f), Walker(7f), Walker(9f)] };
-        using var game = new BoxingGame(corners: Corners(venue));
-        var fell = new bool[game.Crowd.Count];
-        var rises = 0;
-        var up = Enumerable.Repeat(true, fell.Length).ToArray();
+        var fell = new bool[walked.Length];
         var broken = 0;
-        for (var i = 0; i < 20 * 60; i++)
+        for (var i = 0; i < 12 * 60; i++)
         {
             game.Step(default, 1f / 60f);
             broken += game.BrokenBones.Count(b => game.Crowd.Contains(b.Victim)) + game.RecentSevers.Count(s => game.Crowd.Contains(s.Victim)); // 肩からちぎれた腕は骨の折れに入らない
             for (var k = 0; k < fell.Length; k++)
             {
-                var stands = game.Crowd[k].State == FighterState.Standing;
-                fell[k] |= !stands;
-                rises += !up[k] && stands ? 1 : 0;
-                up[k] = stands;
+                fell[k] |= game.Crowd[k].State != FighterState.Standing;
             }
         }
 
-        Assert.IsTrue(fell.All(f => f), "誰も押さなくても、歩けば転ぶ");
-        Assert.IsGreaterThan(0, rises, "転んだ人は起き上がる");
+        Assert.IsGreaterThanOrEqualTo(fell.Length / 2, fell.Count(f => f), "体当たりほどの押しで転ぶ");
+        Assert.IsGreaterThan(0, game.Crowd.Where((_, k) => fell[k]).Count(c => c.State == FighterState.Standing), "転んだ人は起き上がる");
         Assert.AreEqual(0, broken, "転んだだけでは骨も関節も切れない");
+    }
+
+    /// <summary>
+    /// 客は席で食べる: 選手が離れて構えている間、長椅子に腰を下ろしたまま（座面が体重の大半を受ける）で、誰にも手を出さない。座面が無ければ、腰を支える物が無くなって落ちる。
+    /// </summary>
+    [TestMethod]
+    public void Diners_SitWithTheirWeightOnTheSeat_AndDropWithoutIt()
+    {
+        var venue = VenueCatalog.Get("restaurant");
+        using var game = new BoxingGame(corners: new BoxingCorners("a", _ => new StandGuard(), _ => new StandGuard(), Venue: venue with { Crowd = [.. venue.Crowd!.Where(c => c.Role == VenueExtra.Diner)] }));
+        var bearing = new float[game.Crowd.Count];
+        var start = game.Crowd.Select(c => c.PelvisPosition).ToArray();
+        for (var i = 0; i < 10 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+            for (var k = 0; k < bearing.Length; k++)
+            {
+                bearing[k] += game.Crowd[k].SeatBearing / 600f;
+                Assert.IsTrue(game.CrowdMinds[k].Seated, $"{i / 60f:0.0} s: {k} は席にいる");
+            }
+        }
+
+        for (var k = 0; k < bearing.Length; k++)
+        {
+            Assert.IsGreaterThan(0.5f, bearing[k], $"{k}: 座面が体重の半分より多くを受ける");
+            Assert.IsLessThan(0.2f, Vector3.Distance(start[k], game.Crowd[k].PelvisPosition), $"{k}: 席から動かない");
+            Assert.AreEqual(0f, game.CrowdMinds[k].Grudge);
+        }
+
+        // 同じ人を、座面だけ抜いた店で掛けさせる。
+        using var bare = new BoxingGame(corners: new BoxingCorners("a", _ => new StandGuard(), _ => new StandGuard(), Venue: venue with
+        {
+            Pieces = [.. venue.Pieces.Where(p => !p.Name.EndsWith("-seat", StringComparison.Ordinal))],
+            Crowd = [venue.Crowd!.First(c => c.Role == VenueExtra.Diner)],
+        }));
+        var lowest = float.MaxValue;
+        for (var i = 0; i < 2 * 60; i++)
+        {
+            bare.Step(default, 1f / 60f);
+            lowest = MathF.Min(lowest, bare.Crowd[0].PelvisPosition.Y);
+        }
+
+        Assert.IsLessThan(start[0].Y - 0.2f, lowest, "座面が無ければ、腰を支える物が無くなって落ちる");
     }
 
     /// <summary>
@@ -196,40 +217,6 @@ public sealed class StageRestaurantTests
         Assert.IsGreaterThan(0f, fighter, "選手の体は削れる");
         Assert.IsGreaterThan(0f, npc, "NPC の体も削れる");
         Assert.IsLessThan(2f * fighter, npc, "粗いセルの体も同じ打撃で失う体積は同じ桁");
-    }
-
-    /// <summary>
-    /// 客は手の届く所へ来た選手を両手で突き飛ばし、手は選手の胴か頭に触れる所まで届く（ダメージの出る当たりにはなっていない: docs/DEBT.md。踏み込めない体なので、その場から届く距離でだけ手を出す。踏み込む体の距離のままでは 0.3 m 手前で空を切った）。
-    /// </summary>
-    [TestMethod]
-    public void Onlookers_ShoveTheFighters_WithinArmsReach()
-    {
-        var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Onlooker, [-1f, 0f, 0.7f], Ring: 0.6f, Temper: 1f), new VenueExtra(VenueExtra.Onlooker, [1f, 0f, 0.7f], Ring: 0.6f, Temper: 1f)] };
-        var shoves = 0;
-        var nearest = float.MaxValue;
-        foreach (var seed in new[] { 1, 2, 3 })
-        {
-            using var game = new BoxingGame(seed: seed, corners: Corners(venue));
-            for (var i = 0; i < 10 * 60; i++)
-            {
-                game.Step(default, 1f / 60f);
-                for (var k = 0; k < game.Crowd.Count; k++)
-                {
-                    if (game.CrowdMinds[k].Act != MiniRing.Crowd.CrowdAct.Shove)
-                    {
-                        continue;
-                    }
-
-                    var hands = new[] { game.Crowd[k].GloveCenter(Hand.Left), game.Crowd[k].GloveCenter(Hand.Right) };
-                    nearest = MathF.Min(nearest, game.AllFighters.SelectMany(f => new[] { f.Parts.Chest, f.Parts.Pelvis, f.Parts.Head }).Min(p => hands.Min(h => Vector3.Distance(h, game.World.GetState(p).Position))));
-                }
-            }
-
-            shoves += game.CrowdMinds.Sum(m => m.Shoves);
-        }
-
-        Assert.IsGreaterThan(0, shoves, "手の届く所へ来た選手を突き飛ばす");
-        Assert.IsLessThan(0.3f, nearest, "突き出した手は選手の胴か頭に触れる所まで届く（部位の中心まで、部位の半分の厚み ＋ 拳）");
     }
 
     /// <summary>NPC の手が当たった分は、選手の受けたダメージの合計には入るが、相手の得点にはならない。選手の拳の当たりは今まで通り得点になる。</summary>

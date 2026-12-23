@@ -56,61 +56,6 @@ public sealed class CrowdProbe
     }
 
     /// <summary>
-    /// 突き飛ばしの 1 回ごとに、手が選手の体のどこまで届いたか（いちばん近い部位の中心まで）・手の速さ・選手の胸の速さの変わり方・当たりの記録の有無。
-    /// </summary>
-    [TestMethod]
-    public void RestaurantCrowd_ShoveReach()
-    {
-        var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Onlooker, [-1.9f, 0f, 0.1f], Ring: 1.2f, Temper: 1f), new VenueExtra(VenueExtra.Onlooker, [1.9f, 0f, 0.1f], Ring: 1.2f, Temper: 1f)] };
-        var texts = new string[4];
-        Parallel.For(0, texts.Length, s =>
-        {
-            using var game = new BoxingGame(seed: s + 1, corners: BotCatalog.Corners("champion") with { RedBotStyle = BotCatalog.Swarmer, Venue = venue });
-            var text = new System.Text.StringBuilder();
-            var near = new float[2];
-            var fast = new float[2];
-            var hits = new int[2];
-            var was = new bool[2];
-            for (var i = 0; i < 12 * 60; i++)
-            {
-                game.Step(default, 1f / 60f);
-                for (var k = 0; k < 2; k++)
-                {
-                    var npc = game.Crowd[k];
-                    var shoving = game.CrowdMinds[k].Act == MiniRing.Crowd.CrowdAct.Shove;
-                    if (shoving && !was[k])
-                    {
-                        (near[k], fast[k], hits[k]) = (float.MaxValue, 0f, 0);
-                    }
-
-                    if (shoving)
-                    {
-                        foreach (var hand in new[] { Hand.Left, Hand.Right })
-                        {
-                            var at = npc.GloveCenter(hand);
-                            var d = game.AllFighters.SelectMany(f => f.AllParts).Min(p => System.Numerics.Vector3.Distance(game.World.GetState(p).Position, at));
-                            near[k] = MathF.Min(near[k], d);
-                        }
-
-                        fast[k] = MathF.Max(fast[k], game.World.GetState(npc.GloveBody(Hand.Left)).LinearVelocity.Length());
-                        hits[k] += game.RecentHits.Count(h => h.Attacker == npc) + game.WeaponHits.Count(h => h.Attacker == npc);
-                    }
-                    else if (was[k])
-                    {
-                        text.Append(CultureInfo.InvariantCulture, $"seed {s + 1} t {i / 60f:0.0} n{k} {npc.State} nearest {near[k]:0.00} m hand {fast[k]:0.0} m/s hits {hits[k]}\n");
-                    }
-
-                    was[k] = shoving;
-                }
-            }
-
-            text.Append(CultureInfo.InvariantCulture, $"seed {s + 1} outside {game.AllFighters.Sum(f => f.Condition.TotalDamage - game.ScoredAgainst(f)):0.00}\n");
-            texts[s] = text.ToString();
-        });
-        Console.WriteLine(string.Concat(texts));
-    }
-
-    /// <summary>
     /// 肩と肘をつなぐ肉の保持力を、選手と NPC（粗いセル）で比べる。
     /// </summary>
     [TestMethod]

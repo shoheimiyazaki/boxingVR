@@ -2008,6 +2008,7 @@ public sealed partial class Fighter
         TickCondition(dt);
         TickVitalSigns(dt);
         TickShortfall(dt);
+        ApplyGaze(command);
         var grounded = TryFindGround(out var height);
         foreach (var arm in _arms)
         {
@@ -3352,7 +3353,9 @@ public sealed partial class Fighter
     {
         var pelvis = _world.GetState(Parts.Pelvis).Position;
         // リングもロープも静的。自分や相手の体（動的）は地面とみなさない。
-        var hit = _world.Raycast(pelvis, -Vector3.UnitY, _standHeight * 3f, includeStatics: true, includeKinematics: false, includeDynamics: false);
+        // 腰を掛けている間は、腰の真下は座面なので、足の下の床から測る（Fighter.Seat.cs）。
+        var from = IsSeated ? SeatedGroundProbe : pelvis;
+        var hit = _world.Raycast(from, -Vector3.UnitY, _standHeight * 3f, includeStatics: true, includeKinematics: false, includeDynamics: false);
         height = hit is { } h ? pelvis.Y - h.Point.Y : 0f;
         return hit is not null;
     }
