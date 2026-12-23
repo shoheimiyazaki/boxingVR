@@ -10,7 +10,7 @@ internal sealed record SchemaError(string Path, string Message, string MessageEn
 
 /// <summary>
 /// 目録のスキーマ（<c>schemas/fighter.schema.json</c>）で JSON を確かめる。JSON Schema 2020-12 のうち、このスキーマが使う語だけを読む:
-/// <c>type・properties・required・additionalProperties・items・enum・const・minimum・maximum・minItems・maxItems・minLength・pattern・$ref・anyOf（#/$defs/…）</c>。
+/// <c>type・properties・required・additionalProperties・items・enum・const・minimum・maximum・minItems・maxItems・minLength・pattern・$ref（#/$defs/…）・anyOf</c>。
 /// 知らない語があれば例外で止める（黙って見逃さない）。説明の語（description・title・$schema・$id）は読まない。
 /// 値の最終的な判定はゲームの読み込み。ここは、どの欄が悪いかを場所つきで先に言うためのもの。
 /// </summary>
