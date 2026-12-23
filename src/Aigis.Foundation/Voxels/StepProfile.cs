@@ -51,9 +51,7 @@ public static class StepProfile
         SetupCandidates,
         /// <summary>SweepRun のうち、最初に触れる標本を探す走査。</summary>
         RunScan,
-        /// <summary>Snap のうち、梁の剛性。</summary>
-        SnapStiffness,
-        /// <summary>Snap のうち、折れ目の探索（FindBreak）。</summary>
+        /// <summary>Snap のうち、梁のたわみやすさと折れ目の探索（Compliance）。</summary>
         SnapFind,
         /// <summary>Snap のうち、体を割る（SplitAt）。</summary>
         SnapSplit,

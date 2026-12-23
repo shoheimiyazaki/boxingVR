@@ -203,6 +203,50 @@ public sealed class VoxelShortcutTests
     }
 
     /// <summary>
+    /// 刃が、刃の無い鉄（盾・塊）に当たって自分の側が欠けるとき（刃先の楔の割引を、刃の失うセルには掛けない所。材料の版 8）も、カーネルの道と参照の道が
+    /// ビット単位で同じ答えを出す。刃どうしの試合では楔を使わないので、上の比べではこの枝を通らない。
+    /// </summary>
+    [TestMethod]
+    public void AnEdgeChippedOnIron_GivesTheReferenceAnswer()
+    {
+        var chipped = 0;
+        foreach (var speed in new[] { 12f, 16f, 24f, 32f })
+        {
+            var fast = Strike(speed, reference: false);
+            var reference = Strike(speed, reference: true);
+            Assert.AreEqual(reference.Trace, fast.Trace, $"{speed} m/s");
+            chipped += fast.Chipped;
+        }
+
+        Assert.IsGreaterThan(0, chipped, "the blade must lose cells, or the comparison says nothing");
+    }
+
+    /// <summary>刀を、浮かべた鉄の塊へ刃から打ち下ろし、歩ごとの答え（力・仕事・両側の失ったセル・速度）をそのまま文字にする。</summary>
+    private static (string Trace, int Chipped) Strike(float speed, bool reference)
+    {
+        var before = VoxelContact.ReferencePath;
+        VoxelContact.ReferencePath = reference;
+        try
+        {
+            var trace = new System.Text.StringBuilder();
+            var results = WeaponFlexTests.StrikeIron(speed, observe: false, (blade, slab) => trace.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{Bits(blade)} {Bits(slab)}")).Results;
+            foreach (var r in results)
+            {
+                trace.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"{BitConverter.SingleToUInt32Bits(r.Force):x} {BitConverter.SingleToUInt32Bits(r.EnergySpent):x} "
+                    + $"{string.Join(",", r.RemovedA.Select(v => Bits(v.LocalCenter)))} | {string.Join(",", r.RemovedB.Select(v => Bits(v.LocalCenter)))}");
+            }
+
+            return (trace.ToString(), results.Sum(r => r.RemovedA.Count));
+        }
+        finally
+        {
+            VoxelContact.ReferencePath = before;
+        }
+
+        static string Bits(Vector3 v) => $"{BitConverter.SingleToUInt32Bits(v.X):x},{BitConverter.SingleToUInt32Bits(v.Y):x},{BitConverter.SingleToUInt32Bits(v.Z):x}";
+    }
+
+    /// <summary>
     /// 段 A-4: with a thinned scan (every 2nd / 3rd sample, then back to the first touching one) the kernel path still gives the reference path's
     /// match: the back search leaves another sample's hits in the kernel's arrays, and the kernel path finds the first one's again.
     /// </summary>

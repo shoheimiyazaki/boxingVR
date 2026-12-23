@@ -513,8 +513,12 @@ public static class VoxelContact
         var h = hit.Value;
         var snapStart = StepProfile.Begin();
         var (gripProbe, gripField) = aFiner ? (open.Pair.GripA, open.Pair.GripB) : (open.Pair.GripB, open.Pair.GripA);
-        var snapProbe = h.Force > 0f && probe.BeamAxis is null ? Snap(probe, h.Point, -h.Direction, h.Force, h.Energy, gripProbe) : null;
-        var snapField = h.Force > 0f && field.BeamAxis is null ? Snap(field, h.Point, h.Direction, h.Force, h.Energy, gripField) : null;
+        // Both beams are measured before either is split: they carry the same force (action and reaction).
+        var flexProbe = h.Force > 0f ? FlexOf(probe, h.Point, -h.Direction, gripProbe) : null;
+        var flexField = h.Force > 0f ? FlexOf(field, h.Point, h.Direction, gripField) : null;
+        var beamForce = BeamForce(h.Force, h.Energy, flexProbe, flexField);
+        var snapProbe = Snap(flexProbe, h.Force, beamForce, h.Energy);
+        var snapField = Snap(flexField, h.Force, beamForce, h.Energy);
         StepProfile.End(StepProfile.Slot.Snap, snapStart);
         var bendStart = StepProfile.Begin();
         // A limb is bent by the whole blow, the mass behind it included (the arm behind a glove bends the forearm it lands on),
@@ -608,22 +612,38 @@ public static class VoxelContact
     /// <summary>梁を曲げた 1 回の打撃（<see cref="BendObserved"/>）: 梁・打たれた格子（梁そのものか、梁に重ねた層）・格子の座標の点と力 [N]・いちばん応力の高い断面（比が 1 未満でも）。</summary>
     public readonly record struct BendSample(VoxelBody Beam, VoxelBody Struck, Vector3 LocalPoint, Vector3 LocalForce, VoxelBreak? Worst);
 
+    /// <summary>
+    /// 調べもの用（試合の計算には使わない）: 武器の折れを判定した打撃のたびに、分ける前に呼ぶ（<see cref="BendObserved"/> の武器版）。null なら呼ばない。
+    /// どのスレッドの接触からも呼ぶ（受け手が並びを守る）。
+    /// </summary>
+    public static Action<SnapSample>? SnapObserved { get; set; }
+
+    /// <summary>
+    /// 武器の折れを判定した 1 回の打撃（<see cref="SnapObserved"/>）: 武器・格子の座標の点と押す向き（単位）・接触の力 [N]・梁が受けた力 [N]（しなりの上限の後）・
+    /// 打撃のエネルギー [J]・いちばん応力の高い断面（比が 1 未満でも）。
+    /// </summary>
+    public readonly record struct SnapSample(VoxelBody Body, Vector3 LocalPoint, Vector3 LocalDirection, float ContactForce, float BeamForce, float Energy, VoxelBreak? Worst);
+
     /// <summary>The beam a blow on <paramref name="body"/> bends: the body itself if it is one, else the grid that owns its rigid body (a companion layer's owner), if that is one.</summary>
     private static VoxelBody? BeamOf(VoxelBody body) => body.BeamAxis is not null ? body : body.Owner is { BeamAxis: not null } owner ? owner : null;
 
     private static float MinCell(VoxelGrid grid) => MathF.Min(grid.CellSize.X, MathF.Min(grid.CellSize.Y, grid.CellSize.Z));
 
-    /// <summary>
-    /// Snaps <paramref name="body"/> where the blow bends it past its tensile strength (only a body every material of
-    /// which has one). The force on the beam is the contact's <paramref name="contactForce"/>, but no more than a
-    /// springy beam can take from the blow's <paramref name="energy"/> before it has flexed it all up
-    /// (<c>√(2 E k)</c>, k = the beam's bending stiffness): a slender beam gives, which caps the force. Returns the piece
-    /// that broke off.
-    /// </summary>
-    private static VoxelBody? Snap(VoxelBody body, Vector3 worldPoint, Vector3 worldDirection, float contactForce, float energy, Grip? grip = null)
-    {
-        var grid = body.Grid;
+    /// <summary>打撃 1 回で曲がる武器: 打たれた点（格子の座標）・押す向き（単位）・たわみやすさ [m/N]・単位の力での最も厳しい断面（比は力に比例する）。</summary>
+    private readonly record struct Flex(VoxelBody Body, Vector3 LocalPoint, Vector3 LocalDirection, float Compliance, VoxelBreak Worst);
 
+    /// <summary>
+    /// <paramref name="body"/> を梁として、点を押したときのたわみやすさと最も厳しい断面（<see cref="VoxelBending.Compliance"/>）。腕・脚の梁（<see cref="VoxelBody.BeamAxis"/>。
+    /// <see cref="Bend"/> が調べる）、引張の強さの無い材料を含む物（体の部位）、曲げを受けない押し方は null。
+    /// </summary>
+    private static Flex? FlexOf(VoxelBody body, Vector3 worldPoint, Vector3 worldDirection, Grip? grip)
+    {
+        if (body.BeamAxis is not null)
+        {
+            return null;
+        }
+
+        var grid = body.Grid;
         for (var m = 1; m < grid.Palette.Count; m++)
         {
             if (grid.Remaining((byte)m) > 0 && grid.Palette[(byte)m].MechanicsOrDefault.Tensile is null)
@@ -632,25 +652,45 @@ public static class VoxelContact
             }
         }
 
-        var s = body.World.GetState(body.BodyId);
-        var inverse = Quaternion.Conjugate(s.Orientation);
+        var start = StepProfile.Begin();
         var localPoint = body.WorldToGrid(worldPoint);
-        var localDirection = Vector3.Transform(worldDirection, inverse);
-        var stiffStart = StepProfile.Begin();
+        var localDirection = Vector3.Transform(worldDirection, Quaternion.Conjugate(body.World.GetState(body.BodyId).Orientation));
         var held = grip is { Mass: > 0f } g ? new BeamHold(body.WorldToGrid(g.WorldPoint), g.Mass) : (BeamHold?)null;
-        var stiffness = VoxelBending.BeamStiffness(grid, localDirection, heldAt: held?.LocalPoint, pushedAt: held is null ? null : localPoint);
-        StepProfile.End(StepProfile.Slot.SnapStiffness, stiffStart);
-        var force = stiffness is { } k ? MathF.Min(contactForce, MathF.Sqrt(2f * energy * k)) : contactForce;
-        var findStart = StepProfile.Begin();
-        var found = VoxelBending.FindBreak(grid, localPoint, localDirection * force, hold: held);
-        StepProfile.End(StepProfile.Slot.SnapFind, findStart);
-        if (found is not { } cut)
+        var compliance = VoxelBending.Compliance(grid, localPoint, localDirection, out var worst, held);
+        StepProfile.End(StepProfile.Slot.SnapFind, start);
+        return compliance is { } c && worst is { } w ? new Flex(body, localPoint, localDirection, c, w) : null;
+    }
+
+    /// <summary>
+    /// The force the blow puts on the beams it flexes: the contact's <paramref name="contactForce"/>, but no more than what the blow's <paramref name="energy"/>
+    /// can load the springy beams to. Both sides feel the same force and flex in series, so the energy is shared: <c>½ F² (Cₐ + C_b) = E</c>.
+    /// </summary>
+    private static float BeamForce(float contactForce, float energy, Flex? a, Flex? b)
+    {
+        var compliance = (a?.Compliance ?? 0f) + (b?.Compliance ?? 0f);
+        return compliance > 0f ? MathF.Min(contactForce, MathF.Sqrt(2f * energy / compliance)) : contactForce;
+    }
+
+    /// <summary>
+    /// Snaps the flexed body where <paramref name="force"/> bends it past its materials' tensile strength (the most strained section), and returns the piece
+    /// that broke off (null: it holds).
+    /// </summary>
+    private static VoxelBody? Snap(Flex? flex, float contactForce, float force, float energy)
+    {
+        if (flex is not { } f)
+        {
+            return null;
+        }
+
+        var worst = f.Worst with { Ratio = f.Worst.Ratio * force };
+        SnapObserved?.Invoke(new SnapSample(f.Body, f.LocalPoint, f.LocalDirection, contactForce, force, energy, worst));
+        if (!(worst.Ratio > 1f))
         {
             return null;
         }
 
         var splitStart = StepProfile.Begin();
-        var piece = body.SplitAt(cut.Axis, cut.Slice, cut.TakeHigh);
+        var piece = f.Body.SplitAt(worst.Axis, worst.Slice, worst.TakeHigh);
         StepProfile.End(StepProfile.Slot.SnapSplit, splitStart);
         return piece;
     }
@@ -2794,13 +2834,11 @@ public static class VoxelContact
 
                 // Pushing on through costs plastic work: the force it takes to push through the cells in the way now, for
                 // this advance. A blow that cannot make that force (a bone it has reached) stops there.
+                // An edge parts the field at the wedge's share of the work, but its own cells are lost whole (what the grid can take away is a whole cell):
+                // crushing them costs their whole volume. With the discount on both, a blade that struck iron lost cells at a fraction of their work.
                 var through = probeYields && fieldYields
-                    ? MathF.Max(ResistanceReference(now, probeSide: true, localAlong), ResistanceReference(now, probeSide: false, localAlong))
-                    : ResistanceReference(now, probeSide: probeYields, localAlong);
-                if (_edge is not null)
-                {
-                    through *= edgeScale;
-                }
+                    ? MathF.Max(ResistanceReference(now, probeSide: true, localAlong), ResistanceReference(now, probeSide: false, localAlong) * edgeScale)
+                    : probeYields ? ResistanceReference(now, probeSide: true, localAlong) : ResistanceReference(now, probeSide: false, localAlong) * edgeScale;
 
                 // A steady drive pays for its share of the advance first; the blow's own energy pays the rest.
                 var advance = Advance(contactOnProbe, k, localAlong);

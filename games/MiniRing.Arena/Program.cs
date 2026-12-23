@@ -3103,6 +3103,7 @@ static int TvScoutCommand(Options o)
     var hitlogs = new Dictionary<int, MiniRing.Diagnostics.HitLog>();
     var cellLogs = new Dictionary<int, System.Text.StringBuilder>();
     var holdLogs = new Dictionary<int, System.Text.StringBuilder>();
+    var snapLogs = new Dictionary<int, MiniRing.Diagnostics.SnapLog>();
     var accelLogs = new Dictionary<int, Dictionary<string, List<float>>>();
     var results = TvScout.Run(red, blue, redWear, blueWear, redWeapon, blueWeapon,
         rounds, o.List("seeds", ["1", "2", "3", "4", "5", "6", "7", "8"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)), speed, o.Int("fps", 30, min: 10),
@@ -3111,6 +3112,9 @@ static int TvScoutCommand(Options o)
         {
             var log = new MiniRing.Diagnostics.HitLog(game);
             hitlogs[seed] = log;
+            // 武器の折れの年表（折れなかった打撃の限界比も）。観測口は 1 つなので、次の種の試合が始まると前の種の分は止まる（試合は 1 本ずつ順に回る）。
+            var snaps = new MiniRing.Diagnostics.SnapLog(game);
+            snapLogs[seed] = snaps;
             // 腕の部位ごとの残りセル（肉・骨）を 0.05 秒ごとに残す: 削れたセル数を数字で見る（読むだけ）。
             var cells = new System.Text.StringBuilder("time\tfighter\tpart\tbody\tflesh\tbone\twields\n");
             cellLogs[seed] = cells;
@@ -3127,6 +3131,7 @@ static int TvScoutCommand(Options o)
             return time =>
             {
                 log.Record(time);
+                snaps.Advance(time);
                 var step = time - lastTime;
                 lastTime = time;
                 foreach (var (who, fighter) in new[] { ("red", game.Player), ("blue", game.Cpu) })
@@ -3195,6 +3200,12 @@ static int TvScoutCommand(Options o)
 
         File.WriteAllText($"{hitlogPrefix}_seed{seed}.hold.txt", text.ToString(), System.Text.Encoding.UTF8);
         Console.WriteLine(text.ToString());
+    }
+
+    foreach (var (seed, snaps) in snapLogs)
+    {
+        snaps.Dispose();
+        File.WriteAllText($"{hitlogPrefix}_seed{seed}.snaps.tsv", snaps.Tsv(), System.Text.Encoding.UTF8);
     }
 
     foreach (var (seed, text) in cellLogs)

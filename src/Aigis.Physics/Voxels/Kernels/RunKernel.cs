@@ -778,16 +778,12 @@ public static class RunKernel
         {
             var probeThrough = HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: true, binMark++);
             var fieldThrough = HoldKernel.Resistance(hold, ref v.H, c.Along, probeSide: false, binMark++);
-            through = MathF.Max(probeThrough, fieldThrough);
+            through = MathF.Max(probeThrough, fieldThrough * edgeScale);
         }
         else
         {
-            through = HoldKernel.Resistance(hold, ref v.H, c.Along, probeYields, binMark++);
-        }
-
-        if (c.EdgeOn != 0)
-        {
-            through *= edgeScale;
+            // The field is parted at the wedge's share of the work; the edge's own cells are lost whole and cost their whole volume (VoxelContact's Run).
+            through = HoldKernel.Resistance(hold, ref v.H, c.Along, probeYields, binMark++) * (probeYields ? 1f : edgeScale);
         }
 
         var advance = Advance(c, ref v.R, k);

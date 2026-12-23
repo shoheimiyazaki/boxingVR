@@ -135,4 +135,24 @@ public sealed class DemolitionProbeTests
             }
         }
     }
+
+    /// <summary>解体現場の壁と床が 40 秒で失うセルと離れた塊の数（材料・折れの式を変える前後で、壁の崩れ方がどれだけ変わるかを見る）。</summary>
+    [TestMethod]
+    public void Probe_HowMuchTheSiteBreaks()
+    {
+        var corners = new BoxingCorners("bout", s => new StationaryControl(Bots.BotCatalog.Create("swarmer", s)), s => new StationaryControl(Bots.BotCatalog.Create("champion", s)), VoxelGloves: true)
+            with { Venue = VenueCatalog.Get("demolition") with { Starts = [[-4.5f, 0f, -1.2f], [-2.5f, 0f, -1.2f]] } };
+        for (var seed = 1; seed <= 4; seed++)
+        {
+            using var game = new BoxingGame(seed: seed, corners: corners);
+            var before = game.Walls.Select(w => w.Body.Grid.FilledCount).ToArray();
+            for (var i = 0; i < (int)(40f / Dt); i++)
+            {
+                game.Step(default, Dt);
+            }
+
+            var lost = game.Walls.Select((w, i) => before[i] - w.Body.Grid.FilledCount).ToArray();
+            Console.WriteLine($"seed {seed}: lost {lost.Sum()} of {before.Sum()} cells ({string.Join(",", lost)}), pieces {game.Weapons.Count(w => w.Kind == WeaponKind.Wall && w.IsPiece)}");
+        }
+    }
 }
