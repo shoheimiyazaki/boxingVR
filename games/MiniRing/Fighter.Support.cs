@@ -144,6 +144,13 @@ public sealed partial class Fighter
                         case BodyPartKind.Coxa or BodyPartKind.Shin or BodyPartKind.Thigh:
                             _limbs.Add(flat);
                             _legsTouch = true;
+                            if (_cpg is not null && kind == BodyPartKind.Shin && State != FighterState.Standing)
+                            {
+                                // 虫の脚は跗節がすねの延長（人の膝立ちの段が無い）: 低い姿勢で寝た脚は、すねの先が床を押す足になる。
+                                _feet.Add(flat);
+                                _handsFeet.Add(flat);
+                            }
+
                             break;
                         case BodyPartKind.Forearm or BodyPartKind.UpperArm:
                             _limbs.Add(flat);

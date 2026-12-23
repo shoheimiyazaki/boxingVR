@@ -88,8 +88,9 @@ public sealed partial class Fighter
     /// <summary>
     /// 移動の指令 1 が求める速さ [m/s]。二足は <see cref="FighterTuning.WalkSpeed"/>（構えのすり足）。基節のある脚（四足・多足）は、脚の長さの振り子の速さ √(g L) に
     /// <see cref="CpgGaitTuning.RunFroude"/> を掛けた値 × 残っている脚の割合（脚を失うほど、床を押す回数が減って遅い）。
+    /// 脚が無くなっても人のすり足の速さは下回らない（腕で床を引いて這う: <see cref="StrideSpeedRatio"/> が残りの長さの分だけ落とす。0 で割ることも無い）。
     /// </summary>
-    internal float WalkSpeed => _cpg is null ? _tuning.WalkSpeed : RunSpeed * AttachedLegShare;
+    internal float WalkSpeed => _cpg is null ? _tuning.WalkSpeed : MathF.Max(_tuning.WalkSpeed, RunSpeed * AttachedLegShare);
 
     private float RunSpeed => _tuning.Cpg.RunFroude * MathF.Sqrt(-_world.Gravity.Y * LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength));
 
@@ -111,7 +112,6 @@ public sealed partial class Fighter
         }
     }
 
-    /// <summary>脚のサーボの固有振動数 [Hz]（基節のある脚は <see cref="CpgGaitTuning.LegServoHz"/>）。</summary>
     /// <summary>足の下の床の高さ [m、ワールド]（最後に床に着いていた歩の値。まだ着いていなければ null）。床を突かずに鎌を振るための、自分の足が感じる高さ（<see cref="FighterSense.SelfFloor"/>）。</summary>
     internal float? FloorY { get; private set; }
 
@@ -153,6 +153,7 @@ public sealed partial class Fighter
     /// <summary>股のサーボの固有振動数 [Hz]（基節のある脚は、親が軽いので高い: <see cref="CpgGaitTuning.HipServoHz"/>）。</summary>
     private float HipServoFrequency => _cpg is null ? _tuning.LegServoHz : _tuning.Cpg.HipServoHz;
 
+    /// <summary>膝・足首・つま先のサーボの固有振動数 [Hz]（基節のある脚は <see cref="CpgGaitTuning.LegServoHz"/>）。</summary>
     private float LegServoFrequency => _cpg is null ? _tuning.LegServoHz : _tuning.Cpg.LegServoHz;
 
     /// <summary>
@@ -184,6 +185,34 @@ public sealed partial class Fighter
             Vector3.Transform(LegPlane(leg, pivot, tip) + Vector3.UnitY, inverse));
         var shin = Quaternion.Concatenate(Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitX, knee), thigh), pelvis);
         return (thigh, knee, reach, tip + Vector3.Transform(Vector3.UnitY * tarsus, shin), shin);
+    }
+
+    /// <summary>
+    /// 足の運びの無い間（倒れている・起き上がる・足が床を離れた）の、基節のある脚の目標: 全部の足を今の体の下の定位置（<see cref="CpgGait.HomeOf"/>）へ置き、
+    /// 歩く間と同じ <see cref="SolveInsectLeg"/> で曲げる。腰が上がるにつれて同じ足の置き方のまま脚が伸びる。人の歩行の形（<see cref="ApplyGait"/>）は前の 2 本だけを
+    /// 真下へ伸ばし、残りの脚は倒れる前の角度のままだったので、大型は腰が立つ高さの 8 割で止まって起き上がれなかった（2026-12-24、InsectGaitProbe.Rising）。
+    /// </summary>
+    private void GatherInsectLegs(CpgGait cpg, float groundY)
+    {
+        var pelvis = _world.GetState(Parts.Pelvis);
+        // 腰を押し上げる脚: 今の腰より RiseLead だけ高い腰から解いて、足を床へ押し付ける（今の高さから解くと足先が床から数 cm 浮いたまま釣り合い、
+        // 足が床に着いていないので腰を上げる上限 RiseCap も上がらなかった）。
+        var push = Math.Clamp((groundY + StandTargetHeight) - pelvis.Position.Y, 0f, RiseLead * StandTargetHeight) * ControlScale;
+        for (var i = 0; i < LegCount; i++)
+        {
+            var leg = LegAt(i);
+            if (_detached.Contains(leg.Thigh) || !_world.HasConstraint(leg.HipServo))
+            {
+                continue;
+            }
+
+            var home = cpg.HomeOf(i, new Vector2(pelvis.Position.X, pelvis.Position.Z), _facingYaw);
+            var bend = SolveInsectLeg(leg, LegPivot(leg, pelvis, Vector3.UnitY * push), new FootPose(new Vector3(home.X, 0f, home.Y), _facingYaw, 0f, false), groundY, pelvis.Orientation);
+            SetLegHipTarget(leg, pelvis, bend.Thigh);
+            SetTwistTarget(leg.KneeServo, bend.Knee);
+            SetTwistTarget(leg.AnkleServo, 0f);
+            SetTwistTarget(leg.ToeServo, 0f);
+        }
     }
 
     /// <summary>
@@ -239,7 +268,7 @@ public sealed partial class Fighter
             return joint;
         }
 
-        world.SetJointSpring(joint.PrimaryConstraintId, CoxaAnchorHz, dampingRatio: 1f);
+        world.SetJointSpring(joint.PrimaryConstraintId, tuning.Cpg.ChainHz, dampingRatio: 1f);
         if (!ankle)
         {
             return joint;

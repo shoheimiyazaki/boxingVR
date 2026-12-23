@@ -163,6 +163,8 @@ public sealed class MultiLegBodyTests
 
         Console.WriteLine($"extra={extra} shoved {shove}: speed {maxSpeed:0.00} m/s, moved {f.PelvisPosition.X - before.X:0.00} m, steps {f.Cpg.Steps - stepsBefore}, state {f.State}");
         Assert.AreEqual(FighterState.Standing, f.State);
+        Assert.IsGreaterThan(0.5f * shove, maxSpeed, "押しが体に届いている");
+        Assert.IsLessThan(shove > 2f ? 1.5f : 0.3f, MathF.Abs(f.PelvisPosition.X - before.X), "流されずに受け止める");
         if (shove > 2f)
         {
             Assert.IsGreaterThan(stepsBefore + 2, f.Cpg.Steps, "強く押されたら踏み直す");

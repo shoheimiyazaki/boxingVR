@@ -63,6 +63,46 @@ public sealed class InsectGaitTests
         }
     }
 
+    /// <summary>脚を全部失っても、移動の速さは 0 にならず（ベルトの踏ん張りが 0 で割らない）、体の状態は有限のまま。</summary>
+    [TestMethod]
+    public void WithoutLegs_TheSpeedStaysPositiveAndTheBodyFinite()
+    {
+        using var game = CreateGame("galva");
+        var f = game.Player;
+        Run(game, Vector3.Zero, 0.5f);
+        for (var i = 0; i < f.LegCount; i++)
+        {
+            GameWarmup.Sever(game, f, f.GetLegChain(i).Thigh, boneOnly: false);
+        }
+
+        Run(game, Vector3.UnitZ, 2f);
+        Assert.IsGreaterThan(0f, f.WalkSpeed);
+        Assert.IsTrue(float.IsFinite(f.PelvisPosition.LengthSquared()));
+    }
+
+    [TestMethod]
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void KnockedOver_ItGetsUpAgain(string id)
+    {
+        using var game = CreateGame(id);
+        var f = game.Player;
+        Run(game, Vector3.Zero, 1f);
+        game.World.ApplyAngularImpulse(f.Parts.Pelvis, Vector3.UnitZ * (f.TotalMass * f.LegLength * f.LegLength * 4f));
+        var fell = false;
+        var up = -1f;
+        for (var i = 0; i < 240 * 12 && up < 0f; i++)
+        {
+            Step(game, Vector3.Zero);
+            fell |= f.State != FighterState.Standing;
+            up = fell && f.State == FighterState.Standing ? i * Dt : up;
+        }
+
+        Console.WriteLine($"{id}: fell {fell}, up at {up:0.00} s");
+        Assert.IsTrue(fell, "倒れるほど強く回した");
+        Assert.IsGreaterThan(0f, up, "起き上がる");
+    }
+
     [TestMethod]
     public void ClawAboveTheFloor_KeepsItsLengthAndHeading()
     {

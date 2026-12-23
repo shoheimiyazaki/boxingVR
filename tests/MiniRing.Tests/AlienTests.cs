@@ -154,7 +154,7 @@ public sealed class AlienTests
         Assert.AreEqual(WeaponKind.SickleClaw, game.GloveOf(f, Hand.Left)?.Kind);
         Assert.AreEqual(WeaponKind.SickleClaw, game.GloveOf(f, Hand.Right)?.Kind);
         var height = f.HeadPosition.Y + f.HalfExtents.Head.Y - BoxingGame.RingSurfaceHeight;
-        Assert.IsTrue(height is > 1.25f and < 1.5f, $"spawn height: {height:F3} m");
+        Assert.AreEqual(BodySizing.PhysicalHeightMeters(f.Build), height, 0.08f, "生成の構えの高さが、体格の式の身長（プロフィールの値）と合う");
         Assert.IsTrue(game.PlayerSense.SelfLeg(Hand.Left).Hip.X > game.PlayerSense.SelfLeg(Hand.Right).Hip.X);
     }
 

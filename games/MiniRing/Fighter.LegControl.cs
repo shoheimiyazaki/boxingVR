@@ -108,8 +108,16 @@ public sealed partial class Fighter
                 ApplyMovement(command, supportScale * legs, dt);
             }
 
-            ApplyGait(dt);
-            if (UsesGroundSupport && _tuning.SupportFromGround && _tuning.SupportModel != SupportModel.Cop && State != FighterState.Standing && grounded && !LegSevered
+            if (_cpg is { } cpg && _tuning.Locomotion is null)
+            {
+                GatherInsectLegs(cpg, grounded ? groundY : PelvisPosition.Y - _standHeight);
+            }
+            else
+            {
+                ApplyGait(dt);
+            }
+
+            if ((_cpg is null || _tuning.Locomotion is not null) && UsesGroundSupport && _tuning.SupportFromGround && _tuning.SupportModel != SupportModel.Cop && State != FighterState.Standing && grounded && !LegSevered
                 && (!UsesJointDrive || !_limbs.IsEmpty))
             {
                 ApplyRiseLegs(groundY, dt); // 起き上がる間は、足を重心の下へ寄せる（Fighter.Support.cs）
@@ -135,6 +143,7 @@ public sealed partial class Fighter
     /// <summary>今の両足の位置で、足の運びを置き直す（立ち直ったとき・生成直後）。</summary>
     private void ResetFootwork()
     {
+        _runVelocity = Vector2.Zero;
         _restSeconds = 0f;
         _kickRestSeconds[0] = 0f;
         _kickRestSeconds[1] = 0f;

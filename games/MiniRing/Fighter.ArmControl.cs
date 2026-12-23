@@ -348,7 +348,9 @@ public sealed partial class Fighter
     private void ApplyMovement(in FighterCommand command, float scale, float dt)
     {
         var pelvis = _world.GetState(Parts.Pelvis);
-        var accel = FighterMath.MoveAccel(pelvis.LinearVelocity, command.ClampedMove * (WalkSpeed * LegsVigor * StrideSpeedRatio), _tuning.MoveGain, _tuning.MaxMoveAccel);
+        // 倒れている・起き上がる間は、走る足が床を押していないので、走りの速さを求めない（二足はどちらも同じ値）。
+        var wanted = State == FighterState.Standing ? WalkSpeed : _tuning.WalkSpeed;
+        var accel = FighterMath.MoveAccel(pelvis.LinearVelocity, command.ClampedMove * (wanted * LegsVigor * StrideSpeedRatio), _tuning.MoveGain, _tuning.MaxMoveAccel);
         ApplyLocomotion(accel * (SupportedMass * scale), dt);
         TrackSpeed(pelvis.LinearVelocity, dt);
     }

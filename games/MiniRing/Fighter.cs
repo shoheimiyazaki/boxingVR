@@ -520,6 +520,11 @@ public sealed partial class Fighter
             var f = _world.GetState(link.Fragment);
             var parentLocal = Vector3.Transform(hold - f.Position, Quaternion.Conjugate(f.Orientation));
             _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, link.Fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind), JointHz(_tuning, kind));
+            if (_cpg is not null)
+            {
+                _joints[i] = FirmLegJoint(_world, _tuning, _joints[i]); // 虫の脚の膝・足首は、作ったときと同じ固さと可動域へ
+            }
+
             AddLimbServo(kind, link.Fragment, joint.ChildPart);
             var chain = new List<int> { joint.ChildPart };
             if (KindOf(joint.ChildPart) == BodyPartKind.Shin)
@@ -2798,7 +2803,8 @@ public sealed partial class Fighter
         // （脚を失って骨盤で座る体は腰の高さが変わらないので、手を床に着いたままだと立ち直った瞬間に手がマットに触れてダウンに戻り、
         // 座ったまま起き上がれなかった。2026-11-17）。
         var ratio = grounded ? height / StandTargetHeight : 0f;
-        var post = ratio < _tuning.RecoverHeightRatio;
+        // 基節のある脚（虫）は手を着かない: 4 本以上の脚が体を囲んで着いていて支えに足り、長い鎌の腕は床に届かず、届かない目標へ伸ばす力が体を下へ引いた。
+        var post = _cpg is null && ratio < _tuning.RecoverHeightRatio;
         DriveBody(post ? PostOnTheCanvas(command, grounded, height) : command, effort * StirredTone, grounded, height, dt);
 
         // 起き上がる途中（腰がダウンの高さを越えた）か、まだ床か。審判のカウントはどちらでも続く。
@@ -3004,7 +3010,11 @@ public sealed partial class Fighter
         {
             SetAngularStrength(_legs.LeftHip, HipServoFrequency, _tuning.HipMaxTorque * left, LegServoSpeed);
             SetTwistStrength(_legs.LeftKnee, LegServoFrequency, _tuning.KneeMaxTorque * left, LegServoSpeed);
-            SetTwistStrength(_legParts[Footwork.Rear].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * left);
+            SetTwistStrength(_legParts[Footwork.Rear].ToeServo, LegServoFrequency, _tuning.ToeMaxTorque * left);
+            if (_cpg is not null)
+            {
+                SetTwistStrength(_legs.LeftAnkle, LegServoFrequency, _tuning.AnkleMaxTorque * left); // 後ろの脚（TuneRearLegs）と同じ固さ
+            }
         }
 
         var right = t * MathF.Max(0.01f, LegStrength(false)) * KneeKickTorque(false);
@@ -3012,7 +3022,11 @@ public sealed partial class Fighter
         {
             SetAngularStrength(_legs.RightHip, HipServoFrequency, _tuning.HipMaxTorque * right, LegServoSpeed);
             SetTwistStrength(_legs.RightKnee, LegServoFrequency, _tuning.KneeMaxTorque * right, LegServoSpeed);
-            SetTwistStrength(_legParts[Footwork.Lead].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * right);
+            SetTwistStrength(_legParts[Footwork.Lead].ToeServo, LegServoFrequency, _tuning.ToeMaxTorque * right);
+            if (_cpg is not null)
+            {
+                SetTwistStrength(_legs.RightAnkle, LegServoFrequency, _tuning.AnkleMaxTorque * right); // 後ろの脚（TuneRearLegs）と同じ固さ
+            }
         }
 
         // 首の筋も頸の脊髄が動かす（絶たれれば頭を支えられず垂れる）。首が折れて外した関節の筋は、もう無い。
@@ -3083,12 +3097,12 @@ public sealed partial class Fighter
         var speed = LegServoSpeed;
         if (_world.HasConstraint(leg.HipServo))
         {
-            SetAngularStrength(leg.HipServo, _tuning.LegServoHz, ReserveServo(region, leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque * strength, allowance, dt), speed);
+            SetAngularStrength(leg.HipServo, HipServoFrequency, ReserveServo(region, leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque * strength, allowance, dt), speed);
         }
 
         if (_world.HasConstraint(leg.KneeServo))
         {
-            SetTwistStrength(leg.KneeServo, _tuning.LegServoHz, ReserveServo(region, leg.KneeServo, leg.Thigh, leg.Shin, _tuning.KneeMaxTorque * strength, allowance, dt), speed);
+            SetTwistStrength(leg.KneeServo, LegServoFrequency, ReserveServo(region, leg.KneeServo, leg.Thigh, leg.Shin, _tuning.KneeMaxTorque * strength, allowance, dt), speed);
         }
 
         _servoSettings[leg.AigisLeft ? 0 : 4] = float.NaN; // 蹴り終えたら SetServoScale が強さを掛け直す

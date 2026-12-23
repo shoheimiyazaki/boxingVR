@@ -245,6 +245,46 @@ public sealed class InsectGaitProbe
         }
     }
 
+    /// <summary>強く回して倒した後の起き上がり（0.5 秒ごと）。</summary>
+    [TestMethod]
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void Rising(string id)
+    {
+        var c = CharacterRoster.Get(id);
+        foreach (var axis in new[] { Vector3.UnitZ, Vector3.UnitX, -Vector3.UnitX, new Vector3(0.7f, 0f, 0.7f), new Vector3(-0.7f, 0f, 0.7f) })
+        {
+            using var game = new BoxingGame(Tuned(), seed: 1, corners: BotCatalog.Corners("boxer") with
+            {
+                PlayerBody = c.Build, PlayerWear = c.Wear, PlayerLook = c.Look, PlayerFaceSpec = c.Face,
+                Ring = new RingLayout(10f, 6f), ExternalBlue = true, Referee = false,
+            });
+            var f = game.Player;
+            FighterCommand Guard(Fighter who, Vector3 face) => new(Vector3.Zero, face,
+                new HandCommand(AiControl.Guard(Hand.Left, who.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, who.ArmReach), false));
+            var fell = false;
+            var text = new StringBuilder();
+            var up = -1f;
+            for (var i = 0; i < 240 * 16 && up < 0f; i++)
+            {
+                if (i == 240)
+                {
+                    game.World.ApplyAngularImpulse(f.Parts.Pelvis, axis * (f.TotalMass * f.LegLength * f.LegLength * 2.5f));
+                }
+
+                game.Step(new BoxingInput(Guard(f, Vector3.UnitZ), Blue: Guard(game.Cpu, -Vector3.UnitZ)), Dt);
+                fell |= f.State != FighterState.Standing;
+                up = fell && f.State == FighterState.Standing ? i * Dt : up;
+                if (i % 240 == 0)
+                {
+                    text.AppendLine().Append(CultureInfo.InvariantCulture, $"   RISE {i * Dt:0.0} {f.State} back {f.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00} up {f.Uprightness:0.00} rise {f.Rise:0.00} tone {f.Tone:0.00} cap {f.RiseCap:0.00} limb {f.LimbSupport:0.00} lift {f.SupportLift / (f.TotalMass * 9.81f * Dt):0.00} toes {string.Join(" ", Enumerable.Range(0, f.LegCount).Select(l => (game.World.GetState(f.LegToeBody(l)).Position.Y - BoxingGame.RingSurfaceHeight).ToString("0.00", CultureInfo.InvariantCulture)))}");
+                }
+            }
+
+            Console.WriteLine($"RISE {id} axis {axis} up at {up:0.0}{(up < 0f ? text : "")}");
+        }
+    }
+
     /// <summary>止まる指令の後・強く押された後に、足踏みがいつ止まるか（0.5 秒ごとの歩数・傾き・置き場所からのずれ）。</summary>
     [TestMethod]
     [DataRow("galva")]
