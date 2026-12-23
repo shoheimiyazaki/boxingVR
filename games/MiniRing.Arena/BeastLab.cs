@@ -26,7 +26,7 @@ internal static class BeastLab
     private const float ClosingSpeed = 0.18f;
 
     private static readonly string[] Columns =
-        ["勝ち", "負け", "決着秒", "手数/分", "蹴り/分", "待ち%", "詰め%", "間合い内%", "当たり", "当たり速さ", "与ダメ", "被ダメ", "削り", "倒れた相手の削り", "折った", "断った", "倒した", "転んだ", "自分で転んだ", "自傷", "移動m"];
+        ["勝ち", "負け", "決着秒", "手数/分", "蹴り/分", "待ち%", "詰め%", "間合い内%", "当たり", "当たり速さ", "与ダメ", "被ダメ", "削り", "倒れた相手の削り", "折った", "断った", "倒した", "転んだ", "自分で転んだ", "自傷", "移動m", "断たれた"];
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -53,9 +53,16 @@ internal static class BeastLab
         var only = o.Get("only")?.Split(',');
         candidates = [.. candidates.Where(c => c.Name == "base" || only is null || only.Contains(c.Name))];
         var cases = (from c in candidates from v in victims from i in Enumerable.Range(0, n) select (c, v, i)).ToArray();
+        var records = o.Get("records"); // 試合ごとの出来事（HitLog と、自分の刃が自分に触れた所）を書く場所
+        if (records is not null)
+        {
+            Directory.CreateDirectory(records);
+        }
+
         var results = new ConcurrentDictionary<(string, string, int), double[]>();
         Parallel.ForEach(Partitioner.Create(cases, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = parallel },
-            x => results[(x.c.Name, x.v, x.i)] = Run(With(beast, x.c), CharacterRoster.Get(x.v), seed + x.i, (x.i & 1) == 0, seconds, x.c.Set));
+            x => results[(x.c.Name, x.v, x.i)] = Run(With(beast, x.c), CharacterRoster.Get(x.v), seed + x.i, (x.i & 1) == 0, seconds, x.c.Set,
+                records is null ? null : Path.Combine(records, $"{x.c.Name}-{x.v}-{seed + x.i}.csv")));
 
         var text = new StringBuilder();
         text.AppendLine(Inv, $"## {beast.Id} 対 {string.Join(',', victims)}（VFC、種 {seed}〜{seed + n - 1}、{seconds:0} 秒、案ごと {victims.Length * n} 試合、体 {Fighter.BodyVersion}・判断 {BoxerBot.LogicVersion}）").AppendLine();
@@ -134,15 +141,18 @@ internal static class BeastLab
         return TvShowRules.Stage(VideoMaker.WithCharacters(corners, red, blue), Organizations.Get("vfc"));
     }
 
-    private static double[] Run(FighterCharacter beast, FighterCharacter human, int seed, bool beastRed, float seconds, IReadOnlyDictionary<string, float> set)
+    private static double[] Run(FighterCharacter beast, FighterCharacter human, int seed, bool beastRed, float seconds, IReadOnlyDictionary<string, float> set, string? record)
     {
         using var game = new BoxingGame(seed: seed, corners: Corners(beast, human, seed, beastRed, set), rules: HuntLab.Rules(seconds));
+        var log = record is null ? null : new Diagnostics.HitLog(game);
+        var notes = new StringBuilder();
+        var joints = new List<(float Time, string Who, BodyPartKind Child, float Load, float Hold, float Left)>();
         var (me, foe) = beastRed ? (game.Player, game.Cpu) : (game.Cpu, game.Player);
         var control = beastRed ? game.PlayerControl : game.CpuControl;
         var bot = (control as GroundStriker)?.Inner as BoxerBot ?? control as BoxerBot;
         int Filled(Fighter f) => f.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
         var foe0 = Filled(foe);
-        double dealt = 0, taken = 0, hits = 0, speed = 0, kicks = 0, broke = 0, cut = 0, downs = 0, falls = 0, ownFalls = 0, self = 0, path = 0, groundCells = 0;
+        double dealt = 0, taken = 0, hits = 0, speed = 0, kicks = 0, broke = 0, cut = 0, downs = 0, falls = 0, ownFalls = 0, self = 0, path = 0, groundCells = 0, lostParts = 0;
         double wait = 0, close = 0, within = 0, up = 0;
         var foeDown = false;
         var meDown = false;
@@ -155,6 +165,23 @@ internal static class BeastLab
         for (; t < seconds && !me.IsDead && !foe.IsDead && !game.MatchOver; t += Dt)
         {
             game.Step(default, Dt);
+            log?.Record(t + Dt);
+            if (log is not null)
+            {
+                foreach (var (who, f) in new[] { ("beast", me), ("human", foe) })
+                {
+                    foreach (var (kind, load, hold, left) in f.ArmJointLoads())
+                    {
+                        joints.Add((t + Dt, who, kind, load, hold, left));
+                    }
+                }
+
+                foreach (var touch in game.SelfTouches.Where(x => x.Removed > 0))
+                {
+                    notes.AppendLine(Inv, $"{t + Dt:0.000},SelfTouch,{log.Label(touch.Fighter)},{log.Label(touch.Fighter)},{touch.Part},{touch.Weapon.Kind},,,,{touch.Removed},{touch.Point.X:0.00} {touch.Point.Y:0.00} {touch.Point.Z:0.00}");
+                }
+            }
+
             sinceHurt += Dt;
             foreach (var h in game.RecentHits)
             {
@@ -183,6 +210,7 @@ internal static class BeastLab
 
             broke += game.BrokenBones.Count(b => b.Victim == foe);
             cut += game.RecentSevers.Count(b => b.Victim == foe);
+            lostParts += game.RecentSevers.Count(b => b.Victim == me);
             self += game.SelfTouches.Where(s => s.Fighter == me).Sum(s => s.Removed);
             var foeNow = foe.State != FighterState.Standing;
             var meNow = me.State != FighterState.Standing;
@@ -213,12 +241,26 @@ internal static class BeastLab
             lastGap = d;
         }
 
+        if (record is not null)
+        {
+            var lines = log!.Events.Select(e => string.Create(Inv,
+                $"{e.Time:0.000},{e.Kind},{e.Attacker},{e.Victim},{e.Part},{e.Tool},{e.Speed:0.0},{e.PassedForce:0},{e.BentRatio:0.00},{e.RemovedVictim},{e.Note.Replace(',', ' ')}"));
+            foreach (var g in joints.GroupBy(j => (j.Who, j.Child)))
+            {
+                var ratio = g.Select(j => j.Load / Math.Max(1f, j.Hold)).Order().ToArray();
+                var healthy = g.Where(j => j.Left > 0.98f).Select(j => j.Load).DefaultIfEmpty(0f).Max();
+                notes.AppendLine(Inv, $"-,JointLoad,{g.Key.Who},{g.Key.Child},p50={ratio[ratio.Length / 2]:0.00},p99={ratio[(int)(0.99 * (ratio.Length - 1))]:0.00},max={ratio[^1]:0.00},hold0={g.First().Hold:0},left_end={g.Last().Left:0.00},healthy_max={healthy:0}");
+            }
+
+            File.WriteAllText(record, "time,kind,attacker,victim,part,tool,speed,passed_force,bent,removed,note\n" + string.Join('\n', lines) + "\n" + notes, new UTF8Encoding(false));
+        }
+
         var won = foe.IsDead && !me.IsDead || (game.MatchOver && (beastRed ? game.PlayerWins > game.CpuWins : game.CpuWins > game.PlayerWins));
         var lost = me.IsDead && !foe.IsDead || (game.MatchOver && (beastRed ? game.PlayerWins < game.CpuWins : game.CpuWins < game.PlayerWins));
         var minutes = Math.Max(1e-3, up / 60);
         var strokes = bot?.Stats.Combos.GetValueOrDefault("claw-sweep") ?? 0;
         return [won ? 1 : 0, lost ? 1 : 0, t, strokes / minutes, kicks / minutes, 100 * wait / Math.Max(up, 1e-3), 100 * close / Math.Max(up, 1e-3), 100 * within / Math.Max(up, 1e-3),
-            hits, hits > 0 ? speed / hits : 0, dealt, taken, foe0 - before, groundCells, broke, cut, downs, falls, ownFalls, self, path];
+            hits, hits > 0 ? speed / hits : 0, dealt, taken, foe0 - before, groundCells, broke, cut, downs, falls, ownFalls, self, path, lostParts];
     }
 
     /// <summary>体の大きさ: 紙の身長（<see cref="BodySizing.PhysicalHeightMeters"/>）・体重と、2 秒立たせた後に測った見えている体のいちばん高い所（頭・背、ボクセルの角）。</summary>
