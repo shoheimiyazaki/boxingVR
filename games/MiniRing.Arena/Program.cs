@@ -183,7 +183,7 @@ try
         "perf" => PerfCommand.Run(Options.Parse(argv[1..], "scene", "set", "seconds", "seeds", "render", "check", "alloc", "reference", "frames-csv", "self", "warm", "trace", "venue", "crowd", "budget", "out")),
         "wristcard" => MiniRing.Arena.MotionTools.WristCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.WristCard.OptionNames)),
         "elbowcard" => MiniRing.Arena.MotionTools.ElbowCard.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.ElbowCard.OptionNames)),
-        "holdpose" => HoldPose.Run(Options.Parse(argv[1..], "pose", "weapon", "seconds", "seed", "out", "width", "height")),
+        "holdpose" => HoldPose.Run(Options.Parse(argv[1..], "pose", "from-guard", "weapon", "seconds", "seed", "out", "width", "height")),
         "stancelab" => StanceLab.Run(Options.Parse(argv[1..], "seeds", "seed", "seconds", "parallel", "only", "out", "video", "stance", "delay", "downswing", "through", "spring", "lunge", "volley", "target", "standoff", "vvideo", "form", "events", "fresh", "ledger"), SwordLibraryLab.Load("docs/arena/sword_library.json")),
         "motioncard" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: false),
         "motionaudit" => MiniRing.Arena.MotionTools.MotionCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.MotionCommand.OptionNames), audit: true),

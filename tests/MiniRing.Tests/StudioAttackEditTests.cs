@@ -53,6 +53,10 @@ public sealed class StudioDefaultAttackTests
         void Pump(int ms) { var end = Environment.TickCount64 + ms; while (Environment.TickCount64 < end) { studio.Step(default, 1f / 60f); Thread.Sleep(5); } }
         var deadline = Environment.TickCount64 + 30000;
         while (studio.SceneGame is null && Environment.TickCount64 < deadline) { Pump(50); }
+        var alone = studio.SceneGame!;
+        Assert.IsTrue(System.Numerics.Vector3.Distance(alone.Player.PelvisPosition, alone.Cpu.PelvisPosition) > 5f, "呼ぶまで相手は離れている");
+        studio.AttackInput(true, false, 0); // いない相手は B でまず呼ぶ
+        while (ReferenceEquals(studio.SceneGame, alone) && Environment.TickCount64 < deadline) { Pump(50); }
         Pump(6000);
         var game = studio.SceneGame!;
         var before = game.Cpu.PelvisPosition;

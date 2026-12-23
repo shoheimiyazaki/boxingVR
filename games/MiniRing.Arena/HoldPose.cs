@@ -19,18 +19,23 @@ internal static class HoldPose
         var seed = o.Int("seed", 1);
         var video = o.Get("out");
         using var recorder = video is null ? null : new FrameRecorder(video, o.Int("width", 1280, min: 320), o.Int("height", 720, min: 240), 30);
-        var spacing = MiniRing.Motion.SwordForms.KatanaSpacing;
-        var control = new HoldControl(spec, spacing);
+        var hands = MiniRing.Bots.FormSwordsman.HasForms(weapon) ? MiniRing.Bots.FormSwordsman.Spacing(weapon) : 0f;
+        var spacing = hands > 0f ? hands : MiniRing.Motion.SwordForms.KatanaSpacing;
+        var control = new HoldControl(spec, spacing) { Feet = hands > 0f ? MiniRing.Bots.WeaponCatalog.Textbook(weapon).Feet : MiniRing.Motion.SwordForms.KatanaFeet,
+            From = o.Get("from-guard") is not null ? MiniRing.Bots.FormSwordsman.Guard(weapon) : null };
         using var game = new BoxingGame(null, seed: seed, corners: new BoxingCorners("stand", _ => new MiniRing.StandGuard(), _ => control, PlayerWeapon: weapon, PlayerTwoHanded: true));
         var sword = game.WeaponOf(game.Player)!;
         const float Dt = 1f / 240f;
         // 守りの台帳と同じ量（頭から見た握り・切っ先と、命令との差）を、後半の半分（落ち着いた後）で集める: 静止の構えのぶれ = 「構えができている」の許容値の材料。
         var ledger = new MiniRing.Training.DefenseLedger(game, every: 4);
         var i = 0;
+        var leftGrips = false;
         for (var t = 0f; t < seconds; t += Dt)
         {
             game.Step(default, Dt);
             ledger.Observe(++i * Dt);
+            var gripping = game.Player.GripsWeapon(Hand.Left);
+            if (gripping != leftGrips) { Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{t:0.00} s 左手が{(gripping ? "握った" : "放した")}")); leftGrips = gripping; }
             recorder?.Frame(game, t, $"静止した構え  {spec}", "刀を顔の上へ", null, game.Player.HeadPosition);
         }
 
@@ -56,6 +61,12 @@ internal static class HoldPose
         }
 
         var state = game.World.GetState(sword.Body.BodyId);
+        var body = game.Player.Frame;
+        Vector3 Local(Vector3 p) => body.WorldToLocal(p) / game.Player.ArmReach;
+        var axis = body.InverseRotate(Vector3.Transform(Vector3.UnitX, state.Orientation));
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"落ち着いた所（体フレーム、腕の長さ） 右手 {Local(game.Player.GloveCenter(Hand.Right)):0.00} 左手 {Local(game.Player.GloveCenter(Hand.Left)):0.00} 武器の向き {axis:0.00}（方位角 {MathF.Atan2(axis.X, axis.Z):0.00} 仰角 {MathF.Asin(Math.Clamp(axis.Y, -1f, 1f)):0.00}）"));
+        string Grip(Hand h) => game.Player.GripsWeapon(h) && game.Player.GripX(h) is { } x ? string.Create(CultureInfo.InvariantCulture, $"握っている（柄の {x:+0.00;-0.00} m）") : "握っていない";
+        Console.WriteLine($"握り 右手 {Grip(Hand.Right)}・左手 {Grip(Hand.Left)}");
         var tip = state.Position + Vector3.Transform(Weapon.TipOf(sword.Kind), state.Orientation);
         var head = game.Player.HeadPosition;
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
