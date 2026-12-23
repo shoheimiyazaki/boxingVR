@@ -143,6 +143,7 @@ public readonly record struct BodySense(Vector3 LeftShoulder, Vector3 RightShoul
 /// <para><paramref name="Terrain"/> は足場だけの会場（リングもロープも無い: <see cref="Venues.Venue.Ring"/> が偽）の足の下の面（<see cref="Venues.Terrain"/>）。ボットが端の危なさを読む
 /// （docs/plans/STAGES_PLAN.md §1.2）。ロープのあるリングの試合では null（縁はロープ: <paramref name="Ring"/>）。</para>
 /// <para><paramref name="Hazards"/> は迫る物（振れている鉄球、段 S1c）の先読み（<see cref="Venues.HazardField"/>）。鉄球の無い会場では null。ボットは足場の危なさと合わせて読む。</para>
+/// <para><paramref name="SelfFloor"/> は自分の足の下の床の高さ（ワールドの Y、<see cref="Fighter.FloorY"/>。分からなければ null）。長い鎌を床に突き立てずに振るため（<see cref="Weapons.ClawSegment.Above"/>）。</para>
 /// </summary>
 public readonly record struct FighterSense(
     BodyFrame Self, float ArmReach, Vector3 OpponentHead, Vector3 OpponentChest, bool OpponentAlive,
@@ -156,7 +157,7 @@ public readonly record struct FighterSense(
     bool SelfDowned = false, float SelfLegOxygenLeft = 1f, float SelfLegOxygenRight = 1f, BodySense SelfBody = default, Vector3 SelfChin = default,
     Motion.BladeArm? SelfBladeArmLeft = null, Motion.BladeArm? SelfBladeArmRight = null,
     Motion.BladeGripSense? SelfBladeGripLeft = null, Motion.BladeGripSense? SelfBladeGripRight = null, Training.BagSense? Bag = null,
-    Venues.Terrain? Terrain = null, Grab.PropSense? Prop = null, Venues.HazardField? Hazards = null)
+    Venues.Terrain? Terrain = null, Grab.PropSense? Prop = null, Venues.HazardField? Hazards = null, float? SelfFloor = null)
 {
     public Motion.BladeArm? BladeArm(Hand hand) => hand == Hand.Left ? SelfBladeArmLeft : SelfBladeArmRight;
 

@@ -94,7 +94,7 @@ internal sealed class ClawBot(BotStats stats)
             // 技の形（引き斬り・円柱を断つ経路）も振り始めに決めた物のまま。
             var draw = again ? _draws[(int)hand] : _nextDraw.Value;
             var cut = again ? _cuts[(int)hand] : _nextCut.Value;
-            return arm.Read(hand, ready && side == hand, true, s, target, dt, style.ClawDriveSeconds, style.ClawWindup, draw, cut ? cylinder : null, style.ClawLoad, style.ClawRecover, track);
+            return arm.Read(hand, ready && side == hand, true, s, target, dt, style.ClawDriveSeconds, style.ClawWindup, draw, cut ? cylinder : null, style.ClawLoad, style.ClawRecover, track, style.ClawFloorGap);
         }
 
         var driving = _arms[0].Driving || _arms[1].Driving;

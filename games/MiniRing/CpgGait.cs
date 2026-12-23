@@ -14,6 +14,13 @@ public enum CpgGaitKind
     /// 波（メタクロナール）: 同じ側で後ろの脚から前の脚へ順に持ち上げ、左右は半周期ずれる。持ち上げる脚が少なく（遅いが）安定する。
     /// </summary>
     Wave,
+
+    /// <summary>
+    /// 虫の歩き方（昆虫・クモの歩行則。Wilson 1966）: 脚を宙で振る時間はほぼ一定で、速く進むほど床に着いている時間だけが短くなる。同じ側では後ろの脚が着いたら
+    /// すぐ前の脚が上がり（前後の位相差 = 宙の割合）、左右は半周期ずれる。遅いときは 1 本ずつの波、速いときは半分ずつ（四足は対角の 2 本・六足は三脚）に、
+    /// 型を切り替えずに連続につながる。
+    /// </summary>
+    Insect,
 }
 
 /// <summary>
@@ -23,7 +30,78 @@ public enum CpgGaitKind
 public sealed record CpgGaitTuning
 {
     /// <summary>歩容の型。</summary>
-    public CpgGaitKind Kind { get; init; } = CpgGaitKind.Alternating;
+    public CpgGaitKind Kind { get; init; } = CpgGaitKind.Insect;
+
+    // ── 虫の歩き方（<see cref="CpgGaitKind.Insect"/>）。時間は脚の振り子の時間 √(脚の長さ / g) に対する割合なので、大きい体ほど脚の運びは遅く、歩幅は広い。
+
+    /// <summary>
+    /// いちばん速く走る速さの、√(g × 脚の長さ) に対する比（フルード数の平方根）。人の構えのすり足は 0.33、人の歩きから走りへの境目は 0.7、走る虫は 1 を超える。
+    /// 速さは脚の長さ（と残っている脚の数: <c>Fighter.WalkSpeed</c>）から出るので、体を見れば分かる。
+    /// </summary>
+    public float RunFroude { get; init; } = 1f;
+
+    /// <summary>着いている間に、足が付け根の基準から前後へ振れる幅（脚の長さに対する割合）。歩幅はこの 2 倍 ＋ 宙の間に進む分。</summary>
+    public float StrideFraction { get; init; } = 0.3f;
+
+    /// <summary>脚を宙で振る時間（√(脚の長さ / g) に対する割合）。</summary>
+    public float SwingTime { get; init; } = 0.42f;
+
+    /// <summary>ゆっくり動くときに脚を着けておく時間の上限（√(脚の長さ / g) に対する割合）。</summary>
+    public float MaxStanceTime { get; init; } = 1.6f;
+
+    /// <summary>歩調・宙の割合が、速さの変化へ付いていく時定数 [s]。</summary>
+    public float AdaptSeconds { get; init; } = 0.06f;
+
+    /// <summary>足を置き直すとき（歩く指令が無い）、外れた距離をこの時間で取り戻す速さとして歩調を決める [s]。</summary>
+    public float RecenterSeconds { get; init; } = 0.25f;
+
+    /// <summary>前の脚は前へ、後ろの脚は後ろへ開いて足を置く距離（脚の長さに対する割合。真ん中の脚は 0）。支えを前後に広くする。</summary>
+    public float HomeSplayFraction { get; init; } = 0.15f;
+
+    /// <summary>脚の内蔵サーボの固有振動数 [Hz]（<see cref="FighterTuning.LegServoHz"/> の代わり）。脚を 1 秒に 3 回振る体では、人の脚の 11.92 Hz だと着いた足が体の動きに遅れて引きずられる。</summary>
+    public float LegServoHz { get; init; } = 24f;
+
+    /// <summary>
+    /// 荷重を床へ伝える脚の鎖（足先の柱・足首・膝・股・基節の継ぎ目）・基節のサーボ・足と床の接触のバネの固さ [Hz]。Bepu のバネの固さは軽い方の剛体の質量に比例するので、
+    /// 軽い足先（数十 g）と基節は、既定の周波数では体重を受けられずに床へ沈み（6 cm）、継ぎ目が開く。体重を脚で支えるための固さで、力は増えない
+    /// （測りと値は層の体の <see cref="Locomotion.LocomotionTuning.MultiLegChainHz"/>・<see cref="Locomotion.LocomotionTuning.CoxaServoHz"/>・<see cref="Locomotion.LocomotionTuning.FootContactHz"/>）。
+    /// </summary>
+    public float ChainHz { get; init; } = 240f;
+
+    public float CoxaServoHz { get; init; } = 300f;
+
+    /// <summary>
+    /// 股のサーボ（基節 ↔ 腿）の固有振動数 [Hz]。バネの固さは軽い方（基節、約 0.4 kg）の慣性に比例するので、膝と同じ周波数では実際の固さ（N·m/rad）が膝の 1/100 しか無く、
+    /// 脚が自分の重さで裏返って膝が床へ落ち、体に引きずられていた（2026-12-23）。測った値: 240 Hz は足が細かく跳ねて滑る。100 Hz で 1 歩の滑りの中央値が 3 cm（四足）。
+    /// 45 Hz は人間のボットとの 24 試合中 13 試合で自分から転び、六足の 70・95 Hz は転ばないが倒すまでが遅い。力の上限（筋肉の断面）は変わらない。
+    /// </summary>
+    public float HipServoHz { get; init; } = 100f;
+
+    /// <summary>上体の重さのうち、外から支える力（ホバー）が持つ割合（<see cref="FighterTuning.HoverGravityShare"/> に掛かる。残りは脚が床から受ける）。小さいほど、体重を脚で支える。
+    /// 測った値（四足、人間のボットと 24 試合 × 15 秒の自分の転倒、起こす力を直す前）: 1 で 16 回、0.8 で 51 回（対角の 2 本で支える間に、脚の押し返しが体を傾ける）。</summary>
+    public float HoverShare { get; init; } = 1f;
+
+    /// <summary>
+    /// 体を起こすトルクを効かせる慣性: 0 で胴 1 個、1 で担ぐ上体の全部（胸・頭・腕）。測った値（四足、24 試合、立っている間の平均の傾き・30° を超えた時間・自分の転倒）:
+    /// 0 で 32°・56%・14 回、0.07 で 23°・24%・0 回、0.1 で 18°・11%・0 回、0.2 で 21°・28%・2 回、1 は軽い骨盤が振動して毎試合転ぶ。
+    /// </summary>
+    public float UprightCarryShare { get; init; } = 0.1f;
+
+    public float FootContactHz { get; init; } = 40f;
+
+    /// <summary>脚が体の高さを保つ役を持つ割合（<see cref="FighterTuning.HoverLegHeightTarget"/> の代わり）。1 で、脚の IK を立つ高さの体から解く: 体が沈めば着いた脚が押し返す。</summary>
+    public float LegHeightShare { get; init; } = 1f;
+
+    /// <summary>体を運ぶ速さの制御の強さ [1/s] と加速度の上限 [m/s²]（<see cref="FighterTuning.MoveGain"/>・<see cref="FighterTuning.MaxMoveAccel"/> の代わり）。上限は足の裏の摩擦（0.9 g）の手前。</summary>
+    public float MoveGain { get; init; } = 12f;
+
+    public float MaxMoveAccel { get; init; } = 8.5f;
+
+    /// <summary>向きを変える角速度の上限 [rad/s]（<see cref="FighterTuning.TurnSpeedRadians"/> の代わり）。</summary>
+    public float TurnSpeedRadians { get; init; } = 5f;
+
+    /// <summary>宙の足を追わせる目標の速さの上限の、走る速さに対する比（宙の足は、着いている間の分も取り戻すので体の数倍で動く）。</summary>
+    public float SwingSpeedRatio { get; init; } = 7f;
 
     /// <summary>1 周期（脚が着いて・離れて・また着くまで）[s]。測った値: 六足・八足の箱の脚の体で 1.1 秒（0.9 Hz）。</summary>
     public float CycleSeconds { get; init; } = 1.1f;
@@ -37,10 +115,10 @@ public sealed record CpgGaitTuning
     /// 振動子どうしを引き合わせる強さ [1/s]。位相差が表からずれたとき、この速さ（周期に対する割合）で表へ戻す。
     /// 測った値: 6 のとき、乱数の初期位相から 0.2〜0.9 秒で表の位相差になった（六足・八足）。結合を 0 にすると、位相差は揃わず接地の順が崩れた。
     /// </summary>
-    public float Coupling { get; init; } = 6f;
+    public float Coupling { get; init; } = 12f;
 
     /// <summary>宙へ出した足を持ち上げる最大の高さ（脚の長さに対する割合）。測った値: 0.12 m / 0.5 m の脚。</summary>
-    public float LiftFraction { get; init; } = 0.25f;
+    public float LiftFraction { get; init; } = 0.15f;
 
     /// <summary>
     /// 着地の足を置く位置が、股の真下から外れてよい最大の距離（脚の長さに対する割合）。歩幅（速さ × 着いている時間）や、倒れかけたときの踏み出しはこの範囲で切る
@@ -59,7 +137,7 @@ public sealed record CpgGaitTuning
     /// 足の置き場所の基準を、股の真下から体の外へずらす距離（脚の長さに対する割合）。脚を外へ開いて、左右の支えを広くする（虫の脚の構え）。
     /// <see cref="CpgGait"/> へ渡す基準（<c>Fighter</c> が脚の付け根から出す）に足す。
     /// </summary>
-    public float HomeOutwardFraction { get; init; } = 0.15f;
+    public float HomeOutwardFraction { get; init; } = 0.42f;
 
     /// <summary>
     /// 倒立振子の捕捉点で足を置く強さ（1 = 行きたい速さと実際の速さの差 / ω だけ、足を余計に前へ出す: 止まるにはそこへ足を置けばよい）。
@@ -106,9 +184,17 @@ public sealed class CpgGait
     private readonly Vector2[] _from;
     private readonly Vector2[] _landing;
     private readonly float[] _lift;
-    private readonly float _swingFraction;
+    private readonly bool[] _armed;
+    private readonly bool[] _landed;
+    private readonly float[] _swingOf;
+    private readonly int[] _rank;
+    private readonly Vector2[] _turn;
+    private readonly float _baseSwing;
+    private float _swingFraction;
+    private float _cycle;
     private readonly float _restPhase;
     private float _yaw;
+    private float? _lastYaw;
     private bool _active;
 
     /// <param name="tuning">調整値。</param>
@@ -125,8 +211,17 @@ public sealed class CpgGait
         _tuning = tuning;
         var n = home.Count;
         _home = [.. home];
-        _offset = PhaseOffsets(tuning.Kind, home);
-        _swingFraction = Math.Clamp(tuning.SwingFraction ?? (tuning.Kind == CpgGaitKind.Wave ? 0.2f : 0.45f), 0.05f, 0.9f);
+        _baseSwing = Math.Clamp(tuning.Kind == CpgGaitKind.Insect ? tuning.SwingTime / (tuning.SwingTime + tuning.MaxStanceTime)
+            : tuning.SwingFraction ?? (tuning.Kind == CpgGaitKind.Wave ? 0.2f : 0.45f), 0.05f, 0.9f);
+        _swingFraction = _baseSwing;
+        _cycle = tuning.CycleSeconds;
+        _rank = Ranks(home);
+        _offset = PhaseOffsets(tuning.Kind, home, _baseSwing);
+        _armed = new bool[n];
+        _landed = new bool[n];
+        _swingOf = new float[n];
+        _turn = new Vector2[n];
+        Array.Fill(_armed, true);
         _phase = new float[n];
         _swinging = new bool[n];
         _available = new bool[n];
@@ -150,6 +245,9 @@ public sealed class CpgGait
 
     /// <summary>宙へ出している周期の割合。</summary>
     public float SwingFraction => _swingFraction;
+
+    /// <summary>今の 1 周期 [s]（虫の歩き方では速いほど短い）。</summary>
+    public float Cycle => _cycle;
 
     /// <summary>踏んだ歩数（着地した足の数。調べもの・テスト用）。</summary>
     public int Steps { get; private set; }
@@ -189,7 +287,34 @@ public sealed class CpgGait
     /// 歩容の位相差（周期に対する割合）。脚の並びは前から対ごとに（右・左）でなくてよい: 前後（Z）で対を、左右（X の符号）で側を、<paramref name="home"/> から決める。
     /// 位相が進むと先に宙へ出るのは、位相差が大きい脚（<see cref="CpgGaitKind.Wave"/> は後ろの脚が先）。
     /// </summary>
-    public static float[] PhaseOffsets(CpgGaitKind kind, IReadOnlyList<Vector2> home)
+    /// <param name="kind">歩容の型。</param>
+    /// <param name="home">脚ごとの、足の置き場所の基準。</param>
+    /// <param name="swingFraction">宙の割合（<see cref="CpgGaitKind.Insect"/> だけが使う: 同じ側の前後の位相差になる）。</param>
+    public static float[] PhaseOffsets(CpgGaitKind kind, IReadOnlyList<Vector2> home, float swingFraction = 0.45f)
+    {
+        var ranks = Ranks(home);
+        var pairs = ranks.Max() + 1;
+        var offsets = new float[home.Count];
+        for (var i = 0; i < home.Count; i++)
+        {
+            var side = home[i].X > 0f ? 1 : 0;
+            offsets[i] = kind switch
+            {
+                CpgGaitKind.Alternating => ((ranks[i] + side) % 2) * 0.5f,
+                CpgGaitKind.Wave => (side * 0.5f) + (ranks[i] / (2f * pairs)),
+                CpgGaitKind.Insect => InsectOffset(ranks[i], side, swingFraction),
+                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "知らない歩容です。"),
+            };
+        }
+
+        return offsets;
+    }
+
+    /// <summary>虫の歩き方の位相差: 同じ側の後ろの脚が着く時に前の脚が上がる（前後の差 = 宙の割合。半周期まで）、左右は半周期。</summary>
+    private static float InsectOffset(int rank, int side, float swingFraction) => (side * 0.5f) + (rank * MathF.Min(0.5f, swingFraction));
+
+    /// <summary>脚ごとの、前から数えた対の番号。</summary>
+    private static int[] Ranks(IReadOnlyList<Vector2> home)
     {
         ArgumentNullException.ThrowIfNull(home);
         // 前後の位置が同じ（0.5 cm 以内）脚を 1 つの対とし、前の対から 0, 1, … と番号を振る。
@@ -202,21 +327,7 @@ public sealed class CpgGait
 
             return list;
         });
-        var pairs = rows.Count;
-        var offsets = new float[home.Count];
-        for (var i = 0; i < home.Count; i++)
-        {
-            var rank = rows.FindIndex(z => MathF.Abs(z - home[i].Y) <= 0.005f);
-            var side = home[i].X > 0f ? 1 : 0;
-            offsets[i] = kind switch
-            {
-                CpgGaitKind.Alternating => ((rank + side) % 2) * 0.5f,
-                CpgGaitKind.Wave => (side * 0.5f) + (rank / (2f * pairs)),
-                _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "知らない歩容です。"),
-            };
-        }
-
-        return offsets;
+        return [.. home.Select(h => rows.FindIndex(z => MathF.Abs(z - h.Y) <= 0.005f))];
     }
 
     /// <summary>
@@ -297,7 +408,9 @@ public sealed class CpgGait
         feet.CopyTo(_ball);
         Array.Clear(_swinging);
         Array.Clear(_lift);
+        Array.Fill(_armed, true);
         _active = false;
+        _lastYaw = null;
         RestPattern();
     }
 
@@ -312,6 +425,12 @@ public sealed class CpgGait
 
     private void RestPattern()
     {
+        if (_tuning.Kind == CpgGaitKind.Insect)
+        {
+            _swingFraction = _baseSwing;
+            SetInsectOffsets();
+        }
+
         for (var i = 0; i < Count; i++)
         {
             _phase[i] = Wrap(_offset[i] + _restPhase);
@@ -326,7 +445,7 @@ public sealed class CpgGait
             return new FootPose(new Vector3(_ball[leg].X, 0f, _ball[leg].Y), _yaw, 0f, false);
         }
 
-        var u = Math.Clamp(_phase[leg] / _swingFraction, 0f, 1f);
+        var u = Math.Clamp(_phase[leg] / _swingOf[leg], 0f, 1f);
         var s = u * u * (3f - (2f * u));
         var p = Vector2.Lerp(_from[leg], _landing[leg], s);
         return new FootPose(new Vector3(p.X, _lift[leg] * 4f * u * (1f - u), p.Y), _yaw, 0f, true);
@@ -341,6 +460,8 @@ public sealed class CpgGait
     /// <summary>1 ステップ分進める。</summary>
     public void Update(in CpgInput input, float dt)
     {
+        Array.Clear(_landed);
+        TrackTurn(input.FacingYaw, dt);
         _yaw = input.FacingYaw;
         var length = MathF.Max(0.01f, input.LegLength);
         var intent = float.IsFinite(input.Intent.X) && float.IsFinite(input.Intent.Y) ? input.Intent : Vector2.Zero;
@@ -366,10 +487,15 @@ public sealed class CpgGait
             return;
         }
 
-        Advance(dt);
-        var stance = (1f - _swingFraction) * _tuning.CycleSeconds;
         var omega = MathF.Max(1f, input.Omega);
         var reference = wantsToWalk ? intent : Vector2.Zero;
+        if (_tuning.Kind == CpgGaitKind.Insect)
+        {
+            Adapt(reference, input.BodyVelocity, wantsToWalk ? 0f : farthest * length / MathF.Max(1e-3f, _tuning.RecenterSeconds), length, dt);
+        }
+
+        Advance(dt);
+        var stance = (1f - _swingFraction) * _cycle;
         var maxShift = _tuning.MaxShiftFraction * length;
         for (var i = 0; i < Count; i++)
         {
@@ -378,19 +504,24 @@ public sealed class CpgGait
                 continue;
             }
 
-            var home = HomeOf(i, input.Body, _yaw);
-            // 着地点: 着いている間に体が進む分の半分だけ前（足が股の下を通り過ぎて、前後に同じだけ振れる）＋捕捉点（速さの差）の分。
-            var shift = (reference * (stance * 0.5f)) + ((input.BodyVelocity - reference) * (_tuning.CaptureGain / omega));
+            _armed[i] |= _phase[i] > 0.6f;
+            var swinging = _swinging[i] ? _phase[i] < _swingOf[i] : _armed[i] && _phase[i] < _swingFraction;
+            // 着く時の付け根の基準（宙に残っている時間の分だけ、体が進み・向きが回った先）。先読みしないと、足は体と同じ速さで動いたまま着いて床を擦る。
+            var left = swinging ? MathF.Max(0f, (_swinging[i] ? _swingOf[i] : _swingFraction) - _phase[i]) * _cycle : 0f;
+            var home = HomeOf(i, input.Body, _yaw) + ((input.BodyVelocity + _turn[i]) * left);
+            // 着地点: 着いている間に体が進む（と、向きを変えて付け根が回る）分の半分だけ前（足が股の下を通り過ぎて、前後に同じだけ振れる）＋捕捉点（速さの差）の分。
+            var shift = ((reference + _turn[i]) * (stance * 0.5f)) + ((input.BodyVelocity - reference) * (_tuning.CaptureGain / omega));
             if (shift.Length() > maxShift)
             {
                 shift *= maxShift / shift.Length();
             }
 
             var target = home + shift;
-            var swinging = _phase[i] < _swingFraction;
             if (swinging && !_swinging[i])
             {
                 _swinging[i] = true;
+                _armed[i] = false;
+                _swingOf[i] = _swingFraction;
                 _from[i] = _ball[i];
                 _lift[i] = _tuning.LiftFraction * length;
             }
@@ -406,10 +537,55 @@ public sealed class CpgGait
         }
     }
 
+    /// <summary>向きを変える間、脚の付け根の基準が動く速さ（ワールド）。</summary>
+    private void TrackTurn(float yaw, float dt)
+    {
+        var turned = _lastYaw is { } last && dt > 0f ? BodyFrame.DeltaAngle(last, yaw) / dt : 0f;
+        _lastYaw = yaw;
+        var blend = 1f - MathF.Exp(-dt / MathF.Max(1e-3f, _tuning.AdaptSeconds));
+        for (var i = 0; i < Count; i++)
+        {
+            // 向き θ の体の座標 r の点の速さ: θ' × (r を 90° 先へ回したもの)。
+            var r = Rotate(_home[i], yaw);
+            _turn[i] += ((new Vector2(r.Y, -r.X) * turned) - _turn[i]) * blend;
+        }
+    }
+
+    /// <summary>
+    /// 虫の歩き方: 着いている時間 = 脚を振れる幅 ÷ いちばん速く動く付け根の速さ。宙の時間は変えないので、速いほど宙の割合が増え、前後の位相差も一緒に増える。
+    /// </summary>
+    private void Adapt(Vector2 reference, Vector2 velocity, float recenter, float length, float dt)
+    {
+        var speed = recenter;
+        for (var i = 0; i < Count; i++)
+        {
+            speed = MathF.Max(speed, MathF.Max((reference + _turn[i]).Length(), (velocity + _turn[i]).Length()));
+        }
+
+        var time = MathF.Sqrt(length / Gravity);
+        var swing = _tuning.SwingTime * time;
+        // 宙より短くは着けない（半分より多くの脚が同時に宙へ出ない）。
+        var stance = Math.Clamp(2f * _tuning.StrideFraction * length / MathF.Max(1e-3f, speed), swing, MathF.Max(swing, _tuning.MaxStanceTime * time));
+        var blend = 1f - MathF.Exp(-dt / MathF.Max(1e-3f, _tuning.AdaptSeconds));
+        _cycle += (swing + stance - _cycle) * blend;
+        _swingFraction += ((swing / (swing + stance)) - _swingFraction) * blend;
+        SetInsectOffsets();
+    }
+
+    private const float Gravity = 9.81f;
+
+    private void SetInsectOffsets()
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            _offset[i] = InsectOffset(_rank[i], _home[i].X > 0f ? 1 : 0, _swingFraction);
+        }
+    }
+
     /// <summary>位相を進める（結合した振動子）: 一定の速さ ＋ 他の脚との位相差を表へ戻す項。</summary>
     private void Advance(float dt)
     {
-        var f = 1f / MathF.Max(1e-3f, _tuning.CycleSeconds);
+        var f = 1f / MathF.Max(1e-3f, _cycle);
         var count = 0;
         for (var i = 0; i < Count; i++)
         {
@@ -440,6 +616,21 @@ public sealed class CpgGait
         next.CopyTo(_phase);
     }
 
+    /// <summary>
+    /// 今の歩で着いた足（<see cref="JustLanded"/>）の置き方を、実際に着いた所 <paramref name="ball"/> へ合わせる。計画の着地点へ引き戻すと、荷重の掛かった足が床を擦る。
+    /// 合わせるのは着いた時の 1 回だけ（毎歩合わせると、足先の見積もりの数 mm のずれを追って足が這っていく）。
+    /// </summary>
+    public void Settle(int leg, Vector2 ball)
+    {
+        if (_landed[leg])
+        {
+            _ball[leg] = ball;
+        }
+    }
+
+    /// <summary>脚 <paramref name="leg"/> が、最後の <see cref="Update"/> で宙から床へ着いたか。</summary>
+    public bool JustLanded(int leg) => _landed[leg];
+
     /// <summary>宙の足を着地点へ置く。</summary>
     private void Land(int leg)
     {
@@ -449,6 +640,7 @@ public sealed class CpgGait
         }
 
         _swinging[leg] = false;
+        _landed[leg] = true;
         _ball[leg] = _landing[leg];
         _lift[leg] = 0f;
         Steps++;

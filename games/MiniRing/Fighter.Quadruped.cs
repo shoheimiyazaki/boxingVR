@@ -36,11 +36,10 @@ public sealed partial class Fighter
 
     private readonly Leg[] _rearLegs;
     private readonly Footwork? _rearFootwork;
-    private bool _rearStepsNext;
 
     /// <summary>
-    /// 多足（足した脚の対がある体）の足の運び。あれば、全部の脚の足の置き方はこれが決める（前後 2 対までの <see cref="Footwork"/> の代わり。
-    /// <c>_footwork</c>・<c>_rearFootwork</c> は作ったまま、多足では計画に使わない）。
+    /// 基節のある脚の体（四足・六足・八足）の足の運び。全部の脚の足の置き方はこれが決める（人の <see cref="Footwork"/> の代わり。
+    /// <c>_footwork</c>・<c>_rearFootwork</c> は作ったまま、この体では計画に使わない）。
     /// </summary>
     private readonly CpgGait? _cpg;
 
@@ -53,6 +52,13 @@ public sealed partial class Fighter
     /// <summary>足の運びの番号（<see cref="CpgGait"/> の脚の番号。前の 2 本、後ろの対、足した対）の脚のつま先の剛体（調べもの・テスト用）。</summary>
     internal int LegToeBody(int index) => StanceLeg(index).Leg.Toe;
 
+    /// <summary>脚 <paramref name="index"/> のかかと側の足とすねの剛体（調べもの用）。</summary>
+    internal (int Heel, int Shin, int Thigh, Quaternion ThighTarget, Quaternion ShinTarget) LegLowerBodies(int index)
+    {
+        var leg = StanceLeg(index).Leg;
+        return (leg.Heel, leg.Shin, leg.Thigh, leg.BendTarget.Thigh, leg.BendTarget.Shin);
+    }
+
     /// <summary>足の運びの番号の脚の、IK が足首の目標まで届いていない度合い（1 を超えると届かない）と、股の高さ（調べもの・テスト用）。</summary>
     internal (float Reach, float HipY, bool Swinging, Vector3 Error, float AnkleAngle, float HeelY, float Drive) LegDiagnostics(int index)
     {
@@ -63,7 +69,7 @@ public sealed partial class Fighter
 
     private CpgGait? CreateCpgGait(FighterTuning tuning)
     {
-        if (_rearLegs.Length == 0 || tuning.Build.ExtraLegPairs == 0)
+        if (_rearLegs.Length == 0)
         {
             return null;
         }
@@ -71,17 +77,188 @@ public sealed partial class Fighter
         var legs = AllLegs().ToArray();
         var length = LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength);
         var outward = tuning.Cpg.HomeOutwardFraction * length;
-        // 足の置き場所の基準は、脚の付け根の真下から外へ少し開いた所（脚の順は StanceLeg の番号: 前の 2 本、後ろの対、足した対）。
-        var home = legs.Select(leg => new Vector2(leg.PivotOnPelvis.X + ((leg.AigisLeft ? -1f : 1f) * outward), leg.PivotOnPelvis.Z)).ToArray();
+        var splay = tuning.Cpg.HomeSplayFraction * length;
+        var farthest = MathF.Max(1e-3f, legs.Max(leg => MathF.Abs(leg.PivotOnPelvis.Z)));
+        // 足の置き場所の基準は、脚の付け根の真下から外へ開いた所。前の脚は前へ、後ろの脚は後ろへも開く（虫の脚の放射状の構え。脚の順は StanceLeg の番号: 前の 2 本、後ろの対、足した対）。
+        var home = legs.Select(leg => new Vector2(leg.PivotOnPelvis.X + ((leg.AigisLeft ? -1f : 1f) * outward),
+            leg.PivotOnPelvis.Z + (splay * leg.PivotOnPelvis.Z / farthest))).ToArray();
         return new CpgGait(tuning.Cpg, home);
     }
 
     /// <summary>
-    /// 脚の膝の向き（足の向きの前向き成分の混ぜ方）。四足は前の対が前へ 0.65、後ろの対が後ろへ −0.30（膝が体の外・脚の付け根の前後へ曲がる）。
-    /// 多足（足の運びが <see cref="CpgGait"/>）は全部の脚が <see cref="CpgGaitTuning.KneeForward"/>: 後ろの向きにすると足首が可動域の端（約 +2 rad）に当たって
-    /// 足の裏が床に着かない（測った値: つま先の高さ 15 cm、前向きなら 4 cm）。
+    /// 移動の指令 1 が求める速さ [m/s]。二足は <see cref="FighterTuning.WalkSpeed"/>（構えのすり足）。基節のある脚（四足・多足）は、脚の長さの振り子の速さ √(g L) に
+    /// <see cref="CpgGaitTuning.RunFroude"/> を掛けた値 × 残っている脚の割合（脚を失うほど、床を押す回数が減って遅い）。
     /// </summary>
-    private float KneeForwardBias(int index) => _cpg is not null ? _tuning.Cpg.KneeForward : index < _legParts.Length ? 0.65f : -0.30f;
+    internal float WalkSpeed => _cpg is null ? _tuning.WalkSpeed : RunSpeed * AttachedLegShare;
+
+    private float RunSpeed => _tuning.Cpg.RunFroude * MathF.Sqrt(-_world.Gravity.Y * LegIk.MaxLength(_legParts[0].ThighToKnee, _legParts[0].ShinLength));
+
+    private float AttachedLegShare
+    {
+        get
+        {
+            var attached = 0;
+            for (var i = 0; i < LegCount; i++)
+            {
+                attached += _detached.Contains(LegAt(i).Heel) ? 0 : 1;
+            }
+
+            return attached / (float)LegCount;
+        }
+    }
+
+    /// <summary>脚のサーボの固有振動数 [Hz]（基節のある脚は <see cref="CpgGaitTuning.LegServoHz"/>）。</summary>
+    /// <summary>足の下の床の高さ [m、ワールド]（最後に床に着いていた歩の値。まだ着いていなければ null）。床を突かずに鎌を振るための、自分の足が感じる高さ（<see cref="FighterSense.SelfFloor"/>）。</summary>
+    internal float? FloorY { get; private set; }
+
+    /// <summary>足の運びが受け持っている走りの速さ [m/s、水平、ワールド]: 移動の指令の速さを、床の摩擦で出せる加速度（<see cref="CpgGaitTuning.MaxMoveAccel"/>）の範囲で追う。</summary>
+    private Vector2 _runVelocity;
+
+    /// <summary>走りの速さ <see cref="_runVelocity"/> を、指令の速さ <paramref name="wanted"/> へ 1 歩分進める。</summary>
+    private void TrackRun(Vector3 wanted, float dt)
+    {
+        var change = new Vector2(wanted.X, wanted.Z) - _runVelocity;
+        var limit = _tuning.Cpg.MaxMoveAccel * dt;
+        _runVelocity += change.Length() > limit ? change * (limit / change.Length()) : change;
+    }
+
+    /// <summary>
+    /// 体の速さ <paramref name="velocity"/> のうち、足の運びが受け持っていない分（押された・打たれた・行き過ぎた）。釣り合いの捕捉点（<see cref="BalanceOf"/>）はこの分で見る:
+    /// 走る虫は、走りの速さで重心が今の足の外へ出ていくのを、次々に着く足で受け止め続ける（止まれるかどうかではない）。走りの速さまで倒れかけと数えると、体を起こす力が
+    /// 走る間ずっと切れて、1 秒で前へ転がった（2026-12-24）。人の体（足が着いてから体を運ぶ）は今まで通り全部を数える。
+    /// </summary>
+    private Vector2 UnplannedVelocity(Vector2 velocity)
+    {
+        var planned = _runVelocity.Length();
+        if (_cpg is null || planned < 1e-4f)
+        {
+            return velocity;
+        }
+
+        var direction = _runVelocity / planned;
+        return velocity - (direction * Math.Clamp(Vector2.Dot(velocity, direction), 0f, planned));
+    }
+
+    /// <summary>股のサーボの固有振動数 [Hz]（基節のある脚は、親が軽いので高い: <see cref="CpgGaitTuning.HipServoHz"/>）。</summary>
+    private float HipServoFrequency => _cpg is null ? _tuning.LegServoHz : _tuning.Cpg.HipServoHz;
+
+    private float LegServoFrequency => _cpg is null ? _tuning.LegServoHz : _tuning.Cpg.LegServoHz;
+
+    /// <summary>
+    /// 基節のある脚が曲がる面の向き: 付け根から足へ向かう水平の向き（虫の脚: 基節が前後へ回り、腿とすねは付け根と足を通る縦の面の中で曲がる。膝は上・外へ出る）。
+    /// 足が付け根の真下に来たときに向きが飛ばないよう、体の外への向きを少し混ぜる。
+    /// </summary>
+    private Vector3 LegPlane(Leg leg, Vector3 pivot, Vector3 foot)
+    {
+        var outward = Frame.Rotate(leg.AigisLeft ? -Vector3.UnitX : Vector3.UnitX);
+        var length = LegIk.MaxLength(leg.ThighToKnee, leg.ShinLength);
+        var toFoot = new Vector3(foot.X - pivot.X, 0f, foot.Z - pivot.Z) + (outward * (0.1f * length));
+        return toFoot.LengthSquared() > 1e-8f ? Vector3.Normalize(toFoot) : outward;
+    }
+
+    /// <summary>足首から足先までの長さ（虫の跗節）。</summary>
+    private static float TarsusLength(Leg leg) => leg.AnkleOnHeel.Y - leg.BallOnHeel.Y;
+
+    /// <summary>
+    /// 基節のある脚の IK: 跗節（足首から先）をすねのまっすぐな延長とし、腿と「すね＋跗節」の 2 本で足先を目標へ届かせる。体重は脚の軸に沿って床へ抜けるので、
+    /// 軽い足首に体重のモーメントが掛からない（足を床に垂直に立てると、足首が折れて足先が横倒しになった）。脚の曲がる面は <see cref="LegPlane"/>。
+    /// </summary>
+    /// <returns>腿の回転（骨盤に対する）・膝の角度・届き・足首の目標（ワールド）・すねと跗節の向き（ワールド）。</returns>
+    private (Quaternion Thigh, float Knee, float Reach, Vector3 Ankle, Quaternion Shin) SolveInsectLeg(Leg leg, Vector3 pivot, FootPose pose, float groundY, Quaternion pelvis)
+    {
+        var tip = new Vector3(pose.Ball.X, groundY + pose.Ball.Y + 0.00282f, pose.Ball.Z);
+        var inverse = Quaternion.Conjugate(pelvis);
+        var tarsus = TarsusLength(leg);
+        var (thigh, knee, reach) = LegIk.Solve(Vector3.Transform(tip - pivot, inverse), leg.ThighToKnee, leg.ShinLength + tarsus,
+            Vector3.Transform(LegPlane(leg, pivot, tip) + Vector3.UnitY, inverse));
+        var shin = Quaternion.Concatenate(Quaternion.Concatenate(Quaternion.CreateFromAxisAngle(Vector3.UnitX, knee), thigh), pelvis);
+        return (thigh, knee, reach, tip + Vector3.Transform(Vector3.UnitY * tarsus, shin), shin);
+    }
+
+    /// <summary>
+    /// 生成の直後に、脚を虫の構え（足は <see cref="CpgGait"/> の置き場所の基準・腰は体の記述の <see cref="BodyPlan.StanceHeight"/> の高さ）へ置き直し、足が床にある高さまで
+    /// 体を下げる。立つ高さ（<c>_standHeight</c>）はこの構えの高さ。人（基節の無い体）は何もしない。
+    /// </summary>
+    private void SprawlLegs()
+    {
+        if (_cpg is not { } cpg)
+        {
+            return;
+        }
+
+        var pelvis = _world.GetState(Parts.Pelvis);
+        var straight = _standHeight;
+        var height = straight * Build.Plan.StanceHeight;
+        var ground = pelvis.Position.Y - height;
+        for (var i = 0; i < LegCount; i++)
+        {
+            var leg = LegAt(i);
+            var pivot = LegPivot(leg, pelvis);
+            var home = cpg.HomeOf(i, new Vector2(pelvis.Position.X, pelvis.Position.Z), _facingYaw);
+            var pose = new FootPose(new Vector3(home.X, 0f, home.Y), _facingYaw, 0f, false);
+            var (thigh, _, _, ankle, shinTurn) = SolveInsectLeg(leg, pivot, pose, ground, pelvis.Orientation);
+            var foot = shinTurn;
+            var thighTurn = Quaternion.Concatenate(thigh, pelvis.Orientation);
+            var kneeAt = pivot + Vector3.Transform(leg.ThighToKnee, thighTurn);
+            var shin = _world.GetState(leg.Shin);
+            var heel = _world.GetState(leg.Heel);
+            var toe = _world.GetState(leg.Toe);
+            var kneeOnShin = Vector3.Transform(pivot + Vector3.Transform(leg.ThighToKnee, pelvis.Orientation) - shin.Position, Quaternion.Conjugate(shin.Orientation));
+            var toeOnHeel = Vector3.Transform(toe.Position - heel.Position, Quaternion.Conjugate(heel.Orientation));
+            var heelAt = ankle - Vector3.Transform(leg.AnkleOnHeel, foot);
+            _world.SetDynamicPose(leg.Thigh, kneeAt - Vector3.Transform(leg.KneeOnThigh, thighTurn), thighTurn);
+            _world.SetDynamicPose(leg.Shin, kneeAt - Vector3.Transform(kneeOnShin, shinTurn), shinTurn);
+            _world.SetDynamicPose(leg.Heel, heelAt, foot);
+            _world.SetDynamicPose(leg.Toe, heelAt + Vector3.Transform(toeOnHeel, foot), foot);
+        }
+
+        ShiftBody(new Vector3(0f, height - straight, 0f));
+        _standHeight = height;
+    }
+
+    /// <summary>
+    /// 基節のある脚の膝と足首の継ぎ目: 走る脚は 1 秒に 3 回、体重と脚の遠心の力を受けるので、位置の拘束を基節と同じ固さにする（既定の固さでは継ぎ目が開く）。
+    /// 足首（跗節の根元）は、すねの延長としてほぼまっすぐに保つ（人の足首の可動域 40° は使わない）。
+    /// </summary>
+    private static HumanoidRagdoll.JointGroup FirmLegJoint(PhysicsWorld world, FighterTuning tuning, HumanoidRagdoll.JointGroup joint)
+    {
+        var ankle = joint.Joint is HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle;
+        if (!ankle && joint.Joint is not (HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee))
+        {
+            return joint;
+        }
+
+        world.SetJointSpring(joint.PrimaryConstraintId, CoxaAnchorHz, dampingRatio: 1f);
+        if (!ankle)
+        {
+            return joint;
+        }
+
+        const float bend = 10f * MathF.PI / 180f;
+        var ids = joint.AllConstraintIds.ToArray(); // 位置の拘束・振れの止め・ねじりの止め・抵抗（AnkleGroup）
+        world.RemoveConstraint(ids[1], forget: true);
+        world.RemoveConstraint(ids[2], forget: true);
+        ids[1] = world.AddSwingLimit(joint.ParentPart, joint.ChildPart, Vector3.UnitY, Vector3.UnitY, bend, frequency: tuning.Cpg.ChainHz, dampingRatio: 1f);
+        ids[2] = world.AddTwistLimit(joint.ParentPart, joint.ChildPart, HumanoidRagdoll.YAxisTwistBasis, HumanoidRagdoll.YAxisTwistBasis, -bend, bend, frequency: tuning.Cpg.ChainHz, dampingRatio: 1f);
+        return joint with { TorqueConstraintId = ids[1], AllConstraintIds = ids };
+    }
+
+    /// <summary>
+    /// 基節のある脚の股の可動域: 虫の脚は体の横へ張り出すので、腿は水平より上まで上がり、曲がる面は前から後ろまで回る
+    /// （人の股のねじり ±40° では、膝を体の外へ向けた脚が可動域の端に当たって、足の裏が床に着かなかった）。
+    /// </summary>
+    private static HumanoidRagdoll.JointGroup OpenHip(PhysicsWorld world, HumanoidRagdoll.JointGroup hip)
+    {
+        const float swing = 130f * MathF.PI / 180f;
+        const float twist = 160f * MathF.PI / 180f;
+        // 並びは BallGroup: 位置の拘束・振れの止め・ねじりの止め・抵抗。
+        var ids = hip.AllConstraintIds.ToArray();
+        world.RemoveConstraint(ids[1], forget: true);
+        world.RemoveConstraint(ids[2], forget: true);
+        ids[1] = world.AddSwingLimit(hip.ParentPart, hip.ChildPart, Vector3.UnitY, Vector3.UnitY, swing);
+        ids[2] = world.AddTwistLimit(hip.ParentPart, hip.ChildPart, HumanoidRagdoll.YAxisTwistBasis, HumanoidRagdoll.YAxisTwistBasis, -twist, twist);
+        return hip with { TorqueConstraintId = ids[1], AllConstraintIds = ids };
+    }
 
     /// <summary>後ろ脚の本数（四足の体だけ 2、人は 0）。観測の道具（motioncard の記録）が読むだけで、試合の計算には使わない。</summary>
     public int RearLegCount => _rearLegs.Length;
@@ -159,6 +336,13 @@ public sealed partial class Fighter
         }
 
         cpg.Update(new CpgInput(input.FacingYaw, input.Body, input.ComVelocity ?? input.BodyVelocity, input.Intent, input.Omega, input.LegLength), dt);
+        for (var i = 0; i < cpg.Count; i++)
+        {
+            if (cpg.JustLanded(i) && StanceLeg(i).Leg is var leg && !_detached.Contains(leg.Heel))
+            {
+                cpg.Settle(i, BallOnGround(leg));
+            }
+        }
     }
 
     /// <summary>多足: 今の足の位置で、足の運びを置き直す（<see cref="ResetFootwork"/>）。</summary>
@@ -330,14 +514,14 @@ public sealed partial class Fighter
                     foreCoxa = AddCoxa(side + "fore", joint.Joint, outer + spread, sign);
                     hindCoxa = AddCoxa(side + "hind", joint.Joint, outer - spread, sign);
                     var coxaPivot = sign * coxaHalf.X * Vector3.UnitX;
-                    var hindHip = HumanoidRagdoll.AttachJointAt(world, joint.Joint, hindCoxa.Body, rear[i], coxaPivot, local, tuning.TorqueScale);
+                    var hindHip = OpenHip(world, HumanoidRagdoll.AttachJointAt(world, joint.Joint, hindCoxa.Body, rear[i], coxaPivot, local, tuning.TorqueScale));
                     world.SetJointSpring(hindHip.PrimaryConstraintId, CoxaAnchorHz, dampingRatio: 1f);
                     rearJoints.Add(hindHip);
                     foreach (var id in joint.AllConstraintIds)
                     {
                         world.RemoveConstraint(id, forget: true);
                     }
-                    frontJoints[index] = HumanoidRagdoll.AttachJointAt(world, joint.Joint, foreCoxa.Body, front[0], coxaPivot, local, tuning.TorqueScale);
+                    frontJoints[index] = OpenHip(world, HumanoidRagdoll.AttachJointAt(world, joint.Joint, foreCoxa.Body, front[0], coxaPivot, local, tuning.TorqueScale));
                     world.SetJointSpring(frontJoints[index].PrimaryConstraintId, CoxaAnchorHz, dampingRatio: 1f);
                 }
                 else
@@ -359,8 +543,8 @@ public sealed partial class Fighter
                 var coxa = AddCoxa(side + tag, hipSource.Joint.Joint, hipSource.Anchor + shift + lateral + z, sign);
                 var pivot = sign * coxaHalf.X * Vector3.UnitX;
                 var legJoints = new List<HumanoidRagdoll.JointGroup>();
-                var hip = HumanoidRagdoll.AttachJointAt(world, hipSource.Joint.Joint, coxa.Body, copy[0], pivot,
-                    hipSource.Anchor + shift - hipSource.Child, tuning.TorqueScale);
+                var hip = OpenHip(world, HumanoidRagdoll.AttachJointAt(world, hipSource.Joint.Joint, coxa.Body, copy[0], pivot,
+                    hipSource.Anchor + shift - hipSource.Child, tuning.TorqueScale));
                 world.SetJointSpring(hip.PrimaryConstraintId, CoxaAnchorHz, dampingRatio: 1f);
                 legJoints.Add(hip);
                 for (var i = 1; i < copy.Length; i++)
@@ -415,6 +599,19 @@ public sealed partial class Fighter
             }
         }
 
+        for (var i = 0; i < frontJoints.Length; i++)
+        {
+            frontJoints[i] = FirmLegJoint(world, tuning, frontJoints[i]);
+        }
+
+        foreach (var pair in rig.Pairs)
+        {
+            for (var i = 0; i < pair.Joints.Length; i++)
+            {
+                pair.Joints[i] = FirmLegJoint(world, tuning, pair.Joints[i]);
+            }
+        }
+
         joints = [.. frontJoints, .. rig.Joints, .. coxaJoints];
         return rig;
     }
@@ -433,44 +630,6 @@ public sealed partial class Fighter
         }
 
         return [.. legs];
-    }
-
-    private void UpdateQuadrupedGait(Footwork rear, FootworkInput input, float dt, float twistLimit)
-    {
-        // A walk uses one swing at a time, so the other three feet can bear the load.
-        var mayStep = _legParts[0].Command is null && _legParts[1].Command is null;
-        var first = _rearStepsNext ? rear : _footwork;
-        var second = _rearStepsNext ? _footwork : rear;
-        var firstWasSwinging = first.Swinging >= 0;
-        UpdateLegPair(first, _rearStepsNext ? _rearLegs : _legParts, input, dt, twistLimit, mayStep && second.Swinging < 0);
-        UpdateLegPair(second, _rearStepsNext ? _legParts : _rearLegs, input, dt, twistLimit,
-            mayStep && !firstWasSwinging && first.Swinging < 0);
-        if (_footwork.Swinging >= 0 || rear.Swinging >= 0)
-        {
-            _rearStepsNext = _footwork.Swinging >= 0;
-        }
-    }
-
-    private void UpdateLegPair(Footwork gait, Leg[] pair, FootworkInput input, float dt, float twistLimit, bool allowStep)
-    {
-        var forward = new Vector2(MathF.Sin(_facingYaw), MathF.Cos(_facingYaw));
-        var offset = forward * pair[0].PivotOnPelvis.Z;
-        // Translate the two-foot planner to each pair's hips. A held front leg leaves the other three available for support.
-        gait.Update(input with
-        {
-            Body = input.Body + offset,
-            Com = input.Com is { } com ? com + offset : null,
-            Twist = 0f,
-            Weight = 0f,
-            HipOffset = MathF.Abs(pair[0].PivotOnPelvis.X),
-            LeadBall = BallOnGround(pair[0]),
-            RearBall = BallOnGround(pair[1]),
-            LeadOverreach = pair[0].Command is null && pair[0].ReachRatio > 0.995f,
-            RearOverreach = pair[1].Command is null && pair[1].ReachRatio > 0.995f,
-            LeadFree = pair[0].Command is not null,
-            RearFree = pair[1].Command is not null,
-            LegHeld = _legParts.Any(l => l.Command is not null),
-        }, dt, twistLimit, canShiftLoad: false, allowStep: allowStep);
     }
 
     private Vector2 MultiLegSupport(Vector2 fallback)
@@ -512,10 +671,10 @@ public sealed partial class Fighter
         foreach (var leg in _rearLegs)
         {
             var strength = _tuning.TorqueScale * MathF.Max(0.01f, scale * RearLegStrength(leg));
-            SetAngularStrength(leg.HipServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.HipMaxTorque * strength, LegServoSpeed);
-            SetTwistStrength(leg.KneeServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.KneeMaxTorque * strength);
-            SetTwistStrength(leg.AnkleServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.AnkleMaxTorque * strength);
-            SetTwistStrength(leg.ToeServo, _tuning.LegServoHz, silenced ? SilencedServoLimit : _tuning.ToeMaxTorque * strength);
+            SetAngularStrength(leg.HipServo, HipServoFrequency, silenced ? SilencedServoLimit : _tuning.HipMaxTorque * strength, LegServoSpeed);
+            SetTwistStrength(leg.KneeServo, LegServoFrequency, silenced ? SilencedServoLimit : _tuning.KneeMaxTorque * strength, LegServoSpeed);
+            SetTwistStrength(leg.AnkleServo, LegServoFrequency, silenced ? SilencedServoLimit : _tuning.AnkleMaxTorque * strength);
+            SetTwistStrength(leg.ToeServo, LegServoFrequency, silenced ? SilencedServoLimit : _tuning.ToeMaxTorque * strength);
         }
     }
 }

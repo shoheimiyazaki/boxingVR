@@ -128,7 +128,9 @@ public static class BodySizing
         var tuning = FighterTuning.Default with { Build = build };
         var h = tuning.HalfExtents;
         var stacked = 2f * (h.Foot.Y + h.Shin.Y + h.Thigh.Y + h.Pelvis.Y + h.Chest.Y + h.Head.Y);
-        return stacked - (5f * tuning.JointOverlap);
+        // 脚を張り出して立つ体（BodyPlan.StanceHeight < 1）は、骨盤の中心から足の裏までの高さがその比になる（Fighter.SprawlLegs）。
+        var straight = (2f * (h.Foot.Y + h.Shin.Y + h.Thigh.Y)) + h.Pelvis.Y - (3f * tuning.JointOverlap);
+        return stacked - (5f * tuning.JointOverlap) - ((1f - build.Plan.StanceHeight) * straight);
     }
 
     /// <summary>

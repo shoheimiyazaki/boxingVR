@@ -63,7 +63,8 @@
       "ClawGround": 1,
       "ClawOverlap": 0.45,
       "ClawChase": 1,
-      "ClawTrack": 1
+      "ClawTrack": 1,
+      "ClawGroundSink": 0
     }
   },
   "record": [
@@ -87,8 +88,8 @@
   ],
   "profile": {
     "age": 61,
-    "heightCm": 241,
-    "weightKg": 346,
+    "heightCm": 234,
+    "weightKg": 410,
     "birthplace": "外縁宙域",
     "hometown": "日本の観測施設（屋外区画）",
     "stance": "六足立ち",

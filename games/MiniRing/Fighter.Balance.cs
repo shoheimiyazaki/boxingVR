@@ -50,7 +50,7 @@ public sealed partial class Fighter
         var com = CenterOfMass;
         var velocity = CenterOfMassVelocity;
         var omega = MathF.Max(1e-3f, MathF.Sqrt(MathF.Max(0f, g) / MathF.Max(0.0563f, com.Y - groundY)));
-        var intent = command.ClampedMove * (_tuning.WalkSpeed * LegsVigor);
+        var intent = command.ClampedMove * (WalkSpeed * LegsVigor);
         var planned = new Vector2(intent.X + shiftVelocity.X, intent.Z + shiftVelocity.Z);
         var plannedAccel = Vector2.Zero;
         if (_glide is { } glide)
