@@ -219,6 +219,7 @@ MatchSession OpenReplay(ReplayData data)
     try
     {
         var replayCamera = new ReplayCamera();
+        viewer.EarRight = () => SceneAcoustics.RightOf(replayCamera.ViewProjection(1f));
         var controls = new ReplayControls(viewer, replayCamera);
         return new MatchSession(viewer, controls.Read, viewer, viewer, replayCamera);
     }
@@ -265,7 +266,8 @@ MatchSession OpenMatch(BoxingCorners corners, MatchMode mode, MatchRules? rules 
             () => game.RecentShatters, () => game.RecentLandings, () => game.RecentSwings, () => game.RecentBell,
             () => game.RecentGrazes, () => game.RecentSevers, null,
             () => game.RecentContacts, () => [.. game.WeaponHits, .. game.SelfWeaponHits])
-            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game) };
+            { DeferredPlayback = true, CaptureCrowd = crowd ? CrowdFor(game) : null, CapturePlasma = PlasmaFor(game), CaptureSite = SiteFor(game, hostCamera),
+                CaptureListener = () => SoundListener.Of(game, SceneAcoustics.RightOf(hostCamera.ViewProjection(1f))) };
         var presentation = new SnapshotMatchGame(game, sound, () => speed.Value);
         var previousStep = -1L;
         return new MatchSession(presentation, (input, _) =>
@@ -314,6 +316,13 @@ static Func<float, IReadOnlyList<PlasmaCue>> PlasmaFor(BoxingGame game)
 {
     var plasma = new PlasmaAudio();
     return dt => plasma.Gather(game, dt);
+}
+
+// 会場の物が壊れる・落ちる音: 歩ごとに選ぶ（試合には響かない）。
+static Func<float, IReadOnlyList<SiteCue>> SiteFor(BoxingGame game, IGameCamera camera)
+{
+    var site = new SiteAudio();
+    return dt => site.Gather(game, dt, SceneAcoustics.RightOf(camera.ViewProjection(1f)));
 }
 
 // テレビ中継のモードの会場: ざわめきを流し続け、試合を見て反応（歓声・どよめき・カウントの掛け声）を鳴らす。

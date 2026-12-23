@@ -29,7 +29,9 @@ public sealed class StageDemolitionTests
     [TestMethod]
     public void WreckingBall_SwingsWithThePendulumPeriod_AndTheCraneHoldsItsEnergy()
     {
-        var venue = VenueCatalog.Get("demolition") with { Walls = [] };
+        // 動かない吊り点の振り子の式と比べるので、旋回と、球の通り道へ落ちる物は外す。
+        var full = VenueCatalog.Get("demolition");
+        var venue = full with { Walls = [], Collapse = null, Swings = [.. full.Swings!.Select(s => s with { Slew = null })] };
         using var game = new BoxingGame(seed: 1, corners: Still(venue));
         var swing = venue.Swings![0];
         var g = MathF.Abs(game.World.Gravity.Y);
@@ -69,6 +71,38 @@ public sealed class StageDemolitionTests
     }
 
     /// <summary>
+    /// クレーンの旋回: 吊り点が種ごとに違う角へ回り、球の通り道が動く。回っている間も、球は振れ幅の底の速さと吊り点の速さの和を超えて跳ねない（旋回が余分なエネルギーを足さない）。
+    /// </summary>
+    [TestMethod]
+    public void SlewingCrane_MovesTheBallsPath_WithoutThrowingTheBall()
+    {
+        var full = VenueCatalog.Get("demolition");
+        var venue = full with { Walls = [], Collapse = null };
+        var swing = venue.Swings!.First(s => s.Slew is not null);
+        var index = venue.Swings!.ToList().IndexOf(swing);
+        var ends = new List<Vector3>();
+        foreach (var seed in (int[])[1, 2])
+        {
+            using var game = new BoxingGame(seed: seed, corners: Still(venue));
+            var bottomSpeed = MathF.Sqrt(2f * MathF.Abs(game.World.Gravity.Y) * swing.Length * (1f - MathF.Cos(swing.Amplitude * MathF.PI / 180f)));
+            var start = game.Swings[index].Pivot;
+            var travelled = 0f;
+            for (var i = 0; i < (int)(20f / Dt); i++)
+            {
+                game.Step(default, Dt);
+                var s = game.Swings[index];
+                travelled = MathF.Max(travelled, (s.Pivot - start).Length());
+                Assert.IsLessThan(1.15f * (bottomSpeed + s.PivotVelocity.Length()), s.Velocity.Length(), $"種 {seed} の {i * Dt:0.0} s: 旋回が球を跳ばさない");
+            }
+
+            Assert.IsGreaterThan(swing.Radius, travelled, "吊り点は球の半径より大きく動く（通り道が変わる）");
+            ends.Add(game.Swings[index].Pivot);
+        }
+
+        Assert.AreNotEqual(ends[0], ends[1], "種ごとに違う所へ回る");
+    }
+
+    /// <summary>
     /// 壁の崩れ方の順: 同じ壁に同じ振りで当てると、重い（大きい）球ほど多く崩し、同じ球なら弱い材料（れんが）の壁がコンクリートより多く崩れる。
     /// 崩れて離れた塊は床（解体中の階の版か下の地面）に残る（落ち続けない）。
     /// </summary>
@@ -89,9 +123,9 @@ public sealed class StageDemolitionTests
     private static int Broken(float radius, string material, out float rubbleBottom, out int rubble)
     {
         var baseVenue = VenueCatalog.Get("demolition");
-        var swing = baseVenue.Swings![0] with { Radius = radius };
+        var swing = baseVenue.Swings![0] with { Radius = radius, Slew = null }; // どの球も同じ所で壁に当てる（旋回で通り道をずらさない）
         var wall = baseVenue.Walls!.First(w => w.Name == "brick-back") with { Material = material };
-        var venue = baseVenue with { Walls = [wall], Swings = [swing] };
+        var venue = baseVenue with { Walls = [wall], Swings = [swing], Collapse = null };
         using var game = new BoxingGame(seed: 1, corners: Still(venue));
         var before = game.Walls[0].Body.Grid.FilledCount;
         for (var i = 0; i < (int)(20f / Dt); i++)

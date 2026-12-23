@@ -28,6 +28,8 @@
     <EmbeddedResource Include="Characters\countries.json" LogicalName="MiniRing.Characters.countries.json" />
     <!-- 会場（docs/plans/STAGES_PLAN.md）: Venues/<id>.json。VenueCatalog。 -->
     <EmbeddedResource Include="Venues\*.json" LogicalName="MiniRing.Venues.%(Filename)%(Extension)" />
+    <!-- 会場のギミックのパッケージ（1 フォルダ = 1 個、docs/plans/STAGE_GIMMICK_DESIGN.md）。GimmickCatalog。自動の絵 card/ は組み込まない。 -->
+    <EmbeddedResource Include="Gimmicks\**\*.json" Exclude="Gimmicks\*\card\**" LogicalName="MiniRing.Gimmicks.Packages/%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- 会場の見せ方（描画だけ。docs/STAGE_LOOK.md）と、その素材: 空の絵（Poly Haven、CC0）・マスの立体（Poly Haven のモデルをマスに直した .vox、CC0）。 -->
     <EmbeddedResource Include="Venues\Looks\*.json" LogicalName="MiniRing.Stage.Looks.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Sky\*.png" LogicalName="MiniRing.Assets.Sky.%(Filename)%(Extension)" />

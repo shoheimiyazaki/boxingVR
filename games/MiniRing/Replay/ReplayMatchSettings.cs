@@ -11,6 +11,7 @@ namespace MiniRing.Replay;
 /// <c>Others</c> はバトルロイヤルの追加の席、<c>Teams</c> は席ごとのチーム（無い記録は null: 全員が敵）、<c>BreakActions</c> は休みの動作をするか（無い記録は true: 今までの既定。2026-11-25 まで書いていなかったので、休みの動作を切った試合は休みで再生がずれた）。
 /// <c>PlayerFaceSpec</c>・<c>CpuFaceSpec</c> は顔の層の形（名簿のキャラの顔。顔の層は当たりの形なので、再生も同じ顔で作る）。無い記録は null: 見た目と名前から決める顔。
 /// <c>Venue</c> は会場の定義の全体（版 18 から。部品の当たりは試合の形なので、会場のファイルが後で変わっても同じ試合を再生するため丸ごと持つ）。無い記録は null: 部品の無い今までの部屋とリング。
+/// <c>CustomWeapons</c> はファイルから作った武器の中身（版 26 から。武器の形は試合の形なので、パッケージが手元に無くても同じ試合を再生するため丸ごと持つ）。無い記録は null。
 /// </summary>
 public sealed record ReplayMatchSettings(
     WeaponKind? CpuWeapon, WeaponKind? PlayerWeapon, bool CpuTwoHanded, bool PlayerTwoHanded,
@@ -20,7 +21,7 @@ public sealed record ReplayMatchSettings(
     FaceLook? PlayerLook = null, FaceLook? CpuLook = null, string? PlayerLabel = null, string? CpuLabel = null, bool Referee = true,
     string? PlayerStyleJson = null, string? PlayerWeaponStyleJson = null, string? CpuWeaponStyleJson = null, float SettleSeconds = 0f,
     FaceSpec? PlayerFaceSpec = null, FaceSpec? CpuFaceSpec = null, IReadOnlyList<ReplayEntrant>? Others = null, bool BreakActions = true, IReadOnlyList<int>? Teams = null,
-    string? RedControlStyleJson = null, string? CpuControlStyleJson = null, Venues.Venue? Venue = null)
+    string? RedControlStyleJson = null, string? CpuControlStyleJson = null, Venues.Venue? Venue = null, IReadOnlyList<WeaponSource>? CustomWeapons = null)
 {
     /// <summary>記録できるバトルロイヤルの追加の席の上限（壊れた記録で何百人も作らない）。</summary>
     public const int MaxOthers = 14;
@@ -33,7 +34,37 @@ public sealed record ReplayMatchSettings(
         corners.PlayerWeaponStyle?.ToJson(), corners.CpuWeaponStyle?.ToJson(), corners.SettleSeconds, corners.PlayerFaceSpec, corners.CpuFaceSpec,
         corners.Others is { Count: > 0 } others ? [.. others.Select(ReplayEntrant.From)] : null, corners.BreakActions, corners.Teams,
         corners.RedBotStyle is null && corners.Player is not null ? corners.RedControlStyle?.ToJson() : null,
-        corners.CpuStyleJson is null ? corners.CpuControlStyle?.ToJson() : null, corners.Venue);
+        corners.CpuStyleJson is null ? corners.CpuControlStyle?.ToJson() : null, corners.Venue,
+        CustomWeaponsOf(corners));
+
+    /// <summary>この試合で握るオリジナルの武器の中身（同じ武器は 1 つ。無ければ null）。</summary>
+    private static List<WeaponSource>? CustomWeaponsOf(BoxingCorners corners)
+    {
+        var held = new[] { corners.PlayerWeapon, corners.CpuWeapon }.Concat(corners.Others?.Select(o => o.Weapon) ?? []);
+        var made = held.OfType<WeaponKind>().Distinct().Select(WeaponDesign.Find).OfType<WeaponDesign>().Select(d => d.Source).ToList();
+        return made.Count > 0 ? made : null;
+    }
+
+    /// <summary>記録が持つオリジナルの武器を登録する（種類の番号は中身のハッシュなので、記録の番号と一致する）。壊れた中身は例外。</summary>
+    private void RegisterWeapons()
+    {
+        if (CustomWeapons is { Count: > MaxOthers + 2 })
+        {
+            throw new ArgumentException($"記録の武器は {MaxOthers + 2} 個まで。");
+        }
+
+        foreach (var source in CustomWeapons ?? [])
+        {
+            try
+            {
+                _ = WeaponDesign.Load(source);
+            }
+            catch (InvalidDataException e)
+            {
+                throw new ArgumentException($"記録の武器を作れません: {e.Message}", e);
+            }
+        }
+    }
 
     /// <summary>画面の名前の検証: あるなら空でなく、32 文字まで、制御文字なし（壊れた記録を画面に出さない）。</summary>
     private static void ValidateLabel(string? label, string field)
@@ -46,9 +77,10 @@ public sealed record ReplayMatchSettings(
 
     public BoxingCorners Apply(BoxingCorners corners)
     {
+        RegisterWeapons();
         if (!Enum.IsDefined(PlayerWear) || !Enum.IsDefined(CpuWear)
-            || (CpuWeapon is { } cpu && !Enum.IsDefined(cpu))
-            || (PlayerWeapon is { } player && !Enum.IsDefined(player)))
+            || (CpuWeapon is { } cpu && !WeaponDesign.IsKnown(cpu))
+            || (PlayerWeapon is { } player && !WeaponDesign.IsKnown(player)))
         {
             throw new ArgumentException("Invalid equipment in replay settings.");
         }

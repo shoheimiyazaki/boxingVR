@@ -154,6 +154,13 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
     var scene = capture.Capture(Game());
     var renderVoxels = voxelConsumer.Resolve(scene.VoxelSnapshot!);
     using var audio = new VrAudioPlayback(sounds);
+    var siteAudio = new SiteAudio();
+    // 頭の右の向き（ワールド）: 会場の物の音の左右。
+    System.Numerics.Vector3 RightOf(XrInputFrame frame)
+    {
+        var right = System.Numerics.Vector3.Transform(System.Numerics.Vector3.UnitX, frame.HeadOrientation);
+        return control.Mapper.Placement is { } placement ? System.Numerics.Vector3.Normalize(placement.Direction(right)) : right;
+    }
     using var simulation = new VrSimulation(scene, (frame, dt) =>
     {
         var game = Game();
@@ -162,7 +169,7 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
         {
             training.Step(frame, input, control.Mapper, dt);
             game = training.Game;
-            audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds));
+            audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds, siteAudio, RightOf(frame)));
             var trained = capture.Capture(game) with { Placement = control.Mapper.Placement };
             var signals = training.DrainHaptics();
             return signals.Length == 0 ? trained : trained with { Haptics = [.. trained.Haptics, .. signals] };
@@ -177,7 +184,7 @@ using (var sounds = HitSoundPlayer.CreateDefault(breakStyle, hitSounds))
         {
             recorder.Step(game, input, dt);
         }
-        audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds));
+        audio.Submit(VrAudioFrame.Capture(game, dt, hitSounds, siteAudio, RightOf(frame)));
         return capture.Capture(game) with { Placement = control.Mapper.Placement };
     });
     var frameTiming = args.Contains("--profile-frames") ? new VrFrameTiming() : null;

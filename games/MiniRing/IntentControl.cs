@@ -390,7 +390,7 @@ public sealed class IntentControl : IFighterControl
             }
 
             var counter = _style.Defenses.Of(_lastDefense).CounterFor(_kind);
-            var combo = counter is { } selected ? Combo.Named(selected.Combo)
+            var combo = counter is { } selected ? _style.ComboNamed(selected.Combo)
                 : CounterResponse.CounterFor(_lastDefense, _defenseSide, _style.Lead, 0f);
             var response = combo.Steps.Cast<Technique?>().FirstOrDefault(t => _style.Punches.Of(t!.Value).Lead != heavy);
             if (response is { } technique)

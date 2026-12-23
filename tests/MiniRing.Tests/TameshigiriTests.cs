@@ -10,6 +10,7 @@ namespace MiniRing.Tests;
 /// 刃の速さ・刃の向きで斬れる / 斬れないが連続に分かれること（同じビルドの中の比較）、同じ入力で同じ結果になること。
 /// </summary>
 [TestClass]
+[TestCategory("slow")]
 public sealed class TameshigiriTests
 {
     private const float Dt = 1f / 240f;

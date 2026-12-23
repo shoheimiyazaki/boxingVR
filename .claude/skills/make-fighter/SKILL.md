@@ -22,7 +22,7 @@ description: ファイター（キャラクター）のパッケージを作る�
 5. `kit bout --red <id> --blue <相手> --seed 1..N` を種を変えて何本も（1 本で決めない）。
 6. なぜ: `kit debug hitlog`（当たり・倒れ）→ `kit debug bottrace`（判断）。同じ試合なので時刻はそのまま使える。もっと深くは Arena の道具（diagnose-bot・diagnose-hits のスキル。組み立ては同じ `CharacterBout.For`）。
    名簿に入ったファイターなら、先に diagnose-strikes スキル（`tools/swinggeom/strikes.py`: 攻め・受けのどの段で失敗しているかを数え、前後を比べる）で直す所を決める。
-7. 教育を直すのは入力の側だけ（CLAUDE.md §1.8）。採る前に使っていない種で比べ直す。
+7. 教育を直すのは入力の側だけ（CLAUDE.md §1.8）。手順・要る試合数・効いた物と効かなかった物は docs/FIGHTER_TRAINING.md を先に読む。採る前に使っていない種で比べ直す。
 8. `kit pack <id>` / `kit import <zip>`。
 
 ## 3. 守ること

@@ -3,6 +3,8 @@
 py -3 fists.py screen  [--who a,b,...] [--n 8]   選抜: 1 人 9 案、相手 4 人、種 21001〜 → vgv-media/total-training/fists/screen.json
 py -3 fists.py confirm [--n 40]                  確かめ: 選抜の 1 位だけを、使っていない種 31001〜 と、選抜にいなかった相手 4 人とで基準と比べ直す
 
+         [--who a] [--seed 51001] [--foes a,b,...]   もう一度の確かめ: 採用の印が付いた人だけ、さらに別の種と相手 8 人（15 人を同時に調べると、偶然で 1 人くらい通る確率が約 3 割あるので足した。基準は同じ）
+
 決まり（結果を見る前に書いた。後から変えない）:
   選抜の順位 = 1 試合あたりの（与ダメ − 被ダメ）の、基準との対の差 ÷ その標準誤差。1 位が 1 未満なら、その選手は案なし。
   採用 = 確かめで、（与ダメ − 被ダメ）の差の 95 % 区間が 0 より上、かつ（勝ち − 負け）の差の点推定が 0 以上。どちらかでも欠ければ今の教育のまま。
@@ -29,7 +31,7 @@ def options(who):
 
 
 def bouts(who, foes, n, seed, patch, home, bin_, sha, par):
-    o = {'who': who, 'opp': ','.join([f for f in foes if f != who][:4]), 'n': str(n), 'seed': str(seed), 'seconds': '60', 'parallel': str(par)}
+    o = {'who': who, 'opp': ','.join([f for f in foes if f != who][:4 if len(foes) == 5 else len(foes)]), 'n': str(n), 'seed': str(seed), 'seconds': '60', 'parallel': str(par)}
     _, r, err = duel.run(o, home, bin_, sha, 'x', {who: {'style': patch}} if patch else {})
     if err: print(who, patch, err, flush=True)
     return {k: duel.me(v, who) for k, v in r.items()} if r else None
@@ -46,7 +48,7 @@ def main():
     if mode == 'screen':
         who = o['who'].split(',') if 'who' in o else FISTS; n, seed, foes = int(o.get('n', 8)), 21001, SCREEN; jobs = [(w, k, p) for w in who for k, p in ({'今': {}} | options(w)).items()]
     else:
-        pick = load(f'{OUT}/screen.json'); n, seed, foes = int(o.get('n', 40)), 31001, FRESH; jobs = [(w, k, p) for w, v in pick.items() if v['z'] >= 1 for k, p in (('今', {}), (v['name'], v['patch']))]
+        pick = load(f'{OUT}/screen.json'); n, seed, foes = int(o.get('n', 40)), int(o.get('seed', 31001)), o['foes'].split(',') if 'foes' in o else FRESH; who = o['who'].split(',') if 'who' in o else pick; jobs = [(w, k, p) for w, v in pick.items() if v['z'] >= 1 and w in who for k, p in (('今', {}), (v['name'], v['patch']))]
     R = {}
     with cf.ThreadPoolExecutor(slots) as ex:
         for (w, k, p), r in zip(jobs, ex.map(lambda j: bouts(j[0], foes, n, seed, j[2], home, bin_, sha, par), jobs)): R.setdefault(w, {})[k] = (p, r)

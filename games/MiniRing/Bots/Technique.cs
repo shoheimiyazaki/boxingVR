@@ -118,6 +118,40 @@ public enum Defense
 }
 
 /// <summary>
+/// キャラの連打（技のファイルの <c>kind: "combo"</c>、<see cref="BotStyle.CustomCombos"/>）。手順は技の名前（<see cref="PunchBook.Names"/> か、同じキャラの新しい拳 <see cref="PunchBook.Custom"/>）で書く。
+/// <see cref="Gap"/> の意味は <see cref="Combo.Gap"/> と同じ。
+/// </summary>
+public sealed record CustomCombo(IReadOnlyList<string> Steps, float Gap = 0.55f)
+{
+    /// <summary>1 つの連打の拳の数の上限（組み込みは 4 発まで。長い連打はスタミナと間合いで途切れるので、読み込みの大きさの上限として置く）。</summary>
+    public const int MaxSteps = 12;
+
+    /// <summary>次の拳までの間（前の拳の時間に対する割合）の範囲。0.2 未満は前の拳が当たる前に次が出て両手が重なる。2 は一呼吸あけた連打。</summary>
+    public static ValueRange GapRange { get; } = new(nameof(Gap), 0.2f, 2f);
+
+    /// <summary>手順の数・間・技の名前（<paramref name="book"/> にあるか）を確かめる。</summary>
+    public CustomCombo Validated(string name, PunchBook book)
+    {
+        if (Steps is not { Count: > 0 and <= MaxSteps })
+        {
+            throw new ArgumentException($"連打 '{name}' の steps は 1〜{MaxSteps} 個にしてください。");
+        }
+
+        if (!float.IsFinite(Gap) || Gap < GapRange.Min || Gap > GapRange.Max)
+        {
+            throw new ArgumentException($"連打 '{name}' の gap {Gap} は {GapRange.Min}〜{GapRange.Max} にしてください。");
+        }
+
+        foreach (var step in Steps)
+        {
+            _ = book.Find(step);
+        }
+
+        return this;
+    }
+}
+
+/// <summary>
 /// コンビネーション（連打）。<see cref="Steps"/> の各パンチは、前のパンチを始めてから <see cref="Gap"/> × そのパンチの時間
 /// だけ後に始める（同じ手が続くときはその手が空くまで待つ）。
 /// </summary>
@@ -128,6 +162,9 @@ public sealed record Combo(string Name, [property: JsonConverter(typeof(ComboSte
             ? technique : throw new ArgumentException($"Unknown move name '{step}'.", nameof(steps))).ToArray(), gap);
 
     public bool HasBodyShot => Steps.Any(t => PunchSpec.Of(t).ToBody);
+
+    /// <summary>キャラの連打（<see cref="CustomCombo"/>）を、その人の技の本の番号で型にする。</summary>
+    internal static Combo From(string name, CustomCombo combo, PunchBook book) => new(name, [.. combo.Steps.Select(book.Find)], combo.Gap);
 
     /// <summary>
     /// 型の一覧（名前はボクシングの番号: 1 ジャブ / 2 ストレート / 3 リードフック / 4 リアフック / 5,6 アッパー / b 胴 / f フェイント）。
@@ -181,6 +218,9 @@ public sealed record Combo(string Name, [property: JsonConverter(typeof(ComboSte
         new("1-6-3-2", [Technique.Jab, Technique.RearUppercut, Technique.LeadHook, Technique.Cross]),
         new("6-5", [Technique.RearUppercut, Technique.LeadUppercut]),
     ];
+
+    /// <summary>組み込みの型の名前か。</summary>
+    public static bool IsBuiltIn(string name) => All.Any(c => c.Name == name);
 
     public static Combo Named(string name) => All.FirstOrDefault(c => c.Name == name)
         ?? throw new ArgumentException($"コンビネーション '{name}' はありません。", nameof(name));

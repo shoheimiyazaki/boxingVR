@@ -1,4 +1,4 @@
-"""武器のファイター（jin 以外の 5 人）へ、ジンで育てた守りと「先に届く技」を 1 人ずつ比べる。duel.py・fists.py の道具を使う。
+"""武器のファイター（jin 以外の 5 人）へ、ジンで育てた守りと始めどきを 1 人ずつ比べる。duel.py・fists.py の道具を使う。
 
 py -3 weapons.py screen  [--who ...] [--n 12]    種 12001〜、武器の相手 5 人
 py -3 weapons.py confirm [--n 40]                1 位だけを、使っていない種 32001〜 で比べ直す（武器の相手は 6 人しかいないので相手は同じ）
@@ -10,7 +10,7 @@ import concurrent.futures as cf, json, os, statistics as st, sys
 import duel
 from fists import HARM, WIN, paired
 WHO = ['konrad', 'edgar', 'sean', 'daichi', 'hikaru']; FOES = ['jin'] + WHO; OUT = 'E:/repos/ClaudeProjects/vgv-media/total-training/weapons'
-SPECS = ['read', 'beat05', 'beat20', 'read+meet', 'read+legs', 'read+meet+legs', 'read+meet+legs+beat05', 'app6', 'rest07', 'ctr']
+SPECS = ['read', 'read+meet', 'read+legs', 'read+meet+legs', 'open3', 'app6', 'rest07', 'ctr']   # beat はジンで採らなかったので外した（選抜の前）
 
 
 def main():

@@ -1,0 +1,8 @@
+{
+  // 油圧プレス（板 1.6 × 3 m）。置き場所は上がりきった板の中心。予告 1.5 s のあと 1.6 m/s で下り、0.6 s 止まって 1.2 m/s で上がる。
+  // 油圧 25 MPa × ピストン 0.5 m² = 12.5 MN（この板を押す実物の油圧プレスは 10 MN 級）。力が足りないと板が押し返されて止まる。
+  "Format": 1, "Id": "hydraulic-press", "Name": "油圧プレス", "Kind": "press",
+  "Body": { "Shape": "box", "Half": [0.8, 0.4, 1.5], "Material": "steel" },
+  "Press": { "Stroke": 2.36, "DownSpeed": 1.6, "UpSpeed": 1.2, "Dwell": 0.6, "Pressure": 25e6, "PistonArea": 0.5 },
+  "Timing": { "Period": 6.4, "Phase": 0, "Warn": 1.5 }
+}

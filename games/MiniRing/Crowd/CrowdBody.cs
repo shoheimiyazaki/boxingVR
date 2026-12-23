@@ -1,17 +1,15 @@
 namespace MiniRing.Crowd;
 
 /// <summary>
-/// 会場の NPC（店員・野次馬、docs/plans/STAGES_PLAN.md §5.1）の体の調整値。選手と同じ <see cref="Fighter"/> の道を通り、違いは 2 つだけ:
+/// 会場の NPC（店員・客、docs/plans/STAGES_PLAN.md §5.1）の体の調整値。選手と同じ <see cref="Fighter"/> の同じ体（立ち方・足の運び・起き上がり・筋・材料）で、違いは 2 つだけ:
 /// <list type="number">
-/// <item><b>脚の関節トルクで立つ・歩く</b>（釣り合いの「関節の道」: 部品を積んだ層 <c>Components</c> の下を <see cref="Locomotion.FootDriveKind.Joint"/>、
-/// docs/plans/BALANCE_CAMPAIGN.md §2）。試合の体としては採らなかった（打たれずに倒れる・前の押しに弱い）が、障害物としてはそれが働く
-/// （ユーザーの判断、2026-12-11）: 押されれば踏み出し、踏み外せば転び、倒れれば体の張りの許す高さまで起き上がろうとする。上の層の値は
-/// <see cref="FighterTuning.SupportPairFight"/> と同じ（踏み出し・捕捉点・指令の速さ）で、床の力の出し方だけを関節の道にした。</item>
+/// <item><b>歩く速さ</b> <see cref="WalkSpeed"/>: 選手の <see cref="FighterTuning.WalkSpeed"/> 0.92 m/s は構えを保ったすり足の速さ。NPC は構えずに前を向いて歩く・小走りで逃げる人なので、
+/// 指令 1 の速さをその速さにする（出せる加速・踏ん張り・足の運びの式は選手と同じ）。</item>
 /// <item><b>粗いボクセル</b>（<see cref="FighterTuning.VoxelSize"/> を <see cref="VoxelScale"/> 倍）: 当たりの計算はセルの数に比例して重いので、障害物の体は
 /// 1 辺 2 倍（セルの数 1/8）にする。質量は今まで通りボクセルの体積から出る（<c>BodyMassTable</c>、CLAUDE.md §1.7）ので、体の重さは選手とほぼ同じ。</item>
 /// </list>
-/// 暴れる力の上限は選手と同じ筋の断面（関節トルクの上限 <c>GetLegTorqueLimits</c>）で、外から足す力は層の仮想の足裏の広げ（DEBT「仮想の足裏の広げ」）だけ。
-/// 近道は docs/DEBT.md「会場の NPC」。
+/// 2026-12-23 まで、NPC は凍結した関節の道（<see cref="FighterTuning.SupportPairFight"/>、関節トルクだけで立つ層）で立っていた。その層が歩ける上限は 0.3 m/s で、
+/// 店員も客もほとんど動けず選手に関われなかったので、選手と同じ体へ替えた（一つの現象には一つのモデル、CLAUDE.md §1.5）。近道は docs/DEBT.md「会場の NPC」。
 /// </summary>
 public static class CrowdBody
 {
@@ -21,17 +19,13 @@ public static class CrowdBody
     /// </summary>
     public const float VoxelScale = 2f;
 
-    /// <summary>NPC の体の調整値（試合の調整値 <paramref name="match"/> の物理の世界の値に、立つ層とボクセルの粗さを重ねる）。</summary>
+    /// <summary>移動の指令 1 の速さ [m/s]。人の小走り（歩きは 1.4、ジョギングは 2.2〜2.7）。普段の歩きは役の <see cref="Venues.VenueExtra.Pace"/> まで。</summary>
+    public const float WalkSpeed = 2.2f;
+
+    /// <summary>NPC の体の調整値（試合の調整値 <paramref name="match"/> に、歩く速さとボクセルの粗さを重ねる）。</summary>
     public static FighterTuning For(FighterTuning match)
     {
         ArgumentNullException.ThrowIfNull(match);
-        var stand = FighterTuning.SupportPairFight;
-        return stand with
-        {
-            VoxelSize = match.VoxelSize * VoxelScale,
-            Locomotion = stand.Locomotion! with { FootDrive = Locomotion.FootDriveKind.Joint },
-            // 疲れは選手と同じ道を通す（NPC も息が上がる）。意識の飛び方も同じ式（体が同じなので同じ一撃で同じだけ効く）。
-            ConcussionSpin = match.ConcussionSpin,
-        };
+        return match with { VoxelSize = match.VoxelSize * VoxelScale, WalkSpeed = WalkSpeed };
     }
 }

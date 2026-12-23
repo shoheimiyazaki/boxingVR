@@ -8,7 +8,7 @@ using MiniRing.Weapons;
 namespace MiniRing;
 
 /// <summary>
-/// 会場の NPC（段 S4、docs/plans/STAGES_PLAN.md §5.1）: 店員・野次馬。体は選手と同じ <see cref="Fighter"/>（関節で立つ粗いボクセルの体
+/// 会場の NPC（段 S4、docs/plans/STAGES_PLAN.md §5.1）: 店員・野次馬。体は選手と同じ <see cref="Fighter"/>（選手と同じ立ち方・粗いボクセルの体
 /// <see cref="CrowdBody"/>）で、当たり・床の衝撃・掴み・武器の接触・体の分かれ方はすべて選手と同じ道を通る（§1.5: 一つの現象には一つのモデル）。
 /// 違うのは 2 つ: 入力元が <see cref="CrowdMind"/> であること、試合の決まり（得点・ダウンの数え・決着・休み・狙い）に入らないこと。
 /// 試合の選手の並び <see cref="_fighters"/> は今まで通り（席の番号・バトルロイヤル・記録の順は変わらない）。物理と当たりを回す並び <see cref="Fighters"/> だけに足す。
@@ -38,12 +38,35 @@ public sealed partial class BoxingGame
     private readonly List<Vector3> _crowdFighters = [];
     private readonly List<Vector3> _crowdFighterVelocities = [];
     private readonly List<Vector3> _crowdOthers = [];
+    private readonly List<Vector3> _crowdTables = [];
+    private readonly List<bool> _crowdFightersUp = [];
+
+    /// <summary>NPC が掴みの相手にしている選手（掴んでいる間は、近い人が入れ替わっても掴んだ人のまま: 放すときに数えを戻す相手が要る）。</summary>
+    private Fighter[] _crowdGrips = [];
+
+    /// <summary>場の熱（0..1、<see cref="CrowdSense.Heat"/>）: 選手どうしの当たりとダウンで上がり、<see cref="CrowdHeatSeconds"/> で冷める。</summary>
+    private float _crowdHeat;
+
+    /// <summary>選手が NPC から受けたダメージとクリーンヒットの数（得点に入れない分: <see cref="ScoredAgainst"/>・<see cref="CleanHitsAgainst"/>）。</summary>
+    private readonly Dictionary<Fighter, (float Damage, int Clean)> _crowdDamage = [];
+
+    /// <summary>場の熱が冷める時定数 [s]（打ち合いが途切れて数秒で静まる）。</summary>
+    private const float CrowdHeatSeconds = 4f;
+
+    /// <summary>この強さの当たり 1 つで場が最大まで沸く [ダメージ点]（当たりの中央値 2 点で 2 割、上位 1 % の 7.5 点で 7 割）。</summary>
+    private const float CrowdHeatDamage = 10f;
+
+    /// <summary>誰かが倒れている間、場が最大まで沸いていく時定数 [s]。</summary>
+    private const float CrowdDownSeconds = 0.5f;
 
     /// <summary>会場の NPC（店員・野次馬）。試合の選手ではない（<see cref="AllFighters"/> に入らない）。</summary>
     public IReadOnlyList<Fighter> Crowd => _crowd;
 
     /// <summary>NPC の頭（調べもの・道具用）。</summary>
     public IReadOnlyList<CrowdMind> CrowdMinds => _crowdMinds;
+
+    /// <summary>場の熱（0..1。調べもの・テスト用）。</summary>
+    public float CrowdHeat => _crowdHeat;
 
     /// <summary>物理と当たりを回す全部の体（選手と NPC）。</summary>
     private Fighter[] Fighters => _bodies;
@@ -58,6 +81,9 @@ public sealed partial class BoxingGame
         var crowd = _corners.Venue?.Crowd ?? [];
         _crowd = new Fighter[crowd.Count];
         _crowdMinds = new CrowdMind[crowd.Count];
+        _crowdGrips = new Fighter[crowd.Count];
+        _crowdHeat = 0f;
+        _crowdDamage.Clear();
         var tunings = new FighterTuning[crowd.Count];
         for (var k = 0; k < crowd.Count; k++)
         {
@@ -69,7 +95,7 @@ public sealed partial class BoxingGame
             var facing = toward - feet;
             var yaw = MathF.Atan2(facing.X, facing.Z);
             _crowd[k] = Fighter.Spawn(_world, tunings[k], $"npc{k}", feet, yaw);
-            _crowdMinds[k] = new CrowdMind(extra, surface, new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)));
+            _crowdMinds[k] = new CrowdMind(extra, surface, new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)), tunings[k]);
         }
 
         return tunings;
@@ -172,10 +198,24 @@ public sealed partial class BoxingGame
         LoadTrays();
         _crowdFighters.Clear();
         _crowdFighterVelocities.Clear();
+        _crowdFightersUp.Clear();
+        _crowdTables.Clear();
+        _crowdHeat *= MathF.Exp(-dt / CrowdHeatSeconds);
         foreach (var fighter in _fighters)
         {
+            var up = fighter.State == FighterState.Standing;
+            _crowdFightersUp.Add(up);
+            _crowdHeat += up ? 0f : (1f - _crowdHeat) * (1f - MathF.Exp(-dt / CrowdDownSeconds));
             _crowdFighters.Add(fighter.ChestPosition);
             _crowdFighterVelocities.Add(fighter.CenterOfMassVelocity);
+        }
+
+        foreach (var weapon in _weapons)
+        {
+            if (weapon.Kind == WeaponKind.Table && !weapon.IsPiece)
+            {
+                _crowdTables.Add(_world.GetState(weapon.Body.BodyId).Position);
+            }
         }
 
         for (var k = 0; k < _crowd.Length; k++)
@@ -191,12 +231,56 @@ public sealed partial class BoxingGame
             }
 
             var holding = npc.Wields(Hand.Left) || npc.Wields(Hand.Right);
+            var gripping = npc.IsHolding(Hand.Left) || npc.IsHolding(Hand.Right);
+            var mind = _crowdMinds[k];
+            // 掴みに行く間は、近い人が入れ替わっても頭が決めた人のまま（違う人を掴むと、引きはがす向きが逆になる）。
+            var other = gripping && _crowdGrips[k] is { } gripped ? gripped
+                : mind is { Act: CrowdAct.PullApart, Target: >= 0 and var aim } ? _fighters[aim] : NearestFighter(npc);
+            _crowdGrips[k] = other;
             var sense = new CrowdSense(npc.Frame, npc.CenterOfMass, npc.State == FighterState.Standing && !npc.IsDead, npc.ArmReach, holding,
-                _crowdFighters, _crowdFighterVelocities, _crowdOthers);
-            var command = npc.IsDead ? HoldCommand(npc, Player) : _crowdMinds[k].Read(sense);
-            Drive(npc, NearestFighter(npc), command, dt);
+                _crowdFighters, _crowdFighterVelocities, _crowdOthers, _crowdHeat, npc.Condition.TotalDamage, _crowdTables, _crowdFightersUp,
+                mind.Act == CrowdAct.PullApart ? GrappleSenseOf(npc, other) : null, SeatOf(other), mind.WantsProp ? PropSenseOf(npc, oneHanded: true) : null);
+            var command = npc.IsDead ? HoldCommand(npc, Player) : mind.Read(sense, dt);
+            Drive(npc, other, command, dt);
         }
     }
+
+    /// <summary>
+    /// 当たりを会場の側で数える: 選手どうしの当たりは場の熱を上げ、NPC から選手への当たりは得点に入れない分として覚える（NPC のいない会場では何もしない）。
+    /// </summary>
+    private void NoteCrowdHit(Fighter attacker, Fighter victim, HitZone zone, float damage)
+    {
+        if (_crowd.Length == 0 || SeatOf(victim) < 0)
+        {
+            return;
+        }
+
+        if (SeatOf(attacker) >= 0)
+        {
+            _crowdHeat += (1f - _crowdHeat) * Math.Clamp(damage / CrowdHeatDamage, 0f, 1f);
+        }
+        else
+        {
+            var (sum, clean) = _crowdDamage.GetValueOrDefault(victim);
+            _crowdDamage[victim] = (sum + MathF.Max(0f, damage), clean + (zone != HitZone.Guard ? 1 : 0));
+        }
+    }
+
+    /// <summary><paramref name="fighter"/> が受けたダメージのうち、相手の得点になる分（会場の NPC から受けた分を除く。NPC のいない試合では受けた合計そのまま）。</summary>
+    public float ScoredAgainst(Fighter fighter) =>
+        _crowdDamage.TryGetValue(fighter, out var outside) ? fighter.Condition.TotalDamage - outside.Damage : fighter.Condition.TotalDamage;
+
+    /// <summary><paramref name="fighter"/> が受けたクリーンヒットのうち、会場の NPC から受けた分を除いた数。</summary>
+    public int CleanHitsAgainst(Fighter fighter) => fighter.Condition.CleanHitsTaken - _crowdDamage.GetValueOrDefault(fighter).Clean;
+
+    /// <summary>選手どうしの当たりか（会場の NPC が打った・打たれた当たりは、得点・打撃数・一本に数えない）。NPC のいない試合ではいつも真。</summary>
+    public bool BetweenFighters(Fighter? attacker, Fighter? victim) => attacker is not null && victim is not null && SeatOf(attacker) >= 0 && SeatOf(victim) >= 0;
+
+    /// <summary>
+    /// 手を握ったとき、その物を取ってよいか。選手はいつも真。NPC は、皿・コップを取りに行っている間の片手の物だけ（人を掴む手・トレイを放した手が、そばの椅子や皿を拾わない）。
+    /// </summary>
+    private bool MayPickUp(Fighter self, WeaponKind kind) =>
+        Array.IndexOf(_crowd, self) is var k && (k < 0 || (_crowdMinds[k].WantsProp && Weapon.IsProp(kind) && !Weapon.CanTwoHand(kind)));
 
     /// <summary>NPC にいちばん近い選手（掴みの相手・目の向きの相手）。</summary>
     private Fighter NearestFighter(Fighter npc)

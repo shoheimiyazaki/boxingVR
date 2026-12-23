@@ -8,7 +8,7 @@
 |---|---|---|
 | 会場 | `Venues/station.json`（始め違い: `station-track.json`・`station-ramp.json`） | ホーム（高さ 1.1 m）・縁の帯・両端の段・ホーム下の退避スペース（高さ 0.8 m）・砂利の線路・柱・ベンチ・鉄の自販機・架線柱・枕木・遠景。電車は側面がホームの縁から 1 m（DEBT (3)） |
 | 電車の欄 | `Venues/VenueTrain.cs`（`VenueTrain`・`TrainState`）、`Venue.Trains` | 箱・走る向き・速さ・質量・種付きの時刻表・接近の手がかり（`Warn`）。検査・往復。`View` の 3 つ目の数 = カメラの目の上げ（`Venue.ViewLift`） |
-| 物理 | `BoxingGame.Trains.cs` | キネマティックの箱を速度で走らせ、走っていない間は 80 m 下へしまう。触れた部位の「相対運動のエネルギーの 1 歩ごとの差し引き」を足し、触れ終えたら `Land`（床の衝撃と同じ道、押す向き付き）で体へ効かせる |
+| 物理 | `BoxingGame.Trains.cs`（2026-12-23 から `Gimmicks/Kinds/RunGimmick.cs`） | キネマティックの箱を速度で走らせ、走っていない間は 80 m 下へしまう。触れた部位の「相対運動のエネルギーの 1 歩ごとの差し引き」を足し、触れ終えたら `Land`（床の衝撃と同じ道、押す向き付き）で体へ効かせる |
 | 材質 | `Venues/SurfaceMaterial.cs` | `gravel`（沈み 5 cm）。電車の車体は鋼 |
 | ボットの読み | `Venues/HazardField.cs` | 手がかりが出ている電車だけ、8 s 先まで箱の位置を先読み（割り引き 6 s）。判断 131（仮） |
 | 描画 | `BoxingRenderer.AddTrains` | 車体・窓・色の帯・前照灯・ホームの縁の警報灯 |

@@ -281,12 +281,12 @@ public sealed class LightsaberTests
     }
 
     [TestMethod]
-    public void Hikaru_IsJinsBodyWithALightsaber_AndTheForecastGuessDefense()
+    public void Hikaru_IsJinsFrameWithALightsaber_AndTheForecastGuessDefense()
     {
         var hikaru = CharacterRoster.Get("hikaru");
         var jin = CharacterRoster.Get("jin");
         Assert.AreEqual(WeaponKind.Lightsaber, hikaru.Weapon);
-        Assert.AreEqual(jin.Build, hikaru.Build, "the same body as Jin");
+        Assert.AreEqual(jin.Build with { Muscle = 0.95f }, hikaru.Build, "the same frame as Jin; Jin alone gained muscle on 2026-12-23 (docs/WEAPON_DEFENSE.md section 37)");
         Assert.AreEqual(jin.StyleName, hikaru.StyleName, "the same textbook as Jin");
         var style = hikaru.WeaponStyle ?? WeaponCatalog.Textbook(WeaponKind.Lightsaber);
         Assert.IsTrue(style.Defense.Forecast && style.Defense.Early && style.Defense.Guess, "the defense branch's best combination");

@@ -1,4 +1,5 @@
 using System.Numerics;
+using MiniRing.Gimmicks;
 
 namespace MiniRing.Venues;
 
@@ -25,18 +26,12 @@ namespace MiniRing.Venues;
 /// <param name="Interval">電車の間隔 [s]（平均）。</param>
 /// <param name="Jitter">時刻のずれの幅 [s]（± まで、種付き）。</param>
 /// <param name="Warn">先頭が関所へ着く何秒前から接近の手がかり（ベル・ヘッドライト）を出すか [s]。</param>
-/// <param name="Color">車体の色（R, G, B、0〜1）。無ければ銀色。描画だけ。</param>
 /// <param name="Material">車体の材質（<see cref="SurfaceMaterials"/> の名前。無ければ鋼）。</param>
-/// <param name="Look">車体の見た目。無ければ箱。"city" は通勤電車のモデル（Kenney Train Kit、先頭と後ろが先頭車、間が中間車）を箱の寸法に合わせて並べる。描画だけ（当たりは箱のまま）。</param>
-/// <param name="Gap">車体の側面からホームの縁までのすき間 [m]（ホームの縁の警報灯を縁の上へ置く位置に使う。描画だけ）。</param>
 public sealed record VenueTrain(string Name, float[] Center, float[] Half, float[] Axis, float Speed, float Mass, float Travel, float FirstAt, float Interval,
-    float Jitter, float Warn, float[]? Color = null, string? Material = null, float Gap = 0.15f, string? Look = null)
+    float Jitter, float Warn, string? Material = null) : IGimmickSpec
 {
     /// <summary>1 つの会場に置ける電車（線路）の上限。</summary>
     public const int MaxTrains = 4;
-
-    /// <summary>通勤電車のモデルの見た目（<see cref="Look"/>）。</summary>
-    public const string CityLook = "city";
 
     /// <summary>電車の速さの上限 [m/s]（実物の特急は 40 m/s 前後）。</summary>
     public const float MaxSpeed = 60f;
@@ -68,10 +63,6 @@ public sealed record VenueTrain(string Name, float[] Center, float[] Half, float
         }
     }
 
-    /// <summary>描画の色（不透明）。</summary>
-    [System.Text.Json.Serialization.JsonIgnore]
-    public Vector4 ColorVector => Color is { } c ? new Vector4(c[0], c[1], c[2], 1f) : new Vector4(0.75f, 0.78f, 0.8f, 1f);
-
     /// <summary>関所の前後 <see cref="Travel"/> を走りきるのにかかる時間 [s]。</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public float RunTime => 2f * Travel / Speed;
@@ -80,7 +71,7 @@ public sealed record VenueTrain(string Name, float[] Center, float[] Half, float
     [System.Text.Json.Serialization.JsonIgnore]
     public float KineticEnergy => 0.5f * Mass * Speed * Speed;
 
-    internal void Validate(string venue)
+    public void Validate(string venue)
     {
         string Where() => $"会場 {venue} の電車 {Name}";
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))
@@ -115,21 +106,6 @@ public sealed record VenueTrain(string Name, float[] Center, float[] Half, float
             throw new ArgumentException($"{Where()}: Interval は走りきる時間 + ずれの幅の 2 倍（{RunTime + (2f * Jitter):0.##} s）以上です（電車が重ならない）。");
         }
 
-        if (Color is not null && (Color.Length != 3 || !Color.All(c => float.IsFinite(c) && c is >= 0f and <= 1f)))
-        {
-            throw new ArgumentException($"{Where()}: Color は 0〜1 の数 3 つです。");
-        }
-
-        if (!float.IsFinite(Gap) || Gap is < 0f or > 20f)
-        {
-            throw new ArgumentException($"{Where()}: Gap は 0〜20 m です。");
-        }
-
-        if (Look is not null && Look != CityLook)
-        {
-            throw new ArgumentException($"{Where()}: Look は {CityLook} か無し（箱）です（{Look}）。");
-        }
-
         if (Material is not null && !SurfaceMaterials.Names.Contains(Material))
         {
             throw new ArgumentException($"{Where()}: Material は {string.Join("・", SurfaceMaterials.Names)} のどれかです（{Material}）。");
@@ -140,8 +116,7 @@ public sealed record VenueTrain(string Name, float[] Center, float[] Half, float
     public bool Equals(VenueTrain? other) =>
         other is not null && Name == other.Name && Center.SequenceEqual(other.Center) && Half.SequenceEqual(other.Half) && Axis.SequenceEqual(other.Axis)
         && Speed.Equals(other.Speed) && Mass.Equals(other.Mass) && Travel.Equals(other.Travel) && FirstAt.Equals(other.FirstAt) && Interval.Equals(other.Interval)
-        && Jitter.Equals(other.Jitter) && Warn.Equals(other.Warn) && Material == other.Material && Gap.Equals(other.Gap) && Look == other.Look
-        && (Color is null ? other.Color is null : other.Color is not null && Color.SequenceEqual(other.Color));
+        && Jitter.Equals(other.Jitter) && Warn.Equals(other.Warn) && Material == other.Material;
 
     public override int GetHashCode() => HashCode.Combine(Name, Speed, Interval, FirstAt);
 }
@@ -175,20 +150,7 @@ public sealed class TrainState
     public static float ScheduledGateTime(VenueTrain train, int seed, int k)
     {
         ArgumentNullException.ThrowIfNull(train);
-        return train.FirstAt + (k * train.Interval) + (train.Jitter * ((2f * Unit(seed, k)) - 1f));
-    }
-
-    /// <summary>種と k から決まる [0, 1) の数（分割ミックス。時計・種なしの乱数を使わない）。</summary>
-    private static float Unit(int seed, int k)
-    {
-        unchecked
-        {
-            var z = ((ulong)(uint)seed * 0x9E3779B97F4A7C15UL) + ((ulong)(uint)k * 0xBF58476D1CE4E5B9UL) + 0x94D049BB133111EBUL;
-            z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-            z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-            z ^= z >> 31;
-            return (float)((z >> 40) / (double)(1UL << 24));
-        }
+        return train.FirstAt + (k * train.Interval) + (train.Jitter * ((2f * SeededUnit.At(seed, k)) - 1f));
     }
 
     /// <summary>1 歩進める。</summary>

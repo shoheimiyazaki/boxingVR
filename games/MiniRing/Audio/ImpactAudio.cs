@@ -68,6 +68,8 @@ public sealed class ImpactAudio
                        h.Momentum / MathF.Max(h.Speed, 1e-6f), 0f, h.Damage, h.Face)) with { Injury = new Injury(CutCells: h.CutCells) }, h.Sound))]
             : [];
         Fighter[] victims = playHits ? [.. hits.Select(h => h.Victim), .. (weaponHits ?? []).Select(h => h.Victim)] : [];
+        // 壁・床の版の砕けは体の砕ける音に混ぜない（SiteAudio が砕けた質量から鳴らす）。
+        shatters = [.. shatters.Select(s => s.Grains.Any(g => SiteSound.IsStructure(g.Material)) ? s with { Grains = [.. s.Grains.Where(g => !SiteSound.IsStructure(g.Material))] } : s)];
         var cells = shatters.Select(CellsOf).ToArray();
         var owner = shatters.Select(s => NearestWithin(struck, s.Point, InjuryRadiusMeters)).ToArray();
         var wounds = playHits ? UnclaimedWounds(shatters, cells, owner) : new Injury[shatters.Count];

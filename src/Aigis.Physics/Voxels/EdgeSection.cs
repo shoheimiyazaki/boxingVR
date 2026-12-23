@@ -11,8 +11,41 @@ namespace Aigis.Physics.Voxels;
 /// <param name="TanHalfAngle">The tangent of the wedge's half angle: half the full thickness over the distance from the edge to where it is full.</param>
 /// <param name="Radius">The honed edge's radius [m].</param>
 /// <param name="Cell">The cells' size along the thin axis [m].</param>
-public readonly record struct EdgeSection(int ThinAxis, float TanHalfAngle, float Radius, float Cell)
+/// <param name="ThinPartsOnly">
+/// True when only part of the body is a blade (an axe head on a shaft): the wedge counts only where the body is a single cell thick along
+/// <paramref name="ThinAxis"/> at the contact (<see cref="IsThin"/>), so the shaft and the blade's thick middle keep their whole cells. False: the whole body is the blade.
+/// </param>
+public readonly record struct EdgeSection(int ThinAxis, float TanHalfAngle, float Radius, float Cell, bool ThinPartsOnly = false)
 {
+    /// <summary>
+    /// Whether the grid is at most one cell thick along <paramref name="axis"/> through the grid-local point <paramref name="at"/>. A point over no cell counts as thin
+    /// (the middle of a contact along a hollow edge, a sickle's, lies off the cells); outside the grid does not. The same as the kernel's (<see cref="Kernels.RunKernel"/>).
+    /// </summary>
+    public static bool IsThin(Aigis.Foundation.Voxels.VoxelGrid grid, int axis, System.Numerics.Vector3 at)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        var cell = grid.CellAt(at);
+        if (cell < 0)
+        {
+            return false;
+        }
+
+        var (dx, dy, dz) = grid.Dimensions;
+        var (count, stride, position) = axis switch
+        {
+            0 => (dx, 1, cell % dx),
+            1 => (dy, dx, cell / dx % dy),
+            _ => (dz, dx * dy, cell / (dx * dy)),
+        };
+        var filled = 0;
+        for (var i = 0; i < count; i++)
+        {
+            filled += grid.MaterialAt(cell + ((i - position) * stride)) != 0 ? 1 : 0;
+        }
+
+        return filled <= 1;
+    }
+
     /// <summary>
     /// The fraction of an edge cell's area that touches, for a blow whose direction in the grid's frame has the components <paramref name="thin"/>
     /// (along the thin axis) and <paramref name="side"/> (the sum of the other two, absolute) when the blow has given <paramref name="depth"/> [m] into the other side.

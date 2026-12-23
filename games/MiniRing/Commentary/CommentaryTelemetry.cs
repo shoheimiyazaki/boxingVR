@@ -125,6 +125,7 @@ public sealed class CommentaryTelemetry
             MiniRing.Weapons.WeaponKind.Gauntlet => $"{side}籠手",
             MiniRing.Weapons.WeaponKind.Shield => "盾",
             MiniRing.Weapons.WeaponKind.Glove => $"{side}グローブ",
+            _ when MiniRing.Weapons.WeaponDesign.Find(weapon.Kind) is { } made => $"{made.Name}の{(u > 0.6f ? "先" : u < -0.4f ? "柄" : "中ほど")}",
             _ => $"{side}拳",
         };
     }
