@@ -155,4 +155,38 @@ public sealed class BrainBalanceTests
 
         Assert.AreEqual(Head(), Head());
     }
+
+    /// <summary>再発防止: 意識の腰落ちを <c>SteadyReach</c> へ移したとき、腹の臓器の傷みで腰が落ちる分まで、立っている体から消えていた。</summary>
+    [TestMethod]
+    public void AHurtLiverStillLowersTheHips_WhenTheHeadIsClear()
+    {
+        using var game = Still(Linked);
+        Run(game, 1f);
+        var f = game.Cpu;
+        Assert.AreEqual(1f, f.StandReach, 1e-3f);
+        // 肋骨の下（肝臓のあたり）の打撲だけを与える。押さないので、姿勢は立ったまま。
+        var liver = f.ChestPosition + (f.Frame.Forward * f.HalfExtents.Chest.Z) + (f.Frame.Right * (0.6f * f.HalfExtents.Chest.X)) - (Vector3.UnitY * (0.9f * f.HalfExtents.Chest.Y));
+        f.Voxels!.Bruise(liver, 400f, FighterTuning.Default.BruisePerJoule, FighterTuning.Default.BruiseFalloff);
+        Run(game, 0.05f);
+        Assert.IsLessThan(0.9f, f.CoreTone, "肝臓が効いている");
+        Assert.AreEqual(1f, f.SteadyReach, "頭ははっきりしている");
+        Assert.IsLessThan(0.99f, f.StandReach, "腹の分だけ腰が落ちる");
+    }
+
+    /// <summary>床に手と膝を着いた体は感じ方が狂わず、立ち上がってから戻ってくる（起き上がりが、立つ体の腰落ちで止まらない）。</summary>
+    [TestMethod]
+    public void OnTheFloorTheSenseOfUprightIsTrue_AndTheSwayComesBackOnTheFeet()
+    {
+        using var game = Still(Linked);
+        Run(game, 1f, 0.55f);
+        var f = game.Cpu;
+        Assert.IsGreaterThan(0.7f, f.OnFeet);
+        Assert.AreNotEqual(Vector2.Zero, f.VerticalError);
+        Run(game, 3f, 0.97f);
+        Assert.AreNotEqual(FighterState.Standing, f.State);
+        Assert.AreEqual(0f, f.OnFeet);
+        Assert.AreEqual(Vector2.Zero, f.VerticalError);
+        Assert.AreEqual(1f, f.SteadyReach);
+        Assert.AreEqual(1f, f.RecoveryShare);
+    }
 }

@@ -2281,9 +2281,16 @@ public sealed partial class Fighter
     private float StandReachAt(float tone)
     {
         var faint = Math.Clamp((1f - tone) / MathF.Max(1e-3f, 1f - _tuning.FaintTone), 0f, 1f);
+        if (UsesBrainBalance)
+        {
+            // 足で立つ体の腰落ちのうち、意識の分は SteadyReach が出す（二重にしない）。腹の臓器の傷みの分（CoreTone）はここに残す。
+            var core = Math.Clamp((1f - CoreTone) / MathF.Max(1e-3f, 1f - _tuning.FaintTone), 0f, 1f);
+            faint = Lerp(faint, MathF.Min(faint, core), OnFeet);
+        }
+
         return tone >= _tuning.FaintTone
             ? 1f - (_tuning.FaintSag * faint)
-            : (1f - _tuning.FaintSag) * (tone / MathF.Max(1e-3f, _tuning.FaintTone));
+            : (1f - (_tuning.FaintSag * faint)) * (tone / MathF.Max(1e-3f, _tuning.FaintTone));
     }
 
     /// <summary>

@@ -27,6 +27,12 @@ public sealed partial class Fighter
     private int _feltIndex;
     private const int NoticeSteps = 240;
 
+    /// <summary>
+    /// 足だけで釣り合いを取っている度合い（0 = 倒れている・手と膝を着いて起き上がる途中、1 = 立っている）。床に手と膝を着いた体は床が支えの向きを教えるので、
+    /// 感じ方の狂い・腰落ち・立て直しの鈍りは掛からず、立ち上がってから <see cref="FighterTuning.BrainBraceSeconds"/> で戻ってくる。
+    /// </summary>
+    internal float OnFeet { get; private set; } = 1f;
+
     /// <summary>崩れかけに気づいて踏ん張っている度合い（0..1）。</summary>
     internal float Striving { get; private set; }
 
@@ -73,7 +79,7 @@ public sealed partial class Fighter
 
             var half = HalfExtents.Foot.Z + FootGeometry.ToeHalf(HalfExtents.Foot).Z;
             var low = Math.Clamp(half * _tuning.BrainStanceShare / (2f * _standHeight * MathF.Tan(MathF.Min(sigma, 1f))), 0f, 1f);
-            return 1f - ((1f - low) * Lerp(_tuning.BrainSteadySag, 1f, Striving));
+            return 1f - ((1f - low) * Lerp(_tuning.BrainSteadySag, 1f, Striving) * OnFeet);
         }
     }
 
@@ -81,7 +87,7 @@ public sealed partial class Fighter
     /// 支えの外へ出た捕捉点を取り戻せる距離（<see cref="FighterTuning.SupportRecovery"/>: 一歩・腰の使い方で取り戻す）に、脳の働きの不足で残る割合。
     /// とっさの立て直し（姿勢の反射）が鈍るほど、同じだけ体が流れても支えの近道が弱く、よろけが転倒になる。切・はっきりしているときは 1。
     /// </summary>
-    internal float RecoveryShare => _tuning.BrainRecoveryLoss > 0f ? MathF.Max(0f, 1f - (_tuning.BrainRecoveryLoss * BrainDeficit)) : 1f;
+    internal float RecoveryShare => _tuning.BrainRecoveryLoss > 0f ? MathF.Max(0f, 1f - (_tuning.BrainRecoveryLoss * BrainDeficit * OnFeet)) : 1f;
 
     /// <summary>揺れと、遅れて感じる重心の速さを 1 歩進める（<see cref="TickCondition"/> から）。</summary>
     private void UpdateBrainBalance(float dt)
@@ -91,6 +97,7 @@ public sealed partial class Fighter
             return;
         }
 
+        OnFeet = State == FighterState.Standing ? OnFeet + ((1f - OnFeet) * MathF.Min(1f, dt / MathF.Max(0.01f, _tuning.BrainBraceSeconds))) : 0f;
         var deficit = BrainDeficit;
         var velocity = CenterOfMassVelocity;
         var actual = new Vector2(velocity.X, velocity.Z);
@@ -119,9 +126,9 @@ public sealed partial class Fighter
         _sway += (_swayDrive - _sway) * (dt / tau);
         var bias = _sway * (MathF.Sqrt(2f) * _tuning.BrainSway * deficit);
         NoticeAndRight(bias, deficit, dt);
-        VerticalError = bias - _righted;
+        VerticalError = (bias - _righted) * OnFeet;
 
-        var lag = _tuning.BrainBalanceLag * deficit;
+        var lag = _tuning.BrainBalanceLag * deficit * OnFeet;
         _sensedComVelocity = Vector2.Lerp(_sensedComVelocity, actual, dt / (lag + dt));
     }
 
@@ -184,7 +191,7 @@ public sealed partial class Fighter
     {
         var com = CenterOfMass;
         var velocity = CenterOfMassVelocity;
-        return UsesBrainBalance && BrainDeficit > 0f
+        return UsesBrainBalance && BrainDeficit > 0f && OnFeet > 0f // 床にいる間は、本当の値そのもの（感じ方は狂わない）
             ? (com + SensedShift(com.Y - groundY), new Vector3(_sensedComVelocity.X, velocity.Y, _sensedComVelocity.Y))
             : (com, velocity);
     }

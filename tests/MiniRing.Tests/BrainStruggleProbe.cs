@@ -24,7 +24,7 @@ public sealed class BrainStruggleProbe
         var setups = new (string Name, FighterTuning Tuning)[]
         {
             ("流れるだけ 35°", flow),
-            ("直す9 揺れ50° 腰3", Try(9f, 0.9f, 0.3f, 0.87f)),
+            ("直す9 揺れ50° 腰3", Try(9f, 0.9f, 0.3f, 0.87f) with { BrainStanceShare = 3f }),
             ("直す9 揺れ50° 腰4.5", Try(9f, 0.9f, 0.3f, 0.87f) with { BrainStanceShare = 4.5f }),
             ("直す9 揺れ50° 腰4.5 残り0.5", Try(9f, 0.9f, 0.5f, 0.87f) with { BrainStanceShare = 4.5f }),
         };

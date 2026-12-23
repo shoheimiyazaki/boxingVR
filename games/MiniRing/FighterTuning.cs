@@ -1035,8 +1035,8 @@ public sealed record FighterTuning
     /// <summary>意識が途切れる手前（<see cref="KnockoutConsciousness"/> のすぐ上）で残る体の張り。腰は大きく落ちるが立っていられる。</summary>
     public float FaintTone { get; init; } = 0.5f;
 
-    /// <summary>意識が途切れる手前（張りが <see cref="FaintTone"/>）で腰が落ちる量（立つ高さに対する割合）。0（2026-12-23 まで 0.25）: 腰落ちの出どころは、脳の働きと釣り合い（<see cref="BrainSway"/>・<see cref="BrainStanceShare"/>）に一つにした。</summary>
-    public float FaintSag { get; init; }
+    /// <summary>意識が途切れる手前（張りが <see cref="FaintTone"/>）で腰が落ちる量（立つ高さに対する割合）。床で起き上がろうとする体だけに効く（2026-12-23）: 足で立っている間の腰落ちは、脳の働きと釣り合い（<see cref="BrainSway"/>・<see cref="BrainStanceShare"/>）が切のときだけこの値で、入っていれば <c>Fighter.SteadyReach</c> が出す。</summary>
+    public float FaintSag { get; init; } = 0.25f;
 
     /// <summary>
     /// 意識が途切れる手前で、拳を目標へ運ぶ力に残る割合（体の張りに加えて）。腕を上げていられず、ガードが重さで下がる
