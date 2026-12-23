@@ -377,9 +377,10 @@ family("glaive", "薙刀", "Glaive", "glaive guandao naginata", {"glaive-nagi": 
 family("polehook", "鉤の長柄", "Hooked polearm", "bill-hook fangtian-ji halberd jumonji-yari lucerne-hammer yuegachan ankus", {"polehook-hiki": 2, "polehook-hiki-tsuki": 2, "polehook-oroshi": 1.5, "polehook-ashi": 1.5}, {"tsuki": 1, "uchi-oroshi": 1}, {"Rest": 1.1})
 family("fork", "叉の長柄", "Fork", "sasumata pitchfork trident monk-spade-rake", {"fork-osae": 2.5, "fork-ashi-osae": 1.5, "fork-age": 1.5, "fork-nidan": 1.5}, {"tsuki": 1})
 family("pole", "棒", "Pole", "iron-staff quarterstaff-iron battle-ram-pole torch-pole", {"pole-oufuku": 2, "pole-tsuki-uchi": 1.5, "pole-tame": 1.5, "pole-oshi": 1}, {"gaeshi": 1.5, "ashi-barai": 1, "yoko-uchi": 1})
-# ステッキ: 技は棒と同じ。間合いは型の「柄から先まで 8 割の所が届く距離」から出すので、腕が型に遅れる分（10〜15 cm）を呑む余りが、2 m の棒で 20 cm・90 cm のステッキで 8 cm しか無く、
+# ステッキ: 棒の技から、長い棒で押す「押し込み」を除いた組。間合いは型の「柄から先まで 8 割の所が届く距離」から出すので、腕が型に遅れる分（10〜15 cm）を呑む余りが、2 m の棒で 20 cm・90 cm のステッキで 8 cm しか無く、
 # 7 技のうち 4 技が胸の手前を通った。その分だけ近くから打つ（weapons --moves: 当たり 3 → 6 / 7、docs/BOJUTSU.md「長柄の振り」）。
-family("cane", "ステッキ", "Cane", "cane", dict(F["pole"]["moves"]), dict(F["pole"]["base"]), INNER | {"Forms": {m: {"Reach": -.16} for m in F["pole"]["base"]} | {m: {"Tempo": POLE_TEMPO, "Reach": -.16} for m in F["pole"]["moves"]}})
+CANE_MOVES = {m: w for m, w in F["pole"]["moves"].items() if m != "pole-oshi"}
+family("cane", "ステッキ", "Cane", "cane", CANE_MOVES, dict(F["pole"]["base"]), INNER | {"Forms": {m: {"Reach": -.16} for m in F["pole"]["base"]} | {m: {"Tempo": POLE_TEMPO, "Reach": -.16} for m in CANE_MOVES}})
 
 
 def r(v):
