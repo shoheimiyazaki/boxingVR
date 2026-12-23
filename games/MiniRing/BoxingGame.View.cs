@@ -54,6 +54,7 @@ public sealed partial class BoxingGame
             Venues.VenueStage.WriteParticles(staging, _ring.SurfaceCenter, _lookTime, _renderParticles);
         }
 
+        WriteFirearmParticles(_renderParticles);
         Display.Particles(_renderParticles, arena); // 物理の空間 → 表示の空間
         return _renderParticles;
     }

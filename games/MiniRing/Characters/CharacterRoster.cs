@@ -587,7 +587,8 @@ public static class CharacterRoster
         "jo" => WeaponKind.Jo,
         "bat" => WeaponKind.Bat,
         "lightsaber" => WeaponKind.Lightsaber,
-        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber、武器カタログは catalog:<id>、オリジナルの武器は custom）。"),
+        { } id when FirearmCatalog.Find(id) is { } gun => gun.Kind,
+        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber|{FirearmCatalog.Ids}、武器カタログは catalog:<id>、オリジナルの武器は custom）。"),
     };
 
     private static Vector3 Color(float[]? rgb, string field)

@@ -26,12 +26,16 @@ internal sealed record MatchSelection(MatchMode Mode, FighterCharacter Red, Figh
     /// <summary>キャンペーンの試合なら札（試合の後に戦績へ書く。フリーバトルは null）。</summary>
     public CampaignTicket? Campaign { get; init; }
 
+    /// <summary>赤（1P）に持たせる銃（<c>--gun</c>。docs/FIREARMS.md）。団体の決まりの試合とキャンペーンでは持たない。</summary>
+    public WeaponKind? RedGun { get; init; }
+
     public BoxingCorners Corners
     {
         get
         {
             var (red, blue) = Event.Enter(Red, Blue);
-            return Event.Stage(Build(red, blue, red.Resolve(blue), blue.Resolve(red)));
+            var corners = Build(red, blue, red.Resolve(blue), blue.Resolve(red));
+            return Event.Stage(RedGun is { } gun && Campaign is null && Event.Org is null ? corners with { PlayerWeapon = gun, PlayerTwoHanded = TwoHanded(gun), PlayerWeaponStyle = null } : corners);
         }
     }
 
@@ -68,7 +72,7 @@ internal sealed record MatchSelection(MatchMode Mode, FighterCharacter Red, Figh
         Packages = FighterPackageRef.Seats(red, blue),
     };
 
-    private static bool TwoHanded(WeaponKind? weapon) => FormSwordsman.Handles(weapon);
+    private static bool TwoHanded(WeaponKind? weapon) => WeaponCatalog.TwoHanded(weapon);
 }
 
 internal sealed class LocalVersusControl(BoxingCorners corners)

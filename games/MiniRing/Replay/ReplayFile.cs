@@ -83,7 +83,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 30;
+    public const int Version = 31;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>
@@ -172,6 +172,15 @@ public static class ReplayFile
             writer.Write(feet.Width);
             writer.Write(feet.LeftToeDegrees);
             writer.Write(feet.RightToeDegrees);
+        }
+
+        writer.Write(c.Firearm.HasValue);
+        if (c.Firearm is { } gun)
+        {
+            writer.Write(float.IsFinite(gun.Trigger) ? gun.Trigger : 0f);
+            writer.Write(gun.Release);
+            writer.Write(gun.Handle);
+            writer.Write(float.IsFinite(gun.Pump) ? gun.Pump : 0f);
         }
     }
 
@@ -401,6 +410,11 @@ public static class ReplayFile
         {
             var stance = new FootStance(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             command = command with { Stance = stance.IsValid ? stance : throw new InvalidDataException("Replay foot stance is out of range.") };
+        }
+
+        if (version >= 31 && reader.ReadBoolean())
+        {
+            command = command with { Firearm = new FirearmCommand(ReadFinite(reader), reader.ReadBoolean(), reader.ReadBoolean(), ReadFinite(reader)) };
         }
 
         return command;

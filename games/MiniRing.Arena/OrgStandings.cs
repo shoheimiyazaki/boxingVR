@@ -264,6 +264,11 @@ internal static class OrgBouts
             return $"{org.LogoText} では着けられません（{character.HudName} は {character.EquipmentName}）。";
         }
 
+        if (character.Weapon is { } held && MiniRing.Weapons.Weapon.IsFirearm(held))
+        {
+            return $"{org.LogoText} では銃を使えません（{character.HudName} は {FighterCharacter.WeaponLabel(held)}）。";
+        }
+
         if ((org.Entry.Gear is not null || org.Entry.Issue is not null) && character.Wear == MiniRing.Weapons.HandWear.SickleClaw && org.Entry.Gear != character.Wear)
         {
             return $"{org.LogoText} の指定装備を着用できません（{character.HudName} の手は鎌状）。";

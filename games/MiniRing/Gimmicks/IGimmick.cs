@@ -55,6 +55,12 @@ public interface IHazardSource
     public void Forecast(HazardSink into);
 }
 
+/// <summary>動力で動く硬い箱（プレスの板・電車）を持つギミック: 剛体の番号と半分の寸法 [m]。弾の光線が、動かない物と同じように調べる。</summary>
+public interface IGimmickMachine
+{
+    public (int Body, Vector3 Half) Machine { get; }
+}
+
 /// <summary>足の下の面として読める箱を持つギミック（<see cref="Terrain.ISurfaceSource"/> の 1 つ）。今は面が無ければ false。</summary>
 public interface IGimmickSurface
 {

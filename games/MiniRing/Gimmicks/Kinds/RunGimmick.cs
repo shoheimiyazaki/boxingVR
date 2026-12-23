@@ -17,7 +17,7 @@ namespace MiniRing.Gimmicks.Kinds
     /// 電車の時刻は種付きの時刻表（<see cref="TrainState"/>）。接近の手がかり（<see cref="TrainView.Cue"/>: ベル・ヘッドライト）は先頭が関所へ着く <see cref="VenueTrain.Warn"/> 秒前から。
     /// </para>
     /// </summary>
-    internal sealed class RunGimmick : IGimmick, IHazardSource, IGimmickState<TrainView>
+    internal sealed class RunGimmick : IGimmick, IHazardSource, IGimmickMachine, IGimmickState<TrainView>
     {
         /// <summary>電車に触れているとみなす、箱の外へのすき間 [m]（部位の箱を球とみなす近似と 1 歩の動きの余白）。</summary>
         private const float TrainTouchGap = 0.05f;
@@ -39,6 +39,8 @@ namespace MiniRing.Gimmicks.Kinds
         private bool _cued;
         private int _index = -1;
         private Vector3 _velocity;
+
+        public (int Body, Vector3 Half) Machine => (_body, _state.Train.HalfVector);
 
         /// <summary>電車を置く。走っていない間は線路の下深くにしまっておく。</summary>
         public RunGimmick(VenueTrain train, IGimmickHost host)

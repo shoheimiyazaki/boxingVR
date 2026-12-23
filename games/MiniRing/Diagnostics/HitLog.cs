@@ -316,6 +316,8 @@ public sealed class HitLog
         BoxerAnatomy.RedTrunks or BoxerAnatomy.BlueTrunks or BoxerAnatomy.Waistband or BoxerAnatomy.Boot => "Cloth",
         BoxerAnatomy.Hair => "Hair",
         BoxerAnatomy.Iron => "Iron",
+        BoxerAnatomy.GunSteel => "GunSteel",
+        BoxerAnatomy.Polymer => "Polymer",
         BoxerAnatomy.Wood => "Wood",
         BoxerAnatomy.RedGlove or BoxerAnatomy.BlueGlove or BoxerAnatomy.RedGloveThumb or BoxerAnatomy.BlueGloveThumb or BoxerAnatomy.GloveTrim => "GloveLeather",
         BoxerAnatomy.Padding => "Padding",

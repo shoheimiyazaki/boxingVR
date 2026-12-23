@@ -240,6 +240,12 @@ public sealed class VoxelVolume
         public readonly bool[] Scorched = new bool[cells];
     }
 
+    /// <summary>
+    /// 2026-12-23 (a gun's slide and magazine): what a <see cref="VoxelRecolor"/> returns for a cell this volume must not show. Two volumes of one grid,
+    /// each hiding the other's cells, draw one damaged body as two parts that move against each other.
+    /// </summary>
+    public static Vector4 Hidden => Vector4.Zero;
+
     private Snapshot? _snapshot;
 
     private void WriteTexel(int t, VoxelGrid grid, byte m, bool surface, float stain, bool scorched, VoxelRecolor? recolor, int x, int y, int z)
@@ -253,6 +259,12 @@ public sealed class VoxelVolume
         var material = grid.Palette[m];
         var color = surface ? material.SurfaceColor : material.Color;
         color = recolor?.Invoke(m, color, x, y, z) ?? color;
+        if (color.W <= 0f)
+        {
+            Rgba[t] = Rgba[t + 1] = Rgba[t + 2] = Rgba[t + 3] = 0; // hidden: this volume shows only some of the grid's cells
+            return;
+        }
+
         color = Vector4.Lerp(color, StainColor, 0.85f * material.Stainable * stain);
         if (scorched)
         {

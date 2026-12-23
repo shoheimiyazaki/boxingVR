@@ -32,6 +32,7 @@ internal sealed record TvCorner(string Name, string Discipline, string Detail, s
         {
             WeaponKind.Katana => (TvLocale.T("日本刀", "Katana"), TvLocale.T("両手持ち・刀の型", "Two-handed · katana forms")),
             WeaponKind.Lightsaber => (TvLocale.T("ライトセーバー", "Lightsaber"), TvLocale.T("両手持ち・プラズマの刃・刀の型", "Two-handed · plasma blade · katana forms")),
+            { } k when FirearmCatalog.Find(k) is { } gun => (TvLocale.T(gun.Name, gun.EnglishName), TvLocale.T(gun.Note, gun.EnglishNote)),
             WeaponKind.Longsword => (TvLocale.T("ロングソード", "Longsword"), TvLocale.T("両手持ち・西洋剣の型", "Two-handed · Western sword forms")),
             WeaponKind.Staff => (TvLocale.T("棒術", "Bojutsu"), TvLocale.T("両手持ち・六尺棒の型", "Two-handed · six-foot staff forms")),
             WeaponKind.Jo => (TvLocale.T("杖術", "Jojutsu"), TvLocale.T("両手持ち・杖（4 尺 3 寸）", "Two-handed · jo staff (128 cm)")),

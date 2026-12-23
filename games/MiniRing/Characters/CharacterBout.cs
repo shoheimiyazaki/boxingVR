@@ -35,7 +35,7 @@ public static class CharacterBout
             CpuStyleJson: redControl is not null ? null : (blue.Create(seed) as BoxerBot)?.Style.ToJson(),
             PlayerWear: redWear, CpuWear: blueWear, PlayerName: red.Name,
             PlayerBody: red.Build, CpuBody: blue.Build, PlayerFace: red.Face, CpuFace: blue.Face,
-            CpuWeapon: blueWeapon, PlayerWeapon: redWeapon, CpuTwoHanded: FormSwordsman.Handles(blueWeapon), PlayerTwoHanded: FormSwordsman.Handles(redWeapon),
+            CpuWeapon: blueWeapon, PlayerWeapon: redWeapon, CpuTwoHanded: WeaponCatalog.TwoHanded(blueWeapon), PlayerTwoHanded: WeaponCatalog.TwoHanded(redWeapon),
             RedBotStyle: redWeapon is null && blueWeapon is null ? null : (red.Create(seed) as BoxerBot)?.Style ?? BotCatalog.Style("champion"),
             UseWeaponBots: redWeapon is not null || blueWeapon is not null, Referee: referee).StartingAtCorners(); // 試合はコーナーから（動画・テレビ中継・名簿のリーグ）
     }

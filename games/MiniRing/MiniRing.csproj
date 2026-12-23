@@ -48,6 +48,7 @@
     <EmbeddedResource Include="Voxels\FaceParts\*.json" LogicalName="MiniRing.Voxels.FaceParts.%(Filename)%(Extension)" />
     <!-- 部屋の素材（CC0。Assets/CREDITS.md）: 家具の OBJ/MTL（Kenney）と色のテクスチャ（ambientCG）。 -->
     <EmbeddedResource Include="Assets\Furniture\*.obj;Assets\Furniture\*.mtl" LogicalName="MiniRing.Assets.Furniture.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Assets\Guns\*.wav" LogicalName="MiniRing.Assets.Guns.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Assets\Textures\*.png" LogicalName="MiniRing.Assets.Textures.%(Filename)%(Extension)" />
     <!-- 足場の会場の景色（Kenney、CC0。色の表を面ごとの色へ焼いた OBJ/MTL: tools/stage-assets/prepare.py）。描画だけ。 -->
     <EmbeddedResource Include="Assets\Stage\*.obj;Assets\Stage\*.mtl" LogicalName="MiniRing.Assets.Stage.%(Filename)%(Extension)" />

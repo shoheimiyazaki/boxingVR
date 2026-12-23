@@ -114,6 +114,18 @@ public static class BoxerAnatomy
     /// <summary>赤い塗りの胴台（赤コーナー。物性は <see cref="ArmorShell"/> と同じ）。</summary>
     public const byte ArmorShellRed = 45;
 
+    /// <summary>銃の鋼（黒い表面処理をした鋼: docs/FIREARMS.md）。物性は <see cref="MaterialTable.Iron"/> と同じで、色だけ暗い。</summary>
+    public const byte GunSteel = 46;
+
+    /// <summary>銃の樹脂（握り・枠・先台）。物性は <see cref="MaterialTable.Polymer"/>。</summary>
+    public const byte Polymer = 47;
+
+    /// <summary>真鍮（薬莢）。物性は <see cref="MaterialTable.Brass"/>。</summary>
+    public const byte Brass = 48;
+
+    /// <summary>金属（鉄・銃の鋼・真鍮）か: 音・火花の扱いが同じ材質。</summary>
+    public static bool IsMetal(byte material) => material is Iron or GunSteel or Brass;
+
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
 
@@ -206,6 +218,9 @@ public static class BoxerAnatomy
         new VoxelMaterial("men grill", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.68f, 0.7f, 0.74f), Rgb(0.68f, 0.7f, 0.74f), Stainable: 0.3f, Mechanics: MaterialTable.Men),
         new VoxelMaterial("armor shell", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.04f, 0.04f, 0.05f), Rgb(0.04f, 0.04f, 0.05f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorShell),
         new VoxelMaterial("armor shell red", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.55f, 0.05f, 0.05f), Rgb(0.55f, 0.05f, 0.05f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorShell),
+        new VoxelMaterial("gun steel", VoxelTissue.Solid, 50f, false, Rgb(0.34f, 0.35f, 0.37f), Rgb(0.13f, 0.135f, 0.15f), Stainable: 0.5f, Mechanics: MaterialTable.Iron),
+        new VoxelMaterial("polymer", VoxelTissue.Solid, MaterialTable.PolymerToughness, false, Rgb(0.2f, 0.2f, 0.19f), Rgb(0.075f, 0.078f, 0.072f), Stainable: 0.5f, Mechanics: MaterialTable.Polymer),
+        new VoxelMaterial("brass", VoxelTissue.Solid, 30f, false, Rgb(0.83f, 0.63f, 0.25f), Rgb(0.88f, 0.68f, 0.28f), Stainable: 0.4f, Mechanics: MaterialTable.Brass),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>

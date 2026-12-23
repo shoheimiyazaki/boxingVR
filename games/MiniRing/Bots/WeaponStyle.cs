@@ -149,6 +149,11 @@ public sealed record WeaponStyle
     /// </summary>
     public GroundTuning? Ground { get; init; }
 
+    // ── 銃 ──
+
+    /// <summary>銃のボットの値（<see cref="GunBot"/>）。銃の教科書だけが持つ。</summary>
+    public GunStyle? Gun { get; init; }
+
     // この record の既定値（コード側）は、教科書を JSON へ移した時点（LogicVersion 30）までの値のまま。今の教科書の値（Pacing を入れる・こんぼうの間合い 0.845 m など）は
     // Bots/weapons/*.json が持つ（WeaponCatalog.Textbook）。new WeaponStyle() は「何も鍛えていない昔の値」。
 
@@ -181,6 +186,7 @@ public sealed record WeaponStyle
         _ = RaisedStance?.Validated();
         _ = Lunge?.Validated();
         _ = Feet?.Validated();
+        _ = Gun?.Validated();
         if (Clearance is { } clearance)
         {
             Check(clearance);
@@ -296,9 +302,13 @@ public static class WeaponCatalog
     private static readonly Lazy<WeaponStyle> Jo = new(() => Load("jo"));
     private static readonly Lazy<WeaponStyle> SwordShield = new(() => Load("swordshield"));
     private static readonly Lazy<WeaponStyle> Bat = new(() => Load("bat"));
+    private static readonly Dictionary<WeaponKind, Lazy<WeaponStyle>> Guns = FirearmCatalog.All.ToDictionary(e => e.Kind, e => new Lazy<WeaponStyle>(() => Load(e.Id)));
 
     /// <summary>この武器のボットを教科書の値で動かすか（<see cref="Textbook"/> がある武器）。</summary>
-    public static bool HasBot(WeaponKind? weapon) => Weapon.HandlingOf(weapon) is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.WoodenClub or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.IronSword or WeaponKind.Bat;
+    public static bool HasBot(WeaponKind? weapon) => Weapon.HandlingOf(weapon) is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.WoodenClub or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.IronSword or WeaponKind.Bat || (weapon is { } gun && Weapon.IsFirearm(gun));
+
+    /// <summary>試合で両手で持って始める武器か（型の剣士の両手の武器と、銃）。</summary>
+    public static bool TwoHanded(WeaponKind? weapon) => FormSwordsman.Handles(weapon) || (weapon is { } gun && Weapon.IsFirearm(gun));
 
     /// <summary>
     /// この武器の教科書（扱いの同じ武器は同じ教科書: <see cref="Weapon.HandlingOf(WeaponKind)"/>。武器カタログの武器は、その上に種類ごとの技: <see cref="WeaponMovesets"/>）。
@@ -315,6 +325,7 @@ public static class WeaponCatalog
         WeaponKind.Jo => Jo.Value,
         WeaponKind.IronSword => SwordShield.Value,
         WeaponKind.Bat => Bat.Value,
+        _ when Guns.TryGetValue(weapon, out var gun) => gun.Value,
         _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "刀・ロングソード・こんぼう・棒・片手剣（剣盾）だけに教科書があります。"),
     };
 

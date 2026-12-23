@@ -51,7 +51,7 @@ public readonly record struct HandCommand(Vector3 TargetLocal, bool Grip, float 
 /// <para><paramref name="Stance"/>（2026-12-16）は構えの足の置き方の目標（<see cref="FootStance"/>: 前後・左右の幅とつま先の向き。刀は右足が前）。足の運びがこの置き場所へ
 /// 足を運ぶ。null なら体の調整の構え（ボクサーの左足が前）。</para>
 /// </summary>
-public readonly record struct FighterCommand(Vector3 MoveWorld, Vector3 FaceDirection, HandCommand Left, HandCommand Right, Vector3 HeadOffset = default, float TwistBias = 0f, LegCommand? LeftLeg = null, LegCommand? RightLeg = null, Vector3 Step = default, FootStance? Stance = null)
+public readonly record struct FighterCommand(Vector3 MoveWorld, Vector3 FaceDirection, HandCommand Left, HandCommand Right, Vector3 HeadOffset = default, float TwistBias = 0f, LegCommand? LeftLeg = null, LegCommand? RightLeg = null, Vector3 Step = default, FootStance? Stance = null, FirearmCommand? Firearm = null)
 {
     /// <summary>水平・長さ 1 以下に正規化したステップの指令（有限でなければ 0）。</summary>
     public Vector3 ClampedStep
@@ -142,6 +142,7 @@ public readonly record struct BodySense(Vector3 LeftShoulder, Vector3 RightShoul
 /// <para><paramref name="Bag"/> は練習の場面（<see cref="BoxingCorners.Training"/>）のサンドバッグの見え方（試合では null）。練習の入力元（<see cref="Training.BagWorkControl"/>）が袋を打つ相手として見る。</para>
 /// <para><paramref name="Terrain"/> は足場だけの会場（リングもロープも無い: <see cref="Venues.Venue.Ring"/> が偽）の足の下の面（<see cref="Venues.Terrain"/>）。ボットが端の危なさを読む
 /// （docs/plans/STAGES_PLAN.md §1.2）。ロープのあるリングの試合では null（縁はロープ: <paramref name="Ring"/>）。</para>
+/// <para><paramref name="SelfFirearm"/> は自分が握っている銃の見え方（銃を握っていなければ null。docs/FIREARMS.md）。</para>
 /// <para><paramref name="Hazards"/> は迫る物（振れている鉄球、段 S1c）の先読み（<see cref="Venues.HazardField"/>）。鉄球の無い会場では null。ボットは足場の危なさと合わせて読む。</para>
 /// </summary>
 public readonly record struct FighterSense(
@@ -156,7 +157,7 @@ public readonly record struct FighterSense(
     bool SelfDowned = false, float SelfLegOxygenLeft = 1f, float SelfLegOxygenRight = 1f, BodySense SelfBody = default, Vector3 SelfChin = default,
     Motion.BladeArm? SelfBladeArmLeft = null, Motion.BladeArm? SelfBladeArmRight = null,
     Motion.BladeGripSense? SelfBladeGripLeft = null, Motion.BladeGripSense? SelfBladeGripRight = null, Training.BagSense? Bag = null,
-    Venues.Terrain? Terrain = null, Grab.PropSense? Prop = null, Venues.HazardField? Hazards = null)
+    Venues.Terrain? Terrain = null, Grab.PropSense? Prop = null, Venues.HazardField? Hazards = null, FirearmSense? SelfFirearm = null)
 {
     public Motion.BladeArm? BladeArm(Hand hand) => hand == Hand.Left ? SelfBladeArmLeft : SelfBladeArmRight;
 
