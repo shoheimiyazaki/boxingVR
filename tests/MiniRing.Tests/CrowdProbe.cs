@@ -217,10 +217,21 @@ public sealed class CrowdProbe
         var (red, blue) = (Contender.Named(CrowdFilmProbe.Env("CROWD_RED", "swarmer")), Contender.Named(CrowdFilmProbe.Env("CROWD_BLUE", "champion")));
         var venue = VenueCatalog.Get("restaurant");
         using var game = new BoxingGame(seed: seed, corners: MiniRing.Characters.CharacterBout.Corners(red, blue, seed, Weapons.HandWear.Glove, Weapons.HandWear.Glove, null, null, s => blue.Create(s), s => red.Create(s)) with { Venue = venue });
+        var log = new Diagnostics.HitLog(game);
         var from = game.Crowd.Select(c => c.PelvisPosition).ToArray();
         for (var i = 1; i <= float.Parse(CrowdFilmProbe.Env("CROWD_SECONDS", "30"), CultureInfo.InvariantCulture) * 60f; i++)
         {
             game.Step(default, 1f / 60f);
+            log.Record(i / 60f);
+            foreach (var bone in log.Events.Where(e => e.Time > (i - 0.5f) / 60f && e.Kind is Diagnostics.HitLogKind.Bone or Diagnostics.HitLogKind.Sever))
+            {
+                Console.WriteLine($"BROKEN {bone}");
+                foreach (var e in log.Events.Where(e => e.Victim == bone.Victim && e.Time > bone.Time - 0.5f))
+                {
+                    Console.WriteLine($"   {e}");
+                }
+            }
+
             if (i % 30 == 0)
             {
                 Console.WriteLine($"{i / 60f:0.0} " + string.Join(" | ", Enumerable.Range(0, game.Crowd.Count).Where(k => venue.Crowd![k].Role == VenueExtra.Diner).Select(k =>
