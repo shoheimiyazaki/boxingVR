@@ -403,7 +403,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         WeaponHits.Clear();
         SelfWeaponHits.Clear();
         SelfTouches.Clear();
+        SiteHits.Clear();
         _recentShatters.Clear();
+        _structureSounds.Clear();
         _recentLandings.Clear();
         _recentSwings.Clear();
         _recentGrazes.Clear();
@@ -439,11 +441,14 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         var postStart = StepProfile.Begin();
         _messageTimer = MathF.Max(0f, _messageTimer - dt);
         var debrisStart = StepProfile.Begin();
+        StepGimmickEffects(dt);
         _debris.Step(dt, _recentLandings);
         StepProfile.End(StepProfile.Slot.PostDebris, debrisStart);
         _impacts.Step(dt);
         var woundsStart = StepProfile.Begin();
+        var glowStart = StepProfile.Begin();
         _wounds.Step(dt);
+        StepProfile.End(StepProfile.Slot.BloodGlow, glowStart);
         _blood.Step(_fighters, WeaponHits, dt);
         StepProfile.End(StepProfile.Slot.PostWounds, woundsStart);
         _lookTime += dt;
@@ -667,9 +672,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         CoolWeapons(dt);
         RememberCanvasVelocities();
         UpdateCarriedLoads();
-        AdvanceMachines(dt);
-        AdvanceTrains(dt);
-        AdvanceSite(dt);
+        AdvanceGimmicks(dt);
         StepProfile.End(StepProfile.Slot.PreBepu, preStart);
         var bepuStart = StepProfile.Begin();
         _world.Step(dt);
@@ -679,8 +682,12 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             return; // 影の試合（StepStage）は打撃を数えない（映像のための立ち姿だけ）
         }
 
-        ResolveMachines(dt);
-        ResolveTrains();
+        ResolveBelts(dt);
+        foreach (var gimmick in _gimmicks)
+        {
+            gimmick.AfterStep();
+        }
+
         var canvasStart = StepProfile.Begin();
         DetectCanvasImpacts(dt);
         StepProfile.End(StepProfile.Slot.CanvasImpacts, canvasStart);
@@ -688,13 +695,20 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         DetectHits();
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
+        ResolveSiteBlows();
         ResolvePlasma(dt);
         SplitDisconnectedWeapons();
+        SettleThings(dt);
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
         ResolveElbows();
         StepProfile.End(StepProfile.Slot.LimbContacts, elbowStart);
-        HoldSwingCables(); // 当たりの全部（武器・蹴り・肘）が球を動かした後
+        foreach (var gimmick in _gimmicks)
+        {
+            gimmick.AfterContacts(); // 当たりの全部（武器・蹴り・肘）が物を動かした後
+        }
+
+        ListenToSite(dt);
         var splitStart = StepProfile.Begin();
         foreach (var fighter in Fighters)
         {
@@ -2032,8 +2046,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         // 会場の部品（docs/plans/STAGES_PLAN.md）: リングの後に、並びの順で静的な箱を足す。部品の無い会場は何も足さない（今までの試合と同じ）。
         VenueVisuals = _corners.Venue is { } venue ? Venues.VenueBuilder.AddPieces(_world, venue, surface) : [];
         Terrain = Venues.Terrain.For(_corners.Venue, Layout, surface);
-        BuildMachines(_corners.Venue, surface); // 動く物（ベルト・プレス。段 S1b）
-        BuildTrains(_corners.Venue, surface); // 線路を走る電車（段 S2）
+        BuildBelts(_corners.Venue, surface); // 動く床（段 S1b）
+        BuildGimmicksBeforeFighters(); // 会場の仕掛け（プレス・電車…）
         // 練習の場面だけ: サンドバッグを吊る（docs/plans/BOXER_TRAINING_PLAN.md）。試合（Training が null）の世界には何も足さない。
         Bag = _corners.Training?.Bag is { } bag ? Training.HeavyBag.Build(_world, bag, surface) : null;
         StepProfile.End(StepProfile.Slot.RoundWorld, worldStart);
@@ -2217,6 +2231,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _selfCooldown.Clear();
         _spawnGrace.Clear();
         _spawnOverlaps.Clear();
+        _rest.Clear();
+        _envelopes.Clear();
+        _disturbed.Clear();
         ClearFloating();
     }
 
@@ -2274,7 +2291,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         ArmCrowd(); // 会場の NPC の持ち物（店員のトレイ）と素手
-        BuildSite(_corners.Venue, _ring.SurfaceCenter); // 解体現場の壁と鉄球（段 S1c）: 拾える物・NPC の持ち物の後
+        BuildGimmicksAfterFighters(); // 会場の仕掛け（壁・崩れる物・鉄球…）: 拾える物・NPC の持ち物の後
 
         StepProfile.End(StepProfile.Slot.RoundArm, armStart);
     }
@@ -2432,7 +2449,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
             var length = MiniRing.Weapons.Weapon.TipOf(kind).X - MiniRing.Weapons.Weapon.GripOf(kind).X;
             var spacing = !twoHanded ? 0f : Bots.FormSwordsman.Handles(kind) ? Bots.FormSwordsman.Spacing(kind) : MiniRing.Weapons.Weapon.HandSpacing / self.ArmReach;
             tool = new Bots.GroundTool(length / self.ArmReach, twoHanded, spacing);
-            club = kind is MiniRing.Weapons.WeaponKind.WoodenClub or MiniRing.Weapons.WeaponKind.Bat;
+            club = MiniRing.Weapons.Weapon.HandlingOf(kind) is MiniRing.Weapons.WeaponKind.WoodenClub or MiniRing.Weapons.WeaponKind.Bat;
         }
 
         return new Bots.GroundStriker(bot, bot is Bots.BoxerBot boxer ? boxer.Style : style, tool, seed ^ 0x2a2a, club);
@@ -2537,24 +2554,33 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     /// <summary>CPU の入力元が今見ている物（調べもの・テスト用）。</summary>
     /// <remarks>扱いの同じ武器（ライトセーバー → 刀）は、その武器の型・教科書のボットで動かす（<see cref="MiniRing.Weapons.Weapon.HandlingOf(MiniRing.Weapons.WeaponKind)"/>）。</remarks>
     private IFighterControl? WeaponBot(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear = MiniRing.Weapons.HandWear.Glove, bool twoHanded = false) =>
-        WeaponBotByHandling(MiniRing.Weapons.Weapon.HandlingOf(weapon), style, self, seed, wear, twoHanded);
+        // オリジナルの武器は、組み立ては扱いの武器と同じで、長さ・握りはその武器の値（種類をそのまま渡す）。
+        weapon is { } kind && MiniRing.Weapons.WeaponDesign.Find(kind) is { } made ? WeaponBotByHandling(made.Handling, kind, FitToLength(style, made), self, seed, wear, twoHanded)
+            : WeaponBotByHandling(MiniRing.Weapons.Weapon.HandlingOf(weapon), MiniRing.Weapons.Weapon.HandlingOf(weapon), style, self, seed, wear, twoHanded);
 
-    private IFighterControl? WeaponBotByHandling(Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear, bool twoHanded) => !_corners.UseWeaponBots ? null : weapon switch
+    /// <summary>こん棒の振りのボット（<see cref="Bots.ClubBot"/>）の間合いを、借りたこん棒との長さの差だけずらす。両手で握れない柄なら持ち替えも使わない。</summary>
+    private static Bots.WeaponStyle FitToLength(Bots.WeaponStyle? style, MiniRing.Weapons.WeaponDesign made)
+    {
+        var own = style ?? Bots.WeaponCatalog.Textbook(made.Kind);
+        return own with { ClubRange = Math.Clamp(own.ClubRange - Bots.FormSwordsman.LengthShortfall(made.Kind), 0.2817f, 3.380f), GripSwitch = made.TwoHandGrips is null ? null : own.GripSwitch };
+    }
+
+    private IFighterControl? WeaponBotByHandling(Weapons.WeaponKind? handling, Weapons.WeaponKind? weapon, Bots.WeaponStyle? style, Fighter self, int seed, MiniRing.Weapons.HandWear wear, bool twoHanded) => !_corners.UseWeaponBots ? null : handling switch
     {
         // 値は武器の教科書（style が null ならその武器の組み込みの教科書。キャラなら教育を重ねた物が corners に入っている）。
         // 刀・ロングソードを片手で握る（twoHanded が false。2026-12-13、ラボの片手持ち W5）なら、右手だけの型で（持たない手は腰）。
-        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword when !twoHanded => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), oneHanded: true),
-        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo or MiniRing.Weapons.WeaponKind.Bat => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value)), // 刀・ロングソード・棒・バットは、その武器の型で
+        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword when !twoHanded => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), oneHanded: true),
+        MiniRing.Weapons.WeaponKind.Katana or MiniRing.Weapons.WeaponKind.Longsword or MiniRing.Weapons.WeaponKind.Staff or MiniRing.Weapons.WeaponKind.Jo or MiniRing.Weapons.WeaponKind.Bat => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value)), // 刀・ロングソード・棒・バットは、その武器の型で
         // 片手剣・こん棒も型で動かす（右手の武器の経路 + 左手の物の経路）。左手の物（盾・グローブ）の見える大きさを、守りの覆う広さとして渡す。
         // 両手で握るこん棒は今までのボット（ClubBot）のまま: 片手の型は左手を守りへ出すので、両手の握りを離してしまう（2026-12-10）。
         // 片手のこん棒の ClubBot（振りの 3 型）は退避（2026-12-10、ラボの流れる型を既定に。ドリル・研究の道具は ClubBot を使い続ける）。
         // 持ち替える（教科書の GripSwitch。素手の戦士だけ）: 両手の ClubBot と片手の型の剣士を持ち、距離から握りの値の大小で持ち替える（GripSwitchBot）。
-        MiniRing.Weapons.WeaponKind.WoodenClub when (style ?? Bots.WeaponCatalog.Textbook(weapon.Value)) is { GripSwitch: { } switching } switchStyle =>
+        MiniRing.Weapons.WeaponKind.WoodenClub when (style ?? Bots.WeaponCatalog.Textbook(weapon!.Value)) is { GripSwitch: { } switching } switchStyle =>
             new Bots.GripSwitchBot(Bots.ClubBot.FromStyle(switchStyle, seed),
-                Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, switchStyle, MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+                Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, switchStyle, MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
                 switching, switchStyle.ClubRange, twoHanded),
-        MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon.Value), seed),
-        MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+        MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), seed),
+        MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
         _ => null,
     };
 

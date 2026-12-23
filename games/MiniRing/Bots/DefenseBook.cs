@@ -111,12 +111,13 @@ public sealed record DefenseMove
         _ => VsBody,
     };
 
-    public DefenseMove Validated()
+    /// <param name="knows">使える型の名前か（null なら組み込みの型だけ。キャラの連打を持つスタイルが渡す）。</param>
+    public DefenseMove Validated(Func<string, bool>? knows = null)
     {
         var headX = DefenseRanges.HeadX.Clamp(HeadX, 0f);
         foreach (var combo in new[] { CounterStraight, CounterHook, CounterUppercut })
         {
-            if (!string.IsNullOrEmpty(combo))
+            if (!string.IsNullOrEmpty(combo) && knows?.Invoke(combo) != true)
             {
                 _ = Combo.Named(combo); // 知らない型は読む時点で断る
             }
@@ -318,12 +319,12 @@ public sealed record DefenseBook
     /// <summary>防御技の全部（<see cref="Defense.None"/> を除く）。</summary>
     public static IReadOnlyList<Defense> Techniques { get; } = [.. Enum.GetValues<Defense>().Where(d => d != Defense.None)];
 
-    public DefenseBook Validated()
+    public DefenseBook Validated(Func<string, bool>? knowsCombo = null)
     {
         var book = this;
         foreach (var d in Techniques)
         {
-            book = book.With(d, (book.Of(d) ?? DefenseBook.Default.Of(d)).Validated());
+            book = book.With(d, (book.Of(d) ?? DefenseBook.Default.Of(d)).Validated(knowsCombo));
         }
 
         return book with { Block = book.Block with { HandsUp = 1f } };

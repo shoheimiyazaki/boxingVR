@@ -93,6 +93,9 @@ public static class RunKernel
         /// <summary>The probe's edge wedge (VoxelContact's _edge; EdgeSection): on or off, the thin axis, the wedge's tangent and radius, the cell's size along the axis;
         /// and, per blow, the blow's direction across the thin axis (EdgeThin) and along the others (EdgeSide) in the probe's frame.</summary>
         public int EdgeOn, EdgeAxis;
+
+        /// <summary>1: the wedge counts only where the probe is one cell thick along EdgeAxis at the contact (EdgeSection.ThinPartsOnly).</summary>
+        public int EdgeThinOnly;
         public float EdgeTan, EdgeRadius, EdgeCell, EdgeThin, EdgeSide;
         public float CrushStep, CrushReach, CellVolume, BruiseStain;
 
@@ -371,7 +374,7 @@ public static class RunKernel
         // The field's face across the blow (the swept box first: thread 0 sums the lazy bricks' cells).
         if (g.Id == 0)
         {
-            Reach(c, ref v.L, out var lo, out var hi);
+            Reach(c, ref v.L, out var lo, out var hi, g);
             v.R.State[StateReach] = lo.X;
             v.R.State[StateReach + 1] = lo.Y;
             v.R.State[StateReach + 2] = lo.Z;
@@ -438,6 +441,10 @@ public static class RunKernel
                 1 => (MathF.Abs(d.Y), MathF.Abs(d.X) + MathF.Abs(d.Z)),
                 _ => (MathF.Abs(d.Z), MathF.Abs(d.X) + MathF.Abs(d.Y)),
             };
+            if (c.EdgeThinOnly != 0 && !EdgeIsThin(c, ref v.O.ProbeMaterial, rc.ContactOnProbe))
+            {
+                (rc.EdgeThin, rc.EdgeSide) = (1f, 0f);
+            }
         }
 
         rc.Energy = energy;
@@ -570,16 +577,23 @@ public static class RunKernel
 
     /// <summary>The swept box (field frame): the CPU's part (<see cref="Consts.ReachLo"/>, <see cref="Consts.ReachHi"/>) with the lazy bricks' cells
     /// added, each over the four poses and widened by the bow (VoxelContact's EnsureReach, the same sums in the same order).</summary>
-    private static void Reach<TI, TV>(in Consts c, ref ReachViews<TI, TV> v, out KVec3 lo, out KVec3 hi)
+    private static void Reach<TI, TV, TG>(in Consts c, ref ReachViews<TI, TV> v, out KVec3 lo, out KVec3 hi, TG g)
         where TI : struct, IKView<int>
         where TV : struct, IKView<KVec3>
+        where TG : struct, IKGroup
     {
         (lo, hi) = (c.ReachLo, c.ReachHi);
         var bow = new KVec3(c.LazyBow, c.LazyBow, c.LazyBow);
+        var path = new KPath4 { Q0 = c.LazyQ0, T0 = c.LazyT0, Q1 = c.LazyQ1, T1 = c.LazyT1, Q2 = c.LazyQ2, T2 = c.LazyT2, Q3 = c.LazyQ3, T3 = c.LazyT3 };
         for (var j = 0; j < c.LazyCount; j++)
         {
             var start = v.Start[j];
             var end = start + v.Count[j];
+            if (end > start && g.CellReach(path, c.LazyBow, ref v.Center.At(start), end - start, ref lo, ref hi))
+            {
+                continue; // eight cells at a time, the same bits as below
+            }
+
             for (var i = start; i < end; i++)
             {
                 var centre = v.Center[i];
@@ -797,6 +811,29 @@ public static class RunKernel
         r.Left -= MathF.Max(0f, cost - driven);
         CutInto(c, ref v, ref r, count, probeYields, fieldYields, advance, cutMark++);
         return false;
+    }
+
+    /// <summary>Whether the probe is at most one cell thick along the edge's thin axis at the contact point (EdgeSection.IsThin, the same cells).</summary>
+    private static bool EdgeIsThin<TB>(in Consts c, ref TB material, KVec3 at)
+        where TB : struct, IKView<byte>
+    {
+        var cell = c.Probe.CellAt(at);
+        if (cell < 0)
+        {
+            return false;
+        }
+
+        var slab = c.Probe.Dx * c.Probe.Dy;
+        var count = c.EdgeAxis == 0 ? c.Probe.Dx : c.EdgeAxis == 1 ? c.Probe.Dy : c.Probe.Dz;
+        var stride = c.EdgeAxis == 0 ? 1 : c.EdgeAxis == 1 ? c.Probe.Dx : slab;
+        var position = c.EdgeAxis == 0 ? cell % c.Probe.Dx : c.EdgeAxis == 1 ? cell / c.Probe.Dx % c.Probe.Dy : cell / slab;
+        var filled = 0;
+        for (var i = 0; i < count; i++)
+        {
+            filled += material[cell + ((i - position) * stride)] != 0 ? 1 : 0;
+        }
+
+        return filled <= 1;
     }
 
     /// <summary>The fraction of an edge cell's area touching at this give (EdgeSection.Scale, the same arithmetic).</summary>

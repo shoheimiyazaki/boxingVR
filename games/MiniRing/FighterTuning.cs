@@ -736,6 +736,18 @@ public sealed record FighterTuning
     /// <summary>部位の箱の角がこの高さ [m] より床に近ければ、床に着いている（支えに数える）。マットに着いた判定（CanvasTouch 3.4 cm）と同じ大きさ。</summary>
     public float SupportContactGap { get; init; } = 0.0282f;
 
+    /// <summary>
+    /// 物が静止したと見る時間 [s]（<c>BoxingGame.SettleThings</c>）。この間、いちばん遠い点が <see cref="RestDrift"/> より動かなければ眠らせる。
+    /// 倒れかけの物を途中で止めない長さ: 高さ 0.3 m の物の傾きは √(g/h) ≈ 6 /s で育ち、0.5 s で 17 倍になるので、目に見えない傾きからでも必ず動きが見える。
+    /// </summary>
+    public float RestTime { get; init; } = 0.5f;
+
+    /// <summary>
+    /// 静止した物が <see cref="RestTime"/> の間に動いてよい距離 [m]、眠った物の支えが動いたと見る距離 [m]。物どうしの接触の数値のにじり（机の上の皿で 1 秒に最大 1.3 mm。
+    /// 本物は静止摩擦で 0）より大きく、いちばん細かい店の物のセル（7 mm）よりずっと小さい。
+    /// </summary>
+    public float RestDrift { get; init; } = 0.001f;
+
     /// <summary>ベルトコンベア（段 S1b）と足の摩擦係数: ゴム底の靴と、ゴムのベルト。<see cref="Materials.MaterialTable.ShoeFriction"/>（靴の値。床との接触は底が支配する）と同じ。</summary>
     public float BeltFriction { get; init; } = Materials.MaterialTable.ShoeFriction;
 

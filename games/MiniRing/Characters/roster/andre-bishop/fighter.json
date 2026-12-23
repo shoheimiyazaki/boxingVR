@@ -82,7 +82,7 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.565,
+      "Aggression": 0.815,
       "Circling": 0.42,
       "HeadMovement": 0.413,
       "DefenseRate": 0.558,
@@ -104,6 +104,16 @@
     "weaponBot": null
   },
   "record": [
+    {
+      "kind": "education",
+      "date": "2026-12-23",
+      "physicsVersion": 162,
+      "from": "Aggression 0.565",
+      "search": "fists.py screen seeds 21001~ x 4 opponents, 32 bouts per plan: best of 9 one-knob plans (z +2.2)",
+      "held": "fists.py confirm, damage dealt minus taken per bout: seeds 31001~ x ivan-escobedo,taeyun,narong,yoandry (160 bouts, physics 160) +7.0 (95% CI +1.4..+12.5), wins minus losses +0.14; seeds 51001~ x those four and marcus,dmitri,joao,albert (320 bouts, physics 162) +6.0 (+2.7..+9.3), wins minus losses +0.08 (-0.03..+0.19)",
+      "adopted": true,
+      "note": "手数を増やす（Aggression 0.565 → 0.815）。15 人を同時に確かめた中の 1 人なので、偶然で通っていないかを別の種と相手 8 人でもう一度確かめてから採った。勝ちの伸びは区間が 0 をまたぐ。docs/BOT_PDCA.md"
+    },
     {
       "kind": "generated",
       "league": "ivf",

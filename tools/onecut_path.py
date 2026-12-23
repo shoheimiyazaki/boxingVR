@@ -1,6 +1,8 @@
 """一太刀の経路そのもの（技ファイル MoveFile の鍵）を CMA-ES で作る。点と相手の体は onecut_evolve.py と同じ考え方。試合は変えない。
 
-  py -3 tools/onecut_path.py --goal head --gens 20 --pop 60 --rng 1 --out <dir> [--victims standard,konrad,dmitri] [--gap 2.4] [--start <前の best.json か 候補の列.txt#名前>] [--sigma 0.3]
+  py -3 tools/onecut_path.py [--form flow-kote] [--as-in-match] --goal head --gens 20 --pop 60 --rng 1 --out <dir> [--victims standard,konrad,dmitri] [--gap 2.4] [--start <前の best.json か 候補の列.txt#名前>] [--sigma 0.3]
+
+--as-in-match は、踏み込み・技を捨てる届き（ほかの技にも効く値）を動かさず、名簿の値のまま、ボットが詰めて出せる間合いの技だけを探す（試合の教育に入れる候補はこちらで作る）。
 
 経路 = 構え → 引き（wind）→ 途中（mid）→ 的（hit）→ 抜き（past）→ 止め（end）。各所の握りの位置 [m]（ラボの枠: +X 左・+Y 上・+Z 前、首は Y +0.2 ほど）と、
 刃の向き（方位 az: 0 前・負 右、上下 el [度]）、刃の返り（roll [度]）、胴・腰・脚。種類で分ける値は無く、どれも目標の時間変化。
@@ -82,7 +84,9 @@ def begin(path):
 
 
 FORM = 'flow-kubi-giri'
-tune = lambda v: f"reach={v['reach']:.3f},follow={v['follow']:.3f},overrun={v['overrun']:.3f},approach={v['approach']:.3f}"
+PLANNED = 0.93   # 型の形の間合い [m] がこれより短い技は「内側の技」で、試合のボットが歩いて詰めて出す候補に入らない（weapons/katana.json の MinReach）
+SHARED = ('overrun', 'approach')   # 型ごとでなく、使い手のどの技にも効く値
+tune = lambda v: ','.join(f"{k}={v[k]:.3f}" for k in ('reach', 'follow') + SHARED if k in N)
 
 
 def when(x, k):
@@ -113,7 +117,9 @@ def score(x, goal):
     if goal == 'head' and not s: s = near(x) + 0.4 * (1 - float(x['neckLeft']))
     if goal == 'fatal' and not s: s = 0.3 * near(x) + 0.2 * (1 - float(x['neckLeft'])) + 0.2 * min(1, int(x['cells']) / 1500) + 0.25 * (x['armOff'] == '1')
     if goal == 'arm' and not s: s = 0.4 * min(1, sum(int(c) for c in re.findall(r'(?:Upper|Fore)arm\w*@\S+ \S+ \S+ \S+ c(\d+)', x['touches'], re.I)) / 60)
-    return s - min(0.3, int(x['self']) / 200) - 0.2 * int(x['selfDown'])
+    s -= min(0.3, int(x['self']) / 200) + 0.2 * int(x['selfDown'])
+    short = PLANNED + 0.01 - float(x['formRange']) if 'overrun' not in N else 0   # --as-in-match: 試合で出せない技は、いくら斬れても使えない
+    return s if short <= 0 else 0.3 * s - short
 
 
 def evaluate(pop, victims, gaps, folder, name):
@@ -129,10 +135,13 @@ def evaluate(pop, victims, gaps, folder, name):
 
 
 def main():
+    global FORM
     p = argparse.ArgumentParser()
     p.add_argument('--goal', default='head'); p.add_argument('--gens', type=int, default=20); p.add_argument('--pop', type=int, default=60); p.add_argument('--rng', type=int, default=1)
     p.add_argument('--victims', default='standard:2.4,konrad:2.2,dmitri:2.6,abel-navarrete:2.3,tsuyoshi:2.5,albert:2.4'); p.add_argument('--gaps', default='2.4'); p.add_argument('--start'); p.add_argument('--sigma', type=float, default=1.0); p.add_argument('--out', required=True)
-    a = p.parse_args(); os.makedirs(a.out, exist_ok=True)
+    p.add_argument('--form', default=FORM); p.add_argument('--as-in-match', action='store_true')
+    a = p.parse_args(); os.makedirs(a.out, exist_ok=True); FORM = a.form
+    if a.as_in_match: N[:] = [k for k in N if k not in SHARED]
     r = np.random.default_rng(a.rng)
     start = {k: P[k][0] for k in N} | (begin(a.start) if a.start else {})
     scale, lo, hi = (np.array([P[k][i] for k in N], float) for i in (1, 2, 3))

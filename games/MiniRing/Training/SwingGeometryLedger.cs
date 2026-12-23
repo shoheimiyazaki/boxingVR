@@ -170,12 +170,12 @@ public sealed class SwingGeometryLedger
                 var parts = new List<string>(4);
                 if (boxer.CurrentTechnique(Hand.Left) is { } left)
                 {
-                    parts.Add($"L:{left}");
+                    parts.Add($"L:{boxer.Style.Punches.NameOf(left)}");
                 }
 
                 if (boxer.CurrentTechnique(Hand.Right) is { } right)
                 {
-                    parts.Add($"R:{right}");
+                    parts.Add($"R:{boxer.Style.Punches.NameOf(right)}");
                 }
 
                 if (boxer.CurrentKick is { } kick)

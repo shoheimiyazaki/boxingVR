@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MiniRing.Replay;
 
@@ -52,7 +53,12 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// 版 20（枝 claude/wonderful-curie-c1fd51、段 S1b）: 並びは版 19 と同じで、matchSettings の Venue に Presses（周期で下りるプレス）と部品の Belt（動く床）が入りうる。動く物は試合を変えるので、前の版のビルドが黙って動かない会場で再生しないよう版を上げた。
 /// 版 19（枝 claude/stage-s1-building-21058f の 18）: 並びは版 18 と同じで、matchSettings の JSON に Venue（会場の定義の全体。<see cref="Venues.Venue"/>）が入りうる。部品の当たりは試合を変えるので、前の版のビルドが黙って部品なしで再生しないよう版を上げた。
 /// 版 21（枝 claude/stage-s4-restaurant-1063e4 の 20。S1b の 20 の次へ振り直した）: 並びは版 20 と同じで、会場の JSON に Crowd（店員・野次馬の NPC。<see cref="Venues.VenueExtra"/>）と新しい物（机・皿・コップ・トレイ）が入りうる。前の版のビルドが黙って NPC なしで再生しないよう版を上げた。
-/// 版 26（枝 claude/restaurant-crowd-interact）: 並びは版 25 と同じで、会場の JSON の NPC（Crowd）に Pace・Temper が入りうる。NPC の体と頭も変わったので、NPC のいる会場の古い記録を黙ってずらして再生しないよう版を上げた。
+/// 版 29（枝 claude/restaurant-crowd-interact）: 並びは版 28 と同じで、会場の JSON の NPC（Crowd）に Pace・Temper が入りうる。NPC の体と頭も変わったので、NPC のいる会場の古い記録を黙ってずらして再生しないよう版を上げた。
+/// 版 28（枝 claude/stage-packages-08bbc3、段 G1）: 並びは版 27 と同じで、会場の JSON の Presses・Trains・Walls・Swings・Collapse が、置いた物の並び Gimmicks（部品の名前・解決済みの値・
+/// パッケージの id とハッシュ）と筋書き Cues になった（docs/plans/STAGE_GIMMICK_DESIGN.md §5）。版 27 までの記録は読むときに新しい形へ直す（<see cref="ReadSettings"/>）。知らない部品・知らない欄は断るので、
+/// これから部品の種類や値の欄が増えても、黙って違う試合になることは無い（種類を足すだけなら版を上げない）。
+/// 版 27（枝 claude/demolition-hazards）: 並びは版 26 と同じで、会場の JSON に Collapse（前触れの後で崩れて落ちる物）と鉄球の Slew（クレーンの旋回）が入りうる。前の版のビルドが黙って崩れの無い会場で再生しないよう版を上げた。
+/// 版 26（オリジナルの武器と技、枝 claude/custom-weapons-moves）: 並びは版 25 と同じで、matchSettings の JSON に CustomWeapons（ファイルから作った武器の中身）が、スタイルの JSON に新しい名前の技・連打が入りうる。
 /// 版 25（枝 claude/press-belt）: 並びは版 24 と同じで、会場の JSON に Count（倒れた体を数えて決着させるか）が入りうる。前の版のビルドが黙って数える会場で再生しないよう版を上げた。
 /// 版 24（段 S2 駅のホーム、仮番号。確定は統合役）: 並びは版 23 と同じで、会場の JSON に Trains（線路を走る電車の時刻表）が入りうる。前の版のビルドが黙って電車の無い会場で再生しないよう版を上げた。
 /// 版 23（段 S1c 床抜け、仮番号。確定は統合役）: 並びは版 22 と同じで、会場の壁の JSON に Bond（足元の留め: rigid か mortar）が入りうる（無ければ rigid = 切れない溶接）。
@@ -75,7 +81,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 26;
+    public const int Version = 29;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>
@@ -205,14 +211,14 @@ public static class ReplayFile
             {
                 try
                 {
-                    header = header with { MatchSettings = JsonSerializer.Deserialize<ReplayMatchSettings>(reader.ReadString(), SettingsJsonOptions) };
+                    header = header with { MatchSettings = ReadSettings(reader.ReadString(), version) };
                 }
-                catch (JsonException e)
+                catch (Exception e) when (e is JsonException or ArgumentException)
                 {
                     throw new InvalidDataException("Replay match settings are invalid.", e);
                 }
             }
-            if (version < 26 && header.MatchSettings?.Venue?.Crowd is { Count: > 0 })
+            if (version < 29 && header.MatchSettings?.Venue?.Crowd is { Count: > 0 })
             {
                 throw new InvalidDataException($"Replay format v{version} was recorded with the old venue crowd (body and mind); this build cannot reproduce it.");
             }
@@ -298,6 +304,21 @@ public static class ReplayFile
 
         return new ReplayData(header, steps, checksums);
     }
+
+    /// <summary>試合の条件の JSON を読む。版 27 までの会場は、今の形（置いた物の並びと筋書き）へ直してから読む。</summary>
+    internal static ReplayMatchSettings? ReadSettings(string json, int version)
+    {
+        var settings = JsonNode.Parse(json) as JsonObject;
+        if (version < FirstGimmickVersion && settings?[nameof(ReplayMatchSettings.Venue)] is JsonObject venue)
+        {
+            Gimmicks.VenueGimmicks.Upgrade(venue);
+        }
+
+        return settings?.Deserialize<ReplayMatchSettings>(SettingsJsonOptions);
+    }
+
+    /// <summary>会場の仕掛けを置いた物の並びで持つ最初の版。</summary>
+    private const int FirstGimmickVersion = 28;
 
     /// <summary>見出しの席ごとのパッケージの印（版 16 から）。壊れた記録は例外。</summary>
     private static List<Characters.FighterPackageRef>? ReadPackages(BinaryReader reader)

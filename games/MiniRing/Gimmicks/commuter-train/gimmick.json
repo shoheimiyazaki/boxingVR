@@ -1,0 +1,7 @@
+{
+  // 通勤電車（20 m、120 t、14 m/s）。置き場所は、箱の中心がホームの真ん中を通る点。24 s おき（± 3 s、種付き）に走り抜け、先頭が着く 7 s 前から手がかりが出る。
+  "Format": 1, "Id": "commuter-train", "Name": "通勤電車", "Kind": "run",
+  "Body": { "Shape": "box", "Half": [10.0, 1.825, 1.4], "Material": "steel" },
+  "Run": { "Axis": [1, 0], "Speed": 14.0, "Mass": 120000, "Travel": 45.0 },
+  "Timing": { "FirstAt": 9.0, "Interval": 24.0, "Jitter": 3.0, "Warn": 7.0 }
+}

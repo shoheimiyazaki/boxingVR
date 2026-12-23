@@ -90,6 +90,7 @@ public static class VoxelBreakSound
         DustTag => LandingKind.Dust,
         SparkTag => LandingKind.Silent,
         BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Eye or BoxerAnatomy.Pupil => LandingKind.Hard,
+        _ when SiteSound.IsStructure(tag) => LandingKind.Hard, // 小石
         _ => LandingKind.Chunk,
     };
 

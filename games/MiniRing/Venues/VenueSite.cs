@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json.Serialization;
+using MiniRing.Gimmicks;
 using MiniRing.Voxels;
 
 namespace MiniRing.Venues;
@@ -22,7 +23,8 @@ namespace MiniRing.Venues;
 /// <param name="Start">始めの角 [度]（<see cref="Direction"/> の向きへ。負なら逆へ）。</param>
 /// <param name="Power">クレーンのモーターが振りへ足せる仕事率の上限 [W]（0 なら運転しない: 振りは当たるたびに減っていく）。</param>
 /// <param name="Cell">球のボクセルのセルの大きさ [m]。</param>
-public sealed record VenueSwing(string Name, float[] Pivot, float Length, float Radius, float Amplitude, float[] Direction, float Start, float Power = 20000f, float Cell = 0.025f)
+/// <param name="Slew">クレーンの旋回（<see cref="VenueSlew"/>）。無ければ吊り点は動かない。</param>
+public sealed record VenueSwing(string Name, float[] Pivot, float Length, float Radius, float Amplitude, float[] Direction, float Start, float Power = 20000f, float Cell = 0.025f, VenueSlew? Slew = null) : IGimmickSpec
 {
     /// <summary>1 つの会場に置ける鉄球の上限。</summary>
     public const int MaxSwings = 8;
@@ -46,7 +48,7 @@ public sealed record VenueSwing(string Name, float[] Pivot, float Length, float 
         }
     }
 
-    internal void Validate(string venue)
+    public void Validate(string venue)
     {
         string Where() => $"会場 {venue} の鉄球 {Name}";
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))
@@ -83,12 +85,17 @@ public sealed record VenueSwing(string Name, float[] Pivot, float Length, float 
         {
             throw new ArgumentException($"{Where()}: Cell は 0.01〜0.1 m で、半径はセル 24 個までです（球のセルの数を抑える）。");
         }
+
+        if (Slew is not null && !Slew.IsValid())
+        {
+            throw new ArgumentException($"{Where()}: Slew は Center（X, Z）・Range（−180〜180 度の最小と最大）・Speed（0 より大きく 45 度/s まで）・Dwell（0〜600 s の最小と最大）です。");
+        }
     }
 
     /// <summary>配列の中身まで値で比べる。</summary>
     public bool Equals(VenueSwing? other) =>
         other is not null && Name == other.Name && Pivot.SequenceEqual(other.Pivot) && Length.Equals(other.Length) && Radius.Equals(other.Radius)
-        && Amplitude.Equals(other.Amplitude) && Direction.SequenceEqual(other.Direction) && Start.Equals(other.Start) && Power.Equals(other.Power) && Cell.Equals(other.Cell);
+        && Amplitude.Equals(other.Amplitude) && Direction.SequenceEqual(other.Direction) && Start.Equals(other.Start) && Power.Equals(other.Power) && Cell.Equals(other.Cell) && Equals(Slew, other.Slew);
 
     public override int GetHashCode() => HashCode.Combine(Name, Length, Radius, Amplitude);
 }
@@ -105,7 +112,7 @@ public sealed record VenueSwing(string Name, float[] Pivot, float Length, float 
 /// <param name="Cell">セルの大きさ [m]。</param>
 /// <param name="Bond">足元の留め: <c>rigid</c>（既定。動かない点へ切れない溶接: 近道、docs/DEBT.md「解体現場」）か <c>mortar</c>（目地のモルタルの引張の強さ × 支えに載っている面積の力で切れる。
 /// 切れた板は支えを離れて落ちる。床の板はこちら）。</param>
-public sealed record VenueWall(string Name, float[] Center, float[] Half, float YawDegrees = 0f, string Material = "concrete", float Cell = 0.05f, string Bond = "rigid")
+public sealed record VenueWall(string Name, float[] Center, float[] Half, float YawDegrees = 0f, string Material = "concrete", float Cell = 0.05f, string Bond = "rigid") : IGimmickSpec
 {
     /// <summary>1 つの会場に置ける壁の上限。</summary>
     public const int MaxWalls = 32;
@@ -141,7 +148,7 @@ public sealed record VenueWall(string Name, float[] Center, float[] Half, float 
     [JsonIgnore]
     public long CellCount => (long)MathF.Ceiling(2f * Half[0] / Cell) * (long)MathF.Ceiling(2f * Half[1] / Cell) * (long)MathF.Ceiling(2f * Half[2] / Cell);
 
-    internal void Validate(string venue)
+    public void Validate(string venue)
     {
         string Where() => $"会場 {venue} の壁 {Name}";
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))

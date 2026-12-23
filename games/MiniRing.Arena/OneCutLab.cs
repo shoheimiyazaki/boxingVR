@@ -71,7 +71,7 @@ internal static class OneCutLab
         normal = Vector3.Normalize(normal) * (Vector3.Dot(normal, axis) < 0f ? -1f : 1f);
         var height = Vector3.Dot(point - h.Position - Vector3.Transform(neckLocal, h.Orientation), normal);
         return new NeckPass(height, MathF.Acos(Math.Clamp(Vector3.Dot(normal, axis), -1f, 1f)) * 180f / MathF.PI, near.Speed, near.EdgeDegrees, near.Along, near.Distance, near.Time,
-            MathF.Max(0f, game.Player.ArticulatedMass(sword.Body.BodyId, point, velocity / velocity.Length(), velocity.Length()) - game.World.GetMass(sword.Body.BodyId)));
+            game.Player.MassBehindHeld(sword.Body.BodyId, point, velocity / velocity.Length(), velocity.Length()));
     }
 
     /// <summary>刃が振られていると数える、首のそばの点の速さ [m/s]（計測台で肉が切れ始める 4〜6 m/s、docs/BLADE_CUT_STUDY.md）。</summary>
@@ -118,9 +118,9 @@ internal static class OneCutLab
         return new NeckMiss(at, d.Length(), new Vector3(Vector3.Dot(d, right), d.Y, Vector3.Dot(d, forward)), v.Length(), MotionTools.MotionMetrics.EdgeOffPlaneDegrees(v, s.Orientation), along);
     }
 
-    /// <summary>結末。<paramref name="NeckLeft"/> は首の脊髄の残り（0 = 断ち切った）。時刻は振りの始まりから、無ければ NaN。</summary>
+    /// <summary>結末。<paramref name="FormRange"/> は型の形の間合い [m]（<see cref="MotionTechnique.KindRange"/>。教科書の下限 <see cref="FormSwordsman.MinReach"/> より短い技は、試合のボットが歩いて詰めて出す候補に入らない）。<paramref name="NeckLeft"/> は首の脊髄の残り（0 = 断ち切った）。時刻は振りの始まりから、無ければ NaN。</summary>
     internal sealed record Result(SwordPractice.Outcome Swing, bool HeadOff, bool ArmOff, IReadOnlyList<string> Detached, IReadOnlyList<string> Broken, string? DeathCause, float DeathAt, float NeckLeft, float HeadAt,
-        IReadOnlyList<PartTouch> Touches, int EarlyCells, float StartGap, NeckMiss? Neck, float ArmAt, NeckPass? Pass, float ChestLeft, string Shoulders)
+        IReadOnlyList<PartTouch> Touches, int EarlyCells, float StartGap, NeckMiss? Neck, float ArmAt, NeckPass? Pass, float ChestLeft, string Shoulders, float FormRange)
     {
         public bool Fatal => Swing.Dead;
     }
@@ -245,7 +245,7 @@ internal static class OneCutLab
 
             cause = foe.DeathCause;
         }, scene: far, aim: job.AimAt, asInMatch: far is not null);
-        return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near, armAt, pass, chestLeft, shoulders);
+        return new Result(outcome, !float.IsNaN(headAt), armOff, detached, broken, cause, deathAt, neckLeft, headAt, touches, early, startGap, near, armAt, pass, chestLeft, shoulders, technique.KindRange);
     }
 
     /// <summary>試合のボットと同じ組み立て（<see cref="FormSwordsman.Techniques(WeaponKind, float, float, IReadOnlyDictionary{string, FormTune}?, bool, IReadOnlyDictionary{string, MoveFile}?)"/>）で、技ファイルの経路と型の値を重ねる。</summary>
@@ -373,12 +373,12 @@ internal static class OneCutLab
         return [.. forms.SelectMany(f => o.List("victims", ["standard"]).SelectMany(v => seeds.Select(s => Make(f, f, o.Get("tune-set"), o.Get("aim"), v, s))))];
     }
 
-    private const string Header = "label,form,tempo,twist,lift,lean,reach,follow,pitch,extend,gain,inset,aim,victim,seed,swung,headOff,armOff,dead,cause,deathAt,headAt,armAt,neckLeft,chestLeft,detached,broken,tipPeak,edgeDeg,conEnd,cells,self,selfDown,early,startGap,stance,neckMiss,neckPass,shoulders,touches";
+    private const string Header = "label,form,tempo,twist,lift,lean,reach,follow,pitch,extend,gain,inset,aim,victim,seed,swung,headOff,armOff,dead,cause,deathAt,headAt,armAt,neckLeft,chestLeft,detached,broken,tipPeak,edgeDeg,conEnd,cells,self,selfDown,early,startGap,formRange,stance,neckMiss,neckPass,shoulders,touches";
 
     private static string Row(Job j, Result r) => string.Create(CultureInfo.InvariantCulture,
         $"\"{j.Label}\",{j.Form},{j.Tune.Tempo:0.###},{j.Tune.Twist:0.###},{j.Tune.Lift:0.###},{j.Tune.Lean:0.###},{j.Tune.Reach:0.###},{j.Tune.Follow:0.###},{j.Tune.Tilt:0.###},{j.Style.Aim.Extend:0.###},{j.Style.Aim.Gain:0.###},{j.Style.Aim.Inset:0.###},{j.AimAt?.ToString() ?? "-"},{j.Victim},{j.Seed},"
         + $"{(r.Swing.Swung ? 1 : 0)},{(r.HeadOff ? 1 : 0)},{(r.ArmOff ? 1 : 0)},{(r.Fatal ? 1 : 0)},{r.DeathCause ?? "-"},{r.DeathAt:0.00},{r.HeadAt:0.00},{r.ArmAt:0.00},{r.NeckLeft:0.00},{r.ChestLeft:0.00},{string.Join(' ', r.Detached)},{string.Join(' ', r.Broken)},"
-        + $"{r.Swing.TipPeak:0.0},{r.Swing.EdgeDeg:0},{r.Swing.ConsciousnessEnd:0.00},{r.Swing.Cells},{r.Swing.SelfCells},{(r.Swing.SelfDown ? 1 : 0)},{r.EarlyCells},{r.StartGap:0.00},{(j.Style.Stance is { } g ? string.Create(CultureInfo.InvariantCulture, $"raise{g.Raise:0.##}/tilt{g.Tilt:0.##}/turn{g.Turn:0.##}/yaw{g.Yaw:0.##}") : "-")},{r.Neck?.ToString() ?? "-"},{r.Pass?.ToString() ?? "-"},{r.Shoulders},\"{string.Join("; ", r.Touches)}\"");
+        + $"{r.Swing.TipPeak:0.0},{r.Swing.EdgeDeg:0},{r.Swing.ConsciousnessEnd:0.00},{r.Swing.Cells},{r.Swing.SelfCells},{(r.Swing.SelfDown ? 1 : 0)},{r.EarlyCells},{r.StartGap:0.00},{r.FormRange:0.000},{(j.Style.Stance is { } g ? string.Create(CultureInfo.InvariantCulture, $"raise{g.Raise:0.##}/tilt{g.Tilt:0.##}/turn{g.Turn:0.##}/yaw{g.Yaw:0.##}") : "-")},{r.Neck?.ToString() ?? "-"},{r.Pass?.ToString() ?? "-"},{r.Shoulders},\"{string.Join("; ", r.Touches)}\"");
 
     public static int Command(Options o)
     {

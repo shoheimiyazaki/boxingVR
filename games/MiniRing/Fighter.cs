@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 159; // 159: ベルト（動く床）の上で立ち位置を保つ踏み返し（意識が薄れるほど弱い）・板の近くでもベルトが運ぶ・ちぎれた部位と落ちた武器も運ぶ（動く床の無い試合は 158 と同じ）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 162; // 162: 会場の備え付け（鉄球・壁・崩れた物）が体へした仕事を、床・電車と同じ道（Land）でも効かせる（備え付けの無い試合は変わらない）。161: 静止した物（会場の物・落ちた武器・崩れた塊）を動いた距離で眠らせ、眠った物どうしの接触を解かない。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -3712,7 +3712,7 @@ public sealed partial class Fighter
             var socketPoint = SocketOn(gripLocal, handle);
             world.SetDynamicPose(body, fist - Vector3.Transform(socketPoint, orientation), orientation);
             world.SetLinearVelocity(body, f.LinearVelocity);
-            var socket = world.AddBallSocket(Forearm, body, GloveLocal, socketPoint, frequency: 17.87f, dampingRatio: 1f);
+            var socket = world.AddBallSocket(Forearm, body, GloveLocal, socketPoint, frequency: GripSocketHz, dampingRatio: GripSocketDamping);
             HoldOrientation = null;
             HoldsPlacement = handle && FromAbove;
             var wrist = world.AddAngularServo(Forearm, body, along, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
@@ -3745,7 +3745,7 @@ public sealed partial class Fighter
         {
             HoldOrientation = null; // 保つ向きは握った物ごと（前の物の向きを次の物へ持ち越さない）
             HoldsPlacement = false;
-            var socket = world.AddBallSocket(Forearm, body, GloveLocal, SocketOn(gripLocal, handle: true), frequency: 17.87f, dampingRatio: 1f);
+            var socket = world.AddBallSocket(Forearm, body, GloveLocal, SocketOn(gripLocal, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping);
             var relative = Quaternion.Concatenate(world.GetState(body).Orientation, Quaternion.Conjugate(world.GetState(Forearm).Orientation));
             var wrist = world.AddAngularServo(Forearm, body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             Held = new HeldWeapon(body, gripLocal, socket, wrist, relative, world.GetMass(body));
@@ -3961,11 +3961,11 @@ public sealed partial class Fighter
             var grip = new Vector3(x, 0f, 0f);
             if (Held is { Socket: null } held)
             {
-                Held = held with { GripLocal = grip, Socket = world.AddBallSocket(Forearm, held.Body, GloveLocal, SocketOn(grip, !Glove), frequency: 17.87f, dampingRatio: 1f) };
+                Held = held with { GripLocal = grip, Socket = world.AddBallSocket(Forearm, held.Body, GloveLocal, SocketOn(grip, !Glove), frequency: GripSocketHz, dampingRatio: GripSocketDamping) };
             }
             else if (Support is { Socket: null } support)
             {
-                Support = support with { GripLocal = grip, Socket = world.AddBallSocket(Forearm, support.Body, GloveLocal, SocketOn(grip, handle: true), frequency: 17.87f, dampingRatio: 1f), Reaching = false };
+                Support = support with { GripLocal = grip, Socket = world.AddBallSocket(Forearm, support.Body, GloveLocal, SocketOn(grip, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping), Reaching = false };
             }
         }
 
@@ -4160,7 +4160,7 @@ public sealed partial class Fighter
                 return;
             }
 
-            var socket = world.AddBallSocket(Forearm, support.Body, GloveLocal, SocketOn(support.GripLocal, handle: true), frequency: 17.87f, dampingRatio: 1f);
+            var socket = world.AddBallSocket(Forearm, support.Body, GloveLocal, SocketOn(support.GripLocal, handle: true), frequency: GripSocketHz, dampingRatio: GripSocketDamping);
             var relative = Quaternion.Concatenate(world.GetState(support.Body).Orientation, Quaternion.Conjugate(world.GetState(Forearm).Orientation));
             var wrist = world.AddAngularServo(Forearm, support.Body, relative, NewWristHz(tuning), WristDamping(tuning), tuning.ArmMuscleSpeed, 0f, NewWristTorque(tuning));
             Support = support with { Socket = socket, Wrist = wrist, Reaching = false };

@@ -167,7 +167,7 @@ public sealed record WeaponStyle
 
         foreach (var (id, move) in FlowMoves ?? new Dictionary<string, MoveFile>())
         {
-            if (move is null || move.Id != id || move.Kind != "flow" || !FormSwordsman.Forms(WeaponKind.Katana).Any(form => form.Name == id))
+            if (move is null || move.Id != id || move.Kind != "flow")
             {
                 throw new InvalidDataException($"FlowMoves: invalid flow '{id}'");
             }
@@ -334,8 +334,10 @@ public static class WeaponEducation
     /// <paramref name="weapon"/> の教科書に <paramref name="education"/> を重ねた武器のスタイル。武器にボットが無ければ（拳・鉄の剣・はめる物）null。
     /// 壊れた教育は <see cref="InvalidDataException"/>（どの鍵かを書く）。
     /// </summary>
-    public static WeaponStyle? Resolve(WeaponKind? weapon, JsonObject? education)
+    /// <remarks><paramref name="flows"/> はキャラの技のファイル（武器の型）: 結果の <see cref="WeaponStyle.FlowMoves"/> に入り、教育は新しい名前の技にも重み・差分を書ける。</remarks>
+    public static WeaponStyle? Resolve(WeaponKind? weapon, JsonObject? education, IReadOnlyDictionary<string, MoveFile>? flows = null)
     {
+        flows = flows is { Count: > 0 } ? flows : null;
         if (!WeaponCatalog.HasBot(weapon))
         {
             if (education is { Count: > 0 })
@@ -349,7 +351,7 @@ public static class WeaponEducation
         var textbook = WeaponCatalog.Textbook(weapon!.Value);
         if (education is not { Count: > 0 })
         {
-            return textbook;
+            return flows is null ? textbook : textbook with { FlowMoves = flows };
         }
 
         var node = JsonNode.Parse(textbook.ToJson())!.AsObject();
@@ -370,10 +372,10 @@ public static class WeaponEducation
         try
         {
             var parsed = JsonSerializer.Deserialize<WeaponStyle>(node.ToJsonString(), WeaponStyle.ReadOptions) ?? throw new InvalidDataException("空の武器のスタイルになりました。");
-            var resolved = (parsed with { Name = textbook.Name }).Validated();
-            FormSwordsman.CheckTechniqueNames(weapon, resolved.TechniqueWeights);
-            FormSwordsman.CheckTechniqueNames(weapon, resolved.VrForms?.ToDictionary(p => p.Key, _ => 0f));
-            FormSwordsman.CheckFormNames(weapon, resolved.Forms);
+            var resolved = (parsed with { Name = textbook.Name, FlowMoves = flows ?? parsed.FlowMoves }).Validated();
+            FormSwordsman.CheckTechniqueNames(weapon, resolved.TechniqueWeights, resolved.FlowMoves);
+            FormSwordsman.CheckTechniqueNames(weapon, resolved.VrForms?.ToDictionary(p => p.Key, _ => 0f), resolved.FlowMoves);
+            FormSwordsman.CheckFormNames(weapon, resolved.Forms, resolved.FlowMoves);
             return resolved;
         }
         catch (Exception ex) when (ex is JsonException or ArgumentException)

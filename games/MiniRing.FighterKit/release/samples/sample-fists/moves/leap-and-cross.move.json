@@ -1,0 +1,11 @@
+{
+  "id": "leap-and-cross",
+  "kind": "combo",
+  "steps": [
+    "jab",
+    "gazelle-hook",
+    "cross"
+  ],
+  "gap": 0.6,
+  "weight": 2
+}

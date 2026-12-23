@@ -159,6 +159,7 @@ public static class OverlapKernel
         // brick by brick (a slot belongs to one brick: no two threads write it), then builds each word from its 64 marks (no two threads write a
         // word). The same bits either way.
         bool anyLive;
+        var lanes = false; // one thread with lanes: the bits are the slots that hit already, their field cells in SlotField
         if (size == 1)
         {
             var any = 0;
@@ -169,8 +170,22 @@ public static class OverlapKernel
                     continue;
                 }
 
+                var (start, end) = (v.BrickStart[b], v.BrickStart[b + 1]);
+                if (end > start)
+                {
+                    var hits = g.HitSlots(
+                        sample.Q, sample.T, field, s.BrokenStamp, ref v.BrickSlots.At(start), end - start, ref v.CellCenter.At(0), ref v.CellIndex.At(0),
+                        ref v.ProbeMaterial.At(0), ref v.FieldMaterial.At(0), ref v.BrokenStamp.At(0), ref v.SlotField.At(0), ref v.Live.At(0));
+                    if (hits >= 0)
+                    {
+                        lanes = true;
+                        any |= hits;
+                        continue;
+                    }
+                }
+
                 any = 1;
-                for (var j = v.BrickStart[b]; j < v.BrickStart[b + 1]; j++)
+                for (var j = start; j < end; j++)
                 {
                     var slot = v.BrickSlots[j];
                     v.Live[slot >> 6] = v.Live[slot >> 6] | (1UL << (slot & 63));
@@ -224,9 +239,26 @@ public static class OverlapKernel
         var n = 0;
         for (var w = from; w < to; w++)
         {
+            var first = w << 6;
+            if (lanes)
+            {
+                // The hits in slot order; a hit's position is made here, for the few that hit (the same bits as below).
+                for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
+                {
+                    var i = first + TrailingZeros(bits);
+                    var p = KMath.RotateAdd(sample.Q, v.CellCenter[i], sample.T);
+                    v.HitSlot[n] = i;
+                    v.HitField[n] = v.SlotField[i];
+                    v.HitAt[n] = new KVec3(p.X + 0f, p.Y + 0f, p.Z + 0f);
+                    n++;
+                }
+
+                continue;
+            }
+
             for (var bits = v.Live[w]; bits != 0UL; bits &= bits - 1UL)
             {
-                var i = (w << 6) + TrailingZeros(bits);
+                var i = first + TrailingZeros(bits);
                 var hit = -1;
                 if (v.ProbeMaterial[v.CellIndex[i]] != 0)
                 {

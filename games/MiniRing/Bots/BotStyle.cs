@@ -594,6 +594,45 @@ public sealed record BotStyle
     /// <summary>拳の技表（技ごとの経路・時間・体の使い方）。JSON に書いていない技・値は既定（<see cref="PunchBook.Default"/>）になる。</summary>
     public PunchBook Punches { get; init; } = PunchBook.Default;
 
+    /// <summary>
+    /// キャラの連打（名前 → 手順。技のファイルから。無ければ null で、JSON にも出さない）。<see cref="ComboWeights"/>・<see cref="FinishCombos"/>・守りの打ち返しから、組み込みの型と同じように名前で引ける。
+    /// 新しい拳（<see cref="PunchBook.Custom"/>）は、その名前の単発の型としても引ける。
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, CustomCombo>? CustomCombos { get; init; }
+
+    /// <summary>名前の型: キャラの連打 → キャラの新しい拳の単発 → 組み込みの型。どれにも無ければ例外。</summary>
+    public Combo ComboNamed(string name)
+        => CustomCombos is not null && CustomCombos.TryGetValue(name, out var combo) ? Combo.From(name, combo, Punches)
+            : Punches.Custom?.ContainsKey(name) == true ? new Combo(name, [Punches.Find(name)])
+            : Combo.Named(name);
+
+    private bool KnowsCombo(string name) => CustomCombos?.ContainsKey(name) == true || Punches?.Custom?.ContainsKey(name) == true || Combo.IsBuiltIn(name);
+
+    /// <summary>連打の名前と手順を確かめる（技の本を確かめた後）。</summary>
+    private Dictionary<string, CustomCombo>? ValidatedCombos(PunchBook book)
+    {
+        if (CustomCombos is not { Count: > 0 } combos)
+        {
+            return null;
+        }
+
+        if (combos.Count > PunchBook.MaxCustom)
+        {
+            throw new ArgumentException($"新しい連打は {PunchBook.MaxCustom} 個までです（{combos.Count}）。");
+        }
+
+        foreach (var name in combos.Keys)
+        {
+            if (!Characters.FighterPackage.IsValidId(name) || Combo.IsBuiltIn(name) || PunchBook.Names.ContainsKey(name) || book.Custom?.ContainsKey(name) == true)
+            {
+                throw new ArgumentException($"新しい連打の名前 '{name}' は使えません（小文字・数字・-・_ で、技・組み込みの連打の名前と違うものにしてください）。");
+            }
+        }
+
+        return combos.ToDictionary(p => p.Key, p => (p.Value ?? throw new ArgumentException($"連打 '{p.Key}' が null です。")).Validated(p.Key, book), StringComparer.Ordinal);
+    }
+
     /// <summary>守り切ったあとにすぐ打ち返す（カウンター）確率。</summary>
     public float CounterRate { get; init; } = 0.5f;
 
@@ -639,8 +678,11 @@ public sealed record BotStyle
         var name = string.IsNullOrWhiteSpace(Name) ? "boxer" : Name;
         foreach (var combo in comboWeights.Keys)
         {
-            _ = Combo.Named(combo);
+            _ = KnowsCombo(combo) ? combo : Combo.Named(combo).Name; // 知らない型は例外
         }
+
+        var punches = (Punches ?? PunchBook.Default).Validated();
+        var customCombos = ValidatedCombos(punches);
 
         static float Unit(float v) => float.IsFinite(v) ? Math.Clamp(v, 0f, 1f) : 0f;
         static float NonNegative(float v) => float.IsFinite(v) ? MathF.Max(0f, v) : 0f;
@@ -686,7 +728,7 @@ public sealed record BotStyle
             FinishSpend = Range(FinishSpend, 0f, 1f, 0.6f),
             HurtWinded = Range(HurtWinded, 0f, 2f, 0f),
             HurtInjury = Range(HurtInjury, 0f, 2f, 0f),
-            FinishCombos = (FinishCombos ?? new Dictionary<string, float>()).Where(p => Combo.All.Any(c => c.Name == p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
+            FinishCombos = (FinishCombos ?? new Dictionary<string, float>()).Where(p => KnowsCombo(p.Key)).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
             FinishComboShare = Unit(FinishComboShare),
             FinishGap = Range(FinishGap, 0f, 0.8f, 0f),
             LearnPrior = Range(LearnPrior, 0.5f, 100f, 4f),
@@ -769,8 +811,9 @@ public sealed record BotStyle
             SideStepWeight = NonNegative(SideStepWeight),
             SlipInWeight = NonNegative(SlipInWeight),
             RollWeight = NonNegative(RollWeight),
-            Defenses = (Defenses ?? DefenseBook.Default).Validated(),
-            Punches = (Punches ?? PunchBook.Default).Validated(),
+            Defenses = (Defenses ?? DefenseBook.Default).Validated(KnowsCombo),
+            CustomCombos = customCombos,
+            Punches = punches,
             CounterRate = Unit(CounterRate),
             Anticipation = Unit(Anticipation),
             Prediction = Unit(Prediction),

@@ -84,7 +84,7 @@ public sealed class CharacterRosterTests
     /// <summary>決めた名簿（CLAUDE_BRIEF_ROSTER_MENU の表）: id・武器・はめる物・スタイル・身長/腕/脚/筋肉。</summary>
     private static readonly (string Id, WeaponKind? Weapon, HandWear Wear, string Style, float H, float A, float L, float M)[] Decided =
     [
-        ("jin", WeaponKind.Katana, HandWear.Glove, "champion", 1.0f, 1.0f, 1.0f, 0.95f),
+        ("jin", WeaponKind.Katana, HandWear.Glove, "champion", 1.0f, 1.0f, 1.0f, 1.05f), // 2026-12-23: 筋肉 0.95 → 1.05（ユーザーの判断、docs/WEAPON_DEFENSE.md §37）
         ("akira", null, HandWear.None, "karate", 0.95f, 1.0f, 1.0f, 1.05f),
         ("konrad", WeaponKind.Longsword, HandWear.Glove, "boxer", 1.15f, 1.05f, 1.05f, 1.1f),
         ("sean", WeaponKind.WoodenClub, HandWear.Glove, "slugger", 1.05f, 1.0f, 1.0f, 1.15f),
@@ -154,7 +154,7 @@ public sealed class CharacterRosterTests
     [TestMethod]
     [DataRow("jin", "\"textbook\": \"champion\"", "\"textbook\": \"nope\"", "nope")]
     [DataRow("jin", "\"skin\": [0.88, 0.7, 0.55]", "\"skin\": [1.88, 0.7, 0.55]", "look.skin")]
-    [DataRow("jin", "\"muscle\": 0.95", "\"muscle\": 2.5", "体格")]
+    [DataRow("jin", "\"muscle\": 1.05", "\"muscle\": 2.5", "体格")]
     [DataRow("jin", "\"weapon\": \"katana\"", "\"weapon\": \"laser\"", "laser")]
     [DataRow("konrad", "\"country\": \"germany\"", "\"country\": \"atlantis\"", "atlantis")]
     [DataRow("jin", "\"tagline\": \"居合の剣士\"", "\"tagline\": \"居合の剣士\", \"power\": 9000", "power")]

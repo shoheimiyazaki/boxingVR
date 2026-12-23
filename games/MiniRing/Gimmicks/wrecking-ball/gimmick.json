@@ -1,0 +1,6 @@
+{
+  // クレーンから吊った鉄の球。置き場所は吊り点（フック）。質量は半径 0.35 m × 鉄の密度で約 1400 kg。
+  "Format": 1, "Id": "wrecking-ball", "Name": "鉄球", "Kind": "swing",
+  "Body": { "Shape": "ball", "Radius": 0.35, "Material": "steel", "Cell": 0.035 },
+  "Swing": { "Length": 5.0, "Amplitude": 40, "Direction": [0, 1], "Start": -10, "Power": 20000 }
+}

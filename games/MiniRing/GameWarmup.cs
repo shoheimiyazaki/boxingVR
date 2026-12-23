@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Aigis.Foundation.Voxels;
 using MiniRing.Bots;
+using MiniRing.Venues;
 using MiniRing.Weapons;
 
 namespace MiniRing;
@@ -9,7 +11,7 @@ namespace MiniRing;
 /// <summary>
 /// 初回の JIT の山を、ロードの間へ移す暖機（docs/PERFORMANCE.md §12.6）。段階 JIT は、初めて通るコードを最適化前のまま走らせるので、試合の最初の斬り合い・
 /// 武器どうしの打ち合い・ボットの目（Perception）などで 1 フレーム 10〜30 ms の山が出る。ホストの起動のとき、背景のスレッドで別の <see cref="BoxingGame"/>
-/// （刀の試合と素手の試合）を数秒回しておけば、本番の試合が始まる前にそれらのコードが最適化される。
+/// （刀の試合・素手の試合・会場ごとの試合）を数秒回しておけば、本番の試合が始まる前にそれらのコードが最適化される。
 /// <para>本番の試合とは別のインスタンスなので、試合の結果（決定性）には響かない。使うのは試合を作るのと同じ静的な置き場（部屋・モデルの置き場など）だけで、
 /// ボクセルの試合は Arena が並列に回す（スレッドごとの状態）作りになっている。</para>
 /// </summary>
@@ -23,6 +25,21 @@ public static class GameWarmup
 
     /// <summary>素手の試合を回すフレーム数（60 Hz で 10 秒ぶん）。</summary>
     private const int FistFrames = 600;
+
+    /// <summary>
+    /// 会場ごとの素手の試合を回すフレーム数（60 Hz で 5 秒ぶん）。会場の物どうしの当たり・動く床と壁・店の人の足は、部屋の試合では通らない道で、
+    /// 暖めないと最初の数秒と最初に倒れた所で 1 フレーム 20〜45 ms になった（docs/PERFORMANCE.md §16）。
+    /// </summary>
+    private const int VenueFrames = 300;
+
+    /// <summary>会場の試合の種（本番の試合の種とは関係ない）。</summary>
+    private const int VenueSeed = 50;
+
+    /// <summary>
+    /// 暖機の試合を並べて回すスレッドの上限。試合はどれも別のインスタンスで互いを待たないので、並べたぶんだけ早く終わる
+    /// （暖機が終わる前に本番が始まると効かない）。優先度は低いので、メニューの描画を待たせない。
+    /// </summary>
+    private const int MaxWorkers = 4;
 
     private const float Dt = 1f / 60f;
 
@@ -44,11 +61,18 @@ public static class GameWarmup
         // 呼んだ側の非同期の流れ（AsyncLocal の既定: GPU の当たりの装置・当たりの刻み・標本の倍率）を引き継がない。引き継ぐと、
         // `--gpu-contact` のとき暖機の試合が本番と同じ GPU の装置を別のスレッドから使い、本番の当たりが暖機の後ろで待たされる。
         // 暖機は既定の CPU の試合でよい（JIT とキャッシュの道を温めるだけ）。
-        var thread = new Thread(Run) { IsBackground = true, Name = "miniring-warmup", Priority = ThreadPriority.BelowNormal };
+        StartWorker(Run);
+    }
+
+    private static Thread StartWorker(ThreadStart work)
+    {
+        var thread = new Thread(work) { IsBackground = true, Name = "miniring-warmup", Priority = ThreadPriority.BelowNormal };
         using (ExecutionContext.SuppressFlow())
         {
             thread.Start();
         }
+
+        return thread;
     }
 
     /// <summary>
@@ -150,25 +174,18 @@ public static class GameWarmup
                 // 先に JIT できなくても、試合の暖機は続ける（温まりが減るだけ）。黙って捨てず、標準エラーに残す。
                 Console.Error.WriteLine($"miniring warm-up: pre-JIT stopped: {exception}");
             }
+
             // 骨を断つ場面を先に（軽く、本番の最初の骨の断ちの 15 ms を消すので、暖機が終わる前に試合が始まっても間に合いやすいように）。
-            BreakBones();
-
-            // 刀の試合は種を替えて 2 回（斬る・打ち合う・倒れる・ラウンドの切り替えなど、種ごとに通る道が違う）、素手の試合は 1 回。
-            foreach (var seed in KatanaSeeds)
-            {
-                using var katana = new BoxingGame(seed: seed, corners: BoxingCorners.Default with
-                {
-                    Player = SwordBot.Basic, Cpu = SwordBot.Basic,
-                    PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana,
-                    PlayerTwoHanded = true, CpuTwoHanded = true,
-                });
-                Play(katana, KatanaFrames);
-            }
-
-            using (var fist = new BoxingGame(seed: 100))
-            {
-                Play(fist, FistFrames);
-            }
+            // 刀の試合は種を替えて 2 回（斬る・打ち合う・倒れる・ラウンドの切り替えなど、種ごとに通る道が違う）、素手の試合は部屋で 1 回と、会場ごとに短く 1 回。
+            var scenes = new ConcurrentQueue<Action>(
+            [
+                BreakBones,
+                .. KatanaSeeds.Select(seed => (Action)(() => PlayKatana(seed))),
+                () => PlayFist(100, null, FistFrames),
+                .. VenueCatalog.Ids.Select(id => (Action)(() => PlayFist(VenueSeed, VenueCatalog.Get(id), VenueFrames))),
+            ]);
+            var workers = Enumerable.Range(0, Math.Clamp(Environment.ProcessorCount / 4, 1, MaxWorkers)).Select(_ => StartWorker(() => PlayAll(scenes))).ToList();
+            workers.ForEach(worker => worker.Join());
         }
         catch (Exception exception)
         {
@@ -179,6 +196,40 @@ public static class GameWarmup
         {
             _done = true;
         }
+    }
+
+    /// <summary>残っている暖機の試合を、無くなるまで 1 つずつ取って回す（<see cref="Run"/> の 1 本のスレッド）。1 つの失敗は、ほかの試合を止めない。</summary>
+    private static void PlayAll(ConcurrentQueue<Action> scenes)
+    {
+        while (scenes.TryDequeue(out var scene))
+        {
+            try
+            {
+                scene();
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"miniring warm-up: a match stopped: {exception}");
+            }
+        }
+    }
+
+    private static void PlayKatana(int seed)
+    {
+        using var katana = new BoxingGame(seed: seed, corners: BoxingCorners.Default with
+        {
+            Player = SwordBot.Basic, Cpu = SwordBot.Basic,
+            PlayerWeapon = WeaponKind.Katana, CpuWeapon = WeaponKind.Katana,
+            PlayerTwoHanded = true, CpuTwoHanded = true,
+        });
+        Play(katana, KatanaFrames);
+    }
+
+    /// <summary>素手の試合（<paramref name="venue"/> が null なら部屋とリング）。</summary>
+    private static void PlayFist(int seed, Venue? venue, int frames)
+    {
+        using var fist = new BoxingGame(seed: seed, corners: BoxingCorners.Default with { Venue = venue });
+        Play(fist, frames);
     }
 
     /// <summary>
