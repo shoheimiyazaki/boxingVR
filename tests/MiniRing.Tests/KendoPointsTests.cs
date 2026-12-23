@@ -23,18 +23,18 @@ public sealed class KendoPointsTests
         return new GuardOnly(FormSwordsman.Bot(kind, seed, 0.581f, FighterTuning.Default, still));
     }
 
-    private static BoxingGame Bout(float seconds = 30f, int rounds = 3)
+    internal static BoxingGame Bout(float seconds = 30f, int rounds = 3)
     {
         var fighters = RankedPool.Ids.Select(id => RankedPool.Find(id)!).Where(f => f.Org == "vkf").Take(2).ToList();
         var (red, blue, division) = OrgBouts.Enter(Vkf, fighters[0], fighters[1]);
         var corners = TvShowRules.Stage(VideoMaker.WithCharacters(
             MiniRing.Characters.CharacterBout.Corners(MiniRing.Characters.CharacterBout.ContenderOf(red, blue.Id), MiniRing.Characters.CharacterBout.ContenderOf(blue, red.Id), 1,
                 red.Wear, blue.Wear, red.Weapon, blue.Weapon, Stand, Stand), red, blue), Vkf.In(division)) with { UseWeaponBots = false };
-        return new BoxingGame(seed: 1, corners: corners, rules: TvShowRules.Rules(rounds, 10f, Vkf) with { RoundSeconds = seconds, IntroSeconds = 0f });
+        return new BoxingGame(seed: 1, corners: corners, rules: TvShowRules.Rules(rounds, 10f, Vkf) with { RoundSeconds = seconds, IntroSeconds = 0f }) { PointWords = Vkf.Text.PointWords };
     }
 
     /// <summary>面に当たる打ち（真上から、刃筋よく、物打ちで）。</summary>
-    private static WeaponHitEvent Men(BoxingGame game, Fighter by)
+    internal static WeaponHitEvent Men(BoxingGame game, Fighter by)
     {
         var victim = by == game.Player ? game.Cpu : game.Player;
         var at = victim.HeadPosition;
@@ -46,7 +46,7 @@ public sealed class KendoPointsTests
         };
     }
 
-    private static void Judge(BoxingGame game, params WeaponHitEvent[] hits)
+    internal static void Judge(BoxingGame game, params WeaponHitEvent[] hits)
     {
         game.WeaponHits.Clear();
         game.WeaponHits.AddRange(hits);
