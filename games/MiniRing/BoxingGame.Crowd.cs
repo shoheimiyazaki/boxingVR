@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aigis.Physics;
 using MiniRing.Crowd;
 using MiniRing.LowPoly;
 using MiniRing.Venues;
@@ -51,6 +52,20 @@ public sealed partial class BoxingGame
     /// <summary>NPC が選手から受けたダメージの合計と、最後に与えた選手の席（<see cref="CrowdSense.Hurt"/>。危害を受けた後だけ手を出すため）。</summary>
     private (float Sum, int By)[] _crowdHurt = [];
 
+    /// <summary>NPC が選手の体から受けた衝撃の、覚えている分 [m/s] と相手の席（<see cref="FeelBump"/>）。</summary>
+    private (Vector3 Speed, int By)[] _crowdBumps = [];
+
+    /// <summary>NPC の体の部位（接触を読むための配列）と、接触の読み取りの使い回し。</summary>
+    private int[][] _crowdParts = [];
+    private readonly List<ContactForce> _crowdContacts = [];
+    private readonly HashSet<int> _crowdContactsSeen = [];
+
+    /// <summary>この近さ [m]（重心どうし）の選手だけ、体の接触を読む（伸ばした脚が届くまで。遠い NPC の接触を毎歩読まない）。</summary>
+    private const float BumpRange = 1.8f;
+
+    /// <summary>ぶつかられた衝撃を覚えている時間 [s]: 人の体どうしの体当たりが続く長さ。これより長く寄りかかられた分は、寄りかかる力 × この時間 になる。</summary>
+    private const float BumpSeconds = 0.25f;
+
     /// <summary>選手が NPC から受けたダメージとクリーンヒットの数（得点に入れない分: <see cref="ScoredAgainst"/>・<see cref="CleanHitsAgainst"/>）。</summary>
     private readonly Dictionary<Fighter, (float Damage, int Clean)> _crowdDamage = [];
 
@@ -78,6 +93,8 @@ public sealed partial class BoxingGame
         _crowdFixtures = [.. (Venue?.Pieces ?? []).Where(p => p.Solid && p.CenterVector.Y + p.HalfVector.Y is > 0.3f and < 1.2f && MathF.Max(p.HalfVector.X, p.HalfVector.Z) is > 0.2f and < 1f)
             .Select(p => Ring.SurfaceCenter + p.CenterVector)];
         _crowdHurt = [.. crowd.Select(_ => (0f, -1))];
+        _crowdBumps = [.. crowd.Select(_ => (Vector3.Zero, -1))];
+        _crowdParts = new int[crowd.Count][];
         _crowdDamage.Clear();
         var tunings = new FighterTuning[crowd.Count];
         for (var k = 0; k < crowd.Count; k++)
@@ -91,6 +108,7 @@ public sealed partial class BoxingGame
             var facing = toward - feet;
             var yaw = extra.FacingDegrees is { } degrees ? degrees * MathF.PI / 180f : MathF.Atan2(facing.X, facing.Z);
             _crowd[k] = Fighter.Spawn(_world, tunings[k], $"npc{k}", feet, yaw);
+            _crowdParts[k] = [.. _crowd[k].AllParts];
             _crowdMinds[k] = new CrowdMind(extra, surface, new Vector3(MathF.Sin(yaw), 0f, MathF.Cos(yaw)), tunings[k]);
         }
 
@@ -259,10 +277,11 @@ public sealed partial class BoxingGame
                 : mind is { Act: CrowdAct.PullApart or CrowdAct.Shoot, Target: >= 0 and var aim } ? _fighters[aim]
                 : mind is { Role.Weapon: not null, Offender: >= 0 and var foe } ? _fighters[foe] : NearestFighter(npc);
             _crowdGrips[k] = other;
+            FeelBump(k, dt);
             var sense = new CrowdSense(npc.Frame, npc.CenterOfMass, npc.State == FighterState.Standing && !npc.IsDead, npc.ArmReach, holding,
                 _crowdFighters, _crowdFighterVelocities, _crowdOthers, _crowdHurt[k].Sum, _crowdHurt[k].By, _crowdTables, _crowdDishes, _crowdFightersUp,
                 mind.Act == CrowdAct.PullApart ? GrappleSenseOf(npc, other) : null, SeatOf(other), mind.WantsProp ? PropSenseOf(npc, oneHanded: true) : null, npc.IsSeated,
-                mind.Role.Weapon is not null ? GunSenseOf(npc, other) : null);
+                mind.Role.Weapon is not null ? GunSenseOf(npc, other) : null, _crowdBumps[k].Speed.Length(), _crowdBumps[k].By);
             // 死んだ人の頭も読む（体は動かさない）: 受けた危害の量がこの歩の分に進むので、致命の一撃も同じ組の人へ伝わり、その後は 0 に戻る。
             var wish = mind.Read(sense, dt);
             var command = npc.IsDead ? HoldCommand(npc, Player) : wish;
@@ -279,6 +298,60 @@ public sealed partial class BoxingGame
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// 選手の体にぶつかられた衝撃を読む: 前の歩に選手の体から受けた力積 ÷ 自分の質量 = 与えられた速さ [m/s]。短い間だけ覚える（<see cref="BumpSeconds"/>）ので、触れているだけの力は小さく、
+    /// 体当たり・倒れ込みは大きく出る。拳と蹴りの痛みは <see cref="NoteCrowdHit"/> が別に数える（拳 1 発の押しはこの物差しでは 0.1 m/s ほど）。
+    /// </summary>
+    private void FeelBump(int k, float dt)
+    {
+        var npc = _crowd[k];
+        var (speed, by) = _crowdBumps[k];
+        speed *= MathF.Exp(-dt / BumpSeconds);
+        var near = false;
+        foreach (var fighter in _fighters)
+        {
+            near |= Vector3.DistanceSquared(fighter.CenterOfMass, npc.CenterOfMass) < BumpRange * BumpRange;
+        }
+
+        if (near)
+        {
+            _world.GatherContactForces(_crowdParts[k], _crowdContacts, _crowdContactsSeen);
+            var strongest = 0f;
+            foreach (var contact in _crowdContacts)
+            {
+                var own = npc.Owns(contact.A);
+                var seat = SeatOfPart(own ? contact.B : contact.A);
+                if (seat < 0)
+                {
+                    continue;
+                }
+
+                var push = (own ? contact.Impulse : -contact.Impulse) / npc.TotalMass;
+                speed += push;
+                if (push.LengthSquared() > strongest)
+                {
+                    (strongest, by) = (push.LengthSquared(), seat);
+                }
+            }
+        }
+
+        _crowdBumps[k] = (speed, by);
+    }
+
+    /// <summary>その部位が体につながっている選手の席（誰の体でもなければ −1）。</summary>
+    private int SeatOfPart(int body)
+    {
+        for (var i = 0; i < _fighters.Length; i++)
+        {
+            if (_fighters[i].Owns(body))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>

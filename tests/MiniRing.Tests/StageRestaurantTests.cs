@@ -235,6 +235,42 @@ public sealed class StageRestaurantTests
         Assert.DoesNotContain(by == 0 ? game.Cpu : game.Player, hits, "殴っていない選手には当てない");
     }
 
+    /// <summary>
+    /// 体当たりの衝撃は物理の接触から読む: 選手の体が席の客へぶつかれば（4 m/s）、その選手に腹を立てる。同じ所で構えているだけの選手には怒らない。
+    /// </summary>
+    [TestMethod]
+    public void FighterThrownIntoADiner_IsBlamedForTheBump()
+    {
+        var venue = VenueCatalog.Get("restaurant");
+        venue = venue with { Crowd = [.. venue.Crowd!.Where(c => c.Party is not null).Select(c => c with { Weapon = null })], Starts = [[-0.7f, 0f, 0.65f], [1.5f, 0f, -1.5f]] };
+        Crowd.CrowdMind Run(float speed)
+        {
+            using var game = new BoxingGame(corners: new BoxingCorners("a", _ => new StandGuard(), _ => new StandGuard(), Venue: venue));
+            for (var i = 0; i < 30; i++)
+            {
+                game.Step(default, 1f / 60f);
+            }
+
+            foreach (var part in game.Player.AllParts)
+            {
+                game.World.SetLinearVelocity(part, game.World.GetState(part).LinearVelocity + new Vector3(0f, 0f, speed));
+            }
+
+            var mind = game.CrowdMinds[0];
+            for (var i = 0; i < 60; i++)
+            {
+                game.Step(default, 1f / 60f);
+            }
+
+            return mind;
+        }
+
+        Assert.AreEqual(0f, Run(0f).Grudge, 0.05f, "そばで構えているだけなら怒らない");
+        var bumped = Run(4f); // 足で踏ん張って止まる分を見込む
+        Assert.IsGreaterThan(0.2f, bumped.Grudge, "倒れ込まれて怒る");
+        Assert.AreEqual(0, bumped.Offender, "倒れ込んだ選手のせい");
+    }
+
     /// <summary>連れが殺されれば残った 1 人が怒り、その怒りは一度きりで、時間とともに冷める（死んだ人の頭が最後の危害を伝え続けない）。</summary>
     [TestMethod]
     public void KilledPartner_AngersTheOther_Once()
@@ -354,6 +390,8 @@ public sealed class StageRestaurantTests
     {
         var venue = VenueCatalog.Get("restaurant");
         var waiterIndex = venue.Crowd!.ToList().FindIndex(c => c.Role == VenueExtra.Waiter);
+        // まわりの空いた所を歩かせる（店の通り道では、押された体を席と壁が受け止める）。
+        venue = venue with { Crowd = [.. venue.Crowd!.Select((c, k) => k != waiterIndex ? c : c with { Start = [-2.8f, 0f, 0.5f], Path = [[-2.8f, 0.5f], [-1.2f, 0.4f]] })] };
         (float FellAt, bool Holds, float Lowest, float LaterHighest) Run(float push)
         {
             using var game = new BoxingGame(corners: Corners(venue));

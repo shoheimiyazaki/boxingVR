@@ -134,6 +134,81 @@ public sealed class CrowdProbe
         Console.WriteLine(string.Join('\n', texts));
     }
 
+    /// <summary>
+    /// 銃を持つ一組の席をどこへ置くと、本当の試合で巻き込まれるか: 席と机の置き方ごとに、種 1〜12（赤青の 2 通りで 24 本）・30 秒を回し、
+    /// 怒った / 撃った時刻と数・弾の当たり・受けた拳と蹴り・皿の動き・選手どうしの当たり（席が試合を邪魔していないか）・店員の転倒を出す。
+    /// </summary>
+    [TestMethod]
+    public void RestaurantCrowd_SeatPlaces()
+    {
+        const int bouts = 24;
+        var places = new (string Name, Func<Venue, Venue> Make)[]
+        {
+            ("as in the file", v => v),
+            ("0.3 m nearer", v => Shifted(v, -0.3f)),
+            ("0.3 m farther", v => Shifted(v, 0.3f)),
+        };
+        var lines = new (string Text, bool Angry, int Shots, int OnFighters, int OnOthers, int Between, int Taken, int Falls, int WaiterFalls, float Near)[places.Length, bouts];
+        Parallel.For(0, places.Length * bouts, job =>
+        {
+            var (place, bout) = (job / bouts, job % bouts);
+            var venue = places[place].Make(VenueCatalog.Get("restaurant"));
+            var corners = bout % 2 == 0 ? BotCatalog.Corners("swarmer") with { RedBotStyle = BotCatalog.Champion } : BotCatalog.Corners("champion") with { RedBotStyle = BotCatalog.Swarmer };
+            using var game = new BoxingGame(seed: (bout / 2) + 1, corners: corners with { Venue = venue });
+            var armed = Enumerable.Range(0, game.Crowd.Count).Where(k => venue.Crowd![k].Party == "mafia").ToArray();
+            var waiters = Enumerable.Range(0, game.Crowd.Count).Where(k => venue.Crowd![k].Role == VenueExtra.Waiter).ToArray();
+            var (angry, fired, onFighters, onOthers, between, near, taken) = (float.NaN, float.NaN, 0, 0, 0, 0f, 0);
+            var (shots, had, falls, waiterFalls, closest) = (0, 0, 0, 0, float.MaxValue);
+            bool[] up = [true, true], waitersUp = [true, true];
+            for (var i = 0; i < 30 * 60; i++)
+            {
+                game.Step(default, 1f / 60f);
+                Fighter[] fighters = [game.Player, game.Cpu]; // 次のラウンドで体は作り直される
+                var fires = armed.Sum(k => game.CrowdMinds[k].Shots);
+                (shots, had) = (shots + Math.Max(0, fires - had), fires);
+                angry = float.IsNaN(angry) && armed.Any(k => game.CrowdMinds[k].Grudge > 0.05f) ? i / 60f : angry;
+                fired = float.IsNaN(fired) && shots > 0 ? i / 60f : fired;
+                onFighters += game.BulletHits.Count(h => h.Victim is { } v && fighters.Contains(v));
+                onOthers += game.BulletHits.Count(h => h.Victim is { } v && !fighters.Contains(v));
+                between += game.RecentHits.Count(h => fighters.Contains(h.Attacker) && fighters.Contains(h.Victim));
+                taken += game.RecentHits.Count(h => armed.Any(k => game.Crowd[k] == h.Victim) && fighters.Contains(h.Attacker));
+                var gap = fighters.Min(f => armed.Min(k => System.Numerics.Vector3.Distance(f.ChestPosition with { Y = 0f }, game.Crowd[k].ChestPosition with { Y = 0f })));
+                closest = MathF.Min(closest, gap);
+                near += gap < 0.7f ? 1f / 60f : 0f;
+                for (var f = 0; f < 2; f++)
+                {
+                    falls += up[f] && fighters[f].State != FighterState.Standing ? 1 : 0;
+                    up[f] = fighters[f].State == FighterState.Standing;
+                    var waiter = game.Crowd[waiters[f]];
+                    waiterFalls += waitersUp[f] && waiter.State != FighterState.Standing ? 1 : 0;
+                    waitersUp[f] = waiter.State == FighterState.Standing;
+                }
+            }
+
+            lines[place, bout] = (string.Create(CultureInfo.InvariantCulture, $"{(bout / 2) + 1}{(bout % 2 == 0 ? 'a' : 'b')}:{closest:0.0}m/{angry:0.0}/{fired:0.0}/{shots}"), !float.IsNaN(angry), shots, onFighters, onOthers, between, taken, falls, waiterFalls, near);
+        });
+
+        for (var p = 0; p < places.Length; p++)
+        {
+            var r = Enumerable.Range(0, bouts).Select(b => lines[p, b]).ToArray();
+            Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{places[p].Name}: angry in {r.Count(x => x.Angry)}/{bouts}, shot in {r.Count(x => x.Shots > 0)}/{bouts} ({r.Sum(x => x.Shots)} shots, {r.Sum(x => x.OnFighters)} on fighters, {r.Sum(x => x.OnOthers)} on others), blows taken {r.Sum(x => x.Taken)}, touching {r.Average(x => x.Near):0.0} s, hits between fighters {r.Average(x => x.Between):0.0}, fighter falls {r.Average(x => x.Falls):0.0}, waiter falls {r.Average(x => x.WaiterFalls):0.0}"));
+            Console.WriteLine("   closest/angry/fired/shots " + string.Join(" ", r.Select(x => x.Text)));
+        }
+    }
+
+    /// <summary>銃を持つ一組の席・机・皿を奥行きに <paramref name="dz"/> [m] ずらした会場。</summary>
+    private static Venue Shifted(Venue venue, float dz)
+    {
+        float[] Move(float[] at) => [at[0], at[1], at[2] + dz];
+        var table = venue.Pieces.Single(p => p.Name == "booth-mid-table").Center;
+        return venue with
+        {
+            Pieces = [.. venue.Pieces.Select(p => p.Name.StartsWith("booth-mid", StringComparison.Ordinal) ? p with { Center = Move(p.Center) } : p)],
+            Props = [.. venue.Props!.Select(p => MathF.Abs(p.Center[2] - table[2]) < 0.4f && MathF.Abs(p.Center[0] - table[0]) < 0.4f ? p with { Center = Move(p.Center) } : p)],
+            Crowd = [.. venue.Crowd!.Select(c => c.Party == "mafia" ? c with { Start = Move(c.Start) } : c)],
+        };
+    }
+
     /// <summary>店員が転ぶ押しの強さ: 全身へ足す速さ [m/s] ごとに、倒れたか・トレイを放したか。</summary>
     [TestMethod]
     public void RestaurantWaiter_PushToFall()

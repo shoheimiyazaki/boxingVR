@@ -49,18 +49,21 @@ public enum CrowdAct
 /// <param name="GrappleTarget"><paramref name="Grapple"/> の相手の番号（<paramref name="Fighters"/> の並び。−1 はいちばん近い人）。</param>
 /// <param name="Rising">席から立ち上がる途中か（<see cref="Fighter.IsSeated"/>）。</param>
 /// <param name="Gun">銃を握っている人の、銃と的（<see cref="CrowdMind.Offender"/>、いなければ近い選手）の見え方。銃を持たない・失った人には null。</param>
+/// <param name="Bump">選手の体にぶつかられて、この短い間に与えられた速さ [m/s]（受けた力積 ÷ 自分の質量）。</param>
+/// <param name="BumpBy">ぶつかった選手の番号（<paramref name="Fighters"/> の並び。−1 はいない）。</param>
 /// <param name="Prop">片手で持てる、いちばん近い物か自分が握っている物（<see cref="CrowdMind.WantsProp"/> のときだけ渡る）。</param>
 public readonly record struct CrowdSense(BodyFrame Self, Vector3 SelfCenter, bool Standing, float ArmReach, bool Holding,
     IReadOnlyList<Vector3> Fighters, IReadOnlyList<Vector3> FighterVelocities, IReadOnlyList<Vector3> Others,
     float Hurt = 0f, int HurtBy = -1, IReadOnlyList<Vector3>? Tables = null, IReadOnlyList<Vector3>? Dishes = null, IReadOnlyList<bool>? FightersUp = null,
-    GrappleSense? Grapple = null, int GrappleTarget = -1, PropSense? Prop = null, bool Rising = false, FighterSense? Gun = null);
+    GrappleSense? Grapple = null, int GrappleTarget = -1, PropSense? Prop = null, bool Rising = false, FighterSense? Gun = null,
+    float Bump = 0f, int BumpBy = -1);
 
 /// <summary>
 /// NPC の頭（docs/plans/STAGES_PLAN.md §5.1・§6.7）: <see cref="FighterCommand"/> だけを出す小さな入力元（ボットと同じ契約、CLAUDE.md §1.1）。
 /// 決めるのは「何を目標にするか」だけで、押せるか・引きはがせるか・物が当たって割れるか・転ぶかは体（<see cref="CrowdBody"/>）と物理と材料から出る。
 /// <list type="bullet">
 /// <item><b>自分からは絡まない</b>（2026-12-23、ユーザーの指定）: 気持ちは 2 つの量、腹立ち（<see cref="Grudge"/>）と怖さ（<see cref="Fear"/>）で、上がるのは<b>選手から危害を受けたとき</b>だけ:
-/// 殴られた・ぶつかられて転んだ・運ぶ物を落とした・自分の皿を払い落とされた。気の強さ（<see cref="VenueExtra.Temper"/>）が危害をどちらへ振るかを決める。目の前の打ち合いの激しさでは動かない。</item>
+/// 殴られた・体当たりされた・ぶつかられて転んだ・運ぶ物を落とした・自分の皿を払い落とされた。気の強さ（<see cref="VenueExtra.Temper"/>）が危害をどちらへ振るかを決める。目の前の打ち合いの激しさでは動かない。</item>
 /// <item><b>店員</b>（<see cref="VenueExtra.Waiter"/>）: 道の点を往復してトレイを運び、机と人をよけて歩く。危害を受けて腹が立つと、その選手を両手で掴んでもう片方から引きはがす。</item>
 /// <item><b>客</b>（<see cref="VenueExtra.Diner"/>）: 席に掛けて皿と口の間で手を動かし、顔だけ戦いへ向ける。危害を受けて腹が立つと席を立って、その選手を両手で突き飛ばし、近くの皿・コップを投げる。
 /// 怖さが勝てば、席を立って離れる。拳銃を持つ客（<see cref="VenueExtra.Weapon"/>）は、突き飛ばす代わりに立って撃つ（狙いと引き金は銃のボット <see cref="GunBot"/> と同じ道。数発で気が済む）。
@@ -109,6 +112,12 @@ public sealed class CrowdMind
     private const float JostleNear = 0.7f;
     private const float JostleFar = 1.1f;
     private const float JostleSeconds = 1.5f;
+
+    /// <summary>
+    /// 体当たりの危害の物差し [m/s]: 与えられた速さの 2 乗（自分の体が受けたエネルギー）で上がり、この速さで 6 割。歩く店員が横から押されて転び始める速さ（<c>CrowdGaitProbe</c>: 0.6 で 0/5、1.0 で 2/5）なので、
+    /// 肩が触れた（0.2）はほとんど気にならず、転ぶほど突き飛ばされれば席に掛けていて転ばなくても腹が立つ。
+    /// </summary>
+    private const float BumpScale = 1f;
 
     /// <summary>自分の皿がこれだけ [m] 動いたら食事の邪魔（ここから <see cref="DishRuin"/> で台無し。0.2 m までは自分の手が当たったくらい）。</summary>
     private const float DishNudge = 0.2f;
@@ -176,6 +185,8 @@ public sealed class CrowdMind
     private float _dishJostle;
     private int _dishJostler = -1;
     private int _offender = -1;
+    private float _blame;
+    private float _bumpFelt;
     private bool _stood = true;
     private Vector3? _dish;
     private Vector3 _dishHome;
@@ -242,7 +253,7 @@ public sealed class CrowdMind
     {
         if (partner._felt > 0f && partner._offender >= 0)
         {
-            _offender = partner._offender;
+            Blame(partner._felt, partner._offender);
             Grudge = Math.Clamp(Grudge + (_role.Temper * partner._felt), 0f, 1f);
         }
     }
@@ -324,6 +335,8 @@ public sealed class CrowdMind
             }
         }
 
+        _blame *= MathF.Exp(-dt / GrudgeSeconds);
+
         // 殴られた。
         var sting = 1f - MathF.Exp(-MathF.Max(0f, sense.Hurt - _hurt) / PainScale);
         _hurt = sense.Hurt;
@@ -334,6 +347,14 @@ public sealed class CrowdMind
         _stood = sense.Standing;
         _carrying = IsWaiter && sense.Holding;
         Blame(harm, _jostler);
+
+        // 体当たりされた（転ばなくても、強ければ。同じ体当たりは 1 度だけ感じる）。
+        var bump = 1f - MathF.Exp(-(sense.Bump * sense.Bump) / (BumpScale * BumpScale));
+        _bumpFelt *= MathF.Exp(-dt / JostleSeconds);
+        var bumped = MathF.Max(0f, bump - _bumpFelt);
+        _bumpFelt += bumped;
+        Blame(bumped, sense.BumpBy);
+        harm += bumped;
 
         // 自分の皿を払い落とされた（皿のそばにいた選手のせい。ほかの人が動かした・遠くから物が飛んできたのは、誰のせいとも分からない）。
         _dishJostle *= MathF.Exp(-dt / JostleSeconds);
@@ -364,7 +385,23 @@ public sealed class CrowdMind
     /// <summary>選手の胸までの水平のずれから、体か手が触れている度合い（1 = 触れる近さ、0 = 届かない）。</summary>
     private static float Touching(Vector3 offset) => Math.Clamp((JostleFar - Flat(offset).Length()) / (JostleFar - JostleNear), 0f, 1f);
 
-    private void Blame(float harm, int by) => _offender = harm > 0f && by >= 0 ? by : _offender;
+    /// <summary>危害を誰のせいにするか: いちばん大きな危害（時間で薄れる）を加えた人。後から別の選手の肩が触れたくらいでは、恨む相手は変わらない。</summary>
+    private void Blame(float harm, int by)
+    {
+        if (harm <= 0f || by < 0)
+        {
+            return;
+        }
+
+        if (by == _offender)
+        {
+            _blame += harm;
+        }
+        else if (harm >= _blame)
+        {
+            (_offender, _blame) = (by, harm);
+        }
+    }
 
     /// <summary>掛けている客の皿が動いた度合い（0 = もとの所か、手が当たったくらい・1 = 台無し）。自分の皿は、始めにいちばん近い皿。</summary>
     private float DishMoved(in CrowdSense sense)

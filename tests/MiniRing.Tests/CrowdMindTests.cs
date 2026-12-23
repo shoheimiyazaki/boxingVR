@@ -219,6 +219,33 @@ public sealed class CrowdMindTests
         Assert.AreEqual(0, meek.Shoves);
     }
 
+    /// <summary>
+    /// 体当たりは、与えられた速さで連続に効く: 肩が触れたくらいでは食べ続け、転ぶほどの体当たりなら転ばなくても（席に掛けていても）腹を立てて立つ。同じ体当たりは 1 度だけ感じ、
+    /// 後から別の選手の肩が触れても、恨む相手は変わらない。
+    /// </summary>
+    [TestMethod]
+    public void BodyCheck_AngersBySpeedGiven_AndTheBrushOfAnotherDoesNotShiftTheBlame()
+    {
+        Vector3[] near = [new(0.5f, 1.3f, 0.4f), new(0f, 1.3f, 0.7f)];
+        CrowdMind Bumped(float speed, float seconds)
+        {
+            var mind = Mind(Guest);
+            _ = Run(mind, Sense(Vector3.Zero, near, Still), 0.1f);
+            _ = Run(mind, Sense(Vector3.Zero, near, Still) with { Bump = speed, BumpBy = 1 }, seconds);
+            return mind;
+        }
+
+        float[] speeds = [0f, 0.2f, 0.6f, 1f, 2f];
+        var grudges = speeds.Select(v => Bumped(v, 0.05f).Grudge).ToArray();
+        Assert.IsTrue(grudges.Zip(grudges.Skip(1)).All(p => p.Second > p.First), $"強い体当たりほど腹が立つ: {string.Join(" ", grudges)}");
+        Assert.IsTrue(Bumped(0.2f, 0.05f).Seated, "肩が触れたくらいでは食べ続ける");
+        var hard = Bumped(1.5f, 0.05f);
+        Assert.IsFalse(hard.Seated, "強い体当たりで立つ");
+        Assert.IsLessThan(1.2f * hard.Grudge, Bumped(1.5f, 0.3f).Grudge, "続く 1 度の体当たりを、毎歩数え直さない");
+        _ = Run(hard, Sense(Vector3.Zero, near, Still) with { Bump = 0.2f, BumpBy = 0 }, 0.05f);
+        Assert.AreEqual(1, hard.Offender, "肩が触れただけの別の選手のせいにしない");
+    }
+
     /// <summary>腹を立てた客は、危害を加えた選手だけを突き飛ばす（近くにいる別の選手には手を出さない）。倒れた相手には手を出さない。</summary>
     [TestMethod]
     public void AngryDiner_ShovesTheOneWhoDidIt()
