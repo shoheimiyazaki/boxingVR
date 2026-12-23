@@ -1007,7 +1007,7 @@ public sealed class GroundStriker : IFighterControl
     public FighterCommand Read(in FighterSense sense, float dt)
     {
         var basis = Inner.Read(sense, dt);
-        if (!GroundStrike.Applies(sense))
+        if (!GroundStrike.Applies(sense) || Inner is BoxerBot { } bot && bot.ClawsGround(sense))
         {
             _ground.Cancel();
             return Last = basis;

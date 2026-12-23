@@ -9,6 +9,9 @@ internal sealed class ClawBot(BotStats stats)
     private readonly ClawMotion[] _arms = [new(), new()];
     private int _strokeCount;
 
+    /// <summary>どちらかの鎌を振っている最中か（観戦・集計用）。</summary>
+    internal bool Swinging => _arms[0].Active || _arms[1].Active;
+
     /// <summary>狙いごとに溜まった重み（首・腕・胴。<see cref="BotStyle.ClawAimNeck"/>）。</summary>
     private readonly float[] _aimCredit = new float[4];
 
@@ -31,32 +34,39 @@ internal sealed class ClawBot(BotStats stats)
 
     public FighterCommand Read(FighterCommand basis, in FighterSense sense, float dt, BotStyle style)
     {
-        var to = sense.OpponentChest - sense.Self.Origin;
-        to.Y = 0f;
-        var distance = to.Length();
-        var forward = distance > 0.001f ? to / distance : sense.Self.Forward;
-        var range = sense.ArmReach + ClawSegment.Length * style.ClawReach;
-        var occupied = _arms[0].Active || _arms[1].Active;
-        _idle = occupied ? 0f : _idle + dt;
-        var kick = basis.LeftLeg is not null || basis.RightLeg is not null;
-        var ready = style.Attacks && !occupied && !kick && sense.OpponentAlive && distance < range + 0.10f && _idle >= style.ClawRest;
-        var side = (_strokeCount & 1) == 0 ? Hand.Right : Hand.Left;
+        // 倒れた相手（攻めてよい試合）も、立っている相手と同じ振りで斬る。違うのは狙う点と間合いの値だけ。
+        var ground = style.ClawGround >= 0.5f && GroundStrike.Applies(sense);
+        var prey = sense.OpponentAlive || ground;
         if (_nextAim < 0)
         {
             _nextAim = NextAim(style);
         }
 
+        var aim = Aim(sense, _nextAim) + new Vector3(0f, style.ClawAimLift * sense.ArmReach, 0f) + (sense.OpponentVelocity * style.ClawLead);
+        var to = (ground ? aim : sense.OpponentChest) - sense.Self.Origin;
+        to.Y = 0f;
+        var distance = to.Length();
+        var forward = distance > 0.001f ? to / distance : sense.Self.Forward;
+        var range = sense.ArmReach + ClawSegment.Length * (ground ? style.ClawGroundReach : style.ClawReach);
+        var occupied = _arms[0].Active || _arms[1].Active;
+        _idle = occupied ? 0f : _idle + dt;
+        var kick = basis.LeftLeg is not null || basis.RightLeg is not null;
+        var side = (_strokeCount & 1) == 0 ? Hand.Right : Hand.Left;
+        // 重ねる振り: 次に振る腕が空いていて、もう片方の振りの残りが ClawOverlap を切ったら始める（0 なら両腕が構えへ戻ってから）。
+        var free = !occupied || (!_arms[(int)side].Active && _arms[1 - (int)side].Remaining < style.ClawOverlap);
+        var ready = style.Attacks && free && !kick && prey && distance < range + 0.10f + (style.ClawEarly * sense.ArmReach) && (occupied || _idle >= style.ClawRest);
         _nextDraw ??= NextDraw(style);
         _nextCut ??= NextCut(style);
         var draw = _nextDraw.Value;
         // 円柱の軸は相手の体の軸（胸 → 頭）。首・腕・胴のどれを狙っても同じ軸の取り方。
         var bodyAxis = sense.OpponentHead - sense.OpponentChest;
         ClawCylinder? cylinder = _nextCut.Value && bodyAxis.LengthSquared() > 1e-6f ? new ClawCylinder(Vector3.Normalize(bodyAxis), style.ClawCutPoint, style.ClawCutAfter) : null;
-        var aim = Aim(sense, _nextAim) + new Vector3(0f, style.ClawAimLift * sense.ArmReach, 0f);
-        var left = _arms[0].Read(Hand.Left, ready && side == Hand.Left, true, sense, aim, dt, style.ClawDriveSeconds, style.ClawWindup, draw, cylinder);
-        var right = _arms[1].Read(Hand.Right, ready && side == Hand.Right, true, sense, aim, dt, style.ClawDriveSeconds, style.ClawWindup, draw, cylinder);
+        var track = style.ClawTrack >= 0.5f;
+        var left = Swing(Hand.Left, sense);
+        var right = Swing(Hand.Right, sense);
         if (ready)
         {
+            _aims[(int)side] = _nextAim;
             _strokeCount++;
             _nextAim = NextAim(style);
             _nextDraw = NextDraw(style);
@@ -72,6 +82,14 @@ internal sealed class ClawBot(BotStats stats)
             right = !_arms[1].Active ? right with { TargetLocal = right.TargetLocal - (Vector3.UnitZ * (pull * _arms[0].Swing)) } : right;
         }
 
+        HandCommand Swing(Hand hand, in FighterSense s)
+        {
+            var arm = _arms[(int)hand];
+            // 溜めの間に合わせ直す狙いは、その腕が振り始めた時に選んだ狙い（次の狙いに変わらない）。
+            var target = track && arm.Loading ? aim + Aim(s, _aims[(int)hand]) - Aim(s, _nextAim) : aim;
+            return arm.Read(hand, ready && side == hand, true, s, target, dt, style.ClawDriveSeconds, style.ClawWindup, draw, cylinder, style.ClawLoad, style.ClawRecover, track);
+        }
+
         var driving = _arms[0].Driving || _arms[1].Driving;
         left = _arms[0].Driving ? left with { Spring = style.ClawSpring } : left;
         right = _arms[1].Driving ? right with { Spring = style.ClawSpring } : right;
@@ -81,13 +99,28 @@ internal sealed class ClawBot(BotStats stats)
             Right = right,
             FaceDirection = forward,
             TwistBias = kick ? basis.TwistBias : 0f,
-            MoveWorld = style.Attacks && sense.OpponentAlive && !occupied && !ready && !kick
-                ? forward * Math.Clamp((distance - range * 0.85f) / (range * 0.28f), -0.38f, 1f)
+            MoveWorld = style.Attacks && prey && !kick
+                ? Walk(occupied || ready ? style.ClawChase : 1f)
                 : style.Attacks ? Vector3.Zero : basis.MoveWorld,
-            Step = driving && !kick ? forward * style.ClawStep : Vector3.Zero,
-            HeadOffset = Stance(sense.ArmReach),
+            Step = kick ? Vector3.Zero : driving ? forward * style.ClawStep : style.Attacks && prey && distance > range ? forward * style.ClawDash : Vector3.Zero,
+            HeadOffset = ground ? new Vector3(0f, -sense.ArmReach * style.ClawGroundSink, 0f) : Stance(sense.ArmReach),
         };
+
+        // 間合いへ詰める（近すぎれば下がる）歩みと、届く間合いで横へ回る歩み。
+        Vector3 Walk(float share)
+        {
+            var walk = forward * (share * Math.Clamp((distance - range * 0.85f) / (range * 0.28f), -style.ClawBack, 1f));
+            if (style.ClawCircle > 0f && distance < range * 1.2f)
+            {
+                walk += Vector3.Cross(Vector3.UnitY, forward) * (style.ClawCircle * side.LocalSide());
+            }
+
+            return walk;
+        }
     }
+
+    /// <summary>腕ごとの、いまの振りの狙い（<see cref="Aim"/> の番号）。</summary>
+    private readonly int[] _aims = new int[2];
 
     /// <summary>
     /// 次の狙いを重みの比で選ぶ（重み付きの順番回し: 各狙いに重みを足し、いちばん溜まった狙いを選んで合計を引く。乱数を使わない）。

@@ -282,6 +282,9 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     private Vector3 _kickAimWorld;
     public KickTechnique? CurrentKick => _kick;
 
+    /// <summary>四足の鎌を振っている最中か（観戦・集計用。四足でなければ偽）。</summary>
+    internal bool ClawSwinging => _claws?.Swinging == true;
+
     public BotStyle Style { get; }
 
     public BotStats Stats { get; } = new();
@@ -330,6 +333,9 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         return command;
     }
 
+    /// <summary>倒れた相手を、四足の鎌の振り（<see cref="ClawBot"/>）で攻めるか（<see cref="BotStyle.ClawGround"/>）。真なら <see cref="GroundStriker"/> は指令を差し替えない。</summary>
+    internal bool ClawsGround(in FighterSense sense) => sense.SelfBuild?.FourLegged == true && Style.ClawGround >= 0.5f && GroundStrike.Applies(sense);
+
     private FighterCommand ReadCore(in FighterSense sense, float dt)
     {
         var fourLegged = sense.SelfBuild?.FourLegged == true;
@@ -354,6 +360,13 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
         var headLocal = sense.SelfHead == default ? new Vector3(0f, 0.3f * reach, 0f) : self.WorldToLocal(sense.SelfHead);
 
         _recentDamage *= MathF.Exp(-dt / 1.678f); // 時定数 1.678 s（人形の単位の 1 s を相似で換算）
+        if (!sense.OpponentAlive && ClawsGround(sense))
+        {
+            ResetActions();
+            _claws ??= new ClawBot(Stats);
+            return _claws.Read(new FighterCommand(Vector3.Zero, dir, default, default), sense, dt, Style);
+        }
+
         if (!sense.OpponentAlive)
         {
             ResetActions();

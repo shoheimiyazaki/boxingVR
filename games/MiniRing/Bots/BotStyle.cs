@@ -493,6 +493,49 @@ public sealed record BotStyle
     /// 鎌の振り抜きの間に、体の動き（胴・脚のバネ）を拳へ移す割合（<see cref="HandCommand.Spring"/>、教育の値: 2026-11-25）。既定 0。
     /// </summary>
     public float ClawSpring { get; init; }
+
+    // ── 四足・多足の狩りの攻め（2026-12-23、docs/BOT_PDCA.md「多足の狩りを攻撃的に」）。どれも入力の側の値で、既定は今までの動きのまま。
+
+    /// <summary>鎌を振っている間も相手へ詰め続ける割合 0..1（歩く指令）。0 は振る間は足を止める（それまでの動き）。下がる相手に刃が届く。既定 0。</summary>
+    public float ClawChase { get; init; }
+
+    /// <summary>左右の鎌を重ねる割合 0..0.8: 片方の振りの残りがこの割合を切ったら、もう片方を振り始める。0 は構えへ戻りきってから（それまでの動き）。既定 0。</summary>
+    public float ClawOverlap { get; init; }
+
+    /// <summary>溜めの間、狙いを相手の今の位置へ合わせ直すか（0 / 1、0.5 以上で合わせる）。振り抜きに入ったら変えない。既定 0（振り始めの狙いのまま）。</summary>
+    public float ClawTrack { get; init; }
+
+    /// <summary>相手の見えている速さで、何秒先の位置を狙うか [s]。既定 0。</summary>
+    public float ClawLead { get; init; }
+
+    /// <summary>間合いの外から振り始める距離 [腕の長さ]（溜めの間に詰める見込み）。既定 0。</summary>
+    public float ClawEarly { get; init; }
+
+    /// <summary>届かない間、脚のバネを相手へ放って飛び込む割合 0..1（<see cref="FighterCommand.Step"/>。エネルギーは脚が貯めた分だけ）。既定 0。</summary>
+    public float ClawDash { get; init; }
+
+    /// <summary>近すぎるときに下がる歩みの上限 0..1。既定 0.38（それまでの値）。</summary>
+    public float ClawBack { get; init; } = 0.38f;
+
+    /// <summary>届く間合いで、相手のまわりを横へ回る歩みの割合 0..1（向きは振るたびに、次に振る鎌の側へ替わる）。既定 0。</summary>
+    public float ClawCircle { get; init; }
+
+    /// <summary>鎌の溜めの長さ [s]。既定 0.27（それまでの値）。</summary>
+    public float ClawLoad { get; init; } = 0.27f;
+
+    /// <summary>鎌の戻りの長さ [s]。既定 0.32（それまでの値）。</summary>
+    public float ClawRecover { get; init; } = 0.32f;
+
+    /// <summary>
+    /// 倒れた相手（レフェリーのいない試合）を、立っている相手と同じ鎌の振りで攻めるか（0.5 以上）。0 は人と同じ拳・踏みつけ（<see cref="GroundStrike"/>、それまでの動き）。既定 0。
+    /// </summary>
+    public float ClawGround { get; init; }
+
+    /// <summary>倒れた相手への間合い: 腕の長さに足す、鎌の長さの割合（<see cref="ClawReach"/> の倒れた相手の版。狙う点までの水平距離）。既定 0.1。</summary>
+    public float ClawGroundReach { get; init; } = 0.1f;
+
+    /// <summary>倒れた相手を斬る間、体を沈める量 [腕の長さ]。既定 0.3。</summary>
+    public float ClawGroundSink { get; init; } = 0.3f;
     /// <summary>Kick goal cycle duration in seconds.</summary>
     public float KickDuration { get; init; } = 1.175f;
     /// <summary>
@@ -779,6 +822,19 @@ public sealed record BotStyle
             ClawPull = Range(ClawPull, 0f, 0.6f, 0f),
             ClawStep = Unit(ClawStep),
             ClawSpring = Unit(ClawSpring),
+            ClawChase = Unit(ClawChase),
+            ClawOverlap = Range(ClawOverlap, 0f, 0.8f, 0f),
+            ClawTrack = Unit(ClawTrack),
+            ClawLead = Range(ClawLead, 0f, 1f, 0f),
+            ClawEarly = Range(ClawEarly, 0f, 2f, 0f),
+            ClawDash = Unit(ClawDash),
+            ClawBack = Range(ClawBack, 0f, 1f, 0.38f),
+            ClawCircle = Unit(ClawCircle),
+            ClawLoad = Range(ClawLoad, 0.08f, 1f, 0.27f),
+            ClawRecover = Range(ClawRecover, 0.08f, 1f, 0.32f),
+            ClawGround = Unit(ClawGround),
+            ClawGroundReach = Range(ClawGroundReach, -0.8f, 1f, 0.1f),
+            ClawGroundSink = Range(ClawGroundSink, 0f, 1f, 0.3f),
             KickDuration = Range(KickDuration, 0.6714f, 2.014f, 1.175f),
             KickRangeFit = Range(KickRangeFit, 0f, 4f, 0f),
             BreakLikes = (BreakLikes ?? new Dictionary<string, float>()).ToDictionary(p => p.Key, p => NonNegative(p.Value)),
