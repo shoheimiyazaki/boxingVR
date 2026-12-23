@@ -2055,6 +2055,7 @@ public sealed partial class Fighter
         UpdateStamina(dt);
         StepProfile.End(StepProfile.Slot.FighterStamina, staminaStart);
         UpdateCirculation(dt);
+        UpdateBrainBalance(dt); // 脳の働きの不足 → 感じる鉛直・重心の速さ（Fighter.BrainBalance.cs、既定は切）
         RelaxDeadGrips(dt);
         StrainLigaments(dt); // 前の物理の歩で関節の制限が受けた荷重で靭帯を伸ばす
         UpdateCord(dt);
@@ -2274,7 +2275,7 @@ public sealed partial class Fighter
     /// まで抜けると <see cref="FighterTuning.FaintSag"/> だけ腰が落ち、それより抜けると膝立ち・座り込み・床へと連続に下がる。
     /// 倒れている間も、立っている間も、体はいつもこの高さまで立とうとする。
     /// </summary>
-    public float StandReach => StandReachAt(Tone);
+    public float StandReach => MathF.Min(StandReachAt(Tone), SteadyReach);
 
     /// <summary>体の張り <paramref name="tone"/> で腰を上げられる高さ（<see cref="StandReach"/> の式）。</summary>
     private float StandReachAt(float tone)

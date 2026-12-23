@@ -83,6 +83,9 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     /// </summary>
     public float? Settle { get; init; }
 
+    /// <summary>体の調整値の差し替え（<c>--tune 名前=値,…</c>、<see cref="TuningOverride"/>。実験の見た目を既定と並べる）。null なら既定の体。</summary>
+    public FighterTuning? Tuning { get; init; }
+
     /// <summary>両コーナーを団体の場に重ねる。<c>--ring</c> で場を決めたなら、団体の既定の場の代わりにそれを使う（コーナーから始めるのは同じ）。<c>--venue</c> の会場を置く。</summary>
     private BoxingCorners Staged(BoxingCorners corners)
     {
@@ -205,7 +208,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         corners = editCorners?.Invoke(corners) ?? corners; // ドリルの動画: 檻の中央から始めるなど
         var redRing = redCharacter?.HudName ?? BotNames.RingNameOf(red.Name);
         var blueRing = blueCharacter?.HudName ?? BotNames.RingNameOf(blue.Name);
-        using var game = new BoxingGame(seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
+        using var game = new BoxingGame(Tuning, seed: seed, corners: corners, rules: _rules ?? rules, mood: _org.ArenaMood);
         game.StageSupersample = StageSupersample;
         game.FlatBodies = Bare; // 見る AI 向け: 単色の体・傷だけ黄・部屋なし（描くだけ）
         setup?.Invoke(game);
@@ -501,7 +504,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (replayGame is null)
                         {
                             var replayCorners = Staged(WithCharacters(Corners(red, blue, seed, redWear, blueWear, redWeapon, blueWeapon, s => blue.Create(s), s => red.Create(s), referee), redCharacter, blueCharacter));
-                            replayGame = new BoxingGame(seed: seed, corners: replayCorners, rules: _rules, mood: _org.ArenaMood);
+                            replayGame = new BoxingGame(Tuning, seed: seed, corners: replayCorners, rules: _rules, mood: _org.ArenaMood);
                             replayGame.StageSupersample = StageSupersample;
                             setup?.Invoke(replayGame);
                         }

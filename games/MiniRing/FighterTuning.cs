@@ -1050,6 +1050,27 @@ public sealed record FighterTuning
     /// </summary>
     public float KnockoutConsciousness { get; init; } = 0.3f;
 
+    /// <summary>
+    /// 脳の働きと釣り合い（実験、<c>Fighter.BrainBalance.cs</c>）: 感じる鉛直の誤差の大きさ（標準偏差）[rad]、脳の働きの不足（1 − 意識）1 あたり。0 で切。
+    /// 健康な人が目を閉じて感じる鉛直の誤差は 1〜2°。
+    /// </summary>
+    public float BrainSway { get; init; }
+
+    /// <summary>感じる鉛直がさまよう時定数 [s]（<see cref="BrainSway"/>）。</summary>
+    public float BrainSwaySeconds { get; init; } = 0.5f;
+
+    /// <summary>重心の速さを感じる遅れ [s]、脳の働きの不足 1 あたり。0 で遅れない。</summary>
+    public float BrainBalanceLag { get; init; }
+
+    /// <summary>重心の揺れ（2σ）を収める支えの半分の長さの、足の裏（かかと〜つま先）の半分に対する割合（前後に開いた足の分だけ 1 より大きい）。</summary>
+    public float BrainStanceShare { get; init; } = 1f;
+
+    /// <summary>支えの外へ流れた体を取り戻せる距離（<see cref="SupportRecovery"/>）を、脳の働きの不足 1 あたり奪う割合。0 で切。</summary>
+    public float BrainRecoveryLoss { get; init; }
+
+    /// <summary>脳しんとうが本人の見え（読みの遅れ・ぶれ）を奪う割合（脳しんとう 1 あたり）。0 で切。</summary>
+    public float BrainSightLoss { get; init; }
+
     /// <summary>意識がこの値を下回ると張りは 0（全身の力が抜けて床に伸びる）。</summary>
     public float LimpConsciousness { get; init; } = 0.12f;
 
