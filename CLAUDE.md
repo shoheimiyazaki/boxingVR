@@ -136,7 +136,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 | `docs/commentary/README.md` | 動画の語りの LLM 向け説明書: 型（テレビの実況＋解説・一人実況・心の声）× 役 × 個性の層と組み合わせ（`docs/TV_BROADCAST.md` が中継の道具） |
 | `docs/BREAK_ROUTINE.md` | ラウンドの間の休みの選手の動作（水を飲む・汗を拭く・スマホ・電話・深呼吸…）: 目標の経路・選び方・小物（ボクセルの物）・近道 |
 | `docs/VFC.md` / `docs/plans/VFC_PLAN.md` | VFC（Voxel Fighting Championship、何でもありの団体）: ダウンを取らない・決着は死か意識を失って倒れたまま 10 カウント（2026-12-17、レフェリー無しで数える間も打てる）・5R で決着がつかなければ引き分け・休みに前線の再生で速く治る（WVC はほぼ治らない、IVF は標準）・六角形の金網の檻。団体の違いは `games/MiniRing.Arena/Orgs/<id>.json`（見せ方と試合の決まり）、撮影は `--org vfc`・札の `"org"` |
-| `docs/ORGS.md` | 3 団体（WVC・VFC・IVF）の決まり・出場の条件・階級と計量・王座とランキングの比べと、記録（`Orgs/standings/`）・道具（`weighin`・`rankings`・`title`）。IVF = 階級制のボクシング団体（3 ノックダウン制） |
+| `docs/ORGS.md` | 4 団体（WVC（2 部門）・VFC・IVF・VKF）の決まり・出場の条件・階級と計量・王座とランキングの比べと、記録（`Orgs/standings/`）・道具（`weighin`・`rankings`・`title`）。IVF = 階級制のボクシング団体（3 ノックダウン制） |
 | `docs/KENDO.md` | VKF（剣道の団体）: 有効打突の決まり（`PointRules`: 的・刃筋・勢い・相打ち・反則・延長）・コートの白線・防具・竹刀のしなり・型を竹刀に合わせた記録・残り |
 | `docs/RANKING.md` | 4 団体の 100 位までのランキング（種から作った 720 人・癖・トーナメント → 順位決定戦 → 総当たり → 王座戦 `rankleague`・記録）と、ゲームモード「ランキング挑戦」（鍛えたボットで王者まで勝ち抜く・`rankleague climb`） |
 | `docs/WEAPON_CATALOG.md` | 武器カタログ 120 本（形と材質だけのファイル・`catalog:<id>` で握る・`weapons` コマンド・足し方） |
