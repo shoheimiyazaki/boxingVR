@@ -23,11 +23,7 @@ internal static class WeaponMoveDrill
     /// <summary><paramref name="ids"/> の武器 × その種類の技を、子のプロセス <c>--workers</c> 本に分けて測る（<c>--shard</c> は子の側）。</summary>
     public static int Run(IReadOnlyList<string> ids, Options o)
     {
-        var jobs = ids.SelectMany(id => MovesOf(id).Select(move => (Weapon: id, Move: move))).ToList();
-        if (o.Get("move") is { } only)
-        {
-            jobs = [.. jobs.Where(j => only.Split(',').Contains(j.Move))];
-        }
+        var jobs = Jobs(ids, o.Get("move"));
 
         var seeds = o.Int("bouts", 2, min: 1);
         if (o.Get("video") is { } video)
@@ -70,6 +66,10 @@ internal static class WeaponMoveDrill
         return 0;
     }
 
+    /// <summary>武器 × その種類の技（<paramref name="only"/> は技の名前をカンマで並べたもの。null なら全部）。</summary>
+    internal static List<(string Weapon, string Move)> Jobs(IReadOnlyList<string> ids, string? only) =>
+        [.. ids.SelectMany(id => MovesOf(id).Select(move => (Weapon: id, Move: move))).Where(j => only is null || only.Split(',').Contains(j.Move))];
+
     private static IReadOnlyList<string> MovesOf(string id) => WeaponMovesets.FamilyOf(WeaponLibrary.Get(id).Kind) is { } f ? [.. f.Moves.Keys, .. f.Base.Keys] : [];
 
     private static List<MoveTrial> Workers(IReadOnlyList<string> ids, Options o, int workers)
@@ -111,7 +111,7 @@ internal static class WeaponMoveDrill
             hit.Count > 0 ? hit.Average(t => t.Momentum) : 0f, all.Average(t => t.Cells), all.Average(t => t.Self), all.Sum(t => t.Lost), all.Average(t => t.From), all.Average(t => t.Nearest), all.Average(t => t.Gap), all.Average(t => t.Seconds), all[0].Plan, all.Sum(t => t.Abandoned));
     }
 
-    private static MoveTrial One(string weapon, string move, int seed, Action<BoxingGame, float, bool>? afterStep = null)
+    internal static MoveTrial One(string weapon, string move, int seed, Action<BoxingGame, float, bool>? afterStep = null, FighterTuning? tuning = null)
     {
         var kind = WeaponLibrary.Get(weapon).Kind;
         var body = CharacterRoster.Get(BodyId).Build;
@@ -126,7 +126,7 @@ internal static class WeaponMoveDrill
         };
         var twoHanded = Weapon.CanTwoHand(kind) && Weapon.HandlingOf(kind) != WeaponKind.WoodenClub;
         SwordsmanBot? sword = null;
-        using var game = new BoxingGame(seed: seed, corners: new BoxingCorners("stand", _ => new PassiveControl(),
+        using var game = new BoxingGame(tuning, seed: seed, corners: new BoxingCorners("stand", _ => new PassiveControl(),
             s => FormSwordsman.Bot(kind, s, BodyReach, FighterTuning.Default, style) is var bot && (sword = (SwordsmanBot)bot.Armed) is not null ? bot : throw new InvalidOperationException(),
             PlayerWeapon: kind, PlayerTwoHanded: twoHanded, PlayerWear: twoHanded ? HandWear.Glove : HandWear.Shield) { PlayerBody = body, CpuBody = target }.StartingAtCorners());
         var (finished, self, cells) = (float.MaxValue, 0, 0);

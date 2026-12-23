@@ -1715,6 +1715,12 @@ public sealed partial class Fighter
     /// <summary>その手が武器を握っている所（武器のローカル X）。滑っている・握っていなければ null（棒のように握りを滑らせられる武器の調べもの用）。</summary>
     internal float? GripX(Hand hand) => _arms[(int)hand].GripX;
 
+    /// <summary>その手が握った武器を今つかんでいる（滑らせていない・添えに向かっている最中でない。調べもの用）。</summary>
+    internal bool GripsWeapon(Hand hand) => _arms[(int)hand].Gripping && !_arms[(int)hand].Glove;
+
+    /// <summary>その手の前腕の角速度 [rad/s]（ワールド。調べもの用）。</summary>
+    internal Vector3 ForearmSpin(Hand hand) => _world.GetState(_arms[(int)hand].Forearm).AngularVelocity;
+
     /// <summary>その手に手首の筋肉（角度のサーボ）が付いている（両手で握った棒では外れている。調べもの用）。</summary>
     internal bool HasWristServo(Hand hand) => _arms[(int)hand].HasWrist;
 

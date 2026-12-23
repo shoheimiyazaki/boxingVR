@@ -94,7 +94,7 @@ internal static class WeaponExcitementLab
         if (o.Get("only") is { } only)
         {
             var p = only.Split(':');
-            pairs.Add((WithOverlay(CharacterRoster.Get(p[0]), o.Get("overlay")), WithOverlay(CharacterRoster.Get(p[1]), o.Get("overlay"))));
+            pairs.Add((WithOverlay(Named(p[0]), o.Get("overlay")), WithOverlay(Named(p[1]), o.Get("overlay"))));
         }
         else
         {
@@ -164,6 +164,20 @@ internal static class WeaponExcitementLab
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// 名簿の人。<c>id@武器</c>（<c>daichi@naginata</c>・<c>daichi@jo</c>）なら、その体のまま別の武器（種類の名前か武器カタログの id）を持たせる:
+    /// 教育は前の武器のためのものなので外し、武器の教科書のまま。名前（記録のファイル名・表）は書いた通り。
+    /// </summary>
+    internal static FighterCharacter Named(string name)
+    {
+        if (name.Split('@') is not [var id, var weapon])
+        {
+            return CharacterRoster.Get(name);
+        }
+
+        return CharacterRoster.Get(id) with { Id = name, Weapon = CharacterRoster.ParseWeaponName(weapon), Education = CharacterEducation.Empty };
     }
 
     /// <summary>
