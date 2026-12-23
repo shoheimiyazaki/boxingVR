@@ -22,15 +22,15 @@ internal static class WeaponMoveDrill
 
     /// <summary>
     /// 教科書を変えずに試す値（調べ物用）: <c>--lag</c>・<c>--lead</c>（<see cref="Motion.SwingPacing"/> の、経路の上の遅れを待たない時間と区間）と
-    /// <c>--tempo</c>（型の時計の倍率、<see cref="Motion.FormTune.Tempo"/>）。null は教科書のまま。
+    /// <c>--tempo</c>（型の時計の倍率、<see cref="Motion.FormTune.Tempo"/>）・<c>--reach</c>（間合いのずれ [m]、<see cref="Motion.FormTune.Reach"/>）。null は教科書のまま。
     /// </summary>
-    private sealed record Trying(float? Lag, float? Lead, float? Tempo)
+    private sealed record Trying(float? Lag, float? Lead, float? Tempo, float? Reach)
     {
-        private static readonly string[] Names = ["lag", "lead", "tempo"];
+        private static readonly string[] Names = ["lag", "lead", "tempo", "reach"];
 
-        public static Trying From(Options o) => new(Value(o, "lag"), Value(o, "lead"), Value(o, "tempo"));
+        public static Trying From(Options o) => new(Value(o, "lag"), Value(o, "lead"), Value(o, "tempo"), Value(o, "reach"));
 
-        private static float? Value(Options o, string name) => o.Get(name) is null ? null : o.Float(name, 0f, min: 0f);
+        private static float? Value(Options o, string name) => o.Get(name) is null ? null : o.Float(name, 0f);
 
         /// <summary>子のプロセスへ渡す引数。</summary>
         public static IEnumerable<string> Args(Options o) => Names.Where(n => o.Get(n) is not null).SelectMany(n => new[] { "--" + n, o.Get(n)! });
@@ -38,11 +38,11 @@ internal static class WeaponMoveDrill
         public WeaponStyle On(WeaponStyle style, string move) => style with
         {
             Pacing = style.Pacing is { } p ? p with { Lag = Lag ?? p.Lag, Lead = Lead ?? p.Lead } : null,
-            Forms = Tempo is { } tempo ? new Dictionary<string, Motion.FormTune> { [move] = new(Tempo: tempo) } : style.Forms,
+            Forms = Tempo is not null || Reach is not null ? new Dictionary<string, Motion.FormTune> { [move] = new(Tempo: Tempo ?? 1f, Reach: Reach ?? 0f) } : style.Forms,
         };
     }
 
-    private static Trying _trying = new(null, null, null);
+    private static Trying _trying = new(null, null, null, null);
 
     /// <summary><paramref name="ids"/> の武器 × その種類の技を、子のプロセス <c>--workers</c> 本に分けて測る（<c>--shard</c> は子の側）。</summary>
     public static int Run(IReadOnlyList<string> ids, Options o)
