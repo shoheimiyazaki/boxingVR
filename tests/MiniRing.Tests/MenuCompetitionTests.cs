@@ -122,7 +122,8 @@ public sealed class MenuCompetitionTests
     public void Mode_PracticeCyclesTheRules_TournamentsComeFromTheOrgFiles()
     {
         var state = AtMode();
-        Assert.AreEqual(Organizations.All.Count + 2, state.ModeRows, "practice + one row per org file + back");
+        var sections = Organizations.All.Values.Sum(o => o.Sections.Count);
+        Assert.AreEqual(sections + 2, state.ModeRows, "practice + one row per org section + back");
         Assert.IsNull(state.ModeAt(0)!.Org, "practice starts with the standard rules");
         state.Apply(Dir(x: 1));
         Assert.AreEqual(state.Organizations[0], state.ModeAt(0)!.Org);
@@ -130,7 +131,7 @@ public sealed class MenuCompetitionTests
         state.Apply(Dir(x: -1));
         Assert.IsNull(state.ModeAt(0)!.Org);
         CollectionAssert.AreEquivalent(Organizations.All.Keys.ToList(),
-            Enumerable.Range(1, Organizations.All.Count).Select(r => state.ModeAt(r)!.Org!.Id).ToList());
+            Enumerable.Range(1, sections).Select(r => state.ModeAt(r)!.Org!.Id).Distinct().ToList());
         Assert.IsNull(state.ModeAt(state.ModeRows - 1), "the last row goes back");
         state.Apply(Dir(y: -1));
         state.Apply(Confirm);

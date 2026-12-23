@@ -8,7 +8,7 @@
   "hudName": "ヌルラン",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "カザフスタンのボクサー",
+  "tagline": "カザフスタンのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.106, 0.106, 0.114],
@@ -85,12 +85,14 @@
   "education": {
     "style": {
       "Aggression": 0.209,
-      "Circling": 0.587,
+      "Circling": 1,
       "HeadMovement": 0.606,
       "DefenseRate": 0.771,
       "CounterRate": 1,
       "ExitAfterCombo": 0.611,
-      "AttackRange": 0.808
+      "AttackRange": 0.808,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

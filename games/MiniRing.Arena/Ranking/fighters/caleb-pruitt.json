@@ -1,39 +1,38 @@
 {
   "format": 1,
   "id": "caleb-pruitt",
-  "order": 2087,
+  "order": 2084,
   "org": "wvc",
-  "name": "ケイレブ・プルイット",
-  "reading": "ケイレブ プルイット",
+  "name": "ケイレブ・プルーイット",
+  "reading": "ケイレブ プルーイット",
   "hudName": "ケイレブ",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
-    "skin": [0.353, 0.227, 0.157],
-    "hair": [0.094, 0.082, 0.071],
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
     "hairstyle": "Full",
     "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.936,
-      "jaw": 1.035,
-      "noseWidth": 1.2,
-      "noseLength": 1.02,
-      "lips": 1.1,
-      "cheekbones": 1.41,
-      "faceWidth": 0.941
+      "nose": 1.04,
+      "jaw": 0.928,
+      "noseWidth": 1.1,
+      "noseLength": 0.993,
+      "cheekbones": 1.384,
+      "faceWidth": 0.932
     }
   },
   "face": {
     "parts": {
       "jaw": {
-        "jaw.3": 0.5,
+        "jaw.10": 0.5,
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.9": 1
+        "hair.8": 1
       },
       "beard": {},
       "eyes": {
@@ -43,11 +42,11 @@
         "brows.2": 1
       },
       "mouth": {
-        "mouth.9": 1
+        "mouth.8": 1
       },
       "nose": {
-        "nose.2": 0.6,
-        "nose.4": 0.4
+        "nose.1": 0.5,
+        "nose.2": 0.5
       },
       "ears": {
         "ears.1": 1
@@ -57,38 +56,39 @@
       }
     },
     "values": {
-      "nose": 0.936,
-      "jaw": 1.035,
-      "noseWidth": 1.2,
-      "noseLength": 1.02,
-      "lips": 1.1,
-      "cheekbones": 1.41,
-      "faceWidth": 0.941
+      "nose": 1.04,
+      "jaw": 0.928,
+      "noseWidth": 1.1,
+      "noseLength": 0.993,
+      "cheekbones": 1.384,
+      "faceWidth": 0.932
     },
-    "skin": [0.353, 0.227, 0.157],
-    "hair": [0.094, 0.082, 0.071],
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
     "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.1217,
-      "arms": 0.995,
-      "legs": 0.989,
-      "muscle": 0.9322
+      "height": 0.9578,
+      "arms": 0.976,
+      "legs": 1.046,
+      "muscle": 1.1846
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "champion",
+  "textbook": "slugger",
   "education": {
     "style": {
-      "Aggression": 1,
-      "Circling": 0.128,
-      "HeadMovement": 0.473,
-      "DefenseRate": 0.639,
-      "CounterRate": 0.765,
-      "ExitAfterCombo": 0.661,
-      "AttackRange": 1.199
+      "Aggression": 0.769,
+      "Circling": 1,
+      "HeadMovement": 0.185,
+      "DefenseRate": 0.319,
+      "CounterRate": 0.294,
+      "ExitAfterCombo": 0.147,
+      "AttackRange": 0.738,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null
@@ -98,9 +98,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 87,
-      "age": 23,
+      "generatorVersion": 2,
+      "index": 84,
+      "age": 21,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

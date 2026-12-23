@@ -198,6 +198,7 @@ internal static class Emblems
         ["wvc"] = WvcEmblem.Draw,
         ["vfc"] = VfcEmblem.Draw,
         ["ivf"] = IvfEmblem.Draw,
+        ["vkf"] = VkfEmblem.Draw,
     };
 
     /// <summary>紋章の id の一覧。</summary>

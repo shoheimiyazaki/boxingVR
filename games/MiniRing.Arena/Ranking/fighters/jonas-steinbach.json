@@ -8,7 +8,7 @@
   "hudName": "ヨナス",
   "origin": "ドイツ",
   "country": "germany",
-  "tagline": "ドイツのボクサー",
+  "tagline": "ドイツのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.569, 0.286, 0.157],
@@ -84,7 +84,9 @@
       "DefenseRate": 0.621,
       "CounterRate": 0.714,
       "ExitAfterCombo": 0.738,
-      "AttackRange": 1.09
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "アベル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.227, 0.165, 0.122],
@@ -82,13 +82,13 @@
   "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.182,
-      "Circling": 0.593,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.465,
-      "DefenseRate": 0.722,
+      "DefenseRate": 0.25,
       "CounterRate": 0.862,
-      "ExitAfterCombo": 0.563,
-      "AttackRange": 1.075,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8,
       "Southpaw": true
     },
     "vs": {},

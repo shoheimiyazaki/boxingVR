@@ -8,7 +8,7 @@
   "hudName": "ドミニク",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "鉄芯のステッキの使い手",
+  "tagline": "鉄芯のステッキの使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「溜め打ち」",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.125, 0.106, 0.09],
@@ -92,7 +92,10 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.831
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "pole-tame": 37.5
+      }
     }
   },
   "record": [

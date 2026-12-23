@@ -8,7 +8,7 @@
   "hudName": "ヘラルド",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "薙刀の使い手",
+  "tagline": "薙刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「往復薙ぎ」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.116
+      "Rest": 1.116,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "glaive-oufuku": 6
+      }
     }
   },
   "record": [

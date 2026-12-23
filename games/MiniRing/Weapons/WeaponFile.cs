@@ -58,6 +58,12 @@ public sealed record WeaponFile
     /// <summary>打つ端の X・Y（書かなければ +X の端）。間合いと振りの速さを測る点で、当たりは形の全部で起きる。</summary>
     public float[]? Tip { get; init; }
 
+    /// <summary>
+    /// 打つ端を横へ押したときの、しなりの固さ [N/m]（握りを止めて端を 1 m たわませる力の比例。竹刀のような、しなる武器だけに書く）。書かなければ、しならない棒
+    /// （腕と体の重さが当たりにそのまま乗る）。書けば、当たっている短い間（<see cref="WeaponDesign.FlexContactSeconds"/>）にばねが伝える分だけが乗る。
+    /// </summary>
+    public float? Flex { get; init; }
+
     /// <summary>形の部品。</summary>
     public WeaponPart[]? Parts { get; init; }
 

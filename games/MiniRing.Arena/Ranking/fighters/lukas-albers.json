@@ -8,7 +8,7 @@
   "hudName": "ルーカス",
   "origin": "ドイツ",
   "country": "germany",
-  "tagline": "ドイツのボクサー",
+  "tagline": "ドイツのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.569, 0.286, 0.157],
@@ -84,7 +84,13 @@
       "DefenseRate": 0.641,
       "CounterRate": 0.683,
       "ExitAfterCombo": 0.792,
-      "AttackRange": 1.117
+      "AttackRange": 1.117,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

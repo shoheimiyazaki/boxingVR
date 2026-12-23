@@ -8,7 +8,7 @@
   "hudName": "ファクンド",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "アルゼンチンのボクサー",
+  "tagline": "アルゼンチンのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.129, 0.106, 0.09],
@@ -80,13 +80,13 @@
   "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.861,
-      "Circling": 0.208,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.919,
-      "DefenseRate": 0.593,
+      "DefenseRate": 0.25,
       "CounterRate": 0.582,
-      "ExitAfterCombo": 0.105,
-      "AttackRange": 0.778,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8,
       "Southpaw": true
     },
     "vs": {},

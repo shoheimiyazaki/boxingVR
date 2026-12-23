@@ -8,7 +8,7 @@
   "hudName": "コナー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.533, 0.439, 0.267],
@@ -84,7 +84,9 @@
       "DefenseRate": 0.72,
       "CounterRate": 0.922,
       "ExitAfterCombo": 0.438,
-      "AttackRange": 0.897
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "ダンカン",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.569, 0.286, 0.157],
@@ -84,7 +84,13 @@
       "DefenseRate": 0.643,
       "CounterRate": 0.481,
       "ExitAfterCombo": 0.477,
-      "AttackRange": 0.846
+      "AttackRange": 0.846,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

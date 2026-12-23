@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "hector-rosales",
-  "order": 2120,
+  "order": 2031,
   "org": "wvc",
   "name": "エクトル・ロサレス",
   "reading": "エクトル ロサレス",
   "hudName": "エクトル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.125, 0.106, 0.09],
-    "hairstyle": "Crop",
-    "eyes": [0.478, 0.322, 0.188],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.983,
-      "jaw": 1.009,
+      "nose": 0.919,
+      "jaw": 1.075,
       "noseWidth": 1.1,
-      "noseLength": 1.004,
-      "cheekbones": 1.327,
-      "faceWidth": 0.971
+      "noseLength": 1.022,
+      "cheekbones": 1.479,
+      "faceWidth": 1.016
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.1": 1
+        "hair.9": 1
       },
       "beard": {},
       "eyes": {
@@ -56,37 +56,39 @@
       }
     },
     "values": {
-      "nose": 0.983,
-      "jaw": 1.009,
+      "nose": 0.919,
+      "jaw": 1.075,
       "noseWidth": 1.1,
-      "noseLength": 1.004,
-      "cheekbones": 1.327,
-      "faceWidth": 0.971
+      "noseLength": 1.022,
+      "cheekbones": 1.479,
+      "faceWidth": 1.016
     },
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.125, 0.106, 0.09],
-    "iris": [0.478, 0.322, 0.188]
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.0496,
-      "arms": 0.979,
-      "legs": 1.006,
-      "muscle": 1.1736
+      "height": 1.133,
+      "arms": 0.954,
+      "legs": 0.978,
+      "muscle": 0.9535
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "boxer",
+  "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.543,
-      "Circling": 0.429,
-      "HeadMovement": 0.46,
-      "DefenseRate": 0.508,
-      "CounterRate": 0.536,
-      "ExitAfterCombo": 0.394,
-      "AttackRange": 0.963
+      "Aggression": 0.875,
+      "Circling": 1,
+      "HeadMovement": 0.784,
+      "DefenseRate": 0.528,
+      "CounterRate": 0.596,
+      "ExitAfterCombo": 0.123,
+      "AttackRange": 0.715,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +98,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 120,
-      "age": 21,
+      "generatorVersion": 2,
+      "index": 31,
+      "age": 33,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

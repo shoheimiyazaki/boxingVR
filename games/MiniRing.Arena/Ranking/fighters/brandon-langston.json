@@ -1,27 +1,27 @@
 {
   "format": 1,
   "id": "brandon-langston",
-  "order": 2069,
+  "order": 2108,
   "org": "wvc",
   "name": "ブランドン・ラングストン",
   "reading": "ブランドン ラングストン",
   "hudName": "ブランドン",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「腹狙い」構えが低い。頭が空く",
   "look": {
-    "skin": [0.788, 0.647, 0.557],
-    "hair": [0.569, 0.286, 0.157],
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
     "hairstyle": "Full",
     "eyes": [0.376, 0.451, 0.306],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.037,
-      "jaw": 1.018,
-      "noseLength": 1.047,
-      "cheekbones": 1.364,
-      "faceWidth": 1.032
+      "nose": 1.048,
+      "jaw": 1.038,
+      "noseLength": 1.176,
+      "cheekbones": 1.272,
+      "faceWidth": 0.973
     }
   },
   "face": {
@@ -31,7 +31,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.9": 1
+        "hair.10": 1
       },
       "beard": {},
       "eyes": {
@@ -55,22 +55,22 @@
       }
     },
     "values": {
-      "nose": 1.037,
-      "jaw": 1.018,
-      "noseLength": 1.047,
-      "cheekbones": 1.364,
-      "faceWidth": 1.032
+      "nose": 1.048,
+      "jaw": 1.038,
+      "noseLength": 1.176,
+      "cheekbones": 1.272,
+      "faceWidth": 0.973
     },
-    "skin": [0.788, 0.647, 0.557],
-    "hair": [0.569, 0.286, 0.157],
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
     "iris": [0.376, 0.451, 0.306]
   },
   "body": {
     "build": {
-      "height": 1.0683,
-      "arms": 0.962,
-      "legs": 0.959,
-      "muscle": 1.1521
+      "height": 1.0411,
+      "arms": 1.009,
+      "legs": 0.981,
+      "muscle": 0.8867
     },
     "wear": "glove",
     "weapon": null
@@ -78,14 +78,28 @@
   "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.224,
-      "Circling": 0.423,
-      "HeadMovement": 0.496,
-      "DefenseRate": 0.838,
-      "CounterRate": 1,
-      "ExitAfterCombo": 0.497,
-      "AttackRange": 0.944,
-      "Southpaw": true
+      "Aggression": 0.191,
+      "Circling": 0.579,
+      "HeadMovement": 0.468,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.863,
+      "ExitAfterCombo": 0.496,
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -95,10 +109,10 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 69,
-      "age": 27,
-      "stance": "サウスポー",
+      "generatorVersion": 2,
+      "index": 108,
+      "age": 19,
+      "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

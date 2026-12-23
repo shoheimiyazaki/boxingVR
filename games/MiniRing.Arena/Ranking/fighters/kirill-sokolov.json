@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "kirill-sokolov",
+  "order": 2121,
+  "org": "wvc",
+  "name": "キリル・ソコロフ",
+  "reading": "キリル ソコロフ",
+  "hudName": "キリル",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.924,
+      "jaw": 0.924,
+      "noseLength": 1.194,
+      "cheekbones": 1.369,
+      "faceWidth": 1.021
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.924,
+      "jaw": 0.924,
+      "noseLength": 1.194,
+      "cheekbones": 1.369,
+      "faceWidth": 1.021
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.1011,
+      "arms": 0.991,
+      "legs": 0.978,
+      "muscle": 0.9526
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.194,
+      "Circling": 0.608,
+      "HeadMovement": 0.468,
+      "DefenseRate": 0.707,
+      "CounterRate": 0.908,
+      "ExitAfterCombo": 0.552,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 121,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

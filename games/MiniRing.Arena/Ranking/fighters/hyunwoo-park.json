@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "hyunwoo-park",
+  "order": 5066,
+  "org": "vkf",
+  "name": "パク・ヒョヌ",
+  "reading": "パク ヒョヌ",
+  "hudName": "ヒョヌ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.927,
+      "jaw": 0.987,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.029,
+      "cheekbones": 1.139,
+      "faceWidth": 0.977
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.927,
+      "jaw": 0.987,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.029,
+      "cheekbones": 1.139,
+      "faceWidth": 0.977
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0219,
+      "arms": 1.008,
+      "legs": 1.052,
+      "muscle": 1.1251
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.209,
+      "Circling": 0.574,
+      "HeadMovement": 0.465,
+      "DefenseRate": 0.757,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.458,
+      "AttackRange": 1.093
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 66,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

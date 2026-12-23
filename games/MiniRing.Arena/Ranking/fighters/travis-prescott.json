@@ -1,29 +1,29 @@
 {
   "format": 1,
   "id": "travis-prescott",
-  "order": 2077,
+  "order": 2140,
   "org": "wvc",
   "name": "トラビス・プレスコット",
   "reading": "トラビス プレスコット",
   "hudName": "トラビス",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのテコンドー使い。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
-    "skin": [0.545, 0.361, 0.247],
+    "skin": [0.439, 0.29, 0.208],
     "hair": [0.09, 0.082, 0.078],
     "hairstyle": "Full",
-    "eyes": [0.396, 0.255, 0.153],
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.004,
-      "jaw": 1.014,
+      "nose": 0.949,
+      "jaw": 0.994,
       "noseWidth": 1.2,
-      "noseLength": 0.99,
+      "noseLength": 0.994,
       "lips": 1.1,
-      "cheekbones": 1.252,
-      "faceWidth": 0.952
+      "cheekbones": 1.375,
+      "faceWidth": 1.083
     }
   },
   "face": {
@@ -57,38 +57,44 @@
       }
     },
     "values": {
-      "nose": 1.004,
-      "jaw": 1.014,
+      "nose": 0.949,
+      "jaw": 0.994,
       "noseWidth": 1.2,
-      "noseLength": 0.99,
+      "noseLength": 0.994,
       "lips": 1.1,
-      "cheekbones": 1.252,
-      "faceWidth": 0.952
+      "cheekbones": 1.375,
+      "faceWidth": 1.083
     },
-    "skin": [0.545, 0.361, 0.247],
+    "skin": [0.439, 0.29, 0.208],
     "hair": [0.09, 0.082, 0.078],
-    "iris": [0.396, 0.255, 0.153]
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.0794,
-      "arms": 0.976,
-      "legs": 0.938,
-      "muscle": 0.9109
+      "height": 1.1146,
+      "arms": 0.952,
+      "legs": 1.022,
+      "muscle": 0.885
     },
-    "wear": "glove",
+    "wear": "none",
     "weapon": null
   },
-  "textbook": "slugger",
+  "textbook": "taekwondo",
   "education": {
     "style": {
-      "Aggression": 0.81,
-      "Circling": 0.128,
-      "HeadMovement": 0.214,
-      "DefenseRate": 0.297,
-      "CounterRate": 0.27,
-      "ExitAfterCombo": 0.153,
-      "AttackRange": 0.798
+      "Aggression": 0.599,
+      "Circling": 0.588,
+      "HeadMovement": 0.581,
+      "DefenseRate": 0.629,
+      "CounterRate": 0.76,
+      "ExitAfterCombo": 0.46,
+      "AttackRange": 1.048,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -98,9 +104,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 77,
-      "age": 37,
+      "generatorVersion": 2,
+      "index": 140,
+      "age": 25,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

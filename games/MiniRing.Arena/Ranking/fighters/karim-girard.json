@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "karim-girard",
+  "order": 5114,
+  "org": "vkf",
+  "name": "カリム・ジラール",
+  "reading": "カリム ジラール",
+  "hudName": "カリム",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "竹刀の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「燕返し」",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.061,
+      "jaw": 0.963,
+      "noseLength": 1.016,
+      "cheekbones": 1.3,
+      "faceWidth": 1.056
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.061,
+      "jaw": 0.963,
+      "noseLength": 1.016,
+      "cheekbones": 1.3,
+      "faceWidth": 1.056
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0598,
+      "arms": 1.062,
+      "legs": 1.017,
+      "muscle": 0.9009
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.836,
+      "Circling": 0.164,
+      "HeadMovement": 0.466,
+      "DefenseRate": 0.603,
+      "CounterRate": 0.806,
+      "ExitAfterCombo": 0.647,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-tsubame": 25
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 114,
+      "age": 41,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

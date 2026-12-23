@@ -8,7 +8,7 @@
   "hudName": "ラミロ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.129, 0.106, 0.09],
@@ -86,7 +86,10 @@
       "DefenseRate": 0.645,
       "CounterRate": 0.701,
       "ExitAfterCombo": 0.764,
-      "AttackRange": 1.173
+      "AttackRange": 1.173,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

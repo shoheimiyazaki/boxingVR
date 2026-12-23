@@ -1,4 +1,4 @@
-{"format": 1, "name": "竹刀", "handling": "katana", "grip": 0.236, "handle": {"from": 0, "to": 0.27}, "tip": [1.15, 0],
+{"format": 1, "name": "竹刀", "handling": "katana", "flex": 250, "grip": 0.236, "handle": {"from": 0, "to": 0.27}, "tip": [1.15, 0],
   "parts": [
     {"shape": "rod", "material": "bamboo", "from": [0, 0.0, 0.0], "to": [1.15, 0.0, 0.0], "radius": 0.0145, "endRadius": 0.0115},
     {"shape": "rod", "material": "leather", "from": [0.0, 0.0, 0.0], "to": [0.27, 0.0, 0.0], "radius": 0.0145, "endRadius": 0.0142},

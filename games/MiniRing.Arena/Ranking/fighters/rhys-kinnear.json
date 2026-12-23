@@ -8,7 +8,7 @@
   "hudName": "リース",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "双手剣の使い手",
+  "tagline": "双手剣の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「八の字斬り」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.318, 0.22, 0.165],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.09
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "great-hachi": 4
+      }
     }
   },
   "record": [

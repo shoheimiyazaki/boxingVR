@@ -8,7 +8,7 @@
   "hudName": "イーサン",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "クリケットバットの使い手",
+  "tagline": "クリケットバットの使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「振って返して」",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.094, 0.082, 0.071],
@@ -92,7 +92,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.08
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "swing-oufuku": 6
+      }
     }
   },
   "record": [

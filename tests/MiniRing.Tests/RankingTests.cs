@@ -38,8 +38,8 @@ public class RankingTests
     [DataRow(false)]
     public void TheBeltMovesOnlyInTheTitleBout(bool challengerWinsTitle)
     {
-        var org = Organizations.Get("wvc");
-        var league = new CircuitLeague("unused", RankingConfig.Of("wvc"), org);
+        var org = Organizations.Get("vfc");
+        var league = new CircuitLeague("unused", RankingConfig.Of("vfc"), org);
         var start = OrgStandings.Empty(org).WithSeat(new DivisionStanding("open", "champ", ["f05"]));
         // 強い順 f00 > f01 > …。王者は総当たりで f00 にだけ負ける。
         var ids = Enumerable.Range(0, 40).Select(i => $"f{i:00}").Append("champ").ToList();
@@ -52,9 +52,9 @@ public class RankingTests
         });
         var seat = run.Run(new Dictionary<string, IReadOnlyList<RankingEntrant>> { ["open"] = [.. ids.Select(i => new RankingEntrant(i, "", ""))] }).Divisions[0];
 
-        Assert.AreEqual("prelim bracket bracket bracket bracket bracket roundrobin title", string.Join(' ', kinds));
+        Assert.AreEqual("prelim bracket bracket bracket bracket bracket placement placement placement placement roundrobin title", string.Join(' ', kinds));
         Assert.AreEqual(challengerWinsTitle ? "f00" : "champ", seat.Champion);
-        Assert.AreEqual(challengerWinsTitle ? "champ" : "f00", seat.Ranking[0]);
+        Assert.AreEqual(challengerWinsTitle ? "champ" : "f00", seat.Ranking[0], "王座を失った前の王者は総当たりの成績（2 位）の席");
         Assert.AreEqual(ids.Count - 1, seat.Ranking.Count);
         Assert.AreEqual(ids.Count, seat.Ranking.Append(seat.Champion).Distinct().Count(), "1 人は 1 つの席だけ");
     }
@@ -105,9 +105,50 @@ public class RankingTests
         foreach (var id in RankingConfig.Orgs)
         {
             var standings = OrgStandings.Of(Organizations.Get(id));
-            Assert.AreEqual(100, standings.Divisions.Sum(d => d.Ranking.Count), id);
+            var seats = Organizations.Get(id).HasWeightClasses ? 20 : 100;
+            Assert.IsTrue(standings.Divisions.All(d => d.Ranking.Count == seats), $"{id}: 部門・階級ごとに {seats} 位まで");
             Assert.IsTrue(standings.Divisions.All(d => d.Champion is not null), $"{id} に空位があります");
             Assert.IsTrue(standings.Divisions.SelectMany(d => d.Ranking).All(f => RankedPool.Find(f) is not null), id);
+        }
+    }
+
+    /// <summary>強さの順は、誰に勝って誰に負けたかの全部から出る: 1 敗しても、強い相手に勝っていれば、弱い相手にだけ勝った人より上。</summary>
+    [TestMethod]
+    public void StrengthOrderCountsWhoWasBeaten()
+    {
+        BoutRecord Bout(string winner, string loser) => Result(new BoutSpec("x", 1, 1, "bracket", "open", 1, 3, winner, loser, "", "", "", ""), "red");
+        // a が b・c を破り、b は c・d を破り、c は d を破る。e は d にだけ勝つ。
+        var bouts = new[] { Bout("a", "b"), Bout("a", "c"), Bout("b", "c"), Bout("b", "d"), Bout("c", "d"), Bout("e", "d") };
+        var order = StrengthOrder.Of(["d", "e", "c", "b", "a"], bouts);
+        Assert.AreEqual("a", order[0]);
+        Assert.AreEqual("d", order[^1]);
+        Assert.IsLessThan(order.ToList().IndexOf("c"), order.ToList().IndexOf("b"));
+        Assert.AreEqual("x y z", string.Join(' ', StrengthOrder.Of(["x", "y", "z"], [])), "試合が無ければ元の並びのまま");
+    }
+
+    /// <summary>順位決定戦の組は、全員が 1 回まで・近い強さどうしで、まだ当たっていない相手を先に選ぶ。</summary>
+    [TestMethod]
+    public void NeighboursMeetSomeoneNewAndClose()
+    {
+        var spec = new BoutSpec("x", 1, 1, "bracket", "open", 1, 3, "a", "b", "", "", "", "");
+        var pairs = StrengthOrder.Neighbours(["a", "b", "c", "d", "e"], [Result(spec, "red")], flip: false);
+        CollectionAssert.AreEqual(new[] { ("a", "c"), ("b", "d") }, pairs.ToArray());
+        CollectionAssert.AreEqual(new[] { ("c", "a"), ("d", "b") }, StrengthOrder.Neighbours(["a", "b", "c", "d", "e"], [Result(spec, "red")], flip: true).ToArray());
+    }
+
+    /// <summary>癖は戦い方の差分だけ: どの癖を引いても教育の検査を通り、武器の人には得意技があり、教科書の合わない癖は出ない。</summary>
+    [TestMethod]
+    public void EveryQuirkIsAUsableEducation()
+    {
+        var quirks = FighterQuirks.Default;
+        Assert.AreEqual(quirks.Fist.Count + quirks.Weapon.Count, quirks.Fist.Concat(quirks.Weapon).Select(q => q.Id).Distinct().Count(), "id は 1 つずつ");
+        var seen = RankedPool.Ids.Select(id => RankedPool.Find(id)!).Select(f => (Fighter: f, Quirk: quirks.Fist.Concat(quirks.Weapon).Single(q => f.Tagline!.Contains($"癖「{q.Ja}」", StringComparison.Ordinal)))).ToList();
+        CollectionAssert.AreEquivalent(quirks.Fist.Concat(quirks.Weapon).Select(q => q.Id).ToList(), seen.Select(x => x.Quirk.Id).Distinct().ToList(), "どの癖にも使い手がいる");
+        foreach (var (fighter, quirk) in seen)
+        {
+            Assert.AreEqual(fighter.Weapon is not null, quirks.Weapon.Contains(quirk), $"{fighter.Id}: 武器の人には武器の癖");
+            Assert.IsTrue(quirk.Textbooks is not { } books || books.Any(b => b == fighter.StyleName), $"{fighter.Id}: {quirk.Ja} は {fighter.StyleName} の癖ではない");
+            Assert.IsTrue(fighter.Weapon is null || fighter.Tagline!.Contains("得意技「", StringComparison.Ordinal), fighter.Id);
         }
     }
 

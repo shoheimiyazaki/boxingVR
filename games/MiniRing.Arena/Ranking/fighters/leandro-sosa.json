@@ -8,7 +8,7 @@
   "hudName": "レアンドロ",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "アルゼンチンのボクサー",
+  "tagline": "アルゼンチンのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.125, 0.106, 0.09],
@@ -88,7 +88,9 @@
       "DefenseRate": 0.489,
       "CounterRate": 0.835,
       "ExitAfterCombo": 0.822,
-      "AttackRange": 1.199
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

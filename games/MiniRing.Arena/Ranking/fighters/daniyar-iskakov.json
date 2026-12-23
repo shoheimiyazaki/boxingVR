@@ -8,7 +8,7 @@
   "hudName": "ダニヤル",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "デーンアックスの使い手",
+  "tagline": "デーンアックスの使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「薪割り」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.318, 0.22, 0.165],
@@ -89,7 +89,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.924
+      "Rest": 1.147,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "axe-wari": 8
+      }
     }
   },
   "record": [

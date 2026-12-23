@@ -8,7 +8,7 @@
   "hudName": "ダイスケ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
   "look": {
     "skin": [0.843, 0.714, 0.596],
     "hair": [0.106, 0.106, 0.114],
@@ -88,8 +88,15 @@
       "DefenseRate": 0.267,
       "CounterRate": 0.3,
       "ExitAfterCombo": 0.131,
-      "AttackRange": 0.715,
-      "Southpaw": true
+      "AttackRange": 0.78,
+      "Southpaw": true,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "emiliano-quintero",
-  "order": 2119,
+  "order": 2022,
   "org": "wvc",
   "name": "エミリアーノ・キンテロ",
   "reading": "エミリアーノ キンテロ",
   "hudName": "エミリアーノ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.129, 0.106, 0.09],
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
     "hairstyle": "Crop",
-    "eyes": [0.396, 0.255, 0.153],
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.008,
-      "jaw": 1.073,
+      "nose": 0.992,
+      "jaw": 1.066,
       "noseWidth": 1.1,
-      "noseLength": 0.951,
-      "cheekbones": 1.476,
-      "faceWidth": 1.045
+      "noseLength": 1.095,
+      "cheekbones": 1.273,
+      "faceWidth": 1.098
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.2": 1
+        "hair.1": 1
       },
       "beard": {},
       "eyes": {
@@ -56,37 +56,44 @@
       }
     },
     "values": {
-      "nose": 1.008,
-      "jaw": 1.073,
+      "nose": 0.992,
+      "jaw": 1.066,
       "noseWidth": 1.1,
-      "noseLength": 0.951,
-      "cheekbones": 1.476,
-      "faceWidth": 1.045
+      "noseLength": 1.095,
+      "cheekbones": 1.273,
+      "faceWidth": 1.098
     },
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.129, 0.106, 0.09],
-    "iris": [0.396, 0.255, 0.153]
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.062,
-      "arms": 1.001,
-      "legs": 0.992,
-      "muscle": 0.9904
+      "height": 1.1043,
+      "arms": 0.993,
+      "legs": 0.972,
+      "muscle": 0.8624
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "counter",
+  "textbook": "jabber",
   "education": {
     "style": {
-      "Aggression": 0.182,
-      "Circling": 0.537,
-      "HeadMovement": 0.544,
-      "DefenseRate": 0.749,
-      "CounterRate": 0.897,
-      "ExitAfterCombo": 0.58,
-      "AttackRange": 0.979
+      "Aggression": 0.9,
+      "Circling": 0.576,
+      "HeadMovement": 0.279,
+      "DefenseRate": 0.474,
+      "CounterRate": 0.438,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 1.199,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +103,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 119,
-      "age": 21,
+      "generatorVersion": 2,
+      "index": 22,
+      "age": 34,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

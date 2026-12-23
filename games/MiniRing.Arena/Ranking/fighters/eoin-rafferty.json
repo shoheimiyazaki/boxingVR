@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "eoin-rafferty",
+  "order": 2231,
+  "org": "wvc",
+  "name": "オーウィン・ラファティ",
+  "reading": "オーウィン ラファティ",
+  "hudName": "オーウィン",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "アイルランドのテコンドー使い。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.972,
+      "jaw": 0.956,
+      "noseLength": 1.135,
+      "cheekbones": 1.315,
+      "faceWidth": 0.934
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.972,
+      "jaw": 0.956,
+      "noseLength": 1.135,
+      "cheekbones": 1.315,
+      "faceWidth": 0.934
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9904,
+      "arms": 1.032,
+      "legs": 0.998,
+      "muscle": 1.0304
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.718,
+      "Circling": 1,
+      "HeadMovement": 0.436,
+      "DefenseRate": 0.759,
+      "CounterRate": 0.698,
+      "ExitAfterCombo": 0.563,
+      "AttackRange": 1.142,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 231,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

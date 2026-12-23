@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "bongani-zwane",
+  "order": 2211,
+  "org": "wvc",
+  "name": "ボンガニ・ズワネ",
+  "reading": "ボンガニ ズワネ",
+  "hudName": "ボンガニ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカの空手家。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.944,
+      "jaw": 0.97,
+      "noseWidth": 1.2,
+      "noseLength": 0.968,
+      "lips": 1.1,
+      "cheekbones": 1.394,
+      "faceWidth": 0.959
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.944,
+      "jaw": 0.97,
+      "noseWidth": 1.2,
+      "noseLength": 0.968,
+      "lips": 1.1,
+      "cheekbones": 1.394,
+      "faceWidth": 0.959
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0917,
+      "arms": 1.025,
+      "legs": 1.026,
+      "muscle": 0.9617
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.545,
+      "Circling": 0.376,
+      "HeadMovement": 0.437,
+      "DefenseRate": 0.845,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.428,
+      "AttackRange": 0.902,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 211,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

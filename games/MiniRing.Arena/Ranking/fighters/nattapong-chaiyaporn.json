@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "nattapong-chaiyaporn",
+  "order": 2254,
+  "org": "wvc",
+  "name": "ナッタポン・チャイヤポーン",
+  "reading": "ナッタポン チャイヤポーン",
+  "hudName": "ナッタポン",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイの柔術家。癖「突き上げ屋」アッパーばかり。近づかせるな",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.963,
+      "jaw": 0.997,
+      "noseWidth": 1.12,
+      "noseLength": 1.02,
+      "cheekbones": 1.383,
+      "faceWidth": 1.084
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.963,
+      "jaw": 0.997,
+      "noseWidth": 1.12,
+      "noseLength": 1.02,
+      "cheekbones": 1.383,
+      "faceWidth": 1.084
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0688,
+      "arms": 0.967,
+      "legs": 0.989,
+      "muscle": 1.0832
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.485,
+      "Circling": 0.403,
+      "HeadMovement": 0.358,
+      "DefenseRate": 0.756,
+      "CounterRate": 0.285,
+      "ExitAfterCombo": 0.47,
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 254,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

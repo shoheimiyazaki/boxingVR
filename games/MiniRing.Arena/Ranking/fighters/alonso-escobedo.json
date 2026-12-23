@@ -8,7 +8,7 @@
   "hudName": "アロンソ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.227, 0.165, 0.122],
@@ -80,13 +80,13 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.618,
-      "Circling": 0.362,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.347,
-      "DefenseRate": 0.505,
+      "DefenseRate": 0.25,
       "CounterRate": 0.495,
-      "ExitAfterCombo": 0.422,
-      "AttackRange": 0.862,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8,
       "Southpaw": true
     },
     "vs": {},

@@ -4,6 +4,8 @@
   "org": "vfc",
   "seed": 20261224,
   "generatorVersion": 1,
+  // 作り直して消えた WVC の選手（2026-12-23）と重なって引き直していた名前。避け続けないと、同じ種でも別の選手になる（docs/RANKING.md）。
+  "avoidIds": ["abel-rosales", "brandon-langston", "abel-zamudio", "declan-pemberton", "rodrigo-villegas", "fermin-trujillo", "rodrigo-benitez", "emiliano-quintero", "diego-quintero", "ulises-lozano", "kenta-hirano", "agustin-sosa", "ramiro-arellano", "joaquin-olvera", "nattapong-kaewkla", "hayden-garrick", "hayden-pearce"],
   // 体: 無差別級なので軽い人から重い人まで（実物のライト級〜ヘビー級の幅）。
   "divisions": [ { "id": "open", "count": 170, "minKg": 58, "maxKg": 120 } ],
   "age": { "min": 19, "max": 38 },
@@ -23,7 +25,7 @@
   ],
   // 武器の教科書の揺らぎ（education と同じ式。技の後の間だけ = 手数の違い）。
   "weaponEducation": [ { "key": "Rest", "min": 0.5, "max": 1.8 } ],
-  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
+  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 近い強さどうしの順位決定戦（placementRounds 回）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
   // rounds は 1 試合のラウンド数。seats は順位の席（王者は別）。
-  "ranking": { "orderBase": 3000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5 }
+  "ranking": { "orderBase": 3000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5, "placementRounds": 4 }
 }

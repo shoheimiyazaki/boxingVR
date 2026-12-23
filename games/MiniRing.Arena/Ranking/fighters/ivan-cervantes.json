@@ -8,7 +8,7 @@
   "hudName": "イバン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "こんぼうの使い手",
+  "tagline": "こんぼうの使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「袈裟斬り」",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.125, 0.106, 0.09],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.941
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
     }
   },
   "record": [

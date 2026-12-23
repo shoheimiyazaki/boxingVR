@@ -16,7 +16,9 @@ public static class WeaponLibrary
     private const string ResourcePrefix = "MiniRing.Weapons.catalog.";
 
     private static readonly ConcurrentDictionary<string, WeaponDesign> Made = new(StringComparer.Ordinal);
-    private static readonly ConcurrentDictionary<WeaponKind, string> Listed = new();
+
+    // 番号は中身のハッシュなので、形を作らずに全部引ける（記録から読んだ武器も、カタログの武器だと分かる）。
+    private static readonly Lazy<IReadOnlyDictionary<WeaponKind, string>> Listed = new(() => Ids!.ToDictionary(id => WeaponDesign.KindOf(new WeaponSource(WeaponFile.Parse(Read(id)).ToJson())), id => id));
 
     /// <summary>全部の id（名前の順）。</summary>
     public static IReadOnlyList<string> Ids { get; } =
@@ -32,20 +34,24 @@ public static class WeaponLibrary
         ArgumentNullException.ThrowIfNull(id);
         return Made.GetOrAdd(id, static key =>
         {
-            using var stream = typeof(WeaponLibrary).Assembly.GetManifestResourceStream($"{ResourcePrefix}{key}.json")
-                ?? throw new InvalidDataException($"武器 '{key}' は武器カタログにありません（docs/WEAPON_CATALOG.md）。");
-            using var reader = new StreamReader(stream);
+            var json = Read(key);
             try
             {
-                var design = WeaponDesign.Load(new WeaponSource(reader.ReadToEnd()));
-                Listed.TryAdd(design.Kind, key);
-                return design;
+                return WeaponDesign.Load(new WeaponSource(json));
             }
             catch (InvalidDataException ex)
             {
                 throw new InvalidDataException($"武器カタログの {key}: {ex.Message}", ex);
             }
         });
+    }
+
+    private static string Read(string id)
+    {
+        using var stream = typeof(WeaponLibrary).Assembly.GetManifestResourceStream($"{ResourcePrefix}{id}.json")
+            ?? throw new InvalidDataException($"武器 '{id}' は武器カタログにありません（docs/WEAPON_CATALOG.md）。");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     /// <summary><c>catalog:&lt;id&gt;</c> の形の名前ならその武器（id が無ければ例外）。違う形の名前は false。</summary>
@@ -58,5 +64,5 @@ public static class WeaponLibrary
     }
 
     /// <summary>カタログから読んだ武器の id（カタログの武器でなければ null）。</summary>
-    public static string? IdOf(WeaponKind kind) => Listed.GetValueOrDefault(kind);
+    public static string? IdOf(WeaponKind kind) => WeaponDesign.IsMade(kind) ? Listed.Value.GetValueOrDefault(kind) : null;
 }

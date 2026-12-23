@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "kofi-hargreaves",
+  "order": 2116,
+  "org": "wvc",
+  "name": "コフィ・ハーグリーブス",
+  "reading": "コフィ ハーグリーブス",
+  "hudName": "コフィ",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.978,
+      "jaw": 1.082,
+      "noseLength": 1.168,
+      "cheekbones": 1.382,
+      "faceWidth": 1.025
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.978,
+      "jaw": 1.082,
+      "noseLength": 1.168,
+      "cheekbones": 1.382,
+      "faceWidth": 1.025
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.035,
+      "arms": 0.957,
+      "legs": 1.025,
+      "muscle": 1.169
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.59,
+      "Circling": 0.129,
+      "HeadMovement": 0.212,
+      "DefenseRate": 0.271,
+      "CounterRate": 0.332,
+      "ExitAfterCombo": 0.171,
+      "AttackRange": 0.991,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 116,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "カラム",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのメリケンサックの殴り屋",
+  "tagline": "イギリスのメリケンサックの殴り屋。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.439, 0.29, 0.208],
     "hair": [0.09, 0.082, 0.078],
@@ -90,7 +90,12 @@
       "DefenseRate": 0.527,
       "CounterRate": 0.457,
       "ExitAfterCombo": 0.111,
-      "AttackRange": 0.801
+      "AttackRange": 0.801,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

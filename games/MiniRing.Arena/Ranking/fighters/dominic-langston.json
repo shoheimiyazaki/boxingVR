@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "dominic-langston",
+  "order": 2144,
+  "org": "wvc",
+  "name": "ドミニク・ラングストン",
+  "reading": "ドミニク ラングストン",
+  "hudName": "ドミニク",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのテコンドー使い。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.963,
+      "jaw": 1.011,
+      "noseWidth": 1.1,
+      "noseLength": 0.958,
+      "cheekbones": 1.44,
+      "faceWidth": 0.976
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.963,
+      "jaw": 1.011,
+      "noseWidth": 1.1,
+      "noseLength": 0.958,
+      "cheekbones": 1.44,
+      "faceWidth": 0.976
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9563,
+      "arms": 0.967,
+      "legs": 0.992,
+      "muscle": 0.981
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.556,
+      "Circling": 0.641,
+      "HeadMovement": 0.593,
+      "DefenseRate": 0.716,
+      "CounterRate": 0.538,
+      "ExitAfterCombo": 0.513,
+      "AttackRange": 1.032,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 144,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "コーマック",
   "origin": "アイルランド",
   "country": "ireland",
-  "tagline": "手斧の使い手",
+  "tagline": "手斧の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「手斧の引っ掛け」",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.533, 0.439, 0.267],
@@ -88,7 +88,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.017
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "hatchet-hook": 8
+      }
     }
   },
   "record": [

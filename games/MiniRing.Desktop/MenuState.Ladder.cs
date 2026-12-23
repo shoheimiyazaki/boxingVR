@@ -16,7 +16,7 @@ internal sealed partial class MenuState
     private static readonly HashSet<string> BuiltInIds = CharacterRoster.All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>挑戦者の戦績を読む口（殻が入れる。無ければ全員 0 戦）。読めなければ理由を返し、その挑戦者では始めない（黙って 0 戦に戻さない）。</summary>
-    public Func<string, (CampaignCareer Career, string? Problem)> CareerOf { get; set; } = _ => (CampaignCareer.Empty, null);
+    public Func<FighterCharacter, (CampaignCareer Career, string? Problem)> CareerOf { get; set; } = _ => (CampaignCareer.Empty, null);
 
     /// <summary>挑戦者になれる人: ユーザーのファイターが先、あとは名簿。</summary>
     public IReadOnlyList<FighterCharacter> Challengers => [.. Roster.OrderBy(c => BuiltInIds.Contains(c.Id))];
@@ -30,7 +30,7 @@ internal sealed partial class MenuState
     public int LadderOrgIndex { get; private set; }
     public Organization LadderOrg => Organizations[LadderOrgIndex];
 
-    /// <summary>団体ごとの挑戦の表（出られない団体は理由）。並びは <see cref="Organizations"/>。</summary>
+    /// <summary>団体（部門）ごとの挑戦の表（出られない団体は理由）。並びは <see cref="Organizations"/>。</summary>
     public IReadOnlyList<(RankingClimb? Climb, string? Reason)> Climbs { get; private set; } = [];
 
     /// <summary>今見ている順位表。</summary>
@@ -43,7 +43,7 @@ internal sealed partial class MenuState
     public string? RefreshLadder()
     {
         if (Challenger is not { } old) { return null; }
-        var (career, problem) = CareerOf(old.Id);
+        var (career, problem) = CareerOf(old.Character);
         if (problem is not null) { return problem; }
         Challenger = new CampaignBoxer(old.Character, career);
         Climbs = [.. Organizations.Select(o => RankingClimb.Of(o, Challenger))];
@@ -116,7 +116,7 @@ internal sealed partial class MenuState
         }
 
         var weapon = challenger.Character.Weapon;
-        var match = new MatchSelection(MatchMode.Spectate, challenger.Character, entry.Opponent, Settings.Referee, Competition.Event(ladder.Org))
+        var match = new MatchSelection(MatchMode.Spectate, challenger.Character, entry.Opponent, Settings.Referee, Competition.Event(ladder.Org.In(ladder.Division)))
         {
             Campaign = new CampaignTicket(challenger.Id, entry, weapon, Climb: true),
         };

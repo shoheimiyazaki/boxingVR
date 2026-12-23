@@ -8,7 +8,7 @@
   "hudName": "ティボー",
   "origin": "フランス",
   "country": "france",
-  "tagline": "フランスのボクサー",
+  "tagline": "フランスのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.69, 0.502, 0.376],
     "hair": [0.18, 0.137, 0.11],
@@ -80,13 +80,20 @@
   "textbook": "slugger",
   "education": {
     "style": {
-      "Aggression": 0.563,
+      "Aggression": 0.9,
       "Circling": 0.121,
       "HeadMovement": 0.229,
       "DefenseRate": 0.326,
       "CounterRate": 0.284,
-      "ExitAfterCombo": 0.153,
-      "AttackRange": 0.808
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.808,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

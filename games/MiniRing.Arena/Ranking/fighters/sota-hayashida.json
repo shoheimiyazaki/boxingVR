@@ -8,7 +8,7 @@
   "hudName": "ソウタ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.09, 0.11, 0.133],
@@ -82,13 +82,14 @@
   "textbook": "champion",
   "education": {
     "style": {
-      "Aggression": 1,
+      "Aggression": 0.25,
       "Circling": 0.145,
       "HeadMovement": 0.466,
-      "DefenseRate": 0.64,
-      "CounterRate": 0.854,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
       "ExitAfterCombo": 0.714,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null

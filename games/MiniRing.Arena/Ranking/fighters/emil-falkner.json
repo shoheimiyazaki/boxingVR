@@ -8,7 +8,7 @@
   "hudName": "エミール",
   "origin": "ドイツ",
   "country": "germany",
-  "tagline": "肉切り包丁の使い手",
+  "tagline": "肉切り包丁の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「叩き切り」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.569, 0.286, 0.157],
@@ -88,7 +88,10 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.96
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "chop-tataki": 50
+      }
     }
   },
   "record": [

@@ -1,28 +1,27 @@
 {
   "format": 1,
   "id": "diego-quintero",
-  "order": 2167,
+  "order": 2004,
   "org": "wvc",
   "name": "ディエゴ・キンテロ",
   "reading": "ディエゴ キンテロ",
   "hudName": "ディエゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.678, 0.475, 0.325],
-    "hair": [0.129, 0.106, 0.09],
+    "hair": [0.125, 0.106, 0.09],
     "hairstyle": "Full",
-    "eyes": [0.478, 0.322, 0.188],
+    "eyes": [0.396, 0.255, 0.153],
     "brows": true,
-    "beard": true,
+    "beard": false,
     "parts": {
-      "nose": 0.975,
-      "jaw": 1.032,
+      "nose": 0.946,
       "noseWidth": 1.1,
-      "noseLength": 1.044,
-      "cheekbones": 1.4,
-      "faceWidth": 1.04
+      "noseLength": 1.028,
+      "cheekbones": 1.432,
+      "faceWidth": 1.081
     }
   },
   "face": {
@@ -32,11 +31,9 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.8": 1
+        "hair.9": 1
       },
-      "beard": {
-        "beard.2": 1
-      },
+      "beard": {},
       "eyes": {
         "eyes.3": 1
       },
@@ -58,38 +55,36 @@
       }
     },
     "values": {
-      "nose": 0.975,
-      "jaw": 1.032,
+      "nose": 0.946,
       "noseWidth": 1.1,
-      "noseLength": 1.044,
-      "cheekbones": 1.4,
-      "faceWidth": 1.04
+      "noseLength": 1.028,
+      "cheekbones": 1.432,
+      "faceWidth": 1.081
     },
     "skin": [0.678, 0.475, 0.325],
-    "hair": [0.129, 0.106, 0.09],
-    "iris": [0.478, 0.322, 0.188]
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.0963,
-      "arms": 0.981,
-      "legs": 1.007,
-      "muscle": 0.8806
+      "height": 0.9913,
+      "arms": 1.038,
+      "legs": 0.963,
+      "muscle": 1.0941
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "outboxer",
+  "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.502,
-      "Circling": 0.784,
-      "HeadMovement": 0.328,
-      "DefenseRate": 0.73,
-      "CounterRate": 0.506,
-      "ExitAfterCombo": 0.764,
-      "AttackRange": 0.902,
-      "Southpaw": true
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.525,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.819,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
     },
     "vs": {},
     "weaponBot": null
@@ -99,10 +94,10 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 167,
-      "age": 30,
-      "stance": "サウスポー",
+      "generatorVersion": 2,
+      "index": 4,
+      "age": 27,
+      "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

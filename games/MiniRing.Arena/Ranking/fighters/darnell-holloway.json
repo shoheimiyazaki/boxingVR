@@ -1,27 +1,27 @@
 {
   "format": 1,
   "id": "darnell-holloway",
-  "order": 2060,
+  "order": 2122,
   "org": "wvc",
   "name": "ダーネル・ホロウェイ",
   "reading": "ダーネル ホロウェイ",
   "hudName": "ダーネル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「腹狙い」構えが低い。頭が空く",
   "look": {
-    "skin": [0.827, 0.702, 0.643],
+    "skin": [0.788, 0.647, 0.557],
     "hair": [0.318, 0.22, 0.165],
-    "hairstyle": "Full",
-    "eyes": [0.376, 0.451, 0.306],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.982,
-      "jaw": 1.025,
-      "noseLength": 1.099,
-      "cheekbones": 1.331,
-      "faceWidth": 1.015
+      "nose": 0.958,
+      "jaw": 0.959,
+      "noseLength": 1.147,
+      "cheekbones": 1.468,
+      "faceWidth": 0.973
     }
   },
   "face": {
@@ -31,7 +31,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.7": 1
+        "hair.1": 1
       },
       "beard": {},
       "eyes": {
@@ -55,36 +55,51 @@
       }
     },
     "values": {
-      "nose": 0.982,
-      "jaw": 1.025,
-      "noseLength": 1.099,
-      "cheekbones": 1.331,
-      "faceWidth": 1.015
+      "nose": 0.958,
+      "jaw": 0.959,
+      "noseLength": 1.147,
+      "cheekbones": 1.468,
+      "faceWidth": 0.973
     },
-    "skin": [0.827, 0.702, 0.643],
+    "skin": [0.788, 0.647, 0.557],
     "hair": [0.318, 0.22, 0.165],
-    "iris": [0.376, 0.451, 0.306]
+    "iris": [0.424, 0.506, 0.569]
   },
   "body": {
     "build": {
-      "height": 0.9535,
-      "arms": 1.025,
-      "legs": 0.998,
-      "muscle": 1.2022
+      "height": 1.026,
+      "arms": 0.942,
+      "legs": 1.022,
+      "muscle": 1.1217
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "champion",
+  "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.977,
-      "Circling": 0.145,
-      "HeadMovement": 0.493,
-      "DefenseRate": 0.576,
-      "CounterRate": 0.864,
-      "ExitAfterCombo": 0.764,
-      "AttackRange": 1.199
+      "Aggression": 0.527,
+      "Circling": 0.424,
+      "HeadMovement": 0.349,
+      "DefenseRate": 0.623,
+      "CounterRate": 0.502,
+      "ExitAfterCombo": 0.468,
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -94,9 +109,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 60,
-      "age": 31,
+      "generatorVersion": 2,
+      "index": 122,
+      "age": 27,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

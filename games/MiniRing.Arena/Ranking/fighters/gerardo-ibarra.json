@@ -8,7 +8,7 @@
   "hudName": "ヘラルド",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.125, 0.106, 0.09],
@@ -80,13 +80,16 @@
   "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.788,
+      "Aggression": 1,
       "Circling": 0.199,
       "HeadMovement": 0.984,
       "DefenseRate": 0.573,
       "CounterRate": 0.593,
       "ExitAfterCombo": 0.095,
-      "AttackRange": 0.734
+      "AttackRange": 0.734,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

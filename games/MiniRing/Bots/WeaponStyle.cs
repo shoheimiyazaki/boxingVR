@@ -300,8 +300,13 @@ public static class WeaponCatalog
     /// <summary>この武器のボットを教科書の値で動かすか（<see cref="Textbook"/> がある武器）。</summary>
     public static bool HasBot(WeaponKind? weapon) => Weapon.HandlingOf(weapon) is WeaponKind.Katana or WeaponKind.Longsword or WeaponKind.WoodenClub or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.IronSword or WeaponKind.Bat;
 
-    /// <summary>この武器の教科書（扱いの同じ武器は同じ教科書: <see cref="Weapon.HandlingOf(WeaponKind)"/>）。ボットの無い武器は <see cref="ArgumentOutOfRangeException"/>。</summary>
-    public static WeaponStyle Textbook(WeaponKind weapon) => Weapon.HandlingOf(weapon) switch
+    /// <summary>
+    /// この武器の教科書（扱いの同じ武器は同じ教科書: <see cref="Weapon.HandlingOf(WeaponKind)"/>。武器カタログの武器は、その上に種類ごとの技: <see cref="WeaponMovesets"/>）。
+    /// ボットの無い武器は <see cref="ArgumentOutOfRangeException"/>。
+    /// </summary>
+    public static WeaponStyle Textbook(WeaponKind weapon) => WeaponMovesets.Textbook(weapon, HandlingTextbook(weapon));
+
+    private static WeaponStyle HandlingTextbook(WeaponKind weapon) => Weapon.HandlingOf(weapon) switch
     {
         WeaponKind.Katana => Katana.Value,
         WeaponKind.Longsword => Longsword.Value,
@@ -351,7 +356,7 @@ public static class WeaponEducation
         var textbook = WeaponCatalog.Textbook(weapon!.Value);
         if (education is not { Count: > 0 })
         {
-            return flows is null ? textbook : textbook with { FlowMoves = flows };
+            return flows is null ? textbook : textbook with { FlowMoves = WithTextbook(textbook, flows) };
         }
 
         var node = JsonNode.Parse(textbook.ToJson())!.AsObject();
@@ -372,7 +377,7 @@ public static class WeaponEducation
         try
         {
             var parsed = JsonSerializer.Deserialize<WeaponStyle>(node.ToJsonString(), WeaponStyle.ReadOptions) ?? throw new InvalidDataException("空の武器のスタイルになりました。");
-            var resolved = (parsed with { Name = textbook.Name, FlowMoves = flows ?? parsed.FlowMoves }).Validated();
+            var resolved = (parsed with { Name = textbook.Name, FlowMoves = flows is null ? parsed.FlowMoves : WithTextbook(parsed, flows) }).Validated();
             FormSwordsman.CheckTechniqueNames(weapon, resolved.TechniqueWeights, resolved.FlowMoves);
             FormSwordsman.CheckTechniqueNames(weapon, resolved.VrForms?.ToDictionary(p => p.Key, _ => 0f), resolved.FlowMoves);
             FormSwordsman.CheckFormNames(weapon, resolved.Forms, resolved.FlowMoves);
@@ -382,5 +387,17 @@ public static class WeaponEducation
         {
             throw new InvalidDataException($"education.weaponBot を武器の教科書 '{textbook.Name}' に重ねられません: {ex.Message}", ex);
         }
+    }
+
+    /// <summary>教科書の技（武器カタログの種類ごとの技）に、キャラの技を重ねる（同じ名前はキャラの物）。</summary>
+    private static Dictionary<string, MoveFile> WithTextbook(WeaponStyle textbook, IReadOnlyDictionary<string, MoveFile> flows)
+    {
+        var all = new Dictionary<string, MoveFile>(textbook.FlowMoves ?? new Dictionary<string, MoveFile>(), StringComparer.Ordinal);
+        foreach (var (id, move) in flows)
+        {
+            all[id] = move;
+        }
+
+        return all;
     }
 }

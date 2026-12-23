@@ -1,90 +1,96 @@
 {
   "format": 1,
   "id": "andre-carver",
-  "order": 2094,
+  "order": 2141,
   "org": "wvc",
   "name": "アンドレ・カーバー",
   "reading": "アンドレ カーバー",
   "hudName": "アンドレ",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのテコンドー使い",
+  "tagline": "アメリカの空手家。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
-    "skin": [0.827, 0.702, 0.643],
-    "hair": [0.788, 0.659, 0.416],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
     "hairstyle": "Full",
-    "eyes": [0.482, 0.522, 0.533],
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
-    "beard": false,
+    "beard": true,
     "parts": {
-      "nose": 1.062,
-      "jaw": 0.931,
-      "noseLength": 1.199,
-      "cheekbones": 1.332,
-      "faceWidth": 0.987
+      "nose": 0.995,
+      "jaw": 0.954,
+      "noseWidth": 1.1,
+      "noseLength": 0.92,
+      "cheekbones": 1.508,
+      "faceWidth": 1.022
     }
   },
   "face": {
     "parts": {
       "jaw": {
-        "jaw.8": 0.5,
+        "jaw.10": 0.5,
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.9": 1
+        "hair.7": 1
       },
-      "beard": {},
+      "beard": {
+        "beard.1": 1
+      },
       "eyes": {
-        "eyes.4": 1
+        "eyes.3": 1
       },
       "brows": {
         "brows.2": 1
       },
       "mouth": {
-        "mouth.7": 1
+        "mouth.8": 1
       },
       "nose": {
-        "nose.1": 0.6,
-        "nose.5": 0.4
+        "nose.1": 0.5,
+        "nose.2": 0.5
       },
       "ears": {
-        "ears.2": 1
+        "ears.1": 1
       },
       "browridge": {
-        "browridge.3": 1
+        "browridge.2": 1
       }
     },
     "values": {
-      "nose": 1.062,
-      "jaw": 0.931,
-      "noseLength": 1.199,
-      "cheekbones": 1.332,
-      "faceWidth": 0.987
+      "nose": 0.995,
+      "jaw": 0.954,
+      "noseWidth": 1.1,
+      "noseLength": 0.92,
+      "cheekbones": 1.508,
+      "faceWidth": 1.022
     },
-    "skin": [0.827, 0.702, 0.643],
-    "hair": [0.788, 0.659, 0.416],
-    "iris": [0.482, 0.522, 0.533]
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 0.9021,
-      "arms": 0.95,
-      "legs": 1.056,
-      "muscle": 1.1229
+      "height": 1.0316,
+      "arms": 1.037,
+      "legs": 0.936,
+      "muscle": 1.1865
     },
     "wear": "none",
     "weapon": null
   },
-  "textbook": "taekwondo",
+  "textbook": "karate",
   "education": {
     "style": {
-      "Aggression": 0.702,
-      "Circling": 0.654,
-      "HeadMovement": 0.513,
-      "DefenseRate": 0.704,
-      "CounterRate": 0.793,
-      "ExitAfterCombo": 0.554,
-      "AttackRange": 1.035
+      "Aggression": 0.744,
+      "Circling": 1,
+      "HeadMovement": 0.34,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.807,
+      "ExitAfterCombo": 0.376,
+      "AttackRange": 0.978,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null
@@ -94,9 +100,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 94,
-      "age": 28,
+      "generatorVersion": 2,
+      "index": 141,
+      "age": 23,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

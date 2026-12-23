@@ -8,7 +8,7 @@
   "hudName": "マンドラ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "南アフリカのナックムエ",
+  "tagline": "南アフリカのナックムエ。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.094, 0.082, 0.071],
@@ -82,13 +82,16 @@
   "textbook": "muaythai",
   "education": {
     "style": {
-      "Aggression": 0.739,
+      "Aggression": 1,
       "Circling": 0.444,
       "HeadMovement": 0.416,
       "DefenseRate": 0.796,
       "CounterRate": 0.745,
       "ExitAfterCombo": 0.325,
-      "AttackRange": 0.752
+      "AttackRange": 0.752,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "ソウタ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "こんぼうの使い手",
+  "tagline": "こんぼうの使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「突き」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.165, 0.129, 0.106],
@@ -92,7 +92,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.944
+      "Rest": 1.4,
+      "Defense": {
+        "BlockShare": 1,
+        "Counter": true
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
     }
   },
   "record": [

@@ -8,7 +8,7 @@
   "hudName": "ウェズリー",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.094, 0.082, 0.071],
@@ -88,7 +88,13 @@
       "DefenseRate": 0.607,
       "CounterRate": 0.721,
       "ExitAfterCombo": 0.557,
-      "AttackRange": 1.124
+      "AttackRange": 1.124,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

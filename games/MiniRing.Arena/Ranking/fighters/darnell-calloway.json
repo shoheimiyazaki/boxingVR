@@ -8,7 +8,7 @@
   "hudName": "ダーネル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "キリジの使い手",
+  "tagline": "キリジの使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「回し斬り」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -92,7 +92,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.016
+      "Rest": 0.858,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "saber-mawashi": 8
+      }
     }
   },
   "record": [

@@ -8,7 +8,7 @@
   "hudName": "ボー",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "オーストラリアの柔術家",
+  "tagline": "オーストラリアの柔術家。癖「亀」固まって守る。腹と腕を削れ",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.788, 0.659, 0.416],
@@ -78,13 +78,16 @@
   "textbook": "jujutsu",
   "education": {
     "style": {
-      "Aggression": 0.396,
+      "Aggression": 0.35,
       "Circling": 0.437,
       "HeadMovement": 0.427,
-      "DefenseRate": 0.85,
+      "DefenseRate": 0.95,
       "CounterRate": 0.298,
       "ExitAfterCombo": 0.362,
-      "AttackRange": 0.898
+      "AttackRange": 0.898,
+      "GuardHeight": 1.3,
+      "GuardWidth": 0.6,
+      "BlockWeight": 6
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "ダーネル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.569, 0.286, 0.157],
@@ -79,12 +79,17 @@
   "education": {
     "style": {
       "Aggression": 1,
-      "Circling": 0.136,
+      "Circling": 0.6,
       "HeadMovement": 0.438,
       "DefenseRate": 0.481,
       "CounterRate": 0.902,
-      "ExitAfterCombo": 0.761,
-      "AttackRange": 1.199
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.199,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "バウルジャン",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "長巻の使い手",
+  "tagline": "長巻の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「八の字斬り」",
   "look": {
     "skin": [0.843, 0.714, 0.596],
     "hair": [0.165, 0.129, 0.106],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.902
+      "Rest": 1.03,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "great-hachi": 6
+      }
     }
   },
   "record": [

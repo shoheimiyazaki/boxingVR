@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "jiho-kim",
+  "order": 5118,
+  "org": "vkf",
+  "name": "キム・ジホ",
+  "reading": "キム ジホ",
+  "hudName": "ジホ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「胴」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.98,
+      "jaw": 0.989,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.04,
+      "cheekbones": 1.255,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.98,
+      "jaw": 0.989,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.04,
+      "cheekbones": 1.255,
+      "faceWidth": 0.98
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0314,
+      "arms": 1.005,
+      "legs": 0.979,
+      "muscle": 0.8222
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.516,
+      "Circling": 0.399,
+      "HeadMovement": 0.408,
+      "DefenseRate": 0.665,
+      "CounterRate": 0.556,
+      "ExitAfterCombo": 0.348,
+      "AttackRange": 1.066
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.954,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 118,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

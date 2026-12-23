@@ -8,7 +8,7 @@
   "hudName": "マティアス",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "大刀の使い手",
+  "tagline": "大刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「八の字斬り」",
   "look": {
     "skin": [0.722, 0.557, 0.431],
     "hair": [0.122, 0.102, 0.09],
@@ -88,7 +88,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.056
+      "Rest": 1.206,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "great-hachi": 6
+      }
     }
   },
   "record": [

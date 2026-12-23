@@ -8,7 +8,7 @@
   "hudName": "ルーベン",
   "origin": "ドイツ",
   "country": "germany",
-  "tagline": "つるはしの使い手",
+  "tagline": "つるはしの使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「すね刈り」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.569, 0.286, 0.157],
@@ -88,7 +88,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.941
+      "Rest": 1.122,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "axe-sune": 6
+      }
     }
   },
   "record": [

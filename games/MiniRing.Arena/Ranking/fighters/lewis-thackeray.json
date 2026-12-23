@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "lewis-thackeray",
+  "order": 5059,
+  "org": "vkf",
+  "name": "ルイス・サッカレー",
+  "reading": "ルイス サッカレー",
+  "hudName": "ルイス",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "竹刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「逆胴」",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.986,
+      "jaw": 1.014,
+      "noseWidth": 1.2,
+      "noseLength": 1.027,
+      "lips": 1.1,
+      "cheekbones": 1.334,
+      "faceWidth": 0.97
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.986,
+      "jaw": 1.014,
+      "noseWidth": 1.2,
+      "noseLength": 1.027,
+      "lips": 1.1,
+      "cheekbones": 1.334,
+      "faceWidth": 0.97
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0081,
+      "arms": 0.944,
+      "legs": 1.005,
+      "muscle": 1.1583
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.139,
+      "HeadMovement": 0.437,
+      "DefenseRate": 0.531,
+      "CounterRate": 0.691,
+      "ExitAfterCombo": 0.805,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.919,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 59,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

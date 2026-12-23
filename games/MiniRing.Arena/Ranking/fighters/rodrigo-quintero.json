@@ -8,7 +8,7 @@
   "hudName": "ロドリゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.227, 0.165, 0.122],
@@ -81,12 +81,17 @@
   "education": {
     "style": {
       "Aggression": 0.529,
-      "Circling": 0.459,
+      "Circling": 0.6,
       "HeadMovement": 0.391,
       "DefenseRate": 0.614,
       "CounterRate": 0.527,
-      "ExitAfterCombo": 0.417,
-      "AttackRange": 0.906
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.906,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "オシーン",
   "origin": "アイルランド",
   "country": "ireland",
-  "tagline": "大鋸（のこ）の使い手",
+  "tagline": "大鋸（のこ）の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「叩き切り」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.318, 0.22, 0.165],
@@ -90,7 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.017
+      "Rest": 1.06,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "chop-tataki": 8
+      }
     }
   },
   "record": [

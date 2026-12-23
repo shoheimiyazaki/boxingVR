@@ -8,7 +8,7 @@
   "hudName": "クリスチャン",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "アーミングソードの使い手",
+  "tagline": "アーミングソードの使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「斬ると見せて突き」",
   "look": {
     "skin": [0.659, 0.443, 0.282],
     "hair": [0.098, 0.098, 0.09],
@@ -91,7 +91,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.103
+      "Rest": 1.103,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "sword-damashi": 6
+      }
     }
   },
   "record": [

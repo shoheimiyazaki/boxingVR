@@ -8,7 +8,7 @@
   "hudName": "オスタプ",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "ウクライナのボクサー",
+  "tagline": "ウクライナのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.569, 0.286, 0.157],
@@ -86,7 +86,9 @@
       "DefenseRate": 0.707,
       "CounterRate": 0.399,
       "ExitAfterCombo": 0.991,
-      "AttackRange": 0.748
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "コーリー",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "忍者刀の使い手",
+  "tagline": "忍者刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「二段突き」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.097
+      "Rest": 0.871,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "katana-nidan": 6
+      }
     }
   },
   "record": [

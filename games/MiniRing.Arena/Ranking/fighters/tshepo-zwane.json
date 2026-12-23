@@ -8,7 +8,7 @@
   "hudName": "ツェポ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "鉞（まさかり）の使い手",
+  "tagline": "鉞（まさかり）の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「薪割り」",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.09, 0.082, 0.078],
@@ -95,7 +95,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.911
+      "Rest": 1.131,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "axe-wari": 8
+      }
     }
   },
   "record": [

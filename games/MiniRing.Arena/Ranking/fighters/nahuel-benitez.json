@@ -8,7 +8,7 @@
   "hudName": "ナウエル",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "鍬の使い手",
+  "tagline": "鍬の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「薪割り」",
   "look": {
     "skin": [0.851, 0.706, 0.588],
     "hair": [0.318, 0.22, 0.165],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.097
+      "Rest": 1.307,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "axe-wari": 6
+      }
     }
   },
   "record": [

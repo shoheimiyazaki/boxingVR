@@ -8,7 +8,7 @@
   "hudName": "ヘンリック",
   "origin": "ドイツ",
   "country": "germany",
-  "tagline": "鉄棒の使い手",
+  "tagline": "鉄棒の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「突き上げ槌」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.788, 0.659, 0.416],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.885
+      "Rest": 1.187,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "heavy-kachiage": 6
+      }
     }
   },
   "record": [

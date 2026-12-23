@@ -8,7 +8,7 @@
   "hudName": "ロドリゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "三叉槍の使い手",
+  "tagline": "三叉槍の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「上下の突き」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.125, 0.106, 0.09],
@@ -90,7 +90,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.224
+      "Rest": 1.224,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "fork-nidan": 6
+      }
     }
   },
   "record": [

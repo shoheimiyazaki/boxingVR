@@ -8,7 +8,7 @@
   "hudName": "クリスチャン",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "フィリピンのボクサー",
+  "tagline": "フィリピンのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.098, 0.098, 0.09],
@@ -89,7 +89,13 @@
       "DefenseRate": 0.85,
       "CounterRate": 0.778,
       "ExitAfterCombo": 0.488,
-      "AttackRange": 0.926
+      "AttackRange": 0.926,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

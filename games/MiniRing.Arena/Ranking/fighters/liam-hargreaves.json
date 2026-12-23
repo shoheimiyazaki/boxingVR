@@ -8,7 +8,7 @@
   "hudName": "リアム",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスの鉄甲の殴り屋",
+  "tagline": "イギリスの鉄甲の殴り屋。癖「ノーガード」手を下げて頭で避ける。避けた先か腹を打て",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.788, 0.659, 0.416],
@@ -80,11 +80,14 @@
     "style": {
       "Aggression": 0.516,
       "Circling": 0.747,
-      "HeadMovement": 0.266,
+      "HeadMovement": 1,
       "DefenseRate": 0.614,
       "CounterRate": 0.435,
       "ExitAfterCombo": 0.928,
-      "AttackRange": 0.83
+      "AttackRange": 0.83,
+      "GuardHeight": 0,
+      "GuardWidth": 1.3,
+      "BlockWeight": 0
     },
     "vs": {},
     "weaponBot": null

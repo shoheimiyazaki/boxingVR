@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "travis-calloway",
+  "order": 2237,
+  "org": "wvc",
+  "name": "トラビス・キャロウェイ",
+  "reading": "トラビス キャロウェイ",
+  "hudName": "トラビス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのテコンドー使い。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.975,
+      "jaw": 1.053,
+      "noseLength": 1.25,
+      "cheekbones": 1.359,
+      "faceWidth": 1.049
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.975,
+      "jaw": 1.053,
+      "noseLength": 1.25,
+      "cheekbones": 1.359,
+      "faceWidth": 1.049
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0015,
+      "arms": 0.979,
+      "legs": 0.986,
+      "muscle": 1.0525
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.05,
+      "HeadMovement": 0.484,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.758,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 237,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

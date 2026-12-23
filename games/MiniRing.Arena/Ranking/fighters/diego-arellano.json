@@ -8,7 +8,7 @@
   "hudName": "ディエゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "十文字槍の使い手",
+  "tagline": "十文字槍の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「溜め打ち下ろし」",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.129, 0.106, 0.09],
@@ -91,7 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.067
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "polehook-oroshi": 6
+      }
     }
   },
   "record": [

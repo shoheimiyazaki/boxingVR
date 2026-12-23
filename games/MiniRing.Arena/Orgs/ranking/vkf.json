@@ -1,0 +1,18 @@
+{
+  // VKF（剣道）のランキングの選手の作り方と、ランキング戦の決まり（docs/RANKING.md・docs/KENDO.md）。書いていない値は新人リーグの表 Orgs/circuit/ivf.json のまま、名前は names.json を足す。
+  "org": "vkf",
+  "seed": 20261226,
+  "generatorVersion": 1,
+  "divisions": [ { "id": "open", "count": 130, "minKg": 55, "maxKg": 110 } ],
+  "age": { "min": 19, "max": 45 },
+  // 国ごとの人数の重み（書いた国だけ替える）: 剣道なので日本と韓国を多く。
+  "countryWeights": { "japan": 45, "korea": 18 },
+  // 全員が竹刀。教科書は、竹刀を失ったときと足の運びの基。
+  "loadouts": [
+    {"label": "剣士", "count": 130, "textbooks": {"champion": 1, "boxer": 1, "outboxer": 1, "swarmer": 1, "counter": 1}, "wear": "none", "weapons": ["catalog:shinai"]}
+  ],
+  // 武器の教科書の揺らぎ（技の後の間 = 手数の違い）。
+  "weaponEducation": [ { "key": "Rest", "min": 0.4, "max": 1.8 } ],
+  // rounds は決まり（Orgs/vkf.json の match.rounds: 本戦 + 延長 2）が決めるので、どの段も同じ 3。
+  "ranking": { "orderBase": 5000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 3, "titleRounds": 3, "placementRounds": 4 }
+}

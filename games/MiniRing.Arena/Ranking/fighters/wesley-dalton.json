@@ -8,7 +8,7 @@
   "hudName": "ウェズリー",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "斬馬刀の使い手",
+  "tagline": "斬馬刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「大車」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -93,7 +93,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.964
+      "Rest": 1.101,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "great-mawashi": 8
+      }
     }
   },
   "record": [

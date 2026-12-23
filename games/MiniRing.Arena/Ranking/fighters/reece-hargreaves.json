@@ -8,7 +8,7 @@
   "hudName": "リース",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.094, 0.082, 0.071],
@@ -83,12 +83,12 @@
   "education": {
     "style": {
       "Aggression": 1,
-      "Circling": 0.121,
+      "Circling": 0.05,
       "HeadMovement": 0.466,
-      "DefenseRate": 0.658,
+      "DefenseRate": 0.25,
       "CounterRate": 0.697,
-      "ExitAfterCombo": 0.806,
-      "AttackRange": 0.984
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
     },
     "vs": {},
     "weaponBot": null

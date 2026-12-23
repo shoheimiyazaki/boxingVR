@@ -8,7 +8,7 @@
   "hudName": "ベクゾド",
   "origin": "ウズベキスタン",
   "country": "uzbekistan",
-  "tagline": "竹槍の使い手",
+  "tagline": "竹槍の使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「待ち突き」",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.106, 0.106, 0.114],
@@ -93,7 +93,10 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.906
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "spear-ma": 37.5
+      }
     }
   },
   "record": [

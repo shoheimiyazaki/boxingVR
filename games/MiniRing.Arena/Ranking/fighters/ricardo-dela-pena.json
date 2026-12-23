@@ -8,7 +8,7 @@
   "hudName": "リカルド",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "フィリピンのボクサー",
+  "tagline": "フィリピンのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.098, 0.098, 0.09],
@@ -84,12 +84,14 @@
   "education": {
     "style": {
       "Aggression": 1,
-      "Circling": 0.144,
+      "Circling": 1,
       "HeadMovement": 0.488,
       "DefenseRate": 0.713,
       "CounterRate": 0.755,
       "ExitAfterCombo": 0.84,
-      "AttackRange": 1.027
+      "AttackRange": 1.027,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

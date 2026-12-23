@@ -8,7 +8,7 @@
   "hudName": "ターネ",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "オーストラリアのボクサー",
+  "tagline": "オーストラリアのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.788, 0.659, 0.416],
@@ -80,13 +80,14 @@
   "textbook": "jabber",
   "education": {
     "style": {
-      "Aggression": 0.807,
+      "Aggression": 0.25,
       "Circling": 0.767,
       "HeadMovement": 0.243,
-      "DefenseRate": 0.389,
-      "CounterRate": 0.487,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
       "ExitAfterCombo": 0.905,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null

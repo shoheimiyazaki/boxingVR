@@ -8,7 +8,7 @@
   "hudName": "アーチー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "フライパンの使い手",
+  "tagline": "フライパンの使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「滅多打ち」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.788, 0.659, 0.416],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.078
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "brawl-renda": 10
+      }
     }
   },
   "record": [

@@ -8,7 +8,7 @@
   "hudName": "チャイワット",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "タイのボクサー",
+  "tagline": "タイのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.098, 0.098, 0.09],
@@ -81,13 +81,20 @@
   "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.168,
+      "Aggression": 0.9,
       "Circling": 0.496,
       "HeadMovement": 0.501,
       "DefenseRate": 0.85,
       "CounterRate": 1,
-      "ExitAfterCombo": 0.458,
-      "AttackRange": 0.833
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.833,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

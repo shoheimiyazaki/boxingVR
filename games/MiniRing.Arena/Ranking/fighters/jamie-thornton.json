@@ -8,7 +8,7 @@
   "hudName": "ジェイミー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「一発狙い」溜めが大きい。見えたら先に打て",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.318, 0.22, 0.165],
@@ -78,14 +78,20 @@
   "textbook": "champion",
   "education": {
     "style": {
-      "Aggression": 0.959,
+      "Aggression": 0.55,
       "Circling": 0.183,
       "HeadMovement": 0.549,
       "DefenseRate": 0.634,
       "CounterRate": 0.78,
       "ExitAfterCombo": 0.787,
       "AttackRange": 1.119,
-      "Southpaw": true
+      "Southpaw": true,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "タイレル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのナックムエ",
+  "tagline": "アメリカのナックムエ。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.129, 0.106, 0.09],
@@ -86,7 +86,12 @@
       "DefenseRate": 0.654,
       "CounterRate": 0.546,
       "ExitAfterCombo": 0.275,
-      "AttackRange": 1.027
+      "AttackRange": 1.027,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

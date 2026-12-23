@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "alonso-zamudio",
-  "order": 2088,
+  "order": 2236,
   "org": "wvc",
   "name": "アロンソ・サムディオ",
   "reading": "アロンソ サムディオ",
   "hudName": "アロンソ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコの空手家。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
   "look": {
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.227, 0.165, 0.122],
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
     "hairstyle": "Crop",
     "eyes": [0.188, 0.125, 0.09],
     "brows": true,
-    "beard": false,
+    "beard": true,
     "parts": {
-      "nose": 1.051,
-      "jaw": 1.014,
+      "nose": 1.039,
+      "jaw": 0.975,
       "noseWidth": 1.1,
-      "noseLength": 1.021,
-      "cheekbones": 1.517,
-      "faceWidth": 1.034
+      "noseLength": 0.901,
+      "cheekbones": 1.353,
+      "faceWidth": 0.986
     }
   },
   "face": {
@@ -32,9 +32,11 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.2": 1
+        "hair.1": 1
       },
-      "beard": {},
+      "beard": {
+        "beard.2": 1
+      },
       "eyes": {
         "eyes.3": 1
       },
@@ -56,38 +58,42 @@
       }
     },
     "values": {
-      "nose": 1.051,
-      "jaw": 1.014,
+      "nose": 1.039,
+      "jaw": 0.975,
       "noseWidth": 1.1,
-      "noseLength": 1.021,
-      "cheekbones": 1.517,
-      "faceWidth": 1.034
+      "noseLength": 0.901,
+      "cheekbones": 1.353,
+      "faceWidth": 0.986
     },
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.227, 0.165, 0.122],
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
     "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.1278,
-      "arms": 1.004,
-      "legs": 0.968,
-      "muscle": 1.0396
+      "height": 1.0778,
+      "arms": 0.982,
+      "legs": 1.043,
+      "muscle": 1.0942
     },
-    "wear": "glove",
+    "wear": "none",
     "weapon": null
   },
-  "textbook": "counter",
+  "textbook": "karate",
   "education": {
     "style": {
-      "Aggression": 0.208,
-      "Circling": 0.459,
-      "HeadMovement": 0.492,
-      "DefenseRate": 0.838,
-      "CounterRate": 0.966,
-      "ExitAfterCombo": 0.48,
-      "AttackRange": 1.013,
-      "Southpaw": true
+      "Aggression": 0.655,
+      "Circling": 0.403,
+      "HeadMovement": 0.416,
+      "DefenseRate": 0.834,
+      "CounterRate": 0.806,
+      "ExitAfterCombo": 0.426,
+      "AttackRange": 0.839,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -97,10 +103,10 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 88,
-      "age": 23,
-      "stance": "サウスポー",
+      "generatorVersion": 2,
+      "index": 236,
+      "age": 33,
+      "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

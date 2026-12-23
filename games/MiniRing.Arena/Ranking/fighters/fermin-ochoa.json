@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "fermin-ochoa",
+  "order": 2147,
+  "org": "wvc",
+  "name": "フェルミン・オチョア",
+  "reading": "フェルミン オチョア",
+  "hudName": "フェルミン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのナックムエ。癖「蹴り嫌い」拳で来る。遠い間合いは安全",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.013,
+      "jaw": 0.982,
+      "noseWidth": 1.1,
+      "noseLength": 1.021,
+      "cheekbones": 1.457,
+      "faceWidth": 1.078
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.013,
+      "jaw": 0.982,
+      "noseWidth": 1.1,
+      "noseLength": 1.021,
+      "cheekbones": 1.457,
+      "faceWidth": 1.078
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1381,
+      "arms": 0.971,
+      "legs": 0.988,
+      "muscle": 0.9858
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.433,
+      "HeadMovement": 0.434,
+      "DefenseRate": 0.799,
+      "CounterRate": 0.737,
+      "ExitAfterCombo": 0.356,
+      "AttackRange": 0.85,
+      "KickRate": 0.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 147,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

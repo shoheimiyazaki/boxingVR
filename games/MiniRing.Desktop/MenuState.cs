@@ -54,8 +54,8 @@ internal static class MenuLayout
     public static Vector2 TopButtonCenter(int index) => new(175f + (index % TopColumns * 290f), 128f + (index / TopColumns * 72f));
 
     /// <summary>ゲームモードの行（左の列）。行の数は練習試合 + 団体の数 + 戻る。</summary>
-    public static readonly Vector2 ModeRowSize = new(250f, 46f);
-    public static Vector2 ModeRowCenter(int index) => new(160f, 118f + (index * 54f));
+    public static readonly Vector2 ModeRowSize = new(250f, 36f);
+    public static Vector2 ModeRowCenter(int index) => new(160f, 114f + (index * 40f));
 
     /// <summary>キャンペーンの行（左の列。一覧・作る・ボクサーのページ）。</summary>
     public static readonly Vector2 CampaignRowSize = new(280f, 22f);

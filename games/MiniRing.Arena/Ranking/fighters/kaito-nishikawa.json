@@ -8,7 +8,7 @@
   "hudName": "カイト",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.106, 0.106, 0.114],
@@ -84,11 +84,14 @@
     "style": {
       "Aggression": 0.68,
       "Circling": 0.816,
-      "HeadMovement": 0.225,
+      "HeadMovement": 0.9,
       "DefenseRate": 0.388,
       "CounterRate": 0.387,
       "ExitAfterCombo": 1,
-      "AttackRange": 1.051
+      "AttackRange": 1.051,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
     },
     "vs": {},
     "weaponBot": null

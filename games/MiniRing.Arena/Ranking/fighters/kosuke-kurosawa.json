@@ -8,7 +8,7 @@
   "hudName": "コウスケ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.106, 0.106, 0.114],
@@ -88,7 +88,13 @@
       "DefenseRate": 0.572,
       "CounterRate": 0.489,
       "ExitAfterCombo": 0.427,
-      "AttackRange": 0.825
+      "AttackRange": 0.825,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

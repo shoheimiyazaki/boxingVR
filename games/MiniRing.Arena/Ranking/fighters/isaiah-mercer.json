@@ -8,7 +8,7 @@
   "hudName": "アイザイア",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "バットの使い手",
+  "tagline": "バットの使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「逆袈裟」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.129, 0.106, 0.09],
@@ -92,7 +92,10 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.112
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 25
+      }
     }
   },
   "record": [

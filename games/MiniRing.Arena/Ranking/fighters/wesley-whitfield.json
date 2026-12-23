@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "wesley-whitfield",
+  "order": 2166,
+  "org": "wvc",
+  "name": "ウェズリー・ウィットフィールド",
+  "reading": "ウェズリー ウィットフィールド",
+  "hudName": "ウェズリー",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカの柔術家。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.032,
+      "jaw": 1.022,
+      "noseWidth": 1.1,
+      "noseLength": 1.004,
+      "cheekbones": 1.299,
+      "faceWidth": 0.994
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.032,
+      "jaw": 1.022,
+      "noseWidth": 1.1,
+      "noseLength": 1.004,
+      "cheekbones": 1.299,
+      "faceWidth": 0.994
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9748,
+      "arms": 1.028,
+      "legs": 0.975,
+      "muscle": 1.04
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.455,
+      "Circling": 1,
+      "HeadMovement": 0.34,
+      "DefenseRate": 0.617,
+      "CounterRate": 0.301,
+      "ExitAfterCombo": 0.393,
+      "AttackRange": 0.884,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 166,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

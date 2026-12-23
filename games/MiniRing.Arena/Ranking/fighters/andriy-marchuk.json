@@ -8,7 +8,7 @@
   "hudName": "アンドリー",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "ククリの使い手",
+  "tagline": "ククリの使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「溜め叩き切り」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.318, 0.22, 0.165],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.99
+      "Rest": 1.033,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "chop-tame": 6
+      }
     }
   },
   "record": [

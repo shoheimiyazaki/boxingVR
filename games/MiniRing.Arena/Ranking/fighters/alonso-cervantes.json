@@ -8,7 +8,7 @@
   "hudName": "アロンソ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "鉄骨の傘の使い手",
+  "tagline": "鉄骨の傘の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「踏み込み突き」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -90,7 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.993
+      "Rest": 0.74,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "rapier-fendu": 8
+      }
     }
   },
   "record": [

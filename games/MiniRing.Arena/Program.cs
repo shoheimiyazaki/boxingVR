@@ -194,10 +194,10 @@ try
         "recordbout" => RecordBoutCommand(Options.Parse(argv[1..], "red", "blue", "seconds", "seed", "tv", "out", VenueOption.OptionName)),
         "bottrace" => MiniRing.Arena.MotionTools.BotTraceCommand.Run(Options.Parse(argv[1..], MiniRing.Arena.MotionTools.BotTraceCommand.OptionNames)),
         "version" => Print(MiniRing.PhysicsVersions.Label),
-        "tvdraft" => TvDraftCommand(Options.Parse(argv[1..], "events", "out", "org")),
+        "tvdraft" => TvDraftCommand(Options.Parse(argv[1..], "events", "out", "org", "division")),
         "tvmerge" => TvMergeCommand(Options.Parse(argv[1..], "draft", "extras", "out")),
-        "tvlint" => TvLintCommand(Options.Parse(argv[1..], "script", "events", "manifest", "org")),
-        "tvdigest" => TvDigestCommand(Options.Parse(argv[1..], "events", "out", "org")),
+        "tvlint" => TvLintCommand(Options.Parse(argv[1..], "script", "events", "manifest", "org", "division")),
+        "tvdigest" => TvDigestCommand(Options.Parse(argv[1..], "events", "out", "org", "division")),
         "commentarycorpus" => MiniRing.Arena.CommentaryCorpus.Run(Options.Parse(argv[1..], "dir", "vision", "out", "teacher")),
         "weighin" => WeighInCommand(Options.Parse(argv[1..], "org")),
         "rankings" => RankingsCommand(Options.Parse(argv[1..], "org", "division", "seeds", "rounds", "break", "crown", "out", "report")),
@@ -206,8 +206,8 @@ try
         "weapons" => WeaponCatalogCommand.Run(argv[1..]),
         "rankleague" => MiniRing.Arena.Ranking.RankingCommand.Run(argv[1..]),
         "fighter" => MiniRing.Arena.FighterPackageCommand.Run(argv[1..]),
-        "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org", "hitlog")),
-        "video" => Video(Options.Parse(argv[1..], "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "overlay", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", "settle", BalanceStage.OptionName, VenueOption.OptionName)),
+        "tvscout" => TvScoutCommand(Options.Parse(argv[1..], "red", "blue", "red-wear", "blue-wear", "red-weapon", "blue-weapon", "rounds", "seeds", "speed", "fps", "red-char", "blue-char", "referee", "break", "org", "division", "hitlog")),
+        "video" => Video(Options.Parse(argv[1..], "division", "red", "blue", "seed", "seconds", "width", "height", "fps", "out", "break-sound", "hit-sound", "facecam", "until-ko", "speed", "tv", "blind-red", "blind-blue", "red-wear", "blue-wear", "drill", "defense", "move", "guard", "cue", "range", "telegraph", "predict", "width-guard", "reach-guard", "style", "attacker-style", "counters", "red-weapon", "blue-weapon", "rounds", "event", "bout", "red-char", "blue-char", "overlay", "referee", "break", "set", "render", "live", "voices", "encoder", "bitrate", "wait", "delay", "program", "org", "belt", "camera-scale", "camera-focus", "ring", "lang", "standings", "rules", "vitals", "vitals-every", "look", "settle", BalanceStage.OptionName, VenueOption.OptionName)),
         "visionlab" => VisionLabCommand(Options.Parse(argv[1..], "only", "bouts", "seconds", "seed", "log")),
         "faces" => Faces(Options.Parse(argv[1..], "out", "names", "columns", "roster")),
         "portraits" => Portraits(Options.Parse(argv[1..], "out", "scale")),
@@ -2897,13 +2897,14 @@ static int Video(Options o)
 
     // 団体の試合なら計量を通す（出られない・階級が違えば止める。IVF はグローブを着ける）。見出しに階級・タイトルマッチを足し、台本の資料に計量と席を足す。
     (redCharacter, blueCharacter, var division) = EnterOrg(o, redCharacter, blueCharacter);
+    var hosting = division is null ? OrgOption(o) : OrgOption(o)!.In(division); // 部門の決まり・言葉を重ねた団体
     if (o.Get("standings") is { } standingsPath)
     {
         // 過去の試合を撮るとき、その試合の時点の王座とランキング（見出しの「タイトルマッチ」・比べる表の席・台本の資料）。
         OrgStandings.UseFile(OrgOption(o) ?? throw new ArgumentException("--standings は --org と一緒に渡してください。"), standingsPath);
     }
 
-    var (billing, billingNotes) = division is not null && OrgOption(o) is { } billedOrg
+    var (billing, billingNotes) = division is not null && hosting is { } billedOrg
         ? OrgBouts.Billing(billedOrg, OrgStandings.Of(billedOrg), division, redCharacter!, blueCharacter!)
         : ("", (IReadOnlyList<string>)[]);
     var set = SetOf(o);
@@ -2960,7 +2961,7 @@ static int Video(Options o)
         tvBout: string.Join(TvLocale.T("　・　", "  ·  "), new[] { o.Get("bout") ?? "", billing }.Where(s => s.Length > 0)), tvNotes: billingNotes,
         tvBreak: o.Float("break", MiniRing.MatchRules.Tv.BreakSeconds, min: 1f), render: render, live: live,
         tvProgram: o.Get("program") is { } programPath ? TvProgram.FromJson(File.ReadAllText(programPath), TvProgram.RosterName) : null,
-        org: OrgOption(o), belt: (o.Get("belt") ?? "off") switch { "on" => true, "off" => false, _ => throw new ArgumentException("--belt は on か off にしてください。") },
+        org: hosting, belt: (o.Get("belt") ?? "off") switch { "on" => true, "off" => false, _ => throw new ArgumentException("--belt は on か off にしてください。") },
         ring: BalanceStage.Layout(o) is { } stage ? (o.Get("ring") is null ? stage : throw new ArgumentException("--stage と --ring は一緒に使えません。")) : RingOption(o.Get("ring")),
         rules: PlainRules(o, tv),
         cameraScale: o.Float("camera-scale", 1f, min: 0.3f), focusRed: (o.Get("camera-focus") ?? "both") switch { "both" => false, "red" => true, _ => throw new ArgumentException("--camera-focus は both か red にしてください。") })
@@ -3085,7 +3086,7 @@ static int TvScoutCommand(Options o)
     // 名簿のキャラクター（--red-char / --blue-char）は video と同じ決め方（スタイル・武器・はめる物・体格・顔）。
     var redCharacter = o.Get("red-char") is { } redId ? CharacterArg(redId) : null;
     var blueCharacter = o.Get("blue-char") is { } blueId ? CharacterArg(blueId) : null;
-    (redCharacter, blueCharacter, _) = EnterOrg(o, redCharacter, blueCharacter); // 撮影と同じ計量・はめる物
+    (redCharacter, blueCharacter, var division) = EnterOrg(o, redCharacter, blueCharacter); // 撮影と同じ計量・はめる物・部門
     var rounds = o.Int("rounds", MiniRing.MatchRules.Tv.Rounds, min: 1);
     var red = redCharacter is not null ? RosterLeague.ContenderOf(redCharacter, blueCharacter?.Id, null) : Load(o.Get("red") ?? "champion");
     var blue = blueCharacter is not null ? RosterLeague.ContenderOf(blueCharacter, redCharacter?.Id, null) : Load(o.Get("blue") ?? "karate");
@@ -3093,8 +3094,9 @@ static int TvScoutCommand(Options o)
     var blueWear = o.Get("blue-wear") is { } bwear ? MiniRing.Weapons.HandWears.Parse(bwear) : blueCharacter?.Wear ?? MiniRing.Weapons.HandWear.Glove;
     var redWeapon = o.Get("red-weapon") is { } rw ? Enum.Parse<MiniRing.Weapons.WeaponKind>(rw, ignoreCase: true) : redCharacter?.Weapon;
     var blueWeapon = o.Get("blue-weapon") is { } bw ? Enum.Parse<MiniRing.Weapons.WeaponKind>(bw, ignoreCase: true) : blueCharacter?.Weapon;
-    Console.WriteLine($"{redCharacter?.Id ?? red.Name}({redWear}{(redWeapon is null ? "" : "+" + redWeapon)}) vs {blueCharacter?.Id ?? blue.Name}({blueWear}{(blueWeapon is null ? "" : "+" + blueWeapon)}), {rounds} R");
+    Console.WriteLine($"{redCharacter?.Id ?? red.Name}({redWear}{(redWeapon is { } rk ? "+" + MiniRing.Characters.FighterCharacter.WeaponLabel(rk) : "")}) vs {blueCharacter?.Id ?? blue.Name}({blueWear}{(blueWeapon is { } bk ? "+" + MiniRing.Characters.FighterCharacter.WeaponLabel(bk) : "")}), {OrgOption(o)?.Match.Rounds ?? rounds} R");
     var org = OrgOption(o) ?? Organization.Default;
+    org = division is null ? org : org.In(division);
     // --hitlog <接頭辞>: 種ごとに、その試合の当たり・骨・切断の年表（hitlog と同じ形）を <接頭辞>_seed<種>.hits.csv / .hits.txt に書く（読むだけ。試合は変えない）。
     var hitlogPrefix = o.Get("hitlog");
     var hitlogs = new Dictionary<int, MiniRing.Diagnostics.HitLog>();
@@ -3316,7 +3318,8 @@ static MiniRing.MatchRules? PlainRules(Options o, bool tv) => o.Get("rules") swi
     var other => throw new ArgumentException($"--rules '{other}' はありません（standard・vfc・ippon）。"),
 };
 
-static Organization? OrgOption(Options o) => o.Get("org") is { } id ? Organizations.Get(id) : null;
+static Organization? OrgOption(Options o) => o.Get("org") is not { } id ? o.Get("division") is null ? null : throw new ArgumentException("--division は --org と一緒に渡してください。")
+    : Organizations.Get(id) is var org && o.Get("division") is { } division ? org.In(org.Division(division)) : org;
 
 // 場（--ring cage | weaponscage | boxing | weapons）: 団体・武器から決まる既定の場の代わりに使う（例: 狭い檻で武器どうしを撮る）。
 static MiniRing.RingLayout? RingOption(string? name) => name switch
@@ -3362,7 +3365,7 @@ static int WeighInCommand(Options o)
 //   rankings --org ivf [--division middle] [--seeds 1,2] [--rounds 5] [--break 10] [--crown on|off] [--out <standings.json>] [--report <file.md>]
 static int RankingsCommand(Options o)
 {
-    var org = OrgOption(o) ?? throw new ArgumentException("--org を渡してください（wvc・vfc・ivf）。");
+    var org = OrgOption(o) ?? throw new ArgumentException($"--org を渡してください（{string.Join("・", Organizations.All.Keys)}）。");
     var seeds = o.List("seeds", ["1"]).Select(s => int.Parse(s, CultureInfo.InvariantCulture)).ToList();
     var rounds = o.Int("rounds", MiniRing.MatchRules.Tv.Rounds, min: 1);
     var breakSeconds = o.Float("break", MiniRing.MatchRules.Tv.BreakSeconds, min: 1f);
@@ -3373,6 +3376,7 @@ static int RankingsCommand(Options o)
         _ => throw new ArgumentException("--crown は on か off にしてください。"),
     };
     var only = o.Get("division") is { } id ? org.Division(id) : null;
+    org = Organizations.Get(org.Id); // 部門を絞っても、組・記録は団体の全体で
     var standings = OrgStandings.Of(org);
     standings.RequireRosterOnly("rankings");
     var pool = OrgBouts.Pool(org, MiniRing.Characters.CharacterRoster.All);
@@ -3412,7 +3416,7 @@ static int RankingsCommand(Options o)
 // 試合の結果で王座とランキングを動かす: title --org ivf --winner marcus --loser dmitri
 static int TitleCommand(Options o)
 {
-    var org = OrgOption(o) ?? throw new ArgumentException("--org を渡してください（wvc・vfc・ivf）。");
+    var org = OrgOption(o) ?? throw new ArgumentException($"--org を渡してください（{string.Join("・", Organizations.All.Keys)}）。");
     var winner = Ranked(o.Get("winner") ?? throw new ArgumentException("--winner <キャラの id> を渡してください。"));
     var loser = Ranked(o.Get("loser") ?? throw new ArgumentException("--loser <キャラの id> を渡してください。"));
     static MiniRing.Characters.FighterCharacter Ranked(string id) => MiniRing.Arena.Ranking.RankedPool.Find(id) ?? throw new ArgumentException($"選手 '{id}' は名簿にもランキングの選手にもいません。");

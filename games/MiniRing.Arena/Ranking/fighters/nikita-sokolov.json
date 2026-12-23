@@ -8,7 +8,7 @@
   "hudName": "ニキータ",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "丸太杭の使い手",
+  "tagline": "丸太杭の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「棒の往復」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.788, 0.659, 0.416],
@@ -88,7 +88,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.241
+      "Rest": 1.241,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "pole-oufuku": 8
+      }
     }
   },
   "record": [

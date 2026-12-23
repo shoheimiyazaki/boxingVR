@@ -8,7 +8,7 @@
   "hudName": "マンドラ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "南アフリカのボクサー",
+  "tagline": "南アフリカのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.09, 0.082, 0.078],
@@ -83,12 +83,14 @@
   "education": {
     "style": {
       "Aggression": 1,
-      "Circling": 0.156,
+      "Circling": 1,
       "HeadMovement": 0.513,
       "DefenseRate": 0.589,
       "CounterRate": 0.774,
       "ExitAfterCombo": 0.71,
-      "AttackRange": 1.062
+      "AttackRange": 1.062,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

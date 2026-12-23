@@ -8,7 +8,7 @@
   "hudName": "アルフィー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "大太刀の使い手",
+  "tagline": "大太刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「馬の脚斬り」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.318, 0.22, 0.165],
@@ -88,7 +88,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.993
+      "Rest": 1.134,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "great-ashi": 6
+      }
     }
   },
   "record": [

@@ -8,7 +8,7 @@
   "hudName": "ダニーロ",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "ウクライナのテコンドー使い",
+  "tagline": "ウクライナのテコンドー使い。癖「頭狙い」構えが高い。腹が空く",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.569, 0.286, 0.157],
@@ -84,7 +84,16 @@
       "DefenseRate": 0.745,
       "CounterRate": 0.784,
       "ExitAfterCombo": 0.521,
-      "AttackRange": 0.927
+      "AttackRange": 0.927,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null

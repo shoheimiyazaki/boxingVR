@@ -8,7 +8,7 @@
   "hudName": "アンドレ",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.125, 0.106, 0.09],
@@ -82,13 +82,14 @@
   "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.972,
+      "Aggression": 0.25,
       "Circling": 0.172,
       "HeadMovement": 0.903,
-      "DefenseRate": 0.432,
-      "CounterRate": 0.683,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
       "ExitAfterCombo": 0.11,
-      "AttackRange": 0.856
+      "AttackRange": 0.856,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null

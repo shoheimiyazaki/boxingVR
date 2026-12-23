@@ -8,7 +8,7 @@
   "hudName": "ウティチャイ",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "鉈の使い手",
+  "tagline": "鉈の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「すね切り」",
   "look": {
     "skin": [0.659, 0.443, 0.282],
     "hair": [0.098, 0.098, 0.09],
@@ -91,7 +91,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.111
+      "Rest": 1.159,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "chop-sune": 6
+      }
     }
   },
   "record": [

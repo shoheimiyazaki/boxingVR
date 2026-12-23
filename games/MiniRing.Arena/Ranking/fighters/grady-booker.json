@@ -8,7 +8,7 @@
   "hudName": "グレイディ",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.094, 0.082, 0.071],
@@ -82,13 +82,16 @@
   "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.866,
+      "Aggression": 1,
       "Circling": 0.186,
       "HeadMovement": 0.773,
       "DefenseRate": 0.602,
       "CounterRate": 0.675,
       "ExitAfterCombo": 0.102,
-      "AttackRange": 0.795
+      "AttackRange": 0.795,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "ジョマール",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "フィリピンのテコンドー使い",
+  "tagline": "フィリピンのテコンドー使い。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.098, 0.098, 0.09],
@@ -82,12 +82,14 @@
   "education": {
     "style": {
       "Aggression": 0.781,
-      "Circling": 0.642,
+      "Circling": 1,
       "HeadMovement": 0.498,
       "DefenseRate": 0.798,
       "CounterRate": 0.799,
       "ExitAfterCombo": 0.424,
-      "AttackRange": 1.074
+      "AttackRange": 1.074,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

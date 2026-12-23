@@ -8,7 +8,7 @@
   "hudName": "ユウト",
   "origin": "日本",
   "country": "japan",
-  "tagline": "鎌の使い手",
+  "tagline": "鎌の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「手斧の引っ掛け」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.09, 0.11, 0.133],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.002
+      "Rest": 1.002,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "hatchet-hook": 8
+      }
     }
   },
   "record": [

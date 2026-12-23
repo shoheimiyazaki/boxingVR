@@ -8,7 +8,7 @@
   "hudName": "アグスティン",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "カッツバルゲルの使い手",
+  "tagline": "カッツバルゲルの使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「遅れ袈裟」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.227, 0.165, 0.122],
@@ -90,7 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.053
+      "Rest": 1.053,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "sword-ma": 6
+      }
     }
   },
   "record": [

@@ -8,7 +8,7 @@
   "hudName": "ワイアット",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.094, 0.082, 0.071],
@@ -88,7 +88,13 @@
       "DefenseRate": 0.588,
       "CounterRate": 0.761,
       "ExitAfterCombo": 0.827,
-      "AttackRange": 1.11
+      "AttackRange": 1.11,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

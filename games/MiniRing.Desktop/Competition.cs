@@ -5,7 +5,7 @@ using MiniRing.Characters;
 namespace MiniRing.Desktop;
 
 /// <summary>
-/// ゲームモード（試合の場、2026-11-26）: 練習試合か、団体（WVC・VFC・IVF）の大会。団体の違いは団体のファイル（<c>games/MiniRing.Arena/Orgs/&lt;id&gt;.json</c>）の値だけで、
+/// ゲームモード（試合の場、2026-11-26）: 練習試合か、団体（WVC の 2 部門・VFC・IVF・VKF）の大会。団体の違いは団体のファイル（<c>games/MiniRing.Arena/Orgs/&lt;id&gt;.json</c>）の値だけで、
 /// 読み込み・出場の条件・計量・試合の決まり・場の形は中継と同じ 1 か所（<see cref="Organization"/>・<see cref="OrgBouts"/>・<see cref="TvShowRules"/>）を通る（CLAUDE.md §1.5）。
 /// 体・物理は団体によらず同じ。
 /// </summary>
@@ -19,15 +19,15 @@ internal sealed record Competition(Organization? Org, bool Tournament)
     /// <summary>団体の大会。</summary>
     public static Competition Event(Organization org) => new(org ?? throw new ArgumentNullException(nameof(org)), true);
 
-    /// <summary>選べる団体（既定の団体が先、あとは id の順）。</summary>
+    /// <summary>選べる団体（既定の団体が先、あとは id の順。決まりの違う部門のある団体は部門ごと: <see cref="Organization.Sections"/>）。</summary>
     public static IReadOnlyList<Organization> Organizations()
-        => [.. Arena.Organizations.All.Values.OrderBy(o => o.Id == Organization.DefaultId ? 0 : 1).ThenBy(o => o.Id, StringComparer.Ordinal)];
+        => [.. Arena.Organizations.All.Values.OrderBy(o => o.Id == Organization.DefaultId ? 0 : 1).ThenBy(o => o.Id, StringComparer.Ordinal).SelectMany(o => o.Sections)];
 
     /// <summary>画面の見出し（「練習試合」「IVF の大会」）。</summary>
-    public string Title => Tournament ? $"{Org!.LogoText} の大会" : "練習試合";
+    public string Title => Tournament ? $"{Org!.Title} の大会" : "練習試合";
 
     /// <summary>決まりの名前（「標準」「VFC」）。</summary>
-    public string RulesName => Org?.LogoText ?? "標準";
+    public string RulesName => Org?.Title ?? "標準";
 
     /// <summary>出られない理由（出られるなら null）。練習試合は誰でも出られる。</summary>
     public string? Ineligible(FighterCharacter character)
@@ -40,7 +40,7 @@ internal sealed record Competition(Organization? Org, bool Tournament)
     public OrgDivision? DivisionOf(FighterCharacter character)
     {
         ArgumentNullException.ThrowIfNull(character);
-        return Tournament && Org!.HasWeightClasses ? Org.DivisionOf(OrgBouts.WeightOf(character)) : null;
+        return Tournament && Org!.HasWeightClasses ? OrgBouts.DivisionOf(Org, character) ?? Org.DivisionOf(OrgBouts.WeightOf(character)) : null;
     }
 
     /// <summary>赤（<paramref name="red"/>）の相手に <paramref name="blue"/> を組めない理由（組めるなら null）: 出られない・階級が違う。</summary>
@@ -93,20 +93,26 @@ internal sealed record Competition(Organization? Org, bool Tournament)
             string.Create(CultureInfo.InvariantCulture, $"{rules.Rounds} ラウンド × {rules.RoundSeconds:0} 秒・休み {rules.BreakSeconds:0} 秒"),
             string.Join("・", new[]
             {
-                org.HasWeightClasses ? $"階級制（計量・{org.Divisions.Count} 階級）" : "無差別級",
-                org.CountsDowns ? (match.KnockdownLimit > 0 ? $"{match.KnockdownLimit} ノックダウン制" : "ダウンを数える") : "ダウンを数えない",
-                match.JudgesDecision ? "判定あり" : "判定なし（決着か両者生還）",
+                org.HasWeightClasses ? $"階級制（計量・{org.Divisions.Count} 階級）" : "体重は無差別",
+                match.Points is { } points ? $"有効打突の {(points.Points * 2) - 1} 本勝負" : org.CountsDowns ? (match.KnockdownLimit > 0 ? $"{match.KnockdownLimit} ノックダウン制" : "ダウンを数える") : "ダウンを数えない",
+                match.Points is not null ? "同数なら延長" : match.JudgesDecision ? "判定あり" : "判定なし（決着か両者生還）",
             }),
             string.Join("・", new[]
             {
                 match.Referee ? "レフェリーあり" : "レフェリーなし",
-                match.Arena == ArenaShape.HexCage ? "六角形の檻" : "四角いリング",
+                (match.Ring?.Shape ?? match.Arena) switch { ArenaShape.HexCage => "六角形の檻", ArenaShape.OpenFloor => "白線の試合場", _ => "四角いリング" },
                 match.Regrowth is not null ? "休みに傷が前線から再生" : match.RegenVoxelsPerSecond > 0f ? "休みに浅い傷が治る" : "休みに傷は治らない",
             }),
         };
         if (tournament)
         {
             var entry = org.Entry;
+            if (entry.Issue is { } issue)
+            {
+                lines.Add($"{FighterCharacter.WeaponLabel(issue)}と防具は団体が渡す（誰でも出られる）");
+                return lines;
+            }
+
             var gear = entry.Gear is { } g ? $"{FighterCharacter.WearLabel(g)}を着ける" : "手の物は選手のまま";
             lines.Add($"{(entry.Weapons ? "武器あり" : "武器なし")}・{gear}{(entry.Textbooks is null ? "" : "・流派の制限あり")}");
         }

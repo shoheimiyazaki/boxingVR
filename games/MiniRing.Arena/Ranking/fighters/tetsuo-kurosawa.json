@@ -8,7 +8,7 @@
   "hudName": "てつお",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「腹狙い」構えが低い。頭が空く",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.165, 0.129, 0.106],
@@ -88,7 +88,22 @@
       "DefenseRate": 0.344,
       "CounterRate": 0.263,
       "ExitAfterCombo": 0.147,
-      "AttackRange": 0.715
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
     },
     "vs": {},
     "weaponBot": null

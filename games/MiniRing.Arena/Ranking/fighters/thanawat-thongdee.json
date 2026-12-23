@@ -8,7 +8,7 @@
   "hudName": "タナワット",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "タイのボクサー",
+  "tagline": "タイのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.098, 0.098, 0.09],
@@ -82,12 +82,14 @@
   "education": {
     "style": {
       "Aggression": 1,
-      "Circling": 0.15,
+      "Circling": 1,
       "HeadMovement": 0.51,
       "DefenseRate": 0.6,
       "CounterRate": 0.811,
       "ExitAfterCombo": 0.693,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

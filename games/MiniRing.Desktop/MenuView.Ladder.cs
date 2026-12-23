@@ -47,10 +47,10 @@ internal sealed partial class MenuView
             var accent = org.Colors.Accent with { W = 1f };
             Box(plate, frame, c, CampaignLayout.OrgSize, selected, accent with { W = 0.6f }, dim: climb is null);
             label(org.LogoText, 44, c.Y - 16, 28, selected ? Gold : climb is null ? Locked : accent);
-            label(org.Name, 140, c.Y - 22, 14, Dim, maxWidth: 456);
+            label(org.Name, 140, c.Y - 18, 13, Dim, maxWidth: 456);
             var text = climb is null ? reason!
-                : $"{(org.HasWeightClasses ? climb.Division.Name : "無差別")}・{climb.Rows.Count - 1} 人・今の席 {CampaignLadder.SeatName(climb.Seat)}・挑めるのは {climb.OpenText}";
-            label(text, 140, c.Y + 2, 14, climb is null ? Locked : selected ? Gold : Pale, maxWidth: 456);
+                : $"{climb.Division.Name}・{climb.Rows.Count - 1} 人・今の席 {CampaignLadder.SeatName(climb.Seat)}・挑めるのは {climb.OpenText}";
+            label(text, 140, c.Y + 1, 14, climb is null ? Locked : selected ? Gold : Pale, maxWidth: 456);
         }
 
         label($"{challenger.Character.Name}　{challenger.Career.RecordText}", 320, 344, 16, Pale, TextAnchor.Center, maxWidth: 580);
@@ -131,6 +131,14 @@ internal sealed partial class MenuView
         {
             label(part, 326, y, 14, Pale);
             y += 18f;
+        }
+
+        // 一言（ランキングの選手は癖と攻略のヒント。Orgs/ranking/quirks.json）。
+        y += 4f;
+        foreach (var part in MenuText.Wrap(who.Tagline, Width * canvas.Scale, 11 * canvas.Scale))
+        {
+            label(part, 326, y, 11, Gold);
+            y += 14f;
         }
 
         BodyBox(shapes, canvas, plate, frame, label, FighterBoxCenter, FighterBoxSize, portrait, portrait is null, MathF.Max(RosterTallestMeters, portrait?.HeightMeters ?? 0f), "", Pale);

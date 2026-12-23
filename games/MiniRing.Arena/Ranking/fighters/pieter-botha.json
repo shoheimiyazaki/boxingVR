@@ -8,7 +8,7 @@
   "hudName": "ピーテル",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "十手の使い手",
+  "tagline": "十手の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「振り上げのふり」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.094, 0.082, 0.071],
@@ -92,7 +92,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.084
+      "Rest": 0.754,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "brawl-damashi": 6
+      }
     }
   },
   "record": [

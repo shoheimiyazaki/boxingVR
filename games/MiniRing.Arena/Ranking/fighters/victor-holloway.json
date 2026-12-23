@@ -8,7 +8,7 @@
   "hudName": "ビクター",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "コンバットナイフの使い手",
+  "tagline": "コンバットナイフの使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「三連刺し」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -94,7 +94,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.209
+      "Rest": 0.6,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "knife-sashi3": 10
+      }
     }
   },
   "record": [

@@ -8,7 +8,7 @@
   "hudName": "ドミニク",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "ヤタガンの使い手",
+  "tagline": "ヤタガンの使い手。癖「気まぐれ」拍子が読めない。自分の間で攻めろ・得意技「頭と見せて脚」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -93,7 +93,11 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.804
+      "Rest": 0.679,
+      "HitAndAway": {
+        "PatienceSpread": 0.8,
+        "Circle": 0.7
+      }
     }
   },
   "record": [

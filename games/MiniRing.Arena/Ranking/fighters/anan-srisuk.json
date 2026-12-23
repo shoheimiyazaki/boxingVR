@@ -8,7 +8,7 @@
   "hudName": "アナン",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "タイのボクサー",
+  "tagline": "タイのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.718, 0.502, 0.325],
     "hair": [0.137, 0.11, 0.09],
@@ -84,12 +84,14 @@
   "education": {
     "style": {
       "Aggression": 1,
-      "Circling": 0.157,
+      "Circling": 1,
       "HeadMovement": 0.455,
       "DefenseRate": 0.514,
       "CounterRate": 0.779,
       "ExitAfterCombo": 0.745,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

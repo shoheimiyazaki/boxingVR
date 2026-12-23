@@ -8,7 +8,7 @@
   "hudName": "スタニスラフ",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "鉄の剣の使い手",
+  "tagline": "鉄の剣の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「逆胴」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.569, 0.286, 0.157],
@@ -89,7 +89,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.18
+      "Rest": 1.18,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-do": 4
+      }
     }
   },
   "record": [

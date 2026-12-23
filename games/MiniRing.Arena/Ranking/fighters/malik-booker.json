@@ -8,7 +8,7 @@
   "hudName": "マリク",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.439, 0.29, 0.208],
     "hair": [0.09, 0.082, 0.078],
@@ -80,13 +80,13 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.446,
-      "Circling": 0.454,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.382,
-      "DefenseRate": 0.668,
+      "DefenseRate": 0.25,
       "CounterRate": 0.574,
-      "ExitAfterCombo": 0.326,
-      "AttackRange": 1.021
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
     },
     "vs": {},
     "weaponBot": null

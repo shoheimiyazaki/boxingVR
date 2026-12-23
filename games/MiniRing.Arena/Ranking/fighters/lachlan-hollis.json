@@ -8,7 +8,7 @@
   "hudName": "ラクラン",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "パルチザンの使い手",
+  "tagline": "パルチザンの使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「待ち突き」",
   "look": {
     "skin": [0.494, 0.333, 0.208],
     "hair": [0.165, 0.122, 0.09],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.999
+      "Rest": 0.843,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "spear-ma": 6
+      }
     }
   },
   "record": [

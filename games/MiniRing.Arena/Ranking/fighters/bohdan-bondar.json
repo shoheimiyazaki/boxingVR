@@ -8,7 +8,7 @@
   "hudName": "ボフダン",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "ウクライナのボクサー",
+  "tagline": "ウクライナのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.533, 0.439, 0.267],
@@ -78,13 +78,13 @@
   "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.193,
-      "Circling": 0.545,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.505,
-      "DefenseRate": 0.734,
+      "DefenseRate": 0.25,
       "CounterRate": 0.907,
-      "ExitAfterCombo": 0.619,
-      "AttackRange": 0.935,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8,
       "Southpaw": true
     },
     "vs": {},

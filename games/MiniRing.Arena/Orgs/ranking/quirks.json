@@ -1,0 +1,47 @@
+{
+  // ランキングの選手の癖（docs/RANKING.md「選手の癖」）。1 人に 1 つ種で配り、武器を握る選手には得意技（その武器の技のうち 1 つの重みを上げる）も 1 つ配る。
+  // 値は戦い方（教育: 間合い・間・狙い・技の選び方）だけ。体・威力・反応の速さは変えない（CLAUDE.md §1.7・§1.8）。hint は、その値だから生まれる隙。
+  // style = 拳・蹴りのボットへの差分（textbooks があれば、その教科書の人だけ）、weaponBot = 武器の教科書への差分。signature = 得意技の重みの倍率（書かなければ signatureWeight）。
+  "signatureWeight": 4,
+  "fist": [
+    { "id": "rusher", "ja": "猛進", "hint": "守らずに前へ出る。下がりながら迎え打て", "style": { "Aggression": 1, "AttackRange": 0.8, "ExitAfterCombo": 0.05, "DefenseRate": 0.25, "Circling": 0.05 } },
+    { "id": "hit-and-run", "ja": "打ち逃げ", "hint": "打つと必ず下がる。下がる所を追え", "style": { "ExitAfterCombo": 1, "NeutralRange": 1.5, "Circling": 0.6, "ComboWeights": { "1": 6, "1-2": 5 } } },
+    { "id": "waiter", "ja": "待ち伏せ", "hint": "自分からは来ない。空振りを誘って打て", "style": { "Aggression": 0.25, "CounterRate": 1, "EdgeRange": 1, "DefenseRate": 0.85 } },
+    { "id": "body-hunter", "ja": "腹狙い", "hint": "構えが低い。頭が空く", "style": { "GuardHeight": 0.1, "AttackRange": 0.85, "Aim": { "Chin": 0, "Temple": 0, "ExposedBrain": 0, "Liver": 6, "SolarPlexus": 5, "Heart": 1 }, "ComboWeights": { "3b-3": 7, "4b-3": 6, "1-2-3b": 6, "1b-2": 4 } } },
+    { "id": "head-hunter", "ja": "頭狙い", "hint": "構えが高い。腹が空く", "style": { "GuardHeight": 1.35, "Aim": { "Chin": 5, "Temple": 5, "ExposedBrain": 5, "Liver": 0, "SolarPlexus": 0, "Heart": 0 } } },
+    { "id": "big-swing", "ja": "一発狙い", "hint": "溜めが大きい。見えたら先に打て", "style": { "Telegraph": 0.3, "Aggression": 0.55, "ComboWeights": { "1-oh": 9, "3-4": 8, "2": 6 } } },
+    { "id": "circler", "ja": "回り足", "hint": "回り続ける。行く先をふさげ", "style": { "Circling": 1, "PivotAfterCombo": 0.9, "NeutralRange": 1.35 } },
+    { "id": "jab-only", "ja": "ジャブ屋", "hint": "左ばかり。左に合わせて右を打て", "style": { "StopJab": 0.95, "ComboWeights": { "1": 14, "1-1": 12, "1b-2": 2 } } },
+    { "id": "feinter", "ja": "だまし屋", "hint": "最初の動きは嘘。二つ目を待て", "style": { "ComboWeights": { "f-2": 10, "f-3": 9, "f-1-2": 10 } } },
+    { "id": "flurry", "ja": "連打魔", "hint": "打ち出すと止まらない。打ち終わりを狙え", "style": { "Aggression": 0.9, "ExitAfterCombo": 0.05, "ComboWeights": { "1-2-3-2": 9, "1-1-2-3": 8, "6-3-2": 6, "2-3-2": 6, "1-6-3-2": 8 } } },
+    { "id": "low-hands", "ja": "ノーガード", "hint": "手を下げて頭で避ける。避けた先か腹を打て", "style": { "GuardHeight": 0, "GuardWidth": 1.3, "HeadMovement": 1, "BlockWeight": 0 } },
+    { "id": "turtle", "ja": "亀", "hint": "固まって守る。腹と腕を削れ", "style": { "GuardHeight": 1.3, "GuardWidth": 0.6, "Aggression": 0.35, "BlockWeight": 6, "DefenseRate": 0.95 } },
+    { "id": "fast-starter", "ja": "飛ばし屋", "hint": "休まないので後半に疲れる。長引かせろ", "style": { "Aggression": 1, "RestBelow": 0.1, "RestTempo": 0.9, "TiredGuardDrop": 0.9 } },
+    { "id": "clincher", "ja": "抱きつき", "hint": "近いと抱きつく。離れて打て", "style": { "ClinchRate": 0.95, "AttackRange": 0.8, "NeutralRange": 1.05 } },
+    { "id": "uppercutter", "ja": "突き上げ屋", "hint": "アッパーばかり。近づかせるな", "style": { "AttackRange": 0.78, "ComboWeights": { "5": 6, "6": 6, "6-3": 8, "5-2": 8, "6-5": 8 } } },
+    { "id": "left-hooker", "ja": "左フック一筋", "hint": "最後は必ず左フック。右の守りを固めろ", "style": { "ComboWeights": { "3": 9, "1-2-3": 9, "2-3": 9, "3b-3": 5 } } },
+    { "id": "dancer", "ja": "踊り足", "hint": "大きく揺れ続ける。揺れの端で打て", "style": { "RhythmHz": 1.8, "RhythmSide": 0.8, "RhythmBob": 0.6, "HeadMovement": 0.9 } },
+    { "id": "leg-kicker", "ja": "足殺し", "hint": "足ばかり蹴る。蹴り足が戻る前に打て", "textbooks": ["taekwondo", "muaythai", "karate"], "style": { "KickRate": 0.9, "KickWeights": { "Low": 9, "RoundhouseLow": 9 } } },
+    { "id": "high-kicker", "ja": "上段蹴り", "hint": "頭ばかり蹴る。軸足が一本の時に詰めろ", "textbooks": ["taekwondo", "muaythai", "karate"], "style": { "KickRate": 0.85, "KickWeights": { "High": 9, "RoundhouseHigh": 9, "Axe": 6 } } },
+    { "id": "kick-shy", "ja": "蹴り嫌い", "hint": "拳で来る。遠い間合いは安全", "textbooks": ["taekwondo", "muaythai", "karate"], "style": { "KickRate": 0.05, "Aggression": 0.9, "AttackRange": 0.85 } }
+  ],
+  "weapon": [
+    { "id": "hasty", "ja": "せっかち", "hint": "待てずに入ってくる。入り際を打て", "weaponBot": { "Rest": 0.35, "HitAndAway": { "Patience": 0.5, "Margin": 0 } } },
+    { "id": "patient", "ja": "待ち構え", "hint": "先には来ない。空振りを誘え", "weaponBot": { "HitAndAway": { "Patience": 7, "Margin": 0.3, "Debana": true } } },
+    { "id": "far", "ja": "遠間", "hint": "遠くに立ちたがる。ロープへ追い込め", "weaponBot": { "HitAndAway": { "Margin": 0.65 } } },
+    { "id": "close", "ja": "懐好き", "hint": "近くへもぐる。近づく前に止めろ", "weaponBot": { "HitAndAway": { "Margin": -0.3, "Patience": 0.7 } } },
+    { "id": "orbit", "ja": "回り込み", "hint": "横へ回り続ける。行く先へ振れ", "weaponBot": { "HitAndAway": { "Circle": 1 } } },
+    { "id": "one-swing", "ja": "一振り入魂", "hint": "振った後に長く休む。そこを攻めろ", "weaponBot": { "Rest": 2.6, "HitAndAway": { "Patience": 3.5 } } },
+    { "id": "no-guard", "ja": "守り知らず", "hint": "受けない。先に届いた方が勝つ", "weaponBot": { "Rest": 0.6, "Defense": { "Enabled": false } } },
+    { "id": "blocker", "ja": "受け太刀", "hint": "何でも受ける。だまし技と二の太刀で崩せ", "weaponBot": { "Rest": 1.4, "Defense": { "BlockShare": 1, "Counter": true } } },
+    { "id": "dodger", "ja": "足さばき", "hint": "受けずに下がる。続けて追え", "weaponBot": { "Defense": { "BlockShare": 0.05 } } },
+    { "id": "no-counter", "ja": "返し下手", "hint": "守っても返さない。続けて攻めろ", "weaponBot": { "Defense": { "Counter": false, "BlockShare": 0.9 } } },
+    { "id": "one-trick", "ja": "一芸", "hint": "得意技しか出さない。覚えて合わせろ", "signature": 25, "weaponBot": { "Rest": 0.8 } },
+    { "id": "fickle", "ja": "気まぐれ", "hint": "拍子が読めない。自分の間で攻めろ", "signature": 1, "weaponBot": { "HitAndAway": { "PatienceSpread": 0.8, "Circle": 0.7 } } }
+  ],
+  // 組み込みの型の名前（得意技の言葉。武器カタログの技の名前は Weapons/movesets.json）。ここに無い型は得意技にしない。
+  "forms": {
+    "flow-men": "面", "flow-kesa": "袈裟斬り", "flow-gyaku-kesa": "逆袈裟", "flow-do": "胴", "flow-gyaku-do": "逆胴", "flow-kote": "小手", "flow-kote-men": "小手面", "flow-tsuki": "突き",
+    "flow-tsubame": "燕返し", "flow-kirikaeshi": "切り返し", "flow-bat-swing": "フルスイング", "tsuki": "突き", "uchi-oroshi": "打ち下ろし", "yoko-uchi": "横打ち", "ashi-barai": "足払い", "gaeshi": "返し打ち"
+  }
+}

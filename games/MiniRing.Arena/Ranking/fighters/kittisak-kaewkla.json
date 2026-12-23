@@ -8,7 +8,7 @@
   "hudName": "キッティサック",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "タイのボクサー",
+  "tagline": "タイのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.137, 0.11, 0.09],
@@ -87,7 +87,14 @@
       "DefenseRate": 0.554,
       "CounterRate": 0.505,
       "ExitAfterCombo": 0.347,
-      "AttackRange": 0.964
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
     },
     "vs": {},
     "weaponBot": null

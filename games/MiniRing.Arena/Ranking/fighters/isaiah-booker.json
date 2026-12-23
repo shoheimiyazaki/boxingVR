@@ -8,7 +8,7 @@
   "hudName": "アイゼイア",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.09, 0.082, 0.078],
@@ -82,13 +82,16 @@
   "textbook": "slugger",
   "education": {
     "style": {
-      "Aggression": 0.677,
+      "Aggression": 1,
       "Circling": 0.172,
       "HeadMovement": 0.23,
       "DefenseRate": 0.291,
       "CounterRate": 0.33,
       "ExitAfterCombo": 0.172,
-      "AttackRange": 0.715
+      "AttackRange": 0.715,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

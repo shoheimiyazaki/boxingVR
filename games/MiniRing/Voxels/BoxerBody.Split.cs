@@ -259,13 +259,17 @@ public sealed partial class BoxerBody
     private static bool IsFlesh(VoxelBody layer, int cell)
     {
         var grid = layer.Grid;
-        return grid.Palette[grid.MaterialAt(cell)].Tissue == VoxelTissue.Flesh;
+        return HoldingMaterial(grid, cell).Tissue == VoxelTissue.Flesh;
     }
+
+    /// <summary>関節をつなぐ力を出す材質: 防具・道着のセルは、その下に着ている皮膚（<see cref="Armor"/> は皮膚 1 層の材質を替えて着せるので、着ても関節は弱くならない）。</summary>
+    private static VoxelMaterial HoldingMaterial(VoxelGrid grid, int cell)
+        => grid.Palette[grid.MaterialAt(cell) is var m && BoxerAnatomy.IsArmor(m) ? BoxerAnatomy.Skin : m];
 
     private static (float Hold, float Section) CellHold(VoxelBody layer, int cell)
     {
         var grid = layer.Grid;
-        var mechanics = grid.Palette[grid.MaterialAt(cell)].MechanicsOrDefault;
+        var mechanics = HoldingMaterial(grid, cell).MechanicsOrDefault;
         // 削れかけたセルは、丈夫さの残りの分だけの断面（削り切る手前の皮 1 枚が、無傷のセルと同じ力で腕を支えないように）。
         var whole = Math.Clamp(grid.HealthAt(cell) / grid.Palette[grid.MaterialAt(cell)].Toughness, 0f, 1f);
         var section = (mechanics.Rupture ?? mechanics.Strength) * MathF.Pow(grid.CellVolume, 2f / 3f);

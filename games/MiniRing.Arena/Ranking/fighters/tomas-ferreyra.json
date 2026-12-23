@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "tomas-ferreyra",
+  "order": 5099,
+  "org": "vkf",
+  "name": "トマス・フェレイラ",
+  "reading": "トマス フェレイラ",
+  "hudName": "トマス",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「突き」",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.936,
+      "jaw": 0.979,
+      "noseLength": 0.929,
+      "cheekbones": 1.293,
+      "faceWidth": 1.001
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.936,
+      "jaw": 0.979,
+      "noseLength": 0.929,
+      "cheekbones": 1.293,
+      "faceWidth": 1.001
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9471,
+      "arms": 1.063,
+      "legs": 0.989,
+      "muscle": 1.1863
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.784,
+      "Circling": 0.183,
+      "HeadMovement": 0.494,
+      "DefenseRate": 0.605,
+      "CounterRate": 0.922,
+      "ExitAfterCombo": 0.746,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 99,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "タイレル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "カットラスの使い手",
+  "tagline": "カットラスの使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「回し斬り」",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.094, 0.082, 0.071],
@@ -93,7 +93,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.063
+      "Rest": 0.897,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "saber-mawashi": 8
+      }
     }
   },
   "record": [

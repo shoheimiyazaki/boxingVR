@@ -176,13 +176,13 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             MenuPage.Create => "ボクサーを作る",
             MenuPage.Boxer => "本拠地",
             MenuPage.Orgs => "団体と大会",
-            MenuPage.Path => $"{state.PathOrg.LogoText} の道",
+            MenuPage.Path => $"{state.PathOrg.Title} の道",
             MenuPage.Weight => "減量・増量",
             MenuPage.Result => "試合の結果",
             MenuPage.Maker => "ファイター作成",
             MenuPage.Challenger => "挑戦者を選ぶ",
             MenuPage.LadderOrg => "どの団体に挑む？",
-            MenuPage.Ladder => $"{state.LadderOrg.LogoText} ランキング",
+            MenuPage.Ladder => $"{state.LadderOrg.Title} ランキング",
             _ => "ゲームセレクト",
         };
         // 一番上の行: キャラ選択ではいまのゲームモード（大会・練習試合の決まり）。
@@ -354,7 +354,7 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             plate(c.X + 3, c.Y + 3, size.X, size.Y, Shadow, Shadow, 6);
             plate(c.X, c.Y, size.X, size.Y, selected ? new(0.16f, 0.50f, 0.72f, 1) : new(0.10f, 0.28f, 0.40f, 1), new(0.04f, 0.13f, 0.26f, 1), 6);
             frame(c.X, c.Y, size.X, size.Y, selected ? accent : accent with { W = 0.45f }, selected ? 2.5f : 1.5f, 6);
-            if (selected) { plate(c.X - (size.X / 2) + 6, c.Y, 5, 30, Gold, Gold, 2); }
+            if (selected) { plate(c.X - (size.X / 2) + 6, c.Y, 5, size.Y - 12, Gold, Gold, 2); }
             var ink = selected ? Gold : Pale;
             var left = c.X - (size.X / 2) + 16;
             if (competition is null)
@@ -363,17 +363,17 @@ internal sealed partial class MenuView(MenuState state, PortraitSet portraits, F
             }
             else if (!competition.Tournament)
             {
-                label("練習試合", left, c.Y - 19, 19, ink);
-                label("決まり", left, c.Y + 3, 13, selected ? Pale : Dim);
+                label("練習試合", left, c.Y - 17, 17, ink);
+                label("決まり", left, c.Y + 2, 12, selected ? Pale : Dim);
                 var mid = (MouseLayout.ModeArrow(-1).X + MouseLayout.ModeArrow(1).X) / 2;
-                label(competition.RulesName, mid, c.Y + 3, 13, selected ? Gold : Pale, TextAnchor.Center, maxWidth: MouseLayout.ModeArrow(1).X - MouseLayout.ModeArrow(-1).X - MouseLayout.ArrowSize.X - 4);
+                label(competition.RulesName, mid, c.Y + 2, 12, selected ? Gold : Pale, TextAnchor.Center, maxWidth: MouseLayout.ModeArrow(1).X - MouseLayout.ModeArrow(-1).X - MouseLayout.ArrowSize.X - 4);
                 ArrowButtons(plate, frame, label, MouseLayout.ModeArrow, selected);
             }
             else
             {
                 var name = competition.Org!.Name;
-                label(competition.Title, left, c.Y - 19, 19, ink);
-                label(name, left, c.Y + 3, 12, selected ? Pale : Dim, maxWidth: size.X - 30);
+                label(competition.Title, left, c.Y - 17, 17, ink, maxWidth: size.X - 26);
+                label(name, left, c.Y + 2, 12, selected ? Pale : Dim, maxWidth: size.X - 30);
             }
         }
 

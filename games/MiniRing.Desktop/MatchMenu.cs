@@ -175,16 +175,16 @@ internal sealed class MatchMenu : IDisposable
     }
 
     /// <summary>挑戦者の戦績（読めなければ理由。画面が知らせて、その挑戦者では始めない）。</summary>
-    private (CampaignCareer Career, string? Problem) LoadClimb(string id)
+    private (CampaignCareer Career, string? Problem) LoadClimb(FighterCharacter fighter)
     {
         try
         {
-            return (_climbs.Load(id), null);
+            return (_climbs.Load(fighter), null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             Console.Error.WriteLine(ex);
-            return (CampaignCareer.Empty, $"戦績のファイル {id}.json が壊れていて読めません。直すか消すと挑戦できます。");
+            return (CampaignCareer.Empty, $"戦績のファイル {fighter.Id}.json が壊れていて読めません。直すか消すと挑戦できます。");
         }
     }
 
@@ -192,7 +192,7 @@ internal sealed class MatchMenu : IDisposable
     private string RecordClimb(CampaignTicket ticket, BoutOutcome outcome)
     {
         var fighter = State.Roster.First(c => c.Id == ticket.BoxerId);
-        var after = new CampaignBoxer(fighter, _climbs.Load(fighter.Id)).AfterBout(ticket.Entry, outcome.Result, outcome.Finish, ticket.Weapon);
+        var after = new CampaignBoxer(fighter, _climbs.Load(fighter)).AfterBout(ticket.Entry, outcome.Result, outcome.Finish, ticket.Weapon);
         _climbs.Save(fighter.Id, after.Career);
         State.RefreshLadder();
         var word = outcome.Result switch { BoutResult.Win => "に勝ち", BoutResult.Loss => "に負け", _ => "と引き分け" };

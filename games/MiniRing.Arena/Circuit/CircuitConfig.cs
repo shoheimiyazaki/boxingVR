@@ -40,6 +40,12 @@ internal sealed record CircuitConfig
     /// <summary>武器の教科書の揺らぎの鍵（<see cref="EducationJitter.Sd"/> と同じ幅）。武器を握る組だけ。</summary>
     public IReadOnlyList<JitterKey> WeaponEducation { get; init; } = [];
 
+    /// <summary>
+    /// 使わない id（名簿・ほかの団体の選手のほかに避ける名前）。作り直して消えた団体の選手と名前が重なって引き直していた選手を、同じファイルのまま保つための表
+    /// （docs/RANKING.md「選手を作り直すとき」）。
+    /// </summary>
+    public IReadOnlyList<string> AvoidIds { get; init; } = [];
+
     /// <summary>ランキング戦の決まり（<see cref="Ranking.RankingRun"/>）。新人リーグには無い。</summary>
     public RankingRules? Ranking { get; init; }
 
@@ -103,7 +109,9 @@ internal sealed record CircuitConfig
 
         Need(Loadouts.Count == 0 || Loadouts.Sum(l => l.Count) == Total, "loadouts: 人数の合計を divisions の合計と同じにしてください。");
         Need(Loadouts.All(l => l.Count > 0 && l.Textbooks.Count > 0 && l.Textbooks.Values.All(w => w > 0f)), "loadouts: 人数と教科書の重みは正にしてください。");
-        Need(Ranking is null or { Seats: > 0, RoundRobin: > 1, BracketRounds: > 0, RoundRobinRounds: > 0, TitleRounds: > 0, OrderBase: > 0 }, "ranking の値は正にしてください（roundRobin は 2 以上）。");
+        Need(Loadouts.All(l => l.Division is null) || Divisions.All(d => Loadouts.Where(l => l.Division == d.Id).Sum(l => l.Count) == d.Count),
+            "loadouts: division を書くなら、部門ごとの人数の合計を divisions の count と同じにしてください。");
+        Need(Ranking is null or { Seats: > 0, RoundRobin: > 1, BracketRounds: > 0, RoundRobinRounds: > 0, TitleRounds: > 0, OrderBase: > 0, PlacementRounds: >= 0 }, "ranking の値は正にしてください（roundRobin は 2 以上）。");
         Need(Season.Events > 0 && Season.ProspectRounds > 0 && Season.ChallengeRounds > 0 && Season.BreakSeconds > 0f, "season の値は正にしてください。");
         Need(Retire.NetLosses > 0 && Retire.LosingStreak > 0 && Retire.KoLosses > 0, "retire の値は正にしてください。");
         Need(Register.PerDivision > 0 && Register.MinBouts > 0 && Register.MaxChallenges > 0, "register の値は正にしてください。");
@@ -125,11 +133,11 @@ internal sealed record FaceJitter(IReadOnlyList<string> Hairs, IReadOnlyList<str
 
 internal sealed record CountryNames(float Weight, IReadOnlyDictionary<string, float> Roots, string Order, IReadOnlyList<string> Given, IReadOnlyList<string> Family, string? Sep = null, string? English = null);
 
-/// <summary>装備の組: 紹介の言葉・人数・教科書の重み・はめる物・武器の候補（<c>catalog:*</c> は武器カタログの全部）・片手の武器のときの空いた手の物。</summary>
-internal sealed record Loadout(string Label, int Count, IReadOnlyDictionary<string, float> Textbooks, string Wear, string? OneHandWear = null, IReadOnlyList<string>? Weapons = null);
+/// <summary>装備の組: 紹介の言葉・人数・教科書の重み・はめる物・武器の候補（<c>catalog:*</c> は武器カタログの全部）・片手の武器のときの空いた手の物・部門（書けばその部門の席だけに配る。全部の組に書くか、どれにも書かない）。</summary>
+internal sealed record Loadout(string Label, int Count, IReadOnlyDictionary<string, float> Textbooks, string Wear, string? OneHandWear = null, IReadOnlyList<string>? Weapons = null, string? Division = null);
 
-/// <summary>ランキング戦の決まり: 選手の並びの番号の始め・階級ごとの順位の席・総当たりの人数（王者を含む）・各段のラウンド数。</summary>
-internal sealed record RankingRules(int OrderBase, int Seats, int RoundRobin, int BracketRounds, int RoundRobinRounds, int TitleRounds);
+/// <summary>ランキング戦の決まり: 選手の並びの番号の始め・階級ごとの順位の席・総当たりの人数（王者を含む）・各段のラウンド数・順位決定戦の回数（全員が 1 回ずつ戦うのを 1 回と数える）。</summary>
+internal sealed record RankingRules(int OrderBase, int Seats, int RoundRobin, int BracketRounds, int RoundRobinRounds, int TitleRounds, int PlacementRounds = 0);
 
 internal sealed record SeasonRules(int Events, int ProspectRounds, int ChallengeRounds, float BreakSeconds);
 

@@ -8,7 +8,7 @@
   "hudName": "テホ",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "韓国のボクサー",
+  "tagline": "韓国のボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.165, 0.129, 0.106],
@@ -88,7 +88,12 @@
       "DefenseRate": 0.622,
       "CounterRate": 0.617,
       "ExitAfterCombo": 0.108,
-      "AttackRange": 0.829
+      "AttackRange": 0.829,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

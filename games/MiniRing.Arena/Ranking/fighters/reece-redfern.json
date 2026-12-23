@@ -8,7 +8,7 @@
   "hudName": "リース",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.569, 0.286, 0.157],
@@ -84,7 +84,9 @@
       "DefenseRate": 0.85,
       "CounterRate": 1,
       "ExitAfterCombo": 0.47,
-      "AttackRange": 1.023
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

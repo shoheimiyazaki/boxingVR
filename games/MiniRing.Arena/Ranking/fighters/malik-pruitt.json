@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "malik-pruitt",
+  "order": 2072,
+  "org": "wvc",
+  "name": "マリク・プルーイット",
+  "reading": "マリク プルーイット",
+  "hudName": "マリク",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.946,
+      "jaw": 1.012,
+      "noseLength": 1.155,
+      "cheekbones": 1.355,
+      "faceWidth": 0.967
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.946,
+      "jaw": 1.012,
+      "noseLength": 1.155,
+      "cheekbones": 1.355,
+      "faceWidth": 0.967
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.99,
+      "arms": 1.022,
+      "legs": 1.01,
+      "muscle": 1.0727
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.135,
+      "HeadMovement": 0.229,
+      "DefenseRate": 0.339,
+      "CounterRate": 0.294,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 1.007,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 72,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "オタベク",
   "origin": "ウズベキスタン",
   "country": "uzbekistan",
-  "tagline": "ウズベキスタンのボクサー",
+  "tagline": "ウズベキスタンのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.09, 0.11, 0.133],
@@ -84,13 +84,14 @@
   "textbook": "jabber",
   "education": {
     "style": {
-      "Aggression": 0.637,
+      "Aggression": 0.25,
       "Circling": 0.692,
       "HeadMovement": 0.226,
-      "DefenseRate": 0.356,
-      "CounterRate": 0.434,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
       "ExitAfterCombo": 0.805,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null

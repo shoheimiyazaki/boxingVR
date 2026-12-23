@@ -8,7 +8,7 @@
   "hudName": "コナー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "六尺棒の使い手",
+  "tagline": "六尺棒の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「返し打ち」",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.533, 0.439, 0.267],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.073
+      "Rest": 1.073,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "gaeshi": 4
+      }
     }
   },
   "record": [

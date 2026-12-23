@@ -8,7 +8,7 @@
   "hudName": "トラビス",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.09, 0.082, 0.078],
@@ -88,7 +88,9 @@
       "DefenseRate": 0.555,
       "CounterRate": 0.662,
       "ExitAfterCombo": 0.1,
-      "AttackRange": 0.852
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

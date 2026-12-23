@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "zakhar-kovrigin",
+  "order": 5072,
+  "org": "vkf",
+  "name": "ザハール・コブリギン",
+  "reading": "ザハール コブリギン",
+  "hudName": "ザハール",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「切り返し」",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.015,
+      "jaw": 1.03,
+      "noseLength": 1.171,
+      "cheekbones": 1.341,
+      "faceWidth": 0.975
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.015,
+      "jaw": 1.03,
+      "noseLength": 1.171,
+      "cheekbones": 1.341,
+      "faceWidth": 0.975
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9412,
+      "arms": 0.984,
+      "legs": 1.002,
+      "muscle": 0.9404
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.448,
+      "Circling": 0.739,
+      "HeadMovement": 0.33,
+      "DefenseRate": 0.66,
+      "CounterRate": 0.504,
+      "ExitAfterCombo": 0.909,
+      "AttackRange": 0.918
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 72,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

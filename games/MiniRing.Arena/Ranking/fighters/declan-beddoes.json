@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "declan-beddoes",
+  "order": 5041,
+  "org": "vkf",
+  "name": "デクラン・ベドウズ",
+  "reading": "デクラン ベドウズ",
+  "hudName": "デクラン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「小手」",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.019,
+      "jaw": 0.927,
+      "noseLength": 1.146,
+      "cheekbones": 1.385,
+      "faceWidth": 0.999
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.019,
+      "jaw": 0.927,
+      "noseLength": 1.146,
+      "cheekbones": 1.385,
+      "faceWidth": 0.999
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9625,
+      "arms": 1.014,
+      "legs": 0.933,
+      "muscle": 1.2146
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.957,
+      "Circling": 0.177,
+      "HeadMovement": 0.845,
+      "DefenseRate": 0.508,
+      "CounterRate": 0.735,
+      "ExitAfterCombo": 0.105,
+      "AttackRange": 0.739
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.958,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 41,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

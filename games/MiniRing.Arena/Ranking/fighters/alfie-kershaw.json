@@ -8,7 +8,7 @@
   "hudName": "アルフィー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.533, 0.439, 0.267],
@@ -78,13 +78,13 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.485,
-      "Circling": 0.324,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.432,
-      "DefenseRate": 0.445,
+      "DefenseRate": 0.25,
       "CounterRate": 0.542,
-      "ExitAfterCombo": 0.397,
-      "AttackRange": 0.916
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
     },
     "vs": {},
     "weaponBot": null

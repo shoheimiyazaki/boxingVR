@@ -8,7 +8,7 @@
   "hudName": "ヌルラン",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "カザフスタンの空手家",
+  "tagline": "カザフスタンの空手家。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.165, 0.129, 0.106],
@@ -84,11 +84,14 @@
     "style": {
       "Aggression": 0.629,
       "Circling": 0.31,
-      "HeadMovement": 0.382,
+      "HeadMovement": 0.9,
       "DefenseRate": 0.85,
       "CounterRate": 0.909,
       "ExitAfterCombo": 0.331,
-      "AttackRange": 0.955
+      "AttackRange": 0.955,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
     },
     "vs": {},
     "weaponBot": null

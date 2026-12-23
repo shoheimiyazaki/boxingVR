@@ -8,7 +8,7 @@
   "hudName": "ドミニク",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのテコンドー使い",
+  "tagline": "アメリカのテコンドー使い。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -82,14 +82,21 @@
   "textbook": "taekwondo",
   "education": {
     "style": {
-      "Aggression": 0.699,
+      "Aggression": 0.9,
       "Circling": 0.6,
       "HeadMovement": 0.465,
       "DefenseRate": 0.775,
       "CounterRate": 0.737,
-      "ExitAfterCombo": 0.439,
+      "ExitAfterCombo": 0.05,
       "AttackRange": 0.892,
-      "Southpaw": true
+      "Southpaw": true,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -16,7 +16,7 @@ internal static class ClimbCommand
         var character = Fighter(o.Get("fighter") ?? throw new ArgumentException("--fighter に id かパッケージのフォルダを渡してください。"));
         var seed = o.Int("seed", 1, min: 0);
         var store = o.Get("store") is { } dir ? new ClimbStore(dir) : null;
-        var boxer = new CampaignBoxer(character, store?.Load(character.Id) ?? CampaignCareer.Empty);
+        var boxer = new CampaignBoxer(character, store?.Load(character) ?? CampaignCareer.Empty);
         for (var n = 1; n <= o.Int("bouts", 10, min: 1); n++)
         {
             var (climb, reason) = RankingClimb.Of(league.Org, boxer);

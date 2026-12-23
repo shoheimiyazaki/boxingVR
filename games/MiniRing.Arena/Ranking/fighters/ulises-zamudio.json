@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "ulises-zamudio",
+  "order": 2128,
+  "org": "wvc",
+  "name": "ウリセス・サムディオ",
+  "reading": "ウリセス サムディオ",
+  "hudName": "ウリセス",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.048,
+      "jaw": 1.061,
+      "noseWidth": 1.1,
+      "noseLength": 1.089,
+      "cheekbones": 1.368,
+      "faceWidth": 1.028
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.048,
+      "jaw": 1.061,
+      "noseWidth": 1.1,
+      "noseLength": 1.089,
+      "cheekbones": 1.368,
+      "faceWidth": 1.028
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9592,
+      "arms": 0.986,
+      "legs": 1.066,
+      "muscle": 1.2111
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.71,
+      "Circling": 0.148,
+      "HeadMovement": 0.218,
+      "DefenseRate": 0.259,
+      "CounterRate": 0.293,
+      "ExitAfterCombo": 0.164,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 128,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "ユウセイ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "ホッケースティックの使い手",
+  "tagline": "ホッケースティックの使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「一本足」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.165, 0.129, 0.106],
@@ -94,7 +94,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.978
+      "Rest": 0.978,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "swing-ma": 6
+      }
     }
   },
   "record": [

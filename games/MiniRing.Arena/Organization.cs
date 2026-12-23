@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace MiniRing.Arena;
@@ -92,7 +93,23 @@ internal sealed record OrgCast(OrgSeat Announcer, OrgSeat Commentator);
 /// 1 ラウンドにこの数のダウンで TKO（<see cref="Organization"/> の <c>KnockdownLimit</c> = <see cref="MatchRules.KnockdownLimit"/>。0 なら無い、IVF は 3）。
 /// </summary>
 internal sealed record OrgMatch(bool JudgesDecision, [property: System.Text.Json.Serialization.JsonRequired] float RegenVoxelsPerSecond, bool Referee, ArenaShape Arena, OrgRegrowth? Regrowth = null, bool ResupplyWeapons = false,
-    float ConcussionSpinScale = 1f, float LimbBendStrengthScale = 1f, int KnockdownLimit = 0, float UnconsciousCountSeconds = 0f);
+    float ConcussionSpinScale = 1f, float LimbBendStrengthScale = 1f, int KnockdownLimit = 0, float UnconsciousCountSeconds = 0f)
+{
+    /// <summary>有効打突で一本を取り合う決まり（剣道の三本勝負）。null なら無い。</summary>
+    public PointRules? Points { get; init; }
+
+    /// <summary>場（リング）の大きさと始めの間。null なら中継の標準。</summary>
+    public RingLayout? Ring { get; init; }
+
+    /// <summary>試合で着ける防具（<see cref="BoxingCorners.Armor"/>）。</summary>
+    public MiniRing.Voxels.ArmorKind Armor { get; init; }
+
+    /// <summary>1 ラウンドの長さ [s]。null なら中継の標準。</summary>
+    public float? RoundSeconds { get; init; }
+
+    /// <summary>ラウンドの数の決まり（剣道は本戦 + 延長）。null なら番組・リーグが選ぶ数。</summary>
+    public int? Rounds { get; init; }
+}
 
 /// <summary>
 /// 傷の前線の再生の値（団体のファイルの <c>match.regrowth</c>）: 前線の速さ [m/s]（<see cref="MatchRules.RegrowthSpeed"/>）・抽選の間隔 [s]
@@ -107,9 +124,13 @@ internal sealed record OrgRegrowth(float Speed, float TickSeconds, float StuckDo
 /// <param name="Weapons">武器を握った選手が出られるか。</param>
 /// <param name="Textbooks">出られる教科書（スタイル）の名前。null なら何でも。</param>
 /// <param name="WeighIn">前日計量をするか。true なら、大会の階級の上限を計量の体重が超えた選手は失格（<c>CampaignLadder.Check</c>）。false なら体重は発表だけ。</param>
-internal sealed record OrgEntry(MiniRing.Weapons.HandWear? Gear, bool Weapons, IReadOnlyList<string>? Textbooks, bool WeighIn = false);
+/// <param name="Wears">出られるはめる物の一覧（<paramref name="Gear"/> を着けさせない団体で、硬い物を断つとき）。null なら何でも。</param>
+/// <param name="Issue">団体が全員に渡す武器（剣道の竹刀）。選手の武器は置いて来るので、武器の選手も素手の選手も出られる。null なら渡さない。</param>
+/// <param name="Forms">使ってよい武器の型の名前（<paramref name="Issue"/> の武器の教科書の型。ほかの型は選ばない）。null なら教科書のまま。</param>
+internal sealed record OrgEntry(MiniRing.Weapons.HandWear? Gear, bool Weapons, IReadOnlyList<string>? Textbooks, bool WeighIn = false,
+    IReadOnlyList<MiniRing.Weapons.HandWear>? Wears = null, MiniRing.Weapons.WeaponKind? Issue = null, IReadOnlyList<string>? Forms = null);
 
-/// <summary>階級（団体のファイルの <c>divisions</c>。軽い順）。</summary>
+/// <summary>階級か部門（団体のファイルの <c>divisions</c>。体重の階級は軽い順、部門は並びの先が本籍: <see cref="OrgBouts.DivisionOf"/>）。</summary>
 /// <param name="Id">階級の id（王座の記録が引く）。</param>
 /// <param name="Name">画面と実況の名前（「ミドル級」「無差別級」）。</param>
 /// <param name="LimitKg">体重の上限 [kg]（その値ちょうどまで入る。実物の階級は 0.1 kg 刻み: ライト級 61.2 など）。null なら上限なし（最も重い階級・無差別級）。</param>
@@ -150,10 +171,35 @@ internal sealed record Organization(string Id, string Name, string LogoText, str
     /// </summary>
     public IReadOnlyList<string> SkippedScenes => ShowSkip ?? [];
 
-    /// <summary>階級制か（階級が 2 つ以上）。階級制なら、違う階級の選手どうしの試合は組めない。</summary>
-    public bool HasWeightClasses => Divisions.Count > 1;
+    /// <summary>体重の階級制か（上限のある階級がある）。階級制なら、違う階級の選手どうしの試合は組めない。</summary>
+    public bool HasWeightClasses => Divisions.Any(d => d.LimitKg is not null);
 
-    /// <summary>体重 <paramref name="weightKg"/> の入る階級（上限がその体重以上の、いちばん軽い階級）。</summary>
+    /// <summary>席の分かれる団体か（体重の階級か、決まりの違う部門が 2 つ以上）。王座とランキングは <see cref="Divisions"/> ごと。</summary>
+    public bool HasDivisions => Divisions.Count > 1;
+
+    /// <summary>
+    /// 部門ごとに決まりの違う団体の、部門の決まりを重ねた団体（団体のファイルの <c>divisionRules</c>: 部門の id → 団体のファイルへ重ねる差分）。
+    /// 決まりの分かれない団体は空。
+    /// </summary>
+    public IReadOnlyDictionary<string, Organization> Variants { get; init; } = new Dictionary<string, Organization>();
+
+    /// <summary>この団体が部門の決まりを重ねた物なら、その部門（<see cref="In"/> の結果）。団体そのものなら null。</summary>
+    public OrgDivision? Section { get; init; }
+
+    /// <summary>画面の呼び名（「VFC」、部門の決まりを重ねた団体なら「WVC 総合格闘技部門」）。</summary>
+    public string Title => Section is { } section ? $"{LogoText} {section.Name}" : LogoText;
+
+    /// <summary>試合を選ぶ画面の並び: 決まりの違う部門があれば部門ごと、無ければこの団体 1 つ。</summary>
+    public IReadOnlyList<Organization> Sections => Variants.Count > 0 && Section is null ? [.. Divisions.Select(In)] : [this];
+
+    /// <summary>部門 <paramref name="division"/> の決まりを重ねた団体（出場の条件・試合の決まり・画面の言葉）。部門で変わらなければこの団体。</summary>
+    public Organization In(OrgDivision division)
+    {
+        ArgumentNullException.ThrowIfNull(division);
+        return Variants.GetValueOrDefault(division.Id) ?? this;
+    }
+
+    /// <summary>体重 <paramref name="weightKg"/> の入る階級（上限がその体重以上の、いちばん軽い階級）。選手の席は <see cref="OrgBouts.DivisionOf"/> で引く。</summary>
     public OrgDivision DivisionOf(float weightKg) => Divisions.First(d => d.LimitKg is not { } limit || weightKg <= limit);
 
     /// <summary>階級を id で引く。</summary>
@@ -244,19 +290,22 @@ internal static class Organizations
         foreach (var (fileName, json) in files)
         {
             ArgumentNullException.ThrowIfNull(json);
-            Dto dto;
+            Organization org;
             try
             {
-                dto = JsonSerializer.Deserialize<Dto>(MiniRing.LocaleOverlay.Apply(json, language), Options) ?? throw new InvalidDataException("ファイルが空です。");
+                org = Read(MiniRing.LocaleOverlay.Apply(json, language));
             }
             catch (JsonException ex)
             {
                 throw new InvalidDataException($"団体のファイル {fileName} が読めません: {ex.Message}", ex);
             }
+            catch (InvalidDataException ex)
+            {
+                throw new InvalidDataException($"団体のファイル {fileName}: {ex.Message}", ex);
+            }
 
             try
             {
-                var org = dto.ToOrganization();
                 if (Path.GetFileNameWithoutExtension(fileName) != org.Id)
                 {
                     throw new InvalidDataException($"ファイル名 {fileName} と id '{org.Id}' が違います（<id>.json にしてください）。");
@@ -274,6 +323,48 @@ internal static class Organizations
         }
 
         return result.Count == 0 ? throw new InvalidDataException("団体のファイルがありません。") : result;
+    }
+
+    /// <summary>1 つの団体を読む。<c>divisionRules</c> があれば、部門ごとに差分を本体へ重ねて読み直し（検査も同じ）、<see cref="Organization.Variants"/> に持たせる。</summary>
+    private static Organization Read(string json)
+    {
+        var node = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })?.AsObject()
+            ?? throw new InvalidDataException("ファイルが空です。");
+        var rules = node["divisionRules"]?.AsObject();
+        node.Remove("divisionRules");
+        Organization Of(JsonObject from) => (JsonSerializer.Deserialize<Dto>(from.ToJsonString(), Options) ?? throw new InvalidDataException("ファイルが空です。")).ToOrganization();
+        var org = Of(node);
+        if (rules is null)
+        {
+            return org;
+        }
+
+        var variants = new Dictionary<string, Organization>(StringComparer.Ordinal);
+        foreach (var (id, diff) in rules)
+        {
+            if (org.Divisions.All(d => d.Id != id))
+            {
+                throw new InvalidDataException($"divisionRules の '{id}' は divisions にありません（{string.Join(", ", org.Divisions.Select(d => d.Id))}）。");
+            }
+
+            var merged = node.DeepClone().AsObject();
+            MiniRing.LocaleOverlay.Merge(merged, diff?.AsObject() ?? throw new InvalidDataException($"divisionRules.{id} は団体のファイルへ重ねる差分のオブジェクトにしてください。"));
+            try
+            {
+                variants[id] = Of(merged) with { Variants = variants, Section = org.Divisions.First(d => d.Id == id) };
+            }
+            catch (Exception ex) when (ex is JsonException or InvalidDataException)
+            {
+                throw new InvalidDataException($"divisionRules.{id}: {ex.Message}", ex);
+            }
+
+            if (variants[id].Id != org.Id || !variants[id].Divisions.SequenceEqual(org.Divisions))
+            {
+                throw new InvalidDataException($"divisionRules.{id}: id と divisions は部門で変えられません。");
+            }
+        }
+
+        return org with { Variants = variants };
     }
 
     private sealed class Dto
@@ -355,6 +446,21 @@ internal static class Organizations
                 throw new InvalidDataException("match.knockdownLimit は 0 以上にしてください（0 = 無し）。");
             }
 
+            if (Match.RoundSeconds is <= 0f || Match.Rounds is < 1)
+            {
+                throw new InvalidDataException("match.roundSeconds は正、match.rounds は 1 以上にしてください（書かなければ中継の標準）。");
+            }
+
+            try
+            {
+                Match.Points?.Validate();
+                Match.Ring?.Validated();
+            }
+            catch (ArgumentException ex)
+            {
+                throw new InvalidDataException($"match: {ex.Message}", ex);
+            }
+
             ValidateDivisions(Divisions);
             Need(Titles?.Belt, "titles.belt");
             Need(Titles?.TitleBout, "titles.titleBout");
@@ -406,17 +512,47 @@ internal static class Organizations
         public required bool Weapons { get; init; }
         public string[]? Textbooks { get; init; }
         public bool WeighIn { get; init; }
+        public string[]? Wears { get; init; }
+        public string? Issue { get; init; }
+        public string[]? Forms { get; init; }
 
-        public OrgEntry ToEntry()
+        private static MiniRing.Weapons.HandWear Wear(string name, string field)
         {
-            MiniRing.Weapons.HandWear? gear;
             try
             {
-                gear = Gear is null ? null : MiniRing.Weapons.HandWears.Parse(Gear);
+                return MiniRing.Weapons.HandWears.Parse(name);
             }
             catch (ArgumentException ex)
             {
-                throw new InvalidDataException($"entry.gear '{Gear}' は知りません（{MiniRing.Weapons.HandWears.Names}）。", ex);
+                throw new InvalidDataException($"{field} '{name}' は知りません（{MiniRing.Weapons.HandWears.Names}）。", ex);
+            }
+        }
+
+        public OrgEntry ToEntry()
+        {
+            MiniRing.Weapons.HandWear? gear = Gear is null ? null : Wear(Gear, "entry.gear");
+            if (Wears is { Length: 0 } || (Wears is not null && Gear is not null))
+            {
+                throw new InvalidDataException("entry.wears は 1 つ以上の並びにし、entry.gear（着けさせる物）と両方は書かないでください。");
+            }
+
+            if (Forms is not null && Issue is null)
+            {
+                throw new InvalidDataException("entry.forms は entry.issue（渡す武器）の型の名前なので、issue と一緒に書いてください。");
+            }
+
+            MiniRing.Weapons.WeaponKind? issue = null;
+            if (Issue is not null)
+            {
+                try
+                {
+                    issue = MiniRing.Characters.CharacterRoster.ParseWeaponName(Issue);
+                    MiniRing.Bots.FormSwordsman.CheckTechniqueNames(issue, Forms?.ToDictionary(f => f, _ => 0f), null);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
+                {
+                    throw new InvalidDataException($"entry.issue・entry.forms: {ex.Message}", ex);
+                }
             }
 
             if (Textbooks is { } books && (books.Length == 0 || books.Any(b => !MiniRing.Bots.BotCatalog.Styles.Any(s => s.Name == b))))
@@ -424,11 +560,11 @@ internal static class Organizations
                 throw new InvalidDataException($"entry.textbooks は BotCatalog のスタイルの名前の並びにしてください（{string.Join(", ", MiniRing.Bots.BotCatalog.Styles.Select(s => s.Name))}）。何でもよければ書かない。");
             }
 
-            return new OrgEntry(gear, Weapons, Textbooks, WeighIn);
+            return new OrgEntry(gear, Weapons, Textbooks, WeighIn, Wears is null ? null : [.. Wears.Select(w => Wear(w, "entry.wears"))], issue, Forms);
         }
     }
 
-    /// <summary>階級は 1 つ以上・id が重ならない・軽い順・上限なしは最後の 1 つだけ。</summary>
+    /// <summary>階級は 1 つ以上・id が重ならない。体重の階級なら軽い順で上限なしは最後の 1 つだけ、部門なら全部が上限なし。</summary>
     private static void ValidateDivisions(OrgDivision[]? divisions)
     {
         if (divisions is not { Length: > 0 })
@@ -436,6 +572,7 @@ internal static class Organizations
             throw new InvalidDataException("divisions は 1 つ以上の階級にしてください（階級の無い団体は上限なしの 1 つ）。");
         }
 
+        var weighed = divisions.Any(d => d.LimitKg is not null);
         for (var i = 0; i < divisions.Length; i++)
         {
             var d = divisions[i];
@@ -447,7 +584,7 @@ internal static class Organizations
             }
 
             var last = i == divisions.Length - 1;
-            if (last != d.LimitKg is null)
+            if (weighed && last != d.LimitKg is null)
             {
                 throw new InvalidDataException("divisions は最後の 1 つだけを上限なし（limitKg: null）にしてください（どの体重もどこかの階級に入るように）。");
             }

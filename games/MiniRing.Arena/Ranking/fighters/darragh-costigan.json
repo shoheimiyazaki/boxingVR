@@ -8,7 +8,7 @@
   "hudName": "ダラー",
   "origin": "アイルランド",
   "country": "ireland",
-  "tagline": "アイルランドのボクサー",
+  "tagline": "アイルランドのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.533, 0.439, 0.267],
@@ -79,12 +79,17 @@
   "education": {
     "style": {
       "Aggression": 0.943,
-      "Circling": 0.212,
+      "Circling": 0.6,
       "HeadMovement": 0.95,
       "DefenseRate": 0.534,
       "CounterRate": 0.668,
-      "ExitAfterCombo": 0.099,
-      "AttackRange": 0.747
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.747,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null

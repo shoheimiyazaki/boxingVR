@@ -8,7 +8,7 @@
   "hudName": "テレル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.094, 0.082, 0.071],
@@ -87,7 +87,12 @@
       "CounterRate": 0.517,
       "ExitAfterCombo": 1,
       "AttackRange": 1.167,
-      "Southpaw": true
+      "Southpaw": true,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

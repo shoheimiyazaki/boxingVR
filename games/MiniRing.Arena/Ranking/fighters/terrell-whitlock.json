@@ -8,7 +8,7 @@
   "hudName": "テレル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.09, 0.082, 0.078],
@@ -82,13 +82,16 @@
   "textbook": "slugger",
   "education": {
     "style": {
-      "Aggression": 0.584,
+      "Aggression": 1,
       "Circling": 0.122,
       "HeadMovement": 0.22,
       "DefenseRate": 0.34,
       "CounterRate": 0.289,
       "ExitAfterCombo": 0.173,
-      "AttackRange": 1.019
+      "AttackRange": 1.019,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

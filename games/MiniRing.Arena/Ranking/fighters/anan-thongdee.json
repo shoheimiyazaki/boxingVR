@@ -8,7 +8,7 @@
   "hudName": "アナン",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "タイのカタール使い",
+  "tagline": "タイのカタール使い。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.098, 0.098, 0.09],
@@ -81,13 +81,20 @@
   "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.852,
+      "Aggression": 0.9,
       "Circling": 0.166,
       "HeadMovement": 0.887,
       "DefenseRate": 0.658,
       "CounterRate": 0.604,
-      "ExitAfterCombo": 0.103,
-      "AttackRange": 0.715
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.715,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

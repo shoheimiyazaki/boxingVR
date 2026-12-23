@@ -1,39 +1,38 @@
 {
   "format": 1,
   "id": "andre-pruitt",
-  "order": 2004,
+  "order": 2203,
   "org": "wvc",
-  "name": "アンドレ・プルイット",
-  "reading": "アンドレ プルイット",
+  "name": "アンドレ・プルーイット",
+  "reading": "アンドレ プルーイット",
   "hudName": "アンドレ",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカの柔術家。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
-    "skin": [0.545, 0.361, 0.247],
-    "hair": [0.09, 0.082, 0.078],
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
     "hairstyle": "Full",
-    "eyes": [0.396, 0.255, 0.153],
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.996,
-      "jaw": 0.951,
-      "noseWidth": 1.2,
-      "noseLength": 1.05,
-      "lips": 1.1,
-      "cheekbones": 1.466,
-      "faceWidth": 0.949
+      "nose": 0.976,
+      "jaw": 0.968,
+      "noseWidth": 1.1,
+      "noseLength": 1.021,
+      "cheekbones": 1.523,
+      "faceWidth": 1.026
     }
   },
   "face": {
     "parts": {
       "jaw": {
-        "jaw.3": 0.5,
+        "jaw.10": 0.5,
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.7": 1
+        "hair.8": 1
       },
       "beard": {},
       "eyes": {
@@ -43,11 +42,11 @@
         "brows.2": 1
       },
       "mouth": {
-        "mouth.9": 1
+        "mouth.8": 1
       },
       "nose": {
-        "nose.2": 0.6,
-        "nose.4": 0.4
+        "nose.1": 0.5,
+        "nose.2": 0.5
       },
       "ears": {
         "ears.1": 1
@@ -57,38 +56,39 @@
       }
     },
     "values": {
-      "nose": 0.996,
-      "jaw": 0.951,
-      "noseWidth": 1.2,
-      "noseLength": 1.05,
-      "lips": 1.1,
-      "cheekbones": 1.466,
-      "faceWidth": 0.949
+      "nose": 0.976,
+      "jaw": 0.968,
+      "noseWidth": 1.1,
+      "noseLength": 1.021,
+      "cheekbones": 1.523,
+      "faceWidth": 1.026
     },
-    "skin": [0.545, 0.361, 0.247],
-    "hair": [0.09, 0.082, 0.078],
-    "iris": [0.396, 0.255, 0.153]
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.0664,
-      "arms": 1.011,
-      "legs": 0.973,
-      "muscle": 1.1222
+      "height": 0.9512,
+      "arms": 0.979,
+      "legs": 0.98,
+      "muscle": 1.1548
     },
-    "wear": "glove",
+    "wear": "none",
     "weapon": null
   },
-  "textbook": "boxer",
+  "textbook": "jujutsu",
   "education": {
     "style": {
-      "Aggression": 0.495,
-      "Circling": 0.378,
-      "HeadMovement": 0.398,
-      "DefenseRate": 0.493,
-      "CounterRate": 0.43,
-      "ExitAfterCombo": 0.335,
-      "AttackRange": 0.95
+      "Aggression": 0.435,
+      "Circling": 0.438,
+      "HeadMovement": 0.451,
+      "DefenseRate": 0.835,
+      "CounterRate": 0.341,
+      "ExitAfterCombo": 0.414,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null
@@ -98,9 +98,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 4,
-      "age": 36,
+      "generatorVersion": 2,
+      "index": 203,
+      "age": 24,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

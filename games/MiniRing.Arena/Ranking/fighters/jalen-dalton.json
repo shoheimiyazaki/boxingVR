@@ -8,7 +8,7 @@
   "hudName": "ジェイレン",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "フランベルジュの使い手",
+  "tagline": "フランベルジュの使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「八の字斬り」",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.094, 0.082, 0.071],
@@ -92,7 +92,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.782
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "great-hachi": 8
+      }
     }
   },
   "record": [

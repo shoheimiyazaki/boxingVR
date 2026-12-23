@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "gen-sakuma",
+  "order": 5094,
+  "org": "vkf",
+  "name": "佐久間 玄",
+  "reading": "サクマ げん",
+  "hudName": "げん",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「燕返し」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.987,
+      "jaw": 0.951,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.983,
+      "cheekbones": 1.254,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.987,
+      "jaw": 0.951,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.983,
+      "cheekbones": 1.254,
+      "faceWidth": 1.009
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.939,
+      "arms": 1.023,
+      "legs": 0.96,
+      "muscle": 1.2272
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.506,
+      "Circling": 0.43,
+      "HeadMovement": 0.35,
+      "DefenseRate": 0.62,
+      "CounterRate": 0.51,
+      "ExitAfterCombo": 0.39,
+      "AttackRange": 0.993
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "flow-tsubame": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 94,
+      "age": 44,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "キティサック",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "タイのボクサー",
+  "tagline": "タイのボクサー。癖「頭狙い」構えが高い。腹が空く",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.098, 0.098, 0.09],
@@ -88,7 +88,16 @@
       "CounterRate": 0.442,
       "ExitAfterCombo": 0.464,
       "AttackRange": 0.894,
-      "Southpaw": true
+      "Southpaw": true,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "kenta-kurata",
+  "order": 5070,
+  "org": "vkf",
+  "name": "倉田 健太",
+  "reading": "クラタ ケンタ",
+  "hudName": "ケンタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「逆袈裟」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.931,
+      "jaw": 1.018,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.916,
+      "cheekbones": 1.167,
+      "faceWidth": 0.956
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.931,
+      "jaw": 1.018,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.916,
+      "cheekbones": 1.167,
+      "faceWidth": 0.956
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0943,
+      "arms": 1.036,
+      "legs": 1.061,
+      "muscle": 0.8328
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.763,
+      "Circling": 0.199,
+      "HeadMovement": 0.813,
+      "DefenseRate": 0.576,
+      "CounterRate": 0.513,
+      "ExitAfterCombo": 0.084,
+      "AttackRange": 0.795
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.968,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 70,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

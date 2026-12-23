@@ -8,7 +8,7 @@
   "hudName": "タイレル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカの柔術家",
+  "tagline": "アメリカの柔術家。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.094, 0.082, 0.071],
@@ -88,7 +88,9 @@
       "DefenseRate": 0.85,
       "CounterRate": 0.272,
       "ExitAfterCombo": 0.382,
-      "AttackRange": 0.874
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

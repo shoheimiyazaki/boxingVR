@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "ivan-lozano",
+  "order": 5032,
+  "org": "vkf",
+  "name": "イバン・ロサーノ",
+  "reading": "イバン ロサーノ",
+  "hudName": "イバン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「切り返し」",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.978,
+      "jaw": 1.065,
+      "noseWidth": 1.1,
+      "noseLength": 1.026,
+      "cheekbones": 1.42,
+      "faceWidth": 1.093
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.978,
+      "jaw": 1.065,
+      "noseWidth": 1.1,
+      "noseLength": 1.026,
+      "cheekbones": 1.42,
+      "faceWidth": 1.093
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9577,
+      "arms": 0.943,
+      "legs": 0.966,
+      "muscle": 1.1243
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.124,
+      "HeadMovement": 0.44,
+      "DefenseRate": 0.551,
+      "CounterRate": 0.856,
+      "ExitAfterCombo": 0.664,
+      "AttackRange": 1.199,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 32,
+      "age": 42,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

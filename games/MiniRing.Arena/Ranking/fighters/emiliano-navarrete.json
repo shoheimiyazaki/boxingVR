@@ -8,7 +8,7 @@
   "hudName": "エミリアーノ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -84,7 +84,14 @@
       "DefenseRate": 0.763,
       "CounterRate": 0.748,
       "ExitAfterCombo": 0.469,
-      "AttackRange": 0.805
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
     },
     "vs": {},
     "weaponBot": null

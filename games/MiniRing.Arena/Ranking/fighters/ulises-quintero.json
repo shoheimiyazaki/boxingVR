@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "ulises-quintero",
-  "order": 2154,
+  "order": 2013,
   "org": "wvc",
   "name": "ウリセス・キンテロ",
   "reading": "ウリセス キンテロ",
   "hudName": "ウリセス",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.125, 0.106, 0.09],
     "hairstyle": "Full",
-    "eyes": [0.188, 0.125, 0.09],
+    "eyes": [0.478, 0.322, 0.188],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.906,
-      "jaw": 0.986,
+      "nose": 1.001,
+      "jaw": 1.049,
       "noseWidth": 1.1,
-      "noseLength": 1.021,
-      "cheekbones": 1.296,
-      "faceWidth": 1.07
+      "noseLength": 0.987,
+      "cheekbones": 1.334,
+      "faceWidth": 0.915
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.10": 1
+        "hair.9": 1
       },
       "beard": {},
       "eyes": {
@@ -56,23 +56,23 @@
       }
     },
     "values": {
-      "nose": 0.906,
-      "jaw": 0.986,
+      "nose": 1.001,
+      "jaw": 1.049,
       "noseWidth": 1.1,
-      "noseLength": 1.021,
-      "cheekbones": 1.296,
-      "faceWidth": 1.07
+      "noseLength": 0.987,
+      "cheekbones": 1.334,
+      "faceWidth": 0.915
     },
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.125, 0.106, 0.09],
-    "iris": [0.188, 0.125, 0.09]
+    "iris": [0.478, 0.322, 0.188]
   },
   "body": {
     "build": {
-      "height": 1.1059,
-      "arms": 0.962,
-      "legs": 0.979,
-      "muscle": 1.0736
+      "height": 1.0023,
+      "arms": 0.991,
+      "legs": 1.061,
+      "muscle": 1.122
     },
     "wear": "glove",
     "weapon": null
@@ -80,13 +80,20 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.439,
+      "Aggression": 0.9,
       "Circling": 0.398,
-      "HeadMovement": 0.389,
-      "DefenseRate": 0.52,
-      "CounterRate": 0.513,
-      "ExitAfterCombo": 0.466,
-      "AttackRange": 1.002
+      "HeadMovement": 0.411,
+      "DefenseRate": 0.465,
+      "CounterRate": 0.486,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.787,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +103,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 154,
-      "age": 23,
+      "generatorVersion": 2,
+      "index": 13,
+      "age": 34,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

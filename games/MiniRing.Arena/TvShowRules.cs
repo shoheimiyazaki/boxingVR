@@ -23,6 +23,9 @@ internal sealed record TvScoutResult(int Seed, string Finish, bool Ko, int Round
     /// <summary>両者が同時に倒れていた時間の、いちばん長く続いた 1 回 [s]。</summary>
     public float LongestBothDown { get; init; }
 
+    /// <summary>審判の宣告（一本・反則・相打ち。<see cref="PointRules"/> の試合だけ、ほかは空）。</summary>
+    public IReadOnlyList<string> Calls { get; init; } = [];
+
     /// <summary>試合の終わりの状態のチェックサム（<see cref="BoxingGame.StateChecksum"/>）。記録から回し直して同じかを確かめる（新人リーグの verify）。</summary>
     public ulong Checksum { get; init; }
 }
@@ -65,6 +68,10 @@ internal static class TvShowRules
         var regrowth = org.Match.Regrowth;
         return rules with
         {
+            // 団体が試合の長さを決めていれば、番組・リーグが選んだ数より先（剣道は本戦 + 延長）。
+            RoundSeconds = org.Match.RoundSeconds ?? rules.RoundSeconds,
+            Rounds = org.Match.Rounds ?? rules.Rounds,
+            PointRules = org.Match.Points,
             CountsDowns = org.CountsDowns,
             JudgesDecision = org.Match.JudgesDecision,
             RegenVoxelsPerSecond = org.Match.RegenVoxelsPerSecond,
@@ -90,7 +97,12 @@ internal static class TvShowRules
     {
         ArgumentNullException.ThrowIfNull(corners);
         ArgumentNullException.ThrowIfNull(org);
-        var staged = corners with { Referee = corners.Referee && org.Match.Referee, SettleSeconds = SettleSeconds };
+        var staged = corners with { Referee = corners.Referee && org.Match.Referee, SettleSeconds = SettleSeconds, Armor = org.Match.Armor };
+        if (org.Match.Ring is { } court && corners.Ring is not { Shape: ArenaShape.OpenFloor })
+        {
+            return staged with { Ring = court }; // 団体の場（剣道の試合場は開始線から）
+        }
+
         // 檻の団体: リングが無いか、四角いリング（動画・中継の両コーナーはコーナーから始める四角いリングを持って来る: StartingAtCorners）なら檻にする。
         // コーナーから始めるかは渡されたリングのまま（以前は「リングが無いとき」だけ檻にしていたので、コーナーから始める動画・下見は四角いリングだった）。
         return org.Match.Arena == ArenaShape.HexCage && corners.Ring is not { Shape: ArenaShape.HexCage or ArenaShape.OpenFloor } // 釣り合いの撮影の床（--stage balance）は檻に替えない

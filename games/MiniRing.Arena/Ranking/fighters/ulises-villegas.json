@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "ulises-villegas",
-  "order": 2021,
+  "order": 2145,
   "org": "wvc",
   "name": "ウリセス・ビジェガス",
   "reading": "ウリセス ビジェガス",
   "hudName": "ウリセス",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコの空手家。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
   "look": {
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.227, 0.165, 0.122],
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
     "hairstyle": "Full",
     "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.086,
-      "jaw": 1.025,
+      "nose": 0.923,
+      "jaw": 1.01,
       "noseWidth": 1.1,
-      "noseLength": 1.032,
-      "cheekbones": 1.447,
-      "faceWidth": 0.929
+      "noseLength": 1.012,
+      "cheekbones": 1.489,
+      "faceWidth": 0.952
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.8": 1
+        "hair.7": 1
       },
       "beard": {},
       "eyes": {
@@ -56,37 +56,42 @@
       }
     },
     "values": {
-      "nose": 1.086,
-      "jaw": 1.025,
+      "nose": 0.923,
+      "jaw": 1.01,
       "noseWidth": 1.1,
-      "noseLength": 1.032,
-      "cheekbones": 1.447,
-      "faceWidth": 0.929
+      "noseLength": 1.012,
+      "cheekbones": 1.489,
+      "faceWidth": 0.952
     },
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.227, 0.165, 0.122],
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
     "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.0481,
+      "height": 1.0226,
       "arms": 0.988,
-      "legs": 1.051,
-      "muscle": 1.1209
+      "legs": 1.029,
+      "muscle": 1.1482
     },
-    "wear": "glove",
+    "wear": "none",
     "weapon": null
   },
-  "textbook": "boxer",
+  "textbook": "karate",
   "education": {
     "style": {
-      "Aggression": 0.513,
-      "Circling": 0.366,
-      "HeadMovement": 0.398,
-      "DefenseRate": 0.572,
-      "CounterRate": 0.453,
-      "ExitAfterCombo": 0.374,
-      "AttackRange": 0.904
+      "Aggression": 0.67,
+      "Circling": 0.439,
+      "HeadMovement": 0.411,
+      "DefenseRate": 0.626,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.403,
+      "AttackRange": 0.96,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +101,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 21,
-      "age": 20,
+      "generatorVersion": 2,
+      "index": 145,
+      "age": 29,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

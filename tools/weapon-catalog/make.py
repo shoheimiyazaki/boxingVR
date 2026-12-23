@@ -45,11 +45,13 @@ def plate(mat, pts, t, bevel=None, z=None):
     return p
 
 
-def add(id, name, handling, grip, handle, tip, *parts, cell=None):
+def add(id, name, handling, grip, handle, tip, *parts, cell=None, flex=None):
     assert id not in ALL, id
     w = {"format": 1, "name": name, "handling": handling}
     if cell:
         w["cell"] = cell
+    if flex:
+        w["flex"] = flex  # しなりの固さ [N/m]（WeaponFile.Flex）
     w |= {"grip": r4(grip), "handle": {"from": r4(handle[0]), "to": r4(handle[1])}}
     if tip:
         w["tip"] = [r4(tip[0]), r4(tip[1])]
@@ -166,7 +168,7 @@ for i, x in enumerate((0.27, 0.36, 0.45, 0.54, 0.63)):
     _br.append(plate("iron", [(x, 0), (x + .03, 0), (x + .055, s * .045), (x + .10, s * .065), (x + .035, s * .062)], 0.0075, 0.014))
 add("shichishito", "七支刀", "ironSword", 0.08, (0, 0.16), _t, rod("leather", 0, 0.16, 0.0127), box("iron", 0.09, 0, 0.17, 0.0107, 0.0107), box("iron", 0.18, 0, 0.05, 0.0179, 0.0107), plate("iron", _b, 0.0075, 0.014), *_br)
 # 竹刀・木の剣・鋸・チェーンの無い身近な刃物。
-add("shinai", "竹刀", "katana", 0.236, (0, 0.27), (1.15, 0), rod("bamboo", 0, 1.15, 0.0145, 0.0115), rod("leather", 0.0, 0.27, 0.0145, 0.0142), rod("leather", 1.10, 1.15, 0.0142), rod("leather", 0.272, 0.279, 0.037), rod("leather", 0.86, 0.89, 0.0142))
+add("shinai", "竹刀", "katana", 0.236, (0, 0.27), (1.15, 0), rod("bamboo", 0, 1.15, 0.0145, 0.0115), rod("leather", 0.0, 0.27, 0.0145, 0.0142), rod("leather", 1.10, 1.15, 0.0142), rod("leather", 0.272, 0.279, 0.037), rod("leather", 0.86, 0.89, 0.0142), flex=250)  # 割り竹 4 枚: 曲げ剛性 ≈ 40 N·m²、握りから物打ちまで 0.8 m の片持ち 3EI/L³ ≈ 230 N/m
 sword("nokogiri", "大鋸（のこ）", "ironSword", 0.15, ([(0.15, .020)] + [(0.20, .028), (0.62, .055), (0.62, -.030)] + [(0.62 - .03 * k, -.030 + (.012 if k % 2 else 0)) for k in range(1, 14)] + [(0.15, -.018)], (0.62, 0.0)), 0.0040, None, core="wood", grip_r=0.0145)
 
 

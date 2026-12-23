@@ -8,7 +8,7 @@
   "hudName": "ワイアット",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "処刑人の剣の使い手",
+  "tagline": "処刑人の剣の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「溜め袈裟」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.166
+      "Rest": 1.331,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "great-tame": 6
+      }
     }
   },
   "record": [

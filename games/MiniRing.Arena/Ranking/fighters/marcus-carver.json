@@ -8,7 +8,7 @@
   "hudName": "マーカス",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "大鎌の使い手",
+  "tagline": "大鎌の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「鎌の引き」",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.788, 0.659, 0.416],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.197
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "scythe-hiki": 8
+      }
     }
   },
   "record": [

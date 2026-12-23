@@ -55,12 +55,42 @@
     "judgesDecision": true, "regenVoxelsPerSecond": 1.79, "referee": true, "arena": "ropedSquare",
     "concussionSpinScale": 1, "limbBendStrengthScale": 1
   },
-  // 出場（2026-11-19、3 団体の整理）: 無差別級。ボクサー同士がメインで、まれに異種格闘技戦（素手・はめる物・武器の選手も招く）。はめる物は選手のまま。
-  // 計量なし（体重は発表だけ）。
-  "entry": { "gear": null, "weapons": true, "weighIn": false },
-  "divisions": [ { "id": "open", "name": "無差別級", "limitKg": null } ],
-  // 王座は無差別級の世界王座 1 本。ランキングは所属の選手だけ。勝ち 3・引き分け 1（判定の団体なので引き分けにも点）。
-  "titles": { "belt": "{org} 世界王座", "titleBout": "世界タイトルマッチ", "bout": "" },
+  // 出場（2026-12-23、ユーザーの指定で 2 部門に）: 体重の階級は無く、決まりの違う 2 つの部門に分かれる。武器の選手は出られない。計量なし（体重は発表だけ）。
+  // ここの値（と上の match・countsDowns・text・draft・rulesSheet・commentary）が両部門の土台で、下の divisionRules が部門ごとの差分を重ねる。
+  "entry": { "gear": null, "wears": ["glove", "none"], "weapons": false, "weighIn": false },
+  // 並びの先が本籍（両方に出られるボクサーは、ボクシング部門のランキングに入る）。
+  "divisions": [
+    { "id": "boxing", "name": "ボクシング部門", "limitKg": null },
+    { "id": "mma", "name": "総合格闘技部門", "limitKg": null }
+  ],
+  "divisionRules": {
+    // 通常部門: グローブのボクサーだけ。決まりは今までの WVC のまま（ダウンの 10 カウント・レフェリー・判定）。
+    "boxing": {
+      "entry": { "gear": "glove", "wears": null, "textbooks": ["champion", "boxer", "outboxer", "swarmer", "counter", "slugger", "jabber"] }
+    },
+    // 総合: 蹴り・組み・倒れた相手への攻めもあり（素手かグローブ）。ダウンを数えず試合は続き、倒れて意識を失ったまま 3 秒でその場で止める（レフェリーストップ）。
+    // 最終ラウンドの終わりは判定。レフェリーの体は置かない（倒れた相手から引き離す動きをするため: docs/DEBT.md「WVC の総合格闘技部門」）。
+    "mma": {
+      "countsDowns": false,
+      "match": { "referee": false, "unconsciousCountSeconds": 3 },
+      "text": {
+        "openingRule": "{seconds}秒 × {rounds}ラウンド　・　倒れても続行　・　失神か判定で決着"
+      },
+      "rulesSheet": [
+        "この記録は WVC（Wonderful Voxing Council）の総合格闘技部門の大会のテレビ中継のためのもの。競技の名前は Voxing。",
+        "\"for\" が 実況 の出来事は画面で見えること（誰が何でどこを打った・倒れた・組んだ・ラウンド）。解説 の出来事は体の中で起きていること（どこが壊れた・何が効いている・疲れ）と選手の狙い。",
+        "実況は見えたことを伝えて解説に問いを振り、解説は体の中と作戦の言葉で答える。数字はラウンドと時間と、体の何割が失われたかだけ言う。",
+        "倒れてもカウントは無く、倒れた相手への攻めも続く。倒れて意識を失ったまま 3 秒でレフェリーストップ。最終ラウンドが終われば、与えたダメージの多い方の判定勝ち。",
+        "ラウンドの間の休みで、浅い傷は少し治る（大会の決まり）。折れた骨・失った手足は戻らない。"
+      ],
+      "draft": { "finishCall": "レフェリーストップ！", "winLine": "{winner}の勝ち！" },
+      "commentary": {
+        "intro": "WVC（Wonderful Voxing Council）は格式の高い団体。競技の名前は Voxing。総合格闘技部門は、空手・テコンドー・ムエタイ・柔術・ボクシングの選手が、素手かグローブで打・蹴・投・極のすべてを競う。"
+      }
+    }
+  },
+  // 王座は部門ごとの世界王座。ランキングは所属の選手だけ。勝ち 3・引き分け 1（判定の団体なので引き分けにも点）。
+  "titles": { "belt": "{org} {division}世界王座", "titleBout": "{division}世界タイトルマッチ", "bout": "{division}" },
   "ranking": { "membersOnly": true, "win": 3, "draw": 1, "finishBonus": 0 },
   "text": {
     "openingRule": "{seconds}秒 × {rounds}ラウンド　・　K.O. か判定で決着",
@@ -100,7 +130,7 @@
     "drawPenalty": 1
   },
   "commentary": {
-    "intro": "WVC（Wonderful Voxing Council）は格式の高いボクシング団体。競技の名前は Voxing。ボクサー同士の試合がメインで、まれに素手の異種格闘技戦（空手・テコンドー・ムエタイ）が組まれる。",
+    "intro": "WVC（Wonderful Voxing Council）は格式の高いボクシング団体。競技の名前は Voxing。ボクシング部門はグローブのボクサーどうしの試合。",
     "announcerTone": "品のある実況。見えたことを落ち着いて伝え、要所（ダウン・決着）で声を張る。",
     "analystTone": "理由を言う解説。なぜ効いたか・なぜ倒れたかを、体の中と作戦の言葉で一言にまとめる。",
     "callThing": "ダウン・決着",
@@ -115,16 +145,21 @@
         "decisionLine": "{rounds} rounds complete  ·  Decision on damage dealt"
       },
       "divisions": [
-        {
-          "id": "open",
-          "name": "Open Weight",
-          "limitKg": null
-        }
+        { "id": "boxing", "name": "Boxing", "limitKg": null },
+        { "id": "mma", "name": "Mixed Martial Arts", "limitKg": null }
       ],
+      "divisionRules": {
+        "mma": {
+          "text": {
+            "openingRule": "{seconds} sec × {rounds} rounds  ·  No counts  ·  Decided by stoppage or decision"
+          },
+          "draft": { "finishCall": "It's stopped!", "winLine": "{winner} wins!" }
+        }
+      },
       "titles": {
-        "belt": "{org} World Title",
-        "titleBout": "World Title Bout",
-        "bout": ""
+        "belt": "{org} {division} World Title",
+        "titleBout": "{division} World Title Bout",
+        "bout": "{division}"
       },
       "draft": {
         "bellWord": "Bell",

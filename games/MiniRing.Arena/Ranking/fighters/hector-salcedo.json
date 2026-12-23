@@ -8,7 +8,7 @@
   "hudName": "エクトル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのナックムエ",
+  "tagline": "メキシコのナックムエ。癖「ノーガード」手を下げて頭で避ける。避けた先か腹を打て",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.129, 0.106, 0.09],
@@ -82,12 +82,15 @@
     "style": {
       "Aggression": 0.976,
       "Circling": 0.413,
-      "HeadMovement": 0.424,
+      "HeadMovement": 1,
       "DefenseRate": 0.751,
       "CounterRate": 0.762,
       "ExitAfterCombo": 0.273,
       "AttackRange": 0.875,
-      "Southpaw": true
+      "Southpaw": true,
+      "GuardHeight": 0,
+      "GuardWidth": 1.3,
+      "BlockWeight": 0
     },
     "vs": {},
     "weaponBot": null

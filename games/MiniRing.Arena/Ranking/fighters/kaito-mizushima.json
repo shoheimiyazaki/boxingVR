@@ -8,7 +8,7 @@
   "hudName": "カイト",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のテコンドー使い",
+  "tagline": "日本のテコンドー使い。癖「一発狙い」溜めが大きい。見えたら先に打て",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.106, 0.106, 0.114],
@@ -82,13 +82,19 @@
   "textbook": "taekwondo",
   "education": {
     "style": {
-      "Aggression": 0.799,
+      "Aggression": 0.55,
       "Circling": 0.517,
       "HeadMovement": 0.559,
       "DefenseRate": 0.611,
       "CounterRate": 0.633,
       "ExitAfterCombo": 0.393,
-      "AttackRange": 0.879
+      "AttackRange": 0.879,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "ezequiel-sosa",
+  "order": 5018,
+  "org": "vkf",
+  "name": "エセキエル・ソサ",
+  "reading": "エセキエル ソサ",
+  "hudName": "エセキエル",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「面」",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.033,
+      "jaw": 1.068,
+      "noseWidth": 1.1,
+      "noseLength": 1.006,
+      "cheekbones": 1.42,
+      "faceWidth": 0.949
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.033,
+      "jaw": 1.068,
+      "noseWidth": 1.1,
+      "noseLength": 1.006,
+      "cheekbones": 1.42,
+      "faceWidth": 0.949
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9485,
+      "arms": 1.017,
+      "legs": 0.986,
+      "muscle": 1.2086
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.16,
+      "Circling": 0.571,
+      "HeadMovement": 0.599,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.871,
+      "ExitAfterCombo": 0.561,
+      "AttackRange": 0.787
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.803,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 18,
+      "age": 40,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

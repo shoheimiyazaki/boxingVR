@@ -8,7 +8,7 @@
   "hudName": "ジェイレン",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカの鉄甲の殴り屋",
+  "tagline": "アメリカの鉄甲の殴り屋。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -87,7 +87,10 @@
       "CounterRate": 0.624,
       "ExitAfterCombo": 0.096,
       "AttackRange": 0.895,
-      "Southpaw": true
+      "Southpaw": true,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

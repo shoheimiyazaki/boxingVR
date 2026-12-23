@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "rodrigo-aguilar",
+  "order": 2216,
+  "org": "wvc",
+  "name": "ロドリゴ・アギラル",
+  "reading": "ロドリゴ アギラル",
+  "hudName": "ロドリゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのテコンドー使い。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.005,
+      "jaw": 1.05,
+      "noseWidth": 1.1,
+      "noseLength": 0.973,
+      "cheekbones": 1.377,
+      "faceWidth": 1.035
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.005,
+      "jaw": 1.05,
+      "noseWidth": 1.1,
+      "noseLength": 0.973,
+      "cheekbones": 1.377,
+      "faceWidth": 1.035
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0219,
+      "arms": 1.034,
+      "legs": 1.009,
+      "muscle": 0.8703
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.759,
+      "Circling": 0.638,
+      "HeadMovement": 0.531,
+      "DefenseRate": 0.676,
+      "CounterRate": 0.699,
+      "ExitAfterCombo": 0.435,
+      "AttackRange": 0.906,
+      "Southpaw": true,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 216,
+      "age": 25,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "ホアキン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -83,12 +83,17 @@
   "education": {
     "style": {
       "Aggression": 0.203,
-      "Circling": 0.571,
+      "Circling": 0.6,
       "HeadMovement": 0.512,
       "DefenseRate": 0.85,
       "CounterRate": 0.965,
-      "ExitAfterCombo": 0.476,
-      "AttackRange": 0.765
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.765,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null

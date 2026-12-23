@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "elmer-abrenica",
+  "order": 2255,
+  "org": "wvc",
+  "name": "エルマー・アブレニカ",
+  "reading": "エルマー アブレニカ",
+  "hudName": "エルマー",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのナックムエ。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.862,
+      "jaw": 0.916,
+      "noseWidth": 1.12,
+      "noseLength": 1.078,
+      "cheekbones": 1.448,
+      "faceWidth": 1.006
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.862,
+      "jaw": 0.916,
+      "noseWidth": 1.12,
+      "noseLength": 1.078,
+      "cheekbones": 1.448,
+      "faceWidth": 1.006
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9494,
+      "arms": 0.99,
+      "legs": 0.984,
+      "muscle": 1.0619
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.433,
+      "HeadMovement": 0.376,
+      "DefenseRate": 0.802,
+      "CounterRate": 0.847,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.843,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 255,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

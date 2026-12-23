@@ -8,7 +8,7 @@
   "hudName": "ラウタロ",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "アルゼンチンのボクサー",
+  "tagline": "アルゼンチンのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.773, 0.624, 0.506],
     "hair": [0.204, 0.157, 0.129],
@@ -78,13 +78,16 @@
   "textbook": "slugger",
   "education": {
     "style": {
-      "Aggression": 0.712,
+      "Aggression": 1,
       "Circling": 0.154,
       "HeadMovement": 0.182,
       "DefenseRate": 0.251,
       "CounterRate": 0.312,
       "ExitAfterCombo": 0.144,
-      "AttackRange": 0.867
+      "AttackRange": 0.867,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

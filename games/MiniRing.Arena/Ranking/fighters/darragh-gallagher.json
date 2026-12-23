@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "darragh-gallagher",
+  "order": 2057,
+  "org": "wvc",
+  "name": "ダラー・ギャラガー",
+  "reading": "ダラー ギャラガー",
+  "hudName": "ダラー",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "アイルランドのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.989,
+      "jaw": 0.985,
+      "noseLength": 1.128,
+      "cheekbones": 1.405,
+      "faceWidth": 0.949
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.989,
+      "jaw": 0.985,
+      "noseLength": 1.128,
+      "cheekbones": 1.405,
+      "faceWidth": 0.949
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0212,
+      "arms": 1.015,
+      "legs": 1.032,
+      "muscle": 0.9295
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.148,
+      "HeadMovement": 0.444,
+      "DefenseRate": 0.6,
+      "CounterRate": 0.81,
+      "ExitAfterCombo": 0.615,
+      "AttackRange": 1.199,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 57,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

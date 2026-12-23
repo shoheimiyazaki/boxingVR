@@ -1,92 +1,93 @@
 {
   "format": 1,
   "id": "tane-garrick",
-  "order": 2061,
+  "order": 2173,
   "org": "wvc",
-  "name": "ターネ・ギャリック",
-  "reading": "ターネ ギャリック",
-  "hudName": "ターネ",
+  "name": "タネ・ギャリック",
+  "reading": "タネ ギャリック",
+  "hudName": "タネ",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "オーストラリアのボクサー",
+  "tagline": "オーストラリアの空手家。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
-    "skin": [0.659, 0.478, 0.333],
-    "hair": [0.165, 0.122, 0.09],
-    "hairstyle": "Full",
-    "eyes": [0.188, 0.125, 0.09],
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
     "brows": true,
-    "beard": false,
+    "beard": true,
     "parts": {
-      "nose": 0.995,
-      "jaw": 0.926,
-      "noseWidth": 1.18,
-      "noseLength": 1.037,
-      "cheekbones": 1.395,
-      "faceWidth": 1.032
+      "nose": 1.038,
+      "jaw": 0.959,
+      "noseLength": 1.118,
+      "cheekbones": 1.286,
+      "faceWidth": 0.979
     }
   },
   "face": {
     "parts": {
       "jaw": {
-        "jaw.7": 0.5,
+        "jaw.8": 0.5,
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.9": 1
+        "hair.2": 1
       },
-      "beard": {},
+      "beard": {
+        "beard.1": 1
+      },
       "eyes": {
-        "eyes.3": 1
+        "eyes.4": 1
       },
       "brows": {
         "brows.2": 1
       },
       "mouth": {
-        "mouth.9": 1
+        "mouth.7": 1
       },
       "nose": {
-        "nose.1": 0.4,
-        "nose.2": 0.6
+        "nose.1": 0.6,
+        "nose.5": 0.4
       },
       "ears": {
-        "ears.1": 1
+        "ears.2": 1
       },
       "browridge": {
-        "browridge.2": 1
+        "browridge.3": 1
       }
     },
     "values": {
-      "nose": 0.995,
-      "jaw": 0.926,
-      "noseWidth": 1.18,
-      "noseLength": 1.037,
-      "cheekbones": 1.395,
-      "faceWidth": 1.032
+      "nose": 1.038,
+      "jaw": 0.959,
+      "noseLength": 1.118,
+      "cheekbones": 1.286,
+      "faceWidth": 0.979
     },
-    "skin": [0.659, 0.478, 0.333],
-    "hair": [0.165, 0.122, 0.09],
-    "iris": [0.188, 0.125, 0.09]
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.424, 0.506, 0.569]
   },
   "body": {
     "build": {
-      "height": 0.9709,
-      "arms": 0.974,
-      "legs": 1.04,
-      "muscle": 1.0202
+      "height": 1.0921,
+      "arms": 1.007,
+      "legs": 0.985,
+      "muscle": 0.9085
     },
-    "wear": "glove",
+    "wear": "none",
     "weapon": null
   },
-  "textbook": "jabber",
+  "textbook": "karate",
   "education": {
     "style": {
-      "Aggression": 0.662,
-      "Circling": 0.796,
-      "HeadMovement": 0.25,
-      "DefenseRate": 0.406,
-      "CounterRate": 0.51,
-      "ExitAfterCombo": 0.832,
-      "AttackRange": 1.08
+      "Aggression": 0.25,
+      "Circling": 0.439,
+      "HeadMovement": 0.423,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.44,
+      "AttackRange": 0.818,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +97,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 61,
-      "age": 29,
+      "generatorVersion": 2,
+      "index": 173,
+      "age": 27,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

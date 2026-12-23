@@ -8,7 +8,7 @@
   "hudName": "カラン",
   "origin": "インド",
   "country": "india",
-  "tagline": "太刀の使い手",
+  "tagline": "太刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「二段突き」",
   "look": {
     "skin": [0.478, 0.302, 0.192],
     "hair": [0.169, 0.125, 0.098],
@@ -90,7 +90,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.047
+      "Rest": 0.832,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "katana-nidan": 6
+      }
     }
   },
   "record": [

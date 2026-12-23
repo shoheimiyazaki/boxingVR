@@ -1,35 +1,34 @@
 {
   "format": 1,
   "id": "brandon-prescott",
-  "order": 2017,
+  "order": 2120,
   "org": "wvc",
   "name": "ブランドン・プレスコット",
   "reading": "ブランドン プレスコット",
   "hudName": "ブランドン",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
-    "skin": [0.545, 0.361, 0.247],
-    "hair": [0.094, 0.082, 0.071],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
     "hairstyle": "Full",
-    "eyes": [0.188, 0.125, 0.09],
+    "eyes": [0.478, 0.322, 0.188],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.063,
-      "jaw": 0.938,
-      "noseWidth": 1.2,
-      "noseLength": 1.016,
-      "lips": 1.1,
-      "cheekbones": 1.377,
-      "faceWidth": 1.033
+      "nose": 0.987,
+      "jaw": 1.027,
+      "noseWidth": 1.1,
+      "noseLength": 0.963,
+      "cheekbones": 1.371,
+      "faceWidth": 1.055
     }
   },
   "face": {
     "parts": {
       "jaw": {
-        "jaw.3": 0.5,
+        "jaw.10": 0.5,
         "jaw.9": 0.5
       },
       "hair": {
@@ -43,11 +42,11 @@
         "brows.2": 1
       },
       "mouth": {
-        "mouth.9": 1
+        "mouth.8": 1
       },
       "nose": {
-        "nose.2": 0.6,
-        "nose.4": 0.4
+        "nose.1": 0.5,
+        "nose.2": 0.5
       },
       "ears": {
         "ears.1": 1
@@ -57,38 +56,43 @@
       }
     },
     "values": {
-      "nose": 1.063,
-      "jaw": 0.938,
-      "noseWidth": 1.2,
-      "noseLength": 1.016,
-      "lips": 1.1,
-      "cheekbones": 1.377,
-      "faceWidth": 1.033
+      "nose": 0.987,
+      "jaw": 1.027,
+      "noseWidth": 1.1,
+      "noseLength": 0.963,
+      "cheekbones": 1.371,
+      "faceWidth": 1.055
     },
-    "skin": [0.545, 0.361, 0.247],
-    "hair": [0.094, 0.082, 0.071],
-    "iris": [0.188, 0.125, 0.09]
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
   },
   "body": {
     "build": {
-      "height": 0.9683,
-      "arms": 0.991,
-      "legs": 0.989,
-      "muscle": 0.934
+      "height": 1.0757,
+      "arms": 1.013,
+      "legs": 0.945,
+      "muscle": 1.0387
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "slugger",
+  "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.823,
-      "Circling": 0.147,
-      "HeadMovement": 0.235,
-      "DefenseRate": 0.255,
-      "CounterRate": 0.295,
-      "ExitAfterCombo": 0.175,
-      "AttackRange": 0.801
+      "Aggression": 0.51,
+      "Circling": 0.6,
+      "HeadMovement": 0.362,
+      "DefenseRate": 0.513,
+      "CounterRate": 0.548,
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.801,
+      "Southpaw": true,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -98,10 +102,10 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 17,
-      "age": 20,
-      "stance": "オーソドックス",
+      "generatorVersion": 2,
+      "index": 120,
+      "age": 29,
+      "stance": "サウスポー",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

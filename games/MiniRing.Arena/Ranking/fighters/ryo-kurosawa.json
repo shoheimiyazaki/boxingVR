@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "ryo-kurosawa",
+  "order": 5062,
+  "org": "vkf",
+  "name": "黒沢 亮",
+  "reading": "くろさわ リョウ",
+  "hudName": "リョウ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「切り返し」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.021,
+      "jaw": 1.026,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.942,
+      "cheekbones": 1.172,
+      "faceWidth": 0.995
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.021,
+      "jaw": 1.026,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.942,
+      "cheekbones": 1.172,
+      "faceWidth": 0.995
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9254,
+      "arms": 1.052,
+      "legs": 1.002,
+      "muscle": 0.9934
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.799,
+      "Circling": 0.186,
+      "HeadMovement": 0.79,
+      "DefenseRate": 0.572,
+      "CounterRate": 0.659,
+      "ExitAfterCombo": 0.121,
+      "AttackRange": 0.727
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.831,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-kirikaeshi": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 62,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

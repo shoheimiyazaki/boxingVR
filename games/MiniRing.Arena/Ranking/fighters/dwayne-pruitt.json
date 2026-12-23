@@ -8,7 +8,7 @@
   "hudName": "ドウェイン",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.09, 0.082, 0.078],
@@ -84,11 +84,14 @@
     "style": {
       "Aggression": 0.523,
       "Circling": 0.434,
-      "HeadMovement": 0.374,
+      "HeadMovement": 0.9,
       "DefenseRate": 0.504,
       "CounterRate": 0.481,
       "ExitAfterCombo": 0.431,
-      "AttackRange": 0.837
+      "AttackRange": 0.837,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
     },
     "vs": {},
     "weaponBot": null

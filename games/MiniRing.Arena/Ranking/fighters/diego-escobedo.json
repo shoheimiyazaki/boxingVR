@@ -8,7 +8,7 @@
   "hudName": "ディエゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.227, 0.165, 0.122],
@@ -84,7 +84,14 @@
       "DefenseRate": 0.339,
       "CounterRate": 0.32,
       "ExitAfterCombo": 0.137,
-      "AttackRange": 0.747
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
     },
     "vs": {},
     "weaponBot": null

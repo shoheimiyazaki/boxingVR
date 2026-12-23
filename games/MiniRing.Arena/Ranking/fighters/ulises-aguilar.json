@@ -8,7 +8,7 @@
   "hudName": "ウリセス",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコの空手家",
+  "tagline": "メキシコの空手家。癖「頭狙い」構えが高い。腹が空く",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.125, 0.106, 0.09],
@@ -86,7 +86,16 @@
       "DefenseRate": 0.85,
       "CounterRate": 0.969,
       "ExitAfterCombo": 0.475,
-      "AttackRange": 0.9
+      "AttackRange": 0.9,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null

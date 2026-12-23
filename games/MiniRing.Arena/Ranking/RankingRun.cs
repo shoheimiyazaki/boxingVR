@@ -9,7 +9,7 @@ internal sealed record RankingEntrant(string Id, string File, string Hash);
 
 /// <summary>
 /// 団体のランキング戦（docs/RANKING.md）: 階級ごとに、王者を除く全員のトーナメント（<see cref="PlacementBracket"/>。2 の冪を超えた分は下のシードどうしの予選で絞る）→
-/// 上位と王者の、両コーナーの総当たり → 1 位が王者でなければ王座戦。王座は王座戦でしか動かない。試合の回し方と記録は新人リーグと同じ（<see cref="CircuitLeague"/>）。
+/// 近い強さどうしの順位決定戦（<see cref="StrengthOrder"/>。ここまでの全試合の勝ち負けから強さの順を出し直しながら、決めた回数）→ 上位と王者の、両コーナーの総当たり → 1 位が王者でなければ王座戦。王座は王座戦でしか動かない。試合の回し方と記録は新人リーグと同じ（<see cref="CircuitLeague"/>）。
 /// 記録にある試合は回さずに読むので、途中で止まっても続きから進む。
 /// </summary>
 internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<IReadOnlyList<BoutSpec>, string, IReadOnlyList<BoutRecord>> fight)
@@ -29,6 +29,13 @@ internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<
         while (races.Any(r => !r.Bracket.Done))
         {
             Stage(++evt, "bracket", Rules.BracketRounds, races, r => r.Bracket.Pairs, (r, results) => r.Bracket.Advance([.. results.Select(Advancer)]));
+        }
+
+        // 順位決定戦: 全試合の勝ち負けから出した強さの順で、近い人どうし
+        for (var k = 0; k < Rules.PlacementRounds; k++)
+        {
+            var flip = k % 2 == 1;
+            Stage(++evt, "placement", Rules.BracketRounds, races, r => StrengthOrder.Neighbours(r.Order, r.Bouts, flip), (_, _) => { });
         }
 
         // 総当たり（王者 + 上位）
@@ -62,6 +69,7 @@ internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<
         var results = fight([.. specs.SelectMany(s => s.Specs)], $"r{Season}-{evt:00}-{kind}").ToDictionary(b => b.Id, StringComparer.Ordinal);
         foreach (var (race, mine) in specs)
         {
+            race.Record(kind, [.. mine.Select(s => results[s.Id])]);
             if (mine.Count > 0 || kind is "roundrobin" or "title" or "prelim")
             {
                 done(race, [.. mine.Select(s => results[s.Id])]);
@@ -75,7 +83,8 @@ internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<
         private readonly DivisionStanding _start;
         private readonly Dictionary<string, RankingEntrant> _entrants;
         private readonly IReadOnlyList<string> _seeds;
-        private readonly List<string> _eliminated = [];
+        private readonly List<BoutRecord> _bouts = [];
+        private IReadOnlyList<string>? _order;
 
         public Race(string division, DivisionStanding start, IReadOnlyList<RankingEntrant> entrants, ulong seed)
         {
@@ -106,16 +115,32 @@ internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<
 
         public RankingEntrant Entrant(string id) => _entrants[id];
 
+        /// <summary>順位を決める試合（予選・トーナメント・順位決定戦）の記録。</summary>
+        public IReadOnlyList<BoutRecord> Bouts => _bouts;
+
+        /// <summary>王者を除く全員の、<see cref="Bouts"/> から出した強さの順。</summary>
+        public IReadOnlyList<string> Order => _order ??= StrengthOrder.Of(_seeds, _bouts);
+
+        public void Record(string kind, IReadOnlyList<BoutRecord> bouts)
+        {
+            if (kind is "roundrobin" or "title")
+            {
+                return; // 上位だけの試合。上位の中の順は総当たりの点が決める
+            }
+
+            _bouts.AddRange(bouts);
+            _order = null;
+        }
+
         public void AfterPrelim(IReadOnlyList<string> winners)
         {
-            _eliminated.AddRange(PrelimPairs.SelectMany(p => new[] { p.A, p.B }).Except(winners));
             Bracket = new PlacementBracket([.. _seeds.Take(_seeds.Count - (2 * PrelimPairs.Count)), .. winners]);
         }
 
         public IReadOnlyList<string> Finalists(int count)
         {
             IReadOnlyList<string> champion = _start.Champion is { } c && _entrants.ContainsKey(c) ? [c] : [];
-            return [.. champion, .. Bracket.Placement.Take(count - champion.Count)];
+            return [.. champion, .. Order.Take(count - champion.Count)];
         }
 
         public (string A, string B)? TitlePair => _start.Champion is not { } c ? (Final[0], Final[1]) : Final[0] == c ? null : (c, Final[0]);
@@ -123,14 +148,8 @@ internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<
         public DivisionStanding Seat(int seats)
         {
             var champion = Title is null ? _start.Champion! : _start.Champion is { } held ? Title.WinnerId ?? held : Advancer(Title); // 引き分けは王座の防衛
-            var order = Final.Concat(Bracket.Placement.Except(Final)).Concat(_eliminated).ToList();
-            order.Remove(champion);
-            if (_start.Champion is { } old && old != champion)
-            {
-                order.Remove(old);
-                order.Insert(0, old); // 王座を失った前の王者は 1 位（OrgStandings.AfterBout と同じ）
-            }
-
+            var order = Final.Concat(Order.Except(Final)).ToList();
+            order.Remove(champion); // 王座を失った前の王者は総当たりの成績の席（全員が戦った直後なので、1 回の王座戦のように 1 位には置かない）
             return new DivisionStanding(Division, champion, [.. order.Take(seats)]);
         }
     }

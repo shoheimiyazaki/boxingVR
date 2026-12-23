@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "nahuel-godoy",
+  "order": 2238,
+  "org": "wvc",
+  "name": "ナウエル・ゴドイ",
+  "reading": "ナウエル ゴドイ",
+  "hudName": "ナウエル",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンの空手家。癖「一発狙い」溜めが大きい。見えたら先に打て",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.078,
+      "jaw": 1.021,
+      "noseLength": 1.001,
+      "cheekbones": 1.327,
+      "faceWidth": 0.993
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.078,
+      "jaw": 1.021,
+      "noseLength": 1.001,
+      "cheekbones": 1.327,
+      "faceWidth": 0.993
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9943,
+      "arms": 1.005,
+      "legs": 1.034,
+      "muscle": 0.957
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.55,
+      "Circling": 0.428,
+      "HeadMovement": 0.369,
+      "DefenseRate": 0.739,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.387,
+      "AttackRange": 0.906,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 238,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

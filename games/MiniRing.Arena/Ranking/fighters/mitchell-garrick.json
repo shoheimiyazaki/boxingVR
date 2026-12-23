@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "mitchell-garrick",
+  "order": 2127,
+  "org": "wvc",
+  "name": "ミッチェル・ギャリック",
+  "reading": "ミッチェル ギャリック",
+  "hudName": "ミッチェル",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアのボクサー。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.035,
+      "jaw": 0.907,
+      "noseLength": 1.222,
+      "cheekbones": 1.389,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.035,
+      "jaw": 0.907,
+      "noseLength": 1.222,
+      "cheekbones": 1.389,
+      "faceWidth": 1.009
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0226,
+      "arms": 1.045,
+      "legs": 1.029,
+      "muscle": 1.1748
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.645,
+      "Circling": 0.864,
+      "HeadMovement": 0.23,
+      "DefenseRate": 0.493,
+      "CounterRate": 0.467,
+      "ExitAfterCombo": 0.816,
+      "AttackRange": 1.192,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 127,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

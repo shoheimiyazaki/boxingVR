@@ -8,7 +8,7 @@
   "hudName": "クリサント",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "スモールソードの使い手",
+  "tagline": "スモールソードの使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「二段の突き」",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.098, 0.098, 0.09],
@@ -91,7 +91,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.021
+      "Rest": 0.761,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "rapier-nidan": 8
+      }
     }
   },
   "record": [

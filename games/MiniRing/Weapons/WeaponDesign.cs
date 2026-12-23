@@ -43,6 +43,17 @@ public sealed class WeaponDesign
     /// <summary>質量の範囲 [kg]。下は軽い木の棒、上は人が両手で振れる物の上（戦槌・大剣は 2〜4 kg）。物理が破綻しない幅で、強さの調整ではない（重い物は振りが遅れる）。</summary>
     public const float MinMass = 0.1f;
 
+    /// <summary>しなりの固さ（<see cref="WeaponFile.Flex"/>）の範囲 [N/m]: 下は細い鞭、上は木刀（曲げ剛性 ≈ 1 kN·m² ÷ 長さ³ × 3 で 10 kN/m ほど。これより固い物は書かない = しならない棒）。</summary>
+    public const float MinFlex = 20f;
+
+    public const float MaxFlex = 10_000f;
+
+    /// <summary>打撃で武器の端が体に触れている長さ [s]（竹刀の面打ちの実測は 5〜10 ms ほど。長い側）。</summary>
+    public const float FlexContactSeconds = 0.01f;
+
+    /// <summary>打たれた肉のばねの固さ [N/m]（骨の上の軟部組織を棒の先で押したときの 1〜3 万 N/m の中ほど）。</summary>
+    public const float TissueStiffness = 20_000f;
+
     public const float MaxMass = 8f;
 
     /// <summary>格子の数・埋まったセルの数の上限（読み込みの大きさと接触の重さ）。</summary>
@@ -145,6 +156,9 @@ public sealed class WeaponDesign
         RigidFace = Weapon.RigidFaceAt(grid, Tip) ?? throw new InvalidDataException("tip: 打つ端から 5 cm 内側までに形がありません（形の上の点にしてください）。");
         RearTipX = -_half.X;
 
+        Require(file.Flex is null || (float.IsFinite(file.Flex.Value) && file.Flex >= MinFlex && file.Flex <= MaxFlex), $"flex: {MinFlex}〜{MaxFlex} N/m にしてください（{file.Flex}）。");
+        Flex = file.Flex;
+
         var features = NearestWeapon.Measure(grid, Grip, Tip);
         if (file.Handling is { } wanted)
         {
@@ -159,9 +173,18 @@ public sealed class WeaponDesign
                 .Select(k => (Kind: k, Distance: features.DistanceTo(NearestWeapon.FeaturesOf(k)))).MinBy(x => x.Distance);
         }
 
-        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(source.Json + "\n" + source.VoxBase64));
-        Kind = (WeaponKind)(CustomBit | (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(hash) & (CustomBit - 1)));
+        Kind = KindOf(source);
     }
+
+    /// <summary>決まった書き方の中身（<see cref="WeaponFile.ToJson"/>）のハッシュから決まる番号。</summary>
+    internal static WeaponKind KindOf(WeaponSource source)
+    {
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(source.Json + "\n" + source.VoxBase64));
+        return (WeaponKind)(CustomBit | (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(hash) & (CustomBit - 1)));
+    }
+
+    /// <summary>ファイルから作った武器の番号か（組み込みの種類でない）。</summary>
+    internal static bool IsMade(WeaponKind kind) => ((int)kind & CustomBit) != 0;
 
     /// <summary>中身のハッシュから決まる種類の番号。</summary>
     public WeaponKind Kind { get; }
@@ -194,6 +217,21 @@ public sealed class WeaponDesign
 
     /// <summary>手を置ける柄の範囲（格子の X）。</summary>
     public (float Min, float Max) Handle { get; }
+
+    /// <summary>しなりの固さ [N/m]（しならない武器は null）。</summary>
+    public float? Flex { get; }
+
+    /// <summary>
+    /// 武器の後ろの腕と体が、当たっている間に端へ伝えられる質量の上限 [kg]: 速さ v で進む手元と、体に止められた端の間のばね（固さ k）が、時間 t の間に伝える運動量 k·v·t²/2 を v で割った物。
+    /// しならない武器は上限なし。
+    /// </summary>
+    public static float MassThroughFlex(WeaponKind kind) => Find(kind)?.Flex is { } k ? 0.5f * k * FlexContactSeconds * FlexContactSeconds : float.PositiveInfinity;
+
+    /// <summary>
+    /// 打撃のエネルギーのうち、体を潰す側へ行く割合: 武器のしなりと肉は直列のばねなので、同じ力で溜まるエネルギーは固さに反比例し、
+    /// 肉の分は 武器の固さ ÷（武器の固さ + 肉の固さ）。しならない武器は 1（全部が体へ）、竹刀は 1% ほど（残りは竹刀が跳ね返って持ち帰る）。
+    /// </summary>
+    public static float CrushShare(WeaponKind kind) => Find(kind)?.Flex is { } k ? k / (k + TissueStiffness) : 1f;
 
     /// <summary>研いだ刃の楔（刃の無い武器は null）。薄い所（刃）だけに効き、柄・峰の厚い所は面のまま。</summary>
     public EdgeSection? Edge { get; }

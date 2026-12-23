@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "pieter-dlamini",
+  "order": 5121,
+  "org": "vkf",
+  "name": "ピーター・ドラミニ",
+  "reading": "ピーター ドラミニ",
+  "hudName": "ピーター",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「逆胴」",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.961,
+      "jaw": 1.06,
+      "noseWidth": 1.2,
+      "noseLength": 0.929,
+      "lips": 1.1,
+      "cheekbones": 1.259,
+      "faceWidth": 1.038
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.961,
+      "jaw": 1.06,
+      "noseWidth": 1.2,
+      "noseLength": 0.929,
+      "lips": 1.1,
+      "cheekbones": 1.259,
+      "faceWidth": 1.038
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9319,
+      "arms": 0.96,
+      "legs": 1.011,
+      "muscle": 1.0736
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.923,
+      "Circling": 0.235,
+      "HeadMovement": 0.869,
+      "DefenseRate": 0.473,
+      "CounterRate": 0.621,
+      "ExitAfterCombo": 0.105,
+      "AttackRange": 0.82
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 121,
+      "age": 39,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

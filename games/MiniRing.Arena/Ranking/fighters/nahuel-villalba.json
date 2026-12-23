@@ -8,7 +8,7 @@
   "hudName": "ナウエル",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "アルゼンチンのボクサー",
+  "tagline": "アルゼンチンのボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.125, 0.106, 0.09],
@@ -81,12 +81,17 @@
   "education": {
     "style": {
       "Aggression": 0.82,
-      "Circling": 0.246,
+      "Circling": 0.6,
       "HeadMovement": 0.768,
       "DefenseRate": 0.634,
       "CounterRate": 0.61,
-      "ExitAfterCombo": 0.108,
-      "AttackRange": 0.938
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.938,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null

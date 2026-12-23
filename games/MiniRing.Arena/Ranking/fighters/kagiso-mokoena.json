@@ -1,29 +1,29 @@
 {
   "format": 1,
   "id": "kagiso-mokoena",
-  "order": 2071,
+  "order": 2102,
   "org": "wvc",
   "name": "カギソ・モコエナ",
   "reading": "カギソ モコエナ",
   "hudName": "カギソ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "スパタの使い手",
+  "tagline": "南アフリカのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
-    "skin": [0.545, 0.361, 0.247],
-    "hair": [0.094, 0.082, 0.071],
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
     "hairstyle": "Full",
     "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.025,
-      "jaw": 1.073,
+      "nose": 0.922,
+      "jaw": 0.989,
       "noseWidth": 1.2,
-      "noseLength": 0.975,
+      "noseLength": 0.916,
       "lips": 1.1,
-      "cheekbones": 1.456,
-      "faceWidth": 1.064
+      "cheekbones": 1.261,
+      "faceWidth": 0.999
     }
   },
   "face": {
@@ -33,7 +33,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.7": 1
+        "hair.9": 1
       },
       "beard": {},
       "eyes": {
@@ -57,54 +57,53 @@
       }
     },
     "values": {
-      "nose": 1.025,
-      "jaw": 1.073,
+      "nose": 0.922,
+      "jaw": 0.989,
       "noseWidth": 1.2,
-      "noseLength": 0.975,
+      "noseLength": 0.916,
       "lips": 1.1,
-      "cheekbones": 1.456,
-      "faceWidth": 1.064
+      "cheekbones": 1.261,
+      "faceWidth": 0.999
     },
-    "skin": [0.545, 0.361, 0.247],
-    "hair": [0.094, 0.082, 0.071],
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
     "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.0926,
-      "arms": 0.993,
-      "legs": 0.974,
-      "muscle": 1.0896
+      "height": 1.0564,
+      "arms": 1.031,
+      "legs": 1.003,
+      "muscle": 1.1754
     },
-    "wear": "shield",
-    "weapon": "catalog:spatha"
+    "wear": "glove",
+    "weapon": null
   },
-  "textbook": "boxer",
+  "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.503,
-      "Circling": 0.366,
-      "HeadMovement": 0.371,
-      "DefenseRate": 0.517,
-      "CounterRate": 0.515,
-      "ExitAfterCombo": 0.42,
-      "AttackRange": 0.782,
-      "Southpaw": true
+      "Aggression": 0.219,
+      "Circling": 1,
+      "HeadMovement": 0.487,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.481,
+      "AttackRange": 0.9,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
-    "weaponBot": {
-      "Rest": 1.019
-    }
+    "weaponBot": null
   },
   "record": [
     {
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 71,
-      "age": 24,
-      "stance": "サウスポー",
+      "generatorVersion": 2,
+      "index": 102,
+      "age": 19,
+      "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

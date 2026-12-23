@@ -61,6 +61,22 @@ internal sealed record CampaignCareer(IReadOnlyList<CampaignBout> Bouts, IReadOn
         var rest = Seats.Where(s => !(s.Org == org && s.Division == division));
         return this with { Seats = seat is { } v ? [.. rest, new CampaignSeat(org, division, v)] : [.. rest] };
     }
+
+    /// <summary>
+    /// 団体の部門の分け方が変わる前の戦績を、今の部門で読む: 今は無い階級・部門の id の席と試合は、<paramref name="character"/> の本籍（<see cref="OrgBouts.DivisionOf"/>）の物とみなし、
+    /// 大会の id も部門の付いた今の id にする（例: WVC の無差別級 → ボクシング部門）。本籍が無い（もう出られない団体）なら、そのまま残す。
+    /// </summary>
+    public CampaignCareer Placed(FighterCharacter character)
+    {
+        string Now(string org, string division) => Organizations.All.GetValueOrDefault(org) is { } o && o.Divisions.All(d => d.Id != division)
+            ? OrgBouts.DivisionOf(o, character)?.Id ?? division : division;
+        string Event(string id, string division) => CampaignEvents.All.All(e => e.Id != id) && CampaignEvents.All.Any(e => e.Id == $"{id}-{division}") ? $"{id}-{division}" : id;
+        return this with
+        {
+            Bouts = [.. Bouts.Select(b => Now(b.Org, b.Division) is var d ? b with { Division = d, Event = Event(b.Event, d) } : b)],
+            Seats = [.. Seats.Select(s => s with { Division = Now(s.Org, s.Division) })],
+        };
+    }
 }
 
 /// <summary>
@@ -214,7 +230,7 @@ internal sealed class CampaignStore
         CampaignCareer career;
         try
         {
-            career = ParseCareer(careerNode);
+            career = ParseCareer(careerNode).Placed(character);
         }
         catch (JsonException ex)
         {

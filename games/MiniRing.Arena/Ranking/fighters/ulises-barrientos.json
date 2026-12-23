@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "ulises-barrientos",
+  "order": 5003,
+  "org": "vkf",
+  "name": "ウリセス・バリエントス",
+  "reading": "ウリセス バリエントス",
+  "hudName": "ウリセス",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「面」",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.965,
+      "jaw": 0.97,
+      "noseWidth": 1.1,
+      "noseLength": 1.019,
+      "cheekbones": 1.265,
+      "faceWidth": 1.002
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.965,
+      "jaw": 0.97,
+      "noseWidth": 1.1,
+      "noseLength": 1.019,
+      "cheekbones": 1.265,
+      "faceWidth": 1.002
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.024,
+      "arms": 1.015,
+      "legs": 1.037,
+      "muscle": 0.9886
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.211,
+      "Circling": 0.457,
+      "HeadMovement": 0.49,
+      "DefenseRate": 0.746,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.442,
+      "AttackRange": 0.905
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.932,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "flow-men": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 3,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

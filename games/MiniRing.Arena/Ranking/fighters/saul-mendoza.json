@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "saul-mendoza",
-  "order": 2111,
+  "order": 2036,
   "org": "wvc",
   "name": "サウル・メンドサ",
   "reading": "サウル メンドサ",
   "hudName": "サウル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
   "look": {
-    "skin": [0.682, 0.471, 0.329],
-    "hair": [0.227, 0.165, 0.122],
-    "hairstyle": "Crop",
-    "eyes": [0.478, 0.322, 0.188],
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.973,
-      "jaw": 0.972,
+      "nose": 0.92,
+      "jaw": 0.996,
       "noseWidth": 1.1,
-      "noseLength": 1.015,
-      "cheekbones": 1.494,
-      "faceWidth": 1.013
+      "noseLength": 1.07,
+      "cheekbones": 1.427,
+      "faceWidth": 1.065
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.1": 1
+        "hair.9": 1
       },
       "beard": {},
       "eyes": {
@@ -56,37 +56,43 @@
       }
     },
     "values": {
-      "nose": 0.973,
-      "jaw": 0.972,
+      "nose": 0.92,
+      "jaw": 0.996,
       "noseWidth": 1.1,
-      "noseLength": 1.015,
-      "cheekbones": 1.494,
-      "faceWidth": 1.013
+      "noseLength": 1.07,
+      "cheekbones": 1.427,
+      "faceWidth": 1.065
     },
-    "skin": [0.682, 0.471, 0.329],
-    "hair": [0.227, 0.165, 0.122],
-    "iris": [0.478, 0.322, 0.188]
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.0632,
-      "arms": 0.975,
-      "legs": 0.969,
-      "muscle": 1.0437
+      "height": 1.1011,
+      "arms": 1.026,
+      "legs": 0.988,
+      "muscle": 1.102
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "counter",
+  "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.2,
-      "Circling": 0.443,
-      "HeadMovement": 0.481,
-      "DefenseRate": 0.773,
-      "CounterRate": 1,
-      "ExitAfterCombo": 0.473,
-      "AttackRange": 0.811
+      "Aggression": 0.471,
+      "Circling": 0.339,
+      "HeadMovement": 0.368,
+      "DefenseRate": 0.58,
+      "CounterRate": 0.467,
+      "ExitAfterCombo": 0.435,
+      "AttackRange": 1.016,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +102,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 111,
-      "age": 29,
+      "generatorVersion": 2,
+      "index": 36,
+      "age": 33,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

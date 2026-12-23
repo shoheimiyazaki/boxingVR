@@ -8,7 +8,7 @@
   "hudName": "マーカス",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "短刀の使い手",
+  "tagline": "短刀の使い手。癖「足さばき」受けずに下がる。続けて追え・得意技「もぐり刺し」",
   "look": {
     "skin": [0.353, 0.227, 0.157],
     "hair": [0.094, 0.082, 0.071],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.081
+      "Rest": 0.537,
+      "Defense": {
+        "BlockShare": 0.05
+      },
+      "TechniqueWeights": {
+        "knife-low": 8
+      }
     }
   },
   "record": [

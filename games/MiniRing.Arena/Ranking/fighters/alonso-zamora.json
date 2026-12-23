@@ -8,7 +8,7 @@
   "hudName": "アロンソ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.227, 0.165, 0.122],
@@ -86,7 +86,12 @@
       "DefenseRate": 0.546,
       "CounterRate": 0.466,
       "ExitAfterCombo": 0.939,
-      "AttackRange": 0.868
+      "AttackRange": 0.868,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

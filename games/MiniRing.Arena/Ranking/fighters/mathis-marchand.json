@@ -8,7 +8,7 @@
   "hudName": "マティス",
   "origin": "フランス",
   "country": "france",
-  "tagline": "麺棒の使い手",
+  "tagline": "麺棒の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「振り上げのふり」",
   "look": {
     "skin": [0.604, 0.431, 0.306],
     "hair": [0.11, 0.09, 0.078],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.181
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "brawl-damashi": 6
+      }
     }
   },
   "record": [

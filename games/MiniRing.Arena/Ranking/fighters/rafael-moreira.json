@@ -8,7 +8,7 @@
   "hudName": "ハファエル",
   "origin": "ブラジル",
   "country": "brazil",
-  "tagline": "ブラジルのボクサー",
+  "tagline": "ブラジルのボクサー。癖「頭狙い」構えが高い。腹が空く",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.227, 0.165, 0.122],
@@ -86,7 +86,16 @@
       "DefenseRate": 0.276,
       "CounterRate": 0.281,
       "ExitAfterCombo": 0.148,
-      "AttackRange": 0.883
+      "AttackRange": 0.883,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null

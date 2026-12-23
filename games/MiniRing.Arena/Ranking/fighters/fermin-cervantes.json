@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "fermin-cervantes",
-  "order": 2011,
+  "order": 2001,
   "org": "wvc",
   "name": "フェルミン・セルバンテス",
   "reading": "フェルミン セルバンテス",
   "hudName": "フェルミン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "バルディッシュの使い手",
+  "tagline": "メキシコのボクサー。癖「頭狙い」構えが高い。腹が空く",
   "look": {
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.125, 0.106, 0.09],
-    "hairstyle": "Crop",
-    "eyes": [0.396, 0.255, 0.153],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.062,
-      "jaw": 1.074,
+      "nose": 1.018,
+      "jaw": 1.012,
       "noseWidth": 1.1,
-      "noseLength": 0.958,
-      "cheekbones": 1.333,
-      "faceWidth": 0.987
+      "noseLength": 0.924,
+      "cheekbones": 1.466,
+      "faceWidth": 1.069
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.1": 1
+        "hair.9": 1
       },
       "beard": {},
       "eyes": {
@@ -56,53 +56,59 @@
       }
     },
     "values": {
-      "nose": 1.062,
-      "jaw": 1.074,
+      "nose": 1.018,
+      "jaw": 1.012,
       "noseWidth": 1.1,
-      "noseLength": 0.958,
-      "cheekbones": 1.333,
-      "faceWidth": 0.987
+      "noseLength": 0.924,
+      "cheekbones": 1.466,
+      "faceWidth": 1.069
     },
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.125, 0.106, 0.09],
-    "iris": [0.396, 0.255, 0.153]
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.084,
-      "arms": 1.013,
-      "legs": 1.041,
-      "muscle": 0.8905
+      "height": 0.9206,
+      "arms": 1.004,
+      "legs": 1.001,
+      "muscle": 1.0326
     },
     "wear": "glove",
-    "weapon": "catalog:bardiche"
+    "weapon": null
   },
-  "textbook": "outboxer",
+  "textbook": "champion",
   "education": {
     "style": {
-      "Aggression": 0.439,
-      "Circling": 0.729,
-      "HeadMovement": 0.286,
-      "DefenseRate": 0.533,
-      "CounterRate": 0.461,
-      "ExitAfterCombo": 0.909,
-      "AttackRange": 0.781,
-      "Southpaw": true
+      "Aggression": 1,
+      "Circling": 0.176,
+      "HeadMovement": 0.548,
+      "DefenseRate": 0.519,
+      "CounterRate": 0.733,
+      "ExitAfterCombo": 0.621,
+      "AttackRange": 1.199,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
-    "weaponBot": {
-      "Rest": 1.035
-    }
+    "weaponBot": null
   },
   "record": [
     {
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 11,
-      "age": 34,
-      "stance": "サウスポー",
+      "generatorVersion": 2,
+      "index": 1,
+      "age": 19,
+      "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

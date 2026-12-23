@@ -8,7 +8,7 @@
   "hudName": "マウリシオ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.129, 0.106, 0.09],
@@ -80,13 +80,20 @@
   "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.831,
+      "Aggression": 0.9,
       "Circling": 0.206,
       "HeadMovement": 0.991,
       "DefenseRate": 0.487,
       "CounterRate": 0.648,
-      "ExitAfterCombo": 0.101,
-      "AttackRange": 0.736
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.736,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

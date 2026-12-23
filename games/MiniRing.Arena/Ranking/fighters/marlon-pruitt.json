@@ -8,7 +8,7 @@
   "hudName": "マーロン",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -80,13 +80,20 @@
   "textbook": "jabber",
   "education": {
     "style": {
-      "Aggression": 0.789,
+      "Aggression": 0.9,
       "Circling": 0.635,
       "HeadMovement": 0.271,
       "DefenseRate": 0.433,
       "CounterRate": 0.428,
-      "ExitAfterCombo": 0.927,
-      "AttackRange": 1.125
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 1.125,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

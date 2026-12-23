@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "tetsuo-sakakibara",
+  "order": 5040,
+  "org": "vkf",
+  "name": "榊原 哲男",
+  "reading": "さかきばら てつお",
+  "hudName": "てつお",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「袈裟斬り」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.05,
+      "jaw": 0.926,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.024,
+      "cheekbones": 1.254,
+      "faceWidth": 0.933
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.05,
+      "jaw": 0.926,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.024,
+      "cheekbones": 1.254,
+      "faceWidth": 0.933
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0536,
+      "arms": 0.998,
+      "legs": 1.019,
+      "muscle": 1.1235
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.208,
+      "Circling": 0.552,
+      "HeadMovement": 0.499,
+      "DefenseRate": 0.801,
+      "CounterRate": 0.939,
+      "ExitAfterCombo": 0.582,
+      "AttackRange": 1.064
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.047,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 40,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

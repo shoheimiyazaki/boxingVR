@@ -8,7 +8,7 @@
   "hudName": "マディ",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "カザフスタンのボクサー",
+  "tagline": "カザフスタンのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.09, 0.11, 0.133],
@@ -84,13 +84,13 @@
   "textbook": "jabber",
   "education": {
     "style": {
-      "Aggression": 0.77,
-      "Circling": 0.687,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.248,
-      "DefenseRate": 0.455,
+      "DefenseRate": 0.25,
       "CounterRate": 0.535,
-      "ExitAfterCombo": 1,
-      "AttackRange": 1.084
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
     },
     "vs": {},
     "weaponBot": null

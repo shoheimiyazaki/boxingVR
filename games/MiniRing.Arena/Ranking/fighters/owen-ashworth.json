@@ -8,7 +8,7 @@
   "hudName": "オーウェン",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.569, 0.286, 0.157],
@@ -78,13 +78,16 @@
   "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.23,
+      "Aggression": 1,
       "Circling": 0.441,
       "HeadMovement": 0.43,
       "DefenseRate": 0.799,
       "CounterRate": 0.943,
       "ExitAfterCombo": 0.532,
-      "AttackRange": 0.913
+      "AttackRange": 0.913,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

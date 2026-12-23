@@ -8,7 +8,7 @@
   "hudName": "マーカス",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.125, 0.106, 0.09],
@@ -88,8 +88,10 @@
       "DefenseRate": 0.625,
       "CounterRate": 0.5,
       "ExitAfterCombo": 0.36,
-      "AttackRange": 0.732,
-      "Southpaw": true
+      "AttackRange": 0.8,
+      "Southpaw": true,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

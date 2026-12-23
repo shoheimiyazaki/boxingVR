@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "santiago-arellano",
-  "order": 2053,
+  "order": 2259,
   "org": "wvc",
   "name": "サンティアゴ・アレジャーノ",
   "reading": "サンティアゴ アレジャーノ",
   "hudName": "サンティアゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコの空手家。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
-    "skin": [0.682, 0.471, 0.329],
-    "hair": [0.125, 0.106, 0.09],
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
     "hairstyle": "Full",
-    "eyes": [0.396, 0.255, 0.153],
+    "eyes": [0.478, 0.322, 0.188],
     "brows": true,
-    "beard": true,
+    "beard": false,
     "parts": {
-      "nose": 0.941,
-      "jaw": 1.038,
+      "nose": 1.069,
+      "jaw": 1.022,
       "noseWidth": 1.1,
-      "noseLength": 0.992,
-      "cheekbones": 1.474,
-      "faceWidth": 0.947
+      "noseLength": 0.999,
+      "cheekbones": 1.4,
+      "faceWidth": 0.995
     }
   },
   "face": {
@@ -32,11 +32,9 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.8": 1
+        "hair.10": 1
       },
-      "beard": {
-        "beard.2": 1
-      },
+      "beard": {},
       "eyes": {
         "eyes.3": 1
       },
@@ -58,37 +56,38 @@
       }
     },
     "values": {
-      "nose": 0.941,
-      "jaw": 1.038,
+      "nose": 1.069,
+      "jaw": 1.022,
       "noseWidth": 1.1,
-      "noseLength": 0.992,
-      "cheekbones": 1.474,
-      "faceWidth": 0.947
+      "noseLength": 0.999,
+      "cheekbones": 1.4,
+      "faceWidth": 0.995
     },
-    "skin": [0.682, 0.471, 0.329],
-    "hair": [0.125, 0.106, 0.09],
-    "iris": [0.396, 0.255, 0.153]
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
   },
   "body": {
     "build": {
-      "height": 1.0332,
-      "arms": 0.98,
-      "legs": 0.986,
-      "muscle": 1.1028
+      "height": 0.9623,
+      "arms": 1.059,
+      "legs": 0.979,
+      "muscle": 1.1066
     },
-    "wear": "glove",
+    "wear": "none",
     "weapon": null
   },
-  "textbook": "swarmer",
+  "textbook": "karate",
   "education": {
     "style": {
-      "Aggression": 0.837,
-      "Circling": 0.21,
-      "HeadMovement": 0.855,
-      "DefenseRate": 0.52,
-      "CounterRate": 0.594,
-      "ExitAfterCombo": 0.09,
-      "AttackRange": 0.749
+      "Aggression": 0.25,
+      "Circling": 0.433,
+      "HeadMovement": 0.358,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.37,
+      "AttackRange": 0.945,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null
@@ -98,9 +97,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 53,
-      "age": 27,
+      "generatorVersion": 2,
+      "index": 259,
+      "age": 38,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

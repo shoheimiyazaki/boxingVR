@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "rodrigo-benitez",
-  "order": 2160,
+  "order": 2105,
   "org": "wvc",
   "name": "ロドリゴ・ベニテス",
   "reading": "ロドリゴ ベニテス",
   "hudName": "ロドリゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.227, 0.165, 0.122],
-    "hairstyle": "Full",
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
     "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.048,
-      "jaw": 0.985,
+      "nose": 0.987,
+      "jaw": 1.047,
       "noseWidth": 1.1,
-      "noseLength": 0.953,
-      "cheekbones": 1.405,
-      "faceWidth": 1.043
+      "noseLength": 1.007,
+      "cheekbones": 1.488,
+      "faceWidth": 1.016
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.7": 1
+        "hair.1": 1
       },
       "beard": {},
       "eyes": {
@@ -56,37 +56,42 @@
       }
     },
     "values": {
-      "nose": 1.048,
-      "jaw": 0.985,
+      "nose": 0.987,
+      "jaw": 1.047,
       "noseWidth": 1.1,
-      "noseLength": 0.953,
-      "cheekbones": 1.405,
-      "faceWidth": 1.043
+      "noseLength": 1.007,
+      "cheekbones": 1.488,
+      "faceWidth": 1.016
     },
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.227, 0.165, 0.122],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
     "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 0.9465,
-      "arms": 0.997,
-      "legs": 0.967,
-      "muscle": 1.0454
+      "height": 0.9438,
+      "arms": 0.992,
+      "legs": 0.973,
+      "muscle": 1.1156
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "slugger",
+  "textbook": "outboxer",
   "education": {
     "style": {
-      "Aggression": 0.734,
-      "Circling": 0.143,
-      "HeadMovement": 0.224,
-      "DefenseRate": 0.321,
-      "CounterRate": 0.276,
-      "ExitAfterCombo": 0.153,
-      "AttackRange": 0.917
+      "Aggression": 0.41,
+      "Circling": 0.853,
+      "HeadMovement": 0.268,
+      "DefenseRate": 0.697,
+      "CounterRate": 0.391,
+      "ExitAfterCombo": 0.865,
+      "AttackRange": 1.018,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,8 +101,8 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 160,
+      "generatorVersion": 2,
+      "index": 105,
       "age": 34,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"

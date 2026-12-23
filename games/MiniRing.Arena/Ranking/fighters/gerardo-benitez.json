@@ -8,7 +8,7 @@
   "hudName": "ヘラルド",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「亀」固まって守る。腹と腕を削れ",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.129, 0.106, 0.09],
@@ -80,13 +80,16 @@
   "textbook": "outboxer",
   "education": {
     "style": {
-      "Aggression": 0.495,
+      "Aggression": 0.35,
       "Circling": 0.78,
       "HeadMovement": 0.323,
-      "DefenseRate": 0.613,
+      "DefenseRate": 0.95,
       "CounterRate": 0.404,
       "ExitAfterCombo": 0.672,
-      "AttackRange": 1.038
+      "AttackRange": 1.038,
+      "GuardHeight": 1.3,
+      "GuardWidth": 0.6,
+      "BlockWeight": 6
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "アロンソ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのテコンドー使い",
+  "tagline": "メキシコのテコンドー使い。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.125, 0.106, 0.09],
@@ -86,7 +86,9 @@
       "DefenseRate": 0.668,
       "CounterRate": 0.813,
       "ExitAfterCombo": 0.587,
-      "AttackRange": 0.921
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

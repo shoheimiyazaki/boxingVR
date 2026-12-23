@@ -8,7 +8,7 @@
   "hudName": "レイ",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "刺又の使い手",
+  "tagline": "刺又の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「すくい投げ」",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.137, 0.11, 0.09],
@@ -93,7 +93,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.044
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "fork-age": 6
+      }
     }
   },
   "record": [

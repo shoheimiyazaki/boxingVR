@@ -8,7 +8,7 @@
   "hudName": "フィンタン",
   "origin": "アイルランド",
   "country": "ireland",
-  "tagline": "アイルランドのボクサー",
+  "tagline": "アイルランドのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.569, 0.286, 0.157],
@@ -78,13 +78,20 @@
   "textbook": "slugger",
   "education": {
     "style": {
-      "Aggression": 0.72,
+      "Aggression": 0.9,
       "Circling": 0.145,
       "HeadMovement": 0.161,
       "DefenseRate": 0.271,
       "CounterRate": 0.293,
-      "ExitAfterCombo": 0.156,
-      "AttackRange": 0.715
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.715,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

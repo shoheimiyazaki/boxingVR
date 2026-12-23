@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "fermin-arellano",
+  "order": 5113,
+  "org": "vkf",
+  "name": "フェルミン・アレジャーノ",
+  "reading": "フェルミン アレジャーノ",
+  "hudName": "フェルミン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "竹刀の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「小手」",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.04,
+      "jaw": 1.066,
+      "noseWidth": 1.1,
+      "noseLength": 0.995,
+      "cheekbones": 1.407,
+      "faceWidth": 1.026
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.04,
+      "jaw": 1.066,
+      "noseWidth": 1.1,
+      "noseLength": 0.995,
+      "cheekbones": 1.407,
+      "faceWidth": 1.026
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 0.9738,
+      "arms": 0.972,
+      "legs": 1.045,
+      "muscle": 1.2205
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.916,
+      "Circling": 0.233,
+      "HeadMovement": 0.861,
+      "DefenseRate": 0.554,
+      "CounterRate": 0.571,
+      "ExitAfterCombo": 0.095,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 113,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

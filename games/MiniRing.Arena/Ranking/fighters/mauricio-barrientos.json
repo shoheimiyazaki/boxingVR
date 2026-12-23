@@ -8,7 +8,7 @@
   "hudName": "マウリシオ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "両手鎚の使い手",
+  "tagline": "両手鎚の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「突き上げ槌」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.227, 0.165, 0.122],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.218
+      "Rest": 1.632,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "heavy-kachiage": 6
+      }
     }
   },
   "record": [

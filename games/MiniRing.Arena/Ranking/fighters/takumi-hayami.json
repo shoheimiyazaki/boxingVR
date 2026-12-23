@@ -8,7 +8,7 @@
   "hudName": "タクミ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.165, 0.129, 0.106],
@@ -83,12 +83,17 @@
   "education": {
     "style": {
       "Aggression": 0.705,
-      "Circling": 0.126,
+      "Circling": 0.6,
       "HeadMovement": 0.188,
       "DefenseRate": 0.329,
       "CounterRate": 0.306,
-      "ExitAfterCombo": 0.152,
-      "AttackRange": 0.944
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.944,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null

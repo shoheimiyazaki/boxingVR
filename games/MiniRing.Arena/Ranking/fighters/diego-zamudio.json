@@ -8,7 +8,7 @@
   "hudName": "ディエゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "六尺棒の使い手",
+  "tagline": "六尺棒の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「足払い」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -93,7 +93,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.046
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "ashi-barai": 4
+      }
     }
   },
   "record": [

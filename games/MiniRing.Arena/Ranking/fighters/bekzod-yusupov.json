@@ -8,7 +8,7 @@
   "hudName": "ベクゾド",
   "origin": "ウズベキスタン",
   "country": "uzbekistan",
-  "tagline": "杖の使い手",
+  "tagline": "杖の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「打ち下ろし」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.165, 0.129, 0.106],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.974
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "uchi-oroshi": 4
+      }
     }
   },
   "record": [

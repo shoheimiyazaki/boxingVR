@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "jalen-prescott",
+  "order": 2139,
+  "org": "wvc",
+  "name": "ジェイレン・プレスコット",
+  "reading": "ジェイレン プレスコット",
+  "hudName": "ジェイレン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのナックムエ。癖「上段蹴り」頭ばかり蹴る。軸足が一本の時に詰めろ",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.958,
+      "jaw": 0.987,
+      "noseWidth": 1.2,
+      "noseLength": 0.986,
+      "lips": 1.1,
+      "cheekbones": 1.377,
+      "faceWidth": 1.031
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.958,
+      "jaw": 0.987,
+      "noseWidth": 1.2,
+      "noseLength": 0.986,
+      "lips": 1.1,
+      "cheekbones": 1.377,
+      "faceWidth": 1.031
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0053,
+      "arms": 1.037,
+      "legs": 1,
+      "muscle": 1.0331
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.846,
+      "Circling": 0.404,
+      "HeadMovement": 0.376,
+      "DefenseRate": 0.745,
+      "CounterRate": 0.785,
+      "ExitAfterCombo": 0.3,
+      "AttackRange": 1.043,
+      "Southpaw": true,
+      "KickRate": 0.85,
+      "KickWeights": {
+        "High": 9,
+        "RoundhouseHigh": 9,
+        "Axe": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 139,
+      "age": 26,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

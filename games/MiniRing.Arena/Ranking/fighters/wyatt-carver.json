@@ -8,7 +8,7 @@
   "hudName": "ワイアット",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "メイスの使い手",
+  "tagline": "メイスの使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「横殴りの往復」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.569, 0.286, 0.157],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.856
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "mace-yoko": 6
+      }
     }
   },
   "record": [

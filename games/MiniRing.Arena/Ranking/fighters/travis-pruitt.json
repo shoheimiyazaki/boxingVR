@@ -8,7 +8,7 @@
   "hudName": "トラビス",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "月牙杖の使い手",
+  "tagline": "月牙杖の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「引き倒し」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.788, 0.659, 0.416],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.032
+      "Rest": 1.128,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "polehook-hiki": 8
+      }
     }
   },
   "record": [

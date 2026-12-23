@@ -8,7 +8,7 @@
   "hudName": "キリル",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "ロシアのボクサー",
+  "tagline": "ロシアのボクサー。癖「頭狙い」構えが高い。腹が空く",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.788, 0.659, 0.416],
@@ -87,7 +87,16 @@
       "CounterRate": 0.319,
       "ExitAfterCombo": 0.157,
       "AttackRange": 0.869,
-      "Southpaw": true
+      "Southpaw": true,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "ルワジ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "南アフリカのボクサー",
+  "tagline": "南アフリカのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.439, 0.29, 0.208],
     "hair": [0.09, 0.082, 0.078],
@@ -88,7 +88,12 @@
       "DefenseRate": 0.308,
       "CounterRate": 0.251,
       "ExitAfterCombo": 0.156,
-      "AttackRange": 0.838
+      "AttackRange": 0.838,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

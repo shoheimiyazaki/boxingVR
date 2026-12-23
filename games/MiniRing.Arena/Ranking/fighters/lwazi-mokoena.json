@@ -8,7 +8,7 @@
   "hudName": "ルワジ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "タルワールの使い手",
+  "tagline": "タルワールの使い手。癖「受け太刀」何でも受ける。だまし技と二の太刀で崩せ・得意技「回し斬り」",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.318, 0.22, 0.165],
@@ -88,7 +88,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.941
+      "Rest": 1.4,
+      "Defense": {
+        "BlockShare": 1,
+        "Counter": true
+      },
+      "TechniqueWeights": {
+        "saber-mawashi": 8
+      }
     }
   },
   "record": [

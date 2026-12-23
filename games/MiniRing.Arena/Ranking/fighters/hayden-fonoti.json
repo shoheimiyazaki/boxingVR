@@ -8,7 +8,7 @@
   "hudName": "ヘイデン",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "オーストラリアのボクサー",
+  "tagline": "オーストラリアのボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.318, 0.22, 0.165],
@@ -78,13 +78,20 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.51,
+      "Aggression": 0.9,
       "Circling": 0.369,
       "HeadMovement": 0.483,
       "DefenseRate": 0.575,
       "CounterRate": 0.497,
-      "ExitAfterCombo": 0.429,
-      "AttackRange": 0.853
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.853,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

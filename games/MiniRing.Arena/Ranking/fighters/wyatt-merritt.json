@@ -8,7 +8,7 @@
   "hudName": "ワイアット",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "アメリカのボクサー",
+  "tagline": "アメリカのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.439, 0.29, 0.208],
     "hair": [0.09, 0.082, 0.078],
@@ -88,7 +88,9 @@
       "DefenseRate": 0.59,
       "CounterRate": 0.532,
       "ExitAfterCombo": 0.426,
-      "AttackRange": 0.911
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

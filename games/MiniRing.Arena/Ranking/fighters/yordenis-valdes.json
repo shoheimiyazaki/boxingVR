@@ -8,7 +8,7 @@
   "hudName": "ヨルデニス",
   "origin": "キューバ",
   "country": "cuba",
-  "tagline": "キューバのボクサー",
+  "tagline": "キューバのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.125, 0.106, 0.09],
@@ -89,7 +89,12 @@
       "CounterRate": 0.534,
       "ExitAfterCombo": 0.417,
       "AttackRange": 0.999,
-      "Southpaw": true
+      "Southpaw": true,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

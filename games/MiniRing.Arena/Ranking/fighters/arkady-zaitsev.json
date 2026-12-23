@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "arkady-zaitsev",
+  "order": 2117,
+  "org": "wvc",
+  "name": "アルカディ・ザイツェフ",
+  "reading": "アルカディ ザイツェフ",
+  "hudName": "アルカディ",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.04,
+      "jaw": 0.982,
+      "noseLength": 1.102,
+      "cheekbones": 1.348,
+      "faceWidth": 1.055
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.04,
+      "jaw": 0.982,
+      "noseLength": 1.102,
+      "cheekbones": 1.348,
+      "faceWidth": 1.055
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0189,
+      "arms": 0.987,
+      "legs": 0.972,
+      "muscle": 0.9606
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.173,
+      "HeadMovement": 0.44,
+      "DefenseRate": 0.553,
+      "CounterRate": 0.821,
+      "ExitAfterCombo": 0.666,
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 117,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

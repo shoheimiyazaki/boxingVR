@@ -8,7 +8,7 @@
   "hudName": "ラウデル",
   "origin": "キューバ",
   "country": "cuba",
-  "tagline": "鮪包丁の使い手",
+  "tagline": "鮪包丁の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「上段の誘い」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.125, 0.106, 0.09],
@@ -90,7 +90,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.226
+      "Rest": 1.4,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "great-damashi": 6
+      }
     }
   },
   "record": [

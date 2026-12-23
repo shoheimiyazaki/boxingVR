@@ -8,7 +8,7 @@
   "hudName": "ソムチャイ",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "方天戟の使い手",
+  "tagline": "方天戟の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「引いて突き」",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.098, 0.098, 0.09],
@@ -92,7 +92,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.168
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "polehook-hiki-tsuki": 8
+      }
     }
   },
   "record": [

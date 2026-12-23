@@ -8,7 +8,7 @@
   "hudName": "ラウデル",
   "origin": "キューバ",
   "country": "cuba",
-  "tagline": "キューバのナックムエ",
+  "tagline": "キューバのナックムエ。癖「足殺し」足ばかり蹴る。蹴り足が戻る前に打て",
   "look": {
     "skin": [0.439, 0.29, 0.208],
     "hair": [0.09, 0.082, 0.078],
@@ -88,7 +88,12 @@
       "DefenseRate": 0.703,
       "CounterRate": 0.592,
       "ExitAfterCombo": 0.254,
-      "AttackRange": 1.071
+      "AttackRange": 1.071,
+      "KickRate": 0.9,
+      "KickWeights": {
+        "Low": 9,
+        "RoundhouseLow": 9
+      }
     },
     "vs": {},
     "weaponBot": null

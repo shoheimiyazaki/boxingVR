@@ -8,7 +8,7 @@
   "hudName": "ザハール",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "ロシアのボクサー",
+  "tagline": "ロシアのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.318, 0.22, 0.165],
@@ -79,12 +79,14 @@
   "education": {
     "style": {
       "Aggression": 1,
-      "Circling": 0.165,
+      "Circling": 1,
       "HeadMovement": 0.489,
       "DefenseRate": 0.618,
       "CounterRate": 0.838,
       "ExitAfterCombo": 0.73,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

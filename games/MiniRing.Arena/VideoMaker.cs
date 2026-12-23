@@ -1265,12 +1265,12 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
     private string? SeatOf(MiniRing.Characters.FighterCharacter character)
     {
         var seat = OrgStandings.Of(_org).SeatOf(character.Id);
-        if (!_org.HasWeightClasses)
+        if (!_org.HasDivisions)
         {
             return seat is null ? null : $"{_org.LogoText} {SeatLabel(seat)}";
         }
 
-        var division = _org.DivisionOf(OrgBouts.WeightOf(character)).Name;
+        var division = (OrgBouts.DivisionOf(_org, character) ?? _org.DivisionOf(OrgBouts.WeightOf(character))).Name;
         return seat is null ? division : $"{division} {SeatLabel(seat)}";
     }
 

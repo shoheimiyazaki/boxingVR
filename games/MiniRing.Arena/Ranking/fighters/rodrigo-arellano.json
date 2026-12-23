@@ -8,7 +8,7 @@
   "hudName": "ロドリゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "エレキギターの使い手",
+  "tagline": "エレキギターの使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「大溜めの一撃」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.129
+      "Rest": 1.513,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "heavy-tame": 6
+      }
     }
   },
   "record": [

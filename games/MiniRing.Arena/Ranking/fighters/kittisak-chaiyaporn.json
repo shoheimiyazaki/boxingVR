@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "kittisak-chaiyaporn",
+  "order": 2240,
+  "org": "wvc",
+  "name": "キッティサック・チャイヤポーン",
+  "reading": "キッティサック チャイヤポーン",
+  "hudName": "キッティサック",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのナックムエ。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.913,
+      "jaw": 1.017,
+      "noseWidth": 1.12,
+      "noseLength": 0.97,
+      "cheekbones": 1.313,
+      "faceWidth": 1.065
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.913,
+      "jaw": 1.017,
+      "noseWidth": 1.12,
+      "noseLength": 0.97,
+      "cheekbones": 1.313,
+      "faceWidth": 1.065
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1466,
+      "arms": 0.99,
+      "legs": 0.963,
+      "muscle": 0.8803
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.883,
+      "Circling": 0.388,
+      "HeadMovement": 0.429,
+      "DefenseRate": 0.788,
+      "CounterRate": 0.699,
+      "ExitAfterCombo": 0.292,
+      "AttackRange": 0.925,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 240,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

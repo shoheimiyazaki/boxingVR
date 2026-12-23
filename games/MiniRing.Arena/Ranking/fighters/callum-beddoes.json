@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "callum-beddoes",
+  "order": 2213,
+  "org": "wvc",
+  "name": "カラム・ベドウズ",
+  "reading": "カラム ベドウズ",
+  "hudName": "カラム",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのテコンドー使い。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.056,
+      "jaw": 0.981,
+      "noseLength": 1.144,
+      "cheekbones": 1.389,
+      "faceWidth": 0.963
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.056,
+      "jaw": 0.981,
+      "noseLength": 1.144,
+      "cheekbones": 1.389,
+      "faceWidth": 0.963
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0494,
+      "arms": 1.001,
+      "legs": 0.975,
+      "muscle": 0.9195
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.599,
+      "HeadMovement": 0.523,
+      "DefenseRate": 0.661,
+      "CounterRate": 0.75,
+      "ExitAfterCombo": 0.506,
+      "AttackRange": 0.978,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 213,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

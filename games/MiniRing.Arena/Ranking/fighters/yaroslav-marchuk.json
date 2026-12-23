@@ -1,27 +1,27 @@
 {
   "format": 1,
   "id": "yaroslav-marchuk",
-  "order": 2058,
+  "order": 2198,
   "org": "wvc",
   "name": "ヤロスラフ・マルチュク",
   "reading": "ヤロスラフ マルチュク",
   "hudName": "ヤロスラフ",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "ゴルフクラブの使い手",
+  "tagline": "ウクライナの柔術家。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
-    "skin": [0.867, 0.725, 0.643],
-    "hair": [0.569, 0.286, 0.157],
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
     "hairstyle": "Full",
     "eyes": [0.424, 0.506, 0.569],
     "brows": true,
     "beard": true,
     "parts": {
-      "nose": 0.952,
-      "jaw": 0.981,
-      "noseLength": 1.101,
-      "cheekbones": 1.33,
-      "faceWidth": 0.985
+      "nose": 1.024,
+      "jaw": 1.037,
+      "noseLength": 1.211,
+      "cheekbones": 1.387,
+      "faceWidth": 1.047
     }
   },
   "face": {
@@ -31,10 +31,10 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.9": 1
+        "hair.7": 1
       },
       "beard": {
-        "beard.2": 1
+        "beard.1": 1
       },
       "eyes": {
         "eyes.4": 1
@@ -57,50 +57,55 @@
       }
     },
     "values": {
-      "nose": 0.952,
-      "jaw": 0.981,
-      "noseLength": 1.101,
-      "cheekbones": 1.33,
-      "faceWidth": 0.985
+      "nose": 1.024,
+      "jaw": 1.037,
+      "noseLength": 1.211,
+      "cheekbones": 1.387,
+      "faceWidth": 1.047
     },
-    "skin": [0.867, 0.725, 0.643],
-    "hair": [0.569, 0.286, 0.157],
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
     "iris": [0.424, 0.506, 0.569]
   },
   "body": {
     "build": {
-      "height": 1.1213,
-      "arms": 1.029,
-      "legs": 0.98,
-      "muscle": 1.0097
+      "height": 1.1092,
+      "arms": 1.012,
+      "legs": 0.943,
+      "muscle": 1.015
     },
-    "wear": "glove",
-    "weapon": "catalog:golf-club"
+    "wear": "none",
+    "weapon": null
   },
-  "textbook": "slugger",
+  "textbook": "jujutsu",
   "education": {
     "style": {
-      "Aggression": 0.794,
-      "Circling": 0.116,
-      "HeadMovement": 0.19,
-      "DefenseRate": 0.263,
-      "CounterRate": 0.308,
-      "ExitAfterCombo": 0.117,
-      "AttackRange": 0.735
+      "Aggression": 0.9,
+      "Circling": 0.322,
+      "HeadMovement": 0.423,
+      "DefenseRate": 0.786,
+      "CounterRate": 0.307,
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.883,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
-    "weaponBot": {
-      "Rest": 0.99
-    }
+    "weaponBot": null
   },
   "record": [
     {
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 58,
-      "age": 34,
+      "generatorVersion": 2,
+      "index": 198,
+      "age": 22,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

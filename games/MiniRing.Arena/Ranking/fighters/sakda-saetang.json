@@ -8,7 +8,7 @@
   "hudName": "サクダー",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "手槍の使い手",
+  "tagline": "手槍の使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「待ち突き」",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.137, 0.11, 0.09],
@@ -91,7 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.043
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "spear-ma": 6
+      }
     }
   },
   "record": [

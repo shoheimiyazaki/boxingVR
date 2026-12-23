@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "rey-villanueva",
+  "order": 2142,
+  "org": "wvc",
+  "name": "レイ・ビジャヌエバ",
+  "reading": "レイ ビジャヌエバ",
+  "hudName": "レイ",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのナックムエ。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.94,
+      "jaw": 1.092,
+      "noseWidth": 1.12,
+      "noseLength": 1.008,
+      "cheekbones": 1.41,
+      "faceWidth": 0.937
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.94,
+      "jaw": 1.092,
+      "noseWidth": 1.12,
+      "noseLength": 1.008,
+      "cheekbones": 1.41,
+      "faceWidth": 0.937
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0814,
+      "arms": 1.051,
+      "legs": 0.975,
+      "muscle": 0.8575
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.347,
+      "HeadMovement": 0.38,
+      "DefenseRate": 0.82,
+      "CounterRate": 0.707,
+      "ExitAfterCombo": 0.31,
+      "AttackRange": 0.939,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 142,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -8,7 +8,7 @@
   "hudName": "アーネル",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "フィリピンのボクサー",
+  "tagline": "フィリピンのボクサー。癖「頭狙い」構えが高い。腹が空く",
   "look": {
     "skin": [0.718, 0.502, 0.325],
     "hair": [0.137, 0.11, 0.09],
@@ -87,7 +87,16 @@
       "DefenseRate": 0.297,
       "CounterRate": 0.247,
       "ExitAfterCombo": 0.148,
-      "AttackRange": 0.93
+      "AttackRange": 0.93,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null

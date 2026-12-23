@@ -8,7 +8,7 @@
   "hudName": "サンティアゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "薪割り斧の使い手",
+  "tagline": "薪割り斧の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「引っ掛けて割り」",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.227, 0.165, 0.122],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.08
+      "Rest": 1.341,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "axe-hook-wari": 6
+      }
     }
   },
   "record": [

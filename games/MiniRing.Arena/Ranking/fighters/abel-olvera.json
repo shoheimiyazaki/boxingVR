@@ -8,7 +8,7 @@
   "hudName": "アベル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.129, 0.106, 0.09],
@@ -86,7 +86,13 @@
       "DefenseRate": 0.473,
       "CounterRate": 0.439,
       "ExitAfterCombo": 0.819,
-      "AttackRange": 1.118
+      "AttackRange": 1.118,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

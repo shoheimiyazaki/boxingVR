@@ -8,7 +8,7 @@
   "hudName": "テンバ",
   "origin": "南アフリカ",
   "country": "southafrica",
-  "tagline": "一升瓶の使い手",
+  "tagline": "一升瓶の使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「滅多打ち」",
   "look": {
     "skin": [0.275, 0.173, 0.122],
     "hair": [0.094, 0.082, 0.071],
@@ -92,7 +92,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.099
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "brawl-renda": 10
+      }
     }
   },
   "record": [

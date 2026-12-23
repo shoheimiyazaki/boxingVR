@@ -8,7 +8,7 @@
   "hudName": "ユウト",
   "origin": "日本",
   "country": "japan",
-  "tagline": "スティレットの使い手",
+  "tagline": "スティレットの使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「返し刃」",
   "look": {
     "skin": [0.788, 0.639, 0.514],
     "hair": [0.09, 0.11, 0.133],
@@ -92,7 +92,10 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.95
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "knife-kaeshi": 37.5
+      }
     }
   },
   "record": [

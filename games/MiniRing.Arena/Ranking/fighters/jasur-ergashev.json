@@ -8,7 +8,7 @@
   "hudName": "ジャスール",
   "origin": "ウズベキスタン",
   "country": "uzbekistan",
-  "tagline": "脇差の使い手",
+  "tagline": "脇差の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「斬ると見せて突き」",
   "look": {
     "skin": [0.773, 0.588, 0.439],
     "hair": [0.18, 0.137, 0.11],
@@ -90,7 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.999
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "sword-damashi": 6
+      }
     }
   },
   "record": [

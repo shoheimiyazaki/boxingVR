@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "mykola-melnyk",
+  "order": 2026,
+  "org": "wvc",
+  "name": "ミコラ・メルニク",
+  "reading": "ミコラ メルニク",
+  "hudName": "ミコラ",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナのボクサー。癖「頭狙い」構えが高い。腹が空く",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.027,
+      "jaw": 1.024,
+      "noseLength": 1.235,
+      "cheekbones": 1.459,
+      "faceWidth": 0.991
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.027,
+      "jaw": 1.024,
+      "noseLength": 1.235,
+      "cheekbones": 1.459,
+      "faceWidth": 0.991
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.1162,
+      "arms": 0.965,
+      "legs": 1.009,
+      "muscle": 0.8786
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.17,
+      "Circling": 0.434,
+      "HeadMovement": 0.537,
+      "DefenseRate": 0.822,
+      "CounterRate": 0.869,
+      "ExitAfterCombo": 0.484,
+      "AttackRange": 0.931,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 26,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

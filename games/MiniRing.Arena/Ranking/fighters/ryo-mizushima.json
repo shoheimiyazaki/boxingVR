@@ -8,7 +8,7 @@
   "hudName": "リョウ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "野太刀の使い手",
+  "tagline": "野太刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「上段の誘い」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.106, 0.106, 0.114],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.927
+      "Rest": 1.058,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "great-damashi": 6
+      }
     }
   },
   "record": [

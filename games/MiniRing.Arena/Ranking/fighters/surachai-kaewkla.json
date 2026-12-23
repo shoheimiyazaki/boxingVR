@@ -1,0 +1,115 @@
+{
+  "format": 1,
+  "id": "surachai-kaewkla",
+  "order": 2015,
+  "org": "wvc",
+  "name": "スラチャイ・ケーオクラー",
+  "reading": "スラチャイ ケーオクラー",
+  "hudName": "スラチャイ",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.94,
+      "jaw": 1.009,
+      "noseWidth": 1.12,
+      "noseLength": 0.928,
+      "cheekbones": 1.256,
+      "faceWidth": 1.048
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.94,
+      "jaw": 1.009,
+      "noseWidth": 1.12,
+      "noseLength": 0.928,
+      "cheekbones": 1.256,
+      "faceWidth": 1.048
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0724,
+      "arms": 1.032,
+      "legs": 0.982,
+      "muscle": 0.8266
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.615,
+      "Circling": 0.172,
+      "HeadMovement": 0.205,
+      "DefenseRate": 0.287,
+      "CounterRate": 0.302,
+      "ExitAfterCombo": 0.126,
+      "AttackRange": 0.851,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 15,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

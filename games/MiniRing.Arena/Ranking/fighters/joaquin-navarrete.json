@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "joaquin-navarrete",
-  "order": 2068,
+  "order": 2000,
   "org": "wvc",
   "name": "ホアキン・ナバレテ",
   "reading": "ホアキン ナバレテ",
   "hudName": "ホアキン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「頭狙い」構えが高い。腹が空く",
   "look": {
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.125, 0.106, 0.09],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
     "hairstyle": "Crop",
     "eyes": [0.478, 0.322, 0.188],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.939,
-      "jaw": 0.925,
+      "nose": 0.961,
+      "jaw": 0.981,
       "noseWidth": 1.1,
-      "noseLength": 0.968,
-      "cheekbones": 1.357,
-      "faceWidth": 0.962
+      "noseLength": 1.018,
+      "cheekbones": 1.426,
+      "faceWidth": 1.068
     }
   },
   "face": {
@@ -56,37 +56,46 @@
       }
     },
     "values": {
-      "nose": 0.939,
-      "jaw": 0.925,
+      "nose": 0.961,
+      "jaw": 0.981,
       "noseWidth": 1.1,
-      "noseLength": 0.968,
-      "cheekbones": 1.357,
-      "faceWidth": 0.962
+      "noseLength": 1.018,
+      "cheekbones": 1.426,
+      "faceWidth": 1.068
     },
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.125, 0.106, 0.09],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
     "iris": [0.478, 0.322, 0.188]
   },
   "body": {
     "build": {
-      "height": 1.0536,
-      "arms": 0.959,
-      "legs": 0.998,
-      "muscle": 1.0722
+      "height": 1.0378,
+      "arms": 0.99,
+      "legs": 1.051,
+      "muscle": 0.9917
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "jabber",
+  "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.659,
-      "Circling": 0.604,
-      "HeadMovement": 0.258,
-      "DefenseRate": 0.454,
-      "CounterRate": 0.537,
-      "ExitAfterCombo": 0.885,
-      "AttackRange": 1.149
+      "Aggression": 0.835,
+      "Circling": 0.169,
+      "HeadMovement": 0.685,
+      "DefenseRate": 0.569,
+      "CounterRate": 0.556,
+      "ExitAfterCombo": 0.105,
+      "AttackRange": 0.758,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +105,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 68,
-      "age": 37,
+      "generatorVersion": 2,
+      "index": 0,
+      "age": 32,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

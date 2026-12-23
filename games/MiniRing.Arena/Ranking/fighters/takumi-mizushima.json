@@ -8,7 +8,7 @@
   "hudName": "タクミ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.106, 0.106, 0.114],
@@ -82,13 +82,20 @@
   "textbook": "jabber",
   "education": {
     "style": {
-      "Aggression": 0.713,
+      "Aggression": 0.9,
       "Circling": 0.708,
       "HeadMovement": 0.235,
       "DefenseRate": 0.384,
       "CounterRate": 0.447,
-      "ExitAfterCombo": 0.921,
-      "AttackRange": 1.199
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 1.199,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

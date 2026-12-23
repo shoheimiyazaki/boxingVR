@@ -8,7 +8,7 @@
   "hudName": "ジェリコ",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "杖の使い手",
+  "tagline": "杖の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「足払い」",
   "look": {
     "skin": [0.659, 0.443, 0.282],
     "hair": [0.098, 0.098, 0.09],
@@ -91,7 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.06
+      "Rest": 1.06,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "ashi-barai": 4
+      }
     }
   },
   "record": [

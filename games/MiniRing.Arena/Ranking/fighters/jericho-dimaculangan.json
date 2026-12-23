@@ -8,7 +8,7 @@
   "hudName": "ジェリコ",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "モーニングスターの使い手",
+  "tagline": "モーニングスターの使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「かち上げ」",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.137, 0.11, 0.09],
@@ -91,7 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.052
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "mace-kachiage": 6
+      }
     }
   },
   "record": [

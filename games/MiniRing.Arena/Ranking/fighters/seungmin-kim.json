@@ -8,7 +8,7 @@
   "hudName": "スンミン",
   "origin": "韓国",
   "country": "korea",
-  "tagline": "鉄の熊手の使い手",
+  "tagline": "鉄の熊手の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「脚を払って押さえ」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.165, 0.129, 0.106],
@@ -92,7 +92,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.861
+      "Rest": 0.861,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "fork-ashi-osae": 6
+      }
     }
   },
   "record": [

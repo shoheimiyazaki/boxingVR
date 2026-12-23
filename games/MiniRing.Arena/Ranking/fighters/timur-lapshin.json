@@ -8,7 +8,7 @@
   "hudName": "ティムール",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "ロングソードの使い手",
+  "tagline": "ロングソードの使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「燕返し」",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.533, 0.439, 0.267],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.191
+      "Rest": 1.191,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "flow-tsubame": 4
+      }
     }
   },
   "record": [

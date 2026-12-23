@@ -59,7 +59,7 @@ public sealed class IvfTests
         Assert.AreEqual("IVF ミドル級王座", ivf.BeltName(ivf.Division("middle")));
         Assert.AreEqual("ミドル級タイトルマッチ", ivf.BoutName(ivf.Division("middle"), titleBout: true));
         Assert.AreEqual("ミドル級", ivf.BoutName(ivf.Division("middle"), titleBout: false));
-        Assert.AreEqual("", Organization.Of("wvc").BoutName(Organization.Of("wvc").Divisions[0], titleBout: false));
+        Assert.AreEqual("", Organization.Of("vfc").BoutName(Organization.Of("vfc").Divisions[0], titleBout: false), "無差別の団体の普通の試合に見出しは無い");
     }
 
     [TestMethod]
@@ -92,15 +92,18 @@ public sealed class IvfTests
         StringAssert.Contains(mismatch.Message, $"{marcus.Profile!.WeightKg} kg");
         StringAssert.Contains(mismatch.Message, "ヘビー級");
 
-        // 武器の選手・蹴る教科書の選手は IVF に出られない。WVC は無差別で、どの組み合わせも組める（今までの中継のまま）。
+        // 武器の選手・蹴る教科書の選手は IVF に出られない。WVC は無差別の 2 部門（ボクシング・総合格闘技）で、武器は持てない。
         Assert.IsNotNull(OrgBouts.Ineligible(ivf, CharacterRoster.Get("konrad")));
         Assert.IsNotNull(OrgBouts.Ineligible(ivf, CharacterRoster.Get("akira")));
         var galva = CharacterRoster.Get("galva");
         Assert.IsNotNull(OrgBouts.Ineligible(ivf, galva));
         Assert.IsNull(OrgBouts.Ineligible(Organization.Of("vfc"), galva));
-        var (wvcRed, _, open) = OrgBouts.Enter(Organization.Of("wvc"), CharacterRoster.Get("jin"), CharacterRoster.Get("dmitri"));
-        Assert.AreEqual(WeaponKind.Katana, wvcRed.Weapon);
+        Assert.ThrowsExactly<ArgumentException>(() => OrgBouts.Enter(Organization.Of("wvc"), CharacterRoster.Get("jin"), CharacterRoster.Get("dmitri")));
+        var (vfcRed, _, open) = OrgBouts.Enter(Organization.Of("vfc"), CharacterRoster.Get("jin"), CharacterRoster.Get("dmitri"));
+        Assert.AreEqual(WeaponKind.Katana, vfcRed.Weapon);
         Assert.AreEqual("open", open.Id);
+        var (_, _, boxing) = OrgBouts.Enter(Organization.Of("wvc"), marcus, CharacterRoster.Get("dmitri"));
+        Assert.AreEqual("boxing", boxing.Id, "グローブのボクサーどうしは、部門を言わなければボクシング部門");
     }
 
     [TestMethod]
@@ -117,7 +120,9 @@ public sealed class IvfTests
         Assert.AreEqual("", string.Join(",", ivf["light"].Select(c => c.Id)));
 
         var wvc = OrgBouts.Pool(Organization.Of("wvc"), CharacterRoster.All);
-        Assert.IsTrue(wvc["open"].All(c => c.Org == "wvc"));
+        Assert.IsTrue(wvc.Values.SelectMany(d => d).All(c => c.Org == "wvc"));
+        Assert.IsTrue(wvc["boxing"].Count > 0 && wvc["mma"].Count > 0, "WVC の 2 部門のどちらにも選手がいる");
+        Assert.AreEqual(0, wvc["boxing"].Intersect(wvc["mma"]).Count(), "1 人は 1 つの部門だけ");
     }
 
     [TestMethod]

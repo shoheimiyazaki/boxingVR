@@ -1,0 +1,114 @@
+{
+  "format": 1,
+  "id": "ryo-hayami",
+  "order": 2110,
+  "org": "wvc",
+  "name": "速水 亮",
+  "reading": "はやみ リョウ",
+  "hudName": "リョウ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.094,
+      "jaw": 0.994,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.039,
+      "cheekbones": 1.226,
+      "faceWidth": 0.976
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.094,
+      "jaw": 0.994,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.039,
+      "cheekbones": 1.226,
+      "faceWidth": 0.976
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9171,
+      "arms": 1.034,
+      "legs": 1.021,
+      "muscle": 1.0519
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.173,
+      "Circling": 0.516,
+      "HeadMovement": 0.52,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.881,
+      "ExitAfterCombo": 0.544,
+      "AttackRange": 0.846,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 110,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

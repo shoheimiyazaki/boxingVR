@@ -8,7 +8,7 @@
   "hudName": "ジャスル",
   "origin": "ウズベキスタン",
   "country": "uzbekistan",
-  "tagline": "ウズベキスタンのボクサー",
+  "tagline": "ウズベキスタンのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
     "skin": [0.69, 0.502, 0.376],
     "hair": [0.11, 0.09, 0.078],
@@ -80,13 +80,14 @@
   "textbook": "outboxer",
   "education": {
     "style": {
-      "Aggression": 0.471,
+      "Aggression": 0.25,
       "Circling": 0.748,
       "HeadMovement": 0.351,
-      "DefenseRate": 0.528,
-      "CounterRate": 0.467,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
       "ExitAfterCombo": 0.946,
-      "AttackRange": 0.79
+      "AttackRange": 0.79,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null

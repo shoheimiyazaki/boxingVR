@@ -8,7 +8,7 @@
   "hudName": "フェルミン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.129, 0.106, 0.09],
@@ -86,7 +86,13 @@
       "DefenseRate": 0.655,
       "CounterRate": 0.464,
       "ExitAfterCombo": 0.699,
-      "AttackRange": 1.039
+      "AttackRange": 1.039,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

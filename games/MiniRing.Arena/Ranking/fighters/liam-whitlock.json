@@ -1,90 +1,99 @@
 {
   "format": 1,
   "id": "liam-whitlock",
-  "order": 2013,
+  "order": 2184,
   "org": "wvc",
   "name": "リアム・ウィットロック",
   "reading": "リアム ウィットロック",
   "hudName": "リアム",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのナックムエ。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
   "look": {
-    "skin": [0.788, 0.647, 0.557],
-    "hair": [0.318, 0.22, 0.165],
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
     "hairstyle": "Full",
-    "eyes": [0.482, 0.522, 0.533],
+    "eyes": [0.396, 0.255, 0.153],
     "brows": true,
-    "beard": false,
+    "beard": true,
     "parts": {
-      "nose": 0.977,
-      "jaw": 0.978,
-      "noseLength": 1.103,
-      "cheekbones": 1.266,
-      "faceWidth": 1.045
+      "nose": 1.056,
+      "jaw": 1.052,
+      "noseWidth": 1.2,
+      "noseLength": 0.967,
+      "lips": 1.1,
+      "cheekbones": 1.273,
+      "faceWidth": 0.912
     }
   },
   "face": {
     "parts": {
       "jaw": {
-        "jaw.8": 0.5,
+        "jaw.3": 0.5,
         "jaw.9": 0.5
       },
       "hair": {
         "hair.10": 1
       },
-      "beard": {},
+      "beard": {
+        "beard.1": 1
+      },
       "eyes": {
-        "eyes.4": 1
+        "eyes.3": 1
       },
       "brows": {
         "brows.2": 1
       },
       "mouth": {
-        "mouth.7": 1
+        "mouth.9": 1
       },
       "nose": {
-        "nose.1": 0.6,
-        "nose.5": 0.4
+        "nose.2": 0.6,
+        "nose.4": 0.4
       },
       "ears": {
-        "ears.2": 1
+        "ears.1": 1
       },
       "browridge": {
-        "browridge.3": 1
+        "browridge.2": 1
       }
     },
     "values": {
-      "nose": 0.977,
-      "jaw": 0.978,
-      "noseLength": 1.103,
-      "cheekbones": 1.266,
-      "faceWidth": 1.045
+      "nose": 1.056,
+      "jaw": 1.052,
+      "noseWidth": 1.2,
+      "noseLength": 0.967,
+      "lips": 1.1,
+      "cheekbones": 1.273,
+      "faceWidth": 0.912
     },
-    "skin": [0.788, 0.647, 0.557],
-    "hair": [0.318, 0.22, 0.165],
-    "iris": [0.482, 0.522, 0.533]
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.0105,
-      "arms": 0.994,
-      "legs": 1.011,
-      "muscle": 0.9126
+      "height": 1.0835,
+      "arms": 0.996,
+      "legs": 0.981,
+      "muscle": 0.9412
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "outboxer",
+  "textbook": "muaythai",
   "education": {
     "style": {
-      "Aggression": 0.453,
-      "Circling": 0.829,
-      "HeadMovement": 0.337,
-      "DefenseRate": 0.585,
-      "CounterRate": 0.443,
-      "ExitAfterCombo": 0.719,
-      "AttackRange": 1.04
+      "Aggression": 0.954,
+      "Circling": 0.394,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.654,
+      "ExitAfterCombo": 0.312,
+      "AttackRange": 0.916,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
     },
     "vs": {},
     "weaponBot": null
@@ -94,9 +103,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 13,
-      "age": 32,
+      "generatorVersion": 2,
+      "index": 184,
+      "age": 31,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

@@ -8,7 +8,7 @@
   "hudName": "サンティアゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "青龍偃月刀の使い手",
+  "tagline": "青龍偃月刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「上段の誘い脛」",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.227, 0.165, 0.122],
@@ -91,7 +91,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.907
+      "Rest": 0.907,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "glaive-damashi": 6
+      }
     }
   },
   "record": [

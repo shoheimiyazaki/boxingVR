@@ -8,7 +8,7 @@
   "hudName": "オタベク",
   "origin": "ウズベキスタン",
   "country": "uzbekistan",
-  "tagline": "シレイラの使い手",
+  "tagline": "シレイラの使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「脚から頭」",
   "look": {
     "skin": [0.604, 0.431, 0.306],
     "hair": [0.18, 0.137, 0.11],
@@ -90,7 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.133
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "mace-ashi-atama": 6
+      }
     }
   },
   "record": [

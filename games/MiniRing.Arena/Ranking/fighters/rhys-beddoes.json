@@ -8,7 +8,7 @@
   "hudName": "リース",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「頭狙い」構えが高い。腹が空く",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.788, 0.659, 0.416],
@@ -84,7 +84,16 @@
       "DefenseRate": 0.555,
       "CounterRate": 0.75,
       "ExitAfterCombo": 0.594,
-      "AttackRange": 1.114
+      "AttackRange": 1.114,
+      "GuardHeight": 1.35,
+      "Aim": {
+        "Chin": 5,
+        "Temple": 5,
+        "ExposedBrain": 5,
+        "Liver": 0,
+        "SolarPlexus": 0,
+        "Heart": 0
+      }
     },
     "vs": {},
     "weaponBot": null

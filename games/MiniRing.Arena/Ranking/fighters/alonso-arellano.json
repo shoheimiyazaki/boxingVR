@@ -8,7 +8,7 @@
   "hudName": "アロンソ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "釘バットの使い手",
+  "tagline": "釘バットの使い手。癖「守り知らず」受けない。先に届いた方が勝つ・得意技「振って返して」",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.125, 0.106, 0.09],
@@ -90,7 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.041
+      "Rest": 0.6,
+      "Defense": {
+        "Enabled": false
+      },
+      "TechniqueWeights": {
+        "swing-oufuku": 6
+      }
     }
   },
   "record": [

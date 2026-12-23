@@ -8,7 +8,7 @@
   "hudName": "チャイワット",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "クシポスの使い手",
+  "tagline": "クシポスの使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「遅れ袈裟」",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.098, 0.098, 0.09],
@@ -91,7 +91,10 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.941
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "sword-ma": 37.5
+      }
     }
   },
   "record": [

@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "naoki-hayashida",
+  "order": 5008,
+  "org": "vkf",
+  "name": "林田 直樹",
+  "reading": "ハヤシダ ナオキ",
+  "hudName": "ナオキ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「逆胴」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.973,
+      "jaw": 0.957,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.039,
+      "cheekbones": 1.106,
+      "faceWidth": 0.944
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.973,
+      "jaw": 0.957,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.039,
+      "cheekbones": 1.106,
+      "faceWidth": 0.944
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9356,
+      "arms": 0.94,
+      "legs": 0.991,
+      "muscle": 1.2239
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.172,
+      "Circling": 0.405,
+      "HeadMovement": 0.555,
+      "DefenseRate": 0.689,
+      "CounterRate": 0.879,
+      "ExitAfterCombo": 0.483,
+      "AttackRange": 0.874
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.898,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 8,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

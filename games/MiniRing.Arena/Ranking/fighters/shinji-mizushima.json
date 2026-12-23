@@ -1,29 +1,29 @@
 {
   "format": 1,
   "id": "shinji-mizushima",
-  "order": 2132,
-  "org": "wvc",
+  "order": 5116,
+  "org": "vkf",
   "name": "水島 真司",
   "reading": "みずしま しんじ",
   "hudName": "しんじ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
   "look": {
-    "skin": [0.741, 0.565, 0.42],
-    "hair": [0.106, 0.106, 0.114],
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
     "hairstyle": "Full",
     "eyes": [0.188, 0.125, 0.09],
     "brows": true,
-    "beard": true,
+    "beard": false,
     "parts": {
-      "nose": 0.935,
-      "jaw": 0.954,
+      "nose": 1.064,
+      "jaw": 1.028,
       "eyeSize": 0.95,
       "noseWidth": 0.92,
-      "noseLength": 0.999,
-      "cheekbones": 1.264,
-      "faceWidth": 0.991
+      "noseLength": 0.931,
+      "cheekbones": 1.245,
+      "faceWidth": 1.002
     }
   },
   "face": {
@@ -33,11 +33,9 @@
         "jaw.10": 0.5
       },
       "hair": {
-        "hair.8": 1
+        "hair.10": 1
       },
-      "beard": {
-        "beard.2": 1
-      },
+      "beard": {},
       "eyes": {
         "eyes.1": 1
       },
@@ -59,50 +57,58 @@
       }
     },
     "values": {
-      "nose": 0.935,
-      "jaw": 0.954,
+      "nose": 1.064,
+      "jaw": 1.028,
       "eyeSize": 0.95,
       "noseWidth": 0.92,
-      "noseLength": 0.999,
-      "cheekbones": 1.264,
-      "faceWidth": 0.991
+      "noseLength": 0.931,
+      "cheekbones": 1.245,
+      "faceWidth": 1.002
     },
-    "skin": [0.741, 0.565, 0.42],
-    "hair": [0.106, 0.106, 0.114],
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
     "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 0.9831,
-      "arms": 0.994,
-      "legs": 1.036,
-      "muscle": 0.8841
+      "height": 1.0941,
+      "arms": 1.046,
+      "legs": 0.951,
+      "muscle": 1.0682
     },
-    "wear": "glove",
-    "weapon": null
+    "wear": "none",
+    "weapon": "catalog:shinai"
   },
-  "textbook": "boxer",
+  "textbook": "outboxer",
   "education": {
     "style": {
-      "Aggression": 0.507,
-      "Circling": 0.468,
-      "HeadMovement": 0.444,
-      "DefenseRate": 0.485,
-      "CounterRate": 0.409,
-      "ExitAfterCombo": 0.477,
-      "AttackRange": 0.777
+      "Aggression": 0.411,
+      "Circling": 0.868,
+      "HeadMovement": 0.299,
+      "DefenseRate": 0.713,
+      "CounterRate": 0.399,
+      "ExitAfterCombo": 0.68,
+      "AttackRange": 1.16
     },
     "vs": {},
-    "weaponBot": null
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
   },
   "record": [
     {
       "kind": "generated",
-      "league": "wvc",
-      "seed": 20261223,
+      "league": "vkf",
+      "seed": 20261226,
       "generatorVersion": 1,
-      "index": 132,
-      "age": 28,
+      "index": 116,
+      "age": 20,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

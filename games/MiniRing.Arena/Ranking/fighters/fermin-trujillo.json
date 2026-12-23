@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "fermin-trujillo",
-  "order": 2127,
+  "order": 2191,
   "org": "wvc",
   "name": "フェルミン・トルヒーヨ",
   "reading": "フェルミン トルヒーヨ",
   "hudName": "フェルミン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのナックムエ。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
   "look": {
-    "skin": [0.678, 0.475, 0.325],
+    "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
     "hairstyle": "Full",
     "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.021,
-      "jaw": 0.978,
+      "nose": 0.934,
+      "jaw": 1.001,
       "noseWidth": 1.1,
-      "noseLength": 0.965,
-      "cheekbones": 1.435,
-      "faceWidth": 0.931
+      "noseLength": 0.992,
+      "cheekbones": 1.335,
+      "faceWidth": 0.973
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.7": 1
+        "hair.9": 1
       },
       "beard": {},
       "eyes": {
@@ -56,38 +56,40 @@
       }
     },
     "values": {
-      "nose": 1.021,
-      "jaw": 0.978,
+      "nose": 0.934,
+      "jaw": 1.001,
       "noseWidth": 1.1,
-      "noseLength": 0.965,
-      "cheekbones": 1.435,
-      "faceWidth": 0.931
+      "noseLength": 0.992,
+      "cheekbones": 1.335,
+      "faceWidth": 0.973
     },
-    "skin": [0.678, 0.475, 0.325],
+    "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
     "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.1021,
-      "arms": 0.942,
-      "legs": 0.976,
-      "muscle": 0.905
+      "height": 1.1161,
+      "arms": 0.953,
+      "legs": 0.96,
+      "muscle": 1.0253
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "boxer",
+  "textbook": "muaythai",
   "education": {
     "style": {
-      "Aggression": 0.462,
-      "Circling": 0.433,
-      "HeadMovement": 0.358,
-      "DefenseRate": 0.539,
-      "CounterRate": 0.617,
-      "ExitAfterCombo": 0.346,
-      "AttackRange": 0.998,
-      "Southpaw": true
+      "Aggression": 0.742,
+      "Circling": 0.409,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.642,
+      "CounterRate": 0.83,
+      "ExitAfterCombo": 0.301,
+      "AttackRange": 1.067,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
     },
     "vs": {},
     "weaponBot": null
@@ -97,10 +99,10 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 127,
-      "age": 21,
-      "stance": "サウスポー",
+      "generatorVersion": 2,
+      "index": 191,
+      "age": 31,
+      "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

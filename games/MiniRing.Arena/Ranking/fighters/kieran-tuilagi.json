@@ -8,7 +8,7 @@
   "hudName": "キーラン",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "オーストラリアのボクサー",
+  "tagline": "オーストラリアのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.788, 0.659, 0.416],
@@ -79,12 +79,14 @@
   "education": {
     "style": {
       "Aggression": 0.487,
-      "Circling": 0.777,
+      "Circling": 1,
       "HeadMovement": 0.261,
       "DefenseRate": 0.57,
       "CounterRate": 0.437,
       "ExitAfterCombo": 0.921,
-      "AttackRange": 1.026
+      "AttackRange": 1.026,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

@@ -1,0 +1,117 @@
+{
+  "format": 1,
+  "id": "dongwook-park",
+  "order": 5038,
+  "org": "vkf",
+  "name": "パク・ドンウク",
+  "reading": "パク ドンウク",
+  "hudName": "ドンウク",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「袈裟斬り」",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.063,
+      "jaw": 0.959,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.009,
+      "cheekbones": 1.189,
+      "faceWidth": 0.934
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.063,
+      "jaw": 0.959,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.009,
+      "cheekbones": 1.189,
+      "faceWidth": 0.934
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1332,
+      "arms": 1.011,
+      "legs": 0.997,
+      "muscle": 0.9027
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.44,
+      "Circling": 0.919,
+      "HeadMovement": 0.292,
+      "DefenseRate": 0.55,
+      "CounterRate": 0.498,
+      "ExitAfterCombo": 0.837,
+      "AttackRange": 1.007
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.945,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 38,
+      "age": 42,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

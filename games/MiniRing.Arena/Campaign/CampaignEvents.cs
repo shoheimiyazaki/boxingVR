@@ -44,7 +44,7 @@ internal sealed record CampaignEvent(string Id, string Name, string Org, OrgDivi
     EducationDepth Education = EducationDepth.Full, float Climb = 0f)
 {
     /// <summary>この大会の団体。</summary>
-    public Organization Organization => Organizations.Get(Org);
+    public Organization Organization => Organizations.Get(Org).In(Division);
 }
 
 /// <summary>大会の表（組み込みの <c>Campaign/events.json</c>）の読み込みと検査。</summary>
@@ -111,7 +111,7 @@ internal static class CampaignEvents
             {
                 foreach (var t in templates.Where(t => t.Org == orgId))
                 {
-                    var id = org.HasWeightClasses ? $"{t.Id}-{division.Id}" : t.Id;
+                    var id = org.HasDivisions ? $"{t.Id}-{division.Id}" : t.Id;
                     if (events.Any(e => e.Id == id) || templates.Any(x => x.Id == id && !ReferenceEquals(x, t))) { throw new InvalidDataException($"大会の id '{id}' が重なっています。"); }
                     events.Add(new CampaignEvent(id, t.Name.Replace("{division}", division.Name, StringComparison.Ordinal), orgId, division, t.Tier,
                         t.Record?.ToRequirement() ?? CareerRequirement.None, t.MaxSeat, t.Note, t.Education, t.Climb));
@@ -208,7 +208,7 @@ internal static class CampaignLadder
         var boutsHere = Count(career, RecordScope.Division, org.Id, division.Id).Bouts;
         if (Opponent(ev, org, division, seat, standings, roster, boutsHere, career.SetbacksIn(ev.Id)) is not { } found) { return (null, $"{division.Name}に相手がいません。"); }
 
-        IReadOnlyList<MiniRing.Weapons.WeaponKind?> weapons = org.Entry.Weapons ? [null, .. CharacterFile.Weapons.Cast<MiniRing.Weapons.WeaponKind?>()] : [null];
+        IReadOnlyList<MiniRing.Weapons.WeaponKind?> weapons = org.Entry.Issue is { } issue ? [issue] : org.Entry.Weapons ? [null, .. CharacterFile.Weapons.Cast<MiniRing.Weapons.WeaponKind?>()] : [null];
         return (new CampaignEntry(ev, division, TrainedTo(ev.Education, found.Who), weapons, found.Seat), null);
     }
 
@@ -266,7 +266,7 @@ internal static class CampaignLadder
     /// </summary>
     private static string? DivisionReason(Organization org, OrgDivision division, float weight)
     {
-        if (!org.Entry.WeighIn) { return null; }
+        if (!org.Entry.WeighIn || !org.HasWeightClasses) { return null; }
         var own = org.DivisionOf(weight);
         if (own == division) { return null; }
         return division.LimitKg is { } limit && weight > limit
@@ -332,8 +332,7 @@ internal static class CampaignLadder
         var byId = roster.ToDictionary(c => c.Id, StringComparer.Ordinal);
         var stand = standings.For(division);
         // 記録の席の人でも、出られない・計量で別の階級になった人とは組まない（OrgBouts.Enter が止める組み合わせを出さない）。
-        FighterCharacter? Find(string? id) => id is not null && (byId.GetValueOrDefault(id) ?? Ranking.RankedPool.Find(id)) is { } c && OrgBouts.Ineligible(org, c) is null
-            && org.DivisionOf(OrgBouts.ScaleWeightOf(c)) == division ? c : null;
+        FighterCharacter? Find(string? id) => id is not null && (byId.GetValueOrDefault(id) ?? Ranking.RankedPool.Find(id)) is { } c && OrgBouts.DivisionsOf(org, c).Contains(division) ? c : null;
         (FighterCharacter, int?)? At(int place) => Find(place == 0 ? stand.Champion : place <= stand.Ranking.Count ? stand.Ranking[place - 1] : null) is { } c ? (c, place) : null;
         switch (ev.Tier)
         {

@@ -58,7 +58,7 @@ internal sealed class RankingClimb
         ArgumentNullException.ThrowIfNull(org);
         ArgumentNullException.ThrowIfNull(boxer);
         if (OrgBouts.Ineligible(org, boxer.Character) is { } why) { return (null, why); }
-        var division = org.DivisionOf(OrgBouts.ScaleWeightOf(boxer.Character));
+        var division = OrgBouts.DivisionOf(org, boxer.Character)!; // 出られる = 階級・部門がある
         var stand = (standings ?? OrgStandings.Of(org)).For(division);
         // 空位の王座は席として残す（1 位の人を王者に見せない）。記録の王者が本人なら、1 位の人が王者の席に上がる。
         var others = stand.Ranking.Prepend(stand.Champion ?? "").Where(id => id != boxer.Id).ToList();
@@ -68,13 +68,14 @@ internal sealed class RankingClimb
     /// <summary>行 <paramref name="row"/> の相手との組み合わせ（挑めない席・読めない選手なら null と理由）。</summary>
     public (CampaignEntry? Entry, string? Reason) Enter(int row)
     {
+        var org = Org.In(Division);
         var target = Rows[row];
         if (target.Challenger) { return (null, "あなたの席です。"); }
         if (!target.Open) { return (null, $"まだ挑めません（今挑めるのは {OpenText}）。"); }
         if (Ranking.RankedPool.Find(target.Id) is not { } opponent) { return (null, $"選手 {target.Id} が見つかりません。"); }
-        if (OrgBouts.Ineligible(Org, opponent) is { } why) { return (null, why); }
+        if (OrgBouts.Ineligible(org, opponent) is { } why) { return (null, why); }
         var tier = Seat is 0 or 1 ? CampaignTier.Title : CampaignTier.Ranking;
-        return (new CampaignEntry(Event(tier), Division, opponent, [_boxer.Character.Weapon], target.Seat), null);
+        return (new CampaignEntry(Event(tier), Division, opponent, [org.Entry.Issue ?? _boxer.Character.Weapon], target.Seat), null);
     }
 
     /// <summary>この団体・階級のランキング戦の大会の id（続けて勝てなかった数を戦績から数える: <see cref="CampaignCareer.SetbacksIn"/>）。</summary>
@@ -97,14 +98,15 @@ internal sealed class ClimbStore(string directory)
     /// <summary>既定の置き場 <c>%LOCALAPPDATA%\MiniRing\ladder</c>（キャンペーンと同じ根）。</summary>
     public static string DefaultDirectory(string fallback) => CampaignStore.DefaultDirectory(fallback, "ladder");
 
-    /// <summary>1 人の戦績（まだ無ければ空）。壊れていれば、ファイル名を書いた例外（黙って 0 勝に戻さない）。</summary>
-    public CampaignCareer Load(string id)
+    /// <summary>1 人の戦績（まだ無ければ空。今は無い部門の席は本籍へ移す: <see cref="CampaignCareer.Placed"/>）。壊れていれば、ファイル名を書いた例外（黙って 0 勝に戻さない）。</summary>
+    public CampaignCareer Load(FighterCharacter fighter)
     {
-        var path = PathOf(id);
+        ArgumentNullException.ThrowIfNull(fighter);
+        var path = PathOf(fighter.Id);
         if (!File.Exists(path)) { return CampaignCareer.Empty; }
         try
         {
-            return CampaignStore.ParseCareer(JsonNode.Parse(File.ReadAllText(path)));
+            return CampaignStore.ParseCareer(JsonNode.Parse(File.ReadAllText(path))).Placed(fighter);
         }
         catch (JsonException ex)
         {

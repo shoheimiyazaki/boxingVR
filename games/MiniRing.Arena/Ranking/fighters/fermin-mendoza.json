@@ -8,7 +8,7 @@
   "hudName": "フェルミン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのメリケンサックの殴り屋",
+  "tagline": "メキシコのメリケンサックの殴り屋。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.125, 0.106, 0.09],
@@ -80,13 +80,20 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.529,
+      "Aggression": 0.9,
       "Circling": 0.475,
       "HeadMovement": 0.372,
       "DefenseRate": 0.517,
       "CounterRate": 0.441,
-      "ExitAfterCombo": 0.412,
-      "AttackRange": 0.998
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.998,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

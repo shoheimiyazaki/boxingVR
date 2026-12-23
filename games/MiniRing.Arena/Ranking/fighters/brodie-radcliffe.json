@@ -8,7 +8,7 @@
   "hudName": "ブロディ",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "オーストラリアのボクサー",
+  "tagline": "オーストラリアのボクサー。癖「飛ばし屋」休まないので後半に疲れる。長引かせろ",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.569, 0.286, 0.157],
@@ -80,13 +80,16 @@
   "textbook": "champion",
   "education": {
     "style": {
-      "Aggression": 0.88,
+      "Aggression": 1,
       "Circling": 0.153,
       "HeadMovement": 0.545,
       "DefenseRate": 0.621,
       "CounterRate": 0.826,
       "ExitAfterCombo": 0.617,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "RestBelow": 0.1,
+      "RestTempo": 0.9,
+      "TiredGuardDrop": 0.9
     },
     "vs": {},
     "weaponBot": null

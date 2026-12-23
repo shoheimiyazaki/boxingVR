@@ -8,7 +8,7 @@
   "hudName": "サウル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "提灯竿の使い手",
+  "tagline": "提灯竿の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「棒の往復」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -91,7 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.081
+      "Rest": 1.081,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "pole-oufuku": 8
+      }
     }
   },
   "record": [

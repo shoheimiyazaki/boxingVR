@@ -47,7 +47,10 @@ public static class BoxerAnatomy
     public const byte Pupil = 15;
 
     /// <summary>身なりの材質（布と革）か。皮膚の代わりの層なので、音・見え方の扱いは皮膚に合わせる。</summary>
-    public static bool IsClothing(byte material) => material is (>= RedTrunks and <= Boot) or (>= WhiteShirt and <= GreenShirt);
+    public static bool IsClothing(byte material) => material is (>= RedTrunks and <= Boot) or (>= WhiteShirt and <= GreenShirt) or (>= Keikogi and <= ArmorShellRed);
+
+    /// <summary>防具と道着の材質か（皮膚の 1 層に替えて着せる: <see cref="Armor"/>）。</summary>
+    public static bool IsArmor(byte material) => material is >= Keikogi and <= ArmorShellRed;
 
     // 武器の材質（体と同じ表に置き、破片の色・音・染みを体と同じ仕組みで扱う）: 鉄（剣の刃・鍔・柄頭）と木（棍棒・剣の握り）。
     public const byte Iron = 16;
@@ -91,6 +94,25 @@ public static class BoxerAnatomy
 
     /// <summary>竹（試し斬りの的: docs/TAMESHIGIRI.md）。物性は <see cref="MaterialTable.Bamboo"/>。</summary>
     public const byte Bamboo = 39;
+
+    // 剣道の身なりと防具（docs/KENDO.md。体の外側の 1 層の皮膚の代わり: Armor）。
+    /// <summary>道着と袴（藍染めの木綿）。物性はトランクスと同じ布。</summary>
+    public const byte Keikogi = 40;
+
+    /// <summary>小手・垂れ・面垂れ（刺した木綿と革の布団）。物性は <see cref="MaterialTable.ArmorPad"/>。</summary>
+    public const byte ArmorPad = 41;
+
+    /// <summary>面布団（頭を包む布団と、面金の間の暗い奥）。物性は <see cref="MaterialTable.Men"/>。</summary>
+    public const byte MenPad = 42;
+
+    /// <summary>面金（面の前の金属の格子）。物性は <see cref="MaterialTable.Men"/>。</summary>
+    public const byte MenGrill = 43;
+
+    /// <summary>胴（黒い塗りの胴台）。物性は <see cref="MaterialTable.ArmorShell"/>。</summary>
+    public const byte ArmorShell = 44;
+
+    /// <summary>赤い塗りの胴台（赤コーナー。物性は <see cref="ArmorShell"/> と同じ）。</summary>
+    public const byte ArmorShellRed = 45;
 
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
@@ -178,6 +200,12 @@ public static class BoxerAnatomy
         new VoxelMaterial("mortar", VoxelTissue.Solid, MaterialTable.MortarToughness, false, Rgb(0.76f, 0.74f, 0.68f), Rgb(0.8f, 0.78f, 0.72f), Stainable: 0.5f, Mechanics: MaterialTable.Mortar),
         new VoxelMaterial("plasma", VoxelTissue.Solid, MaterialTable.PlasmaToughness, false, new Vector4(0.92f, 0.97f, 1f, 0.5f), new Vector4(0.45f, 0.82f, 1f, 0.5f), Stainable: 0f, Mechanics: MaterialTable.Plasma),
         new VoxelMaterial("bamboo", VoxelTissue.Solid, MaterialTable.BambooToughness, false, Rgb(0.86f, 0.8f, 0.5f), Rgb(0.33f, 0.58f, 0.2f), Stainable: 0.4f, Mechanics: MaterialTable.Bamboo),
+        new VoxelMaterial("keikogi", VoxelTissue.Flesh, MaterialTable.SkinToughness, false, Rgb(0.11f, 0.14f, 0.3f), Rgb(0.11f, 0.14f, 0.3f), Stainable: 0.4f, Mechanics: MaterialTable.Cloth),
+        new VoxelMaterial("armor pad", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.05f, 0.07f, 0.18f), Rgb(0.05f, 0.07f, 0.18f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorPad),
+        new VoxelMaterial("men pad", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.06f, 0.08f, 0.16f), Rgb(0.06f, 0.08f, 0.16f), Stainable: 0.3f, Mechanics: MaterialTable.Men),
+        new VoxelMaterial("men grill", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.68f, 0.7f, 0.74f), Rgb(0.68f, 0.7f, 0.74f), Stainable: 0.3f, Mechanics: MaterialTable.Men),
+        new VoxelMaterial("armor shell", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.04f, 0.04f, 0.05f), Rgb(0.04f, 0.04f, 0.05f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorShell),
+        new VoxelMaterial("armor shell red", VoxelTissue.Flesh, MaterialTable.ArmorToughness, false, Rgb(0.55f, 0.05f, 0.05f), Rgb(0.55f, 0.05f, 0.05f), Stainable: 0.3f, Mechanics: MaterialTable.ArmorShell),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>

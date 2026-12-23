@@ -16,7 +16,7 @@ internal static class RankingConfig
     private static readonly JsonDocumentOptions Loose = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>ランキング戦のある団体（生成の順。id の重なりを避ける順でもある）。</summary>
-    public static IReadOnlyList<string> Orgs { get; } = ["wvc", "vfc", "ivf"];
+    public static IReadOnlyList<string> Orgs { get; } = ["vfc", "ivf", "wvc", "vkf"];
 
     public static CircuitConfig Of(string org)
     {
@@ -36,6 +36,17 @@ internal static class RankingConfig
 
         foreach (var (key, value) in Read($"{Prefix}{org}.json"))
         {
+            if (key == "countryWeights")
+            {
+                // 国の表（名前・顔の根）はそのまま、人数の割合だけを替える（剣道は日本と韓国が多い）。
+                foreach (var (country, weight) in value!.AsObject())
+                {
+                    (node["countries"]?[country]?.AsObject() ?? throw new InvalidDataException($"{org}.json の countryWeights: 国 '{country}' は新人リーグの表にありません。"))["weight"] = weight!.DeepClone();
+                }
+
+                continue;
+            }
+
             node[key] = value?.DeepClone();
         }
 

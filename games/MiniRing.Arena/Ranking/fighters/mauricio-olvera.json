@@ -8,7 +8,7 @@
   "hudName": "マウリシオ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコの空手家",
+  "tagline": "メキシコの空手家。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.227, 0.165, 0.122],
@@ -89,7 +89,13 @@
       "CounterRate": 1,
       "ExitAfterCombo": 0.347,
       "AttackRange": 0.868,
-      "Southpaw": true
+      "Southpaw": true,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null

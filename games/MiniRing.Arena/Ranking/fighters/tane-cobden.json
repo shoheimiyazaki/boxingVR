@@ -8,7 +8,7 @@
   "hudName": "ターネ",
   "origin": "オーストラリア",
   "country": "australia",
-  "tagline": "オーストラリアのボクサー",
+  "tagline": "オーストラリアのボクサー。癖「腹狙い」構えが低い。頭が空く",
   "look": {
     "skin": [0.58, 0.404, 0.247],
     "hair": [0.102, 0.09, 0.078],
@@ -86,7 +86,22 @@
       "DefenseRate": 0.628,
       "CounterRate": 0.411,
       "ExitAfterCombo": 0.857,
-      "AttackRange": 0.821
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
     },
     "vs": {},
     "weaponBot": null

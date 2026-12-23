@@ -8,7 +8,7 @@
   "hudName": "キリル",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "ロシアのボクサー",
+  "tagline": "ロシアのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.788, 0.659, 0.416],
@@ -78,13 +78,14 @@
   "textbook": "swarmer",
   "education": {
     "style": {
-      "Aggression": 0.912,
+      "Aggression": 0.25,
       "Circling": 0.174,
       "HeadMovement": 0.842,
-      "DefenseRate": 0.459,
-      "CounterRate": 0.513,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
       "ExitAfterCombo": 0.107,
-      "AttackRange": 0.782
+      "AttackRange": 0.782,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null

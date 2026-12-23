@@ -1,29 +1,29 @@
 {
   "format": 1,
   "id": "kenta-hirano",
-  "order": 2050,
-  "org": "wvc",
+  "order": 5036,
+  "org": "vkf",
   "name": "平野 健太",
-  "reading": "ヒラノ ケンタ",
-  "hudName": "ケンタ",
+  "reading": "ヒラノ けんた",
+  "hudName": "けんた",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「袈裟斬り」",
   "look": {
     "skin": [0.741, 0.565, 0.42],
-    "hair": [0.165, 0.129, 0.106],
-    "hairstyle": "Full",
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
     "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.992,
-      "jaw": 1.053,
+      "nose": 0.951,
+      "jaw": 0.972,
       "eyeSize": 0.95,
       "noseWidth": 0.92,
-      "noseLength": 0.998,
-      "cheekbones": 1.23,
-      "faceWidth": 0.986
+      "noseLength": 1.033,
+      "cheekbones": 1.251,
+      "faceWidth": 0.953
     }
   },
   "face": {
@@ -33,7 +33,7 @@
         "jaw.10": 0.5
       },
       "hair": {
-        "hair.8": 1
+        "hair.1": 1
       },
       "beard": {},
       "eyes": {
@@ -57,51 +57,60 @@
       }
     },
     "values": {
-      "nose": 0.992,
-      "jaw": 1.053,
+      "nose": 0.951,
+      "jaw": 0.972,
       "eyeSize": 0.95,
       "noseWidth": 0.92,
-      "noseLength": 0.998,
-      "cheekbones": 1.23,
-      "faceWidth": 0.986
+      "noseLength": 1.033,
+      "cheekbones": 1.251,
+      "faceWidth": 0.953
     },
     "skin": [0.741, 0.565, 0.42],
-    "hair": [0.165, 0.129, 0.106],
+    "hair": [0.09, 0.11, 0.133],
     "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 0.9154,
-      "arms": 0.961,
-      "legs": 1.013,
-      "muscle": 1.2376
+      "height": 1.14,
+      "arms": 0.958,
+      "legs": 0.946,
+      "muscle": 0.8819
     },
-    "wear": "glove",
-    "weapon": null
+    "wear": "none",
+    "weapon": "catalog:shinai"
   },
-  "textbook": "jabber",
+  "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.725,
-      "Circling": 0.727,
-      "HeadMovement": 0.227,
-      "DefenseRate": 0.375,
-      "CounterRate": 0.491,
-      "ExitAfterCombo": 0.846,
-      "AttackRange": 1.074
+      "Aggression": 0.482,
+      "Circling": 0.434,
+      "HeadMovement": 0.395,
+      "DefenseRate": 0.635,
+      "CounterRate": 0.391,
+      "ExitAfterCombo": 0.413,
+      "AttackRange": 0.906,
+      "Southpaw": true
     },
     "vs": {},
-    "weaponBot": null
+    "weaponBot": {
+      "Rest": 0.951,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
+    }
   },
   "record": [
     {
       "kind": "generated",
-      "league": "wvc",
-      "seed": 20261223,
+      "league": "vkf",
+      "seed": 20261226,
       "generatorVersion": 1,
-      "index": 50,
-      "age": 33,
-      "stance": "オーソドックス",
+      "index": 36,
+      "age": 45,
+      "stance": "サウスポー",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

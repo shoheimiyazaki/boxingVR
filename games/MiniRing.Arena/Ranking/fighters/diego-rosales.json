@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "diego-rosales",
+  "order": 2241,
+  "org": "wvc",
+  "name": "ディエゴ・ロサレス",
+  "reading": "ディエゴ ロサレス",
+  "hudName": "ディエゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコの空手家。癖「蹴り嫌い」拳で来る。遠い間合いは安全",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.045,
+      "jaw": 0.994,
+      "noseWidth": 1.1,
+      "noseLength": 0.934,
+      "cheekbones": 1.391,
+      "faceWidth": 1.031
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.045,
+      "jaw": 0.994,
+      "noseWidth": 1.1,
+      "noseLength": 0.934,
+      "cheekbones": 1.391,
+      "faceWidth": 1.031
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1169,
+      "arms": 0.977,
+      "legs": 0.988,
+      "muscle": 0.824
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.9,
+      "Circling": 0.422,
+      "HeadMovement": 0.485,
+      "DefenseRate": 0.696,
+      "CounterRate": 0.799,
+      "ExitAfterCombo": 0.366,
+      "AttackRange": 0.85,
+      "KickRate": 0.05
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 241,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -22,8 +22,13 @@ internal static class WeaponCatalogCommand
 
     public static int Run(string[] argv)
     {
-        var o = Options.Parse(argv, "only", "cards", "bouts", "seconds", "workers", "shard", "of", "out");
+        var o = Options.Parse(argv, "only", "cards", "bouts", "seconds", "workers", "shard", "of", "out", "moves", "move", "video", "slow");
         var ids = o.Get("only") is { } only ? only.Split(',') : [.. WeaponLibrary.Ids];
+        if (o.Get("moves") is not null)
+        {
+            return WeaponMoveDrill.Run(ids, o);
+        }
+
         if (o.Get("shard") is not null)
         {
             var (shard, of) = (o.Int("shard", 0, min: 0), o.Int("of", 1, min: 1));

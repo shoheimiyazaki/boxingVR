@@ -8,7 +8,7 @@
   "hudName": "アナン",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "タイのボクサー",
+  "tagline": "タイのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.604, 0.396, 0.251],
     "hair": [0.137, 0.11, 0.09],
@@ -90,7 +90,12 @@
       "CounterRate": 1,
       "ExitAfterCombo": 0.536,
       "AttackRange": 1.082,
-      "Southpaw": true
+      "Southpaw": true,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

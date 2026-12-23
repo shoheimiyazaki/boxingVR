@@ -8,7 +8,7 @@
   "hudName": "アベル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "ファルシオンの使い手",
+  "tagline": "ファルシオンの使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「めった切り」",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.227, 0.165, 0.122],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.171
+      "Rest": 1.221,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "chop-renda": 8
+      }
     }
   },
   "record": [

@@ -53,7 +53,7 @@ internal static class ProspectFactory
     public static IReadOnlyList<Prospect> All(CircuitConfig config, Organization org, IReadOnlyCollection<string> takenIds)
     {
         ArgumentNullException.ThrowIfNull(config);
-        var taken = new HashSet<string>(takenIds, StringComparer.Ordinal);
+        var taken = new HashSet<string>(takenIds.Concat(config.AvoidIds), StringComparer.Ordinal);
         var slots = Slots(config);
         var gear = Gear(config);
         var list = new List<Prospect>(slots.Count);
@@ -74,8 +74,16 @@ internal static class ProspectFactory
     {
         ArgumentNullException.ThrowIfNull(config);
         var rng = new CircuitRandom(CircuitRandom.Mix(config.Seed, (ulong)config.GeneratorVersion, CircuitRandom.Hash("gear")));
+        // 部門ごとに分けて書いてあれば、席の並び（部門の順: Slots）に合わせて部門の中だけで混ぜる。
+        return config.Loadouts.Any(l => l.Division is not null)
+            ? [.. config.Divisions.SelectMany(d => Deal(rng, config.Loadouts.Where(l => l.Division == d.Id)))]
+            : Deal(rng, config.Loadouts);
+    }
+
+    private static IReadOnlyList<(Loadout Loadout, string? Weapon)> Deal(CircuitRandom rng, IEnumerable<Loadout> loadouts)
+    {
         var all = new List<(Loadout, string?)>();
-        foreach (var l in config.Loadouts)
+        foreach (var l in loadouts)
         {
             var choices = (l.Weapons ?? []).SelectMany(w => w == WeaponLibrary.Prefix + "*" ? WeaponLibrary.Ids.Select(id => WeaponLibrary.Prefix + id) : [w]).ToList();
             var deck = new Queue<string>();
@@ -113,6 +121,19 @@ internal static class ProspectFactory
         var wear = gear is not { } g ? "glove" : weapon is { } oneHand && !Weapon.CanTwoHand(oneHand) ? g.Loadout.OneHandWear ?? g.Loadout.Wear : g.Loadout.Wear;
         var age = rng.Range(config.Age.Min, config.Age.Max);
         var countryName = CharacterRoster.Countries[countryId].Name;
+        // 癖は最後に引く（体・名前・顔の乱数の順を変えない）。揺らぎの上に重ねる: 癖の値の方が勝つ。
+        var quirk = config.Ranking is null ? null : Ranking.FighterQuirks.Default.Pick(rng, textbook, weapon);
+        if (quirk?.Quirk.Style is { } habit)
+        {
+            EducationResolver.Merge(style, habit);
+        }
+
+        if (quirk is not null && weapon is { } own)
+        {
+            weaponBot ??= [];
+            EducationResolver.Merge(weaponBot, Ranking.FighterQuirks.Default.WeaponDiff(quirk, own));
+        }
+
         var draft = new CharacterDraft
         {
             Id = id,
@@ -124,7 +145,7 @@ internal static class ProspectFactory
             Origin = countryName,
             Country = countryId,
             Tagline = config.Ranking is null ? $"{org.LogoText} 新人（{org.Division(division.Id).Name}）"
-                : weapon is { } w ? $"{FighterCharacter.WeaponLabel(w)}の使い手" : $"{countryName}の{gear?.Loadout.Label ?? "ボクサー"}",
+                : (weapon is { } w ? $"{FighterCharacter.WeaponLabel(w)}の使い手" : $"{countryName}の{gear?.Loadout.Label ?? "ボクサー"}") + $"。{quirk!.Words}",
             HeightCm = heightCm,
             WeightKg = weightKg,
             HeightRatio = build.Height,
@@ -153,10 +174,10 @@ internal static class ProspectFactory
             ],
         };
         var (character, json) = CharacterMaker.ToFile(draft);
-        var weighed = org.DivisionOf(CharacterProfile.ScaleWeightOf(character.Build));
-        if (weighed.Id != division.Id)
+        // 計量の階級か、出場の条件で入る部門（本籍）が、作ろうとした席と同じか。
+        if (OrgBouts.DivisionOf(org, character) is var home && home?.Id != division.Id)
         {
-            throw new InvalidOperationException($"新人 {id} の計量 {CharacterProfile.WeightOf(character.Build)} kg が階級 {division.Id} に入りません（{weighed.Id}）。");
+            throw new InvalidOperationException($"新人 {id}（{CharacterProfile.WeightOf(character.Build)} kg・{character.StyleName}・{character.EquipmentName}）は {division.Id} に入りません（{home?.Id ?? OrgBouts.Ineligible(org, character)}）。");
         }
 
         return new Prospect(character, json, division.Id);
@@ -221,7 +242,7 @@ internal static class ProspectFactory
                 continue; // この身長では作れない体重
             }
 
-            if (build.Muscle < b.MinMuscle || build.Muscle > b.MaxMuscle || org.DivisionOf(CharacterProfile.ScaleWeightOf(build)).Id != division.Id)
+            if (build.Muscle < b.MinMuscle || build.Muscle > b.MaxMuscle || (org.HasWeightClasses && org.DivisionOf(CharacterProfile.ScaleWeightOf(build)).Id != division.Id))
             {
                 continue;
             }

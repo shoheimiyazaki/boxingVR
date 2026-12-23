@@ -8,7 +8,7 @@
   "hudName": "ホアキン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "金砕棒の使い手",
+  "tagline": "金砕棒の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「往復の大振り」",
   "look": {
     "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
@@ -90,7 +90,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.862
+      "Rest": 1.155,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "heavy-oufuku": 6
+      }
     }
   },
   "record": [

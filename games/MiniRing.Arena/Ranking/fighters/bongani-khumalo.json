@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "bongani-khumalo",
+  "order": 2257,
+  "org": "wvc",
+  "name": "ボンガニ・クマロ",
+  "reading": "ボンガニ クマロ",
+  "hudName": "ボンガニ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカの空手家。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.016,
+      "jaw": 1.08,
+      "noseWidth": 1.2,
+      "noseLength": 1.023,
+      "lips": 1.1,
+      "cheekbones": 1.435,
+      "faceWidth": 1.03
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.016,
+      "jaw": 1.08,
+      "noseWidth": 1.2,
+      "noseLength": 1.023,
+      "lips": 1.1,
+      "cheekbones": 1.435,
+      "faceWidth": 1.03
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0396,
+      "arms": 0.995,
+      "legs": 1.005,
+      "muscle": 0.9977
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.726,
+      "Circling": 0.451,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.767,
+      "ExitAfterCombo": 0.404,
+      "AttackRange": 0.935,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 257,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

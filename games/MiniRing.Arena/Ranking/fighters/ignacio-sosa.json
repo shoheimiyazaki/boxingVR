@@ -8,7 +8,7 @@
   "hudName": "イグナシオ",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "グラディウスの使い手",
+  "tagline": "グラディウスの使い手。癖「一芸」得意技しか出さない。覚えて合わせろ・得意技「斬ると見せて突き」",
   "look": {
     "skin": [0.682, 0.471, 0.329],
     "hair": [0.227, 0.165, 0.122],
@@ -92,7 +92,10 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.017
+      "Rest": 0.8,
+      "TechniqueWeights": {
+        "sword-damashi": 37.5
+      }
     }
   },
   "record": [

@@ -8,7 +8,7 @@
   "hudName": "ジェイミー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "ツヴァイヘンダーの使い手",
+  "tagline": "ツヴァイヘンダーの使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「馬の脚斬り」",
   "look": {
     "skin": [0.827, 0.702, 0.643],
     "hair": [0.569, 0.286, 0.157],
@@ -88,7 +88,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.235
+      "Rest": 1.41,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "great-ashi": 6
+      }
     }
   },
   "record": [

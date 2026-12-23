@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "hector-arellano",
-  "order": 2067,
+  "order": 2182,
   "org": "wvc",
   "name": "エクトル・アレジャーノ",
   "reading": "エクトル アレジャーノ",
   "hudName": "エクトル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "提灯竿の使い手",
+  "tagline": "メキシコの空手家。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
   "look": {
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.227, 0.165, 0.122],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
     "hairstyle": "Crop",
-    "eyes": [0.396, 0.255, 0.153],
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 1.059,
-      "jaw": 0.998,
+      "nose": 1.016,
+      "jaw": 1.044,
       "noseWidth": 1.1,
-      "noseLength": 1.061,
-      "cheekbones": 1.405,
-      "faceWidth": 0.946
+      "noseLength": 0.979,
+      "cheekbones": 1.406,
+      "faceWidth": 0.905
     }
   },
   "face": {
@@ -56,51 +56,52 @@
       }
     },
     "values": {
-      "nose": 1.059,
-      "jaw": 0.998,
+      "nose": 1.016,
+      "jaw": 1.044,
       "noseWidth": 1.1,
-      "noseLength": 1.061,
-      "cheekbones": 1.405,
-      "faceWidth": 0.946
+      "noseLength": 0.979,
+      "cheekbones": 1.406,
+      "faceWidth": 0.905
     },
-    "skin": [0.557, 0.369, 0.243],
-    "hair": [0.227, 0.165, 0.122],
-    "iris": [0.396, 0.255, 0.153]
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.0599,
-      "arms": 0.993,
-      "legs": 0.996,
-      "muscle": 0.8864
+      "height": 1.0279,
+      "arms": 1.065,
+      "legs": 0.986,
+      "muscle": 0.9031
     },
-    "wear": "glove",
-    "weapon": "catalog:torch-pole"
+    "wear": "none",
+    "weapon": null
   },
-  "textbook": "slugger",
+  "textbook": "karate",
   "education": {
     "style": {
-      "Aggression": 0.617,
-      "Circling": 0.178,
-      "HeadMovement": 0.239,
-      "DefenseRate": 0.319,
-      "CounterRate": 0.336,
-      "ExitAfterCombo": 0.144,
-      "AttackRange": 1.056
+      "Aggression": 0.631,
+      "Circling": 0.32,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.895,
+      "ExitAfterCombo": 0.353,
+      "AttackRange": 0.941,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
     },
     "vs": {},
-    "weaponBot": {
-      "Rest": 1.014
-    }
+    "weaponBot": null
   },
   "record": [
     {
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 67,
-      "age": 23,
+      "generatorVersion": 2,
+      "index": 182,
+      "age": 32,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

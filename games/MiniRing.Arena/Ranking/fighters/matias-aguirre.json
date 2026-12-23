@@ -8,7 +8,7 @@
   "hudName": "マティアス",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "バルディッシュの使い手",
+  "tagline": "バルディッシュの使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「引っ掛けて割り」",
   "look": {
     "skin": [0.722, 0.557, 0.431],
     "hair": [0.204, 0.157, 0.129],
@@ -88,7 +88,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.083
+      "Rest": 1.345,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "axe-hook-wari": 6
+      }
     }
   },
   "record": [

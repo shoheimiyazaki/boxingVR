@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "abel-ibarra",
-  "order": 2028,
+  "order": 2073,
   "org": "wvc",
   "name": "アベル・イバラ",
   "reading": "アベル イバラ",
   "hudName": "アベル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「ジャブ屋」左ばかり。左に合わせて右を打て",
   "look": {
-    "skin": [0.678, 0.475, 0.325],
+    "skin": [0.78, 0.604, 0.451],
     "hair": [0.227, 0.165, 0.122],
-    "hairstyle": "Full",
+    "hairstyle": "Crop",
     "eyes": [0.478, 0.322, 0.188],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.988,
-      "jaw": 1.036,
+      "nose": 0.99,
+      "jaw": 0.968,
       "noseWidth": 1.1,
-      "noseLength": 0.96,
-      "cheekbones": 1.451,
-      "faceWidth": 1.078
+      "noseLength": 1.009,
+      "cheekbones": 1.347,
+      "faceWidth": 0.991
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.9": 1
+        "hair.1": 1
       },
       "beard": {},
       "eyes": {
@@ -56,37 +56,44 @@
       }
     },
     "values": {
-      "nose": 0.988,
-      "jaw": 1.036,
+      "nose": 0.99,
+      "jaw": 0.968,
       "noseWidth": 1.1,
-      "noseLength": 0.96,
-      "cheekbones": 1.451,
-      "faceWidth": 1.078
+      "noseLength": 1.009,
+      "cheekbones": 1.347,
+      "faceWidth": 0.991
     },
-    "skin": [0.678, 0.475, 0.325],
+    "skin": [0.78, 0.604, 0.451],
     "hair": [0.227, 0.165, 0.122],
     "iris": [0.478, 0.322, 0.188]
   },
   "body": {
     "build": {
-      "height": 1.1334,
-      "arms": 1.025,
-      "legs": 0.987,
-      "muscle": 1.0059
+      "height": 1.0533,
+      "arms": 1,
+      "legs": 1.03,
+      "muscle": 1.1159
     },
     "wear": "glove",
     "weapon": null
   },
-  "textbook": "jabber",
+  "textbook": "outboxer",
   "education": {
     "style": {
-      "Aggression": 0.596,
-      "Circling": 0.748,
-      "HeadMovement": 0.23,
-      "DefenseRate": 0.45,
-      "CounterRate": 0.524,
-      "ExitAfterCombo": 0.88,
-      "AttackRange": 1.199
+      "Aggression": 0.381,
+      "Circling": 0.722,
+      "HeadMovement": 0.336,
+      "DefenseRate": 0.77,
+      "CounterRate": 0.427,
+      "ExitAfterCombo": 0.782,
+      "AttackRange": 0.841,
+      "Southpaw": true,
+      "StopJab": 0.95,
+      "ComboWeights": {
+        "1": 14,
+        "1-1": 12,
+        "1b-2": 2
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,10 +103,10 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 28,
-      "age": 20,
-      "stance": "オーソドックス",
+      "generatorVersion": 2,
+      "index": 73,
+      "age": 31,
+      "stance": "サウスポー",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }
   ]

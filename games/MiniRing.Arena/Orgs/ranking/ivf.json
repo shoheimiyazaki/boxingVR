@@ -4,6 +4,8 @@
   "org": "ivf",
   "seed": 20261225,
   "generatorVersion": 1,
+  // 作り直して消えた WVC の選手（2026-12-23）と重なって引き直していた名前。避け続けないと、同じ種でも別の選手になる（docs/RANKING.md）。
+  "avoidIds": ["diego-barrientos", "bongani-mokoena", "dindo-dimaculangan", "arnel-dimaculangan", "corey-pruitt", "prasert-saetang", "abel-salcedo", "ezequiel-godoy", "facundo-funes", "fermin-cervantes", "davi-araujo", "ignacio-benitez", "jasur-rakhimov", "mauricio-cervantes", "rodrigo-villegas", "ivan-navarrete", "joaquin-navarrete", "brandon-holloway", "brandon-prescott", "dominic-merritt", "caleb-pruitt", "ulises-quintero", "hector-lozano", "timur-tarasov", "saul-trujillo", "vitaliy-melnyk", "joaquin-olvera"],
   // 5 階級 × 32 人。体重の幅は新人リーグと同じ（階級の境の内側）。席は階級ごとに 20 位まで（5 階級で 100 席）。
   "divisions": [
     { "id": "light", "count": 32, "minKg": 57, "maxKg": 61 },
@@ -13,7 +15,7 @@
     { "id": "heavy", "count": 32, "minKg": 91, "maxKg": 120 }
   ],
   "age": { "min": 19, "max": 36 },
-  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
+  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 近い強さどうしの順位決定戦（placementRounds 回）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
   // rounds は 1 試合のラウンド数。seats は順位の席（王者は別）。
-  "ranking": { "orderBase": 4000, "seats": 20, "roundRobin": 8, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5 }
+  "ranking": { "orderBase": 4000, "seats": 20, "roundRobin": 8, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5, "placementRounds": 4 }
 }

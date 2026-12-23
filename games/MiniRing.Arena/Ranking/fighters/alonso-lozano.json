@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "alonso-lozano",
+  "order": 2178,
+  "org": "wvc",
+  "name": "アロンソ・ロサーノ",
+  "reading": "アロンソ ロサーノ",
+  "hudName": "アロンソ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコの柔術家。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.093,
+      "jaw": 0.935,
+      "noseWidth": 1.1,
+      "noseLength": 0.987,
+      "cheekbones": 1.384,
+      "faceWidth": 0.963
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.093,
+      "jaw": 0.935,
+      "noseWidth": 1.1,
+      "noseLength": 0.987,
+      "cheekbones": 1.384,
+      "faceWidth": 0.963
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0253,
+      "arms": 0.971,
+      "legs": 1.002,
+      "muscle": 1.1198
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.407,
+      "Circling": 1,
+      "HeadMovement": 0.367,
+      "DefenseRate": 0.777,
+      "CounterRate": 0.265,
+      "ExitAfterCombo": 0.341,
+      "AttackRange": 0.842,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 178,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

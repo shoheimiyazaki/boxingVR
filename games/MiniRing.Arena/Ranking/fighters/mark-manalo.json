@@ -8,7 +8,7 @@
   "hudName": "マーク",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "フィリピンのボクサー",
+  "tagline": "フィリピンのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.78, 0.604, 0.439],
     "hair": [0.137, 0.11, 0.09],
@@ -89,7 +89,9 @@
       "DefenseRate": 0.527,
       "CounterRate": 0.759,
       "ExitAfterCombo": 0.868,
-      "AttackRange": 1.199
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

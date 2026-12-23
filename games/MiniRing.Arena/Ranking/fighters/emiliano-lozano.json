@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "emiliano-lozano",
-  "order": 2047,
+  "order": 2185,
   "org": "wvc",
   "name": "エミリアーノ・ロサーノ",
   "reading": "エミリアーノ ロサーノ",
   "hudName": "エミリアーノ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコの空手家",
+  "tagline": "メキシコの柔術家。癖「打ち逃げ」打つと必ず下がる。下がる所を追え",
   "look": {
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.129, 0.106, 0.09],
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
     "hairstyle": "Full",
-    "eyes": [0.478, 0.322, 0.188],
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
-    "beard": false,
+    "beard": true,
     "parts": {
-      "nose": 1.016,
-      "jaw": 1.011,
+      "nose": 0.984,
+      "jaw": 0.997,
       "noseWidth": 1.1,
-      "noseLength": 0.982,
-      "cheekbones": 1.288,
-      "faceWidth": 0.982
+      "noseLength": 1.016,
+      "cheekbones": 1.391,
+      "faceWidth": 1.017
     }
   },
   "face": {
@@ -32,9 +32,11 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.10": 1
+        "hair.7": 1
       },
-      "beard": {},
+      "beard": {
+        "beard.2": 1
+      },
       "eyes": {
         "eyes.3": 1
       },
@@ -56,37 +58,42 @@
       }
     },
     "values": {
-      "nose": 1.016,
-      "jaw": 1.011,
+      "nose": 0.984,
+      "jaw": 0.997,
       "noseWidth": 1.1,
-      "noseLength": 0.982,
-      "cheekbones": 1.288,
-      "faceWidth": 0.982
+      "noseLength": 1.016,
+      "cheekbones": 1.391,
+      "faceWidth": 1.017
     },
-    "skin": [0.78, 0.604, 0.451],
-    "hair": [0.129, 0.106, 0.09],
-    "iris": [0.478, 0.322, 0.188]
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.0827,
-      "arms": 0.993,
-      "legs": 1.013,
-      "muscle": 0.8982
+      "height": 0.9325,
+      "arms": 0.996,
+      "legs": 0.998,
+      "muscle": 1.156
     },
     "wear": "none",
     "weapon": null
   },
-  "textbook": "karate",
+  "textbook": "jujutsu",
   "education": {
     "style": {
-      "Aggression": 0.57,
-      "Circling": 0.402,
-      "HeadMovement": 0.307,
-      "DefenseRate": 0.652,
-      "CounterRate": 0.951,
-      "ExitAfterCombo": 0.405,
-      "AttackRange": 0.985
+      "Aggression": 0.462,
+      "Circling": 0.6,
+      "HeadMovement": 0.404,
+      "DefenseRate": 0.745,
+      "CounterRate": 0.319,
+      "ExitAfterCombo": 1,
+      "AttackRange": 0.904,
+      "NeutralRange": 1.5,
+      "ComboWeights": {
+        "1": 6,
+        "1-2": 5
+      }
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +103,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 47,
-      "age": 21,
+      "generatorVersion": 2,
+      "index": 185,
+      "age": 32,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

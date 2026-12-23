@@ -8,7 +8,7 @@
   "hudName": "ヌルラン",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "バトルアックスの使い手",
+  "tagline": "バトルアックスの使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「斧の引っ掛け」",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.165, 0.129, 0.106],
@@ -92,7 +92,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.016
+      "Rest": 1.261,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "axe-hook": 6
+      }
     }
   },
   "record": [

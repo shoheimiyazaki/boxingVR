@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "shinji-onizuka",
+  "order": 5096,
+  "org": "vkf",
+  "name": "鬼塚 真司",
+  "reading": "おにづか しんじ",
+  "hudName": "しんじ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「逆胴」",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.977,
+      "jaw": 0.971,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.982,
+      "cheekbones": 1.218,
+      "faceWidth": 1.025
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.977,
+      "jaw": 0.971,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.982,
+      "cheekbones": 1.218,
+      "faceWidth": 1.025
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0979,
+      "arms": 1.036,
+      "legs": 1.054,
+      "muscle": 0.893
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.909,
+      "Circling": 0.18,
+      "HeadMovement": 1,
+      "DefenseRate": 0.624,
+      "CounterRate": 0.736,
+      "ExitAfterCombo": 0.11,
+      "AttackRange": 0.947
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-gyaku-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 96,
+      "age": 44,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

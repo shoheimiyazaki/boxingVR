@@ -8,7 +8,7 @@
   "hudName": "アグスティン",
   "origin": "アルゼンチン",
   "country": "argentina",
-  "tagline": "アルゼンチンのボクサー",
+  "tagline": "アルゼンチンのボクサー。癖「猛進」守らずに前へ出る。下がりながら迎え打て",
   "look": {
     "skin": [0.851, 0.706, 0.588],
     "hair": [0.204, 0.157, 0.129],
@@ -78,13 +78,13 @@
   "textbook": "boxer",
   "education": {
     "style": {
-      "Aggression": 0.481,
-      "Circling": 0.439,
+      "Aggression": 1,
+      "Circling": 0.05,
       "HeadMovement": 0.49,
-      "DefenseRate": 0.456,
+      "DefenseRate": 0.25,
       "CounterRate": 0.438,
-      "ExitAfterCombo": 0.388,
-      "AttackRange": 0.997
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 0.8
     },
     "vs": {},
     "weaponBot": null

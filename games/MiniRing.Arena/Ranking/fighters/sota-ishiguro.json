@@ -8,7 +8,7 @@
   "hudName": "ソウタ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のボクサー",
+  "tagline": "日本のボクサー。癖「連打魔」打ち出すと止まらない。打ち終わりを狙え",
   "look": {
     "skin": [0.89, 0.769, 0.659],
     "hair": [0.09, 0.11, 0.133],
@@ -84,13 +84,20 @@
   "textbook": "champion",
   "education": {
     "style": {
-      "Aggression": 0.983,
+      "Aggression": 0.9,
       "Circling": 0.16,
       "HeadMovement": 0.478,
       "DefenseRate": 0.616,
       "CounterRate": 0.788,
-      "ExitAfterCombo": 0.705,
-      "AttackRange": 1.182
+      "ExitAfterCombo": 0.05,
+      "AttackRange": 1.182,
+      "ComboWeights": {
+        "1-2-3-2": 9,
+        "1-1-2-3": 8,
+        "6-3-2": 6,
+        "2-3-2": 6,
+        "1-6-3-2": 8
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "リアム",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「突き上げ屋」アッパーばかり。近づかせるな",
   "look": {
     "skin": [0.91, 0.784, 0.706],
     "hair": [0.788, 0.659, 0.416],
@@ -84,7 +84,14 @@
       "DefenseRate": 0.26,
       "CounterRate": 0.281,
       "ExitAfterCombo": 0.167,
-      "AttackRange": 0.942
+      "AttackRange": 0.78,
+      "ComboWeights": {
+        "5": 6,
+        "6": 6,
+        "6-3": 8,
+        "5-2": 8,
+        "6-5": 8
+      }
     },
     "vs": {},
     "weaponBot": null

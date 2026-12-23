@@ -8,7 +8,7 @@
   "hudName": "マディ",
   "origin": "カザフスタン",
   "country": "kazakhstan",
-  "tagline": "カザフスタンのボクサー",
+  "tagline": "カザフスタンのボクサー。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
     "skin": [0.741, 0.565, 0.42],
     "hair": [0.106, 0.106, 0.114],
@@ -82,14 +82,15 @@
   "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.201,
+      "Aggression": 0.25,
       "Circling": 0.515,
       "HeadMovement": 0.566,
-      "DefenseRate": 0.847,
-      "CounterRate": 0.91,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
       "ExitAfterCombo": 0.48,
       "AttackRange": 0.715,
-      "Southpaw": true
+      "Southpaw": true,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null

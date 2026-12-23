@@ -1,29 +1,29 @@
 {
   "format": 1,
   "id": "takumi-nishikawa",
-  "order": 2100,
+  "order": 2179,
   "org": "wvc",
   "name": "西川 拓海",
   "reading": "ニシカワ タクミ",
   "hudName": "タクミ",
   "origin": "日本",
   "country": "japan",
-  "tagline": "日本のテコンドー使い",
+  "tagline": "日本のナックムエ。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
-    "skin": [0.89, 0.769, 0.659],
-    "hair": [0.165, 0.129, 0.106],
-    "hairstyle": "Crop",
-    "eyes": [0.188, 0.125, 0.09],
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.992,
-      "jaw": 1.033,
+      "nose": 0.979,
+      "jaw": 0.972,
       "eyeSize": 0.95,
       "noseWidth": 0.92,
-      "noseLength": 0.985,
-      "cheekbones": 1.216,
-      "faceWidth": 1.042
+      "noseLength": 0.999,
+      "cheekbones": 1.185,
+      "faceWidth": 0.959
     }
   },
   "face": {
@@ -33,7 +33,7 @@
         "jaw.10": 0.5
       },
       "hair": {
-        "hair.2": 1
+        "hair.8": 1
       },
       "beard": {},
       "eyes": {
@@ -57,38 +57,40 @@
       }
     },
     "values": {
-      "nose": 0.992,
-      "jaw": 1.033,
+      "nose": 0.979,
+      "jaw": 0.972,
       "eyeSize": 0.95,
       "noseWidth": 0.92,
-      "noseLength": 0.985,
-      "cheekbones": 1.216,
-      "faceWidth": 1.042
+      "noseLength": 0.999,
+      "cheekbones": 1.185,
+      "faceWidth": 0.959
     },
-    "skin": [0.89, 0.769, 0.659],
-    "hair": [0.165, 0.129, 0.106],
-    "iris": [0.188, 0.125, 0.09]
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
   },
   "body": {
     "build": {
-      "height": 1.027,
-      "arms": 1.02,
-      "legs": 0.988,
-      "muscle": 1.1358
+      "height": 0.999,
+      "arms": 1.023,
+      "legs": 0.936,
+      "muscle": 1.2322
     },
-    "wear": "none",
+    "wear": "glove",
     "weapon": null
   },
-  "textbook": "taekwondo",
+  "textbook": "muaythai",
   "education": {
     "style": {
-      "Aggression": 0.748,
-      "Circling": 0.595,
-      "HeadMovement": 0.412,
-      "DefenseRate": 0.813,
-      "CounterRate": 0.611,
-      "ExitAfterCombo": 0.471,
-      "AttackRange": 0.827
+      "Aggression": 0.873,
+      "Circling": 1,
+      "HeadMovement": 0.374,
+      "DefenseRate": 0.758,
+      "CounterRate": 0.555,
+      "ExitAfterCombo": 0.271,
+      "AttackRange": 0.79,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null
@@ -98,9 +100,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 100,
-      "age": 36,
+      "generatorVersion": 2,
+      "index": 179,
+      "age": 37,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

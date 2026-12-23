@@ -8,7 +8,7 @@
   "hudName": "スラサック",
   "origin": "タイ",
   "country": "thailand",
-  "tagline": "金槌の使い手",
+  "tagline": "金槌の使い手。癖「回り込み」横へ回り続ける。行く先へ振れ・得意技「溜め殴り」",
   "look": {
     "skin": [0.718, 0.502, 0.325],
     "hair": [0.137, 0.11, 0.09],
@@ -91,7 +91,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.109
+      "Rest": 1.266,
+      "HitAndAway": {
+        "Circle": 1
+      },
+      "TechniqueWeights": {
+        "mace-tame": 8
+      }
     }
   },
   "record": [

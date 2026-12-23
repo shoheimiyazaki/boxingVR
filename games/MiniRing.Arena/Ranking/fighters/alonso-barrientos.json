@@ -8,7 +8,7 @@
   "hudName": "アロンソ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「左フック一筋」最後は必ず左フック。右の守りを固めろ",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.125, 0.106, 0.09],
@@ -86,7 +86,13 @@
       "DefenseRate": 0.676,
       "CounterRate": 0.536,
       "ExitAfterCombo": 0.405,
-      "AttackRange": 0.903
+      "AttackRange": 0.903,
+      "ComboWeights": {
+        "3": 9,
+        "1-2-3": 9,
+        "2-3": 9,
+        "3b-3": 5
+      }
     },
     "vs": {},
     "weaponBot": null

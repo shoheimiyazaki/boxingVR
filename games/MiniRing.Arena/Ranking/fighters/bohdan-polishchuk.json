@@ -1,27 +1,26 @@
 {
   "format": 1,
   "id": "bohdan-polishchuk",
-  "order": 2129,
-  "org": "wvc",
+  "order": 5108,
+  "org": "vkf",
   "name": "ボフダン・ポリシュチュク",
   "reading": "ボフダン ポリシュチュク",
   "hudName": "ボフダン",
   "origin": "ウクライナ",
   "country": "ukraine",
-  "tagline": "ウクライナのボクサー",
+  "tagline": "竹刀の使い手。癖「返し下手」守っても返さない。続けて攻めろ・得意技「小手」",
   "look": {
-    "skin": [0.867, 0.725, 0.643],
-    "hair": [0.533, 0.439, 0.267],
-    "hairstyle": "Crop",
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
     "eyes": [0.349, 0.49, 0.608],
     "brows": true,
-    "beard": true,
+    "beard": false,
     "parts": {
-      "nose": 0.964,
-      "jaw": 1.078,
-      "noseLength": 1.185,
-      "cheekbones": 1.277,
-      "faceWidth": 1.079
+      "nose": 1.042,
+      "jaw": 1.039,
+      "noseLength": 1.23,
+      "cheekbones": 1.274
     }
   },
   "face": {
@@ -31,11 +30,9 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.2": 1
+        "hair.7": 1
       },
-      "beard": {
-        "beard.1": 1
-      },
+      "beard": {},
       "eyes": {
         "eyes.4": 1
       },
@@ -57,47 +54,55 @@
       }
     },
     "values": {
-      "nose": 0.964,
-      "jaw": 1.078,
-      "noseLength": 1.185,
-      "cheekbones": 1.277,
-      "faceWidth": 1.079
+      "nose": 1.042,
+      "jaw": 1.039,
+      "noseLength": 1.23,
+      "cheekbones": 1.274
     },
-    "skin": [0.867, 0.725, 0.643],
-    "hair": [0.533, 0.439, 0.267],
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
     "iris": [0.349, 0.49, 0.608]
   },
   "body": {
     "build": {
-      "height": 1.0936,
-      "arms": 0.953,
-      "legs": 0.972,
-      "muscle": 0.9545
+      "height": 0.9587,
+      "arms": 0.964,
+      "legs": 0.941,
+      "muscle": 1.1194
     },
-    "wear": "glove",
-    "weapon": null
+    "wear": "none",
+    "weapon": "catalog:shinai"
   },
-  "textbook": "champion",
+  "textbook": "counter",
   "education": {
     "style": {
-      "Aggression": 0.983,
-      "Circling": 0.123,
-      "HeadMovement": 0.418,
-      "DefenseRate": 0.569,
-      "CounterRate": 0.969,
-      "ExitAfterCombo": 0.706,
-      "AttackRange": 1.199
+      "Aggression": 0.165,
+      "Circling": 0.503,
+      "HeadMovement": 0.567,
+      "DefenseRate": 0.757,
+      "CounterRate": 0.894,
+      "ExitAfterCombo": 0.506,
+      "AttackRange": 1.004
     },
     "vs": {},
-    "weaponBot": null
+    "weaponBot": {
+      "Rest": 0.875,
+      "Defense": {
+        "Counter": false,
+        "BlockShare": 0.9
+      },
+      "TechniqueWeights": {
+        "flow-kote": 4
+      }
+    }
   },
   "record": [
     {
       "kind": "generated",
-      "league": "wvc",
-      "seed": 20261223,
+      "league": "vkf",
+      "seed": 20261226,
       "generatorVersion": 1,
-      "index": 129,
+      "index": 108,
       "age": 19,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"

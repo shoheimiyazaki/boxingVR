@@ -8,7 +8,7 @@
   "hudName": "バスティアン",
   "origin": "フランス",
   "country": "france",
-  "tagline": "フランスのナックムエ",
+  "tagline": "フランスのナックムエ。癖「蹴り嫌い」拳で来る。遠い間合いは安全",
   "look": {
     "skin": [0.722, 0.557, 0.431],
     "hair": [0.122, 0.102, 0.09],
@@ -78,13 +78,14 @@
   "textbook": "muaythai",
   "education": {
     "style": {
-      "Aggression": 0.938,
+      "Aggression": 0.9,
       "Circling": 0.334,
       "HeadMovement": 0.445,
       "DefenseRate": 0.836,
       "CounterRate": 0.635,
       "ExitAfterCombo": 0.321,
-      "AttackRange": 0.937
+      "AttackRange": 0.85,
+      "KickRate": 0.05
     },
     "vs": {},
     "weaponBot": null

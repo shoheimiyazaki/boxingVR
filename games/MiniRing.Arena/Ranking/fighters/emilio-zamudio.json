@@ -8,7 +8,7 @@
   "hudName": "エミリオ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
   "look": {
     "skin": [0.678, 0.475, 0.325],
     "hair": [0.129, 0.106, 0.09],
@@ -82,11 +82,14 @@
     "style": {
       "Aggression": 1,
       "Circling": 0.159,
-      "HeadMovement": 0.445,
+      "HeadMovement": 0.9,
       "DefenseRate": 0.535,
       "CounterRate": 0.749,
       "ExitAfterCombo": 0.624,
-      "AttackRange": 1.199
+      "AttackRange": 1.199,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
     },
     "vs": {},
     "weaponBot": null

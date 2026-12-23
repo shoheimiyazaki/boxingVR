@@ -8,7 +8,7 @@
   "hudName": "サンティアゴ",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「回り足」回り続ける。行く先をふさげ",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.227, 0.165, 0.122],
@@ -81,13 +81,15 @@
   "education": {
     "style": {
       "Aggression": 0.826,
-      "Circling": 0.162,
+      "Circling": 1,
       "HeadMovement": 0.425,
       "DefenseRate": 0.512,
       "CounterRate": 0.679,
       "ExitAfterCombo": 0.722,
       "AttackRange": 1.199,
-      "Southpaw": true
+      "Southpaw": true,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
     },
     "vs": {},
     "weaponBot": null

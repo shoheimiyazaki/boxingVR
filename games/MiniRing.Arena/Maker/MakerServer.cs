@@ -213,7 +213,7 @@ internal sealed class MakerServer
             ["countries"] = new JsonArray([.. CharacterRoster.Countries.Values.Select(c => (JsonNode)new JsonObject { ["id"] = c.Id, ["name"] = c.Name })]),
             ["wears"] = new JsonArray([.. Enum.GetValues<Weapons.HandWear>().Select(w => (JsonNode)new JsonObject { ["id"] = CharacterFile.WearName(w), ["name"] = FighterCharacter.WearLabel(w) })]),
             ["weapons"] = new JsonArray([.. CharacterFile.Weapons.Select(w => (JsonNode)new JsonObject { ["id"] = CharacterFile.WeaponName(w), ["name"] = FighterCharacter.WeaponLabel(w) })]),
-            ["orgs"] = new JsonArray("wvc", "vfc", "ivf"),
+            ["orgs"] = new JsonArray([.. Organizations.All.Keys.OrderBy(id => id == Organization.DefaultId ? 0 : 1).ThenBy(id => id, StringComparer.Ordinal).Select(id => (JsonNode)id)]),
             ["bodyTypes"] = JsonSerializer.SerializeToNode(CharacterMaker.BodyTypes, Json),
             ["roots"] = new JsonArray([.. CharacterMaker.Roots.Select(r => (JsonNode)new JsonObject
             {

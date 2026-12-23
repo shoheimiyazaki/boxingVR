@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "corey-gaines",
+  "order": 2002,
+  "org": "wvc",
+  "name": "コーリー・ゲインズ",
+  "reading": "コーリー ゲインズ",
+  "hudName": "コーリー",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー。癖「回り足」回り続ける。行く先をふさげ",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.946,
+      "jaw": 0.95,
+      "noseWidth": 1.2,
+      "noseLength": 1.035,
+      "lips": 1.1,
+      "cheekbones": 1.398,
+      "faceWidth": 1.026
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.946,
+      "jaw": 0.95,
+      "noseWidth": 1.2,
+      "noseLength": 1.035,
+      "lips": 1.1,
+      "cheekbones": 1.398,
+      "faceWidth": 1.026
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9995,
+      "arms": 0.991,
+      "legs": 1.001,
+      "muscle": 0.9863
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.519,
+      "Circling": 1,
+      "HeadMovement": 0.451,
+      "DefenseRate": 0.585,
+      "CounterRate": 0.528,
+      "ExitAfterCombo": 0.382,
+      "AttackRange": 0.769,
+      "PivotAfterCombo": 0.9,
+      "NeutralRange": 1.35
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 2,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

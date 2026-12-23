@@ -1,0 +1,113 @@
+{
+  "format": 1,
+  "id": "wichai-saelim",
+  "order": 2029,
+  "org": "wvc",
+  "name": "ウィチャイ・セーリム",
+  "reading": "ウィチャイ セーリム",
+  "hudName": "ウィチャイ",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー。癖「一発狙い」溜めが大きい。見えたら先に打て",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.914,
+      "jaw": 1.053,
+      "noseWidth": 1.12,
+      "noseLength": 1.002,
+      "cheekbones": 1.378,
+      "faceWidth": 1.053
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.914,
+      "jaw": 1.053,
+      "noseWidth": 1.12,
+      "noseLength": 1.002,
+      "cheekbones": 1.378,
+      "faceWidth": 1.053
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0316,
+      "arms": 0.977,
+      "legs": 1,
+      "muscle": 0.9284
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.55,
+      "Circling": 0.808,
+      "HeadMovement": 0.264,
+      "DefenseRate": 0.493,
+      "CounterRate": 0.462,
+      "ExitAfterCombo": 0.834,
+      "AttackRange": 1.097,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 29,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

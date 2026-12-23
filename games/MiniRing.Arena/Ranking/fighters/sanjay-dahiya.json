@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "sanjay-dahiya",
+  "order": 2233,
+  "org": "wvc",
+  "name": "サンジャイ・ダヒヤ",
+  "reading": "サンジャイ ダヒヤ",
+  "hudName": "サンジャイ",
+  "origin": "インド",
+  "country": "india",
+  "tagline": "インドの空手家。癖「踊り足」大きく揺れ続ける。揺れの端で打て",
+  "look": {
+    "skin": [0.639, 0.431, 0.282],
+    "hair": [0.169, 0.125, 0.098],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.056,
+      "jaw": 1.041,
+      "browThickness": 1.3,
+      "noseLength": 1.092,
+      "cheekbones": 1.406,
+      "faceWidth": 0.994
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.1": 0.4,
+        "nose.3": 0.6
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.056,
+      "jaw": 1.041,
+      "browThickness": 1.3,
+      "noseLength": 1.092,
+      "cheekbones": 1.406,
+      "faceWidth": 0.994
+    },
+    "skin": [0.639, 0.431, 0.282],
+    "hair": [0.169, 0.125, 0.098],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9442,
+      "arms": 1.063,
+      "legs": 1.042,
+      "muscle": 1.0639
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.576,
+      "Circling": 0.48,
+      "HeadMovement": 0.9,
+      "DefenseRate": 0.631,
+      "CounterRate": 0.796,
+      "ExitAfterCombo": 0.421,
+      "AttackRange": 0.78,
+      "RhythmHz": 1.8,
+      "RhythmSide": 0.8,
+      "RhythmBob": 0.6
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 233,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

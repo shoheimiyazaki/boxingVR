@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "christian-manalo",
+  "order": 5128,
+  "org": "vkf",
+  "name": "クリスチャン・マナロ",
+  "reading": "クリスチャン マナロ",
+  "hudName": "クリスチャン",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "竹刀の使い手。癖「懐好き」近くへもぐる。近づく前に止めろ・得意技「胴」",
+  "look": {
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.849,
+      "jaw": 1.083,
+      "noseWidth": 1.12,
+      "noseLength": 0.949,
+      "cheekbones": 1.288,
+      "faceWidth": 1.056
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.849,
+      "jaw": 1.083,
+      "noseWidth": 1.12,
+      "noseLength": 0.949,
+      "cheekbones": 1.288,
+      "faceWidth": 1.056
+    },
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1175,
+      "arms": 1.031,
+      "legs": 0.987,
+      "muscle": 0.9139
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.85,
+      "Circling": 0.158,
+      "HeadMovement": 0.729,
+      "DefenseRate": 0.461,
+      "CounterRate": 0.574,
+      "ExitAfterCombo": 0.089,
+      "AttackRange": 0.815
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.246,
+      "HitAndAway": {
+        "Margin": -0.3,
+        "Patience": 0.7
+      },
+      "TechniqueWeights": {
+        "flow-do": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 128,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

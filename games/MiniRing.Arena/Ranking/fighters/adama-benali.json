@@ -8,7 +8,7 @@
   "hudName": "アダマ",
   "origin": "フランス",
   "country": "france",
-  "tagline": "フランスのボクサー",
+  "tagline": "フランスのボクサー。癖「抱きつき」近いと抱きつく。離れて打て",
   "look": {
     "skin": [0.773, 0.624, 0.506],
     "hair": [0.318, 0.22, 0.165],
@@ -84,7 +84,9 @@
       "DefenseRate": 0.303,
       "CounterRate": 0.256,
       "ExitAfterCombo": 0.146,
-      "AttackRange": 0.925
+      "AttackRange": 0.8,
+      "ClinchRate": 0.95,
+      "NeutralRange": 1.05
     },
     "vs": {},
     "weaponBot": null

@@ -212,6 +212,21 @@ public static class MaterialTable
     /// </summary>
     public static VoxelMechanics HumanBamboo { get; } = new(700f, 10e6f, 0.001f, Tensile: 120e6f, Stiffness: 11e9f, Friction: BambooFriction);
 
+    /// <summary>
+    /// 剣道の胴台（人の値の扱い、2026-12-23）: 竹を並べて革と漆で覆った板。竹刀と同じ竹なので、強さは竹（<see cref="HumanBamboo"/>）と同じ。
+    /// 密度は皮膚と同じ 1100 kg/m³（外側の 1 層を替えるだけで、体の重さを変えない近道: docs/DEBT.md「剣道の防具」）。
+    /// </summary>
+    public static VoxelMechanics HumanArmorShell { get; } = new(1100f, 10e6f, 0.002f, Friction: ClothFriction);
+
+    /// <summary>小手・垂れの布団（刺した木綿を革で包んだ物）: 革と同じ強さで、詰め物と同じだけたわむ。密度は皮膚と同じ（<see cref="HumanArmorShell"/> と同じ近道）。</summary>
+    public static VoxelMechanics HumanArmorPad { get; } = new(1100f, 2.0e6f, 0.008f, Friction: ClothFriction);
+
+    /// <summary>
+    /// 面（布団と面金を 1 つの材質で）: 強さは竹と同じ、たわみは布団。密度 3200 kg/m³ は、面の重さ（実物 2〜2.5 kg）を頭の外側 7 mm の 1 層（約 1.1 L）に持たせた実効の値
+    /// （面の厚みを足していない近道: docs/DEBT.md「剣道の防具」）。頭が重く回りにくくなるぶん、面を打たれても意識が飛びにくい。
+    /// </summary>
+    public static VoxelMechanics HumanMen { get; } = new(3200f, 10e6f, 0.008f, Friction: ClothFriction);
+
     /// <summary>手の組織（2026-11-25 までの木の値。近道: <see cref="Hand"/>）。</summary>
     public static VoxelMechanics HumanHand { get; } = new(313f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f);
 
@@ -281,6 +296,15 @@ public static class MaterialTable
     /// </summary>
     public static VoxelMechanics Bamboo { get; } = WeaponDensity(Doll(HumanBamboo), 700f);
 
+    /// <summary>剣道の胴台（<see cref="HumanArmorShell"/> × 相似）。</summary>
+    public static VoxelMechanics ArmorShell { get; } = Doll(HumanArmorShell);
+
+    /// <summary>剣道の小手・垂れ（<see cref="HumanArmorPad"/> × 相似）。</summary>
+    public static VoxelMechanics ArmorPad { get; } = Doll(HumanArmorPad);
+
+    /// <summary>剣道の面（<see cref="HumanMen"/> × 相似）。</summary>
+    public static VoxelMechanics Men { get; } = Doll(HumanMen);
+
     /// <summary>
     /// ソーダ石灰ガラス（瓶。2026-12-12、掴みの段 G）: 密度 2500 kg/m³、ヤング率 70 GPa。圧縮には強いが、表の小さな傷から引張で割れるので、実際に割れる応力は
     /// 30〜70 MPa（瓶の設計値の幅）。潰れる強さも引張と同じ 50 MPa にし、たわまない（0.1 mm）。割れた後の破片の鋭さは形（削れて残った格子）から出る。
@@ -347,6 +371,9 @@ public static class MaterialTable
 
     /// <summary>竹の削れにくさ: 繊維が通っていて木より割れやすく、肉より硬い（木 5 と肉 1 の間。刀の斬れ方の測定で合わせた値: docs/TAMESHIGIRI.md）。</summary>
     public const float BambooToughness = 2f;
+
+    /// <summary>剣道の防具（面・小手・胴・垂れ）: 竹刀の竹と同じ。</summary>
+    public const float ArmorToughness = BambooToughness;
 
     /// <summary>ガラスの削れにくさ: 割れやすい（1 セルを取り去るのに要るダメージは肉の 2 倍、木の 4 割）。</summary>
     public const float GlassToughness = 2f;

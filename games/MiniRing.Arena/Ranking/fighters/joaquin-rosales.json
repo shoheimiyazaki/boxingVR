@@ -8,7 +8,7 @@
   "hudName": "ホアキン",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコのボクサー。癖「腹狙い」構えが低い。頭が空く",
   "look": {
     "skin": [0.557, 0.369, 0.243],
     "hair": [0.227, 0.165, 0.122],
@@ -86,7 +86,22 @@
       "DefenseRate": 0.385,
       "CounterRate": 0.384,
       "ExitAfterCombo": 0.942,
-      "AttackRange": 1.199
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
     },
     "vs": {},
     "weaponBot": null

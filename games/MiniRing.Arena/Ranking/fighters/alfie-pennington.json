@@ -8,7 +8,7 @@
   "hudName": "アルフィー",
   "origin": "イギリス",
   "country": "uk",
-  "tagline": "イギリスのボクサー",
+  "tagline": "イギリスのボクサー。癖「一発狙い」溜めが大きい。見えたら先に打て",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.318, 0.22, 0.165],
@@ -80,13 +80,19 @@
   "textbook": "slugger",
   "education": {
     "style": {
-      "Aggression": 0.617,
+      "Aggression": 0.55,
       "Circling": 0.184,
       "HeadMovement": 0.21,
       "DefenseRate": 0.312,
       "CounterRate": 0.313,
       "ExitAfterCombo": 0.138,
-      "AttackRange": 0.918
+      "AttackRange": 0.918,
+      "Telegraph": 0.3,
+      "ComboWeights": {
+        "1-oh": 9,
+        "3-4": 8,
+        "2": 6
+      }
     },
     "vs": {},
     "weaponBot": null

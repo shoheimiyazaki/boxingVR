@@ -8,7 +8,7 @@
   "hudName": "ダーネル",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "ウォーハンマーの使い手",
+  "tagline": "ウォーハンマーの使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「溜め殴り」",
   "look": {
     "skin": [0.545, 0.361, 0.247],
     "hair": [0.09, 0.082, 0.078],
@@ -92,7 +92,13 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.925
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "mace-tame": 8
+      }
     }
   },
   "record": [

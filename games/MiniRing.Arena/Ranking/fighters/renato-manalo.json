@@ -8,7 +8,7 @@
   "hudName": "レナト",
   "origin": "フィリピン",
   "country": "philippines",
-  "tagline": "フィリピンのボクサー",
+  "tagline": "フィリピンのボクサー。癖「腹狙い」構えが低い。頭が空く",
   "look": {
     "skin": [0.659, 0.443, 0.282],
     "hair": [0.098, 0.098, 0.09],
@@ -87,8 +87,23 @@
       "DefenseRate": 0.611,
       "CounterRate": 0.72,
       "ExitAfterCombo": 0.639,
-      "AttackRange": 1.199,
-      "Southpaw": true
+      "AttackRange": 0.85,
+      "Southpaw": true,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
     },
     "vs": {},
     "weaponBot": null

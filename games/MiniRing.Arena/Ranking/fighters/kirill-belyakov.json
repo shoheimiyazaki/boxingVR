@@ -8,7 +8,7 @@
   "hudName": "キリル",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "ロシアのボクサー",
+  "tagline": "ロシアのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.867, 0.725, 0.643],
     "hair": [0.533, 0.439, 0.267],
@@ -84,7 +84,12 @@
       "DefenseRate": 0.555,
       "CounterRate": 0.473,
       "ExitAfterCombo": 0.348,
-      "AttackRange": 0.812
+      "AttackRange": 0.812,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

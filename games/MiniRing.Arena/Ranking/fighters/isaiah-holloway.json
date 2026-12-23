@@ -8,7 +8,7 @@
   "hudName": "アイゼイア",
   "origin": "アメリカ",
   "country": "usa",
-  "tagline": "素槍の使い手",
+  "tagline": "素槍の使い手。癖「待ち構え」先には来ない。空振りを誘え・得意技「二段突き」",
   "look": {
     "skin": [0.439, 0.29, 0.208],
     "hair": [0.094, 0.082, 0.071],
@@ -92,7 +92,15 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 1.104
+      "Rest": 0.932,
+      "HitAndAway": {
+        "Patience": 7,
+        "Margin": 0.3,
+        "Debana": true
+      },
+      "TechniqueWeights": {
+        "spear-nidan": 8
+      }
     }
   },
   "record": [

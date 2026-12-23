@@ -8,7 +8,7 @@
   "hudName": "アルカディ",
   "origin": "ロシア",
   "country": "russia",
-  "tagline": "ロシアのボクサー",
+  "tagline": "ロシアのボクサー。癖「腹狙い」構えが低い。頭が空く",
   "look": {
     "skin": [0.788, 0.647, 0.557],
     "hair": [0.318, 0.22, 0.165],
@@ -84,7 +84,22 @@
       "DefenseRate": 0.498,
       "CounterRate": 0.721,
       "ExitAfterCombo": 0.689,
-      "AttackRange": 1.127
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
     },
     "vs": {},
     "weaponBot": null

@@ -8,7 +8,7 @@
   "hudName": "デヴェンドラ",
   "origin": "インド",
   "country": "india",
-  "tagline": "グレイヴの使い手",
+  "tagline": "グレイヴの使い手。癖「せっかち」待てずに入ってくる。入り際を打て・得意技「斬り上げ」",
   "look": {
     "skin": [0.753, 0.541, 0.376],
     "hair": [0.11, 0.09, 0.078],
@@ -90,7 +90,14 @@
     },
     "vs": {},
     "weaponBot": {
-      "Rest": 0.973
+      "Rest": 0.35,
+      "HitAndAway": {
+        "Patience": 0.5,
+        "Margin": 0
+      },
+      "TechniqueWeights": {
+        "glaive-age": 6
+      }
     }
   },
   "record": [

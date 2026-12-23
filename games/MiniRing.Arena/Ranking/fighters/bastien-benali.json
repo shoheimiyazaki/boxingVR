@@ -8,7 +8,7 @@
   "hudName": "バスティアン",
   "origin": "フランス",
   "country": "france",
-  "tagline": "フランスのボクサー",
+  "tagline": "フランスのボクサー。癖「だまし屋」最初の動きは嘘。二つ目を待て",
   "look": {
     "skin": [0.851, 0.706, 0.588],
     "hair": [0.204, 0.157, 0.129],
@@ -84,7 +84,12 @@
       "DefenseRate": 0.509,
       "CounterRate": 0.61,
       "ExitAfterCombo": 0.103,
-      "AttackRange": 0.715
+      "AttackRange": 0.715,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
     },
     "vs": {},
     "weaponBot": null

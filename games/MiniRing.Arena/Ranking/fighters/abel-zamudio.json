@@ -1,28 +1,28 @@
 {
   "format": 1,
   "id": "abel-zamudio",
-  "order": 2044,
+  "order": 2252,
   "org": "wvc",
   "name": "アベル・サムディオ",
   "reading": "アベル サムディオ",
   "hudName": "アベル",
   "origin": "メキシコ",
   "country": "mexico",
-  "tagline": "メキシコのボクサー",
+  "tagline": "メキシコの柔術家。癖「待ち伏せ」自分からは来ない。空振りを誘って打て",
   "look": {
-    "skin": [0.678, 0.475, 0.325],
+    "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
-    "hairstyle": "Full",
-    "eyes": [0.478, 0.322, 0.188],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
     "brows": true,
     "beard": false,
     "parts": {
-      "nose": 0.975,
-      "jaw": 1.057,
+      "nose": 1.009,
+      "jaw": 1.086,
       "noseWidth": 1.1,
-      "noseLength": 1.009,
-      "cheekbones": 1.408,
-      "faceWidth": 0.971
+      "noseLength": 1.063,
+      "cheekbones": 1.381,
+      "faceWidth": 1.062
     }
   },
   "face": {
@@ -32,7 +32,7 @@
         "jaw.9": 0.5
       },
       "hair": {
-        "hair.7": 1
+        "hair.2": 1
       },
       "beard": {},
       "eyes": {
@@ -56,37 +56,38 @@
       }
     },
     "values": {
-      "nose": 0.975,
-      "jaw": 1.057,
+      "nose": 1.009,
+      "jaw": 1.086,
       "noseWidth": 1.1,
-      "noseLength": 1.009,
-      "cheekbones": 1.408,
-      "faceWidth": 0.971
+      "noseLength": 1.063,
+      "cheekbones": 1.381,
+      "faceWidth": 1.062
     },
-    "skin": [0.678, 0.475, 0.325],
+    "skin": [0.78, 0.604, 0.451],
     "hair": [0.125, 0.106, 0.09],
-    "iris": [0.478, 0.322, 0.188]
+    "iris": [0.188, 0.125, 0.09]
   },
   "body": {
     "build": {
-      "height": 1.0502,
-      "arms": 1.009,
-      "legs": 0.984,
-      "muscle": 1.0725
+      "height": 1.1187,
+      "arms": 1.019,
+      "legs": 1.024,
+      "muscle": 1.0051
     },
-    "wear": "glove",
+    "wear": "none",
     "weapon": null
   },
-  "textbook": "outboxer",
+  "textbook": "jujutsu",
   "education": {
     "style": {
-      "Aggression": 0.459,
-      "Circling": 0.648,
-      "HeadMovement": 0.318,
-      "DefenseRate": 0.731,
-      "CounterRate": 0.392,
-      "ExitAfterCombo": 0.918,
-      "AttackRange": 0.817
+      "Aggression": 0.25,
+      "Circling": 0.454,
+      "HeadMovement": 0.413,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.391,
+      "AttackRange": 0.856,
+      "EdgeRange": 1
     },
     "vs": {},
     "weaponBot": null
@@ -96,9 +97,9 @@
       "kind": "generated",
       "league": "wvc",
       "seed": 20261223,
-      "generatorVersion": 1,
-      "index": 44,
-      "age": 34,
+      "generatorVersion": 2,
+      "index": 252,
+      "age": 35,
       "stance": "オーソドックス",
       "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
     }

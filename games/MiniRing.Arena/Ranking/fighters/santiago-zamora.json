@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "santiago-zamora",
+  "order": 2256,
+  "org": "wvc",
+  "name": "サンティアゴ・サモラ",
+  "reading": "サンティアゴ サモラ",
+  "hudName": "サンティアゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコの空手家。癖「だまし屋」最初の動きは嘘。二つ目を待て",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.095,
+      "jaw": 0.987,
+      "noseWidth": 1.1,
+      "noseLength": 1.028,
+      "cheekbones": 1.327,
+      "faceWidth": 1.057
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.095,
+      "jaw": 0.987,
+      "noseWidth": 1.1,
+      "noseLength": 1.028,
+      "cheekbones": 1.327,
+      "faceWidth": 1.057
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 0.9149,
+      "arms": 1.029,
+      "legs": 1.014,
+      "muscle": 1.0937
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.659,
+      "Circling": 0.393,
+      "HeadMovement": 0.405,
+      "DefenseRate": 0.774,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.362,
+      "AttackRange": 1.027,
+      "ComboWeights": {
+        "f-2": 10,
+        "f-3": 9,
+        "f-1-2": 10
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 256,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

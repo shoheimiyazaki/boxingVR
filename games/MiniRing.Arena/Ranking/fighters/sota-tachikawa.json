@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "id": "sota-tachikawa",
+  "order": 5017,
+  "org": "vkf",
+  "name": "立川 蒼太",
+  "reading": "たちかわ ソウタ",
+  "hudName": "ソウタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手。癖「遠間」遠くに立ちたがる。ロープへ追い込め・得意技「袈裟斬り」",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.96,
+      "jaw": 1.042,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.987,
+      "cheekbones": 1.176,
+      "faceWidth": 0.957
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.96,
+      "jaw": 1.042,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.987,
+      "cheekbones": 1.176,
+      "faceWidth": 0.957
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9348,
+      "arms": 0.991,
+      "legs": 1.028,
+      "muscle": 1.0881
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.211,
+      "Circling": 0.54,
+      "HeadMovement": 0.576,
+      "DefenseRate": 0.73,
+      "CounterRate": 0.894,
+      "ExitAfterCombo": 0.441,
+      "AttackRange": 0.996
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.053,
+      "HitAndAway": {
+        "Margin": 0.65
+      },
+      "TechniqueWeights": {
+        "flow-kesa": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 17,
+      "age": 40,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

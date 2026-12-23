@@ -1,0 +1,118 @@
+{
+  "format": 1,
+  "id": "taeho-park",
+  "order": 5106,
+  "org": "vkf",
+  "name": "パク・テホ",
+  "reading": "パク テホ",
+  "hudName": "テホ",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "竹刀の使い手。癖「一振り入魂」振った後に長く休む。そこを攻めろ・得意技「突き」",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.938,
+      "jaw": 0.964,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.98,
+      "cheekbones": 1.232,
+      "faceWidth": 0.953
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.938,
+      "jaw": 0.964,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.98,
+      "cheekbones": 1.232,
+      "faceWidth": 0.953
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.012,
+      "arms": 1.008,
+      "legs": 0.986,
+      "muscle": 0.9974
+    },
+    "wear": "none",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.479,
+      "Circling": 0.314,
+      "HeadMovement": 0.482,
+      "DefenseRate": 0.618,
+      "CounterRate": 0.435,
+      "ExitAfterCombo": 0.372,
+      "AttackRange": 0.79
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 2.6,
+      "HitAndAway": {
+        "Patience": 3.5
+      },
+      "TechniqueWeights": {
+        "flow-tsuki": 4
+      }
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vkf",
+      "seed": 20261226,
+      "generatorVersion": 1,
+      "index": 106,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

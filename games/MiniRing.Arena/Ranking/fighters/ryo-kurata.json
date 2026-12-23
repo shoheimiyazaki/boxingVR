@@ -1,0 +1,123 @@
+{
+  "format": 1,
+  "id": "ryo-kurata",
+  "order": 2053,
+  "org": "wvc",
+  "name": "倉田 亮",
+  "reading": "クラタ リョウ",
+  "hudName": "リョウ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー。癖「腹狙い」構えが低い。頭が空く",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.973,
+      "jaw": 1.007,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.941,
+      "cheekbones": 1.092,
+      "faceWidth": 0.969
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.973,
+      "jaw": 1.007,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.941,
+      "cheekbones": 1.092,
+      "faceWidth": 0.969
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1058,
+      "arms": 1.018,
+      "legs": 1.009,
+      "muscle": 0.956
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.179,
+      "Circling": 0.464,
+      "HeadMovement": 0.418,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.952,
+      "ExitAfterCombo": 0.492,
+      "AttackRange": 0.85,
+      "GuardHeight": 0.1,
+      "Aim": {
+        "Chin": 0,
+        "Temple": 0,
+        "ExposedBrain": 0,
+        "Liver": 6,
+        "SolarPlexus": 5,
+        "Heart": 1
+      },
+      "ComboWeights": {
+        "3b-3": 7,
+        "4b-3": 6,
+        "1-2-3b": 6,
+        "1b-2": 4
+      }
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 2,
+      "index": 53,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}
