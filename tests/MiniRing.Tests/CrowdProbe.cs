@@ -209,6 +209,29 @@ public sealed class CrowdProbe
         };
     }
 
+    /// <summary>動画と同じ組み立ての試合（赤 <c>CROWD_RED</c>・青 <c>CROWD_BLUE</c>・種 <c>CROWD_SEED</c>）で、客の腰と座面・気持ちを 0.5 秒ごとに書く。動画でおかしく見えた客を数字で見る。</summary>
+    [TestMethod]
+    public void RestaurantCrowd_SeatTrace()
+    {
+        var seed = int.Parse(CrowdFilmProbe.Env("CROWD_SEED", "9"), CultureInfo.InvariantCulture);
+        var (red, blue) = (Contender.Named(CrowdFilmProbe.Env("CROWD_RED", "swarmer")), Contender.Named(CrowdFilmProbe.Env("CROWD_BLUE", "champion")));
+        var venue = VenueCatalog.Get("restaurant");
+        using var game = new BoxingGame(seed: seed, corners: MiniRing.Characters.CharacterBout.Corners(red, blue, seed, Weapons.HandWear.Glove, Weapons.HandWear.Glove, null, null, s => blue.Create(s), s => red.Create(s)) with { Venue = venue });
+        var from = game.Crowd.Select(c => c.PelvisPosition).ToArray();
+        for (var i = 1; i <= float.Parse(CrowdFilmProbe.Env("CROWD_SECONDS", "30"), CultureInfo.InvariantCulture) * 60f; i++)
+        {
+            game.Step(default, 1f / 60f);
+            if (i % 30 == 0)
+            {
+                Console.WriteLine($"{i / 60f:0.0} " + string.Join(" | ", Enumerable.Range(0, game.Crowd.Count).Where(k => venue.Crowd![k].Role == VenueExtra.Diner).Select(k =>
+                {
+                    var (npc, mind, d) = (game.Crowd[k], game.CrowdMinds[k], game.Crowd[k].PelvisPosition - from[k]);
+                    return string.Create(CultureInfo.InvariantCulture, $"{k}{npc.State.ToString()[0]}{(mind.Seated ? "s" : "-")}{(npc.IsSeated ? "S" : "-")} {mind.Act} moved ({d.X:0.00},{d.Y:0.00},{d.Z:0.00}) seat {npc.SeatBearing:0.00} angry {mind.Grudge:0.00} afraid {mind.Fear:0.00} by {mind.Offender}");
+                })));
+            }
+        }
+    }
+
     /// <summary>店員が転ぶ押しの強さ: 全身へ足す速さ [m/s] ごとに、倒れたか・トレイを放したか。</summary>
     [TestMethod]
     public void RestaurantWaiter_PushToFall()

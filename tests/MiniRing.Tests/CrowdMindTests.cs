@@ -246,6 +246,25 @@ public sealed class CrowdMindTests
         Assert.AreEqual(1, hard.Offender, "肩が触れただけの別の選手のせいにしない");
     }
 
+    /// <summary>押されて腰が座面から外れた客は、怒っていなくても、宙で食べ続けずに立つ。座面が一瞬軽くなったくらいでは席にいる。</summary>
+    [TestMethod]
+    public void DinerPushedOffTheSeat_StandsInsteadOfEatingOnTheFloor()
+    {
+        Vector3[] far = [new(2.5f, 1.3f, 2f), new(0f, 1.3f, 3f)];
+        CrowdMind Unloaded(float seconds)
+        {
+            var mind = Mind(Guest);
+            _ = Run(mind, Sense(Vector3.Zero, far, Still), 0.1f);
+            _ = Run(mind, Sense(Vector3.Zero, far, Still) with { SeatLoad = 0f }, seconds);
+            return mind;
+        }
+
+        Assert.IsTrue(Unloaded(0.2f).Seated, "一瞬腰が浮いただけ");
+        var off = Unloaded(2f);
+        Assert.IsFalse(off.Seated, "座面から外れて立つ");
+        Assert.AreEqual(0f, off.Grudge, "外れたことだけでは怒らない");
+    }
+
     /// <summary>腹を立てた客は、危害を加えた選手だけを突き飛ばす（近くにいる別の選手には手を出さない）。倒れた相手には手を出さない。</summary>
     [TestMethod]
     public void AngryDiner_ShovesTheOneWhoDidIt()

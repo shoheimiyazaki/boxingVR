@@ -281,7 +281,7 @@ public sealed partial class BoxingGame
             var sense = new CrowdSense(npc.Frame, npc.CenterOfMass, npc.State == FighterState.Standing && !npc.IsDead, npc.ArmReach, holding,
                 _crowdFighters, _crowdFighterVelocities, _crowdOthers, _crowdHurt[k].Sum, _crowdHurt[k].By, _crowdTables, _crowdDishes, _crowdFightersUp,
                 mind.Act == CrowdAct.PullApart ? GrappleSenseOf(npc, other) : null, SeatOf(other), mind.WantsProp ? PropSenseOf(npc, oneHanded: true) : null, npc.IsSeated,
-                mind.Role.Weapon is not null ? GunSenseOf(npc, other) : null, _crowdBumps[k].Speed.Length(), _crowdBumps[k].By);
+                mind.Role.Weapon is not null ? GunSenseOf(npc, other) : null, _crowdBumps[k].Speed.Length(), _crowdBumps[k].By, OverSeat(k) ? npc.SeatBearing : 0f);
             // 死んだ人の頭も読む（体は動かさない）: 受けた危害の量がこの歩の分に進むので、致命の一撃も同じ組の人へ伝わり、その後は 0 に戻る。
             var wish = mind.Read(sense, dt);
             var command = npc.IsDead ? HoldCommand(npc, Player) : wish;
@@ -299,6 +299,35 @@ public sealed partial class BoxingGame
             }
         }
     }
+
+    /// <summary>掛けている客の腰の中心の真下に、座面（会場の動かない箱）があるか。縁に太腿だけが引っかかっている人は、もう腰掛けていない。</summary>
+    private bool OverSeat(int k)
+    {
+        if (_crowdMinds[k].Role.Seat is not { } height)
+        {
+            return false;
+        }
+
+        var hip = _crowd[k].PelvisPosition - Ring.SurfaceCenter;
+        foreach (var piece in Venue?.Pieces ?? [])
+        {
+            if (!piece.Solid || MathF.Abs(piece.CenterVector.Y + piece.HalfVector.Y - height) > SeatTolerance)
+            {
+                continue;
+            }
+
+            var at = Vector3.Transform(hip - piece.CenterVector, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -piece.YawDegrees * MathF.PI / 180f));
+            if (MathF.Abs(at.X) <= piece.HalfVector.X && MathF.Abs(at.Z) <= piece.HalfVector.Z)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>座面の高さと、客の <see cref="VenueExtra.Seat"/> の許す差 [m]。</summary>
+    private const float SeatTolerance = 0.02f;
 
     /// <summary>
     /// 選手の体にぶつかられた衝撃を読む: 前の歩に選手の体から受けた力積 ÷ 自分の質量 = 与えられた速さ [m/s]。短い間だけ覚える（<see cref="BumpSeconds"/>）ので、触れているだけの力は小さく、

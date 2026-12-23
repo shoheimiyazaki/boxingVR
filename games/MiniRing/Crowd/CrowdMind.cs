@@ -49,6 +49,7 @@ public enum CrowdAct
 /// <param name="GrappleTarget"><paramref name="Grapple"/> の相手の番号（<paramref name="Fighters"/> の並び。−1 はいちばん近い人）。</param>
 /// <param name="Rising">席から立ち上がる途中か（<see cref="Fighter.IsSeated"/>）。</param>
 /// <param name="Gun">銃を握っている人の、銃と的（<see cref="CrowdMind.Offender"/>、いなければ近い選手）の見え方。銃を持たない・失った人には null。</param>
+/// <param name="SeatLoad">腰の真下の座面が受けている重さの、体重に対する割合（<see cref="Fighter.SeatBearing"/>。腰が座面の外なら 0）。腰が座面から外れたかを知る。</param>
 /// <param name="Bump">選手の体にぶつかられて、この短い間に与えられた速さ [m/s]（受けた力積 ÷ 自分の質量）。</param>
 /// <param name="BumpBy">ぶつかった選手の番号（<paramref name="Fighters"/> の並び。−1 はいない）。</param>
 /// <param name="Prop">片手で持てる、いちばん近い物か自分が握っている物（<see cref="CrowdMind.WantsProp"/> のときだけ渡る）。</param>
@@ -56,7 +57,7 @@ public readonly record struct CrowdSense(BodyFrame Self, Vector3 SelfCenter, boo
     IReadOnlyList<Vector3> Fighters, IReadOnlyList<Vector3> FighterVelocities, IReadOnlyList<Vector3> Others,
     float Hurt = 0f, int HurtBy = -1, IReadOnlyList<Vector3>? Tables = null, IReadOnlyList<Vector3>? Dishes = null, IReadOnlyList<bool>? FightersUp = null,
     GrappleSense? Grapple = null, int GrappleTarget = -1, PropSense? Prop = null, bool Rising = false, FighterSense? Gun = null,
-    float Bump = 0f, int BumpBy = -1);
+    float Bump = 0f, int BumpBy = -1, float SeatLoad = 1f);
 
 /// <summary>
 /// NPC の頭（docs/plans/STAGES_PLAN.md §5.1・§6.7）: <see cref="FighterCommand"/> だけを出す小さな入力元（ボットと同じ契約、CLAUDE.md §1.1）。
@@ -122,6 +123,10 @@ public sealed class CrowdMind
     /// <summary>自分の皿がこれだけ [m] 動いたら食事の邪魔（ここから <see cref="DishRuin"/> で台無し。0.2 m までは自分の手が当たったくらい）。</summary>
     private const float DishNudge = 0.2f;
     private const float DishRuin = 0.3f;
+
+    /// <summary>座面が受ける重さ（体重に対する割合）をならす時間 [s] と、これより軽ければ腰は座面の外（座っている客は 0.5 より多くを座面に預ける）。</summary>
+    private const float SeatLostSeconds = 0.5f;
+    private const float SeatLost = 0.1f;
 
     /// <summary>1 回手を出すと残る腹立ちの割合（気が済む）。</summary>
     private const float AfterAct = 0.4f;
@@ -192,6 +197,7 @@ public sealed class CrowdMind
     private Vector3 _dishHome;
     private float _ruined;
     private bool _seated;
+    private float _borne = 1f;
     private float _actClock;
     private float _rest;
     private int _target = -1;
@@ -299,6 +305,13 @@ public sealed class CrowdMind
         }
 
         _seated &= Boldness <= ActBoldness && Fear <= ActBoldness;
+        if (_seated)
+        {
+            // 押されて腰が座面から外れたら、そこで食べ続けずに立つ（外れたまま席の目標を出し続けると、床に片膝をついて宙で食べていた）。
+            _borne += (sense.SeatLoad - _borne) * (1f - MathF.Exp(-dt / SeatLostSeconds));
+            _seated = _borne > SeatLost;
+        }
+
         if (Act == CrowdAct.Station && !_seated && !sense.Rising)
         {
             Choose(sense);
