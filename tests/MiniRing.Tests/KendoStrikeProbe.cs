@@ -57,7 +57,7 @@ public sealed class KendoStrikeProbe
         var org = MiniRing.Arena.Organizations.Get("vkf");
         var (red, blue, division) = MiniRing.Arena.OrgBouts.Enter(org, MiniRing.Arena.Ranking.RankedPool.Find("dongwook-park")!, MiniRing.Arena.Ranking.RankedPool.Find("ryo-kurosawa")!, "open");
         var last = "";
-        MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+        _ = MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             3, [647163738], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
             {
                 string Of(Fighter f) => $"{f.State} L{f.Wields(Hand.Left)} R{f.Wields(Hand.Right)} can {f.CanHoldWeapon(Hand.Right, 0.5f)}/{f.CanHoldWeapon(Hand.Left, 0.5f)} severed {f.ArmSevered(Hand.Left)}/{f.ArmSevered(Hand.Right)} con {f.Consciousness:0.0} dmg {f.Condition.TotalDamage:0} own {game.WeaponOf(f) is not null}";
@@ -88,7 +88,7 @@ public sealed class KendoStrikeProbe
         var loads = typeof(Fighter).GetField("_jointLoad", Private)!;
         var joints = typeof(Fighter).GetField("_joints", Private)!;
         var last = "";
-        MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+        _ = MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             3, [1], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
             {
                 if (time > 20.62f) { return; }
@@ -118,7 +118,7 @@ public sealed class KendoStrikeProbe
     {
         var org = MiniRing.Arena.Organizations.Get("vkf");
         var (red, blue, division) = MiniRing.Arena.OrgBouts.Enter(org, MiniRing.Arena.Ranking.RankedPool.Find(a)!, MiniRing.Arena.Ranking.RankedPool.Find(b)!, "open");
-        MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+        _ = MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             3, [1], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
             {
                 foreach (var h in game.WeaponHits.Where(h => h.Attacker != h.Victim && h.Speed > 6f))
@@ -186,5 +186,23 @@ public sealed class KendoStrikeProbe
         }
 
         TestContext.WriteLine($"used {string.Join(',', sword!.Used)} at {string.Join(',', sword.UsedAt)} range {string.Join(',', sword.UsedRange)} abandoned {sword.Abandoned} other used {string.Join(',', other!.Used)}");
+    }
+
+    /// <summary>場外の反則の前後の、両者の位置・速さ・床の縁までの距離。</summary>
+    [TestMethod]
+    [DataRow("taeho-seo", "jarrah-cobden", 1, 36f)]
+    public void HowAFighterLeavesTheFloor(string redId, string blueId, int seed, float from)
+    {
+        var org = MiniRing.Arena.Organizations.Get("vkf");
+        var (red, blue, division) = MiniRing.Arena.OrgBouts.Enter(org, MiniRing.Arena.Ranking.RankedPool.Find(redId)!, MiniRing.Arena.Ranking.RankedPool.Find(blueId)!);
+        var next = from;
+        _ = MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+            3, [seed], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
+            {
+                if (time < next) { return; }
+                next = time + 0.1f;
+                string Of(Fighter f) => $"edge {game.Layout.EdgeDistance(f.PelvisPosition):0.00} y {f.PelvisPosition.Y - game.Player.PelvisPosition.Y:0.00} v ({f.CenterOfMassVelocity.X:0.0},{f.CenterOfMassVelocity.Z:0.0}) at ({f.PelvisPosition.X:0.0},{f.PelvisPosition.Z:0.0})";
+                TestContext.WriteLine($"{time:0.0} reset {game.InReset} {game.Message} | red {Of(game.Player)} | blue {Of(game.Cpu)}");
+            }).ToList();
     }
 }

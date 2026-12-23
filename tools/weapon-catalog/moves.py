@@ -344,11 +344,13 @@ F = {}
 
 
 def family(id, ja, en, weapons, moves, base, style=None):
-    margin, lunge, opening, patience, circle, debana = HOLD[id]
-    hold = {"Margin": margin, "Lunge": lunge, "OpeningTime": opening, "Patience": patience, "Circle": circle, "Debana": debana}
+    hold = {}
+    if id in HOLD:  # 書いていない種類（竹刀）は武器の教科書の間合いのまま
+        margin, lunge, opening, patience, circle, debana = HOLD[id]
+        hold = {"HitAndAway": {"Margin": margin, "Lunge": lunge, "OpeningTime": opening, "Patience": patience, "Circle": circle, "Debana": debana}}
     katana = any(catalog[w] == "katana" for w in weapons.split())
     pole = any(catalog[w] == "staff" for w in weapons.split())
-    F[id] = {"ja": ja, "en": en, "weapons": weapons.split(), "moves": moves, "base": base, "style": (style or {}) | {"HitAndAway": hold} | (NO_OVERRUN if katana else {}) | (INNER if pole else {})}
+    F[id] = {"ja": ja, "en": en, "weapons": weapons.split(), "moves": moves, "base": base, "style": (style or {}) | hold | (NO_OVERRUN if katana else {}) | (INNER if pole else {})}
 
 
 family("great-axe", "大斧", "Great axe", "battle-axe bardiche dane-axe fire-axe masakari ono-splitter", {"axe-wari": 2, "axe-tame": 1.5, "axe-hook": 1.5, "axe-sune": 1.5, "axe-hook-wari": 1.5}, {"flow-kesa": 1, "flow-do": 1}, {"Rest": 1.25})
@@ -376,6 +378,22 @@ family("polehook", "鉤の長柄", "Hooked polearm", "bill-hook fangtian-ji halb
 family("fork", "叉の長柄", "Fork", "sasumata pitchfork trident monk-spade-rake", {"fork-osae": 2.5, "fork-ashi-osae": 1.5, "fork-age": 1.5, "fork-nidan": 1.5}, {"tsuki": 1})
 family("pole", "棒", "Pole", "iron-staff quarterstaff-iron battle-ram-pole torch-pole cane", {"pole-oufuku": 2, "pole-tsuki-uchi": 1.5, "pole-tame": 1.5, "pole-oshi": 1}, {"gaeshi": 1.5, "ashi-barai": 1, "yoko-uchi": 1})
 
+# 竹刀: 新しい技は足さず、刀の型の間合い・高さ・刃の起こし・横向きを、長い竹刀に合わせ直す（`weapons --tune yes --org vkf`、docs/arena/kendo/tune.md。docs/KENDO.md「型を竹刀に合わせる」）。
+# 突きは喉が小さく動かない相手にも決まらないので、出す割合を下げる。Follow = 相手の頭の高さに合わせて型を上げ下げする。
+
+
+def fit(reach, lift, tilt, yaw):
+    return {"Reach": reach, "Lift": lift, "Tilt": tilt, "Yaw": yaw, "Follow": 1}
+
+
+SHINAI = {  # 型: (重み, 差分)
+    "flow-men": (2, fit(0, 0, 0, .3)), "flow-kote": (2, fit(-.1, .4, .25, -.25)), "flow-do": (1.2, fit(-.1, .4, .5, 0)), "flow-gyaku-do": (.8, fit(.25, 0, .25, 0)),
+    "flow-hiki-do": (.8, fit(.25, .4, .25, 0)), "flow-kote-men": (1, fit(0, 0, 0, .25)), "flow-men-do": (.8, fit(0, 0, 0, .25)), "flow-kirikaeshi": (.4, fit(-.1, 0, 0, .35)),
+    "flow-do-gyaku-do": (.4, fit(-.1, .4, .5, 0)), "flow-men-tsuki": (.3, fit(.2, 0, 0, .25)), "flow-men-do-tsuki": (.3, fit(.2, 0, 0, .25)),
+    "flow-tsuki": (.3, fit(.1, .4, .25, 0)), "flow-katate-tsuki": (.2, fit(.1, .4, 0, 0)),
+}
+family("shinai", "竹刀", "Bamboo sword", "shinai", {}, {n: w for n, (w, _) in SHINAI.items()}, {"Forms": {n: f for n, (_, f) in SHINAI.items()}})
+
 
 def r(v):
     return round(v, 4) + 0.0
@@ -393,7 +411,7 @@ def dump(c):
 
 used = [w for f in F.values() for w in f["weapons"]]
 assert len(used) == len(set(used)), sorted(w for w in used if used.count(w) > 1)
-assert set(used) == set(catalog) - {"shinai"}, (sorted(set(catalog) - set(used)), sorted(set(used) - set(catalog)))
+assert set(used) == set(catalog), (sorted(set(catalog) - set(used)), sorted(set(used) - set(catalog)))
 assert {m for f in F.values() for m in f["moves"]} == set(MOVES), sorted(set(MOVES) ^ {m for f in F.values() for m in f["moves"]})
 if OUT.exists():
     shutil.rmtree(OUT)

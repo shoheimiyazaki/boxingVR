@@ -21,13 +21,13 @@ public sealed class WeaponMovesetTests
         CollectionAssert.AreEqual(WeaponMovesets.Names.Keys.Order(StringComparer.Ordinal).ToList(), used, "名前のある技 = どこかの種類が使う技");
     }
 
-    /// <summary>種類の技は、その武器の教科書に重み > 0 で入り、経路のファイルが読める。種類が違えば技の組も違う（単調にならない）。</summary>
+    /// <summary>種類の技（竹刀は新しい技を持たず、組み込みの型を竹刀に合わせた物だけ）は、その武器の教科書に重み > 0 で入り、経路のファイルが読める。種類が違えば技の組も違う（単調にならない）。</summary>
     [TestMethod]
     public void EveryCatalogTextbookCarriesItsFamilyMoves()
     {
         foreach (var family in WeaponMovesets.Families.Values)
         {
-            Assert.IsGreaterThanOrEqualTo(3, family.Moves.Count, family.Ja);
+            Assert.IsGreaterThanOrEqualTo(4, family.Moves.Count + family.Base.Count, $"{family.Ja}: 新しい技と残した型で 4 つ以上の手を持つ");
             foreach (var id in family.Weapons)
             {
                 var style = WeaponCatalog.Textbook(WeaponLibrary.Get(id).Kind);
