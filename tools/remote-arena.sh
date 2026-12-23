@@ -7,7 +7,7 @@
 # Each scene line runs in its own process (one seed per line keeps a crash or a mismatch to that line).
 #
 # Times are only comparable on the same machine with nothing else running (it warns when other dotnet processes run there).
-# Remote layout: %USERPROFILE%\repos\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
+# Remote layout: <remote-root.sh>\rt-perf-<tree>\src (a clone used only by this script, detached at the sent commit).
 set -euo pipefail
 
 OUT=${1:?usage: remote-arena.sh <out.md> [--host H] [--rev X] -- <arena args without --out>}
@@ -26,11 +26,11 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-REMOTE_HOME=$(ssh "$HOST" "echo %USERPROFILE%" | tr -d '\r')
+REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
-REMOTE="$REMOTE_HOME\\repos\\rt-arena-$TREE"
+REMOTE="$REMOTE_ROOT\\rt-arena-$TREE"
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT

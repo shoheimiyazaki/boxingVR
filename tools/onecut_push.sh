@@ -3,8 +3,8 @@
 set -euo pipefail
 HOST=${HOST:-tower32}
 TREE=$(basename "$(git rev-parse --show-toplevel)")
-HOME_WIN=$(ssh "$HOST" "echo %USERPROFILE%" | tr -d '\r')
-R="$HOME_WIN\\repos\\rt-arena-$TREE"; F=$(printf '%s' "$R" | tr '\\' '/')
+REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
+R="$REMOTE_ROOT\\rt-arena-$TREE"; F=$(printf '%s' "$R" | tr '\\' '/')
 BASE=$(ssh "$HOST" "cd /d $R\\src && git rev-parse HEAD" | tr -d '\r')
 git merge-base --is-ancestor "$BASE" HEAD
 if [ "$BASE" != "$(git rev-parse HEAD)" ]; then
