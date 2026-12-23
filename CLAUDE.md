@@ -253,6 +253,7 @@ docs/                  仕組みの説明と PDCA の記録（下の表）
 
 - 重い判断（設計・軸との整合・採否・結果の検証）は Claude が行い、指示書 `docs/plans/CODEX_BRIEF_*.md` に書く。実装・測定・動画は Codex（無ければ作業役のエージェント `measure` = Sonnet 5.6）に渡す。別の目での切り分け・採否は `judge` = Opus 5.6（`.claude/agents/`。モデルは別名でなく正式な ID で指す）。
 - 1 回の実行で終わる大きさに分け、優先順・完了の条件・確かめ方を書く。並列は触るファイルが重ならない作業だけ、別のワークツリーで。
+- **tower32 は `D:\LegacyCFDWork\miyazaki` で作業し、終わったら一時ファイルを消す**（`bash tools/remote-clean.sh --yes`。C: には置かない。[docs/WORKFLOW.md](docs/WORKFLOW.md) §5.1、2026-12-23 ユーザーの指定）。
 - セッションとワークツリーの進め方は [docs/WORKFLOW.md](docs/WORKFLOW.md): master の根に書くのは統合役だけ・1 作業 = 1 セッション = 1 ワークツリー（`.claude/worktrees/<題>`）・README の件数・§7・版の番号の確定は統合役が書く・全テストが通るまで次の枝を入れない。
 - 報告はうのみにしない: テストを緩めた所・数字・動画は Claude が確かめてから伝える。
 - Codex の起動・止め方・残量、raytrek での実行の手順は [docs/DELEGATION.md](docs/DELEGATION.md)。

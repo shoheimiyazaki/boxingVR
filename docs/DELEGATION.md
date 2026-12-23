@@ -1,5 +1,7 @@
 # 作業の分担と外部の実行（Codex・Sonnet・raytrek）
 
+tower32 で回すときの置き場所（`D:\LegacyCFDWork\miyazaki`）と後始末は [WORKFLOW.md](WORKFLOW.md) §5.1。
+
 2026-11-17 に CLAUDE.md §10 から移した（文は元のまま）。CLAUDE.md §10 には要点だけを置く。
 
 - **役割**: 重い判断（設計・軸との整合・採否・結果の検証）は Claude（指示する側）が行い、指示書 `docs/plans/CODEX_BRIEF_*.md` に決めたことを書く。実装・測定・動画は Codex に渡す。Codex の残量が無いときは 作業役のエージェント `measure`（Sonnet 5.6）に渡す。原因の切り分け・採否を別の目で確かめるときは `judge`（Opus 5.6）。

@@ -34,14 +34,14 @@ def record_remote(pairs, o, out):
     """remote-arena.sh で回し、記録を固めて持ち帰る。"""
     if subprocess.check_output(['git', 'status', '--porcelain', '--', 'src', 'games'], cwd=ROOT, text=True).strip():
         print(f'注意: src / games に未コミットの変更があります。{o.host} で回るのはコミット済みの HEAD です。', file=sys.stderr)
-    tree = os.path.basename(ROOT); home = subprocess.check_output(['ssh', o.host, 'echo %USERPROFILE%'], text=True).strip()
-    base, sub = f'{home}\\repos\\rt-arena-{tree}', 'strikes-' + os.path.basename(out)
+    tree = os.path.basename(ROOT); root = subprocess.check_output(['bash', 'tools/remote-root.sh', o.host], cwd=ROOT, text=True).strip()
+    base, sub = f'{root}\\rt-arena-{tree}', 'strikes-' + os.path.basename(out)
     subprocess.run(['ssh', o.host, f'if exist {base}\\{sub} rmdir /s /q {base}\\{sub}'])   # この道具が前に作った同じ題の記録だけ
     for p in pairs:
         run(['bash', 'tools/remote-arena.sh', os.path.join(out, p.replace(':', '-') + '.wex.md').replace('\\', '/'), '--host', o.host, '--', 'weaponexcitement', '--only', p, '--bouts', str(o.bouts),
              '--seed', str(o.seed), '--seconds', str(o.seconds), '--parallel', '12', '--ledger', f'{base}\\{sub}', '--geom', f'{base}\\{sub}'] + (['--overlay', o.overlay] if o.overlay else []), stdout=subprocess.DEVNULL)
-    run(['ssh', o.host, f'cd {base} && tar -czf {sub}.tgz {sub}'])
-    subprocess.run(['scp', '-q', f'{o.host}:repos/rt-arena-{tree}/{sub}.tgz', 'records.tgz'], cwd=out, check=True)
+    run(['ssh', o.host, f'cd /d {base} && tar -czf {sub}.tgz {sub}'])
+    subprocess.run(['scp', '-q', '{}:{}/{}.tgz'.format(o.host, base.replace('\\', '/'), sub), 'records.tgz'], cwd=out, check=True)
     subprocess.run(['tar', '-xzf', 'records.tgz', '--strip-components', '1'], cwd=out, check=True)
     os.remove(os.path.join(out, 'records.tgz'))
 

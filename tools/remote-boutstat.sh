@@ -31,17 +31,17 @@ BOUTSTR="${BOUTARGS[*]:-}"
 case "$BOUTSTR" in *'"'*|*'%'*|*'^'*|*'&'*|*'|'*|*'<'*|*'>'*) echo "boutstat arguments must not contain \" % ^ & | < > (cmd.exe quoting)" >&2; exit 2 ;; esac
 
 # The remote user differs per machine (smiya on raytrek, Miyazaki on tower32): ask for the profile folder.
-REMOTE_HOME=$(ssh "$HOST" "echo %USERPROFILE%" | tr -d '\r')
-case "$REMOTE_HOME" in [A-Za-z]:\\*) ;; *) echo "could not read the remote profile folder on $HOST: '$REMOTE_HOME'" >&2; exit 2 ;; esac
+REMOTE_ROOT=$(bash "$(dirname "${BASH_SOURCE[0]}")/remote-root.sh" "$HOST")
+case "$REMOTE_ROOT" in [A-Za-z]:\\*) ;; *) echo "could not read the remote folder on $HOST: '$REMOTE_ROOT'" >&2; exit 2 ;; esac
 # Remote folders are per local working tree and slot: rt-<tree>-<1..4>. A run takes the first slot whose lock
 # folder it can create (mkdir is atomic), so several sessions, even in one tree, can test at the same time.
-# A run killed hard leaves its lock behind: remove %USERPROFILE%\repos\rt-<tree>-<n>\.lock when nothing runs there.
+# A run killed hard leaves its lock behind: remove <remote-root.sh>\rt-<tree>-<n>\.lock when nothing runs there.
 ROOT=$(git rev-parse --show-toplevel)
 cd "$ROOT"
 TREE=$(basename "$ROOT" | tr -c 'A-Za-z0-9_.\n-' '_')
 REMOTE=
 for SLOT in 1 2 3 4; do
-  CANDIDATE="$REMOTE_HOME\\repos\\rt-$TREE-$SLOT"
+  CANDIDATE="$REMOTE_ROOT\\rt-$TREE-$SLOT"
   if ssh "$HOST" "mkdir $CANDIDATE\\.lock" >/dev/null 2>&1; then REMOTE="$CANDIDATE"; break; fi
 done
 [ -n "$REMOTE" ] || { echo "all 4 slots of rt-$TREE on $HOST are locked (runs going on, or stale .lock folders)" >&2; exit 2; }

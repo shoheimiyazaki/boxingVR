@@ -21,6 +21,7 @@ Arena のコマンドの一覧と引数は `games/MiniRing.Arena/Program.cs` の
 |---|---|
 | 全テスト | `dotnet test tests/MiniRing.Tests --filter "TestCategory!=visual&TestCategory!=Probe"`（= `run.cmd test all`。tower32 で: `bash tools/remote-test.sh`） |
 | ワークツリーと枝の状態（片付けの前） | `bash tools/wt-status.sh [--dirty] [--ignored]`（状態・master との先 / 後・最後のコミット・未コミット・無視されたファイル・ロック。読むだけ。`docs/WORKFLOW.md` §5） |
+| tower32 に残った自分の置き場を見る・消す（作業が終わったら。`docs/WORKFLOW.md` §5.1） | `bash tools/remote-clean.sh [--yes]` |
 | 調査用の Probe | `dotnet test tests/MiniRing.Tests --filter "FullyQualifiedName~<名前>" --logger "console;verbosity=detailed"`（tower32 で: `bash tools/remote-test.sh probe:<名前>`。Probe は `[TestCategory("Probe")]` で通常の実行から外れる） |
 | 名簿の組の試合のチェックサムを並べる（ある変更で変わる組・変わらない組を調べる） | `bash tools/remote-test.sh probe:CharacterSamenessProbe`（変更の前後で回して比べる。`CharacterSamenessTests` は 2026-11-20 から金型を持たないので、版を上げても取り直しは要らない） |
 | デスクトップのメニューを実際のウィンドウで動かす（画面の確かめ） | `games/MiniRing.Desktop/bin/Release/net10.0/miniring-desktop.exe --no-record --menu-script "wait,enter,down,enter,..."`（ゲームの中で 0.5 秒に 1 つ操作を渡す: left/right/up/down/enter/back/wait/scroll-up/scroll-down。外からキーを送らない。撮るのはウィンドウの矩形の画面写し。ページの PNG は `MenuPagesVisualTests`（フリーバトル `menu_03b`・キャンペーン `menu_15`〜`menu_20`）。キャンペーンのボクサーは設定と同じ場所の `campaign/<id>.json`） |
