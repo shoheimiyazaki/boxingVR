@@ -24,6 +24,33 @@ public sealed class CrowdGaitProbe
     [TestMethod]
     public void Measure() => Console.WriteLine($"{Walk()} | push {Push()}");
 
+    /// <summary>誰も押さないのに転ぶ所: 60 秒往復させ、転んだ時刻・場所・向きと道の先のずれ・歩きの速さ・いちばん近い選手までを書く。</summary>
+    [TestMethod]
+    public void Falls()
+    {
+        using var game = Game();
+        var up = Enumerable.Repeat(true, game.Crowd.Count).ToArray();
+        var trail = new List<string>();
+        for (var i = 0; i < 60 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+            for (var k = 0; k < up.Length; k++)
+            {
+                var npc = game.Crowd[k];
+                var stands = npc.State == FighterState.Standing;
+                if (up[k] && !stands)
+                {
+                    var near = MathF.Min(Vector3.Distance(npc.PelvisPosition, game.Player.PelvisPosition), Vector3.Distance(npc.PelvisPosition, game.Cpu.PelvisPosition));
+                    trail.Add(string.Create(CultureInfo.InvariantCulture, $"npc{k} t {i / 60f:0.0} at {npc.PelvisPosition.X:0.00},{npc.PelvisPosition.Z:0.00} yaw {npc.Frame.YawRadians * 57.3f:0} v {npc.CenterOfMassVelocity.X:0.00},{npc.CenterOfMassVelocity.Z:0.00} fighter {near:0.0} m tone {npc.Tone:0.00} health {npc.Consciousness:0.00} tray {npc.Wields(BoxingGame.WeaponHand)}"));
+                }
+
+                up[k] = stands;
+            }
+        }
+
+        Console.WriteLine(string.Join('\n', trail.Prepend($"falls {trail.Count} in {up.Length} x 60 s")));
+    }
+
     private static string Walk()
     {
         const int seconds = 20;

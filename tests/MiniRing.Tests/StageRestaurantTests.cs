@@ -52,9 +52,13 @@ public sealed class StageRestaurantTests
     [TestMethod]
     public void FightersHittingAnNpc_DoNotBreakTheMatch()
     {
-        // NPC に当たるかは種しだい（2026-12-22、体の版 157 仮: 種 1〜8 の当たりは 7・0・1・1・3・0・0・1、前の体 34bd4443 でも 1・1・1・1・1・0・1・0）。
-        // 1 つの種では当たらない回があるので、種 1〜3 を足して見る（見たいのは当たった後も試合が落ちないこと）。
-        var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Waiter, [0f, 0f, 0.05f])] };
+        // 立っている店員は選手から離れるので、離れられない客を戦いの真ん中に掛けさせる。当たるかは種しだいなので、種 1〜3 を足して見る（見たいのは当たった後も試合が落ちないこと）。
+        var restaurant = VenueCatalog.Get("restaurant");
+        var venue = restaurant with
+        {
+            Pieces = [.. restaurant.Pieces!, new VenuePiece("stool", [0f, 0.2f, 0.05f], [0.2f, 0.2f, 0.2f])],
+            Crowd = [new VenueExtra(VenueExtra.Diner, [0f, 0f, 0.05f], Seat: 0.4f)],
+        };
         var npcHits = 0;
         foreach (var seed in new[] { 1, 2, 3 })
         {
@@ -68,7 +72,7 @@ public sealed class StageRestaurantTests
             }
         }
 
-        Assert.IsGreaterThan(0, npcHits, "戦いの真ん中に立つ NPC は選手の拳か蹴りを受ける");
+        Assert.IsGreaterThan(0, npcHits, "戦いの真ん中に掛けた客は選手の拳か蹴りを受ける");
     }
 
     [TestMethod]
@@ -79,7 +83,10 @@ public sealed class StageRestaurantTests
         var cells = static (Fighter f) => f.Voxels!.Parts.Sum(p => p.Body.Grid.FilledCount);
         foreach (var npc in game.Crowd)
         {
-            Assert.AreEqual(game.Player.TotalMass, npc.TotalMass, 0.15f * game.Player.TotalMass, $"{npc.Name} の重さは選手と同じ体の体積から");
+            // 体の体積は 身長 × 太さ² ほど（Muscle は横の 2 方向）。同じ体格なら選手と同じ重さ。
+            var build = npc.Tuning.Build;
+            var expected = game.Player.TotalMass * build.Height * build.Muscle * build.Muscle;
+            Assert.AreEqual(expected, npc.TotalMass, 0.25f * expected, $"{npc.Name} の重さは体格の体積から");
             Assert.IsLessThan(cells(game.Player) / 4, cells(npc), $"{npc.Name} のセルは選手の 1/4 より少ない");
         }
 
@@ -109,7 +116,7 @@ public sealed class StageRestaurantTests
     {
         VenueExtra Walker(float z) => new(VenueExtra.Waiter, [-2.5f, 0f, z], [[-2.5f, z], [1.5f, z]], Pace: 1.2f, Tray: ["plate", "cup"]);
         var venue = VenueCatalog.Get("restaurant") with { Pieces = [new VenuePiece("floor", [0f, -0.5f, 0f], [30f, 0.5f, 30f])], Props = [], Crowd = [Walker(6f), Walker(8.5f), Walker(11f), Walker(13.5f)] };
-        using var game = new BoxingGame(corners: Corners(venue));
+        using var game = new BoxingGame(corners: new BoxingCorners("a", _ => new StandGuard(), _ => new StandGuard(), Venue: venue)); // 選手は遠くで構えるだけ（打ち合いが通り道へ流れて来ない）
         var walked = new float[game.Crowd.Count];
         var lifted = new float[game.Crowd.Count];
         for (var i = 0; i < 15 * 60; i++)
