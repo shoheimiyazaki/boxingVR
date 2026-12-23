@@ -53,6 +53,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// 版 20（枝 claude/wonderful-curie-c1fd51、段 S1b）: 並びは版 19 と同じで、matchSettings の Venue に Presses（周期で下りるプレス）と部品の Belt（動く床）が入りうる。動く物は試合を変えるので、前の版のビルドが黙って動かない会場で再生しないよう版を上げた。
 /// 版 19（枝 claude/stage-s1-building-21058f の 18）: 並びは版 18 と同じで、matchSettings の JSON に Venue（会場の定義の全体。<see cref="Venues.Venue"/>）が入りうる。部品の当たりは試合を変えるので、前の版のビルドが黙って部品なしで再生しないよう版を上げた。
 /// 版 21（枝 claude/stage-s4-restaurant-1063e4 の 20。S1b の 20 の次へ振り直した）: 並びは版 20 と同じで、会場の JSON に Crowd（店員・野次馬の NPC。<see cref="Venues.VenueExtra"/>）と新しい物（机・皿・コップ・トレイ）が入りうる。前の版のビルドが黙って NPC なしで再生しないよう版を上げた。
+/// 版 29（枝 claude/restaurant-crowd-interact）: 並びは版 28 と同じで、会場の JSON の NPC（Crowd）に Pace・Temper が入りうる。NPC の体と頭も変わったので、NPC のいる会場の古い記録を黙ってずらして再生しないよう版を上げた。
 /// 版 28（枝 claude/stage-packages-08bbc3、段 G1）: 並びは版 27 と同じで、会場の JSON の Presses・Trains・Walls・Swings・Collapse が、置いた物の並び Gimmicks（部品の名前・解決済みの値・
 /// パッケージの id とハッシュ）と筋書き Cues になった（docs/plans/STAGE_GIMMICK_DESIGN.md §5）。版 27 までの記録は読むときに新しい形へ直す（<see cref="ReadSettings"/>）。知らない部品・知らない欄は断るので、
 /// これから部品の種類や値の欄が増えても、黙って違う試合になることは無い（種類を足すだけなら版を上げない）。
@@ -80,7 +81,7 @@ public sealed record ReplayData(ReplayHeader Header, IReadOnlyList<ReplayStep> S
 /// </summary>
 public static class ReplayFile
 {
-    public const int Version = 28;
+    public const int Version = 29;
     public const string Extension = ".mrrep";
 
     /// <summary>材料の版を持たない記録（版 14 まで）の材料の版: 分ける前の表 = 材料の版 1。</summary>
@@ -217,6 +218,11 @@ public static class ReplayFile
                     throw new InvalidDataException("Replay match settings are invalid.", e);
                 }
             }
+            if (version < 29 && header.MatchSettings?.Venue?.Crowd is { Count: > 0 })
+            {
+                throw new InvalidDataException($"Replay format v{version} was recorded with the old venue crowd (body and mind); this build cannot reproduce it.");
+            }
+
             // 版 15 から材料の版（L1）を持つ。版 14 までの記録は材料の版を分ける前（体の版 ≤ 107）の表で記録したもので、その表は材料の版 1 と同じ値。
             recordedMaterial = version >= 15 ? reader.ReadInt32() : FirstMaterialVersion;
             if (version >= 16)

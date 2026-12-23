@@ -905,7 +905,7 @@ public sealed partial class BoxingGame
         var bestGrip = Vector3.Zero;
         foreach (var weapon in _weapons)
         {
-            if (Weapon.IsWorn(weapon.Kind) || Weapon.IsFixture(weapon.Kind) || OwnerOf(weapon) is not null)
+            if (Weapon.IsWorn(weapon.Kind) || Weapon.IsFixture(weapon.Kind) || OwnerOf(weapon) is not null || !MayPickUp(self, weapon.Kind))
             {
                 continue; // はめ物・会場の備え付け（鉄球・壁とその破片）・誰かが（切れた手でも）握っている物は拾えない
             }
@@ -1023,9 +1023,9 @@ public sealed partial class BoxingGame
 
     /// <summary>
     /// <paramref name="self"/> の手に取れる物の見え方（<see cref="Grab.PropSense"/>）: 自分が握っている手に持つ物、無ければ胸からいちばん近い誰も握っていない物。
-    /// はめる物・折れた破片は数えない。物が無ければ null。
+    /// はめる物・折れた破片は数えない。物が無ければ null。<paramref name="oneHanded"/> なら、片手で扱う物（両手の握りを持たない: 皿・コップ・瓶）だけから探す（会場の NPC）。
     /// </summary>
-    private Grab.PropSense? PropSenseOf(Fighter self)
+    private Grab.PropSense? PropSenseOf(Fighter self, bool oneHanded = false)
     {
         if (_weapons.Count == 0)
         {
@@ -1037,7 +1037,7 @@ public sealed partial class BoxingGame
         var held = false;
         foreach (var weapon in _weapons)
         {
-            if (Weapon.IsWorn(weapon.Kind) || weapon.IsPiece || Weapon.IsFixture(weapon.Kind))
+            if (Weapon.IsWorn(weapon.Kind) || weapon.IsPiece || Weapon.IsFixture(weapon.Kind) || (oneHanded && (!Weapon.IsProp(weapon.Kind) || Weapon.CanTwoHand(weapon.Kind))))
             {
                 continue;
             }
@@ -2267,7 +2267,7 @@ public sealed partial class BoxingGame
                 var strength = PunchMechanics.Damage(delivered) * PunchMechanics.Sharpness(contactSpeed);
                 var damage = strength * ZoneDamage.Multiplier(zone);
                 victim.Condition.ApplyHit(zone, damage);
-                NoteHit(swinger, victim, damage);
+                NoteHit(swinger, victim, zone, damage);
 
                 // 打撲: 刃の無い硬い武器が運んだ運動エネルギーで、当たった所を拳と同じく潰して掘る（グローブの詰め物が無い分、深く）。
                 // 刃のある武器は、刃が当たった所をボクセル同士の接触そのもので斬る（潰しはしない）。

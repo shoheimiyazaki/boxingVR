@@ -246,14 +246,14 @@ public sealed class ArchitectureRulesTests
     }
 
     /// <summary>
-    /// 感覚の出口 <see cref="FighterSense"/> を組み立てるのは <c>BoxingGame.Sense</c> の 1 か所（と、VR の人形の動きの合成・Arena の棒人間の調べもの 2 つが自分用に作る見え方）だけ。
+    /// 感覚の出口 <see cref="FighterSense"/> を組み立てるのは <c>BoxingGame.Sense</c> の 1 か所（と、VR の人形の動きの合成・Arena の棒人間の調べもの 2 つ・会場の NPC の頭が自分用に作る見え方。NPC は目の状態を持たない: docs/DEBT.md「会場の NPC と店の物」）だけ。
     /// 組み立ての所が増えると、目の状態を通らない道（V7）が増える。
     /// </summary>
     [TestMethod]
     public void FighterSense_IsBuiltInOnePlace()
     {
         var found = FilesMatching(["games"], new Regex(@"new FighterSense\("));
-        AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Motion/VrMotionSynth.cs", "games/MiniRing.Arena/StickGround.cs", "games/MiniRing.Arena/StickKick.cs" }, "FighterSense の組み立て");
+        AssertKnown(found, new HashSet<string> { "games/MiniRing/BoxingGame.cs", "games/MiniRing/Crowd/CrowdMind.cs", "games/MiniRing/Motion/VrMotionSynth.cs", "games/MiniRing.Arena/StickGround.cs", "games/MiniRing.Arena/StickKick.cs" }, "FighterSense の組み立て");
     }
 
     // ── 体の組織の状態（docs/plans/BODY_CONDITION_PLAN.md、2026-12-09）: 層は一方向 ──
