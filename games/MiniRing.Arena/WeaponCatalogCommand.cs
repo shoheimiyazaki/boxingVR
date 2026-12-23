@@ -65,6 +65,7 @@ internal static class WeaponCatalogCommand
         Console.Write(sb);
         if (o.Get("out") is { } path)
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
             File.WriteAllText(path, sb.ToString());
         }
 
