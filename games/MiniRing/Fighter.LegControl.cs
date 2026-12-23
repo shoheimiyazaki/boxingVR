@@ -12,6 +12,7 @@ public sealed partial class Fighter
         UpdateShinFloorContact();
         RunLocomotionLayer(command, dt);
         ControlHook?.Invoke(this, dt);
+        UpdateSeat(command, dt);
         // 移動の指令を足の選び方（体重を見る・宙の足の計画し直し）に使うのは、意識が KO の線より上の体だけ（気を失って崩れていく体は足を選ばない）。
         _travelCommanded = command.ClampedMove.LengthSquared() > 0f && Consciousness >= _tuning.KnockoutConsciousness;
         foreach (var side in new[] { Hand.Left, Hand.Right })
@@ -214,6 +215,11 @@ public sealed partial class Fighter
             input = input with { Com = new Vector2(com.X, com.Z), ComVelocity = new Vector2(comVelocity.X, comVelocity.Z), ComAcceleration = IntendedAcceleration(intent, comVelocity) };
         }
 
+        if (IsSeated)
+        {
+            input = SeatedFootwork(input);
+        }
+
         if (_tuning.LoadGait && UsesJointDrive && _rearFootwork is null && MeasureFootLoads() is { } loads)
         {
             input = input with { LeadLoadShare = loads.Lead, RearLoadShare = loads.Rear, UnloadedShare = _tuning.LoadGaitUnloadedShare };
@@ -290,6 +296,7 @@ public sealed partial class Fighter
 
     private void ApplyBodyOverFeet(in FighterCommand command, float scale, float dt)
     {
+        scale *= 1f - SeatedShare; // 掛けている腰は座面の摩擦が留める。立ち上がりで体重が足へ移るほど、腰を足の上へ運ぶ
         var t = _tuning.Footwork;
         var pelvis = _world.GetState(Parts.Pelvis);
         _laggedMove = Vector3.Lerp(_laggedMove, command.ClampedMove, 1f - MathF.Exp(-dt / MathF.Max(1e-3f, t.BodyLag)));
@@ -432,7 +439,7 @@ public sealed partial class Fighter
     /// </summary>
     private Vector3? HoverLegPelvisTarget(float groundY)
     {
-        var share = MathF.Min(1f, _cpg is null ? _tuning.HoverLegHeightTarget : _tuning.Cpg.LegHeightShare);
+        var share = MathF.Min(1f, _cpg is null ? _tuning.HoverLegHeightTarget : _tuning.Cpg.LegHeightShare) * (1f - SeatedShare); // 掛けている腰の高さは座面が決める
         if (share <= 0f)
         {
             return null;
@@ -798,14 +805,17 @@ public sealed partial class Fighter
     {
         var walking = !footwork;
         var bob = walking ? MathF.Sin(_gaitPhase * 2f) * 0.04f * _standHeight * Math.Clamp(_smoothedSpeed / MathF.Max(0.01f, WalkSpeed), 0f, 1f) : 0f;
+        // 腰を掛けている間は、体重を座面が持つ（脚は腰を吊らない: Fighter.Seat.cs）。
+        scale *= 1f - SeatedShare;
         var hoverScale = State != FighterState.Standing ? scale * Lerp(0.5f, 1f, Math.Clamp(Uprightness, 0f, 1f)) : scale;
         // 立つ高さ: 頭を下げればダッキング（膝と股を曲げて腰から沈む。脚の曲げは足の IK、起き上がり中は ApplyGait が同じ _crouch から決める）。
         // 足の運びの間は、着いた足に膝を少し曲げて届く高さを上限にする（伸びきった脚で足が浮かないように）。
         var stand = StandTargetHeight;
-        var target = (float.IsFinite(legsAllow) ? MathF.Min(stand, MathF.Max(0.85f * stand, legsAllow)) : stand) + (_standHeight * _tuning.StandHeightRatio * _crouch); // 沈みは無傷の立つ高さに対する割合（頭を下げた長さ）
+        var target = (float.IsFinite(legsAllow) ? MathF.Min(stand, MathF.Max(_tuning.StandHeightFloor * stand, legsAllow)) : stand) + (_standHeight * _tuning.StandHeightRatio * _crouch); // 沈みは無傷の立つ高さに対する割合（頭を下げた長さ）
         // 意識が薄れて張りが抜けると、脚は体重を支えても伸ばしきれず膝が折れて腰が落ちる（張りが FaintTone で FaintSag だけ、
         // それより抜けると膝立ち・座り込み・床へ）。倒れた後は、意識が戻るのに合わせてゆっくり腰を上げる（Rise）。
         target = MathF.Max(0f, target - (stand * (1f - Rise)));
+        target = SeatedHeight(target); // 腰を掛けるときは座面へ（Fighter.Seat.cs）
         _hoverHeight = target;
         var pelvis = _world.GetState(Parts.Pelvis);
         // 足の運びの間は、脚が床と体の間でどれだけ重さを受け持つかが姿勢で変わり、骨盤が目標から数 cm ずれたまま止まる

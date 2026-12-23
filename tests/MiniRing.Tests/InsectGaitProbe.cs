@@ -202,7 +202,7 @@ public sealed class InsectGaitProbe
                 var p = game.World.GetState(f.Parts.Pelvis);
                 var body = new Vector2(p.Position.X, p.Position.Z);
                 var off = Enumerable.Range(0, f.Cpg!.Count).Select(l => Vector2.Distance(f.Cpg.HomeOf(l, body, 0f), new Vector2(game.World.GetState(f.LegToeBody(l)).Position.X, game.World.GetState(f.LegToeBody(l)).Position.Z)) / f.LegLength);
-                text.AppendLine().Append(CultureInfo.InvariantCulture, $"  {t:0.0} steps {f.Cpg.Steps} active {f.Cpg.Active} v {p.LinearVelocity.Length():0.00} up {f.Uprightness:0.00} yaw {BodyFrame.YawOf(Vector3.Transform(Vector3.UnitZ, p.Orientation), 0f):0.00} off {string.Join(" ", off.Select(x => x.ToString("0.00", CultureInfo.InvariantCulture)))}");
+                text.AppendLine().Append(CultureInfo.InvariantCulture, $"  {t:0.0} steps {f.Cpg.Steps} active {f.Cpg.Active} v {p.LinearVelocity.Length():0.00} up {f.Uprightness:0.00} head {f.HeadPosition.Y + f.HalfExtents.Head.Y - BoxingGame.RingSurfaceHeight:0.00} back {p.Position.Y - BoxingGame.RingSurfaceHeight:0.00} yaw {BodyFrame.YawOf(Vector3.Transform(Vector3.UnitZ, p.Orientation), 0f):0.00} off {string.Join(" ", off.Select(x => x.ToString("0.00", CultureInfo.InvariantCulture)))}");
             }
         }
 

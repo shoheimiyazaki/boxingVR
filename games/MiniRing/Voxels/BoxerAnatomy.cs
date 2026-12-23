@@ -92,6 +92,18 @@ public static class BoxerAnatomy
     /// <summary>竹（試し斬りの的: docs/TAMESHIGIRI.md）。物性は <see cref="MaterialTable.Bamboo"/>。</summary>
     public const byte Bamboo = 39;
 
+    /// <summary>銃の鋼（黒い表面処理をした鋼: docs/FIREARMS.md）。物性は <see cref="MaterialTable.Iron"/> と同じで、色だけ暗い。</summary>
+    public const byte GunSteel = 40;
+
+    /// <summary>銃の樹脂（握り・枠・先台）。物性は <see cref="MaterialTable.Polymer"/>。</summary>
+    public const byte Polymer = 41;
+
+    /// <summary>真鍮（薬莢）。物性は <see cref="MaterialTable.Brass"/>。</summary>
+    public const byte Brass = 42;
+
+    /// <summary>金属（鉄・銃の鋼・真鍮）か: 音・火花の扱いが同じ材質。</summary>
+    public static bool IsMetal(byte material) => material is Iron or GunSteel or Brass;
+
     /// <summary>唇（顔の口の色の部位。皮膚と同じ強さ・密度・組織なので、試合の物理は変わらない。色だけ肌の色から赤みへ寄せる）。</summary>
     public const byte Lip = 21;
 
@@ -178,6 +190,9 @@ public static class BoxerAnatomy
         new VoxelMaterial("mortar", VoxelTissue.Solid, MaterialTable.MortarToughness, false, Rgb(0.76f, 0.74f, 0.68f), Rgb(0.8f, 0.78f, 0.72f), Stainable: 0.5f, Mechanics: MaterialTable.Mortar),
         new VoxelMaterial("plasma", VoxelTissue.Solid, MaterialTable.PlasmaToughness, false, new Vector4(0.92f, 0.97f, 1f, 0.5f), new Vector4(0.45f, 0.82f, 1f, 0.5f), Stainable: 0f, Mechanics: MaterialTable.Plasma),
         new VoxelMaterial("bamboo", VoxelTissue.Solid, MaterialTable.BambooToughness, false, Rgb(0.86f, 0.8f, 0.5f), Rgb(0.33f, 0.58f, 0.2f), Stainable: 0.4f, Mechanics: MaterialTable.Bamboo),
+        new VoxelMaterial("gun steel", VoxelTissue.Solid, 50f, false, Rgb(0.34f, 0.35f, 0.37f), Rgb(0.13f, 0.135f, 0.15f), Stainable: 0.5f, Mechanics: MaterialTable.Iron),
+        new VoxelMaterial("polymer", VoxelTissue.Solid, MaterialTable.PolymerToughness, false, Rgb(0.2f, 0.2f, 0.19f), Rgb(0.075f, 0.078f, 0.072f), Stainable: 0.5f, Mechanics: MaterialTable.Polymer),
+        new VoxelMaterial("brass", VoxelTissue.Solid, 30f, false, Rgb(0.83f, 0.63f, 0.25f), Rgb(0.88f, 0.68f, 0.28f), Stainable: 0.4f, Mechanics: MaterialTable.Brass),
     ]);
 
     /// <summary>腰のゴム: 骨盤の外形の上からこの高さ（正規化 Y）より上。</summary>
@@ -553,6 +568,11 @@ public static class BoxerAnatomy
             return shirt; // 胴と上腕（半袖）
         }
 
+        if (outfit is { Shirt: { } sleeve, LongSleeves: true } && kind == BodyPartKind.Forearm)
+        {
+            return sleeve;
+        }
+
         if (outfit.Trousers is { } trousers && (kind is BodyPartKind.Pelvis or BodyPartKind.Thigh || (kind == BodyPartKind.Shin && n.Y >= BootTopAt)))
         {
             return trousers; // 腰から靴の上まで
@@ -781,8 +801,9 @@ public static class BoxerAnatomy
 /// </summary>
 public sealed record Outfit
 {
-    private Outfit(byte trunks, byte? shirt = null, byte? trousers = null)
+    private Outfit(byte trunks, byte? shirt = null, byte? trousers = null, bool longSleeves = false)
     {
+        LongSleeves = longSleeves;
         Trunks = trunks;
         Shirt = shirt;
         Trousers = trousers;
@@ -791,13 +812,19 @@ public sealed record Outfit
     /// <summary>シャツの材質（胴と上腕）。無ければ裸。</summary>
     public byte? Shirt { get; }
 
+    /// <summary>シャツの袖が手首まであるか。</summary>
+    public bool LongSleeves { get; }
+
     /// <summary>ズボンの材質（腰から靴の上まで）。無ければトランクス。</summary>
     public byte? Trousers { get; }
 
     /// <summary>店員: 白いシャツと黒いズボン。</summary>
     public static Outfit Waiter { get; } = new(BoxerAnatomy.RedTrunks, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers);
 
-    /// <summary>客（野次馬）: 緑のシャツと黒いズボン。</summary>
+    /// <summary>長袖のシャツか上着の人（色は <see cref="Clothes"/> が染める）。</summary>
+    internal static Outfit WaiterLongSleeved { get; } = new(BoxerAnatomy.RedTrunks, BoxerAnatomy.WhiteShirt, BoxerAnatomy.DarkTrousers, longSleeves: true);
+
+    /// <summary>客: 緑のシャツと黒いズボン。</summary>
     public static Outfit Casual { get; } = new(BoxerAnatomy.BlueTrunks, BoxerAnatomy.GreenShirt, BoxerAnatomy.DarkTrousers);
 
     /// <summary>トランクスの材質（<see cref="BoxerAnatomy.RedTrunks"/> か <see cref="BoxerAnatomy.BlueTrunks"/>）。</summary>

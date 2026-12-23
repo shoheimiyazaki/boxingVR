@@ -86,7 +86,7 @@
     { "Model": "curtain", "Position": [-0.75, 1.0, 3.84], "Yaw": 180, "Scale": 1.04 },
     { "Model": "curtain", "Position": [-7.2, 1.0, 3.84], "Yaw": 0, "Scale": 1.04 },
     { "Model": "neon-diner", "Position": [-3.95, 3.05, 4.0], "Yaw": 180, "Scale": 0.62, "Glow": 4 },
-    { "Model": "grandfather-clock", "Position": [0.4, 0, 3.72], "Yaw": 180 },
+    { "Model": "grandfather-clock", "Position": [-1.45, 0, 3.72], "Yaw": 180 },
     { "Model": "plant-tall", "Position": [7.5, 0, 3.6] },
     { "Model": "wine-barrel", "Position": [-7.5, 0, 0.9] },
     { "Model": "wine-barrel", "Position": [-7.5, 0, -0.1] },

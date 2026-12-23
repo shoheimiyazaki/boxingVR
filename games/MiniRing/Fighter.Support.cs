@@ -63,7 +63,7 @@ public sealed partial class Fighter
     private void RecordSupportForce(Vector3 impulse) => _supportForce += impulse;
 
     /// <summary>床から <see cref="FighterTuning.SupportContactGap"/> 以内にある部位の箱の角を集めて、支持多角形を作る。</summary>
-    private void GatherSupport(float groundY, bool grounded)
+    private void GatherSupport(float groundY, bool grounded, float dt)
     {
         _support.Clear();
         _limbs.Clear();
@@ -155,6 +155,7 @@ public sealed partial class Fighter
             }
         }
 
+        GatherSeat(dt);
         _support.Build();
         _limbs.Build();
         _feet.Build();
@@ -259,7 +260,7 @@ public sealed partial class Fighter
     /// </summary>
     private void LimitToSupport(float groundY, bool grounded, float dt)
     {
-        GatherSupport(groundY, grounded);
+        GatherSupport(groundY, grounded, dt);
         var c = CenterOfMass;
         if (CarriedLoad > 0f)
         {
@@ -341,7 +342,7 @@ public sealed partial class Fighter
 
         var torque = _supportTorque / dt;
         var force = _supportForce / dt;
-        var normal = MathF.Max(1e-3f, MathF.Max(0f, force.Y) + (SupportedLegMass * -_world.Gravity.Y));
+        var normal = MathF.Max(1e-3f, MathF.Max(0f, force.Y) + (SupportedLegMass * -_world.Gravity.Y) + _seatLoad); // 座面が受けている重さも、体を起こすのに使える
         var horizontal = new Vector2(force.X, force.Z);
         var friction = _tuning.SoleFriction * normal;
         if (horizontal.Length() > friction)

@@ -412,6 +412,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _recentSevers.Clear();
         _plasmaBurns.Clear();
         _plasmaClashes.Clear();
+        _shots.Clear();
+        _firearmEvents.Clear();
+        _bulletHits.Clear();
         RecentSupplies.Clear();
         RecentRegrowths.Clear();
         _recentEliminations.Clear();
@@ -697,6 +700,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         ResolveWeapons();
         ResolveSiteBlows();
         ResolvePlasma(dt);
+        ResolveFirearms(dt);
         SplitDisconnectedWeapons();
         SettleThings(dt);
         ResolveKicks();
@@ -879,6 +883,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         self.ApplyControl(Brace(self, command), dt);
+        NoteFirearmCommand(self, command.Firearm);
         SyncGripHands(self); // 握り・放し・滑らせが決まった後の手の所へ、握る拳の格子を
         StepProfile.End(StepProfile.Slot.DriveFighter, driveStart);
     }
@@ -1396,6 +1401,16 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     /// <summary>
+    /// 削る量（試合のセル 1 個の肉 = 1）を <paramref name="victim"/> のセルの数へ直す比: セルの体積の比の逆数。同じエネルギーが壊す体積は、体をどの粗さのセルで
+    /// 表しても同じ（顔の層の <see cref="FaceLayer.CellVolumeRatio"/> と同じ換算）。選手は試合と同じ粗さなので 1、1 辺 2 倍の会場の NPC は 1/8。
+    /// </summary>
+    private float CarveCellRatio(Fighter victim)
+    {
+        var ratio = _tuning.VoxelSize / victim.Tuning.VoxelSize;
+        return ratio * ratio * ratio;
+    }
+
+    /// <summary>
     /// ボクセルの体を削る: ダメージに比例した量を、拳の進む向きへ掘る。削れたボクセルは破片と血しぶきになって飛ぶ。
     /// 腕・脚の骨が断たれたら、そこから先が落ちる。臓器が半分以上壊れたら死ぬ。
     /// </summary>
@@ -1421,7 +1436,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _chips.Clear();
         _chunks.Clear();
         _cutFaces.Clear();
-        var result = body.Impact(victimBody, point, direction, carve ?? (damage * _tuning.CarvePerDamage), chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
+        var budget = (carve ?? (damage * _tuning.CarvePerDamage)) * CarveCellRatio(victim);
+        var result = body.Impact(victimBody, point, direction, budget, chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
         if (result is { Part: var struck } && _cutFaces.Count > 0)
         {
             _wounds.Add(struck, _cutFaces); // えぐれた穴の断面も、欠片と同じく白から冷めていく
@@ -2010,6 +2026,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _world?.Dispose();
         _weapons.Clear(); // 武器は世界ごと消える
         _plasmaGripped.Clear();
+        _bullets.Clear(); // 飛んでいる弾も、銃の指令も世界と一緒に捨てる
+        _firearmCommands.Clear();
+        _smoke.Clear();
+        _tracers.Clear();
         _connectedAt.Clear();
         EndBreakActions(); // 休みの小物・入力元も世界と一緒に捨てる
         _recentCuts.Clear();
@@ -2429,8 +2449,13 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     /// <summary>ボットに倒れた相手への攻めを足す（武器を握る側は、その武器の長さ・握りで）。</summary>
-    private static Bots.GroundStriker GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
+    private static IFighterControl GroundStriking(IFighterControl bot, Fighter self, Bots.BotStyle style, MiniRing.Weapons.WeaponKind? weapon, bool twoHanded, int seed)
     {
+        if (bot is Bots.DisarmedFallback { Armed: Bots.GunBot })
+        {
+            return bot; // 銃のボットは、倒れた相手にも同じ狙いで撃つ（MayStrikeDowned）
+        }
+
         var tool = Bots.GroundTool.Fist;
         var club = false;
         if (weapon is { } kind && !MiniRing.Weapons.Weapon.IsWorn(kind))
@@ -2570,8 +2595,15 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 switching, switchStyle.ClubRange, twoHanded),
         MiniRing.Weapons.WeaponKind.WoodenClub when twoHanded => Bots.ClubBot.FromStyle(style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), seed),
         MiniRing.Weapons.WeaponKind.IronSword or MiniRing.Weapons.WeaponKind.WoodenClub => Bots.FormSwordsman.Bot(weapon!.Value, seed, self.ArmReach, _tuning, style ?? Bots.WeaponCatalog.Textbook(weapon!.Value), MiniRing.Weapons.Weapon.CoverRadiusOf(MiniRing.Weapons.HandWears.Kind(wear)) / self.ArmReach),
+        // 銃: 失えば（落とした・銃身が折れて放した）拳で戦う。
+        { } gunKind when MiniRing.Weapons.Weapon.IsFirearm(gunKind) =>
+            Gunner(style ?? Bots.WeaponCatalog.Textbook(gunKind), seed),
         _ => null,
     };
+
+    /// <summary>銃のボット。残った長さで捨てるかは教科書の値（銃は長さでなく銃身が無事かで決めるので 0）。</summary>
+    private static Bots.DisarmedFallback Gunner(Bots.WeaponStyle style, int seed) =>
+        new(new Bots.GunBot(style.Gun ?? new Bots.GunStyle(), seed), Bots.BotCatalog.Create(Bots.DisarmedFallback.FistStyle, seed), style.KeepReach);
 
     public FighterSense CpuSense => ArmedSense(Cpu, Player);
 
@@ -2637,6 +2669,25 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 sink.Add(StateGroup.WeaponHand, hand, 1, weapon.Hands[i].Body.Grid.Version);
                 hand++;
             }
+        }
+
+        // 銃の仕掛けと飛んでいる弾。銃が無ければ何も足さない（銃の無い試合のチェックサムは変わらない）。
+        for (var i = 0; i < _weapons.Count; i++)
+        {
+            if (_weapons[i].Firearm is { } firearm)
+            {
+                sink.Add(StateGroup.Firearm, i, 0, firearm.Rounds);
+                sink.Add(StateGroup.Firearm, i, 1, firearm.Chambered ? 1f : 0f);
+                sink.Add(StateGroup.Firearm, i, 2, firearm.Shots);
+                sink.Add(StateGroup.Firearm, i, 3, firearm.Action);
+            }
+        }
+
+        for (var i = 0; i < _bullets.Count; i++)
+        {
+            sink.Add(StateGroup.Bullet, i, 0, _bullets[i].Position.X);
+            sink.Add(StateGroup.Bullet, i, 1, _bullets[i].Position.Y);
+            sink.Add(StateGroup.Bullet, i, 2, _bullets[i].Position.Z);
         }
 
         sink.Add(StateGroup.Match, 0, 0, PlayerWins);

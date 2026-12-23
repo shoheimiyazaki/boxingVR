@@ -713,6 +713,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                                 $"site sound at {time:0.00} s (video {at:0.00} s): {cue.Sound.Kind} {MiniRing.Voxels.BoxerAnatomy.Palette[cue.Sound.Material].Name} {cue.Sound.Mass:0.0} kg {cue.Sound.Energy:0} J loudness {cue.Loudness:0.00} heard {cue.Heard:0.00} at {cue.Place?.Distance ?? 0f:0.0} m pan {cue.Place?.Pan ?? 0f:0.00}"));
                         }
 
+                        foreach (var cue in audioOn ? GunAudio.Gather(game) : [])
+                        {
+                            Mix(audio, cue.Synthesize(step), at, 1f);
+                        }
+
                         // 骨が折れた（肉でぶら下がる）: 画面に出し、記録に残す（どの打撃で・どこが折れたか、動画のどこを見ればよいか）。
                         foreach (var broken in game.BrokenBones)
                         {
@@ -1291,6 +1296,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         MiniRing.Weapons.WeaponKind.Bat => "バット",
         MiniRing.Weapons.WeaponKind.IronSword => "剣",
         MiniRing.Weapons.WeaponKind.Lightsaber => "ライトセーバー",
+        { } k when MiniRing.Weapons.FirearmCatalog.Find(k) is { } gun => gun.Name,
         _ => null,
     };
 
@@ -1360,7 +1366,9 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         var length = matchRules is { } r
             ? string.Create(CultureInfo.InvariantCulture, $"{r.Rounds} R × {r.RoundSeconds:0.#} s{(r.CountsDowns ? "" : "  ·  ダウンなし")}")
             : untilKo ? string.Create(CultureInfo.InvariantCulture, $"K.O. まで（上限 {seconds:0} s）") : string.Create(CultureInfo.InvariantCulture, $"{seconds:0} s");
-        var rulesText = $"{_org.Name}  ·  {length}  ·  {(referee ? "レフェリーあり" : "レフェリーなし")}";
+        // 銃は団体の試合には出ない（docs/FIREARMS.md §7）: 団体を指定していなければ、既定の団体の名前を付けない。
+        var firearm = new[] { redWeapon, blueWeapon }.Any(w => w is { } kind && MiniRing.Weapons.Weapon.IsFirearm(kind));
+        var rulesText = $"{(org is null && firearm ? "自由対戦" : _org.Name)}  ·  {length}  ·  {(referee ? "レフェリーあり" : "レフェリーなし")}";
         var tool = Environment.GetCommandLineArgs().Skip(1).FirstOrDefault(a => !a.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) ?? "video";
         return new TestBoutInfo(tool, Corner(red, redCharacter, redWear, redWeapon), Corner(blue, blueCharacter, blueWear, blueWeapon), rulesText, seed, speed);
     }
