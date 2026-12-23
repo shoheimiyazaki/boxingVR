@@ -135,6 +135,17 @@ internal static class FirearmShapes
 
     public static FirearmShape AntiMaterielRifle { get; } = BuildAntiMaterielRifle();
 
+    /// <summary>手に握った散弾 3 発（真鍮の底と、樹脂の筒。横に並ぶ）。</summary>
+    public static FirearmShape LooseShells { get; } = new FirearmShape((-0.011f, 0.011f), (-0.03f, 0.03f), 0.033f, 0.0045f)
+        .Add(Magazine, BoxerAnatomy.RedTrunks, p => InShell(p))
+        .Add(Magazine, Brass, p => p.Y < -0.016f && InShell(p));
+
+    private static bool InShell(Vector3 p)
+    {
+        var z = p.Z - (0.022f * Math.Clamp(MathF.Round(p.Z / 0.022f), -1f, 1f));
+        return (p.X * p.X) + (z * z) <= 0.0105f * 0.0105f;
+    }
+
     public static FirearmShape Of(WeaponKind kind) => kind switch
     {
         WeaponKind.Pistol => Pistol,

@@ -64,6 +64,9 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     private const float AlignSeconds = 0.35f;
     private const float ShakeSeconds = 0.4f;
 
+    /// <summary>握った弾の次の 1 発を、指先へ送る時間 [s]。</summary>
+    private const float NextRoundSeconds = 0.45f;
+
     // ── 反動の間の手（2026-12-23）: 人の筋肉は、押されてから力を足すまでに 0.1 秒ほどかかる（伸張反射〜随意の反応）。その間、手と手首は今ある所を保つだけで、
     // 狙いへ押し戻さない。跳ねの大きさは、銃の力積・質量・銃身の高さと腕の重さから出る（種類ごとの値は無い）。
     private const float ReflexSeconds = 0.1f;
@@ -108,6 +111,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     private (Vector3 Grip, Quaternion Turn) _effort = (Vector3.Zero, Quaternion.Identity);
     private float _brace;
     private float _unsteady;
+    private int _roundsIn;
     private (Vector3 Grip, Quaternion Turn)? _carried;
 
     /// <summary>今の段。</summary>
@@ -181,7 +185,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             if (braced)
             {
                 grip = ShoulderGrip(spec, sense, side, orientation);
-                head = new Vector3(side * 0.075f, -0.05f, 0.05f); // 頬を銃床へ: 目を照準の線へ下ろす
+                head = new Vector3(side * 0.075f, -0.015f, 0.07f); // 頬を銃床へ寄せる。頭を下げてしゃがむと、引けた腰を足が追って、撃たなくても後ろへ歩き続けた（25 cm/s）
             }
         }
         else
@@ -511,6 +515,12 @@ public sealed class GunHandling(float recoilControl = 0.5f)
                 break;
         }
 
+        if (Reloading == Stage.Insert && next == Stage.Insert && gun.Rounds > _roundsIn)
+        {
+            (_there, _clock) = (-NextRoundSeconds, 0f); // 1 発入った: 口の外へ引いて、手の中の次の弾を指先へ送ってから入れ直す
+        }
+
+        _roundsIn = gun.Rounds;
         if (next == Reloading && Reloading != Stage.None && _clock > StageTimeout)
         {
             next = Reloading is Stage.Regrip or Stage.Close ? Reloading : gun.MagazineIn && !tube ? (gun.Chambered || !spec.HasBolt ? Stage.Regrip : Stage.Charge) : Stage.Fetch;
@@ -555,7 +565,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
                 // まず口の外（弾倉は下、散弾は下の手前）へ運び、そろったら押し込む。
                 var port = Seen(spec.LoadPort);
                 var below = Seen(spec.LoadPort + spec.LoadFrom);
-                _there = _there > 0f || Vector3.Distance(fist, below) < 0.05f ? _there + dt : 0f;
+                _there = _there != 0f || Vector3.Distance(fist, below) < 0.05f ? _there + dt : 0f;
                 var lined = _there > AlignSeconds;
                 return (Toward(fist, lined ? port + ((port - below) * 0.25f) : below, dt, lined ? PushPace : CarryPace), OffAction.Free, true);
             }

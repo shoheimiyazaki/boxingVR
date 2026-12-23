@@ -24,6 +24,7 @@ public sealed class Firearm
     private readonly VoxelVolume?[] _volumes = new VoxelVolume?[3];
     private readonly VoxelVolume?[] _loaded;
     private readonly int[] _chamberOf;
+    private VoxelGrid? _shells;
     private int _barrelVersion = -1;
     private bool _barrelIntact = true;
 
@@ -78,6 +79,15 @@ public sealed class Firearm
 
     /// <summary>空いた手が持っている物。</summary>
     public CarriedAmmo Carried { get; internal set; }
+
+    /// <summary>空いた手の中の数（ばらの弾は何発かまとめて握る）。</summary>
+    public int InHand { get; internal set; }
+
+    /// <summary>1 発入れた手が、まだ口の所にある（いったん離すまで、次は入らない）。</summary>
+    internal bool AtPort { get; set; }
+
+    /// <summary>手の中の物が無くなる。</summary>
+    internal void Drop() => (Carried, InHand) = (CarriedAmmo.None, 0);
 
     /// <summary>前の歩に、開閉の指が押されていた（薬室へ直に込める銃は、押し直すたびに開く・閉じる）。</summary>
     internal bool ReleaseHeld { get; set; }
@@ -252,6 +262,11 @@ public sealed class Firearm
         draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Action), VoxelVolume.CellToWorld(grid, back * gridToWorld)));
         if (Spec.Feed == FeedKind.Tube)
         {
+            if (magazineAt is { } shells && InHand > 0)
+            {
+                draws.Add(LooseShells(InHand, shells));
+            }
+
             return;
         }
 
@@ -266,7 +281,7 @@ public sealed class Firearm
 
             if (magazineAt is { } round)
             {
-                draws.Add(new VoxelVolumeDraw(Loaded(grid, 1), VoxelVolume.CellToWorld(grid, round)));
+                draws.Add(new VoxelVolumeDraw(Loaded(grid, Math.Max(1, InHand)), VoxelVolume.CellToWorld(grid, round)));
             }
         }
         else if (MagazineIn)
@@ -277,6 +292,16 @@ public sealed class Firearm
         {
             draws.Add(new VoxelVolumeDraw(Volume(grid, FirearmPart.Magazine), VoxelVolume.CellToWorld(grid, held)));
         }
+    }
+
+    /// <summary>手に握った散弾 <paramref name="count"/> 発（筒へ込める銃。銃の格子には弾の形が無いので、別の小さな格子で描く）。</summary>
+    private VoxelVolumeDraw LooseShells(int count, Matrix4x4 at)
+    {
+        _shells ??= FirearmShapes.LooseShells.Build();
+        var (w, h, d) = (_shells.Dimensions.X, _shells.Dimensions.Y, _shells.Dimensions.Z);
+        var volume = _loaded[count] ??= new VoxelVolume(w, h, d);
+        volume.Sync(_shells, 1, (_, color, x, y, z) => z * FirearmSpec.Handful / d < count ? color : VoxelVolume.Hidden);
+        return new VoxelVolumeDraw(volume, VoxelVolume.CellToWorld(_shells, Matrix4x4.CreateTranslation(RoundCenter) * at));
     }
 
     /// <summary>動く部品の、作ったときの位置からの動き（ローカル）: 後ろへ滑るか、軸のまわりに開く。回転弾倉は、撃った後に 1 発分回る。</summary>

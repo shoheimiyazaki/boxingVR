@@ -751,9 +751,18 @@ public sealed partial class BoxingGame
         var strength = Math.Clamp(wound.Removed.Count / 40f, 0.15f, 1f);
         _chips.Clear();
         _chunks.Clear();
-        AddChips(target.Body, wound.Removed, -wound.Direction, wound.Direction, _tuning.ChipSpeed * (0.6f + strength));
+        Eject(target.Body, wound, energy, strength);
         SpawnDebris(_chips, wound.Point, wound.Direction, strength, attacker: null, recoil: Vector3.Zero);
-        SpawnChunks(_chunks, Vector3.Zero);
+        SpawnChunks(_chunks, Vector3.Zero, WetHeat);
+        foreach (var chunk in _chunks)
+        {
+            var wet = chunk.Cells.Count(c => target.Body.Grid.Palette[c.Material].Tissue is VoxelTissue.Flesh or VoxelTissue.Organ);
+            if (wet > 0)
+            {
+                _blood.Splash(chunk.Position, chunk.Velocity * 1.4f, wet * target.Body.Grid.CellVolume * BloodPerFleshVolume);
+            }
+        }
+
         var grains = new ShatterGrain[wound.Removed.Count];
         for (var i = 0; i < grains.Length; i++)
         {
@@ -762,6 +771,81 @@ public sealed partial class BoxingGame
 
         _recentShatters.Add(new ShatterEvent(wound.Point, grains, false));
     }
+
+    /// <summary>
+    /// 千切れた組織の飛び方: 残したエネルギーの一部（<see cref="EjectaShare"/>）を勢いにして、入口の側は後ろへ、残りは弾の進む向きへ噴き出す。
+    /// 速さは √(2E/m) なので、軽い傷の欠片は速く少なく、大きな傷は塊が大量に飛ぶ。
+    /// </summary>
+    private void Eject(VoxelBody body, BulletWound wound, float energy, float strength)
+    {
+        var mass = 0f;
+        var palette = body.Grid.Palette;
+        foreach (var cell in wound.Removed)
+        {
+            mass += palette[cell.Material].MechanicsOrDefault.Density * body.Grid.CellVolume;
+        }
+
+        var density = energy / (wound.Removed.Count * body.Grid.CellVolume);
+        var slow = _tuning.ChipSpeed * (0.6f + strength);
+        var pace = Math.Clamp(MathF.Sqrt(2f * EjectaShare * energy / MathF.Max(1e-3f, mass)), slow, EjectaMost * strength + slow);
+        var along = Vector3.Transform(wound.Direction, Quaternion.Conjugate(_world.GetState(body.BodyId).Orientation));
+        var (near, far) = (float.MaxValue, float.MinValue);
+        foreach (var cell in wound.Removed)
+        {
+            var d = Vector3.Dot(cell.LocalCenter, along);
+            (near, far) = (MathF.Min(near, d), MathF.Max(far, d));
+        }
+
+        var entry = near + (EntryShare * (far - near));
+        AddChips(body, [.. wound.Removed.Where(c => Vector3.Dot(c.LocalCenter, along) <= entry)], -wound.Direction, Vector3.Zero, 0.5f * pace, density);
+        AddChips(body, [.. wound.Removed.Where(c => Vector3.Dot(c.LocalCenter, along) > entry)], wound.Direction, wound.Direction, pace, density);
+    }
+
+    /// <summary>
+    /// 塊 <paramref name="groups"/> を、エネルギーの密度 <paramref name="density"/> で決まる大きさの破片（<see cref="Ballistics.PieceSize"/>）へ割る: 塊の中に等間隔に選んだ種のうち、
+    /// いちばん近い種の破片になる。セル 1 個より小さくは割らない。
+    /// </summary>
+    private static List<List<int>> Shattered(VoxelGrid grid, IReadOnlyList<RemovedVoxel> removed, List<List<int>> groups, float density)
+    {
+        var pieces = new List<List<int>>();
+        foreach (var group in groups)
+        {
+            var size = Ballistics.PieceSize(grid.Palette[removed[group[0]].Material], density);
+            var count = Math.Clamp((int)MathF.Round(group.Count * grid.CellVolume / (size * size * size)), 1, group.Count);
+            var first = pieces.Count;
+            for (var p = 0; p < count; p++)
+            {
+                pieces.Add([]);
+            }
+
+            foreach (var i in group)
+            {
+                var (best, least) = (0, float.MaxValue);
+                for (var p = 0; p < count; p++)
+                {
+                    var d = Vector3.DistanceSquared(removed[i].LocalCenter, removed[group[(int)((long)p * group.Count / count)]].LocalCenter);
+                    (best, least) = d < least ? (p, d) : (best, least);
+                }
+
+                pieces[first + best].Add(i);
+            }
+        }
+
+        pieces.RemoveAll(p => p.Count == 0);
+        return pieces;
+    }
+
+    /// <summary>弾で千切れた塊の断面が光っている時間 [s]（濡れた組織なので、打撃の欠片より早く元の色へ戻る）。</summary>
+    private const float WetHeat = 0.06f;
+
+    /// <summary>残したエネルギーのうち、飛び散る組織の勢いになる割合（見た目だけ）。</summary>
+    private const float EjectaShare = 0.03f;
+
+    /// <summary>飛び散る組織の速さの上限 [m/s]（大きな傷のとき。これより速いと目に見えない）。</summary>
+    private const float EjectaMost = 9f;
+
+    /// <summary>傷の深さのうち、入口の側へ跳ね返る所の割合。</summary>
+    private const float EntryShare = 0.12f;
 
     private void NoteBullet(BulletHit hit)
     {
