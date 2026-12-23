@@ -26,7 +26,7 @@ public sealed class ClawMotion
 
     public HandCommand Read(Hand hand, bool pressed, bool sweep, in FighterSense sense, Vector3 aimWorld, float dt,
         float drive = 0.31f, float windup = 1f, bool draw = false, ClawCylinder? cylinderWorld = null,
-        float load = ClawStroke.DefaultLoad, float recover = ClawStroke.DefaultRecover, bool track = false)
+        float load = ClawStroke.DefaultLoad, float recover = ClawStroke.DefaultRecover, bool track = false, float floorGap = 0f)
     {
         var start = pressed && !_pressed && _stroke is null;
         if (start)
@@ -47,7 +47,7 @@ public sealed class ClawMotion
         {
             Swing = 0f;
             Driving = false;
-            return ClawStroke.Guard(hand, sense.ArmReach).ToCommand(hand);
+            return OffFloor(ClawStroke.Guard(hand, sense.ArmReach), sense, floorGap).ToCommand(hand);
         }
 
         Swing = stroke.Swing(_elapsed);
@@ -64,7 +64,11 @@ public sealed class ClawMotion
             _stroke = null;
         }
 
-        return new ClawSegment(self.WorldToLocal(_origin.LocalToWorld(blade.Root)), self.WorldToLocal(_origin.LocalToWorld(blade.Tip)),
-            self.InverseRotate(_origin.Rotate(blade.Normal))).ToCommand(hand);
+        return OffFloor(new ClawSegment(self.WorldToLocal(_origin.LocalToWorld(blade.Root)), self.WorldToLocal(_origin.LocalToWorld(blade.Tip)),
+            self.InverseRotate(_origin.Rotate(blade.Normal))), sense, floorGap).ToCommand(hand);
     }
+
+    /// <summary>刃を床から <paramref name="gap"/> [腕の長さ] より上に保つ（0 以下・床が分からなければそのまま）。</summary>
+    private static ClawSegment OffFloor(in ClawSegment blade, in FighterSense sense, float gap) =>
+        gap > 0f && sense.SelfFloor is { } floor ? blade.Above(floor + (gap * sense.ArmReach) - sense.Self.Origin.Y) : blade;
 }

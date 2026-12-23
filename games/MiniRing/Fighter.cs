@@ -107,7 +107,7 @@ public sealed partial class Fighter
     /// そこで頭打ちになってバネとして働かず、頭が可動域の端まで倒れたまま戻らない。
     /// </summary>
     private const float NeckServoMaxSpeed = 35.75f;
-    private readonly float _standHeight;
+    private float _standHeight; // 生成の間だけ書き換わる（SprawlLegs）
 
     /// <summary>
     /// 立った時の頭と骨盤の高さの差。股から折る角度（ヒップヒンジ）を決める胴の長さ
@@ -228,7 +228,8 @@ public sealed partial class Fighter
             _rest[leg.Toe] = RestJoint.Of(world, null, leg.Heel, leg.Toe, ball, ball);
         }
         _legMass = _legBodies.Sum(world.GetMass);
-        if (_tuning.Locomotion is { FootContactHz: > 0f } layer)
+        var footContactHz = _tuning.Locomotion?.FootContactHz ?? (_cpg is null ? 0f : _tuning.Cpg.FootContactHz);
+        if (footContactHz > 0f)
         {
             // 足裏の部品の近道（<see cref="Locomotion.LocomotionTuning.FootContactHz"/>）: 体重を受ける軽い足の箱の沈みを足の裏の肉の厚み程度にする。層を使う体にだけ入れる（既定の体は変えない）。
             // 接触のばねは質量によらない固さ（= 質量 × ω² の力の固さ）なので、軽いつま先の箱は同じ Hz だと同じ荷重でずっと深く沈む。足裏の固さ（面積あたりの力の固さ）を
@@ -241,9 +242,14 @@ public sealed partial class Fighter
                 // （面積比で換算すると 0.4 倍の固さになり、体重の 1/6 で約 60 mm 沈んで、足の部品が指令した床の力を出せない: docs/plans/GAIT_SPIKE.md §12）。
                 var areaRatio = leg.Coxa.HasValue ? 1f : toeHalf.X * toeHalf.Z / (heelHalf.X * heelHalf.Z);
                 var ratio = (world.GetMass(leg.Heel) / world.GetMass(leg.Toe)) * areaRatio;
-                world.SetContactFrequency(leg.Heel, layer.FootContactHz);
-                world.SetContactFrequency(leg.Toe, layer.FootContactHz * MathF.Sqrt(ratio));
+                world.SetContactFrequency(leg.Heel, footContactHz);
+                world.SetContactFrequency(leg.Toe, footContactHz * MathF.Sqrt(ratio));
             }
+        }
+
+        if (_cpg is not null && _tuning.Locomotion is null)
+        {
+            StiffenLegChains(_tuning.Cpg.ChainHz);
         }
 
         if (_tuning.Locomotion is { } stack)
@@ -302,7 +308,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 165; // 165: 脳の働きの不足が、釣り合いの感じ方・とっさの立て直しを落とし、崩れかけに気づいて踏ん張る（Fighter.BrainBalance.cs）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 166; // 166: 多足の足の運びを昆虫の歩き方へ（張り出した脚・固い股と膝・担ぐ上体を起こす力・走りの速さの捕捉点）。人だけの試合は同じ。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -514,6 +520,11 @@ public sealed partial class Fighter
             var f = _world.GetState(link.Fragment);
             var parentLocal = Vector3.Transform(hold - f.Position, Quaternion.Conjugate(f.Orientation));
             _joints[i] = HumanoidRagdoll.AttachJointAt(_world, kind, link.Fragment, joint.ChildPart, parentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind), JointHz(_tuning, kind));
+            if (_cpg is not null)
+            {
+                _joints[i] = FirmLegJoint(_world, _tuning, _joints[i]); // 虫の脚の膝・足首は、作ったときと同じ固さと可動域へ
+            }
+
             AddLimbServo(kind, link.Fragment, joint.ChildPart);
             var chain = new List<int> { joint.ChildPart };
             if (KindOf(joint.ChildPart) == BodyPartKind.Shin)
@@ -806,6 +817,11 @@ public sealed partial class Fighter
         }
 
         var group = HumanoidRagdoll.AttachJointAt(_world, kind, rest.Parent, child, rest.ParentLocal, rest.ChildLocal, _tuning.TorqueScale, JointHz(_tuning, kind), JointHz(_tuning, kind));
+        if (_cpg is not null)
+        {
+            group = KindOf(rest.Parent) == BodyPartKind.Coxa ? OpenHip(_world, group) : FirmLegJoint(_world, _tuning, group);
+        }
+
         if (index >= 0)
         {
             _joints[index] = group;
@@ -1969,7 +1985,9 @@ public sealed partial class Fighter
             world.SetDynamicPose(id, position, Quaternion.Concatenate(s.Orientation, rotation));
         }
 
-        return new Fighter(world, tuning, name, parts, built, yawRadians, joints, toes, rear);
+        var fighter = new Fighter(world, tuning, name, parts, built, yawRadians, joints, toes, rear);
+        fighter.SprawlLegs();
+        return fighter;
     }
 
     /// <summary>つま先 2 つと、その母指球の蝶番（関節の制限 + サーボ）。T ポーズのまま（回す前）に足す。</summary>
@@ -1987,7 +2005,9 @@ public sealed partial class Fighter
             world.SetName(toe, name + "_" + side + "_toe");
             var hinge = world.AddHinge(foot, toe, FootGeometry.BallOnHeel(heel, pointed), FootGeometry.BallOnToe(heel, pointed), Vector3.UnitX, Vector3.UnitX, frequency: tuning.ToeHingeHz);
             var deg = MathF.PI / 180f;
-            world.AddTwistLimit(foot, toe, HumanoidRagdoll.XAxisTwistBasis, HumanoidRagdoll.XAxisTwistBasis, -60f * deg, 25f * deg, frequency: tuning.ToeStopHz);
+            // 尖った足先は、かかと側の足と 1 本の柱になって体重を受ける（虫の跗節）。人の指の可動域のままだと、体重が乗った柱が根元で折れて横倒しになる（足首の高さで 6 cm 沈む）。
+            var (toeMin, toeMax) = pointed ? (-8f, 8f) : (-60f, 25f);
+            world.AddTwistLimit(foot, toe, HumanoidRagdoll.XAxisTwistBasis, HumanoidRagdoll.XAxisTwistBasis, toeMin * deg, toeMax * deg, frequency: pointed ? tuning.Cpg.ChainHz : tuning.ToeStopHz);
             var servo = world.AddTwistServo(foot, toe, HumanoidRagdoll.XAxisTwistBasis, HumanoidRagdoll.XAxisTwistBasis, 0f,
                 tuning.LegServoHz, 1f, 11.92f, 0f, tuning.ToeMaxTorque * tuning.TorqueScale);
             // 自分の体とはぶつけない（ラグドールの部位どうしと同じ。かかと側とは蝶番で接している）。
@@ -2783,7 +2803,8 @@ public sealed partial class Fighter
         // （脚を失って骨盤で座る体は腰の高さが変わらないので、手を床に着いたままだと立ち直った瞬間に手がマットに触れてダウンに戻り、
         // 座ったまま起き上がれなかった。2026-11-17）。
         var ratio = grounded ? height / StandTargetHeight : 0f;
-        var post = ratio < _tuning.RecoverHeightRatio;
+        // 基節のある脚（虫）は手を着かない: 4 本以上の脚が体を囲んで着いていて支えに足り、長い鎌の腕は床に届かず、届かない目標へ伸ばす力が体を下へ引いた。
+        var post = _cpg is null && ratio < _tuning.RecoverHeightRatio;
         DriveBody(post ? PostOnTheCanvas(command, grounded, height) : command, effort * StirredTone, grounded, height, dt);
 
         // 起き上がる途中（腰がダウンの高さを越えた）か、まだ床か。審判のカウントはどちらでも続く。
@@ -2971,7 +2992,7 @@ public sealed partial class Fighter
         if (Build.FourLegged)
         {
             // 足の部品を積んだ層の体は、基節のサーボの固さを毎歩ここで戻さない（軽い基節は既定の周波数では体重のモーメントを受けられない: StiffenCoxaServos）。
-            var coxaHz = _tuning.Locomotion is { CoxaServoHz: > 0f } stack ? stack.CoxaServoHz : _tuning.LegServoHz;
+            var coxaHz = _tuning.Locomotion is { CoxaServoHz: > 0f } stack ? stack.CoxaServoHz : _tuning.Cpg.CoxaServoHz;
             foreach (var leg in AllLegs())
             {
                 if (leg.Coxa is int root && leg.CoxaServo is int servo)
@@ -2987,17 +3008,25 @@ public sealed partial class Fighter
         var left = t * MathF.Max(0.01f, LegStrength(true)) * KneeKickTorque(true);
         if (!UsesJointDrive && (Changed(0, left) || speedChanged))
         {
-            SetAngularStrength(_legs.LeftHip, _tuning.LegServoHz, _tuning.HipMaxTorque * left, LegServoSpeed);
-            SetTwistStrength(_legs.LeftKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * left, LegServoSpeed);
-            SetTwistStrength(_legParts[Footwork.Rear].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * left);
+            SetAngularStrength(_legs.LeftHip, HipServoFrequency, _tuning.HipMaxTorque * left, LegServoSpeed);
+            SetTwistStrength(_legs.LeftKnee, LegServoFrequency, _tuning.KneeMaxTorque * left, LegServoSpeed);
+            SetTwistStrength(_legParts[Footwork.Rear].ToeServo, LegServoFrequency, _tuning.ToeMaxTorque * left);
+            if (_cpg is not null)
+            {
+                SetTwistStrength(_legs.LeftAnkle, LegServoFrequency, _tuning.AnkleMaxTorque * left); // 後ろの脚（TuneRearLegs）と同じ固さ
+            }
         }
 
         var right = t * MathF.Max(0.01f, LegStrength(false)) * KneeKickTorque(false);
         if (!UsesJointDrive && (Changed(4, right) || speedChanged))
         {
-            SetAngularStrength(_legs.RightHip, _tuning.LegServoHz, _tuning.HipMaxTorque * right, LegServoSpeed);
-            SetTwistStrength(_legs.RightKnee, _tuning.LegServoHz, _tuning.KneeMaxTorque * right, LegServoSpeed);
-            SetTwistStrength(_legParts[Footwork.Lead].ToeServo, _tuning.LegServoHz, _tuning.ToeMaxTorque * right);
+            SetAngularStrength(_legs.RightHip, HipServoFrequency, _tuning.HipMaxTorque * right, LegServoSpeed);
+            SetTwistStrength(_legs.RightKnee, LegServoFrequency, _tuning.KneeMaxTorque * right, LegServoSpeed);
+            SetTwistStrength(_legParts[Footwork.Lead].ToeServo, LegServoFrequency, _tuning.ToeMaxTorque * right);
+            if (_cpg is not null)
+            {
+                SetTwistStrength(_legs.RightAnkle, LegServoFrequency, _tuning.AnkleMaxTorque * right); // 後ろの脚（TuneRearLegs）と同じ固さ
+            }
         }
 
         // 首の筋も頸の脊髄が動かす（絶たれれば頭を支えられず垂れる）。首が折れて外した関節の筋は、もう無い。
@@ -3068,12 +3097,12 @@ public sealed partial class Fighter
         var speed = LegServoSpeed;
         if (_world.HasConstraint(leg.HipServo))
         {
-            SetAngularStrength(leg.HipServo, _tuning.LegServoHz, ReserveServo(region, leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque * strength, allowance, dt), speed);
+            SetAngularStrength(leg.HipServo, HipServoFrequency, ReserveServo(region, leg.HipServo, Parts.Pelvis, leg.Thigh, _tuning.HipMaxTorque * strength, allowance, dt), speed);
         }
 
         if (_world.HasConstraint(leg.KneeServo))
         {
-            SetTwistStrength(leg.KneeServo, _tuning.LegServoHz, ReserveServo(region, leg.KneeServo, leg.Thigh, leg.Shin, _tuning.KneeMaxTorque * strength, allowance, dt), speed);
+            SetTwistStrength(leg.KneeServo, LegServoFrequency, ReserveServo(region, leg.KneeServo, leg.Thigh, leg.Shin, _tuning.KneeMaxTorque * strength, allowance, dt), speed);
         }
 
         _servoSettings[leg.AigisLeft ? 0 : 4] = float.NaN; // 蹴り終えたら SetServoScale が強さを掛け直す
@@ -3457,6 +3486,9 @@ public sealed partial class Fighter
 
         /// <summary>前のステップの足首の目標と実際の差（調べもの用）。</summary>
         public Vector3 LastError { get; set; }
+
+        /// <summary>基節のある脚の、すねと腿の目標の向き（ワールド。調べもの用）。</summary>
+        public (Quaternion Thigh, Quaternion Shin) BendTarget { get; set; }
         public bool HasTarget { get; set; }
 
         /// <summary>直前の歩で膝の制御で動かした（<see cref="LastTarget"/> が膝の目標）。</summary>

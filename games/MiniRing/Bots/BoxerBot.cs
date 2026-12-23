@@ -250,7 +250,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// ボットの判断の仕組みの版。スタイルの値が同じでも、仕組みが変われば同じ入力から違う試合になるので、記録はこの版を持ち、違う版の記録は再生しない。
     /// 変えたら 1 増やし、docs/VERSIONS.md の先頭に 1 行足す。
     /// </summary>
-    public const int LogicVersion = 135; // 135: 脳しんとうが本人の見え（Fighter.Sight）を落とし、読みが遅れ・ぶれる。履歴は docs/VERSIONS.md
+    public const int LogicVersion = 136; // 136: 鎌の目標を床から離す（ClawFloorGap）・オルグドは倒れた相手へ沈まない。人だけの試合は同じ。履歴は docs/VERSIONS.md
     private ClawBot? _claws;
     private readonly HandShape[] _shapes = new HandShape[2];
     private KickTechnique? _kick;

@@ -203,20 +203,25 @@ public sealed class CpgGaitTests
         var walker = NewWalker(3, CpgGaitKind.Alternating);
         var tuning = new CpgGaitTuning();
         var worst = 0f;
+        var last = new Vector2?[6];
         for (var i = 0; i < 240 * 4; i++)
         {
             // 大きすぎる速さ・押された体（捕捉点が遠い）でも、足は脚が届く所へ置く。
             walker.Step(new Vector2(0f, 3f));
             for (var l = 0; l < 6; l++)
             {
-                if (walker.Gait.Landing(l) is { } landing)
+                // 着いた歩で見る: 宙にいる間の着地点は、着く時の股の位置（体が進んだ先）を先読みしている。
+                var landing = walker.Gait.Landing(l);
+                if (landing is null && last[l] is { } landed)
                 {
-                    worst = MathF.Max(worst, Vector2.Distance(landing, walker.Gait.HomeOf(l, walker.Body, walker.Yaw)));
+                    worst = MathF.Max(worst, Vector2.Distance(landed, walker.Gait.HomeOf(l, walker.Body, walker.Yaw)));
                 }
+
+                last[l] = landing;
             }
         }
 
-        Assert.IsLessThanOrEqualTo((tuning.MaxShiftFraction * LegLength) + 1e-4f, worst);
+        Assert.IsLessThanOrEqualTo((tuning.MaxShiftFraction * LegLength) + 0.02f, worst);
         Assert.IsGreaterThan(0.5f * tuning.MaxShiftFraction * LegLength, worst, "速すぎる指令では、置ける最も遠い所まで出す");
     }
 

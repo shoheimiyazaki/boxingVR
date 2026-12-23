@@ -324,9 +324,9 @@ public sealed partial class Fighter
             HumanoidRagdoll.RagdollJoint.LeftShoulder or HumanoidRagdoll.RagdollJoint.RightShoulder => (t.ArmServoHz, 40f * scale),
             HumanoidRagdoll.RagdollJoint.LeftElbow or HumanoidRagdoll.RagdollJoint.RightElbow => (t.ArmServoHz, 30f * scale),
             HumanoidRagdoll.RagdollJoint.Neck => (t.NeckServoHz, t.NeckMaxTorque * scale),
-            HumanoidRagdoll.RagdollJoint.LeftHip or HumanoidRagdoll.RagdollJoint.RightHip => (t.LegServoHz, t.HipMaxTorque * scale),
-            HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee => (t.LegServoHz, t.KneeMaxTorque * scale),
-            HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle => (t.LegServoHz, t.AnkleMaxTorque * scale),
+            HumanoidRagdoll.RagdollJoint.LeftHip or HumanoidRagdoll.RagdollJoint.RightHip => (HipServoFrequency, t.HipMaxTorque * scale),
+            HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee => (LegServoFrequency, t.KneeMaxTorque * scale),
+            HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle => (LegServoFrequency, t.AnkleMaxTorque * scale),
             _ => (0f, t.TrunkRotatorTorque * scale), // 背骨（胴の関節の筋: ばねは DriveRelativeTorso と同じ τ / 可動域）
         };
 

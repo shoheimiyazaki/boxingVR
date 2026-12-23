@@ -10,6 +10,27 @@ public readonly record struct ClawSegment(Vector3 Root, Vector3 Tip, Vector3 Nor
     public static ClawSegment FromWrist(Hand hand, Vector3 wrist, Quaternion rotation)
         => new(wrist, wrist + Vector3.Transform(SickleClawShape.Edge(hand), rotation), Vector3.Transform(Vector3.UnitY, rotation));
 
+    /// <summary>
+    /// 刃の全体が高さ <paramref name="floor"/>（同じ体フレームの Y）より上に来るようにした目標: 刃元が低ければ持ち上げ、切っ先が低ければ、弦の長さと水平の向きを保ったまま刃を寝かせる。
+    /// 床へ突き立てた鎌は、腕の力で体を棒高跳びのように持ち上げて転ばせる（2026-12-24、ガルヴァが試合中に自分で転ぶ主な原因）。
+    /// </summary>
+    public ClawSegment Above(float floor)
+    {
+        if (Root.Y >= floor && Tip.Y >= floor)
+        {
+            return this;
+        }
+
+        var root = Root with { Y = MathF.Max(Root.Y, floor) };
+        var travel = Tip - Root;
+        var length = travel.Length();
+        var drop = MathF.Max(travel.Y, floor - root.Y);
+        var flat = new Vector2(travel.X, travel.Z);
+        var along = flat.LengthSquared() > 1e-8f ? Vector2.Normalize(flat) : Vector2.UnitY;
+        along *= MathF.Sqrt(MathF.Max(0f, (length * length) - (drop * drop)));
+        return this with { Root = root, Tip = root + new Vector3(along.X, drop, along.Y) };
+    }
+
     // 固定長の線分を既存の手首目標に変換する。リプレイは従来通りこの変換後の指令を保存する。
     public HandCommand ToCommand(Hand hand)
     {

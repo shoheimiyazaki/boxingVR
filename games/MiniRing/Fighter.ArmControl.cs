@@ -15,7 +15,7 @@ public sealed partial class Fighter
         if (command.FaceDirection.LengthSquared() > 1e-4f)
         {
             var desired = BodyFrame.YawOf(command.FaceDirection, _facingYaw);
-            var maxStep = _tuning.TurnSpeedRadians * dt;
+            var maxStep = TurnSpeed * dt;
             _facingYaw += Math.Clamp(BodyFrame.DeltaAngle(_facingYaw, desired), -maxStep, maxStep);
         }
 
@@ -246,7 +246,12 @@ public sealed partial class Fighter
         // 骨盤自身の慣性（胸が 1.39 倍・骨盤が 0.88 倍になった基準の体では担ぐ物の 1/50 以下）に比例させると、頭を下げる守り（ダッキング）で上体の重さに負けて
         // 骨盤が目標より 8° 前へ傾き、胸が倒れる線（66°）を越えた（HybridMatch、BASE_BODY_PLAN §10.8。同じ頭を下げる指令を保つ 1 体で、胸の最大 61° → 50°、立っているだけの胸の傾き 13° → 4°）。
         var carried = hipRoot || (UsesJointDrive && tiltOnly && body == Parts.Pelvis);
-        var upper = carried ? UpperBodyAboutPelvis(s) : (Inertia: _world.GetLocalInertiaDiagonal(body), Spin: s.AngularVelocity);
+        // 多足（虫の胴）も同じ: 細い胴 1 個の慣性では、胸・腕・長い鎌を 35° 傾いたまま支えるだけの力（体重 × 9 cm）しか出ず、試合の半分の時間を 30° 以上傾いて過ごして転んだ
+        // （2026-12-24、InsectGaitProbe.Bouts と釣り合いの帳簿）。
+        var crawler = _cpg is not null && body == Parts.Pelvis;
+        carried |= crawler;
+        var ownInertia = _world.GetLocalInertiaDiagonal(body);
+        var upper = carried ? UpperBodyAboutPelvis(s) : (Inertia: ownInertia, Spin: s.AngularVelocity);
         // 傾き（前後・左右）の減衰だけを胴の回りで見る: 胸・頭は骨盤から 0.3〜0.5 m 離れているので、傾きの合成の慣性は骨盤自身の約 50 倍になり、骨盤だけの角速度で
         // 減衰すると 1 歩で回りを反転させて震えた。ひねり（鉛直軸）は骨盤自身の回りのまま: 打つときは腰が胸より先に回る（腰 → 腹 → 胸の波）ので、遅れて付いてくる
         // 胴の平均で減衰すると先に回る腰を止め、腰の強さが拳に乗らなくなった（腰の強い体と弱い体の右ストレートの差 210 対 152 J → 185 対 189 J、PunchWeightTests）。
@@ -263,6 +268,12 @@ public sealed partial class Fighter
         // 意識で決まり、疲れでは崩れない（脚を弱めて崩れ落ちた過去の失敗。docs/BOXING.md §2）。
         var yawVigor = hipRoot ? VigorOf(MuscleRegion.Trunk) : 1f;
         var inertia = upper.Inertia;
+        if (crawler)
+        {
+            // 多足の骨盤: 傾きを起こす分だけを担ぐ上体の慣性で効かせる。鉛直軸まわり（向き）は今まで通り骨盤自身。
+            inertia = Vector3.Lerp(ownInertia, inertia, _tuning.Cpg.UprightCarryShare) with { Y = ownInertia.Y };
+        }
+
         var chestYawInertia = MathF.Max(1e-4f, hipRoot ? inertia.Y : _world.GetLocalInertiaDiagonal(Parts.Chest).Y);
         var trunkTorque = FormValue(_tuning.TrunkRotatorTorque, FighterTuning.DynamicPunch.TrunkRotatorTorque);
         var torque = body == Parts.Pelvis ? _tuning.PelvisRotatorTorque ?? trunkTorque : trunkTorque;
@@ -337,7 +348,9 @@ public sealed partial class Fighter
     private void ApplyMovement(in FighterCommand command, float scale, float dt)
     {
         var pelvis = _world.GetState(Parts.Pelvis);
-        var accel = FighterMath.MoveAccel(pelvis.LinearVelocity, command.ClampedMove * (_tuning.WalkSpeed * LegsVigor * StrideSpeedRatio), _tuning.MoveGain, _tuning.MaxMoveAccel);
+        // 倒れている・起き上がる間は、走る足が床を押していないので、走りの速さを求めない（二足はどちらも同じ値）。
+        var wanted = State == FighterState.Standing ? WalkSpeed : _tuning.WalkSpeed;
+        var accel = FighterMath.MoveAccel(pelvis.LinearVelocity, command.ClampedMove * (wanted * LegsVigor * StrideSpeedRatio), _tuning.MoveGain, _tuning.MaxMoveAccel);
         ApplyLocomotion(accel * (SupportedMass * scale), dt);
         TrackSpeed(pelvis.LinearVelocity, dt);
     }
@@ -366,7 +379,7 @@ public sealed partial class Fighter
     private void ApplyGait(float dt)
     {
         var speed = _smoothedSpeed;
-        var blend = Math.Clamp(speed / MathF.Max(0.01f, _tuning.WalkSpeed), 0f, 1f);
+        var blend = Math.Clamp(speed / MathF.Max(0.01f, WalkSpeed), 0f, 1f);
         var direction = _forwardSpeed < -0.25f * speed ? -1f : 1f; // 後退中は位相を逆回し
         _gaitPhase += direction * 2f * MathF.PI * speed / MathF.Max(0.01f, _tuning.StrideLength) * dt;
         // 沈み込み: 腿を前へ θ・すねを後ろへ θ 傾けると、脚の高さは cos θ 倍になる（股 −θ・膝 +2θ・足首は下で水平に戻す）。

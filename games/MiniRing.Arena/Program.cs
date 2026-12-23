@@ -2909,6 +2909,7 @@ static int Video(Options o)
     var set = SetOf(o);
     // キャラクターは教科書に教育を重ねた解決済みのスタイル（相手ごとの備えは、もう片方がキャラクターのときだけ効く）。--set はその上にさらに重ねる。
     var red = o.Get("red") == "walk" ? new Contender("walk", _ => new WalkControl()) // ただ歩く（足の運びを見るため。体は --red-char で渡す）
+        : o.Get("red") == "dash" ? new Contender("dash", _ => new DashControl()) // 走っては止まる（走る足の運びを見るため）
         : redCharacter is not null ? RosterLeague.ContenderOf(redCharacter, blueCharacter?.Id, set)
         : o.Get("red") == "rush" ? new Contender("rush", _ => new RushControl()) // その場で打ち続ける（疲れ方を見るため。--blue stand と組む）
         : LoadWith(o.Get("red") ?? "champion", set);

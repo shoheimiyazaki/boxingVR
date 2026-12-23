@@ -154,7 +154,7 @@ public sealed class AlienTests
         Assert.AreEqual(WeaponKind.SickleClaw, game.GloveOf(f, Hand.Left)?.Kind);
         Assert.AreEqual(WeaponKind.SickleClaw, game.GloveOf(f, Hand.Right)?.Kind);
         var height = f.HeadPosition.Y + f.HalfExtents.Head.Y - BoxingGame.RingSurfaceHeight;
-        Assert.IsTrue(height is > 1.36f and < 1.46f, $"spawn height: {height:F3} m");
+        Assert.AreEqual(BodySizing.PhysicalHeightMeters(f.Build), height, 0.08f, "生成の構えの高さが、体格の式の身長（プロフィールの値）と合う");
         Assert.IsTrue(game.PlayerSense.SelfLeg(Hand.Left).Hip.X > game.PlayerSense.SelfLeg(Hand.Right).Hip.X);
     }
 
@@ -375,7 +375,7 @@ public sealed class AlienTests
         Assert.AreEqual(2f, perKgFour / perKgTwo, 0.02f, $"four {four.Left:0} J ({four.FrontLegs:0.0} kg of front legs) / two {two.Left:0} J ({two.FrontLegs:0.0} kg)");
     }
 
-    private static readonly float[] Gaps = [0.42f, 0.47f, 0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f, 0.82f];
+    private static readonly float[] Gaps = [0.42f, 0.47f, 0.52f, 0.57f, 0.62f, 0.67f, 0.72f, 0.77f, 0.82f, 0.87f, 0.92f, 0.97f, 1.02f];
 
     [TestMethod]
     [DataRow(0f, 0f)]

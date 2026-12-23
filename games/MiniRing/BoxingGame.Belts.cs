@@ -83,7 +83,7 @@ public sealed partial class BoxingGame
         }
 
         var flow = FloorVelocity(fighter.PelvisPosition);
-        return flow == Vector3.Zero ? command : command with { MoveWorld = command.MoveWorld - (flow * (_tuning.BeltBraceShare * (1f - fighter.Faintness) / _tuning.WalkSpeed)) };
+        return flow == Vector3.Zero ? command : command with { MoveWorld = command.MoveWorld - (flow * (_tuning.BeltBraceShare * (1f - fighter.Faintness) / fighter.WalkSpeed)) };
     }
 
     private readonly List<int> _beltParts = [];
