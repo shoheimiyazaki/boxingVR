@@ -10,7 +10,7 @@ using MiniRing.Weapons;
 namespace MiniRing.Arena;
 
 /// <summary>1 つの型 × 差分を、体格の違う相手たちへ 1 回ずつ出した結果: 相手ごとに、審判が取った的の名前（時間の順、取らなければ空）。</summary>
-internal sealed record TunedTrial(string Form, float Reach, float Lift, float Yaw, IReadOnlyList<string> Calls);
+internal sealed record TunedTrial(string Form, float Reach, float Lift, float Tilt, float Yaw, IReadOnlyList<string> Calls);
 
 /// <summary>剣士の中段の構えだけを出し続ける相手: 技に入ったら最後の構えの指令を保ち、その場から動かない（技の重みを全部 0 にしても、剣士は 1 つを選んで打ち返す）。</summary>
 internal sealed class GuardOnly(DisarmedFallback bot) : IFighterControl
@@ -35,19 +35,19 @@ internal static class FormTuneSweep
     private const float Dt = 1f / 240f, Limit = 8f, After = 0.15f, BodyReach = 0.581f;
     private const string BodyId = "jin";
     private static readonly string[] Targets = ["jin", "yoandry", "konrad"];
-    private static readonly float[] Reaches = [-0.1f, 0f, 0.1f, 0.2f], Lifts = [0f, 0.15f], Yaws = [-0.15f, 0f, 0.15f, 0.25f, 0.35f, 0.45f];
+    private static readonly float[] Reaches = [-0.1f, 0.1f, 0.25f, 0.4f], Lifts = [0f, 0.2f, 0.4f], Tilts = [0f, 0.25f, 0.5f], Yaws = [-0.25f, 0f, 0.25f];
 
     public static int Run(Organization org, Options o)
     {
         var points = org.Match.Points ?? throw new ArgumentException($"--org {org.Id} は有効打突の団体ではありません。");
         var kind = org.Entry.Issue ?? throw new ArgumentException($"--org {org.Id} は武器を渡しません。");
         var forms = o.List("move", [.. org.Entry.Forms ?? FormSwordsman.FormNames(kind)]);
-        var jobs = (from f in forms from r in Reaches from l in Lifts from t in Yaws select (Form: f, Reach: r, Lift: l, Yaw: t)).ToList();
+        var jobs = (from f in forms from r in Reaches from l in Lifts from u in Tilts from t in Yaws select (Form: f, Reach: r, Lift: l, Tilt: u, Yaw: t)).ToList();
         if (o.Get("shard") is not null)
         {
             var (shard, of) = (o.Int("shard", 0, min: 0), o.Int("of", 1, min: 1));
             File.WriteAllLines(o.Get("out") ?? throw new ArgumentException("--shard には --out が要ります。"), jobs.Where((_, i) => i % of == shard)
-                .Select(j => JsonSerializer.Serialize(new TunedTrial(j.Form, j.Reach, j.Lift, j.Yaw, [.. Targets.Select(t => Calls(kind, points, j.Form, new FormTune(Reach: j.Reach, Lift: j.Lift, Yaw: j.Yaw, Follow: 1f), t))]))));
+                .Select(j => JsonSerializer.Serialize(new TunedTrial(j.Form, j.Reach, j.Lift, j.Tilt, j.Yaw, [.. Targets.Select(t => Calls(kind, points, j.Form, new FormTune(Reach: j.Reach, Lift: j.Lift, Tilt: j.Tilt, Yaw: j.Yaw, Follow: 1f), t))]))));
             return 0;
         }
 
@@ -72,14 +72,14 @@ internal static class FormTuneSweep
         var sb = new StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"型ごとの差分の総当たり（{PhysicsVersions.Label}、的 {string.Join('・', points.Targets.Select(t => t.Name))}、相手 {string.Join('・', Targets)}）").AppendLine();
         sb.AppendLine("点 = 狙いの的を取れば 1、別の的なら 0.3 の、相手の平均。ならし = 格子の隣も入れた平均（一点だけ当たる値を採らない）。").AppendLine();
-        sb.AppendLine("| 型 | Reach | Lift | Yaw | 点 | ならし | 取った的 |").AppendLine("|---|---:|---:|---:|---:|---:|---|");
+        sb.AppendLine("| 型 | Reach | Lift | Tilt | Yaw | 点 | ならし | 取った的 |").AppendLine("|---|---:|---:|---:|---:|---:|---:|---|");
         foreach (var form in trials.GroupBy(t => t.Form))
         {
-            var ranked = form.Select(t => (Trial: t, Smooth: form.Where(n => MathF.Abs(n.Reach - t.Reach) < 0.11f && MathF.Abs(n.Lift - t.Lift) < 0.16f && MathF.Abs(n.Yaw - t.Yaw) < 0.16f).Average(Score)))
+            var ranked = form.Select(t => (Trial: t, Smooth: form.Where(n => MathF.Abs(n.Reach - t.Reach) < 0.21f && MathF.Abs(n.Lift - t.Lift) < 0.21f && MathF.Abs(n.Tilt - t.Tilt) < 0.26f && MathF.Abs(n.Yaw - t.Yaw) < 0.26f).Average(Score)))
                 .OrderByDescending(x => Score(x.Trial) + x.Smooth).Take(3).ToList();
             foreach (var (t, smooth) in ranked)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"| {t.Form} | {t.Reach:0.00} | {t.Lift:0.0} | {t.Yaw:0.00} | {Score(t):0.00} | {smooth:0.00} | {string.Join(" / ", t.Calls.Select(c => c.Length > 0 ? c : "—"))} |");
+                sb.AppendLine(CultureInfo.InvariantCulture, $"| {t.Form} | {t.Reach:0.00} | {t.Lift:0.0} | {t.Tilt:0.00} | {t.Yaw:0.00} | {Score(t):0.00} | {smooth:0.00} | {string.Join(" / ", t.Calls.Select(c => c.Length > 0 ? c : "—"))} |");
             }
         }
 
