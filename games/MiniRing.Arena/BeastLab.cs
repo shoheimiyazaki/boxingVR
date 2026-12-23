@@ -227,7 +227,7 @@ internal static class BeastLab
             if (meNow && !meDown && log is not null)
             {
                 var offset = foe.PelvisPosition - me.PelvisPosition;
-                notes.AppendLine(Inv, $"{t + Dt:0.00},Fall,beast,foe={foe.State},gap={new Vector2(offset.X, offset.Z).Length():0.00},swing={bot?.ClawSwinging},kick={bot?.CurrentKick},hurt={sinceHurt:0.00},speed={lastSpeed:0.00},pelvis={me.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00},tone={me.Tone:0.00},feet={me.SupportHull.Count}");
+                notes.AppendLine(Inv, $"{t + Dt:0.00},Fall,beast,why={me.LastFallCause},foe={foe.State},gap={new Vector2(offset.X, offset.Z).Length():0.00},swing={bot?.ClawSwinging},kick={bot?.CurrentKick},hurt={sinceHurt:0.00},speed={lastSpeed:0.00},pelvis={me.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00},tone={me.Tone:0.00},feet={me.SupportHull.Count}");
             }
 
             lastSpeed = me.PelvisVelocity.Length();
