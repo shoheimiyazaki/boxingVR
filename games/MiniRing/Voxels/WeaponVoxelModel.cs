@@ -40,21 +40,7 @@ public static class WeaponVoxelModel
             }
 
             var (dx, dy, dz) = grid.Dimensions;
-            var size = (X: dx, Y: dz, Z: dy);
-            var cells = new byte[dx * dy * dz];
-            for (var z = 0; z < dz; z++)
-            {
-                for (var y = 0; y < dy; y++)
-                {
-                    for (var x = 0; x < dx; x++)
-                    {
-                        var (vx, vy, vz) = BoxerVoxelModel.ToVoxAxes(x, y, z, grid.Dimensions);
-                        cells[vx + (size.X * (vy + (size.Y * vz)))] = grid.At(x, y, z);
-                    }
-                }
-            }
-
-            models.AddRange(Split(kind.ToString(), size, cells));
+            models.AddRange(Split(kind.ToString(), (dx, dz, dy), VoxCells(grid)));
         }
 
         return new VoxScene(models, BoxerVoxelModel.MaterialPalette());
@@ -188,7 +174,7 @@ public static class WeaponVoxelModel
             }
             else
             {
-                var error = Merge(kind, pieces[kind], out merged);
+                var error = Merge(kind.ToString(), pieces[kind], out merged);
                 if (error is not null)
                 {
                     problems.Add(error);
@@ -196,36 +182,7 @@ public static class WeaponVoxelModel
                 }
             }
 
-            var vox = merged.Size;
-            var dims = (X: vox.X, Y: vox.Z, Z: vox.Y);
-            var materials = new byte[dims.X * dims.Y * dims.Z];
-            var unknown = new Dictionary<uint, int>();
-            for (var z = 0; z < dims.Z; z++)
-            {
-                for (var y = 0; y < dims.Y; y++)
-                {
-                    for (var x = 0; x < dims.X; x++)
-                    {
-                        var (vx, vy, vz) = BoxerVoxelModel.ToVoxAxes(x, y, z, dims);
-                        var colorIndex = merged.At(vx, vy, vz);
-                        if (colorIndex == 0)
-                        {
-                            continue;
-                        }
-
-                        var color = scene.Palette[colorIndex] | 0xFF000000u; // 透明度は見ない
-                        if (byColor.TryGetValue(color, out var material))
-                        {
-                            materials[x + (dims.X * (y + (dims.Y * z)))] = material == BoxerAnatomy.BlueGlove ? BoxerAnatomy.RedGlove : material == BoxerAnatomy.BlueGloveThumb ? BoxerAnatomy.RedGloveThumb : material;
-                        }
-                        else
-                        {
-                            unknown[color] = unknown.GetValueOrDefault(color) + 1;
-                        }
-                    }
-                }
-            }
-
+            var (dims, materials, unknown) = MaterialsOf(scene, merged, byColor);
             if (unknown.Count > 0)
             {
                 problems.Add($"'{kind}' has colours that are not a material: " + BoxerVoxelModel.DescribeColours(unknown));
@@ -243,8 +200,107 @@ public static class WeaponVoxelModel
         return new WeaponVoxelOverrides(weapons);
     }
 
+    /// <summary>1 つのモデルの色を材質へ戻す（ゲームの座標の並び。革は赤に揃える）。材質に無い色は数えて返す。</summary>
+    private static ((int X, int Y, int Z) Dimensions, byte[] Materials, Dictionary<uint, int> Unknown) MaterialsOf(VoxScene scene, VoxModel model, Dictionary<uint, byte> byColor)
+    {
+        var dims = (X: model.Size.X, Y: model.Size.Z, Z: model.Size.Y);
+        var materials = new byte[dims.X * dims.Y * dims.Z];
+        var unknown = new Dictionary<uint, int>();
+        for (var z = 0; z < dims.Z; z++)
+        {
+            for (var y = 0; y < dims.Y; y++)
+            {
+                for (var x = 0; x < dims.X; x++)
+                {
+                    var (vx, vy, vz) = BoxerVoxelModel.ToVoxAxes(x, y, z, dims);
+                    var colorIndex = model.At(vx, vy, vz);
+                    if (colorIndex == 0)
+                    {
+                        continue;
+                    }
+
+                    var color = scene.Palette[colorIndex] | 0xFF000000u; // 透明度は見ない
+                    if (byColor.TryGetValue(color, out var material))
+                    {
+                        materials[x + (dims.X * (y + (dims.Y * z)))] = material == BoxerAnatomy.BlueGlove ? BoxerAnatomy.RedGlove : material == BoxerAnatomy.BlueGloveThumb ? BoxerAnatomy.RedGloveThumb : material;
+                    }
+                    else
+                    {
+                        unknown[color] = unknown.GetValueOrDefault(color) + 1;
+                    }
+                }
+            }
+        }
+
+        return (dims, materials, unknown);
+    }
+
+    /// <summary>
+    /// オリジナルの武器（<see cref="WeaponDesign"/>）の .vox の中身: 物が 1 つだけのシーン（名前は自由。256 セルを超える長さは <c>名前#0</c>, <c>名前#1</c> … の塊）を材質の並びにする。
+    /// 壊れていれば <see cref="InvalidDataException"/>。
+    /// </summary>
+    internal static ((int X, int Y, int Z) Dimensions, byte[] Materials) ReadShape(byte[] vox)
+    {
+        using var stream = new MemoryStream(vox);
+        var scene = MagicaVox.Read(stream, WeaponDesign.MaxGridCells);
+        if (scene.Models.Count == 0 || scene.Models.Any(m => m.Rotated))
+        {
+            throw new InvalidDataException(scene.Models.Count == 0 ? "the scene has no model" : "a model is rotated or mirrored in the scene (object mode); undo the rotation");
+        }
+
+        var merged = scene.Models[0];
+        if (scene.Models.Count > 1)
+        {
+            var chunks = new SortedDictionary<int, VoxModel>();
+            var name = merged.Name.Split('#')[0];
+            foreach (var model in scene.Models)
+            {
+                var hash = model.Name.LastIndexOf('#');
+                if (hash < 0 || model.Name[..hash] != name || !int.TryParse(model.Name[(hash + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var index)
+                    || index >= scene.Models.Count || !chunks.TryAdd(index, model))
+                {
+                    throw new InvalidDataException($"model '{model.Name}': a weapon is one model, or the chunks {name}#0, {name}#1, … of one");
+                }
+            }
+
+            if (Merge(name, chunks, out merged) is { } problem)
+            {
+                throw new InvalidDataException(problem);
+            }
+        }
+
+        var (dims, materials, unknown) = MaterialsOf(scene, merged, BoxerVoxelModel.MaterialByColor());
+        return unknown.Count == 0 ? (dims, materials) : throw new InvalidDataException("colours that are not a material: " + BoxerVoxelModel.DescribeColours(unknown));
+    }
+
+    /// <summary>武器 1 つの格子を .vox のシーンにする（<see cref="ReadShape"/> で同じ中身に戻る。部品で書いた形を編集ソフトで仕上げるため）。</summary>
+    public static VoxScene ShapeToVox(string name, VoxelGrid grid)
+    {
+        ArgumentNullException.ThrowIfNull(grid);
+        return new VoxScene([.. Split(name, (grid.Dimensions.X, grid.Dimensions.Z, grid.Dimensions.Y), VoxCells(grid))], BoxerVoxelModel.MaterialPalette());
+    }
+
+    private static byte[] VoxCells(VoxelGrid grid)
+    {
+        var (dx, dy, dz) = grid.Dimensions;
+        var cells = new byte[dx * dy * dz];
+        for (var z = 0; z < dz; z++)
+        {
+            for (var y = 0; y < dy; y++)
+            {
+                for (var x = 0; x < dx; x++)
+                {
+                    var (vx, vy, vz) = BoxerVoxelModel.ToVoxAxes(x, y, z, grid.Dimensions);
+                    cells[vx + (dx * (vy + (dz * vz)))] = grid.At(x, y, z);
+                }
+            }
+        }
+
+        return cells;
+    }
+
     /// <summary>塊（番号順）を位置どおりに 1 つのモデルへ結合する。番号が 0 から続かない・位置が無い・隙間や重なりがあればエラーの文。</summary>
-    private static string? Merge(WeaponKind kind, SortedDictionary<int, VoxModel> chunks, out VoxModel merged)
+    private static string? Merge(string kind, SortedDictionary<int, VoxModel> chunks, out VoxModel merged)
     {
         merged = chunks.Values.First();
         var missing = Enumerable.Range(0, chunks.Count).Where(i => !chunks.ContainsKey(i)).ToList();
@@ -257,6 +313,14 @@ public static class WeaponVoxelModel
         if (chunks.Values.Any(c => c.Position is null))
         {
             return $"'{kind}' chunks have no position in the scene";
+        }
+
+        // 塊は隙間なく並ぶ決まりなので、囲む箱が塊の合計より大きければ隙間がある（離れた塊で大きな配列を取る前に断る）。
+        double Extent(Func<(int X, int Y, int Z), int> at, Func<VoxModel, int> length) =>
+            chunks.Values.Max(c => (double)at(c.Position!.Value) + length(c)) - chunks.Values.Min(c => (double)at(c.Position!.Value));
+        if (Extent(p => p.X, c => c.Size.X) * Extent(p => p.Y, c => c.Size.Y) * Extent(p => p.Z, c => c.Size.Z) > chunks.Values.Sum(c => (double)c.Cells.Length))
+        {
+            return $"'{kind}' chunks leave a gap between them; the chunks must tile the weapon (do not move or resize them)";
         }
 
         var origin = (
@@ -296,7 +360,7 @@ public static class WeaponVoxelModel
             return $"'{kind}' chunks leave a gap between them; the chunks must tile the weapon (do not move or resize them)";
         }
 
-        merged = new VoxModel(kind.ToString(), size, cells);
+        merged = new VoxModel(kind, size, cells);
         return null;
     }
 

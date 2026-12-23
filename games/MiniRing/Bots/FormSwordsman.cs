@@ -18,7 +18,7 @@ public static class FormSwordsman
     /// 型で動かす武器か（両手持ちの <see cref="Handles"/> に、片手の剣 <see cref="WeaponKind.IronSword"/> とこん棒 <see cref="WeaponKind.WoodenClub"/> を足したもの。
     /// 片手の武器の左手は、型の前の手の経路を描く（剣と盾は盾、こん棒はグローブの拳: <see cref="SwordForms.SwordShieldFlow"/>・<see cref="SwordForms.ClubFlow"/>）。
     /// </summary>
-    public static bool HasForms(WeaponKind? weapon) => Handles(weapon) || weapon is WeaponKind.IronSword or WeaponKind.WoodenClub;
+    public static bool HasForms(WeaponKind? weapon) => Handles(weapon) || Weapon.HandlingOf(weapon) is WeaponKind.IronSword or WeaponKind.WoodenClub;
 
     // 刀の既定の型はラボの流れる型（2026-12-10、ユーザーの指示「本体のモーションは退避してラボを優先」）。本体の手作りの型（SwordForms.Katana / KatanaAdditional）は
     // 試合の既定から外れ、LegacyKatanaForms として残る（退避）。
@@ -67,14 +67,14 @@ public static class FormSwordsman
     /// 技の重み（<see cref="WeaponStyle.TechniqueWeights"/>）の鍵が、その武器の型の名前にあるか確かめる（綴りの誤りを黙って無視しない）。
     /// <paramref name="weights"/> が null か、武器が型で動かない（こんぼう）なら何もしない。
     /// </summary>
-    public static void CheckTechniqueNames(WeaponKind? weapon, IReadOnlyDictionary<string, float>? weights)
+    public static void CheckTechniqueNames(WeaponKind? weapon, IReadOnlyDictionary<string, float>? weights, IReadOnlyDictionary<string, MoveFile>? flows = null)
     {
         if (weights is null || !HasForms(weapon))
         {
             return;
         }
 
-        var names = Forms(weapon!.Value).Select(f => f.Name).ToList();
+        var names = FormNames(weapon!.Value, flows);
         foreach (var key in weights.Keys.Where(k => !names.Contains(k)))
         {
             throw new ArgumentOutOfRangeException(nameof(weights), key, $"技 '{key}' は {weapon} の型にありません（{string.Join(", ", names)}）。");
@@ -121,7 +121,7 @@ public static class FormSwordsman
 
     /// <summary>右手から後ろの端までの長さ [腕の長さ]（両端を使う武器の受けで、体から離す線を後ろの端まで見る）。端が 1 つの武器は null。</summary>
     public static float? RearLength(WeaponKind weapon, float armReach) =>
-        Weapon.IsRod(weapon) && Weapon.StrikeEndsX(weapon) is { Count: > 1 } ends ? (Weapon.GripOf(weapon).X - ends.Min()) / armReach : null;
+        Weapon.IsRod(Weapon.HandlingOf(weapon)) && Weapon.StrikeEndsX(weapon) is { Count: > 1 } ends ? (Weapon.GripOf(weapon).X - ends.Min()) / armReach : null;
 
     /// <summary>これより間合いが短い型は残さない [m]（打ち込まずその場で振る型は、剣士同士の間合いの技ではない。Arena の <c>SwordLibraryLab.MinReach</c> と同じ）。</summary>
     public const float MinReach = 0.930f;
@@ -151,20 +151,66 @@ public static class FormSwordsman
             .Where(t => t.KindRange >= minReach), // 内側の技かは型の形で分ける（差分で寄せた間合いでは分けない）
     ];
 
+    /// <summary>
+    /// 武器の型に、キャラの技のファイル <paramref name="flows"/>（<see cref="WeaponStyle.FlowMoves"/>）を重ねた一覧: 同じ名前の型は差し替え、新しい名前は後ろに（名前の順で）足す。
+    /// </summary>
     private static IReadOnlyList<SwordMotion> ResolvedForms(WeaponKind weapon, IReadOnlyDictionary<string, MoveFile>? flows, bool oneHanded = false)
     {
         var forms = Forms(weapon, oneHanded);
-        if (Weapon.HandlingOf(weapon) != WeaponKind.Katana || oneHanded || flows is null || flows.Count == 0)
+        if (flows is null || flows.Count == 0)
         {
             return forms;
         }
-        return [.. forms.Select(form => flows.TryGetValue(form.Name, out var move)
-            ? FlowForms.Build(form.Name, SwordForms.KatanaFlowGuard, move.Cuts!, move.Gaps!, SwordForms.KatanaSpacing, singleEdge: true)
-            : form)];
+
+        return
+        [
+            .. forms.Select(form => flows.TryGetValue(form.Name, out var move) ? BuildFlow(weapon, move, oneHanded) : form),
+            .. flows.Where(p => forms.All(f => f.Name != p.Key)).OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => BuildFlow(weapon, p.Value, oneHanded)),
+        ];
+    }
+
+    /// <summary>
+    /// 技のファイル（<c>kind: "flow"</c>）の鍵を、この武器の構え・両手の間隔・空いた手の構えで型にする（その武器の組み込みの流れる型と同じ組み立て: <see cref="FlowForms.Build"/>）。
+    /// 鍵は作者の値のまま使う（武器ごとの倍率は掛けない）。
+    /// </summary>
+    public static SwordMotion BuildFlow(WeaponKind weapon, MoveFile move, bool oneHanded = false)
+    {
+        ArgumentNullException.ThrowIfNull(move);
+        if (move.Cuts is not { } cuts || move.Gaps is not { } gaps)
+        {
+            throw new ArgumentException($"技 '{move.Id}' は武器の型（kind: flow）ではありません。", nameof(move));
+        }
+
+        oneHanded &= CanOneHand(weapon);
+        var handling = Weapon.HandlingOf(weapon);
+        FlowForms.LeadGuard? lead = oneHanded ? SwordForms.HipLead
+            : handling == WeaponKind.IronSword ? SwordForms.ShieldLead
+            : handling == WeaponKind.WoodenClub ? SwordForms.ClubLead
+            : null;
+        return FlowForms.Build(move.Id, Guard(weapon, oneHanded), cuts, gaps, Spacing(weapon, oneHanded), lead: lead, singleEdge: handling == WeaponKind.Katana && !oneHanded);
+    }
+
+    /// <summary>その武器で使える型の名前（組み込みの型 ＋ キャラの技のファイル）。</summary>
+    public static IReadOnlyList<string> FormNames(WeaponKind weapon, IReadOnlyDictionary<string, MoveFile>? flows = null, bool oneHanded = false) =>
+        [.. Forms(weapon, oneHanded).Select(f => f.Name).Concat(flows?.Keys.Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>()).Distinct(StringComparer.Ordinal)];
+
+    /// <summary>
+    /// 振り方を借りている武器より短い（長い）分 [m]（オリジナルの武器だけ。組み込みの武器は 0）。間合いで技を分ける値（<see cref="WeaponStyle.MinReach"/>）は借りた武器の長さで決めた物なので、
+    /// この分だけずらす: 足を踏み込む型かどうかは型の動きの話で、刃の長さで変わらない。
+    /// </summary>
+    internal static float LengthShortfall(WeaponKind weapon)
+    {
+        if (WeaponDesign.Find(weapon) is not { } made)
+        {
+            return 0f;
+        }
+
+        static float Length(WeaponKind kind) => Weapon.TipOf(kind).X - Weapon.GripOf(kind).X;
+        return Length(made.Handling) - Length(weapon);
     }
 
     /// <summary>型の経路の差分の鍵が、その武器の型の名前にあるか確かめる（綴りの誤りを黙って無視しない）。</summary>
-    public static void CheckFormNames(WeaponKind? weapon, IReadOnlyDictionary<string, FormTune>? tunes)
+    public static void CheckFormNames(WeaponKind? weapon, IReadOnlyDictionary<string, FormTune>? tunes, IReadOnlyDictionary<string, MoveFile>? flows = null)
     {
         if (tunes is null || tunes.Count == 0)
         {
@@ -176,7 +222,7 @@ public static class FormSwordsman
             throw new ArgumentOutOfRangeException(nameof(tunes), weapon, "型の経路の差分は、型で動かす武器だけが持てます。");
         }
 
-        var names = Forms(weapon!.Value).Select(f => f.Name).ToList();
+        var names = FormNames(weapon!.Value, flows);
         foreach (var key in tunes.Keys.Where(k => !names.Contains(k)))
         {
             throw new ArgumentOutOfRangeException(nameof(tunes), key, $"型 '{key}' は {weapon} の型にありません（{string.Join(", ", names)}）。");
@@ -261,7 +307,7 @@ public static class FormSwordsman
         if (oneHanded)
         {
             // 片手の型の一覧は両手の一覧の部分（切り返し・近間・リヒテナウアーの型は無い）。教科書の技の重み・型の差分のうち、片手の型にある名前だけ使う。
-            var names = Forms(weapon, true).Select(f => f.Name).ToHashSet();
+            var names = FormNames(weapon, style.FlowMoves, true).ToHashSet();
             style = style with
             {
                 TechniqueWeights = style.TechniqueWeights?.Where(p => names.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value),
@@ -271,12 +317,18 @@ public static class FormSwordsman
             };
         }
 
-        CheckTechniqueNames(weapon, oneHanded ? null : style.TechniqueWeights);
-        CheckTechniqueNames(weapon, style.VrForms?.ToDictionary(p => p.Key, _ => 0f));
-        CheckFormNames(weapon, oneHanded ? null : style.Forms);
-        var minReach = style.InnerMinReach ?? style.MinReach;
+        CheckTechniqueNames(weapon, oneHanded ? null : style.TechniqueWeights, style.FlowMoves);
+        CheckTechniqueNames(weapon, style.VrForms?.ToDictionary(p => p.Key, _ => 0f), style.FlowMoves);
+        CheckFormNames(weapon, oneHanded ? null : style.Forms, style.FlowMoves);
+        var shortfall = LengthShortfall(weapon);
+        var minReach = MathF.Max(0f, (style.InnerMinReach ?? style.MinReach) - shortfall);
         // VR の振り（VrForms）に差し替えた型は VR の経路のまま、ほかの型は教科書に型ごとの差分（Forms）を当てる。
         techniques ??= style.VrForms is { Count: > 0 } vrForms ? TechniquesWithVrForms(weapon, armReach, minReach, vrForms, tuning, style.FlowMoves) : Techniques(weapon, armReach, minReach, style.Forms, oneHanded, style.FlowMoves);
+        if (techniques.Count == 0)
+        {
+            throw new ArgumentException($"武器 {Weapon.NameOf(weapon)} で届く技がありません（どの型も間合いが {minReach:0.##} m より短い）。", nameof(weapon));
+        }
+
         var bot = new SwordsmanBot([.. techniques], Guard(weapon, oneHanded), seed, SwordStance.Rate, rest: style.Rest, tuning: tuning,
             defense: style.Defense, bladeLength: BladeLength(weapon, armReach), spacing: Spacing(weapon, oneHanded), opponentReach: 3f, hitAndAway: style.HitAndAway, aim: style.Aim)
         {
@@ -288,7 +340,7 @@ public static class FormSwordsman
             Feet = style.Feet,
             Pacing = style.Pacing,
             Weights = style.TechniqueWeights,
-            PlanMinReach = style.InnerMinReach is null ? 0f : style.MinReach,
+            PlanMinReach = style.InnerMinReach is null ? 0f : MathF.Max(0f, style.MinReach - shortfall),
             CloseWindow = style.CloseWindow,
             Overrun = style.Overrun,
             RearLength = RearLength(weapon, armReach),

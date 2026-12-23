@@ -70,6 +70,8 @@
 
 ## 武器・はめる物
 
+新しい武器を作るときはこの節でなく、パッケージの `weapon/weapon.json` の `"vox"`（docs/FIGHTER_KIT.md §3.2）。大きさは自由で、版も上げない。この節は組み込みの武器を直す手順。
+
 ボクサーと同じ流れで、武器・はめる物（`Weapon.Build`）も .vox で直せる。`WeaponVoxelModel`（`games/MiniRing/Voxels/WeaponVoxelModel.cs`）が行き来を受け持ち、
 パレット・色 ↔ 材質・軸の入れ替えは体（`BoxerVoxelModel`）と同じ仕組みを使う。
 

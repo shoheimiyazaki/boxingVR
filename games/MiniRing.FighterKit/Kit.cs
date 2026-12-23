@@ -64,6 +64,7 @@ internal static class Kit
                 "replay" => ReplayCommand.Run(parsed, report),
                 "pack" => PackCommand.Pack(parsed, report),
                 "import" => PackCommand.Import(parsed, report),
+                "moves" => MovesCommand.Run(parsed, report),
                 "list" => ListCommand.Run(parsed, report),
                 "schema" => ListCommand.Schema(parsed, report),
                 "version" => ListCommand.Version(parsed, report),
@@ -268,7 +269,7 @@ internal static class Kit
 
     public const string Usage = """
         vgv-fighter <コマンド> [引数] [--json] [--root <ユーザーのフォルダ>]
-          new <id> --from <組み込み|自分の id> [--textbook <名前>] [--name <表示名>] [--force]   パッケージを作る
+          new <id> --from <組み込み|自分の id|見本の id> [--textbook <名前>] [--name <表示名>] [--force]   パッケージを作る
           fit-profile <id>                                                                         profile の身長・体重を体から決まる値に直す
           check <id|パス> [--vs <id>] [--seconds 8] [--seed 1] [--stand-seconds 4] [--quick]       確かめる（スキーマ・読み込み・立つ・技・自傷・決定性・試合）
           bout --red <id|パス> --blue <id|パス> [--seconds 30] [--seed 1] [--out result.json] [--replay x.mrrep]   試合を回す（描かない）
@@ -277,6 +278,7 @@ internal static class Kit
           debug tools                                                                             使える調べ道具と開発専用の道具
           train <id> --drill bag|mitts [--steps] [--evals] [--heldout] [--seconds] [--seed] [--dry-run]   袋・ミットで教育を育てる（education.style と record に書く）
           pack <id> [--out <zip>]  /  import <zip> [--force]                                      共有の zip
+          moves <フォルダ>                                                                         組み込みの技を技のファイルに書き出す（新しい技の雛形）
           list  /  schema [--out <file>]  /  version
         終わりの番号: 0 成功・1 不合格・2 使い方の誤り・3 このビルドでは使えない。説明: docs/FIGHTER_KIT.md（リリースでは AGENTS.md）
         """;

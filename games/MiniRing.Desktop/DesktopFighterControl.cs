@@ -36,7 +36,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
     // 武器を握っていれば、その長さ（握っている間は sense の今の長さに置き換わる）と握りで。
     private readonly GroundStrike _ground = new(style ?? (karate ? BotCatalog.Karate : BotCatalog.Boxer),
         weapon is { } kind && !Weapon.IsWorn(kind) ? new GroundTool(1f, FormSwordsman.Handles(kind), FormSwordsman.Handles(kind) ? FormSwordsman.Spacing(kind) : 0f) : GroundTool.Fist,
-        0x6a6a, club: weapon == WeaponKind.WoodenClub);
+        0x6a6a, club: Weapon.HandlingOf(weapon) == WeaponKind.WoodenClub);
 
     /// <summary>倒れた相手を打ち下ろす前の構え（武器を握っていればその構え）。</summary>
     private FighterCommand GuardedBasis(in FighterCommand command, in FighterSense sense)
@@ -52,7 +52,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
             return command with { Left = held.Left, Right = held.Right, TwistBias = held.TwistBias };
         }
 
-        return command with { Right = WeaponSwing.GuardCommand(sense.ArmReach, kind == WeaponKind.WoodenClub ? SwingFamily.Chop : SwingFamily.Sword) };
+        return command with { Right = WeaponSwing.GuardCommand(sense.ArmReach, Weapon.HandlingOf(kind) == WeaponKind.WoodenClub ? SwingFamily.Chop : SwingFamily.Sword) };
     }
 
     private static BladeCutRequest CutAtOpponent(Hand hand, bool sweep, in FighterSense sense)
@@ -209,7 +209,7 @@ internal sealed class DesktopFighterControl(WeaponKind? weapon = null, bool kara
         _form = null;
         if (weapon.HasValue && sense.SelfWeapon.Held)
         {
-            var club = weapon == WeaponKind.WoodenClub;
+            var club = Weapon.HandlingOf(weapon) == WeaponKind.WoodenClub;
             var shieldGuard = bladePlan && weapon == WeaponKind.IronSword;
             if (shieldGuard)
             {

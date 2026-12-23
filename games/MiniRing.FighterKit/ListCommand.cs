@@ -25,6 +25,10 @@ internal static class ListCommand
         report.Result["textbooks"] = new JsonArray([.. BotCatalog.Styles.Select(s => (JsonNode)s.Name)]);
         report.Line($"教科書（--textbook）: {string.Join(", ", BotCatalog.Styles.Select(s => s.Name))}");
 
+        string[] samples = Directory.Exists(NewCommand.SamplesRoot) ? [.. FighterPackage.Ids(NewCommand.SamplesRoot)] : [];
+        report.Result["samples"] = new JsonArray([.. samples.Select(s => (JsonNode)s)]);
+        report.Line($"見本（オリジナルの武器・新しい技。new --from に使える）: {string.Join(", ", samples)}");
+
         var users = new JsonArray();
         report.Line($"自分のパッケージ（{root}）:");
         foreach (var id in Kit.UserIds(root))
