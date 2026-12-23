@@ -238,7 +238,6 @@ public sealed class BojutsuTests
     }
 
     [TestMethod]
-    [Ignore("2026-11-17: スタミナを 120 J・300 J（臨界パワーのモデル）にしてから棒術の守り・型が悪くなった（守る方が 814 セル対 211、型の自傷 305 セル、受けは 9 対 9）。棒術の型・守りを新しいスタミナで測り直す（docs/BOJUTSU.md・docs/BOT_PDCA.md の残り）。")]
     public void TheStaffUser_DoesNotCutItselfMuchWhileTheFormsRun()
     {
         var total = 0;
@@ -330,7 +329,7 @@ public sealed class BojutsuTests
     }
 
     [TestMethod]
-    [Ignore("2026-11-17: スタミナを 120 J・300 J（臨界パワーのモデル）にしてから棒術の守り・型が悪くなった（守る方が 814 セル対 211、型の自傷 305 セル、受けは 9 対 9）。棒術の型・守りを新しいスタミナで測り直す（docs/BOJUTSU.md・docs/BOT_PDCA.md の残り）。")]
+    [Ignore("2026-12-23 に測り直した: 削られたセル 守る / 守らないは、体 162・判断 132 で 1106 / 419（失敗）、体 163・判断 133 で成功。種 2 つだけで振れが大きく、守りが効くとは言えないので外したまま（種を増やして測り直す。docs/BOJUTSU.md「長柄の振り」の残り）。")]
     public void AStaffUser_WhoGuards_TakesFewerCutsFromASwordsmanThanOneWhoDoesNot()
     {
         var guarded = (Lost: 0, Blocks: 0, Evasions: 0);
@@ -368,7 +367,7 @@ public sealed class BojutsuTests
     }
 
     [TestMethod]
-    [Ignore("2026-11-17: スタミナを 120 J・300 J（臨界パワーのモデル）にしてから棒術の守り・型が悪くなった（守る方が 814 セル対 211、型の自傷 305 セル、受けは 9 対 9）。棒術の型・守りを新しいスタミナで測り直す（docs/BOJUTSU.md・docs/BOT_PDCA.md の残り）。")]
+    [Ignore("2026-12-23 に測り直した: このテストが探す刀の技が教科書から無くなっていて、比べに入る前に落ちる。今の刀の型で書き直す（docs/BOJUTSU.md「長柄の振り」の残り）。")]
     public void AStaffHeldAcrossTheCut_StopsTheSwordBeforeTheHead()
     {
         // 受けの構え: 右手を体の右の高い所、棒を横にして頭の前の上に（左手は右手から棒の向き × 間隔）。構えの棒（前へ突き出した中段）との比べ。

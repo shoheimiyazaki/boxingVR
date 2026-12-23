@@ -213,6 +213,7 @@
 ## LogicVersion（`BoxerBot.LogicVersion`）
 
 
+- **133**（2026-12-23、枝 `claude/bojutsu-grip-a518a6`）: 棒・杖・長柄の振りを速く。教科書 `staff`・`jo` に刀と同じ時計の待ち方（`Pacing.Lag` 0.5・`Lead` 0.25）を入れ、型と長柄の種類の技の時計を 1.3 倍（`FormTune.Tempo`）にした。種類「棒」から「ステッキ」（`cane`）を分け、押し込みの技を外して間合いを 16 cm 詰めた。当たる速さ 3.89 → 4.92 m/s（使っていない種 80 試合）。両手で棒・長柄を握る試合だけが対象（docs/BOJUTSU.md「長柄の振り」）。
 - **132**（2026-12-22、枝 `claude/demolition-hazards`）: 迫る物の先読み（`HazardField`）に崩れる物を入れた。前触れの見えている物は「今離れる」とみなし、床に載っていれば倒れる棒、いなければ落ちる箱として進める。まだ付いている物・止まった物は危なさ 0。鉄球の先読みは旋回する吊り点の速さも見る。崩れも旋回も無い試合は変わらない。
 - **131**（2026-12-19、枝 `claude/confident-wescoff-b84f53`、段 S2 駅のホーム）: 迫る物の先読み（`HazardField`）に電車を入れた。接近の手がかり（ベル・ヘッドライト）が出ている電車か走っている電車だけを、先頭が関所へ着くまでの時間から 8 s 先まで（`TrainHorizon`・`TrainStep`・割り引き `TrainDiscount` 6 s）箱の位置で先読みし、鉄球・プレスの板と同じ 1 つの危なさ（0..1）へ。電車の無い会場の試合は変わらない。
 - **130**（2026-12-19、枝 `claude/gallant-almeida-5f4b9e`。129 は受けとパリーの枝 claude/elastic-hamilton-2db72c）: 武器のボット（`DisarmedFallback` の武器の側・`ClubBot`）も拳のボットと同じ 1 つの地形の曲げ（`TerrainFooting` → `TerrainRead.Steer`）を通す。迫る物の先読み（`HazardField`）にプレスの板を入れた（板の周期を `PressState` と同じに先読みし、体の柱から板の箱までの距離を球と同じ e^(−(d/Clearance)²) × 時間の割り引きで出す）。拳のボットの曲げは同じ式のままで、リングの試合のチェックサムは変わらない。さらに、ステップの先を見る距離 `TerrainRead.StepLookahead` を 1.0 → 2.0 m（足が体の後ろに着いたまま流れる体は 2 m 以上運ばれる。venuebout building swarmer 対 champion 36 試合 × 60 s で体が流れて落ちた 6 → 0・落ちて死んだ 3 → 0）。体の物理は変えていない（体の版は据え置き）。
