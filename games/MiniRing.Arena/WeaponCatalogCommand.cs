@@ -22,8 +22,13 @@ internal static class WeaponCatalogCommand
 
     public static int Run(string[] argv)
     {
-        var o = Options.Parse(argv, "only", "cards", "bouts", "seconds", "workers", "shard", "of", "out", "moves", "move", "video", "slow");
+        var o = Options.Parse(argv, "only", "cards", "bouts", "seconds", "workers", "shard", "of", "out", "moves", "move", "video", "slow", "tune", "org");
         var ids = o.Get("only") is { } only ? only.Split(',') : [.. WeaponLibrary.Ids];
+        if (o.Get("tune") is not null)
+        {
+            return FormTuneSweep.Run(Organizations.Get(o.Get("org") ?? throw new ArgumentException("--tune には --org（有効打突の団体）が要ります。")), o);
+        }
+
         if (o.Get("moves") is not null)
         {
             return WeaponMoveDrill.Run(ids, o);

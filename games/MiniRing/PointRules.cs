@@ -3,14 +3,16 @@ namespace MiniRing;
 /// <summary>
 /// 有効打突の 1 つの的（面・小手・胴・突き）: 当たった所（<paramref name="Zones"/>、<paramref name="Parts"/> があればその部位だけ）と、
 /// 斬る打ちか突きか（<paramref name="Thrust"/>）。画面の言葉は <paramref name="Name"/>。
+/// <paramref name="MinFlankDegrees"/> は、体の正面から回り込んだ角の下限 [度]（胴は右胴・左胴 = 脇だけで、胸の正面は取らない。0 なら問わない）。
+/// <paramref name="MaxDownDegrees"/> は、振りの向きが水平から下へ傾く角の上限 [度]（胴は横へ払う打ち。頭を外れて脇に落ちた面を胴に数えない。90 なら問わない）。
 /// </summary>
-public sealed record PointTarget(string Name, IReadOnlyList<HitZone> Zones, bool Thrust = false, IReadOnlyList<BodyPartKind>? Parts = null)
+public sealed record PointTarget(string Name, IReadOnlyList<HitZone> Zones, bool Thrust = false, IReadOnlyList<BodyPartKind>? Parts = null, float MinFlankDegrees = 0f, float MaxDownDegrees = 90f)
 {
     /// <summary>中身で比べる（並びも。決まりを記録から読み直しても同じ値になる）。</summary>
-    public bool Equals(PointTarget? other) => other is not null && Name == other.Name && Thrust == other.Thrust && Zones.SequenceEqual(other.Zones)
+    public bool Equals(PointTarget? other) => other is not null && Name == other.Name && Thrust == other.Thrust && MinFlankDegrees == other.MinFlankDegrees && MaxDownDegrees == other.MaxDownDegrees && Zones.SequenceEqual(other.Zones)
         && (Parts ?? []).SequenceEqual(other.Parts ?? []);
 
-    public override int GetHashCode() => HashCode.Combine(Name, Thrust, Zones.Count, Parts?.Count ?? 0);
+    public override int GetHashCode() => HashCode.Combine(Name, Thrust, Zones.Count, Parts?.Count ?? 0, MinFlankDegrees, MaxDownDegrees);
 }
 
 /// <summary>竹刀が相手に触れた 1 回の、審判が見る量。</summary>
@@ -20,7 +22,9 @@ public sealed record PointTarget(string Name, IReadOnlyList<HitZone> Zones, bool
 /// <param name="FromTip">切っ先から当たった点までの長さ [m]。</param>
 /// <param name="EdgeDegrees">刃の向きと振りの向きの角 [度]（刃筋。0 = まっすぐ刃で、90 = 平打ち）。</param>
 /// <param name="AxisDegrees">刀身の向きと振りの向きの角 [度]（0 = まっすぐ突き、90 = 斬り）。</param>
-public readonly record struct StrikeReading(HitZone Zone, BodyPartKind Part, float Speed, float FromTip, float EdgeDegrees, float AxisDegrees);
+/// <param name="FlankDegrees">当たった点が、胸の正面から左右どちらかへ回り込んだ角 [度]（0 = 正面、90 = 真横、180 = 背中）。</param>
+/// <param name="DownDegrees">振りの向きが水平から下へ傾く角 [度]（0 = 水平の払い、90 = 真下、負は振り上げ）。</param>
+public readonly record struct StrikeReading(HitZone Zone, BodyPartKind Part, float Speed, float FromTip, float EdgeDegrees, float AxisDegrees, float FlankDegrees, float DownDegrees);
 
 /// <summary>
 /// 有効打突で一本を取り合う決まり（剣道の三本勝負、docs/KENDO.md）。審判の判定の線で、体・当たりの物理は変えない。
@@ -75,7 +79,8 @@ public sealed record PointRules(IReadOnlyList<PointTarget> Targets)
 
         foreach (var target in Targets)
         {
-            if (target.Thrust == thrust && target.Zones.Contains(strike.Zone) && (target.Parts is null || target.Parts.Contains(strike.Part)))
+            if (target.Thrust == thrust && target.Zones.Contains(strike.Zone) && (target.Parts is null || target.Parts.Contains(strike.Part))
+                && strike.FlankDegrees >= target.MinFlankDegrees && strike.DownDegrees <= target.MaxDownDegrees)
             {
                 return target;
             }
@@ -93,9 +98,9 @@ public sealed record PointRules(IReadOnlyList<PointTarget> Targets)
     /// <summary>値の検査（壊れた団体のファイル・記録を断る）。</summary>
     public void Validate()
     {
-        if (Targets is not { Count: > 0 } || Targets.Any(t => string.IsNullOrWhiteSpace(t.Name) || t.Zones is not { Count: > 0 }))
+        if (Targets is not { Count: > 0 } || Targets.Any(t => string.IsNullOrWhiteSpace(t.Name) || t.Zones is not { Count: > 0 } || t.MinFlankDegrees is not (>= 0f and < 180f) || t.MaxDownDegrees is not (> 0f and <= 90f)))
         {
-            throw new ArgumentException("points.targets は 1 つ以上、それぞれ name と zones を書いてください。");
+            throw new ArgumentException("points.targets は 1 つ以上、それぞれ name と zones を書いてください（minFlankDegrees は 0 以上 180 未満、maxDownDegrees は 0 より大きく 90 以下）。");
         }
 
         if (Points < 1 || FoulLimit < 1 || !(StrikeLength > 0f) || !(MinSpeed >= 0f) || !(ThrustMinSpeed >= 0f) || EdgeDegrees is not (> 0f and <= 180f)

@@ -1859,7 +1859,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     internal static (float Behind, float EscapeSide) RopeBehind(Vector3 position, Vector3 dir, Vector3 lateral, float reach, RingLayout? ring = null)
     {
         ring ??= RingLayout.DrillBoxing;
-        var half = ring.Half;
+        var half = ring.PlayHalf;
         var p = position - ring.Center;
         static float Room(Vector3 p, Vector3 toward, float half)
         {
@@ -1885,7 +1885,7 @@ public sealed class BoxerBot : IFighterControl, Brains.ITechniqueControl
     /// <summary>ロープ際に近づいたら中央へ戻る向きを足す（追い詰められると打たれ続け、落ちれば負け）。</summary>
     internal static Vector3 StayInside(Vector3 position, float reach, RingLayout ring)
     {
-        var half = ring.Half;
+        var half = ring.PlayHalf;
         var margin = MathF.Max(0.338f, 0.8f * reach);
         var offset = position - ring.Center;
         static float Push(float o, float half, float margin)

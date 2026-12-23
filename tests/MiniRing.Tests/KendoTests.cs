@@ -31,7 +31,7 @@ public sealed class KendoTests
     {
         foreach (var target in Points.Targets.Where(t => !t.Thrust))
         {
-            var strike = new StrikeReading(target.Zones[0], target.Parts?[0] ?? BodyPartKind.Head, speed, fromTip, edge, 90f);
+            var strike = new StrikeReading(target.Zones[0], target.Parts?[0] ?? BodyPartKind.Head, speed, fromTip, edge, 90f, 90f, 0f);
             Assert.AreEqual(scores ? target : null, Points.Judge(strike), target.Name);
         }
     }
@@ -43,7 +43,7 @@ public sealed class KendoTests
         foreach (var target in Points.Targets)
         {
             var axis = target.Thrust ? 5f : 90f;
-            var strike = new StrikeReading(target.Zones[0], target.Parts?[0] ?? BodyPartKind.Head, 12f, 0.05f, 5f, axis);
+            var strike = new StrikeReading(target.Zones[0], target.Parts?[0] ?? BodyPartKind.Head, 12f, 0.05f, 5f, axis, 90f, 0f);
             Assert.AreEqual(target, Points.Judge(strike), target.Name);
             Assert.AreNotEqual(target, Points.Judge(strike with { AxisDegrees = 90f - axis }), $"{target.Name}: 逆の打ち方では取れない");
         }

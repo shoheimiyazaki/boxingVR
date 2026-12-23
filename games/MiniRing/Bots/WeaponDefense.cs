@@ -1327,7 +1327,7 @@ public static class WeaponDefense
                     var lean = headWorld * MathF.Min(1f, tau / defense.HeadTime);
                     var a = top + shift + lean;
                     var b = bottom + shift;
-                    depth += MathF.Max(0f, ropeMargin - ring.EdgeDistance(sense.Self.Origin + shift));
+                    depth += MathF.Max(0f, ropeMargin - (ring.EdgeDistance(sense.Self.Origin + shift) - (ring.Half - ring.PlayHalf)));
                     if (keepAway > 0f)
                     {
                         var chest = sense.OpponentChest + (sense.OpponentVelocity * (defense.Follow * tau));
@@ -1459,7 +1459,7 @@ public static class WeaponDefense
         var to = from + shift;
         foreach (var normal in ring.EdgeNormals())
         {
-            var limit = MathF.Max(MathF.Abs(Vector3.Dot(from, normal)), ring.Half - margin);
+            var limit = MathF.Max(MathF.Abs(Vector3.Dot(from, normal)), ring.PlayHalf - margin);
             var along = Vector3.Dot(to, normal);
             if (MathF.Abs(along) > limit)
             {

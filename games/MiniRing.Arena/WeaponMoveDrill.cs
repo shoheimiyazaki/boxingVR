@@ -26,7 +26,7 @@ internal static class WeaponMoveDrill
         var jobs = ids.SelectMany(id => MovesOf(id).Select(move => (Weapon: id, Move: move))).ToList();
         if (o.Get("move") is { } only)
         {
-            jobs = [.. jobs.Where(j => only.Split(',').Contains(j.Move))];
+            jobs = [.. ids.SelectMany(id => only.Split(',').Select(move => (Weapon: id, Move: move)))]; // 種類の技のほか、組み込みの型も名前で測れる
         }
 
         var seeds = o.Int("bouts", 2, min: 1);
@@ -122,7 +122,7 @@ internal static class WeaponMoveDrill
             Defense = SwordDefense.None,
             // 動かない相手には、振りかぶりながら詰める歩き（SwordLunge.Approach）が止まる幅の手前で止まり、踏み込みを放たずに技を捨てる。詰めてから踏み込ませる。
             Lunge = textbook.Lunge is { } lunge ? lunge with { Approach = 0f } : null,
-            TechniqueWeights = textbook.TechniqueWeights!.ToDictionary(p => p.Key, p => p.Key == move ? 1f : 0f),
+            TechniqueWeights = (textbook.TechniqueWeights?.Keys ?? []).Union(FormSwordsman.Forms(kind).Select(f => f.Name)).ToDictionary(name => name, name => name == move ? 1f : 0f),
         };
         var twoHanded = Weapon.CanTwoHand(kind) && Weapon.HandlingOf(kind) != WeaponKind.WoodenClub;
         SwordsmanBot? sword = null;

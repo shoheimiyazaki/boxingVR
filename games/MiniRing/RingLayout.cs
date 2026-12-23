@@ -37,6 +37,10 @@ public sealed record RingLayout(float Size, float StartGap, ArenaShape Shape = A
     /// </summary>
     public float? Court { get; init; }
 
+    /// <summary>試合をしてよい範囲の半分の幅 [m]: 白線の試合場なら線まで、無ければ場の縁まで（<see cref="Half"/>）。ボットが「ロープ際」と読む線（外へ出ると反則・床の縁）。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public float PlayHalf => Court is { } court ? court * 0.5f : Half;
+
     /// <summary>テーブルの手前の縁から、プレイヤーの立つ所（原点）までの距離 [m]。</summary>
     private const float NearEdge = 0.5634f;
 

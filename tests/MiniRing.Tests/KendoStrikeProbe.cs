@@ -77,4 +77,69 @@ public sealed class KendoStrikeProbe
                 if (now != last) { TestContext.WriteLine($"{time,6:0.00} {now}"); last = now; }
             });
     }
+
+    /// <summary>腕がちぎれる前の、関節ごとの引く力（一次の遅れの後）と保持力。</summary>
+    [TestMethod]
+    public void WhatTearsTheArm()
+    {
+        var org = MiniRing.Arena.Organizations.Get("vkf");
+        var (red, blue, division) = MiniRing.Arena.OrgBouts.Enter(org, MiniRing.Arena.Ranking.RankedPool.Find("travis-mabry")!, MiniRing.Arena.Ranking.RankedPool.Find("abel-lozano")!, "open");
+        const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var loads = typeof(Fighter).GetField("_jointLoad", Private)!;
+        var joints = typeof(Fighter).GetField("_joints", Private)!;
+        var last = "";
+        MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+            3, [1], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
+            {
+                if (time > 20.62f) { return; }
+                var f = game.Cpu;
+                var load = (float[])loads.GetValue(f)!;
+                var i = 0;
+                var line = $"{time,6:0.000}";
+                foreach (var joint in (System.Collections.IEnumerable)joints.GetValue(f)!)
+                {
+                    dynamic j = joint;
+                    int parent = j.ParentPart, child = j.ChildPart;
+                    if (parent >= 0 && f.Voxels!.TearsByFlesh(parent, child)) { line += $" | {j.Joint} {(i < load.Length ? load[i] : 0f):0}/{f.Voxels.JointHoldNow(parent, child):0}"; }
+                    i++;
+                }
+
+                var a = f.ShoulderPosition(Hand.Left);
+                var holds = System.Text.RegularExpressions.Regex.Replace(line[6..], "-?[0-9]+/", "/");
+                if (holds == last && time < 20.5f) { return; }
+
+                last = holds;
+                TestContext.WriteLine($"{line} | {f.State} arm {(f.ElbowPosition(Hand.Left) - a).Length():0.000} hand {(f.GloveCenter(Hand.Left) - f.ElbowPosition(Hand.Left)).Length():0.000} severs {game.RecentSevers.Count} cuts {game.RecentCuts.Count}");
+            });
+    }
+
+    /// <summary>有効になりうる速さの当たりの全部: 的・回り込みの角・振りの向き。胴を脇だけに絞る線（minFlankDegrees）を決めるための分布。</summary>
+    private void WhereTheBodyIsStruck(string a, string b)
+    {
+        var org = MiniRing.Arena.Organizations.Get("vkf");
+        var (red, blue, division) = MiniRing.Arena.OrgBouts.Enter(org, MiniRing.Arena.Ranking.RankedPool.Find(a)!, MiniRing.Arena.Ranking.RankedPool.Find(b)!, "open");
+        MiniRing.Arena.TvScout.Run(MiniRing.Arena.RosterLeague.ContenderOf(red, blue.Id, null), MiniRing.Arena.RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
+            3, [1], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
+            {
+                foreach (var h in game.WeaponHits.Where(h => h.Attacker != h.Victim && h.Speed > 6f))
+                {
+                    if (game.WeaponOf(h.Attacker) is not { } weapon) { continue; }
+                    var r = game.ReadStrike(h, weapon);
+                    var down = MathF.Asin(Math.Clamp(-h.Swing.Y / MathF.Max(1e-6f, h.Swing.Length()), -1f, 1f)) * 180f / MathF.PI;
+                    TestContext.WriteLine($"STRIKE {time,6:0.00} {(h.Attacker == game.Player ? a : b)} {h.Part} {h.Zone} v {r.Speed:0.0} tip {r.FromTip:0.00} edge {r.EdgeDegrees:0} axis {r.AxisDegrees:0} flank {r.FlankDegrees:0} down {down:0} as {org.Match.Points!.Judge(r)?.Name ?? "-"}");
+                }
+            });
+    }
+
+    [TestMethod]
+    public void WhereTheBodyIsStruck1() => WhereTheBodyIsStruck("dongwook-park", "ramiro-rosales");
+
+    [TestMethod]
+    public void WhereTheBodyIsStruck2() => WhereTheBodyIsStruck("grady-mercer", "seojin-jung");
+
+    [TestMethod]
+    public void WhereTheBodyIsStruck3() => WhereTheBodyIsStruck("isaiah-calloway", "taeho-seo");
+
+    [TestMethod]
+    public void WhereTheBodyIsStruck4() => WhereTheBodyIsStruck("thanawat-phromma", "yusei-miyagi");
 }

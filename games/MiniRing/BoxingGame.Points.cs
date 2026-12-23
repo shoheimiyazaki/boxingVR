@@ -72,8 +72,8 @@ public sealed partial class BoxingGame
         return null;
     }
 
-    /// <summary>当たりを、武器の向き（局所: +X が切っ先、刃は −Y）から見た量にする。</summary>
-    private StrikeReading ReadStrike(in WeaponHitEvent hit, Weapon weapon)
+    /// <summary>当たりを、武器の向き（局所: +X が切っ先、刃は −Y）と、打たれた側の胸の向き（+Z が前）から見た量にする。</summary>
+    internal StrikeReading ReadStrike(in WeaponHitEvent hit, Weapon weapon)
     {
         var state = _world.GetState(weapon.Body.BodyId);
         var inverse = Quaternion.Conjugate(state.Orientation);
@@ -83,7 +83,10 @@ public sealed partial class BoxingGame
         var across = MathF.Sqrt((swing.Y * swing.Y) + (swing.Z * swing.Z));
         var edge = across > 1e-6f ? MathF.Acos(Math.Clamp(-swing.Y / across, -1f, 1f)) : MathF.PI * 0.5f;
         var axis = MathF.Acos(Math.Clamp(swing.X, -1f, 1f));
-        return new StrikeReading(hit.Zone, hit.Part, hit.Speed, Weapon.TipOf(weapon.Kind).X - point.X, float.RadiansToDegrees(edge), float.RadiansToDegrees(axis));
+        var around = Vector3.Transform(hit.Point - hit.Victim.ChestPosition, Quaternion.Conjugate(hit.Victim.TorsoOrientation));
+        var flank = MathF.Atan2(MathF.Abs(around.X), around.Z);
+        return new StrikeReading(hit.Zone, hit.Part, hit.Speed, Weapon.TipOf(weapon.Kind).X - point.X, float.RadiansToDegrees(edge), float.RadiansToDegrees(axis), float.RadiansToDegrees(flank),
+            float.RadiansToDegrees(MathF.Asin(Math.Clamp(length > 1e-6f ? -hit.Swing.Y / length : 0f, -1f, 1f))));
     }
 
     /// <summary>1 歩ぶんの判定（ラウンド中、<see cref="CheckFinish"/> の前）。</summary>
@@ -164,7 +167,7 @@ public sealed partial class BoxingGame
         }
 
         _lostWhileDown.Remove(fighter);
-        return Layout.Court is { } court && Layout.EdgeDistance(fighter.PelvisPosition) < (Layout.Size - court) * 0.5f ? "OUT" : null;
+        return Layout.Court is not null && Layout.EdgeDistance(fighter.PelvisPosition) < Layout.Half - Layout.PlayHalf ? "OUT" : null;
     }
 
     private void GiveFoul(Fighter fighter, string why, PointRules rules)

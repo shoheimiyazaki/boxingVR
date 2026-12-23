@@ -233,6 +233,19 @@ public sealed class WeaponDesign
     /// </summary>
     public static float CrushShare(WeaponKind kind) => Find(kind)?.Flex is { } k ? k / (k + TissueStiffness) : 1f;
 
+    /// <summary>しなる武器を打ち込む速さの目安 [m/s]（竹刀の面打ちの剣先は 10〜15 m/s。有効打突の線 8 m/s の少し上）。</summary>
+    private const float FlexStrikeSpeed = 12f;
+
+    /// <summary>
+    /// しなる武器が当たってから止まるまでに、しなりで進む距離 [m]: 接触の時間 T を半周期とするばねでは、力の山 = エネルギー ÷（v·T/2π）なので、その v·T/2π（≈ 1.9 cm）。
+    /// 接触のモデルは「力 = エネルギー ÷ 止まる距離」なので、これが無いと、しなる竹刀が硬い棒として 1〜5 mm で止まり、剣先の細い所に力が集まって袖ごと骨を削った（2026-12-23）。
+    /// </summary>
+    private const float FlexGive = FlexStrikeSpeed * FlexContactSeconds / (2f * MathF.PI);
+
+    /// <summary>しなる武器の材質の表: 体・ほかの武器と同じ表で、たわみにだけ <see cref="FlexGive"/> を足した物（強さ・重さ・色は同じ）。</summary>
+    private static readonly Lazy<VoxelPalette> FlexPalette = new(() => new VoxelPalette([.. Enumerable.Range(0, BoxerAnatomy.Palette.Count)
+        .Select(m => BoxerAnatomy.Palette[(byte)m]).Select(m => m with { Mechanics = m.MechanicsOrDefault with { Give = m.MechanicsOrDefault.Give + FlexGive } })]));
+
     /// <summary>研いだ刃の楔（刃の無い武器は null）。薄い所（刃）だけに効き、柄・峰の厚い所は面のまま。</summary>
     public EdgeSection? Edge { get; }
 
@@ -298,7 +311,7 @@ public sealed class WeaponDesign
     public VoxelGrid Build()
     {
         var i = 0; // VoxelGrid は番号の順（x が最も速く回る）に 1 回ずつ聞く
-        return new VoxelGrid(BoxerAnatomy.Palette, _half, _dims, (_, _) => _cells[i++]);
+        return new VoxelGrid(Flex is null ? BoxerAnatomy.Palette : FlexPalette.Value, _half, _dims, (_, _) => _cells[i++]);
     }
 
     /// <summary>柄の X（格子の座標）の所の太さ [m]。</summary>
