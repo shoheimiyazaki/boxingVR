@@ -3374,6 +3374,7 @@ static int RankingsCommand(Options o)
     };
     var only = o.Get("division") is { } id ? org.Division(id) : null;
     var standings = OrgStandings.Of(org);
+    standings.RequireRosterOnly("rankings");
     var pool = OrgBouts.Pool(org, MiniRing.Characters.CharacterRoster.All);
     var report = new System.Text.StringBuilder();
     report.AppendLine(CultureInfo.InvariantCulture, $"# {org.LogoText} ランキング（{DateTime.Now:yyyy-MM-dd}）");
@@ -3412,8 +3413,9 @@ static int RankingsCommand(Options o)
 static int TitleCommand(Options o)
 {
     var org = OrgOption(o) ?? throw new ArgumentException("--org を渡してください（wvc・vfc・ivf）。");
-    var winner = MiniRing.Characters.CharacterRoster.Get(o.Get("winner") ?? throw new ArgumentException("--winner <キャラの id> を渡してください。"));
-    var loser = MiniRing.Characters.CharacterRoster.Get(o.Get("loser") ?? throw new ArgumentException("--loser <キャラの id> を渡してください。"));
+    var winner = Ranked(o.Get("winner") ?? throw new ArgumentException("--winner <キャラの id> を渡してください。"));
+    var loser = Ranked(o.Get("loser") ?? throw new ArgumentException("--loser <キャラの id> を渡してください。"));
+    static MiniRing.Characters.FighterCharacter Ranked(string id) => MiniRing.Arena.Ranking.RankedPool.Find(id) ?? throw new ArgumentException($"選手 '{id}' は名簿にもランキングの選手にもいません。");
     var (_, _, division) = OrgBouts.Enter(org, winner, loser);
     if (org.Ranking.MembersOnly && (winner.Org != org.Id || loser.Org != org.Id))
     {

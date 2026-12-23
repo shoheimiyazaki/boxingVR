@@ -151,6 +151,7 @@ internal static class CircuitCommand
         var state = league.LoadState() ?? throw new InvalidOperationException("リーグがまだありません（circuit season）。");
         var ledger = league.Ledger();
         var standings = OrgStandings.Of(league.Org);
+        standings.RequireRosterOnly("circuit register");
         SaveBaseline(league, standings);
         var fighters = new Dictionary<string, LeagueEntry>(state.Fighters);
         foreach (var division in league.Config.Divisions)
@@ -217,6 +218,7 @@ internal static class CircuitCommand
 
     private static int Challenge(CircuitLeague league, Options o)
     {
+        OrgStandings.Of(league.Org).RequireRosterOnly("circuit challenge");
         var state = league.LoadState() ?? throw new InvalidOperationException("リーグがまだありません。");
         if (!File.Exists(league.ChallengeStartPath))
         {

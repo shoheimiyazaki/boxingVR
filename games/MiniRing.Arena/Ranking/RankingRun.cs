@@ -82,6 +82,11 @@ internal sealed class RankingRun(CircuitLeague league, OrgStandings start, Func<
             Division = division;
             _start = start;
             _entrants = entrants.ToDictionary(e => e.Id, StringComparer.Ordinal);
+            if (start.Champion is { } c && !_entrants.ContainsKey(c))
+            {
+                throw new InvalidDataException($"{division} の王者 {c} が出場者にいません（出場の条件か計量の階級が変わっています）。");
+            }
+
             // シード: 今の順位の人が上から、残りは種で混ぜる（作った順・名前の順で組まない）。
             var ranked = start.Ranking.Where(_entrants.ContainsKey).ToList();
             var rest = new CircuitRandom(CircuitRandom.Mix(seed, CircuitRandom.Hash("seeds"), CircuitRandom.Hash(division)))

@@ -95,7 +95,12 @@ internal sealed partial class MenuView
             left += 54;
         }
 
-        if (who is null) { return; }
+        if (who is null)
+        {
+            label("空位", left, c.Y - 9, 15, ink);
+            return;
+        }
+
         // フルネームが入らない人だけ、画面の短い名前にする（同じ短い名前の人が何人もいるので、入るならフルネーム）。
         var width = right - left;
         var fits = MenuText.Fit(who.Name, 15 * canvas.Scale, width * canvas.Scale).Text == who.Name;

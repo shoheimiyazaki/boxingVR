@@ -52,6 +52,9 @@ internal sealed record CampaignCareer(IReadOnlyList<CampaignBout> Bouts, IReadOn
     /// <summary>この団体・階級の席（無ければ null = ランキング外）。</summary>
     public int? SeatIn(string org, string division) => Seats.FirstOrDefault(s => s.Org == org && s.Division == division)?.Seat;
 
+    /// <summary>この大会で最後に勝ってから、勝てなかった試合の数（続けて負けるほど、一つずつ下の席の相手と組む）。</summary>
+    public int SetbacksIn(string eventId) => Bouts.Where(b => b.Event == eventId).Reverse().TakeWhile(b => b.Result != BoutResult.Win).Count();
+
     /// <summary>席を置き換えた戦績（null なら外す）。</summary>
     public CampaignCareer WithSeat(string org, string division, int? seat)
     {

@@ -15,8 +15,8 @@ internal sealed partial class MenuState
 
     private static readonly HashSet<string> BuiltInIds = CharacterRoster.All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
 
-    /// <summary>挑戦者の戦績を読む口（殻が入れる。無ければ全員 0 戦）。</summary>
-    public Func<string, CampaignCareer> CareerOf { get; set; } = _ => CampaignCareer.Empty;
+    /// <summary>挑戦者の戦績を読む口（殻が入れる。無ければ全員 0 戦）。読めなければ理由を返し、その挑戦者では始めない（黙って 0 戦に戻さない）。</summary>
+    public Func<string, (CampaignCareer Career, string? Problem)> CareerOf { get; set; } = _ => (CampaignCareer.Empty, null);
 
     /// <summary>挑戦者になれる人: ユーザーのファイターが先、あとは名簿。</summary>
     public IReadOnlyList<FighterCharacter> Challengers => [.. Roster.OrderBy(c => BuiltInIds.Contains(c.Id))];
@@ -39,15 +39,18 @@ internal sealed partial class MenuState
     public int LadderIndex { get; private set; }
     public int LadderFirst { get; private set; }
 
-    /// <summary>戦績を読み直して、順位表のカーソルを挑める一番近い席へ置く（ページに入ったとき・試合の後）。</summary>
-    public void RefreshLadder()
+    /// <summary>戦績を読み直して、順位表のカーソルを挑める一番近い席へ置く（ページに入ったとき・試合の後）。読めなければ何も変えずに理由を返す。</summary>
+    public string? RefreshLadder()
     {
-        if (Challenger is not { } old) { return; }
-        Challenger = new CampaignBoxer(old.Character, CareerOf(old.Id));
+        if (Challenger is not { } old) { return null; }
+        var (career, problem) = CareerOf(old.Id);
+        if (problem is not null) { return problem; }
+        Challenger = new CampaignBoxer(old.Character, career);
         Climbs = [.. Organizations.Select(o => RankingClimb.Of(o, Challenger))];
-        if (Ladder is not { } ladder) { return; }
+        if (Ladder is not { } ladder) { return null; }
         LadderIndex = Math.Max(0, ladder.Rows.ToList().FindLastIndex(r => r.Open));
         LadderFirst = Math.Clamp(LadderIndex - (LadderVisible / 2), 0, Math.Max(0, ladder.Rows.Count - LadderVisible));
+        return null;
     }
 
     private MenuOutcome ApplyChallenger(MenuInput input)
@@ -64,7 +67,7 @@ internal sealed partial class MenuState
         (ChallengerIndex, ChallengerFirst) = (index, first);
         if (!confirm) { return new(Cue: moved ? MenuCue.Move : MenuCue.None); }
         Challenger = new CampaignBoxer(Challengers[index], CampaignCareer.Empty);
-        RefreshLadder();
+        if (RefreshLadder() is { } broken) { return new(Cue: MenuCue.Move, Notice: broken); }
         Page = MenuPage.LadderOrg;
         return new(Cue: MenuCue.Confirm);
     }
@@ -89,7 +92,7 @@ internal sealed partial class MenuState
         LadderOrgIndex = Wrap(LadderOrgIndex + (input.Scroll != 0 ? Math.Sign(input.Scroll) : input.Y), Organizations.Count);
         if (!confirm) { return new(Cue: LadderOrgIndex != old ? MenuCue.Move : MenuCue.None); }
         if (Ladder is null) { return new(Cue: MenuCue.Move, Notice: Climbs[LadderOrgIndex].Reason); }
-        RefreshLadder();
+        if (RefreshLadder() is { } broken) { return new(Cue: MenuCue.Move, Notice: broken); }
         Page = MenuPage.Ladder;
         return new(Cue: MenuCue.Confirm);
     }

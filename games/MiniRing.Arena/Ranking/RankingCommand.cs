@@ -32,7 +32,7 @@ internal static class RankingCommand
 
         if (argv[0] == "run" && o.Get("org") == "all")
         {
-            return RunAll(o.Int("workers", RankingConfig.Orgs.Count, min: RankingConfig.Orgs.Count));
+            return RunAll(o);
         }
 
         var org = Organizations.Get(argv[0] == "fight" && o.Get("card") is { } card
@@ -80,15 +80,29 @@ internal static class RankingCommand
         return 0;
     }
 
-    /// <summary>全団体を子のプロセスで同時に回す（各団体の回の終わりの待ちを、ほかの団体が埋める）。<paramref name="workers"/> は全部の合計。</summary>
-    private static int RunAll(int workers)
+    /// <summary>全団体を子のプロセスで同時に回す（各団体の回の終わりの待ちを、ほかの団体が埋める）。--workers は全部の合計、--league は団体ごとのフォルダの親。</summary>
+    private static int RunAll(Options o)
     {
-        var share = (workers / RankingConfig.Orgs.Count).ToString(CultureInfo.InvariantCulture);
-        var runs = RankingConfig.Orgs.Select(id => Process.Start(CircuitLeague.ChildProcess(["rankleague", "run", "--org", id, "--workers", share]))
-            ?? throw new InvalidOperationException("子のプロセスを起こせません。")).ToList();
-        runs.ForEach(p => p.WaitForExit());
-        return runs.Max(p => p.ExitCode);
+        var workers = o.Int("workers", RankingConfig.Orgs.Count, min: RankingConfig.Orgs.Count);
+        var runs = RankingConfig.Orgs.Select(id => (Org: id, Process: Process.Start(CircuitLeague.ChildProcess(ChildArguments(id, workers / RankingConfig.Orgs.Count, o.Get("league"), o.Get("limit"))))
+            ?? throw new InvalidOperationException("子のプロセスを起こせません。"))).ToList();
+        runs.ForEach(r => r.Process.WaitForExit());
+        // 未処理の例外の終了コードは Windows では負なので、大小で比べない。
+        var failed = runs.Where(r => r.Process.ExitCode != 0).ToList();
+        failed.ForEach(r => Console.Error.WriteLine($"{r.Org} のランキング戦が失敗しました（終了コード {r.Process.ExitCode}）。"));
+        return failed.Count > 0 ? 1 : 0;
     }
+
+    internal static IReadOnlyList<string> ChildArguments(string org, int workers, string? league, string? limit) =>
+    [
+        "rankleague", "run", "--org", org, "--workers", workers.ToString(CultureInfo.InvariantCulture),
+        .. league is null ? Array.Empty<string>() : ["--league", Path.Combine(league, org)],
+        .. limit is null ? Array.Empty<string>() : ["--limit", limit],
+    ];
+
+    /// <summary>記録の試合が、今回そうとする試合と同じ物か（選手・ファイル・種・ラウンド数・体と判断の版）。違えば続きに使えない。</summary>
+    internal static bool SameBout(BoutSpec s, BoutRecord r) => r.Red == s.Red && r.Blue == s.Blue && r.RedHash == s.RedHash && r.BlueHash == s.BlueHash
+        && r.Seed == s.Seed && r.Rounds == s.Rounds && r.Physics == Fighter.PhysicsVersion && r.Logic == Bots.BoxerBot.LogicVersion;
 
     /// <summary>ランキングの選手が使えない id: 名簿と、新人リーグの新人（<paramref name="root"/> = リポジトリの根）。</summary>
     internal static HashSet<string> ReservedIds(string root)
@@ -127,10 +141,10 @@ internal static class RankingCommand
         var run = new RankingRun(league, start, (specs, tag) =>
         {
             var done = league.Ledger().ToDictionary(b => b.Id, StringComparer.Ordinal);
-            var stale = specs.Where(s => done.TryGetValue(s.Id, out var r) && (r.Red != s.Red || r.Blue != s.Blue || r.RedHash != s.RedHash || r.BlueHash != s.BlueHash)).ToList();
+            var stale = specs.Where(s => done.TryGetValue(s.Id, out var r) && !SameBout(s, r)).ToList();
             if (stale.Count > 0)
             {
-                throw new InvalidDataException($"記録の試合 {stale[0].Id} の選手が今の組と違います（選手を作り直したら、記録 {league.LedgerPath} も新しく始めてください）。");
+                throw new InvalidDataException($"記録の試合 {stale[0].Id} が今の条件（選手・種・ラウンド数・体と判断の版）と違います。続きには使えないので、記録 {league.LedgerPath} を新しく始めてください。");
             }
 
             var todo = specs.Where(s => !done.ContainsKey(s.Id)).ToList();

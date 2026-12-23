@@ -74,6 +74,45 @@ public sealed class RankingClimbTests
     }
 
     [TestMethod]
+    public void AVacantBelt_StaysASeat_AndIsDecidedBetweenTheFirstTwo()
+    {
+        var org = Organizations.Get("vfc");
+        var vacant = Hundred.WithSeat(Hundred.For(org.Divisions[0]) with { Champion = null });
+        var ranking = vacant.For(org.Divisions[0]).Ranking;
+        CampaignBoxer At(int seat) => New("jin") with { Career = CampaignCareer.Empty.WithSeat("vfc", "open", seat) };
+        var outside = RankingClimb.Of(org, New("jin"), vacant).Climb!;
+        Assert.AreEqual("", outside.Rows[0].Id, "nobody holds the belt");
+        Assert.AreEqual((ranking[0], 1), (outside.Rows[1].Id, outside.Rows[1].Seat));
+
+        var first = RankingClimb.Of(org, At(1), vacant).Climb!;
+        var entry = first.Enter(2).Entry!;
+        Assert.AreEqual((ranking[0], CampaignTier.Title), (entry.Opponent.Id, entry.Event.Tier));
+        var champion = At(1).AfterBout(entry, BoutResult.Win, true, null);
+        Assert.AreEqual(0, champion.Career.SeatIn("vfc", "open"));
+        var defense = RankingClimb.Of(org, champion, vacant).Climb!;
+        Assert.IsTrue(defense.Rows[0].Challenger && defense.Rows[1].Open);
+        Assert.AreEqual(ranking[0], defense.Rows[1].Id);
+    }
+
+    [TestMethod]
+    public void CampaignRankingBout_OffersALowerSeatAfterEachSetback_UntilAWin()
+    {
+        var ev = CampaignEvents.Get("vfc-ranking");
+        var boxer = New("jin") with { Career = CampaignCareer.Empty.WithSeat("vfc", "open", 40) };
+        boxer = boxer with { Career = boxer.Career with { Bouts = [new CampaignBout("vfc-rookie", "vfc", "open", "x", BoutResult.Win, true, 68, null, null)] } };
+        int Seat() => CampaignLadder.Check(ev, boxer, CharacterRoster.All, Hundred).Entry!.OpponentSeat!.Value;
+        CampaignBoxer After(BoutResult r) => boxer.AfterBout(CampaignLadder.Check(ev, boxer, CharacterRoster.All, Hundred).Entry!, r, true, null);
+        Assert.AreEqual(30, Seat());
+        boxer = After(BoutResult.Loss);
+        boxer = After(BoutResult.Draw);
+        Assert.AreEqual(32, Seat());
+        for (var i = 0; i < 20; i++) { boxer = After(BoutResult.Loss); }
+        Assert.AreEqual(39, Seat(), "never below the next seat");
+        boxer = After(BoutResult.Win);
+        Assert.AreEqual(30, Seat(), "39 sat down; a win starts from the top of the reach again");
+    }
+
+    [TestMethod]
     public void IneligibleFighters_AreToldWhy()
     {
         var (climb, reason) = RankingClimb.Of(Organizations.Get("ivf"), New("jin"));
@@ -114,6 +153,13 @@ public sealed class RankingClimbTests
                 again.RecordBout(start.Campaign!, new BoutOutcome(BoutResult.Win, true));
                 Assert.AreEqual("{ broken", File.ReadAllText(file));
             }
+
+            // 壊れた戦績では始めない（黙って 0 戦に戻さず、理由を返す）。
+            using var broken = NewMenu(dir);
+            broken.Handle(new MenuInput(Pointer: MenuLayout.TopButtonCenter((int)TopItem.Ranking), Click: true));
+            var refused = broken.State.Apply(new MenuInput(Confirm: true));
+            Assert.AreEqual(MenuPage.Challenger, broken.State.Page);
+            StringAssert.Contains(refused.Notice, Path.GetFileName(file));
         }
         finally
         {

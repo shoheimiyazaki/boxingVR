@@ -174,17 +174,17 @@ internal sealed class MatchMenu : IDisposable
         State.ShowResult(summary);
     }
 
-    /// <summary>挑戦者の戦績（読めなければ知らせて空。書くときにもう一度読んで止まるので、壊れたファイルは上書きしない）。</summary>
-    private CampaignCareer LoadClimb(string id)
+    /// <summary>挑戦者の戦績（読めなければ理由。画面が知らせて、その挑戦者では始めない）。</summary>
+    private (CampaignCareer Career, string? Problem) LoadClimb(string id)
     {
         try
         {
-            return _climbs.Load(id);
+            return (_climbs.Load(id), null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
-            Report("ランキング挑戦の戦績を読み込めません。", ex);
-            return CampaignCareer.Empty;
+            Console.Error.WriteLine(ex);
+            return (CampaignCareer.Empty, $"戦績のファイル {id}.json が壊れていて読めません。直すか消すと挑戦できます。");
         }
     }
 

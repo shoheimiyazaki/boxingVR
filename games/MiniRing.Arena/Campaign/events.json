@@ -12,7 +12,7 @@
   //   tier   : rookie（ランキング外の相手と組む）・ranking（上の席の相手と組み、勝てばその席を取る）・title（王者と組み、勝てば王者）
   //   record : { scope: career（プロの通算・全団体）| org（この団体）| division（この団体のこの階級）,
   //              maxBouts: この試合を含めた試合の数の上限（4 = 4 戦目までは出られる）, minWins: 勝ちの数の下限 }
-  //   climb  : ランキング戦で一度に越えられる席の割合（今の席 × climb、切り捨て・少なくとも 1。CampaignLadder.Reach）。0.25 = 100 位なら 75 位まで、7 位以下は一つずつ
+  //   climb  : ランキング戦で一度に越えられる席の割合（今の席 × climb、切り捨て・少なくとも 1。CampaignLadder.Reach）。0.25 = 100 位なら 75 位まで、7 位から上は一つずつ
   //   maxSeat: 出るのに要る席（1 = ランキング 1 位か王者）
   "events": [
     { "id": "ivf-rookie", "name": "IVF {division}新人王戦", "org": "ivf", "tier": "rookie", "education": "textbook", "record": { "scope": "career", "maxBouts": 4 },

@@ -5,7 +5,7 @@ using MiniRing.Characters;
 namespace MiniRing.Arena.Campaign;
 
 /// <summary>順位表の 1 行（<paramref name="Seat"/> = 画面の席。0 = 王者、1.. = 順位、null = ランキング外の挑戦者）。</summary>
-/// <param name="Id">選手の id。</param>
+/// <param name="Id">選手の id（王座が空位の行は空文字）。</param>
 /// <param name="Seat">挑戦者を差し込んで数えた席。</param>
 /// <param name="Challenger">挑戦者の行か。</param>
 /// <param name="Open">今、挑めるか。</param>
@@ -20,22 +20,23 @@ internal sealed record ClimbRow(string Id, int? Seat, bool Challenger, bool Open
 internal sealed class RankingClimb
 {
     private readonly CampaignBoxer _boxer;
-    private readonly IReadOnlyList<string> _others; // 先頭 = 王者、k 番目 = k 位（挑戦者を除く）
+    private readonly IReadOnlyList<string> _others; // 先頭 = 王者（空位は空文字）、k 番目 = k 位（挑戦者を除く）
 
     private RankingClimb(Organization org, OrgDivision division, CampaignBoxer boxer, IReadOnlyList<string> others)
     {
         (Org, Division, _boxer, _others) = (org, division, boxer, others);
         Seat = boxer.Career.SeatIn(org.Id, division.Id) is { } s ? Math.Min(s, others.Count) : null;
         var climb = Event(CampaignTier.Ranking).Climb;
-        // 王者は 1 位（前の王者）を迎え、1 位は王者に挑み、ほかは届く範囲の席に挑む。
+        // 王者は 1 位（前の王者）を迎え、1 位は王者に挑み（空位なら 2 位との王座決定戦）、ほかは届く範囲の席に挑む。
         Open = Seat switch
         {
             0 => (1, 1),
-            1 => (0, 0),
+            1 => others[0].Length > 0 ? (0, 0) : (2, 2),
             _ => CampaignLadder.Reach(Seat, others.Count - 1, climb) ?? (0, 0),
         };
-        var rows = others.Select((id, i) => (Id: id, Me: false)).ToList();
+        var rows = others.Select(id => (Id: id, Me: false)).ToList();
         rows.Insert(Seat ?? rows.Count, (boxer.Id, true));
+        if (Seat == 0 && others[0].Length == 0) { rows.RemoveAt(1); } // 空位の王座に座った
         Rows = [.. rows.Select((r, i) => new ClimbRow(r.Id, r.Me ? Seat : i, r.Me, !r.Me && i >= Open.Best && i <= Open.Worst))];
     }
 
@@ -59,8 +60,9 @@ internal sealed class RankingClimb
         if (OrgBouts.Ineligible(org, boxer.Character) is { } why) { return (null, why); }
         var division = org.DivisionOf(OrgBouts.ScaleWeightOf(boxer.Character));
         var stand = (standings ?? OrgStandings.Of(org)).For(division);
-        var others = stand.Ranking.Prepend(stand.Champion).OfType<string>().Where(id => id != boxer.Id).ToList();
-        return others.Count == 0 ? (null, $"{division.Name}に相手がいません。") : (new RankingClimb(org, division, boxer, others), null);
+        // 空位の王座は席として残す（1 位の人を王者に見せない）。記録の王者が本人なら、1 位の人が王者の席に上がる。
+        var others = stand.Ranking.Prepend(stand.Champion ?? "").Where(id => id != boxer.Id).ToList();
+        return others.All(id => id.Length == 0) ? (null, $"{division.Name}に相手がいません。") : (new RankingClimb(org, division, boxer, others), null);
     }
 
     /// <summary>行 <paramref name="row"/> の相手との組み合わせ（挑めない席・読めない選手なら null と理由）。</summary>
@@ -74,6 +76,9 @@ internal sealed class RankingClimb
         var tier = Seat is 0 or 1 ? CampaignTier.Title : CampaignTier.Ranking;
         return (new CampaignEntry(Event(tier), Division, opponent, [_boxer.Character.Weapon], target.Seat), null);
     }
+
+    /// <summary>この団体・階級のランキング戦の大会の id（続けて勝てなかった数を戦績から数える: <see cref="CampaignCareer.SetbacksIn"/>）。</summary>
+    public string RankingEventId => Event(CampaignTier.Ranking).Id;
 
     /// <summary>挑める席の言い方（「王者」「56〜74 位」）。</summary>
     public string OpenText => Open.Best == Open.Worst ? CampaignLadder.SeatName(Open.Best) : $"{Open.Best}〜{Open.Worst} 位";

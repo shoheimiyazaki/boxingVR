@@ -116,4 +116,39 @@ public class RankingTests
         Id = s.Id, Kind = s.Kind, Org = "wvc", Division = s.Division, Commit = "", Red = s.Red, Blue = s.Blue, RedFile = "", BlueFile = "", RedHash = s.RedHash, BlueHash = s.BlueHash,
         Winner = winner, Method = winner is null ? "DRAW" : "KO", Checksum = "",
     };
+
+    [TestMethod]
+    public void CommandsThatOnlyKnowTheRoster_RefuseToOverwriteARankingWithOthers()
+    {
+        var org = Organizations.Get("vfc");
+        var stand = OrgStandings.Of(org).For(org.Divisions[0]);
+        var roster = OrgStandings.Of(org).WithSeat(stand with { Champion = "jin", Ranking = ["konrad"] });
+        roster.RequireRosterOnly("rankings");
+        var outsider = RankedPool.Ids[0];
+        Assert.ThrowsExactly<InvalidOperationException>(() => roster.WithSeat(stand with { Champion = outsider, Ranking = ["konrad"] }).RequireRosterOnly("rankings"));
+        Assert.ThrowsExactly<InvalidOperationException>(() => roster.WithSeat(stand with { Champion = "jin", Ranking = [outsider] }).RequireRosterOnly("rankings"));
+    }
+
+    [TestMethod]
+    public void RunAll_PassesTheTrialOptionsToEveryOrganization()
+    {
+        CollectionAssert.AreEqual(new[] { "rankleague", "run", "--org", "wvc", "--workers", "9", "--league", Path.Combine("tmp", "wvc"), "--limit", "8" }, RankingCommand.ChildArguments("wvc", 9, "tmp", "8").ToArray());
+        Assert.AreEqual(6, RankingCommand.ChildArguments("wvc", 9, null, null).Count);
+    }
+
+    [TestMethod]
+    public void AnOldRecord_IsNotReusedUnderOtherConditions()
+    {
+        var spec = new BoutSpec("b", 1, 1, "bracket", "open", 7, 3, "a", "b", "", "", "x", "y");
+        var same = new BoutRecord
+        {
+            Id = "b", Kind = "bracket", Org = "vfc", Division = "open", Commit = "c", Red = "a", Blue = "b", RedFile = "", BlueFile = "", RedHash = "x", BlueHash = "y",
+            Method = "KO", Checksum = "", Seed = 7, Rounds = 3, Physics = Fighter.PhysicsVersion, Logic = MiniRing.Bots.BoxerBot.LogicVersion,
+        };
+        Assert.IsTrue(RankingCommand.SameBout(spec, same));
+        foreach (var other in new[] { same with { Seed = 8 }, same with { Rounds = 5 }, same with { Physics = same.Physics - 1 }, same with { Logic = same.Logic - 1 }, same with { RedHash = "z" } })
+        {
+            Assert.IsFalse(RankingCommand.SameBout(spec, other));
+        }
+    }
 }

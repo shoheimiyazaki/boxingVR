@@ -206,7 +206,7 @@ internal static class CampaignLadder
 
         standings ??= OrgStandings.Of(org);
         var boutsHere = Count(career, RecordScope.Division, org.Id, division.Id).Bouts;
-        if (Opponent(ev, org, division, seat, standings, roster, boutsHere) is not { } found) { return (null, $"{division.Name}に相手がいません。"); }
+        if (Opponent(ev, org, division, seat, standings, roster, boutsHere, career.SetbacksIn(ev.Id)) is not { } found) { return (null, $"{division.Name}に相手がいません。"); }
 
         IReadOnlyList<MiniRing.Weapons.WeaponKind?> weapons = org.Entry.Weapons ? [null, .. CharacterFile.Weapons.Cast<MiniRing.Weapons.WeaponKind?>()] : [null];
         return (new CampaignEntry(ev, division, TrainedTo(ev.Education, found.Who), weapons, found.Seat), null);
@@ -323,11 +323,11 @@ internal static class CampaignLadder
     };
 
     /// <summary>
-    /// 相手: 新人戦はランキング外の人（全員が席にいるなら、最下位の人。教育は教科書のまま）を試合の数で順に、ランキング戦は届く席（<see cref="Reach"/>）のうち一番上の人、
+    /// 相手: 新人戦はランキング外の人（全員が席にいるなら、最下位の人。教育は教科書のまま）を試合の数で順に、ランキング戦は届く席（<see cref="Reach"/>）のうち一番上の人（勝てない試合が続くと一つずつ下の人）、
     /// タイトルは王者（自分が王者なら 1 位の挑戦者）。席の人は名簿かランキングの選手（<see cref="Ranking.RankedPool"/>）から探し、いなければ null。
     /// </summary>
     private static (FighterCharacter Who, int? Seat)? Opponent(CampaignEvent ev, Organization org, OrgDivision division, int? seat, OrgStandings standings,
-        IReadOnlyList<FighterCharacter> roster, int boutsInDivision)
+        IReadOnlyList<FighterCharacter> roster, int boutsInDivision, int setbacks)
     {
         var byId = roster.ToDictionary(c => c.Id, StringComparer.Ordinal);
         var stand = standings.For(division);
@@ -347,9 +347,10 @@ internal static class CampaignLadder
                 var candidates = unranked.Count > 0 ? unranked : bottom is null ? [.. pool] : [bottom];
                 return candidates.Count == 0 ? null : (candidates[boutsInDivision % candidates.Count], unranked.Count > 0 ? null : stand.Ranking.Count);
             case CampaignTier.Ranking:
-                return Reach(seat, stand.Ranking.Count, ev.Climb) is { } reach
-                    ? Enumerable.Range(reach.Best, reach.Worst - reach.Best + 1).Select(At).FirstOrDefault(o => o is not null)
-                    : null;
+                if (Reach(seat, stand.Ranking.Count, ev.Climb) is not { } reach) { return null; }
+                var first = Math.Min(reach.Worst, reach.Best + setbacks);
+                // 席の人と組めなければ、その下、それもいなければ上の席から探す。
+                return Enumerable.Range(first, reach.Worst - first + 1).Concat(Enumerable.Range(reach.Best, first - reach.Best).Reverse()).Select(At).FirstOrDefault(o => o is not null);
             default:
                 return At(seat == 0 ? 1 : 0);
         }

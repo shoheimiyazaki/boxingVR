@@ -125,6 +125,18 @@ internal sealed record OrgStandings(string Org, string AsOf, string Basis, IRead
         return Divisions.First(d => d.Division == division.Id);
     }
 
+    /// <summary>
+    /// 名簿の選手だけで席を決め直すコマンド（rankings・circuit）が、ランキングの選手（docs/RANKING.md）のいる席を消さないように止める。
+    /// </summary>
+    public void RequireRosterOnly(string command)
+    {
+        var outside = Divisions.SelectMany(d => d.Ranking.Append(d.Champion)).OfType<string>().Count(id => MiniRing.Characters.CharacterRoster.All.All(c => c.Id != id));
+        if (outside > 0)
+        {
+            throw new InvalidOperationException($"{command} は名簿の選手だけで席を決め直すので使えません（今の席に、名簿に無い選手が {outside} 人います）。rankleague を使ってください（docs/RANKING.md）。");
+        }
+    }
+
     /// <summary>キャラの席（「王者」「1位」）。どこにもいなければ null。</summary>
     public string? SeatOf(string characterId)
     {
