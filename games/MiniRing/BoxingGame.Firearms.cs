@@ -38,13 +38,6 @@ public sealed partial class BoxingGame
         }
     }
 
-    // ── 手で扱う所の近さ（手の大きさ: 掌の幅 8〜9 cm に、指の届く分を足した物）。
-    /// <summary>空いた手が、つかむ所・込める口に届いたとみる距離 [m]。</summary>
-    internal const float HandReachOfPart = 0.085f;
-
-    /// <summary>空いた手が、腰の弾入れに届いたとみる距離 [m]（弾入れは掌より大きい）。</summary>
-    internal const float HandReachOfPouch = 0.14f;
-
     /// <summary>手で引いた部品が、手を離れてバネで前へ戻るのにかかる時間 [s]。</summary>
     private const float SpringShutSeconds = 0.05f;
 
@@ -57,9 +50,6 @@ public sealed partial class BoxingGame
 
     /// <summary>肩のくぼみの半径 [m]: 銃床の端がこれより横へ外れていれば、受けない。</summary>
     private const float ShoulderPocket = 0.11f;
-
-    /// <summary>肩のくぼみの中心（握る手の側の肩の関節から、体の中心へ・下へ・前へ [m]）。</summary>
-    internal static Vector3 ShoulderPocketLocal(Hand hand) => new(-hand.LocalSide() * 0.045f, -0.045f, 0.075f);
 
     /// <summary>腰の弾入れの所（添える手の側の腰の前、骨盤のローカルでなく体の向きの枠）。</summary>
     public static Vector3 PouchOf(Fighter fighter, Hand hand)
@@ -188,7 +178,7 @@ public sealed partial class BoxingGame
         var chest = _world.GetState(holder.Parts.Chest);
         var end = gun.Position + Vector3.Transform(butt, gun.Orientation);
         var forward = Vector3.Transform(FirearmSpec.Forward, gun.Orientation);
-        var pocket = holder.ShoulderPosition(main) + holder.Frame.Rotate(ShoulderPocketLocal(main));
+        var pocket = holder.ShoulderPosition(main) + holder.Frame.Rotate(FirearmSpec.ShoulderPocketLocal(main));
         var offset = end - pocket;
         var depth = -Vector3.Dot(offset, forward);
         var aside = (offset + (forward * depth)).Length();
@@ -250,19 +240,19 @@ public sealed partial class BoxingGame
         }
         else if (closing && firearm.Carried == CarriedAmmo.None && !holder.Wields(off))
         {
-            if (Vector3.Distance(fist, PouchOf(holder, off)) <= HandReachOfPouch)
+            if (Vector3.Distance(fist, PouchOf(holder, off)) <= FirearmSpec.HandReachOfPouch)
             {
                 firearm.Carried = spec.Feed == FeedKind.Magazine ? CarriedAmmo.Magazine : CarriedAmmo.Round;
                 Note(weapon, FirearmEventKind.Grab, spec.LoadPort);
             }
-            else if (spec.SelfLoading && Vector3.Distance(fistLocal, spec.Handle + new Vector3(0f, firearm.Action * spec.Travel, 0f)) <= HandReachOfPart)
+            else if (spec.SelfLoading && Vector3.Distance(fistLocal, spec.Handle + new Vector3(0f, firearm.Action * spec.Travel, 0f)) <= FirearmSpec.HandReachOfPart)
             {
                 firearm.Pulling = true;
                 firearm.PullFrom = fistLocal.Y - (firearm.Action * spec.Travel);
             }
         }
 
-        if (firearm.Carried != CarriedAmmo.None && Vector3.Distance(fistLocal, spec.LoadPort) <= HandReachOfPart)
+        if (firearm.Carried != CarriedAmmo.None && Vector3.Distance(fistLocal, spec.LoadPort) <= FirearmSpec.HandReachOfPart)
         {
             Load(weapon, firearm);
         }

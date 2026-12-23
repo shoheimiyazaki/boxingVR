@@ -1164,7 +1164,7 @@ public sealed partial class BoxingGame
         var own = held is null ? default : OwnWeaponSense(held, self);
         if (HasFirearms)
         {
-            sense = sense with { SelfFirearm = FirearmSenseOf(self), OpponentFirearm = FirearmSenseOf(opponent) };
+            sense = sense with { SelfFirearm = FirearmSenseOf(self) };
         }
 
         sense = sense with { OpponentBlade = blade, SelfArmed = held is not null, SelfWeapon = own, SelfSupplies = _supplies.GetValueOrDefault(self) };

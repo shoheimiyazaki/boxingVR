@@ -33,7 +33,7 @@
 
 ## 3. 入力の契約
 
-`FighterCommand.Firearm`（`FirearmCommand`: 引き金・弾倉を落とす・空いた手の指・先台の位置）。向きは今までの `HandCommand.Orientation`。体は `FighterSense.SelfFirearm`・`OpponentFirearm` で銃の見える状態だけを読む。命令は記録に入り、弾は再生で計算し直す。
+`FighterCommand.Firearm`（`FirearmCommand`: 引き金・弾倉を落とす・空いた手の指・先台の位置）。向きは今までの `HandCommand.Orientation`。入力元は `FighterSense.SelfFirearm` で自分の銃の状態だけを読む（相手の残りの弾は渡さない）。命令は記録に入り、弾は再生で計算し直す。
 
 構え・狙い・込める手順は `Bots/GunHandling.cs` の 1 か所で、ボットと意図操作が共有する。両手・頭・胴の**目標の経路**で、構えを上げる・向きを変える・空いた手を運ぶ速さには人の上限を置いた。上限が無いと、目標が 1 歩で飛び、銃身が自分の腕を 10 m/s で打って壊していた。
 

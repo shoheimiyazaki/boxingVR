@@ -26,8 +26,8 @@ public static class VrFirearm
         var off = gun.Main == Hand.Left ? Hand.Right : Hand.Left;
         var hand = command.For(off);
         var trigger = !frame.Focused ? 0f : gun.Main == Hand.Left ? frame.LeftTrigger : frame.RightTrigger;
-        var atHandle = spec.SelfLoading && Vector3.Distance(gun.OffFist, gun.At(spec.Handle + new Vector3(0f, gun.Action * spec.Travel, 0f))) < BoxingGame.HandReachOfPart;
-        var atPouch = Vector3.Distance(gun.OffFist, gun.Pouch) < BoxingGame.HandReachOfPouch;
+        var atHandle = spec.SelfLoading && Vector3.Distance(gun.OffFist, gun.At(spec.Handle + new Vector3(0f, gun.Action * spec.Travel, 0f))) < FirearmSpec.HandReachOfPart;
+        var atPouch = Vector3.Distance(gun.OffFist, gun.Pouch) < FirearmSpec.HandReachOfPouch;
         var fingers = offGrip && !gun.Supported && (gun.Carried != CarriedAmmo.None || atHandle || atPouch);
         var pulled = gun.Supported && !spec.SelfLoading
             ? Math.Clamp(-Vector3.Dot(sense.Self.LocalToWorld(hand.TargetLocal) - gun.At(spec.Support), gun.Forward) / MathF.Max(1e-3f, spec.Travel), 0f, 1f)

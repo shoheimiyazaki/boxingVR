@@ -219,7 +219,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
     private static Vector3 ShoulderGrip(FirearmSpec spec, in FighterSense sense, float side, Quaternion? orientation = null)
     {
         var shoulder = sense.SelfBody == default ? new Vector3(side * 0.18f, 0f, 0f) : sense.Self.WorldToLocal(side < 0f ? sense.SelfBody.RightShoulder : sense.SelfBody.LeftShoulder);
-        var pocket = shoulder + BoxingGame.ShoulderPocketLocal(side < 0f ? Hand.Right : Hand.Left);
+        var pocket = shoulder + FirearmSpec.ShoulderPocketLocal(side < 0f ? Hand.Right : Hand.Left);
         var toGrip = spec.Grip - spec.Butt!.Value;
         return pocket + Vector3.Transform(toGrip, orientation ?? Pointing(Vector3.UnitZ, default, 0f)) - new Vector3(0f, 0f, 0.003f);
     }
@@ -362,7 +362,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             case Stage.Fetch:
             {
                 var pouch = frame.WorldToLocal(gun.Pouch);
-                var there = Vector3.Distance(fist, pouch) < 0.8f * BoxingGame.HandReachOfPouch;
+                var there = Vector3.Distance(fist, pouch) < 0.8f * FirearmSpec.HandReachOfPouch;
                 return (Toward(fist, pouch, dt), gun.Supported ? OffAction.LetGo : OffAction.Free, there);
             }
 
@@ -379,7 +379,7 @@ public sealed class GunHandling(float recoilControl = 0.5f)
             {
                 // 動く部品へ手を着ける → つかんで後ろいっぱいまで引く → 指を開く（バネで戻って弾が入る）。
                 var at = Seen(spec.Handle + new Vector3(0f, gun.Action * spec.Travel, 0f));
-                if (_charging == 0 && Vector3.Distance(fist, at) < 0.6f * BoxingGame.HandReachOfPart)
+                if (_charging == 0 && Vector3.Distance(fist, at) < 0.6f * FirearmSpec.HandReachOfPart)
                 {
                     (_charging, _clock) = (1, 0f);
                 }
