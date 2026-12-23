@@ -26,7 +26,9 @@ public sealed partial class Fighter
 
     internal bool UsesLegacyGloveImpact => _tuning.JointLegacyGloveImpact;
 
-    private float JointSupportAssist => UsesJointDrive && _tuning.SupportFromGround ? Math.Clamp(_tuning.JointSupportAssist, 0f, 1f) : 0f;
+    /// <summary>従来の接地制限付き補助の強さ。立っていない間は、起き上がりの分（<see cref="FighterTuning.JointRiseAssist"/>）までは出す。</summary>
+    private float JointSupportAssist => UsesJointDrive && _tuning.SupportFromGround
+        ? Math.Clamp(State == FighterState.Standing ? _tuning.JointSupportAssist : MathF.Max(_tuning.JointSupportAssist, _tuning.JointRiseAssist), 0f, 1f) : 0f;
 
     private bool UsesGroundSupport => !UsesJointDrive || JointSupportAssist > 0f;
 

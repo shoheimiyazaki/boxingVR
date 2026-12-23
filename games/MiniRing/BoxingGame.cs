@@ -1382,6 +1382,16 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
     }
 
     /// <summary>
+    /// 削る量（試合のセル 1 個の肉 = 1）を <paramref name="victim"/> のセルの数へ直す比: セルの体積の比の逆数。同じエネルギーが壊す体積は、体をどの粗さのセルで
+    /// 表しても同じ（顔の層の <see cref="FaceLayer.CellVolumeRatio"/> と同じ換算）。選手は試合と同じ粗さなので 1、1 辺 2 倍の会場の NPC は 1/8。
+    /// </summary>
+    private float CarveCellRatio(Fighter victim)
+    {
+        var ratio = _tuning.VoxelSize / victim.Tuning.VoxelSize;
+        return ratio * ratio * ratio;
+    }
+
+    /// <summary>
     /// ボクセルの体を削る: ダメージに比例した量を、拳の進む向きへ掘る。削れたボクセルは破片と血しぶきになって飛ぶ。
     /// 腕・脚の骨が断たれたら、そこから先が落ちる。臓器が半分以上壊れたら死ぬ。
     /// </summary>
@@ -1407,7 +1417,8 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _chips.Clear();
         _chunks.Clear();
         _cutFaces.Clear();
-        var result = body.Impact(victimBody, point, direction, carve ?? (damage * _tuning.CarvePerDamage), chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
+        var budget = (carve ?? (damage * _tuning.CarvePerDamage)) * CarveCellRatio(victim);
+        var result = body.Impact(victimBody, point, direction, budget, chipSpeed, Jitter, _chips, spread, _chunks, _cutFaces);
         if (result is { Part: var struck } && _cutFaces.Count > 0)
         {
             _wounds.Add(struck, _cutFaces); // えぐれた穴の断面も、欠片と同じく白から冷めていく

@@ -57,7 +57,7 @@ public readonly record struct CrowdSense(BodyFrame Self, Vector3 SelfCenter, boo
 /// <item><b>客</b>（<see cref="VenueExtra.Onlooker"/>）: 戦う 2 人の輪を保ち、熱いほど輪を縮めて腕を振り上げて囃す。手の届く所へ来た選手は両手で突き返し、焦れると近くの皿・コップを投げる。
 /// 近づいてくる人からは、近づく速さ ÷ 距離に比例して離れ、足で間に合わない分は脚のバネで跳びのく（閾値で分けない）。</item>
 /// </list>
-/// 倒れた NPC も同じ目標を追い続ける（起き上がるのは体の側）。判断は種も時計も使わない決まった式（§1.6: 時刻は歩の幅の和）。
+/// 倒れた NPC は起き上がるまで目標を追わず、立ったら続きをする。判断は種も時計も使わない決まった式（§1.6: 時刻は歩の幅の和）。
 /// </summary>
 public sealed class CrowdMind
 {
@@ -107,13 +107,13 @@ public sealed class CrowdMind
     private const float ShoveCockSeconds = 0.16f;
     private const float ShoveDriveSeconds = 0.2f;
     private const float ShoveRecoverSeconds = 0.3f;
-    private const float ShoveReach = 1.35f;
+    private const float ShoveReach = 1f; // その場から届く距離。踏み込む体の 1.35 では、踏み込めない今の体の手が 0.3 m 手前で空を切った（CrowdProbe.RestaurantCrowd_ShoveReach）
     private const float ShoveThrough = 0.35f;
     private const float ShoveRest = 0.9f;
 
     /// <summary>止めに入る: 掴みに行く腹立ちの強さ・掴むまでに諦める時間・掴んで引く時間・次までの間 [s]（間が 2 s だと 2 人の店員で 30 秒に 15 秒掴み続け、選手どうしの当たりが 25 → 18 に減った）。</summary>
     private const float PullBoldness = 0.3f;
-    private const float PullReachSeconds = 3f;
+    private const float PullReachSeconds = 6f; // 約 0.5 m/s の体で 3 m 先まで
     private const float PullHoldSeconds = 1.2f;
     private const float PullRest = 6f;
 
@@ -124,7 +124,7 @@ public sealed class CrowdMind
 
     /// <summary>物を取りに行く距離の上限 [m]・諦める時間 [s]・飛んでいる物に手を出さない速さ [m/s]。</summary>
     private const float FetchRange = 2.5f;
-    private const float FetchSeconds = 4f;
+    private const float FetchSeconds = 6f;
     private const float FetchMaxSpeed = 1f;
 
     /// <summary>囃す腕の振りの速さ [Hz]（跳ねるように囃す人の拍）。</summary>
@@ -270,7 +270,7 @@ public sealed class CrowdMind
                 _gripped = false;
             }
         }
-        else if (up && distance < ShoveReach * sense.ArmReach * MathF.Min(1f, 2f * _role.Temper) * (1f - Fear)) // ふつうの人（0.5）で腕と踏み込みいっぱい。気が弱い・怯えているほど近くまで我慢する
+        else if (up && distance < ShoveReach * sense.ArmReach * MathF.Min(1f, 2f * _role.Temper) * (1f - Fear)) // ふつうの人（0.5）で腕いっぱい。気が弱い・怯えているほど近くまで我慢する
         {
             Begin(CrowdAct.Shove, near);
             Shoves++;
@@ -301,12 +301,14 @@ public sealed class CrowdMind
         _actClock = 0f;
     }
 
-    /// <summary>倒れている: 握りを開き、手は床へつく低い所へ。目標（道・輪）は持ち続ける。</summary>
+    /// <summary>
+    /// 倒れている: 握りを開き、手は床へつく低い所へ。起き上がるまで歩こうとしない（道・輪の続きは立ってから。床で歩き出すと、起きかけの腰が足の外へ流れてまた倒れ、
+    /// 立っている時間が 33 → 23 % に減った）。
+    /// </summary>
     private FighterCommand Fallen(in CrowdSense sense)
     {
         var low = new Vector3(0.25f, -0.55f, 0.35f) * sense.ArmReach;
-        var move = IsWaiter ? RouteMove(sense) : RingMove(sense);
-        return new FighterCommand(Clamp(move / _walkSpeed), _facing, new HandCommand(low, false, LetGo: sense.Holding), new HandCommand(low with { X = -low.X }, false, LetGo: sense.Holding));
+        return new FighterCommand(Vector3.Zero, _facing, new HandCommand(low, false, LetGo: sense.Holding), new HandCommand(low with { X = -low.X }, false, LetGo: sense.Holding));
     }
 
     /// <summary>自分の場所の目標と、選手へ寄る目標を、気持ちの割合で混ぜて歩く。</summary>
@@ -420,7 +422,7 @@ public sealed class CrowdMind
         away = away.LengthSquared() > 1e-6f ? Vector3.Normalize(away) : -_facing;
         Face(target - sense.Self.Origin);
         var hold = new Vector3(0.16f, -0.18f, 0.35f) * sense.ArmReach;
-        // 自分の歩く速さで引く: 体の全速（2.2 m/s）で引くと、引かれた選手の足が追いつかず、放した後も床を滑り続けて店の外まで流れた。
+        // 自分の歩く速さで引く（全速の指令で引くと、引かれた選手の足が追いつかず、放した後も床を滑り続けて店の外まで流れた）。
         return new FighterCommand(away * (_role.Pace / _walkSpeed), _facing, new HandCommand(hold, true), new HandCommand(hold with { X = -hold.X }, true), HeadOffset: new Vector3(0f, -0.05f, -0.1f) * sense.ArmReach);
     }
 

@@ -14,7 +14,7 @@ namespace MiniRing.Venues;
 /// <param name="Start">始めの足の位置 [m]（X, Y, Z。リングの面の中心から。Y は床の高さ、部品の上なら上面へ上げる）。</param>
 /// <param name="Path">店員の歩く道の点 [m]（X, Z の 2 つずつ。リングの面の中心から）。無ければその場に立つ。</param>
 /// <param name="Ring">野次馬が戦いの中点から保つ距離 [m]（既定 2.2 m: 腕と踏み込みの届く 1.5 m の外）。</param>
-/// <param name="Pace">自分の場所で歩く速さ [m/s]（既定 1.4: 人の普通の歩き）。逃げる・跳びのくときは体の出せる速さまで（<see cref="Crowd.CrowdBody.WalkSpeed"/>）。</param>
+/// <param name="Pace">自分の場所で歩こうとする速さ [m/s]（既定 1.4: 人の普通の歩き。上限 <see cref="Crowd.CrowdBody.WalkSpeed"/> に対する割合が指令の大きさ）。体はよろけて約 0.4 m/s しか出ない（<see cref="Crowd.CrowdBody.LayerSpeed"/>）。</param>
 /// <param name="Temper">気の強さ（0..1）: 痛み・場の熱を腹立ち（選手へ寄る・手を出す）へ振る割合。0 は手を出さず逃げるだけ。</param>
 /// <param name="Tray">店員がトレイに載せる物（<see cref="VenueProp.Kind"/> の名前: <c>plate</c>・<c>cup</c>・<c>bottle</c>）。トレイの板の上へ、並びの順で置く。</param>
 public sealed record VenueExtra(string Role, float[] Start, float[][]? Path = null, float Ring = 2.2f, IReadOnlyList<string>? Tray = null, float Pace = 1.4f, float Temper = 0.5f)

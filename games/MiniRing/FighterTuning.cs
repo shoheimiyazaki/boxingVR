@@ -537,6 +537,13 @@ public sealed record FighterTuning
     public float JointSupportAssist { get; init; }
 
     /// <summary>
+    /// 立っていない間（倒れ込む・寝ている・起き上がる）だけの、従来の接地制限付き補助の強さ（0〜1、既定 0 = 今まで通り <see cref="JointSupportAssist"/> だけ）。掛かるのは姿勢・高さ・移動の分で、体重の打ち消しは 0 でなければ <see cref="HoverGravityShare"/> のまま。立っている間の外の支えは増やさない。1 は胴が震える（<see cref="Crowd.CrowdBody"/>）。
+    /// 関節トルクだけで床から立ち上がる動きはまだ解けていない（ラボの B8 は膝の上まで）ので、関節の道で立つ会場の NPC（<see cref="Crowd.CrowdBody"/>）がまた動けるようにする近道
+    /// （docs/DEBT.md「会場の NPC と店の物」）。
+    /// </summary>
+    public float JointRiseAssist { get; init; }
+
+    /// <summary>
     /// ホバー（<c>Fighter.ApplyHover</c>）が重力を打ち消す項に掛ける割合（0〜1）。既定 1 = 今まで通り（1f の掛け算でビット単位に同じ）。
     /// 外から体重を支える力（物差し M1 の主要な量。足の運びの間は上体の重さ、この体で約 6 割）を、段 3 で 100 → 0% へ下げるためのつまみ。
     /// <see cref="JointSupportAssist"/> は PD の補正にしか掛からず、重力の打ち消しは満額のままなので、補助を絞っても外の力は減らない

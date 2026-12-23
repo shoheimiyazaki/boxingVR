@@ -8,7 +8,7 @@ using MiniRing.Weapons;
 namespace MiniRing;
 
 /// <summary>
-/// 会場の NPC（段 S4、docs/plans/STAGES_PLAN.md §5.1）: 店員・野次馬。体は選手と同じ <see cref="Fighter"/>（選手と同じ立ち方・粗いボクセルの体
+/// 会場の NPC（段 S4、docs/plans/STAGES_PLAN.md §5.1）: 店員・野次馬。体は選手と同じ <see cref="Fighter"/>（粗いボクセルで、立つときの近道を使わないすぐ転ぶ体
 /// <see cref="CrowdBody"/>）で、当たり・床の衝撃・掴み・武器の接触・体の分かれ方はすべて選手と同じ道を通る（§1.5: 一つの現象には一つのモデル）。
 /// 違うのは 2 つ: 入力元が <see cref="CrowdMind"/> であること、試合の決まり（得点・ダウンの数え・決着・休み・狙い）に入らないこと。
 /// 試合の選手の並び <see cref="_fighters"/> は今まで通り（席の番号・バトルロイヤル・記録の順は変わらない）。物理と当たりを回す並び <see cref="Fighters"/> だけに足す。
@@ -106,13 +106,16 @@ public sealed partial class BoxingGame
     {
         var crowd = _corners.Venue?.Crowd ?? [];
         _crowdSkins = new BoxerSkin[crowd.Count];
+        BoxerBody? fine = null; // 同じ体を試合の細かさで表したもの（腕の関節の保持力の基準。NPC の体格はみな同じなので 1 つ）。毎ラウンド作るのは、剛体への書き込みの順を同じに保つため
         for (var k = 0; k < crowd.Count; k++)
         {
             var model = Models.GetOrAdd((tunings[k].HalfExtents, _tuning.ModelSubdivisions), key => BoxerModel.Build(key.Item1, key.Item2));
             var name = $"npc{k}";
             var look = FaceLook.For(name) with { Parts = FaceParts.For(name) };
             var outfit = crowd[k].Role == VenueExtra.Waiter ? Outfit.Waiter : Outfit.Casual;
+            fine ??= new BoxerBody(_crowd[k], _world, tunings[k] with { VoxelSize = _tuning.VoxelSize }, model, outfit, BoxerVoxelOverrides.Shipped, look, FaceSpec.FromLook(look, name), limbBendStrength); // 質量・慣性は次の行の体が書き直す
             _crowd[k].Voxels = new BoxerBody(_crowd[k], _world, tunings[k], model, outfit, BoxerVoxelOverrides.Shipped, look, FaceSpec.FromLook(look, name), limbBendStrength);
+            _crowd[k].Voxels!.HoldJointsLike(fine);
             _crowd[k].RefreshVoxelMass();
             _crowdSkins[k] = new BoxerSkin(model, _crowd[k], tunings[k]);
         }

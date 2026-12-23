@@ -68,15 +68,16 @@ public sealed class CrowdMindTests
         Assert.IsTrue(back.Left.Grip && back.Right.Grip, "立って運んでいる間はトレイを握る");
     }
 
-    /// <summary>倒れた店員は握りを開く（持ち物を放す）。それでも次の点を目標に持ち続ける（起き上がりと手足の振りは体の側）。</summary>
+    /// <summary>倒れた店員は握りを開き（持ち物を放す）、起き上がるまで歩こうとしない。立てば、向かっていた点へまた歩く。</summary>
     [TestMethod]
-    public void FallenWaiter_LetsGoOfTheTray_ButKeepsItsGoal()
+    public void FallenWaiter_LetsGoOfTheTray_AndWalksOnOnlyOnceUp()
     {
         var waiter = new VenueExtra(VenueExtra.Waiter, [0f, 0f, 0f], [[0f, 0f], [2f, 0f]]);
         var mind = new CrowdMind(waiter, Vector3.Zero, Vector3.UnitZ);
         var down = mind.Read(Sense(new Vector3(-1f, 0f, 0f), standing: false, holding: true), Dt);
         Assert.IsTrue(down.Left.LetGo && down.Right.LetGo, "倒れたらトレイを放す");
-        Assert.IsGreaterThan(0f, down.MoveWorld.X, "目標の点は変わらない");
+        Assert.AreEqual(Vector3.Zero, down.MoveWorld, "床では歩き出さない");
+        Assert.IsGreaterThan(0f, mind.Read(Sense(new Vector3(-1f, 0f, 0f)), Dt).MoveWorld.X, "立てば、向かっていた点へ歩く");
     }
 
     /// <summary>野次馬は戦いの中点からの輪の距離を保つ: 近すぎれば外へ、遠すぎれば内へ（ずれに連続に比例）。</summary>
@@ -142,15 +143,18 @@ public sealed class CrowdMindTests
         Assert.IsGreaterThan(MiniRing.Materials.MaterialTable.Wood.Density, MiniRing.Materials.MaterialTable.Ceramic.Density, "陶器は木より密");
     }
 
-    /// <summary>NPC の体は選手の体と同じ値で、ボクセルの粗さと歩く速さだけが違う（一つの現象には一つのモデル、CLAUDE.md §1.5。力・質量の倍率を持たない §1.7）。</summary>
+    /// <summary>NPC の体は選手より粗いセルで、体格（寸法・筋の太さ）と意識の戻りは選手と同じ。立っている間の外からの補助は 0。</summary>
     [TestMethod]
-    public void CrowdBody_IsTheFightersBody_CoarserAndQuickerOnItsFeet()
+    public void CrowdBody_IsAFightersBuild_CoarserAndWithoutStandingHelp()
     {
         var match = FighterTuning.Default;
         var tuning = CrowdBody.For(match);
         Assert.IsGreaterThan(match.VoxelSize, tuning.VoxelSize);
-        Assert.IsGreaterThan(match.WalkSpeed, tuning.WalkSpeed, "構えのすり足より速く歩く");
-        Assert.AreEqual(match, tuning with { VoxelSize = match.VoxelSize, WalkSpeed = match.WalkSpeed }, "ほかは選手の体のまま");
+        Assert.AreEqual(match.Build, tuning.Build, "体格は選手と同じ");
+        Assert.AreEqual(match.ConcussionRecoveryRate, tuning.ConcussionRecoveryRate, "意識の戻りは選手と同じ");
+        Assert.AreEqual(0f, tuning.JointSupportAssist, "立っている間の補助は無い");
+        Assert.AreEqual(0f, tuning.Locomotion!.AssistSoleMargin, "仮想の足裏も無い");
+        Assert.AreEqual(0f, match.JointRiseAssist, "起き上がりの補助は NPC だけ（選手の体は変えない）");
     }
 
     /// <summary>頭を <paramref name="seconds"/> だけ同じ状況で回し、最後の指令を返す。</summary>

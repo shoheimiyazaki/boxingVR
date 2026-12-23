@@ -56,6 +56,81 @@ public sealed class CrowdProbe
     }
 
     /// <summary>
+    /// 突き飛ばしの 1 回ごとに、手が選手の体のどこまで届いたか（いちばん近い部位の中心まで）・手の速さ・選手の胸の速さの変わり方・当たりの記録の有無。
+    /// </summary>
+    [TestMethod]
+    public void RestaurantCrowd_ShoveReach()
+    {
+        var venue = VenueCatalog.Get("restaurant") with { Crowd = [new VenueExtra(VenueExtra.Onlooker, [-1.9f, 0f, 0.1f], Ring: 1.2f, Temper: 1f), new VenueExtra(VenueExtra.Onlooker, [1.9f, 0f, 0.1f], Ring: 1.2f, Temper: 1f)] };
+        var texts = new string[4];
+        Parallel.For(0, texts.Length, s =>
+        {
+            using var game = new BoxingGame(seed: s + 1, corners: BotCatalog.Corners("champion") with { RedBotStyle = BotCatalog.Swarmer, Venue = venue });
+            var text = new System.Text.StringBuilder();
+            var near = new float[2];
+            var fast = new float[2];
+            var hits = new int[2];
+            var was = new bool[2];
+            for (var i = 0; i < 12 * 60; i++)
+            {
+                game.Step(default, 1f / 60f);
+                for (var k = 0; k < 2; k++)
+                {
+                    var npc = game.Crowd[k];
+                    var shoving = game.CrowdMinds[k].Act == MiniRing.Crowd.CrowdAct.Shove;
+                    if (shoving && !was[k])
+                    {
+                        (near[k], fast[k], hits[k]) = (float.MaxValue, 0f, 0);
+                    }
+
+                    if (shoving)
+                    {
+                        foreach (var hand in new[] { Hand.Left, Hand.Right })
+                        {
+                            var at = npc.GloveCenter(hand);
+                            var d = game.AllFighters.SelectMany(f => f.AllParts).Min(p => System.Numerics.Vector3.Distance(game.World.GetState(p).Position, at));
+                            near[k] = MathF.Min(near[k], d);
+                        }
+
+                        fast[k] = MathF.Max(fast[k], game.World.GetState(npc.GloveBody(Hand.Left)).LinearVelocity.Length());
+                        hits[k] += game.RecentHits.Count(h => h.Attacker == npc) + game.WeaponHits.Count(h => h.Attacker == npc);
+                    }
+                    else if (was[k])
+                    {
+                        text.Append(CultureInfo.InvariantCulture, $"seed {s + 1} t {i / 60f:0.0} n{k} {npc.State} nearest {near[k]:0.00} m hand {fast[k]:0.0} m/s hits {hits[k]}\n");
+                    }
+
+                    was[k] = shoving;
+                }
+            }
+
+            text.Append(CultureInfo.InvariantCulture, $"seed {s + 1} outside {game.AllFighters.Sum(f => f.Condition.TotalDamage - game.ScoredAgainst(f)):0.00}\n");
+            texts[s] = text.ToString();
+        });
+        Console.WriteLine(string.Concat(texts));
+    }
+
+    /// <summary>
+    /// 肩と肘をつなぐ肉の保持力を、選手と NPC（粗いセル）で比べる。
+    /// </summary>
+    [TestMethod]
+    public void RestaurantCrowd_JointHold()
+    {
+        using var game = new BoxingGame(seed: 1, corners: BotCatalog.Corners("champion") with { RedBotStyle = BotCatalog.Swarmer, Venue = VenueCatalog.Get("restaurant") });
+        foreach (var f in new[] { game.Player, game.Crowd[0], game.Crowd[2] })
+        {
+            var parts = f.Voxels!.Parts.Select(p => p.Body.BodyId).ToList();
+            foreach (var a in parts)
+            {
+                foreach (var b in parts.Where(b => f.Voxels.JointContactCount(a, b).Total > 0))
+                {
+                    Console.WriteLine($"{f.Name} {f.KindOf(a)}->{f.KindOf(b)} pairs {f.Voxels.JointContactCount(a, b).Total} hold {f.Voxels.JointHoldNow(a, b):0} N");
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// 選手の骨折・切断が NPC のせいかを見る対照: 同じ種（1〜12、20 秒）を NPC ありとなしで回し、骨折・切断の数と、そのときの骨折の出どころ・掴み・NPC の当たりを並べる。
     /// </summary>
     [TestMethod]
@@ -252,9 +327,13 @@ public sealed class CrowdProbe
         var given = new int[n];
         var holding = new int[n];
         var falls = 0;
+        var npcFalls = new int[n];
+        var npcUp = Enumerable.Repeat(true, n).ToArray();
+        var out_ = new int[n];
         var between = 0;
         var up = new[] { true, true };
         var severs = new List<string>();
+        var npcSevers = new List<string>();
         var npcHit = float.NegativeInfinity;
         var frames = (int)(seconds * 60f);
         for (var i = 0; i < frames; i++)
@@ -272,6 +351,16 @@ public sealed class CrowdProbe
             {
                 var grips = game.Crowd.Count(c => c.IsHolding(Hand.Left) || c.IsHolding(Hand.Right));
                 severs.Add($"{(b.Victim == game.Player ? "red" : "blue")} BONE {b.Part}{(b.Bent ? " bent" : "")} at {i / 60f:0.0} s src='{b.Source}' {b.Victim.State} grips {grips} lastNpcHit {(i / 60f) - npcHit:0.0} s ago");
+            }
+
+            foreach (var s in game.RecentSevers.Where(s => s.Victim is { } v && game.Crowd.Contains(v)))
+            {
+                npcSevers.Add($"n{game.Crowd.ToList().IndexOf(s.Victim!)} {s.Victim!.KindOf(s.Body)} off {i / 60f:0.0} s");
+            }
+
+            foreach (var b in game.BrokenBones.Where(b => game.Crowd.Contains(b.Victim)))
+            {
+                npcSevers.Add($"n{game.Crowd.ToList().IndexOf(b.Victim)} {b.Part} {b.Source} {i / 60f:0.0} s");
             }
 
             if (game.RecentHits.Any(h => game.Crowd.Contains(h.Attacker)) || game.WeaponHits.Any(h => h.Attacker is { } a && game.Crowd.Contains(a)))
@@ -292,7 +381,11 @@ public sealed class CrowdProbe
                 var npc = game.Crowd[k];
                 var v = npc.CenterOfMassVelocity;
                 speeds[k].Add(MathF.Sqrt((v.X * v.X) + (v.Z * v.Z)));
-                standing[k] += npc.State == FighterState.Standing ? 1 : 0;
+                var stands = npc.State == FighterState.Standing;
+                standing[k] += stands ? 1 : 0;
+                npcFalls[k] += npcUp[k] && !stands ? 1 : 0;
+                npcUp[k] = stands;
+                out_[k] += npc.Consciousness < 0.3f ? 1 : 0;
                 near[k] += fighters.Any(f => System.Numerics.Vector3.Distance(f.CenterOfMass, npc.CenterOfMass) < 0.7f) ? 1 : 0;
                 holding[k] += npc.IsHolding(Hand.Left) || npc.IsHolding(Hand.Right) ? 1 : 0;
                 taken[k] += game.RecentHits.Count(h => h.Victim == npc && fighters.Contains(h.Attacker));
@@ -303,8 +396,8 @@ public sealed class CrowdProbe
         var table = string.Join("\n", Enumerable.Range(0, n).Select(k =>
         {
             speeds[k].Sort();
-            return $"   {k} {venue.Crowd![k].Role,-8} speed mean {speeds[k].Average():0.00} p90 {speeds[k][(int)(0.9f * speeds[k].Count)]:0.00} m/s, stands {standing[k] / (float)frames:P0}, near {near[k] / 60f:0.0} s, taken {taken[k]}, given {given[k]}, holds {holding[k] / 60f:0.0} s, shoves {game.CrowdMinds[k].Shoves}, pulls {game.CrowdMinds[k].Pulls}, throws {game.CrowdMinds[k].Throws}{(game.Crowd[k].IsDead ? ", DEAD" : "")}";
+            return $"   {k} {venue.Crowd![k].Role,-8} speed mean {speeds[k].Average():0.00} p90 {speeds[k][(int)(0.9f * speeds[k].Count)]:0.00} m/s, stands {standing[k] / (float)frames:P0}, falls {npcFalls[k]}, out {out_[k] / (float)frames:P0}{(game.Crowd[k].IsDead ? " DEAD" : "")}, near {near[k] / 60f:0.0} s, taken {taken[k]}, given {given[k]}, holds {holding[k] / 60f:0.0} s, shoves {game.CrowdMinds[k].Shoves}, pulls {game.CrowdMinds[k].Pulls}, throws {game.CrowdMinds[k].Throws}{(game.Crowd[k].IsDead ? ", DEAD" : "")}";
         }));
-        return $"seed {seed}{(crowd ? "" : " (no crowd)")}: fighter falls {falls}, hits between fighters {between}, wins {game.PlayerWins}-{game.CpuWins}, severs [{string.Join("; ", severs)}]\n{table}";
+        return $"seed {seed}{(crowd ? "" : " (no crowd)")}: fighter falls {falls}, hits between fighters {between}, wins {game.PlayerWins}-{game.CpuWins}, severs [{string.Join("; ", severs)}], npc breaks [{string.Join("; ", npcSevers)}]\n{table}";
     }
 }
