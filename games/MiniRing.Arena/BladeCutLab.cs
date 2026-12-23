@@ -862,6 +862,6 @@ internal static class BladeCutLab
         "katana" => WeaponKind.Katana,
         "longsword" => WeaponKind.Longsword,
         "claw" or "sickleclaw" => WeaponKind.SickleClaw,
-        _ => throw new ArgumentException($"知らない刃物: {name}（sword, katana, longsword, claw）"),
+        _ => MiniRing.Characters.CharacterRoster.ParseWeaponName(name), // カタログの刃物（catalog:naginata など）
     };
 }
