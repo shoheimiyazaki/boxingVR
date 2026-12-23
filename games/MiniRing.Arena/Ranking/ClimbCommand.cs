@@ -15,11 +15,12 @@ internal static class ClimbCommand
     {
         var character = Fighter(o.Get("fighter") ?? throw new ArgumentException("--fighter に id かパッケージのフォルダを渡してください。"));
         var seed = o.Int("seed", 1, min: 0);
+        var org = o.Get("division") is { } division ? league.Org.In(league.Org.Divisions.FirstOrDefault(d => d.Id == division) ?? throw new ArgumentException($"{league.Org.LogoText} に部門 {division} はありません。")) : league.Org; // 部門のある団体（WVC）で挑む部門。書かなければ本籍
         var store = o.Get("store") is { } dir ? new ClimbStore(dir) : null;
         var boxer = new CampaignBoxer(character, store?.Load(character) ?? CampaignCareer.Empty);
         for (var n = 1; n <= o.Int("bouts", 10, min: 1); n++)
         {
-            var (climb, reason) = RankingClimb.Of(league.Org, boxer);
+            var (climb, reason) = RankingClimb.Of(org, boxer);
             if (climb is null) { throw new ArgumentException($"{character.Name} は {league.Org.LogoText} に出られません: {reason}"); }
             if (climb.Seat == 0) { break; }
             var seat = Math.Min(climb.Open.Worst, climb.Open.Best + boxer.Career.SetbacksIn(climb.RankingEventId));

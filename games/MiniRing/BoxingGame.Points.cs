@@ -37,6 +37,17 @@ public sealed partial class BoxingGame
     /// <summary>取った本数（<see cref="MatchRules.PointRules"/> の無い試合は 0）。</summary>
     public int PointsOf(Fighter fighter) => _points.GetValueOrDefault(fighter);
 
+    /// <summary>
+    /// 時計の上の見出し（画面のどれも同じ言葉）: ふつうの試合はラウンド（ROUND 1/3）、一本を取り合う試合は取った本数（赤 - 青）で、延長に入れば EXTRA と何回目か。
+    /// </summary>
+    public string PeriodLabel => Rules?.PointRules is null ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"ROUND {MatchRound}/{Rules?.Rounds ?? 0}")
+        : MatchRound > 1 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{PointsScore}  EXTRA {MatchRound - 1}") : PointsScore;
+
+    /// <summary>試合の後の見出しの下に出す物: ふつうの試合は決まったラウンド（R2）、一本を取り合う試合は本数。</summary>
+    public string FinalLabel => Rules?.PointRules is null ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"R{MatchRound}") : PointsScore;
+
+    private string PointsScore => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{PointsOf(Player)} - {PointsOf(Cpu)}");
+
     /// <summary>まだ一本になっていない反則の数。</summary>
     public int FoulsOf(Fighter fighter) => _fouls.GetValueOrDefault(fighter);
 

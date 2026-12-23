@@ -99,4 +99,44 @@ public sealed class KendoTests
         Assert.AreEqual(corners.Ring, header.Corners.Ring);
         Assert.AreEqual(corners.Armor, header.Corners.Armor);
     }
+
+    /// <summary>胴は、脇を横へ払った打ちだけ。胸の正面と、頭を外れて脇に落ちた振り下ろしは取らない。</summary>
+    [TestMethod]
+    [DataRow(80f, 10f, true, DisplayName = "脇を横へ払う")]
+    [DataRow(10f, 10f, false, DisplayName = "胸の正面")]
+    [DataRow(80f, 70f, false, DisplayName = "脇に落ちた面")]
+    public void TheBodyScoresOnlyOnAFlankSweep(float flank, float down, bool scores)
+    {
+        var target = Points.Targets.Single(t => t.MinFlankDegrees > 0f);
+        var strike = new StrikeReading(target.Zones[0], target.Parts![0], 12f, 0.1f, 5f, 90f, flank, down);
+        Assert.AreEqual(scores ? target : null, Points.Judge(strike));
+    }
+
+    /// <summary>白線の試合場では、ボットは床の縁でなく白線を境界と読む（線の際では内へ戻る）。線の無い場は縁のまま。</summary>
+    [TestMethod]
+    public void BotsReadTheLineAsTheBoundary()
+    {
+        var ring = Vkf.Match.Ring!;
+        var plain = ring with { Court = null };
+        Assert.AreEqual(plain.Half, plain.PlayHalf);
+        Assert.IsLessThan(ring.Half, ring.PlayHalf);
+        var nearLine = ring.Center + new System.Numerics.Vector3(ring.PlayHalf - 0.05f, 0f, 0f);
+        Assert.IsLessThan(0f, MiniRing.Bots.BoxerBot.StayInside(nearLine, 0.6f, ring).X, "線の際では内へ");
+        Assert.AreEqual(0f, MiniRing.Bots.BoxerBot.StayInside(nearLine, 0.6f, plain).X, "線が無ければ、まだ縁は遠い");
+    }
+
+    /// <summary>しなる武器は、ほかの武器と同じ材質のまま、止まるまでの距離だけが長い（接触の力 = エネルギー ÷ 距離が下がる）。</summary>
+    [TestMethod]
+    public void AFlexibleWeaponStopsOverALongerDistance()
+    {
+        var shinai = WeaponLibrary.Get("shinai").Build().Palette;
+        var rigid = WeaponLibrary.Get("iron-staff").Build().Palette;
+        Assert.AreEqual(rigid.Count, shinai.Count);
+        for (var m = 1; m < rigid.Count; m++)
+        {
+            var (a, b) = (rigid[(byte)m].MechanicsOrDefault, shinai[(byte)m].MechanicsOrDefault);
+            Assert.IsGreaterThan(a.Give + 0.01f, b.Give, rigid[(byte)m].Name);
+            Assert.AreEqual(a with { Give = 0f }, b with { Give = 0f }, rigid[(byte)m].Name);
+        }
+    }
 }

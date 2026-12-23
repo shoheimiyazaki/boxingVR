@@ -530,8 +530,8 @@ internal sealed class TvShowGraphics(int width, int height, Organization? org = 
         var (label, clock) = practiceClock is { } elapsed
             ? ("SPARRING", Clock(elapsed))
             : game.MatchOver
-                ? ("FINAL", rounds > 0 ? $"R{game.MatchRound}" : "")
-                : game.InBreak ? ("BREAK", Clock(game.BreakLeft)) : ($"ROUND {game.MatchRound}/{rounds}", Clock(game.RoundLeft));
+                ? ("FINAL", rounds > 0 ? game.FinalLabel : "")
+                : game.InBreak ? ("BREAK", Clock(game.BreakLeft)) : (game.PeriodLabel, Clock(game.RoundLeft));
         var clockCenter = new Vector2(w * 0.5f, 46f);
         shapes.Add(UiShapeDraw.Rounded(clockCenter, new Vector2(150f, 66f), 8f, new Vector4(0.93f, 0.93f, 0.95f, 0.95f)));
         shapes.Add(UiShapeDraw.Rounded(clockCenter - new Vector2(0f, 23f), new Vector2(150f, 20f), 8f, Ink with { W = 0.92f }));

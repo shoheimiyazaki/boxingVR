@@ -142,4 +142,48 @@ public sealed class KendoStrikeProbe
 
     [TestMethod]
     public void WhereTheBodyIsStruck4() => WhereTheBodyIsStruck("thanawat-phromma", "yusei-miyagi");
+
+    /// <summary>中段に構えて打たない相手への 1 本を、時刻つきで: 距離・剣先・相手の頭・竹刀どうしの接触。</summary>
+    [TestMethod]
+    [DataRow("flow-men", 0f, "shinai")]
+    [DataRow("flow-men", 0f, "")]
+    [DataRow("flow-men", 0f, "bokuto")]
+    public void OneFormStepByStep(string form, float reach, string weapon)
+    {
+        var kind = weapon.Length > 0 ? WeaponLibrary.Get(weapon).Kind : WeaponKind.Katana;
+        var textbook = MiniRing.Bots.WeaponCatalog.Textbook(kind);
+        var names = MiniRing.Bots.FormSwordsman.Forms(kind).Select(f => f.Name).ToList();
+        var still = textbook with { Defense = MiniRing.Bots.SwordDefense.None, TechniqueWeights = names.ToDictionary(n => n, _ => 0f) };
+        var style = still with { Overrun = null, Lunge = textbook.Lunge! with { Approach = 0f }, TechniqueWeights = names.ToDictionary(n => n, n => n == form ? 1f : 0f), Forms = new Dictionary<string, MiniRing.Motion.FormTune> { [form] = new(Reach: reach, Follow: 1f) } };
+        MiniRing.Bots.SwordsmanBot? sword = null, other = null;
+        using var game = new BoxingGame(seed: 1, corners: new BoxingCorners("probe",
+            s => { var b = MiniRing.Bots.FormSwordsman.Bot(kind, s, 0.581f, FighterTuning.Default, still); other = (MiniRing.Bots.SwordsmanBot)b.Armed; return new MiniRing.Arena.GuardOnly(b); },
+            s => { var b = MiniRing.Bots.FormSwordsman.Bot(kind, s, 0.581f, FighterTuning.Default, style); sword = (MiniRing.Bots.SwordsmanBot)b.Armed; return b; },
+            PlayerWeapon: kind, CpuWeapon: kind, PlayerTwoHanded: true, CpuTwoHanded: true, PlayerWear: HandWear.None, CpuWear: HandWear.None)
+        { PlayerBody = CharacterRoster.Get("jin").Build, CpuBody = CharacterRoster.Get("yoandry").Build }.StartingAtCorners());
+        var points = MiniRing.Arena.Organizations.Get("vkf").Match.Points!;
+        for (var i = 0; i < 240 * 8 && sword!.Used.Count <= 1; i++)
+        {
+            game.Step(default, 1f / 240f);
+            var t = i / 240f;
+            foreach (var h in game.WeaponHits)
+            {
+                var r = game.ReadStrike(h, game.WeaponOf(h.Attacker)!);
+                TestContext.WriteLine($"  {t:0.000} HIT {(h.Attacker == game.Player ? "me" : "other")} {h.Part} {h.Zone} v {r.Speed:0.0} tip {r.FromTip:0.00} edge {r.EdgeDegrees:0} axis {r.AxisDegrees:0} down {r.DownDegrees:0} -> {points.Judge(r)?.Name ?? "-"}");
+            }
+
+            if (i % (sword.Current is null ? 60 : 4) == 0 && game.WeaponOf(game.Player) is { } w)
+            {
+                var pose = game.World.GetState(w.Body.BodyId);
+                var tip = pose.Position + Vector3.Transform(Weapon.TipOf(kind), pose.Orientation) - game.Cpu.HeadPosition;
+                var gap = game.Player.PelvisPosition - game.Cpu.PelvisPosition;
+                var toward = Vector3.Normalize((game.Player.PelvisPosition - game.Cpu.PelvisPosition) with { Y = 0f });
+                TestContext.WriteLine($"{t:0.000} me {sword.Current?.Name ?? "-"} other {other!.Current?.Name ?? "-"} gap {new Vector2(gap.X, gap.Z).Length():0.00} tip-head: short {Vector3.Dot(tip, toward):0.00} up {tip.Y:0.00} side {Vector3.Dot(tip, Vector3.Cross(Vector3.UnitY, toward)):0.00} hands L {Side(game.Player.GloveCenter(Hand.Left)):0.00} R {Side(game.Player.GloveCenter(Hand.Right)):0.00} chest {Side(game.Player.ChestPosition):0.00} blade-yaw {MathF.Atan2(Vector3.Dot(Blade(pose), Vector3.Cross(Vector3.UnitY, toward)), -Vector3.Dot(Blade(pose), toward)) * 180f / MathF.PI:0} face {MathF.Atan2(Vector3.Dot(game.Player.Frame.Forward, Vector3.Cross(Vector3.UnitY, toward)), -Vector3.Dot(game.Player.Frame.Forward, toward)) * 180f / MathF.PI:0}");
+                float Side(Vector3 p) => Vector3.Dot(p - game.Cpu.HeadPosition, Vector3.Cross(Vector3.UnitY, toward));
+                static Vector3 Blade(Aigis.Physics.BodyState s) => Vector3.Transform(Vector3.UnitX, s.Orientation);
+            }
+        }
+
+        TestContext.WriteLine($"used {string.Join(',', sword!.Used)} at {string.Join(',', sword.UsedAt)} range {string.Join(',', sword.UsedRange)} abandoned {sword.Abandoned} other used {string.Join(',', other!.Used)}");
+    }
 }

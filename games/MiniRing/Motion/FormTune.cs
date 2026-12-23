@@ -17,7 +17,9 @@ namespace MiniRing.Motion;
 /// 1 で頭の高さの差だけそのまま）。見えている相手の体（背・構え）から引く、相手ごとの備え（§1.8）。</param>
 /// <param name="Tilt">刃の向きの目標を上へ起こす角 [rad]（型の全部の間。右手を中心に、柄ごと起こす。真上・真下を向く刃ほど小さく、連続に 0 になる）。
 /// 速い振りでは体の刃が目標に遅れ、追いつく間に切っ先が下がる（首の高さの水平の薙ぎで 40° ほど、docs/ONE_CUT.md）。その分を目標の側で先に起こしておく。</param>
-public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0f, float Lean = 0f, float Reach = 0f, float Follow = 0f, float Tilt = 0f)
+/// <param name="Yaw">両手と刃の通り道を、体の真ん中の縦の軸のまわりに回す角 [rad]（型の全部の間）。両手で速く振り下ろすと、前の手が後ろの手より横へずれて刃が 12〜17° 横を向き、
+/// 剣先が的の横を通る（中段の相手への面で、刀 15〜20 cm、長い竹刀は 20〜40 cm。2026-12-23）。その分を目標の側で先に戻しておく。</param>
+public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0f, float Lean = 0f, float Reach = 0f, float Follow = 0f, float Tilt = 0f, float Yaw = 0f)
 {
     /// <summary>何も変えない差分。</summary>
     public static FormTune Identity { get; } = new();
@@ -32,6 +34,7 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
         Bots.WeaponStyle.InRange(Reach, -0.4f, 0.4f, $"Forms.{name}.Reach");
         Bots.WeaponStyle.InRange(Follow, -0.5f, 1.5f, $"Forms.{name}.Follow");
         Bots.WeaponStyle.InRange(Tilt, -1f, 1f, $"Forms.{name}.Tilt");
+        Bots.WeaponStyle.InRange(Yaw, -0.6f, 0.6f, $"Forms.{name}.Yaw");
         return this;
     }
 
@@ -80,6 +83,15 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
         };
     }
 
+    /// <summary>1 フレームの両手と刃を、体の縦の軸のまわりに <paramref name="q"/> だけ回す（<see cref="Yaw"/>）。胴・頭・足はそのまま。</summary>
+    private static MotionFrame Turned(MotionFrame f, Quaternion q) => f with
+    {
+        Right = Vector3.Transform(f.Right, q),
+        Left = Vector3.Transform(f.Left, q),
+        Blade = Vector3.Transform(f.Blade, q),
+        Edge = Vector3.Transform(f.Edge, q),
+    };
+
     /// <summary>型 <paramref name="motion"/> に差分を掛けた型（<see cref="Identity"/> なら同じ物を返す）。</summary>
     public SwordMotion Apply(SwordMotion motion)
     {
@@ -91,7 +103,8 @@ public sealed record FormTune(float Tempo = 1f, float Twist = 1f, float Lift = 0
 
         var lift = new Vector3(0f, Lift, 0f);
         var lean = new Vector3(0f, 0f, Lean);
-        var frames = motion.Frames.Select(f => Tilt == 0f ? f : Tilted(f, Tilt)).Select(f => f with
+        var yaw = Quaternion.CreateFromAxisAngle(Vector3.UnitY, Yaw);
+        var frames = motion.Frames.Select(f => Tilt == 0f ? f : Tilted(f, Tilt)).Select(f => Yaw == 0f ? f : Turned(f, yaw)).Select(f => f with
         {
             Right = f.Right + lift,
             Left = f.Left + lift,

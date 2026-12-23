@@ -24,7 +24,7 @@ internal static class RankingCommand
             throw new ArgumentException("rankleague の後に generate・run・publish・report・verify・climb のどれかを書いてください。");
         }
 
-        var o = Options.Parse(argv[1..], "org", "league", "workers", "card", "shard", "of", "out", "bout", "limit", "fighter", "bouts", "seed", "store");
+        var o = Options.Parse(argv[1..], "org", "league", "workers", "card", "shard", "of", "out", "bout", "limit", "fighter", "bouts", "seed", "store", "division");
         if (argv[0] == "generate")
         {
             return Generate();

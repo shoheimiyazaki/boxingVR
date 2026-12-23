@@ -1334,9 +1334,9 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
 
         if (game.Rules is { } rules)
         {
-            return game.MatchOver ? ("FINAL", $"R{game.MatchRound}")
+            return game.MatchOver ? ("FINAL", game.FinalLabel)
                 : game.InBreak ? ("BREAK", Minutes(game.BreakLeft))
-                : (string.Create(CultureInfo.InvariantCulture, $"ROUND {game.MatchRound}/{rules.Rounds}"), Minutes(game.RoundLeft));
+                : (game.PeriodLabel, Minutes(game.RoundLeft));
         }
 
         return seconds is { } limit ? ("TEST", Minutes(limit - time)) : ("UNTIL K.O.", string.Create(CultureInfo.InvariantCulture, $"{(int)time / 60}:{(int)time % 60:00}"));
