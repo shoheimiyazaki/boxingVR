@@ -12,7 +12,7 @@ namespace MiniRing.Tests;
 public sealed class DefenseLedgerTests
 {
     private const float Dt = 1f / 60f;
-    private const int Steps = 420; // 7 秒: 種 9005 の jin 対 konrad は 5.9 秒に頭へ決まる（打ちと当たりと刃の接触を含む）
+    private const int Steps = 480; // 8 秒: 種 9005 の jin 対 konrad は 7.2 秒に倒れる（ジンの筋肉 1.05 から。0.95 の体では 5.9 秒だった。打ちと当たりと刃の接触を含む）
 
     private static (ulong Checksum, string? Ledger, IReadOnlyList<DefenseStrike>? Strikes, DefenseLedger? Kept) Run(bool withLedger, int seed = 9005)
     {
@@ -128,8 +128,7 @@ public sealed class DefenseLedgerTests
     [TestMethod]
     public void OneBout_HasAtMostOneDecidingStrike_AndItIsTheLastHitBeforeTheFall()
     {
-        // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）で、倒れた側が倒れる前の 1 秒に受けた最後の当たり（打ちの最初の当たりではない。
-        // u1 を重ねないこの試合では、頭への打ちの後、倒れる前に胸へもう 1 本入る）。
+        // 決着の打ちは 1 試合に 1 本（§29 の数えと同じ）で、倒れた側が倒れる前の 1 秒に受けた最後の当たり（打ちの最初の当たりではない）。
         var (_, _, strikes, ledger) = Run(withLedger: true);
         var summary = DefenseSummary.Of(ledger!);
         Assert.IsTrue(summary.Counts.GetValueOrDefault("決着の打ち") <= 1);
