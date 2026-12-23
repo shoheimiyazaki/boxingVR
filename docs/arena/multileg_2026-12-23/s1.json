@@ -1,0 +1,14 @@
+{
+"chase":{"set":{"ClawChase":1}},
+"overlap":{"set":{"ClawOverlap":0.45}},
+"track":{"set":{"ClawTrack":1}},
+"dash":{"set":{"ClawDash":1}},
+"step":{"set":{"ClawStep":1}},
+"spring":{"set":{"ClawSpring":1}},
+"fast":{"set":{"ClawDriveSeconds":0.28}},
+"windup":{"set":{"ClawWindup":1.3}},
+"quick":{"set":{"ClawLoad":0.18,"ClawRecover":0.2}},
+"deep":{"set":{"ClawReach":0.3}},
+"ground":{"set":{"ClawGround":1}},
+"cut":{"set":{"ClawCut":1}}
+}

@@ -21,8 +21,8 @@ public static class BodySizing
     /// <inheritdoc cref="MinRatio"/>
     public const float MaxRatio = 1.5f;
 
-    /// <summary>身長・体重・腕・脚（と四足か: <see cref="BodyBuild.FourLegged"/>）から体格を解く。範囲の外（体格の比が 0.6〜1.5 に入らない）なら、どの値が外れたかを書いた例外。</summary>
-    public static BodyBuild Solve(int heightCm, int weightKg, float arms = 1f, float legs = 1f, bool fourLegged = false)
+    /// <summary>身長・体重・腕・脚（と四足か・足す脚の対の数: <see cref="BodyBuild.FourLegged"/>・<see cref="BodyBuild.ExtraLegPairs"/>）から体格を解く。範囲の外（体格の比が 0.6〜1.5 に入らない）なら、どの値が外れたかを書いた例外。</summary>
+    public static BodyBuild Solve(int heightCm, int weightKg, float arms = 1f, float legs = 1f, bool fourLegged = false, int extraLegPairs = 0)
     {
         foreach (var (value, name, param) in new[] { (arms, "腕の長さ", nameof(arms)), (legs, "脚の長さ", nameof(legs)) })
         {
@@ -33,38 +33,38 @@ public static class BodySizing
         }
 
         (arms, legs) = (MathF.Round(arms, 4), MathF.Round(legs, 4));
-        var height = HeightRatio(heightCm, legs, fourLegged);
-        var (lo, hi) = WeightRange(heightCm, arms, legs, fourLegged);
+        var height = HeightRatio(heightCm, legs, fourLegged, extraLegPairs);
+        var (lo, hi) = WeightRange(heightCm, arms, legs, fourLegged, extraLegPairs);
         if (weightKg < lo || weightKg > hi)
         {
             throw new ArgumentOutOfRangeException(nameof(weightKg), weightKg, $"身長 {heightCm} cm で作れる体重は {lo}〜{hi} kg です（筋肉の太さが基準の {MinRatio}〜{MaxRatio} 倍）。");
         }
 
         // 計量の体重（0.1 kg の目盛り）がちょうど weightKg になる太さ（kg に丸めた体重で止めると 61.4 kg の体が 61 kg になり、階級の境 61.2 を越えた）。
-        var muscle = Bisect(m => PhysicalMassKg(new BodyBuild(height, arms, legs, m, fourLegged)), weightKg, m => CharacterProfile.ScaleWeightOf(new BodyBuild(height, arms, legs, m, fourLegged)) == weightKg)
+        var muscle = Bisect(m => PhysicalMassKg(new BodyBuild(height, arms, legs, m, fourLegged, extraLegPairs)), weightKg, m => CharacterProfile.ScaleWeightOf(new BodyBuild(height, arms, legs, m, fourLegged, extraLegPairs)) == weightKg)
             ?? throw new InvalidOperationException($"身長 {heightCm} cm で体重 {weightKg} kg になる太さが見つかりませんでした。");
-        return new BodyBuild(height, arms, legs, muscle, fourLegged).Validate();
+        return new BodyBuild(height, arms, legs, muscle, fourLegged, extraLegPairs).Validate();
     }
 
     /// <summary>この身長 [cm] になる身長の比（脚の長さの比 <paramref name="legs"/> のとき）。範囲の外は例外。</summary>
-    public static float HeightRatio(int heightCm, float legs = 1f, bool fourLegged = false)
+    public static float HeightRatio(int heightCm, float legs = 1f, bool fourLegged = false, int extraLegPairs = 0)
     {
-        float Cm(float h) => PhysicalHeightMeters(new BodyBuild(h, 1f, legs, 1f, fourLegged)) * 100f;
+        float Cm(float h) => PhysicalHeightMeters(new BodyBuild(h, 1f, legs, 1f, fourLegged, extraLegPairs)) * 100f;
         var (lo, hi) = ((int)MathF.Ceiling(Cm(MinRatio)), (int)MathF.Floor(Cm(MaxRatio)));
         if (heightCm < lo || heightCm > hi)
         {
             throw new ArgumentOutOfRangeException(nameof(heightCm), heightCm, $"身長は {lo}〜{hi} cm にしてください（脚の長さ {legs:0.00}）。");
         }
 
-        return Bisect(Cm, heightCm, h => CharacterProfile.HeightOf(new BodyBuild(h, 1f, legs, 1f, fourLegged)) == heightCm)
+        return Bisect(Cm, heightCm, h => CharacterProfile.HeightOf(new BodyBuild(h, 1f, legs, 1f, fourLegged, extraLegPairs)) == heightCm)
             ?? throw new InvalidOperationException($"身長 {heightCm} cm になる身長の比が見つかりませんでした。");
     }
 
     /// <summary>この身長で作れる体重の範囲 [kg]（筋肉の太さが 0.6〜1.5 倍）。</summary>
-    public static (int Min, int Max) WeightRange(int heightCm, float arms = 1f, float legs = 1f, bool fourLegged = false)
+    public static (int Min, int Max) WeightRange(int heightCm, float arms = 1f, float legs = 1f, bool fourLegged = false, int extraLegPairs = 0)
     {
-        var h = HeightRatio(heightCm, legs, fourLegged);
-        return ((int)MathF.Ceiling(PhysicalMassKg(new BodyBuild(h, arms, legs, MinRatio, fourLegged))), (int)MathF.Floor(PhysicalMassKg(new BodyBuild(h, arms, legs, MaxRatio, fourLegged))));
+        var h = HeightRatio(heightCm, legs, fourLegged, extraLegPairs);
+        return ((int)MathF.Ceiling(PhysicalMassKg(new BodyBuild(h, arms, legs, MinRatio, fourLegged, extraLegPairs))), (int)MathF.Floor(PhysicalMassKg(new BodyBuild(h, arms, legs, MaxRatio, fourLegged, extraLegPairs))));
     }
 
     /// <summary>

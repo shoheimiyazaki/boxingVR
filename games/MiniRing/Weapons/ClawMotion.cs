@@ -15,18 +15,31 @@ public sealed class ClawMotion
     /// <summary>いまの振りの体の拍子（<see cref="ClawStroke.Swing"/>。振っていなければ 0）。直前の <see cref="Read"/> で出した目標の時刻の値。</summary>
     public float Swing { get; private set; }
 
+    /// <summary>いまの振りの残り 0..1（始めは 1、振っていなければ 0）。</summary>
+    public float Remaining => _stroke is { } s ? Math.Clamp(1f - (_elapsed / s.Duration), 0f, 1f) : 0f;
+
+    /// <summary>いま溜めの区間か（振る面をまだ決めきっていない）。</summary>
+    public bool Loading => _stroke is { } s && _elapsed < s.LoadTime;
+
     /// <summary>いま振り抜きの区間か（<see cref="ClawStroke.Driving"/>）。</summary>
     public bool Driving { get; private set; }
 
     public HandCommand Read(Hand hand, bool pressed, bool sweep, in FighterSense sense, Vector3 aimWorld, float dt,
-        float drive = 0.31f, float windup = 1f, bool draw = false, ClawCylinder? cylinderWorld = null)
+        float drive = 0.31f, float windup = 1f, bool draw = false, ClawCylinder? cylinderWorld = null,
+        float load = ClawStroke.DefaultLoad, float recover = ClawStroke.DefaultRecover, bool track = false)
     {
-        if (pressed && !_pressed && _stroke is null)
+        var start = pressed && !_pressed && _stroke is null;
+        if (start)
+        {
+            _elapsed = 0f;
+        }
+
+        // 溜めの間は、振る面を相手の今の位置へ合わせ直せる（track）。振り抜きに入ったら世界に固定した面のまま。
+        if (start || (track && _stroke is { } loading && _elapsed < loading.LoadTime))
         {
             _origin = sense.Self;
             _stroke = ClawStroke.Create(hand, sense.ArmReach, _origin.WorldToLocal(aimWorld), sweep, drive, windup, draw,
-                cylinderWorld is { } c ? c with { Axis = _origin.InverseRotate(c.Axis) } : null);
-            _elapsed = 0f;
+                cylinderWorld is { } c ? c with { Axis = _origin.InverseRotate(c.Axis) } : null, load, recover);
         }
 
         _pressed = pressed;

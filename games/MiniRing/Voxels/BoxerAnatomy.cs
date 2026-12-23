@@ -768,11 +768,16 @@ public static class BoxerAnatomy
             var factors = factorsOf(condition);
             if (index < materials.Length && !factors.IsIdentity)
             {
-                materials[index] = materials[index] with { Mechanics = MaterialTable.Conditioned(human, factors) };
+                // 表が人と違う引張を持つ体（エイリアンの肉）は、人の表との比を保つ。比が 1 なら触らない。
+                var made = MaterialTable.Conditioned(human, factors);
+                var ratio = Tear(materials[index].MechanicsOrDefault) / Tear(Palette[index].MechanicsOrDefault);
+                materials[index] = materials[index] with { Mechanics = ratio == 1f ? made : made with { Rupture = Tear(made) * ratio } };
             }
         }
 
         return new VoxelPalette(materials);
+
+        static float Tear(in VoxelMechanics m) => m.Rupture ?? m.Strength;
     }
 
     /// <summary>格子 <paramref name="grid"/> を、組織の状態の材質の表（<see cref="Conditioned(VoxelPalette, TissueCondition)"/>）で作り直す（セルはそのまま。作った直後の格子に使う）。</summary>

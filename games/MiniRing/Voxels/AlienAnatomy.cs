@@ -22,6 +22,16 @@ internal static class AlienAnatomy
         cells[BoxerAnatomy.Muscle] = cells[BoxerAnatomy.Muscle] with { Name = TissuePhysiology.AlienNames.Muscle };
         cells[BoxerAnatomy.Heart] = cells[BoxerAnatomy.Heart] with { Name = TissuePhysiology.AlienNames.Heart };
         cells[BoxerAnatomy.Lung] = cells[BoxerAnatomy.Lung] with { Name = TissuePhysiology.AlienNames.Lung };
+        // 筋が引く応力は、その筋を骨・関節につなぐ肉を通る（つなぎが耐えない力は出せない）。人の MuscleStress 倍で引く体の肉は、引っぱりに同じ倍だけ耐える。
+        // 人の値のままだと、無傷の肘（保持力 818 N）が自分の鎌の振りの引きでちぎれた（VFC、2026-12-23）。圧縮の強さ・削れ・刃の入り方は人と同じまま。
+        for (var i = 0; i < cells.Length; i++)
+        {
+            if (cells[i] is { Tissue: VoxelTissue.Flesh, Mechanics: { } m })
+            {
+                cells[i] = cells[i] with { Mechanics = m with { Rupture = (m.Rupture ?? m.Strength) * TissuePhysiology.Alien.MuscleStress } };
+            }
+        }
+
         var eye = cells[BoxerAnatomy.Eye];
         cells[BoxerAnatomy.Eye] = eye with { SurfaceColor = eye.SurfaceColor with { W = 0.5f } };
         return new VoxelPalette(cells);

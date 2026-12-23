@@ -7,7 +7,7 @@ namespace MiniRing.Weapons;
 /// そこから手前へ引いて、刃の手前の縁を狙いの点へ通す（鎌で刈る形。刃の押し当てと引く速さで斬る）。
 /// </summary>
 public readonly record struct ClawStroke(Hand Hand, float Reach, Vector3 Aim, bool Sweep, float Windup, float DriveTime, float FollowThrough, bool Draw = false,
-    ClawCylinder? Cylinder = null)
+    ClawCylinder? Cylinder = null, float LoadTime = ClawStroke.DefaultLoad)
 {
     /// <summary>円柱を断つ経路で、斬る点が中心の手前から動き始める距離 [腕の長さ]（溜め <see cref="Windup"/> = 1 のとき）。</summary>
     private const float CutBefore = 0.45f;
@@ -24,14 +24,41 @@ public readonly record struct ClawStroke(Hand Hand, float Reach, Vector3 Aim, bo
     /// <summary>引き斬りの駆動のうち、刃を掛けて下ろす区間の割合（残りが引く区間）。</summary>
     private const float DrawHook = 0.30f;
 
-    private const float LoadTime = 0.27f;
+    /// <summary>溜めの長さの既定 [s]。</summary>
+    public const float DefaultLoad = 0.27f;
+
+    /// <summary>戻りの長さの既定 [s]。</summary>
+    public const float DefaultRecover = 0.32f;
+
+    /// <summary>手を下げられる深さ [腕の長さ、肩から下]。これより低い狙い（倒れた相手）へは、刃を下へ傾けて届かせる。</summary>
+    private const float MaxDrop = 0.66f;
 
     /// <summary>切断面の高さの上限 [腕の長さ、肩から上]: 腕が届く高さ。</summary>
     private const float MaxHeight = 0.85f;
     public float CutStart => LoadTime + DriveTime * 0.30f;
     public float CutEnd => LoadTime + DriveTime * 0.82f;
     public float Duration => LoadTime + DriveTime + FollowThrough;
-    private static Vector3 Forward => Vector3.UnitZ;
+    /// <summary>
+    /// 切断面の中で刃を差し出す向き。手が届く高さの狙いなら水平（真っ直ぐ前）。手より低い狙いなら、刃の当てる所（刃元から弦の <see cref="StrikePoint"/>）が
+    /// 狙いの高さへ来るだけ下へ傾く（狙いの高さに連続。相手が立っているか倒れているかでは分けない）。
+    /// </summary>
+    private Vector3 Forward
+    {
+        get
+        {
+            var drop = (-Aim.Y - (Reach * MaxDrop)) / (ClawSegment.Length * StrikePoint);
+            if (!(drop > 0f))
+            {
+                return Vector3.UnitZ;
+            }
+
+            var sin = MathF.Min(drop, 0.94f);
+            return new Vector3(0f, -sin, MathF.Sqrt(1f - (sin * sin)));
+        }
+    }
+
+    /// <summary>刃の当てる所（刃元から弦の割合）。</summary>
+    private const float StrikePoint = 0.56f;
     private Vector3 Across
     {
         get
@@ -42,8 +69,9 @@ public readonly record struct ClawStroke(Hand Hand, float Reach, Vector3 Aim, bo
     }
     public Vector3 Normal => Cylinder is { } c ? c.Axis : Sweep && !Draw ? Vector3.Cross(Forward, Across) : Vector3.UnitY;
 
-    public static ClawStroke Create(Hand hand, float reach, Vector3 aim, bool sweep, float drive = 0.31f, float windup = 1f, bool draw = false, ClawCylinder? cylinder = null)
-        => new(hand, reach, aim, sweep, windup, drive, 0.32f, draw, cylinder);
+    public static ClawStroke Create(Hand hand, float reach, Vector3 aim, bool sweep, float drive = 0.31f, float windup = 1f, bool draw = false, ClawCylinder? cylinder = null,
+        float load = DefaultLoad, float recover = DefaultRecover)
+        => new(hand, reach, aim, sweep, windup, drive, recover, draw, cylinder, load);
 
     public static ClawSegment Guard(Hand hand, float reach)
     {
@@ -104,10 +132,10 @@ public readonly record struct ClawStroke(Hand Hand, float Reach, Vector3 Aim, bo
 
         Vector3 root;
         Vector3 axis;
-        var z = Math.Clamp(Aim.Z - ClawSegment.Length * 0.56f, -Reach * 0.12f, Reach * 0.86f);
+        var z = Math.Clamp(Aim.Z - (ClawSegment.Length * StrikePoint * Forward.Z), -Reach * 0.12f, Reach * 0.86f);
         // 切断面の高さは、腕が届く高さ（肩から腕の長さの 0.85 倍上）まで狙いに合わせる。2026-11-25 までは 0.48 倍で頭打ちにしていて、
         // 背の高い相手の首（ガルヴァの肩から 0.45〜0.77 倍上）を狙っても刃が肩・胸を通った（huntlab の neckAim）。
-        var center = new Vector3(Aim.X * 0.80f, Math.Clamp(Aim.Y, -Reach * 0.66f, Reach * MaxHeight), z);
+        var center = new Vector3(Aim.X * 0.80f, Math.Clamp(Aim.Y, -Reach * MaxDrop, Reach * MaxHeight), z);
         if (Sweep)
         {
             var across = Across;
@@ -134,7 +162,7 @@ public readonly record struct ClawStroke(Hand Hand, float Reach, Vector3 Aim, bo
         var side = Hand.LocalSide();
         var axis = Vector3.Normalize(new Vector3(-side, 0f, 0.35f));
         var behind = Aim.Z + (DrawBehind * Reach * Windup);
-        var level = Math.Clamp(Aim.Y, -Reach * 0.66f, Reach * MaxHeight);
+        var level = Math.Clamp(Aim.Y, -Reach * MaxDrop, Reach * MaxHeight);
         Vector3 middle;
         if (phase < DrawHook)
         {
