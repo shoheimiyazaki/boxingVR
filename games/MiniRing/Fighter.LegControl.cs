@@ -205,8 +205,7 @@ public sealed partial class Fighter
         if (_tuning.SupportFromGround)
         {
             // 支えが床から出る体では、倒れていくのは上体の傾きを含む全身の重心: 捕捉点を重心から出す（Fighter.Support.cs）。
-            var com = CenterOfMass;
-            var comVelocity = CenterOfMassVelocity;
+            var (com, comVelocity) = SensedCenter(pelvis.Position.Y - height); // 踏み出しも、感じている重心で決める
             input = input with { Com = new Vector2(com.X, com.Z), ComVelocity = new Vector2(comVelocity.X, comVelocity.Z), ComAcceleration = IntendedAcceleration(intent, comVelocity) };
         }
 
@@ -318,6 +317,12 @@ public sealed partial class Fighter
             support = MultiLegSupport(new Vector2(pelvis.Position.X, pelvis.Position.Z));
         }
         var toSupport = support + new Vector2(back.X + shift.X, back.Z + shift.Z) - new Vector2(pelvis.Position.X, pelvis.Position.Z);
+        if (VerticalError != Vector2.Zero)
+        {
+            var shifted = SensedShift(_hoverHeight); // 腰が足の上にあると感じる所へ運ぶ（本当の足の上ではない）
+            toSupport -= new Vector2(shifted.X, shifted.Z);
+        }
+
         _centerIntegral = (_centerIntegral * MathF.Exp(-dt / MathF.Max(1e-3f, _tuning.BalanceIntegralSeconds))) + (toSupport * dt);
         var centering = (toSupport * t.Centering) + (_centerIntegral * (_tuning.BalanceKi * t.Centering));
         if (centering.Length() > t.MaxCentering)

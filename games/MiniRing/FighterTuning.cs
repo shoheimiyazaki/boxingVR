@@ -1035,7 +1035,7 @@ public sealed record FighterTuning
     /// <summary>意識が途切れる手前（<see cref="KnockoutConsciousness"/> のすぐ上）で残る体の張り。腰は大きく落ちるが立っていられる。</summary>
     public float FaintTone { get; init; } = 0.5f;
 
-    /// <summary>意識が途切れる手前（張りが <see cref="FaintTone"/>）で腰が落ちる量（立つ高さに対する割合）。</summary>
+    /// <summary>意識が途切れる手前（張りが <see cref="FaintTone"/>）で腰が落ちる量（立つ高さに対する割合）。床で起き上がろうとする体だけに効く（2026-12-23）: 足で立っている間の腰落ちは、脳の働きと釣り合い（<see cref="BrainSway"/>・<see cref="BrainStanceShare"/>）が切のときだけこの値で、入っていれば <c>Fighter.SteadyReach</c> が出す。</summary>
     public float FaintSag { get; init; } = 0.25f;
 
     /// <summary>
@@ -1049,6 +1049,46 @@ public sealed record FighterTuning
     /// 腰を上げられる高さも膝立ち・座り込み・床へと下がる（段階でなく連続）。
     /// </summary>
     public float KnockoutConsciousness { get; init; } = 0.3f;
+
+    /// <summary>
+    /// 脳の働きと釣り合い（<c>Fighter.BrainBalance.cs</c>）: 感じる鉛直の誤差の大きさ（標準偏差）[rad]、脳の働きの不足（1 − 意識）1 あたり。0 で切。
+    /// 健康な人が目を閉じて感じる鉛直の誤差は 1〜2°。
+    /// 0.87（50°）は、気づいて直す分（<see cref="BrainRighting"/>）を引いた後に残る体の傾きが、直さないときの 35°（ユーザーが選んだ見た目）と同じになる値（<c>BrainStruggleProbe</c>）。
+    /// </summary>
+    public float BrainSway { get; init; } = 0.87f;
+
+    /// <summary>感じる鉛直がさまよう時定数 [s]（<see cref="BrainSway"/>）。</summary>
+    public float BrainSwaySeconds { get; init; } = 0.5f;
+
+    /// <summary>重心の速さを感じる遅れ [s]、脳の働きの不足 1 あたり。0 で遅れない。</summary>
+    public float BrainBalanceLag { get; init; } = 0.3f;
+
+    /// <summary>重心の揺れ（2σ）を収める支えの半分の長さの、足の裏（かかと〜つま先）の半分に対する割合（前後に開いた足の分だけ 1 より大きい）。</summary>
+    public float BrainStanceShare { get; init; } = 4.5f;
+
+    /// <summary>支えの外へ流れた体を取り戻せる距離（<see cref="SupportRecovery"/>）を、脳の働きの不足 1 あたり奪う割合。0 で切。</summary>
+    public float BrainRecoveryLoss { get; init; } = 1.1f;
+
+    /// <summary>
+    /// 崩れかけに気づいて感じ方を直す速さ [1/s]（<c>Fighter.BrainBalance.cs</c>）: 捕捉点が足の縁にあるとき、足の裏の感覚が感じる鉛直の誤差を 1 秒にこの倍だけ直す。
+    /// 直すのは <see cref="BrainReactionSeconds"/> と <see cref="BrainBalanceLag"/> だけ前に感じた誤差なので、速いほど戻しすぎて反対へ振れる。0 で切（誤差に従って流れるだけ）。
+    /// </summary>
+    public float BrainRighting { get; init; } = 9f;
+
+    /// <summary>崩れかけに気づくまでの時間 [s]（はっきりしている人の姿勢の反応が 0.1〜0.2 秒）。脳の働きの不足の分は <see cref="BrainBalanceLag"/> を足す。</summary>
+    public float BrainReactionSeconds { get; init; } = 0.12f;
+
+    /// <summary>崩れかけに気づいて踏ん張る間、抜けた体の張り（1 − <c>Fighter.Tone</c>）のうち取り戻す割合。0 で切。</summary>
+    public float BrainBrace { get; init; } = 0.9f;
+
+    /// <summary>踏ん張りが抜けていく時定数 [s]（入るのは速く、抜けるのは遅い）。</summary>
+    public float BrainBraceSeconds { get; init; } = 0.6f;
+
+    /// <summary>崩れかけていない間に残る腰落ちの割合（崩れかけた瞬間の腰落ち = 1）。小さいほど、崩れかけて沈み、立て直して押し上げる上下が大きい。1 で上下しない。</summary>
+    public float BrainSteadySag { get; init; } = 0.3f;
+
+    /// <summary>脳しんとうが本人の見え（読みの遅れ・ぶれ）を奪う割合（脳しんとう 1 あたり）。0 で切。</summary>
+    public float BrainSightLoss { get; init; } = 1f;
 
     /// <summary>意識がこの値を下回ると張りは 0（全身の力が抜けて床に伸びる）。</summary>
     public float LimpConsciousness { get; init; } = 0.12f;

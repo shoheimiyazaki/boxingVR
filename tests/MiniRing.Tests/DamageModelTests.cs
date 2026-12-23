@@ -84,7 +84,9 @@ public sealed class DamageModelTests
         var detail = new List<string>();
         var getUpSeconds = new List<float>();
         var clear = FighterTuning.Default.KnockoutConsciousness;
-        foreach (var seed in Enumerable.Range(1, 24))
+        // 2026-12-23（体の版 163）: 種を 24 → 48 にした。96 種で測ると 6 秒以内に立つのは前の版 64 %・今 65 %、中央値は 2.4 秒・2.5 秒で同じなのに、24 種ずつに
+        // 分けると割合は 59〜70 %、中央値は 1.7〜3.3 秒と揺れ、前の版でも 4 組のうち 1 組が 6 割を割る。主張と閾値は変えず、標本を増やす。
+        foreach (var seed in Enumerable.Range(1, 48))
         {
             var (game, cpu) = NewGame(seed);
             using (game)

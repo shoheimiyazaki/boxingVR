@@ -302,7 +302,7 @@ public sealed partial class Fighter
     /// 同じ入力から違う試合になる変更で上げる。材料の値・材料の局所の式の変更は材料の版（<see cref="Materials.MaterialTable.Version"/>）。
     /// 記録は両方の版を持ち、どちらかが違う記録は再生しない（黙ってどこかでずれる）。2026-11-28 に PhysicsVersion から分けた（番号は続き）。
     /// </summary>
-    public const int BodyVersion = 163; // 163: 異星人の肉（皮膚・筋肉）が引っぱりに耐える応力を、筋の応力と同じ 4 倍にする（人だけの試合は変わらない）。履歴は docs/VERSIONS.md
+    public const int BodyVersion = 165; // 165: 脳の働きの不足が、釣り合いの感じ方・とっさの立て直しを落とし、崩れかけに気づいて踏ん張る（Fighter.BrainBalance.cs）。履歴は docs/VERSIONS.md
 
     /// <summary>
     /// 旧い名前（体の版 <see cref="BodyVersion"/> と同じ値）。ドリルの記録の見出しが読む。版の組を書くときは <see cref="PhysicsVersions.Label"/>。
@@ -2055,6 +2055,7 @@ public sealed partial class Fighter
         UpdateStamina(dt);
         StepProfile.End(StepProfile.Slot.FighterStamina, staminaStart);
         UpdateCirculation(dt);
+        UpdateBrainBalance(dt); // 脳の働きの不足 → 感じる鉛直・重心の速さ（Fighter.BrainBalance.cs、既定は切）
         RelaxDeadGrips(dt);
         StrainLigaments(dt); // 前の物理の歩で関節の制限が受けた荷重で靭帯を伸ばす
         UpdateCord(dt);
@@ -2148,7 +2149,7 @@ public sealed partial class Fighter
     /// <see cref="FighterTuning.KnockoutConsciousness"/> を下回ると張りは更に抜け、<see cref="FighterTuning.LimpConsciousness"/> で 0（全身の力が抜けて床に伸びる）。
     /// どこにも段差は無い（意識が少し変われば張りも少し変わる）。
     /// </summary>
-    public float Tone => ConsciousTone * CoreTone;
+    public float Tone => Rallied(ConsciousTone) * CoreTone;
 
     /// <summary>
     /// 腹の臓器（肝臓・腸）の働き（打撲で一時的・削れて恒久的に落ちる）から決まる、体の張りの上限（<see cref="FighterTuning.CoreToneFloor"/>〜1）。
@@ -2274,15 +2275,22 @@ public sealed partial class Fighter
     /// まで抜けると <see cref="FighterTuning.FaintSag"/> だけ腰が落ち、それより抜けると膝立ち・座り込み・床へと連続に下がる。
     /// 倒れている間も、立っている間も、体はいつもこの高さまで立とうとする。
     /// </summary>
-    public float StandReach => StandReachAt(Tone);
+    public float StandReach => MathF.Min(StandReachAt(Tone), SteadyReach);
 
     /// <summary>体の張り <paramref name="tone"/> で腰を上げられる高さ（<see cref="StandReach"/> の式）。</summary>
     private float StandReachAt(float tone)
     {
         var faint = Math.Clamp((1f - tone) / MathF.Max(1e-3f, 1f - _tuning.FaintTone), 0f, 1f);
+        if (UsesBrainBalance)
+        {
+            // 足で立つ体の腰落ちのうち、意識の分は SteadyReach が出す（二重にしない）。腹の臓器の傷みの分（CoreTone）はここに残す。
+            var core = Math.Clamp((1f - CoreTone) / MathF.Max(1e-3f, 1f - _tuning.FaintTone), 0f, 1f);
+            faint = Lerp(faint, MathF.Min(faint, core), OnFeet);
+        }
+
         return tone >= _tuning.FaintTone
             ? 1f - (_tuning.FaintSag * faint)
-            : (1f - _tuning.FaintSag) * (tone / MathF.Max(1e-3f, _tuning.FaintTone));
+            : (1f - (_tuning.FaintSag * faint)) * (tone / MathF.Max(1e-3f, _tuning.FaintTone));
     }
 
     /// <summary>
