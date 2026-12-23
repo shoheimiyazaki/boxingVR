@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "wesley-gaines",
+  "order": 4029,
+  "org": "ivf",
+  "name": "ウェズリー・ゲインズ",
+  "reading": "ウェズリー ゲインズ",
+  "hudName": "ウェズリー",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.063,
+      "jaw": 1.037,
+      "noseLength": 1.133,
+      "cheekbones": 1.476,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.063,
+      "jaw": 1.037,
+      "noseLength": 1.133,
+      "cheekbones": 1.476,
+      "faceWidth": 0.98
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9758,
+      "arms": 0.972,
+      "legs": 1.018,
+      "muscle": 0.8907
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.663,
+      "Circling": 0.181,
+      "HeadMovement": 0.193,
+      "DefenseRate": 0.259,
+      "CounterRate": 0.298,
+      "ExitAfterCombo": 0.158,
+      "AttackRange": 0.844,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 29,
+      "age": 27,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

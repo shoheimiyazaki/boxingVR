@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "facundo-sosa",
+  "order": 4092,
+  "org": "ivf",
+  "name": "ファクンド・ソサ",
+  "reading": "ファクンド ソサ",
+  "hudName": "ファクンド",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.003,
+      "jaw": 1.018,
+      "noseWidth": 1.1,
+      "noseLength": 1.081,
+      "cheekbones": 1.486,
+      "faceWidth": 0.979
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.003,
+      "jaw": 1.018,
+      "noseWidth": 1.1,
+      "noseLength": 1.081,
+      "cheekbones": 1.486,
+      "faceWidth": 0.979
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0823,
+      "arms": 1.022,
+      "legs": 1.024,
+      "muscle": 0.8759
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.861,
+      "Circling": 0.208,
+      "HeadMovement": 0.919,
+      "DefenseRate": 0.593,
+      "CounterRate": 0.582,
+      "ExitAfterCombo": 0.105,
+      "AttackRange": 0.778,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 92,
+      "age": 27,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

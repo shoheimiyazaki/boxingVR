@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "anton-belov",
+  "order": 2000,
+  "org": "wvc",
+  "name": "アントン・ベロフ",
+  "reading": "アントン ベロフ",
+  "hudName": "アントン",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "手斧の使い手",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.958,
+      "jaw": 0.913,
+      "noseLength": 1.162,
+      "cheekbones": 1.404,
+      "faceWidth": 1.063
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.958,
+      "jaw": 0.913,
+      "noseLength": 1.162,
+      "cheekbones": 1.404,
+      "faceWidth": 1.063
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0469,
+      "arms": 1.016,
+      "legs": 0.938,
+      "muscle": 1.1417
+    },
+    "wear": "glove",
+    "weapon": "catalog:hatchet"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.946,
+      "Circling": 0.153,
+      "HeadMovement": 0.401,
+      "DefenseRate": 0.612,
+      "CounterRate": 0.688,
+      "ExitAfterCombo": 0.64,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.847
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 0,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

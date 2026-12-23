@@ -27,5 +27,8 @@
     <EmbeddedResource Include="Campaign\events.json" LogicalName="MiniRing.Arena.Campaign.events.json" />
     <!-- 新人リーグの決まり（人数・国の割合と名前の表・引退・登録。docs/plans/IVF_PROSPECTS_PLAN.md）。 -->
     <EmbeddedResource Include="Orgs\circuit\*.json" LogicalName="MiniRing.Arena.Circuit.%(Filename)%(Extension)" />
+    <!-- ランキングの選手の作り方と決まり（Ranking/RankingConfig）・選手（Ranking/RankedPool、1 人 1 ファイル） -->
+    <EmbeddedResource Include="Orgs\ranking\*.json" LogicalName="MiniRing.Arena.RankingRules.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Ranking\fighters\*.json" LogicalName="MiniRing.Arena.Ranked.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

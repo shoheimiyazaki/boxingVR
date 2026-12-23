@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "olzhas-bekmukhanov",
+  "order": 2146,
+  "org": "wvc",
+  "name": "オルジャス・ベクムハノフ",
+  "reading": "オルジャス ベクムハノフ",
+  "hudName": "オルジャス",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンのボクサー",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.903,
+      "jaw": 1.009,
+      "noseLength": 1.137,
+      "cheekbones": 1.401,
+      "faceWidth": 0.994
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.903,
+      "jaw": 1.009,
+      "noseLength": 1.137,
+      "cheekbones": 1.401,
+      "faceWidth": 0.994
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0255,
+      "arms": 1.015,
+      "legs": 0.991,
+      "muscle": 1.0428
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.792,
+      "Circling": 0.142,
+      "HeadMovement": 0.523,
+      "DefenseRate": 0.625,
+      "CounterRate": 0.969,
+      "ExitAfterCombo": 0.7,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 146,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "tyrell-whitfield",
+  "order": 3123,
+  "org": "vfc",
+  "name": "タイレル・ウィットフィールド",
+  "reading": "タイレル ウィットフィールド",
+  "hudName": "タイレル",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "カットラスの使い手",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.073,
+      "jaw": 0.974,
+      "noseWidth": 1.2,
+      "noseLength": 1.073,
+      "lips": 1.1,
+      "cheekbones": 1.351,
+      "faceWidth": 1.067
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.073,
+      "jaw": 0.974,
+      "noseWidth": 1.2,
+      "noseLength": 1.073,
+      "lips": 1.1,
+      "cheekbones": 1.351,
+      "faceWidth": 1.067
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1057,
+      "arms": 0.989,
+      "legs": 1.019,
+      "muscle": 0.8461
+    },
+    "wear": "shield",
+    "weapon": "catalog:cutlass"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.457,
+      "Circling": 0.847,
+      "HeadMovement": 0.317,
+      "DefenseRate": 0.618,
+      "CounterRate": 0.496,
+      "ExitAfterCombo": 0.831,
+      "AttackRange": 0.928,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.063
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 123,
+      "age": 32,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "wichai-rattanakul",
+  "order": 2159,
+  "org": "wvc",
+  "name": "ウィチャイ・ラッタナクン",
+  "reading": "ウィチャイ ラッタナクン",
+  "hudName": "ウィチャイ",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "大太刀の使い手",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.969,
+      "jaw": 0.95,
+      "noseWidth": 1.12,
+      "noseLength": 0.972,
+      "cheekbones": 1.304,
+      "faceWidth": 1.059
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.969,
+      "jaw": 0.95,
+      "noseWidth": 1.12,
+      "noseLength": 0.972,
+      "cheekbones": 1.304,
+      "faceWidth": 1.059
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9282,
+      "arms": 0.996,
+      "legs": 0.984,
+      "muscle": 1.0848
+    },
+    "wear": "glove",
+    "weapon": "catalog:odachi"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.736,
+      "Circling": 0.201,
+      "HeadMovement": 0.719,
+      "DefenseRate": 0.477,
+      "CounterRate": 0.495,
+      "ExitAfterCombo": 0.095,
+      "AttackRange": 0.817
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.983
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 159,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

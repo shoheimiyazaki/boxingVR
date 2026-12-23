@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "rohit-chauhan",
+  "order": 4157,
+  "org": "ivf",
+  "name": "ロヒト・チョウハン",
+  "reading": "ロヒト チョウハン",
+  "hudName": "ロヒト",
+  "origin": "インド",
+  "country": "india",
+  "tagline": "インドのボクサー",
+  "look": {
+    "skin": [0.639, 0.431, 0.282],
+    "hair": [0.169, 0.125, 0.098],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.001,
+      "jaw": 1.005,
+      "browThickness": 1.3,
+      "noseLength": 1.098,
+      "cheekbones": 1.452,
+      "faceWidth": 1.037
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.1": 0.4,
+        "nose.3": 0.6
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.001,
+      "jaw": 1.005,
+      "browThickness": 1.3,
+      "noseLength": 1.098,
+      "cheekbones": 1.452,
+      "faceWidth": 1.037
+    },
+    "skin": [0.639, 0.431, 0.282],
+    "hair": [0.169, 0.125, 0.098],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1179,
+      "arms": 1.018,
+      "legs": 0.996,
+      "muscle": 0.9907
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.557,
+      "Circling": 0.133,
+      "HeadMovement": 0.214,
+      "DefenseRate": 0.309,
+      "CounterRate": 0.347,
+      "ExitAfterCombo": 0.125,
+      "AttackRange": 0.878
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 157,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

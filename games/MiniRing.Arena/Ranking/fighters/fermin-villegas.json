@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "fermin-villegas",
+  "order": 4074,
+  "org": "ivf",
+  "name": "フェルミン・ビジェガス",
+  "reading": "フェルミン ビジェガス",
+  "hudName": "フェルミン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.068,
+      "jaw": 0.969,
+      "noseWidth": 1.1,
+      "noseLength": 1.024,
+      "cheekbones": 1.348,
+      "faceWidth": 0.907
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.068,
+      "jaw": 0.969,
+      "noseWidth": 1.1,
+      "noseLength": 1.024,
+      "cheekbones": 1.348,
+      "faceWidth": 0.907
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0969,
+      "arms": 1.017,
+      "legs": 1.026,
+      "muscle": 0.8425
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.739,
+      "Circling": 0.74,
+      "HeadMovement": 0.273,
+      "DefenseRate": 0.458,
+      "CounterRate": 0.43,
+      "ExitAfterCombo": 0.836,
+      "AttackRange": 1.157
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 74,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "oisin-mulcahy",
+  "order": 3051,
+  "org": "vfc",
+  "name": "オシーン・マルケイ",
+  "reading": "オシーン マルケイ",
+  "hudName": "オシーン",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "大鋸（のこ）の使い手",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.904,
+      "jaw": 0.99,
+      "noseLength": 1.216,
+      "cheekbones": 1.413,
+      "faceWidth": 1.045
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.904,
+      "jaw": 0.99,
+      "noseLength": 1.216,
+      "cheekbones": 1.413,
+      "faceWidth": 1.045
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0367,
+      "arms": 0.955,
+      "legs": 0.979,
+      "muscle": 1.2165
+    },
+    "wear": "shield",
+    "weapon": "catalog:nokogiri"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.812,
+      "Circling": 0.144,
+      "HeadMovement": 0.219,
+      "DefenseRate": 0.274,
+      "CounterRate": 0.268,
+      "ExitAfterCombo": 0.129,
+      "AttackRange": 0.826
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.017
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 51,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

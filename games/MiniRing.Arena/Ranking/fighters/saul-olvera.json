@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "saul-olvera",
+  "order": 4102,
+  "org": "ivf",
+  "name": "サウル・オルベラ",
+  "reading": "サウル オルベラ",
+  "hudName": "サウル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.942,
+      "jaw": 0.927,
+      "noseWidth": 1.1,
+      "noseLength": 0.954,
+      "cheekbones": 1.509,
+      "faceWidth": 1.054
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.942,
+      "jaw": 0.927,
+      "noseWidth": 1.1,
+      "noseLength": 0.954,
+      "cheekbones": 1.509,
+      "faceWidth": 1.054
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0385,
+      "arms": 1.022,
+      "legs": 0.986,
+      "muscle": 1.0087
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.637,
+      "Circling": 0.117,
+      "HeadMovement": 0.212,
+      "DefenseRate": 0.289,
+      "CounterRate": 0.324,
+      "ExitAfterCombo": 0.151,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 102,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

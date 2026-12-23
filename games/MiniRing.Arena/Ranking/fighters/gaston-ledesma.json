@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "gaston-ledesma",
+  "order": 2156,
+  "org": "wvc",
+  "name": "ガストン・レデスマ",
+  "reading": "ガストン レデスマ",
+  "hudName": "ガストン",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.902,
+      "jaw": 0.957,
+      "noseLength": 0.938,
+      "cheekbones": 1.375,
+      "faceWidth": 0.964
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.902,
+      "jaw": 0.957,
+      "noseLength": 0.938,
+      "cheekbones": 1.375,
+      "faceWidth": 0.964
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0182,
+      "arms": 1.013,
+      "legs": 0.995,
+      "muscle": 1.1568
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.146,
+      "HeadMovement": 0.443,
+      "DefenseRate": 0.566,
+      "CounterRate": 0.877,
+      "ExitAfterCombo": 0.57,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 156,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

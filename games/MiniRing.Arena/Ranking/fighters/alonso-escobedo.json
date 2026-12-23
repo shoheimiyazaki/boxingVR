@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "alonso-escobedo",
+  "order": 4000,
+  "org": "ivf",
+  "name": "アロンソ・エスコベド",
+  "reading": "アロンソ エスコベド",
+  "hudName": "アロンソ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.976,
+      "jaw": 1.003,
+      "noseWidth": 1.1,
+      "noseLength": 1.079,
+      "cheekbones": 1.44,
+      "faceWidth": 0.969
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.976,
+      "jaw": 1.003,
+      "noseWidth": 1.1,
+      "noseLength": 1.079,
+      "cheekbones": 1.44,
+      "faceWidth": 0.969
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9712,
+      "arms": 0.984,
+      "legs": 1.062,
+      "muscle": 0.9247
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.618,
+      "Circling": 0.362,
+      "HeadMovement": 0.347,
+      "DefenseRate": 0.505,
+      "CounterRate": 0.495,
+      "ExitAfterCombo": 0.422,
+      "AttackRange": 0.862,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 0,
+      "age": 30,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "terrell-langston",
+  "order": 4018,
+  "org": "ivf",
+  "name": "テレル・ラングストン",
+  "reading": "テレル ラングストン",
+  "hudName": "テレル",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.036,
+      "jaw": 1.005,
+      "noseWidth": 1.1,
+      "noseLength": 1.001,
+      "cheekbones": 1.424,
+      "faceWidth": 1.024
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.036,
+      "jaw": 1.005,
+      "noseWidth": 1.1,
+      "noseLength": 1.001,
+      "cheekbones": 1.424,
+      "faceWidth": 1.024
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0236,
+      "arms": 0.964,
+      "legs": 0.984,
+      "muscle": 0.8423
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.676,
+      "Circling": 0.878,
+      "HeadMovement": 0.232,
+      "DefenseRate": 0.401,
+      "CounterRate": 0.552,
+      "ExitAfterCombo": 0.974,
+      "AttackRange": 1.143
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 18,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "jericho-manalo",
+  "order": 2066,
+  "org": "wvc",
+  "name": "ジェリコ・マナロ",
+  "reading": "ジェリコ マナロ",
+  "hudName": "ジェリコ",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのボクサー",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.964,
+      "jaw": 0.949,
+      "noseWidth": 1.12,
+      "noseLength": 1.007,
+      "cheekbones": 1.393,
+      "faceWidth": 1.056
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.964,
+      "jaw": 0.949,
+      "noseWidth": 1.12,
+      "noseLength": 1.007,
+      "cheekbones": 1.393,
+      "faceWidth": 1.056
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.032,
+      "arms": 0.979,
+      "legs": 0.946,
+      "muscle": 1.0298
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.433,
+      "Circling": 0.706,
+      "HeadMovement": 0.354,
+      "DefenseRate": 0.61,
+      "CounterRate": 0.424,
+      "ExitAfterCombo": 0.74,
+      "AttackRange": 0.981
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 66,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

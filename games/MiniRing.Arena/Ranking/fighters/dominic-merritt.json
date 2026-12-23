@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "dominic-merritt",
+  "order": 2074,
+  "org": "wvc",
+  "name": "ドミニク・メリット",
+  "reading": "ドミニク メリット",
+  "hudName": "ドミニク",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.972,
+      "jaw": 0.943,
+      "noseWidth": 1.1,
+      "noseLength": 1.003,
+      "cheekbones": 1.342,
+      "faceWidth": 1.095
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.972,
+      "jaw": 0.943,
+      "noseWidth": 1.1,
+      "noseLength": 1.003,
+      "cheekbones": 1.342,
+      "faceWidth": 1.095
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0908,
+      "arms": 0.968,
+      "legs": 0.947,
+      "muscle": 0.9871
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.47,
+      "Circling": 0.779,
+      "HeadMovement": 0.237,
+      "DefenseRate": 0.646,
+      "CounterRate": 0.413,
+      "ExitAfterCombo": 0.947,
+      "AttackRange": 0.953
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 74,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

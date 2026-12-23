@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "thabo-khumalo",
+  "order": 2113,
+  "org": "wvc",
+  "name": "タボ・クマロ",
+  "reading": "タボ クマロ",
+  "hudName": "タボ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカのボクサー",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.046,
+      "jaw": 0.979,
+      "noseWidth": 1.2,
+      "noseLength": 0.997,
+      "lips": 1.1,
+      "cheekbones": 1.342,
+      "faceWidth": 0.922
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.046,
+      "jaw": 0.979,
+      "noseWidth": 1.2,
+      "noseLength": 0.997,
+      "lips": 1.1,
+      "cheekbones": 1.342,
+      "faceWidth": 0.922
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9995,
+      "arms": 0.967,
+      "legs": 1.012,
+      "muscle": 0.9387
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.571,
+      "Circling": 0.585,
+      "HeadMovement": 0.286,
+      "DefenseRate": 0.383,
+      "CounterRate": 0.451,
+      "ExitAfterCombo": 0.868,
+      "AttackRange": 1.114
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 113,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

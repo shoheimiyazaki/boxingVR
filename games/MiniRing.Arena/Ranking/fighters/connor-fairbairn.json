@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "connor-fairbairn",
+  "order": 3057,
+  "org": "vfc",
+  "name": "コナー・フェアバーン",
+  "reading": "コナー フェアバーン",
+  "hudName": "コナー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "六尺棒の使い手",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.974,
+      "jaw": 1.06,
+      "noseLength": 1.053,
+      "cheekbones": 1.315,
+      "faceWidth": 0.936
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.974,
+      "jaw": 1.06,
+      "noseLength": 1.053,
+      "cheekbones": 1.315,
+      "faceWidth": 0.936
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9401,
+      "arms": 1.014,
+      "legs": 0.981,
+      "muscle": 1.2276
+    },
+    "wear": "glove",
+    "weapon": "staff"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.967,
+      "Circling": 0.213,
+      "HeadMovement": 0.871,
+      "DefenseRate": 0.495,
+      "CounterRate": 0.596,
+      "ExitAfterCombo": 0.098,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.073
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 57,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

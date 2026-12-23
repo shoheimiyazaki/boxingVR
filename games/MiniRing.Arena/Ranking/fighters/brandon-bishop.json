@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "brandon-bishop",
+  "order": 2121,
+  "org": "wvc",
+  "name": "ブランドン・ビショップ",
+  "reading": "ブランドン ビショップ",
+  "hudName": "ブランドン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.08,
+      "jaw": 0.98,
+      "noseLength": 1.109,
+      "cheekbones": 1.236,
+      "faceWidth": 1.022
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.08,
+      "jaw": 0.98,
+      "noseLength": 1.109,
+      "cheekbones": 1.236,
+      "faceWidth": 1.022
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0347,
+      "arms": 1.016,
+      "legs": 0.983,
+      "muscle": 1.1234
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.452,
+      "Circling": 0.421,
+      "HeadMovement": 0.449,
+      "DefenseRate": 0.574,
+      "CounterRate": 0.49,
+      "ExitAfterCombo": 0.394,
+      "AttackRange": 1.045
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 121,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

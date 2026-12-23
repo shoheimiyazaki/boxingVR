@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "jalen-stroud",
+  "order": 3127,
+  "org": "vfc",
+  "name": "ジェイレン・ストラウド",
+  "reading": "ジェイレン ストラウド",
+  "hudName": "ジェイレン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカの鉄甲の殴り屋",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.021,
+      "jaw": 0.965,
+      "noseWidth": 1.1,
+      "noseLength": 0.918,
+      "cheekbones": 1.356,
+      "faceWidth": 1.027
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.021,
+      "jaw": 0.965,
+      "noseWidth": 1.1,
+      "noseLength": 0.918,
+      "cheekbones": 1.356,
+      "faceWidth": 1.027
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0886,
+      "arms": 0.998,
+      "legs": 1.032,
+      "muscle": 0.9722
+    },
+    "wear": "gauntlet",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.191,
+      "HeadMovement": 0.999,
+      "DefenseRate": 0.575,
+      "CounterRate": 0.624,
+      "ExitAfterCombo": 0.096,
+      "AttackRange": 0.895,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 127,
+      "age": 23,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

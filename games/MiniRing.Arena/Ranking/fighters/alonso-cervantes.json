@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "alonso-cervantes",
+  "order": 3146,
+  "org": "vfc",
+  "name": "アロンソ・セルバンテス",
+  "reading": "アロンソ セルバンテス",
+  "hudName": "アロンソ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "鉄骨の傘の使い手",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.015,
+      "jaw": 1.001,
+      "noseWidth": 1.1,
+      "noseLength": 1.046,
+      "cheekbones": 1.483,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.015,
+      "jaw": 1.001,
+      "noseWidth": 1.1,
+      "noseLength": 1.046,
+      "cheekbones": 1.483,
+      "faceWidth": 1.009
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0038,
+      "arms": 1.025,
+      "legs": 1.003,
+      "muscle": 0.8825
+    },
+    "wear": "shield",
+    "weapon": "catalog:umbrella"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.543,
+      "Circling": 0.349,
+      "HeadMovement": 0.384,
+      "DefenseRate": 0.512,
+      "CounterRate": 0.462,
+      "ExitAfterCombo": 0.395,
+      "AttackRange": 1.004
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.993
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 146,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

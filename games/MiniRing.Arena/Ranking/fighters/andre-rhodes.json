@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "andre-rhodes",
+  "order": 4127,
+  "org": "ivf",
+  "name": "アンドレ・ローズ",
+  "reading": "アンドレ ローズ",
+  "hudName": "アンドレ",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.926,
+      "jaw": 0.967,
+      "noseWidth": 1.1,
+      "noseLength": 1.005,
+      "cheekbones": 1.408,
+      "faceWidth": 0.942
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.926,
+      "jaw": 0.967,
+      "noseWidth": 1.1,
+      "noseLength": 1.005,
+      "cheekbones": 1.408,
+      "faceWidth": 0.942
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0322,
+      "arms": 1.05,
+      "legs": 0.988,
+      "muscle": 1.0437
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.972,
+      "Circling": 0.172,
+      "HeadMovement": 0.903,
+      "DefenseRate": 0.432,
+      "CounterRate": 0.683,
+      "ExitAfterCombo": 0.11,
+      "AttackRange": 0.856
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 127,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "sota-ishiguro",
+  "order": 4089,
+  "org": "ivf",
+  "name": "石黒 蒼太",
+  "reading": "イシグロ ソウタ",
+  "hudName": "ソウタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.046,
+      "jaw": 1.03,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.043,
+      "cheekbones": 1.228,
+      "faceWidth": 0.994
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.046,
+      "jaw": 1.03,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.043,
+      "cheekbones": 1.228,
+      "faceWidth": 0.994
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1094,
+      "arms": 1.018,
+      "legs": 1.022,
+      "muscle": 0.8395
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.983,
+      "Circling": 0.16,
+      "HeadMovement": 0.478,
+      "DefenseRate": 0.616,
+      "CounterRate": 0.788,
+      "ExitAfterCombo": 0.705,
+      "AttackRange": 1.182
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 89,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

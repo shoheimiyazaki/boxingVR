@@ -128,7 +128,7 @@ internal static class CircuitCommand
 
     // ── fight（子のプロセス）────────────────────────────────────────────────
 
-    private static int Fight(CircuitLeague league, Options o)
+    internal static int Fight(CircuitLeague league, Options o)
     {
         var card = JsonSerializer.Deserialize<BoutCard>(File.ReadAllText(o.Get("card") ?? throw new ArgumentException("--card を渡してください。")), CircuitLeague.Json)
             ?? throw new InvalidDataException("カードが空です。");
@@ -587,7 +587,7 @@ internal static class CircuitCommand
 
     // ── verify ───────────────────────────────────────────────────────────
 
-    private static int Verify(CircuitLeague league, Options o)
+    internal static int Verify(CircuitLeague league, Options o)
     {
         var id = o.Get("bout") ?? throw new ArgumentException("--bout <試合の id> を渡してください。");
         var record = league.Ledger().FirstOrDefault(b => b.Id == id) ?? throw new ArgumentException($"試合 {id} は記録にありません。");

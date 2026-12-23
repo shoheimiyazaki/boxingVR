@@ -1,4 +1,4 @@
-{"format": 1, "name": "両手のこ", "handling": "ironSword", "grip": 0.075, "handle": {"from": 0, "to": 0.148}, "tip": [0.62, 0.0],
+{"format": 1, "name": "大鋸（のこ）", "handling": "ironSword", "grip": 0.075, "handle": {"from": 0, "to": 0.148}, "tip": [0.62, 0.0],
   "parts": [
     {"shape": "rod", "material": "wood", "from": [0, 0.0, 0.0], "to": [0.15, 0.0, 0.0], "radius": 0.0145},
     {"shape": "box", "material": "iron", "center": [0.085, 0, 0.0], "size": [0.14, 0.0107, 0.0107]},

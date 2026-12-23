@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "kaito-sakuma",
+  "order": 2149,
+  "org": "wvc",
+  "name": "佐久間 海斗",
+  "reading": "サクマ カイト",
+  "hudName": "カイト",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本の空手家",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.955,
+      "jaw": 1.092,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.019,
+      "cheekbones": 1.317,
+      "faceWidth": 0.947
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.955,
+      "jaw": 1.092,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.019,
+      "cheekbones": 1.317,
+      "faceWidth": 0.947
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0415,
+      "arms": 0.991,
+      "legs": 0.959,
+      "muscle": 0.9771
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.645,
+      "Circling": 0.382,
+      "HeadMovement": 0.495,
+      "DefenseRate": 0.835,
+      "CounterRate": 0.804,
+      "ExitAfterCombo": 0.407,
+      "AttackRange": 0.939
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 149,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

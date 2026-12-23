@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "sipho-botha",
+  "order": 4036,
+  "org": "ivf",
+  "name": "シフォ・ボタ",
+  "reading": "シフォ ボタ",
+  "hudName": "シフォ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカのボクサー",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.986,
+      "jaw": 1.004,
+      "noseWidth": 1.2,
+      "noseLength": 1.018,
+      "lips": 1.1,
+      "cheekbones": 1.336,
+      "faceWidth": 0.917
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.986,
+      "jaw": 1.004,
+      "noseWidth": 1.2,
+      "noseLength": 1.018,
+      "lips": 1.1,
+      "cheekbones": 1.336,
+      "faceWidth": 0.917
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0573,
+      "arms": 1.035,
+      "legs": 1.022,
+      "muscle": 0.8768
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.507,
+      "Circling": 0.398,
+      "HeadMovement": 0.443,
+      "DefenseRate": 0.449,
+      "CounterRate": 0.565,
+      "ExitAfterCombo": 0.344,
+      "AttackRange": 0.847
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 36,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

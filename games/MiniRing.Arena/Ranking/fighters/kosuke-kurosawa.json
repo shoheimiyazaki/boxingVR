@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "kosuke-kurosawa",
+  "order": 4085,
+  "org": "ivf",
+  "name": "黒沢 康介",
+  "reading": "くろさわ コウスケ",
+  "hudName": "コウスケ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.047,
+      "jaw": 0.961,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.942,
+      "cheekbones": 1.177,
+      "faceWidth": 0.949
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.047,
+      "jaw": 0.961,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.942,
+      "cheekbones": 1.177,
+      "faceWidth": 0.949
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.063,
+      "arms": 0.996,
+      "legs": 0.99,
+      "muscle": 0.9107
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.448,
+      "Circling": 0.396,
+      "HeadMovement": 0.366,
+      "DefenseRate": 0.572,
+      "CounterRate": 0.489,
+      "ExitAfterCombo": 0.427,
+      "AttackRange": 0.825
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 85,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

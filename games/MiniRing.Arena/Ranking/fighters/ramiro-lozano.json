@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "ramiro-lozano",
+  "order": 4053,
+  "org": "ivf",
+  "name": "ラミロ・ロサーノ",
+  "reading": "ラミロ ロサーノ",
+  "hudName": "ラミロ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.959,
+      "jaw": 1.039,
+      "noseWidth": 1.1,
+      "noseLength": 1.049,
+      "cheekbones": 1.395,
+      "faceWidth": 0.954
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.959,
+      "jaw": 1.039,
+      "noseWidth": 1.1,
+      "noseLength": 1.049,
+      "cheekbones": 1.395,
+      "faceWidth": 0.954
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 0.9986,
+      "arms": 1.042,
+      "legs": 0.97,
+      "muscle": 0.9288
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.501,
+      "Circling": 0.377,
+      "HeadMovement": 0.396,
+      "DefenseRate": 0.473,
+      "CounterRate": 0.477,
+      "ExitAfterCombo": 0.47,
+      "AttackRange": 0.812
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 53,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

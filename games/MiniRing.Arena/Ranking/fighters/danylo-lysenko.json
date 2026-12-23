@@ -1,0 +1,102 @@
+{
+  "format": 1,
+  "id": "danylo-lysenko",
+  "order": 2031,
+  "org": "wvc",
+  "name": "ダニーロ・リセンコ",
+  "reading": "ダニーロ リセンコ",
+  "hudName": "ダニーロ",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナのテコンドー使い",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.037,
+      "noseLength": 1.041,
+      "cheekbones": 1.297,
+      "faceWidth": 0.928
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.037,
+      "noseLength": 1.041,
+      "cheekbones": 1.297,
+      "faceWidth": 0.928
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0531,
+      "arms": 1.064,
+      "legs": 0.999,
+      "muscle": 0.8264
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.78,
+      "Circling": 0.606,
+      "HeadMovement": 0.434,
+      "DefenseRate": 0.823,
+      "CounterRate": 0.72,
+      "ExitAfterCombo": 0.493,
+      "AttackRange": 0.919
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 31,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

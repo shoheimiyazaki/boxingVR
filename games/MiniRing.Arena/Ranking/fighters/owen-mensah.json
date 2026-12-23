@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "owen-mensah",
+  "order": 2040,
+  "org": "wvc",
+  "name": "オーウェン・メンサー",
+  "reading": "オーウェン メンサー",
+  "hudName": "オーウェン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.076,
+      "jaw": 0.917,
+      "noseLength": 1.116,
+      "cheekbones": 1.386,
+      "faceWidth": 0.969
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.076,
+      "jaw": 0.917,
+      "noseLength": 1.116,
+      "cheekbones": 1.386,
+      "faceWidth": 0.969
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.1206,
+      "arms": 0.969,
+      "legs": 0.991,
+      "muscle": 0.9736
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.456,
+      "Circling": 0.776,
+      "HeadMovement": 0.314,
+      "DefenseRate": 0.686,
+      "CounterRate": 0.438,
+      "ExitAfterCombo": 0.683,
+      "AttackRange": 1.047
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 40,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

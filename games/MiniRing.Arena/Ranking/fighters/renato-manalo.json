@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "renato-manalo",
+  "order": 4065,
+  "org": "ivf",
+  "name": "レナト・マナロ",
+  "reading": "レナト マナロ",
+  "hudName": "レナト",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのボクサー",
+  "look": {
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.983,
+      "jaw": 0.925,
+      "noseWidth": 1.12,
+      "noseLength": 0.95,
+      "cheekbones": 1.292,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.983,
+      "jaw": 0.925,
+      "noseWidth": 1.12,
+      "noseLength": 0.95,
+      "cheekbones": 1.292,
+      "faceWidth": 1.009
+    },
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9498,
+      "arms": 0.985,
+      "legs": 0.983,
+      "muscle": 1.1101
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.148,
+      "HeadMovement": 0.427,
+      "DefenseRate": 0.611,
+      "CounterRate": 0.72,
+      "ExitAfterCombo": 0.639,
+      "AttackRange": 1.199,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 65,
+      "age": 25,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

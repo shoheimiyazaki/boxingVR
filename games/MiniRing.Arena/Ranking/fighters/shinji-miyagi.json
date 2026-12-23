@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "shinji-miyagi",
+  "order": 2062,
+  "org": "wvc",
+  "name": "宮城 真司",
+  "reading": "ミヤギ しんじ",
+  "hudName": "しんじ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "七支刀の使い手",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.025,
+      "jaw": 0.963,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.018,
+      "cheekbones": 1.145,
+      "faceWidth": 0.997
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.025,
+      "jaw": 0.963,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.018,
+      "cheekbones": 1.145,
+      "faceWidth": 0.997
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9854,
+      "arms": 0.975,
+      "legs": 1.031,
+      "muscle": 1.107
+    },
+    "wear": "shield",
+    "weapon": "catalog:shichishito"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.698,
+      "Circling": 0.142,
+      "HeadMovement": 0.238,
+      "DefenseRate": 0.25,
+      "CounterRate": 0.344,
+      "ExitAfterCombo": 0.129,
+      "AttackRange": 1.047,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.99
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 62,
+      "age": 24,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

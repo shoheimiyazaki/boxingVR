@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "wellington-figueiredo",
+  "order": 4158,
+  "org": "ivf",
+  "name": "ウェリントン・フィゲイレード",
+  "reading": "ウェリントン フィゲイレード",
+  "hudName": "ウェリントン",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "ブラジルのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.04,
+      "jaw": 0.966,
+      "noseWidth": 1.1,
+      "noseLength": 1.05,
+      "cheekbones": 1.288,
+      "faceWidth": 0.978
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.04,
+      "jaw": 0.966,
+      "noseWidth": 1.1,
+      "noseLength": 1.05,
+      "cheekbones": 1.288,
+      "faceWidth": 0.978
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.122,
+      "arms": 0.974,
+      "legs": 0.959,
+      "muscle": 1.0049
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.867,
+      "Circling": 0.217,
+      "HeadMovement": 0.792,
+      "DefenseRate": 0.535,
+      "CounterRate": 0.644,
+      "ExitAfterCombo": 0.124,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 158,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "joaquin-zamudio",
+  "order": 4135,
+  "org": "ivf",
+  "name": "ホアキン・サムディオ",
+  "reading": "ホアキン サムディオ",
+  "hudName": "ホアキン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.001,
+      "jaw": 0.951,
+      "noseWidth": 1.1,
+      "noseLength": 1.047,
+      "cheekbones": 1.296,
+      "faceWidth": 0.985
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.001,
+      "jaw": 0.951,
+      "noseWidth": 1.1,
+      "noseLength": 1.047,
+      "cheekbones": 1.296,
+      "faceWidth": 0.985
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9423,
+      "arms": 1.027,
+      "legs": 0.988,
+      "muscle": 1.2494
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.203,
+      "Circling": 0.571,
+      "HeadMovement": 0.512,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.965,
+      "ExitAfterCombo": 0.476,
+      "AttackRange": 0.765
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 135,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

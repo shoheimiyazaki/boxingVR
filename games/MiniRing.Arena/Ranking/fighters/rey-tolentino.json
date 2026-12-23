@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "rey-tolentino",
+  "order": 3087,
+  "org": "vfc",
+  "name": "レイ・トレンティーノ",
+  "reading": "レイ トレンティーノ",
+  "hudName": "レイ",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "刺又の使い手",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.94,
+      "jaw": 0.963,
+      "noseWidth": 1.12,
+      "noseLength": 0.98,
+      "cheekbones": 1.366,
+      "faceWidth": 1.055
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.94,
+      "jaw": 0.963,
+      "noseWidth": 1.12,
+      "noseLength": 0.98,
+      "cheekbones": 1.366,
+      "faceWidth": 1.055
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9605,
+      "arms": 0.989,
+      "legs": 0.983,
+      "muscle": 1.0255
+    },
+    "wear": "glove",
+    "weapon": "catalog:sasumata"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.997,
+      "Circling": 0.147,
+      "HeadMovement": 0.53,
+      "DefenseRate": 0.578,
+      "CounterRate": 0.955,
+      "ExitAfterCombo": 0.837,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.044
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 87,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

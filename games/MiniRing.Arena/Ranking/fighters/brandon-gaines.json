@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "brandon-gaines",
+  "order": 2099,
+  "org": "wvc",
+  "name": "ブランドン・ゲインズ",
+  "reading": "ブランドン ゲインズ",
+  "hudName": "ブランドン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.036,
+      "jaw": 0.964,
+      "noseWidth": 1.1,
+      "noseLength": 0.996,
+      "cheekbones": 1.324,
+      "faceWidth": 0.995
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.036,
+      "jaw": 0.964,
+      "noseWidth": 1.1,
+      "noseLength": 0.996,
+      "cheekbones": 1.324,
+      "faceWidth": 0.995
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 0.9166,
+      "arms": 1.009,
+      "legs": 1.046,
+      "muscle": 1.0932
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.162,
+      "Circling": 0.465,
+      "HeadMovement": 0.533,
+      "DefenseRate": 0.85,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.453,
+      "AttackRange": 0.863
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 99,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

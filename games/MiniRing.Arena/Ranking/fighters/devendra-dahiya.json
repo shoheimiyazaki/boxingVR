@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "devendra-dahiya",
+  "order": 4068,
+  "org": "ivf",
+  "name": "デヴェンドラ・ダヒヤ",
+  "reading": "デヴェンドラ ダヒヤ",
+  "hudName": "デヴェンドラ",
+  "origin": "インド",
+  "country": "india",
+  "tagline": "インドのボクサー",
+  "look": {
+    "skin": [0.478, 0.302, 0.192],
+    "hair": [0.169, 0.125, 0.098],
+    "hairstyle": "Crop",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.958,
+      "jaw": 1.013,
+      "browThickness": 1.3,
+      "noseLength": 1.199,
+      "cheekbones": 1.325,
+      "faceWidth": 1.039
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.1": 0.4,
+        "nose.3": 0.6
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.958,
+      "jaw": 1.013,
+      "browThickness": 1.3,
+      "noseLength": 1.199,
+      "cheekbones": 1.325,
+      "faceWidth": 1.039
+    },
+    "skin": [0.478, 0.302, 0.192],
+    "hair": [0.169, 0.125, 0.098],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 0.9487,
+      "arms": 0.995,
+      "legs": 0.974,
+      "muscle": 1.0816
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.359,
+      "Circling": 0.744,
+      "HeadMovement": 0.344,
+      "DefenseRate": 0.631,
+      "CounterRate": 0.463,
+      "ExitAfterCombo": 0.984,
+      "AttackRange": 0.788
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 68,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

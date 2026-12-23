@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "tane-mcallister",
+  "order": 3035,
+  "org": "vfc",
+  "name": "ターネ・マカリスター",
+  "reading": "ターネ マカリスター",
+  "hudName": "ターネ",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアのメリケンサックの殴り屋",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.048,
+      "jaw": 0.948,
+      "noseLength": 1.15,
+      "cheekbones": 1.365,
+      "faceWidth": 0.914
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.048,
+      "jaw": 0.948,
+      "noseLength": 1.15,
+      "cheekbones": 1.365,
+      "faceWidth": 0.914
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9981,
+      "arms": 1.017,
+      "legs": 1.015,
+      "muscle": 0.9771
+    },
+    "wear": "knuckles",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.867,
+      "Circling": 0.154,
+      "HeadMovement": 0.5,
+      "DefenseRate": 0.674,
+      "CounterRate": 0.892,
+      "ExitAfterCombo": 0.725,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 35,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

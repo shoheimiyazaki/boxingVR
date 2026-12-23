@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "brandon-langston",
+  "order": 2069,
+  "org": "wvc",
+  "name": "ブランドン・ラングストン",
+  "reading": "ブランドン ラングストン",
+  "hudName": "ブランドン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.037,
+      "jaw": 1.018,
+      "noseLength": 1.047,
+      "cheekbones": 1.364,
+      "faceWidth": 1.032
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.037,
+      "jaw": 1.018,
+      "noseLength": 1.047,
+      "cheekbones": 1.364,
+      "faceWidth": 1.032
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0683,
+      "arms": 0.962,
+      "legs": 0.959,
+      "muscle": 1.1521
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.224,
+      "Circling": 0.423,
+      "HeadMovement": 0.496,
+      "DefenseRate": 0.838,
+      "CounterRate": 1,
+      "ExitAfterCombo": 0.497,
+      "AttackRange": 0.944,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 69,
+      "age": 27,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

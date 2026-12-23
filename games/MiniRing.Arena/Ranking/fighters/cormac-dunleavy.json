@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "cormac-dunleavy",
+  "order": 3143,
+  "org": "vfc",
+  "name": "コーマック・ダンレビー",
+  "reading": "コーマック ダンレビー",
+  "hudName": "コーマック",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "手斧の使い手",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.025,
+      "jaw": 1.003,
+      "noseLength": 1.134,
+      "cheekbones": 1.359,
+      "faceWidth": 1.018
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.025,
+      "jaw": 1.003,
+      "noseLength": 1.134,
+      "cheekbones": 1.359,
+      "faceWidth": 1.018
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9852,
+      "arms": 1.025,
+      "legs": 0.998,
+      "muscle": 1.0838
+    },
+    "wear": "glove",
+    "weapon": "catalog:hatchet"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.132,
+      "HeadMovement": 0.361,
+      "DefenseRate": 0.593,
+      "CounterRate": 0.741,
+      "ExitAfterCombo": 0.633,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.017
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 143,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

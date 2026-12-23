@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "darnell-holloway",
+  "order": 2060,
+  "org": "wvc",
+  "name": "ダーネル・ホロウェイ",
+  "reading": "ダーネル ホロウェイ",
+  "hudName": "ダーネル",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.982,
+      "jaw": 1.025,
+      "noseLength": 1.099,
+      "cheekbones": 1.331,
+      "faceWidth": 1.015
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.982,
+      "jaw": 1.025,
+      "noseLength": 1.099,
+      "cheekbones": 1.331,
+      "faceWidth": 1.015
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9535,
+      "arms": 1.025,
+      "legs": 0.998,
+      "muscle": 1.2022
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.977,
+      "Circling": 0.145,
+      "HeadMovement": 0.493,
+      "DefenseRate": 0.576,
+      "CounterRate": 0.864,
+      "ExitAfterCombo": 0.764,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 60,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

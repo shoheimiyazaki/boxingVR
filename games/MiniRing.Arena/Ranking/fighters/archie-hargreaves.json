@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "archie-hargreaves",
+  "order": 3072,
+  "org": "vfc",
+  "name": "アーチー・ハーグリーブス",
+  "reading": "アーチー ハーグリーブス",
+  "hudName": "アーチー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "フライパンの使い手",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.953,
+      "jaw": 1.047,
+      "noseLength": 1.224,
+      "cheekbones": 1.246,
+      "faceWidth": 1.019
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.953,
+      "jaw": 1.047,
+      "noseLength": 1.224,
+      "cheekbones": 1.246,
+      "faceWidth": 1.019
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0416,
+      "arms": 1.001,
+      "legs": 1.001,
+      "muscle": 1.1373
+    },
+    "wear": "glove",
+    "weapon": "catalog:frying-pan"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.503,
+      "Circling": 0.733,
+      "HeadMovement": 0.344,
+      "DefenseRate": 0.666,
+      "CounterRate": 0.436,
+      "ExitAfterCombo": 0.787,
+      "AttackRange": 1.059
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.078
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 72,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

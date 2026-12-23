@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "santiago-benitez",
+  "order": 3043,
+  "org": "vfc",
+  "name": "サンティアゴ・ベニテス",
+  "reading": "サンティアゴ ベニテス",
+  "hudName": "サンティアゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "薪割り斧の使い手",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.039,
+      "jaw": 1.017,
+      "noseWidth": 1.1,
+      "noseLength": 0.978,
+      "cheekbones": 1.353,
+      "faceWidth": 1.075
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.039,
+      "jaw": 1.017,
+      "noseWidth": 1.1,
+      "noseLength": 0.978,
+      "cheekbones": 1.353,
+      "faceWidth": 1.075
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.1085,
+      "arms": 0.941,
+      "legs": 0.974,
+      "muscle": 1.0664
+    },
+    "wear": "glove",
+    "weapon": "catalog:ono-splitter"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.768,
+      "Circling": 0.135,
+      "HeadMovement": 0.203,
+      "DefenseRate": 0.316,
+      "CounterRate": 0.351,
+      "ExitAfterCombo": 0.139,
+      "AttackRange": 0.772
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.08
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 43,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "nikita-sokolov",
+  "order": 3041,
+  "org": "vfc",
+  "name": "ニキータ・ソコロフ",
+  "reading": "ニキータ ソコロフ",
+  "hudName": "ニキータ",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "丸太杭の使い手",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.083,
+      "jaw": 0.925,
+      "noseLength": 1.152,
+      "cheekbones": 1.394,
+      "faceWidth": 0.903
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.083,
+      "jaw": 0.925,
+      "noseLength": 1.152,
+      "cheekbones": 1.394,
+      "faceWidth": 0.903
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9662,
+      "arms": 1.048,
+      "legs": 1.039,
+      "muscle": 1.2201
+    },
+    "wear": "glove",
+    "weapon": "catalog:battle-ram-pole"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.518,
+      "Circling": 0.364,
+      "HeadMovement": 0.426,
+      "DefenseRate": 0.512,
+      "CounterRate": 0.538,
+      "ExitAfterCombo": 0.395,
+      "AttackRange": 0.823
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.241
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 41,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

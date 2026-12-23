@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "hayden-pearce",
+  "order": 2128,
+  "org": "wvc",
+  "name": "ヘイデン・ピアース",
+  "reading": "ヘイデン ピアース",
+  "hudName": "ヘイデン",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアのボクサー",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.035,
+      "jaw": 0.986,
+      "noseLength": 1.147,
+      "cheekbones": 1.396,
+      "faceWidth": 1.059
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.035,
+      "jaw": 0.986,
+      "noseLength": 1.147,
+      "cheekbones": 1.396,
+      "faceWidth": 1.059
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9876,
+      "arms": 1.014,
+      "legs": 1.004,
+      "muscle": 1.168
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.441,
+      "Circling": 0.712,
+      "HeadMovement": 0.25,
+      "DefenseRate": 0.51,
+      "CounterRate": 0.531,
+      "ExitAfterCombo": 0.837,
+      "AttackRange": 0.954,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 128,
+      "age": 31,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

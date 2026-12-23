@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "sanzhar-omarov",
+  "order": 2022,
+  "org": "wvc",
+  "name": "サンジャル・オマロフ",
+  "reading": "サンジャル オマロフ",
+  "hudName": "サンジャル",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンのナックムエ",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.956,
+      "jaw": 0.993,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.033,
+      "cheekbones": 1.228,
+      "faceWidth": 0.983
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.956,
+      "jaw": 0.993,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.033,
+      "cheekbones": 1.228,
+      "faceWidth": 0.983
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0844,
+      "arms": 1.006,
+      "legs": 0.949,
+      "muscle": 1.0699
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.657,
+      "Circling": 0.429,
+      "HeadMovement": 0.491,
+      "DefenseRate": 0.72,
+      "CounterRate": 0.812,
+      "ExitAfterCombo": 0.251,
+      "AttackRange": 0.976
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 22,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

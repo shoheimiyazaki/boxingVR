@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "dwayne-pruitt",
+  "order": 4028,
+  "org": "ivf",
+  "name": "ドウェイン・プルイット",
+  "reading": "ドウェイン プルイット",
+  "hudName": "ドウェイン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.941,
+      "jaw": 0.954,
+      "noseWidth": 1.2,
+      "noseLength": 1.031,
+      "lips": 1.1,
+      "cheekbones": 1.283,
+      "faceWidth": 1.056
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.941,
+      "jaw": 0.954,
+      "noseWidth": 1.2,
+      "noseLength": 1.031,
+      "lips": 1.1,
+      "cheekbones": 1.283,
+      "faceWidth": 1.056
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9536,
+      "arms": 1.054,
+      "legs": 1.021,
+      "muscle": 0.9586
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.523,
+      "Circling": 0.434,
+      "HeadMovement": 0.374,
+      "DefenseRate": 0.504,
+      "CounterRate": 0.481,
+      "ExitAfterCombo": 0.431,
+      "AttackRange": 0.837
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 28,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

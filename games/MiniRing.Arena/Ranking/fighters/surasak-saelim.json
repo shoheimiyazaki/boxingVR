@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "surasak-saelim",
+  "order": 3113,
+  "org": "vfc",
+  "name": "スラサック・セーリム",
+  "reading": "スラサック セーリム",
+  "hudName": "スラサック",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "金槌の使い手",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.843,
+      "jaw": 0.991,
+      "noseWidth": 1.12,
+      "noseLength": 0.911,
+      "cheekbones": 1.278,
+      "faceWidth": 1.131
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.843,
+      "jaw": 0.991,
+      "noseWidth": 1.12,
+      "noseLength": 0.911,
+      "cheekbones": 1.278,
+      "faceWidth": 1.131
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0848,
+      "arms": 0.992,
+      "legs": 0.938,
+      "muscle": 1.0667
+    },
+    "wear": "glove",
+    "weapon": "catalog:hammer"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.448,
+      "Circling": 0.708,
+      "HeadMovement": 0.329,
+      "DefenseRate": 0.8,
+      "CounterRate": 0.466,
+      "ExitAfterCombo": 0.992,
+      "AttackRange": 1.088
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.109
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 113,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

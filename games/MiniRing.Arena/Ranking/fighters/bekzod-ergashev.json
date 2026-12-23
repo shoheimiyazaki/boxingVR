@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "bekzod-ergashev",
+  "order": 3042,
+  "org": "vfc",
+  "name": "ベクゾド・エルガシェフ",
+  "reading": "ベクゾド エルガシェフ",
+  "hudName": "ベクゾド",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "竹槍の使い手",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.969,
+      "jaw": 1.057,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.994,
+      "cheekbones": 1.173,
+      "faceWidth": 0.91
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.969,
+      "jaw": 1.057,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.994,
+      "cheekbones": 1.173,
+      "faceWidth": 0.91
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1525,
+      "arms": 0.997,
+      "legs": 0.943,
+      "muscle": 0.8701
+    },
+    "wear": "glove",
+    "weapon": "catalog:bamboo-spear"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.747,
+      "Circling": 0.182,
+      "HeadMovement": 0.207,
+      "DefenseRate": 0.307,
+      "CounterRate": 0.333,
+      "ExitAfterCombo": 0.168,
+      "AttackRange": 0.715,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.906
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 42,
+      "age": 19,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "agustin-peralta",
+  "order": 4017,
+  "org": "ivf",
+  "name": "アグスティン・ペラルタ",
+  "reading": "アグスティン ペラルタ",
+  "hudName": "アグスティン",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンのボクサー",
+  "look": {
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Crop",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.05,
+      "jaw": 0.964,
+      "noseLength": 0.995,
+      "cheekbones": 1.363,
+      "faceWidth": 1.099
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.05,
+      "jaw": 0.964,
+      "noseLength": 0.995,
+      "cheekbones": 1.363,
+      "faceWidth": 1.099
+    },
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 0.9843,
+      "arms": 0.996,
+      "legs": 1.011,
+      "muscle": 0.8953
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.481,
+      "Circling": 0.439,
+      "HeadMovement": 0.49,
+      "DefenseRate": 0.456,
+      "CounterRate": 0.438,
+      "ExitAfterCombo": 0.388,
+      "AttackRange": 0.997
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 17,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

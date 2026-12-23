@@ -1,0 +1,119 @@
+using MiniRing.Arena;
+using MiniRing.Arena.Circuit;
+using MiniRing.Arena.Ranking;
+using MiniRing.Characters;
+
+namespace MiniRing.Tests;
+
+/// <summary>ランキングの選手（生成・組み込み）とランキング戦の進め方（docs/RANKING.md）。試合は回さず、結果を強さの順で与えて確かめる。</summary>
+[TestClass]
+public class RankingTests
+{
+    /// <summary>強い順が決まっているとき、全順位のトーナメントは 1 位と 2 位を正しく決め、全員に 1 つずつ順位を付ける。</summary>
+    [TestMethod]
+    public void PlacementBracketRanksEveryoneOnce()
+    {
+        var seeds = Enumerable.Range(0, 32).Select(i => $"f{i:00}").ToList();
+        var bracket = new PlacementBracket(seeds);
+        var bouts = 0;
+        while (!bracket.Done)
+        {
+            var pairs = bracket.Pairs;
+            Assert.AreEqual(16, pairs.Count);
+            bouts += pairs.Count;
+            bracket.Advance([.. pairs.Select(p => string.CompareOrdinal(p.A, p.B) < 0 ? p.A : p.B)]);
+        }
+
+        Assert.AreEqual(5 * 16, bouts);
+        CollectionAssert.AreEquivalent(seeds, bracket.Placement.ToList());
+        CollectionAssert.AreEqual(seeds, bracket.Placement.ToList(), "シードどおりに勝てば、順位はシードの順");
+    }
+
+    [TestMethod]
+    public void PlacementBracketRefusesAnOddField()
+        => Assert.ThrowsExactly<ArgumentException>(() => new PlacementBracket(["a", "b", "c"]));
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void TheBeltMovesOnlyInTheTitleBout(bool challengerWinsTitle)
+    {
+        var org = Organizations.Get("wvc");
+        var league = new CircuitLeague("unused", RankingConfig.Of("wvc"), org);
+        var start = OrgStandings.Empty(org).WithSeat(new DivisionStanding("open", "champ", ["f05"]));
+        // 強い順 f00 > f01 > …。王者は総当たりで f00 にだけ負ける。
+        var ids = Enumerable.Range(0, 40).Select(i => $"f{i:00}").Append("champ").ToList();
+        static int Strength(string id) => id == "champ" ? 1 : int.Parse(id[1..], System.Globalization.CultureInfo.InvariantCulture) * 2;
+        var kinds = new List<string>();
+        var run = new RankingRun(league, start, (specs, _) =>
+        {
+            kinds.AddRange(specs.Select(s => s.Kind).Distinct());
+            return [.. specs.Select(s => Result(s, s.Kind == "title" ? (challengerWinsTitle ? "blue" : "red") : Strength(s.Red) < Strength(s.Blue) ? "red" : "blue"))];
+        });
+        var seat = run.Run(new Dictionary<string, IReadOnlyList<RankingEntrant>> { ["open"] = [.. ids.Select(i => new RankingEntrant(i, "", ""))] }).Divisions[0];
+
+        Assert.AreEqual("prelim bracket bracket bracket bracket bracket roundrobin title", string.Join(' ', kinds));
+        Assert.AreEqual(challengerWinsTitle ? "f00" : "champ", seat.Champion);
+        Assert.AreEqual(challengerWinsTitle ? "champ" : "f00", seat.Ranking[0]);
+        Assert.AreEqual(ids.Count - 1, seat.Ranking.Count);
+        Assert.AreEqual(ids.Count, seat.Ranking.Append(seat.Champion).Distinct().Count(), "1 人は 1 つの席だけ");
+    }
+
+    /// <summary>引き分けの勝ち上がり: 多く傷つけた方、同じなら上のシード（赤）。</summary>
+    [TestMethod]
+    public void ADrawAdvancesTheOneWhoDealtMore()
+    {
+        var spec = new BoutSpec("x", 1, 1, "bracket", "open", 1, 3, "a", "b", "", "", "", "");
+        Assert.AreEqual("b", RankingRun.Advancer(Result(spec, null) with { RedDealt = 1f, BlueDealt = 2f }));
+        Assert.AreEqual("a", RankingRun.Advancer(Result(spec, null)));
+    }
+
+    /// <summary>組み込みの約 500 人は、決まりの種から作った物と同じ人数・同じ団体で、武器カタログの全部に使い手がいる。</summary>
+    [TestMethod]
+    public void EmbeddedFightersCoverTheRulesAndEveryCatalogWeapon()
+    {
+        var fighters = RankedPool.Ids.Select(id => RankedPool.Find(id)!).ToList();
+        foreach (var org in RankingConfig.Orgs)
+        {
+            Assert.AreEqual(RankingConfig.Of(org).Total, fighters.Count(f => f.Org == org), org);
+            Assert.IsTrue(fighters.Where(f => f.Org == org).All(f => OrgBouts.Ineligible(Organizations.Get(org), f) is null), $"{org} に出られない選手がいます");
+        }
+
+        Assert.IsTrue(fighters.Count >= 500);
+        Assert.IsFalse(RankedPool.Ids.Intersect(CharacterRoster.All.Select(c => c.Id)).Any(), "名簿と id が重なっています");
+        var used = fighters.Select(f => f.Weapon).ToHashSet();
+        var unused = MiniRing.Weapons.WeaponLibrary.Ids.Where(id => !used.Contains(MiniRing.Weapons.WeaponLibrary.Get(id).Kind)).ToList();
+        Assert.AreEqual(0, unused.Count, $"使い手のいない武器: {string.Join(", ", unused)}");
+    }
+
+    /// <summary>組み込みの選手のファイルは、同じ決まりから作り直した物と同じ（手で書き換えていない）。</summary>
+    [TestMethod]
+    public void EmbeddedFighterIsWhatTheSeedMakes()
+    {
+        var config = RankingConfig.Of("wvc");
+        var slot = ProspectFactory.Slots(config)[0];
+        var made = ProspectFactory.Make(config, Organizations.Get("wvc"), 0, slot.Division, slot.Country, new HashSet<string>(CharacterRoster.All.Select(c => c.Id)), ProspectFactory.Gear(config)[0]);
+        var embedded = RankedPool.Find(made.Character.Id);
+        Assert.IsNotNull(embedded, $"{made.Character.Id} が組み込まれていません（rankleague generate を流し直してください）");
+        Assert.AreEqual(CharacterFile.Write(made.Character), CharacterFile.Write(embedded));
+    }
+
+    /// <summary>団体の席は 100（IVF は 5 階級 × 20）で、どの席の選手も読める。</summary>
+    [TestMethod]
+    public void EveryOrganizationRanksAHundred()
+    {
+        foreach (var id in RankingConfig.Orgs)
+        {
+            var standings = OrgStandings.Of(Organizations.Get(id));
+            Assert.AreEqual(100, standings.Divisions.Sum(d => d.Ranking.Count), id);
+            Assert.IsTrue(standings.Divisions.All(d => d.Champion is not null), $"{id} に空位があります");
+            Assert.IsTrue(standings.Divisions.SelectMany(d => d.Ranking).All(f => RankedPool.Find(f) is not null), id);
+        }
+    }
+
+    private static BoutRecord Result(BoutSpec s, string? winner) => new()
+    {
+        Id = s.Id, Kind = s.Kind, Org = "wvc", Division = s.Division, Commit = "", Red = s.Red, Blue = s.Blue, RedFile = "", BlueFile = "", RedHash = s.RedHash, BlueHash = s.BlueHash,
+        Winner = winner, Method = winner is null ? "DRAW" : "KO", Checksum = "",
+    };
+}

@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "ethan-fairbairn",
+  "order": 2009,
+  "org": "wvc",
+  "name": "イーサン・フェアバーン",
+  "reading": "イーサン フェアバーン",
+  "hudName": "イーサン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.007,
+      "jaw": 0.948,
+      "noseLength": 1.07,
+      "cheekbones": 1.321,
+      "faceWidth": 1.017
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.007,
+      "jaw": 0.948,
+      "noseLength": 1.07,
+      "cheekbones": 1.321,
+      "faceWidth": 1.017
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9942,
+      "arms": 0.951,
+      "legs": 0.99,
+      "muscle": 1.188
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.156,
+      "HeadMovement": 0.443,
+      "DefenseRate": 0.574,
+      "CounterRate": 0.871,
+      "ExitAfterCombo": 0.715,
+      "AttackRange": 1.199,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 9,
+      "age": 35,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

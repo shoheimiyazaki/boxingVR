@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "tane-garrick",
+  "order": 2061,
+  "org": "wvc",
+  "name": "ターネ・ギャリック",
+  "reading": "ターネ ギャリック",
+  "hudName": "ターネ",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアのボクサー",
+  "look": {
+    "skin": [0.659, 0.478, 0.333],
+    "hair": [0.165, 0.122, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.995,
+      "jaw": 0.926,
+      "noseWidth": 1.18,
+      "noseLength": 1.037,
+      "cheekbones": 1.395,
+      "faceWidth": 1.032
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.7": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.1": 0.4,
+        "nose.2": 0.6
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.995,
+      "jaw": 0.926,
+      "noseWidth": 1.18,
+      "noseLength": 1.037,
+      "cheekbones": 1.395,
+      "faceWidth": 1.032
+    },
+    "skin": [0.659, 0.478, 0.333],
+    "hair": [0.165, 0.122, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9709,
+      "arms": 0.974,
+      "legs": 1.04,
+      "muscle": 1.0202
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.662,
+      "Circling": 0.796,
+      "HeadMovement": 0.25,
+      "DefenseRate": 0.406,
+      "CounterRate": 0.51,
+      "ExitAfterCombo": 0.832,
+      "AttackRange": 1.08
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 61,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

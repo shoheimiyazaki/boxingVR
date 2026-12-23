@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "liam-whitlock",
+  "order": 2013,
+  "org": "wvc",
+  "name": "リアム・ウィットロック",
+  "reading": "リアム ウィットロック",
+  "hudName": "リアム",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.977,
+      "jaw": 0.978,
+      "noseLength": 1.103,
+      "cheekbones": 1.266,
+      "faceWidth": 1.045
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.977,
+      "jaw": 0.978,
+      "noseLength": 1.103,
+      "cheekbones": 1.266,
+      "faceWidth": 1.045
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0105,
+      "arms": 0.994,
+      "legs": 1.011,
+      "muscle": 0.9126
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.453,
+      "Circling": 0.829,
+      "HeadMovement": 0.337,
+      "DefenseRate": 0.585,
+      "CounterRate": 0.443,
+      "ExitAfterCombo": 0.719,
+      "AttackRange": 1.04
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 13,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

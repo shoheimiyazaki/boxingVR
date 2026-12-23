@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "bohdan-polishchuk",
+  "order": 2129,
+  "org": "wvc",
+  "name": "ボフダン・ポリシュチュク",
+  "reading": "ボフダン ポリシュチュク",
+  "hudName": "ボフダン",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナのボクサー",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.964,
+      "jaw": 1.078,
+      "noseLength": 1.185,
+      "cheekbones": 1.277,
+      "faceWidth": 1.079
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.964,
+      "jaw": 1.078,
+      "noseLength": 1.185,
+      "cheekbones": 1.277,
+      "faceWidth": 1.079
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0936,
+      "arms": 0.953,
+      "legs": 0.972,
+      "muscle": 0.9545
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.983,
+      "Circling": 0.123,
+      "HeadMovement": 0.418,
+      "DefenseRate": 0.569,
+      "CounterRate": 0.969,
+      "ExitAfterCombo": 0.706,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 129,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

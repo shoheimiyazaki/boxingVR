@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "adama-lefevre",
+  "order": 3116,
+  "org": "vfc",
+  "name": "アダマ・ルフェーヴル",
+  "reading": "アダマ ルフェーヴル",
+  "hudName": "アダマ",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのメリケンサックの殴り屋",
+  "look": {
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.122, 0.102, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.079,
+      "jaw": 0.945,
+      "noseLength": 0.952,
+      "cheekbones": 1.357,
+      "faceWidth": 0.995
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.079,
+      "jaw": 0.945,
+      "noseLength": 0.952,
+      "cheekbones": 1.357,
+      "faceWidth": 0.995
+    },
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.122, 0.102, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.938,
+      "arms": 0.974,
+      "legs": 0.974,
+      "muscle": 1.0346
+    },
+    "wear": "knuckles",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.381,
+      "Circling": 0.78,
+      "HeadMovement": 0.282,
+      "DefenseRate": 0.68,
+      "CounterRate": 0.39,
+      "ExitAfterCombo": 0.928,
+      "AttackRange": 0.859
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 116,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

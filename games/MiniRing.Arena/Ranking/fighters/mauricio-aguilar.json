@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "mauricio-aguilar",
+  "order": 4124,
+  "org": "ivf",
+  "name": "マウリシオ・アギラル",
+  "reading": "マウリシオ アギラル",
+  "hudName": "マウリシオ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.912,
+      "jaw": 0.999,
+      "noseWidth": 1.1,
+      "noseLength": 0.935,
+      "cheekbones": 1.343,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.912,
+      "jaw": 0.999,
+      "noseWidth": 1.1,
+      "noseLength": 0.935,
+      "cheekbones": 1.343,
+      "faceWidth": 0.98
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0534,
+      "arms": 0.986,
+      "legs": 1.009,
+      "muscle": 0.9884
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.831,
+      "Circling": 0.206,
+      "HeadMovement": 0.991,
+      "DefenseRate": 0.487,
+      "CounterRate": 0.648,
+      "ExitAfterCombo": 0.101,
+      "AttackRange": 0.736
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 124,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

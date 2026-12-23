@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "fermin-trujillo",
+  "order": 2127,
+  "org": "wvc",
+  "name": "フェルミン・トルヒーヨ",
+  "reading": "フェルミン トルヒーヨ",
+  "hudName": "フェルミン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.021,
+      "jaw": 0.978,
+      "noseWidth": 1.1,
+      "noseLength": 0.965,
+      "cheekbones": 1.435,
+      "faceWidth": 0.931
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.021,
+      "jaw": 0.978,
+      "noseWidth": 1.1,
+      "noseLength": 0.965,
+      "cheekbones": 1.435,
+      "faceWidth": 0.931
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1021,
+      "arms": 0.942,
+      "legs": 0.976,
+      "muscle": 0.905
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.462,
+      "Circling": 0.433,
+      "HeadMovement": 0.358,
+      "DefenseRate": 0.539,
+      "CounterRate": 0.617,
+      "ExitAfterCombo": 0.346,
+      "AttackRange": 0.998,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 127,
+      "age": 21,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

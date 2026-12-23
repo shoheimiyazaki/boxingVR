@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "gerardo-ibarra",
+  "order": 4132,
+  "org": "ivf",
+  "name": "ヘラルド・イバラ",
+  "reading": "ヘラルド イバラ",
+  "hudName": "ヘラルド",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.942,
+      "jaw": 0.997,
+      "noseWidth": 1.1,
+      "noseLength": 0.997,
+      "cheekbones": 1.338,
+      "faceWidth": 1.066
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.942,
+      "jaw": 0.997,
+      "noseWidth": 1.1,
+      "noseLength": 0.997,
+      "cheekbones": 1.338,
+      "faceWidth": 1.066
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0725,
+      "arms": 1.028,
+      "legs": 0.992,
+      "muscle": 1.039
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.788,
+      "Circling": 0.199,
+      "HeadMovement": 0.984,
+      "DefenseRate": 0.573,
+      "CounterRate": 0.593,
+      "ExitAfterCombo": 0.095,
+      "AttackRange": 0.734
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 132,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

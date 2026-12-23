@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "naoki-nishikawa",
+  "order": 4032,
+  "org": "ivf",
+  "name": "西川 直樹",
+  "reading": "ニシカワ ナオキ",
+  "hudName": "ナオキ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.922,
+      "jaw": 1.041,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.011,
+      "cheekbones": 1.174,
+      "faceWidth": 0.987
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.922,
+      "jaw": 1.041,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.011,
+      "cheekbones": 1.174,
+      "faceWidth": 0.987
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.032,
+      "arms": 1.023,
+      "legs": 1.031,
+      "muscle": 0.8678
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.748,
+      "Circling": 0.216,
+      "HeadMovement": 0.802,
+      "DefenseRate": 0.641,
+      "CounterRate": 0.679,
+      "ExitAfterCombo": 0.108,
+      "AttackRange": 0.83
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 32,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

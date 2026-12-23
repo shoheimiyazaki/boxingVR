@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "bekzod-yusupov",
+  "order": 3150,
+  "org": "vfc",
+  "name": "ベクゾド・ユスポフ",
+  "reading": "ベクゾド ユスポフ",
+  "hudName": "ベクゾド",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "杖の使い手",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.931,
+      "jaw": 0.966,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.061,
+      "cheekbones": 1.137,
+      "faceWidth": 1.019
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.931,
+      "jaw": 0.966,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.061,
+      "cheekbones": 1.137,
+      "faceWidth": 1.019
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.1286,
+      "arms": 0.965,
+      "legs": 0.986,
+      "muscle": 0.8538
+    },
+    "wear": "glove",
+    "weapon": "jo"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.896,
+      "Circling": 0.201,
+      "HeadMovement": 0.882,
+      "DefenseRate": 0.48,
+      "CounterRate": 0.664,
+      "ExitAfterCombo": 0.116,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.974
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 150,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "dongwook-kim",
+  "order": 2006,
+  "org": "wvc",
+  "name": "キム・ドンウク",
+  "reading": "キム ドンウク",
+  "hudName": "ドンウク",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "韓国のテコンドー使い",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.031,
+      "jaw": 1.025,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.967,
+      "cheekbones": 1.147,
+      "faceWidth": 1.051
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.031,
+      "jaw": 1.025,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.967,
+      "cheekbones": 1.147,
+      "faceWidth": 1.051
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1106,
+      "arms": 1.002,
+      "legs": 0.98,
+      "muscle": 0.8713
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.626,
+      "Circling": 0.555,
+      "HeadMovement": 0.472,
+      "DefenseRate": 0.668,
+      "CounterRate": 0.695,
+      "ExitAfterCombo": 0.509,
+      "AttackRange": 0.959
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 6,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

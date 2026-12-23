@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "otabek-rakhimov",
+  "order": 4094,
+  "org": "ivf",
+  "name": "オタベク・ラヒモフ",
+  "reading": "オタベク ラヒモフ",
+  "hudName": "オタベク",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのボクサー",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.948,
+      "jaw": 0.987,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.019,
+      "cheekbones": 1.177,
+      "faceWidth": 0.986
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.948,
+      "jaw": 0.987,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.019,
+      "cheekbones": 1.177,
+      "faceWidth": 0.986
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9842,
+      "arms": 0.974,
+      "legs": 1,
+      "muscle": 1.0361
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.637,
+      "Circling": 0.692,
+      "HeadMovement": 0.226,
+      "DefenseRate": 0.356,
+      "CounterRate": 0.434,
+      "ExitAfterCombo": 0.805,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 94,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

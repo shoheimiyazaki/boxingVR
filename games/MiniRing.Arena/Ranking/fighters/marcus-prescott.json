@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "marcus-prescott",
+  "order": 2033,
+  "org": "wvc",
+  "name": "マーカス・プレスコット",
+  "reading": "マーカス プレスコット",
+  "hudName": "マーカス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカの柔術家",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.983,
+      "jaw": 1.017,
+      "noseLength": 1.238,
+      "cheekbones": 1.303,
+      "faceWidth": 0.969
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.983,
+      "jaw": 1.017,
+      "noseLength": 1.238,
+      "cheekbones": 1.303,
+      "faceWidth": 0.969
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0775,
+      "arms": 0.994,
+      "legs": 0.962,
+      "muscle": 1.0677
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.449,
+      "Circling": 0.469,
+      "HeadMovement": 0.361,
+      "DefenseRate": 0.755,
+      "CounterRate": 0.273,
+      "ExitAfterCombo": 0.482,
+      "AttackRange": 0.763,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 33,
+      "age": 26,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

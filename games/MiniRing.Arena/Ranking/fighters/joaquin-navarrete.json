@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "joaquin-navarrete",
+  "order": 2068,
+  "org": "wvc",
+  "name": "ホアキン・ナバレテ",
+  "reading": "ホアキン ナバレテ",
+  "hudName": "ホアキン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.939,
+      "jaw": 0.925,
+      "noseWidth": 1.1,
+      "noseLength": 0.968,
+      "cheekbones": 1.357,
+      "faceWidth": 0.962
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.939,
+      "jaw": 0.925,
+      "noseWidth": 1.1,
+      "noseLength": 0.968,
+      "cheekbones": 1.357,
+      "faceWidth": 0.962
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0536,
+      "arms": 0.959,
+      "legs": 0.998,
+      "muscle": 1.0722
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.659,
+      "Circling": 0.604,
+      "HeadMovement": 0.258,
+      "DefenseRate": 0.454,
+      "CounterRate": 0.537,
+      "ExitAfterCombo": 0.885,
+      "AttackRange": 1.149
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 68,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

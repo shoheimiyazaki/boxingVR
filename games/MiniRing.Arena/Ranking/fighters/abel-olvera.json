@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "abel-olvera",
+  "order": 4103,
+  "org": "ivf",
+  "name": "アベル・オルベラ",
+  "reading": "アベル オルベラ",
+  "hudName": "アベル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.967,
+      "jaw": 1.041,
+      "noseWidth": 1.1,
+      "noseLength": 1.073,
+      "cheekbones": 1.321,
+      "faceWidth": 0.96
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.967,
+      "jaw": 1.041,
+      "noseWidth": 1.1,
+      "noseLength": 1.073,
+      "cheekbones": 1.321,
+      "faceWidth": 0.96
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0403,
+      "arms": 1.02,
+      "legs": 0.993,
+      "muscle": 0.9845
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.799,
+      "Circling": 0.743,
+      "HeadMovement": 0.217,
+      "DefenseRate": 0.473,
+      "CounterRate": 0.439,
+      "ExitAfterCombo": 0.819,
+      "AttackRange": 1.118
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 103,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

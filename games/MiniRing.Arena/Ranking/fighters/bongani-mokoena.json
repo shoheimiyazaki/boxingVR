@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "bongani-mokoena",
+  "order": 2078,
+  "org": "wvc",
+  "name": "ボンガニ・モコエナ",
+  "reading": "ボンガニ モコエナ",
+  "hudName": "ボンガニ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカのボクサー",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.901,
+      "jaw": 0.952,
+      "noseWidth": 1.2,
+      "noseLength": 0.947,
+      "lips": 1.1,
+      "cheekbones": 1.257,
+      "faceWidth": 0.92
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.901,
+      "jaw": 0.952,
+      "noseWidth": 1.2,
+      "noseLength": 0.947,
+      "lips": 1.1,
+      "cheekbones": 1.257,
+      "faceWidth": 0.92
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0617,
+      "arms": 1.026,
+      "legs": 1.034,
+      "muscle": 0.9751
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.538,
+      "Circling": 0.471,
+      "HeadMovement": 0.422,
+      "DefenseRate": 0.515,
+      "CounterRate": 0.46,
+      "ExitAfterCombo": 0.418,
+      "AttackRange": 1.102
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 78,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

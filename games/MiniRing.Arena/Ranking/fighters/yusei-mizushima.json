@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "yusei-mizushima",
+  "order": 2116,
+  "org": "wvc",
+  "name": "水島 勇成",
+  "reading": "みずしま ユウセイ",
+  "hudName": "ユウセイ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.989,
+      "jaw": 0.944,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.009,
+      "cheekbones": 1.291,
+      "faceWidth": 1.029
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.989,
+      "jaw": 0.944,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.009,
+      "cheekbones": 1.291,
+      "faceWidth": 1.029
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0178,
+      "arms": 1.028,
+      "legs": 0.985,
+      "muscle": 0.8969
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.17,
+      "HeadMovement": 0.559,
+      "DefenseRate": 0.532,
+      "CounterRate": 0.836,
+      "ExitAfterCombo": 0.677,
+      "AttackRange": 1.174
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 116,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

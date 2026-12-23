@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "sakda-rattanakul",
+  "order": 3082,
+  "org": "vfc",
+  "name": "サクダー・ラッタナクン",
+  "reading": "サクダー ラッタナクン",
+  "hudName": "サクダー",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "猪槍の使い手",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.87,
+      "jaw": 1.048,
+      "noseWidth": 1.12,
+      "noseLength": 0.994,
+      "cheekbones": 1.358,
+      "faceWidth": 1.117
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.87,
+      "jaw": 1.048,
+      "noseWidth": 1.12,
+      "noseLength": 0.994,
+      "cheekbones": 1.358,
+      "faceWidth": 1.117
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0659,
+      "arms": 0.995,
+      "legs": 0.943,
+      "muscle": 1.1692
+    },
+    "wear": "glove",
+    "weapon": "catalog:boar-spear"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.828,
+      "Circling": 0.19,
+      "HeadMovement": 0.956,
+      "DefenseRate": 0.544,
+      "CounterRate": 0.565,
+      "ExitAfterCombo": 0.101,
+      "AttackRange": 0.765
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.941
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 82,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

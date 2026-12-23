@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "santiago-lozano",
+  "order": 3052,
+  "org": "vfc",
+  "name": "サンティアゴ・ロサーノ",
+  "reading": "サンティアゴ ロサーノ",
+  "hudName": "サンティアゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "ゴルフクラブの使い手",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.965,
+      "jaw": 1.092,
+      "noseWidth": 1.1,
+      "noseLength": 0.977,
+      "cheekbones": 1.336,
+      "faceWidth": 1.016
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.965,
+      "jaw": 1.092,
+      "noseWidth": 1.1,
+      "noseLength": 0.977,
+      "cheekbones": 1.336,
+      "faceWidth": 1.016
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9205,
+      "arms": 0.996,
+      "legs": 1.049,
+      "muscle": 1.2463
+    },
+    "wear": "glove",
+    "weapon": "catalog:golf-club"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.43,
+      "Circling": 0.928,
+      "HeadMovement": 0.235,
+      "DefenseRate": 0.629,
+      "CounterRate": 0.493,
+      "ExitAfterCombo": 0.861,
+      "AttackRange": 0.962
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.961
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 52,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

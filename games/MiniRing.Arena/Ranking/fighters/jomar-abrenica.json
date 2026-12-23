@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "jomar-abrenica",
+  "order": 3101,
+  "org": "vfc",
+  "name": "ジョマール・アブレニカ",
+  "reading": "ジョマール アブレニカ",
+  "hudName": "ジョマール",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのテコンドー使い",
+  "look": {
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.941,
+      "jaw": 0.999,
+      "noseWidth": 1.12,
+      "noseLength": 0.928,
+      "cheekbones": 1.412,
+      "faceWidth": 1.081
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.941,
+      "jaw": 0.999,
+      "noseWidth": 1.12,
+      "noseLength": 0.928,
+      "cheekbones": 1.412,
+      "faceWidth": 1.081
+    },
+    "skin": [0.604, 0.396, 0.251],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0561,
+      "arms": 0.993,
+      "legs": 0.962,
+      "muscle": 0.9737
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.781,
+      "Circling": 0.642,
+      "HeadMovement": 0.498,
+      "DefenseRate": 0.798,
+      "CounterRate": 0.799,
+      "ExitAfterCombo": 0.424,
+      "AttackRange": 1.074
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 101,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

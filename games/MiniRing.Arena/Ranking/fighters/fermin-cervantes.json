@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "fermin-cervantes",
+  "order": 2011,
+  "org": "wvc",
+  "name": "フェルミン・セルバンテス",
+  "reading": "フェルミン セルバンテス",
+  "hudName": "フェルミン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "バルディッシュの使い手",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.062,
+      "jaw": 1.074,
+      "noseWidth": 1.1,
+      "noseLength": 0.958,
+      "cheekbones": 1.333,
+      "faceWidth": 0.987
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.062,
+      "jaw": 1.074,
+      "noseWidth": 1.1,
+      "noseLength": 0.958,
+      "cheekbones": 1.333,
+      "faceWidth": 0.987
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.084,
+      "arms": 1.013,
+      "legs": 1.041,
+      "muscle": 0.8905
+    },
+    "wear": "glove",
+    "weapon": "catalog:bardiche"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.439,
+      "Circling": 0.729,
+      "HeadMovement": 0.286,
+      "DefenseRate": 0.533,
+      "CounterRate": 0.461,
+      "ExitAfterCombo": 0.909,
+      "AttackRange": 0.781,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.035
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 11,
+      "age": 34,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

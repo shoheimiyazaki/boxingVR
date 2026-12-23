@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "sota-miyagi",
+  "order": 3047,
+  "org": "vfc",
+  "name": "宮城 蒼太",
+  "reading": "ミヤギ ソウタ",
+  "hudName": "ソウタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "こんぼうの使い手",
+  "look": {
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.989,
+      "jaw": 1.039,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.992,
+      "cheekbones": 1.215,
+      "faceWidth": 0.968
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.989,
+      "jaw": 1.039,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.992,
+      "cheekbones": 1.215,
+      "faceWidth": 0.968
+    },
+    "skin": [0.788, 0.639, 0.514],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0643,
+      "arms": 0.979,
+      "legs": 1.008,
+      "muscle": 0.9908
+    },
+    "wear": "glove",
+    "weapon": "club"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.712,
+      "Circling": 0.145,
+      "HeadMovement": 0.197,
+      "DefenseRate": 0.351,
+      "CounterRate": 0.295,
+      "ExitAfterCombo": 0.135,
+      "AttackRange": 0.921
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.944
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 47,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

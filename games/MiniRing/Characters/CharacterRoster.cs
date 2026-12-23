@@ -574,6 +574,9 @@ public static class CharacterRoster
         }
     }
 
+    /// <summary>ファイルの武器の名前（<c>katana</c>・<c>catalog:&lt;id&gt;</c>…）から武器の種類。知らない名前は <see cref="InvalidDataException"/>。</summary>
+    public static WeaponKind ParseWeaponName(string name) => WeaponLibrary.TryParse(name, out var listed) ? listed.Kind : ParseWeapon(name);
+
     private static WeaponKind ParseWeapon(string name) => name.Trim().ToLowerInvariant() switch
     {
         "katana" => WeaponKind.Katana,

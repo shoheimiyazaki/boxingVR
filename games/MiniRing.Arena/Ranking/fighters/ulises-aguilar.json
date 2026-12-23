@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "ulises-aguilar",
+  "order": 3114,
+  "org": "vfc",
+  "name": "ウリセス・アギラル",
+  "reading": "ウリセス アギラル",
+  "hudName": "ウリセス",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコの空手家",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.998,
+      "jaw": 1.043,
+      "noseWidth": 1.1,
+      "noseLength": 1.024,
+      "cheekbones": 1.488,
+      "faceWidth": 1.018
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.998,
+      "jaw": 1.043,
+      "noseWidth": 1.1,
+      "noseLength": 1.024,
+      "cheekbones": 1.488,
+      "faceWidth": 1.018
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0811,
+      "arms": 0.969,
+      "legs": 0.945,
+      "muscle": 0.9964
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.513,
+      "Circling": 0.419,
+      "HeadMovement": 0.371,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.969,
+      "ExitAfterCombo": 0.475,
+      "AttackRange": 0.9
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 114,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "arkady-tarasov",
+  "order": 4129,
+  "org": "ivf",
+  "name": "アルカディ・タラソフ",
+  "reading": "アルカディ タラソフ",
+  "hudName": "アルカディ",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのボクサー",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.013,
+      "jaw": 0.91,
+      "noseLength": 1.174,
+      "cheekbones": 1.277,
+      "faceWidth": 0.962
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.013,
+      "jaw": 0.91,
+      "noseLength": 1.174,
+      "cheekbones": 1.277,
+      "faceWidth": 0.962
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9827,
+      "arms": 0.985,
+      "legs": 1.048,
+      "muscle": 1.1687
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.91,
+      "Circling": 0.126,
+      "HeadMovement": 0.448,
+      "DefenseRate": 0.498,
+      "CounterRate": 0.721,
+      "ExitAfterCombo": 0.689,
+      "AttackRange": 1.127
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 129,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "abel-zamudio",
+  "order": 2044,
+  "org": "wvc",
+  "name": "アベル・サムディオ",
+  "reading": "アベル サムディオ",
+  "hudName": "アベル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.975,
+      "jaw": 1.057,
+      "noseWidth": 1.1,
+      "noseLength": 1.009,
+      "cheekbones": 1.408,
+      "faceWidth": 0.971
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.975,
+      "jaw": 1.057,
+      "noseWidth": 1.1,
+      "noseLength": 1.009,
+      "cheekbones": 1.408,
+      "faceWidth": 0.971
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0502,
+      "arms": 1.009,
+      "legs": 0.984,
+      "muscle": 1.0725
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.459,
+      "Circling": 0.648,
+      "HeadMovement": 0.318,
+      "DefenseRate": 0.731,
+      "CounterRate": 0.392,
+      "ExitAfterCombo": 0.918,
+      "AttackRange": 0.817
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 44,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

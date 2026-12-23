@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "jalen-carver",
+  "order": 2082,
+  "org": "wvc",
+  "name": "ジェイレン・カーバー",
+  "reading": "ジェイレン カーバー",
+  "hudName": "ジェイレン",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.018,
+      "jaw": 0.946,
+      "noseWidth": 1.2,
+      "noseLength": 1.084,
+      "lips": 1.1,
+      "cheekbones": 1.319,
+      "faceWidth": 0.953
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.018,
+      "jaw": 0.946,
+      "noseWidth": 1.2,
+      "noseLength": 1.084,
+      "lips": 1.1,
+      "cheekbones": 1.319,
+      "faceWidth": 0.953
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0833,
+      "arms": 0.96,
+      "legs": 1.022,
+      "muscle": 0.9035
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.565,
+      "Circling": 0.681,
+      "HeadMovement": 0.246,
+      "DefenseRate": 0.463,
+      "CounterRate": 0.505,
+      "ExitAfterCombo": 0.888,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 82,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

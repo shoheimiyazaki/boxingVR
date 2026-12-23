@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "yaroslav-tkachuk",
+  "order": 3157,
+  "org": "vfc",
+  "name": "ヤロスラフ・トカチュク",
+  "reading": "ヤロスラフ トカチュク",
+  "hudName": "ヤロスラフ",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ウクライナのナックムエ",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.991,
+      "jaw": 0.95,
+      "noseLength": 1.085,
+      "cheekbones": 1.223,
+      "faceWidth": 1.081
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.991,
+      "jaw": 0.95,
+      "noseLength": 1.085,
+      "cheekbones": 1.223,
+      "faceWidth": 1.081
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9933,
+      "arms": 0.964,
+      "legs": 1.014,
+      "muscle": 0.9564
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.834,
+      "Circling": 0.344,
+      "HeadMovement": 0.443,
+      "DefenseRate": 0.736,
+      "CounterRate": 0.813,
+      "ExitAfterCombo": 0.269,
+      "AttackRange": 0.949
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 157,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

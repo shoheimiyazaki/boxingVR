@@ -51,7 +51,7 @@ internal sealed record OrgStandings(string Org, string AsOf, string Basis, IRead
     public static void UseFile(Organization org, string path)
     {
         ArgumentNullException.ThrowIfNull(org);
-        AsOfOverrides[org.Id] = FromJson(File.ReadAllText(path), org, CharacterRoster.All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal));
+        AsOfOverrides[org.Id] = FromJson(File.ReadAllText(path), org, Ranking.RankedPool.KnownIds);
     }
 
     /// <summary>組み込みの記録（無ければ空。<see cref="UseFile"/> で置き換えていればそれ）。</summary>
@@ -69,7 +69,7 @@ internal sealed record OrgStandings(string Org, string AsOf, string Basis, IRead
         }
 
         using var reader = new StreamReader(stream);
-        return FromJson(reader.ReadToEnd(), org, CharacterRoster.All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal));
+        return FromJson(reader.ReadToEnd(), org, Ranking.RankedPool.KnownIds);
     }
 
     /// <summary>JSON から読んで確かめる（団体の違い・知らない階級・名簿に無いキャラ・同じキャラの重複は、どこが悪いかを書いた例外）。</summary>

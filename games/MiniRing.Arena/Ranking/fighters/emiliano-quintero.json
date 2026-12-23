@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "emiliano-quintero",
+  "order": 2119,
+  "org": "wvc",
+  "name": "エミリアーノ・キンテロ",
+  "reading": "エミリアーノ キンテロ",
+  "hudName": "エミリアーノ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.008,
+      "jaw": 1.073,
+      "noseWidth": 1.1,
+      "noseLength": 0.951,
+      "cheekbones": 1.476,
+      "faceWidth": 1.045
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.008,
+      "jaw": 1.073,
+      "noseWidth": 1.1,
+      "noseLength": 0.951,
+      "cheekbones": 1.476,
+      "faceWidth": 1.045
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.062,
+      "arms": 1.001,
+      "legs": 0.992,
+      "muscle": 0.9904
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "counter",
+  "education": {
+    "style": {
+      "Aggression": 0.182,
+      "Circling": 0.537,
+      "HeadMovement": 0.544,
+      "DefenseRate": 0.749,
+      "CounterRate": 0.897,
+      "ExitAfterCombo": 0.58,
+      "AttackRange": 0.979
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 119,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

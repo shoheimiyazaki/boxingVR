@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "wyatt-sutton",
+  "order": 2020,
+  "org": "wvc",
+  "name": "ワイアット・サットン",
+  "reading": "ワイアット サットン",
+  "hudName": "ワイアット",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのテコンドー使い",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.027,
+      "jaw": 0.954,
+      "noseWidth": 1.2,
+      "noseLength": 1.056,
+      "lips": 1.1,
+      "cheekbones": 1.292,
+      "faceWidth": 1.038
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.027,
+      "jaw": 0.954,
+      "noseWidth": 1.2,
+      "noseLength": 1.056,
+      "lips": 1.1,
+      "cheekbones": 1.292,
+      "faceWidth": 1.038
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0311,
+      "arms": 1,
+      "legs": 1.033,
+      "muscle": 1.1947
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.652,
+      "Circling": 0.653,
+      "HeadMovement": 0.434,
+      "DefenseRate": 0.675,
+      "CounterRate": 0.686,
+      "ExitAfterCombo": 0.587,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 20,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

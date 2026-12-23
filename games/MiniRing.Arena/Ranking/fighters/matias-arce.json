@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "matias-arce",
+  "order": 3164,
+  "org": "vfc",
+  "name": "マティアス・アルセ",
+  "reading": "マティアス アルセ",
+  "hudName": "マティアス",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "大刀の使い手",
+  "look": {
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.996,
+      "jaw": 1.092,
+      "noseLength": 1.053,
+      "cheekbones": 1.329,
+      "faceWidth": 1.009
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.996,
+      "jaw": 1.092,
+      "noseLength": 1.053,
+      "cheekbones": 1.329,
+      "faceWidth": 1.009
+    },
+    "skin": [0.722, 0.557, 0.431],
+    "hair": [0.122, 0.102, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.056,
+      "arms": 1.062,
+      "legs": 0.983,
+      "muscle": 0.9796
+    },
+    "wear": "glove",
+    "weapon": "catalog:dadao"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.71,
+      "Circling": 0.129,
+      "HeadMovement": 0.203,
+      "DefenseRate": 0.337,
+      "CounterRate": 0.317,
+      "ExitAfterCombo": 0.152,
+      "AttackRange": 0.909
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.056
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 164,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

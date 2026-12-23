@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "mandla-khumalo",
+  "order": 4073,
+  "org": "ivf",
+  "name": "マンドラ・クマロ",
+  "reading": "マンドラ クマロ",
+  "hudName": "マンドラ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカのボクサー",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.011,
+      "jaw": 0.929,
+      "noseWidth": 1.2,
+      "noseLength": 1.008,
+      "lips": 1.1,
+      "cheekbones": 1.301,
+      "faceWidth": 1.012
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.011,
+      "jaw": 0.929,
+      "noseWidth": 1.2,
+      "noseLength": 1.008,
+      "lips": 1.1,
+      "cheekbones": 1.301,
+      "faceWidth": 1.012
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9565,
+      "arms": 1.003,
+      "legs": 0.957,
+      "muscle": 1.0703
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.156,
+      "HeadMovement": 0.513,
+      "DefenseRate": 0.589,
+      "CounterRate": 0.774,
+      "ExitAfterCombo": 0.71,
+      "AttackRange": 1.062
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 73,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "bekzod-rakhimov",
+  "order": 4054,
+  "org": "ivf",
+  "name": "ベクゾド・ラヒモフ",
+  "reading": "ベクゾド ラヒモフ",
+  "hudName": "ベクゾド",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのボクサー",
+  "look": {
+    "skin": [0.824, 0.659, 0.51],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.912,
+      "jaw": 0.974,
+      "browThickness": 1.35,
+      "noseLength": 1.175,
+      "cheekbones": 1.437,
+      "faceWidth": 0.933
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.912,
+      "jaw": 0.974,
+      "browThickness": 1.35,
+      "noseLength": 1.175,
+      "cheekbones": 1.437,
+      "faceWidth": 0.933
+    },
+    "skin": [0.824, 0.659, 0.51],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9353,
+      "arms": 0.976,
+      "legs": 1.027,
+      "muscle": 1.0458
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.43,
+      "Circling": 0.889,
+      "HeadMovement": 0.304,
+      "DefenseRate": 0.537,
+      "CounterRate": 0.415,
+      "ExitAfterCombo": 0.964,
+      "AttackRange": 0.974
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 54,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

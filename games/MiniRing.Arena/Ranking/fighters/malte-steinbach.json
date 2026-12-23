@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "malte-steinbach",
+  "order": 2101,
+  "org": "wvc",
+  "name": "マルテ・シュタインバッハ",
+  "reading": "マルテ シュタインバッハ",
+  "hudName": "マルテ",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "ドイツのボクサー",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.085,
+      "jaw": 1.006,
+      "noseLength": 1.145,
+      "cheekbones": 1.413,
+      "faceWidth": 0.977
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.085,
+      "jaw": 1.006,
+      "noseLength": 1.145,
+      "cheekbones": 1.413,
+      "faceWidth": 0.977
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0289,
+      "arms": 1.017,
+      "legs": 0.984,
+      "muscle": 1.1926
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.552,
+      "Circling": 0.137,
+      "HeadMovement": 0.22,
+      "DefenseRate": 0.294,
+      "CounterRate": 0.32,
+      "ExitAfterCombo": 0.173,
+      "AttackRange": 0.935
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 101,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

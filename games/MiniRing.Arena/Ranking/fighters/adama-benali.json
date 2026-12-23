@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "adama-benali",
+  "order": 4070,
+  "org": "ivf",
+  "name": "アダマ・ベナリ",
+  "reading": "アダマ ベナリ",
+  "hudName": "アダマ",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのボクサー",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.431, 0.486, 0.42],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.031,
+      "jaw": 1.086,
+      "noseLength": 1.026,
+      "cheekbones": 1.366,
+      "faceWidth": 1.016
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.031,
+      "jaw": 1.086,
+      "noseLength": 1.026,
+      "cheekbones": 1.366,
+      "faceWidth": 1.016
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.431, 0.486, 0.42]
+  },
+  "body": {
+    "build": {
+      "height": 0.9317,
+      "arms": 0.989,
+      "legs": 0.988,
+      "muscle": 1.128
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.581,
+      "Circling": 0.149,
+      "HeadMovement": 0.209,
+      "DefenseRate": 0.303,
+      "CounterRate": 0.256,
+      "ExitAfterCombo": 0.146,
+      "AttackRange": 0.925
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 70,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

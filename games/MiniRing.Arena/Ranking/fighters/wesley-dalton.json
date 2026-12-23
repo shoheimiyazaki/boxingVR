@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "wesley-dalton",
+  "order": 3156,
+  "org": "vfc",
+  "name": "ウェズリー・ダルトン",
+  "reading": "ウェズリー ダルトン",
+  "hudName": "ウェズリー",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "斬馬刀の使い手",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.995,
+      "jaw": 1.034,
+      "noseWidth": 1.2,
+      "noseLength": 0.936,
+      "lips": 1.1,
+      "cheekbones": 1.36,
+      "faceWidth": 1.074
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.995,
+      "jaw": 1.034,
+      "noseWidth": 1.2,
+      "noseLength": 0.936,
+      "lips": 1.1,
+      "cheekbones": 1.36,
+      "faceWidth": 1.074
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0946,
+      "arms": 1.003,
+      "legs": 0.94,
+      "muscle": 0.951
+    },
+    "wear": "glove",
+    "weapon": "catalog:zhanmadao"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.967,
+      "Circling": 0.15,
+      "HeadMovement": 0.555,
+      "DefenseRate": 0.619,
+      "CounterRate": 0.815,
+      "ExitAfterCombo": 0.736,
+      "AttackRange": 1.199,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.964
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 156,
+      "age": 38,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

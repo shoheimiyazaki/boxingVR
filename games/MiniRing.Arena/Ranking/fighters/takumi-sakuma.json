@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "takumi-sakuma",
+  "order": 4097,
+  "org": "ivf",
+  "name": "佐久間 拓海",
+  "reading": "サクマ タクミ",
+  "hudName": "タクミ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.01,
+      "jaw": 0.968,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.958,
+      "cheekbones": 1.168,
+      "faceWidth": 1.05
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.01,
+      "jaw": 0.968,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.958,
+      "cheekbones": 1.168,
+      "faceWidth": 1.05
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9371,
+      "arms": 0.946,
+      "legs": 0.976,
+      "muscle": 1.2391
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.623,
+      "Circling": 0.793,
+      "HeadMovement": 0.197,
+      "DefenseRate": 0.376,
+      "CounterRate": 0.574,
+      "ExitAfterCombo": 0.803,
+      "AttackRange": 1.198
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 97,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

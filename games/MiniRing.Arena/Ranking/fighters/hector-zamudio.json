@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "hector-zamudio",
+  "order": 3060,
+  "org": "vfc",
+  "name": "エクトル・サムディオ",
+  "reading": "エクトル サムディオ",
+  "hudName": "エクトル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "大ハンマーの使い手",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "jaw": 1.033,
+      "noseWidth": 1.1,
+      "noseLength": 1.007,
+      "cheekbones": 1.369,
+      "faceWidth": 1.04
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "jaw": 1.033,
+      "noseWidth": 1.1,
+      "noseLength": 1.007,
+      "cheekbones": 1.369,
+      "faceWidth": 1.04
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9948,
+      "arms": 1.025,
+      "legs": 1.011,
+      "muscle": 0.8864
+    },
+    "wear": "glove",
+    "weapon": "catalog:sledgehammer"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.455,
+      "Circling": 0.381,
+      "HeadMovement": 0.366,
+      "DefenseRate": 0.506,
+      "CounterRate": 0.541,
+      "ExitAfterCombo": 0.389,
+      "AttackRange": 0.93
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.913
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 60,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

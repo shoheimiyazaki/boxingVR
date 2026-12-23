@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "oisin-gallagher",
+  "order": 2026,
+  "org": "wvc",
+  "name": "オシーン・ギャラガー",
+  "reading": "オシーン ギャラガー",
+  "hudName": "オシーン",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "アイルランドのボクサー",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.953,
+      "jaw": 0.954,
+      "noseLength": 1.234,
+      "cheekbones": 1.322,
+      "faceWidth": 1.055
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.953,
+      "jaw": 0.954,
+      "noseLength": 1.234,
+      "cheekbones": 1.322,
+      "faceWidth": 1.055
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0979,
+      "arms": 0.977,
+      "legs": 0.974,
+      "muscle": 0.988
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.505,
+      "Circling": 0.386,
+      "HeadMovement": 0.35,
+      "DefenseRate": 0.462,
+      "CounterRate": 0.452,
+      "ExitAfterCombo": 0.35,
+      "AttackRange": 0.81
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 26,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "temirlan-kassymov",
+  "order": 2057,
+  "org": "wvc",
+  "name": "テミルラン・カスイモフ",
+  "reading": "テミルラン カスイモフ",
+  "hudName": "テミルラン",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンのボクサー",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.97,
+      "jaw": 1.014,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.998,
+      "cheekbones": 1.216,
+      "faceWidth": 1.04
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.97,
+      "jaw": 1.014,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.998,
+      "cheekbones": 1.216,
+      "faceWidth": 1.04
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0303,
+      "arms": 0.98,
+      "legs": 0.992,
+      "muscle": 0.8308
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.778,
+      "Circling": 0.829,
+      "HeadMovement": 0.228,
+      "DefenseRate": 0.477,
+      "CounterRate": 0.436,
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 57,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

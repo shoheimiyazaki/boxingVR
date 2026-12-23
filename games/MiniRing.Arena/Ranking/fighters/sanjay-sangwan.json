@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "sanjay-sangwan",
+  "order": 2043,
+  "org": "wvc",
+  "name": "サンジャイ・サングワン",
+  "reading": "サンジャイ サングワン",
+  "hudName": "サンジャイ",
+  "origin": "インド",
+  "country": "india",
+  "tagline": "インドのボクサー",
+  "look": {
+    "skin": [0.478, 0.302, 0.192],
+    "hair": [0.11, 0.09, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.985,
+      "jaw": 0.941,
+      "browThickness": 1.3,
+      "noseLength": 1.031,
+      "cheekbones": 1.404,
+      "faceWidth": 1.019
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.1": 0.4,
+        "nose.3": 0.6
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.985,
+      "jaw": 0.941,
+      "browThickness": 1.3,
+      "noseLength": 1.031,
+      "cheekbones": 1.404,
+      "faceWidth": 1.019
+    },
+    "skin": [0.478, 0.302, 0.192],
+    "hair": [0.11, 0.09, 0.078],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 0.964,
+      "arms": 0.976,
+      "legs": 1.021,
+      "muscle": 1.1425
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.506,
+      "Circling": 0.339,
+      "HeadMovement": 0.407,
+      "DefenseRate": 0.554,
+      "CounterRate": 0.547,
+      "ExitAfterCombo": 0.331,
+      "AttackRange": 0.91
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 43,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

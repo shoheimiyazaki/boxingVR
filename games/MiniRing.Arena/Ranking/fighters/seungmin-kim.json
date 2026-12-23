@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "seungmin-kim",
+  "order": 3105,
+  "org": "vfc",
+  "name": "キム・スンミン",
+  "reading": "キム スンミン",
+  "hudName": "スンミン",
+  "origin": "韓国",
+  "country": "korea",
+  "tagline": "鉄の熊手の使い手",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.013,
+      "jaw": 0.962,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.927,
+      "cheekbones": 1.237,
+      "faceWidth": 0.957
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.013,
+      "jaw": 0.962,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.927,
+      "cheekbones": 1.237,
+      "faceWidth": 0.957
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9093,
+      "arms": 0.975,
+      "legs": 1.027,
+      "muscle": 1.1653
+    },
+    "wear": "glove",
+    "weapon": "catalog:monk-spade-rake"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.922,
+      "Circling": 0.186,
+      "HeadMovement": 0.849,
+      "DefenseRate": 0.575,
+      "CounterRate": 0.713,
+      "ExitAfterCombo": 0.113,
+      "AttackRange": 0.796
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.861
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 105,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

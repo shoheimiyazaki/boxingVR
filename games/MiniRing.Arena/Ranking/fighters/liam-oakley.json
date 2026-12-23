@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "liam-oakley",
+  "order": 4006,
+  "org": "ivf",
+  "name": "リアム・オークリー",
+  "reading": "リアム オークリー",
+  "hudName": "リアム",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.993,
+      "jaw": 0.991,
+      "noseLength": 1.198,
+      "cheekbones": 1.278,
+      "faceWidth": 1.01
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.993,
+      "jaw": 0.991,
+      "noseLength": 1.198,
+      "cheekbones": 1.278,
+      "faceWidth": 1.01
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9961,
+      "arms": 0.977,
+      "legs": 0.931,
+      "muscle": 0.8747
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.646,
+      "Circling": 0.155,
+      "HeadMovement": 0.198,
+      "DefenseRate": 0.26,
+      "CounterRate": 0.281,
+      "ExitAfterCombo": 0.167,
+      "AttackRange": 0.942
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 6,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

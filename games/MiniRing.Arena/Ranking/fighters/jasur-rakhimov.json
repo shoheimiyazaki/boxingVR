@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "jasur-rakhimov",
+  "order": 2163,
+  "org": "wvc",
+  "name": "ジャスル・ラヒモフ",
+  "reading": "ジャスル ラヒモフ",
+  "hudName": "ジャスル",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのボクサー",
+  "look": {
+    "skin": [0.773, 0.588, 0.439],
+    "hair": [0.18, 0.137, 0.11],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.022,
+      "jaw": 0.957,
+      "browThickness": 1.35,
+      "noseLength": 1.159,
+      "cheekbones": 1.409,
+      "faceWidth": 1.003
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.022,
+      "jaw": 0.957,
+      "browThickness": 1.35,
+      "noseLength": 1.159,
+      "cheekbones": 1.409,
+      "faceWidth": 1.003
+    },
+    "skin": [0.773, 0.588, 0.439],
+    "hair": [0.18, 0.137, 0.11],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9712,
+      "arms": 0.985,
+      "legs": 1.028,
+      "muscle": 1.2292
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.477,
+      "Circling": 0.434,
+      "HeadMovement": 0.384,
+      "DefenseRate": 0.613,
+      "CounterRate": 0.517,
+      "ExitAfterCombo": 0.4,
+      "AttackRange": 0.715,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 163,
+      "age": 27,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

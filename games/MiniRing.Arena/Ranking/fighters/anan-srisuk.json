@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "anan-srisuk",
+  "order": 4030,
+  "org": "ivf",
+  "name": "アナン・シースック",
+  "reading": "アナン シースック",
+  "hudName": "アナン",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.845,
+      "jaw": 1.023,
+      "noseWidth": 1.12,
+      "noseLength": 1.041,
+      "cheekbones": 1.297,
+      "faceWidth": 1.077
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.845,
+      "jaw": 1.023,
+      "noseWidth": 1.12,
+      "noseLength": 1.041,
+      "cheekbones": 1.297,
+      "faceWidth": 1.077
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0077,
+      "arms": 1.017,
+      "legs": 0.984,
+      "muscle": 0.8803
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.157,
+      "HeadMovement": 0.455,
+      "DefenseRate": 0.514,
+      "CounterRate": 0.779,
+      "ExitAfterCombo": 0.745,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 30,
+      "age": 30,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "ruben-steinbach",
+  "order": 3079,
+  "org": "vfc",
+  "name": "ルーベン・シュタインバッハ",
+  "reading": "ルーベン シュタインバッハ",
+  "hudName": "ルーベン",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "つるはしの使い手",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.059,
+      "jaw": 1.084,
+      "noseLength": 1.225,
+      "cheekbones": 1.42,
+      "faceWidth": 1.021
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.059,
+      "jaw": 1.084,
+      "noseLength": 1.225,
+      "cheekbones": 1.42,
+      "faceWidth": 1.021
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0176,
+      "arms": 1.012,
+      "legs": 1.007,
+      "muscle": 1.1853
+    },
+    "wear": "glove",
+    "weapon": "catalog:pickaxe"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.149,
+      "HeadMovement": 0.492,
+      "DefenseRate": 0.539,
+      "CounterRate": 0.771,
+      "ExitAfterCombo": 0.72,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.941
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 79,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

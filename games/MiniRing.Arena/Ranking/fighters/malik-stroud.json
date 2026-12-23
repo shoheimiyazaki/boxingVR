@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "malik-stroud",
+  "order": 3006,
+  "org": "vfc",
+  "name": "マリク・ストラウド",
+  "reading": "マリク ストラウド",
+  "hudName": "マリク",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "警棒の使い手",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.97,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 0.999,
+      "lips": 1.1,
+      "cheekbones": 1.413,
+      "faceWidth": 0.974
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.97,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 0.999,
+      "lips": 1.1,
+      "cheekbones": 1.413,
+      "faceWidth": 0.974
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0441,
+      "arms": 1.013,
+      "legs": 0.996,
+      "muscle": 1.2007
+    },
+    "wear": "shield",
+    "weapon": "catalog:baton"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.439,
+      "Circling": 0.792,
+      "HeadMovement": 0.286,
+      "DefenseRate": 0.795,
+      "CounterRate": 0.519,
+      "ExitAfterCombo": 0.931,
+      "AttackRange": 0.968
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.939
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 6,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

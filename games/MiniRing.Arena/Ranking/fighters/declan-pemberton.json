@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "declan-pemberton",
+  "order": 2131,
+  "org": "wvc",
+  "name": "デクラン・ペンバートン",
+  "reading": "デクラン ペンバートン",
+  "hudName": "デクラン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.049,
+      "jaw": 1.004,
+      "noseLength": 1.142,
+      "cheekbones": 1.407,
+      "faceWidth": 0.993
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.049,
+      "jaw": 1.004,
+      "noseLength": 1.142,
+      "cheekbones": 1.407,
+      "faceWidth": 0.993
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9513,
+      "arms": 1.021,
+      "legs": 1.026,
+      "muscle": 1.2143
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.652,
+      "Circling": 0.634,
+      "HeadMovement": 0.285,
+      "DefenseRate": 0.429,
+      "CounterRate": 0.547,
+      "ExitAfterCombo": 0.883,
+      "AttackRange": 1.119
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 131,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

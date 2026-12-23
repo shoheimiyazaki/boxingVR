@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "alfie-kershaw",
+  "order": 4001,
+  "org": "ivf",
+  "name": "アルフィー・カーショー",
+  "reading": "アルフィー カーショー",
+  "hudName": "アルフィー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Full",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.933,
+      "jaw": 0.949,
+      "noseLength": 1.15,
+      "cheekbones": 1.293,
+      "faceWidth": 1.041
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.933,
+      "jaw": 0.949,
+      "noseLength": 1.15,
+      "cheekbones": 1.293,
+      "faceWidth": 1.041
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.0296,
+      "arms": 1.036,
+      "legs": 0.972,
+      "muscle": 0.8247
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.485,
+      "Circling": 0.324,
+      "HeadMovement": 0.432,
+      "DefenseRate": 0.445,
+      "CounterRate": 0.542,
+      "ExitAfterCombo": 0.397,
+      "AttackRange": 0.916
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 1,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

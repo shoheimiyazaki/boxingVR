@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "kenta-hirano",
+  "order": 2050,
+  "org": "wvc",
+  "name": "平野 健太",
+  "reading": "ヒラノ ケンタ",
+  "hudName": "ケンタ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.992,
+      "jaw": 1.053,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.998,
+      "cheekbones": 1.23,
+      "faceWidth": 0.986
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.992,
+      "jaw": 1.053,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.998,
+      "cheekbones": 1.23,
+      "faceWidth": 0.986
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9154,
+      "arms": 0.961,
+      "legs": 1.013,
+      "muscle": 1.2376
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.725,
+      "Circling": 0.727,
+      "HeadMovement": 0.227,
+      "DefenseRate": 0.375,
+      "CounterRate": 0.491,
+      "ExitAfterCombo": 0.846,
+      "AttackRange": 1.074
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 50,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

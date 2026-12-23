@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "bastien-benali",
+  "order": 4090,
+  "org": "ivf",
+  "name": "バスティアン・ベナリ",
+  "reading": "バスティアン ベナリ",
+  "hudName": "バスティアン",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのボクサー",
+  "look": {
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.204, 0.157, 0.129],
+    "hairstyle": "Full",
+    "eyes": [0.431, 0.486, 0.42],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.997,
+      "jaw": 1.082,
+      "noseLength": 0.962,
+      "cheekbones": 1.316,
+      "faceWidth": 1.051
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.997,
+      "jaw": 1.082,
+      "noseLength": 0.962,
+      "cheekbones": 1.316,
+      "faceWidth": 1.051
+    },
+    "skin": [0.851, 0.706, 0.588],
+    "hair": [0.204, 0.157, 0.129],
+    "iris": [0.431, 0.486, 0.42]
+  },
+  "body": {
+    "build": {
+      "height": 1.0199,
+      "arms": 1.023,
+      "legs": 1.024,
+      "muscle": 0.9548
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.178,
+      "HeadMovement": 0.986,
+      "DefenseRate": 0.509,
+      "CounterRate": 0.61,
+      "ExitAfterCombo": 0.103,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 90,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

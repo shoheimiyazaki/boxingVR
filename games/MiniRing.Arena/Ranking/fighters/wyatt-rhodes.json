@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "wyatt-rhodes",
+  "order": 3001,
+  "org": "vfc",
+  "name": "ワイアット・ローズ",
+  "reading": "ワイアット ローズ",
+  "hudName": "ワイアット",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのトンファー使い",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.001,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 1.07,
+      "lips": 1.1,
+      "cheekbones": 1.27,
+      "faceWidth": 0.962
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.001,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 1.07,
+      "lips": 1.1,
+      "cheekbones": 1.27,
+      "faceWidth": 0.962
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0814,
+      "arms": 0.992,
+      "legs": 1.046,
+      "muscle": 1.1185
+    },
+    "wear": "tonfa",
+    "weapon": null
+  },
+  "textbook": "tonfa",
+  "education": {
+    "style": {
+      "Aggression": 0.701,
+      "Circling": 0.393,
+      "HeadMovement": 0.369,
+      "DefenseRate": 0.795,
+      "CounterRate": 0.906,
+      "ExitAfterCombo": 0.398,
+      "AttackRange": 0.888,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 1,
+      "age": 28,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

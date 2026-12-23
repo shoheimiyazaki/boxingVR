@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "travis-stroud",
+  "order": 2118,
+  "org": "wvc",
+  "name": "トラビス・ストラウド",
+  "reading": "トラビス ストラウド",
+  "hudName": "トラビス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "斬馬刀の使い手",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.94,
+      "jaw": 0.966,
+      "noseWidth": 1.1,
+      "noseLength": 1.034,
+      "cheekbones": 1.52,
+      "faceWidth": 0.957
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.94,
+      "jaw": 0.966,
+      "noseWidth": 1.1,
+      "noseLength": 1.034,
+      "cheekbones": 1.52,
+      "faceWidth": 0.957
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9568,
+      "arms": 0.971,
+      "legs": 0.991,
+      "muscle": 0.9625
+    },
+    "wear": "glove",
+    "weapon": "catalog:zhanmadao"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.735,
+      "Circling": 0.186,
+      "HeadMovement": 0.83,
+      "DefenseRate": 0.624,
+      "CounterRate": 0.68,
+      "ExitAfterCombo": 0.087,
+      "AttackRange": 0.845
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.017
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 118,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

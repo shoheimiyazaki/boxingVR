@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "wyatt-stroud",
+  "order": 3038,
+  "org": "vfc",
+  "name": "ワイアット・ストラウド",
+  "reading": "ワイアット ストラウド",
+  "hudName": "ワイアット",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "処刑人の剣の使い手",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.071,
+      "jaw": 1.001,
+      "noseWidth": 1.1,
+      "noseLength": 1.011,
+      "cheekbones": 1.478,
+      "faceWidth": 0.971
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.071,
+      "jaw": 1.001,
+      "noseWidth": 1.1,
+      "noseLength": 1.011,
+      "cheekbones": 1.478,
+      "faceWidth": 0.971
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9596,
+      "arms": 1.016,
+      "legs": 1.065,
+      "muscle": 1.1675
+    },
+    "wear": "glove",
+    "weapon": "catalog:executioner"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.135,
+      "HeadMovement": 0.52,
+      "DefenseRate": 0.647,
+      "CounterRate": 0.737,
+      "ExitAfterCombo": 0.757,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.166
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 38,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

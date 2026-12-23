@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "shinji-mizushima",
+  "order": 2132,
+  "org": "wvc",
+  "name": "水島 真司",
+  "reading": "みずしま しんじ",
+  "hudName": "しんじ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のボクサー",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.935,
+      "jaw": 0.954,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.999,
+      "cheekbones": 1.264,
+      "faceWidth": 0.991
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.935,
+      "jaw": 0.954,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.999,
+      "cheekbones": 1.264,
+      "faceWidth": 0.991
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9831,
+      "arms": 0.994,
+      "legs": 1.036,
+      "muscle": 0.8841
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.507,
+      "Circling": 0.468,
+      "HeadMovement": 0.444,
+      "DefenseRate": 0.485,
+      "CounterRate": 0.409,
+      "ExitAfterCombo": 0.477,
+      "AttackRange": 0.777
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 132,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

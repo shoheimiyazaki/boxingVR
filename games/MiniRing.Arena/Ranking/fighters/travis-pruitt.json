@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "travis-pruitt",
+  "order": 3121,
+  "org": "vfc",
+  "name": "トラビス・プルーイット",
+  "reading": "トラビス プルーイット",
+  "hudName": "トラビス",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "月牙杖の使い手",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.951,
+      "jaw": 1.07,
+      "noseLength": 1.202,
+      "cheekbones": 1.414,
+      "faceWidth": 0.965
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.951,
+      "jaw": 1.07,
+      "noseLength": 1.202,
+      "cheekbones": 1.414,
+      "faceWidth": 0.965
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0253,
+      "arms": 0.957,
+      "legs": 1.002,
+      "muscle": 1.1143
+    },
+    "wear": "glove",
+    "weapon": "catalog:yuegachan"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.991,
+      "Circling": 0.118,
+      "HeadMovement": 0.518,
+      "DefenseRate": 0.558,
+      "CounterRate": 0.829,
+      "ExitAfterCombo": 0.758,
+      "AttackRange": 1.032
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.032
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 121,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

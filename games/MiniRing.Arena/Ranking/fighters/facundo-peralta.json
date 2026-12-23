@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "facundo-peralta",
+  "order": 2103,
+  "org": "wvc",
+  "name": "ファクンド・ペラルタ",
+  "reading": "ファクンド ペラルタ",
+  "hudName": "ファクンド",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンの空手家",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.009,
+      "jaw": 1.025,
+      "noseWidth": 1.1,
+      "noseLength": 0.923,
+      "cheekbones": 1.407,
+      "faceWidth": 0.963
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.009,
+      "jaw": 1.025,
+      "noseWidth": 1.1,
+      "noseLength": 0.923,
+      "cheekbones": 1.407,
+      "faceWidth": 0.963
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9792,
+      "arms": 1.022,
+      "legs": 0.977,
+      "muscle": 0.9259
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.657,
+      "Circling": 0.417,
+      "HeadMovement": 0.408,
+      "DefenseRate": 0.777,
+      "CounterRate": 0.935,
+      "ExitAfterCombo": 0.385,
+      "AttackRange": 0.995,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 103,
+      "age": 27,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

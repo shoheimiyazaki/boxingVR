@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "darragh-costigan",
+  "order": 4083,
+  "org": "ivf",
+  "name": "ダラー・コスティガン",
+  "reading": "ダラー コスティガン",
+  "hudName": "ダラー",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "アイルランドのボクサー",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.013,
+      "jaw": 0.966,
+      "noseLength": 1.186,
+      "cheekbones": 1.362,
+      "faceWidth": 0.91
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.013,
+      "jaw": 0.966,
+      "noseLength": 1.186,
+      "cheekbones": 1.362,
+      "faceWidth": 0.91
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.533, 0.439, 0.267],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 0.9263,
+      "arms": 0.972,
+      "legs": 1.012,
+      "muscle": 1.1423
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.943,
+      "Circling": 0.212,
+      "HeadMovement": 0.95,
+      "DefenseRate": 0.534,
+      "CounterRate": 0.668,
+      "ExitAfterCombo": 0.099,
+      "AttackRange": 0.747
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 83,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

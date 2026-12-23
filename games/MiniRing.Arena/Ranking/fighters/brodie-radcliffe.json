@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "brodie-radcliffe",
+  "order": 4005,
+  "org": "ivf",
+  "name": "ブロディ・ラドクリフ",
+  "reading": "ブロディ ラドクリフ",
+  "hudName": "ブロディ",
+  "origin": "オーストラリア",
+  "country": "australia",
+  "tagline": "オーストラリアのボクサー",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.062,
+      "jaw": 1.047,
+      "noseLength": 1.097,
+      "cheekbones": 1.355,
+      "faceWidth": 0.967
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.062,
+      "jaw": 1.047,
+      "noseLength": 1.097,
+      "cheekbones": 1.355,
+      "faceWidth": 0.967
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9709,
+      "arms": 1.031,
+      "legs": 1.04,
+      "muscle": 0.8921
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.88,
+      "Circling": 0.153,
+      "HeadMovement": 0.545,
+      "DefenseRate": 0.621,
+      "CounterRate": 0.826,
+      "ExitAfterCombo": 0.617,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 5,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

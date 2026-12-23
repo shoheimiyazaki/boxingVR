@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "andriy-marchuk",
+  "order": 3021,
+  "org": "vfc",
+  "name": "アンドリー・マルチュク",
+  "reading": "アンドリー マルチュク",
+  "hudName": "アンドリー",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ククリの使い手",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.028,
+      "jaw": 1.091,
+      "noseLength": 1.126,
+      "cheekbones": 1.368,
+      "faceWidth": 1.001
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.028,
+      "jaw": 1.091,
+      "noseLength": 1.126,
+      "cheekbones": 1.368,
+      "faceWidth": 1.001
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 1.0005,
+      "arms": 1.044,
+      "legs": 0.988,
+      "muscle": 0.9999
+    },
+    "wear": "shield",
+    "weapon": "catalog:kukri"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.422,
+      "Circling": 0.715,
+      "HeadMovement": 0.296,
+      "DefenseRate": 0.608,
+      "CounterRate": 0.359,
+      "ExitAfterCombo": 0.875,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.99
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 21,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

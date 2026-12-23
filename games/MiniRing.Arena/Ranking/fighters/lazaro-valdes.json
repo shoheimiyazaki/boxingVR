@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "lazaro-valdes",
+  "order": 2089,
+  "org": "wvc",
+  "name": "ラサロ・バルデス",
+  "reading": "ラサロ バルデス",
+  "hudName": "ラサロ",
+  "origin": "キューバ",
+  "country": "cuba",
+  "tagline": "キューバのボクサー",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.981,
+      "jaw": 1.061,
+      "noseWidth": 1.2,
+      "noseLength": 0.943,
+      "lips": 1.1,
+      "cheekbones": 1.343,
+      "faceWidth": 1.026
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.981,
+      "jaw": 1.061,
+      "noseWidth": 1.2,
+      "noseLength": 0.943,
+      "lips": 1.1,
+      "cheekbones": 1.343,
+      "faceWidth": 1.026
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0161,
+      "arms": 1.006,
+      "legs": 1.021,
+      "muscle": 0.8535
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.716,
+      "Circling": 0.199,
+      "HeadMovement": 0.849,
+      "DefenseRate": 0.561,
+      "CounterRate": 0.558,
+      "ExitAfterCombo": 0.103,
+      "AttackRange": 0.749
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 89,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

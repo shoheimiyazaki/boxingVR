@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "haruto-hayami",
+  "order": 2010,
+  "org": "wvc",
+  "name": "速水 悠斗",
+  "reading": "はやみ はると",
+  "hudName": "はると",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本の空手家",
+  "look": {
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.964,
+      "jaw": 0.908,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.06,
+      "cheekbones": 1.148,
+      "faceWidth": 0.993
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.964,
+      "jaw": 0.908,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.06,
+      "cheekbones": 1.148,
+      "faceWidth": 0.993
+    },
+    "skin": [0.843, 0.714, 0.596],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0847,
+      "arms": 1.006,
+      "legs": 0.989,
+      "muscle": 1.027
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.748,
+      "Circling": 0.376,
+      "HeadMovement": 0.384,
+      "DefenseRate": 0.822,
+      "CounterRate": 0.94,
+      "ExitAfterCombo": 0.374,
+      "AttackRange": 0.794
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 10,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

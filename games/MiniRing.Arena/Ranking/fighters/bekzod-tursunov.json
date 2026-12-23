@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "bekzod-tursunov",
+  "order": 2110,
+  "org": "wvc",
+  "name": "ベクゾド・トゥルスノフ",
+  "reading": "ベクゾド トゥルスノフ",
+  "hudName": "ベクゾド",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのナックムエ",
+  "look": {
+    "skin": [0.604, 0.431, 0.306],
+    "hair": [0.18, 0.137, 0.11],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.955,
+      "jaw": 1.003,
+      "browThickness": 1.35,
+      "noseLength": 1.035,
+      "cheekbones": 1.272,
+      "faceWidth": 1.012
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.955,
+      "jaw": 1.003,
+      "browThickness": 1.35,
+      "noseLength": 1.035,
+      "cheekbones": 1.272,
+      "faceWidth": 1.012
+    },
+    "skin": [0.604, 0.431, 0.306],
+    "hair": [0.18, 0.137, 0.11],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 0.9284,
+      "arms": 1.011,
+      "legs": 1.019,
+      "muscle": 1.0233
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.778,
+      "Circling": 0.39,
+      "HeadMovement": 0.331,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.844,
+      "ExitAfterCombo": 0.255,
+      "AttackRange": 0.878
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 110,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

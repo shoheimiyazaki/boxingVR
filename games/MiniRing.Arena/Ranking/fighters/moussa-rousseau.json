@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "moussa-rousseau",
+  "order": 3062,
+  "org": "vfc",
+  "name": "ムーサ・ルソー",
+  "reading": "ムーサ ルソー",
+  "hudName": "ムーサ",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "柳葉刀の使い手",
+  "look": {
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.022,
+      "jaw": 1.028,
+      "noseWidth": 1.2,
+      "noseLength": 1.021,
+      "lips": 1.1,
+      "cheekbones": 1.346,
+      "faceWidth": 1.078
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.022,
+      "jaw": 1.028,
+      "noseWidth": 1.2,
+      "noseLength": 1.021,
+      "lips": 1.1,
+      "cheekbones": 1.346,
+      "faceWidth": 1.078
+    },
+    "skin": [0.275, 0.173, 0.122],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0725,
+      "arms": 0.959,
+      "legs": 0.951,
+      "muscle": 1.0628
+    },
+    "wear": "shield",
+    "weapon": "catalog:dao"
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 0.899,
+      "Circling": 0.158,
+      "HeadMovement": 0.517,
+      "DefenseRate": 0.556,
+      "CounterRate": 0.788,
+      "ExitAfterCombo": 0.636,
+      "AttackRange": 1.199,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.895
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 62,
+      "age": 20,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

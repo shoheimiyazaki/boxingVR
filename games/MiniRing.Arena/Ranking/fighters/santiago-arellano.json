@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "santiago-arellano",
+  "order": 2053,
+  "org": "wvc",
+  "name": "サンティアゴ・アレジャーノ",
+  "reading": "サンティアゴ アレジャーノ",
+  "hudName": "サンティアゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.941,
+      "jaw": 1.038,
+      "noseWidth": 1.1,
+      "noseLength": 0.992,
+      "cheekbones": 1.474,
+      "faceWidth": 0.947
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.941,
+      "jaw": 1.038,
+      "noseWidth": 1.1,
+      "noseLength": 0.992,
+      "cheekbones": 1.474,
+      "faceWidth": 0.947
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0332,
+      "arms": 0.98,
+      "legs": 0.986,
+      "muscle": 1.1028
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.837,
+      "Circling": 0.21,
+      "HeadMovement": 0.855,
+      "DefenseRate": 0.52,
+      "CounterRate": 0.594,
+      "ExitAfterCombo": 0.09,
+      "AttackRange": 0.749
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 53,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

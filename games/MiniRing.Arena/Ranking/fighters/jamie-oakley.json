@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "jamie-oakley",
+  "order": 3040,
+  "org": "vfc",
+  "name": "ジェイミー・オークリー",
+  "reading": "ジェイミー オークリー",
+  "hudName": "ジェイミー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "ツヴァイヘンダーの使い手",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.949,
+      "jaw": 0.924,
+      "noseLength": 1.149,
+      "cheekbones": 1.326,
+      "faceWidth": 1.098
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.949,
+      "jaw": 0.924,
+      "noseLength": 1.149,
+      "cheekbones": 1.326,
+      "faceWidth": 1.098
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 0.9601,
+      "arms": 0.991,
+      "legs": 1.018,
+      "muscle": 0.9596
+    },
+    "wear": "glove",
+    "weapon": "catalog:zweihander"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.436,
+      "Circling": 0.643,
+      "HeadMovement": 0.292,
+      "DefenseRate": 0.758,
+      "CounterRate": 0.504,
+      "ExitAfterCombo": 0.909,
+      "AttackRange": 1.13
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.235
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 40,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

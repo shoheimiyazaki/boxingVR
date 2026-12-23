@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "isaiah-holloway",
+  "order": 3003,
+  "org": "vfc",
+  "name": "アイゼイア・ホロウェイ",
+  "reading": "アイゼイア ホロウェイ",
+  "hudName": "アイゼイア",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "素槍の使い手",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.931,
+      "jaw": 0.926,
+      "noseWidth": 1.2,
+      "noseLength": 1.078,
+      "lips": 1.1,
+      "cheekbones": 1.313,
+      "faceWidth": 1.071
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.931,
+      "jaw": 0.926,
+      "noseWidth": 1.2,
+      "noseLength": 1.078,
+      "lips": 1.1,
+      "cheekbones": 1.313,
+      "faceWidth": 1.071
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0143,
+      "arms": 1.006,
+      "legs": 1.003,
+      "muscle": 0.9975
+    },
+    "wear": "glove",
+    "weapon": "catalog:su-yari"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.656,
+      "Circling": 0.159,
+      "HeadMovement": 0.202,
+      "DefenseRate": 0.308,
+      "CounterRate": 0.312,
+      "ExitAfterCombo": 0.122,
+      "AttackRange": 0.855
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.104
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 3,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -62,6 +62,10 @@ internal sealed class CircuitLeague
     }
 
     public string Root { get; }
+
+    /// <summary>試合を回す子のプロセスのコマンド（<c>&lt;これ&gt; fight</c>）。</summary>
+    public string Command { get; init; } = "circuit";
+
     public CircuitConfig Config { get; }
     public Organization Org { get; }
 
@@ -210,7 +214,7 @@ internal sealed class CircuitLeague
             {
                 var output = Path.Combine(WorkDir, $"{tag}.{i}.jsonl");
                 File.Delete(output);
-                var psi = ChildProcess(["circuit", "fight", "--org", card.Org, "--league", Root, "--card", cardPath, "--shard", i.ToString(CultureInfo.InvariantCulture),
+                var psi = ChildProcess([Command, "fight", "--org", card.Org, "--league", Root, "--card", cardPath, "--shard", i.ToString(CultureInfo.InvariantCulture),
                     "--of", n.ToString(CultureInfo.InvariantCulture), "--out", output]);
                 return (Process: Process.Start(psi) ?? throw new InvalidOperationException("子のプロセスを起こせません。"), Output: output);
             }).ToList();

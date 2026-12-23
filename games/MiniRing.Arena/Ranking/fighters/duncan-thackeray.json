@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "duncan-thackeray",
+  "order": 4087,
+  "org": "ivf",
+  "name": "ダンカン・サッカレー",
+  "reading": "ダンカン サッカレー",
+  "hudName": "ダンカン",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.996,
+      "jaw": 1.005,
+      "noseLength": 1.16,
+      "cheekbones": 1.332,
+      "faceWidth": 1.006
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.996,
+      "jaw": 1.005,
+      "noseLength": 1.16,
+      "cheekbones": 1.332,
+      "faceWidth": 1.006
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0798,
+      "arms": 0.998,
+      "legs": 0.978,
+      "muscle": 0.8818
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.511,
+      "Circling": 0.492,
+      "HeadMovement": 0.341,
+      "DefenseRate": 0.643,
+      "CounterRate": 0.481,
+      "ExitAfterCombo": 0.477,
+      "AttackRange": 0.846
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 87,
+      "age": 27,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "kaito-mizushima",
+  "order": 3032,
+  "org": "vfc",
+  "name": "水島 海斗",
+  "reading": "みずしま カイト",
+  "hudName": "カイト",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "日本のテコンドー使い",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.989,
+      "jaw": 0.992,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.022,
+      "cheekbones": 1.203,
+      "faceWidth": 0.994
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.989,
+      "jaw": 0.992,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.022,
+      "cheekbones": 1.203,
+      "faceWidth": 0.994
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.106, 0.106, 0.114],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0952,
+      "arms": 0.955,
+      "legs": 0.989,
+      "muscle": 1.1151
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "taekwondo",
+  "education": {
+    "style": {
+      "Aggression": 0.799,
+      "Circling": 0.517,
+      "HeadMovement": 0.559,
+      "DefenseRate": 0.611,
+      "CounterRate": 0.633,
+      "ExitAfterCombo": 0.393,
+      "AttackRange": 0.879
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 32,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

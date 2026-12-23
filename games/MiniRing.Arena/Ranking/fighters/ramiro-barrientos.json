@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "ramiro-barrientos",
+  "order": 3084,
+  "org": "vfc",
+  "name": "ラミロ・バリエントス",
+  "reading": "ラミロ バリエントス",
+  "hudName": "ラミロ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "小太刀の使い手",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.986,
+      "jaw": 0.95,
+      "noseWidth": 1.1,
+      "noseLength": 1.036,
+      "cheekbones": 1.324,
+      "faceWidth": 1.053
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.986,
+      "jaw": 0.95,
+      "noseWidth": 1.1,
+      "noseLength": 1.036,
+      "cheekbones": 1.324,
+      "faceWidth": 1.053
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0255,
+      "arms": 1.031,
+      "legs": 0.991,
+      "muscle": 0.9805
+    },
+    "wear": "shield",
+    "weapon": "catalog:kodachi"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.657,
+      "Circling": 0.155,
+      "HeadMovement": 0.188,
+      "DefenseRate": 0.228,
+      "CounterRate": 0.314,
+      "ExitAfterCombo": 0.144,
+      "AttackRange": 0.727
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.984
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 84,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

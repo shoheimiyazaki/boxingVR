@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "kirill-kovrigin",
+  "order": 4057,
+  "org": "ivf",
+  "name": "キリル・コブリギン",
+  "reading": "キリル コブリギン",
+  "hudName": "キリル",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのボクサー",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.028,
+      "jaw": 1.011,
+      "noseLength": 1.127,
+      "cheekbones": 1.332,
+      "faceWidth": 0.986
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.1": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.028,
+      "jaw": 1.011,
+      "noseLength": 1.127,
+      "cheekbones": 1.332,
+      "faceWidth": 0.986
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.0878,
+      "arms": 0.959,
+      "legs": 0.973,
+      "muscle": 0.8317
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.866,
+      "Circling": 0.137,
+      "HeadMovement": 0.179,
+      "DefenseRate": 0.296,
+      "CounterRate": 0.319,
+      "ExitAfterCombo": 0.157,
+      "AttackRange": 0.869,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 57,
+      "age": 28,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

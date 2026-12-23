@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "caio-teixeira",
+  "order": 4091,
+  "org": "ivf",
+  "name": "カイオ・テイシェイラ",
+  "reading": "カイオ テイシェイラ",
+  "hudName": "カイオ",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "ブラジルのボクサー",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.98,
+      "jaw": 1.074,
+      "noseWidth": 1.2,
+      "noseLength": 1.005,
+      "lips": 1.1,
+      "cheekbones": 1.386,
+      "faceWidth": 0.993
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.98,
+      "jaw": 1.074,
+      "noseWidth": 1.2,
+      "noseLength": 1.005,
+      "lips": 1.1,
+      "cheekbones": 1.386,
+      "faceWidth": 0.993
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9952,
+      "arms": 1.045,
+      "legs": 1.01,
+      "muscle": 1.0265
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.453,
+      "Circling": 0.764,
+      "HeadMovement": 0.297,
+      "DefenseRate": 0.612,
+      "CounterRate": 0.37,
+      "ExitAfterCombo": 0.883,
+      "AttackRange": 1.007,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 91,
+      "age": 33,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

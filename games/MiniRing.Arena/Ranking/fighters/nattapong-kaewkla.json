@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "nattapong-kaewkla",
+  "order": 2079,
+  "org": "wvc",
+  "name": "ナッタポン・ケーオクラー",
+  "reading": "ナッタポン ケーオクラー",
+  "hudName": "ナッタポン",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.927,
+      "jaw": 0.967,
+      "noseWidth": 1.12,
+      "noseLength": 1.044,
+      "cheekbones": 1.288,
+      "faceWidth": 1.093
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.927,
+      "jaw": 0.967,
+      "noseWidth": 1.12,
+      "noseLength": 1.044,
+      "cheekbones": 1.288,
+      "faceWidth": 1.093
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.11,
+      "arms": 0.946,
+      "legs": 1.001,
+      "muscle": 1.0936
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.609,
+      "Circling": 0.916,
+      "HeadMovement": 0.266,
+      "DefenseRate": 0.419,
+      "CounterRate": 0.46,
+      "ExitAfterCombo": 0.726,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 79,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

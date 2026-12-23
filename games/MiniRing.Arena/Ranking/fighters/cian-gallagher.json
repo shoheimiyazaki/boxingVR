@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "cian-gallagher",
+  "order": 2049,
+  "org": "wvc",
+  "name": "キアン・ギャラガー",
+  "reading": "キアン ギャラガー",
+  "hudName": "キアン",
+  "origin": "アイルランド",
+  "country": "ireland",
+  "tagline": "アイルランドの空手家",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.94,
+      "jaw": 1.019,
+      "noseLength": 1.177,
+      "cheekbones": 1.248,
+      "faceWidth": 1.094
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.94,
+      "jaw": 1.019,
+      "noseLength": 1.177,
+      "cheekbones": 1.248,
+      "faceWidth": 1.094
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0112,
+      "arms": 0.992,
+      "legs": 1.042,
+      "muscle": 0.8741
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.603,
+      "Circling": 0.309,
+      "HeadMovement": 0.346,
+      "DefenseRate": 0.745,
+      "CounterRate": 0.859,
+      "ExitAfterCombo": 0.329,
+      "AttackRange": 1.037
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 49,
+      "age": 21,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

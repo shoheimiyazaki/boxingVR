@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "abel-rosales",
+  "order": 2054,
+  "org": "wvc",
+  "name": "アベル・ロサレス",
+  "reading": "アベル ロサレス",
+  "hudName": "アベル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.973,
+      "jaw": 1.002,
+      "noseWidth": 1.1,
+      "noseLength": 1.009,
+      "cheekbones": 1.285,
+      "faceWidth": 1.015
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.973,
+      "jaw": 1.002,
+      "noseWidth": 1.1,
+      "noseLength": 1.009,
+      "cheekbones": 1.285,
+      "faceWidth": 1.015
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0278,
+      "arms": 1.048,
+      "legs": 0.997,
+      "muscle": 1.1608
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.381,
+      "Circling": 0.734,
+      "HeadMovement": 0.248,
+      "DefenseRate": 0.601,
+      "CounterRate": 0.492,
+      "ExitAfterCombo": 0.721,
+      "AttackRange": 1.003
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 54,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

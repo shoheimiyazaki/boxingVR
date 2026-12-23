@@ -1,0 +1,19 @@
+{
+  // IVF のランキングの選手の作り方と、ランキング戦の決まり（docs/RANKING.md）。書いていない値（国の割合・教育の揺らぎ・顔）は新人リーグの表 Orgs/circuit/ivf.json のまま、名前は names.json を足す。
+  // 強さの値は持たない（体格・教科書・装備・教育の小さな揺らぎだけ。CLAUDE.md §1.7・§1.8）。
+  "org": "ivf",
+  "seed": 20261225,
+  "generatorVersion": 1,
+  // 5 階級 × 32 人。体重の幅は新人リーグと同じ（階級の境の内側）。席は階級ごとに 20 位まで（5 階級で 100 席）。
+  "divisions": [
+    { "id": "light", "count": 32, "minKg": 57, "maxKg": 61 },
+    { "id": "middle", "count": 32, "minKg": 62, "maxKg": 72 },
+    { "id": "lightheavy", "count": 32, "minKg": 73, "maxKg": 79 },
+    { "id": "cruiser", "count": 32, "minKg": 80, "maxKg": 90 },
+    { "id": "heavy", "count": 32, "minKg": 91, "maxKg": 120 }
+  ],
+  "age": { "min": 19, "max": 36 },
+  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
+  // rounds は 1 試合のラウンド数。seats は順位の席（王者は別）。
+  "ranking": { "orderBase": 4000, "seats": 20, "roundRobin": 8, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5 }
+}

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "pavel-gromov",
+  "order": 2093,
+  "org": "wvc",
+  "name": "パーヴェル・グロモフ",
+  "reading": "パーヴェル グロモフ",
+  "hudName": "パーヴェル",
+  "origin": "ロシア",
+  "country": "russia",
+  "tagline": "ロシアのナックムエ",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.975,
+      "jaw": 0.991,
+      "noseLength": 1.126,
+      "cheekbones": 1.232,
+      "faceWidth": 0.901
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.975,
+      "jaw": 0.991,
+      "noseLength": 1.126,
+      "cheekbones": 1.232,
+      "faceWidth": 0.901
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.1374,
+      "arms": 1.011,
+      "legs": 0.97,
+      "muscle": 0.8432
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.75,
+      "Circling": 0.42,
+      "HeadMovement": 0.334,
+      "DefenseRate": 0.785,
+      "CounterRate": 0.765,
+      "ExitAfterCombo": 0.33,
+      "AttackRange": 0.945
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 93,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

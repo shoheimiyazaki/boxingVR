@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "henrik-dietrich",
+  "order": 3014,
+  "org": "vfc",
+  "name": "ヘンリック・ディートリヒ",
+  "reading": "ヘンリック ディートリヒ",
+  "hudName": "ヘンリック",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "鉄棒の使い手",
+  "look": {
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "hairstyle": "Crop",
+    "eyes": [0.482, 0.522, 0.533],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.042,
+      "jaw": 1.057,
+      "noseLength": 1.116,
+      "cheekbones": 1.321,
+      "faceWidth": 0.985
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 1.042,
+      "jaw": 1.057,
+      "noseLength": 1.116,
+      "cheekbones": 1.321,
+      "faceWidth": 0.985
+    },
+    "skin": [0.91, 0.784, 0.706],
+    "hair": [0.788, 0.659, 0.416],
+    "iris": [0.482, 0.522, 0.533]
+  },
+  "body": {
+    "build": {
+      "height": 1.0692,
+      "arms": 0.981,
+      "legs": 0.978,
+      "muscle": 0.8482
+    },
+    "wear": "glove",
+    "weapon": "catalog:tetsubo"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.427,
+      "Circling": 0.391,
+      "HeadMovement": 0.372,
+      "DefenseRate": 0.529,
+      "CounterRate": 0.482,
+      "ExitAfterCombo": 0.406,
+      "AttackRange": 0.999
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.885
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 14,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

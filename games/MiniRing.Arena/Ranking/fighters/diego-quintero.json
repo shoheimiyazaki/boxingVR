@@ -1,0 +1,109 @@
+{
+  "format": 1,
+  "id": "diego-quintero",
+  "order": 2167,
+  "org": "wvc",
+  "name": "ディエゴ・キンテロ",
+  "reading": "ディエゴ キンテロ",
+  "hudName": "ディエゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.975,
+      "jaw": 1.032,
+      "noseWidth": 1.1,
+      "noseLength": 1.044,
+      "cheekbones": 1.4,
+      "faceWidth": 1.04
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.975,
+      "jaw": 1.032,
+      "noseWidth": 1.1,
+      "noseLength": 1.044,
+      "cheekbones": 1.4,
+      "faceWidth": 1.04
+    },
+    "skin": [0.678, 0.475, 0.325],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0963,
+      "arms": 0.981,
+      "legs": 1.007,
+      "muscle": 0.8806
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.502,
+      "Circling": 0.784,
+      "HeadMovement": 0.328,
+      "DefenseRate": 0.73,
+      "CounterRate": 0.506,
+      "ExitAfterCombo": 0.764,
+      "AttackRange": 0.902,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 167,
+      "age": 30,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

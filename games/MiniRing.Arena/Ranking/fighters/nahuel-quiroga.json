@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "nahuel-quiroga",
+  "order": 3089,
+  "org": "vfc",
+  "name": "ナウエル・キロガ",
+  "reading": "ナウエル キロガ",
+  "hudName": "ナウエル",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "アルゼンチンの鉄甲の殴り屋",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.533, 0.451, 0.243],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.996,
+      "jaw": 1.022,
+      "noseLength": 0.969,
+      "cheekbones": 1.423,
+      "faceWidth": 1.04
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.996,
+      "jaw": 1.022,
+      "noseLength": 0.969,
+      "cheekbones": 1.423,
+      "faceWidth": 1.04
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.533, 0.451, 0.243]
+  },
+  "body": {
+    "build": {
+      "height": 1.0308,
+      "arms": 1.013,
+      "legs": 0.991,
+      "muscle": 1.1526
+    },
+    "wear": "gauntlet",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.876,
+      "Circling": 0.185,
+      "HeadMovement": 0.789,
+      "DefenseRate": 0.529,
+      "CounterRate": 0.629,
+      "ExitAfterCombo": 0.097,
+      "AttackRange": 0.715
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 89,
+      "age": 31,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

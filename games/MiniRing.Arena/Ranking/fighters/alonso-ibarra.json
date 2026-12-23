@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "alonso-ibarra",
+  "order": 2041,
+  "org": "wvc",
+  "name": "アロンソ・イバラ",
+  "reading": "アロンソ イバラ",
+  "hudName": "アロンソ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.028,
+      "jaw": 1.015,
+      "noseWidth": 1.1,
+      "noseLength": 0.972,
+      "cheekbones": 1.468,
+      "faceWidth": 0.961
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.028,
+      "jaw": 1.015,
+      "noseWidth": 1.1,
+      "noseLength": 0.972,
+      "cheekbones": 1.468,
+      "faceWidth": 0.961
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0175,
+      "arms": 0.997,
+      "legs": 1.018,
+      "muscle": 1.1597
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.483,
+      "Circling": 0.689,
+      "HeadMovement": 0.264,
+      "DefenseRate": 0.7,
+      "CounterRate": 0.441,
+      "ExitAfterCombo": 0.963,
+      "AttackRange": 0.91,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 41,
+      "age": 28,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

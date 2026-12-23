@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "hector-arellano",
+  "order": 2067,
+  "org": "wvc",
+  "name": "エクトル・アレジャーノ",
+  "reading": "エクトル アレジャーノ",
+  "hudName": "エクトル",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "提灯竿の使い手",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.059,
+      "jaw": 0.998,
+      "noseWidth": 1.1,
+      "noseLength": 1.061,
+      "cheekbones": 1.405,
+      "faceWidth": 0.946
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.059,
+      "jaw": 0.998,
+      "noseWidth": 1.1,
+      "noseLength": 1.061,
+      "cheekbones": 1.405,
+      "faceWidth": 0.946
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0599,
+      "arms": 0.993,
+      "legs": 0.996,
+      "muscle": 0.8864
+    },
+    "wear": "glove",
+    "weapon": "catalog:torch-pole"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.617,
+      "Circling": 0.178,
+      "HeadMovement": 0.239,
+      "DefenseRate": 0.319,
+      "CounterRate": 0.336,
+      "ExitAfterCombo": 0.144,
+      "AttackRange": 1.056
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.014
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 67,
+      "age": 23,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "connor-kinnear",
+  "order": 4042,
+  "org": "ivf",
+  "name": "コナー・キニア",
+  "reading": "コナー キニア",
+  "hudName": "コナー",
+  "origin": "イギリス",
+  "country": "uk",
+  "tagline": "イギリスのボクサー",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.978,
+      "jaw": 1.038,
+      "noseWidth": 1.2,
+      "noseLength": 0.984,
+      "lips": 1.1,
+      "cheekbones": 1.354,
+      "faceWidth": 1.026
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.978,
+      "jaw": 1.038,
+      "noseWidth": 1.2,
+      "noseLength": 0.984,
+      "lips": 1.1,
+      "cheekbones": 1.354,
+      "faceWidth": 1.026
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0304,
+      "arms": 0.985,
+      "legs": 1.045,
+      "muscle": 0.9069
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.571,
+      "Circling": 0.153,
+      "HeadMovement": 0.216,
+      "DefenseRate": 0.32,
+      "CounterRate": 0.325,
+      "ExitAfterCombo": 0.164,
+      "AttackRange": 0.844
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 42,
+      "age": 35,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

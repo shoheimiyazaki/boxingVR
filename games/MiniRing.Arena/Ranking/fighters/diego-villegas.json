@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "diego-villegas",
+  "order": 2035,
+  "org": "wvc",
+  "name": "ディエゴ・ビジェガス",
+  "reading": "ディエゴ ビジェガス",
+  "hudName": "ディエゴ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコの柔術家",
+  "look": {
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.088,
+      "jaw": 0.932,
+      "noseWidth": 1.1,
+      "noseLength": 1.016,
+      "cheekbones": 1.377,
+      "faceWidth": 1.003
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.088,
+      "jaw": 0.932,
+      "noseWidth": 1.1,
+      "noseLength": 1.016,
+      "cheekbones": 1.377,
+      "faceWidth": 1.003
+    },
+    "skin": [0.682, 0.471, 0.329],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0329,
+      "arms": 1.043,
+      "legs": 1.008,
+      "muscle": 0.8462
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "jujutsu",
+  "education": {
+    "style": {
+      "Aggression": 0.439,
+      "Circling": 0.455,
+      "HeadMovement": 0.491,
+      "DefenseRate": 0.768,
+      "CounterRate": 0.249,
+      "ExitAfterCombo": 0.427,
+      "AttackRange": 0.848
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 35,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

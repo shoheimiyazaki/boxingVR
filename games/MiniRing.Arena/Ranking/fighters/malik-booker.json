@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "malik-booker",
+  "order": 4100,
+  "org": "ivf",
+  "name": "マリク・ブッカー",
+  "reading": "マリク ブッカー",
+  "hudName": "マリク",
+  "origin": "アメリカ",
+  "country": "usa",
+  "tagline": "アメリカのボクサー",
+  "look": {
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.041,
+      "jaw": 1.069,
+      "noseWidth": 1.2,
+      "noseLength": 0.948,
+      "lips": 1.1,
+      "cheekbones": 1.315
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.041,
+      "jaw": 1.069,
+      "noseWidth": 1.2,
+      "noseLength": 0.948,
+      "lips": 1.1,
+      "cheekbones": 1.315
+    },
+    "skin": [0.439, 0.29, 0.208],
+    "hair": [0.09, 0.082, 0.078],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.1317,
+      "arms": 1.051,
+      "legs": 0.99,
+      "muscle": 0.8872
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.446,
+      "Circling": 0.454,
+      "HeadMovement": 0.382,
+      "DefenseRate": 0.668,
+      "CounterRate": 0.574,
+      "ExitAfterCombo": 0.326,
+      "AttackRange": 1.021
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 100,
+      "age": 33,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

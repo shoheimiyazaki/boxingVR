@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "sardor-tursunov",
+  "order": 2165,
+  "org": "wvc",
+  "name": "サルドル・トゥルスノフ",
+  "reading": "サルドル トゥルスノフ",
+  "hudName": "サルドル",
+  "origin": "ウズベキスタン",
+  "country": "uzbekistan",
+  "tagline": "ウズベキスタンのボクサー",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.993,
+      "jaw": 1.014,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.972,
+      "cheekbones": 1.276,
+      "faceWidth": 0.977
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.993,
+      "jaw": 1.014,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.972,
+      "cheekbones": 1.276,
+      "faceWidth": 0.977
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.991,
+      "arms": 0.952,
+      "legs": 1.03,
+      "muscle": 0.9888
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.905,
+      "Circling": 0.155,
+      "HeadMovement": 0.894,
+      "DefenseRate": 0.583,
+      "CounterRate": 0.609,
+      "ExitAfterCombo": 0.115,
+      "AttackRange": 0.828
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 165,
+      "age": 28,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

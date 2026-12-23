@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "soma-hirano",
+  "order": 3094,
+  "org": "vfc",
+  "name": "平野 蒼真",
+  "reading": "ヒラノ そうま",
+  "hudName": "そうま",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "フランキスカの使い手",
+  "look": {
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.946,
+      "jaw": 0.996,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.993,
+      "cheekbones": 1.144,
+      "faceWidth": 0.955
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.946,
+      "jaw": 0.996,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.993,
+      "cheekbones": 1.144,
+      "faceWidth": 0.955
+    },
+    "skin": [0.89, 0.769, 0.659],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9833,
+      "arms": 0.961,
+      "legs": 1.002,
+      "muscle": 1.139
+    },
+    "wear": "glove",
+    "weapon": "catalog:francisca"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.748,
+      "Circling": 0.166,
+      "HeadMovement": 0.189,
+      "DefenseRate": 0.323,
+      "CounterRate": 0.313,
+      "ExitAfterCombo": 0.165,
+      "AttackRange": 0.8
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.199
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 94,
+      "age": 38,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

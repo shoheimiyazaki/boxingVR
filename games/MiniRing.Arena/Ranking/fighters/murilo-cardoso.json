@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "murilo-cardoso",
+  "order": 4066,
+  "org": "ivf",
+  "name": "ムリーロ・カルドーゾ",
+  "reading": "ムリーロ カルドーゾ",
+  "hudName": "ムリーロ",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "ブラジルのボクサー",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.059,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 0.976,
+      "lips": 1.1,
+      "cheekbones": 1.291,
+      "faceWidth": 0.95
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.059,
+      "jaw": 1.018,
+      "noseWidth": 1.2,
+      "noseLength": 0.976,
+      "lips": 1.1,
+      "cheekbones": 1.291,
+      "faceWidth": 0.95
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9166,
+      "arms": 0.995,
+      "legs": 1.058,
+      "muscle": 1.1503
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.451,
+      "Circling": 0.802,
+      "HeadMovement": 0.257,
+      "DefenseRate": 0.685,
+      "CounterRate": 0.493,
+      "ExitAfterCombo": 0.912,
+      "AttackRange": 0.838
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 66,
+      "age": 32,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

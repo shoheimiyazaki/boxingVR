@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "joaquin-mendoza",
+  "order": 3099,
+  "org": "vfc",
+  "name": "ホアキン・メンドサ",
+  "reading": "ホアキン メンドサ",
+  "hudName": "ホアキン",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "大型レンチの使い手",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.03,
+      "jaw": 1.074,
+      "noseWidth": 1.1,
+      "noseLength": 0.968,
+      "cheekbones": 1.392,
+      "faceWidth": 1.032
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.03,
+      "jaw": 1.074,
+      "noseWidth": 1.1,
+      "noseLength": 0.968,
+      "cheekbones": 1.392,
+      "faceWidth": 1.032
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9797,
+      "arms": 0.931,
+      "legs": 1.032,
+      "muscle": 1.0911
+    },
+    "wear": "glove",
+    "weapon": "catalog:wrench"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.47,
+      "Circling": 0.76,
+      "HeadMovement": 0.272,
+      "DefenseRate": 0.715,
+      "CounterRate": 0.489,
+      "ExitAfterCombo": 0.859,
+      "AttackRange": 0.943
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.198
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 99,
+      "age": 29,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "niklas-eisner",
+  "order": 2073,
+  "org": "wvc",
+  "name": "ニクラス・アイスナー",
+  "reading": "ニクラス アイスナー",
+  "hudName": "ニクラス",
+  "origin": "ドイツ",
+  "country": "germany",
+  "tagline": "ドイツのボクサー",
+  "look": {
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Crop",
+    "eyes": [0.349, 0.49, 0.608],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.941,
+      "jaw": 0.959,
+      "noseLength": 1.173,
+      "cheekbones": 1.376,
+      "faceWidth": 0.971
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.941,
+      "jaw": 0.959,
+      "noseLength": 1.173,
+      "cheekbones": 1.376,
+      "faceWidth": 0.971
+    },
+    "skin": [0.827, 0.702, 0.643],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.349, 0.49, 0.608]
+  },
+  "body": {
+    "build": {
+      "height": 0.9858,
+      "arms": 1,
+      "legs": 1.03,
+      "muscle": 1.1327
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.624,
+      "Circling": 0.174,
+      "HeadMovement": 0.164,
+      "DefenseRate": 0.353,
+      "CounterRate": 0.305,
+      "ExitAfterCombo": 0.161,
+      "AttackRange": 0.875
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 73,
+      "age": 26,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,104 @@
+{
+  "format": 1,
+  "id": "kagiso-van-wyk",
+  "order": 2104,
+  "org": "wvc",
+  "name": "カギソ・ファンワイク",
+  "reading": "カギソ ファンワイク",
+  "hudName": "カギソ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "南アフリカの空手家",
+  "look": {
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Crop",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.961,
+      "jaw": 0.937,
+      "noseLength": 1.116,
+      "cheekbones": 1.31,
+      "faceWidth": 1.063
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.961,
+      "jaw": 0.937,
+      "noseLength": 1.116,
+      "cheekbones": 1.31,
+      "faceWidth": 1.063
+    },
+    "skin": [0.788, 0.647, 0.557],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.1363,
+      "arms": 1.007,
+      "legs": 0.972,
+      "muscle": 0.9145
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.659,
+      "Circling": 0.407,
+      "HeadMovement": 0.355,
+      "DefenseRate": 0.745,
+      "CounterRate": 0.81,
+      "ExitAfterCombo": 0.339,
+      "AttackRange": 0.954
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 104,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

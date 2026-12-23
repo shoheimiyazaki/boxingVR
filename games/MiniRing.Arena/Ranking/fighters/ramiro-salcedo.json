@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "ramiro-salcedo",
+  "order": 2046,
+  "org": "wvc",
+  "name": "ラミロ・サルセド",
+  "reading": "ラミロ サルセド",
+  "hudName": "ラミロ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.051,
+      "jaw": 1.042,
+      "noseWidth": 1.1,
+      "noseLength": 0.984,
+      "cheekbones": 1.455,
+      "faceWidth": 1.014
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.8": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.051,
+      "jaw": 1.042,
+      "noseWidth": 1.1,
+      "noseLength": 0.984,
+      "cheekbones": 1.455,
+      "faceWidth": 1.014
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.125, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0184,
+      "arms": 1.013,
+      "legs": 1.027,
+      "muscle": 0.9198
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.502,
+      "Circling": 0.745,
+      "HeadMovement": 0.357,
+      "DefenseRate": 0.584,
+      "CounterRate": 0.463,
+      "ExitAfterCombo": 0.942,
+      "AttackRange": 1.153
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 46,
+      "age": 22,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

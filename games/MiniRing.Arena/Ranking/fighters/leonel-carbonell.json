@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "leonel-carbonell",
+  "order": 4077,
+  "org": "ivf",
+  "name": "レオネル・カルボネル",
+  "reading": "レオネル カルボネル",
+  "hudName": "レオネル",
+  "origin": "キューバ",
+  "country": "cuba",
+  "tagline": "キューバのボクサー",
+  "look": {
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.049,
+      "jaw": 1.037,
+      "noseWidth": 1.1,
+      "noseLength": 0.904,
+      "cheekbones": 1.342,
+      "faceWidth": 0.954
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.049,
+      "jaw": 1.037,
+      "noseWidth": 1.1,
+      "noseLength": 0.904,
+      "cheekbones": 1.342,
+      "faceWidth": 0.954
+    },
+    "skin": [0.557, 0.369, 0.243],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 1.0603,
+      "arms": 1.015,
+      "legs": 1.047,
+      "muscle": 0.917
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.763,
+      "Circling": 0.136,
+      "HeadMovement": 0.222,
+      "DefenseRate": 0.303,
+      "CounterRate": 0.276,
+      "ExitAfterCombo": 0.162,
+      "AttackRange": 0.765
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 77,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

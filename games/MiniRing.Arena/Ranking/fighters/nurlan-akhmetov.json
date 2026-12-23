@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "nurlan-akhmetov",
+  "order": 3107,
+  "org": "vfc",
+  "name": "ヌルラン・アフメトフ",
+  "reading": "ヌルラン アフメトフ",
+  "hudName": "ヌルラン",
+  "origin": "カザフスタン",
+  "country": "kazakhstan",
+  "tagline": "カザフスタンの空手家",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.976,
+      "jaw": 0.961,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.99,
+      "cheekbones": 1.22,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.976,
+      "jaw": 0.961,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 0.99,
+      "cheekbones": 1.22,
+      "faceWidth": 0.98
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.165, 0.129, 0.106],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9766,
+      "arms": 1.02,
+      "legs": 1.005,
+      "muscle": 1.1889
+    },
+    "wear": "none",
+    "weapon": null
+  },
+  "textbook": "karate",
+  "education": {
+    "style": {
+      "Aggression": 0.629,
+      "Circling": 0.31,
+      "HeadMovement": 0.382,
+      "DefenseRate": 0.85,
+      "CounterRate": 0.909,
+      "ExitAfterCombo": 0.331,
+      "AttackRange": 0.955
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 107,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

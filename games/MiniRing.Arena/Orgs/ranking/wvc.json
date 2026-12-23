@@ -1,0 +1,25 @@
+{
+  // WVC のランキングの選手の作り方と、ランキング戦の決まり（docs/RANKING.md）。書いていない値（国の割合・教育の揺らぎ・顔）は新人リーグの表 Orgs/circuit/ivf.json のまま、名前は names.json を足す。
+  // 強さの値は持たない（体格・教科書・装備・教育の小さな揺らぎだけ。CLAUDE.md §1.7・§1.8）。
+  "org": "wvc",
+  "seed": 20261223,
+  "generatorVersion": 1,
+  // 体: 無差別級なので軽い人から重い人まで（実物のライト級〜ヘビー級の幅）。
+  "divisions": [ { "id": "open", "count": 170, "minKg": 58, "maxKg": 120 } ],
+  "age": { "min": 19, "max": 38 },
+  // 装備の組: label（紹介の言葉）・人数・教科書の重み・はめる物・武器（"catalog:*" は武器カタログの全部。混ぜて順に配るので、人数が本数以上なら全部の武器に使い手がつく）。
+  // oneHandWear: 片手で握る武器のとき、空いた手の物（片手剣の教科書は盾を持つ型）。
+  "loadouts": [
+    {"label": "ボクサー", "count": 110, "textbooks": {"champion": 1, "boxer": 1, "outboxer": 1, "swarmer": 1, "counter": 1, "slugger": 1, "jabber": 1}, "wear": "glove"},
+    {"label": "空手家", "count": 14, "textbooks": {"karate": 1}, "wear": "none"},
+    {"label": "テコンドー使い", "count": 10, "textbooks": {"taekwondo": 1}, "wear": "none"},
+    {"label": "ナックムエ", "count": 12, "textbooks": {"muaythai": 1}, "wear": "glove"},
+    {"label": "柔術家", "count": 6, "textbooks": {"jujutsu": 1}, "wear": "none"},
+    {"label": "武器の招待選手", "count": 18, "textbooks": {"champion": 1, "boxer": 1, "slugger": 1, "swarmer": 1, "outboxer": 1}, "wear": "glove", "oneHandWear": "shield", "weapons": ["catalog:*"]}
+  ],
+  // 武器の教科書の揺らぎ（education と同じ式。技の後の間だけ = 手数の違い）。
+  "weaponEducation": [ { "key": "Rest", "min": 0.5, "max": 1.8 } ],
+  // ランキング戦: 王者を除く全員で全順位を決めるトーナメント（2 の冪に絞る予選つき）→ 上位と王者で両コーナーの総当たり → 1 位が王者でなければ王座戦。
+  // rounds は 1 試合のラウンド数。seats は順位の席（王者は別）。
+  "ranking": { "orderBase": 2000, "seats": 100, "roundRobin": 16, "bracketRounds": 3, "roundRobinRounds": 5, "titleRounds": 5 }
+}

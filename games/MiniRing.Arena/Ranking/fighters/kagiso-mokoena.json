@@ -1,0 +1,111 @@
+{
+  "format": 1,
+  "id": "kagiso-mokoena",
+  "order": 2071,
+  "org": "wvc",
+  "name": "カギソ・モコエナ",
+  "reading": "カギソ モコエナ",
+  "hudName": "カギソ",
+  "origin": "南アフリカ",
+  "country": "southafrica",
+  "tagline": "スパタの使い手",
+  "look": {
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.025,
+      "jaw": 1.073,
+      "noseWidth": 1.2,
+      "noseLength": 0.975,
+      "lips": 1.1,
+      "cheekbones": 1.456,
+      "faceWidth": 1.064
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.025,
+      "jaw": 1.073,
+      "noseWidth": 1.2,
+      "noseLength": 0.975,
+      "lips": 1.1,
+      "cheekbones": 1.456,
+      "faceWidth": 1.064
+    },
+    "skin": [0.545, 0.361, 0.247],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 1.0926,
+      "arms": 0.993,
+      "legs": 0.974,
+      "muscle": 1.0896
+    },
+    "wear": "shield",
+    "weapon": "catalog:spatha"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.503,
+      "Circling": 0.366,
+      "HeadMovement": 0.371,
+      "DefenseRate": 0.517,
+      "CounterRate": 0.515,
+      "ExitAfterCombo": 0.42,
+      "AttackRange": 0.782,
+      "Southpaw": true
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.019
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 71,
+      "age": 24,
+      "stance": "サウスポー",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

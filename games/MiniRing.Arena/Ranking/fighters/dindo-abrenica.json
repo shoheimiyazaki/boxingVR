@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "id": "dindo-abrenica",
+  "order": 2095,
+  "org": "wvc",
+  "name": "ディンド・アブレニカ",
+  "reading": "ディンド アブレニカ",
+  "hudName": "ディンド",
+  "origin": "フィリピン",
+  "country": "philippines",
+  "tagline": "フィリピンのナックムエ",
+  "look": {
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.967,
+      "jaw": 0.995,
+      "noseWidth": 1.12,
+      "noseLength": 0.963,
+      "cheekbones": 1.41
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.967,
+      "jaw": 0.995,
+      "noseWidth": 1.12,
+      "noseLength": 0.963,
+      "cheekbones": 1.41
+    },
+    "skin": [0.659, 0.443, 0.282],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9655,
+      "arms": 0.962,
+      "legs": 1.029,
+      "muscle": 1.0639
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "muaythai",
+  "education": {
+    "style": {
+      "Aggression": 0.746,
+      "Circling": 0.4,
+      "HeadMovement": 0.346,
+      "DefenseRate": 0.681,
+      "CounterRate": 0.684,
+      "ExitAfterCombo": 0.303,
+      "AttackRange": 0.97
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 95,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

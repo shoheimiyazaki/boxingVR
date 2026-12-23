@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "alonso-zamora",
+  "order": 4062,
+  "org": "ivf",
+  "name": "アロンソ・サモラ",
+  "reading": "アロンソ サモラ",
+  "hudName": "アロンソ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "メキシコのボクサー",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "hairstyle": "Full",
+    "eyes": [0.478, 0.322, 0.188],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.977,
+      "jaw": 1.005,
+      "noseWidth": 1.1,
+      "noseLength": 1.022,
+      "cheekbones": 1.351,
+      "faceWidth": 0.981
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 0.977,
+      "jaw": 1.005,
+      "noseWidth": 1.1,
+      "noseLength": 1.022,
+      "cheekbones": 1.351,
+      "faceWidth": 0.981
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.227, 0.165, 0.122],
+    "iris": [0.478, 0.322, 0.188]
+  },
+  "body": {
+    "build": {
+      "height": 0.957,
+      "arms": 0.984,
+      "legs": 0.979,
+      "muscle": 1.016
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.487,
+      "Circling": 0.689,
+      "HeadMovement": 0.235,
+      "DefenseRate": 0.546,
+      "CounterRate": 0.466,
+      "ExitAfterCombo": 0.939,
+      "AttackRange": 0.868
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 62,
+      "age": 25,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "takumi-kanno",
+  "order": 2136,
+  "org": "wvc",
+  "name": "菅野 拓海",
+  "reading": "カンノ タクミ",
+  "hudName": "タクミ",
+  "origin": "日本",
+  "country": "japan",
+  "tagline": "竹刀の使い手",
+  "look": {
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 1.046,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.037,
+      "cheekbones": 1.15,
+      "faceWidth": 0.98
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.1": 0.5,
+        "jaw.10": 0.5
+      },
+      "hair": {
+        "hair.10": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.1": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 1.046,
+      "eyeSize": 0.95,
+      "noseWidth": 0.92,
+      "noseLength": 1.037,
+      "cheekbones": 1.15,
+      "faceWidth": 0.98
+    },
+    "skin": [0.741, 0.565, 0.42],
+    "hair": [0.09, 0.11, 0.133],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0024,
+      "arms": 0.957,
+      "legs": 0.973,
+      "muscle": 0.8758
+    },
+    "wear": "glove",
+    "weapon": "catalog:shinai"
+  },
+  "textbook": "swarmer",
+  "education": {
+    "style": {
+      "Aggression": 0.905,
+      "Circling": 0.224,
+      "HeadMovement": 0.824,
+      "DefenseRate": 0.541,
+      "CounterRate": 0.568,
+      "ExitAfterCombo": 0.106,
+      "AttackRange": 0.727
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 1.109
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 136,
+      "age": 37,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

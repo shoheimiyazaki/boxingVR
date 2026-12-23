@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "emiliano-zamudio",
+  "order": 2034,
+  "org": "wvc",
+  "name": "エミリアーノ・サムディオ",
+  "reading": "エミリアーノ サムディオ",
+  "hudName": "エミリアーノ",
+  "origin": "メキシコ",
+  "country": "mexico",
+  "tagline": "大ハンマーの使い手",
+  "look": {
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "jaw": 0.965,
+      "noseWidth": 1.1,
+      "noseLength": 1.014,
+      "cheekbones": 1.419,
+      "faceWidth": 1.014
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.2": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "jaw": 0.965,
+      "noseWidth": 1.1,
+      "noseLength": 1.014,
+      "cheekbones": 1.419,
+      "faceWidth": 1.014
+    },
+    "skin": [0.78, 0.604, 0.451],
+    "hair": [0.129, 0.106, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0158,
+      "arms": 0.997,
+      "legs": 1,
+      "muscle": 1.2438
+    },
+    "wear": "glove",
+    "weapon": "catalog:sledgehammer"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.473,
+      "Circling": 0.396,
+      "HeadMovement": 0.432,
+      "DefenseRate": 0.646,
+      "CounterRate": 0.503,
+      "ExitAfterCombo": 0.455,
+      "AttackRange": 1.072
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.835
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 34,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

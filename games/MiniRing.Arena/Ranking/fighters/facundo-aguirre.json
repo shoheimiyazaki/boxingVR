@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "facundo-aguirre",
+  "order": 3102,
+  "org": "vfc",
+  "name": "ファクンド・アギーレ",
+  "reading": "ファクンド アギーレ",
+  "hudName": "ファクンド",
+  "origin": "アルゼンチン",
+  "country": "argentina",
+  "tagline": "ダガーの使い手",
+  "look": {
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "hairstyle": "Full",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.022,
+      "jaw": 0.966,
+      "noseLength": 0.969,
+      "cheekbones": 1.328,
+      "faceWidth": 0.93
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.10": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.7": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.3": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.1": 0.5,
+        "nose.3": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.022,
+      "jaw": 0.966,
+      "noseLength": 0.969,
+      "cheekbones": 1.328,
+      "faceWidth": 0.93
+    },
+    "skin": [0.773, 0.624, 0.506],
+    "hair": [0.318, 0.22, 0.165],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.9806,
+      "arms": 0.999,
+      "legs": 1.019,
+      "muscle": 1.022
+    },
+    "wear": "shield",
+    "weapon": "catalog:dagger"
+  },
+  "textbook": "boxer",
+  "education": {
+    "style": {
+      "Aggression": 0.501,
+      "Circling": 0.377,
+      "HeadMovement": 0.434,
+      "DefenseRate": 0.537,
+      "CounterRate": 0.491,
+      "ExitAfterCombo": 0.459,
+      "AttackRange": 0.859
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.946
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 102,
+      "age": 19,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

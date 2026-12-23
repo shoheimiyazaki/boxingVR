@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "nattapong-chaiyaphum",
+  "order": 4107,
+  "org": "ivf",
+  "name": "ナッタポン・チャイヤプーム",
+  "reading": "ナッタポン チャイヤプーム",
+  "hudName": "ナッタポン",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー",
+  "look": {
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "hairstyle": "Crop",
+    "eyes": [0.396, 0.255, 0.153],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.926,
+      "jaw": 0.981,
+      "noseWidth": 1.12,
+      "noseLength": 1.021,
+      "cheekbones": 1.289,
+      "faceWidth": 1.044
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.1": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.926,
+      "jaw": 0.981,
+      "noseWidth": 1.12,
+      "noseLength": 1.021,
+      "cheekbones": 1.289,
+      "faceWidth": 1.044
+    },
+    "skin": [0.718, 0.502, 0.325],
+    "hair": [0.137, 0.11, 0.09],
+    "iris": [0.396, 0.255, 0.153]
+  },
+  "body": {
+    "build": {
+      "height": 0.982,
+      "arms": 0.95,
+      "legs": 1.027,
+      "muscle": 1.1013
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.456,
+      "Circling": 0.726,
+      "HeadMovement": 0.276,
+      "DefenseRate": 0.552,
+      "CounterRate": 0.407,
+      "ExitAfterCombo": 0.905,
+      "AttackRange": 1.068
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 107,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

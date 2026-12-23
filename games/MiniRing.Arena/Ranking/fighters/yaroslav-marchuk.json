@@ -1,0 +1,108 @@
+{
+  "format": 1,
+  "id": "yaroslav-marchuk",
+  "order": 2058,
+  "org": "wvc",
+  "name": "ヤロスラフ・マルチュク",
+  "reading": "ヤロスラフ マルチュク",
+  "hudName": "ヤロスラフ",
+  "origin": "ウクライナ",
+  "country": "ukraine",
+  "tagline": "ゴルフクラブの使い手",
+  "look": {
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "hairstyle": "Full",
+    "eyes": [0.424, 0.506, 0.569],
+    "brows": true,
+    "beard": true,
+    "parts": {
+      "nose": 0.952,
+      "jaw": 0.981,
+      "noseLength": 1.101,
+      "cheekbones": 1.33,
+      "faceWidth": 0.985
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {
+        "beard.2": 1
+      },
+      "eyes": {
+        "eyes.4": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.7": 1
+      },
+      "nose": {
+        "nose.1": 0.6,
+        "nose.5": 0.4
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.952,
+      "jaw": 0.981,
+      "noseLength": 1.101,
+      "cheekbones": 1.33,
+      "faceWidth": 0.985
+    },
+    "skin": [0.867, 0.725, 0.643],
+    "hair": [0.569, 0.286, 0.157],
+    "iris": [0.424, 0.506, 0.569]
+  },
+  "body": {
+    "build": {
+      "height": 1.1213,
+      "arms": 1.029,
+      "legs": 0.98,
+      "muscle": 1.0097
+    },
+    "wear": "glove",
+    "weapon": "catalog:golf-club"
+  },
+  "textbook": "slugger",
+  "education": {
+    "style": {
+      "Aggression": 0.794,
+      "Circling": 0.116,
+      "HeadMovement": 0.19,
+      "DefenseRate": 0.263,
+      "CounterRate": 0.308,
+      "ExitAfterCombo": 0.117,
+      "AttackRange": 0.735
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.99
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 58,
+      "age": 34,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

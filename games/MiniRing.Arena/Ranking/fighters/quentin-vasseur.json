@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "id": "quentin-vasseur",
+  "order": 2070,
+  "org": "wvc",
+  "name": "カンタン・ヴァスール",
+  "reading": "カンタン ヴァスール",
+  "hudName": "カンタン",
+  "origin": "フランス",
+  "country": "france",
+  "tagline": "フランスのボクサー",
+  "look": {
+    "skin": [0.69, 0.502, 0.376],
+    "hair": [0.18, 0.137, 0.11],
+    "hairstyle": "Crop",
+    "eyes": [0.376, 0.451, 0.306],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.949,
+      "jaw": 0.968,
+      "browThickness": 1.35,
+      "noseLength": 1.174,
+      "cheekbones": 1.356,
+      "faceWidth": 1.005
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.8": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.6": 1
+      },
+      "mouth": {
+        "mouth.8": 1
+      },
+      "nose": {
+        "nose.3": 0.5,
+        "nose.5": 0.5
+      },
+      "ears": {
+        "ears.2": 1
+      },
+      "browridge": {
+        "browridge.3": 1
+      }
+    },
+    "values": {
+      "nose": 0.949,
+      "jaw": 0.968,
+      "browThickness": 1.35,
+      "noseLength": 1.174,
+      "cheekbones": 1.356,
+      "faceWidth": 1.005
+    },
+    "skin": [0.69, 0.502, 0.376],
+    "hair": [0.18, 0.137, 0.11],
+    "iris": [0.376, 0.451, 0.306]
+  },
+  "body": {
+    "build": {
+      "height": 1.1281,
+      "arms": 0.96,
+      "legs": 0.987,
+      "muscle": 1.0522
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "jabber",
+  "education": {
+    "style": {
+      "Aggression": 0.717,
+      "Circling": 0.647,
+      "HeadMovement": 0.19,
+      "DefenseRate": 0.461,
+      "CounterRate": 0.463,
+      "ExitAfterCombo": 1,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "wvc",
+      "seed": 20261223,
+      "generatorVersion": 1,
+      "index": 70,
+      "age": 24,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

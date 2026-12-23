@@ -1,0 +1,107 @@
+{
+  "format": 1,
+  "id": "thanawat-thongdee",
+  "order": 4152,
+  "org": "ivf",
+  "name": "タナワット・トーンディー",
+  "reading": "タナワット トーンディー",
+  "hudName": "タナワット",
+  "origin": "タイ",
+  "country": "thailand",
+  "tagline": "タイのボクサー",
+  "look": {
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "hairstyle": "Full",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 0.963,
+      "jaw": 1.069,
+      "noseWidth": 1.12,
+      "noseLength": 1.001,
+      "cheekbones": 1.391,
+      "faceWidth": 1.087
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.6,
+        "jaw.9": 0.4
+      },
+      "hair": {
+        "hair.9": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.2": 1
+      },
+      "brows": {
+        "brows.1": 1
+      },
+      "mouth": {
+        "mouth.8": 0.7,
+        "mouth.9": 0.3
+      },
+      "nose": {
+        "nose.2": 0.5,
+        "nose.4": 0.5
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.1": 1
+      }
+    },
+    "values": {
+      "nose": 0.963,
+      "jaw": 1.069,
+      "noseWidth": 1.12,
+      "noseLength": 1.001,
+      "cheekbones": 1.391,
+      "faceWidth": 1.087
+    },
+    "skin": [0.78, 0.604, 0.439],
+    "hair": [0.098, 0.098, 0.09],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 0.9857,
+      "arms": 0.931,
+      "legs": 1.008,
+      "muscle": 1.2335
+    },
+    "wear": "glove",
+    "weapon": null
+  },
+  "textbook": "champion",
+  "education": {
+    "style": {
+      "Aggression": 1,
+      "Circling": 0.15,
+      "HeadMovement": 0.51,
+      "DefenseRate": 0.6,
+      "CounterRate": 0.811,
+      "ExitAfterCombo": 0.693,
+      "AttackRange": 1.199
+    },
+    "vs": {},
+    "weaponBot": null
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "ivf",
+      "seed": 20261225,
+      "generatorVersion": 1,
+      "index": 152,
+      "age": 20,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}

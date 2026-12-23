@@ -1,0 +1,110 @@
+{
+  "format": 1,
+  "id": "anderson-teixeira",
+  "order": 3145,
+  "org": "vfc",
+  "name": "アンデルソン・テイシェイラ",
+  "reading": "アンデルソン テイシェイラ",
+  "hudName": "アンデルソン",
+  "origin": "ブラジル",
+  "country": "brazil",
+  "tagline": "鉄の六尺棒の使い手",
+  "look": {
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "hairstyle": "Crop",
+    "eyes": [0.188, 0.125, 0.09],
+    "brows": true,
+    "beard": false,
+    "parts": {
+      "nose": 1.085,
+      "jaw": 0.965,
+      "noseWidth": 1.2,
+      "noseLength": 1.007,
+      "lips": 1.1,
+      "cheekbones": 1.372,
+      "faceWidth": 1.033
+    }
+  },
+  "face": {
+    "parts": {
+      "jaw": {
+        "jaw.3": 0.5,
+        "jaw.9": 0.5
+      },
+      "hair": {
+        "hair.2": 1
+      },
+      "beard": {},
+      "eyes": {
+        "eyes.3": 1
+      },
+      "brows": {
+        "brows.2": 1
+      },
+      "mouth": {
+        "mouth.9": 1
+      },
+      "nose": {
+        "nose.2": 0.6,
+        "nose.4": 0.4
+      },
+      "ears": {
+        "ears.1": 1
+      },
+      "browridge": {
+        "browridge.2": 1
+      }
+    },
+    "values": {
+      "nose": 1.085,
+      "jaw": 0.965,
+      "noseWidth": 1.2,
+      "noseLength": 1.007,
+      "lips": 1.1,
+      "cheekbones": 1.372,
+      "faceWidth": 1.033
+    },
+    "skin": [0.353, 0.227, 0.157],
+    "hair": [0.094, 0.082, 0.071],
+    "iris": [0.188, 0.125, 0.09]
+  },
+  "body": {
+    "build": {
+      "height": 1.0146,
+      "arms": 0.963,
+      "legs": 1.035,
+      "muscle": 1.0745
+    },
+    "wear": "glove",
+    "weapon": "catalog:iron-staff"
+  },
+  "textbook": "outboxer",
+  "education": {
+    "style": {
+      "Aggression": 0.468,
+      "Circling": 0.899,
+      "HeadMovement": 0.288,
+      "DefenseRate": 0.689,
+      "CounterRate": 0.495,
+      "ExitAfterCombo": 0.866,
+      "AttackRange": 0.921
+    },
+    "vs": {},
+    "weaponBot": {
+      "Rest": 0.853
+    }
+  },
+  "record": [
+    {
+      "kind": "generated",
+      "league": "vfc",
+      "seed": 20261224,
+      "generatorVersion": 1,
+      "index": 145,
+      "age": 36,
+      "stance": "オーソドックス",
+      "note": "ランキングの選手の生成（体格・装備・教科書・教育の揺らぎは種から。docs/RANKING.md）"
+    }
+  ]
+}
