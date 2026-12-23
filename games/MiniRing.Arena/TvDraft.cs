@@ -241,6 +241,11 @@ internal static partial class TvDraft
 
                     break;
 
+                case "point" or "foul":
+                    // 有効打突の試合の審判の宣告（「ソジン、面あり」）。記録の文は「審判の宣告: 〜。本数」。
+                    drafts.Add(new Draft(e.T, e.Text[(e.Text.IndexOf(": ", StringComparison.Ordinal) + 2)..].Split('。')[0] + "！", e.Type == "point", true));
+                    break;
+
                 case "decision":
                     drafts.Add(new Draft(e.T + 0.2f, phrases.DrawLine.Length > 0 && Winner(e.Text, red, blue) is null ? phrases.DrawLine : $"試合終了の{phrases.BellWord}。{e.Text}。", true, true));
                     break;
@@ -283,6 +288,7 @@ internal static partial class TvDraft
                 "K.O." => "KO勝ち",
                 "リングアウト" => "リングアウト勝ち",
                 "判定" => "判定勝ち",
+                TvResult.PointsMethod => "一本勝ち",
                 "優勢" => "優勢勝ち", // 引き分けで、与えたダメージの多い側が勝ち上がった
                 _ => "勝ち",
             };

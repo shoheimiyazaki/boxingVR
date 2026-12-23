@@ -34,6 +34,9 @@ public sealed partial class BoxingGame
     /// <summary>審判の宣告（起きた順）。</summary>
     public IReadOnlyList<PointCall> PointCalls => _pointCalls;
 
+    /// <summary>最後の宣告からの時間 [s]（宣告が無ければ無限大）。</summary>
+    public float SincePointCall => _pointCalls.Count > 0 ? _time - _pointCalls[^1].Time : float.PositiveInfinity;
+
     /// <summary>取った本数（<see cref="MatchRules.PointRules"/> の無い試合は 0）。</summary>
     public int PointsOf(Fighter fighter) => _points.GetValueOrDefault(fighter);
 

@@ -19,9 +19,14 @@ public sealed class KendoBoutTests
         var org = Organizations.Get("vkf");
         var (red, blue, division) = OrgBouts.Enter(org, RankedPool.Find(redId)!, RankedPool.Find(blueId)!);
         var maimed = "";
+        MiniRing.Audio.Broadcast? broadcast = null;
+        var step = 0;
+        var calls = 0;
         TvScoutResult Fight() => TvScout.Run(RosterLeague.ContenderOf(red, blue.Id, null), RosterLeague.ContenderOf(blue, red.Id, null), red.Wear, blue.Wear, red.Weapon, blue.Weapon,
             3, [seed], 1f, 30, red, blue, referee: true, 16.78f, org.In(division), (_, game) => time =>
             {
+                (broadcast ??= new MiniRing.Audio.Broadcast("赤", "青") { PointWords = org.Text.PointWords }).Observe(game, time, step++);
+                calls = game.PointCalls.Count;
                 if (maimed.Length == 0 && (game.RecentSevers.Count > 0 || game.BrokenBones.Count > 0 || game.Player.IsDead || game.Cpu.IsDead))
                 {
                     maimed = $"{time:0.00} s: {game.Message}";
@@ -29,6 +34,8 @@ public sealed class KendoBoutTests
             }).Single();
 
         var first = Fight();
+        // 中継の記録に、審判の宣告が 1 つずつ載る（実況がこれを読む）。
+        Assert.AreEqual(calls, broadcast!.Events.Count(e => e.Type is "point" or "foul"));
         Assert.AreEqual("", maimed, "竹刀と防具の試合で骨・手足が壊れた");
         Assert.IsFalse(first.Ko, first.Finish);
         Assert.IsTrue(first.Winner == 0 || first.Calls.Count > 0, $"{first.Finish}: 勝ちには一本の宣告が要る");

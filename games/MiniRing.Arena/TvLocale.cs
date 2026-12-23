@@ -37,6 +37,7 @@ internal static class TvLocale
         "判定" => "Decision",
         "引き分け" => "Draw",
         "リングアウト" => "Ring Out",
+        TvResult.PointsMethod => "Points",
         _ => method, // "K.O." "T.K.O." は共通
     };
 

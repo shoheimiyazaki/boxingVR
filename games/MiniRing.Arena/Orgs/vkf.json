@@ -85,6 +85,7 @@
   "ranking": { "membersOnly": true, "win": 3, "draw": 1, "finishBonus": 0 },
   "text": {
     "openingRule": "竹刀と防具の三本勝負　・　先に2本　・　本戦{seconds}秒、同数なら延長",
+    "pointWords": { "MEN ARI": "面あり", "KOTE ARI": "小手あり", "DO ARI": "胴あり", "TSUKI ARI": "突きあり", "HANSOKU ARI": "反則 2 回で一本", "OUT": "場外 反則", "DROP": "竹刀落とし 反則", "AIUCHI": "相打ち" },
     "finishWord": "勝負あり",
     "decisionLine": "延長終了　・　判定"
   },
@@ -133,6 +134,7 @@
     "en": {
       "text": {
         "openingRule": "Shinai and armour  ·  First to two points  ·  {seconds} sec, then overtime",
+        "pointWords": { "MEN ARI": "MEN — POINT", "KOTE ARI": "KOTE — POINT", "DO ARI": "DO — POINT", "TSUKI ARI": "TSUKI — POINT", "HANSOKU ARI": "POINT ON FOULS", "OUT": "FOUL — OUT", "DROP": "FOUL — DROPPED SHINAI", "AIUCHI": "SIMULTANEOUS" },
         "finishWord": "MATCH",
         "decisionLine": "Overtime complete  ·  Decision"
       },

@@ -51,6 +51,10 @@ internal sealed record BoutRecord
 
     /// <summary>負けた側が試合で死んだ（臓器・首の破壊。<see cref="TvScoutResult.IsDeath"/>）。</summary>
     public bool Death { get; init; }
+
+    /// <summary>有効打突の試合の審判の宣告（<see cref="TvScoutResult.Calls"/>。取った一本・反則・相打ち）。それ以外の団体の記録には書かない。</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Calls { get; init; }
     public required string Checksum { get; init; }
 
     public string? WinnerId => Winner switch { "red" => Red, "blue" => Blue, _ => null };

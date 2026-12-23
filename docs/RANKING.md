@@ -81,6 +81,7 @@ bash tools/remote-league.sh league/ranking -- rankleague run --org all --workers
 
 ```
 ... rankleague climb --org vfc --fighter <id|パッケージのフォルダ> --bouts 10 [--store <戦績の置き場>]
+... rankleague climb --org wvc --division boxing|mma --fighter <id>        部門の分かれた団体は部門も選べる
 ```
 
 `--store` に上のフォルダを渡すとゲームと同じ戦績に書く。渡さなければ保存しない。相手は届く一番上の席から始め、勝てない試合が続くと一つずつ下げる（キャンペーンのランキング戦も同じ）。

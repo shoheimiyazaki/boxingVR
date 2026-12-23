@@ -246,6 +246,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             RulesSheet = [.. _org.RulesSheet, .. tvNotes ?? []], // 団体の決まりに、この試合の計量と席（IVF の階級・王座）を足す
             ReactionGain = _org.Crowd.ReactionGain,
             AmbienceGain = _org.Crowd.AmbienceGain,
+            PointWords = _org.Text.PointWords,
             RedGear = GearName(redWeapon),
             BlueGear = GearName(blueWeapon),
             RedDiscipline = card.Red.Discipline,
@@ -1032,7 +1033,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                     var winner = koWinner ?? (MathF.Abs(redDamage - blueDamage) <= MathF.Max(1f, 0.05f * (redDamage + blueDamage) / 2f) ? 0 : MathF.Sign(redDamage - blueDamage));
                     if (broadcast is not null && card is not null)
                     {
-                        var outcome = new TvResult(winner, finish, finishRound, finishRoundTime, [], []);
+                        var outcome = new TvResult(winner, finish, finishRound, finishRoundTime, [], []) { Score = TvResult.ScoreOf(game) };
                         // 勝ち上がりを決める道具が読む。lead は引き分けのときに勝ち上がる側（与えたダメージの多い側）。
                         var outcomeFields = new Dictionary<string, object>
                         {
@@ -1043,6 +1044,11 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                             ["round"] = finishRound,
                             ["roundTime"] = MathF.Round(finishRoundTime, 1),
                         };
+                        if (outcome.Score is { } score)
+                        {
+                            outcomeFields["score"] = score.ToString();
+                        }
+
                         if (outcome.DeathPhrase.Length > 0)
                         {
                             outcomeFields["deathPhrase"] = outcome.DeathPhrase; // 死で決着した試合の言葉（プログラムの表の済んだ試合の行が使う）
@@ -1061,7 +1067,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
                         if (card is not null)
                         {
                             var result = new TvResult(winner, finish, finishRound, finishRoundTime,
-                                RoundScores(redRoundStart, game.ScoredAgainst(game.Cpu)), RoundScores(blueRoundStart, game.ScoredAgainst(game.Player)));
+                                RoundScores(redRoundStart, game.ScoredAgainst(game.Cpu)), RoundScores(blueRoundStart, game.ScoredAgainst(game.Player))) { Score = TvResult.ScoreOf(game) };
                             var (resultText, resultShapes) = show.Result(card, result, t, game, bodies);
                             Emit(vp, eye, resultText, resultShapes);
                         }
@@ -1685,6 +1691,7 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
             new(seconds is { } limit ? string.Create(CultureInfo.InvariantCulture, $"{MathF.Max(0f, limit - time):0}") : string.Create(CultureInfo.InvariantCulture, $"{(int)time / 60}:{(int)time % 60:00}"), new Vector2(w * 0.5f, 22f), 34f, White, TextAnchor.Center),
         };
         list.AddRange(DownCountHud.Text(game, viewProjection, new Vector2(w, h), f => f == game.Player ? red : blue, f => f == game.Player ? Red : Blue));
+        list.AddRange(PointCallHud.Text(game, new Vector2(w, h), f => f == game.Player ? red : blue, f => f == game.Player ? Red : Blue, _org.Text.PointWords));
         if (Plain)
         {
             list.RemoveRange(0, 5); // テストの動画: 上の名前・ダメージ・時計は TestVideoHud の札（撮った物の 1 行も呼ぶ側が下地と一緒に足す）

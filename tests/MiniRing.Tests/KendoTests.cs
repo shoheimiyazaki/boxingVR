@@ -112,6 +112,20 @@ public sealed class KendoTests
         Assert.AreEqual(scores ? target : null, Points.Judge(strike));
     }
 
+    /// <summary>審判の宣告は、的の全部・反則・相打ちに団体の言葉がある（中継の画面と台本に英字の符号が出ない）。</summary>
+    [TestMethod]
+    public void EveryCallOfTheRefereeHasItsWord()
+    {
+        var words = Vkf.Text.PointWords!;
+        PointCall[] calls = [.. Points.Targets.Select(t => new PointCall(null, t.Name, true, 0f, 1)), new(null, "HANSOKU", true, 0f, 1), new(null, "OUT", false, 0f, 1), new(null, "DROP", false, 0f, 1), new(null, "AIUCHI", false, 0f, 1)];
+        foreach (var call in calls)
+        {
+            Assert.IsTrue(words.ContainsKey(call.Point ? call.Name + " ARI" : call.Name), call.Name);
+        }
+
+        Assert.AreEqual("面あり", PointCallHud.Word(calls[0], words));
+    }
+
     /// <summary>白線の試合場では、ボットは床の縁でなく白線を境界と読む（線の際では内へ戻る）。線の無い場は縁のまま。</summary>
     [TestMethod]
     public void BotsReadTheLineAsTheBoundary()
