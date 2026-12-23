@@ -172,6 +172,43 @@ public sealed class InsectGaitProbe
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"SUM {beast.Id} own falls {sums.Sum(x => x.Own)} hurt falls {sums.Sum(x => x.Hurt)} dealt {sums.Sum(x => x.Dealt):0} taken {sums.Sum(x => x.Taken):0} speed {sums.Sum(x => x.Path) / time:0.00} m/s in {time:0} s, tilt mean {sums.Sum(x => x.Tilt) / sums.Sum(x => x.Up):0.0} deg, over 30 deg {100f * sums.Sum(x => x.Over) / sums.Sum(x => x.Up):0.0} %, fell in {sums.Count(x => x.Own > 0)} of {sums.Length}"));
     }
 
+    /// <summary>止まる指令の後・強く押された後に、足踏みがいつ止まるか（0.5 秒ごとの歩数・傾き・置き場所からのずれ）。</summary>
+    [TestMethod]
+    [DataRow("galva")]
+    [DataRow("orgud")]
+    public void Settling(string id)
+    {
+        var c = CharacterRoster.Get(id);
+        using var game = new BoxingGame(Tuned(), seed: 1, corners: BotCatalog.Corners("boxer") with
+        {
+            PlayerBody = c.Build, PlayerWear = c.Wear, PlayerLook = c.Look, PlayerFaceSpec = c.Face,
+            Ring = new RingLayout(10f, 4f), ExternalBlue = true, Referee = false,
+        });
+        var f = game.Player;
+        FighterCommand Guard(Fighter who, Vector3 move, Vector3 face) => new(move, face,
+            new HandCommand(AiControl.Guard(Hand.Left, who.ArmReach), false), new HandCommand(AiControl.Guard(Hand.Right, who.ArmReach), false));
+        var text = new StringBuilder(id);
+        for (var i = 0; i < 240 * 13; i++)
+        {
+            var t = i * Dt;
+            if (i == 240 * 7)
+            {
+                game.World.ApplyLinearImpulse(f.Parts.Pelvis, new Vector3(3f * f.TotalMass, 0f, 0f));
+            }
+
+            game.Step(new BoxingInput(Guard(f, t is > 1.5f and < 2.2f ? -Vector3.UnitZ : Vector3.Zero, Vector3.UnitZ), Blue: Guard(game.Cpu, Vector3.Zero, -Vector3.UnitZ)), Dt);
+            if (i % 120 == 119)
+            {
+                var p = game.World.GetState(f.Parts.Pelvis);
+                var body = new Vector2(p.Position.X, p.Position.Z);
+                var off = Enumerable.Range(0, f.Cpg!.Count).Select(l => Vector2.Distance(f.Cpg.HomeOf(l, body, 0f), new Vector2(game.World.GetState(f.LegToeBody(l)).Position.X, game.World.GetState(f.LegToeBody(l)).Position.Z)) / f.LegLength);
+                text.AppendLine().Append(CultureInfo.InvariantCulture, $"  {t:0.0} steps {f.Cpg.Steps} active {f.Cpg.Active} v {p.LinearVelocity.Length():0.00} up {f.Uprightness:0.00} yaw {BodyFrame.YawOf(Vector3.Transform(Vector3.UnitZ, p.Orientation), 0f):0.00} off {string.Join(" ", off.Select(x => x.ToString("0.00", CultureInfo.InvariantCulture)))}");
+            }
+        }
+
+        Console.WriteLine(text);
+    }
+
     [TestMethod]
     [DataRow("galva")]
     [DataRow("orgud")]

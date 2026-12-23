@@ -177,11 +177,11 @@ public sealed partial class Fighter
 
     /// <summary>
     /// 生成の直後に、脚を虫の構え（足は <see cref="CpgGait"/> の置き場所の基準・腰は体の記述の <see cref="BodyPlan.StanceHeight"/> の高さ）へ置き直し、足が床にある高さまで
-    /// 体を下げる。立つ高さ（<c>_standHeight</c>）はこの構えの高さ。人（基節の無い体）は何もしない。
+    /// 体を下げる。立つ高さ（<c>_standHeight</c>）はこの構えの高さ。人（基節の無い体）と、関節トルクだけで立つ層の体（脚を真っ直ぐ下ろした形から立つ。凍結中）は何もしない。
     /// </summary>
     private void SprawlLegs()
     {
-        if (_cpg is not { } cpg)
+        if (_cpg is not { } cpg || _tuning.Locomotion is not null)
         {
             return;
         }
@@ -223,7 +223,7 @@ public sealed partial class Fighter
     private static HumanoidRagdoll.JointGroup FirmLegJoint(PhysicsWorld world, FighterTuning tuning, HumanoidRagdoll.JointGroup joint)
     {
         var ankle = joint.Joint is HumanoidRagdoll.RagdollJoint.LeftAnkle or HumanoidRagdoll.RagdollJoint.RightAnkle;
-        if (!ankle && joint.Joint is not (HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee))
+        if (tuning.Locomotion is not null || (!ankle && joint.Joint is not (HumanoidRagdoll.RagdollJoint.LeftKnee or HumanoidRagdoll.RagdollJoint.RightKnee)))
         {
             return joint;
         }

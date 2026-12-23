@@ -137,9 +137,11 @@ public sealed class MultiLegBodyTests
     }
 
     [TestMethod]
-    [DataRow(1)]
-    [DataRow(2)]
-    public void AShove_IsAbsorbedByReplantingTheFeet(int extra)
+    [DataRow(1, 0.8f)]
+    [DataRow(2, 0.8f)]
+    [DataRow(1, 3f)]
+    [DataRow(2, 3f)]
+    public void AShove_IsAbsorbed_AndAStrongOneReplantsTheFeet(int extra, float shove)
     {
         using var game = CreateGame(extra);
         var f = game.Player;
@@ -150,8 +152,8 @@ public sealed class MultiLegBodyTests
 
         var stepsBefore = f.Cpg!.Steps;
         var before = f.PelvisPosition;
-        // 体重の 0.8 m/s 分の力積で骨盤を横から押す。
-        game.World.ApplyLinearImpulse(f.Parts.Pelvis, new Vector3(0.8f * f.TotalMass, 0f, 0f));
+        // 体重の shove [m/s] 分の力積で骨盤を横から押す。広く張り出した脚は弱い押し（0.8）を踏み直さずに受け止め、強い押し（3）では踏み直して受ける。
+        game.World.ApplyLinearImpulse(f.Parts.Pelvis, new Vector3(shove * f.TotalMass, 0f, 0f));
         var maxSpeed = 0f;
         for (var i = 0; i < 240 * 4; i++)
         {
@@ -159,14 +161,18 @@ public sealed class MultiLegBodyTests
             maxSpeed = MathF.Max(maxSpeed, game.World.GetState(f.Parts.Pelvis).LinearVelocity.X);
         }
 
-        Console.WriteLine($"extra={extra} shoved: speed {maxSpeed:0.00} m/s, moved {f.PelvisPosition.X - before.X:0.00} m, steps {f.Cpg.Steps - stepsBefore}, state {f.State}");
+        Console.WriteLine($"extra={extra} shoved {shove}: speed {maxSpeed:0.00} m/s, moved {f.PelvisPosition.X - before.X:0.00} m, steps {f.Cpg.Steps - stepsBefore}, state {f.State}");
         Assert.AreEqual(FighterState.Standing, f.State);
-        Assert.IsGreaterThan(stepsBefore + 2, f.Cpg.Steps, "押されたら踏み直す");
+        if (shove > 2f)
+        {
+            Assert.IsGreaterThan(stepsBefore + 2, f.Cpg.Steps, "強く押されたら踏み直す");
+        }
+
         Assert.IsFalse(f.Cpg.Active, "落ち着いたら止まる");
     }
 
     /// <summary>
-    /// 外のホバーの重力の打ち消しを 0 にしたとき、脚が高さを持つ（<see cref="FighterTuning.HoverLegHeightTarget"/>）なら、基節の脚（多足）も
+    /// 外のホバーの重力の打ち消しを 0 にしたとき、脚が高さを持つ（<see cref="CpgGaitTuning.LegHeightShare"/>）なら、基節の脚（多足）も
     /// 骨盤の目標の高さを基準に曲がり、腰が高く保たれて、外から持ち上げる力が減る。基節の脚の股は基節の実際の位置から出るので、
     /// 骨盤の目標のずれを足さないと、この調整値が多足に効かなかった。
     /// </summary>
@@ -184,7 +190,7 @@ public sealed class MultiLegBodyTests
 
     private static (float Height, float Lift) StandWithoutGravityHover(int extra, float legHeightTarget)
     {
-        using var game = CreateGame(extra, FighterTuning.Default with { HoverGravityShare = 0f, HoverLegHeightTarget = legHeightTarget });
+        using var game = CreateGame(extra, FighterTuning.Default with { HoverGravityShare = 0f, Cpg = FighterTuning.Default.Cpg with { LegHeightShare = legHeightTarget } });
         var f = game.Player;
         for (var i = 0; i < 240 * 2; i++)
         {

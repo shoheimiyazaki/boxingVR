@@ -127,13 +127,6 @@ public sealed record CpgGaitTuning
     public float MaxShiftFraction { get; init; } = 0.55f;
 
     /// <summary>
-    /// 多足の全部の脚の膝の向き（足の向きの前向き成分の混ぜ方。<c>Fighter.KneeForwardBias</c>。四足の前の対は 0.65、後ろの対は −0.30）。
-    /// 膝の曲がる向きを決め、足首（足の裏を床に向ける曲げ）が可動域に収まる向きにする。測った値: 0.65 で足首 −1.15 rad・つま先の高さ 4 cm、
-    /// −0.30 で足首 +2 rad（可動域の端）・15 cm（足の裏が着かない）。
-    /// </summary>
-    public float KneeForward { get; init; } = 0.65f;
-
-    /// <summary>
     /// 足の置き場所の基準を、股の真下から体の外へずらす距離（脚の長さに対する割合）。脚を外へ開いて、左右の支えを広くする（虫の脚の構え）。
     /// <see cref="CpgGait"/> へ渡す基準（<c>Fighter</c> が脚の付け根から出す）に足す。
     /// </summary>
@@ -517,7 +510,12 @@ public sealed class CpgGait
             }
 
             var target = home + shift;
-            if (swinging && !_swinging[i])
+            if (swinging && !_swinging[i] && !wantsToWalk && Vector2.Distance(_ball[i], HomeOf(i, input.Body, _yaw) + shift) < 0.5f * _tuning.RecenterFraction * length)
+            {
+                // 歩く指令が無く、足がもう置きたい所にある: 持ち上げない。持ち上げると、足踏みで体が揺れ、揺れた体に合わせてまた足を置き直して、いつまでも止まらなかった。
+                _armed[i] = false;
+            }
+            else if (swinging && !_swinging[i])
             {
                 _swinging[i] = true;
                 _armed[i] = false;

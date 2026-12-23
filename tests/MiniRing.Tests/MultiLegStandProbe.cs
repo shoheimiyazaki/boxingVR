@@ -12,13 +12,12 @@ public sealed class MultiLegStandProbe
     private const float Dt = 1f / 240f;
 
     [TestMethod]
-    [DataRow(1, 0.65f)]
-    [DataRow(2, 0.65f)]
-    public void LegHeights(int extra, float middleKnee)
+    [DataRow(1)]
+    [DataRow(2)]
+    public void LegHeights(int extra)
     {
         var galva = CharacterRoster.Get("galva");
-        Console.WriteLine($"--- middle knee forward {middleKnee}");
-        using var game = new BoxingGame(FighterTuning.Default with { Cpg = new CpgGaitTuning { KneeForward = middleKnee } }, seed: 1, corners: BotCatalog.Corners("boxer") with
+        using var game = new BoxingGame(FighterTuning.Default, seed: 1, corners: BotCatalog.Corners("boxer") with
         {
             PlayerBody = galva.Build with { ExtraLegPairs = extra }, PlayerWear = galva.Wear, PlayerLook = galva.Look, PlayerFaceSpec = galva.Face,
             Ring = RingLayout.Boxing with { StartGap = 3f, FromCorners = false }, ExternalBlue = true, Referee = false,
