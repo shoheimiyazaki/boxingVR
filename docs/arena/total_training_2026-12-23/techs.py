@@ -55,7 +55,7 @@ def main():
         for x in ('tsv', 'csv', 'md'): subprocess.run(['scp', '-q', f'{duel.HOST}:repos/rt-duel/techs-{seed}.{x}', f'{seed}.{x}'], cwd=OUT, check=True)
     R = read(path); who = o['who'].split(',') if 'who' in o else sorted({r['me'] for r in R}); print(f'{len(R)} 回、{len({r["bout"] for r in R})} 試合')
     for w in who:
-        q = [r for r in R if r['me'] == w]; print(f'\n## {w}'); table(q, lambda r: r['tech'][5:], '技'); table(q, lambda r: r['foe'], '始めた時の相手'); table(q, lambda r: r['opp'], '相手')
+        q = [r for r in R if r['me'] == w]; print(f'\n## {w}'); table(q, lambda r: r['tech'].removeprefix('flow-'), '技'); table(q, lambda r: r['foe'], '始めた時の相手'); table(q, lambda r: r['opp'], '相手')
         table(q, lambda r: f"{math.floor(r['dist'] / .3) * .3:.1f}〜 m", '始めた距離')
         if 'weights' in o:
             d = weights(q, w); print(json.dumps(d, ensure_ascii=False)); json.dump({w: {'weaponBot': {'TechniqueWeights': d}}}, open(f"{duel.HERE}/{o['weights']}-{w}.json", 'w', encoding='utf-8'), ensure_ascii=False)

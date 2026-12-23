@@ -60,7 +60,8 @@ public sealed class CharacterFileTests
             // 2026-12-19: 別のキャラから写して作ったキャラは、何を写したかを kind: origin に残す（hikaru = jin の体と教育 ＋ ライトセーバー）。
             // 2026-12-19: 試し斬りで探した型の値（採らなかった物も）は kind: tameshigiri（jin の首の高さの袈裟、docs/TAMESHIGIRI.md §6）。
             // 2026-12-19: 教育を比べ直して採った値は kind: education（hikaru の Lunge、docs/LIGHTSABER.md §9）。
-            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice" or "origin" or "education" or "tameshigiri"), c.Id);
+            // 2026-12-23: ユーザーが選んだ体格の変更は kind: build（jin の筋肉 0.95 → 1.05、docs/WEAPON_DEFENSE.md §37.3）。
+            Assert.IsTrue(c.Record.All(r => r["kind"]?.GetValue<string>() is "swordpractice" or "formchoice" or "origin" or "education" or "tameshigiri" or "build"), c.Id);
             var textbook = BotCatalog.Style(c.StyleName);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve(), c.Id);
             CharacterRosterTests.AssertTextbookPlusGamePlan(textbook, c.Resolve("marcus"), c.Id);

@@ -43,8 +43,18 @@ public sealed class EducationOverlayTests
     }
 
     [TestMethod]
+    public void BuildSectionChangesOnlyTheNamedPartOfTheBody()
+    {
+        var before = CharacterRoster.Get("narong");
+        var after = Apply("narong", """{"narong":{"build":{"muscle":1.2},"style":{"DefenseRate":0.45}}}""");
+        Assert.AreEqual(before.Build with { Muscle = 1.2f }, after.Build);
+        Assert.AreEqual(0.45, after.Education.Style["DefenseRate"]!.GetValue<double>(), 1e-9, "教育も一緒に重なる");
+    }
+
+    [TestMethod]
     public void AnOverlayThatWouldChangeNothingIsRefused()
     {
+        Assert.ThrowsExactly<ArgumentException>(() => Apply("jin", """{"jin":{"build":{"muscles":1.2}}}"""));
         Assert.ThrowsExactly<ArgumentException>(() => Apply("narong", """{"narong":{"DefenseRate":0.45}}"""));
         Assert.ThrowsExactly<ArgumentException>(() => Apply("narong", """{"narong":{"style":{},"DefenseRate":0.45}}"""));
     }

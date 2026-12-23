@@ -21,12 +21,13 @@ def ssh(c):
 
 
 def deploy(home, rev):
-    sha = subprocess.check_output(['git', 'rev-parse', '--short=10', rev], cwd=ROOT, text=True).strip(); d = f'{home}\\repos\\rt-duel\\bin-{sha}'
-    if 'ok' in ssh(f'if exist {d}\\miniring-arena.dll echo ok').stdout: return d, sha
+    full = subprocess.check_output(['git', 'rev-parse', rev], cwd=ROOT, text=True).strip(); sha = full[:10]; d = f'{home}\\repos\\rt-duel\\bin-{sha}'
+    built = lambda: 'dll' in ssh(f'findstr /m /c:{full} {d}\\miniring-arena.dll').stdout   # dll に埋まったコミットの印で確かめる（ビルドに失敗すると前のコミットの dll が残っている）
+    if built(): return d, sha
     r = subprocess.run(['bash', 'tools/remote-arena.sh', 'duel-build.tmp', '--host', HOST, '--rev', rev, '--', 'version'], cwd=ROOT, capture_output=True, text=True, encoding='utf-8', errors='replace')
     src = f'{home}\\repos\\rt-arena-{os.path.basename(ROOT)}\\src\\games\\MiniRing.Arena\\bin\\Release\\net10.0'
     ssh(f'if not exist {home}\\repos\\rt-duel mkdir {home}\\repos\\rt-duel'); ssh(f'xcopy /e /i /q /y {src} {d}')
-    if 'ok' not in ssh(f'if exist {d}\\miniring-arena.dll echo ok').stdout: raise SystemExit('ビルドに失敗: ' + (r.stdout + r.stderr)[-1200:])
+    if not built(): raise SystemExit('ビルドに失敗: ' + (r.stdout + r.stderr)[-1200:])
     return d, sha
 
 
@@ -51,7 +52,7 @@ def run(o, home, bin_, sha, name, spec):
             subprocess.run(['scp', '-q', os.path.basename(p), f'{HOST}:repos/rt-duel/{key}.json'], cwd=MEDIA, check=True); over = f'--overlay {rem}\\{key}.json'
         r = ssh(f'cd /d {rem} && dotnet {bin_}\\miniring-arena.dll rosterleague --chars {o["who"]},{o["opp"]} --who {o["who"]} {over} --bouts {o["n"]} --seconds {o["seconds"]} --seed {o["seed"]} --referee {o.get('referee', 'on')} --parallel {o["parallel"]} --matrix {rem}\\{key}.csv --out {rem}\\{key}.md > {rem}\\{key}.log 2>&1')
         if r.returncode: return name, None, ssh(f'type {rem}\\{key}.log').stdout[-600:]
-        subprocess.run(['scp', '-q', f'{HOST}:repos/rt-duel/{key}.csv', os.path.basename(out)], cwd=MEDIA, check=True)
+        subprocess.run(['scp', '-q', f'{HOST}:repos/rt-duel/{key}.csv', os.path.basename(out) + '.part'], cwd=MEDIA, check=True); os.replace(out + '.part', out)   # 途中で切れた写しを結果として読まない
         ssh(f'del {rem}\\{key}.csv {rem}\\{key}.md {rem}\\{key}.log {rem}\\{key}.json 2>nul')
     return name, {(r['red'], r['blue'], r['seed']): r for r in csv.DictReader(open(out, encoding='utf-8-sig'))}, None
 
