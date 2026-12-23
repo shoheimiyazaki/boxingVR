@@ -1,12 +1,31 @@
 {
   "org": "ivf",
-  "asOf": "2026-11-27",
-  "basis": "階級ごとの総当たり（両コーナー × 種 1,2,3・5R・休み 17 秒）。physics 90・logic 65。2026-11-24 に体重を物理の体の質量にそろえて階級が変わった 2 人（ramon → ライト級、yoandry → ミドル級）は、試合をせずに移った階級のランキングの末尾へ。新人リーグ シーズン 1 の上位を末尾に登録。2026-11-27 に基準の体を 175 cm・75 kg にして体重をボクセルの実測へ・階級の境を実物（61.2・72.6・79.4・90.7）にしたとき、階級が変わった選手は試合をせずに移った階級のランキングの末尾へ（前の順のまま）、王者が移って空いた王座はその階級の 1 位へ",
+  "asOf": "2026-12-23",
+  "basis": "ランキング戦（docs/RANKING.md: 全順位のトーナメント → 上位の総当たり → 王座戦、697 試合）。physics 162・logic 132",
   "divisions": [
     {
       "division": "light",
       "champion": "andre-bishop",
       "ranking": [
+        "arnel-magbanua",
+        "terrell-whitlock",
+        "wesley-gaines",
+        "alonso-escobedo",
+        "liam-oakley",
+        "saul-escobedo",
+        "kirill-belyakov",
+        "christian-sumalpong",
+        "brodie-radcliffe",
+        "ostap-savchuk",
+        "sanzhar-zhunusov",
+        "grady-sutton",
+        "anan-srisuk",
+        "chaiwat-chaiyaphum",
+        "dwayne-pruitt",
+        "terrell-langston",
+        "zakhar-sokolov",
+        "gerardo-mendoza",
+        "ostap-shevchuk",
         "anan-inthasorn"
       ]
     },
@@ -14,36 +33,104 @@
       "division": "middle",
       "champion": "abel-navarrete",
       "ranking": [
-        "ulugbek-nazarov",
-        "ramon"
+        "kirill-kovrigin",
+        "diego-escobedo",
+        "wesley-langston",
+        "emilio-zamudio",
+        "daisuke-aoyagi",
+        "crisanto-tolentino",
+        "thanawat-saetang",
+        "corey-booker",
+        "sipho-botha",
+        "naoki-nishikawa",
+        "romeo-ocampo",
+        "alonso-barrientos",
+        "travis-dalton",
+        "connor-kinnear",
+        "ramiro-lozano",
+        "reece-hargreaves",
+        "ramon",
+        "kirill-shirokov",
+        "hayden-fonoti",
+        "jonas-steinbach"
       ]
     },
     {
       "division": "lightheavy",
-      "champion": "sipho-van-wyk",
+      "champion": "ramiro-escobedo",
       "ranking": [
-        "daniyar-seitkali",
-        "albert",
+        "sipho-van-wyk",
+        "yegor-gromov",
         "vikram",
-        "joao"
+        "mandla-khumalo",
+        "bastien-benali",
+        "ramiro-aguilar",
+        "rhys-beddoes",
+        "darragh-costigan",
+        "dwayne-merritt",
+        "joao",
+        "diego-olvera",
+        "renato-manalo",
+        "lukas-albers",
+        "duncan-thackeray",
+        "sota-ishiguro",
+        "tane-wakefield",
+        "ricardo-dela-pena",
+        "otabek-rakhimov",
+        "adama-benali",
+        "daniyar-seitkali"
       ]
     },
     {
       "division": "cruiser",
       "champion": "prasert-rattanakul",
       "ranking": [
-        "ivan-escobedo",
+        "fermin-escobedo",
+        "nurlan-omarov",
+        "wyatt-mercer",
         "yoandry",
-        "gaston"
+        "andre-rhodes",
+        "kittisak-thongdee",
+        "mauricio-aguilar",
+        "lwazi-mabaso",
+        "grady-booker",
+        "fermin-benitez",
+        "emiliano-navarrete",
+        "harvey-kinnear",
+        "abel-olvera",
+        "saul-olvera",
+        "ivan-escobedo",
+        "gaston",
+        "malik-booker",
+        "jamie-thornton",
+        "diego-lozano",
+        "themba-mabaso"
       ]
     },
     {
       "division": "heavy",
       "champion": "mauricio-villegas",
       "ranking": [
-        "marcus",
         "dmitri",
-        "takumi-ishiguro"
+        "marcus",
+        "lautaro-ledesma",
+        "tetsuo-kurosawa",
+        "andre-stroud",
+        "emiliano-cervantes",
+        "rohit-chauhan",
+        "hector-villegas",
+        "wuttichai-chaiyaporn",
+        "takumi-ishiguro",
+        "zakhar-belyakov",
+        "terrell-booker",
+        "takumi-mizushima",
+        "thibault-rousseau",
+        "thanawat-thongdee",
+        "joaquin-zamudio",
+        "lautaro-benitez",
+        "dominic-mabry",
+        "wyatt-whitlock",
+        "takumi-hayami"
       ]
     }
   ]
