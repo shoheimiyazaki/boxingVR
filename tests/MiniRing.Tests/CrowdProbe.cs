@@ -105,6 +105,34 @@ public sealed class CrowdProbe
         }
     }
 
+    /// <summary>
+    /// 選手の体を大きく削った接触の内訳（種 1〜12、30 秒）: 誰の・どの部位を・何が（道具と相手）・どれだけの速さで何セル。骨折・切断の行も出す。
+    /// </summary>
+    [TestMethod]
+    public void RestaurantCrowd_WhatCarves()
+    {
+        var texts = new string[12];
+        Parallel.For(0, texts.Length, s =>
+        {
+            using var game = new BoxingGame(seed: s + 1, corners: BotCatalog.Corners("champion") with { RedBotStyle = BotCatalog.Swarmer, Venue = VenueCatalog.Get("restaurant") });
+            var log = new Diagnostics.HitLog(game);
+            for (var i = 0; i < 30 * 240; i++)
+            {
+                game.Step(default, 1f / 240f);
+                log.Record((i + 1) / 240f);
+            }
+
+            var rows = log.Events.Where(e => e.Victim is "red" or "blue").ToArray();
+            var cut = rows.Where(e => e.Kind == Diagnostics.HitLogKind.Cut && e.RemovedVictim.Length > 0)
+                .GroupBy(e => (e.Victim, e.Part, e.Tool, e.Attacker))
+                .Select(g => (g.Key, Count: g.Count(), Cells: g.Sum(e => e.RemovedVictim.Split(' ').Sum(p => int.Parse(p.Split(':')[1], CultureInfo.InvariantCulture))), Speed: g.Max(e => e.Speed), From: g.Min(e => e.Time), To: g.Max(e => e.Time)))
+                .Where(g => g.Cells > 60).OrderByDescending(g => g.Cells).Take(6);
+            texts[s] = $"seed {s + 1} shots {game.CrowdMinds.Sum(m => m.Shots)} pulls {game.CrowdMinds.Sum(m => m.Pulls)}\n" + string.Join('\n', cut.Select(g => string.Create(CultureInfo.InvariantCulture, $"   {g.Key.Victim} {g.Key.Part} by {g.Key.Tool} of '{g.Key.Attacker}': {g.Cells} cells in {g.Count} steps, up to {g.Speed:0.0} m/s, {g.From:0.0}-{g.To:0.0} s"))
+                .Concat(rows.Where(e => e.Kind is Diagnostics.HitLogKind.Bone or Diagnostics.HitLogKind.Sever).SelectMany(b => rows.Where(e => e.Victim == b.Victim && e.Time > b.Time - 0.6f && e.Time <= b.Time + 0.01f).Select(e => string.Create(CultureInfo.InvariantCulture, $"   {e.Time:0.000} {e.Kind} {e.Attacker} -> {e.Victim} {e.Part} by {e.Tool} {e.Speed:0.0} m/s E {e.Energy:0} removed '{e.RemovedVictim}' crushed '{e.Crushed}' {e.Note}")))));
+        });
+        Console.WriteLine(string.Join('\n', texts));
+    }
+
     /// <summary>店員が転ぶ押しの強さ: 全身へ足す速さ [m/s] ごとに、倒れたか・トレイを放したか。</summary>
     [TestMethod]
     public void RestaurantWaiter_PushToFall()

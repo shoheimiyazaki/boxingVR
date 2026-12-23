@@ -12,6 +12,19 @@ namespace MiniRing.Tests;
 [TestClass]
 public sealed class CrowdMindTests
 {
+    /// <summary>
+    /// 止まって持つ物へ相手がぶつかっても、持つ人は何も打っていない: 腕と体の運動量を乗せる割合は、近づく速さのうち自分が動いた分（歩く店員のトレイに当たった選手の腕が折れていた不具合の再発防止）。
+    /// </summary>
+    [TestMethod]
+    public void HeldThing_CarriesOnlyTheHoldersOwnShareOfTheClosingSpeed()
+    {
+        var to = System.Numerics.Vector3.UnitX;
+        Assert.AreEqual(0f, BoxingGame.OwnShare(default, -5f * to, to), 1e-4f, "止まったトレイへ肘がぶつかった");
+        Assert.AreEqual(1f, BoxingGame.OwnShare(5f * to, default, to), 1e-4f, "止まった相手へ振った");
+        Assert.AreEqual(0.2f, BoxingGame.OwnShare(1f * to, -4f * to, to), 1e-4f, "歩く店員に、相手が 4 倍の速さで来た");
+        Assert.AreEqual(1f, BoxingGame.OwnShare(5f * to, 2f * to, to), 1e-4f, "逃げる相手に追いついた");
+    }
+
     private const float Dt = 1f / 240f;
     private static readonly Vector3[] NoOne = [];
 

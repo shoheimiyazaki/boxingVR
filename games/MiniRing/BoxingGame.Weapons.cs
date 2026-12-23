@@ -2328,7 +2328,7 @@ public sealed partial class BoxingGame
                 + (swinger.SupportOf(swingHand) is { } support ? ArmBehind(swinger, support, struckVelocity, hit.Direction) : 0f);
             if (contactSpeed >= MinimumBlowSpeed)
             {
-                var momentum = hit.Direction * ((bodyMomentum + armMomentum) * KnockbackTransfer);
+                var momentum = hit.Direction * ((bodyMomentum + armMomentum) * KnockbackTransfer * HeldShare(swinger, contactVelocity, struckVelocity, hit.Direction));
                 var push = CarryBody(swinger, victim, part.Body.BodyId, hit.Point, momentum, contactSpeed, contactTwist);
                 _weaponCooldown[weapon] = RehitCooldown;
                 carried = true;

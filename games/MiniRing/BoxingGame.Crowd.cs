@@ -319,6 +319,22 @@ public sealed partial class BoxingGame
     private bool MayPickUp(Fighter self, WeaponKind kind) =>
         Array.IndexOf(_crowd, self) is var k && (k < 0 || (_crowdMinds[k].WantsProp && Weapon.IsProp(kind) && !Weapon.CanTwoHand(kind)));
 
+    /// <summary>
+    /// 会場の人が持つ物の当たりに、持つ人の腕と体の運動量を乗せる割合: 近づく速さのうち、持つ側が動いて出した分。止まって持つトレイに選手が肘をぶつけても、持つ人は何も打っていない
+    /// （トレイそのものとの接触は物理が別に解く）。全部を乗せていた間は、12 試合中 2 試合で、歩く店員のトレイに当たった選手の腕が折れた・落ちた。選手が振る武器は今までどおり 1
+    /// （docs/DEBT.md「会場の NPC と店の物」）。
+    /// </summary>
+    private float HeldShare(Fighter holder, Vector3 held, Vector3 struck, Vector3 direction) =>
+        Array.IndexOf(_crowd, holder) < 0 ? 1f : OwnShare(held, struck, direction);
+
+    /// <summary>近づく速さのうち、持つ物の側が動いて出した割合（0 = 止まった物へ相手がぶつかった、1 = 止まった相手へ物が動いた）。<paramref name="direction"/> は物から相手へ。</summary>
+    internal static float OwnShare(Vector3 held, Vector3 struck, Vector3 direction)
+    {
+        var own = MathF.Max(0f, Vector3.Dot(held, direction));
+        var theirs = MathF.Max(0f, -Vector3.Dot(struck, direction));
+        return own / MathF.Max(1e-4f, own + theirs);
+    }
+
     /// <summary>銃を持つ客の、銃と的の見え方（選手の <see cref="RawArmedSense"/> のうち、得点・相手の武器を除いた分）。</summary>
     private FighterSense GunSenseOf(Fighter npc, Fighter target) =>
         Sense(npc, target) with { Ring = Layout, Terrain = HasRing ? null : Terrain, SelfFirearm = FirearmSenseOf(npc) };
