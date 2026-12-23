@@ -133,7 +133,7 @@ internal sealed record OrgStandings(string Org, string AsOf, string Basis, IRead
         var outside = Divisions.SelectMany(d => d.Ranking.Append(d.Champion)).OfType<string>().Count(id => MiniRing.Characters.CharacterRoster.All.All(c => c.Id != id));
         if (outside > 0)
         {
-            throw new InvalidOperationException($"{command} は名簿の選手だけで席を決め直すので使えません（今の席に、名簿に無い選手が {outside} 人います）。rankleague を使ってください（docs/RANKING.md）。");
+            throw new ArgumentException($"{command} は名簿の選手だけで席を決め直すので使えません（今の席に、名簿に無い選手が {outside} 人います）。rankleague を使ってください（docs/RANKING.md）。");
         }
     }
 

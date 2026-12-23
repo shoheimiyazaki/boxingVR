@@ -125,8 +125,8 @@ public class RankingTests
         var roster = OrgStandings.Of(org).WithSeat(stand with { Champion = "jin", Ranking = ["konrad"] });
         roster.RequireRosterOnly("rankings");
         var outsider = RankedPool.Ids[0];
-        Assert.ThrowsExactly<InvalidOperationException>(() => roster.WithSeat(stand with { Champion = outsider, Ranking = ["konrad"] }).RequireRosterOnly("rankings"));
-        Assert.ThrowsExactly<InvalidOperationException>(() => roster.WithSeat(stand with { Champion = "jin", Ranking = [outsider] }).RequireRosterOnly("rankings"));
+        Assert.ThrowsExactly<ArgumentException>(() => roster.WithSeat(stand with { Champion = outsider, Ranking = ["konrad"] }).RequireRosterOnly("rankings"));
+        Assert.ThrowsExactly<ArgumentException>(() => roster.WithSeat(stand with { Champion = "jin", Ranking = [outsider] }).RequireRosterOnly("rankings"));
     }
 
     [TestMethod]
