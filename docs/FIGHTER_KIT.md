@@ -50,7 +50,7 @@ AI エージェントがファイター（キャラクター）を **作る・�
 | `face` | | 顔の部品の重み `parts.{部位}.{部品 id: 重み}`・`values`（顔の値）・`skin`・`hair`・`iris`。無ければ id と look から決まる |
 | `body.build` | ○ | `height`・`arms`・`legs`・`muscle`（基準の体の比、0.6〜1.5）・`fourLegged`（四足）・`extraLegPairs`（四足だけ 0〜2）。**強さはここから** |
 | `body.wear` | ○ | glove・none・knuckles・katar・gauntlet・tonfa・shield・sickle-claw |
-| `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat・custom（`weapon/` の武器。`weapon/` があるのに custom でない、またはその逆は断る） |
+| `body.weapon` | | null・katana・longsword・ironSword・club・staff・jo・bat・`catalog:<id>`（武器カタログの 120 本、[WEAPON_CATALOG.md](WEAPON_CATALOG.md)）・custom（`weapon/` の武器。`weapon/` があるのに custom でない、またはその逆は断る） |
 | `body.oneHanded` | | `true` で刀・ロングソードを片手持ち（左手は空けて腰の後ろ。型は片手の型）。**`"format": 2` が要る**。刀・ロングソード以外に付けると断る |
 | `body.conditions`・`body.tissues` | | 体の状態の束（heart-failure・osteoporosis・trained-heart）と組織ごとの係数（docs/plans/BODY_CONDITION_PLAN.md） |
 | `textbook` | ○ | 教科書: boxer・outboxer・swarmer・counter・slugger・jabber・champion-v1・champion・karate・taekwondo・muaythai・tonfa・jujutsu |
