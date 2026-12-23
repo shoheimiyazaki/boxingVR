@@ -20,10 +20,35 @@ internal static class WeaponMoveDrill
     private const float Dt = 1f / 240f, Limit = 10f, After = 0.3f;
     private const string BodyId = "jin", TargetId = "yoandry";
 
+    /// <summary>
+    /// 教科書を変えずに試す値（調べ物用）: <c>--lag</c>・<c>--lead</c>（<see cref="Motion.SwingPacing"/> の、経路の上の遅れを待たない時間と区間）と
+    /// <c>--tempo</c>（型の時計の倍率、<see cref="Motion.FormTune.Tempo"/>）。null は教科書のまま。
+    /// </summary>
+    private sealed record Trying(float? Lag, float? Lead, float? Tempo)
+    {
+        private static readonly string[] Names = ["lag", "lead", "tempo"];
+
+        public static Trying From(Options o) => new(Value(o, "lag"), Value(o, "lead"), Value(o, "tempo"));
+
+        private static float? Value(Options o, string name) => o.Get(name) is null ? null : o.Float(name, 0f, min: 0f);
+
+        /// <summary>子のプロセスへ渡す引数。</summary>
+        public static IEnumerable<string> Args(Options o) => Names.Where(n => o.Get(n) is not null).SelectMany(n => new[] { "--" + n, o.Get(n)! });
+
+        public WeaponStyle On(WeaponStyle style, string move) => style with
+        {
+            Pacing = style.Pacing is { } p ? p with { Lag = Lag ?? p.Lag, Lead = Lead ?? p.Lead } : null,
+            Forms = Tempo is { } tempo ? new Dictionary<string, Motion.FormTune> { [move] = new(Tempo: tempo) } : style.Forms,
+        };
+    }
+
+    private static Trying _trying = new(null, null, null);
+
     /// <summary><paramref name="ids"/> の武器 × その種類の技を、子のプロセス <c>--workers</c> 本に分けて測る（<c>--shard</c> は子の側）。</summary>
     public static int Run(IReadOnlyList<string> ids, Options o)
     {
         var jobs = Jobs(ids, o.Get("move"));
+        _trying = Trying.From(o);
 
         var seeds = o.Int("bouts", 2, min: 1);
         if (o.Get("video") is { } video)
@@ -48,7 +73,7 @@ internal static class WeaponMoveDrill
         var trials = Workers(ids, o, Math.Min(o.Int("workers", 1, min: 1), jobs.Count)).OrderBy(t => t.Weapon, StringComparer.Ordinal).ThenBy(t => t.Move, StringComparer.Ordinal).ToList();
         var sb = new StringBuilder();
         sb.AppendLine(CultureInfo.InvariantCulture, $"武器の種類ごとの技（{PhysicsVersions.Label}、種 1〜{seeds}、立つ相手へ 1 回ずつ）").AppendLine();
-        sb.AppendLine("| 武器 | 技 | 名前 | 間合い [m] | 出した | 当たった | 部位 | 速さ [m/s] | 運動量 [N·s] | 壊したセル | 自分を削った | 武器を失った | 始めた距離 [m] | いちばん寄った [m] | 先と胸の隙間 [m] | 技の長さ [s] | 型の長さ [s] | 先の最速 実際 / 目標 [m/s] | 当たる時の軸まわりのずれ [°] | 当たった所（握り 0・先 1）× 速さ × 刃筋の角 [°] | 捨てた |");
+        sb.AppendLine("| 武器 | 技 | 名前 | 間合い [m] | 出した | 当たった | 部位 | 速さ [m/s] | 運動量 [N·s] | 壊したセル | 自分を削った | 武器を失った | 始めた距離 [m] | いちばん寄った [m] | 先と胸の隙間 [m] | 技の長さ [s] | 型の長さ [s] | 最初の当たりまでの先の最速 実際 / 目標 [m/s] | 当たる時の軸まわりのずれ [°] | 当たった所（握り 0・先 1）× 速さ × 刃筋の角 [°] | 捨てた |");
         sb.AppendLine("|---|---|---|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|");
         foreach (var t in trials)
         {
@@ -87,6 +112,7 @@ internal static class WeaponMoveDrill
                     args.AddRange(["--move", move]);
                 }
 
+                args.AddRange(Trying.Args(o));
                 return (Process: Process.Start(Circuit.CircuitLeague.ChildProcess([.. args])) ?? throw new InvalidOperationException("子のプロセスを起こせません。"), Output: output);
             }).ToList();
             foreach (var (p, _) in procs)
@@ -117,7 +143,7 @@ internal static class WeaponMoveDrill
         var body = CharacterRoster.Get(BodyId).Build;
         var target = CharacterRoster.Get(TargetId).Build;
         var textbook = WeaponCatalog.Textbook(kind);
-        var style = textbook with
+        var style = _trying.On(textbook, move) with
         {
             Defense = SwordDefense.None,
             // 動かない相手には、振りかぶりながら詰める歩き（SwordLunge.Approach）が止まる幅の手前で止まり、踏み込みを放たずに技を捨てる。詰めてから踏み込ませる。
@@ -157,12 +183,12 @@ internal static class WeaponMoveDrill
                     foreach (var x in Weapon.StrikeEndsX(held.Kind))
                     {
                         var end = pose.Position + System.Numerics.Vector3.Transform(new System.Numerics.Vector3(x, 0f, 0f), pose.Orientation);
-                        tipSpeed = lastTips.TryGetValue(x, out var was) ? MathF.Max(tipSpeed, (end - was).Length() / Dt) : tipSpeed;
+                        tipSpeed = hits.Count == 0 && lastTips.TryGetValue(x, out var was) ? MathF.Max(tipSpeed, (end - was).Length() / Dt) : tipSpeed;
                         lastTips[x] = end;
                         if (command.Orientation is { } q)
                         {
                             var asked = me.Frame.LocalToWorld(command.TargetLocal + System.Numerics.Vector3.Transform(new System.Numerics.Vector3(x, 0f, 0f) - Weapon.GripOf(held.Kind), q));
-                            askedSpeed = lastAsked.TryGetValue(x, out var before) ? MathF.Max(askedSpeed, (asked - before).Length() / Dt) : askedSpeed;
+                            askedSpeed = hits.Count == 0 && lastAsked.TryGetValue(x, out var before) ? MathF.Max(askedSpeed, (asked - before).Length() / Dt) : askedSpeed;
                             lastAsked[x] = asked;
                             if (hits.Count > 0 && float.IsNaN(rollError))
                             {
