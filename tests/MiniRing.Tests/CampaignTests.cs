@@ -109,7 +109,7 @@ public sealed class CampaignTests
         // 計量のない団体（WVC・VFC）は体重を発表するだけで弾かない。
         Assert.IsFalse(Organizations.Get("wvc").Entry.WeighIn);
         Assert.IsTrue(Organizations.Get("ivf").Entry.WeighIn);
-        Assert.IsNull(CampaignLadder.Check(CampaignEvents.Get("wvc-rookie"), BoxerOfWeight(150), CharacterRoster.All).Reason);
+        Assert.IsNull(CampaignLadder.Check(CampaignEvents.Get("wvc-rookie-boxing"), BoxerOfWeight(150), CharacterRoster.All).Reason);
     }
 
     [TestMethod]
@@ -130,7 +130,7 @@ public sealed class CampaignTests
         var division = Organizations.Get("ivf").DivisionOf(boxer.WeightKg).Id;
         var third = WithBouts(boxer, "wvc", "open", wins: 2, losses: 1); // 次が 4 戦目
         var fourth = WithBouts(third, "vfc", "open", wins: 1);            // 次が 5 戦目
-        foreach (var id in new[] { $"ivf-rookie-{division}", "wvc-rookie" })
+        foreach (var id in new[] { $"ivf-rookie-{division}", "wvc-rookie-boxing" })
         {
             var ev = CampaignEvents.Get(id);
             Assert.IsNull(CampaignLadder.Check(ev, third, CharacterRoster.All).Reason, $"{id}: the 4th pro bout is still a rookie bout");
@@ -154,7 +154,7 @@ public sealed class CampaignTests
         Assert.IsNotNull(CampaignLadder.Check(ranking, WithBouts(boxer, "ivf", other, wins: 3), CharacterRoster.All).Reason, "wins in another division do not count");
         Assert.IsNotNull(CampaignLadder.Check(ranking, WithBouts(boxer, "wvc", "open", wins: 3), CharacterRoster.All).Reason, "wins in another org do not count");
 
-        var wvc = CampaignEvents.Get("wvc-ranking");
+        var wvc = CampaignEvents.Get("wvc-ranking-boxing");
         Assert.IsNotNull(CampaignLadder.Check(wvc, WithBouts(boxer, "ivf", division, wins: 2), CharacterRoster.All).Reason);
         Assert.IsNull(CampaignLadder.Check(wvc, WithBouts(boxer, "ivf", division, wins: 3), CharacterRoster.All).Reason, "WVC counts pro wins anywhere");
 
@@ -276,7 +276,7 @@ public sealed class CampaignTests
             Assert.IsFalse(CharacterRoster.All.Any(r => r.Id == a.Id || r.Id == b.Id || r.Id == c.Id), "boxers never collide with the fictional roster");
             Assert.AreEqual("細い人", b.Character.Name);
 
-            var entry = CampaignLadder.Check(CampaignEvents.Get("wvc-rookie"), a, CharacterRoster.All).Entry!;
+            var entry = CampaignLadder.Check(CampaignEvents.Get("wvc-rookie-boxing"), a, CharacterRoster.All).Entry!;
             var played = a.AfterBout(entry, BoutResult.Win, finish: true, weapon: MiniRing.Weapons.WeaponKind.Katana).ChangeWeight(a.WeightKg - 2);
             store.Save(played);
 
@@ -317,7 +317,7 @@ public sealed class CampaignTests
         var expanded = CampaignEvents.FromJson("""{ "events": [ { "id": "x", "name": "X {division}", "org": "ivf", "tier": "rookie", "record": { "scope": "career", "maxBouts": 4 } } ] }""");
         Assert.AreEqual(Organizations.Get("ivf").Divisions.Count, expanded.Count);
         Assert.AreEqual("X ヘビー級", expanded[^1].Name);
-        Assert.AreEqual(3 + (3 * Organizations.Get("ivf").Divisions.Count) + 3, CampaignEvents.All.Count);
+        Assert.AreEqual(Organizations.All.Values.Sum(o => 3 * o.Divisions.Count), CampaignEvents.All.Count);
     }
 
     /// <summary>既定の置き場は LocalApplicationData の下のゲームのフォルダー（作業フォルダーでない）。</summary>

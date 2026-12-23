@@ -157,6 +157,22 @@ public sealed class MenuPagesVisualTests
             Render(renderer, menu, "ladder_08_scrolled.png");
         }
 
+        // 部門に分かれた団体と剣道の順位表（出られる挑戦者で開く）。
+        foreach (var (who, org, division, name) in new[] { ("dmitri", "wvc", "boxing", "ladder_09_wvc_boxing.png"), ("taeyun", "wvc", "mma", "ladder_10_wvc_mma.png"), ("jin", "vkf", "open", "ladder_11_vkf.png") })
+        {
+            menu.Handle(new MenuInput(Cancel: true));
+            menu.Handle(new MenuInput(Cancel: true));
+            Assert.AreEqual(MenuPage.Challenger, menu.State.Page);
+            for (var i = 0; i < menu.State.Challengers.Count && menu.State.Challengers[menu.State.ChallengerIndex].Id != who; i++) { menu.Handle(Move(y: 1)); }
+            Assert.AreEqual(who, menu.State.Challengers[menu.State.ChallengerIndex].Id);
+            menu.Handle(new MenuInput(Confirm: true));
+            for (var i = 0; i < 10 && !(menu.State.LadderOrg.Id == org && (menu.State.LadderOrg.Section?.Id ?? "open") == division); i++) { menu.Handle(Move(y: 1)); }
+            menu.Handle(new MenuInput(Confirm: true));
+            Assert.AreEqual(MenuPage.Ladder, menu.State.Page, $"{who} enters {org} {division}");
+            for (var i = 0; i < 12; i++) { menu.Handle(Move(x: -1)); } // 先頭（王者）から見せる
+            Render(renderer, menu, name);
+        }
+
         Assert.IsEmpty(Unfit.Where(u => u.StartsWith("ladder_", StringComparison.Ordinal)), string.Join("\n", Unfit));
     }
 
@@ -348,7 +364,7 @@ public sealed class MenuPagesVisualTests
         menu.State.Celebrate([
             new CampaignCard.Result(rookie.Name, MiniRing.Arena.Campaign.BoutResult.Win, true, menu.State.Roster[3].HudName, (3, 0, 0), (4, 0, 0), "5 位 → 1 位で挑戦: " + rookie.Name),
             new CampaignCard.RankUp($"IVF {ivf.DivisionOf(fresh.WeightKg).Name}", 12, 8, menu.State.Roster[4].HudName),
-            new CampaignCard.Unlocked([rookie, MiniRing.Arena.Campaign.CampaignEvents.Get("wvc-ranking")]),
+            new CampaignCard.Unlocked([rookie, MiniRing.Arena.Campaign.CampaignEvents.Get("wvc-ranking-boxing")]),
             new CampaignCard.Title($"IVF {ivf.DivisionOf(fresh.WeightKg).Name}", menu.State.Roster[5].HudName, false),
             new CampaignCard.Result(rookie.Name, MiniRing.Arena.Campaign.BoutResult.Loss, false, menu.State.Roster[6].HudName, (4, 0, 0), (4, 1, 0), "あと 1 勝で開く: WVC ランキング戦"),
         ]);
