@@ -42,7 +42,10 @@ public sealed class CharacterFileTests
         {
             Assert.IsTrue(c.Education.Style.All(p => allowed.Contains(p.Key)), c.Id);
             Assert.AreEqual(0, c.Education.Vs.Count, c.Id);
-            Assert.AreEqual("generated", c.Record.Single()["kind"]!.GetValue<string>(), c.Id);
+            // 生成の 1 行は必ず残る。鍛えて採った教育の値は kind: education の行（種と結果）を足す（2026-12-23、andre-bishop の手数、docs/BOT_PDCA.md）。
+            var kinds = c.Record.Select(r => r["kind"]!.GetValue<string>()).ToList();
+            Assert.AreEqual(1, kinds.Count(k => k == "generated"), c.Id);
+            Assert.IsTrue(kinds.All(k => k is "generated" or "education"), $"{c.Id}: {string.Join(",", kinds)}");
         }
 
         Assert.HasCount(13, CharacterRoster.Countries.Keys.Where(k => all.Any(c => c.Country.Id == k)).ToList());
