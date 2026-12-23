@@ -74,6 +74,15 @@ public sealed class CornerClearanceTests
                 var axis = new Vector2(across.X, across.Z) / gap;
                 var reach = red.Max(q => Vector2.Dot(q, axis)) + blue.Max(q => -Vector2.Dot(q, axis));
                 Console.WriteLine($"{c.Id,-8} {layout.Shape,-11} {layout.Size:0.00} m: pelvis gap {gap:0.00} m, outlines reach {reach:0.00} m toward each other");
+                var behind = red.Max(q => -Vector2.Dot(q, axis)) + blue.Max(q => Vector2.Dot(q, axis));
+                if (reach + behind > layout.Size - (2f * (layout.BoundaryInset + RingLayout.CornerClearance)))
+                {
+                    // 2 人の輪郭の奥行きの和が場の幅より大きければ、向き合って重ならずに立てる所は無い（上の FitsInside と同じ幾何の事実）。六尺棒を端で握る構え
+                    // （前へ 1.6 m、2026-12-24）どうしは素手の檻（3.66 m）に収まらない。武器の試合の場では収まることを確かめる。
+                    Assert.IsTrue(layout == RingLayout.Cage || layout == RingLayout.Boxing, $"{c.Id} in the {layout.Shape} {layout.Size} m: two of them fit in the arenas for weapons");
+                    continue;
+                }
+
                 Assert.IsGreaterThan(reach, gap, $"{c.Id} in the {layout.Shape} {layout.Size} m: the two outlines start apart");
             }
         }
