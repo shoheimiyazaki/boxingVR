@@ -47,7 +47,7 @@ internal sealed partial class MenuView
             var accent = org.Colors.Accent with { W = 1f };
             Box(plate, frame, c, CampaignLayout.OrgSize, selected, accent with { W = 0.6f }, dim: climb is null);
             label(org.LogoText, 44, c.Y - 16, 28, selected ? Gold : climb is null ? Locked : accent);
-            label(org.Name, 140, c.Y - 18, 13, Dim, maxWidth: 456);
+            label(org.Section is { } section ? $"{section.Name}　{org.Name}" : org.Name, 140, c.Y - 18, 13, Dim, maxWidth: 456);
             var text = climb is null ? reason!
                 : $"{climb.Division.Name}・{climb.Rows.Count - 1} 人・今の席 {CampaignLadder.SeatName(climb.Seat)}・挑めるのは {climb.OpenText}";
             label(text, 140, c.Y + 1, 14, climb is null ? Locked : selected ? Gold : Pale, maxWidth: 456);

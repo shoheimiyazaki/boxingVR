@@ -58,6 +58,27 @@ public sealed class FormTuneTests
     }
 
     [TestMethod]
+    public void Yaw_TurnsTheWholePathAroundTheBody_KeepingItsShape()
+    {
+        var men = FormSwordsman.Forms(WeaponKind.Katana).First(f => f.Name == "flow-men");
+        const float Angle = 0.3f;
+        var turned = new FormTune(Yaw: Angle).Apply(men);
+        for (var i = 0; i < men.Frames.Count; i++)
+        {
+            var (a, b) = (men.Frames[i], turned.Frames[i]);
+            Assert.AreEqual(a.Right.Y, b.Right.Y, 1e-5f, "the heights do not change");
+            Assert.AreEqual(a.Blade.Y, b.Blade.Y, 1e-5f, "the blade keeps its pitch");
+            Assert.AreEqual(Vector3Distance(a.Right, a.Left), Vector3Distance(b.Right, b.Left), 1e-4f, "the hands stay as far apart on the hilt");
+            Assert.AreEqual(0f, System.Numerics.Vector3.Dot(b.Blade, b.Edge), 1e-4f, "the edge stays square to the blade");
+            Assert.AreEqual((a.Head, a.Twist, a.Velocity), (b.Head, b.Twist, b.Velocity), "the body and the feet stay");
+        }
+
+        // 正の角は、前を向いた刃を左（+X）へ回す。
+        var forward = men.Frames.First(f => f.Blade.Z > 0.9f);
+        Assert.IsTrue(new FormTune(Yaw: Angle).Apply(men).Frames[men.Frames.ToList().IndexOf(forward)].Blade.X > forward.Blade.X);
+    }
+
+    [TestMethod]
     public void Tempo_KeepsEachStrikeOnTheSameFrame()
     {
         // 的を通る時刻（Strikes）も時計と一緒に縮む: 速くした型でも、打ちは同じフレーム（同じ手の位置）にある。
