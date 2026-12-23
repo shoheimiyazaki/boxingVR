@@ -63,7 +63,8 @@ public readonly record struct CrowdSense(BodyFrame Self, Vector3 SelfCenter, boo
 /// 殴られた・ぶつかられて転んだ・運ぶ物を落とした・自分の皿を払い落とされた。気の強さ（<see cref="VenueExtra.Temper"/>）が危害をどちらへ振るかを決める。目の前の打ち合いの激しさでは動かない。</item>
 /// <item><b>店員</b>（<see cref="VenueExtra.Waiter"/>）: 道の点を往復してトレイを運び、机と人をよけて歩く。危害を受けて腹が立つと、その選手を両手で掴んでもう片方から引きはがす。</item>
 /// <item><b>客</b>（<see cref="VenueExtra.Diner"/>）: 席に掛けて皿と口の間で手を動かし、顔だけ戦いへ向ける。危害を受けて腹が立つと席を立って、その選手を両手で突き飛ばし、近くの皿・コップを投げる。
-/// 怖さが勝てば、席を立って離れる。</item>
+/// 怖さが勝てば、席を立って離れる。拳銃を持つ客（<see cref="VenueExtra.Weapon"/>）は、突き飛ばす代わりに立って撃つ（狙いと引き金は銃のボット <see cref="GunBot"/> と同じ道。数発で気が済む）。
+/// 同じ組（<see cref="VenueExtra.Party"/>）の人が受けた危害は自分の危害。</item>
 /// </list>
 /// 倒れた NPC は起き上がるまで目標を追わず、立ったら続きをする。判断は種も時計も使わない決まった式（§1.6: 時刻は歩の幅の和）。
 /// </summary>
@@ -172,6 +173,8 @@ public sealed class CrowdMind
     private float _itch;
     private float _jostle;
     private int _jostler = -1;
+    private float _dishJostle;
+    private int _dishJostler = -1;
     private int _offender = -1;
     private bool _stood = true;
     private Vector3? _dish;
@@ -269,6 +272,13 @@ public sealed class CrowdMind
         _time += dt;
         _dt = dt;
         Feel(sense, dt);
+        var command = Decide(sense, dt);
+        _carrying &= !(command.Left.LetGo || command.Right.LetGo); // 自分で放した物は、落とされたのではない
+        return command;
+    }
+
+    private FighterCommand Decide(in CrowdSense sense, float dt)
+    {
         if (!sense.Standing)
         {
             End(0f);
@@ -306,7 +316,7 @@ public sealed class CrowdMind
         var near = Nearest(sense);
         if (near >= 0)
         {
-            var touching = Math.Clamp((JostleFar - Flat(sense.Fighters[near] - sense.SelfCenter).Length()) / (JostleFar - JostleNear), 0f, 1f);
+            var touching = Touching(sense.Fighters[near] - sense.SelfCenter);
             _jostle *= MathF.Exp(-dt / JostleSeconds);
             if (touching >= _jostle)
             {
@@ -325,10 +335,21 @@ public sealed class CrowdMind
         _carrying = IsWaiter && sense.Holding;
         Blame(harm, _jostler);
 
-        // 自分の皿を払い落とされた。
+        // 自分の皿を払い落とされた（皿のそばにいた選手のせい。ほかの人が動かした・遠くから物が飛んできたのは、誰のせいとも分からない）。
+        _dishJostle *= MathF.Exp(-dt / JostleSeconds);
+        for (var i = 0; _dish is { } mine && i < sense.Fighters.Count; i++)
+        {
+            var touching = Touching(sense.Fighters[i] - mine);
+            if (touching > 0f && touching >= _dishJostle)
+            {
+                (_dishJostle, _dishJostler) = (touching, i);
+            }
+        }
+
         var ruined = MathF.Max(_ruined, DishMoved(sense));
-        Blame(ruined - _ruined, near);
-        harm += ruined - _ruined;
+        var spilt = (ruined - _ruined) * _dishJostle;
+        Blame(spilt, _dishJostler);
+        harm += spilt;
         _ruined = ruined;
 
         var felt = Math.Clamp(sting + harm, 0f, 1f);
@@ -339,6 +360,9 @@ public sealed class CrowdMind
         _itch = MathF.Min(1f, _itch + (ItchGrudge * Boldness * dt));
         _rest = MathF.Max(0f, _rest - dt);
     }
+
+    /// <summary>選手の胸までの水平のずれから、体か手が触れている度合い（1 = 触れる近さ、0 = 届かない）。</summary>
+    private static float Touching(Vector3 offset) => Math.Clamp((JostleFar - Flat(offset).Length()) / (JostleFar - JostleNear), 0f, 1f);
 
     private void Blame(float harm, int by) => _offender = harm > 0f && by >= 0 ? by : _offender;
 
@@ -478,7 +502,7 @@ public sealed class CrowdMind
 
     /// <summary>
     /// 危害を加えた選手を、その場で狙って撃つ: 銃のボットと同じ実行部（<see cref="GunBot"/>: 狙い・引き金・跳ねの戻し・込め直し・近い相手は銃で押し返す）。足は席と卓の間から動かない。
-    /// 射線に連れや店の人がいる間は引き金を引かない。<see cref="ShotsToSettle"/> 発ごとに気が済み、相手が倒れればやめる。
+    /// 射線に連れや店の人・もう 1 人の選手がいる間は引き金を引かない。<see cref="ShotsToSettle"/> 発ごとに気が済み、相手が倒れればやめる。
     /// </summary>
     private FighterCommand Shoot(in CrowdSense sense, float dt)
     {
@@ -503,26 +527,38 @@ public sealed class CrowdMind
         Face(sense.Fighters[_target] - sense.Self.Origin);
         var command = _gunner!.Read(gun, dt);
         var muzzle = firearm.At(firearm.Spec.Muzzle);
-        var fire = command.Firearm is { } f && OthersClear(sense, muzzle, sense.Fighters[_target]) ? f : (command.Firearm ?? default) with { Trigger = 0f };
+        var fire = command.Firearm is { } f && OthersClear(sense, muzzle, _target) ? f : (command.Firearm ?? default) with { Trigger = 0f };
         return command with { MoveWorld = Vector3.Zero, FaceDirection = _facing, Firearm = fire, Stance = Upright, Gaze = sense.Fighters[_target] };
     }
 
-    /// <summary>銃口から的までの線の近く（<see cref="PersonWidth"/>）に、店の人がいないか。</summary>
-    private static bool OthersClear(in CrowdSense sense, Vector3 from, Vector3 to)
+    /// <summary>銃口から的（選手の番号 <paramref name="target"/>）までの線の近く（<see cref="PersonWidth"/>）に、店の人も、ほかの選手もいないか。</summary>
+    internal static bool OthersClear(in CrowdSense sense, Vector3 from, int target)
     {
-        var way = to - from;
-        var length = way.Length();
-        for (var i = 0; i < sense.Others.Count && length > 1e-3f; i++)
+        var way = sense.Fighters[target] - from;
+        for (var i = 0; i < sense.Others.Count; i++)
         {
-            var other = sense.Others[i] - from;
-            var along = Vector3.Dot(other, way) / length;
-            if (along > 0f && along < length && Flat(other - (way * (along / length))).Length() < PersonWidth)
+            if (InTheWay(sense.Others[i] - from, way))
+            {
+                return false;
+            }
+        }
+
+        for (var i = 0; i < sense.Fighters.Count; i++)
+        {
+            if (i != target && InTheWay(sense.Fighters[i] - from, way))
             {
                 return false;
             }
         }
 
         return true;
+    }
+
+    private static bool InTheWay(Vector3 person, Vector3 way)
+    {
+        var length = way.Length();
+        var along = length > 1e-3f ? Vector3.Dot(person, way) / length : 0f;
+        return along > 0f && along < length && Flat(person - (way * (along / length))).Length() < PersonWidth;
     }
 
     /// <summary>射線から人の中心までの、撃たない近さ [m]（肩幅の半分と、散らばり）。</summary>

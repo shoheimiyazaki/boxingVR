@@ -29,6 +29,11 @@ public sealed record Clothes(string Shirt = "#f2f2ee", string Trousers = "#1b1b2
     /// <summary>色の書き方の検査（読んだ会場のファイルを試合へ渡す前に呼ぶ）。</summary>
     public Clothes Validate()
     {
+        if (Shirt is null || Trousers is null || Shoes is null)
+        {
+            throw new ArgumentException("服の Shirt・Trousers・Shoes は null にできません。");
+        }
+
         foreach (var color in new[] { Shirt, Trousers, Shoes, Jacket, Vest, Stripes, Tie, Bow, Chain, Apron, Belt, Shades, Scar })
         {
             if (color is not null)

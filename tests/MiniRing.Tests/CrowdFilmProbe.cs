@@ -96,11 +96,11 @@ public sealed class CrowdFilmProbe
                 {
                     var (npc, mind) = (game.Crowd[k], game.CrowdMinds[k]);
                     return string.Create(CultureInfo.InvariantCulture, $"{npc.State.ToString()[0]} {mind.Act} bold {mind.Boldness:0.00} shots {mind.Shots} gun {npc.Wields(BoxingGame.WeaponHand)} hip {npc.PelvisPosition.Y - game.Ring.SurfaceHeight:0.00}");
-                })) + $" || red {game.Player.State} dmg {game.Player.Condition.TotalDamage:0.0} dead {game.Player.IsDead} blue {game.Cpu.State} {game.Cpu.Condition.TotalDamage:0.0}");
+                })) + $" || red {game.Player.State} blood lost {game.Player.BloodLoss:0.000} breath {game.Player.LungFunction:0.00} mind {game.Player.Consciousness:0.00} dmg {game.Player.Condition.TotalDamage:0.0} dead {game.Player.IsDead} blue {game.Cpu.State} {game.Cpu.Condition.TotalDamage:0.0}");
             }
 
             var mid = (game.Crowd[who[0]].CenterOfMass + game.Crowd[who[1]].CenterOfMass) * 0.5f;
-            return (mid + new Vector3(F(Env("FILM_SIDE", "1.4")), 0.5f, -F(Env("FILM_AWAY", "2.6"))), mid + new Vector3(0f, 0.1f, 0f));
+            return (mid + new Vector3(F(Env("FILM_SIDE", "1.4")), 0.5f, -F(Env("FILM_AWAY", "2.6"))), mid + new Vector3(0f, 0.1f, 0f) + (F(Env("FILM_LOOK", "0")) * (game.Player.CenterOfMass - mid)));
         });
     }
 

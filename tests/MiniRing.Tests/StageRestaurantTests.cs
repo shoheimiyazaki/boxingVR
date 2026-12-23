@@ -206,7 +206,9 @@ public sealed class StageRestaurantTests
     /// 銃を持つ一組は、危害を受けるまで席で食べている（銃は手の中・引き金は引かない）。片方が殴られると 2 人とも席を立ち、殴った選手を撃つ。もう 1 人の選手は狙わない。
     /// </summary>
     [TestMethod]
-    public void ArmedPair_NeverShootsUnharmed_AndShootsTheOneWhoHitEither()
+    [DataRow(0)]
+    [DataRow(1)]
+    public void ArmedPair_NeverShootsUnharmed_AndShootsTheOneWhoHitEither(int by)
     {
         var venue = VenueCatalog.Get("restaurant");
         venue = venue with { Crowd = [.. venue.Crowd!.Where(c => c.Party is not null)] };
@@ -220,7 +222,7 @@ public sealed class StageRestaurantTests
 
         Assert.IsTrue(game.CrowdMinds.All(m => m.Seated), "席で食べている");
         Assert.IsTrue(game.Crowd.All(c => c.Wields(BoxingGame.WeaponHand)), "銃は手の中");
-        CrowdFilmProbe.Harm(game, npc: 0, by: 0, damage: 6f);
+        CrowdFilmProbe.Harm(game, npc: 0, by: by, damage: 6f);
         var hits = new List<Fighter>();
         for (var i = 0; i < 6 * 60; i++)
         {
@@ -229,8 +231,35 @@ public sealed class StageRestaurantTests
         }
 
         Assert.IsTrue(game.CrowdMinds.All(m => m is { Seated: false, Shots: > 0 }), "殴られた人も連れも、立って撃つ");
-        Assert.Contains(game.Player, hits, "殴った選手に当たる");
-        Assert.DoesNotContain(game.Cpu, hits, "殴っていない選手には当てない");
+        Assert.Contains(by == 0 ? game.Player : game.Cpu, hits, "殴った選手に当たる");
+        Assert.DoesNotContain(by == 0 ? game.Cpu : game.Player, hits, "殴っていない選手には当てない");
+    }
+
+    /// <summary>連れが殺されれば残った 1 人が怒り、その怒りは一度きりで、時間とともに冷める（死んだ人の頭が最後の危害を伝え続けない）。</summary>
+    [TestMethod]
+    public void KilledPartner_AngersTheOther_Once()
+    {
+        var venue = VenueCatalog.Get("restaurant");
+        venue = venue with { Crowd = [.. venue.Crowd!.Where(c => c.Party is not null).Select(c => c with { Weapon = null })] };
+        using var game = new BoxingGame(corners: new BoxingCorners("a", _ => new StandGuard(), _ => new StandGuard(), Venue: venue));
+        game.Step(default, 1f / 60f);
+        CrowdFilmProbe.Harm(game, npc: 0, by: 0, damage: 6f);
+        game.Step(default, 1f / 240f);
+        game.Crowd[0].Die("test");
+        CrowdFilmProbe.Harm(game, npc: 0, by: 0, damage: 6f); // 致命の一撃そのもの
+        for (var i = 0; i < 30; i++)
+        {
+            game.Step(default, 1f / 60f);
+        }
+
+        var angry = game.CrowdMinds[1].Grudge;
+        Assert.IsGreaterThan(0.3f, angry, "連れを殺されて怒る");
+        for (var i = 0; i < 5 * 60; i++)
+        {
+            game.Step(default, 1f / 60f);
+        }
+
+        Assert.IsLessThan(angry, game.CrowdMinds[1].Grudge, "新しい危害が無ければ冷める");
     }
 
     /// <summary>会場の人は 1 人ずつ違う体格・顔・服で、体の重さも体格のとおり違う（見た目と体が同じ箱から出る）。</summary>
@@ -247,6 +276,7 @@ public sealed class StageRestaurantTests
     /// <summary>服の色の綴りの誤り・持てない武器・知らない顔の部品は、会場を読むときに誤りにする。</summary>
     [TestMethod]
     [DataRow("\"Look\": {\"Clothes\": {\"Shirt\": \"red\"}}")]
+    [DataRow("\"Look\": {\"Clothes\": {\"Shirt\": null}}")]
     [DataRow("\"Look\": {\"Muscle\": 9}")]
     [DataRow("\"Look\": {\"Face\": {\"parts\": {\"hair\": {\"hair.99\": 1}}}}")]
     [DataRow("\"Weapon\": \"shotgun\"")]

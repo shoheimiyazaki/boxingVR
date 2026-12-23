@@ -122,11 +122,6 @@ public sealed partial class BoxingGame
             AddTargets(fighter);
         }
 
-        foreach (var npc in _crowd)
-        {
-            AddTargets(npc);
-        }
-
         foreach (var weapon in _weapons)
         {
             foreach (var grid in weapon.Grids)

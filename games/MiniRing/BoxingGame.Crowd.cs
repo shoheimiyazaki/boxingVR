@@ -256,13 +256,16 @@ public sealed partial class BoxingGame
             var mind = _crowdMinds[k];
             // 掴みに行く間は、近い人が入れ替わっても頭が決めた人のまま（違う人を掴むと、引きはがす向きが逆になる）。
             var other = gripping && _crowdGrips[k] is { } gripped ? gripped
-                : mind is { Act: CrowdAct.PullApart or CrowdAct.Shoot, Target: >= 0 and var aim } ? _fighters[aim] : NearestFighter(npc);
+                : mind is { Act: CrowdAct.PullApart or CrowdAct.Shoot, Target: >= 0 and var aim } ? _fighters[aim]
+                : mind is { Role.Weapon: not null, Offender: >= 0 and var foe } ? _fighters[foe] : NearestFighter(npc);
             _crowdGrips[k] = other;
             var sense = new CrowdSense(npc.Frame, npc.CenterOfMass, npc.State == FighterState.Standing && !npc.IsDead, npc.ArmReach, holding,
                 _crowdFighters, _crowdFighterVelocities, _crowdOthers, _crowdHurt[k].Sum, _crowdHurt[k].By, _crowdTables, _crowdDishes, _crowdFightersUp,
                 mind.Act == CrowdAct.PullApart ? GrappleSenseOf(npc, other) : null, SeatOf(other), mind.WantsProp ? PropSenseOf(npc, oneHanded: true) : null, npc.IsSeated,
                 mind.Role.Weapon is not null ? GunSenseOf(npc, other) : null);
-            var command = npc.IsDead ? HoldCommand(npc, Player) : mind.Read(sense, dt);
+            // 死んだ人の頭も読む（体は動かさない）: 受けた危害の量がこの歩の分に進むので、致命の一撃も同じ組の人へ伝わり、その後は 0 に戻る。
+            var wish = mind.Read(sense, dt);
+            var command = npc.IsDead ? HoldCommand(npc, Player) : wish;
             Drive(npc, other, command, dt);
         }
 
@@ -337,7 +340,7 @@ public sealed partial class BoxingGame
 
     /// <summary>銃を持つ客の、銃と的の見え方（選手の <see cref="RawArmedSense"/> のうち、得点・相手の武器を除いた分）。</summary>
     private FighterSense GunSenseOf(Fighter npc, Fighter target) =>
-        Sense(npc, target) with { Ring = Layout, Terrain = HasRing ? null : Terrain, SelfFirearm = FirearmSenseOf(npc) };
+        Sense(npc, target) with { Ring = Layout, Terrain = HasRing ? null : Terrain, SelfFirearm = FirearmSenseOf(npc, target) };
 
     /// <summary>NPC にいちばん近い選手（掴みの相手・目の向きの相手）。</summary>
     private Fighter NearestFighter(Fighter npc)

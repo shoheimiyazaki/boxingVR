@@ -1,3 +1,4 @@
+using Aigis.Physics;
 using System.Numerics;
 
 namespace MiniRing;
@@ -28,6 +29,8 @@ public sealed partial class Fighter
     private float _seatLoad;
 
     private readonly int[] _seatParts = new int[3];
+    private readonly List<ContactForce> _seatContacts = [];
+    private readonly HashSet<int> _seatSeen = [];
 
     /// <summary>首のサーボの目標を、見る点へ向けているか（やめた歩に元へ戻す）。</summary>
     private bool _gazing;
@@ -114,7 +117,8 @@ public sealed partial class Fighter
         }
 
         (_seatParts[0], _seatParts[1], _seatParts[2]) = (Parts.Pelvis, Parts.LeftThigh, Parts.RightThigh);
-        foreach (var contact in _world.ContactForcesOn(_seatParts))
+        _world.GatherContactForces(_seatParts, _seatContacts, _seatSeen);
+        foreach (var contact in _seatContacts)
         {
             var own = Array.IndexOf(_seatParts, contact.A) >= 0;
             var up = own ? contact.Impulse.Y : -contact.Impulse.Y;

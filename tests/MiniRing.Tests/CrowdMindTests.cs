@@ -201,6 +201,8 @@ public sealed class CrowdMindTests
         var upset = After(_ => Sense(Vector3.Zero, near, Still) with { Dishes = thrown });
         Assert.IsFalse(upset.Seated, "皿を払い落とされて立つ");
         Assert.IsGreaterThan(0.3f, upset.Boldness);
+        var bystander = After(_ => Sense(Vector3.Zero, far, Still) with { Dishes = thrown });
+        Assert.AreEqual(0f, bystander.Grudge, "皿のそばに誰もいなければ（隣の客が取った・物が飛んできた）、遠くの選手のせいにしない");
         var knocked = Mind(Guest);
         _ = Run(knocked, Sense(Vector3.Zero, near, Still), 0.1f);
         _ = Run(knocked, Sense(Vector3.Zero, near, Still, standing: false), 0.1f);
@@ -263,6 +265,36 @@ public sealed class CrowdMindTests
         _ = Run(clumsy, Sense(Vector3.Zero, far, Still, holding: true), 0.5f);
         _ = Run(clumsy, Sense(Vector3.Zero, far, Still), 1f);
         Assert.AreEqual(CrowdAct.Station, clumsy.Act, "自分で落としたのなら誰も掴まない");
+    }
+
+    /// <summary>射線の確認は、店の人だけでなく、もう 1 人の選手も見る（危害を加えていない選手を撃たない）。的の後ろの人・脇の人は妨げない。</summary>
+    [TestMethod]
+    public void LineOfFire_IsBlockedByAnyoneButTheTarget()
+    {
+        var muzzle = new Vector3(0f, 1.3f, 0f);
+        bool Clear(Vector3 rival, params Vector3[] others) =>
+            CrowdMind.OthersClear(Sense(Vector3.Zero, [rival, new Vector3(0f, 1.3f, 3f)], Still, others), muzzle, 1);
+        Assert.IsFalse(Clear(new(0.1f, 1.3f, 2f)), "間にもう 1 人の選手");
+        Assert.IsFalse(Clear(new(2f, 1.3f, 2f), new Vector3(0f, 1f, 1f)), "間に店の人");
+        Assert.IsTrue(Clear(new(1f, 1.3f, 2f)), "脇");
+        Assert.IsTrue(Clear(new(0f, 1.3f, 4f)), "的の後ろ");
+    }
+
+    /// <summary>自分でトレイを放して掴みに行くのは「落とされた」に数えない（同じ危害を 2 度怒らない・そばにいた別の選手のせいにしない）。</summary>
+    [TestMethod]
+    public void Waiter_WhoLetsGoOfTheTray_BlamesNoOneForIt()
+    {
+        var mind = Mind(new VenueExtra(VenueExtra.Waiter, [0f, 0f, 0f], [[0f, 0f], [0f, -3f]], Temper: 0.8f));
+        Vector3[] fighters = [new(0f, 1.3f, 0.7f), new(0f, 1.3f, 1.6f)]; // 0 が触れる近さ、殴ったのは 1
+        _ = Run(mind, Sense(Vector3.Zero, fighters, Still, holding: true), 0.5f);
+        var hit = Sense(Vector3.Zero, fighters, Still, holding: true) with { Hurt = 6f, HurtBy = 1 };
+        var command = Run(mind, hit, 0.05f);
+        Assert.AreEqual(CrowdAct.PullApart, mind.Act);
+        Assert.IsTrue(command.Left.LetGo, "両手で掴むためにトレイを放す");
+        var angry = mind.Grudge;
+        _ = mind.Read(hit with { Holding = false }, Dt);
+        Assert.AreEqual(1, mind.Offender, "そばにいた 0 のせいにしない");
+        Assert.IsLessThanOrEqualTo(angry, mind.Grudge);
     }
 
     /// <summary>腹を立てて席を立った客は、手の届かない相手には近くの皿を取って投げ、手を開く。</summary>
