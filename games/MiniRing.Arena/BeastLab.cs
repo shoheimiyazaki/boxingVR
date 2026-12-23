@@ -167,6 +167,7 @@ internal static class BeastLab
         var before = foe0;
         var last = me.PelvisPosition;
         var lastGap = float.NaN;
+        var lastSpeed = 0f;
         var t = 0f;
         for (; t < seconds && !me.IsDead && !foe.IsDead && !game.MatchOver; t += Dt)
         {
@@ -223,6 +224,13 @@ internal static class BeastLab
             downs += foeNow && !foeDown ? 1 : 0;
             falls += meNow && !meDown ? 1 : 0;
             ownFalls += meNow && !meDown && sinceHurt > UnprovokedSeconds ? 1 : 0;
+            if (meNow && !meDown && log is not null)
+            {
+                var offset = foe.PelvisPosition - me.PelvisPosition;
+                notes.AppendLine(Inv, $"{t + Dt:0.00},Fall,beast,foe={foe.State},gap={new Vector2(offset.X, offset.Z).Length():0.00},swing={bot?.ClawSwinging},kick={bot?.CurrentKick},hurt={sinceHurt:0.00},speed={lastSpeed:0.00},pelvis={me.PelvisPosition.Y - BoxingGame.RingSurfaceHeight:0.00},tone={me.Tone:0.00},feet={me.SupportHull.Count}");
+            }
+
+            lastSpeed = me.PelvisVelocity.Length();
             (foeDown, meDown) = (foeNow, meNow);
             var cells = Filled(foe);
             groundCells += foeNow ? Math.Max(0, before - cells) : 0;
