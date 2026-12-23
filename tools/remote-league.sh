@@ -23,8 +23,16 @@ REMOTE="$REMOTE_HOME\\repos\\rt-league-$TAG"
 REMOTE_FWD=$(printf '%s' "$REMOTE" | tr '\\' '/')
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
+# Send only what the remote clone lacks: packing the whole history takes many minutes and gigabytes of memory on this PC.
+# The parents of the commit it holds are left out (not the commit itself: an empty bundle is an error).
+HELD=$(ssh "$HOST" "git -C $REMOTE\\src rev-parse --verify -q refs/rt/incoming 2>nul" < /dev/null | tr -d '\r' || true)
+BASIS=()
+if [ -n "$HELD" ] && git merge-base --is-ancestor "$HELD" HEAD 2>/dev/null; then
+  while read -r parent; do BASIS+=("^$parent"); done < <(git rev-parse "$HELD^@")
+fi
 SEND=rt-send-$$; git branch -f "$SEND" HEAD >/dev/null
-git bundle create -q "$WORK/rt.bundle" "$SEND"
+git bundle create -q "$WORK/rt.bundle" "$SEND" "${BASIS[@]}"
+echo "remote-league: bundle $(du -k "$WORK/rt.bundle" | cut -f1) KB (the remote holds ${HELD:-nothing})" >&2
 git branch -D "$SEND" >/dev/null
 {
   echo '@echo off'
