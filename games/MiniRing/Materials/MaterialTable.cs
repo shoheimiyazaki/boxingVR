@@ -124,6 +124,7 @@ public static class MaterialTable
         Stiffness = human.Stiffness * StressSimilitude,
         PassiveTie = human.PassiveTie * StressSimilitude,
         ActiveTie = human.ActiveTie * StressSimilitude,
+        Crush = human.Crush * StressSimilitude,
     };
 
     /// <summary>
@@ -184,16 +185,16 @@ public static class MaterialTable
     public static VoxelMechanics HumanCeramic { get; } = new(2400f, 45e6f, 0.0001f, Tensile: 45e6f, Stiffness: 80e9f, Friction: WeaponFriction, Ablation: CeramicAblation);
 
     /// <summary>コンクリート（人の値。出典は <see cref="Concrete"/>）。</summary>
-    public static VoxelMechanics HumanConcrete { get; } = new(2400f, 3e6f, 0.0001f, Tensile: 3e6f, Stiffness: 30e9f, Friction: 0.6f);
+    public static VoxelMechanics HumanConcrete { get; } = new(2400f, 3e6f, 0.0001f, Tensile: 3e6f, Stiffness: 30e9f, Friction: 0.6f, Crush: 120e6f);
 
     /// <summary>れんが（人の値。出典は <see cref="Brick"/>）。</summary>
-    public static VoxelMechanics HumanBrick { get; } = new(1900f, 2.5e6f, 0.0001f, Tensile: 2.5e6f, Stiffness: 15e9f, Friction: 0.6f);
+    public static VoxelMechanics HumanBrick { get; } = new(1900f, 2.5e6f, 0.0001f, Tensile: 2.5e6f, Stiffness: 15e9f, Friction: 0.6f, Crush: 60e6f);
 
     /// <summary>目地のモルタル（人の値。出典は <see cref="Mortar"/>）。</summary>
-    public static VoxelMechanics HumanMortar { get; } = new(1900f, 0.6e6f, 0.0002f, Tensile: 0.6e6f, Stiffness: 8e9f, Friction: 0.6f);
+    public static VoxelMechanics HumanMortar { get; } = new(1900f, 0.6e6f, 0.0002f, Tensile: 0.6e6f, Stiffness: 8e9f, Friction: 0.6f, Crush: 30e6f);
 
     /// <summary>樫（人の値。出典は <see cref="Wood"/>）。</summary>
-    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction, Ablation: CharAblation);
+    public static VoxelMechanics HumanWood { get; } = new(700f, 8e6f, 0.001f, Tensile: 105e6f, Stiffness: 12.3e9f, Friction: WeaponFriction, Ablation: CharAblation, Crush: 60e6f);
 
     /// <summary>
     /// 竹（孟宗竹の稈の壁、人の値。2026-12-19、試し斬りの的 docs/TAMESHIGIRI.md）。値は文献の幅の中ほど（Ghavami; Janssen『Bamboo in Building Structures』; 各国の竹材試験）:
@@ -201,7 +202,16 @@ public static class MaterialTable
     /// 繊維に直角（斬る向き）の強さは繊維の向きの 1/10 以下: 稈の壁を径の向きへ潰す・割る強さは 8〜15 MPa → 10（<see cref="VoxelMechanics.Strength"/>。接触が使う強さ）。
     /// 異方性は「繊維の向きの強さ = Tensile・Stiffness（曲げ）」と「直角の強さ = Strength（接触）」の 2 本で持つ（樫と同じ持ち方）。繊維に沿って縦に割れる性質は持たない（docs/DEBT.md「竹の的」）。
     /// </summary>
-    public static VoxelMechanics HumanBamboo { get; } = new(700f, 10e6f, 0.001f, Tensile: 120e6f, Stiffness: 11e9f, Friction: BambooFriction);
+    public static VoxelMechanics HumanBamboo { get; } = new(700f, 10e6f, 0.001f, Tensile: 120e6f, Stiffness: 11e9f, Friction: BambooFriction, Crush: 60e6f);
+
+    /// <summary>
+    /// ガラス繊維で強めたナイロン（銃の握り・枠・先台、2026-12-23。人の値）: 密度 1350 kg/m³、圧縮の強さ 120 MPa・曲げの強さ 200 MPa・ヤング率 8 GPa
+    /// （PA66-GF30 の乾いた値の幅 1300〜1400 kg/m³・150〜250 MPa・7〜10 GPa の中ほど）。
+    /// </summary>
+    public static VoxelMechanics HumanPolymer { get; } = new(1350f, 120e6f, 0.0005f, Tensile: 200e6f, Stiffness: 8e9f, Friction: WeaponFriction, Ablation: CharAblation);
+
+    /// <summary>七三黄銅（薬莢、2026-12-23。人の値）: 密度 8500 kg/m³、降伏 200 MPa・引張 400 MPa・ヤング率 105 GPa。</summary>
+    public static VoxelMechanics HumanBrass { get; } = new(8500f, 200e6f, 0.0003f, Tensile: 400e6f, Stiffness: 105e9f, Friction: WeaponFriction, Ablation: IronAblation);
 
     /// <summary>手の組織（2026-11-25 までの木の値。近道: <see cref="Hand"/>）。</summary>
     public static VoxelMechanics HumanHand { get; } = new(313f, 8e6f, 0.001f, Tensile: 60e6f, Stiffness: 10e9f);
@@ -265,6 +275,12 @@ public static class MaterialTable
     /// 骨（皮質骨 150 MPa・17 GPa）と同じ相似則（<see cref="Doll"/>）で縮める: 木と骨の強さの比は実物どおり。密度だけは実物（<see cref="WeaponDensity"/>）。
     /// </summary>
     public static VoxelMechanics Wood { get; } = WeaponDensity(WeaponSnap(Doll(HumanWood), HumanWood), 700f);
+
+    /// <summary>銃の樹脂（<see cref="HumanPolymer"/>）: 樫・鋼と同じく、強さは相似の値、曲げて折れる強さは人の値。</summary>
+    public static VoxelMechanics Polymer { get; } = WeaponDensity(WeaponSnap(Doll(HumanPolymer), HumanPolymer), 1350f);
+
+    /// <summary>真鍮（<see cref="HumanBrass"/>）。</summary>
+    public static VoxelMechanics Brass { get; } = WeaponDensity(WeaponSnap(Doll(HumanBrass), HumanBrass), 8500f);
 
     /// <summary>
     /// 竹（試し斬りの的）: 人の値（<see cref="HumanBamboo"/>）に樫・骨と同じ相似則（<see cref="Doll"/>）を掛け、密度は実物（<see cref="WeaponDensity"/>）。
@@ -342,6 +358,9 @@ public static class MaterialTable
     /// <summary>ガラスの削れにくさ: 割れやすい（1 セルを取り去るのに要るダメージは肉の 2 倍、木の 4 割）。</summary>
     public const float GlassToughness = 2f;
 
+    /// <summary>銃の樹脂の削れにくさ: 繊維で強めた樹脂は木より割れにくい。</summary>
+    public const float PolymerToughness = 8f;
+
     /// <summary>陶器の削れにくさ: ガラスと同じく割れやすい（肉の 2 倍、木の 4 割）。</summary>
     public const float CeramicToughness = 2f;
 
@@ -385,6 +404,22 @@ public static class MaterialTable
     {
         ArgumentNullException.ThrowIfNull(mechanics);
         return mechanics.Ablation ?? WaterTissueAblation;
+    }
+
+    /// <summary>
+    /// 弾が横へ押し広げた体積のうち、千切れて穴として残る割合（2026-12-23、docs/FIREARMS.md）: 筋肉・皮膚は伸びて戻る（1/300: 9 mm の被甲弾の残る穴が直径 1〜1.5 cm、
+    /// 一瞬の空洞は 10 cm ほど、という公開の値に合わせた）、肝臓・脳などの伸びない臓器は大きく（1/60）、骨は割れて（1/3）、鋼・木・石は戻らない（1）。
+    /// </summary>
+    public static float CavityShare(VoxelMaterial material)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        return material.Tissue switch
+        {
+            VoxelTissue.Flesh => 1f / 300f,
+            VoxelTissue.Organ => 1f / 60f,
+            VoxelTissue.Bone => 1f / 3f,
+            _ => 1f,
+        };
     }
 
     /// <summary>

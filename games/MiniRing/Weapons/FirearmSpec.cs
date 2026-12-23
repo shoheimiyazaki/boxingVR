@@ -1,0 +1,103 @@
+using System.Numerics;
+
+namespace MiniRing.Weapons;
+
+/// <summary>弾の込め方の形: 着脱する弾倉か、1 発ずつ込める筒か。</summary>
+public enum FeedKind
+{
+    /// <summary>弾倉を抜いて、新しい弾倉を差す。</summary>
+    Magazine,
+
+    /// <summary>銃の下の口から筒へ 1 発ずつ込める。</summary>
+    Tube,
+}
+
+/// <summary>
+/// 銃の種類ごとの値（docs/FIREARMS.md）。実在の製品ではない架空の銃で、値は公開されている弾道の代表値の幅の中ほど。点は銃の格子のローカル
+/// （握りが X、銃口が −Y、右が +Z）。
+/// </summary>
+/// <param name="Projectile">弾 1 粒の性質。</param>
+/// <param name="Pellets">1 発で飛ぶ粒の数。</param>
+/// <param name="MuzzleSpeed">銃口を出る速さ [m/s]。</param>
+/// <param name="GasImpulse">火薬のガスが銃口から出て銃を押す力積 [N·s]。</param>
+/// <param name="Spread">銃口の向きからの粒の散らばり（片軸の標準偏差）[rad]。</param>
+/// <param name="Capacity">弾倉・筒に入る数。</param>
+/// <param name="Feed">込め方。</param>
+/// <param name="SelfLoading">撃った反動で次の弾が薬室へ入るか（入らなければ、先台を手で引いて戻す）。</param>
+/// <param name="Automatic">引き金を引いている間、撃ち続けるか。</param>
+/// <param name="CycleSeconds">撃ってから次の弾が薬室に入るまで [s]。</param>
+/// <param name="Travel">動く部品（遊底・ボルト・先台）が後ろへ動く長さ [m]。</param>
+/// <param name="Muzzle">銃口の中心。</param>
+/// <param name="Grip">引き金を引く手が握る点（柄の芯）。</param>
+/// <param name="HandleSpan">握りの範囲（ローカル X）。</param>
+/// <param name="HandleRadius">握りの太さ（半径）。</param>
+/// <param name="Support">添える手の点。</param>
+/// <param name="SupportTurn">添える手が巻く柄の向き（縦の握りからの回転。先台は前後に伸びる柄を下から、拳銃は握った手の上から左前へ巻く）。</param>
+/// <param name="Handle">空いた手が引く所（遊底の後ろ・ボルトのつまみ・先台）。</param>
+/// <param name="LoadPort">弾倉・散弾が入る口。</param>
+/// <param name="Butt">銃床の端の中心（拳銃は無い: null）。</param>
+/// <param name="RearSight">照門。</param>
+/// <param name="FrontSight">照星。</param>
+/// <param name="EjectPort">薬莢が出る口。</param>
+public sealed record FirearmSpec(ProjectileSpec Projectile, int Pellets, float MuzzleSpeed, float GasImpulse, float Spread, int Capacity, FeedKind Feed, bool SelfLoading,
+    bool Automatic, float CycleSeconds, float Travel, Vector3 Muzzle, Vector3 Grip, (float Min, float Max) HandleSpan, float HandleRadius, Vector3 Support, Quaternion SupportTurn, Vector3 Handle,
+    Vector3 LoadPort, Vector3? Butt, Vector3 RearSight, Vector3 FrontSight, Vector3 EjectPort)
+{
+    /// <summary>銃口の向き（ローカル）。</summary>
+    public static Vector3 Forward => -Vector3.UnitY;
+
+    /// <summary>1 発が銃を押し返す力積 [N·s]: 飛んで行く粒とガスの運動量。</summary>
+    public float RecoilImpulse => (Pellets * Projectile.Mass * MuzzleSpeed) + GasImpulse;
+
+    /// <summary>9 mm の被甲弾。</summary>
+    private static readonly ProjectileSpec Bullet = new(0.0080f, 0.0090f, 120e6f, DenseDrag: 0.9f, AirDrag: 0.3f);
+
+    /// <summary>8.4 mm の硬い鉛の粒。</summary>
+    private static readonly ProjectileSpec Pellet = new(0.0035f, 0.0084f, 90e6f, DenseDrag: 0.6f, AirDrag: 0.47f);
+
+    private static readonly FirearmSpec PistolSpec = Of(FirearmShapes.Pistol, new(Bullet, 1, 360f, 0.5f, 0.003f, 15, FeedKind.Magazine, SelfLoading: true, Automatic: false,
+        CycleSeconds: 0.06f, Travel: 0.035f, Muzzle: new(0.034f, 0.142f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.019f,
+        Support: new(-0.05f, 0.022f, -0.012f), SupportTurn: AroundHandle(-50f), Handle: new(0.038f, -0.045f, 0f), LoadPort: new(-0.105f, -0.03f, 0f), Butt: null,
+        RearSight: new(0.055f, -0.044f, 0f), FrontSight: new(0.055f, 0.126f, 0f), EjectPort: new(0.040f, 0.03f, 0.014f)));
+
+    private static readonly FirearmSpec ShotgunSpec = Of(FirearmShapes.Shotgun, new(Pellet, 9, 400f, 2.4f, 0.014f, 6, FeedKind.Tube, SelfLoading: false, Automatic: false,
+        CycleSeconds: 0f, Travel: 0.085f, Muzzle: new(0.043f, 0.622f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.019f,
+        Support: new(-0.002f, 0.335f, 0f), SupportTurn: UnderBarrel(40f), Handle: new(-0.002f, 0.335f, 0f), LoadPort: new(0f, 0.115f, 0f), Butt: new(-0.012f, -0.374f, 0f),
+        RearSight: new(0.063f, 0.005f, 0f), FrontSight: new(0.059f, 0.605f, 0f), EjectPort: new(0.040f, 0.1f, 0.017f)));
+
+    private static readonly FirearmSpec SubmachineGunSpec = Of(FirearmShapes.SubmachineGun, new(Bullet, 1, 390f, 0.55f, 0.004f, 30, FeedKind.Magazine, SelfLoading: true, Automatic: true,
+        CycleSeconds: 0.075f, Travel: 0.05f, Muzzle: new(0.034f, 0.347f, 0f), Grip: new(-0.045f, -0.012f, 0f), HandleSpan: (-0.1f, 0f), HandleRadius: 0.019f,
+        Support: new(0.002f, 0.255f, 0f), SupportTurn: UnderBarrel(40f), Handle: new(0.035f, 0.002f, -0.03f), LoadPort: new(-0.045f, 0.126f, 0f), Butt: new(-0.012f, -0.312f, 0f),
+        RearSight: new(0.065f, -0.055f, 0f), FrontSight: new(0.065f, 0.19f, 0f), EjectPort: new(0.036f, 0.02f, 0.019f)));
+
+    /// <summary>種類 <paramref name="kind"/> の値（銃だけ）。</summary>
+    public static FirearmSpec For(WeaponKind kind) => kind switch
+    {
+        WeaponKind.Pistol => PistolSpec,
+        WeaponKind.Shotgun => ShotgunSpec,
+        WeaponKind.SubmachineGun => SubmachineGunSpec,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "銃だけ。"),
+    };
+
+    /// <summary>縦の握りを、握りの軸のまわりに回した向き（負 = 手首が左へ）。</summary>
+    private static Quaternion AroundHandle(float degrees) => Quaternion.CreateFromAxisAngle(Vector3.UnitX, degrees * MathF.PI / 180f);
+
+    /// <summary>前後に伸びる柄を下から巻く向き: 親指が銃口の側、手首が下、そこから <paramref name="degrees"/> だけ手前へ引いた形（肘は体の側にある）。</summary>
+    private static Quaternion UnderBarrel(float degrees) => Quaternion.Concatenate(
+        Quaternion.CreateFromAxisAngle(Vector3.Normalize(new Vector3(1f, -1f, 0f)), MathF.PI), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -degrees * MathF.PI / 180f));
+
+    /// <summary>形の座標（上・前・右）で書いた点を、格子のローカルへ移す。</summary>
+    private static FirearmSpec Of(FirearmShape shape, FirearmSpec s) => s with
+    {
+        Muzzle = shape.ToLocal(s.Muzzle),
+        Grip = shape.ToLocal(s.Grip),
+        HandleSpan = (shape.ToLocal(new Vector3(s.HandleSpan.Min, 0f, 0f)).X, shape.ToLocal(new Vector3(s.HandleSpan.Max, 0f, 0f)).X),
+        Support = shape.ToLocal(s.Support),
+        Handle = shape.ToLocal(s.Handle),
+        LoadPort = shape.ToLocal(s.LoadPort),
+        Butt = s.Butt is { } butt ? shape.ToLocal(butt) : null,
+        RearSight = shape.ToLocal(s.RearSight),
+        FrontSight = shape.ToLocal(s.FrontSight),
+        EjectPort = shape.ToLocal(s.EjectPort),
+    };
+}

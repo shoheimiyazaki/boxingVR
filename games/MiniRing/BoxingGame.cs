@@ -410,6 +410,9 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _recentSevers.Clear();
         _plasmaBurns.Clear();
         _plasmaClashes.Clear();
+        _shots.Clear();
+        _firearmEvents.Clear();
+        _bulletHits.Clear();
         RecentSupplies.Clear();
         RecentRegrowths.Clear();
         _recentEliminations.Clear();
@@ -689,6 +692,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         StepProfile.End(StepProfile.Slot.FistHits, hitsStart);
         ResolveWeapons();
         ResolvePlasma(dt);
+        ResolveFirearms(dt);
         SplitDisconnectedWeapons();
         ResolveKicks();
         var elbowStart = StepProfile.Begin();
@@ -857,6 +861,7 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         }
 
         self.ApplyControl(command, dt);
+        NoteFirearmCommand(self, command.Firearm);
         SyncGripHands(self); // 握り・放し・滑らせが決まった後の手の所へ、握る拳の格子を
         StepProfile.End(StepProfile.Slot.DriveFighter, driveStart);
     }
@@ -1988,6 +1993,10 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
         _world?.Dispose();
         _weapons.Clear(); // 武器は世界ごと消える
         _plasmaGripped.Clear();
+        _bullets.Clear(); // 飛んでいる弾も、銃の指令も世界と一緒に捨てる
+        _firearmCommands.Clear();
+        _smoke.Clear();
+        _tracers.Clear();
         _connectedAt.Clear();
         EndBreakActions(); // 休みの小物・入力元も世界と一緒に捨てる
         _recentCuts.Clear();
@@ -2603,6 +2612,25 @@ public sealed partial class BoxingGame : IGame<BoxingInput>
                 sink.Add(StateGroup.WeaponHand, hand, 1, weapon.Hands[i].Body.Grid.Version);
                 hand++;
             }
+        }
+
+        // 銃の仕掛けと飛んでいる弾。銃が無ければ何も足さない（銃の無い試合のチェックサムは変わらない）。
+        for (var i = 0; i < _weapons.Count; i++)
+        {
+            if (_weapons[i].Firearm is { } firearm)
+            {
+                sink.Add(StateGroup.Firearm, i, 0, firearm.Rounds);
+                sink.Add(StateGroup.Firearm, i, 1, firearm.Chambered ? 1f : 0f);
+                sink.Add(StateGroup.Firearm, i, 2, firearm.Shots);
+                sink.Add(StateGroup.Firearm, i, 3, firearm.Action);
+            }
+        }
+
+        for (var i = 0; i < _bullets.Count; i++)
+        {
+            sink.Add(StateGroup.Bullet, i, 0, _bullets[i].Position.X);
+            sink.Add(StateGroup.Bullet, i, 1, _bullets[i].Position.Y);
+            sink.Add(StateGroup.Bullet, i, 2, _bullets[i].Position.Z);
         }
 
         sink.Add(StateGroup.Match, 0, 0, PlayerWins);

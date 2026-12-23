@@ -67,7 +67,7 @@ public sealed partial class BoxingGame
                     }
 
                     break;
-                case VoxelTissue.Solid when chip.Material != BoxerAnatomy.Iron:
+                case VoxelTissue.Solid when !BoxerAnatomy.IsMetal(chip.Material):
                     // 木が潰れると木くず。
                     _debris.Spawn(chip.Position, Fly(1.4f, 0.4f), chip.Orientation, chip.Size * 0.4f, Spin(47.67f), material.Color, life: 2.35f, tag: VoxelBreakSound.DustTag);
                     break;

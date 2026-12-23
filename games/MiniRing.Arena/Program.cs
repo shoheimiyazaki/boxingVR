@@ -98,6 +98,7 @@ try
         "rhythmhits" => RhythmLabCommand(Options.Parse(argv[1..], "style", "variants", "opponents", "bouts", "seconds", "seed", "parallel", "out")),
         "grablab" => MiniRing.Arena.GrabLab.Command(Options.Parse(argv[1..], "scene", "seed", "ratios", "props", "video", "width", "height", "fps", "distances", "seeds", "launch", "permetre", "aimlift", "aimyaw", "tipturn", "overhead", "liftforward", "liftabove", "practice", "rounds", "confirm")),
         "tameshigiri" => MiniRing.Arena.TameshigiriLab.Command(Options.Parse(argv[1..], MiniRing.Arena.TameshigiriLab.OptionNames)),
+        "gunlab" => MiniRing.Arena.GunLab.Run(argv[1..]),
         "trainlab" => TrainLabCommand(Options.Parse(argv[1..], "char", "style", "drill", "sets", "seconds", "seed", "steps", "evals", "heldout", "out", "json", "video", "clip", "width", "height", "fps", "probe")),
         "attacklab" => AttackLabCommand(Options.Parse(argv[1..], "combos", "telegraphs", "ranges", "bouts", "seconds", "seed", "log", "legacytrunk", "tune")),
         "fistmatch" => FistMatchCommand(Options.Parse(argv[1..], "pairs", "seeds", "seconds", "referee", "parallel", "out", "compare", "labels", "log", "confirm")),

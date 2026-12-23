@@ -209,6 +209,9 @@ public static partial class CharacterFile
         WeaponKind.Jo => "jo",
         WeaponKind.Bat => "bat",
         WeaponKind.Lightsaber => "lightsaber",
+        WeaponKind.Pistol => "pistol",
+        WeaponKind.Shotgun => "shotgun",
+        WeaponKind.SubmachineGun => "smg",
         _ => throw new ArgumentOutOfRangeException(nameof(weapon), weapon, "名簿のキャラが握れる武器ではありません。"),
     };
 

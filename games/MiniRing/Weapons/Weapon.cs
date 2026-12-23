@@ -129,6 +129,15 @@ public enum WeaponKind
 
     /// <summary>試し斬りの的: 木の台に立てた竹 1 本（径 3 cm の中空の稈・節あり、台の上 1 m。docs/TAMESHIGIRI.md）。ローカル X の −X が台、+X が竹の先。</summary>
     BambooStalk,
+
+    /// <summary>拳銃（docs/FIREARMS.md）: 弾倉 15 発、撃つたびに遊底が動いて次の弾が入る。架空の銃。</summary>
+    Pistol,
+
+    /// <summary>ショットガン（両手）: 1 発で 9 粒。先台を手で引いて次の弾を入れる。下の口から 1 発ずつ込める。</summary>
+    Shotgun,
+
+    /// <summary>サブマシンガン（両手）: 引き金を引いている間、撃ち続ける。弾倉 30 発。</summary>
+    SubmachineGun,
 }
 
 /// <summary>
@@ -428,7 +437,15 @@ public sealed class Weapon
         }
 
         var tint = skinColor is null ? null : _skinTint;
-        draws.Add(Draw(tint));
+        if (Firearm is { } firearm)
+        {
+            firearm.AddDraws(draws, Body.Grid, Body.GridToWorld(), HeldMagazineAt);
+        }
+        else
+        {
+            draws.Add(Draw(tint));
+        }
+
         for (var i = 0; i < _hands.Count; i++)
         {
             draws.Add(_hands[i].Draw(tint));
@@ -528,6 +545,18 @@ public sealed class Weapon
     /// <summary>ライトセーバーの刃（<see cref="WeaponKind.Lightsaber"/> の、折れていない物だけ）。ほかは null。</summary>
     public PlasmaBlade? Plasma { get; private set; }
 
+    /// <summary>銃の仕掛け（銃の、折れていない物だけ）。ほかは null。</summary>
+    public Firearm? Firearm { get; private set; }
+
+    /// <summary>空いた手が持っている弾倉を描く所（弾倉の抜けた銃。格子のローカル → ワールド）。持っていなければ null。描くだけ。</summary>
+    internal Matrix4x4? HeldMagazineAt { get; set; }
+
+    /// <summary>弾を撃つ武器（拳銃・ショットガン・サブマシンガン）か。握り・形の種類の一覧の近道（CLAUDE.md §8）で、弾と反動の式は分けない。</summary>
+    public static bool IsFirearm(WeaponKind kind) => kind is WeaponKind.Pistol or WeaponKind.Shotgun or WeaponKind.SubmachineGun;
+
+    /// <summary>添える手の柄の向き（物の X と違う分の回転）。銃だけが持つ。</summary>
+    internal static Quaternion? SupportTurnOf(WeaponKind kind) => IsFirearm(kind) ? FirearmSpec.For(kind).SupportTurn : null;
+
     /// <summary>折れて飛んだ破片を、同じ種類の武器として包む。</summary>
     internal static Weapon PieceOf(WeaponKind kind, VoxelBody piece) => new(kind, piece, initializeHand: false) { IsPiece = true };
 
@@ -578,6 +607,11 @@ public sealed class Weapon
                 plain._mouthSlices = MouthSlices(grid);
             }
 
+            if (IsFirearm(kind))
+            {
+                plain.Firearm = new Firearm(kind, grid);
+            }
+
             return plain;
         }
 
@@ -618,6 +652,7 @@ public sealed class Weapon
         WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Bat => TwoHandGripsOf(kind).Top,
         WeaponKind.Glove => new Vector3(GloveWristAt, 0f, 0f) - GloveBounds.Center, // 手首（腕の先が手を握る点）。拳の代わりの芯は手首の前（GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Grip,
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).Grip,
         _ when PropShapes.IsProp(kind) => PropShapes.Grip(kind),
         WeaponKind.Fist => HandSkeleton.Wrist, // 腕の先が手を握る所（手首）
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => HandSkeleton.Wrist - WornBoundsOf(kind, mirrored).Center, // 中の手の手首（腕の先が手を握る点）
@@ -635,6 +670,7 @@ public sealed class Weapon
         WeaponKind.Longsword => (-LongHalfLength, LongGuardAt - LongGuardHalfThick),
         WeaponKind.WoodenClub or WeaponKind.Bat => (-ClubHalfLength, ClubHalfLength),
         WeaponKind.Staff or WeaponKind.Jo => (-RodOf(kind).HalfLength, RodOf(kind).HalfLength),
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).HandleSpan,
         _ when PropShapes.IsProp(kind) => PropShapes.HandleSpan(kind),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
@@ -650,6 +686,7 @@ public sealed class Weapon
         WeaponKind.Longsword => LongGripRadius,
         WeaponKind.WoodenClub or WeaponKind.Bat => ClubGripRadius + ((ClubHeadRadius - ClubGripRadius) * MathF.Pow(Math.Clamp((x + ClubHalfLength) / (2f * ClubHalfLength), 0f, 1f), 2f)),
         WeaponKind.Staff or WeaponKind.Jo => RodOf(kind).Radius,
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).HandleRadius,
         _ when PropShapes.IsProp(kind) => PropShapes.HandleRadius(kind),
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "手に持つ物だけ（はめる物は手を中に持つ）。"),
     };
@@ -659,7 +696,7 @@ public sealed class Weapon
     /// 片手剣・こん棒・バット・棒は前の握り（拳を柄に沿わせる、<see cref="AlongGripHand"/>）のまま。片手の構え・型の経路が手首の可動域の中に収まって
     /// いない（こん棒の片手の構えで首・胸に触れ続け、片手剣の構えで胸を削った）ので、経路を測り直してから移す（DEBT「握る拳の形と向き」）。
     /// </summary>
-    public static bool HeldFromAbove(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword;
+    public static bool HeldFromAbove(WeaponKind kind) => IsFirearm(kind) || kind is WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword;
 
     /// <summary>
     /// 上から添える握り（<see cref="HeldFromAbove"/>）で、柄が掌を斜めに渡る角 [rad]（<see cref="GripHand"/>: 手首が中立のとき刃と前腕のなす角は 90° − この角）。
@@ -669,7 +706,7 @@ public sealed class Weapon
     /// （<see cref="GripHand.DefaultObliqueRadians"/>）のまま: 型の経路（26 型）が 15° で作ってあり、35° にすると面の肩と胴の割合 .62 → .42・突き .57 → .19 と
     /// 手首で振る形に落ち、床の相手への振りかぶりが頭の上へ出なかった（wristcard konrad 種 1）。経路を作り直すまで（DEBT「握る拳の形と向き」）。
     /// </summary>
-    public static float HandleObliqueOf(WeaponKind kind) => kind is WeaponKind.Katana or WeaponKind.Lightsaber ? 35f * MathF.PI / 180f : GripHand.DefaultObliqueRadians;
+    public static float HandleObliqueOf(WeaponKind kind) => IsFirearm(kind) ? 0f : kind is WeaponKind.Katana or WeaponKind.Lightsaber ? 35f * MathF.PI / 180f : GripHand.DefaultObliqueRadians;
 
     /// <summary>
     /// 扱い（型・握り・構え・ボットの教科書）の上で同じ種類の武器: ライトセーバーは柄の寸法・握る所・切っ先が刀と同じなので刀（型の経路・教科書・受けの表を
@@ -681,12 +718,12 @@ public sealed class Weapon
     public static WeaponKind? HandlingOf(WeaponKind? kind) => kind is { } k ? HandlingOf(k) : null;
 
     /// <summary>両手で握れる武器か（棍棒・日本刀・ロングソード・棒。片手剣の握りは片手ぶんの長さ）。</summary>
-    public static bool CanTwoHand(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo || PropShapes.CanTwoHand(kind);
+    public static bool CanTwoHand(WeaponKind kind) => IsFirearm(kind) || kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Katana or WeaponKind.Lightsaber or WeaponKind.Longsword or WeaponKind.Staff or WeaponKind.Jo || PropShapes.CanTwoHand(kind);
 
     /// <summary>
     /// 握る柄の芯が、ローカル X の軸からずれている量（Y・Z）。握る拳の見た目（<see cref="GripHand"/>）をここへずらす。椅子の背の柱だけがずれていて、ほかは 0。
     /// </summary>
-    internal static Vector3 HandleAxisOf(WeaponKind kind) => PropShapes.HandleAxis(kind);
+    internal static Vector3 HandleAxisOf(WeaponKind kind) => IsFirearm(kind) ? FirearmSpec.For(kind).Grip with { X = 0f } : PropShapes.HandleAxis(kind);
 
     /// <summary>拾える物（武器として作られていない物: <see cref="PropShapes"/>）か。</summary>
     public static bool IsProp(WeaponKind kind) => PropShapes.IsProp(kind);
@@ -741,7 +778,7 @@ public sealed class Weapon
     public static bool ClenchesWrist(WeaponKind kind) => kind is WeaponKind.SickleClaw;
 
     /// <summary>刃の無い（打って潰す）武器か。刃のある武器は、刃の形と材質だけで斬る（<see cref="VoxelContact"/>）。</summary>
-    public static bool IsBlunt(WeaponKind kind) => kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield || PropShapes.IsProp(kind) || IsFixture(kind);
+    public static bool IsBlunt(WeaponKind kind) => IsFirearm(kind) || kind is WeaponKind.WoodenClub or WeaponKind.Bat or WeaponKind.Staff or WeaponKind.Jo or WeaponKind.Glove or WeaponKind.Fist or WeaponKind.KnuckleDuster or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield || PropShapes.IsProp(kind) || IsFixture(kind);
 
     private static readonly Lazy<bool>[] RigidFaces =
         Enum.GetValues<WeaponKind>().Select(k => new Lazy<bool>(() => StrikesWithRigidFace(k))).ToArray();
@@ -756,9 +793,9 @@ public sealed class Weapon
 
     private static bool StrikesWithRigidFace(WeaponKind kind)
     {
-        if (IsFixture(kind))
+        if (IsFixture(kind) || IsFirearm(kind))
         {
-            return true; // 鉄球・壁（鉄・コンクリート・れんが: どれもヤング率を持つ）。形は会場のファイルから作るので、種類からは作れない
+            return true; // 銃は鋼と硬い樹脂。 鉄球・壁（鉄・コンクリート・れんが: どれもヤング率を持つ）。形は会場のファイルから作るので、種類からは作れない
         }
 
         var grid = Build(kind);
@@ -799,6 +836,8 @@ public sealed class Weapon
             case WeaponKind.Staff or WeaponKind.Jo:
                 // 棒の真ん中をはさんで、両手を肩幅ほど離す（右手が +X 側、左手が −X 側。棒は対称で、どちらの端も打つ）。
                 return (new Vector3(0.5f * StaffHandSpacing, 0f, 0f), new Vector3(-0.5f * StaffHandSpacing, 0f, 0f));
+            case var _ when IsFirearm(kind):
+                return (FirearmSpec.For(kind).Grip, FirearmSpec.For(kind).Support);
             case var _ when PropShapes.CanTwoHand(kind):
                 // 上の手（利き手）は片手で握る所、下の手は柄に沿って端の側（棒の形は 1 拳ぶん、机・トレイの縁は肩幅ほど）。
                 var top = PropShapes.Grip(kind);
@@ -819,6 +858,7 @@ public sealed class Weapon
         WeaponKind.Staff or WeaponKind.Jo => new Vector3(RodOf(kind).HalfLength - StaffTipInset, 0f, 0f),
         WeaponKind.Glove => new Vector3(GloveFront, 0f, 0f) - GloveBounds.Center, // 拳頭の前の詰め物の外の面（手首の約 12 cm 前: GloveWristAt）
         WeaponKind.SickleClaw => SickleClawShape.Tip,
+        _ when IsFirearm(kind) => FirearmSpec.For(kind).Muzzle, // 銃で突く・払うときの先
         _ when PropShapes.IsProp(kind) => PropShapes.Tip(kind),
         WeaponKind.Fist => HandSkeleton.SeikenTip,
         WeaponKind.KnuckleDuster or WeaponKind.Katar or WeaponKind.Gauntlet or WeaponKind.Tonfa or WeaponKind.Shield => WornTipInHand(kind) - WornBoundsOf(kind).Center, // 手の座標の打つ所を、物の格子の座標へ
@@ -885,6 +925,7 @@ public sealed class Weapon
         WeaponKind.Staff or WeaponKind.Jo => Rod(kind),
         WeaponKind.Glove => Glove(leather),
         WeaponKind.SickleClaw => SickleClawShape.Build(mirrored),
+        _ when IsFirearm(kind) => FirearmShapes.Of(kind).Build(),
         _ when PropShapes.IsProp(kind) => PropShapes.Build(kind),
         WeaponKind.Fist => BareHandState.InitialGrid(),
         WeaponKind.KnuckleDuster => Worn(kind, WornCell, KnuckleDusterAt),

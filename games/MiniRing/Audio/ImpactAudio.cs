@@ -119,7 +119,7 @@ public sealed class ImpactAudio
 
     /// <summary>断ったときに斬る層に数える材質: 骨・臓器（傷の層が別に数える）と武器の鉄・木を除いた体（皮膚・肉・服・髪など）。</summary>
     public static bool IsCutFlesh(byte material) =>
-        material is not (BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or 0)
+        material is not (BoxerAnatomy.Bone or BoxerAnatomy.HandBone or BoxerAnatomy.Iron or BoxerAnatomy.Wood or BoxerAnatomy.GunSteel or BoxerAnatomy.Polymer or BoxerAnatomy.Brass or 0)
         && VoxelBreakSound.KindOf(material) is not (GrainKind.Organ or GrainKind.Brain);
 
     private static int Total((int Bone, int Organ, int Flesh) cells) => cells.Bone + cells.Organ + cells.Flesh;

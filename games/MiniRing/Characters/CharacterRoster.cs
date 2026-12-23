@@ -552,7 +552,10 @@ public static class CharacterRoster
         "jo" => WeaponKind.Jo,
         "bat" => WeaponKind.Bat,
         "lightsaber" => WeaponKind.Lightsaber,
-        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber）。"),
+        "pistol" => WeaponKind.Pistol,
+        "shotgun" => WeaponKind.Shotgun,
+        "smg" => WeaponKind.SubmachineGun,
+        _ => throw new InvalidDataException($"武器 '{name}' は知りません（katana|longsword|ironSword|club|staff|jo|bat|lightsaber|pistol|shotgun|smg）。"),
     };
 
     private static Vector3 Color(float[]? rgb, string field)

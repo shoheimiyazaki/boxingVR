@@ -1235,6 +1235,9 @@ internal sealed class VideoMaker(int width, int height, int fps, BreakStyle brea
         MiniRing.Weapons.WeaponKind.Bat => "バット",
         MiniRing.Weapons.WeaponKind.IronSword => "剣",
         MiniRing.Weapons.WeaponKind.Lightsaber => "ライトセーバー",
+        MiniRing.Weapons.WeaponKind.Pistol => "拳銃",
+        MiniRing.Weapons.WeaponKind.Shotgun => "ショットガン",
+        MiniRing.Weapons.WeaponKind.SubmachineGun => "サブマシンガン",
         _ => null,
     };
 
